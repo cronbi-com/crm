@@ -1,0 +1,305 @@
+"""CRM uçlarının yetki bağlamı.
+
+Kural sözleşmedeki kuraldır. Yönetim ekibi projenin bütün kayıtlarını görür.
+Ortak ve ağ lideri yalnız sorumlusu olduğu kaydı görür. Görülemeyen kayıt 404 döner.
+
+Rol önce `SP Kullanici Profili` kaydından okunur. Profil yoksa Frappe rollerine bakılır.
+Okuma ve yazma Frappe'nin izin denetiminden geçer. Bu yüzden kullanıcının Frappe CRM rolü de olmalıdır.
+Yönetim ekibi için bu rol `Sales Manager`, ortak ve ağ lideri için `Sales User` rolüdür.
+
+tradehub_core kuruluysa beş CRM modül rolü de tanınır: `CRM Owner`, `CRM Operations`, `CRM Accountant`,
+`CRM Network Leader` ve `CRM Partner`. Ağ lideri kendi kayıtlarını ve liderliğini yaptığı satış ekiplerinin
+üyelerinin kayıtlarını görür. Ekipler tradehub_core'un `Sales Team` tablosundan okunur.
+
+Yazma izni role göre değişir. Kural tek yerdedir: `YAZMA_YASAKLARI` tablosu ve `yazma_izni` işlevi.
+Muhasebe kayıtları okur, yalnız teklifin durumunu değiştirir ve abonelik ödemesine karar verir.
+Muhasebenin yazma isteği 403 `salt-okur` alır. Operasyon yazar ama kayıt birleştiremez ve dosya silemez.
+Operasyonun bu isteği 403 `silemez` alır. Muhasebe destek talebine de yazamaz.
+Hazır yanıtı yalnız işletme sahibi ve operasyon değiştirir.
+Her yazma ucu işe başlamadan önce `yazma_izni` işlevini çağırır.
+"""
+
+from functools import cached_property
+
+import frappe
+
+from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, yetki_yok
+
+# Profili olmayan kullanıcının rolü. İlk eşleşen satır geçerlidir.
+ROL_ESLEMESI = (
+    # Platform yöneticisi her zaman sahiptir.
+    (("System Manager", "Marketplace Admin"), "sahip"),
+    # CRM modül rolleri eski takma adlardan önce gelir. Geniş rol dar rolden önce yazılır.
+    (("CRM Owner",), "sahip"),
+    (("CRM Operations",), "operasyon"),
+    (("CRM Accountant",), "muhasebe"),
+    (("CRM Network Leader",), "ag-lideri"),
+    (("CRM Partner",), "ortak"),
+    # Eski takma adlar.
+    (("Sales Manager",), "sahip"),
+    (("Saha Ekip Lideri",), "ag-lideri"),
+    (("Saha Pazarlama", "Sales User"), "ortak"),
+)
+
+IZIN_YOK = "Bu işlem için Frappe CRM izniniz yok."
+PROJE_YOK = "Bu hesap bir projeye bağlı değil. Yöneticinize haber verin."
+# Profili olmayan kullanıcının projesini veren site ayarı.
+VARSAYILAN_PROJE_AYARI = "sp_varsayilan_proje"
+
+# Yazma işleri. Her yazma ucu bu adlardan birini `yazma_izni` işlevine verir.
+# "kayit" işi adayı, fırsatı, kurumu, görevi, notu ve görüşmeyi kapsar.
+# "destek" işi destek talebini açmayı, değiştirmeyi, yanıtlamayı ve iç notu kapsar.
+# "ek" işi kayda dosya eklemeyi, "ek-sil" işi dosyayı silmeyi kapsar.
+# "odeme-karari" işi abonelik ödemesini onaylamayı ve reddetmeyi kapsar.
+YAZMA_ISLERI = (
+    "kayit",
+    "birlestir",
+    "ice-aktar",
+    "ek",
+    "ek-sil",
+    "teklif-ekle",
+    "teklif-durumu",
+    "odeme-karari",
+    "eposta",
+    "destek",
+    "hazir-yanit",
+)
+# Hazır yanıtı yalnız işletme sahibi ve operasyon yönetir. Öteki roller örnek API'deki genel reddi alır.
+HAZIR_YANIT_YASAGI = "Bu bilgiyi görme izniniz yok."
+# Muhasebe rolü CRM kayıtlarını yalnız okur. Kod ve cümle ön yüzün örnek API'sindekiyle aynıdır.
+SALT_OKUR = ("salt-okur", "Muhasebe rolü bu kaydı değiştiremez. Kaydı yalnız okuyabilir.")
+# Operasyon rolü kayıt silemez ve kayıt birleştiremez.
+SILEMEZ = ("silemez", "Operasyon rolü kayıt silemez ve kayıt birleştiremez.")
+# Rolün yapamadığı yazma işleri. Değer hata kodu ve kullanıcıya dönen cümledir. Tabloda olmayan iş serbesttir.
+YAZMA_YASAKLARI: dict[str, dict[str, tuple[str, str]]] = {
+    "muhasebe": {
+        "kayit": SALT_OKUR,
+        "birlestir": SALT_OKUR,
+        "ice-aktar": SALT_OKUR,
+        "ek": SALT_OKUR,
+        "ek-sil": SALT_OKUR,
+        "destek": SALT_OKUR,
+        "teklif-ekle": SALT_OKUR,
+        # Örnek API bu işte muhasebeyi durdurmaz. Sunucu durdurur. Gerekçe README'deki rol tablosundadır.
+        "eposta": ("yetki-yok", "Muhasebe rolü e-posta gönderemez."),
+        "hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI),
+    },
+    "operasyon": {"birlestir": SILEMEZ, "ek-sil": SILEMEZ},
+    "ag-lideri": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI)},
+    "ortak": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI)},
+}
+
+
+def yazma_izni(b: Baglam, is_: str) -> None:
+    """Rol bu yazma işini yapamıyorsa 403 verir. Kayda göre izin ayrıca denetlenir.
+
+    Bu işlev yalnız rol koşuluna bakar. Kaydı görme kuralı depodadır.
+    Kayda yazma iznini Frappe ve `kilitli_belge` denetler.
+    """
+    if is_ not in YAZMA_ISLERI:
+        raise ValueError(f"Tanınmayan yazma işi: {is_}")
+    yasak = YAZMA_YASAKLARI.get(b.rol, {}).get(is_)
+    if yasak:
+        raise ApiHatasi(403, *yasak)
+
+
+# Rol tablosu. `GET /crm/izinler` ucu bu tabloyu döner. Ekran düğmeyi bu yanıta göre gösterir.
+# Ortak ve ağ lideri yalnız görebildiği kayda yazar. Kapsamı her uç ayrıca denetler.
+_BUTUN_IZINLER = {
+    "kayit_yazabilir": True,
+    "kayit_silebilir": True,
+    "kayit_birlestirebilir": True,
+    "teklif_durumu_degistirebilir": True,
+    "odeme_onaylayabilir": True,
+    "ayar_yonetebilir": True,
+    "hazir_yanit_yonetebilir": True,
+    "sorumlu_atayabilir": True,
+}
+_ORTAK_IZINLERI = {
+    **_BUTUN_IZINLER,
+    "odeme_onaylayabilir": False,
+    "ayar_yonetebilir": False,
+    "hazir_yanit_yonetebilir": False,
+    "sorumlu_atayabilir": False,
+}
+ROL_IZINLERI = {
+    "sahip": _BUTUN_IZINLER,
+    "muhasebe": {
+        "kayit_yazabilir": False,
+        "kayit_silebilir": False,
+        "kayit_birlestirebilir": False,
+        "teklif_durumu_degistirebilir": True,
+        "odeme_onaylayabilir": True,
+        "ayar_yonetebilir": False,
+        "hazir_yanit_yonetebilir": False,
+        "sorumlu_atayabilir": False,
+    },
+    "operasyon": {
+        **_BUTUN_IZINLER,
+        "kayit_silebilir": False,
+        "kayit_birlestirebilir": False,
+        "odeme_onaylayabilir": False,
+        "ayar_yonetebilir": False,
+    },
+    "ag-lideri": _ORTAK_IZINLERI,
+    "ortak": _ORTAK_IZINLERI,
+}
+
+
+def izinler(b: Baglam) -> dict[str, bool]:
+    """Oturumdaki kullanıcının CRM izinleri. Sunucu izinleri rolden hesaplar."""
+    return dict(ROL_IZINLERI[b.rol])
+
+
+def izin_gerekli(b: Baglam, izin: str) -> Baglam:
+    """İzni olmayan rol 403 `yetki-yok` alır."""
+    if not izinler(b)[izin]:
+        raise yetki_yok()
+    return b
+
+
+def sahip_baglami(b: Baglam) -> Baglam:
+    """Ayar ekranlarını yalnız işletme sahibi görür ve değiştirir. Başka rol 403 alır."""
+    return izin_gerekli(b, "ayar_yonetebilir")
+
+
+def varsayilan_proje() -> str | None:
+    """Profili olmayan kullanıcının projesi. Proje belirlenemiyorsa `None` döner.
+
+    Önce `sp_varsayilan_proje` site ayarına bakılır. Ayar yoksa ve tek proje kaydı varsa o proje kullanılır.
+    """
+    ayar = frappe.conf.get(VARSAYILAN_PROJE_AYARI)
+    if ayar:
+        # Yalnız projenin varlığına bakılır. Kayıtlı olmayan proje kullanılmaz.
+        return frappe.db.exists("SP Proje", str(ayar)) or None
+    # Sistem işi: `SP Proje` tablosunu yalnız yönetici okur. Yanıta yalnız projenin kodu çıkar.
+    projeler = frappe.get_all("SP Proje", pluck="name", limit=2)
+    return projeler[0] if len(projeler) == 1 else None
+
+
+def crm_baglami() -> Baglam:
+    """Oturum yoksa 401 verir. Profil de CRM rolü de yoksa 403 verir.
+
+    Profili olmayan kullanıcının projesi `varsayilan_proje` işlevinden gelir. Proje belirlenemiyorsa 403 döner.
+    """
+    try:
+        return baglam_al()
+    except ApiHatasi as h:
+        if h.kod != "profil-yok":
+            raise
+    kullanici = frappe.session.user
+    roller = set(frappe.get_roles(kullanici))
+    for frappe_rolleri, rol in ROL_ESLEMESI:
+        if roller.intersection(frappe_rolleri):
+            proje = varsayilan_proje()
+            if not proje:
+                raise ApiHatasi(403, "profil-yok", PROJE_YOK)
+            ad = frappe.db.get_value("User", kullanici, "full_name") or kullanici
+            # Profili olmayan kullanıcının ortak kodu yoktur. Kodu kendi kullanıcı adıdır.
+            return Baglam(kullanici=kullanici, ad=ad, rol=rol, proje=proje, ortak_kodu=None)
+    raise ApiHatasi(403, "profil-yok", "Bu hesabın Sales Partner profili yok.")
+
+
+class Kisiler:
+    """Kullanıcı, sorumlu kodu ve ad eşlemesi. Bir istek boyunca yaşar.
+
+    Sözleşmedeki `sahip_kodu` ortağın kodudur. Ortak kodu olmayan kullanıcının kodu kullanıcı adıdır.
+    """
+
+    def __init__(self, b: Baglam):
+        self.b = b
+        # Sistem işi: profil tablosu iç eşlemedir. Kullanıcıların bu tabloda okuma izni yoktur.
+        # Yanıta yalnız sorumlu kodu ve ad çıkar.
+        satirlar = frappe.get_all(
+            "SP Kullanici Profili",
+            fields=["kullanici", "rol", "proje", "ortak_kodu"],
+            limit=5000,
+        )
+        self.profiller = {s.kullanici: s for s in satirlar}
+        self._kullanici = {s.ortak_kodu: s.kullanici for s in satirlar if s.ortak_kodu}
+        self._adlar: dict[str, str] = {}
+
+    def kod(self, kullanici: str | None) -> str:
+        if not kullanici:
+            return ""
+        profil = self.profiller.get(kullanici)
+        return (profil.ortak_kodu if profil else None) or kullanici
+
+    def kimlik(self, kullanici: str | None) -> str:
+        """Kullanıcının sözleşmedeki kimliği: ortağın kodu ya da `personel:` önekiyle e-posta adresi.
+
+        Denetim kaydının kişi süzgeci ve destek talebinin sorumlu kodu bu kimliği kullanır.
+        """
+        if not kullanici:
+            return ""
+        profil = self.profiller.get(kullanici)
+        return profil.ortak_kodu if profil and profil.ortak_kodu else f"personel:{kullanici}"
+
+    def kullanici(self, kod) -> str | None:
+        """Sorumlu kodunun kullanıcısı. Kod tanınmıyorsa `None` döner."""
+        if not isinstance(kod, str) or not kod:
+            return None
+        if kod in self._kullanici:
+            return self._kullanici[kod]
+        return kod if frappe.db.exists("User", {"name": kod, "enabled": 1}) else None
+
+    def adlari_yukle(self, kullanicilar) -> None:
+        eksik = {k for k in kullanicilar if k and k not in self._adlar}
+        if not eksik:
+            return
+        # Sistem işi: satış kullanıcısı başka kullanıcının `User` kaydını okuyamaz.
+        # Yanıta yalnız ad ve soyad çıkar.
+        for s in frappe.get_all("User", filters={"name": ("in", list(eksik))}, fields=["name", "full_name"]):
+            self._adlar[s.name] = s.full_name or s.name
+        for k in eksik:
+            self._adlar.setdefault(k, "Çözüm ortağı")
+
+    def ad(self, kullanici: str | None) -> str:
+        if not kullanici:
+            return "Çözüm ortağı"
+        self.adlari_yukle([kullanici])
+        return self._adlar[kullanici]
+
+    @cached_property
+    def ekip(self) -> set[str]:
+        """Ağ liderinin liderliğini yaptığı etkin satış ekiplerinin üyeleri. Lider kendisi listede yoktur.
+
+        Ekipler tradehub_core'un `Sales Team` tablosundadır. Tablo yoksa ya da rol ağ lideri değilse küme boştur.
+        """
+        if self.b.rol != "ag-lideri" or not frappe.db.exists("DocType", "Sales Team"):
+            return set()
+        # Sistem işi: ekip üyeliği kapsamı belirler. Yanıta ekip listesi çıkmaz.
+        ekipler = frappe.get_all("Sales Team", filters={"leader": self.b.kullanici, "is_active": 1}, pluck="name")
+        if not ekipler:
+            return set()
+        uyeler = frappe.get_all(
+            "Sales Team Member",
+            filters={"parenttype": "Sales Team", "parent": ("in", ekipler)},
+            pluck="agent",
+            limit=5000,
+        )
+        return {u for u in uyeler if u and u != self.b.kullanici}
+
+    def ekip_kaydi(self, sahip: str | None) -> bool:
+        """Kayıt, ağ liderinin ekibindeki bir üyenin kaydı mı?"""
+        return bool(sahip) and sahip in self.ekip
+
+    def gorebilir(self, sahip: str | None) -> bool:
+        """Kaydın sorumlusu oturumdaki ortak mı, ya da kayıt yönetim ekibinin projesinde mi."""
+        if not self.b.personel:
+            return bool(sahip) and (sahip == self.b.kullanici or sahip in self.ekip)
+        if not self.b.proje or not sahip:
+            return True
+        profil = self.profiller.get(sahip)
+        # Profili olmayan sorumlunun kaydı Frappe CRM'den gelmiştir. Yönetim ekibi onu da görür.
+        return profil is None or profil.proje == self.b.proje
+
+    def sorumlular(self) -> list[dict]:
+        """Yönetim ekibinin kayıt atayabileceği kişiler: projedeki ortaklar ve ağ liderleri."""
+        secilen = [
+            p
+            for p in self.profiller.values()
+            if p.rol in ("ortak", "ag-lideri") and p.ortak_kodu and (not self.b.proje or p.proje == self.b.proje)
+        ]
+        self.adlari_yukle([p.kullanici for p in secilen])
+        return [{"kod": p.ortak_kodu, "ad": self._adlar[p.kullanici]} for p in secilen]

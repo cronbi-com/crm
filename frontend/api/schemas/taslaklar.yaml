@@ -1,0 +1,280 @@
+TaslakTuru:
+  type: string
+  description: Taslağın konusu. `karar` bir karara cevap, `kural` bir kural taslağına değişikliktir.
+  enum: [karar, kural]
+TaslakDurumu:
+  type: string
+  description: >-
+    Taslağın durumu. `taslak` incelenmeyi bekler. `onaylandi` normal ekranda onaylandı.
+    `reddedildi` reddedildi. `eskidi` hedef kayıt taslaktan sonra değişti.
+  enum: [taslak, onaylandi, reddedildi, eskidi]
+TaslakHedefi:
+  type: object
+  description: >-
+    Taslağın değiştireceği kayıt. Kararda `kod` karar numarasıdır. Kuralda `kod` ortak türünün
+    kısa adı, `surum` kural taslağının numarasıdır.
+  required: [kod]
+  properties:
+    kod:
+      type: string
+      description: Kararın numarası ya da ortak türünün kısa adı.
+      examples: [K-0002, kadrolu-uzman]
+    surum:
+      type: integer
+      minimum: 1
+      description: Kural taslağının numarası. Kararda gönderilmez.
+TaslakIstegi:
+  type: object
+  description: Taslak hazırlama isteği. Hazırlanan taslak hiçbir kaydı değiştirmez.
+  required: [tur, hedef, istek]
+  properties:
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/TaslakTuru'
+    hedef:
+      $ref: '../openapi.yaml#/components/schemas/TaslakHedefi'
+    istek:
+      type: string
+      maxLength: 500
+      description: Kullanıcının yalın Türkçe isteği. Kararda boş olabilir.
+      examples: ['Prim oranını yüzde 10 yapın.']
+TaslakAlani:
+  type: object
+  description: Kaydın bir alanı ve okunur değeri. Değeri sunucu yazar.
+  required: [alan, etiket, deger]
+  properties:
+    alan:
+      type: string
+      description: Alanın sabit adı, örneğin `maas-prim.prim_orani`.
+    etiket:
+      type: string
+      description: Alanın ekrandaki adı.
+    deger:
+      type: string
+      description: Alanın okunur değeri, örneğin `%5`.
+TaslakHali:
+  type: object
+  description: Kaydın bir hâli. Taslakta biri şimdiki, biri taslaktaki hâldir.
+  required: [ozet, alanlar]
+  properties:
+    ozet:
+      type: string
+      description: Hâli anlatan yalın cümle. Sunucu kurallarla yazar.
+    alanlar:
+      type: array
+      description: Hâlin alanları. Önce ve sonra hâllerinde aynı sıradadır.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/TaslakAlani'
+TaslakFarki:
+  type: object
+  description: Taslakta değişen bir alan.
+  required: [alan, etiket, once, sonra]
+  properties:
+    alan:
+      type: string
+      description: Alanın sabit adı.
+    etiket:
+      type: string
+      description: Alanın ekrandaki adı.
+    once:
+      type: string
+      description: Alanın şimdiki okunur değeri.
+    sonra:
+      type: string
+      description: Alanın taslaktaki okunur değeri.
+TaslakGerekcesi:
+  type: object
+  description: Taslağı açıklayan bir kural. Gerekçeyi sunucu kuralları yazar, model yazmaz.
+  required: [kural, cumle]
+  properties:
+    kural:
+      type: string
+      description: Kuralın sabit adı, örneğin `karar.odeme-kapanis-onayli`.
+    cumle:
+      type: string
+      description: Kuralın bu taslak için yalın cümlesi.
+TaslakKaynagi:
+  type: object
+  description: Taslağın okuduğu kayıt.
+  required: [tur, baslik, adres]
+  properties:
+    tur:
+      type: string
+      description: Kaydın türü, örneğin `karar` ya da `kural-surumu`.
+    baslik:
+      type: string
+      description: Kaydın okunur adı.
+    adres:
+      type: string
+      pattern: '^/'
+      description: Kaydın uygulama içi adresi.
+TaslakEtkisi:
+  type: object
+  description: Taslağın para etkisi. Tutarı sunucu hesaplar. Yönü cümle söyler.
+  required: [tutar, cumle]
+  properties:
+    tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    cumle:
+      type: string
+      description: Tutarın yeri `{{tutar}}` ile gösterilen tam cümle.
+KararUygulamasi:
+  type: object
+  description: Taslak onaylanınca karar ucuna gidecek cevap.
+  required: [tur, no, secim]
+  properties:
+    tur:
+      type: string
+      enum: [karar]
+      description: Uygulamanın türü.
+    no:
+      type: string
+      description: Kararın numarası.
+    secim:
+      $ref: './yonetim.yaml#/KararSecenegi'
+KuralUygulamasi:
+  type: object
+  description: Taslak onaylanınca kural taslağı ucuna gidecek gövde.
+  required: [tur, kural_turu, surum, yururluk_tarihi, bloklar]
+  properties:
+    tur:
+      type: string
+      enum: [kural]
+      description: Uygulamanın türü.
+    kural_turu:
+      type: string
+      description: Ortak türünün kısa adı.
+    surum:
+      type: integer
+      minimum: 1
+      description: Kural taslağının numarası.
+    yururluk_tarihi:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: Sürümün geçerli olacağı ilk gün.
+    bloklar:
+      type: array
+      description: Taslaktaki bloklar, çalışma sırasıyla.
+      items:
+        type: object
+        description: Bir blok ve ayarları.
+        required: [tur, ayarlar]
+        properties:
+          tur:
+            $ref: '../openapi.yaml#/components/schemas/KuralBloguTuru'
+          ayarlar:
+            type: object
+            additionalProperties: true
+            description: Bloğun ayarları.
+Taslak:
+  type: object
+  description: >-
+    Asistanın hazırladığı sürümlü taslak. Taslak hiçbir kaydı değiştirmez. Onay her zaman
+    normal karar ya da kural ucundan, taslağın sürümüyle gelir. Sürüm değiştiyse o uç 409 döner.
+  required:
+    [
+      kimlik,
+      surum,
+      tur,
+      durum,
+      hedef,
+      istek,
+      baslik,
+      olusturan,
+      uretim,
+      olusturma_zamani,
+      once,
+      sonra,
+      farklar,
+      gerekce,
+      kaynaklar,
+      etki,
+      onay_turu,
+      geri_alinabilir,
+      uygulama,
+    ]
+  properties:
+    kimlik:
+      type: string
+      description: Taslağın kimliği. Aynı hedefin açık taslağı aynı kimliği korur.
+      examples: [T-0001]
+    surum:
+      type: integer
+      minimum: 1
+      description: Taslağın sürümü. Taslak her yeniden hazırlanınca bir artar.
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/TaslakTuru'
+    durum:
+      $ref: '../openapi.yaml#/components/schemas/TaslakDurumu'
+    hedef:
+      $ref: '../openapi.yaml#/components/schemas/TaslakHedefi'
+    istek:
+      type: string
+      description: Taslağı başlatan istek.
+    baslik:
+      type: string
+      description: Taslağın kısa başlığı.
+    olusturan:
+      type: string
+      enum: [asistan]
+      description: Taslağı hazırlayan. Bu uçta her zaman asistandır.
+    uretim:
+      type: string
+      enum: [kural]
+      description: Taslağın nasıl üretildiği. `kural` sunucu kurallarıyla, model olmadan demektir.
+    olusturma_zamani:
+      type: string
+      format: date-time
+      description: Bu sürümün hazırlandığı an.
+    once:
+      $ref: '../openapi.yaml#/components/schemas/TaslakHali'
+    sonra:
+      $ref: '../openapi.yaml#/components/schemas/TaslakHali'
+    farklar:
+      type: array
+      description: Değişen alanlar. Boş liste taslağın bir şey değiştirmediğini söyler.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/TaslakFarki'
+    gerekce:
+      type: array
+      description: Taslağı açıklayan kurallar. En az bir kural vardır.
+      minItems: 1
+      items:
+        $ref: '../openapi.yaml#/components/schemas/TaslakGerekcesi'
+    kaynaklar:
+      type: array
+      description: Taslağın okuduğu kayıtlar. En az bir kaynak vardır.
+      minItems: 1
+      items:
+        $ref: '../openapi.yaml#/components/schemas/TaslakKaynagi'
+    etki:
+      description: Taslağın para etkisi. Sunucu bilmiyorsa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/TaslakEtkisi'
+        - type: 'null'
+    onay_turu:
+      type: string
+      enum: [para, kural]
+      description: Onayın etkisi. `para` ödemeyi, `kural` hesap kuralını değiştirir.
+    geri_alinabilir:
+      type: boolean
+      description: Onay geri alınabiliyorsa doğrudur.
+    uygulama:
+      description: Onay için normal uca gidecek gövde. Ekran bu gövdeyi değiştirmeden gönderir.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/KararUygulamasi'
+        - $ref: '../openapi.yaml#/components/schemas/KuralUygulamasi'
+TaslakBagi:
+  type: object
+  description: >-
+    Onayın hangi taslaktan geldiğini söyler. Sunucu sürümü denetler. Taslak bu arada değiştiyse
+    ya da hedef kayıt değiştiyse 409 döner.
+  required: [kimlik, surum]
+  properties:
+    kimlik:
+      type: string
+      description: Taslağın kimliği.
+    surum:
+      type: integer
+      minimum: 1
+      description: Kullanıcının incelediği taslak sürümü.

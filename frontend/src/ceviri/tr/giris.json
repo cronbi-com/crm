@@ -1,0 +1,62 @@
+{
+  "rotalar": {
+    "giris": {
+      "baslik": "Giriş",
+      "soru": "Hesabınıza nasıl girersiniz?"
+    }
+  },
+  "form": {
+    "eposta": "E-posta",
+    "parola": "Parola",
+    "girisYapin": "Giriş yapın"
+  },
+  "dogrulama": {
+    "epostaGerekli": "E-posta adresinizi yazın.",
+    "epostaGecersiz": "E-posta adresi doğru yazılmamış. Örneğin ad@ornek.com yazın.",
+    "parolaGerekli": "Parolanızı yazın."
+  },
+  "hata": {
+    "baslik": "Giriş yapılamadı",
+    "girisHatali": "E-posta ya da parola yanlış. İkisini kontrol edin. Sonra yeniden deneyin.",
+    "cokDeneme": "Çok sayıda deneme yaptınız. Biraz bekleyin. Sonra yeniden deneyin.",
+    "oturumAcilamadi": "Tarayıcınız çerezleri engelliyor olabilir. Çerezlere izin verin. Sonra yeniden deneyin.",
+    "kimlikDogrulanamadi": "Giriş doğrulanamadı. Giriş düğmesine yeniden basın.",
+    "hesapYok": "Bu hesap sistemde kayıtlı değil. Yöneticinize yazın.",
+    "baglantiYok": "Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edin. Sonra yeniden deneyin.",
+    "sunucuHatasi": "Sistemde bir sorun var. Birkaç dakika bekleyin. Sonra yeniden deneyin.",
+    "hazirDegil": "Bu giriş yolu henüz hazır değil. Yöneticinize yazın.",
+    "bilinmeyen": "Giriş yapılamadı. Biraz bekleyin. Sonra yeniden deneyin."
+  },
+  "oturumKapandi": {
+    "baslik": "Oturumunuz kapandı",
+    "metin": "Yeniden giriş yapın. Sonra kaldığınız sayfaya dönersiniz."
+  },
+  "cikisYapildi": {
+    "baslik": "Çıkış yaptınız",
+    "metin": "Hesabınız bu cihazda kapandı. Yeniden girmek için bilgilerinizi yazın."
+  },
+  "acikOturum": {
+    "baslik": "Oturumunuz açık",
+    "kisi": "{{ad}} olarak girdiniz.",
+    "rol": "Rolünüz {{rol}}.",
+    "devamEdin": "Devam edin",
+    "cikisYapin": "Çıkış yapın",
+    "cikisHatasi": "Çıkış yapılamadı. İnternet bağlantınızı kontrol edin. Sonra yeniden deneyin."
+  },
+  "keycloak": {
+    "aciklama": "Giriş için kurumunuzun giriş sayfası açılır. Orada e-posta ve parolanızı yazın."
+  },
+  "ornek": {
+    "baslik": "Örnek kişiyle girin",
+    "aciklama": "Bu bölüm yalnız geliştirmede görünür. Uygulamayı seçtiğiniz kişinin gözüyle görürsünüz. Gerçek parola gerekmez.",
+    "olarakGirin": "{{ad}} olarak girin",
+    "kisi": "Örnek kişi {{ad}}."
+  },
+  "roller": {
+    "sahip": "Sahip",
+    "muhasebe": "Muhasebe",
+    "operasyon": "Operasyon",
+    "agLideri": "Ağ lideri",
+    "ortak": "Ortak"
+  }
+}

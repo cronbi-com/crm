@@ -1,0 +1,88 @@
+/*
+ * Ana öneri listesi. Ant Design X Prompts üzerine kuruludur.
+ * Öğe açık yüzeyde ince kenarlı bir düğmedir. Kenar düğmenin sınırını gösterir.
+ * Kutu içinde kutu yoktur. İkon kutusu düğmenin içinde eş merkezli yarıçap taşır.
+ */
+.kok {
+  min-inline-size: 0;
+}
+
+.liste.liste {
+  gap: var(--sp-bosluk-b2);
+}
+
+.oge.oge {
+  --dis-yaricap: var(--sp-yaricap-orta);
+  --dis-dolgu: var(--sp-bosluk-b2);
+
+  flex: 1 1 15rem;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b4) var(--sp-bosluk-b2) var(--sp-bosluk-b2);
+  border-color: var(--sp-renk-kenar);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  text-align: start;
+  transition:
+    background-color var(--sp-sure-kisa-kapanis) var(--sp-egri),
+    box-shadow var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.kok[data-yon='dikey'] .oge.oge {
+  flex: none;
+  inline-size: 100%;
+}
+
+.oge.oge:hover {
+  background: var(--sp-renk-yuzey-ikincil);
+  box-shadow: var(--sp-golge-yuzey);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.oge.oge:disabled {
+  color: var(--sp-renk-devre-disi-metin);
+  cursor: not-allowed;
+}
+
+.oge :global(.ant-prompts-icon) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  inline-size: var(--sp-kontrol-yuksekligi);
+  block-size: var(--sp-kontrol-yuksekligi);
+  border-radius: var(--sp-yaricap-ic);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.icerik.icerik {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.oge :global(.ant-prompts-label) {
+  margin: 0;
+  color: inherit;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  white-space: normal;
+}
+
+.oge :global(.ant-prompts-desc) {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  white-space: normal;
+}

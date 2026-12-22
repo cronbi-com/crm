@@ -1,0 +1,214 @@
+/*
+ * Akıllı süzgeç. Bütün değerler semantik tokenlardan gelir.
+ * Kutu içinde kutu yoktur. Sonuç alanı yüzey çizmez, boşluk ve yazıyla ayrılır.
+ */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.ust {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+}
+
+.etiket {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.ipucu {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Tek satırlık hap biçimli kutu. Düğme kutunun içinde eş merkezli bir dairedir. */
+.sender.sender {
+  --dis-yaricap: var(--sp-yaricap-tam);
+  --dis-dolgu: var(--sp-bosluk-b1);
+
+  min-height: var(--sp-kontrol-yuksekligi);
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b1) var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  border-color: var(--sp-renk-kenar);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey);
+  box-shadow: none;
+}
+
+.girdi {
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.dugme {
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+  border-radius: var(--sp-yaricap-tam);
+}
+
+/* Öneri listesi markalıdır. Yazı 14 px altına inmez. */
+.acilir {
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+  background: var(--sp-renk-yuzey);
+  border-radius: var(--sp-yaricap-orta);
+  box-shadow: var(--sp-golge-acilir);
+}
+
+.acilir :global(.ant-cascader-menu) {
+  height: auto;
+  max-height: calc(var(--sp-dokunma-alani) * 6);
+  min-width: 0;
+  padding: var(--sp-bosluk-b1);
+}
+
+.acilir :global(.ant-cascader-menu-item) {
+  display: flex;
+  align-items: center;
+  min-height: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  white-space: normal;
+  border-radius: var(--sp-yaricap-kucuk);
+  transition: background-color var(--sp-sure-kisa-acilis) var(--sp-egri);
+}
+
+/*
+ * Klavyeyle etkin öneri. Seçili durum değildir, yalnız zemin tonu değişir.
+ * antd bu öğeyi seçili gibi koyu boyar. Renkler burada tokenlardan gelir ve okunur kalır.
+ */
+.acilir
+  :global(
+    .ant-cascader-menu
+      .ant-cascader-menu-item.ant-cascader-menu-item-active:not(.ant-cascader-menu-item-disabled)
+  ),
+.acilir
+  :global(
+    .ant-cascader-menu
+      .ant-cascader-menu-item.ant-cascader-menu-item-active:not(
+        .ant-cascader-menu-item-disabled
+      ):hover
+  ) {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.sonucAlani {
+  min-width: 0;
+}
+
+.bekleme,
+.sonuc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.cumle {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.ikincil {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.iskelet {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iskelet :global(*),
+  .iskelet :global(*)::before,
+  .iskelet :global(*)::after {
+    animation: none;
+  }
+}
+
+/* "Örnek" sözcüğü bilgi tonundadır. Simge ve sözcük birlikte okunur. */
+.ornek {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  align-self: flex-start;
+  margin: 0;
+  color: var(--sp-durum-bilgi-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Hap biçimli etiket. Kaldırma düğmesi içinde eş merkezli bir dairedir. */
+.parca.parca {
+  --dis-yaricap: var(--sp-yaricap-tam);
+  --dis-dolgu: 0px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  min-block-size: var(--sp-dokunma-alani);
+  margin: 0;
+  padding-inline: var(--sp-bosluk-b3) 0;
+  border: none;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  white-space: normal;
+}
+
+.kaldir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: none;
+  border-radius: var(--sp-yaricap-tam);
+  background: transparent;
+  color: var(--sp-renk-metin-ikincil);
+  font: inherit;
+  cursor: pointer;
+  transition: color var(--sp-sure-kisa-acilis) var(--sp-egri);
+}
+
+.kaldir:hover {
+  color: var(--sp-renk-baslik);
+}
+
+/* Alanın kutusu. Liste açılınca sayfa kayarsa alan yapışkan üst çubuğun altında kalır. */
+.alanKutusu {
+  min-inline-size: 0;
+}

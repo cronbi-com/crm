@@ -1,0 +1,106 @@
+/*
+ * Hakediş aylarının telefon görünümü.
+ * Bölümler boşlukla ayrılır. Kartlar beyaz yüzey ve gölgeyle ayrılır. Kenar çizgisi yoktur.
+ * Bütün değerler merkezi tokenlardan gelir.
+ */
+
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.ust,
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.metin,
+.kazanc,
+.ikincil {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.kazanc {
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.ikincil {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.kartlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * Kart, bağlantının görünmez alanını sınırlar.
+ * AI düğmesi bağlantıdan sonra gelir. Bu yüzden görünmez alanın üstünde durur ve basılabilir.
+ */
+.kart {
+  position: relative;
+}
+
+/*
+ * Ayın adı bağlantıdır. Görünmez alanı bütün kartı kaplar.
+ * Böylece kartın her yerine dokunulur. Yazı rengi başlıktan gelir.
+ */
+.kartBaglantisi {
+  color: inherit;
+  text-decoration: none;
+}
+
+.kartBaglantisi::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+}
+
+/* Ayın adı ve durumu. Ekran darsa durum adın altına iner. AI düğmesi sağ üstte kalır. */
+.baslikGrubu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.ayAdi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.ayrinti {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+}

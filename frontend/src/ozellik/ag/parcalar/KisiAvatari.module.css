@@ -1,0 +1,32 @@
+/* Avatar boyutu ağaç çizgilerinin hizasını da belirler. Değer --agac-avatar ile paylaşılır. */
+.kok {
+  --avatar-boyut: var(--agac-avatar, calc(var(--sp-bosluk-b5) + var(--sp-bosluk-b4)));
+
+  flex: none;
+  inline-size: var(--avatar-boyut);
+  block-size: var(--avatar-boyut);
+  line-height: var(--avatar-boyut);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-metin);
+  background: var(--sp-renk-yuzey-ikincil);
+  /* Beyaz ayrım halkası ve mikro gölge. Üst üste binen avatarlar birbirinden net ayrılır. */
+  box-shadow:
+    0 0 0 2px var(--sp-renk-yuzey),
+    var(--sp-golge-mikro);
+}
+
+.kok[data-kendisi] {
+  color: var(--sp-renk-vurgu-ustu-metin);
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.kok[data-gizli] {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.kok[data-boyut='buyuk'] {
+  --avatar-boyut: calc(var(--sp-bosluk-b6) + var(--sp-bosluk-b5));
+
+  font-size: var(--sp-yazi-buyuk);
+}

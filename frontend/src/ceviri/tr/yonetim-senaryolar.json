@@ -1,0 +1,136 @@
+{
+  "rotalar": {
+    "yonetim-senaryolar": {
+      "baslik": "Senaryolar",
+      "soru": "Hangi senaryolar denendi?"
+    },
+    "yonetim-senaryo": {
+      "baslik": "Senaryo",
+      "soru": "Bu kural bana kaça mal olur?"
+    }
+  },
+  "liste": {
+    "sayi": "{{sayi}} senaryo denendi.",
+    "tabloBasligi": "Denenen senaryolar",
+    "sutunSenaryo": "Senaryo",
+    "sutunTur": "Ortak türü",
+    "sutunDurum": "Durum",
+    "sutunSonuc": "Sonuç",
+    "bosBaslik": "Henüz senaryo denenmedi.",
+    "bosAciklama": "Senaryoyu bir kuralın taslak sürümünden başlatırsınız. Taslağı açın ve geçmiş veriyle deneyin.",
+    "akilliYerTutucu": "Örneğin: tamamlanan senaryolar",
+    "suzgecSayi": "{{toplam}} senaryodan {{sayi}} tanesi süzgece uyuyor.",
+    "suzgecBosBaslik": "Bu süzgece uyan senaryo yok.",
+    "suzgecBosAciklama": "Süzgeci temizleyin. Sonra bütün senaryoları görürsünüz.",
+    "temizle": "Süzgeci temizleyin"
+  },
+  "durum": {
+    "sirada": "Sırada",
+    "calisiyor": "Çalışıyor",
+    "tamamlandi": "Tamamlandı",
+    "hata": "Hata oldu"
+  },
+  "hata": {
+    "yasakBaslik": "Bu sayfayı göremezsiniz.",
+    "bulunamadiBaslik": "Bu senaryo bulunamadı.",
+    "bulunamadiAciklama": "Senaryonun numarası yanlış olabilir. Senaryo listesine dönün ve senaryoyu oradan seçin."
+  },
+  "sonuc": {
+    "listeyeDonun": "Senaryolara dönün",
+    "donem": "Senaryo {{baslangic}} ile {{bitis}} arasını kapsar.",
+    "cevapBasligi": "Sonuç",
+    "eskiToplam": "Eski kuralla {{tutar}} ödenirdi.",
+    "taslakToplam": "Taslakla {{tutar}} ödenirdi.",
+    "farkAz": "Taslak {{tutar}} daha az ödetir.",
+    "farkFazla": "Taslak {{tutar}} daha fazla ödetir.",
+    "farkAyni": "Toplam değişmez.",
+    "taslagaDonun": "Taslağa dönün",
+    "taslakAciklamasi": "Sonuç uygunsa taslağı açın ve oradan yayınlayın.",
+    "siradaMetni": "Bu senaryo sırada bekliyor. Bu sayfa sonuç gelince kendiliğinden yenilenir.",
+    "calisiyorMetni": "Bu senaryo şu an çalışıyor. Bu sayfa sonuç gelince kendiliğinden yenilenir.",
+    "hataMetni": "Bu senaryo bir hata yüzünden bitmedi. Taslaktan senaryoyu yeniden başlatın."
+  },
+  "kurallar": {
+    "baslik": "Kurallar",
+    "eski": "Eski kural",
+    "taslak": "Taslak"
+  },
+  "turler": {
+    "baslik": "Türlere göre",
+    "degisir": "{{etiket}}: {{eski}} yerine {{yeni}} ödenirdi.",
+    "degismez": "{{etiket}}: değişmez.",
+    "sirketDegisir": "Şirket bütün ortaklara {{eski}} yerine {{yeni}} öderdi.",
+    "sirketDegismez": "Şirketin bütün ortaklara ödediği toplam {{eski}} olarak kalırdı."
+  },
+  "degisiklikler": {
+    "baslik": "En büyük değişiklikler",
+    "az": "{{etiket}} {{tutar}} daha az alırdı.",
+    "fazla": "{{etiket}} {{tutar}} daha fazla alırdı.",
+    "bos": "Hiçbir ortağın tutarı değişmez."
+  },
+  "aylar": {
+    "baslik": "Aylara göre",
+    "sonOnIki": "Tabloda son 12 ay görünür.",
+    "hepsi": "Tabloda bütün aylar görünür.",
+    "butunAylariGorun": "Bütün ayları görün",
+    "sutunAy": "Ay",
+    "sutunEski": "Eski",
+    "sutunTaslak": "Taslak",
+    "sutunFark": "Fark"
+  },
+  "ortaklar": {
+    "baslik": "Bütün ortaklar",
+    "sutunOrtak": "Ortak",
+    "sutunEski": "Eski",
+    "sutunTaslak": "Taslak",
+    "sutunFark": "Fark"
+  },
+  "notlar": {
+    "baslik": "Notlar"
+  },
+  "telefon": {
+    "turEtiketi": "Tür: {{tur}}",
+    "yon": {
+      "fazla": "Artar",
+      "az": "Azalır",
+      "ayni": "Değişmez"
+    },
+    "gorunum": {
+      "etiket": "Hangi tutarı görmek istiyorsunuz?",
+      "simdiki": "Şimdiki",
+      "taslak": "Taslak",
+      "fark": "Fark"
+    },
+    "gorunumAciklamasi": {
+      "simdiki": "Kartlar şimdiki kuralla ödenen tutarı gösterir.",
+      "taslak": "Kartlar taslakla ödenecek tutarı gösterir.",
+      "fark": "Kartlar taslağın tutarı ne kadar değiştirdiğini gösterir."
+    },
+    "tur": {
+      "simdiki": "Şimdiki kuralla {{tutar}} ödenir.",
+      "taslak": "Taslakla {{tutar}} ödenirdi.",
+      "fazla": "Taslak bu türe {{tutar}} daha fazla ödetir.",
+      "az": "Taslak bu türe {{tutar}} daha az ödetir.",
+      "ayni": "Bu türün tutarı değişmez."
+    },
+    "sirketBasligi": "Bütün türler",
+    "grafik": {
+      "baslik": "Türlere göre fark",
+      "ozet": "Grafik her türün farkını gösterir. Çubuk sağa uzarsa taslak daha fazla ödetir. Çubuk sola uzarsa taslak daha az ödetir.",
+      "seri": "Fark"
+    },
+    "ayrintiBasligi": "Ayrıntılar",
+    "aylarSonOnIki": "Listede son 12 ay görünür.",
+    "aylarHepsi": "Listede bütün aylar görünür."
+  },
+  "masaustu": {
+    "sayilarBasligi": "Toplamlar",
+    "sayilarAciklama": "Bu sayıları sunucu hesaplar. Fark, taslağın toplamı ne kadar değiştirdiğini gösterir.",
+    "yanYanaBasligi": "Şimdiki kural ve taslak",
+    "yanYanaAciklama": "Sol sütun şimdiki kuralı gösterir. Sağ sütun taslağı gösterir. Her satır bir ortak türüdür."
+  },
+  "ai": {
+    "senaryo": "{{no}} numaralı senaryo: {{baslik}}",
+    "bolum": "{{konu}} için {{bolum}}"
+  }
+}

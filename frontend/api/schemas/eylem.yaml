@@ -1,0 +1,34 @@
+KayitEylemiKimligi:
+  type: string
+  description: >-
+    Kayıt için sunulan yapay zekâ eylemi. `acikla` hesap izini açar. `sor` asistana sorar.
+    `taslak` bir taslak ister. `ozetle` özet ister. `rapor` grafik, tablo ve neden ile sonuç
+    raporunu açar.
+  enum: [acikla, sor, taslak, ozetle, rapor]
+KayitEylemi:
+  type: object
+  description: >-
+    Bir kayıtta bir yapay zekâ eyleminin izni (C6 sözleşmesi). Sunucu listeyi kullanıcının rolüne
+    göre kurar. Ekran yalnız izinli eylemleri açar. İzinsiz eylemi kapalı gösterir ve nedenini
+    söyler. Sunucu yetkiyi her istekte yeniden denetler.
+  required: [kimlik, izinli, onay_gerekli]
+  properties:
+    kimlik:
+      $ref: '../openapi.yaml#/components/schemas/KayitEylemiKimligi'
+    izinli:
+      type: boolean
+      description: Kullanıcı bu eylemi bu kayıtta kullanabiliyorsa doğrudur.
+    onay_gerekli:
+      type: boolean
+      description: >-
+        Eylemin sonucu bir insanın onayını bekliyorsa doğrudur. Örneğin karar taslağını Sahip
+        onaylar.
+    neden_yok:
+      type: [string, 'null']
+      description: Eylem izinli değilse nedenini anlatan yalın Türkçe cümle.
+      examples: [Kararı yalnız Sahip verir.]
+KayitEylemleri:
+  type: array
+  description: Kaydın yapay zekâ eylemleri. Sıra ekrandaki sıradır.
+  items:
+    $ref: '../openapi.yaml#/components/schemas/KayitEylemi'

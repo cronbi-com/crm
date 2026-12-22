@@ -1,0 +1,40 @@
+{
+  "paket": "P4",
+  "durum": "hazir",
+  "tamamlanan": [
+    "1. /yonetim Özet: ilk ekranda koyu cevap bölümünde üç cümle ve tek 'Kararları görün' düğmesi. Ayrıntılar katlamanın altında. Düğme kısa ekranda alt sekmelerin üstüne yapışır.",
+    "2. /yonetim/kararlar: karar kuyruğu tek koyu bölümde, her karar KararKarti ile. Ne, neden, para etkisi ve iki seçenek (Onaylayın, Reddedin) onay penceresiyle. Kabuğun karar-kuyrugu yuvası kayıt defteriyle dolduruldu (masaüstünde açık şerit).",
+    "3. /yonetim/ay-kapanisi/:ay: açık, ön kapanış, onaylı ve ödeme talebi açıldı adımları numaralı liste olarak. Sıradaki adım tek düğme ve onay penceresiyle. Ön kapanış farkları sunucudan gelir. Ekran kendiliğinden adım çalıştırmaz.",
+    "4. /yonetim/odemeler: ortak başına KDV hariç tutar, KDV, stopaj, ödenecek tutar, belge türü ve belge durumu. Süzgeçler adreste (ay, durum, belge). Toplu onay yalnız Sahip için ve onay penceresiyle.",
+    "5. /yonetim/vergi: yasal biçim, KDV oranı, stopaj oranı, belge türü ve ortak sayısı sunucudan. 'Oranları mali müşavir onaylamalıdır.' uyarısı görünür.",
+    "6. API sözleşmesi: api/paths/yonetim.yaml ve api/schemas/{yonetim,vergi}.yaml genişletildi. Kök openapi.yaml değişmedi. Yeni işlemler var olan yol öğelerine eklendi: PATCH /yonetim/kararlar, PATCH /yonetim/ay-kapanisi/{ay}, PATCH /yonetim/odemeler. src/baglanti/api/tipler.ts npm run api:tipler ile yeniden üretildi.",
+    "7. Örnek API: src/baglanti/api/mock/yonetim.ts kapanış durum makinesi, karar verme, toplu onay ve sunucu tarafı rol denetimi. src/baglanti/api/mock/vergi.ts yönetim vergi ayrıntısı. Üretilen veri dosyaları elle değiştirilmedi.",
+    "8. Testler: src/baglanti/api/mock/yonetim.test.ts (23 işleyici testi), her ekranın görünüm modeli testleri (40 test), testler/e2e altında 5 Playwright dosyası (Chromium ve WebKit, 8 genişlik, 5 rol, axe, klavye)."
+  ],
+  "kalan": [
+    "Gerçek okurla denenmedi.",
+    "Gerçek iPhone Safari ve gerçek Android denemesi yapılmadı. Yalnız Playwright öykünmesi çalıştı.",
+    "Kararlar ekranında tekrarlanan 'Onaylayın' ve 'Reddedin' düğmeleri kartın adını ekran okuyucuya söylemez. KararKarti başlık kimliği verirse aria-describedby eklenebilir."
+  ],
+  "komutlar": [
+    { "komut": "npm ci", "sonuc": "pass" },
+    { "komut": "npm run api:denetim", "sonuc": "pass" },
+    { "komut": "npm run api:tipler", "sonuc": "pass" },
+    { "komut": "npx vitest run src/baglanti/api/mock", "sonuc": "pass", "not": "3 dosya, 42 test." },
+    { "komut": "npx vitest run src/ozellik/yonetim-*", "sonuc": "pass", "not": "40 test." },
+    { "komut": "E2E_PORT=5641 npx playwright test testler/e2e/", "sonuc": "pass", "not": "192 test geçti (Chromium ve WebKit). İnceleme düzeltmelerinden sonra yeniden çalıştı." },
+    { "komut": "npm run kalite", "sonuc": "pass", "not": "61 test dosyası, 529 test geçti. Bütün denetimler ve derleme geçti." },
+    { "komut": "E2E_PORT=5641 npm run test:e2e", "sonuc": "pass", "not": "İlk çalışma 4 işçiyle ve makine yükü 225 iken 255 zaman aşımıyla düştü. Hataların hepsi 5 saniyelik başlık bekleme zaman aşımıydı. Yük 60 civarına inince 2 işçiyle yeniden çalıştı: 808 testin 808i geçti (17,8 dakika)." },
+    { "komut": "Firefox testleri", "sonuc": "not_applicable", "not": "Kullanıcı kararıyla çalıştırılmaz." }
+  ],
+  "paylasilan_istekler": [
+    "src/katalog/MarkaliSecim: açık listede seçili seçeneğin zemini antd varsayılanından geliyor (rgb 74,74,74 üstünde rgb 22,22,22 metin, axe color-contrast hatası). P4 bunu yalnız kendi süzgeçlerinde classNames.popup ile tokenlarla düzeltti (src/ozellik/yonetim-odemeler/parcalar/Suzgecler.module.css). Düzeltme katalogda yapılmalı.",
+    "src/katalog/KararKarti: 'neden' (kararın neden beklediği) özelliği eklensin. P4 neden cümlesini şimdilik eylem yuvasına koyuyor.",
+    "src/katalog/KararKarti: başlık kimliği dışa verilsin. Karttaki düğmeler aria-describedby ile kartın adını söylesin.",
+    "src/uygulama/kabuk/Yuvalar.tsx: yuvadaki bileşen boş dönünce de data-yuva sarmalayıcısı çiziliyor ve <main> üstünde boş bir aralık kalıyor. Sarmalayıcı boşken gizlensin (.yuva:empty { display: none }).",
+    "src/baglanti/api/mock/ozet.ts (P1): bekleyen_karar_sayisi için mock/yonetim.ts içindeki bekleyenKararSayisi(proje) kullanılsın. Şimdi iki sayı aynı çıkar, çünkü karar durumları veri nesnesinde yerinde değişir. Yine de tek kaynak daha güvenlidir.",
+    "Örnek veri bandı 320 × 640 telefonda 134 px yer kaplıyor. Bant dar telefonda kısaltılırsa ilk ekran daha rahat sığar.",
+    "src/baglanti/api/mock/odemeler.ts (P3): ortak ekranındaki Ekim 2026 talepleri veri dosyasından gelir. Yönetim örnek API'sinde Ekim 2026 kapanışı açık başlar. Ortak ekranı da kapanış durumuna bağlanmak istenirse ayKapanisiBul(proje, ay) kullanılabilir."
+  ],
+  "notlar": "Ay kapanışını göstermek için örnek API'de Ekim 2026 açık ve kapatılabilir başlar. Ekim 2026 bitti, bu yüzden bu durum gerçekçidir. Ekim ödeme kararı (K-0001) ve Ekim ödeme talepleri kapanış 'ödeme talebi açıldı' durumuna gelince görünür. O zamana kadar kuyrukta 'Ekim 2026 ayını kapatın' kararı durur. Kasım 2026 bitmediği için kapatılamaz ve başlatma isteği 409 döner (P0 testi korunur). Ön kapanış farkları örnek API'de sabit kuralla üretilir: nakit ödenen ilk ortakta bir iade, üçüncüsünde geç gelen bir tahsilat. Talepler açılınca bu farklar talep tutarına yansır. Vergi oranları örnektir: şirket faturası KDV %20 ve stopaj yok, serbest meslek KDV %20, diğer profillerde KDV yok. Stopaj oranı veri dosyasında muhasebeye bırakıldığı için 'Muhasebe belirleyecek' yazar. Yetki sunucudadır: yanıtlar islem_yapabilir, secenekler ve toplu_onay_yapabilir alanlarını taşır. Arayüz bu alanlara göre düğmeleri gizler. Ön yüz tutar hesaplamaz. Bağımsız standards-reviewer incelemesi yapıldı. Bulunan 6 düzeltme (pencere odağı, istek sürerken kapanma, 409 sonrası yenileme, kapanırken başlık değişimi, boş geçen test, WebKit canlı bölge) uygulandı. Makine yükü çok yüksekti (yük ortalaması 100-250). Bu yüzden Playwright yardımcısındaki başlık bekleme süresi 60 saniyeye çıkarıldı. Bir P0 birim testi (yonlendirici.test.tsx) yük altında bir kez zaman aşımına uğradı, tek başına çalışınca geçti."
+}

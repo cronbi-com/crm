@@ -1,0 +1,161 @@
+/*
+ * Ana sekme tasarımı. SekmeGrubu ve Sekmeler bu tek dosyadan kalıtır.
+ * Başka hiçbir yerde sekme ya da seçim grubu stili yazılmaz.
+ *
+ * Kurallar:
+ * - Grup tek bir yüzeydir ve taşanı kırpar.
+ * - Köşe yalnız grubun başında ve sonundadır. İlk düğmenin sol köşeleri, son düğmenin sağ köşeleri
+ *   grubun yarıçapını alır. Ortadaki düğmelerde köşe yoktur.
+ * - Kayan koyu dolgu köşesizdir. Grubun kırpması onu uçlarda yuvarlatır. Kayarken köşe değişmez.
+ * - Üzerine gelme zemininde de ortada köşe yoktur.
+ * - Seçili yazı mürekkep zeminde okunur renktedir.
+ * - Kayma süresi ve eğrisi hareket tokenlarındandır. Az hareket tercihinde kayma olmaz.
+ */
+
+/* ---------- SekmeGrubu (antd Segmented) ---------- */
+.grup:global(.ant-segmented) {
+  --sekme-yaricap: var(--sp-yaricap-orta);
+
+  overflow: hidden;
+  padding: 0;
+  border-radius: var(--sekme-yaricap);
+  background: var(--sp-renk-yuzey-ikincil);
+  box-shadow: var(--sp-golge-mikro);
+}
+
+/*
+ * Düğmeler grubun bütün genişliğini paylaşır. Kap grubu genişletse de sağda boş alan kalmaz.
+ */
+.grup :global(.ant-segmented-group) {
+  gap: 0;
+  inline-size: 100%;
+}
+
+.grup :global(.ant-segmented-item) {
+  flex: 1 1 auto;
+}
+
+.grup :global(.ant-segmented-item),
+.grup :global(.ant-segmented-item::after),
+.grup :global(.ant-segmented-thumb) {
+  border-radius: 0;
+}
+
+.grup :global(.ant-segmented-item:first-child),
+.grup :global(.ant-segmented-item:first-child::after) {
+  border-start-start-radius: var(--sekme-yaricap);
+  border-end-start-radius: var(--sekme-yaricap);
+}
+
+.grup :global(.ant-segmented-item:last-child),
+.grup :global(.ant-segmented-item:last-child::after) {
+  border-start-end-radius: var(--sekme-yaricap);
+  border-end-end-radius: var(--sekme-yaricap);
+}
+
+.grup :global(.ant-segmented-item-label) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline: var(--sp-bosluk-b4);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  white-space: nowrap;
+}
+
+.grup :global(.ant-segmented-item-selected),
+.grup :global(.ant-segmented-item-selected .ant-segmented-item-label) {
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+.grup[data-blok] {
+  display: flex;
+  inline-size: 100%;
+}
+
+.grup[data-blok] :global(.ant-segmented-group) {
+  inline-size: 100%;
+}
+
+.grup[data-blok] :global(.ant-segmented-item) {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+/* ---------- Sekmeler (antd Tabs) ---------- */
+.sekmeler :global(.ant-tabs-nav)::before {
+  border-block-end: 0;
+}
+
+.sekmeler :global(.ant-tabs-nav) {
+  margin-block-end: var(--sp-bosluk-b4);
+}
+
+.sekmeler :global(.ant-tabs-nav-wrap) {
+  --sekme-yaricap: var(--sp-yaricap-orta);
+
+  overflow: hidden;
+  border-radius: var(--sekme-yaricap);
+  background: var(--sp-renk-yuzey-ikincil);
+  box-shadow: var(--sp-golge-mikro);
+}
+
+.sekmeler :global(.ant-tabs-nav-list) {
+  position: relative;
+}
+
+.sekmeler :global(.ant-tabs-tab),
+.sekmeler :global(.ant-tabs-tab + .ant-tabs-tab) {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 0 var(--sp-bosluk-b4);
+  min-block-size: var(--sp-dokunma-alani);
+  border-radius: 0;
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin);
+  transition:
+    color var(--sp-sure-orta-kapanis) var(--sp-egri),
+    background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+/*
+ * Sekmenin dokunma alanı bütün sekmedir. Sekme rolünü içteki düğme taşır.
+ * İç düğme bu alanı sözde öğeyle kaplar. Böylece rolü taşıyan öğenin alanı da 44 pikseli bulur.
+ */
+.sekmeler :global(.ant-tabs-tab-btn)::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+/* Seçili sekmenin üzerine gelince zemin değişmez. Yoksa açık zemin koyu dolguyu örter. */
+@media (hover: hover) {
+  .sekmeler :global(.ant-tabs-tab:not(.ant-tabs-tab-active):hover) {
+    background: var(--sp-renk-ayirici);
+    transition-duration: var(--sp-sure-orta-acilis), var(--sp-sure-kisa-acilis);
+  }
+}
+
+.sekmeler :global(.ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn) {
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+.sekmeler :global(.ant-tabs-ink-bar) {
+  inset-block: 0 !important;
+  block-size: 100% !important;
+  z-index: 0;
+  border-radius: 0;
+  background: var(--sp-renk-birincil);
+  transition:
+    left var(--sp-sure-orta-acilis) var(--sp-egri),
+    width var(--sp-sure-orta-acilis) var(--sp-egri);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sekmeler :global(.ant-tabs-ink-bar) {
+    transition: none;
+  }
+}

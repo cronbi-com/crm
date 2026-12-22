@@ -1,0 +1,297 @@
+"""CRM uçlarının yol tablosu. `rest.py` bu tabloyu kendi tablosuna ekler.
+
+Her uç önce oturumu ve rolü denetler. İş kuralı ilgili modüldedir.
+Frappe'nin izin ve doğrulama hataları burada sözleşmenin `{kod, mesaj}` gövdesine çevrilir.
+Eksik sütun ve eksik tablo hatası 409 `kurulum-eksik` olur. Uç bu durumda 500 dönmez.
+"""
+
+import json
+
+import frappe
+from werkzeug.wrappers import Response
+
+from sales_partner_core.baglam import ApiHatasi
+from sales_partner_core.crm import (
+    abonelik,
+    aktarim,
+    arama,
+    bildirim,
+    denetim,
+    destek,
+    ekler,
+    eposta,
+    gorunum,
+    kayitlar,
+    mukerrer,
+    ozel_alan,
+    teklif,
+    yonetim,
+)
+from sales_partner_core.crm.yetki import IZIN_YOK, crm_baglami, izinler
+
+ORNEK_VERI_AYARI = "sp_crm_ornek_veri"
+KURULUM_EKSIK = "Sunucu kurulumu eksik. Yöneticinize haber verin."
+KOD = r"(?P<kod>[A-Za-z0-9._@+-]+)"
+
+
+def ornek_veri_mi() -> bool:
+    """Örnek CRM verisi yüklü mü? Yüklüyse yanıtlar `X-Ornek-Veri: 1` başlığını taşır."""
+    return bool(frappe.db.get_default(ORNEK_VERI_AYARI))
+
+
+def _json(govde, durum: int = 200) -> Response:
+    yanit = Response(
+        json.dumps(govde, ensure_ascii=False), status=durum, content_type="application/json; charset=utf-8"
+    )
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
+def _govde():
+    try:
+        ham = frappe.request.get_data(as_text=True)
+        return json.loads(ham) if ham else None
+    except (ValueError, TypeError):
+        return None
+
+
+def _sorgu(ad: str):
+    return frappe.request.args.get(ad)
+
+
+def frappe_hatasini_cevir(hata: Exception) -> ApiHatasi:
+    """Frappe'nin izin ve doğrulama hatasını sözleşmenin hata gövdesine çevirir."""
+    # Frappe hatayı ayrıca ileti kutusuna yazar. Yanıt bu uygulamanın gövdesidir, kutu boşaltılır.
+    frappe.clear_messages()
+    if isinstance(hata, frappe.PermissionError):
+        return ApiHatasi(403, "yetki-yok", IZIN_YOK)
+    if isinstance(hata, frappe.InvalidPhoneNumberError):
+        return ApiHatasi(400, "alan-gecersiz", "Telefon alanını düzeltin.")
+    if isinstance(hata, frappe.InvalidEmailAddressError):
+        return ApiHatasi(400, "alan-gecersiz", "E-posta alanını düzeltin.")
+    if isinstance(hata, frappe.TimestampMismatchError):
+        return kayitlar.surum_eski()
+    return ApiHatasi(400, "alan-gecersiz", "Kayıt bu hâliyle kaydedilemedi. Bilgileri denetleyin.")
+
+
+def sema_hatasi_mi(hata: Exception) -> bool:
+    """Hata eksik sütun ya da eksik tablo hatası mı? MariaDB'de kodlar 1054 ve 1146'dır."""
+    return bool(frappe.db.is_missing_column(hata) or frappe.db.is_table_missing(hata))
+
+
+def kurulum_eksik(hata: Exception) -> ApiHatasi:
+    """Veritabanı şeması eksikken 409 hatasını hazırlar. Yazıları geri alır ve ayrıntıyı hata kaydına yazar.
+
+    Ölçülen durum: tradehub_core'un `before_insert` kancası `User.tradehub_tenant` sütununu okur.
+    Sütunu bir yama ekler. Yama çalışmadıysa CRM yazması MariaDB 1054 hatası verir.
+    Hata kaydına istek gövdesi, sorgu değeri ve gizli bilgi yazılmaz.
+    """
+    frappe.db.rollback()
+    frappe.clear_messages()
+    istek = getattr(frappe.local, "request", None)
+    yol = f"{istek.method} {str(istek.args.get('yol') or '')[:140]}" if istek else "istek yok"
+    ayrinti = f"Uç: {yol}\nHata: {type(hata).__name__} {hata}\n\n{frappe.get_traceback()}"
+    try:
+        frappe.log_error(title="CRM ucu: veritabanı şeması eksik", message=ayrinti)
+        # Yazılar yukarıda geri alındı. Burada yalnız hata kaydı kesinleşir.
+        # Kesinleşmezse yönlendiricinin geri alması hata kaydını da siler.
+        frappe.db.commit()
+    except Exception:
+        # Hata kaydı da başka uygulamaların kancalarından geçer. Kayıt yazılamazsa yanıt yine 409 olur.
+        # Ayrıntı bu durumda sunucunun günlük dosyasına yazılır.
+        frappe.db.rollback()
+        frappe.logger("sales_partner_core").exception("CRM ucu: veritabanı şeması eksik. %s", yol)
+    return ApiHatasi(409, "kurulum-eksik", KURULUM_EKSIK)
+
+
+def _calistir(is_):
+    """İşi çalıştırır ve Frappe hatalarını sözleşmenin hatasına çevirir."""
+    try:
+        return is_()
+    except (frappe.PermissionError, frappe.ValidationError) as hata:
+        # Yönlendirici `ApiHatasi` görünce yazıları geri alır.
+        raise frappe_hatasini_cevir(hata) from hata
+    except (frappe.db.OperationalError, frappe.db.ProgrammingError) as hata:
+        # Yalnız şema hatası ele alınır. Kilit ve bağlantı hatası gibi diğer hatalar olduğu gibi çıkar.
+        if not sema_hatasi_mi(hata):
+            raise
+        raise kurulum_eksik(hata) from hata
+
+
+def uc(is_, durum: int = 200, govdeli: bool = False, sorgu: tuple[str, ...] = ()):
+    """İşi uç işlevine çevirir. İş `(b, [yol değişkeni], [sorgu değerleri], [gövde])` alır."""
+
+    def calis(**yol) -> Response:
+        b = crm_baglami()
+        girdiler = [*yol.values(), *(_sorgu(ad) for ad in sorgu)]
+        if govdeli:
+            girdiler.append(_govde())
+        return _calistir(lambda: _json(is_(b, *girdiler), durum))
+
+    return calis
+
+
+def disa_aktar(**_) -> Response:
+    """CSV dosyası döner. Gövde JSON değildir."""
+    b = crm_baglami()
+    dosya, icerik = _calistir(lambda: aktarim.disa_aktar(b, _sorgu("tur")))
+    yanit = Response(icerik.encode("utf-8"), status=200, content_type="text/csv; charset=utf-8")
+    yanit.headers["Content-Disposition"] = f'attachment; filename="{dosya}"'
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
+def teklif_pdf(kod: str) -> Response:
+    """Teklifin PDF dosyasını döner."""
+    b = crm_baglami()
+    dosya, icerik = _calistir(lambda: eposta.teklif_pdf(b, kod))
+    yanit = Response(icerik, status=200, content_type="application/pdf")
+    yanit.headers["Content-Disposition"] = f'inline; filename="{dosya}"'
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
+def eposta_gonder(**_) -> Response:
+    """E-postayı kuyruğa alır. Aynı `Idempotency-Key` ikinci e-postayı göndermez."""
+    b = crm_baglami()
+    anahtar = frappe.get_request_header("Idempotency-Key")
+    return _json(_calistir(lambda: eposta.gonder(b, _govde(), anahtar)), 202)
+
+
+def _yuklenen_dosya() -> tuple[str | None, bytes | None]:
+    """Çok parçalı gövdedeki `dosya` alanını okur. Dosya yoksa `(None, None)` döner."""
+    dosya = frappe.request.files.get("dosya")
+    if dosya is None:
+        return None, None
+    # Sınırdan büyük dosyanın tamamı belleğe alınmaz. Bir bayt fazlası okunur, sınır aşımı bununla anlaşılır.
+    return dosya.filename, dosya.stream.read(ekler.EN_BUYUK + 1)
+
+
+def ek_ekle(**_) -> Response:
+    """Kayda dosya ekler. Gövde çok parçalıdır: `kayit_turu`, `kayit_kodu` ve `dosya`."""
+    b = crm_baglami()
+    form = frappe.request.form
+    ad, icerik = _yuklenen_dosya()
+    sonuc = _calistir(lambda: ekler.ek_ekle(b, form.get("kayit_turu"), form.get("kayit_kodu"), ad, icerik))
+    return _json(sonuc, 201)
+
+
+def ek_indir(kod: str) -> Response:
+    """Dosyayı indirir. Tarayıcı dosyayı açmaz ve içerik türünü kendisi tahmin etmez."""
+    b = crm_baglami()
+    ad, icerik = _calistir(lambda: ekler.ek_indir(b, kod))
+    yanit = Response(icerik, status=200, content_type="application/octet-stream")
+    yanit.headers["Content-Disposition"] = ekler.indirme_basligi(ad)
+    yanit.headers["X-Content-Type-Options"] = "nosniff"
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
+def ek_sil(kod: str) -> Response:
+    """Dosyayı siler. Yanıtın gövdesi yoktur."""
+    b = crm_baglami()
+    _calistir(lambda: ekler.ek_sil(b, kod))
+    yanit = Response(status=204)
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
+def hazir_yanit_sil(kod: str) -> Response:
+    """Hazır yanıtı siler. Yanıtın gövdesi yoktur."""
+    b = crm_baglami()
+    _calistir(lambda: destek.hazir_yanit_sil(b, kod))
+    yanit = Response(status=204)
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
+YOLLAR = [
+    ("GET", r"crm/sema/(?P<form>[a-z-]+)", uc(kayitlar.sema_getir)),
+    ("GET", r"crm/sorumlular", uc(kayitlar.sorumlu_listesi)),
+    ("GET", r"crm/adaylar", uc(kayitlar.aday_listesi, sorgu=("durum",))),
+    ("POST", r"crm/adaylar", uc(kayitlar.aday_ekle, 201, govdeli=True)),
+    ("GET", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_getir)),
+    ("PATCH", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_guncelle, govdeli=True)),
+    ("POST", rf"crm/adaylar/{KOD}/donustur", uc(kayitlar.aday_donustur, 201, govdeli=True)),
+    ("GET", r"crm/firsatlar", uc(kayitlar.firsat_panosu)),
+    ("POST", r"crm/firsatlar", uc(kayitlar.firsat_ekle, 201, govdeli=True)),
+    ("GET", rf"crm/firsatlar/{KOD}", uc(kayitlar.firsat_getir)),
+    ("PATCH", rf"crm/firsatlar/{KOD}", uc(kayitlar.firsat_guncelle, govdeli=True)),
+    ("GET", r"crm/kisiler", uc(kayitlar.kisi_listesi)),
+    ("GET", rf"crm/kisiler/{KOD}", uc(kayitlar.kisi_getir)),
+    ("GET", r"crm/kurumlar", uc(kayitlar.kurum_listesi)),
+    ("GET", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_getir)),
+    ("PATCH", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_guncelle, govdeli=True)),
+    ("GET", r"crm/gorevler", uc(kayitlar.gorev_listesi, sorgu=("durum",))),
+    ("POST", r"crm/gorevler", uc(kayitlar.gorev_ekle, 201, govdeli=True)),
+    ("PATCH", rf"crm/gorevler/{KOD}", uc(kayitlar.gorev_guncelle, govdeli=True)),
+    ("POST", r"crm/hareketler", uc(kayitlar.gorusme_ekle, 201, govdeli=True)),
+    ("POST", r"crm/notlar", uc(kayitlar.not_ekle, 201, govdeli=True)),
+    ("GET", r"crm/huni", uc(gorunum.huni)),
+    ("GET", r"crm/pivot", uc(gorunum.pivot, sorgu=("satir",))),
+    ("GET", r"crm/takvim", uc(gorunum.takvim, sorgu=("ay", "kayit_turu"))),
+    ("GET", r"crm/gruplar", uc(gorunum.gruplar, sorgu=("liste",))),
+    ("GET", r"crm/aday-hunisi", uc(gorunum.aday_hunisi)),
+    ("GET", r"crm/sayim", uc(gorunum.sayim, sorgu=("liste",))),
+    ("GET", r"crm/rapor", uc(gorunum.rapor)),
+    ("GET", r"crm/zaman-cizelgesi", uc(gorunum.zaman_cizelgesi, sorgu=("hafta",))),
+    ("POST", r"crm/mukerrer-denetimi", uc(mukerrer.mukerrer_denetimi, govdeli=True)),
+    ("GET", r"crm/mukerrerler", uc(mukerrer.mukerrer_listesi)),
+    ("POST", r"crm/birlestir", uc(mukerrer.birlestir, govdeli=True)),
+    ("GET", r"crm/urunler", uc(teklif.urun_listesi)),
+    ("GET", r"crm/teklifler", uc(teklif.teklif_listesi, sorgu=("firsat",))),
+    ("POST", r"crm/teklifler/onizle", uc(teklif.teklif_onizle, govdeli=True)),
+    ("POST", r"crm/teklifler", uc(teklif.teklif_ekle, 201, govdeli=True)),
+    ("GET", rf"crm/teklifler/{KOD}", uc(teklif.teklif_getir)),
+    ("PATCH", rf"crm/teklifler/{KOD}", uc(teklif.teklif_guncelle, govdeli=True)),
+    ("GET", rf"crm/teklifler/{KOD}/pdf", teklif_pdf),
+    ("GET", r"crm/ara", uc(arama.ara, sorgu=("q",))),
+    ("GET", r"crm/disa-aktar", disa_aktar),
+    ("POST", r"crm/ice-aktar/onizle", uc(aktarim.ice_aktarma_onizle, govdeli=True)),
+    ("POST", r"crm/ice-aktar", uc(aktarim.ice_aktar, 201, govdeli=True)),
+    ("GET", r"crm/eposta/secenekler", uc(eposta.secenekler)),
+    ("POST", r"crm/eposta/onizle", uc(eposta.onizle, govdeli=True)),
+    ("POST", r"crm/eposta/gonder", eposta_gonder),
+    # Kullanıcı yalnız kendi imzasını okur ve değiştirir.
+    ("GET", r"crm/eposta/imza", uc(eposta.imza_getir)),
+    ("PUT", r"crm/eposta/imza", uc(eposta.imza_yaz, govdeli=True)),
+    ("GET", r"crm/eposta/ayarlar", uc(eposta.ayarlari_getir)),
+    ("PUT", r"crm/eposta/ayarlar", uc(eposta.ayarlari_yaz, govdeli=True)),
+    ("POST", r"crm/eposta/ayarlar/sina", uc(eposta.sina)),
+    # Destek talepleri. Veri resmî Frappe Helpdesk kayıtlarında durur.
+    ("GET", r"crm/destek/talepler", uc(destek.talep_listesi, sorgu=("durum", "kapsam", "oncelik", "ara"))),
+    ("POST", r"crm/destek/talepler", uc(destek.talep_ekle, 201, govdeli=True)),
+    ("GET", rf"crm/destek/talepler/{KOD}", uc(destek.talep_getir)),
+    ("PATCH", rf"crm/destek/talepler/{KOD}", uc(destek.talep_guncelle, govdeli=True)),
+    ("POST", rf"crm/destek/talepler/{KOD}/yanitlar", uc(destek.talep_yanitla, 201, govdeli=True)),
+    ("GET", r"crm/destek/hazir-yanitlar", uc(destek.hazir_yanit_listesi)),
+    ("POST", r"crm/destek/hazir-yanitlar", uc(destek.hazir_yanit_ekle, 201, govdeli=True)),
+    ("PATCH", rf"crm/destek/hazir-yanitlar/{KOD}", uc(destek.hazir_yanit_guncelle, govdeli=True)),
+    ("DELETE", rf"crm/destek/hazir-yanitlar/{KOD}", hazir_yanit_sil),
+    ("GET", rf"crm/destek/hazir-yanitlar/{KOD}/doldur", uc(destek.hazir_yanit_doldur, sorgu=("talep",))),
+    ("GET", r"crm/destek/rapor", uc(destek.rapor)),
+    # Bildirimler. Kullanıcı yalnız kendi bildirimini görür.
+    ("GET", r"crm/bildirimler/sayi", uc(bildirim.bildirim_sayisi)),
+    ("GET", r"crm/bildirimler", uc(bildirim.bildirim_listesi)),
+    ("POST", r"crm/bildirimler/okundu", uc(bildirim.hepsini_okundu_yap)),
+    ("PATCH", rf"crm/bildirimler/{KOD}", uc(bildirim.bildirim_guncelle, govdeli=True)),
+    # Dosya ekleri. Dosya çok parçalı gövdeyle yüklenir ve ikili gövdeyle indirilir.
+    ("GET", r"crm/ekler", uc(ekler.ek_listesi, sorgu=("kayit_turu", "kayit_kodu"))),
+    ("POST", r"crm/ekler", ek_ekle),
+    ("GET", rf"crm/ekler/{KOD}", ek_indir),
+    ("DELETE", rf"crm/ekler/{KOD}", ek_sil),
+    # Ayar ekranları. Yalnız işletme sahibi görür ve değiştirir.
+    ("GET", r"crm/ozel-alanlar", uc(ozel_alan.ozel_alan_listesi)),
+    ("POST", r"crm/ozel-alanlar", uc(ozel_alan.ozel_alan_ekle, 201, govdeli=True)),
+    ("PATCH", r"crm/ozel-alanlar/(?P<anahtar>[a-z0-9_]+)", uc(ozel_alan.ozel_alan_guncelle, govdeli=True)),
+    ("GET", r"crm/kullanicilar", uc(yonetim.kullanici_listesi)),
+    ("POST", r"crm/kullanicilar", uc(yonetim.kullanici_davet_et, 201, govdeli=True)),
+    ("PATCH", rf"crm/kullanicilar/{KOD}", uc(yonetim.kullanici_guncelle, govdeli=True)),
+    ("GET", r"crm/denetim-kaydi", uc(denetim.denetim_listesi, sorgu=("eylem", "kullanici", "sayfa"))),
+    # Abonelik. Ekranı işletme sahibi ve muhasebe görür.
+    ("GET", r"crm/abonelik", uc(abonelik.abonelik_getir)),
+    ("POST", r"crm/abonelik/odemeler", uc(abonelik.odeme_bildir, 201, govdeli=True)),
+    ("PATCH", rf"crm/abonelik/odemeler/{KOD}", uc(abonelik.odeme_karari, govdeli=True)),
+    # Oturumdaki kullanıcının izinleri. Ekran düğmeyi bu yanıta göre gösterir.
+    ("GET", r"crm/izinler", uc(lambda b: izinler(b))),
+]

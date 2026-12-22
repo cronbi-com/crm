@@ -1,0 +1,456 @@
+# CRM: devir notu
+
+Bu not 22 Aralık 2026 Salı günü yazıldı.
+
+Bu not CRM işinin devir notudur. İşi devralan kişi buradan devam eder.
+
+CRM, satış takibi demektir. Aday, fırsat, kişi, kurum ve görev kayıtlarını tutar.
+
+## Son durum
+
+Bu bölüm 22 Aralık 2026 Salı günü gece yazıldı. Aşağıdaki bölümlerle çelişirse bu bölüm geçerlidir.
+
+### Biten işler
+
+- Sözleşmede 148 uç vardır. Frappe sunucusu 147 ucu sunar. Eksik tek uç Keycloak girişidir.
+- Hakediş sunucusu Frappe üzerinde çalışır. Açıklama, rapor, akıllı süzgeç ve "Süren işler" uçları da yazıldı.
+- Personel yeni adayda satış temsilcisini seçer. Hakediş ortağı fırsatın sahibinden gelir.
+- İskonto tutarı sıfırsa teklif belgesinde ve ekranda iskonto sütunu ve satırı görünmez.
+- Yalnız okuyan rol yazma düğmelerini görmez.
+- Destek talebinde dosya eki ve takvim görünümü vardır.
+- İşletme sahibi kullanıcı davet eder. Sunucu plan sınırını uygular.
+- Menü okunmamış bildirim sayısını gösterir.
+- Hazır yanıtlar Helpdesk'in kendi kaydında durur. Diğer özel kayıt türlerinin gerekçesi sunucu belgesindedir.
+
+### Roller
+
+- tradehub_core beş rol tanımlar: CRM Owner, CRM Operations, CRM Accountant, CRM Network Leader ve CRM Partner.
+- Bu adlar sırayla sahip, operasyon, muhasebe, ağ lideri ve ortak rolleridir.
+- Yazma kararı veritabanındaki sahibe bakar. Kullanıcı başkasının kaydını kendi adına alamaz.
+- Eski "Saha Pazarlama" ve "Saha Ekip Lideri" rollerinin tradehub_core davranışı değişmedi.
+- Yönetim paneli beş rolü içeri alır. Kullanıcı girişten sonra CRM adaylarına iner.
+
+### Doğrulama
+
+| Kontrol | Sonuç |
+|---|---|
+| Sunucu testleri (bench) | 593 test geçti, 1 atlandı |
+| Hakedişin Frappe gerektirmeyen testleri | 275 test geçti, 1 atlandı |
+| tradehub_core rol testleri ve dört komşu dosya | 97 test geçti |
+| Ön yüz gerçek sunucuda, tarayıcıda | 33 adımın 33'ü geçti |
+| Modül derlenmiş panelin içinde, gerçek girişle | Aday, fırsat, destek ve teklif ekranları açıldı |
+| CRM tarayıcı testleri (Chromium ve WebKit) | 270 testin 270'i geçti |
+| Ön yüz birim testleri | 20 hata var. Hepsi bu işten önce de vardı |
+
+### Açık kalanlar
+
+- Keycloak girişi sunucuda yoktur. Kimlik sunucusu kararı bekler.
+- Gerçek Mailgun gönderimi denenmedi.
+- Müşteri e-postayla yanıt verince bildirim gitmez.
+- Özel alanlar yalnız aday formunda çalışır.
+- CRM rolündeki kullanıcı panelin sol şeridinde başka bölümleri de görür. Sunucu bu bölümlere izin vermez.
+- Yayın hattı modül dosyalarını panele kopyalamaz. Kopya yoksa panel eski ekranı açar.
+- Helpdesk, "Agent" rolündeki herkese talebe yanıt gönderme izni verir. Muhasebe de bu rolü taşır.
+- Ağ lideri, raporda alt ortağın aylık tahsilatını ve oranını görür. Kural örnek sunucudan aynen taşındı.
+- Gerçek telefonda deneme yapılmadı.
+
+## Seviye
+
+Bu iş PoC seviyesindedir. PoC, tek soruyu örnek veriyle sınayan deneme sürümüdür.
+
+Ekranlar gerçek Frappe sunucusuna bağlı değildir. Veri örnek API'den gelir.
+
+## Olmazsa olmazların durumu
+
+Proje sahibi 22 Aralık 2026 Salı günü üç liste verdi. Aşağıdaki tablo o listeleri karşılaştırır.
+
+"Var" sözü, ekranın örnek veriyle çalıştığını söyler. Gerçek sunucu bağlantısını söylemez.
+
+| Konu | Durum | Açıklama |
+|---|---|---|
+| Kişi ve kurum kartları | Var | Kişi ve kurum sayfası bağlı kayıtların geçmişini tek akışta gösterir. |
+| Ana ve alt şirket ilişkisi | Var | Kullanıcı kurumu bir üst kuruma bağlar. Üst kurum bağlı kurumlarını gösterir. Sunucu döngüyü engeller. |
+| Mükerrer kayıt yakalama ve birleştirme | Var | Yeni adayda benzer kayıt uyarısı çıkar. Kişi ve kurum birleştirilir. |
+| Aday (lead) yönetimi | Var | Kaynak tutulur. Yönetim ekibi sorumlu atar. Aday fırsata dönüşür. |
+| Satış hattı (pipeline) | Var | Aşama, tutar, kapanış günü, kazanma olasılığı ve kayıp nedeni var. |
+| Sürükle bırak pano | Var | Fareyle çalışan kullanıcı kartı başka aşamaya sürükler. Taşımayı sunucu yapar. Dokunmatik ekranda fırsat kendi sayfasından taşınır. |
+| Liste görünümleri | Var | Fırsat listesi yedi görünümle açılır. Aday listesi yedi, kurum listesi beş, kişi listesi dört görünümle açılır. Destek listesi üç görünümle açılır. Görünüm adreste durur. |
+| Destek talepleri | Var | Satış öncesi soru ve satış sonrası destek aynı listededir. Ekip talebi yanıtlar, iç not yazar ve durumunu değiştirir. Sırayı, süreyi ve geçişi sunucu belirler. |
+| Fırsatın 11 temel sorusu | Var | Fırsat sayfası soruları cevaplar. Eksik cevabı sunucu söyler. |
+| Görüşme, görev ve not | Var | Arama, toplantı, e-posta ve ziyaret kaydedilir. Görev eklenir ve tamamlanır. |
+| Hatırlatma ve bildirim | Var | "Bildirimler" ekranı okunmamış ve okunmuş bildirimleri gösterir. Sunucu günü gelen görevi hatırlatır. E-posta ve telefon bildirimi yok. |
+| E-posta gönderimi | Var | Kullanıcı adaya tanıtım e-postası, fırsata fiyatlı teklif gönderir. Frappe e-postayı kuyruğa alır ve teklifi PDF olarak ekler. Gerçek Mailgun hesabıyla denenmedi. |
+| Gmail, Outlook ve takvim bağlantısı | Yok | Proje sahibi bu işi commit'ten sonraya bıraktı. |
+| Teklif ve ürün kataloğu | Var | Fırsattan teklif hazırlanır. İskontoyu, KDV'yi ve toplamı sunucu hesaplar. Ürün yönetim ekranı yok. |
+| Arama ve süzme | Var | Her listede arama var. "Arama" ekranı bütün kayıtlarda arar. |
+| Özel alanlar | Var | İşletme sahibi aday formuna alan ekler, alanı düzenler ve kapatır. Form, aday sayfası ve dışa aktarma açık alanları gösterir. Özel alan yalnız aday formunda var. |
+| Raporlar | Var | "Satış raporu" ekranı hat değerini, satış tahminini, sorumlu performansını ve kayıp nedenlerini gösterir. |
+| İçe ve dışa aktarma | Var | Aday, fırsat, kişi ve kurum listesi CSV dosyası olarak iner. Kullanıcı adayları CSV dosyasıyla ekler. Sunucu benzeri olan ve hatalı satırı eklemez. |
+| Mobil kullanım | Var | Ekranlar önce 320 piksel için kuruldu. |
+| Dosya ekleri | Var | Aday, fırsat, kişi ve kurum sayfasında "Dosyalar" bölümü var. Kullanıcı dosya ekler, indirir ve onaylayarak siler. Sunucu boyutu ve türü denetler. |
+| Kayıt sorumluluğu | Var | Aday ve fırsat sorumluyu gösterir. |
+| Veri doğrulama | Var | Sunucu form değerlerini şemayla doğrular. |
+| Çok kiracılı yapı ve veri yalıtımı | Kısmen | Ortak yalnız kendi kaydını görür. Kiracı yalıtımı gerçek sunucunun işidir. |
+| Kullanıcı, rol ve izin yönetimi | Kısmen | "Kullanıcılar" ekranında işletme sahibi rolü değiştirir, hesabı kapatır ve açar. Sunucu son sahibi korur. Yeni kullanıcı ekleme ve izin tablosu yok. |
+| Abonelik, ücretlendirme ve hesap yaşam döngüsü | Kısmen | "Abonelik" ekranı planı, bitiş gününü ve ödeme geçmişini gösterir. Sahip havaleyle yaptığı ödemeyi bildirir. Sahip ya da muhasebe onaylar. Plan değiştirme ve kendiliğinden askıya alma yok. |
+| Denetim kaydı (audit log) | Var | "Denetim kaydı" ekranı kimin, ne zaman, ne yaptığını gösterir. Sunucu her yazma işlemini kaydeder, süzer ve sayfalar. |
+
+## Biten işler
+
+- CRM için API sözleşmesi yazıldı. Dosyalar `api/paths/crm.yaml` ve `api/schemas/crm.yaml` dosyalarıdır.
+- Örnek API yazıldı. Ortak yalnız kendi kayıtlarını görür. Sayıları ve toplamları örnek API hesaplar.
+- Otuz bir adres eklendi. Adresler `/crm` altındadır. Menüde "Satış takibi" grubu var.
+- "Satış raporu" ekranı eklendi. Adresi `/crm/raporlar` adresidir.
+- Teklif eklendi. Kullanıcı fırsat sayfasından teklif hazırlar. Teklif sayfasının adresi `/crm/teklifler/TKL-0001` biçimindedir.
+- Teklif üç para biriminde hazırlanır: Türk lirası, ABD doları ve avro. Kurlar örnek değerdir.
+- Kullanıcı teklifi tarayıcının yazdırma penceresinden PDF olarak kaydeder. Yazdırmada menüler basılmaz.
+- Fırsat listesi yedi görünümle açılır: pano, tablo, liste ve ayrıntı, huni, özet tablo, takvim ve zaman çizelgesi.
+- Aday listesi yedi görünümle açılır: liste, tablo, pano, liste ve ayrıntı, huni, özet tablo ve takvim.
+- Kişi listesi dört görünümle açılır: liste, tablo, pano, liste ve ayrıntı. Pano kişileri kurumuna göre dizer.
+- Kurum listesi beş görünümle açılır. Dört görünüm kişi listesiyle aynıdır. Beşinci görünüm özet tablodur.
+- Kurum panosu kurumları şehrine göre dizer. Kurum özet tablosu kurumları sektöre ve şehre göre sayar.
+- Kişide ve kurumda huni yoktur. Çünkü kişinin ve kurumun aşaması yoktur.
+- Kişide ve kurumda takvim yoktur. Çünkü kişinin ve kurumun kendi günü yoktur. Görevler fırsat ve aday takvimindedir.
+- Kişide ve kurumda zaman çizelgesi yoktur. Çünkü süre kaydı yalnız fırsata yazılır.
+- Kişi için özet tablo yoktur. Unvan serbest yazıdır ve sayılacak ortak bir değer vermez.
+- Grupları, sayıları ve oranları sunucu verir. Yeni uçlar `/crm/gruplar`, `/crm/aday-hunisi` ve `/crm/sayim` uçlarıdır.
+- `/crm/takvim` ucu `kayit_turu` sorgusunu da alır. Aday takvimi yalnız aday görevlerini gösterir.
+- Pano, liste ve ayrıntı ile görünüm seçici ortak parçadır. Dosyalar `src/ozellik/crm/ortak/` klasöründedir.
+- Formlar sunucunun şemasından çizilir. Yeni alan için ön yüz kodu değişmez.
+- Not günlüğü Ant Design X ile çizilir. Günlük yapay zekâ kullanmaz.
+- Bağımsız incelemenin önemli bulguları işlendi. Liste aşağıdadır.
+
+## E-posta ve teklif gönderimi
+
+- Kullanıcı aday ve fırsat sayfasında "Tanıtım e-postası hazırlayın" düğmesine basar.
+- Kullanıcı teklif sayfasında "Teklifi e-postayla gönderin" düğmesine basar.
+- Sayfa önce alıcıyı ve önizlemeyi gösterir. Kullanıcı sonra "E-postayı gönderin" düğmesine basar.
+- Alıcıyı, metni, eki ve teklif belgesini sunucu hazırlar. Ön yüz hesap ya da metin üretmez.
+- Şablon `cronbi-com/segikaraca` deposundan uyarlandı (MIT lisansı). Uyarlanan dosya `src/lib/eposta-sablonu.ts` dosyasıdır.
+- Teklif e-postasına teklif belgesi PDF olarak eklenir. Örnek sunucu PDF üretmez, yalnız belgenin önizlemesini verir.
+- Aynı sayfa aynı e-postayı iki kez göndermez. İstek `Idempotency-Key` başlığı taşır.
+- "E-posta ayarları" ekranını yalnız işletme sahibi görür. Adresi `/crm/ayarlar/eposta` adresidir.
+- Ayar formu sunucunun şemasından çizilir. Gizli anahtar yazılırken görünmez ve sunucudan geri gelmez.
+- Ayar ekranı Mailgun uç noktalarını listeler ve "Bağlantıyı sınayın" düğmesini taşır.
+
+### Satış temsilcisi
+
+- Proje sahibi 22 Aralık 2026 Salı günü şunu istedi: kayıt girilirken hakedişin kime yazılacağı belli olmalı.
+- Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Örneğin saha satış uzmanı kartvizit getirir, başkası kaydı girer.
+- Personel yeni aday formunda "Satış temsilcisi" alanını doldurur. Alan zorunludur ve yazarak arama yapar.
+- Ortak kendi adına kaydeder. Ortağın formunda bu alan yoktur.
+- Fırsat formunda alan isteğe bağlıdır. Boşsa kurumun satış temsilcisi yazılır.
+- Personel CSV ile aday eklerken de satış temsilcisini seçer.
+- Kaydı başkası girdiyse satış temsilcisi bildirim alır.
+- Aday sayfasındaki "Sorumlu" sözü "Satış temsilcisi" oldu. Alan aynı alandır: `sahip_kodu`.
+- Frappe tarafı bu kuralı henüz uygulamıyor. İş sunucu sırasındadır.
+
+### Yerleşim düzeltmeleri
+
+Proje sahibi arama ekranında sonucun hangi bölüme ait olduğunu anlayamadı. 30 CRM ekranı masaüstünde ve telefonda tarandı.
+
+- "Süren işler" bölümü her sayfanın sonundaydı ve sayfa içeriğine 16 piksel uzaktaydı. Bölüm artık ayrı yüzeyde ve geniş boşlukla durur.
+- Arama sonuçları "Sonuçlar" başlığının altında durur. Sayı cümlesi ve liste aynı bölümdedir.
+- Arama ekranındaki düğmenin adı "Aramayı temizleyin" oldu.
+- Satış menüsü üç gruba ayrıldı: "Satış takibi", "Müşteri desteği" ve "Satış ayarları".
+- Menü kendi içinde kayar. Açık sayfanın bağlantısı artık her zaman görünür.
+- Teklif sayfasında toplamlar tablonun sağ kenarına hizalandı.
+- Teklif sayfasında durum düğmeleri ile gönderme ve kaydetme düğmeleri ayrı bölümlere ayrıldı.
+- Liste süzgeçlerindeki seçimler geniş ekranda yan yana durur. Telefonda alt alta durur.
+- Testler `testler/e2e/crm.spec.ts` dosyasındaki "CRM yerleşimi" grubundadır.
+
+### Teklif belgesi
+
+- Proje sahibi ilk teklif belgesini beğenmedi. Belge 22 Aralık 2026 Salı günü yeniden tasarlandı.
+- Belge dikey A4 biçimindedir ve dört bölümdür: kapak, özet, faydalar ve teklifin hesabı.
+- En küçük yazı 16 pikseldir. Yazı tipi Roboto'dur ve belgeye gömülüdür.
+- Özet sayfası geçerlilik süresini ve son geçerlilik gününü yazar. Süreyi sunucu hesaplar.
+- İmza oturum açan kullanıcının bilgisidir: ad, unvan, e-posta ve telefon.
+- Kullanıcı unvanını ve telefonunu e-posta ekranındaki "İmzanızı düzenleyin" düğmesiyle yazar.
+- Belgenin metinleri `TEKLIF_SABLONU` verisidir. Dosya `src/baglanti/api/mock/crmTeklifBelgesi.ts` dosyasıdır.
+- Belge sunucunun PDF aracıyla basıldı: 4 sayfa çıktı ve Türkçe harfler doğru.
+- Frappe tarafı yeni belgeyi henüz kullanmıyor. Taşıma işi sunucu sırasındadır.
+- Paketleri yan yana karşılaştıran sayfa yok. Ürün kataloğunda paket özellikleri tutulmuyor.
+
+### Yazı tipi
+
+- Proje sahibi 22 Aralık 2026 Salı günü yazı tipinin her yerde Roboto olmasına karar verdi.
+- Arayüz, e-posta ve PDF Roboto ile yazılır. Karar kaydı `docs/kararlar/0012-yazi-tipi-roboto.md` dosyasıdır.
+- Yönetim panelinin kendi yazı tipi değişmedi. Panelin içindeki CRM modülü yeniden derlenince Roboto ile çizilir.
+
+### E-posta kararları
+
+- Sağlayıcı Mailgun'dur. Proje sahibi mailcow kararını iptal etti.
+- istoc.com kurulumu Frappe'nin "Mailgun" adlı e-posta hesabını kullanır. Bu hesap SMTP ile gönderir. Kaynak `tradehub_core/setup/email_account.py` dosyasıdır.
+- Mailgun'un e-posta gönderen bir HTTP ucu vardır. Bu yüzden ayarda iki yol bulunur: Frappe e-posta hesabı ve Mailgun API.
+- Önerilen yol Frappe e-posta hesabıdır. Frappe gönderimi kuyruğa alır, yeniden dener ve kaydın geçmişine yazar.
+- Gönderen kuralı şöyledir: kullanıcının adresi gönderen alan adındaysa e-posta kullanıcı adına gider.
+- Alan adı farklıysa e-posta sabit adresten gider ve yanıt kullanıcıya döner.
+- istoc.com için sabit adres `noreply@istoc.com` olur. `crm.segika.com` için sabit adres `satis@segika.com` olur.
+- Mailgun uç adresleri bu oturumda Mailgun belgesinden doğrulanamadı. Belge sayfası açılmadı. Adresler ayarda değiştirilebilir.
+
+## Frappe tarafı
+
+- Sunucu kodu `/Users/w6x/Developer/sales-partner-core` deposundadır. Commit atılmadı.
+- CRM uçları resmî Frappe CRM kayıtlarına bağlıdır. Kurulu sürüm Frappe CRM 15.1.3 sürümüdür.
+- Eşleme şöyledir: aday `CRM Lead`, fırsat `CRM Deal`, kişi `Contact`, kurum `CRM Organization`, görev `CRM Task`, not `FCRM Note` kaydıdır.
+- Frappe CRM'de karşılığı olmayan bilgi için yedi tablo eklendi. Adları `SP` ile başlar: hareket, teklif, teklif kalemi, zaman kaydı, kur, e-posta ayarları ve e-posta gönderimi.
+- Frappe CRM kayıtlarına 20 özel alan eklendi. Alan adları `sp_` ile başlar.
+- E-postayı Frappe'nin e-posta kuyruğu gönderir. Gönderim kaydın geçmişine ve Frappe CRM'in iletişim kaydına yazılır.
+- Teklif PDF'ini Frappe üretir. PDF resmî teklif biçimindedir: logo, başlık, tarih, hitap, kalem tablosu, koşullar, imza ve firma bilgisi.
+- Yerel sunucuda e-posta gönderimi kapalıdır (`mute_emails`). Gerçek e-posta gitmedi.
+- Mailgun bildirim ucu imzayı denetler. Bildirimin alan adları Mailgun belgesinden doğrulanamadı.
+
+### Frappe tarafının doğrulaması
+
+| Denetim | Sonuç | Açıklama |
+|---|---|---|
+| Uygulama testleri | `pass` | `bench --site sales-partner.localhost run-tests --app sales_partner_core` komutu 91 testi geçirdi. |
+| HTTP denetimi | `pass` | Yardımcı ajan 278 denetimin geçtiğini bildirdi. Bu denetim ikinci kez çalıştırılmadı. |
+| Ön yüzün gerçek sunucuyla denenmesi | `pass` | Chromium ile 16 adım geçti: giriş, aday, fırsat, rapor, teklif, PDF indirme, e-posta önizlemesi, arama ve dışa aktarma. |
+| Teklif PDF'inin görünümü | `pass` | Sunucunun ürettiği PDF gözle incelendi. Türkçe harfler doğru. |
+| Gerçek Mailgun gönderimi | `not_run` | Yerel sunucudan gerçek e-posta gönderilmedi. |
+| `tradehub_core` ile aynı sunucuda çalışma | `pass` | Altı uygulama tek sunucuya kuruldu: Frappe, ERPNext, Frappe CRM, Frappe Helpdesk, `tradehub_core` ve `sales_partner_core`. Uygulama testleri 99 testi geçirdi. |
+| Panelin çağrı biçimi | `pass` | `tradehub_core` oturum belirteciyle okuma ve yazma çalıştı. Belirteçsiz istek reddedildi. |
+| Rol testleri | `pass` | `tradehub_core` içindeki 17 rol testi geçti. Testler taklit rollerle çalışır. |
+| Bağımsız inceleme | `not_run` | Sunucu kodu ayrıca incelenmedi. |
+
+### İki uygulamanın çakıştığı yerler
+
+- ERPNext ve `tradehub_core` aynı adlı `Sales Team` tablosunu tanımlar. Sonra kurulan uygulama kazanır.
+- `tradehub_core` iki özel alanı yalnız yamayla kurar: `seller` ve `tradehub_tenant`. Yeni kurulumda alanlar eksik kalır ve CRM yazması hata verir.
+- Frappe CRM ekip görünürlüğünü tanımaz. Ağ liderinin kapsamını `sales_partner_core` kurar.
+- Frappe Helpdesk her temsilciyi sınırsız sayar. Kapsamı `tradehub_core` izin katmanı daraltır.
+- Kazanılan fırsat `tradehub_core` hakediş kancasını çalıştırır. Kanca kayıt üretmez, çünkü `custom_subscription_plan` alanı hiçbir yerde kurulmaz.
+
+### Hakediş eşleştirmesi
+
+- Belge `sales-partner-core` deposunda `docs/hakedis-eslestirme.md` dosyasındadır. Belgeyi yardımcı ajan yazdı, satır satır denetlenmedi.
+- Bu depodaki hakediş müşteri ödemesinden doğar. `tradehub_core` hakedişi kazanılan fırsattan doğar.
+- Bu depoda sürümlü kural setleri, ay kapanışı, ödeme ve vergi vardır. `tradehub_core` içinde lider onayı vardır.
+- Tahmin şöyledir: 49 uç ve 52 ile 71 iş günü. Varsayım tek geliştirici, testler dahil ve sabit sözleşmedir.
+- Hakediş sunucusu yazılmadı. Proje sahibinin kararı gerekir.
+
+### Frappe tarafında bilinen farklar
+
+- Yönetim ekibinin eklediği adayın sorumlusu ekleyen kişidir.
+- Frappe CRM'de kurum adı tekildir. Aynı adlı ikinci kurumun adına sorumlu kodu eklenir.
+- Dönüştürmeyi Frappe CRM'in kendi işlevi yapar. Aynı e-postalı kişi varsa o kişi kullanılır.
+- Aday telefonu Frappe'nin telefon denetiminden geçer. Ülke kodu olmayan telefon reddedilir.
+- E-posta gönderimi adayın sürümünü değiştirir. Ekran yeni sürümü sunucudan alır.
+- Kişi birleştirme Frappe'nin silme iznini atlar. Sunucu önce sahipliği ve yazma iznini denetler.
+- Örnek yönetim kullanıcıları `Sales Manager` rolünü taşır. Bu rol olmadan Frappe CRM kayıtları okunamıyor.
+- İçe aktarma istek içinde çalışır. Büyük dosyada arka plana alınması gerekebilir.
+
+## Dosyalar, özel alanlar, bildirimler ve yönetim ekranları
+
+Bu beş iş 22 Aralık 2026 Salı günü eklendi. Hepsi örnek sunucuyla çalışır.
+
+- Yeni uçların Frappe sunucu tarafı henüz yazılmadı. Uçlar yalnız sözleşmede ve örnek sunucuda var.
+- Dosya uçları `/crm/ekler` altındadır. Dosya en çok 10 MB olur.
+- Sunucu dosya adını temizler ve dosyayı kaydın geçmişine yazar.
+- Sunucu sekiz dosya türünü kabul eder: PDF, PNG, JPG, WEBP, DOCX, XLSX, CSV ve TXT.
+- "Özel alanlar" ekranının adresi `/crm/ayarlar/ozel-alanlar` adresidir.
+- Beş alan türü vardır: metin, sayı, seçim, tarih, evet ya da hayır.
+- Kapalı alanın değerleri silinmez. Alanın türü sonradan değişmez.
+- "Bildirimler" ekranının adresi `/crm/bildirimler` adresidir. Her bildirim kaydına götürür.
+- Sunucu dört olayda bildirim yazar. Birinci olay, görevin gününün gelmesidir.
+- İkinci olay, adayın size atanmasıdır. Üçüncü olay, teklifin kabul ya da reddedilmesidir.
+- Dördüncü olay, kaydınıza başka birinin dosya eklemesidir.
+- Kullanıcının kendi işi kendisine bildirim üretmez.
+- "Kullanıcılar" ekranının adresi `/crm/ayarlar/kullanicilar` adresidir. Projede en az bir etkin sahip kalır.
+- "Denetim kaydı" ekranının adresi `/crm/ayarlar/denetim-kaydi` adresidir. Süzgeç ve sayfa adreste durur.
+- Örnek sunucudaki her yazma işleyicisi `denetimYaz` yardımcısını çağırır. Yardımcı `mock/crm.ts` dosyasındadır.
+- "Abonelik" ekranının adresi `/crm/ayarlar/abonelik` adresidir. Ekranı işletme sahibi ve muhasebe görür.
+- Ödeme sağlayıcısı yoktur. Ekran kart bilgisi istemez. Onay bitiş gününü bir dönem uzatır.
+- Öteki ayar ekranlarını yalnız işletme sahibi görür. Öteki roller "Bu bilgiyi göremezsiniz." cümlesini okur.
+
+## Yönetim paneli bağlantısı
+
+- CRM modülü ayrı bir paket olarak derlenir. Komut `npm run build:modul` komutudur. Çıktı `dist-modul/` klasörüne yazılır.
+- Modülün giriş kodu `src/modul/` klasöründedir. Giriş işlevi `crmModulunuBagla` işlevidir.
+- Panel deposu `/Users/w6x/Developer/admin-panel` klasöründedir. Dal `feat/crm-modul` dalıdır. Commit atılmadı.
+- Panel modülü `npm run sync:crm-modul` komutuyla kendi `public/crm-modul/` klasörüne kopyalar.
+- Panelin `/crm` adresleri artık bu modülü gösterir. Gösteren dosya `CrmModulHost.vue` dosyasıdır.
+- Eski Vue ekranları silinmedi. Eski ekranlar `/crm-eski` adresinde durur.
+- CRM ayarları ve hakediş ekranları Vue ile çalışmaya devam eder.
+- Panele yeni npm paketi eklenmedi. React modülün içinde gelir.
+- Tarayıcı geçmişinin tek sahibi panelin yönlendiricisidir. Modül geçmişe panel üzerinden yazar.
+- Canlı derlemede örnek veri dosyası yoktur. Panelin `check:no-mock` denetimi geçti.
+- Canlı derlemede istekler `sales_partner_core.rest.yonlendir` adresine gider.
+
+### Yönetim paneli bağlantısının doğrulaması
+
+| Denetim | Sonuç | Açıklama |
+|---|---|---|
+| Modül derlemesi | `pass` | İki derleme de geçti: canlı ve örnek verili. |
+| Panel derlemesi ve örnek veri denetimi | `pass` | `npm run build` ve `check:no-mock` geçti. |
+| Panelin ilk yükleme bütçesi | `pass` | Giriş dosyası sınırın altında kaldı. |
+| Tarayıcı denetimi | `pass` | Yardımcı ajan Chromium ile 48 denetimin geçtiğini bildirdi: 1440 ve 320 piksel. İki ekran görüntüsü gözle incelendi. |
+| Panelin birim testleri | `fail` | 3301 testten 9'u başarısız. 8'i bu bilgisayarda olmayan `tradehubfront` deposunu ister. 1'i sabit yazılmış bir tarihe bağlıdır. |
+| Panelin kod denetimi | `fail` | 6 hata var. Hataların hiçbiri bu işin dosyalarında değildir. |
+| Panelin gerçek sunucuyla denenmesi | `not_run` | Panel girişi `tradehub_core` ister. Yerel sunucuda `tradehub_core` kurulu değildir. |
+| Koyu tema, sağdan sola dil ve gerçek cihaz | `not_run` | Modül yalnız Türkçe ve açık temayla denendi. |
+
+### Yönetim panelinde açık kalanlar
+
+- Panel derlemesinden önce modülün derlenip kopyalanması gerekir. Yayın hattına bu adım eklenmedi.
+- Modül İngilizce, Arapça ve Rusça seçilince Türkçe gösterir.
+- Modül panelin koyu temasını almaz.
+- Satıcı menüsü veritabanından gelir ve eski adları gösterir. Bağlantılar modüle yönlenir.
+
+## Destek talepleri
+
+Proje sahibi 22 Aralık 2026 Salı günü destek taleplerinin de bu modülle birleşmesine karar verdi.
+
+- Veri resmî Frappe Helpdesk kayıtlarında durur. Ana kayıt `HD Ticket` kaydıdır.
+- Sözleşme yazıldı. Uçlar `/crm/destek` altındadır: talepler, talep, yanıtlar, hazır yanıtlar ve rapor.
+- Talep bir kişiye, kuruma, fırsata ya da adaya bağlanır. Mevcut yapıda bu bağ yoktur.
+- Kişi, kurum, fırsat ve aday ayrıntısına `destek_talepleri` alanı eklendi. Alan şimdilik isteğe bağlıdır.
+- Destek iki konuyu kapsar: satış öncesi soru ve satış sonrası teknik destek. Alanın adı `kategori` alanıdır.
+- Durumlar şunlardır: açık, yanıtlandı, beklemede, çözüldü, kapalı.
+- Yanıt müşteriye e-postayla gider. İç notu yalnız ekip görür.
+- Çözüm süresinin durumunu ve cümlesini sunucu hesaplar.
+- Ekranlar ve örnek sunucu yazıldı. Örnek sunucu `mock/crmDestek.ts` dosyasındadır.
+- "Destek talepleri" ekranının adresi `/crm/destek` adresidir. Liste dört görünümle açılır: tablo, pano, liste ve ayrıntı, takvim.
+- Talep sayfasının adresi `/crm/destek/TLP-0001` biçimindedir. Yeni talep `/crm/destek/yeni` adresinde açılır.
+- "Destek raporu" ekranının adresi `/crm/destek/rapor` adresidir.
+- "Hazır yanıtlar" ekranının adresi `/crm/ayarlar/hazir-yanitlar` adresidir. Ekranı işletme sahibi ve operasyon görür.
+- Aday, fırsat, kişi ve kurum sayfasında "Destek talepleri" bölümü var. Bölümden o kayda bağlı talep açılır.
+- Talep atanınca ve müşteri yazınca sorumluya bildirim gider. Talep değişiklikleri denetim kaydına yazılır.
+- Örnek sunucuda müşteri yanıtını gelen e-posta yerine `musteriMesajiEkle` işlevi ekler.
+- Takvim görünümü yok. Sözleşmedeki talep kaydı çözüm süresinin bittiği anı ayrı alan olarak vermiyor.
+- Talebe dosya eklenemez. Dosya bölümü yalnız aday, fırsat, kişi ve kurumda var.
+- Muhasebe rolü aday, fırsat, kişi, kurum, görev, not ve talebi yalnız okur. Sunucu yazma isteğini reddeder.
+- Operasyon rolü kayıt birleştiremez ve dosya silemez.
+
+### Mevcut destek yapısı
+
+- `tradehub_core` Helpdesk 1.22.1 sürümünü kullanır. Bağımlılık dosyada yazılı değildir.
+- `tradehub_core` kendi hazır yanıt, etiket, kayıtlı süzgeç ve süre kuralı tablolarını tutar.
+- Talep şu an yalnız siparişe, teklif isteğine ve ürüne bağlanır.
+- Panelde talep listesi, talep sayfası, talep türleri, temsilciler, takımlar ve hazır yanıt ekranları vardır.
+- Panelde destek raporu, bilgi bankası ve süre ekranı yoktur.
+
+### Roller
+
+- Beş rol `tradehub_core` deposuna eklenecek: Sahip, Muhasebe, Operasyon, Ağ lideri ve Ortak.
+- Sahip ve Operasyon bütün talepleri görür. Ağ lideri takımının müşterilerinin taleplerini görür.
+- Ortak kendi müşterilerinin taleplerini görür. Muhasebe yalnız okur.
+- Bu iş `tradehub_core` deposunda `feat/crm-roller` dalında yapılıyor.
+
+## Birleştirme kararları
+
+- CRM verisi tektir. Veri resmî Frappe CRM kayıtlarında durur. `tradehub_core` aynı kayıtları kullanır.
+- `sales_partner_core` ayrı bir Frappe uygulaması kalır. CRM uçlarını bu uygulama Frappe CRM kayıtlarına bağlar.
+- Ön yüz modülü `tradehub-tr/admin-panel` deposuna hazır derlenmiş dosya olarak bağlanır. Panel Vue 3 ile yazılmıştır.
+- Çakışmada bu depodaki sözleşme ve ekranlar geçerlidir. Bu, proje sahibinin kararıdır.
+- İki depodaki "üç ajanlı inceleme" kuralı bu iş için istisnayla kalktı. Proje sahibi ekibe kendisi haber verecek.
+- Commit iş bitince atılacak. Depolar yerelde `/Users/w6x/Developer/tradehub_core` ve `/Users/w6x/Developer/admin-panel` klasörlerindedir.
+- `tradehub_core` içindeki hakediş yapısı (`Field Commission`) bu depodaki hakediş ekranlarıyla henüz eşleştirilmedi.
+
+## Bağımsız incelemeden işlenenler
+
+- Kayıt sayfası kayıt koduyla yeniden kurulur. Bir kaydın taslağı başka kayda taşınmaz.
+- Örnek API sayıları ve bağlı kayıt adlarını yalnız görülebilen kayıtlardan kurar.
+- E-posta bağlantısı yalnız adres harflerini kabul eder. Adrese başlık eklenemez.
+- Not gönderme düğmesi artık ana düğme görünümünde değildir.
+- Sürüm alanı opak metin oldu. Frappe sunucusunda bu değer `modified` alanıdır.
+- Fırsatın açık olup olmadığını ve sonraki aşamayı sunucu verir.
+
+## Kalan işler
+
+- Tabloda "Yok" ve "Kısmen" yazan konular kaldı.
+- Aday listesinde zaman çizelgesi yok. Sunucudaki süre kaydı yalnız fırsatları tutar.
+- Kişi ve kurum listesinde huni, takvim ve zaman çizelgesi yok. Nedeni aşağıda yazıyor.
+- Gerçek Frappe bağlantısı yok. Hangi Frappe CRM'in kullanılacağını proje sahibi seçecek.
+- Görev tamamlanınca odak sayfanın başına düşebilir. Tarayıcıda denenmedi.
+- Aşama, aday durumu ve kaynak listeleri sözleşmede sabittir. Frappe CRM bunları veri olarak tutar.
+
+## Dal ve commit
+
+- Dal `feat/crm` dalıdır. Dal `main` dalının `fef38e4` commit'inden açıldı.
+- Commit atılmadı. Değişiklikler çalışma klasöründe duruyor.
+- Dal uzak depoya gönderilmedi.
+- `.serena/` klasörü Serena aracına aittir. Bu klasörü commit'e eklemeyin. Dosyaları tek tek ekleyin.
+
+## Ortak kodda değişenler
+
+- `src/katalog/SekmeGrubu/sekmeTasarimi.module.css`: sekmenin dokunma alanı büyüdü.
+- `src/katalog/semaForm/SemaForm.tsx`: seçim kutusunun açılan listesi alanın başlığıyla adlandırıldı.
+- `src/katalog/semaForm/` klasörüne iki alan türü eklendi: gizli metin (`format: password`) ve uzun metin (`format: cok-satir`).
+- `testler/e2e/yonetimYardimci.ts`: erişilebilirlik taraması isteğe bağlı bir seçiciyi atlayabiliyor. Yalıtılmış önizleme çerçevesi böyle atlanır.
+- `src/uygulama/kabuk/` altındaki menü dosyaları: "Satış takibi" grubu eklendi.
+- Aynı gruba beş sayfa daha eklendi. Sayfalar şunlardır: bildirimler, özel alanlar, kullanıcılar, denetim kaydı ve abonelik.
+- Menü için değişen dosyalar `gezinme.ts` ve `menuIkonlari.tsx` dosyalarıdır.
+- Yeni adresler `src/uygulama/adresler.ts` dosyasına eklendi.
+- Yeni adreslerin rolleri `src/ozellik/giris/rolGezinmesi.ts` dosyasına eklendi. Muhasebe "Abonelik" ekranını da görür.
+- Yeni sorgu anahtarları `src/baglanti/api/sorgular/anahtarlar.ts` dosyasına eklendi.
+- İki kabuk dosyasına yazdırma kuralı eklendi. Dosyalar `src/uygulama/kabuk/` klasöründeki `TelefonKabugu.module.css` ve `MasaustuKabugu.module.css` dosyalarıdır. Yazdırmada menü ve çubuklar gizlenir. Bu kural bütün ekranlarda geçerlidir.
+
+## Test sonuçları
+
+| Denetim | Sonuç | Açıklama |
+|---|---|---|
+| Tip denetimi | `pass` | `npm run typecheck` hatasız bitti. |
+| Kod denetimi | `pass` | `npm run lint` hatasız bitti. |
+| CRM birim testleri | `pass` | CRM ve örnek sunucu klasörlerinde 445 testten 444'ü geçti. Başarısız tek test `mock/asistan.test.ts` dosyasındadır. Bu test bu işten eskidir. |
+| Bütün birim testleri | `not_run` | E-posta işinden sonra bütün testler yeniden çalıştırılmadı. Önceki çalıştırmada 1397 testten 34'ü başarısızdı. Aynı 34 test `main` dalında da başarısız. Bu iş yeni hata eklemedi. |
+| CRM tarayıcı testleri | `pass` | Chromium ve WebKit'te 226 test var. İlk çalıştırmada 219 test geçti. 3 test ikinci çalıştırmada geçti. Kalan 4 test, aynı anda süren başka bir değişiklik bitince geçti. Bütün dosya son hâliyle tek seferde yeniden çalıştırılmadı. |
+| Adres, odak ve ilk görünüm testleri | `pass` | CRM adresleri için 496 test var. İlk çalıştırmada 470 test geçti. Kalan 26 test ikinci çalıştırmada geçti. |
+| Çeviri, metin, kontrast, odak, hareket ve katalog denetimi | `pass` | Hata yok. |
+| API sözleşme denetimi | `pass` | `npm run api:denetim` hatasız bitti. |
+| Derleme | `pass` | `npm run build` hatasız bitti. |
+| Biçim denetimi | `fail` | Tek uyarı `.serena/project.yml` dosyasındadır. Bu dosya bu işin parçası değildir. `src`, `api`, `testler` ve `docs` klasörleri temizdir. |
+| Bütün tarayıcı testleri | `not_run` | Yalnız CRM, adres, odak ve ilk görünüm testleri çalıştı. |
+| Bağımsız inceleme | `pass` | Engelleyici bulgu çıkmadı. İkinci tur inceleme yapılmadı. |
+| Yeni işlerin bağımsız incelemesi | `not_run` | Dosya ekleri, özel alanlar, bildirimler, yönetim ekranları, abonelik, destek talepleri ve liste görünümleri ayrıca incelenmedi. |
+| Gerçek cihaz | `not_run` | iPhone ve Android ile denenmedi. |
+| Firefox | `not_applicable` | Proje kararıyla Firefox testi çalıştırılmaz. |
+
+## Teknik borçlar
+
+Teknik borç, bilerek bırakılan eksiktir.
+
+- CRM kayıtlarında AI düğmesi yok. Açıklama ve rapor uçları CRM kayıtlarını tanımıyor.
+- Zaman çizelgesine süre girilemez. Çizelge yalnız okunur.
+- Listelerde sayfalama yok. Arama ön yüzde yapılır.
+- Not eklemede çift gönderim koruması sunucuda yok.
+- Huni ve zaman çizelgesi, Frappe CRM'in tutmadığı aşama geçmişine ve süre kaydına dayanır.
+- Bazı testler uygulama kodundan sonra yazıldı. Örnek: `testler/e2e/crm.spec.ts`.
+- Kayıt taşınmasını sınayan test, hata varken başarısız olarak görülmedi.
+- E-posta önizlemesi her tuş vuruşunda sunucuya sorulur. Gerçek sunucuda bekleme süresi eklemek gerekebilir.
+- Önizleme çerçevesindeki logo `www.segika.com` adresinden yüklenir. Site kapalıysa logo görünmez.
+- Önizleme çerçevesinin yüksekliği sabittir. Kısa e-postada altta boşluk kalır.
+- Erişilebilirlik taraması önizleme çerçevesinin içine bakmaz. Çerçevenin içi ekran okuyucuyla denenmedi.
+- E-posta şablonunun metinleri Segika içindir. Başka kurulum için metinler sunucuda değiştirilmelidir.
+- Teslim sonucu (iletildi, geri döndü) ekranda görünmez. Mailgun bildirim ucu sunucuda yazılmadı.
+- Teklif kaydedildikten sonra kalemleri değiştirilemez. Kullanıcı yeni teklif hazırlar.
+- Teklif müşteriye e-postayla gönderilmez. Kullanıcı durumu elle "Gönderildi" yapar.
+- Teklif hesabı her tuş vuruşunda sunucuya sorulur. Gerçek sunucuda bekleme süresi eklemek gerekebilir.
+- Teklif ve rapor testlerinin bir kısmı uygulama kodundan sonra yazıldı. Örnek: `YeniTeklifSayfasi.test.ts`.
+- Yazdırılan teklif kâğıtta gözle denenmedi. Test yalnız menülerin gizlendiğini doğrular.
+- Şema formunun gönder düğmesi katalog işareti taşımıyor. Test bu düğmeyi sınıf adıyla sayıyor.
+- Şema formundaki tarih alanı klavyeyle yazılan günü kabul etmiyor. Bu, ortak katalog parçasının eski davranışıdır.
+- Tarih penceresinin başlık düğmeleri 44 pikselden dar. Bu da ortak katalog parçasındadır.
+- Menü okunmamış bildirim sayısını göstermez. Menü modeli sayı taşımıyor. Sayı yalnız "Bildirimler" ekranında yazar.
+- Örnek sunucu hatırlatmayı bildirimler okunurken üretir. Gerçek sunucuda bu iş zamanlanmış iş ister.
+- Örnek sunucu eklenen dosyayı bellekte tutar. Sayfa yenilenince dosya gider.
+- İşletme sahibi yeni kullanıcı davet eder. Davet e-postası gönderimi ve daveti kabul ekranı yoktur.
+- Rol değişikliği örnek oturumu değiştirmez.
+- Ödeme onayı ve reddi onay sorusu sormaz. Karar geri alınamaz.
+- Abonelik süresi dolunca durum kendiliğinden değişmez. Plan değiştirilemez.
+- Denetim kaydı ve kullanıcı listesi masaüstünde de satır listesidir. Tablo görünümü yok.
+- Rol seçim kutusu istek sürerken kapatılmaz. Kapatılınca açık liste ekranda takılı kalıyor.
+- `useOzelAlanlar.test.tsx` testi kancayla aynı adımda yazıldı. Bu test başarısız olarak görülmedi.
+- Yalnız okuyan rol yazma düğmelerini görmez. İzinleri sunucu `GET /crm/izinler` ucuyla verir.
+- Liste görünümlerinde arama ön yüzde yapılır. Pano sütununun sayısı aramadan etkilenmez.
+- Aday panosunda "Fırsata dönüştü" sütununa bırakılan kartı sunucu reddeder. Ret cümlesi kod sözcükleri taşıyor.
+- Seçim kutusunun seçenekleri 44 piksel yüksekliğindedir. 35 piksel ölçümü açılış hareketinin anlık değeriydi.
+- Destek ekranlarının görünüm modeli testleri kancalardan önce yazıldı. Görünümlerin tarayıcı testleri görünümlerden sonra yazıldı.
+
+## Sıradaki tek adım
+
+Yönetim paneli bağlantısının sonucunu doğrulayın. Sonra yeni uçların Frappe sunucu tarafını yazın.
+
+Gerçek okurla denenmedi.

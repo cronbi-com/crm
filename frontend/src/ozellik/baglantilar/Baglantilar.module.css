@@ -1,0 +1,35 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-width: 0;
+}
+
+.cevap {
+  margin: 0;
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Düz ayırıcı çizgi köşesiz durur. Bağlantılar arasında yalnız bu çizgi vardır. */
+.liste > li + li {
+  padding-top: var(--sp-bolum-arasi);
+  border-top: 1px solid var(--sp-renk-ayirici);
+}
+
+.gorunen {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin);
+}
+
+.cerez p {
+  margin: 0;
+}

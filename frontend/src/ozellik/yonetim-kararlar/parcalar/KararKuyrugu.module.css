@@ -1,0 +1,29 @@
+/* Açık şerit. Ayrım yüzey tonuyla yapılır. Kenar çizgisi kullanılmaz. */
+.serit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b4);
+  padding: 0 var(--sp-bosluk-b4);
+  background: var(--sp-renk-yuzey-ikincil);
+  border-radius: var(--sp-yaricap-orta);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.cumle {
+  margin: 0;
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-odak-aralik);
+}

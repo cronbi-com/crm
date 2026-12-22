@@ -1,0 +1,40 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-width: 0;
+  padding-block: var(--sp-bosluk-b5);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.metin {
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+.iskelet {
+  min-width: 0;
+}
+
+/* Hareket azaltma tercihinde iskelet parıltısı durur. Yazı görünür kalır. */
+@media (prefers-reduced-motion: reduce) {
+  .iskelet :global(*),
+  .iskelet :global(*)::before,
+  .iskelet :global(*)::after {
+    animation: none;
+  }
+}
+
+/*
+ * İskelet parıltısı (shimmer) her parçada önce görünür.
+ * Parıltı yavaş başlar ve yavaş biter. Eğri hareket tokenından gelir.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .kok :global(.ant-skeleton-active .ant-skeleton-title),
+  .kok :global(.ant-skeleton-active .ant-skeleton-paragraph > li) {
+    animation-duration: calc(var(--sp-sure-sahne-acilis) * 3);
+    animation-timing-function: var(--sp-egri);
+  }
+}

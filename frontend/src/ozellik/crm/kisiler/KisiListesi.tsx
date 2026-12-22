@@ -1,0 +1,92 @@
+import { Link } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
+import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import stiller from '../ortak/crm.module.css';
+import { ListeSayfasi } from '../ortak/ListeSayfasi';
+import { KayitKarti } from '../ortak/parcalar';
+import { useGorunum } from '../ortak/useGorunum';
+import { KISI_GORUNUMLERI } from './gorunumler';
+import { useKisiListesi, type KisiKarti } from './useKisiler';
+
+export function KisiKartiGorunumu({ kart }: { kart: KisiKarti }) {
+  return (
+    <KayitKarti kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
+      <p className={stiller.cumle}>{kart.gorevCumlesi}</p>
+      <p className={stiller.ikincilCumle}>{kart.firsatCumlesi}</p>
+    </KayitKarti>
+  );
+}
+
+// Öteki görünümler ayrı parçadır (chunk). Yalnız seçilince indirilir.
+const KisiGorunumleri = lazy(() => import('./KisiGorunumleri'));
+
+/**
+ * "Kişilerim" sayfası. Her kişi kendi kartındadır.
+ * Liste dört görünümle açılır: liste, tablo, pano, liste ve ayrıntı. Görünüm adreste durur.
+ */
+export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) {
+  const { t } = useTranslation();
+  const model = useKisiListesi();
+  const gorunum = useGorunum('/crm/kisiler', KISI_GORUNUMLERI);
+  return (
+    <ListeSayfasi
+      gorunum={{
+        etiket: t('crm:kisiler.gorunum.etiket'),
+        baslik: t('crm:kisiler.gorunum.baslik'),
+        secenekler: [
+          {
+            kod: 'liste',
+            ad: t('crm:gorunum.ad.liste'),
+            aciklama: t('crm:kisiler.gorunum.aciklama.liste'),
+          },
+          {
+            kod: 'tablo',
+            ad: t('crm:gorunum.ad.tablo'),
+            aciklama: t('crm:kisiler.gorunum.aciklama.tablo'),
+          },
+          {
+            kod: 'pano',
+            ad: t('crm:gorunum.ad.pano'),
+            aciklama: t('crm:kisiler.gorunum.aciklama.pano'),
+          },
+          {
+            kod: 'bolunmus',
+            ad: t('crm:gorunum.ad.bolunmus'),
+            aciklama: t('crm:kisiler.gorunum.aciklama.bolunmus'),
+          },
+        ],
+        secili: gorunum.secili,
+        sec: gorunum.sec,
+        icerik:
+          gorunum.secili === 'liste' ? null : (
+            <Suspense fallback={<YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />}>
+              <KisiGorunumleri gorunum={gorunum.secili} kartlar={model.kartlar} />
+            </Suspense>
+          ),
+      }}
+      disaAktar="kisi"
+      model={model}
+      eylem={
+        <Link to="/crm/mukerrerler" className={stiller.kayitBaglantisi}>
+          {t('crm:mukerrer.gor')}
+        </Link>
+      }
+      metinler={{
+        baslik: t(`crm:rotalar.${adresKimligi}.baslik`),
+        soru: t(`crm:rotalar.${adresKimligi}.soru`),
+        suzgecBasligi: t('crm:kisiler.suzgec.baslik'),
+        araEtiketi: t('crm:kisiler.suzgec.araEtiketi'),
+        listeBasligi: t('crm:kisiler.liste.baslik'),
+        aramadaYok: t('crm:kisiler.liste.aramadaYok'),
+        aramadaYokAciklama: t('crm:kisiler.liste.aramadaYokAciklama'),
+        bosBaslik: t('crm:kisiler.bos.baslik'),
+        bosAciklama: t('crm:kisiler.bos.aciklama'),
+      }}
+    >
+      {model.kartlar.map((kart) => (
+        <KisiKartiGorunumu key={kart.kod} kart={kart} />
+      ))}
+    </ListeSayfasi>
+  );
+}

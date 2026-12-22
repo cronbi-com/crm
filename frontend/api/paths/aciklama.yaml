@@ -1,0 +1,48 @@
+aciklama:
+  get:
+    operationId: aciklamaGetir
+    tags: [aciklama]
+    summary: Bir tutarın ya da durumun açıklamasını getirir.
+    description: >-
+      "Bu neden böyle?" sorusunun tek ucudur. Sunucu hesap izini, kaynak kayıtları ve tek bir yalın
+      cümleyi döner. Açıklama kurallardan ve kayıtlardan üretilir. Yapay zekâ tutar üretmez.
+      Kullanıcı nesneyi göremiyorsa sunucu 404 döner. Böylece kaydın varlığı da sızmaz.
+    parameters:
+      - name: nesne
+        in: path
+        required: true
+        description: Açıklanan nesnenin türü.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/AciklamaNesnesi'
+      - name: kimlik
+        in: path
+        required: true
+        description: >-
+          Nesnenin kimliği. Hakediş satırında satır kimliği, ayda `2026-11`, ödemede talep
+          numarası, kârlılık satırında ortak türü, ay kapanışında `2026-11` olur.
+        schema:
+          type: string
+      - name: ortak
+        in: query
+        required: false
+        description: Yönetim ekibi için ortak süzgeci. Hakediş ayında kullanılır. Ortak rolünde yok sayılır.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Aciklama'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

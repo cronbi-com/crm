@@ -1,0 +1,117 @@
+/**
+ * Bir adayın sayfasının ViewModel kancası.
+ *
+ * Bilgi, görevler, notlar, geçmiş ve öneriler sunucudan gelir.
+ * Yazma isteği okunan sürümü geri gönderir. Sürüm eskiyse sunucu 409 döner.
+ * O zaman sunucunun cümlesi gösterilir ve kayıt yeniden okunur.
+ * Kimin yazabildiğini ve satış temsilcisini kimin değiştirebildiğini sunucu söyler.
+ * Ekran yalnız izin verilen kontrolü gösterir. Yetkiyi sunucu yine denetler.
+ */
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
+import {
+  adayDurumAdi,
+  epostaBaglantisi,
+  gecerliKodMu,
+  hataMesaji,
+  sayfaDurumu,
+  telefonBaglantisi,
+} from '../ortak/model';
+import { useGorevIslemi, useNotIslemi } from '../ortak/useGorevIslemi';
+import { useIzinler } from '../ortak/useIzinler';
+import {
+  useAdayDonustur,
+  useAdayGuncelle,
+  useAdaySorgusu,
+  useSorumlularSorgusu,
+  type AdayDurumu,
+  type FormVerisi,
+} from '../sorgular';
+
+export function useAday(kod: string) {
+  const { t } = useTranslation();
+  const gecerli = gecerliKodMu(kod);
+  const { oturum } = useOturum();
+  const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
+  const sorgu = useAdaySorgusu(gecerli ? kod : '');
+  const guncelle = useAdayGuncelle(kod);
+  const donusum = useAdayDonustur(kod);
+  const izin = useIzinler();
+  // Satış temsilcisini kimin değiştirebildiğini sunucu söyler. Rol adına bakılmaz.
+  const sorumlular = useSorumlularSorgusu(izin.sorumluAtayabilir && gecerli);
+  const gorevIslemi = useGorevIslemi();
+  const notIslemi = useNotIslemi('aday', kod);
+  const [durumSonucu, setDurumSonucu] = useState<string | null>(null);
+  const [durumHatasi, setDurumHatasi] = useState<string | null>(null);
+
+  const ayrinti = sorgu.data;
+  const aday = ayrinti?.aday ?? null;
+
+  function durumDegistir(durum: AdayDurumu) {
+    if (!aday || guncelle.isPending || durum === aday.durum || !izin.yazabilir) return;
+    setDurumSonucu(null);
+    setDurumHatasi(null);
+    guncelle.mutate(
+      { durum, surum: aday.surum },
+      {
+        onSuccess: (yeni) =>
+          setDurumSonucu(t('crm:aday.durumDegisti', { durum: adayDurumAdi(t, yeni.aday.durum) })),
+        onError: (hata) => setDurumHatasi(hataMesaji(hata) ?? t('crm:durum.islemHatasi')),
+      },
+    );
+  }
+
+  function sorumluDegistir(sahipKodu: string) {
+    if (!aday || guncelle.isPending || sahipKodu === aday.sahip_kodu) return;
+    if (!izin.sorumluAtayabilir) return;
+    setDurumSonucu(null);
+    setDurumHatasi(null);
+    guncelle.mutate(
+      { sahip_kodu: sahipKodu, surum: aday.surum },
+      {
+        onSuccess: () => setDurumSonucu(t('crm:aday.sorumluDegisti')),
+        onError: (hata) => setDurumHatasi(hataMesaji(hata) ?? t('crm:durum.islemHatasi')),
+      },
+    );
+  }
+
+  /** Adayı fırsata dönüştürür. Açılan fırsatın kodunu döner. */
+  async function donustur(alanlar: FormVerisi): Promise<string> {
+    if (!aday) throw new Error('Aday yok.');
+    const sonuc = await donusum.mutateAsync({ surum: aday.surum, alanlar });
+    return sonuc.firsat_kodu;
+  }
+
+  return {
+    durum: sayfaDurumu(gecerli, sorgu),
+    hataMesaji: hataMesaji(sorgu.error),
+    tekrarDene: () => void sorgu.refetch(),
+    aday,
+    personel,
+    /** Kullanıcının bu ekranda yapabildikleri. İzni sunucu verir. */
+    izin,
+    durumMetni: aday ? adayDurumAdi(t, aday.durum) : '',
+    /** Aday sürüyor mu? Kayıp ve dönüşmüş adayda işlem yapılmaz. */
+    suruyor: aday !== null && aday.durum !== 'kayip' && aday.durum !== 'donustu',
+    donustu: aday?.durum === 'donustu',
+    telefon: telefonBaglantisi(aday?.telefon ?? null),
+    eposta: epostaBaglantisi(aday?.eposta ?? null),
+    gorevler: ayrinti?.gorevler ?? [],
+    notlar: ayrinti?.notlar ?? [],
+    destekTalepleri: ayrinti?.destek_talepleri,
+    hareketler: ayrinti?.hareketler ?? [],
+    oneriler: ayrinti?.oneriler ?? [],
+    sorumlular: sorumlular.data ?? [],
+    durumDegistir,
+    sorumluDegistir,
+    donustur,
+    durumBekliyor: guncelle.isPending,
+    durumSonucu,
+    durumHatasi,
+    gorevIslemi,
+    notIslemi,
+  };
+}
+
+export type AdayModeli = ReturnType<typeof useAday>;

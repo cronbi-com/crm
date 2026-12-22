@@ -1,0 +1,77 @@
+/* Bir türün ekranı. Bölümler kartla değil boşlukla ayrılır. */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-width: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-width: 0;
+}
+
+.baslik2 {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.baslik3 {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.paragraf {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.ikincil {
+  composes: paragraf;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.alanlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+}
+
+.alan {
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.alanAdi {
+  display: block;
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-baslik);
+}
+
+.eylem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b3);
+}
+
+.eylem > * {
+  max-width: 100%;
+}

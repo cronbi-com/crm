@@ -1,0 +1,81 @@
+{
+  "paket": "P6",
+  "durum": "hazir",
+  "tamamlanan": [
+    "1. Niyet yüzeyi: Ara, Sor, Taslak hazırla ve İşlem yap kipleri. Sayfa, ay ve ortak kapsam düğmeleri görünür ve açılıp kapanır. Masaüstünde Ctrl+K ya da Cmd+K çekmeceyi açar. Asistan sayfasında Ctrl+K soru kutusuna gider. Ara kipi asistana gitmeden adres tablosundaki sayfaları bulur.",
+    "2. Asistan paneli Ant Design X ile kuruldu: Sender, Bubble.List, Prompts, Conversations ve ThoughtChain. ThoughtChain yalnız sunucunun bildirdiği gerçek araç adımlarını girdi ve sonucuyla gösterir. Sahte ilerleme yoktur.",
+    "3. X Cards (@ant-design/x-card 2.10.0, A2UI v0.9 komutları) ile onaylı dört kart: hakedis-aciklama, senaryo-karsilastirma, karar, kaynak. Katalog dışı kart ve bozuk veri çizilmez. Her kart kaynak ve zaman gösterir. Kart bağlantısı yalnız uygulama içi yol olabilir.",
+    "4. Örnek asistan çalışma ortamı (src/baglanti/api/mock/asistan.ts): yapay zekâ yok, belirlenimci, uretim kural. Dört araç: ozet_getir, hakedis_acikla, senaryo_calistir, kural_taslagi_hazirla. Yayınlama, ödeme ve onay aracı yok. Bu tür emirler araç çalıştırmadan reddedilir. Taslak kaydedilmez. Ekran 'Örnek asistan' ve 'Kurallı cevap' etiketlerini gösterir.",
+    "5. Süren işler şeridi: ay kapanışı, senaryo ve aktarım işleri sunucudaki durumlarıyla gösterilir. Her iş kendi ekranına bağlanır. Bir iş çalışırken şerit 15 saniyede bir yenilenir. Ortak için şerit görünmez.",
+    "6. HTTP asistan uyarlayıcısı, ayrıntılı olay tipleri, AsistanPortuSaglayici ve useAsistanPortu. MCP bağlantısı, araç kapsamları ve insan onayı sınırı docs/kararlar/0008-asistan-mcp-uyarlayicisi.md belgesinde.",
+    "7. Konuşmalar oturuma bağlıdır. Kullanıcı, proje ya da rol değişince silinir. Geç gelen cevap silinen konuşmaya yazılmaz.",
+    "8. Ağır X ve X Cards parçası tembel yüklenir. Masaüstü sayfaları bu parçayı çekmece açılmadan indirmez (Playwright ağ testi)."
+  ],
+  "kalan": [
+    "Telefon kabuğu yuvaları çizmez. Bu yüzden telefonda niyet yüzeyi ve şerit yalnız /asistan sayfasında görünür. İstek paylasilan_istekler içinde.",
+    "Soru gönderildikten sonra durdurulamaz. Port bir iptal sinyali almıyor. Durdurma düğmesi bu yüzden devre dışıdır.",
+    "Attachments kullanılmadı. Sunucuda dosya yükleme ucu yok. Yükleme sahte olurdu.",
+    "Cevap tek parça gelir. Parça parça akış (SSE) gerçek sunucuyla gelecek.",
+    "Gerçek iPhone Safari ve gerçek Android denemesi yapılmadı. Yalnız Playwright öykünmesi çalıştı.",
+    "Gerçek okurla denenmedi."
+  ],
+  "komutlar": [
+    {
+      "komut": "npm ci",
+      "sonuc": "pass"
+    },
+    {
+      "komut": "npm run kalite",
+      "sonuc": "pass",
+      "not": "18 Kasım 2026 Çarşamba 17.40. 66 test dosyası ve 542 test geçti. Çeviri, metin, kontrast (126), odak, hareket, Spectral ve derleme geçti. Makine yükü 200 üstündeyken aynı komut P0 testlerinde zaman aşımıyla düştü. Bu testler P6 değişiklikleri geri alınınca da düştü."
+    },
+    {
+      "komut": "E2E_PORT=5661 npx playwright test testler/asistan.spec.ts --workers=3",
+      "sonuc": "pass",
+      "not": "Son düzeltmeden önce 91 geçti, 1 WebKit odak testi düştü. Düzeltmeden sonra klavye testleri iki motorda geçti (4 test). Asistan testleri tam paketin içinde de geçti."
+    },
+    {
+      "komut": "E2E_PORT=5661 npx playwright test --workers=3",
+      "sonuc": "pass",
+      "not": "Tam paket: 708 testten 705 geçti. 3 erişilebilirlik testi sunucunun soğuk açılışında h1 için 5 saniye bekleyip düştü. Bu 3 test --last-failed ile yeniden çalıştı ve geçti (3 passed). Chromium ve WebKit."
+    },
+    {
+      "komut": "Playwright ağ testi: /yonetim sayfasında AsistanPaneli ve @ant-design/x parçası çekmece açılmadan istenmez",
+      "sonuc": "pass"
+    },
+    {
+      "komut": "npm run build parça denetimi",
+      "sonuc": "pass",
+      "not": "@ant-design/x ve @ant-design/x-card AsistanPaneli parçasındadır. Giriş parçasında değildir."
+    },
+    {
+      "komut": "node ~/.claude/skills/coding-standards/scripts/yalin-turkce-denetim.mjs docs/kararlar/0008-asistan-mcp-uyarlayicisi.md",
+      "sonuc": "pass",
+      "not": "0 hata, 1 uyarı (uzun kelimeler)."
+    },
+    {
+      "komut": "Bağımsız standart incelemesi (standards-reviewer)",
+      "sonuc": "pass",
+      "not": "İlk karar: birleştirmeye hazır değil. 3 zorunlu ve 5 önerilen bulgu düzeltildi ve testle kapatıldı. Kalan küçük bulgular notlarda."
+    },
+    {
+      "komut": "Firefox testleri",
+      "sonuc": "not_applicable",
+      "not": "Kullanıcı kararıyla çalıştırılmaz."
+    },
+    {
+      "komut": "Gerçek cihaz denemesi",
+      "sonuc": "not_run"
+    }
+  ],
+  "paylasilan_istekler": [
+    "api/openapi.yaml: paths altına '/asistan/isler: $ref: ./paths/asistan.yaml#/isler' ve components.schemas altına 'CalismaIsi: $ref: ./schemas/asistan.yaml#/CalismaIsi' ile 'CalismaIsiListesi: $ref: ./schemas/asistan.yaml#/CalismaIsiListesi' eklensin. Sonra npm run api:tipler çalışsın. Sonra src/baglanti/asistan/isler.ts tipli istemciye geçebilir.",
+    "src/baglanti/api/tipler.ts bu pakette yeniden üretildi (npm run api:tipler). Değişiklik yalnız asistan şemalarındadır. Birleştirmede çakışma olursa dosya yeniden üretilmelidir.",
+    "src/uygulama/kabuk/TelefonKabugu.tsx: IntentSurfaceSlot ve RunStripSlot telefon kabuğunda da çizilsin. Örneğin içeriğin üstünde. NiyetCubugu 320 piksele uygundur.",
+    "src/baglanti/api/sorgular/anahtarlar.ts: asistanIsleri anahtarı eklensin. Şimdilik yerel anahtar ['asistan','isler',rol] kullanılıyor (useCalismaSeridi.ts).",
+    "src/baglanti/asistan/port.ts: AsistanAdimOlayi için isteğe bağlı sira, girdi ve sonuc alanları ile sor() için AbortSignal eklensin. Bugün bunlar olaylar.ts içinde ek alan olarak taşınıyor.",
+    "Katalog adayları: parcalar/KipSecimi.tsx ve parcalar/KapsamCipleri.tsx başka özelliklerde de kullanılabilir.",
+    "P0 birim testlerinde sabit 1 ve 5 saniyelik beklemeler çok yüklü makinede zaman aşımına düşüyor (yonlendirici.test.tsx, ozellikler.test.tsx, sinir-denetim.test.mjs). Aynı testler P6 değişiklikleri geri alınınca da düştü."
+  ],
+  "notlar": "Kararlar: 1) /asistan/isler ucu kendi yaml dosyalarımda tanımlı. Kök openapi.yaml kayıtlı değil, istek açıldı. 2) Port P0'ın sözleşmesi olduğu için değişmedi. Ek alanlar olaylar.ts içinde isteğe bağlıdır. 3) Örnek asistan senaryoyu yeniden hesaplamaz. Kayıtlı sonucu gösterir ve bunu cevapta söyler. 4) Açık ay kapanışı şeritte 'Sırada' görünür. Durum cümlesi ayın neden kapanmadığını söyler. 5) X Cards v0.9 '/' ile başlayan metni veri yolu sayar. Bu yüzden kart verisi updateDataModel ile gider. 6) Playwright beklemesi asistan testlerinde 20 saniyedir. Panel parçası geliştirme sunucusunda geç derlenir. İncelemede düzeltilenler: oturum değişince konuşma silinir, konuşmalar klavyeyle seçilir, kodsuz ortak personel sayılmaz, yasak emirler tam kelimeyle aranır, kart bağlantısı yalnız iç yol olur, boş cevap hata olur, sunucu hata cümlesi gösterilir, durdurma düğmesi devre dışıdır, İşlem yap açıklaması dürüst yazıldı. Kalan küçük bulgular: kart içi iz başlığı h3 seviyesinde (katalog IzAdimlari h4 desteklemiyor), ortak kapsam düğmesi ad yerine kod gösterir, Prompts her öneriyi h6 içinde çizer, Sender açıklaması aria-describedby ile bağlı değil. Gerçek okurla denenmedi."
+}

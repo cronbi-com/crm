@@ -1,0 +1,14 @@
+.altlik {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-bosluk-b3);
+}
+
+.metin {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}

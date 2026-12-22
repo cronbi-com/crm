@@ -1,0 +1,98 @@
+TakvimOlayTuru:
+  type: string
+  description: >-
+    Takvimdeki olayın türü. `odeme_gunu` önceki ayın hakedişlerinin ödendiği gündür. `ay_sonu`
+    ayın bittiği gündür. Kapanış ertesi gün başlayabilir. `kapanis_adimi` kapanışta yapılan bir
+    adımdır. `kapanis_bekliyor` kapanışı başlamamış ama kapatılabilir ayı gösterir.
+    `baglanti_bitisi` takip süresi biten bağlantıdır.
+  enum: [odeme_gunu, ay_sonu, kapanis_adimi, kapanis_bekliyor, baglanti_bitisi]
+TakvimOlayZamani:
+  type: string
+  description: Olayın bugüne göre yeri. Sunucu bugünü kendisi bilir.
+  enum: [gecti, bugun, gelecek]
+TakvimOlayi:
+  type: object
+  description: >-
+    Takvimdeki tek olay. Türe göre bazı alanlar boştur. Örneğin ödeme gününde bağlantı kodu
+    boştur.
+  required:
+    [
+      kimlik,
+      tarih,
+      tur,
+      zaman,
+      ilgili_ay,
+      tutar,
+      ortak_sayisi,
+      kapanis_durumu,
+      kisi,
+      ortak_kodu,
+      baglanti_kodu,
+      takip_suresi,
+    ]
+  properties:
+    kimlik:
+      type: string
+      description: Olayın ay içinde tekil kimliği.
+    tarih:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/TakvimOlayTuru'
+    zaman:
+      $ref: '../openapi.yaml#/components/schemas/TakvimOlayZamani'
+    ilgili_ay:
+      description: >-
+        Olayın ilgili olduğu ay. Ödeme gününde hakedişin ayıdır. Kapanış olaylarında kapanan
+        aydır. Bağlantı olayında boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/AyKodu'
+        - type: 'null'
+    tutar:
+      type: [number, 'null']
+      description: Ödeme gününde ödenecek ya da ödenen toplam hakediş. Diğer olaylarda boştur.
+    ortak_sayisi:
+      type: [integer, 'null']
+      minimum: 0
+      description: Ödeme gününde ödeme alan ortak sayısı. Diğer olaylarda boştur.
+    kapanis_durumu:
+      description: Kapanış adımında ulaşılan durum. Diğer olaylarda boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/AyKapanisiDurumu'
+        - type: 'null'
+    kisi:
+      type: [string, 'null']
+      description: Kapanış adımını yapan kişi. Sistem yaptıysa ya da başka olaysa boştur.
+    ortak_kodu:
+      type: [string, 'null']
+      description: Bağlantının sahibi olan ortak. Diğer olaylarda boştur.
+    baglanti_kodu:
+      type: [string, 'null']
+      description: Süresi biten bağlantının kodu. Diğer olaylarda boştur.
+    takip_suresi:
+      description: Bağlantının geçerlilik süresi. Diğer olaylarda boştur.
+      oneOf:
+        - type: object
+          required: [deger, birim]
+          properties:
+            deger:
+              type: integer
+              minimum: 1
+              description: Sürenin sayısı.
+            birim:
+              type: string
+              enum: [gun, ay]
+              description: Sürenin birimi.
+        - type: 'null'
+TakvimAyi:
+  type: object
+  description: Bir ayın takvimi. Olaylar tarihe göre sıralıdır.
+  required: [ay, bugun, olaylar]
+  properties:
+    ay:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    bugun:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    olaylar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/TakvimOlayi'

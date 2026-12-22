@@ -1,0 +1,288 @@
+/**
+ * CRM teklif uçları: ürün kataloğu, teklif hesabı, teklif kaydı ve durumu.
+ *
+ * İskontoyu, KDV'yi, kur çevrimini ve toplamları burası hesaplar. Ön yüz yalnız gösterir.
+ * Kurlar örnek değerlerdir. Yetki kuralı fırsatla aynıdır: ortak yalnız kendi fırsatının teklifini görür.
+ */
+import { http, HttpResponse, type HttpHandler } from 'msw';
+import {
+  acikMi,
+  bildirimEkle,
+  crmDeposu,
+  denetimYaz,
+  gorunenAd,
+  hareketEkle,
+  izinliBaglam,
+  kurumBul,
+  sonrakiKod,
+  sonrakiSurum,
+  SURUM_ESKI,
+  yazanBaglami,
+} from './crm';
+import {
+  ORNEK_KURLAR,
+  URUNLER,
+  type FirsatKaydi,
+  type TeklifKalemiKaydi,
+  type TeklifKaydi,
+} from './crmVeri';
+import type { Sema } from './tipler';
+import { meta } from './veri';
+import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
+
+type ParaBirimi = Sema<'CrmParaBirimi'>;
+
+const urunHaritasi = new Map(URUNLER.map((u) => [u.kod, u]));
+const TARIH = /^\d{4}-\d{2}-\d{2}$/;
+const DURUM_ADLARI: Record<Sema<'CrmTeklifDurumu'>, string> = {
+  taslak: 'Taslak',
+  gonderildi: 'Gönderildi',
+  kabul: 'Kabul edildi',
+  red: 'Reddedildi',
+};
+
+/** Teklifin durum sırası. Kabul ve ret son durumdur. */
+const GECISLER: Record<Sema<'CrmTeklifDurumu'>, readonly Sema<'CrmTeklifDurumu'>[]> = {
+  taslak: ['gonderildi'],
+  gonderildi: ['kabul', 'red'],
+  kabul: [],
+  red: [],
+};
+
+const FIRSAT_KAPALI = () =>
+  hata(409, 'firsat-kapali', 'Bu fırsat kapandı. Kapalı fırsata teklif hazırlanmaz.');
+
+/** Oranı on binde bire çevirir. Böylece hesap tam sayıyla yapılır. */
+const onBinde = (oran: number) => Math.round(oran * 10_000);
+
+/** Kalemlerin ve teklifin tutarlarını hesaplar. Her tutar kuruşa yuvarlanır. */
+export function hesapla(
+  kalemler: readonly TeklifKalemiKaydi[],
+  paraBirimi: ParaBirimi,
+): Sema<'CrmTeklifOnizleme'> {
+  const kur = ORNEK_KURLAR[paraBirimi];
+  // Hesap kuruş cinsinden tam sayıyla yapılır. Böylece yarım kuruş her zaman yukarı yuvarlanır.
+  const kuruslar = kalemler.map((k) => {
+    const urun = urunHaritasi.get(k.urun_kodu);
+    const birim = Math.round(((urun?.birim_fiyat ?? 0) / kur) * 100);
+    const ara = birim * k.miktar;
+    const iskonto = Math.round((ara * onBinde(k.iskonto_orani)) / 10_000);
+    const kdvOrani = urun?.kdv_orani ?? 0;
+    const kdv = Math.round(((ara - iskonto) * onBinde(kdvOrani)) / 10_000);
+    return { k, urun, birim, ara, iskonto, kdvOrani, kdv, toplam: ara - iskonto + kdv };
+  });
+  const lira = (deger: number) => deger / 100;
+  const topla = (alan: 'ara' | 'iskonto' | 'kdv' | 'toplam') =>
+    lira(kuruslar.reduce((toplam, satir) => toplam + satir[alan], 0));
+  return {
+    para_birimi: paraBirimi,
+    kalemler: kuruslar.map((s): Sema<'CrmTeklifKalemi'> => ({
+      urun_kodu: s.k.urun_kodu,
+      urun_adi: s.urun?.ad ?? s.k.urun_kodu,
+      miktar: s.k.miktar,
+      birim_fiyat: lira(s.birim),
+      iskonto_orani: s.k.iskonto_orani,
+      ara_toplam: lira(s.ara),
+      iskonto_tutari: lira(s.iskonto),
+      kdv_orani: s.kdvOrani,
+      kdv_tutari: lira(s.kdv),
+      toplam: lira(s.toplam),
+    })),
+    ara_toplam: topla('ara'),
+    iskonto_tutari: topla('iskonto'),
+    kdv_tutari: topla('kdv'),
+    genel_toplam: topla('toplam'),
+  };
+}
+
+type Dogrulama =
+  | {
+      gecerli: true;
+      paraBirimi: ParaBirimi;
+      gecerlilik: string | null;
+      kalemler: TeklifKalemiKaydi[];
+    }
+  | { gecerli: false; mesaj: string };
+
+function nesne(deger: unknown): Record<string, unknown> {
+  return typeof deger === 'object' && deger !== null ? (deger as Record<string, unknown>) : {};
+}
+
+/** Teklif formunun değerlerini doğrular. Kalem listesi iç içe olduğu için ayrı doğrulanır. */
+function dogrula(alanlar: unknown): Dogrulama {
+  const a = nesne(alanlar);
+  const paraBirimi = a.para_birimi;
+  if (paraBirimi !== 'TRY' && paraBirimi !== 'USD' && paraBirimi !== 'EUR') {
+    return { gecerli: false, mesaj: 'Para birimini seçin.' };
+  }
+  const gecerlilik = a.gecerlilik_tarihi;
+  const gecerlilikVar = gecerlilik !== undefined && gecerlilik !== null && gecerlilik !== '';
+  if (gecerlilikVar && (typeof gecerlilik !== 'string' || !TARIH.test(gecerlilik))) {
+    return { gecerli: false, mesaj: 'Geçerlilik gününü düzeltin.' };
+  }
+  if (!Array.isArray(a.kalemler) || a.kalemler.length === 0) {
+    return { gecerli: false, mesaj: 'En az bir kalem ekleyin.' };
+  }
+  const kalemler: TeklifKalemiKaydi[] = [];
+  for (const ham of a.kalemler as unknown[]) {
+    const k = nesne(ham);
+    if (typeof k.urun_kodu !== 'string' || !urunHaritasi.has(k.urun_kodu)) {
+      return { gecerli: false, mesaj: 'Her kalemde ürünü listeden seçin.' };
+    }
+    if (typeof k.miktar !== 'number' || !Number.isInteger(k.miktar) || k.miktar < 1) {
+      return { gecerli: false, mesaj: 'Miktar en az 1 olmalı.' };
+    }
+    const iskonto = k.iskonto_yuzdesi ?? 0;
+    if (typeof iskonto !== 'number' || !Number.isFinite(iskonto) || iskonto < 0 || iskonto > 100) {
+      return { gecerli: false, mesaj: 'İskonto yüzdesi 0 ile 100 arasında olmalı.' };
+    }
+    kalemler.push({ urun_kodu: k.urun_kodu, miktar: k.miktar, iskonto_orani: iskonto / 100 });
+  }
+  return {
+    gecerli: true,
+    paraBirimi,
+    gecerlilik: gecerlilikVar && typeof gecerlilik === 'string' ? gecerlilik : null,
+    kalemler,
+  };
+}
+
+function gorunenFirsat(b: Baglam, kod: unknown): FirsatKaydi | null {
+  const firsat = crmDeposu().firsatlar.find((f) => f.kod === kod);
+  return firsat && gorebilir(b, firsat.sahip_kodu) ? firsat : null;
+}
+
+function teklifSatiri(b: Baglam, t: TeklifKaydi, firsat: FirsatKaydi): Sema<'CrmTeklif'> {
+  return {
+    kod: t.kod,
+    firsat_kodu: t.firsat_kodu,
+    firsat_adi: firsat.ad,
+    kurum_adi: gorunenAd(b, kurumBul(firsat.kurum_kodu)) ?? '',
+    durum: t.durum,
+    durum_adi: DURUM_ADLARI[t.durum],
+    sonraki_durumlar: [...GECISLER[t.durum]],
+    olusturma_tarihi: t.olusturma_tarihi,
+    gecerlilik_tarihi: t.gecerlilik_tarihi,
+    ...hesapla(t.kalemler, t.para_birimi),
+    surum: t.surum,
+  };
+}
+
+async function govdeOku(request: Request): Promise<Record<string, unknown> | null> {
+  const govde: unknown = await request.json().catch(() => null);
+  return typeof govde === 'object' && govde !== null ? (govde as Record<string, unknown>) : null;
+}
+
+export const crmTeklifIsleyicileri: HttpHandler[] = [
+  http.get(`${API}/crm/urunler`, () => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    return yanit({ urunler: URUNLER.map((u) => ({ ...u })) } satisfies Sema<'CrmUrunListesi'>);
+  }),
+
+  http.get(`${API}/crm/teklifler`, ({ request }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const firsatKodu = new URL(request.url).searchParams.get('firsat');
+    const teklifler = crmDeposu()
+      .teklifler.filter((t) => firsatKodu === null || t.firsat_kodu === firsatKodu)
+      .flatMap((t) => {
+        const firsat = gorunenFirsat(b, t.firsat_kodu);
+        return firsat ? [teklifSatiri(b, t, firsat)] : [];
+      })
+      .sort(
+        (x, y) =>
+          y.olusturma_tarihi.localeCompare(x.olusturma_tarihi) || y.kod.localeCompare(x.kod),
+      );
+    return yanit({ teklifler } satisfies Sema<'CrmTeklifListesi'>);
+  }),
+
+  http.post(`${API}/crm/teklifler/onizle`, async ({ request }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const govde = await govdeOku(request);
+    const firsat = gorunenFirsat(b, govde?.firsat_kodu);
+    if (!firsat) return HATALAR.kayitYok();
+    if (!acikMi(firsat)) return FIRSAT_KAPALI();
+    const sonuc = dogrula(govde?.alanlar);
+    if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
+    return yanit(hesapla(sonuc.kalemler, sonuc.paraBirimi));
+  }),
+
+  http.post(`${API}/crm/teklifler`, async ({ request }) => {
+    const b = yazanBaglami();
+    if (b instanceof HttpResponse) return b;
+    const govde = await govdeOku(request);
+    const firsat = gorunenFirsat(b, govde?.firsat_kodu);
+    if (!firsat) return HATALAR.kayitYok();
+    if (!acikMi(firsat)) return FIRSAT_KAPALI();
+    const sonuc = dogrula(govde?.alanlar);
+    if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
+    const depo = crmDeposu();
+    const yeni: TeklifKaydi = {
+      kod: sonrakiKod(
+        'TKL',
+        depo.teklifler.map((t) => t.kod),
+      ),
+      firsat_kodu: firsat.kod,
+      durum: 'taslak',
+      para_birimi: sonuc.paraBirimi,
+      olusturma_tarihi: meta.bugun,
+      gecerlilik_tarihi: sonuc.gecerlilik,
+      kalemler: sonuc.kalemler,
+      surum: '1',
+    };
+    depo.teklifler.push(yeni);
+    hareketEkle(b, 'firsat', firsat.kod, firsat.sahip_kodu, { tur: 'teklif' });
+    denetimYaz(b, 'kayit-ekleme', `${yeni.kod} numaralı teklifi hazırladı.`, {
+      kod: yeni.kod,
+      ad: `${yeni.kod} numaralı teklif`,
+    });
+    return yanit(teklifSatiri(b, yeni, firsat), 201);
+  }),
+
+  http.get(`${API}/crm/teklifler/:kod`, ({ params }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const teklif = crmDeposu().teklifler.find((t) => t.kod === String(params.kod));
+    const firsat = teklif ? gorunenFirsat(b, teklif.firsat_kodu) : null;
+    if (!teklif || !firsat) return HATALAR.kayitYok();
+    return yanit(teklifSatiri(b, teklif, firsat));
+  }),
+
+  http.patch(`${API}/crm/teklifler/:kod`, async ({ params, request }) => {
+    const b = izinliBaglam('teklif_durumu_degistirebilir');
+    if (b instanceof HttpResponse) return b;
+    const teklif = crmDeposu().teklifler.find((t) => t.kod === String(params.kod));
+    const firsat = teklif ? gorunenFirsat(b, teklif.firsat_kodu) : null;
+    if (!teklif || !firsat) return HATALAR.kayitYok();
+    const govde = await govdeOku(request);
+    const durum = govde?.durum;
+    if (typeof durum !== 'string' || !Object.hasOwn(DURUM_ADLARI, durum)) {
+      return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
+    }
+    const yeniDurum = durum as TeklifKaydi['durum'];
+    if (govde?.surum !== teklif.surum) return SURUM_ESKI();
+    if (yeniDurum !== teklif.durum) {
+      if (!GECISLER[teklif.durum].includes(yeniDurum)) {
+        return hata(409, 'gecis-yok', 'Teklif bu duruma geçemez.');
+      }
+      teklif.durum = yeniDurum;
+      teklif.surum = sonrakiSurum(teklif.surum);
+      denetimYaz(
+        b,
+        'kayit-degisikligi',
+        `${teklif.kod} numaralı teklifin durumunu “${DURUM_ADLARI[yeniDurum]}” yaptı.`,
+        { kod: teklif.kod, ad: `${teklif.kod} numaralı teklif` },
+      );
+      if (yeniDurum === 'kabul' || yeniDurum === 'red') {
+        bildirimEkle(b, firsat.sahip_kodu, {
+          tur: 'teklif',
+          cumle: `${teklif.kod} numaralı teklif ${yeniDurum === 'kabul' ? 'kabul edildi' : 'reddedildi'}.`,
+          kayit_turu: 'teklif',
+          kayit_kodu: teklif.kod,
+        });
+      }
+    }
+    return yanit(teklifSatiri(b, teklif, firsat));
+  }),
+];

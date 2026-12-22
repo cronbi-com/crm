@@ -1,0 +1,248 @@
+"""OpenAPI yollarının yönlendiricisi.
+
+nginx `/api/v1/<yol>` isteğini şu adrese çevirir:
+`/api/method/sales_partner_core.rest.yonlendir?yol=<yol>`.
+HTTP yöntemi ve sorgu parametreleri değişmez. Gövde Frappe'nin `{message: ...}`
+zarfına girmez. Gövde OpenAPI şemasıyla birebir aynıdır.
+
+Aynı işler `/api/method/sales_partner_core.api.*` adreslerinden de çağrılabilir.
+"""
+
+import json
+import re
+
+import frappe
+from werkzeug.wrappers import Response
+
+from sales_partner_core import kararlar, taslaklar
+from sales_partner_core.asistan import calisma, geri_bildirim, kurallar
+from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al
+from sales_partner_core.crm import yollar as crm_yollari
+from sales_partner_core.crm.yetki import crm_baglami
+from sales_partner_core.hakedis import yollar as hakedis_yollari
+from sales_partner_core.yetkiler import ekran_yetkileri
+
+ORNEK_VERI_BASLIGI = "X-Ornek-Veri"
+
+
+def json_yaniti(govde, durum: int = 200) -> Response:
+    yanit = Response(
+        json.dumps(govde, ensure_ascii=False),
+        status=durum,
+        content_type="application/json; charset=utf-8",
+    )
+    yanit.headers["Cache-Control"] = "no-store"
+    # Asistan cevapları ve kararlar örnek veriye dayanır. Ekran bunu "Örnek" diye yazar.
+    yanit.headers[ORNEK_VERI_BASLIGI] = "1"
+    return yanit
+
+
+def bos_yanit(durum: int = 204) -> Response:
+    yanit = Response(status=durum)
+    yanit.headers["Cache-Control"] = "no-store"
+    yanit.headers[ORNEK_VERI_BASLIGI] = "1"
+    return yanit
+
+
+def hata_yaniti(h: ApiHatasi) -> Response:
+    return json_yaniti({"kod": h.kod, "mesaj": h.mesaj}, h.durum)
+
+
+def govde_oku():
+    try:
+        ham = frappe.request.get_data(as_text=True)
+        return json.loads(ham) if ham else None
+    except (ValueError, TypeError):
+        return None
+
+
+def sorgu(ad: str):
+    return frappe.request.args.get(ad)
+
+
+def calistir(is_) -> Response:
+    """İşi çalıştırır. `ApiHatasi` gelirse değişiklikleri geri alır ve hata gövdesi döner."""
+    try:
+        return is_()
+    except ApiHatasi as h:
+        frappe.db.rollback()
+        return hata_yaniti(h)
+
+
+# ---------------------------------------------------------------------------
+# İşler
+# ---------------------------------------------------------------------------
+
+
+def oturum_govdesi(b: Baglam, csrf: str) -> dict:
+    """Sözleşmedeki `Oturum` gövdesi. `proje` her zaman doludur. `ortak_kodu` yönetim ekibinde boştur."""
+    eposta = frappe.db.get_value("User", b.kullanici, "email") or b.kullanici
+    return {
+        "kullanici": {"ad": b.ad, "eposta": eposta},
+        "roller": [b.rol],
+        "aktif_rol": b.rol,
+        "ortak_kodu": b.ortak_kodu,
+        "proje": b.proje,
+        "csrf_belirteci": csrf,
+    }
+
+
+def oturum_getir() -> Response:
+    # Profili olmayan kullanıcının rolü Frappe rollerinden bulunur (CRM modül rolleri ve eski takma adlar).
+    # Projesi site ayarından ya da tek proje kaydından gelir. Proje belirlenemiyorsa 403 döner.
+    b = crm_baglami()
+    from frappe.sessions import get_csrf_token
+
+    csrf = get_csrf_token()
+    frappe.db.commit()
+    return json_yaniti(oturum_govdesi(b, csrf))
+
+
+def oneriler_getir() -> Response:
+    b = baglam_al()
+    return json_yaniti({"oneriler": kurallar.oneriler(b)})
+
+
+def sor() -> Response:
+    """1. sürüm uyumluluğu. Cevap tek seferde döner. Çalışma kaydı tutulmaz."""
+    b = baglam_al()
+    govde = govde_oku()
+    soru = govde.get("soru") if isinstance(govde, dict) else None
+    soru = soru.strip() if isinstance(soru, str) else ""
+    if not soru:
+        raise ApiHatasi(400, "soru-bos", "Lütfen bir soru yazın.")
+    kip = kurallar.kip_al(govde)
+    c = kurallar.cevapla(b, soru, kip, kurallar.soru_kapsami(b, govde))
+    return json_yaniti(
+        {
+            "soru": soru,
+            "uretim": "kural",
+            "kip": kip,
+            "zaman": kurallar.zaman(),
+            "cevap": c["cevap"],
+            "kaynaklar": c["kaynaklar"],
+            "kartlar": c["kartlar"],
+            "adimlar": [{**a, "sira": i + 1} for i, a in enumerate(c["adimlar"])],
+        }
+    )
+
+
+def calisma_baslat() -> Response:
+    govde = govde_oku()
+    sonuc = calisma.baslat(govde, frappe.get_request_header("Idempotency-Key"))
+    return json_yaniti(sonuc, 202)
+
+
+def _sse(olaylar: list) -> str:
+    parcalar = ["retry: 1000\n\n"]
+    for o in olaylar:
+        parcalar.append(f"id: {o['sira']}\nevent: {o['tur']}\ndata: {json.dumps(o, ensure_ascii=False)}\n\n")
+    return "".join(parcalar)
+
+
+def calisma_olaylari(kod: str) -> Response:
+    sonra = sorgu("sonra")
+    if sonra is None:
+        sonra = frappe.get_request_header("Last-Event-ID")
+    liste, bitti = calisma.olaylar(kod, sonra)
+    kabul = frappe.get_request_header("Accept") or ""
+    if "text/event-stream" in kabul and "application/json" not in kabul:
+        # 2. aşamada akış açık tutulmaz. O ana kadarki olaylar SSE çerçevesi olarak döner.
+        # İstemci `sonra` ile yeniden bağlanır ya da JSON yoluna geçer.
+        yanit = Response(_sse(liste), status=200, content_type="text/event-stream; charset=utf-8")
+        yanit.headers["Cache-Control"] = "no-store"
+        yanit.headers[ORNEK_VERI_BASLIGI] = "1"
+        return yanit
+    return json_yaniti({"olaylar": liste, "bitti": bitti})
+
+
+def calisma_iptal(kod: str) -> Response:
+    calisma.iptal(kod)
+    return bos_yanit(204)
+
+
+def geri_bildirim_gonder() -> Response:
+    """Geri bildirim kaydedilir. İstek ekranı bekletmez, bu yüzden yanıt 202 olur."""
+    return json_yaniti(geri_bildirim.kaydet(govde_oku()), 202)
+
+
+def taslak_hazirla() -> Response:
+    return json_yaniti(taslaklar.taslak_hazirla(govde_oku()), 201)
+
+
+def taslak_getir(kimlik: str) -> Response:
+    return json_yaniti(taslaklar.taslak_getir(kimlik))
+
+
+def taslak_reddet(kimlik: str) -> Response:
+    return json_yaniti(taslaklar.taslak_reddet(kimlik, govde_oku()))
+
+
+def yetkiler_getir() -> Response:
+    b = baglam_al()
+    return json_yaniti(ekran_yetkileri(b, sorgu("ekran")))
+
+
+def kararlari_getir() -> Response:
+    return json_yaniti(kararlar.kararlari_getir())
+
+
+def karar_ver() -> Response:
+    return json_yaniti(kararlar.karar_ver(govde_oku()))
+
+
+# ---------------------------------------------------------------------------
+# Yol tablosu
+# ---------------------------------------------------------------------------
+
+YOLLAR = [
+    ("GET", r"oturum", oturum_getir),
+    ("GET", r"asistan/oneriler", oneriler_getir),
+    ("POST", r"asistan/sor", sor),
+    ("POST", r"asistan/calismalar", calisma_baslat),
+    ("GET", r"asistan/calismalar/(?P<kod>[A-Za-z0-9_-]+)/olaylar", calisma_olaylari),
+    ("POST", r"asistan/calismalar/(?P<kod>[A-Za-z0-9_-]+)/iptal", calisma_iptal),
+    ("POST", r"asistan/geri-bildirim", geri_bildirim_gonder),
+    ("POST", r"taslaklar", taslak_hazirla),
+    ("GET", r"taslaklar/(?P<kimlik>[^/]+)", taslak_getir),
+    ("POST", r"taslaklar/(?P<kimlik>[^/]+)/reddet", taslak_reddet),
+    ("GET", r"yetkiler", yetkiler_getir),
+    ("GET", r"yonetim/kararlar", kararlari_getir),
+    ("PATCH", r"yonetim/kararlar", karar_ver),
+    # CRM uçları kendi modülündedir. E-posta ve teklif PDF uçları bu tabloda yoktur.
+    *crm_yollari.YOLLAR,
+    # Hakediş uçları kendi modülündedir. Yolların CRM ve asistan yollarıyla çakışmadığı testle denetlenir.
+    *hakedis_yollari.HAKEDIS_YOLLARI,
+    # Kurallı uçlar: süren işler, arama, süzgeç, açıklama ve rapor. İşleri hakediş modülündedir.
+    *hakedis_yollari.KURALLI_YOLLAR,
+]
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST", "PATCH", "PUT", "DELETE"])
+def yonlendir(yol: str | None = None, **_):
+    # JSON gövdeli isteklerde Frappe sorgu parametresini işlev girdisine koymaz.
+    # Bu yüzden yol doğrudan adres sorgusundan okunur.
+    yol = (frappe.request.args.get("yol") or yol or "").strip("/")
+    yanit = _yonlendir(yol)
+    # CRM yanıtı örnek veri başlığını yalnız örnek CRM verisi yüklüyken taşır.
+    if yol.startswith("crm/"):
+        if crm_yollari.ornek_veri_mi():
+            yanit.headers[ORNEK_VERI_BASLIGI] = "1"
+        else:
+            yanit.headers.pop(ORNEK_VERI_BASLIGI, None)
+    return yanit
+
+
+def _yonlendir(yol: str) -> Response:
+    yontem = frappe.request.method
+    yol_var = False
+    for y, desen, is_ in YOLLAR:
+        eslesme = re.fullmatch(desen, yol)
+        if not eslesme:
+            continue
+        yol_var = True
+        if y == yontem:
+            return calistir(lambda: is_(**eslesme.groupdict()))
+    if yol_var:
+        return hata_yaniti(ApiHatasi(405, "yontem-yok", "Bu adres bu yöntemi kabul etmez."))
+    return hata_yaniti(ApiHatasi(404, "uc-yok", "Bu adres bu sunucuda yok."))

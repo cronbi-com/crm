@@ -1,0 +1,18 @@
+{
+  "veri": {
+    "tabloBolgesi": "{{baslik}} tablosu"
+  },
+  "iz": {
+    "baslik": "Bu tutar neden bu kadar?",
+    "kuralSurumu": "Kural sürümü {{surum}}",
+    "sonuc": "Sonuç"
+  },
+  "karar": {
+    "sonTarih": "Bu kararı en geç <tarih>{{tarih}}</tarih> verin.",
+    "durum": {
+      "bekliyor": "Bekliyor",
+      "gecikti": "Süresi geçti",
+      "tamamlandi": "Tamamlandı"
+    }
+  }
+}

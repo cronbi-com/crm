@@ -1,0 +1,110 @@
+Baglanti:
+  type: object
+  description: Ortağın paylaştığı takip bağlantısı.
+  required:
+    [
+      kod,
+      ortak_kodu,
+      adres,
+      olusturma_tarihi,
+      tiklama_sayisi,
+      tanistirma_sayisi,
+      satis_sayisi,
+      takip_suresi,
+    ]
+  properties:
+    kod:
+      type: string
+      description: Bağlantının kodu.
+    ortak_kodu:
+      type: string
+      description: Bağlantının sahibi olan ortak.
+    adres:
+      type: string
+      format: uri
+      description: Paylaşılacak adres.
+    olusturma_tarihi:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    tiklama_sayisi:
+      type: [integer, 'null']
+      description: Tıklama sayısı. Veri yoksa boştur.
+    tanistirma_sayisi:
+      type: integer
+      minimum: 0
+      description: Bu bağlantıyla gelen tanıştırma sayısı.
+    satis_sayisi:
+      type: integer
+      minimum: 0
+      description: Satışa dönen geçerli tanıştırma sayısı.
+    takip_suresi:
+      type: object
+      description: >-
+        Bağlantının geçerlilik süresi. Sahibinin türündeki takip süresi kuralından gelir.
+        Müşteri bu süre içinde satın alırsa satış bağlantının sahibine yazılır.
+      required: [deger, birim]
+      properties:
+        deger:
+          type: integer
+          minimum: 1
+          description: Sürenin sayısı.
+        birim:
+          type: string
+          enum: [gun, ay]
+          description: Sürenin birimi.
+    eylemler:
+      $ref: '../openapi.yaml#/components/schemas/KayitEylemleri'
+BaglantiListesi:
+  type: object
+  description: Kullanıcının görebildiği bağlantılar.
+  required: [baglantilar]
+  properties:
+    baglantilar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Baglanti'
+HuniAdimTuru:
+  type: string
+  description: >-
+    Huninin adımı. `tiklama` bağlantıya tıklayan kişidir. `kayit` bağlantıyla kayıt olan
+    kişidir, yani tanıştırmadır. `musteri` satın alan kişidir. `tahsilat` en az bir ödemesi
+    alınmış müşteridir.
+  enum: [tiklama, kayit, musteri, tahsilat]
+HuniAdimi:
+  type: object
+  description: Huninin tek adımı. Sayılar sunucuda hesaplanır.
+  required: [adim, sayi, kayip, gecis_orani]
+  properties:
+    adim:
+      $ref: '../openapi.yaml#/components/schemas/HuniAdimTuru'
+    sayi:
+      type: [integer, 'null']
+      minimum: 0
+      description: Bu adıma ulaşan kişi sayısı. Adım ölçülmüyorsa boştur.
+    kayip:
+      type: [integer, 'null']
+      minimum: 0
+      description: >-
+        Önceki adımdan bu adıma geçmeyen kişi sayısı. İlk adımda ya da önceki adım ölçülmüyorsa
+        boştur.
+    gecis_orani:
+      type: [number, 'null']
+      minimum: 0
+      maximum: 1
+      description: >-
+        Önceki adımdan bu adıma geçenlerin oranı, 0 ile 1 arasında. İlk adımda ya da önceki adım
+        ölçülmüyorsa boştur.
+    eylemler:
+      $ref: '../openapi.yaml#/components/schemas/KayitEylemleri'
+BaglantiHunisi:
+  type: object
+  description: Kullanıcının görebildiği bağlantıların hunisi. Adımlar sıralıdır.
+  required: [baglanti_sayisi, adimlar]
+  properties:
+    baglanti_sayisi:
+      type: integer
+      minimum: 0
+      description: Huniye katılan bağlantı sayısı.
+    adimlar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/HuniAdimi'

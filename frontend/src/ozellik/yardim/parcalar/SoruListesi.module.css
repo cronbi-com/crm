@@ -1,0 +1,82 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b6);
+}
+
+.soru {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-bosluk-b3);
+  min-width: 0;
+}
+
+.numara {
+  flex: none;
+  min-width: var(--sp-bosluk-b5);
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  font-variant-numeric: tabular-nums;
+}
+
+.govde {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.soruMetni {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.cevap {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+/* Tek başına duran bağlantı bir eylemdir. Dokunma alanı en az token kadardır. */
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  overflow-wrap: break-word;
+}
+
+/* Başlık satırı bütün genişliği alır. AI düğmesi satırın sağında durur. */
+.ust {
+  align-self: stretch;
+  min-inline-size: 0;
+}

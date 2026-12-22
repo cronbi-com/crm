@@ -1,0 +1,172 @@
+/*
+ * Koşul kurucu. Telefonda her koşul alt alta dizilir.
+ * Ayrım ince çizgi ve boşlukla yapılır. Renkli kenar çizgisi yoktur.
+ * Odak göstergesi ortak odak sisteminden gelir. Burada odak stili yazılmaz.
+ */
+.kok {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.paragraf {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+/*
+ * Her koşul çekmecenin içindedir. Ayrı yüzey almaz. Kutu içinde kutu olmaz.
+ * Üstteki ince çizgi ve boşluk koşulları birbirinden ayırır.
+ */
+.satir {
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp-bosluk-b4) 0 0;
+  border: 0;
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+.grupBasligi {
+  float: left;
+  width: 100%;
+  margin-bottom: var(--sp-bosluk-b3);
+  padding: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.alanlar {
+  clear: both;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b3);
+  margin-bottom: var(--sp-bosluk-b3);
+}
+
+@container (min-width: 40rem) {
+  .alanlar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.etiket {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.sayiSatiri {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.sayi {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--sp-kontrol-yuksekligi);
+  font-size: var(--sp-yazi-govde);
+}
+
+.sayi :global(.ant-input-number-input) {
+  min-height: var(--sp-kontrol-yuksekligi);
+  font-size: var(--sp-yazi-govde);
+}
+
+.birim {
+  flex: none;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+}
+
+.baglac {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.baglac :global(.ant-radio-button-wrapper) {
+  display: inline-flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--sp-dokunma-alani);
+  height: auto;
+  padding-block: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  white-space: normal;
+  text-align: center;
+  border-radius: var(--sp-yaricap-orta);
+}
+
+.hatalar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  color: var(--sp-durum-hata-metin);
+}
+
+.hatalar:empty {
+  display: none;
+}
+
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.deneme {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+}
+
+/* Deneme alanı ayrı yüzey almaz. Üstteki ince çizgi onu koşullardan ayırır. */
+.denemeBolumu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-width: 0;
+  padding-block-start: var(--sp-bosluk-b4);
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+.denemeSonucu {
+  margin: 0;
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baslik);
+}
+
+.json {
+  max-width: 100%;
+  margin: 0;
+  padding: var(--sp-bosluk-b3);
+  overflow-x: auto;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font-family: var(--sp-yazi-aile-kod);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  white-space: pre;
+}

@@ -1,0 +1,808 @@
+/**
+ * Destek talepleri: satış öncesi soru ve satış sonrası teknik destek.
+ *
+ * Örnek API sunucu gibi davranır. Gerçek sunucu aynı kuralları Frappe Helpdesk kayıtlarıyla uygular:
+ * - Sahip ve operasyon bütün talepleri görür ve değiştirir. Muhasebe görür ama değiştiremez.
+ * - Ortak ve ağ lideri üç tür talebi görür: kendisine atanan, kendi kaydına bağlı olan ve kendi
+ *   kişisinin ya da adayının e-postasıyla açılan. Görülemeyen talep 404 döner.
+ * - Sırayı, kimin beklediğini, çözüm süresini ve izin verilen durum geçişini burası belirler.
+ * - Yanıt müşteriye e-postayla gider. Örnek sunucu e-postayı gerçekten göndermez ve bunu akışa yazar.
+ * - Metin düz yazıdır. HTML etiketi temizlenir.
+ */
+import { http, HttpResponse, type HttpHandler } from 'msw';
+import { haftaGunluTarih } from './bicim';
+import {
+  bildirimEkle,
+  bildirimYaz,
+  crmDeposu,
+  denetimYaz,
+  hareketEkle,
+  izinler,
+  izinliBaglam,
+  kayitBul,
+  kullaniciKimligi,
+  kurumBul,
+  SALT_OKUR,
+  secenekler,
+  sonrakiKod,
+  sonrakiSurum,
+  SURUM_ESKI,
+  talepBulucuyuKaydet,
+  talepErisiminiKaydet,
+  yazanBaglami,
+} from './crm';
+import {
+  SIMDI,
+  type HazirYanitKaydi,
+  type TalepKaydi,
+  type TalepMesajiKaydi,
+} from './crmDestekVeri';
+import { HAZIR_DEGIL, hazirMi } from './crmEposta';
+import {
+  formSemasi,
+  semaylaDogrula,
+  TALEP_KATEGORILERI,
+  TALEP_ONCELIKLERI,
+  TALEP_TURLERI,
+} from './crmSema';
+import type { Sema } from './tipler';
+import {
+  API,
+  baglamAl,
+  bosYanit,
+  gorebilir,
+  hata,
+  HATALAR,
+  yanit,
+  type Baglam,
+  type OrnekYanit,
+} from './yardimci';
+
+type Durum = Sema<'CrmTalepDurumu'>;
+type Oncelik = Sema<'CrmTalepOnceligi'>;
+type KayitTuru = Sema<'CrmKayitTuru'>;
+
+const SIMDI_MS = Date.parse(SIMDI);
+const DAKIKA = 60_000;
+const UC_SAAT = 3 * 60 * DAKIKA;
+const METIN_EN_UZUN = 5000;
+/** Önceliğe göre çözüm süresi, dakika. Süre talebin açıldığı andan sayılır. */
+const COZUM_DAKIKASI: Record<Oncelik, number> = { acil: 240, yuksek: 480, orta: 1440, dusuk: 4320 };
+const DURUM_ADLARI: Record<Durum, string> = {
+  acik: 'Açık',
+  yanitlandi: 'Yanıtlandı',
+  beklemede: 'Beklemede',
+  cozuldu: 'Çözüldü',
+  kapali: 'Kapalı',
+};
+/** İzin verilen durum geçişleri. "Yanıtlandı" durumu yalnız yanıtla oluşur. */
+const GECISLER: Record<Durum, readonly Durum[]> = {
+  acik: ['beklemede', 'cozuldu'],
+  yanitlandi: ['beklemede', 'cozuldu'],
+  beklemede: ['acik', 'cozuldu'],
+  cozuldu: ['kapali', 'acik'],
+  kapali: ['acik'],
+};
+const adBul = (liste: readonly { kod: string; ad: string }[], kod: string) =>
+  liste.find((s) => s.kod === kod)?.ad ?? kod;
+const kucuk = (metin: string | null | undefined) => (metin ?? '').toLocaleLowerCase('tr');
+const acikMi = (t: TalepKaydi) => t.durum !== 'cozuldu' && t.durum !== 'kapali';
+
+/** Zamanı Türkiye saatiyle yazar: `2026-11-18T10:00:00+03:00`. */
+function zamanYaz(ms: number): string {
+  return `${new Date(ms + UC_SAAT).toISOString().slice(0, 19)}+03:00`;
+}
+
+/** Yeni satırın zamanı. Örnek sunucuda saat ilerlemez. Her yeni satır bir dakika sonraya yazılır. */
+function yeniZaman(): string {
+  const sonrakiler = crmDeposu().talepMesajlari.filter((m) => Date.parse(m.zaman) > SIMDI_MS);
+  return zamanYaz(SIMDI_MS + (sonrakiler.length + 1) * DAKIKA);
+}
+
+/** Saatten sonra gelen bulunma eki. Örnek: 14:00’te, 16:30’da. Ek, son okunan sayıya uyar. */
+function saatEki(saat: number, dakika: number): string {
+  const sayi = dakika === 0 ? saat : dakika;
+  const birler: Record<number, string> = {
+    1: 'de',
+    2: 'de',
+    3: 'te',
+    4: 'te',
+    5: 'te',
+    6: 'da',
+    7: 'de',
+    8: 'de',
+    9: 'da',
+  };
+  const onlar: Record<number, string> = {
+    0: 'da',
+    10: 'da',
+    20: 'de',
+    30: 'da',
+    40: 'ta',
+    50: 'de',
+  };
+  return birler[sayi % 10] ?? onlar[sayi] ?? 'da';
+}
+
+/** Saati ekiyle yazar. Örnek: 16:30’da. */
+function ekliSaat(ms: number): string {
+  const yerel = new Date(ms + UC_SAAT);
+  const saat = yerel.getUTCHours();
+  const dakika = yerel.getUTCMinutes();
+  return `${String(saat).padStart(2, '0')}:${String(dakika).padStart(2, '0')}’${saatEki(saat, dakika)}`;
+}
+
+/** Çözüm süresinin bittiği an, milisaniye. Çözülen ve kapanan talepte `null` döner. */
+function cozumBitisi(t: TalepKaydi): number | null {
+  if (!acikMi(t)) return null;
+  return Date.parse(t.acilis_zamani) + COZUM_DAKIKASI[t.oncelik] * DAKIKA;
+}
+
+function sla(
+  t: TalepKaydi,
+): Pick<Sema<'CrmTalep'>, 'sla_durumu' | 'sla_cumlesi' | 'cozum_bitis_zamani'> {
+  const bitis = cozumBitisi(t);
+  if (bitis === null) {
+    return {
+      sla_durumu: 'yok',
+      sla_cumlesi: t.durum === 'cozuldu' ? 'Bu talep çözüldü.' : 'Bu talep kapandı.',
+      cozum_bitis_zamani: null,
+    };
+  }
+  const cozum_bitis_zamani = zamanYaz(bitis);
+  const sure = COZUM_DAKIKASI[t.oncelik] * DAKIKA;
+  const kalan = bitis - SIMDI_MS;
+  if (kalan < 0) {
+    return { sla_durumu: 'gecti', sla_cumlesi: 'Çözüm süresi geçti.', cozum_bitis_zamani };
+  }
+  return {
+    sla_durumu: kalan < sure * 0.2 || kalan < 120 * DAKIKA ? 'yaklasiyor' : 'zamaninda',
+    sla_cumlesi: `Çözüm süresi ${haftaGunluTarih(cozum_bitis_zamani.slice(0, 10))} günü saat ${ekliSaat(bitis)} doluyor.`,
+    cozum_bitis_zamani,
+  };
+}
+
+/**
+ * Talep takviminin olayları. Açık talep, çözüm süresinin bittiği günde durur.
+ * Takvim ucu bu işlevi kullanır. Kullanıcının göremediği talep listede olmaz.
+ */
+export function talepTakvimOlaylari(
+  b: Baglam,
+  ay: string,
+): { tarih: string; olay: Sema<'CrmTakvimOlayi'> }[] {
+  return crmDeposu().talepler.flatMap((t) => {
+    const bitis = cozumBitisi(t);
+    if (bitis === null || !gorunur(b, t)) return [];
+    const tarih = zamanYaz(bitis).slice(0, 10);
+    if (!tarih.startsWith(ay)) return [];
+    const olay: Sema<'CrmTakvimOlayi'> = {
+      kimlik: t.kod,
+      tur: 'talep-bitis',
+      baslik: `Çözüm süresi saat ${ekliSaat(bitis)} ${bitis < SIMDI_MS ? 'doldu' : 'doluyor'}.`,
+      kayit_turu: 'talep',
+      kayit_kodu: t.kod,
+      kayit_adi: t.konu,
+    };
+    return [{ tarih, olay }];
+  });
+}
+
+/** Kullanıcının kodu: ortağın kodu ya da `personel:` önekiyle e-posta. Atama bu kodu kullanır. */
+function kullaniciKodu(k: { ortak_kodu: string | null; eposta: string }): string {
+  return k.ortak_kodu ?? `personel:${k.eposta}`;
+}
+
+function sorumluAdi(kod: string | null): string | null {
+  if (kod === null) return null;
+  return crmDeposu().kullanicilar.find((k) => kullaniciKodu(k) === kod)?.ad ?? null;
+}
+
+/** Talebin atanabileceği kişiler. Muhasebe ve kapalı hesap listede olmaz. */
+function atanabilenler(b: Baglam): Sema<'CrmSecenek'>[] {
+  return crmDeposu()
+    .kullanicilar.filter(
+      (k) =>
+        k.durum === 'etkin' &&
+        k.rol !== 'muhasebe' &&
+        (k.ortak_kodu === null || k.ortak_kodu.startsWith(`${b.proje}-`)),
+    )
+    .map((k) => ({ kod: kullaniciKodu(k), ad: k.ad }))
+    .sort((x, y) => x.ad.localeCompare(y.ad, 'tr'));
+}
+
+const atayabilir = (b: Baglam) =>
+  b.rol === 'sahip' || b.rol === 'operasyon' || b.rol === 'ag-lideri';
+
+/** Talebin bağlı olduğu kayıtlar. */
+function baglar(t: TalepKaydi): [KayitTuru, string][] {
+  const liste: [KayitTuru, string | null][] = [
+    ['kisi', t.kisi_kodu],
+    ['kurum', t.kurum_kodu],
+    ['firsat', t.firsat_kodu],
+    ['aday', t.aday_kodu],
+  ];
+  return liste.filter((bag): bag is [KayitTuru, string] => bag[1] !== null);
+}
+
+/** Bu e-posta kullanıcının kendi kişisine ya da adayına mı ait? */
+function epostaSahibiMi(sahip: string, eposta: string | null): boolean {
+  if (!eposta) return false;
+  const depo = crmDeposu();
+  const aranan = kucuk(eposta);
+  return [...depo.kisiler, ...depo.adaylar].some(
+    (k) => k.sahip_kodu === sahip && kucuk(k.eposta) === aranan,
+  );
+}
+
+function gorunur(b: Baglam, t: TalepKaydi): boolean {
+  if (b.personel) return true;
+  const ben = b.ortakKodu;
+  if (!ben) return false;
+  if (t.sorumlu_kodu === ben) return true;
+  if (baglar(t).some(([tur, kod]) => kayitBul(tur, kod)?.sahip === ben)) return true;
+  return epostaSahibiMi(ben, t.musteri_eposta);
+}
+
+function mesajlar(kod: string): TalepMesajiKaydi[] {
+  return crmDeposu()
+    .talepMesajlari.filter((m) => m.talep_kodu === kod)
+    .sort((x, y) => x.zaman.localeCompare(y.zaman) || x.kod.localeCompare(y.kod));
+}
+
+function bekleyen(t: TalepKaydi, akis: readonly TalepMesajiKaydi[]): Sema<'CrmTalep'>['bekleyen'] {
+  if (!acikMi(t)) return 'yok';
+  if (t.durum !== 'acik') return 'musteri';
+  // Açık talepte son yazışma bizim yanıtımızsa sıra müşteridedir.
+  const son = akis.filter((m) => m.tur === 'musteri' || m.tur === 'yanit').at(-1);
+  return son?.tur === 'yanit' ? 'musteri' : 'biz';
+}
+
+function talepSatiri(t: TalepKaydi): Sema<'CrmTalep'> {
+  const akis = mesajlar(t.kod);
+  // Çözüm anı sözleşmede yoktur. Yalnız rapor hesabında kullanılır.
+  const alanlar: Omit<TalepKaydi, 'cozum_zamani'> & { cozum_zamani?: string | null } = { ...t };
+  delete alanlar.cozum_zamani;
+  return {
+    ...alanlar,
+    durum_adi: DURUM_ADLARI[t.durum],
+    oncelik_adi: adBul(TALEP_ONCELIKLERI, t.oncelik),
+    kategori_adi: adBul(TALEP_KATEGORILERI, t.kategori),
+    kurum_adi: kurumBul(t.kurum_kodu)?.ad ?? null,
+    sorumlu_adi: sorumluAdi(t.sorumlu_kodu),
+    son_hareket_zamani: akis.at(-1)?.zaman ?? t.acilis_zamani,
+    bekleyen: bekleyen(t, akis),
+    ...sla(t),
+    acik: acikMi(t),
+  };
+}
+
+function ayrinti(b: Baglam, t: TalepKaydi): Sema<'CrmTalepAyrintisi'> {
+  const ben = kullaniciKimligi(b);
+  const akis = mesajlar(t.kod);
+  const yazabilir = izinler(b).kayit_yazabilir;
+  return {
+    talep: talepSatiri(t),
+    aciklama: akis.find((m) => m.tur === 'musteri')?.metin ?? '',
+    akis: akis.map((m) => ({
+      kod: m.kod,
+      tur: m.tur,
+      yazan_adi: m.yazan_adi,
+      siz: m.yazan !== null && m.yazan === ben,
+      zaman: m.zaman,
+      metin: m.metin,
+      ekler: [],
+    })),
+    sonraki_durumlar: yazabilir ? [...GECISLER[t.durum]] : [],
+    yanitlanabilir: yazabilir,
+    sorumlular: atayabilir(b) ? atanabilenler(b) : [],
+  };
+}
+
+function mesajEkle(
+  talepKodu: string,
+  tur: TalepMesajiKaydi['tur'],
+  yazan: [ad: string, kimlik: string | null],
+  metin: string,
+): void {
+  const depo = crmDeposu();
+  depo.talepMesajlari.push({
+    kod: sonrakiKod(
+      'MSJ',
+      depo.talepMesajlari.map((m) => m.kod),
+    ),
+    talep_kodu: talepKodu,
+    tur,
+    yazan_adi: yazan[0],
+    yazan: yazan[1],
+    zaman: yeniZaman(),
+    metin,
+  });
+}
+
+const oturumdaki = (b: Baglam): [string, string] => [b.oturum.kullanici.ad, kullaniciKimligi(b)];
+
+/** HTML etiketlerini ve betikleri atar. Geriye düz yazı kalır. */
+function duzMetin(ham: unknown): string {
+  return typeof ham === 'string'
+    ? ham
+        .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, '')
+        .replace(/<[^>]*>/g, '')
+        .replace(/[ \t]+/g, ' ')
+        .trim()
+    : '';
+}
+
+/** Bağlı kayıtların geçmişine yazar: talep açıldı ya da çözüldü. */
+function gecmiseYaz(b: Baglam, t: TalepKaydi, ek: 'acildi' | 'cozuldu'): void {
+  for (const [tur, kod] of baglar(t)) {
+    const kayit = kayitBul(tur, kod);
+    if (kayit) hareketEkle(b, tur, kod, kayit.sahip, { tur: 'destek', ek, ozet: t.konu });
+  }
+}
+
+/**
+ * Müşterinin e-postayla yazdığı yanıtı talebe ekler. Gerçek sunucuda bu işi gelen e-posta yapar.
+ * Talep yeniden açılır, sıra bize geçer ve sorumluya bildirim gider.
+ */
+export function musteriMesajiEkle(talepKodu: string, metin: string): void {
+  const t = crmDeposu().talepler.find((x) => x.kod === talepKodu);
+  if (!t) return;
+  mesajEkle(t.kod, 'musteri', [t.musteri_adi, null], duzMetin(metin));
+  if (t.durum !== 'acik') {
+    t.durum = 'acik';
+    t.cozum_zamani = null;
+    t.surum = sonrakiSurum(t.surum);
+  }
+  if (t.sorumlu_kodu) {
+    bildirimYaz(t.sorumlu_kodu, {
+      tur: 'talep',
+      cumle: `Müşteri “${t.konu}” talebine yanıt yazdı.`,
+      kayit_turu: 'talep',
+      kayit_kodu: t.kod,
+    });
+  }
+}
+
+/** İstekteki talebi bulur. Kullanıcı talebi göremiyorsa 404 döner. */
+function talepBul(b: Baglam, kod: unknown): TalepKaydi | OrnekYanit {
+  const t = crmDeposu().talepler.find((x) => x.kod === String(kod));
+  return t && gorunur(b, t) ? t : HATALAR.kayitYok();
+}
+
+async function govdeOku(request: Request): Promise<Record<string, unknown>> {
+  const govde: unknown = await request.json().catch(() => null);
+  return typeof govde === 'object' && govde !== null ? (govde as Record<string, unknown>) : {};
+}
+
+const nesne = (deger: unknown): Record<string, unknown> =>
+  typeof deger === 'object' && deger !== null && !Array.isArray(deger)
+    ? (deger as Record<string, unknown>)
+    : {};
+const kodOku = (deger: unknown): string | null =>
+  typeof deger === 'string' && deger !== '' ? deger : null;
+
+const BEKLEYEN_SIRASI = { biz: 0, musteri: 1, yok: 1 } as const;
+const SLA_SIRASI = { gecti: 0, yaklasiyor: 1, zamaninda: 2, yok: 2 } as const;
+
+function sirala(x: Sema<'CrmTalep'>, y: Sema<'CrmTalep'>): number {
+  return (
+    BEKLEYEN_SIRASI[x.bekleyen] - BEKLEYEN_SIRASI[y.bekleyen] ||
+    SLA_SIRASI[x.sla_durumu] - SLA_SIRASI[y.sla_durumu] ||
+    y.son_hareket_zamani.localeCompare(x.son_hareket_zamani) ||
+    x.kod.localeCompare(y.kod)
+  );
+}
+
+const ortalama = (sayilar: readonly number[], basamak: number): number | null =>
+  sayilar.length === 0
+    ? null
+    : Math.round((sayilar.reduce((a, s) => a + s, 0) / sayilar.length) * basamak) / basamak;
+
+function rapor(b: Baglam): Sema<'CrmDestekRaporu'> {
+  const talepler = crmDeposu().talepler.filter((t) => gorunur(b, t));
+  const satirlar = talepler.map(talepSatiri);
+  const cozulenler = talepler.filter((t) => t.cozum_zamani !== null);
+  const sureler = cozulenler.map(
+    (t) => (Date.parse(t.cozum_zamani ?? '') - Date.parse(t.acilis_zamani)) / DAKIKA,
+  );
+  const ilkYanitlar = talepler.flatMap((t) => {
+    const ilk = mesajlar(t.kod).find((m) => m.tur === 'yanit');
+    return ilk ? [(Date.parse(ilk.zaman) - Date.parse(t.acilis_zamani)) / DAKIKA] : [];
+  });
+  const zamaninda = cozulenler.filter(
+    (t, sira) => (sureler[sira] ?? 0) <= COZUM_DAKIKASI[t.oncelik],
+  ).length;
+  const sorumlular = new Map<string, Sema<'CrmDestekSorumluSatiri'>>();
+  for (const t of satirlar) {
+    if (!t.sorumlu_kodu) continue;
+    const satir = sorumlular.get(t.sorumlu_kodu) ?? {
+      kod: t.sorumlu_kodu,
+      ad: t.sorumlu_adi ?? t.sorumlu_kodu,
+      acik_sayisi: 0,
+      cozulen_sayisi: 0,
+      sla_gecen_sayisi: 0,
+    };
+    if (t.acik) satir.acik_sayisi += 1;
+    else satir.cozulen_sayisi += 1;
+    if (t.sla_durumu === 'gecti') satir.sla_gecen_sayisi += 1;
+    sorumlular.set(t.sorumlu_kodu, satir);
+  }
+  return {
+    acik_sayisi: satirlar.filter((t) => t.acik).length,
+    cozulen_sayisi: satirlar.filter((t) => !t.acik).length,
+    ilk_yanit_dakika: ortalama(ilkYanitlar, 10),
+    cozum_saat: ortalama(
+      sureler.map((dakika) => dakika / 60),
+      10,
+    ),
+    sla_uyum_orani:
+      cozulenler.length === 0 ? null : Math.round((zamaninda / cozulenler.length) * 10000) / 10000,
+    kategoriler: TALEP_KATEGORILERI.map((k) => ({
+      kod: k.kod as Sema<'CrmTalepKategorisi'>,
+      ad: k.ad,
+      sayi: talepler.filter((t) => t.kategori === k.kod).length,
+    })),
+    sorumlular: [...sorumlular.values()].sort(
+      (x, y) => y.acik_sayisi - x.acik_sayisi || x.ad.localeCompare(y.ad, 'tr'),
+    ),
+  };
+}
+
+/** Hazır yanıtı sahip ve operasyon yönetir. */
+function yoneticiBaglami(): Baglam | OrnekYanit {
+  return izinliBaglam('hazir_yanit_yonetebilir');
+}
+
+function hazirYanitAlanlari(govde: Record<string, unknown>) {
+  return semaylaDogrula(
+    formSemasi('hazir-yanit', { kurumlar: [], kisiler: [] }),
+    nesne(govde.alanlar),
+  );
+}
+
+// Dosya ekleri talebi bu işlevle bulur. Kullanıcı talebi göremiyorsa `null` döner.
+talepErisiminiKaydet((b, kod) => {
+  const t = crmDeposu().talepler.find((x) => x.kod === kod);
+  return t && gorunur(b, t) ? { ad: t.konu, sorumlu: t.sorumlu_kodu } : null;
+});
+
+// Kayıt sayfaları bağlı talepleri bu işlevle bulur: kod bağı ya da e-posta eşleşmesi.
+talepBulucuyuKaydet((b, tur, kod) => {
+  const depo = crmDeposu();
+  const eposta =
+    tur === 'kisi'
+      ? depo.kisiler.find((k) => k.kod === kod)?.eposta
+      : tur === 'aday'
+        ? depo.adaylar.find((a) => a.kod === kod)?.eposta
+        : null;
+  return depo.talepler
+    .filter(
+      (t) =>
+        gorunur(b, t) &&
+        (baglar(t).some(([bagTuru, bagKodu]) => bagTuru === tur && bagKodu === kod) ||
+          (Boolean(eposta) && kucuk(t.musteri_eposta) === kucuk(eposta))),
+    )
+    .sort((x, y) => y.acilis_zamani.localeCompare(x.acilis_zamani) || y.kod.localeCompare(x.kod))
+    .map(talepSatiri);
+});
+
+export const crmDestekIsleyicileri: HttpHandler[] = [
+  http.get(`${API}/crm/destek/talepler`, ({ request }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const sorgu = new URL(request.url).searchParams;
+    const durum = sorgu.get('durum');
+    const kapsam = sorgu.get('kapsam') ?? 'hepsi';
+    const oncelik = sorgu.get('oncelik');
+    if (durum !== null && !Object.hasOwn(DURUM_ADLARI, durum)) {
+      return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
+    }
+    if (!['hepsi', 'benim', 'atanmamis'].includes(kapsam)) {
+      return hata(400, 'kapsam-gecersiz', 'Kapsam hepsi, benim ya da atanmamis olmalı.');
+    }
+    if (oncelik !== null && !Object.hasOwn(COZUM_DAKIKASI, oncelik)) {
+      return hata(400, 'oncelik-gecersiz', 'Öncelik listedeki önceliklerden biri olmalı.');
+    }
+    const ara = kucuk(sorgu.get('ara')).trim();
+    const ben = kullaniciKimligi(b);
+    const gorunen = crmDeposu()
+      .talepler.filter((t) => gorunur(b, t))
+      .map(talepSatiri);
+    const suzulen = gorunen.filter(
+      (t) =>
+        (kapsam === 'hepsi' ||
+          (kapsam === 'benim' ? t.sorumlu_kodu === ben : t.sorumlu_kodu === null)) &&
+        (oncelik === null || t.oncelik === oncelik) &&
+        (ara === '' || [t.konu, t.musteri_adi, t.kod].some((alan) => kucuk(alan).includes(ara))),
+    );
+    return yanit({
+      talepler: suzulen.filter((t) => durum === null || t.durum === durum).sort(sirala),
+      ozet: {
+        acik_sayisi: gorunen.filter((t) => t.acik).length,
+        bana_atanan_sayisi: gorunen.filter((t) => t.acik && t.sorumlu_kodu === ben).length,
+        yanit_bekleyen_sayisi: gorunen.filter((t) => t.bekleyen === 'biz').length,
+        sla_gecen_sayisi: gorunen.filter((t) => t.sla_durumu === 'gecti').length,
+      },
+      durumlar: (Object.keys(DURUM_ADLARI) as Durum[]).map((kod) => ({
+        kod,
+        ad: DURUM_ADLARI[kod],
+        sayi: suzulen.filter((t) => t.durum === kod).length,
+      })),
+    } satisfies Sema<'CrmTalepListesi'>);
+  }),
+
+  http.post(`${API}/crm/destek/talepler`, async ({ request }) => {
+    const b = yazanBaglami();
+    if (b instanceof HttpResponse) return b;
+    const govde = await govdeOku(request);
+    const sonuc = semaylaDogrula(formSemasi('destek-talep', secenekler(b)), nesne(govde.alanlar));
+    if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
+    const a = sonuc.alanlar;
+    const depo = crmDeposu();
+    const kisi = depo.kisiler.find((k) => k.kod === a.kisi_kodu);
+    const aday = depo.adaylar.find((x) => x.kod === a.aday_kodu);
+    const firsat = depo.firsatlar.find((f) => f.kod === a.firsat_kodu);
+    const eposta = kodOku(a.musteri_eposta) ?? kisi?.eposta ?? aday?.eposta ?? null;
+    if (!eposta) {
+      return hata(
+        400,
+        'eposta-gerekli',
+        'Müşterinin e-posta adresini yazın ya da e-postası olan bir kişi seçin.',
+      );
+    }
+    // Kurum seçilmediyse kişinin ya da fırsatın kurumu yazılır. Kullanıcı o kurumu görebilmelidir.
+    const kurum = kurumBul(kodOku(a.kurum_kodu) ?? kisi?.kurum_kodu ?? firsat?.kurum_kodu ?? null);
+    const tur = kodOku(a.tur);
+    const yeni: TalepKaydi = {
+      kod: sonrakiKod(
+        'TLP',
+        depo.talepler.map((t) => t.kod),
+      ),
+      konu: String(a.konu),
+      durum: 'acik',
+      oncelik: (kodOku(a.oncelik) ?? 'orta') as Oncelik,
+      kategori: a.kategori as TalepKaydi['kategori'],
+      tur_adi: tur ? adBul(TALEP_TURLERI, tur) : null,
+      musteri_adi: kisi?.ad ?? aday?.ad ?? eposta,
+      musteri_eposta: eposta,
+      kisi_kodu: kisi?.kod ?? null,
+      kurum_kodu: kurum && gorebilir(b, kurum.sahip_kodu) ? kurum.kod : null,
+      firsat_kodu: firsat?.kod ?? null,
+      aday_kodu: aday?.kod ?? null,
+      // Ortağın ve ağ liderinin açtığı talep kendisine atanır. Yönetim ekibinin talebi atanmamış açılır.
+      sorumlu_kodu: b.ortakKodu,
+      takim_adi: a.kategori === 'satis-oncesi' ? 'Satış' : 'Teknik destek',
+      acilis_zamani: yeniZaman(),
+      cozum_zamani: null,
+      surum: '1',
+    };
+    depo.talepler.push(yeni);
+    mesajEkle(yeni.kod, 'musteri', [yeni.musteri_adi, null], duzMetin(a.aciklama));
+    gecmiseYaz(b, yeni, 'acildi');
+    denetimYaz(b, 'kayit-ekleme', `“${yeni.konu}” adlı destek talebini açtı.`, {
+      kod: yeni.kod,
+      ad: yeni.konu,
+    });
+    return yanit(ayrinti(b, yeni), 201);
+  }),
+
+  http.get(`${API}/crm/destek/talepler/:kod`, ({ params }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const t = talepBul(b, params.kod);
+    if (t instanceof HttpResponse) return t;
+    return yanit(ayrinti(b, t));
+  }),
+
+  http.patch(`${API}/crm/destek/talepler/:kod`, async ({ params, request }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const t = talepBul(b, params.kod);
+    if (t instanceof HttpResponse) return t;
+    if (!izinler(b).kayit_yazabilir) return SALT_OKUR();
+    const govde = await govdeOku(request);
+    const { durum, oncelik } = govde;
+    const sorumluVar = Object.hasOwn(govde, 'sorumlu_kodu');
+    const sorumlu = govde.sorumlu_kodu;
+    if (durum === undefined && oncelik === undefined && !sorumluVar) {
+      return hata(400, 'alan-eksik', 'Değişecek bilgiyi gönderin.');
+    }
+    if (durum !== undefined && !Object.hasOwn(DURUM_ADLARI, String(durum))) {
+      return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
+    }
+    if (oncelik !== undefined && !Object.hasOwn(COZUM_DAKIKASI, String(oncelik))) {
+      return hata(400, 'oncelik-gecersiz', 'Öncelik listedeki önceliklerden biri olmalı.');
+    }
+    if (sorumluVar) {
+      if (!atayabilir(b)) return HATALAR.yetkiYok();
+      if (sorumlu !== null && !atanabilenler(b).some((s) => s.kod === sorumlu)) {
+        return hata(400, 'sorumlu-gecersiz', 'Sorumlu listedeki kişilerden biri olmalı.');
+      }
+    }
+    if (govde.surum !== t.surum) return SURUM_ESKI();
+    const yeniDurum = durum as Durum | undefined;
+    if (
+      yeniDurum !== undefined &&
+      yeniDurum !== t.durum &&
+      !GECISLER[t.durum].includes(yeniDurum)
+    ) {
+      return hata(409, 'gecis-yok', 'Talep bu duruma geçemez.');
+    }
+    const ben = oturumdaki(b);
+    const kayit = { kod: t.kod, ad: t.konu };
+    let degisti = false;
+    if (yeniDurum !== undefined && yeniDurum !== t.durum) {
+      t.durum = yeniDurum;
+      const olay = `durumu “${DURUM_ADLARI[yeniDurum]}” yaptı.`;
+      mesajEkle(t.kod, 'olay', ben, `${ben[0]} ${olay}`);
+      denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebinin ${olay}`, kayit);
+      if (yeniDurum === 'cozuldu') {
+        t.cozum_zamani = yeniZaman();
+        gecmiseYaz(b, t, 'cozuldu');
+      } else if (yeniDurum === 'acik') t.cozum_zamani = null;
+      degisti = true;
+    }
+    if (oncelik !== undefined && oncelik !== t.oncelik) {
+      t.oncelik = oncelik as Oncelik;
+      const olay = `önceliği “${adBul(TALEP_ONCELIKLERI, t.oncelik)}” yaptı.`;
+      mesajEkle(t.kod, 'olay', ben, `${ben[0]} ${olay}`);
+      denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebinin ${olay}`, kayit);
+      degisti = true;
+    }
+    if (sorumluVar && sorumlu !== t.sorumlu_kodu) {
+      t.sorumlu_kodu = sorumlu as string | null;
+      const ad = sorumluAdi(t.sorumlu_kodu);
+      const olay = ad ? `talebi ${ad} adlı kişiye atadı.` : 'talebin sorumlusunu kaldırdı.';
+      mesajEkle(t.kod, 'olay', ben, `${ben[0]} ${olay}`);
+      denetimYaz(
+        b,
+        'kayit-degisikligi',
+        ad
+          ? `“${t.konu}” adlı destek talebini ${ad} adlı kişiye atadı.`
+          : `“${t.konu}” adlı destek talebinin sorumlusunu kaldırdı.`,
+        kayit,
+      );
+      if (t.sorumlu_kodu) {
+        bildirimEkle(b, t.sorumlu_kodu, {
+          tur: 'talep',
+          cumle: `${ben[0]} “${t.konu}” talebini size atadı.`,
+          kayit_turu: 'talep',
+          kayit_kodu: t.kod,
+        });
+      }
+      degisti = true;
+    }
+    if (degisti) t.surum = sonrakiSurum(t.surum);
+    return yanit(ayrinti(b, t));
+  }),
+
+  http.post(`${API}/crm/destek/talepler/:kod/yanitlar`, async ({ params, request }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const t = talepBul(b, params.kod);
+    if (t instanceof HttpResponse) return t;
+    if (!izinler(b).kayit_yazabilir) return SALT_OKUR();
+    const govde = await govdeOku(request);
+    const tur = govde.tur;
+    if (tur !== 'yanit' && tur !== 'ic-not') {
+      return hata(400, 'tur-gecersiz', 'Tür yanit ya da ic-not olmalı.');
+    }
+    const metin = duzMetin(govde.metin);
+    if (metin === '') return hata(400, 'metin-bos', 'Metni yazın.');
+    if (metin.length > METIN_EN_UZUN) {
+      return hata(400, 'metin-uzun', `Metin en çok ${METIN_EN_UZUN} karakter olabilir.`);
+    }
+    const kayit = { kod: t.kod, ad: t.konu };
+    if (tur === 'ic-not') {
+      mesajEkle(t.kod, 'ic-not', oturumdaki(b), metin);
+      denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebine iç not yazdı.`, kayit);
+      return yanit(ayrinti(b, t), 201);
+    }
+    if (t.durum === 'kapali') {
+      return hata(409, 'talep-kapali', 'Kapalı talebe yanıt yazılmaz. Önce talebi yeniden açın.');
+    }
+    if (!t.musteri_eposta) {
+      return hata(
+        409,
+        'eposta-yok',
+        'Müşterinin e-posta adresi kayıtlı değil. Yanıt gönderilemez.',
+      );
+    }
+    if (!hazirMi(crmDeposu().eposta)) return HAZIR_DEGIL();
+    mesajEkle(t.kod, 'yanit', oturumdaki(b), metin);
+    mesajEkle(
+      t.kod,
+      'olay',
+      ['Sistem', null],
+      'Yanıt e-posta kuyruğuna alındı. Örnek sunucu e-postayı gerçekten göndermez.',
+    );
+    t.durum = 'yanitlandi';
+    t.cozum_zamani = null;
+    t.surum = sonrakiSurum(t.surum);
+    denetimYaz(b, 'eposta', `“${t.konu}” adlı destek talebini yanıtladı.`, kayit);
+    return yanit(ayrinti(b, t), 201);
+  }),
+
+  http.get(`${API}/crm/destek/hazir-yanitlar`, () => {
+    const b = yazanBaglami();
+    if (b instanceof HttpResponse) return b.status === 403 ? HATALAR.yetkiYok() : b;
+    return yanit({
+      hazir_yanitlar: [...crmDeposu().hazirYanitlar].sort((x, y) =>
+        x.baslik.localeCompare(y.baslik, 'tr'),
+      ),
+    } satisfies Sema<'CrmHazirYanitListesi'>);
+  }),
+
+  http.post(`${API}/crm/destek/hazir-yanitlar`, async ({ request }) => {
+    const b = yoneticiBaglami();
+    if (b instanceof HttpResponse) return b;
+    const sonuc = hazirYanitAlanlari(await govdeOku(request));
+    if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
+    const depo = crmDeposu();
+    const yeni: HazirYanitKaydi = {
+      kod: sonrakiKod(
+        'HZY',
+        depo.hazirYanitlar.map((y) => y.kod),
+      ),
+      baslik: String(sonuc.alanlar.baslik),
+      icerik: duzMetin(sonuc.alanlar.icerik),
+      kategori: (kodOku(sonuc.alanlar.kategori) as HazirYanitKaydi['kategori']) ?? null,
+      surum: '1',
+    };
+    depo.hazirYanitlar.push(yeni);
+    denetimYaz(b, 'ayar', `“${yeni.baslik}” adlı hazır yanıtı ekledi.`);
+    return yanit(yeni, 201);
+  }),
+
+  http.patch(`${API}/crm/destek/hazir-yanitlar/:kod`, async ({ params, request }) => {
+    const b = yoneticiBaglami();
+    if (b instanceof HttpResponse) return b;
+    const y = crmDeposu().hazirYanitlar.find((x) => x.kod === String(params.kod));
+    if (!y) return HATALAR.kayitYok();
+    const govde = await govdeOku(request);
+    const sonuc = hazirYanitAlanlari(govde);
+    if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
+    if (govde.surum !== y.surum) return SURUM_ESKI();
+    y.baslik = String(sonuc.alanlar.baslik);
+    y.icerik = duzMetin(sonuc.alanlar.icerik);
+    y.kategori = (kodOku(sonuc.alanlar.kategori) as HazirYanitKaydi['kategori']) ?? null;
+    y.surum = sonrakiSurum(y.surum);
+    denetimYaz(b, 'ayar', `“${y.baslik}” adlı hazır yanıtı değiştirdi.`);
+    return yanit(y);
+  }),
+
+  http.delete(`${API}/crm/destek/hazir-yanitlar/:kod`, ({ params }) => {
+    const b = yoneticiBaglami();
+    if (b instanceof HttpResponse) return b;
+    const depo = crmDeposu();
+    const y = depo.hazirYanitlar.find((x) => x.kod === String(params.kod));
+    if (!y) return HATALAR.kayitYok();
+    depo.hazirYanitlar = depo.hazirYanitlar.filter((x) => x !== y);
+    denetimYaz(b, 'ayar', `“${y.baslik}” adlı hazır yanıtı sildi.`);
+    return bosYanit();
+  }),
+
+  http.get(`${API}/crm/destek/hazir-yanitlar/:kod/doldur`, ({ params, request }) => {
+    const b = yazanBaglami();
+    if (b instanceof HttpResponse) return b.status === 403 ? HATALAR.yetkiYok() : b;
+    const y = crmDeposu().hazirYanitlar.find((x) => x.kod === String(params.kod));
+    const t = talepBul(b, new URL(request.url).searchParams.get('talep'));
+    if (!y) return HATALAR.kayitYok();
+    if (t instanceof HttpResponse) return t;
+    const degerler: Record<string, string> = {
+      musteri_adi: t.musteri_adi,
+      talep_kodu: t.kod,
+      // Talebin sorumlusu yoksa yanıtı yazan kişinin adı yazılır.
+      sorumlu_adi: sorumluAdi(t.sorumlu_kodu) ?? b.oturum.kullanici.ad,
+    };
+    return yanit({
+      metin: y.icerik.replace(/\{(\w+)\}/g, (tam, ad: string) => degerler[ad] ?? tam),
+    } satisfies Sema<'CrmHazirYanitMetni'>);
+  }),
+
+  http.get(`${API}/crm/destek/rapor`, () => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    return yanit(rapor(b));
+  }),
+];

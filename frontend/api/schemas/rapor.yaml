@@ -1,0 +1,161 @@
+RaporBirimi:
+  type: string
+  description: >-
+    Grafikteki değerlerin birimi. `tl` Türk lirası tutarıdır. `adet` sayıdır. `yuzde` 0 ile 1
+    arasında orandır, örneğin 0,15 yüzde 15 demektir.
+  enum: [tl, adet, yuzde]
+RaporSerisi:
+  type: object
+  description: Grafiğin bir serisi. Değerler etiketlerle aynı sıradadır.
+  required: [ad, degerler]
+  properties:
+    ad:
+      type: string
+      description: Serinin yalın adı. Ekranda açıklama olarak görünür.
+      examples: [Hakediş]
+    degerler:
+      type: array
+      description: Serinin değerleri. Her değer aynı sıradaki etikete aittir.
+      items:
+        type: number
+RaporGrafigi:
+  type: object
+  description: >-
+    Raporun grafiği. Ön yüz grafiği bu veriden çizer. Renkleri tasarım tokenları verir.
+    Halka grafikte tek seri olur ve etiketler dilimlerin adıdır.
+  required: [tur, ozet, etiketler, seriler, birim]
+  properties:
+    tur:
+      type: string
+      description: Grafiğin türü. `cubuk` çubuk, `cizgi` çizgi, `halka` halka grafiktir.
+      enum: [cubuk, cizgi, halka]
+    ozet:
+      type: string
+      description: Grafiğin söylediği şeyin tek yalın cümlesi. Ekran okuyucu bu cümleyi okur.
+      examples: [Grafik son 6 ayın hakedişini gösterir.]
+    etiketler:
+      type: array
+      description: Yatay eksenin ya da dilimlerin adları. Ay adı yazıyla gelir, örneğin "Kasım 2026".
+      items:
+        type: string
+    seriler:
+      type: array
+      description: Grafiğin serileri.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/RaporSerisi'
+    birim:
+      $ref: '../openapi.yaml#/components/schemas/RaporBirimi'
+RaporSutunu:
+  type: object
+  description: Rapor tablosunun bir sütunu. Ön yüz değeri sütunun türüne göre yazar.
+  required: [anahtar, baslik, tur]
+  properties:
+    anahtar:
+      type: string
+      description: Satırdaki değerin anahtarı.
+      examples: [hakedis]
+    baslik:
+      type: string
+      description: Sütunun başlığı.
+      examples: [Hakediş]
+    tur:
+      type: string
+      description: >-
+        Değerin türü. `metin` olduğu gibi yazılır. `tutar` lira olarak yazılır. `yuzde` 0 ile 1
+        arasında orandır. `tarih` `2026-11-30` biçiminde gelir ve gün adıyla yazılır. `ay`
+        `2026-11` biçiminde gelir ve "Kasım 2026" olarak yazılır.
+      enum: [metin, tutar, yuzde, tarih, ay]
+RaporTablosu:
+  type: object
+  description: >-
+    Raporun tablosu. Tablo grafikle aynı veriyi gösterir. Bazı sütunlar ek bilgi verir.
+  required: [sutunlar, satirlar]
+  properties:
+    sutunlar:
+      type: array
+      description: Tablonun sütunları, ekrandaki sırayla.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/RaporSutunu'
+    satirlar:
+      type: array
+      description: Tablonun satırları. Her satır sütun anahtarlarıyla değer taşır.
+      items:
+        type: object
+        description: Bir tablo satırı. Değer yoksa boştur.
+        additionalProperties:
+          type: [string, number, 'null']
+NedenSonuc:
+  type: object
+  description: >-
+    Bir neden ve onun sonucu. Her çift tek bir neden ve tek bir sonuç taşır. İki alan da yalın
+    Türkçe tam cümledir. Sunucu cümleleri kayıtlardan kurar.
+  required: [neden, sonuc]
+  properties:
+    neden:
+      type: string
+      description: Nedeni anlatan tek cümle.
+      examples: ['Kasım 2026 ayında 22.068,69 ₺ tahsilat yaptınız.']
+    sonuc:
+      type: string
+      description: Bu nedenin sonucunu anlatan tek cümle.
+      examples: [Bu tahsilatla oranınız %15 oldu.]
+    kaynak:
+      description: Çiftin dayandığı kayıt. Yoksa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/AciklamaKaynagi'
+        - type: 'null'
+Rapor:
+  type: object
+  description: >-
+    Bir kaydın raporu: tek cümlelik özet, grafik, aynı verinin tablosu, neden ve sonuç çiftleri ve
+    kaynaklar. Rapor kurallardan ve kayıtlardan üretilir. Yapay zekâ kullanılmaz. Tutarların hepsi
+    sunucudan gelir.
+  required:
+    [
+      nesne,
+      kimlik,
+      baslik,
+      ozet_cumlesi,
+      grafik,
+      tablo,
+      neden_sonuc,
+      kaynaklar,
+      uretim,
+      veri_zamani,
+    ]
+  properties:
+    nesne:
+      type: string
+      description: Raporu istenen kaydın türü.
+    kimlik:
+      type: string
+      description: Raporu istenen kaydın kimliği.
+    baslik:
+      type: string
+      description: Grafiğin ve tablonun gösterdiği verinin kısa adı.
+      examples: [Son 6 ayın hakedişi]
+    ozet_cumlesi:
+      type: string
+      description: Raporun sonucunu anlatan tek yalın cümle.
+    grafik:
+      $ref: '../openapi.yaml#/components/schemas/RaporGrafigi'
+    tablo:
+      $ref: '../openapi.yaml#/components/schemas/RaporTablosu'
+    neden_sonuc:
+      type: array
+      description: Neden ve sonuç çiftleri. Sıra ekrandaki sıradır.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/NedenSonuc'
+    kaynaklar:
+      type: array
+      description: Raporun dayandığı kayıtlar.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/AciklamaKaynagi'
+    uretim:
+      type: string
+      description: Raporu kimin ürettiği. Şimdilik yalnız `kural` vardır.
+      enum: [kural]
+    veri_zamani:
+      type: string
+      format: date
+      description: Verinin hangi güne ait olduğu. `2026-11-18` biçimindedir.

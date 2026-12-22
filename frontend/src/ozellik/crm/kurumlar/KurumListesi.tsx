@@ -1,0 +1,116 @@
+import { Tag } from 'antd';
+import { Link } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
+import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { TutarCumlesi } from '@/katalog/TutarCumlesi';
+import { TUTAR } from '../firsatlar/FirsatPanosu';
+import stiller from '../ortak/crm.module.css';
+import { ListeSayfasi } from '../ortak/ListeSayfasi';
+import { KayitKarti } from '../ortak/parcalar';
+import { useGorunum } from '../ortak/useGorunum';
+import { KURUM_GORUNUMLERI } from './gorunumler';
+import { useKurumListesi, type KurumKarti } from './useKurumlar';
+
+/** Kurumun sayıları ve açık fırsat toplamı. Kartta ve kurum sayfasında aynı görünür. */
+export function KurumOzeti({ kart }: { kart: KurumKarti }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <div className={stiller.etiketler}>
+        <Tag variant="filled">{kart.sektor}</Tag>
+        <Tag variant="filled">{kart.sehir}</Tag>
+      </div>
+      <p className={stiller.cumle}>{kart.firsatCumlesi}</p>
+      {kart.acikTutar !== null ? (
+        <p className={stiller.cumle}>
+          <TutarCumlesi
+            deger={kart.acikTutar}
+            kalip={t('crm:kurumlar.kart.tutar', { tutar: TUTAR })}
+          />
+        </p>
+      ) : null}
+      <p className={stiller.ikincilCumle}>{kart.kisiCumlesi}</p>
+    </>
+  );
+}
+
+// Öteki görünümler ayrı parçadır (chunk). Yalnız seçilince indirilir.
+const KurumGorunumleri = lazy(() => import('./KurumGorunumleri'));
+
+/**
+ * "Kurumlarım" sayfası. Her kurum kendi kartındadır.
+ * Liste beş görünümle açılır: liste, tablo, pano, liste ve ayrıntı, özet tablo.
+ */
+export default function KurumListesi({ adresKimligi }: { adresKimligi: string }) {
+  const { t } = useTranslation();
+  const model = useKurumListesi();
+  const gorunum = useGorunum('/crm/kurumlar', KURUM_GORUNUMLERI);
+  return (
+    <ListeSayfasi
+      gorunum={{
+        etiket: t('crm:kurumlar.gorunum.etiket'),
+        baslik: t('crm:kurumlar.gorunum.baslik'),
+        secenekler: [
+          {
+            kod: 'liste',
+            ad: t('crm:gorunum.ad.liste'),
+            aciklama: t('crm:kurumlar.gorunum.aciklama.liste'),
+          },
+          {
+            kod: 'tablo',
+            ad: t('crm:gorunum.ad.tablo'),
+            aciklama: t('crm:kurumlar.gorunum.aciklama.tablo'),
+          },
+          {
+            kod: 'pano',
+            ad: t('crm:gorunum.ad.pano'),
+            aciklama: t('crm:kurumlar.gorunum.aciklama.pano'),
+          },
+          {
+            kod: 'bolunmus',
+            ad: t('crm:gorunum.ad.bolunmus'),
+            aciklama: t('crm:kurumlar.gorunum.aciklama.bolunmus'),
+          },
+          {
+            kod: 'pivot',
+            ad: t('crm:gorunum.ad.pivot'),
+            aciklama: t('crm:kurumlar.gorunum.aciklama.pivot'),
+          },
+        ],
+        secili: gorunum.secili,
+        sec: gorunum.sec,
+        icerik:
+          gorunum.secili === 'liste' ? null : (
+            <Suspense fallback={<YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />}>
+              <KurumGorunumleri gorunum={gorunum.secili} kartlar={model.kartlar} />
+            </Suspense>
+          ),
+      }}
+      disaAktar="kurum"
+      model={model}
+      eylem={
+        <Link to="/crm/mukerrerler" className={stiller.kayitBaglantisi}>
+          {t('crm:mukerrer.gor')}
+        </Link>
+      }
+      metinler={{
+        baslik: t(`crm:rotalar.${adresKimligi}.baslik`),
+        soru: t(`crm:rotalar.${adresKimligi}.soru`),
+        suzgecBasligi: t('crm:kurumlar.suzgec.baslik'),
+        araEtiketi: t('crm:kurumlar.suzgec.araEtiketi'),
+        listeBasligi: t('crm:kurumlar.liste.baslik'),
+        aramadaYok: t('crm:kurumlar.liste.aramadaYok'),
+        aramadaYokAciklama: t('crm:kurumlar.liste.aramadaYokAciklama'),
+        bosBaslik: t('crm:kurumlar.bos.baslik'),
+        bosAciklama: t('crm:kurumlar.bos.aciklama'),
+      }}
+    >
+      {model.kartlar.map((kart) => (
+        <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
+          <KurumOzeti kart={kart} />
+        </KayitKarti>
+      ))}
+    </ListeSayfasi>
+  );
+}

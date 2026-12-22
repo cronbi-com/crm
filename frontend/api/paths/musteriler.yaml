@@ -1,0 +1,96 @@
+musteriler:
+  get:
+    operationId: musterileriGetir
+    tags: [musteriler]
+    summary: Müşterileri getirir.
+    description: Kullanıcının görebildiği müşterileri döner. Ortak yalnız kendi müşterilerini alır.
+    parameters:
+      - name: durum
+        in: query
+        required: false
+        description: Müşteri durumu süzgeci.
+        schema:
+          type: string
+          enum: [aktif, ayrildi, iade]
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/MusteriListesi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+musteri:
+  get:
+    operationId: musteriGetir
+    tags: [musteriler]
+    summary: Bir müşteriyi getirir.
+    description: >-
+      Müşterinin bilgilerini, satışı kapatan ortağı ve tanıştıran ortağı döner.
+      Ortak yalnız kendi müşterisini alır. Ortak başka ortağın adını göremez.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Müşterinin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/MusteriAyrintisi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+musteri_odemeleri:
+  get:
+    operationId: musteriOdemeleriGetir
+    tags: [musteriler]
+    summary: Bir müşterinin ödemelerini getirir.
+    description: Müşterinin bütün ödemelerini tarih sırasıyla döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Müşterinin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/MusteriOdemeListesi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

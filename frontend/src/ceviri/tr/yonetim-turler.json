@@ -1,0 +1,445 @@
+{
+  "rotalar": {
+    "yonetim-turler": {
+      "baslik": "Ortak türleri",
+      "soru": "Hangi türler var?"
+    },
+    "yonetim-tur": {
+      "baslik": "Bir tür",
+      "soru": "Bu türün kuralları neler?"
+    },
+    "yonetim-kural-surumu": {
+      "baslik": "Kural sürümü",
+      "soru": "Bu sürümde ne değişti?"
+    }
+  },
+  "kosul": {
+    "islec": {
+      "esit": "eşittir",
+      "esitDegil": "eşit değil",
+      "kucuk": "küçüktür",
+      "enCok": "en çok",
+      "buyuk": "büyüktür",
+      "enAz": "en az"
+    },
+    "onizleme": {
+      "baslik": "Önizleme",
+      "esit": "{{etiket}} {{deger}} ise",
+      "esitDegil": "{{etiket}} {{deger}} değilse",
+      "kucuk": "{{etiket}} {{deger}} değerinden azsa",
+      "enCok": "{{etiket}} en çok {{deger}} ise",
+      "buyuk": "{{etiket}} {{deger}} değerinden fazlaysa",
+      "enAz": "{{etiket}} en az {{deger}} ise",
+      "ve": "{{sol}} ve {{sag}}",
+      "veya": "{{sol}} veya {{sag}}",
+      "kural": "Eğer {{kosul}}, {{sonuc}}.",
+      "yalnizKosul": "Bu kural yalnız {{kosul}} çalışır.",
+      "sonucOlsun": "{{etiket}} {{deger}} olsun",
+      "sonucYok": "hiçbir değer değişmesin",
+      "kosulYok": "Henüz koşul eklenmedi.",
+      "bosDeger": "boş bir değer"
+    },
+    "alan": {
+      "grup": "{{sira}}. koşul",
+      "degisken": "Alan",
+      "islec": "Karşılaştırma",
+      "deger": "Değer",
+      "degerSecin": "Bir değer seçin",
+      "baglac": "Koşullar nasıl birleşsin?",
+      "hepsi": "Hepsi doğru olsun (ve)",
+      "biri": "Biri doğru olsun (veya)"
+    },
+    "eylem": {
+      "ekle": "Koşul ekleyin",
+      "cikar": "Koşulu çıkarın"
+    },
+    "hata": {
+      "kosulYok": "En az bir koşul ekleyin.",
+      "bilinmeyenAlan": "{{sira}}. koşulda bilinmeyen bir alan var. Listeden bir alan seçin.",
+      "uymayanIslec": "{{sira}}. koşulun karşılaştırması bu alana uymuyor. Başka bir karşılaştırma seçin.",
+      "bosDeger": "{{sira}}. koşulun değerini girin.",
+      "listeDisi": "{{sira}}. koşulun değeri listede yok. Listeden bir değer seçin."
+    },
+    "duzenlenemez": {
+      "metin": "Bu koşul bu ekranda düzenlenemez.",
+      "aciklama": "Koşulun JSON metni aşağıda görünür. Bu metni yalnız okuyabilirsiniz.",
+      "jsonEtiketi": "Koşulun JSON metni"
+    },
+    "deneme": {
+      "baslik": "Koşulu deneyin",
+      "aciklama": "Örnek değerleri girin. Koşulun sonucu hemen görünür.",
+      "dogru": "Bu örnekte koşul doğru olur.",
+      "yanlis": "Bu örnekte koşul yanlış olur.",
+      "eksik": "Sonucu görmek için bütün değerleri girin."
+    }
+  },
+  "tur": {
+    "geri": "Ortak türlerine dönün",
+    "katki": {
+      "cumle": "Bu türdeki ortak {{katkilar}}.",
+      "kapatir": "satışı kapatır",
+      "tanistir": "müşteri tanıştırır"
+    },
+    "odeme": {
+      "nakit": "Bu türün hakedişi nakit ödenir.",
+      "ucretsizKullanim": "Bu türün hakedişi ücretsiz kullanım olarak verilir.",
+      "bordro": "Bu türün primi bordroyla maaşa eklenir."
+    },
+    "vergi": "Bu türün vergi profili {{ad}}.",
+    "ortakSayisi": "Bu türde {{sayi}} ortak var.",
+    "ortakYok": "Bu türde henüz ortak yok.",
+    "gorunurlukBaslik": "Ortak ağında neyi görür?",
+    "alanlarBaslik": "Türün bilgi alanları",
+    "alanlarAciklama": "Bu türdeki ortak kayıtta bu bilgileri yazar.",
+    "alanYok": "Bu türün ek bilgi alanı yok.",
+    "alanTuruCumlesi": "Bu bir {{tur}} alanıdır.",
+    "alanZorunlu": "Ortak bu alanı doldurmalı.",
+    "alanTuru": {
+      "metin": "yazı",
+      "eposta": "e-posta",
+      "adres": "internet adresi",
+      "tarih": "tarih",
+      "secim": "seçim",
+      "sayi": "sayı",
+      "tamSayi": "tam sayı",
+      "evetHayir": "evet ya da hayır",
+      "cokluSecim": "çoklu seçim",
+      "liste": "liste",
+      "nesne": "bilgi grubu",
+      "bilinmeyen": "özel",
+      "parola": "gizli metin",
+      "cokSatir": "uzun metin"
+    },
+    "surumlerBaslik": "Kural sürümleri",
+    "surumlerAciklama": "En yeni sürüm listenin başındadır.",
+    "taslagiAcin": "Taslağı açın",
+    "yeniTaslakAcin": "Yeni taslak açın",
+    "yeniTaslakAciklama": "Yeni taslak yürürlükteki sürümün kopyasıyla başlar.",
+    "rolBilgisi": "Kuralları yalnız işletme sahibi değiştirebilir.",
+    "yasakBaslik": "Bu bilgiyi göremezsiniz.",
+    "bulunamadiBaslik": "Bu tür bulunamadı.",
+    "bulunamadiAciklama": "Ortak türlerinin listesine dönün."
+  },
+  "surum": {
+    "ad": "Sürüm {{surum}}",
+    "sutun": {
+      "surum": "Sürüm",
+      "durum": "Durum",
+      "yururluk": "Yürürlük",
+      "aciklama": "Açıklama"
+    },
+    "yururlukte": "Yürürlükte",
+    "eski": "Eski",
+    "cumle": {
+      "yururlukte": "Bu sürüm {{tarih}} gününden beri geçerli.",
+      "onayli": "Bu sürüm {{tarih}} yürürlüğe girecek.",
+      "taslakTarihli": "Bu taslak yayınlanırsa {{tarih}} yürürlüğe girer.",
+      "tarihsiz": "Yürürlük tarihi henüz seçilmedi.",
+      "eski": "Bu sürüm artık geçerli değil."
+    },
+    "geri": "Türe dönün",
+    "degisikliklerBaslik": "Bu sürümde değişenler",
+    "degisiklikYok": "Bu sürümde değişiklik yazılmadı.",
+    "onayliBilgi": "Onaylı sürüm değişmez. Değiştirmek için yeni taslak açın.",
+    "acikTaslakBilgi": "Bu türün açık bir taslağı var. Değişiklikleri o taslakta yapın.",
+    "acikTaslak": "Açık taslağı görün",
+    "yeniTaslakAcin": "Yeni taslak açın",
+    "hazirlikBaslik": "Yayına hazırlık",
+    "senaryoAciklama": "Senaryo taslağı geçmiş aylarla dener. Eski ve yeni sonuçları yan yana gösterir.",
+    "adim": {
+      "bloklar": "Blokları ve ayarları kaydedin.",
+      "tarih": "Yürürlük tarihini seçin.",
+      "senaryo": "Senaryoyu çalıştırın.",
+      "yayin": "Taslağı yayınlayın."
+    },
+    "senaryoyuCalistirin": "Senaryoyu çalıştırın",
+    "taslagiYayinlayin": "Taslağı yayınlayın",
+    "sonSenaryo": "Son senaryoyu görün",
+    "yayinOnayBaslik": "Taslağı yayınlamak istiyor musunuz?",
+    "yayinOnayTarihli": "Sürüm {{tarih}} yürürlüğe girer.",
+    "yayinOnayTarihsiz": "Taslağın yürürlük tarihi henüz seçilmedi.",
+    "yayinOnayDegismez": "Yayınlanan sürüm sonra değişmez.",
+    "vazgecin": "Vazgeçin",
+    "yayinlandi": "Sürüm {{surum}} yayınlandı.",
+    "tarihBaslik": "Yürürlük tarihi",
+    "tarihEtiketi": "Yürürlüğe giriş günü",
+    "tarihYerTutucu": "Bir gün seçin",
+    "tarihiKaydedin": "Tarihi kaydedin",
+    "yasakBaslik": "Bu bilgiyi göremezsiniz.",
+    "bulunamadiBaslik": "Bu kural sürümü bulunamadı.",
+    "bulunamadiAciklama": "Türün sürüm listesine dönün."
+  },
+  "blok": {
+    "bloklarBaslik": "Kural blokları",
+    "bloklarAciklama": "Sunucu blokları bu sırayla çalıştırır.",
+    "blokYok": "Bu sürümde henüz blok yok.",
+    "ayarlariDegistirin": "Ayarları değiştirin",
+    "ayarlariGorun": "Ayarları görün",
+    "ayarlariGizleyin": "Ayarları gizleyin",
+    "yukariTasiyin": "Yukarı taşıyın",
+    "asagiTasiyin": "Aşağı taşıyın",
+    "cikarin": "Bloğu çıkarın",
+    "erisim": {
+      "ayarlariDegistirin": "{{ad}} bloğu için ayarları değiştirin",
+      "ayarlariGorun": "{{ad}} bloğu için ayarları görün",
+      "ayarlariGizleyin": "{{ad}} bloğu için ayarları gizleyin",
+      "yukariTasiyin": "{{ad}} bloğunu yukarı taşıyın",
+      "asagiTasiyin": "{{ad}} bloğunu aşağı taşıyın",
+      "cikarin": "{{ad}} adlı bloğu çıkarın"
+    },
+    "cikarOnayBaslik": "{{ad}} bloğunu çıkarmak istiyor musunuz?",
+    "cikarOnayMetni": "Blok taslaktan çıkar. Bloğu sonra yeniden ekleyebilirsiniz.",
+    "cekmeceBasligi": "{{ad}} ayarları",
+    "simdikiHali": "Blok şimdi şöyle çalışır.",
+    "ayarlariKaydedin": "Ayarları kaydedin",
+    "kosulBaslik": "Koşul",
+    "ekleBaslik": "Blok ekleyin",
+    "ekleAciklama": "Yeni blok listenin sonuna eklenir.",
+    "ekleEtiketi": "Eklenecek blok",
+    "ekleYerTutucu": "Bir blok seçin",
+    "zatenVar": "{{ad}}, bu sürümde zaten var",
+    "ekleyin": "Bloğu ekleyin",
+    "evet": "Evet",
+    "hayir": "Hayır",
+    "bos": "Seçilmedi",
+    "listeBos": "Değer yok.",
+    "ve": "ve",
+    "onizlemeNotu": "Önizleme formdaki sonuca göre yazılır. Sonucu değiştirince önizleme de değişir.",
+    "cekmeceyiKapatin": "Çekmeceyi kapatın"
+  },
+  "liste": {
+    "sayiCumlesi": "{{sayi}} ortak türü var.",
+    "tabloBasligi": "Ortak türleri",
+    "yeniTurDugmesi": "Yeni tür ekleyin",
+    "yalnizSahip": "Yeni türü yalnız işletme sahibi ekleyebilir.",
+    "bosBaslik": "Henüz ortak türü yok.",
+    "bosAciklama": "İşletme sahibi yeni tür ekleyince tür burada görünür.",
+    "yukleniyor": "Türler yükleniyor.",
+    "yasakBaslik": "Bu bilgiyi göremezsiniz.",
+    "hataBaslik": "Türler yüklenemedi.",
+    "sutun": {
+      "ad": "Tür",
+      "aciklama": "Açıklama",
+      "katkilar": "Katkılar",
+      "odeme": "Ödeme biçimi",
+      "ortaklar": "Ortaklar",
+      "kural": "Geçerli kural",
+      "gorunurluk": "Görünürlük"
+    },
+    "katki": {
+      "tanistir": "Tanıştırma",
+      "kapatir": "Satışı kapatma"
+    },
+    "odeme": {
+      "nakit": "Nakit",
+      "ucretsizKullanim": "Ücretsiz kullanım",
+      "bordro": "Bordro"
+    },
+    "ortakSayisi": "Bu türde {{sayi}} ortak var.",
+    "ortakYok": "Bu türde henüz ortak yok.",
+    "kural": {
+      "yururlukte": "Sürüm {{surum}}, {{tarih}} gününden beri geçerli.",
+      "onayli": "Sürüm {{surum}} onaylandı. Sürüm {{tarih}} günü geçerli olur.",
+      "taslak": "Sürüm {{surum}} henüz taslak.",
+      "eski": "Sürüm {{surum}} artık geçerli değil.",
+      "tarihsiz": "Sürüm {{surum}} için başlangıç günü henüz seçilmedi."
+    }
+  },
+  "yeniTur": {
+    "baslik": "Yeni tür ekleyin",
+    "giris": "Yeni türün bilgilerini yazın. Sunucu türün kısa adını addan üretir.",
+    "kapatin": "Formu kapatın",
+    "gonderin": "Türü ekleyin",
+    "vazgecin": "Vazgeçin",
+    "bolum": {
+      "temel": "Türün adı",
+      "katkilar": "Katkılar",
+      "odeme": "Ödeme biçimi",
+      "vergi": "Vergi profili",
+      "gorunurluk": "Görünürlük",
+      "alanlar": "Tür alanları"
+    },
+    "adEtiketi": "Ad",
+    "adYardim": "Ad 2 ile 60 harf arasında olur.",
+    "aciklamaEtiketi": "Açıklama",
+    "aciklamaYardim": "Türü bir iki cümleyle anlatın. En çok 300 harf yazın.",
+    "katkiAciklama": "Bu türdeki ortağın satışta ne yaptığını seçin. En az birini seçin.",
+    "katki": {
+      "tanistir": "Tanıştırma",
+      "tanistirAciklama": "Ortak müşteriyi bulur ve sizinle tanıştırır.",
+      "kapatir": "Satışı kapatma",
+      "kapatirAciklama": "Ortak demoyu yapar ve satışı kapatır."
+    },
+    "odemeAciklama": "Ortağın hakedişi nasıl ödenecek? Birini seçin.",
+    "odeme": {
+      "nakit": "Nakit",
+      "nakitAciklama": "Hakediş ortağın hesabına para olarak ödenir.",
+      "ucretsizKullanim": "Ücretsiz kullanım",
+      "ucretsizKullanimAciklama": "Ortak para yerine ücretsiz kullanım kazanır.",
+      "bordro": "Bordro",
+      "bordroAciklama": "Hakediş maaşla birlikte bordroya eklenir."
+    },
+    "vergiEtiketi": "Vergi profili",
+    "vergiYerTutucu": "Vergi profilini seçin",
+    "vergiAciklama": "Vergi profili ortaktan hangi belgenin geleceğini söyler.",
+    "gorunurlukAciklama": "Bu ayarlar ortağın kendi ağında neyi göreceğini söyler.",
+    "gorunurlukSunucu": "Sunucu bu ayarları uygular. Ortağın ekranına yalnız izin verilen bilgi gelir.",
+    "altSeviyeEtiketi": "Kaç alt seviye görünsün?",
+    "altSeviyeYardim": "0 ile 5 arasında bir sayı yazın. 0 yazarsanız ortak yalnız kendi kayıtlarını görür.",
+    "adGorunur": "Alt ortakların adları görünsün",
+    "toplamGorunur": "Alt ortakların toplam hakedişi görünsün",
+    "musteriAdiGorunur": "Müşteri adları görünsün",
+    "onizlemeBasligi": "Ortakların dolduracağı alanlar",
+    "onizlemeAciklama": "Bu türdeki ortak kayıt olurken bu alanları doldurur.",
+    "onizlemeBos": "Bu türde ek alan yok. Ortak yalnız temel bilgilerini yazar.",
+    "semaGorun": "Şemayı görün",
+    "semaAciklama": "Sunucu ortağın yazdığı bilgileri bu şemaya göre denetler.",
+    "eksikBaslik": "Formda eksik var.",
+    "eksikMetin": "Formda {{sayi}} eksik var. Eksikleri tamamlayın ve yeniden deneyin.",
+    "sunucuBaslik": "Tür eklenemedi.",
+    "onizleme": {
+      "satir": "{{baslik}}: {{tur}}, {{zorunluluk}}.",
+      "secenekli": "{{baslik}}: {{tur}} ({{secenekler}}), {{zorunluluk}}.",
+      "zorunlu": "zorunlu",
+      "istegeBagli": "isteğe bağlı",
+      "basliksiz": "Başlıksız alan",
+      "secenekYok": "seçenek yok"
+    },
+    "hata": {
+      "ad": "Türün adını yazın. Ad 2 ile 60 harf arasında olur.",
+      "aciklama": "Açıklamayı kısaltın. Açıklama en çok 300 harf olur.",
+      "katkilar": "En az bir katkı seçin.",
+      "vergiProfili": "Vergi profilini seçin.",
+      "altSeviye": "0 ile 5 arasında bir sayı yazın.",
+      "alanBasligi": "Alanın başlığını yazın.",
+      "secenekYok": "En az bir seçenek yazın.",
+      "secenekAdi": "Her seçeneğin adını yazın.",
+      "genel": "Tür eklenemedi. Lütfen yeniden deneyin."
+    },
+    "semaBasligi": "{{ad}} bilgileri",
+    "semaBasligiBos": "Yeni tür bilgileri"
+  },
+  "alanKurucu": {
+    "aciklama": "Bu türdeki ortaktan istediğiniz bilgileri ekleyin. Kod yazmanız gerekmez.",
+    "bos": "Henüz alan yok. Alan eklemek için düğmeye basın.",
+    "alanEkleyin": "Alan ekleyin",
+    "satirBasligi": "{{sira}}. alan",
+    "baslik": "Başlık",
+    "tur": "Tür",
+    "zorunlu": "Zorunlu",
+    "aciklamaEtiketi": "Açıklama",
+    "aciklamaYardim": "İsterseniz ortağa kısa bir ipucu yazın.",
+    "secenekler": "Seçenekler",
+    "seceneklerAciklama": "Ortak bu listeden birini seçer.",
+    "secenekBos": "Henüz seçenek yok. En az bir seçenek ekleyin.",
+    "secenekEkleyin": "Seçenek ekleyin",
+    "secenekEtiketi": "{{sira}}. seçenek",
+    "secenekSilin": "Seçeneği silin",
+    "secenekSilinErisim": "{{sira}}. seçeneği silin",
+    "yukariTasiyin": "Yukarı taşıyın",
+    "asagiTasiyin": "Aşağı taşıyın",
+    "silin": "Alanı silin",
+    "erisim": {
+      "yukariTasiyin": "{{sira}}. alanı yukarı taşıyın",
+      "asagiTasiyin": "{{sira}}. alanı aşağı taşıyın",
+      "silin": "{{sira}}. alanı silin"
+    },
+    "duyuru": {
+      "eklendi": "{{sira}}. alan eklendi.",
+      "silindi": "Alan silindi.",
+      "tasindi": "Alan {{sira}}. sıraya taşındı."
+    },
+    "turler": {
+      "metin": "Metin",
+      "eposta": "E-posta",
+      "sayi": "Sayı",
+      "tamSayi": "Tam sayı",
+      "tarih": "Tarih",
+      "evetHayir": "Evet ya da hayır",
+      "secenek": "Seçenek listesi"
+    },
+    "turKucuk": {
+      "metin": "metin",
+      "eposta": "e-posta",
+      "sayi": "sayı",
+      "tamSayi": "tam sayı",
+      "tarih": "tarih",
+      "evetHayir": "evet ya da hayır",
+      "secenek": "seçenek listesi"
+    }
+  },
+  "telefon": {
+    "ozet": "Türlerin özeti",
+    "gorunumEtiketi": "Ne görmek istiyorsunuz?",
+    "gorunumTurler": "Türler",
+    "gorunumKarsilastirma": "Karşılaştırma",
+    "gecerliKural": "Geçerli kural",
+    "kuralYok": "Bu türün henüz kural sürümü yok.",
+    "yukari": "Yukarı alın",
+    "asagi": "Aşağı alın"
+  },
+  "matris": {
+    "baslik": "Hangi kural hangi türe uygulanır?",
+    "aciklama": "Her kart bir türdür. Kart, türün geçerli kural sürümündeki blokları gösterir.",
+    "blokSayisi": "Bu türe {{toplam}} bloktan {{sayi}} blok uygulanır.",
+    "blokYok": "Bu türe hiçbir blok uygulanmaz.",
+    "uygulananlar": "Uygulanan bloklar",
+    "uygulanmayanlar": "Uygulanmayan bloklar",
+    "uygulanirEki": ", uygulanır",
+    "uygulanmazEki": ", uygulanmaz",
+    "surumuGorun": "Sürümü görün"
+  },
+  "karsilastirma": {
+    "baslik": "İki türü karşılaştırın",
+    "aciklama": "İki tür seçin. Bloklar alt alta görünür.",
+    "birinci": "Birinci tür",
+    "ikinci": "İkinci tür",
+    "ayniTur": "İki seçimde aynı tür var. Karşılaştırmak için başka bir tür seçin.",
+    "ozet": "İki türde {{ayni}} blok aynı. {{farkli}} blok farklı.",
+    "ayni": "Aynı",
+    "farkli": "Farklı",
+    "blokYok": "Bu blok bu türde yok.",
+    "ikisindeYok": "{{sayi}} blok iki türde de yok.",
+    "seviyeler": "Kota seviyeleri",
+    "kotaYok": "Bu türde kota bloğu yok."
+  },
+  "kademe": {
+    "baslik": "Kota seviyeleri",
+    "aciklama": "Ortak aylık ciro eşiğine ulaşınca o satırın oranını alır.",
+    "seviye": "Seviye",
+    "esik": "Aylık ciro",
+    "oran": "Oran",
+    "seviyeAdi": "{{seviye}}. seviye",
+    "esikYok": "Eşik yok",
+    "esikUstu": "{{tutar}} ve üstü"
+  },
+  "masaustu": {
+    "matrisAciklama": "Her satır bir kural bloğudur. Her sütun bir ortak türüdür. Onay işareti, blok o türe uygulanır demektir.",
+    "sutunBlok": "Kural bloğu",
+    "sutunDurum": "Durum",
+    "surumSatiri": "Geçerli sürüm",
+    "turTablosuBaslik": "Türlerin bilgileri",
+    "karsilastirmaAciklama": "İki tür seçin. Her türün blokları kendi sütununda yan yana görünür.",
+    "vergi": "Vergi",
+    "aiSutunu": "Yapay zekâ eylemleri"
+  },
+  "taslak": {
+    "baslik": "Asistanla taslak hazırlayın",
+    "aciklama": "Asistan isteğinize göre bir değişiklik taslağı hazırlar. Kural taslağı siz onaylayınca değişir.",
+    "hazirlayin": "Taslak hazırlayın",
+    "istekAciklamasi": "Değiştirmek istediğiniz alanı ve yeni değeri yazın. Değeri siz seçersiniz.",
+    "ornek": {
+      "prim": "Prim oranını yüzde 10 yapın.",
+      "takip": "Takip süresini 9 ay yapın.",
+      "esik": "Hak kazanma eşiğini 40.000 TL yapın.",
+      "taban": "Taban oranı yüzde 18 yapın."
+    }
+  },
+  "ai": {
+    "tur": "{{ad}} ortak türü",
+    "surum": "{{tur}} türünün {{surum}}. kural sürümü",
+    "matris": "Ortak türleri ve kural blokları",
+    "karsilastirma": "{{sol}} ile {{sag}} türlerinin karşılaştırması",
+    "bolum": "{{konu}} için {{bolum}}"
+  }
+}

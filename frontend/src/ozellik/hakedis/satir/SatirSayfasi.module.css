@@ -1,0 +1,59 @@
+/* Önce 320 piksel. Geniş ekranda sütun okunabilir satır uzunluğunda kalır. */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-width: 0;
+  max-inline-size: 70ch;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.altBaslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.cumle,
+.kutuCumlesi {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.kutuCumlesi {
+  color: inherit;
+}
+
+/* Ortak seçim listesi. Ayrım boşlukla kurulur, kenarlık yoktur. */
+.secimListesi {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+}
+
+/* Bağlantı satır içi değildir. Dokunma alanı token kadardır. */
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  min-inline-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-bosluk-b1);
+  overflow-wrap: break-word;
+}

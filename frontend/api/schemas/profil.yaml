@@ -1,0 +1,47 @@
+Profil:
+  type: object
+  description: Kullanıcının kendi bilgileri. Kullanıcı ortaksa ortak bilgileri de gelir.
+  required: [kullanici, roller, ortak]
+  properties:
+    kullanici:
+      $ref: '../openapi.yaml#/components/schemas/Kullanici'
+    roller:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Rol'
+    ortak:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/OrtakProfili'
+        - type: 'null'
+      description: Ortak bilgileri. Yönetim ekibinde boştur.
+OrtakProfili:
+  type: object
+  description: Ortağın türe göre değişen bilgileri ve formun şeması.
+  required: [ortak_kodu, tur, tur_adi, alanlar, alan_semasi, vergi_profili]
+  properties:
+    ortak_kodu:
+      type: string
+      description: Ortağın kodu.
+    tur:
+      type: string
+      description: Ortağın türü.
+    tur_adi:
+      type: string
+      description: Ortak türünün adı.
+    alanlar:
+      type: object
+      additionalProperties: true
+      description: Türün alanlarına girilen değerler.
+    alan_semasi:
+      $ref: '../openapi.yaml#/components/schemas/JsonSemasi'
+    vergi_profili:
+      $ref: '../openapi.yaml#/components/schemas/VergiProfili'
+ProfilGuncelleme:
+  type: object
+  description: Ortağın değiştirdiği alanlar. Sunucu alanları türün şemasıyla doğrular.
+  required: [alanlar]
+  properties:
+    alanlar:
+      type: object
+      additionalProperties: true
+      description: Yeni alan değerleri.

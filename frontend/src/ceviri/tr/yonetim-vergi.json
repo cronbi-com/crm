@@ -1,0 +1,46 @@
+{
+  "rotalar": {
+    "yonetim-vergi": {
+      "baslik": "Vergi profilleri",
+      "soru": "Kimden hangi belge gelecek?"
+    }
+  },
+  "uyari": {
+    "onay": "Oranları mali müşavir onaylamalıdır.",
+    "ornek": "Bu oranlar örnek veridir."
+  },
+  "terimler": {
+    "kdv": "KDV, faturaya eklenen vergidir.",
+    "stopaj": "Stopaj, ödemeden kesilip devlete ödenen vergidir."
+  },
+  "liste": {
+    "baslik": "Vergi profilleri listesi",
+    "profilSayisi": "{{count}} vergi profili var.",
+    "ortakSayisi": "{{count}} ortak",
+    "yukleniyor": "Vergi profilleri yükleniyor"
+  },
+  "sutun": {
+    "profil": "Profil",
+    "yasalBicim": "Yasal biçim",
+    "belge": "Belge",
+    "kdv": "KDV oranı",
+    "stopaj": "Stopaj oranı",
+    "ortakSayisi": "Ortak sayısı",
+    "aciklama": "Açıklama"
+  },
+  "belge": {
+    "fatura": "Fatura",
+    "serbestMeslekMakbuzu": "Serbest meslek makbuzu",
+    "giderPusulasi": "Gider pusulası",
+    "bordro": "Bordro",
+    "yok": "Belge gerekmiyor"
+  },
+  "oran": {
+    "kdvYok": "KDV yok",
+    "stopajYok": "Stopaj yok",
+    "muhasebeBelirleyecek": "Muhasebe belirleyecek"
+  },
+  "ai": {
+    "konu": "{{ad}} vergi profili"
+  }
+}

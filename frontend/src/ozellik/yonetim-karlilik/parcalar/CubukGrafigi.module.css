@@ -1,0 +1,145 @@
+/*
+ * Yatay çubuk grafiği. Renkler yalnız tokenlardan gelir.
+ * Çubuk renkleri açık zeminde en az 3:1 kontrast verir.
+ * Grafikte hareket yoktur. Bu yüzden hareket azaltma için ek kural gerekmez.
+ */
+.grafik {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-width: 0;
+  max-width: 48rem;
+  margin: 0;
+}
+
+.aciklama {
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.cubuklar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.satir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+}
+
+.ust {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--sp-bosluk-b3);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.ad {
+  color: var(--sp-renk-metin);
+}
+
+.deger {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-orta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.deger[data-negatif] {
+  color: var(--sp-durum-hata-metin);
+}
+
+/* Çubuğun izi. Sıfır çizgisi ortak noktadır. */
+.iz {
+  position: relative;
+  height: var(--sp-bosluk-b4);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.sifir {
+  position: absolute;
+  top: calc(var(--sp-bosluk-b1) * -1);
+  bottom: calc(var(--sp-bosluk-b1) * -1);
+  left: var(--sifir);
+  width: 2px;
+  background: var(--sp-renk-kenar);
+}
+
+.cubuk {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--cubuk-bas);
+  width: var(--cubuk-boy);
+  min-width: 2px;
+  background: var(--sp-durum-bilgi-ikon);
+}
+
+.cubuk[data-negatif] {
+  background: var(--sp-durum-hata-ikon);
+}
+
+.veriler {
+  min-width: 0;
+}
+
+.ozet {
+  display: flex;
+  align-items: center;
+  min-height: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.tabloBolgesi {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tablo {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.tabloAdi {
+  text-align: left;
+  font-weight: var(--sp-agirlik-orta);
+  padding-bottom: var(--sp-bosluk-b2);
+}
+
+.tablo th,
+.tablo td {
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  text-align: left;
+  border-bottom: 1px solid var(--sp-renk-ayirici);
+  white-space: nowrap;
+}
+
+.tablo thead th {
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baslik);
+}
+
+.tablo tbody th {
+  font-weight: var(--sp-agirlik-normal);
+}
+
+.tablo .tutarHucresi {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

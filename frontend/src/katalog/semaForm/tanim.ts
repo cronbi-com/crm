@@ -1,0 +1,36 @@
+import type { KatalogTanimi } from '@/katalog/katalog';
+
+export const tanim: KatalogTanimi = {
+  kimlik: 'sema-form',
+  ad: 'SemaForm',
+  amac: 'Sunucunun gönderdiği şemadan form çizer. Yeni alan için ön yüz kodu yazılmaz.',
+  ozellikler: {
+    sema: 'JSON Schema nesnesi. Alanlar properties içindedir.',
+    baslangic: 'Formun ilk değerleri. İsteğe bağlıdır.',
+    onGonder: 'Form geçerliyse temiz veriyle çağrılır.',
+    onDegis: 'Her değişiklikte formun canlı değerini verir.',
+    gonderEtiketi: 'Gönder düğmesinin metni. Fiille biter.',
+    devreDisi: 'Doğruysa alanlar düzenlenemez.',
+    formKimligi: 'Alan kimliklerinin ön eki. Sayfada birden çok form varsa verilir.',
+    ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
+  },
+  telefon: 'Tek sütun görünür. Etiket alanın üstündedir. Kontroller tam genişliktedir.',
+  masaustu: 'Yine tek sütun görünür. Gönder düğmesi kendi genişliğindedir.',
+  erisilebilirlik: [
+    'Her alanın görünür bir etiketi vardır. Etiket alana bağlıdır.',
+    'Zorunlu alanın etiketinde "(zorunlu)" kelimesi yazar.',
+    'Yardım metni alana aria-describedby ile bağlıdır.',
+    'Hata mesajı alanın altında çıkar ve ekran okuyucuya duyurulur.',
+    'Seçim kutusu markalıdır. İşletim sisteminin açılır menüsü kullanılmaz.',
+    'İç içe alanlar fieldset ve legend ile gruplanır.',
+    'Liste satırlarının silme düğmesi satır numarasını söyler.',
+  ],
+  ai: {
+    anlam: 'Sunucunun şemasından çizilen form.',
+    eylemler: ['sor'],
+    uretilebilir: false,
+    veriSemasi: {},
+    akis: false,
+    dugme: 'yok',
+  },
+};

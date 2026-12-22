@@ -1,0 +1,237 @@
+/**
+ * Kabul cümlesi: Ortak bir adayın sıradaki adımlarını, görevlerini, notlarını ve geçmişini görür.
+ * Durumu değiştirir, görevi tamamlar ve not ekler. Eski sürümle yazma kaydı bozmaz.
+ */
+import { act } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { crmSifirla } from '@/baglanti/api/mock/crm';
+import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
+import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
+import { sunucu } from '@/baglanti/api/mock/sunucu';
+import { bekle, hookCiz } from '../test/hookCiz';
+
+import { useAday } from './useAday';
+
+const ciz = (kod: string, rol: Parameters<typeof hookCiz>[1] = 'ortak') =>
+  hookCiz(() => useAday(kod), rol, '/crm/adaylar/$adayKodu', `/crm/adaylar/${kod}`);
+
+beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => {
+  sunucu.resetHandlers();
+  oturumDurumunuSifirla();
+  crmSifirla();
+  ornekRolSec('sahip');
+});
+afterAll(() => sunucu.close());
+
+describe('useAday', () => {
+  it('adayın bilgisini, görevlerini, notlarını ve önerilerini verir', async () => {
+    const m = await bekle(ciz('ADY-0002'), (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.aday?.ad).toBe('Mehmet Öztürk');
+    expect(m.durumMetni).toBe('Görüşülüyor');
+    expect(m.telefon).toBe('tel:+905550000102');
+    expect(m.eposta).toBe('mailto:aday02@ornek.test');
+    expect(m.gorevler.map((g) => g.kod)).toEqual(['GRV-0002', 'GRV-0006']);
+    expect(m.notlar).toHaveLength(2);
+    expect(m.oneriler[0]?.metin).toBe('Geciken görevi bugün tamamlayın.');
+    expect(m.hareketler.length).toBeGreaterThan(0);
+  });
+
+  it('telefonu olmayan adayda arama bağlantısı kurmaz', async () => {
+    const m = await bekle(ciz('ADY-0007'), (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.telefon).toBeNull();
+    expect(m.eposta).toBe('mailto:aday07@ornek.test');
+  });
+
+  it('biçimi yanlış kodu sunucuya sormadan bulunamadı sayar', async () => {
+    let istek = 0;
+    sunucu.use(
+      http.get('*/api/v1/crm/adaylar/:kod', () => {
+        istek += 1;
+        return HttpResponse.json({ kod: 'kayit-yok', mesaj: 'Yok.' }, { status: 404 });
+      }),
+    );
+    const m = await bekle(ciz('gecersiz'), (x) => x.durum !== 'yukleniyor');
+    expect(m.durum).toBe('bulunamadi');
+    expect(istek).toBe(0);
+  });
+
+  it('başka ortağın adayını bulunamadı gösterir', async () => {
+    const m = await bekle(ciz('ADY-0008'), (x) => x.durum !== 'yukleniyor');
+    expect(m.durum).toBe('bulunamadi');
+  });
+
+  it('durumu değiştirir ve sonucu cümleyle söyler', async () => {
+    const kayit = ciz('ADY-0001');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    act(() => m.durumDegistir('gorusuluyor'));
+    const sonra = await bekle(kayit, (x) => x.aday?.durum === 'gorusuluyor' && !x.durumBekliyor);
+    expect(sonra.durumSonucu).toBe('Adayın durumunu “Görüşülüyor” yaptınız.');
+    expect(sonra.hareketler[0]?.cumle).toBe('Durumu “Görüşülüyor” yaptınız.');
+    expect(sonra.durumHatasi).toBeNull();
+  });
+
+  it('sürüm eskiyse sunucunun cümlesini gösterir ve kaydı değiştirmez', async () => {
+    const kayit = ciz('ADY-0001');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    sunucu.use(
+      http.patch('*/api/v1/crm/adaylar/:kod', () =>
+        HttpResponse.json(
+          {
+            kod: 'surum-eski',
+            mesaj: 'Bu kayıt siz bakarken değişti. Sayfayı yenileyin ve yeniden deneyin.',
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    act(() => m.durumDegistir('kayip'));
+    const sonra = await bekle(kayit, (x) => x.durumHatasi !== null);
+    expect(sonra.durumHatasi).toBe(
+      'Bu kayıt siz bakarken değişti. Sayfayı yenileyin ve yeniden deneyin.',
+    );
+    expect(sonra.aday?.durum).toBe('yeni');
+  });
+
+  it('görevi tamamlar ve sıradaki iş değişir', async () => {
+    const kayit = ciz('ADY-0002');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    const gorev = m.gorevler.find((g) => g.kod === 'GRV-0002');
+    if (!gorev) throw new Error('Görev yok');
+    act(() => m.gorevIslemi.degistir(gorev));
+    const sonra = await bekle(kayit, (x) => x.aday?.siradaki_is === null);
+    expect(sonra.gorevler.every((g) => g.durum === 'tamamlandi')).toBe(true);
+    expect(sonra.gorevIslemi.sonuc).toBe('Görevi tamamladınız.');
+  });
+
+  it('not ekler, taslağı temizler ve notu günlüğün sonuna koyar', async () => {
+    const kayit = ciz('ADY-0001');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    act(() => m.notIslemi.taslakDegistir('Yarın sabah arayacağım.'));
+    const yazili = await bekle(kayit, (x) => x.notIslemi.taslak.length > 0);
+    act(() => yazili.notIslemi.kaydet());
+    const sonra = await bekle(kayit, (x) => x.notlar.length === 1);
+    expect(sonra.notlar[0]?.metin).toBe('Yarın sabah arayacağım.');
+    expect(sonra.notlar[0]?.siz).toBe(true);
+    expect(sonra.notIslemi.taslak).toBe('');
+    expect(sonra.notIslemi.sonuc).toBe('Notu kaydettiniz.');
+  });
+
+  it('boş notu göndermez', async () => {
+    let istek = 0;
+    sunucu.use(
+      http.post('*/api/v1/crm/notlar', () => {
+        istek += 1;
+        return HttpResponse.json({ kod: 'not-bos', mesaj: 'Notu yazın.' }, { status: 400 });
+      }),
+    );
+    const kayit = ciz('ADY-0001');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    act(() => m.notIslemi.taslakDegistir('   '));
+    const yazili = await bekle(kayit, (x) => x.notIslemi.taslak.length > 0);
+    act(() => yazili.notIslemi.kaydet());
+    expect(istek).toBe(0);
+  });
+});
+
+describe('görev kutusunun anında görünen değeri', () => {
+  it('istek sürerken seçilen değeri gösterir, hata olunca sunucudaki değere döner', async () => {
+    let birak: () => void = () => undefined;
+    const bekleme = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    sunucu.use(
+      http.patch('*/api/v1/crm/gorevler/:kod', async () => {
+        await bekleme;
+        return HttpResponse.json(
+          { kod: 'surum-eski', mesaj: 'Bu kayıt değişti.' },
+          { status: 409 },
+        );
+      }),
+    );
+    const kayit = ciz('ADY-0002');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    const gorev = m.gorevler.find((g) => g.kod === 'GRV-0002');
+    if (!gorev) throw new Error('Görev yok');
+    expect(m.gorevIslemi.tamamMi(gorev)).toBe(false);
+    act(() => m.gorevIslemi.degistir(gorev));
+    const surerken = await bekle(kayit, (x) => x.gorevIslemi.bekleyenKod === 'GRV-0002');
+    expect(surerken.gorevIslemi.tamamMi(gorev)).toBe(true);
+    birak();
+    const sonra = await bekle(kayit, (x) => x.gorevIslemi.hata !== null);
+    expect(sonra.gorevIslemi.hata).toBe('Bu kayıt değişti.');
+    expect(sonra.gorevIslemi.tamamMi(gorev)).toBe(false);
+  });
+});
+
+describe('useAday: sorumlu ve dönüştürme', () => {
+  it('adayı fırsata dönüştürür ve açılan fırsatın kodunu verir', async () => {
+    const kayit = ciz('ADY-0003');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.suruyor).toBe(true);
+    let kod = '';
+    await act(async () => {
+      kod = await m.donustur({ firsat_adi: 'Şahin Ev Tekstili mağaza paketi', tutar: 75000 });
+    });
+    expect(kod).toMatch(/^FRS-\d{4}$/);
+    const sonra = await bekle(kayit, (x) => x.donustu);
+    expect(sonra.suruyor).toBe(false);
+    expect(sonra.durumMetni).toBe('Fırsata dönüştü');
+    expect(sonra.oneriler).toEqual([]);
+  });
+
+  it('yönetim ekibi sorumluyu değiştirir, ortak sorumlu listesini istemez', async () => {
+    let istek = 0;
+    sunucu.use(
+      http.get('*/api/v1/crm/sorumlular', () => {
+        istek += 1;
+        return HttpResponse.json({ kod: 'yetki-yok', mesaj: 'Yok.' }, { status: 403 });
+      }),
+    );
+    const ortak = await bekle(ciz('ADY-0001'), (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(ortak.personel).toBe(false);
+    expect(ortak.sorumlular).toEqual([]);
+    expect(istek).toBe(0);
+    sunucu.resetHandlers();
+
+    const kayit = ciz('ADY-0001', 'sahip');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.sorumlular.length > 0);
+    act(() => m.sorumluDegistir('istoc-cozum-03'));
+    const sonra = await bekle(kayit, (x) => x.aday?.sahip_kodu === 'istoc-cozum-03');
+    expect(sonra.durumSonucu).toBe('Satış temsilcisini değiştirdiniz.');
+    expect(sonra.hareketler[0]?.tur).toBe('atama');
+  });
+
+  it('muhasebe adayı yalnız okur: durum değişmez, satış temsilcisi listesi istenmez', async () => {
+    let istek = 0;
+    sunucu.use(
+      http.get('*/api/v1/crm/sorumlular', () => {
+        istek += 1;
+        return HttpResponse.json({ sorumlular: [] });
+      }),
+    );
+    const kayit = ciz('ADY-0001', 'muhasebe');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.izin).toMatchObject({ yazabilir: false, saltOkur: true, sorumluAtayabilir: false });
+    expect(m.gorevIslemi.yazabilir).toBe(false);
+    expect(m.notIslemi.yazabilir).toBe(false);
+    act(() => m.durumDegistir('uygun'));
+    act(() => m.sorumluDegistir('istoc-cozum-03'));
+    // İstek gitmez. Bu yüzden sonuç da hata da yazmaz ve aday değişmez.
+    const sonra = await bekle(kayit, (x) => x.durum === 'hazir');
+    expect([sonra.durumSonucu, sonra.durumHatasi]).toEqual([null, null]);
+    expect(sonra.aday?.durum).toBe(m.aday?.durum);
+    expect(istek).toBe(0);
+  });
+
+  it('operasyon satış temsilcisini değiştirebilir, ortak değiştiremez', async () => {
+    const operasyon = await bekle(
+      ciz('ADY-0001', 'operasyon'),
+      (x) => x.durum === 'hazir' && x.sorumlular.length > 0,
+    );
+    expect(operasyon.izin).toMatchObject({ yazabilir: true, sorumluAtayabilir: true });
+    const ortak = await bekle(ciz('ADY-0001'), (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(ortak.izin).toMatchObject({ yazabilir: true, sorumluAtayabilir: false });
+  });
+});

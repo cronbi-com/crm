@@ -1,0 +1,98 @@
+/*
+ * Kapsam çubuğu. Başlığın altında sessiz bir satırdır.
+ * Kutu içinde kutu yoktur. Parçalar hap biçimlidir. Kaldırma düğmesi içinde eş merkezli dairedir.
+ * Telefonda parçalar alt satıra geçer. Yazı küçülmez.
+ */
+.kok {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.giris {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oge {
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.parca.parca {
+  --dis-yaricap: var(--sp-yaricap-tam);
+  --dis-dolgu: 0px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  margin: 0;
+  padding-inline: var(--sp-bosluk-b3);
+  border: none;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  white-space: normal;
+}
+
+.parca.parca[data-kaldirilir='evet'] {
+  padding-inline-end: 0;
+}
+
+/* Ekran parçası yüzey tonu taşımaz. Böylece kaldırılabilir süzgeçlerden ayrı görünür. */
+.parca.parca[data-tur='ekran'] {
+  background: transparent;
+  padding-inline-start: 0;
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-baslik);
+}
+
+.ikon {
+  flex: none;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.etiket {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.kaldir {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: none;
+  border-radius: var(--sp-yaricap-tam);
+  background: transparent;
+  color: var(--sp-renk-metin-ikincil);
+  font: inherit;
+  cursor: pointer;
+  transition: color var(--sp-sure-kisa-acilis) var(--sp-egri);
+}
+
+.kaldir:hover {
+  color: var(--sp-renk-baslik);
+}

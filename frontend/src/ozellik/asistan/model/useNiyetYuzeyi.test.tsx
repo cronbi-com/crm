@@ -1,0 +1,213 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiHatasi } from '@/baglanti/api';
+import type { AsistanPortu } from '@/baglanti/asistan';
+import { asistanIleCiz, sahteAsistan, testOturumu } from '../test/ciz';
+import { konusmaDeposu } from './konusmaDeposu';
+import { useNiyetYuzeyi, type NiyetYuzeyiModeli } from './useNiyetYuzeyi';
+
+/**
+ * Kabul cümlesi: Niyet yüzeyi dört kipi ve kapsam düğmelerini gösterir.
+ * "Sor" kipi soruyu kapsamla asistana gönderir ve cevabı konuşmaya yazar.
+ * "Ara" kipi asistana gitmeden sayfaları bulur.
+ */
+let vm: NiyetYuzeyiModeli;
+let testNo = 0;
+
+/** Her test kendi numarasını verir. Önceki testin ağacı `vm` değerini değiştiremez. */
+function Sonda({ no }: { no: number }) {
+  const model = useNiyetYuzeyi();
+  useEffect(() => {
+    if (no === testNo) vm = model;
+  });
+  return <p>{model.yukleniyor ? 'yükleniyor' : 'hazır'}</p>;
+}
+
+beforeEach(() => {
+  konusmaDeposu.sifirla();
+  testNo += 1;
+  // Yönlendirici ilk çizimi beklemeden yapar. Eski model okunmasın diye değer silinir.
+  vm = undefined as unknown as NiyetYuzeyiModeli;
+});
+
+describe('useNiyetYuzeyi', () => {
+  it('dört kipi Türkçe adlarıyla verir', async () => {
+    asistanIleCiz(<Sonda no={testNo} />);
+    await screen.findByText('hazır');
+    expect(vm.kipler.map((k) => k.etiket)).toEqual(['Ara', 'Sor', 'Taslak hazırla', 'İşlem yap']);
+    expect(vm.kip).toBe('sor');
+  });
+
+  it('rotadaki ay seçili ayın yerine geçer', async () => {
+    asistanIleCiz(<Sonda no={testNo} />, {
+      yol: '/hakedis/2026-10',
+      rota: { yol: '/hakedis/$ay', kimlik: 'hakedis-ay' },
+    });
+    await waitFor(() => expect(vm.cipler[1]?.etiket).toBe('Ay: Ekim 2026'));
+    expect(vm.cipler[0]?.etiket).toMatch(/^Sayfa: /);
+  });
+
+  it('kapsam düğmelerini ay ve ortakla kurar', async () => {
+    asistanIleCiz(<Sonda no={testNo} />);
+    await waitFor(() => expect(vm.cipler.map((c) => c.tur)).toEqual(['sayfa', 'ay', 'ortak']));
+    expect(vm.cipler[1]?.etiket).toBe('Ay: Kasım 2026');
+    expect(vm.cipler[2]?.etiket).toBe('Ortak: istoc-cozum-05');
+    expect(vm.cipler.every((c) => c.acik)).toBe(true);
+  });
+
+  it('soruyu kip ve kapsamla gönderir, cevabı konuşmaya yazar', async () => {
+    const { port, sor } = sahteAsistan();
+    asistanIleCiz(<Sonda no={testNo} />, { port });
+    await waitFor(() => expect(vm.cipler).toHaveLength(3));
+    await act(async () => {
+      await vm.gonder('Bu ay ne kadar kazandım?');
+    });
+    expect(sor).toHaveBeenCalledWith(
+      {
+        metin: 'Bu ay ne kadar kazandım?',
+        kip: 'sor',
+        baglam: { ekranKimligi: 'bugun', ay: '2026-11', ortakKodu: 'istoc-cozum-05' },
+      },
+      { sinyal: expect.any(AbortSignal) },
+    );
+    const cevap = vm.mesajlar[1];
+    expect(cevap?.durum).toBe('tamam');
+    expect(cevap?.cevap?.adimlar[0]).toMatchObject({
+      arac: 'ozet_getir',
+      sonuc: expect.any(String),
+    });
+    expect(cevap?.cevap?.uretim).toBe('kural');
+    expect(vm.konusmalar[0]?.baslik).toBe('Bu ay ne kadar kazandım?');
+  });
+
+  it('kapatılan kapsam soruya gitmez', async () => {
+    const { port, sor } = sahteAsistan();
+    asistanIleCiz(<Sonda no={testNo} />, { port });
+    await waitFor(() => expect(vm.cipler).toHaveLength(3));
+    act(() => vm.cipDegistir('ay'));
+    expect(vm.cipler[1]?.acik).toBe(false);
+    await act(async () => {
+      await vm.gonder('Soru');
+    });
+    expect(
+      (sor.mock.calls[0] as unknown[] | undefined)?.[0] as Record<string, unknown>,
+    ).toMatchObject({
+      baglam: { ekranKimligi: 'bugun', ortakKodu: 'istoc-cozum-05' },
+    });
+    const ilkSoru = (sor.mock.calls[0] as unknown[] | undefined)?.[0] as { baglam: object };
+    expect(ilkSoru.baglam).not.toHaveProperty('ay');
+  });
+
+  it('"Ara" kipi sayfaları bulur ve asistana gitmez', async () => {
+    const { port, sor } = sahteAsistan();
+    asistanIleCiz(<Sonda no={testNo} />, { port });
+    await waitFor(() => expect(vm.cipler).toHaveLength(3));
+    act(() => vm.kipSec('ara'));
+    await act(async () => {
+      await vm.gonder('ödeme');
+    });
+    expect(sor).not.toHaveBeenCalled();
+    expect(vm.aramaSonuclari?.map((s) => s.yol)).toContain('/odemeler');
+  });
+
+  it('oturum gelmeden önceki konuşma yeni oturumda görünmez', async () => {
+    konusmaDeposu.oturumAyarla('baska@ornek.com|istoc|sahip');
+    konusmaDeposu.kaydet({
+      konusmalar: [{ kimlik: 'onceki', no: 1, baslik: 'Önceki kişinin sorusu' }],
+      aktif: 'onceki',
+    });
+    asistanIleCiz(<Sonda no={testNo} />);
+    await waitFor(() => expect(vm.cipler).toHaveLength(3));
+    expect(vm.mesajlar).toEqual([]);
+    expect(vm.konusmalar.map((k) => k.baslik)).not.toContain('Önceki kişinin sorusu');
+  });
+
+  it('kipli öneri kipi de seçer', async () => {
+    const { port, sor } = sahteAsistan();
+    asistanIleCiz(<Sonda no={testNo} />, { port, oturum: testOturumu('sahip') });
+    await waitFor(() => expect(vm.oneriler).toHaveLength(2));
+    await act(async () => {
+      await vm.oneriSec(vm.oneriler[1] as (typeof vm.oneriler)[number]);
+    });
+    expect(vm.kip).toBe('taslak');
+    expect(
+      (sor.mock.calls[0] as unknown[] | undefined)?.[0] as Record<string, unknown>,
+    ).toMatchObject({ kip: 'taslak' });
+  });
+
+  it('cevap alınamazsa mesaj hata olur', async () => {
+    const port = {
+      oneriler: () => Promise.resolve([]),
+      // eslint-disable-next-line require-yield
+      sor: async function* () {
+        throw new Error('ağ');
+      },
+    };
+    asistanIleCiz(<Sonda no={testNo} />, { port });
+    // Oturum gelince depo yeni oturuma geçer. Soru bundan sonra sorulur.
+    await waitFor(() => expect(vm.cipler).toHaveLength(3));
+    await act(async () => {
+      await vm.gonder('Soru');
+    });
+    expect(vm.mesajlar[1]?.durum).toBe('hata');
+    expect(vm.yukleniyor).toBe(false);
+  });
+
+  it('boş metni göndermez', async () => {
+    const { port, sor } = sahteAsistan();
+    asistanIleCiz(<Sonda no={testNo} />, { port });
+    await screen.findByText('hazır');
+    await act(async () => {
+      await vm.gonder('   ');
+    });
+    expect(sor).not.toHaveBeenCalled();
+  });
+
+  it('sunucunun hata mesajını mesajda tutar', async () => {
+    const port = {
+      oneriler: () => Promise.resolve([]),
+      // eslint-disable-next-line require-yield
+      sor: async function* () {
+        throw new ApiHatasi('oturum-yok', 'Oturumunuz kapalı. Lütfen giriş yapın.', 401);
+      },
+    };
+    asistanIleCiz(<Sonda no={testNo} />, { port });
+    // Oturum gelince depo yeni oturuma geçer. Soru bundan sonra sorulur.
+    await waitFor(() => expect(vm.cipler).toHaveLength(3));
+    await act(async () => {
+      await vm.gonder('Soru');
+    });
+    expect(vm.mesajlar[1]?.hataMetni).toBe('Oturumunuz kapalı. Lütfen giriş yapın.');
+  });
+
+  it('durdur cevabı keser ve mesajı durduruldu diye işaretler', async () => {
+    let alinanSinyal: AbortSignal | undefined;
+    const port: AsistanPortu = {
+      oneriler: () => Promise.resolve([]),
+      async *sor(_soru, secenekler) {
+        alinanSinyal = secenekler?.sinyal;
+        yield { tur: 'metin', parca: 'Yarım ' };
+        await new Promise<void>((_coz, ret) => {
+          alinanSinyal?.addEventListener('abort', () => ret(alinanSinyal?.reason));
+        });
+        yield { tur: 'bitti' };
+      },
+    };
+    asistanIleCiz(<Sonda no={testNo} />, { port });
+    await waitFor(() => expect(vm.cipler).toHaveLength(3));
+    let gonderim: Promise<void> | undefined;
+    act(() => {
+      gonderim = vm.gonder('Uzun soru');
+    });
+    await waitFor(() => expect(vm.yukleniyor).toBe(true));
+    await act(async () => {
+      vm.durdur();
+      await gonderim;
+    });
+    expect(alinanSinyal?.aborted).toBe(true);
+    expect(vm.yukleniyor).toBe(false);
+    expect(vm.mesajlar[1]?.durum).toBe('hata');
+    expect(vm.mesajlar[1]?.hataMetni).toBe('Cevap durduruldu.');
+  });
+});

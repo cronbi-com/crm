@@ -1,0 +1,77 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 20:00:00.000000",
+ "description": "CRM aboneliği. Tek kayıttır.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "plan_adi",
+  "kullanici_siniri",
+  "donem",
+  "donem_tutari",
+  "durum",
+  "bitis_tarihi"
+ ],
+ "fields": [
+  {
+   "fieldname": "plan_adi",
+   "fieldtype": "Data",
+   "label": "Planın adı"
+  },
+  {
+   "fieldname": "kullanici_siniri",
+   "fieldtype": "Int",
+   "label": "Kullanıcı sınırı",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "donem",
+   "fieldtype": "Select",
+   "label": "Dönem",
+   "options": "aylik\nyillik",
+   "default": "aylik"
+  },
+  {
+   "fieldname": "donem_tutari",
+   "fieldtype": "Currency",
+   "label": "Bir dönemin tutarı",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "durum",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "deneme\netkin\nodeme-bekliyor\naskida",
+   "default": "deneme"
+  },
+  {
+   "fieldname": "bitis_tarihi",
+   "fieldtype": "Date",
+   "label": "Bitiş günü"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-22 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Abonelik",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

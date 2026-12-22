@@ -1,0 +1,112 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-12-22 20:00:00.000000",
+ "description": "Uygulama içi bildirim. Kullanıcı yalnız kendi bildirimini görür.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "alici",
+  "tur",
+  "cumle",
+  "kayit_turu",
+  "kayit_kodu",
+  "tarih",
+  "okundu",
+  "kaynak"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Seri",
+   "default": "BLD-.####",
+   "hidden": 1,
+   "options": "BLD-.####"
+  },
+  {
+   "fieldname": "alici",
+   "fieldtype": "Link",
+   "label": "Bildirimi alan kullanıcı",
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "tur",
+   "fieldtype": "Select",
+   "label": "Bildirimin türü",
+   "options": "hatirlatma\natama\nteklif\ndosya\ntalep",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cumle",
+   "fieldtype": "Small Text",
+   "label": "Cümle",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kayit_turu",
+   "fieldtype": "Select",
+   "label": "Bağlı kaydın türü",
+   "options": "aday\nfirsat\nkisi\nkurum\nteklif\ntalep",
+   "reqd": 1
+  },
+  {
+   "fieldname": "kayit_kodu",
+   "fieldtype": "Data",
+   "label": "Bağlı kaydın kodu",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tarih",
+   "fieldtype": "Date",
+   "label": "Gün",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "okundu",
+   "fieldtype": "Check",
+   "label": "Okundu",
+   "default": "0"
+  },
+  {
+   "fieldname": "kaynak",
+   "fieldtype": "Data",
+   "label": "Kaynak anahtarı",
+   "no_copy": 1,
+   "read_only": 1,
+   "unique": 1,
+   "description": "Aynı olayın ikinci kez bildirilmesini önler. Örnek: gorev:GRV-0001"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Bildirim",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

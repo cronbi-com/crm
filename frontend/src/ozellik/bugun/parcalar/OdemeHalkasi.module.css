@@ -1,0 +1,90 @@
+/*
+ * Ortak ödemesinin türlere dağılımı. Telefonda ve masaüstünde aynı parçadır.
+ * Dar alanda türler alt alta, geniş alanda iki sütunda durur.
+ * Her satırın başındaki küçük daire halkadaki dilimin rengini gösterir.
+ * Renkler grafik paletiyle aynı sıradadır. Bütün değerler tokenlardan gelir.
+ */
+
+.kok {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.baslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container (min-width: 520px) {
+  .liste {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: var(--sp-bosluk-b4);
+  }
+}
+
+.oge {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b3);
+}
+
+.isaret {
+  flex: none;
+  inline-size: var(--sp-bosluk-b3);
+  block-size: var(--sp-bosluk-b3);
+  margin-block-start: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-birincil);
+}
+
+.isaret[data-sira='1'] {
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.isaret[data-sira='2'] {
+  background: var(--sp-durum-bilgi-ikon);
+}
+
+.isaret[data-sira='3'] {
+  background: var(--sp-durum-basari-ikon);
+}
+
+.isaret[data-sira='4'] {
+  background: var(--sp-durum-uyari-ikon);
+}
+
+.isaret[data-sira='5'] {
+  background: var(--sp-durum-hata-ikon);
+}
+
+.metin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.turAdi {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}

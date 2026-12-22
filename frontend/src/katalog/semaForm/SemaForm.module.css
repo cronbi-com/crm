@@ -1,0 +1,142 @@
+/* Şemadan çizilen form. Telefonda tek sütun, etiket alanın üstünde. */
+.form {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.form :global(.ant-form-item-label > label) {
+  height: auto;
+  white-space: normal;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.form :global(.ant-form-item-extra),
+.form :global(.ant-form-item-explain) {
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.form :global(.ant-form-item-extra) {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.kontrol {
+  width: 100%;
+  min-height: var(--sp-kontrol-yuksekligi);
+  font-size: var(--sp-yazi-govde);
+}
+
+.zorunlu {
+  color: var(--sp-renk-metin-ikincil);
+  font-weight: var(--sp-agirlik-normal);
+}
+
+.alanGrubu {
+  min-width: 0;
+  margin: 0 0 var(--sp-bolum-arasi);
+  padding: 0;
+  border: 0;
+}
+
+.grupBasligi {
+  margin-bottom: var(--sp-bosluk-b3);
+  padding: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.grupAciklama {
+  margin: 0 0 var(--sp-bosluk-b3);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.satirlar {
+  display: grid;
+  gap: var(--sp-oge-arasi);
+  margin: 0 0 var(--sp-oge-arasi);
+  padding: 0;
+  list-style: none;
+}
+
+/* Düz ayırıcı çizgi. Köşesi yuvarlatılmış kutu yoktur. */
+.satir {
+  padding-top: var(--sp-bosluk-b3);
+  border-top: 1px solid var(--sp-renk-ayirici);
+}
+
+.satir .alanGrubu {
+  margin-bottom: 0;
+}
+
+.satirBasligi {
+  margin-bottom: var(--sp-bosluk-b2);
+  padding: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-baslik);
+}
+
+.dugme {
+  min-height: var(--sp-dokunma-alani);
+}
+
+.evetHayir {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-height: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+}
+
+/* Anahtarın görünür boyu küçüktür. Dokunma alanı en az dokunma tokenı kadardır. */
+.anahtar::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--sp-dokunma-alani));
+  height: var(--sp-dokunma-alani);
+  transform: translate(-50%, -50%);
+  content: '';
+}
+
+.uyari {
+  margin-bottom: var(--sp-oge-arasi);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.uyariBasligi {
+  display: block;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.uyariMetni {
+  margin: var(--sp-bosluk-b1) 0 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.gonderAlani {
+  margin-bottom: 0;
+}
+
+.gonder {
+  width: 100%;
+  min-height: var(--sp-dokunma-alani);
+}
+
+@media (min-width: 48em) {
+  .gonder {
+    width: auto;
+  }
+}

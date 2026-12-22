@@ -1,0 +1,184 @@
+{
+  "rotalar": {
+    "yonetim-ortaklar": {
+      "baslik": "Ortaklar",
+      "soru": "Kim ne kadar kazandırıyor?"
+    },
+    "yonetim-ortak": {
+      "baslik": "Bir ortak",
+      "soru": "Bu ortak nasıl çalışıyor?"
+    }
+  },
+  "liste": {
+    "suzgecBasligi": "Listeyi süzün",
+    "turEtiketi": "Ortak türü",
+    "butunTurler": "Bütün türler",
+    "durumEtiketi": "Ortağın durumu",
+    "butunDurumlar": "Bütün durumlar",
+    "araEtiketi": "Ad ya da kod",
+    "araIpucu": "Örneğin Zeynep",
+    "araDugmesi": "Arayın",
+    "temizle": "Süzgeçleri temizleyin",
+    "sayi": "{{sayi}} ortak listeleniyor.",
+    "turCumlesi": "Yalnız {{tur}} türündeki ortaklar görünüyor.",
+    "etkinCumlesi": "Yalnız etkin ortaklar görünüyor.",
+    "pasifCumlesi": "Yalnız pasif ortaklar görünüyor.",
+    "araCumlesi": "Adında ya da kodunda “{{ara}}” geçen ortaklar görünüyor.",
+    "tabloBasligi": "Ortaklar ve hakedişleri",
+    "bosBaslik": "Bu süzgeçlere uyan ortak yok.",
+    "bosAciklama": "Süzgeçleri temizlerseniz bütün ortaklar yeniden görünür.",
+    "sutun": {
+      "ad": "Ad",
+      "tur": "Tür",
+      "durum": "Durum",
+      "baslangic": "Başlangıç",
+      "buAy": "Bu ay hakediş",
+      "toplam": "Toplam hakediş"
+    },
+    "akilliYerTutucu": "Örneğin: pasif çözüm ortakları"
+  },
+  "durum": {
+    "etkin": "Etkin",
+    "pasif": "Pasif"
+  },
+  "ayrinti": {
+    "geri": "Ortaklara dönün",
+    "toplamCumlesi": "{{ad}} bugüne kadar {{tutar}} hakediş kazandı.",
+    "buAyCumlesi": "Bu ay {{tutar}} kazandı.",
+    "bilgiBasligi": "Ortağın bilgileri",
+    "baslangicCumlesi": "{{ad}} {{tarih}} çalışmaya başladı.",
+    "tur": "Tür",
+    "durum": "Durum",
+    "vergiProfili": "Vergi profili",
+    "eposta": "E-posta",
+    "evet": "Evet",
+    "hayir": "Hayır",
+    "performansBasligi": "Performans",
+    "performansBos": "Bu ortak için henüz performans bilgisi yok.",
+    "musterilerBasligi": "Müşterileri",
+    "musterilerSayi": "Bu ortağın {{sayi}} müşterisi var.",
+    "musterilerBos": "Bu ortağın henüz müşterisi yok.",
+    "musterilerTablosu": "Ortağın müşterileri",
+    "musteriSutun": {
+      "musteri": "Müşteri",
+      "katki": "Katkı",
+      "satisTarihi": "Satış tarihi",
+      "durum": "Durum",
+      "hakedis": "Hakediş"
+    },
+    "katki": {
+      "tanistir": "Tanıştırdı",
+      "kapatir": "Satışı kapattı"
+    },
+    "musteriDurumu": {
+      "aktif": "Aktif",
+      "ayrildi": "Ayrıldı",
+      "iade": "İade edildi"
+    },
+    "satisYok": "Satış henüz kapanmadı",
+    "aylarBasligi": "Aylara göre hakediş",
+    "aylarBos": "Bu ortağın henüz aylık hakedişi yok.",
+    "aySatiri": "{{ay}} ayında {{tutar}} kazandı.",
+    "sonAylarCumlesi": "Son {{sayi}} ay görünüyor. Toplam {{toplam}} ay var.",
+    "butunAylarCumlesi": "Bütün {{sayi}} ay görünüyor.",
+    "butunAylariGorun": "Bütün ayları görün",
+    "sonAylariGorun": "Son 12 ayı görün"
+  },
+  "hata": {
+    "yasakBaslik": "Bu sayfayı göremezsiniz.",
+    "bulunamadiBaslik": "Bu ortak bulunamadı.",
+    "bulunamadiAciklama": "Ortağın kodu yanlış olabilir. Ortaklar listesinden yeniden seçin."
+  },
+  "telefon": {
+    "hepsi": "Hepsi",
+    "buAyKart": "Bu ay {{tutar}} kazandı.",
+    "buAyYok": "Bu ay henüz hakediş kazanmadı.",
+    "toplamKart": "Bugüne kadar toplam {{tutar}} kazandı.",
+    "sayilarBasligi": "Ortağın sayıları",
+    "toplamAciklama": "{{ad}} bugüne kadar bu tutarı kazandı.",
+    "buAyAciklama": "Ortak bu ay şimdiye kadar bu tutarı kazandı.",
+    "musteriSayisi": "Müşteri",
+    "musteriAciklama": "Ortak {{sayi}} müşteriyi tanıştırdı ya da satışını kapattı.",
+    "aktifMusteri": "Aktif müşteri",
+    "aktifAciklama": "Bu müşterilerden {{sayi}} tanesi şu an aktif.",
+    "satisCumlesi": "Satış {{tarih}} kapandı.",
+    "musteriHakedisi": "Ortak bu müşteriden {{tutar}} hakediş kazandı.",
+    "musteriHakedisiYok": "Ortak bu müşteriden henüz hakediş kazanmadı.",
+    "musteriyiAc": "Müşterinin sayfasını açın",
+    "sekme": {
+      "ozet": "Özet",
+      "musteriler": "Müşteriler",
+      "odemeler": "Ödemeler",
+      "kurallar": "Kurallar"
+    },
+    "odeme": {
+      "sayi": "Bu ortağın {{sayi}} ödeme talebi var.",
+      "bekleyen": "{{sayi}} talep onay ya da ödeme bekliyor.",
+      "bekleyenYok": "Bekleyen ödeme talebi yok.",
+      "bos": "{{ad}} için henüz ödeme talebi açılmadı.",
+      "tutar": "{{ay}} için {{tutar}} ödeme talebi açıldı.",
+      "odenecek": "KDV ve stopajdan sonra hesaba {{tutar}} yatar.",
+      "odendiGun": "Ödeme {{tarih}} yapıldı.",
+      "odenecekGun": "Ödeme {{tarih}} yapılacak.",
+      "durum": {
+        "bekliyor": "Bekliyor",
+        "onaylandi": "Onaylandı",
+        "odendi": "Ödendi"
+      },
+      "bicim": {
+        "nakit": "Ödeme hesaba para olarak yatar.",
+        "ucretsiz_kullanim": "Ödeme ücretsiz kullanım olarak verilir.",
+        "bordro": "Ödeme maaş bordrosuyla yapılır."
+      },
+      "belge": {
+        "bekleniyor": "Ortağın faturası ya da belgesi bekleniyor.",
+        "geldi": "Ortağın belgesi geldi.",
+        "gerekmiyor": "Bu ödeme için belge gerekmiyor."
+      }
+    },
+    "kural": {
+      "yok": "Bu türde yürürlükte kural yok.",
+      "yokAciklama": "Yönetim bir kural sürümünü yayınlayınca burada görünür.",
+      "surum": "{{tur}} türünde {{surum}}. sürüm yürürlükte.",
+      "yururluk": "Bu sürüm {{tarih}} başladı.",
+      "ac": "Kural sürümünü açın",
+      "bloklarBasligi": "Kural adımları",
+      "bloklarSayi": "Hakediş bu {{sayi}} adımla hesaplanır. Bir adıma dokunursanız açıklaması açılır.",
+      "blok": "{{sira}}. {{ad}}"
+    }
+  },
+  "masaustu": {
+    "secimYok": "Henüz bir ortak seçmediniz.",
+    "secimYokAciklama": "Soldaki listeden bir ortak seçin. Ortağın bilgileri burada açılır.",
+    "panelBasligi": "{{ad}} adlı ortağın ayrıntısı",
+    "grafikDizisi": "Hakediş",
+    "grafikOzeti": "Grafik {{ad}} için son {{sayi}} ayın hakedişini gösterir. Aynı tutarlar grafiğin altında yazılıdır.",
+    "musteriSutun": {
+      "ad": "Müşteri",
+      "katki": "Ortağın katkısı",
+      "durum": "Durum",
+      "satis": "Satış tarihi",
+      "hakedis": "Ortağın hakedişi"
+    },
+    "satisYok": "Satış kapanmadı",
+    "odemeSutun": {
+      "ay": "Ay",
+      "durum": "Durum",
+      "tutar": "Talep tutarı",
+      "odenecek": "Hesaba yatan",
+      "tarih": "Ödeme tarihi",
+      "ayrinti": "Ödeme ve belge"
+    },
+    "odenecekYok": "Henüz hesaplanmadı",
+    "odenecekAciklama": "“Hesaba yatan” sütunu KDV ve stopajdan sonra ortağa ödenen tutarı gösterir.",
+    "bloklarSayi": "Hakediş bu {{sayi}} adımla hesaplanır. Bir adıma tıklarsanız açıklaması açılır.",
+    "aiSutunu": "Yapay zekâ eylemleri"
+  },
+  "ai": {
+    "ortak": "{{ad}} adlı çözüm ortağı",
+    "musteri": "{{ad}} adlı müşteri",
+    "talep": "{{no}} numaralı ödeme talebi",
+    "kural": "{{tur}} türünün {{surum}}. kural sürümü",
+    "bolum": "{{konu}} için {{bolum}}"
+  }
+}

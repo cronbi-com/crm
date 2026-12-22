@@ -1,0 +1,51 @@
+rapor:
+  get:
+    operationId: raporGetir
+    tags: [rapor]
+    summary: Bir kaydın raporunu getirir.
+    description: >-
+      "Rapor oluşturun" eyleminin tek ucudur. Sunucu bir grafik, aynı verinin tablosu ve neden ile
+      sonuç çiftleri döner. Rapor kurallardan ve kayıtlardan üretilir. Yapay zekâ tutar üretmez.
+      Kullanıcı kaydı göremiyorsa ya da kayıt türünün raporu yoksa sunucu 404 döner.
+      Böylece kaydın varlığı da sızmaz.
+    parameters:
+      - name: nesne
+        in: path
+        required: true
+        description: >-
+          Raporu istenen kaydın türü. Örneğin `hakedis-ayi`, `ortak` ya da `karar`. Raporu olmayan
+          tür 404 döner.
+        schema:
+          type: string
+      - name: kimlik
+        in: path
+        required: true
+        description: >-
+          Kaydın kimliği. Kimlik açıklama ucundaki kimlikle aynıdır. Örneğin hakediş ayında
+          `2026-11`, ödemede talep numarası olur.
+        schema:
+          type: string
+      - name: ortak
+        in: query
+        required: false
+        description: Yönetim ekibi için ortak süzgeci. Hakediş ayında kullanılır. Ortak rolünde yok sayılır.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Rapor'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

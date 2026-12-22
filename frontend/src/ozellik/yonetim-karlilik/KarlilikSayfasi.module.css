@@ -1,0 +1,78 @@
+/* Karlılık ekranı. Ayrım boşlukla yapılır. Her şey kutuya alınmaz. */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-width: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.metin {
+  max-width: 48rem;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.metin > p,
+p.metin {
+  margin: 0 0 var(--sp-bosluk-b2);
+}
+
+.kapsam {
+  margin: 0;
+  padding-left: var(--sp-bosluk-b5);
+}
+
+.cikarim {
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-baslik);
+}
+
+.secim {
+  max-width: 24rem;
+}
+
+.eylem {
+  display: flex;
+}
+
+.katki {
+  font-weight: var(--sp-agirlik-orta);
+  white-space: nowrap;
+}
+
+.katki[data-negatif] {
+  color: var(--sp-durum-hata-metin);
+}
+
+/*
+ * Bağlantı satır içinde de en az dokunma alanı kadar yüksektir.
+ * Yazı üste hizalanır. Böylece tablo satırındaki diğer hücrelerle aynı hizada durur.
+ */
+.ortakBaglantisi {
+  display: inline-flex;
+  align-items: flex-start;
+  min-height: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: break-word;
+}

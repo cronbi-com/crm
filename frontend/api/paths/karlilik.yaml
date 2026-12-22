@@ -1,0 +1,22 @@
+karlilik:
+  get:
+    operationId: karlilikGetir
+    tags: [karlilik]
+    summary: Karlılığı getirir.
+    description: Ortak türü bazında ciro, maliyet ve şirkete kalanı döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Karlilik'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

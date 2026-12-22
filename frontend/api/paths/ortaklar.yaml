@@ -1,0 +1,100 @@
+ortaklar:
+  get:
+    operationId: ortaklariGetir
+    tags: [ortaklar]
+    summary: Ortakları getirir.
+    description: Ortakları toplamlarıyla döner. Ortak ve ağ lideri 403 alır.
+    parameters:
+      - name: tur
+        in: query
+        required: false
+        description: Ortak türü süzgeci.
+        schema:
+          type: string
+      - name: durum
+        in: query
+        required: false
+        description: Ortak durumu süzgeci.
+        schema:
+          type: string
+          enum: [etkin, pasif]
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/OrtakListesi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+ortak:
+  get:
+    operationId: ortakGetir
+    tags: [ortaklar]
+    summary: Bir ortağı getirir.
+    description: Ortağın bilgilerini ve aylık toplamlarını döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Ortağın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/OrtakAyrintisi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+ortak_odemeleri:
+  get:
+    operationId: ortakOdemeleriGetir
+    tags: [ortaklar]
+    summary: Bir ortağın ödeme taleplerini getirir.
+    description: Ortağın bütün ödeme taleplerini döner. Yeni ay öncedir. Ortak ve ağ lideri 403 alır.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Ortağın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/OdemeTalebiListesi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

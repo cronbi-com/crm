@@ -1,0 +1,42 @@
+/*
+ * Üretim etiketi. Yüzey çizmez, kutu içinde kutu kurmaz.
+ * Üç biçim ikon, söz ve yazı rengiyle ayrılır. Yazı 14 CSS pikselin altına inmez.
+ */
+.kok {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.uretim {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.ikon {
+  flex: none;
+}
+
+.kok[data-uretim='kural'] .uretim {
+  color: var(--sp-renk-metin);
+}
+
+.kok[data-uretim='yapay-zeka'] .uretim {
+  color: var(--sp-durum-uyari-metin);
+}
+
+.kok[data-uretim='ornek'] .uretim {
+  color: var(--sp-durum-bilgi-metin);
+}
+
+.zaman {
+  overflow-wrap: break-word;
+}

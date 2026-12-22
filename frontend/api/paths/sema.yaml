@@ -1,0 +1,63 @@
+ortak_turu:
+  get:
+    operationId: ortakTuruSemasiGetir
+    tags: [sema]
+    summary: Türün alan şemasını getirir.
+    description: Ortak türünün JSON Schema belgesini döner. Form bu şemadan çizilir.
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Ortak türünün kısa adı, örneğin `cozum-ortagi`.
+        schema:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/SemaBelgesi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+kural_blogu:
+  get:
+    operationId: kuralBloguSemasiGetir
+    tags: [sema]
+    summary: Bloğun ayar şemasını getirir.
+    description: Kural bloğunun ayar şemasını döner. Ayar formu bu şemadan çizilir.
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Kural bloğunun türü.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/KuralBloguTuru'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/SemaBelgesi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

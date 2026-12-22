@@ -1,0 +1,435 @@
+"""CRM görünüm uçları: huni, özet tablo (pivot), takvim, rapor ve zaman çizelgesi.
+
+Bütün sayıları, toplamları ve oranları sunucu hesaplar. Ön yüz yalnız gösterir.
+Yetki kuralı CRM'in diğer uçlarıyla aynıdır: ortak yalnız kendi kayıtlarını görür.
+"""
+
+import datetime
+import math
+import re
+
+import frappe
+
+from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.bicim import ay_ekle, ay_metni, kurus
+from sales_partner_core.crm.depo import Depo, tr_anahtar
+from sales_partner_core.crm.kayitlar import acik_mi
+from sales_partner_core.crm.sabitler import (
+    ADAY_DURUM_ADLARI,
+    KAYIP_NEDENLERI,
+    KAYNAK_ADLARI,
+    OKUMA_SINIRI,
+    TABLOLAR,
+)
+
+BELIRSIZ = "belirsiz"
+KURUMSUZ = "kurumsuz"
+TAKVIM_TURLERI = (*TABLOLAR, "talep")
+# Aday hunisinin adımları. Kayıp aday adım değildir.
+ADAY_HUNI_ADIMLARI = ("yeni", "gorusuluyor", "uygun", "donustu")
+AY_DESENI = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+TARIH_DESENI = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def tarih_oku(iso: str) -> datetime.date | None:
+    try:
+        return datetime.date.fromisoformat(iso)
+    except ValueError:
+        return None
+
+
+def gun_ekle(iso: str, gun: int) -> str:
+    return (datetime.date.fromisoformat(iso) + datetime.timedelta(days=gun)).isoformat()
+
+
+def hafta_gunu(iso: str) -> int:
+    """Haftanın günü. 1 Pazartesi, 7 Pazar demektir."""
+    return datetime.date.fromisoformat(iso).isoweekday()
+
+
+def hafta_basi(iso: str) -> str:
+    return gun_ekle(iso, 1 - hafta_gunu(iso))
+
+
+def oran(pay: int, payda: int) -> float | None:
+    """Oranı dört basamağa yuvarlar. Payda sıfırsa oran yoktur."""
+    return math.floor(pay / payda * 10000 + 0.5) / 10000 if payda > 0 else None
+
+
+def toplam(firsatlar: list[dict]) -> float:
+    return kurus(sum(f["tutar"] for f in firsatlar))
+
+
+def huni(b: Baglam) -> dict:
+    d = Depo(b)
+    firsatlar = d.firsatlar
+    sira = {a["kod"]: a["sira"] for a in d.asamalar}
+    adimlar = []
+    onceki = None
+    # Huni adımları: süren aşamalar ve kazanılan aşama. Kaybedilen aşama huninin adımı değildir.
+    for adim in (a for a in d.asamalar if a["kod"] != "kaybedildi"):
+        # Kaybedilen fırsatın hangi aşamada kaybedildiği bilinmez. Bu yüzden yalnız ilk adımda sayılır.
+        ulasan = [
+            f
+            for f in firsatlar
+            if (adim["sira"] == 1 if f["asama"] == "kaybedildi" else sira[f["asama"]] >= adim["sira"])
+        ]
+        adimlar.append(
+            {
+                "kod": adim["kod"],
+                "ad": adim["ad"],
+                "ulasan_sayisi": len(ulasan),
+                "ulasan_tutar": toplam(ulasan),
+                "gecis_orani": None if onceki is None else oran(len(ulasan), onceki),
+            }
+        )
+        onceki = len(ulasan)
+    return {
+        "adimlar": adimlar,
+        "kaybedilen_sayisi": len([f for f in firsatlar if f["asama"] == "kaybedildi"]),
+        "kazanma_orani": oran(len([f for f in firsatlar if f["asama"] == "kazanildi"]), len(firsatlar)),
+    }
+
+
+def hucreler(d: Depo, firsatlar: list[dict]) -> list[dict]:
+    sonuc = []
+    for asama in d.asamalar:
+        icindekiler = [f for f in firsatlar if f["asama"] == asama["kod"]]
+        sonuc.append({"sutun": asama["kod"], "firsat_sayisi": len(icindekiler), "toplam_tutar": toplam(icindekiler)})
+    return sonuc
+
+
+def pivot(b: Baglam, boyut: str | None) -> dict:
+    boyut = boyut or "kurum"
+    if boyut not in ("kurum", "ay"):
+        raise ApiHatasi(400, "satir-gecersiz", "Satır boyutu kurum ya da ay olmalı.")
+    d = Depo(b)
+    gruplar: dict[str, list[dict]] = {}
+    for f in d.firsatlar:
+        anahtar = f["kurum_kodu"] if boyut == "kurum" else (f["beklenen_kapanis"] or "")[:7] or BELIRSIZ
+        gruplar.setdefault(anahtar, []).append(f)
+    kurum_adi = {k["kod"]: k["ad"] for k in d.kurumlar}
+    satirlar = []
+    for kod, grup in gruplar.items():
+        if boyut == "kurum":
+            ad = kurum_adi.get(kod, kod)
+        else:
+            ad = "Günü belirsiz" if kod == BELIRSIZ else ay_metni(kod)
+        satirlar.append(
+            {
+                "kod": kod,
+                "ad": ad,
+                "hucreler": hucreler(d, grup),
+                "firsat_sayisi": len(grup),
+                "toplam_tutar": toplam(grup),
+            }
+        )
+    if boyut == "kurum":
+        satirlar.sort(key=lambda s: tr_anahtar(s["ad"]))
+    else:
+        # Günü belirsiz fırsatlar en sonda durur.
+        satirlar.sort(key=lambda s: (s["kod"] == BELIRSIZ, s["kod"]))
+    return {
+        "satir_boyutu": boyut,
+        "sutunlar": [{"kod": a["kod"], "ad": a["ad"]} for a in d.asamalar],
+        "satirlar": satirlar,
+        "sutun_toplamlari": hucreler(d, d.firsatlar),
+        "firsat_sayisi": len(d.firsatlar),
+        "toplam_tutar": toplam(d.firsatlar),
+    }
+
+
+def takvim(b: Baglam, ay: str | None, kayit_turu: str | None = None) -> dict:
+    """Ayın takvimi. `kayit_turu` verilirse yalnız o kayıt türünün olayları döner."""
+    d = Depo(b)
+    ay = ay or d.bugun[:7]
+    if not AY_DESENI.match(ay):
+        raise ApiHatasi(400, "ay-gecersiz", "Ayı 2026-11 biçiminde yazın.")
+    if kayit_turu is not None and kayit_turu not in TAKVIM_TURLERI:
+        raise ApiHatasi(400, "tur-gecersiz", "Kayıt türü aday, firsat, kisi, kurum ya da talep olmalı.")
+    olaylar: dict[str, list[dict]] = {}
+    # Talep takvimi yalnız çözüm süresinin bittiği günleri gösterir. Talebin görevi yoktur.
+    if kayit_turu == "talep":
+        from sales_partner_core.crm import destek
+
+        for tarih, olay in destek.takvim_olaylari(d, ay):
+            olaylar.setdefault(tarih, []).append(olay)
+    for g in d.gorevler:
+        if g["durum"] != "acik" or not g["bitis_tarihi"].startswith(ay):
+            continue
+        if kayit_turu is not None and g["kayit_turu"] != kayit_turu:
+            continue
+        kayit = d.bul(g["kayit_turu"], g["kayit_kodu"])
+        olaylar.setdefault(g["bitis_tarihi"], []).append(
+            {
+                "kimlik": g["kod"],
+                "tur": "gorev",
+                "baslik": g["baslik"],
+                "kayit_turu": g["kayit_turu"],
+                "kayit_kodu": g["kayit_kodu"],
+                "kayit_adi": kayit["ad"] if kayit else "",
+            }
+        )
+    # Kapanış günü yalnız fırsat takviminde ve ortak takvimde görünür.
+    for f in d.firsatlar if kayit_turu in (None, "firsat") else []:
+        if not acik_mi(d, f) or not (f["beklenen_kapanis"] or "").startswith(ay):
+            continue
+        olaylar.setdefault(f["beklenen_kapanis"], []).append(
+            {
+                "kimlik": f"KPN-{f['kod']}",
+                "tur": "kapanis",
+                "baslik": "Fırsatın beklenen kapanış günü.",
+                "kayit_turu": "firsat",
+                "kayit_kodu": f["kod"],
+                "kayit_adi": f["ad"],
+            }
+        )
+    gunler = []
+    tarih = f"{ay}-01"
+    while tarih.startswith(ay):
+        gunler.append(
+            {
+                "tarih": tarih,
+                "hafta_gunu": hafta_gunu(tarih),
+                "bugun": tarih == d.bugun,
+                "olaylar": sorted(olaylar.get(tarih, []), key=lambda o: o["kimlik"]),
+            }
+        )
+        tarih = gun_ekle(tarih, 1)
+    return {
+        "ay": ay,
+        "onceki_ay": ay_ekle(ay, -1),
+        "sonraki_ay": ay_ekle(ay, 1),
+        "gunler": gunler,
+        "olay_sayisi": sum(len(g["olaylar"]) for g in gunler),
+    }
+
+
+def zaman_cizelgesi(b: Baglam, hafta: str | None) -> dict:
+    d = Depo(b)
+    baslangic = hafta or hafta_basi(d.bugun)
+    if not TARIH_DESENI.match(baslangic) or not tarih_oku(baslangic) or hafta_gunu(baslangic) != 1:
+        raise ApiHatasi(400, "hafta-gecersiz", "Hafta bir Pazartesi günü olmalı.")
+    tarihler = [gun_ekle(baslangic, sira) for sira in range(7)]
+    # `SP CRM Zaman Kaydi` iç tablodur. Kullanıcıların bu tabloda izni yoktur.
+    # Yetki, sürenin bağlı olduğu kayıttan gelir. Aşağıda yalnız depodaki kayıtların süresi sayılır.
+    kayitlar = frappe.get_all(
+        "SP CRM Zaman Kaydi",
+        filters={"tarih": ("between", [tarihler[0], tarihler[-1]])},
+        fields=["kayit_turu", "belge_turu", "belge_adi", "tarih", "dakika"],
+        order_by="tarih asc, creation asc",
+        limit=OKUMA_SINIRI,
+    )
+    addan = {(TABLOLAR[tur], k["_ad"]): (tur, k) for tur in TABLOLAR for k in d.liste(tur)}
+    satirlar: dict[tuple[str, str], dict] = {}
+    for z in kayitlar:
+        bulunan = addan.get((z.belge_turu, z.belge_adi))
+        if not bulunan:
+            continue
+        tur, kayit = bulunan
+        satir = satirlar.setdefault(
+            (tur, kayit["kod"]),
+            {
+                "kayit_turu": tur,
+                "kayit_kodu": kayit["kod"],
+                "kayit_adi": kayit["ad"],
+                "hucreler": [{"tarih": tarih, "dakika": 0} for tarih in tarihler],
+                "toplam_dakika": 0,
+            },
+        )
+        satir["hucreler"][tarihler.index(str(z.tarih))]["dakika"] += int(z.dakika or 0)
+        satir["toplam_dakika"] += int(z.dakika or 0)
+    liste = sorted(satirlar.values(), key=lambda s: (-s["toplam_dakika"], s["kayit_kodu"]))
+    return {
+        "hafta_baslangici": baslangic,
+        "onceki_hafta": gun_ekle(baslangic, -7),
+        "sonraki_hafta": gun_ekle(baslangic, 7),
+        "gunler": [
+            {
+                "tarih": tarih,
+                "hafta_gunu": sira + 1,
+                "bugun": tarih == d.bugun,
+                "toplam_dakika": sum(s["hucreler"][sira]["dakika"] for s in liste),
+            }
+            for sira, tarih in enumerate(tarihler)
+        ],
+        "satirlar": liste,
+        "toplam_dakika": sum(s["toplam_dakika"] for s in liste),
+    }
+
+
+def beklenen(d: Depo, firsatlar: list[dict]) -> float:
+    """Fırsatların beklenen değeri: tutar çarpı aşamanın kazanma olasılığı."""
+    return kurus(sum(f["tutar"] * d.asama_haritasi[f["asama"]]["olasilik"] for f in firsatlar))
+
+
+def performans(d: Depo, firsatlar: list[dict]) -> dict:
+    acik = [f for f in firsatlar if acik_mi(d, f)]
+    kazanilan = [f for f in firsatlar if f["asama"] == "kazanildi"]
+    kaybedilen = [f for f in firsatlar if f["asama"] == "kaybedildi"]
+    return {
+        "acik_sayisi": len(acik),
+        "acik_tutar": toplam(acik),
+        "kazanilan_sayisi": len(kazanilan),
+        "kazanilan_tutar": toplam(kazanilan),
+        "kaybedilen_sayisi": len(kaybedilen),
+        # Kazanma oranı kapanan fırsatlar içindir: kazanılan bölü kazanılan ve kaybedilen.
+        "kazanma_orani": oran(len(kazanilan), len(kazanilan) + len(kaybedilen)),
+    }
+
+
+def rapor(b: Baglam) -> dict:
+    d = Depo(b)
+    firsatlar = d.firsatlar
+    acik = [f for f in firsatlar if acik_mi(d, f)]
+    aylar: dict[str, list[dict]] = {}
+    for f in acik:
+        aylar.setdefault((f["beklenen_kapanis"] or "")[:7] or BELIRSIZ, []).append(f)
+    sahipler: dict[str, list[dict]] = {}
+    for f in firsatlar:
+        sahipler.setdefault(f["sahip_kodu"], []).append(f)
+    kaybedilen = [f for f in firsatlar if f["asama"] == "kaybedildi"]
+    sorumlular = [
+        {"kod": kod, "ad": d.kisi_rehberi.ad(grup[0]["_sahip"]), **performans(d, grup)}
+        for kod, grup in sahipler.items()
+    ]
+    nedenler = []
+    for neden in KAYIP_NEDENLERI:
+        grup = [f for f in kaybedilen if f["kayip_nedeni"] == neden["kod"]]
+        if grup:
+            nedenler.append(
+                {"kod": neden["kod"], "ad": neden["ad"], "firsat_sayisi": len(grup), "toplam_tutar": toplam(grup)}
+            )
+    return {
+        "hat": {**performans(d, firsatlar), "beklenen_tutar": beklenen(d, acik)},
+        "tahmin": [
+            {
+                "kod": kod,
+                "ad": "Günü belirsiz" if kod == BELIRSIZ else ay_metni(kod),
+                "firsat_sayisi": len(grup),
+                "toplam_tutar": toplam(grup),
+                "beklenen_tutar": beklenen(d, grup),
+            }
+            for kod, grup in sorted(aylar.items(), key=lambda kv: (kv[0] == BELIRSIZ, kv[0]))
+        ],
+        "sorumlular": sorted(sorumlular, key=lambda s: (-s["kazanilan_tutar"], tr_anahtar(s["ad"]))),
+        "kayip_nedenleri": sorted(nedenler, key=lambda s: (-s["firsat_sayisi"], -s["toplam_tutar"])),
+    }
+
+
+# --- Liste görünümleri -----------------------------------------------------------------
+
+
+def liste_gecersiz() -> ApiHatasi:
+    return ApiHatasi(400, "liste-gecersiz", "Liste listedeki değerlerden biri olmalı.")
+
+
+def _grup(kod: str, ad: str, kodlar: list[str]) -> dict:
+    # Kayıtlar kod sırasıyla verilir. Depo kayıtları açılış gününe göre sıralar.
+    return {"kod": kod, "ad": ad, "sayi": len(kodlar), "kayit_kodlari": sorted(kodlar)}
+
+
+def gruplar(b: Baglam, liste: str | None) -> dict:
+    """Panonun sütunları. Adaylar duruma, kişiler kuruma, kurumlar şehre göre gruplanır."""
+    d = Depo(b)
+    if liste == "aday":
+        sonuc = [
+            _grup(durum, ad, [a["kod"] for a in d.adaylar if a["durum"] == durum])
+            for durum, ad in ADAY_DURUM_ADLARI.items()
+        ]
+    elif liste == "kisi":
+        kisi_kurumlari = {k["kurum_kodu"] for k in d.kisiler}
+        kurumlar = sorted((k for k in d.kurumlar if k["kod"] in kisi_kurumlari), key=lambda k: tr_anahtar(k["ad"]))
+        kurumlular = {k["kod"] for k in kurumlar}
+        sonuc = [
+            _grup(kurum["kod"], kurum["ad"], [k["kod"] for k in d.kisiler if k["kurum_kodu"] == kurum["kod"]])
+            for kurum in kurumlar
+        ]
+        # Kurumu olmayan ya da kurumu görülemeyen kişiler son gruptadır.
+        kurumsuzlar = [k["kod"] for k in d.kisiler if not k["kurum_kodu"] or k["kurum_kodu"] not in kurumlular]
+        if kurumsuzlar:
+            sonuc.append(_grup(KURUMSUZ, "Kurumu olmayanlar", kurumsuzlar))
+    elif liste == "kurum":
+        sehirler = sorted({k["sehir"] for k in d.kurumlar}, key=tr_anahtar)
+        sonuc = [_grup(sehir, sehir, [k["kod"] for k in d.kurumlar if k["sehir"] == sehir]) for sehir in sehirler]
+    else:
+        raise liste_gecersiz()
+    return {"gruplar": sonuc, "toplam": sum(g["sayi"] for g in sonuc)}
+
+
+def aday_hunisi(b: Baglam) -> dict:
+    """Aday hunisi. Bir adıma ulaşan aday, o adımda ya da sonraki adımda olan adaydır."""
+    adaylar = Depo(b).adaylar
+    kayip = len([a for a in adaylar if a["durum"] == "kayip"])
+    adimlar = []
+    onceki = None
+    for sira, kod in enumerate(ADAY_HUNI_ADIMLARI):
+        ulasan = len([a for a in adaylar if a["durum"] != "kayip" and ADAY_HUNI_ADIMLARI.index(a["durum"]) >= sira])
+        # Kayıp adayın hangi adımda kaybedildiği bilinmez. Bu yüzden yalnız ilk adımda sayılır.
+        if sira == 0:
+            ulasan += kayip
+        adimlar.append(
+            {
+                "kod": kod,
+                "ad": ADAY_DURUM_ADLARI[kod],
+                "ulasan_sayisi": ulasan,
+                "gecis_orani": None if onceki is None else oran(ulasan, onceki),
+            }
+        )
+        onceki = ulasan
+    return {
+        "adimlar": adimlar,
+        "kayip_sayisi": kayip,
+        "donusum_orani": oran(len([a for a in adaylar if a["durum"] == "donustu"]), len(adaylar)),
+    }
+
+
+def _sayim(kayitlar: list[dict], basliklar: tuple[str, str], satirlar: list[dict], sutunlar: list[dict], alanlar) -> dict:
+    """İki boyutlu sayım tablosu kurar. Satırı ve sütunu kaydın iki alanı belirler."""
+    satir_alani, sutun_alani = alanlar
+
+    def say(satir: str | None, sutun: str | None) -> int:
+        return len(
+            [
+                k
+                for k in kayitlar
+                if (satir is None or k[satir_alani] == satir) and (sutun is None or k[sutun_alani] == sutun)
+            ]
+        )
+
+    return {
+        "satir_basligi": basliklar[0],
+        "sutun_basligi": basliklar[1],
+        "sutunlar": [dict(s) for s in sutunlar],
+        "satirlar": [
+            {
+                "kod": satir["kod"],
+                "ad": satir["ad"],
+                "hucreler": [{"sutun": sutun["kod"], "sayi": say(satir["kod"], sutun["kod"])} for sutun in sutunlar],
+                "toplam": say(satir["kod"], None),
+            }
+            for satir in satirlar
+        ],
+        "sutun_toplamlari": [{"sutun": sutun["kod"], "sayi": say(None, sutun["kod"])} for sutun in sutunlar],
+        "toplam": len(kayitlar),
+    }
+
+
+def sayim(b: Baglam, liste: str | None) -> dict:
+    """Adayları kaynak ve duruma, kurumları sektör ve şehre göre sayar."""
+    d = Depo(b)
+    if liste == "aday":
+        return _sayim(
+            d.adaylar,
+            ("Kaynak", "Durum"),
+            [{"kod": kod, "ad": ad} for kod, ad in KAYNAK_ADLARI.items()],
+            [{"kod": kod, "ad": ad} for kod, ad in ADAY_DURUM_ADLARI.items()],
+            ("kaynak", "durum"),
+        )
+    if liste == "kurum":
+
+        def benzersiz(alan: str) -> list[dict]:
+            return [{"kod": ad, "ad": ad} for ad in sorted({k[alan] for k in d.kurumlar}, key=tr_anahtar)]
+
+        return _sayim(d.kurumlar, ("Sektör", "Şehir"), benzersiz("sektor"), benzersiz("sehir"), ("sektor", "sehir"))
+    raise liste_gecersiz()

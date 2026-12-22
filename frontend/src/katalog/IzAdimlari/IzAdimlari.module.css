@@ -1,0 +1,133 @@
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.baslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/* antd Timeline ol olarak çizilir. Tarayıcı numarası gizlenir. Numara dairenin içinde görünür metindir. */
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.liste .adim {
+  min-width: 0;
+  padding-bottom: var(--sp-bosluk-b4);
+}
+
+.liste .adim:last-child {
+  padding-bottom: 0;
+}
+
+/* Adım numarası dairesi. Kenar çizgisi yoktur. Ayrım yüzey tonuyla kurulur. */
+.liste .adim .numara {
+  border-color: transparent;
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+}
+
+.liste .adim .numara::after {
+  display: none;
+}
+
+.numaraMetni {
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Son adım sonucu verir. Koyu daire ve vurgulu kartla öne çıkar. */
+.liste .sonuc .numara {
+  background: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+/*
+ * Sonuç kartı marka vurgusunun dolgusunu kullanır. Kenarlık ve renkli kenar çizgisi yoktur.
+ * Kartın içindeki bütün metin vurgu üstü metin rengindedir. Kontrast tokenla korunur.
+ */
+.sonucKarti {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Kartın içindeki parçada sonuç adımı kartsız durur. Kutu içinde kutu olmaz. */
+.bolum[data-yuzey='yok'] .sonucKarti {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--sp-renk-metin);
+  box-shadow: none;
+}
+
+.bolum[data-yuzey='yok'] .sonucEtiketi {
+  color: var(--sp-renk-baslik);
+}
+
+.sonucEtiketi {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-vurgu-ustu-metin);
+}
+
+.liste .icerik {
+  min-width: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.cumle {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+/* Tutar ve oran kelimenin ortasından bölünmez. */
+.tutar {
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baslik);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sonuc .cumle {
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-vurgu-ustu-metin);
+}
+
+.sonuc .tutar,
+.sonuc .meta {
+  color: var(--sp-renk-vurgu-ustu-metin);
+}
+
+.meta {
+  margin: var(--sp-bosluk-b1) 0 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}

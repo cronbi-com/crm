@@ -1,0 +1,119 @@
+{
+  "rotalar": {
+    "odemeler": {
+      "baslik": "Ödemelerim",
+      "soru": "Hangi ödeme yapıldı? Hangisi bekliyor?"
+    }
+  },
+  "cevap": {
+    "siradaki": "Sıradaki ödemeniz {{tarih}} yapılacak.",
+    "bekleyenYok": "Bekleyen ödemeniz yok.",
+    "bekleyenYokAciklama": "Yeni ödeme açılınca burada görünür.",
+    "personel": "Projede {{sayi}} ödeme bekliyor.",
+    "personelAciklama": "Ödeme günü yakın olan önce yazılır."
+  },
+  "personel": {
+    "bilgi": "Bu sayfada bütün ortakların ödemeleri var.",
+    "yonetim": "Ödemeleri ödeme yönetimi sayfasında onaylayabilirsiniz.",
+    "baglanti": "Ödeme yönetimine gidin"
+  },
+  "belge": {
+    "baslik": "Faturanız bekleniyor",
+    "metin": "{{ay}} ödemesi için faturanızı yükleyin.",
+    "sonuc": "Fatura gelmezse ödeme gecikebilir.",
+    "baglanti": "Belgelerime gidin"
+  },
+  "stopajBilgi": "Stopaj, ödemeden kesilip devlete ödenen vergidir.",
+  "bekleyen": {
+    "baslik": "Bekleyen ödemeler",
+    "blokBaslik": "{{ay}} hakedişi",
+    "blokBaslikOrtak": "{{ad}}, {{ay}} hakedişi",
+    "tarihYapilacak": "Ödeme {{tarih}} yapılacak.",
+    "tarihYapildi": "Ödeme {{tarih}} yapıldı."
+  },
+  "satir": {
+    "kdvHaric": "KDV hariç hakedişiniz {{tutar}}.",
+    "kdv": "{{oran}} KDV olarak {{tutar}} eklenir.",
+    "kdvOransiz": "KDV olarak {{tutar}} eklenir.",
+    "kdvYok": "Bu ödemede KDV yok.",
+    "stopaj": "{{oran}} stopaj olarak {{tutar}} kesilir.",
+    "stopajOransiz": "Stopaj olarak {{tutar}} kesilir.",
+    "stopajYok": "Bu ödemeden stopaj kesilmez.",
+    "stopajBelirsiz": "Stopaj oranını muhasebe ekibi belirleyecek.",
+    "odenecek": "Hesabınıza {{tutar}} yatacak.",
+    "odenecekBelirsiz": "Muhasebe ekibi stopajı belirleyince yatacak tutar yazılır.",
+    "bordro": "Priminiz maaşınızla birlikte bordroya eklenir.",
+    "ucretsiz": "Ödülünüz ücretsiz kullanım olarak verilir.",
+    "tutar": "Bu ödemenin tutarı {{tutar}}."
+  },
+  "satirPersonel": {
+    "kdvHaric": "KDV hariç hakediş {{tutar}}.",
+    "odenecek": "Ortağın hesabına {{tutar}} yatacak.",
+    "bordro": "Prim maaşla birlikte bordroya eklenir.",
+    "ucretsiz": "Ödül ücretsiz kullanım olarak verilir."
+  },
+  "yapilan": {
+    "baslik": "Yapılan ödemeler",
+    "bos": "Henüz yapılmış ödeme yok.",
+    "sayac": "{{toplam}} ödemenin {{gorunen}} tanesi görünüyor.",
+    "dahaFazla": "Daha fazla gösterin"
+  },
+  "sutun": {
+    "ay": "Ay",
+    "ortak": "Ortak",
+    "odemeGunu": "Ödeme günü",
+    "kdvHaric": "KDV hariç",
+    "kdv": "KDV",
+    "stopaj": "Stopaj",
+    "odenecek": "Hesabınıza yatan",
+    "odenecekPersonel": "Hesaba yatan",
+    "durum": "Durum"
+  },
+  "hucre": {
+    "yok": "Yok",
+    "belliDegil": "Belli değil",
+    "bordro": "Bordroyla",
+    "ucretsiz": "Ücretsiz kullanım"
+  },
+  "bos": {
+    "baslik": "Henüz ödeme kaydınız yok.",
+    "aciklama": "İlk hakedişiniz hesaplanınca ödemeniz burada görünür."
+  },
+  "yukleniyor": "Ödemeler yükleniyor",
+  "hata": {
+    "baslik": "Ödemeler açılamadı."
+  },
+  "telefon": {
+    "ozet": {
+      "baslik": "{{yil}} yılında ödenen",
+      "sayi": "{{yil}} yılında size {{sayi}} ödeme yapıldı.",
+      "sayiPersonel": "{{yil}} yılında ortaklara {{sayi}} ödeme yapıldı.",
+      "kapsam": "Bu toplam hakediş tutarıdır. KDV ve stopaj bu toplama dahil değildir."
+    },
+    "bekleyen": {
+      "dokum": "Ödeme dökümünü görün"
+    },
+    "gecmis": {
+      "aySayisi": "Bu ay {{sayi}} ödeme yapıldı.",
+      "yatti": "Hesabınıza {{tutar}} yattı.",
+      "yattiPersonel": "Ortağın hesabına {{tutar}} yattı.",
+      "bordro": "Priminiz {{tutar}} olarak maaşınızla ödendi.",
+      "bordroPersonel": "Prim {{tutar}} olarak maaşla ödendi.",
+      "ucretsiz": "Ödülünüz {{tutar}} değerinde ücretsiz kullanım olarak verildi.",
+      "ucretsizPersonel": "Ödül {{tutar}} değerinde ücretsiz kullanım olarak verildi.",
+      "tutar": "Bu ödemenin tutarı {{tutar}}.",
+      "belirsiz": "Muhasebe ekibi yatan tutarı henüz yazmadı.",
+      "belgeGerekmiyor": "Bu ödeme için belge gerekmez.",
+      "belgeGeldiPersonel": "Ortağın belgesi geldi.",
+      "belgeBekleniyorPersonel": "Ortağın belgesi bekleniyor.",
+      "belgeGorun": "Belgenizi görün",
+      "belgeYukleyin": "Belgenizi yükleyin"
+    }
+  },
+  "masaustu": {
+    "yanSutun": "Bekleyen ödemeler ve bilgiler"
+  },
+  "ai": {
+    "yilKonusu": "{{yil}} yılında yapılan ödemeler"
+  }
+}

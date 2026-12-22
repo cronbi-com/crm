@@ -1,0 +1,69 @@
+/*
+ * antd Tag üzerine kurulur. Durum renkleri 7:1 kontrastlı token çiftleridir.
+ * Kenar çizgisi yoktur. Hap biçimi tam yarıçap tokenıdır.
+ * :global(.ant-tag) seçicisi antd varsayılanlarının önüne geçer.
+ */
+.etiket:global(.ant-tag) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  max-width: 100%;
+  margin: 0;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b3) var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  white-space: normal;
+  overflow-wrap: break-word;
+  vertical-align: middle;
+  background: var(--etiket-zemin);
+  color: var(--etiket-metin);
+  transition-property: background-color, color;
+  transition-duration: var(--sp-sure-kisa-acilis);
+  transition-timing-function: var(--sp-egri);
+}
+
+/* İkon yazı boyutunu izler. Kendi ikon tokenının rengini alır. */
+.ikon:global(.anticon) {
+  flex: none;
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  color: var(--etiket-ikon);
+}
+
+.icerik {
+  min-width: 0;
+}
+
+.etiket[data-ton='uyari'] {
+  --etiket-zemin: var(--sp-durum-uyari-zemin);
+  --etiket-metin: var(--sp-durum-uyari-metin);
+  --etiket-ikon: var(--sp-durum-uyari-ikon);
+}
+
+.etiket[data-ton='bilgi'] {
+  --etiket-zemin: var(--sp-durum-bilgi-zemin);
+  --etiket-metin: var(--sp-durum-bilgi-metin);
+  --etiket-ikon: var(--sp-durum-bilgi-ikon);
+}
+
+.etiket[data-ton='basari'] {
+  --etiket-zemin: var(--sp-durum-basari-zemin);
+  --etiket-metin: var(--sp-durum-basari-metin);
+  --etiket-ikon: var(--sp-durum-basari-ikon);
+}
+
+.etiket[data-ton='hata'] {
+  --etiket-zemin: var(--sp-durum-hata-zemin);
+  --etiket-metin: var(--sp-durum-hata-metin);
+  --etiket-ikon: var(--sp-durum-hata-ikon);
+}
+
+.etiket[data-ton='notr'] {
+  --etiket-zemin: var(--sp-renk-yuzey-ikincil);
+  --etiket-metin: var(--sp-renk-metin);
+  --etiket-ikon: var(--sp-renk-metin-ikincil);
+}

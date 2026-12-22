@@ -1,0 +1,1026 @@
+{
+ "proje": {
+  "istoc": {
+   "musteri": 350,
+   "odeme": 2633,
+   "iade": 7,
+   "ciro": 64065407.07,
+   "gecersiz_tanistirma": 14,
+   "rol": {
+    "Çözüm ortağı": 5637006.67,
+    "Kadrolu uzman": {
+     "maas": 10220000,
+     "prim": 3100744.28,
+     "kota_tamam_ay": 108,
+     "ay": 192
+    },
+    "Mevcut müşteri": {
+     "nakit": 0,
+     "kazanilan_tavsiye": 16,
+     "ucretsiz_ay": 32,
+     "ucretsiz_kullanim_degeri": 706198.08,
+     "durumlar": {
+      "kazandi": 16,
+      "kosul_yok": 2,
+      "sinir_doldu": 3,
+      "bekliyor": 1
+     }
+    },
+    "Marka elçisi": 1517331.32
+   },
+   "nakit_hakedis": 7154337.99
+  },
+  "segika": {
+   "musteri": 502,
+   "odeme": 3972,
+   "iade": 13,
+   "ciro": 107330880.0,
+   "gecersiz_tanistirma": 25,
+   "rol": {
+    "Çözüm ortağı": 9568183.0,
+    "Kadrolu uzman": {
+     "maas": 10620000,
+     "prim": 7190461.5,
+     "kota_tamam_ay": 131,
+     "ay": 192
+    },
+    "Mevcut müşteri": {
+     "nakit": 0,
+     "kazanilan_tavsiye": 14,
+     "ucretsiz_ay": 28,
+     "ucretsiz_kullanim_degeri": 473740.0,
+     "durumlar": {
+      "kazandi": 14,
+      "kosul_yok": 2,
+      "sinir_doldu": 1,
+      "bekliyor": 4
+     }
+    },
+    "Marka elçisi": 1526564.0
+   },
+   "nakit_hakedis": 11094747.0
+  }
+ },
+ "ortak": {
+  "istoc-cozum-01": {
+   "ad": "Zeynep Doğan",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2024-05",
+   "performans": "pasif",
+   "nakit_hakedis": 72826.67,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-02": {
+   "ad": "Sinan Koç",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2024-07",
+   "performans": "orta",
+   "nakit_hakedis": 719880.72,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-03": {
+   "ad": "Sibel Şahin",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2024-09",
+   "performans": "orta",
+   "nakit_hakedis": 1038111.38,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-04": {
+   "ad": "Özge Kaya",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2024-12",
+   "performans": "orta",
+   "nakit_hakedis": 566062.02,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-05": {
+   "ad": "Seda Özdemir",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2025-03",
+   "performans": "iyi",
+   "nakit_hakedis": 1354135.3,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-06": {
+   "ad": "Büşra Erdoğan",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2025-06",
+   "performans": "zayif",
+   "nakit_hakedis": 252686.42,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-07": {
+   "ad": "Volkan Yıldız",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2025-08",
+   "performans": "zayif",
+   "nakit_hakedis": 252686.5,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-08": {
+   "ad": "Tolgahan Doğan",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2025-11",
+   "performans": "yildiz",
+   "nakit_hakedis": 941450.65,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-09": {
+   "ad": "Burak Aslan",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2026-02",
+   "performans": "iyi",
+   "nakit_hakedis": 162204.91,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-10": {
+   "ad": "Murat Çetin",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2026-05",
+   "performans": "yildiz",
+   "nakit_hakedis": 177653.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-11": {
+   "ad": "Mehmet Yıldız",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2026-07",
+   "performans": "iyi",
+   "nakit_hakedis": 95998.8,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-cozum-12": {
+   "ad": "İrem Aydın",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2026-11",
+   "performans": "orta",
+   "nakit_hakedis": 3310.3,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-01": {
+   "ad": "Özge Aydın",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2024-05",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 641263.17,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-02": {
+   "ad": "Ebru Aslan",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2024-08",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 1029083.82,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-03": {
+   "ad": "Ayşe Ünal",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2024-10",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 199830.65,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-04": {
+   "ad": "Mehmet Çelik",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-01",
+   "performans": "pasif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 36438.49,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-05": {
+   "ad": "Mustafa Kaya",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-04",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 412801.92,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-06": {
+   "ad": "Uğur Aksoy",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-07",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 367544.32,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-07": {
+   "ad": "Taner Çelik",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-09",
+   "performans": "yildiz",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 358957.65,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-08": {
+   "ad": "Fatma Ünal",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-12",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 2688.48,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-09": {
+   "ad": "Derya Yıldız",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2026-03",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 47481.23,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-10": {
+   "ad": "Seda Tekin",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2026-06",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 4654.55,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-11": {
+   "ad": "Uğur Kurt",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2026-08",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 0.0,
+   "ucretsiz_ay": null
+  },
+  "istoc-kadrolu-12": {
+   "ad": "Taner Aksoy",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2026-11",
+   "performans": "yildiz",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 0.0,
+   "ucretsiz_ay": null
+  },
+  "istoc-musteri-01": {
+   "ad": "Barış Kılıç",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2024-05",
+   "performans": "yildiz",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 8
+  },
+  "istoc-musteri-02": {
+   "ad": "Volkan Kaya",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2024-09",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "istoc-musteri-03": {
+   "ad": "Murat Yıldız",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2024-11",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 12
+  },
+  "istoc-musteri-04": {
+   "ad": "Tuğba Keskin",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2025-02",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 6
+  },
+  "istoc-musteri-05": {
+   "ad": "Mehmet Bulut",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2025-05",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 2
+  },
+  "istoc-musteri-06": {
+   "ad": "Uğur Erdoğan",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2025-08",
+   "performans": "pasif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "istoc-musteri-07": {
+   "ad": "Taner Arslan",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2025-10",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 2
+  },
+  "istoc-musteri-08": {
+   "ad": "Can Yıldız",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-01",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 2
+  },
+  "istoc-musteri-09": {
+   "ad": "Özge Koç",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-04",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "istoc-musteri-10": {
+   "ad": "Zeynep Yıldız",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-07",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "istoc-musteri-11": {
+   "ad": "Aslı Aksoy",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-09",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "istoc-musteri-12": {
+   "ad": "Gamze Polat",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-11",
+   "performans": "yildiz",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "istoc-elci-01": {
+   "ad": "Oğuz Aydın",
+   "rol": "Marka elçisi",
+   "baslangic": "2024-05",
+   "performans": "yildiz",
+   "nakit_hakedis": 979296.9,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-02": {
+   "ad": "Deniz Özdemir",
+   "rol": "Marka elçisi",
+   "baslangic": "2024-10",
+   "performans": "orta",
+   "nakit_hakedis": 73930.12,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-03": {
+   "ad": "Serkan Koç",
+   "rol": "Marka elçisi",
+   "baslangic": "2024-12",
+   "performans": "orta",
+   "nakit_hakedis": 117405.39,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-04": {
+   "ad": "Onur Doğan",
+   "rol": "Marka elçisi",
+   "baslangic": "2025-03",
+   "performans": "iyi",
+   "nakit_hakedis": 246065.64,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-05": {
+   "ad": "Levent Koç",
+   "rol": "Marka elçisi",
+   "baslangic": "2025-06",
+   "performans": "orta",
+   "nakit_hakedis": 91364.41,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-06": {
+   "ad": "Nazlı Aslan",
+   "rol": "Marka elçisi",
+   "baslangic": "2025-09",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-07": {
+   "ad": "Emre Çetin",
+   "rol": "Marka elçisi",
+   "baslangic": "2025-11",
+   "performans": "iyi",
+   "nakit_hakedis": 6179.24,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-08": {
+   "ad": "Levent Polat",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-02",
+   "performans": "orta",
+   "nakit_hakedis": 3089.62,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-09": {
+   "ad": "Melis Aydın",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-05",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-10": {
+   "ad": "Mustafa Doğan",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-08",
+   "performans": "pasif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-11": {
+   "ad": "Merve Yılmaz",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-10",
+   "performans": "yildiz",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "istoc-elci-12": {
+   "ad": "Ebru Kılıç",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-11",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-01": {
+   "ad": "Esra Çetin",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2024-05",
+   "performans": "zayif",
+   "nakit_hakedis": 713992.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-02": {
+   "ad": "Melis Polat",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2024-07",
+   "performans": "orta",
+   "nakit_hakedis": 1410359.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-03": {
+   "ad": "Burak Kurt",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2024-09",
+   "performans": "pasif",
+   "nakit_hakedis": 1248.0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-04": {
+   "ad": "Pınar Öztürk",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2024-12",
+   "performans": "zayif",
+   "nakit_hakedis": 161132.0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-05": {
+   "ad": "Kerem Çetin",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2025-03",
+   "performans": "iyi",
+   "nakit_hakedis": 3098575.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-06": {
+   "ad": "Sibel Güneş",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2025-06",
+   "performans": "iyi",
+   "nakit_hakedis": 2038142.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-07": {
+   "ad": "İrem Öztürk",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2025-08",
+   "performans": "orta",
+   "nakit_hakedis": 467581.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-08": {
+   "ad": "Özge Özdemir",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2025-11",
+   "performans": "yildiz",
+   "nakit_hakedis": 1385245.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-09": {
+   "ad": "Selin Doğan",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2026-02",
+   "performans": "iyi",
+   "nakit_hakedis": 179928.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-10": {
+   "ad": "Tuğba Kılıç",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2026-05",
+   "performans": "orta",
+   "nakit_hakedis": 37032.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-11": {
+   "ad": "Derya Erdoğan",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2026-07",
+   "performans": "yildiz",
+   "nakit_hakedis": 74949.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-cozum-12": {
+   "ad": "Gamze Güneş",
+   "rol": "Çözüm ortağı",
+   "baslangic": "2026-11",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-01": {
+   "ad": "Esra Ünal",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2024-05",
+   "performans": "yildiz",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 1788099.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-02": {
+   "ad": "Selin Çetin",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2024-08",
+   "performans": "yildiz",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 2982840.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-03": {
+   "ad": "Pınar Aksoy",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2024-10",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 369940.5,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-04": {
+   "ad": "Okan Yılmaz",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-01",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 574014.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-05": {
+   "ad": "Sibel Ünal",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-04",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 530955.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-06": {
+   "ad": "Hakan Keskin",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-07",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 564765.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-07": {
+   "ad": "Hande Erdoğan",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-09",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 148635.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-08": {
+   "ad": "Ceren Tekin",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2025-12",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 60720.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-09": {
+   "ad": "Tolgahan Koç",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2026-03",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 16008.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-10": {
+   "ad": "Ebru Aksoy",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2026-06",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 154485.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-11": {
+   "ad": "Ayşe Arslan",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2026-08",
+   "performans": "pasif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 0.0,
+   "ucretsiz_ay": null
+  },
+  "segika-kadrolu-12": {
+   "ad": "Aslı Keskin",
+   "rol": "Kadrolu uzman",
+   "baslangic": "2026-11",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": 0.0,
+   "ucretsiz_ay": null
+  },
+  "segika-musteri-01": {
+   "ad": "Barış Ünal",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2024-05",
+   "performans": "yildiz",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 12
+  },
+  "segika-musteri-02": {
+   "ad": "Erkan Demir",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2024-09",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 6
+  },
+  "segika-musteri-03": {
+   "ad": "Can Doğan",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2024-11",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 4
+  },
+  "segika-musteri-04": {
+   "ad": "Taner Şahin",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2025-02",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "segika-musteri-05": {
+   "ad": "Cem Keskin",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2025-05",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 2
+  },
+  "segika-musteri-06": {
+   "ad": "Tuğba Çetin",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2025-08",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 4
+  },
+  "segika-musteri-07": {
+   "ad": "Hakan Özdemir",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2025-10",
+   "performans": "pasif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "segika-musteri-08": {
+   "ad": "Ayşe Yılmaz",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-01",
+   "performans": "yildiz",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "segika-musteri-09": {
+   "ad": "Ahmet Koç",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-04",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "segika-musteri-10": {
+   "ad": "Ahmet Bulut",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-07",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "segika-musteri-11": {
+   "ad": "Okan Kılıç",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-09",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "segika-musteri-12": {
+   "ad": "Sinan Erdoğan",
+   "rol": "Mevcut müşteri",
+   "baslangic": "2026-11",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": null,
+   "prim": null,
+   "ucretsiz_ay": 0
+  },
+  "segika-elci-01": {
+   "ad": "Serkan Arslan",
+   "rol": "Marka elçisi",
+   "baslangic": "2024-05",
+   "performans": "orta",
+   "nakit_hakedis": 139400.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-02": {
+   "ad": "Hande Yılmaz",
+   "rol": "Marka elçisi",
+   "baslangic": "2024-10",
+   "performans": "zayif",
+   "nakit_hakedis": 31814.4,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-03": {
+   "ad": "Volkan Kurt",
+   "rol": "Marka elçisi",
+   "baslangic": "2024-12",
+   "performans": "orta",
+   "nakit_hakedis": 52267.6,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-04": {
+   "ad": "Murat Ünal",
+   "rol": "Marka elçisi",
+   "baslangic": "2025-03",
+   "performans": "yildiz",
+   "nakit_hakedis": 501036.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-05": {
+   "ad": "Mehmet Aksoy",
+   "rol": "Marka elçisi",
+   "baslangic": "2025-06",
+   "performans": "yildiz",
+   "nakit_hakedis": 713464.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-06": {
+   "ad": "Büşra Aydın",
+   "rol": "Marka elçisi",
+   "baslangic": "2025-09",
+   "performans": "orta",
+   "nakit_hakedis": 20760.0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-07": {
+   "ad": "Mustafa Güneş",
+   "rol": "Marka elçisi",
+   "baslangic": "2025-11",
+   "performans": "iyi",
+   "nakit_hakedis": 65330.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-08": {
+   "ad": "Volkan Demir",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-02",
+   "performans": "zayif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-09": {
+   "ad": "Tuğba Ünal",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-05",
+   "performans": "iyi",
+   "nakit_hakedis": 2492.0,
+   "k1_ilk12": true,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-10": {
+   "ad": "Ayşe Kurt",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-08",
+   "performans": "orta",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-11": {
+   "ad": "Mehmet Doğan",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-10",
+   "performans": "iyi",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  },
+  "segika-elci-12": {
+   "ad": "Erkan Öztürk",
+   "rol": "Marka elçisi",
+   "baslangic": "2026-11",
+   "performans": "pasif",
+   "nakit_hakedis": 0,
+   "k1_ilk12": false,
+   "prim": null,
+   "ucretsiz_ay": null
+  }
+ }
+}

@@ -1,0 +1,123 @@
+import type { Rol } from '@/baglanti/oturum';
+import { ADRESLER, type AdresTanimi } from '@/uygulama/adresler';
+
+/**
+ * Rolüne göre gezinme verisi: hangi rol hangi ekranı menüde görür?
+ *
+ * Bu bir kolaylıktır, güvenlik önlemi değildir. Yetkiyi sunucu denetler.
+ * Adres her rolde açılır. Sunucu yetkisiz isteğe 403 döner.
+ * Kabuk menüsü bu listeyi kullanarak yalnız rolün işine yarayan ekranları gösterir.
+ *
+ * Açık ekranlar (giriş ve hata ekranları) her rolde görünür.
+ * Kimlikler `src/uygulama/adresler.ts` tablosundaki kimliklerdir.
+ */
+
+const HAKEDIS = ['hakedis-aylar', 'hakedis-ay', 'hakedis-satir'] as const;
+const AG = ['ag', 'ag-ortak'] as const;
+const GENEL = ['yardim', 'asistan'] as const;
+/** Satış takibi (CRM). Ortak kendi kayıtlarını, yönetim ekibi projenin kayıtlarını görür. */
+const CRM = [
+  'crm-adaylar',
+  'crm-aday-yeni',
+  'crm-aday-ice-aktar',
+  'crm-aday',
+  'crm-firsatlar',
+  'crm-firsat-yeni',
+  'crm-firsat',
+  'crm-kisiler',
+  'crm-kisi',
+  'crm-kurumlar',
+  'crm-kurum',
+  'crm-mukerrerler',
+  'crm-teklif-yeni',
+  'crm-teklif',
+  'crm-raporlar',
+  'crm-ara',
+  'crm-eposta-aday',
+  'crm-eposta-firsat',
+  'crm-eposta-teklif',
+  'crm-gorevler',
+  'crm-bildirimler',
+  'crm-destek',
+  'crm-destek-yeni',
+  'crm-destek-rapor',
+  'crm-destek-talep',
+] as const;
+
+/** Ortağın kendi işleri: kazancı, müşterileri, bağlantıları, ödemeleri, belgeleri ve profili. */
+const ORTAK_EKRANLARI = [
+  'bugun',
+  ...HAKEDIS,
+  'musteriler',
+  'baglantilar',
+  'odemeler',
+  'belgeler',
+  'profil',
+  ...CRM,
+  ...GENEL,
+] as const;
+
+/** Yönetim ekibinin ortak ekranları. Ekip bütün ortakların verisini görür. */
+const PERSONEL_EKRANLARI = ['bugun', ...HAKEDIS, ...AG, 'musteriler', ...CRM, ...GENEL] as const;
+
+/**
+ * Eski "Özet" adresi. Özet artık "Bugün" ekranındadır.
+ * Adres yalnız paylaşılmış bağlantılar için durur ve "Bugün" ekranına yönlenir. Menüde yoktur.
+ */
+const ESKI_OZET = 'yonetim-ozet';
+
+const YONETIM_ORTAKLAR = ['yonetim-ortaklar', 'yonetim-ortak'] as const;
+
+export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
+  sahip: [
+    ...PERSONEL_EKRANLARI,
+    // CRM ayar ekranlarını yalnız işletme sahibi görür.
+    'crm-eposta-ayarlari',
+    'crm-ozel-alanlar',
+    'crm-kullanicilar',
+    'crm-denetim-kaydi',
+    'crm-abonelik',
+    'crm-destek-hazir-yanitlar',
+    ...ADRESLER.filter((a) => a.bolum === 'yonetim' && a.kimlik !== ESKI_OZET).map((a) => a.kimlik),
+  ],
+  /** Muhasebe: ödeme, vergi, ay kapanışı ve karlılık. Kural tasarımı Sahip'tedir. */
+  muhasebe: [
+    ...PERSONEL_EKRANLARI,
+    // Muhasebe ödeme bildirimini onaylar ya da reddeder.
+    'crm-abonelik',
+    'yonetim-kararlar',
+    'yonetim-ay-kapanisi',
+    'yonetim-odemeler',
+    'yonetim-vergi',
+    ...YONETIM_ORTAKLAR,
+    'yonetim-karlilik',
+  ],
+  /** Operasyon: ortaklar, ortak türleri ve kural denemeleri. Para işleri muhasebededir. */
+  operasyon: [
+    ...PERSONEL_EKRANLARI,
+    // Hazır yanıtları işletme sahibi ve operasyon yönetir.
+    'crm-destek-hazir-yanitlar',
+    'yonetim-kararlar',
+    ...YONETIM_ORTAKLAR,
+    'yonetim-turler',
+    'yonetim-tur',
+    'yonetim-kural-surumu',
+    'yonetim-senaryolar',
+    'yonetim-senaryo',
+  ],
+  /** Ağ lideri ortaktır. Ayrıca altındaki ortakları görür. */
+  'ag-lideri': [...ORTAK_EKRANLARI, ...AG],
+  /** Ortağın altında ortak yoktur. Bu yüzden "Ağım" ekranı görünmez. */
+  ortak: ORTAK_EKRANLARI,
+};
+
+export function adresGorunurMu(rol: Rol, kimlik: string): boolean {
+  const adres = ADRESLER.find((a) => a.kimlik === kimlik);
+  if (adres?.acik) return true;
+  return ROL_ADRESLERI[rol].includes(kimlik);
+}
+
+/** Rolün menüde gördüğü adresler. Sıra adres tablosunun sırasıdır. */
+export function gorunurAdresler(rol: Rol): AdresTanimi[] {
+  return ADRESLER.filter((a) => !a.acik && adresGorunurMu(rol, a.kimlik));
+}

@@ -1,0 +1,14 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+/* Telefonda alanlar alt alta durur. Yer varsa yan yana dizilir. */
+.alanlar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}

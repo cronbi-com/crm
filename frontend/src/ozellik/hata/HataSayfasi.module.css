@@ -1,0 +1,40 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.ikon {
+  display: inline-flex;
+  font-size: var(--sp-yazi-cevap);
+  line-height: 1;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.ikon[data-tur='yetki-yok'],
+.ikon[data-tur='cevrimdisi'] {
+  color: var(--sp-durum-uyari-ikon);
+}
+
+.ikon[data-tur='sorun'] {
+  color: var(--sp-durum-hata-ikon);
+}
+
+.metin {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.eylem {
+  margin-block-start: var(--sp-bosluk-b3);
+}
+
+@media (min-width: 40rem) {
+  .eylem {
+    max-inline-size: calc(var(--sp-dokunma-alani) * 6);
+  }
+}

@@ -1,0 +1,532 @@
+/*
+ * Ay kapanışı ekranının masaüstü görünümü.
+ * Solda kapanış sütunu, sağda takvim paneli durur.
+ * Her küme kendi beyaz yüzeyinde durur. Kümeler arasında boşluk vardır.
+ * Kenar çizgisi yoktur. Ayrım yüzey, gölge ve boşlukla kurulur.
+ */
+.kok {
+  container: sayfa / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+/* İki sütun: solda kapanış, sağda takvim. Takvim kalan alanın hepsini alır. */
+.duzen {
+  display: grid;
+  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+  gap: var(--sp-bolum-arasi);
+  align-items: start;
+  min-inline-size: 0;
+}
+
+/* Dar masaüstünde sol sütun daralır. Takvime daha çok yer kalır. */
+@container sayfa (inline-size < 880px) {
+  .duzen {
+    grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+  }
+}
+
+.solSutun,
+.sagSutun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.yuzey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  padding: var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.altBaslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.cumle {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.ikincil {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+.durumSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.liste > li {
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.eylem {
+  inline-size: 100%;
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  align-self: flex-start;
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baglanti);
+}
+
+/* Geçmiş zaman çizelgesi. antd Timeline yazısı gövde boyutunda kalır. */
+.gecmis :global(.ant-timeline-item-content),
+.gecmis :global(.ant-timeline-item-title) {
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+/* ---------------------------------------------------------------------------
+ * Takvim
+ * ------------------------------------------------------------------------- */
+
+.takvimUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-oge-arasi);
+}
+
+.takvimBasligi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  flex: 1 1 280px;
+  min-inline-size: 0;
+}
+
+.gezinti {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+}
+
+.ayAdi {
+  margin: 0;
+  min-inline-size: calc(var(--sp-dokunma-alani) * 3);
+  text-align: center;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+/* Olay kümesinin rengi. Renk tek başına anlam taşımaz. Yanında her zaman ad yazar. */
+[data-kume='odeme'] {
+  --kume-ikon: var(--sp-durum-basari-ikon);
+  --kume-zemin: var(--sp-durum-basari-zemin);
+  --kume-metin: var(--sp-durum-basari-metin);
+}
+
+[data-kume='kapanis'] {
+  --kume-ikon: var(--sp-durum-bilgi-ikon);
+  --kume-zemin: var(--sp-durum-bilgi-zemin);
+  --kume-metin: var(--sp-durum-bilgi-metin);
+}
+
+[data-kume='baglanti'] {
+  --kume-ikon: var(--sp-durum-uyari-ikon);
+  --kume-zemin: var(--sp-durum-uyari-zemin);
+  --kume-metin: var(--sp-durum-uyari-metin);
+}
+
+.nokta {
+  display: inline-block;
+  inline-size: var(--sp-bosluk-b2);
+  block-size: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--kume-ikon);
+  flex: none;
+}
+
+.gunBasligi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.olaylar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.olay {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-bosluk-b3);
+  align-items: start;
+}
+
+.olay + .olay {
+  padding-block-start: var(--sp-bosluk-b5);
+  border-block-start: 1px solid var(--sp-renk-ayirici);
+}
+
+.olayIkonu:global(.ant-avatar) {
+  background: var(--kume-zemin);
+  color: var(--kume-metin);
+}
+
+.olayGovdesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.olayBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.kumeEtiketi:global(.ant-tag) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: 0 var(--sp-bosluk-b2);
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--kume-zemin);
+  color: var(--kume-metin);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.zamanEtiketi:global(.ant-tag) {
+  margin: 0;
+  padding: 0 var(--sp-bosluk-b2);
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.bugunEtiketi:global(.ant-tag) {
+  margin: 0;
+  padding: 0 var(--sp-bosluk-b2);
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+/* ---------------------------------------------------------------------------
+ * Masaüstü takvim ızgarası
+ * ------------------------------------------------------------------------- */
+
+.takvimPaneli {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.suzgecKabi {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  min-inline-size: 0;
+}
+
+.suzgecSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-oge-arasi);
+}
+
+/*
+ * Izgaranın yüzeyi. Dar yüzeyde hücre adları gizlenir, yalnız noktalar kalır.
+ * Adın yerini hücrenin altındaki gün ayrıntısı tutar.
+ */
+.izgaraYuzeyi {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.takvim:global(.ant-picker-calendar) {
+  background: transparent;
+  font-family: var(--sp-yazi-aile);
+}
+
+.takvim :global(.ant-picker-panel) {
+  border: 0;
+  background: transparent;
+}
+
+.takvim :global(.ant-picker-content) {
+  table-layout: fixed;
+}
+
+.takvim :global(.ant-picker-content th) {
+  padding-block-end: var(--sp-bosluk-b2);
+  text-align: start;
+  padding-inline-start: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Gün hücresi: kenar çizgisi yok. Ayrım yüzey tonu ve boşlukla kurulur. */
+.takvim :global(.ant-picker-cell .ant-picker-calendar-date) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: var(--sp-bosluk-b1);
+  padding: var(--sp-bosluk-b2);
+  border: 0;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-zemin);
+  text-align: start;
+  transition-property: background-color, color;
+  transition-duration: var(--sp-sure-kisa-acilis);
+  transition-timing-function: var(--sp-egri);
+}
+
+.takvim
+  :global(.ant-picker-cell-in-view:not(.ant-picker-cell-disabled):hover .ant-picker-calendar-date) {
+  background: var(--sp-renk-ayirici);
+}
+
+.takvim :global(.ant-picker-calendar-date-value) {
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  text-align: start;
+}
+
+.takvim :global(.ant-picker-calendar-date-content) {
+  block-size: calc(var(--sp-dokunma-alani) * 1.75);
+  overflow: hidden;
+  position: static;
+  inline-size: auto;
+}
+
+/* Başka ayın günleri soluk durur ve seçilemez. */
+.takvim :global(.ant-picker-cell:not(.ant-picker-cell-in-view) .ant-picker-calendar-date),
+.takvim :global(.ant-picker-cell-disabled .ant-picker-calendar-date) {
+  background: transparent;
+}
+
+.takvim :global(.ant-picker-cell:not(.ant-picker-cell-in-view) .ant-picker-calendar-date-value) {
+  font-weight: var(--sp-agirlik-normal);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.takvim :global(.ant-picker-cell-disabled::before) {
+  background: transparent;
+}
+
+/* Bugün kalın alt çizgili gün numarasıyla belirtilir. Çerçeve yoktur. */
+.takvim :global(.ant-picker-cell-today .ant-picker-calendar-date-value) {
+  text-decoration: underline;
+  text-underline-offset: var(--sp-bosluk-b1);
+}
+
+/* Seçili gün yalnız kişi bir gün seçtiyse dolgu alır. */
+.takvim
+  :global(
+    .ant-picker-cell.ant-picker-cell-in-view.ant-picker-cell-selected .ant-picker-calendar-date
+  ) {
+  background: var(--sp-renk-zemin);
+}
+
+.takvim
+  :global(
+    .ant-picker-cell.ant-picker-cell-in-view.ant-picker-cell-selected
+      .ant-picker-calendar-date-value
+  ) {
+  color: var(--sp-renk-baslik);
+}
+
+.izgaraYuzeyi[data-secim='var']
+  .takvim
+  :global(.ant-picker-cell-selected .ant-picker-calendar-date) {
+  background: var(--sp-renk-birincil);
+}
+
+.izgaraYuzeyi[data-secim='var']
+  .takvim
+  :global(
+    .ant-picker-cell.ant-picker-cell-in-view.ant-picker-cell-selected
+      .ant-picker-calendar-date-value
+  ),
+.izgaraYuzeyi[data-secim='var'] .takvim :global(.ant-picker-cell-selected) .hucreOlayi {
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+.hucreOlaylari {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hucreOlayi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--sp-bosluk-b1);
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-baslik);
+  color: var(--kume-metin);
+}
+
+.hucreAdi {
+  min-inline-size: 0;
+}
+
+@container (inline-size < 640px) {
+  .hucreAdi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hucreOlaylari {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* Gün ayrıntısı */
+.ayrintiUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-oge-arasi);
+}
+
+.gunGruplari {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gunGrubu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  scroll-margin-block-start: var(--sp-bolum-arasi);
+}
+
+.gunGrubu + .gunGrubu {
+  padding-block-start: var(--sp-bolum-arasi);
+  border-block-start: 1px solid var(--sp-renk-ayirici);
+}
+
+.olayUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+}

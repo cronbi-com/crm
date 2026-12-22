@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { ROLLER } from '@/baglanti/oturum';
+import { ADRESLER } from '@/uygulama/adresler';
+import { adresGorunurMu, gorunurAdresler, ROL_ADRESLERI } from './rolGezinmesi';
+
+const yonetimAdresleri = ADRESLER.filter((a) => a.bolum === 'yonetim').map((a) => a.kimlik);
+const acikAdresler = ADRESLER.filter((a) => a.acik).map((a) => a.kimlik);
+
+describe('rolGezinmesi', () => {
+  it('names only addresses from the route table', () => {
+    const bilinen = new Set(ADRESLER.map((a) => a.kimlik));
+    for (const rol of ROLLER) {
+      for (const kimlik of ROL_ADRESLERI[rol]) {
+        expect(bilinen.has(kimlik), `${rol}: ${kimlik}`).toBe(true);
+      }
+    }
+  });
+
+  it('gives every closed address to at least one role', () => {
+    const verilen = new Set(ROLLER.flatMap((rol) => [...ROL_ADRESLERI[rol]]));
+    for (const adres of ADRESLER.filter((a) => !a.acik)) {
+      expect(verilen.has(adres.kimlik), adres.kimlik).toBe(true);
+    }
+  });
+
+  it('shows open pages (login and error pages) to every role', () => {
+    for (const rol of ROLLER) {
+      for (const kimlik of acikAdresler) {
+        expect(adresGorunurMu(rol, kimlik)).toBe(true);
+      }
+    }
+  });
+
+  it('shows every management page to the owner', () => {
+    for (const kimlik of yonetimAdresleri) {
+      expect(adresGorunurMu('sahip', kimlik), kimlik).toBe(true);
+    }
+  });
+
+  it('never shows management pages to partners and network leaders', () => {
+    for (const rol of ['ortak', 'ag-lideri'] as const) {
+      for (const kimlik of yonetimAdresleri) {
+        expect(adresGorunurMu(rol, kimlik), `${rol}: ${kimlik}`).toBe(false);
+      }
+    }
+  });
+
+  it('shows the network only to the network leader among partners', () => {
+    expect(adresGorunurMu('ag-lideri', 'ag')).toBe(true);
+    expect(adresGorunurMu('ag-lideri', 'ag-ortak')).toBe(true);
+    expect(adresGorunurMu('ortak', 'ag')).toBe(false);
+  });
+
+  it('keeps the partner-only pages away from staff', () => {
+    for (const rol of ['sahip', 'muhasebe', 'operasyon'] as const) {
+      for (const kimlik of ['profil', 'baglantilar', 'belgeler', 'odemeler']) {
+        expect(adresGorunurMu(rol, kimlik), `${rol}: ${kimlik}`).toBe(false);
+      }
+    }
+  });
+
+  it('splits management work between accounting and operations', () => {
+    expect(adresGorunurMu('muhasebe', 'yonetim-vergi')).toBe(true);
+    expect(adresGorunurMu('muhasebe', 'yonetim-odemeler')).toBe(true);
+    expect(adresGorunurMu('muhasebe', 'yonetim-turler')).toBe(false);
+    expect(adresGorunurMu('operasyon', 'yonetim-turler')).toBe(true);
+    expect(adresGorunurMu('operasyon', 'yonetim-vergi')).toBe(false);
+  });
+
+  it('returns the visible routes in route-table order', () => {
+    const sira = ADRESLER.map((a) => a.kimlik);
+    const gorunen = gorunurAdresler('muhasebe').map((a) => a.kimlik);
+    expect(gorunen).toEqual([...gorunen].sort((a, b) => sira.indexOf(a) - sira.indexOf(b)));
+    expect(gorunen[0]).toBe('bugun');
+  });
+});

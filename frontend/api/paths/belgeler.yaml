@@ -1,0 +1,67 @@
+belgeler:
+  get:
+    operationId: belgeleriGetir
+    tags: [belgeler]
+    summary: Belgeleri getirir.
+    description: Ortağın kesmesi gereken belgeleri döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/BelgeListesi'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+  post:
+    operationId: belgeYukle
+    tags: [belgeler]
+    summary: Kesilen belgeyi yükler.
+    description: |
+      Ortak kestiği belgeyi yükler. Yalnız belgenin sahibi yükleyebilir.
+      Dosya en çok 5 MB olur. Dosya PDF, XML, JPG ya da PNG olur.
+      Sunucu belgeyi ödeme talebiyle eşleştirir. Yanıt belgenin yeni durumunu verir.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            description: Yüklenen belge.
+            required: [belge_no, dosya]
+            properties:
+              belge_no:
+                type: string
+                description: Yüklenen belgenin numarası.
+              dosya:
+                type: string
+                contentMediaType: application/octet-stream
+                description: Belgenin dosyası.
+    responses:
+      '200':
+        description: Belge yüklendi.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Belge'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'

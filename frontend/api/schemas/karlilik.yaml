@@ -1,0 +1,88 @@
+KarlilikSatiri:
+  type: object
+  description: Bir ortak türünün getirdiği ciro ve maliyeti.
+  required: [tur, tur_adi, musteri_sayisi, ciro, ortak_maliyeti, sirkete_kalan]
+  properties:
+    tur:
+      type: string
+      description: Ortak türünün kısa adı.
+    tur_adi:
+      type: string
+      description: Ortak türünün adı.
+    musteri_sayisi:
+      type: integer
+      minimum: 0
+      description: Bu türün getirdiği müşteri sayısı.
+    ciro:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    ortak_maliyeti:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    sirkete_kalan:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+Karlilik:
+  type: object
+  description: Kanal bazında karlılık.
+  required: [proje, proje_adi, donem_baslangic, donem_bitis, satirlar, toplam, ortaklar, aylar]
+  properties:
+    proje:
+      $ref: '../openapi.yaml#/components/schemas/Proje'
+    proje_adi:
+      type: string
+      description: Projenin adı, örneğin iStoc.
+    donem_baslangic:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    donem_bitis:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    satirlar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/KarlilikSatiri'
+    toplam:
+      $ref: '../openapi.yaml#/components/schemas/KarlilikSatiri'
+    ortaklar:
+      type: array
+      description: Her ortağın getirdiği ciro ve maliyeti. Şirkete çok kalan öncedir.
+      items:
+        type: object
+        description: Bir ortağın katkı payı.
+        required:
+          [ortak_kodu, ad, tur, tur_adi, musteri_sayisi, ciro, ortak_maliyeti, sirkete_kalan]
+        properties:
+          ortak_kodu:
+            type: string
+            description: Ortağın kodu.
+          ad:
+            type: string
+            description: Ortağın adı.
+          tur:
+            type: string
+            description: Ortak türünün kısa adı.
+          tur_adi:
+            type: string
+            description: Ortak türünün adı.
+          musteri_sayisi:
+            type: integer
+            minimum: 0
+            description: Ortağın getirdiği müşteri sayısı.
+          ciro:
+            $ref: '../openapi.yaml#/components/schemas/Tutar'
+          ortak_maliyeti:
+            $ref: '../openapi.yaml#/components/schemas/Tutar'
+          sirkete_kalan:
+            $ref: '../openapi.yaml#/components/schemas/Tutar'
+    aylar:
+      type: array
+      description: Projenin aylık ciro, maliyet ve şirkete kalan tutarı. Eski ay öncedir.
+      items:
+        type: object
+        description: Bir ayın karlılığı.
+        required: [ay, ciro, ortak_maliyeti, sirkete_kalan]
+        properties:
+          ay:
+            $ref: '../openapi.yaml#/components/schemas/AyKodu'
+          ciro:
+            $ref: '../openapi.yaml#/components/schemas/Tutar'
+          ortak_maliyeti:
+            $ref: '../openapi.yaml#/components/schemas/Tutar'
+          sirkete_kalan:
+            $ref: '../openapi.yaml#/components/schemas/Tutar'

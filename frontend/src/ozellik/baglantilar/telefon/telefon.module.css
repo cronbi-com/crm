@@ -1,0 +1,159 @@
+/*
+ * Bağlantılar ekranının telefon görünümü.
+ * Huni ve her bağlantı kendi beyaz yüzeyinde durur. Kenar çizgisi yoktur.
+ */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.cevap {
+  margin: 0;
+}
+
+.yuzey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.cumle {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.ikincil {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+/* Huni adımları. Sıra numarası ve renk işareti grafiğin dilimiyle eşleşir. */
+.adimlar {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Adım satırı: sıra numarası, adımın cümleleri ve sonda AI düğmesi. */
+.adim {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--sp-bosluk-b3);
+  align-items: start;
+  padding-block: var(--sp-bosluk-b4);
+}
+
+.adim + .adim {
+  border-block-start: 1px solid var(--sp-renk-ayirici);
+}
+
+.adim:first-child {
+  padding-block-start: 0;
+}
+
+.adim:last-child {
+  padding-block-end: 0;
+}
+
+.sira:global(.ant-avatar) {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.adimGovdesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.adimAdi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-baslik);
+}
+
+.isaret {
+  display: inline-block;
+  inline-size: var(--sp-bosluk-b3);
+  block-size: var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-kucuk);
+  flex: none;
+}
+
+.isaret[data-renk='0'] {
+  background: var(--sp-renk-birincil);
+}
+
+.isaret[data-renk='1'] {
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.isaret[data-renk='2'] {
+  background: var(--sp-durum-bilgi-ikon);
+}
+
+.isaret[data-renk='3'] {
+  background: var(--sp-durum-basari-ikon);
+}
+
+.kayip {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+/* Bağlantı listesi: her bağlantı kendi yüzeyinde durur. */
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cerez p {
+  margin: 0;
+}

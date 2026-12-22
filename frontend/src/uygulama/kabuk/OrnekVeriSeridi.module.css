@@ -1,0 +1,57 @@
+/*
+ * Örnek veri şeridi. Sayfanın en üstünde ince bir bilgi bandıdır.
+ * Bant tam genişliktedir ve köşesi düzdür. Alt çizgi bandı içerikten ayırır.
+ */
+.kok {
+  padding-block: max(var(--sp-bosluk-b2), env(safe-area-inset-top)) var(--sp-bosluk-b2);
+  padding-inline: max(var(--sp-sayfa-kenari), env(safe-area-inset-left))
+    max(var(--sp-sayfa-kenari), env(safe-area-inset-right));
+  background: var(--sp-durum-bilgi-zemin);
+  color: var(--sp-durum-bilgi-metin);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.ic {
+  row-gap: var(--sp-bosluk-b2);
+  column-gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+/* Metin düz akar. Böylece "Bilgi:" ve cümle aynı satırı paylaşır ve şerit kısa kalır. */
+.metin {
+  flex: 1 1 auto;
+  margin: 0;
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.ikon {
+  margin-inline-end: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-durum-bilgi-ikon);
+}
+
+.etiket {
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/* Rol seçimi tek satırda durur. Etiket solda, seçim kutusu sağdadır. */
+.rolSecimi {
+  flex: none;
+  min-inline-size: 0;
+}
+
+.rolSecimi > * {
+  flex-direction: row;
+  align-items: center;
+}
+
+.rolSecimi label {
+  font-size: var(--sp-yazi-taban);
+  white-space: nowrap;
+}
+
+.secim {
+  min-inline-size: calc(var(--sp-dokunma-alani) * 3);
+}

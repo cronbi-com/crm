@@ -1,0 +1,18 @@
+.kok {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline: var(--sp-bosluk-b4);
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  transform: translateY(-100%);
+}
+
+.kok:focus {
+  transform: none;
+}

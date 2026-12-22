@@ -1,0 +1,172 @@
+/**
+ * Kabul cümlesi: Ortak, fırsatlarını satış aşamasına göre görür. Her aşamanın sayısı ve toplamı
+ * sunucudan gelir. Fırsatı sonraki aşamaya taşır.
+ */
+import { act } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { crmSifirla } from '@/baglanti/api/mock/crm';
+import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
+import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
+import { sunucu } from '@/baglanti/api/mock/sunucu';
+import { bekle, hookCiz } from '../test/hookCiz';
+
+import { useFirsat } from './useFirsat';
+import { useFirsatPanosu } from './useFirsatPanosu';
+
+const pano = (rol: Parameters<typeof hookCiz>[1] = 'ortak') =>
+  hookCiz(useFirsatPanosu, rol, '/crm/firsatlar', '/crm/firsatlar');
+const firsat = (kod: string, rol: Parameters<typeof hookCiz>[1] = 'ortak') =>
+  hookCiz(() => useFirsat(kod), rol, '/crm/firsatlar/$firsatKodu', `/crm/firsatlar/${kod}`);
+
+beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => {
+  sunucu.resetHandlers();
+  oturumDurumunuSifirla();
+  crmSifirla();
+  ornekRolSec('sahip');
+});
+afterAll(() => sunucu.close());
+
+describe('useFirsatPanosu', () => {
+  it('özeti cümleyle ve sunucunun toplamlarıyla verir', async () => {
+    const m = await bekle(pano(), (x) => !x.yukleniyor);
+    expect(m.ozetBasligi).toBe('Fırsatlarınızın özeti');
+    expect(m.ozet.cumleler).toEqual(['4 açık fırsatınız var.', '1 fırsatı kazandınız.']);
+    expect(m.ozet.acikTutar).toBe(330500);
+    expect(m.ozet.kazanilanTutar).toBe(18750.5);
+  });
+
+  it('aşamaları sırayla, sayısı, toplamı ve fırsatlarıyla verir', async () => {
+    const m = await bekle(pano(), (x) => !x.yukleniyor);
+    expect(m.asamalar.map((a) => [a.ad, a.firsatSayisi, a.toplamTutar])).toEqual([
+      ['Görüşme', 2, 106000],
+      ['Teklif', 1, 96000],
+      ['Pazarlık', 1, 128500],
+      ['Kazanıldı', 1, 18750.5],
+      ['Kaybedildi', 1, 31000],
+    ]);
+    const gorusme = m.asamalar[0];
+    expect(gorusme?.sayiCumlesi).toBe('Bu aşamada 2 fırsat var.');
+    expect(gorusme?.kartlar.map((k) => k.kod)).toEqual(['FRS-0002', 'FRS-0006']);
+    expect(gorusme?.kartlar[0]?.kurumAdi).toBe('Demirtaş Lojistik');
+    expect(gorusme?.kartlar[0]?.adres).toBe('/crm/firsatlar/FRS-0002');
+  });
+
+  it('yönetim ekibine projenin fırsatlarını söyler', async () => {
+    const m = await bekle(pano('sahip'), (x) => !x.yukleniyor);
+    expect(m.ozetBasligi).toBe('Projedeki fırsatların özeti');
+    expect(m.ozet.cumleler).toEqual(['Projede 7 açık fırsat var.', 'Ortaklar 2 fırsat kazandı.']);
+  });
+});
+
+describe('useFirsat', () => {
+  it('fırsatın aşama adımlarını ve sonraki aşamayı verir', async () => {
+    const m = await bekle(firsat('FRS-0002'), (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.firsat?.ad).toBe('Demirtaş Lojistik başlangıç paketi');
+    expect(m.adimlar).toEqual([
+      { metin: 'Görüşme', durum: 'siradaki' },
+      { metin: 'Teklif', durum: 'bekliyor' },
+      { metin: 'Pazarlık', durum: 'bekliyor' },
+    ]);
+    expect(m.sonrakiAsama).toEqual({ kod: 'teklif', ad: 'Teklif' });
+    expect(m.kapali).toBeNull();
+  });
+
+  it('fırsatı sonraki aşamaya taşır ve sonucu cümleyle söyler', async () => {
+    const kayit = firsat('FRS-0002');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    act(() => m.asamaDegistir('teklif'));
+    const sonra = await bekle(kayit, (x) => x.firsat?.asama === 'teklif' && !x.asamaBekliyor);
+    expect(sonra.asamaSonucu).toBe('Fırsatı “Teklif” aşamasına taşıdınız.');
+    expect(sonra.adimlar[0]).toEqual({ metin: 'Görüşme', durum: 'yapildi' });
+    expect(sonra.sonrakiAsama).toEqual({ kod: 'pazarlik', ad: 'Pazarlık' });
+  });
+
+  it('kazanılan fırsatta sonraki aşama yoktur', async () => {
+    const m = await bekle(firsat('FRS-0004'), (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.kapali).toBe('kazanildi');
+    expect(m.sonrakiAsama).toBeNull();
+    expect(m.adimlar.every((a) => a.durum === 'yapildi')).toBe(true);
+  });
+
+  it('eski sürümde sunucunun cümlesini gösterir', async () => {
+    const kayit = firsat('FRS-0002');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    sunucu.use(
+      http.patch('*/api/v1/crm/firsatlar/:kod', () =>
+        HttpResponse.json(
+          { kod: 'surum-eski', mesaj: 'Bu kayıt siz bakarken değişti.' },
+          { status: 409 },
+        ),
+      ),
+    );
+    act(() => m.asamaDegistir('teklif'));
+    const sonra = await bekle(kayit, (x) => x.asamaHatasi !== null);
+    expect(sonra.asamaHatasi).toBe('Bu kayıt siz bakarken değişti.');
+    expect(sonra.firsat?.asama).toBe('gorusme');
+  });
+});
+
+describe('useFirsat: temel sorular, kayıp nedeni ve düzenleme', () => {
+  it('eksik bilgiyi ne yapılacağını söyleyen cümlelerle verir', async () => {
+    const m = await bekle(firsat('FRS-0002'), (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.eksikler).toEqual(['Müşterinin ihtiyacını yazın.', 'Bir görüşme kaydedin.']);
+    expect(m.firsat?.sahip_adi.length).toBeGreaterThan(0);
+    const tam = await bekle(firsat('FRS-0003'), (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(tam.eksikler).toEqual([]);
+  });
+
+  it('kayıp nedeni seçilmeden fırsatı kaybedildi yapmaz', async () => {
+    let istek = 0;
+    const kayit = firsat('FRS-0002');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    sunucu.use(
+      http.patch('*/api/v1/crm/firsatlar/:kod', () => {
+        istek += 1;
+        return HttpResponse.json({ kod: 'x', mesaj: 'x' }, { status: 400 });
+      }),
+    );
+    act(() => m.asamaDegistir('kaybedildi'));
+    expect(istek).toBe(0);
+    expect(kayit.son?.firsat?.asama).toBe('gorusme');
+  });
+
+  it('nedenle birlikte fırsatı kaybedildi yapar ve nedeni gösterir', async () => {
+    const kayit = firsat('FRS-0002');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    await act(() => m.kaybet({ kayip_nedeni: 'rakip' }));
+    const sonra = await bekle(kayit, (x) => x.kapali === 'kaybedildi' && !x.asamaBekliyor);
+    expect(sonra.firsat?.kayip_nedeni_adi).toBe('Rakibi seçti');
+    expect(sonra.sonrakiAsama).toBeNull();
+    expect(sonra.eksikler).toEqual([]);
+    expect(sonra.asamaSonucu).toBe('Fırsatı “Kaybedildi” aşamasına taşıdınız.');
+  });
+
+  it('tutarı ve ihtiyacı değiştirir, beklenen değeri sunucudan alır', async () => {
+    const kayit = firsat('FRS-0002');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    await act(() =>
+      m.duzenle({
+        tutar: 50000,
+        beklenen_kapanis: '2026-12-15',
+        ihtiyac: 'Depo takibi istiyor.',
+      }),
+    );
+    const sonra = await bekle(kayit, (x) => x.firsat?.tutar === 50000);
+    expect(sonra.firsat?.beklenen_tutar).toBe(10000);
+    expect(sonra.asamaSonucu).toBe('Bilgileri kaydettiniz.');
+    expect(sonra.eksikler).toEqual(['Bir görüşme kaydedin.']);
+  });
+
+  it('muhasebe fırsatı yalnız okur: aşama değişmez', async () => {
+    const kayit = firsat('FRS-0002', 'muhasebe');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.izin).toMatchObject({ yazabilir: false, saltOkur: true });
+    act(() => m.asamaDegistir('teklif'));
+    // İstek gitmez. Bu yüzden sonuç da hata da yazmaz ve aşama değişmez.
+    const sonra = await bekle(kayit, (x) => x.durum === 'hazir');
+    expect([sonra.asamaSonucu, sonra.asamaHatasi]).toEqual([null, null]);
+    expect(sonra.firsat?.asama).toBe('gorusme');
+  });
+});

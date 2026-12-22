@@ -1,0 +1,61 @@
+{
+  "cekmece": {
+    "baslik": "Taslak hazırlayın",
+    "hedef": "Taslak şu kayıt için hazırlanır: {{hedef}}",
+    "istekEtiketi": "İsteğiniz",
+    "istekZorunlu": "İsteğinizi yazın.",
+    "orneklerBasligi": "Örnek istekler",
+    "ornekSecin": "Bu örneği isteğe yazın: {{ornek}}",
+    "hazirlayin": "Taslağı hazırlayın",
+    "kapatin": "Kapatın",
+    "yeniTaslak": "Yeni taslak hazırlayın",
+    "hazirlamaHatasi": "Taslak hazırlanamadı. Biraz sonra yeniden deneyin.",
+    "insanOnayi": "Asistan yalnız taslak hazırlar. Kayıt değişmez. Onayı siz verirsiniz.",
+    "sonuc": {
+      "onaylandi": "Taslağı onayladınız. Değişiklik kayda işlendi.",
+      "reddedildi": "Taslağı reddettiniz. Kayıt değişmedi."
+    }
+  },
+  "inceleme": {
+    "yukleniyor": "Taslak hazırlanıyor",
+    "asistanTaslagi": "Asistan taslağı",
+    "surum": "Sürüm {{surum}}",
+    "istek": "İsteğiniz şuydu: {{istek}}",
+    "istekYok": "İstek yazılmadı. Taslağı sunucu kuralları seçti.",
+    "karsilastirmaBasligi": "Önce ve sonra",
+    "simdi": "Şimdi",
+    "taslakta": "Taslakta",
+    "degisti": "Değişti",
+    "degisiklikYok": "Bu taslak hiçbir alanı değiştirmiyor.",
+    "etkiBasligi": "Para etkisi",
+    "etkiYok": "Sunucu bu taslak için para etkisi vermedi.",
+    "gerekceBasligi": "Bu taslak neden böyle?",
+    "gerekceNotu": "Gerekçeyi sunucu kuralları yazdı. Yapay zekâ yazmadı.",
+    "kaynakBasligi": "Kaynaklar",
+    "onaylayin": "Onaylayın",
+    "reddedin": "Reddedin",
+    "durum": {
+      "onaylandi": "Bu taslak onaylandı.",
+      "reddedildi": "Bu taslak reddedildi.",
+      "eskidi": "Kayıt bu taslaktan sonra değişti. Yeni bir taslak hazırlayın."
+    }
+  },
+  "onay": {
+    "baslik": "Onayınızı son kez kontrol edin",
+    "para": "Bu onay ödemeyi etkiler.",
+    "kural": "Bu onay kural taslağını değiştirir. Kural yayımlanmaz.",
+    "kararKurali": "Bu onay bir kural kararını verir.",
+    "geriAlinamaz": "Bu onay geri alınamaz.",
+    "geriAlinabilir": "Kural taslağını sonra yeniden değiştirebilirsiniz.",
+    "degisikliklerBasligi": "Onaylarsanız şu alanlar değişir:",
+    "degisiklik": "{{etiket}}: {{once}} yerine {{sonra}}",
+    "evet": "Evet, onaylayın",
+    "geri": "Geri dönün"
+  },
+  "kart": {
+    "ornekTaslak": "Örnek asistan taslağı",
+    "insanOnayi": "Kart onay vermez. Onayı normal ekranda siz verirsiniz.",
+    "para": "Bu taslak ödemeyi etkiler.",
+    "kural": "Bu taslak kuralı etkiler."
+  }
+}

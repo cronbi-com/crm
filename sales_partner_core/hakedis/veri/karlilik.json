@@ -1,0 +1,10 @@
+[
+{"proje":"istoc","tur":"cozum-ortagi","tur_adi":"Çözüm ortağı","musteri_sayisi":115,"ciro":18272875.32,"ortak_maliyeti":5637006.67,"sirkete_kalan":12635868.65},
+{"proje":"istoc","tur":"kadrolu-uzman","tur_adi":"Kadrolu uzman","musteri_sayisi":132,"ciro":23900391.27,"ortak_maliyeti":13320744.28,"sirkete_kalan":10579646.99},
+{"proje":"istoc","tur":"mevcut-musteri","tur_adi":"Mevcut müşteri","musteri_sayisi":26,"ciro":6620607,"ortak_maliyeti":706198.08,"sirkete_kalan":5914408.92},
+{"proje":"istoc","tur":"marka-elcisi","tur_adi":"Marka elçisi","musteri_sayisi":77,"ciro":15271533.48,"ortak_maliyeti":1517331.32,"sirkete_kalan":13754202.16},
+{"proje":"segika","tur":"cozum-ortagi","tur_adi":"Çözüm ortağı","musteri_sayisi":149,"ciro":34190380,"ortak_maliyeti":9568183,"sirkete_kalan":24622197},
+{"proje":"segika","tur":"kadrolu-uzman","tur_adi":"Kadrolu uzman","musteri_sayisi":232,"ciro":53350310,"ortak_maliyeti":17810461.5,"sirkete_kalan":35539848.5},
+{"proje":"segika","tur":"mevcut-musteri","tur_adi":"Mevcut müşteri","musteri_sayisi":23,"ciro":4146840,"ortak_maliyeti":473740,"sirkete_kalan":3673100},
+{"proje":"segika","tur":"marka-elcisi","tur_adi":"Marka elçisi","musteri_sayisi":98,"ciro":15643350,"ortak_maliyeti":1526564,"sirkete_kalan":14116786}
+]

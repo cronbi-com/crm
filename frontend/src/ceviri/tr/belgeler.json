@@ -1,0 +1,95 @@
+{
+  "rotalar": {
+    "belgeler": {
+      "baslik": "Belgelerim",
+      "soru": "Hangi faturayı kesmeliyim?"
+    }
+  },
+  "cevap": {
+    "sonGun": "Son gün {{tarih}}.",
+    "belgeYok": "Kesmeniz gereken belge yok.",
+    "kontrolEdiliyor": "Muhasebe {{sayi}} belgenizi kontrol ediyor.",
+    "bordro": "Priminiz bordroya eklenir.",
+    "bordroEk": "Fatura kesmeniz gerekmez.",
+    "ucretsiz": "Belge kesmeniz gerekmez.",
+    "ucretsizEk": "Ödülünüz ücretsiz kullanım olarak verilir.",
+    "yonetimBekleyen": "Ortaklardan {{sayi}} belge bekleniyor.",
+    "yonetimBekleyenYok": "Ortaklardan bekleyen belge yok.",
+    "yonetimKontrol": "Muhasebe {{sayi}} belgeyi ödemeyle eşleştiriyor."
+  },
+  "yonetim": {
+    "bilgi": "Belgeyi yalnız ortak yükler.",
+    "vergiBaglantisi": "Vergi profillerini açın"
+  },
+  "fatura": {
+    "baslik": "Faturaya yazacaklarınız",
+    "kdvHaric": "KDV hariç tutar {{tutar}} olur.",
+    "kdv": "KDV {{oran}} oranıyla {{tutar}} olur.",
+    "toplam": "Faturanın toplamı {{tutar}} olur.",
+    "stopaj": "Stopaj {{oran}} oranıyla {{tutar}} olur.",
+    "stopajYok": "Bu faturadan stopaj kesilmez.",
+    "stopajMuhasebe": "Stopajı muhasebe ekibi belirler."
+  },
+  "alici": {
+    "baslik": "Faturayı kime keseceksiniz",
+    "unvan": "Şirketin adı",
+    "vergiDairesi": "Vergi dairesi",
+    "vergiNo": "Vergi numarası",
+    "adres": "Adres"
+  },
+  "adimlar": {
+    "baslik": "Faturayı nasıl keseceksiniz"
+  },
+  "yukleme": {
+    "baslik": "Faturanızı yükleyin",
+    "dosyaSecin": "Dosya seçin",
+    "yardim": "PDF, XML, JPG ya da PNG yükleyin. Dosya en çok 5 MB olsun.",
+    "secilen": "Seçtiğiniz dosya: {{ad}}",
+    "secilmedi": "Henüz dosya seçmediniz.",
+    "dugme": "Faturayı yükleyin",
+    "yukleniyor": "Faturanız yükleniyor.",
+    "basarili": "Faturanızı aldık. Muhasebe ödemeyle eşleştiriyor.",
+    "dosyaYok": "Yüklemek için bir dosya seçin.",
+    "dosyaTuru": "Dosya PDF, XML, JPG ya da PNG olmalı.",
+    "dosyaBuyuk": "Dosya en çok 5 MB olmalı.",
+    "genelHata": "Faturanız yüklenemedi. Lütfen yeniden deneyin."
+  },
+  "liste": {
+    "baslik": "Belgelerin durumu",
+    "bos": "Henüz belgeniz yok.",
+    "bosAciklama": "Ödemeniz için belge gerekince belge burada görünür.",
+    "yukleniyor": "Belgeleriniz yükleniyor.",
+    "dahaFazla": "Daha fazla gösterin",
+    "sayi": "Listede {{toplam}} belgeden {{gorunen}} tanesi görünüyor.",
+    "sutun": {
+      "ay": "Ay",
+      "ortak": "Ortak",
+      "tur": "Belge türü",
+      "tutar": "Toplam tutar",
+      "sonGun": "Son gün",
+      "durum": "Eşleşme durumu",
+      "dosya": "Dosya"
+    },
+    "tur": {
+      "fatura": "Fatura",
+      "serbestMeslekMakbuzu": "Serbest meslek makbuzu",
+      "giderPusulasi": "Gider pusulası",
+      "bordro": "Bordro",
+      "yok": "Belge gerekmez"
+    },
+    "durum": {
+      "kesilmeli": "Yüklemeniz bekleniyor",
+      "kesilmeliYonetim": "Belge bekleniyor",
+      "yuklendi": "Kontrol ediliyor",
+      "onaylandi": "Ödemeyle eşleşti"
+    },
+    "dosyaYok": "Yüklenmedi"
+  },
+  "ai": {
+    "konu": "{{ay}} belgesi",
+    "konuYonetim": "{{ortak}} için {{ay}} belgesi",
+    "faturaKonusu": "{{ay}} belgesine yazacağınız tutarlar",
+    "aliciKonusu": "{{ay}} belgesini keseceğiniz şirket",
+    "adimKonusu": "{{ay}} belgesini kesme adımları"
+  }
+}

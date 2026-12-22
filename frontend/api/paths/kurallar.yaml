@@ -1,0 +1,257 @@
+kural_seti:
+  get:
+    operationId: kuralSetiGetir
+    tags: [kurallar]
+    summary: Bir kural sürümünü getirir.
+    description: Kural sürümünü sıralı bloklarıyla döner.
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Ortak türünün kısa adı, örneğin `cozum-ortagi`.
+        schema:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+      - name: surum
+        in: path
+        required: true
+        description: Kural sürümünün numarası.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/KuralSeti'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+  put:
+    operationId: kuralTaslagiKaydet
+    tags: [kurallar]
+    summary: Kural taslağını kaydeder.
+    description: |
+      Taslağın bloklarını ve yürürlük tarihini kaydeder. Onaylı sürüm değişmez, 409 döner.
+      Sunucu her bloğun yalın anlatımını yeniden yazar. Taslak değişince son senaryo boşalır.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Ortak türünün kısa adı, örneğin `cozum-ortagi`.
+        schema:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+      - name: surum
+        in: path
+        required: true
+        description: Kural sürümünün numarası.
+        schema:
+          type: integer
+          minimum: 1
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Taslağın yeni hali.
+            required: [yururluk_tarihi, bloklar]
+            properties:
+              yururluk_tarihi:
+                oneOf:
+                  - $ref: '../openapi.yaml#/components/schemas/Tarih'
+                  - type: 'null'
+                description: Sürümün geçerli olacağı ilk gün.
+              bloklar:
+                type: array
+                description: Bloklar, çalışma sırasıyla.
+                items:
+                  type: object
+                  description: Bir blok ve ayarları.
+                  required: [tur, ayarlar]
+                  properties:
+                    tur:
+                      $ref: '../openapi.yaml#/components/schemas/KuralBloguTuru'
+                    ayarlar:
+                      type: object
+                      additionalProperties: true
+                      description: Bloğun ayarları. Ayar şemasına uyar.
+              taslak:
+                $ref: '../openapi.yaml#/components/schemas/TaslakBagi'
+    responses:
+      '200':
+        description: Taslak kaydedildi.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/KuralSeti'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+  post:
+    operationId: kuralTaslagiAc
+    tags: [kurallar]
+    summary: Sürümden yeni taslak açar.
+    description: |
+      Sürümün bloklarını kopyalar ve yeni bir taslak açar. Türün açık taslağı varsa 409 döner.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Ortak türünün kısa adı, örneğin `cozum-ortagi`.
+        schema:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+      - name: surum
+        in: path
+        required: true
+        description: Kural sürümünün numarası.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '201':
+        description: Yeni taslak açıldı.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/KuralSeti'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+  patch:
+    operationId: kuralSurumunuYayinla
+    tags: [kurallar]
+    summary: Taslağı yayınlar.
+    description: |
+      Taslağı onaylı sürüm yapar. Yalnız Sahip yayınlar.
+      Taslakla senaryo çalışmadıysa ya da yürürlük tarihi yoksa 409 döner.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Ortak türünün kısa adı, örneğin `cozum-ortagi`.
+        schema:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+      - name: surum
+        in: path
+        required: true
+        description: Kural sürümünün numarası.
+        schema:
+          type: integer
+          minimum: 1
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Yayın isteği.
+            required: [durum]
+            properties:
+              durum:
+                type: string
+                description: Sürümün yeni durumu.
+                enum: [onayli]
+    responses:
+      '200':
+        description: Sürüm yayınlandı.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/KuralSeti'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+kural_bloklari:
+  get:
+    operationId: kuralBloklariGetir
+    tags: [kurallar]
+    summary: Blok kataloğunu getirir.
+    description: Bütün kural bloğu türlerini ayar şemalarıyla döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/KuralBloguKatalogu'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+kural_matrisi:
+  get:
+    operationId: kuralMatrisiGetir
+    tags: [kurallar]
+    summary: Blok ve tür tablosunu getirir.
+    description: |
+      Her ortak türünün geçerli kural sürümünde hangi blokların olduğunu döner.
+      Geçerli sürüm yürürlükteki sürümdür. Yürürlükte sürüm yoksa en yeni sürümdür.
+      Kota bloğu olan türlerin seviye tablolarını da döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/KuralMatrisi'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

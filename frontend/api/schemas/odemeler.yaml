@@ -1,0 +1,87 @@
+OdemeTalebi:
+  type: object
+  description: Bir ortağa bir ay için açılan ödeme talebi.
+  required: [no, ortak_kodu, ortak_adi, ay, tutar, odeme_bicimi, durum, odeme_tarihi, belge_durumu]
+  properties:
+    no:
+      type: string
+      description: Talebin numarası.
+      examples: [OT-2026-10-0001]
+    ortak_kodu:
+      type: string
+      description: Ödeme alacak ortağın kodu.
+    ortak_adi:
+      type: string
+      description: Ödeme alacak ortağın adı.
+    ay:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    odeme_bicimi:
+      $ref: '../openapi.yaml#/components/schemas/OdemeBicimi'
+    durum:
+      type: string
+      description: Talebin durumu.
+      enum: [bekliyor, onaylandi, odendi]
+    odeme_tarihi:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    belge_durumu:
+      type: string
+      description: Ortağın belgesinin durumu.
+      enum: [bekleniyor, geldi, gerekmiyor]
+    dokum:
+      type: [object, 'null']
+      description: |
+        Tutarın vergi dökümü. Bütün tutarları sunucu hesaplar.
+        Nakit ödemede gelir. Bordro ve ücretsiz kullanımda boştur.
+        Alan gelmezse ön yüz yalnız `tutar` alanını gösterir.
+      required: [kdv_haric, kdv_orani, kdv, stopaj_orani, stopaj, odenecek]
+      properties:
+        kdv_haric:
+          $ref: '../openapi.yaml#/components/schemas/Tutar'
+        kdv_orani:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: KDV oranı. Belgede KDV yoksa boştur.
+        kdv:
+          type: [number, 'null']
+          description: KDV tutarı. Belgede KDV yoksa boştur.
+        stopaj_orani:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Stopaj oranı. Muhasebe belirlemediyse boştur.
+        stopaj:
+          type: [number, 'null']
+          description: Kesilen stopaj tutarı. Muhasebe belirlemediyse boştur.
+        odenecek:
+          type: [number, 'null']
+          description: Hesaba yatacak tutar. Stopaj belli değilse boştur.
+OdemeTalebiListesi:
+  type: object
+  description: Ödeme talepleri. Yeni ay öncedir.
+  required: [odeme_talepleri]
+  properties:
+    ozet:
+      type: object
+      description: |
+        Bu yılın ödeme özeti. Toplamı sunucu hesaplar. Ön yüz toplam hesaplamaz.
+        Ortak kendi ödemelerinin özetini alır. Yönetim ekibi görebildiği bütün ödemelerin özetini alır.
+      required: [yil, odenen_toplam, odenen_sayisi]
+      properties:
+        yil:
+          type: integer
+          description: Özetin yılı. Sunucunun bugünkü tarihinden gelir.
+          examples: [2026]
+        odenen_toplam:
+          $ref: '../openapi.yaml#/components/schemas/Tutar'
+          description: Bu yıl yapılan ödemelerin hakediş toplamı. KDV ve stopaj dahil değildir.
+        odenen_sayisi:
+          type: integer
+          minimum: 0
+          description: Bu yıl yapılan ödemelerin sayısı.
+    odeme_talepleri:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/OdemeTalebi'

@@ -1,0 +1,71 @@
+Hata:
+  type: object
+  description: Bütün hatalarda dönen gövde.
+  required: [kod, mesaj]
+  properties:
+    kod:
+      type: string
+      description: Makinenin okuyacağı hata kodu, örneğin `yetki-yok`.
+      examples: [yetki-yok]
+    mesaj:
+      type: string
+      description: Kullanıcıya gösterilecek yalın Türkçe mesaj.
+      examples: [Bu sayfayı görme izniniz yok.]
+AyKodu:
+  type: string
+  description: Ay, `2026-11` biçiminde.
+  pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+  examples: ['2026-11']
+Tarih:
+  type: string
+  format: date
+  description: Gün, `2026-11-30` biçiminde. Ekranda "30 Kasım 2026 Pazartesi" yazılır.
+  examples: ['2026-11-30']
+Tutar:
+  type: number
+  description: Türk lirası tutarı. Kuruşa yuvarlanmıştır.
+  examples: [4413.74]
+Oran:
+  type: number
+  minimum: 0
+  maximum: 1
+  description: Oran, 0 ile 1 arasında. Örneğin 0.2 değeri yüzde 20 demektir.
+  examples: [0.2]
+Rol:
+  type: string
+  description: Kullanıcının rolü.
+  enum: [sahip, muhasebe, operasyon, ag-lideri, ortak]
+Proje:
+  type: string
+  description: Projenin kısa adı. Proje alan adından seçilir.
+  enum: [istoc, segika]
+Katki:
+  type: string
+  description: Ortağın satıştaki katkısı. `tanistir` müşteriyi getirmek, `kapatir` satışı kapatmaktır.
+  enum: [tanistir, kapatir]
+OdemeBicimi:
+  type: string
+  description: Ortağa ödemenin biçimi.
+  enum: [nakit, ucretsiz_kullanim, bordro]
+JsonSemasi:
+  type: object
+  description: JSON Schema belgesi. Ön yüz formu bu şemadan çizer.
+  additionalProperties: true
+  examples:
+    - type: object
+      properties:
+        sosyal_medya_hesabi:
+          type: string
+          title: Sosyal medya hesabı
+Kullanici:
+  type: object
+  description: Oturumu açan kişi.
+  required: [ad, eposta]
+  properties:
+    ad:
+      type: string
+      description: Kişinin adı ve soyadı.
+    eposta:
+      type: string
+      format: email
+      description: Kişinin e-posta adresi.

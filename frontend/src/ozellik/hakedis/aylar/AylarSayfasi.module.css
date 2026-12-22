@@ -1,0 +1,36 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.terim,
+.giris {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.yilAlani {
+  inline-size: 100%;
+  max-inline-size: 20rem;
+}
+
+.cumleler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+}
+
+.ikincil {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Tarih sütunu satır kırmaz. Ödeme cümlesi ise kelime aralarından sarılır. */
+.sarilir {
+  white-space: normal;
+}

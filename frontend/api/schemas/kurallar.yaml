@@ -1,0 +1,220 @@
+KuralSetiDurumu:
+  type: string
+  description: Kural setinin durumu. Onaylı sürüm değişmez.
+  enum: [taslak, onayli, yururlukte, eski]
+KuralBloguTuru:
+  type: string
+  description: Kural bloğunun türü. Blok kataloğundan gelir.
+  enum:
+    - takip-suresi
+    - taban-oran
+    - kota
+    - kidem
+    - hak-kazanma
+    - pay-bolme
+    - maas-prim
+    - ucretsiz-kullanim
+    - ag-payi
+    - geri-alma
+    - odeme-takvimi
+    - kosullu-kural
+KuralSetiOzeti:
+  type: object
+  description: Kural setinin kısa bilgisi.
+  required: [tur, surum, durum, yururluk_tarihi, aciklama]
+  properties:
+    tur:
+      type: string
+      description: Kuralın ait olduğu ortak türü.
+    surum:
+      type: integer
+      minimum: 1
+      description: Sürüm numarası.
+    durum:
+      $ref: '../openapi.yaml#/components/schemas/KuralSetiDurumu'
+    yururluk_tarihi:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: Sürümün geçerli olduğu ilk gün. Taslakta boş olabilir.
+    aciklama:
+      type: string
+      description: Sürümün yalın Türkçe anlatımı.
+KuralSeti:
+  description: Bir kural sürümü ve sıralı blokları.
+  allOf:
+    - $ref: '../openapi.yaml#/components/schemas/KuralSetiOzeti'
+    - type: object
+      required: [degisiklikler, bloklar, duzenleyebilir, son_senaryo_no, yayin_engeli]
+      properties:
+        duzenleyebilir:
+          type: boolean
+          description: Sürüm taslaksa ve kullanıcı değiştirebiliyorsa doğrudur.
+        son_senaryo_no:
+          type: [string, 'null']
+          description: Bu taslakla en son çalışan senaryonun numarası. Taslak değişince boşalır.
+        yayin_engeli:
+          type: [string, 'null']
+          description: Sürüm yayınlanamıyorsa nedenini anlatan yalın cümle. Yayınlanabiliyorsa boştur.
+        degisiklikler:
+          type: array
+          description: Önceki sürüme göre değişenler. Her biri yalın bir cümledir.
+          items:
+            type: string
+        bloklar:
+          type: array
+          description: Kural blokları, çalışma sırasıyla.
+          items:
+            $ref: '../openapi.yaml#/components/schemas/KuralBlogu'
+        kademeler:
+          type: array
+          description: Bu sürümdeki kota bloğunun seviye tabloları. Kota yoksa boştur.
+          items:
+            $ref: '../openapi.yaml#/components/schemas/KademeTablosu'
+KuralBlogu:
+  type: object
+  description: Kural setindeki tek blok ve ayarları.
+  required: [sira, tur, ad, aciklama, ayar_semasi, ayarlar]
+  properties:
+    sira:
+      type: integer
+      minimum: 1
+      description: Bloğun çalışma sırası.
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/KuralBloguTuru'
+    ad:
+      type: string
+      description: Bloğun adı.
+    aciklama:
+      type: string
+      description: Bloğun bu sürümdeki işi, yalın Türkçe.
+    ayar_semasi:
+      $ref: '../openapi.yaml#/components/schemas/JsonSemasi'
+    ayarlar:
+      type: object
+      additionalProperties: true
+      description: Bloğun ayarları. Ayar şemasına uyar.
+KuralBloguTanimi:
+  type: object
+  description: Blok kataloğundaki bir blok türü.
+  required: [tur, ad, gorev, ayar_semasi]
+  properties:
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/KuralBloguTuru'
+    ad:
+      type: string
+      description: Bloğun adı.
+    gorev:
+      type: string
+      description: Bloğun görevi.
+    ayar_semasi:
+      $ref: '../openapi.yaml#/components/schemas/JsonSemasi'
+KuralBloguKatalogu:
+  type: object
+  description: Bütün blok türleri.
+  required: [bloklar]
+  properties:
+    bloklar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/KuralBloguTanimi'
+Kademe:
+  type: object
+  description: Kota tablosunun bir satırı. Ortak bu ciroya ulaşınca bu oranı alır.
+  required: [seviye, esik, oran]
+  properties:
+    seviye:
+      type: integer
+      minimum: 1
+      description: Seviyenin numarası. İlk seviye eşik altındaki seviyedir.
+    esik:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+      description: Seviyeye geçmek için gereken aylık ciro. İlk seviyede sıfırdır.
+    oran:
+      $ref: '../openapi.yaml#/components/schemas/Oran'
+KademeTablosu:
+  type: object
+  description: Bir katkı türünün kota seviyeleri. Sunucu kota bloğunun ayarlarından yazar.
+  required: [katki, baslik, aciklama, satirlar]
+  properties:
+    katki:
+      $ref: '../openapi.yaml#/components/schemas/Katki'
+    baslik:
+      type: string
+      description: Tablonun başlığı, örneğin "Satışı kapatanın seviyeleri".
+    aciklama:
+      type: string
+      description: Oranın nasıl uygulandığını anlatan yalın cümle.
+    satirlar:
+      type: array
+      description: Seviyeler, küçük eşik öncedir.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Kademe'
+KuralMatrisiHucresi:
+  type: object
+  description: Bir bloğun bir türdeki durumu.
+  required: [tur, uygulanir, aciklama]
+  properties:
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/KuralBloguTuru'
+    uygulanir:
+      type: boolean
+      description: Blok bu türün geçerli kuralında varsa doğrudur.
+    aciklama:
+      type: [string, 'null']
+      description: Bloğun bu türdeki işi, yalın Türkçe. Blok yoksa boştur.
+KuralMatrisiTuru:
+  type: object
+  description: Bir türün geçerli kural sürümü ve blokları.
+  required: [kod, ad, surum, surum_durumu, bloklar, kademeler]
+  properties:
+    kod:
+      type: string
+      description: Türün kısa adı.
+    ad:
+      type: string
+      description: Türün adı.
+    surum:
+      type: [integer, 'null']
+      description: Geçerli kural sürümünün numarası. Türün sürümü yoksa boştur.
+    surum_durumu:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/KuralSetiDurumu'
+        - type: 'null'
+      description: Geçerli kural sürümünün durumu.
+    bloklar:
+      type: array
+      description: Katalogdaki her blok için bir hücre. Sıra katalog sırasıdır.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/KuralMatrisiHucresi'
+    kademeler:
+      type: array
+      description: Kota bloğunun seviye tabloları. Türde kota yoksa boştur.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/KademeTablosu'
+KuralMatrisi:
+  type: object
+  description: Hangi kural bloğunun hangi ortak türüne uygulandığını gösteren tablo.
+  required: [bloklar, turler]
+  properties:
+    bloklar:
+      type: array
+      description: Blok kataloğu. Satırların sırası budur.
+      items:
+        type: object
+        description: Bloğun adı ve görevi.
+        required: [tur, ad, gorev]
+        properties:
+          tur:
+            $ref: '../openapi.yaml#/components/schemas/KuralBloguTuru'
+          ad:
+            type: string
+            description: Bloğun adı.
+          gorev:
+            type: string
+            description: Bloğun görevi.
+    turler:
+      type: array
+      description: Bütün ortak türleri.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/KuralMatrisiTuru'

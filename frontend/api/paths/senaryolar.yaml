@@ -1,0 +1,93 @@
+senaryolar:
+  get:
+    operationId: senaryolariGetir
+    tags: [senaryolar]
+    summary: Senaryoları getirir.
+    description: Denenen kural senaryolarını döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/SenaryoListesi'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+  post:
+    operationId: senaryoBaslat
+    tags: [senaryolar]
+    summary: Senaryo başlatır.
+    description: |
+      Taslak kuralı geçmiş veriyle denemeye başlar. Sonuç hazırsa yanıt `tamamlandi` durumunda gelir.
+      Senaryo taslağın son senaryosu olur. Taslak değilse 409 döner.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/SenaryoIstegi'
+    responses:
+      '202':
+        description: Senaryo sıraya alındı.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Senaryo'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+      '501':
+        description: Bu ortamda senaryo çalıştırılamaz.
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Hata'
+senaryo:
+  get:
+    operationId: senaryoGetir
+    tags: [senaryolar]
+    summary: Bir senaryoyu getirir.
+    description: Senaryonun eski ve yeni tutarlarını yan yana döner.
+    parameters:
+      - name: no
+        in: path
+        required: true
+        description: Senaryonun numarası.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Senaryo'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

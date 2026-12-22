@@ -1,0 +1,132 @@
+import { Link, useParams } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { FirsatKartiGorunumu } from '../firsatlar/FirsatPanosu';
+import { KisiKartiGorunumu } from '../kisiler/KisiListesi';
+import stiller from '../ortak/crm.module.css';
+import { DestekTalepleri } from '../ortak/DestekTalepleri';
+import { Dosyalar } from '../ortak/Dosyalar';
+import { KayitIslemleri } from '../ortak/KayitIslemleri';
+import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
+import { NotGunlugu } from '../ortak/NotGunlugu';
+import { FormCekmecesi } from '../ortak/FormCekmecesi';
+import { Bolum, KayitKarti } from '../ortak/parcalar';
+import { KurumOzeti } from './KurumListesi';
+import { useKurum, type KurumModeli } from './useKurumlar';
+import type { KurumKarti } from './useKurumlar';
+
+export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumKarti }) {
+  const { t } = useTranslation();
+  const [ustAcik, setUstAcik] = useState(false);
+  const [ustSonucu, setUstSonucu] = useState<string | null>(null);
+  return (
+    <>
+      <section className={stiller.yuzey} aria-label={kart.ad}>
+        <h2 className={stiller.kayitAdi}>{kart.ad}</h2>
+        <KurumOzeti kart={kart} />
+        <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>
+        {model.ustKurum ? (
+          <Link to={`/crm/kurumlar/${model.ustKurum.kod}`} className={stiller.kayitBaglantisi}>
+            {t('crm:kurum.ustKurumuAcin', { ad: model.ustKurum.ad })}
+          </Link>
+        ) : null}
+      </section>
+
+      <KayitIslemleri
+        kayitTuru="kurum"
+        kayitKodu={kart.kod}
+        ekIslemler={[{ kimlik: 'ust', etiket: t('crm:kurum.ustSec'), ac: () => setUstAcik(true) }]}
+        ekSonuc={ustSonucu}
+      />
+      <FormCekmecesi
+        acik={ustAcik}
+        kapat={() => setUstAcik(false)}
+        baslik={t('crm:kurum.ustSecBasligi')}
+        aciklama={t('crm:kurum.ustSecAciklama')}
+        form="kurum-ust"
+        baslangic={model.ustKurum ? { ust_kurum_kodu: model.ustKurum.kod } : {}}
+        gonderEtiketi={t('crm:kurum.ustKaydet')}
+        gonder={async (alanlar) => {
+          await model.ustKurumSec(alanlar);
+          setUstSonucu(t('crm:kurum.ustKaydedildi'));
+        }}
+      />
+
+      {model.altKurumlar.length > 0 ? (
+        <Bolum baslik={t('crm:kurum.altKurumlarBasligi')}>
+          <ul className={stiller.liste} aria-label={t('crm:kurum.altKurumlarBasligi')}>
+            {model.altKurumlar.map((alt) => (
+              <KayitKarti
+                key={alt.kod}
+                kod={alt.kod}
+                adres={`/crm/kurumlar/${alt.kod}`}
+                baslik={alt.ad}
+              >
+                <p className={stiller.ikincilCumle}>{alt.kod}</p>
+              </KayitKarti>
+            ))}
+          </ul>
+        </Bolum>
+      ) : null}
+
+      <Bolum baslik={t('crm:kurum.firsatlarBasligi')}>
+        {model.firsatlar.length === 0 ? (
+          <p className={stiller.ikincilCumle}>{t('crm:kurum.firsatYok')}</p>
+        ) : (
+          <ul className={stiller.liste} aria-label={t('crm:kurum.firsatlarBasligi')}>
+            {model.firsatlar.map((firsat) => (
+              <FirsatKartiGorunumu key={firsat.kod} kart={firsat} asama />
+            ))}
+          </ul>
+        )}
+      </Bolum>
+
+      <Bolum baslik={t('crm:kurum.kisilerBasligi')}>
+        {model.kisiler.length === 0 ? (
+          <p className={stiller.ikincilCumle}>{t('crm:kurum.kisiYok')}</p>
+        ) : (
+          <ul className={stiller.liste} aria-label={t('crm:kurum.kisilerBasligi')}>
+            {model.kisiler.map((kisi) => (
+              <KisiKartiGorunumu key={kisi.kod} kart={kisi} />
+            ))}
+          </ul>
+        )}
+      </Bolum>
+
+      <Bolum baslik={t('crm:notlar.baslik')}>
+        <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+      </Bolum>
+
+      <DestekTalepleri talepler={model.destekTalepleri} kayitTuru="kurum" kayitKodu={kart.kod} />
+
+      <Dosyalar kayitTuru="kurum" kayitKodu={kart.kod} />
+
+      <Gecmis hareketler={model.hareketler} kayitGoster />
+    </>
+  );
+}
+
+/** Bir kurumun sayfası: sayıları, fırsatları, kişileri ve notları. */
+function KurumGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: string }) {
+  const { t } = useTranslation();
+  const model = useKurum(kod);
+  return (
+    <KayitSayfasi
+      baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
+      soru={t(`crm:rotalar.${adresKimligi}.soru`)}
+      geri={{ adres: '/crm/kurumlar', metin: t('crm:geri.kurumlar') }}
+      durum={model.durum}
+      hataMesaji={model.hataMesaji}
+      tekrarDene={model.tekrarDene}
+    >
+      {model.kart ? <KurumIcerigi model={model} kart={model.kart} /> : null}
+    </KayitSayfasi>
+  );
+}
+
+/** Gövde kayıt koduyla anahtarlanır. Böylece bir kurumun taslağı başka kuruma taşınmaz. */
+export default function KurumSayfasi({ adresKimligi }: { adresKimligi: string }) {
+  const parametreler: Record<string, string | undefined> = useParams({ strict: false });
+  const kod = parametreler.kurumKodu ?? '';
+  return <KurumGovdesi key={kod} kod={kod} adresKimligi={adresKimligi} />;
+}

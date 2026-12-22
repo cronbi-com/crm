@@ -1,0 +1,101 @@
+/* Bölümler boşlukla ayrılır. Kart ve kenarlık kullanılmaz. */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.metin,
+.vurgu {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.vurgu {
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.paragraflar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+}
+
+.satir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.ad {
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.deger {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.durum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Tek başına duran bağlantı bir eylemdir. Dokunma alanı en az 44 pikseldir. */
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-baglanti);
+}
+
+/* Geniş ekranda ad ve değer yan yana durur. */
+@media (min-width: 768px) {
+  .liste {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--sp-bosluk-b5);
+    row-gap: var(--sp-bosluk-b3);
+  }
+
+  .satir {
+    display: contents;
+  }
+}

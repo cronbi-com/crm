@@ -1,0 +1,206 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "durum",
+  "cumle",
+  "zaman",
+  "kullanici",
+  "anahtar",
+  "tur",
+  "belge_turu",
+  "belge_adi",
+  "teklif",
+  "gonderim_yolu",
+  "alici_adresi",
+  "gonderen",
+  "yanit_adresi",
+  "konu",
+  "html",
+  "duz_metin",
+  "belge_html",
+  "iletisim_kaydi",
+  "kuyruk_kaydi",
+  "mesaj_kimligi",
+  "saglayici_kimligi",
+  "hata"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Seri",
+   "options": "EPG-.####",
+   "default": "EPG-.####",
+   "hidden": 1
+  },
+  {
+   "fieldname": "durum",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "kuyrukta\ngonderildi\nhata",
+   "default": "kuyrukta",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "cumle",
+   "fieldtype": "Small Text",
+   "label": "Durum cümlesi"
+  },
+  {
+   "fieldname": "zaman",
+   "fieldtype": "Datetime",
+   "label": "Kuyruğa alınma zamanı",
+   "reqd": 1
+  },
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "label": "Gönderen kullanıcı",
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "anahtar",
+   "fieldtype": "Data",
+   "label": "Tekrar önleme anahtarı",
+   "search_index": 1
+  },
+  {
+   "fieldname": "tur",
+   "fieldtype": "Select",
+   "label": "E-postanın türü",
+   "options": "tanitim\nteklif\ndestek",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "belge_turu",
+   "fieldtype": "Link",
+   "label": "Belge türü",
+   "options": "DocType",
+   "reqd": 1
+  },
+  {
+   "fieldname": "belge_adi",
+   "fieldtype": "Dynamic Link",
+   "label": "Belge",
+   "options": "belge_turu",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "teklif",
+   "fieldtype": "Link",
+   "label": "Teklif",
+   "options": "SP CRM Teklif"
+  },
+  {
+   "fieldname": "gonderim_yolu",
+   "fieldtype": "Data",
+   "label": "Gönderim yolu"
+  },
+  {
+   "fieldname": "alici_adresi",
+   "fieldtype": "Data",
+   "label": "Alıcı adresi",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "gonderen",
+   "fieldtype": "Data",
+   "label": "Gönderen satırı",
+   "ignore_xss_filter": 1
+  },
+  {
+   "fieldname": "yanit_adresi",
+   "fieldtype": "Data",
+   "label": "Yanıt adresi"
+  },
+  {
+   "fieldname": "konu",
+   "fieldtype": "Data",
+   "label": "Konu",
+   "in_list_view": 1,
+   "ignore_xss_filter": 1
+  },
+  {
+   "fieldname": "html",
+   "fieldtype": "Long Text",
+   "label": "E-postanın HTML gövdesi",
+   "ignore_xss_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "duz_metin",
+   "fieldtype": "Long Text",
+   "label": "E-postanın düz metni",
+   "ignore_xss_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "belge_html",
+   "fieldtype": "Long Text",
+   "label": "Teklif belgesinin HTML'i",
+   "ignore_xss_filter": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "iletisim_kaydi",
+   "fieldtype": "Link",
+   "label": "Frappe iletişim kaydı",
+   "options": "Communication"
+  },
+  {
+   "fieldname": "kuyruk_kaydi",
+   "fieldtype": "Data",
+   "label": "Frappe e-posta kuyruğu kaydı"
+  },
+  {
+   "fieldname": "mesaj_kimligi",
+   "fieldtype": "Data",
+   "label": "E-postanın Message-ID değeri",
+   "search_index": 1
+  },
+  {
+   "fieldname": "saglayici_kimligi",
+   "fieldtype": "Data",
+   "label": "Mailgun'ın verdiği kimlik"
+  },
+  {
+   "fieldname": "hata",
+   "fieldtype": "Small Text",
+   "label": "Hata ayrıntısı"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 19:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP Eposta Gonderimi",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "track_changes": 1
+}

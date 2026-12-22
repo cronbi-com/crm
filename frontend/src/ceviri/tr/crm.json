@@ -1,0 +1,1211 @@
+{
+  "rotalar": {
+    "crm-adaylar": {
+      "baslik": "Adaylarım",
+      "soru": "Bugün hangi adayla ilgilenmeliyim?"
+    },
+    "crm-aday": {
+      "baslik": "Aday",
+      "soru": "Bu adayla sıradaki işim ne?"
+    },
+    "crm-firsatlar": {
+      "baslik": "Fırsatlarım",
+      "soru": "Hangi satış hangi aşamada?"
+    },
+    "crm-firsat": {
+      "baslik": "Fırsat",
+      "soru": "Bu satışı nasıl ilerletirim?"
+    },
+    "crm-kisiler": {
+      "baslik": "Kişilerim",
+      "soru": "Kiminle görüşüyorum?"
+    },
+    "crm-kisi": {
+      "baslik": "Kişi",
+      "soru": "Bu kişiyle hangi işlerim var?"
+    },
+    "crm-kurumlar": {
+      "baslik": "Kurumlarım",
+      "soru": "Hangi kurumla ne kadar iş yapıyorum?"
+    },
+    "crm-kurum": {
+      "baslik": "Kurum",
+      "soru": "Bu kurumda kimler ve hangi fırsatlar var?"
+    },
+    "crm-gorevler": {
+      "baslik": "Görevlerim",
+      "soru": "Bugün ne yapmalıyım?"
+    },
+    "crm-aday-yeni": {
+      "baslik": "Yeni aday",
+      "soru": "Kimi takip etmek istiyorum?"
+    },
+    "crm-firsat-yeni": {
+      "baslik": "Yeni fırsat",
+      "soru": "Hangi satışı takip etmek istiyorum?"
+    },
+    "crm-mukerrerler": {
+      "baslik": "Mükerrer kayıtlar",
+      "soru": "Hangi kayıtlar aynı kişi ya da aynı kurum?"
+    },
+    "crm-raporlar": {
+      "baslik": "Satış raporu",
+      "soru": "Satışlarım nasıl gidiyor?"
+    },
+    "crm-teklif-yeni": {
+      "baslik": "Yeni teklif",
+      "soru": "Müşteriye ne teklif ediyorum?"
+    },
+    "crm-teklif": {
+      "baslik": "Teklif",
+      "soru": "Bu teklifte ne var, durumu ne?"
+    },
+    "crm-eposta-aday": {
+      "baslik": "Tanıtım e-postası",
+      "soru": "Bu adaya ne yazıyorum?"
+    },
+    "crm-eposta-firsat": {
+      "baslik": "Tanıtım e-postası",
+      "soru": "Bu müşteriye ne yazıyorum?"
+    },
+    "crm-eposta-teklif": {
+      "baslik": "Teklif e-postası",
+      "soru": "Teklifi kime, nasıl gönderiyorum?"
+    },
+    "crm-eposta-ayarlari": {
+      "baslik": "E-posta ayarları",
+      "soru": "E-postalar hangi hesaptan gidiyor?"
+    },
+    "crm-ara": {
+      "baslik": "Arama",
+      "soru": "Aradığım kayıt nerede?"
+    },
+    "crm-aday-ice-aktar": {
+      "baslik": "Adayları içe aktarın",
+      "soru": "Elimdeki listeyi nasıl eklerim?"
+    },
+    "crm-ozel-alanlar": {
+      "baslik": "Özel alanlar",
+      "soru": "Aday formunda hangi ek alanlar var?"
+    },
+    "crm-bildirimler": {
+      "baslik": "Bildirimler",
+      "soru": "Benim için yeni ne var?"
+    },
+    "crm-kullanicilar": {
+      "baslik": "Kullanıcılar",
+      "soru": "Projede kim hangi rolde çalışıyor?"
+    },
+    "crm-denetim-kaydi": {
+      "baslik": "Denetim kaydı",
+      "soru": "Kim, ne zaman, ne yaptı?"
+    },
+    "crm-abonelik": {
+      "baslik": "Abonelik",
+      "soru": "Aboneliğim ne zaman bitiyor? Ödemem onaylandı mı?"
+    },
+    "crm-destek": {
+      "baslik": "Destek talepleri",
+      "soru": "Hangi müşteri yanıt bekliyor?"
+    },
+    "crm-destek-yeni": {
+      "baslik": "Yeni destek talebi",
+      "soru": "Müşteri ne istiyor?"
+    },
+    "crm-destek-talep": {
+      "baslik": "Destek talebi",
+      "soru": "Bu talepte sıra kimde?"
+    },
+    "crm-destek-rapor": {
+      "baslik": "Destek raporu",
+      "soru": "Talepleri ne kadar hızlı çözüyoruz?"
+    },
+    "crm-destek-hazir-yanitlar": {
+      "baslik": "Hazır yanıtlar",
+      "soru": "Sık yazdığımız yanıtlar hangileri?"
+    }
+  },
+  "durum": {
+    "yukleniyor": "Kayıtlar yükleniyor.",
+    "hataBaslik": "Kayıtlar yüklenemedi.",
+    "yetkiYok": "Bu bilgiyi göremezsiniz.",
+    "bulunamadi": "Bu kayıt bulunamadı.",
+    "bulunamadiAciklama": "Kayıt silinmiş olabilir. Kaydı görme izniniz de olmayabilir.",
+    "islemHatasi": "İşlem yapılamadı. Lütfen yeniden deneyin."
+  },
+  "geri": {
+    "adaylar": "Adaylara dönün",
+    "firsatlar": "Fırsatlara dönün",
+    "kisiler": "Kişilere dönün",
+    "kurumlar": "Kurumlara dönün",
+    "firsat": "Fırsata dönün",
+    "aday": "Adaya dönün",
+    "teklif": "Teklife dönün",
+    "talepler": "Destek taleplerine dönün"
+  },
+  "is": {
+    "yok": "Bu kayıtta açık görev yok.",
+    "bugun": "Bu işin günü bugün.",
+    "gecikti": "Bu iş gecikti. Günü {{tarih}} idi.",
+    "sonra": "Bu işin günü {{tarih}}."
+  },
+  "zaman": {
+    "gecikti": "Gecikti",
+    "bugun": "Bugün",
+    "sonra": "Sonra"
+  },
+  "suzgec": {
+    "araIpucu": "Örneğin Korkmaz",
+    "bul": "Bulun",
+    "temizle": "Süzgeci temizleyin"
+  },
+  "adayDurumu": {
+    "hepsi": "Hepsi",
+    "yeni": "Yeni",
+    "gorusuluyor": "Görüşülüyor",
+    "uygun": "Uygun",
+    "kayip": "Kayıp",
+    "donustu": "Fırsata dönüştü"
+  },
+  "kaynak": {
+    "webFormu": "Web formu",
+    "tavsiye": "Tavsiye",
+    "fuar": "Fuar",
+    "telefon": "Telefon"
+  },
+  "adaylar": {
+    "ozet": {
+      "baslik": "Adaylarınızın özeti",
+      "projeBaslik": "Projedeki adayların özeti",
+      "toplam": "{{sayi}} açık adayınız var.",
+      "projeToplam": "Projede {{sayi}} açık aday var.",
+      "bugun": "Bugün {{sayi}} adayla işiniz var.",
+      "projeBugun": "Bugün {{sayi}} adayın işi var.",
+      "bugunYok": "Bugün için aday işi yok.",
+      "gecikmis": "{{sayi}} adayın işi gecikti.",
+      "gecikmisYok": "Geciken aday işi yok."
+    },
+    "suzgec": {
+      "baslik": "Adayları süzün",
+      "durumEtiketi": "Hangi durumdaki adayları görmek istiyorsunuz?",
+      "araEtiketi": "Ad ya da kurum yazın"
+    },
+    "liste": {
+      "baslik": "Adaylar",
+      "aramaSonucu": "“{{ara}}” için {{sayi}} aday bulundu.",
+      "aramadaYok": "Bu arama için aday yok.",
+      "aramadaYokAciklama": "Başka bir ad ya da kurum yazın."
+    },
+    "bos": {
+      "baslik": "Henüz adayınız yok.",
+      "aciklama": "Yeni adaylar bu listede görünür.",
+      "durumBaslik": "Bu durumda aday yok.",
+      "hepsiniGorun": "Bütün adayları görün"
+    },
+    "bilgi": {
+      "baslik": "Aday nedir?",
+      "tanim": "Aday, henüz müşteri olmamış kişidir.",
+      "sira": "Sıradaki işi en yakın olan aday listede üstte durur."
+    },
+    "gorunum": {
+      "etiket": "Adayları nasıl görmek istiyorsunuz?",
+      "baslik": "Görünüm",
+      "aciklama": {
+        "liste": "Liste, adayları sıradaki işine göre dizer.",
+        "tablo": "Tablo, bütün adayları alt alta gösterir.",
+        "pano": "Pano, adayları durumuna göre dizer.",
+        "bolunmus": "Bu görünüm listeyi ve seçtiğiniz adayı birlikte gösterir.",
+        "huni": "Huni, adayların adımdan adıma nasıl azaldığını gösterir.",
+        "pivot": "Özet tablo, adayları kaynağa ve duruma göre sayar.",
+        "takvim": "Takvim, adaylarla ilgili görevlerinizi gün gün gösterir."
+      }
+    },
+    "pano": {
+      "etiket": "Aday durumları",
+      "sayi": "Bu durumda {{sayi}} aday var.",
+      "surukle": "Adayı fareyle başka durumun üstüne sürükleyip bırakabilirsiniz.",
+      "tasindi": "Adayın durumunu “{{durum}}” yaptınız."
+    },
+    "tablo": {
+      "baslik": "Adaylar",
+      "aday": "Aday",
+      "kurum": "Kurum",
+      "durum": "Durum",
+      "is": "Sıradaki iş",
+      "isYok": "Açık görev yok"
+    },
+    "bolunmus": {
+      "liste": "Aday listesi",
+      "ayrinti": "Seçili aday",
+      "telefon": "Adaya dokununca ayrıntı sayfası açılır.",
+      "secin": "Listeden bir aday seçin."
+    },
+    "huni": {
+      "adimlar": "Aday hunisinin adımları",
+      "ulasan": "{{sayi}} aday bu adıma ulaştı.",
+      "gecis": "Önceki adımdaki adayların {{oran}} kadarı bu adıma geçti.",
+      "donusum": "Adayların {{oran}} kadarı fırsata dönüştü.",
+      "kayip": "{{sayi}} aday kaybedildi.",
+      "kayipYok": "Kaybedilen aday yok.",
+      "grafikOzeti": "{{ilkSayi}} aday ilk adıma ulaştı. {{sonSayi}} aday fırsata dönüştü.",
+      "bos": "Hunide gösterilecek aday yok.",
+      "bilgi": "Kayıp aday yalnız ilk adımda sayılır."
+    },
+    "sayim": {
+      "bolge": "Aday özet tablosu, yatay kayar",
+      "altBaslik": "Hücreler aday sayısını gösterir.",
+      "ozet": "Bu tabloda {{sayi}} aday var.",
+      "bos": "Tabloda gösterilecek aday yok."
+    }
+  },
+  "aday": {
+    "kurum": "{{kurum}} adlı kurumda çalışıyor.",
+    "telefonYok": "Bu adayın telefonu kayıtlı değil.",
+    "ara": "Adayı telefonla arayın",
+    "eposta": "Adaya e-posta yazın",
+    "durumBasligi": "Adayın durumu",
+    "durumEtiketi": "Adayın durumunu seçin",
+    "durumDegisti": "Adayın durumunu “{{durum}}” yaptınız.",
+    "bilgilerBasligi": "Aday bilgileri",
+    "donustu": "Bu aday fırsata dönüştü. Artık fırsat kaydından takip edin.",
+    "sorumluEtiketi": "Satış temsilcisini seçin",
+    "sorumluYardimi": "Müşteri satın alırsa hakediş bu kişiye yazılır.",
+    "sorumluDegisti": "Satış temsilcisini değiştirdiniz.",
+    "ihtiyac": "Adayın ihtiyacı şu: {{ihtiyac}}"
+  },
+  "alan": {
+    "kurum": "Kurum",
+    "unvan": "Görevi",
+    "telefon": "Telefon",
+    "eposta": "E-posta",
+    "kaynak": "Kaynak",
+    "kayit": "Kayıt günü",
+    "sonTemas": "Son görüşme",
+    "yok": "Kayıtlı değil",
+    "sonTemasYok": "Henüz görüşülmedi",
+    "sorumlu": "Satış temsilcisi",
+    "ihtiyac": "İhtiyaç"
+  },
+  "oneriler": {
+    "baslik": "Sıradaki adımlar",
+    "kaynak": "Bu adımları kural önerir. Yapay zekâ kullanılmaz."
+  },
+  "gorevler": {
+    "baslik": "Görevler",
+    "bos": "Bu kayıtta görev yok.",
+    "aciklama": "Görevi bitirince kutuyu işaretleyin.",
+    "tamamlandi": "Görevi tamamladınız.",
+    "acildi": "Görevi yeniden açtınız.",
+    "tamamlandiEtiketi": "Tamamlandı",
+    "kaydiAcin": "{{ad}} kaydını açın",
+    "ozet": {
+      "baslik": "Görevlerinizin özeti",
+      "projeBaslik": "Projedeki görevlerin özeti",
+      "bugun": "Bugün {{sayi}} göreviniz var.",
+      "projeBugun": "Bugün {{sayi}} görev var.",
+      "bugunYok": "Bugün için görev yok.",
+      "gecikti": "{{sayi}} görev gecikti.",
+      "gecikmeYok": "Geciken görev yok.",
+      "sonra": "Sonraki günlerde {{sayi}} görev var."
+    },
+    "secim": {
+      "etiket": "Hangi görevleri görmek istiyorsunuz?",
+      "acik": "Açık görevler",
+      "tamamlandi": "Tamamlananlar"
+    },
+    "grup": {
+      "gecikti": "Gecikenler",
+      "bugun": "Bugün",
+      "sonra": "Sonraki günler",
+      "tamamlandi": "Tamamlananlar"
+    },
+    "sayfaBos": {
+      "acikBaslik": "Açık göreviniz yok.",
+      "acikAciklama": "Bütün işlerinizi bitirdiniz.",
+      "tamamlandiBaslik": "Tamamlanan görev yok.",
+      "tamamlandiAciklama": "Bitirdiğiniz görevler bu listede görünür."
+    }
+  },
+  "notlar": {
+    "baslik": "Notlar",
+    "bos": "Bu kayıtta not yok.",
+    "gunluk": "Not günlüğü",
+    "yazEtiketi": "Yeni not",
+    "yerTutucu": "Notunuzu yazın",
+    "kaydet": "Notu kaydedin",
+    "kaydediliyor": "Not kaydediliyor.",
+    "kaydedildi": "Notu kaydettiniz.",
+    "siz": "Siz",
+    "tarih": "{{tarih}} günü yazıldı."
+  },
+  "gecmis": {
+    "baslik": "Geçmiş",
+    "bos": "Bu kayıtta olay yok.",
+    "kayit": "{{ad}} kaydı"
+  },
+  "firsatlar": {
+    "ozet": {
+      "baslik": "Fırsatlarınızın özeti",
+      "projeBaslik": "Projedeki fırsatların özeti",
+      "acik": "{{sayi}} açık fırsatınız var.",
+      "projeAcik": "Projede {{sayi}} açık fırsat var.",
+      "acikYok": "Açık fırsat yok.",
+      "acikTutar": "Açık fırsatların toplamı {{tutar}}.",
+      "kazanilan": "{{sayi}} fırsatı kazandınız.",
+      "projeKazanilan": "Ortaklar {{sayi}} fırsat kazandı.",
+      "kazanilanTutar": "Kazanılan fırsatların toplamı {{tutar}}."
+    },
+    "pano": {
+      "etiket": "Satış aşamaları",
+      "sayi": "Bu aşamada {{sayi}} fırsat var.",
+      "tutar": "Bu aşamadaki fırsatların toplamı {{tutar}}.",
+      "bos": "Bu aşamada fırsat yok.",
+      "surukle": "Fırsatı fareyle başka aşamanın üstüne sürükleyip bırakabilirsiniz."
+    },
+    "kart": {
+      "tutar": "Bu fırsatın tutarı {{tutar}}.",
+      "kurum": "{{kurum}} adlı kurumla yürüyor."
+    },
+    "bos": {
+      "baslik": "Henüz fırsatınız yok.",
+      "aciklama": "Yeni fırsatlar bu panoda görünür."
+    },
+    "bilgi": {
+      "baslik": "Fırsat nedir?",
+      "tanim": "Fırsat, tutarı belli olan satış görüşmesidir.",
+      "asamalar": "Fırsat ilk aşamadan son aşamaya doğru ilerler."
+    }
+  },
+  "firsat": {
+    "kapanis": "Beklenen kapanış günü {{tarih}}.",
+    "kapanisYok": "Beklenen kapanış günü kayıtlı değil.",
+    "asamaBasligi": "Satış aşaması",
+    "asamaEtiketi": "Fırsatın aşamasını seçin",
+    "asamaDegisti": "Fırsatı “{{asama}}” aşamasına taşıdınız.",
+    "sonraki": "Fırsatı “{{asama}}” aşamasına taşıyın",
+    "kazanildi": "Bu fırsatı kazandınız.",
+    "kaybedildi": "Bu fırsatı kaybettiniz.",
+    "ozetBasligi": "Fırsatın özeti",
+    "ihtiyac": "Müşterinin ihtiyacı şu: {{ihtiyac}}",
+    "beklenen": "Bu fırsatın beklenen değeri {{tutar}}.",
+    "soru": {
+      "musteri": "Müşteri kim?",
+      "kisi": "İlgili kişi kim?",
+      "ihtiyac": "Müşterinin ihtiyacı ne?",
+      "sorumlu": "Satış temsilcisi kim?",
+      "asama": "Satış hangi aşamada?",
+      "tutar": "Satış tutarı ne kadar?",
+      "olasilik": "Kazanma olasılığı ne?",
+      "sonGorusme": "Son görüşmede ne oldu?",
+      "siradaki": "Sıradaki iş ne?",
+      "zaman": "Ne zaman yapılacak?",
+      "sonuc": "Satış kazanıldı mı?",
+      "kayipNedeni": "Neden kaybedildi?"
+    },
+    "cevap": {
+      "bilinmiyor": "Henüz yazılmadı",
+      "suruyor": "Satış sürüyor",
+      "kazanildi": "Satış kazanıldı",
+      "kaybedildi": "Satış kaybedildi",
+      "isYok": "Açık görev yok",
+      "gorusmeYok": "Henüz görüşme yok",
+      "gunYok": "Gün belli değil"
+    },
+    "eksik": {
+      "baslik": "Bu fırsatta eksik bilgi var",
+      "kisi": "Görüşülen kişiyi seçin.",
+      "ihtiyac": "Müşterinin ihtiyacını yazın.",
+      "sonGorusme": "Bir görüşme kaydedin.",
+      "siradakiIs": "Sıradaki işi görev olarak ekleyin.",
+      "kapanis": "Beklenen kapanış gününü seçin."
+    },
+    "kayipAciklama": "Fırsatı kaybedildi yapmak için nedenini seçin."
+  },
+  "kisiler": {
+    "suzgec": {
+      "baslik": "Kişileri süzün",
+      "araEtiketi": "Ad ya da kurum yazın"
+    },
+    "liste": {
+      "baslik": "Kişiler",
+      "aramaSonucu": "“{{ara}}” için {{sayi}} kişi bulundu.",
+      "aramadaYok": "Bu arama için kişi yok.",
+      "aramadaYokAciklama": "Başka bir ad ya da kurum yazın."
+    },
+    "kart": {
+      "gorev": "{{kurum}} adlı kurumda {{unvan}} olarak çalışıyor.",
+      "kurum": "{{kurum}} adlı kurumda çalışıyor.",
+      "kurumYok": "Bu kişinin kurumu kayıtlı değil.",
+      "firsat": "Bu kişiyle {{sayi}} açık fırsat var.",
+      "firsatYok": "Bu kişiyle açık fırsat yok."
+    },
+    "bos": {
+      "baslik": "Henüz kişiniz yok.",
+      "aciklama": "Görüştüğünüz kişiler bu listede görünür."
+    },
+    "gorunum": {
+      "etiket": "Kişileri nasıl görmek istiyorsunuz?",
+      "baslik": "Görünüm",
+      "aciklama": {
+        "liste": "Liste, kişileri ada göre dizer.",
+        "tablo": "Tablo, bütün kişileri alt alta gösterir.",
+        "pano": "Pano, kişileri kurumuna göre dizer.",
+        "bolunmus": "Bu görünüm listeyi ve seçtiğiniz kişiyi birlikte gösterir."
+      }
+    },
+    "pano": {
+      "etiket": "Kurumlara göre kişiler",
+      "sayi": "Bu kurumda {{sayi}} kişi var."
+    },
+    "tablo": {
+      "baslik": "Kişiler",
+      "kisi": "Kişi",
+      "gorev": "Kurum ve görev",
+      "firsat": "Açık fırsat"
+    },
+    "bolunmus": {
+      "liste": "Kişi listesi",
+      "ayrinti": "Seçili kişi",
+      "telefon": "Kişiye dokununca ayrıntı sayfası açılır.",
+      "secin": "Listeden bir kişi seçin."
+    }
+  },
+  "kisi": {
+    "telefonYok": "Bu kişinin telefonu kayıtlı değil.",
+    "ara": "Kişiyi telefonla arayın",
+    "eposta": "Kişiye e-posta yazın",
+    "bilgilerBasligi": "Kişi bilgileri",
+    "firsatlarBasligi": "Bu kişinin fırsatları",
+    "firsatYok": "Bu kişinin fırsatı yok."
+  },
+  "kurumlar": {
+    "suzgec": {
+      "baslik": "Kurumları süzün",
+      "araEtiketi": "Kurum adı ya da şehir yazın"
+    },
+    "liste": {
+      "baslik": "Kurumlar",
+      "aramaSonucu": "“{{ara}}” için {{sayi}} kurum bulundu.",
+      "aramadaYok": "Bu arama için kurum yok.",
+      "aramadaYokAciklama": "Başka bir kurum adı ya da şehir yazın."
+    },
+    "kart": {
+      "kisi": "Bu kurumda {{sayi}} kişi kayıtlı.",
+      "firsat": "Bu kurumla {{sayi}} açık fırsat var.",
+      "firsatYok": "Bu kurumla açık fırsat yok.",
+      "tutar": "Açık fırsatların toplamı {{tutar}}."
+    },
+    "bos": {
+      "baslik": "Henüz kurumunuz yok.",
+      "aciklama": "Görüştüğünüz kurumlar bu listede görünür."
+    },
+    "gorunum": {
+      "etiket": "Kurumları nasıl görmek istiyorsunuz?",
+      "baslik": "Görünüm",
+      "aciklama": {
+        "liste": "Liste, kurumları ada göre dizer.",
+        "tablo": "Tablo, bütün kurumları alt alta gösterir.",
+        "pano": "Pano, kurumları şehrine göre dizer.",
+        "bolunmus": "Bu görünüm listeyi ve seçtiğiniz kurumu birlikte gösterir.",
+        "pivot": "Özet tablo, kurumları sektöre ve şehre göre sayar."
+      }
+    },
+    "pano": {
+      "etiket": "Şehirlere göre kurumlar",
+      "sayi": "Bu şehirde {{sayi}} kurum var."
+    },
+    "tablo": {
+      "baslik": "Kurumlar",
+      "kurum": "Kurum",
+      "sektor": "Sektör",
+      "sehir": "Şehir",
+      "firsat": "Açık fırsat",
+      "kisi": "Kişi"
+    },
+    "bolunmus": {
+      "liste": "Kurum listesi",
+      "ayrinti": "Seçili kurum",
+      "telefon": "Kuruma dokununca ayrıntı sayfası açılır.",
+      "secin": "Listeden bir kurum seçin."
+    },
+    "sayim": {
+      "bolge": "Kurum özet tablosu, yatay kayar",
+      "altBaslik": "Hücreler kurum sayısını gösterir.",
+      "ozet": "Bu tabloda {{sayi}} kurum var.",
+      "bos": "Tabloda gösterilecek kurum yok."
+    }
+  },
+  "kurum": {
+    "kisilerBasligi": "Bu kurumdaki kişiler",
+    "kisiYok": "Bu kurumda kayıtlı kişi yok.",
+    "firsatlarBasligi": "Bu kurumun fırsatları",
+    "firsatYok": "Bu kurumun fırsatı yok.",
+    "ustKurum": "Bu kurum {{ad}} adlı kuruma bağlıdır.",
+    "ustKurumYok": "Bu kurum başka bir kuruma bağlı değil.",
+    "ustKurumuAcin": "{{ad}} kurumunu açın",
+    "altKurumlarBasligi": "Bağlı kurumlar",
+    "ustSec": "Üst kurumu seçin",
+    "ustSecBasligi": "Üst kurum",
+    "ustSecAciklama": "Kurum bir üst kuruma bağlanır. Örneğin şube ana şirkete bağlanır.",
+    "ustKaydet": "Üst kurumu kaydedin",
+    "ustKaydedildi": "Üst kurumu kaydettiniz."
+  },
+  "gorunum": {
+    "secim": {
+      "etiket": "Fırsatları nasıl görmek istiyorsunuz?",
+      "baslik": "Görünüm"
+    },
+    "ad": {
+      "pano": "Pano",
+      "tablo": "Tablo",
+      "bolunmus": "Liste ve ayrıntı",
+      "huni": "Huni",
+      "pivot": "Özet tablo",
+      "takvim": "Takvim",
+      "zaman": "Zaman çizelgesi",
+      "liste": "Liste"
+    },
+    "aciklama": {
+      "pano": "Pano, fırsatları satış aşamasına göre dizer.",
+      "tablo": "Tablo, bütün fırsatları alt alta gösterir.",
+      "bolunmus": "Bu görünüm listeyi ve seçtiğiniz fırsatı birlikte gösterir.",
+      "huni": "Huni, fırsatların aşamadan aşamaya nasıl azaldığını gösterir.",
+      "pivot": "Özet tablo, fırsatları satıra ve aşamaya göre toplar.",
+      "takvim": "Takvim, görevlerinizi ve kapanış günlerini gün gün gösterir.",
+      "zaman": "Zaman çizelgesi, hangi kayda ne kadar süre harcandığını gösterir."
+    },
+    "tablo": {
+      "baslik": "Fırsatlar",
+      "firsat": "Fırsat",
+      "kurum": "Kurum",
+      "asama": "Aşama",
+      "tutar": "Tutar",
+      "kapanis": "Beklenen kapanış",
+      "is": "Sıradaki iş",
+      "yok": "Kayıtlı değil",
+      "isYok": "Açık görev yok"
+    },
+    "bolunmus": {
+      "liste": "Fırsat listesi",
+      "ayrinti": "Seçili fırsat",
+      "telefon": "Fırsata dokununca ayrıntı sayfası açılır.",
+      "secin": "Listeden bir fırsat seçin."
+    },
+    "huni": {
+      "grafikOzeti": "{{ilkSayi}} fırsat ilk aşamaya ulaştı. {{sonSayi}} fırsat kazanıldı.",
+      "grafikBos": "Hunide gösterilecek fırsat yok.",
+      "adimlar": "Huni adımları",
+      "ulasan": "{{sayi}} fırsat bu aşamaya ulaştı.",
+      "tutar": "Bu fırsatların toplamı {{tutar}}.",
+      "gecis": "Önceki aşamadaki fırsatların {{oran}} kadarı bu aşamaya geçti.",
+      "kazanma": "Fırsatlarınızın {{oran}} kadarını kazandınız.",
+      "projeKazanma": "Ortaklar fırsatların {{oran}} kadarını kazandı.",
+      "kaybedilen": "{{sayi}} fırsatı kaybettiniz.",
+      "projeKaybedilen": "Ortaklar {{sayi}} fırsat kaybetti.",
+      "kaybedilenYok": "Kaybedilen fırsat yok.",
+      "bilgi": "Kaybedilen fırsat yalnız ilk aşamada sayılır."
+    },
+    "pivot": {
+      "bolge": "Özet tablo, yatay kayar",
+      "satirEtiketi": "Satırlar neye göre olsun?",
+      "kurum": "Kuruma göre",
+      "ay": "Beklenen kapanış ayına göre",
+      "olcuEtiketi": "Hücrede ne görünsün?",
+      "tutar": "Tutar",
+      "sayi": "Fırsat sayısı",
+      "ozetSayi": "Bu tabloda {{sayi}} fırsat var.",
+      "ozetTutar": "Bu fırsatların toplamı {{tutar}}.",
+      "satirBasligiKurum": "Kurum",
+      "satirBasligiAy": "Kapanış ayı",
+      "toplam": "Toplam",
+      "altBaslikTutar": "Hücreler fırsatların toplam tutarını gösterir.",
+      "altBaslikSayi": "Hücreler fırsat sayısını gösterir."
+    },
+    "takvim": {
+      "baslik": "{{ay}} takvimi",
+      "onceki": "Önceki ayı görün",
+      "sonraki": "Sonraki ayı görün",
+      "ozet": "Bu ayda {{sayi}} iş var.",
+      "ozetYok": "Bu ayda iş yok.",
+      "izgara": "Ay takvimi",
+      "bugun": "Bugün",
+      "gunIsleri": "{{gun}} günü {{sayi}} iş var",
+      "ajanda": "Günlere göre işler",
+      "gorev": "Görev",
+      "kapanis": "Kapanış günü",
+      "kaydiAcin": "{{ad}} kaydını açın",
+      "gunler": {
+        "g1": "Pazartesi",
+        "g2": "Salı",
+        "g3": "Çarşamba",
+        "g4": "Perşembe",
+        "g5": "Cuma",
+        "g6": "Cumartesi",
+        "g7": "Pazar"
+      },
+      "talepBitis": "Çözüm süresi",
+      "talebiAcin": "{{ad}} talebini açın"
+    },
+    "zaman": {
+      "baslik": "{{gun}} günü başlayan hafta",
+      "onceki": "Önceki haftayı görün",
+      "sonraki": "Sonraki haftayı görün",
+      "ozet": "Bu hafta toplam {{sure}} harcandı.",
+      "ozetYok": "Bu hafta için süre kaydı yok.",
+      "bolge": "Zaman çizelgesi, yatay kayar",
+      "tablo": "Haftalık zaman çizelgesi",
+      "kayit": "Kayıt",
+      "toplam": "Toplam",
+      "gunToplami": "Günün toplamı",
+      "saat": "{{sayi}} saat",
+      "dakika": "{{sayi}} dakika",
+      "saatDakika": "{{saat}} saat {{dakika}} dakika",
+      "kisaSaat": "{{sayi}} sa",
+      "kisaDakika": "{{sayi}} dk",
+      "kisaSaatDakika": "{{saat}} sa {{dakika}} dk",
+      "kisaltma": "Tabloda “sa” saat, “dk” dakika demektir.",
+      "bilgi": "Süreyi bu ekrandan giremezsiniz. Bu sürümde çizelge yalnız okunur."
+    }
+  },
+  "islem": {
+    "baslik": "İşlemler",
+    "gorusme": "Görüşme kaydedin",
+    "gorev": "Görev ekleyin",
+    "duzenle": "Bilgileri düzenleyin",
+    "donustur": "Fırsata dönüştürün",
+    "kapat": "Pencereyi kapatın",
+    "gorusmeBasligi": "Görüşme kaydı",
+    "gorevBasligi": "Yeni görev",
+    "duzenleBasligi": "Fırsat bilgileri",
+    "donusturBasligi": "Adayı fırsata dönüştürün",
+    "kayipBasligi": "Kayıp nedeni",
+    "gorusmeKaydet": "Görüşmeyi kaydedin",
+    "gorevKaydet": "Görevi ekleyin",
+    "duzenleKaydet": "Bilgileri kaydedin",
+    "donusturKaydet": "Fırsatı açın",
+    "kayipKaydet": "Fırsatı kaybedildi yapın",
+    "gorusmeKaydedildi": "Görüşmeyi kaydettiniz.",
+    "gorevEklendi": "Görevi eklediniz.",
+    "bilgilerKaydedildi": "Bilgileri kaydettiniz.",
+    "semaHatasi": "Form açılamadı."
+  },
+  "yeniAday": {
+    "ekle": "Yeni aday ekleyin",
+    "kaydet": "Adayı kaydedin",
+    "benzerBaslik": "Benzer kayıt var",
+    "benzerAciklama": "Bu kayıtlar yeni adaya benziyor. Önce bu kayıtlara bakın.",
+    "yineDeEkle": "Yine de yeni aday ekleyin",
+    "kaydiAcin": "{{ad}} kaydını açın"
+  },
+  "yeniFirsat": {
+    "ekle": "Yeni fırsat ekleyin",
+    "kaydet": "Fırsatı kaydedin"
+  },
+  "mukerrer": {
+    "aciklama": "Mükerrer kayıt, aynı kişinin ya da kurumun iki kez kaydedilmesidir.",
+    "bosBaslik": "Mükerrer kayıt yok.",
+    "bosAciklama": "Aynı kişi ya da aynı kurum iki kez kayıtlı değil.",
+    "liste": "Mükerrer kayıt grupları",
+    "kisi": "Kişi",
+    "kurum": "Kurum",
+    "kalan": "Bu kayıt kalır.",
+    "birlestir": "{{kaynak}} kaydını {{hedef}} kaydıyla birleştirin",
+    "onayBaslik": "Bu işlem geri alınmaz",
+    "onayAciklama": "Sistem {{kaynak}} kaydını siler. Notlarını ve fırsatlarını {{hedef}} kaydına taşır.",
+    "onayla": "Kayıtları birleştirin",
+    "vazgec": "Vazgeçin",
+    "birlesti": "Kayıtları birleştirdiniz.",
+    "gor": "Mükerrer kayıtları görün"
+  },
+  "rapor": {
+    "ozet": {
+      "baslik": "Satış hattınızın özeti",
+      "projeBaslik": "Projenin satış hattı",
+      "acik": "{{sayi}} açık fırsatınız var.",
+      "projeAcik": "Projede {{sayi}} açık fırsat var.",
+      "acikYok": "Açık fırsat yok.",
+      "acikTutar": "Açık fırsatların toplamı {{tutar}}.",
+      "beklenen": "Bu fırsatların beklenen değeri {{tutar}}.",
+      "kazanma": "Kapanan fırsatların {{oran}} kadarını kazandınız.",
+      "projeKazanma": "Ortaklar kapanan fırsatların {{oran}} kadarını kazandı.",
+      "kapananYok": "Henüz kapanan fırsat yok."
+    },
+    "beklenenAciklama": "Beklenen değer, tutarın kazanma olasılığıyla çarpımıdır. Sunucu hesaplar.",
+    "tahmin": {
+      "baslik": "Satış tahmini",
+      "aciklama": "Açık fırsatlar beklenen kapanış ayına göre toplanır.",
+      "grafikOzeti": "Grafik her ayın beklenen değerini gösterir.",
+      "liste": "Aylara göre tahmin",
+      "sayi": "{{sayi}} fırsat bu ay kapanabilir.",
+      "toplam": "Bu fırsatların toplamı {{tutar}}.",
+      "beklenen": "Bu ayın beklenen değeri {{tutar}}.",
+      "bos": "Tahmin için açık fırsat yok.",
+      "belirsizSayi": "{{sayi}} fırsatın kapanış günü belirsiz.",
+      "belirsizBeklenen": "Bu fırsatların beklenen değeri {{tutar}}."
+    },
+    "performans": {
+      "baslik": "Sorumlu performansı",
+      "sorumlu": "Sorumlu",
+      "acik": "Açık fırsat",
+      "acikTutar": "Açık tutar",
+      "kazanilan": "Kazanılan",
+      "kazanilanTutar": "Kazanılan tutar",
+      "kaybedilen": "Kaybedilen",
+      "oran": "Kazanma oranı",
+      "oranYok": "Kapanan yok"
+    },
+    "kayip": {
+      "baslik": "Kayıp nedenleri",
+      "liste": "Kayıp nedenleri",
+      "sayi": "Bu neden {{sayi}} fırsat kaybettirdi.",
+      "tutar": "Bu fırsatların toplamı {{tutar}}.",
+      "bos": "Kaybedilen fırsat yok."
+    }
+  },
+  "teklif": {
+    "listeBasligi": "Teklifler",
+    "bos": "Bu fırsatta teklif yok.",
+    "hazirla": "Teklif hazırlayın",
+    "kaydet": "Teklifi kaydedin",
+    "kod": "{{kod}} numaralı teklif",
+    "toplam": "Teklifin genel toplamı {{tutar}}.",
+    "araToplam": "Ara toplam",
+    "iskonto": "İskonto",
+    "kdv": "KDV",
+    "genelToplam": "Genel toplam",
+    "onizlemeBasligi": "Teklifin hesabı",
+    "onizlemeBos": "Ürün seçince hesap burada görünür.",
+    "hesapAciklama": "Tutarları sunucu hesaplar. Döviz kuru örnek değerdir.",
+    "kalemlerBasligi": "Kalemler",
+    "bolge": "Teklif kalemleri, yatay kayar",
+    "urun": "Ürün",
+    "miktar": "Miktar",
+    "birimFiyat": "Birim fiyat",
+    "kalemToplami": "Toplam",
+    "musteri": "Teklif {{kurum}} adlı kuruma hazırlandı.",
+    "firsatiAcin": "{{ad}} fırsatını açın",
+    "hazirlandi": "Teklif {{tarih}} günü hazırlandı.",
+    "gecerlilik": "Teklif {{tarih}} gününe kadar geçerli.",
+    "gecerlilikYok": "Geçerlilik günü belirtilmedi.",
+    "durumBasligi": "Teklifin durumu",
+    "ciktiBasligi": "Teklifi gönderin ya da kaydedin",
+    "durumDegisti": "Teklifin durumunu “{{durum}}” yaptınız.",
+    "yazdir": "Teklifi yazdırın",
+    "yazdirAciklama": "Yazdırma penceresinde teklifi PDF olarak kaydedebilirsiniz.",
+    "firsatKapali": "Bu fırsat kapandı. Kapalı fırsata teklif hazırlanmaz.",
+    "durumEylemi": {
+      "gonderildi": "Teklifi gönderildi yapın",
+      "kabul": "Teklifi kabul edildi yapın",
+      "red": "Teklifi reddedildi yapın",
+      "taslak": "Teklifi taslak yapın"
+    }
+  },
+  "eposta": {
+    "hazirla": "Tanıtım e-postası hazırlayın",
+    "teklifiGonder": "Teklifi e-postayla gönderin",
+    "pdfIndir": "Teklifi PDF olarak indirin",
+    "pdfHatasi": "PDF hazırlanamadı. Lütfen yeniden deneyin.",
+    "aliciBasligi": "Alıcı ve gönderen",
+    "alici": "E-posta {{ad}} adlı kişiye gidecek. Adresi {{adres}}.",
+    "gonderen": "Gönderen {{gonderen}} olacak.",
+    "yanit": "Alıcının yanıtı {{adres}} adresine gelecek.",
+    "onizlemeBasligi": "Önizleme",
+    "konu": "Konu: {{konu}}",
+    "onizlemeCercevesi": "E-postanın önizlemesi",
+    "onizlemeIpucu": "Devamını görmek için kutunun içini kaydırın.",
+    "eklerBasligi": "Ekler",
+    "belgeBasligi": "Ekteki teklif belgesi",
+    "belgeCercevesi": "Teklif belgesinin önizlemesi",
+    "belgeAciklama": "Sunucu bu belgeyi PDF yapar ve e-postaya ekler.",
+    "metinBasligi": "Metni değiştirin ve gönderin",
+    "metinAciklama": "Metni değiştirmek zorunda değilsiniz. Hazır metin önizlemede yazıyor.",
+    "gonder": "E-postayı gönderin",
+    "gonderildi": "Bu e-postayı gönderdiniz. Yeniden göndermek için sayfayı yeniden açın.",
+    "hazirDegil": "E-posta gönderimi hazır değil",
+    "onizlemeHatasi": "Önizleme hazırlanamadı.",
+    "ayar": {
+      "durumBasligi": "Gönderimin durumu",
+      "apiVar": "Mailgun API anahtarı kayıtlı.",
+      "apiYok": "Mailgun API anahtarı kayıtlı değil.",
+      "webhookVar": "Mailgun bildirim imza anahtarı kayıtlı.",
+      "webhookYok": "Mailgun bildirim imza anahtarı kayıtlı değil.",
+      "formBasligi": "Gönderim ayarları",
+      "kaydet": "Ayarları kaydedin",
+      "kaydedildi": "Ayarları kaydettiniz.",
+      "sinaBasligi": "Bağlantı sınaması",
+      "sinaAciklama": "Sınama e-posta göndermez. Yalnız hesabı ve bağlantıyı denetler.",
+      "sina": "Bağlantıyı sınayın",
+      "adimlar": "Sınama adımları",
+      "adim": {
+        "gecti": "Geçti",
+        "kaldi": "Kaldı",
+        "atlandi": "Atlandı"
+      },
+      "ucBasligi": "Uç noktaları",
+      "ucAciklama": "Sunucu bu adresleri ayarlardan türetir. Adresleri Mailgun panelinde de kullanırsınız.",
+      "uclar": "Uç noktaları"
+    },
+    "imza": {
+      "duzenle": "İmzanızı düzenleyin",
+      "baslik": "İmzanız",
+      "aciklama": "İmzanız e-postanın ve teklif belgesinin altında yazar. Adınız ve e-posta adresiniz hesabınızdan gelir.",
+      "kaydet": "İmzayı kaydedin",
+      "kaydedildi": "İmzanızı kaydettiniz."
+    }
+  },
+  "aktarim": {
+    "disaAktar": "Listeyi dışa aktarın",
+    "indirildi": "Dosyayı indirdiniz. Dosya Excel ile açılır.",
+    "iceAktar": "Adayları içe aktarın",
+    "dosyaBasligi": "Dosyayı seçin",
+    "dosyaAciklama": "Dosya CSV olmalı. İlk satır başlıktır: Ad, Kurum, Telefon, E-posta.",
+    "dosyaExcel": "Excel dosyanızı \"CSV UTF-8\" olarak kaydedebilirsiniz.",
+    "dosyaSec": "CSV dosyası seçin",
+    "dosyaEtiketi": "CSV dosyası",
+    "secilen": "\"{{ad}}\" dosyasını seçtiniz.",
+    "okunamadi": "Dosya okunamadı. Lütfen başka bir dosya seçin.",
+    "onizlemeBasligi": "Dosyanın denetimi",
+    "yeni": "{{sayi}} aday eklenecek.",
+    "mukerrer": "{{sayi}} satırın benzeri var. Bu satırlar eklenmeyecek.",
+    "hatali": "{{sayi}} satır eksik ya da hatalı. Bu satırlar eklenmeyecek.",
+    "satirlar": "Dosyanın satırları",
+    "satir": "{{sira}}. satır",
+    "durum": {
+      "yeni": "Eklenecek",
+      "mukerrer": "Benzeri var",
+      "hatali": "Hatalı"
+    },
+    "aktarBasligi": "İçe aktarın",
+    "aktar": "Adayları ekleyin",
+    "listeyeDon": "Aday listesini açın"
+  },
+  "arama": {
+    "suzgecBasligi": "Bütün kayıtlarda arayın",
+    "araEtiketi": "Ad, kurum, telefon, e-posta ya da kod yazın",
+    "baslangic": "Aramak için en az 2 harf yazın.",
+    "kisa": "En az 2 harf yazın.",
+    "sonucSayisi": "{{sayi}} kayıt bulundu.",
+    "fazla": "{{sayi}} kayıt bulundu. İlk {{gosterilen}} kayıt görünüyor. Aramayı daraltın.",
+    "yok": "Bu aramaya uyan kayıt yok.",
+    "yokAciklama": "Yazımı kontrol edin ya da daha kısa bir metin deneyin.",
+    "liste": "Arama sonuçları",
+    "sonucBasligi": "Sonuçlar",
+    "temizle": "Aramayı temizleyin",
+    "tur": {
+      "aday": "Aday",
+      "firsat": "Fırsat",
+      "kisi": "Kişi",
+      "kurum": "Kurum",
+      "teklif": "Teklif"
+    }
+  },
+  "dosyalar": {
+    "baslik": "Dosyalar",
+    "bos": "Bu kayıtta dosya yok.",
+    "yuklenemedi": "Dosyalar yüklenemedi.",
+    "girdiEtiketi": "Eklenecek dosya",
+    "ekle": "Dosya ekleyin",
+    "indir": "Dosyayı indirin",
+    "sil": "Dosyayı silin",
+    "sizEklediniz": "Bu dosyayı {{tarih}} günü siz eklediniz.",
+    "ekleyen": "{{ad}} bu dosyayı {{tarih}} günü ekledi.",
+    "eklendi": "\"{{ad}}\" dosyasını eklediniz.",
+    "indirildi": "\"{{ad}}\" dosyasını indirdiniz.",
+    "silindi": "\"{{ad}}\" dosyasını sildiniz.",
+    "onayBaslik": "Dosya silinsin mi?",
+    "onayAciklama": "\"{{ad}}\" dosyası silinecek. Silinen dosya geri gelmez.",
+    "onayla": "Evet, dosyayı silin",
+    "vazgec": "Vazgeçin"
+  },
+  "ozelAlan": {
+    "aciklama": "Buradaki alanlar aday formunda görünür. Kapalı alanın değerleri silinmez.",
+    "listeBasligi": "Aday formunun ek alanları",
+    "liste": "Özel alanlar",
+    "ekle": "Yeni alan ekleyin",
+    "duzenle": "Alanı düzenleyin",
+    "kapat": "Alanı kapatın",
+    "ac": "Alanı açın",
+    "acik": "Açık",
+    "kapali": "Kapalı",
+    "secenekler": "Seçenekleri şunlardır: {{liste}}.",
+    "ekleBasligi": "Yeni alan",
+    "ekleAciklama": "Alanın türü sonradan değişmez. Türü dikkatle seçin.",
+    "ekleKaydet": "Alanı ekleyin",
+    "duzenleBasligi": "Alanı düzenleyin",
+    "duzenleAciklama": "Sildiğiniz seçenek formda görünmez. Kayıtlı değerler silinmez.",
+    "duzenleKaydet": "Alanı kaydedin",
+    "eklendi": "Alanı eklediniz. Alan artık aday formunda görünür.",
+    "kaydedildi": "Alanı kaydettiniz.",
+    "kapatildi": "Alanı kapattınız. Alan artık aday formunda görünmez.",
+    "acildi": "Alanı açtınız. Alan yeniden aday formunda görünür."
+  },
+  "bildirim": {
+    "aciklama": "Bildirimler yalnız bu ekranda görünür. E-posta ya da telefon bildirimi gitmez.",
+    "okunmamisBasligi": "Okunmamış bildirimler",
+    "okunmusBasligi": "Okunmuş bildirimler",
+    "tumunuOku": "Hepsini okundu yapın",
+    "okunduYap": "Okundu yapın",
+    "kaydiAc": "“{{ad}}” kaydını açın",
+    "okundu": "Bildirimi okundu yaptınız.",
+    "tumuOkundu": "Bütün bildirimleri okundu yaptınız.",
+    "bosBaslik": "Bildiriminiz yok.",
+    "bosAciklama": "Görevinizin günü gelince burada hatırlatma görürsünüz.",
+    "tur": {
+      "hatirlatma": "Hatırlatma",
+      "atama": "Atama",
+      "teklif": "Teklif",
+      "dosya": "Dosya",
+      "talep": "Destek"
+    }
+  },
+  "kullanici": {
+    "aciklama": "Projede en az bir etkin sahip kalır. Kapalı hesapla giriş yapılamaz.",
+    "listeBasligi": "Projenin kullanıcıları",
+    "liste": "Kullanıcılar",
+    "siz": "Bu hesap sizin hesabınız.",
+    "rolEtiketi": "{{ad}} adlı kullanıcının rolü",
+    "kapat": "Hesabı kapatın",
+    "ac": "Hesabı açın",
+    "rolDegisti": "{{ad}} adlı kullanıcının rolünü değiştirdiniz.",
+    "kapatildi": "{{ad}} adlı kullanıcının hesabını kapattınız.",
+    "acildi": "{{ad}} adlı kullanıcının hesabını açtınız.",
+    "davetBasligi": "Yeni kullanıcı",
+    "davetEt": "Kullanıcı davet edin",
+    "davetFormBasligi": "Kullanıcı davet edin",
+    "davetAciklama": "Sistem kullanıcıyı davet bekliyor durumunda ekler. Rolü sonra değiştirebilirsiniz.",
+    "davetGonder": "Daveti gönderin",
+    "davetEdildi": "{{ad}} adlı kullanıcıyı davet ettiniz.",
+    "davetBekliyor": "Bu kullanıcı daveti henüz kabul etmedi.",
+    "davetiIptalEt": "Daveti iptal edin"
+  },
+  "denetim": {
+    "aciklama": "Sistem her değişikliği kendiliğinden kaydeder. Kayıtlar silinmez ve değiştirilmez.",
+    "suzgecBasligi": "Kayıtları süzün",
+    "eylemEtiketi": "Hangi işlemleri görmek istiyorsunuz?",
+    "kullaniciEtiketi": "Kimin işlemlerini görmek istiyorsunuz?",
+    "butunEylemler": "Bütün işlemler",
+    "butunKullanicilar": "Bütün kullanıcılar",
+    "temizle": "Süzgeci temizleyin",
+    "listeBasligi": "İşlemler",
+    "liste": "Denetim kaydı",
+    "zaman": "{{tarih}}, saat {{saat}}",
+    "kayit": "İşlem “{{ad}}” kaydında yapıldı. Kayıt kodu {{kod}}.",
+    "onceki": "Önceki sayfa",
+    "sonraki": "Sonraki sayfa",
+    "sayfalar": "Sayfalar"
+  },
+  "abonelik": {
+    "planBasligi": "Planınız",
+    "alan": {
+      "plan": "Plan",
+      "sinir": "Kullanıcı sınırı",
+      "donem": "Ödeme dönemi",
+      "tutar": "Dönem tutarı",
+      "bitis": "Bitiş günü"
+    },
+    "kullaniciSayisi": "{{sayi}} kullanıcı",
+    "bildirimBasligi": "Ödeme bildirimi",
+    "bildirimAciklama": "Ödemeyi havale ya da EFT ile yapın. Sonra ödemeyi buradan bildirin.",
+    "kartYok": "Bu ekranda kart bilgisi istenmez.",
+    "bildirimYetkisi": "Ödemeyi yalnız işletme sahibi bildirir. Siz bildirimi onaylar ya da reddedersiniz.",
+    "bildir": "Ödeme bildirin",
+    "bildirBasligi": "Ödeme bildirimi",
+    "bildirAciklama": "Bildirim onaylanınca abonelik süreniz bir dönem uzar.",
+    "bildirKaydet": "Bildirimi gönderin",
+    "odemelerBasligi": "Ödeme geçmişi",
+    "odemeler": "Ödemeler",
+    "odemeBasligi": "{{kod}} numaralı ödeme",
+    "odemeYok": "Bildirilen ödeme yok.",
+    "onayla": "Ödemeyi onaylayın",
+    "reddet": "Ödemeyi reddedin",
+    "bildirildi": "Ödemeyi bildirdiniz. Bildirim onay bekliyor.",
+    "onaylandi": "Ödemeyi onayladınız. Abonelik süresi uzadı.",
+    "reddedildi": "Ödemeyi reddettiniz."
+  },
+  "destek": {
+    "ozetBasligi": "Destek özeti",
+    "ozet": {
+      "acik": "{{sayi}} açık talep var.",
+      "benim": "{{sayi}} açık talep size atanmış.",
+      "bekleyen": "{{sayi}} talep yanıtınızı bekliyor.",
+      "gecen": "{{sayi}} talebin çözüm süresi geçti."
+    },
+    "yeni": "Yeni destek talebi açın",
+    "yeniKaydet": "Talebi açın",
+    "suzgec": {
+      "baslik": "Talepleri süzün",
+      "araEtiketi": "Konu, müşteri ya da talep kodu yazın",
+      "durum": "Hangi durumdaki talepleri görmek istiyorsunuz?",
+      "butunDurumlar": "Bütün durumlar",
+      "kapsam": "Kimin taleplerini görmek istiyorsunuz?",
+      "oncelik": "Hangi öncelikteki talepleri görmek istiyorsunuz?",
+      "butunOncelikler": "Bütün öncelikler"
+    },
+    "kapsam": {
+      "hepsi": "Bütün talepler",
+      "benim": "Bana atanan talepler",
+      "atanmamis": "Sorumlusu olmayan talepler"
+    },
+    "oncelik": {
+      "dusuk": "Düşük",
+      "orta": "Orta",
+      "yuksek": "Yüksek",
+      "acil": "Acil"
+    },
+    "sonuc": "{{sayi}} talep görünüyor.",
+    "bos": {
+      "baslik": "Bu süzgece uyan talep yok.",
+      "aciklama": "Süzgeci değiştirin ya da yeni bir talep açın."
+    },
+    "gorunum": {
+      "etiket": "Talepleri nasıl görmek istiyorsunuz?",
+      "baslik": "Görünüm",
+      "tablo": "Tablo, talepleri alt alta gösterir. Yanıt bekleyen talep en üsttedir.",
+      "pano": "Pano, talepleri durumuna göre dizer.",
+      "bolunmus": "Bu görünüm listeyi ve seçtiğiniz talebi birlikte gösterir.",
+      "takvim": "Takvim, açık talepleri çözüm süresinin bittiği günde gösterir."
+    },
+    "tablo": {
+      "baslik": "Destek talepleri",
+      "konu": "Konu",
+      "musteri": "Müşteri",
+      "durum": "Durum",
+      "oncelik": "Öncelik",
+      "sorumlu": "Sorumlu",
+      "sure": "Çözüm süresi",
+      "sorumluYok": "Sorumlusu yok"
+    },
+    "pano": {
+      "etiket": "Talep durumları",
+      "sayi": "Bu durumda {{sayi}} talep var.",
+      "surukle": "Talebi fareyle başka durumun üstüne sürükleyip bırakabilirsiniz.",
+      "tasindi": "Talebi “{{durum}}” durumuna taşıdınız."
+    },
+    "bolunmus": {
+      "liste": "Talep listesi",
+      "ayrinti": "Seçili talep",
+      "telefon": "Talebe dokununca ayrıntı sayfası açılır.",
+      "secin": "Listeden bir talep seçin."
+    },
+    "kart": {
+      "musteri": "Talebi {{ad}} açtı.",
+      "sorumlu": "Talebin sorumlusu {{ad}}.",
+      "sorumluYok": "Bu talebin sorumlusu yok."
+    },
+    "bekleyen": {
+      "biz": "Sıra sizde. Müşteri yanıt bekliyor.",
+      "musteri": "Sıra müşteride. Müşterinin yanıtı bekleniyor.",
+      "yok": "Bu talepte bekleyen iş yok."
+    },
+    "talep": {
+      "kategori": "Konu",
+      "oncelikAlani": "Öncelik",
+      "tur": "Tür",
+      "eposta": "Müşterinin e-postası",
+      "acilis": "Açılış",
+      "yok": "Kayıtlı değil",
+      "yazismaBasligi": "Yazışma",
+      "yazisma": "Talebin yazışması",
+      "yazismaBos": "Bu talepte henüz yazışma yok.",
+      "siz": "Siz",
+      "musteri": "Müşteri: {{ad}}",
+      "icNot": "İç not: {{ad}}",
+      "icNotSiz": "İç not: siz",
+      "olay": "Olay",
+      "zaman": "{{tarih}}, saat {{saat}}",
+      "yanitBasligi": "Yanıt yazın",
+      "yanitAciklama": "Yanıt müşteriye e-postayla gider. İç notu yalnız ekip görür.",
+      "yanitGonder": "Gönderin",
+      "saltOkur": "Bu talebi yalnız okuyabilirsiniz.",
+      "hazirYanit": "Hazır yanıt kullanmak ister misiniz?",
+      "hazirYanitYok": "Hazır yanıt kullanmayın",
+      "hazirYanitDoldu": "Hazır yanıt kutuya yazıldı. Göndermeden önce okuyun.",
+      "yanitGitti": "Yanıtı gönderdiniz. Talep yanıtlandı oldu.",
+      "notEklendi": "İç notu eklediniz.",
+      "islemBasligi": "İşlemler",
+      "oncelikEtiketi": "Talebin önceliği",
+      "sorumluEtiketi": "Talebin sorumlusu",
+      "sorumluYok": "Sorumlusu yok",
+      "gecis": {
+        "acik": "Talebi yeniden açın",
+        "beklemede": "Talebi beklemeye alın",
+        "cozuldu": "Talebi çözüldü yapın",
+        "kapali": "Talebi kapatın"
+      },
+      "durumDegisti": "Talebin durumunu “{{durum}}” yaptınız.",
+      "oncelikDegisti": "Talebin önceliğini değiştirdiniz.",
+      "sorumluDegisti": "Talebin sorumlusunu değiştirdiniz.",
+      "baglarBasligi": "Bağlı kayıtlar",
+      "bagYok": "Bu talep bir kayda bağlı değil.",
+      "bag": {
+        "kisi": "Kişi kaydını açın",
+        "kurum": "“{{ad}}” kurumunu açın",
+        "firsat": "Fırsat kaydını açın",
+        "aday": "Aday kaydını açın"
+      },
+      "cozumBitisi": "Çözüm süresinin bittiği an"
+    },
+    "bolum": {
+      "baslik": "Destek talepleri",
+      "bos": "Bu kayda bağlı destek talebi yok.",
+      "ac": "Destek talebi açın"
+    },
+    "rapor": {
+      "ozetBasligi": "Destek özeti",
+      "acik": "{{sayi}} açık talep var.",
+      "cozulen": "{{sayi}} talep çözüldü ya da kapandı.",
+      "ilkYanit": "İlk yanıt ortalama {{dakika}} dakikada yazıldı.",
+      "ilkYanitYok": "Henüz yanıtlanan talep yok.",
+      "cozum": "Talepler ortalama {{saat}} saatte çözüldü.",
+      "cozumYok": "Henüz çözülen talep yok.",
+      "uyum": "Çözülen taleplerin {{oran}} kadarı süresinde çözüldü.",
+      "kategoriBasligi": "Konuya göre talepler",
+      "kategori": "{{ad}} konusunda {{sayi}} talep var.",
+      "sorumluBasligi": "Sorumlulara göre talepler",
+      "sorumluBos": "Sorumlusu olan talep yok.",
+      "tablo": {
+        "baslik": "Sorumlulara göre talepler",
+        "sorumlu": "Sorumlu",
+        "acik": "Açık",
+        "cozulen": "Çözülen",
+        "gecen": "Süresi geçen"
+      },
+      "bilgi": "Sayılar yalnız görebildiğiniz talepleri kapsar."
+    },
+    "hazir": {
+      "aciklama": "Hazır yanıt, sık yazılan bir yanıtın taslağıdır. Yer tutucuları sunucu doldurur.",
+      "listeBasligi": "Hazır yanıtlar",
+      "liste": "Hazır yanıtlar",
+      "bos": "Henüz hazır yanıt yok.",
+      "ekle": "Yeni hazır yanıt ekleyin",
+      "duzenle": "Yanıtı düzenleyin",
+      "sil": "Yanıtı silin",
+      "ekleBasligi": "Yeni hazır yanıt",
+      "duzenleBasligi": "Hazır yanıtı düzenleyin",
+      "kaydet": "Yanıtı kaydedin",
+      "eklendi": "Hazır yanıtı eklediniz.",
+      "kaydedildi": "Hazır yanıtı kaydettiniz.",
+      "silindi": "“{{ad}}” adlı hazır yanıtı sildiniz.",
+      "onayBaslik": "Hazır yanıt silinsin mi?",
+      "onayAciklama": "“{{ad}}” adlı hazır yanıt silinecek. Silinen yanıt geri gelmez.",
+      "onayla": "Evet, yanıtı silin",
+      "vazgec": "Vazgeçin",
+      "herKonu": "Her konuda kullanılır.",
+      "konu": "{{ad}} konusunda kullanılır."
+    },
+    "kategori": {
+      "satisOncesi": "Satış öncesi soru",
+      "satisSonrasi": "Satış sonrası destek"
+    }
+  },
+  "izin": {
+    "saltOkurKayit": "Bu kaydı yalnız görebilirsiniz.",
+    "saltOkurListe": "Kayıtları yalnız görebilirsiniz. Yeni kayıt ekleyemezsiniz.",
+    "saltOkurForm": "Kayıtları yalnız görebilirsiniz. Bu yüzden yeni kayıt ekleyemezsiniz.",
+    "okunamadi": "İzinleriniz okunamadı. İşlem düğmeleri bu yüzden gizli. Lütfen sayfayı yenileyin.",
+    "birlestiremez": "Benzer kayıtları yalnız görebilirsiniz. Kayıtları birleştiremezsiniz.",
+    "saltOkurGorev": "Görevleri yalnız görebilirsiniz. Görevi tamamlayamazsınız.",
+    "teklifDegistiremez": "Teklifin durumunu değiştiremezsiniz.",
+    "teklifGonderemez": "Teklifi e-postayla gönderemezsiniz. Teklifi indirebilir ve yazdırabilirsiniz."
+  }
+}

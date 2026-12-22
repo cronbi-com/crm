@@ -1,0 +1,411 @@
+/*
+ * Masaüstü ödeme talepleri. Solda talep tablosu, sağda seçili talebin ayrıntısı durur.
+ * Yüzeyler beyazdır, büyük yarıçaplıdır ve yüzey gölgesi taşır. Kenarlık ve renkli kenar çizgisi yoktur.
+ */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+/* Süzgeç çubuğu sayfa kayarken üstte kalır. */
+.cubuk {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Üç özet sayı yan yana durur. Her sayı kendi yüzeyindedir. */
+.ozet {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--sp-bosluk-b4);
+}
+
+.sayi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.sayiBasligi {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.sayiDegeri {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.metin {
+  margin: 0;
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.metin time {
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.ikincil {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-odak-aralik);
+}
+
+.sonuc:empty {
+  display: none;
+}
+
+.sonucCumlesi {
+  margin: 0;
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/* Tablo ve ayrıntı yan yana durur. Dar masaüstünde ayrıntı tablonun altına iner. */
+.bolme {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  align-items: start;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+@media (width < 72rem) {
+  .bolme {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Uzun tabloda ayrıntı paneli görünür kalır. Panel kendi içinde kayar. */
+@media (width >= 72rem) {
+  .bolme > .ayrinti {
+    position: sticky;
+    inset-block-start: calc(var(--sp-bosluk-b6) * 4.5);
+    max-block-size: calc(100dvh - var(--sp-bosluk-b6) * 5);
+    overflow-y: auto;
+  }
+}
+
+.tabloAlani {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.tabloUstu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b3);
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.toplu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+}
+
+/* Kaydırma yalnız bu bölgede olur. Sayfa yana taşmaz. */
+.tabloBolgesi {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.tablo {
+  inline-size: 100%;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.tabloBolgesi .tablo :global(.ant-table),
+.tabloBolgesi .tablo :global(.ant-table-container) {
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin);
+}
+
+.tabloBolgesi .tablo :global(.ant-table-thead > tr > th),
+.tabloBolgesi .tablo :global(.ant-table-tbody > tr > td) {
+  padding: var(--sp-tablo-dolgu);
+  vertical-align: middle;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.tabloBolgesi .tablo :global(.ant-table-thead > tr > th) {
+  background: var(--sp-renk-yuzey-ikincil);
+  border-bottom: 0;
+  border-radius: 0;
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  white-space: nowrap;
+}
+
+/* Ayrıntısı açık satır yüzey tonuyla ayrılır. */
+.tabloBolgesi .tablo .seciliSatir > td {
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.ortakHucresi .ikincil,
+.etiketHucresi,
+.etiketHucresi *,
+.gunHucresi {
+  white-space: nowrap;
+}
+
+.tutarHucresi {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/* Ortak adı ayrıntıyı açan düğmedir. Görünüşü sade bir bağlantıdır. */
+.ortakDugmesi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ortakMetni {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.ortakAdi {
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-odak-aralik);
+}
+
+.ortakDugmesi[aria-current='true'] .ortakAdi {
+  color: var(--sp-renk-baslik);
+  text-decoration: none;
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.avatar {
+  flex: none;
+  background: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/* Seçili talebin ayrıntı paneli. */
+.ayrinti {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  padding: var(--sp-bosluk-b6);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  min-inline-size: 0;
+}
+
+.kisi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.kisi .avatar {
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.kisiMetni {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.ayrintiBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+/*
+ * Tutar alanı ayrıntı kartının içindedir. Ayrı yüzey almaz. Kutu içinde kutu olmaz.
+ * Üstündeki ve altındaki ince çizgi onu diğer bilgilerden ayırır.
+ */
+.tutarAlani {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding-block: var(--sp-bosluk-b4);
+  box-shadow:
+    inset 0 1px 0 var(--sp-renk-ayirici),
+    inset 0 -1px 0 var(--sp-renk-ayirici);
+}
+
+.tutar {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.dokum :global(.ant-descriptions-item-label),
+.dokum :global(.ant-descriptions-item-content) {
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.dokum :global(.ant-descriptions-item-label) {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.dokum :global(.ant-descriptions-item-content) {
+  color: var(--sp-renk-metin);
+  font-variant-numeric: tabular-nums;
+}
+
+.dugmeler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Onay penceresi. */
+.pencereGovdesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+}
+
+.pencereAlti {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-bosluk-b2);
+}
+
+.pencereAdi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/*
+ * Seçili liste onay penceresinin içindedir. Ayrı yüzey almaz. Kutu içinde kutu olmaz.
+ * Satırlar ince ayırıcı çizgiyle ayrılır.
+ */
+.seciliListe {
+  max-block-size: 18rem;
+  overflow-y: auto;
+  box-shadow:
+    inset 0 1px 0 var(--sp-renk-ayirici),
+    inset 0 -1px 0 var(--sp-renk-ayirici);
+}
+
+.seciliListe .seciliOge {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b2) 0;
+  font-size: var(--sp-yazi-govde);
+}
+
+.seciliListe .seciliOge .ortakAdi {
+  color: var(--sp-renk-baslik);
+  text-decoration: none;
+}
+
+.seciliTutar {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Satırın AI düğmesi son hücrededir. Hücre yalnız düğme kadar yer alır.
+ * Tablo yana kayınca hücre görünen alanın sağında kalır. Böylece düğme hep görünür.
+ */
+.tabloBolgesi .tablo :global(.ant-table-tbody > tr > td).aiHucresi,
+.tabloBolgesi .tablo :global(.ant-table-thead > tr > th).aiHucresi {
+  inline-size: 1%;
+  padding: var(--sp-bosluk-b1);
+  white-space: nowrap;
+}
+
+/* Görünmeyen ama ekran okuyucunun okuduğu yazı. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

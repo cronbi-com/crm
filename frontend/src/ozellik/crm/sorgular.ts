@@ -1,0 +1,1178 @@
+/**
+ * CRM özelliğinin Model katmanı: sorgular ve yazma işlemleri.
+ *
+ * Sayıları, toplamları ve "gecikti" bilgisini sunucu verir. Burada hesap yapılmaz.
+ * Her yazma işleminden sonra bütün CRM sorguları yenilenir. Böylece liste, pano,
+ * görevler ve kayıt sayfası aynı veriyi gösterir.
+ */
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
+import { api, sorguAnahtari, type Sema } from '@/baglanti/api';
+
+export type Aday = Sema<'CrmAday'>;
+export type AdayDurumu = Sema<'CrmAdayDurumu'>;
+export type AdayListesi = Sema<'CrmAdayListesi'>;
+export type AdayAyrintisi = Sema<'CrmAdayAyrintisi'>;
+export type Firsat = Sema<'CrmFirsat'>;
+export type Asama = Sema<'CrmAsama'>;
+export type AsamaKodu = Sema<'CrmAsamaKodu'>;
+export type FirsatPanosu = Sema<'CrmFirsatPanosu'>;
+export type FirsatAyrintisi = Sema<'CrmFirsatAyrintisi'>;
+export type Kisi = Sema<'CrmKisi'>;
+export type KisiAyrintisi = Sema<'CrmKisiAyrintisi'>;
+export type Kurum = Sema<'CrmKurum'>;
+export type KurumAyrintisi = Sema<'CrmKurumAyrintisi'>;
+export type Gorev = Sema<'CrmGorev'>;
+export type GorevListesi = Sema<'CrmGorevListesi'>;
+export type GorevDurumu = Gorev['durum'];
+export type Not = Sema<'CrmNot'>;
+export type Hareket = Sema<'CrmHareket'>;
+export type Oneri = Sema<'CrmOneri'>;
+export type KayitTuru = Sema<'CrmKayitTuru'>;
+export type IsZamani = Sema<'CrmIsZamani'>;
+export type Huni = Sema<'CrmHuni'>;
+export type Pivot = Sema<'CrmPivot'>;
+export type PivotBoyutu = Sema<'CrmPivotBoyutu'>;
+export type Takvim = Sema<'CrmTakvim'>;
+export type TakvimGunu = Sema<'CrmTakvimGunu'>;
+export type ZamanCizelgesi = Sema<'CrmZamanCizelgesi'>;
+export type FormAdi = Sema<'CrmFormAdi'>;
+export type FormVerisi = Record<string, unknown>;
+export type Secenek = Sema<'CrmSecenek'>;
+export type KayipNedeni = Sema<'CrmKayipNedeniKodu'>;
+export type MukerrerKaydi = Sema<'CrmMukerrerKaydi'>;
+export type MukerrerGrubu = Sema<'CrmMukerrerGrubu'>;
+export type DonusumSonucu = Sema<'CrmDonusumSonucu'>;
+export type Rapor = Sema<'CrmRapor'>;
+export type Teklif = Sema<'CrmTeklif'>;
+export type TeklifOnizleme = Sema<'CrmTeklifOnizleme'>;
+export type TeklifDurumu = Sema<'CrmTeklifDurumu'>;
+export type ParaBirimi = Sema<'CrmParaBirimi'>;
+export type EpostaIstegi = Sema<'CrmEpostaIstegi'>;
+export type EpostaOnizleme = Sema<'CrmEpostaOnizleme'>;
+export type EpostaAyarlari = Sema<'CrmEpostaAyarlari'>;
+export type EpostaSinama = Sema<'CrmEpostaSinama'>;
+
+function dolu<T>(veri: T | undefined): T {
+  if (veri === undefined) throw new Error('Sunucu boş yanıt döndü.');
+  return veri;
+}
+
+export function useAdaylarSorgusu(durum: AdayDurumu | null, etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAdaylar(durum ?? undefined),
+    queryFn: async ({ signal }): Promise<AdayListesi> => {
+      const { data } = await api.GET('/crm/adaylar', {
+        params: { query: durum ? { durum } : {} },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: etkin,
+  });
+}
+
+export function useAdaySorgusu(kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAday(kod),
+    queryFn: async ({ signal }): Promise<AdayAyrintisi> => {
+      const { data } = await api.GET('/crm/adaylar/{kod}', { params: { path: { kod } }, signal });
+      return dolu(data);
+    },
+    enabled: kod.length > 0,
+  });
+}
+
+export function useFirsatPanosuSorgusu(etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmFirsatlar(),
+    queryFn: async ({ signal }): Promise<FirsatPanosu> => {
+      const { data } = await api.GET('/crm/firsatlar', { signal });
+      return dolu(data);
+    },
+    enabled: etkin,
+  });
+}
+
+export function useFirsatSorgusu(kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmFirsat(kod),
+    queryFn: async ({ signal }): Promise<FirsatAyrintisi> => {
+      const { data } = await api.GET('/crm/firsatlar/{kod}', { params: { path: { kod } }, signal });
+      return dolu(data);
+    },
+    enabled: kod.length > 0,
+  });
+}
+
+export function useKisilerSorgusu(etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmKisiler(),
+    queryFn: async ({ signal }): Promise<Kisi[]> => {
+      const { data } = await api.GET('/crm/kisiler', { signal });
+      return dolu(data).kisiler;
+    },
+    enabled: etkin,
+  });
+}
+
+export function useKisiSorgusu(kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmKisi(kod),
+    queryFn: async ({ signal }): Promise<KisiAyrintisi> => {
+      const { data } = await api.GET('/crm/kisiler/{kod}', { params: { path: { kod } }, signal });
+      return dolu(data);
+    },
+    enabled: kod.length > 0,
+  });
+}
+
+export function useKurumlarSorgusu(etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmKurumlar(),
+    queryFn: async ({ signal }): Promise<Kurum[]> => {
+      const { data } = await api.GET('/crm/kurumlar', { signal });
+      return dolu(data).kurumlar;
+    },
+    enabled: etkin,
+  });
+}
+
+export function useKurumSorgusu(kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmKurum(kod),
+    queryFn: async ({ signal }): Promise<KurumAyrintisi> => {
+      const { data } = await api.GET('/crm/kurumlar/{kod}', { params: { path: { kod } }, signal });
+      return dolu(data);
+    },
+    enabled: kod.length > 0,
+  });
+}
+
+export function useGorevlerSorgusu(durum: GorevDurumu | null, etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmGorevler(durum ?? undefined),
+    queryFn: async ({ signal }): Promise<GorevListesi> => {
+      const { data } = await api.GET('/crm/gorevler', {
+        params: { query: durum ? { durum } : {} },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: etkin,
+  });
+}
+
+export function useHuniSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmHuni(),
+    queryFn: async ({ signal }): Promise<Huni> => {
+      const { data } = await api.GET('/crm/huni', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export function usePivotSorgusu(satir: PivotBoyutu) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmPivot(satir),
+    queryFn: async ({ signal }): Promise<Pivot> => {
+      const { data } = await api.GET('/crm/pivot', { params: { query: { satir } }, signal });
+      return dolu(data);
+    },
+  });
+}
+
+/** Takvim. `kayitTuru` verilirse yalnız o türdeki kayıtların işleri gelir. */
+export function useTakvimSorgusu(ay: string | undefined, kayitTuru?: KayitTuru) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTakvim(ay, kayitTuru),
+    queryFn: async ({ signal }): Promise<Takvim> => {
+      const { data } = await api.GET('/crm/takvim', {
+        params: {
+          query: { ...(ay ? { ay } : {}), ...(kayitTuru ? { kayit_turu: kayitTuru } : {}) },
+        },
+        signal,
+      });
+      return dolu(data);
+    },
+  });
+}
+
+export function useZamanCizelgesiSorgusu(hafta: string | undefined) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmZamanCizelgesi(hafta),
+    queryFn: async ({ signal }): Promise<ZamanCizelgesi> => {
+      const { data } = await api.GET('/crm/zaman-cizelgesi', {
+        params: { query: hafta ? { hafta } : {} },
+        signal,
+      });
+      return dolu(data);
+    },
+  });
+}
+
+/** Yazma bitince bütün CRM sorgularını yeniler. Hata olsa da yeniler. Böylece eski sürüm kalmaz. */
+function crmYenile(istemci: QueryClient) {
+  return istemci.invalidateQueries({ queryKey: sorguAnahtari.crm() });
+}
+
+/** Formun şeması. Form bu şemadan çizilir. Şirketin kendi alanları da şemadadır. */
+export function useFormSemasiSorgusu(form: FormAdi, etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmSema(form),
+    queryFn: async ({ signal }): Promise<unknown> => {
+      const { data } = await api.GET('/crm/sema/{form}', { params: { path: { form } }, signal });
+      return dolu(data).sema;
+    },
+    enabled: etkin,
+  });
+}
+
+/** Atanabilecek sorumlular. Yalnız yönetim ekibi için istenir. */
+export function useSorumlularSorgusu(etkin: boolean) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmSorumlular(),
+    queryFn: async ({ signal }): Promise<Secenek[]> => {
+      const { data } = await api.GET('/crm/sorumlular', { signal });
+      return dolu(data).sorumlular;
+    },
+    enabled: etkin,
+  });
+}
+
+export function useMukerrerlerSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmMukerrerler(),
+    queryFn: async ({ signal }): Promise<MukerrerGrubu[]> => {
+      const { data } = await api.GET('/crm/mukerrerler', { signal });
+      return dolu(data).gruplar;
+    },
+  });
+}
+
+export function useAdayGuncelle(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmAdayGuncelleme'>): Promise<AdayAyrintisi> => {
+      const { data } = await api.PATCH('/crm/adaylar/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAday(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useAdayEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmYeniKayit'>): Promise<AdayAyrintisi> => {
+      const { data } = await api.POST('/crm/adaylar', { body: istek });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Yeni kayda benzeyen kayıtları sorar. Kayıt eklemez. */
+export function useMukerrerDenetimi() {
+  return useMutation({
+    mutationFn: async (alanlar: FormVerisi): Promise<MukerrerKaydi[]> => {
+      const { data } = await api.POST('/crm/mukerrer-denetimi', { body: { alanlar } });
+      return dolu(data).eslesmeler;
+    },
+  });
+}
+
+export function useAdayDonustur(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmDonusumIstegi'>): Promise<DonusumSonucu> => {
+      const { data } = await api.POST('/crm/adaylar/{kod}/donustur', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useFirsatEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (alanlar: FormVerisi): Promise<FirsatAyrintisi> => {
+      const { data } = await api.POST('/crm/firsatlar', { body: { alanlar } });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useFirsatGuncelle(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmFirsatGuncelleme'>): Promise<FirsatAyrintisi> => {
+      const { data } = await api.PATCH('/crm/firsatlar/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmFirsat(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useGorevDurumuDegistir() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: {
+      kod: string;
+      durum: GorevDurumu;
+      surum: string;
+    }): Promise<Gorev> => {
+      const { data } = await api.PATCH('/crm/gorevler/{kod}', {
+        params: { path: { kod: istek.kod } },
+        body: { durum: istek.durum, surum: istek.surum },
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Kayda görev ekler. Alanlar görev formunun şemasına uyar. */
+export function useGorevEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmKayitIstegi'>): Promise<Gorev> => {
+      const { data } = await api.POST('/crm/gorevler', { body: istek });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Kayda görüşme kaydı ekler. Alanlar görüşme formunun şemasına uyar. */
+export function useGorusmeEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmKayitIstegi'>): Promise<Hareket> => {
+      const { data } = await api.POST('/crm/hareketler', { body: istek });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useNotEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmYeniNot'>): Promise<Not> => {
+      const { data } = await api.POST('/crm/notlar', { body: istek });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useBirlestir() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (
+      istek: Sema<'CrmBirlestirmeIstegi'>,
+    ): Promise<Sema<'CrmBirlestirmeSonucu'>> => {
+      const { data } = await api.POST('/crm/birlestir', { body: istek });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useRaporSorgusu(etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmRapor(),
+    queryFn: async ({ signal }): Promise<Rapor> => {
+      const { data } = await api.GET('/crm/rapor', { signal });
+      return dolu(data);
+    },
+    enabled: etkin,
+  });
+}
+
+export function useTekliflerSorgusu(firsatKodu: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTeklifler(firsatKodu),
+    queryFn: async ({ signal }): Promise<Teklif[]> => {
+      const { data } = await api.GET('/crm/teklifler', {
+        params: { query: { firsat: firsatKodu } },
+        signal,
+      });
+      return dolu(data).teklifler;
+    },
+    enabled: firsatKodu.length > 0,
+  });
+}
+
+export function useTeklifSorgusu(kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTeklif(kod),
+    queryFn: async ({ signal }): Promise<Teklif> => {
+      const { data } = await api.GET('/crm/teklifler/{kod}', { params: { path: { kod } }, signal });
+      return dolu(data);
+    },
+    enabled: kod.length > 0,
+  });
+}
+
+/**
+ * Kaydedilmemiş teklifin hesabı. Tutarları sunucu hesaplar.
+ * Form değişince yeni hesap istenir ve eski istek iptal edilir. Yeni hesap gelene kadar eski hesap görünür.
+ */
+export function useTeklifOnizlemeSorgusu(firsatKodu: string, alanlar: FormVerisi | null) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTeklifOnizleme(firsatKodu, JSON.stringify(alanlar)),
+    queryFn: async ({ signal }): Promise<TeklifOnizleme> => {
+      const { data } = await api.POST('/crm/teklifler/onizle', {
+        body: { firsat_kodu: firsatKodu, alanlar: alanlar ?? {} },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: alanlar !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+export function useTeklifEkle(firsatKodu: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (alanlar: FormVerisi): Promise<Teklif> => {
+      const { data } = await api.POST('/crm/teklifler', {
+        body: { firsat_kodu: firsatKodu, alanlar },
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useTeklifGuncelle(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmTeklifGuncelleme'>): Promise<Teklif> => {
+      const { data } = await api.PATCH('/crm/teklifler/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTeklif(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useEpostaSecenekleriSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmEpostaSecenekleri(),
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/crm/eposta/secenekler', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+/**
+ * Gönderilecek e-postanın önizlemesi. Alıcıyı, metni ve eki sunucu hazırlar.
+ * İstek değişince yeni önizleme istenir. Yenisi gelene kadar eskisi görünür.
+ */
+export function useEpostaOnizlemeSorgusu(istek: EpostaIstegi | null) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmEpostaOnizleme(JSON.stringify(istek)),
+    queryFn: async ({ signal }): Promise<EpostaOnizleme> => {
+      if (!istek) throw new Error('İstek yok.');
+      const { data } = await api.POST('/crm/eposta/onizle', { body: istek, signal });
+      return dolu(data);
+    },
+    enabled: istek !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+/** E-postayı gönderir. Aynı anahtarla gelen ikinci istek yeni e-posta göndermez. */
+export function useEpostaGonder() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ istek, anahtar }: { istek: EpostaIstegi; anahtar: string }) => {
+      const { data } = await api.POST('/crm/eposta/gonder', {
+        body: istek,
+        params: { header: { 'Idempotency-Key': anahtar } },
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useEpostaAyarlariSorgusu(etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmEpostaAyarlari(),
+    queryFn: async ({ signal }): Promise<EpostaAyarlari> => {
+      const { data } = await api.GET('/crm/eposta/ayarlar', { signal });
+      return dolu(data);
+    },
+    enabled: etkin,
+    retry: false,
+  });
+}
+
+export function useEpostaAyarKaydet() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmEpostaAyarGuncelleme'>): Promise<EpostaAyarlari> => {
+      const { data } = await api.PUT('/crm/eposta/ayarlar', { body: istek });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmEpostaAyarlari(), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useEpostaSina() {
+  return useMutation({
+    mutationFn: async (): Promise<EpostaSinama> => {
+      const { data } = await api.POST('/crm/eposta/ayarlar/sina');
+      return dolu(data);
+    },
+  });
+}
+
+/** Teklifin PDF belgesini sunucudan alır. Belgeyi sunucu hazırlar. */
+export async function teklifPdfGetir(kod: string): Promise<Blob> {
+  const { data } = await api.GET('/crm/teklifler/{kod}/pdf', {
+    params: { path: { kod } },
+    parseAs: 'blob',
+  });
+  return dolu(data);
+}
+
+export type DisaAktarilanListe = 'aday' | 'firsat' | 'kisi' | 'kurum';
+
+/** Listeyi CSV dosyası olarak sunucudan alır. Dosyayı sunucu hazırlar. */
+export async function listeCsvGetir(tur: DisaAktarilanListe): Promise<Blob> {
+  const { data } = await api.GET('/crm/disa-aktar', {
+    params: { query: { tur } },
+    parseAs: 'blob',
+  });
+  return dolu(data);
+}
+
+export function useKurumGuncelle(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmKurumGuncelleme'>): Promise<KurumAyrintisi> => {
+      const { data } = await api.PATCH('/crm/kurumlar/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmKurum(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Bütün kayıtlarda arama. Eşleşmeyi sunucu yapar. Metin 2 harften kısaysa istek gitmez. */
+export function useAramaSorgusu(q: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmArama(q),
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/crm/ara', { params: { query: { q } }, signal });
+      return dolu(data);
+    },
+    enabled: q.length >= 2,
+  });
+}
+
+export type IceAktarmaIstegi = Sema<'CrmIceAktarmaIstegi'>;
+export type IceAktarmaOnizleme = Sema<'CrmIceAktarmaOnizleme'>;
+
+/** CSV dosyasını sunucuya denetletir. Kayıt eklenmez. */
+export function useIceAktarOnizle() {
+  return useMutation({
+    mutationFn: async (istek: IceAktarmaIstegi): Promise<IceAktarmaOnizleme> => {
+      const { data } = await api.POST('/crm/ice-aktar/onizle', { body: istek });
+      return dolu(data);
+    },
+  });
+}
+
+/** CSV dosyasındaki yeni adayları ekler. Hangi satırın ekleneceğine sunucu karar verir. */
+export function useIceAktar() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: IceAktarmaIstegi) => {
+      const { data } = await api.POST('/crm/ice-aktar', { body: istek });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type Ek = Sema<'CrmEk'>;
+export type EkListesi = Sema<'CrmEkListesi'>;
+
+/** Bir kaydın dosyaları. Hangi dosyanın eklenebildiğini de sunucu söyler. */
+export function useEklerSorgusu(tur: KayitTuru, kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmEkler(tur, kod),
+    queryFn: async ({ signal }): Promise<EkListesi> => {
+      const { data } = await api.GET('/crm/ekler', {
+        params: { query: { kayit_turu: tur, kayit_kodu: kod } },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: kod.length > 0,
+  });
+}
+
+/** Kayda dosya ekler. Boyutu ve türü sunucu denetler. */
+export function useEkEkle(tur: KayitTuru, kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (dosya: File): Promise<Ek> => {
+      const { data } = await api.POST('/crm/ekler', {
+        body: { kayit_turu: tur, kayit_kodu: kod, dosya: '' },
+        bodySerializer: () => {
+          const form = new FormData();
+          form.append('kayit_turu', tur);
+          form.append('kayit_kodu', kod);
+          form.append('dosya', dosya);
+          return form;
+        },
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useEkSil() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (kod: string): Promise<void> => {
+      await api.DELETE('/crm/ekler/{kod}', { params: { path: { kod } } });
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Dosyayı sunucudan alır. Kullanıcı dosyanın kaydını göremiyorsa sunucu dosyayı vermez. */
+export async function ekGetir(kod: string): Promise<Blob> {
+  const { data } = await api.GET('/crm/ekler/{kod}', {
+    params: { path: { kod } },
+    parseAs: 'blob',
+  });
+  return dolu(data);
+}
+
+/** Panoda fırsatı başka aşamaya taşır. Taşımanın geçerli olup olmadığına sunucu karar verir. */
+export function useFirsatAsamaTasi() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: { kod: string; asama: AsamaKodu; surum: string }) => {
+      const { data } = await api.PATCH('/crm/firsatlar/{kod}', {
+        params: { path: { kod: istek.kod } },
+        body: { asama: istek.asama, surum: istek.surum },
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type OzelAlanTanimi = Sema<'CrmOzelAlanTanimi'>;
+export type OzelAlanListesi = Sema<'CrmOzelAlanListesi'>;
+
+/** Aday formunun özel alanları. Yalnız işletme sahibi görür. */
+export function useOzelAlanlarSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmOzelAlanlar(),
+    queryFn: async ({ signal }): Promise<OzelAlanListesi> => {
+      const { data } = await api.GET('/crm/ozel-alanlar', { signal });
+      return dolu(data);
+    },
+    retry: false,
+  });
+}
+
+export function useOzelAlanEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (alanlar: FormVerisi): Promise<OzelAlanTanimi> => {
+      const { data } = await api.POST('/crm/ozel-alanlar', { body: { alanlar } });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useOzelAlanGuncelle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      anahtar,
+      istek,
+    }: {
+      anahtar: string;
+      istek: Sema<'CrmOzelAlanGuncelleme'>;
+    }): Promise<OzelAlanTanimi> => {
+      const { data } = await api.PATCH('/crm/ozel-alanlar/{anahtar}', {
+        params: { path: { anahtar } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type Bildirim = Sema<'CrmBildirim'>;
+export type BildirimListesi = Sema<'CrmBildirimListesi'>;
+
+/** Kullanıcının bildirimleri. Hatırlatmayı ve sayıyı sunucu üretir. */
+export function useBildirimlerSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmBildirimler(),
+    queryFn: async ({ signal }): Promise<BildirimListesi> => {
+      const { data } = await api.GET('/crm/bildirimler', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export function useBildirimGuncelle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ kod, okundu }: { kod: string; okundu: boolean }): Promise<Bildirim> => {
+      const { data } = await api.PATCH('/crm/bildirimler/{kod}', {
+        params: { path: { kod } },
+        body: { okundu },
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useBildirimleriOku() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<BildirimListesi> => {
+      const { data } = await api.POST('/crm/bildirimler/okundu');
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmBildirimler(), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type Kullanici = Sema<'CrmKullanici'>;
+export type KullaniciListesi = Sema<'CrmKullaniciListesi'>;
+export type DenetimEylemi = Sema<'CrmDenetimEylemi'>;
+export type DenetimListesi = Sema<'CrmDenetimListesi'>;
+
+/** Projenin kullanıcıları. Yalnız işletme sahibi görür. */
+export function useKullanicilarSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmKullanicilar(),
+    queryFn: async ({ signal }): Promise<KullaniciListesi> => {
+      const { data } = await api.GET('/crm/kullanicilar', { signal });
+      return dolu(data);
+    },
+    retry: false,
+  });
+}
+
+/** Rolü ya da hesap durumunu değiştirir. Son sahibi sunucu korur. */
+export function useKullaniciGuncelle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      kod,
+      istek,
+    }: {
+      kod: string;
+      istek: Sema<'CrmKullaniciGuncelleme'>;
+    }): Promise<Kullanici> => {
+      const { data } = await api.PATCH('/crm/kullanicilar/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export interface DenetimSuzgeci {
+  eylem: DenetimEylemi | null;
+  kullanici: string | null;
+  sayfa: number;
+}
+
+/**
+ * Denetim kaydının bir sayfası. Süzmeyi ve sayfalamayı sunucu yapar.
+ * Yeni sayfa gelene kadar eski sayfa ekranda kalır. Böylece liste boşalıp dolmaz.
+ */
+export function useDenetimKaydiSorgusu(suzgec: DenetimSuzgeci) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmDenetimKaydi(suzgec.eylem, suzgec.kullanici, suzgec.sayfa),
+    queryFn: async ({ signal }): Promise<DenetimListesi> => {
+      const { data } = await api.GET('/crm/denetim-kaydi', {
+        params: {
+          query: {
+            ...(suzgec.eylem ? { eylem: suzgec.eylem } : {}),
+            ...(suzgec.kullanici ? { kullanici: suzgec.kullanici } : {}),
+            sayfa: suzgec.sayfa,
+          },
+        },
+        signal,
+      });
+      return dolu(data);
+    },
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+export type Abonelik = Sema<'CrmAbonelik'>;
+export type AbonelikOdemesi = Sema<'CrmAbonelikOdemesi'>;
+export type OdemeKarari = Sema<'CrmOdemeKarari'>['karar'];
+
+/** Abonelik planı ve ödeme geçmişi. İşletme sahibi ve muhasebe görür. */
+export function useAbonelikSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAbonelik(),
+    queryFn: async ({ signal }): Promise<Abonelik> => {
+      const { data } = await api.GET('/crm/abonelik', { signal });
+      return dolu(data);
+    },
+    retry: false,
+  });
+}
+
+/** Havale ya da EFT ile yapılan ödemeyi bildirir. Bildirimi sunucu doğrular. */
+export function useOdemeBildir() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (alanlar: FormVerisi): Promise<Abonelik> => {
+      const { data } = await api.POST('/crm/abonelik/odemeler', { body: { alanlar } });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAbonelik(), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Ödeme bildirimini onaylar ya da reddeder. Bitiş gününü sunucu uzatır. */
+export function useOdemeKarari() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      kod,
+      istek,
+    }: {
+      kod: string;
+      istek: Sema<'CrmOdemeKarari'>;
+    }): Promise<Abonelik> => {
+      const { data } = await api.PATCH('/crm/abonelik/odemeler/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAbonelik(), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type Talep = Sema<'CrmTalep'>;
+export type TalepListesi = Sema<'CrmTalepListesi'>;
+export type TalepAyrintisi = Sema<'CrmTalepAyrintisi'>;
+export type TalepDurumu = Sema<'CrmTalepDurumu'>;
+export type TalepOnceligi = Sema<'CrmTalepOnceligi'>;
+export type TalepMesaji = Sema<'CrmTalepMesaji'>;
+export type HazirYanit = Sema<'CrmHazirYanit'>;
+export type DestekRaporu = Sema<'CrmDestekRaporu'>;
+
+export interface TalepSuzgeci {
+  durum?: TalepDurumu;
+  kapsam?: 'hepsi' | 'benim' | 'atanmamis';
+  oncelik?: TalepOnceligi;
+  ara?: string;
+}
+
+/** Destek talepleri. Görünürlüğü, sırayı ve sayıları sunucu belirler. */
+export function useTaleplerSorgusu(suzgec: TalepSuzgeci) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTalepler(JSON.stringify(suzgec)),
+    queryFn: async ({ signal }): Promise<TalepListesi> => {
+      const { data } = await api.GET('/crm/destek/talepler', {
+        params: { query: suzgec },
+        signal,
+      });
+      return dolu(data);
+    },
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+export function useTalepSorgusu(kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTalep(kod),
+    queryFn: async ({ signal }): Promise<TalepAyrintisi> => {
+      const { data } = await api.GET('/crm/destek/talepler/{kod}', {
+        params: { path: { kod } },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: kod.length > 0,
+    retry: false,
+  });
+}
+
+export function useTalepEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (alanlar: FormVerisi): Promise<TalepAyrintisi> => {
+      const { data } = await api.POST('/crm/destek/talepler', { body: { alanlar } });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Talebin durumunu, önceliğini ya da sorumlusunu değiştirir. Geçişi sunucu denetler. */
+export function useTalepGuncelle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      kod,
+      istek,
+    }: {
+      kod: string;
+      istek: Sema<'CrmTalepGuncelleme'>;
+    }): Promise<TalepAyrintisi> => {
+      const { data } = await api.PATCH('/crm/destek/talepler/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTalep(yeni.talep.kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Müşteriye yanıt ya da iç not yazar. Yanıtı sunucu e-postayla gönderir. */
+export function useTalepYanitla(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmTalepYaniti'>): Promise<TalepAyrintisi> => {
+      const { data } = await api.POST('/crm/destek/talepler/{kod}/yanitlar', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTalep(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useHazirYanitlarSorgusu(etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmHazirYanitlar(),
+    queryFn: async ({ signal }): Promise<HazirYanit[]> => {
+      const { data } = await api.GET('/crm/destek/hazir-yanitlar', { signal });
+      return dolu(data).hazir_yanitlar;
+    },
+    enabled: etkin,
+    retry: false,
+  });
+}
+
+/** Hazır yanıtı talebe göre doldurur. Yer tutucuları sunucu doldurur. */
+export async function hazirYanitDoldur(kod: string, talep: string): Promise<string> {
+  const { data } = await api.GET('/crm/destek/hazir-yanitlar/{kod}/doldur', {
+    params: { path: { kod }, query: { talep } },
+  });
+  return dolu(data).metin;
+}
+
+/** Hazır yanıt ekler ya da değiştirir. Kod verilirse değiştirir. */
+export function useHazirYanitKaydet() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      yanit,
+      alanlar,
+    }: {
+      yanit: Pick<HazirYanit, 'kod' | 'surum'> | null;
+      alanlar: FormVerisi;
+    }): Promise<HazirYanit> => {
+      if (yanit) {
+        const { data } = await api.PATCH('/crm/destek/hazir-yanitlar/{kod}', {
+          params: { path: { kod: yanit.kod } },
+          body: { alanlar, surum: yanit.surum },
+        });
+        return dolu(data);
+      }
+      const { data } = await api.POST('/crm/destek/hazir-yanitlar', { body: { alanlar } });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useHazirYanitSil() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (kod: string): Promise<void> => {
+      await api.DELETE('/crm/destek/hazir-yanitlar/{kod}', { params: { path: { kod } } });
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useDestekRaporuSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmDestekRaporu(),
+    queryFn: async ({ signal }): Promise<DestekRaporu> => {
+      const { data } = await api.GET('/crm/destek/rapor', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+/** Oturumdaki kullanıcının imzası. E-postanın ve teklif belgesinin altına bu imza yazılır. */
+export function useEpostaImzaSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmEpostaImzasi(),
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/crm/eposta/imza', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export function useEpostaImzaKaydet() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (alanlar: FormVerisi) => {
+      const { data } = await api.PUT('/crm/eposta/imza', { body: { alanlar } });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmEpostaImzasi(), yeni),
+    // Önizleme de yenilenir. Çünkü imza e-postanın ve belgenin içindedir.
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type GrupListesi = Sema<'CrmGrupListesi'>;
+export type GrupluListe = 'aday' | 'kisi' | 'kurum';
+export type AdayHunisi = Sema<'CrmAdayHunisi'>;
+export type SayimTablosu = Sema<'CrmSayimTablosu'>;
+
+/** Panonun sütunları. Gruplamayı ve sayıları sunucu yapar. */
+export function useGruplarSorgusu(liste: GrupluListe) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmGruplar(liste),
+    queryFn: async ({ signal }): Promise<GrupListesi> => {
+      const { data } = await api.GET('/crm/gruplar', { params: { query: { liste } }, signal });
+      return dolu(data);
+    },
+  });
+}
+
+export function useAdayHunisiSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAdayHunisi(),
+    queryFn: async ({ signal }): Promise<AdayHunisi> => {
+      const { data } = await api.GET('/crm/aday-hunisi', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export function useSayimSorgusu(liste: 'aday' | 'kurum') {
+  return useQuery({
+    queryKey: sorguAnahtari.crmSayim(liste),
+    queryFn: async ({ signal }): Promise<SayimTablosu> => {
+      const { data } = await api.GET('/crm/sayim', { params: { query: { liste } }, signal });
+      return dolu(data);
+    },
+  });
+}
+
+/** Panoda adayın durumunu değiştirir. Hangi duruma geçilebildiğine sunucu karar verir. */
+export function useAdayDurumTasi() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: { kod: string; durum: AdayDurumu; surum: string }) => {
+      const { data } = await api.PATCH('/crm/adaylar/{kod}', {
+        params: { path: { kod: istek.kod } },
+        body: { durum: istek.durum, surum: istek.surum },
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type Izinler = Sema<'CrmIzinler'>;
+
+/**
+ * Kullanıcının CRM izinleri. Sunucu rolden ve kapsamdan hesaplar. Ön yüz rol adına bakmaz.
+ * İzinler oturum boyunca seyrek değişir. Bu yüzden yanıt bir süre taze sayılır.
+ */
+export function useIzinlerSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmIzinler(),
+    queryFn: async ({ signal }): Promise<Izinler> => {
+      const { data } = await api.GET('/crm/izinler', { signal });
+      return dolu(data);
+    },
+    staleTime: 60_000,
+    // İzinler okunamadıysa her yeni bileşen isteği yeniden başlatmaz. Aksi halde hatalı uç
+    // art arda çağrılır. Kullanıcı sayfayı yenileyince ya da pencereye dönünce yeniden denenir.
+    retryOnMount: false,
+  });
+}
+
+/** Yeni kullanıcı davet eder. Alanlar "kullanici-davet" formunun şemasına uyar. */
+export function useKullaniciDavetEt() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (alanlar: FormVerisi): Promise<Kullanici> => {
+      const { data } = await api.POST('/crm/kullanicilar', { body: { alanlar } });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}

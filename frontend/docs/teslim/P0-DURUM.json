@@ -1,0 +1,29 @@
+{
+  "paket": "P0",
+  "durum": "hazir",
+  "tamamlanan": [
+    "1. İskelet: Vite, React, TypeScript katı mod, ESLint 10 düz yapılandırma (yerel katman sınırı kuralı), Prettier, Vitest, Playwright (Chromium ve WebKit), axe-core. Sürümler docs/kararlar/0001-yigin.md dosyasında.",
+    "2. Tasarım tokenları src/tasarim: tek kaynak tokenlar.ts, antd teması, CSS değişkenleri, KoyuBolum, Outfit (OFL 1.1, @fontsource/outfit), istoc ve segika marka paketleri.",
+    "3. Odak sistemi src/tasarim/odak: klavye modu, çevrelemeyen alt çizgi, antd halkaları kapatıldı, forced-colors istisnası, değerlendirici ve testler.",
+    "4. Kabuk src/uygulama: sağlayıcılar, adresler.ts içinden kurulan TanStack Router ağacı, telefon ve masaüstü kabuğu, yuvalar, Örnek veri şeridi, biçimlendiriciler, 21 özellik yer tutucusu ve çeviri dosyaları.",
+    "5. API sözleşmesi api/openapi.yaml ve 18 alan, Spectral denetimi, src/baglanti/api/tipler.ts üretimi, openapi-fetch istemcisi.",
+    "6. scripts/fixtur-uret.mjs ile örnek veri, alan başına MSW işleyicisi, rol seçimi, sunucu gibi kapsam süzme.",
+    "7. Oturum bağlantı noktası (frappeSession ve keycloak iskeleti) ve asistan bağlantı noktası arayüzü.",
+    "8. Katalog: 20 parça ve semaForm, her biri tanım, test ve örnekle.",
+    "9. Kalite betikleri: çeviri, metin, kontrast, odak, hareket denetimi, npm run kalite, GitHub Actions iş akışı.",
+    "10. README.md ve docs/kararlar 0001-0006."
+  ],
+  "kalan": [
+    "@ant-design/pro-components kurulmadı. Kararlı sürüm antd 6 desteklemiyor. antd 6 için kararlı sürüm çıkınca yeniden değerlendirilecek.",
+    "Gerçek iPhone Safari ve gerçek Android denemesi yapılmadı. Yalnız Playwright öykünmesi çalıştı.",
+    "Gerçek okurla denenmedi."
+  ],
+  "komutlar": [
+    { "komut": "npm ci", "sonuc": "pass" },
+    { "komut": "npm run kalite", "sonuc": "pass", "not": "54 test dosyası, 467 test geçti. Kontrast 126 denetim geçti. Odak, hareket, çeviri, metin, Spectral ve derleme geçti." },
+    { "komut": "E2E_PORT=5601 npm run test:e2e", "sonuc": "pass", "not": "616 test geçti (Chromium ve WebKit). 29 adres ve 404 adresi 8 genişlikte açıldı." },
+    { "komut": "Firefox testleri", "sonuc": "not_applicable", "not": "Kullanıcı kararıyla çalıştırılmaz." }
+  ],
+  "paylasilan_istekler": [],
+  "notlar": "Kontrast ve odak denetimleri kötü örnekte başarısız olur. Bu durum scripts/kontrast-denetim.test.mjs, scripts/odak-denetim.test.mjs, src/tasarim/odak/degerlendir.test.ts ve testler/odak.spec.ts içindeki kötü örnek testiyle gösterilir. Ödeme tarihi örnek veride varsayımdır. Kasım 2026 ayı açık olduğu için ay kapanışı başlatma isteği 409 döner."
+}

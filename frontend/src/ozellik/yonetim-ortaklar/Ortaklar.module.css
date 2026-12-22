@@ -1,0 +1,156 @@
+/* Ortaklar ekranları. Yalnız tasarım tokenları kullanılır. */
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-width: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.cumle {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.ikincilCumle {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+/* Süzgeç formu. Telefonda alt alta, geniş ekranda yan yana dizilir. */
+.suzgec {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--sp-bosluk-b3);
+  align-items: end;
+  min-width: 0;
+}
+
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.etiket {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.aramaSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.aramaKutusu {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: var(--sp-kontrol-yuksekligi);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+}
+
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Satır ve tablo içindeki bağlantının dokunma alanı en az token kadardır. */
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-height: var(--sp-dokunma-alani);
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+/* Bilgi listesi. Telefonda ad üstte, değer altta durur. */
+.bilgiler {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  min-width: 0;
+}
+
+.bilgi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+}
+
+.bilgiAdi {
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.bilgiDegeri {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 48rem) {
+  .bilgiler {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cumleListesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.cumleListesi > li {
+  overflow-wrap: break-word;
+}
+
+.aylar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ay {
+  padding-block: var(--sp-bosluk-b2);
+  border-block-end: 1px solid var(--sp-renk-ayirici);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}

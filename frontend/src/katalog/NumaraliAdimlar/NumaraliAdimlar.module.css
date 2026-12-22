@@ -1,0 +1,109 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-width: 0;
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+/* antd Timeline ol olarak çizilir. Tarayıcı numarası gizlenir. Numara dairenin içinde görünür metindir. */
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.liste .adim {
+  min-width: 0;
+  padding-bottom: var(--sp-bosluk-b4);
+}
+
+.liste .adim:last-child {
+  padding-bottom: 0;
+}
+
+/* Adım dairesi. Durum rengi aşağıdaki kurallardan gelir. */
+.liste .adim .numara {
+  border-color: var(--sp-renk-kenar);
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.liste .adim .numara::after {
+  display: none;
+}
+
+.numaraMetni {
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Yapılan adım başarı tokenlarını alır. Söz ve ikon da vardır, renk tek ipucu değildir. */
+.liste .yapildi .numara {
+  border-color: transparent;
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+/* Sıradaki adım koyu dolu dairedir. Bu adım ekranda ilk göze çarpar. */
+.liste .siradaki .numara {
+  border-color: transparent;
+  background: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+.liste .icerik {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+}
+
+/* Adım metni tam cümledir. Kısaltılmaz, satır sonunda kelime arasından sarılır. */
+.metin {
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.siradaki .metin {
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-baslik);
+}
+
+.durum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.yapildi .durum {
+  color: var(--sp-durum-basari-metin);
+}
+
+.yapildi .durum :global(.anticon) {
+  color: var(--sp-durum-basari-ikon);
+}

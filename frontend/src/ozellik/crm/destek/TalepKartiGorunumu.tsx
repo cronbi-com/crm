@@ -1,0 +1,36 @@
+import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import stiller from '../ortak/crm.module.css';
+import { KayitKarti } from '../ortak/parcalar';
+import type { TalepKarti } from './model';
+
+/** Bir destek talebinin kartı. Liste, pano ve kayıt sayfalarındaki bölüm aynı kartı kullanır. */
+export function TalepKartiGorunumu({
+  kart,
+  seviye,
+  suruklenir,
+  durum = true,
+}: {
+  kart: TalepKarti;
+  seviye?: 3 | 4;
+  suruklenir?: boolean;
+  /** Yanlışsa durum etiketi çizilmez. Panoda durum zaten sütunun adıdır. */
+  durum?: boolean;
+}) {
+  return (
+    <KayitKarti
+      kod={kart.kod}
+      adres={kart.adres}
+      baslik={kart.konu}
+      seviye={seviye}
+      suruklenir={suruklenir}
+    >
+      <p className={stiller.ikincilCumle}>{kart.musteriCumlesi}</p>
+      <div className={stiller.etiketler}>
+        {durum ? <DurumEtiketi durum={kart.etiket} metin={kart.durumAdi} /> : null}
+        <DurumEtiketi durum="taslak" metin={kart.oncelikAdi} />
+      </div>
+      <p className={stiller.cumle}>{kart.bekleyenCumlesi}</p>
+      <p className={stiller.ikincilCumle}>{kart.slaCumlesi}</p>
+    </KayitKarti>
+  );
+}

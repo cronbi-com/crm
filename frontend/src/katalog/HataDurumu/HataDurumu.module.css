@@ -1,0 +1,29 @@
+/* Kök: antd Result. Zemin, dolgu ve köşe styles özelliğinden token olarak gelir. */
+.kok {
+  min-width: 0;
+}
+
+/* İkon kendi kutusunda durur. Böylece antd varsayılan ikon rengi ve boyu uygulanmaz. */
+.ikon {
+  display: inline-flex;
+  font-size: var(--sp-yazi-cevap);
+  line-height: 1;
+  color: var(--sp-durum-hata-ikon);
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-durum-hata-metin);
+  overflow-wrap: break-word;
+}
+
+.aciklama {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-durum-hata-metin);
+  overflow-wrap: break-word;
+}

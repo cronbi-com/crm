@@ -1,0 +1,296 @@
+/*
+ * Taslak incelemesi. Bütün değerler merkezi tokenlardan gelir.
+ * Parça kendi yüzeyini çizmez. Çekmecenin ya da kartın yüzeyinde durur. Kutu içinde kutu olmaz.
+ * Bölümler boşluk, başlık ve ince çizgiyle ayrılır. Renkli kenar çizgisi kullanılmaz.
+ * Önce ve sonra sütunları kapsayıcı genişliğine göre yan yana ya da alt alta durur.
+ */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+  color: var(--sp-renk-metin);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  container-type: inline-size;
+}
+
+.ust {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.koken {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.surum {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.baslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+/* Bölümler ince çizgiyle ayrılır. Çizgi düzdür ve köşe yarıçapı yoktur. */
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  padding-block-start: var(--sp-bosluk-b4);
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.metin {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.ikincil {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  overflow-wrap: break-word;
+}
+
+.vurguluMetin {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-orta);
+  overflow-wrap: break-word;
+}
+
+/* Telefonda sütunlar alt alta durur. Geniş kapsayıcıda yan yana durur. */
+.karsilastirma {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+@container (min-width: 34rem) {
+  .karsilastirma {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-bosluk-b5);
+  }
+
+  /* Sütunlar arasında düz bir ayırıcı durur. */
+  .sutun[data-sutun='sonra'] {
+    padding-inline-start: var(--sp-bosluk-b5);
+    box-shadow: inset 1px 0 0 var(--sp-renk-ayirici);
+  }
+}
+
+.sutun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.sutunBasligi {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  text-transform: none;
+}
+
+.alanlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+}
+
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.alanAdi {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.alanDegeri {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+/*
+ * Değişen değer zeminsiz işaretlenir: kalın yazı ve altında vurgu renginde düz çizgi.
+ * Çizgi metnin altındadır. Kutu ya da renkli kenar oluşmaz.
+ */
+.isaret {
+  background: none;
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  text-decoration-line: underline;
+  text-decoration-color: var(--sp-renk-vurgu-dolgu);
+  text-decoration-thickness: var(--sp-odak-kalinlik);
+  text-underline-offset: var(--sp-bosluk-b1);
+}
+
+.degisti {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+}
+
+.kaynaklar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kaynak {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.kaynakSimgesi {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-bosluk-b1);
+}
+
+/* İki düğme yan yana durur. Çok dar ekranda alt alta iner. Ana düğme sondadır. */
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-bosluk-b2);
+}
+
+.eylemler > * {
+  flex: 1 1 9rem;
+}
+
+@container (min-width: 34rem) {
+  .eylemler > * {
+    flex: 0 0 auto;
+  }
+}
+
+/* Çekmece */
+.cekmeceGovdesi {
+  container-type: inline-size;
+  padding-block-end: max(var(--sp-bosluk-b5), env(safe-area-inset-bottom));
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.etiket {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.istekAlani {
+  font-size: var(--sp-yazi-govde);
+}
+
+.ornekler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.ornekListesi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Örnek istek bir haptır. Yüzey tonu ayırır. Kenarlık yoktur. Kaba işaretçide alan token ile büyür. */
+.ornekDugmesi {
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-taban);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-acilis) var(--sp-egri);
+}
+
+.ornekDugmesi:hover {
+  background: var(--sp-renk-ayirici);
+}

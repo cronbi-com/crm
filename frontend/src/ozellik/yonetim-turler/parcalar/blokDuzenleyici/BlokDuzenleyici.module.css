@@ -1,0 +1,187 @@
+/* Sıralı blok listesi. Bloklar kartla değil boşluk ve ayırıcıyla ayrılır. */
+.liste {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blok {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-bosluk-b3);
+  row-gap: var(--sp-bosluk-b2);
+  padding-block: var(--sp-oge-arasi);
+  border-top: 1px solid var(--sp-renk-ayirici);
+  min-width: 0;
+}
+
+.blok:last-child {
+  border-bottom: 1px solid var(--sp-renk-ayirici);
+}
+
+.numara {
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.ad {
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.gorev {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+.ozet {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.eylemler > * {
+  max-width: 100%;
+}
+
+/* Salt okunur ayar listesi. */
+.tanimlar {
+  display: grid;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: var(--sp-bosluk-b3) 0 0;
+  min-width: 0;
+}
+
+.tanimlar .tanimlar {
+  padding-inline-start: var(--sp-bosluk-b4);
+}
+
+.tanimSatiri {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+}
+
+.tanimEtiketi {
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+.tanimDegeri {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+/* Çekmece içi. */
+.cekmece {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.altBaslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.paragraf {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.ikincilParagraf {
+  composes: paragraf;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Blok ekleme ve tarih alanı. */
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  max-width: 32rem;
+  min-width: 0;
+}
+
+.etiket {
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.tarihSecici {
+  width: 100%;
+  min-height: var(--sp-kontrol-yuksekligi);
+  font-size: var(--sp-yazi-govde);
+}
+
+.tarihSecici input {
+  font-size: var(--sp-yazi-govde);
+}
+
+.dugme {
+  align-self: flex-start;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+}
+
+/* Çekmecenin ve onay penceresinin kapatma düğmesi de 44 piksellik dokunma alanı taşır. */
+.katmanKoku :global(.ant-drawer-close),
+.katmanKoku :global(.ant-modal-close) {
+  min-width: var(--sp-dokunma-alani);
+  min-height: var(--sp-dokunma-alani);
+}
+
+/* Kaydet düğmesinin altındaki hata. Odak buraya programla taşınır. */
+.hataKutusu {
+  min-width: 0;
+}
+
+/* Kapalı düzenleme düğmesi odakta kalır. Görünüşü kapalı olduğunu söyler. */
+.dugme[aria-disabled='true'] {
+  color: var(--sp-renk-devre-disi-metin);
+  cursor: not-allowed;
+}

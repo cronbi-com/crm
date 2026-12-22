@@ -1,0 +1,78 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "urun",
+  "urun_adi",
+  "miktar",
+  "birim_fiyat",
+  "iskonto_yuzdesi",
+  "kdv_yuzdesi"
+ ],
+ "fields": [
+  {
+   "fieldname": "urun",
+   "fieldtype": "Link",
+   "label": "Ürün",
+   "options": "CRM Product",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "urun_adi",
+   "fieldtype": "Data",
+   "label": "Ürünün adı",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "miktar",
+   "fieldtype": "Int",
+   "label": "Miktar",
+   "default": "1",
+   "reqd": 1,
+   "non_negative": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "birim_fiyat",
+   "fieldtype": "Currency",
+   "label": "Birim fiyat (₺, KDV hariç)",
+   "reqd": 1,
+   "non_negative": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "iskonto_yuzdesi",
+   "fieldtype": "Float",
+   "label": "İskonto yüzdesi",
+   "default": "0",
+   "non_negative": 1,
+   "precision": "2"
+  },
+  {
+   "fieldname": "kdv_yuzdesi",
+   "fieldtype": "Float",
+   "label": "KDV yüzdesi",
+   "default": "0",
+   "non_negative": 1,
+   "precision": "2"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Teklif Kalemi",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

@@ -1,0 +1,10 @@
+SemaBelgesi:
+  type: object
+  description: Bir türün ya da bloğun JSON Schema belgesi.
+  required: [tur, sema]
+  properties:
+    tur:
+      type: string
+      description: Şemanın ait olduğu tür.
+    sema:
+      $ref: '../openapi.yaml#/components/schemas/JsonSemasi'

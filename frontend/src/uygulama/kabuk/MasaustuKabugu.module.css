@@ -1,0 +1,317 @@
+.kok {
+  display: grid;
+  grid-template-columns: var(--kabuk-sol-menu) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  min-block-size: 100dvh;
+  background: var(--sp-renk-zemin);
+  color: var(--sp-renk-metin);
+}
+
+.kok[data-denetci='var'] {
+  grid-template-columns: var(--kabuk-sol-menu) minmax(0, 1fr) var(--kabuk-denetci);
+}
+
+.solMenu {
+  position: sticky;
+  inset-block-start: 0;
+  grid-row: 1 / -1;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  block-size: 100dvh;
+  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  overflow-y: auto;
+  background: var(--sp-renk-yuzey);
+  box-shadow: 1px 0 0 var(--sp-renk-ayirici);
+}
+
+/* Uygulama adının önünde marka sarısı bir işaret durur. İşaret yalnız dolgudur. */
+.uygulamaAdi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  margin: 0 0 var(--sp-bosluk-b3);
+  padding-inline: var(--sp-bosluk-b3);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  letter-spacing: -0.01em;
+  color: var(--sp-renk-baslik);
+}
+
+.uygulamaAdi::before {
+  content: '';
+  flex-shrink: 0;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: var(--sp-yaricap-orta);
+  background:
+    linear-gradient(135deg, transparent 0 50%, rgba(20, 23, 28, 0.18) 50% 100%),
+    var(--sp-renk-vurgu-dolgu);
+}
+
+/*
+ * Her menü kümesi kendi yüzeyindedir. Kümeler arasında geniş boşluk vardır.
+ * Böylece "Sayfalarım", "Yönetim" ve "Diğer" ilk bakışta ayrılır.
+ */
+.menuGrubu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  padding: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-zemin);
+}
+
+.cikis {
+  margin-block-start: auto;
+  padding-block-start: var(--sp-bosluk-b4);
+}
+
+.menuIkonu {
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: var(--sp-yazi-buyuk);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.menuEtiketi {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Küme başlığı: koyu ve kalın yazı, önünde sarı kare. Menü bağlantılarından ayrı görünür. */
+.grupBasligi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b3) var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  letter-spacing: 0.02em;
+  color: var(--sp-renk-baslik);
+}
+
+.grupBasligi::before {
+  content: '';
+  flex-shrink: 0;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 2px;
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.menuListesi {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menuBaglantisi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline: var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-orta);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  text-decoration: none;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.menuBaglantisi:hover {
+  background-color: var(--sp-renk-yuzey);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+/*
+ * Seçili sayfa: mürekkep dolgu, beyaz yazı ve sağda sarı nokta.
+ * Kenar çizgisi kullanılmaz. Seçili durum odak göstergesinden ayrıdır.
+ */
+.menuBaglantisi[aria-current='page'] .menuIkonu {
+  color: var(--sp-renk-vurgu-dolgu);
+}
+
+.menuBaglantisi[aria-current='page'] {
+  background-color: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.menuBaglantisi[aria-current='page']::after {
+  content: '';
+  flex-shrink: 0;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+/*
+ * Başlık tek satırdır. Dar masaüstünde (örneğin 1024 piksel) önce "Çalışma alanı" ve "Proje" bilgisi
+ * gizlenir. Rol, asistan çubuğu ve ay seçimi her zaman görünür.
+ */
+.ustCubuk {
+  container: ust-cubuk / inline-size;
+  grid-row: 1;
+  grid-column: 2 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: var(--sp-oge-arasi);
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 5;
+  padding: var(--sp-bosluk-b3) var(--sp-sayfa-kenari);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.kimlik {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+@container ust-cubuk (inline-size < 60rem) {
+  .kimlikOgesi:not(:last-child) {
+    display: none;
+  }
+}
+
+.kimlikOgesi {
+  display: flex;
+  flex-direction: column;
+}
+
+.kimlikOgesi dt {
+  font-size: var(--sp-yazi-taban);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.kimlikOgesi dd {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-metin);
+}
+
+.kapsam {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+}
+
+.kapsamEtiketi {
+  font-size: var(--sp-yazi-taban);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.aySecimi {
+  min-inline-size: calc(var(--sp-dokunma-alani) * 4);
+}
+
+.orta {
+  grid-row: 2;
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: 1200px;
+  margin-inline: auto;
+  padding: var(--sp-sayfa-kenari);
+  padding-block-start: var(--sp-bosluk-b6);
+}
+
+.yuva {
+  min-inline-size: 0;
+}
+
+/*
+ * Süren işler bütün sayfalarda aynıdır. Sayfanın kendi içeriğinden ayrı durur:
+ * önünde geniş boşluk vardır ve bölüm ikincil yüzeyin üstündedir.
+ */
+.surenIsler {
+  min-inline-size: 0;
+  margin-block-start: var(--sp-bosluk-b7);
+  padding: var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.icerik {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.denetci {
+  position: sticky;
+  inset-block-start: 0;
+  grid-row: 2;
+  grid-column: 3;
+  block-size: 100dvh;
+  padding: var(--sp-sayfa-kenari);
+  overflow-y: auto;
+  background: var(--sp-renk-yuzey);
+}
+
+/* Başlıktaki asistan çubuğu kimlik ile ay seçimi arasındaki alanı doldurur. */
+.basliktakiAsistan {
+  flex: 1 1 24rem;
+  min-inline-size: 14rem;
+  max-inline-size: 48rem;
+}
+
+/* Yazdırma: yalnız sayfanın içeriği basılır. Menü, üst çubuk ve ayrıntı paneli basılmaz. */
+@media print {
+  .kok {
+    display: block;
+  }
+
+  .solMenu,
+  .ustCubuk,
+  .denetci {
+    display: none;
+  }
+}
+
+/*
+ * Menü sayacı: okunmamış bildirim sayısı. Marka sarısı dolgu üstünde mürekkep yazı.
+ * Yazı 14 pikselin altına inmez. Sayaç bir düğme değildir, bağlantının parçasıdır.
+ */
+.menuSayaci {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--sp-bosluk-b5);
+  block-size: var(--sp-bosluk-b5);
+  padding-inline: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Sayı öznitelikten çizilir. Bağlantının erişilebilir adı sayıyı zaten söyler.
+ * Böylece görünen yazı ("Bildirimler") adın içinde kalır (WCAG 2.5.3).
+ */
+.menuSayaci::before {
+  content: attr(data-menu-sayaci);
+}

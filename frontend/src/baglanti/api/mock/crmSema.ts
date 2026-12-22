@@ -1,0 +1,844 @@
+/**
+ * CRM formlarının şemaları ve şemayla doğrulama.
+ *
+ * Gerçek sunucu şemayı kayıt türünün tanımından üretir. Örnek API aynı işi burada yapar.
+ * Başlıklar ve yardım metinleri sunucu verisidir. Bu yüzden çeviri dosyasında değildir.
+ * Şirketin kendi alanları da şemadadır. Yeni alan için ön yüz kodu değişmez.
+ */
+import { EN_COK_KART, KARTLAR, KITLELER, URUN_TANITIMLARI } from './crmEpostaVeri';
+import { KAYIP_NEDENLERI, URUNLER } from './crmVeri';
+import { OZEL_ALAN_TUR_ADLARI, ROL_ADLARI, type OzelAlanKaydi } from './crmYonetimVeri';
+
+export type FormAdi =
+  | 'aday'
+  | 'firsat'
+  | 'firsat-duzenle'
+  | 'gorev'
+  | 'gorusme'
+  | 'donusum'
+  | 'kayip'
+  | 'teklif'
+  | 'kurum-ust'
+  | 'ice-aktar'
+  | 'eposta'
+  | 'eposta-teklif'
+  | 'eposta-imza'
+  | 'eposta-ayarlari'
+  | 'ozel-alan'
+  | 'ozel-alan-duzenle'
+  | 'odeme-bildirimi'
+  | 'destek-talep'
+  | 'destek-yanit'
+  | 'hazir-yanit'
+  | 'kullanici-davet';
+
+/** Davetle verilebilen roller. Ortak hesabı ortak kaydından açılır, davetle açılmaz. */
+export const DAVET_ROLLERI = ['sahip', 'muhasebe', 'operasyon'] as const;
+
+type Alan = Record<string, unknown>;
+type Secenek = { kod: string; ad: string };
+
+export type FormSemasi = {
+  type: 'object';
+  required: string[];
+  properties: Record<string, Alan>;
+};
+
+function secim(baslik: string, secenekler: readonly Secenek[], sira: number): Alan {
+  return {
+    type: 'string',
+    title: baslik,
+    enum: secenekler.map((s) => s.kod),
+    'x-etiketler': Object.fromEntries(secenekler.map((s) => [s.kod, s.ad])),
+    'x-sira': sira,
+  };
+}
+
+const TUTAR: Alan = { type: 'number', title: 'Tutar (₺)', minimum: 0 };
+const KAPANIS: Alan = {
+  type: 'string',
+  format: 'date',
+  title: 'Beklenen kapanış günü',
+  'x-yardim': 'Satışın kapanmasını beklediğiniz günü seçin.',
+};
+const IHTIYAC: Alan = {
+  type: 'string',
+  title: 'Müşterinin ihtiyacı',
+  maxLength: 300,
+  'x-yardim': 'Müşterinin ne istediğini bir cümleyle yazın.',
+};
+
+export const TALEP_KATEGORILERI: readonly Secenek[] = [
+  { kod: 'satis-oncesi', ad: 'Satış öncesi soru' },
+  { kod: 'satis-sonrasi', ad: 'Satış sonrası destek' },
+];
+export const TALEP_ONCELIKLERI: readonly Secenek[] = [
+  { kod: 'dusuk', ad: 'Düşük' },
+  { kod: 'orta', ad: 'Orta' },
+  { kod: 'yuksek', ad: 'Yüksek' },
+  { kod: 'acil', ad: 'Acil' },
+];
+export const TALEP_TURLERI: readonly Secenek[] = [
+  { kod: 'soru', ad: 'Soru' },
+  { kod: 'sorun', ad: 'Sorun' },
+  { kod: 'istek', ad: 'İstek' },
+];
+
+/** Formun şemasını kurar. Tanınmayan form için `null` döner. */
+/** E-postanın değiştirilebilen metinleri. Boş alan hazır metinle dolar. */
+function epostaMetinAlanlari(ilkSira: number): Record<string, Alan> {
+  const yardim = 'Boş bırakırsanız hazır metin yazılır.';
+  return {
+    konu: {
+      type: 'string',
+      title: 'Konu satırı',
+      maxLength: 120,
+      'x-yardim': yardim,
+      'x-sira': ilkSira,
+    },
+    giris: {
+      type: 'string',
+      format: 'cok-satir',
+      title: 'Giriş metni',
+      maxLength: 1200,
+      'x-yardim': yardim,
+      'x-sira': ilkSira + 1,
+    },
+    kapanis: {
+      type: 'string',
+      format: 'cok-satir',
+      title: 'Kapanış metni',
+      maxLength: 1200,
+      'x-yardim': yardim,
+      'x-sira': ilkSira + 2,
+    },
+  };
+}
+
+function cokluSecim(
+  baslik: string,
+  secenekler: readonly Secenek[],
+  sira: number,
+  ek: Alan = {},
+): Alan {
+  return {
+    type: 'array',
+    title: baslik,
+    items: {
+      type: 'string',
+      enum: secenekler.map((secenek) => secenek.kod),
+      'x-etiketler': Object.fromEntries(secenekler.map((secenek) => [secenek.kod, secenek.ad])),
+    },
+    'x-sira': sira,
+    ...ek,
+  };
+}
+
+/**
+ * Şirketin özel alanlarını form şemasına çevirir. Alanlar temel alanlardan sonra çizilir.
+ * Kapalı alan buraya verilmez. Böylece formda görünmez ve doğrulanmaz.
+ */
+export function ozelAlanSemalari(tanimlar: readonly OzelAlanKaydi[]): {
+  required: string[];
+  properties: Record<string, Alan>;
+} {
+  const properties: Record<string, Alan> = {};
+  tanimlar.forEach((tanim, sira) => {
+    const ortak = { title: tanim.etiket, 'x-sira': 20 + sira };
+    switch (tanim.tur) {
+      case 'metin':
+        properties[tanim.anahtar] = { type: 'string', maxLength: 200, ...ortak };
+        break;
+      case 'sayi':
+        properties[tanim.anahtar] = { type: 'number', minimum: 0, ...ortak };
+        break;
+      case 'secim':
+        properties[tanim.anahtar] = secim(tanim.etiket, tanim.secenekler, 20 + sira);
+        break;
+      case 'tarih':
+        properties[tanim.anahtar] = { type: 'string', format: 'date', ...ortak };
+        break;
+      case 'evet-hayir':
+        properties[tanim.anahtar] = { type: 'boolean', ...ortak };
+        break;
+    }
+  });
+  return { required: tanimlar.filter((t) => t.zorunlu).map((t) => t.anahtar), properties };
+}
+
+/** Özel alan formunun ortak alanları. Düzenleme formunda tür yoktur. Tür sonradan değişmez. */
+function ozelAlanFormu(turIle: boolean): FormSemasi {
+  return {
+    type: 'object',
+    required: turIle ? ['etiket', 'tur'] : ['etiket'],
+    properties: {
+      etiket: {
+        type: 'string',
+        title: 'Alanın adı',
+        minLength: 1,
+        maxLength: 60,
+        'x-yardim': 'Bu ad aday formunda yazar. Örneğin: Çalışan sayısı.',
+        'x-sira': 1,
+      },
+      ...(turIle
+        ? {
+            tur: secim(
+              'Alanın türü',
+              Object.entries(OZEL_ALAN_TUR_ADLARI).map(([kod, ad]) => ({ kod, ad })),
+              2,
+            ),
+          }
+        : {}),
+      secenekler: {
+        type: 'string',
+        format: 'cok-satir',
+        title: 'Seçenekler',
+        maxLength: 1200,
+        'x-yardim': 'Yalnız seçim alanında doldurun. Her seçeneği ayrı satıra yazın.',
+        'x-sira': 3,
+      },
+      zorunlu: {
+        type: 'boolean',
+        title: 'Alanı doldurmak zorunlu olsun',
+        default: false,
+        'x-sira': 4,
+      },
+    },
+  };
+}
+
+export function formSemasi(
+  form: string,
+  secenekler: {
+    kurumlar: readonly Secenek[];
+    kisiler: readonly Secenek[];
+    /** Aday formuna eklenecek açık özel alanlar. */
+    ozelAlanlar?: readonly OzelAlanKaydi[];
+    /** Destek talebinin bağlanabileceği fırsatlar ve adaylar. */
+    firsatlar?: readonly Secenek[];
+    adaylar?: readonly Secenek[];
+    /**
+     * Kaydın satış temsilcisi olabilecek kişiler. Yalnız personel için doludur.
+     * Ortak kendi adına kaydeder, bu yüzden ortağın formunda alan yoktur.
+     */
+    temsilciler?: readonly Secenek[];
+  },
+): FormSemasi | null {
+  const temsilciler = secenekler.temsilciler ?? [];
+  const ozel = ozelAlanSemalari(secenekler.ozelAlanlar ?? []);
+  switch (form as FormAdi) {
+    case 'destek-talep':
+      return {
+        type: 'object',
+        required: ['konu', 'aciklama', 'kategori'],
+        properties: {
+          konu: {
+            type: 'string',
+            title: 'Talebin konusu',
+            minLength: 1,
+            maxLength: 140,
+            'x-sira': 1,
+          },
+          aciklama: {
+            type: 'string',
+            format: 'cok-satir',
+            title: 'Müşteri ne istiyor?',
+            minLength: 1,
+            maxLength: 4000,
+            'x-yardim': 'Müşterinin sorusunu ya da sorununu yazın.',
+            'x-sira': 2,
+          },
+          kategori: secim('Talep hangi konuda?', TALEP_KATEGORILERI, 3),
+          oncelik: { ...secim('Öncelik', TALEP_ONCELIKLERI, 4), default: 'orta' },
+          tur: secim('Talebin türü', TALEP_TURLERI, 5),
+          musteri_eposta: {
+            type: 'string',
+            format: 'email',
+            title: 'Müşterinin e-posta adresi',
+            maxLength: 120,
+            'x-yardim': 'E-postası olan bir kişi ya da aday seçerseniz boş bırakabilirsiniz.',
+            'x-sira': 6,
+          },
+          kisi_kodu: secim('Bağlı kişi', secenekler.kisiler, 7),
+          kurum_kodu: secim('Bağlı kurum', secenekler.kurumlar, 8),
+          firsat_kodu: secim('Bağlı fırsat', secenekler.firsatlar ?? [], 9),
+          aday_kodu: secim('Bağlı aday', secenekler.adaylar ?? [], 10),
+        },
+      };
+    case 'destek-yanit':
+      return {
+        type: 'object',
+        required: ['tur', 'metin'],
+        properties: {
+          tur: {
+            ...secim(
+              'Ne yazıyorsunuz?',
+              [
+                { kod: 'yanit', ad: 'Müşteriye yanıt' },
+                { kod: 'ic-not', ad: 'İç not' },
+              ],
+              1,
+            ),
+            default: 'yanit',
+            'x-yardim': 'Yanıt müşteriye e-postayla gider. İç notu yalnız ekip görür.',
+          },
+          metin: {
+            type: 'string',
+            format: 'cok-satir',
+            title: 'Metin',
+            minLength: 1,
+            maxLength: 5000,
+            'x-sira': 2,
+          },
+        },
+      };
+    case 'hazir-yanit':
+      return {
+        type: 'object',
+        required: ['baslik', 'icerik'],
+        properties: {
+          baslik: { type: 'string', title: 'Başlık', minLength: 1, maxLength: 80, 'x-sira': 1 },
+          icerik: {
+            type: 'string',
+            format: 'cok-satir',
+            title: 'Yanıtın metni',
+            minLength: 1,
+            maxLength: 2000,
+            'x-yardim':
+              'Şu yer tutucuları yazabilirsiniz: {musteri_adi}, {talep_kodu}, {sorumlu_adi}. Sunucu bunları talebe göre doldurur.',
+            'x-sira': 2,
+          },
+          kategori: {
+            ...secim('Hangi konuda kullanılır?', TALEP_KATEGORILERI, 3),
+            'x-yardim': 'Boş bırakırsanız her konuda kullanılır.',
+          },
+        },
+      };
+    case 'kullanici-davet':
+      return {
+        type: 'object',
+        required: ['ad', 'eposta', 'rol'],
+        properties: {
+          ad: {
+            type: 'string',
+            title: 'Adı ve soyadı',
+            minLength: 1,
+            maxLength: 80,
+            'x-sira': 1,
+          },
+          eposta: {
+            type: 'string',
+            format: 'email',
+            title: 'E-posta adresi',
+            maxLength: 120,
+            'x-yardim': 'Davet bu adrese gider.',
+            'x-sira': 2,
+          },
+          rol: {
+            ...secim(
+              'Rolü',
+              DAVET_ROLLERI.map((rol) => ({ kod: rol, ad: ROL_ADLARI[rol] })),
+              3,
+            ),
+            'x-yardim':
+              'Rol, kullanıcının ne yapabileceğini belirler. Rolü sonra değiştirebilirsiniz.',
+          },
+        },
+      };
+    case 'odeme-bildirimi':
+      return {
+        type: 'object',
+        required: ['odeme_tarihi', 'tutar', 'dekont_no'],
+        properties: {
+          odeme_tarihi: {
+            type: 'string',
+            format: 'date',
+            title: 'Ödeme günü',
+            'x-yardim': 'Havaleyi ya da EFT işlemini yaptığınız günü seçin.',
+            'x-sira': 1,
+          },
+          tutar: { type: 'number', title: 'Ödediğiniz tutar (₺)', minimum: 1, 'x-sira': 2 },
+          dekont_no: {
+            type: 'string',
+            title: 'Dekont numarası',
+            minLength: 1,
+            maxLength: 40,
+            'x-yardim': 'Numara bankanın verdiği dekontta yazar.',
+            'x-sira': 3,
+          },
+          aciklama: {
+            type: 'string',
+            format: 'cok-satir',
+            title: 'Notunuz',
+            maxLength: 300,
+            'x-sira': 4,
+          },
+        },
+      };
+    case 'ozel-alan':
+      return ozelAlanFormu(true);
+    case 'ozel-alan-duzenle':
+      return ozelAlanFormu(false);
+    case 'aday':
+      return {
+        type: 'object',
+        required: [
+          'ad',
+          'kurum_adi',
+          'kaynak',
+          ...(temsilciler.length > 0 ? ['sahip_kodu'] : []),
+          ...ozel.required,
+        ],
+        properties: {
+          ad: { type: 'string', title: 'Ad ve soyad', minLength: 1, maxLength: 100, 'x-sira': 1 },
+          kurum_adi: { type: 'string', title: 'Kurum', minLength: 1, maxLength: 100, 'x-sira': 2 },
+          telefon: {
+            type: 'string',
+            title: 'Telefon',
+            maxLength: 20,
+            pattern: '^[+0-9 ()-]{7,20}$',
+            'x-yardim': 'Örneğin +90 555 000 00 00 yazın.',
+            'x-sira': 3,
+          },
+          eposta: {
+            type: 'string',
+            format: 'email',
+            title: 'E-posta',
+            maxLength: 120,
+            'x-sira': 4,
+          },
+          kaynak: secim(
+            'Aday nereden geldi?',
+            [
+              { kod: 'web-formu', ad: 'Web formu' },
+              { kod: 'tavsiye', ad: 'Tavsiye' },
+              { kod: 'fuar', ad: 'Fuar' },
+              { kod: 'telefon', ad: 'Telefon' },
+            ],
+            5,
+          ),
+          // Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş bu alana göre yazılır.
+          ...(temsilciler.length > 0
+            ? {
+                sahip_kodu: {
+                  ...secim('Satış temsilcisi', temsilciler, 6),
+                  'x-arama': true,
+                  'x-yardim':
+                    'Adayı getiren kişiyi seçin. Müşteri satın alırsa hakediş bu kişiye yazılır.',
+                },
+              }
+            : {}),
+          ihtiyac: { ...IHTIYAC, title: 'Adayın ihtiyacı', 'x-sira': 7 },
+          ...ozel.properties,
+        },
+      };
+    case 'firsat':
+      return {
+        type: 'object',
+        required: ['ad', 'kurum_kodu', 'tutar'],
+        properties: {
+          ad: { type: 'string', title: 'Fırsatın adı', minLength: 1, maxLength: 120, 'x-sira': 1 },
+          kurum_kodu: secim('Kurum', secenekler.kurumlar, 2),
+          kisi_kodu: secim('Görüşülen kişi', secenekler.kisiler, 3),
+          tutar: { ...TUTAR, 'x-sira': 4 },
+          beklenen_kapanis: { ...KAPANIS, 'x-sira': 5 },
+          ihtiyac: { ...IHTIYAC, 'x-sira': 6 },
+          ...(temsilciler.length > 0
+            ? {
+                sahip_kodu: {
+                  ...secim('Satış temsilcisi', temsilciler, 7),
+                  'x-arama': true,
+                  'x-yardim':
+                    'Satış kapanırsa hakediş bu kişiye yazılır. Seçmezseniz kurumun satış temsilcisi yazılır.',
+                },
+              }
+            : {}),
+        },
+      };
+    case 'firsat-duzenle':
+      return {
+        type: 'object',
+        required: ['tutar'],
+        properties: {
+          tutar: { ...TUTAR, 'x-sira': 1 },
+          beklenen_kapanis: { ...KAPANIS, 'x-sira': 2 },
+          ihtiyac: { ...IHTIYAC, 'x-sira': 3 },
+        },
+      };
+    case 'gorev':
+      return {
+        type: 'object',
+        required: ['baslik', 'bitis_tarihi'],
+        properties: {
+          baslik: {
+            type: 'string',
+            title: 'Görev',
+            minLength: 1,
+            maxLength: 200,
+            'x-yardim': 'Görevi bir cümleyle yazın. Örneğin teklifi gönderin.',
+            'x-sira': 1,
+          },
+          bitis_tarihi: { type: 'string', format: 'date', title: 'Görevin günü', 'x-sira': 2 },
+          hatirlatma: {
+            type: 'boolean',
+            title: 'Görev gününde hatırlatılsın',
+            default: true,
+            'x-sira': 3,
+          },
+        },
+      };
+    case 'gorusme':
+      return {
+        type: 'object',
+        required: ['tur', 'ozet'],
+        properties: {
+          tur: {
+            ...secim(
+              'Nasıl görüştünüz?',
+              [
+                { kod: 'arama', ad: 'Telefon' },
+                { kod: 'toplanti', ad: 'Toplantı' },
+                { kod: 'eposta', ad: 'E-posta' },
+                { kod: 'ziyaret', ad: 'Ziyaret' },
+              ],
+              1,
+            ),
+            default: 'arama',
+          },
+          ozet: {
+            type: 'string',
+            title: 'Görüşmede ne oldu?',
+            minLength: 1,
+            maxLength: 500,
+            'x-yardim': 'Sonucu bir iki cümleyle yazın.',
+            'x-sira': 2,
+          },
+        },
+      };
+    case 'donusum':
+      return {
+        type: 'object',
+        required: ['firsat_adi', 'tutar'],
+        properties: {
+          firsat_adi: {
+            type: 'string',
+            title: 'Fırsatın adı',
+            minLength: 1,
+            maxLength: 120,
+            'x-sira': 1,
+          },
+          tutar: { ...TUTAR, 'x-sira': 2 },
+          beklenen_kapanis: { ...KAPANIS, 'x-sira': 3 },
+        },
+      };
+    case 'kayip':
+      return {
+        type: 'object',
+        required: ['kayip_nedeni'],
+        properties: { kayip_nedeni: secim('Fırsat neden kaybedildi?', KAYIP_NEDENLERI, 1) },
+      };
+    case 'teklif':
+      return {
+        type: 'object',
+        required: ['para_birimi', 'kalemler'],
+        properties: {
+          para_birimi: {
+            ...secim(
+              'Para birimi',
+              [
+                { kod: 'TRY', ad: 'Türk lirası' },
+                { kod: 'USD', ad: 'ABD doları' },
+                { kod: 'EUR', ad: 'Avro' },
+              ],
+              1,
+            ),
+            default: 'TRY',
+          },
+          gecerlilik_tarihi: {
+            type: 'string',
+            format: 'date',
+            title: 'Teklif hangi güne kadar geçerli?',
+            'x-sira': 2,
+          },
+          kalemler: {
+            type: 'array',
+            title: 'Kalemler',
+            minItems: 1,
+            'x-sira': 3,
+            items: {
+              type: 'object',
+              required: ['urun_kodu', 'miktar'],
+              properties: {
+                urun_kodu: secim(
+                  'Ürün',
+                  URUNLER.map((u) => ({ kod: u.kod, ad: u.ad })),
+                  1,
+                ),
+                miktar: { type: 'integer', title: 'Miktar', minimum: 1, default: 1, 'x-sira': 2 },
+                iskonto_yuzdesi: {
+                  type: 'number',
+                  title: 'İskonto yüzdesi',
+                  minimum: 0,
+                  maximum: 100,
+                  default: 0,
+                  'x-sira': 3,
+                },
+              },
+            },
+          },
+        },
+      };
+    case 'ice-aktar':
+      return {
+        type: 'object',
+        required: ['kaynak', ...(temsilciler.length > 0 ? ['sahip_kodu'] : [])],
+        properties: {
+          kaynak: secim(
+            'Bu adaylar nereden geldi?',
+            [
+              { kod: 'web-formu', ad: 'Web formu' },
+              { kod: 'tavsiye', ad: 'Tavsiye' },
+              { kod: 'fuar', ad: 'Fuar' },
+              { kod: 'telefon', ad: 'Telefon' },
+            ],
+            1,
+          ),
+          ...(temsilciler.length > 0
+            ? {
+                sahip_kodu: {
+                  ...secim('Satış temsilcisi', temsilciler, 2),
+                  'x-arama': true,
+                  'x-yardim':
+                    'Bu adayları getiren kişiyi seçin. Müşteri satın alırsa hakediş bu kişiye yazılır.',
+                },
+              }
+            : {}),
+        },
+      };
+    case 'kurum-ust':
+      return {
+        type: 'object',
+        required: [],
+        properties: {
+          ust_kurum_kodu: {
+            ...secim('Bu kurum hangi kuruma bağlı?', secenekler.kurumlar, 1),
+            'x-yardim': 'Boş bırakırsanız kurum hiçbir kuruma bağlı olmaz.',
+          },
+        },
+      };
+    case 'eposta':
+      return {
+        type: 'object',
+        required: ['kitle'],
+        properties: {
+          kitle: {
+            ...secim(
+              'Kime yazıyorsunuz?',
+              KITLELER.map((k) => ({ kod: k.kod, ad: k.ad })),
+              1,
+            ),
+            default: KITLELER[0]?.kod,
+          },
+          talep: {
+            type: 'boolean',
+            title: 'Alıcı önce bilgi istedi mi?',
+            default: false,
+            'x-sira': 2,
+          },
+          ...epostaMetinAlanlari(3),
+          kartlar: cokluSecim(
+            'Değer kartları',
+            KARTLAR.map((k) => ({ kod: k.kod, ad: k.baslik })),
+            6,
+            {
+              maxItems: EN_COK_KART,
+              'x-yardim': `En çok ${EN_COK_KART} kart seçin. Boş bırakırsanız kitlenin kartları eklenir.`,
+            },
+          ),
+          urunler: cokluSecim(
+            'Ürün tanıtımı',
+            URUN_TANITIMLARI.map((u) => ({ kod: u.kod, ad: u.ad })),
+            7,
+            { 'x-yardim': 'Boş bırakırsanız kitlenin ürünleri eklenir.' },
+          ),
+        },
+      };
+    case 'eposta-imza':
+      return {
+        type: 'object',
+        required: [],
+        properties: {
+          unvan: {
+            type: 'string',
+            title: 'Unvanınız',
+            maxLength: 80,
+            'x-yardim': 'Örneğin: Satış danışmanı',
+            'x-sira': 1,
+          },
+          telefon: {
+            type: 'string',
+            title: 'Telefonunuz',
+            maxLength: 40,
+            'x-yardim': 'Örneğin: 0 (532) 000 00 00',
+            'x-sira': 2,
+          },
+        },
+      };
+    case 'eposta-teklif':
+      return { type: 'object', required: [], properties: epostaMetinAlanlari(1) };
+    case 'eposta-ayarlari':
+      return {
+        type: 'object',
+        required: ['gonderim_yolu', 'gonderen_adi', 'gonderen_adresi'],
+        properties: {
+          gonderim_yolu: {
+            ...secim(
+              'E-posta hangi yoldan gönderilsin?',
+              [
+                { kod: 'frappe-hesabi', ad: 'Frappe e-posta hesabı (Mailgun SMTP)' },
+                { kod: 'mailgun-api', ad: 'Mailgun API' },
+              ],
+              1,
+            ),
+            default: 'frappe-hesabi',
+          },
+          eposta_hesabi: {
+            type: 'string',
+            title: 'Frappe e-posta hesabının adı',
+            maxLength: 140,
+            'x-yardim': 'Örneğin: Mailgun. Bu hesap Frappe içindeki e-posta hesabı kaydıdır.',
+            'x-sira': 2,
+          },
+          gonderen_adi: { type: 'string', title: 'Gönderen adı', 'x-sira': 3, maxLength: 80 },
+          gonderen_adresi: {
+            type: 'string',
+            title: 'Gönderen e-posta adresi',
+            'x-sira': 4,
+            format: 'email',
+          },
+          gonderen_kisi: {
+            ...secim(
+              'E-posta kimin adresinden gitsin?',
+              [
+                { kod: 'kullanici', ad: 'Oturum açan kullanıcının adresinden' },
+                { kod: 'sabit', ad: 'Her zaman gönderen adresinden' },
+              ],
+              4.5,
+            ),
+            default: 'kullanici',
+            'x-yardim':
+              'Kullanıcının adresi gönderen alan adında değilse e-posta gönderen adresinden gider. Yanıt yine kullanıcıya döner.',
+          },
+          yanit_adresi: {
+            type: 'string',
+            title: 'Yanıtların gideceği adres',
+            'x-sira': 5,
+            format: 'email',
+          },
+          api_tabani: {
+            ...secim(
+              'Mailgun API adresi',
+              [
+                { kod: 'https://api.mailgun.net', ad: 'ABD bölgesi (api.mailgun.net)' },
+                { kod: 'https://api.eu.mailgun.net', ad: 'AB bölgesi (api.eu.mailgun.net)' },
+              ],
+              6,
+            ),
+            default: 'https://api.mailgun.net',
+          },
+          alan_adi: {
+            type: 'string',
+            title: 'Mailgun alan adı',
+            maxLength: 120,
+            pattern: '^[a-z0-9.-]+$',
+            'x-yardim': 'Örneğin: mg.firmaniz.com',
+            'x-sira': 7,
+          },
+          api_anahtari: {
+            type: 'string',
+            format: 'password',
+            title: 'Mailgun API anahtarı',
+            maxLength: 200,
+            'x-yardim': 'Boş bırakırsanız kayıtlı anahtar değişmez. Anahtar bir daha gösterilmez.',
+            'x-sira': 8,
+          },
+          webhook_anahtari: {
+            type: 'string',
+            format: 'password',
+            title: 'Mailgun bildirim imza anahtarı',
+            maxLength: 200,
+            'x-yardim': 'Boş bırakırsanız kayıtlı anahtar değişmez.',
+            'x-sira': 9,
+          },
+          imza_unvani: { type: 'string', title: 'İmzadaki unvan', 'x-sira': 10, maxLength: 80 },
+          imza_telefonu: { type: 'string', title: 'İmzadaki telefon', 'x-sira': 11, maxLength: 40 },
+          firma_adi: { type: 'string', title: 'Firma adı', 'x-sira': 12, maxLength: 120 },
+          firma_adresi: {
+            type: 'string',
+            title: 'Firma adresi',
+            'x-sira': 13,
+            format: 'cok-satir',
+            maxLength: 400,
+          },
+          firma_telefonu: { type: 'string', title: 'Firma telefonu', 'x-sira': 14, maxLength: 40 },
+          firma_sitesi: { type: 'string', title: 'Firma sitesi', 'x-sira': 15, format: 'uri' },
+          teklif_kosullari: {
+            type: 'string',
+            format: 'cok-satir',
+            title: 'Teklif koşulları',
+            maxLength: 1000,
+            'x-yardim': 'Her koşulu ayrı satıra yazın. Koşullar teklif belgesinde madde olur.',
+            'x-sira': 16,
+          },
+        },
+      };
+    default:
+      return null;
+  }
+}
+
+export type DogrulamaSonucu =
+  { gecerli: true; alanlar: Record<string, unknown> } | { gecerli: false; mesaj: string };
+
+const TARIH = /^\d{4}-\d{2}-\d{2}$/;
+const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Değerleri şemayla doğrular. Şemada olmayan alanı atar. Boş metni yok sayar.
+ * Hata cümlesi alanın başlığıyla kurulur. Böylece kullanıcı hangi alanı düzelteceğini bilir.
+ */
+export function semaylaDogrula(
+  sema: FormSemasi | null,
+  gelen: Record<string, unknown>,
+): DogrulamaSonucu {
+  if (!sema) return { gecerli: false, mesaj: 'Bu form tanınmıyor.' };
+  const alanlar: Record<string, unknown> = {};
+  for (const [ad, tanim] of Object.entries(sema.properties)) {
+    const baslik = String(tanim.title ?? ad);
+    let deger = gelen[ad];
+    if (typeof deger === 'string') deger = deger.trim();
+    if (deger === undefined || deger === null || deger === '') {
+      if (sema.required.includes(ad))
+        return { gecerli: false, mesaj: `${baslik} alanını doldurun.` };
+      continue;
+    }
+    const hatali = { gecerli: false as const, mesaj: `${baslik} alanını düzeltin.` };
+    if (tanim.type === 'string') {
+      if (typeof deger !== 'string') return hatali;
+      if (typeof tanim.maxLength === 'number' && deger.length > tanim.maxLength) return hatali;
+      if (Array.isArray(tanim.enum) && !tanim.enum.includes(deger)) return hatali;
+      if (tanim.format === 'date' && !TARIH.test(deger)) return hatali;
+      if (tanim.format === 'email' && !EPOSTA.test(deger)) return hatali;
+      if (typeof tanim.pattern === 'string' && !new RegExp(tanim.pattern).test(deger))
+        return hatali;
+    } else if (tanim.type === 'number' || tanim.type === 'integer') {
+      if (typeof deger !== 'number' || !Number.isFinite(deger)) return hatali;
+      if (tanim.type === 'integer' && !Number.isInteger(deger)) return hatali;
+      if (typeof tanim.minimum === 'number' && deger < tanim.minimum) return hatali;
+    } else if (tanim.type === 'boolean' && typeof deger !== 'boolean') {
+      return hatali;
+    }
+    alanlar[ad] = deger;
+  }
+  return { gecerli: true, alanlar };
+}

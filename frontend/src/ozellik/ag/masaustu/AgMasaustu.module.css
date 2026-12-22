@@ -1,0 +1,102 @@
+/*
+ * Masaüstü ağ düzeni.
+ * Solda özet ve ağaç durur. Sağda seçili kişinin paneli yapışık durur.
+ * Alan darsa iki sütun alt alta iner. Seçim varsa panel üste çıkar.
+ */
+.kap {
+  container: ag-duzen / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.duzen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.ana {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.ozet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.seviyeler {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-bosluk-b5);
+  row-gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: var(--sp-bosluk-b3) 0 0;
+  list-style: none;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  border-block-start: 1px solid var(--sp-renk-ayirici);
+}
+
+.dahaFazla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+}
+
+.not {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.yan {
+  min-inline-size: 0;
+}
+
+.duzen[data-secim] .yan {
+  order: -1;
+}
+
+/* Özet ve görünürlük bilgisi yan yana durur. */
+@container ag-duzen (inline-size >= 48rem) {
+  .ozet {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+    align-items: stretch;
+  }
+}
+
+@container ag-duzen (inline-size >= 42rem) {
+  .duzen {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.6fr);
+    align-items: start;
+  }
+
+  .duzen[data-secim] .yan {
+    order: 0;
+  }
+
+  .yan {
+    position: sticky;
+    inset-block-start: var(--sp-bosluk-b4);
+    max-block-size: calc(100dvh - 2 * var(--sp-bosluk-b4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--sp-yaricap-buyuk);
+  }
+}
+
+@container ag-duzen (inline-size >= 60rem) {
+  .duzen {
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 0.75fr);
+  }
+}

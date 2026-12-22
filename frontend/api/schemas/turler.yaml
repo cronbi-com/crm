@@ -1,0 +1,75 @@
+OrtakTuru:
+  type: object
+  description: Ortak türü. Türün alanları, katkıları ve geçerli kuralı burada durur.
+  required:
+    [
+      kod,
+      ad,
+      aciklama,
+      katkilar,
+      odeme_bicimi,
+      alan_semasi,
+      gecerli_kural_seti,
+      vergi_profili,
+      gorunurluk_politikasi,
+      ortak_sayisi,
+    ]
+  properties:
+    kod:
+      type: string
+      description: Türün kısa adı.
+      examples: [cozum-ortagi]
+    ad:
+      type: string
+      description: Türün adı.
+      examples: [Çözüm ortağı]
+    aciklama:
+      type: string
+      description: Türün yalın Türkçe anlatımı.
+    katkilar:
+      type: array
+      description: Bu türün yapabildiği katkılar.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Katki'
+    odeme_bicimi:
+      $ref: '../openapi.yaml#/components/schemas/OdemeBicimi'
+    alan_semasi:
+      $ref: '../openapi.yaml#/components/schemas/JsonSemasi'
+    gecerli_kural_seti:
+      $ref: '../openapi.yaml#/components/schemas/KuralSetiOzeti'
+    vergi_profili:
+      type: string
+      description: Türün varsayılan vergi profili kodu.
+    gorunurluk_politikasi:
+      $ref: '../openapi.yaml#/components/schemas/GorunurlukPolitikasi'
+    ortak_sayisi:
+      type: integer
+      minimum: 0
+      description: Bu türdeki ortak sayısı.
+OrtakTuruListesi:
+  type: object
+  description: Ortak türleri.
+  required: [turler, duzenleyebilir]
+  properties:
+    duzenleyebilir:
+      type: boolean
+      description: Kullanıcı yeni tür ekleyebiliyorsa doğrudur. Sunucu rolüne göre yazar.
+    turler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/OrtakTuru'
+OrtakTuruAyrintisi:
+  type: object
+  description: Bir tür ve bütün kural sürümleri.
+  required: [tur, kural_setleri, duzenleyebilir]
+  properties:
+    duzenleyebilir:
+      type: boolean
+      description: Kullanıcı bu türün kurallarını değiştirebiliyorsa doğrudur.
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/OrtakTuru'
+    kural_setleri:
+      type: array
+      description: Türün kural sürümleri. Yeni sürüm öncedir.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/KuralSetiOzeti'

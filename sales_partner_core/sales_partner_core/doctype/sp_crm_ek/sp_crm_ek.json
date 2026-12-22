@@ -1,0 +1,117 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-12-22 20:00:00.000000",
+ "description": "CRM kaydına eklenen dosya. Baytlar Frappe File kaydında durur.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "kayit_turu",
+  "belge_turu",
+  "belge_adi",
+  "ad",
+  "tur",
+  "boyut",
+  "dosya",
+  "ekleyen",
+  "tarih"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Seri",
+   "default": "EKL-.####",
+   "hidden": 1,
+   "options": "EKL-.####"
+  },
+  {
+   "fieldname": "kayit_turu",
+   "fieldtype": "Select",
+   "label": "Bağlı kaydın türü",
+   "options": "aday\nfirsat\nkisi\nkurum\ntalep",
+   "reqd": 1
+  },
+  {
+   "fieldname": "belge_turu",
+   "fieldtype": "Link",
+   "label": "Bağlı tablo",
+   "options": "DocType",
+   "reqd": 1
+  },
+  {
+   "fieldname": "belge_adi",
+   "fieldtype": "Dynamic Link",
+   "label": "Bağlı kayıt",
+   "options": "belge_turu",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "ad",
+   "fieldtype": "Data",
+   "label": "Dosya adı",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "tur",
+   "fieldtype": "Data",
+   "label": "İçerik türü",
+   "reqd": 1
+  },
+  {
+   "fieldname": "boyut",
+   "fieldtype": "Int",
+   "label": "Boyut (bayt)",
+   "reqd": 1,
+   "non_negative": 1
+  },
+  {
+   "fieldname": "dosya",
+   "fieldtype": "Link",
+   "label": "Dosya kaydı",
+   "options": "File",
+   "reqd": 1
+  },
+  {
+   "fieldname": "ekleyen",
+   "fieldtype": "Link",
+   "label": "Ekleyen kullanıcı",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tarih",
+   "fieldtype": "Date",
+   "label": "Gün",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 20:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Ek",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

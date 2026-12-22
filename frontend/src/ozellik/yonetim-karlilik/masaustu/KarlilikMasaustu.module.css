@@ -1,0 +1,113 @@
+/*
+ * Karlılık ekranının masaüstü görünümü.
+ * Bölümler boşlukla ve beyaz yüzeyle ayrılır. Kenar çizgisi yoktur.
+ * Bütün değerler merkezi tokenlardan gelir.
+ */
+
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.bolum,
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+/* Cevap bölümü ile tanım kartı yan yana durur. */
+.ilkEkran {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+  gap: var(--sp-bosluk-b5);
+  align-items: start;
+}
+
+.bolumBasligi,
+.kartBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.metin,
+.cikarim,
+.metinler {
+  margin: 0;
+  max-inline-size: 48rem;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.cikarim {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.metinler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.metinler > p {
+  margin: 0;
+}
+
+.kapsam {
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+}
+
+/* Tür seçimi sayfa kayarken üstte kalır. Zemin rengi altındaki satırları örter. */
+.suzgecCubugu {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b4);
+  padding-block: var(--sp-bosluk-b3);
+  background: var(--sp-renk-zemin);
+}
+
+.suzgecBasligi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.secim {
+  inline-size: 100%;
+  max-inline-size: 22rem;
+}
+
+.eylem {
+  display: flex;
+}
+
+.ortakBaglantisi {
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.katki {
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.katki[data-negatif] {
+  color: var(--sp-durum-hata-metin);
+}

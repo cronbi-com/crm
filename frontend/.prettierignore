@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-modul
+dist-modul-onizleme
+coverage
+playwright-report
+test-results
+package-lock.json
+public/mockServiceWorker.js
+src/baglanti/api/mock/veri
+docs
+veri
+.pane

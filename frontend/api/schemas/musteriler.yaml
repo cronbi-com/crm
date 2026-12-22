@@ -1,0 +1,148 @@
+Musteri:
+  type: object
+  description: Bir müşteri.
+  required:
+    - kod
+    - ad
+    - proje
+    - paket
+    - calisan_sayisi
+    - aylik_fiyat
+    - odeme_tipi
+    - tanistiran_kodu
+    - tanistirma_tarihi
+    - tanistirma_gecerli
+    - kapatan_kodu
+    - satis_tarihi
+    - durum
+    - ayrilma_tarihi
+    - toplam_hakedis
+    - toplam_odeme
+    - tanistirma_bitis_tarihi
+  properties:
+    kod:
+      type: string
+      description: Müşterinin kodu.
+      examples: [IST-0001]
+    ad:
+      type: string
+      description: Müşterinin adı.
+    proje:
+      $ref: '../openapi.yaml#/components/schemas/Proje'
+    paket:
+      type: string
+      description: Müşterinin paketi.
+    calisan_sayisi:
+      type: [integer, 'null']
+      description: Segika müşterisinin çalışan sayısı. iStoc müşterisinde boştur.
+    aylik_fiyat:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    odeme_tipi:
+      type: string
+      description: Müşteri aylık mı, yıllık mı ödüyor.
+      enum: [aylik, yillik]
+    tanistiran_kodu:
+      type: [string, 'null']
+      description: Müşteriyi tanıştıran ortağın kodu.
+    tanistirma_tarihi:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: Tanıştırmanın tarihi.
+    tanistirma_gecerli:
+      type: boolean
+      description: Tanıştırma 6 ay içinde satışa döndüyse doğrudur.
+    kapatan_kodu:
+      type: string
+      description: Satışı kapatan ortağın kodu.
+    satis_tarihi:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    durum:
+      type: string
+      description: Müşterinin durumu.
+      enum: [aktif, ayrildi, iade]
+    ayrilma_tarihi:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: Müşterinin ayrıldığı tarih.
+    toplam_hakedis:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    toplam_odeme:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    tanistirma_bitis_tarihi:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: >-
+        Tanıştırmanın takip süresinin son günü. Müşteri bu günden önce satın alırsa
+        tanıştırma geçerlidir. Tanıştıran yoksa boştur.
+MusteriListesi:
+  type: object
+  description: Kullanıcının görebildiği müşteriler.
+  required: [musteriler]
+  properties:
+    musteriler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Musteri'
+MusteriOdemesi:
+  type: object
+  description: Müşterinin yaptığı tek ödeme.
+  required: [id, musteri_kodu, ay, tarih, tutar, iade]
+  properties:
+    id:
+      type: string
+      description: Ödemenin kimliği.
+    musteri_kodu:
+      type: string
+      description: Ödeyen müşterinin kodu.
+    ay:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    tarih:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    iade:
+      type: boolean
+      description: Ödeme iade edildiyse doğrudur.
+MusteriOdemeListesi:
+  type: object
+  description: Bir müşterinin ödemeleri.
+  required: [odemeler]
+  properties:
+    odemeler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/MusteriOdemesi'
+MusteriOrtagi:
+  type: object
+  description: Müşteriyi getiren ya da satışını kapatan ortak.
+  required: [kod, ad, tur_adi, siz]
+  properties:
+    kod:
+      type: string
+      description: Ortağın kodu.
+    ad:
+      type: [string, 'null']
+      description: Ortağın adı. Kullanıcı bu ortağın adını göremiyorsa boştur.
+    tur_adi:
+      type: [string, 'null']
+      description: Ortağın türünün adı. Kullanıcı göremiyorsa boştur.
+    siz:
+      type: boolean
+      description: Bu ortak oturumdaki kullanıcının kendisiyse doğrudur.
+MusteriAyrintisi:
+  type: object
+  description: Bir müşteri ve onu getiren ortaklar.
+  required: [musteri, kapatan, tanistiran]
+  properties:
+    musteri:
+      $ref: '../openapi.yaml#/components/schemas/Musteri'
+    kapatan:
+      $ref: '../openapi.yaml#/components/schemas/MusteriOrtagi'
+    tanistiran:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/MusteriOrtagi'
+        - type: 'null'
+      description: Müşteriyi tanıştıran ortak. Tanıştıran yoksa boştur.

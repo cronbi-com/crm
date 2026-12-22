@@ -1,0 +1,154 @@
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { AnaDugme } from '@/katalog/AnaDugme';
+import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { tarih } from '@/uygulama/bicim';
+import stiller from '../ortak/crm.module.css';
+import { IslemDurumu } from '../ortak/GorevListesi';
+import { KayitSayfasi } from '../ortak/KayitSayfasi';
+import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
+import { Bolum } from '../ortak/parcalar';
+import type { Teklif, TeklifDurumu } from '../sorgular';
+import { TeklifHesabi } from './TeklifHesabi';
+import { useTeklif, type TeklifModeli } from './useTeklif';
+
+/** Durum düğmesinin yazısı. Her durumun anahtarı açık yazılır. Çeviri denetimi böyle ister. */
+function eylemAdi(t: TFunction, durum: TeklifDurumu): string {
+  switch (durum) {
+    case 'gonderildi':
+      return t('crm:teklif.durumEylemi.gonderildi');
+    case 'kabul':
+      return t('crm:teklif.durumEylemi.kabul');
+    case 'red':
+      return t('crm:teklif.durumEylemi.red');
+    case 'taslak':
+      return t('crm:teklif.durumEylemi.taslak');
+  }
+}
+
+function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
+  const { t } = useTranslation();
+  const gezin = useNavigate();
+  return (
+    <>
+      <section className={stiller.yuzey} aria-label={t('crm:teklif.kod', { kod: teklif.kod })}>
+        <h2 className={stiller.kayitAdi}>{t('crm:teklif.kod', { kod: teklif.kod })}</h2>
+        <div className={stiller.etiketler}>
+          <DurumEtiketi durum={TEKLIF_ETIKETI[teklif.durum]} metin={teklif.durum_adi} />
+        </div>
+        <div className={stiller.cumleler}>
+          <p className={stiller.cumle}>{t('crm:teklif.musteri', { kurum: teklif.kurum_adi })}</p>
+          <p className={stiller.cumle}>
+            {t('crm:teklif.toplam', { tutar: paraMetni(teklif.genel_toplam, teklif.para_birimi) })}
+          </p>
+          <p className={stiller.ikincilCumle}>
+            {t('crm:teklif.hazirlandi', { tarih: tarih(teklif.olusturma_tarihi) })}
+          </p>
+          <p className={stiller.ikincilCumle}>
+            {teklif.gecerlilik_tarihi
+              ? t('crm:teklif.gecerlilik', { tarih: tarih(teklif.gecerlilik_tarihi) })
+              : t('crm:teklif.gecerlilikYok')}
+          </p>
+        </div>
+        <Link
+          to={`/crm/firsatlar/${teklif.firsat_kodu}`}
+          className={`${stiller.kayitBaglantisi} ${stiller.yazdirmaz}`}
+        >
+          {t('crm:teklif.firsatiAcin', { ad: teklif.firsat_adi })}
+        </Link>
+      </section>
+
+      <Bolum baslik={t('crm:teklif.kalemlerBasligi')}>
+        <TeklifHesabi hesap={teklif} />
+        <p className={stiller.ikincilCumle}>{t('crm:teklif.hesapAciklama')}</p>
+      </Bolum>
+
+      <div className={`${stiller.yazdirmaz} ${stiller.sayfa}`}>
+        <Bolum baslik={t('crm:teklif.durumBasligi')}>
+          <div className={stiller.eylemler}>
+            {/* Taslak teklifte ana iş e-postayla göndermektir. Sonra ana iş müşterinin cevabıdır. */}
+            {model.sonrakiDurumlar.map((durum, sira) =>
+              sira === 0 && teklif.durum !== 'taslak' ? (
+                <AnaDugme
+                  key={durum}
+                  loading={model.bekliyor}
+                  onClick={() => model.durumDegistir(durum)}
+                >
+                  {eylemAdi(t, durum)}
+                </AnaDugme>
+              ) : (
+                <IkincilDugme
+                  key={durum}
+                  disabled={model.bekliyor}
+                  onClick={() => model.durumDegistir(durum)}
+                >
+                  {eylemAdi(t, durum)}
+                </IkincilDugme>
+              ),
+            )}
+          </div>
+          {/* Durumu değiştiremeyen kullanıcı düğmelerin yerine tek cümle okur. */}
+          {model.izin.hazir && !model.izin.teklifDurumuDegistirebilir ? (
+            <p className={stiller.cumle}>{t('crm:izin.teklifDegistiremez')}</p>
+          ) : null}
+          <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
+        </Bolum>
+        <Bolum baslik={t('crm:teklif.ciktiBasligi')}>
+          <div className={stiller.eylemler}>
+            {/* E-posta göndermek kayda yazmaktır. Yazamayan kullanıcı bu düğmeyi görmez. */}
+            {!model.izin.yazabilir ? null : teklif.durum === 'taslak' ? (
+              <AnaDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
+                {t('crm:eposta.teklifiGonder')}
+              </AnaDugme>
+            ) : (
+              <IkincilDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
+                {t('crm:eposta.teklifiGonder')}
+              </IkincilDugme>
+            )}
+            <IkincilDugme loading={model.pdfBekliyor} onClick={() => void model.pdfIndir()}>
+              {t('crm:eposta.pdfIndir')}
+            </IkincilDugme>
+            <IkincilDugme onClick={() => window.print()}>{t('crm:teklif.yazdir')}</IkincilDugme>
+          </div>
+          <p className={stiller.ikincilCumle}>{t('crm:teklif.yazdirAciklama')}</p>
+          {model.izin.saltOkur ? (
+            <p className={stiller.cumle}>{t('crm:izin.teklifGonderemez')}</p>
+          ) : null}
+        </Bolum>
+      </div>
+    </>
+  );
+}
+
+function TeklifGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: string }) {
+  const { t } = useTranslation();
+  const model = useTeklif(kod);
+  return (
+    <KayitSayfasi
+      baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
+      soru={t(`crm:rotalar.${adresKimligi}.soru`)}
+      geri={
+        model.teklif
+          ? { adres: `/crm/firsatlar/${model.teklif.firsat_kodu}`, metin: t('crm:geri.firsat') }
+          : { adres: '/crm/firsatlar', metin: t('crm:geri.firsatlar') }
+      }
+      durum={model.durum}
+      hataMesaji={model.hataMesaji}
+      tekrarDene={model.tekrarDene}
+    >
+      {model.teklif ? <Icerik teklif={model.teklif} model={model} /> : null}
+    </KayitSayfasi>
+  );
+}
+
+/**
+ * Bir teklifin sayfası. Bu adres müşteriyle paylaşılacak teklifin bağlantısıdır.
+ * Kullanıcı teklifi tarayıcının yazdırma penceresinden PDF olarak kaydeder.
+ */
+export default function TeklifSayfasi({ adresKimligi }: { adresKimligi: string }) {
+  const parametreler: Record<string, string | undefined> = useParams({ strict: false });
+  const kod = parametreler.teklifKodu ?? '';
+  return <TeklifGovdesi key={kod} kod={kod} adresKimligi={adresKimligi} />;
+}

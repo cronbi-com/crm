@@ -1,0 +1,436 @@
+/*
+ * Ortak türleri ekranlarının masaüstü görünümü. Bütün değerler merkezi tokenlardan gelir.
+ * Her küme kendi beyaz yüzeyinde durur. Ayrım boşluk ve gölgeyle yapılır.
+ * Kenar çizgisi ve renkli kenar şeridi kullanılmaz.
+ */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.metin,
+.ikincilMetin {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.metin {
+  color: var(--sp-renk-metin);
+}
+
+.ikincilMetin {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.kart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+  padding: var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.kartBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.altBaslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.kartUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.ickume {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/* Üst şerit: sayı cümlesi solda, ana düğme sağda. */
+.ustSerit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b4);
+}
+
+/* Ana sütun ve yan sütun. Yan sütun dar masaüstünde de yanda kalır. */
+.anaVeYan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+  grid-template-areas: 'ana yan';
+  gap: var(--sp-bosluk-b5);
+  align-items: start;
+}
+
+.anaSutun {
+  grid-area: ana;
+}
+
+/* Dar masaüstünde yan sütun ana sütunun üstüne iner. İki kart yan yana durur. */
+@media (max-width: 1279px) {
+  .anaVeYan {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'yan' 'ana';
+  }
+
+  .anaVeYan > .yanSutun {
+    grid-area: yan;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    align-items: start;
+  }
+}
+
+.ikiSutun {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-bosluk-b5);
+  align-items: start;
+}
+
+.yanSutun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.satir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  padding-block: var(--sp-bosluk-b3);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.satir:last-child {
+  box-shadow: none;
+}
+
+.numaraliListe {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: sira;
+  display: flex;
+  flex-direction: column;
+}
+
+.numaraliListe > li {
+  counter-increment: sira;
+}
+
+.siraNo::before {
+  content: counter(sira) '.';
+  margin-inline-end: var(--sp-bosluk-b2);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.eylem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+}
+
+.etiketler {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.etiket {
+  margin: 0;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  white-space: nowrap;
+}
+
+.etiket[data-durum='var'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.etiket[data-durum='yok'],
+.etiket[data-yon='notr'],
+.etiket[data-yon='ayni'] {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.etiket[data-yon='fazla'] {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Tablo kendi kutusunda yana kayar. Sayfa yana taşmaz. */
+.tabloKutusu {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  min-inline-size: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Kartın içindeki tablo bölgesi ayrı yüzey almaz. Kutu içinde kutu olmaz. */
+.tabloKutusu[data-ic] {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.tablo {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  font-variant-numeric: tabular-nums;
+}
+
+.tablo th,
+.tablo td {
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  text-align: start;
+  vertical-align: top;
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.tablo thead th {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  white-space: nowrap;
+}
+
+.tablo tbody th {
+  min-inline-size: 10rem;
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.tablo tbody tr:last-child th,
+.tablo tbody tr:last-child td {
+  box-shadow: none;
+}
+
+.tablo tfoot td,
+.tablo tfoot th {
+  background: var(--sp-renk-zemin);
+  color: var(--sp-renk-metin-ikincil);
+  font-weight: var(--sp-agirlik-normal);
+}
+
+/* Matris: ilk sütun yatay kaydırmada yerinde kalır. */
+.matris th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-inline-size: 16rem;
+  background: var(--sp-renk-yuzey);
+}
+
+.matris thead th:first-child {
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.matris tfoot th:first-child {
+  background: var(--sp-renk-zemin);
+}
+
+.matris .turSutunu {
+  min-inline-size: 11rem;
+  text-align: center;
+}
+
+.matris td {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.blokGorevi {
+  display: block;
+  color: var(--sp-renk-metin-ikincil);
+  font-weight: var(--sp-agirlik-normal);
+  font-size: var(--sp-yazi-taban);
+}
+
+/* Onay ve çarpı hücresi. İşaret ve gizli söz aynı şeyi söyler. */
+.isaret {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-bosluk-b6);
+  block-size: var(--sp-bosluk-b6);
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-govde);
+}
+
+.isaret[data-durum='var'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.isaret[data-durum='yok'] {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.karsilastirmaHucresi {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 14rem;
+}
+
+.secimler {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-bosluk-b5);
+}
+
+/* Her türün kota kartı tam genişliktedir. Kartlar alt alta durur. */
+.kademeListesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+/*
+ * Bir türün kota tabloları yan yana durur. Boş sütun kalmaz (auto-fit).
+ * Yer yetmezse tablolar alt alta geçer. Tablolar yukarıdan hizalanır.
+ */
+.kademeIzgarasi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: var(--sp-bosluk-b5);
+}
+
+/* Kota tablosunda tutar ve oran tek satırda kalır. Seviye sütunu gereğinden geniş olmaz. */
+.kademeTablosu td {
+  white-space: nowrap;
+}
+
+.kademeTablosu tbody th {
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.kademeTablosu th:last-child,
+.kademeTablosu td:last-child {
+  text-align: end;
+}
+
+.ozellikler :global(.ant-descriptions-item-label),
+.ozellikler :global(.ant-descriptions-item-content) {
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.ozellikler :global(.ant-descriptions-item-label) {
+  min-inline-size: 9rem;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.onayEylemi {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  gap: var(--sp-bosluk-b3);
+}
+
+/*
+ * Satırın AI düğmesi son hücrededir. Hücre yalnız düğme kadar yer alır.
+ * Tablo yana kayınca hücre görünen alanın sağında kalır. Böylece düğme hep görünür.
+ */
+.tablo .aiHucresi {
+  position: sticky;
+  inset-inline-end: 0;
+  inline-size: 1%;
+  padding-inline: var(--sp-bosluk-b1);
+  background: var(--sp-renk-yuzey);
+  /* Sonraki satırın sabit hücresi alttaki çizgiyi örtmesin diye çizgi hücrenin içindedir. */
+  box-shadow: inset 0 -1px 0 var(--sp-renk-ayirici);
+  white-space: nowrap;
+}
+
+.tablo thead .aiHucresi {
+  background: var(--sp-renk-yuzey-ikincil);
+}

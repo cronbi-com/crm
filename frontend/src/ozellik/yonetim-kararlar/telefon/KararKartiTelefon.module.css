@@ -1,0 +1,224 @@
+/*
+ * Telefon karar kartı. Beyaz yüzey, büyük yarıçap ve yüzey gölgesi kullanır. Kenarlık yoktur.
+ * Ayrım boşluk ve yüzey tonuyla yapılır. Renkli kenar çizgisi kullanılmaz.
+ * Seçiciler antd stilinin önüne geçmek için .kart .kok ile başlar.
+ */
+.kart {
+  min-inline-size: 0;
+}
+
+.kart .kok {
+  background: var(--sp-renk-yuzey);
+  border: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  box-shadow: var(--sp-golge-yuzey);
+  color: var(--sp-renk-metin);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  min-inline-size: 0;
+}
+
+.kart .kok .govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+/* Kartın üst satırındaki rozetler. AI düğmesini satırın sağına ana başlık satırı koyar. */
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/* Konu ve durum rozetleri. Simge, yazı ve renk birlikte anlam taşır. */
+.kart .kok .konu,
+.kart .kok .durum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  font-weight: var(--sp-agirlik-orta);
+  white-space: nowrap;
+}
+
+.kart .kok .konu {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+}
+
+.kart .kok .konu :global(.anticon) {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.kart .kok .durum[data-durum='bekliyor'] {
+  background: var(--sp-durum-bilgi-zemin);
+  color: var(--sp-durum-bilgi-metin);
+}
+
+.kart .kok .durum[data-durum='bekliyor'] :global(.anticon) {
+  color: var(--sp-durum-bilgi-ikon);
+}
+
+.kart .kok .durum[data-durum='gecikti'] {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.kart .kok .durum[data-durum='gecikti'] :global(.anticon) {
+  color: var(--sp-durum-uyari-ikon);
+}
+
+.kart .kok .durum[data-durum='onaylandi'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.kart .kok .durum[data-durum='onaylandi'] :global(.anticon) {
+  color: var(--sp-durum-basari-ikon);
+}
+
+.kart .kok .durum[data-durum='reddedildi'] {
+  background: var(--sp-durum-hata-zemin);
+  color: var(--sp-durum-hata-metin);
+}
+
+.kart .kok .durum[data-durum='reddedildi'] :global(.anticon) {
+  color: var(--sp-durum-hata-ikon);
+}
+
+.baslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.metin {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.neden {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.nedenBasligi {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+/*
+ * Tutar ve son gün kartın içindedir. Ayrı yüzey almazlar. Kutu içinde kutu olmaz.
+ * Üstteki ince çizgi her satırı bir öncekinden ayırır.
+ */
+.ayrinti {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  padding-block-start: var(--sp-bosluk-b3);
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+  min-inline-size: 0;
+}
+
+.simge {
+  flex: none;
+  /* Simge ilk satırın ortasına hizalanır. */
+  margin-block-start: calc((var(--sp-satir-govde) * 1em - 1em) / 2);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+}
+
+.tutar {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.metin time {
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/*
+ * Geciken kartın son gün alanı. Uyarı simgesi, uyarı rengi ve "Gecikti" sözü birlikte görünür.
+ * Alan kartın içindedir. Ayrı yüzey almaz. Kutu içinde kutu olmaz.
+ */
+.gecikme {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b3);
+  padding-block-start: var(--sp-bosluk-b3);
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+  color: var(--sp-durum-uyari-metin);
+  min-inline-size: 0;
+}
+
+.gecikmeSimgesi {
+  flex: none;
+  margin-block-start: calc((var(--sp-satir-govde) * 1em - 1em) / 2);
+  color: var(--sp-durum-uyari-ikon);
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.gecikmeMetni {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.gecikmeBasligi {
+  margin: 0;
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/* Eylem alanı: durum notu ve tek eylem. */
+.eylem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  padding-block-start: var(--sp-bosluk-b1);
+}
+
+.not {
+  margin: 0;
+  font-weight: var(--sp-agirlik-orta);
+  overflow-wrap: break-word;
+}
+
+.dugme {
+  inline-size: 100%;
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  min-inline-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-odak-aralik);
+}

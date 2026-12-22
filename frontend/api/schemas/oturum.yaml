@@ -1,0 +1,60 @@
+Oturum:
+  type: object
+  description: Açık oturumun bilgisi.
+  required: [kullanici, roller, aktif_rol, ortak_kodu, proje]
+  properties:
+    kullanici:
+      $ref: '../openapi.yaml#/components/schemas/Kullanici'
+    roller:
+      type: array
+      description: Kullanıcının bütün rolleri.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Rol'
+    aktif_rol:
+      $ref: '../openapi.yaml#/components/schemas/Rol'
+    ortak_kodu:
+      type: [string, 'null']
+      description: Kullanıcı bir ortaksa ortağın kodu. Yönetim ekibinde boştur.
+    proje:
+      $ref: '../openapi.yaml#/components/schemas/Proje'
+    csrf_belirteci:
+      type: string
+      description: |
+        Frappe CSRF belirteci. Ön yüz bunu yalnız bellekte tutar.
+        Veri değiştiren isteklerde `X-Frappe-CSRF-Token` başlığıyla gönderir.
+OturumAcIstegi:
+  type: object
+  description: Giriş için gönderilen bilgiler.
+  required: [eposta, parola]
+  properties:
+    eposta:
+      type: string
+      format: email
+      description: Kullanıcının e-posta adresi.
+    parola:
+      type: string
+      description: Kullanıcının parolası.
+      writeOnly: true
+KeycloakDonusIstegi:
+  type: object
+  description: |
+    Keycloak dönüşünde ön yüzün gönderdiği bilgiler. Sunucu kodu Keycloak ile takas eder.
+    Kimlik belirtecini doğrular. Sonra Frappe oturumunu açar.
+  required: [kod, kod_dogrulayici, donus_adresi, nonce]
+  properties:
+    kod:
+      type: string
+      description: Keycloak'ın verdiği tek kullanımlık yetki kodu.
+    kod_dogrulayici:
+      type: string
+      minLength: 43
+      maxLength: 128
+      description: PKCE doğrulayıcısı. Sunucu bunu kod takasında Keycloak'a gönderir.
+      writeOnly: true
+    donus_adresi:
+      type: string
+      format: uri
+      description: Yetki isteğindeki `redirect_uri` değerinin aynısı.
+    nonce:
+      type: string
+      description: Kimlik belirtecindeki `nonce` değeriyle karşılaştırılır.

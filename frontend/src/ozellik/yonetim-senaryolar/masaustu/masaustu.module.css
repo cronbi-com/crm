@@ -1,0 +1,251 @@
+/*
+ * Senaryo ekranlarının masaüstü görünümü. Bütün değerler merkezi tokenlardan gelir.
+ * Her küme kendi beyaz yüzeyinde durur. Ayrım boşluk ve gölgeyle yapılır.
+ * Kenar çizgisi ve renkli kenar şeridi kullanılmaz.
+ */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumUst {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.metin,
+.ikincilMetin {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.metin {
+  color: var(--sp-renk-metin);
+}
+
+.ikincilMetin {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.kart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+  padding: var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.kartBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.altBaslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.kartUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/* Cevap ve sayılar yan yana. Dar masaüstünde alt alta iner. */
+.ikiSutun {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--sp-bosluk-b5);
+  align-items: start;
+}
+
+.sayilar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--sp-bosluk-b4);
+}
+
+/* Sayılar kartın içindedir. Ayrı yüzey almazlar. Kutu içinde kutu olmaz. */
+.sayi {
+  min-inline-size: 0;
+}
+
+.sayi :global(.ant-statistic-title) {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.sayi :global(.ant-statistic-content) {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.eylem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b3);
+}
+
+/*
+ * Şimdiki kural ve taslak: iki gerçek sütun.
+ * Izgara satırları iki sütunda ortaktır. Aynı türün hücreleri aynı yüksekliktedir.
+ */
+.karsilastirma {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--sp-bosluk-b5);
+  padding: var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Sütun başı kartın içindedir. Ayrı yüzey almaz. Altındaki ince çizgi onu hücrelerden ayırır. */
+.sutunBasi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b4);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.hucre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  padding: var(--sp-bosluk-b4);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.hucre[data-son] {
+  box-shadow: none;
+}
+
+.tutar {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Geniş grafik solda, en büyük değişiklikler sağ sütunda. */
+.genisVeYan {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  gap: var(--sp-bosluk-b5);
+  align-items: start;
+}
+
+@media (max-width: 1150px) {
+  .genisVeYan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.numaraliListe {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: sira;
+  display: flex;
+  flex-direction: column;
+}
+
+.numaraliListe > li {
+  counter-increment: sira;
+}
+
+.siraNo::before {
+  content: counter(sira) '.';
+  margin-inline-end: var(--sp-bosluk-b2);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.satir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding-block: var(--sp-bosluk-b3);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.satir:last-child {
+  box-shadow: none;
+}
+
+.baglanti {
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.etiket {
+  margin: 0;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  white-space: nowrap;
+}
+
+.etiket[data-yon='fazla'] {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.etiket[data-yon='az'] {
+  background: var(--sp-durum-bilgi-zemin);
+  color: var(--sp-durum-bilgi-metin);
+}
+
+.etiket[data-yon='ayni'],
+.etiket[data-yon='notr'] {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+}
+
+.sekmeler {
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b5) var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}

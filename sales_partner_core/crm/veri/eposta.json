@@ -1,0 +1,206 @@
+{
+  "aciklama": "E-posta şablonunun hazır metinleri. Kaynak: cronbi-com/segikaraca deposu (MIT lisansı), src/data/mailing.ts ve src/data/site.ts dosyaları.",
+  "en_cok_kart": 3,
+  "site_adresi": "https://www.segika.com",
+  "logo_adresi": "https://www.segika.com/gorsel/eposta/segika-logo.png",
+  "kayit_adresi": "https://app.segika.com/register",
+  "talep_tesekkuru": "Segika hakkında bilgi istediğiniz için teşekkür ederiz.",
+  "olcek_kaynagi": "Segika’nın kendi aylık işlem kayıtları, Aralık 2026. Bu sayılar SGK’nın Türkiye geneli verisi değildir.",
+  "iletisim": {
+    "adres": [
+      "İstoç Ticaret Merkezi",
+      "Öksüzoğulları Plaza Kat 4 No 41",
+      "Mahmutbey, Bağcılar, İstanbul"
+    ],
+    "telefon": "(0212) 909 99 41",
+    "telefon_baglantisi": "tel:+902129099941",
+    "eposta": "sgk@turksab.com"
+  },
+  "sosyal": [
+    {
+      "ad": "LinkedIn",
+      "adres": "https://www.linkedin.com/company/sgktesvik/"
+    },
+    {
+      "ad": "Instagram",
+      "adres": "https://www.instagram.com/sgktesvikcom/"
+    },
+    {
+      "ad": "Facebook",
+      "adres": "https://www.facebook.com/sgktesvikcom"
+    }
+  ],
+  "kartlar": [
+    {
+      "kod": "tesvik",
+      "baslik": "Hiçbir çalışanın teşviki kaçmasın.",
+      "metin": "Segika yürürlükteki teşvikleri çalışan bazında hesaplar. Raporları da hazırlar.",
+      "sayi_cumlesi": "650 milyon TL+ teşviki Segika her ay hesaplar."
+    },
+    {
+      "kod": "vizite",
+      "baslik": "Sağlık raporları SMS onayı beklemez.",
+      "metin": "Segika sağlık raporlarını otomatik onaylar. İş kazası kayıtlarını da takip eder.",
+      "sayi_cumlesi": "19 bin+ sağlık raporunu Segika her ay onaylar."
+    },
+    {
+      "kod": "iskur",
+      "baslik": "SGK’dan İŞKUR’a tek tuş.",
+      "metin": "Segika aylık işgücü çizelgesini SGK verisinden hazırlar. Siz onay verirsiniz.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "kimlik",
+      "baslik": "Kimlik bildirimi kendiliğinden gider.",
+      "metin": "Segika işe giriş ve çıkışları SGK verisinden izler. Bildirimi Emniyete veya Jandarmaya gönderir.",
+      "sayi_cumlesi": "13 bin+ çalışanın kimlik bildirimini Segika her ay yapar."
+    },
+    {
+      "kod": "araclar",
+      "baslik": "Bütün siciller tek panelde.",
+      "metin": "Borç, emanet, tahakkuk ve hizmet listesi tek yerden alınır. SGK ekranlarının çoğu Segika’dan açılır.",
+      "sayi_cumlesi": "100 bin+ sicilde Segika her ay çalışır."
+    },
+    {
+      "kod": "is-kazasi",
+      "baslik": "İş kazası kaydını kaçırmayın.",
+      "metin": "Yeni iş kazası kaydı çıkınca yetkiliye e-posta gider. İş kazası SGK’ya en geç 3 iş günü içinde bildirilir.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "ik",
+      "baslik": "Deneme süresi dolmadan haber alın.",
+      "metin": "2 aylık deneme ve 6 aylık iş güvencesi süresi takip edilir. Süreye 10 günden az kalan çalışan bulunur.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "myk",
+      "baslik": "Süresi dolan MYK belgesini önceden görün.",
+      "metin": "Segika çalışanların MYK belgesini sorgular. Belge, teşvik süresini 6 aya kadar uzatabilir.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "bordro",
+      "baslik": "Bordro programınızla çalışır.",
+      "metin": "Segika Luca, Logo, Mikro, ETA, Zirve, Orca, SAP ve Canias programlarından veri alır.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "firma",
+      "baslik": "Segika her ay kullanılıyor.",
+      "metin": "2,4 milyon+ çalışanın SGK işini Segika her ay yürütür.",
+      "sayi_cumlesi": "34 bin+ firma her ay Segika kullanır."
+    }
+  ],
+  "urunler": [
+    {
+      "kod": "tesvik",
+      "ad": "SGK Teşvik Programı",
+      "ozet": "Segika yürürlükteki teşvikleri çalışan bazında hesaplar. Raporları da hazırlar.",
+      "adres": "https://www.segika.com/sgk-tesvik-programi/"
+    },
+    {
+      "kod": "vizite",
+      "ad": "SGK Vizite Programı",
+      "ozet": "Segika sağlık raporlarını otomatik onaylar. İş kazası kayıtlarını da takip eder.",
+      "adres": "https://www.segika.com/sgk-vizite-programi/"
+    },
+    {
+      "kod": "iskur",
+      "ad": "İŞKUR Bildirimi Programı",
+      "ozet": "Segika aylık işgücü çizelgesini SGK verisinden hazırlar. Siz onay verirsiniz.",
+      "adres": "https://www.segika.com/iskur-bildirimi-programi/"
+    },
+    {
+      "kod": "kimlik",
+      "ad": "Kimlik Bildirimi Programı",
+      "ozet": "Segika işe giriş ve çıkışları SGK verisinden izler. Bildirimi Emniyete veya Jandarmaya gönderir.",
+      "adres": "https://www.segika.com/kimlik-bildirimi-programi/"
+    },
+    {
+      "kod": "araclar",
+      "ad": "SGK Araçları ve Raporlar",
+      "ozet": "Borç, emanet, tahakkuk ve hizmet listesi tek yerden alınır. SGK ekranlarının çoğu Segika’dan açılır.",
+      "adres": "https://www.segika.com/sgk-araclari-ve-raporlar/"
+    },
+    {
+      "kod": "ik",
+      "ad": "İnsan Kaynakları Araçları",
+      "ozet": "Segika İK ekibinin her ay yaptığı hesapları hazırlar.",
+      "adres": "https://www.segika.com/insan-kaynaklari-araclari/"
+    },
+    {
+      "kod": "myk",
+      "ad": "MYK Analizi ve Takibi",
+      "ozet": "Segika çalışanların MYK belgesini sorgular. Belge, teşvik süresini 6 aya kadar uzatabilir.",
+      "adres": "https://www.segika.com/program-ozellikleri/myk-analizi-ve-takibi/"
+    }
+  ],
+  "kitleler": [
+    {
+      "kod": "mali-musavir",
+      "ad": "Mali müşavir",
+      "konu": "Müşterilerinizin SGK teşvikleri tek panelde",
+      "giris": "Her müşterinin SGK teşvikini elle izlemek zaman alır.\nSegika yürürlükteki teşvikleri çalışan bazında hesaplar. Bütün sicilleri tek panelde görürsünüz.",
+      "kapanis": "Segika’yı kısa bir çevrim içi tanıtımda gösterebiliriz. Çalışan sayınıza göre fiyat teklifi de hazırlarız.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
+      "kartlar": [
+        "tesvik",
+        "araclar",
+        "bordro"
+      ],
+      "urunler": [
+        "tesvik",
+        "araclar"
+      ]
+    },
+    {
+      "kod": "ik-yonetici",
+      "ad": "İK süreç yöneticisi",
+      "konu": "Aylık SGK işlerini Segika hazırlasın",
+      "giris": "SGK işleri İK ekibinde her ay tekrar eder.\nSegika sağlık raporlarını otomatik onaylar. Aylık İŞKUR çizelgesini de SGK verisinden hazırlar.",
+      "kapanis": "Segika’yı kısa bir çevrim içi tanıtımda gösterebiliriz. Çalışan sayınıza göre fiyat teklifi de hazırlarız.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
+      "kartlar": [
+        "vizite",
+        "iskur",
+        "ik"
+      ],
+      "urunler": [
+        "vizite",
+        "iskur",
+        "ik"
+      ]
+    },
+    {
+      "kod": "ik-calisan",
+      "ad": "İK çalışanı",
+      "konu": "Sağlık raporu ve İŞKUR işleri için kısa bir not",
+      "giris": "Sağlık raporu onayı ve İŞKUR çizelgesi her ay zaman alır.\nSegika sağlık raporlarını otomatik onaylar. İŞKUR çizelgesini hazırlar, siz onay verirsiniz.",
+      "kapanis": "Segika’yı kısa bir çevrim içi tanıtımda gösterebiliriz. Çalışan sayınıza göre fiyat teklifi de hazırlarız.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
+      "kartlar": [
+        "vizite",
+        "iskur",
+        "kimlik"
+      ],
+      "urunler": [
+        "vizite",
+        "iskur"
+      ]
+    },
+    {
+      "kod": "muhasebe-muduru",
+      "ad": "Muhasebe müdürü",
+      "konu": "SGK teşvik hesabı için kısa bir not",
+      "giris": "Segika yürürlükteki teşvikleri çalışan bazında hesaplar.\nBildirilen ve hesaplanan teşvik arasındaki farkı raporda görürsünüz. Borç ve tahakkuk bilgisini de tek yerden alırsınız.",
+      "kapanis": "Segika’yı kısa bir çevrim içi tanıtımda gösterebiliriz. Çalışan sayınıza göre fiyat teklifi de hazırlarız.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
+      "kartlar": [
+        "tesvik",
+        "araclar",
+        "firma"
+      ],
+      "urunler": [
+        "tesvik",
+        "araclar"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,359 @@
+/*
+ * Masaüstü ağacı.
+ * Her en üst kişi kendi beyaz yüzeyinde bir gruptur. Gruplar boşlukla ayrılır.
+ * Kişinin satırında avatar, kimlik, cümleler ve AI düğmesi durur. Altındakilerin özeti alttadır.
+ * Çizgiler üst kişinin avatarından alt kişilerin avatarına iner.
+ */
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.bolumBasi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b3);
+}
+
+.bolumMetni {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  flex: 1 1 20rem;
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.ikincil {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.toplu {
+  align-self: flex-start;
+}
+
+.gruplar,
+.altlar {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.gruplar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+}
+
+.grup {
+  --agac-avatar: calc(var(--sp-bosluk-b5) + var(--sp-bosluk-b4));
+  --agac-girinti: var(--sp-bosluk-b5);
+  --agac-cizgi: 2px;
+  --agac-ic: var(--sp-bosluk-b3);
+
+  min-inline-size: 0;
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.dal {
+  container: ag-dal / inline-size;
+  min-inline-size: 0;
+}
+
+/* Satır: avatar, kimlik, cümleler ve özet yan yana durur. Dar alanda alta kayar. */
+.kisi {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--agac-avatar) minmax(10rem, 1fr) minmax(14rem, 1.4fr) auto;
+  align-items: start;
+  column-gap: var(--sp-bosluk-b4);
+  row-gap: var(--sp-bosluk-b2);
+  padding: var(--agac-ic);
+  margin-inline: calc(-1 * var(--agac-ic));
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  min-inline-size: 0;
+}
+
+/*
+ * Seçili kişi kutuya alınmaz. Kutu içinde kutu olmaz.
+ * Seçimi avatar gösterir: avatar mürekkep dolgulu olur ve sarı halka alır.
+ * Ad kalın ve koyu olur. Geçiş hareket tokenlarıyla yumuşak girer ve çıkar.
+ */
+.kisi :global(.ant-avatar) {
+  transition:
+    background-color var(--sp-sure-orta-kapanis) var(--sp-egri),
+    color var(--sp-sure-orta-kapanis) var(--sp-egri),
+    box-shadow var(--sp-sure-orta-kapanis) var(--sp-egri),
+    transform var(--sp-sure-orta-kapanis) var(--sp-egri);
+}
+
+.kisi[data-secili] > :global(.ant-avatar) {
+  color: var(--sp-renk-birincil-ustu-metin);
+  background: var(--sp-renk-birincil);
+  box-shadow:
+    0 0 0 3px var(--sp-renk-yuzey),
+    0 0 0 5px var(--sp-renk-vurgu-dolgu),
+    var(--sp-golge-mikro);
+  transform: scale(1.08);
+  transition-duration: var(--sp-sure-orta-acilis);
+}
+
+/* Açık kişinin avatarından aşağı inen çizgi. Alt listenin çizgisiyle birleşir. */
+.dal[data-acik] > .kisi::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(var(--agac-ic) + var(--agac-avatar) / 2 - var(--agac-cizgi) / 2);
+  inset-block: calc(var(--agac-ic) + var(--agac-avatar)) 0;
+  border-inline-start: var(--agac-cizgi) solid var(--sp-renk-kenar);
+}
+
+.kimlik,
+.bilgi,
+.altOzet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.bilgi p {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.bilgi:empty {
+  display: none;
+}
+
+/* AI düğmesi her genişlikte ilk satırın sonunda durur. Yazının üstüne binmez. */
+.aiYeri {
+  grid-row: 1;
+  grid-column: -2 / -1;
+  display: flex;
+}
+
+.altOzet {
+  grid-column: 2 / -1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  align-items: center;
+}
+
+.ad,
+.adMetni {
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  overflow-wrap: break-word;
+}
+
+.adMetni {
+  color: var(--sp-renk-baslik);
+}
+
+.ad {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  max-inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+}
+
+.ad[aria-current] {
+  color: var(--sp-renk-baslik);
+}
+
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1);
+}
+
+.etiket,
+.sayiEtiketi {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  background: var(--sp-renk-yuzey-ikincil);
+  border: 0;
+}
+
+.ad[aria-current] {
+  font-weight: var(--sp-agirlik-kalin);
+  text-decoration: none;
+}
+
+.etiket[data-kendisi] {
+  color: var(--sp-renk-vurgu-ustu-metin);
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.sayiEtiketi {
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.altSayisi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+}
+
+.onizleme {
+  --agac-avatar: var(--sp-bosluk-b6);
+}
+
+/*
+ * Dal tutamağı: yazı yerine görsel bir düğme.
+ * Döndürülen ok, altındaki kişilerin avatarları ve sayısı birlikte durur.
+ * Ok kapalıyken sağa, açıkken aşağı bakar. Dönüş hareket tokenlarıyla olur.
+ */
+.dalTutamagi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b4) var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  cursor: pointer;
+  box-shadow: var(--sp-golge-mikro);
+  transition:
+    background-color var(--sp-sure-kisa-kapanis) var(--sp-egri),
+    box-shadow var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.dalTutamagi:hover {
+  background: var(--sp-renk-zemin);
+  box-shadow: var(--sp-golge-yuzey);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.dalTutamagi[aria-expanded='true'] {
+  color: var(--sp-renk-birincil-ustu-metin);
+  background: var(--sp-renk-birincil);
+}
+
+.ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-bosluk-b6);
+  block-size: var(--sp-bosluk-b6);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-metin);
+  box-shadow: var(--sp-golge-mikro);
+  transition: transform var(--sp-sure-orta-kapanis) var(--sp-egri);
+}
+
+.dalTutamagi[aria-expanded='true'] .ok {
+  transform: rotate(90deg);
+  transition-duration: var(--sp-sure-orta-acilis);
+}
+
+.tutamakSayisi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  white-space: nowrap;
+}
+
+/* Alt liste açılıp kapanırken yüksekliği yumuşakça değişir. Saydamlık değişmez. */
+.altKap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--sp-sure-uzun-kapanis) var(--sp-egri);
+}
+
+.altKap[data-acik] {
+  grid-template-rows: 1fr;
+  transition-duration: var(--sp-sure-uzun-acilis);
+}
+
+.altKap > * {
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+/* Alt liste üst kişinin avatar ortasından başlar. Çizgi bu kenardadır. */
+.altlar {
+  margin-inline-start: calc(var(--agac-avatar) / 2 - var(--agac-cizgi) / 2);
+  padding-inline-start: var(--agac-girinti);
+}
+
+.altOge {
+  --agac-avatar: var(--sp-bosluk-b6);
+
+  position: relative;
+  padding-block-start: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/* Dikey çizgi kardeşleri birbirine bağlar. Son kardeşte dirsekte biter. */
+.altOge::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--agac-girinti));
+  inset-block: 0;
+  border-inline-start: var(--agac-cizgi) solid var(--sp-renk-kenar);
+}
+
+.altOge:last-child::before {
+  inset-block-end: auto;
+  block-size: calc(var(--sp-bosluk-b2) + var(--agac-ic) + var(--agac-avatar) / 2);
+}
+
+/* Yatay dirsek dikey çizgiden kişinin avatarına gider. */
+.altOge::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--agac-girinti));
+  inset-block-start: calc(
+    var(--sp-bosluk-b2) + var(--agac-ic) + var(--agac-avatar) / 2 - var(--agac-cizgi) / 2
+  );
+  inline-size: calc(var(--agac-girinti) - var(--agac-ic));
+  border-block-start: var(--agac-cizgi) solid var(--sp-renk-kenar);
+}
+
+/* Dar masaüstü alanında cümleler ve özet kimliğin altına iner. */
+@container ag-dal (inline-size < 30rem) {
+  .kisi {
+    grid-template-columns: var(--agac-avatar) minmax(0, 1fr) auto;
+  }
+
+  .bilgi,
+  .altOzet {
+    grid-column: 2 / -1;
+  }
+
+  .altOzet {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

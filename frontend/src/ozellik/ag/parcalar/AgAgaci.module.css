@@ -1,0 +1,85 @@
+/* Kişiler yüzey tonu ve boşlukla ayrılır. Kenar çizgisi kullanılmaz. */
+.liste,
+.altListe {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.altListe {
+  margin-block-start: var(--sp-bosluk-b2);
+  padding-inline-start: var(--sp-bosluk-b4);
+}
+
+.oge {
+  min-width: 0;
+}
+
+.kisi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.ust {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-bosluk-b3);
+  font-size: var(--sp-yazi-taban);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.seviye {
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-metin);
+}
+
+.tur {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.ad,
+.adMetni {
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  overflow-wrap: break-word;
+}
+
+.adMetni {
+  color: var(--sp-renk-baslik);
+}
+
+/* Ad bağlantısının dokunma alanı en az token kadardır. */
+.ad {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  min-width: var(--sp-dokunma-alani);
+  min-height: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+}
+
+.cumle,
+.gizli {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.gizli {
+  color: var(--sp-renk-metin-ikincil);
+}

@@ -1,0 +1,253 @@
+/*
+ * Ana rapor paneli.
+ * Çekmecenin kendisi tek yüzeydir. İçinde kart yoktur. Kutu içinde kutu oluşmaz.
+ * Grafik ve tablo çerçevesizdir (yuzey="yok"). Bölümler boşluk, başlık ve ince ayırıcıyla ayrılır.
+ * Telefonda çekmece alttan açılır ve ekranın tamamını kaplar. Üst köşeleri yuvarlaktır.
+ * Masaüstünde sağdan açılır ve geniştir. Ekrandan taşmaz.
+ */
+.cekmece :global(.ant-drawer-content-wrapper) {
+  max-inline-size: 100vw;
+}
+
+/* Telefonda üst köşelerin yarıçapını katalogdaki alt sayfa kaynağı verir. Bkz. src/katalog/altSayfa.ts. */
+
+/* Yalnız ekran okuyucunun duyduğu kısa durum cümlesi. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.baslik {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.ust {
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.konu {
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.cekmece :global(.ant-drawer-body).govde {
+  padding: var(--sp-bosluk-b4) 0 var(--sp-bosluk-b6);
+}
+
+.icerik {
+  min-inline-size: 0;
+}
+
+/* Geçiş içeriği kırparak açar. Dolgu kırpma alanının içindedir. Böylece kenarlar kesilmez. */
+.icerik > [data-katalog='gecis'] > * {
+  padding-inline: var(--sp-bosluk-b4);
+}
+
+@media (min-width: 768px) {
+  .icerik > [data-katalog='gecis'] > * {
+    padding-inline: var(--sp-bosluk-b5);
+  }
+}
+
+.hazir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+.bilgi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b4);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.ozet {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.altBaslik {
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.sekmeler {
+  min-inline-size: 0;
+}
+
+/* Grafiğin yazılı açıklaması. Renk işaretleri grafiğin tema renk sırasındadır. */
+.lejant {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lejantOgesi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.lejantDegeri {
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.isaret {
+  flex: none;
+  inline-size: var(--sp-bosluk-b3);
+  block-size: var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-birincil);
+}
+
+.isaret[data-sira='1'] {
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.isaret[data-sira='2'] {
+  background: var(--sp-durum-bilgi-ikon);
+}
+
+.isaret[data-sira='3'] {
+  background: var(--sp-durum-basari-ikon);
+}
+
+.isaret[data-sira='4'] {
+  background: var(--sp-durum-uyari-ikon);
+}
+
+.isaret[data-sira='5'] {
+  background: var(--sp-durum-hata-ikon);
+}
+
+.sekmeEtiketi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+}
+
+/*
+ * Neden ve sonuç çiftleri numaralı listedir. Kart yoktur.
+ * Çiftler ince ayırıcıyla ayrılır. Neden ve sonuç alt alta durur. Aradaki ok süstür.
+ */
+.ciftler {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cift {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  padding-block: var(--sp-bosluk-b4);
+  box-shadow: inset 0 -1px 0 var(--sp-renk-ayirici);
+}
+
+.cift:first-child {
+  padding-block-start: 0;
+}
+
+.cift:last-child {
+  box-shadow: none;
+}
+
+.sira {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-simge-kucuk);
+  block-size: var(--sp-simge-kucuk);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.ciftGovdesi {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.satir {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.terim {
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.ok {
+  font-size: var(--sp-yazi-taban);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.ciftKaynagi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-taban);
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+}
+
+.kaynaklar {
+  min-inline-size: 0;
+  padding-block-start: var(--sp-bosluk-b4);
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}

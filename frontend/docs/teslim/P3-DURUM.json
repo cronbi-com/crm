@@ -1,0 +1,66 @@
+{
+  "paket": "P3",
+  "durum": "hazir",
+  "tamamlanan": [
+    "API sözleşmesi: ödeme talebine vergi dökümü eklendi (dokum alanı, isteğe bağlı).",
+    "API sözleşmesi: belgeye adımlar, fatura tutarları, alıcı ve dosya bilgisi eklendi.",
+    "API sözleşmesi: POST /belgeler ile belge yükleme eklendi (multipart, en çok 5 MB).",
+    "Örnek API: vergi dökümü, belge yükleme ve Türkçe hata mesajları eklendi.",
+    "/odemeler: bekleyen ve yapılan ödemeler. KDV hariç tutar, KDV, stopaj ve yatan tutar ayrı satırlarda.",
+    "/belgeler: numaralı adımlar, faturaya yazılacak tutarlar, dosya yükleme ve eşleşme durumu. Kadrolu uzman 'Priminiz bordroya eklenir.' cümlesini görür.",
+    "/profil: form GET /sema/ortak-turu/{tur} şemasından çizilir. Kayıt ve Türkçe doğrulama var. Vergi profili özeti var.",
+    "/profil: şemaya yeni alan eklenince formda görünür. Bunu bileşen testi kanıtlar.",
+    "/yardim: kime sorulacağı, 7 numaralı soru ve cevap, e-posta eylemleri.",
+    "Beş rolün hepsi dört ekranda 320 ve 1440 genişlikte sınandı."
+  ],
+  "kalan": [],
+  "komutlar": [
+    {
+      "komut": "npm run kalite",
+      "sonuc": "pass",
+      "not": "Son çalıştırmada 532 birim testi geçti. Bir önceki çalıştırmada yük yüzünden 2 test bekleme süresini aştı. Biri P0 yonlendirici.test.tsx testidir. P3 testlerinin bekleme süresi 5 saniyeye çıkarıldı."
+    },
+    {
+      "komut": "E2E_PORT=5631 npx playwright test testler/e2e",
+      "sonuc": "pass",
+      "not": "162 test, Chromium ve WebKit."
+    },
+    {
+      "komut": "E2E_PORT=5631 npm run test:e2e",
+      "sonuc": "fail",
+      "not": "710 geçti, 68 başarısız. Hepsi h1 için 5 saniye bekleme aşımı. Makinenin yük ortalaması 100 üstündeydi. P0 yer tutucu adresleri de aynı biçimde başarısız oldu."
+    },
+    {
+      "komut": "E2E_PORT=5631 npx playwright test --last-failed --workers=2",
+      "sonuc": "pass",
+      "not": "Başarısız 68 testin hepsi yeniden çalıştırınca geçti."
+    },
+    {
+      "komut": "npm run api:denetim",
+      "sonuc": "pass"
+    },
+    {
+      "komut": "Gerçek cihaz denetimi (iPhone Safari, Android)",
+      "sonuc": "not_run"
+    },
+    {
+      "komut": "Bağımsız QA incelemesi",
+      "sonuc": "not_run"
+    },
+    {
+      "komut": "Firefox",
+      "sonuc": "not_applicable",
+      "not": "Kullanıcı kararıyla çalıştırılmaz."
+    }
+  ],
+  "paylasilan_istekler": [
+    "src/tasarim/cssDegiskenleri.ts: kebab() rakamın önüne tire koyar. Bu yüzden --sp-yazi-baslik1/2/3 tanımsızdır. Doğru ad --sp-yazi-baslik-1/2/3 olur. Katalog parçaları (SayfaBasligi, HataDurumu, BosDurum, NumaraliAdimlar, BilgiKutusu, UyariKutusu, KararKarti, IzAdimlari) ve TelefonKabugu tanımsız adı kullanır. Örneğin h1 28 yerine 16 piksel çizilir. P3 kendi dosyalarında doğru adı kullanır. Kullanılan her var(--sp-...) değişkeninin tanımlı olduğunu denetleyen bir test önerilir.",
+    "testler/yardimci.ts kucukHedefleriBul: antd Switch dokunma alanını ::after ile büyütür. Yardımcı ::after alanını ölçmez. SemaForm evet/hayır alanı olan ekranlar ortak rolüyle sınanırsa yanlış başarısız olur. profil.spec.ts bunu kendi içinde ölçer.",
+    "testler/rotalar.spec.ts ve testler/erisilebilirlik.spec.ts: h1 için 5 saniye bekleme yük altında yetmez. Paralel paketler çalışırken daha uzun bekleme önerilir.",
+    "src/baglanti/api/mock/oturumDurumu.ts: ortak kodunu seçen bir tarayıcı anahtarı önerilir, örneğin sp-ornek-ortak. Böylece kadrolu uzman ve marka elçisi E2E ile sınanabilir. Şimdi bu durumlar birim testinde sunucu.use ile sınanır.",
+    "api/openapi.yaml: kök dosyaya dokunulmadı. Satır içi şemalar (ödeme dökümü, belge dosyası, belge yükleme gövdesi) ileride adlı bileşen olabilir. src/baglanti/api/tipler.ts yeniden üretildi. Birleştirmede tipler yeniden üretilmeli.",
+    "Yardım ekranının iletişim adresleri örnektir (useYardim.ts içinde ORNEK_EPOSTALAR). Gerçek adresler sunucudan ya da ayardan gelmeli.",
+    "src/uygulama/yonlendirici.test.tsx: findBy beklemesi 1 saniyedir. Makine yüklüyken bu test bir kez başarısız oldu. Ortak test kurulumunda asyncUtilTimeout artırılabilir."
+  ],
+  "notlar": "Ödeme dökümü ve fatura tutarlarını örnek API hesaplar. Ön yüz tutar hesaplamaz. Örnek API şirket faturasında stopajı 0 sayar. Diğer belgelerde stopaj oranı boştur ve muhasebe belirler. KDV oranı örnek olarak yüzde 20 alındı. Yönetim rolleri /odemeler ve /belgeler sayfasında projenin bütün kayıtlarını görür ve belge yükleyemez. Jsdom çok parçalı dosya gönderemez. Bu yüzden bir birim testi Node FormData ve File kullanır. Tarayıcı yolu E2E ile kanıtlandı. Gerçek okurla denenmedi."
+}

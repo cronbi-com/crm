@@ -1,0 +1,18 @@
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.dahaFazla {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+}
+
+.not {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+}

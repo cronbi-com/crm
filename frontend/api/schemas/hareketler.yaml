@@ -1,0 +1,60 @@
+HareketTuru:
+  type: string
+  description: |
+    Olayın türü.
+    yeni_musteri: ortağın kapattığı ya da tanıştırdığı yeni müşteri.
+    tahsilat: müşterinin yaptığı ödeme.
+    seviye: ortağın ulaştığı yeni seviye.
+    odeme: ortağa yapılan ödeme.
+  enum: [yeni_musteri, tahsilat, seviye, odeme]
+Hareket:
+  type: object
+  description: Kullanıcının hesabındaki tek olay. Alanlar olayın türüne göre dolar.
+  required: [kimlik, tur, tarih]
+  properties:
+    kimlik:
+      type: string
+      description: Olayın kalıcı kimliği.
+      examples: [tahsilat-IST-0001-01]
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/HareketTuru'
+    tarih:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    ortak_adi:
+      type: [string, 'null']
+      description: Olayın ortağı. Yalnız yönetim ekibine gelir.
+    musteri_adi:
+      type: [string, 'null']
+      description: Yeni müşteri ve tahsilat olayında müşterinin adı. Ad gizliyse boştur.
+    tutar:
+      type: [number, 'null']
+      description: Tahsilat ve ödeme olayında tutar. Ödemede KDV hariç hakediştir.
+    ay:
+      type: [string, 'null']
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      description: Ödeme ve seviye olayının hakediş ayı.
+    seviye:
+      type: [integer, 'null']
+      minimum: 0
+      description: Seviye olayında ulaşılan seviye.
+    oran:
+      type: [number, 'null']
+      minimum: 0
+      maximum: 1
+      description: Seviye olayında yeni kazanç oranı.
+    kayit:
+      description: >-
+        Olayın açıklanabilen asıl kaydı. Yeni müşteri ve tahsilatta müşteri, seviyede ortağın
+        ayı, ödemede ödeme talebidir. Asıl kayıt yoksa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/AciklamaHedefi'
+        - type: 'null'
+HareketListesi:
+  type: object
+  description: Son olaylar. Yeni olay öncedir.
+  required: [hareketler]
+  properties:
+    hareketler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Hareket'

@@ -1,0 +1,46 @@
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-width: 0;
+}
+
+.bilgiler,
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+}
+
+.cumle,
+.durum {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.durum {
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+}
+
+.satir {
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  overflow-wrap: break-word;
+}

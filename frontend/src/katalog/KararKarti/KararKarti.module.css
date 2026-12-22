@@ -1,0 +1,191 @@
+/*
+ * Karar kartı antd Card üzerine kurulur. Bütün değerler merkezi tokenlardan gelir.
+ * Ayrım yüzey tonu, boşluk ve gölgeyle yapılır. Renkli kenar çizgisi kullanılmaz.
+ * Seçiciler antd stilinin önüne geçmek için .kart .kok ile başlar.
+ */
+.kart {
+  min-inline-size: 0;
+}
+
+.kart .kok {
+  background: var(--sp-renk-yuzey);
+  border: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  box-shadow: var(--sp-golge-yuzey);
+  color: var(--sp-renk-metin);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  min-inline-size: 0;
+}
+
+/* Üst alan: başlık, durum ve AI düğmesi. Dar ekranda durum başlığın altına iner. */
+.kart .kok .ust {
+  min-block-size: 0;
+  padding: var(--sp-bosluk-b4) var(--sp-bosluk-b4) 0;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--sp-renk-baslik);
+}
+
+.kart .kok :global(.ant-card-head-wrapper) {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+}
+
+.kart .kok .ustBaslik {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  padding: 0;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+
+/*
+ * Başlık ve durum aynı grupta durur. Geniş ekranda yan yana, dar ekranda alt alta olur.
+ * AI düğmesi grubun sağında, başlık satırının sağ üstünde durur.
+ */
+.baslikGrubu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.baslikGrubu > .baslik {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.baslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+/* Durum rozeti: simge, yazı ve renk birlikte durumu söyler. */
+.kart .kok .durum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  font-weight: var(--sp-agirlik-orta);
+  white-space: nowrap;
+}
+
+.kart .kok .durum[data-durum='bekliyor'] {
+  background: var(--sp-durum-bilgi-zemin);
+  color: var(--sp-durum-bilgi-metin);
+}
+
+.kart .kok .durum[data-durum='bekliyor'] :global(.anticon) {
+  color: var(--sp-durum-bilgi-ikon);
+}
+
+.kart .kok .durum[data-durum='gecikti'] {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.kart .kok .durum[data-durum='gecikti'] :global(.anticon) {
+  color: var(--sp-durum-uyari-ikon);
+}
+
+.kart .kok .durum[data-durum='tamamlandi'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.kart .kok .durum[data-durum='tamamlandi'] :global(.anticon) {
+  color: var(--sp-durum-basari-ikon);
+}
+
+/* Gövde dolgusu iç alanlarda verilir. Böylece eylem alanı kenara kadar uzanır. */
+.kart .kok .govde {
+  padding: 0;
+}
+
+.icerik {
+  gap: var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4) var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.aciklama,
+.neden,
+.tutar,
+.sonTarih {
+  margin: 0;
+  overflow-wrap: break-word;
+  min-inline-size: 0;
+}
+
+.aciklama {
+  color: var(--sp-renk-metin);
+}
+
+.neden {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/*
+ * Tutar ve son gün kartın içindedir. Ayrı yüzey almazlar. Kutu içinde kutu olmaz.
+ * Üstteki ince çizgi onları açıklamadan ayırır.
+ */
+.ayrinti {
+  gap: var(--sp-bosluk-b2);
+  padding-block-start: var(--sp-bosluk-b3);
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+.ayrintiSatiri {
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.simge {
+  flex: none;
+  /* Simge ilk satırın ortasına hizalanır. */
+  margin-block-start: calc((var(--sp-satir-govde) * 1em - 1em) / 2);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+}
+
+.tutar {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.sonTarih {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.sonTarih time {
+  color: var(--sp-renk-metin);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/* Alt alan: eylemler. Yüzey tonu alanı ayırır. Alt köşeler kartla aynı yuvarlaklıktadır. */
+.eylem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border-end-start-radius: var(--sp-yaricap-buyuk);
+  border-end-end-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-zemin);
+}

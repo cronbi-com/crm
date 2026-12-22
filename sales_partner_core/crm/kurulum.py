@@ -1,0 +1,249 @@
+"""Frappe CRM tablolarına bu uygulamanın eklediği alanlar ve kod eşlemeleri.
+
+`after_migrate` kancası her `bench migrate` sonunda `calistir` işlevini çağırır.
+İşlev yeniden çalışınca zarar vermez. Var olan alanı ve dolu kodu değiştirmez.
+Frappe CRM kurulu değilse işlev hiçbir şey yapmaz.
+
+Frappe Helpdesk de kuruluysa destek talebine (`HD Ticket`) alan eklenir.
+Helpdesk kurulu değilse destek alanları eklenmez. CRM uçları yine çalışır.
+"""
+
+import frappe
+from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.model.naming import make_autoname
+
+from sales_partner_core.crm.sabitler import KOD_ONEKLERI, VARSAYILAN_ESLEME
+
+MODUL = "Sales Partner Core"
+
+
+def _kod_alani(etiket: str = "Sales Partner kodu") -> dict:
+    return {
+        "fieldname": "sp_kod",
+        "fieldtype": "Data",
+        "label": etiket,
+        "unique": 1,
+        "read_only": 1,
+        "no_copy": 1,
+        "module": MODUL,
+    }
+
+
+def _sahip_alani() -> dict:
+    return {
+        "fieldname": "sp_sahip",
+        "fieldtype": "Link",
+        "options": "User",
+        "label": "Sales Partner sorumlusu",
+        "search_index": 1,
+        "module": MODUL,
+    }
+
+
+def _ihtiyac_alani() -> dict:
+    return {
+        "fieldname": "sp_ihtiyac",
+        "fieldtype": "Small Text",
+        "label": "Müşterinin ihtiyacı",
+        "module": MODUL,
+    }
+
+
+# Frappe CRM'de karşılığı olmayan bilgiler. Hepsi `sp_` ile başlar.
+OZEL_ALANLAR = {
+    "CRM Lead": [
+        _kod_alani(),
+        _ihtiyac_alani(),
+        {"fieldname": "sp_son_temas", "fieldtype": "Date", "label": "Son görüşme günü", "module": MODUL},
+        {
+            # Şirketin aday formuna eklediği alanların değerleri. Tanımlar `SP CRM Ozel Alan` tablosundadır.
+            # Değerler tek alanda JSON olarak durur. Böylece yeni alan için veritabanı yapısı değişmez.
+            "fieldname": "sp_ozel",
+            "fieldtype": "Long Text",
+            "label": "Şirket alanlarının değerleri (JSON)",
+            "hidden": 1,
+            "no_copy": 1,
+            "module": MODUL,
+        },
+    ],
+    "CRM Deal": [
+        _kod_alani(),
+        {"fieldname": "sp_ad", "fieldtype": "Data", "label": "Fırsatın adı", "module": MODUL},
+        _ihtiyac_alani(),
+    ],
+    "CRM Organization": [
+        _kod_alani(),
+        _sahip_alani(),
+        {"fieldname": "sp_sehir", "fieldtype": "Data", "label": "Şehir", "module": MODUL},
+        {
+            "fieldname": "sp_ust_kurum",
+            "fieldtype": "Link",
+            "options": "CRM Organization",
+            "label": "Bağlı olduğu kurum",
+            "module": MODUL,
+        },
+    ],
+    "Contact": [_kod_alani(), _sahip_alani()],
+    "CRM Task": [
+        _kod_alani(),
+        {
+            "fieldname": "sp_hatirlatma",
+            "fieldtype": "Check",
+            "label": "Görev gününde hatırlatılsın",
+            "default": "1",
+            "module": MODUL,
+        },
+    ],
+    "FCRM Note": [_kod_alani()],
+    "CRM Deal Status": [_kod_alani("Sales Partner aşama kodu")],
+    "CRM Lead Status": [_kod_alani("Sales Partner durum kodu")],
+    "CRM Lead Source": [_kod_alani("Sales Partner kaynak kodu")],
+    "CRM Lost Reason": [_kod_alani("Sales Partner kayıp nedeni kodu")],
+    "CRM Product": [
+        {
+            "fieldname": "sp_kdv_yuzdesi",
+            "fieldtype": "Percent",
+            "label": "KDV yüzdesi",
+            "module": MODUL,
+        },
+    ],
+}
+
+
+# Helpdesk'te 8. izin düzeyi yalnız destek ekibine açıktır. Müşteri bu alanları okuyamaz ve yazamaz.
+HELPDESK_IC_DUZEY = 8
+KATEGORI_SECENEKLERI = "\nsatis-oncesi\nsatis-sonrasi"
+
+
+def _bag_alani(ad: str, tablo: str, etiket: str) -> dict:
+    return {
+        "fieldname": ad,
+        "fieldtype": "Link",
+        "options": tablo,
+        "label": etiket,
+        "search_index": 1,
+        "permlevel": HELPDESK_IC_DUZEY,
+        "module": MODUL,
+    }
+
+
+def _kategori_alani(duzey: int = 0) -> dict:
+    return {
+        "fieldname": "sp_kategori",
+        "fieldtype": "Select",
+        "options": KATEGORI_SECENEKLERI,
+        "label": "Destek kategorisi",
+        "permlevel": duzey,
+        "module": MODUL,
+    }
+
+
+# Destek talebine eklenen alanlar. Kod müşteriye de görünür. Diğer alanlar yalnız ekibe görünür.
+# Kodun izin düzeyi 0 kalır. Düzey yükselirse Frappe, müşterinin açtığı talepte kodu siler.
+DESTEK_ALANLARI = {
+    "HD Ticket": [
+        _kod_alani(),
+        _kategori_alani(HELPDESK_IC_DUZEY),
+        _bag_alani("sp_kisi", "Contact", "Bağlı kişi"),
+        _bag_alani("sp_kurum", "CRM Organization", "Bağlı kurum"),
+        _bag_alani("sp_firsat", "CRM Deal", "Bağlı fırsat"),
+        _bag_alani("sp_aday", "CRM Lead", "Bağlı aday"),
+    ],
+}
+# tradehub_core kuruluysa hazır yanıt onun tablosunda durur. Bu uygulama tabloya yalnız iki alan ekler.
+# tradehub_core kurulu değilse hazır yanıt Helpdesk'in kendi tablosunda durur: `HD Saved Reply`.
+HAZIR_YANIT_ALANLARI = {
+    "Helpdesk Canned Response": [_kod_alani(), _kategori_alani()],
+    "HD Saved Reply": [_kod_alani(), _kategori_alani()],
+}
+# Sözleşmedeki "beklemede" durumunun Helpdesk kaydı. Helpdesk 15 bu durumu hazır getirmez.
+BEKLEME_DURUMU = "Paused"
+
+
+def crm_kurulu() -> bool:
+    return "crm" in frappe.get_installed_apps()
+
+
+def helpdesk_kurulu() -> bool:
+    return "helpdesk" in frappe.get_installed_apps()
+
+
+def tablo_var(tablo: str) -> bool:
+    return bool(frappe.db.exists("DocType", tablo))
+
+
+def calistir() -> None:
+    if not crm_kurulu():
+        return
+    alanlar = dict(OZEL_ALANLAR)
+    if helpdesk_kurulu():
+        alanlar.update(DESTEK_ALANLARI)
+        bekleme_durumunu_kur()
+    alanlar.update({tablo: tanim for tablo, tanim in HAZIR_YANIT_ALANLARI.items() if tablo_var(tablo)})
+    create_custom_fields(alanlar, ignore_validate=True)
+    eslesmeleri_kur()
+    eksik_kodlari_ver()
+    kullanici_kodlarini_ver()
+
+
+def bekleme_durumunu_kur() -> None:
+    """Helpdesk'te "Paused" durumu yoksa açar. Durumun türü de "Paused" olur.
+
+    Helpdesk "Replied" durumunu da "Paused" türünde tutar. Sözleşme ise yanıtlanan talebi
+    ve bekleyen talebi ayırır. Bu yüzden ikinci bir durum gerekir.
+    """
+    if frappe.db.exists("HD Ticket Status", BEKLEME_DURUMU):
+        return
+    frappe.get_doc(
+        {
+            "doctype": "HD Ticket Status",
+            "label_agent": BEKLEME_DURUMU,
+            "label_customer": "On Hold",
+            "category": "Paused",
+            "color": "Gray",
+            "enabled": 1,
+        }
+    ).insert()
+
+
+def eslesmeleri_kur() -> None:
+    """Sözleşme kodlarını Frappe CRM'in hazır kayıtlarına bağlar. Dolu eşlemeye dokunmaz."""
+    for tablo, eslesme in VARSAYILAN_ESLEME.items():
+        for kod, ad in eslesme.items():
+            if frappe.db.exists(tablo, {"sp_kod": kod}) or not frappe.db.exists(tablo, ad):
+                continue
+            if frappe.db.get_value(tablo, ad, "sp_kod"):
+                continue
+            # Yalnız eşleme kodu yazılır. Kaydın kendi kuralları bu alanla ilgilenmez.
+            frappe.db.set_value(tablo, ad, "sp_kod", kod, update_modified=False)
+
+
+def eksik_kodlari_ver() -> None:
+    """Bu uygulamadan önce açılmış kayıtlara kod verir. Kayıtlar açılış sırasıyla kodlanır."""
+    for tablo, onek in KOD_ONEKLERI.items():
+        # Helpdesk ya da tradehub_core kurulu değilse tablo ya da kod alanı yoktur.
+        if not tablo_var(tablo) or not frappe.get_meta(tablo).has_field("sp_kod"):
+            continue
+        suzgec = {"sp_kod": ("is", "not set")}
+        if tablo == "Contact":
+            # Kullanıcı hesabının kendi kişi kartı CRM kişisi sayılmaz.
+            suzgec["user"] = ("is", "not set")
+        # Sistem işi: yama bütün kayıtları görür. Kullanıcıya veri dönmez.
+        adlar = frappe.get_all(tablo, filters=suzgec, pluck="name", order_by="creation asc, name asc")
+        for ad in adlar:
+            # Yalnız kod yazılır. Kaydın `modified` değeri değişmez. Böylece açık formlar eskimez.
+            frappe.db.set_value(tablo, ad, "sp_kod", make_autoname(f"{onek}-.####"), update_modified=False)
+
+
+def kullanici_kodlarini_ver() -> None:
+    """Kodu olmayan kullanıcı profiline kod verir. Profiller açılış sırasıyla kodlanır. Örnek: KLN-0001."""
+    from sales_partner_core.sales_partner_core.doctype.sp_kullanici_profili.sp_kullanici_profili import KOD_SERISI
+
+    if not frappe.get_meta("SP Kullanici Profili").has_field("kod"):
+        return
+    # Sistem işi: yama bütün profilleri görür. Kullanıcıya veri dönmez.
+    adlar = frappe.get_all(
+        "SP Kullanici Profili", filters={"kod": ("is", "not set")}, pluck="name", order_by="creation asc, name asc"
+    )
+    for ad in adlar:
+        frappe.db.set_value("SP Kullanici Profili", ad, "kod", make_autoname(KOD_SERISI), update_modified=False)

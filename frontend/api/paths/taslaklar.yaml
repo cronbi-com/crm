@@ -1,0 +1,116 @@
+taslaklar:
+  post:
+    operationId: taslakHazirla
+    tags: [taslaklar]
+    summary: Asistan taslağı hazırlar.
+    description: |
+      Bir karar ya da kural taslağı için değişiklik taslağı hazırlar. Hiçbir kaydı değiştirmez.
+      Aynı hedefin açık taslağı varsa aynı kimlik korunur ve sürüm bir artar.
+      Taslağı sunucu kuralları hazırlar. Yalnız Sahip taslak hazırlar.
+      İstek anlaşılmazsa ya da hedef bu işe uygun değilse 409 döner.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/TaslakIstegi'
+    responses:
+      '201':
+        description: Taslak hazırlandı.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Taslak'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+taslak:
+  get:
+    operationId: taslakGetir
+    tags: [taslaklar]
+    summary: Bir taslağı getirir.
+    description: Taslağın son sürümünü döner. Hedef kayıt değiştiyse durum `eskidi` olur.
+    parameters:
+      - name: kimlik
+        in: path
+        required: true
+        description: Taslağın kimliği, örneğin `T-0001`.
+        schema:
+          type: string
+          pattern: '^T-[0-9]{4}$'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Taslak'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+taslak_reddet:
+  post:
+    operationId: taslagiReddet
+    tags: [taslaklar]
+    summary: Taslağı reddeder.
+    description: |
+      Taslağı kapatır. Hedef kayıt değişmez. Taslak açık değilse 409 döner.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    parameters:
+      - name: kimlik
+        in: path
+        required: true
+        description: Taslağın kimliği, örneğin `T-0001`.
+        schema:
+          type: string
+          pattern: '^T-[0-9]{4}$'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Ret isteği.
+            required: [surum]
+            properties:
+              surum:
+                type: integer
+                minimum: 1
+                description: Kullanıcının incelediği taslak sürümü.
+    responses:
+      '200':
+        description: Taslak reddedildi.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Taslak'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'

@@ -1,0 +1,142 @@
+import { Timeline } from 'antd';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { BosDurum } from '@/katalog/BosDurum';
+import { HataDurumu } from '@/katalog/HataDurumu';
+import { NumaraliAdimlar } from '@/katalog/NumaraliAdimlar';
+import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { tarih } from '@/uygulama/bicim';
+import type { Hareket, Oneri } from '../sorgular';
+import stiller from './crm.module.css';
+import type { SayfaDurumu } from './model';
+import { Bolum, GeriBaglantisi } from './parcalar';
+
+export interface KayitSayfasiOzellikleri {
+  /** Ekranın adı. Tek `<h1>` budur. */
+  baslik: string;
+  /** Ekranın cevapladığı soru. */
+  soru: string;
+  geri: { adres: string; metin: string };
+  durum: SayfaDurumu;
+  hataMesaji?: string;
+  tekrarDene: () => void;
+  /** Kayıt hazırken çizilen içerik. */
+  children: ReactNode;
+}
+
+/**
+ * Bir kaydın veri durumları: yükleniyor, yetkisiz, bulunamadı ve hata.
+ * Kayıt hazırsa içeriği çizer. Hata durumunda yeniden deneme yolu vardır.
+ * Kayıt sayfası ve "Liste ve ayrıntı" görünümü aynı gövdeyi kullanır.
+ */
+export function KayitSayfasiGovdesi({
+  durum,
+  hataMesaji,
+  tekrarDene,
+  children,
+}: Pick<KayitSayfasiOzellikleri, 'durum' | 'hataMesaji' | 'tekrarDene' | 'children'>) {
+  const { t } = useTranslation();
+  if (durum === 'yukleniyor') return <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+  if (durum === 'yasak') {
+    return <HataDurumu baslik={t('crm:durum.yetkiYok')} aciklama={hataMesaji} />;
+  }
+  if (durum === 'bulunamadi') {
+    return (
+      <BosDurum baslik={t('crm:durum.bulunamadi')} aciklama={t('crm:durum.bulunamadiAciklama')} />
+    );
+  }
+  if (durum === 'hata') {
+    return (
+      <HataDurumu
+        baslik={t('crm:durum.hataBaslik')}
+        aciklama={hataMesaji}
+        tekrarDene={tekrarDene}
+      />
+    );
+  }
+  return <div className={stiller.kayit}>{children}</div>;
+}
+
+/** Bir kaydın sayfa iskeleti: geri bağlantısı, başlık ve kaydın gövdesi. */
+export function KayitSayfasi({
+  baslik,
+  soru,
+  geri,
+  durum,
+  hataMesaji,
+  tekrarDene,
+  children,
+}: KayitSayfasiOzellikleri) {
+  return (
+    <div className={stiller.sayfa}>
+      <SayfaBasligi
+        baslik={baslik}
+        aciklama={soru}
+        ust={<GeriBaglantisi adres={geri.adres} metin={geri.metin} />}
+      />
+      <KayitSayfasiGovdesi durum={durum} hataMesaji={hataMesaji} tekrarDene={tekrarDene}>
+        {children}
+      </KayitSayfasiGovdesi>
+    </div>
+  );
+}
+
+/**
+ * Sıradaki adımlar. Adımları sunucudaki kural önerir. Yapay zekâ kullanılmaz ve bu açıkça yazar.
+ * Adım bir işlem yapmaz. Yalnız yol gösterir.
+ */
+export function Oneriler({ oneriler }: { oneriler: readonly Oneri[] }) {
+  const { t } = useTranslation();
+  if (oneriler.length === 0) return null;
+  return (
+    <Bolum baslik={t('crm:oneriler.baslik')}>
+      <NumaraliAdimlar
+        adimlar={oneriler.map((oneri) => ({ metin: `${oneri.metin} ${oneri.neden}` }))}
+      />
+      <p className={stiller.ikincilCumle}>{t('crm:oneriler.kaynak')}</p>
+    </Bolum>
+  );
+}
+
+/**
+ * Kaydın geçmişi. Yeni olay üsttedir. Cümleyi sunucu kurar.
+ * Görüşmenin özeti ve notun metni cümlenin altında yazar.
+ * `kayitGoster` doğruysa her olayın hangi kayda ait olduğu da yazar.
+ * Kişi ve kurum sayfası müşterinin bütün geçmişini böyle tek akışta gösterir.
+ */
+export function Gecmis({
+  hareketler,
+  kayitGoster = false,
+}: {
+  hareketler: readonly Hareket[];
+  kayitGoster?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Bolum baslik={t('crm:gecmis.baslik')}>
+      {hareketler.length === 0 ? (
+        <p className={stiller.ikincilCumle}>{t('crm:gecmis.bos')}</p>
+      ) : (
+        <Timeline
+          className={stiller.gecmis}
+          items={hareketler.map((hareket) => ({
+            key: hareket.kod,
+            content: (
+              <div className={stiller.cumleler} data-tur={hareket.tur}>
+                <span className={stiller.cumle}>{hareket.cumle}</span>
+                {hareket.ozet ? <span className={stiller.cumle}>{hareket.ozet}</span> : null}
+                <span className={stiller.gecmisTarihi}>{tarih(hareket.tarih)}</span>
+                {kayitGoster ? (
+                  <span className={stiller.gecmisTarihi}>
+                    {t('crm:gecmis.kayit', { ad: hareket.kayit_adi })}
+                  </span>
+                ) : null}
+              </div>
+            ),
+          }))}
+        />
+      )}
+    </Bolum>
+  );
+}

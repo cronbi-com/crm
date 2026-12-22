@@ -1,0 +1,112 @@
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.yardim,
+.secilen {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.secilen {
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.secim {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+/* Girdi görsel olarak gizlidir. Klavye ve ekran okuyucu girdiye ulaşır. */
+.girdi {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+  opacity: 0;
+}
+
+/* Etiket ikincil düğme gibi görünür. Dokunma alanı en az kontrol yüksekliğidir. */
+.dosyaDugmesi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--sp-kontrol-yuksekligi);
+  min-width: var(--sp-dokunma-alani);
+  max-width: 100%;
+  padding-block: var(--sp-bosluk-b2);
+  padding-inline: var(--sp-bosluk-b5);
+  border: 1px solid var(--sp-renk-kenar);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+@media (hover: hover) {
+  .dosyaDugmesi:hover {
+    background: var(--sp-renk-yuzey-ikincil);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+/* Klavye odağı girdidedir. Odak çizgisi görünen etiketin altına çizilir. */
+html[data-klavye='acik'] .girdi:focus-visible + .dosyaDugmesi {
+  box-shadow: 0 var(--sp-odak-kalinlik) 0 0 var(--sp-odak-renk);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+@media (forced-colors: active) {
+  html[data-klavye='acik'] .girdi:focus-visible + .dosyaDugmesi {
+    outline: 2px solid CanvasText;
+  }
+}
+
+.ileti:empty {
+  display: none;
+}
+
+.eylem {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-bosluk-b2);
+}
+
+@media (min-width: 48em) {
+  .eylem {
+    align-items: flex-start;
+  }
+}

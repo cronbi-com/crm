@@ -1,0 +1,51 @@
+BelgeTuru:
+  type: string
+  description: Ortaktan beklenen belge.
+  enum: [fatura, serbest_meslek_makbuzu, gider_pusulasi, bordro, yok]
+VergiProfili:
+  type: object
+  description: Ortaktan hangi belgenin geleceğini anlatır.
+  required: [kod, ad, belge_turu, stopaj_orani, aciklama]
+  properties:
+    kod:
+      type: string
+      description: Profilin kodu.
+    ad:
+      type: string
+      description: Profilin adı.
+    belge_turu:
+      $ref: '../openapi.yaml#/components/schemas/BelgeTuru'
+    stopaj_orani:
+      type: [number, 'null']
+      description: Stopaj oranı. Muhasebe belirlemediyse boştur.
+    aciklama:
+      type: string
+      description: Profilin yalın Türkçe anlatımı.
+    eylemler:
+      $ref: '../openapi.yaml#/components/schemas/KayitEylemleri'
+VergiProfiliAyrintisi:
+  description: Yönetim ekibinin gördüğü vergi profili. Yasal biçimi ve KDV oranını da taşır.
+  allOf:
+    - $ref: '../openapi.yaml#/components/schemas/VergiProfili'
+    - type: object
+      required: [hukuki_bicim, kdv_orani, ortak_sayisi]
+      properties:
+        hukuki_bicim:
+          type: string
+          description: Ortağın yasal biçimi. Örneğin şirket ya da serbest meslek sahibi kişi.
+        kdv_orani:
+          type: [number, 'null']
+          description: KDV oranı. Belgede KDV yoksa 0 olur. Muhasebe belirlemediyse boştur.
+        ortak_sayisi:
+          type: integer
+          minimum: 0
+          description: Bu profili kullanan ortak sayısı.
+VergiProfiliListesi:
+  type: object
+  description: Vergi profilleri.
+  required: [profiller]
+  properties:
+    profiller:
+      type: array
+      items:
+        $ref: './vergi.yaml#/VergiProfiliAyrintisi'

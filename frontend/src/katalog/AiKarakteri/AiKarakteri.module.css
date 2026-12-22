@@ -1,0 +1,283 @@
+/*
+ * Ana AI karakteri: sarı dairenin içinde robot yüzü.
+ * Daire vurgu dolgusudur. Yüzün rengi dairenin metin rengidir (currentColor).
+ * Bütün ölçüler tokenlardandır. Yüz dairenin yazı boyutuna göre büyür.
+ * Varsayılan yüz durağandır. Hareket yalnız az hareket tercihi yoksa açılır.
+ */
+.daire {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-simge-orta);
+  block-size: var(--sp-simge-orta);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.daire[data-boyut='kucuk'] {
+  inline-size: var(--sp-simge-kucuk);
+  block-size: var(--sp-simge-kucuk);
+  font-size: var(--sp-yazi-taban);
+}
+
+/* Yüz önceki 1.3em boyuttan yüzde 10 büyüktür. */
+.yuz {
+  display: block;
+  inline-size: 1.43em;
+  block-size: 1.43em;
+  overflow: visible;
+  color: inherit;
+}
+
+.cizgi {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dolgu {
+  fill: currentColor;
+}
+
+.kafa,
+.bakis,
+.gozler,
+.goz {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.kafa {
+  transform-origin: 50% 100%;
+}
+
+/*
+ * Dikkat hareketlerinin halkaları dairenin arkasında durur.
+ * Hangi hareketin oynayacağını bileşen seçer.
+ */
+.daire::before,
+.daire::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--sp-renk-vurgu-dolgu);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Yakınlaşma: yüz büyür, bekler, sonra eski boyuta döner. Zamanı bileşen seçer. */
+  .yuz {
+    transition: transform var(--sp-sure-orta-kapanis) var(--sp-egri);
+  }
+
+  .daire[data-hareket='yakin'] .yuz {
+    transform: scale(1.25);
+    transition-duration: var(--sp-sure-orta-acilis);
+  }
+
+  /* Dalga: sarı halkalar dışa yayılıp kaybolur. */
+  .daire[data-hareket='dalga']::before {
+    animation: karakterDalga calc(var(--sp-sure-uzun-acilis) * 3) var(--sp-egri) both;
+  }
+
+  .daire[data-hareket='dalga']::after {
+    animation: karakterDalga calc(var(--sp-sure-uzun-acilis) * 3) var(--sp-egri)
+      var(--sp-sure-uzun-acilis) both;
+  }
+
+  /* Kalp: daire iki kez kalp gibi atar. */
+  .daire[data-hareket='kalp'] {
+    animation: karakterKalp calc(var(--sp-sure-uzun-acilis) * 3) var(--sp-egri) both;
+  }
+
+  /* Titreme: daire kısa süre sağa sola titrer. */
+  .daire[data-hareket='titre'] {
+    animation: karakterTitre calc(var(--sp-sure-uzun-acilis) * 1.5) var(--sp-egri) both;
+  }
+
+  /*
+   * Sürekli küçük hareketler. Hareket kendiliğinden sürekli sürmez (WCAG 2.2.2).
+   * Orta boy karakter sayfa açıldıktan sonraki 5 saniyede canlıdır. Sonra dinlenir.
+   * Küçük karakter listelerde çok sayıda olabilir. O yüzden hep dinlenir.
+   * Dinlenen karakter yalnız üzerine gelince ya da düğmesi klavyeyle odaktayken canlanır.
+   * Dinlenme durumunu bileşen `data-dinlenik` ile verir.
+   */
+
+  /* Baş çok yavaş ve hafifçe sağa sola eğilir. */
+  .daire:not([data-dinlenik]) .kafa,
+  .daire:hover .kafa,
+  :global(button):is(:hover, :focus-visible) .daire .kafa {
+    animation: kafaEgilir calc(var(--sp-sure-uzun-acilis) * 31) var(--sp-egri) infinite;
+  }
+
+  /* Gözler ara sıra sola, sonra sağa bakar. Çoğu zaman ortadadır. */
+  .daire:not([data-dinlenik]) .gozler,
+  .daire:hover .gozler,
+  :global(button):is(:hover, :focus-visible) .daire .gozler {
+    animation: gozlerBakar calc(var(--sp-sure-uzun-acilis) * 22) var(--sp-egri) infinite;
+  }
+
+  /* Gözler birkaç saniyede bir kırpışır. Süre bakış döngüsüyle çakışmaz. */
+  .daire:not([data-dinlenik]) .goz,
+  .daire:hover .goz,
+  :global(button):is(:hover, :focus-visible) .daire .goz {
+    animation: gozKirpar calc(var(--sp-sure-uzun-acilis) * 13) var(--sp-egri) infinite;
+  }
+
+  /* Bakış yöne döner. Gidiş ve dönüş süreleri ayrıdır. */
+  .bakis {
+    transition: transform var(--sp-sure-orta-kapanis) var(--sp-egri);
+  }
+
+  :global(button):is(:hover, :focus-visible) .yuz .bakis,
+  .yuz[data-bakiyor] .bakis {
+    transition-duration: var(--sp-sure-orta-acilis);
+  }
+
+  :global(button):is(:hover, :focus-visible) .yuz[data-bakis='sag'] .bakis,
+  .yuz[data-bakiyor][data-bakis='sag'] .bakis {
+    transform: translate(1.6px, 0);
+  }
+
+  :global(button):is(:hover, :focus-visible) .yuz[data-bakis='asagi'] .bakis,
+  .yuz[data-bakiyor][data-bakis='asagi'] .bakis {
+    transform: translate(0, 1.5px);
+  }
+
+  /* Bakarken gözler gezinmez. Kırpma sürer. */
+  :global(button):is(:hover, :focus-visible) .daire .yuz .gozler,
+  .daire .yuz[data-bakiyor] .gozler {
+    animation: none;
+  }
+}
+
+@keyframes karakterDalga {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+@keyframes karakterKalp {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+
+  14% {
+    transform: scale(1.18);
+  }
+
+  28% {
+    transform: scale(1.06);
+  }
+
+  32% {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes karakterTitre {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+
+  15% {
+    transform: translateX(-3px) rotate(-6deg);
+  }
+
+  30% {
+    transform: translateX(3px) rotate(6deg);
+  }
+
+  45% {
+    transform: translateX(-2px) rotate(-4deg);
+  }
+
+  60% {
+    transform: translateX(2px) rotate(4deg);
+  }
+
+  75% {
+    transform: translateX(-1px) rotate(-2deg);
+  }
+}
+
+@keyframes kafaEgilir {
+  0%,
+  20%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  32%,
+  44% {
+    transform: rotate(-4deg);
+  }
+
+  56%,
+  70% {
+    transform: rotate(0deg);
+  }
+
+  80%,
+  90% {
+    transform: rotate(3deg);
+  }
+}
+
+@keyframes gozlerBakar {
+  0%,
+  30%,
+  100% {
+    transform: translate(0, 0);
+  }
+
+  35%,
+  47% {
+    transform: translate(-1.5px, 0);
+  }
+
+  52%,
+  68% {
+    transform: translate(0, 0);
+  }
+
+  73%,
+  85% {
+    transform: translate(1.5px, 0);
+  }
+
+  90% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes gozKirpar {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  96% {
+    transform: scaleY(0.1);
+  }
+}

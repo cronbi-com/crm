@@ -1,0 +1,168 @@
+/*
+ * Odak sistemi (AGENTS.md §5).
+ * Çevreleyen odak halkası, outline ve gölge yasaktır.
+ * Klavye modu kapalıyken odak görünmez ama hiçbir zaman kaldırılmaz.
+ * Klavye modu açıkken odaklı öğenin altında tek bir düz çizgi görünür.
+ * Tek istisna: forced-colors ve klavye modu birlikte açıksa 2px CanvasText outline.
+ * Seçili durum (aria-selected, checked) bu çizgiyi kullanmaz.
+ * !important bilerek kullanılır. antd stilleri sınıf zinciriyle daha özgüldür.
+ */
+
+/*
+ * 1. Sıfırlama: yerel öğeler.
+ * Odaklı öğede geçiş yoktur. Klavye modu kapanınca çizgi hemen kaybolur.
+ * Yoksa antd "transition: all" çizgiyi yavaşça siler ve fareyle odakta çizgi görünür.
+ */
+:focus,
+:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+
+button::-moz-focus-inner {
+  border: 0;
+}
+
+/* 2. Sıfırlama: antd bileşenlerinin odak ve etkin halkaları. */
+[class^='ant-'][class*='-focused'],
+[class*=' ant-'][class*='-focused'],
+:is(
+  .ant-input,
+  .ant-input-affix-wrapper,
+  .ant-input-number,
+  .ant-input-number-affix-wrapper,
+  .ant-picker,
+  .ant-select,
+  .ant-mentions,
+  .ant-checkbox,
+  .ant-checkbox-wrapper,
+  .ant-radio,
+  .ant-radio-wrapper,
+  .ant-radio-button-wrapper,
+  .ant-switch,
+  .ant-segmented-item,
+  .ant-tabs-tab,
+  .ant-menu-item,
+  .ant-pagination-item,
+  .ant-upload
+):is(:focus, :focus-within, :focus-visible),
+.ant-checkbox-input:focus-visible + .ant-checkbox-inner,
+.ant-radio-input:focus-visible + .ant-radio-inner {
+  outline: none !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+
+/* antd tıklama dalgası çevreleyen bir parıltı çizer. Bu parıltı gösterilmez. */
+.ant-wave {
+  display: none !important;
+}
+
+/*
+ * 3. Klavye modu: odaklı öğenin altında düz çizgi.
+ * Çizginin değdiği alt köşeler radiussuz olur. Kavisli vurgu kenarı yasaktır.
+ */
+html[data-klavye='acik'] :focus-visible {
+  box-shadow: 0 var(--sp-odak-kalinlik) 0 0 var(--sp-odak-renk) !important;
+  border-end-start-radius: 0 !important;
+  border-end-end-radius: 0 !important;
+  transition: none !important;
+}
+
+/*
+ * Bileşik antd denetimlerinde gerçek odak içteki girdidedir.
+ * İçteki girdi gizli ya da dar olabilir. Çizgi en dıştaki kabuğun altına çizilir.
+ */
+html[data-klavye='acik']
+  :is(
+    .ant-input-affix-wrapper,
+    .ant-input-number,
+    .ant-input-number-affix-wrapper,
+    .ant-picker,
+    .ant-select,
+    .ant-mentions,
+    .ant-checkbox-wrapper,
+    .ant-radio-wrapper,
+    .ant-radio-button-wrapper
+  )
+  :focus-visible {
+  box-shadow: none !important;
+}
+
+html[data-klavye='acik']
+  :is(
+    .ant-input-affix-wrapper,
+    .ant-input-number,
+    .ant-input-number-affix-wrapper,
+    .ant-picker,
+    .ant-select,
+    .ant-mentions,
+    .ant-checkbox-wrapper,
+    .ant-radio-wrapper,
+    .ant-radio-button-wrapper
+  ):has(:focus-visible):not(
+    :is(
+        .ant-input-affix-wrapper,
+        .ant-input-number,
+        .ant-input-number-affix-wrapper,
+        .ant-picker,
+        .ant-select,
+        .ant-mentions
+      )
+      *
+  ) {
+  box-shadow: 0 var(--sp-odak-kalinlik) 0 0 var(--sp-odak-renk) !important;
+  border-end-start-radius: 0 !important;
+  border-end-end-radius: 0 !important;
+  transition: none !important;
+}
+
+/* 4. Tek istisna: zorunlu renk modu ve klavye modu birlikte açık. */
+@media (forced-colors: active) {
+  html[data-klavye='acik'] :focus-visible {
+    outline: 2px solid CanvasText !important;
+  }
+
+  /* Bileşik denetimde outline içteki girdiye değil, dıştaki kabuğa çizilir. */
+  html[data-klavye='acik']
+    :is(
+      .ant-input-affix-wrapper,
+      .ant-input-number,
+      .ant-input-number-affix-wrapper,
+      .ant-picker,
+      .ant-select,
+      .ant-mentions,
+      .ant-checkbox-wrapper,
+      .ant-radio-wrapper,
+      .ant-radio-button-wrapper
+    )
+    :focus-visible {
+    outline: none !important;
+  }
+
+  html[data-klavye='acik']
+    :is(
+      .ant-input-affix-wrapper,
+      .ant-input-number,
+      .ant-input-number-affix-wrapper,
+      .ant-picker,
+      .ant-select,
+      .ant-mentions,
+      .ant-checkbox-wrapper,
+      .ant-radio-wrapper,
+      .ant-radio-button-wrapper
+    ):has(:focus-visible):not(
+      :is(
+          .ant-input-affix-wrapper,
+          .ant-input-number,
+          .ant-input-number-affix-wrapper,
+          .ant-picker,
+          .ant-select,
+          .ant-mentions
+        )
+        *
+    ) {
+    outline: 2px solid CanvasText !important;
+  }
+}

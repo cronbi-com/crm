@@ -1,0 +1,53 @@
+{
+  "paket": "P1",
+  "durum": "hazir",
+  "tamamlanan": [
+    "1. Bugün ekranı (/): koyu cevap bölümü, seviye bölümü, numaralı yapılacaklar ve son üç hareket. Sıra plan belgesindeki gibidir.",
+    "2. Bugün ekranı rolü izler: nakit ortak, ağ lideri, kadrolu uzman (maaş, kota, prim), mevcut müşteri (yalnız ücretsiz ay, hiç ₺ yok) ve yönetim ekibi.",
+    "3. Aylar ekranı (/hakedis): yıl süzgeci adreste durur (?yil=2026). Telefonda satır listesi, 1024 piksel ve üstünde tablo var. Dört durum ayrı etiketle görünür: Açık, Ön kapanış, Onaylı, Ödendi.",
+    "4. Ay ekranı (/hakedis/2026-11): özet cümleleri, ulaşılan seviye, müşteri ve döneme göre gruplanmış satırlar, katkı türü. Düzeltme ve geri alma satırları ayrı bölümde durur. Yönetim ekibi ?ortak= ile tek ortağa bakar.",
+    "5. Tek tutar ekranı (/hakedis/2026-11/satir/1): sunucu izinden numaralı açıklama, kural sürümü, kaynak ödeme ve aya dönüş bağlantısı. Geri alma satırı eski satıra, eski satır geri almaya bağlanır. Yönetim ekibi numarası çakışan satırda önce ortağı seçer.",
+    "6. API sözleşmesi: ay durumu dört değer aldı. Satıra ay içi numara, satır türü ve ilgili satır eklendi. HakedisAyi uygulanan ortak süzgecini geri bildirir. Özet bordro ve ücretsiz kullanım bilgisini taşır. Ödülün nakit değeri ortağa boş gider.",
+    "7. Örnek API: kadrolu uzman ve mevcut müşteri verisi, örnek geri alma senaryosu (cozum-05, Kasım 2026, simülasyondaki satırın ters kaydı), sunucu gibi kapsam süzme.",
+    "8. Testler: görünüm modeli ve bileşen testleri, örnek API testleri, testler/e2e altında dört uçtan uca dosya. Uçtan uca testler 320 pikselden başlar, 8 genişlikte koşar, her rol için axe taraması ve klavye denetimi yapar."
+  ],
+  "kalan": [
+    "Gerçek okurla denenmedi.",
+    "Gerçek iPhone Safari ve gerçek Android denemesi yapılmadı. Yalnız Playwright Chromium ve WebKit öykünmesi çalıştı.",
+    "Örnek veride ön kapanış durumunda ay ve düzeltme satırı yok. Bu iki durum yalnız birim testinde örnek API üzerine yazılarak sınandı.",
+    "Sonraki bir ayda yapılan geri alma eski satırdan bağlanmaz. Sözleşmede ileri bağlantı alanı yok.",
+    "Bazı birim ve bileşen testleri uygulamadan sonra güncellendi. Ay ekranındaki ikinci tur değişiklikleri için önce başarısız test görülmedi. Ayrıntı alt görev raporlarındadır."
+  ],
+  "komutlar": [
+    { "komut": "npm ci", "sonuc": "pass" },
+    {
+      "komut": "npm run kalite",
+      "sonuc": "pass",
+      "not": "63 test dosyası, 568 test geçti. Çeviri, metin, kontrast, odak, hareket, Spectral ve derleme geçti."
+    },
+    {
+      "komut": "E2E_PORT=5611 npx playwright test testler/e2e --workers=3",
+      "sonuc": "pass",
+      "not": "420 test geçti (Chromium ve WebKit)."
+    },
+    {
+      "komut": "E2E_PORT=5611 npm run test:e2e (npx playwright test --workers=3)",
+      "sonuc": "fail",
+      "not": "1032 geçti, 4 düştü. Düşenler P1 dışındaki adreslerdir: rotalar.spec hata-403 masaustu, hata-500 320 ve 360, odak.spec /giris fare testi (WebKit). Makine yükü çok yüksekti. Aynı 4 test tek başına yeniden koşunca geçti (34 passed)."
+    },
+    { "komut": "Firefox testleri", "sonuc": "not_applicable", "not": "Kullanıcı kararıyla çalıştırılmaz." }
+  ],
+  "paylasilan_istekler": [
+    "1. Sahiplik dışı tek satır: src/baglanti/api/mock/yardimci.ts ayDurumu işlevi 'kapandi' yerine 'onayli' döner. Ay durumu sözleşmede dört değere geçti. İşlevi artık hakedis.ts kullanmıyor, silinebilir.",
+    "2. src/baglanti/api/tipler.ts npm run api:tipler ile yeniden üretildi. Birleştirmede yeniden üretin.",
+    "3. Katalog hatası: --sp-yazi-baslik1 ve --sp-yazi-baslik3 adlı değişkenler yok. Doğru adlar --sp-yazi-baslik-1 ve --sp-yazi-baslik-3. Bu yüzden sayfa h1 başlığı 28 yerine 16 piksel çizilir. Etkilenenler: SayfaBasligi, HataDurumu, BosDurum, BilgiKutusu, UyariKutusu, KararKarti, IzAdimlari, NumaraliAdimlar CSS dosyaları ve TelefonKabugu.module.css. Bilinmeyen var(--sp-...) adını reddeden bir denetim önerilir.",
+    "4. DurumEtiketi parçasına 'on-kapanis' durumu ve koyu bölüm görünümü eklensin. Şimdi ön kapanış saat ikonlu 'bekliyor' görünümüyle çizilir (src/ozellik/hakedis/parcalar/AyDurumuEtiketi.tsx).",
+    "5. Örnek veride ortak türü seçimi için geçici anahtar var: localStorage 'sp-ornek-ortak' (src/baglanti/api/mock/hakedis.ts etkinOrtakKodu). P7 rol seçicisi dört ortak türünü seçince bu anahtar oraya taşınsın ve diğer işleyiciler de aynı ortağı kullansın.",
+    "6. Katman kuralı özellik testlerinin src/uygulama/test yardımcılarını almasını yasaklar. Bu yüzden hakedis/ay ve hakedis/aylar içinde iki küçük testOrtami.tsx var. Ortak test yardımcıları izinli bir yere taşınsın.",
+    "7. P0 testleri yük altında kırılgan: src/uygulama/ozellikler.test.tsx 5 saniye ve yonlendirici.test.tsx findByRole 1 saniye bekler. P1 ekranları bu yüzden önce hafif bir başlık çizer, ağır parçaları ayrı indirir. Yine de CI için daha uzun bekleme önerilir.",
+    "8. Adres sorusu her rol için tektir. Bugün ve Aylık hakediş soruları ortağa göre yazılı. Yönetim rolü için rol başına soru desteği kabukta karar ister.",
+    "9. Örnek geri alma senaryosu Kasım 2026 yönetim toplamını da düzeltir (src/baglanti/api/mock/ozet.ts yonetimOzeti). Diğer paketlerin Kasım toplamları aylik-ozetler dosyasından gelir ve bu satırı içermez.",
+    "10. Sözleşme önerisi: Ay.tahsilat, Ay.maas ve OrtakOzeti.sonraki_seviye_kalan düz number yerine Tutar ya da boş olsun. Geri alma için eski satırdan ileri bağlantı alanı eklensin. AyOrtagi, SatirTuru, IlgiliSatir, BordroOzeti ve UcretsizKullanimOzeti kök components listesine eklenebilir."
+  ],
+  "notlar": "Ön yüz tutar hesaplamaz. Tutarlar, oranlar ve iz cümleleri sunucudan gelir. Ekran yalnız biçimler, gruplar ve sıralar. Seviye numarası sunucunun 0 tabanlı değerine 1 eklenerek yazılır. Örnek veri bugünü 18 Kasım 2026 Çarşamba günüdür. Kasım açık, Ekim onaylı, Eylül ve öncesi ödendi görünür. Geliştirmede kadrolu uzman için localStorage sp-ornek-rol=ortak ve sp-ornek-ortak=istoc-kadrolu-01, mevcut müşteri için sp-ornek-ortak=istoc-musteri-03 yazın. Dört ekran alt ajanlarla paralel yapıldı. Bağımsız standart incelemesi, Türkçe metin incelemesi ve görsel ve odak denetimi yapıldı. Bulgular ikinci turda giderildi."
+}

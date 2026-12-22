@@ -1,0 +1,161 @@
+SenaryoSatiri:
+  type: object
+  description: Senaryonun bir satırı. Eski ve yeni kuralla tutar yan yana durur.
+  required: [etiket, eski_tutar, yeni_tutar, fark]
+  properties:
+    kod:
+      type: string
+      description: Satırın kodu, örneğin ortağın ya da türün kodu.
+    etiket:
+      type: string
+      description: Satırın adı, örneğin ortağın adı.
+    eski_tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    yeni_tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    fark:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+Senaryo:
+  type: object
+  description: Taslak kuralın geçmiş veriyle denenmesi.
+  required:
+    [
+      no,
+      baslik,
+      aciklama,
+      durum,
+      proje,
+      tur,
+      eski_kural,
+      yeni_kural,
+      donem_baslangic,
+      donem_bitis,
+      satirlar,
+      toplam,
+      ozet_cumlesi,
+      kural_surumu,
+      turler,
+      sirket_toplami,
+      aylar,
+      en_buyuk_degisiklikler,
+      notlar,
+    ]
+  properties:
+    no:
+      type: string
+      description: Senaryonun numarası.
+    baslik:
+      type: string
+      description: Senaryonun başlığı.
+    aciklama:
+      type: string
+      description: Senaryonun yalın Türkçe anlatımı.
+    durum:
+      type: string
+      description: Senaryonun durumu.
+      enum: [sirada, calisiyor, tamamlandi, hata]
+    proje:
+      $ref: '../openapi.yaml#/components/schemas/Proje'
+    tur:
+      type: string
+      description: Denenen ortak türü.
+    eski_kural:
+      type: string
+      description: Karşılaştırılan eski kuralın anlatımı.
+    yeni_kural:
+      type: string
+      description: Denenen yeni kuralın anlatımı.
+    donem_baslangic:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    donem_bitis:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    satirlar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/SenaryoSatiri'
+    toplam:
+      $ref: '../openapi.yaml#/components/schemas/SenaryoSatiri'
+    ozet_cumlesi:
+      type: string
+      description: Sonucu anlatan tek cümle.
+    kural_surumu:
+      type: [integer, 'null']
+      description: Denenen taslak kural sürümünün numarası.
+    turler:
+      type: array
+      description: Her ortak türünün eski ve yeni toplamı. Yalnız denenen türün tutarı değişir.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/SenaryoSatiri'
+    sirket_toplami:
+      $ref: '../openapi.yaml#/components/schemas/SenaryoSatiri'
+    aylar:
+      type: array
+      description: Denenen türün aylık eski ve yeni toplamı. Eski ay öncedir.
+      items:
+        type: object
+        description: Bir ayın eski ve yeni toplamı.
+        required: [ay, eski_tutar, yeni_tutar, fark]
+        properties:
+          ay:
+            $ref: '../openapi.yaml#/components/schemas/AyKodu'
+          eski_tutar:
+            $ref: '../openapi.yaml#/components/schemas/Tutar'
+          yeni_tutar:
+            $ref: '../openapi.yaml#/components/schemas/Tutar'
+          fark:
+            $ref: '../openapi.yaml#/components/schemas/Tutar'
+    en_buyuk_degisiklikler:
+      type: array
+      description: Farkı en büyük satırlar. En büyük fark öncedir. En çok 5 satır olur.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/SenaryoSatiri'
+    notlar:
+      type: array
+      description: Sunucunun senaryo için yazdığı yalın notlar.
+      items:
+        type: string
+SenaryoOzeti:
+  type: object
+  description: Senaryonun kısa bilgisi.
+  required: [no, baslik, durum, tur, ozet_cumlesi, kural_surumu]
+  properties:
+    kural_surumu:
+      type: [integer, 'null']
+      description: Denenen taslak kural sürümünün numarası.
+    no:
+      type: string
+      description: Senaryonun numarası.
+    baslik:
+      type: string
+      description: Senaryonun başlığı.
+    durum:
+      type: string
+      description: Senaryonun durumu.
+      enum: [sirada, calisiyor, tamamlandi, hata]
+    tur:
+      type: string
+      description: Denenen ortak türü.
+    ozet_cumlesi:
+      type: string
+      description: Sonucu anlatan tek cümle.
+SenaryoListesi:
+  type: object
+  description: Senaryolar.
+  required: [senaryolar]
+  properties:
+    senaryolar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/SenaryoOzeti'
+SenaryoIstegi:
+  type: object
+  description: Yeni senaryo isteği.
+  required: [tur, surum]
+  properties:
+    tur:
+      type: string
+      description: Denenecek ortak türü.
+    surum:
+      type: integer
+      minimum: 1
+      description: Denenecek taslak kural sürümü.

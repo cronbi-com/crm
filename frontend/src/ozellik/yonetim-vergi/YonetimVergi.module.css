@@ -1,0 +1,22 @@
+/* Bölümler kart ya da çerçeveyle değil, boşlukla ayrılır. */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b6);
+  min-width: 0;
+}
+
+.metin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.metin > p {
+  margin: 0;
+  overflow-wrap: break-word;
+}

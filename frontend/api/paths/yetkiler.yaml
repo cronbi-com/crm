@@ -1,0 +1,35 @@
+yetkiler:
+  get:
+    operationId: yetkilerGetir
+    tags: [yetkiler]
+    summary: Bir ekranda görülebilen bölüm, blok ve alanları getirir.
+    description: >-
+      Kullanıcının rolüne göre izin verilen anahtarları döner. Anahtar üç katmanlıdır. Bölüm
+      `bugun.<bolum>`, blok `bugun.<bolum>.<blok>`, alan `bugun.<bolum>.<blok>.<alan>` biçimindedir.
+      Bir alt anahtar yalnız üst anahtarı da listedeyse görünür. Bu liste ön yüze kolaylık verir.
+      Asıl yetki sunucudadır. Sunucu izin verilmeyen veriyi hiç göndermez.
+    parameters:
+      - name: ekran
+        in: query
+        required: true
+        description: İzinleri istenen ekranın kimliği. Şimdilik yalnız `bugun` vardır.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/YetkiEkrani'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/EkranYetkileri'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

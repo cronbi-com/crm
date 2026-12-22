@@ -1,0 +1,112 @@
+/* Senaryo ekranlarının yerleşimi. Ayrım boşlukla kurulur. Kart ve kenarlık kullanılmaz. */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-width: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.altBaslik {
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.metin {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.ikincilMetin {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+.cumleListesi {
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.duzListe {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+/* Telefonda kurallar alt alta, 768 piksel ve üstünde yan yana durur. */
+.kurallar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-oge-arasi);
+}
+
+@media (min-width: 768px) {
+  .kurallar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.kural {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+  padding: var(--sp-bosluk-b4);
+  background: var(--sp-renk-yuzey);
+  border-radius: var(--sp-yaricap-orta);
+}
+
+.eylem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Satır başlığındaki bağlantının dokunma alanı en az 44 pikseldir. */
+.satirBaglantisi {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.geriBaglantisi {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+}

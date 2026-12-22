@@ -1,0 +1,12 @@
+.ortak {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.ikincil {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-normal);
+}

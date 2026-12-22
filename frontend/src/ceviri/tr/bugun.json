@@ -1,0 +1,201 @@
+{
+  "rotalar": {
+    "bugun": {
+      "baslik": "Bugün",
+      "soru": "Bu ay ne kadar kazandım? Ne zaman ödenecek?",
+      "soruPersonel": "Bu ay ne ödeyeceğim? Benden ne bekleniyor?"
+    }
+  },
+  "yukleniyor": "Bu ayın bilgileri yükleniyor.",
+  "nakit": {
+    "kazanc": "Bu ay {{tutar}} kazandınız.",
+    "odemeGunu": "Ödemenizi {{tarih}} yapacağız."
+  },
+  "rakamlar": {
+    "baslik": "Bu ayın rakamları",
+    "kazancEtiketi": "Kazanç",
+    "kazanc": "Bu ay bu kadar kazandınız.",
+    "tahsilatEtiketi": "Tahsilat",
+    "tahsilat": "Müşterileriniz bu ay bu kadar ödeme yaptı.",
+    "oranEtiketi": "Oran",
+    "oran": "Tahsilattan bu payı alırsınız.",
+    "sonrakiKalanEtiketi": "Sonraki seviyeye kalan",
+    "sonrakiKalan": "Bu kadar tahsilat daha yaparsanız seviyeniz yükselir.",
+    "maasEtiketi": "Maaş",
+    "maas": "Bu ay bu kadar maaş alacaksınız.",
+    "ciroEtiketi": "Satış",
+    "ciro": "Bu ay bu kadar satış yaptınız.",
+    "kotaEtiketi": "Kota",
+    "kota": "Bu ay bu kadar satış yapmanız gerekiyor.",
+    "primEtiketi": "Prim",
+    "prim": "Bu ay bu kadar prim kazandınız.",
+    "kotayaKalanEtiketi": "Kotaya kalan",
+    "kotayaKalan": "Bu kadar satış daha yaparsanız kota dolar.",
+    "toplamUcretsizEtiketi": "Toplam ücretsiz ay",
+    "toplamUcretsiz": "Şimdiye kadar bu kadar ücretsiz ay kazandınız.",
+    "buAyUcretsizEtiketi": "Bu ayki ücretsiz ay",
+    "buAyUcretsiz": "Bu ay bu kadar ücretsiz ay kazandınız.",
+    "bekleyenTavsiyeEtiketi": "Bekleyen tavsiye",
+    "bekleyenTavsiye": "Bu kadar tavsiyenizin sonucu bekleniyor."
+  },
+  "seviye": {
+    "baslik": "Seviyeniz",
+    "aciklama1": "Seviye, kazanç oranınızı belirler.",
+    "aciklama2": "Oran, tahsilattan aldığınız paydır.",
+    "aciklama3": "Tahsilat, müşterilerinizden alınan ödemedir.",
+    "tahsilat": "Bu ay {{tutar}} tahsilat yaptınız.",
+    "oran": "Oranınız {{oran}} oldu.",
+    "sonrakiKalan": "Sonraki seviye için {{tutar}} tahsilat daha gerekiyor.",
+    "sonrakiOran": "Sonraki seviyede oranınız {{oran}} olur.",
+    "enUst": "En üst seviyedesiniz."
+  },
+  "bordro": {
+    "maas": "Bu ay {{tutar}} maaş alacaksınız.",
+    "odemeGunu": "Maaşınız {{tarih}} ödenecek.",
+    "kotaBasligi": "Kotanız",
+    "kotaAciklamasi": "Kota, bu ay yapmanız gereken satış tutarıdır.",
+    "ciro": "Bu ay {{tutar}} satış yaptınız.",
+    "kota": "Kotanız {{tutar}}.",
+    "kotaTamam": "Kotayı doldurdunuz.",
+    "prim": "Bu ay {{tutar}} prim kazandınız.",
+    "primBordroda": "Priminiz maaşınızla birlikte ödenir.",
+    "kotayaKalan": "Kotanın dolmasına {{tutar}} kaldı.",
+    "kotaDolarsa": "Kotayı doldurursanız prim kazanırsınız.",
+    "sonAylarBasligi": "Son aylarınız",
+    "ayMaasi": "Maaşınız {{tutar}}.",
+    "ayPrimi": "Priminiz {{tutar}}.",
+    "yokBaslik": "Bu ayın maaş bilgisi henüz yok.",
+    "yokAciklama": "Bilgi gelince bu ekranda görünecek."
+  },
+  "ucretsiz": {
+    "toplam": "Bugüne kadar {{sayi}} ay ücretsiz kullanım kazandınız.",
+    "buAy": "Bu ay {{sayi}} ay ücretsiz kullanım kazandınız.",
+    "buAyYok": "Bu ay yeni ücretsiz ay kazanmadınız.",
+    "baslik": "Tavsiyeleriniz",
+    "aciklama1": "Ücretsiz kullanım, ürünü para ödemeden kullandığınız aydır.",
+    "aciklama2": "Tavsiye ettiğiniz firma müşterimiz olursa ücretsiz ay kazanırsınız.",
+    "bekleyen": "{{sayi}} tavsiyenizin sonucu bekleniyor.",
+    "bekleyenYok": "Sonucu beklenen tavsiyeniz yok.",
+    "sonBasligi": "Son tavsiyeleriniz",
+    "kazandi1": "{{musteri}} müşterimiz oldu.",
+    "kazandi2": "Siz {{sayi}} ay ücretsiz kullanım kazandınız.",
+    "kosulYok1": "{{musteri}} için ödül şartları tamamlanmadı.",
+    "kosulYok2": "Bu tavsiyeden ücretsiz ay kazanmadınız.",
+    "sinirDoldu1": "{{musteri}} müşterimiz oldu.",
+    "sinirDoldu2": "Ödül sınırınız doluydu.",
+    "sinirDoldu3": "Bu tavsiye için ödül vermedik.",
+    "bekliyor": "{{musteri}} için sonuç bekleniyor.",
+    "bos": "Henüz tavsiyeniz yok."
+  },
+  "yonetim": {
+    "odenecek": "Bu ay ortaklara {{tutar}} ödeyeceksiniz.",
+    "sirketeKalan": "Ortaklara ödemeden sonra şirkete {{tutar}} kalır.",
+    "kararlar": "{{sayi}} karar sizi bekliyor.",
+    "kararYok": "Sizi bekleyen karar yok."
+  },
+  "yapilacaklar": {
+    "baslik": "Yapılacaklar",
+    "bos": "Şimdi yapmanız gereken bir iş yok."
+  },
+  "hareketler": {
+    "baslik": "Son hareketler",
+    "bos": "Bu ay henüz hareket yok.",
+    "hepsi": "Hepsini görün",
+    "gizliMusteri": "Adı gizli müşteri",
+    "tanistir": "Müşteriyi siz tanıştırdınız.",
+    "kapatir": "Satışı siz kapattınız.",
+    "geriAlma": "Geri alma",
+    "duzeltme": "Düzeltme",
+    "kazanc": "{{tutar}} hakediş kazandınız.",
+    "geriAlmaAciklamasi": "Bu tutar hakedişinizden çıkarılır.",
+    "duzeltmeAciklamasi": "Bu satır eski bir satırı düzeltir.",
+    "satirTutari": "Bu satırın tutarı {{tutar}}."
+  },
+  "olaylar": {
+    "baslik": "Son olaylar",
+    "aciklama": "Hesabınızda son günlerde olanlar burada görünür.",
+    "yukleniyor": "Son olaylar yükleniyor.",
+    "hata": "Son olaylar açılamadı.",
+    "tekrar": "Tekrar deneyin",
+    "bos": "Henüz bir olay yok.",
+    "tutarYok": "Bu olayın tutarı henüz belli değil.",
+    "tur": {
+      "yeniMusteri": "Yeni müşteri",
+      "tahsilat": "Müşteri ödemesi",
+      "seviye": "Yeni seviye",
+      "odeme": "Yapılan ödeme"
+    },
+    "yeniMusteri": "{{musteri}} müşteriniz oldu.",
+    "yeniMusteriPersonel": "{{musteri}}, {{ortak}} ortağının müşterisi oldu.",
+    "tahsilat": "{{musteri}} {{tutar}} ödeme yaptı.",
+    "seviye": "{{seviye}}. seviyeye ulaştınız.",
+    "seviyePersonel": "{{ortak}} {{seviye}}. seviyeye ulaştı.",
+    "oran": "Kazanç oranınız {{oran}} oldu.",
+    "oranPersonel": "Kazanç oranı {{oran}} oldu.",
+    "odeme": "{{ay}} hakedişiniz için {{tutar}} ödendi.",
+    "odemePersonel": "{{ortak}} ortağına {{ay}} hakedişi için {{tutar}} ödendi."
+  },
+  "masaustu": {
+    "yanSutun": "Son olaylar"
+  },
+  "eylem": {
+    "kararlar": "Kararları görün",
+    "kapanis": "Ay kapanışını görün",
+    "ay": "Bu ayın ayrıntısını görün"
+  },
+  "sirket": {
+    "tahsilatEtiketi": "Tahsilat",
+    "tahsilat": "{{ay}} ayında müşterilerden bu kadar tahsilat yapıldı.",
+    "ortakOdemesiEtiketi": "Ortak ödemesi",
+    "ortakOdemesi": "Bu ay ortaklara bu kadar ödeme yapacaksınız.",
+    "katkiPayiEtiketi": "Katkı payı",
+    "katkiPayiKalan": "Ortaklara ödemeden sonra şirkete bu kadar kalır.",
+    "katkiPayi": "Katkı payı, tahsilattan ortak ödemeleri çıkınca şirkete kalan paradır.",
+    "bekleyenKararEtiketi": "Bekleyen karar",
+    "bekleyenKarar": "Bu kadar karar onayınızı bekliyor.",
+    "bekleyenKararYok": "Şimdi onayınızı bekleyen karar yok."
+  },
+  "halka": {
+    "baslik": "Ortak ödemesi türlere göre",
+    "ozet": "Halka {{ay}} ayında ortaklara ödenecek tutarı {{sayi}} türe böler. En büyük payı {{tur}} türü alır.",
+    "tur": "Bu türe {{tutar}} ödenecek."
+  },
+  "odemeGunleri": {
+    "baslik": "Ödeme günleri",
+    "gun": "{{ay}} kazancını ortaklara {{tarih}} ödeyeceksiniz."
+  },
+  "kapanis": {
+    "baslik": "Ay kapanışı",
+    "ayEtiketi": "Ay",
+    "durumEtiketi": "Durum",
+    "acik": "{{ay}} ayı açık. Kapanış henüz başlamadı.",
+    "onKapanis": "{{ay}} ayının ön kapanışı başladı. Ay henüz kapanmadı.",
+    "onayli": "{{ay}} ayı kapandı. Ödeme talepleri henüz açılmadı.",
+    "talepAcildi": "{{ay}} ayı kapandı. Ödeme talepleri açıldı.",
+    "etiketOnKapanis": "Ön kapanış",
+    "baglanti": "Kapanışı görün"
+  },
+  "kararlar": {
+    "baslik": "Sizi bekleyen kararlar",
+    "giris": "Sizi bekleyen ilk kararlar şunlardır.",
+    "yuklenemedi": "Karar listesi şimdi yüklenemedi. Kararlar ekranından bakabilirsiniz."
+  },
+  "ag": {
+    "baslik": "Ağınız",
+    "cumle": "Altınızdaki ortakları ve kazançlarını Ağım ekranında görürsünüz.",
+    "baglanti": "Ağınızı görün",
+    "baslikYonetim": "Ortak ağı",
+    "cumleYonetim": "Ortakların kimin altında çalıştığını Ağ ekranında görürsünüz.",
+    "baglantiYonetim": "Ağı görün"
+  },
+  "baglantilar": {
+    "baslik": "Diğer ekranlar",
+    "odemeler": "Ödeme taleplerini görün",
+    "vergi": "Vergi profillerini görün",
+    "ortaklar": "Ortakları görün"
+  },
+  "sonrakiAdimlar": {
+    "baslik": "Sonraki adımlar",
+    "etiket": "Size önerilen sonraki adımlar"
+  }
+}

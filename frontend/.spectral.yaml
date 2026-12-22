@@ -1,0 +1,83 @@
+# Sales Partner API sözleşmesinin denetim kuralları.
+# Çalıştırma: npm run api:denetim
+extends:
+  - spectral:oas
+functionsDir: ./api/spectral
+functions:
+  - cozulmusBelgeSemasi
+rules:
+  # Spectral 6.17 hatası: OpenAPI 3.1 yol öğesindeki `$ref` alanını tanımıyor.
+  # Aynı doğrulama aşağıda çözülmüş belge üzerinde yapılır. Denetim gevşemez, yol dosyaları da denetlenir.
+  oas3-schema: off
+  sp-belge-semasi:
+    description: Çözülmüş belge OpenAPI 3.1 şemasına uymalı.
+    message: '{{error}}.'
+    severity: error
+    formats: [oas3]
+    resolved: true
+    given: $
+    then:
+      function: cozulmusBelgeSemasi
+  sp-islem-hatalari:
+    description: Her işlem 401, 403 ve 404 yanıtını Hata gövdesiyle tanımlamalı.
+    severity: error
+    given: $.paths[*][get,put,post,delete,patch].responses
+    then:
+      - field: '401'
+        function: truthy
+      - field: '403'
+        function: truthy
+      - field: '404'
+        function: truthy
+  sp-basari-ornek-veri-basligi:
+    description: Her başarılı yanıt X-Ornek-Veri başlığını belgelemeli.
+    severity: error
+    given: $.paths[*][get,put,post,delete,patch].responses[?(@property.match(/^2/))]
+    then:
+      field: headers.X-Ornek-Veri
+      function: truthy
+  sp-hata-govdesi:
+    description: Hata yanıtları ortak Hata şemasını kullanmalı.
+    severity: error
+    resolved: false
+    given: $.components.responses[*].content.application/json.schema
+    then:
+      field: $ref
+      function: pattern
+      functionOptions:
+        match: '#/components/schemas/Hata$'
+  sp-islem-kimligi:
+    description: operationId küçük harfle başlayan deve yazımıyla yazılmalı.
+    severity: error
+    given: $.paths[*][get,put,post,delete,patch].operationId
+    then:
+      function: casing
+      functionOptions:
+        type: camel
+  sp-alan-adi-yilan:
+    description: Alan adları küçük harf ve alt çizgiyle yazılmalı.
+    severity: error
+    given: $..properties
+    then:
+      field: '@key'
+      function: casing
+      functionOptions:
+        type: snake
+  sp-adres-kucuk-harf:
+    description: Adresler küçük harfli ASCII olmalı.
+    severity: error
+    given: $.paths
+    then:
+      field: '@key'
+      function: pattern
+      functionOptions:
+        match: '^(/[a-z0-9-]+|/\{[a-z_]+\})+$'
+  sp-islem-aciklamasi:
+    description: Her işlemin özeti ve açıklaması olmalı.
+    severity: error
+    given: $.paths[*][get,put,post,delete,patch]
+    then:
+      - field: summary
+        function: truthy
+      - field: description
+        function: truthy

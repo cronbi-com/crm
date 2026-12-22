@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-modul/
+dist-modul-onizleme/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+.DS_Store
+.pane/
+worktrees/
+*.tsbuildinfo

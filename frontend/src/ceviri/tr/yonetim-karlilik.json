@@ -1,0 +1,111 @@
+{
+  "rotalar": {
+    "yonetim-karlilik": {
+      "baslik": "Karlılık",
+      "soru": "Hangi kanal para kazandırıyor?"
+    }
+  },
+  "cevap": {
+    "baslik": "Dönemin özeti",
+    "donem": "{{baslangic}} ile {{bitis}}",
+    "ciro": "{{proje}} müşterileri {{donem}} arasında {{tutar}} ödedi.",
+    "maliyet": "Ortaklara {{tutar}} ödendi.",
+    "kalan": "Şirkete {{tutar}} katkı payı kaldı."
+  },
+  "formul": {
+    "baslik": "Katkı payı nedir?",
+    "tanim": "Katkı payı, ortaklara ödemeden sonra şirkete kalan paradır.",
+    "cumle": "Katkı payı şöyle bulunur: Müşterilerin ödediği tutardan ortaklara ödenen tutar çıkarılır.",
+    "kapsamGiris": "Ortaklara ödenen tutar şu üç ödemeyi kapsar:",
+    "hakedis": "Ortakların hakedişi, yani satıştan kazandıkları pay",
+    "maas": "Kadrolu uzmanların maaşı ve primi",
+    "ucretsiz": "Ücretsiz kullanım hakkının değeri"
+  },
+  "turler": {
+    "baslik": "Ortak türlerine göre",
+    "cikarim": "En çok katkı payını {{tur}} bıraktı.",
+    "tabloBasligi": "Ortak türlerine göre katkı payı",
+    "bos": "Bu dönemde ortak türlerinin verisi yok."
+  },
+  "ortaklar": {
+    "baslik": "Ortaklara göre",
+    "secimEtiketi": "Hangi türün ortaklarını görmek istiyorsunuz?",
+    "butunTurler": "Bütün türler",
+    "tabloBasligi": "Ortaklara göre katkı payı",
+    "ilkOn": "{{sayi}} ortaktan en çok katkı payı bırakan {{gorunen}} ortak görünüyor.",
+    "hepsi": "Bütün {{sayi}} ortak görünüyor.",
+    "hepsiniGorun": "Bütün ortakları görün",
+    "ilkOnuGorun": "Yalnız ilk 10 ortağı görün",
+    "bos": "Bu türde ortak yok.",
+    "bosAciklama": "Başka bir tür seçin ya da bütün türleri görün."
+  },
+  "sutun": {
+    "tur": "Tür",
+    "ortak": "Ortak",
+    "musteriSayisi": "Müşteri sayısı",
+    "musteri": "Müşteri",
+    "ciro": "Ciro",
+    "ortaklaraOdenen": "Ortaklara ödenen",
+    "katkiPayi": "Katkı payı",
+    "ay": "Ay"
+  },
+  "grafik": {
+    "aylikBaslik": "Aylık katkı payı",
+    "aylikAciklama": "Çubuklar son {{sayi}} ayda şirkete kalan katkı payını gösterir.",
+    "turBaslik": "Türlerin payı",
+    "turAciklama": "Çubuklar her ortak türünün bıraktığı katkı payını gösterir.",
+    "eksiAciklama": "Eksi tutarın çubuğu sıfır çizgisinin solunda ve kırmızı görünür.",
+    "cubuk": "{{etiket}}: {{tutar}} katkı payı",
+    "veriler": "Grafiğin verilerini görün"
+  },
+  "hata": {
+    "yasakBaslik": "Bu ekranı göremezsiniz.",
+    "bulunamadiBaslik": "Karlılık bilgisi bulunamadı.",
+    "baslik": "Karlılık bilgisi şu an açılmadı."
+  },
+  "telefon": {
+    "grafik": {
+      "baslik": "Aylara göre tahsilat ve ödeme",
+      "ozet": "Çizgiler son {{sayi}} ayı gösterir. Düz çizgi müşterilerin ödediği tutardır. Kesik çizgi ortaklara ödenen tutardır.",
+      "ciroAdi": "Tahsilat",
+      "maliyetAdi": "Ortaklara ödenen",
+      "rakamlariGorun": "Ayların rakamlarını görün",
+      "ayCiro": "Müşteriler {{tutar}} ödedi.",
+      "ayMaliyet": "Ortaklara {{tutar}} ödendi."
+    },
+    "dagilim": {
+      "baslik": "Katkı payı nereden geldi?",
+      "aciklama": "Türleri ya da ortakları seçin. Her kartta katkı payı en üstte durur."
+    },
+    "kart": {
+      "katkiPayi": "Şirkete kalan katkı payı",
+      "turMusteri": "Bu tür {{sayi}} müşteri getirdi.",
+      "ortakMusteri": "Bu ortak {{sayi}} müşteri getirdi.",
+      "ciro": "Bu müşteriler {{tutar}} ödedi.",
+      "turMaliyet": "Bu türün ortaklarına {{tutar}} ödendi.",
+      "ortakMaliyet": "Bu ortağa {{tutar}} ödendi.",
+      "eksi": "Katkı payı eksi. Ortaklara ödenen tutar tahsilattan fazla oldu."
+    }
+  },
+  "masaustu": {
+    "grafik": {
+      "baslik": "Aylara göre tahsilat ve ödeme",
+      "ozet": "Çizgiler son {{sayi}} ayı gösterir. Düz çizgi müşterilerin ödediği tutardır. Kesik çizgi ortaklara ödenen tutardır.",
+      "ciroAdi": "Tahsilat",
+      "maliyetAdi": "Ortaklara ödenen",
+      "rakamlariGorun": "Ayların rakamlarını görün",
+      "tabloBasligi": "Aylara göre tahsilat, ödeme ve katkı payı"
+    },
+    "turler": {
+      "aciklama": "Her satır bir ortak türüdür. Katkı payı türün adının hemen yanındadır."
+    },
+    "ortaklar": {
+      "aciklama": "Her satır bir ortaktır. Ortağın adına basınca ortağın sayfası açılır."
+    }
+  },
+  "ai": {
+    "grafikKonusu": "Aylık kârlılık grafiği",
+    "ayKonusu": "{{ay}} kârlılığı",
+    "ortakKonusu": "{{ortak}} ortağının kârlılığı"
+  }
+}

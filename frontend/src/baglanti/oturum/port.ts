@@ -1,0 +1,69 @@
+/**
+ * Oturum bağlantı noktası.
+ *
+ * Ekranlar oturumu yalnız bu sözleşme üzerinden görür. Bugünkü uyarlayıcı Frappe
+ * oturumudur. Keycloak'a geçişte yalnız uyarlayıcı değişir, ekranlar değişmez.
+ */
+
+export const ROLLER = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'] as const;
+export type Rol = (typeof ROLLER)[number];
+
+export const PROJELER = ['istoc', 'segika'] as const;
+export type Proje = (typeof PROJELER)[number];
+
+export type Oturum = {
+  kullanici: { ad: string; eposta: string };
+  roller: Rol[];
+  aktifRol: Rol;
+  ortakKodu: string | null;
+  proje: Proje;
+};
+
+export type GirisBilgisi = { eposta: string; parola: string };
+
+export interface OturumPortu {
+  /** Açık oturumu döndürür. Oturum yoksa `null` döndürür. */
+  mevcutOturum(): Promise<Oturum | null>;
+  girisYap(bilgi: GirisBilgisi): Promise<Oturum>;
+  cikisYap(): Promise<void>;
+  /** Değiştiren isteklerde gönderilecek CSRF belirtecini döndürür. */
+  csrfBelirteci(): string | null;
+}
+
+/** Uyarlayıcının kendi ürettiği hata kodları. Sunucu başka kodlar da gönderebilir. */
+export const OTURUM_HATA_KODLARI = {
+  baglantiYok: 'oturum-baglanti-yok',
+  sunucuHatasi: 'oturum-sunucu-hatasi',
+  gecersizYanit: 'oturum-gecersiz-yanit',
+  hazirDegil: 'oturum-hazir-degil',
+} as const;
+
+export type OturumHataKodu = (typeof OTURUM_HATA_KODLARI)[keyof typeof OTURUM_HATA_KODLARI];
+
+/**
+ * Oturum işleminde çıkan hata. `kod` ekrandaki çeviri metnini seçer.
+ * `mesaj` kısa ve yalın bir Türkçe açıklamadır.
+ */
+export class OturumHatasi extends Error {
+  readonly kod: string;
+  readonly mesaj: string;
+  readonly durum: number | null;
+
+  constructor(kod: string, mesaj: string, durum: number | null = null) {
+    super(mesaj);
+    this.name = 'OturumHatasi';
+    this.kod = kod;
+    this.mesaj = mesaj;
+    this.durum = durum;
+  }
+}
+
+export const YONETIM_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon'];
+
+export function yonetimRoluMu(rol: Rol): boolean {
+  return YONETIM_ROLLERI.includes(rol);
+}
+
+export function rolMu(deger: unknown): deger is Rol {
+  return typeof deger === 'string' && (ROLLER as readonly string[]).includes(deger);
+}

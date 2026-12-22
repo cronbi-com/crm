@@ -1,0 +1,139 @@
+AciklamaNesnesi:
+  type: string
+  description: >-
+    Açıklanabilen nesne türleri. Şimdilik örnek sunucu hakediş satırını, hakediş ayını, ödeme
+    talebini, kârlılık satırını ve ay kapanışını açıklar. Kararı, vergi profilini, belge
+    eşleşmesini, huni adımını ve ağ payını da açıklar. Ortağı, müşteriyi ve senaryoyu da açıklar.
+    Ortağın ayın seviyesini de açıklar. Seviyenin kimliği ay kodudur. Yönetim ekibi kimliği
+    `ORTAK-AY` biçiminde verir. Diğer türler 404 döner.
+  enum:
+    - hakedis-satiri
+    - hakedis-ayi
+    - odeme
+    - odeme-talebi
+    - karar
+    - ay-kapanisi
+    - kapanis-adimi
+    - seviye
+    - ag-payi
+    - karlilik-satiri
+    - vergi-profili
+    - belge-eslesmesi
+    - huni-adimi
+    - ortak
+    - musteri
+    - senaryo
+AciklamaHedefi:
+  type: object
+  description: >-
+    Ekrandaki bir kaydın açıklanabilen asıl kaydı. Ön yüz bu türü ve kimliği açıklama ucuna
+    gönderir. Örneğin bir olayın asıl kaydı müşteri, ödeme ya da seviye olabilir.
+  required: [nesne, kimlik]
+  properties:
+    nesne:
+      $ref: '../openapi.yaml#/components/schemas/AciklamaNesnesi'
+    kimlik:
+      type: string
+      description: Asıl kaydın kimliği. Tutar içermez.
+      examples: [IST-0001]
+AciklamaAdimi:
+  type: object
+  description: >-
+    Açıklama izinin tek adımı. Hakediş izindeki adımla aynı biçimdedir. Blok adı serbesttir,
+    çünkü her nesnenin kendi blokları vardır.
+  required: [sira, blok, kural_surumu, girdi, sonuc, aciklama]
+  properties:
+    sira:
+      type: integer
+      minimum: 1
+      description: Adımın sırası.
+    blok:
+      type: string
+      description: Çalışan kural bloğunun ya da kaydın adı. Ekranda gösterilmez.
+      examples: [olay]
+    kural_surumu:
+      type: [integer, 'null']
+      description: Kullanılan kural seti sürümü. Kural dışı adımda boştur.
+    girdi:
+      type: object
+      additionalProperties: true
+      description: Adıma giren değerler.
+    sonuc:
+      type: object
+      additionalProperties: true
+      description: Adımın çıkardığı değerler.
+    aciklama:
+      type: string
+      description: Adımın yalın Türkçe cümlesi. Sunucu üretir.
+      examples: [Bu müşteriyi siz getirdiniz.]
+AciklamaKaynagi:
+  type: object
+  description: Açıklamanın dayandığı kayıt. Örneğin kural seti, ödeme talebi ya da ay kapanışı.
+  required: [tur, kimlik, surum, baslik, adres]
+  properties:
+    tur:
+      type: string
+      description: Kaydın türü.
+      enum:
+        [
+          kural-seti,
+          hakedis-satiri,
+          hakedis-ayi,
+          odeme-talebi,
+          ay-kapanisi,
+          karlilik,
+          vergi-profili,
+          musteri-odemesi,
+          karar,
+          belge,
+          baglanti,
+          ortak,
+          musteri,
+        ]
+    kimlik:
+      type: string
+      description: Kaydın kimliği.
+    surum:
+      type: [integer, 'null']
+      description: Kaydın sürümü. Sürümü olmayan kayıtta boştur.
+    baslik:
+      type: string
+      description: Kaydın yalın adı. Ekranda bağlantı yazısı olur.
+      examples: [Kural seti 1. sürüm]
+    adres:
+      type: [string, 'null']
+      description: Kaydın ön yüzdeki adresi. Kullanıcı bu kaydı açamıyorsa boştur.
+      examples: [/hakedis/2026-11]
+Aciklama:
+  type: object
+  description: >-
+    Bir tutarın ya da durumun açıklaması. Açıklama hesap izinden ve kayıtlardan üretilir.
+    Yapay zekâ kullanılmaz. Tutarların hepsi sunucudan gelir.
+  required: [nesne, kimlik, ozet_cumlesi, iz, kaynaklar, veri_zamani, uretim]
+  properties:
+    nesne:
+      $ref: '../openapi.yaml#/components/schemas/AciklamaNesnesi'
+    kimlik:
+      type: string
+      description: Açıklanan nesnenin kimliği.
+    ozet_cumlesi:
+      type: string
+      description: Sonucu anlatan tek yalın cümle.
+    iz:
+      type: array
+      description: Hesap izi. Adımlar sırasıyla gelir.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/AciklamaAdimi'
+    kaynaklar:
+      type: array
+      description: Açıklamanın dayandığı kayıtlar.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/AciklamaKaynagi'
+    veri_zamani:
+      type: string
+      format: date
+      description: Verinin hangi güne ait olduğu. `2026-11-18` biçimindedir.
+    uretim:
+      type: string
+      description: Açıklamayı kimin ürettiği. Şimdilik yalnız `kural` vardır.
+      enum: [kural]

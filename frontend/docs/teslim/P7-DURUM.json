@@ -1,0 +1,83 @@
+{
+  "paket": "P7",
+  "durum": "hazir",
+  "tamamlanan": [
+    "1. /giris: e-posta ve parola formu, ne yapılacağını söyleyen hata metinleri (yanlış bilgi, çok deneme, bağlantı yok, sunucu sorunu, çerez engeli, Keycloak doğrulanamadı, hesap kayıtlı değil), açık oturumda 'Devam edin' ve 'Çıkış yapın', çıkış sonrası bilgi. Oturum kapanınca dönüş: uyarlayıcı 401 görünce açık sayfayı sessionStorage içinde saklar, giriş sonrası o sayfa açılır. '?donus=' de kabul edilir. Yalnız aynı sitedeki yollar kabul edilir.",
+    "2. frappeSession uyarlayıcısı: POST /api/method/login {usr,pwd}, GET /api/v1/oturum (kullanıcı, rol, proje, csrf_belirteci), POST /api/method/logout (CSRF başlıklı). CSRF belirteci yalnız bellekte. credentials: include. Frappe durum kodları (401, 403, 417, 429, 5xx) yalın Türkçe hata kodlarına çevrilir. MSW işleyicileri Frappe biçiminde yanıt verir. Çıkış CSRF ister. Çıkış sekme yenilense de kapalı kalır.",
+    "3. keycloak uyarlayıcısı (VITE_OTURUM_UYARLAYICI=keycloak, VITE_KEYCLOAK_ADRESI, VITE_KEYCLOAK_ISTEMCI): OIDC Authorization Code + PKCE (S256), state ve nonce, kod adresten silinir, kod takası POST /api/v1/oturum/keycloak ile sunucuda yapılır, Keycloak belirteçleri tarayıcıya gelmez, çıkış önce Frappe sonra Keycloak. Testlerde örnek kimlik sağlayıcı (src/baglanti/api/mock/oturum.ts) PKCE özetini kendisi doğrular. Tasarım ve Frappe'nin Keycloak'a güven kuralları docs/kararlar/0007-keycloak-ve-frappe-oturumu.md içinde.",
+    "4. Rolüne göre gezinme verisi src/ozellik/giris/rolGezinmesi.ts (ROL_ADRESLERI, adresGorunurMu, gorunurAdresler). Hata ekranları: 403 'Bu sayfayı görme izniniz yok.', 404, 500 ve çevrimdışı. Her ekranda tek eylem. Cihaz çevrimdışıysa /sorun ekranı çevrimdışı ekranına döner ve bağlantı gelince geri döner.",
+    "5. Geliştirme rol seçimi: P0 şeridindeki rol seçici korundu. Giriş sayfasına yalnız geliştirmede görünen 'Örnek kişiyle girin' listesi eklendi: Sahip, Muhasebe, Operasyon, Ağ lideri ve dört ortak türü (Çözüm ortağı, Kadrolu uzman, Mevcut müşteri, Marka elçisi). Ortak türü seçimi sunucu kapsamını gerçekten değiştirir (oturumOrtakSecimi.ts).",
+    "6. Kabuk için hazır CikisDugmesi bileşeni (src/ozellik/giris/CikisDugmesi.tsx).",
+    "7. Bağımsız standards-reviewer incelemesi yapıldı. Kapsamdaki bulgular düzeltildi: Keycloak dönüş hatası yeniden denemede kaybolmuyor, hesap-yok kodu, ilk ziyarette yanlış 'oturum kapandı' iletisi yok, geri tuşunda bekleyen düğme sıfırlanıyor, örnek API yanlış parolayı reddediyor, giriş isteği CSRF taşıyor, çevrimdışı uyarısı bağlantı gelince kalkıyor, çıkış hatası görünüyor, ADR'ye e-posta doğrulama, sub bağlama, takas ucu koruması ve Keycloak çıkış onayı eklendi."
+  ],
+  "kalan": [
+    "Kabuk henüz rolGezinmesi.ts ve CikisDugmesi.tsx kullanmıyor. src/uygulama P0 dosyasıdır. İstek paylasilan_istekler içinde.",
+    "Oturum bir veri isteğinde 401 ile düşerse (oturum sorgusu taze iken) kabuk hemen giriş sayfasına gitmiyor. Paylaşılan istek: sorgu önbelleğinde 401 olunca ['oturum'] sorgusunu geçersiz kılmak. Bugünkü E2E testi kapalı oturumla açılan derin bağlantıyı ve dönüşü sınar.",
+    "Çevrimdışı ekranı için ayrı adres yok. Ekran hazır (hata-cevrimdisi kimliği, çeviri ve testler). Adres tablosuna satır eklenmesi istendi.",
+    "Keycloak akışı yalnız birim ve tümleşik testlerde örnek kimlik sağlayıcıyla denendi. Gerçek Keycloak ve gerçek Frappe ile denenmedi. Sunucuda POST /api/v1/oturum/keycloak ucu yazılmalı.",
+    "Gerçek iPhone Safari ve Android denemesi yapılmadı.",
+    "Gerçek okurla denenmedi."
+  ],
+  "komutlar": [
+    {
+      "komut": "npm ci",
+      "sonuc": "pass"
+    },
+    {
+      "komut": "npm run kalite",
+      "sonuc": "pass",
+      "not": "64 test dosyası, 584 test geçti. Typecheck, ESLint (katman sınırı dahil), Prettier, çeviri, metin, kontrast, odak, hareket, Spectral ve derleme geçti."
+    },
+    {
+      "komut": "E2E_PORT=5671 npx playwright test testler/giris.spec.ts testler/hata.spec.ts --project=chromium --workers=2",
+      "sonuc": "pass",
+      "not": "53 test geçti."
+    },
+    {
+      "komut": "E2E_PORT=5671 npm run test:e2e -- --workers=3",
+      "sonuc": "fail",
+      "not": "Makine çok yüklüydü (load average 190 ile 198). Çalıştırma 722 testin yaklaşık 634'ünde süre sınırıyla durdu. P7 dosyaları (giris.spec.ts, hata.spec.ts, odak.spec.ts içindeki /giris testleri) Chromium ve WebKit'te hiç başarısız olmadı. 50 başarısızlığın hepsi P0'ın rotalar.spec.ts ve erisilebilirlik.spec.ts dosyalarındadır. Hepsi 'h1 5 saniyede görünmedi' zaman aşımıdır. Aynı makinede P0 temeli ile bu dal yan yana ölçüldü: ilk h1 süresi ikisinde de 3 ile 12 saniye arasıdır. Bu yüzden başarısızlık bu dalın gerilemesi değildir. Boş makinede yeniden çalıştırılmalıdır."
+    },
+    {
+      "komut": "VITE_ORNEK_VERI=kapali vite build ve normal vite build, dist içinde örnek kişi bileşeni araması",
+      "sonuc": "pass",
+      "not": "Örnek kişi listesinin bileşen kodu yayın paketinde yok. Yalnız çeviri metni ve CSS sınıf adı kalır. Örnek parola yalnız örnek API parçasındadır (tarayici-*.js). Bu parça örnek veri kapalıyken yüklenmez."
+    },
+    {
+      "komut": "Spectral, /oturum/keycloak bağlanmış geçici kök kopyası",
+      "sonuc": "pass"
+    },
+    {
+      "komut": "node ~/.claude/skills/coding-standards/scripts/yalin-turkce-denetim.mjs docs/kararlar/0007-keycloak-ve-frappe-oturumu.md",
+      "sonuc": "pass",
+      "not": "Yalnız uzun kelime uyarısı var (uyarlayıcı, doğrulayıcı gibi açıklanmış terimler)."
+    },
+    {
+      "komut": "standards-reviewer bağımsız incelemesi",
+      "sonuc": "pass",
+      "not": "Bulgular düzeltildi ya da paylasilan_istekler içine yazıldı."
+    },
+    {
+      "komut": "Firefox testleri",
+      "sonuc": "not_applicable",
+      "not": "Kullanıcı kararıyla çalıştırılmaz."
+    },
+    {
+      "komut": "Gerçek cihaz (iPhone Safari, Android)",
+      "sonuc": "not_run"
+    }
+  ],
+  "paylasilan_istekler": [
+    "src/uygulama/kabuk/gezinme.ts: menü öğelerini src/ozellik/giris/rolGezinmesi.ts içindeki adresGorunurMu(rol, kimlik) ile süzün. Ortak rolünde 'Ağım' sekmesi görünmez. Telefon sekmesinin üçüncüsü ortak rolünde 'Ödemeler' olabilir.",
+    "src/uygulama/kabuk (MasaustuKabugu ve TelefonKabugu 'Daha fazla' çekmecesi): CikisDugmesi bileşenini (src/ozellik/giris/CikisDugmesi.tsx) menüye ekleyin.",
+    "src/uygulama/Saglayicilar.tsx: QueryCache ve MutationCache onError içinde ApiHatasi.durum === 401 olunca ['oturum'] sorgusunu geçersiz kılın. Böylece oturum sayfanın ortasında düşünce kullanıcı giriş sayfasına gider ve dönüş adresi saklanır.",
+    "src/uygulama/kabuk/KokDuzen.tsx OturumKorumasi: oturum sorgusu 401 dışı bir hata verirse (ağ, 5xx) giriş sayfasına değil /sorun?donus=<adres> sayfasına gidin.",
+    "src/uygulama/adresler.ts: { kimlik: 'hata-cevrimdisi', yol: '/baglanti-yok', ozellik: 'hata', bolum: 'genel', ornekYol: '/baglanti-yok', acik: true } satırını ekleyin. Ekran ve çeviri hazırdır.",
+    "api/openapi.yaml: paths altına '/oturum/keycloak: $ref: ./paths/oturum.yaml#/oturum_keycloak', components.schemas altına 'KeycloakDonusIstegi: $ref: ./schemas/oturum.yaml#/KeycloakDonusIstegi' ekleyin. Sonra npm run api:tipler çalıştırın (Oturum şemasına isteğe bağlı csrf_belirteci eklendi). Bu bağlama geçici bir kopyada Spectral ile denendi ve geçti. Eski POST/DELETE /oturum uçları artık uyarlayıcılarda kullanılmıyor, kaldırılabilir ya da 'deprecated' işaretlenebilir.",
+    "src/katalog/SayfaBasligi/SayfaBasligi.module.css ve diğer katalog dosyaları var(--sp-yazi-baslik1) ve var(--sp-yazi-baslik3) kullanıyor. cssDegiskenleri.ts kebab() rakamın önüne tire koyar, değişkenin gerçek adı --sp-yazi-baslik-1 ve --sp-yazi-baslik-3'tür. Bu yüzden h1 ve kutu başlıkları 28 ve 20 piksel yerine kalıtılan boyutta görünüyor.",
+    "src/baglanti/oturum/hooks.tsx useGirisYap onSuccess: setQueryData öncesi cancelQueries(['oturum']) çağırın. Girişten önce başlamış bir oturum okuması sonradan null yazmasın.",
+    "docs/kararlar/README.md: 0007 satırını ekleyin ('Oturum: Frappe bugün, Keycloak yarın'). Başka paket de 0007 numarasını aldıysa birleştirmede numara kaydırılabilir.",
+    "P0 dosyası src/baglanti/api/mock/oturumDurumu.ts içinde küçük bir ekleme yapıldı: ornekOturum() ortak rolünde seçili örnek ortağı (oturumOrtakSecimi.ts) kullanır. Bu, dört ortak türüyle görüntüleme için gerekliydi. Lütfen birleştirmede onaylayın."
+  ],
+  "notlar": "Uyarlayıcı kararları: oturum bilgisi /api/v1/oturum ucundan okunur, giriş ve çıkış Frappe'nin kendi uçlarıdır. Bu uçlar Frappe sözleşmesi olduğu için api/openapi.yaml içinde yer almaz (proje kuralı her uçta Hata gövdesi ister). Rol gezinmesi bir kolaylıktır, yetkiyi sunucu denetler. Muhasebe: özet, kararlar, ay kapanışı, ödeme talepleri, vergi, ortaklar, karlılık. Operasyon: özet, kararlar, ortaklar, türler, kural sürümleri, senaryolar. Personel ortağa özel ekranları (profil, bağlantılar, ödemelerim, belgelerim) görmez. Örnek kişi listesi yalnız import.meta.env.DEV ve örnek veri açıkken çizilir. src/uygulama/ozellikler.test.tsx içindeki ilk yer tutucu testi yüklü makinede 5 saniye sınırını aşabiliyor. Bu durum P0 temel dalında da görüldü."
+}

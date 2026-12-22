@@ -1,0 +1,473 @@
+/*
+ * Ortaklar masaüstü görünümü: solda süzülebilir tablo, sağda seçili ortağın ayrıntısı.
+ * Bütün değerler merkezi tokenlardan gelir. Kenarlık yerine yüzey, gölge ve boşluk kullanılır.
+ * Renkli kenar çizgisi kullanılmaz.
+ */
+
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.bolunmus {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bolum-arasi);
+  align-items: start;
+  min-inline-size: 0;
+}
+
+/* Yer yeterliyse liste solda, ayrıntı sağda durur. */
+@container (min-inline-size: 680px) {
+  .bolunmus {
+    grid-template-columns: minmax(17rem, 2fr) minmax(0, 3fr);
+  }
+
+  .panel {
+    position: sticky;
+    inset-block-start: var(--sp-bosluk-b4);
+  }
+}
+
+.sol,
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.altBaslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.cumle {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.ikincilCumle {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.cumleler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Beyaz yüzey: asistan iş şeridindeki kart görünümü. Kenarlık yoktur. */
+.yuzey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+/* Süzgeç çubuğu */
+.suzgec {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b3);
+  align-items: flex-end;
+}
+
+.suzgecAlani {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.etiket {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.aramaSatiri {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: stretch;
+  min-inline-size: 0;
+}
+
+.aramaKutusu {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+}
+
+.secenekler {
+  padding: var(--sp-bosluk-b1);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Tablo. Kaydırma yalnız bu bölgede olur. Sayfa yana taşmaz. */
+.tabloBolgesi {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.tablo {
+  inline-size: 100%;
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin);
+}
+
+.tablo :global(.ant-table),
+.tablo :global(.ant-table-container) {
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin);
+}
+
+.tablo :global(.ant-table-thead > tr > th),
+.tablo :global(.ant-table-tbody > tr > td) {
+  padding: var(--sp-tablo-dolgu);
+  vertical-align: middle;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+.tablo :global(.ant-table-thead > tr > th) {
+  background: var(--sp-renk-yuzey-ikincil);
+  border-bottom: 0;
+  border-radius: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  white-space: nowrap;
+}
+
+.tablo :global(.ant-table-tbody > tr > td) {
+  background: var(--sp-renk-yuzey);
+  border-bottom: 1px solid var(--sp-renk-ayirici);
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.tablo :global(.ant-table-tbody > tr:last-child > td) {
+  border-bottom: 0;
+}
+
+.tiklanir {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .tablo :global(.ant-table-tbody > tr.ant-table-row:hover > td),
+  .tablo :global(.ant-table-tbody > tr.ant-table-row > td.ant-table-cell-row-hover) {
+    background: var(--sp-renk-zemin);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+/* Seçili satır yüzey tonuyla ayrılır. Kenar çizgisi kullanılmaz. */
+.tablo :global(.ant-table-tbody > tr.ant-table-row) .seciliHucre,
+.tablo :global(.ant-table-tbody > tr.ant-table-row:hover) .seciliHucre {
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.tutarHucresi {
+  white-space: nowrap;
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.adHucresi {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 14rem;
+}
+
+.adGovdesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.adBaglantisi {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  text-decoration: none;
+}
+
+.adBaglantisi:hover {
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+}
+
+.adBaglantisi[aria-current='page'] {
+  color: var(--sp-renk-baslik);
+  text-decoration: underline;
+}
+
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+}
+
+.etiketler :global(.ant-tag) {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.turEtiketi:global(.ant-tag) {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+}
+
+.durumMetni,
+.durumMetni :global(.ant-badge-status-text) {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.basHarf:global(.ant-avatar) {
+  flex: none;
+  background: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.basHarfBuyuk:global(.ant-avatar) {
+  font-size: var(--sp-yazi-baslik3);
+}
+
+/* Ayrıntı paneli */
+.baslikSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b4);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.baslikGovdesi {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.baslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.kod {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-family: var(--sp-yazi-aile-kod);
+  font-size: var(--sp-yazi-taban);
+}
+
+.sayilar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sayi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.sayiBasligi,
+.sayi :global(.ant-statistic-title) {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.sayi :global(.ant-statistic-content) {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.ikiSutun {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--sp-bolum-arasi);
+  align-items: start;
+  min-inline-size: 0;
+}
+
+.bilgiler :global(.ant-descriptions-item-label),
+.bilgiler :global(.ant-descriptions-item-content) {
+  font-size: var(--sp-yazi-govde);
+}
+
+.bilgiler :global(.ant-descriptions-item-label) {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.bilgiler :global(.ant-descriptions-item-content) {
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+  min-inline-size: 0;
+}
+
+.bloklar:global(.ant-collapse) {
+  background: transparent;
+  border: 0;
+}
+
+.bloklar :global(.ant-collapse-item) {
+  margin-block-end: var(--sp-bosluk-b2);
+  border: 0 !important;
+  border-radius: var(--sp-yaricap-orta) !important;
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.bloklar :global(.ant-collapse-header) {
+  align-items: center !important;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baslik) !important;
+  font-size: var(--sp-yazi-govde);
+}
+
+.bloklar :global(.ant-collapse-content) {
+  background: transparent;
+  border: 0;
+}
+
+/* Uzun liste kendi alanında dikey kayar. Başlık satırı üstte kalır. */
+@container (min-inline-size: 680px) {
+  .sol .tabloBolgesi {
+    max-block-size: 75dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .sol .tablo :global(.ant-table-thead > tr > th) {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
+}
+
+.aramaAlani {
+  flex: 2 1 18rem;
+}
+
+.genisHucre {
+  min-inline-size: 18rem;
+}
+
+/*
+ * Satırın AI düğmesi son hücrededir. Hücre yalnız düğme kadar yer alır.
+ * Tablo yana kayınca son hücre görünen alanın sağında kalır. Böylece düğme hep görünür.
+ * Hücrenin zemini satırın zeminidir. Kayan hücreler düğmenin altından geçer.
+ */
+.tablo :global(.ant-table-tbody > tr > td).aiHucresi,
+.tablo :global(.ant-table-thead > tr > th).aiHucresi {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  inline-size: 1%;
+  padding: var(--sp-bosluk-b1);
+  white-space: nowrap;
+}
+
+.tablo :global(.ant-table-thead > tr > th).aiHucresi {
+  z-index: 2;
+}
+
+/* Görünmeyen ama ekran okuyucunun okuduğu yazı. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

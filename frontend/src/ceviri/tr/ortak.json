@@ -1,0 +1,86 @@
+{
+  "uygulama": {
+    "ad": "Satış Ortaklığı"
+  },
+  "kabuk": {
+    "icerigeGecin": "Ana içeriğe geçin",
+    "altSekmeler": "Ana sekmeler",
+    "anaMenu": "Ana menü",
+    "anaGrup": "Sayfalarım",
+    "yonetimGrubu": "Yönetim",
+    "genelGrup": "Diğer",
+    "dahaFazla": "Daha fazla",
+    "dahaFazlaBaslik": "Diğer sayfalar",
+    "rol": "Rolünüz",
+    "proje": "Proje",
+    "ay": "Ay",
+    "calismaAlani": "Çalışma alanı",
+    "ayrintiPaneli": "Ayrıntı paneli",
+    "ortamGelistirme": "Geliştirme ortamı",
+    "ortamYayin": "Yayın ortamı",
+    "satisGrubu": "Satış takibi",
+    "destekGrubu": "Müşteri desteği",
+    "satisAyarGrubu": "Satış ayarları",
+    "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış"
+  },
+  "gezinme": {
+    "bugun": "Bugün",
+    "hakedis": "Hakediş",
+    "ag": "Ağ",
+    "agim": "Ağım",
+    "musteriler": "Müşteriler",
+    "baglantilar": "Bağlantılar",
+    "odemeler": "Ödemeler",
+    "belgeler": "Belgeler",
+    "profil": "Profil",
+    "yardim": "Yardım",
+    "asistan": "Asistan",
+    "yonetimKararlar": "Kararlar",
+    "yonetimAyKapanisi": "Ay kapanışı",
+    "yonetimOdemeler": "Ödeme talepleri",
+    "yonetimVergi": "Vergi profilleri",
+    "yonetimOrtaklar": "Ortaklar",
+    "yonetimTurler": "Ortak türleri",
+    "yonetimSenaryolar": "Senaryolar",
+    "yonetimKarlilik": "Karlılık",
+    "crmAdaylar": "Adaylar",
+    "crmFirsatlar": "Fırsatlar",
+    "crmKisiler": "Kişiler",
+    "crmKurumlar": "Kurumlar",
+    "crmGorevler": "Görevler",
+    "crmBildirimler": "Bildirimler",
+    "crmDestek": "Destek talepleri",
+    "crmDestekRapor": "Destek raporu",
+    "crmHazirYanitlar": "Hazır yanıtlar",
+    "crmRaporlar": "Raporlar",
+    "crmEpostaAyarlari": "E-posta ayarları",
+    "crmOzelAlanlar": "Özel alanlar",
+    "crmKullanicilar": "Kullanıcılar",
+    "crmDenetimKaydi": "Denetim kaydı",
+    "crmAbonelik": "Abonelik",
+    "crmAra": "Arama"
+  },
+  "roller": {
+    "sahip": "Sahip",
+    "muhasebe": "Muhasebe",
+    "operasyon": "Operasyon",
+    "agLideri": "Ağ lideri",
+    "ortak": "Ortak"
+  },
+  "ornekVeri": {
+    "etiket": "Bilgi",
+    "metin": "Bu ekranda örnek veri var. Sayılar gerçek değildir.",
+    "rolSecimi": "Örnek rol"
+  },
+  "aiKatmani": {
+    "ozetSorusu": "{{konu}} için kısa bir özet yazın.",
+    "taslakSorusu": "{{konu}} için bir değişiklik taslağı hazırlayın.",
+    "ipucu": "Klavyede Alt ve Enter tuşlarına basınca bu eylemler açılır.",
+    "kapat": "Eylemleri kapatın",
+    "uretim": {
+      "kural": "Kurallar hesapladı",
+      "yapay-zeka": "Yapay zekâ yazdı",
+      "ornek": "Örnek veri"
+    }
+  }
+}

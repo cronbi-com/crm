@@ -1,0 +1,400 @@
+/*
+ * Ortaklar telefon görünümü. 320 CSS piksel genişlik önce gelir.
+ * Bütün değerler merkezi tokenlardan gelir. Kenarlık yerine yüzey ve boşluk kullanılır.
+ * Renkli kenar çizgisi kullanılmaz.
+ */
+
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.cumle {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.ikincilCumle {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.cumleler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  list-style: none;
+}
+
+/* Beyaz yüzey: asistan iş şeridindeki kart görünümü. Kenarlık yoktur. */
+.yuzey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+/* Süzgeç */
+.arama {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.etiket {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.aramaSatiri {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: stretch;
+}
+
+.aramaKutusu {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+}
+
+.secimAlani {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.secenekler {
+  inline-size: 100%;
+  padding: var(--sp-bosluk-b1);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+@media (pointer: coarse) {
+  .aramaKutusu {
+    min-block-size: 48px;
+  }
+}
+
+/* Kart listesi. Her kişi kendi yüzeyindedir. Kartlar arasında boşluk vardır. */
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Kart, adın bağlantısının görünmez alanını sınırlar. */
+.kart {
+  position: relative;
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: flex-start;
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  color: var(--sp-renk-metin);
+  min-block-size: var(--sp-dokunma-alani);
+  min-inline-size: 0;
+}
+
+/*
+ * Ortağın adı bağlantıdır. Görünmez alanı bütün kartı kaplar.
+ * Böylece kartın her yerine dokunulur. Yazı rengi başlıktan gelir.
+ */
+.kartBaglantisi {
+  color: inherit;
+  text-decoration: none;
+}
+
+.kartBaglantisi:hover {
+  color: inherit;
+}
+
+.kartBaglantisi::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+}
+
+/* Kartın sağ sütunu: üstte AI düğmesi, ortada ok. */
+.kartSag {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+}
+
+.kartSag .kartOku {
+  margin-block: auto;
+}
+
+/* AI düğmesi bağlantının görünmez alanının üstünde durur. Böylece düğmeye basılabilir. */
+.aiDugmesi {
+  z-index: 1;
+}
+
+.kartGovdesi {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.kartAdi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.kartOku {
+  flex: none;
+  align-self: center;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+}
+
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+}
+
+.etiketler :global(.ant-tag) {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.turEtiketi:global(.ant-tag) {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+}
+
+.durumMetni {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.durumMetni :global(.ant-badge-status-text) {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.basHarf:global(.ant-avatar) {
+  flex: none;
+  background: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.basHarfBuyuk:global(.ant-avatar) {
+  font-size: var(--sp-yazi-baslik3);
+}
+
+/* Ayrıntı */
+.geri {
+  display: inline-flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  color: var(--sp-renk-baglanti);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.baslikKarti {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+}
+
+.baslikSatiri {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.baslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+  min-inline-size: 0;
+}
+
+.kod {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-family: var(--sp-yazi-aile-kod);
+  font-size: var(--sp-yazi-taban);
+  overflow-wrap: break-word;
+}
+
+.sayilar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sayi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.sayiGenis {
+  grid-column: 1 / -1;
+}
+
+.sayiBasligi,
+.sayi :global(.ant-statistic-title) {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.sayi :global(.ant-statistic-content) {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+/* Sekmeler. Dört sekme 320 pikselde sığar. Yazı 14 pikselin altına inmez. */
+
+.bilgiler :global(.ant-descriptions-item-label),
+.bilgiler :global(.ant-descriptions-item-content) {
+  font-size: var(--sp-yazi-govde);
+}
+
+.bilgiler :global(.ant-descriptions-item-label) {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.bilgiler :global(.ant-descriptions-item-content) {
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+  min-inline-size: 0;
+}
+
+.aylar :global(.ant-timeline-item-content),
+.aylar :global(.ant-timeline-item-title) {
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin);
+}
+
+.satir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.satirBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  text-decoration: underline;
+}
+
+.bloklar :global(.ant-collapse-header) {
+  align-items: center !important;
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-baslik) !important;
+}
+
+.bloklar :global(.ant-collapse-item) {
+  margin-block-end: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-orta) !important;
+  background: var(--sp-renk-yuzey-ikincil);
+  border: 0 !important;
+}
+
+.bloklar:global(.ant-collapse) {
+  background: transparent;
+  border: 0;
+}
+
+.bloklar :global(.ant-collapse-content) {
+  background: transparent;
+  border: 0;
+}
+
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}

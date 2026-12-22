@@ -1,0 +1,72 @@
+{
+  "rotalar": {
+    "yardim": {
+      "baslik": "Yardım",
+      "soru": "Kime soracağım?"
+    }
+  },
+  "cevap": {
+    "ana": "Ödeme ve fatura sorularınızı muhasebe ekibine sorun.",
+    "ek": "Diğer sorularınızı operasyon ekibine sorun."
+  },
+  "kisiler": {
+    "baslik": "Kime sorabilirsiniz",
+    "ornekNotu": "Bu iletişim adresleri örnektir.",
+    "ornekAciklama": "Gerçek adresler daha sonra bu sayfaya eklenecek.",
+    "adres": "E-posta adresi: {{eposta}}",
+    "muhasebe": {
+      "konu": "Ödeme ve fatura",
+      "aciklama": "Ödemeniz, faturanız ya da kesintiler için muhasebe ekibine yazın.",
+      "eylem": "Muhasebeye e-posta yazın"
+    },
+    "operasyon": {
+      "konu": "Hesap, bağlantı ve müşteri",
+      "aciklama": "Giriş, bağlantı ya da müşteri sorunları için operasyon ekibine yazın.",
+      "eylem": "Operasyona e-posta yazın"
+    },
+    "sahip": {
+      "konu": "Kurallar ve oranlar",
+      "aciklama": "Kazanç kuralları ve oranlar için Murat Bey'e yazın.",
+      "eylem": "Murat Bey'e e-posta yazın"
+    }
+  },
+  "sss": {
+    "baslik": "Sık sorulan sorular",
+    "odeme": {
+      "soru": "Ödemem ne zaman yapılır?",
+      "cevap": "Ödeme tarihinizi “Ödemelerim” sayfasında görürsünüz.",
+      "baglanti": "Ödemelerim sayfasını açın"
+    },
+    "fatura": {
+      "soru": "Hangi faturayı keseceğim?",
+      "cevap": "Kesmeniz gereken faturayı “Belgelerim” sayfası gösterir.",
+      "baglanti": "Belgelerim sayfasını açın"
+    },
+    "tutar": {
+      "soru": "Bu tutar neden bu kadar?",
+      "cevap": "“Hakediş” sayfasında ayı seçin. Tutara dokunun. Hesabın adımları açılır.",
+      "baglanti": "Hakediş sayfasını açın"
+    },
+    "bilgi": {
+      "soru": "Bilgilerim yanlış. Ne yapmalıyım?",
+      "cevap": "Bilgilerinizi “Profilim” sayfasında kontrol edin. Bir bilgi yanlışsa operasyon ekibine yazın.",
+      "baglanti": "Profilim sayfasını açın"
+    },
+    "stopaj": {
+      "soru": "Stopaj nedir?",
+      "cevap": "Stopaj, ödemeden kesilip devlete ödenen vergidir. Oranını muhasebe ekibi belirler."
+    },
+    "kdv": {
+      "soru": "KDV nedir?",
+      "cevap": "KDV, katma değer vergisinin kısa adıdır. Bu vergi faturadaki tutara eklenir. Sorunuz varsa muhasebe ekibine sorun."
+    },
+    "ornekVeri": {
+      "soru": "“Örnek veri” yazısı ne demek?",
+      "cevap": "Bu yazı varsa ekrandaki bilgiler gerçek değildir. Bu bilgiler yalnız deneme içindir."
+    }
+  },
+  "ai": {
+    "ozet": "Yardım sayfasının özeti",
+    "raporYok": "Yardım metni sabittir. Bu yüzden rapor yok."
+  }
+}

@@ -1,0 +1,92 @@
+/* Kayıt araması. Liste alanın altında açılır. Satırlar dokunma alanı kadar yüksektir. */
+.kok {
+  min-inline-size: 0;
+}
+
+.acilir {
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+  background: var(--sp-renk-yuzey);
+  border-radius: var(--sp-yaricap-orta);
+  box-shadow: var(--sp-golge-acilir);
+}
+
+.acilir :global(.ant-cascader-menu) {
+  height: auto;
+  max-height: calc(var(--sp-dokunma-alani) * 7);
+  min-width: 0;
+  padding: var(--sp-bosluk-b1);
+}
+
+.acilir :global(.ant-cascader-menu-item) {
+  display: flex;
+  align-items: center;
+  min-height: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  white-space: normal;
+  border-radius: var(--sp-yaricap-kucuk);
+  transition: background-color var(--sp-sure-kisa-acilis) var(--sp-egri);
+}
+
+.acilir :global(.ant-cascader-menu-item-content) {
+  min-inline-size: 0;
+}
+
+.acilir :global(.ant-suggestion-item) {
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.acilir :global(.ant-suggestion-item-icon) {
+  flex: none;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.acilir :global(.ant-suggestion-item-extra) {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* Klavyeyle etkin kayıt. Seçili durum değildir, yalnız zemin tonu değişir. */
+.acilir
+  :global(
+    .ant-cascader-menu
+      .ant-cascader-menu-item.ant-cascader-menu-item-active:not(.ant-cascader-menu-item-disabled)
+  ),
+.acilir
+  :global(
+    .ant-cascader-menu
+      .ant-cascader-menu-item.ant-cascader-menu-item-active:not(
+        .ant-cascader-menu-item-disabled
+      ):hover
+  ) {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+}
+
+.metin {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.baslik {
+  font-weight: var(--sp-agirlik-orta);
+  overflow-wrap: break-word;
+}
+
+.aciklama {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.tur {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  white-space: nowrap;
+}

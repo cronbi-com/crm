@@ -1,0 +1,98 @@
+import { InfoCircleFilled } from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { Outlet } from '@tanstack/react-router';
+import { useEffect, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { OTURUM_SORGU_ANAHTARI, useOturum } from '@/baglanti/oturum';
+import { HataDurumu } from '@/katalog/HataDurumu';
+import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
+import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
+import { KapsamSaglayici } from '@/uygulama/hooks/useKapsam';
+import { useModulBaglami } from './baglam';
+import stiller from './ModulKoku.module.css';
+
+/** Örnek veri şeridi. Örnek veri açıkken her ekranın üstünde görünür. Bu bir bilgidir. */
+function OrnekVeriSeridi() {
+  const { t } = useTranslation();
+  return (
+    <aside className={stiller.ornekVeri} aria-label={t('ortak:ornekVeri.etiket')}>
+      <p className={stiller.ornekVeriMetni}>
+        <InfoCircleFilled aria-hidden className={stiller.ornekVeriIkonu} />
+        <strong>{t('ortak:ornekVeri.etiket')}:</strong> {t('ortak:ornekVeri.metin')}
+      </p>
+    </aside>
+  );
+}
+
+/**
+ * Oturum kapısı. Giriş ve çıkış ev sahibinin işidir.
+ * Oturum kapalıysa modül bunu söyler ve ev sahibine haber verir.
+ * Oturum okunamazsa kullanıcı yeniden dener.
+ */
+function OturumKapisi({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const istemci = useQueryClient();
+  const { oturum, yukleniyor, hata } = useOturum();
+  const { oturumKapaninca } = useModulBaglami();
+  const kapali = !yukleniyor && !hata && !oturum;
+
+  useEffect(() => {
+    if (kapali) oturumKapaninca?.();
+  }, [kapali, oturumKapaninca]);
+
+  if (yukleniyor) return <YukleniyorDurumu />;
+  if (hata) {
+    return (
+      <HataDurumu
+        tekrarDene={() => void istemci.invalidateQueries({ queryKey: OTURUM_SORGU_ANAHTARI })}
+      />
+    );
+  }
+  if (!oturum) {
+    return (
+      <HataDurumu
+        baslik={t('giris:oturumKapandi.baslik')}
+        aciklama={t('giris:oturumKapandi.metin')}
+      />
+    );
+  }
+  return <>{children}</>;
+}
+
+/**
+ * Modülün kök düzeni. Uygulamanın kabuğu ve menüsü burada yoktur. Kabuğu ev sahibi verir.
+ * Düzen örnek veri şeridini, oturum kapısını ve açık sayfayı çizer.
+ * Açık ekranın adını ev sahibine bildirir. Ev sahibi sekme başlığını yazar.
+ */
+export function ModulKoku() {
+  const { kimlik } = useAktifAdres();
+  const { baslik } = useAdresBasligi(kimlik);
+  const { ornekVeri, baslikDegisince } = useModulBaglami();
+
+  useEffect(() => {
+    if (kimlik) baslikDegisince?.(baslik);
+  }, [kimlik, baslik, baslikDegisince]);
+
+  return (
+    <KapsamSaglayici>
+      {ornekVeri ? <OrnekVeriSeridi /> : null}
+      <div className={stiller.icerik}>
+        <OturumKapisi>
+          <Outlet />
+        </OturumKapisi>
+      </div>
+    </KapsamSaglayici>
+  );
+}
+
+/** Adres modülde yoksa görünen ekran. */
+export function BulunamadiDurumu() {
+  const { t } = useTranslation();
+  return (
+    <HataDurumu
+      baslik={t('hata:rotalar.hata-404.baslik')}
+      aciklama={t('hata:aciklama.bulunamadi')}
+    />
+  );
+}

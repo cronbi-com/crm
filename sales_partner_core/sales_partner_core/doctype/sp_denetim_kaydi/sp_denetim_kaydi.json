@@ -1,0 +1,93 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "DK-.#######",
+ "creation": "2026-11-19 02:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "zaman",
+  "kullanici",
+  "rol",
+  "proje",
+  "islem",
+  "belge_turu",
+  "belge_adi",
+  "ozet",
+  "veri"
+ ],
+ "fields": [
+  {
+   "fieldname": "zaman",
+   "fieldtype": "Datetime",
+   "label": "Zaman",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "label": "Kullanıcı",
+   "options": "User",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "rol",
+   "fieldtype": "Data",
+   "label": "Rol"
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Proje"
+  },
+  {
+   "fieldname": "islem",
+   "fieldtype": "Data",
+   "label": "İşlem",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "belge_turu",
+   "fieldtype": "Data",
+   "label": "Belge türü"
+  },
+  {
+   "fieldname": "belge_adi",
+   "fieldtype": "Data",
+   "label": "Belge adı"
+  },
+  {
+   "fieldname": "ozet",
+   "fieldtype": "Small Text",
+   "label": "Özet"
+  },
+  {
+   "fieldname": "veri",
+   "fieldtype": "JSON",
+   "label": "Veri"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-11-19 02:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP Denetim Kaydi",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

@@ -1,0 +1,14 @@
+.cumle {
+  overflow-wrap: break-word;
+}
+
+/* Tutar satır sonunda bölünmez. "12.450 ₺" birlikte kalır. */
+.tutar,
+.duz {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tutar {
+  font-weight: var(--sp-agirlik-kalin);
+}

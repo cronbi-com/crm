@@ -1,0 +1,352 @@
+"""CRM teklif uçları: ürün kataloğu, teklif hesabı, teklif kaydı ve durumu.
+
+İskontoyu, KDV'yi, kur çevrimini ve toplamları sunucu hesaplar. Ön yüz yalnız gösterir.
+Hesap kuruş cinsinden tam sayıyla yapılır. Yarım kuruş her zaman yukarı yuvarlanır.
+Yetki kuralı fırsatla aynıdır: ortak yalnız kendi fırsatının teklifini görür.
+
+Ürünler Frappe CRM'in `CRM Product` tablosundadır. Fiyatlar Türk lirasıdır ve KDV hariçtir.
+Teklif `SP CRM Teklif` tablosundadır. Teklif, hazırlandığı andaki fiyatı, KDV'yi ve kuru saklar.
+Kurlar `SP CRM Kur` tablosundan okunur. Bu tabloyu yönetici doldurur.
+"""
+
+import math
+import re
+
+import frappe
+
+from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
+from sales_partner_core.crm import bildirim, denetim
+from sales_partner_core.crm.depo import Depo, gun
+from sales_partner_core.crm.kayitlar import acik_mi, gorunen_ad, hareket_yaz, nesne, surum_eski
+from sales_partner_core.crm.sabitler import OKUMA_SINIRI, PARA_BIRIMLERI, TEKLIF_DURUM_ADLARI, TEKLIF_GECISLERI
+from sales_partner_core.crm.yetki import yazma_izni
+
+TARIH = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def firsat_kapali() -> ApiHatasi:
+    return ApiHatasi(409, "firsat-kapali", "Bu fırsat kapandı. Kapalı fırsata teklif hazırlanmaz.")
+
+
+def yuvarla(deger: float) -> int:
+    """En yakın tam sayıya yuvarlar. Yarım değer yukarı yuvarlanır."""
+    return math.floor(deger + 0.5)
+
+
+def on_binde(oran: float) -> int:
+    """Oranı on binde bire çevirir. Böylece hesap tam sayıyla yapılır."""
+    return yuvarla(oran * 10_000)
+
+
+def urunler() -> list[dict]:
+    satirlar = frappe.get_list(
+        "CRM Product",
+        filters={"disabled": 0},
+        fields=["name", "product_name", "standard_rate", "sp_kdv_yuzdesi"],
+        order_by="name asc",
+        limit=OKUMA_SINIRI,
+    )
+    return [
+        {
+            "kod": s.name,
+            "ad": s.product_name or s.name,
+            "birim_fiyat": float(s.standard_rate or 0),
+            "kdv_orani": float(s.sp_kdv_yuzdesi or 0) / 100,
+        }
+        for s in satirlar
+    ]
+
+
+def urun_secenekleri() -> list[dict]:
+    return [{"kod": u["kod"], "ad": u["ad"]} for u in urunler()]
+
+
+def urun_listesi(b: Baglam) -> dict:
+    return {"urunler": urunler()}
+
+
+def kur_bul(para_birimi: str) -> float:
+    """Bir birimin Türk lirası karşılığı."""
+    if para_birimi == "TRY":
+        return 1.0
+    # `SP CRM Kur` iç tablodur. Yanıta yalnız hesabın sonucu çıkar.
+    kur = frappe.db.get_value("SP CRM Kur", para_birimi, "kur")
+    if not kur or kur <= 0:
+        raise ApiHatasi(409, "kur-yok", "Bu para biriminin kuru kayıtlı değil. Yöneticinize haber verin.")
+    return float(kur)
+
+
+def hesapla(kalemler: list[dict], para_birimi: str, kur: float) -> dict:
+    """Kalemlerin ve teklifin tutarlarını hesaplar. Her tutar kuruşa yuvarlanır."""
+    satirlar = []
+    for k in kalemler:
+        birim = yuvarla((k["birim_fiyat"] / kur) * 100)
+        ara = birim * k["miktar"]
+        iskonto = yuvarla((ara * on_binde(k["iskonto_orani"])) / 10_000)
+        kdv = yuvarla(((ara - iskonto) * on_binde(k["kdv_orani"])) / 10_000)
+        satirlar.append({"k": k, "birim": birim, "ara": ara, "iskonto": iskonto, "kdv": kdv, "toplam": ara - iskonto + kdv})
+
+    def topla(alan: str) -> float:
+        return sum(s[alan] for s in satirlar) / 100
+
+    return {
+        "para_birimi": para_birimi,
+        "kalemler": [
+            {
+                "urun_kodu": s["k"]["urun_kodu"],
+                "urun_adi": s["k"]["urun_adi"],
+                "miktar": s["k"]["miktar"],
+                "birim_fiyat": s["birim"] / 100,
+                "iskonto_orani": s["k"]["iskonto_orani"],
+                "ara_toplam": s["ara"] / 100,
+                "iskonto_tutari": s["iskonto"] / 100,
+                "kdv_orani": s["k"]["kdv_orani"],
+                "kdv_tutari": s["kdv"] / 100,
+                "toplam": s["toplam"] / 100,
+            }
+            for s in satirlar
+        ],
+        "ara_toplam": topla("ara"),
+        "iskonto_tutari": topla("iskonto"),
+        "kdv_tutari": topla("kdv"),
+        "genel_toplam": topla("toplam"),
+    }
+
+
+def dogrula(alanlar) -> dict:
+    """Teklif formunun değerlerini doğrular. Kalem listesi iç içe olduğu için ayrı doğrulanır."""
+
+    def hata(mesaj: str) -> ApiHatasi:
+        return ApiHatasi(400, "alan-gecersiz", mesaj)
+
+    a = nesne(alanlar)
+    para_birimi = a.get("para_birimi")
+    if para_birimi not in PARA_BIRIMLERI:
+        raise hata("Para birimini seçin.")
+    gecerlilik = a.get("gecerlilik_tarihi")
+    gecerlilik_var = gecerlilik not in (None, "")
+    if gecerlilik_var and (not isinstance(gecerlilik, str) or not TARIH.match(gecerlilik)):
+        raise hata("Geçerlilik gününü düzeltin.")
+    if not isinstance(a.get("kalemler"), list) or not a["kalemler"]:
+        raise hata("En az bir kalem ekleyin.")
+    katalog = {u["kod"]: u for u in urunler()}
+    kalemler = []
+    for ham in a["kalemler"]:
+        k = nesne(ham)
+        urun = katalog.get(k.get("urun_kodu")) if isinstance(k.get("urun_kodu"), str) else None
+        if not urun:
+            raise hata("Her kalemde ürünü listeden seçin.")
+        miktar = k.get("miktar")
+        if isinstance(miktar, bool) or not isinstance(miktar, int | float) or miktar != int(miktar) or miktar < 1:
+            raise hata("Miktar en az 1 olmalı.")
+        iskonto = k.get("iskonto_yuzdesi", 0)
+        iskonto = 0 if iskonto is None else iskonto
+        if (
+            isinstance(iskonto, bool)
+            or not isinstance(iskonto, int | float)
+            or not math.isfinite(iskonto)
+            or iskonto < 0
+            or iskonto > 100
+        ):
+            raise hata("İskonto yüzdesi 0 ile 100 arasında olmalı.")
+        kalemler.append(
+            {
+                "urun_kodu": urun["kod"],
+                "urun_adi": urun["ad"],
+                "miktar": int(miktar),
+                "birim_fiyat": urun["birim_fiyat"],
+                "iskonto_yuzdesi": iskonto,
+                "iskonto_orani": iskonto / 100,
+                "kdv_orani": urun["kdv_orani"],
+            }
+        )
+    return {"para_birimi": para_birimi, "gecerlilik": gecerlilik if gecerlilik_var else None, "kalemler": kalemler}
+
+
+def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
+    """Görülebilen fırsatların teklifleri."""
+    firsatlar = {f["_ad"]: f for f in d.firsatlar}
+    if not firsatlar:
+        return []
+    # `SP CRM Teklif` iç tablodur. Kullanıcıların bu tabloda izni yoktur.
+    # Yetki teklifin fırsatından gelir. Süzgeç yalnız kullanıcının görebildiği fırsatları taşır.
+    satirlar = frappe.get_all(
+        "SP CRM Teklif",
+        filters={"firsat": ("in", list(firsatlar)), **(suzgec or {})},
+        fields=["name", "firsat", "durum", "para_birimi", "kur", "olusturma_tarihi", "gecerlilik_tarihi", "modified"],
+        order_by="olusturma_tarihi desc, name desc",
+        limit=OKUMA_SINIRI,
+    )
+    if not satirlar:
+        return []
+    kalemler: dict[str, list[dict]] = {}
+    for k in frappe.get_all(
+        "SP CRM Teklif Kalemi",
+        filters={"parenttype": "SP CRM Teklif", "parent": ("in", [s.name for s in satirlar])},
+        fields=["parent", "urun", "urun_adi", "miktar", "birim_fiyat", "iskonto_yuzdesi", "kdv_yuzdesi"],
+        order_by="parent asc, idx asc",
+        limit=OKUMA_SINIRI * 5,
+    ):
+        kalemler.setdefault(k.parent, []).append(
+            {
+                "urun_kodu": k.urun,
+                "urun_adi": k.urun_adi,
+                "miktar": int(k.miktar or 0),
+                "birim_fiyat": float(k.birim_fiyat or 0),
+                "iskonto_orani": float(k.iskonto_yuzdesi or 0) / 100,
+                "kdv_orani": float(k.kdv_yuzdesi or 0) / 100,
+            }
+        )
+    sonuc = []
+    for s in satirlar:
+        firsat = firsatlar[s.firsat]
+        sonuc.append(
+            {
+                "kod": s.name,
+                "firsat_kodu": firsat["kod"],
+                "firsat_adi": firsat["ad"],
+                "kurum_adi": gorunen_ad(d, "kurum", firsat["kurum_kodu"]) or "",
+                "durum": s.durum,
+                "durum_adi": TEKLIF_DURUM_ADLARI[s.durum],
+                "sonraki_durumlar": list(TEKLIF_GECISLERI[s.durum]),
+                "olusturma_tarihi": gun(s.olusturma_tarihi),
+                "gecerlilik_tarihi": gun(s.gecerlilik_tarihi),
+                **hesapla(kalemler.get(s.name, []), s.para_birimi, float(s.kur or 1)),
+                "surum": str(s.modified),
+            }
+        )
+    return sonuc
+
+
+def teklif_kodlari(d: Depo) -> list[tuple[str, dict]]:
+    """Görülebilen tekliflerin kodu ve fırsatı. Arama bu listeyi kullanır."""
+    firsatlar = {f["_ad"]: f for f in d.firsatlar}
+    if not firsatlar:
+        return []
+    # İç tablo. Süzgeç yalnız kullanıcının görebildiği fırsatları taşır.
+    satirlar = frappe.get_all(
+        "SP CRM Teklif",
+        filters={"firsat": ("in", list(firsatlar))},
+        fields=["name", "firsat"],
+        order_by="name asc",
+        limit=OKUMA_SINIRI,
+    )
+    return [(s.name, firsatlar[s.firsat]) for s in satirlar]
+
+
+def teklif_listesi(b: Baglam, firsat_kodu: str | None) -> dict:
+    d = Depo(b)
+    teklifler = _teklifler(d)
+    if firsat_kodu is not None:
+        teklifler = [t for t in teklifler if t["firsat_kodu"] == firsat_kodu]
+    return {"teklifler": teklifler}
+
+
+def _teklif(d: Depo, kod: str) -> dict:
+    bulunan = _teklifler(d, {"name": kod})
+    if not bulunan:
+        raise kayit_yok()
+    return bulunan[0]
+
+
+def teklif_bul(d: Depo, kod) -> dict | None:
+    """Görülebilen teklif. Teklif yoksa ya da fırsatı görülemiyorsa `None` döner."""
+    bulunan = _teklifler(d, {"name": kod}) if isinstance(kod, str) and kod else []
+    return bulunan[0] if bulunan else None
+
+
+def teklif_getir(b: Baglam, kod: str) -> dict:
+    return _teklif(Depo(b), kod)
+
+
+def _acik_firsat(d: Depo, govde: dict) -> dict:
+    firsat = d.bul("firsat", govde.get("firsat_kodu"))
+    if not firsat:
+        raise kayit_yok()
+    if not acik_mi(d, firsat):
+        raise firsat_kapali()
+    return firsat
+
+
+def teklif_onizle(b: Baglam, govde) -> dict:
+    govde = nesne(govde)
+    d = Depo(b)
+    _acik_firsat(d, govde)
+    sonuc = dogrula(govde.get("alanlar"))
+    return hesapla(sonuc["kalemler"], sonuc["para_birimi"], kur_bul(sonuc["para_birimi"]))
+
+
+def teklif_ekle(b: Baglam, govde) -> dict:
+    yazma_izni(b, "teklif-ekle")
+    govde = nesne(govde)
+    d = Depo(b)
+    firsat = _acik_firsat(d, govde)
+    sonuc = dogrula(govde.get("alanlar"))
+    belge = frappe.get_doc(
+        {
+            "doctype": "SP CRM Teklif",
+            "firsat": firsat["_ad"],
+            "durum": "taslak",
+            "para_birimi": sonuc["para_birimi"],
+            "kur": kur_bul(sonuc["para_birimi"]),
+            "olusturma_tarihi": d.bugun,
+            "gecerlilik_tarihi": sonuc["gecerlilik"],
+            "kalemler": [
+                {
+                    "urun": k["urun_kodu"],
+                    "urun_adi": k["urun_adi"],
+                    "miktar": k["miktar"],
+                    "birim_fiyat": k["birim_fiyat"],
+                    "iskonto_yuzdesi": k["iskonto_yuzdesi"],
+                    "kdv_yuzdesi": k["kdv_orani"] * 100,
+                }
+                for k in sonuc["kalemler"]
+            ],
+        }
+    )
+    # `SP CRM Teklif` iç tablodur. Kullanıcıların bu tabloda izni yoktur.
+    # Hedef fırsat depodan gelir. Depo yalnız kullanıcının görebildiği fırsatları taşır.
+    belge.insert(ignore_permissions=True)
+    hareket_yaz(d, "firsat", firsat, {"tur": "teklif"})
+    denetim.denetim_yaz(
+        b,
+        "kayit-ekleme",
+        f"{belge.name} numaralı teklifi hazırladı.",
+        {"kod": belge.name, "ad": f"{belge.name} numaralı teklif"},
+    )
+    return _teklif(Depo(b), belge.name)
+
+
+def teklif_guncelle(b: Baglam, kod: str, govde) -> dict:
+    # Teklifin durumunu muhasebe de değiştirir. Bu iş hiçbir role yasak değildir.
+    yazma_izni(b, "teklif-durumu")
+    govde = nesne(govde)
+    d = Depo(b)
+    # Teklifin fırsatı görülemiyorsa bu satır 404 verir.
+    onceki = _teklif(d, kod)
+    durum = govde.get("durum")
+    if not isinstance(durum, str) or durum not in TEKLIF_DURUM_ADLARI:
+        raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
+    belge = frappe.get_doc("SP CRM Teklif", kod, for_update=True)
+    if govde.get("surum") != str(belge.modified):
+        raise surum_eski()
+    if durum != belge.durum:
+        if durum not in TEKLIF_GECISLERI[belge.durum]:
+            raise ApiHatasi(409, "gecis-yok", "Teklif bu duruma geçemez.")
+        belge.durum = durum
+        # İç tablo. Teklifin fırsatı yukarıda `_teklif` içinde yetki denetiminden geçti.
+        belge.save(ignore_permissions=True)
+        denetim.denetim_yaz(
+            b,
+            "kayit-degisikligi",
+            f"{kod} numaralı teklifin durumunu “{TEKLIF_DURUM_ADLARI[durum]}” yaptı.",
+            {"kod": kod, "ad": f"{kod} numaralı teklif"},
+        )
+        if durum in ("kabul", "red"):
+            # Teklifin sonucu fırsatın sorumlusuna bildirilir.
+            firsat = d.bul("firsat", onceki["firsat_kodu"])
+            sonuc = "kabul edildi" if durum == "kabul" else "reddedildi"
+            bildirim.bildirim_ekle(
+                b, firsat["_sahip"] if firsat else None, "teklif", f"{kod} numaralı teklif {sonuc}.", "teklif", kod
+            )
+    return _teklif(Depo(b), kod)

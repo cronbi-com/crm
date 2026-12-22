@@ -1,0 +1,88 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "kayit_turu",
+  "belge_turu",
+  "belge_adi",
+  "tarih",
+  "dakika",
+  "kullanici"
+ ],
+ "fields": [
+  {
+   "fieldname": "kayit_turu",
+   "fieldtype": "Select",
+   "label": "Kayıt türü",
+   "options": "aday\nfirsat\nkisi\nkurum",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "belge_turu",
+   "fieldtype": "Link",
+   "label": "Belge türü",
+   "options": "DocType",
+   "reqd": 1
+  },
+  {
+   "fieldname": "belge_adi",
+   "fieldtype": "Dynamic Link",
+   "label": "Belge",
+   "options": "belge_turu",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "tarih",
+   "fieldtype": "Date",
+   "label": "Gün",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "dakika",
+   "fieldtype": "Int",
+   "label": "Dakika",
+   "reqd": 1,
+   "non_negative": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "label": "Süreyi giren kullanıcı",
+   "options": "User",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Zaman Kaydi",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "track_changes": 1
+}

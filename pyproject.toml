@@ -1,0 +1,18 @@
+[project]
+name = "sales_partner_core"
+authors = [{ name = "karacaismail" }]
+description = "Sales Partner çekirdek uygulaması: asistan çalışmaları, taslaklar ve kararlar."
+requires-python = ">=3.10"
+readme = "README.md"
+dynamic = ["version"]
+dependencies = [
+    # Mailgun HTTP isteği için. Frappe bu paketi zaten kurar.
+    "requests",
+]
+
+[build-system]
+requires = ["flit_core >=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=15.0.0,<16.0.0"

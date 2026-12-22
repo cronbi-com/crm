@@ -1,0 +1,22 @@
+ozet:
+  get:
+    operationId: ozetGetir
+    tags: [ozet]
+    summary: Ana sayfa özetini getirir.
+    description: Rolüne göre özet döner. Ortak kendi ayını, yönetim ekibi şirketin ayını görür.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Ozet'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

@@ -1,0 +1,388 @@
+Karar:
+  type: object
+  description: Murat Bey'in onayını bekleyen iş.
+  required:
+    [
+      no,
+      tur,
+      baslik,
+      aciklama,
+      neden,
+      durum,
+      olusturma_tarihi,
+      son_tarih,
+      gecikti,
+      etki_tutari,
+      etki,
+      secenekler,
+      adres,
+    ]
+  properties:
+    no:
+      type: string
+      description: Kararın numarası.
+    tur:
+      type: string
+      description: Kararın konusu.
+      enum: [ay_kapanisi, kural_seti, odeme_talebi, politika]
+    baslik:
+      type: string
+      description: Kararın kısa başlığı.
+    aciklama:
+      type: string
+      description: Kararın ne olduğunu anlatan yalın Türkçe metin.
+    neden:
+      type: string
+      description: Kararın neden beklendiğini anlatan yalın Türkçe metin.
+    durum:
+      type: string
+      description: Kararın durumu.
+      enum: [bekliyor, onaylandi, reddedildi]
+    olusturma_tarihi:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    son_tarih:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: Kararın en geç verileceği gün.
+    gecikti:
+      type: boolean
+      description: >-
+        Karar bekliyorsa ve son gün geçtiyse doğrudur. Sunucu bugünün tarihine göre belirler.
+    etki_tutari:
+      type: [number, 'null']
+      description: Kararın para etkisi. Eksi değer daha az ödeme demektir. Bilinmiyorsa boştur.
+    etki:
+      description: Kararın para etkisini anlatan cümle. Etki bilinmiyorsa boştur.
+      oneOf:
+        - $ref: './yonetim.yaml#/KararEtkisi'
+        - type: 'null'
+    secenekler:
+      type: array
+      description: >-
+        Bu kişinin bu karar için seçebileceği cevaplar. Boş liste, kararın başka bir ekranda
+        verileceğini ya da kişinin karar verme izni olmadığını söyler.
+      items:
+        $ref: './yonetim.yaml#/KararSecenegi'
+    adres:
+      type: string
+      description: Kararın inceleneceği ekranın adresi.
+    eylemler:
+      $ref: '../openapi.yaml#/components/schemas/KayitEylemleri'
+KararEtkisi:
+  type: object
+  description: Kararın para etkisi. Tutar her zaman artı yazılır. Yönü cümle söyler.
+  required: [tutar, cumle]
+  properties:
+    tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    cumle:
+      type: string
+      description: Tutarın yeri `{{tutar}}` ile gösterilen tam cümle.
+      examples: ['Ortaklara {{tutar}} ödenecek.']
+KararSecenegi:
+  type: string
+  description: Kararın cevabı. `onayla` kararı onaylar, `reddet` reddeder.
+  enum: [onayla, reddet]
+KararListesi:
+  type: object
+  description: Kararlar. Bekleyenler öncedir.
+  required: [kararlar, bekleyen_sayisi]
+  properties:
+    kararlar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Karar'
+    bekleyen_sayisi:
+      type: integer
+      minimum: 0
+      description: Onay bekleyen karar sayısı.
+KararCevabi:
+  type: object
+  description: Bir karara verilen cevap.
+  required: [no, secim]
+  properties:
+    no:
+      type: string
+      description: Kararın numarası.
+    secim:
+      $ref: './yonetim.yaml#/KararSecenegi'
+    taslak:
+      $ref: './taslaklar.yaml#/TaslakBagi'
+AyKapanisiDurumu:
+  type: string
+  description: Ay kapanışının durumu. Sırası açık, ön kapanış, onaylı ve ödeme talebi açıldı.
+  enum: [acik, on_kapanis, onayli, odeme_talebi_acildi]
+AyKapanisiIslemi:
+  type: string
+  description: >-
+    Kapanışı bir sonraki duruma taşıyan iş. `on_kapanis` ön kapanışı başlatır. `kapat` ayı
+    onaylı duruma alır. `odeme_talebi_ac` ödeme taleplerini açar.
+  enum: [on_kapanis, kapat, odeme_talebi_ac]
+AyKapanisiFarki:
+  type: object
+  description: Ön kapanışta sunucunun yeniden hesapladığı bir ortağın farkı.
+  required: [ortak_kodu, ortak_adi, onceki_tutar, yeni_tutar, fark, aciklama]
+  properties:
+    ortak_kodu:
+      type: string
+      description: Ortağın kodu.
+    ortak_adi:
+      type: string
+      description: Ortağın adı.
+    onceki_tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    yeni_tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    fark:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    aciklama:
+      type: string
+      description: Farkın nedenini anlatan yalın Türkçe metin.
+AyKapanisiAdimi:
+  type: object
+  description: Kapanışın geçtiği bir durum.
+  required: [durum, tarih, kisi]
+  properties:
+    durum:
+      $ref: '../openapi.yaml#/components/schemas/AyKapanisiDurumu'
+    tarih:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    kisi:
+      type: [string, 'null']
+      description: Bu adımı yapan kişinin adı. Sistem yaptıysa boştur.
+AyKapanisi:
+  type: object
+  description: Bir ayın kapanış bilgisi.
+  required:
+    [
+      ay,
+      durum,
+      ortak_sayisi,
+      toplam_hakedis,
+      duzeltme_toplami,
+      kapatilabilir,
+      engeller,
+      baslatan,
+      baslatma_tarihi,
+      farklar,
+      gecmis,
+      sonraki_islem,
+      islem_yapabilir,
+    ]
+  properties:
+    ay:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    durum:
+      $ref: '../openapi.yaml#/components/schemas/AyKapanisiDurumu'
+    ortak_sayisi:
+      type: integer
+      minimum: 0
+      description: Bu ay hakediş alan ortak sayısı.
+    toplam_hakedis:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    duzeltme_toplami:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    kapatilabilir:
+      type: boolean
+      description: Ay şimdi kapatılabiliyorsa doğrudur.
+    engeller:
+      type: array
+      description: Ayı kapatmayı engelleyen durumlar. Her biri yalın bir cümledir.
+      items:
+        type: string
+    baslatan:
+      type: [string, 'null']
+      description: Kapanışı başlatan kişinin adı.
+    baslatma_tarihi:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: Kapanışın başladığı gün.
+    farklar:
+      type: array
+      description: >-
+        Ön kapanışta yeniden hesaplanan ortak tutarlarının farkları. Ay açıkken boştur.
+      items:
+        $ref: './yonetim.yaml#/AyKapanisiFarki'
+    gecmis:
+      type: array
+      description: Kapanışın geçtiği durumlar, eskiden yeniye.
+      items:
+        $ref: './yonetim.yaml#/AyKapanisiAdimi'
+    sonraki_islem:
+      description: Kapanışın sıradaki işi. Kapanış bittiyse ya da ay kapatılamıyorsa boştur.
+      oneOf:
+        - $ref: './yonetim.yaml#/AyKapanisiIslemi'
+        - type: 'null'
+    islem_yapabilir:
+      type: boolean
+      description: Oturumdaki kişi sıradaki işi yapabiliyorsa doğrudur. Yetkiyi sunucu belirler.
+AyKapanisiIstegi:
+  type: object
+  description: Kapanışı bir sonraki duruma taşıma isteği.
+  required: [islem]
+  properties:
+    islem:
+      $ref: './yonetim.yaml#/AyKapanisiIslemi'
+YonetimOdemeTalebi:
+  type: object
+  description: Yönetim ekibinin gördüğü ödeme talebi. Vergi ayrıntısını da taşır.
+  required:
+    [
+      no,
+      ortak_kodu,
+      ortak_adi,
+      ay,
+      tutar,
+      kdv_haric_tutar,
+      kdv_orani,
+      kdv_tutari,
+      stopaj_orani,
+      stopaj_tutari,
+      odenecek_tutar,
+      odeme_bicimi,
+      belge_turu,
+      durum,
+      odeme_tarihi,
+      belge_durumu,
+      vergi_cumlesi,
+      secenekler,
+    ]
+  properties:
+    no:
+      type: string
+      description: Talebin numarası.
+      examples: [OT-2026-10-0001]
+    ortak_kodu:
+      type: string
+      description: Ödeme alacak ortağın kodu.
+    ortak_adi:
+      type: string
+      description: Ödeme alacak ortağın adı.
+    ay:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    kdv_haric_tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    kdv_orani:
+      type: [number, 'null']
+      description: KDV oranı. Belgede KDV yoksa 0 olur. Oran belirlenmediyse boştur.
+    kdv_tutari:
+      type: [number, 'null']
+      description: KDV tutarı. KDV yoksa 0 olur. Oran belirlenmediyse boştur.
+    stopaj_orani:
+      type: [number, 'null']
+      description: Stopaj oranı. Stopaj yoksa 0 olur. Muhasebe belirlemediyse boştur.
+    stopaj_tutari:
+      type: [number, 'null']
+      description: Stopaj tutarı. Stopaj yoksa 0 olur. Oran belirlenmediyse boştur.
+    odenecek_tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    odeme_bicimi:
+      $ref: '../openapi.yaml#/components/schemas/OdemeBicimi'
+    belge_turu:
+      $ref: '../openapi.yaml#/components/schemas/BelgeTuru'
+    durum:
+      type: string
+      description: >-
+        Talebin durumu. `bekletildi` talebin onayının bir süre ertelendiğini söyler. Bekletilen
+        talep toplu onaya girmez. Sahip onu sonra tek başına onaylayabilir.
+      enum: [bekliyor, bekletildi, onaylandi, odendi]
+    odeme_tarihi:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    belge_durumu:
+      type: string
+      description: Ortağın belgesinin durumu.
+      enum: [bekleniyor, geldi, gerekmiyor]
+    vergi_cumlesi:
+      type: string
+      description: >-
+        Vergi dökümünü anlatan yalın Türkçe metin. KDV hariç tutarı, KDV'yi, stopajı ve ödenecek
+        tutarı sunucu yazar. Ekran bu metni olduğu gibi gösterir.
+      examples:
+        [
+          'KDV hariç tutar 10.000,00 ₺. Yüzde 20 KDV olarak 2.000,00 ₺ eklenir. Stopaj yok. Ortağa 12.000,00 ₺ ödenir.',
+        ]
+    secenekler:
+      type: array
+      description: >-
+        Oturumdaki kişinin bu talepte yapabileceği işler. Boş liste, kişinin bu talepte iş
+        yapamayacağını söyler.
+      items:
+        $ref: './yonetim.yaml#/TalepIslemi'
+TalepIslemi:
+  type: string
+  description: >-
+    Tek talepte yapılan iş. `onayla` talebi onaylar. `beklet` talebin onayını erteler.
+  enum: [onayla, beklet]
+TalepIslemiIstegi:
+  type: object
+  description: Tek talepte iş yapma isteği.
+  required: [islem]
+  properties:
+    islem:
+      $ref: './yonetim.yaml#/TalepIslemi'
+YonetimOdemeTalebiListesi:
+  type: object
+  description: Bir ayın ödeme talepleri ve özeti.
+  required:
+    [
+      ay,
+      ay_kapanisi_durumu,
+      talepler_acik,
+      odeme_talepleri,
+      talep_sayisi,
+      bekleyen_sayisi,
+      bekleyen_toplam,
+      toplu_onay_yapabilir,
+    ]
+  properties:
+    ay:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    ay_kapanisi_durumu:
+      $ref: '../openapi.yaml#/components/schemas/AyKapanisiDurumu'
+    talepler_acik:
+      type: boolean
+      description: Bu ayın ödeme talepleri açıldıysa doğrudur.
+    odeme_talepleri:
+      type: array
+      description: Süzgece uyan talepler.
+      items:
+        $ref: './yonetim.yaml#/YonetimOdemeTalebi'
+    talep_sayisi:
+      type: integer
+      minimum: 0
+      description: Süzgece uyan talep sayısı.
+    bekleyen_sayisi:
+      type: integer
+      minimum: 0
+      description: Süzgece uyan taleplerden onay bekleyenlerin sayısı.
+    bekleyen_toplam:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    toplu_onay_yapabilir:
+      type: boolean
+      description: Oturumdaki kişi talepleri toplu onaylayabiliyorsa doğrudur.
+TopluOnayIstegi:
+  type: object
+  description: Ödeme taleplerini toplu onaylama isteği.
+  required: [nolar]
+  properties:
+    nolar:
+      type: array
+      minItems: 1
+      description: Onaylanacak taleplerin numaraları.
+      items:
+        type: string
+TopluOnaySonucu:
+  type: object
+  description: Toplu onayın sonucu.
+  required: [onaylanan_sayisi, onaylanan_toplam]
+  properties:
+    onaylanan_sayisi:
+      type: integer
+      minimum: 0
+      description: Onaylanan talep sayısı.
+    onaylanan_toplam:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'

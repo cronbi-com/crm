@@ -1,0 +1,734 @@
+"""CRM formlarının şemaları ve şemayla doğrulama.
+
+Ön yüz formu bu şemadan çizer. Sunucu gelen değerleri aynı şemayla doğrular.
+Başlıklar ve yardım metinleri sunucu verisidir.
+Şirketin aday kaydına eklediği alanlar `SP CRM Ozel Alan` tablosundaki tanımlardan okunur.
+Yeni alan için ön yüz kodu değişmez.
+"""
+
+import math
+import re
+
+from sales_partner_core.crm import eposta_sablonu
+from sales_partner_core.crm.sabitler import (
+    DAVET_ROLLERI,
+    KAYIP_NEDENLERI,
+    KAYNAK_ADLARI,
+    ROL_ADLARI,
+    TALEP_KATEGORI_ADLARI,
+    HAZIR_YANIT_EN_UZUN,
+    TALEP_ACIKLAMASI_EN_UZUN,
+    TALEP_METNI_EN_UZUN,
+    TALEP_ONCELIK_ADLARI,
+)
+
+TARIH = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+EPOSTA = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+# Şirket alanları formda hazır alanlardan sonra gelir.
+OZEL_ALAN_ILK_SIRA = 20
+OZEL_ALAN_TUR_ADLARI = {
+    "metin": "Metin",
+    "sayi": "Sayı",
+    "secim": "Seçim",
+    "tarih": "Tarih",
+    "evet-hayir": "Evet ya da hayır",
+}
+
+
+def secim(baslik: str, secenekler: list[dict], sira: float) -> dict:
+    return {
+        "type": "string",
+        "title": baslik,
+        "enum": [s["kod"] for s in secenekler],
+        "x-etiketler": {s["kod"]: s["ad"] for s in secenekler},
+        "x-sira": sira,
+    }
+
+
+def _tutar() -> dict:
+    return {"type": "number", "title": "Tutar (₺)", "minimum": 0}
+
+
+def _kapanis() -> dict:
+    return {
+        "type": "string",
+        "format": "date",
+        "title": "Beklenen kapanış günü",
+        "x-yardim": "Satışın kapanmasını beklediğiniz günü seçin.",
+    }
+
+
+def _ihtiyac() -> dict:
+    return {
+        "type": "string",
+        "title": "Müşterinin ihtiyacı",
+        "maxLength": 300,
+        "x-yardim": "Müşterinin ne istediğini bir cümleyle yazın.",
+    }
+
+
+def ozel_alan_semasi(tanimlar: list[dict]) -> tuple[list[str], dict]:
+    """Şirketin özel alanlarını form şemasına çevirir. `(zorunlu alanlar, alanlar)` döner.
+
+    Alanlar temel alanlardan sonra çizilir. Kapalı alan buraya verilmez.
+    Böylece kapalı alan formda görünmez ve doğrulanmaz.
+    """
+    alanlar: dict = {}
+    for sira, tanim in enumerate(tanimlar):
+        ortak = {"title": tanim["etiket"], "x-sira": OZEL_ALAN_ILK_SIRA + sira}
+        tur = tanim["tur"]
+        if tur == "metin":
+            alanlar[tanim["anahtar"]] = {"type": "string", "maxLength": 200, **ortak}
+        elif tur == "sayi":
+            alanlar[tanim["anahtar"]] = {"type": "number", "minimum": 0, **ortak}
+        elif tur == "secim":
+            alanlar[tanim["anahtar"]] = secim(tanim["etiket"], tanim["secenekler"], OZEL_ALAN_ILK_SIRA + sira)
+        elif tur == "tarih":
+            alanlar[tanim["anahtar"]] = {"type": "string", "format": "date", **ortak}
+        elif tur == "evet-hayir":
+            alanlar[tanim["anahtar"]] = {"type": "boolean", **ortak}
+    return [t["anahtar"] for t in tanimlar if t["zorunlu"]], alanlar
+
+
+def _ozel_alan_formu(tur_ile: bool) -> dict:
+    """Özel alan formunun ortak alanları. Düzenleme formunda tür yoktur. Tür sonradan değişmez."""
+    return {
+        "type": "object",
+        "required": ["etiket", "tur"] if tur_ile else ["etiket"],
+        "properties": {
+            "etiket": {
+                "type": "string",
+                "title": "Alanın adı",
+                "minLength": 1,
+                "maxLength": 60,
+                "x-yardim": "Bu ad aday formunda yazar. Örneğin: Çalışan sayısı.",
+                "x-sira": 1,
+            },
+            **({"tur": secim("Alanın türü", _kodlu(OZEL_ALAN_TUR_ADLARI), 2)} if tur_ile else {}),
+            "secenekler": {
+                "type": "string",
+                "format": "cok-satir",
+                "title": "Seçenekler",
+                "maxLength": 1200,
+                "x-yardim": "Yalnız seçim alanında doldurun. Her seçeneği ayrı satıra yazın.",
+                "x-sira": 3,
+            },
+            "zorunlu": {
+                "type": "boolean",
+                "title": "Alanı doldurmak zorunlu olsun",
+                "default": False,
+                "x-sira": 4,
+            },
+        },
+    }
+
+
+def temsilci_alani(temsilciler: list[dict], sira: float, yardim: str) -> dict:
+    """Satış temsilcisi alanı. Yalnız yönetim ekibinin formunda vardır.
+
+    Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş bu alana göre yazılır.
+    Ortak kendi adına kaydeder. Bu yüzden ortağın formunda alan yoktur.
+    """
+    if not temsilciler:
+        return {}
+    return {"sahip_kodu": {**secim("Satış temsilcisi", temsilciler, sira), "x-arama": True, "x-yardim": yardim}}
+
+
+def form_semasi(form: str, secenekler: dict, ozel_alanlar: list | None = None) -> dict | None:
+    """Formun şemasını kurar. Tanınmayan form için `None` döner.
+
+    `secenekler` kullanıcının görebildiği kurumları, kişileri ve ürünleri taşır.
+    `secenekler["temsilciler"]` kaydın satış temsilcisi olabilecek kişilerdir. Yalnız yönetim ekibinde doludur.
+    """
+    temsilciler = secenekler.get("temsilciler") or []
+    if form == "kullanici-davet":
+        return {
+            "type": "object",
+            "required": ["ad", "eposta", "rol"],
+            "properties": {
+                "ad": {"type": "string", "title": "Adı ve soyadı", "minLength": 1, "maxLength": 80, "x-sira": 1},
+                "eposta": {
+                    "type": "string",
+                    "format": "email",
+                    "title": "E-posta adresi",
+                    "maxLength": 120,
+                    "x-yardim": "Davet bu adrese gider.",
+                    "x-sira": 2,
+                },
+                "rol": {
+                    **secim("Rolü", [{"kod": rol, "ad": ROL_ADLARI[rol]} for rol in DAVET_ROLLERI], 3),
+                    "x-yardim": "Rol, kullanıcının ne yapabileceğini belirler. Rolü sonra değiştirebilirsiniz.",
+                },
+            },
+        }
+    if form == "ozel-alan":
+        return _ozel_alan_formu(True)
+    if form == "ozel-alan-duzenle":
+        return _ozel_alan_formu(False)
+    if form == "odeme-bildirimi":
+        return {
+            "type": "object",
+            "required": ["odeme_tarihi", "tutar", "dekont_no"],
+            "properties": {
+                "odeme_tarihi": {
+                    "type": "string",
+                    "format": "date",
+                    "title": "Ödeme günü",
+                    "x-yardim": "Havaleyi ya da EFT işlemini yaptığınız günü seçin.",
+                    "x-sira": 1,
+                },
+                "tutar": {"type": "number", "title": "Ödediğiniz tutar (₺)", "minimum": 1, "x-sira": 2},
+                "dekont_no": {
+                    "type": "string",
+                    "title": "Dekont numarası",
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "x-yardim": "Numara bankanın verdiği dekontta yazar.",
+                    "x-sira": 3,
+                },
+                "aciklama": {
+                    "type": "string",
+                    "format": "cok-satir",
+                    "title": "Notunuz",
+                    "maxLength": 300,
+                    "x-sira": 4,
+                },
+            },
+        }
+    if form == "aday":
+        ozel_zorunlu, ozel_alanlari = ozel_alan_semasi(ozel_alanlar or [])
+        return {
+            "type": "object",
+            "required": ["ad", "kurum_adi", "kaynak", *(["sahip_kodu"] if temsilciler else []), *ozel_zorunlu],
+            "properties": {
+                "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
+                "kurum_adi": {"type": "string", "title": "Kurum", "minLength": 1, "maxLength": 100, "x-sira": 2},
+                "telefon": {
+                    "type": "string",
+                    "title": "Telefon",
+                    "maxLength": 20,
+                    "pattern": "^[+0-9 ()-]{7,20}$",
+                    "x-yardim": "Örneğin +90 555 000 00 00 yazın.",
+                    "x-sira": 3,
+                },
+                "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
+                "kaynak": secim(
+                    "Aday nereden geldi?", [{"kod": k, "ad": ad} for k, ad in KAYNAK_ADLARI.items()], 5
+                ),
+                **temsilci_alani(
+                    temsilciler,
+                    6,
+                    "Adayı getiren kişiyi seçin. Müşteri satın alırsa hakediş bu kişiye yazılır.",
+                ),
+                "ihtiyac": {**_ihtiyac(), "title": "Adayın ihtiyacı", "x-sira": 7},
+                **ozel_alanlari,
+            },
+        }
+    if form == "firsat":
+        return {
+            "type": "object",
+            "required": ["ad", "kurum_kodu", "tutar"],
+            "properties": {
+                "ad": {"type": "string", "title": "Fırsatın adı", "minLength": 1, "maxLength": 120, "x-sira": 1},
+                "kurum_kodu": secim("Kurum", secenekler.get("kurumlar", []), 2),
+                "kisi_kodu": secim("Görüşülen kişi", secenekler.get("kisiler", []), 3),
+                "tutar": {**_tutar(), "x-sira": 4},
+                "beklenen_kapanis": {**_kapanis(), "x-sira": 5},
+                "ihtiyac": {**_ihtiyac(), "x-sira": 6},
+                **temsilci_alani(
+                    temsilciler,
+                    7,
+                    "Satış kapanırsa hakediş bu kişiye yazılır. Seçmezseniz kurumun satış temsilcisi yazılır.",
+                ),
+            },
+        }
+    if form == "firsat-duzenle":
+        return {
+            "type": "object",
+            "required": ["tutar"],
+            "properties": {
+                "tutar": {**_tutar(), "x-sira": 1},
+                "beklenen_kapanis": {**_kapanis(), "x-sira": 2},
+                "ihtiyac": {**_ihtiyac(), "x-sira": 3},
+            },
+        }
+    if form == "gorev":
+        return {
+            "type": "object",
+            "required": ["baslik", "bitis_tarihi"],
+            "properties": {
+                "baslik": {
+                    "type": "string",
+                    "title": "Görev",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "x-yardim": "Görevi bir cümleyle yazın. Örneğin teklifi gönderin.",
+                    "x-sira": 1,
+                },
+                "bitis_tarihi": {"type": "string", "format": "date", "title": "Görevin günü", "x-sira": 2},
+                "hatirlatma": {
+                    "type": "boolean",
+                    "title": "Görev gününde hatırlatılsın",
+                    "default": True,
+                    "x-sira": 3,
+                },
+            },
+        }
+    if form == "gorusme":
+        return {
+            "type": "object",
+            "required": ["tur", "ozet"],
+            "properties": {
+                "tur": {
+                    **secim(
+                        "Nasıl görüştünüz?",
+                        [
+                            {"kod": "arama", "ad": "Telefon"},
+                            {"kod": "toplanti", "ad": "Toplantı"},
+                            {"kod": "eposta", "ad": "E-posta"},
+                            {"kod": "ziyaret", "ad": "Ziyaret"},
+                        ],
+                        1,
+                    ),
+                    "default": "arama",
+                },
+                "ozet": {
+                    "type": "string",
+                    "title": "Görüşmede ne oldu?",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "x-yardim": "Sonucu bir iki cümleyle yazın.",
+                    "x-sira": 2,
+                },
+            },
+        }
+    if form == "donusum":
+        return {
+            "type": "object",
+            "required": ["firsat_adi", "tutar"],
+            "properties": {
+                "firsat_adi": {
+                    "type": "string",
+                    "title": "Fırsatın adı",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "x-sira": 1,
+                },
+                "tutar": {**_tutar(), "x-sira": 2},
+                "beklenen_kapanis": {**_kapanis(), "x-sira": 3},
+            },
+        }
+    if form == "kayip":
+        return {
+            "type": "object",
+            "required": ["kayip_nedeni"],
+            "properties": {"kayip_nedeni": secim("Fırsat neden kaybedildi?", KAYIP_NEDENLERI, 1)},
+        }
+    if form == "ice-aktar":
+        return {
+            "type": "object",
+            "required": ["kaynak", *(["sahip_kodu"] if temsilciler else [])],
+            "properties": {
+                "kaynak": secim(
+                    "Bu adaylar nereden geldi?", [{"kod": k, "ad": ad} for k, ad in KAYNAK_ADLARI.items()], 1
+                ),
+                **temsilci_alani(
+                    temsilciler,
+                    2,
+                    "Bu adayları getiren kişiyi seçin. Müşteri satın alırsa hakediş bu kişiye yazılır.",
+                ),
+            },
+        }
+    if form == "eposta":
+        return _eposta_semasi()
+    if form == "eposta-imza":
+        return {
+            "type": "object",
+            "required": [],
+            "properties": {
+                "unvan": {
+                    "type": "string",
+                    "title": "Unvanınız",
+                    "maxLength": 80,
+                    "x-yardim": "Örneğin: Satış danışmanı",
+                    "x-sira": 1,
+                },
+                "telefon": {
+                    "type": "string",
+                    "title": "Telefonunuz",
+                    "maxLength": 40,
+                    "x-yardim": "Örneğin: 0 (532) 000 00 00",
+                    "x-sira": 2,
+                },
+            },
+        }
+    if form == "eposta-teklif":
+        return {"type": "object", "required": [], "properties": _eposta_metin_alanlari(1)}
+    if form == "eposta-ayarlari":
+        return _eposta_ayar_semasi()
+    if form == "kurum-ust":
+        return {
+            "type": "object",
+            "required": [],
+            "properties": {
+                "ust_kurum_kodu": {
+                    **secim("Bu kurum hangi kuruma bağlı?", secenekler.get("kurumlar", []), 1),
+                    "x-yardim": "Boş bırakırsanız kurum hiçbir kuruma bağlı olmaz.",
+                },
+            },
+        }
+    if form == "destek-talep":
+        return _destek_talep_semasi(secenekler)
+    if form == "destek-yanit":
+        return {
+            "type": "object",
+            "required": ["tur", "metin"],
+            "properties": {
+                "tur": {
+                    **secim(
+                        "Ne yazıyorsunuz?",
+                        [{"kod": "yanit", "ad": "Müşteriye yanıt"}, {"kod": "ic-not", "ad": "İç not"}],
+                        1,
+                    ),
+                    "default": "yanit",
+                    "x-yardim": "Yanıt müşteriye e-postayla gider. İç notu yalnız ekip görür.",
+                },
+                "metin": {
+                    "type": "string",
+                    "format": "cok-satir",
+                    "title": "Metin",
+                    "minLength": 1,
+                    "maxLength": TALEP_METNI_EN_UZUN,
+                    "x-sira": 2,
+                },
+            },
+        }
+    if form == "hazir-yanit":
+        return {
+            "type": "object",
+            "required": ["baslik", "icerik"],
+            "properties": {
+                "baslik": {"type": "string", "title": "Başlık", "minLength": 1, "maxLength": 80, "x-sira": 1},
+                "icerik": {
+                    "type": "string",
+                    "format": "cok-satir",
+                    "title": "Yanıtın metni",
+                    "minLength": 1,
+                    "maxLength": HAZIR_YANIT_EN_UZUN,
+                    "x-yardim": "Şu yer tutucuları yazabilirsiniz: {musteri_adi}, {talep_kodu}, {sorumlu_adi}. "
+                    "Sunucu bunları talebe göre doldurur.",
+                    "x-sira": 2,
+                },
+                "kategori": {
+                    **secim("Hangi konuda kullanılır?", _kodlu(TALEP_KATEGORI_ADLARI), 3),
+                    "x-yardim": "Boş bırakırsanız her konuda kullanılır.",
+                },
+            },
+        }
+    if form == "teklif":
+        return {
+            "type": "object",
+            "required": ["para_birimi", "kalemler"],
+            "properties": {
+                "para_birimi": {
+                    **secim(
+                        "Para birimi",
+                        [
+                            {"kod": "TRY", "ad": "Türk lirası"},
+                            {"kod": "USD", "ad": "ABD doları"},
+                            {"kod": "EUR", "ad": "Avro"},
+                        ],
+                        1,
+                    ),
+                    "default": "TRY",
+                },
+                "gecerlilik_tarihi": {
+                    "type": "string",
+                    "format": "date",
+                    "title": "Teklif hangi güne kadar geçerli?",
+                    "x-sira": 2,
+                },
+                "kalemler": {
+                    "type": "array",
+                    "title": "Kalemler",
+                    "minItems": 1,
+                    "x-sira": 3,
+                    "items": {
+                        "type": "object",
+                        "required": ["urun_kodu", "miktar"],
+                        "properties": {
+                            "urun_kodu": secim("Ürün", secenekler.get("urunler", []), 1),
+                            "miktar": {"type": "integer", "title": "Miktar", "minimum": 1, "default": 1, "x-sira": 2},
+                            "iskonto_yuzdesi": {
+                                "type": "number",
+                                "title": "İskonto yüzdesi",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "default": 0,
+                                "x-sira": 3,
+                            },
+                        },
+                    },
+                },
+            },
+        }
+    return None
+
+
+def _kodlu(adlar: dict[str, str]) -> list[dict]:
+    return [{"kod": kod, "ad": ad} for kod, ad in adlar.items()]
+
+
+def _destek_talep_semasi(secenekler: dict) -> dict:
+    """Destek talebi formu. Bağ listelerinde yalnız kullanıcının gördüğü kayıtlar olur."""
+    return {
+        "type": "object",
+        "required": ["konu", "aciklama", "kategori"],
+        "properties": {
+            "konu": {"type": "string", "title": "Talebin konusu", "minLength": 1, "maxLength": 140, "x-sira": 1},
+            "aciklama": {
+                "type": "string",
+                "format": "cok-satir",
+                "title": "Müşteri ne istiyor?",
+                "minLength": 1,
+                "maxLength": TALEP_ACIKLAMASI_EN_UZUN,
+                "x-yardim": "Müşterinin sorusunu ya da sorununu yazın.",
+                "x-sira": 2,
+            },
+            "kategori": secim("Talep hangi konuda?", _kodlu(TALEP_KATEGORI_ADLARI), 3),
+            "oncelik": {**secim("Öncelik", _kodlu(TALEP_ONCELIK_ADLARI), 4), "default": "orta"},
+            "tur": secim("Talebin türü", secenekler.get("talep_turleri", []), 5),
+            "musteri_eposta": {
+                "type": "string",
+                "format": "email",
+                "title": "Müşterinin e-posta adresi",
+                "maxLength": 120,
+                "x-yardim": "E-postası olan bir kişi ya da aday seçerseniz boş bırakabilirsiniz.",
+                "x-sira": 6,
+            },
+            "kisi_kodu": secim("Bağlı kişi", secenekler.get("kisiler", []), 7),
+            "kurum_kodu": secim("Bağlı kurum", secenekler.get("kurumlar", []), 8),
+            "firsat_kodu": secim("Bağlı fırsat", secenekler.get("firsatlar", []), 9),
+            "aday_kodu": secim("Bağlı aday", secenekler.get("adaylar", []), 10),
+        },
+    }
+
+
+def _eposta_metin_alanlari(ilk_sira: int) -> dict:
+    """E-postanın değiştirilebilen metinleri. Boş alan hazır metinle dolar."""
+    yardim = "Boş bırakırsanız hazır metin yazılır."
+    return {
+        "konu": {"type": "string", "title": "Konu satırı", "maxLength": 120, "x-yardim": yardim, "x-sira": ilk_sira},
+        "giris": {
+            "type": "string",
+            "format": "cok-satir",
+            "title": "Giriş metni",
+            "maxLength": 1200,
+            "x-yardim": yardim,
+            "x-sira": ilk_sira + 1,
+        },
+        "kapanis": {
+            "type": "string",
+            "format": "cok-satir",
+            "title": "Kapanış metni",
+            "maxLength": 1200,
+            "x-yardim": yardim,
+            "x-sira": ilk_sira + 2,
+        },
+    }
+
+
+def _coklu_secim(baslik: str, secenekler: list[dict], sira: float, ek: dict | None = None) -> dict:
+    return {
+        "type": "array",
+        "title": baslik,
+        "items": {
+            "type": "string",
+            "enum": [s["kod"] for s in secenekler],
+            "x-etiketler": {s["kod"]: s["ad"] for s in secenekler},
+        },
+        "x-sira": sira,
+        **(ek or {}),
+    }
+
+
+def _eposta_semasi() -> dict:
+    veri = eposta_sablonu.veri()
+    en_cok = veri["en_cok_kart"]
+    return {
+        "type": "object",
+        "required": ["kitle"],
+        "properties": {
+            "kitle": {
+                **secim("Kime yazıyorsunuz?", [{"kod": k["kod"], "ad": k["ad"]} for k in veri["kitleler"]], 1),
+                "default": veri["kitleler"][0]["kod"],
+            },
+            "talep": {"type": "boolean", "title": "Alıcı önce bilgi istedi mi?", "default": False, "x-sira": 2},
+            **_eposta_metin_alanlari(3),
+            "kartlar": _coklu_secim(
+                "Değer kartları",
+                [{"kod": k["kod"], "ad": k["baslik"]} for k in veri["kartlar"]],
+                6,
+                {
+                    "maxItems": en_cok,
+                    "x-yardim": f"En çok {en_cok} kart seçin. Boş bırakırsanız kitlenin kartları eklenir.",
+                },
+            ),
+            "urunler": _coklu_secim(
+                "Ürün tanıtımı",
+                [{"kod": u["kod"], "ad": u["ad"]} for u in veri["urunler"]],
+                7,
+                {"x-yardim": "Boş bırakırsanız kitlenin ürünleri eklenir."},
+            ),
+        },
+    }
+
+
+def _eposta_ayar_semasi() -> dict:
+    return {
+        "type": "object",
+        "required": ["gonderim_yolu", "gonderen_adi", "gonderen_adresi"],
+        "properties": {
+            "gonderim_yolu": {
+                **secim(
+                    "E-posta hangi yoldan gönderilsin?",
+                    [
+                        {"kod": "frappe-hesabi", "ad": "Frappe e-posta hesabı (Mailgun SMTP)"},
+                        {"kod": "mailgun-api", "ad": "Mailgun API"},
+                    ],
+                    1,
+                ),
+                "default": "frappe-hesabi",
+            },
+            "eposta_hesabi": {
+                "type": "string",
+                "title": "Frappe e-posta hesabının adı",
+                "maxLength": 140,
+                "x-yardim": "Örneğin: Mailgun. Bu hesap Frappe içindeki e-posta hesabı kaydıdır.",
+                "x-sira": 2,
+            },
+            "gonderen_adi": {"type": "string", "title": "Gönderen adı", "x-sira": 3, "maxLength": 80},
+            "gonderen_adresi": {"type": "string", "title": "Gönderen e-posta adresi", "x-sira": 4, "format": "email"},
+            "gonderen_kisi": {
+                **secim(
+                    "E-posta kimin adresinden gitsin?",
+                    [
+                        {"kod": "kullanici", "ad": "Oturum açan kullanıcının adresinden"},
+                        {"kod": "sabit", "ad": "Her zaman gönderen adresinden"},
+                    ],
+                    4.5,
+                ),
+                "default": "kullanici",
+                "x-yardim": "Kullanıcının adresi gönderen alan adında değilse e-posta gönderen adresinden gider. "
+                "Yanıt yine kullanıcıya döner.",
+            },
+            "yanit_adresi": {"type": "string", "title": "Yanıtların gideceği adres", "x-sira": 5, "format": "email"},
+            "api_tabani": {
+                **secim(
+                    "Mailgun API adresi",
+                    [
+                        {"kod": "https://api.mailgun.net", "ad": "ABD bölgesi (api.mailgun.net)"},
+                        {"kod": "https://api.eu.mailgun.net", "ad": "AB bölgesi (api.eu.mailgun.net)"},
+                    ],
+                    6,
+                ),
+                "default": "https://api.mailgun.net",
+            },
+            "alan_adi": {
+                "type": "string",
+                "title": "Mailgun alan adı",
+                "maxLength": 120,
+                "pattern": "^[a-z0-9.-]+$",
+                "x-yardim": "Örneğin: mg.firmaniz.com",
+                "x-sira": 7,
+            },
+            "api_anahtari": {
+                "type": "string",
+                "format": "password",
+                "title": "Mailgun API anahtarı",
+                "maxLength": 200,
+                "x-yardim": "Boş bırakırsanız kayıtlı anahtar değişmez. Anahtar bir daha gösterilmez.",
+                "x-sira": 8,
+            },
+            "webhook_anahtari": {
+                "type": "string",
+                "format": "password",
+                "title": "Mailgun bildirim imza anahtarı",
+                "maxLength": 200,
+                "x-yardim": "Boş bırakırsanız kayıtlı anahtar değişmez.",
+                "x-sira": 9,
+            },
+            "imza_unvani": {"type": "string", "title": "İmzadaki unvan", "x-sira": 10, "maxLength": 80},
+            "imza_telefonu": {"type": "string", "title": "İmzadaki telefon", "x-sira": 11, "maxLength": 40},
+            "firma_adi": {"type": "string", "title": "Firma adı", "x-sira": 12, "maxLength": 120},
+            "firma_adresi": {
+                "type": "string",
+                "title": "Firma adresi",
+                "x-sira": 13,
+                "format": "cok-satir",
+                "maxLength": 400,
+            },
+            "firma_telefonu": {"type": "string", "title": "Firma telefonu", "x-sira": 14, "maxLength": 40},
+            "firma_sitesi": {"type": "string", "title": "Firma sitesi", "x-sira": 15, "format": "uri"},
+            "teklif_kosullari": {
+                "type": "string",
+                "format": "cok-satir",
+                "title": "Teklif koşulları",
+                "maxLength": 1000,
+                "x-yardim": "Her koşulu ayrı satıra yazın. Koşullar teklif belgesinde madde olur.",
+                "x-sira": 16,
+            },
+        },
+    }
+
+
+def _sayi_mi(deger) -> bool:
+    return isinstance(deger, int | float) and not isinstance(deger, bool) and math.isfinite(deger)
+
+
+def semayla_dogrula(sema: dict | None, gelen: dict) -> tuple[dict | None, str | None]:
+    """Değerleri şemayla doğrular. `(alanlar, None)` ya da `(None, hata cümlesi)` döner.
+
+    Şemada olmayan alan atılır. Boş metin yok sayılır.
+    Hata cümlesi alanın başlığıyla kurulur. Böylece kullanıcı hangi alanı düzelteceğini bilir.
+    """
+    if not sema:
+        return None, "Bu form tanınmıyor."
+    alanlar = {}
+    for ad, tanim in sema["properties"].items():
+        baslik = str(tanim.get("title") or ad)
+        deger = gelen.get(ad)
+        if isinstance(deger, str):
+            deger = deger.strip()
+        if deger is None or deger == "":
+            if ad in sema["required"]:
+                return None, f"{baslik} alanını doldurun."
+            continue
+        hatali = (None, f"{baslik} alanını düzeltin.")
+        tur = tanim.get("type")
+        if tur == "string":
+            if not isinstance(deger, str):
+                return hatali
+            if isinstance(tanim.get("maxLength"), int) and len(deger) > tanim["maxLength"]:
+                return hatali
+            if isinstance(tanim.get("enum"), list) and deger not in tanim["enum"]:
+                return hatali
+            if tanim.get("format") == "date" and not TARIH.match(deger):
+                return hatali
+            if tanim.get("format") == "email" and not EPOSTA.match(deger):
+                return hatali
+            if isinstance(tanim.get("pattern"), str) and not re.search(tanim["pattern"], deger):
+                return hatali
+        elif tur in ("number", "integer"):
+            if not _sayi_mi(deger):
+                return hatali
+            if tur == "integer":
+                if float(deger) != int(deger):
+                    return hatali
+                deger = int(deger)
+            if _sayi_mi(tanim.get("minimum")) and deger < tanim["minimum"]:
+                return hatali
+        elif tur == "boolean" and not isinstance(deger, bool):
+            return hatali
+        alanlar[ad] = deger
+    return alanlar, None

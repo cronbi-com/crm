@@ -1,0 +1,129 @@
+{
+  "adimlar": {
+    "durum": {
+      "yapildi": "Yapıldı",
+      "siradaki": "Sıradaki iş",
+      "bekliyor": "Bekliyor"
+    },
+    "adim": "{{sira}}. adım"
+  },
+  "kutu": {
+    "uyari": "Uyarı",
+    "bilgi": "Bilgi"
+  },
+  "hata": {
+    "baslik": "Bu bilgi şu an açılmadı.",
+    "aciklama": "Bir sorun oldu. Biraz sonra yeniden deneyin.",
+    "tekrarDene": "Tekrar deneyin"
+  },
+  "yukleniyor": {
+    "metin": "Yükleniyor"
+  },
+  "durum": {
+    "bekliyor": "Bekliyor",
+    "odendi": "Ödendi",
+    "iptal": "İptal edildi",
+    "taslak": "Taslak",
+    "onayli": "Onaylandı",
+    "acik": "Açık",
+    "kapandi": "Kapandı",
+    "uyari": "Dikkat edin",
+    "onKapanis": "Ön kapanış"
+  },
+  "akilliSuzgec": {
+    "etiket": "Cümleyle süzün",
+    "ipucu": "Ne aradığınızı bir cümleyle yazın. Örnek cümleler için aşağı ok tuşuna basın.",
+    "yerTutucu": "Ne aradığınızı bir cümleyle yazın",
+    "gonderin": "Süzgeci uygulayın",
+    "durdurun": "Çözümlemeyi durdurun",
+    "bekliyor": "Sunucu “{{cumle}}” cümlesini süzgece çeviriyor.",
+    "hata": "Cümleniz şu an süzgece çevrilemedi. Biraz sonra yeniden deneyin.",
+    "ornek": "Örnek: sabit kurallarla çözüldü",
+    "degisti": "Süzgeç sonradan değişti. Cümleden kalan değerler aşağıdadır.",
+    "etiketlerBasligi": "Anlaşılan süzgeç değerleri",
+    "kaldirin": "{{etiket}} süzgecini kaldırın",
+    "geriAlma": "Süzgeci geri almak için tarayıcının geri düğmesine basın.",
+    "anlasilmayan": "Şu parçaları anlamadık: {{parcalar}}. Bu parçalar süzgece girmedi.",
+    "atilan": "Bu ekran şu değerleri kullanamaz: {{parcalar}}."
+  },
+  "aiEylemCubugu": {
+    "baslik": "Bu kayıt için yapay zekâ eylemleri",
+    "acikla": "Açıklayın",
+    "sor": "Asistana sorun",
+    "rapor": "Rapor oluşturun",
+    "taslak": "Taslak hazırlayın",
+    "ozetle": "Özetleyin",
+    "kapaliNeden": "“{{eylem}}” düğmesi kapalı. {{neden}}",
+    "sunulmayan": {
+      "acikla": "Bu kayıt için açıklama yok.",
+      "sor": "Bu kayıt asistana sorulamaz."
+    }
+  },
+  "kapsamCubugu": {
+    "giris": "Asistan bu kapsamı görür:",
+    "listeAdi": "Ekranın kapsamı",
+    "ekran": "{{ad}}",
+    "ay": "{{ay}}",
+    "kayit": {
+      "ortak": "Çözüm ortağı: {{ad}}",
+      "musteri": "Müşteri: {{ad}}"
+    },
+    "suzgec": "{{ad}}: {{deger}}",
+    "aranan": "“{{metin}}”",
+    "kaldirin": "{{etiket}} kapsamını kaldırın",
+    "anahtar": {
+      "ay": "Ay",
+      "tur": "Tür",
+      "durum": "Durum",
+      "belge": "Fatura",
+      "ara": "Arama",
+      "ortak": "Çözüm ortağı"
+    },
+    "deger": {
+      "durum": {
+        "etkin": "Etkin",
+        "pasif": "Pasif",
+        "aktif": "Aktif",
+        "ayrildi": "Ayrıldı",
+        "iade": "İade",
+        "bekliyor": "Onay bekliyor",
+        "bekletildi": "Bekletildi",
+        "onaylandi": "Onaylandı",
+        "odendi": "Ödendi",
+        "sirada": "Sırada",
+        "calisiyor": "Çalışıyor",
+        "tamamlandi": "Tamamlandı",
+        "hata": "Hata verdi"
+      },
+      "belge": {
+        "bekleniyor": "Fatura bekleniyor",
+        "geldi": "Fatura geldi",
+        "gerekmiyor": "Fatura gerekmiyor"
+      }
+    }
+  },
+  "uretimEtiketi": {
+    "kural": "Kurallar hesapladı",
+    "yapayZeka": "Yapay zekâ yazdı",
+    "ornek": "Örnek veri",
+    "zaman": "Veri zamanı: {{zaman}}"
+  },
+  "aiDugmesi": {
+    "etiket": "Yapay zekâ eylemleri: {{konu}}",
+    "sutunBasligi": "Yapay zekâ eylemleri"
+  },
+  "raporPaneli": {
+    "ust": "Rapor",
+    "yukleniyor": "Rapor hazırlanıyor",
+    "hataBaslik": "Rapor açılamadı.",
+    "hataAciklama": "Rapor bu kez yüklenmedi. Biraz sonra yeniden deneyin.",
+    "yokBaslik": "Bu kayıt için rapor henüz yok.",
+    "grafik": "Grafik",
+    "tablo": "Tablo",
+    "nedenSonucBasligi": "Neden ve sonuç",
+    "neden": "Neden",
+    "sonuc": "Sonuç",
+    "kaynaklar": "Kaynaklar ({{sayi}})",
+    "degerYok": "Yok"
+  }
+}

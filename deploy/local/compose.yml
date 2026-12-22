@@ -1,0 +1,214 @@
+# Sales Partner çekirdeği için yerel Frappe v15 kurulumu.
+# Bu kurulum diğer kapsayıcılardan ayrıdır. Proje adı "sales-partner-core" olur.
+# Web adresi yalnız bu bilgisayarda açılır: http://127.0.0.1:${WEB_PORT}
+name: sales-partner-core
+
+x-frappe: &frappe
+  image: ${FRAPPE_IMAGE}
+  entrypoint: ["bash", "/home/frappe/frappe-bench/apps/sales_partner_core/deploy/local/baslat.sh"]
+  networks: [ic-ag]
+  restart: unless-stopped
+  environment:
+    SP_ORNEK_PAROLA: ${SP_ORNEK_PAROLA}
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+    - logs:/home/frappe/frappe-bench/logs
+    - ../..:/home/frappe/frappe-bench/apps/sales_partner_core
+    - crm-uygulamasi:/home/frappe/frappe-bench/apps/crm
+    - crm-paketleri:/home/frappe/frappe-bench/crm-paketleri
+    - helpdesk-uygulamasi:/home/frappe/frappe-bench/apps/helpdesk
+    - telephony-uygulamasi:/home/frappe/frappe-bench/apps/telephony
+    - helpdesk-paketleri:/home/frappe/frappe-bench/helpdesk-paketleri
+
+services:
+  db:
+    image: mariadb:10.11
+    networks: [ic-ag]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 5s
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --skip-innodb-read-only-compressed
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - db-data:/var/lib/mysql
+
+  redis-cache:
+    image: redis:6.2-alpine
+    networks: [ic-ag]
+    restart: unless-stopped
+
+  redis-queue:
+    image: redis:6.2-alpine
+    networks: [ic-ag]
+    restart: unless-stopped
+    volumes:
+      - redis-queue-data:/data
+
+  # Resmî Frappe CRM uygulamasını ortak birime indirir. Ön yüz dosyalarını derlemez.
+  # Birimi ilk kez yazabilmek için root kullanıcısıyla çalışır. Sonra dosyaları frappe kullanıcısına verir.
+  crm-kur:
+    <<: *frappe
+    restart: "no"
+    user: root
+    entrypoint: ["bash", "/home/frappe/frappe-bench/apps/sales_partner_core/deploy/local/crm-kur.sh"]
+    environment:
+      CRM_SURUMU: ${CRM_SURUMU:-v15.1.3}
+
+  # Resmî Frappe Helpdesk uygulamasını ve onun istediği Telephony uygulamasını indirir.
+  # Destek talepleri Helpdesk tablolarında durur. Ön yüz dosyaları derlenmez.
+  helpdesk-kur:
+    <<: *frappe
+    restart: "no"
+    user: root
+    entrypoint: ["bash", "-c"]
+    command:
+      - >
+        K=/home/frappe/frappe-bench/apps/sales_partner_core/deploy/local/uygulama-kur.sh;
+        bash $$K telephony https://github.com/frappe/telephony "$$TELEPHONY_SURUMU" helpdesk-paketleri &&
+        bash $$K helpdesk https://github.com/frappe/helpdesk "$$HELPDESK_SURUMU" helpdesk-paketleri
+    environment:
+      HELPDESK_SURUMU: ${HELPDESK_SURUMU:-v15.3.0}
+      # Telephony'nin sürüm etiketi yoktur. Bu yüzden dal adı yazılır.
+      TELEPHONY_SURUMU: ${TELEPHONY_SURUMU:-develop}
+
+  configurator:
+    <<: *frappe
+    restart: "no"
+    command:
+      - bash
+      - -c
+      - >
+        ls -1 apps > sites/apps.txt;
+        bench set-config -g db_host db;
+        bench set-config -gp db_port 3306;
+        bench set-config -g redis_cache "redis://redis-cache:6379";
+        bench set-config -g redis_queue "redis://redis-queue:6379";
+        bench set-config -g redis_socketio "redis://redis-queue:6379";
+        bench set-config -gp socketio_port 9000;
+    depends_on:
+      db:
+        condition: service_healthy
+      crm-kur:
+        condition: service_completed_successfully
+      helpdesk-kur:
+        condition: service_completed_successfully
+
+  create-site:
+    <<: *frappe
+    restart: "no"
+    environment:
+      SP_ORNEK_PAROLA: ${SP_ORNEK_PAROLA}
+      SP_OLAY_GECIKMESI_MS: ${SP_OLAY_GECIKMESI_MS}
+      SITE_NAME: ${SITE_NAME}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        wait-for-it -t 120 db:3306
+        wait-for-it -t 120 redis-cache:6379
+        wait-for-it -t 120 redis-queue:6379
+        if [ -d "sites/$$SITE_NAME" ]; then
+          echo "Site zaten var. Yalnız göç çalışır."
+          bench --site "$$SITE_NAME" migrate
+        else
+          bench new-site "$$SITE_NAME" --mariadb-user-host-login-scope='%' \
+            --admin-password="$$ADMIN_PASSWORD" --db-root-username=root \
+            --db-root-password="$$DB_ROOT_PASSWORD" --install-app sales_partner_core \
+            --set-default
+        fi
+        # CRM kayıtları resmî Frappe CRM uygulamasının tablolarında durur.
+        if ! bench --site "$$SITE_NAME" list-apps | grep -q '^crm '; then
+          bench --site "$$SITE_NAME" install-app crm
+          bench --site "$$SITE_NAME" migrate
+        fi
+        # tradehub_core yalnız "compose.tradehub.yml" ile bağlandıysa kurulur.
+        # Destek talepleri resmî Frappe Helpdesk uygulamasının tablolarında durur. Helpdesk, Telephony ister.
+        if ! bench --site "$$SITE_NAME" list-apps | grep -q '^helpdesk '; then
+          bench --site "$$SITE_NAME" list-apps | grep -q '^telephony ' || bench --site "$$SITE_NAME" install-app telephony
+          bench --site "$$SITE_NAME" install-app helpdesk
+          bench --site "$$SITE_NAME" migrate
+        fi
+        # tradehub_core ERPNext tablolarına bağlıdır (örneğin "UOM"). Bu yüzden önce ERPNext kurulur.
+        if [ -f apps/tradehub_core/pyproject.toml ] && ! bench --site "$$SITE_NAME" list-apps | grep -q '^tradehub_core '; then
+          bench --site "$$SITE_NAME" list-apps | grep -q '^erpnext ' || bench --site "$$SITE_NAME" install-app erpnext
+          bench --site "$$SITE_NAME" install-app tradehub_core
+          bench --site "$$SITE_NAME" migrate
+        fi
+        bench --site "$$SITE_NAME" set-config -p developer_mode 1
+        # Yerel kurulum gerçek e-posta göndermez. Kuyruğa giren e-posta kuyrukta kalır.
+        bench --site "$$SITE_NAME" set-config -p mute_emails 1
+        bench --site "$$SITE_NAME" set-config -p sp_olay_gecikmesi_ms "$$SP_OLAY_GECIKMESI_MS"
+        bench --site "$$SITE_NAME" execute sales_partner_core.tohum.calistir
+    depends_on:
+      configurator:
+        condition: service_completed_successfully
+
+  backend:
+    <<: *frappe
+    command: ["start.sh"]
+    depends_on:
+      create-site:
+        condition: service_completed_successfully
+
+  websocket:
+    <<: *frappe
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    depends_on:
+      create-site:
+        condition: service_completed_successfully
+
+  queue-short:
+    <<: *frappe
+    command: ["bench", "worker", "--queue", "short,default"]
+    depends_on:
+      create-site:
+        condition: service_completed_successfully
+
+  frontend:
+    <<: *frappe
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: ${SITE_NAME}
+      UPSTREAM_REAL_IP_ADDRESS: 127.0.0.1
+      UPSTREAM_REAL_IP_HEADER: X-Forwarded-For
+      UPSTREAM_REAL_IP_RECURSIVE: "off"
+      PROXY_READ_TIMEOUT: 120
+      CLIENT_MAX_BODY_SIZE: 10m
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+      - logs:/home/frappe/frappe-bench/logs
+      - ../..:/home/frappe/frappe-bench/apps/sales_partner_core
+      - ./nginx/frappe.conf.template:/templates/nginx/frappe.conf.template:ro
+    depends_on:
+      - backend
+      - websocket
+    ports:
+      - "127.0.0.1:${WEB_PORT}:8080"
+
+networks:
+  ic-ag:
+
+volumes:
+  db-data:
+  redis-queue-data:
+  sites:
+  logs:
+  crm-uygulamasi:
+  crm-paketleri:
+  helpdesk-uygulamasi:
+  telephony-uygulamasi:
+  helpdesk-paketleri:

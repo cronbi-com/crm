@@ -1,0 +1,2791 @@
+adaylar:
+  get:
+    operationId: crmAdaylariGetir
+    tags:
+      - crm
+    summary: Adayları getirir.
+    description: Kullanıcının görebildiği adayları ve sayılarını döner. Ortak yalnız kendi adaylarını alır.
+    parameters:
+      - name: durum
+        in: query
+        required: false
+        description: Aday durumu süzgeci.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmAdayDurumu
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAdayListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmAdayEkle
+    tags:
+      - crm
+    summary: Yeni aday ekler.
+    description: >-
+      Adayı formun şemasıyla doğrular ve ekler. Benzer kayıt varsa ve kullanıcı onay vermediyse 409
+      döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayit
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAdayAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+aday:
+  get:
+    operationId: crmAdayGetir
+    tags:
+      - crm
+    summary: Bir adayı getirir.
+    description: Adayın bilgisini, görevlerini, notlarını, geçmişini ve önerilerini döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAdayAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  patch:
+    operationId: crmAdayGuncelle
+    tags:
+      - crm
+    summary: Adayın durumunu ya da sorumlusunu değiştirir.
+    description: >-
+      Yalnız gönderilen alan değişir. Sorumluyu yalnız yönetim ekibi değiştirir. Sürüm eskiyse
+      sunucu 409 döner ve kayıt değişmez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmAdayGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAdayAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+firsatlar:
+  get:
+    operationId: crmFirsatlariGetir
+    tags:
+      - crm
+    summary: Fırsat panosunu getirir.
+    description: Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmFirsatPanosu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmFirsatEkle
+    tags:
+      - crm
+    summary: Yeni fırsat ekler.
+    description: Fırsatı formun şemasıyla doğrular ve ilk aşamada açar.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayit
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmFirsatAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+firsat:
+  get:
+    operationId: crmFirsatGetir
+    tags:
+      - crm
+    summary: Bir fırsatı getirir.
+    description: Fırsatın bilgisini, aşamalarını, görevlerini, notlarını, geçmişini ve önerilerini döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Fırsatın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmFirsatAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  patch:
+    operationId: crmFirsatGuncelle
+    tags:
+      - crm
+    summary: Fırsatın aşamasını ya da bilgilerini değiştirir.
+    description: >-
+      Yalnız gönderilen alan değişir. Fırsat kaybedildi yapılırken kayıp nedeni zorunludur. Sürüm
+      eskiyse sunucu 409 döner ve kayıt değişmez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Fırsatın kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmFirsatGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmFirsatAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+kisiler:
+  get:
+    operationId: crmKisileriGetir
+    tags:
+      - crm
+    summary: Kişileri getirir.
+    description: Kullanıcının görebildiği kişileri döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKisiListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+kisi:
+  get:
+    operationId: crmKisiGetir
+    tags:
+      - crm
+    summary: Bir kişiyi getirir.
+    description: Kişinin bilgisini, fırsatlarını ve notlarını döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kişinin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKisiAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+kurumlar:
+  get:
+    operationId: crmKurumlariGetir
+    tags:
+      - crm
+    summary: Kurumları getirir.
+    description: Kullanıcının görebildiği kurumları döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKurumListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+kurum:
+  get:
+    operationId: crmKurumGetir
+    tags:
+      - crm
+    summary: Bir kurumu getirir.
+    description: Kurumun bilgisini, kişilerini, fırsatlarını ve notlarını döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kurumun kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKurumAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  patch:
+    operationId: crmKurumGuncelle
+    tags:
+      - crm
+    summary: Kurumun üst kurumunu değiştirir.
+    description: Sunucu kurumu kendisine ya da kendi alt kurumuna bağlamaz. Sürüm eskiyse 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kurumun kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmKurumGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKurumAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+gorevler:
+  get:
+    operationId: crmGorevleriGetir
+    tags:
+      - crm
+    summary: Görevleri getirir.
+    description: Kullanıcının görevlerini ve sayılarını döner. Günü en yakın görev önce gelir.
+    parameters:
+      - name: durum
+        in: query
+        required: false
+        description: Görev durumu süzgeci.
+        schema:
+          type: string
+          enum:
+            - acik
+            - tamamlandi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmGorevListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmGorevEkle
+    tags:
+      - crm
+    summary: Bir kayda görev ekler.
+    description: Görevi formun şemasıyla doğrular ve kayda bağlar.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmKayitIstegi
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmGorev
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+gorev:
+  patch:
+    operationId: crmGorevGuncelle
+    tags:
+      - crm
+    summary: Görevin durumunu değiştirir.
+    description: Görevi tamamlar ya da yeniden açar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Görevin kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmGorevGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmGorev
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+notlar:
+  post:
+    operationId: crmNotEkle
+    tags:
+      - crm
+    summary: Bir kayda not ekler.
+    description: Aday, fırsat, kişi ya da kuruma not ekler. Kullanıcı kaydı göremiyorsa sunucu 404 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniNot
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmNot
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+huni:
+  get:
+    operationId: crmHuniGetir
+    tags:
+      - crm
+    summary: Satış hunisini getirir.
+    description: Her aşamaya ulaşan fırsat sayısını ve aşamalar arası geçiş oranını döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmHuni
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+pivot:
+  get:
+    operationId: crmPivotGetir
+    tags:
+      - crm
+    summary: Fırsatların özet tablosunu getirir.
+    description: Fırsatları satır boyutuna ve aşamaya göre toplar. Toplamları sunucu hesaplar.
+    parameters:
+      - name: satir
+        in: query
+        required: false
+        description: Satırların neye göre kurulacağı. Verilmezse kurum kullanılır.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmPivotBoyutu
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmPivot
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+takvim:
+  get:
+    operationId: crmTakvimGetir
+    tags:
+      - crm
+    summary: Bir ayın satış takvimini getirir.
+    description: >-
+      Açık görevleri ve fırsatların beklenen kapanış günlerini gün gün döner. `kayit_turu=talep`
+      verilirse yalnız destek taleplerinin çözüm süresinin bittiği günler gelir. Çözülen ve
+      kapanan talep takvimde yer almaz.
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/AySorgusu
+      - name: kayit_turu
+        in: query
+        required: false
+        description: >-
+          Verilirse yalnız bu türdeki kayıtların işleri gelir. Örneğin aday takvimi yalnız aday
+          görevlerini gösterir.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmKayitTuru
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTakvim
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+zaman_cizelgesi:
+  get:
+    operationId: crmZamanCizelgesiGetir
+    tags:
+      - crm
+    summary: Bir haftanın zaman çizelgesini getirir.
+    description: Kayıtlara harcanan süreyi gün gün döner. Hafta Pazartesi başlar.
+    parameters:
+      - name: hafta
+        in: query
+        required: false
+        description: Haftanın Pazartesi günü. Verilmezse içinde bulunulan hafta kullanılır.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/Tarih
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmZamanCizelgesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+aday_donustur:
+  post:
+    operationId: crmAdayDonustur
+    tags:
+      - crm
+    summary: Adayı fırsata dönüştürür.
+    description: Adaydan kişi, gerekirse kurum ve bir fırsat kurar. Adayın durumu `donustu` olur.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmDonusumIstegi
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmDonusumSonucu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+hareketler:
+  post:
+    operationId: crmGorusmeEkle
+    tags:
+      - crm
+    summary: Bir kayda görüşme kaydı ekler.
+    description: Arama, toplantı, e-posta ya da ziyaret kaydını kaydın geçmişine yazar.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmKayitIstegi
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmHareket
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+sema:
+  get:
+    operationId: crmFormSemasiGetir
+    tags:
+      - crm
+    summary: Bir CRM formunun şemasını getirir.
+    description: >-
+      Formun JSON Schema belgesini döner. Şirketin kendi alanları da şemadadır. Form bu şemadan
+      çizilir.
+    parameters:
+      - name: form
+        in: path
+        required: true
+        description: Formun adı.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmFormAdi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/SemaBelgesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+sorumlular:
+  get:
+    operationId: crmSorumlulariGetir
+    tags:
+      - crm
+    summary: Atanabilecek sorumluları getirir.
+    description: Yönetim ekibi için sorumlu listesini döner. Ortak bu listeyi alamaz.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmSorumluListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+mukerrer_denetimi:
+  post:
+    operationId: crmMukerrerDenetle
+    tags:
+      - crm
+    summary: Yeni kayda benzeyen kayıtları arar.
+    description: E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayit
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmMukerrerYaniti
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+mukerrerler:
+  get:
+    operationId: crmMukerrerleriGetir
+    tags:
+      - crm
+    summary: Mükerrer olabilecek kayıtları getirir.
+    description: Aynı kişi ya da aynı kurum olabilecek kayıt gruplarını döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmMukerrerListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+birlestir:
+  post:
+    operationId: crmKayitlariBirlestir
+    tags:
+      - crm
+    summary: İki kaydı birleştirir.
+    description: >-
+      Kaynak kaydın fırsatlarını, kişilerini, notlarını ve geçmişini hedefe taşır. Kaynak kayıt
+      silinir.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmBirlestirmeIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBirlestirmeSonucu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+rapor:
+  get:
+    operationId: crmRaporGetir
+    tags:
+      - crm
+    summary: Satış raporunu getirir.
+    description: Hat değerini, satış tahminini, sorumlu performansını ve kayıp nedenlerini döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmRapor
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+urunler:
+  get:
+    operationId: crmUrunleriGetir
+    tags:
+      - crm
+    summary: Ürün kataloğunu getirir.
+    description: Teklifte seçilebilen ürünleri ve hizmetleri döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmUrunListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+teklifler:
+  get:
+    operationId: crmTeklifleriGetir
+    tags:
+      - crm
+    summary: Teklifleri getirir.
+    description: >-
+      Kullanıcının görebildiği teklifleri döner. Fırsat verilirse yalnız o fırsatın teklifleri
+      gelir.
+    parameters:
+      - name: firsat
+        in: query
+        required: false
+        description: Fırsatın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTeklifListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmTeklifEkle
+    tags:
+      - crm
+    summary: Teklif hazırlar.
+    description: >-
+      Kalemleri doğrular, tutarları hesaplar ve teklifi taslak olarak kaydeder. Fırsat kapalıysa
+      sunucu 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmTeklifIstegi
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTeklif
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+teklif_onizle:
+  post:
+    operationId: crmTeklifOnizle
+    tags:
+      - crm
+    summary: Teklifin tutarlarını hesaplar.
+    description: Teklifi kaydetmeden kalem ve genel toplamları hesaplar.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmTeklifIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTeklifOnizleme
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+teklif:
+  get:
+    operationId: crmTeklifGetir
+    tags:
+      - crm
+    summary: Bir teklifi getirir.
+    description: Teklifin kalemlerini ve toplamlarını döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Teklifin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTeklif
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  patch:
+    operationId: crmTeklifGuncelle
+    tags:
+      - crm
+    summary: Teklifin durumunu değiştirir.
+    description: Teklifi gönderildi, kabul edildi ya da reddedildi yapar. Sürüm eskiyse sunucu 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Teklifin kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmTeklifGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTeklif
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+eposta_secenekler:
+  get:
+    operationId: crmEpostaSecenekleriGetir
+    tags:
+      - crm
+    summary: E-posta seçeneklerini getirir.
+    description: Alıcı kitlelerini, hazır metinleri, değer kartlarını ve ürün tanıtımlarını döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaSecenekleri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+eposta_onizle:
+  post:
+    operationId: crmEpostaOnizle
+    tags:
+      - crm
+    summary: E-postanın önizlemesini hazırlar.
+    description: >-
+      Sunucu alıcıyı kayıttan bulur, metni ve HTML gövdeyi hazırlar. E-posta gönderilmez. Kaydın
+      e-posta adresi yoksa sunucu 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmEpostaIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaOnizleme
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+eposta_gonder:
+  post:
+    operationId: crmEpostaGonder
+    tags:
+      - crm
+    summary: E-postayı gönderir.
+    description: >-
+      Sunucu e-postayı gönderim kuyruğuna alır ve kaydın geçmişine yazar. Tür teklifse teklif
+      belgesi PDF olarak eklenir ve taslak teklif gönderildi olur. Aynı Idempotency-Key ile gelen
+      ikinci istek yeni e-posta göndermez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmEpostaIstegi
+    responses:
+      '202':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaGonderimi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+    parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: Aynı gönderimin iki kez yapılmasını önleyen anahtar.
+        schema:
+          type: string
+eposta_ayarlar:
+  get:
+    operationId: crmEpostaAyarlariGetir
+    tags:
+      - crm
+    summary: E-posta ayarlarını getirir.
+    description: Yalnız işletme sahibi görür. Gizli anahtarlar yanıtta yer almaz.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaAyarlari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  put:
+    operationId: crmEpostaAyarlariKaydet
+    tags:
+      - crm
+    summary: E-posta ayarlarını kaydeder.
+    description: Yalnız işletme sahibi kaydeder. Sürüm eskiyse sunucu 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmEpostaAyarGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaAyarlari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+eposta_ayarlar_sina:
+  post:
+    operationId: crmEpostaAyarlariSina
+    tags:
+      - crm
+    summary: E-posta bağlantısını sınar.
+    description: Sunucu gönderen hesabı ve Mailgun bağlantısını denetler. E-posta göndermez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaSinama
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+teklif_pdf:
+  get:
+    operationId: crmTeklifPdfGetir
+    tags:
+      - crm
+    summary: Teklifin PDF belgesini getirir.
+    description: >-
+      Sunucu teklifi resmî teklif biçiminde PDF olarak hazırlar. Örnek sunucu PDF üretmez ve 501
+      döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Teklifin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Teklifin PDF belgesi.
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '501':
+        description: Sunucu PDF üretemiyor.
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Hata
+disa_aktar:
+  get:
+    operationId: crmDisaAktar
+    tags:
+      - crm
+    summary: Bir listeyi CSV dosyası olarak verir.
+    description: >-
+      Sunucu kullanıcının görebildiği kayıtları CSV olarak döner. Dosya noktalı virgülle ayrılır ve
+      Excel ile açılır. Formül gibi başlayan hücrenin başına kesme işareti konur.
+    parameters:
+      - name: tur
+        in: query
+        required: true
+        description: Dışa aktarılacak liste.
+        schema:
+          type: string
+          enum:
+            - aday
+            - firsat
+            - kisi
+            - kurum
+    responses:
+      '200':
+        description: CSV dosyası.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          text/csv:
+            schema:
+              type: string
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ara:
+  get:
+    operationId: crmAra
+    tags:
+      - crm
+    summary: Bütün kayıtlarda arar.
+    description: >-
+      Adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama metni en az 2 harf
+      olmalıdır.
+    parameters:
+      - name: q
+        in: query
+        required: true
+        description: Aranan metin.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 80
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAramaSonuclari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ice_aktar_onizle:
+  post:
+    operationId: crmIceAktarOnizle
+    tags:
+      - crm
+    summary: CSV dosyasını denetler.
+    description: >-
+      Sunucu her satırı doğrular ve benzer kayıt arar. Kayıt eklemez. Dosya en çok 500 satır
+      olabilir.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaOnizleme
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ice_aktar:
+  post:
+    operationId: crmIceAktar
+    tags:
+      - crm
+    summary: CSV dosyasındaki adayları ekler.
+    description: Sunucu yalnız yeni satırları ekler. Benzeri olan ve hatalı satırları atlar.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIstegi
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaSonucu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ekler:
+  get:
+    operationId: crmEkleriGetir
+    tags:
+      - crm
+    summary: Bir kaydın dosyalarını getirir.
+    description: Kullanıcı kaydı göremiyorsa sunucu 404 döner. Yeni dosya önce gelir.
+    parameters:
+      - name: kayit_turu
+        in: query
+        required: true
+        description: Dosyaların bağlı olduğu kaydın türü.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmKayitTuru
+      - name: kayit_kodu
+        in: query
+        required: true
+        description: Dosyaların bağlı olduğu kaydın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEkListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmEkEkle
+    tags:
+      - crm
+    summary: Kayda dosya ekler.
+    description: >-
+      Dosya en çok 10 MB olur. Dosya PDF, PNG, JPG, WEBP, DOCX, XLSX, CSV ya da TXT olur. Sunucu
+      dosya adını temizler ve kaydın geçmişine yazar.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            description: Eklenen dosya ve bağlanacağı kayıt.
+            required:
+              - kayit_turu
+              - kayit_kodu
+              - dosya
+            properties:
+              kayit_turu:
+                $ref: ../openapi.yaml#/components/schemas/CrmKayitTuru
+              kayit_kodu:
+                type: string
+                description: Dosyanın bağlanacağı kaydın kodu.
+              dosya:
+                type: string
+                contentMediaType: application/octet-stream
+                description: Eklenen dosya.
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEk
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ek:
+  get:
+    operationId: crmEkIndir
+    tags:
+      - crm
+    summary: Dosyayı indirir.
+    description: Kullanıcı dosyanın kaydını göremiyorsa sunucu 404 döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Dosyanın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  delete:
+    operationId: crmEkSil
+    tags:
+      - crm
+    summary: Dosyayı siler.
+    description: Dosyayı kaydın sorumlusu ya da yönetim ekibi siler. Silinen dosya geri gelmez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Dosyanın kodu.
+        schema:
+          type: string
+    responses:
+      '204':
+        description: İşlem yapıldı. Yanıtın gövdesi yoktur.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ozel_alanlar:
+  get:
+    operationId: crmOzelAlanlariGetir
+    tags:
+      - crm
+    summary: Aday formunun özel alanlarını getirir.
+    description: Yalnız işletme sahibi görür. Kapalı alanlar da listede yer alır.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmOzelAlanListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmOzelAlanEkle
+    tags:
+      - crm
+    summary: Aday formuna özel alan ekler.
+    description: >-
+      Yalnız işletme sahibi ekler. Alanlar "ozel-alan" formunun şemasına uyar. Alanın sabit adını
+      sunucu üretir.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmOzelAlanIstegi
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmOzelAlanTanimi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+ozel_alan:
+  patch:
+    operationId: crmOzelAlanGuncelle
+    tags:
+      - crm
+    summary: Özel alanı düzenler, kapatır ya da açar.
+    description: >-
+      Yalnız işletme sahibi değiştirir. Kapalı alan formda, kayıt sayfasında ve dışa aktarmada
+      görünmez. Alanın değerleri silinmez. Sürüm eskiyse sunucu 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: anahtar
+        in: path
+        required: true
+        description: Alanın sabit adı.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmOzelAlanGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmOzelAlanTanimi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+destek_talepler:
+  get:
+    operationId: crmTalepleriGetir
+    tags:
+      - crm
+    summary: Destek taleplerini getirir.
+    description: >-
+      Kullanıcının görebildiği talepleri, özeti ve durum sayılarını döner. Ortak kendi kayıtlarına
+      bağlı ve kendisine atanan talepleri görür.
+    parameters:
+      - name: durum
+        in: query
+        required: false
+        description: Yalnız bu durumdaki talepler.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmTalepDurumu
+      - name: kapsam
+        in: query
+        required: false
+        description: 'Hangi talepler: hepsi, kullanıcıya atananlar ya da sorumlusu olmayanlar.'
+        schema:
+          type: string
+          enum:
+            - hepsi
+            - benim
+            - atanmamis
+      - name: oncelik
+        in: query
+        required: false
+        description: Yalnız bu öncelikteki talepler.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmTalepOnceligi
+      - name: ara
+        in: query
+        required: false
+        description: Konuda, müşteri adında ve kodda aranan metin.
+        schema:
+          type: string
+          maxLength: 80
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTalepListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmTalepEkle
+    tags:
+      - crm
+    summary: Destek talebi açar.
+    description: >-
+      Alanları `destek-talep` formunun şeması belirler. Talep bir kişiye, kuruma, fırsata ya da
+      adaya bağlanabilir.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayit
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTalepAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+destek_talep:
+  get:
+    operationId: crmTalepGetir
+    tags:
+      - crm
+    summary: Bir destek talebini getirir.
+    description: Talebi, yazışma akışını ve yapılabilecek işleri döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kaydın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTalepAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  patch:
+    operationId: crmTalepGuncelle
+    tags:
+      - crm
+    summary: Talebin durumunu, önceliğini ya da sorumlusunu değiştirir.
+    description: Sunucu yalnız izin verilen durum geçişini yapar. Sürüm eskiyse 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kaydın kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmTalepGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTalepAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+destek_talep_yanitlar:
+  post:
+    operationId: crmTalepYanitla
+    tags:
+      - crm
+    summary: Talebe yanıt ya da iç not yazar.
+    description: >-
+      Yanıt müşteriye e-postayla gider ve talep yanıtlandı olur. İç notu yalnız ekip görür. Kapalı
+      talebe yanıt yazılmaz.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kaydın kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmTalepYaniti
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTalepAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+destek_hazir_yanitlar:
+  get:
+    operationId: crmHazirYanitlariGetir
+    tags:
+      - crm
+    summary: Hazır yanıtları getirir.
+    description: Kullanıcının kullanabildiği hazır yanıtları döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmHazirYanitListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmHazirYanitEkle
+    tags:
+      - crm
+    summary: Hazır yanıt ekler.
+    description: Alanları `hazir-yanit` formunun şeması belirler. Yalnız işletme sahibi ve operasyon ekler.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayit
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmHazirYanit
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+destek_hazir_yanit:
+  patch:
+    operationId: crmHazirYanitGuncelle
+    tags:
+      - crm
+    summary: Hazır yanıtı değiştirir.
+    description: Yalnız işletme sahibi ve operasyon değiştirir. Sürüm eskiyse 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kaydın kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmHazirYanitGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmHazirYanit
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+  delete:
+    operationId: crmHazirYanitSil
+    tags:
+      - crm
+    summary: Hazır yanıtı siler.
+    description: Yalnız işletme sahibi ve operasyon siler.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kaydın kodu.
+        schema:
+          type: string
+    responses:
+      '204':
+        description: Silindi.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+destek_hazir_yanit_doldur:
+  get:
+    operationId: crmHazirYanitDoldur
+    tags:
+      - crm
+    summary: Hazır yanıtı talebe göre doldurur.
+    description: Sunucu yer tutucuları talebin bilgisiyle doldurur. Örneğin müşterinin adını yazar.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kaydın kodu.
+        schema:
+          type: string
+      - name: talep
+        in: query
+        required: true
+        description: Talebin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmHazirYanitMetni
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+destek_rapor:
+  get:
+    operationId: crmDestekRaporuGetir
+    tags:
+      - crm
+    summary: Destek raporunu getirir.
+    description: Açık ve çözülen talep sayısını, yanıt ve çözüm sürelerini ve sorumlu sayılarını döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmDestekRaporu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+bildirimler:
+  get:
+    operationId: crmBildirimleriGetir
+    tags:
+      - crm
+    summary: Kullanıcının bildirimlerini getirir.
+    description: >-
+      Sunucu günü gelen görevi hatırlatır. Size aday atanınca, teklifiniz kabul ya da reddedilince
+      ve kaydınıza başkası dosya ekleyince de bildirim oluşturur. Kullanıcı yalnız kendi
+      bildirimlerini görür.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBildirimListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+bildirimler_sayi:
+  get:
+    operationId: crmBildirimSayisiniGetir
+    tags:
+      - crm
+    summary: Okunmamış bildirim sayısını getirir.
+    description: >-
+      Menü bu ucu kullanır. Sunucu yalnız oturumdaki kullanıcının okunmamış bildirimlerini sayar.
+      Liste gövdesi dönmez. Böylece her sayfada hafif bir istek gider.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBildirimSayisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+bildirimler_okundu:
+  post:
+    operationId: crmBildirimleriOku
+    tags:
+      - crm
+    summary: Bütün bildirimleri okundu yapar.
+    description: Sunucu kullanıcının okunmamış bütün bildirimlerini okundu yapar.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBildirimListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+bildirim:
+  patch:
+    operationId: crmBildirimGuncelle
+    tags:
+      - crm
+    summary: Bildirimi okundu ya da okunmadı yapar.
+    description: Kullanıcı yalnız kendi bildirimini değiştirir. Başkasının bildirimi 404 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Bildirimin kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmBildirimGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBildirim
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+kullanicilar:
+  get:
+    operationId: crmKullanicilariGetir
+    tags:
+      - crm
+    summary: Projenin kullanıcılarını getirir.
+    description: Yalnız işletme sahibi görür. Her kullanıcı rolüyle ve hesap durumuyla gelir.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKullaniciListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmKullaniciDavetEt
+    tags:
+      - crm
+    summary: Projeye yeni kullanıcı davet eder.
+    description: >-
+      Yalnız işletme sahibi davet eder. Alanlar "kullanici-davet" formunun şemasına uyar: ad,
+      e-posta ve rol. Sunucu kullanıcıyı "bekliyor" durumuyla açar ve denetim kaydına yazar. Aynı
+      e-postalı kullanıcı varsa sunucu 409 döner. Planın kullanıcı sınırı dolduysa sunucu 409 döner
+      ve nedeni yalın bir cümleyle söyler.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmKullaniciDaveti
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKullanici
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+kullanici:
+  patch:
+    operationId: crmKullaniciGuncelle
+    tags:
+      - crm
+    summary: Kullanıcının rolünü ya da hesap durumunu değiştirir.
+    description: >-
+      Yalnız işletme sahibi değiştirir. Projede en az bir etkin sahip kalmalıdır. Son sahibin rolü
+      değişmez ve hesabı kapanmaz. Sürüm eskiyse sunucu 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kullanıcının kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmKullaniciGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKullanici
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+denetim_kaydi:
+  get:
+    operationId: crmDenetimKaydiniGetir
+    tags:
+      - crm
+    summary: Denetim kaydını getirir.
+    description: >-
+      Yalnız işletme sahibi görür. Sunucu her yazma işlemini kaydeder: kim, ne zaman, ne yaptı ve
+      hangi kayıtta. Yeni kayıt önce gelir. Sunucu kayıtları sayfalar.
+    parameters:
+      - name: eylem
+        in: query
+        required: false
+        description: Yalnız bu türdeki işlemler gelir.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmDenetimEylemi
+      - name: kullanici
+        in: query
+        required: false
+        description: Yalnız bu kullanıcının işlemleri gelir.
+        schema:
+          type: string
+      - name: sayfa
+        in: query
+        required: false
+        description: İstenen sayfa. İlk sayfa 1 sayfasıdır.
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmDenetimListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+abonelik:
+  get:
+    operationId: crmAboneligiGetir
+    tags:
+      - crm
+    summary: Aboneliği ve ödeme geçmişini getirir.
+    description: >-
+      İşletme sahibi ve muhasebe görür. Planı, bitiş gününü ve durumu anlatan cümleleri sunucu
+      kurar. Ödeme elle alınır. Kart bilgisi tutulmaz.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAbonelik
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+abonelik_odemeler:
+  post:
+    operationId: crmOdemeBildir
+    tags:
+      - crm
+    summary: Havale ya da EFT ile yapılan ödemeyi bildirir.
+    description: >-
+      Yalnız işletme sahibi bildirir. Alanlar "odeme-bildirimi" formunun şemasına uyar. Bildirim
+      "onay bekliyor" durumunda açılır. Aynı dekont numarası ikinci kez bildirilemez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmOdemeBildirimi
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAbonelik
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+abonelik_odeme:
+  patch:
+    operationId: crmOdemeKarariVer
+    tags:
+      - crm
+    summary: Ödeme bildirimini onaylar ya da reddeder.
+    description: >-
+      İşletme sahibi ya da muhasebe karar verir. Onay, abonelik bitiş gününü bir dönem uzatır ve
+      aboneliği etkin yapar. Karar verilmiş bildirim değişmez. Sürüm eskiyse sunucu 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Ödeme bildiriminin kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmOdemeKarari
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAbonelik
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+eposta_imza:
+  get:
+    operationId: crmEpostaImzasiGetir
+    tags:
+      - crm
+    summary: Kullanıcının imzasını getirir.
+    description: E-postanın ve teklif belgesinin altına oturumdaki kullanıcının imzası yazılır.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaImzasi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  put:
+    operationId: crmEpostaImzasiKaydet
+    tags:
+      - crm
+    summary: Kullanıcının imzasını kaydeder.
+    description: >-
+      Kullanıcı yalnız kendi unvanını ve telefonunu değiştirir. Alanları `eposta-imza` formunun
+      şeması belirler.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmEpostaImzaGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaImzasi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+gruplar:
+  get:
+    operationId: crmGruplariGetir
+    tags:
+      - crm
+    summary: Bir listenin pano sütunlarını getirir.
+    description: >-
+      Sunucu görünen kayıtları gruplar ve sayar. Adaylar duruma, kişiler kuruma, kurumlar şehre göre
+      gruplanır. Pano görünümü bu grupları sütun olarak çizer.
+    parameters:
+      - name: liste
+        in: query
+        required: true
+        description: Gruplanacak liste.
+        schema:
+          type: string
+          enum:
+            - aday
+            - kisi
+            - kurum
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmGrupListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+aday_hunisi:
+  get:
+    operationId: crmAdayHunisiniGetir
+    tags:
+      - crm
+    summary: Aday hunisini getirir.
+    description: >-
+      Adımlar yeni, görüşülüyor, uygun ve fırsata dönüştü adımlarıdır. Sayıları ve geçiş oranlarını
+      sunucu hesaplar. Kayıp aday yalnız ilk adımda sayılır.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAdayHunisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+sayim:
+  get:
+    operationId: crmSayimTablosunuGetir
+    tags:
+      - crm
+    summary: Bir listenin özet sayım tablosunu getirir.
+    description: >-
+      Sunucu görünen kayıtları iki boyuta göre sayar. Adaylarda satır kaynak, sütun durumdur.
+      Kurumlarda satır sektör, sütun şehirdir.
+    parameters:
+      - name: liste
+        in: query
+        required: true
+        description: Sayılacak liste.
+        schema:
+          type: string
+          enum:
+            - aday
+            - kurum
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmSayimTablosu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+izinler:
+  get:
+    operationId: crmIzinleriGetir
+    tags:
+      - crm
+    summary: Oturumdaki kullanıcının CRM izinlerini getirir.
+    description: >-
+      Sunucu izinleri rolden ve kapsamdan hesaplar. Ön yüz rol adından izin türetmez. Ekran yalnız
+      izin verilen düğmeyi ve formu gösterir. İzin yoksa ekran "Bu kaydı yalnız görebilirsiniz."
+      cümlesini yazar. Sunucu her yazma isteğinde izni yine denetler.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIzinler
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi

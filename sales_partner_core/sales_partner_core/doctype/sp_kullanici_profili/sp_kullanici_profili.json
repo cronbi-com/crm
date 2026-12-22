@@ -1,0 +1,88 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:kullanici",
+ "creation": "2026-11-19 02:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "kullanici",
+  "rol",
+  "proje",
+  "ortak_kodu",
+  "kod",
+  "davet"
+ ],
+ "fields": [
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "label": "Kullanıcı",
+   "options": "User",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "rol",
+   "fieldtype": "Select",
+   "label": "Rol",
+   "options": "sahip\nmuhasebe\noperasyon\nag-lideri\nortak",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Link",
+   "label": "Proje",
+   "options": "SP Proje",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ortak_kodu",
+   "fieldtype": "Data",
+   "label": "Ortak kodu"
+  },
+  {
+   "fieldname": "kod",
+   "fieldtype": "Data",
+   "label": "Kullanıcı kodu",
+   "description": "Sözleşmedeki kullanıcı kodu. Örnek: KLN-0001. Kodu sunucu verir.",
+   "no_copy": 1,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "davet",
+   "fieldtype": "Check",
+   "label": "Davetle açıldı",
+   "default": "0",
+   "read_only": 1,
+   "description": "Kullanıcı davetle açıldıysa işaretlidir. Kullanıcı ilk girişini yapana kadar davet bekliyor görünür."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP Kullanici Profili",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

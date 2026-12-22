@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Yerel ortam dosyaları. Gerçek .env dosyası depoya girmez.
+.env
+.env.*
+!.env.example
+deploy/local/.env
+
+# Ön yüz
+node_modules/
+frontend/dist/
+frontend/dist-modul/
+frontend/dist-modul-onizleme/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+*.tsbuildinfo
+
+.DS_Store

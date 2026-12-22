@@ -1,0 +1,41 @@
+import type { KatalogTanimi } from '@/katalog/katalog';
+
+export const tanim: KatalogTanimi = {
+  kimlik: 'aciklama-paneli',
+  ad: 'AciklamaPaneli',
+  amac: '"Bu neden böyle?" sorusunu sunucunun hesap iziyle cevaplar. Özet cümlesi, numaralı adımlar ve kaynak kayıtlar gösterir.',
+  ozellikler: {
+    acik: 'Panel açıksa doğrudur.',
+    kapat: 'Paneli kapatır.',
+    konu: 'Açıklanan şeyin yalın adı. Başlığın altında yazar.',
+    durum: 'yukleniyor, hata ya da hazir.',
+    ozetCumlesi: 'Sunucunun yazdığı tek cümle.',
+    adimlar: 'Sunucunun hesap izi. IzAdimlari ile numaralı çizilir.',
+    kaynaklar: 'Kaynak kayıtlar. Ant Design X Sources içinde bağlantı olarak çizilir.',
+    veriZamani: 'Verinin zamanı. UretimEtiketi ile gün adı ve saatle yazılır.',
+    uretim: 'Açıklamayı kim üretti. Varsayılan kural. UretimEtiketi ile yazılır.',
+    ornekVeri: 'Doğruysa "Örnek veri" yazar.',
+    tekrarDene: 'Hata durumunda "Tekrar deneyin" düğmesi çizer.',
+    kaynakSecildi: 'Kaynak bağlantısını uygulama içinde açar.',
+    asistanaSorun: 'Verilirse altta "Asistana sorun" düğmesi çizilir.',
+    ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
+  },
+  telefon: 'Alttan açılan çekmecedir. Ekranın en çok yüzde 88 yüksekliğini kaplar.',
+  masaustu: 'Sağdan açılan 480 piksel genişliğinde çekmecedir. Sayfa yerinde kalır.',
+  erisilebilirlik: [
+    'Çekmece bir iletişim penceresidir. Escape tuşu paneli kapatır.',
+    'Panel kapanınca odak paneli açan düğmeye döner.',
+    'Yüklenirken iskelet parıltısının üstünde görünür bir yazı vardır. Alan aria-busy taşır.',
+    'Hesap adımları numaralı listedir. Kaynaklar gerçek bağlantılardır.',
+    'İçerik Gecis ile kayarak gelir. Az hareket tercihinde içerik hemen değişir.',
+    'Açıklamayı kurallar üretir. Panel bunu yazıyla söyler.',
+  ],
+  ai: {
+    anlam: 'Bir tutarın neden böyle olduğunu sunucunun hesap iziyle anlatan panel.',
+    eylemler: ['sor'],
+    uretilebilir: false,
+    veriSemasi: {},
+    akis: true,
+    dugme: 'yok',
+  },
+};

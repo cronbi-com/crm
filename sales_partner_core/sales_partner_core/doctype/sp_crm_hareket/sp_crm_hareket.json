@@ -1,0 +1,115 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "kayit_turu",
+  "belge_turu",
+  "belge_adi",
+  "tur",
+  "ozet",
+  "ek",
+  "asama",
+  "yapan",
+  "tarih"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Seri",
+   "options": "HRK-.####",
+   "default": "HRK-.####",
+   "hidden": 1
+  },
+  {
+   "fieldname": "kayit_turu",
+   "fieldtype": "Select",
+   "label": "Kayıt türü",
+   "options": "aday\nfirsat\nkisi\nkurum",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "belge_turu",
+   "fieldtype": "Link",
+   "label": "Belge türü",
+   "options": "DocType",
+   "reqd": 1
+  },
+  {
+   "fieldname": "belge_adi",
+   "fieldtype": "Dynamic Link",
+   "label": "Belge",
+   "options": "belge_turu",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "tur",
+   "fieldtype": "Select",
+   "label": "Olay türü",
+   "options": "kayit\narama\neposta\ntoplanti\nziyaret\nnot\ndonusum\nteklif\natama\ndurum\ndosya\ndestek",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ozet",
+   "fieldtype": "Small Text",
+   "label": "Özet"
+  },
+  {
+   "fieldname": "ek",
+   "fieldtype": "Data",
+   "label": "Yeni durumun ya da sorumlunun adı"
+  },
+  {
+   "fieldname": "asama",
+   "fieldtype": "Check",
+   "label": "Aşama olayı",
+   "default": "0"
+  },
+  {
+   "fieldname": "yapan",
+   "fieldtype": "Link",
+   "label": "Yapan kullanıcı",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tarih",
+   "fieldtype": "Date",
+   "label": "Gün",
+   "reqd": 1,
+   "in_list_view": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Hareket",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "track_changes": 1
+}

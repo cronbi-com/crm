@@ -1,0 +1,344 @@
+/*
+ * Masaüstü karar kutusu. Solda liste, sağda ayrıntı paneli durur.
+ * Yüzeyler beyazdır, büyük yarıçaplıdır ve yüzey gölgesi taşır. Kenarlık ve renkli kenar çizgisi yoktur.
+ */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+/* Süzgeç çubuğu sayfa kayarken üstte kalır. */
+.cubuk {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b3) var(--sp-bosluk-b5);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.sekmeler {
+  padding: var(--sp-bosluk-b1);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.secenek {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/* Sayı rozeti. antd varsayılan kırmızısı kullanılmaz. Yazı en az 14 px olur. */
+.sayac :global(.ant-badge-count) {
+  min-inline-size: var(--sp-bosluk-b5);
+  block-size: var(--sp-bosluk-b5);
+  padding-inline: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  box-shadow: none;
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-bosluk-b5);
+}
+
+.sayac[data-ton='uyari'] :global(.ant-badge-count) {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.sekmeCumlesi {
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.sonuc:empty {
+  display: none;
+}
+
+.sonucCumlesi {
+  margin: 0;
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/* Liste ve ayrıntı yan yana durur. Liste dar, ayrıntı geniş olur. */
+.bolme {
+  display: grid;
+  grid-template-columns: minmax(16rem, 2fr) minmax(20rem, 3fr);
+  align-items: start;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+.liste {
+  min-inline-size: 0;
+}
+
+.satirlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * Liste satırı. Solda kararı seçen düğme, sonda AI düğmesi durur.
+ * Yüzey satırın tamamındadır. Seçili satır beyaz yüzey ve gölgeyle ayrılır.
+ * Renk değişimi kısa hareket tokenlarıyla yavaşça olur.
+ */
+.satirKabi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  padding-inline-end: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: transparent;
+  transition:
+    background-color var(--sp-sure-kisa-kapanis) var(--sp-egri),
+    box-shadow var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.satirKabi:hover {
+  background: var(--sp-renk-yuzey-ikincil);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.satirKabi[data-secili='evet'] {
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.satir {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: transparent;
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  text-align: start;
+  cursor: pointer;
+}
+
+.satirEtiketleri,
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.satirBasligi {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.satirMetni {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.satirGunu {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.satirGunu[data-gecikti='true'] {
+  color: var(--sp-durum-uyari-metin);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/* Konu ve durum rozetleri. Simge, yazı ve renk birlikte anlam taşır. */
+.konu,
+.durum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: 0 var(--sp-bosluk-b2);
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  font-weight: var(--sp-agirlik-orta);
+  white-space: nowrap;
+}
+
+.konu {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+}
+
+.durum[data-durum='bekliyor'] {
+  background: var(--sp-durum-bilgi-zemin);
+  color: var(--sp-durum-bilgi-metin);
+}
+
+.durum[data-durum='gecikti'] {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.durum[data-durum='onaylandi'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.durum[data-durum='reddedildi'] {
+  background: var(--sp-durum-hata-zemin);
+  color: var(--sp-durum-hata-metin);
+}
+
+/* Seçili kararın ayrıntı paneli. */
+.ayrinti {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  padding: var(--sp-bosluk-b6);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  min-inline-size: 0;
+}
+
+.ayrintiBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.metin {
+  margin: 0;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.metin time {
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/*
+ * Neden, para etkisi ve son gün yan yana durur. Bunlar ayrıntı kartının içindedir.
+ * Ayrı yüzey almazlar. Kutu içinde kutu olmaz. Üstteki ince çizgi ve boşluk onları ayırır.
+ */
+.bilgiler {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--sp-bosluk-b3) var(--sp-bosluk-b5);
+}
+
+.bilgi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  padding-block-start: var(--sp-bosluk-b3);
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+  min-inline-size: 0;
+}
+
+.bilgiBasligi {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.tutar {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+/* Geciken kararın uyarısı. Uyarı tonu, uyarı simgesi ve "Gecikti" sözü birlikte görünür. */
+.gecikme {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.gecikmeSimgesi {
+  flex: none;
+  margin-block-start: calc((var(--sp-satir-govde) * 1em - 1em) / 2);
+  color: var(--sp-durum-uyari-ikon);
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.gecikmeMetni {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.gecikmeBasligi {
+  margin: 0;
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.eylem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  padding-block-start: var(--sp-bosluk-b2);
+}
+
+.not {
+  margin: 0;
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.dugmeler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: var(--sp-odak-aralik);
+}

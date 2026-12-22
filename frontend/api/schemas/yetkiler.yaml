@@ -1,0 +1,22 @@
+YetkiEkrani:
+  type: string
+  description: İzinleri sunucudan gelen ekranın kimliği.
+  enum: [bugun]
+YetkiAnahtari:
+  type: string
+  description: >-
+    Tek bir izin anahtarı. Bölüm, blok ya da alanı adlandırır. Örneğin
+    `bugun.rakamlar.sirket.katki-payi`.
+  pattern: '^[a-z]+(\.[a-z][a-z-]*){0,3}$'
+EkranYetkileri:
+  type: object
+  description: Bir ekranda kullanıcıya verilen izinler.
+  required: [ekran, izinler]
+  properties:
+    ekran:
+      $ref: '../openapi.yaml#/components/schemas/YetkiEkrani'
+    izinler:
+      type: array
+      description: Verilen anahtarlar. Listede olmayan bölüm, blok ve alan görünmez.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YetkiAnahtari'

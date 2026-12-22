@@ -1,0 +1,362 @@
+/*
+ * Ana AI eylem çubuğu. Yüzen biçim AI düğmesinin yanında açılan bir haptır.
+ * Hap, içindeki hap düğmelerle eş merkezlidir: dış yarıçap tam, dolgu küçük,
+ * iç yarıçap dış yarıçaptan dolgu kadar küçüktür (--sp-yaricap-ic).
+ * Açılır gölge ile yüzeyden ayrılır. Saydamlık kullanılmaz.
+ * İnce açık kenar çizgisi çubuğu koyu bölümün üstünde de ayırır. Açık sayfada çizgi görünmez.
+ * Koyu zeminde klavye odak çizgisi vurgu rengindedir. Böylece çizgi görünür.
+ */
+.kok[data-bicim='yuzen'] {
+  --dis-yaricap: var(--sp-yaricap-tam);
+  --dis-dolgu: var(--sp-bosluk-b1);
+  --sp-odak-renk: var(--sp-renk-vurgu-dolgu);
+
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: 1100;
+  display: inline-flex;
+  gap: var(--sp-bosluk-b1);
+  padding: var(--dis-dolgu);
+  border-radius: var(--dis-yaricap);
+  background: var(--sp-renk-birincil);
+  box-shadow:
+    var(--sp-golge-acilir),
+    0 0 0 1px var(--sp-renk-ayirici);
+}
+
+/*
+ * Sakin hareket. Çubuk ani belirmez, ani kaybolmaz, yer değiştirirken ışınlanmaz.
+ * - giriyor: düğme tarafından açılarak gelir. Düğmenin altındaysa yukarıdan aşağı açılır.
+ * - yerinde: başka düğmeye geçince yeni yerine yumuşakça kayar (translate geçişi).
+ * - cikiyor: düğmeye doğru kapanarak gider. Bu sırada tıklanamaz.
+ * Konum `translate` ile verilir. Böylece açılış hareketi (`transform`) ile karışmaz.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .kok[data-bicim='yuzen'][data-hareket='giriyor'] {
+    animation: cubukAltaAcil var(--sp-sure-sahne-acilis) var(--sp-egri) backwards;
+  }
+
+  .kok[data-bicim='yuzen'][data-hareket='giriyor'][data-yon='ust'] {
+    animation-name: cubukUsteAcil;
+  }
+
+  .kok[data-bicim='yuzen'][data-hareket='yerinde'] {
+    transition: translate var(--sp-sure-sahne-acilis) var(--sp-egri);
+  }
+
+  .kok[data-bicim='yuzen'][data-hareket='cikiyor'] {
+    pointer-events: none;
+    animation: cubukUsteKapan var(--sp-sure-sahne-kapanis) var(--sp-egri) forwards;
+  }
+
+  .kok[data-bicim='yuzen'][data-hareket='cikiyor'][data-yon='ust'] {
+    animation-name: cubukAltaKapan;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kok[data-bicim='yuzen'][data-hareket='cikiyor'] {
+    display: none;
+  }
+}
+
+/* Düğmenin altındaki çubuk: üst kenardan aşağı doğru açılır. */
+@keyframes cubukAltaAcil {
+  from {
+    transform: translateY(calc(var(--sp-bosluk-b2) * -1));
+    clip-path: inset(0 0 100% 0 round var(--sp-yaricap-tam));
+  }
+
+  to {
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0 round var(--sp-yaricap-tam));
+  }
+}
+
+/* Düğmenin altındaki çubuk: yukarı, düğmeye doğru kapanır. */
+@keyframes cubukUsteKapan {
+  from {
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0 round var(--sp-yaricap-tam));
+  }
+
+  to {
+    transform: translateY(calc(var(--sp-bosluk-b2) * -1));
+    clip-path: inset(0 0 100% 0 round var(--sp-yaricap-tam));
+  }
+}
+
+/* Düğmenin üstündeki çubuk: alt kenardan yukarı doğru açılır. */
+@keyframes cubukUsteAcil {
+  from {
+    transform: translateY(var(--sp-bosluk-b2));
+    clip-path: inset(100% 0 0 0 round var(--sp-yaricap-tam));
+  }
+
+  to {
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0 round var(--sp-yaricap-tam));
+  }
+}
+
+/* Düğmenin üstündeki çubuk: aşağı, düğmeye doğru kapanır. */
+@keyframes cubukAltaKapan {
+  from {
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0 round var(--sp-yaricap-tam));
+  }
+
+  to {
+    transform: translateY(var(--sp-bosluk-b2));
+    clip-path: inset(100% 0 0 0 round var(--sp-yaricap-tam));
+  }
+}
+
+.kok[data-bicim='yuzen'] .dugme {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline: var(--sp-bosluk-b4);
+  border: 0;
+  border-radius: var(--sp-yaricap-ic);
+  background: transparent;
+  color: var(--sp-renk-birincil-ustu-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.kok[data-bicim='yuzen'] .dugme:hover {
+  background: var(--sp-renk-birincil-uzerinde);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.kok[data-bicim='yuzen'] .dugme :global(.anticon) {
+  color: var(--sp-renk-vurgu-dolgu);
+}
+
+/*
+ * Telefon sayfası: üç düğme yan yana ve eşit genişliktedir. Simge yazının üstündedir.
+ * Sayfanın yarıçapı büyük, dolgusu b4'tür. Düğmeler eş merkezli iç yarıçapı alır.
+ * 320 CSS piksel genişlikte üç düğme sığar. Yazı kelime aralarından sarılır.
+ */
+.kok[data-bicim='sayfa'] {
+  --dis-yaricap: var(--sp-yaricap-buyuk);
+  --dis-dolgu: var(--sp-bosluk-b4);
+
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-bosluk-b2);
+}
+
+.kok[data-bicim='sayfa'] .dugme {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b1);
+  border: 0;
+  border-radius: var(--sp-yaricap-ic);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+  text-align: center;
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: manual;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.kok[data-bicim='sayfa'] .dugme:active {
+  background: var(--sp-renk-ayirici);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.kok[data-bicim='sayfa'] .dugme :global(.anticon) {
+  font-size: var(--sp-yazi-baslik2);
+  color: var(--sp-renk-birincil);
+}
+
+.kok[data-bicim='sayfa'] .dugme[aria-disabled='true'] {
+  color: var(--sp-renk-devre-disi-metin);
+}
+
+.kok[data-bicim='sayfa'] .dugme[aria-disabled='true'] :global(.anticon) {
+  color: var(--sp-renk-devre-disi-metin);
+}
+
+.kok[data-bicim='sayfa'] .yasakMetni {
+  align-items: center;
+}
+
+/* Kapalı düğmelerin nedenleri düğmelerin altında tam satırdır. */
+.nedenler {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: var(--sp-bosluk-b2);
+  margin: var(--sp-bosluk-b2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nedenSatiri {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.nedenSatiri :global(.anticon) {
+  flex: none;
+  margin-block-start: var(--sp-bosluk-b1);
+}
+
+/* Telefon listesi: alt alta tam genişlik satırlar. İnce çizgiyle ayrılır. Kutu içinde kutu yoktur. */
+.kok[data-bicim='liste'] {
+  display: flex;
+  flex-direction: column;
+}
+
+.kok[data-bicim='liste'] .dugme {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline: var(--sp-bosluk-b2);
+  border: 0;
+  background: transparent;
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  text-align: start;
+  cursor: pointer;
+  box-shadow: inset 0 -1px 0 var(--sp-renk-ayirici);
+}
+
+.kok[data-bicim='liste'] .dugme :global(.anticon) {
+  font-size: var(--sp-yazi-buyuk);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * Satır biçimi: içerikle akan sessiz bağlantı düğmeleri. Sabit konum, kart ve kenarlık yoktur.
+ * Böylece tutarın bulunduğu kartın içinde kutu içinde kutu oluşmaz.
+ * AiEylemleri bu biçimi kalıtır.
+ */
+.kok[data-bicim='satir'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b4);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.kok[data-bicim='satir'] .dugme {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baglanti);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Görünen boyut küçük kalsa da dokunma alanı en az token kadardır. */
+.kok[data-bicim='satir'] .dugme::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: max(100%, var(--sp-dokunma-alani));
+  block-size: max(100%, var(--sp-dokunma-alani));
+  transform: translate(-50%, -50%);
+}
+
+.kok[data-bicim='satir'] .dugme:hover {
+  text-decoration: underline;
+}
+
+.kok[data-bicim='satir'] .dugme :global(.anticon) {
+  font-size: var(--sp-yazi-govde);
+}
+
+/*
+ * Kapalı eylem: izin yok. Kilit simgesi ve imleç durumu söyler. Saydamlık kullanılmaz.
+ * Telefonda neden düğmenin altında görünür yazıdır. Masaüstünde neden ipucundadır.
+ */
+.dugme[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.yasakMetni {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.kok[data-bicim='liste'] .dugme[aria-disabled='true'] {
+  align-items: flex-start;
+  padding-block: var(--sp-bosluk-b2);
+  color: var(--sp-renk-devre-disi-metin);
+}
+
+.kok[data-bicim='liste'] .dugme[aria-disabled='true'] :global(.anticon) {
+  margin-block-start: var(--sp-bosluk-b1);
+  color: var(--sp-renk-devre-disi-metin);
+}
+
+.neden {
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  white-space: normal;
+}
+
+.kok[data-bicim='yuzen'] .dugme[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.kok[data-bicim='satir'] .dugme[aria-disabled='true'] {
+  color: var(--sp-renk-devre-disi-metin);
+}
+
+.kok[data-bicim='satir'] .dugme[aria-disabled='true']:hover {
+  text-decoration: none;
+}
+
+.soz {
+  min-inline-size: 0;
+}

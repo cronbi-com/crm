@@ -1,0 +1,145 @@
+/*
+ * Masaüstü tablosu. Bütün değerler merkezi tokenlardan gelir.
+ * Tablo asistan iş kartlarıyla aynı yüzeyde durur: beyaz, yuvarlak köşe, yumuşak gölge.
+ * Kaydırma yalnız bu bölgede olur. Sayfa yana taşmaz.
+ */
+.bolge {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Kartın içindeki tablo çerçevesizdir. Kutu içinde kutu olmaz. */
+.bolge[data-yuzey='yok'] {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.tablo {
+  inline-size: 100%;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+/* Köşeleri dış bölge yuvarlar. İç tablo kendi köşesini çizmez. */
+.bolge .tablo :global(.ant-table),
+.bolge .tablo :global(.ant-table-container) {
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin);
+}
+
+.bolge .tablo :global(.ant-table-thead > tr > th),
+.bolge .tablo :global(.ant-table-tbody > tr > td) {
+  padding: var(--sp-tablo-dolgu);
+  vertical-align: top;
+  /* Kelimeler yalnız aralarından sarılır. Kelime ortasından bölünmez. */
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+
+/* Başlık satırı ayrı bir yüzey tonundadır. Başlık köşeleri düzdür. */
+.bolge .tablo :global(.ant-table-thead > tr > th) {
+  background: var(--sp-renk-yuzey-ikincil);
+  border-bottom: 0;
+  border-radius: 0;
+}
+
+.baslikHucresi {
+  white-space: nowrap;
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baslik);
+}
+
+.bolge .tablo :global(.ant-table-tbody > tr > td) {
+  background: var(--sp-renk-yuzey);
+  border-bottom: 1px solid var(--sp-renk-ayirici);
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.bolge .tablo :global(.ant-table-tbody > tr:last-child > td) {
+  border-bottom: 0;
+}
+
+/* Fare satırın üstüne gelince satır hafif bir tona geçer. */
+@media (hover: hover) {
+  .bolge .tablo :global(.ant-table-tbody > tr.ant-table-row:hover > td),
+  .bolge .tablo :global(.ant-table-tbody > tr.ant-table-row > td.ant-table-cell-row-hover) {
+    background: var(--sp-renk-zemin);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+.bolge .tablo :global(td[data-tur='tarih']),
+.bolge .tablo :global(td[data-tur='tutar']),
+.bolge .tablo :global(td[data-tur='durum']) {
+  white-space: nowrap;
+}
+
+.bolge .tablo :global(td[data-tur='tutar']) {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.bolge .tablo :global(td[data-tur='kimlik']) {
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.bolge .tablo :global(td[data-tur='aciklama']) {
+  inline-size: 100%;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/*
+ * AI düğmesinin sütunu. Sütun düğme kadar dardır. Açıklama sütunu kalan alanı alır.
+ * Düğme satırı yükseltmez. Daire satırın ilk metin satırıyla hizalanır.
+ * Tablo kendi bölgesinde yana kayınca bu sütun bölgenin sağ kenarında kalır. Böylece düğme hep görünür.
+ * Hücrenin zemini satırın zeminidir. Kayan yazı düğmenin altından geçer.
+ * Soldaki ince düz çizgi sabit sütunu kayan sütunlardan ayırır.
+ */
+.bolge .tablo :global(.ant-table-thead > tr > th).dugmeHucresi,
+.bolge .tablo :global(.ant-table-tbody > tr > td).dugmeHucresi {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  inline-size: 1%;
+  padding-inline-start: var(--sp-bosluk-b1);
+  white-space: nowrap;
+  box-shadow: inset 1px 0 0 var(--sp-renk-ayirici);
+}
+
+.bolge .tablo :global(.ant-table-thead > tr > th).dugmeHucresi {
+  z-index: 2;
+}
+
+/* Yalnız ekran okuyucunun okuduğu sütun başlığı. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

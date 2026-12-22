@@ -1,0 +1,69 @@
+cozumle:
+  post:
+    operationId: suzgecCozumle
+    tags: [suzgec]
+    summary: Düz bir cümleyi liste süzgecine çevirir.
+    description: >-
+      Kullanıcı bir cümle yazar. Örneğin "pasif çözüm ortakları" yazar. Sunucu cümleyi ekranın
+      adres süzgecine çevirir. Yanıtta anlaşılan süzgeç, anlaşılanı anlatan cümle ve anlaşılmayan
+      parçalar vardır. Ön yüz dönen anahtarları ekranın izin verdiği anahtarlarla yeniden
+      denetler. Tanınmayan anahtar atılır. Bu uç veri değiştirmez. Şimdilik model kullanılmaz.
+      Sunucu sabit kurallarla çözer.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/SuzgecIstegi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/SuzgecCozumu'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+oneriler:
+  get:
+    operationId: suzgecOnerileriGetir
+    tags: [suzgec]
+    summary: Süzgeç kutusu için örnek cümleleri getirir.
+    description: >-
+      Ekrana göre yazılabilecek örnek cümleleri döner. Her cümleyi sunucu çözebilir. Öneriler
+      kullanıcının yazdığı kutunun altında görünür.
+    parameters:
+      - name: ekran
+        in: query
+        required: true
+        description: Önerilerin istendiği ekranın kimliği.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/SuzgecEkrani'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/SuzgecOneriListesi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

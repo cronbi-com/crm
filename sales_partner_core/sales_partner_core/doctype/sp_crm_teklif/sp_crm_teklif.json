@@ -1,0 +1,104 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "firsat",
+  "durum",
+  "para_birimi",
+  "kur",
+  "olusturma_tarihi",
+  "gecerlilik_tarihi",
+  "kalemler"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Seri",
+   "options": "TKL-.####",
+   "default": "TKL-.####",
+   "hidden": 1
+  },
+  {
+   "fieldname": "firsat",
+   "fieldtype": "Link",
+   "label": "Fırsat",
+   "options": "CRM Deal",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "durum",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "taslak\ngonderildi\nkabul\nred",
+   "default": "taslak",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "para_birimi",
+   "fieldtype": "Select",
+   "label": "Para birimi",
+   "options": "TRY\nUSD\nEUR",
+   "default": "TRY",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kur",
+   "fieldtype": "Float",
+   "label": "Kur (1 birimin lira karşılığı)",
+   "default": "1",
+   "reqd": 1,
+   "precision": "6"
+  },
+  {
+   "fieldname": "olusturma_tarihi",
+   "fieldtype": "Date",
+   "label": "Oluşturma günü",
+   "reqd": 1
+  },
+  {
+   "fieldname": "gecerlilik_tarihi",
+   "fieldtype": "Date",
+   "label": "Geçerlilik günü"
+  },
+  {
+   "fieldname": "kalemler",
+   "fieldtype": "Table",
+   "label": "Kalemler",
+   "options": "SP CRM Teklif Kalemi",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Teklif",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "naming_series:",
+ "naming_rule": "By \"Naming Series\" field",
+ "track_changes": 1
+}

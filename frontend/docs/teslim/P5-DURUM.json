@@ -1,0 +1,54 @@
+{
+  "paket": "P5",
+  "durum": "hazir",
+  "tamamlanan": [
+    "1. API sözleşmesi: OrtakAyrintisi (bu_ay_hakedis, performans, musteriler), Karlilik (proje, proje_adi, ortaklar, aylar), OrtakTuru listesi ve ayrıntısı (duzenleyebilir), KuralSeti (duzenleyebilir, son_senaryo_no, yayin_engeli), Senaryo (kural_surumu, turler, sirket_toplami, aylar, en_buyuk_degisiklikler, notlar). Yeni işlemler: POST /turler, PUT/POST/PATCH /turler/{tur}/kurallar/{surum}. POST /senaryolar artık örnek sunucuda çalışır. Kök openapi.yaml değişmedi. tipler.ts yeniden üretildi.",
+    "2. Örnek sunucu: bellekte tür, kural sürümü ve senaryo deposu. Yazma işlemlerini yalnız Sahip yapar. 12 blok türü için sunucu özeti. Koşullu kural şemasına x-duzenleyici ve x-degiskenler eklenir. Senaryo motoru S-0001 ve S-0002 tutarlarını kuruşu kuruşuna üretir. Ortak ve karlılık toplamları karlilik.json ile farksız tutar.",
+    "3. /yonetim/ortaklar ve /yonetim/ortaklar/:ortakKodu: süzgeçler adres sorgusunda (tur, durum, ara), performans cümleleri, müşteriler, aylık hakediş, tür alanları sunucu şemasından etiketlenir.",
+    "4. /yonetim/turler: kod yazmadan yeni ortak türü. Ad, katkılar, ödeme biçimi (nakit, ücretsiz kullanım, bordro), vergi profili, görünürlük politikası ve JSON Schema üreten alan kurucusu.",
+    "5. /yonetim/turler/:tur ve /yonetim/turler/:tur/kurallar/:surum: sürüm listesi, yürürlük tarihi cümlesi, sıralı bloklar, her bloğun ayar formu sunucu şemasından çizilir (SemaForm), sunucu özeti, blok ekleme, taşıma, çıkarma, onaylı sürüm salt okunur, Yeni taslak açın, yayından önce senaryo zorunlu, yayın onayı.",
+    "6. Koşullu kural kurucusu: 'Eğer … ise … olsun' rehberli kurucu JSONLogic üretir, Türkçe önizleme ve örnek değerle deneme vardır. Eksik koşul kaydedilmez, sunucu da 400 döner.",
+    "7. /yonetim/senaryolar ve /yonetim/senaryolar/:no: eski ve taslak toplamları cümleyle, türlere ve aylara göre, en büyük değişiklikler, sunucu notları. Sırada ya da çalışıyor durumundaki senaryo 3 saniyede bir yenilenir.",
+    "8. /yonetim/karlilik: proje, tür ve ortak bazında katkı payı, formül cümlesi, telefonda satır, masaüstünde tablo, grafikler yalnız özetin altında.",
+    "9. Bağımsız standart incelemesi yapıldı. 4 önemli ve 3 küçük bulgu düzeltildi ve teste bağlandı."
+  ],
+  "kalan": [
+    "Gerçek iPhone Safari ve gerçek Android denemesi yapılmadı. Yalnız Playwright öykünmesi çalıştı.",
+    "Gerçek okurla denenmedi.",
+    "Koşullu kural çekmecesindeki önizleme, sonuç alanlarının kayıtlı değerini kullanır. SemaForm değişiklik bildirmediği için canlı değer gösterilmez. Ekranda bu not yazar.",
+    "Senaryo ekranının ornekYol değeri (/yonetim/senaryolar/1) gerçek bir senaryo değildir. Bu adres bulunamadı durumunu açar."
+  ],
+  "komutlar": [
+    { "komut": "npm ci", "sonuc": "pass" },
+    { "komut": "npm run api:denetim && npm run api:tipler", "sonuc": "pass" },
+    {
+      "komut": "npm run kalite",
+      "sonuc": "pass",
+      "not": "Son çalıştırma: 76 test dosyası, 682 test geçti. Çeviri denetimi 0 hata, 2 uyarı (P0 katalog anahtarları). Metin, kontrast, odak, hareket, Spectral ve derleme geçti. Makine yükü çok yüksekken (yük ortalaması 140 üstü) P0 dosyaları yonlendirici.test.tsx ve ozellikler.test.tsx zaman aşımıyla iki kez düştü. İkisi tek başına ve sonraki tam çalıştırmada geçti."
+    },
+    {
+      "komut": "E2E_PORT=5651 npx playwright test testler/p5-*.spec.ts --project=chromium ve --project=webkit",
+      "sonuc": "pass",
+      "not": "Her alt ajan kendi P5 dosyasını iki motorda çalıştırdı. Ortaklar 19+19, türler listesi 14+14, kural sürümleri 24+24, senaryolar 41+41, karlılık 16+16."
+    },
+    {
+      "komut": "E2E_PORT=5651 npx playwright test --workers=2",
+      "sonuc": "pass",
+      "not": "844 testin 842 tanesi geçti. testler/rotalar.spec.ts içindeki bugun (/) adresi WebKit 1024x768 ve masaüstünde zaman aşımıyla düştü. Bu adres P0 ekranıdır. İki test yeniden çalıştırıldı ve 8 genişliğin hepsi geçti. İlk tam çalıştırma 8 işçiyle makine aşırı yüklüyken yapıldı ve 556 test 5 saniyelik başlık beklemesinde düştü. Bu sonuç geçersiz sayıldı."
+    },
+    { "komut": "Firefox testleri", "sonuc": "not_applicable", "not": "Kullanıcı kararıyla çalıştırılmaz." },
+    { "komut": "Gerçek cihaz denemesi", "sonuc": "not_run" }
+  ],
+  "paylasilan_istekler": [
+    "src/katalog/semaForm: SemaForm bileşenine onDegis (değişiklik bildirimi) özelliği eklensin. Koşullu kural önizlemesi böylece sonuç alanlarının canlı değerini gösterir.",
+    "src/katalog/semaForm: EvetHayirAlani içindeki Switch 48 × 24 piksel. Dokunma alanı en az 44 × 44 piksel olsun. testler/p5-yonetim-turler-kurallar.spec.ts bu parça için bir istisna taşır. Düzeltmeden sonra istisna kaldırılmalı.",
+    "src/katalog/MarkaliSecim: Açılan liste bir kez açıldıktan sonra DOM içinde adsız role=listbox kalır. axe aria-input-field-name hatası verir. Listeye erişilebilir ad verilsin.",
+    "scripts/fixtur-uret.mjs: kosullu-kural ayar şemasına x-duzenleyici, x-degiskenler ve gerçek sonuc nesne şeması üreticide yazılsın. Şimdilik örnek sunucu (src/baglanti/api/mock/kurallar.ts) bunları çalışma anında ekler.",
+    "scripts/fixtur-uret.mjs ve src/baglanti/api/mock/bicim.ts: gün adlı tarih metni ve kuruşsuz tutar yardımcıları bicim.ts içine taşınsın. Şimdilik src/baglanti/api/mock/ortaklar.ts içinde yerel kopya var.",
+    "src/uygulama/adresler.ts: yonetim-senaryo ornekYol değeri /yonetim/senaryolar/S-0001 olsun. Şimdiki /yonetim/senaryolar/1 adresi bulunamadı durumunu açar.",
+    "eslint sinir/katman-siniri kuralı özellik testlerinin @/uygulama/test/cizim yardımcısını içe aktarmasını engeller. Özellik testleri için bu yardımcıya izin verilsin ya da yardımcı izinli bir yere taşınsın.",
+    "src/uygulama/yonlendirici.test.tsx ve src/uygulama/ozellikler.test.tsx yük altında 1 ve 5 saniyelik beklemede düşebilir. Bekleme süreleri artırılsın.",
+    "testler/rotalar.spec.ts ve testler/erisilebilirlik.spec.ts 5 saniyelik başlık beklemesi kullanır. Paralel paketler aynı makinede çalışınca bu süre yetmez. P5 dosyaları 30 saniye bekler."
+  ],
+  "notlar": "Kararlar: (1) Yeni yazma işlemleri kök openapi.yaml dosyasına dokunmadan, P5 dosyalarındaki mevcut yol öğelerine eklendi. Yeni şemalar satır içinde tanımlandı. (2) Yazma yetkisi sunucudan duzenleyebilir alanıyla gelir. Ön yüz bu alana göre düğmeleri gizler. Sunucu ayrıca 403 döner. (3) Muhasebe ve operasyon bu ekranları yalnız okur. Ortak ve ağ lideri 403 durumunu görür. Başlık her durumda adres başlığı kalır. (4) Yayın için sunucu yayin_engeli cümlesi verir: blok, yürürlük tarihi (bugünden sonra), tamamlanmış senaryo gerekir. Taslak her kaydedilince son senaryo boşalır. (5) Örnek sunucu yalnız maaş ve prim ayarlarının tutar etkisini hesaplar. Öteki değişikliklerde senaryo bunu notlarda açıkça yazar. (6) Senaryo tutarı türün değişken ödemesidir: nakit türlerde hakediş, bordroda prim, ücretsiz kullanımda kullanım değeri. (7) Yeni tür iki projede de boş bir v1 taslağıyla açılır. (8) Ortaklar arası bağlantılar TanStack Link ile yapılır, çünkü örnek sunucunun durumu bellektedir. (9) Karlılık grafiği yatay çubuktur. 320 pikselde 12 dikey ay etiketi 14 piksel metinle sığmaz."
+}

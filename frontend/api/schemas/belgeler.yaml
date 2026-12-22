@@ -1,0 +1,133 @@
+Belge:
+  type: object
+  description: Ortağın bir ödeme için kesmesi gereken belge.
+  required:
+    [
+      no,
+      odeme_talebi_no,
+      ortak_kodu,
+      ortak_adi,
+      tur,
+      ay,
+      tutar,
+      durum,
+      son_tarih,
+      aciklama,
+      adimlar,
+      fatura,
+      alici,
+      dosya,
+    ]
+  properties:
+    no:
+      type: string
+      description: Belgenin numarası.
+    odeme_talebi_no:
+      type: string
+      description: Belgenin ait olduğu ödeme talebi.
+    ortak_kodu:
+      type: string
+      description: Belgeyi kesecek ortağın kodu.
+    ortak_adi:
+      type: string
+      description: Belgeyi kesecek ortağın adı.
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/BelgeTuru'
+    ay:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    durum:
+      type: string
+      description: |
+        Belgenin durumu. `kesilmeli` belge bekleniyor demektir.
+        `yuklendi` belge geldi ve muhasebe ödemeyle eşleştiriyor demektir.
+        `onaylandi` belge ödemeyle eşleşti demektir.
+      enum: [kesilmeli, yuklendi, onaylandi]
+    son_tarih:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    aciklama:
+      type: string
+      description: Ortağın ne yapacağını ya da belgenin durumunu anlatan yalın cümle.
+    adimlar:
+      type: array
+      description: Belgeyi kesmenin sıralı adımları. Her adım fiille biten tek bir iştir.
+      items:
+        type: string
+    fatura:
+      type: object
+      description: Belgeye yazılacak tutarlar. Bütün tutarları sunucu hesaplar.
+      required: [kdv_haric, kdv_orani, kdv, toplam, stopaj_orani, stopaj]
+      properties:
+        kdv_haric:
+          $ref: '../openapi.yaml#/components/schemas/Tutar'
+        kdv_orani:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: KDV oranı. Belgede KDV yoksa boştur.
+        kdv:
+          type: [number, 'null']
+          description: KDV tutarı. Belgede KDV yoksa boştur.
+        toplam:
+          $ref: '../openapi.yaml#/components/schemas/Tutar'
+        stopaj_orani:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+          description: Stopaj oranı. Muhasebe belirlemediyse boştur.
+        stopaj:
+          type: [number, 'null']
+          description: Stopaj tutarı. Muhasebe belirlemediyse boştur.
+    alici:
+      type: object
+      description: Belgenin kesileceği şirket.
+      required: [unvan, vergi_dairesi, vergi_no, adres]
+      properties:
+        unvan:
+          type: string
+          description: Şirketin tam adı.
+        vergi_dairesi:
+          type: string
+          description: Şirketin vergi dairesi.
+        vergi_no:
+          type: string
+          description: Şirketin vergi numarası.
+        adres:
+          type: string
+          description: Şirketin açık adresi.
+    dosya:
+      type: [object, 'null']
+      description: Yüklenen belgenin bilgisi. Dosyanın içeriği gelmez. Belge yüklenmediyse boştur.
+      required: [ad, tur, boyut, yuklenme_tarihi]
+      properties:
+        ad:
+          type: string
+          description: Dosyanın adı.
+        tur:
+          type: string
+          description: Dosyanın türü, örneğin `application/pdf`.
+        boyut:
+          type: integer
+          minimum: 0
+          description: Dosyanın bayt cinsinden boyutu.
+        yuklenme_tarihi:
+          $ref: '../openapi.yaml#/components/schemas/Tarih'
+    eylemler:
+      $ref: '../openapi.yaml#/components/schemas/KayitEylemleri'
+BelgeListesi:
+  type: object
+  description: Kullanıcının belgeleri.
+  required: [belgeler, ortak_belge_turu]
+  properties:
+    belgeler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Belge'
+    ortak_belge_turu:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/BelgeTuru'
+        - type: 'null'
+      description: |
+        Ortağın vergi profilindeki belge türü. Yönetim ekibinde boştur.
+        `bordro` ise ortak belge kesmez. Prim bordroya eklenir.

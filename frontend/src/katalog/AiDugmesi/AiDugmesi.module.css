@@ -1,0 +1,106 @@
+/*
+ * Ana AI düğmesi. Görünen kısım küçük sarı dairedir.
+ * Düğmenin kendisi dokunma alanı kadardır: ince işaretçide 44, parmakta 48 CSS piksel.
+ * Düğmenin köşesi yoktur. Böylece klavye odak çizgisi düz durur.
+ * Üzerine gelince daire hafifçe kalkar. Değişim kısa hareket tokenlarıyla yavaşça olur.
+ */
+.kok {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.karakter {
+  transition: box-shadow var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+@media (hover: hover) {
+  .kok:hover .karakter {
+    box-shadow: var(--sp-golge-acilir);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+/* Çubuk açıkken daire kalkık kalır. Böylece hangi düğmenin açık olduğu görünür. */
+.kok[aria-expanded='true'] .karakter {
+  box-shadow: var(--sp-golge-acilir);
+}
+
+/*
+ * Yerleşim. Düğmenin yerini yalnız bu ana parça verir. Özellik ve parça düğmeyi kendisi boyamaz.
+ * Dokunma alanı yalnız dikeyde taşar. Yatayda taşmaz. Böylece sayfa hiçbir zaman yana kaymaz.
+ */
+
+/*
+ * Başlık satırındaki düğme. Daire başlığın üst kenarıyla hizalanır.
+ * Dokunma alanı yalnız yukarı taşar. Aşağıda yer kaplar.
+ * Böylece dokunma alanı ve klavye odak çizgisi alttaki metnin üstüne binmez.
+ */
+.kok[data-yer='baslik'] {
+  align-self: start;
+  margin-block-start: calc((var(--sp-simge-kucuk) - var(--sp-dokunma-alani)) / 2);
+}
+
+/*
+ * Satırın sonundaki düğme. Satır bir metin satırı kadar yükselir.
+ * Daire satırın ilk metin satırıyla aynı hizadadır.
+ */
+.kok[data-yer='satir'] {
+  vertical-align: top;
+  margin-block: calc((var(--sp-satir-govde) * 1em - var(--sp-dokunma-alani)) / 2);
+}
+
+/*
+ * Başlık satırı: solda başlık, sağda düğme. Düğme akışın içindedir. Metnin üstüne binmez.
+ * Başlık uzunsa kendi sütununda alt satıra sarılır. Düğme sağ üstte kalır.
+ */
+.baslikSatiri {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.baslikIcerigi {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/*
+ * İlk satır kabı. Alan türündeki parçalar başlığı taşıyan kaba bu sınıfı ekler.
+ * Kabın ilk öğesi ile düğme aynı satırda durur. İlk öğe başlıktır. Başlık yoksa ilk satırdır.
+ * Düğme kabın en başındaysa kendi satırında sağda durur. Diğer öğeler tam genişliktedir.
+ * Satır aralığı parçanın kendi aralığıdır.
+ * Sınıf iki kez yazılır. Böylece parçanın kendi flex düzeni bu kuralın önüne geçmez.
+ */
+.ilkSatirKabi.ilkSatirKabi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--sp-bosluk-b2);
+  align-items: start;
+}
+
+.ilkSatirKabi > * {
+  grid-column: 1 / -1;
+}
+
+.ilkSatirKabi > :first-child {
+  grid-column: 1;
+}
+
+.ilkSatirKabi > .kok {
+  grid-column: 2;
+  grid-row: 1;
+}

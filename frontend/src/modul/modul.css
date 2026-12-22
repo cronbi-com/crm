@@ -1,0 +1,79 @@
+/*
+ * Modülün kök öğesi. Derleme bu dosyadaki ve `tasarim/` altındaki genel kuralları
+ * `.sp-crm-modulu` sınıfının içine alır. Böylece ev sahibinin sayfası etkilenmez.
+ *
+ * Kök öğe ev sahibinin verdiği alana sığar. En az genişlik burada sıfırlanır.
+ * Yoksa dar ekranda ev sahibinin kenar boşluğu sayfayı yana taşırır.
+ * Kök öğe kendi katman bağlamını açar. İçerideki z-index ev sahibinin öğelerini örtmez.
+ */
+.sp-crm-modulu {
+  min-width: 0;
+  isolation: isolate;
+}
+
+/*
+ * Açılır pencere katmanı yer kaplamaz ve zemin çizmez.
+ * Katman kendi katman bağlamını açmaz. Pencereler ev sahibinin üst çubuğunun üstünde açılır.
+ */
+.sp-crm-modulu-katman {
+  background: none;
+  isolation: auto;
+}
+
+/*
+ * Ev sahibinin taban sıfırlaması modülün içinde geri alınır.
+ *
+ * Ev sahibi sayfa (örneğin Tailwind "preflight") her öğenin kenar boşluğunu, bağlantının
+ * alt çizgisini ve düğmenin yazısını sıfırlar. Uygulama tek başına çalışırken bu sıfırlama yoktur.
+ * Ekranlar tarayıcının varsayılan değerlerine göre kuruldu. `revert` o değerleri geri getirir.
+ *
+ * Kuralların özgüllüğü sıfırdır. Modülün kendi stilleri ve antd stilleri her zaman bunların önüne geçer.
+ * Sınır: ev sahibi aynı öğeye katmansız ve daha özgül bir kural yazdıysa o kural geçerli kalır.
+ */
+:where(.sp-crm-modulu) * {
+  margin: revert;
+  padding: revert;
+  border: revert;
+}
+
+:where(.sp-crm-modulu) :where(a) {
+  color: revert;
+  text-decoration: revert;
+}
+
+:where(.sp-crm-modulu) :where(h1, h2, h3, h4, h5, h6) {
+  font-size: revert;
+  font-weight: revert;
+}
+
+:where(.sp-crm-modulu) :where(ol, ul, menu) {
+  list-style: revert;
+}
+
+:where(.sp-crm-modulu) :where(img, svg, video, canvas, audio, iframe, embed, object) {
+  display: revert;
+  vertical-align: revert;
+}
+
+:where(.sp-crm-modulu) :where(img, video) {
+  max-width: revert;
+  height: revert;
+}
+
+:where(.sp-crm-modulu) :where(button, input, select, optgroup, textarea) {
+  font: revert;
+  font-feature-settings: revert;
+  font-variation-settings: revert;
+  letter-spacing: revert;
+  color: revert;
+  border-radius: revert;
+  background-color: revert;
+  opacity: revert;
+  appearance: revert;
+}
+
+:where(.sp-crm-modulu) :where(table) {
+  text-indent: revert;
+  border-color: revert;
+  border-collapse: revert;
+}

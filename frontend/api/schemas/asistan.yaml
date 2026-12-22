@@ -1,0 +1,558 @@
+AsistanKipi:
+  type: string
+  description: |
+    Sorunun kipi. `sor` bilgi ister. `taslak` taslak hazırlatır. `islem` bir iş başlatmak ister.
+    Asistan hiçbir kipte kural yayınlamaz ve ödeme onaylamaz.
+  enum: [sor, taslak, islem]
+AsistanOnerisi:
+  type: object
+  description: |
+    Sonraki en iyi adım önerisi. Sunucu öneriyi sabit kurallarla seçer ve sıralar.
+    `adres` varsa öneri o ekrana gider. Yoksa öneri asistana `soru` olarak sorulur.
+  required: [kod, soru, neden, oncelik, kaynak]
+  properties:
+    kod:
+      type: string
+      description: Önerinin kodu.
+    soru:
+      type: string
+      description: Kullanıcıya önerilen soru ya da iş. Tutar içermez.
+    kip:
+      $ref: '#/AsistanKipi'
+    neden:
+      type: string
+      description: Önerinin neden gösterildiğini anlatan tek yalın cümle.
+    oncelik:
+      type: integer
+      minimum: 1
+      description: Önerinin sırası. 1 en önemlidir. Liste bu sıraya göre gelir.
+    kaynak:
+      type: string
+      description: Öneriyi seçen kuralın kimliği. Örneğin `oneri.belge-bekleniyor`.
+    adres:
+      type: string
+      description: Önerinin götürdüğü uygulama içi ekran. Yoksa öneri asistana sorulur.
+AsistanOneriListesi:
+  type: object
+  description: Rol, ekran ve kayda göre sıralı öneriler.
+  required: [oneriler]
+  properties:
+    oneriler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/AsistanOnerisi'
+AsistanGeriBildirimi:
+  type: object
+  description: Bir cevap için kullanıcının geri bildirimi. Kalite döngüsünde kullanılır.
+  required: [mesaj, deger]
+  properties:
+    mesaj:
+      type: string
+      minLength: 1
+      description: Cevabın kodu. Çalışma kodu ya da mesaj anahtarıdır.
+    deger:
+      type: string
+      description: '`iyi` cevap faydalıydı demektir. `kotu` faydalı değildi demektir.'
+      enum: [iyi, kotu]
+    neden:
+      type: string
+      maxLength: 280
+      description: İsteğe bağlı kısa neden.
+AsistanGeriBildirimKaydi:
+  type: object
+  description: Kaydedilen geri bildirimin kodu.
+  required: [kod]
+  properties:
+    kod:
+      type: string
+      description: Geri bildirim kaydının kodu.
+AsistanAramaSonucu:
+  type: object
+  description: |
+    Kullanıcının görebildiği bir kayıt. Tutar ya da gizli alan içermez.
+    Sunucu her aramada rolü ve kapsamı yeniden denetler.
+  required: [tur, kimlik, baslik, aciklama, adres]
+  properties:
+    tur:
+      type: string
+      description: Kaydın türü.
+      enum: [ortak, musteri, odeme, karar]
+    kimlik:
+      type: string
+      description: Kaydın kodu.
+    baslik:
+      type: string
+      description: Kaydın yalın adı.
+    aciklama:
+      type: string
+      description: Kaydı tanıtan kısa cümle. Tutar içermez.
+    adres:
+      type: string
+      description: Kaydın açıldığı uygulama içi ekran.
+AsistanAramaListesi:
+  type: object
+  description: Arama sonuçları. Türlerine göre sıralıdır. En çok 12 sonuç gelir.
+  required: [sorgu, sonuclar]
+  properties:
+    sorgu:
+      type: string
+      description: Aranan metin.
+    sonuclar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/AsistanAramaSonucu'
+AsistanKapsami:
+  type: object
+  description: Sorunun kapsamı. Ekranda görünen kapsam düğmelerinden gelir.
+  properties:
+    ay:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    ortak_kodu:
+      type: string
+      description: Sorunun ilgili olduğu ortağın kodu.
+    nesne:
+      $ref: '#/AsistanNesnesi'
+    suzgec:
+      type: object
+      description: Ekranın adres süzgeçleri. Yalnız tanınan anahtarlar gelir.
+      additionalProperties:
+        type: string
+    kayitlar:
+      type: array
+      description: |
+        Ekranda görünen kayıtlar (sözleşme C2). Tutar ya da gizli alan içermez.
+        Sunucu her kaydın yetkisini yeniden denetler. En çok 40 kayıt gelir.
+      maxItems: 40
+      items:
+        $ref: '#/AsistanEkranKaydi'
+AsistanNesnesi:
+  type: object
+  description: Sorunun ilgili olduğu kayıt.
+  required: [tur, kimlik]
+  properties:
+    tur:
+      type: string
+      description: Kaydın türü. Örneğin `hakedis-ayi` ya da `karar`.
+    kimlik:
+      type: string
+      description: Kaydın kimliği.
+AsistanEkranKaydi:
+  type: object
+  description: Ekranda görünen bir kayıt.
+  required: [tur, kimlik]
+  properties:
+    tur:
+      type: string
+      description: Kaydın türü.
+    kimlik:
+      type: string
+      description: Kaydın kimliği.
+    konu:
+      type: string
+      description: Kaydın yalın adı. Tutar içermez.
+AsistanSorusu:
+  type: object
+  description: Asistana sorulan soru.
+  required: [soru]
+  properties:
+    soru:
+      type: string
+      minLength: 1
+      description: Kullanıcının sorusu.
+    adres:
+      type: string
+      description: Sorunun sorulduğu ekranın adresi.
+    kip:
+      $ref: '#/AsistanKipi'
+    kapsam:
+      $ref: '#/AsistanKapsami'
+AsistanKaynagi:
+  type: object
+  description: Cevabın dayandığı kaynak.
+  required: [tur, baslik, adres]
+  properties:
+    tur:
+      type: string
+      description: Kaynağın türü.
+      enum: [hakedis_satiri, ay, kural_seti, ortak, belge, senaryo, karar]
+    baslik:
+      type: string
+      description: Kaynağın adı.
+    adres:
+      type: string
+      description: Kaynağın ekrandaki adresi.
+AracAdimi:
+  type: object
+  description: Asistanın çalıştırdığı gerçek araç adımı. İç düşünce değildir.
+  required: [sira, arac, aciklama, durum, girdi, sonuc]
+  properties:
+    sira:
+      type: integer
+      minimum: 1
+      description: Adımın sırası.
+    arac:
+      type: string
+      description: Çalışan aracın adı. Örneğin `ozet_getir`.
+      enum: [ozet_getir, hakedis_acikla, senaryo_calistir, kural_taslagi_hazirla]
+    aciklama:
+      type: string
+      description: Adımın yalın Türkçe anlatımı.
+    durum:
+      type: string
+      description: Adımın durumu.
+      enum: [tamamlandi, hata]
+    girdi:
+      type: object
+      description: Araca verilen girdiler. Her değer düz metindir.
+      additionalProperties:
+        type: string
+    sonuc:
+      type: string
+      description: Aracın döndürdüğü sonucun yalın Türkçe özeti.
+KartKaynagi:
+  type: object
+  description: Kartın dayandığı kaynak.
+  required: [baslik, adres]
+  properties:
+    baslik:
+      type: string
+      description: Kaynağın adı.
+    adres:
+      type: string
+      description: Kaynağın ekrandaki adresi.
+IzKartAdimi:
+  type: object
+  description: Hakediş izinin bir adımı.
+  required: [blok, aciklama]
+  properties:
+    blok:
+      type: string
+      description: Adımı üreten kural bloğunun adı.
+    aciklama:
+      type: string
+      description: Adımın yalın Türkçe anlatımı.
+    kural_surumu:
+      type: string
+      description: Adımın kural sürümü.
+HakedisAciklamaKartVerisi:
+  type: object
+  description: Hakediş açıklama kartının verisi. Tutar ve iz sunucudan gelir.
+  required: [ozet_cumlesi, tutar, iz]
+  properties:
+    ozet_cumlesi:
+      type: string
+      description: Tutarı anlatan tek cümle.
+    tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    iz:
+      type: array
+      items:
+        $ref: '#/IzKartAdimi'
+SenaryoKartSatiri:
+  type: object
+  description: Senaryo karşılaştırmasının bir satırı.
+  required: [etiket, eski_tutar, yeni_tutar, fark]
+  properties:
+    etiket:
+      type: string
+      description: Satırın adı.
+    eski_tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    yeni_tutar:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+    fark:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+SenaryoKarsilastirmaKartVerisi:
+  type: object
+  description: Senaryo karşılaştırma kartının verisi.
+  required: [senaryo_no, eski_kural, yeni_kural, toplam, ozet_cumlesi, satirlar]
+  properties:
+    senaryo_no:
+      type: string
+      description: Senaryonun numarası.
+    eski_kural:
+      type: string
+      description: Eski kuralın anlatımı.
+    yeni_kural:
+      type: string
+      description: Denenen kuralın anlatımı.
+    toplam:
+      $ref: '#/SenaryoKartSatiri'
+    ozet_cumlesi:
+      type: string
+      description: Sonucu anlatan tek cümle.
+    satirlar:
+      type: array
+      description: En çok etkilenen satırlar. En çok üç satırdır.
+      items:
+        $ref: '#/SenaryoKartSatiri'
+KararKartVerisi:
+  type: object
+  description: Karar kartının verisi. Taslak ya da bekleyen bir karardır.
+  required: [aciklama, durum, adres, eylem_metni]
+  properties:
+    aciklama:
+      type: string
+      description: Kararın yalın Türkçe anlatımı.
+    durum:
+      type: string
+      description: Kararın durumu. `taslak` yalnız öneridir ve kaydedilmez.
+      enum: [taslak, bekliyor]
+    tutar_cumlesi:
+      type: string
+      description: Kararın para etkisini anlatan cümle.
+    son_tarih:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    adres:
+      type: string
+      description: Kararın insan tarafından inceleneceği ekran.
+    eylem_metni:
+      type: string
+      description: İnceleme bağlantısının yazısı. Fiille biter.
+KaynakKartVerisi:
+  type: object
+  description: Kaynak kartının verisi.
+  required: [kaynaklar]
+  properties:
+    kaynaklar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/AsistanKaynagi'
+AsistanKarti:
+  type: object
+  description: |
+    Asistan cevabındaki yapılı kart. Yalnız onaylı katalogdaki bir kartın kimliği ve verisidir.
+    Kart asla JSX, HTML ya da CSS taşımaz. Ön yüz veriyi katalog tanımıyla doğrulayıp çizer.
+  required: [katalog_kimligi, baslik, kaynak, zaman, veri]
+  properties:
+    katalog_kimligi:
+      type: string
+      description: Onaylı kart kimliği.
+      enum: [hakedis-aciklama, senaryo-karsilastirma, karar, kaynak]
+    baslik:
+      type: string
+      description: Kartın başlığı.
+    kaynak:
+      $ref: '#/KartKaynagi'
+    zaman:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    veri:
+      oneOf:
+        - $ref: '#/HakedisAciklamaKartVerisi'
+        - $ref: '#/SenaryoKarsilastirmaKartVerisi'
+        - $ref: '#/KararKartVerisi'
+        - $ref: '#/KaynakKartVerisi'
+AsistanCevabi:
+  type: object
+  description: Asistanın yapılandırılmış cevabı.
+  required: [soru, cevap, uretim, kaynaklar, adimlar, kartlar, zaman]
+  properties:
+    soru:
+      type: string
+      description: Sorulan soru.
+    cevap:
+      type: string
+      description: Cevabın yalın Türkçe metni.
+    uretim:
+      type: string
+      description: Cevabın nasıl üretildiği. `kural` sabit kuralla, `yapay_zeka` yapay zekâyla üretildi demektir.
+      enum: [kural, yapay_zeka]
+    kip:
+      $ref: '#/AsistanKipi'
+    zaman:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    kaynaklar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/AsistanKaynagi'
+    adimlar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/AracAdimi'
+    kartlar:
+      type: array
+      items:
+        $ref: '#/AsistanKarti'
+CalismaIsi:
+  type: object
+  description: Uzun süren bir iş. Örneğin ay kapanışı, senaryo ya da ödeme listesi aktarımı.
+  required: [kod, tur, baslik, durum, durum_cumlesi, baslangic, bitis, adres]
+  properties:
+    kod:
+      type: string
+      description: İşin kodu.
+    tur:
+      type: string
+      description: İşin türü.
+      enum: [ay_kapanisi, senaryo, aktarim]
+    baslik:
+      type: string
+      description: İşin kısa başlığı.
+    durum:
+      type: string
+      description: İşin durumu. Sunucu verir. Ön yüz ilerleme uydurmaz.
+      enum: [sirada, calisiyor, tamamlandi, hata]
+    durum_cumlesi:
+      type: string
+      description: Durumu anlatan yalın cümle.
+    baslangic:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: İşin başladığı gün.
+    bitis:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: İşin bittiği gün.
+    adres:
+      type: string
+      description: İşin ayrıntısının açıldığı ekran.
+CalismaIsiListesi:
+  type: object
+  description: Kullanıcının görebildiği uzun işler. Ortak için liste boştur.
+  required: [isler]
+  properties:
+    isler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/CalismaIsi'
+AsistanCalismasi:
+  type: object
+  description: Sıraya alınan asistan çalışması. Cevap olay akışıyla gelir.
+  required: [kod, akis_adresi]
+  properties:
+    kod:
+      type: string
+      description: Çalışmanın kodu.
+    akis_adresi:
+      type: string
+      description: Olay akışının adresi. API köküne göredir.
+AkisAdimi:
+  type: object
+  description: Akıştaki gerçek araç adımı. İç düşünce değildir.
+  required: [adim_no, arac, durum, aciklama]
+  properties:
+    adim_no:
+      type: integer
+      minimum: 1
+      description: Adımın çalışmadaki sırası. Başladı ve bitti olayları aynı numarayı taşır.
+    arac:
+      type: string
+      description: Çalışan aracın adı. Örneğin `ozet_getir`.
+    durum:
+      type: string
+      description: Adımın durumu.
+      enum: [basladi, tamamlandi, hata]
+    aciklama:
+      type: string
+      description: Adımın yalın Türkçe anlatımı.
+    girdi:
+      type: object
+      description: Araca verilen girdiler. Her değer düz metindir. Girdi tamamlanınca gelir.
+      additionalProperties:
+        type: string
+    sonuc:
+      type: string
+      description: Aracın sonucunun yalın Türkçe özeti. Yalnız bitmiş adımda gelir.
+AkisKarari:
+  type: object
+  description: |
+    İnsan kararı gereken nokta. Asistan kararı vermez.
+    Para ve kural işlerinin onayı her zaman `adres` ekranında bir insan tarafından verilir.
+  required: [karar_kodu, karar_turu, ozet, adres, eylem_metni]
+  properties:
+    karar_kodu:
+      type: string
+      description: Kararın kodu.
+    karar_turu:
+      type: string
+      description: Kararın türü.
+      enum: [onay, secim, eksik_bilgi]
+    ozet:
+      type: string
+      description: Kararı anlatan yalın cümle.
+    adres:
+      type: string
+      description: Kararın verileceği uygulama içi ekran.
+    eylem_metni:
+      type: string
+      description: Bağlantının yazısı. Fiille biter.
+AkisHatasi:
+  type: object
+  description: Çalışmanın hatası.
+  required: [kod, mesaj, yeniden_denenebilir]
+  properties:
+    kod:
+      type: string
+      description: Hatanın kodu.
+    mesaj:
+      type: string
+      description: Hatanın yalın Türkçe anlatımı.
+    yeniden_denenebilir:
+      type: boolean
+      description: Doğruysa kullanıcı aynı soruyu yeniden sorabilir.
+AkisBitisi:
+  type: object
+  description: Çalışmanın sonu.
+  required: [sonuc, uretim, zaman]
+  properties:
+    sonuc:
+      type: string
+      description: Çalışmanın nasıl bittiği.
+      enum: [tamam, durduruldu, hata]
+    uretim:
+      type: string
+      description: Cevabın nasıl üretildiği. `kural` yapay zekâ kullanılmadı demektir.
+      enum: [kural, yapay_zeka]
+    zaman:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+AsistanAkisOlayi:
+  type: object
+  description: |
+    Olay akışının bir olayı. `sira` çalışma içinde artarak gider. Aynı sıra iki kez gelirse ön yüz yok sayar.
+    `tur` hangi alanın dolu olduğunu söyler. Bilinmeyen tür ön yüzde atılır.
+  required: [sira, tur]
+  properties:
+    sira:
+      type: integer
+      minimum: 1
+      description: Olayın sıra numarası.
+    tur:
+      type: string
+      description: Olayın türü.
+      enum: [calisma_basladi, durum, adim, metin, kaynak, kart, karar_gerekli, hata, bitti]
+    calisma_kodu:
+      type: string
+      description: '`calisma_basladi` olayında çalışmanın kodu.'
+    asama:
+      type: string
+      description: '`durum` olayında çalışmanın aşaması.'
+      enum: [kuyrukta, calisiyor, bekliyor]
+    adim:
+      $ref: '../openapi.yaml#/components/schemas/AkisAdimi'
+    parca:
+      type: string
+      description: '`metin` olayında cevaba eklenen yazı parçası.'
+    kaynak:
+      $ref: '../openapi.yaml#/components/schemas/AsistanKaynagi'
+    kart:
+      $ref: '../openapi.yaml#/components/schemas/AsistanKarti'
+    karar:
+      $ref: '../openapi.yaml#/components/schemas/AkisKarari'
+    hata:
+      $ref: '../openapi.yaml#/components/schemas/AkisHatasi'
+    bitti:
+      $ref: '../openapi.yaml#/components/schemas/AkisBitisi'
+AsistanAkisOlayListesi:
+  type: object
+  description: O ana kadar yazılmış olaylar. Akış kurulamazsa yedek yol olarak kullanılır.
+  required: [olaylar, bitti]
+  properties:
+    olaylar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/AsistanAkisOlayi'
+    bitti:
+      type: boolean
+      description: Doğruysa çalışma bitti ve yeni olay gelmez.

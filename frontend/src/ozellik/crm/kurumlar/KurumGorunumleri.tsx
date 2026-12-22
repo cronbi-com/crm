@@ -1,0 +1,132 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { VeriGorunumu } from '@/katalog/VeriGorunumu';
+import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
+import { sayi } from '@/uygulama/bicim';
+import { Bolunmus } from '../ortak/Bolunmus';
+import stiller from '../ortak/crm.module.css';
+import { GrupPanosu } from '../ortak/GrupPanosu';
+import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
+import { KayitKarti } from '../ortak/parcalar';
+import { SayimGorunumu } from '../ortak/SayimGorunumu';
+import type { KurumGorunumu } from './gorunumler';
+import { KurumOzeti } from './KurumListesi';
+import { KurumIcerigi } from './KurumSayfasi';
+import { useKurum, type KurumKarti } from './useKurumlar';
+
+function Kart({ kart, seviye }: { kart: KurumKarti; seviye?: 3 | 4 }) {
+  return (
+    <KayitKarti kod={kart.kod} adres={kart.adres} baslik={kart.ad} seviye={seviye}>
+      <KurumOzeti kart={kart} />
+    </KayitKarti>
+  );
+}
+
+function Tablo({ kartlar }: { kartlar: readonly KurumKarti[] }) {
+  const { t } = useTranslation();
+  const model = useMemo<VeriModeli<KurumKarti>>(
+    () => ({
+      sutunlar: [
+        {
+          anahtar: 'ad',
+          baslik: t('crm:kurumlar.tablo.kurum'),
+          deger: (s) => s.ad,
+          tur: 'metin',
+          birincil: true,
+        },
+        { anahtar: 'sektor', baslik: t('crm:kurumlar.tablo.sektor'), deger: (s) => s.sektor },
+        { anahtar: 'sehir', baslik: t('crm:kurumlar.tablo.sehir'), deger: (s) => s.sehir },
+        {
+          anahtar: 'firsat',
+          baslik: t('crm:kurumlar.tablo.firsat'),
+          deger: (s) => s.firsatCumlesi,
+          tur: 'aciklama',
+        },
+        {
+          anahtar: 'kisi',
+          baslik: t('crm:kurumlar.tablo.kisi'),
+          deger: (s) => s.kisiCumlesi,
+          tur: 'aciklama',
+        },
+      ],
+      satirlar: [...kartlar],
+      satirAnahtari: (s) => s.kod,
+      satirBaglantisi: (s) => s.adres,
+    }),
+    [kartlar, t],
+  );
+  return <VeriGorunumu model={model} baslik={t('crm:kurumlar.tablo.baslik')} aiDugmesi={false} />;
+}
+
+function Ayrinti({ kod }: { kod: string }) {
+  const model = useKurum(kod);
+  return (
+    <KayitSayfasiGovdesi
+      durum={model.durum}
+      hataMesaji={model.hataMesaji}
+      tekrarDene={model.tekrarDene}
+    >
+      {model.kart ? <KurumIcerigi model={model} kart={model.kart} /> : null}
+    </KayitSayfasiGovdesi>
+  );
+}
+
+/**
+ * Kurum listesinin öteki görünümleri: tablo, pano, "Liste ve ayrıntı" ve özet tablo.
+ * Pano kurumları şehrine göre dizer. Özet tablo kurumları sektöre ve şehre göre sayar.
+ * Huni, takvim ve zaman çizelgesi yoktur. Kurumun aşaması, günü ve süre kaydı yoktur.
+ */
+export default function KurumGorunumleri({
+  gorunum,
+  kartlar,
+}: {
+  gorunum: Exclude<KurumGorunumu, 'liste'>;
+  kartlar: readonly KurumKarti[];
+}) {
+  const { t } = useTranslation();
+  if (gorunum === 'tablo') return <Tablo kartlar={kartlar} />;
+  if (gorunum === 'pano') {
+    return (
+      <GrupPanosu
+        liste="kurum"
+        etiket={t('crm:kurumlar.pano.etiket')}
+        kartlar={kartlar}
+        sayiCumlesi={(adet) => t('crm:kurumlar.pano.sayi', { sayi: sayi(adet) })}
+        kartCiz={(kart) => <Kart key={kart.kod} kart={kart} seviye={4} />}
+      />
+    );
+  }
+  if (gorunum === 'pivot') {
+    return (
+      <SayimGorunumu
+        liste="kurum"
+        metinler={{
+          bolge: t('crm:kurumlar.sayim.bolge'),
+          altBaslik: t('crm:kurumlar.sayim.altBaslik'),
+          ozet: (adet) => t('crm:kurumlar.sayim.ozet', { sayi: adet }),
+          bos: t('crm:kurumlar.sayim.bos'),
+        }}
+      />
+    );
+  }
+  return (
+    <Bolunmus
+      adres="/crm/kurumlar"
+      ogeler={kartlar.map((kart) => ({ kod: kart.kod, ad: kart.ad, alt: kart.sehir }))}
+      ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
+      telefonListesi={
+        <ul className={stiller.liste} aria-label={t('crm:kurumlar.bolunmus.liste')}>
+          {kartlar.map((kart) => (
+            <Kart key={kart.kod} kart={kart} />
+          ))}
+        </ul>
+      }
+      metinler={{
+        liste: t('crm:kurumlar.bolunmus.liste'),
+        ayrinti: t('crm:kurumlar.bolunmus.ayrinti'),
+        telefon: t('crm:kurumlar.bolunmus.telefon'),
+        secin: t('crm:kurumlar.bolunmus.secin'),
+      }}
+    />
+  );
+}

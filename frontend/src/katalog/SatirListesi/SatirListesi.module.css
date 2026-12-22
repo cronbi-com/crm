@@ -1,0 +1,212 @@
+/*
+ * Telefon satır listesi. Bütün değerler merkezi tokenlardan gelir.
+ * Satırlar asistan iş kartlarıyla aynı görünür: beyaz yüzey, yuvarlak köşe, yumuşak gölge.
+ * Ayrım boşluk ve gölgeyle yapılır. Renkli kenar çizgisi kullanılmaz.
+ */
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.satir {
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+/*
+ * Kartın içindeki liste çerçevesizdir. Kutu içinde kutu olmaz.
+ * Satırlar ayrı yüzey almaz. Satırlar ince ayırıcı çizgiyle ayrılır.
+ */
+.liste[data-yuzey='yok'] {
+  gap: 0;
+}
+
+.liste[data-yuzey='yok'] > .satir {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.liste[data-yuzey='yok'] > .satir + .satir {
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+.govde,
+.baglanti {
+  display: block;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.baglanti {
+  text-decoration: none;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+@media (hover: hover) {
+  .baglanti:hover {
+    background: var(--sp-renk-zemin);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+/*
+ * AI düğmeli satır. Solda satırın içeriği, sağda düğme durur. Düğme akışın içindedir.
+ * Düğme bağlantının dışındadır. Bağlantı satırın kalan genişliğini alır.
+ */
+.satir[data-ai-dugmeli] {
+  display: flex;
+  align-items: flex-start;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.satir[data-ai-dugmeli] > .govde,
+.satir[data-ai-dugmeli] > .baglanti {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/*
+ * Düğmenin yuvası. Üst dolgu satırın dolgusuyla aynıdır. Böylece düğme ilk satırla hizalanır.
+ * Sağ dolgu küçüktür. Dokunma alanı satırın içinde kalır.
+ */
+.satirSonu {
+  flex: none;
+  padding-block: var(--sp-bosluk-b4);
+  padding-inline-end: var(--sp-bosluk-b2);
+}
+
+/* Bağlantılı satırda üzerine gelme tonu bütün satırı kaplar. Düğmenin yanı da tonlanır. */
+@media (hover: hover) {
+  .satir[data-ai-dugmeli]:has(> .baglanti:hover) {
+    background: var(--sp-renk-zemin);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+
+  .satir[data-ai-dugmeli] > .baglanti:hover {
+    background: none;
+  }
+}
+
+.duzen {
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.metin {
+  flex: 1 1 auto;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.birincil {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.baglanti .birincil {
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Bağlantılı satırın sağındaki ok. Satırın gittiği yeri gösterir. */
+.ok {
+  flex: none;
+  align-self: center;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+}
+
+/*
+ * Etiket ve değer çiftleri ızgarada durur.
+ * Geniş telefonda yan yana iki sütun olur. Dar telefonda tek sütun olur.
+ */
+.ciftler {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+  gap: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.cift {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+/* Açıklama satırın bütün genişliğini alır. */
+.cift[data-tur='aciklama'] {
+  grid-column: 1 / -1;
+}
+
+.etiket {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.deger {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  overflow-wrap: break-word;
+  min-inline-size: 0;
+}
+
+/* Tutar satırın en önemli sayısıdır. Büyük ve kalın yazılır. */
+.deger[data-tur='tutar'] {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.deger[data-tur='tarih'] {
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.deger[data-tur='kimlik'] {
+  font-family: var(--sp-yazi-aile-kod);
+  font-size: var(--sp-yazi-taban);
+}
+
+.deger[data-tur='aciklama'] {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Durum yazısı nötr bir rozet olur. Anlamı yazıdan gelir. */
+.rozet {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  white-space: nowrap;
+}
+
+.liste[data-yuzey='yok'] .govde,
+.liste[data-yuzey='yok'] .baglanti {
+  padding-inline: 0;
+  border-radius: 0;
+}

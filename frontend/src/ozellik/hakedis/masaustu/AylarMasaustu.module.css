@@ -1,0 +1,116 @@
+/*
+ * Hakediş aylarının masaüstü görünümü.
+ * Grafik ile en yeni ay yan yana durur. Tablo altta tam genişliktedir.
+ * Bölümler boşlukla ve beyaz yüzeyle ayrılır. Kenar çizgisi yoktur.
+ * Bütün değerler merkezi tokenlardan gelir.
+ */
+
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.baslik,
+.tabloBolumu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.ust {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+  gap: var(--sp-bosluk-b5);
+  align-items: stretch;
+}
+
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/* Yıl seçimi sayfa kayarken üstte kalır. Zemin rengi altındaki satırları örter. */
+.suzgecCubugu {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b4);
+  padding-block: var(--sp-bosluk-b3);
+  background: var(--sp-renk-zemin);
+}
+
+.metin,
+.kazanc,
+.ikincil,
+.ayAdi {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.kazanc {
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.ikincil {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Kartın başlığı: ay ve durum. AI düğmesi başlık satırının sağ üstünde durur. */
+.sonAyUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.ayAdi {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  align-self: flex-start;
+  min-block-size: var(--sp-dokunma-alani);
+  margin-block-start: auto;
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.hucre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+/* Ödeme cümlesi kelime aralarından sarılır. */
+.sarilir {
+  white-space: normal;
+}

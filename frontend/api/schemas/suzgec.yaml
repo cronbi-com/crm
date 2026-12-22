@@ -1,0 +1,83 @@
+SuzgecEkrani:
+  type: string
+  description: Süzgecin çalıştığı liste ekranının kimliği. Adres tablosundaki kimlikle aynıdır.
+  enum: [yonetim-ortaklar, musteriler, yonetim-odemeler, yonetim-senaryolar]
+SuzgecIstegi:
+  type: object
+  description: Süzgece çevrilecek cümle.
+  required: [ekran, cumle]
+  properties:
+    ekran:
+      $ref: '../openapi.yaml#/components/schemas/SuzgecEkrani'
+    cumle:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Kullanıcının yazdığı düz cümle.
+SuzgecParcasi:
+  type: object
+  description: Anlaşılan tek bir süzgeç değeri. Ekranda kaldırılabilir bir etiket olur.
+  required: [anahtar, deger, etiket]
+  properties:
+    anahtar:
+      type: string
+      description: Adres sorgusundaki anahtar. Örneğin `durum`.
+      pattern: '^[a-z]+$'
+    deger:
+      type: string
+      description: Adres sorgusundaki değer. Örneğin `pasif`.
+    etiket:
+      type: string
+      description: 'Etikette görünen kısa yazı. Örneğin "Durum: Pasif".'
+SuzgecCozumu:
+  type: object
+  description: Cümleden çıkan süzgeç.
+  required: [ekran, arama, parcalar, aciklama, anlasilmayan, uretim]
+  properties:
+    ekran:
+      $ref: '../openapi.yaml#/components/schemas/SuzgecEkrani'
+    arama:
+      type: object
+      description: >-
+        Adres sorgusuna yazılacak değerler. Anahtar ve değer metindir. Ekranın bilmediği anahtar
+        ön yüzde atılır.
+      additionalProperties:
+        type: string
+    parcalar:
+      type: array
+      description: Anlaşılan değerler. Sırası cümledeki sırayla aynıdır.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/SuzgecParcasi'
+    aciklama:
+      type: string
+      description: Sunucunun ne anladığını anlatan düz cümle.
+    anlasilmayan:
+      type: array
+      description: Cümlede anlaşılmayan parçalar. Bu parçalar süzgece girmez.
+      items:
+        type: string
+    uretim:
+      type: string
+      description: >-
+        Cevabın nasıl üretildiği. `ornek-kural` örnek sunucunun sabit kurallarıdır. `kural`
+        gerçek sunucunun kurallarıdır. `model` dil modelidir.
+      enum: [ornek-kural, kural, model]
+SuzgecOnerisi:
+  type: object
+  description: Süzgeç kutusuna yazılabilecek örnek bir cümle.
+  required: [cumle]
+  properties:
+    cumle:
+      type: string
+      description: Örnek cümle. Seçilince kutuya yazılır.
+SuzgecOneriListesi:
+  type: object
+  description: Bir ekranın örnek süzgeç cümleleri.
+  required: [ekran, oneriler]
+  properties:
+    ekran:
+      $ref: '../openapi.yaml#/components/schemas/SuzgecEkrani'
+    oneriler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/SuzgecOnerisi'

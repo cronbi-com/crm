@@ -1,0 +1,292 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+  min-inline-size: 0;
+  background: var(--sp-renk-zemin);
+  color: var(--sp-renk-metin);
+}
+
+.ustCubuk {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-bosluk-b3);
+  padding-block: var(--sp-bosluk-b3);
+  padding-inline: max(var(--sp-sayfa-kenari), env(safe-area-inset-left))
+    max(var(--sp-sayfa-kenari), env(safe-area-inset-right));
+  padding-block-start: max(var(--sp-bosluk-b3), env(safe-area-inset-top));
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.ekranAdi {
+  margin: 0;
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.rol {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  white-space: nowrap;
+}
+
+.icerik {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+  padding: var(--sp-sayfa-kenari);
+  padding-block-end: calc(
+    var(--kabuk-alt-sekme) + env(safe-area-inset-bottom) + var(--sp-sayfa-kenari)
+  );
+}
+
+.altSekmeler {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 3;
+  padding-block-end: env(safe-area-inset-bottom);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-acilir);
+}
+
+.sekmeListesi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sekmeOgesi {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.sekme {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-bosluk-b1);
+  min-block-size: max(var(--kabuk-alt-sekme), var(--sp-dokunma-alani));
+  min-inline-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b1);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sp-renk-metin-ikincil);
+  font-family: inherit;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-baslik);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.sekme:hover {
+  background-color: var(--sp-renk-yuzey-ikincil);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+/* Seçili sekme: koyu metin, kalın yazı ve ikonun arkasında sarı hap. Kenar çizgisi yoktur. */
+.sekme[aria-current='page'] {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.ikon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 56px;
+  block-size: 30px;
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-baslik3);
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.sekme[aria-current='page'] .ikon {
+  background-color: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.cekmece {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+}
+
+/* Her küme kendi yüzeyindedir. Kümeler arasında boşluk vardır. */
+.cekmeceGrubu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  padding: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-zemin);
+}
+
+.cikis {
+  padding-block-start: var(--sp-bosluk-b2);
+}
+
+/* Küme başlığı: koyu, kalın ve önünde sarı kare. */
+.grupBasligi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2) var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  letter-spacing: 0.02em;
+  color: var(--sp-renk-baslik);
+}
+
+.grupBasligi::before {
+  content: '';
+  flex-shrink: 0;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 2px;
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.cekmeceIkonu {
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: var(--sp-yazi-buyuk);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.cekmeceListesi {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cekmeceBaglantisi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-orta);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  text-decoration: none;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.cekmeceBaglantisi:hover {
+  background-color: var(--sp-renk-yuzey);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.cekmeceBaglantisi[aria-current='page'] {
+  font-weight: var(--sp-agirlik-kalin);
+  background-color: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+.cekmeceBaglantisi[aria-current='page'] .cekmeceIkonu {
+  color: var(--sp-renk-vurgu-dolgu);
+}
+
+.yuva {
+  min-inline-size: 0;
+}
+
+/*
+ * Süren işler bütün sayfalarda aynıdır. Sayfanın kendi içeriğinden ayrı durur:
+ * önünde geniş boşluk vardır ve bölüm ekranın iki kenarına kadar ikincil yüzeydedir.
+ */
+.surenIsler {
+  min-inline-size: 0;
+  margin-block-start: var(--sp-bosluk-b7);
+  margin-inline: calc(-1 * var(--sp-sayfa-kenari));
+  padding: var(--sp-bosluk-b5) var(--sp-sayfa-kenari);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.ustSatir {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.basliktakiAsistan {
+  min-inline-size: 0;
+}
+
+/* Yazdırma: yalnız sayfanın içeriği basılır. Üst çubuk ve alt sekmeler basılmaz. */
+@media print {
+  .ustCubuk,
+  .altSekmeler {
+    display: none;
+  }
+}
+
+/*
+ * Menü sayacı: okunmamış bildirim sayısı. Marka sarısı dolgu üstünde mürekkep yazı.
+ * Yazı 14 pikselin altına inmez. Sayaç bir düğme değildir, bağlantının parçasıdır.
+ */
+.menuSayaci {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--sp-bosluk-b5);
+  block-size: var(--sp-bosluk-b5);
+  padding-inline: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Sayı öznitelikten çizilir. Bağlantının erişilebilir adı sayıyı zaten söyler.
+ * Böylece görünen yazı ("Bildirimler") adın içinde kalır (WCAG 2.5.3).
+ */
+.menuSayaci::before {
+  content: attr(data-menu-sayaci);
+}
+
+/* Etiket kalan alanı alır. Böylece sayaç satırın sağ ucunda durur. */
+.cekmeceEtiketi {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Çekmecenin kapatma düğmesi. Görünen simge küçüktür ama dokunma alanı en az 44 pikseldir. */
+.cekmeceKapat {
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+}

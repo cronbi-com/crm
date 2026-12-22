@@ -1,0 +1,121 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "naming_series:",
+ "creation": "2026-12-22 20:00:00.000000",
+ "description": "Elle yapılan abonelik ödemesinin bildirimi.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "naming_series",
+  "odeme_tarihi",
+  "tutar",
+  "dekont_no",
+  "aciklama",
+  "durum",
+  "bildiren",
+  "bildiren_adi",
+  "karar_veren",
+  "karar_veren_adi",
+  "karar_tarihi"
+ ],
+ "fields": [
+  {
+   "fieldname": "naming_series",
+   "fieldtype": "Select",
+   "label": "Seri",
+   "default": "ODM-.####",
+   "hidden": 1,
+   "options": "ODM-.####"
+  },
+  {
+   "fieldname": "odeme_tarihi",
+   "fieldtype": "Date",
+   "label": "Ödeme günü",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "tutar",
+   "fieldtype": "Currency",
+   "label": "Tutar",
+   "reqd": 1,
+   "in_list_view": 1,
+   "non_negative": 1
+  },
+  {
+   "fieldname": "dekont_no",
+   "fieldtype": "Data",
+   "label": "Dekont numarası",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "aciklama",
+   "fieldtype": "Small Text",
+   "label": "Not"
+  },
+  {
+   "fieldname": "durum",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "onay-bekliyor\nonaylandi\nreddedildi",
+   "default": "onay-bekliyor",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "bildiren",
+   "fieldtype": "Link",
+   "label": "Bildiren kullanıcı",
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "fieldname": "bildiren_adi",
+   "fieldtype": "Data",
+   "label": "Bildirenin adı",
+   "reqd": 1
+  },
+  {
+   "fieldname": "karar_veren",
+   "fieldtype": "Link",
+   "label": "Kararı veren kullanıcı",
+   "options": "User"
+  },
+  {
+   "fieldname": "karar_veren_adi",
+   "fieldtype": "Data",
+   "label": "Kararı verenin adı"
+  },
+  {
+   "fieldname": "karar_tarihi",
+   "fieldtype": "Date",
+   "label": "Karar günü"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 20:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Odeme Bildirimi",
+ "naming_rule": "By \"Naming Series\" field",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

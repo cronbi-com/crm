@@ -1,0 +1,150 @@
+{
+  "rotalar": {
+    "musteriler": {
+      "baslik": "Müşterilerim",
+      "soru": "Hangi müşteriler bana kazandırıyor?"
+    },
+    "musteri": {
+      "baslik": "Bir müşteri",
+      "soru": "Bu müşteri ne ödedi, kim getirdi?"
+    }
+  },
+  "ozet": {
+    "baslik": "Müşterilerinizin özeti",
+    "projeBaslik": "Projenin müşteri özeti",
+    "hepsi": "{{sayi}} müşteriniz var.",
+    "aktifSayisi": "{{sayi}} müşteri şu an aktif.",
+    "aktif": "{{sayi}} müşteriniz şu an aktif.",
+    "ayrildi": "{{sayi}} müşteriniz ayrıldı.",
+    "iade": "{{sayi}} müşterinizin satışı iade edildi.",
+    "projeHepsi": "Projede {{sayi}} müşteri var.",
+    "projeAktif": "Projede {{sayi}} müşteri şu an aktif.",
+    "projeAyrildi": "Projede {{sayi}} müşteri ayrıldı.",
+    "projeIade": "Projede {{sayi}} müşterinin satışı iade edildi."
+  },
+  "secim": {
+    "etiket": "Müşteri durumu",
+    "hepsi": "Hepsi",
+    "aktif": "Aktif",
+    "ayrildi": "Ayrıldı",
+    "iade": "İade edildi"
+  },
+  "liste": {
+    "baslik": "Müşteriler",
+    "sayfa": "Listede {{gosterilen}} müşteri görünüyor. {{kalan}} müşteri daha var.",
+    "dahaFazla": "Daha fazla müşteri gösterin",
+    "akilliYerTutucu": "Örneğin: ayrılan müşteriler"
+  },
+  "satir": {
+    "beriOrtak": "{{tarih}} gününden beri müşteriniz.",
+    "olduOrtak": "{{tarih}} müşteriniz oldu.",
+    "beriProje": "{{tarih}} gününden beri projenin müşterisi.",
+    "olduProje": "{{tarih}} projenin müşterisi oldu.",
+    "ayrildi": "{{tarih}} ayrıldı.",
+    "ayrildiTarihsiz": "Bu müşteri ayrıldı.",
+    "iade": "Bu satış iade edildi.",
+    "odeme": "Bu müşteri şimdiye kadar {{tutar}} ödedi.",
+    "odemeYok": "Bu müşteri henüz ödeme yapmadı.",
+    "hakedisOrtak": "Bu müşteri size {{tutar}} hakediş kazandırdı.",
+    "hakedisOrtakYok": "Bu müşteriden henüz hakediş kazanmadınız.",
+    "hakedisProje": "Ortaklar bu müşteriden toplam {{tutar}} hakediş kazandı.",
+    "hakedisProjeYok": "Ortaklar bu müşteriden henüz hakediş kazanmadı.",
+    "kapatanSiz": "Bu satışı siz kapattınız.",
+    "kapatanBaska": "Satışı {{kod}} kodlu ortak kapattı.",
+    "tanistiranSiz": "Bu müşteriyi siz tanıştırdınız.",
+    "tanistiranBaska": "Müşteriyi {{kod}} kodlu ortak tanıştırdı.",
+    "tanistirmaGecerli": "Tanıştırma geçerli. Müşteri {{tarih}} gününden önce satın aldı.",
+    "tanistirmaGecersiz": "Tanıştırma geçersiz. Müşteri {{tarih}} gününden sonra satın aldı."
+  },
+  "bos": {
+    "hepsi": "Henüz müşteriniz yok.",
+    "projeHepsi": "Projede henüz müşteri yok.",
+    "hepsiAciklama": "Bir müşteri satın alınca burada görünür.",
+    "aktif": "Şu an aktif müşteri yok.",
+    "ayrildi": "Ayrılan müşteri yok.",
+    "iade": "Satışı iade edilen müşteri yok.",
+    "suzgecAciklama": "Başka bir durum seçerseniz diğer müşterileri görürsünüz.",
+    "hepsiniGoster": "Bütün müşterileri gösterin"
+  },
+  "bilgi": {
+    "baslik": "Bu sözler ne demek?",
+    "kapatan": "Satışı kapatan ortak, müşteriyle anlaşmayı yapan ortaktır.",
+    "tanistirma": "Tanıştırma, bir ortağın müşteriyi getirmesidir.",
+    "takip": "Müşteri takip süresi bitmeden satın alırsa tanıştırma geçerli olur.",
+    "odeme": "Ödenen tutara iade edilen ödemeler girmez."
+  },
+  "durum": {
+    "yukleniyor": "Müşterileriniz yükleniyor.",
+    "hataBaslik": "Müşteriler yüklenemedi.",
+    "yetkiYok": "Bu bilgiyi göremezsiniz."
+  },
+  "telefon": {
+    "suzgecBasligi": "Listeyi süzün",
+    "araEtiketi": "Ad ya da kod",
+    "araIpucu": "Örneğin Arslan",
+    "araDugmesi": "Arayın",
+    "temizle": "Süzgeçleri temizleyin",
+    "iadeKisa": "İade",
+    "aramaSonucu": "Adında ya da kodunda “{{ara}}” geçen {{sayi}} müşteri var.",
+    "aramadaYok": "Bu aramaya uyan müşteri yok.",
+    "aramadaYokAciklama": "Süzgeçleri temizlerseniz bütün müşteriler yeniden görünür.",
+    "geri": "Müşterilere dönün",
+    "satisCumlesi": "Satış {{tarih}} kapandı.",
+    "calisanSayisi": "Müşterinin {{sayi}} çalışanı var.",
+    "sayilarBasligi": "Müşterinin sayıları",
+    "toplamOdeme": "Toplam ödeme",
+    "toplamOdemeAciklama": "Müşteri şimdiye kadar bu tutarı ödedi. İade edilen ödemeler buna girmez.",
+    "hakedisProje": "Ortakların hakedişi",
+    "hakedisOrtak": "Sizin hakedişiniz",
+    "hakedisProjeAciklama": "Ortaklar bu müşteriden toplam bu tutarı kazandı.",
+    "hakedisOrtakAciklama": "Bu müşteri size bu tutarı kazandırdı.",
+    "fiyat": "Paket fiyatı",
+    "fiyatAylik": "Müşteri paket için her ay bu tutarı öder.",
+    "fiyatYillik": "Müşteri yıllık öder. Bu tutar paketin aylık fiyatıdır.",
+    "getirenBasligi": "Müşteriyi kim getirdi?",
+    "siz": "Siz",
+    "kodluOrtak": "{{kod}} kodlu ortak",
+    "kapatan": "Satışı kapattı",
+    "tanistiran": "Tanıştırdı",
+    "kapatanCumlesi": "Bu ortak satışı kapattı.",
+    "tanistiranCumlesi": "Bu ortak müşteriyi tanıştırdı.",
+    "tanistiranYok": "Bu müşteriyi kimse tanıştırmadı.",
+    "ortagiAc": "Ortağın sayfasını açın",
+    "odemelerBasligi": "Ödemeleri",
+    "odemeSayisi": "Bu müşterinin {{sayi}} ödemesi var.",
+    "iadeSayisi": "Bunlardan {{sayi}} ödeme iade edildi.",
+    "sonOdemeler": "Son {{sayi}} ödeme görünüyor.",
+    "odemeSatiri": "Müşteri bu gün {{tutar}} ödedi.",
+    "odemeIade": "Bu gün ödenen {{tutar}} iade edildi.",
+    "iadeEtiketi": "İade edildi",
+    "butunOdemeleriGorun": "Bütün ödemeleri görün",
+    "sonOdemeleriGorun": "Son 12 ödemeyi görün",
+    "bulunamadi": "Bu müşteri bulunamadı.",
+    "bulunamadiAciklama": "Müşterinin kodu yanlış olabilir. Müşteriler listesinden yeniden seçin."
+  },
+  "masaustu": {
+    "secimYok": "Henüz bir müşteri seçmediniz.",
+    "secimYokAciklama": "Soldaki listeden bir müşteri seçin. Müşterinin bilgileri burada açılır.",
+    "panelBasligi": "{{ad}} adlı müşterinin ayrıntısı",
+    "sutun": {
+      "ad": "Müşteri"
+    },
+    "sekme": {
+      "ozet": "Kim getirdi?",
+      "odemeler": "Ödemeler"
+    },
+    "odemeSutun": {
+      "tarih": "Ödeme günü",
+      "durum": "Durum",
+      "tutar": "Tutar"
+    },
+    "odendi": "Ödendi",
+    "iadeAciklama": "İade edilen ödemeler toplam ödemeye girmez.",
+    "aiSutunu": "Yapay zekâ eylemleri"
+  },
+  "ai": {
+    "musteri": "{{ad}} adlı müşteri",
+    "ortak": "{{ad}} adlı ortak",
+    "bolum": "{{konu}} için {{bolum}}"
+  }
+}

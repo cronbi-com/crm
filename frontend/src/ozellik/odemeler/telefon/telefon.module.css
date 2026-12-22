@@ -1,0 +1,197 @@
+/*
+ * Ödemelerim telefon görünümü.
+ * Kümeler kendi yüzeyiyle ve boşlukla ayrılır. Kenarlık ve renkli kenar çizgisi yoktur.
+ */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-width: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-width: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.paragraf {
+  margin: 0;
+}
+
+.cumleler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.cumleler > p {
+  margin: 0;
+}
+
+/* Beyaz yüzey, büyük köşe, yumuşak gölge. Kenarlık yoktur. */
+.kart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-width: 0;
+  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Başlık ve durum. Ekran darsa durum başlığın altına iner. AI düğmesi sağ üstte kalır. */
+.kartUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  min-width: 0;
+}
+
+.kartBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.cumle {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.vurguluCumle {
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.ikincil {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Tek başına duran bağlantı bir eylemdir. Dokunma alanı en az token kadardır. */
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: var(--sp-dokunma-alani);
+  min-width: var(--sp-dokunma-alani);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Döküm açılır bölümü. Başlık satırı tam genişlikte dokunulur. */
+.dokumAcilir {
+  margin-inline: calc(var(--sp-bosluk-b4) * -1);
+}
+
+.dokumAcilir :global(.ant-collapse-header) {
+  min-height: var(--sp-dokunma-alani);
+  align-items: center !important;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-baslik) !important;
+}
+
+.dokum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+/* Ay kartının başlığı. Altındaki zaman çizgisinden boşlukla ayrılır. */
+.ayBasligi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  padding-block-end: var(--sp-bosluk-b2);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.cizelge {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.cizelge .cizelgeOgesi {
+  min-width: 0;
+  padding-block-end: var(--sp-bosluk-b5);
+}
+
+.cizelge .cizelgeOgesi:last-child {
+  padding-block-end: 0;
+}
+
+.cizelge .cizelgeIsareti {
+  border-color: transparent;
+  background: transparent;
+}
+
+.cizelge .cizelgeIsareti::after {
+  display: none;
+}
+
+.isaret {
+  font-size: var(--sp-yazi-baslik3);
+  color: var(--sp-durum-basari-ikon);
+}
+
+.cizelge .cizelgeIcerigi {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.odeme {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.odemeBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}

@@ -1,0 +1,384 @@
+/*
+ * Ortak türleri ekranlarının telefon görünümü. Bütün değerler merkezi tokenlardan gelir.
+ * Her küme kendi beyaz yüzeyinde durur. Ayrım boşluk ve gölgeyle yapılır.
+ * Kenar çizgisi ve renkli kenar şeridi kullanılmaz.
+ */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.metin,
+.ikincilMetin {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.metin {
+  color: var(--sp-renk-metin);
+}
+
+.ikincilMetin {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Kart: beyaz yüzey, büyük köşe, yumuşak gölge, geniş iç boşluk. */
+.kart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.kartBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.kartUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.numaraliListe {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: sira;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+}
+
+.numaraliListe > li {
+  counter-increment: sira;
+}
+
+.siraNo::before {
+  content: counter(sira) '.';
+  margin-inline-end: var(--sp-bosluk-b2);
+  color: var(--sp-renk-metin-ikincil);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/* Senaryo kartının tamamı dokunulabilir bağlantıdır. */
+.kartBaglantisi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-metin);
+  text-decoration: none;
+}
+
+.baglantiBasligi {
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* antd etiketi en az 14 piksel yazı ve okunur iç boşlukla çizilir. */
+.etiket {
+  margin: 0;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  white-space: normal;
+}
+
+.etiket[data-yon='fazla'] {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.etiket[data-yon='az'] {
+  background: var(--sp-durum-bilgi-zemin);
+  color: var(--sp-durum-bilgi-metin);
+}
+
+.etiket[data-yon='ayni'],
+.etiket[data-yon='notr'] {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+}
+
+.geriBaglantisi {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+}
+
+.eylem {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Görünüm seçici telefon genişliğini doldurur. Her seçenek en az 44 piksel yüksektir. */
+.secici {
+  inline-size: 100%;
+}
+
+/* Açılır bölümün başlığı en az 44 piksel yüksektir. */
+.acilir :global(.ant-collapse-header) {
+  min-block-size: var(--sp-dokunma-alani);
+  align-items: center;
+}
+
+.acilir :global(.ant-collapse-title) {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.acilir {
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Ay ve ortak satırları: etiket ve değer alt alta, tutar sağa yaslanmaz. */
+.ciftler {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b1);
+}
+
+.cift {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.cift dt {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.cift dd {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.satir {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding-block: var(--sp-bosluk-b3);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.satir:last-child {
+  box-shadow: none;
+}
+
+.etiket[data-durum='var'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.etiket[data-durum='yok'] {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.altBaslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/*
+ * Bir kart içindeki ikinci küme. Küme ayrı yüzey almaz. Kutu içinde kutu olmaz.
+ * Üstteki ince çizgi ve boşluk kümeyi ayırır.
+ */
+.ickume {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  padding-block-start: var(--sp-bosluk-b3);
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+/* Seviye tablosu kendi bölgesinde yatay kayar. Sayfa taşmaz. Bölge ayrı yüzey almaz. */
+.izgaraKutusu {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  min-inline-size: 0;
+}
+
+.izgara {
+  inline-size: 100%;
+  min-inline-size: 18rem;
+  border-collapse: collapse;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  font-variant-numeric: tabular-nums;
+}
+
+.izgara caption {
+  caption-side: top;
+  padding-block-end: var(--sp-bosluk-b2);
+  text-align: start;
+  color: var(--sp-renk-metin);
+}
+
+.izgara th,
+.izgara td {
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  text-align: start;
+  white-space: nowrap;
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.izgara thead th {
+  color: var(--sp-renk-metin-ikincil);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.izgara tbody th {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.izgara tbody tr:last-child th,
+.izgara tbody tr:last-child td {
+  box-shadow: none;
+}
+
+.secimler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+}
+
+/* Karşılaştırmada iki tür alt alta durur. Türler ince çizgiyle ayrılır. Kutu içinde kutu olmaz. */
+.yanYana {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b2);
+}
+
+.turAdi {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-govde);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  overflow-wrap: break-word;
+}
+
+ul.etiketler {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Yalnız ekran okuyucunun okuduğu metin. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Blok kartının düğmeleri: iki sütunlu ızgara. Geniş düğmeler iki sütunu kaplar. */
+.dugmeler {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-bosluk-b2);
+}
+
+.genisHucre {
+  grid-column: 1 / -1;
+}
+
+/* İç açılır alan kartın içindedir. Ayrı yüzey almaz. Üstteki ince çizgi onu ayırır. */
+.icAcilir {
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+.icAcilir :global(.ant-collapse-header) {
+  min-block-size: var(--sp-dokunma-alani);
+  align-items: center;
+}

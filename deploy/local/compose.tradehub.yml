@@ -1,0 +1,49 @@
+# İsteğe bağlı ek: tradehub_core uygulamasını aynı bench'e bağlar.
+# Amaç: sales_partner_core ile tradehub_core aynı Frappe CRM verisinde birlikte denenir.
+#
+# Kullanım: docker compose -f compose.yml -f compose.tradehub.yml up -d
+# Uygulamanın klasörü TRADEHUB_CORE_YOLU değişkenidir. Değer yoksa bu deponun yanındaki
+# "tradehub_core" klasörü kullanılır. Klasör salt okunur bağlanır. Bu kurulum o depoyu değiştirmez.
+# Uygulamanın ek Python paketleri "tradehub-paketleri" biriminde durur.
+x-tradehub-birimleri: &tradehub-birimleri
+  - sites:/home/frappe/frappe-bench/sites
+  - logs:/home/frappe/frappe-bench/logs
+  - ../..:/home/frappe/frappe-bench/apps/sales_partner_core
+  - crm-uygulamasi:/home/frappe/frappe-bench/apps/crm
+  - crm-paketleri:/home/frappe/frappe-bench/crm-paketleri
+  - helpdesk-uygulamasi:/home/frappe/frappe-bench/apps/helpdesk
+  - telephony-uygulamasi:/home/frappe/frappe-bench/apps/telephony
+  - helpdesk-paketleri:/home/frappe/frappe-bench/helpdesk-paketleri
+  - ${TRADEHUB_CORE_YOLU:-../../../tradehub_core}:/home/frappe/frappe-bench/apps/tradehub_core:ro
+  - tradehub-paketleri:/home/frappe/frappe-bench/tradehub-paketleri
+
+services:
+  # tradehub_core'un yerelde eksik olan Python paketlerini kurar. Kurulumda bir kez çalışır.
+  tradehub-kur:
+    image: ${FRAPPE_IMAGE}
+    restart: "no"
+    user: root
+    networks: [ic-ag]
+    entrypoint: ["bash", "/home/frappe/frappe-bench/apps/sales_partner_core/deploy/local/tradehub-kur.sh"]
+    volumes: *tradehub-birimleri
+
+  configurator:
+    volumes: *tradehub-birimleri
+    depends_on:
+      tradehub-kur:
+        condition: service_completed_successfully
+
+  create-site:
+    volumes: *tradehub-birimleri
+
+  backend:
+    volumes: *tradehub-birimleri
+
+  websocket:
+    volumes: *tradehub-birimleri
+
+  queue-short:
+    volumes: *tradehub-birimleri
+
+volumes:
+  tradehub-paketleri:

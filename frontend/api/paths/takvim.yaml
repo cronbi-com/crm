@@ -1,0 +1,28 @@
+takvim:
+  get:
+    operationId: takvimGetir
+    tags: [takvim]
+    summary: Bir ayın takvimini getirir.
+    description: >-
+      Ayın önemli günlerini döner. Bunlar ödeme günleri, ay kapanışı günleri ve süresi biten
+      bağlantılardır. Şimdilik yalnız yönetim ekibi görür. Ortak ve ağ lideri 403 alır.
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/AySorgusu'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/TakvimAyi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

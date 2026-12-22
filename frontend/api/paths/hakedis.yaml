@@ -1,0 +1,133 @@
+hakedis:
+  get:
+    operationId: hakedisAyiGetir
+    tags: [hakedis]
+    summary: Bir ayın hakediş satırlarını getirir.
+    description: Ayın satırlarını hesap iziyle döner. Ortak yalnız kendi satırlarını alır.
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/AySorgusu'
+      - name: ortak
+        in: query
+        required: false
+        description: Yönetim ekibi için ortak süzgeci. Ortak rolünde yok sayılır.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/HakedisAyi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+aylar:
+  get:
+    operationId: hakedisAylariGetir
+    tags: [hakedis]
+    summary: Hakediş aylarını getirir.
+    description: Kullanıcının görebildiği ayları toplamlarıyla döner. Yeni ay öncedir.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/AyListesi'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+prim:
+  get:
+    operationId: kadroluPrimleriGetir
+    tags: [hakedis]
+    summary: Kadrolu uzman primlerini getirir.
+    description: Kadrolu uzmanın aylık maaş, kota ve prim satırlarını döner.
+    parameters:
+      - $ref: '../openapi.yaml#/components/parameters/AySorgusu'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/KadroluListesi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+oduller:
+  get:
+    operationId: odulleriGetir
+    tags: [hakedis]
+    summary: Ücretsiz kullanım ödüllerini getirir.
+    description: Mevcut müşterinin tavsiye ödüllerini döner. Ödül nakit değildir.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/OdulListesi'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+aciklama:
+  get:
+    operationId: hakedisAciklamasiGetir
+    tags: [hakedis]
+    summary: Bir tutarın açıklamasını getirir.
+    description: Tutarın hesap izini sırasıyla döner. Açıklama izden üretilir.
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Hakediş satırının kimliği.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/HakedisAciklamasi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

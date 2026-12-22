@@ -1,0 +1,58 @@
+{
+  "paket": "P2",
+  "durum": "hazir",
+  "tamamlanan": [
+    "1. Sözleşme: AgDugumu tur_adi, Musteri toplam_odeme ve tanistirma_bitis_tarihi, Baglanti takip_suresi alanları eklendi. src/baglanti/api/tipler.ts npm run api:tipler ile yeniden üretildi.",
+    "2. Örnek API: ortak ve ağ lideri kendi türünün görünürlük politikasıyla yalnız kendi alt ağını alır. Takip süresi yürürlükteki kural setinin takip süresi bloğundan okunur. Müşterinin ödediği toplam iadesiz ödemelerden gelir. ag.test.ts, musteriler.test.ts ve baglantilar.test.ts eklendi.",
+    "3. /ag ekranı: seviye sözleriyle iç içe liste, Siz satırı, politikanın izin verdiği toplamlar, gizli bilgi için düz cümle, sunucunun politika açıklaması, yönetim ekibi için 10'ar ortak gösterme.",
+    "4. /ag/:kod ekranı: alt ortağın aylık hakedişi, müşteri sayısı ve müşteri adları politikaya göre. 403 ve 404 için düz cümle ve Ağıma dönün bağlantısı.",
+    "5. /musteriler ekranı: her müşteri için cümleler (ne zamandan beri, ne kadar ödedi, ne kadar kazandırdı, kim kapattı ya da tanıştırdı, tanıştırma geçerli mi ve hangi güne kadar). durum süzgeci adreste (?durum=aktif), markalı seçim, geri tuşu önceki süzgece döner, yönetim ekibi için 30'ar müşteri.",
+    "6. /baglantilar ekranı: bağlantı ve paylaşım metni kopyalama (Türkçe onay ve elle kopyalama cümlesi), geçerlilik süresi cümlesi, çerez açıklaması, tıklama, tanıştırma ve satış sayıları cümleyle, tek bağlantıda tek ana düğme, yönetim ekibi için 10'ar bağlantı.",
+    "7. Her ekran için önce başarısız ViewModel testi ve 320 piksel Playwright testi yazıldı, sonra uygulandı, sonra 8 genişliğe genişletildi. Roller: sahip, muhasebe, operasyon, ag-lideri, ortak."
+  ],
+  "kalan": [
+    "Gerçek iPhone Safari ve gerçek Android denemesi yapılmadı. Yalnız Playwright öykünmesi çalıştı.",
+    "Gerçek okurla denenmedi.",
+    "Örnek veride tıklama sayısı hiç yok. Ekran bu durumda 'Tıklama sayısı henüz ölçülmüyor.' der."
+  ],
+  "komutlar": [
+    {
+      "komut": "npm ci",
+      "sonuc": "pass"
+    },
+    {
+      "komut": "npm run kalite",
+      "sonuc": "pass",
+      "not": "Son çalışmada geçti: 61 test dosyası, 507 test. Daha önce makinenin yükü yaklaşık 100 iken iki çalışmada P0'ın yonlendirici.test.tsx içindeki /hakedis testi 1 saniye sınırını aştı. Yük düşünce geçti."
+    },
+    {
+      "komut": "npx vitest run --maxWorkers=3",
+      "sonuc": "pass",
+      "not": "61 test dosyası, 507 test geçti."
+    },
+    {
+      "komut": "E2E_PORT=5621 npx playwright test testler/e2e",
+      "sonuc": "pass",
+      "not": "222 test geçti (Chromium ve WebKit, 3 işçi)."
+    },
+    {
+      "komut": "E2E_PORT=5621 npm run test:e2e (npx playwright test --workers=3)",
+      "sonuc": "pass",
+      "not": "İlk çalışmada 761 test geçti, 77 test yük yüzünden 5 saniyede h1 bulamadı. Hepsi P0'ın rotalar ve erisilebilirlik testleriydi, bütün adreslerde görüldü. --last-failed ile 2 işçide 77 testin hepsi geçti."
+    },
+    {
+      "komut": "Firefox testleri",
+      "sonuc": "not_applicable",
+      "not": "Kullanıcı kararıyla çalıştırılmaz."
+    }
+  ],
+  "paylasilan_istekler": [
+    "src/baglanti/api/tipler.ts P2 şemalarından yeniden üretildi. Birleştirmede bütün paketler alındıktan sonra npm run api:tipler yeniden çalıştırılmalı.",
+    "src/baglanti/api/mock/tipler.ts: MusteriKaydi tipi Omit listesine 'toplam_odeme' ve 'tanistirma_bitis_tarihi' eklenmeli. Bu alanlar dosyada yok, işleyici ekler. Baglanti fixtürü de takip_suresi taşımaz, işleyici ekler.",
+    "src/tasarim/cssDegiskenleri.ts: kebab() baslik1 adını --sp-yazi-baslik-1 yapıyor. Modüller var(--sp-yazi-baslik1) ve var(--sp-yazi-baslik3) kullanıyor. Bu yüzden bütün başlıklar 16 piksele düşüyor. Ad eşlemesi tek yerde düzeltilmeli.",
+    "src/uygulama/ozellikler.test.tsx ve yonlendirici.test.tsx: antd soğuk yüklemesi yük altında 5 saniye ve 1 saniye sınırını aşıyor. Süre artırılmalı ya da antd src/test/kurulum.ts içinde bir kez yüklenmeli.",
+    "src/katalog/CevapBolumu: 320x640 ekranda koyu bölüm çok yer kaplıyor. Bağlantılarım ekranında kopyalama düğmesi ilk görünümün altına iniyor. Telefonda daha az dolgu önerilir.",
+    "src/uygulama/test/cizim.tsx ve sahteOturum.ts özellik klasörlerinden lint sınırı yüzünden kullanılamıyor. Özellik testleri için paylaşılan bir test yardımcısı önerilir. Şimdilik src/ozellik/ag/test/ içinde yerel kopya var."
+  ],
+  "notlar": "Kararlar: 1) Yönetim ekibi çok kayıt görür. Ağda 10, müşterilerde 30, bağlantılarda 10 kayıt açılır. Daha fazla göster düğmesi yalnız ekran durumunu değiştirir, adresi değiştirmez ve odağı ilk yeni kayda taşır. 2) Ağda ortak için seviye 0 'Siz' olur. Yönetim ekibi için en üstteki ortaklar '1. seviye' yazılır. 3) Gizli bilgi satırda bir kez ve neyin gizli olduğunu söyleyerek yazılır. 4) Tanıştırma cümlesi tarih karşılaştırmaz. tanistirma_gecerli ve sunucunun bitiş tarihini kullanır. 5) Ekranlar parasal hesap yapmaz. Yalnız ağdaki kişi sayısı ve listedeki kayıt sayısı sayılır. 6) Ortak rolü artık türünün politikasını alır. istoc-cozum-05 altında kimse olmadığı için yalnız kendini görür."
+}

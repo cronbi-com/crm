@@ -1,0 +1,109 @@
+oturum:
+  get:
+    operationId: oturumGetir
+    tags: [oturum]
+    summary: Oturumu getirir.
+    description: Açık oturumun kullanıcısını, rollerini ve projesini döner. Oturum yoksa 401 döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Oturum'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+  post:
+    operationId: oturumAc
+    tags: [oturum]
+    summary: Oturum açar.
+    description: E-posta ve parolayla oturum açar. Başarılı olursa oturum bilgisi döner.
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/OturumAcIstegi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Oturum'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+  delete:
+    operationId: oturumKapat
+    tags: [oturum]
+    summary: Oturumu kapatır.
+    description: Açık oturumu kapatır. Gövde dönmez.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    responses:
+      '204':
+        description: Oturum kapandı.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+# Aşağıdaki uç kök belgede henüz bağlı değildir.
+# Kök `api/openapi.yaml` dosyası P0 paketinindir. Bağlama isteği P7 durum dosyasındadır.
+# Frappe'nin kendi uçları (`/api/method/login` ve `/api/method/logout`) bu sözleşmede yoktur.
+# Onlar Frappe'nin sözleşmesidir. Ayrıntı `docs/kararlar/0007-keycloak-ve-frappe-oturumu.md`.
+oturum_keycloak:
+  post:
+    operationId: oturumKeycloakIleAc
+    tags: [oturum]
+    summary: Keycloak dönüşünden Frappe oturumu açar.
+    description: |
+      Ön yüz Keycloak'tan dönen kodu ve PKCE doğrulayıcısını gönderir.
+      Sunucu kodu Keycloak ile takas eder ve kimlik belirtecini doğrular.
+      Sonra Frappe oturumunu açar ve oturum bilgisini döner.
+      Keycloak belirteçleri ön yüze dönmez.
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/KeycloakDonusIstegi'
+    responses:
+      '200':
+        description: Oturum açıldı.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Oturum'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

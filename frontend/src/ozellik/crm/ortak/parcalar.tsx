@@ -1,0 +1,166 @@
+/**
+ * CRM ekranlarının ortak görünüm parçaları. Parçalar yalnız çizer. Veri ve eylem dışarıdan gelir.
+ */
+import { ArrowLeftOutlined, MailOutlined, PhoneOutlined, RightOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
+import { useId, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AnaDugme } from '@/katalog/AnaDugme';
+import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
+import type { IsZamani } from '../sorgular';
+import stiller from './crm.module.css';
+import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from './model';
+
+/** Başlıklı bölüm. Başlık bölümün erişilebilir adıdır. */
+export function Bolum({ baslik, children }: { baslik: string; children: ReactNode }) {
+  const kimlik = useId();
+  return (
+    <section className={stiller.bolum} aria-labelledby={kimlik}>
+      <h2 id={kimlik} className={stiller.bolumBasligi}>
+        {baslik}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** Listeye dönen bağlantı. Adres her zaman listedir. Böylece paylaşılan adreste de çalışır. */
+export function GeriBaglantisi({ adres, metin }: { adres: string; metin: string }) {
+  return (
+    <Link to={adres} className={stiller.geri}>
+      <ArrowLeftOutlined aria-hidden="true" />
+      {metin}
+    </Link>
+  );
+}
+
+export interface KayitKartiOzellikleri {
+  /** Kartın açtığı adres. */
+  adres: string;
+  /** Kaydın adı. Bağlantı metnidir. */
+  baslik: string;
+  /** Testlerin ve stilin kaydı bulduğu kod. */
+  kod: string;
+  /** Başlık seviyesi. Varsayılan 3. Kart bir `h3` başlığının altındaysa 4 verilir. */
+  seviye?: 3 | 4;
+  /** Kart fareyle sürüklenebilir. Sürükleme olayını kartın listesi dinler. */
+  suruklenir?: boolean;
+  children: ReactNode;
+}
+
+/**
+ * Bir kaydın kartı. Kaydın adı bağlantıdır. Bağlantının görünmez alanı bütün kartı kaplar.
+ * Kartın içinde ikinci bir eylem yoktur. Böylece karta dokunmak her zaman kaydı açar.
+ */
+export function KayitKarti({
+  adres,
+  baslik,
+  kod,
+  seviye = 3,
+  suruklenir = false,
+  children,
+}: KayitKartiOzellikleri) {
+  const Baslik = seviye === 4 ? 'h4' : 'h3';
+  return (
+    <li className={stiller.kart} data-kod={kod} draggable={suruklenir || undefined}>
+      <div className={stiller.kartGovdesi}>
+        <Baslik className={stiller.kartAdi}>
+          <Link to={adres} className={stiller.kartBaglantisi}>
+            {baslik}
+          </Link>
+        </Baslik>
+        {children}
+      </div>
+      <RightOutlined aria-hidden="true" className={stiller.kartOku} />
+    </li>
+  );
+}
+
+export interface Bilgi {
+  etiket: string;
+  deger: ReactNode;
+}
+
+/** Etiket ve değer listesi. Değer hücresi kısadır. Açıklama cümlesi başka yerde durur. */
+export function Bilgiler({ bilgiler }: { bilgiler: readonly Bilgi[] }) {
+  return (
+    <dl className={stiller.bilgiler}>
+      {bilgiler.map((bilgi) => (
+        <div key={bilgi.etiket} className={stiller.bilgi}>
+          <dt>{bilgi.etiket}</dt>
+          <dd>{bilgi.deger}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export interface IsBilgisiOzellikleri {
+  is: string | null;
+  zaman: IsZamani | null;
+  gun: string | null;
+}
+
+/** Sıradaki iş: işin cümlesi, gün etiketi ve günü anlatan cümle. */
+export function IsBilgisi({ is, zaman, gun }: IsBilgisiOzellikleri) {
+  const { t } = useTranslation();
+  const gunCumlesi = isZamaniCumlesi(t, zaman, gun);
+  if (is === null || zaman === null) {
+    return <p className={stiller.ikincilCumle}>{gunCumlesi}</p>;
+  }
+  return (
+    <div className={stiller.cumleler}>
+      <p className={stiller.cumle}>{is}</p>
+      <div className={stiller.etiketler}>
+        <DurumEtiketi durum={ZAMAN_ETIKETI[zaman]} metin={zamanAdi(t, zaman)} />
+      </div>
+      <p className={stiller.ikincilCumle}>{gunCumlesi}</p>
+    </div>
+  );
+}
+
+export interface IletisimOzellikleri {
+  /** `tel:` bağlantısı. Telefon yoksa ya da biçimi yanlışsa `null`. */
+  telefon: string | null;
+  /** `mailto:` bağlantısı. E-posta yoksa ya da biçimi yanlışsa `null`. */
+  eposta: string | null;
+  araMetni: string;
+  epostaMetni: string;
+  telefonYokMetni: string;
+}
+
+/**
+ * Kayıt sayfasının ana eylemi: telefonla arama. Sayfada tek ana düğme budur.
+ * Telefon yoksa bunu bir cümle söyler ve e-posta ana düğme olur.
+ */
+export function Iletisim({
+  telefon,
+  eposta,
+  araMetni,
+  epostaMetni,
+  telefonYokMetni,
+}: IletisimOzellikleri) {
+  return (
+    <div className={stiller.cumleler}>
+      {telefon === null ? <p className={stiller.ikincilCumle}>{telefonYokMetni}</p> : null}
+      <div className={stiller.eylemler}>
+        {telefon !== null ? (
+          <AnaDugme href={telefon} icon={<PhoneOutlined aria-hidden="true" />}>
+            {araMetni}
+          </AnaDugme>
+        ) : null}
+        {eposta !== null && telefon !== null ? (
+          <IkincilDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
+            {epostaMetni}
+          </IkincilDugme>
+        ) : null}
+        {eposta !== null && telefon === null ? (
+          <AnaDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
+            {epostaMetni}
+          </AnaDugme>
+        ) : null}
+      </div>
+    </div>
+  );
+}

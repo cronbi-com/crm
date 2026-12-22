@@ -1,0 +1,476 @@
+"""Bir isteğin gördüğü CRM kayıtları.
+
+`Depo` kayıtları Frappe CRM tablolarından okur ve sözleşmenin diline çevirir.
+Okuma `frappe.get_list` ile yapılır. Böylece Frappe CRM'in satır izinleri de uygulanır.
+Sonra sözleşmenin kuralı uygulanır: ortak yalnız sorumlusu olduğu kaydı görür.
+Depoda yalnız görülebilen kayıtlar durur. Depoda olmayan kayıt 404 döner.
+
+Her liste ilk istendiğinde bir kez okunur. Döngüde kayıt başına sorgu yapılmaz.
+"""
+
+import datetime
+import html
+import re
+from functools import cached_property
+
+import frappe
+
+from sales_partner_core.baglam import Baglam
+from sales_partner_core.bicim import kucuk
+from sales_partner_core.crm.sabitler import ASAMALAR, GORUSME_TURLERI, KAYIT_TURLERI, OKUMA_SINIRI, TABLOLAR
+from sales_partner_core.crm.yetki import Kisiler
+
+ALFABE = {harf: sira for sira, harf in enumerate("abcçdefgğhıijklmnoöprsştuüvyz")}
+SIRKET_EKI = re.compile(r"(^|\s)(a\.?\s?ş\.?|ltd\.?\s?şti\.?)(?=\s|$)")
+BELIRTILMEDI = "Belirtilmedi"
+# Eşlemesi olmayan Frappe CRM durumunun kodu, durumun türünden bulunur.
+ADAY_DURUMU_TURDEN = {"Open": "yeni", "Ongoing": "gorusuluyor", "On Hold": "gorusuluyor", "Won": "uygun", "Lost": "kayip"}
+# BORC(mvp): Sözleşmede kaynak dört koddan biridir. Frappe CRM'de başka kaynaklar da vardır.
+# Etkisi: eşlemesi olmayan kaynak "web-formu" görünür. Sorumlu: proje sahibi.
+# Kapanma koşulu: sözleşmeye "diğer" kaynağı eklenir ya da bütün kaynaklar eşlenir.
+VARSAYILAN_KAYNAK = "web-formu"
+
+
+def bugun() -> str:
+    """Bugünün günü. `sp_bugun` site ayarı doluysa o gün kullanılır.
+
+    Ayar tanıtım ve test içindir. Örnek veri 18 Kasım 2026 gününe göre yazılmıştır.
+    """
+    ayar = frappe.conf.get("sp_bugun")
+    if not ayar and frappe.conf.get("sp_simdi"):
+        # `sp_simdi` tek başına yazıldıysa gün de o zamandan okunur. Böylece gün ve saat çelişmez.
+        return str(frappe.conf.get("sp_simdi"))[:10]
+    return str(ayar or frappe.utils.today())
+
+
+def simdi() -> datetime.datetime:
+    """Şu an. Destek taleplerinin çözüm süresi bu zamana göre hesaplanır.
+
+    `sp_simdi` site ayarı doluysa o zaman kullanılır. Örnek: "2026-11-18 10:00:00".
+    Ayar yoksa ve `sp_bugun` doluysa gün `sp_bugun` günüdür, saat sunucunun o anki saatidir.
+    İki ayar da yoksa sunucunun gerçek zamanı kullanılır. Ayarlar tanıtım ve test içindir.
+    """
+    ayar = frappe.conf.get("sp_simdi")
+    if ayar:
+        return frappe.utils.get_datetime(str(ayar)).replace(microsecond=0)
+    gercek = frappe.utils.now_datetime().replace(microsecond=0)
+    gun_ayari = frappe.conf.get("sp_bugun")
+    if gun_ayari:
+        return datetime.datetime.combine(frappe.utils.getdate(str(gun_ayari)), gercek.time())
+    return gercek
+
+
+def tr_anahtar(metin: str) -> list[int]:
+    """Türkçe alfabe sırası için sıralama anahtarı."""
+    return [ALFABE.get(harf, 100 + ord(harf)) for harf in kucuk(metin or "")]
+
+
+def sade(deger) -> str:
+    """Karşılaştırma için sadeleştirir: küçük harf, boşluksuz, şirket eki ve noktalama olmadan."""
+    metin = SIRKET_EKI.sub(" ", kucuk(deger or ""))
+    return "".join(harf for harf in metin if harf.isalnum() or harf in "@+")
+
+
+def gun(deger) -> str | None:
+    return str(deger)[:10] if deger else None
+
+
+def duz_metin(icerik) -> str:
+    """Frappe CRM notu HTML saklayabilir. Sözleşmede not düz metindir."""
+    return html.unescape(frappe.utils.strip_html(icerik or "")).strip()
+
+
+def eski_destek(s) -> bool:
+    """Eski sürüm destek olayını "not" türüyle ve `destek-` önekli işaretle yazdı. O satırlar "destek" okunur."""
+    return s.tur == "not" and (s.ek or "").startswith("destek-")
+
+
+class Depo:
+    def __init__(self, b: Baglam):
+        self.b = b
+        self.kisi_rehberi = Kisiler(b)
+        self.bugun = bugun()
+
+    def _oku(self, tablo: str, sahip_alani: str | None = None, **girdiler) -> list:
+        """Kayıtları okur. Olağan yol `frappe.get_list` yoludur. Frappe izinleri orada uygulanır.
+
+        Ağ liderinin ekibi varsa okuma `frappe.get_all` ile yapılır. Frappe CRM satış kullanıcısına
+        yalnız kendi kaydını verir, ekip üyesinin kaydını vermez. Sözleşme ise ağ liderine ekibini gösterir.
+        Bu yüzden kapsamı burada sunucu kurar: sorumlu, liderin kendisi ya da ekibindeki bir üyedir.
+        Hedef küme kullanıcıdan gelmez, `Sales Team` kaydından gelir.
+        """
+        ekip = self.kisi_rehberi.ekip
+        if not ekip:
+            return frappe.get_list(tablo, **girdiler)
+        if sahip_alani:
+            girdiler["filters"] = {**girdiler.get("filters", {}), sahip_alani: ("in", [self.b.kullanici, *ekip])}
+        return frappe.get_all(tablo, **girdiler)
+
+    # --- Eşlemeler -----------------------------------------------------------
+
+    def _eslesme(self, tablo: str, alanlar: list[str]) -> list:
+        return frappe.get_list(tablo, fields=["name", "sp_kod", *alanlar], limit=500, order_by="name asc")
+
+    @cached_property
+    def asama_kayitlari(self) -> list:
+        return self._eslesme("CRM Deal Status", ["type", "position", "probability"])
+
+    @cached_property
+    def asamalar(self) -> list[dict]:
+        """Sözleşmedeki beş aşama. Açıklık ve olasılık eşleşen Frappe CRM aşamasından okunur."""
+        kayitlar = {k.sp_kod: k for k in self.asama_kayitlari if k.sp_kod}
+        sonuc = []
+        for a in ASAMALAR:
+            kayit = kayitlar.get(a["kod"])
+            kapali = a["kod"] in ("kazanildi", "kaybedildi")
+            olasilik = float(kayit.probability or 0) / 100 if kayit else (1.0 if a["kod"] == "kazanildi" else 0.0)
+            sonuc.append(
+                {
+                    **a,
+                    "acik": (kayit.type not in ("Won", "Lost")) if kayit else not kapali,
+                    "olasilik": round(olasilik, 4),
+                    "_ad": kayit.name if kayit else None,
+                }
+            )
+        return sonuc
+
+    @cached_property
+    def asama_haritasi(self) -> dict[str, dict]:
+        return {a["kod"]: a for a in self.asamalar}
+
+    @cached_property
+    def _asama_kodu(self) -> dict[str, str]:
+        """Frappe CRM aşaması -> sözleşme kodu. Eşlemesi olmayan aşama en yakın önceki aşamaya düşer."""
+        eslesen = sorted((k for k in self.asama_kayitlari if k.sp_kod), key=lambda k: k.position or 0)
+        sonuc = {}
+        for k in self.asama_kayitlari:
+            if k.sp_kod:
+                sonuc[k.name] = k.sp_kod
+            elif k.type == "Won":
+                sonuc[k.name] = "kazanildi"
+            elif k.type == "Lost":
+                sonuc[k.name] = "kaybedildi"
+            else:
+                onceki = [e for e in eslesen if e.type not in ("Won", "Lost") and (e.position or 0) <= (k.position or 0)]
+                sonuc[k.name] = onceki[-1].sp_kod if onceki else "gorusme"
+        return sonuc
+
+    @cached_property
+    def aday_durum_kayitlari(self) -> list:
+        return self._eslesme("CRM Lead Status", ["type"])
+
+    @cached_property
+    def kaynak_kayitlari(self) -> list:
+        return self._eslesme("CRM Lead Source", [])
+
+    @cached_property
+    def kayip_nedeni_kayitlari(self) -> list:
+        return self._eslesme("CRM Lost Reason", [])
+
+    def frappe_adi(self, kayitlar: list, kod: str) -> str | None:
+        """Sözleşme kodunun bağlı olduğu Frappe CRM kaydı."""
+        return next((k.name for k in kayitlar if k.sp_kod == kod), None)
+
+    # --- Kayıtlar ------------------------------------------------------------
+
+    @cached_property
+    def ozel_alanlar(self) -> list[dict]:
+        """Aday formunda açık olan özel alanların tanımları."""
+        from sales_partner_core.crm import ozel_alan
+
+        return ozel_alan.etkin_tanimlar()
+
+    @cached_property
+    def adaylar(self) -> list[dict]:
+        durumlar = {k.name: (k.sp_kod or ADAY_DURUMU_TURDEN.get(k.type, "yeni")) for k in self.aday_durum_kayitlari}
+        kaynaklar = {k.name: k.sp_kod for k in self.kaynak_kayitlari if k.sp_kod}
+        from sales_partner_core.crm.ozel_alan import degerleri_oku
+
+        satirlar = self._oku(
+            "CRM Lead",
+            "lead_owner",
+            fields=[
+                "name", "sp_kod", "lead_name", "organization", "mobile_no", "email", "source", "status",
+                "converted", "lead_owner", "creation", "modified", "sp_son_temas", "sp_ihtiyac", "sp_ozel",
+            ],
+            filters={"sp_kod": ("is", "set")},
+            order_by="creation asc, name asc",
+            limit=OKUMA_SINIRI,
+        )
+        sonuc = []
+        for s in satirlar:
+            if not self.kisi_rehberi.gorebilir(s.lead_owner):
+                continue
+            durum = "donustu" if s.converted else durumlar.get(s.status, "yeni")
+            sonuc.append(
+                {
+                    "_ad": s.name,
+                    "_sahip": s.lead_owner,
+                    "kod": s.sp_kod,
+                    "ad": s.lead_name or "",
+                    "kurum_adi": s.organization or "",
+                    "telefon": s.mobile_no or None,
+                    "eposta": s.email or None,
+                    "kaynak": kaynaklar.get(s.source, VARSAYILAN_KAYNAK),
+                    "durum": durum,
+                    "sahip_kodu": self.kisi_rehberi.kod(s.lead_owner),
+                    "kayit_tarihi": gun(s.creation),
+                    "son_temas_tarihi": gun(s.sp_son_temas),
+                    "ihtiyac": s.sp_ihtiyac or None,
+                    "ozel": degerleri_oku(s.sp_ozel),
+                    "surum": str(s.modified),
+                }
+            )
+        return sonuc
+
+    @cached_property
+    def _butun_kurumlar(self) -> list:
+        return frappe.get_list(
+            "CRM Organization",
+            fields=[
+                "name", "sp_kod", "organization_name", "industry", "sp_sehir", "sp_sahip", "sp_ust_kurum",
+                "owner", "modified",
+            ],
+            filters={"sp_kod": ("is", "set")},
+            order_by="creation asc, name asc",
+            limit=OKUMA_SINIRI,
+        )
+
+    @cached_property
+    def kurum_kodlari(self) -> dict[str, str]:
+        """Kurumun Frappe adı -> kodu. Görülemeyen kurumun kodu da buradadır, adı değildir."""
+        return {s.name: s.sp_kod for s in self._butun_kurumlar}
+
+    @cached_property
+    def ust_kurumlar(self) -> dict[str, str | None]:
+        """Kurumun Frappe adı -> üst kurumunun Frappe adı. Döngü denetimi bütün kurumlara bakar."""
+        return {s.name: s.sp_ust_kurum or None for s in self._butun_kurumlar}
+
+    @cached_property
+    def kurumlar(self) -> list[dict]:
+        sonuc = []
+        for s in self._butun_kurumlar:
+            sahip = s.sp_sahip or s.owner
+            if not self.kisi_rehberi.gorebilir(sahip):
+                continue
+            sonuc.append(
+                {
+                    "_ad": s.name,
+                    "_sahip": sahip,
+                    "_ust": s.sp_ust_kurum or None,
+                    "kod": s.sp_kod,
+                    "ad": s.organization_name or s.name,
+                    "sektor": s.industry or BELIRTILMEDI,
+                    "sehir": s.sp_sehir or BELIRTILMEDI,
+                    "surum": str(s.modified),
+                }
+            )
+        return sonuc
+
+    @cached_property
+    def _butun_kisiler(self) -> list:
+        return frappe.get_list(
+            "Contact",
+            fields=[
+                "name", "sp_kod", "full_name", "designation", "company_name", "mobile_no", "phone",
+                "email_id", "sp_sahip", "owner",
+            ],
+            # Kullanıcı hesabının kendi kişi kartı CRM kişisi sayılmaz.
+            filters={"sp_kod": ("is", "set"), "user": ("is", "not set")},
+            order_by="creation asc, name asc",
+            limit=OKUMA_SINIRI,
+        )
+
+    @cached_property
+    def kisi_kodlari(self) -> dict[str, str]:
+        return {s.name: s.sp_kod for s in self._butun_kisiler}
+
+    @cached_property
+    def kisiler(self) -> list[dict]:
+        sonuc = []
+        for s in self._butun_kisiler:
+            sahip = s.sp_sahip or s.owner
+            if not self.kisi_rehberi.gorebilir(sahip):
+                continue
+            sonuc.append(
+                {
+                    "_ad": s.name,
+                    "_sahip": sahip,
+                    "kod": s.sp_kod,
+                    "ad": s.full_name or s.name,
+                    "unvan": s.designation or None,
+                    "kurum_kodu": self.kurum_kodlari.get(s.company_name) if s.company_name else None,
+                    "telefon": s.mobile_no or s.phone or None,
+                    "eposta": s.email_id or None,
+                }
+            )
+        return sonuc
+
+    @cached_property
+    def firsatlar(self) -> list[dict]:
+        nedenler = {k.name: k.sp_kod for k in self.kayip_nedeni_kayitlari if k.sp_kod}
+        satirlar = self._oku(
+            "CRM Deal",
+            "deal_owner",
+            fields=[
+                "name", "sp_kod", "sp_ad", "organization", "lead_name", "deal_value", "status",
+                "expected_closure_date", "deal_owner", "creation", "modified", "sp_ihtiyac", "lost_reason",
+            ],
+            filters={"sp_kod": ("is", "set")},
+            order_by="creation asc, name asc",
+            limit=OKUMA_SINIRI,
+        )
+        satirlar = [s for s in satirlar if self.kisi_rehberi.gorebilir(s.deal_owner)]
+        ilk_kisi: dict[str, str] = {}
+        if satirlar:
+            # Alt tablo satırları ana kayıtla birlikte okunur. Ana kayıtlar izin denetiminden geçti.
+            baglar = frappe.get_all(
+                "CRM Contacts",
+                filters={"parenttype": "CRM Deal", "parent": ("in", [s.name for s in satirlar])},
+                fields=["parent", "contact", "is_primary"],
+                order_by="is_primary desc, idx asc",
+                limit=OKUMA_SINIRI * 5,
+            )
+            for bag in baglar:
+                ilk_kisi.setdefault(bag.parent, bag.contact)
+        sonuc = []
+        for s in satirlar:
+            kapali_neden = nedenler.get(s.lost_reason) if s.lost_reason else None
+            sonuc.append(
+                {
+                    "_ad": s.name,
+                    "_sahip": s.deal_owner,
+                    "_kurum": s.organization,
+                    "_kisi": ilk_kisi.get(s.name),
+                    "kod": s.sp_kod,
+                    "ad": s.sp_ad or s.organization or s.lead_name or s.sp_kod,
+                    "kurum_kodu": self.kurum_kodlari.get(s.organization, "") if s.organization else "",
+                    "kisi_kodu": self.kisi_kodlari.get(ilk_kisi.get(s.name)),
+                    "tutar": float(s.deal_value or 0),
+                    "asama": self._asama_kodu.get(s.status, "gorusme"),
+                    "beklenen_kapanis": gun(s.expected_closure_date),
+                    "sahip_kodu": self.kisi_rehberi.kod(s.deal_owner),
+                    "kayit_tarihi": gun(s.creation),
+                    "ihtiyac": s.sp_ihtiyac or None,
+                    "kayip_nedeni": kapali_neden or ("diger" if s.lost_reason else None),
+                    "surum": str(s.modified),
+                }
+            )
+        return sonuc
+
+    # --- Bağlı kayıtlar --------------------------------------------------------
+
+    def liste(self, tur: str) -> list[dict]:
+        return {"aday": self.adaylar, "firsat": self.firsatlar, "kisi": self.kisiler, "kurum": self.kurumlar}[tur]
+
+    @cached_property
+    def _addan(self) -> dict[tuple[str, str], dict]:
+        """(Frappe tablosu, kayıt adı) -> görülebilen kayıt."""
+        return {(TABLOLAR[tur], k["_ad"]): {**k, "_tur": tur} for tur in TABLOLAR for k in self.liste(tur)}
+
+    def bul(self, tur: str, kod) -> dict | None:
+        """Görülebilen kaydı koduyla bulur. Kayıt yoksa ya da görülemiyorsa `None` döner."""
+        return next((k for k in self.liste(tur) if k["kod"] == kod), None) if tur in TABLOLAR else None
+
+    def _bagli(self, satirlar: list, tablo_alani: str, ad_alani: str):
+        for s in satirlar:
+            kayit = self._addan.get((s.get(tablo_alani), s.get(ad_alani)))
+            if kayit:
+                yield s, kayit
+
+    @cached_property
+    def gorevler(self) -> list[dict]:
+        # Görev ve not bağlı kayıttan süzülür. Aşağıdaki `_bagli` yalnız görülebilen kayıtlarınkini bırakır.
+        satirlar = self._oku(
+            "CRM Task",
+            None,
+            fields=[
+                "name", "sp_kod", "title", "due_date", "status", "reference_doctype", "reference_docname",
+                "sp_hatirlatma", "creation", "modified",
+            ],
+            filters={
+                "sp_kod": ("is", "set"),
+                "status": ("!=", "Canceled"),
+                "reference_doctype": ("in", list(KAYIT_TURLERI)),
+            },
+            order_by="creation asc, name asc",
+            limit=OKUMA_SINIRI,
+        )
+        return [
+            {
+                "_ad": s.name,
+                "kod": s.sp_kod,
+                "baslik": s.title or "",
+                # Günü olmayan görev açıldığı günün görevi sayılır.
+                "bitis_tarihi": gun(s.due_date) or gun(s.creation),
+                "durum": "tamamlandi" if s.status == "Done" else "acik",
+                "kayit_turu": kayit["_tur"],
+                "kayit_kodu": kayit["kod"],
+                "hatirlatma": bool(s.sp_hatirlatma),
+                "surum": str(s.modified),
+            }
+            for s, kayit in self._bagli(satirlar, "reference_doctype", "reference_docname")
+        ]
+
+    @cached_property
+    def notlar(self) -> list[dict]:
+        satirlar = self._oku(
+            "FCRM Note",
+            None,
+            fields=["name", "sp_kod", "title", "content", "reference_doctype", "reference_docname", "owner", "creation"],
+            filters={"sp_kod": ("is", "set"), "reference_doctype": ("in", list(KAYIT_TURLERI))},
+            order_by="creation asc, name asc",
+            limit=OKUMA_SINIRI,
+        )
+        return [
+            {
+                "_ad": s.name,
+                "_sira": sira,
+                "kod": s.sp_kod,
+                "kayit_turu": kayit["_tur"],
+                "kayit_kodu": kayit["kod"],
+                "metin": duz_metin(s.content) or s.title or "",
+                "yazan": s.owner,
+                "tarih": gun(s.creation),
+            }
+            for sira, (s, kayit) in enumerate(self._bagli(satirlar, "reference_doctype", "reference_docname"))
+        ]
+
+    @cached_property
+    def hareketler(self) -> list[dict]:
+        """Görülebilen kayıtların olayları. Liste eskiden yeniye sıralıdır."""
+        adlar = list({ad for (_, ad) in self._addan})
+        if not adlar:
+            return []
+        # `SP CRM Hareket` bu uygulamanın iç tablosudur. Kullanıcıların bu tabloda izni yoktur.
+        # Yetki, olayın bağlı olduğu kayıttan gelir. O kayıt yukarıda izin denetiminden geçti.
+        satirlar = frappe.get_all(
+            "SP CRM Hareket",
+            filters={"belge_adi": ("in", adlar)},
+            fields=["name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation"],
+            order_by="tarih asc, creation asc, name asc",
+            limit=OKUMA_SINIRI * 5,
+        )
+        return [
+            {
+                "_sira": sira,
+                "kod": s.name,
+                "kayit_turu": kayit["_tur"],
+                "kayit_kodu": kayit["kod"],
+                "tur": "destek" if eski_destek(s) else s.tur,
+                "ozet": s.ozet or None,
+                "ek": (s.ek or "").removeprefix("destek-") if eski_destek(s) else (s.ek or ""),
+                "asama": bool(s.asama),
+                "yapan": s.yapan,
+                "tarih": gun(s.tarih),
+            }
+            for sira, (s, kayit) in enumerate(self._bagli(satirlar, "belge_turu", "belge_adi"))
+        ]
+
+    def son_gorusme_gunu(self, tur: str, kod: str) -> str | None:
+        gunler = [
+            h["tarih"]
+            for h in self.hareketler
+            if h["kayit_turu"] == tur and h["kayit_kodu"] == kod and h["tur"] in GORUSME_TURLERI
+        ]
+        return max(gunler) if gunler else None

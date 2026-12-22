@@ -1,0 +1,56 @@
+{
+  "rotalar": {
+    "profil": {
+      "baslik": "Profilim",
+      "soru": "Bilgilerim doğru mu?"
+    }
+  },
+  "yukleniyor": "Bilgileriniz yükleniyor.",
+  "hata": {
+    "baslik": "Bilgileriniz açılamadı.",
+    "aciklama": "Bir sorun oldu. Biraz sonra yeniden deneyin."
+  },
+  "cevap": {
+    "giris": "Siz {{ad}} olarak giriş yaptınız.",
+    "tur": "Ortak türünüz {{tur}}.",
+    "rol": "Rolünüz {{rol}}."
+  },
+  "kisi": {
+    "baslik": "Kişi bilgileriniz",
+    "ad": "Adınız",
+    "eposta": "E-posta adresiniz",
+    "ortakKodu": "Ortak kodunuz",
+    "roller": "Rolünüz",
+    "aciklama": "Bu bilgileri yönetim ekibi değiştirir. Bir yanlışlık görürseniz ekibe yazın."
+  },
+  "form": {
+    "baslik": "Türünüzün bilgileri",
+    "aciklama": "Bu alanlar ortak türünüze göre gelir. Değiştirip kaydedebilirsiniz.",
+    "kaydedin": "Bilgilerinizi kaydedin",
+    "kaydedildi": "Bilgileriniz kaydedildi.",
+    "kaydediliyor": "Bilgileriniz kaydediliyor.",
+    "genelHata": "Bilgileriniz kaydedilemedi. Biraz sonra yeniden deneyin."
+  },
+  "vergi": {
+    "baslik": "Vergi profiliniz",
+    "profil": "Vergi profiliniz {{ad}}.",
+    "stopajNedir": "Stopaj, ödemeden kesilip devlete ödenen vergidir.",
+    "stopajBekliyor": "Stopaj oranını muhasebe ekibi belirleyecek.",
+    "stopajOrani": "Stopaj oranınız {{oran}}.",
+    "belge": {
+      "fatura": "Muhasebe ekibi sizden fatura ister.",
+      "serbestMeslekMakbuzu": "Muhasebe ekibi sizden serbest meslek makbuzu ister.",
+      "giderPusulasi": "Gider pusulasını şirket sizin adınıza düzenler.",
+      "bordro": "Ödemeniz maaş bordronuza eklenir. Siz belge kesmezsiniz.",
+      "yok": "Sizden belge istenmez."
+    },
+    "belgelereGidin": "Belgelerinize gidin"
+  },
+  "yonetim": {
+    "not": "Ortak bilgileri yalnız satış ortaklarında görünür."
+  },
+  "ai": {
+    "ozet": "Profilinizin özeti",
+    "vergi": "{{ad}} vergi profili"
+  }
+}

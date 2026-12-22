@@ -1,0 +1,156 @@
+/*
+ * Son olaylar bölümü. Telefonda ve masaüstünde aynıdır.
+ * Kendi yüzeyiyle ayrılır. Kenarlık ve renkli kenar çizgisi yoktur.
+ */
+/* Beyaz yüzey, büyük köşe, yumuşak gölge. Kenarlık yoktur. */
+.kart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-width: 0;
+  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  background: var(--sp-renk-yuzey);
+  border-radius: var(--sp-yaricap-buyuk);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.kartBasi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+}
+
+.kartBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.cumle {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.ikincil {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.hata {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Son olaylar zaman çizgisi. */
+.cizelge {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.cizelge .cizelgeOgesi {
+  min-width: 0;
+  padding-block-end: var(--sp-bosluk-b4);
+}
+
+.cizelge .cizelgeOgesi:last-child {
+  padding-block-end: 0;
+}
+
+.cizelge .cizelgeIsareti {
+  border-color: transparent;
+  background: transparent;
+}
+
+.cizelge .cizelgeIsareti::after {
+  display: none;
+}
+
+.cizelge .cizelgeIcerigi {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* Her türün simgesi kendi durum renginde bir dairede durur. */
+.isaret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-bosluk-b6);
+  block-size: var(--sp-bosluk-b6);
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-govde);
+}
+
+.isaret[data-tur='yeni_musteri'] {
+  background: var(--sp-durum-bilgi-zemin);
+  color: var(--sp-durum-bilgi-metin);
+}
+
+.isaret[data-tur='tahsilat'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.isaret[data-tur='seviye'] {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.isaret[data-tur='odeme'] {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+}
+
+/* Olayın satırı. Solda başlık ve cümleler, satırın sonunda AI düğmesi durur. */
+.olay {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-width: 0;
+}
+
+.olayGovdesi {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+}
+
+.olayUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--sp-bosluk-b2);
+  margin: 0;
+}
+
+.olayBasligi {
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baslik);
+}
+
+.olayTarihi {
+  font-size: var(--sp-yazi-taban);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.olayCumlesi {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}

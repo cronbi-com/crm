@@ -1,0 +1,123 @@
+/*
+ * Telefon talep kartı. Beyaz yüzey, büyük yarıçap ve yüzey gölgesi kullanır. Kenarlık yoktur.
+ * Seçiciler antd stilinin önüne geçmek için .kart .kok ile başlar.
+ */
+.kart {
+  min-inline-size: 0;
+}
+
+.kart .kok {
+  background: var(--sp-renk-yuzey);
+  border: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  box-shadow: var(--sp-golge-yuzey);
+  color: var(--sp-renk-metin);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  min-inline-size: 0;
+}
+
+.kart .kok .govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.kisi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.kart .avatar {
+  flex: none;
+  background: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.kisiMetni {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.ad {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  overflow-wrap: break-word;
+}
+
+.no {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  overflow-wrap: break-word;
+}
+
+.etiketler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.tutar {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+/*
+ * Vergi dökümü kartın içindedir. Ayrı yüzey almaz. Kutu içinde kutu olmaz.
+ * Üstündeki ve altındaki ince çizgi onu diğer satırlardan ayırır.
+ */
+.vergi {
+  margin: 0;
+  padding-block: var(--sp-bosluk-b3);
+  box-shadow:
+    inset 0 1px 0 var(--sp-renk-ayirici),
+    inset 0 -1px 0 var(--sp-renk-ayirici);
+  color: var(--sp-renk-metin);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.gun {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+.gun time {
+  color: var(--sp-renk-metin);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.simge {
+  flex: none;
+  margin-block-start: calc((var(--sp-satir-govde) * 1em - 1em) / 2);
+}
+
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  padding-block-start: var(--sp-bosluk-b1);
+}
+
+.eylemler > * {
+  flex: 1 1 7rem;
+}

@@ -1,0 +1,18 @@
+.kok {
+  display: flex;
+  justify-content: center;
+  min-block-size: 100dvh;
+  padding: var(--sp-sayfa-kenari);
+  padding-block-start: max(var(--sp-bolum-arasi), env(safe-area-inset-top));
+  background: var(--sp-renk-zemin);
+  color: var(--sp-renk-metin);
+}
+
+.icerik {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  inline-size: 100%;
+  max-inline-size: calc(var(--sp-dokunma-alani) * 10);
+  min-inline-size: 0;
+}

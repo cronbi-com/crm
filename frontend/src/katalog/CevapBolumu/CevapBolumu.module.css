@@ -1,0 +1,90 @@
+/* Köşe yarıçapı serbesttir. Renkli kenar çizgisi yasaktır. */
+.kok {
+  min-width: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  overflow: hidden;
+  box-shadow: var(--sp-golge-acilir);
+}
+
+/* Sağ üstte hafif sarı ışık. Yalnız süstür, metin taşımaz, kontrastı düşürmez. */
+.ic {
+  position: relative;
+  isolation: isolate;
+}
+
+.ic::before {
+  content: '';
+  position: absolute;
+  inset: -40% -20% auto auto;
+  z-index: -1;
+  inline-size: 70%;
+  aspect-ratio: 1;
+  border-radius: var(--sp-yaricap-tam);
+  background: radial-gradient(closest-side, rgba(255, 194, 14, 0.14), transparent);
+  pointer-events: none;
+}
+
+/* Tutarlar koyu bölümde marka sarısıyla öne çıkar. */
+.cevap strong {
+  color: var(--sp-renk-vurgu-metin);
+}
+
+.ic {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b4) var(--sp-sayfa-kenari);
+  background: var(--sp-renk-zemin);
+  color: var(--sp-renk-metin);
+}
+
+/* Telefonda dolgu küçüktür. Böylece ana düğme ilk görünümde kalır. Yazı küçülmez. */
+@media (min-width: 48em) {
+  .ic {
+    gap: var(--sp-bosluk-b3);
+    padding: var(--sp-bosluk-b6);
+  }
+}
+
+/* Başlığın önünde küçük sarı kare durur. Bölümün konusunu işaretler. */
+.baslik {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.baslik::before {
+  content: '';
+  flex-shrink: 0;
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 3px;
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.cevap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.cevap > :first-child {
+  font-size: var(--sp-yazi-cevap);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  letter-spacing: -0.02em;
+  color: var(--sp-renk-baslik);
+  text-wrap: balance;
+}
+
+.cevap > * {
+  margin: 0;
+}

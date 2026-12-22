@@ -1,0 +1,55 @@
+/*
+ * Geri bildirim. Düğmeler AiEylemCubugu "satir" görünümünü kalıtır.
+ * Seçili düğme kalın yazılır ve alt çizgi taşır. Kutu ve kenarlık yoktur.
+ */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.kok :global([aria-pressed='true']) {
+  font-weight: var(--sp-agirlik-kalin);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.neden {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+}
+
+.etiket {
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.girdi.girdi {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+  min-block-size: var(--sp-kontrol-yuksekligi);
+  font-size: var(--sp-yazi-govde);
+}
+
+/* Sessiz durum satırı. Boşken yer kaplamaz. */
+.durum {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.durum:empty {
+  display: none;
+}

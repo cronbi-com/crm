@@ -1,0 +1,132 @@
+{
+  "rotalar": {
+    "yonetim-odemeler": {
+      "baslik": "Ödeme talepleri",
+      "soru": "Kime ne ödenecek?"
+    }
+  },
+  "suzgec": {
+    "bolum": "Süzgeçler",
+    "ay": "Ay",
+    "durum": "Durum",
+    "belge": "Belge",
+    "hepsi": "Hepsi",
+    "temizle": "Süzgeçleri temizleyin",
+    "akilliYerTutucu": "Örneğin: onay bekleyen talepler"
+  },
+  "durum": {
+    "bekliyor": "Onay bekliyor",
+    "bekletildi": "Bekletildi",
+    "onaylandi": "Onaylandı",
+    "odendi": "Ödendi"
+  },
+  "belgeDurumu": {
+    "bekleniyor": "Belge bekleniyor",
+    "geldi": "Belge geldi",
+    "gerekmiyor": "Belge gerekmiyor"
+  },
+  "belgeTuru": {
+    "fatura": "Fatura",
+    "serbestMeslekMakbuzu": "Serbest meslek makbuzu",
+    "giderPusulasi": "Gider pusulası",
+    "bordro": "Bordro",
+    "yok": "Belge yok"
+  },
+  "ozet": {
+    "talepSayisi": "{{ay}} için {{sayi}} talep var.",
+    "bekleyenSayisi": "{{sayi}} talep onay bekliyor.",
+    "bekleyenYok": "Onay bekleyen talep yok.",
+    "bekleyenToplam": "Bekleyenlere KDV dahil toplam {{tutar}} ödenecek.",
+    "kapali": "{{ay}} için ödeme talepleri henüz açılmadı. Önce ayı kapatın.",
+    "kapanisBaglantisi": "Ay kapanışını açın",
+    "bos": "Bu süzgeçlere uyan talep yok."
+  },
+  "liste": {
+    "baslik": "{{ay}} ödeme talepleri",
+    "ortak": "Ortak",
+    "talepNo": "Talep no: {{no}}",
+    "kdvHaric": "KDV hariç",
+    "kdv": "KDV",
+    "stopaj": "Stopaj",
+    "odenecek": "Ödenecek",
+    "belge": "Belge",
+    "belgeDurumu": "Belge durumu",
+    "durum": "Durum",
+    "odemeGunu": "Ödeme günü",
+    "oranli": "{{tutar}} ({{oran}})",
+    "kdvYok": "KDV yok",
+    "stopajYok": "Stopaj yok",
+    "belirlenmedi": "Belirlenmedi",
+    "belirlenmediBilgisi": "Belirlenmedi yazan oranları muhasebe belirleyecek. Ödenecek tutara bu oranlar katılmadı."
+  },
+  "onay": {
+    "dugme": "Bekleyen talepleri onaylayın",
+    "yalnizSahip": "Talepleri yalnız Sahip onaylar.",
+    "baslik": "Bekleyen talepleri onaylıyor musunuz?",
+    "sayi": "{{sayi}} talebi onaylayacaksınız.",
+    "toplam": "Bekleyenlere toplam {{tutar}} ödenecek.",
+    "geriAlinamaz": "Bu işlem geri alınamaz.",
+    "onayla": "Talepleri onaylayın",
+    "vazgec": "Vazgeçin",
+    "sonuc": "{{sayi}} talep onaylandı. Toplam {{tutar}} ödenecek."
+  },
+  "telefon": {
+    "ozetBasligi": "Onay bekleyen talep",
+    "grup": {
+      "bekliyor": "Onay bekleyen talepler",
+      "bekletildi": "Bekletilen talepler",
+      "onaylandi": "Onaylanan talepler",
+      "odendi": "Ödenen talepler"
+    },
+    "grupCumlesi": {
+      "bekliyor": "Bu talepler onayınızı bekliyor.",
+      "bekletildi": "Bu talepler toplu onaya girmez. Her birini ayrı onaylayabilirsiniz.",
+      "onaylandi": "Bu taleplerin ödemesi ödeme gününde yapılır.",
+      "odendi": "Bu taleplerin ödemesi yapıldı."
+    },
+    "kart": {
+      "odenecek": "Ortağa {{tutar}} ödenecek.",
+      "odemeGunu": "Ödeme <tarih>{{tarih}}</tarih> yapılır.",
+      "onaylayin": "Onaylayın",
+      "bekletin": "Bekletin"
+    },
+    "cekmece": {
+      "onayBasligi": "Bu talebi onaylıyor musunuz?",
+      "bekletBasligi": "Bu talebi bekletiyor musunuz?",
+      "onayNotu": "Onaydan sonra ödeme <tarih>{{tarih}}</tarih> yapılır. Bu işlem geri alınamaz.",
+      "bekletNotu": "Bekletilen talep toplu onaya girmez. Talebi sonra tek başına onaylayabilirsiniz.",
+      "onayla": "Talebi onaylayın",
+      "beklet": "Talebi bekletin",
+      "vazgec": "Vazgeçin"
+    },
+    "sonuc": {
+      "onaylandi": "{{ad}} adlı ortağın talebini onayladınız.",
+      "bekletildi": "{{ad}} adlı ortağın talebini beklettiniz.",
+      "hata": "İşlem kaydedilemedi. Lütfen yeniden deneyin."
+    },
+    "toplu": {
+      "baslik": "Bekleyen talepleri onaylıyor musunuz?",
+      "bekletilenNotu": "Bekletilen talepler bu onaya girmez."
+    }
+  },
+  "masaustu": {
+    "ozetEtiketi": "Ayın özeti",
+    "talepSayisi": "Bu ayın talepleri",
+    "bekleyenToplam": "Bekleyenlerin toplamı",
+    "islemYok": "Bu talepte sizin yapacağınız bir iş yok.",
+    "secili": {
+      "sayi": "{{count}} talep seçtiniz.",
+      "yok": "Toplu onay için tablodan onay bekleyen talepleri seçin.",
+      "dugme": "Seçilen talepleri onaylayın",
+      "kutu": "{{ad}} adlı ortağın talebini seçin",
+      "baslik": "Seçilen talepleri onaylıyor musunuz?",
+      "listeNotu": "Her talebin ödenecek tutarı aşağıda yazar."
+    },
+    "aiSutunu": "Yapay zekâ eylemleri"
+  },
+  "ai": {
+    "konu": "{{ad}} için {{no}} numaralı ödeme talebi",
+    "ozet": "{{ay}} ödeme talepleri",
+    "bolum": "{{konu}} için {{bolum}}"
+  }
+}

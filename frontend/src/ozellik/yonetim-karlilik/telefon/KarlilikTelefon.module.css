@@ -1,0 +1,152 @@
+/*
+ * Karlılık ekranının telefon görünümü.
+ * Bölümler boşlukla ayrılır. Kartlar beyaz yüzey ve gölgeyle ayrılır. Kenar çizgisi yoktur.
+ * Bütün değerler merkezi tokenlardan gelir.
+ */
+
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.ilkEkran,
+.bolum,
+.sekme {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.metin,
+.metinler > p {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.metinler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.kapsam {
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+/* Formül katmanı açık yüzeydedir. Kenar çizgisi yerine gölge kullanılır. */
+.formul {
+  border: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  overflow: hidden;
+}
+
+.formul :global(.ant-collapse-item) {
+  border-block-end: 0;
+}
+
+.formul :global(.ant-collapse-content) {
+  border-block-start: 0;
+}
+
+.cikarim {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.kartlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Ortağın adı ve türü. Ekran darsa tür adın altına iner. AI düğmesi sağ üstte kalır. */
+.kartUst {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+}
+
+.kartBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.etiket {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+}
+
+.ortakBaglantisi {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.ayListesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Ayın satırı. Solda ay ve tutarlar, satırın sonunda AI düğmesi durur. */
+.ayOgesi {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.ayGovdesi {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.ayAdi {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}

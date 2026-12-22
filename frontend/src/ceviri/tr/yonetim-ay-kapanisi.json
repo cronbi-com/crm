@@ -1,0 +1,158 @@
+{
+  "rotalar": {
+    "yonetim-ay-kapanisi": {
+      "baslik": "Ay kapanışı",
+      "soru": "Ayı kapatabilir miyim?"
+    }
+  },
+  "yukleniyor": "Kapanış bilgisi yükleniyor.",
+  "kayitYok": {
+    "baslik": "Bu ay için kapanış kaydı yok.",
+    "aciklama": "Başka bir ayı görmek için adresteki ayı değiştirin."
+  },
+  "ozet": {
+    "baslik": "{{ay}} kapanışı",
+    "hakedis": "Bu ay {{sayi}} ortağa toplam {{tutar}} hakediş yazıldı.",
+    "duzeltme": "Ön kapanışta {{tutar}} düzeltme yapıldı.",
+    "durumGiris": "Kapanışın şimdiki durumu şudur:",
+    "durumOnKapanis": "Ön kapanış",
+    "durumOdemeTalebi": "Ödeme talebi açıldı"
+  },
+  "engel": {
+    "baslik": "Bu ay şimdi kapatılamaz."
+  },
+  "adimlar": {
+    "baslik": "Kapanışın adımları",
+    "acik": "Ay açılır ve hakedişler yazılır.",
+    "onKapanis": "Sunucu tutarları yeniden hesaplar ve farkları gösterir.",
+    "onayli": "Sahip ayı kapatır. Bundan sonra tutarlar değişmez.",
+    "odemeTalebi": "Ortaklar için ödeme talepleri açılır."
+  },
+  "gecmis": {
+    "baslik": "Yapılanlar",
+    "acikKisi": "{{tarih}} {{kisi}} ayı açtı.",
+    "acikSistem": "{{tarih}} sistem ayı açtı.",
+    "onKapanisKisi": "{{tarih}} {{kisi}} ön kapanışı başlattı.",
+    "onKapanisSistem": "{{tarih}} sistem ön kapanışı başlattı.",
+    "onayliKisi": "{{tarih}} {{kisi}} ayı kapattı.",
+    "onayliSistem": "{{tarih}} sistem ayı kapattı.",
+    "odemeTalebiKisi": "{{tarih}} {{kisi}} ödeme taleplerini açtı.",
+    "odemeTalebiSistem": "{{tarih}} sistem ödeme taleplerini açtı."
+  },
+  "eylem": {
+    "baslik": "Sıradaki adım",
+    "bitti": "Bu ayın kapanışı bitti. Yapılacak başka adım yok.",
+    "izinYok": "Bu adımı yapma izniniz yok. Bu adımı Sahip yapar.",
+    "izinYokOdeme": "Bu adımı yapma izniniz yok. Bu adımı Sahip ya da muhasebe yapar.",
+    "beklemede": "Engel kalkınca sıradaki adımı burada yapabilirsiniz.",
+    "genelHata": "İşlem tamamlanamadı. Lütfen yeniden deneyin.",
+    "odemelereGit": "Ödeme taleplerini görün",
+    "vazgec": "Vazgeçin",
+    "onKapanis": {
+      "dugme": "Ön kapanışı başlatın",
+      "soru": "{{ay}} için ön kapanışı başlatıyor musunuz?",
+      "aciklama": "Sunucu bu ayın tutarlarını yeniden hesaplar. Bulunan farklar bu sayfada görünür.",
+      "basari": "Ön kapanış başladı. Farkları aşağıda görebilirsiniz."
+    },
+    "kapat": {
+      "dugme": "Ayı kapatın",
+      "soru": "{{ay}} ayını kapatıyor musunuz?",
+      "aciklama": "Kapanınca bu ayın tutarları değişmez. Bu işlem geri alınamaz.",
+      "basari": "Ay kapandı."
+    },
+    "odemeTalebi": {
+      "dugme": "Ödeme taleplerini açın",
+      "soru": "{{ay}} için ödeme taleplerini açıyor musunuz?",
+      "aciklama": "Her ortak için bir ödeme talebi açılır. Talepleri ödemeler ekranında görürsünüz.",
+      "basari": "Ödeme talepleri açıldı."
+    }
+  },
+  "farklar": {
+    "baslik": "Ön kapanış farkları",
+    "oncesi": "Farklar ön kapanıştan sonra görünür.",
+    "yok": "Yeniden hesapta fark çıkmadı.",
+    "giris": "Yeniden hesapta {{sayi}} ortağın hakedişi değişti.",
+    "tabloBasligi": "{{ay}} ön kapanış farkları",
+    "ortak": "Ortak",
+    "onceki": "Önceki tutar",
+    "yeni": "Yeni tutar",
+    "fark": "Fark",
+    "neden": "Neden"
+  },
+  "takvim": {
+    "baslik": {
+      "bolum": "Takvim",
+      "odeme": "Ödeme günü",
+      "aySonu": "Ay sonu",
+      "kapanisAdimi": "Kapanış adımı",
+      "kapanisBekliyor": "Kapanış bekliyor",
+      "baglanti": "Bağlantı süresi biter"
+    },
+    "aciklama": "Takvim bu aydaki ödeme günlerini, kapanış günlerini ve süresi biten bağlantıları gösterir.",
+    "yukleniyor": "Takvim yükleniyor.",
+    "kume": {
+      "hepsi": "Hepsi",
+      "odeme": "Ödeme",
+      "kapanis": "Kapanış",
+      "baglanti": "Bağlantı"
+    },
+    "suzgecAdi": "Takvimde gösterilecek olaylar",
+    "gezinti": {
+      "onceki": "Önceki ayı görün",
+      "sonraki": "Sonraki ayı görün"
+    },
+    "serit": {
+      "ad": "{{ay}} günleri",
+      "gunOlayli": "{{tarih}}, {{sayi}} olay. Bu günün olaylarını görün.",
+      "gunOlaysiz": "{{tarih}}, olay yok.",
+      "ipucu": "Noktalı bir güne dokunun. Ekran o günün olaylarına iner."
+    },
+    "bugun": "Bugün",
+    "gecti": "Geçti",
+    "ozet": {
+      "dolu": "{{ay}} içinde {{gun}} günde toplam {{olay}} olay var.",
+      "bos": "{{ay}} içinde takvimde olay yok.",
+      "bosSuzgec": "{{ay}} içinde \"{{kume}}\" türünde olay yok."
+    },
+    "ajanda": "{{ay}} olayları",
+    "gunOlaylari": "Bu günde {{sayi}} olay var.",
+    "sure": {
+      "gun": "{{sayi}} günlük",
+      "ay": "{{sayi}} aylık"
+    },
+    "olay": {
+      "odeme": "Bu gün {{ay}} hakedişlerinin ödeme günüdür.",
+      "odemeTutari": "Bu hakedişler {{sayi}} ortağa toplam {{tutar}} tutarındadır.",
+      "aySonu": "{{ay}} bu gün biter.",
+      "aySonuSonra": "Ay bitince ertesi gün kapanışı başlatabilirsiniz.",
+      "onKapanisKisi": "{{kisi}} bu gün {{ay}} için ön kapanışı başlattı.",
+      "onKapanisSistem": "Sistem bu gün {{ay}} için ön kapanışı başlattı.",
+      "onayliKisi": "{{kisi}} bu gün {{ay}} ayını kapattı.",
+      "onayliSistem": "Sistem bu gün {{ay}} ayını kapattı.",
+      "odemeTalebiKisi": "{{kisi}} bu gün {{ay}} için ödeme taleplerini açtı.",
+      "odemeTalebiSistem": "Sistem bu gün {{ay}} için ödeme taleplerini açtı.",
+      "kapanisGenel": "Bu gün {{ay}} kapanışında bir adım yapıldı.",
+      "kapanisBekliyor": "{{ay}} kapatılabilir. Kapanış henüz başlamadı.",
+      "kapanisBekliyorYer": "Kapanışın adımları bu sayfanın başındadır.",
+      "baglanti": "{{ortak}} ortağının bağlantısının {{sure}} süresi bu gün biter.",
+      "baglantiSuresiz": "{{ortak}} ortağının bağlantısının süresi bu gün biter.",
+      "baglantiKodu": "Bağlantının kodu {{kod}}."
+    },
+    "odemelereGit": "Ödeme taleplerini görün",
+    "baglantilaraGit": "Bağlantıları görün",
+    "masaustu": {
+      "ipucu": "Bir güne tıklayın. O günün olayları takvimin altında görünür.",
+      "secilenGun": "{{tarih}} olayları",
+      "gunBos": "{{tarih}} günü olay yok.",
+      "butunAy": "Bütün ayın olaylarını görün"
+    }
+  },
+  "ai": {
+    "olayKonusu": "{{baslik}}, {{tarih}}",
+    "adim": {
+      "onKapanis": "{{ay}} ön kapanış adımı",
+      "onayli": "{{ay}} kapanış onayı adımı",
+      "odemeTalebi": "{{ay}} ödeme talebi adımı"
+    }
+  }
+}

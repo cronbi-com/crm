@@ -1,0 +1,90 @@
+/* Bir kural sürümünün ekranı. Bölümler kartla değil boşlukla ayrılır. */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-width: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-width: 0;
+}
+
+.surumBasligi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+}
+
+.baslik2 {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.paragraf {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.ikincil {
+  composes: paragraf;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.degisiklikler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.eylem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b3);
+}
+
+.eylem > * {
+  max-width: 100%;
+}
+
+.dugme {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+}
+
+.onayGovdesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+}
+
+.onayEylemleri {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Onay penceresinin kapatma düğmesi 44 piksellik dokunma alanı taşır. */
+.onayKoku :global(.ant-modal-close) {
+  min-width: var(--sp-dokunma-alani);
+  min-height: var(--sp-dokunma-alani);
+}

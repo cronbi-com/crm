@@ -1,0 +1,452 @@
+import { Button, DatePicker, Form, Input, InputNumber, Select, Switch } from 'antd';
+import type { SelectProps, SwitchProps } from 'antd';
+import trTR from 'antd/es/date-picker/locale/tr_TR';
+import dayjs, { type Dayjs } from 'dayjs';
+import 'dayjs/locale/tr';
+import { useCallback, useEffect, useId, useMemo, useState, type ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
+import { alanHatasi, antdKurallari, type Ceviri } from './dogrulama';
+import { alanTuruBelirle } from './eslestirme';
+import {
+  nesneMi,
+  secenekEtiketi,
+  siraliAlanlar,
+  yardimMetni,
+  type FormVerisi,
+  type JsonSema,
+} from './sema';
+import stiller from './SemaForm.module.css';
+import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
+import { tanim } from './tanim';
+
+export interface SemaFormOzellikleri {
+  /** Sunucudan gelen nesne şeması. Alanlar `properties` içindedir. */
+  sema: JsonSema;
+  /** Formun ilk değerleri. Şemadaki `default` değerlerinin önüne geçer. */
+  baslangic?: FormVerisi;
+  /** Form geçerliyse çağrılır. Boş alanlar veriye konmaz. Tarih `YYYY-MM-DD` olur. */
+  onGonder: (veri: FormVerisi) => void;
+  /**
+   * Her değişiklikte formun canlı değerini verir. Boş alanlar veriye konmaz.
+   * Örneğin önizleme bu değeri kullanır. Değer doğrulanmamıştır.
+   */
+  onDegis?: (veri: FormVerisi) => void;
+  /** Gönder düğmesinin metni. Fiille biter, örneğin "Ayarları kaydedin". */
+  gonderEtiketi: string;
+  devreDisi?: boolean;
+  /** Sayfada birden çok form varsa alan kimliklerini ayırır. */
+  formKimligi?: string;
+  /** Parçanın AI bağlamı: kayıt, konu, üretim ve izin verilen eylemler. */
+  ai?: AiBaglami;
+}
+
+type AlanYolu = (string | number)[];
+
+const TARIH_VERI_BICIMI = 'YYYY-MM-DD';
+/** İlk biçim ekranda görünür: "30 Kasım 2026 Pazartesi". Ötekiler yazarak girişi kolaylaştırır. */
+const TARIH_GORUNUM_BICIMLERI = ['D MMMM YYYY dddd', 'D MMMM YYYY', TARIH_VERI_BICIMI];
+
+/** Şemadaki `default` ve `const` değerlerini ilk değerlerle birleştirir. */
+function ilkDegerleriKur(sema: JsonSema, verilen: unknown): unknown {
+  if (alanTuruBelirle(sema) === 'nesne') {
+    const kaynak = nesneMi(verilen) ? verilen : nesneMi(sema.default) ? sema.default : {};
+    const sonuc: FormVerisi = { ...kaynak };
+    for (const [ad, alt] of siraliAlanlar(sema)) {
+      const deger = ilkDegerleriKur(alt, kaynak[ad]);
+      if (deger !== undefined) {
+        sonuc[ad] = deger;
+      }
+    }
+    return sonuc;
+  }
+  if (sema.const !== undefined) {
+    return sema.const;
+  }
+  return verilen !== undefined ? verilen : sema.default;
+}
+
+/** Boş metni ve tanımsız değeri gönderilen veriden çıkarır. */
+function bosDegerleriAt(deger: unknown): unknown {
+  if (Array.isArray(deger)) {
+    return deger.map(bosDegerleriAt);
+  }
+  if (nesneMi(deger)) {
+    const sonuc: FormVerisi = {};
+    for (const [ad, alt] of Object.entries(deger)) {
+      const temiz = bosDegerleriAt(alt);
+      if (temiz !== undefined && temiz !== null && temiz !== '') {
+        sonuc[ad] = temiz;
+      }
+    }
+    return sonuc;
+  }
+  return deger;
+}
+
+/** Formda görünmeyen değeri taşır. Gizli ve bilinmeyen alanlar için kullanılır. */
+function GizliDeger(ozellikler: { value?: unknown }) {
+  // Form.Item değeri bu bileşene verir. Değer ekranda çizilmez.
+  void ozellikler;
+  return null;
+}
+
+function EvetHayirAlani({ checked, ...ozellikler }: SwitchProps) {
+  const { t } = useTranslation();
+  return (
+    <span className={stiller.evetHayir}>
+      <Switch {...ozellikler} checked={checked} className={stiller.anahtar} />
+      <span aria-hidden="true">{checked ? t('form:evet') : t('form:hayir')}</span>
+    </span>
+  );
+}
+
+function BilinmeyenAlan({ ad, sema }: { ad: string; sema: JsonSema }) {
+  const { t } = useTranslation();
+  useEffect(() => {
+    console.warn(`SemaForm: "${ad}" alanının türü desteklenmiyor.`, sema);
+  }, [ad, sema]);
+  return (
+    <div className={stiller.uyari} role="status">
+      <strong className={stiller.uyariBasligi}>{t('form:bilinmeyen.baslik')}</strong>
+      <p className={stiller.uyariMetni}>{t('form:bilinmeyen.metin', { alan: sema.title ?? ad })}</p>
+    </div>
+  );
+}
+
+interface AlanOzellikleri {
+  ad: string;
+  sema: JsonSema;
+  /** Form içindeki yol. Liste satırında satıra göre yazılır. */
+  yol: AlanYolu;
+  zorunlu: boolean;
+  t: Ceviri;
+}
+
+/**
+ * Seçim kutusu. antd açılan listeye ad vermez. Liste alanın başlığıyla adlandırılır.
+ * Böylece ekran okuyucu listeyi adıyla okur. Form.Item kimliği ve değeri bu bileşene verir.
+ */
+function SecimAlani({ baslik, onOpenChange, ...ozellikler }: SelectProps & { baslik?: string }) {
+  const [acik, setAcik] = useState(false);
+  const kimlik = ozellikler.id;
+  useEffect(() => {
+    if (!acik || !kimlik || !baslik) return undefined;
+    const adVer = () => {
+      const liste = document.getElementById(`${kimlik}_list`);
+      if (liste?.getAttribute('role') === 'listbox') liste.setAttribute('aria-label', baslik);
+    };
+    adVer();
+    const zamanlayici = window.setTimeout(adVer, 0);
+    return () => window.clearTimeout(zamanlayici);
+  }, [acik, kimlik, baslik]);
+  return (
+    <Select
+      {...ozellikler}
+      onOpenChange={(durum) => {
+        setAcik(durum);
+        onOpenChange?.(durum);
+      }}
+    />
+  );
+}
+
+function secenekler(sema: JsonSema) {
+  return (sema.enum ?? []).map((deger) => ({ value: deger, label: secenekEtiketi(sema, deger) }));
+}
+
+/**
+ * Alan türüne göre onaylı antd kontrolünü kurar.
+ * Bileşen değil, işlevdir. Form.Item değer ve kimlik bilgisini doğrudan bu kontrole verir.
+ */
+function kontrolKur(sema: JsonSema, t: Ceviri): ReactElement {
+  switch (alanTuruBelirle(sema)) {
+    case 'eposta':
+      return (
+        <Input type="email" inputMode="email" autoComplete="email" className={stiller.kontrol} />
+      );
+    case 'adres':
+      return <Input type="url" inputMode="url" className={stiller.kontrol} />;
+    case 'sayi':
+      return <InputNumber decimalSeparator="," className={stiller.kontrol} />;
+    case 'tamSayi':
+      return <InputNumber decimalSeparator="," precision={0} className={stiller.kontrol} />;
+    case 'secim':
+      return (
+        <SecimAlani
+          baslik={sema.title}
+          options={secenekler(sema)}
+          placeholder={sema['x-arama'] ? t('form:aramaliSecimYerTutucu') : t('form:secimYerTutucu')}
+          className={stiller.kontrol}
+          showSearch={sema['x-arama'] === true}
+          optionFilterProp="label"
+          notFoundContent={t('form:secimBulunamadi')}
+        />
+      );
+    case 'cokluSecim':
+      return (
+        <SecimAlani
+          baslik={sema.title}
+          mode="multiple"
+          options={secenekler(sema.items ?? {})}
+          placeholder={t('form:secimYerTutucu')}
+          className={stiller.kontrol}
+        />
+      );
+    case 'tarih':
+      return (
+        <DatePicker
+          locale={trTR}
+          format={TARIH_GORUNUM_BICIMLERI}
+          placeholder={t('form:tarihYerTutucu')}
+          className={stiller.kontrol}
+        />
+      );
+    case 'evetHayir':
+      return <EvetHayirAlani />;
+    case 'parola':
+      return <Input.Password autoComplete="off" className={stiller.kontrol} />;
+    case 'cokSatir':
+      return <Input.TextArea autoSize={{ minRows: 3, maxRows: 10 }} className={stiller.kontrol} />;
+    default:
+      return <Input className={stiller.kontrol} />;
+  }
+}
+
+function tarihDegeri(deger: unknown) {
+  if (typeof deger !== 'string' || deger === '') {
+    return { value: undefined };
+  }
+  const tarih = dayjs(deger, TARIH_VERI_BICIMI);
+  return { value: tarih.isValid() ? tarih : undefined };
+}
+
+function tarihiYaz(deger: Dayjs | null | undefined): string | undefined {
+  return deger ? deger.format(TARIH_VERI_BICIMI) : undefined;
+}
+
+function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
+  const satirSemasi = sema.items ?? {};
+  const satirNesneMi = alanTuruBelirle(satirSemasi) === 'nesne';
+  const yardim = yardimMetni(sema);
+  const yardimKimligi = useId();
+  const enCok = sema.maxItems ?? Number.POSITIVE_INFINITY;
+  return (
+    <fieldset className={stiller.alanGrubu} aria-describedby={yardim ? yardimKimligi : undefined}>
+      <legend className={stiller.grupBasligi}>
+        {sema.title ?? ad}
+        {zorunlu ? (
+          <>
+            {' '}
+            <span className={stiller.zorunlu}>{t('form:zorunlu')}</span>
+          </>
+        ) : null}
+      </legend>
+      {yardim ? (
+        <p id={yardimKimligi} className={stiller.grupAciklama}>
+          {yardim}
+        </p>
+      ) : null}
+      <Form.List
+        name={yol}
+        rules={[
+          {
+            validator: (_kural, satirlar: unknown) => {
+              const hata = alanHatasi(sema, satirlar ?? [], zorunlu, t);
+              return hata ? Promise.reject(new Error(hata)) : Promise.resolve();
+            },
+          },
+        ]}
+      >
+        {(satirlar, { add, remove }, { errors }) => (
+          <>
+            {satirlar.length === 0 ? (
+              <p className={stiller.grupAciklama}>{t('form:liste.bos')}</p>
+            ) : (
+              <ol className={stiller.satirlar}>
+                {satirlar.map((satir, sira) => (
+                  <li key={satir.key} className={stiller.satir}>
+                    <fieldset className={stiller.alanGrubu}>
+                      <legend className={stiller.satirBasligi}>
+                        {t('form:liste.satirBasligi', { sira: sira + 1 })}
+                      </legend>
+                      {satirNesneMi ? (
+                        <NesneAlanlari sema={satirSemasi} yol={[satir.name]} t={t} />
+                      ) : (
+                        <Alan
+                          ad={satirSemasi.title ?? ad}
+                          sema={satirSemasi}
+                          yol={[satir.name]}
+                          zorunlu
+                          t={t}
+                        />
+                      )}
+                      <Button
+                        onClick={() => remove(satir.name)}
+                        aria-label={t('form:liste.satiriSilinErisim', { sira: sira + 1 })}
+                        className={stiller.dugme}
+                      >
+                        {t('form:liste.satiriSilin')}
+                      </Button>
+                    </fieldset>
+                  </li>
+                ))}
+              </ol>
+            )}
+            <Form.ErrorList errors={errors} />
+            <Button
+              onClick={() => add(ilkDegerleriKur(satirSemasi, undefined))}
+              disabled={satirlar.length >= enCok}
+              className={stiller.dugme}
+            >
+              {t('form:liste.satirEkleyin')}
+            </Button>
+          </>
+        )}
+      </Form.List>
+    </fieldset>
+  );
+}
+
+function Alan(ozellikler: AlanOzellikleri) {
+  const { ad, sema, yol, zorunlu, t } = ozellikler;
+  const tur = alanTuruBelirle(sema);
+
+  if (sema['x-gizli'] === true || sema.const !== undefined) {
+    return (
+      <Form.Item name={yol} hidden noStyle>
+        <GizliDeger />
+      </Form.Item>
+    );
+  }
+  if (tur === 'bilinmeyen') {
+    return (
+      <>
+        <BilinmeyenAlan ad={ad} sema={sema} />
+        <Form.Item name={yol} hidden noStyle>
+          <GizliDeger />
+        </Form.Item>
+      </>
+    );
+  }
+  if (tur === 'nesne') {
+    const yardim = yardimMetni(sema);
+    return (
+      <fieldset className={stiller.alanGrubu}>
+        <legend className={stiller.grupBasligi}>{sema.title ?? ad}</legend>
+        {yardim ? <p className={stiller.grupAciklama}>{yardim}</p> : null}
+        <NesneAlanlari sema={sema} yol={yol} t={t} />
+      </fieldset>
+    );
+  }
+  if (tur === 'liste') {
+    return <Liste {...ozellikler} />;
+  }
+
+  const tarihMi = tur === 'tarih';
+  return (
+    <Form.Item
+      name={yol}
+      label={sema.title ?? ad}
+      extra={yardimMetni(sema)}
+      rules={antdKurallari(sema, zorunlu, t)}
+      valuePropName={tur === 'evetHayir' ? 'checked' : 'value'}
+      getValueProps={tarihMi ? tarihDegeri : undefined}
+      normalize={tarihMi ? tarihiYaz : undefined}
+    >
+      {kontrolKur(sema, t)}
+    </Form.Item>
+  );
+}
+
+function NesneAlanlari({ sema, yol, t }: { sema: JsonSema; yol: AlanYolu; t: Ceviri }) {
+  const zorunlular = sema.required ?? [];
+  return (
+    <>
+      {siraliAlanlar(sema).map(([ad, alt]) => (
+        <Alan
+          key={ad}
+          ad={ad}
+          sema={alt}
+          yol={[...yol, ad]}
+          zorunlu={zorunlular.includes(ad)}
+          t={t}
+        />
+      ))}
+    </>
+  );
+}
+
+/**
+ * Sunucudan gelen JSON Schema ile form çizer.
+ *
+ * Yeni tür alanı ya da yeni kural bloğu ayarı için ön yüz kodu yazılmaz.
+ * Alan türleri `eslestirme.ts` içindeki onaylı antd kontrollerine eşlenir.
+ * İstemci denetimi yalnız yardımcıdır. Asıl doğrulamayı sunucu yapar.
+ */
+export function SemaForm({
+  sema,
+  baslangic,
+  onGonder,
+  onDegis,
+  gonderEtiketi,
+  devreDisi = false,
+  formKimligi,
+  ai,
+}: SemaFormOzellikleri) {
+  const { t: cevir } = useTranslation();
+  const t = useCallback<Ceviri>((anahtar, secenek) => cevir(anahtar, secenek), [cevir]);
+  const uretilenKimlik = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const kimlik = formKimligi ?? `sema-form-${uretilenKimlik}`;
+  const ilkDegerler = useMemo(() => {
+    const deger = ilkDegerleriKur(sema, baslangic);
+    return nesneMi(deger) ? deger : {};
+  }, [sema, baslangic]);
+
+  const gonder = useCallback(
+    (degerler: FormVerisi) => {
+      const temiz = bosDegerleriAt(degerler);
+      onGonder(nesneMi(temiz) ? temiz : {});
+    },
+    [onGonder],
+  );
+
+  const degisti = useCallback(
+    (_degisen: unknown, degerler: FormVerisi) => {
+      if (!onDegis) return;
+      const temiz = bosDegerleriAt(degerler);
+      onDegis(nesneMi(temiz) ? temiz : {});
+    },
+    [onDegis],
+  );
+
+  return (
+    <Form
+      name={kimlik}
+      {...aiOznitelikleri('sema-form', ai, tanim.ai.eylemler)}
+      layout="vertical"
+      className={stiller.form}
+      initialValues={ilkDegerler}
+      onFinish={gonder}
+      onValuesChange={degisti}
+      disabled={devreDisi}
+      requiredMark={(etiket, { required }) => (
+        <>
+          {etiket}
+          {required ? (
+            <>
+              {' '}
+              <span className={stiller.zorunlu}>{t('form:zorunlu')}</span>
+            </>
+          ) : null}
+        </>
+      )}
+    >
+      <NesneAlanlari sema={sema} yol={[]} t={t} />
+      <Form.Item className={stiller.gonderAlani}>
+        <Button type="primary" htmlType="submit" className={stiller.gonder}>
+          {gonderEtiketi}
+        </Button>
+      </Form.Item>
+    </Form>
+  );
+}

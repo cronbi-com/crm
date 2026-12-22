@@ -1,0 +1,143 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-22 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "gonderim_yolu",
+  "eposta_hesabi",
+  "gonderen_adi",
+  "gonderen_adresi",
+  "gonderen_kisi",
+  "yanit_adresi",
+  "api_tabani",
+  "alan_adi",
+  "api_anahtari",
+  "webhook_anahtari",
+  "imza_unvani",
+  "imza_telefonu",
+  "firma_adi",
+  "firma_adresi",
+  "firma_telefonu",
+  "firma_sitesi",
+  "teklif_kosullari"
+ ],
+ "fields": [
+  {
+   "fieldname": "gonderim_yolu",
+   "fieldtype": "Select",
+   "label": "Gönderim yolu",
+   "options": "frappe-hesabi\nmailgun-api",
+   "default": "frappe-hesabi"
+  },
+  {
+   "fieldname": "eposta_hesabi",
+   "fieldtype": "Data",
+   "label": "Frappe e-posta hesabının adı"
+  },
+  {
+   "fieldname": "gonderen_adi",
+   "fieldtype": "Data",
+   "label": "Gönderen adı"
+  },
+  {
+   "fieldname": "gonderen_adresi",
+   "fieldtype": "Data",
+   "label": "Gönderen e-posta adresi",
+   "options": "Email"
+  },
+  {
+   "fieldname": "gonderen_kisi",
+   "fieldtype": "Select",
+   "label": "E-posta kimin adresinden gitsin?",
+   "options": "kullanici\nsabit",
+   "default": "kullanici"
+  },
+  {
+   "fieldname": "yanit_adresi",
+   "fieldtype": "Data",
+   "label": "Yanıtların gideceği adres",
+   "options": "Email"
+  },
+  {
+   "fieldname": "api_tabani",
+   "fieldtype": "Data",
+   "label": "Mailgun API adresi",
+   "default": "https://api.mailgun.net"
+  },
+  {
+   "fieldname": "alan_adi",
+   "fieldtype": "Data",
+   "label": "Mailgun alan adı"
+  },
+  {
+   "fieldname": "api_anahtari",
+   "fieldtype": "Password",
+   "label": "Mailgun API anahtarı"
+  },
+  {
+   "fieldname": "webhook_anahtari",
+   "fieldtype": "Password",
+   "label": "Mailgun bildirim imza anahtarı"
+  },
+  {
+   "fieldname": "imza_unvani",
+   "fieldtype": "Data",
+   "label": "İmzadaki unvan"
+  },
+  {
+   "fieldname": "imza_telefonu",
+   "fieldtype": "Data",
+   "label": "İmzadaki telefon"
+  },
+  {
+   "fieldname": "firma_adi",
+   "fieldtype": "Data",
+   "label": "Firma adı"
+  },
+  {
+   "fieldname": "firma_adresi",
+   "fieldtype": "Small Text",
+   "label": "Firma adresi"
+  },
+  {
+   "fieldname": "firma_telefonu",
+   "fieldtype": "Data",
+   "label": "Firma telefonu"
+  },
+  {
+   "fieldname": "firma_sitesi",
+   "fieldtype": "Data",
+   "label": "Firma sitesi"
+  },
+  {
+   "fieldname": "teklif_kosullari",
+   "fieldtype": "Small Text",
+   "label": "Teklif koşulları"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP Eposta Ayarlari",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "issingle": 1,
+ "track_changes": 1
+}

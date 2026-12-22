@@ -1,0 +1,365 @@
+/*
+ * Bağlantılar ekranının masaüstü görünümü.
+ * Huni grafiği ve adım tablosu yan yana durur. Bağlantı tablosu altta tam genişliktedir.
+ * Her küme kendi beyaz yüzeyinde durur. Tablolar kendi bölgesinde yana kayar.
+ */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.cevap {
+  margin: 0;
+}
+
+.yuzey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  padding: var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumUst {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  max-inline-size: 72ch;
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.cumle {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.ikincil {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Huni: grafik solda, adım tablosu sağda. Dar masaüstünde alt alta gelir. */
+.huniBolumu {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.huniDuzeni {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bolum-arasi);
+  align-items: start;
+  min-inline-size: 0;
+}
+
+@container (inline-size >= 880px) {
+  .huniDuzeni {
+    grid-template-columns: minmax(320px, 2fr) minmax(0, 3fr);
+  }
+}
+
+.grafikAlani {
+  min-inline-size: 0;
+}
+
+.adimHucresi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+}
+
+.sira:global(.ant-avatar) {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+  font-family: var(--sp-yazi-aile);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.adimGovdesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.adimAdi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  white-space: nowrap;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-baslik);
+}
+
+.isaret {
+  display: inline-block;
+  inline-size: var(--sp-bosluk-b3);
+  block-size: var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-kucuk);
+  flex: none;
+}
+
+.isaret[data-renk='0'] {
+  background: var(--sp-renk-birincil);
+}
+
+.isaret[data-renk='1'] {
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.isaret[data-renk='2'] {
+  background: var(--sp-durum-bilgi-ikon);
+}
+
+.isaret[data-renk='3'] {
+  background: var(--sp-durum-basari-ikon);
+}
+
+/* Tablo bölgeleri: beyaz yüzey, kendi içinde yatay kaydırma. Sayfa yana taşmaz. */
+.tabloBolgesi,
+.tabloYuzeyi {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.tablo {
+  inline-size: 100%;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.tablo :global(.ant-table),
+.tablo :global(.ant-table-container) {
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin);
+}
+
+.tablo :global(.ant-table-thead > tr > th),
+.tablo :global(.ant-table-tbody > tr > td) {
+  padding: var(--sp-tablo-dolgu);
+  vertical-align: top;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.tablo :global(.ant-table-thead > tr > th) {
+  border-bottom: 0;
+  border-radius: 0;
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baslik);
+}
+
+.tablo :global(.ant-table-tbody > tr > td) {
+  border-bottom: 1px solid var(--sp-renk-ayirici);
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.tablo :global(.ant-table-tbody > tr:last-child > td) {
+  border-bottom: 0;
+}
+
+.tablo :global(.ant-table-tbody > tr > td.ant-table-row-expand-icon-cell) {
+  vertical-align: top;
+}
+
+/* Satır açma düğmesi dokunma alanı kadar büyüktür. */
+.tablo :global(.ant-table-row-expand-icon) {
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  border: 0;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+}
+
+.tablo :global(.ant-table-row-expand-icon::before) {
+  inset-block-start: calc(50% - 1px);
+  inset-inline: 30%;
+}
+
+.tablo :global(.ant-table-row-expand-icon::after) {
+  inset-inline-start: calc(50% - 1px);
+  inset-block: 30%;
+}
+
+/*
+ * Satır sonundaki AI düğmesinin hücresi. Düğme dokunma alanı kadardır.
+ * Hücre dar kalır. Düğme ilk satırla aynı yükseklikte durur.
+ * Tablo kendi bölgesinde yana kayınca hücre sağ kenarda kalır. Altından geçen yazıyı yüzey rengi örter.
+ * Soldaki ince çizgi sabit sütunu kayan sütunlardan ayırır.
+ */
+.tablo :global(.ant-table-thead > tr > th).aiHucresi,
+.tablo :global(.ant-table-tbody > tr > td).aiHucresi {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  inline-size: 1%;
+  white-space: nowrap;
+  box-shadow: inset 1px 0 0 var(--sp-renk-ayirici);
+}
+
+.tablo :global(.ant-table-thead > tr > th).aiHucresi {
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.tablo :global(.ant-table-tbody > tr > td).aiHucresi {
+  background: var(--sp-renk-yuzey);
+}
+
+.tablo :global(.ant-table-tbody > tr:hover > td).aiHucresi {
+  background: var(--sp-renk-zemin);
+}
+
+/* Yalnız ekran okuyucunun okuduğu yazı. Ekranda görünmez. */
+.gorunmez {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sayiHucresi {
+  white-space: nowrap;
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-renk-baslik);
+}
+
+.baglantiHucresi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.baglantiHucresi > p {
+  margin: 0;
+}
+
+.satirBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-baslik);
+}
+
+/* Uzun adres yalnız burada her yerden bölünebilir. Kişi adresi elle de seçebilir. */
+.adres {
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-metin);
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.islemler {
+  white-space: nowrap;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+}
+
+.duyuru {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  color: var(--sp-durum-basari-metin);
+}
+
+.duyuru:empty {
+  display: none;
+}
+
+.duyuru[data-hata] {
+  color: var(--sp-durum-hata-metin);
+}
+
+/* Açılan satır: solda sayıların cümleleri, sağda paylaşım metni. */
+.acilim {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--sp-bolum-arasi);
+  padding-block: var(--sp-bosluk-b2);
+}
+
+.sayiCumleleri,
+.metinGrubu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.sayiCumleleri > p,
+.metinGrubu > p {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.etiket {
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Paylaşım metni tablonun içindedir. Ayrı yüzey almaz. Kutu içinde kutu olmaz. */
+.paylasimMetni {
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.cerez p {
+  margin: 0;
+}
+
+/* Eylem düğmelerinin yazısı tek satırda kalır. Sütun gerekirse tabloyu kaydırır. */
+.islemler :global(.ant-btn),
+.islemler :global(.ant-btn > span) {
+  white-space: nowrap;
+}

@@ -1,0 +1,79 @@
+/*
+ * antd Alert kutusu tokenlarla boyanır.
+ * Ayrım zemin tonu, ikon ve sözle yapılır. Renkli kenar çizgisi yasaktır.
+ */
+.kok {
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b3);
+  min-width: 0;
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-durum-bilgi-zemin);
+  color: var(--sp-durum-bilgi-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/*
+ * Kartın içindeki kutu zeminsizdir. Kutu içinde kutu olmaz.
+ * İkon, renk ve söz kalır. Böylece kutunun türü yine ayrı görünür.
+ */
+.kok[data-yuzey='yok'] {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.ikon {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-durum-bilgi-ikon);
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.baslikSatiri {
+  margin: 0;
+  color: var(--sp-durum-bilgi-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Etiketin yanındaki iki nokta yalnız görünür. Ekran okuyucu etiketi sade okur. */
+.etiket {
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.etiket::after {
+  content: ':';
+}
+
+.baslik {
+  margin-inline-start: var(--sp-bosluk-b1);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.aciklama {
+  color: var(--sp-durum-bilgi-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.aciklama > * {
+  margin: 0;
+}
+
+/* Eylem metnin altında durur. Dar ekranda metni sıkıştırmaz. */
+.eylem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  margin-block-start: var(--sp-bosluk-b2);
+}

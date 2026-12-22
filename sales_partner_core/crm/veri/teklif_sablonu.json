@@ -1,0 +1,94 @@
+{
+  "baslik": [
+    "SGK Teşvik ve",
+    "Otomasyon Yazılımı"
+  ],
+  "vurgu": "Fiyat Teklifi",
+  "slogan": "Hiçbir çalışanın teşviki kaçmasın.",
+  "giris": [
+    "Segika, insan kaynakları ekibinin SGK işlerini kolaylaştıran bir otomasyon yazılımıdır.",
+    "Yazılım SGK teşviklerini hesaplar, sağlık raporlarını onaylar ve kimlik bildirimini gönderir.",
+    "Size özel fiyat teklifimizi bu belgede bulacaksınız."
+  ],
+  "istatistikler": [
+    {
+      "deger": "650 milyon TL+",
+      "aciklama": "teşviki Segika her ay hesaplar"
+    },
+    {
+      "deger": "2,4 milyon+",
+      "aciklama": "çalışanın SGK işini Segika her ay yürütür"
+    },
+    {
+      "deger": "100 bin+",
+      "aciklama": "sicilde Segika her ay çalışır"
+    },
+    {
+      "deger": "34 bin+",
+      "aciklama": "firma her ay Segika kullanır"
+    }
+  ],
+  "istatistik_kaynagi": "Segika’nın kendi aylık işlem kayıtları, Aralık 2026. Bu sayılar SGK’nın Türkiye geneli verisi değildir.",
+  "ozellik_basligi": "Segika ile neler yaparsınız?",
+  "ozellikler": [
+    {
+      "baslik": "SGK teşvik hesaplama",
+      "metin": "Segika yürürlükteki teşvikleri çalışan bazında hesaplar. Raporları da hazırlar."
+    },
+    {
+      "baslik": "SGK araçları ve raporlar",
+      "metin": "Borç, emanet, tahakkuk ve hizmet listesi tek yerden alınır."
+    },
+    {
+      "baslik": "Sağlık raporu otomatik onaylama",
+      "metin": "Segika sağlık raporlarını otomatik onaylar. SMS onayı beklemezsiniz."
+    },
+    {
+      "baslik": "İş kazası takibi",
+      "metin": "Segika iş kazası kayıtlarını takip eder ve yetkiliyi uyarır."
+    },
+    {
+      "baslik": "İŞKUR işgücü çizelgesi",
+      "metin": "Segika aylık çizelgeyi SGK verisinden hazırlar. Siz onay verirsiniz."
+    },
+    {
+      "baslik": "MYK takip ve analizi",
+      "metin": "Segika çalışanların MYK belgesini sorgular. Süresi dolan belgeyi önceden görürsünüz."
+    },
+    {
+      "baslik": "Otomatik kimlik bildirimi",
+      "metin": "Segika işe giriş ve çıkışları Emniyete veya Jandarmaya bildirir."
+    },
+    {
+      "baslik": "İnsan kaynakları araçları",
+      "metin": "Segika deneme süresi, tazminat ve maaş hesaplarını hazırlar."
+    },
+    {
+      "baslik": "Bordro entegrasyonu",
+      "metin": "Segika bordro programınızdan veri alır. Veriyi iki kez girmezsiniz."
+    },
+    {
+      "baslik": "Toplu işlem",
+      "metin": "Aynı işi bütün sicilleriniz için tek seferde yaparsınız."
+    }
+  ],
+  "adimlar": [
+    {
+      "baslik": "Onay",
+      "metin": "Teklifi onaylarsınız."
+    },
+    {
+      "baslik": "Kurulum",
+      "metin": "Hesabınızı açarız ve sicillerinizi tanımlarız."
+    },
+    {
+      "baslik": "Eğitim",
+      "metin": "Ekibinize çevrim içi eğitim veririz."
+    },
+    {
+      "baslik": "Destek",
+      "metin": "Teknik desteği ücretsiz veririz."
+    }
+  ],
+  "kapanis": "Sorularınız için bize her zaman yazabilirsiniz."
+}

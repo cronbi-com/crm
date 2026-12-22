@@ -1,0 +1,731 @@
+# Sales Partner Core
+
+Bu depo bir Frappe uygulamasıdır. Uygulamanın adı `sales_partner_core` olur.
+
+Uygulama asistanın kayıtlarını sunucuda saklar. Bu kayıtlar şunlardır:
+
+- asistan çalışmaları,
+- olay günlüğü,
+- araç çağrıları,
+- sürümlü taslaklar,
+- kararlar,
+- denetim kaydı.
+
+Uygulama CRM uçlarını da sunar. CRM kayıtları resmî Frappe CRM uygulamasının tablolarında durur. Ayrıntı "CRM" bölümündedir.
+
+Bu uygulama 2. aşamanın sunucu tarafıdır. Plan, bu depodaki `frontend/docs/ai-first/PLAN.md` dosyasındadır.
+
+Bu aşamada yapay zekâ modeli yoktur. Cevapları sunucudaki kurallar verir. Cevaplar örnek veriye dayanır. Bu yüzden her yanıt `X-Ornek-Veri: 1` başlığını taşır.
+
+## Kurulum
+
+Kurulum Colima ile çalışır. Docker Desktop gerekmez.
+
+Kurulum bu bilgisayardaki diğer kapsayıcılara dokunmaz. Kurulumun kendi proje adı vardır: `sales-partner-core`.
+
+1. `deploy/local/.env.example` dosyasını `deploy/local/.env` adıyla kopyalayın.
+2. `.env` dosyasındaki parolaları yazın. Bu dosya Git'e girmez.
+3. `deploy/local` klasöründe `docker compose up -d` komutunu çalıştırın.
+4. İlk kurulum yaklaşık 1 dakika sürer.
+5. Site `http://127.0.0.1:8510` adresinde açılır.
+
+Kurulumun parçaları şunlardır:
+
+| Parça | Görevi |
+|---|---|
+| `frontend` | nginx. Yalnız `127.0.0.1:8510` adresinde açılır. |
+| `backend` | Frappe v15 uygulama sunucusu. |
+| `queue-short` | Asistan çalışmalarını yürüten arka plan işçisi. |
+| `websocket` | Frappe'nin anlık bağlantı sunucusu. |
+| `db` | MariaDB 10.11. |
+| `redis-cache` ve `redis-queue` | Önbellek ve iş kuyruğu. |
+| `crm-kur` | Resmî Frappe CRM uygulamasını indirir. Kurulumda bir kez çalışır, sonra durur. |
+| `configurator` ve `create-site` | Kurulumda bir kez çalışır, sonra durur. |
+
+Kurulumun ayrıntıları şunlardır:
+
+- Kalıp `frappe/erpnext:v15.124.5` olur. Siteye Frappe, bu uygulama ve Frappe CRM kurulur. ERPNext kurulmaz.
+- Frappe CRM sürümü `.env` dosyasındaki `CRM_SURUMU` değeridir. Değer yoksa `v15.1.3` kullanılır.
+- Frappe CRM'in kodu `crm-uygulamasi` biriminde durur. Ek Python paketleri `crm-paketleri` birimindedir.
+- Frappe CRM'in ön yüz dosyaları derlenmez. Bu yüzden `/crm` adresindeki Frappe CRM ekranı açılmaz.
+- Site adı `sales-partner.localhost` olur. Geliştirici kipi açıktır.
+- Depo klasörü kapsayıcıya bağlanır. Kod değişince `backend` ve `queue-short` parçalarını yeniden başlatın.
+- `backend` yeniden başlayınca ağ adresi değişebilir. Site 502 dönerse `frontend` parçasını da yeniden başlatın.
+
+Örnek kullanıcılar şunlardır. Parolaları `.env` dosyasındaki `SP_ORNEK_PAROLA` değeridir.
+
+| E-posta | Rol |
+|---|---|
+| `murat@ornek.test` | Sahip |
+| `muhasebe@ornek.test` | Muhasebe |
+| `operasyon@ornek.test` | Operasyon |
+| `seda.ozdemir.istoc@localhost.test` | Ortak (`istoc-cozum-05`) |
+
+Hepsinin projesi `istoc` olur. Yönetici hesabı `Administrator` olur. Bu hesabın parolası `.env` dosyasındaki `ADMIN_PASSWORD` değeridir.
+
+## Tablolar
+
+Bütün tablolar "Sales Partner Core" modülündedir.
+
+| Tablo | İçerik | Değişir mi? |
+|---|---|---|
+| `SP Proje` | Proje kodu ve adı. | Evet |
+| `SP Kullanici Profili` | Kullanıcının rolü, projesi ve ortak kodu. | Evet |
+| `SP Asistan Calismasi` | Bir çalışma. Durumu ve son sıra numarası. | Evet |
+| `SP Asistan Olayi` | Çalışmanın olayları. | Hayır, yalnız eklenir. |
+| `SP Arac Cagrisi` | Her araç adımının girdisi, sonucu ve süresi. | Hayır, yalnız eklenir. |
+| `SP Taslak` | Taslağın kimliği, hedefi, son sürümü ve durumu. | Evet |
+| `SP Taslak Surumu` | Her sürümün tam içeriği. | Hayır, yalnız eklenir. |
+| `SP Karar` | Karara verilen cevap ve taslağın sürümü. | Hayır, yalnız eklenir. |
+| `SP Denetim Kaydi` | Bütün yazma işleri. Asistan cevabının geri bildirimi de buradadır. | Hayır, yalnız eklenir. |
+
+Yalnız eklenen tablolarda hiçbir rolün yazma ya da silme izni yoktur. Kayıt değiştirilmek istenirse sunucu hata verir. Silme de hata verir.
+
+Yetkiyi sunucu denetler. Çalışmayı yalnız onu başlatan kullanıcı görür. Kullanıcının projesi ve rolü de aynı olmalıdır. Başkasının çalışması için sunucu 404 döner. Taslak için de aynı kural geçerlidir.
+
+## Uç eşlemesi
+
+Ön yüz `/api/v1/...` adreslerini çağırır. nginx bu adresleri tek bir Frappe yöntemine çevirir:
+
+```text
+/api/v1/<yol>?<sorgu>  ->  /api/method/sales_partner_core.rest.yonlendir?yol=<yol>&<sorgu>
+```
+
+HTTP yöntemi değişmez. Gövde Frappe'nin `{message: ...}` zarfına girmez. Gövde OpenAPI şemasıyla aynıdır. Kural `deploy/local/nginx/frappe.conf.template` dosyasındadır.
+
+Aynı işler `/api/method/sales_partner_core.api.<ad>` adreslerinden de çağrılabilir.
+
+| OpenAPI yolu | Frappe yöntemi | Durum kodu |
+|---|---|---|
+| `GET /oturum` | `sales_partner_core.api.oturum` | 200, 401 |
+| `GET /asistan/oneriler` | yalnız REST yolu | 200 |
+| `POST /asistan/sor` | yalnız REST yolu | 200, 400 |
+| `POST /asistan/calismalar` | `sales_partner_core.api.calisma_baslat` | 202, 400 |
+| `GET /asistan/calismalar/{kod}/olaylar?sonra=N` | `sales_partner_core.api.calisma_olaylari?kod=` | 200, 404 |
+| `POST /asistan/calismalar/{kod}/iptal` | `sales_partner_core.api.calisma_iptal?kod=` | 204, 404 |
+| `GET /asistan/isler` | yalnız REST yolu | 200 |
+| `POST /asistan/geri-bildirim` | yalnız REST yolu | 202, 400 |
+| `GET /asistan/arama?q=` | yalnız REST yolu | 200, 400, 403 |
+| `POST /suzgec/cozumle` | yalnız REST yolu | 200, 400, 403 |
+| `GET /suzgec/oneriler?ekran=` | yalnız REST yolu | 200, 400, 403 |
+| `GET /aciklama/{nesne}/{kimlik}` | yalnız REST yolu | 200, 403, 404 |
+| `GET /rapor/{nesne}/{kimlik}` | yalnız REST yolu | 200, 403, 404 |
+| `POST /taslaklar` | `sales_partner_core.api.taslak_hazirla` | 201, 400, 403, 404, 409 |
+| `GET /taslaklar/{kimlik}` | `sales_partner_core.api.taslak_getir?kimlik=` | 200, 403, 404 |
+| `POST /taslaklar/{kimlik}/reddet` | `sales_partner_core.api.taslak_reddet?kimlik=` | 200, 400, 409 |
+| `GET /yetkiler?ekran=bugun` | `sales_partner_core.api.yetkiler` | 200, 400 |
+| `GET /yonetim/kararlar` | `sales_partner_core.api.kararlar` | 200, 403 |
+| `PATCH /yonetim/kararlar` | `sales_partner_core.api.karar_ver` | 200, 400, 403, 404, 409 |
+| `/crm/...` | yalnız REST yolu. Yol tablosu `sales_partner_core/crm/yollar.py` dosyasındadır. | 200, 201, 202, 204, 400, 401, 403, 404, 409 |
+| Hakediş uçları | yalnız REST yolu. Yol tablosu `sales_partner_core/hakedis/yollar.py` dosyasındadır. | 200, 201, 400, 401, 403, 404, 409 |
+| Mailgun bildirimi | `sales_partner_core.eposta.mailgun_olayi` | 200, 401, 413 |
+
+Giriş ve çıkış Frappe'nin kendi uçlarıdır: `POST /api/method/login` ve `POST /api/method/logout`.
+
+Veri değiştiren isteklerde CSRF belirteci gerekir. Belirteç `GET /api/v1/oturum` yanıtındaki `csrf_belirteci` alanıdır. Ön yüz belirteci `X-Frappe-CSRF-Token` başlığıyla gönderir. Belirteç yoksa Frappe 400 döner. Bu hata gövdesi Frappe'nin kendi biçimindedir.
+
+Ön yüzün Vite sunucusu `/api` isteklerini `http://127.0.0.1:8510` adresine iletir. Sitenin adını nginx sabit gönderir. Bu yüzden `Host` başlığını değiştirmek gerekmez. Oturum çerezi `sid` ön yüzün adresinde kalır.
+
+## Çalışma nasıl yürür
+
+1. Kullanıcı `POST /asistan/calismalar` ile soruyu gönderir.
+2. Sunucu çalışmayı kaydeder. Sunucu `calisma_basladi` ve `durum: kuyrukta` olaylarını yazar.
+3. Sunucu işi `frappe.enqueue` ile kuyruğa koyar. Yanıt hemen `202` ile döner.
+4. Arka plan işçisi kurallı cevabı hesaplar. İşçi her olayı artan sıra numarasıyla yazar.
+5. Ön yüz `GET .../olaylar?sonra=N` ile N'den sonraki olayları okur.
+6. Son olay `bitti` olur. Bundan sonra yanıttaki `bitti` alanı `true` olur.
+
+Kurallar ön yüzün örnek asistanından aktarıldı. Kaynak dosya `src/baglanti/api/mock/asistan.ts` dosyasıdır.
+
+Olaylar arasında küçük bir bekleme vardır. Bekleme süresi `sp_olay_gecikmesi_ms` site ayarıdır. Yerel kurulumda 300 ms olur. Bu bekleme gerçek bir sunucunun hızını taklit eder. Ayar 0 olursa olaylar hemen yazılır.
+
+Sayfa yenilense de olaylar tabloda durur. Ön yüz son sıra numarasıyla kaldığı yerden sürer.
+
+Kullanıcı çalışmayı durdurabilir. Bunun için `POST .../iptal` çağrılır. Sunucu sona `sonuc: durduruldu` taşıyan `bitti` olayını yazar. İşçi bundan sonra olay yazmaz.
+
+`Idempotency-Key` başlığı çift gönderimi önler. Aynı anahtarla gelen ikinci istek aynı çalışmayı döner.
+
+`Accept: text/event-stream` ile gelen istek o ana kadarki olayları SSE çerçevesi olarak alır. Akış açık tutulmaz. İstemci `sonra` ile yeniden bağlanır. Asıl yol JSON yoludur.
+
+## Kurallı uçlar
+
+Yedi uç sabit kurallarla çalışır. Bu uçlar yapay zekâ modeli kullanmaz.
+
+| Uç | Ne yapar? |
+|---|---|
+| `GET /asistan/isler` | Ay kapanışını, senaryoları ve ödeme listesinin aktarımını durumlarıyla verir. |
+| `POST /asistan/geri-bildirim` | Bir cevabın faydalı olup olmadığını kaydeder. |
+| `GET /asistan/arama` | Ortakları, müşterileri, ödemeleri ve kararları arar. |
+| `POST /suzgec/cozumle` | Düz bir cümleyi liste süzgecine çevirir. |
+| `GET /suzgec/oneriler` | Ekranın örnek süzgeç cümlelerini verir. |
+| `GET /aciklama/{nesne}/{kimlik}` | Bir tutarı ya da durumu hesap iziyle açıklar. |
+| `GET /rapor/{nesne}/{kimlik}` | Bir kaydın grafiğini, tablosunu ve neden ile sonuç çiftlerini verir. |
+
+Kurallar ön yüzün örnek API'sinden aktarıldı. Kaynak dosyalar `src/baglanti/api/mock` klasöründedir.
+
+- Altı ucun işi `sales_partner_core/hakedis` paketindedir. Yol tablosu `hakedis/yollar.py` dosyasındaki `KURALLI_TABLO` listesidir.
+- Geri bildirim ucu `sales_partner_core/asistan/geri_bildirim.py` dosyasındadır.
+- Yedi ucun yanıtı `X-Ornek-Veri: 1` başlığını her zaman taşır. Asistan uçları da böyle yapar.
+- Açıklama ve rapor cevabında `uretim` alanı `kural` olur. Süzgeç cevabında da `kural` olur.
+- Sözleşmede `kural` gerçek sunucunun sabit kurallarıdır. Örnek API süzgeçte `ornek-kural` yazar.
+
+Yetki kuralları şunlardır:
+
+- Ortak ve ağ lideri yalnız kendi kaydını açar. Başkasının kaydı için sunucu 404 döner.
+- Yönetim ekibi yalnız kendi projesinin kaydını açar. Başka projenin kaydı için sunucu 404 döner.
+- Süren işler listesi ortak ve ağ lideri için boştur.
+- Arama ortak ve ağ lideri için yalnız kendi müşterilerini ve ödemelerini bulur. Sonuçta tutar yoktur.
+- Yönetim ekranlarının süzgeci ortağa ve ağ liderine kapalıdır. Sunucu 403 döner.
+- Ortak kodu olmayan ortak hesabı aramada, açıklamada ve raporda 403 alır.
+
+Geri bildirim `SP Denetim Kaydi` tablosuna eklenir. İşlem adı `asistan.geri-bildirim` olur.
+
+- Aynı cevaba ikinci bildirim öncekinin yerine geçer. Geçerli bildirim o cevabın son satırıdır.
+- Önceki satır silinmez. Tablo yalnız eklenir.
+- Yanıttaki kod satırın numarasından gelir. Örneğin `DK-0000123` satırı için kod `GB-0000123` olur.
+- Cevabın kodu en çok 140 harftir. Neden en çok 280 harftir. Daha uzun kod 400 alır.
+
+Açıklaması olan türler şunlardır: `hakedis-satiri`, `hakedis-ayi`, `seviye`, `odeme`, `odeme-talebi`, `karar`, `ay-kapanisi`, `karlilik-satiri`, `vergi-profili`, `belge-eslesmesi`, `huni-adimi`, `ag-payi`, `ortak`, `musteri` ve `senaryo`.
+
+Sözleşmedeki `kapanis-adimi` türünün açıklaması yoktur. Örnek API de bu tür için 404 döner.
+
+Raporu olan türlerin listesi `hakedis/uclar_rapor.py` dosyasındaki `RAPOR_NESNELERI` kümesidir.
+
+## Taslak ve karar
+
+1. Sahip `POST /taslaklar` ile taslak hazırlatır.
+2. Aynı hedefin açık taslağı varsa kimlik aynı kalır. Sürüm bir artar.
+3. Her sürüm `SP Taslak Surumu` tablosuna eklenir.
+4. Sahip kararı `PATCH /yonetim/kararlar` ile verir. Gövde `taslak: {kimlik, surum}` taşıyabilir.
+5. Gönderilen sürüm son sürüm değilse sunucu 409 döner. Kod `taslak-degisti` olur.
+6. Hedef karar taslaktan sonra değiştiyse taslak eskir. Sunucu 409 döner. Kod `taslak-eskidi` olur.
+7. Onay başarılı olursa `SP Karar` satırı eklenir. Taslağın durumu `onaylandi` olur.
+
+Kararların ilk hâli örnek veri dosyasındadır. Kararın şimdiki durumu `SP Karar` tablosundaki son cevaptan okunur.
+
+## CRM
+
+CRM uçları `sales_partner_core/crm` paketindedir. Sözleşme `sales-partner-web` deposundaki `api/openapi.yaml` dosyasıdır.
+
+### Kayıtlar nerede durur
+
+CRM verisi tek yerde durur: resmî Frappe CRM uygulamasının tablolarında. Bu uygulama o tabloların ikinci kopyasını tutmaz.
+
+| Sözleşmedeki kayıt | Frappe tablosu |
+|---|---|
+| Aday | `CRM Lead` |
+| Fırsat | `CRM Deal` |
+| Kişi | `Contact` |
+| Kurum | `CRM Organization` |
+| Görev | `CRM Task` |
+| Not | `FCRM Note` |
+| Aşama | `CRM Deal Status` |
+| Aday durumu | `CRM Lead Status` |
+| Aday kaynağı | `CRM Lead Source` |
+| Kayıp nedeni | `CRM Lost Reason` |
+| Ürün | `CRM Product` |
+
+Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
+
+| Tablo | İçerik |
+|---|---|
+| `SP CRM Hareket` | Kaydın geçmişi: açılış, görüşme, durum, atama, dönüşüm ve teklif olayları. |
+| `SP CRM Teklif` ve `SP CRM Teklif Kalemi` | Teklif ve kalemleri. Teklif, hazırlandığı andaki fiyatı, KDV'yi ve kuru saklar. |
+| `SP CRM Zaman Kaydi` | Kayıtlara harcanan süre. |
+| `SP CRM Kur` | Bir dövizin Türk lirası karşılığı. Bu tabloyu yönetici doldurur. |
+| `SP Eposta Ayarlari` | E-posta gönderim ayarları. Tek kayıttır. Gizli anahtarlar şifreli durur. |
+| `SP Eposta Gonderimi` | Her e-posta gönderiminin durumu ve tekrar önleme anahtarı. |
+| `SP Destek SLA` | Önceliğe göre çözüm süresi. Yalnız `tradehub_core` kurulu değilken kullanılır. |
+| `SP CRM Bildirim` | Uygulama içi bildirim ve görev hatırlatması. |
+| `SP CRM Denetim` | CRM denetim kaydı: kim, ne zaman, ne yaptı. Yalnız eklenir. |
+| `SP CRM Ek` | Kayda eklenen dosyanın adı, türü ve ekleyeni. Baytlar Frappe'nin `File` kaydındadır. |
+| `SP CRM Ozel Alan` | Şirketin aday formuna eklediği alanın tanımı. |
+| `SP CRM Abonelik` | Abonelik planı. Tek kayıttır. |
+| `SP CRM Odeme Bildirimi` | Elle yapılan abonelik ödemesinin bildirimi. |
+
+### Neden kendi tablomuz var
+
+Kural şudur: iş Frappe'nin ve Frappe CRM'in hazır tablosuyla yapılabiliyorsa hazır tablo kullanılır. Bu karar 22 Aralık 2026 Salı günü verildi.
+
+Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
+
+| Tablo | Karar | Neden |
+|---|---|---|
+| `SP Hazir Yanit` | Kaldırıldı | Hazır yanıt Helpdesk'in `HD Saved Reply` tablosuna taşındı. Kod ve kategori iki ek alandır. |
+| Geri bildirim tablosu | Açılmadı | Geri bildirim `SP Denetim Kaydi` tablosuna eklenir. Bu tablo işi, kişiyi, zamanı ve veriyi zaten tutar. |
+| `SP Destek SLA` | Duruyor | Helpdesk'in süre kuralı bekleme süresini bitiş anına ekler. Sözleşme süreyi açılıştan sayar ve beklemeyi düşmez. |
+| `SP CRM Bildirim` | Duruyor | Frappe CRM'in bildirim tablosunda türler sabittir ve hatırlatmanın tekrarını önleyen anahtar yoktur. |
+| `SP CRM Ozel Alan` | Duruyor | Frappe'nin seçim alanı kod ile adı ayırmaz. Sözleşme adı değişen seçeneğin kodunu korur. |
+| `SP CRM Hareket` | Duruyor | Frappe CRM yalnız aşama değişikliğini kaydeder. Bu tablo görüşmeyi, notu, dosyayı ve işi yapan kişiyi de kaydeder. |
+| `SP CRM Denetim` | Duruyor | Frappe'nin sürüm kaydı yalnız alan değişikliğini tutar. Dışa aktarma ve e-posta gönderme gibi işleri tutmaz. |
+| `SP Eposta Ayarlari` | Duruyor | Mailgun yolu, gönderen kuralı ve firma bilgisi için Frappe'de hazır tablo yoktur. |
+| `SP Eposta Gonderimi` | Duruyor | Tekrar önleme anahtarı ve Mailgun teslim durumu için Frappe'de hazır tablo yoktur. |
+| `SP CRM Teklif` ve `SP CRM Teklif Kalemi` | Duruyor | Frappe CRM'de teklif tablosu yoktur. Teklif tablosu ERPNext'tedir ve ERPNext kurulmaz. |
+| `SP CRM Zaman Kaydi` | Duruyor | Frappe CRM'de kayda harcanan süreyi tutan tablo yoktur. |
+| `SP CRM Kur` | Duruyor | Teklifin kurunu yönetici elle yazar. Frappe'nin kur tablosu ERPNext ile gelir. |
+| `SP CRM Ek` | Duruyor | Baytlar Frappe'nin `File` kaydındadır. Bu tablo sözleşmedeki kodu, temiz adı ve ekleyeni tutar. |
+| `SP CRM Abonelik` ve `SP CRM Odeme Bildirimi` | Duruyor | Elle bildirilen ve onaylanan ödeme için Frappe'de hazır tablo yoktur. |
+
+İki tablonun açıklaması şudur:
+
+- `SP Destek SLA` için karar kaynak koddan okundu. Helpdesk bekleme süresini `total_hold_time` alanında toplar ve bitiş anına ekler. Bu karar testle ölçülmedi.
+- `SP CRM Ozel Alan` değerleri aday kaydında JSON olarak durur. Bu yüzden değerler Frappe CRM'in kendi ekranında, süzgecinde ve raporunda görünmez. Bu bir eksiktir.
+- Özel alanı Frappe'nin `Custom Field` kaydına taşımak mümkündür. Taşıma için seçenek kodlarını ayrıca saklamak ve tablo yapısını arka plan işinde değiştirmek gerekir. Bu iş yapılmadı.
+
+Frappe CRM tablolarına eklenen alanların adı `sp_` ile başlar.
+
+| Tablo | Eklenen alanlar |
+|---|---|
+| `CRM Lead` | `sp_kod`, `sp_ihtiyac`, `sp_son_temas`, `sp_ozel` |
+| `CRM Deal` | `sp_kod`, `sp_ad`, `sp_ihtiyac` |
+| `CRM Organization` | `sp_kod`, `sp_sahip`, `sp_sehir`, `sp_ust_kurum` |
+| `Contact` | `sp_kod`, `sp_sahip` |
+| `CRM Task` | `sp_kod`, `sp_hatirlatma` |
+| `FCRM Note` | `sp_kod` |
+| `HD Saved Reply` | `sp_kod`, `sp_kategori` |
+| `CRM Deal Status`, `CRM Lead Status`, `CRM Lead Source`, `CRM Lost Reason` | `sp_kod` |
+| `CRM Product` | `sp_kdv_yuzdesi` |
+
+Alanları `crm/kurulum.py` dosyası ekler. Dosya her `bench migrate` sonunda çalışır. Dosya yeniden çalışınca zarar vermez.
+
+### Kod ve sürüm
+
+- Sözleşmedeki `kod`, kaydın `sp_kod` alanıdır. Örnek: `ADY-0001`.
+- Kodu `before_insert` kancası verir. Frappe CRM ekranından açılan kayıt da kod alır.
+- Sözleşmedeki `surum`, kaydın `modified` değeridir. Yazma isteğindeki sürüm eskiyse sunucu 409 döner.
+- Aşama, durum, kaynak ve kayıp nedeni kodları sabittir. Frappe CRM kaydının `sp_kod` alanı o kaydı koda bağlar.
+- İlk bağlar Frappe CRM'in hazır kayıtlarına kurulur. Örneğin `gorusme` kodu `Qualification` aşamasına bağlanır.
+
+### Yetki
+
+- Yönetim ekibi projenin bütün kayıtlarını görür. Ortak ve ağ lideri yalnız sorumlusu olduğu kaydı görür.
+- Görülemeyen kayıt 404 döner.
+- Adayın sorumlusu `lead_owner`, fırsatın sorumlusu `deal_owner` alanıdır. Kişinin ve kurumun sorumlusu `sp_sahip` alanıdır.
+- Rol `SP Kullanici Profili` kaydından okunur. Profil yoksa Frappe rollerine bakılır.
+
+| Frappe rolü | Sales Partner rolü |
+|---|---|
+| `System Manager`, `Marketplace Admin`, `Sales Manager` | Sahip |
+| `Saha Ekip Lideri` | Ağ lideri |
+| `Saha Pazarlama`, `Sales User` | Ortak |
+
+Okuma ve yazma Frappe'nin izin denetiminden geçer. Bu yüzden kullanıcının Frappe CRM rolü de olmalıdır. Yönetim ekibine `Sales Manager`, ortağa ve ağ liderine `Sales User` rolü verin.
+
+Profili olmayan kullanıcının projesi `sp_varsayilan_proje` site ayarından gelir. Ayar yoksa ve tek `SP Proje` kaydı varsa sunucu o projeyi kullanır. Proje belirlenemiyorsa `GET /oturum` ve CRM uçları 403 `profil-yok` döner.
+
+```sh
+docker compose exec -T backend bench --site sales-partner.localhost \
+  set-config sp_varsayilan_proje istoc
+```
+
+Yazma izni role göre değişir. Kural tek yerdedir: `crm/yetki.py` dosyasındaki `yazma_izni` işlevi.
+
+| Rol | Yazma izni |
+|---|---|
+| Sahip | Bütün kayıtlara yazar ve kayıt birleştirir. |
+| Operasyon | Bütün kayıtlara yazar. Kayıt birleştiremez ve dosya silemez. |
+| Muhasebe | Kayıtları okur. Teklifin durumunu değiştirir ve abonelik ödemesine karar verir. Başka yazma yapamaz. |
+| Ağ lideri | Kendi kayıtlarına ve ekibindeki üyelerin kayıtlarına yazar. Bu kayıtları birleştirir. |
+| Ortak | Yalnız kendi kayıtlarına yazar. Kendi kayıtlarını birleştirir. |
+
+- Muhasebe aday, fırsat, kurum, görev, not ve görüşme yazamaz.
+- Muhasebe teklif hazırlayamaz, dosyadan aday ekleyemez ve e-posta gönderemez.
+- Muhasebe arama, dışa aktarma ve önizleme uçlarını kullanır.
+- Muhasebenin kayıt yazması 403 `salt-okur` döner. Cümle şudur: "Muhasebe rolü bu kaydı değiştiremez. Kaydı yalnız okuyabilir."
+- Operasyonun birleştirmesi ve dosya silmesi 403 `silemez` döner.
+- Öteki yasak yazmalar 403 `yetki-yok` döner. Örneğin muhasebe e-posta gönderemez.
+- Ön yüzün örnek API'si muhasebenin e-posta göndermesini engellemez. Sunucu engeller. Bu fark bilerek bırakıldı.
+- `GET /crm/izinler` oturumdaki kullanıcının izinlerini verir. Ekran düğmeyi bu yanıta göre gösterir.
+- Ağ lideri ekibindeki üyenin kurumunu değiştirir ve adayını fırsata dönüştürür.
+- Frappe CRM lidere üyenin kaydında izin vermeyebilir. Sunucu bu kayıtlarda Frappe'nin izin denetimini atlar. Kapsamı `Sales Team` kaydı belirler.
+
+### Örnek veri ve bugünün günü
+
+```sh
+docker compose exec -T backend bench --site sales-partner.localhost \
+  execute sales_partner_core.crm.tohum.calistir
+docker compose exec -T backend bench --site sales-partner.localhost \
+  set-config sp_bugun 2026-11-18
+```
+
+- İlk komut ön yüzün örnek CRM kayıtlarını yükler. Komut yeniden çalışınca kayıt çoğalmaz.
+- Örnek ortaklar şunlardır: `istoc-cozum-05` ortak, `istoc-cozum-03` ağ lideri, `istoc-cozum-01` ortak.
+- Örnek veri 18 Kasım 2026 Çarşamba gününe göre yazıldı. `sp_bugun` ayarı sunucunun "bugün" saydığı günü değiştirir.
+- `sp_bugun` ayarı yoksa sunucu gerçek günü kullanır.
+- Destek taleplerinin çözüm süresi saate de bakar. Saat şu sırayla bulunur:
+  1. `sp_simdi` ayarı doluysa sunucu o zamanı kullanır. Örnek: `set-config sp_simdi "2026-11-18 10:00:00"`.
+  2. `sp_simdi` yoksa ve `sp_bugun` doluysa gün `sp_bugun` günüdür. Saat sunucunun o anki saatidir.
+  3. İki ayar da yoksa sunucu gerçek zamanı kullanır.
+- Testler `sp_simdi` ayarını 18 Kasım 2026 Çarşamba günü saat 10:00 yapar. Yerel sitede bu ayar yoktur.
+- Örnek veri yüklüyken CRM yanıtları `X-Ornek-Veri: 1` başlığını taşır.
+
+### CRM testleri
+
+```sh
+docker compose exec -T backend bench --site sales-partner.localhost set-config allow_tests true
+docker compose exec -T backend bench --site sales-partner.localhost run-tests --app sales_partner_core
+docker compose exec -T backend bench --site sales-partner.localhost set-config allow_tests false
+```
+
+Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py` ve `hakedis/test_frappe.py` dosyalarındadır. Her test yazdığını geri alır. `sales_partner_core/sinama.py` bir isteği gerçek yönlendiriciden geçirir. 22 Aralık 2026 Salı günü uygulamanın 429 bench testi geçti. 1 test atlandı.
+
+### Arama, dışa aktarma ve içe aktarma
+
+- `GET /crm/ara?q=` adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama en az 2 harf ister.
+- `GET /crm/disa-aktar?tur=` CSV dosyası döner. Dosya UTF-8 işaretiyle başlar ve noktalı virgülle ayrılır.
+- Formül gibi başlayan hücrenin başına kesme işareti konur. Telefon `+` ile başladığı için bu kurala girer.
+- `POST /crm/ice-aktar/onizle` dosyayı denetler, kayıt eklemez. `POST /crm/ice-aktar` yalnız yeni satırları ekler.
+- Ortağın içe aktardığı adayın sorumlusu kendisidir. Yönetim ekibi satış temsilcisini seçer. Bir dosya en çok 500 satır olabilir.
+
+### E-posta ve teklif belgesi
+
+Sağlayıcı Mailgun'dur. Gönderimin iki yolu vardır. Yolu `SP Eposta Ayarlari` kaydındaki "Gönderim yolu" alanı seçer.
+
+| Yol | Nasıl çalışır |
+|---|---|
+| `frappe-hesabi` | Olağan yol. E-posta Frappe'nin e-posta kuyruğuna girer. Kuyruk e-postayı adı ayarda yazan "Email Account" kaydıyla gönderir. |
+| `mailgun-api` | E-posta arka plan işinde Mailgun'ın HTTP adresine gönderilir. Bu yol gerçek Mailgun hesabıyla denenmedi. |
+
+- Her gönderim bir `Communication` kaydı açar. Frappe CRM e-postayı kaydın zaman akışında bu kayıtla gösterir.
+- Her gönderim kaydın geçmişine "eposta" olayı yazar.
+- Aynı `Idempotency-Key` başlığıyla gelen ikinci istek ikinci e-postayı göndermez.
+- E-postanın HTML'ini sunucu üretir. Şablon `crm/eposta_sablonu.py` dosyasındadır. Hazır metinler `crm/veri/eposta.json` dosyasındadır.
+- Frappe gövdeyi kendi e-posta kabına koyar. Bu yüzden kuyruğa yalnız e-postanın tablosu verilir.
+- Teklif e-postasına `Teklif-<kod>.pdf` dosyası eklenir. Aynı dosyayı `GET /crm/teklifler/{kod}/pdf` de verir.
+- Taslak teklif e-postası kuyruğa girince teklifin durumu "gonderildi" olur.
+
+Teklif belgesini `crm/teklif_belgesi.py` dosyası üretir. Belge dikey A4 sayfalardan oluşur. Dört bölümü vardır:
+
+| Bölüm | İçerik |
+|---|---|
+| Kapak | Logo, teklif numarası, başlık, firmanın adı, teklif günü ve hazırlayan kişi. |
+| Özet | Firma, yetkili, teklif günü, geçerlilik süresi, son geçerlilik günü, genel toplam ve dört sayı. |
+| Özellikler | Segika'nın on özelliği. |
+| Hesap | Kalem tablosu, koşullar, toplamlar, başlangıç adımları, imza ve firma bilgisi. |
+
+- Belgenin hazır metinleri `crm/veri/teklif_sablonu.json` dosyasındadır. Başka kurulum bu dosyayı değiştirir, kodu değiştirmez.
+- "Geçerlilik süresi" teklif günü ile son geçerlilik günü arasındaki tam gün sayısıdır. Örneğin "20 gün" yazar.
+- "Son geçerlilik günü" gün adıyla yazılır. Örneğin "30 Kasım 2026 Pazartesi günü" yazar.
+- Teklifin geçerlilik günü yoksa iki satırda da "Belirtilmedi" yazar.
+- Kalemin altına ürünün özellikleri madde olarak yazılabilir. Ürün kaydında özellik alanı henüz yoktur. Bu yüzden liste boştur.
+- Uzun teklifte hesap bölümü kendiliğinden yeni sayfaya taşar.
+- Kullanıcının yazdığı her metin belgeye kaçışlanarak girer.
+- Belge ön yüzün örnek API'sindeki `crmTeklifBelgesi.ts` dosyasıyla bayt bayt aynı çıktıyı verir.
+- Eşliği `crm/veri/sablon_eslik.json` dosyası ve `test_sablon_cikti_ornek_api_ile_birebir_aynidir` testi denetler.
+- Örnek API değişince hazır metinleri ve eşlik dosyasını şu komut yeniden üretir: `node sales_partner_core/crm/veri/eslik_uret.mjs <sales-partner-web deposunun yolu>`. Komut Node 24 ister.
+
+Belgenin yazı tipi Roboto'dur:
+
+- Dört WOFF dosyası `crm/veri/yazi-tipi/` klasöründedir. İki dosya temel Latin, iki dosya genişletilmiş Latin harflerini taşır.
+- Her harf kümesinin ince (400) ve kalın (700) dosyası vardır. Türkçe harflerin bir bölümü genişletilmiş Latin kümesindedir.
+- Dosyalar `@fontsource/roboto` paketinin 5.3.1 sürümünden kopyalandı. Lisans SIL Open Font License 1.1 lisansıdır.
+- Lisansın tam metni aynı klasördeki `LICENSE` dosyasındadır. Kısa açıklama `OKU.md` dosyasındadır.
+- Sunucu yazı tipini ve logoyu belgeye gömer. Logo `crm/veri/segika-logo.png` dosyasıdır.
+- Belge bu yüzden büyüktür. Bir belgenin HTML'i yaklaşık 140 KB tutar.
+- E-posta gövdesi yazı tipi gömmez. E-postada sıra Roboto, Arial ve Helvetica'dır.
+
+PDF'i `crm/eposta.py` dosyasındaki `pdf_uret` işlevi üretir:
+
+- İşlev wkhtmltopdf aracını `pdfkit` paketiyle doğrudan çağırır. Seçenekler `PDF_SECENEKLERI` değerindedir.
+- Sayfa dikey A4'tür. Dört kenar boşluğu sıfırdır. Küçültme kapalıdır. Baskı stilleri kullanılır. Kodlama UTF-8'dir.
+- Belge betik çalıştırmaz ve sunucudaki dosyaları okuyamaz.
+- PDF üretilirken ağdan dosya istenmez. Yazı tipi ve logo belgenin içindedir.
+- Frappe'nin `get_pdf` işlevi kullanılmaz. O işlev HTML'i yeniden yazar, stilleri ayrıştırır ve yan boşluk ekler.
+- Örnek teklifin (`TKL-0001`) PDF'i dört sayfadır. Roboto PDF'e gömülür.
+- Roboto'da olmayan işaretler DejaVu Sans ile yazılır. Örneğin "✓" işareti böyledir. Bu yazı tipi sunucuda kuruludur.
+- `mailgun-api` yolunda belgenin HTML'i `SP Eposta Gonderimi` kaydının `belge_html` alanında saklanır. Arka plan işi PDF'i bu HTML'den üretir.
+
+İmzanın kuralı şudur:
+
+- E-postanın ve teklif belgesinin imzası oturumdaki kullanıcınındır. Destek yanıtının imzası da aynıdır.
+- Ad ve e-posta adresi kullanıcının Frappe hesabından gelir.
+- Unvan ve telefon kullanıcının kendi imza kaydından gelir. Tablo `SP Kullanici Imzasi` tablosudur.
+- Kullanıcı unvanını ya da telefonunu yazmadıysa ayarlardaki ortak değer kullanılır. Ayar alanları `imza_unvani` ve `imza_telefonu` alanlarıdır.
+- Belgedeki e-posta adresi kullanıcının kendi adresidir. Ayardaki yanıt adresi belgeye yazılmaz.
+- Uçlar `GET` ve `PUT /crm/eposta/imza` uçlarıdır. Formun şemasını `GET /crm/sema/eposta-imza` verir.
+- Unvan en çok 80, telefon en çok 40 karakterdir. Boş bırakılan alan ortak değere döner.
+- Kullanıcı yalnız kendi imzasını okur ve değiştirir. Kaydın sahibi istekten değil oturumdan gelir.
+- Her rol kendi imzasını yazar. Muhasebe CRM kaydına yazamaz ama kendi imzasını yazar.
+- İmza `SP Kullanici Profili` kaydına yazılmaz. Profili olmayan kullanıcı da böylece imzasını yazar ve rolü değişmez.
+
+Gönderen satırının kuralı şudur:
+
+1. Ayar "sabit" ise e-posta her zaman gönderen adresinden gider. Yanıt, yanıt adresine döner.
+2. Ayar "kullanici" ise kullanıcının alan adına bakılır. Alan adı gönderen adresiyle aynıysa e-posta kullanıcının adresinden gider.
+3. Alan adı farklıysa e-posta gönderen adresinden gider. Yanıt kullanıcının adresine döner.
+
+Ayarları yalnız işletme sahibi görür ve değiştirir. Uçlar `GET` ve `PUT /crm/eposta/ayarlar` ile `POST /crm/eposta/ayarlar/sina` uçlarıdır. API anahtarı ve bildirim imza anahtarı yanıtta yer almaz.
+
+Mailgun teslim sonucunu şu adrese bildirir: `/api/method/sales_partner_core.eposta.mailgun_olayi`. Bu adresi Mailgun paneline yazın. Sunucu bildirimin imzasını doğrular. İmzasız, yanlış imzalı ve 15 dakikadan eski bildirim 401 alır.
+
+Yerel kurulum gerçek e-posta göndermez:
+
+- Sitede `mute_emails` ayarı açıktır. Kuyruğa giren e-posta kuyrukta kalır.
+- Örnek "Mailgun" e-posta hesabının parolası yoktur.
+- Gerçek kurulumda "Mailgun" hesabını yönetici Frappe ekranından açar. SMTP parolası depoya yazılmaz.
+
+### Destek talepleri
+
+Destek uçları `crm/destek.py` dosyasındadır. Uçlar `/crm/destek` altındadır. Talep iki konuyu kapsar: satış öncesi soru ve satış sonrası teknik destek.
+
+Veri tek yerde durur. Bu yer resmî Frappe Helpdesk uygulamasının tablolarıdır.
+
+| Sözleşmedeki kayıt | Frappe tablosu |
+|---|---|
+| Talep | `HD Ticket` |
+| Müşterinin mesajı ve müşteriye yazılan yanıt | `Communication` |
+| İç not ve olay satırı | `Comment` |
+| Sorumlu | `ToDo` |
+| Talep türü, durum ve öncelik | `HD Ticket Type`, `HD Ticket Status`, `HD Ticket Priority` |
+| Hazır yanıt | `Helpdesk Canned Response`. `tradehub_core` kurulu değilse Helpdesk'in `HD Saved Reply` tablosu. |
+| Çözüm süresi kuralı | `Helpdesk SLA Policy`. `tradehub_core` kurulu değilse `SP Destek SLA`. |
+
+`HD Ticket` tablosuna eklenen alanlar şunlardır: `sp_kod`, `sp_kategori`, `sp_kisi`, `sp_kurum`, `sp_firsat`, `sp_aday`. `Helpdesk Canned Response` tablosuna `sp_kod` ve `sp_kategori` eklenir. Talebin kodu `TLP-0001` biçimindedir. Helpdesk ekranından ya da e-postayla açılan talep de kod alır.
+
+Durumlar Helpdesk durumlarına şöyle bağlanır: açık `Open`, yanıtlandı `Replied`, beklemede `Paused`, çözüldü `Resolved`, kapalı `Closed`. Helpdesk 15 `Paused` durumunu hazır getirmez. Bu durumu `crm/kurulum.py` açar. Adı bu listede olmayan durum türüne göre bağlanır.
+
+Görme kuralı şudur:
+
+- Sahip, operasyon ve muhasebe bütün talepleri görür. Muhasebe destek talebine yazamaz.
+- Ortak kendisine atanan talebi görür. Kendi kişisine, kurumuna, fırsatına ya da adayına bağlı talebi de görür.
+- Ortak, müşterisinin e-posta adresinden açılmış talebi de görür. Adres ortağın kişisinin ya da adayının adresidir.
+- E-posta eşleşmesi yalnız bağı olmayan talepte geçerlidir. Bağı olan talebi bağlı kaydın sahibi görür.
+- Ağ lideri ayrıca ekibindeki üyelere atanan ve onların kayıtlarına bağlı talepleri görür.
+- Görülemeyen talep 404 döner. Sorumluyu yalnız sahip, operasyon ve ağ lideri değiştirir.
+
+Çözüm süresinin kuralı şudur:
+
+- Süre önceliğe göre dakikadır ve talebin açılışından sayılır. Çalışma saati ve bekleme süresi düşülmez.
+- Kuralı yazılmamış öncelik hazır süreyi kullanır: acil 240, yüksek 480, orta 1.440, düşük 4.320 dakika.
+- Kuralı kapatılmış öncelikte süre yoktur.
+- Süre dolduktan sonra durum "geçti" olur. Sürenin beşte birinden azı ya da 2 saatten azı kaldıysa durum "yaklaşıyor" olur.
+- Çözülen ve kapanan talepte süre durumu yoktur.
+
+Yanıt şöyle gönderilir:
+
+1. Kullanıcı yanıtı yazar. Sunucu metindeki HTML etiketlerini atar.
+2. Sunucu yanıtı talebe `Communication` kaydı olarak ekler. Helpdesk ilk yanıt zamanını yazar.
+3. Sunucu e-postayı CRM e-postasıyla aynı yoldan kuyruğa alır. Ayarlar `SP Eposta Ayarlari` kaydındadır.
+4. E-postanın konusu `Re: <konu> (<kod>)` olur. Gönderen satırının kuralı CRM e-postasındaki kuraldır.
+5. Talep "yanıtlandı" olur. Her yanıt için bir `SP Eposta Gonderimi` kaydı açılır.
+
+- Kapalı talebe yanıt yazılmaz. Sunucu 409 `talep-kapali` döner. İç not her durumda yazılır ve müşteriye gitmez.
+- Yanıt, kapalı olmayan her durumdaki talebi "yanıtlandı" yapar. Akışa "Yanıt e-posta kuyruğuna alındı." olayı yazılır.
+- İzin verilmeyen durum geçişi 409 `gecis-yok` döner.
+- Müşterinin e-posta adresi yoksa yanıt 409 `eposta-yok` döner. E-posta ayarları eksikse 409 `eposta-hazir-degil` döner.
+- Alıcı e-posta almak istemiyorsa yanıt 409 `eposta-gonderilmedi` döner. Sunucu yanıt kaydını geri alır.
+- Gönderim yolu `mailgun-api` ise yanıt Frappe kuyruğuna girmez. Yanıt arka plan işiyle Mailgun'a gider.
+- Talep açılınca ve çözülünce bağlı CRM kaydının geçmişine olay yazılır. Olay "destek" türüyle yazılır ve talebin bağlı olduğu her kayda eklenir.
+- Kişi, kurum, fırsat ve aday ayrıntısı `destek_talepleri` alanını taşır. Kurumun talepleri kurumun kişilerinin taleplerini de kapsar.
+- Helpdesk kurulu değilse destek uçları 409 `kurulum-eksik` döner. `destek_talepleri` alanı yanıta girmez. CRM'in geri kalanı çalışır.
+
+Helpdesk "Agent" rolü olmayan kullanıcıyı müşteri sayar. CRM kullanıcısının bu rolü yoktur. Bu yüzden sunucu talebi sistem kaydı olarak okur ve sistem kimliğiyle yazar. Kapsamı yukarıdaki görme kuralı kurar. Hedef talebi kullanıcı seçmez. İşi yapan kişi mesajda, iç notta, olayda ve atamada ayrıca yazar. Gerekçe `crm/destek.py` içindeki `sistem_kimligi` açıklamasındadır.
+
+Destek taleplerinin sınırları şunlardır:
+
+- Helpdesk kaydında talebi açan ve son değiştiren kullanıcı "Administrator" görünür. Neden yukarıdaki sistem kimliğidir.
+- Helpdesk'in kendi süre kuralı (`HD Service Level Agreement`) çalışmaya devam eder. Bu uçlar o kuralı okumaz.
+- Olay satırını yalnız bu uçlar yazar. Helpdesk ekranından yapılan durum değişikliği akışa olay olarak girmez.
+- Helpdesk ekranında birleştirilen talep listede görünmez.
+- Atama `ToDo` kaydıyla yapılır. Atanan kişiye e-posta bildirimi gitmez.
+- Kullanıcı başka bir rol sayesinde "Agent" olsa da bu uçlar aynı görme kuralını uygular.
+- Talebin projesi yoktur. Yönetim ekibi sitedeki bütün talepleri görür. Sitede iki proje varsa bu kural yetmez.
+- Ortak, bağı olmayan talebi müşterinin adresiyle görür. Adresi kendi adayına yazan ortak da o talebi görür.
+- Bir istek en çok 5.000 talep okur. Sınır aşılırsa en yeni talepler okunur.
+- Aynı yanıt isteği iki kez gelirse iki e-posta gider. Sözleşmede yanıt için tekrar önleme anahtarı yoktur.
+- `tradehub_core` genel destek takımını (`Platform Support`) Helpdesk 15'te açamaz. Takım varsa yeni talep o takıma yazılır. Takımı yönetici Helpdesk ekranından açar.
+- Helpdesk ayarında karşılama ya da puan e-postası açıksa o e-postayı Helpdesk kuyruğa alır. Yerel sitede iki ayar da kapalıdır.
+- `HD Ticket` tablosunda tam metin dizini vardır. MariaDB 10.11.19, geri alma noktasına dönülen silme yinelenince çöker. Testler bu yüzden talep silmez.
+
+### Satış temsilcisi
+
+Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satış temsilcisine yazılır.
+
+- Yönetim ekibinin aday formunda "Satış temsilcisi" alanı vardır. Alan zorunludur ve aranarak seçilir.
+- Fırsat formunda alan isteğe bağlıdır. Seçilmezse sorumlu kurumun sorumlusudur.
+- Dosyadan içe aktarmada alan zorunludur. Önizleme seçim istemez.
+- Ortağın ve ağ liderinin formunda alan yoktur. Ortak her zaman kendi adına kaydeder.
+- Seçilen kişi kaydın sorumlusudur. `PATCH sahip_kodu` aynı alanı değiştirir. Aday fırsata dönüşünce sorumlu korunur.
+- Kaydı başkası girdiyse satış temsilcisi bildirim alır.
+
+### Bildirim, dosya, özel alan, kullanıcı, denetim kaydı ve abonelik
+
+| Uçlar | Dosya | Özet |
+|---|---|---|
+| `/crm/bildirimler` | `crm/bildirim.py` | Kullanıcı yalnız kendi bildirimini görür. Günü gelen görev hatırlatılır. |
+| `/crm/ekler` | `crm/ekler.py` | Dosya en çok 10 MB olur. Yalnız izinli uzantılar kabul edilir. |
+| `/crm/ozel-alanlar` | `crm/ozel_alan.py` | İşletme sahibi aday formuna alan ekler, düzenler, kapatır ve açar. |
+| `/crm/kullanicilar` | `crm/yonetim.py` | İşletme sahibi rol değiştirir, hesap kapatır ve kullanıcı davet eder. |
+| `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. |
+| `/crm/abonelik` | `crm/abonelik.py` | Sahip ödemeyi bildirir. Sahip ya da muhasebe onaylar ya da reddeder. |
+| `/crm/gruplar`, `/crm/aday-hunisi`, `/crm/sayim` | `crm/gorunum.py` | Liste görünümlerinin grupları ve sayıları. |
+
+- Hatırlatmayı zamanlanmış iş üretmez. Hatırlatma, kullanıcının bildirimleri okunurken üretilir.
+- Dosyanın baytları gizli `File` kaydında durur. Dosya yalnız `/crm/ekler/{kod}` ucundan indirilir.
+- Sunucu PDF dosyasını Frappe'nin betik denetiminden geçirir. Okunamayan PDF 400 `dosya-bozuk` döner.
+- Özel alanın değerleri aday kaydının `sp_ozel` alanında JSON olarak durur. Frappe'nin `Custom Field` kaydı kullanılmaz.
+- Gerekçe şudur: `Custom Field` tablonun yapısını değiştirir. MariaDB bu değişiklikte işlemi kendiliğinden kesinleştirir.
+- Hesabı kapatmak Frappe kullanıcısını kapatır. Davet, Frappe'nin karşılama e-postasıdır.
+- Davet edilen kullanıcı ilk girişine kadar "davet bekliyor" görünür.
+- Onaylanan abonelik ödemesi hakediş doğurmaz. Bu ödeme şirketin kendi aboneliğidir.
+
+### CRM'in sınırları
+
+- Örnek destek talepleri ön yüzün güncel örnek verisinden farklıdır. Davranış aynıdır, kayıtlar farklıdır.
+- Destek formundaki talep türleri Helpdesk kayıtlarından gelir. Örnek API'de üç sabit tür vardır.
+- Müşteri e-postayla yanıt yazınca sorumluya bildirim yazılmaz. Bu iş için gelen e-postaya kanca gerekir.
+- Ağ lideri talebi yalnız kendine ve ekibine atar. Örnek API ağ liderine bütün kullanıcıları gösterir.
+- Eski örnek kurulumda aday tablosunda `calisan_sayisi` ve `ilgilendigi_paket` sütunları kalır. Uçlar bu sütunları okumaz.
+
+- Mailgun API yolu ve Mailgun bildirimi gerçek Mailgun hesabıyla denenmedi. Testler HTTP isteğini taklit eder.
+- İçe aktarma kayıtları istek içinde tek tek ekler. Büyük dosyada istek uzar.
+- Ayarlardaki e-posta hesabı Frappe'de yoksa gönderim 409 döner.
+- Geçmişi yalnız bu uçlar yazar. Frappe CRM ekranından yapılan durum değişikliği geçmişe yazılmaz.
+- Liste uçları sayfalama yapmaz. Bir istek en çok 5.000 kayıt okur.
+- Frappe CRM'de kurum adı tekildir. Aynı adla ikinci kurum açılırsa ada sorumlunun kodu eklenir.
+- `Sales User` ve `Sales Manager` rolleri Frappe yönetim ekranını açar. Bu roller Frappe CRM'in kendi rolleridir.
+- Başka bir uygulamanın kancası eksik sütun ya da eksik tablo hatası verirse uç 409 `kurulum-eksik` döner. Uç 500 dönmez. Sunucu yazıları geri alır ve ayrıntıyı Frappe'nin "Error Log" kaydına yazar.
+- Ölçülen durum şudur: `tradehub_core` kayıt eklenirken `User.tradehub_tenant` sütununu okur. Bu sütunu yalnız bir yama açar. Yama çalışmadıysa CRM yazması MariaDB 1054 hatası verir.
+- Önerilen düzeltme `tradehub_core` deposundadır. `seller` özel alanları ve `User.tradehub_tenant` alanı yalnız yamada değil, `after_migrate` adımında da açılmalıdır. Bu depo o düzeltmeyi yapmaz.
+- `CRM Partner` ve `CRM Network Leader` rollerinin kurumda silme izni yoktur. Bu rollerdeki kullanıcı kendi iki kurumunu birleştiremez. Ağ lideri ekibindeki üyenin kurumunu birleştirebilir.
+
+## Birlikte çalışan uygulamalar
+
+Yerel kurulum resmî Frappe Helpdesk uygulamasını da kurar. Destek talepleri Helpdesk tablolarında durur.
+Ayrıntı "Destek talepleri" bölümündedir.
+Helpdesk, Telephony uygulamasını ister. Sürümler `.env` dosyasındaki `HELPDESK_SURUMU` ve `TELEPHONY_SURUMU` değerleridir.
+
+`tradehub_core` uygulamasını aynı kuruluma eklemek için ek dosyayı kullanın:
+
+```sh
+docker compose -f compose.yml -f compose.tradehub.yml up -d
+```
+
+- Ek dosya `tradehub_core` klasörünü salt okunur bağlar. Klasörün yeri `TRADEHUB_CORE_YOLU` değeridir.
+- `tradehub_core` ERPNext tablolarına bağlıdır. Bu yüzden kurulum önce ERPNext'i kurar.
+- Uygulama sırası önemlidir. ERPNext ve `tradehub_core` aynı adlı `Sales Team` tablosunu tanımlar. Sonra kurulan kazanır.
+- `tradehub_core` kuruluyken beş CRM modül rolü tanınır: `CRM Owner`, `CRM Operations`, `CRM Accountant`, `CRM Network Leader`, `CRM Partner`.
+- Ağ lideri kendi kayıtlarını ve liderliğini yaptığı satış ekibinin kayıtlarını görür. Ekip `tradehub_core` içindeki `Sales Team` kaydıdır.
+- Hakediş eşleştirmesi `docs/hakedis-eslestirme.md` dosyasındadır.
+
+Başka uygulamalar kuruluyken testleri şu komutla çalıştırın. Komut yalnız bu uygulamanın test hazırlığını yapar:
+
+```sh
+docker compose exec -T backend bench --site sales-partner.localhost run-tests --app sales_partner_core
+```
+
+`--module` ile test çalıştırırken `--skip-before-tests` yazın. Yazmazsanız diğer uygulamaların test hazırlığı siteye örnek kullanıcı ekler.
+
+## Doğrulama
+
+Bu kontroller 19 Kasım 2026 Perşembe günü elle çalıştırıldı. CRM dışındaki uçların otomatik testi yoktur.
+
+Komutlarda `B=http://127.0.0.1:8510` olur. `$T` oturumdaki CSRF belirtecidir.
+
+### Oturum
+
+```sh
+curl -s -i $B/api/v1/oturum
+# HTTP/1.1 401 UNAUTHORIZED
+# {"kod": "oturum-yok", "mesaj": "Oturumunuz kapalı. Lütfen giriş yapın."}
+
+curl -s -c cj -X POST $B/api/method/login -H 'Content-Type: application/json' \
+  -d '{"usr":"murat@ornek.test","pwd":"<SP_ORNEK_PAROLA>"}'
+curl -s -b cj $B/api/v1/oturum
+# {"kullanici": {"ad": "Murat Bey", "eposta": "murat@ornek.test"}, "roller": ["sahip"],
+#  "aktif_rol": "sahip", "ortak_kodu": null, "proje": "istoc", "csrf_belirteci": "..."}
+```
+
+### Çalışma ve sayfa yenileme
+
+```sh
+curl -s -b cj -X POST $B/api/v1/asistan/calismalar -H 'Content-Type: application/json' \
+  -H "X-Frappe-CSRF-Token: $T" -H 'Idempotency-Key: deneme-1' \
+  -d '{"soru":"Hangi kararlar beni bekliyor?","kip":"sor"}'
+# 202 {"kod": "calisma-15512188fbe8", "akis_adresi": "/asistan/calismalar/calisma-15512188fbe8/olaylar"}
+
+# 1,5 saniye sonra:
+curl -s -b cj -H 'Accept: application/json' "$B/api/v1/asistan/calismalar/$K/olaylar?sonra=0"
+# bitti=false, sıralar 1-10: calisma_basladi, durum, durum, adim, adim, metin x5
+
+# Sayfa yenilendi gibi, son görülen sıra 3 ile:
+curl -s -b cj -H 'Accept: application/json' "$B/api/v1/asistan/calismalar/$K/olaylar?sonra=3"
+# bitti=true, sıralar 4-17: adim, adim, metin x5, kart, kaynak x4, karar_gerekli, bitti
+# son olay: {"sira": 17, "tur": "bitti", "bitti": {"sonuc": "tamam", "uretim": "kural", "zaman": "2026-11-18"}}
+
+# Aynı Idempotency-Key ile ikinci istek:
+# {"kod": "calisma-15512188fbe8", ...}  (aynı çalışma)
+```
+
+### Durdurma ve sahiplik
+
+```sh
+curl -s -b cj -X POST "$B/api/v1/asistan/calismalar/$K2/iptal" -H "X-Frappe-CSRF-Token: $T"
+# HTTP 204
+# olaylar: 1 calisma_basladi, 2 durum, 3 durum, 4 adim, 5 bitti
+# {"sira": 5, "tur": "bitti", "bitti": {"sonuc": "durduruldu", "uretim": "kural", "zaman": "2026-11-18"}}
+# İkinci iptal: HTTP 204, yeni olay yok.
+
+# Ortak rolündeki başka kullanıcı Sahip'in çalışmasını ister:
+# HTTP 404 {"kod": "calisma-yok", "mesaj": "Bu çalışma bulunamadı."}
+# Aynı kullanıcı kararları ister:
+# HTTP 403 {"kod": "yetki-yok", "mesaj": "Bu bilgiyi görme izniniz yok."}
+```
+
+### Taslak sürümleri ve eski sürüm onayı
+
+```sh
+POST /taslaklar {"tur":"karar","hedef":{"kod":"K-0002"},"istek":""}
+# 201 kimlik T-0001, surum 1, uygulama.secim onayla
+POST /taslaklar {"tur":"karar","hedef":{"kod":"K-0002"},"istek":"Reddedin."}
+# 201 kimlik T-0001, surum 2, uygulama.secim reddet
+PATCH /yonetim/kararlar {"no":"K-0002","secim":"reddet","taslak":{"kimlik":"T-0001","surum":1}}
+# 409 {"kod": "taslak-degisti", "mesaj": "Taslak değişti. Yeni hâlini inceleyin."}
+PATCH /yonetim/kararlar {"no":"K-0002","secim":"onayla","taslak":{"kimlik":"T-0001","surum":2}}
+# 409 {"kod": "taslak-farkli", ...}
+PATCH /yonetim/kararlar {"no":"K-0002","secim":"reddet","taslak":{"kimlik":"T-0001","surum":2}}
+# 200 {"no": "K-0002", ..., "durum": "reddedildi", ...}
+GET /taslaklar/T-0001
+# surum 2, durum onaylandi
+
+POST /taslaklar {"tur":"kural","hedef":{"kod":"kadrolu-uzman","surum":2},"istek":"Prim oranını yüzde 10 yapın."}
+# 201 T-0002, farklar: Prim oranı %5 -> %10 ve blok anlatımı
+POST /taslaklar/T-0002/reddet {"surum":5}   # 409 taslak-degisti
+POST /taslaklar/T-0002/reddet {"surum":1}   # 200 durum reddedildi
+POST /taslaklar/T-0002/reddet {"surum":1}   # 409 taslak-kapali
+
+# Eskiyen taslak:
+POST /taslaklar {"tur":"karar","hedef":{"kod":"K-0003"},"istek":"Onaylayın."}   # 201 T-0003
+PATCH /yonetim/kararlar {"no":"K-0003","secim":"onayla"}                        # 200
+GET /taslaklar/T-0003                                                          # durum eskidi
+
+# Ortak taslak isterse: 403 {"kod": "yetki-yok", ...}
+# CSRF başlığı olmadan PATCH: 400 (Frappe CSRFTokenError)
+```
+
+### Denetim kaydı ve değişmezlik
+
+```sh
+docker compose exec -T backend bench --site sales-partner.localhost \
+  execute sales_partner_core.dogrula.ozet
+# SP Asistan Calismasi: 2, SP Asistan Olayi: 22, SP Arac Cagrisi: 2, SP Taslak: 3,
+# SP Taslak Surumu: 4, SP Karar: 2, SP Denetim Kaydi: 16 satır
+# Denetim kaydı işlemleri: arac.cagri=2, calisma.baslat=2, calisma.bitti=1, calisma.iptal=1,
+#   karar.ver=2, taslak.eskidi=1, taslak.hazirla=4, taslak.onay-reddedildi=1,
+#   taslak.onaylandi=1, taslak.reddet=1
+# Olay, araç çağrısı, karar, taslak sürümü ve denetim kaydı için:
+#   "güncelleme engellendi" ve "silme engellendi"
+```
+
+## Sınırlar
+
+- Yapay zekâ modeli yoktur. Cevapları kurallar verir.
+- Akış açık tutulmaz. Olaylar JSON ile ya da kapanan SSE yanıtıyla okunur.
+- Hakediş uçları `sales_partner_core/hakedis` paketindedir. Ayrıntı `hakedis/BAGLANTI.md` dosyasındadır.
+- Karar listesi ay kapanışını hakediş modülünden okur.
+- Kural kaydında asistan taslağının bağı denetlenmez. `taslaklar.py` dosyasında o işlev henüz yoktur.
+- Kullanım sınırı (429) ve `traceparent` izlemesi henüz yoktur.
+- Kurallı uçlar hakedişin örnek verisiyle denendi. Gerçek veriyle denenmedi.
+- Süzgeç kuralları yalnız Türkçe cümleyi çözer. Kural köke bakar, cümlenin anlamına bakmaz.
+- `POST /oturum/keycloak` ucu yoktur. Bu adres 404 döner.
+- Lisans henüz seçilmedi. Lisansı proje sahibi seçecek.

@@ -1,0 +1,47 @@
+{
+  "zorunlu": "(zorunlu)",
+  "evet": "Evet",
+  "hayir": "Hayır",
+  "secimYerTutucu": "Bir seçenek seçin",
+  "aramaliSecimYerTutucu": "Adı yazın ya da listeden seçin",
+  "secimBulunamadi": "Bu ada uyan kişi yok.",
+  "tarihYerTutucu": "Bir tarih seçin",
+  "dogrulama": {
+    "zorunlu": "Bu alanı doldurun.",
+    "secim": "Listeden bir seçenek seçin.",
+    "enAzKarakter": "En az {{sayi}} karakter yazın.",
+    "enCokKarakter": "En çok {{sayi}} karakter yazın.",
+    "enAz": "En az {{sayi}} yazın.",
+    "enCok": "En çok {{sayi}} yazın.",
+    "buyukOlmali": "{{sayi}} sayısından büyük bir sayı yazın.",
+    "kucukOlmali": "{{sayi}} sayısından küçük bir sayı yazın.",
+    "katOlmali": "{{sayi}} sayısının katı olan bir sayı yazın.",
+    "sayi": "Bir sayı yazın.",
+    "tamSayi": "Tam sayı yazın.",
+    "metin": "Bu alana yazı yazın.",
+    "evetHayir": "Evet ya da Hayır seçin.",
+    "eposta": "Geçerli bir e-posta yazın.",
+    "adres": "Geçerli bir internet adresi yazın. Örneğin https://ornek.com yazın.",
+    "tarih": "Geçerli bir tarih seçin.",
+    "desen": "Bu alanı istenen biçimde yazın.",
+    "enAzSecim": "En az {{sayi}} seçenek seçin.",
+    "enCokSecim": "En çok {{sayi}} seçenek seçin.",
+    "enAzSatir": "En az {{sayi}} satır ekleyin.",
+    "enCokSatir": "En çok {{sayi}} satır ekleyin."
+  },
+  "liste": {
+    "satirEkleyin": "Satır ekleyin",
+    "satiriSilin": "Satırı silin",
+    "satirBasligi": "{{sira}}. satır",
+    "satiriSilinErisim": "{{sira}}. satırı silin",
+    "bos": "Henüz satır yok. Satır eklemek için düğmeye basın."
+  },
+  "bilinmeyen": {
+    "baslik": "Uyarı",
+    "metin": "“{{alan}}” alanı bu formda gösterilemiyor. Bu durumu destek ekibine bildirin."
+  },
+  "ornek": {
+    "bilgileriKaydedin": "Bilgileri kaydedin",
+    "ayarlariKaydedin": "Ayarları kaydedin"
+  }
+}

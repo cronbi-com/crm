@@ -1,0 +1,95 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:anahtar",
+ "creation": "2026-12-22 19:00:00.000000",
+ "description": "Kadrolu uzmanın bir aydaki maaşı, kotası, cirosu ve primi.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "anahtar",
+  "proje",
+  "ortak_kodu",
+  "ay",
+  "prim",
+  "sira",
+  "veri"
+ ],
+ "fields": [
+  {
+   "fieldname": "anahtar",
+   "fieldtype": "Data",
+   "label": "Anahtar",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "description": "Biçim: ortak|ay"
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Link",
+   "label": "Proje",
+   "options": "SP Proje",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "ortak_kodu",
+   "fieldtype": "Data",
+   "label": "Ortak kodu",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "ay",
+   "fieldtype": "Data",
+   "label": "Ay",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "description": "Biçim: 2026-11"
+  },
+  {
+   "fieldname": "prim",
+   "fieldtype": "Currency",
+   "label": "Prim (TL)",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sira",
+   "fieldtype": "Int",
+   "label": "Sıra",
+   "search_index": 1,
+   "description": "Kayıtların eklenme sırası. Toplamlar bu sırayla alınır."
+  },
+  {
+   "fieldname": "veri",
+   "fieldtype": "Long Text",
+   "label": "Kayıt (JSON)",
+   "reqd": 1,
+   "description": "Sözleşmedeki kaydın tamamı. Uçlar bu alanı okur."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-22 19:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP HK Prim Satiri",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

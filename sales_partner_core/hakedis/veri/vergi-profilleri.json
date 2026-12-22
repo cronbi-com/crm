@@ -1,0 +1,7 @@
+[
+{"kod":"fatura","ad":"Şirket faturası","belge_turu":"fatura","stopaj_orani":null,"aciklama":"Ortak her ay hakediş için fatura keser."},
+{"kod":"serbest-meslek","ad":"Serbest meslek makbuzu","belge_turu":"serbest_meslek_makbuzu","stopaj_orani":null,"aciklama":"Ortak serbest meslek makbuzu keser. Stopaj oranını muhasebe belirleyecek."},
+{"kod":"gider-pusulasi","ad":"Gider pusulası","belge_turu":"gider_pusulasi","stopaj_orani":null,"aciklama":"Şirket ortak adına gider pusulası düzenler. Stopaj oranını muhasebe belirleyecek."},
+{"kod":"bordro","ad":"Bordro","belge_turu":"bordro","stopaj_orani":null,"aciklama":"Prim maaşla birlikte bordroya eklenir. Ortak belge kesmez."},
+{"kod":"ucretsiz-kullanim","ad":"Ücretsiz kullanım","belge_turu":"yok","stopaj_orani":null,"aciklama":"Ödül ücretsiz kullanım olarak verilir. Belge gerekmez."}
+]

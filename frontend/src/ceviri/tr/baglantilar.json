@@ -1,0 +1,133 @@
+{
+  "rotalar": {
+    "baglantilar": {
+      "baslik": "Bağlantılarım",
+      "soru": "Paylaşacağım bağlantı hangisi?"
+    }
+  },
+  "cevap": {
+    "kendi": "Paylaşacağınız bağlantı aşağıda.",
+    "kendiCok": "Paylaşacağınız {{sayi}} bağlantı aşağıda.",
+    "proje": "Projede {{sayi}} bağlantı var."
+  },
+  "baslik": {
+    "kendi": "Sizin bağlantınız",
+    "ortak": "{{kod}} kodlu ortağın bağlantısı"
+  },
+  "etiket": {
+    "adres": "Bağlantı",
+    "metin": "Hazır paylaşım metni"
+  },
+  "paylasimMetni": "Merhaba. Bu bağlantıdan bize ulaşabilirsiniz: {{adres}}",
+  "gecerlilik": {
+    "gun": "Bu bağlantı {{sayi}} gün geçerlidir.",
+    "ay": "Bu bağlantı {{sayi}} ay geçerlidir."
+  },
+  "sure": {
+    "gun": "{{sayi}} gün",
+    "ay": "{{sayi}} ay"
+  },
+  "tiklama": {
+    "olculmuyor": "Tıklama sayısı henüz ölçülmüyor.",
+    "kendi": "Bağlantınıza {{sayi}} kez tıklandı.",
+    "ortak": "Bu bağlantıya {{sayi}} kez tıklandı."
+  },
+  "tanistirma": {
+    "kendi": "Bu bağlantıyla {{sayi}} müşteri tanıştırdınız.",
+    "kendiYok": "Bu bağlantıyla henüz müşteri tanıştırmadınız.",
+    "ortak": "Bu bağlantıyla {{sayi}} müşteri tanıştırıldı.",
+    "ortakYok": "Bu bağlantıyla henüz müşteri tanıştırılmadı."
+  },
+  "satis": "Bunlardan {{sayi}} müşteri satın aldı.",
+  "olusturma": "Bu bağlantı {{tarih}} oluşturuldu.",
+  "dugme": {
+    "adresKopyala": "Bağlantıyı kopyalayın",
+    "metinKopyala": "Metni kopyalayın",
+    "paylas": "Paylaşın",
+    "dahaFazla": "Daha fazla bağlantı gösterin"
+  },
+  "duyuru": {
+    "adresTamam": "Bağlantı kopyalandı.",
+    "adresHata": "Bağlantı kopyalanamadı. Bağlantıyı seçip elle kopyalayın.",
+    "metinTamam": "Metin kopyalandı.",
+    "metinHata": "Metin kopyalanamadı. Metni seçip elle kopyalayın."
+  },
+  "cerez": {
+    "baslik": "Bağlantı nasıl çalışır?",
+    "tiklamaKendi": "Biri bağlantınıza tıklayınca tarayıcısına küçük bir not kaydedilir.",
+    "tiklamaProje": "Biri bir bağlantıya tıklayınca tarayıcısına küçük bir not kaydedilir.",
+    "terim": "Bu nota çerez denir.",
+    "kendi": "Kişi {{sure}} içinde satın alırsa satış size yazılır.",
+    "proje": "Kişi {{sure}} içinde satın alırsa satış bağlantının sahibine yazılır.",
+    "kendiSuresiz": "Kişi bağlantının geçerlilik süresi içinde satın alırsa satış size yazılır.",
+    "projeSuresiz": "Kişi geçerlilik süresi içinde satın alırsa satış bağlantının sahibine yazılır."
+  },
+  "liste": {
+    "ad": "Bağlantılar",
+    "gorunen": "{{toplam}} bağlantının {{gorunen}} tanesi görünüyor."
+  },
+  "bos": {
+    "kendi": "Henüz bağlantınız yok.",
+    "proje": "Projede henüz bağlantı yok.",
+    "aciklama": "Bağlantı hazır olunca burada görünür."
+  },
+  "yetkiYok": "Bu bilgiyi göremezsiniz.",
+  "huni": {
+    "baslik": "Bağlantıdan tahsilata",
+    "aciklama": "Huni, bağlantıyla gelen kişilerin hangi adıma kadar ilerlediğini gösterir.",
+    "baglantiSayisi": "Bu sayılar {{sayi}} bağlantının toplamıdır.",
+    "yukleniyor": "Huni yükleniyor.",
+    "listeAdi": "Huninin adımları",
+    "adim": {
+      "tiklama": "Tıklama",
+      "kayit": "Kayıt",
+      "musteri": "Müşteri",
+      "tahsilat": "Tahsilat"
+    },
+    "cumle": {
+      "tiklama": "Bağlantıya {{sayi}} kez tıklandı.",
+      "kayit": "Bağlantıyla {{sayi}} kişi kayıt oldu.",
+      "musteri": "Kayıt olanlardan {{sayi}} kişi müşteri oldu.",
+      "tahsilat": "Müşterilerden {{sayi}} kişinin ödemesi alındı."
+    },
+    "olculmuyor": {
+      "tiklama": "Tıklamalar henüz ölçülmüyor. Bu yüzden huni kayıtla başlar.",
+      "genel": "Bu adım henüz ölçülmüyor."
+    },
+    "kayip": {
+      "yok": "Önceki adımdan kimse eksilmedi.",
+      "oransiz": "Önceki adımdan {{sayi}} kişi bu adıma geçmedi.",
+      "oranli": "Önceki adımdan {{sayi}} kişi bu adıma geçmedi. Geçenlerin oranı {{oran}}."
+    },
+    "ozet": {
+      "dolu": "{{ilkAd}} adımında {{ilkSayi}} kişi var. {{sonAd}} adımına {{sonSayi}} kişi ulaştı.",
+      "bos": "Huniyi çizmek için yeterli sayı yok."
+    },
+    "tablo": {
+      "bolge": "Huni adımları tablosu",
+      "adim": "Adım",
+      "durum": "Bu adımda",
+      "kayip": "Önceki adımdan",
+      "ilkAdim": "Önceki adımla karşılaştırma yok."
+    }
+  },
+  "tablo": {
+    "baslik": "Bağlantıların listesi",
+    "aciklama": "Tablodaki sayılar her bağlantının toplamıdır. Bir satırı açın. Sayıların açıklaması orada görünür.",
+    "bolge": "Bağlantılar tablosu",
+    "sutun": {
+      "baglanti": "Bağlantı",
+      "tiklama": "Tıklama",
+      "tanistirma": "Tanıştırılan müşteri",
+      "satis": "Satın alan müşteri",
+      "olusturma": "Oluşturulma günü",
+      "islem": "İşlem"
+    },
+    "olculmuyor": "Ölçülmüyor"
+  },
+  "ai": {
+    "adimKonusu": "Huninin “{{ad}}” adımı",
+    "cevapKonusu": "Bağlantıların özeti",
+    "sutun": "Yapay zekâ eylemleri"
+  }
+}

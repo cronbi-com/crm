@@ -1,0 +1,47 @@
+baglantilar:
+  get:
+    operationId: baglantilariGetir
+    tags: [baglantilar]
+    summary: Takip bağlantılarını getirir.
+    description: Ortağın paylaşacağı bağlantıları sayılarıyla döner.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/BaglantiListesi'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+baglanti_hunisi:
+  get:
+    operationId: baglantiHunisiGetir
+    tags: [baglantilar]
+    summary: Bağlantıların hunisini getirir.
+    description: >-
+      Tıklamadan tahsilata kadar dört adımın sayısını döner. Sunucu her adımın kaybını ve geçiş
+      oranını da verir. Ortak yalnız kendi bağlantılarını görür. Personel projenin bütün
+      bağlantılarını görür.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/BaglantiHunisi'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

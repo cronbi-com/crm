@@ -1,0 +1,114 @@
+{
+  "rotalar": {
+    "ag": {
+      "baslik": "Ağım",
+      "soru": "Altımdaki kişiler ne durumda?"
+    },
+    "ag-ortak": {
+      "baslik": "Bir alt ortak",
+      "soru": "Bu kişi ne kadar kazandırdı?"
+    }
+  },
+  "cevap": {
+    "altinizda": "Altınızda {{sayi}} kişi var.",
+    "altinizdaYok": "Altınızda henüz kimse yok.",
+    "agda": "Ağda {{sayi}} ortak var.",
+    "agdaYok": "Ağda henüz ortak yok.",
+    "seviyeAciklamasi": "Doğrudan altınızdaki kişiler 1. seviyededir.",
+    "personelSeviyeAciklamasi": "En üstteki ortaklar 1. seviyededir."
+  },
+  "politika": {
+    "baslik": "Neleri görebilirsiniz?"
+  },
+  "liste": {
+    "baslik": "Ağınızdaki kişiler",
+    "personelBaslik": "Ağdaki ortaklar",
+    "siz": "Siz",
+    "seviye": "{{seviye}}. seviye",
+    "buAy": "Bu ay {{tutar}} hakediş kazandı.",
+    "toplam": "Şimdiye kadar {{tutar}} hakediş kazandı.",
+    "buAySiz": "Bu ay {{tutar}} hakediş kazandınız.",
+    "toplamSiz": "Şimdiye kadar {{tutar}} hakediş kazandınız.",
+    "musteri": "{{sayi}} müşterisi var.",
+    "musteriYok": "Henüz müşterisi yok.",
+    "musteriSiz": "{{sayi}} müşteriniz var.",
+    "musteriYokSiz": "Henüz müşteriniz yok.",
+    "gizliHakedis": "Bu kişinin hakedişini göremezsiniz.",
+    "gizliMusteri": "Bu kişinin müşteri sayısını göremezsiniz.",
+    "gizliIkisi": "Bu kişinin hakedişini ve müşteri sayısını göremezsiniz.",
+    "dahaFazla": "Daha fazla ortak gösterin",
+    "gosterilen": "En üstteki {{toplam}} ortaktan {{gorunen}} tanesini görüyorsunuz."
+  },
+  "bos": {
+    "baslik": "Ağda henüz kimse yok.",
+    "aciklama": "Yeni bir ortak eklenince burada görünür."
+  },
+  "yukleniyor": "Ağ bilgileri yükleniyor",
+  "hata": {
+    "aciklama": "Ağ bilgileri yüklenemedi. Biraz sonra yeniden deneyin."
+  },
+  "ortak": {
+    "geri": "Ağıma dönün",
+    "tur": "Bu kişi “{{tur}}” türünde bir ortak.",
+    "seviye": "Bu kişi ağınızın {{seviye}}. seviyesinde.",
+    "kendisi": "Bu sizin kaydınız.",
+    "gizliHakedis": "Bu kişinin hakedişini göremezsiniz.",
+    "aylarBaslik": "Aylara göre hakediş",
+    "ay": "{{ay}} ayında {{tutar}} hakediş kazandı.",
+    "aySiz": "{{ay}} ayında {{tutar}} hakediş kazandınız.",
+    "aylarYok": "Henüz hiçbir ayda hakediş yok.",
+    "gizli": "Bu bilgiyi göremezsiniz.",
+    "musterilerBaslik": "Müşterileri",
+    "musterilerBaslikSiz": "Müşterileriniz",
+    "yetkiYok": "Bu kişinin bilgilerini göremezsiniz.",
+    "bulunamadi": "Bu kodla bir ortak bulunamadı.",
+    "yukleniyor": "Kişinin bilgileri yükleniyor"
+  },
+  "agac": {
+    "enUstte": "Bu kişi en üstte. Kimsenin altında değil.",
+    "sizinAltinizda": "Bu kişi doğrudan sizin altınızda.",
+    "gizliAltinda": "Bu kişi adını göremediğiniz bir ortağın altında.",
+    "altinda": "Bu kişi {{ad}} adlı ortağın altında.",
+    "altSayisi": "Altında {{sayi}} kişi",
+    "derin": "Onların altında {{sayi}} kişi daha var.",
+    "seviyede": "{{seviye}}. seviyede {{sayi}} kişi var.",
+    "goster": "Altındakileri gösterin",
+    "gizle": "Altındakileri gizleyin",
+    "seviyelerBaslik": "Seviyelere göre kişiler",
+    "gizliAd": "Adı gizli ortak",
+    "altListe": "{{ad}} adlı ortağın altındaki kişiler",
+    "cizgiAciklamasi": "Çizgiler kimin kimin altında olduğunu gösterir. Bir kişinin altındakileri görmek için düğmeye dokunun.",
+    "gizliAltListe": "Adı gizli ortağın altındaki kişiler"
+  },
+  "ortakTelefon": {
+    "yolBaslik": "Bu kişiye giden yol",
+    "yolAciklama": "Yol en üstteki kişiden başlar. Her kişi bir öncekinin altındadır.",
+    "buSayfa": "Şu an bu kişiye bakıyorsunuz.",
+    "aylarAciklama": "En yeni ay en üsttedir.",
+    "dahaFazlaAy": "Daha eski ayları gösterin",
+    "gosterilenAy": "{{toplam}} aydan {{gorunen}} tanesini görüyorsunuz."
+  },
+  "agMasaustu": {
+    "cizgiAciklamasi": "Çizgiler kimin kimin altında olduğunu gösterir. Ayrıntıyı görmek için bir adı seçin.",
+    "panelBaslik": "Seçili kişinin ayrıntısı",
+    "secimYokBaslik": "Henüz bir kişi seçmediniz.",
+    "secimYokAciklama": "Soldaki ağaçtan bir kişinin adını seçin. Kişinin ayrıntısı burada açılır.",
+    "yolBaslik": "Bu kişiye giden yol",
+    "yolAciklama": "Yol en üstteki kişiden başlar. Her kişi bir öncekinin altındadır.",
+    "buSayfa": "Şu an bu kişiye bakıyorsunuz.",
+    "grafikOzet": "Grafikte son {{sayi}} ayın hakedişi var. En eski ay soldadır.",
+    "tabloAciklama": "Tabloda her ayın hakedişi yazar. En yeni ay en üsttedir.",
+    "sutunAy": "Ay",
+    "sutunHakedis": "Hakediş",
+    "gorunumBaslik": "Ağacın görünümü",
+    "acikGorunum": "Bütün dallar açık",
+    "kapaliGorunum": "Bütün dallar kapalı"
+  },
+  "ai": {
+    "konu": "{{ad}} için ağ payı",
+    "konuSiz": "Sizin ağ payınız",
+    "agKonusu": "Sizin ağınız",
+    "aylarKonusu": "{{ad}} için aylara göre hakediş",
+    "aylarKonusuSiz": "Aylara göre hakedişiniz"
+  }
+}

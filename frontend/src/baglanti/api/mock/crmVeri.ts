@@ -1,0 +1,572 @@
+/**
+ * CRM örnek verisi. Bütün kişi, kurum, telefon ve e-posta uydurmadır.
+ *
+ * Kayıtlar elle yazılır. Sayıları, toplamları ve sıradaki işi işleyici hesaplar.
+ * Günler `meta.bugun` (18 Kasım 2026 Çarşamba) gününe göre seçildi.
+ */
+import type { Sema } from './tipler';
+
+type KayitTuru = Sema<'CrmKayitTuru'>;
+
+/** Örnek veride adayların ve fırsatların sahibi olan ortaklar. */
+const A = 'istoc-cozum-05';
+const B = 'istoc-cozum-03';
+const C = 'istoc-cozum-01';
+
+export type AdayKaydi = Omit<
+  Sema<'CrmAday'>,
+  'siradaki_is' | 'siradaki_is_tarihi' | 'siradaki_is_zamani' | 'sahip_adi' | 'ozel_alanlar'
+> & {
+  /** Şirketin kendi alanlarının değerleri. Alan tanımları `crmYonetimVeri.ts` dosyasındadır. */
+  ozel: Record<string, string | number | boolean>;
+};
+export type FirsatKaydi = Pick<
+  Sema<'CrmFirsat'>,
+  | 'kod'
+  | 'ad'
+  | 'kurum_kodu'
+  | 'kisi_kodu'
+  | 'tutar'
+  | 'asama'
+  | 'beklenen_kapanis'
+  | 'sahip_kodu'
+  | 'kayit_tarihi'
+  | 'ihtiyac'
+  | 'kayip_nedeni'
+  | 'surum'
+>;
+export type KisiKaydi = Omit<Sema<'CrmKisi'>, 'kurum_adi' | 'acik_firsat_sayisi'> & {
+  sahip_kodu: string;
+};
+export type KurumKaydi = Pick<Sema<'CrmKurum'>, 'kod' | 'ad' | 'sektor' | 'sehir'> & {
+  sahip_kodu: string;
+  /** Bu kurumun bağlı olduğu üst kurum. */
+  ust_kurum_kodu?: string | null;
+  surum?: string;
+};
+export type GorevKaydi = Omit<Sema<'CrmGorev'>, 'zaman' | 'kayit_adi'>;
+export type NotKaydi = {
+  kod: string;
+  kayit_turu: KayitTuru;
+  kayit_kodu: string;
+  metin: string;
+  yazan_kodu: string;
+  /** Notu yönetim ekibinden biri yazdıysa o kişinin adı ve e-postası. */
+  personel_adi?: string;
+  personel_eposta?: string;
+  tarih: string;
+};
+export type HareketKaydi = {
+  kod: string;
+  kayit_turu: KayitTuru;
+  kayit_kodu: string;
+  tur: Sema<'CrmHareket'>['tur'];
+  /** Görüşmede ne olduğu. */
+  ozet?: string;
+  /** Olayı yapan ortağın kodu. */
+  yapan_kodu: string;
+  /** Olayı yönetim ekibinden biri yaptıysa o kişinin adı ve e-postası. */
+  personel_adi?: string;
+  personel_eposta?: string;
+  /** Durum ve aşama olayında yeni adın kendisi. */
+  ek?: string;
+  /** Aşama olayı mı? Cümle buna göre kurulur. */
+  asama?: boolean;
+  tarih: string;
+};
+
+export const ASAMALAR: ReadonlyArray<
+  Pick<Sema<'CrmAsama'>, 'kod' | 'ad' | 'sira' | 'acik' | 'olasilik'>
+> = [
+  { kod: 'gorusme', ad: 'Görüşme', sira: 1, acik: true, olasilik: 0.2 },
+  { kod: 'teklif', ad: 'Teklif', sira: 2, acik: true, olasilik: 0.5 },
+  { kod: 'pazarlik', ad: 'Pazarlık', sira: 3, acik: true, olasilik: 0.8 },
+  { kod: 'kazanildi', ad: 'Kazanıldı', sira: 4, acik: false, olasilik: 1 },
+  { kod: 'kaybedildi', ad: 'Kaybedildi', sira: 5, acik: false, olasilik: 0 },
+];
+
+export const ADAY_DURUM_ADLARI: Record<Sema<'CrmAdayDurumu'>, string> = {
+  yeni: 'Yeni',
+  gorusuluyor: 'Görüşülüyor',
+  uygun: 'Uygun',
+  kayip: 'Kayıp',
+  donustu: 'Fırsata dönüştü',
+};
+
+export const KAYIP_NEDENLERI: ReadonlyArray<{ kod: Sema<'CrmKayipNedeniKodu'>; ad: string }> = [
+  { kod: 'fiyat', ad: 'Fiyat yüksek geldi' },
+  { kod: 'rakip', ad: 'Rakibi seçti' },
+  { kod: 'zamanlama', ad: 'Zamanı uygun değil' },
+  { kod: 'ihtiyac-yok', ad: 'İhtiyacı kalmadı' },
+  { kod: 'ulasilamadi', ad: 'Müşteriye ulaşılamadı' },
+  { kod: 'diger', ad: 'Başka neden' },
+];
+
+const ADAY_IHTIYACLARI: Record<number, string> = {
+  2: 'Mağazası için stok takibi istiyor.',
+  3: 'İki mağazasını tek yerden yönetmek istiyor.',
+  4: 'Servis randevularını takip etmek istiyor.',
+};
+
+const ADAY_OZEL_DEGERLERI: Record<number, Record<string, string | number>> = {
+  2: { calisan_sayisi: 12, ilgilendigi_paket: 'magaza' },
+  3: { calisan_sayisi: 30 },
+};
+
+function aday(
+  no: number,
+  ad: string,
+  kurum_adi: string,
+  kaynak: Sema<'CrmAdayKaynagi'>,
+  durum: Sema<'CrmAdayDurumu'>,
+  sahip_kodu: string,
+  kayit_tarihi: string,
+  son_temas_tarihi: string | null,
+  telefonVar = true,
+): AdayKaydi {
+  const sira = String(no).padStart(2, '0');
+  return {
+    kod: `ADY-00${sira}`,
+    ad,
+    kurum_adi,
+    telefon: telefonVar ? `+90 555 000 01 ${sira}` : null,
+    eposta: `aday${sira}@ornek.test`,
+    kaynak,
+    durum,
+    sahip_kodu,
+    kayit_tarihi,
+    son_temas_tarihi,
+    ihtiyac: ADAY_IHTIYACLARI[no] ?? null,
+    ozel: ADAY_OZEL_DEGERLERI[no] ?? {},
+    surum: '1',
+  };
+}
+
+export const ADAYLAR: readonly AdayKaydi[] = [
+  aday(1, 'Ayşe Korkmaz', 'Korkmaz Züccaciye', 'web-formu', 'yeni', A, '2026-11-16', null),
+  aday(
+    2,
+    'Mehmet Öztürk',
+    'Öztürk Hırdavat',
+    'tavsiye',
+    'gorusuluyor',
+    A,
+    '2026-11-05',
+    '2026-11-12',
+  ),
+  aday(3, 'Fatma Şahin', 'Şahin Ev Tekstili', 'fuar', 'uygun', A, '2026-10-28', '2026-11-14'),
+  aday(4, 'Emre Çelik', 'Çelik Otomotiv', 'telefon', 'gorusuluyor', A, '2026-11-02', '2026-11-09'),
+  aday(5, 'Gül Aydın', 'Aydın Oyuncak', 'web-formu', 'yeni', A, '2026-11-17', null),
+  aday(6, 'Can Polat', 'Polat Elektrik', 'tavsiye', 'kayip', A, '2026-10-10', '2026-10-24'),
+  aday(7, 'Nur Güneş', 'Güneş Bahçe', 'fuar', 'gorusuluyor', A, '2026-11-08', '2026-11-15', false),
+  aday(8, 'Ozan Tekin', 'Tekin Matbaa', 'web-formu', 'yeni', B, '2026-11-15', null),
+  aday(9, 'İpek Arslan', 'Arslan Çanta', 'tavsiye', 'gorusuluyor', B, '2026-11-04', '2026-11-11'),
+  aday(10, 'Kaan Yavuz', 'Yavuz Boya', 'telefon', 'uygun', B, '2026-10-30', '2026-11-13'),
+  aday(11, 'Seda Kılıç', 'Kılıç Cam', 'fuar', 'yeni', C, '2026-11-14', null),
+  aday(
+    12,
+    'Barış Erdem',
+    'Erdem Plastik',
+    'web-formu',
+    'gorusuluyor',
+    C,
+    '2026-11-06',
+    '2026-11-10',
+  ),
+];
+
+export const KURUMLAR: readonly KurumKaydi[] = [
+  { kod: 'KRM-0001', ad: 'Akın Mobilya', sektor: 'Mobilya', sehir: 'Bursa', sahip_kodu: A },
+  {
+    kod: 'KRM-0002',
+    ad: 'Demirtaş Lojistik',
+    sektor: 'Lojistik',
+    sehir: 'İstanbul',
+    sahip_kodu: A,
+  },
+  { kod: 'KRM-0003', ad: 'Yıldız Tekstil', sektor: 'Tekstil', sehir: 'Denizli', sahip_kodu: A },
+  { kod: 'KRM-0004', ad: 'Poyraz Gıda', sektor: 'Gıda', sehir: 'İzmir', sahip_kodu: A },
+  { kod: 'KRM-0005', ad: 'Ege Ambalaj', sektor: 'Ambalaj', sehir: 'Manisa', sahip_kodu: B },
+  {
+    kod: 'KRM-0006',
+    ad: 'Kardelen Kırtasiye',
+    sektor: 'Kırtasiye',
+    sehir: 'Ankara',
+    sahip_kodu: B,
+  },
+  { kod: 'KRM-0007', ad: 'Bozkurt Yapı', sektor: 'İnşaat', sehir: 'Konya', sahip_kodu: C },
+  // Mükerrer örneği: aynı kurum iki adla kaydedilmiş.
+  { kod: 'KRM-0009', ad: 'Ege Ambalaj A.Ş.', sektor: 'Ambalaj', sehir: 'Manisa', sahip_kodu: B },
+  { kod: 'KRM-0008', ad: 'Deniz Kozmetik', sektor: 'Kozmetik', sehir: 'İstanbul', sahip_kodu: C },
+];
+
+function kisi(
+  no: number,
+  ad: string,
+  unvan: string | null,
+  kurum_kodu: string | null,
+  sahip_kodu: string,
+): KisiKaydi {
+  const sira = String(no).padStart(2, '0');
+  return {
+    kod: `KSI-00${sira}`,
+    ad,
+    unvan,
+    kurum_kodu,
+    telefon: `+90 555 000 02 ${sira}`,
+    eposta: `kisi${sira}@ornek.test`,
+    sahip_kodu,
+  };
+}
+
+export const KISILER: readonly KisiKaydi[] = [
+  kisi(1, 'Selin Akın', 'Satın alma müdürü', 'KRM-0001', A),
+  kisi(2, 'Kerem Demirtaş', 'Genel müdür', 'KRM-0002', A),
+  kisi(3, 'Elif Yıldız', 'İşletme sahibi', 'KRM-0003', A),
+  kisi(4, 'Burak Poyraz', 'Operasyon müdürü', 'KRM-0004', A),
+  kisi(5, 'Zeynep Kara', 'Muhasebe sorumlusu', 'KRM-0001', A),
+  kisi(6, 'Onur Ege', 'Satış müdürü', 'KRM-0005', B),
+  kisi(7, 'Derya Kardelen', 'İşletme sahibi', 'KRM-0006', B),
+  kisi(8, 'Hakan Bozkurt', 'Proje müdürü', 'KRM-0007', C),
+  kisi(9, 'Aslı Deniz', 'Pazarlama müdürü', 'KRM-0008', C),
+  kisi(10, 'Tuna Aksoy', null, null, A),
+  // Mükerrer örneği: aynı kişi iki kez kaydedilmiş. E-postası KSI-0006 ile aynıdır.
+  { ...kisi(11, 'Onur Ege', 'Satış müdürü', 'KRM-0009', B), eposta: 'kisi06@ornek.test' },
+];
+
+const FIRSAT_IHTIYACLARI: Record<number, string> = {
+  1: 'Üç mağaza için yıllık paket istiyor.',
+  3: 'Mağaza ve depo için tek sistem istiyor.',
+  4: 'Beş ek kullanıcı istiyor.',
+  5: 'Ek depo için kullanıcı istiyordu.',
+  7: 'Bütün şubeler için kurumsal paket istiyor.',
+};
+
+function firsat(
+  no: number,
+  ad: string,
+  kurum_kodu: string,
+  kisi_kodu: string | null,
+  tutar: number,
+  asama: Sema<'CrmAsamaKodu'>,
+  beklenen_kapanis: string | null,
+  sahip_kodu: string,
+  kayit_tarihi: string,
+): FirsatKaydi {
+  return {
+    kod: `FRS-00${String(no).padStart(2, '0')}`,
+    ad,
+    kurum_kodu,
+    kisi_kodu,
+    tutar,
+    asama,
+    beklenen_kapanis,
+    sahip_kodu,
+    kayit_tarihi,
+    ihtiyac: FIRSAT_IHTIYACLARI[no] ?? null,
+    kayip_nedeni: no === 5 ? 'fiyat' : null,
+    surum: '1',
+  };
+}
+
+export const FIRSATLAR: readonly FirsatKaydi[] = [
+  firsat(
+    1,
+    'Akın Mobilya yıllık paket',
+    'KRM-0001',
+    'KSI-0001',
+    96000,
+    'teklif',
+    '2026-11-30',
+    A,
+    '2026-10-20',
+  ),
+  firsat(
+    2,
+    'Demirtaş Lojistik başlangıç paketi',
+    'KRM-0002',
+    'KSI-0002',
+    42000,
+    'gorusme',
+    '2026-12-15',
+    A,
+    '2026-11-03',
+  ),
+  firsat(
+    3,
+    'Yıldız Tekstil mağaza paketi',
+    'KRM-0003',
+    'KSI-0003',
+    128500,
+    'pazarlik',
+    '2026-11-25',
+    A,
+    '2026-10-12',
+  ),
+  firsat(
+    4,
+    'Poyraz Gıda ek kullanıcı',
+    'KRM-0004',
+    'KSI-0004',
+    18750.5,
+    'kazanildi',
+    '2026-11-10',
+    A,
+    '2026-10-05',
+  ),
+  firsat(
+    5,
+    'Akın Mobilya ek depo',
+    'KRM-0001',
+    'KSI-0005',
+    31000,
+    'kaybedildi',
+    '2026-11-05',
+    A,
+    '2026-09-28',
+  ),
+  firsat(
+    6,
+    'Poyraz Gıda yıllık yenileme',
+    'KRM-0004',
+    'KSI-0004',
+    64000,
+    'gorusme',
+    '2026-12-20',
+    A,
+    '2026-11-11',
+  ),
+  firsat(
+    7,
+    'Ege Ambalaj kurumsal paket',
+    'KRM-0005',
+    'KSI-0006',
+    150000,
+    'teklif',
+    '2026-12-05',
+    B,
+    '2026-10-25',
+  ),
+  firsat(
+    8,
+    'Kardelen Kırtasiye başlangıç paketi',
+    'KRM-0006',
+    'KSI-0007',
+    24000,
+    'kazanildi',
+    '2026-11-08',
+    B,
+    '2026-10-01',
+  ),
+  firsat(
+    9,
+    'Bozkurt Yapı şantiye paketi',
+    'KRM-0007',
+    'KSI-0008',
+    88000,
+    'pazarlik',
+    '2026-11-28',
+    C,
+    '2026-10-15',
+  ),
+  firsat(
+    10,
+    'Deniz Kozmetik mağaza paketi',
+    'KRM-0008',
+    'KSI-0009',
+    56000,
+    'gorusme',
+    null,
+    C,
+    '2026-11-09',
+  ),
+];
+
+function gorev(
+  no: number,
+  kayit_turu: KayitTuru,
+  kayit_kodu: string,
+  baslik: string,
+  bitis_tarihi: string,
+  durum: Sema<'CrmGorev'>['durum'] = 'acik',
+): GorevKaydi {
+  return {
+    kod: `GRV-00${String(no).padStart(2, '0')}`,
+    baslik,
+    bitis_tarihi,
+    durum,
+    kayit_turu,
+    kayit_kodu,
+    hatirlatma: true,
+    surum: '1',
+  };
+}
+
+export const GOREVLER: readonly GorevKaydi[] = [
+  gorev(1, 'aday', 'ADY-0001', 'Adayı arayın.', '2026-11-18'),
+  gorev(2, 'aday', 'ADY-0002', 'Fiyat listesini gönderin.', '2026-11-16'),
+  gorev(3, 'aday', 'ADY-0003', 'Tanıtım toplantısını planlayın.', '2026-11-20'),
+  gorev(4, 'aday', 'ADY-0004', 'Adayı yeniden arayın.', '2026-11-18'),
+  gorev(5, 'aday', 'ADY-0005', 'Adayı arayın.', '2026-11-19'),
+  gorev(6, 'aday', 'ADY-0002', 'Tanışma görüşmesini yapın.', '2026-11-12', 'tamamlandi'),
+  gorev(7, 'firsat', 'FRS-0001', 'Teklifin cevabını sorun.', '2026-11-17'),
+  gorev(8, 'firsat', 'FRS-0003', 'Sözleşme taslağını gönderin.', '2026-11-18'),
+  gorev(9, 'firsat', 'FRS-0002', 'İhtiyaç listesini çıkarın.', '2026-11-23'),
+  gorev(10, 'firsat', 'FRS-0006', 'Yenileme teklifini hazırlayın.', '2026-11-27'),
+  gorev(11, 'aday', 'ADY-0008', 'Adayı arayın.', '2026-11-18'),
+  gorev(12, 'firsat', 'FRS-0007', 'Teklifi gönderin.', '2026-11-19'),
+  gorev(13, 'firsat', 'FRS-0009', 'Fiyatı yeniden görüşün.', '2026-11-21'),
+  gorev(14, 'aday', 'ADY-0011', 'Adayı arayın.', '2026-11-17'),
+];
+
+function not(
+  no: number,
+  kayit_turu: KayitTuru,
+  kayit_kodu: string,
+  metin: string,
+  yazan_kodu: string,
+  tarih: string,
+): NotKaydi {
+  return {
+    kod: `NOT-00${String(no).padStart(2, '0')}`,
+    kayit_turu,
+    kayit_kodu,
+    metin,
+    yazan_kodu,
+    tarih,
+  };
+}
+
+export const NOTLAR: readonly NotKaydi[] = [
+  not(1, 'aday', 'ADY-0002', 'İlk görüşmede fiyat listesi istedi.', A, '2026-11-12'),
+  not(2, 'aday', 'ADY-0002', 'Karar için ortağına danışacak.', A, '2026-11-13'),
+  not(3, 'aday', 'ADY-0003', 'Fuarda standımıza geldi. Ürünü beğendi.', A, '2026-10-28'),
+  not(4, 'firsat', 'FRS-0001', 'Teklifi e-postayla gönderdim.', A, '2026-11-10'),
+  not(5, 'firsat', 'FRS-0003', 'İndirim istedi. Yıllık ödemede indirim önerdim.', A, '2026-11-15'),
+  not(6, 'kurum', 'KRM-0001', 'İki mağazası var. Üçüncü mağaza açılacak.', A, '2026-11-01'),
+  not(7, 'kisi', 'KSI-0001', 'Sabah saatlerinde aranmak istiyor.', A, '2026-11-03'),
+  not(8, 'firsat', 'FRS-0007', 'Teklif için ürün listesi bekliyor.', B, '2026-11-12'),
+];
+
+function hareket(
+  no: number,
+  kayit_turu: KayitTuru,
+  kayit_kodu: string,
+  tur: HareketKaydi['tur'],
+  yapan_kodu: string,
+  tarih: string,
+  ek?: string,
+  asama?: boolean,
+): HareketKaydi {
+  return {
+    kod: `HRK-00${String(no).padStart(2, '0')}`,
+    kayit_turu,
+    kayit_kodu,
+    tur,
+    yapan_kodu,
+    tarih,
+    ...(ek ? { ek } : {}),
+    ...(asama ? { asama } : {}),
+  };
+}
+
+export const HAREKETLER: readonly HareketKaydi[] = [
+  hareket(1, 'aday', 'ADY-0001', 'kayit', A, '2026-11-16'),
+  hareket(2, 'aday', 'ADY-0002', 'kayit', A, '2026-11-05'),
+  hareket(3, 'aday', 'ADY-0002', 'arama', A, '2026-11-12'),
+  hareket(4, 'aday', 'ADY-0002', 'durum', A, '2026-11-12', 'Görüşülüyor'),
+  hareket(5, 'aday', 'ADY-0003', 'kayit', A, '2026-10-28'),
+  hareket(6, 'aday', 'ADY-0003', 'toplanti', A, '2026-11-14'),
+  hareket(7, 'aday', 'ADY-0003', 'durum', A, '2026-11-14', 'Uygun'),
+  hareket(8, 'aday', 'ADY-0004', 'kayit', A, '2026-11-02'),
+  hareket(9, 'aday', 'ADY-0004', 'arama', A, '2026-11-09'),
+  hareket(10, 'aday', 'ADY-0005', 'kayit', A, '2026-11-17'),
+  hareket(11, 'aday', 'ADY-0006', 'kayit', A, '2026-10-10'),
+  hareket(12, 'aday', 'ADY-0006', 'durum', A, '2026-10-24', 'Kayıp'),
+  hareket(13, 'aday', 'ADY-0007', 'kayit', A, '2026-11-08'),
+  hareket(14, 'aday', 'ADY-0007', 'eposta', A, '2026-11-15'),
+  hareket(15, 'firsat', 'FRS-0001', 'kayit', A, '2026-10-20'),
+  hareket(16, 'firsat', 'FRS-0001', 'durum', A, '2026-11-10', 'Teklif', true),
+  hareket(17, 'firsat', 'FRS-0002', 'kayit', A, '2026-11-03'),
+  hareket(18, 'firsat', 'FRS-0003', 'kayit', A, '2026-10-12'),
+  hareket(19, 'firsat', 'FRS-0003', 'toplanti', A, '2026-11-15'),
+  hareket(20, 'firsat', 'FRS-0003', 'durum', A, '2026-11-15', 'Pazarlık', true),
+  hareket(21, 'firsat', 'FRS-0004', 'kayit', A, '2026-10-05'),
+  hareket(22, 'firsat', 'FRS-0004', 'durum', A, '2026-11-10', 'Kazanıldı', true),
+  hareket(23, 'firsat', 'FRS-0005', 'kayit', A, '2026-09-28'),
+  hareket(24, 'firsat', 'FRS-0005', 'durum', A, '2026-11-05', 'Kaybedildi', true),
+  hareket(25, 'firsat', 'FRS-0006', 'kayit', A, '2026-11-11'),
+  hareket(26, 'aday', 'ADY-0008', 'kayit', B, '2026-11-15'),
+  hareket(27, 'firsat', 'FRS-0007', 'kayit', B, '2026-10-25'),
+  hareket(28, 'firsat', 'FRS-0009', 'kayit', C, '2026-10-15'),
+];
+
+export type ZamanKaydi = {
+  kayit_turu: KayitTuru;
+  kayit_kodu: string;
+  tarih: string;
+  dakika: number;
+};
+
+/** Kayıtlara harcanan süreler. Süreyi kaydın sahibi girmiştir. */
+export const ZAMAN_KAYITLARI: readonly ZamanKaydi[] = [
+  { kayit_turu: 'firsat', kayit_kodu: 'FRS-0001', tarih: '2026-11-10', dakika: 60 },
+  { kayit_turu: 'firsat', kayit_kodu: 'FRS-0003', tarih: '2026-11-12', dakika: 120 },
+  { kayit_turu: 'firsat', kayit_kodu: 'FRS-0001', tarih: '2026-11-16', dakika: 45 },
+  { kayit_turu: 'firsat', kayit_kodu: 'FRS-0001', tarih: '2026-11-17', dakika: 30 },
+  { kayit_turu: 'firsat', kayit_kodu: 'FRS-0003', tarih: '2026-11-16', dakika: 60 },
+  { kayit_turu: 'firsat', kayit_kodu: 'FRS-0003', tarih: '2026-11-17', dakika: 90 },
+  { kayit_turu: 'firsat', kayit_kodu: 'FRS-0003', tarih: '2026-11-18', dakika: 45 },
+  { kayit_turu: 'aday', kayit_kodu: 'ADY-0002', tarih: '2026-11-16', dakika: 20 },
+  { kayit_turu: 'aday', kayit_kodu: 'ADY-0004', tarih: '2026-11-18', dakika: 15 },
+  { kayit_turu: 'firsat', kayit_kodu: 'FRS-0007', tarih: '2026-11-16', dakika: 50 },
+];
+
+export type UrunKaydi = Sema<'CrmUrun'>;
+
+/** Ürün kataloğu. Fiyatlar Türk lirasıdır ve KDV hariçtir. */
+export const URUNLER: readonly UrunKaydi[] = [
+  { kod: 'URN-0001', ad: 'Başlangıç paketi (yıllık)', birim_fiyat: 24000, kdv_orani: 0.2 },
+  { kod: 'URN-0002', ad: 'Mağaza paketi (yıllık)', birim_fiyat: 48000, kdv_orani: 0.2 },
+  { kod: 'URN-0003', ad: 'Kurumsal paket (yıllık)', birim_fiyat: 96000, kdv_orani: 0.2 },
+  { kod: 'URN-0004', ad: 'Ek kullanıcı (yıllık)', birim_fiyat: 3600, kdv_orani: 0.2 },
+  { kod: 'URN-0005', ad: 'Kurulum ve eğitim', birim_fiyat: 7500, kdv_orani: 0.2 },
+];
+
+/** Örnek kurlar: bir birimin Türk lirası karşılığı. Gerçek sunucu kuru kendi kaynağından alır. */
+export const ORNEK_KURLAR: Record<Sema<'CrmParaBirimi'>, number> = { TRY: 1, USD: 40, EUR: 44 };
+
+export type TeklifKalemiKaydi = { urun_kodu: string; miktar: number; iskonto_orani: number };
+export type TeklifKaydi = Pick<
+  Sema<'CrmTeklif'>,
+  | 'kod'
+  | 'firsat_kodu'
+  | 'durum'
+  | 'para_birimi'
+  | 'olusturma_tarihi'
+  | 'gecerlilik_tarihi'
+  | 'surum'
+> & { kalemler: TeklifKalemiKaydi[] };
+
+export const TEKLIFLER: readonly TeklifKaydi[] = [
+  {
+    kod: 'TKL-0001',
+    firsat_kodu: 'FRS-0001',
+    durum: 'gonderildi',
+    para_birimi: 'TRY',
+    olusturma_tarihi: '2026-11-10',
+    gecerlilik_tarihi: '2026-11-30',
+    kalemler: [{ urun_kodu: 'URN-0002', miktar: 2, iskonto_orani: 0 }],
+    surum: '1',
+  },
+  {
+    kod: 'TKL-0002',
+    firsat_kodu: 'FRS-0007',
+    durum: 'taslak',
+    para_birimi: 'TRY',
+    olusturma_tarihi: '2026-11-12',
+    gecerlilik_tarihi: null,
+    kalemler: [{ urun_kodu: 'URN-0003', miktar: 1, iskonto_orani: 0 }],
+    surum: '1',
+  },
+];

@@ -1,0 +1,61 @@
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+}
+
+.paragraf {
+  margin: 0;
+}
+
+.dugmeler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+}
+
+.ornekBolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  margin-block-start: var(--sp-bolum-arasi);
+  padding-block-start: var(--sp-bolum-arasi);
+  border-block-start: 1px solid var(--sp-renk-ayirici);
+}
+
+.baslik {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baslik);
+}
+
+.liste {
+  display: grid;
+  gap: var(--sp-bosluk-b4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.ikincilMetin {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 40rem) {
+  .liste {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

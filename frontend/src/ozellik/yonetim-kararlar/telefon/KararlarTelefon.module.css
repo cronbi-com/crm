@@ -1,0 +1,78 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+.suzgec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+/* Sekmeler: yazı üstte, sayı altta durur. Böylece 320 px genişlikte üç sekme sığar. */
+.sekmeler {
+  padding: var(--sp-bosluk-b1);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.secenek {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/* Sayı rozeti. antd varsayılan kırmızısı kullanılmaz. Yazı en az 14 px olur. */
+.sayac :global(.ant-badge-count) {
+  min-inline-size: var(--sp-bosluk-b5);
+  block-size: var(--sp-bosluk-b5);
+  padding-inline: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  box-shadow: none;
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-bosluk-b5);
+}
+
+.sayac[data-ton='uyari'] :global(.ant-badge-count) {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.sekmeCumlesi {
+  margin: 0;
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Durum bölgesi her zaman yerindedir. Boşken yer kaplamaz. */
+.sonuc:empty {
+  display: none;
+}
+
+.sonucCumlesi {
+  margin: 0;
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.oge {
+  min-inline-size: 0;
+}
