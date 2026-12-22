@@ -22,6 +22,8 @@ export interface IzinModeli {
   ayarYonetebilir: boolean;
   hazirYanitYonetebilir: boolean;
   sorumluAtayabilir: boolean;
+  /** Kullanıcı ürün kataloğunu değiştirebiliyorsa doğrudur. */
+  urunYonetebilir: boolean;
 }
 
 export function useIzinler(): IzinModeli {
@@ -39,5 +41,6 @@ export function useIzinler(): IzinModeli {
     ayarYonetebilir: izin?.ayar_yonetebilir ?? false,
     hazirYanitYonetebilir: izin?.hazir_yanit_yonetebilir ?? false,
     sorumluAtayabilir: izin?.sorumlu_atayabilir ?? false,
+    urunYonetebilir: izin?.urun_yonetebilir ?? false,
   };
 }

@@ -55,6 +55,11 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
             ad: t('crm:gorunum.ad.bolunmus'),
             aciklama: t('crm:kisiler.gorunum.aciklama.bolunmus'),
           },
+          {
+            kod: 'takvim',
+            ad: t('crm:gorunum.ad.takvim'),
+            aciklama: t('crm:kisiler.gorunum.aciklama.takvim'),
+          },
         ],
         secili: gorunum.secili,
         sec: gorunum.sec,
@@ -66,6 +71,7 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
           ),
       }}
       disaAktar="kisi"
+      iceAktar={{ adres: '/crm/kisiler/ice-aktar', etiket: t('crm:aktarim.kisi.iceAktar') }}
       model={model}
       eylem={
         <Link to="/crm/mukerrerler" className={stiller.kayitBaglantisi}>

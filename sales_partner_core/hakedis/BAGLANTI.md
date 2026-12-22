@@ -26,7 +26,7 @@ Bu bölüm 22 Aralık 2026 Salı günü yerel sitede ölçüldü.
 
 Denenmeyenler şunlardır:
 
-1. `ekipleri_esitle` gerçek `Sales Team` kayıtlarıyla denenmedi.
+1. `ekipleri_esitle` gerçek `Sales Team` kayıtlarıyla denenmedi. Aktarım komutu aynı işi gerçek kayıtlarla yapar ve test edildi.
 2. Belge yükleme (`POST /belgeler`) gerçek dosyayla denenmedi.
 3. Kural kaydında asistan taslağının bağı denenmedi. `taslaklar.py` dosyasında o işlev yok.
 4. Uçlar ön yüzle birlikte tarayıcıda denenmedi.
@@ -181,11 +181,104 @@ Bu yüzden her saha kullanıcısı için bir ortak kaydı gerekir. Kaydı açan 
 
 ## `tradehub_core` ile çift sayımı önleme
 
-- Bu modül `Field Commission` tablosuna yazmaz ve o tabloyu okumaz.
+Proje sahibinin kuralı şudur: iki sistem çakışırsa bu modül geçerlidir. Eski veri kaybolmaz.
+
+- Bu modül `Field Commission` tablosuna yazmaz. Tabloyu yalnız aktarım komutu okur.
 - Bu modül `tradehub_core` kodunu içe aktarmaz. Her bağ önce tablonun varlığına bakar.
 - `tradehub_core` kendi kancasıyla fırsattan hakediş üretebilir. Kanca `custom_subscription_plan` alanını ister.
+- Bu alan bugün açık değildir. Bu yüzden eski kanca bugün kayıt açmaz. Bu durum bench testiyle ölçüldü.
 - Bu alan açılırsa aynı satış iki yerde hakediş doğurur. Alanı açmayın.
-- Eski `Field Commission` kayıtlarının aktarımı yazılmadı.
+
+## Eski hakediş kayıtlarının aktarımı
+
+Aktarım komutu `hakedis/aktar.py` dosyasındadır. Komut 22 Aralık 2026 Salı günü yazıldı.
+
+Önce deneme çalışmasını yapın. Deneme hiçbir şey yazmaz, yalnız rapor verir:
+
+```
+bench --site <site> execute sales_partner_core.hakedis.aktar.calistir --kwargs "{'proje': 'segika'}"
+```
+
+Raporu inceleyin. Sonra kayıtları yazın:
+
+```
+bench --site <site> execute sales_partner_core.hakedis.aktar.calistir --kwargs "{'proje': 'segika', 'deneme': False}"
+```
+
+- `proje` yeni açılacak ortakların projesidir. Verilmezse sitenin varsayılan projesi kullanılır.
+- `tur` yeni açılacak ortakların türüdür. Verilmezse `cozum-ortagi` kullanılır.
+- Komut yeniden çalışınca aynı kaydı ikinci kez aktarmaz.
+- Komut eski tabloya hiçbir şey yazmaz ve oradan hiçbir şey silmez.
+
+Eşleme şöyledir:
+
+| Eski kayıt | Bu modüldeki karşılığı |
+|---|---|
+| Kaydın `agent` kullanıcısı | `SP HK Ortak`. Ortak yoksa açılır. Kod örneği: `segika-saha-01`. |
+| Etkin `Sales Team` kaydı | Lider, üyelerin üst ortağı olur (`ust_ortak_kodu`). |
+| Kaydın fırsatı (`deal`) | `SP HK Musteri`. Müşteri yoksa açılır. |
+| Kaydın kendisi | `SP HK Hakedis Satiri`. Satır düzeltme satırıdır. Kimliği `HS-FC-<eski kaydın adı>` olur. |
+
+- Satırın `kaynak_turu` ve `kaynak_adi` alanları eski kaydı gösterir. Örnek: `Field Commission` ve `FC-2026-00001`.
+- Satır düzeltme satırıdır. Motor bu satırı yeniden hesaplamaz ve silmez.
+- Tutar eski kayıttaki tutardır. Aktarım tutarı değiştirmez.
+- Onay bekleyen ve onaylanan kayıt bu ayın satırı olur. Ay kapanışında incelenir ve ödenir.
+- Eski sistemde ödenen kayıt için ikinci bir eksi satır yazılır. Böylece tutar yeniden ödenmez.
+- Ödenen kayıt ödendiği aya yazılır. O ay kapandıysa iki satır da bu aya yazılır.
+- Kayıt aktarımdan sonra eski sistemde ödenebilir ya da reddedilebilir. Komut yeniden çalışınca eksik eksi satırı yazar.
+- Ödeme satırının kimliği `-OD`, geri alma satırının kimliği `-RD` ile biter.
+- Kullanıcının profili varsa yeni ortak o projede açılır. Komuttaki proje yalnız profili olmayan kullanıcı içindir.
+- Aktarımın açtığı müşterinin `kaynak_turu` alanında `Field Commission` yazar.
+
+Şu kayıtlar aktarılmaz. Rapor her birini nedeniyle yazar:
+
+| Neden kodu | Neden |
+|---|---|
+| `reddedildi` | Kayıt eski sistemde reddedildi. |
+| `tutar-yok` | Kaydın hakediş tutarı sıfır ya da boş. |
+| `para-birimi` | Kaydın para birimi Türk lirası değil. Kur kararı proje sahibindedir. |
+| `firsat-yok` | Kaydın fırsatı yok. Kota bonusu böyledir. Bu modülde her satır bir müşteriye bağlıdır. |
+| `firsat-silinmis` | Kaydın fırsatı silinmiş. |
+| `kullanici-yok` | Kaydın satış temsilcisi kullanıcı olarak kayıtlı değil. |
+| `cift-kayit` | Bu satışı bu modül zaten izliyor. Eski kanca aynı satış için ikinci kayıt açmış. |
+| `proje-farkli` | Ortak ile müşteri ayrı projelerde. |
+
+Karar verilmesi gereken yerler şunlardır:
+
+1. Kota bonusu (`Bonus`) satıra çevrilmedi. Bu modülde kota oranı motorun içindedir.
+2. Aktarılan müşteri bundan sonra ödeme yaparsa hakediş bu modülün kurallarıyla doğar.
+3. Aktarım ortağa kullanıcı profili açmaz. Ortağın CRM'e girmesi için profil ayrıca açılır.
+4. Düzeltme satırı ödeme talebine yalnız ortağın o ay normal satırı ya da primi varsa girer. Bu, modülün bugünkü kuralıdır.
+
+## İki sistemin bundan sonraki tutarlılığı
+
+Karar şudur: bir satışın hakedişi yalnız bu modülde doğar. Eski tablo yalnız geçmiş kayıttır.
+
+- Bu modülün kancası (`kancalar.firsat_degisti`) kazanılan fırsatı müşteri olarak kaydeder. Hakediş müşterinin ödemesinden doğar.
+- Eski kanca (`generate_on_deal_won`) hâlâ `hooks.py` dosyasına bağlıdır. Her fırsat kaydında çalışır.
+- Eski kanca bugün kayıt açmaz. Çünkü `CRM Deal` tablosunda `custom_subscription_plan` alanı yoktur.
+- Alan açılırsa eski kanca aynı satış için ikinci bir hakediş kaydı açar. Bu durum bench testiyle denendi.
+- Aktarım bu ikinci kaydı satıra çevirmez. Raporda `cift-kayit` nedeniyle yazar.
+- Kural şudur: müşteriyi aktarım değil bu modülün kancası yazdıysa eski kayıt çift kayıttır.
+- Kural kayıtların zamanına bakmaz. İki kanca hangi sırayla çalışırsa çalışsın sonuç aynıdır.
+- Aktarılan kayıt eski ekranda ödenirse komutu yeniden çalıştırın. Komut tutarı sıfırlayan satırı yazar.
+
+### `tradehub_core` bakımcılarına not
+
+`tradehub_core` deposunda şu değişiklikler gerekir. İlk dördü 23 Aralık 2026 Çarşamba günü `tradehub_core` deposunda yapıldı. Beşinci madde açık kaldı: eski hakediş ekranı salt okunur yapılmadı. Sunucu eski ekranın yazma isteklerini zaten reddeder.
+
+1. `tradehub_core/tradehub_core/utils/field_commission.py` dosyasındaki `generate_on_deal_won` işlevinin başına şu denetimi ekleyin:
+
+   ```python
+   if "sales_partner_core" in frappe.get_installed_apps():
+       return
+   ```
+
+   Böylece `sales_partner_core` kuruluyken kazanılan fırsat `Field Commission` kaydı açmaz.
+2. Aynı denetimi `process_quota_bonuses` işlevinin başına da ekleyin. Bu işlev `hooks.py` dosyasındaki günlük zamanlanmış iştir. Yeni `Bonus` kaydı açar.
+3. `CRM Deal` tablosuna `custom_subscription_plan` ve `custom_sale_amount` alanlarını eklemeyin. `hooks.py` dosyasındaki yorum bu alanların yamaya eklenmesini öneriyor. `sales_partner_core` kuruluyken bu öneriyi uygulamayın.
+4. `tradehub_core/api/v1/field_commission.py` dosyasındaki yazma uçlarını `sales_partner_core` kuruluyken kapatın. Uçlar şunlardır: `approve_commission`, `reject_commission`, `mark_paid`, `leader_approve` ve `leader_reject`. Aktarılan kayıt eski ekranda onaylanırsa ya da ödenirse iki sistem ayrışır.
+5. Eski hakediş ekranını salt okunur yapın. Ekran yalnız geçmişi göstersin.
 
 ## Kararlar dosyasıyla bağ
 

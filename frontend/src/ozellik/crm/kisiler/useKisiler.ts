@@ -21,7 +21,14 @@ import {
 } from '../ortak/model';
 import { gorunumuKoru } from '../ortak/useGorunum';
 import { useNotIslemi } from '../ortak/useGorevIslemi';
-import { useKisilerSorgusu, useKisiSorgusu, type Firsat, type Kisi } from '../sorgular';
+import {
+  useKisiGuncelle,
+  useKisilerSorgusu,
+  useKisiSorgusu,
+  type Firsat,
+  type FormVerisi,
+  type Kisi,
+} from '../sorgular';
 
 const LISTE_ADRESI = '/crm/kisiler';
 
@@ -115,7 +122,20 @@ export function useKisi(kod: string) {
   const sorgu = useKisiSorgusu(gecerli ? kod : '');
   const notIslemi = useNotIslemi('kisi', kod);
   const kisi = sorgu.data?.kisi ?? null;
+  const guncelle = useKisiGuncelle(kod);
   return {
+    /** Düzenleme formunun ilk değerleri. Sunucu hazırlar. Özel alanların ham değerleri de içindedir. */
+    duzenlemeDegerleri: (kisi?.form_degerleri ?? {}) as FormVerisi,
+    /** Şirketin kişi için tanımladığı alanlar. Etiketi ve değeri sunucu verir. */
+    ozelAlanlar: (kisi?.ozel_alanlar ?? []).map((alan) => ({
+      etiket: alan.etiket,
+      deger: alan.deger,
+    })),
+    /** Kişinin bilgilerini değiştirir. Çekmecedeki form çağırır. Hata fırlarsa çekmece açık kalır. */
+    duzenle: async (alanlar: FormVerisi) => {
+      if (!kisi) return;
+      await guncelle.mutateAsync({ alanlar, surum: kisi.surum });
+    },
     durum: sayfaDurumu(gecerli, sorgu),
     hataMesaji: hataMesaji(sorgu.error),
     tekrarDene: () => void sorgu.refetch(),

@@ -27,7 +27,13 @@ export interface EpostaGirdisi {
   kartlar: readonly string[];
   urunler: readonly string[];
   /** Fiyatlı teklifin özeti. Tanıtım e-postasında yoktur. */
-  teklif?: { satirlar: readonly string[]; toplam: string; gecerlilik: string | null };
+  teklif?: {
+    satirlar: readonly string[];
+    toplam: string;
+    gecerlilik: string | null;
+    /** Teklifin web bağlantısı. Bağlantı yoksa satır yazılmaz. */
+    baglanti?: string | null;
+  };
   gonderen: { ad: string; unvan: string; telefon: string };
 }
 
@@ -105,7 +111,15 @@ const teklifHtml = (g: EpostaGirdisi) => {
     ],
   ];
   if (g.teklif.gecerlilik)
-    satirlar.push([kacis(g.teklif.gecerlilik), `${govde};padding:0 20px 16px`]);
+    satirlar.push([
+      kacis(g.teklif.gecerlilik),
+      `${govde};padding:0 20px ${g.teklif.baglanti ? '4px' : '16px'}`,
+    ]);
+  if (g.teklif.baglanti)
+    satirlar.push([
+      bag(g.teklif.baglanti, 'Teklifi tarayıcınızda açın'),
+      `${govde};padding:4px 20px 16px`,
+    ]);
   return kutu(satirlar, RENK.nane, 'teklif', 16);
 };
 
@@ -220,7 +234,13 @@ export function epostaMetni(g: EpostaGirdisi): string {
     g.talep ? TALEP_TESEKKURU : '',
     ...paragraflar(g.giris),
     g.teklif
-      ? ['Teklifin özeti', ...g.teklif.satirlar, g.teklif.toplam, g.teklif.gecerlilik ?? '']
+      ? [
+          'Teklifin özeti',
+          ...g.teklif.satirlar,
+          g.teklif.toplam,
+          g.teklif.gecerlilik ?? '',
+          g.teklif.baglanti ? `Teklifi tarayıcınızda açın: ${g.teklif.baglanti}` : '',
+        ]
           .filter(Boolean)
           .join('\n')
       : firmaCumlesi(g.alici.firma),

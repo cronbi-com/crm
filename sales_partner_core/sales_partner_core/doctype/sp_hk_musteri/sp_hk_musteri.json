@@ -15,6 +15,7 @@
   "satis_tarihi",
   "durum",
   "firsat",
+  "kaynak_turu",
   "sira",
   "veri"
  ],
@@ -78,6 +79,12 @@
    "search_index": 1
   },
   {
+   "fieldname": "kaynak_turu",
+   "fieldtype": "Data",
+   "label": "Kaynak kayıt türü",
+   "description": "Müşteriyi eski hakediş aktarımı açtıysa Field Commission yazar. Fırsat kancası açtıysa boştur."
+  },
+  {
    "fieldname": "sira",
    "fieldtype": "Int",
    "label": "Sıra",
@@ -94,7 +101,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 19:00:00.000000",
+ "modified": "2026-12-23 00:30:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP HK Musteri",

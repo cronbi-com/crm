@@ -59,7 +59,11 @@ function Icerik({ model }: { model: KullanicilarModeli }) {
               <p className={stiller.ikincilCumle}>{kullanici.eposta}</p>
               {kullanici.siz ? <p className={stiller.cumle}>{t('crm:kullanici.siz')}</p> : null}
               {kullanici.davetBekliyor ? (
-                <p className={stiller.cumle}>{t('crm:kullanici.davetBekliyor')}</p>
+                <>
+                  <p className={stiller.cumle}>{t('crm:kullanici.davetBekliyor')}</p>
+                  {/* Daveti ve şifre adımını sunucu yürütür. Ön yüz şifre istemez ve saklamaz. */}
+                  <p className={stiller.ikincilCumle}>{t('crm:kullanici.davetEpostasi')}</p>
+                </>
               ) : null}
               {/* Seçim kutusu istek sürerken kapatılmaz. Açık liste kapalı kutuda takılı kalır.
                   İkinci isteği görünüm modeli zaten göndermez. */}

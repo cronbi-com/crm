@@ -76,6 +76,12 @@ export function GorevListesi({
               // Yazamayan kullanıcı görevi yalnız okur. Onay kutusu çizilmez.
               metin
             )}
+            {/* Görev sorumlusunun takvimindeyse sunucu bunu cümleyle söyler. */}
+            {gorev.takvim_cumlesi ? (
+              <p className={stiller.ikincilCumle} data-takvimde="evet">
+                {gorev.takvim_cumlesi}
+              </p>
+            ) : null}
             <div className={stiller.gorevAlti}>
               {tamam ? null : (
                 <DurumEtiketi durum={ZAMAN_ETIKETI[gorev.zaman]} metin={zamanAdi(t, gorev.zaman)} />

@@ -1,4 +1,4 @@
-"""CRM teklif uçları: ürün kataloğu, teklif hesabı, teklif kaydı ve durumu.
+"""CRM teklif uçları: teklif hesabı, teklif kaydı ve durumu. Ürün kataloğu `urun.py` dosyasındadır.
 
 İskontoyu, KDV'yi, kur çevrimini ve toplamları sunucu hesaplar. Ön yüz yalnız gösterir.
 Hesap kuruş cinsinden tam sayıyla yapılır. Yarım kuruş her zaman yukarı yuvarlanır.
@@ -6,6 +6,7 @@ Yetki kuralı fırsatla aynıdır: ortak yalnız kendi fırsatının teklifini g
 
 Ürünler Frappe CRM'in `CRM Product` tablosundadır. Fiyatlar Türk lirasıdır ve KDV hariçtir.
 Teklif `SP CRM Teklif` tablosundadır. Teklif, hazırlandığı andaki fiyatı, KDV'yi ve kuru saklar.
+Kalem ürünün o günkü adını ve özelliklerini de saklar. Ürün sonradan değişirse kayıtlı teklif değişmez.
 Kurlar `SP CRM Kur` tablosundan okunur. Bu tabloyu yönetici doldurur.
 """
 
@@ -19,6 +20,8 @@ from sales_partner_core.crm import bildirim, denetim
 from sales_partner_core.crm.depo import Depo, gun
 from sales_partner_core.crm.kayitlar import acik_mi, gorunen_ad, hareket_yaz, nesne, surum_eski
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI, PARA_BIRIMLERI, TEKLIF_DURUM_ADLARI, TEKLIF_GECISLERI
+from sales_partner_core.crm.teklif_baglantisi import _disari, gecerli_baglantilar
+from sales_partner_core.crm.urun import acik_urunler, ozellik_listesi
 from sales_partner_core.crm.yetki import yazma_izni
 
 TARIH = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -36,33 +39,6 @@ def yuvarla(deger: float) -> int:
 def on_binde(oran: float) -> int:
     """Oranı on binde bire çevirir. Böylece hesap tam sayıyla yapılır."""
     return yuvarla(oran * 10_000)
-
-
-def urunler() -> list[dict]:
-    satirlar = frappe.get_list(
-        "CRM Product",
-        filters={"disabled": 0},
-        fields=["name", "product_name", "standard_rate", "sp_kdv_yuzdesi"],
-        order_by="name asc",
-        limit=OKUMA_SINIRI,
-    )
-    return [
-        {
-            "kod": s.name,
-            "ad": s.product_name or s.name,
-            "birim_fiyat": float(s.standard_rate or 0),
-            "kdv_orani": float(s.sp_kdv_yuzdesi or 0) / 100,
-        }
-        for s in satirlar
-    ]
-
-
-def urun_secenekleri() -> list[dict]:
-    return [{"kod": u["kod"], "ad": u["ad"]} for u in urunler()]
-
-
-def urun_listesi(b: Baglam) -> dict:
-    return {"urunler": urunler()}
 
 
 def kur_bul(para_birimi: str) -> float:
@@ -95,6 +71,7 @@ def hesapla(kalemler: list[dict], para_birimi: str, kur: float) -> dict:
             {
                 "urun_kodu": s["k"]["urun_kodu"],
                 "urun_adi": s["k"]["urun_adi"],
+                "ozellikler": list(s["k"].get("ozellikler") or []),
                 "miktar": s["k"]["miktar"],
                 "birim_fiyat": s["birim"] / 100,
                 "iskonto_orani": s["k"]["iskonto_orani"],
@@ -129,7 +106,8 @@ def dogrula(alanlar) -> dict:
         raise hata("Geçerlilik gününü düzeltin.")
     if not isinstance(a.get("kalemler"), list) or not a["kalemler"]:
         raise hata("En az bir kalem ekleyin.")
-    katalog = {u["kod"]: u for u in urunler()}
+    # Kapalı ürün yeni teklifte seçilemez.
+    katalog = {u["kod"]: u for u in acik_urunler()}
     kalemler = []
     for ham in a["kalemler"]:
         k = nesne(ham)
@@ -158,6 +136,7 @@ def dogrula(alanlar) -> dict:
                 "iskonto_yuzdesi": iskonto,
                 "iskonto_orani": iskonto / 100,
                 "kdv_orani": urun["kdv_orani"],
+                "ozellikler": list(urun["ozellikler"]),
             }
         )
     return {"para_birimi": para_birimi, "gecerlilik": gecerlilik if gecerlilik_var else None, "kalemler": kalemler}
@@ -183,7 +162,7 @@ def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
     for k in frappe.get_all(
         "SP CRM Teklif Kalemi",
         filters={"parenttype": "SP CRM Teklif", "parent": ("in", [s.name for s in satirlar])},
-        fields=["parent", "urun", "urun_adi", "miktar", "birim_fiyat", "iskonto_yuzdesi", "kdv_yuzdesi"],
+        fields=["parent", "urun", "urun_adi", "miktar", "birim_fiyat", "iskonto_yuzdesi", "kdv_yuzdesi", "ozellikler"],
         order_by="parent asc, idx asc",
         limit=OKUMA_SINIRI * 5,
     ):
@@ -195,11 +174,14 @@ def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
                 "birim_fiyat": float(k.birim_fiyat or 0),
                 "iskonto_orani": float(k.iskonto_yuzdesi or 0) / 100,
                 "kdv_orani": float(k.kdv_yuzdesi or 0) / 100,
+                "ozellikler": ozellik_listesi(k.ozellikler),
             }
         )
+    baglantilar = gecerli_baglantilar([s.name for s in satirlar])
     sonuc = []
     for s in satirlar:
         firsat = firsatlar[s.firsat]
+        baglanti = baglantilar.get(s.name)
         sonuc.append(
             {
                 "kod": s.name,
@@ -212,6 +194,8 @@ def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
                 "olusturma_tarihi": gun(s.olusturma_tarihi),
                 "gecerlilik_tarihi": gun(s.gecerlilik_tarihi),
                 **hesapla(kalemler.get(s.name, []), s.para_birimi, float(s.kur or 1)),
+                # Teklifin geçerli web bağlantısı. İptal edilen ve süresi dolan bağlantıda boştur.
+                "baglanti": _disari(baglanti) if baglanti else None,
                 "surum": str(s.modified),
             }
         )
@@ -299,6 +283,7 @@ def teklif_ekle(b: Baglam, govde) -> dict:
                     "birim_fiyat": k["birim_fiyat"],
                     "iskonto_yuzdesi": k["iskonto_yuzdesi"],
                     "kdv_yuzdesi": k["kdv_orani"] * 100,
+                    "ozellikler": "\n".join(k["ozellikler"]) or None,
                 }
                 for k in sonuc["kalemler"]
             ],

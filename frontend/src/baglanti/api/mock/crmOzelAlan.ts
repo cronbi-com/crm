@@ -1,27 +1,49 @@
 /**
- * Özel alan tanımları: işletme sahibi aday formuna alan ekler, alanı düzenler, kapatır ve açar.
+ * Özel alan tanımları: işletme sahibi bir kayıt formuna alan ekler, alanı düzenler, kapatır ve açar.
+ * Alan aday, fırsat, kurum ya da kişi formuna eklenir. Alanın formu ve türü sonradan değişmez.
  *
  * Örnek API sunucu gibi davranır:
  * - Tanımları yalnız işletme sahibi görür ve değiştirir.
- * - Alanın sabit adını sunucu üretir. Aynı adla ikinci alan açılmaz.
+ * - Alanın sabit adını sunucu üretir. Aynı formda aynı adla ikinci alan açılmaz.
+ * - Sabit ad bütün formlarda tektir. Ad başka formda kullanılıyorsa sabit ada formun adı eklenir.
  * - Seçim alanı en az 2 seçenek ister. Eski seçeneğin kodu değişmez. Böylece kayıtlı değer bozulmaz.
  * - Alan silinmez, kapatılır. Kapalı alanın değerleri kayıtta kalır.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { crmDeposu, denetimYaz, sahipBaglami, sonrakiSurum, SURUM_ESKI } from './crm';
 import { formSemasi, semaylaDogrula } from './crmSema';
-import { OZEL_ALAN_TUR_ADLARI, type OzelAlanKaydi, type OzelAlanTuru } from './crmYonetimVeri';
+import {
+  OZEL_ALAN_HEDEF_ADLARI,
+  OZEL_ALAN_TUR_ADLARI,
+  type OzelAlanHedefi,
+  type OzelAlanKaydi,
+  type OzelAlanTuru,
+} from './crmYonetimVeri';
 import type { Sema } from './tipler';
 import { API, hata, HATALAR, yanit, type OrnekYanit } from './yardimci';
 
 const BOS_SECENEK = { kurumlar: [], kisiler: [] };
 const EN_COK_SECENEK = 20;
 const SECENEK_EN_UZUN = 60;
-/** Aday formunun temel alanları. Özel alan bu adları alamaz. */
-const TEMEL_ALANLAR = new Set(['ad', 'kurum_adi', 'telefon', 'eposta', 'kaynak', 'ihtiyac']);
+/** Formların temel alanları. Özel alan kendi formunda bu adları alamaz. */
+const TEMEL_ALANLAR: Readonly<Record<OzelAlanHedefi, ReadonlySet<string>>> = {
+  aday: new Set(['ad', 'kurum_adi', 'telefon', 'eposta', 'kaynak', 'ihtiyac', 'sahip_kodu']),
+  firsat: new Set([
+    'ad',
+    'kurum_kodu',
+    'kisi_kodu',
+    'tutar',
+    'beklenen_kapanis',
+    'ihtiyac',
+    'sahip_kodu',
+  ]),
+  kurum: new Set(['ad', 'sektor', 'sehir', 'ust_kurum_kodu']),
+  kisi: new Set(['ad', 'unvan', 'telefon', 'eposta', 'kurum_kodu']),
+};
+const HEDEFLER = Object.keys(OZEL_ALAN_HEDEF_ADLARI) as OzelAlanHedefi[];
 const TURKCE_HARFLER: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' };
 
-const AD_VAR = () => hata(409, 'ad-var', 'Bu adla bir alan zaten var.');
+const AD_VAR = () => hata(409, 'ad-var', 'Bu formda bu adla bir alan zaten var.');
 
 /** Addan sabit ad üretir: küçük harf, Türkçe harfsiz, kelimeler alt çizgiyle ayrılır. */
 function sabitAd(ad: string): string {
@@ -74,6 +96,8 @@ function secenekleriOku(
 
 function tanimSatiri(a: OzelAlanKaydi): Sema<'CrmOzelAlanTanimi'> {
   return {
+    hedef: a.hedef,
+    hedef_adi: OZEL_ALAN_HEDEF_ADLARI[a.hedef],
     anahtar: a.anahtar,
     etiket: a.etiket,
     tur: a.tur,
@@ -88,11 +112,27 @@ function tanimSatiri(a: OzelAlanKaydi): Sema<'CrmOzelAlanTanimi'> {
 
 function listeYaniti(): Sema<'CrmOzelAlanListesi'> {
   const alanlar = crmDeposu().ozelAlanlar;
+  // Alanlar kayıt türüne göre gruplanır. Alanı olmayan grup da listededir.
+  const gruplar = HEDEFLER.map((hedef) => {
+    const grup = alanlar.filter((a) => a.hedef === hedef);
+    const acik = grup.filter((a) => a.etkin).length;
+    const ad = OZEL_ALAN_HEDEF_ADLARI[hedef];
+    return {
+      hedef,
+      hedef_adi: ad,
+      cumle:
+        acik === 0
+          ? `${ad} formunda açık özel alan yok.`
+          : `${ad} formunda ${acik} özel alan açık.`,
+      alanlar: grup.map(tanimSatiri),
+    };
+  });
   const acik = alanlar.filter((a) => a.etkin).length;
   return {
-    alanlar: alanlar.map(tanimSatiri),
+    gruplar,
+    alanlar: gruplar.flatMap((g) => g.alanlar),
     cumle:
-      acik === 0 ? 'Aday formunda açık özel alan yok.' : `Aday formunda ${acik} özel alan açık.`,
+      acik === 0 ? 'Hiçbir formda açık özel alan yok.' : `Bütün formlarda ${acik} özel alan açık.`,
   };
 }
 
@@ -121,17 +161,24 @@ export const crmOzelAlanIsleyicileri: HttpHandler[] = [
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
     const etiket = String(sonuc.alanlar.etiket);
     const tur = sonuc.alanlar.tur as OzelAlanTuru;
-    const anahtar = sabitAd(etiket);
+    // Hedef verilmezse alan aday formuna eklenir. Eski istemciler böyle çalışmaya devam eder.
+    const hedef = (sonuc.alanlar.hedef ?? 'aday') as OzelAlanHedefi;
+    const temelAd = sabitAd(etiket);
     const depo = crmDeposu();
     if (
-      TEMEL_ALANLAR.has(anahtar) ||
-      depo.ozelAlanlar.some((a) => a.anahtar === anahtar || kucuk(a.etiket) === kucuk(etiket))
+      TEMEL_ALANLAR[hedef].has(temelAd) ||
+      depo.ozelAlanlar.some((a) => a.hedef === hedef && kucuk(a.etiket) === kucuk(etiket))
     ) {
       return AD_VAR();
     }
+    // Sabit ad bütün formlarda tektir. Ad başka formda varsa sabit ada formun adı eklenir.
+    const dolu = (ad: string) => depo.ozelAlanlar.some((a) => a.anahtar === ad);
+    let anahtar = dolu(temelAd) ? `${temelAd}_${hedef}` : temelAd;
+    for (let ek = 2; dolu(anahtar); ek += 1) anahtar = `${temelAd}_${hedef}_${ek}`;
     const secenekler = tur === 'secim' ? secenekleriOku(sonuc.alanlar.secenekler, []) : [];
     if (secenekler instanceof HttpResponse) return secenekler;
     const yeni: OzelAlanKaydi = {
+      hedef,
       anahtar,
       etiket,
       tur,
@@ -167,9 +214,10 @@ export const crmOzelAlanIsleyicileri: HttpHandler[] = [
       if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
       yeniEtiket = String(sonuc.alanlar.etiket);
       const etiket = yeniEtiket;
-      if (depo.ozelAlanlar.some((a) => a !== alan && kucuk(a.etiket) === kucuk(etiket))) {
-        return AD_VAR();
-      }
+      const ayniAd = depo.ozelAlanlar.some(
+        (a) => a !== alan && a.hedef === alan.hedef && kucuk(a.etiket) === kucuk(etiket),
+      );
+      if (ayniAd) return AD_VAR();
       if (alan.tur === 'secim') {
         const okunan = secenekleriOku(sonuc.alanlar.secenekler, alan.secenekler);
         if (okunan instanceof HttpResponse) return okunan;

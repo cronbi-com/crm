@@ -360,7 +360,8 @@ class TestOzelAlanlar(YonetimTesti):
 
     def test_isletme_sahibine_alanlari_turuyle_ve_cumlesiyle_verir_baskasina_vermez(self):
         veri = ozel_alan.ozel_alan_listesi(self.b)
-        self.assertEqual(veri["cumle"], "Aday formunda 2 özel alan açık.")
+        self.assertEqual(veri["cumle"], "Bütün formlarda 2 özel alan açık.")
+        self.assertEqual(veri["gruplar"][0]["cumle"], "Aday formunda 2 özel alan açık.")
         self.assertEqual(
             [[a["anahtar"], a["tur_adi"], a["etkin"]] for a in veri["alanlar"]],
             [["calisan_sayisi", "Sayı", True], ["ilgilendigi_paket", "Seçim", True]],
@@ -439,7 +440,7 @@ class TestOzelAlanlar(YonetimTesti):
             ["secenek-eksik", "Seçim alanı için en az 2 seçenek yazın. Her seçeneği ayrı satıra yazın."],
         )
         ayni = self.red(409, etiket="çalışan sayısı", tur="sayi")
-        self.assertEqual([ayni.kod, ayni.mesaj], ["ad-var", "Bu adla bir alan zaten var."])
+        self.assertEqual([ayni.kod, ayni.mesaj], ["ad-var", "Bu formda bu adla bir alan zaten var."])
         for temel in ("Telefon", "Kaynak", "Sahip kodu"):
             self.assertEqual(self.red(409, etiket=temel, tur="metin").kod, "ad-var")
         fazla = self.red(400, etiket="Çok", tur="secim", secenekler="\n".join(f"Seçenek {i}" for i in range(21)))
@@ -481,7 +482,7 @@ class TestOzelAlanlar(YonetimTesti):
         self.assertEqual(self.hata(409, guncelle, "ilgilendigi_paket", ayni).kod, "ad-var")
         kapatma = guncelle(self.b, "ilgilendigi_paket", {"etkin": False, "surum": duzenleme["surum"]})
         self.assertFalse(kapatma["etkin"])
-        self.assertEqual(ozel_alan.ozel_alan_listesi(self.b)["cumle"], "Aday formunda 1 özel alan açık.")
+        self.assertEqual(ozel_alan.ozel_alan_listesi(self.b)["gruplar"][0]["cumle"], "Aday formunda 1 özel alan açık.")
         self.assertNotIn("ilgilendigi_paket", self.aday_semasi()["properties"])
         aday = kayitlar.aday_getir(self.b, "ADY-0002")["aday"]
         self.assertEqual([a["anahtar"] for a in aday["ozel_alanlar"]], ["calisan_sayisi"])
@@ -545,6 +546,21 @@ class TestKullanicilar(YonetimTesti):
             self.assertEqual(self.hata(403, yonetim.kullanici_listesi).kod, "yetki-yok")
             self.hata(403, yonetim.kullanici_guncelle, "KLN-0002", {"rol": "sahip", "surum": "1"})
             self.davet_reddi(403, ad="A B", eposta="ab@ornek.test", rol="operasyon")
+
+    def test_davet_edilen_kisiye_sifre_belirleme_epostasi_kuyruga_girer(self):
+        # Ekran şunu yazar: "Sunucu bu kişiye davet e-postası gönderir. Kişi şifresini o e-postadan belirler."
+        # Kaynak: ön yüzün sözleşme notu, 7. paket. Daveti Frappe'nin karşılama e-postası gönderir.
+        adres = "davetli.kisi@ornek.test"
+        once = frappe.db.count("Email Queue Recipient", {"recipient": adres})
+        veri = self.davet(ad="Davetli Kişi", eposta=adres, rol="operasyon")
+        self.assertEqual(veri["durum"], "bekliyor")
+        frappe.set_user("Administrator")
+        self.assertEqual(frappe.db.count("Email Queue Recipient", {"recipient": adres}), once + 1)
+        kuyruk = frappe.db.get_value("Email Queue Recipient", {"recipient": adres}, "parent")
+        ileti = frappe.db.get_value("Email Queue", kuyruk, "message")
+        # E-posta Frappe'nin kendi şifre belirleme sayfasına götürür. Şifreyi bu uygulama istemez ve saklamaz.
+        self.assertIn("update-password?key=", ileti.replace("=\n", ""))
+        self.assertTrue(frappe.db.get_value("User", adres, "reset_password_key"))
 
     def test_rolu_degistirir_hesabi_kapatir_ve_acar_eski_surumu_ve_uygunsuz_rolu_reddeder(self):
         guncelle = yonetim.kullanici_guncelle
@@ -1000,6 +1016,7 @@ class TestIzinler(YonetimTesti):
         "ayar_yonetebilir": True,
         "hazir_yanit_yonetebilir": True,
         "sorumlu_atayabilir": True,
+        "urun_yonetebilir": True,
     }
     ORTAK_IZINLERI = {
         **HEPSI,
@@ -1007,6 +1024,7 @@ class TestIzinler(YonetimTesti):
         "ayar_yonetebilir": False,
         "hazir_yanit_yonetebilir": False,
         "sorumlu_atayabilir": False,
+        "urun_yonetebilir": False,
     }
     TABLO = {
         SAHIP: HEPSI,
@@ -1019,6 +1037,7 @@ class TestIzinler(YonetimTesti):
             "ayar_yonetebilir": False,
             "hazir_yanit_yonetebilir": False,
             "sorumlu_atayabilir": False,
+            "urun_yonetebilir": False,
         },
         OPERASYON: {
             **HEPSI,

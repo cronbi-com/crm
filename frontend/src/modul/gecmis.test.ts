@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
+import { kapaliDisYol } from './adresDonusumu';
 import { kopruGecmisiOlustur } from './gecmis';
 import { sahteKopru } from './test/sahteKopru';
 
@@ -119,5 +120,39 @@ describe('kopruGecmisiOlustur', () => {
     expect(s.dinleyiciSayisi()).toBe(1);
     gecmis.destroy();
     expect(s.dinleyiciSayisi()).toBe(0);
+  });
+
+  it('kökün dışındaki isteği köprüye vermeden önce kökün altına alır', () => {
+    const kokler = { crm: '/panel/crm', ortaklik: '/panel/ortaklik' };
+    const s = sahteKopru('/panel/ortaklik/hakedis');
+    const gecmis = kopruGecmisiOlustur(s.kopru, {
+      yoluKapat: (yol) => kapaliDisYol(yol, kokler),
+    });
+
+    // Bir ekran sunucunun verdiği iç adresi doğrudan geçmişe yazar.
+    gecmis.push('/hakedis/2026-11?satir=3#ust');
+    gecmis.push('/crm/adaylar/ADY-0001');
+    gecmis.replace('/panel/dashboard');
+
+    expect(s.istekler).toEqual([
+      { adres: '/panel/ortaklik/hakedis/2026-11?satir=3#ust', degistir: false },
+      { adres: '/panel/crm/adaylar/ADY-0001', degistir: false },
+      { adres: '/panel/ortaklik/panel/dashboard', degistir: true },
+    ]);
+  });
+
+  it('kökün altına alınan istek yazılınca yönlendirici yeniden yüklenmez', () => {
+    const kokler = { crm: '/panel/crm', ortaklik: '/panel/ortaklik' };
+    const s = sahteKopru('/panel/ortaklik/hakedis');
+    const gecmis = kopruGecmisiOlustur(s.kopru, {
+      yoluKapat: (yol) => kapaliDisYol(yol, kokler),
+    });
+    const bildirim = vi.fn();
+    gecmis.subscribe(bildirim);
+
+    gecmis.push('/hakedis/2026-11');
+    expect(gecmis.location.pathname).toBe('/panel/ortaklik/hakedis/2026-11');
+    s.yaz('/panel/ortaklik/hakedis/2026-11');
+    expect(bildirim).toHaveBeenCalledTimes(1);
   });
 });

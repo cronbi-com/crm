@@ -8,7 +8,13 @@ import { DurumEtiketi, type EtiketDurumu } from '@/katalog/DurumEtiketi';
 import { ay as ayAdi, gecerliAyMi, sayi, tarih } from '@/uygulama/bicim';
 import stiller from '../../ortak/crm.module.css';
 import { kayitAdresi } from '../../ortak/GorevListesi';
-import { useTakvimSorgusu, type KayitTuru, type Takvim, type TakvimGunu } from '../../sorgular';
+import {
+  useTakvimSorgusu,
+  type KayitTuru,
+  type Takvim,
+  type TakvimGunu,
+  type TakvimKapsami,
+} from '../../sorgular';
 import { haftaGunuAdi, haftalaraBol } from './model';
 import { SorguDurumu } from './SorguDurumu';
 
@@ -153,6 +159,10 @@ function Icerik({ takvim, adres }: { takvim: Takvim; adres: string }) {
                 {gun.olaylar.map((olay) => (
                   <li key={olay.kimlik} className={stiller.gorev}>
                     <span className={stiller.gorevBasligi}>{olay.baslik}</span>
+                    {/* Kurum ve kişi takviminde olayın kime ait olduğu yazar. Adı sunucu verir. */}
+                    {olay.ilgili_adi ? (
+                      <span className={stiller.ikincilCumle}>{olay.ilgili_adi}</span>
+                    ) : null}
                     <div className={stiller.etiketler}>
                       <DurumEtiketi durum={OLAY_ETIKETI[olay.tur]} metin={olayAdi(t, olay.tur)} />
                       <Link
@@ -178,12 +188,14 @@ function Icerik({ takvim, adres }: { takvim: Takvim; adres: string }) {
 /**
  * Takvim görünümü. Ay adreste durur. Haftanın gününü ve bugünü sunucu verir.
  * Geniş alanda ay ızgarası, her genişlikte günlere göre liste vardır.
- * Fırsat, aday ve destek talebi listesi aynı parçayı kullanır.
+ * Fırsat, aday, görev, kurum, kişi ve destek talebi listesi aynı parçayı kullanır.
  */
 export default function TakvimGorunumu({
   adres = '/crm/firsatlar',
   kayitTuru,
-}: {
+  kapsam,
+  olay,
+}: TakvimKapsami & {
   /** Takvimi gösteren listenin adresi. Ay bu adresin sorgusuna yazılır. */
   adres?: string;
   /** Verilirse yalnız bu türdeki kayıtların işleri gösterilir. Süzmeyi sunucu yapar. */
@@ -191,7 +203,7 @@ export default function TakvimGorunumu({
 }) {
   const arama: Record<string, unknown> = useSearch({ strict: false });
   const ay = typeof arama.ay === 'string' && gecerliAyMi(arama.ay) ? arama.ay : undefined;
-  const sorgu = useTakvimSorgusu(ay, kayitTuru);
+  const sorgu = useTakvimSorgusu(ay, kayitTuru, { kapsam, olay });
   return (
     <SorguDurumu sorgu={sorgu}>{(takvim) => <Icerik takvim={takvim} adres={adres} />}</SorguDurumu>
   );

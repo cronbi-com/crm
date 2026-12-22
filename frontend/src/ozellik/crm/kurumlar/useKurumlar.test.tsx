@@ -3,13 +3,14 @@
  */
 import { act } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { api } from '@/baglanti/api';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { bekle, hookCiz } from '../test/hookCiz';
 
-import { useKisiListesi } from '../kisiler/useKisiler';
+import { useKisi, useKisiListesi } from '../kisiler/useKisiler';
 import { useKurum, useKurumListesi } from './useKurumlar';
 
 const kisiler = (yol = '/crm/kisiler') => hookCiz(useKisiListesi, 'ortak', '/crm/kisiler', yol);
@@ -84,5 +85,86 @@ describe('useKurum: ana ve alt kurum', () => {
     expect(sonra.ustKurumCumlesi).toBe('Bu kurum Akın Mobilya adlı kuruma bağlıdır.');
     const ust = await bekle(kurum('KRM-0001'), (m) => m.altKurumlar.length > 0);
     expect(ust.altKurumlar.map((k) => k.kod)).toEqual(['KRM-0002']);
+  });
+});
+
+/**
+ * Kabul cümlesi: Kullanıcı kurumun ve kişinin bilgilerini düzenler. Form sunucunun şemasından çizilir
+ * ve şirketin o kayıt türü için tanımladığı özel alanları da taşır.
+ */
+describe('kurumun ve kişinin düzenlenmesi', () => {
+  const ozelAlanEkle = async (etiket: string, hedef: 'kurum' | 'kisi') => {
+    ornekRolSec('sahip');
+    await api.POST('/crm/ozel-alanlar', {
+      body: { alanlar: { etiket, tur: 'metin', hedef } },
+    });
+  };
+
+  it('kurumun ilk değerleri sunucudan gelir, düzenleme özel alanı da kaydeder', async () => {
+    await ozelAlanEkle('Vergi dairesi', 'kurum');
+    const kayit = hookCiz(
+      () => useKurum('KRM-0001'),
+      'ortak',
+      '/crm/kurumlar/$kurumKodu',
+      '/crm/kurumlar/KRM-0001',
+    );
+    const ilk = await bekle(kayit, (x) => x.durum === 'hazir' && x.kurum !== null);
+    expect(ilk.duzenlemeDegerleri).toEqual({
+      ad: 'Akın Mobilya',
+      sektor: 'Mobilya',
+      sehir: 'Bursa',
+    });
+    expect(ilk.ozelAlanlar).toEqual([]);
+    await act(() =>
+      ilk.duzenle({
+        ad: 'Akın Mobilya',
+        sektor: 'Mobilya',
+        sehir: 'İzmir',
+        vergi_dairesi: 'Konak',
+      }),
+    );
+    const sonra = await bekle(kayit, (x) => x.kurum?.sehir === 'İzmir');
+    expect(sonra.ozelAlanlar).toEqual([{ etiket: 'Vergi dairesi', deger: 'Konak' }]);
+    expect(sonra.duzenlemeDegerleri).toMatchObject({ vergi_dairesi: 'Konak' });
+  });
+
+  it('kişinin ilk değerleri sunucudan gelir, düzenleme özel alanı da kaydeder', async () => {
+    await ozelAlanEkle('Takma ad', 'kisi');
+    const kayit = hookCiz(
+      () => useKisi('KSI-0001'),
+      'ortak',
+      '/crm/kisiler/$kisiKodu',
+      '/crm/kisiler/KSI-0001',
+    );
+    const ilk = await bekle(kayit, (x) => x.durum === 'hazir' && x.kisi !== null);
+    expect(ilk.duzenlemeDegerleri).toEqual({
+      ad: 'Selin Akın',
+      unvan: 'Satın alma müdürü',
+      telefon: '+90 555 000 02 01',
+      eposta: 'kisi01@ornek.test',
+    });
+    await act(() => ilk.duzenle({ ad: 'Selin Akın', unvan: 'Genel müdür', takma_ad: 'Selo' }));
+    const sonra = await bekle(kayit, (x) => x.kisi?.unvan === 'Genel müdür');
+    expect(sonra.ozelAlanlar).toEqual([{ etiket: 'Takma ad', deger: 'Selo' }]);
+    expect(sonra.kisi?.telefon).toBeNull();
+  });
+
+  it('sunucunun ret cümlesi fırlar, çekmece açık kalsın diye', async () => {
+    const kayit = hookCiz(
+      () => useKisi('KSI-0001'),
+      'ortak',
+      '/crm/kisiler/$kisiKodu',
+      '/crm/kisiler/KSI-0001',
+    );
+    const ilk = await bekle(kayit, (x) => x.kisi !== null);
+    let mesaj = '';
+    await act(async () => {
+      try {
+        await ilk.duzenle({ ad: 'Selin Akın', eposta: 'yanlis' });
+      } catch (h) {
+        mesaj = h instanceof Error ? h.message : '';
+      }
+    });
+    expect(mesaj).toBe('E-posta alanını düzeltin.');
   });
 });

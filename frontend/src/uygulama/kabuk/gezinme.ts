@@ -49,9 +49,11 @@ const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor', 'crm-destek
 const SATIS_AYAR_KIMLIKLERI = new Set([
   'crm-eposta-ayarlari',
   'crm-ozel-alanlar',
+  'crm-urunler',
   'crm-kullanicilar',
   'crm-denetim-kaydi',
   'crm-abonelik',
+  'crm-baglantilar',
 ]);
 
 export interface GezinmeModeli {
@@ -143,9 +145,11 @@ export function gezinmeModeli(rol: Rol, t: Cevirmen, ay: string): GezinmeModeli 
     oge('crm-ara', t('ortak:gezinme.crmAra'), ay),
     oge('crm-eposta-ayarlari', t('ortak:gezinme.crmEpostaAyarlari'), ay),
     oge('crm-ozel-alanlar', t('ortak:gezinme.crmOzelAlanlar'), ay),
+    oge('crm-urunler', t('ortak:gezinme.crmUrunler'), ay),
     oge('crm-kullanicilar', t('ortak:gezinme.crmKullanicilar'), ay),
     oge('crm-denetim-kaydi', t('ortak:gezinme.crmDenetimKaydi'), ay),
     oge('crm-abonelik', t('ortak:gezinme.crmAbonelik'), ay),
+    oge('crm-baglantilar', t('ortak:gezinme.crmBaglantilar'), ay),
   ]);
 
   const destekOgeleri = satis.filter((o) => DESTEK_KIMLIKLERI.has(o.kimlik));

@@ -222,7 +222,17 @@ class TestTalepGorunurlugu(DestekTesti):
         ).insert()
         self.assertRegex(belge.sp_kod, r"^TLP-\d{4}$")
         self.ol(SAHIP)
-        talep = self.talep(belge.sp_kod)
+        # Talep hiçbir kayda bağlı değildir. Projesi sitenin varsayılan projesidir.
+        # Sitede iki proje varsa ve varsayılan proje yazılmadıysa talebi hiçbir projenin ekibi görmez.
+        onceki = frappe.conf.get("sp_varsayilan_proje")
+        try:
+            frappe.conf.sp_varsayilan_proje = None
+            if frappe.db.count("SP Proje") > 1:
+                self.hata(404, destek.talep_getir, belge.sp_kod)
+            frappe.conf.sp_varsayilan_proje = self.b.proje
+            talep = self.talep(belge.sp_kod)
+        finally:
+            frappe.conf.sp_varsayilan_proje = onceki
         # Kategorisi yazılmamış talep teknik destek sayılır.
         self.assertEqual([talep["kategori"], talep["musteri_adi"], talep["durum"]], ["satis-sonrasi", "yabanci@ornek.test", "acik"])
         self.ol(ORTAK)

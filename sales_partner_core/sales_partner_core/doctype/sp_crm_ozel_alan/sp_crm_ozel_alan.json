@@ -8,6 +8,8 @@
  "engine": "InnoDB",
  "field_order": [
   "anahtar",
+  "proje",
+  "hedef",
   "etiket",
   "tur",
   "secenekler",
@@ -23,6 +25,21 @@
    "reqd": 1,
    "unique": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Proje",
+   "search_index": 1,
+   "description": "Alanın ait olduğu proje. Her proje yalnız kendi alanlarını görür."
+  },
+  {
+   "fieldname": "hedef",
+   "fieldtype": "Select",
+   "label": "Alanın eklendiği form",
+   "options": "aday\nfirsat\nkurum\nkisi",
+   "default": "aday",
+   "description": "Alanın eklendiği kayıt türü. Sonradan değişmez."
   },
   {
    "fieldname": "etiket",
@@ -67,7 +84,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 20:00:00.000000",
+ "modified": "2026-12-23 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Ozel Alan",

@@ -45,7 +45,8 @@
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-i18next": "17.1.12"
+    "react-i18next": "17.1.12",
+    "read-excel-file": "9.3.25"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

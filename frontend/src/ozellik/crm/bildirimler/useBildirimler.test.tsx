@@ -65,3 +65,20 @@ describe('useBildirimler', () => {
     expect(m.cumle).toBe('Okunmamış bildiriminiz yok.');
   });
 });
+
+describe('useBildirimler: müşteri yanıtı', () => {
+  it('müşterinin yanıtını kendi türüyle gösterir ve okunmamış sayısına ekler', async () => {
+    const { musteriMesajiEkle } = await import('@/baglanti/api/mock/crmDestek');
+    const kayit = ciz();
+    const ilk = await bekle(kayit, (m) => m.durum === 'hazir');
+    const once = ilk.okunmamis.length;
+    musteriMesajiEkle('TLP-0002', 'Bir sorum daha var.');
+    act(() => ilk.tekrarDene());
+    const sonra = await bekle(kayit, (m) => m.okunmamis.length === once + 1);
+    expect(sonra.okunmamis[0]).toMatchObject({
+      turAdi: 'Müşteri yanıtı',
+      cumle: 'Müşteri “Yıllık paket fiyatı” talebine yanıt yazdı.',
+      adres: '/crm/destek/TLP-0002',
+    });
+  });
+});

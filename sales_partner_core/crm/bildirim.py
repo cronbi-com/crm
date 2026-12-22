@@ -4,6 +4,7 @@ Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmBildirim.ts` ve `crm
 - Kullanıcı yalnız kendi bildirimlerini görür. Başkasının bildirimi 404 döner.
 - Günü gelen ve geçen açık görev, kaydın sorumlusuna hatırlatılır. Her görev bir kez hatırlatılır.
 - Öteki bildirimleri olayın ucu yazar: aday atama, teklif sonucu, dosya ekleme ve destek talebi.
+- Müşterinin e-posta yanıtını `gelen_eposta.py` bildirir. Bildirimin türü `musteri-yaniti` olur.
 - Olayı yapan kişi alıcının kendisiyse bildirim yazılmaz.
 - E-posta ve anlık bildirim gönderilmez. Bildirim yalnız bu uçlarda görünür.
 
@@ -128,15 +129,20 @@ def _ekle(
     belge.insert(ignore_permissions=True)
 
 
-def bildirim_yaz(alici: str | None, tur: str, cumle: str, kayit_turu: str, kayit_kodu: str) -> None:
+def bildirim_yaz(
+    alici: str | None, tur: str, cumle: str, kayit_turu: str, kayit_kodu: str, kaynak: str | None = None
+) -> None:
     """Bildirimi yazar. Olayı oturumdaki kişi yapmadıysa kullanılır. Örneğin müşteri e-posta yazdıysa.
 
     Önce alıcının bekleyen hatırlatmaları üretilir. Böylece yeni bildirim listede en üstte durur.
+    `kaynak` verilirse aynı kaynaktan ikinci bildirim yazılmaz. Örnek: `eposta:<kayıt adı>:<alıcı>`.
     """
     if not alici:
         return
+    if kaynak and frappe.db.exists(TABLO, {"kaynak": kaynak}):
+        return
     hatirlatmalari_uret(alici)
-    _ekle(alici, tur, cumle, kayit_turu, kayit_kodu)
+    _ekle(alici, tur, cumle, kayit_turu, kayit_kodu, kaynak=kaynak)
 
 
 def bildirim_ekle(b: Baglam, alici: str | None, tur: str, cumle: str, kayit_turu: str, kayit_kodu: str) -> None:

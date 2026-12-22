@@ -2,6 +2,7 @@ import { Timeline } from 'antd';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
+import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { NumaraliAdimlar } from '@/katalog/NumaraliAdimlar';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
@@ -102,6 +103,7 @@ export function Oneriler({ oneriler }: { oneriler: readonly Oneri[] }) {
 /**
  * Kaydın geçmişi. Yeni olay üsttedir. Cümleyi sunucu kurar.
  * Görüşmenin özeti ve notun metni cümlenin altında yazar.
+ * Bağlı posta kutusundan düşen e-posta etiketiyle, göndereniyle, konusuyla ve kısa alıntısıyla yazar.
  * `kayitGoster` doğruysa her olayın hangi kayda ait olduğu da yazar.
  * Kişi ve kurum sayfası müşterinin bütün geçmişini böyle tek akışta gösterir.
  */
@@ -123,9 +125,36 @@ export function Gecmis({
           items={hareketler.map((hareket) => ({
             key: hareket.kod,
             content: (
-              <div className={stiller.cumleler} data-tur={hareket.tur}>
+              <div
+                className={stiller.cumleler}
+                data-tur={hareket.tur}
+                data-posta={hareket.eposta?.yon}
+              >
+                {/* Bağlı posta kutusundan düşen ileti kendi etiketiyle ayrılır. */}
+                {hareket.eposta ? (
+                  <div className={stiller.etiketler}>
+                    <DurumEtiketi
+                      durum={hareket.eposta.yon === 'gelen' ? 'acik' : 'taslak'}
+                      metin={hareket.eposta.etiket}
+                    />
+                    <span className={stiller.ikincilCumle}>{hareket.eposta.kutu_adi}</span>
+                  </div>
+                ) : null}
                 <span className={stiller.cumle}>{hareket.cumle}</span>
-                {hareket.ozet ? <span className={stiller.cumle}>{hareket.ozet}</span> : null}
+                {hareket.eposta ? (
+                  <>
+                    <span className={stiller.cumle}>
+                      {t('crm:gecmis.gonderen', { gonderen: hareket.eposta.gonderen })}
+                    </span>
+                    <span className={stiller.cumle}>
+                      {t('crm:gecmis.konu', { konu: hareket.eposta.konu })}
+                    </span>
+                    <q className={stiller.ikincilCumle}>{hareket.eposta.alinti}</q>
+                  </>
+                ) : null}
+                {hareket.ozet && !hareket.eposta ? (
+                  <span className={stiller.cumle}>{hareket.ozet}</span>
+                ) : null}
                 <span className={stiller.gecmisTarihi}>{tarih(hareket.tarih)}</span>
                 {kayitGoster ? (
                   <span className={stiller.gecmisTarihi}>

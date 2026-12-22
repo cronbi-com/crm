@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiAdresiniCevir, disYol, icYol, tabanYoluDuzenle } from './adresDonusumu';
+import { apiAdresiniCevir, disYol, icYol, kapaliDisYol, tabanYoluDuzenle } from './adresDonusumu';
 
 const KOKEN = 'https://ornek.test';
 
@@ -98,5 +98,94 @@ describe('sayfa yolu', () => {
     for (const yol of ['/crm', '/crm/adaylar', '/crm/firsatlar/FRS-0001/teklif']) {
       expect(icYol(disYol(yol, '/panel/crm') ?? '', '/panel/crm')).toBe(yol);
     }
+  });
+});
+
+describe('iki köklü sayfa yolu', () => {
+  const KOKLER = { crm: '/panel/crm', ortaklik: '/panel/ortaklik' };
+
+  it('satış takibi kökü eskisi gibi çalışır', () => {
+    expect(icYol('/panel/crm', KOKLER)).toBe('/crm');
+    expect(icYol('/panel/crm/adaylar/ADY-0001', KOKLER)).toBe('/crm/adaylar/ADY-0001');
+    expect(disYol('/crm', KOKLER)).toBe('/panel/crm');
+    expect(disYol('/crm/firsatlar/FRS-0001/teklif', KOKLER)).toBe(
+      '/panel/crm/firsatlar/FRS-0001/teklif',
+    );
+  });
+
+  it('ortaklık kökünü uygulamanın kök adreslerine çevirir', () => {
+    expect(icYol('/panel/ortaklik', KOKLER)).toBe('/');
+    expect(icYol('/panel/ortaklik/', KOKLER)).toBe('/');
+    expect(icYol('/panel/ortaklik/hakedis/2026-11', KOKLER)).toBe('/hakedis/2026-11');
+    expect(icYol('/panel/ortaklik/yonetim/odemeler', KOKLER)).toBe('/yonetim/odemeler');
+  });
+
+  it('uygulamanın kök adreslerini ortaklık köküne çevirir', () => {
+    expect(disYol('/', KOKLER)).toBe('/panel/ortaklik');
+    expect(disYol('/hakedis/2026-11', KOKLER)).toBe('/panel/ortaklik/hakedis/2026-11');
+    expect(disYol('/yonetim/ay-kapanisi/2026-11', KOKLER)).toBe(
+      '/panel/ortaklik/yonetim/ay-kapanisi/2026-11',
+    );
+  });
+
+  it('iki yönde çevrilince aynı yolu verir', () => {
+    for (const yol of ['/', '/hakedis', '/ag/istoc-cozum-02', '/yonetim', '/crm', '/crm/ara']) {
+      expect(icYol(disYol(yol, KOKLER) ?? '', KOKLER)).toBe(yol);
+    }
+  });
+
+  it('satış takibi adresini ortaklık kökünün altında kabul etmez', () => {
+    // Aynı ekranın iki adresi olmaz. Satış takibinin kendi kökü vardır.
+    expect(icYol('/panel/ortaklik/crm', KOKLER)).toBeNull();
+    expect(icYol('/panel/ortaklik/crm/adaylar', KOKLER)).toBeNull();
+    // Adı benzeyen başka bir yol satış takibi sayılmaz.
+    expect(icYol('/panel/ortaklik/crm-eski', KOKLER)).toBe('/crm-eski');
+  });
+
+  it('iki kökün de dışındaki yolu çevirmez', () => {
+    expect(icYol('/panel/dashboard', KOKLER)).toBeNull();
+    expect(icYol('/panel/ortaklik-eski', KOKLER)).toBeNull();
+    expect(icYol('/hakedis', KOKLER)).toBeNull();
+  });
+
+  it('panel kök adreste sunulunca da iki kökü ayırır', () => {
+    const kokte = { crm: '/crm', ortaklik: '/ortaklik' };
+    expect(icYol('/ortaklik/hakedis', kokte)).toBe('/hakedis');
+    expect(icYol('/crm/adaylar', kokte)).toBe('/crm/adaylar');
+    expect(disYol('/', kokte)).toBe('/ortaklik');
+    expect(disYol('/crm/adaylar', kokte)).toBe('/crm/adaylar');
+  });
+
+  it('ortaklık kökü verilmezse yalnız satış takibi adresini çevirir', () => {
+    expect(disYol('/hakedis', { crm: '/panel/crm' })).toBeNull();
+    expect(icYol('/panel/ortaklik/hakedis', { crm: '/panel/crm' })).toBeNull();
+  });
+});
+
+describe('kapaliDisYol', () => {
+  const KOKLER = { crm: '/panel/crm', ortaklik: '/panel/ortaklik' };
+
+  it('kökün altındaki yolu değiştirmez', () => {
+    expect(kapaliDisYol('/panel/crm/adaylar', KOKLER)).toBe('/panel/crm/adaylar');
+    expect(kapaliDisYol('/panel/ortaklik', KOKLER)).toBe('/panel/ortaklik');
+    expect(kapaliDisYol('/panel/ortaklik/hakedis', KOKLER)).toBe('/panel/ortaklik/hakedis');
+  });
+
+  it('uygulamanın iç yolunu doğru kökün altına alır', () => {
+    // Sunucunun verdiği kaynak adresi iç yoldur. Panel bu adresi tanımaz.
+    expect(kapaliDisYol('/hakedis/2026-11', KOKLER)).toBe('/panel/ortaklik/hakedis/2026-11');
+    expect(kapaliDisYol('/crm/adaylar/ADY-0001', KOKLER)).toBe('/panel/crm/adaylar/ADY-0001');
+    expect(kapaliDisYol('/', KOKLER)).toBe('/panel/ortaklik');
+  });
+
+  it('modülün bilmediği yol da bir kökün altında kalır', () => {
+    expect(kapaliDisYol('/giris', KOKLER)).toBe('/panel/ortaklik/giris');
+    expect(kapaliDisYol('/panel/dashboard', KOKLER)).toBe('/panel/ortaklik/panel/dashboard');
+  });
+
+  it('ortaklık kökü yoksa satış takibi dışındaki yol satış takibi kökünün altında kalır', () => {
+    expect(kapaliDisYol('/hakedis', '/panel/crm')).toBe('/panel/crm/hakedis');
+    expect(kapaliDisYol('/', '/panel/crm')).toBe('/panel/crm');
+    expect(kapaliDisYol('/crm/adaylar', '/panel/crm')).toBe('/panel/crm/adaylar');
   });
 });

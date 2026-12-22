@@ -133,7 +133,7 @@ function ekliSaat(ms: number): string {
 }
 
 /** Çözüm süresinin bittiği an, milisaniye. Çözülen ve kapanan talepte `null` döner. */
-function cozumBitisi(t: TalepKaydi): number | null {
+export function cozumBitisi(t: TalepKaydi): number | null {
   if (!acikMi(t)) return null;
   return Date.parse(t.acilis_zamani) + COZUM_DAKIKASI[t.oncelik] * DAKIKA;
 }
@@ -232,6 +232,11 @@ function epostaSahibiMi(sahip: string, eposta: string | null): boolean {
   return [...depo.kisiler, ...depo.adaylar].some(
     (k) => k.sahip_kodu === sahip && kucuk(k.eposta) === aranan,
   );
+}
+
+/** Kullanıcının görebildiği talepler. Görünüm uçları bu listeyi sayar. */
+export function gorunenTalepler(b: Baglam): TalepKaydi[] {
+  return crmDeposu().talepler.filter((t) => gorunur(b, t));
 }
 
 function gorunur(b: Baglam, t: TalepKaydi): boolean {
@@ -354,8 +359,9 @@ export function musteriMesajiEkle(talepKodu: string, metin: string): void {
     t.surum = sonrakiSurum(t.surum);
   }
   if (t.sorumlu_kodu) {
+    // Müşterinin yanıtı kendi türünde bildirilir. Böylece ekran onu öteki talep olaylarından ayırır.
     bildirimYaz(t.sorumlu_kodu, {
-      tur: 'talep',
+      tur: 'musteri-yaniti',
       cumle: `Müşteri “${t.konu}” talebine yanıt yazdı.`,
       kayit_turu: 'talep',
       kayit_kodu: t.kod,
@@ -449,6 +455,49 @@ function rapor(b: Baglam): Sema<'CrmDestekRaporu'> {
 }
 
 /** Hazır yanıtı sahip ve operasyon yönetir. */
+/** Durumların huni sırası. Beklemedeki talep yanıtlanmış sayılır. */
+const HUNI_SIRASI: Record<TalepKaydi['durum'], number> = {
+  acik: 0,
+  yanitlandi: 1,
+  beklemede: 1,
+  cozuldu: 2,
+  kapali: 3,
+};
+const HUNI_ADIMLARI = [
+  { kod: 'acik', ad: 'Açılan' },
+  { kod: 'yanitlandi', ad: 'Yanıtlanan' },
+  { kod: 'cozuldu', ad: 'Çözülen' },
+  { kod: 'kapali', ad: 'Kapanan' },
+] as const;
+
+/** Destek taleplerinin durum hunisi. Bir adıma ulaşan talep, o durumda ya da sonrasındadır. */
+function talepHunisi(b: Baglam): Sema<'CrmTalepHunisi'> {
+  const talepler = gorunenTalepler(b);
+  const oran = (pay: number, payda: number) =>
+    payda > 0 ? Math.round((pay / payda) * 10000) / 10000 : null;
+  let onceki: number | null = null;
+  const adimlar = HUNI_ADIMLARI.map((adim, sira) => {
+    const ulasan = talepler.filter((t) => HUNI_SIRASI[t.durum] >= sira).length;
+    const satir = {
+      kod: adim.kod,
+      ad: adim.ad,
+      ulasan_sayisi: ulasan,
+      gecis_orani: onceki === null ? null : oran(ulasan, onceki),
+    };
+    onceki = ulasan;
+    return satir;
+  });
+  const cozulen = talepler.filter((t) => HUNI_SIRASI[t.durum] >= 2).length;
+  return {
+    adimlar,
+    cozum_orani: oran(cozulen, talepler.length),
+    cumle:
+      talepler.length === 0
+        ? 'Henüz destek talebi yok.'
+        : `${talepler.length} talebin ${cozulen} tanesi çözüldü.`,
+  };
+}
+
 function yoneticiBaglami(): Baglam | OrnekYanit {
   return izinliBaglam('hazir_yanit_yonetebilir');
 }
@@ -798,6 +847,12 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     return yanit({
       metin: y.icerik.replace(/\{(\w+)\}/g, (tam, ad: string) => degerler[ad] ?? tam),
     } satisfies Sema<'CrmHazirYanitMetni'>);
+  }),
+
+  http.get(`${API}/crm/destek/huni`, () => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    return yanit(talepHunisi(b));
   }),
 
   http.get(`${API}/crm/destek/rapor`, () => {

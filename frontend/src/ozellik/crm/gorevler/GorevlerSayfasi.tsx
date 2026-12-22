@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { lazy, Suspense, useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
@@ -9,17 +9,68 @@ import { SekmeGrubu } from '@/katalog/SekmeGrubu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
+import { GorunumSecici } from '../ortak/GorunumSecici';
 import { Bolum } from '../ortak/parcalar';
+import { useGorunum } from '../ortak/useGorunum';
+import { GOREV_GORUNUMLERI, type GorevGorunumu } from './gorunumler';
 import { useGorevler } from './useGorevler';
+
+const GorevGorunumleri = lazy(() => import('./GorevGorunumleri'));
 
 /**
  * "Görevlerim" sayfası. Açık görevler geciken, bugünkü ve sonraki diye ayrılır.
  * Her görev bağlı olduğu kaydın bağlantısını taşır.
+ * Aynı görevler yedi görünümle açılır. Görünüm adreste durur. İlk görünüm listedir.
  */
 export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const model = useGorevler();
   const secimKimligi = useId();
+  const gorunum = useGorunum('/crm/gorevler', GOREV_GORUNUMLERI);
+
+  /** Görünümün adı ve cümlesi. Her anahtar açık yazılır. Çeviri denetimi böyle ister. */
+  function gorunumAdi(kod: GorevGorunumu): string {
+    switch (kod) {
+      case 'liste':
+        return t('crm:gorunum.ad.liste');
+      case 'tablo':
+        return t('crm:gorunum.ad.tablo');
+      case 'pano':
+        return t('crm:gorunum.ad.pano');
+      case 'bolunmus':
+        return t('crm:gorunum.ad.bolunmus');
+      case 'takvim':
+        return t('crm:gorunum.ad.takvim');
+      case 'zaman':
+        return t('crm:gorunum.ad.zaman');
+      case 'pivot':
+        return t('crm:gorunum.ad.pivot');
+    }
+  }
+  function gorunumAciklamasi(kod: GorevGorunumu): string {
+    switch (kod) {
+      case 'liste':
+        return t('crm:gorevler.gorunum.aciklama.liste');
+      case 'tablo':
+        return t('crm:gorevler.gorunum.aciklama.tablo');
+      case 'pano':
+        return t('crm:gorevler.gorunum.aciklama.pano');
+      case 'bolunmus':
+        return t('crm:gorevler.gorunum.aciklama.bolunmus');
+      case 'takvim':
+        return t('crm:gorevler.gorunum.aciklama.takvim');
+      case 'zaman':
+        return t('crm:gorevler.gorunum.aciklama.zaman');
+      case 'pivot':
+        return t('crm:gorevler.gorunum.aciklama.pivot');
+    }
+  }
+  /** Pano, takvim, zaman çizelgesi ve özet tablo veriyi kendisi ister. Liste boşken de çizilir. */
+  const kendiVerisiVar =
+    gorunum.secili === 'pano' ||
+    gorunum.secili === 'takvim' ||
+    gorunum.secili === 'zaman' ||
+    gorunum.secili === 'pivot';
 
   let govde: ReactNode;
   if (model.yukleniyor) {
@@ -34,7 +85,7 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
         tekrarDene={model.tekrarDene}
       />
     );
-  } else if (model.bos) {
+  } else if (model.bos && !kendiVerisiVar) {
     govde =
       model.secim === 'acik' ? (
         <BosDurum
@@ -47,7 +98,7 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
           aciklama={t('crm:gorevler.sayfaBos.tamamlandiAciklama')}
         />
       );
-  } else {
+  } else if (gorunum.secili === 'liste') {
     govde = model.gruplar.map((grup) => (
       <Bolum key={grup.kimlik} baslik={grup.baslik}>
         <GorevListesi
@@ -58,6 +109,16 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
         />
       </Bolum>
     ));
+  } else {
+    govde = (
+      <Suspense fallback={<YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />}>
+        <GorevGorunumleri
+          gorunum={gorunum.secili}
+          gorevler={model.gruplar.flatMap((grup) => grup.gorevler)}
+          islem={model.islem}
+        />
+      </Suspense>
+    );
   }
 
   const secimGorunur = !model.yukleniyor && !model.yetkiYok && !model.hata;
@@ -96,7 +157,23 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
           </p>
         </div>
       ) : null}
-      {govde}
+      {secimGorunur ? (
+        <GorunumSecici
+          etiket={t('crm:gorevler.gorunum.etiket')}
+          baslik={t('crm:gorevler.gorunum.baslik')}
+          secenekler={GOREV_GORUNUMLERI.map((kod) => ({
+            kod,
+            ad: gorunumAdi(kod),
+            aciklama: gorunumAciklamasi(kod),
+          }))}
+          secili={gorunum.secili}
+          sec={gorunum.sec}
+        >
+          {govde}
+        </GorunumSecici>
+      ) : (
+        govde
+      )}
       <IslemDurumu sonuc={model.islem.sonuc} hata={model.islem.hata} />
     </div>
   );

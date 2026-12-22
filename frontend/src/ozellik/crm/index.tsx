@@ -34,10 +34,16 @@ const SAYFALAR: Record<string, Sayfa> = {
   'crm-eposta-teklif': lazy(() => import('./eposta/EpostaSayfasi')),
   'crm-eposta-ayarlari': lazy(() => import('./eposta/EpostaAyarSayfasi')),
   'crm-ozel-alanlar': lazy(() => import('./ayarlar/OzelAlanlarSayfasi')),
+  'crm-urunler': lazy(() => import('./ayarlar/UrunlerSayfasi')),
   'crm-kullanicilar': lazy(() => import('./ayarlar/KullanicilarSayfasi')),
   'crm-denetim-kaydi': lazy(() => import('./ayarlar/DenetimKaydiSayfasi')),
   'crm-abonelik': lazy(() => import('./ayarlar/AbonelikSayfasi')),
+  'crm-baglantilar': lazy(() => import('./ayarlar/BaglantilarSayfasi')),
+  'crm-baglanti-ornek-onay': lazy(() => import('./ayarlar/OrnekBaglantiOnaySayfasi')),
   'crm-aday-ice-aktar': lazy(() => import('./adaylar/IceAktarSayfasi')),
+  // Kişi ve kurum içe aktarma aynı sayfayı kullanır. Kayıt türünü adres belirler.
+  'crm-kisi-ice-aktar': lazy(() => import('./adaylar/IceAktarSayfasi')),
+  'crm-kurum-ice-aktar': lazy(() => import('./adaylar/IceAktarSayfasi')),
   'crm-ara': lazy(() => import('./arama/AramaSayfasi')),
   'crm-raporlar': lazy(() => import('./raporlar/RaporSayfasi')),
   'crm-gorevler': lazy(() => import('./gorevler/GorevlerSayfasi')),
@@ -49,7 +55,27 @@ const SAYFALAR: Record<string, Sayfa> = {
   'crm-destek-hazir-yanitlar': lazy(() => import('./destek/HazirYanitlarSayfasi')),
 };
 
+/**
+ * Oturum istemeyen sayfalar. Bu sayfalar izin sormaz, çünkü ziyaretçinin oturumu yoktur.
+ * Müşteri teklifin web bağlantısını böyle açar.
+ */
+const ACIK_SAYFALAR: Record<string, Sayfa> = {
+  'crm-teklif-baglantisi': lazy(() => import('./teklifler/AcikTeklifSayfasi')),
+};
+
 export default function CrmSayfasi({ adresKimligi }: { adresKimligi: string }) {
+  const Acik = ACIK_SAYFALAR[adresKimligi];
+  if (Acik) {
+    return (
+      <Suspense fallback={<YukleniyorDurumu />}>
+        <Acik adresKimligi={adresKimligi} />
+      </Suspense>
+    );
+  }
+  return <OturumluSayfa adresKimligi={adresKimligi} />;
+}
+
+function OturumluSayfa({ adresKimligi }: { adresKimligi: string }) {
   const Sayfa = SAYFALAR[adresKimligi];
   const izin = useIzinler();
   const [acildi, setAcildi] = useState(false);

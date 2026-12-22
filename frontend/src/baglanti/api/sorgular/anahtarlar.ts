@@ -60,11 +60,16 @@ export const sorguAnahtari = {
   crmGorevler: (durum?: string) => ['crm', 'gorevler', durum ?? null] as const,
   crmHuni: () => ['crm', 'huni'] as const,
   crmPivot: (satir: string) => ['crm', 'pivot', satir] as const,
-  crmTakvim: (ay?: string, tur?: string) => ['crm', 'takvim', ay ?? null, tur ?? null] as const,
+  crmTakvim: (ay?: string, tur?: string, kapsam?: string, olay?: string) =>
+    ['crm', 'takvim', ay ?? null, tur ?? null, kapsam ?? null, olay ?? null] as const,
   crmGruplar: (liste: string) => ['crm', 'gruplar', liste] as const,
   crmAdayHunisi: () => ['crm', 'aday-hunisi'] as const,
   crmSayim: (liste: string) => ['crm', 'sayim', liste] as const,
-  crmZamanCizelgesi: (hafta?: string) => ['crm', 'zaman-cizelgesi', hafta ?? null] as const,
+  crmZamanCizelgesi: (hafta?: string, tur?: string) =>
+    ['crm', 'zaman-cizelgesi', hafta ?? null, tur ?? null] as const,
+  crmIsCizelgesi: (liste: string, hafta?: string) =>
+    ['crm', 'is-cizelgesi', liste, hafta ?? null] as const,
+  crmTalepHunisi: () => ['crm', 'destek', 'huni'] as const,
   crmSema: (form: string) => ['crm', 'sema', form] as const,
   crmSorumlular: () => ['crm', 'sorumlular'] as const,
   crmMukerrerler: () => ['crm', 'mukerrerler'] as const,
@@ -81,6 +86,9 @@ export const sorguAnahtari = {
   crmArama: (q: string) => ['crm', 'arama', q] as const,
   crmEkler: (tur: string, kod: string) => ['crm', 'ekler', tur, kod] as const,
   crmOzelAlanlar: () => ['crm', 'ozel-alanlar'] as const,
+  crmUrunler: () => ['crm', 'urunler'] as const,
+  /** Oturumsuz açılan teklif. CRM önekini taşımaz, çünkü oturumdaki yazma işlemleriyle yenilenmez. */
+  acikTeklif: (belirtec: string) => ['acik-teklif', belirtec] as const,
   crmBildirimler: () => ['crm', 'bildirimler'] as const,
   /** Menüdeki okunmamış bildirim sayısı. CRM yazmaları bu anahtarı da yeniler. */
   crmBildirimSayisi: () => ['crm', 'bildirim-sayisi'] as const,
@@ -95,4 +103,6 @@ export const sorguAnahtari = {
   crmDenetimKaydi: (eylem: string | null, kullanici: string | null, sayfa: number) =>
     ['crm', 'denetim-kaydi', eylem, kullanici, sayfa] as const,
   crmEpostaImzasi: () => ['crm', 'eposta-imzasi'] as const,
+  /** Kullanıcının e-posta ve takvim bağlantıları. */
+  crmBaglantilar: () => ['crm', 'baglantilar'] as const,
 };

@@ -256,12 +256,30 @@ ZAMAN_KAYITLARI = [
 ]
 
 # Ürün kataloğu. Fiyatlar Türk lirasıdır ve KDV hariçtir. KDV yüzde 20'dir.
+# Segika "Otomasyon" ve "Teşvik" paketlerinin özellikleri. Kaynak: işletme sahibinin paket listesi.
+OTOMASYON_OZELLIKLERI = [
+    "SGK araçları",
+    "SGK sağlık raporu otomatik onaylama",
+    "SGK iş kazası takibi",
+    "İŞKUR işgücü çizelgesi otomatik bildirimi",
+    "MYK takip ve analizi",
+    "Entegrasyon",
+    "İK araçları",
+    "Otomatik Emniyet ve Jandarma kimlik bildirimi",
+    "Toplu işlem",
+]
+TESVIK_OZELLIKLERI = ["SGK teşvik hesaplama"]
+# (kod, ad, birim fiyat, özellikler). Bütün fiyatlar örnek değerdir. Gerçek fiyatı işletme sahibi girer.
+# Son üç ürün Segika paketleridir.
 URUNLER = [
-    ("URN-0001", "Başlangıç paketi (yıllık)", 24000),
-    ("URN-0002", "Mağaza paketi (yıllık)", 48000),
-    ("URN-0003", "Kurumsal paket (yıllık)", 96000),
-    ("URN-0004", "Ek kullanıcı (yıllık)", 3600),
-    ("URN-0005", "Kurulum ve eğitim", 7500),
+    ("URN-0001", "Başlangıç paketi (yıllık)", 24000, []),
+    ("URN-0002", "Mağaza paketi (yıllık)", 48000, []),
+    ("URN-0003", "Kurumsal paket (yıllık)", 96000, []),
+    ("URN-0004", "Ek kullanıcı (yıllık)", 3600, []),
+    ("URN-0005", "Kurulum ve eğitim", 7500, []),
+    ("URN-0006", "Teşvik", 30000, TESVIK_OZELLIKLERI),
+    ("URN-0007", "Otomasyon", 60000, OTOMASYON_OZELLIKLERI),
+    ("URN-0008", "Teşvik + Otomasyon", 80000, [*TESVIK_OZELLIKLERI, *OTOMASYON_OZELLIKLERI]),
 ]
 # Örnek kurlar: bir birimin Türk lirası karşılığı.
 KURLAR = {"USD": 40, "EUR": 44}
@@ -448,7 +466,7 @@ def _eslesmeleri_hazirla() -> None:
 
 
 def _urunleri_hazirla() -> None:
-    for kod, ad, fiyat in URUNLER:
+    for kod, ad, fiyat, ozellikler in URUNLER:
         if not frappe.db.exists("CRM Product", kod):
             frappe.get_doc(
                 {
@@ -457,6 +475,7 @@ def _urunleri_hazirla() -> None:
                     "product_name": ad,
                     "standard_rate": fiyat,
                     "sp_kdv_yuzdesi": 20,
+                    "sp_ozellikler": "\n".join(ozellikler) or None,
                 }
             ).insert()
 
@@ -648,7 +667,7 @@ def _zaman_kayitlarini_ekle(kullanicilar: dict) -> None:
 
 
 def _teklifleri_ekle() -> None:
-    urunler = {kod: (ad, fiyat) for kod, ad, fiyat in URUNLER}
+    urunler = {kod: (ad, fiyat) for kod, ad, fiyat, _ in URUNLER}
     for ad, firsat, durum, olusturma, gecerlilik, urun, miktar in TEKLIFLER:
         if frappe.db.exists("SP CRM Teklif", ad):
             continue
@@ -820,11 +839,15 @@ def _talebi_gecmise_tasi(ad: str, acilis: str, ilk_yanit: str | None, cozum: str
 def _ozel_alanlari_hazirla() -> None:
     for sira, (anahtar, etiket, tur, secenekler) in enumerate(OZEL_ALANLAR):
         if frappe.db.exists("SP CRM Ozel Alan", anahtar):
+            if not frappe.db.get_value("SP CRM Ozel Alan", anahtar, "proje"):
+                # Eski örnek kayıtta proje yoktur. Örnek alanlar örnek projeye aittir.
+                frappe.db.set_value("SP CRM Ozel Alan", anahtar, "proje", genel_tohum.PROJE["kod"], update_modified=False)
             continue
         frappe.get_doc(
             {
                 "doctype": "SP CRM Ozel Alan",
                 "anahtar": anahtar,
+                "proje": genel_tohum.PROJE["kod"],
                 "etiket": etiket,
                 "tur": tur,
                 "secenekler": json.dumps(secenekler, ensure_ascii=False),

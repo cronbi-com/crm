@@ -188,14 +188,30 @@ export function usePivotSorgusu(satir: PivotBoyutu) {
   });
 }
 
+export interface TakvimKapsami {
+  /** `bagli` ise kurumun ya da kişinin bağlı kayıtlarının işleri de gelir. Kapsamı sunucu uygular. */
+  kapsam?: 'bagli';
+  /** `gorev` ise yalnız görevler gelir. */
+  olay?: 'gorev';
+}
+
 /** Takvim. `kayitTuru` verilirse yalnız o türdeki kayıtların işleri gelir. */
-export function useTakvimSorgusu(ay: string | undefined, kayitTuru?: KayitTuru) {
+export function useTakvimSorgusu(
+  ay: string | undefined,
+  kayitTuru?: KayitTuru,
+  { kapsam, olay }: TakvimKapsami = {},
+) {
   return useQuery({
-    queryKey: sorguAnahtari.crmTakvim(ay, kayitTuru),
+    queryKey: sorguAnahtari.crmTakvim(ay, kayitTuru, kapsam, olay),
     queryFn: async ({ signal }): Promise<Takvim> => {
       const { data } = await api.GET('/crm/takvim', {
         params: {
-          query: { ...(ay ? { ay } : {}), ...(kayitTuru ? { kayit_turu: kayitTuru } : {}) },
+          query: {
+            ...(ay ? { ay } : {}),
+            ...(kayitTuru ? { kayit_turu: kayitTuru } : {}),
+            ...(kapsam ? { kapsam } : {}),
+            ...(olay ? { olay } : {}),
+          },
         },
         signal,
       });
@@ -204,16 +220,69 @@ export function useTakvimSorgusu(ay: string | undefined, kayitTuru?: KayitTuru) 
   });
 }
 
-export function useZamanCizelgesiSorgusu(hafta: string | undefined) {
+/** Süre çizelgesi. `kayitTuru` verilirse yalnız o türdeki kayıtlara harcanan süre gelir. */
+export function useZamanCizelgesiSorgusu(hafta: string | undefined, kayitTuru?: 'aday' | 'firsat') {
   return useQuery({
-    queryKey: sorguAnahtari.crmZamanCizelgesi(hafta),
+    queryKey: sorguAnahtari.crmZamanCizelgesi(hafta, kayitTuru),
     queryFn: async ({ signal }): Promise<ZamanCizelgesi> => {
       const { data } = await api.GET('/crm/zaman-cizelgesi', {
-        params: { query: hafta ? { hafta } : {} },
+        params: {
+          query: { ...(hafta ? { hafta } : {}), ...(kayitTuru ? { kayit_turu: kayitTuru } : {}) },
+        },
         signal,
       });
       return dolu(data);
     },
+  });
+}
+
+export type IsCizelgesi = Sema<'CrmIsCizelgesi'>;
+export type IsCizelgesiListesi = IsCizelgesi['liste'];
+
+/** İş çizelgesi: görevlerin günü, taleplerin süresi ya da kurumların günlük iş sayısı. */
+export function useIsCizelgesiSorgusu(liste: IsCizelgesiListesi, hafta: string | undefined) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmIsCizelgesi(liste, hafta),
+    queryFn: async ({ signal }): Promise<IsCizelgesi> => {
+      const { data } = await api.GET('/crm/is-cizelgesi', {
+        params: { query: { liste, ...(hafta ? { hafta } : {}) } },
+        signal,
+      });
+      return dolu(data);
+    },
+  });
+}
+
+export type TalepHunisi = Sema<'CrmTalepHunisi'>;
+
+export function useTalepHunisiSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTalepHunisi(),
+    queryFn: async ({ signal }): Promise<TalepHunisi> => {
+      const { data } = await api.GET('/crm/destek/huni', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export type GorevGrubuKodu = NonNullable<Sema<'CrmGorevGuncelleme'>['grup']>;
+
+/** Pano kartını bir sütuna bırakır. Görevde neyin değişeceğine sunucu karar verir. */
+export function useGorevGrubaTasi() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: {
+      kod: string;
+      grup: GorevGrubuKodu;
+      surum: string;
+    }): Promise<Gorev> => {
+      const { data } = await api.PATCH('/crm/gorevler/{kod}', {
+        params: { path: { kod: istek.kod } },
+        body: { grup: istek.grup, surum: istek.surum },
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
   });
 }
 
@@ -593,6 +662,21 @@ export function useKurumGuncelle(kod: string) {
   });
 }
 
+export function useKisiGuncelle(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmKisiGuncelleme'>): Promise<KisiAyrintisi> => {
+      const { data } = await api.PATCH('/crm/kisiler/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmKisi(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
 /** Bütün kayıtlarda arama. Eşleşmeyi sunucu yapar. Metin 2 harften kısaysa istek gitmez. */
 export function useAramaSorgusu(q: string) {
   return useQuery({
@@ -606,6 +690,7 @@ export function useAramaSorgusu(q: string) {
 }
 
 export type IceAktarmaIstegi = Sema<'CrmIceAktarmaIstegi'>;
+export type IceAktarmaListesi = Sema<'CrmIceAktarmaListesi'>;
 export type IceAktarmaOnizleme = Sema<'CrmIceAktarmaOnizleme'>;
 
 /** CSV dosyasını sunucuya denetletir. Kayıt eklenmez. */
@@ -706,7 +791,7 @@ export function useFirsatAsamaTasi() {
 export type OzelAlanTanimi = Sema<'CrmOzelAlanTanimi'>;
 export type OzelAlanListesi = Sema<'CrmOzelAlanListesi'>;
 
-/** Aday formunun özel alanları. Yalnız işletme sahibi görür. */
+/** Kayıt formlarının özel alanları. Sunucu kayıt türüne göre gruplar. Yalnız işletme sahibi görür. */
 export function useOzelAlanlarSorgusu() {
   return useQuery({
     queryKey: sorguAnahtari.crmOzelAlanlar(),
@@ -741,6 +826,97 @@ export function useOzelAlanGuncelle() {
     }): Promise<OzelAlanTanimi> => {
       const { data } = await api.PATCH('/crm/ozel-alanlar/{anahtar}', {
         params: { path: { anahtar } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type TeklifBaglantisi = Sema<'CrmTeklifBaglantisi'>;
+export type AcikTeklif = Sema<'CrmAcikTeklif'>;
+
+/** Teklifin web bağlantısını oluşturur. Geçerli bağlantı varsa sunucu onu döner. */
+export function useTeklifBaglantisiOlustur(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<TeklifBaglantisi> => {
+      const { data } = await api.POST('/crm/teklifler/{kod}/baglanti', {
+        params: { path: { kod } },
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useTeklifBaglantisiIptal(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<void> => {
+      await api.DELETE('/crm/teklifler/{kod}/baglanti', { params: { path: { kod } } });
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Web bağlantısıyla açılan teklif. Oturum istemez. Geçersiz bağlantı yeniden denenmez. */
+export function useAcikTeklifSorgusu(belirtec: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.acikTeklif(belirtec),
+    queryFn: async ({ signal }): Promise<AcikTeklif> => {
+      const { data } = await api.GET('/teklif-baglantisi/{belirtec}', {
+        params: { path: { belirtec } },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: belirtec.length > 0,
+    retry: false,
+    // Belge önbellekte bekletilmez. Sayfa her açılışta sunucuya sorar.
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+export type Urun = Sema<'CrmUrun'>;
+export type UrunListesi = Sema<'CrmUrunListesi'>;
+
+/** Ürün kataloğu. Oturumu açık her kullanıcı okur. */
+export function useUrunlerSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmUrunler(),
+    queryFn: async ({ signal }): Promise<UrunListesi> => {
+      const { data } = await api.GET('/crm/urunler', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export function useUrunEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (alanlar: FormVerisi): Promise<Urun> => {
+      const { data } = await api.POST('/crm/urunler', { body: { alanlar } });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useUrunGuncelle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      kod,
+      istek,
+    }: {
+      kod: string;
+      istek: Sema<'CrmUrunGuncelleme'>;
+    }): Promise<Urun> => {
+      const { data } = await api.PATCH('/crm/urunler/{kod}', {
+        params: { path: { kod } },
         body: istek,
       });
       return dolu(data);
@@ -1095,7 +1271,8 @@ export function useEpostaImzaKaydet() {
 }
 
 export type GrupListesi = Sema<'CrmGrupListesi'>;
-export type GrupluListe = 'aday' | 'kisi' | 'kurum';
+export type GrupluListe = 'aday' | 'kisi' | 'kurum' | 'gorev';
+export type SayilanListe = 'aday' | 'kurum' | 'gorev' | 'talep';
 export type AdayHunisi = Sema<'CrmAdayHunisi'>;
 export type SayimTablosu = Sema<'CrmSayimTablosu'>;
 
@@ -1120,7 +1297,7 @@ export function useAdayHunisiSorgusu() {
   });
 }
 
-export function useSayimSorgusu(liste: 'aday' | 'kurum') {
+export function useSayimSorgusu(liste: SayilanListe) {
   return useQuery({
     queryKey: sorguAnahtari.crmSayim(liste),
     queryFn: async ({ signal }): Promise<SayimTablosu> => {
@@ -1171,6 +1348,66 @@ export function useKullaniciDavetEt() {
   return useMutation({
     mutationFn: async (alanlar: FormVerisi): Promise<Kullanici> => {
       const { data } = await api.POST('/crm/kullanicilar', { body: { alanlar } });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type Baglanti = Sema<'CrmBaglanti'>;
+export type BaglantiTuru = Sema<'CrmBaglantiTuru'>;
+export type BaglantiDurumu = Sema<'CrmBaglantiDurumu'>;
+export type BaglantiListesi = Sema<'CrmBaglantiListesi'>;
+
+/** Kullanıcının e-posta ve takvim bağlantıları. Her kullanıcı yalnız kendi bağlantısını görür. */
+export function useBaglantilarSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmBaglantilar(),
+    queryFn: async ({ signal }): Promise<BaglantiListesi> => {
+      const { data } = await api.GET('/crm/baglantilar', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+/** Bağlantıyı başlatır. Sunucu sağlayıcının yetki sayfasının adresini döner. */
+export function useBaglantiBaslat() {
+  return useMutation({
+    mutationFn: async ({
+      tur,
+      donusYolu,
+    }: {
+      tur: BaglantiTuru;
+      donusYolu: string;
+    }): Promise<Sema<'CrmBaglantiBaslatma'>> => {
+      const { data } = await api.POST('/crm/baglantilar/{tur}/baslat', {
+        params: { path: { tur } },
+        body: { donus_yolu: donusYolu },
+      });
+      return dolu(data);
+    },
+  });
+}
+
+export function useBaglantiKaldir() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (tur: BaglantiTuru): Promise<Baglanti> => {
+      const { data } = await api.DELETE('/crm/baglantilar/{tur}', { params: { path: { tur } } });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Sunucudan posta kutusunu ya da takvimi şimdi çekmesini ister. Sunucu işi sıraya koyar. */
+export function useBaglantiEsitle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (tur: BaglantiTuru): Promise<Baglanti> => {
+      const { data } = await api.POST('/crm/baglantilar/{tur}/esitle', {
+        params: { path: { tur } },
+      });
       return dolu(data);
     },
     onSettled: () => crmYenile(istemci),

@@ -4,12 +4,14 @@ import { istemciOlustur } from '@/baglanti/api/istemci';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { KLAVYE_OZNITELIGI } from '@/tasarim/odak';
+import { KAPSAM_AYLARI } from '@/uygulama/hooks/useKapsam';
 import { crmModulunuBagla } from './bagla';
 import type { BaglamaSecenekleri } from './bagla';
 import type { CrmModuluBaglantisi } from './secenekler';
 import { sahteKopru } from './test/sahteKopru';
 
 const BEKLEME = { timeout: 15_000 };
+const SUREN_ISLER = 'Süren işler';
 const baglantilar: CrmModuluBaglantisi[] = [];
 
 function oge(): HTMLElement {
@@ -160,5 +162,187 @@ describe('crmModulunuBagla', () => {
     expect(kap).toBeEmptyDOMElement();
     expect(kap).not.toHaveClass('sp-crm-modulu');
     expect(s.dinleyiciSayisi()).toBe(0);
+  });
+});
+
+describe('crmModulunuBagla: ortaklık kökü', () => {
+  const IKI_KOK = { tabanYol: '/panel/crm', ortaklikYolu: '/panel/ortaklik', ornekVeri: true };
+
+  function baglantiEkle(kap: HTMLElement, adres: string, oznitelik: Record<string, string> = {}) {
+    const baglanti = document.createElement('a');
+    baglanti.href = adres;
+    baglanti.textContent = adres;
+    for (const [ad, deger] of Object.entries(oznitelik)) baglanti.setAttribute(ad, deger);
+    kap.append(baglanti);
+    return baglanti;
+  }
+
+  function tikla(oge: HTMLElement): MouseEvent {
+    const olay = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    act(() => {
+      oge.dispatchEvent(olay);
+    });
+    return olay;
+  }
+
+  it('hakediş ekranını ortaklık kökünde, kabuk olmadan çizer', async () => {
+    const kap = oge();
+    const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });
+    const basliklar: string[] = [];
+    await bagla(kap, {
+      ...IKI_KOK,
+      gezinme: s.kopru,
+      baslikDegisince: (baslik) => basliklar.push(baslik),
+    });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Aylar' }, BEKLEME),
+    ).toBeInTheDocument();
+    expect(basliklar).toContain('Aylar');
+    // Uygulamanın kabuğu burada da yoktur: menü, çıkış düğmesi ve ana içerik öğesi çizilmez.
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(kap.querySelector('main')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Çıkış/ })).not.toBeInTheDocument();
+  });
+
+  it('süren işler şeridini ortaklık ekranında çizer, satış takibi ekranında çizmez', async () => {
+    const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });
+    await bagla(oge(), { ...IKI_KOK, gezinme: s.kopru });
+    expect(
+      await screen.findByRole('heading', { level: 2, name: SUREN_ISLER }, BEKLEME),
+    ).toBeInTheDocument();
+
+    act(() => s.yaz('/panel/crm/adaylar'));
+    await screen.findByRole('heading', { level: 1, name: 'Adaylarım' }, BEKLEME);
+    expect(screen.queryByRole('heading', { level: 2, name: SUREN_ISLER })).not.toBeInTheDocument();
+  });
+
+  it('ortaklık kökünün kendisi "Bugün" ekranıdır', async () => {
+    const s = sahteKopru('/panel/ortaklik', { kendiliginden: true });
+    const basliklar: string[] = [];
+    await bagla(oge(), {
+      ...IKI_KOK,
+      gezinme: s.kopru,
+      baslikDegisince: (baslik) => basliklar.push(baslik),
+    });
+    await vi.waitFor(() => expect(basliklar).toContain('Bugün'), BEKLEME);
+    // Kök adres yönlendirme istemez. Adres olduğu gibi kalır.
+    expect(s.istekler).toEqual([]);
+  });
+
+  it('satış takibi kökü iki köklü kurulumda da eskisi gibi çalışır', async () => {
+    const s = sahteKopru('/panel/crm', { kendiliginden: true });
+    await bagla(oge(), { ...IKI_KOK, gezinme: s.kopru });
+    await screen.findByRole('heading', { level: 1, name: 'Adaylarım' }, BEKLEME);
+    expect(s.istekler[0]).toEqual({ adres: '/panel/crm/adaylar', degistir: true });
+  });
+
+  it('düz bağlantıdaki iç adresi doğru kökte, köprüden açar', async () => {
+    const kap = oge();
+    const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });
+    await bagla(kap, { ...IKI_KOK, gezinme: s.kopru });
+    await screen.findByRole('heading', { level: 1, name: 'Aylar' }, BEKLEME);
+
+    // Ortaklık ekranından satış takibi kaydına.
+    const adaya = tikla(baglantiEkle(kap, '/crm/adaylar/ADY-0001?sekme=notlar'));
+    expect(adaya.defaultPrevented).toBe(true);
+    expect(s.istekler.at(-1)).toEqual({
+      adres: '/panel/crm/adaylar/ADY-0001?sekme=notlar',
+      degistir: false,
+    });
+
+    // Sunucunun verdiği kaynak adresi: ortaklık kökünde açılır.
+    const aya = tikla(baglantiEkle(kap, '/hakedis/2026-11'));
+    expect(aya.defaultPrevented).toBe(true);
+    expect(s.istekler.at(-1)).toEqual({
+      adres: '/panel/ortaklik/hakedis/2026-11',
+      degistir: false,
+    });
+  });
+
+  it('düz bağlantının adresini dokunulunca ev sahibinin köküne çevirir', async () => {
+    const kap = oge();
+    const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });
+    await bagla(kap, { ...IKI_KOK, gezinme: s.kopru });
+    await screen.findByRole('heading', { level: 1, name: 'Aylar' }, BEKLEME);
+
+    // Yeni sekmede açma ve adresi kopyalama tıklama olayı üretmez. Adres önceden doğru olmalı.
+    const aya = baglantiEkle(kap, '/hakedis/2026-11?satir=3');
+    aya.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(aya.getAttribute('href')).toBe('/panel/ortaklik/hakedis/2026-11?satir=3');
+
+    const adaya = baglantiEkle(kap, '/crm/adaylar/ADY-0001');
+    adaya.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(adaya.getAttribute('href')).toBe('/panel/crm/adaylar/ADY-0001');
+
+    // Kökün altındaki adres, dış adres ve modülün dışındaki bağlantı değişmez.
+    const hazir = baglantiEkle(kap, '/panel/crm/adaylar');
+    const dis = baglantiEkle(kap, 'https://baska.ornek.test/hakedis');
+    const evSahibinin = baglantiEkle(document.body, '/hakedis/2026-11');
+    for (const baglanti of [hazir, dis, evSahibinin]) {
+      baglanti.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    }
+    expect(hazir.getAttribute('href')).toBe('/panel/crm/adaylar');
+    expect(dis.getAttribute('href')).toBe('https://baska.ornek.test/hakedis');
+    expect(evSahibinin.getAttribute('href')).toBe('/hakedis/2026-11');
+  });
+
+  it('dış bağlantıya, yeni sekmeye ve indirmeye karışmaz', async () => {
+    const kap = oge();
+    const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });
+    await bagla(kap, { ...IKI_KOK, gezinme: s.kopru });
+    await screen.findByRole('heading', { level: 1, name: 'Aylar' }, BEKLEME);
+    const once = s.istekler.length;
+    // jsdom gezinmeyi uygulamaz. Olay yalnız işaretlenmiş mi diye bakılır.
+    const durdur = (olay: Event) => olay.preventDefault();
+    document.addEventListener('click', durdur);
+    try {
+      tikla(baglantiEkle(kap, 'https://baska.ornek.test/hakedis'));
+      tikla(baglantiEkle(kap, '/hakedis/2026-11', { target: '_blank' }));
+      tikla(baglantiEkle(kap, '/belgeler/ozet.pdf', { download: '' }));
+      tikla(baglantiEkle(kap, 'mailto:destek@ornek.test'));
+      // Sunucunun dosya ve API adresleri sayfa değildir. Tarayıcı açar ya da indirir.
+      const dosya = baglantiEkle(kap, '/files/ozet.pdf');
+      dosya.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      tikla(dosya);
+      expect(dosya.getAttribute('href')).toBe('/files/ozet.pdf');
+      tikla(baglantiEkle(kap, '/private/files/sozlesme.pdf'));
+      tikla(baglantiEkle(kap, '/api/method/sales_partner_core.rest.yonlendir?yol=belgeler/1'));
+      // Modülün dışındaki bağlantı ev sahibinindir.
+      tikla(baglantiEkle(document.body, '/hakedis/2026-11'));
+    } finally {
+      document.removeEventListener('click', durdur);
+    }
+    expect(s.istekler).toHaveLength(once);
+  });
+
+  it('ay kapanışı adresi aysız açılırsa güncel aya gider', async () => {
+    const s = sahteKopru('/panel/ortaklik/yonetim/ay-kapanisi', { kendiliginden: true });
+    await bagla(oge(), { ...IKI_KOK, gezinme: s.kopru });
+    await vi.waitFor(
+      () =>
+        expect(s.istekler[0]).toEqual({
+          adres: `/panel/ortaklik/yonetim/ay-kapanisi/${KAPSAM_AYLARI[0]}`,
+          degistir: true,
+        }),
+      BEKLEME,
+    );
+  });
+
+  it('giriş ekranı modülde yoktur', async () => {
+    const s = sahteKopru('/panel/ortaklik/giris', { kendiliginden: true });
+    await bagla(oge(), { ...IKI_KOK, gezinme: s.kopru });
+    expect(await screen.findByText('Sayfa bulunamadı', undefined, BEKLEME)).toBeInTheDocument();
+  });
+
+  it('ortaklık kökü verilmezse ortaklık adresi satış takibi kökünde kalır ve bulunamaz', async () => {
+    const kap = oge();
+    const s = sahteKopru('/panel/crm/adaylar', { kendiliginden: true });
+    await bagla(kap, { tabanYol: '/panel/crm', ornekVeri: true, gezinme: s.kopru });
+    await screen.findByRole('heading', { level: 1, name: 'Adaylarım' }, BEKLEME);
+
+    tikla(baglantiEkle(kap, '/hakedis/2026-11'));
+    expect(s.istekler.at(-1)).toEqual({ adres: '/panel/crm/hakedis/2026-11', degistir: false });
+    expect(await screen.findByText('Sayfa bulunamadı', undefined, BEKLEME)).toBeInTheDocument();
   });
 });

@@ -44,7 +44,8 @@ afterAll(() => sunucu.close());
 describe('CRM örnek API: özel alan tanımları', () => {
   it('işletme sahibine alanları türüyle ve cümlesiyle verir, başkasına vermez', async () => {
     const veri = await liste();
-    expect(veri?.cumle).toBe('Aday formunda 2 özel alan açık.');
+    expect(veri?.cumle).toBe('Bütün formlarda 2 özel alan açık.');
+    expect(veri?.gruplar[0]?.cumle).toBe('Aday formunda 2 özel alan açık.');
     expect(veri?.alanlar.map((a) => [a.anahtar, a.tur_adi, a.etkin])).toEqual([
       ['calisan_sayisi', 'Sayı', true],
       ['ilgilendigi_paket', 'Seçim', true],
@@ -115,7 +116,7 @@ describe('CRM örnek API: özel alan tanımları', () => {
       'Seçim alanı için en az 2 seçenek yazın. Her seçeneği ayrı satıra yazın.',
     ]);
     const ayni = await hataAl(ekle({ etiket: 'çalışan sayısı', tur: 'sayi' }));
-    expect([ayni.durum, ayni.mesaj]).toEqual([409, 'Bu adla bir alan zaten var.']);
+    expect([ayni.durum, ayni.mesaj]).toEqual([409, 'Bu formda bu adla bir alan zaten var.']);
     const yanit = await ekle({
       etiket: 'Bölge',
       tur: 'secim',
@@ -180,7 +181,7 @@ describe('CRM örnek API: özel alan tanımları', () => {
       body: { etkin: false, surum: duzenleme.data?.surum ?? '' },
     });
     expect(kapatma.data?.etkin).toBe(false);
-    expect((await liste())?.cumle).toBe('Aday formunda 1 özel alan açık.');
+    expect((await liste())?.gruplar[0]?.cumle).toBe('Aday formunda 1 özel alan açık.');
     expect((await adaySemasi()).properties.ilgilendigi_paket).toBeUndefined();
     const aday = await api.GET('/crm/adaylar/{kod}', { params: { path: { kod: 'ADY-0002' } } });
     expect(aday.data?.aday.ozel_alanlar.map((a) => a.anahtar)).toEqual(['calisan_sayisi']);

@@ -9,6 +9,7 @@ import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { sayi, yuzde } from '@/uygulama/bicim';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
+import ZamanGorunumu from '../firsatlar/gorunumler/ZamanGorunumu';
 import { Bolunmus } from '../ortak/Bolunmus';
 import stiller from '../ortak/crm.module.css';
 import { GrupPanosu } from '../ortak/GrupPanosu';
@@ -212,9 +213,9 @@ function HuniGorunumu() {
 }
 
 /**
- * Aday listesinin öteki görünümleri: tablo, pano, liste ve ayrıntı, huni, özet tablo ve takvim.
- * Bu dosya ayrı parçadır (chunk). Yalnız "Liste" dışında bir görünüm seçilince indirilir.
- * Zaman çizelgesi yoktur. Sunucudaki süre kaydı yalnız fırsatları tutar.
+ * Aday listesinin öteki görünümleri: tablo, pano, liste ve ayrıntı, huni, özet tablo, takvim ve
+ * zaman çizelgesi. Bu dosya ayrı parçadır (chunk). Yalnız "Liste" dışında bir görünüm seçilince
+ * indirilir. Zaman çizelgesi adaylara harcanan süreyi gösterir.
  */
 export default function AdayGorunumleri({
   gorunum,
@@ -271,5 +272,7 @@ export default function AdayGorunumleri({
       );
     case 'takvim':
       return <TakvimGorunumu adres="/crm/adaylar" kayitTuru="aday" />;
+    case 'zaman':
+      return <ZamanGorunumu adres="/crm/adaylar" kayitTuru="aday" />;
   }
 }

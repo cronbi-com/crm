@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  notFound,
   redirect,
   type AnyRoute,
   type ErrorComponentProps,
@@ -10,29 +11,49 @@ import {
 import { lazy, Suspense } from 'react';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
-import { ADRESLER, type AdresTanimi } from '@/uygulama/adresler';
-import { MODUL_KOKU, disYol, icYol } from './adresDonusumu';
+import { ADRESLER, AY_BICIMI, type AdresTanimi, type OzellikAdi } from '@/uygulama/adresler';
+import { KAPSAM_AYLARI } from '@/uygulama/hooks/useKapsam';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { ozellikBileseni } from '@/uygulama/ozellikYukleyici';
+import { MODUL_KOKU, disYol, icYol, kapaliDisYol, type ModulKokleri } from './adresDonusumu';
 import { BulunamadiDurumu, ModulKoku } from './ModulKoku';
 
 /**
  * Modülün yönlendiricisi.
  *
  * Rotalar uygulamanın tek adres tablosundan (`adresler.ts`) gelir. Burada yol yazılmaz.
- * Yalnız satış takibi (CRM) adresleri alınır. Sayfalar özelliğin kendi girişinden yüklenir.
+ * Modülün iki yarısı vardır:
+ * - Satış takibi (CRM): `/crm/...` adresleri. Ev sahibindeki kökü `tabanYol` seçeneğidir.
+ * - Satış ortaklığı (hakediş): uygulamanın öteki adresleri. Kökü `ortaklikYolu` seçeneğidir.
+ *   Ev sahibi bu kökü vermezse modül yalnız satış takibi adreslerini tanır.
  * Uygulamanın yönlendiricisi (`uygulama/yonlendirici`) içe aktarılmaz.
  * O dosya içe aktarılınca tarayıcı geçmişine bağlanan ikinci bir yönlendirici kurar.
  */
 
-/** Modülün gösterdiği adresler. */
+/** Satış takibi adresleri. */
 export const MODUL_ADRESLERI: readonly AdresTanimi[] = ADRESLER.filter((a) => a.ozellik === 'crm');
+
+/**
+ * Modülde olmayan özellikler.
+ * Giriş ve çıkış ev sahibinin işidir. Bu yüzden giriş ekranı modülde yoktur.
+ */
+const MODUL_DISI_OZELLIKLER: readonly OzellikAdi[] = ['giris'];
+
+/** Satış ortaklığı adresleri: hakediş, ağ, müşteriler, ödemeler, belgeler ve yönetim ekranları. */
+export const ORTAKLIK_ADRESLERI: readonly AdresTanimi[] = ADRESLER.filter(
+  (a) => a.ozellik !== 'crm' && !MODUL_DISI_OZELLIKLER.includes(a.ozellik),
+);
 
 /** Modülün köküne gelen kullanıcının gittiği adres. */
 export const ACILIS_YOLU = '/crm/adaylar';
 
+/** Ay kapanışı ekranının aysız adresi. Ev sahibinin menüsü ayı bilmez ve bu adresi açar. */
+const AY_KAPANISI_KOKU = '/yonetim/ay-kapanisi';
+
 // Özelliğin girişi ayrı parçadır (chunk). Her ekran da kendi parçasını açılınca indirir.
 const CrmSayfasi = lazy(() => import('@/ozellik/crm'));
 
-function sayfaKur(kimlik: string) {
+function crmSayfasiKur(kimlik: string) {
   return function ModulSayfasi() {
     return (
       <Suspense fallback={<YukleniyorDurumu />}>
@@ -42,60 +63,116 @@ function sayfaKur(kimlik: string) {
   };
 }
 
+/** Ortaklık sayfası uygulamadaki gibi yerleşime göre yüklenir: telefon ya da masaüstü parçası. */
+function ortaklikSayfasiKur(ozellik: OzellikAdi, kimlik: string) {
+  return function OrtaklikSayfasi() {
+    const Sayfa = ozellikBileseni(ozellik, useYerlesim());
+    return (
+      <Suspense fallback={<YukleniyorDurumu />}>
+        <Sayfa adresKimligi={kimlik} />
+      </Suspense>
+    );
+  };
+}
+
 function HataSayfasi({ reset }: ErrorComponentProps) {
   return <HataDurumu tekrarDene={reset} />;
 }
 
-const kokRota = createRootRoute({
-  component: ModulKoku,
-  notFoundComponent: BulunamadiDurumu,
-  errorComponent: HataSayfasi,
-});
-
-function rotaKur(adres: AdresTanimi): AnyRoute {
-  return createRoute({
-    getParentRoute: () => kokRota,
-    path: adres.yol,
-    staticData: { adresKimligi: adres.kimlik, acik: false },
-    component: sayfaKur(adres.kimlik),
-  });
+/** `$ay` parametresi `2026-11` biçiminde değilse bulunamadı ekranı açılır. */
+function ayiDenetle({ params }: { params: Record<string, string> }) {
+  if ('ay' in params && !AY_BICIMI.test(params.ay)) {
+    throw notFound();
+  }
 }
 
-/** Modülün kökü boş bir sayfa değildir. Kullanıcı aday listesine gider. */
-const acilisRotasi = createRoute({
-  getParentRoute: () => kokRota,
-  path: MODUL_KOKU,
-  beforeLoad: () => {
-    throw redirect({ to: ACILIS_YOLU, replace: true });
-  },
-});
+/** Rota ağacını kurar. Her yönlendiricinin kendi ağacı vardır. */
+function rotaAgaciKur(ortaklikVar: boolean) {
+  const kokRota = createRootRoute({
+    component: ModulKoku,
+    notFoundComponent: BulunamadiDurumu,
+    errorComponent: HataSayfasi,
+  });
 
-const rotaAgaci = kokRota.addChildren([acilisRotasi, ...MODUL_ADRESLERI.map(rotaKur)]);
+  const crmRotasi = (adres: AdresTanimi): AnyRoute =>
+    createRoute({
+      getParentRoute: () => kokRota,
+      path: adres.yol,
+      staticData: { adresKimligi: adres.kimlik, acik: false },
+      component: crmSayfasiKur(adres.kimlik),
+    });
+
+  const ortaklikRotasi = (adres: AdresTanimi): AnyRoute =>
+    createRoute({
+      getParentRoute: () => kokRota,
+      path: adres.yol,
+      // Modülde oturum kapısı her ekranda aynıdır. Bu yüzden `acik` burada kullanılmaz.
+      staticData: { adresKimligi: adres.kimlik, acik: false },
+      beforeLoad: ayiDenetle,
+      component: ortaklikSayfasiKur(adres.ozellik, adres.kimlik),
+    });
+
+  /** Satış takibinin kökü boş bir sayfa değildir. Kullanıcı aday listesine gider. */
+  const acilisRotasi = createRoute({
+    getParentRoute: () => kokRota,
+    path: MODUL_KOKU,
+    beforeLoad: () => {
+      throw redirect({ to: ACILIS_YOLU, replace: true });
+    },
+  });
+
+  /** Ay kapanışı aysız açılırsa güncel aya gider. Uygulamanın menüsü de bu ayı açar. */
+  const ayKapanisiRotasi = createRoute({
+    getParentRoute: () => kokRota,
+    path: AY_KAPANISI_KOKU,
+    beforeLoad: () => {
+      throw redirect({
+        to: '/yonetim/ay-kapanisi/$ay',
+        params: { ay: KAPSAM_AYLARI[0] },
+        replace: true,
+      });
+    },
+  });
+
+  return kokRota.addChildren([
+    acilisRotasi,
+    ...MODUL_ADRESLERI.map(crmRotasi),
+    ...(ortaklikVar ? [ayKapanisiRotasi, ...ORTAKLIK_ADRESLERI.map(ortaklikRotasi)] : []),
+  ]);
+}
 
 export interface ModulYonlendiriciSecenegi {
-  /** Modülün ev sahibindeki kök yolu. Örnek: `/panel/crm`. */
+  /** Satış takibinin ev sahibindeki kök yolu. Örnek: `/panel/crm`. */
   tabanYol: string;
+  /** Satış ortaklığı sayfalarının ev sahibindeki kök yolu. Örnek: `/panel/ortaklik`. */
+  ortaklikYolu?: string;
   gecmis: RouterHistory;
 }
 
+/** Yönlendirici seçeneklerinden kök yolları kurar. */
+export function modulKokleri(secenek: { tabanYol: string; ortaklikYolu?: string }): ModulKokleri {
+  return { crm: secenek.tabanYol, ortaklik: secenek.ortaklikYolu };
+}
+
 /**
- * Yönlendiriciyi kurar. İç adres `/crm/...` biçimindedir.
- * Tarayıcıdaki adres taban yolla başlar. İki yönde çeviri burada yapılır.
+ * Yönlendiriciyi kurar. İç adres uygulamadaki adrestir: `/crm/...`, `/hakedis`, `/yonetim/...`.
+ * Tarayıcıdaki adres ev sahibinin köküyle başlar. İki yönde çeviri burada yapılır.
+ * Çevrilen her adres bir kökün altındadır. Modül ev sahibinin bilmediği adres üretmez.
  * Kaydırma yerini modül yönetmez. Sayfayı kaydıran ev sahibidir.
  */
-export function modulYonlendiricisiOlustur({ tabanYol, gecmis }: ModulYonlendiriciSecenegi) {
+export function modulYonlendiricisiOlustur(secenek: ModulYonlendiriciSecenegi) {
+  const kokler = modulKokleri(secenek);
   const yonlendirici = createRouter({
-    routeTree: rotaAgaci,
-    history: gecmis,
+    routeTree: rotaAgaciKur(secenek.ortaklikYolu !== undefined),
+    history: secenek.gecmis,
     rewrite: {
       input: ({ url }) => {
-        const ic = icYol(url.pathname, tabanYol);
+        const ic = icYol(url.pathname, kokler);
         if (ic !== null) url.pathname = ic;
         return url;
       },
       output: ({ url }) => {
-        const dis = disYol(url.pathname, tabanYol);
-        if (dis !== null) url.pathname = dis;
+        url.pathname = disYol(url.pathname, kokler) ?? kapaliDisYol(url.pathname, kokler);
         return url;
       },
     },

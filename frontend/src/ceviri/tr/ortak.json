@@ -58,7 +58,9 @@
     "crmKullanicilar": "Kullanıcılar",
     "crmDenetimKaydi": "Denetim kaydı",
     "crmAbonelik": "Abonelik",
-    "crmAra": "Arama"
+    "crmAra": "Arama",
+    "crmUrunler": "Ürünler",
+    "crmBaglantilar": "Hesap bağlantıları"
   },
   "roller": {
     "sahip": "Sahip",

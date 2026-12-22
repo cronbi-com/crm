@@ -4,6 +4,10 @@
  * İki ayrı dönüşüm vardır:
  * 1. API adresi: `/api/v1/<yol>` adresini ev sahibinin API biçimine çevirir.
  * 2. Sayfa adresi: tarayıcıdaki yolu modülün iç yoluna çevirir ve geri çevirir.
+ *
+ * Modülün ev sahibinde iki kökü olabilir:
+ * - Satış takibi kökü. Örnek: `/panel/crm/adaylar` yolu `/crm/adaylar` olur.
+ * - Ortaklık kökü. Örnek: `/panel/ortaklik/hakedis` yolu `/hakedis` olur.
  */
 
 import { API_KOKU } from '@/baglanti/api/istemci';
@@ -11,8 +15,24 @@ import { API_KOKU } from '@/baglanti/api/istemci';
 /** Frappe tarafında REST yolunu karşılayan yöntem. */
 export const FRAPPE_YONTEMI = 'sales_partner_core.rest.yonlendir';
 
-/** Modülün iç adreslerinin ortak ilk parçası. Adres tablosundaki yollar bununla başlar. */
+/** Satış takibi (CRM) adreslerinin ortak ilk parçası. Adres tablosundaki yollar bununla başlar. */
 export const MODUL_KOKU = '/crm';
+
+/** Satış ortaklığı (hakediş) sayfalarının iç kökü. Uygulamanın "Bugün" ekranı bu adrestedir. */
+export const ORTAKLIK_KOKU = '/';
+
+/**
+ * Modülün ev sahibindeki kök yolları.
+ * Örnek: `{ crm: '/panel/crm', ortaklik: '/panel/ortaklik' }`.
+ * `ortaklik` verilmezse modül yalnız satış takibi adreslerini çevirir.
+ */
+export interface ModulKokleri {
+  crm: string;
+  ortaklik?: string;
+}
+
+/** Tek metin verilirse satış takibi köküdür. */
+export type KokSecenegi = string | ModulKokleri;
 
 export type ApiSecenegi =
   /** REST sunucusu. `taban` verilmezse `/api/v1` kullanılır. */
@@ -71,26 +91,67 @@ export function tabanYoluDuzenle(tabanYol: string): string {
   return duzenli === '/' ? '' : duzenli;
 }
 
+function kokleriCoz(kokler: KokSecenegi): { crm: string; ortaklik: string | null } {
+  if (typeof kokler === 'string') return { crm: tabanYoluDuzenle(kokler), ortaklik: null };
+  return {
+    crm: tabanYoluDuzenle(kokler.crm),
+    ortaklik: kokler.ortaklik === undefined ? null : tabanYoluDuzenle(kokler.ortaklik),
+  };
+}
+
+/** Yol kökün kendisi mi ya da kökün altında mı? */
+function kokAltinda(yol: string, kok: string): boolean {
+  return yol === kok || yol.startsWith(`${kok}/`);
+}
+
+/** İç yol satış takibine mi ait? `/crm` ve `/crm/...` aittir. `/crm-eski` ait değildir. */
+function crmYoluMu(icYolu: string): boolean {
+  return kokAltinda(icYolu, MODUL_KOKU);
+}
+
 /**
  * Tarayıcıdaki yolu modülün iç yoluna çevirir.
- * Örnek: taban `/panel/crm` ise `/panel/crm/adaylar` yolu `/crm/adaylar` olur.
- * Yol tabanın altında değilse `null` döner.
+ * Örnek: `/panel/crm/adaylar` yolu `/crm/adaylar` olur.
+ * Örnek: `/panel/ortaklik/hakedis` yolu `/hakedis` olur. `/panel/ortaklik` yolu `/` olur.
+ * Yol iki kökün de altında değilse `null` döner.
+ * Satış takibi adresi ortaklık kökünün altında kabul edilmez. Her ekranın tek adresi vardır.
  */
-export function icYol(disYol: string, tabanYol: string): string | null {
-  const taban = tabanYoluDuzenle(tabanYol);
-  if (disYol === taban || disYol === `${taban}/`) return MODUL_KOKU;
-  if (!disYol.startsWith(`${taban}/`)) return null;
-  return `${MODUL_KOKU}${disYol.slice(taban.length)}`;
+export function icYol(disYol: string, kokler: KokSecenegi): string | null {
+  const { crm, ortaklik } = kokleriCoz(kokler);
+  if (disYol === crm || disYol === `${crm}/`) return MODUL_KOKU;
+  if (disYol.startsWith(`${crm}/`)) return `${MODUL_KOKU}${disYol.slice(crm.length)}`;
+  if (ortaklik === null) return null;
+  if (disYol === ortaklik || disYol === `${ortaklik}/`) return ORTAKLIK_KOKU;
+  if (!disYol.startsWith(`${ortaklik}/`)) return null;
+  const ic = disYol.slice(ortaklik.length);
+  return crmYoluMu(ic) ? null : ic;
 }
 
 /**
  * Modülün iç yolunu tarayıcıdaki yola çevirir.
- * Örnek: taban `/panel/crm` ise `/crm/adaylar` yolu `/panel/crm/adaylar` olur.
- * Yol modülün iç yolu değilse `null` döner.
+ * Örnek: `/crm/adaylar` yolu `/panel/crm/adaylar` olur. `/hakedis` yolu `/panel/ortaklik/hakedis` olur.
+ * Yol satış takibine ait değilse ve ortaklık kökü yoksa `null` döner.
  */
-export function disYol(icYolu: string, tabanYol: string): string | null {
-  const taban = tabanYoluDuzenle(tabanYol);
-  if (icYolu === MODUL_KOKU) return taban || '/';
-  if (!icYolu.startsWith(`${MODUL_KOKU}/`)) return null;
-  return `${taban}${icYolu.slice(MODUL_KOKU.length)}`;
+export function disYol(icYolu: string, kokler: KokSecenegi): string | null {
+  const { crm, ortaklik } = kokleriCoz(kokler);
+  if (icYolu === MODUL_KOKU) return crm || '/';
+  if (icYolu.startsWith(`${MODUL_KOKU}/`)) return `${crm}${icYolu.slice(MODUL_KOKU.length)}`;
+  if (ortaklik === null || !icYolu.startsWith('/')) return null;
+  if (icYolu === ORTAKLIK_KOKU) return ortaklik || '/';
+  return `${ortaklik}${icYolu}`;
+}
+
+/**
+ * Yolu her durumda modülün bir kökünün altında tutar. Modül ev sahibinin bilmediği adrese gitmez.
+ * - Yol zaten bir kökün altındaysa değişmez.
+ * - Değilse yol iç yol sayılır ve doğru kökün altına alınır.
+ *   Örnek: sunucunun verdiği `/hakedis/2026-11` kaynak adresi `/panel/ortaklik/hakedis/2026-11` olur.
+ * - Ortaklık kökü yoksa satış takibi dışındaki yol satış takibi kökünün altında kalır.
+ *   Modül o adreste "Sayfa bulunamadı" der.
+ */
+export function kapaliDisYol(yol: string, kokler: KokSecenegi): string {
+  const { crm, ortaklik } = kokleriCoz(kokler);
+  if (kokAltinda(yol, crm) || (ortaklik !== null && kokAltinda(yol, ortaklik))) return yol;
+  const icYolu = yol.startsWith('/') ? yol : `/${yol}`;
+  return disYol(icYolu, kokler) ?? (`${crm}${icYolu === '/' ? '' : icYolu}` || '/');
 }

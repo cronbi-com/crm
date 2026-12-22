@@ -1,10 +1,11 @@
 /**
- * CRM teklif uçları: ürün kataloğu, teklif hesabı, teklif kaydı ve durumu.
+ * CRM teklif uçları: teklif hesabı, teklif kaydı ve durumu. Ürün kataloğu `crmUrun.ts` dosyasındadır.
  *
  * İskontoyu, KDV'yi, kur çevrimini ve toplamları burası hesaplar. Ön yüz yalnız gösterir.
  * Kurlar örnek değerlerdir. Yetki kuralı fırsatla aynıdır: ortak yalnız kendi fırsatının teklifini görür.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
+import { haftaGunluTarih } from './bicim';
 import {
   acikMi,
   bildirimEkle,
@@ -20,9 +21,10 @@ import {
   yazanBaglami,
 } from './crm';
 import {
+  kalemiSabitle,
   ORNEK_KURLAR,
-  URUNLER,
   type FirsatKaydi,
+  type TeklifBaglantisiKaydi,
   type TeklifKalemiKaydi,
   type TeklifKaydi,
 } from './crmVeri';
@@ -32,7 +34,6 @@ import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './y
 
 type ParaBirimi = Sema<'CrmParaBirimi'>;
 
-const urunHaritasi = new Map(URUNLER.map((u) => [u.kod, u]));
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
 const DURUM_ADLARI: Record<Sema<'CrmTeklifDurumu'>, string> = {
   taslak: 'Taslak',
@@ -62,14 +63,14 @@ export function hesapla(
 ): Sema<'CrmTeklifOnizleme'> {
   const kur = ORNEK_KURLAR[paraBirimi];
   // Hesap kuruş cinsinden tam sayıyla yapılır. Böylece yarım kuruş her zaman yukarı yuvarlanır.
+  // Ürünün adı, fiyatı ve özellikleri kaleme kopyalanmıştır. Hesap bu kopyayla yapılır.
   const kuruslar = kalemler.map((k) => {
-    const urun = urunHaritasi.get(k.urun_kodu);
-    const birim = Math.round(((urun?.birim_fiyat ?? 0) / kur) * 100);
+    const birim = Math.round(((k.birim_fiyat ?? 0) / kur) * 100);
     const ara = birim * k.miktar;
     const iskonto = Math.round((ara * onBinde(k.iskonto_orani)) / 10_000);
-    const kdvOrani = urun?.kdv_orani ?? 0;
+    const kdvOrani = k.kdv_orani ?? 0;
     const kdv = Math.round(((ara - iskonto) * onBinde(kdvOrani)) / 10_000);
-    return { k, urun, birim, ara, iskonto, kdvOrani, kdv, toplam: ara - iskonto + kdv };
+    return { k, birim, ara, iskonto, kdvOrani, kdv, toplam: ara - iskonto + kdv };
   });
   const lira = (deger: number) => deger / 100;
   const topla = (alan: 'ara' | 'iskonto' | 'kdv' | 'toplam') =>
@@ -78,7 +79,8 @@ export function hesapla(
     para_birimi: paraBirimi,
     kalemler: kuruslar.map((s): Sema<'CrmTeklifKalemi'> => ({
       urun_kodu: s.k.urun_kodu,
-      urun_adi: s.urun?.ad ?? s.k.urun_kodu,
+      urun_adi: s.k.urun_adi ?? s.k.urun_kodu,
+      ozellikler: [...(s.k.ozellikler ?? [])],
       miktar: s.k.miktar,
       birim_fiyat: lira(s.birim),
       iskonto_orani: s.k.iskonto_orani,
@@ -126,9 +128,9 @@ function dogrula(alanlar: unknown): Dogrulama {
   const kalemler: TeklifKalemiKaydi[] = [];
   for (const ham of a.kalemler as unknown[]) {
     const k = nesne(ham);
-    if (typeof k.urun_kodu !== 'string' || !urunHaritasi.has(k.urun_kodu)) {
-      return { gecerli: false, mesaj: 'Her kalemde ürünü listeden seçin.' };
-    }
+    // Kapalı ürün yeni teklifte seçilemez.
+    const urun = crmDeposu().urunler.find((u) => u.kod === k.urun_kodu && u.etkin);
+    if (!urun) return { gecerli: false, mesaj: 'Her kalemde ürünü listeden seçin.' };
     if (typeof k.miktar !== 'number' || !Number.isInteger(k.miktar) || k.miktar < 1) {
       return { gecerli: false, mesaj: 'Miktar en az 1 olmalı.' };
     }
@@ -136,7 +138,9 @@ function dogrula(alanlar: unknown): Dogrulama {
     if (typeof iskonto !== 'number' || !Number.isFinite(iskonto) || iskonto < 0 || iskonto > 100) {
       return { gecerli: false, mesaj: 'İskonto yüzdesi 0 ile 100 arasında olmalı.' };
     }
-    kalemler.push({ urun_kodu: k.urun_kodu, miktar: k.miktar, iskonto_orani: iskonto / 100 });
+    kalemler.push(
+      kalemiSabitle({ urun_kodu: urun.kod, miktar: k.miktar, iskonto_orani: iskonto / 100 }, urun),
+    );
   }
   return {
     gecerli: true,
@@ -146,12 +150,45 @@ function dogrula(alanlar: unknown): Dogrulama {
   };
 }
 
-function gorunenFirsat(b: Baglam, kod: unknown): FirsatKaydi | null {
+/** Açık sayfanın ön yüzdeki yolu. Adreste yalnız belirteç vardır. */
+export const baglantiYolu = (belirtec: string) => `/teklif/${belirtec}`;
+
+/** Örnek sunucunun açık site adresi. Gerçek sunucu bu adresi kendi ayarından okur. */
+function siteAdresi(): string {
+  const kok = typeof location === 'undefined' ? 'http://localhost' : location.origin;
+  return `${kok}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
+}
+
+/** Bağlantının hangi güne kadar çalıştığını söyleyen cümle. */
+export function baglantiCumlesi(bitis: string): string {
+  return `Bu bağlantı ${haftaGunluTarih(bitis)} gününe kadar çalışır. O gün de çalışır.`;
+}
+
+/** Teklifin geçerli bağlantısı. İptal edilen ve süresi dolan bağlantı geçerli değildir. */
+export function gecerliBaglanti(teklifKodu: string): TeklifBaglantisiKaydi | undefined {
+  return crmDeposu().teklifBaglantilari.find(
+    (k) => k.teklif_kodu === teklifKodu && !k.iptal && k.bitis_tarihi >= meta.bugun,
+  );
+}
+
+export function baglantiSatiri(k: TeklifBaglantisiKaydi): Sema<'CrmTeklifBaglantisi'> {
+  const yol = baglantiYolu(k.belirtec);
+  return {
+    belirtec: k.belirtec,
+    adres: `${siteAdresi()}${yol}`,
+    yol,
+    bitis_tarihi: k.bitis_tarihi,
+    cumle: baglantiCumlesi(k.bitis_tarihi),
+  };
+}
+
+export function gorunenFirsat(b: Baglam, kod: unknown): FirsatKaydi | null {
   const firsat = crmDeposu().firsatlar.find((f) => f.kod === kod);
   return firsat && gorebilir(b, firsat.sahip_kodu) ? firsat : null;
 }
 
 function teklifSatiri(b: Baglam, t: TeklifKaydi, firsat: FirsatKaydi): Sema<'CrmTeklif'> {
+  const baglanti = gecerliBaglanti(t.kod);
   return {
     kod: t.kod,
     firsat_kodu: t.firsat_kodu,
@@ -163,6 +200,7 @@ function teklifSatiri(b: Baglam, t: TeklifKaydi, firsat: FirsatKaydi): Sema<'Crm
     olusturma_tarihi: t.olusturma_tarihi,
     gecerlilik_tarihi: t.gecerlilik_tarihi,
     ...hesapla(t.kalemler, t.para_birimi),
+    baglanti: baglanti ? baglantiSatiri(baglanti) : null,
     surum: t.surum,
   };
 }
@@ -173,12 +211,6 @@ async function govdeOku(request: Request): Promise<Record<string, unknown> | nul
 }
 
 export const crmTeklifIsleyicileri: HttpHandler[] = [
-  http.get(`${API}/crm/urunler`, () => {
-    const b = baglamAl();
-    if (b instanceof HttpResponse) return b;
-    return yanit({ urunler: URUNLER.map((u) => ({ ...u })) } satisfies Sema<'CrmUrunListesi'>);
-  }),
-
   http.get(`${API}/crm/teklifler`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;

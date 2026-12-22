@@ -12,7 +12,7 @@ Bu bölüm 22 Aralık 2026 Salı günü gece yazıldı. Aşağıdaki bölümlerl
 
 ### Biten işler
 
-- Sözleşmede 148 uç vardır. Frappe sunucusu 147 ucu sunar. Eksik tek uç Keycloak girişidir.
+- Frappe sunucusu ön yüzün kullandığı bütün uçları sunar.
 - Hakediş sunucusu Frappe üzerinde çalışır. Açıklama, rapor, akıllı süzgeç ve "Süren işler" uçları da yazıldı.
 - Personel yeni adayda satış temsilcisini seçer. Hakediş ortağı fırsatın sahibinden gelir.
 - İskonto tutarı sıfırsa teklif belgesinde ve ekranda iskonto sütunu ve satırı görünmez.
@@ -42,9 +42,62 @@ Bu bölüm 22 Aralık 2026 Salı günü gece yazıldı. Aşağıdaki bölümlerl
 | CRM tarayıcı testleri (Chromium ve WebKit) | 270 testin 270'i geçti |
 | Ön yüz birim testleri | 20 hata var. Hepsi bu işten önce de vardı |
 
+### 23 Aralık 2026 Çarşamba günü eklenenler
+
+Proje sahibi kalan eksiklerin kapatılmasını istedi. Keycloak girişi istenmedi ve kapsam dışıdır.
+
+- "Ürünler" ekranı eklendi. Üç Segika paketi özellikleriyle katalogdadır. Paket fiyatları örnek değerdir.
+- Teklif web bağlantısıyla da paylaşılır. Müşteri bağlantıyı giriş yapmadan açar.
+- Görev listesi yedi, destek listesi yedi, kurum listesi yedi, aday listesi sekiz, kişi listesi beş görünümle açılır.
+- Özel alanlar aday, fırsat, kurum ve kişi formunda çalışır.
+- Kişi ve kurum da içe aktarılır. Excel dosyası kabul edilir.
+- "Hesap bağlantıları" ekranı eklendi: Gmail, Outlook, Google Takvim ve Microsoft Takvim.
+- Gelen ve giden e-posta kaydın geçmişinde görünür. Müşteri yanıt verince satış temsilcisi bildirim alır.
+- Yeni hakediş ekranları yönetim paneline `/ortaklik` adresiyle bağlandı. Eski ekranlar `/hakedis-eski` adresindedir.
+- Yeni hakediş uygulaması kuruluyken eski hakediş kaydı üretilmez ve eski ekranın yazma işlemleri reddedilir.
+- Eski hakediş kayıtlarını taşıyan araç yazıldı. Araç önce deneme kipinde çalışır.
+- CRM rolündeki kullanıcı panelin sol şeridinde yalnız CRM ve Destek bölümlerini görür.
+- İki proje arasındaki veri yalıtımı testlerle sınandı. Bulunan sızıntılar kapatıldı.
+
+Doğrulama, 23 Aralık 2026 Çarşamba günü:
+
+| Kontrol | Sonuç |
+|---|---|
+| Sunucu testleri (bench) | 781 test geçti, 1 atlandı |
+| Hakedişin Frappe gerektirmeyen testleri | 276 test geçti, 2 atlandı |
+| tradehub_core rol ve koruma testleri | 113 test geçti |
+| Ön yüzün kullandığı uçlar | Hepsi sunucuda var |
+| Ön yüz gerçek sunucuda, tarayıcıda | 43 adımın 43'ü geçti |
+| Panel gerçek girişle, tarayıcıda | 57 kontrolün 57'si geçti |
+| CRM tarayıcı testleri (Chromium ve WebKit) | 368 testin 368'i geçti |
+
+Bu günün açık noktaları:
+
+- Gerçek Google, Microsoft ve Mailgun hesabıyla hiçbir deneme yapılmadı.
+- Posta ve takvimi Frappe'nin kendi zamanlayıcısı çeker. Yerel kurulumda zamanlayıcı çalışmaz.
+- Giden e-postanın geçmişe düşmesi için posta kutusunun "gönderilenler" klasörü ayrıca okunmalıdır.
+- Özel alan sütunları içe aktarılmaz.
+- Ürün kataloğu, e-posta ayarları, hazır yanıtlar ve abonelik iki proje arasında ortaktır.
+- E-postayla hatırlatma yoktur. Bu iş zamanlanmış görev ister.
+
+### Gönderim
+
+Gönderimler 22 Aralık 2026 Salı günü gece yapıldı.
+
+| Depo | Dal | Commit | Durum |
+|---|---|---|---|
+| `tradehub-tr/tradehub_core` | `version-15` | `ccc6e334` ve sonraki koruma commit'i | Ana dala gönderildi |
+| `tradehub-tr/admin-panel` | `master` | `5d966e85` | Ana dala gönderildi |
+| `cronbi-com/crm` | `main` | `148cbca` | Yeni depo, herkese açık, MIT lisanslı |
+| `sales-partner-web` | `feat/crm` | `887b478` | Yerel commit, gönderilmedi |
+| `sales-partner-core` | `feat/crm` | `2bb0f66` | Yerel commit, deponun uzak adresi yok |
+
+- İki ekip deposunda ana dala gönderim alpha sunucusuna otomatik yayın başlatır.
+- `cronbi-com/crm` deposunun kökü Frappe uygulamasıdır. Ön yüz `frontend` klasöründedir.
+- `cronbi-com/crm` içeriğini `/Users/w6x/Developer/ajan-calisma/cronbi-crm/topla.sh` betiği iki kaynak depodan toplar.
+
 ### Açık kalanlar
 
-- Keycloak girişi sunucuda yoktur. Kimlik sunucusu kararı bekler.
 - Gerçek Mailgun gönderimi denenmedi.
 - Müşteri e-postayla yanıt verince bildirim gitmez.
 - Özel alanlar yalnız aday formunda çalışır.
@@ -74,7 +127,7 @@ Proje sahibi 22 Aralık 2026 Salı günü üç liste verdi. Aşağıdaki tablo o
 | Aday (lead) yönetimi | Var | Kaynak tutulur. Yönetim ekibi sorumlu atar. Aday fırsata dönüşür. |
 | Satış hattı (pipeline) | Var | Aşama, tutar, kapanış günü, kazanma olasılığı ve kayıp nedeni var. |
 | Sürükle bırak pano | Var | Fareyle çalışan kullanıcı kartı başka aşamaya sürükler. Taşımayı sunucu yapar. Dokunmatik ekranda fırsat kendi sayfasından taşınır. |
-| Liste görünümleri | Var | Fırsat listesi yedi görünümle açılır. Aday listesi yedi, kurum listesi beş, kişi listesi dört görünümle açılır. Destek listesi üç görünümle açılır. Görünüm adreste durur. |
+| Liste görünümleri | Var | Fırsat listesi yedi görünümle açılır. Aday listesi yedi, kurum listesi beş, kişi listesi dört görünümle açılır. Destek listesi dört görünümle açılır. Görünüm adreste durur. |
 | Destek talepleri | Var | Satış öncesi soru ve satış sonrası destek aynı listededir. Ekip talebi yanıtlar, iç not yazar ve durumunu değiştirir. Sırayı, süreyi ve geçişi sunucu belirler. |
 | Fırsatın 11 temel sorusu | Var | Fırsat sayfası soruları cevaplar. Eksik cevabı sunucu söyler. |
 | Görüşme, görev ve not | Var | Arama, toplantı, e-posta ve ziyaret kaydedilir. Görev eklenir ve tamamlanır. |
@@ -91,7 +144,7 @@ Proje sahibi 22 Aralık 2026 Salı günü üç liste verdi. Aşağıdaki tablo o
 | Kayıt sorumluluğu | Var | Aday ve fırsat sorumluyu gösterir. |
 | Veri doğrulama | Var | Sunucu form değerlerini şemayla doğrular. |
 | Çok kiracılı yapı ve veri yalıtımı | Kısmen | Ortak yalnız kendi kaydını görür. Kiracı yalıtımı gerçek sunucunun işidir. |
-| Kullanıcı, rol ve izin yönetimi | Kısmen | "Kullanıcılar" ekranında işletme sahibi rolü değiştirir, hesabı kapatır ve açar. Sunucu son sahibi korur. Yeni kullanıcı ekleme ve izin tablosu yok. |
+| Kullanıcı, rol ve izin yönetimi | Kısmen | "Kullanıcılar" ekranında işletme sahibi rolü değiştirir, hesabı kapatır ve açar. Sunucu son sahibi korur. İşletme sahibi yeni kullanıcı davet eder. İzinleri sunucu verir. Davet e-postası ve daveti kabul ekranı yok. |
 | Abonelik, ücretlendirme ve hesap yaşam döngüsü | Kısmen | "Abonelik" ekranı planı, bitiş gününü ve ödeme geçmişini gösterir. Sahip havaleyle yaptığı ödemeyi bildirir. Sahip ya da muhasebe onaylar. Plan değiştirme ve kendiliğinden askıya alma yok. |
 | Denetim kaydı (audit log) | Var | "Denetim kaydı" ekranı kimin, ne zaman, ne yaptığını gösterir. Sunucu her yazma işlemini kaydeder, süzer ve sayfalar. |
 
@@ -299,6 +352,59 @@ Bu beş iş 22 Aralık 2026 Salı günü eklendi. Hepsi örnek sunucuyla çalı�
 - Modül panelin koyu temasını almaz.
 - Satıcı menüsü veritabanından gelir ve eski adları gösterir. Bağlantılar modüle yönlenir.
 
+### Yönetim panelinde hakediş ekranları
+
+Proje sahibi 22 Aralık 2026 Salı günü hakediş çatısının da birleşmesine karar verdi.
+İki ürün çakışırsa yeni hakediş ürünü geçerlidir. Eski hakediş ekranları silinmedi.
+
+- Modülün ikinci kökü vardır. Seçeneğin adı `ortaklikYolu` seçeneğidir.
+- Panelin `/ortaklik` adresi uygulamanın `/` adresidir. Bu ekran "Bugün" ekranıdır.
+- Panelin `/ortaklik/hakedis/2026-11` adresi uygulamanın `/hakedis/2026-11` adresidir.
+- Panelin `/ortaklik/yonetim/...` adresleri uygulamanın `/yonetim/...` adresleridir.
+- `/crm` adresleri eskisi gibi çalışır. Satış takibi adresi `/ortaklik` altında açılmaz.
+- Panel `ortaklikYolu` vermezse modül yalnız satış takibi ekranlarını çizer.
+- Uygulamanın kabuğu panelde çizilmez. Yan menü, alt sekmeler ve üst çubuk yoktur.
+- Giriş ekranı modülde yoktur. Girişi panel yapar.
+- Asistan sayfası modülde vardır. Adresi `/ortaklik/asistan` adresidir.
+- Karar kuyruğu ve süren işler şeridi ortaklık ekranlarında çizilir.
+- Karar kuyruğu yalnız geniş ekranda çizilir. Uygulamada da böyledir.
+- Bu iki şerit satış takibi ekranlarında çizilmez.
+- Her adres modülün bir kökünün altında kalır. Kural `kapaliDisYol` işlevindedir.
+- Sunucu iç adres verirse modül adresi doğru köke çevirir. Örnek adres `/hakedis/2026-11` adresidir.
+- Düz bağlantılar da yönlendiriciden geçer. Kod `src/modul/duzBaglanti.ts` dosyasındadır.
+- Dosya ve API adreslerine dokunulmaz. Örnek adres `/files/ozet.pdf` adresidir.
+- Ay kapanışı aysız açılırsa modül güncel aya gider.
+
+Panel tarafında şunlar değişti:
+
+- Eski adresler yeni ekrana gider. Örneğin `/hakedislerim` adresi `/ortaklik/hakedis` adresine gider.
+- Eski ekranlar `/hakedis-eski` adresinin altındadır. Menüde "Eski hakediş ekranları" grubundadır.
+- Eski saha rolü yeni ürünü kullanmaz. Bu kullanıcı eski ekranına gider.
+- Ortak ve ağ lideri girişte "Bugün" ekranına iner. Yönetim ekibi aday listesine iner.
+- Yalnız CRM rolü olan kullanıcının paneli dardır. Sol şeritte CRM ve Destek bölümleri vardır.
+- Panelin metin kutusu sarmalayıcısı modülün içinde çalışmaz. Sarmalayıcı asistanın soru kutusunu bozuyordu.
+
+#### Hakediş ekranlarının doğrulaması
+
+| Denetim | Sonuç | Açıklama |
+|---|---|---|
+| Modül testleri | `pass` | `npx vitest run src/modul`: 70 test geçti. |
+| Tür denetimi ve kod denetimi | `pass` | `npx tsc -b --noEmit` ve `npm run lint` geçti. |
+| Modül derlemesi ve örnek veri denetimi | `pass` | `npm run build:modul` ve panelin `check:no-mock` denetimi geçti. |
+| Panelde gerçek sunucuyla deneme | `pass` | Chromium, 1440 ve 320 piksel, ortak ve sahip: 48 denetim geçti. |
+| Asistan sorusu ve araması | `pass` | Soru akışı ve kayıt araması panelin içinde çalıştı. |
+| Eski saha rolüyle deneme | `not_run` | Yerel sunucuda eski saha rolünde kullanıcı yoktur. Kural birim testindedir. |
+| WebKit, gerçek cihaz ve koyu tema | `not_run` | Deneme yalnız Chromium ve açık temayla yapıldı. |
+
+#### Hakediş ekranlarında açık kalanlar
+
+- AI düğmeleri panelin içinde çalışmaz. AI katmanı uygulamanın kabuğundadır ve modülde yoktur.
+- Satış takibi ekranlarında da durum aynıdır.
+- Modülün tek stil dosyası büyüdü. Dosya 88 kB idi, şimdi 343 kB oldu.
+- Yönetici hesabının yeni üründe profili yoktur. Bu hesap ortaklık ekranında hata cümlesi görür.
+- Bugünkü veride hakediş ekranından satış kaydına giden hazır bağlantı yoktur.
+- Bu geçiş denemede modülün içine eklenen bir bağlantıyla yapıldı.
+
 ## Destek talepleri
 
 Proje sahibi 22 Aralık 2026 Salı günü destek taleplerinin de bu modülle birleşmesine karar verdi.
@@ -363,7 +469,7 @@ Proje sahibi 22 Aralık 2026 Salı günü destek taleplerinin de bu modülle bir
 - Tabloda "Yok" ve "Kısmen" yazan konular kaldı.
 - Aday listesinde zaman çizelgesi yok. Sunucudaki süre kaydı yalnız fırsatları tutar.
 - Kişi ve kurum listesinde huni, takvim ve zaman çizelgesi yok. Nedeni aşağıda yazıyor.
-- Gerçek Frappe bağlantısı yok. Hangi Frappe CRM'in kullanılacağını proje sahibi seçecek.
+- Sunucu resmî Frappe CRM uygulamasının üstünde çalışır. Proje sahibi bu kararı 22 Aralık 2026 Salı günü verdi.
 - Görev tamamlanınca odak sayfanın başına düşebilir. Tarayıcıda denenmedi.
 - Aşama, aday durumu ve kaynak listeleri sözleşmede sabittir. Frappe CRM bunları veri olarak tutar.
 

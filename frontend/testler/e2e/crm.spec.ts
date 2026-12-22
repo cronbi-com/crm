@@ -11,6 +11,7 @@
  * - axe 320 pikselde ve masaüstünde ciddi ihlal bulmaz.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { EXCEL_TURU, ornekExcelBaytlari } from '../../src/ozellik/crm/test/ornekExcel';
 import { kucukHedefleriBul } from '../yardimci';
 import {
   ac,
@@ -1084,7 +1085,7 @@ test.describe('CRM 320 piksel: içe aktarma', () => {
     await page.getByRole('button', { name: 'Adayları içe aktarın' }).click();
     await expect(page).toHaveURL(/\/crm\/adaylar\/ice-aktar$/);
     await expect(page.locator('h1')).toHaveText('Adayları içe aktarın');
-    await page.getByLabel('CSV dosyası', { exact: true }).setInputFiles({
+    await page.getByLabel('Excel ya da CSV dosyası', { exact: true }).setInputFiles({
       name: 'adaylar.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(
@@ -1248,7 +1249,7 @@ test.describe('CRM 320 piksel: özel alanlar', () => {
     await ac(page, '/crm/ayarlar/ozel-alanlar', { rol: 'sahip' });
     await expect(page.locator('h1')).toHaveText('Özel alanlar');
     await expect(page.getByText('Aday formunda 2 özel alan açık.')).toBeVisible();
-    const alanlar = page.getByRole('list', { name: 'Özel alanlar' }).locator('> li');
+    const alanlar = page.getByRole('list', { name: 'Aday formunun özel alanları' }).locator('> li');
     await expect(alanlar).toHaveCount(2);
     await expect(
       alanlar.nth(1).getByText('Seçenekleri şunlardır: Başlangıç, Mağaza, Kurumsal.'),
@@ -1294,7 +1295,10 @@ test.describe('CRM 320 piksel: özel alanlar', () => {
   test('işletme sahibi alanı düzenler, kapatır ve yeniden açar', async ({ page }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/ayarlar/ozel-alanlar', { rol: 'sahip' });
-    const ilk = page.getByRole('list', { name: 'Özel alanlar' }).locator('> li').first();
+    const ilk = page
+      .getByRole('list', { name: 'Aday formunun özel alanları' })
+      .locator('> li')
+      .first();
     await ilk.getByRole('button', { name: 'Alanı düzenleyin' }).click();
     const ad = page.getByRole('textbox', { name: 'Alanın adı' });
     await expect(ad).toHaveValue('Çalışan sayısı');
@@ -1331,7 +1335,9 @@ test.describe('CRM masaüstü: özel alanlar', () => {
         .getByRole('navigation', { name: 'Ana menü' })
         .getByRole('link', { name: 'Özel alanlar', exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Özel alanlar' }).locator('> li')).toHaveCount(2);
+    await expect(
+      page.getByRole('list', { name: 'Aday formunun özel alanları' }).locator('> li'),
+    ).toHaveCount(2);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -2320,7 +2326,7 @@ test.describe('CRM 320 piksel: izinler', () => {
     await expect(
       page.getByText('Kayıtları yalnız görebilirsiniz. Bu yüzden yeni kayıt ekleyemezsiniz.'),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'CSV dosyası seçin' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Dosya seçin' })).toHaveCount(0);
   });
 
   test('operasyon kayıt birleştiremez ve dosya silemez ama dosya ekler', async ({ page }) => {
@@ -2498,6 +2504,17 @@ test.describe('CRM 320 piksel: kullanıcı daveti', () => {
     await expect(satirlar).toHaveCount(8);
     const deniz = satirlar.filter({ hasText: 'Deniz Yurt' });
     await expect(deniz.getByText('Davet bekliyor', { exact: true })).toBeVisible();
+    // Davet e-postasını sunucu gönderir. Ekran bunu ve şifre adımını tek satırda söyler.
+    await expect(
+      deniz.getByText(
+        'Sunucu bu kişiye davet e-postası gönderir. Kişi şifresini o e-postadan belirler.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'Sunucu bu kişiye davet e-postası gönderir. Kişi şifresini o e-postadan belirler.',
+      ),
+    ).toHaveCount(1);
     await expect(deniz.getByText('Bu kullanıcı daveti henüz kabul etmedi.')).toBeVisible();
     await expect(deniz.getByRole('button', { name: 'Daveti iptal edin' })).toBeVisible();
     await expect(
@@ -2680,5 +2697,1173 @@ test.describe('CRM 320 piksel: seçim kutusunun seçenekleri', () => {
     const kucukler = await kucukHedefleriBul(page);
     expect(kucukler.length).toBeGreaterThan(0);
     expect(kucukler.every((k) => k.yukseklik === 35)).toBe(true);
+  });
+});
+
+/**
+ * Kabul cümlesi: İşletme sahibi ürün kataloğunu yönetir. Ürünün özellikleri teklif ekranında ve
+ * teklif belgesinde ürün adının altında yazar. Uzun özellik listesi belgede kesilmez.
+ */
+test.describe('CRM 320 piksel: ürünler', () => {
+  const urunler = (page: Page) => page.getByRole('list', { name: 'Ürünler', exact: true });
+
+  test('işletme sahibi Segika paketlerini özellikleriyle görür ve ürün ekler', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ac(page, '/crm/ayarlar/urunler', { rol: 'sahip' });
+    await expect(page.locator('h1')).toHaveText('Ürünler');
+    await expect(page.getByText('Katalogda 8 ürün açık.')).toBeVisible();
+    await expect(urunler(page).locator('> li')).toHaveCount(8);
+    const otomasyon = urunler(page).locator('> li[data-kod="URN-0007"]');
+    await expect(otomasyon.getByRole('heading', { name: 'Otomasyon' })).toBeVisible();
+    await expect(
+      otomasyon.getByRole('list', { name: 'Otomasyon ürününün özellikleri' }).locator('li'),
+    ).toHaveCount(9);
+    await expect(
+      urunler(page)
+        .locator('> li[data-kod="URN-0008"]')
+        .getByRole('list', { name: 'Teşvik + Otomasyon ürününün özellikleri' })
+        .locator('li'),
+    ).toHaveCount(10);
+    await expect(
+      urunler(page).locator('> li[data-kod="URN-0006"]').getByText('SGK teşvik hesaplama'),
+    ).toBeVisible();
+    expect(await anaDugmeSayisi(page)).toBe(1);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await page.getByRole('button', { name: 'Yeni ürün ekleyin' }).click();
+    await page.getByRole('textbox', { name: 'Ürünün adı' }).fill('Teşvik');
+    await page.getByRole('spinbutton', { name: 'Birim fiyat (₺)' }).fill('12000');
+    await page.getByRole('button', { name: 'Ürünü ekleyin' }).click();
+    await expect(page.getByText('Bu adla bir ürün zaten var.')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Ürünün adı' }).fill('Danışmanlık');
+    await page.getByRole('textbox', { name: 'Özellikler' }).fill('Yerinde kurulum\nAylık rapor');
+    await page.getByRole('button', { name: 'Ürünü ekleyin' }).click();
+    await expect(
+      page.getByText('Ürünü eklediniz. Ürün artık teklif formunda görünür.'),
+    ).toBeVisible();
+    await expect(page.getByText('Katalogda 9 ürün açık.')).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Danışmanlık ürününün özellikleri' }).locator('li'),
+    ).toHaveText(['Yerinde kurulum', 'Aylık rapor']);
+    await expect(page.locator('.ant-drawer-content-wrapper:visible')).toHaveCount(0);
+    await yerlesimiDenetle(page);
+  });
+
+  test('işletme sahibi ürünü düzenler, kapatır ve yeniden açar', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/ayarlar/urunler', { rol: 'sahip' });
+    const tesvik = urunler(page).locator('> li[data-kod="URN-0006"]');
+    await tesvik.getByRole('button', { name: 'Ürünü düzenleyin' }).click();
+    await expect(page.getByRole('textbox', { name: 'Ürünün adı' })).toHaveValue('Teşvik');
+    await expect(page.getByRole('textbox', { name: 'Özellikler' })).toHaveValue(
+      'SGK teşvik hesaplama',
+    );
+    await page
+      .getByRole('textbox', { name: 'Özellikler' })
+      .fill('SGK teşvik hesaplama\nTeşvik raporu');
+    await page.getByRole('button', { name: 'Ürünü kaydedin' }).click();
+    await expect(page.getByText('Ürünü kaydettiniz.')).toBeVisible();
+    await expect(tesvik.getByText('Teşvik raporu')).toBeVisible();
+    await tesvik.getByRole('button', { name: 'Ürünü kapatın' }).click();
+    await expect(
+      page.getByText('Ürünü kapattınız. Ürün artık teklif formunda görünmez.'),
+    ).toBeVisible();
+    await expect(tesvik.getByText('Kapalı', { exact: true })).toBeVisible();
+    await expect(page.getByText('Katalogda 7 ürün açık.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await tesvik.getByRole('button', { name: 'Ürünü açın' }).click();
+    await expect(
+      page.getByText('Ürünü açtınız. Ürün yeniden teklif formunda görünür.'),
+    ).toBeVisible();
+  });
+
+  test('ortak kataloğu yalnız okur', async ({ page }) => {
+    await ac(page, '/crm/ayarlar/urunler', { rol: 'ortak' });
+    await expect(urunler(page).locator('> li')).toHaveCount(8);
+    await expect(
+      page.getByText(
+        'Ürünleri yalnız görebilirsiniz. Ürünleri işletme sahibi ve operasyon ekibi değiştirir.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Yeni ürün ekleyin' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ürünü düzenleyin' })).toHaveCount(0);
+    await yerlesimiDenetle(page);
+  });
+
+  test('teklif ekranı ve teklif belgesi özellikleri ürün adının altında yazar', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
+    // Üç kalem de on özellikli pakettir. Böylece belgenin hesap sayfası uzar.
+    for (let sira = 0; sira < 3; sira += 1) {
+      await page.getByRole('button', { name: 'Satır ekleyin' }).click();
+      await page.getByRole('combobox', { name: 'Ürün' }).nth(sira).click();
+      // Paket listenin sonundadır. Liste yalnız görünen seçenekleri çizer. Bu yüzden ok tuşuyla inilir.
+      await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(1);
+      const etkin = page.locator('.ant-select-dropdown:visible .ant-select-item-option-active');
+      for (let adim = 0; adim < 12; adim += 1) {
+        if ((await etkin.textContent()) === 'Teşvik + Otomasyon') break;
+        await page.keyboard.press('ArrowDown');
+      }
+      await expect(etkin).toHaveText('Teşvik + Otomasyon');
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+    }
+    await page.getByRole('button', { name: 'Teklifi kaydedin' }).click();
+    await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-0003$/);
+    const ozellikler = page.getByRole('list', { name: 'Teşvik + Otomasyon ürününün özellikleri' });
+    await expect(ozellikler).toHaveCount(3);
+    await expect(ozellikler.first().locator('li')).toHaveCount(10);
+    await expect(ozellikler.first().getByText('SGK teşvik hesaplama')).toBeVisible();
+    await expect(
+      ozellikler.first().getByText('Otomatik Emniyet ve Jandarma kimlik bildirimi'),
+    ).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await page.getByRole('button', { name: 'Teklifi e-postayla gönderin' }).click();
+    const cerceve = page.locator('iframe[title="Teklif belgesinin önizlemesi"]');
+    const belge = page.frameLocator('iframe[title="Teklif belgesinin önizlemesi"]');
+    await expect(belge.getByText('✓ SGK teşvik hesaplama').first()).toBeAttached();
+    await expect(belge.getByText('✓ Toplu işlem')).toHaveCount(3);
+    // Belge dikey A4 genişliğindedir. Yana taşmaz, sonu kesilmez ve yazısı 16 pikselden küçük değildir.
+    await expect
+      .poll(() =>
+        cerceve.evaluate((oge: HTMLIFrameElement) => {
+          const govde = oge.contentDocument?.body;
+          return govde ? oge.clientHeight - govde.scrollHeight : -1;
+        }),
+      )
+      .toBeGreaterThanOrEqual(0);
+    const olcum = await cerceve.evaluate((oge: HTMLIFrameElement) => {
+      const dokuman = oge.contentDocument as Document;
+      const sayfa = dokuman.querySelector('[data-sayfa="hesap"]') as HTMLElement;
+      const tablo = dokuman.querySelector('table.kalem') as HTMLElement;
+      const boyutlar = [...dokuman.querySelectorAll('p, td, th, li, h1, h2, span')].map((o) =>
+        parseFloat(getComputedStyle(o).fontSize),
+      );
+      return {
+        cerceveGenisligi: oge.clientWidth,
+        govdeGenisligi: dokuman.body.scrollWidth,
+        sayfaGenisligi: sayfa.getBoundingClientRect().width,
+        tabloSagi: tablo.getBoundingClientRect().right,
+        sayfaSagi: sayfa.getBoundingClientRect().right,
+        enKucukYazi: Math.min(...boyutlar),
+        sonOzellikAlti: [...dokuman.querySelectorAll('td.u')].at(-1)?.getBoundingClientRect()
+          .bottom,
+        govdeBoyu: dokuman.body.scrollHeight,
+      };
+    });
+    expect(olcum.cerceveGenisligi).toBe(794);
+    expect(olcum.govdeGenisligi).toBeLessThanOrEqual(794);
+    expect(Math.round(olcum.sayfaGenisligi)).toBe(794);
+    expect(olcum.tabloSagi).toBeLessThanOrEqual(olcum.sayfaSagi);
+    expect(olcum.enKucukYazi).toBeGreaterThanOrEqual(16);
+    expect(olcum.sonOzellikAlti ?? 0).toBeLessThanOrEqual(olcum.govdeBoyu);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page, 'iframe');
+  });
+});
+
+test.describe('CRM masaüstü: ürünler', () => {
+  test('ekran masaüstünde taşmaz, erişilebilir ve menüde yer alır', async ({ page }) => {
+    await ac(page, '/crm/ayarlar/urunler', { rol: 'operasyon', genislik: MASAUSTU });
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Ana menü' })
+        .getByRole('link', { name: 'Ürünler', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Yeni ürün ekleyin' })).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Ürünler', exact: true }).locator('> li'),
+    ).toHaveCount(8);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+});
+
+/**
+ * Kabul cümlesi: Kullanıcı teklifin web bağlantısını kopyalar. Müşteri bağlantıyı menüsüz ve
+ * oturumsuz sayfada açar ve teklif belgesini görür.
+ */
+test.describe('CRM: teklifin web bağlantısı', () => {
+  const KUMLE = 'Bu bağlantı 30 Kasım 2026 Pazartesi gününe kadar çalışır. O gün de çalışır.';
+
+  test('ortak bağlantıyı kopyalar, açık sayfayı açar ve bağlantıyı iptal eder', async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    test.setTimeout(120_000);
+    // Chromium panoyu sınama için açar. WebKit'te pano izni verilemez.
+    if (browserName === 'chromium') {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    }
+    await ac(page, '/crm/teklifler/TKL-0001', { rol: 'ortak' });
+    await expect(
+      page.getByText(
+        'Düğmeye basınca teklif için bir web bağlantısı oluşur. Müşteri bağlantıyı giriş yapmadan açar.',
+      ),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Bağlantıyı kopyalayın' }).click();
+    const bolum = page.locator('[data-bolum="teklif-baglantisi"]');
+    await expect(bolum.getByText(KUMLE)).toBeVisible();
+    const adres = (await bolum.locator('p').nth(2).textContent()) ?? '';
+    // Adreste yalnız opak belirteç vardır. Kişi, kurum ve teklif kodu yoktur.
+    expect(adres).toMatch(/\/teklif\/[A-Za-z0-9_-]{32,}$/);
+    expect(adres).not.toMatch(/TKL|Selin|Ak[ıi]n/i);
+    if (browserName === 'chromium') {
+      await expect(
+        page.getByText('Bağlantıyı kopyaladınız. Bağlantıyı müşteriye gönderebilirsiniz.'),
+      ).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(adres);
+    } else {
+      await expect(
+        page.getByText(/Bağlantıyı kopyaladınız\.|Bağlantı kopyalanamadı\./).first(),
+      ).toBeVisible();
+    }
+    await expect(
+      page.getByText(
+        'Örnek veri: Bu bağlantı yalnız bu sekmede çalışır. Sayfa yenilenince bağlantı silinir.',
+      ),
+    ).toBeVisible();
+    expect(await anaDugmeSayisi(page)).toBeLessThanOrEqual(1);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    // Açık sayfa uygulama içinden açılır. Örnek API durumu sayfa belleğindedir.
+    await page.getByRole('link', { name: 'Müşterinin göreceği sayfayı açın' }).click();
+    await expect(page).toHaveURL(/\/teklif\/[A-Za-z0-9_-]{32,}$/);
+    await expect(page.locator('h1')).toHaveText('Fiyat teklifi');
+    await expect(page.getByText(KUMLE)).toBeVisible();
+    // Açık sayfada menü, sekme çubuğu ve işlem düğmesi yoktur.
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Daha fazla' })).toHaveCount(0);
+    expect(await anaDugmeSayisi(page)).toBe(0);
+    const cerceve = page.locator('iframe[title="Teklif belgesi"]');
+    await expect(cerceve).toHaveAttribute('sandbox', 'allow-same-origin');
+    const belge = page.frameLocator('iframe[title="Teklif belgesi"]');
+    await expect(belge.getByText('Akın Mobilya için hazırlandı.')).toBeVisible();
+    await expect(belge.getByText('Teklif numarası: TKL-0001')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page, 'iframe');
+
+    await page.goBack();
+    await page.getByRole('button', { name: 'Bağlantıyı iptal edin' }).click();
+    await expect(
+      page.getByText('Bağlantıyı iptal ettiniz. Eski bağlantı artık açılmaz.'),
+    ).toBeVisible();
+    await expect(bolum).toHaveCount(0);
+    // İptal edilen bağlantı açılmaz.
+    await page.goForward();
+    await expect(page.getByRole('heading', { name: 'Bu bağlantı çalışmıyor.' })).toBeVisible();
+  });
+
+  test('bilinmeyen bağlantı yalın bir cümleyle karşılanır', async ({ page }) => {
+    await ac(page, '/teklif/ornek-belirtec-0123456789abcdefghijkl', { rol: 'ortak' });
+    await expect(page.locator('h1')).toHaveText('Fiyat teklifi');
+    await expect(page.getByRole('heading', { name: 'Bu bağlantı çalışmıyor.' })).toBeVisible();
+    await expect(page.getByText('Teklifi gönderen kişiden yeni bağlantı isteyin.')).toBeVisible();
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('muhasebe bağlantı düğmesini görmez', async ({ page }) => {
+    await ac(page, '/crm/teklifler/TKL-0001', { rol: 'muhasebe' });
+    await expect(page.getByRole('button', { name: 'Teklifi PDF olarak indirin' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Bağlantıyı kopyalayın' })).toHaveCount(0);
+  });
+
+  test('açık sayfa masaüstünde belgeyi A4 genişliğinde gösterir ve taşmaz', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/teklifler/TKL-0001', { rol: 'ortak', genislik: MASAUSTU });
+    await page.getByRole('button', { name: 'Bağlantıyı kopyalayın' }).click();
+    await page.getByRole('link', { name: 'Müşterinin göreceği sayfayı açın' }).click();
+    await expect(page.locator('h1')).toHaveText('Fiyat teklifi');
+    const cerceve = page.locator('iframe[title="Teklif belgesi"]');
+    await expect(cerceve).toBeVisible();
+    const kutu = await page.getByRole('region', { name: 'Teklif belgesi' }).boundingBox();
+    expect(Math.round(kutu?.width ?? 0)).toBe(794);
+    // Belgenin sonu kesilmez: çerçeve belgenin boyu kadardır.
+    await expect
+      .poll(() =>
+        cerceve.evaluate((oge: HTMLIFrameElement) => {
+          const govde = oge.contentDocument?.body;
+          return govde ? oge.clientHeight - govde.scrollHeight : -1;
+        }),
+      )
+      .toBeGreaterThanOrEqual(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page, 'iframe');
+  });
+});
+
+/**
+ * Kabul cümlesi: Görev, destek, kurum, kişi ve aday listeleri yeni görünümlerle açılır.
+ * Görünüm adreste durur. Grupları, sayıları ve çizelge hücrelerini sunucu hesaplar.
+ */
+/** Telefonda görünümü markalı seçim kutusundan seçer ve açılan listenin kapanmasını bekler. */
+async function gorunumuSec(page: Page, etiket: string, ad: string) {
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, { timeout: 15_000 });
+  await page.getByRole('combobox', { name: etiket }).click();
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: new RegExp(`^${ad}$`) })
+    .click();
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+}
+
+test.describe('CRM 320 piksel: görev görünümleri', () => {
+  const ETIKET = 'Görevleri nasıl görmek istiyorsunuz?';
+
+  test('varsayılan liste aynı kalır ve yedi görünüm seçilebilir', async ({ page }) => {
+    await ac(page, '/crm/gorevler', { rol: 'ortak' });
+    await expect(page.getByRole('heading', { name: 'Gecikenler' })).toBeVisible();
+    await page.getByRole('combobox', { name: ETIKET }).click();
+    await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option')).toHaveText([
+      'Liste',
+      'Tablo',
+      'Pano',
+      'Liste ve ayrıntı',
+      'Takvim',
+      'Zaman çizelgesi',
+      'Özet tablo',
+    ]);
+    await page.keyboard.press('Escape');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('pano görevleri gününe ve durumuna göre dizer', async ({ page }) => {
+    await ac(page, '/crm/gorevler', { rol: 'ortak' });
+    await gorunumuSec(page, ETIKET, 'Pano');
+    await expect(page).toHaveURL(/\/crm\/gorevler\?gorunum=pano$/);
+    for (const [kod, ad, sayi] of [
+      ['gecikti', 'Gecikmiş', 2],
+      ['bugun', 'Bugün', 3],
+      ['sonra', 'Sonra', 4],
+      ['tamamlandi', 'Tamamlandı', 1],
+    ] as const) {
+      const sutun = page.locator(`section[data-asama="${kod}"]`);
+      await expect(sutun.getByRole('heading', { name: ad, exact: true })).toBeVisible();
+      await expect(sutun.getByText(`Bu sütunda ${sayi} görev var.`)).toBeVisible();
+      await expect(sutun.locator('li[data-kod]')).toHaveCount(sayi);
+    }
+    // Telefonda kart sürüklenmez.
+    await expect(
+      page.locator('section[data-asama="gecikti"] li[data-kod]').first(),
+    ).not.toHaveAttribute('draggable', 'true');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('tablo, özet tablo ve takvim sunucunun verisini gösterir', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/gorevler?gorunum=tablo', { rol: 'ortak' });
+    await expect(page.getByText('Fiyat listesini gönderin.').first()).toBeVisible();
+    await yerlesimiDenetle(page);
+
+    await gorunumuSec(page, ETIKET, 'Özet tablo');
+    await expect(page).toHaveURL(/gorunum=pivot/);
+    await expect(page.getByText('Bu tabloda 10 görev var.')).toBeVisible();
+    const tablo = page.getByRole('region', { name: 'Görev özet tablosu, yatay kayar' });
+    await expect(tablo.getByRole('columnheader')).toHaveText([
+      'Sorumlu',
+      'Gecikmiş',
+      'Bugün',
+      'Sonra',
+      'Tamamlandı',
+      'Toplam',
+    ]);
+    await expect(tablo.locator('tfoot td')).toHaveText(['2', '3', '4', '1', '10']);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await gorunumuSec(page, ETIKET, 'Takvim');
+    await expect(page).toHaveURL(/gorunum=takvim/);
+    await expect(page.getByText('Bu ayda 9 iş var.')).toBeVisible();
+    await expect(page.getByText('Fırsatın beklenen kapanış günü.')).toHaveCount(0);
+    await yerlesimiDenetle(page);
+  });
+
+  test('zaman çizelgesi haftanın görevlerini gününde gösterir ve hafta adreste durur', async ({
+    page,
+  }) => {
+    await ac(page, '/crm/gorevler?gorunum=zaman', { rol: 'ortak' });
+    await expect(page.getByText('Bu hafta 7 açık görevin günü var.')).toBeVisible();
+    const tablo = page.getByRole('region', { name: 'Görev çizelgesi, yatay kayar' });
+    const satir = tablo.locator('tr[data-kayit="GRV-0002"]');
+    await expect(satir.getByRole('link', { name: 'Fiyat listesini gönderin.' })).toHaveAttribute(
+      'href',
+      /\/crm\/adaylar\/ADY-0002$/,
+    );
+    await expect(satir.locator('td[data-isaret="gun"]')).toHaveText(['Günü']);
+    await expect(satir.locator('td[data-isaret="bos"]')).toHaveCount(6);
+    await expect(
+      page
+        .getByRole('list', { name: 'Haftanın görevleri' })
+        .getByText('Görevin günü 16 Kasım 2026 Pazartesi. Kayıt: Mehmet Öztürk.'),
+    ).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('link', { name: 'Sonraki haftayı görün' }).click();
+    await expect(page).toHaveURL(/gorunum=zaman&hafta=2026-11-23$/);
+    await expect(page.getByText('Bu hafta 2 açık görevin günü var.')).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText('Bu hafta 7 açık görevin günü var.')).toBeVisible();
+  });
+});
+
+test.describe('CRM masaüstü: görev görünümleri', () => {
+  test('pano bırakmasında yalnız sunucunun izin verdiği değişiklik olur', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/gorevler?gorunum=pano', { rol: 'ortak', genislik: MASAUSTU });
+    await expect(
+      page.getByText(
+        'Görevi tamamlamak için kartı “Tamamlandı” sütununa sürükleyip bırakabilirsiniz.',
+      ),
+    ).toBeVisible();
+    const gecikmis = page.locator('section[data-asama="gecikti"] li[data-kod]');
+    await expect(gecikmis).toHaveCount(2);
+    // Kart sütunun başlığına bırakılır. Böylece sürükleme sırasında sayfa kaymaz.
+    const birak = { targetPosition: { x: 60, y: 24 } };
+    await gecikmis.first().dragTo(page.locator('section[data-asama="sonra"]'), birak);
+    await expect(
+      page.getByText(
+        'Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz.',
+      ),
+    ).toBeVisible();
+    await expect(gecikmis).toHaveCount(2);
+    await gecikmis.first().dragTo(page.locator('section[data-asama="tamamlandi"]'), birak);
+    await expect(page.getByText('Görevi tamamladınız.')).toBeVisible();
+    await expect(gecikmis).toHaveCount(1);
+    await expect(page.locator('section[data-asama="tamamlandi"] li[data-kod]')).toHaveCount(2);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('tablo sorumluyu gösterir, liste ve ayrıntı görevi tamamlatır', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/gorevler?gorunum=tablo', { rol: 'sahip', genislik: MASAUSTU });
+    await expect(page.getByRole('columnheader', { name: 'Sorumlu' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Günü' })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await page.getByRole('tab', { name: 'Liste ve ayrıntı' }).click();
+    await expect(page).toHaveURL(/gorunum=bolunmus/);
+    await page
+      .getByRole('navigation', { name: 'Görev listesi' })
+      .locator('a[data-kod="GRV-0007"]')
+      .click();
+    await expect(page).toHaveURL(/secili=GRV-0007/);
+    const ayrinti = page.getByRole('region', { name: 'Seçili görev' });
+    await expect(ayrinti.getByRole('heading', { name: 'Teklifin cevabını sorun.' })).toBeVisible();
+    await expect(ayrinti.getByText('Görevin günü 17 Kasım 2026 Salı.')).toBeVisible();
+    await expect(
+      ayrinti.getByText('Görev “Akın Mobilya yıllık paket” kaydına bağlı.'),
+    ).toBeVisible();
+    await ayrinti.getByRole('checkbox').check();
+    await expect(page.getByText('Görevi tamamladınız.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+});
+
+test.describe('CRM 320 piksel: destek, kurum, kişi ve aday görünümleri', () => {
+  test('destek hunisi, özet tablosu ve zaman çizelgesi açılır', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ac(page, '/crm/destek?gorunum=huni', { rol: 'sahip' });
+    const adimlar = page.getByRole('list', { name: 'Talep hunisinin adımları' }).locator('> li');
+    await expect(adimlar.getByRole('heading')).toHaveText([
+      'Açılan',
+      'Yanıtlanan',
+      'Çözülen',
+      'Kapanan',
+    ]);
+    await expect(page.getByText(/^\d+ talebin \d+ tanesi çözüldü\.$/)).toBeVisible();
+    await expect(page.getByText('Beklemedeki talep “Yanıtlanan” adımında sayılır.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await gorunumuSec(page, 'Talepleri nasıl görmek istiyorsunuz?', 'Özet tablo');
+    await expect(page).toHaveURL(/gorunum=pivot/);
+    const tablo = page.getByRole('region', { name: 'Talep özet tablosu, yatay kayar' });
+    await expect(tablo.getByRole('columnheader')).toHaveText([
+      'Konu',
+      'Düşük',
+      'Orta',
+      'Yüksek',
+      'Acil',
+      'Toplam',
+    ]);
+    await expect(tablo.getByRole('rowheader')).toHaveText([
+      'Satış öncesi soru',
+      'Satış sonrası destek',
+      'Toplam',
+    ]);
+    await yerlesimiDenetle(page);
+
+    await gorunumuSec(page, 'Talepleri nasıl görmek istiyorsunuz?', 'Zaman çizelgesi');
+    await expect(page).toHaveURL(/gorunum=zaman/);
+    await expect(page.getByText(/^Bu hafta \d+ açık talebin süresi işliyor\.$/)).toBeVisible();
+    const satir = page
+      .getByRole('region', { name: 'Talep çizelgesi, yatay kayar' })
+      .locator('tr[data-kayit="TLP-0001"]');
+    await expect(satir.getByRole('link', { name: 'Fatura ekranı açılmıyor' })).toBeVisible();
+    await expect(satir.locator('td:not([data-isaret="bos"])').first()).toContainText('Açıldı');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('kurum takvimi ve zaman çizelgesi fırsatlardan ve görevlerden kurulur', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/kurumlar?gorunum=takvim', { rol: 'ortak' });
+    const gun = page.locator('[data-gun="2026-11-17"]');
+    await expect(gun.getByText('Teklifin cevabını sorun.')).toBeVisible();
+    await expect(gun.getByText('Akın Mobilya', { exact: true })).toBeVisible();
+    await expect(
+      page.locator('[data-gun="2026-11-30"]').getByText('Fırsatın beklenen kapanış günü.'),
+    ).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await gorunumuSec(page, 'Kurumları nasıl görmek istiyorsunuz?', 'Zaman çizelgesi');
+    await expect(page).toHaveURL(/gorunum=zaman/);
+    const satir = page
+      .getByRole('region', { name: 'Kurum çizelgesi, yatay kayar' })
+      .locator('tr[data-kayit="KRM-0001"]');
+    await expect(satir.locator('td[data-isaret="is"]')).toHaveText(['1 iş']);
+    await expect(page.getByText('Bu hafta bu kurumla 1 iş var.').first()).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('kişi takvimi kişinin görevlerini gösterir', async ({ page }) => {
+    await ac(page, '/crm/kisiler?gorunum=takvim', { rol: 'ortak' });
+    const gun = page.locator('[data-gun="2026-11-17"]');
+    await expect(gun.getByText('Teklifin cevabını sorun.')).toBeVisible();
+    await expect(gun.getByText('Selin Akın', { exact: true })).toBeVisible();
+    await expect(page.getByText('Fırsatın beklenen kapanış günü.')).toHaveCount(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('aday zaman çizelgesi adaylara harcanan süreyi gösterir', async ({ page }) => {
+    await ac(page, '/crm/adaylar?gorunum=zaman', { rol: 'ortak' });
+    await expect(page.getByText('Bu hafta toplam 35 dakika harcandı.')).toBeVisible();
+    const tablo = page.getByRole('region', { name: 'Zaman çizelgesi, yatay kayar' });
+    await expect(tablo.locator('tbody tr')).toHaveCount(2);
+    await expect(tablo.getByRole('link', { name: 'Mehmet Öztürk' })).toBeVisible();
+    await page.getByRole('link', { name: 'Sonraki haftayı görün' }).click();
+    await expect(page).toHaveURL(/\/crm\/adaylar\?gorunum=zaman&hafta=2026-11-23$/);
+    await expect(page.getByText('Bu hafta için süre kaydı yok.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+});
+
+test.describe('CRM 1024 piksel: görünüm seçici', () => {
+  test('sekmeler sığmayınca masaüstü kabuğunda da seçim kutusu çizilir', async ({ page }) => {
+    const dar = GENISLIKLER.find((g) => g.ad === '1024x768') as Genislik;
+    // Aday listesinin sekiz görünümü 1024 piksele sığmaz. Taşan sekme menüsü yerine kutu gelir.
+    await ac(page, '/crm/adaylar', { rol: 'ortak', genislik: dar });
+    const kutu = page.getByRole('combobox', { name: 'Adayları nasıl görmek istiyorsunuz?' });
+    await expect(kutu).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    await gorunumuSec(page, 'Adayları nasıl görmek istiyorsunuz?', 'Huni');
+    await expect(page).toHaveURL(/gorunum=huni/);
+    await expect(page.getByRole('list', { name: 'Aday hunisinin adımları' })).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    // Yedi görünümlü görev listesi aynı genişlikte sekmeyle açılır.
+    await ac(page, '/crm/gorevler', { rol: 'ortak', genislik: dar });
+    await expect(page.getByRole('tab')).toHaveCount(7);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+});
+
+/**
+ * Kabul cümlesi: Her kullanıcı kendi e-posta ve takvim hesabını bağlar. Bağlı kutunun e-postaları
+ * müşteri kaydının geçmişine düşer. Görev, sorumlusunun bağlı takvimine yazılır. Ekran şifre istemez.
+ * Örnek veride gerçek hesaba bağlanılmaz. Ekran bunu tek cümleyle söyler.
+ */
+test.describe('CRM 320 piksel: hesap bağlantıları', () => {
+  const BAGLANTILAR = /\/crm\/ayarlar\/baglantilar$/;
+  const kart = (page: Page, tur: string) =>
+    page.getByRole('list', { name: 'Bağlantılar', exact: true }).locator(`> li[data-tur="${tur}"]`);
+
+  /** Bağlantıyı başlatır ve örnek izin sayfasında onaylar. */
+  async function bagla(page: Page, ad: string) {
+    await page.getByRole('button', { name: `${ad} hesabını bağlayın` }).click();
+    await expect(page.locator('h1')).toHaveText('Örnek izin sayfası');
+    await page.getByRole('button', { name: 'Örnek hesabı bağlayın' }).click();
+    await expect(page).toHaveURL(BAGLANTILAR);
+  }
+
+  /** Telefon menüsünden sayfa açar. Sayfa yenilenmez. Böylece örnek veri bellekte kalır. */
+  async function menudenAc(page: Page, ad: string) {
+    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await page
+      .getByRole('navigation', { name: 'Diğer sayfalar' })
+      .getByRole('link', { name: ad, exact: true })
+      .click();
+  }
+
+  test('ortak Gmail hesabını bağlar ve e-postalar adayın geçmişine düşer', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/ayarlar/baglantilar', { rol: 'ortak' });
+    await expect(page.locator('h1')).toHaveText('Hesap bağlantıları');
+    await expect(
+      page.getByText('Bu ekran örnek veriyle çalışır. Gerçek hesabınıza bağlanmaz.'),
+    ).toBeVisible();
+    await expect(page.getByText('Henüz bağlı hesabınız yok.')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Bağlantılar' }).locator('> li')).toHaveCount(4);
+    await expect(kart(page, 'gmail').getByText('Gmail hesabınız bağlı değil.')).toBeVisible();
+    // Ekran şifre ya da belirteç istemez.
+    await expect(page.locator('main input')).toHaveCount(0);
+    expect(await anaDugmeSayisi(page)).toBe(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await page.getByRole('button', { name: 'Gmail hesabını bağlayın' }).click();
+    await expect(page).toHaveURL(/\/crm\/ayarlar\/baglantilar\/ornek-onay\?tur=gmail$/);
+    await expect(page.locator('h1')).toHaveText('Örnek izin sayfası');
+    await expect(
+      page.getByText(
+        'Bu sayfa örnek veridir. Gerçek kullanımda burada Google ya da Microsoft izin sayfası açılır.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('Gmail örnek hesabını bağlamak istiyor musunuz?')).toBeVisible();
+    await expect(page.locator('main input')).toHaveCount(0);
+    expect(await anaDugmeSayisi(page)).toBe(1);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await page.getByRole('button', { name: 'Örnek hesabı bağlayın' }).click();
+    await expect(page).toHaveURL(BAGLANTILAR);
+    const gmail = kart(page, 'gmail');
+    await expect(gmail).toHaveAttribute('data-durum', 'bagli');
+    await expect(gmail.getByText('Gmail hesabınız bağlı.')).toBeVisible();
+    await expect(gmail.getByText(/^Bağlı hesabınız .+@.+ adresidir\.$/)).toBeVisible();
+    await expect(
+      gmail.getByText(/^Son eşitleme 18 Kasım 2026 Çarşamba günü saat \d\d\.\d\d idi\.$/),
+    ).toBeVisible();
+    await expect(page.getByText('1 hesabınız bağlı.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await menudenAc(page, 'Adaylar');
+    await page.getByRole('link', { name: 'Ayşe Korkmaz' }).click();
+    const gelen = page.locator('[data-posta="gelen"]');
+    await expect(gelen).toHaveCount(1);
+    await expect(gelen.getByText('Gelen e-posta', { exact: true })).toBeVisible();
+    await expect(gelen.getByText('Gmail', { exact: true })).toBeVisible();
+    await expect(gelen.getByText('Müşteri e-postanızı yanıtladı.')).toBeVisible();
+    await expect(
+      gelen.getByText('Bu e-postayı Ayşe Korkmaz (aday01@ornek.test) gönderdi.'),
+    ).toBeVisible();
+    await expect(gelen.getByText('E-postanın konusu “Ynt: Fiyat listemiz”.')).toBeVisible();
+    await expect(
+      gelen.getByText('Teşekkür ederim. Listeyi inceledim. Perşembe günü görüşebilir miyiz?'),
+    ).toBeVisible();
+    const giden = page.locator('[data-posta="giden"]');
+    await expect(giden.getByText('Giden e-posta', { exact: true })).toBeVisible();
+    await expect(giden.getByText('Posta kutunuzdan e-posta gönderdiniz.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('fırsatın e-postaları kişinin ve kurumun geçmişinde de görünür', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/ayarlar/baglantilar', { rol: 'ortak' });
+    await bagla(page, 'Outlook');
+    await menudenAc(page, 'Kişiler');
+    await page.getByRole('link', { name: 'Selin Akın' }).click();
+    await expect(page.getByRole('heading', { name: 'Selin Akın' })).toBeVisible();
+    const gelen = page.locator('[data-posta="gelen"]');
+    await expect(gelen).toHaveCount(1);
+    await expect(gelen.getByText('Outlook', { exact: true })).toBeVisible();
+    await expect(
+      gelen.getByText('Bu e-postayı Selin Akın (kisi01@ornek.test) gönderdi.'),
+    ).toBeVisible();
+    await yerlesimiDenetle(page);
+    await menudenAc(page, 'Kurumlar');
+    await page.getByRole('link', { name: 'Akın Mobilya', exact: true }).click();
+    await expect(page.locator('[data-posta="gelen"]')).toHaveCount(1);
+    await expect(page.locator('[data-posta="giden"]')).toHaveCount(1);
+    await yerlesimiDenetle(page);
+  });
+
+  test('takvim bağlanınca görev takvimde olduğunu söyler', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/ayarlar/baglantilar', { rol: 'ortak' });
+    await bagla(page, 'Google Takvim');
+    await expect(kart(page, 'google-takvim')).toHaveAttribute('data-durum', 'bagli');
+    await menudenAc(page, 'Görevler');
+    await expect(page.locator('h1')).toHaveText('Görevlerim');
+    const cumle = page.getByText('Bu görev Google Takvim hesabınıza yazıldı.');
+    await expect(cumle.first()).toBeVisible();
+    expect(await cumle.count()).toBeGreaterThan(1);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    // Görevin bağlı olduğu kayıt sayfası da aynı cümleyi yazar.
+    await menudenAc(page, 'Adaylar');
+    await page.getByRole('link', { name: 'Ayşe Korkmaz' }).click();
+    await expect(page.getByText('Bu görev Google Takvim hesabınıza yazıldı.')).toBeVisible();
+  });
+
+  test('bağlı hesap eşitlenir ve iki adımda kaldırılır', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/ayarlar/baglantilar', { rol: 'muhasebe' });
+    await bagla(page, 'Outlook');
+    const outlook = kart(page, 'outlook');
+    await expect(outlook.getByText('Bağlı hesabınız muhasebe@ornek.test adresidir.')).toBeVisible();
+    await page.getByRole('button', { name: 'Outlook hesabını şimdi eşitleyin' }).click();
+    await expect(
+      page.getByText(
+        'Eşitleme başladı. Yeni e-postalar ve takvim değişiklikleri birazdan görünür.',
+      ),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Outlook bağlantısını kaldırın' }).click();
+    await expect(page.getByText('Bağlantıyı kaldırmak istiyor musunuz?')).toBeVisible();
+    await expect(
+      page.getByText(
+        'Outlook bağlantısını kaldırırsanız eşitleme durur. Eski e-postalar kayıtlarda kalır.',
+      ),
+    ).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('button', { name: 'Vazgeçin' }).click();
+    await expect(outlook).toHaveAttribute('data-durum', 'bagli');
+    await page.getByRole('button', { name: 'Outlook bağlantısını kaldırın' }).click();
+    await page.getByRole('button', { name: 'Evet, bağlantıyı kaldırın' }).click();
+    await expect(page.getByText('Bağlantıyı kaldırdınız. Eşitleme durdu.')).toBeVisible();
+    await expect(outlook).toHaveAttribute('data-durum', 'bagli-degil');
+    await expect(page.getByRole('button', { name: 'Outlook hesabını bağlayın' })).toBeVisible();
+  });
+
+  test('kurulmamış bağlantının düğmesi yoktur, çalışmayan bağlantı yeniden bağlanır', async ({
+    page,
+  }) => {
+    await ac(page, '/crm/ayarlar/baglantilar', { rol: 'operasyon' });
+    const microsoft = kart(page, 'microsoft-takvim');
+    await expect(microsoft.getByText('Yöneticiniz bu bağlantıyı henüz kurmadı.')).toBeVisible();
+    await expect(microsoft.getByRole('button')).toHaveCount(0);
+    const gmail = kart(page, 'gmail');
+    await expect(gmail).toHaveAttribute('data-durum', 'hata');
+    await expect(
+      gmail.getByText('Gmail bağlantısı çalışmıyor. Hesabınızı yeniden bağlayın.'),
+    ).toBeVisible();
+    await expect(gmail.getByRole('button')).toHaveCount(1);
+    // Kurulum durumunu yalnız işletme sahibi görür.
+    await expect(page.getByRole('heading', { name: 'Yönetici kurulumu' })).toHaveCount(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('button', { name: 'Gmail hesabını yeniden bağlayın' }).click();
+    await page.getByRole('button', { name: 'Örnek hesabı bağlayın' }).click();
+    await expect(page).toHaveURL(BAGLANTILAR);
+    await expect(gmail).toHaveAttribute('data-durum', 'bagli');
+  });
+
+  test('işletme sahibi her bağlantının kurulum durumunu görür', async ({ page }) => {
+    await ac(page, '/crm/ayarlar/baglantilar', { rol: 'sahip' });
+    await expect(page.getByRole('heading', { name: 'Yönetici kurulumu' })).toBeVisible();
+    await expect(
+      page.getByText(
+        'Kurulum sunucunun kendi ayar sayfasında yapılır. Bu ekran yalnız durumu gösterir.',
+      ),
+    ).toBeVisible();
+    const kurulum = page.getByRole('list', { name: 'Kurulum durumu' }).locator('> li');
+    await expect(kurulum).toHaveCount(4);
+    await expect(
+      kurulum
+        .filter({ hasText: 'Microsoft Takvim' })
+        .getByText(
+          'Microsoft Takvim bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın.',
+        ),
+    ).toBeVisible();
+    await expect(
+      kurulum
+        .filter({ hasText: 'Gmail' })
+        .getByText('Gmail bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir.'),
+    ).toBeVisible();
+    await expect(page.locator('main input')).toHaveCount(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('örnek izin sayfası doğrudan açılınca hesabı bağlamaz', async ({ page }) => {
+    await ac(page, '/crm/ayarlar/baglantilar/ornek-onay?tur=gmail', { rol: 'ortak' });
+    await page.getByRole('button', { name: 'Örnek hesabı bağlayın' }).click();
+    await expect(
+      page.getByText('Hesap bağlanamadı. Bağlantılar ekranından yeniden başlatın.'),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Hesap bağlantılarına dönün' }).click();
+    await expect(page).toHaveURL(BAGLANTILAR);
+    await expect(kart(page, 'gmail')).toHaveAttribute('data-durum', 'bagli-degil');
+  });
+
+  test('bilinmeyen türde örnek izin sayfası düğme göstermez', async ({ page }) => {
+    await ac(page, '/crm/ayarlar/baglantilar/ornek-onay?tur=yahoo', { rol: 'ortak' });
+    await expect(
+      page.getByText(
+        'Bu sayfa yalnız bağlantı başlatılınca açılır. Hesap bağlantıları ekranına dönün.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Örnek hesabı bağlayın' })).toHaveCount(0);
+    await yerlesimiDenetle(page);
+  });
+});
+
+test.describe('CRM masaüstü: hesap bağlantıları', () => {
+  test('menüde "Hesap bağlantıları" her rolde vardır ve ekran taşmaz', async ({ page }) => {
+    test.setTimeout(120_000);
+    for (const rol of ['ortak', 'muhasebe', 'sahip'] as const) {
+      await ac(page, '/crm/adaylar', { rol, genislik: MASAUSTU });
+      const menu = page.getByRole('navigation', { name: 'Ana menü' });
+      await menu.getByRole('link', { name: 'Hesap bağlantıları', exact: true }).click();
+      await expect(page.locator('h1')).toHaveText('Hesap bağlantıları');
+      await expect(page.getByRole('list', { name: 'Bağlantılar' }).locator('> li')).toHaveCount(4);
+      await yerlesimiDenetle(page);
+    }
+    await axeDenetle(page);
+  });
+
+  for (const genislik of GENISLIKLER.slice(1)) {
+    test(`${genislik.ad} genişlikte bağlantılar ekranı taşmaz`, async ({ page }) => {
+      await ac(page, '/crm/ayarlar/baglantilar', { rol: 'sahip', genislik });
+      await expect(page.getByRole('list', { name: 'Kurulum durumu' }).locator('> li')).toHaveCount(
+        4,
+      );
+      await yerlesimiDenetle(page);
+    });
+  }
+});
+
+/**
+ * Kabul cümlesi: İşletme sahibi özel alanı fırsat, kurum ya da kişi formuna da ekler. Alan o kaydın
+ * düzenleme formunda ve sayfasında kendiliğinden görünür. Ayar ekranı alanları forma göre gruplar.
+ */
+test.describe('CRM 320 piksel: özel alanların formu', () => {
+  /** Ayar ekranında yeni bir metin alanı ekler. */
+  async function alanEkle(page: Page, form: string, ad: string) {
+    await page.getByRole('button', { name: 'Yeni alan ekleyin' }).click();
+    await page.getByRole('combobox', { name: 'Alan hangi formda görünsün?' }).click();
+    await secenek(page, form).click();
+    await page.getByRole('textbox', { name: 'Alanın adı' }).fill(ad);
+    await page.getByRole('combobox', { name: 'Alanın türü' }).click();
+    await secenek(page, 'Metin').click();
+    await page.getByRole('button', { name: 'Alanı ekleyin' }).click();
+    await expect(page.locator('.ant-drawer-content-wrapper:visible')).toHaveCount(0);
+  }
+
+  async function menudenAc(page: Page, ad: string) {
+    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    await page
+      .getByRole('navigation', { name: 'Diğer sayfalar' })
+      .getByRole('link', { name: ad, exact: true })
+      .click();
+  }
+
+  test('ayar ekranı alanları forma göre gruplar', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/ayarlar/ozel-alanlar', { rol: 'sahip' });
+    await expect(page.getByText('Bütün formlarda 2 özel alan açık.')).toBeVisible();
+    for (const ad of ['Aday', 'Fırsat', 'Kurum', 'Kişi']) {
+      await expect(page.getByRole('heading', { name: `${ad} formunun ek alanları` })).toBeVisible();
+    }
+    await expect(page.getByText('Kurum formunda açık özel alan yok.')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Kurum formunun özel alanları' })).toHaveCount(0);
+    expect(await anaDugmeSayisi(page)).toBe(1);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    await alanEkle(page, 'Kurum formu', 'Vergi dairesi');
+    await expect(
+      page.getByText('Alanı eklediniz. Alan artık kurum formunda görünür.'),
+    ).toBeVisible();
+    await expect(page.getByText('Kurum formunda 1 özel alan açık.')).toBeVisible();
+    await expect(page.getByText('Bütün formlarda 3 özel alan açık.')).toBeVisible();
+    const kurumAlanlari = page
+      .getByRole('list', { name: 'Kurum formunun özel alanları' })
+      .locator('> li');
+    await expect(kurumAlanlari).toHaveCount(1);
+    await expect(kurumAlanlari.getByRole('heading', { name: 'Vergi dairesi' })).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Aday formunun özel alanları' }).locator('> li'),
+    ).toHaveCount(2);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('kurumun özel alanı düzenleme formunda ve kurum sayfasında görünür', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ac(page, '/crm/ayarlar/ozel-alanlar', { rol: 'sahip' });
+    await alanEkle(page, 'Kurum formu', 'Vergi dairesi');
+    await menudenAc(page, 'Kurumlar');
+    await page.getByRole('link', { name: 'Akın Mobilya', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Kurum bilgileri' })).toBeVisible();
+    await page.getByRole('button', { name: 'Kurumu düzenleyin' }).click();
+    // İlk değerleri sunucu hazırlar.
+    await expect(page.getByRole('textbox', { name: 'Kurumun adı' })).toHaveValue('Akın Mobilya');
+    await expect(page.getByRole('textbox', { name: 'Sektör' })).toHaveValue('Mobilya');
+    await page.getByRole('textbox', { name: 'Şehir' }).fill('İzmir');
+    await page.getByRole('textbox', { name: 'Vergi dairesi' }).fill('Konak');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('button', { name: 'Kurumu kaydedin' }).click();
+    await expect(page.getByText('Kurumun bilgilerini kaydettiniz.')).toBeVisible();
+    const bilgiler = page.getByRole('region', { name: 'Kurum bilgileri' });
+    await expect(bilgiler.getByText('İzmir', { exact: true })).toBeVisible();
+    await expect(bilgiler.getByText('Vergi dairesi', { exact: true })).toBeVisible();
+    await expect(bilgiler.getByText('Konak', { exact: true })).toBeVisible();
+    await expect(page.locator('.ant-drawer-content-wrapper:visible')).toHaveCount(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    // Form yeniden açılınca kayıtlı değerle gelir.
+    await page.getByRole('button', { name: 'Kurumu düzenleyin' }).click();
+    await expect(page.getByRole('textbox', { name: 'Vergi dairesi' })).toHaveValue('Konak');
+  });
+
+  test('kişi düzenlenir ve kişinin özel alanı sayfada yazar', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ac(page, '/crm/ayarlar/ozel-alanlar', { rol: 'sahip' });
+    await alanEkle(page, 'Kişi formu', 'Takma ad');
+    await expect(
+      page.getByText('Alanı eklediniz. Alan artık kişi formunda görünür.'),
+    ).toBeVisible();
+    await menudenAc(page, 'Kişiler');
+    await page.getByRole('link', { name: 'Selin Akın' }).click();
+    await page.getByRole('button', { name: 'Kişiyi düzenleyin' }).click();
+    await expect(page.getByRole('textbox', { name: 'Ad ve soyad' })).toHaveValue('Selin Akın');
+    await page.getByRole('textbox', { name: 'Kurumdaki görevi' }).fill('Genel müdür');
+    await page.getByRole('textbox', { name: 'Takma ad' }).fill('Selo');
+    await yerlesimiDenetle(page);
+    await page.getByRole('button', { name: 'Kişiyi kaydedin' }).click();
+    await expect(page.getByText('Kişinin bilgilerini kaydettiniz.')).toBeVisible();
+    const bilgiler = page.getByRole('region', { name: 'Kişi bilgileri' });
+    await expect(bilgiler.getByText('Genel müdür', { exact: true })).toBeVisible();
+    await expect(bilgiler.getByText('Takma ad', { exact: true })).toBeVisible();
+    await expect(bilgiler.getByText('Selo', { exact: true })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('fırsatın özel alanı yeni fırsat ve düzenleme formunda görünür', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ac(page, '/crm/ayarlar/ozel-alanlar', { rol: 'sahip' });
+    await alanEkle(page, 'Fırsat formu', 'Rakip firma');
+    await menudenAc(page, 'Fırsatlar');
+    await page.getByRole('button', { name: 'Yeni fırsat ekleyin' }).click();
+    await expect(page.getByRole('textbox', { name: 'Rakip firma' })).toBeVisible();
+    // Aday formunun alanı fırsat formuna sızmaz.
+    await expect(page.getByRole('spinbutton', { name: 'Çalışan sayısı' })).toHaveCount(0);
+    await page.goBack();
+    await page.getByRole('link', { name: 'Akın Mobilya yıllık paket' }).first().click();
+    await page.getByRole('button', { name: 'Bilgileri düzenleyin' }).click();
+    await page.getByRole('textbox', { name: 'Rakip firma' }).fill('Yok');
+    await page.getByRole('button', { name: 'Bilgileri kaydedin' }).click();
+    await expect(page.locator('.ant-drawer-content-wrapper:visible')).toHaveCount(0);
+    await expect(page.getByText('Rakip firma', { exact: true })).toBeVisible();
+    await yerlesimiDenetle(page);
+  });
+
+  test('ortak kurumu düzenler, muhasebe düzenleme düğmesi görmez', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/kurumlar/KRM-0001', { rol: 'ortak' });
+    await page.getByRole('button', { name: 'Kurumu düzenleyin' }).click();
+    await page.getByRole('textbox', { name: 'Şehir' }).fill('');
+    await page.getByRole('button', { name: 'Kurumu kaydedin' }).click();
+    // Zorunlu alan boşsa form kapanmaz.
+    await expect(page.locator('.ant-drawer-content-wrapper:visible')).toHaveCount(1);
+    await page.getByRole('textbox', { name: 'Şehir' }).fill('Ankara');
+    await page.getByRole('button', { name: 'Kurumu kaydedin' }).click();
+    await expect(page.getByText('Kurumun bilgilerini kaydettiniz.')).toBeVisible();
+    await ac(page, '/crm/kurumlar/KRM-0001', { rol: 'muhasebe' });
+    await expect(page.getByRole('heading', { name: 'Kurum bilgileri' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kurumu düzenleyin' })).toHaveCount(0);
+    await ac(page, '/crm/kisiler/KSI-0001', { rol: 'muhasebe' });
+    await expect(page.getByRole('heading', { name: 'Selin Akın' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kişiyi düzenleyin' })).toHaveCount(0);
+  });
+});
+
+test.describe('CRM masaüstü: özel alanların formu', () => {
+  test('gruplu ayar ekranı ve kurum sayfası masaüstünde taşmaz', async ({ page }) => {
+    await ac(page, '/crm/ayarlar/ozel-alanlar', { rol: 'sahip', genislik: MASAUSTU });
+    await expect(page.getByRole('heading', { name: 'Kişi formunun ek alanları' })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await ac(page, '/crm/kurumlar/KRM-0001', { rol: 'ortak', genislik: MASAUSTU });
+    await expect(page.getByRole('heading', { name: 'Kurum bilgileri' })).toBeVisible();
+    await page.getByRole('button', { name: 'Kurumu düzenleyin' }).click();
+    await expect(page.getByRole('textbox', { name: 'Kurumun adı' })).toHaveValue('Akın Mobilya');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+});
+
+/**
+ * Kabul cümlesi: Kullanıcı kişileri ve kurumları da dosyadan ekler. Excel dosyası (.xlsx) de kabul
+ * edilir. Tarayıcı Excel dosyasını yalnız satırlara çevirir. Satırları sunucu denetler.
+ */
+test.describe('CRM 320 piksel: kişi ve kurum içe aktarma', () => {
+  const excel = (name: string) => ({
+    name,
+    mimeType: EXCEL_TURU,
+    buffer: Buffer.from(ornekExcelBaytlari()),
+  });
+
+  test('ortak Excel dosyasıyla kurum ekler, benzeri olan ve hatalı satır eklenmez', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/kurumlar', { rol: 'ortak' });
+    await page.getByRole('button', { name: 'Kurumları içe aktarın' }).click();
+    await expect(page).toHaveURL(/\/crm\/kurumlar\/ice-aktar$/);
+    await expect(page.locator('h1')).toHaveText('Kurumları içe aktarın');
+    await expect(
+      page.getByText(
+        'Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Sektör, Şehir.',
+      ),
+    ).toBeVisible();
+    await page
+      .getByLabel('Excel ya da CSV dosyası', { exact: true })
+      .setInputFiles(excel('kurumlar.xlsx'));
+    await expect(page.getByText('"kurumlar.xlsx" dosyasını seçtiniz.')).toBeVisible();
+    await expect(page.getByText('1 kurum eklenecek.')).toBeVisible();
+    await expect(page.getByText('1 satırın benzeri var. Bu satırlar eklenmeyecek.')).toBeVisible();
+    await expect(
+      page.getByText('1 satır eksik ya da hatalı. Bu satırlar eklenmeyecek.'),
+    ).toBeVisible();
+    const satirlar = page.getByRole('list', { name: 'Dosyanın satırları' }).locator('> li');
+    await expect(satirlar).toHaveCount(3);
+    await expect(satirlar.nth(0).getByText('Aktaş Züccaciye, Züccaciye, İstanbul')).toBeVisible();
+    await expect(satirlar.nth(2).getByText('Sektör alanını doldurun.')).toBeVisible();
+    await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('button', { name: 'Kurumları ekleyin' }).click();
+    await expect(page.getByText('1 kurumu eklediniz. 2 satır eklenmedi.')).toBeVisible();
+    await page.getByRole('link', { name: 'Kurum listesini açın' }).click();
+    await expect(page.getByRole('heading', { name: 'Aktaş Züccaciye' })).toBeVisible();
+  });
+
+  test('ortak CSV dosyasıyla kişi ekler ve kişi kurumuna bağlanır', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/kisiler', { rol: 'ortak' });
+    await page.getByRole('button', { name: 'Kişileri içe aktarın' }).click();
+    await expect(page).toHaveURL(/\/crm\/kisiler\/ice-aktar$/);
+    await expect(page.locator('h1')).toHaveText('Kişileri içe aktarın');
+    await page.getByLabel('Excel ya da CSV dosyası', { exact: true }).setInputFiles({
+      name: 'kisiler.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        '\ufeffAd;Kurum;Görevi;E-posta\r\nDeniz Aktaş;Akın Mobilya;Uzman;deniz@akin.test\r\nYabancı Kişi;Olmayan Kurum;;\r\nSelin Akın;Akın Mobilya;;\r\n',
+        'utf8',
+      ),
+    });
+    await expect(page.getByText('1 kişi eklenecek.')).toBeVisible();
+    await expect(
+      page.getByText('“Olmayan Kurum” adlı kurum kayıtlı değil. Önce kurumu ekleyin.'),
+    ).toBeVisible();
+    await expect(page.getByText('Benzer bir kayıt zaten var.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('button', { name: 'Kişileri ekleyin' }).click();
+    await expect(page.getByText('1 kişiyi eklediniz. 2 satır eklenmedi.')).toBeVisible();
+    await page.getByRole('link', { name: 'Kişi listesini açın' }).click();
+    await page.getByRole('link', { name: 'Deniz Aktaş' }).click();
+    await expect(page.getByText('Akın Mobilya adlı kurumda Uzman olarak çalışıyor.')).toBeVisible();
+  });
+
+  test('Excel dosyasıyla aday eklenir', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/adaylar/ice-aktar', { rol: 'ortak' });
+    // Örnek dosyada "Kurum" başlığı yoktur. Sunucu nedenini söyler.
+    await page
+      .getByLabel('Excel ya da CSV dosyası', { exact: true })
+      .setInputFiles(excel('adaylar.xlsx'));
+    await expect(
+      page.getByText('Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.'),
+    ).toBeVisible();
+    await yerlesimiDenetle(page);
+  });
+
+  test('eski .xls dosyası ve bozuk dosya cümleyle reddedilir', async ({ page }) => {
+    await ac(page, '/crm/kurumlar/ice-aktar', { rol: 'ortak' });
+    const girdi = page.getByLabel('Excel ya da CSV dosyası', { exact: true });
+    await girdi.setInputFiles({
+      name: 'eski.xls',
+      mimeType: 'application/vnd.ms-excel',
+      buffer: Buffer.from('x'),
+    });
+    await expect(
+      page.getByText(
+        'Eski Excel dosyası (.xls) okunamaz. Dosyayı .xlsx ya da CSV olarak kaydedin.',
+      ),
+    ).toBeVisible();
+    await girdi.setInputFiles({
+      name: 'bozuk.xlsx',
+      mimeType: EXCEL_TURU,
+      buffer: Buffer.from('x'),
+    });
+    await expect(page.getByText('Dosya okunamadı. Lütfen başka bir dosya seçin.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('personel kurumları eklerken satış temsilcisini seçer', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/kurumlar/ice-aktar', { rol: 'operasyon' });
+    await page
+      .getByLabel('Excel ya da CSV dosyası', { exact: true })
+      .setInputFiles(excel('kurumlar.xlsx'));
+    await expect(
+      page.getByRole('list', { name: 'Dosyanın satırları' }).locator('> li'),
+    ).toHaveCount(3);
+    await expect(page.getByRole('combobox', { name: 'Satış temsilcisi' })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('muhasebe kişi ve kurum listesinde içe aktarma düğmesi görmez', async ({ page }) => {
+    await ac(page, '/crm/kurumlar', { rol: 'muhasebe' });
+    await expect(page.getByRole('button', { name: 'Listeyi dışa aktarın' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kurumları içe aktarın' })).toHaveCount(0);
+    await ac(page, '/crm/kisiler', { rol: 'muhasebe' });
+    await expect(page.getByRole('button', { name: 'Listeyi dışa aktarın' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kişileri içe aktarın' })).toHaveCount(0);
+    await ac(page, '/crm/kisiler/ice-aktar', { rol: 'muhasebe' });
+    await expect(page.getByLabel('Excel ya da CSV dosyası', { exact: true })).toHaveCount(0);
+  });
+});
+
+test.describe('CRM masaüstü: kişi ve kurum içe aktarma', () => {
+  test('kurum içe aktarma masaüstünde taşmaz ve Excel parçası yalnız gerekince iner', async ({
+    page,
+  }) => {
+    const istekler: string[] = [];
+    page.on('request', (istek) => istekler.push(istek.url()));
+    await ac(page, '/crm/kurumlar/ice-aktar', { rol: 'ortak', genislik: MASAUSTU });
+    await expect(page.getByRole('button', { name: 'Dosya seçin' })).toBeVisible();
+    // Dosya seçilmeden Excel okuma kitaplığı istenmez.
+    expect(istekler.filter((adres) => adres.includes('read-excel-file'))).toEqual([]);
+    await page.getByLabel('Excel ya da CSV dosyası', { exact: true }).setInputFiles({
+      name: 'kurumlar.xlsx',
+      mimeType: EXCEL_TURU,
+      buffer: Buffer.from(ornekExcelBaytlari()),
+    });
+    await expect(page.getByText('1 kurum eklenecek.')).toBeVisible();
+    expect(istekler.some((adres) => adres.includes('read-excel-file'))).toBe(true);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
   });
 });

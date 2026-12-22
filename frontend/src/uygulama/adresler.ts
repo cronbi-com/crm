@@ -177,6 +177,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ornekYol: '/crm/kisiler',
   },
   {
+    kimlik: 'crm-kisi-ice-aktar',
+    yol: '/crm/kisiler/ice-aktar',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/kisiler/ice-aktar',
+  },
+  {
     kimlik: 'crm-kisi',
     yol: '/crm/kisiler/$kisiKodu',
     ozellik: 'crm',
@@ -189,6 +196,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'crm',
     bolum: 'ortak',
     ornekYol: '/crm/kurumlar',
+  },
+  {
+    kimlik: 'crm-kurum-ice-aktar',
+    yol: '/crm/kurumlar/ice-aktar',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/kurumlar/ice-aktar',
   },
   {
     kimlik: 'crm-kurum',
@@ -261,6 +275,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ornekYol: '/crm/ayarlar/ozel-alanlar',
   },
   {
+    kimlik: 'crm-urunler',
+    yol: '/crm/ayarlar/urunler',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/urunler',
+  },
+  {
     kimlik: 'crm-kullanicilar',
     yol: '/crm/ayarlar/kullanicilar',
     ozellik: 'crm',
@@ -280,6 +301,22 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'crm',
     bolum: 'ortak',
     ornekYol: '/crm/ayarlar/abonelik',
+  },
+  // Her kullanıcının kendi e-posta ve takvim bağlantıları.
+  {
+    kimlik: 'crm-baglantilar',
+    yol: '/crm/ayarlar/baglantilar',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/baglantilar',
+  },
+  // Örnek izin sayfası. Yalnız örnek veride açılır. Gerçek sunucuda sağlayıcının sayfası açılır.
+  {
+    kimlik: 'crm-baglanti-ornek-onay',
+    yol: '/crm/ayarlar/baglantilar/ornek-onay',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/baglantilar/ornek-onay?tur=gmail',
   },
   {
     kimlik: 'crm-ara',
@@ -442,6 +479,15 @@ export const ADRESLER: readonly AdresTanimi[] = [
   },
 
   // Genel adresler
+  // Müşterinin oturum açmadan gördüğü teklif. Adreste yalnız opak belirteç vardır.
+  {
+    kimlik: 'crm-teklif-baglantisi',
+    yol: '/teklif/$belirtec',
+    ozellik: 'crm',
+    bolum: 'genel',
+    ornekYol: '/teklif/ornek-belirtec-0123456789abcdefghijkl',
+    acik: true,
+  },
   {
     kimlik: 'giris',
     yol: '/giris',

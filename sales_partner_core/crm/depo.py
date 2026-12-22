@@ -106,6 +106,12 @@ class Depo:
             girdiler["filters"] = {**girdiler.get("filters", {}), sahip_alani: ("in", [self.b.kullanici, *ekip])}
         return frappe.get_all(tablo, **girdiler)
 
+    @staticmethod
+    def _ozel_oku(ham) -> dict:
+        from sales_partner_core.crm.ozel_alan import degerleri_oku
+
+        return degerleri_oku(ham)
+
     # --- Eşlemeler -----------------------------------------------------------
 
     def _eslesme(self, tablo: str, alanlar: list[str]) -> list:
@@ -174,11 +180,17 @@ class Depo:
     # --- Kayıtlar ------------------------------------------------------------
 
     @cached_property
-    def ozel_alanlar(self) -> list[dict]:
-        """Aday formunda açık olan özel alanların tanımları."""
+    def ozel_gruplari(self) -> dict[str, list[dict]]:
+        """Form -> o formda açık olan özel alanların tanımları. Formlar: aday, fırsat, kurum ve kişi."""
         from sales_partner_core.crm import ozel_alan
 
-        return ozel_alan.etkin_tanimlar()
+        etkin = ozel_alan.etkin_tanimlar(self.b.proje)
+        return {hedef: [t for t in etkin if t["hedef"] == hedef] for hedef in ozel_alan.HEDEF_ADLARI}
+
+    @cached_property
+    def ozel_alanlar(self) -> list[dict]:
+        """Aday formunda açık olan özel alanların tanımları."""
+        return self.ozel_gruplari["aday"]
 
     @cached_property
     def adaylar(self) -> list[dict]:
@@ -229,7 +241,7 @@ class Depo:
             "CRM Organization",
             fields=[
                 "name", "sp_kod", "organization_name", "industry", "sp_sehir", "sp_sahip", "sp_ust_kurum",
-                "owner", "modified",
+                "owner", "modified", "sp_ozel",
             ],
             filters={"sp_kod": ("is", "set")},
             order_by="creation asc, name asc",
@@ -263,6 +275,10 @@ class Depo:
                     "sektor": s.industry or BELIRTILMEDI,
                     "sehir": s.sp_sehir or BELIRTILMEDI,
                     "surum": str(s.modified),
+                    # Düzenleme formu boş alanı "Belirtilmedi" diye açmaz. Ham değerler ayrıca tutulur.
+                    "_sektor": s.industry or None,
+                    "_sehir": s.sp_sehir or None,
+                    "_ozel": self._ozel_oku(s.sp_ozel),
                 }
             )
         return sonuc
@@ -273,7 +289,7 @@ class Depo:
             "Contact",
             fields=[
                 "name", "sp_kod", "full_name", "designation", "company_name", "mobile_no", "phone",
-                "email_id", "sp_sahip", "owner",
+                "email_id", "sp_sahip", "owner", "modified", "sp_ozel",
             ],
             # Kullanıcı hesabının kendi kişi kartı CRM kişisi sayılmaz.
             filters={"sp_kod": ("is", "set"), "user": ("is", "not set")},
@@ -302,6 +318,8 @@ class Depo:
                     "kurum_kodu": self.kurum_kodlari.get(s.company_name) if s.company_name else None,
                     "telefon": s.mobile_no or s.phone or None,
                     "eposta": s.email_id or None,
+                    "surum": str(s.modified),
+                    "_ozel": self._ozel_oku(s.sp_ozel),
                 }
             )
         return sonuc
@@ -315,6 +333,7 @@ class Depo:
             fields=[
                 "name", "sp_kod", "sp_ad", "organization", "lead_name", "deal_value", "status",
                 "expected_closure_date", "deal_owner", "creation", "modified", "sp_ihtiyac", "lost_reason",
+                "sp_ozel",
             ],
             filters={"sp_kod": ("is", "set")},
             order_by="creation asc, name asc",
@@ -354,6 +373,7 @@ class Depo:
                     "ihtiyac": s.sp_ihtiyac or None,
                     "kayip_nedeni": kapali_neden or ("diger" if s.lost_reason else None),
                     "surum": str(s.modified),
+                    "_ozel": self._ozel_oku(s.sp_ozel),
                 }
             )
         return sonuc
@@ -447,7 +467,10 @@ class Depo:
         satirlar = frappe.get_all(
             "SP CRM Hareket",
             filters={"belge_adi": ("in", adlar)},
-            fields=["name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation"],
+            fields=[
+                "name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation",
+                "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi",
+            ],
             order_by="tarih asc, creation asc, name asc",
             limit=OKUMA_SINIRI * 5,
         )
@@ -463,6 +486,15 @@ class Depo:
                 "asama": bool(s.asama),
                 "yapan": s.yapan,
                 "tarih": gun(s.tarih),
+                # Olay bağlı bir posta kutusundan düştüyse e-postanın yönü, kutusu, göndereni ve alıntısı.
+                "posta": {
+                    "yon": s.posta_yonu,
+                    "kutu": s.posta_kutusu,
+                    "gonderen": s.posta_gonderen or "",
+                    "alinti": s.posta_alintisi or "",
+                }
+                if s.posta_yonu
+                else None,
             }
             for sira, (s, kayit) in enumerate(self._bagli(satirlar, "belge_turu", "belge_adi"))
         ]

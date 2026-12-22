@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -111,8 +112,41 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
               {t('crm:eposta.pdfIndir')}
             </IkincilDugme>
             <IkincilDugme onClick={() => window.print()}>{t('crm:teklif.yazdir')}</IkincilDugme>
+            {/* Bağlantı oluşturmak kayda yazmaktır. Yazamayan kullanıcı bu düğmeyi görmez. */}
+            {model.izin.yazabilir ? (
+              <IkincilDugme
+                loading={model.baglantiBekliyor}
+                onClick={() => void model.baglantiyiKopyala()}
+              >
+                {t('crm:teklif.baglantiKopyala')}
+              </IkincilDugme>
+            ) : null}
           </div>
           <p className={stiller.ikincilCumle}>{t('crm:teklif.yazdirAciklama')}</p>
+          {model.baglanti ? (
+            <div className={stiller.cumleler} data-bolum="teklif-baglantisi">
+              {/* Bağlantının hangi güne kadar çalıştığını sunucu söyler. */}
+              <p className={stiller.cumle}>{model.baglanti.cumle}</p>
+              <p className={stiller.ikincilCumle}>{t('crm:teklif.baglantiAdresi')}</p>
+              <p className={stiller.ucAdresi}>{model.baglanti.adres}</p>
+              {ORNEK_VERI_ETKIN ? (
+                <p className={stiller.ikincilCumle}>{t('crm:teklif.baglantiOrnekVeri')}</p>
+              ) : null}
+              <Link to={model.baglanti.yol} className={stiller.kayitBaglantisi}>
+                {t('crm:teklif.baglantiAc')}
+              </Link>
+              {model.izin.yazabilir ? (
+                <div className={stiller.eylemler}>
+                  <IkincilDugme disabled={model.baglantiBekliyor} onClick={model.baglantiyiIptalEt}>
+                    {t('crm:teklif.baglantiIptal')}
+                  </IkincilDugme>
+                </div>
+              ) : null}
+            </div>
+          ) : model.izin.yazabilir ? (
+            <p className={stiller.ikincilCumle}>{t('crm:teklif.baglantiYok')}</p>
+          ) : null}
+          <IslemDurumu sonuc={model.baglantiSonucu} hata={model.baglantiHatasi} />
           {model.izin.saltOkur ? (
             <p className={stiller.cumle}>{t('crm:izin.teklifGonderemez')}</p>
           ) : null}

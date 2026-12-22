@@ -38,7 +38,8 @@ Bu iki uygulama bu depoda yoktur. Kurulum onları ayrıca indirir.
 
 ## Durum
 
-- Sunucu, sözleşmedeki 148 ucun 147'sini sunar. Eksik uç Keycloak girişidir.
+- Sunucu, ön yüzün kullandığı bütün uçları sunar.
+- Gmail, Outlook ve takvim bağlantıları gerçek hesapla denenmedi.
 - Sunucudaki asistan, açıklama ve süzgeç cevaplarını kurallar üretir. Yapay zekâ modeli yoktur.
 - Gerçek Mailgun gönderimi denenmedi.
 - Ürün gerçek telefonda denenmedi.

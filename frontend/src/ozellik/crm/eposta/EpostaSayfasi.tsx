@@ -1,6 +1,6 @@
 import { useParams } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { HataDurumu } from '@/katalog/HataDurumu';
@@ -8,6 +8,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { BelgeOnizleme } from '../ortak/BelgeOnizleme';
 import stiller from '../ortak/crm.module.css';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { IslemDurumu } from '../ortak/GorevListesi';
@@ -30,53 +31,6 @@ function geriMetni(t: TFunction, tur: Model['geriTuru']): string {
     case 'firsat':
       return t('crm:geri.firsat');
   }
-}
-
-/** A4 sayfanın 96 dpi genişliği ve yüksekliği. Belge bu ölçüyle çizilir, ekrana göre küçültülür. */
-const SAYFA_GENISLIGI = 794;
-const SAYFA_YUKSEKLIGI = 1123;
-
-/**
- * Teklif belgesinin önizlemesi. Belge A4 genişliğinde çizilir ve kutuya sığacak kadar küçültülür.
- * Böylece telefonda da sayfanın tamamı görünür. Çerçevenin içi tıklanmaz.
- */
-function BelgeOnizleme({ html, etiket }: { html: string; etiket: string }) {
-  const kutu = useRef<HTMLDivElement>(null);
-  const [olcek, setOlcek] = useState(1);
-  useEffect(() => {
-    const oge = kutu.current;
-    if (!oge) return undefined;
-    const gozlemci = new ResizeObserver(([kayit]) => {
-      if (kayit) setOlcek(Math.min(1, kayit.contentRect.width / SAYFA_GENISLIGI));
-    });
-    gozlemci.observe(oge);
-    return () => gozlemci.disconnect();
-  }, []);
-  const sayfaSayisi = Math.max(1, html.split('data-sayfa=').length - 1);
-  const olculer = {
-    '--crm-belge-olcek': olcek,
-    '--crm-belge-yukseklik': `${sayfaSayisi * SAYFA_YUKSEKLIGI}px`,
-  } as CSSProperties;
-  return (
-    <div
-      ref={kutu}
-      className={stiller.epostaKutusu}
-      role="region"
-      aria-label={etiket}
-      tabIndex={0}
-      style={olculer}
-    >
-      <div className={stiller.belgeAlani}>
-        <iframe
-          title={etiket}
-          sandbox=""
-          srcDoc={html}
-          tabIndex={-1}
-          className={stiller.belgeCercevesi}
-        />
-      </div>
-    </div>
-  );
 }
 
 function Onizleme({ model }: { model: Model }) {

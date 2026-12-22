@@ -880,3 +880,55 @@ button.takvimGunu {
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
+
+/* Ürünün özellikleri. Ürün adının altında, okunur boyutta ve satır kırarak durur. */
+.ozellikListesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 14rem;
+  margin: var(--sp-bosluk-b1) 0 0;
+  padding: 0 0 0 var(--sp-bosluk-b4);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-yardimci);
+  font-weight: 400;
+  white-space: normal;
+}
+
+/* Açık teklif sayfasındaki belge kutusu. Belgenin tamamı görünür, sayfa kayar. */
+.belgeKutusu {
+  overflow: hidden;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/*
+ * Açık teklif sayfası menüsüz dar düzende açılır. Belge A4 genişliğine kadar büyür.
+ * Kutu ortalanır ve iki yana eşit taşar. Sayfa yana kaymaz.
+ */
+.acikBelge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  align-self: center;
+  inline-size: min(794px, calc(100vw - 2 * var(--sp-sayfa-kenari)));
+  max-inline-size: none;
+}
+
+/* İş çizelgesinin hücresi. Anlamı metin taşır. Dolu hücre yüzey tonuyla ayrılır. */
+.cizelgeHucresi {
+  min-inline-size: 7rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cizelgeHucresi:not([data-isaret='bos']) {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.cizelgeHucresi[data-isaret='sure'] {
+  font-weight: var(--sp-agirlik-normal);
+}

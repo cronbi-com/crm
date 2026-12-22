@@ -751,6 +751,7 @@ describe('CRM örnek API: teklif', () => {
     expect(data?.kalemler[0]).toEqual({
       urun_kodu: 'URN-0002',
       urun_adi: 'Mağaza paketi (yıllık)',
+      ozellikler: [],
       miktar: 2,
       birim_fiyat: 48000,
       iskonto_orani: 0.1,

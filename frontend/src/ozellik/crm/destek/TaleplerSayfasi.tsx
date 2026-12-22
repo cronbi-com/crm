@@ -12,6 +12,8 @@ import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { AyarSayfasi } from '../ayarlar/AyarSayfasi';
 import { Bolunmus } from '../ortak/Bolunmus';
+import { IsCizelgesi } from '../ortak/IsCizelgesi';
+import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import stiller from '../ortak/crm.module.css';
 import { GorunumSecici } from '../ortak/GorunumSecici';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
@@ -19,6 +21,7 @@ import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { Pano } from '../ortak/Pano';
 import { Suzgec } from '../ortak/Suzgec';
 import { oncelikAdi, ONCELIKLER, type TalepKarti } from './model';
+import { TalepHunisi } from './TalepHunisi';
 import { TalepIcerigi } from './TalepIcerigi';
 import { TalepKartiGorunumu } from './TalepKartiGorunumu';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
@@ -83,6 +86,36 @@ function Ayrinti({ kod }: { kod: string }) {
 
 function Gorunum({ model }: { model: TaleplerModeli }) {
   const { t } = useTranslation();
+  // Huni, özet tablo ve zaman çizelgesi görebildiğiniz bütün talepleri kapsar. Sayıları sunucu verir.
+  if (model.gorunum === 'huni') return <TalepHunisi />;
+  if (model.gorunum === 'pivot') {
+    return (
+      <SayimGorunumu
+        liste="talep"
+        metinler={{
+          bolge: t('crm:destek.sayim.bolge'),
+          altBaslik: t('crm:destek.sayim.altBaslik'),
+          ozet: (adet) => t('crm:destek.sayim.ozet', { sayi: adet }),
+          bos: t('crm:destek.sayim.bos'),
+        }}
+      />
+    );
+  }
+  if (model.gorunum === 'zaman') {
+    return (
+      <IsCizelgesi
+        liste="talep"
+        adres="/crm/destek"
+        metinler={{
+          bolge: t('crm:destek.cizelge.bolge'),
+          tablo: t('crm:destek.cizelge.tablo'),
+          satir: t('crm:destek.cizelge.satir'),
+          liste: t('crm:destek.cizelge.liste'),
+          bilgi: t('crm:destek.cizelge.bilgi'),
+        }}
+      />
+    );
+  }
   if (model.bos && model.gorunum !== 'takvim') {
     return <BosDurum baslik={t('crm:destek.bos.baslik')} aciklama={t('crm:destek.bos.aciklama')} />;
   }
@@ -224,6 +257,9 @@ function Icerik({ model }: { model: TaleplerModeli }) {
             ad: t('crm:gorunum.ad.takvim'),
             aciklama: t('crm:destek.gorunum.takvim'),
           },
+          { kod: 'huni', ad: t('crm:gorunum.ad.huni'), aciklama: t('crm:destek.gorunum.huni') },
+          { kod: 'pivot', ad: t('crm:gorunum.ad.pivot'), aciklama: t('crm:destek.gorunum.pivot') },
+          { kod: 'zaman', ad: t('crm:gorunum.ad.zaman'), aciklama: t('crm:destek.gorunum.zaman') },
         ]}
         secili={model.gorunum}
         sec={model.gorunumSec}
@@ -236,7 +272,8 @@ function Icerik({ model }: { model: TaleplerModeli }) {
 
 /**
  * "Destek talepleri" sayfası. Satış öncesi sorular ve satış sonrası destek aynı listededir.
- * Aynı talepler dört görünümle açılır: tablo, pano, liste ve ayrıntı, takvim.
+ * Aynı talepler yedi görünümle açılır: tablo, pano, liste ve ayrıntı, takvim, huni, özet tablo
+ * ve zaman çizelgesi.
  * Süzgeç ve görünüm adreste durur. Takvim açık talepleri çözüm süresinin bittiği günde gösterir.
  * Yanıt bekleyen ve süresi geçen talep en üsttedir. Sırayı sunucu verir.
  */

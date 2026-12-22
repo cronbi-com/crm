@@ -33,6 +33,8 @@ OZEL_ALAN_TUR_ADLARI = {
     "tarih": "Tarih",
     "evet-hayir": "Evet ya da hayır",
 }
+# Özel alanın eklenebildiği formlar ve adları. Sıra sözleşmedeki sıradır.
+OZEL_ALAN_HEDEF_ADLARI = {"aday": "Aday", "firsat": "Fırsat", "kurum": "Kurum", "kisi": "Kişi"}
 
 
 def secim(baslik: str, secenekler: list[dict], sira: float) -> dict:
@@ -101,10 +103,25 @@ def _ozel_alan_formu(tur_ile: bool) -> dict:
                 "title": "Alanın adı",
                 "minLength": 1,
                 "maxLength": 60,
-                "x-yardim": "Bu ad aday formunda yazar. Örneğin: Çalışan sayısı.",
+                "x-yardim": "Bu ad formda yazar. Örneğin: Çalışan sayısı.",
                 "x-sira": 1,
             },
-            **({"tur": secim("Alanın türü", _kodlu(OZEL_ALAN_TUR_ADLARI), 2)} if tur_ile else {}),
+            # Alanın formu ve türü sonradan değişmez. Bu yüzden yalnız ekleme formunda sorulur.
+            **(
+                {
+                    "hedef": {
+                        **secim(
+                            "Alan hangi formda görünsün?",
+                            [{"kod": kod, "ad": f"{ad} formu"} for kod, ad in OZEL_ALAN_HEDEF_ADLARI.items()],
+                            0,
+                        ),
+                        "default": "aday",
+                    },
+                    "tur": secim("Alanın türü", _kodlu(OZEL_ALAN_TUR_ADLARI), 2),
+                }
+                if tur_ile
+                else {}
+            ),
             "secenekler": {
                 "type": "string",
                 "format": "cok-satir",
@@ -134,11 +151,24 @@ def temsilci_alani(temsilciler: list[dict], sira: float, yardim: str) -> dict:
     return {"sahip_kodu": {**secim("Satış temsilcisi", temsilciler, sira), "x-arama": True, "x-yardim": yardim}}
 
 
-def form_semasi(form: str, secenekler: dict, ozel_alanlar: list | None = None) -> dict | None:
+def hedefin_alanlari(ozel_alanlar, hedef: str) -> tuple[list[str], dict]:
+    """Bir formun açık özel alanlarını şemaya çevirir. `(zorunlu alanlar, alanlar)` döner.
+
+    `ozel_alanlar` form -> tanımlar sözlüğüdür. Eski çağrılar yalnız aday tanımlarının listesini verir.
+    """
+    if isinstance(ozel_alanlar, dict):
+        tanimlar = ozel_alanlar.get(hedef) or []
+    else:
+        tanimlar = (ozel_alanlar or []) if hedef == "aday" else []
+    return ozel_alan_semasi(tanimlar)
+
+
+def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = None) -> dict | None:
     """Formun şemasını kurar. Tanınmayan form için `None` döner.
 
     `secenekler` kullanıcının görebildiği kurumları, kişileri ve ürünleri taşır.
     `secenekler["temsilciler"]` kaydın satış temsilcisi olabilecek kişilerdir. Yalnız yönetim ekibinde doludur.
+    `ozel_alanlar` şirketin formlara eklediği açık alanlardır. Her form yalnız kendi alanlarını alır.
     """
     temsilciler = secenekler.get("temsilciler") or []
     if form == "kullanici-davet":
@@ -196,7 +226,7 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: list | None = None) -
             },
         }
     if form == "aday":
-        ozel_zorunlu, ozel_alanlari = ozel_alan_semasi(ozel_alanlar or [])
+        ozel_zorunlu, ozel_alanlari = hedefin_alanlari(ozel_alanlar, "aday")
         return {
             "type": "object",
             "required": ["ad", "kurum_adi", "kaynak", *(["sahip_kodu"] if temsilciler else []), *ozel_zorunlu],
@@ -225,9 +255,10 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: list | None = None) -
             },
         }
     if form == "firsat":
+        firsat_zorunlu, firsat_alanlari = hedefin_alanlari(ozel_alanlar, "firsat")
         return {
             "type": "object",
-            "required": ["ad", "kurum_kodu", "tutar"],
+            "required": ["ad", "kurum_kodu", "tutar", *firsat_zorunlu],
             "properties": {
                 "ad": {"type": "string", "title": "Fırsatın adı", "minLength": 1, "maxLength": 120, "x-sira": 1},
                 "kurum_kodu": secim("Kurum", secenekler.get("kurumlar", []), 2),
@@ -240,16 +271,82 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: list | None = None) -
                     7,
                     "Satış kapanırsa hakediş bu kişiye yazılır. Seçmezseniz kurumun satış temsilcisi yazılır.",
                 ),
+                **firsat_alanlari,
             },
         }
     if form == "firsat-duzenle":
+        firsat_zorunlu, firsat_alanlari = hedefin_alanlari(ozel_alanlar, "firsat")
         return {
             "type": "object",
-            "required": ["tutar"],
+            "required": ["tutar", *firsat_zorunlu],
             "properties": {
                 "tutar": {**_tutar(), "x-sira": 1},
                 "beklenen_kapanis": {**_kapanis(), "x-sira": 2},
                 "ihtiyac": {**_ihtiyac(), "x-sira": 3},
+                **firsat_alanlari,
+            },
+        }
+    if form == "kurum-duzenle":
+        kurum_zorunlu, kurum_alanlari = hedefin_alanlari(ozel_alanlar, "kurum")
+        return {
+            "type": "object",
+            "required": ["ad", "sektor", "sehir", *kurum_zorunlu],
+            "properties": {
+                "ad": {"type": "string", "title": "Kurumun adı", "minLength": 1, "maxLength": 120, "x-sira": 1},
+                "sektor": {"type": "string", "title": "Sektör", "minLength": 1, "maxLength": 60, "x-sira": 2},
+                "sehir": {"type": "string", "title": "Şehir", "minLength": 1, "maxLength": 60, "x-sira": 3},
+                **kurum_alanlari,
+            },
+        }
+    if form == "kisi-duzenle":
+        kisi_zorunlu, kisi_alanlari = hedefin_alanlari(ozel_alanlar, "kisi")
+        return {
+            "type": "object",
+            "required": ["ad", *kisi_zorunlu],
+            "properties": {
+                "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
+                "unvan": {"type": "string", "title": "Kurumdaki görevi", "maxLength": 100, "x-sira": 2},
+                "telefon": {
+                    "type": "string",
+                    "title": "Telefon",
+                    "maxLength": 20,
+                    "pattern": "^[+0-9 ()-]{7,20}$",
+                    "x-yardim": "Örneğin +90 555 000 00 00 yazın.",
+                    "x-sira": 3,
+                },
+                "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
+                **kisi_alanlari,
+            },
+        }
+    if form == "urun":
+        return {
+            "type": "object",
+            "required": ["ad", "birim_fiyat", "kdv_yuzdesi"],
+            "properties": {
+                "ad": {"type": "string", "title": "Ürünün adı", "minLength": 1, "maxLength": 100, "x-sira": 1},
+                "birim_fiyat": {
+                    "type": "number",
+                    "title": "Birim fiyat (₺)",
+                    "minimum": 0,
+                    "x-yardim": "Fiyatı KDV eklemeden yazın.",
+                    "x-sira": 2,
+                },
+                "kdv_yuzdesi": {
+                    "type": "number",
+                    "title": "KDV yüzdesi",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "default": 20,
+                    "x-sira": 3,
+                },
+                "ozellikler": {
+                    "type": "string",
+                    "format": "cok-satir",
+                    "title": "Özellikler",
+                    "maxLength": 4000,
+                    "x-yardim": "Her özelliği ayrı satıra yazın. Özellikler teklifte ürün adının altında yazar.",
+                    "x-sira": 4,
+                },
             },
         }
     if form == "gorev":
@@ -323,6 +420,15 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: list | None = None) -
             "type": "object",
             "required": ["kayip_nedeni"],
             "properties": {"kayip_nedeni": secim("Fırsat neden kaybedildi?", KAYIP_NEDENLERI, 1)},
+        }
+    if form == "ice-aktar-kayit":
+        # Kişi ve kurum içe aktarma formu. Ortak kendi adına ekler, bu yüzden ortağın formu boştur.
+        return {
+            "type": "object",
+            "required": ["sahip_kodu"] if temsilciler else [],
+            "properties": temsilci_alani(
+                temsilciler, 1, "Bu kayıtların satış temsilcisini seçin. Kayıtları bu kişi görür."
+            ),
         }
     if form == "ice-aktar":
         return {
@@ -727,6 +833,8 @@ def semayla_dogrula(sema: dict | None, gelen: dict) -> tuple[dict | None, str | 
                     return hatali
                 deger = int(deger)
             if _sayi_mi(tanim.get("minimum")) and deger < tanim["minimum"]:
+                return hatali
+            if _sayi_mi(tanim.get("maximum")) and deger > tanim["maximum"]:
                 return hatali
         elif tur == "boolean" and not isinstance(deger, bool):
             return hatali

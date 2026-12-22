@@ -1,3 +1,4 @@
+import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
@@ -11,6 +12,7 @@ import { DisaAktar } from './DisaAktar';
 import type { DisaAktarilanListe } from '../sorgular';
 import { GorunumSecici, type GorunumSecenegi } from './GorunumSecici';
 import { Suzgec } from './Suzgec';
+import { useIzinler } from './useIzinler';
 
 /** Listenin görünüm seçimi. `icerik` boşsa kart listesi çizilir. */
 export interface ListeGorunumu {
@@ -58,6 +60,7 @@ export function ListeSayfasi({
   metinler,
   eylem,
   disaAktar,
+  iceAktar,
   gorunum,
   children,
 }: {
@@ -67,12 +70,23 @@ export function ListeSayfasi({
   eylem?: ReactNode;
   /** Verilirse liste dışa aktarılabilir. */
   disaAktar?: DisaAktarilanListe;
+  /** Verilirse kayda yazabilen kullanıcı listeye dosyadan kayıt ekler. Liste boşken de görünür. */
+  iceAktar?: { adres: string; etiket: string };
   /** Verilirse liste birden çok görünümle açılır. Görünüm adreste durur. */
   gorunum?: ListeGorunumu;
   /** Kartlar. `<li>` öğeleridir. */
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const izin = useIzinler();
+  const gezin = useNavigate();
+  // Yazamayan kullanıcı içe aktarma düğmesini görmez. İzni sunucu verir.
+  const iceAktarDugmesi =
+    iceAktar && izin.yazabilir ? (
+      <IkincilDugme onClick={() => void gezin({ to: iceAktar.adres })}>
+        {iceAktar.etiket}
+      </IkincilDugme>
+    ) : null;
   let govde: ReactNode;
   if (model.yukleniyor) {
     govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
@@ -87,7 +101,13 @@ export function ListeSayfasi({
       />
     );
   } else if (model.bos) {
-    govde = <BosDurum baslik={metinler.bosBaslik} aciklama={metinler.bosAciklama} />;
+    govde = (
+      <BosDurum
+        baslik={metinler.bosBaslik}
+        aciklama={metinler.bosAciklama}
+        eylem={iceAktarDugmesi ?? undefined}
+      />
+    );
   } else if (model.aramadaYok) {
     govde = (
       <BosDurum
@@ -141,8 +161,9 @@ export function ListeSayfasi({
           temizle={model.temizle}
         />
       ) : null}
-      {suzgecGorunur && (eylem || disaAktar) ? (
+      {suzgecGorunur && (eylem || disaAktar || iceAktarDugmesi) ? (
         <div className={stiller.eylemler}>
+          {iceAktarDugmesi}
           {eylem}
           {disaAktar ? <DisaAktar tur={disaAktar} /> : null}
         </div>

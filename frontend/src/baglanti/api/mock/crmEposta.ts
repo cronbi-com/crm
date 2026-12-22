@@ -27,7 +27,8 @@ import {
 import { epostaHtml, epostaMetni, type EpostaGirdisi } from './crmEpostaSablonu';
 import { teklifBelgesi } from './crmTeklifBelgesi';
 import { formSemasi, semaylaDogrula } from './crmSema';
-import { hesapla } from './crmTeklif';
+import { baglantiSatiri, gecerliBaglanti, hesapla } from './crmTeklif';
+import type { TeklifKaydi } from './crmVeri';
 import type { Sema } from './tipler';
 import { meta } from './veri';
 import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
@@ -223,6 +224,61 @@ function aliciBul(
   };
 }
 
+const gecerlilikCumlesi = (teklif: TeklifKaydi) =>
+  teklif.gecerlilik_tarihi
+    ? `Teklif ${haftaGunluTarih(teklif.gecerlilik_tarihi)} gününe kadar geçerlidir.`
+    : null;
+
+/**
+ * Teklif belgesinin HTML metnini kurar. E-posta eki ve web bağlantısı aynı belgeyi kullanır.
+ * Belgeyi hazırlayan kişi oturumdaki kullanıcıdır. Alıcı yoksa belge "Sayın Yetkili" diye başlar.
+ */
+export function teklifBelgesiniKur(
+  b: Baglam,
+  teklif: TeklifKaydi,
+  alici: { ad: string; firma: string },
+): string {
+  const e = crmDeposu().eposta;
+  const hesap = hesapla(teklif.kalemler, teklif.para_birimi);
+  const yaz = (deger: number) => para(deger, teklif.para_birimi);
+  const iskontoVar = hesap.iskonto_tutari > 0;
+  return teklifBelgesi({
+    kod: teklif.kod,
+    tarih: `${haftaGunluTarih(teklif.olusturma_tarihi)} günü`,
+    alici,
+    kalemler: hesap.kalemler.map((k) => ({
+      ad: k.urun_adi,
+      miktar: k.miktar,
+      birim: yaz(k.birim_fiyat),
+      iskonto: yuzde(k.iskonto_orani),
+      kdv: yuzde(k.kdv_orani),
+      toplam: yaz(k.toplam),
+      ozellikler: k.ozellikler,
+    })),
+    toplamlar: [
+      ['Ara toplam', yaz(hesap.ara_toplam)],
+      // İskonto yoksa belgede iskonto satırı ve sütunu olmaz.
+      ...(iskontoVar ? [['İskonto', yaz(hesap.iskonto_tutari)] as [string, string]] : []),
+      ['KDV', yaz(hesap.kdv_tutari)],
+      ['Genel toplam', yaz(hesap.genel_toplam)],
+    ],
+    iskontoVar,
+    gecerlilik: gecerlilikCumlesi(teklif),
+    gecerlilikSuresi: gunFarki(teklif.olusturma_tarihi, teklif.gecerlilik_tarihi),
+    gecerlilikGunu: teklif.gecerlilik_tarihi
+      ? `${haftaGunluTarih(teklif.gecerlilik_tarihi)} günü`
+      : null,
+    kosullar: (e.alanlar.teklif_kosullari ?? '').split(/\n+/).filter(Boolean),
+    gonderen: imzaBul(b, e),
+    firma: {
+      ad: e.alanlar.firma_adi ?? '',
+      adres: (e.alanlar.firma_adresi ?? '').split(/\n+/).filter(Boolean),
+      telefon: e.alanlar.firma_telefonu ?? '',
+      site: e.alanlar.firma_sitesi ?? '',
+    },
+  });
+}
+
 interface Hazirlanan {
   onizleme: Onizleme;
   sahip: string;
@@ -306,9 +362,8 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
   if (!dogrulama.gecerli) return red(dogrulama.mesaj);
   const hesap = hesapla(teklif.kalemler, teklif.para_birimi);
   const yaz = (deger: number) => para(deger, teklif.para_birimi);
-  const gecerlilik = teklif.gecerlilik_tarihi
-    ? `Teklif ${haftaGunluTarih(teklif.gecerlilik_tarihi)} gününe kadar geçerlidir.`
-    : null;
+  const gecerlilik = gecerlilikCumlesi(teklif);
+  const baglanti = gecerliBaglanti(teklif.kod);
   const girdi: EpostaGirdisi = {
     alici: ortak.alici,
     konu: metin(alanlar.konu) || `Fiyat teklifiniz (${teklif.kod})`,
@@ -321,44 +376,12 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
       satirlar: hesap.kalemler.map((k) => `${k.urun_adi}, ${k.miktar} adet: ${yaz(k.toplam)}`),
       toplam: `Genel toplam: ${yaz(hesap.genel_toplam)}`,
       gecerlilik,
+      // Teklifin geçerli web bağlantısı varsa e-posta bağlantıyı da taşır.
+      baglanti: baglanti ? baglantiSatiri(baglanti).adres : null,
     },
     gonderen,
   };
-  const iskontoVar = hesap.iskonto_tutari > 0;
-  const belge = teklifBelgesi({
-    kod: teklif.kod,
-    tarih: `${haftaGunluTarih(teklif.olusturma_tarihi)} günü`,
-    alici: { ad: alici.deger.ad, firma: alici.deger.firma },
-    kalemler: hesap.kalemler.map((k) => ({
-      ad: k.urun_adi,
-      miktar: k.miktar,
-      birim: yaz(k.birim_fiyat),
-      iskonto: yuzde(k.iskonto_orani),
-      kdv: yuzde(k.kdv_orani),
-      toplam: yaz(k.toplam),
-    })),
-    toplamlar: [
-      ['Ara toplam', yaz(hesap.ara_toplam)],
-      // İskonto yoksa belgede iskonto satırı ve sütunu olmaz.
-      ...(iskontoVar ? [['İskonto', yaz(hesap.iskonto_tutari)] as [string, string]] : []),
-      ['KDV', yaz(hesap.kdv_tutari)],
-      ['Genel toplam', yaz(hesap.genel_toplam)],
-    ],
-    iskontoVar,
-    gecerlilik,
-    gecerlilikSuresi: gunFarki(teklif.olusturma_tarihi, teklif.gecerlilik_tarihi),
-    gecerlilikGunu: teklif.gecerlilik_tarihi
-      ? `${haftaGunluTarih(teklif.gecerlilik_tarihi)} günü`
-      : null,
-    kosullar: (e.alanlar.teklif_kosullari ?? '').split(/\n+/).filter(Boolean),
-    gonderen,
-    firma: {
-      ad: e.alanlar.firma_adi ?? '',
-      adres: (e.alanlar.firma_adresi ?? '').split(/\n+/).filter(Boolean),
-      telefon: e.alanlar.firma_telefonu ?? '',
-      site: e.alanlar.firma_sitesi ?? '',
-    },
-  });
+  const belge = teklifBelgesiniKur(b, teklif, { ad: alici.deger.ad, firma: alici.deger.firma });
   return {
     tamam: true,
     deger: {

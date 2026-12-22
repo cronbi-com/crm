@@ -13,6 +13,7 @@ import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
 import { hataMesaji } from '../ortak/model';
 import { useGorevIslemi } from '../ortak/useGorevIslemi';
+import { gorunumuKoru } from '../ortak/useGorunum';
 import { useGorevlerSorgusu, type Gorev, type GorevDurumu, type IsZamani } from '../sorgular';
 
 const ADRES = '/crm/gorevler';
@@ -98,7 +99,14 @@ export function useGorevler() {
     personel,
     secim,
     secimDegistir: (deger: string) =>
-      void gezin({ to: ADRES, search: deger === 'tamamlandi' ? { durum: 'tamamlandi' } : {} }),
+      void gezin({
+        to: ADRES,
+        // Seçim değişirken seçili görünüm adreste kalır.
+        search: {
+          ...gorunumuKoru(arama),
+          ...(deger === 'tamamlandi' ? { durum: 'tamamlandi' } : {}),
+        },
+      }),
     ozetBasligi: personel ? t('crm:gorevler.ozet.projeBaslik') : t('crm:gorevler.ozet.baslik'),
     ozet: yuklendi && ozet ? gorevOzeti(t, ozet, personel) : [],
     bos: yuklendi && gorevler.length === 0,

@@ -260,11 +260,17 @@ describe('CRM örnek API: destek talebi, yanıt ve iç not', () => {
     const veri = (await talep('TLP-0002')).data;
     expect(veri?.talep).toMatchObject({ durum: 'acik', bekleyen: 'biz' });
     expect(veri?.akis.at(-1)).toMatchObject({ tur: 'musteri', siz: false });
+    const once = (await api.GET('/crm/bildirimler/sayi')).data?.okunmamis_sayisi ?? 0;
     expect((await api.GET('/crm/bildirimler')).data?.okunmamis[0]).toMatchObject({
-      tur: 'talep',
+      // Müşteri yanıtının kendi bildirim türü vardır.
+      tur: 'musteri-yaniti',
+      kayit_turu: 'talep',
       kayit_kodu: 'TLP-0002',
       cumle: 'Müşteri “Yıllık paket fiyatı” talebine yanıt yazdı.',
     });
+    // Her yeni müşteri yanıtı menüdeki sayıyı bir artırır.
+    musteriMesajiEkle('TLP-0002', 'Bir şey daha soracağım.');
+    expect((await api.GET('/crm/bildirimler/sayi')).data?.okunmamis_sayisi).toBe(once + 1);
   });
 });
 

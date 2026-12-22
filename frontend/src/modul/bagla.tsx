@@ -12,13 +12,15 @@ import { TasarimSaglayici } from '@/tasarim';
 import { odakModunuBaslat } from '@/tasarim/odak';
 import i18n from '@/uygulama/i18n';
 import { sorguIstemcisiOlustur } from '@/uygulama/sorguIstemcisi';
+import { kapaliDisYol } from './adresDonusumu';
 import { ModulBaglamiSaglayici, type ModulBaglami } from './baglam';
+import { duzBaglantilariYakala } from './duzBaglanti';
 import { kopruGecmisiOlustur } from './gecmis';
 import { getiriciOlustur, type OrnekYanitlayici } from './getirici';
 import { modulOturumPortu } from './oturum';
 import type { CrmModuluBaglantisi, CrmModuluSecenekleri } from './secenekler';
 import { KATMAN_SINIFI, KOK_SINIFI, stiliYukle } from './stil';
-import { modulYonlendiricisiOlustur } from './yonlendirici';
+import { modulKokleri, modulYonlendiricisiOlustur } from './yonlendirici';
 
 /** Derleme girişinin eklediği iç seçenek. Ev sahibi bunu vermez. */
 export interface BaglamaSecenekleri extends CrmModuluSecenekleri {
@@ -44,11 +46,12 @@ let acikBaglanti: CrmModuluBaglantisi | null = null;
 /**
  * Satış takibi (CRM) modülünü verilen öğeye bağlar.
  *
- * Modül yalnız CRM sayfalarını çizer. Kabuğu, menüyü, girişi ve çıkışı ev sahibi verir.
+ * Modül satış takibi (CRM) sayfalarını çizer. `ortaklikYolu` verilirse satış ortaklığı
+ * (hakediş) sayfalarını da çizer. Kabuğu, menüyü, girişi ve çıkışı ev sahibi verir.
  * Dönen nesnenin `kaldir` işlevi modülün kurduğu her şeyi bırakır.
  *
  * Örnek:
- * `const modul = crmModulunuBagla(oge, { tabanYol: '/panel/crm', api: { tur: 'frappe' } });`
+ * `const modul = crmModulunuBagla(oge, { tabanYol: '/panel/crm', ortaklikYolu: '/panel/ortaklik' });`
  * Ev sahibi sayfadan ayrılırken `modul.kaldir()` çağırır.
  */
 export function crmModulunuBagla(
@@ -95,11 +98,30 @@ export function crmModulunuBagla(
 
     temizlikler.push(odakModunuBaslat(belge));
 
+    // Her adres modülün bir kökünün altında kalır. Modül ev sahibinin bilmediği adrese gitmez.
+    const kokler = modulKokleri(secenekler);
+    const yoluKapat = (yol: string) => kapaliDisYol(yol, kokler);
     const gecmis = secenekler.gezinme
-      ? kopruGecmisiOlustur(secenekler.gezinme)
+      ? kopruGecmisiOlustur(secenekler.gezinme, { yoluKapat })
       : createBrowserHistory();
     temizlikler.push(() => gecmis.destroy());
-    const yonlendirici = modulYonlendiricisiOlustur({ tabanYol: secenekler.tabanYol, gecmis });
+    const yonlendirici = modulYonlendiricisiOlustur({
+      tabanYol: secenekler.tabanYol,
+      ortaklikYolu: secenekler.ortaklikYolu,
+      gecmis,
+    });
+    // Düz bağlantılar da yönlendiriciden geçer. Tarayıcı sayfayı yeniden yüklemez.
+    temizlikler.push(
+      duzBaglantilariYakala({
+        belge,
+        icindeMi: (baglanti) => oge.contains(baglanti) || katman.contains(baglanti),
+        yoluKapat,
+        git: (adres) => {
+          const hedef = new URL(adres, 'http://modul.yerel');
+          gecmis.push(`${yoluKapat(hedef.pathname)}${hedef.search}${hedef.hash}`);
+        },
+      }),
+    );
     // Yönlendirici kendini geliştirici araçları için pencereye yazar. Modül kalkınca bu iz silinir.
     temizlikler.push(() => {
       const pencere = belge.defaultView as (Window & { __TSR_ROUTER__?: unknown }) | null;

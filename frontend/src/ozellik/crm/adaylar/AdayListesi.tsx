@@ -85,6 +85,8 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
         return t('crm:gorunum.ad.pivot');
       case 'takvim':
         return t('crm:gorunum.ad.takvim');
+      case 'zaman':
+        return t('crm:gorunum.ad.zaman');
     }
   }
   function gorunumAciklamasi(kod: AdayGorunumu): string {
@@ -103,6 +105,8 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
         return t('crm:adaylar.gorunum.aciklama.pivot');
       case 'takvim':
         return t('crm:adaylar.gorunum.aciklama.takvim');
+      case 'zaman':
+        return t('crm:adaylar.gorunum.aciklama.zaman');
     }
   }
 

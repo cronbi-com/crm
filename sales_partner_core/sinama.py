@@ -55,6 +55,9 @@ def cagir(
     onceki_istek = getattr(frappe.local, "request", None)
     onceki_form = frappe.local.form_dict
     frappe.local.request = Request(EnvironBuilder(**girdiler).get_environ())
+    if not getattr(frappe.local, "request_ip", None):
+        # Frappe'nin istek sınırlayıcısı isteğin adresini ister. Gerçek istekte adresi Frappe yazar.
+        frappe.local.request_ip = "127.0.0.1"
     frappe.local.form_dict = frappe._dict({"yol": yol, **(sorgu or {})})
     frappe.db.savepoint(ISTEK_NOKTASI)
     geri_al = frappe.db.rollback
@@ -72,3 +75,53 @@ def cagir(
     tur = yanit.headers.get("Content-Type", "")
     cozulen = json.loads(ham) if ham and "json" in tur else ham
     return yanit.status_code, cozulen, dict(yanit.headers)
+
+
+IKINCI_PROJE = "segika"
+# İkinci projenin deneme kullanıcıları. Rol -> (e-posta, Frappe CRM rolü, ortak kodu).
+IKINCI_PROJE_KULLANICILARI = {
+    "sahip": ("sahip.segika@ornek.test", "Sales Manager", None),
+    "ortak": ("ortak.segika@ornek.test", "Sales User", "segika-cozum-01"),
+}
+
+
+def ikinci_proje_kur() -> dict[str, str]:
+    """İkinci projeyi ve iki kullanıcısını açar: işletme sahibi ve ortak. `rol -> kullanıcı` döner.
+
+    Örnek CRM verisinde yalnız bir projenin kullanıcıları vardır. Proje yalıtımı testleri bu kullanıcılarla yapılır.
+    İşlev testin geri alma noktası içinde çağrılır. Test bitince kullanıcılar da geri alınır.
+    Ortağın kodu örnek hakediş verisindeki `segika-cozum-01` ortağının kodudur.
+    """
+    onceki = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        if not frappe.db.exists("SP Proje", IKINCI_PROJE):
+            frappe.get_doc({"doctype": "SP Proje", "kod": IKINCI_PROJE, "ad": "Segika"}).insert()
+        sonuc = {}
+        for rol, (eposta, frappe_rolu, ortak_kodu) in IKINCI_PROJE_KULLANICILARI.items():
+            if not frappe.db.exists("User", eposta):
+                kullanici = frappe.get_doc(
+                    {
+                        "doctype": "User",
+                        "email": eposta,
+                        "first_name": rol.capitalize(),
+                        "last_name": "Segika",
+                        "send_welcome_email": 0,
+                        "enabled": 1,
+                    }
+                ).insert()
+                kullanici.add_roles(frappe_rolu)
+            if not frappe.db.exists("SP Kullanici Profili", eposta):
+                frappe.get_doc(
+                    {
+                        "doctype": "SP Kullanici Profili",
+                        "kullanici": eposta,
+                        "rol": rol,
+                        "proje": IKINCI_PROJE,
+                        "ortak_kodu": ortak_kodu,
+                    }
+                ).insert()
+            sonuc[rol] = eposta
+        return sonuc
+    finally:
+        frappe.set_user(onceki)

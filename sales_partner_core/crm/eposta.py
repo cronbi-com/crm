@@ -438,7 +438,7 @@ def belge_girdisi(teklif: dict, alici: dict, gonderen: dict, ayar) -> dict:
     """Teklif belgesinin içeriği. E-posta eki ve PDF ucu aynı içeriği kullanır.
 
     `gonderen` oturumdaki kullanıcının imzasıdır: ad, unvan, telefon ve e-posta.
-    Kalemin `ozellikler` listesi şimdilik boştur. Ürün kaydında özellik alanı yoktur.
+    Kalemin `ozellikler` listesi teklifin kalemindeki kopyadır. Belge özellikleri ürün adının altına yazar.
     """
     son_gun = teklif["gecerlilik_tarihi"]
     birim = teklif["para_birimi"]
@@ -460,6 +460,7 @@ def belge_girdisi(teklif: dict, alici: dict, gonderen: dict, ayar) -> dict:
                 "iskonto": yuzde(k["iskonto_orani"]),
                 "kdv": yuzde(k["kdv_orani"]),
                 "toplam": yaz(k["toplam"]),
+                "ozellikler": k.get("ozellikler") or [],
             }
             for k in teklif["kalemler"]
         ],
@@ -551,6 +552,8 @@ def hazirla(b: Baglam, govde) -> dict:
                 ],
                 "toplam": f"Genel toplam: {para(teklif['genel_toplam'], birim)}",
                 "gecerlilik": gecerlilik_cumlesi(teklif),
+                # Teklifin geçerli web bağlantısı varsa e-posta bağlantıyı da taşır.
+                "baglanti": teklif["baglanti"]["adres"] if teklif.get("baglanti") else None,
             },
             "gonderen": gonderen,
         }
@@ -608,12 +611,19 @@ def teklif_pdf(b: Baglam, kod: str) -> tuple[str, bytes]:
     teklif = teklif_bul(d, kod)
     if not teklif:
         raise kayit_yok()
+    return f"Teklif-{kod}.pdf", pdf_uret(teklif_belgesi_html(b, d, teklif))
+
+
+def teklif_belgesi_html(b: Baglam, d: Depo, teklif: dict) -> str:
+    """Teklif belgesinin HTML metni. PDF ucu ve web bağlantısı aynı belgeyi kullanır.
+
+    Belgeyi hazırlayan kişi oturumdaki kullanıcıdır. Alıcı fırsatın kişisidir. Kişi yoksa belge "Sayın Yetkili" diye başlar.
+    """
     firsat = d.bul("firsat", teklif["firsat_kodu"])
     kisi = d.bul("kisi", firsat["kisi_kodu"]) if firsat["kisi_kodu"] else None
     alici = {"ad": kisi["ad"] if kisi else "", "firma": gorunen_ad(d, "kurum", firsat["kurum_kodu"]) or ""}
     ayar = ayar_belgesi()
-    belge = belge_girdisi(teklif, alici, imza_bul(b, ayar), ayar)
-    return f"Teklif-{kod}.pdf", pdf_uret(belge_sablonu.teklif_belgesi(belge))
+    return belge_sablonu.teklif_belgesi(belge_girdisi(teklif, alici, imza_bul(b, ayar), ayar))
 
 
 # --- Gönderim ------------------------------------------------------------------------

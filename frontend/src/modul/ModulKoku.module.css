@@ -9,6 +9,18 @@
   min-inline-size: 0;
 }
 
+/*
+ * Süren işler bütün ortaklık ekranlarında aynıdır. Sayfanın kendi içeriğinden ayrı durur:
+ * önünde geniş boşluk vardır ve bölüm ikincil yüzeyin üstündedir. Uygulamanın kabuğundaki kuralın aynısıdır.
+ */
+.surenIsler {
+  min-inline-size: 0;
+  margin-block-start: var(--sp-bosluk-b7);
+  padding: var(--sp-bosluk-b5);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
 /* Örnek veri şeridi. İnce bir bilgi bandıdır, köşesi düzdür. Alt çizgi bandı içerikten ayırır. */
 .ornekVeri {
   margin-block-end: var(--sp-oge-arasi);

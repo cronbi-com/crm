@@ -10,14 +10,14 @@ import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
-import { Bolum, KayitKarti } from '../ortak/parcalar';
+import { Bilgiler, Bolum, KayitKarti } from '../ortak/parcalar';
 import { KurumOzeti } from './KurumListesi';
 import { useKurum, type KurumModeli } from './useKurumlar';
 import type { KurumKarti } from './useKurumlar';
 
 export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumKarti }) {
   const { t } = useTranslation();
-  const [ustAcik, setUstAcik] = useState(false);
+  const [acik, setAcik] = useState<'ust' | 'duzenle' | null>(null);
   const [ustSonucu, setUstSonucu] = useState<string | null>(null);
   return (
     <>
@@ -35,12 +35,28 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
       <KayitIslemleri
         kayitTuru="kurum"
         kayitKodu={kart.kod}
-        ekIslemler={[{ kimlik: 'ust', etiket: t('crm:kurum.ustSec'), ac: () => setUstAcik(true) }]}
+        ekIslemler={[
+          { kimlik: 'duzenle', etiket: t('crm:kurum.duzenle'), ac: () => setAcik('duzenle') },
+          { kimlik: 'ust', etiket: t('crm:kurum.ustSec'), ac: () => setAcik('ust') },
+        ]}
         ekSonuc={ustSonucu}
       />
       <FormCekmecesi
-        acik={ustAcik}
-        kapat={() => setUstAcik(false)}
+        acik={acik === 'duzenle'}
+        kapat={() => setAcik(null)}
+        baslik={t('crm:kurum.duzenleBasligi')}
+        aciklama={t('crm:kurum.duzenleAciklama')}
+        form="kurum-duzenle"
+        baslangic={model.duzenlemeDegerleri}
+        gonderEtiketi={t('crm:kurum.duzenleKaydet')}
+        gonder={async (alanlar) => {
+          await model.duzenle(alanlar);
+          setUstSonucu(t('crm:kurum.duzenlendi'));
+        }}
+      />
+      <FormCekmecesi
+        acik={acik === 'ust'}
+        kapat={() => setAcik(null)}
         baslik={t('crm:kurum.ustSecBasligi')}
         aciklama={t('crm:kurum.ustSecAciklama')}
         form="kurum-ust"
@@ -95,6 +111,17 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
 
       <Bolum baslik={t('crm:notlar.baslik')}>
         <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+      </Bolum>
+
+      <Bolum baslik={t('crm:kurum.bilgilerBasligi')}>
+        <Bilgiler
+          bilgiler={[
+            { etiket: t('crm:alan.sektor'), deger: model.kurum?.sektor ?? t('crm:alan.yok') },
+            { etiket: t('crm:alan.sehir'), deger: model.kurum?.sehir ?? t('crm:alan.yok') },
+            // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.
+            ...model.ozelAlanlar,
+          ]}
+        />
       </Bolum>
 
       <DestekTalepleri talepler={model.destekTalepleri} kayitTuru="kurum" kayitKodu={kart.kod} />

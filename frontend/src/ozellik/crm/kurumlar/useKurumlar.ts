@@ -128,6 +128,18 @@ export function useKurum(kod: string) {
         surum: kurum.surum,
       });
     },
+    /** Düzenleme formunun ilk değerleri. Sunucu hazırlar. Özel alanların ham değerleri de içindedir. */
+    duzenlemeDegerleri: (kurum?.form_degerleri ?? {}) as FormVerisi,
+    /** Şirketin kurum için tanımladığı alanlar. Etiketi ve değeri sunucu verir. */
+    ozelAlanlar: (kurum?.ozel_alanlar ?? []).map((alan) => ({
+      etiket: alan.etiket,
+      deger: alan.deger,
+    })),
+    /** Kurumun bilgilerini değiştirir. Çekmecedeki form çağırır. Hata fırlarsa çekmece açık kalır. */
+    duzenle: async (alanlar: FormVerisi) => {
+      if (!kurum) return;
+      await guncelle.mutateAsync({ alanlar, surum: kurum.surum });
+    },
     durum: sayfaDurumu(gecerli, sorgu),
     hataMesaji: hataMesaji(sorgu.error),
     tekrarDene: () => void sorgu.refetch(),

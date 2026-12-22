@@ -52,6 +52,17 @@ export function TeklifHesabi({ hesap }: { hesap: TeklifOnizleme }) {
               <tr key={`${kalem.urun_kodu}-${sira}`} data-urun={kalem.urun_kodu}>
                 <th scope="row" className={stiller.satirBasligi}>
                   {kalem.urun_adi}
+                  {/* Ürünün özellikleri sunucudan gelir. Liste boşsa hiçbir şey çizilmez. */}
+                  {kalem.ozellikler.length > 0 ? (
+                    <ul
+                      className={stiller.ozellikListesi}
+                      aria-label={t('crm:teklif.ozellikler', { urun: kalem.urun_adi })}
+                    >
+                      {kalem.ozellikler.map((ozellik) => (
+                        <li key={ozellik}>{ozellik}</li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </th>
                 <td className={stiller.sayiHucresi}>{kalem.miktar}</td>
                 <td className={stiller.sayiHucresi}>{yaz(kalem.birim_fiyat)}</td>

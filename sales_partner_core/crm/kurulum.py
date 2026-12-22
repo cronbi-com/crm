@@ -49,27 +49,35 @@ def _ihtiyac_alani() -> dict:
     }
 
 
+def _ozel_deger_alani() -> dict:
+    """Şirketin forma eklediği alanların değerleri. Tanımlar `SP CRM Ozel Alan` tablosundadır.
+
+    Değerler tek alanda JSON olarak durur. Böylece yeni alan için veritabanı yapısı değişmez.
+    Aday, fırsat, kurum ve kişi kaydı aynı alanı taşır.
+    """
+    return {
+        "fieldname": "sp_ozel",
+        "fieldtype": "Long Text",
+        "label": "Şirket alanlarının değerleri (JSON)",
+        "hidden": 1,
+        "no_copy": 1,
+        "module": MODUL,
+    }
+
+
 # Frappe CRM'de karşılığı olmayan bilgiler. Hepsi `sp_` ile başlar.
 OZEL_ALANLAR = {
     "CRM Lead": [
         _kod_alani(),
         _ihtiyac_alani(),
         {"fieldname": "sp_son_temas", "fieldtype": "Date", "label": "Son görüşme günü", "module": MODUL},
-        {
-            # Şirketin aday formuna eklediği alanların değerleri. Tanımlar `SP CRM Ozel Alan` tablosundadır.
-            # Değerler tek alanda JSON olarak durur. Böylece yeni alan için veritabanı yapısı değişmez.
-            "fieldname": "sp_ozel",
-            "fieldtype": "Long Text",
-            "label": "Şirket alanlarının değerleri (JSON)",
-            "hidden": 1,
-            "no_copy": 1,
-            "module": MODUL,
-        },
+        _ozel_deger_alani(),
     ],
     "CRM Deal": [
         _kod_alani(),
         {"fieldname": "sp_ad", "fieldtype": "Data", "label": "Fırsatın adı", "module": MODUL},
         _ihtiyac_alani(),
+        _ozel_deger_alani(),
     ],
     "CRM Organization": [
         _kod_alani(),
@@ -82,8 +90,9 @@ OZEL_ALANLAR = {
             "label": "Bağlı olduğu kurum",
             "module": MODUL,
         },
+        _ozel_deger_alani(),
     ],
-    "Contact": [_kod_alani(), _sahip_alani()],
+    "Contact": [_kod_alani(), _sahip_alani(), _ozel_deger_alani()],
     "CRM Task": [
         _kod_alani(),
         {
@@ -93,17 +102,53 @@ OZEL_ALANLAR = {
             "default": "1",
             "module": MODUL,
         },
+        {
+            # Görevin Microsoft Takvim'deki etkinliğinin kimliği. Google'da bu bağı Frappe'nin `Event` kaydı tutar.
+            "fieldname": "sp_ms_etkinlik",
+            "fieldtype": "Data",
+            "label": "Microsoft Takvim etkinliği",
+            "hidden": 1,
+            "read_only": 1,
+            "no_copy": 1,
+            "length": 255,
+            "module": MODUL,
+        },
     ],
     "FCRM Note": [_kod_alani()],
     "CRM Deal Status": [_kod_alani("Sales Partner aşama kodu")],
     "CRM Lead Status": [_kod_alani("Sales Partner durum kodu")],
     "CRM Lead Source": [_kod_alani("Sales Partner kaynak kodu")],
     "CRM Lost Reason": [_kod_alani("Sales Partner kayıp nedeni kodu")],
+    # Kullanıcının posta kutusu ve takvim bağlantısının durumu. Kayıt Frappe'nin kendi belirteç kaydıdır.
+    "Token Cache": [
+        {"fieldname": "sp_adres", "fieldtype": "Data", "label": "Bağlanan hesabın adresi", "read_only": 1, "module": MODUL},
+        {
+            "fieldname": "sp_son_esitleme",
+            "fieldtype": "Datetime",
+            "label": "Son eşitleme zamanı",
+            "read_only": 1,
+            "module": MODUL,
+        },
+        {
+            "fieldname": "sp_hata",
+            "fieldtype": "Check",
+            "label": "Sağlayıcı belirteci geri çevirdi",
+            "read_only": 1,
+            "module": MODUL,
+        },
+    ],
     "CRM Product": [
         {
             "fieldname": "sp_kdv_yuzdesi",
             "fieldtype": "Percent",
             "label": "KDV yüzdesi",
+            "module": MODUL,
+        },
+        {
+            # Ürünün özellikleri. Her satır bir özelliktir. Teklif belgesi özellikleri ürün adının altına yazar.
+            "fieldname": "sp_ozellikler",
+            "fieldtype": "Small Text",
+            "label": "Özellikler (her satıra bir özellik)",
             "module": MODUL,
         },
     ],
@@ -148,6 +193,8 @@ DESTEK_ALANLARI = {
         _bag_alani("sp_kurum", "CRM Organization", "Bağlı kurum"),
         _bag_alani("sp_firsat", "CRM Deal", "Bağlı fırsat"),
         _bag_alani("sp_aday", "CRM Lead", "Bağlı aday"),
+        # Talebin projesi. Yönetim ekibi yalnız kendi projesinin talebini görür.
+        _bag_alani("sp_proje", "SP Proje", "Sales Partner projesi"),
     ],
 }
 # tradehub_core kuruluysa hazır yanıt onun tablosunda durur. Bu uygulama tabloya yalnız iki alan ekler.
@@ -184,6 +231,22 @@ def calistir() -> None:
     eslesmeleri_kur()
     eksik_kodlari_ver()
     kullanici_kodlarini_ver()
+    ozel_alan_projelerini_yaz()
+
+
+def ozel_alan_projelerini_yaz() -> None:
+    """Projesi yazılmamış eski özel alan tanımlarına sitenin varsayılan projesini yazar.
+
+    Özel alan tanımı projeye aittir. Eski tanımda proje yoktur. Varsayılan proje belirsizse tanıma dokunulmaz.
+    O durumda yönetici `sp_varsayilan_proje` ayarını yazar ve `bench migrate` komutunu yeniden çalıştırır.
+    """
+    from sales_partner_core.crm.yetki import varsayilan_proje
+
+    proje = varsayilan_proje()
+    if not proje or not frappe.db.exists("DocType", "SP CRM Ozel Alan"):
+        return
+    for ad in frappe.get_all("SP CRM Ozel Alan", filters={"proje": ("is", "not set")}, pluck="name", limit=5000):
+        frappe.db.set_value("SP CRM Ozel Alan", ad, "proje", proje, update_modified=False)
 
 
 def bekleme_durumunu_kur() -> None:

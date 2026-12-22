@@ -14,7 +14,11 @@
   "ek",
   "asama",
   "yapan",
-  "tarih"
+  "tarih",
+  "posta_yonu",
+  "posta_kutusu",
+  "posta_gonderen",
+  "posta_alintisi"
  ],
  "fields": [
   {
@@ -86,11 +90,36 @@
    "label": "Gün",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "posta_yonu",
+   "fieldtype": "Select",
+   "label": "E-postanın yönü",
+   "options": "\ngelen\ngiden",
+   "description": "Olay bağlı bir posta kutusundan düştüyse doludur."
+  },
+  {
+   "fieldname": "posta_kutusu",
+   "fieldtype": "Data",
+   "label": "Posta kutusunun türü",
+   "description": "gmail ya da outlook."
+  },
+  {
+   "fieldname": "posta_gonderen",
+   "fieldtype": "Data",
+   "label": "E-postayı gönderen",
+   "length": 255
+  },
+  {
+   "fieldname": "posta_alintisi",
+   "fieldtype": "Small Text",
+   "label": "E-postanın başından kısa alıntı",
+   "description": "Düz metindir ve en çok 200 harftir. İletinin tam metni burada durmaz."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 20:00:00.000000",
+ "modified": "2026-12-23 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Hareket",

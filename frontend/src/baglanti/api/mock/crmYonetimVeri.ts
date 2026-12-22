@@ -55,11 +55,23 @@ export const EKLER: readonly EkKaydi[] = [
 export type OzelAlanTuru = Sema<'CrmOzelAlanTuru'>;
 
 /**
- * Şirketin aday formuna eklediği alanın tanımı. Gerçek sunucuda bu tanım veritabanındadır.
+ * Şirketin bir kayıt formuna eklediği alanın tanımı. Gerçek sunucuda bu tanım veritabanındadır.
  * Form, kayıt sayfası ve dışa aktarma bu tanımdan çizilir. Yeni alan için ön yüz kodu değişmez.
  */
+export type OzelAlanHedefi = Sema<'CrmOzelAlanHedefi'>;
+
+/** Kayıt türlerinin ekranda yazan adları. Sıra, ayar ekranındaki grupların sırasıdır. */
+export const OZEL_ALAN_HEDEF_ADLARI: Readonly<Record<OzelAlanHedefi, string>> = {
+  aday: 'Aday',
+  firsat: 'Fırsat',
+  kurum: 'Kurum',
+  kisi: 'Kişi',
+};
+
 export type OzelAlanKaydi = {
-  /** Alanın sabit adı. Aday kaydındaki değer bu adla saklanır. */
+  /** Alanın eklendiği kayıt türü. Sonradan değişmez. */
+  hedef: OzelAlanHedefi;
+  /** Alanın sabit adı. Kayıttaki değer bu adla saklanır. Bütün kayıt türlerinde tektir. */
   anahtar: string;
   etiket: string;
   tur: OzelAlanTuru;
@@ -81,6 +93,7 @@ export const OZEL_ALAN_TUR_ADLARI: Readonly<Record<OzelAlanTuru, string>> = {
 
 export const OZEL_ALANLAR: readonly OzelAlanKaydi[] = [
   {
+    hedef: 'aday',
     anahtar: 'calisan_sayisi',
     etiket: 'Çalışan sayısı',
     tur: 'sayi',
@@ -90,6 +103,7 @@ export const OZEL_ALANLAR: readonly OzelAlanKaydi[] = [
     surum: '1',
   },
   {
+    hedef: 'aday',
     anahtar: 'ilgilendigi_paket',
     etiket: 'İlgilendiği paket',
     tur: 'secim',

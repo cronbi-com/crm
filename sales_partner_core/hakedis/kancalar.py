@@ -8,6 +8,7 @@ Alan açılana kadar bu işlev iş yapmaz. Alanı açma kararı proje sahibinded
 Kurallar:
 - Hakediş müşterinin ödemesinden doğar. Kazanılan fırsat yalnız müşteriyi kaydeder.
 - Bu dosya `tradehub_core` kayıtlarını yalnız okur. `Field Commission` tablosuna yazmaz.
+- Eski `Field Commission` kayıtlarını `aktar.py` bu uygulamanın kayıtlarına aktarır.
 - `tradehub_core` kurulu olmayabilir. Her bağ çalışmadan önce tablonun varlığına bakar.
 - Her iş yeniden çalışınca aynı sonucu verir. Aynı ödeme ikinci kez hakediş doğurmaz.
 """
@@ -111,23 +112,29 @@ def firsat_degisti(doc, method=None) -> None:
     if frappe.db.exists(MUSTERI, kod):
         # Müşteri daha önce kaydedildi. Fırsat yeniden kaydedilince müşteri değişmez.
         return
+    olaylar.satis_isle(FrappeDepo(), musteri_kaydi(doc, kapatan))
+
+
+def musteri_kaydi(doc, kapatan: str) -> dict:
+    """Fırsattan müşteri kaydını kurar. Kanca ve eski hakediş aktarımı aynı kaydı kullanır.
+
+    `sp_` ile başlayan alanlar yoksa boş sayılır. Aylık fiyat fırsatın `deal_value` alanından okunur.
+    """
+    kod = doc.get("sp_kod") or doc.name
     tanistiran = _ortak_kodu(doc.get("sp_tanistiran"))
-    olaylar.satis_isle(
-        FrappeDepo(),
-        {
-            "kod": kod,
-            "ad": doc.get("organization") or doc.get("lead_name") or kod,
-            "proje": frappe.db.get_value(ORTAK, kapatan, "proje"),
-            "paket": doc.get("sp_paket") or "",
-            "aylik_fiyat": float(doc.get("deal_value") or 0),
-            "odeme_tipi": doc.get("sp_odeme_tipi") or "aylik",
-            "tanistiran_kodu": tanistiran,
-            "tanistirma_tarihi": _gun(doc.get("sp_tanistirma_tarihi")) if tanistiran else None,
-            "kapatan_kodu": kapatan,
-            "satis_tarihi": _gun(doc.get("closed_date")) or today(),
-            "firsat": doc.name,
-        },
-    )
+    return {
+        "kod": kod,
+        "ad": doc.get("organization") or doc.get("lead_name") or kod,
+        "proje": frappe.db.get_value(ORTAK, kapatan, "proje"),
+        "paket": doc.get("sp_paket") or "",
+        "aylik_fiyat": float(doc.get("deal_value") or 0),
+        "odeme_tipi": doc.get("sp_odeme_tipi") or "aylik",
+        "tanistiran_kodu": tanistiran,
+        "tanistirma_tarihi": _gun(doc.get("sp_tanistirma_tarihi")) if tanistiran else None,
+        "kapatan_kodu": kapatan,
+        "satis_tarihi": _gun(doc.get("closed_date")) or today(),
+        "firsat": doc.name,
+    }
 
 
 # ---------------------------------------------------------------------------

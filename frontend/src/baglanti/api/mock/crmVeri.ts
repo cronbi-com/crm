@@ -4,6 +4,7 @@
  * Kayıtlar elle yazılır. Sayıları, toplamları ve sıradaki işi işleyici hesaplar.
  * Günler `meta.bugun` (18 Kasım 2026 Çarşamba) gününe göre seçildi.
  */
+import type { PostaIletisi } from './crmBaglantiVeri';
 import type { Sema } from './tipler';
 
 type KayitTuru = Sema<'CrmKayitTuru'>;
@@ -13,12 +14,15 @@ const A = 'istoc-cozum-05';
 const B = 'istoc-cozum-03';
 const C = 'istoc-cozum-01';
 
+/** Şirketin kendi alanlarının ham değerleri. Anahtar, alanın sabit adıdır. */
+export type OzelDegerler = Record<string, string | number | boolean>;
+
 export type AdayKaydi = Omit<
   Sema<'CrmAday'>,
   'siradaki_is' | 'siradaki_is_tarihi' | 'siradaki_is_zamani' | 'sahip_adi' | 'ozel_alanlar'
 > & {
   /** Şirketin kendi alanlarının değerleri. Alan tanımları `crmYonetimVeri.ts` dosyasındadır. */
-  ozel: Record<string, string | number | boolean>;
+  ozel: OzelDegerler;
 };
 export type FirsatKaydi = Pick<
   Sema<'CrmFirsat'>,
@@ -34,17 +38,26 @@ export type FirsatKaydi = Pick<
   | 'ihtiyac'
   | 'kayip_nedeni'
   | 'surum'
->;
-export type KisiKaydi = Omit<Sema<'CrmKisi'>, 'kurum_adi' | 'acik_firsat_sayisi'> & {
+> & { ozel?: OzelDegerler };
+export type KisiKaydi = Omit<
+  Sema<'CrmKisi'>,
+  'kurum_adi' | 'acik_firsat_sayisi' | 'surum' | 'ozel_alanlar' | 'form_degerleri'
+> & {
   sahip_kodu: string;
+  surum?: string;
+  ozel?: OzelDegerler;
 };
 export type KurumKaydi = Pick<Sema<'CrmKurum'>, 'kod' | 'ad' | 'sektor' | 'sehir'> & {
   sahip_kodu: string;
   /** Bu kurumun bağlı olduğu üst kurum. */
   ust_kurum_kodu?: string | null;
   surum?: string;
+  ozel?: OzelDegerler;
 };
-export type GorevKaydi = Omit<Sema<'CrmGorev'>, 'zaman' | 'kayit_adi'>;
+export type GorevKaydi = Omit<
+  Sema<'CrmGorev'>,
+  'zaman' | 'kayit_adi' | 'sorumlu_adi' | 'takvimde' | 'takvim_cumlesi'
+>;
 export type NotKaydi = {
   kod: string;
   kayit_turu: KayitTuru;
@@ -72,6 +85,8 @@ export type HareketKaydi = {
   ek?: string;
   /** Aşama olayı mı? Cümle buna göre kurulur. */
   asama?: boolean;
+  /** Olay bağlı bir posta kutusundan düştüyse iletinin bilgisi. */
+  posta?: PostaIletisi;
   tarih: string;
 };
 
@@ -522,21 +537,84 @@ export const ZAMAN_KAYITLARI: readonly ZamanKaydi[] = [
   { kayit_turu: 'firsat', kayit_kodu: 'FRS-0007', tarih: '2026-11-16', dakika: 50 },
 ];
 
-export type UrunKaydi = Sema<'CrmUrun'>;
+/** Ürünün saklanan alanları. Cümleyi ve form değerlerini işleyici kurar. */
+export type UrunKaydi = Pick<
+  Sema<'CrmUrun'>,
+  'kod' | 'ad' | 'birim_fiyat' | 'kdv_orani' | 'ozellikler' | 'etkin' | 'surum'
+>;
 
-/** Ürün kataloğu. Fiyatlar Türk lirasıdır ve KDV hariçtir. */
+function urun(no: number, ad: string, birim_fiyat: number, ozellikler: string[] = []): UrunKaydi {
+  return {
+    kod: `URN-000${no}`,
+    ad,
+    birim_fiyat,
+    kdv_orani: 0.2,
+    ozellikler,
+    etkin: true,
+    surum: '1',
+  };
+}
+
+/** Segika "Otomasyon" paketinin özellikleri. Kaynak: işletme sahibinin paket listesi. */
+const OTOMASYON_OZELLIKLERI = [
+  'SGK araçları',
+  'SGK sağlık raporu otomatik onaylama',
+  'SGK iş kazası takibi',
+  'İŞKUR işgücü çizelgesi otomatik bildirimi',
+  'MYK takip ve analizi',
+  'Entegrasyon',
+  'İK araçları',
+  'Otomatik Emniyet ve Jandarma kimlik bildirimi',
+  'Toplu işlem',
+];
+const TESVIK_OZELLIKLERI = ['SGK teşvik hesaplama'];
+
+/**
+ * Ürün kataloğu. Fiyatlar Türk lirasıdır ve KDV hariçtir. Bütün fiyatlar örnek değerdir.
+ * Son üç ürün Segika paketleridir. Paketlerin özellikleri işletme sahibinin listesinden gelir.
+ */
 export const URUNLER: readonly UrunKaydi[] = [
-  { kod: 'URN-0001', ad: 'Başlangıç paketi (yıllık)', birim_fiyat: 24000, kdv_orani: 0.2 },
-  { kod: 'URN-0002', ad: 'Mağaza paketi (yıllık)', birim_fiyat: 48000, kdv_orani: 0.2 },
-  { kod: 'URN-0003', ad: 'Kurumsal paket (yıllık)', birim_fiyat: 96000, kdv_orani: 0.2 },
-  { kod: 'URN-0004', ad: 'Ek kullanıcı (yıllık)', birim_fiyat: 3600, kdv_orani: 0.2 },
-  { kod: 'URN-0005', ad: 'Kurulum ve eğitim', birim_fiyat: 7500, kdv_orani: 0.2 },
+  urun(1, 'Başlangıç paketi (yıllık)', 24000),
+  urun(2, 'Mağaza paketi (yıllık)', 48000),
+  urun(3, 'Kurumsal paket (yıllık)', 96000),
+  urun(4, 'Ek kullanıcı (yıllık)', 3600),
+  urun(5, 'Kurulum ve eğitim', 7500),
+  urun(6, 'Teşvik', 30000, TESVIK_OZELLIKLERI),
+  urun(7, 'Otomasyon', 60000, OTOMASYON_OZELLIKLERI),
+  urun(8, 'Teşvik + Otomasyon', 80000, [...TESVIK_OZELLIKLERI, ...OTOMASYON_OZELLIKLERI]),
 ];
 
 /** Örnek kurlar: bir birimin Türk lirası karşılığı. Gerçek sunucu kuru kendi kaynağından alır. */
 export const ORNEK_KURLAR: Record<Sema<'CrmParaBirimi'>, number> = { TRY: 1, USD: 40, EUR: 44 };
 
-export type TeklifKalemiKaydi = { urun_kodu: string; miktar: number; iskonto_orani: number };
+/**
+ * Teklifin kalemi. Ürünün adı, fiyatı, KDV oranı ve özellikleri teklif kaydedilirken kaleme
+ * kopyalanır. Böylece ürün sonradan değişirse kayıtlı teklif değişmez.
+ * Başlangıç verisindeki kalemlerde kopya yoktur. Depo kurulurken kopya eklenir.
+ */
+export type TeklifKalemiKaydi = {
+  urun_kodu: string;
+  miktar: number;
+  iskonto_orani: number;
+  urun_adi?: string;
+  birim_fiyat?: number;
+  kdv_orani?: number;
+  ozellikler?: string[];
+};
+
+/** Kaleme ürünün o günkü bilgilerini kopyalar. */
+export function kalemiSabitle(
+  kalem: TeklifKalemiKaydi,
+  urunKaydi: UrunKaydi | undefined,
+): TeklifKalemiKaydi {
+  return {
+    ...kalem,
+    urun_adi: kalem.urun_adi ?? urunKaydi?.ad ?? kalem.urun_kodu,
+    birim_fiyat: kalem.birim_fiyat ?? urunKaydi?.birim_fiyat ?? 0,
+    kdv_orani: kalem.kdv_orani ?? urunKaydi?.kdv_orani ?? 0,
+    ozellikler: [...(kalem.ozellikler ?? urunKaydi?.ozellikler ?? [])],
+  };
+}
 export type TeklifKaydi = Pick<
   Sema<'CrmTeklif'>,
   | 'kod'
@@ -570,3 +648,17 @@ export const TEKLIFLER: readonly TeklifKaydi[] = [
     surum: '1',
   },
 ];
+
+/**
+ * Teklifin müşteriyle paylaşılan web bağlantısı. Belge, bağlantı oluşturulurken hazırlanır ve saklanır.
+ * Gerçek sunucu belirtecin kendisini saklamaz, özetini saklar.
+ */
+export type TeklifBaglantisiKaydi = {
+  belirtec: string;
+  teklif_kodu: string;
+  olusturma_tarihi: string;
+  /** Bağlantının çalıştığı son gün. */
+  bitis_tarihi: string;
+  iptal: boolean;
+  belge_html: string;
+};

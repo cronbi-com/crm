@@ -7,6 +7,7 @@ import type { ApiSecenegi } from './adresDonusumu';
  * Ev sahibinin kendi yönlendiricisi varsa tarayıcı geçmişini o yönetir.
  * Modül bu durumda geçmişe kendisi yazmaz. Her adres değişikliğini bu köprüden ister.
  * Bütün adresler tam yoldur. Örnek: `/panel/crm/adaylar?durum=yeni`.
+ * Modül yalnız kendi köklerinin altındaki adresi ister: `tabanYol` ve `ortaklikYolu`.
  */
 export interface EvSahibiGezinmesi {
   /** Şu an açık olan adresi verir: yol, arama ve çapa. */
@@ -32,6 +33,13 @@ export interface CrmModuluSecenekleri {
    * Modülün `/crm/adaylar` adresi tarayıcıda `/panel/crm/adaylar` olur.
    */
   tabanYol: string;
+  /**
+   * Satış ortaklığı (hakediş) sayfalarının ev sahibindeki kök yolu. Örnek: `/panel/ortaklik`.
+   * Uygulamanın `/` adresi tarayıcıda `/panel/ortaklik` olur. `/hakedis/2026-11` adresi
+   * `/panel/ortaklik/hakedis/2026-11` olur. Verilmezse modül yalnız satış takibi sayfalarını çizer.
+   * İki yarı arasındaki bağlantılar gezinme köprüsünden geçer ve doğru köke gider.
+   */
+  ortaklikYolu?: string;
   /** API biçimi. Verilmezse REST ve `/api/v1` kullanılır. */
   api?: ApiSecenegi;
   /** CSRF belirtecini verir. Veri değiştiren isteklerde `X-Frappe-CSRF-Token` başlığıyla gider. */

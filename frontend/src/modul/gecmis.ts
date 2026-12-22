@@ -21,6 +21,15 @@ function rastgeleAnahtar(): string {
   return Math.random().toString(36).slice(2, 10);
 }
 
+export interface KopruGecmisiSecenegi {
+  /**
+   * İstenen yolu modülün kökünün altında tutar. Köprüye bu işlevin verdiği yol gider.
+   * Bir ekran sunucunun verdiği iç adresi doğrudan geçmişe yazabilir. Örnek: `/hakedis/2026-11`.
+   * Ev sahibi bu adresi tanımaz. İşlev adresi ev sahibinin bildiği köke çevirir.
+   */
+  yoluKapat?: (yol: string) => string;
+}
+
 /**
  * Ev sahibinin gezinme köprüsünü kullanan geçmiş.
  *
@@ -29,7 +38,10 @@ function rastgeleAnahtar(): string {
  * Modül yeni adres isteyince köprüye söyler. Köprü adresi değiştirince modül yeniden okur.
  * Böylece geri düğmesi iki yönlendiricide de aynı sonucu verir.
  */
-export function kopruGecmisiOlustur(kopru: EvSahibiGezinmesi): RouterHistory {
+export function kopruGecmisiOlustur(
+  kopru: EvSahibiGezinmesi,
+  secenek: KopruGecmisiSecenegi = {},
+): RouterHistory {
   /** Modülün her adres için sakladığı yönlendirici durumu. */
   const durumlar = new Map<string, Durum>();
   /** Modül istedi ama ev sahibi henüz yazmadı. */
@@ -62,8 +74,15 @@ export function kopruGecmisiOlustur(kopru: EvSahibiGezinmesi): RouterHistory {
     gecmis.notify({ type: 'GO', index: 0 });
   }
 
+  /** İstenen adresin yolunu kökün altına alır. Arama ve çapa değişmez. */
+  function kapaliAdres(adres: string): string {
+    if (!secenek.yoluKapat) return adres;
+    const ham = konumCoz(adres, { __TSR_index: 0 });
+    return `${secenek.yoluKapat(ham.pathname)}${ham.search}${ham.hash}`;
+  }
+
   function iste(adres: string, durum: Durum, degistir: boolean): void {
-    const konum = konumCoz(adres, durum);
+    const konum = konumCoz(kapaliAdres(adres), durum);
     sira = durum.__TSR_index;
     durumlar.set(konum.href, durum);
     bekleyen = konum;

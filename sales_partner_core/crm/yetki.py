@@ -114,6 +114,8 @@ _BUTUN_IZINLER = {
     "ayar_yonetebilir": True,
     "hazir_yanit_yonetebilir": True,
     "sorumlu_atayabilir": True,
+    # Ürün kataloğunu yalnız işletme sahibi ve operasyon yönetir.
+    "urun_yonetebilir": True,
 }
 _ORTAK_IZINLERI = {
     **_BUTUN_IZINLER,
@@ -121,6 +123,7 @@ _ORTAK_IZINLERI = {
     "ayar_yonetebilir": False,
     "hazir_yanit_yonetebilir": False,
     "sorumlu_atayabilir": False,
+    "urun_yonetebilir": False,
 }
 ROL_IZINLERI = {
     "sahip": _BUTUN_IZINLER,
@@ -133,6 +136,7 @@ ROL_IZINLERI = {
         "ayar_yonetebilir": False,
         "hazir_yanit_yonetebilir": False,
         "sorumlu_atayabilir": False,
+        "urun_yonetebilir": False,
     },
     "operasyon": {
         **_BUTUN_IZINLER,
@@ -217,6 +221,8 @@ class Kisiler:
         )
         self.profiller = {s.kullanici: s for s in satirlar}
         self._kullanici = {s.ortak_kodu: s.kullanici for s in satirlar if s.ortak_kodu}
+        # Ortak kodu tabloda tekil değildir. Aynı kod iki projede varsa çağıranın projesindeki kullanıcı geçerlidir.
+        self._kullanici.update({s.ortak_kodu: s.kullanici for s in satirlar if s.ortak_kodu and s.proje == b.proje})
         self._adlar: dict[str, str] = {}
 
     def kod(self, kullanici: str | None) -> str:
@@ -284,15 +290,27 @@ class Kisiler:
         """Kayıt, ağ liderinin ekibindeki bir üyenin kaydı mı?"""
         return bool(sahip) and sahip in self.ekip
 
+    @cached_property
+    def varsayilan_proje(self) -> str | None:
+        return varsayilan_proje()
+
+    def projesi(self, kullanici: str | None) -> str | None:
+        """Kullanıcının projesi. Profili olmayan kullanıcının projesi sitenin varsayılan projesidir.
+
+        Profili olmayan sorumlunun kaydı Frappe CRM ekranından gelmiştir. Sorumlusu olmayan kayıt da böyledir.
+        Sitede iki proje varsa ve `sp_varsayilan_proje` ayarı yoksa bu kayıtların projesi belirsizdir.
+        """
+        profil = self.profiller.get(kullanici) if kullanici else None
+        return profil.proje if profil else self.varsayilan_proje
+
     def gorebilir(self, sahip: str | None) -> bool:
-        """Kaydın sorumlusu oturumdaki ortak mı, ya da kayıt yönetim ekibinin projesinde mi."""
+        """Kaydın sorumlusu oturumdaki ortak mı, ya da kayıt yönetim ekibinin projesinde mi.
+
+        Projesi belirsiz kaydı hiçbir projenin yönetim ekibi görmez. Böylece kayıt öteki projeye sızmaz.
+        """
         if not self.b.personel:
             return bool(sahip) and (sahip == self.b.kullanici or sahip in self.ekip)
-        if not self.b.proje or not sahip:
-            return True
-        profil = self.profiller.get(sahip)
-        # Profili olmayan sorumlunun kaydı Frappe CRM'den gelmiştir. Yönetim ekibi onu da görür.
-        return profil is None or profil.proje == self.b.proje
+        return self.projesi(sahip) == self.b.proje
 
     def sorumlular(self) -> list[dict]:
         """Yönetim ekibinin kayıt atayabileceği kişiler: projedeki ortaklar ve ağ liderleri."""

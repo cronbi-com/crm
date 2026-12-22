@@ -1,10 +1,12 @@
 import { Link, useParams } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FirsatKartiGorunumu } from '../firsatlar/FirsatPanosu';
 import stiller from '../ortak/crm.module.css';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
+import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { Bilgiler, Bolum, Iletisim } from '../ortak/parcalar';
@@ -13,6 +15,8 @@ import { useKisi, type KisiModeli } from './useKisiler';
 
 export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) {
   const { t } = useTranslation();
+  const [duzenleAcik, setDuzenleAcik] = useState(false);
+  const [duzenlemeSonucu, setDuzenlemeSonucu] = useState<string | null>(null);
   return (
     <>
       <section className={stiller.yuzey} aria-label={kisi.ad}>
@@ -27,7 +31,27 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
         />
       </section>
 
-      <KayitIslemleri kayitTuru="kisi" kayitKodu={kisi.kod} />
+      <KayitIslemleri
+        kayitTuru="kisi"
+        kayitKodu={kisi.kod}
+        ekIslemler={[
+          { kimlik: 'duzenle', etiket: t('crm:kisi.duzenle'), ac: () => setDuzenleAcik(true) },
+        ]}
+        ekSonuc={duzenlemeSonucu}
+      />
+      <FormCekmecesi
+        acik={duzenleAcik}
+        kapat={() => setDuzenleAcik(false)}
+        baslik={t('crm:kisi.duzenleBasligi')}
+        aciklama={t('crm:kisi.duzenleAciklama')}
+        form="kisi-duzenle"
+        baslangic={model.duzenlemeDegerleri}
+        gonderEtiketi={t('crm:kisi.duzenleKaydet')}
+        gonder={async (alanlar) => {
+          await model.duzenle(alanlar);
+          setDuzenlemeSonucu(t('crm:kisi.duzenlendi'));
+        }}
+      />
 
       <Bolum baslik={t('crm:kisi.firsatlarBasligi')}>
         {model.firsatlar.length === 0 ? (
@@ -66,6 +90,8 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
             { etiket: t('crm:alan.unvan'), deger: kisi.unvan ?? t('crm:alan.yok') },
             { etiket: t('crm:alan.telefon'), deger: kisi.telefon ?? t('crm:alan.yok') },
             { etiket: t('crm:alan.eposta'), deger: kisi.eposta ?? t('crm:alan.yok') },
+            // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.
+            ...model.ozelAlanlar,
           ]}
         />
       </Bolum>

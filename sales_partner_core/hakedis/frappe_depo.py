@@ -270,9 +270,16 @@ class FrappeDepo(Depo):
             # Ödemesi iade edilen ya da oranı sıfıra inen satır açık aydan kalkar.
             frappe.delete_doc(SATIR, kimlik, ignore_permissions=True, force=True)
 
-    def hakedis_satiri_ekle(self, satir: dict) -> None:
+    def hakedis_satiri_ekle(self, satir: dict, kaynak_turu=None, kaynak_adi=None) -> None:
+        """Satırı ekler. Aynı kimlikli satır varsa dokunmaz.
+
+        `kaynak_turu` ve `kaynak_adi` satırın geldiği dış kaydı gösterir. Örnek: `Field Commission` ve kaydın adı.
+        """
         if not frappe.db.exists(SATIR, satir["id"]):
-            _yaz(SATIR, satir["id"], satir, self._satir_sutunlari(satir))
+            sutunlar = self._satir_sutunlari(satir)
+            if kaynak_turu:
+                sutunlar.update({"kaynak_turu": kaynak_turu, "kaynak_adi": kaynak_adi})
+            _yaz(SATIR, satir["id"], satir, sutunlar)
 
     def prim_satirlarini_yaz(self, satirlar: list) -> None:
         for s in satirlar:

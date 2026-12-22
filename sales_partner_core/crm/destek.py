@@ -7,7 +7,8 @@ Talep resmî Frappe Helpdesk kaydıdır (`HD Ticket`). Bu modül o kayda bağda�
 - Sorumlu, Frappe'nin atama kaydıdır (`ToDo`).
 
 Görme kuralı sözleşmenin kuralıdır ve bu modülde kurulur:
-- Sahip, operasyon ve muhasebe bütün talepleri görür. Muhasebe yazamaz.
+- Sahip, operasyon ve muhasebe kendi projesinin bütün taleplerini görür. Muhasebe yazamaz.
+  Talebin projesi `Talepler._projede` işlevindeki sırayla bulunur. Öteki projenin talebi 404 döner.
 - Ortak kendisine atanan talebi ve kendi kişisine, kurumuna, fırsatına ya da adayına bağlı talebi görür.
 - Ağ lideri ayrıca ekibindeki üyelere atanan ve onların kayıtlarına bağlı talepleri görür.
 - Görülemeyen talep 404 döner.
@@ -246,6 +247,7 @@ class Talepler:
         self.d = d
         self.b = d.b
         self.simdi = simdi()
+        self._adres_projeleri: dict[str, set] = {}
 
     @cached_property
     def durum_kayitlari(self) -> list:
@@ -276,9 +278,56 @@ class Talepler:
         kayitlar = [*self.d.kisiler, *self.d.adaylar]
         return {kucuk(k["eposta"]) for k in kayitlar if k["eposta"]}
 
-    def _gorunur(self, s, atananlar: list[str]) -> bool:
-        if self.b.personel:
+    def _projede(self, s, atananlar: list[str]) -> bool:
+        """Talep yönetim ekibinin projesinde mi? Talebin projesi sırayla şuradan bulunur:
+
+        1. `sp_proje` alanı. Bu uçlardan açılan talepte alan doludur.
+        2. Bağlı kişi, kurum, fırsat ya da aday. Bağlı kayıt bu projede görünüyorsa talep bu projededir.
+        3. Sorumlunun projesi.
+        4. Müşterinin adresi. Adres bu projenin bir kişisinde ya da adayında kayıtlıysa talep bu projededir.
+        5. Sitenin varsayılan projesi. E-postayla gelen ve hiçbir kayda bağlanamayan talep buraya düşer.
+        """
+        if s.get("sp_proje"):
+            return s.sp_proje == self.b.proje
+        baglar = (("Contact", s.sp_kisi), ("CRM Organization", s.sp_kurum), ("CRM Deal", s.sp_firsat), ("CRM Lead", s.sp_aday))
+        if any(ad for _, ad in baglar):
+            return any(ad and (tablo, ad) in self.d._addan for tablo, ad in baglar)
+        rehber = self.d.kisi_rehberi
+        if atananlar:
+            return any(rehber.projesi(k) == self.b.proje for k in atananlar)
+        if self._adresle_gorunur(s):
             return True
+        return rehber.varsayilan_proje == self.b.proje
+
+    def _adres_tek_projede(self, adres: str) -> bool:
+        """Adres yalnız bir projenin kişilerinde ve adaylarında mı kayıtlı?
+
+        Aynı adres iki projede kayıtlıysa adres talebin projesini göstermez.
+        Aksi hâlde bir projenin kullanıcısı, öteki projenin müşterisinin adresiyle aday açıp o müşterinin talebini görürdü.
+        """
+        if adres not in self._adres_projeleri:
+            rehber = self.d.kisi_rehberi
+            # Sistem işi: yalnız kayıtların sorumlusu okunur. Yanıta yalnız talebin görünüp görünmediği yansır.
+            sahipler = frappe.get_all("CRM Lead", filters={"email": adres}, pluck="lead_owner", limit=OKUMA_SINIRI)
+            for k in frappe.get_all(
+                "Contact", filters={"email_id": adres, "user": ("is", "not set")}, fields=["sp_sahip", "owner"], limit=OKUMA_SINIRI
+            ):
+                sahipler.append(k.sp_sahip or k.owner)
+            self._adres_projeleri[adres] = {rehber.projesi(sahip) for sahip in sahipler}
+        return len(self._adres_projeleri[adres]) == 1
+
+    def _adresle_gorunur(self, s) -> bool:
+        """Bağı olmayan talep müşterinin adresinden eşlenir. Adres kullanıcının bir kaydında ve tek projede olmalıdır."""
+        adres = kucuk(s.raised_by.strip()) if s.raised_by else ""
+        return bool(adres) and adres in self._musteri_adresleri and self._adres_tek_projede(adres)
+
+    def _gorunur(self, s, atananlar: list[str]) -> bool:
+        if s.get("sp_proje") and s.sp_proje != self.b.proje:
+            # Talebin projesi yazılıdır. Öteki projenin kullanıcısı talebi hiçbir yoldan göremez.
+            return False
+        if self.b.personel:
+            # Yönetim ekibi yalnız kendi projesinin taleplerini görür.
+            return self._projede(s, atananlar)
         ekip = self.d.kisi_rehberi.ekip
         if any(k == self.b.kullanici or k in ekip for k in atananlar):
             return True
@@ -293,7 +342,7 @@ class Talepler:
             # Aksi hâlde ortak, başkasının müşterisinin adresiyle aday açıp o müşterinin talebini görürdü.
             return any(ad and (tablo, ad) in self.d._addan for tablo, ad in baglar)
         # Bağı olmayan talep e-postayla ya da Helpdesk ekranından açılmıştır. Müşterinin adresi eşlenir.
-        return bool(s.raised_by) and kucuk(s.raised_by.strip()) in self._musteri_adresleri
+        return self._adresle_gorunur(s)
 
     @cached_property
     def _adresten(self) -> dict[str, dict[str, dict]]:
@@ -315,6 +364,8 @@ class Talepler:
             "name", "sp_kod", "subject", "status", "priority", "ticket_type", "raised_by", "contact",
             "agent_group", "_assign", "creation", "modified", "first_responded_on", "resolution_date",
             "sp_kategori", "sp_kisi", "sp_kurum", "sp_firsat", "sp_aday",
+            # Alan eski kurulumda olmayabilir. Göç komutu alanı ekler.
+            *(["sp_proje"] if frappe.get_meta(TALEP).has_field("sp_proje") else []),
         ]
         # Sistem işi: Helpdesk talebi yalnız "Agent" rolüne ve talebi açan müşteriye gösterir.
         # Sözleşmenin kapsamı farklıdır: rol, atama ve bağlı CRM kaydı. Kapsamı aşağıdaki `_gorunur` kurar.
@@ -970,6 +1021,8 @@ def talep_ekle(b: Baglam, govde) -> dict:
                 "sp_kurum": kurum["_ad"] if kurum else None,
                 "sp_firsat": firsat["_ad"] if firsat else None,
                 "sp_aday": aday["_ad"] if aday else None,
+                # Talebin projesi talebi açan kullanıcının projesidir. Öteki projenin ekibi talebi görmez.
+                "sp_proje": b.proje,
             }
         )
         belge.insert()
@@ -1350,6 +1403,33 @@ def hazir_yanit_doldur(b: Baglam, kod: str, talep: str | None) -> dict:
 
 
 # --- Rapor -----------------------------------------------------------------------------------
+
+
+# Durumların huni sırası. Beklemedeki talep yanıtlanmış sayılır.
+HUNI_SIRASI = {"acik": 0, "yanitlandi": 1, "beklemede": 1, "cozuldu": 2, "kapali": 3}
+HUNI_ADIMLARI = (("acik", "Açılan"), ("yanitlandi", "Yanıtlanan"), ("cozuldu", "Çözülen"), ("kapali", "Kapanan"))
+
+
+def huni(b: Baglam) -> dict:
+    """Destek taleplerinin durum hunisi. Bir adıma ulaşan talep, o durumda ya da sonraki durumdadır."""
+    kurulu_olmali()
+    talepler = Talepler(Depo(b)).satirlar
+
+    def oran(pay: int, payda: int) -> float | None:
+        return round(pay / payda, 4) if payda > 0 else None
+
+    adimlar = []
+    onceki = None
+    for sira, (kod, ad) in enumerate(HUNI_ADIMLARI):
+        ulasan = len([s for s in talepler if HUNI_SIRASI[s["durum"]] >= sira])
+        adimlar.append({"kod": kod, "ad": ad, "ulasan_sayisi": ulasan, "gecis_orani": None if onceki is None else oran(ulasan, onceki)})
+        onceki = ulasan
+    cozulen = adimlar[2]["ulasan_sayisi"]
+    return {
+        "adimlar": adimlar,
+        "cozum_orani": oran(cozulen, len(talepler)),
+        "cumle": "Henüz destek talebi yok." if not talepler else f"{len(talepler)} talebin {cozulen} tanesi çözüldü.",
+    }
 
 
 def _ortalama(sayilar: list[float]) -> float | None:

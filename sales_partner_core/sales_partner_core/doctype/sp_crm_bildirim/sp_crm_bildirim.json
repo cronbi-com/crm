@@ -39,7 +39,7 @@
    "fieldname": "tur",
    "fieldtype": "Select",
    "label": "Bildirimin türü",
-   "options": "hatirlatma\natama\nteklif\ndosya\ntalep",
+   "options": "hatirlatma\natama\nteklif\ndosya\ntalep\nmusteri-yaniti",
    "reqd": 1,
    "in_list_view": 1
   },
@@ -88,7 +88,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 20:00:00.000000",
+ "modified": "2026-12-22 22:30:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Bildirim",

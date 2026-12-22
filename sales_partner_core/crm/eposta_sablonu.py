@@ -123,7 +123,12 @@ def teklif_html(g: dict) -> str:
         ),
     ]
     if teklif.get("gecerlilik"):
-        satirlar.append((kacis(teklif["gecerlilik"]), f"{GOVDE};padding:0 20px 16px"))
+        satirlar.append(
+            (kacis(teklif["gecerlilik"]), f"{GOVDE};padding:0 20px {'4px' if teklif.get('baglanti') else '16px'}")
+        )
+    if teklif.get("baglanti"):
+        # Teklifin web bağlantısı. Bağlantı yoksa satır yazılmaz.
+        satirlar.append((bag(teklif["baglanti"], "Teklifi tarayıcınızda açın"), f"{GOVDE};padding:4px 20px 16px"))
     return kutu(satirlar, RENK["nane"], "teklif", 16)
 
 
@@ -263,7 +268,15 @@ def eposta_metni(g: dict) -> str:
     urunler = [f"{u['ad']}\n{u['ozet']}\n{u['adres']}" for u in secilen_urunler(g)]
     if teklif:
         ozet = "\n".join(
-            x for x in ("Teklifin özeti", *teklif["satirlar"], teklif["toplam"], teklif.get("gecerlilik") or "") if x
+            x
+            for x in (
+                "Teklifin özeti",
+                *teklif["satirlar"],
+                teklif["toplam"],
+                teklif.get("gecerlilik") or "",
+                f"Teklifi tarayıcınızda açın: {teklif['baglanti']}" if teklif.get("baglanti") else "",
+            )
+            if x
         )
     else:
         ozet = firma_cumlesi(g["alici"].get("firma"))

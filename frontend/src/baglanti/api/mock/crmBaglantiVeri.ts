@@ -1,0 +1,86 @@
+/**
+ * Hesap bağlantılarının örnek verisi: Gmail, Outlook, Google Takvim ve Microsoft Takvim.
+ *
+ * Bütün adresler uydurmadır. Gerçek bir hesaba bağlanılmaz. Parola ve belirteç saklanmaz.
+ * Gerçek sunucuda bağlantıyı Frappe'nin `Connected App` ve `Token Cache` kayıtları tutar.
+ */
+import type { Sema } from './tipler';
+
+export type BaglantiTuru = Sema<'CrmBaglantiTuru'>;
+
+export interface BaglantiTanimi {
+  ad: string;
+  is: Sema<'CrmBaglanti'>['is'];
+}
+
+/** Bağlantı türleri. Sıra ekrandaki sıradır. */
+export const BAGLANTI_TURLERI: Readonly<Record<BaglantiTuru, BaglantiTanimi>> = {
+  gmail: { ad: 'Gmail', is: 'posta' },
+  outlook: { ad: 'Outlook', is: 'posta' },
+  'google-takvim': { ad: 'Google Takvim', is: 'takvim' },
+  'microsoft-takvim': { ad: 'Microsoft Takvim', is: 'takvim' },
+};
+
+export const BAGLANTI_SIRASI = Object.keys(BAGLANTI_TURLERI) as BaglantiTuru[];
+
+/** Kullanıcının bir bağlantısı. Kayıt yoksa hesap bağlı değildir. */
+export interface BaglantiKaydi {
+  /** Bağlantının sahibi: ortağın kodu ya da `personel:` önekiyle yönetim ekibinin e-postası. */
+  kullanici: string;
+  tur: BaglantiTuru;
+  /** `hata`: sağlayıcı izni geri çevirdi. Kullanıcı hesabını yeniden bağlamalıdır. */
+  durum: 'bagli' | 'hata';
+  /** Bağlanan hesabın adresi. */
+  adres: string;
+  son_esitleme: string | null;
+}
+
+/**
+ * Yöneticinin sunucuda kurduğu bağlantılar. Örnek veride Microsoft Takvim kurulmamıştır.
+ * Böylece ekran "kurulmadı" durumunu da gösterir.
+ */
+export const BAGLANTI_KURULUMU: Readonly<Record<BaglantiTuru, boolean>> = {
+  gmail: true,
+  outlook: true,
+  'google-takvim': true,
+  'microsoft-takvim': false,
+};
+
+/** Başlangıçtaki bağlantılar. Operasyon kullanıcısının Gmail bağlantısı hata durumundadır. */
+export const BAGLANTILAR: readonly BaglantiKaydi[] = [
+  {
+    kullanici: 'personel:operasyon@ornek.test',
+    tur: 'gmail',
+    durum: 'hata',
+    adres: 'operasyon@ornek.test',
+    son_esitleme: '2026-11-17T16:05:00+03:00',
+  },
+];
+
+/** Bağlı kutudan kayda düşen e-postanın bilgisi. Olay kaydında saklanır. */
+export interface PostaIletisi {
+  yon: Sema<'CrmHareketEpostasi'>['yon'];
+  kutu: BaglantiTuru;
+  gonderen: string;
+  konu: string;
+  alinti: string;
+}
+
+/** Posta kutusu bağlanınca kayda düşen örnek iletiler. Sıra eşitleme sırasıdır. */
+export const ORNEK_ILETILER: ReadonlyArray<Pick<PostaIletisi, 'yon' | 'konu' | 'alinti'>> = [
+  {
+    yon: 'giden',
+    konu: 'Fiyat listemiz',
+    alinti: 'Merhaba, konuştuğumuz fiyat listesini ekte bulabilirsiniz.',
+  },
+  {
+    yon: 'gelen',
+    konu: 'Ynt: Fiyat listemiz',
+    alinti: 'Teşekkür ederim. Listeyi inceledim. Perşembe günü görüşebilir miyiz?',
+  },
+  {
+    yon: 'gelen',
+    konu: 'Toplantı günü',
+    alinti: 'Perşembe saat 14.00 bana uygun. Görüşmek üzere.',
+  },
+];

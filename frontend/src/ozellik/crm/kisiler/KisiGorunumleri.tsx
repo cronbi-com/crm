@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
 import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { sayi } from '@/uygulama/bicim';
+import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import { Bolunmus } from '../ortak/Bolunmus';
 import stiller from '../ortak/crm.module.css';
 import { GrupPanosu } from '../ortak/GrupPanosu';
@@ -82,6 +83,10 @@ export default function KisiGorunumleri({
 }) {
   const { t } = useTranslation();
   if (gorunum === 'tablo') return <Tablo kartlar={kartlar} />;
+  // Takvim kişinin görevlerinden kurulur. Hangi görevin hangi kişiye ait olduğunu sunucu söyler.
+  if (gorunum === 'takvim') {
+    return <TakvimGorunumu adres="/crm/kisiler" kayitTuru="kisi" kapsam="bagli" />;
+  }
   if (gorunum === 'pano') {
     return (
       <GrupPanosu

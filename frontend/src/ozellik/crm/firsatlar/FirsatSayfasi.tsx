@@ -81,6 +81,8 @@ function Ozet({ model, firsat }: { model: FirsatModeli; firsat: Firsat }) {
           ...(firsat.kayip_nedeni_adi
             ? [{ etiket: t('crm:firsat.soru.kayipNedeni'), deger: firsat.kayip_nedeni_adi }]
             : []),
+          // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.
+          ...firsat.ozel_alanlar.map((alan) => ({ etiket: alan.etiket, deger: alan.deger })),
         ]}
       />
     </Bolum>
@@ -201,11 +203,8 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
         kapat={() => setAcik(null)}
         baslik={t('crm:islem.duzenleBasligi')}
         form="firsat-duzenle"
-        baslangic={{
-          tutar: firsat.tutar,
-          ...(firsat.beklenen_kapanis ? { beklenen_kapanis: firsat.beklenen_kapanis } : {}),
-          ...(firsat.ihtiyac ? { ihtiyac: firsat.ihtiyac } : {}),
-        }}
+        // İlk değerleri sunucu hazırlar. Şirketin fırsat için tanımladığı alanlar da içindedir.
+        baslangic={firsat.form_degerleri}
         gonderEtiketi={t('crm:islem.duzenleKaydet')}
         gonder={model.duzenle}
       />

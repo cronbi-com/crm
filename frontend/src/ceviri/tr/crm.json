@@ -123,6 +123,30 @@
     "crm-destek-hazir-yanitlar": {
       "baslik": "Hazır yanıtlar",
       "soru": "Sık yazdığımız yanıtlar hangileri?"
+    },
+    "crm-urunler": {
+      "baslik": "Ürünler",
+      "soru": "Teklifte hangi ürünleri satıyoruz?"
+    },
+    "crm-teklif-baglantisi": {
+      "baslik": "Fiyat teklifi",
+      "soru": "Size hazırlanan teklif burada."
+    },
+    "crm-baglantilar": {
+      "baslik": "Hesap bağlantıları",
+      "soru": "Hangi e-posta ve takvim hesabım bağlı?"
+    },
+    "crm-baglanti-ornek-onay": {
+      "baslik": "Örnek izin sayfası",
+      "soru": "Bu hesabı bağlamak istiyor musunuz?"
+    },
+    "crm-kisi-ice-aktar": {
+      "baslik": "Kişileri içe aktarın",
+      "soru": "Elimdeki kişi listesini nasıl eklerim?"
+    },
+    "crm-kurum-ice-aktar": {
+      "baslik": "Kurumları içe aktarın",
+      "soru": "Elimdeki kurum listesini nasıl eklerim?"
     }
   },
   "durum": {
@@ -217,7 +241,8 @@
         "bolunmus": "Bu görünüm listeyi ve seçtiğiniz adayı birlikte gösterir.",
         "huni": "Huni, adayların adımdan adıma nasıl azaldığını gösterir.",
         "pivot": "Özet tablo, adayları kaynağa ve duruma göre sayar.",
-        "takvim": "Takvim, adaylarla ilgili görevlerinizi gün gün gösterir."
+        "takvim": "Takvim, adaylarla ilgili görevlerinizi gün gün gösterir.",
+        "zaman": "Zaman çizelgesi, adaylara harcanan süreyi gün gün gösterir."
       }
     },
     "pano": {
@@ -284,7 +309,9 @@
     "yok": "Kayıtlı değil",
     "sonTemasYok": "Henüz görüşülmedi",
     "sorumlu": "Satış temsilcisi",
-    "ihtiyac": "İhtiyaç"
+    "ihtiyac": "İhtiyaç",
+    "sektor": "Sektör",
+    "sehir": "Şehir"
   },
   "oneriler": {
     "baslik": "Sıradaki adımlar",
@@ -324,7 +351,58 @@
       "acikAciklama": "Bütün işlerinizi bitirdiniz.",
       "tamamlandiBaslik": "Tamamlanan görev yok.",
       "tamamlandiAciklama": "Bitirdiğiniz görevler bu listede görünür."
-    }
+    },
+    "gorunum": {
+      "etiket": "Görevleri nasıl görmek istiyorsunuz?",
+      "baslik": "Görünüm",
+      "aciklama": {
+        "liste": "Liste, görevleri gününe göre gruplar.",
+        "tablo": "Tablo, görevleri alt alta gösterir.",
+        "pano": "Pano, bütün görevleri gününe ve durumuna göre dizer.",
+        "bolunmus": "Bu görünüm listeyi ve seçtiğiniz görevi birlikte gösterir.",
+        "takvim": "Takvim, açık görevleri gün gün gösterir.",
+        "zaman": "Zaman çizelgesi, haftanın açık görevlerini gününde gösterir.",
+        "pivot": "Özet tablo, bütün görevleri sorumluya ve duruma göre sayar."
+      }
+    },
+    "tablo": {
+      "baslik": "Görev tablosu",
+      "gorev": "Görev",
+      "gun": "Günü",
+      "durum": "Durum",
+      "kayit": "Kayıt",
+      "sorumlu": "Sorumlu",
+      "takvim": "Takvim"
+    },
+    "pano": {
+      "etiket": "Görev panosu",
+      "sayi": "Bu sütunda {{sayi}} görev var.",
+      "surukle": "Görevi tamamlamak için kartı “Tamamlandı” sütununa sürükleyip bırakabilirsiniz."
+    },
+    "bolunmus": {
+      "liste": "Görev listesi",
+      "ayrinti": "Seçili görev",
+      "telefon": "Göreve dokununca bağlı olduğu kayıt açılır.",
+      "secin": "Listeden bir görev seçin.",
+      "gun": "Görevin günü {{tarih}}.",
+      "sorumlu": "Görevin sorumlusu {{ad}}.",
+      "kayit": "Görev “{{ad}}” kaydına bağlı."
+    },
+    "cizelge": {
+      "bolge": "Görev çizelgesi, yatay kayar",
+      "tablo": "Haftalık görev çizelgesi",
+      "satir": "Görev",
+      "liste": "Haftanın görevleri",
+      "bilgi": "Çizelge yalnız açık görevleri gösterir. Tamamlanan görev çizelgede yer almaz."
+    },
+    "sayim": {
+      "bolge": "Görev özet tablosu, yatay kayar",
+      "altBaslik": "Hücreler görev sayısını gösterir.",
+      "ozet": "Bu tabloda {{sayi}} görev var.",
+      "bos": "Tabloda gösterilecek görev yok."
+    },
+    "takvimde": "Takvimde",
+    "takvimdeDegil": "Takvimde değil"
   },
   "notlar": {
     "baslik": "Notlar",
@@ -341,7 +419,9 @@
   "gecmis": {
     "baslik": "Geçmiş",
     "bos": "Bu kayıtta olay yok.",
-    "kayit": "{{ad}} kaydı"
+    "kayit": "{{ad}} kaydı",
+    "gonderen": "Bu e-postayı {{gonderen}} gönderdi.",
+    "konu": "E-postanın konusu “{{konu}}”."
   },
   "firsatlar": {
     "ozet": {
@@ -450,7 +530,8 @@
         "liste": "Liste, kişileri ada göre dizer.",
         "tablo": "Tablo, bütün kişileri alt alta gösterir.",
         "pano": "Pano, kişileri kurumuna göre dizer.",
-        "bolunmus": "Bu görünüm listeyi ve seçtiğiniz kişiyi birlikte gösterir."
+        "bolunmus": "Bu görünüm listeyi ve seçtiğiniz kişiyi birlikte gösterir.",
+        "takvim": "Takvim, kişilerle ilgili açık görevleri gün gün gösterir."
       }
     },
     "pano": {
@@ -476,7 +557,12 @@
     "eposta": "Kişiye e-posta yazın",
     "bilgilerBasligi": "Kişi bilgileri",
     "firsatlarBasligi": "Bu kişinin fırsatları",
-    "firsatYok": "Bu kişinin fırsatı yok."
+    "firsatYok": "Bu kişinin fırsatı yok.",
+    "duzenle": "Kişiyi düzenleyin",
+    "duzenleBasligi": "Kişi bilgileri",
+    "duzenleAciklama": "Boş bıraktığınız alanın eski değeri silinir.",
+    "duzenleKaydet": "Kişiyi kaydedin",
+    "duzenlendi": "Kişinin bilgilerini kaydettiniz."
   },
   "kurumlar": {
     "suzgec": {
@@ -507,7 +593,9 @@
         "tablo": "Tablo, bütün kurumları alt alta gösterir.",
         "pano": "Pano, kurumları şehrine göre dizer.",
         "bolunmus": "Bu görünüm listeyi ve seçtiğiniz kurumu birlikte gösterir.",
-        "pivot": "Özet tablo, kurumları sektöre ve şehre göre sayar."
+        "pivot": "Özet tablo, kurumları sektöre ve şehre göre sayar.",
+        "takvim": "Takvim, kurumların görevlerini ve fırsat kapanış günlerini gün gün gösterir.",
+        "zaman": "Zaman çizelgesi, her kurumla o hafta kaç iş olduğunu gün gün gösterir."
       }
     },
     "pano": {
@@ -533,6 +621,13 @@
       "altBaslik": "Hücreler kurum sayısını gösterir.",
       "ozet": "Bu tabloda {{sayi}} kurum var.",
       "bos": "Tabloda gösterilecek kurum yok."
+    },
+    "cizelge": {
+      "bolge": "Kurum çizelgesi, yatay kayar",
+      "tablo": "Haftalık kurum çizelgesi",
+      "satir": "Kurum",
+      "liste": "Haftanın kurumları",
+      "bilgi": "İş, açık görev ya da fırsatın beklenen kapanış günüdür. Sayıları sunucu hesaplar."
     }
   },
   "kurum": {
@@ -548,7 +643,13 @@
     "ustSecBasligi": "Üst kurum",
     "ustSecAciklama": "Kurum bir üst kuruma bağlanır. Örneğin şube ana şirkete bağlanır.",
     "ustKaydet": "Üst kurumu kaydedin",
-    "ustKaydedildi": "Üst kurumu kaydettiniz."
+    "ustKaydedildi": "Üst kurumu kaydettiniz.",
+    "bilgilerBasligi": "Kurum bilgileri",
+    "duzenle": "Kurumu düzenleyin",
+    "duzenleBasligi": "Kurum bilgileri",
+    "duzenleAciklama": "Boş bıraktığınız ek alanın eski değeri silinir.",
+    "duzenleKaydet": "Kurumu kaydedin",
+    "duzenlendi": "Kurumun bilgilerini kaydettiniz."
   },
   "gorunum": {
     "secim": {
@@ -798,7 +899,17 @@
       "kabul": "Teklifi kabul edildi yapın",
       "red": "Teklifi reddedildi yapın",
       "taslak": "Teklifi taslak yapın"
-    }
+    },
+    "ozellikler": "{{urun}} ürününün özellikleri",
+    "baglantiKopyala": "Bağlantıyı kopyalayın",
+    "baglantiIptal": "Bağlantıyı iptal edin",
+    "baglantiAc": "Müşterinin göreceği sayfayı açın",
+    "baglantiYok": "Düğmeye basınca teklif için bir web bağlantısı oluşur. Müşteri bağlantıyı giriş yapmadan açar.",
+    "baglantiAdresi": "Bağlantının adresi şudur:",
+    "baglantiKopyalandi": "Bağlantıyı kopyaladınız. Bağlantıyı müşteriye gönderebilirsiniz.",
+    "baglantiKopyalanamadi": "Bağlantı kopyalanamadı. Adresi aşağıdan elle kopyalayın.",
+    "baglantiIptalEdildi": "Bağlantıyı iptal ettiniz. Eski bağlantı artık açılmaz.",
+    "baglantiOrnekVeri": "Örnek veri: Bu bağlantı yalnız bu sekmede çalışır. Sayfa yenilenince bağlantı silinir."
   },
   "eposta": {
     "hazirla": "Tanıtım e-postası hazırlayın",
@@ -858,10 +969,10 @@
     "indirildi": "Dosyayı indirdiniz. Dosya Excel ile açılır.",
     "iceAktar": "Adayları içe aktarın",
     "dosyaBasligi": "Dosyayı seçin",
-    "dosyaAciklama": "Dosya CSV olmalı. İlk satır başlıktır: Ad, Kurum, Telefon, E-posta.",
-    "dosyaExcel": "Excel dosyanızı \"CSV UTF-8\" olarak kaydedebilirsiniz.",
-    "dosyaSec": "CSV dosyası seçin",
-    "dosyaEtiketi": "CSV dosyası",
+    "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Kurum, Telefon, E-posta.",
+    "dosyaExcel": "Excel dosyasında yalnız ilk sayfa okunur. Satırları sunucu denetler.",
+    "dosyaSec": "Dosya seçin",
+    "dosyaEtiketi": "Excel ya da CSV dosyası",
     "secilen": "\"{{ad}}\" dosyasını seçtiniz.",
     "okunamadi": "Dosya okunamadı. Lütfen başka bir dosya seçin.",
     "onizlemeBasligi": "Dosyanın denetimi",
@@ -877,7 +988,22 @@
     },
     "aktarBasligi": "İçe aktarın",
     "aktar": "Adayları ekleyin",
-    "listeyeDon": "Aday listesini açın"
+    "listeyeDon": "Aday listesini açın",
+    "eskiExcel": "Eski Excel dosyası (.xls) okunamaz. Dosyayı .xlsx ya da CSV olarak kaydedin.",
+    "kisi": {
+      "iceAktar": "Kişileri içe aktarın",
+      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Kurum, Görevi, Telefon, E-posta.",
+      "yeni": "{{sayi}} kişi eklenecek.",
+      "aktar": "Kişileri ekleyin",
+      "listeyeDon": "Kişi listesini açın"
+    },
+    "kurum": {
+      "iceAktar": "Kurumları içe aktarın",
+      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Sektör, Şehir.",
+      "yeni": "{{sayi}} kurum eklenecek.",
+      "aktar": "Kurumları ekleyin",
+      "listeyeDon": "Kurum listesini açın"
+    }
   },
   "arama": {
     "suzgecBasligi": "Bütün kayıtlarda arayın",
@@ -918,9 +1044,7 @@
     "vazgec": "Vazgeçin"
   },
   "ozelAlan": {
-    "aciklama": "Buradaki alanlar aday formunda görünür. Kapalı alanın değerleri silinmez.",
-    "listeBasligi": "Aday formunun ek alanları",
-    "liste": "Özel alanlar",
+    "aciklama": "Buradaki alanlar seçtiğiniz kayıt formunda görünür. Kapalı alanın değerleri silinmez.",
     "ekle": "Yeni alan ekleyin",
     "duzenle": "Alanı düzenleyin",
     "kapat": "Alanı kapatın",
@@ -929,15 +1053,23 @@
     "kapali": "Kapalı",
     "secenekler": "Seçenekleri şunlardır: {{liste}}.",
     "ekleBasligi": "Yeni alan",
-    "ekleAciklama": "Alanın türü sonradan değişmez. Türü dikkatle seçin.",
+    "ekleAciklama": "Alanın formu ve türü sonradan değişmez. İkisini dikkatle seçin.",
     "ekleKaydet": "Alanı ekleyin",
     "duzenleBasligi": "Alanı düzenleyin",
     "duzenleAciklama": "Sildiğiniz seçenek formda görünmez. Kayıtlı değerler silinmez.",
     "duzenleKaydet": "Alanı kaydedin",
-    "eklendi": "Alanı eklediniz. Alan artık aday formunda görünür.",
+    "eklendi": "Alanı eklediniz. Alan artık {{form}} formunda görünür.",
     "kaydedildi": "Alanı kaydettiniz.",
-    "kapatildi": "Alanı kapattınız. Alan artık aday formunda görünmez.",
-    "acildi": "Alanı açtınız. Alan yeniden aday formunda görünür."
+    "kapatildi": "Alanı kapattınız. Alan artık {{form}} formunda görünmez.",
+    "acildi": "Alanı açtınız. Alan yeniden {{form}} formunda görünür.",
+    "grupBasligi": "{{ad}} formunun ek alanları",
+    "grupListesi": "{{ad}} formunun özel alanları",
+    "form": {
+      "aday": "aday",
+      "firsat": "fırsat",
+      "kurum": "kurum",
+      "kisi": "kişi"
+    }
   },
   "bildirim": {
     "aciklama": "Bildirimler yalnız bu ekranda görünür. E-posta ya da telefon bildirimi gitmez.",
@@ -955,7 +1087,8 @@
       "atama": "Atama",
       "teklif": "Teklif",
       "dosya": "Dosya",
-      "talep": "Destek"
+      "talep": "Destek",
+      "musteriYaniti": "Müşteri yanıtı"
     }
   },
   "kullanici": {
@@ -976,7 +1109,8 @@
     "davetGonder": "Daveti gönderin",
     "davetEdildi": "{{ad}} adlı kullanıcıyı davet ettiniz.",
     "davetBekliyor": "Bu kullanıcı daveti henüz kabul etmedi.",
-    "davetiIptalEt": "Daveti iptal edin"
+    "davetiIptalEt": "Daveti iptal edin",
+    "davetEpostasi": "Sunucu bu kişiye davet e-postası gönderir. Kişi şifresini o e-postadan belirler."
   },
   "denetim": {
     "aciklama": "Sistem her değişikliği kendiliğinden kaydeder. Kayıtlar silinmez ve değiştirilmez.",
@@ -1063,7 +1197,10 @@
       "tablo": "Tablo, talepleri alt alta gösterir. Yanıt bekleyen talep en üsttedir.",
       "pano": "Pano, talepleri durumuna göre dizer.",
       "bolunmus": "Bu görünüm listeyi ve seçtiğiniz talebi birlikte gösterir.",
-      "takvim": "Takvim, açık talepleri çözüm süresinin bittiği günde gösterir."
+      "takvim": "Takvim, açık talepleri çözüm süresinin bittiği günde gösterir.",
+      "huni": "Huni, görebildiğiniz bütün talepleri durumuna göre sayar. Süzgeç huniyi değiştirmez.",
+      "pivot": "Özet tablo, görebildiğiniz bütün talepleri konuya ve önceliğe göre sayar.",
+      "zaman": "Zaman çizelgesi, açık talebi açıldığı günden son gününe kadar gösterir."
     },
     "tablo": {
       "baslik": "Destek talepleri",
@@ -1196,6 +1333,28 @@
     "kategori": {
       "satisOncesi": "Satış öncesi soru",
       "satisSonrasi": "Satış sonrası destek"
+    },
+    "huni": {
+      "adimlar": "Talep hunisinin adımları",
+      "ulasan": "{{sayi}} talep bu adıma ulaştı.",
+      "gecis": "Önceki adımdaki taleplerin {{oran}} kadarı bu adıma geçti.",
+      "cozum": "Taleplerin {{oran}} kadarı çözüldü.",
+      "grafikOzeti": "{{ilkSayi}} talep açıldı. {{sonSayi}} talep kapandı.",
+      "bos": "Hunide gösterilecek talep yok.",
+      "bilgi": "Beklemedeki talep “Yanıtlanan” adımında sayılır."
+    },
+    "sayim": {
+      "bolge": "Talep özet tablosu, yatay kayar",
+      "altBaslik": "Hücreler talep sayısını gösterir.",
+      "ozet": "Bu tabloda {{sayi}} talep var.",
+      "bos": "Tabloda gösterilecek talep yok."
+    },
+    "cizelge": {
+      "bolge": "Talep çizelgesi, yatay kayar",
+      "tablo": "Haftalık talep çizelgesi",
+      "satir": "Talep",
+      "liste": "Haftanın talepleri",
+      "bilgi": "Çizelge yalnız açık talepleri gösterir. Son günü sunucu çözüm süresinden hesaplar."
     }
   },
   "izin": {
@@ -1207,5 +1366,81 @@
     "saltOkurGorev": "Görevleri yalnız görebilirsiniz. Görevi tamamlayamazsınız.",
     "teklifDegistiremez": "Teklifin durumunu değiştiremezsiniz.",
     "teklifGonderemez": "Teklifi e-postayla gönderemezsiniz. Teklifi indirebilir ve yazdırabilirsiniz."
+  },
+  "urun": {
+    "aciklama": "Buradaki ürünler teklif formunda seçilir. Kapalı ürün yeni teklifte görünmez.",
+    "listeBasligi": "Ürün kataloğu",
+    "liste": "Ürünler",
+    "ekle": "Yeni ürün ekleyin",
+    "duzenle": "Ürünü düzenleyin",
+    "kapat": "Ürünü kapatın",
+    "ac": "Ürünü açın",
+    "acik": "Açık",
+    "kapali": "Kapalı",
+    "ozelliklerBasligi": "Özellikleri",
+    "ozellikYok": "Bu ürüne özellik yazılmadı.",
+    "ekleBasligi": "Yeni ürün",
+    "ekleAciklama": "Ürünün özellikleri teklifte ürün adının altında yazar.",
+    "ekleKaydet": "Ürünü ekleyin",
+    "duzenleBasligi": "Ürünü düzenleyin",
+    "duzenleAciklama": "Değişiklik yalnız yeni teklifleri etkiler. Kayıtlı teklifler değişmez.",
+    "duzenleKaydet": "Ürünü kaydedin",
+    "eklendi": "Ürünü eklediniz. Ürün artık teklif formunda görünür.",
+    "kaydedildi": "Ürünü kaydettiniz.",
+    "kapatildi": "Ürünü kapattınız. Ürün artık teklif formunda görünmez.",
+    "acildi": "Ürünü açtınız. Ürün yeniden teklif formunda görünür.",
+    "yonetemez": "Ürünleri yalnız görebilirsiniz. Ürünleri işletme sahibi ve operasyon ekibi değiştirir."
+  },
+  "acikTeklif": {
+    "belge": "Teklif belgesi",
+    "buyut": "Belgeyi büyütmek için ekranı iki parmağınızla açın.",
+    "gecersizBaslik": "Bu bağlantı çalışmıyor.",
+    "gecersizAciklama": "Teklifi gönderen kişiden yeni bağlantı isteyin.",
+    "hataBaslik": "Teklifi şu an gösteremiyoruz."
+  },
+  "baglanti": {
+    "ornekVeri": "Bu ekran örnek veriyle çalışır. Gerçek hesabınıza bağlanmaz.",
+    "aciklama": "Hesabınızı bağlayınca e-postalarınız müşteri kaydının geçmişine düşer. Görevleriniz takviminize yazılır.",
+    "guvenlik": "İzni Google ya da Microsoft sayfasında verirsiniz. Bu uygulama şifrenizi istemez.",
+    "listeBasligi": "Hesaplarınız",
+    "liste": "Bağlantılar",
+    "is": {
+      "posta": "E-posta kutusu",
+      "takvim": "Takvim"
+    },
+    "durum": {
+      "kurulmadi": "Kurulmadı",
+      "bagliDegil": "Bağlı değil",
+      "bagli": "Bağlı",
+      "hata": "Çalışmıyor"
+    },
+    "adres": "Bağlı hesabınız {{adres}} adresidir.",
+    "bagla": "{{ad}} hesabını bağlayın",
+    "yenidenBagla": "{{ad}} hesabını yeniden bağlayın",
+    "esitle": "{{ad}} hesabını şimdi eşitleyin",
+    "kaldir": "{{ad}} bağlantısını kaldırın",
+    "kaldirOnayBaslik": "Bağlantıyı kaldırmak istiyor musunuz?",
+    "kaldirOnayAciklama": "{{ad}} bağlantısını kaldırırsanız eşitleme durur. Eski e-postalar kayıtlarda kalır.",
+    "kaldirOnayla": "Evet, bağlantıyı kaldırın",
+    "vazgec": "Vazgeçin",
+    "kaldirildi": "Bağlantıyı kaldırdınız. Eşitleme durdu.",
+    "esitlemeIstendi": "Eşitleme başladı. Yeni e-postalar ve takvim değişiklikleri birazdan görünür.",
+    "adresGecersiz": "Sunucu geçerli bir izin sayfası vermedi. Yöneticinize haber verin.",
+    "kurulum": {
+      "baslik": "Yönetici kurulumu",
+      "aciklama": "Bu bölümü yalnız işletme sahibi görür. Her bağlantıyı önce yönetici kurar.",
+      "yer": "Kurulum sunucunun kendi ayar sayfasında yapılır. Bu ekran yalnız durumu gösterir.",
+      "liste": "Kurulum durumu",
+      "kuruldu": "Kuruldu",
+      "kurulmadi": "Kurulmadı"
+    },
+    "ornekOnay": {
+      "aciklama": "Bu sayfa örnek veridir. Gerçek kullanımda burada Google ya da Microsoft izin sayfası açılır.",
+      "soru": "{{ad}} örnek hesabını bağlamak istiyor musunuz?",
+      "onayla": "Örnek hesabı bağlayın",
+      "gecersiz": "Bu sayfa yalnız bağlantı başlatılınca açılır. Hesap bağlantıları ekranına dönün.",
+      "baglanamadi": "Hesap bağlanamadı. Bağlantılar ekranından yeniden başlatın.",
+      "geri": "Hesap bağlantılarına dönün"
+    }
   }
 }

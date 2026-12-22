@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
 import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { sayi } from '@/uygulama/bicim';
+import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import { Bolunmus } from '../ortak/Bolunmus';
 import stiller from '../ortak/crm.module.css';
 import { GrupPanosu } from '../ortak/GrupPanosu';
+import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { KayitKarti } from '../ortak/parcalar';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
@@ -72,9 +74,10 @@ function Ayrinti({ kod }: { kod: string }) {
 }
 
 /**
- * Kurum listesinin öteki görünümleri: tablo, pano, "Liste ve ayrıntı" ve özet tablo.
- * Pano kurumları şehrine göre dizer. Özet tablo kurumları sektöre ve şehre göre sayar.
- * Huni, takvim ve zaman çizelgesi yoktur. Kurumun aşaması, günü ve süre kaydı yoktur.
+ * Kurum listesinin öteki görünümleri: tablo, pano, "Liste ve ayrıntı", özet tablo, takvim ve
+ * zaman çizelgesi. Pano kurumları şehrine göre dizer. Özet tablo sektöre ve şehre göre sayar.
+ * Takvim ve zaman çizelgesi kurumun fırsatlarından ve görevlerinden kurulur. Bunu sunucu yapar.
+ * Huni yoktur. Kurumun aşaması yoktur.
  */
 export default function KurumGorunumleri({
   gorunum,
@@ -93,6 +96,24 @@ export default function KurumGorunumleri({
         kartlar={kartlar}
         sayiCumlesi={(adet) => t('crm:kurumlar.pano.sayi', { sayi: sayi(adet) })}
         kartCiz={(kart) => <Kart key={kart.kod} kart={kart} seviye={4} />}
+      />
+    );
+  }
+  if (gorunum === 'takvim') {
+    return <TakvimGorunumu adres="/crm/kurumlar" kayitTuru="kurum" kapsam="bagli" />;
+  }
+  if (gorunum === 'zaman') {
+    return (
+      <IsCizelgesi
+        liste="kurum"
+        adres="/crm/kurumlar"
+        metinler={{
+          bolge: t('crm:kurumlar.cizelge.bolge'),
+          tablo: t('crm:kurumlar.cizelge.tablo'),
+          satir: t('crm:kurumlar.cizelge.satir'),
+          liste: t('crm:kurumlar.cizelge.liste'),
+          bilgi: t('crm:kurumlar.cizelge.bilgi'),
+        }}
       />
     );
   }

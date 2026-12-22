@@ -6,8 +6,14 @@
  * Şirketin kendi alanları da şemadadır. Yeni alan için ön yüz kodu değişmez.
  */
 import { EN_COK_KART, KARTLAR, KITLELER, URUN_TANITIMLARI } from './crmEpostaVeri';
-import { KAYIP_NEDENLERI, URUNLER } from './crmVeri';
-import { OZEL_ALAN_TUR_ADLARI, ROL_ADLARI, type OzelAlanKaydi } from './crmYonetimVeri';
+import { KAYIP_NEDENLERI } from './crmVeri';
+import {
+  OZEL_ALAN_HEDEF_ADLARI,
+  OZEL_ALAN_TUR_ADLARI,
+  ROL_ADLARI,
+  type OzelAlanHedefi,
+  type OzelAlanKaydi,
+} from './crmYonetimVeri';
 
 export type FormAdi =
   | 'aday'
@@ -30,7 +36,11 @@ export type FormAdi =
   | 'destek-talep'
   | 'destek-yanit'
   | 'hazir-yanit'
-  | 'kullanici-davet';
+  | 'kullanici-davet'
+  | 'urun'
+  | 'kurum-duzenle'
+  | 'kisi-duzenle'
+  | 'ice-aktar-kayit';
 
 /** Davetle verilebilen roller. Ortak hesabı ortak kaydından açılır, davetle açılmaz. */
 export const DAVET_ROLLERI = ['sahip', 'muhasebe', 'operasyon'] as const;
@@ -177,11 +187,23 @@ function ozelAlanFormu(turIle: boolean): FormSemasi {
         title: 'Alanın adı',
         minLength: 1,
         maxLength: 60,
-        'x-yardim': 'Bu ad aday formunda yazar. Örneğin: Çalışan sayısı.',
+        'x-yardim': 'Bu ad formda yazar. Örneğin: Çalışan sayısı.',
         'x-sira': 1,
       },
       ...(turIle
         ? {
+            // Alanın formu ve türü sonradan değişmez. Bu yüzden yalnız ekleme formunda sorulur.
+            hedef: {
+              ...secim(
+                'Alan hangi formda görünsün?',
+                Object.entries(OZEL_ALAN_HEDEF_ADLARI).map(([kod, ad]) => ({
+                  kod,
+                  ad: `${ad} formu`,
+                })),
+                0,
+              ),
+              default: 'aday',
+            },
             tur: secim(
               'Alanın türü',
               Object.entries(OZEL_ALAN_TUR_ADLARI).map(([kod, ad]) => ({ kod, ad })),
@@ -212,7 +234,7 @@ export function formSemasi(
   secenekler: {
     kurumlar: readonly Secenek[];
     kisiler: readonly Secenek[];
-    /** Aday formuna eklenecek açık özel alanlar. */
+    /** Açık özel alanlar. Her form kendi kayıt türünün alanlarını alır. */
     ozelAlanlar?: readonly OzelAlanKaydi[];
     /** Destek talebinin bağlanabileceği fırsatlar ve adaylar. */
     firsatlar?: readonly Secenek[];
@@ -222,10 +244,17 @@ export function formSemasi(
      * Ortak kendi adına kaydeder, bu yüzden ortağın formunda alan yoktur.
      */
     temsilciler?: readonly Secenek[];
+    /** Teklifte seçilebilen açık ürünler. */
+    urunler?: readonly Secenek[];
   },
 ): FormSemasi | null {
   const temsilciler = secenekler.temsilciler ?? [];
-  const ozel = ozelAlanSemalari(secenekler.ozelAlanlar ?? []);
+  const hedefinAlanlari = (hedef: OzelAlanHedefi) =>
+    ozelAlanSemalari((secenekler.ozelAlanlar ?? []).filter((a) => a.hedef === hedef));
+  const ozel = hedefinAlanlari('aday');
+  const firsatOzel = hedefinAlanlari('firsat');
+  const kurumOzel = hedefinAlanlari('kurum');
+  const kisiOzel = hedefinAlanlari('kisi');
   switch (form as FormAdi) {
     case 'destek-talep':
       return {
@@ -375,6 +404,38 @@ export function formSemasi(
           },
         },
       };
+    case 'urun':
+      return {
+        type: 'object',
+        required: ['ad', 'birim_fiyat', 'kdv_yuzdesi'],
+        properties: {
+          ad: { type: 'string', title: 'Ürünün adı', minLength: 1, maxLength: 100, 'x-sira': 1 },
+          birim_fiyat: {
+            type: 'number',
+            title: 'Birim fiyat (₺)',
+            minimum: 0,
+            'x-yardim': 'Fiyatı KDV eklemeden yazın.',
+            'x-sira': 2,
+          },
+          kdv_yuzdesi: {
+            type: 'number',
+            title: 'KDV yüzdesi',
+            minimum: 0,
+            maximum: 100,
+            default: 20,
+            'x-sira': 3,
+          },
+          ozellikler: {
+            type: 'string',
+            format: 'cok-satir',
+            title: 'Özellikler',
+            maxLength: 4000,
+            'x-yardim':
+              'Her özelliği ayrı satıra yazın. Özellikler teklifte ürün adının altında yazar.',
+            'x-sira': 4,
+          },
+        },
+      };
     case 'ozel-alan':
       return ozelAlanFormu(true);
     case 'ozel-alan-duzenle':
@@ -435,7 +496,7 @@ export function formSemasi(
     case 'firsat':
       return {
         type: 'object',
-        required: ['ad', 'kurum_kodu', 'tutar'],
+        required: ['ad', 'kurum_kodu', 'tutar', ...firsatOzel.required],
         properties: {
           ad: { type: 'string', title: 'Fırsatın adı', minLength: 1, maxLength: 120, 'x-sira': 1 },
           kurum_kodu: secim('Kurum', secenekler.kurumlar, 2),
@@ -453,16 +514,54 @@ export function formSemasi(
                 },
               }
             : {}),
+          ...firsatOzel.properties,
         },
       };
     case 'firsat-duzenle':
       return {
         type: 'object',
-        required: ['tutar'],
+        required: ['tutar', ...firsatOzel.required],
         properties: {
           tutar: { ...TUTAR, 'x-sira': 1 },
           beklenen_kapanis: { ...KAPANIS, 'x-sira': 2 },
           ihtiyac: { ...IHTIYAC, 'x-sira': 3 },
+          ...firsatOzel.properties,
+        },
+      };
+    case 'kurum-duzenle':
+      return {
+        type: 'object',
+        required: ['ad', 'sektor', 'sehir', ...kurumOzel.required],
+        properties: {
+          ad: { type: 'string', title: 'Kurumun adı', minLength: 1, maxLength: 120, 'x-sira': 1 },
+          sektor: { type: 'string', title: 'Sektör', minLength: 1, maxLength: 60, 'x-sira': 2 },
+          sehir: { type: 'string', title: 'Şehir', minLength: 1, maxLength: 60, 'x-sira': 3 },
+          ...kurumOzel.properties,
+        },
+      };
+    case 'kisi-duzenle':
+      return {
+        type: 'object',
+        required: ['ad', ...kisiOzel.required],
+        properties: {
+          ad: { type: 'string', title: 'Ad ve soyad', minLength: 1, maxLength: 100, 'x-sira': 1 },
+          unvan: { type: 'string', title: 'Kurumdaki görevi', maxLength: 100, 'x-sira': 2 },
+          telefon: {
+            type: 'string',
+            title: 'Telefon',
+            maxLength: 20,
+            pattern: '^[+0-9 ()-]{7,20}$',
+            'x-yardim': 'Örneğin +90 555 000 00 00 yazın.',
+            'x-sira': 3,
+          },
+          eposta: {
+            type: 'string',
+            format: 'email',
+            title: 'E-posta',
+            maxLength: 120,
+            'x-sira': 4,
+          },
+          ...kisiOzel.properties,
         },
       };
     case 'gorev':
@@ -569,11 +668,7 @@ export function formSemasi(
               type: 'object',
               required: ['urun_kodu', 'miktar'],
               properties: {
-                urun_kodu: secim(
-                  'Ürün',
-                  URUNLER.map((u) => ({ kod: u.kod, ad: u.ad })),
-                  1,
-                ),
+                urun_kodu: secim('Ürün', secenekler.urunler ?? [], 1),
                 miktar: { type: 'integer', title: 'Miktar', minimum: 1, default: 1, 'x-sira': 2 },
                 iskonto_yuzdesi: {
                   type: 'number',
@@ -587,6 +682,22 @@ export function formSemasi(
             },
           },
         },
+      };
+    case 'ice-aktar-kayit':
+      // Kişi ve kurum içe aktarma formu. Ortak kendi adına ekler, bu yüzden ortağın formu boştur.
+      return {
+        type: 'object',
+        required: temsilciler.length > 0 ? ['sahip_kodu'] : [],
+        properties:
+          temsilciler.length > 0
+            ? {
+                sahip_kodu: {
+                  ...secim('Satış temsilcisi', temsilciler, 1),
+                  'x-arama': true,
+                  'x-yardim': 'Bu kayıtların satış temsilcisini seçin. Kayıtları bu kişi görür.',
+                },
+              }
+            : {},
       };
     case 'ice-aktar':
       return {
@@ -835,6 +946,7 @@ export function semaylaDogrula(
       if (typeof deger !== 'number' || !Number.isFinite(deger)) return hatali;
       if (tanim.type === 'integer' && !Number.isInteger(deger)) return hatali;
       if (typeof tanim.minimum === 'number' && deger < tanim.minimum) return hatali;
+      if (typeof tanim.maximum === 'number' && deger > tanim.maximum) return hatali;
     } else if (tanim.type === 'boolean' && typeof deger !== 'boolean') {
       return hatali;
     }

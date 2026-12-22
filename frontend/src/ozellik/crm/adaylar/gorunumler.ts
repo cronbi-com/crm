@@ -1,6 +1,6 @@
 /**
  * Aday listesinin görünümleri. İlk görünüm varsayılandır.
- * Zaman çizelgesi yoktur. Sunucudaki süre kaydı yalnız fırsatları tutar.
+ * Zaman çizelgesi adaylara harcanan süreyi gösterir. Süreyi sunucu toplar.
  */
 export const ADAY_GORUNUMLERI = [
   'liste',
@@ -10,5 +10,6 @@ export const ADAY_GORUNUMLERI = [
   'huni',
   'pivot',
   'takvim',
+  'zaman',
 ] as const;
 export type AdayGorunumu = (typeof ADAY_GORUNUMLERI)[number];

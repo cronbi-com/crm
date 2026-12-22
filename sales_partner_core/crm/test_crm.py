@@ -37,6 +37,7 @@ from sales_partner_core.crm import (
     teklif,
     teklif_belgesi,
     tohum,
+    urun,
     yetki,
     yollar,
 )
@@ -62,10 +63,14 @@ class CrmTesti(FrappeTestCase):
         tohum.calistir()
         cls._onceki_bugun = frappe.conf.get("sp_bugun")
         frappe.conf.sp_bugun = BUGUN
+        # Sitenin varsayılan proje ayarı testin sonucunu değiştirmesin. Ayarı isteyen test kendisi kurar.
+        cls._onceki_proje = frappe.conf.get("sp_varsayilan_proje")
+        frappe.conf.sp_varsayilan_proje = None
 
     @classmethod
     def tearDownClass(cls):
         frappe.conf.sp_bugun = cls._onceki_bugun
+        frappe.conf.sp_varsayilan_proje = cls._onceki_proje
         frappe.set_user("Administrator")
         super().tearDownClass()
 
@@ -605,7 +610,7 @@ class TestMukerrerler(CrmTesti):
 
 class TestTeklifler(CrmTesti):
     def test_urun_katalogu_ve_teklif_formunun_semasi(self):
-        urunler = {u["kod"]: u for u in teklif.urun_listesi(self.b)["urunler"]}
+        urunler = {u["kod"]: u for u in urun.urun_listesi(self.b)["urunler"]}
         self.assertEqual(urunler["URN-0002"]["birim_fiyat"], 48000)
         self.assertEqual(urunler["URN-0002"]["kdv_orani"], 0.2)
         sema = kayitlar.sema_getir(self.b, "teklif")["sema"]
@@ -621,6 +626,7 @@ class TestTeklifler(CrmTesti):
             {
                 "urun_kodu": "URN-0002",
                 "urun_adi": "Mağaza paketi (yıllık)",
+                "ozellikler": [],
                 "miktar": 2,
                 "birim_fiyat": 48000,
                 "iskonto_orani": 0.1,
@@ -748,8 +754,11 @@ class TestRoller(CrmTesti):
 
         gercek = frappe.permissions.get_roles
 
+        # tradehub_core kuruluysa `CRM Owner` rolü de bütün kayıtları okutur. Örnek kullanıcıda bu rol de olabilir.
+        okutan_roller = ("Sales Manager", "CRM Owner", "CRM Operations", "CRM Accountant")
+
         def rolsuz(kullanici=None, with_standard=True):
-            return [rol for rol in gercek(kullanici, with_standard) if rol != "Sales Manager"]
+            return [rol for rol in gercek(kullanici, with_standard) if rol not in okutan_roller]
 
         self.ol(SAHIP)
         self.assertEqual(len(kayitlar.aday_listesi(self.b, None)["adaylar"]), 12)
@@ -866,7 +875,7 @@ class TestAktarim(CrmTesti):
         self.assertEqual(veri["satirlar"][5]["cumle"], "Bu satır dosyada iki kez var.")
         self.assertEqual([veri["yeni_sayisi"], veri["mukerrer_sayisi"], veri["hatali_sayisi"]], [2, 2, 2])
         self.assertEqual(veri["cumle"], "2 aday eklenecek. 4 satır eklenmeyecek.")
-        self.assertEqual(set(veri["satirlar"][0]), {"sira", "ad", "kurum_adi", "eposta", "telefon", "durum", "cumle"})
+        self.assertEqual(set(veri["satirlar"][0]), {"sira", "ozet", "ad", "kurum_adi", "eposta", "telefon", "durum", "cumle"})
         # Önizleme kayıt eklemez.
         self.assertEqual(len(kayitlar.aday_listesi(self.b, None)["adaylar"]), 7)
 

@@ -1,16 +1,40 @@
 import { InfoCircleFilled } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Outlet } from '@tanstack/react-router';
-import { useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { OTURUM_SORGU_ANAHTARI, useOturum } from '@/baglanti/oturum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { adresBul } from '@/uygulama/adresler';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { KapsamSaglayici } from '@/uygulama/hooks/useKapsam';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { useModulBaglami } from './baglam';
 import stiller from './ModulKoku.module.css';
+
+/*
+ * Uygulamanın iki genel şeridi. İkisi de yalnız yönetim ekibine görünür ve veriyi sunucudan okur.
+ * İstekler modülün getiricisinden, bağlantılar modülün yönlendiricisinden geçer.
+ * Şeritler ayrı parçadır (chunk). Satış takibi ekranlarında indirilmez.
+ */
+const KararKuyrugu = lazy(() =>
+  import('@/ozellik/yonetim-kararlar/parcalar/KararKuyrugu').then((m) => ({
+    default: m.KararKuyrugu,
+  })),
+);
+const SurenIsler = lazy(() =>
+  import('@/ozellik/asistan/CalismaSeridiYuvasi').then((m) => ({
+    default: m.CalismaSeridiYuvasi,
+  })),
+);
+
+/** Açık ekran satış ortaklığı (hakediş) yarısında mı? Satış takibi ekranı bu yarıda değildir. */
+function ortaklikEkraniMi(kimlik: string | null): boolean {
+  const ozellik = kimlik ? adresBul(kimlik)?.ozellik : undefined;
+  return ozellik !== undefined && ozellik !== 'crm';
+}
 
 /** Örnek veri şeridi. Örnek veri açıkken her ekranın üstünde görünür. Bu bir bilgidir. */
 function OrnekVeriSeridi() {
@@ -61,14 +85,19 @@ function OturumKapisi({ children }: { children: ReactNode }) {
 }
 
 /**
- * Modülün kök düzeni. Uygulamanın kabuğu ve menüsü burada yoktur. Kabuğu ev sahibi verir.
+ * Modülün kök düzeni. Uygulamanın kabuğu burada yoktur: yan menü, telefonun alt sekmeleri,
+ * üst çubuk, asistan çubuğu ve çıkış düğmesi çizilmez. Kabuğu ev sahibi verir.
  * Düzen örnek veri şeridini, oturum kapısını ve açık sayfayı çizer.
+ * Satış ortaklığı ekranlarında iki genel şerit de çizilir: karar kuyruğu ve süren işler.
+ * Karar kuyruğu uygulamadaki gibi yalnız masaüstü yerleşiminde görünür.
  * Açık ekranın adını ev sahibine bildirir. Ev sahibi sekme başlığını yazar.
  */
 export function ModulKoku() {
   const { kimlik } = useAktifAdres();
   const { baslik } = useAdresBasligi(kimlik);
   const { ornekVeri, baslikDegisince } = useModulBaglami();
+  const masaustu = useYerlesim() === 'masaustu';
+  const seritler = ortaklikEkraniMi(kimlik);
 
   useEffect(() => {
     if (kimlik) baslikDegisince?.(baslik);
@@ -79,7 +108,22 @@ export function ModulKoku() {
       {ornekVeri ? <OrnekVeriSeridi /> : null}
       <div className={stiller.icerik}>
         <OturumKapisi>
+          {seritler && masaustu ? (
+            <Suspense fallback={null}>
+              <div data-yuva="karar-kuyrugu">
+                <KararKuyrugu />
+              </div>
+            </Suspense>
+          ) : null}
           <Outlet />
+          {seritler ? (
+            <Suspense fallback={null}>
+              {/* Şerit boş dönerse kutu `temel.css` kuralıyla gizlenir. */}
+              <div data-yuva="calisma-seridi" className={stiller.surenIsler}>
+                <SurenIsler />
+              </div>
+            </Suspense>
+          ) : null}
         </OturumKapisi>
       </div>
     </KapsamSaglayici>

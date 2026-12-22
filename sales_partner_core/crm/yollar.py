@@ -15,16 +15,20 @@ from sales_partner_core.crm import (
     abonelik,
     aktarim,
     arama,
+    baglanti,
     bildirim,
     denetim,
     destek,
     ekler,
     eposta,
     gorunum,
+    is_cizelgesi,
     kayitlar,
     mukerrer,
     ozel_alan,
     teklif,
+    teklif_baglantisi,
+    urun,
     yonetim,
 )
 from sales_partner_core.crm.yetki import IZIN_YOK, crm_baglami, izinler
@@ -196,6 +200,38 @@ def ek_sil(kod: str) -> Response:
     return yanit
 
 
+def teklif_baglantisi_iptal(kod: str) -> Response:
+    """Teklifin web bağlantısını iptal eder. Yanıtın gövdesi yoktur."""
+    b = crm_baglami()
+    _calistir(lambda: teklif_baglantisi.baglanti_iptal(b, kod))
+    yanit = Response(status=204)
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
+def acik_teklif(belirtec: str) -> Response:
+    """Web bağlantısıyla teklif belgesini döner. Bu uç oturum istemez. Başka hiçbir uç oturumsuz çalışmaz.
+
+    Yanıt önbelleğe alınmaz, arama motoruna girmez ve adresi başka siteye sızdırmaz.
+    """
+    try:
+        yanit = _json(teklif_baglantisi.acik_teklif(belirtec))
+    except ApiHatasi as hata:
+        # Hata yanıtı da aynı başlıkları taşır. Yönlendiricinin genel hata yanıtı bu başlıkları yazmaz.
+        frappe.db.rollback()
+        yanit = _json({"kod": hata.kod, "mesaj": hata.mesaj}, hata.durum)
+    acik_basliklari_ekle(yanit)
+    return yanit
+
+
+def acik_basliklari_ekle(yanit: Response) -> None:
+    yanit.headers["Cache-Control"] = "no-store"
+    yanit.headers["Referrer-Policy"] = "no-referrer"
+    yanit.headers["X-Robots-Tag"] = "noindex"
+    if ornek_veri_mi():
+        yanit.headers["X-Ornek-Veri"] = "1"
+
+
 def hazir_yanit_sil(kod: str) -> Response:
     """Hazır yanıtı siler. Yanıtın gövdesi yoktur."""
     b = crm_baglami()
@@ -219,6 +255,7 @@ YOLLAR = [
     ("PATCH", rf"crm/firsatlar/{KOD}", uc(kayitlar.firsat_guncelle, govdeli=True)),
     ("GET", r"crm/kisiler", uc(kayitlar.kisi_listesi)),
     ("GET", rf"crm/kisiler/{KOD}", uc(kayitlar.kisi_getir)),
+    ("PATCH", rf"crm/kisiler/{KOD}", uc(kayitlar.kisi_guncelle, govdeli=True)),
     ("GET", r"crm/kurumlar", uc(kayitlar.kurum_listesi)),
     ("GET", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_getir)),
     ("PATCH", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_guncelle, govdeli=True)),
@@ -229,22 +266,30 @@ YOLLAR = [
     ("POST", r"crm/notlar", uc(kayitlar.not_ekle, 201, govdeli=True)),
     ("GET", r"crm/huni", uc(gorunum.huni)),
     ("GET", r"crm/pivot", uc(gorunum.pivot, sorgu=("satir",))),
-    ("GET", r"crm/takvim", uc(gorunum.takvim, sorgu=("ay", "kayit_turu"))),
+    ("GET", r"crm/takvim", uc(gorunum.takvim, sorgu=("ay", "kayit_turu", "kapsam", "olay"))),
     ("GET", r"crm/gruplar", uc(gorunum.gruplar, sorgu=("liste",))),
     ("GET", r"crm/aday-hunisi", uc(gorunum.aday_hunisi)),
     ("GET", r"crm/sayim", uc(gorunum.sayim, sorgu=("liste",))),
     ("GET", r"crm/rapor", uc(gorunum.rapor)),
-    ("GET", r"crm/zaman-cizelgesi", uc(gorunum.zaman_cizelgesi, sorgu=("hafta",))),
+    ("GET", r"crm/zaman-cizelgesi", uc(gorunum.zaman_cizelgesi, sorgu=("hafta", "kayit_turu"))),
+    ("GET", r"crm/is-cizelgesi", uc(is_cizelgesi.is_cizelgesi, sorgu=("liste", "hafta"))),
     ("POST", r"crm/mukerrer-denetimi", uc(mukerrer.mukerrer_denetimi, govdeli=True)),
     ("GET", r"crm/mukerrerler", uc(mukerrer.mukerrer_listesi)),
     ("POST", r"crm/birlestir", uc(mukerrer.birlestir, govdeli=True)),
-    ("GET", r"crm/urunler", uc(teklif.urun_listesi)),
+    # Ürün kataloğu. Herkes okur. Yalnız işletme sahibi ve operasyon değiştirir.
+    ("GET", r"crm/urunler", uc(urun.urun_listesi)),
+    ("POST", r"crm/urunler", uc(urun.urun_ekle, 201, govdeli=True)),
+    ("PATCH", rf"crm/urunler/{KOD}", uc(urun.urun_guncelle, govdeli=True)),
     ("GET", r"crm/teklifler", uc(teklif.teklif_listesi, sorgu=("firsat",))),
     ("POST", r"crm/teklifler/onizle", uc(teklif.teklif_onizle, govdeli=True)),
     ("POST", r"crm/teklifler", uc(teklif.teklif_ekle, 201, govdeli=True)),
     ("GET", rf"crm/teklifler/{KOD}", uc(teklif.teklif_getir)),
     ("PATCH", rf"crm/teklifler/{KOD}", uc(teklif.teklif_guncelle, govdeli=True)),
     ("GET", rf"crm/teklifler/{KOD}/pdf", teklif_pdf),
+    # Teklifin web bağlantısı. Açık uç oturum istemez. Müşteri bağlantıyı tarayıcısında açar.
+    ("POST", rf"crm/teklifler/{KOD}/baglanti", uc(teklif_baglantisi.baglanti_olustur)),
+    ("DELETE", rf"crm/teklifler/{KOD}/baglanti", teklif_baglantisi_iptal),
+    ("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", acik_teklif),
     ("GET", r"crm/ara", uc(arama.ara, sorgu=("q",))),
     ("GET", r"crm/disa-aktar", disa_aktar),
     ("POST", r"crm/ice-aktar/onizle", uc(aktarim.ice_aktarma_onizle, govdeli=True)),
@@ -270,11 +315,17 @@ YOLLAR = [
     ("DELETE", rf"crm/destek/hazir-yanitlar/{KOD}", hazir_yanit_sil),
     ("GET", rf"crm/destek/hazir-yanitlar/{KOD}/doldur", uc(destek.hazir_yanit_doldur, sorgu=("talep",))),
     ("GET", r"crm/destek/rapor", uc(destek.rapor)),
+    ("GET", r"crm/destek/huni", uc(destek.huni)),
     # Bildirimler. Kullanıcı yalnız kendi bildirimini görür.
     ("GET", r"crm/bildirimler/sayi", uc(bildirim.bildirim_sayisi)),
     ("GET", r"crm/bildirimler", uc(bildirim.bildirim_listesi)),
     ("POST", r"crm/bildirimler/okundu", uc(bildirim.hepsini_okundu_yap)),
     ("PATCH", rf"crm/bildirimler/{KOD}", uc(bildirim.bildirim_guncelle, govdeli=True)),
+    # Hesap bağlantıları: Gmail, Outlook, Google Takvim ve Microsoft Takvim. Kullanıcı yalnız kendi bağlantısını görür.
+    ("GET", r"crm/baglantilar", uc(baglanti.durumlar)),
+    ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/baslat", uc(baglanti.baslat, govdeli=True)),
+    ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/esitle", uc(baglanti.esitle, 202)),
+    ("DELETE", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}", uc(baglanti.kaldir)),
     # Dosya ekleri. Dosya çok parçalı gövdeyle yüklenir ve ikili gövdeyle indirilir.
     ("GET", r"crm/ekler", uc(ekler.ek_listesi, sorgu=("kayit_turu", "kayit_kodu"))),
     ("POST", r"crm/ekler", ek_ekle),

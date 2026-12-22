@@ -1,0 +1,874 @@
+"""Posta kutusu ve takvim bağlantıları: Gmail, Outlook, Google Takvim ve Microsoft Takvim.
+
+Her bağlantı kullanıcıya özeldir. Kullanıcı kendi hesabını bağlar ve kendi bağlantısını kaldırır.
+Bu modül bağlantıyı Frappe'nin hazır özellikleriyle kurar. Kendi OAuth akışını yazmaz.
+
+Hazır özellikler:
+- OAuth: `Connected App` ve `Token Cache`. OAuth, parolayı vermeden hesaba izin verme yoludur.
+  Yönetici her bağlantı için bir `Connected App` kaydı açar. İstemci gizli anahtarı o kaydın `Password` alanındadır.
+  Yetki adresini Frappe kurar: `initiate_web_application_flow`. Dönüşü Frappe karşılar: `connected_app.callback`.
+- Posta kutusu: `Email Account`. Hesap `OAuth` yöntemiyle ve `connected_user` alanıyla kullanıcıya bağlanır.
+  Gelen e-postayı Frappe okur ve `Communication` kaydı açar. Kaydı ilgili adaya `gelen_eposta.py` bağlar.
+- Google Takvim: `Google Calendar` ve `Event`. Her CRM görevi için bir `Event` kaydı tutulur.
+  Frappe `Event` kaydını Google'a kendisi yazar. Google'daki değişikliği de Frappe'nin kendi eşitlemesi getirir.
+- Microsoft Takvim: Frappe 15'te hazır bağ yoktur. Bu modül Microsoft Graph adresini çağırır.
+  Erişim belirteci yine `Connected App` kaydından gelir. Bu yol gerçek bir Microsoft hesabıyla hiç denenmedi.
+
+Hangi `Connected App` kaydının hangi bağlantıya ait olduğu `SP Eposta Ayarlari` kaydında yazar.
+Yönetici kaydı seçmediyse bağlantı "kurulmadı" sayılır. Kullanıcı bağlantıyı başlatamaz.
+
+Zamanlanmış iş yoktur. Bu uygulama zamanlanmış iş eklemez.
+Gelen e-postayı ve Google'daki takvim değişikliğini Frappe'nin kendi zamanlayıcısı çeker.
+Zamanlayıcı çalışmıyorsa veri `esitle` işlevi çağrılınca gelir.
+
+Dış istek hiçbir zaman kayıt işleminin içinde yapılmaz. Görev kaydı kesinleşince arka plan işi çalışır.
+İş `frappe.enqueue` ile bir kez sıraya girer. Bu zamanlanmış iş değildir.
+"""
+
+import datetime
+import json
+import re
+
+import frappe
+from frappe.utils.password import remove_encrypted_password
+import requests
+
+from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.bicim import gun_metni
+from sales_partner_core.crm.bildirim import SAHIP_ALANLARI
+from sales_partner_core.crm.depo import gun, simdi
+from sales_partner_core.crm.sabitler import OKUMA_SINIRI
+from sales_partner_core.crm.yetki import izinler
+
+AYAR_TABLOSU = "SP Eposta Ayarlari"
+GOREV = "CRM Task"
+GRAPH = "https://graph.microsoft.com/v1.0"
+DIS_ISTEK_SURESI = 20
+KURULUM_NOKTASI = "sp_baglanti_kurulum"
+ESITLEME_NOKTASI = "sp_baglanti_esitleme"
+# Bu modülün kendi yazdığı kayıt yeniden bu modüle dönmesin diye kullanılan bayrak.
+BAYRAK = "sp_takvim_esitleniyor"
+# Bağlantı türleri. `alan`, `SP Eposta Ayarlari` kaydında `Connected App` kaydını gösteren alandır.
+TURLER = {
+    "gmail": {"ad": "Gmail", "is": "posta", "alan": "gmail_uygulamasi", "servis": "GMail", "sunucu": "imap.gmail.com"},
+    "outlook": {
+        "ad": "Outlook",
+        "is": "posta",
+        "alan": "outlook_uygulamasi",
+        "servis": "Outlook.com",
+        "sunucu": "outlook.office365.com",
+    },
+    "google-takvim": {"ad": "Google Takvim", "is": "takvim", "alan": "google_takvim_uygulamasi"},
+    "microsoft-takvim": {"ad": "Microsoft Takvim", "is": "takvim", "alan": "microsoft_takvim_uygulamasi"},
+}
+KURULMADI = "Yöneticiniz bu bağlantıyı henüz kurmadı."
+# Sağlayıcıdan dönüşte kullanıcının gönderileceği yol. Tek eğik çizgiyle başlar ve ters eğik çizgi taşımaz.
+DONUS_DESENI = re.compile(r"^/(?![/\\])[^\\]*$")
+DONUS_EN_UZUN = 200
+# Kullanıcının bağlantı durumu Frappe'nin `Token Cache` kaydındaki üç ek alanda durur.
+# Kayıt bağlantı kaldırılınca silinir. Böylece durum için ayrı tablo gerekmez.
+ADRES_ALANI = "sp_adres"
+ESITLEME_ALANI = "sp_son_esitleme"
+HATA_ALANI = "sp_hata"
+# Sözleşmedeki zaman İstanbul saatiyle yazılır. Örnek: 2026-11-18T09:30:00+03:00.
+SAAT_FARKI = "+03:00"
+# İlk eşitlemede takvime yazılacak açık görevlerin üst sınırı.
+ILK_GOREV_SINIRI = 500
+# Sağlayıcının belirteci geri çevirdiğini gösteren hata sınıfları.
+YETKI_HATALARI = ("RefreshError", "AuthenticationError", "InvalidGrantError", "TokenExpiredError")
+
+
+def tur_gecersiz() -> ApiHatasi:
+    return ApiHatasi(404, "kayit-yok", "Aradığınız kayıt bulunamadı.")
+
+
+def kurulmadi() -> ApiHatasi:
+    return ApiHatasi(409, "baglanti-kurulmadi", KURULMADI)
+
+
+def _tanim(tur) -> dict:
+    if not isinstance(tur, str) or tur not in TURLER:
+        raise tur_gecersiz()
+    return TURLER[tur]
+
+
+# --- Yöneticinin kurduğu OAuth istemcisi -------------------------------------------------
+
+
+def uygulama(tur: str):
+    """Bağlantının `Connected App` kaydı. Yönetici kaydı kurmadıysa `None` döner.
+
+    Kayıt eksikse de `None` döner: istemci kimliği, gizli anahtar, yetki adresi ya da belirteç adresi yoksa.
+    Google Takvim için Frappe'nin `Google Settings` kaydı da açık olmalıdır. Hazır eşitleme o kaydı kullanır.
+    """
+    tanim = _tanim(tur)
+    # Sistem işi: ayar kaydını her kullanıcı dolaylı okur. Yanıta yalnız bağlantının durumu çıkar.
+    ad = frappe.db.get_single_value(AYAR_TABLOSU, tanim["alan"])
+    if not ad or not frappe.db.exists("Connected App", ad):
+        return None
+    kayit = frappe.get_doc("Connected App", ad)
+    tam = kayit.client_id and kayit.authorization_uri and kayit.token_uri and kayit.get_password("client_secret", False)
+    if not tam:
+        return None
+    if tur == "google-takvim" and not _google_ayari_tam(kayit):
+        return None
+    return kayit
+
+
+def _google_ayari_tam(kayit) -> bool:
+    """Hazır Google eşitlemesi belirteci `Google Settings` kaydındaki istemciyle yeniler. İki kayıt aynı istemciyi taşımalı."""
+    ayar = frappe.get_single("Google Settings")
+    return bool(ayar.enable and ayar.client_id and ayar.client_id == kayit.client_id)
+
+
+def belirtec(tur: str, kullanici: str):
+    """Kullanıcının geçerli erişim belirteci (`Token Cache`). Bağlantı yoksa `None` döner.
+
+    Süresi dolan belirteci Frappe yeniler: `get_active_token`.
+    """
+    kayit = uygulama(tur)
+    if not kayit:
+        return None
+    onbellek = kayit.get_token_cache(kullanici)
+    if not onbellek or not onbellek.get_password("access_token", False):
+        return None
+    etkin = kayit.get_active_token(kullanici)
+    if not etkin:
+        # Frappe belirteci yenileyemedi. Sağlayıcı izni geri çevirmiştir. Kullanıcı hesabını yeniden bağlamalıdır.
+        hatali_yap(tur, kullanici)
+    return etkin
+
+
+def hatali_yap(tur: str, kullanici: str) -> None:
+    """Bağlantıyı `hata` durumuna alır. Kullanıcı hesabını yeniden bağlayınca durum düzelir."""
+    _durumu_yaz(tur, kullanici, {HATA_ALANI: 1})
+
+
+def _onbellek_adi(tur: str, kullanici: str) -> str | None:
+    """Kullanıcının `Token Cache` kaydının adı. Frappe adı uygulamadan ve kullanıcıdan kurar."""
+    ad = frappe.db.get_single_value(AYAR_TABLOSU, TURLER[tur]["alan"])
+    return f"{ad}-{kullanici}" if ad else None
+
+
+def kayit_durumu(tur: str, kullanici: str) -> dict:
+    """Kullanıcının bağlantı kaydı: durum, adres ve son eşitleme zamanı.
+
+    Durum sırası örnek API'dekiyle aynıdır. Yönetici bağlantıyı kurmadıysa durum `kurulmadi` olur, kullanıcının
+    kaydına bakılmaz. Belirteç yoksa `bagli-degil`, sağlayıcı belirteci geri çevirdiyse `hata`, yoksa `bagli` olur.
+    """
+    bos = {"durum": "bagli-degil", "adres": None, "son_esitleme": None}
+    kayit = uygulama(tur)
+    if not kayit:
+        return {**bos, "durum": "kurulmadi"}
+    onbellek = kayit.get_token_cache(kullanici)
+    if not onbellek or not onbellek.get_password("access_token", False):
+        return bos
+    return {
+        "durum": "hata" if onbellek.get(HATA_ALANI) else "bagli",
+        "adres": onbellek.get(ADRES_ALANI) or None,
+        "son_esitleme": onbellek.get(ESITLEME_ALANI) or None,
+    }
+
+
+def bagli_mi(tur: str, kullanici: str) -> bool:
+    """Bağlantı çalışıyor mu? Hata durumundaki bağlantı bağlı sayılmaz."""
+    return kayit_durumu(tur, kullanici)["durum"] == "bagli"
+
+
+def bagli_takvimler(kullanici: str | None) -> list[str]:
+    """Kullanıcının bağlı takvimlerinin adları. Örnek: `["Google Takvim"]`."""
+    if not kullanici:
+        return []
+    return [t["ad"] for tur, t in TURLER.items() if t["is"] == "takvim" and bagli_mi(tur, kullanici)]
+
+
+def takvim_baglilari() -> dict[str, list[str]]:
+    """Kullanıcı -> bağlı takvimlerinin adları. Liste yanıtı bütün sorumlular için bunu bir kez okur.
+
+    Bağlı takvim, belirteci olan ve `hata` durumunda olmayan bağlantıdır. Kural `kayit_durumu` ile aynıdır.
+    """
+    sonuc: dict[str, list[str]] = {}
+    for tur, tanim in TURLER.items():
+        if tanim["is"] != "takvim":
+            continue
+        kayit = uygulama(tur)
+        if not kayit:
+            continue
+        # Sistem işi: belirteç tablosu iç tablodur. Yanıta yalnız görevin takvimde olup olmadığı çıkar.
+        satirlar = frappe.get_all(
+            "Token Cache", filters={"connected_app": kayit.name, HATA_ALANI: 0}, fields=["name", "user"], limit=5000
+        )
+        if not satirlar:
+            continue
+        gizli = frappe.qb.Table("__Auth")
+        belirtecli = set(
+            frappe.qb.from_(gizli)
+            .select(gizli.name)
+            .where(gizli.doctype == "Token Cache")
+            .where(gizli.fieldname == "access_token")
+            .where(gizli.name.isin([s.name for s in satirlar]))
+            .run(pluck=True)
+        )
+        for s in satirlar:
+            if s.name in belirtecli and s.user:
+                sonuc.setdefault(s.user, []).append(tanim["ad"])
+    return sonuc
+
+
+def _durumu_yaz(tur: str, kullanici: str, alanlar: dict) -> None:
+    """Bağlantının durum alanlarını yazar. Yalnız ek alanlar yazılır, Frappe'nin kancaları çalışmaz."""
+    ad = _onbellek_adi(tur, kullanici)
+    if ad and frappe.db.exists("Token Cache", ad):
+        frappe.db.set_value("Token Cache", ad, alanlar, update_modified=False)
+
+
+# --- Durum, başlatma ve kaldırma ------------------------------------------------------
+
+
+def zaman_metni(zaman) -> str | None:
+    """Zamanı saat dilimiyle yazar: 2026-11-18T09:30:00+03:00."""
+    return frappe.utils.get_datetime(zaman).strftime("%Y-%m-%dT%H:%M:%S") + SAAT_FARKI if zaman else None
+
+
+def esitleme_cumlesi(zaman) -> str | None:
+    if not zaman:
+        return None
+    an = frappe.utils.get_datetime(zaman)
+    return f"Son eşitleme {gun_metni(an.date().isoformat())} günü saat {an:%H.%M} idi."
+
+
+def calismiyor(ad: str) -> str:
+    return f"{ad} bağlantısı çalışmıyor. Hesabınızı yeniden bağlayın."
+
+
+def bagli_degil(ad: str) -> str:
+    return f"{ad} hesabınız bağlı değil."
+
+
+def durum_satiri(tur: str, kullanici: str) -> dict:
+    """Sözleşmedeki `CrmBaglanti` satırı. Yanıt parola, istemci anahtarı ya da belirteç taşımaz."""
+    tanim = TURLER[tur]
+    kayit = kayit_durumu(tur, kullanici)
+    cumleler = {
+        "kurulmadi": KURULMADI,
+        "bagli-degil": bagli_degil(tanim["ad"]),
+        "bagli": f"{tanim['ad']} hesabınız bağlı.",
+        "hata": calismiyor(tanim["ad"]),
+    }
+    return {
+        "tur": tur,
+        "ad": tanim["ad"],
+        "is": tanim["is"],
+        "durum": kayit["durum"],
+        "cumle": cumleler[kayit["durum"]],
+        "adres": kayit["adres"],
+        "son_esitleme": zaman_metni(kayit["son_esitleme"]),
+        "esitleme_cumlesi": esitleme_cumlesi(kayit["son_esitleme"]),
+    }
+
+
+def durumlar(b: Baglam) -> dict:
+    """Oturumdaki kullanıcının dört bağlantısı. Başka kullanıcının bağlantısı görünmez.
+
+    Kurulum durumunu yalnız ayarları yönetebilen kullanıcı görür. Öteki kullanıcıda liste boştur.
+    """
+    baglantilar = [durum_satiri(tur, b.kullanici) for tur in TURLER]
+    bagli = len([s for s in baglantilar if s["durum"] == "bagli"])
+    kurulum = []
+    if izinler(b)["ayar_yonetebilir"]:
+        for tur, tanim in TURLER.items():
+            kuruldu = bool(uygulama(tur))
+            cumle = (
+                f"{tanim['ad']} bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir."
+                if kuruldu
+                else f"{tanim['ad']} bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın."
+            )
+            kurulum.append({"tur": tur, "ad": tanim["ad"], "kuruldu": kuruldu, "cumle": cumle})
+    return {
+        "baglantilar": baglantilar,
+        "cumle": "Henüz bağlı hesabınız yok." if bagli == 0 else f"{bagli} hesabınız bağlı.",
+        "kurulum": kurulum,
+    }
+
+
+def donus_yolunu_denetle(donus_yolu) -> str | None:
+    """Dönüş yolu bu sitenin içinde olmalıdır. Tam adres ve `//` ile başlayan adres reddedilir.
+
+    Sağlayıcıdan dönüşte Frappe kullanıcıyı bu yola gönderir. Denetim olmasa uç başka siteye yönlendirirdi.
+    """
+    if donus_yolu is None:
+        return None
+    gecerli = isinstance(donus_yolu, str) and len(donus_yolu) <= DONUS_EN_UZUN and DONUS_DESENI.match(donus_yolu)
+    # Satır sonu ve denetim karakteri taşıyan yol da reddedilir. Böyle bir değer başlığa satır ekleyebilir.
+    if not gecerli or any(ord(harf) < 32 for harf in donus_yolu):
+        raise ApiHatasi(400, "donus-gecersiz", "Dönüş yolu bu sitenin içinde olmalı.")
+    return donus_yolu
+
+
+def baslat(b: Baglam, tur: str, govde=None) -> dict:
+    """Bağlantıyı başlatır. Sağlayıcının yetki adresini döner. Adresi Frappe kurar.
+
+    Kullanıcı bu adreste izin verir. Sağlayıcı kullanıcıyı Frappe'nin dönüş adresine yollar.
+    Frappe belirteci `Token Cache` kaydına yazar ve kullanıcıyı gövdedeki `donus_yolu` adresine gönderir.
+    Hesap zaten bağlıysa uç yine adres döner. Kullanıcı hesabını yeniden bağlayabilir.
+    """
+    _tanim(tur)
+    kayit = uygulama(tur)
+    if not kayit:
+        raise kurulmadi()
+    donus_yolu = donus_yolunu_denetle(govde.get("donus_yolu") if isinstance(govde, dict) else None)
+    # Hedef kullanıcı oturumdaki kullanıcıdır. Frappe durum değerini `Token Cache` kaydına yazar.
+    adres = kayit.initiate_web_application_flow(user=b.kullanici, success_uri=donus_yolu)
+    # Frappe dönüş yolunu yalnız web isteğinde kaydeder ve kendi denetiminden geçirir. Yol burada yukarıdaki
+    # denetimden geçti. Aynı değer kayda yazılır. Yol yoksa eski dönüş yolu da silinir.
+    frappe.db.set_value("Token Cache", f"{kayit.name}-{b.kullanici}", "success_uri", donus_yolu, update_modified=False)
+    return {"tur": tur, "adres": adres}
+
+
+def kaldir(b: Baglam, tur: str) -> dict:
+    """Kullanıcının bağlantısını kaldırır ve bağlantının yeni durumunu döner.
+
+    Belirteç silinir. Posta kutusu ve takvim eşitlemesi durur. Bağlantı yoksa uç yine başarılı döner.
+    Eski e-postalar kayıtların geçmişinde kalır.
+    """
+    tanim = _tanim(tur)
+    ad = frappe.db.get_single_value(AYAR_TABLOSU, tanim["alan"])
+    onbellek = f"{ad}-{b.kullanici}" if ad else None
+    if onbellek and frappe.db.exists("Token Cache", onbellek):
+        # Hedef, oturumdaki kullanıcının kendi belirtecidir. Kayıt adı uygulamadan ve kullanıcıdan kurulur.
+        frappe.delete_doc("Token Cache", onbellek, ignore_permissions=True, force=True)
+    if tanim["is"] == "posta" and ad:
+        suzgec = {"connected_app": ad, "connected_user": b.kullanici}
+        for hesap in frappe.get_all("Email Account", filters=suzgec, pluck="name"):
+            # Hesap silinmez. Eski e-postalar hesabın adını taşır. Yalnız okuma kapanır.
+            frappe.db.set_value("Email Account", hesap, {"enable_incoming": 0, "default_incoming": 0})
+    elif tur == "google-takvim":
+        for takvim in frappe.get_all("Google Calendar", filters={"user": b.kullanici}, pluck="name"):
+            # Takvim kaydı yenileme belirtecinin kopyasını taşır. Bağlantı kalkınca kopya da silinir.
+            remove_encrypted_password("Google Calendar", takvim, "refresh_token")
+            frappe.db.set_value("Google Calendar", takvim, {"enable": 0, "refresh_token": None})
+    return durum_satiri(tur, b.kullanici)
+
+
+# --- Bağlantı tamamlanınca: `Token Cache` kancası ---------------------------------------
+
+
+def belirtec_degisti(doc, method=None) -> None:
+    """`Token Cache` kancası (`on_update`). Belirteç gelince posta kutusunu ya da takvimi kurar.
+
+    Frappe belirteci sağlayıcıdan dönüşte yazar. Kanca Frappe'nin dönüş ucunu hiçbir zaman durdurmaz.
+    """
+    tur = _uygulamanin_turu(doc.get("connected_app"))
+    if not tur or not doc.get("user") or not doc.get_password("access_token", False):
+        return
+    if doc.get(HATA_ALANI):
+        # Yeni belirteç geldi. Bağlantı yeniden çalışıyor sayılır.
+        frappe.db.set_value("Token Cache", doc.name, HATA_ALANI, 0, update_modified=False)
+        doc.set(HATA_ALANI, 0)
+    if _kurulu(tur, doc) and doc.get(ADRES_ALANI):
+        # Frappe belirteci her yenilediğinde bu kanca yeniden çalışır. Kurulum bir kez yapılır.
+        return
+    # Kurulum dış servise gider: adres sağlayıcıdan okunur, Frappe posta kutusuna bağlanmayı dener.
+    # Bu yüzden kurulum belirteç kaydı kesinleşince arka plan işinde yapılır. Kanca dönüş ucunu bekletmez.
+    frappe.enqueue(
+        "sales_partner_core.crm.baglanti.baglantiyi_kur",
+        queue="short",
+        timeout=300,
+        enqueue_after_commit=True,
+        tur=tur,
+        kullanici=doc.user,
+    )
+
+
+def baglantiyi_kur(tur: str, kullanici: str) -> None:
+    """Arka plan işi: bağlanan hesabın adresini okur, posta kutusunu ya da takvimi kurar, ilk eşitlemeyi başlatır.
+
+    İş bir kez çalışır, zamanlanmış iş değildir. Kurulum yarıda kalırsa yazılanlar geri alınır ve hata kaydı açılır.
+    Sağlayıcı izni geri çevirirse bağlantı `hata` durumuna alınır.
+    """
+    kayit = uygulama(tur)
+    onbellek = kayit.get_token_cache(kullanici) if kayit else None
+    if not onbellek or not onbellek.get_password("access_token", False):
+        return
+    frappe.db.savepoint(KURULUM_NOKTASI)
+    try:
+        adres = hesap_adresi(kayit, onbellek)
+        _durumu_yaz(tur, kullanici, {ADRES_ALANI: adres})
+        if TURLER[tur]["is"] == "posta":
+            posta_hesabini_kur(tur, onbellek, adres)
+        elif tur == "google-takvim":
+            google_takvimini_kur(onbellek)
+    except Exception as hata:
+        # Bilerek geniş yakalama: iş arka planda çalışır. Yarım yazı geri alınır, ayrıntı hata kaydına yazılır.
+        yetki = yetki_hatasi_mi(hata)
+        hatayi_kaydet(KURULUM_NOKTASI, "Bağlantı kurulamadı", f"Tür: {tur}")
+        if yetki:
+            hatali_yap(tur, kullanici)
+        return
+    # İlk eşitleme: posta kutusu okunur, açık görevler takvime yazılır.
+    frappe.enqueue(
+        "sales_partner_core.crm.baglanti.baglantiyi_esitle",
+        queue="short",
+        timeout=300,
+        enqueue_after_commit=True,
+        tur=tur,
+        kullanici=kullanici,
+    )
+
+
+def _kurulu(tur: str, onbellek) -> bool:
+    """Kullanıcının posta kutusu ya da takvim kaydı kurulu ve açık mı?"""
+    if TURLER[tur]["is"] == "posta":
+        suzgec = {"connected_app": onbellek.connected_app, "connected_user": onbellek.user, "enable_incoming": 1}
+        return bool(frappe.db.exists("Email Account", suzgec))
+    if tur == "google-takvim":
+        return bool(frappe.db.exists("Google Calendar", {"user": onbellek.user, "enable": 1}))
+    return True
+
+
+def hatayi_kaydet(nokta: str, baslik: str, ayrinti: str) -> None:
+    """Yarım yazıyı geri alır ve hata kaydı açar. Bu işlev hata vermez.
+
+    Geri alma noktası araya giren bir kesinleştirmeyle silinmiş olabilir. O durumda işlemin tamamı geri alınır.
+    Hata kaydı da yazılamazsa ayrıntı sunucunun günlük dosyasına yazılır.
+    """
+    iz = frappe.get_traceback()
+    try:
+        try:
+            frappe.db.rollback(save_point=nokta)
+        except Exception:
+            frappe.db.rollback()
+        frappe.clear_messages()
+        frappe.log_error(title=baslik, message=f"{ayrinti}\n\n{iz}")
+    except Exception:
+        frappe.logger("sales_partner_core").exception("%s. %s", baslik, ayrinti)
+
+
+def _uygulamanin_turu(uygulama_adi) -> str | None:
+    if not uygulama_adi:
+        return None
+    ayar = frappe.get_single(AYAR_TABLOSU)
+    return next((tur for tur, tanim in TURLER.items() if ayar.get(tanim["alan"]) == uygulama_adi), None)
+
+
+def hesap_adresi(kayit, onbellek) -> str:
+    """Bağlanan hesabın e-posta adresi. `Connected App` kaydında kullanıcı bilgisi adresi varsa oradan okunur.
+
+    Adres okunamazsa kullanıcının Frappe'deki e-posta adresi kullanılır.
+    """
+    kullanici_adresi = frappe.db.get_value("User", onbellek.user, "email") or onbellek.user
+    if not kayit.userinfo_uri:
+        return kullanici_adresi
+    try:
+        # Adres yöneticinin `Connected App` kaydına yazdığı sağlayıcı adresidir. İstek süre sınırı taşır.
+        yanit = requests.get(kayit.userinfo_uri, headers=onbellek.get_auth_header(), timeout=DIS_ISTEK_SURESI)
+        veri = yanit.json() if yanit.ok else {}
+    except (requests.RequestException, ValueError):
+        return kullanici_adresi
+    return veri.get("email") or veri.get("mail") or veri.get("userPrincipalName") or kullanici_adresi
+
+
+def posta_hesabini_kur(tur: str, onbellek, adres: str | None = None) -> str:
+    """Kullanıcının posta kutusunu Frappe'nin `Email Account` kaydı olarak kurar. Kaydın adını döner.
+
+    Hesap yalnız e-posta okur. Gönderim `SP Eposta Ayarlari` kaydındaki yoldan yapılır.
+    """
+    tanim = TURLER[tur]
+    kayit = frappe.get_doc("Connected App", onbellek.connected_app)
+    adres = adres or hesap_adresi(kayit, onbellek)
+    mevcut = frappe.db.get_value("Email Account", {"connected_app": kayit.name, "connected_user": onbellek.user}, "name")
+    if not mevcut and frappe.db.exists("Email Account", {"email_id": adres}):
+        # Bu adres başka bir hesapta kayıtlıdır. Örneğin sitenin gönderim hesabı ya da başka kullanıcının kutusu.
+        # O hesaba dokunulmaz. Kurulum durur, ayrıntı hata kaydına yazılır.
+        frappe.throw("Bu e-posta adresi başka bir e-posta hesabında kayıtlı.")
+    belge = frappe.get_doc("Email Account", mevcut) if mevcut else frappe.new_doc("Email Account")
+    if not mevcut:
+        belge.email_account_name = f"{tanim['ad']} {adres}"
+        belge.append("imap_folder", {"folder_name": "INBOX"})
+    belge.update(
+        {
+            "email_id": adres,
+            "service": tanim["servis"],
+            "auth_method": "OAuth",
+            "connected_app": kayit.name,
+            "connected_user": onbellek.user,
+            "enable_incoming": 1,
+            "use_imap": 1,
+            "use_ssl": 1,
+            "email_server": tanim["sunucu"],
+            "incoming_port": 993,
+            "email_sync_option": "UNSEEN",
+            "enable_outgoing": 0,
+            "default_incoming": 0,
+            # Müşteri kaydını CRM uçları açar. Gelen e-posta kendiliğinden kişi ya da aday açmaz.
+            "create_contact": 0,
+            "notify_if_unreplied": 0,
+        }
+    )
+    # Sistem işi: kullanıcının `Email Account` tablosunda izni yoktur. Hesap kullanıcının kendi belirteciyle kurulur.
+    belge.save(ignore_permissions=True)
+    return belge.name
+
+
+def google_takvimini_kur(onbellek) -> str:
+    """Kullanıcının `Google Calendar` kaydını kurar. Frappe'nin hazır eşitlemesi bu kaydı kullanır."""
+    ad = frappe.db.get_value("Google Calendar", {"user": onbellek.user}, "name")
+    belge = frappe.get_doc("Google Calendar", ad) if ad else frappe.new_doc("Google Calendar")
+    if not ad:
+        belge.calendar_name = f"Sales Partner {onbellek.user}"
+        belge.user = onbellek.user
+    belge.update({"enable": 1, "pull_from_google_calendar": 1, "push_to_google_calendar": 1})
+    yenileme = onbellek.get_password("refresh_token", False)
+    if yenileme:
+        # Hazır eşitleme yenileme belirtecini kendi `Password` alanından okur.
+        belge.refresh_token = yenileme
+    # Sistem işi: takvim kaydı kullanıcının kendi belirteciyle kurulur.
+    belge.save(ignore_permissions=True)
+    return belge.name
+
+
+# --- Görevden takvime ---------------------------------------------------------------
+
+
+def gorevin_kullanicisi(doc) -> str | None:
+    """Görevin takvimine yazılacağı kullanıcı: görevin bağlı olduğu kaydın satış temsilcisi."""
+    alanlar = SAHIP_ALANLARI.get(doc.get("reference_doctype"))
+    if not alanlar or not doc.get("reference_docname"):
+        return doc.get("assigned_to") or None
+    # Sistem işi: yalnız kaydın sorumlusu okunur.
+    s = frappe.db.get_value(doc.reference_doctype, doc.reference_docname, list(alanlar), as_dict=True) or {}
+    return next((s.get(alan) for alan in alanlar if s.get(alan)), None) or doc.get("assigned_to") or None
+
+
+def takvimi_var(kullanici: str | None) -> bool:
+    return bool(bagli_takvimler(kullanici))
+
+
+def gorev_degisti(doc, method=None) -> None:
+    """`CRM Task` kancası (`on_update`). Görevi bağlı takvimlere yazacak işi sıraya koyar.
+
+    Takvim dış servistir. Dış istek görevin kaydı kesinleşince arka plan işinde yapılır.
+    Böylece takvimin hatası görevi kaydetmeyi durdurmaz ve yarım kayıt dışarı yazılmaz.
+    """
+    if frappe.flags.get(BAYRAK) or not takvimi_var(gorevin_kullanicisi(doc)):
+        return
+    frappe.enqueue(
+        "sales_partner_core.crm.baglanti.gorevi_esitle",
+        queue="short",
+        timeout=120,
+        enqueue_after_commit=True,
+        gorev=doc.name,
+    )
+
+
+def gorev_silindi(doc, method=None) -> None:
+    """`CRM Task` kancası (`on_trash`). Görevin takvim kaydını kaldıracak işi sıraya koyar."""
+    kullanici = gorevin_kullanicisi(doc)
+    etkinlik_var = frappe.db.exists("Event", {"reference_doctype": GOREV, "reference_docname": doc.name})
+    if frappe.flags.get(BAYRAK) or not (etkinlik_var or doc.get("sp_ms_etkinlik")):
+        return
+    frappe.enqueue(
+        "sales_partner_core.crm.baglanti.gorevi_takvimden_sil",
+        queue="short",
+        timeout=120,
+        enqueue_after_commit=True,
+        gorev=doc.name,
+        kullanici=kullanici,
+        ms_etkinlik=doc.get("sp_ms_etkinlik"),
+    )
+
+
+def gorevi_esitle(gorev: str) -> None:
+    """Arka plan işi. Görevi yeniden okur ve satış temsilcisinin bağlı takvimlerine yazar."""
+    if not frappe.db.exists(GOREV, gorev):
+        return
+    doc = frappe.get_doc(GOREV, gorev)
+    _guvenli(lambda: _gorevi_takvime_yaz(doc), f"CRM Task: {gorev}")
+
+
+def gorevi_takvimden_sil(gorev: str, kullanici: str | None = None, ms_etkinlik: str | None = None) -> None:
+    """Arka plan işi. Silinen görevin takvim kayıtlarını kaldırır."""
+    _guvenli(lambda: _takvimden_sil(gorev, kullanici, ms_etkinlik), f"CRM Task: {gorev}")
+
+
+def _guvenli(is_, ayrinti: str) -> None:
+    """Takvim işini çalıştırır. Hata olursa yazdığını geri alır ve hata kaydı açar."""
+    frappe.db.savepoint(ESITLEME_NOKTASI)
+    onceki = frappe.flags.get(BAYRAK)
+    frappe.flags[BAYRAK] = True
+    try:
+        is_()
+    except Exception:
+        # Bilerek geniş yakalama: takvim dış servistir. Hata kaydı açılır, iş yeniden denenmez.
+        hatayi_kaydet(ESITLEME_NOKTASI, "Görev takvime yazılamadı", ayrinti)
+    finally:
+        frappe.flags[BAYRAK] = onceki
+
+
+def _takvimde_olmali(doc) -> bool:
+    """Günü olan ve iptal edilmemiş görev takvimde durur."""
+    return bool(doc.get("due_date")) and doc.get("status") != "Canceled"
+
+
+def _gorevi_takvime_yaz(doc) -> None:
+    kullanici = gorevin_kullanicisi(doc)
+    if not kullanici:
+        return
+    if not _takvimde_olmali(doc):
+        return _takvimden_sil(doc.name, kullanici, doc.get("sp_ms_etkinlik"))
+    if bagli_mi("google-takvim", kullanici):
+        google_etkinligini_yaz(doc, kullanici)
+    if bagli_mi("microsoft-takvim", kullanici):
+        microsoft_etkinligini_yaz(doc, kullanici)
+
+
+def _takvimden_sil(gorev: str, kullanici: str | None, ms_etkinlik: str | None) -> None:
+    for ad in frappe.get_all("Event", filters={"reference_doctype": GOREV, "reference_docname": gorev}, pluck="name"):
+        # Frappe'nin `Event` kancası Google'daki kaydı da iptal eder.
+        frappe.delete_doc("Event", ad, ignore_permissions=True, force=True)
+    if ms_etkinlik and kullanici and bagli_mi("microsoft-takvim", kullanici):
+        graph_istegi(kullanici, "DELETE", f"/me/events/{ms_etkinlik}")
+        if frappe.db.exists(GOREV, gorev):
+            frappe.db.set_value(GOREV, gorev, "sp_ms_etkinlik", None, update_modified=False)
+
+
+def google_etkinligini_yaz(doc, kullanici: str) -> str | None:
+    """Görevin `Event` kaydını açar ya da günceller. Google'a yazmayı Frappe'nin `Event` kancası yapar."""
+    takvim = frappe.db.get_value("Google Calendar", {"user": kullanici, "enable": 1}, ["name", "google_calendar_id"], as_dict=True)
+    if not takvim:
+        return None
+    ad = frappe.db.get_value("Event", {"reference_doctype": GOREV, "reference_docname": doc.name}, "name")
+    belge = frappe.get_doc("Event", ad) if ad else frappe.new_doc("Event")
+    belge.update(
+        {
+            "subject": doc.title or "Görev",
+            "starts_on": f"{gun(doc.due_date)} 00:00:00",
+            "ends_on": None,
+            "all_day": 1,
+            "event_type": "Private",
+            "status": "Completed" if doc.status == "Done" else "Open",
+            "reference_doctype": GOREV,
+            "reference_docname": doc.name,
+            "sync_with_google_calendar": 1,
+            "google_calendar": takvim.name,
+            "google_calendar_id": takvim.google_calendar_id,
+        }
+    )
+    # Sistem işi: etkinlik görevin satış temsilcisinin takvimine yazılır. Temsilci etkinliğin sahibidir.
+    belge.owner = kullanici
+    belge.save(ignore_permissions=True)
+    belge.db_set("owner", kullanici, update_modified=False)
+    return belge.name
+
+
+# --- Microsoft Graph: gerçek hesapla hiç denenmedi --------------------------------------
+
+
+def graph_istegi(kullanici: str, yontem: str, yol: str, govde: dict | None = None) -> dict | None:
+    """Microsoft Graph adresini kullanıcının belirteciyle çağırır. Yanıtın JSON gövdesini döner.
+
+    Hedef her zaman `graph.microsoft.com` adresidir. İstek süre sınırı taşır. 404 yanıtı `None` döner.
+    Bu yol gerçek bir Microsoft hesabıyla hiç denenmedi. Testlerde HTTP isteği taklit edilir.
+    """
+    onbellek = belirtec("microsoft-takvim", kullanici)
+    if not onbellek:
+        return None
+    yanit = requests.request(
+        yontem,
+        f"{GRAPH}{yol}",
+        headers={**onbellek.get_auth_header(), "Content-Type": "application/json"},
+        data=json.dumps(govde) if govde is not None else None,
+        timeout=DIS_ISTEK_SURESI,
+    )
+    if yanit.status_code == 404:
+        return None
+    if yanit.status_code == 401:
+        hatali_yap("microsoft-takvim", kullanici)
+    yanit.raise_for_status()
+    return yanit.json() if yanit.content else {}
+
+
+def microsoft_govdesi(doc) -> dict:
+    """Görevin Microsoft Takvim kaydı: tam gün süren etkinlik."""
+    gunu = gun(doc.due_date)
+    ertesi = (datetime.date.fromisoformat(gunu) + datetime.timedelta(days=1)).isoformat()
+    saat_dilimi = frappe.utils.get_system_timezone()
+    return {
+        "subject": doc.title or "Görev",
+        "isAllDay": True,
+        "start": {"dateTime": f"{gunu}T00:00:00", "timeZone": saat_dilimi},
+        "end": {"dateTime": f"{ertesi}T00:00:00", "timeZone": saat_dilimi},
+        "showAs": "free",
+    }
+
+
+def microsoft_etkinligini_yaz(doc, kullanici: str) -> str | None:
+    kimlik = doc.get("sp_ms_etkinlik")
+    govde = microsoft_govdesi(doc)
+    yanit = graph_istegi(kullanici, "PATCH", f"/me/events/{kimlik}", govde) if kimlik else None
+    if yanit is None:
+        # Etkinlik yoksa ya da takvimden silinmişse yeniden açılır.
+        yanit = graph_istegi(kullanici, "POST", "/me/events", govde)
+    yeni = (yanit or {}).get("id")
+    if yeni and yeni != kimlik:
+        # Yalnız takvim kimliği yazılır. Görevin sürümü değişmez.
+        frappe.db.set_value(GOREV, doc.name, "sp_ms_etkinlik", yeni, update_modified=False)
+    return yeni or kimlik
+
+
+# --- Takvimden göreve ---------------------------------------------------------------
+
+
+def etkinlik_degisti(doc, method=None) -> None:
+    """`Event` kancası (`on_update`). Takvimde değişen etkinliğin görevini günceller.
+
+    Google'daki değişikliği Frappe'nin hazır eşitlemesi `Event` kaydına yazar. Bu kanca değişikliği göreve taşır.
+    """
+    if frappe.flags.get(BAYRAK) or doc.get("reference_doctype") != GOREV or not doc.get("reference_docname"):
+        return
+    if not _gorevin_etkinligi(doc):
+        return
+    _guvenli(lambda: goreve_yaz(doc.reference_docname, doc.subject, gun(doc.starts_on)), f"Event: {doc.name}")
+
+
+def _gorevin_etkinligi(doc) -> bool:
+    """Etkinlik bu modülün görev için açtığı etkinlik mi?
+
+    `Event` kaydını her masa kullanıcısı açabilir. Başkasının açtığı etkinlik görevi değiştiremez.
+    Etkinlik, görevin satış temsilcisinin kendi Google takvimine bağlı olmalıdır. Sahibi de o temsilci olmalıdır.
+    """
+    if not doc.get("sync_with_google_calendar") or not doc.get("google_calendar"):
+        return False
+    if not frappe.db.exists(GOREV, doc.reference_docname):
+        return False
+    kullanici = gorevin_kullanicisi(frappe.get_doc(GOREV, doc.reference_docname))
+    takvim_sahibi = frappe.db.get_value("Google Calendar", doc.google_calendar, "user")
+    # Sahip alanı veritabanından okunur. İstekle gelen değere güvenilmez.
+    sahip = frappe.db.get_value("Event", doc.name, "owner")
+    return bool(kullanici) and takvim_sahibi == kullanici and sahip == kullanici
+
+
+def goreve_yaz(gorev_adi: str, baslik: str | None, gunu: str | None) -> bool:
+    """Takvimdeki başlığı ve günü göreve yazar. Görev değiştiyse `True` döner."""
+    if not frappe.db.exists(GOREV, gorev_adi):
+        return False
+    gorev = frappe.get_doc(GOREV, gorev_adi)
+    degisti = False
+    if baslik and baslik != gorev.title:
+        gorev.title, degisti = baslik, True
+    if gunu and gunu != gun(gorev.due_date):
+        gorev.due_date, degisti = f"{gunu} 00:00:00", True
+    if degisti:
+        onceki = frappe.flags.get(BAYRAK)
+        # Takvimden gelen değişiklik yeniden takvime yazılmaz.
+        frappe.flags[BAYRAK] = True
+        try:
+            # Sistem işi: değişikliği görevin sahibi kendi takviminde yaptı. Hedef, etkinliğin bağlı olduğu görevdir.
+            gorev.save(ignore_permissions=True)
+        finally:
+            frappe.flags[BAYRAK] = onceki
+    return degisti
+
+
+def microsoft_takviminden_cek(kullanici: str) -> int:
+    """Microsoft Takvim'deki değişiklikleri görevlere yazar. Değişen görev sayısını döner."""
+    degisen = 0
+    gorevler = frappe.get_all(GOREV, filters={"sp_ms_etkinlik": ("is", "set")}, fields=["name", "sp_ms_etkinlik", "reference_doctype", "reference_docname", "assigned_to"])
+    for g in gorevler:
+        if gorevin_kullanicisi(g) != kullanici:
+            continue
+        etkinlik = graph_istegi(kullanici, "GET", f"/me/events/{g.sp_ms_etkinlik}?$select=subject,start,isCancelled")
+        if not etkinlik or etkinlik.get("isCancelled"):
+            continue
+        gunu = str((etkinlik.get("start") or {}).get("dateTime") or "")[:10] or None
+        degisen += 1 if goreve_yaz(g.name, etkinlik.get("subject"), gunu) else 0
+    return degisen
+
+
+def esitle(b: Baglam, tur: str) -> dict:
+    """Bağlantının eşitlemesini şimdi başlatır. Zamanlayıcı beklenmez. İş arka planda çalışır.
+
+    Posta kutusunda Frappe'nin `Email Account.receive` işlevi çağrılır.
+    Google Takvim'de Frappe'nin hazır eşitlemesi çağrılır. Microsoft Takvim'de Graph okunur.
+    Frappe'nin bu işlevleri işlemi kendileri kesinleştirir. Bu yüzden iş isteğin içinde çalışmaz.
+    Kurulmamış ve bağlı olmayan bağlantı 409 `baglanti-yok`, hata durumundaki bağlantı 409 `baglanti-hatali` alır.
+    """
+    tanim = _tanim(tur)
+    durum = kayit_durumu(tur, b.kullanici)["durum"]
+    if durum == "hata":
+        raise ApiHatasi(409, "baglanti-hatali", calismiyor(tanim["ad"]))
+    if durum != "bagli":
+        raise ApiHatasi(409, "baglanti-yok", bagli_degil(tanim["ad"]))
+    frappe.enqueue(
+        "sales_partner_core.crm.baglanti.baglantiyi_esitle",
+        queue="short",
+        timeout=300,
+        enqueue_after_commit=True,
+        tur=tur,
+        kullanici=b.kullanici,
+    )
+    return durum_satiri(tur, b.kullanici)
+
+
+def yetki_hatasi_mi(hata: Exception) -> bool:
+    """Hata, sağlayıcının belirteci geri çevirdiğini mi gösteriyor?"""
+    durum = getattr(getattr(hata, "response", None), "status_code", None) or getattr(getattr(hata, "resp", None), "status", None)
+    return type(hata).__name__ in YETKI_HATALARI or str(durum) == "401"
+
+
+def baglantiyi_esitle(tur: str, kullanici: str) -> None:
+    """Arka plan işi. Kullanıcının posta kutusunu ya da takvimini şimdi çeker ve son eşitleme zamanını yazar.
+
+    Sağlayıcı belirteci geri çevirirse bağlantı `hata` durumuna alınır. Başka hata yalnız hata kaydına yazılır.
+    """
+    tanim = _tanim(tur)
+    if not bagli_mi(tur, kullanici):
+        return
+    frappe.db.savepoint(ESITLEME_NOKTASI)
+    try:
+        if tanim["is"] == "posta":
+            ad = frappe.db.get_single_value(AYAR_TABLOSU, tanim["alan"])
+            suzgec = {"connected_app": ad, "connected_user": kullanici, "enable_incoming": 1}
+            for hesap in frappe.get_all("Email Account", filters=suzgec, pluck="name"):
+                frappe.get_doc("Email Account", hesap).receive()
+        else:
+            acik_gorevleri_takvime_yaz(kullanici)
+            if tur == "google-takvim":
+                from frappe.integrations.doctype.google_calendar.google_calendar import sync_events_from_google_calendar
+
+                for takvim in frappe.get_all("Google Calendar", filters={"user": kullanici, "enable": 1}, pluck="name"):
+                    sync_events_from_google_calendar(takvim)
+            else:
+                microsoft_takviminden_cek(kullanici)
+    except Exception as hata:
+        # Bilerek geniş yakalama: iş dış servise bağlıdır. İş yeniden denenmez, ayrıntı hata kaydına yazılır.
+        yetki_hatasi = yetki_hatasi_mi(hata)
+        hatayi_kaydet(ESITLEME_NOKTASI, "Bağlantı eşitlenemedi", f"Tür: {tur}")
+        if yetki_hatasi:
+            hatali_yap(tur, kullanici)
+        return
+    _durumu_yaz(tur, kullanici, {ESITLEME_ALANI: simdi()})
+
+
+def acik_gorevleri_takvime_yaz(kullanici: str) -> int:
+    """Kullanıcının günü olan açık görevlerini bağlı takvimlerine yazar. Yazılan görev sayısını döner.
+
+    Takvim bağlanmadan önce açılan görevler ilk eşitlemede takvime bu işlevle girer.
+    """
+    # Sistem işi: yalnız görevin bağlı kaydı ve günü okunur. Aşağıda yalnız bu kullanıcının görevleri seçilir.
+    gorevler = frappe.get_all(
+        GOREV,
+        filters={"status": ("not in", ("Done", "Canceled")), "due_date": ("is", "set"), "reference_doctype": ("in", list(SAHIP_ALANLARI))},
+        fields=["name", "reference_doctype", "reference_docname", "assigned_to"],
+        order_by="due_date asc, name asc",
+        limit=OKUMA_SINIRI,
+    )
+    yazilan = 0
+    for g in gorevler:
+        if yazilan >= ILK_GOREV_SINIRI:
+            break
+        if gorevin_kullanicisi(g) != kullanici:
+            continue
+        _guvenli(lambda ad=g.name: _gorevi_takvime_yaz(frappe.get_doc(GOREV, ad)), f"CRM Task: {g.name}")
+        yazilan += 1
+    return yazilan

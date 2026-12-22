@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { sayi } from '@/uygulama/bicim';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
-import { useSayimSorgusu, type SayimTablosu } from '../sorgular';
+import { useSayimSorgusu, type SayilanListe, type SayimTablosu } from '../sorgular';
 import stiller from './crm.module.css';
 
 function Tablo({
@@ -72,7 +72,7 @@ function Tablo({
 }
 
 export interface SayimGorunumuOzellikleri {
-  liste: 'aday' | 'kurum';
+  liste: SayilanListe;
   metinler: {
     /** Kaydırılan bölgenin erişilebilir adı. */
     bolge: string;

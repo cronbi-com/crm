@@ -20,7 +20,15 @@ import {
 import { ONCELIKLER, TALEP_DURUMLARI, talepKarti } from './model';
 
 const ADRES = '/crm/destek';
-export const TALEP_GORUNUMLERI = ['tablo', 'pano', 'bolunmus', 'takvim'] as const;
+export const TALEP_GORUNUMLERI = [
+  'tablo',
+  'pano',
+  'bolunmus',
+  'takvim',
+  'huni',
+  'pivot',
+  'zaman',
+] as const;
 export type TalepGorunumu = (typeof TALEP_GORUNUMLERI)[number];
 type Kapsam = NonNullable<TalepSuzgeci['kapsam']>;
 const KAPSAMLAR: readonly Kapsam[] = ['hepsi', 'benim', 'atanmamis'];

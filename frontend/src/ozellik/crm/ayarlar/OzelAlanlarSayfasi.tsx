@@ -23,41 +23,48 @@ function Icerik({ model }: { model: OzelAlanlarModeli }) {
     <>
       <BilgiKutusu>{t('crm:ozelAlan.aciklama')}</BilgiKutusu>
 
-      <Bolum baslik={t('crm:ozelAlan.listeBasligi')}>
+      <div className={stiller.cumleler}>
         <p className={stiller.cumle}>{model.cumle}</p>
         <div className={stiller.eylemler}>
           <AnaDugme onClick={() => setEkleAcik(true)}>{t('crm:ozelAlan.ekle')}</AnaDugme>
         </div>
-        {model.alanlar.length > 0 ? (
-          <ul className={stiller.huniAdimlari} aria-label={t('crm:ozelAlan.liste')}>
-            {model.alanlar.map((alan) => (
-              <li key={alan.anahtar} className={stiller.huniAdimi} data-kod={alan.anahtar}>
-                <h3 className={stiller.kartAdi}>{alan.etiket}</h3>
-                <div className={stiller.etiketler}>
-                  <DurumEtiketi durum={alan.etiketDurumu} metin={alan.durumAdi} />
-                </div>
-                <p className={stiller.cumle}>{alan.cumle}</p>
-                {alan.seceneklerCumlesi ? (
-                  <p className={stiller.ikincilCumle}>{alan.seceneklerCumlesi}</p>
-                ) : null}
-                <div className={stiller.eylemler}>
-                  <IkincilDugme onClick={() => setDuzenlenen(alan.anahtar)}>
-                    {t('crm:ozelAlan.duzenle')}
-                  </IkincilDugme>
-                  <IkincilDugme
-                    loading={model.bekleyen === alan.anahtar}
-                    disabled={model.bekleyen !== null && model.bekleyen !== alan.anahtar}
-                    onClick={() => model.durumDegistir(alan.anahtar)}
-                  >
-                    {alan.etkin ? t('crm:ozelAlan.kapat') : t('crm:ozelAlan.ac')}
-                  </IkincilDugme>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : null}
         <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
-      </Bolum>
+      </div>
+
+      {/* Alanları kayıt türüne göre sunucu gruplar. Her grup kendi başlığının altındadır. */}
+      {model.gruplar.map((grup) => (
+        <Bolum key={grup.hedef} baslik={grup.baslik}>
+          <p className={stiller.cumle}>{grup.cumle}</p>
+          {grup.alanlar.length > 0 ? (
+            <ul className={stiller.huniAdimlari} aria-label={grup.listeAdi}>
+              {grup.alanlar.map((alan) => (
+                <li key={alan.anahtar} className={stiller.huniAdimi} data-kod={alan.anahtar}>
+                  <h3 className={stiller.kartAdi}>{alan.etiket}</h3>
+                  <div className={stiller.etiketler}>
+                    <DurumEtiketi durum={alan.etiketDurumu} metin={alan.durumAdi} />
+                  </div>
+                  <p className={stiller.cumle}>{alan.cumle}</p>
+                  {alan.seceneklerCumlesi ? (
+                    <p className={stiller.ikincilCumle}>{alan.seceneklerCumlesi}</p>
+                  ) : null}
+                  <div className={stiller.eylemler}>
+                    <IkincilDugme onClick={() => setDuzenlenen(alan.anahtar)}>
+                      {t('crm:ozelAlan.duzenle')}
+                    </IkincilDugme>
+                    <IkincilDugme
+                      loading={model.bekleyen === alan.anahtar}
+                      disabled={model.bekleyen !== null && model.bekleyen !== alan.anahtar}
+                      onClick={() => model.durumDegistir(alan.anahtar)}
+                    >
+                      {alan.etkin ? t('crm:ozelAlan.kapat') : t('crm:ozelAlan.ac')}
+                    </IkincilDugme>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </Bolum>
+      ))}
 
       <FormCekmecesi
         acik={ekleAcik}
@@ -84,8 +91,8 @@ function Icerik({ model }: { model: OzelAlanlarModeli }) {
 
 /**
  * "Özel alanlar" sayfası. Yalnız işletme sahibi görür.
- * Sahip aday formuna alan ekler, alanı düzenler, kapatır ve açar.
- * Aday formu, aday sayfası ve dışa aktarma açık alanları kendiliğinden gösterir.
+ * Sahip aday, fırsat, kurum ya da kişi formuna alan ekler, alanı düzenler, kapatır ve açar.
+ * İlgili form, kayıt sayfası ve dışa aktarma açık alanları kendiliğinden gösterir.
  */
 export default function OzelAlanlarSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();

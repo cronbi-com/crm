@@ -17,6 +17,8 @@
   "satir_turu",
   "hakedis",
   "kesin",
+  "kaynak_turu",
+  "kaynak_adi",
   "sira",
   "veri"
  ],
@@ -96,6 +98,18 @@
    "description": "Ayın ön kapanışı başlayınca işaretlenir."
   },
   {
+   "fieldname": "kaynak_turu",
+   "fieldtype": "Data",
+   "label": "Kaynak kayıt türü",
+   "description": "Satır başka bir kayıttan aktarıldıysa o kaydın türü. Örnek: Field Commission."
+  },
+  {
+   "fieldname": "kaynak_adi",
+   "fieldtype": "Data",
+   "label": "Kaynak kaydın adı",
+   "search_index": 1
+  },
+  {
    "fieldname": "sira",
    "fieldtype": "Int",
    "label": "Sıra",
@@ -112,7 +126,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 19:00:00.000000",
+ "modified": "2026-12-22 23:20:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP HK Hakedis Satiri",

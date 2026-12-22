@@ -13,18 +13,22 @@ import frappe
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import ay_ekle, ay_metni, kurus
 from sales_partner_core.crm.depo import Depo, tr_anahtar
-from sales_partner_core.crm.kayitlar import acik_mi
+from sales_partner_core.crm.kayitlar import acik_mi, gorev_grubu, gorev_sirasi
 from sales_partner_core.crm.sabitler import (
     ADAY_DURUM_ADLARI,
     KAYIP_NEDENLERI,
     KAYNAK_ADLARI,
     OKUMA_SINIRI,
     TABLOLAR,
+    TALEP_KATEGORI_ADLARI,
+    TALEP_ONCELIK_ADLARI,
 )
 
 BELIRSIZ = "belirsiz"
 KURUMSUZ = "kurumsuz"
 TAKVIM_TURLERI = (*TABLOLAR, "talep")
+# Görev panosunun sütunları. Açık görev gününe göre, tamamlanan görev ayrı sütunda durur.
+GOREV_GRUP_ADLARI = {"gecikti": "Gecikmiş", "bugun": "Bugün", "sonra": "Sonra", "tamamlandi": "Tamamlandı"}
 # Aday hunisinin adımları. Kayıp aday adım değildir.
 ADAY_HUNI_ADIMLARI = ("yeni", "gorusuluyor", "uygun", "donustu")
 AY_DESENI = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -139,14 +143,42 @@ def pivot(b: Baglam, boyut: str | None) -> dict:
     }
 
 
-def takvim(b: Baglam, ay: str | None, kayit_turu: str | None = None) -> dict:
-    """Ayın takvimi. `kayit_turu` verilirse yalnız o kayıt türünün olayları döner."""
+def ilgili_ad(d: Depo, hedef: str, tur: str, kod: str) -> str | None:
+    """Bağlı takvimde olayın ait olduğu kurum ya da kişi. Olay bu takvime girmiyorsa `None` döner.
+
+    Kurumun işi; kendi kaydına, kişilerine ve fırsatlarına bağlı iştir.
+    Kişinin işi; kendi kaydına ve görüşülen kişi olduğu fırsatlara bağlı iştir.
+    """
+    firsat = d.bul("firsat", kod) if tur == "firsat" else None
+    if hedef == "kisi":
+        kisi = d.bul("kisi", kod if tur == "kisi" else (firsat["kisi_kodu"] if firsat else None))
+        return kisi["ad"] if kisi else None
+    kurum_kodu = firsat["kurum_kodu"] if firsat else None
+    if tur == "kurum":
+        kurum_kodu = kod
+    if tur == "kisi":
+        kisi = d.bul("kisi", kod)
+        kurum_kodu = kisi["kurum_kodu"] if kisi else None
+    kurum = d.bul("kurum", kurum_kodu)
+    return kurum["ad"] if kurum else None
+
+
+def takvim(
+    b: Baglam, ay: str | None, kayit_turu: str | None = None, kapsam: str | None = None, olay: str | None = None
+) -> dict:
+    """Ayın takvimi. `kayit_turu` verilirse yalnız o kayıt türünün olayları döner.
+
+    `olay=gorev` yalnız açık görevleri verir. `kapsam=bagli` kurumun ya da kişinin bağlı kayıtlarının işlerini de verir.
+    """
     d = Depo(b)
     ay = ay or d.bugun[:7]
     if not AY_DESENI.match(ay):
         raise ApiHatasi(400, "ay-gecersiz", "Ayı 2026-11 biçiminde yazın.")
     if kayit_turu is not None and kayit_turu not in TAKVIM_TURLERI:
         raise ApiHatasi(400, "tur-gecersiz", "Kayıt türü aday, firsat, kisi, kurum ya da talep olmalı.")
+    if (kapsam is not None and kapsam != "bagli") or (olay is not None and olay != "gorev"):
+        raise ApiHatasi(400, "sorgu-gecersiz", "Kapsam bagli, olay gorev olmalı.")
+    hedef = kayit_turu if kapsam == "bagli" and kayit_turu in ("kurum", "kisi") else None
     olaylar: dict[str, list[dict]] = {}
     # Talep takvimi yalnız çözüm süresinin bittiği günleri gösterir. Talebin görevi yoktur.
     if kayit_turu == "talep":
@@ -157,7 +189,8 @@ def takvim(b: Baglam, ay: str | None, kayit_turu: str | None = None) -> dict:
     for g in d.gorevler:
         if g["durum"] != "acik" or not g["bitis_tarihi"].startswith(ay):
             continue
-        if kayit_turu is not None and g["kayit_turu"] != kayit_turu:
+        ilgili = ilgili_ad(d, hedef, g["kayit_turu"], g["kayit_kodu"]) if hedef else None
+        if (ilgili is None) if hedef else (kayit_turu is not None and g["kayit_turu"] != kayit_turu):
             continue
         kayit = d.bul(g["kayit_turu"], g["kayit_kodu"])
         olaylar.setdefault(g["bitis_tarihi"], []).append(
@@ -168,11 +201,16 @@ def takvim(b: Baglam, ay: str | None, kayit_turu: str | None = None) -> dict:
                 "kayit_turu": g["kayit_turu"],
                 "kayit_kodu": g["kayit_kodu"],
                 "kayit_adi": kayit["ad"] if kayit else "",
+                **({"ilgili_adi": ilgili} if ilgili is not None else {}),
             }
         )
-    # Kapanış günü yalnız fırsat takviminde ve ortak takvimde görünür.
-    for f in d.firsatlar if kayit_turu in (None, "firsat") else []:
+    # Kapanış günü fırsat takviminde, ortak takvimde ve kurumun bağlı takviminde görünür.
+    kapanis_var = olay != "gorev" and (kayit_turu in (None, "firsat") or hedef == "kurum")
+    for f in d.firsatlar if kapanis_var else []:
         if not acik_mi(d, f) or not (f["beklenen_kapanis"] or "").startswith(ay):
+            continue
+        ilgili = ilgili_ad(d, hedef, "firsat", f["kod"]) if hedef else None
+        if hedef and ilgili is None:
             continue
         olaylar.setdefault(f["beklenen_kapanis"], []).append(
             {
@@ -182,6 +220,7 @@ def takvim(b: Baglam, ay: str | None, kayit_turu: str | None = None) -> dict:
                 "kayit_turu": "firsat",
                 "kayit_kodu": f["kod"],
                 "kayit_adi": f["ad"],
+                **({"ilgili_adi": ilgili} if ilgili is not None else {}),
             }
         )
     gunler = []
@@ -205,11 +244,20 @@ def takvim(b: Baglam, ay: str | None, kayit_turu: str | None = None) -> dict:
     }
 
 
-def zaman_cizelgesi(b: Baglam, hafta: str | None) -> dict:
-    d = Depo(b)
+def hafta_baslangici(d: Depo, hafta: str | None) -> str:
+    """Haftanın Pazartesi günü. Hafta verilmezse bu hafta kullanılır."""
     baslangic = hafta or hafta_basi(d.bugun)
     if not TARIH_DESENI.match(baslangic) or not tarih_oku(baslangic) or hafta_gunu(baslangic) != 1:
         raise ApiHatasi(400, "hafta-gecersiz", "Hafta bir Pazartesi günü olmalı.")
+    return baslangic
+
+
+def zaman_cizelgesi(b: Baglam, hafta: str | None, kayit_turu: str | None = None) -> dict:
+    """Haftanın zaman çizelgesi. `kayit_turu` verilirse yalnız o türdeki kayıtlara harcanan süre döner."""
+    d = Depo(b)
+    baslangic = hafta_baslangici(d, hafta)
+    if kayit_turu is not None and kayit_turu not in ("aday", "firsat"):
+        raise ApiHatasi(400, "tur-gecersiz", "Kayıt türü aday ya da firsat olmalı.")
     tarihler = [gun_ekle(baslangic, sira) for sira in range(7)]
     # `SP CRM Zaman Kaydi` iç tablodur. Kullanıcıların bu tabloda izni yoktur.
     # Yetki, sürenin bağlı olduğu kayıttan gelir. Aşağıda yalnız depodaki kayıtların süresi sayılır.
@@ -227,6 +275,8 @@ def zaman_cizelgesi(b: Baglam, hafta: str | None) -> dict:
         if not bulunan:
             continue
         tur, kayit = bulunan
+        if kayit_turu is not None and tur != kayit_turu:
+            continue
         satir = satirlar.setdefault(
             (tur, kayit["kod"]),
             {
@@ -352,6 +402,14 @@ def gruplar(b: Baglam, liste: str | None) -> dict:
     elif liste == "kurum":
         sehirler = sorted({k["sehir"] for k in d.kurumlar}, key=tr_anahtar)
         sonuc = [_grup(sehir, sehir, [k["kod"] for k in d.kurumlar if k["sehir"] == sehir]) for sehir in sehirler]
+    elif liste == "gorev":
+        gorevler = sorted(d.gorevler, key=gorev_sirasi)
+        sonuc = [
+            {"kod": kod, "ad": ad, "sayi": len(kodlar), "kayit_kodlari": kodlar}
+            for kod, ad in GOREV_GRUP_ADLARI.items()
+            # Görevler güne, sonra koda göre sıralıdır. Sıra korunur.
+            for kodlar in [[g["kod"] for g in gorevler if gorev_grubu(d, g) == kod]]
+        ]
     else:
         raise liste_gecersiz()
     return {"gruplar": sonuc, "toplam": sum(g["sayi"] for g in sonuc)}
@@ -432,4 +490,31 @@ def sayim(b: Baglam, liste: str | None) -> dict:
             return [{"kod": ad, "ad": ad} for ad in sorted({k[alan] for k in d.kurumlar}, key=tr_anahtar)]
 
         return _sayim(d.kurumlar, ("Sektör", "Şehir"), benzersiz("sektor"), benzersiz("sehir"), ("sektor", "sehir"))
+    if liste == "gorev":
+        # Satır sorumlu, sütun görevin durumudur. Sorumlu, kaydın satış temsilcisidir.
+        rehber = d.kisi_rehberi
+        gorevler = []
+        for g in d.gorevler:
+            kayit = d.bul(g["kayit_turu"], g["kayit_kodu"])
+            gorevler.append({"grup": gorev_grubu(d, g), "sorumlu": kayit["_sahip"] if kayit else ""})
+        sorumlular = sorted(
+            ({"kod": rehber.kod(k), "ad": rehber.ad(k)} for k in {g["sorumlu"] for g in gorevler}),
+            key=lambda s: tr_anahtar(s["ad"]),
+        )
+        for g in gorevler:
+            g["sorumlu"] = rehber.kod(g["sorumlu"])
+        sutunlar = [{"kod": kod, "ad": ad} for kod, ad in GOREV_GRUP_ADLARI.items()]
+        return _sayim(gorevler, ("Sorumlu", "Durum"), sorumlular, sutunlar, ("sorumlu", "grup"))
+    if liste == "talep":
+        from sales_partner_core.crm import destek
+
+        # Satır talebin konusu, sütun önceliğidir. Helpdesk kurulu değilse tablo boştur.
+        talepler = destek.talep_deposu(d).satirlar if destek.kurulu() else []
+        return _sayim(
+            talepler,
+            ("Konu", "Öncelik"),
+            [{"kod": kod, "ad": ad} for kod, ad in TALEP_KATEGORI_ADLARI.items()],
+            [{"kod": kod, "ad": ad} for kod, ad in TALEP_ONCELIK_ADLARI.items()],
+            ("kategori", "oncelik"),
+        )
     raise liste_gecersiz()

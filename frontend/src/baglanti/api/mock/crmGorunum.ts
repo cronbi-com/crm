@@ -6,8 +6,9 @@
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { AY_DESENI, ayEkle, ayMetni, kurus } from './bicim';
-import { acikMi, crmDeposu, gorunenFirsatlar, kayitBul } from './crm';
-import { talepTakvimOlaylari } from './crmDestek';
+import { acikMi, crmDeposu, gorevGrubu, gorunenFirsatlar, gorunenGorevler, kayitBul } from './crm';
+import { gorunenTalepler, talepTakvimOlaylari } from './crmDestek';
+import { TALEP_KATEGORILERI, TALEP_ONCELIKLERI } from './crmSema';
 import {
   ADAY_DURUM_ADLARI,
   ASAMALAR,
@@ -30,20 +31,20 @@ function tarihOku(iso: string): Date {
   return new Date(Date.UTC(yil, ay - 1, gun));
 }
 
-function tarihYaz(tarih: Date): string {
+export function tarihYaz(tarih: Date): string {
   return tarih.toISOString().slice(0, 10);
 }
 
-function gunEkle(iso: string, gun: number): string {
+export function gunEkle(iso: string, gun: number): string {
   return tarihYaz(new Date(tarihOku(iso).getTime() + gun * GUN_MS));
 }
 
 /** Haftanın günü. 1 Pazartesi, 7 Pazar demektir. */
-function haftaGunu(iso: string): number {
+export function haftaGunu(iso: string): number {
   return ((tarihOku(iso).getUTCDay() + 6) % 7) + 1;
 }
 
-function haftaBasi(iso: string): string {
+export function haftaBasi(iso: string): string {
   return gunEkle(iso, 1 - haftaGunu(iso));
 }
 
@@ -138,8 +139,40 @@ function pivot(b: Baglam, boyut: Sema<'CrmPivotBoyutu'>): Sema<'CrmPivot'> {
   };
 }
 
-function takvim(b: Baglam, ay: string, kayitTuru: string | null): Sema<'CrmTakvim'> {
+/**
+ * Bağlı takvimde olayın ait olduğu kurum ya da kişi. Olay bu takvime girmiyorsa `undefined` döner.
+ * Kurumun işi; kendi kaydına, kişilerine ve fırsatlarına bağlı iştir.
+ * Kişinin işi; kendi kaydına ve görüşülen kişi olduğu fırsatlara bağlı iştir.
+ */
+function ilgiliAd(
+  b: Baglam,
+  hedef: 'kurum' | 'kisi',
+  tur: string,
+  kod: string,
+): string | undefined {
   const depo = crmDeposu();
+  const gorunenAd = (kayit: { ad: string; sahip_kodu: string } | undefined) =>
+    kayit && gorebilir(b, kayit.sahip_kodu) ? kayit.ad : undefined;
+  const firsat = tur === 'firsat' ? depo.firsatlar.find((f) => f.kod === kod) : undefined;
+  if (hedef === 'kisi') {
+    const kisiKodu = tur === 'kisi' ? kod : firsat?.kisi_kodu;
+    return gorunenAd(depo.kisiler.find((k) => k.kod === kisiKodu));
+  }
+  let kurumKodu: string | null | undefined = firsat?.kurum_kodu;
+  if (tur === 'kurum') kurumKodu = kod;
+  if (tur === 'kisi') kurumKodu = depo.kisiler.find((k) => k.kod === kod)?.kurum_kodu;
+  return gorunenAd(depo.kurumlar.find((k) => k.kod === kurumKodu));
+}
+
+function takvim(
+  b: Baglam,
+  ay: string,
+  kayitTuru: string | null,
+  bagli = false,
+  yalnizGorev = false,
+): Sema<'CrmTakvim'> {
+  const depo = crmDeposu();
+  const hedef = bagli && (kayitTuru === 'kurum' || kayitTuru === 'kisi') ? kayitTuru : null;
   const olaylar = new Map<string, Sema<'CrmTakvimOlayi'>[]>();
   const ekle = (tarih: string, olay: Sema<'CrmTakvimOlayi'>) =>
     olaylar.set(tarih, [...(olaylar.get(tarih) ?? []), olay]);
@@ -150,7 +183,8 @@ function takvim(b: Baglam, ay: string, kayitTuru: string | null): Sema<'CrmTakvi
   }
   for (const g of depo.gorevler) {
     if (g.durum !== 'acik' || !g.bitis_tarihi.startsWith(ay)) continue;
-    if (kayitTuru !== null && g.kayit_turu !== kayitTuru) continue;
+    const ilgili = hedef ? ilgiliAd(b, hedef, g.kayit_turu, g.kayit_kodu) : undefined;
+    if (hedef ? ilgili === undefined : kayitTuru !== null && g.kayit_turu !== kayitTuru) continue;
     const kayit = kayitBul(g.kayit_turu, g.kayit_kodu);
     if (!kayit || !gorebilir(b, kayit.sahip)) continue;
     ekle(g.bitis_tarihi, {
@@ -160,12 +194,16 @@ function takvim(b: Baglam, ay: string, kayitTuru: string | null): Sema<'CrmTakvi
       kayit_turu: g.kayit_turu,
       kayit_kodu: g.kayit_kodu,
       kayit_adi: kayit.ad,
+      ...(ilgili === undefined ? {} : { ilgili_adi: ilgili }),
     });
   }
-  // Kapanış günü yalnız fırsat takviminde ve ortak takvimde görünür.
-  const kapanislar = kayitTuru === null || kayitTuru === 'firsat' ? gorunenFirsatlar(b) : [];
-  for (const f of kapanislar) {
+  // Kapanış günü fırsat takviminde, ortak takvimde ve kurumun bağlı takviminde görünür.
+  const kapanisVar =
+    !yalnizGorev && (kayitTuru === null || kayitTuru === 'firsat' || hedef === 'kurum');
+  for (const f of kapanisVar ? gorunenFirsatlar(b) : []) {
     if (!acikMi(f) || !f.beklenen_kapanis?.startsWith(ay)) continue;
+    const ilgili = hedef ? ilgiliAd(b, hedef, 'firsat', f.kod) : undefined;
+    if (hedef && ilgili === undefined) continue;
     ekle(f.beklenen_kapanis, {
       kimlik: `KPN-${f.kod}`,
       tur: 'kapanis',
@@ -173,6 +211,7 @@ function takvim(b: Baglam, ay: string, kayitTuru: string | null): Sema<'CrmTakvi
       kayit_turu: 'firsat',
       kayit_kodu: f.kod,
       kayit_adi: f.ad,
+      ...(ilgili === undefined ? {} : { ilgili_adi: ilgili }),
     });
   }
 
@@ -194,12 +233,17 @@ function takvim(b: Baglam, ay: string, kayitTuru: string | null): Sema<'CrmTakvi
   };
 }
 
-function zamanCizelgesi(b: Baglam, baslangic: string): Sema<'CrmZamanCizelgesi'> {
+function zamanCizelgesi(
+  b: Baglam,
+  baslangic: string,
+  kayitTuru: string | null = null,
+): Sema<'CrmZamanCizelgesi'> {
   const tarihler = Array.from({ length: 7 }, (_, sira) => gunEkle(baslangic, sira));
   const hafta = new Set(tarihler);
   const satirlar = new Map<string, Sema<'CrmZamanSatiri'>>();
   for (const z of ZAMAN_KAYITLARI) {
     if (!hafta.has(z.tarih)) continue;
+    if (kayitTuru !== null && z.kayit_turu !== kayitTuru) continue;
     const kayit = kayitBul(z.kayit_turu, z.kayit_kodu);
     if (!kayit || !gorebilir(b, kayit.sahip)) continue;
     const anahtar = `${z.kayit_turu}:${z.kayit_kodu}`;
@@ -320,6 +364,14 @@ function gorunenAdaylar(b: Baglam): AdayKaydi[] {
 
 const trSirasi = (x: { ad: string }, y: { ad: string }) => x.ad.localeCompare(y.ad, 'tr');
 
+/** Görev panosunun sütunları. Açık görev gününe göre, tamamlanan görev ayrı sütunda durur. */
+const GOREV_GRUPLARI = [
+  { kod: 'gecikti', ad: 'Gecikmiş' },
+  { kod: 'bugun', ad: 'Bugün' },
+  { kod: 'sonra', ad: 'Sonra' },
+  { kod: 'tamamlandi', ad: 'Tamamlandı' },
+] as const;
+
 /** Panonun sütunları. Adaylar duruma, kişiler kuruma, kurumlar şehre göre gruplanır. */
 function gruplar(b: Baglam, liste: string): Sema<'CrmGrupListesi'> | null {
   const depo = crmDeposu();
@@ -363,6 +415,14 @@ function gruplar(b: Baglam, liste: string): Sema<'CrmGrupListesi'> | null {
         const kodlar = kurumlar.filter((k) => k.sehir === ad).map((k) => k.kod);
         return { kod: ad, ad, sayi: kodlar.length, kayit_kodlari: kodlar };
       });
+  } else if (liste === 'gorev') {
+    const gorevler = gorunenGorevler(b).sort(
+      (x, y) => x.bitis_tarihi.localeCompare(y.bitis_tarihi) || x.kod.localeCompare(y.kod),
+    );
+    sonuc = GOREV_GRUPLARI.map((grup) => {
+      const kodlar = gorevler.filter((g) => gorevGrubu(g) === grup.kod).map((g) => g.kod);
+      return { kod: grup.kod, ad: grup.ad, sayi: kodlar.length, kayit_kodlari: kodlar };
+    });
   } else return null;
   return { gruplar: sonuc, toplam: sonuc.reduce((ara, grup) => ara + grup.sayi, 0) };
 }
@@ -446,6 +506,30 @@ function sayim(b: Baglam, liste: string): Sema<'CrmSayimTablosu'> | null {
       [(k) => k.sektor, (k) => k.sehir],
     );
   }
+  if (liste === 'gorev') {
+    // Satır sorumlu, sütun görevin durumudur. Sorumlu, kaydın satış temsilcisidir.
+    const gorevler = gorunenGorevler(b).map((g) => ({
+      grup: gorevGrubu(g),
+      sorumlu: kayitBul(g.kayit_turu, g.kayit_kodu)?.sahip ?? '',
+    }));
+    const sorumlular = [...new Set(gorevler.map((g) => g.sorumlu))]
+      .map((kod) => ({ kod, ad: ortakHaritasi.get(kod)?.ad ?? 'Çözüm ortağı' }))
+      .sort(trSirasi);
+    return sayimKur(gorevler, ['Sorumlu', 'Durum'], sorumlular, GOREV_GRUPLARI, [
+      (g) => g.sorumlu,
+      (g) => g.grup,
+    ]);
+  }
+  if (liste === 'talep') {
+    // Satır talebin konusu, sütun önceliğidir.
+    return sayimKur(
+      gorunenTalepler(b),
+      ['Konu', 'Öncelik'],
+      TALEP_KATEGORILERI,
+      TALEP_ONCELIKLERI,
+      [(t) => t.kategori, (t) => t.oncelik],
+    );
+  }
   return null;
 }
 
@@ -504,7 +588,12 @@ export const crmGorunumIsleyicileri: HttpHandler[] = [
     if (kayitTuru !== null && !['aday', 'firsat', 'kisi', 'kurum', 'talep'].includes(kayitTuru)) {
       return hata(400, 'tur-gecersiz', 'Kayıt türü aday, firsat, kisi, kurum ya da talep olmalı.');
     }
-    return yanit(takvim(b, ay, kayitTuru));
+    const kapsam = new URL(request.url).searchParams.get('kapsam');
+    const olay = new URL(request.url).searchParams.get('olay');
+    if ((kapsam !== null && kapsam !== 'bagli') || (olay !== null && olay !== 'gorev')) {
+      return hata(400, 'sorgu-gecersiz', 'Kapsam bagli, olay gorev olmalı.');
+    }
+    return yanit(takvim(b, ay, kayitTuru, kapsam === 'bagli', olay === 'gorev'));
   }),
 
   http.get(`${API}/crm/zaman-cizelgesi`, ({ request }) => {
@@ -514,6 +603,10 @@ export const crmGorunumIsleyicileri: HttpHandler[] = [
     if (!TARIH_DESENI.test(hafta) || haftaGunu(hafta) !== 1) {
       return hata(400, 'hafta-gecersiz', 'Hafta bir Pazartesi günü olmalı.');
     }
-    return yanit(zamanCizelgesi(b, hafta));
+    const kayitTuru = new URL(request.url).searchParams.get('kayit_turu');
+    if (kayitTuru !== null && kayitTuru !== 'aday' && kayitTuru !== 'firsat') {
+      return hata(400, 'tur-gecersiz', 'Kayıt türü aday ya da firsat olmalı.');
+    }
+    return yanit(zamanCizelgesi(b, hafta, kayitTuru));
   }),
 ];

@@ -5,7 +5,7 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
 /** Görünüm değişince adresten silinen sorgular. Bunlar yalnız bir görünüme aittir. */
-const GORUNUME_OZEL = new Set(['gorunum', 'secili', 'ay']);
+const GORUNUME_OZEL = new Set(['gorunum', 'secili', 'ay', 'hafta']);
 
 /** Süzgeç değişirken seçili görünümü adreste tutar. */
 export function gorunumuKoru(arama: Record<string, unknown>): { gorunum?: string } {

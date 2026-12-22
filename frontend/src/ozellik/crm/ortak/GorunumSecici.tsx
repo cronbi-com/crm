@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { Sekmeler } from '@/katalog/Sekmeler';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
@@ -28,7 +28,9 @@ export interface GorunumSeciciOzellikleri {
  * Liste görünümü seçici. Aynı kayıtlar birden çok görünümle açılır ve görünüm adreste durur.
  * Masaüstünde görünüm sekmeyle seçilir. Telefonda sekmeler sığmaz ve taşan sekme menüsü
  * sekme listesinin erişilebilirlik kuralını bozar. Bu yüzden telefonda markalı seçim kutusu vardır.
- * Fırsat, aday, kişi, kurum ve destek listesi aynı seçiciyi kullanır.
+ * Masaüstünde de sekmeler sığmayabilir. Örneğin sekiz görünüm 1024 piksele sığmaz.
+ * O zaman da seçim kutusu çizilir. Böylece taşan sekme menüsü hiç görünmez.
+ * Fırsat, aday, kişi, kurum, görev ve destek listesi aynı seçiciyi kullanır.
  */
 export function GorunumSecici({
   etiket,
@@ -39,6 +41,32 @@ export function GorunumSecici({
   children,
 }: GorunumSeciciOzellikleri) {
   const yerlesim = useYerlesim();
+  const kutu = useRef<HTMLElement>(null);
+  /** Sekmelerin taştığı genişlik. Kutu bundan daha genişleyince sekmeler yeniden denenir. */
+  const [tasanGenislik, setTasanGenislik] = useState<number | null>(null);
+  useEffect(() => {
+    const oge = kutu.current;
+    if (!oge || typeof ResizeObserver === 'undefined') return undefined;
+    const olc = () => {
+      const genislik = oge.clientWidth;
+      // Ant Design sekmeler sığmayınca "daha fazla" düğmesini açar. Bu düğme taşmanın işaretidir.
+      const tasiyor =
+        oge.querySelector('.ant-tabs-nav-operations:not(.ant-tabs-nav-operations-hidden)') !== null;
+      setTasanGenislik((onceki) => {
+        if (tasiyor) return genislik;
+        return onceki !== null && genislik > onceki ? null : onceki;
+      });
+    };
+    const boyut = new ResizeObserver(olc);
+    boyut.observe(oge);
+    const sinif = new MutationObserver(olc);
+    sinif.observe(oge, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    return () => {
+      boyut.disconnect();
+      sinif.disconnect();
+    };
+  }, []);
+  const sekmeli = yerlesim === 'masaustu' && tasanGenislik === null;
   const aciklama = secenekler.find((s) => s.kod === secili)?.aciklama;
   const icerik = (
     <div className={stiller.bolum}>
@@ -47,8 +75,8 @@ export function GorunumSecici({
     </div>
   );
   return (
-    <section className={stiller.bolum} aria-labelledby="crm-gorunum-basligi">
-      {yerlesim === 'masaustu' ? (
+    <section ref={kutu} className={stiller.bolum} aria-labelledby="crm-gorunum-basligi">
+      {sekmeli ? (
         <>
           <h2 id="crm-gorunum-basligi" className={stiller.bolumBasligi}>
             {etiket}

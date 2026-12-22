@@ -10,7 +10,7 @@ import { SorguDurumu } from './SorguDurumu';
 
 const HAFTA_BICIMI = /^\d{4}-\d{2}-\d{2}$/;
 
-function Icerik({ cizelge }: { cizelge: ZamanCizelgesi }) {
+function Icerik({ cizelge, adres }: { cizelge: ZamanCizelgesi; adres: string }) {
   const { t } = useTranslation();
   const tablo = useMemo(() => zamanTablosu(t, cizelge), [t, cizelge]);
   return (
@@ -19,7 +19,7 @@ function Icerik({ cizelge }: { cizelge: ZamanCizelgesi }) {
         <h3 className={stiller.bolumBasligi}>{tablo.baslik}</h3>
         <div className={stiller.eylemler}>
           <Link
-            to="/crm/firsatlar"
+            to={adres}
             search={{ gorunum: 'zaman', hafta: tablo.onceki }}
             className={stiller.kayitBaglantisi}
           >
@@ -27,7 +27,7 @@ function Icerik({ cizelge }: { cizelge: ZamanCizelgesi }) {
             {t('crm:gorunum.zaman.onceki')}
           </Link>
           <Link
-            to="/crm/firsatlar"
+            to={adres}
             search={{ gorunum: 'zaman', hafta: tablo.sonraki }}
             className={stiller.kayitBaglantisi}
           >
@@ -127,10 +127,22 @@ function Icerik({ cizelge }: { cizelge: ZamanCizelgesi }) {
  * Etki: Kullanıcı harcadığı süreyi buradan kaydedemez. Sorumlu: CRM özelliğini sürdüren geliştirici.
  * Kapanma koşulu: Sözleşmeye süre ekleme ucu eklenir ve hücre düzenlenebilir olur.
  */
-export default function ZamanGorunumu() {
+export default function ZamanGorunumu({
+  adres = '/crm/firsatlar',
+  kayitTuru,
+}: {
+  /** Çizelgeyi gösteren listenin adresi. Hafta bu adresin sorgusuna yazılır. */
+  adres?: string;
+  /** Verilirse yalnız bu türdeki kayıtlara harcanan süre gösterilir. Süzmeyi sunucu yapar. */
+  kayitTuru?: 'aday' | 'firsat';
+}) {
   const arama: Record<string, unknown> = useSearch({ strict: false });
   const hafta =
     typeof arama.hafta === 'string' && HAFTA_BICIMI.test(arama.hafta) ? arama.hafta : undefined;
-  const sorgu = useZamanCizelgesiSorgusu(hafta);
-  return <SorguDurumu sorgu={sorgu}>{(cizelge) => <Icerik cizelge={cizelge} />}</SorguDurumu>;
+  const sorgu = useZamanCizelgesiSorgusu(hafta, kayitTuru);
+  return (
+    <SorguDurumu sorgu={sorgu}>
+      {(cizelge) => <Icerik cizelge={cizelge} adres={adres} />}
+    </SorguDurumu>
+  );
 }

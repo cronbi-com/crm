@@ -77,6 +77,16 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
             ad: t('crm:gorunum.ad.pivot'),
             aciklama: t('crm:kurumlar.gorunum.aciklama.pivot'),
           },
+          {
+            kod: 'takvim',
+            ad: t('crm:gorunum.ad.takvim'),
+            aciklama: t('crm:kurumlar.gorunum.aciklama.takvim'),
+          },
+          {
+            kod: 'zaman',
+            ad: t('crm:gorunum.ad.zaman'),
+            aciklama: t('crm:kurumlar.gorunum.aciklama.zaman'),
+          },
         ],
         secili: gorunum.secili,
         sec: gorunum.sec,
@@ -88,6 +98,7 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
           ),
       }}
       disaAktar="kurum"
+      iceAktar={{ adres: '/crm/kurumlar/ice-aktar', etiket: t('crm:aktarim.kurum.iceAktar') }}
       model={model}
       eylem={
         <Link to="/crm/mukerrerler" className={stiller.kayitBaglantisi}>
