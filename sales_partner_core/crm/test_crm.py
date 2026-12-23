@@ -248,6 +248,8 @@ class TestAdayKurumuBag(CrmTesti):
 
         def geri_al():
             alan.fieldtype, alan.options = eski
+            # Frappe 16.68 bağ alanlarının listesini meta nesnesinde saklar. Saklanan liste sonraki testi bozmasın.
+            frappe.clear_cache(doctype="CRM Lead")
 
         self.addCleanup(geri_al)
 
