@@ -83,7 +83,12 @@ async function gonder(yol: string, yontem: string, govde?: Satir): Promise<unkno
         body: govde ? JSON.stringify(govde) : undefined,
       });
     } catch {
-      throw agYok();
+      if (yontem === 'GET') throw agYok();
+      throw new ApiHatasi(
+        'baglanti-yok',
+        'Bağlantı koptu. Kayıt yazılmış olabilir. Yeniden denemeden önce listeye bakın.',
+        503,
+      );
     }
   };
   let yanit = await dene(false);
@@ -100,25 +105,34 @@ async function gonder(yol: string, yontem: string, govde?: Satir): Promise<unkno
 const kaynak = (tur: string, ad?: string) =>
   `/api/resource/${encodeURIComponent(tur)}${ad === undefined ? '' : `/${encodeURIComponent(ad)}`}`;
 
-/** Süzgece uyan bütün satırlar. Uzun liste parça parça okunur. */
+/**
+ * Süzgece uyan bütün satırlar, kimlik sırasıyla. Uzun liste parça parça okunur.
+ * Parça, önceki parçanın son kimliğinden başlar. Böylece okuma sürerken silinen kayıt sırayı kaydırmaz.
+ * Sınırdaki kayıt iki kez gelebilir. Bağlı satırları bölünmesin diye bu gereklidir.
+ */
 export async function listele(
   tur: string,
   alanlar: readonly string[],
   suzgecler: readonly Suzgec[] = [],
 ): Promise<Satir[]> {
   const satirlar: Satir[] = [];
+  let sonAd: unknown;
   for (;;) {
     const sorgu = new URLSearchParams({
       fields: JSON.stringify(alanlar),
-      filters: JSON.stringify(suzgecler),
-      order_by: 'creation asc, name asc',
-      limit_start: String(satirlar.length),
+      filters: JSON.stringify(
+        sonAd === undefined ? suzgecler : [...suzgecler, ['name', '>=', sonAd]],
+      ),
+      order_by: 'name asc',
       limit_page_length: String(SAYFA),
     });
     const yanit = (await gonder(`${kaynak(tur)}?${sorgu}`, 'GET')) as { data?: Satir[] } | null;
     const parca = yanit?.data ?? [];
     satirlar.push(...parca);
-    if (parca.length < SAYFA) return satirlar;
+    const yeniSon = parca.at(-1)?.name;
+    // Kimlik ilerlemiyorsa aynı parça yeniden okunurdu.
+    if (parca.length < SAYFA || yeniSon === sonAd) return satirlar;
+    sonAd = yeniSon;
   }
 }
 

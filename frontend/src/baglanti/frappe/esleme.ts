@@ -164,7 +164,6 @@ const kayipNedeniKodu = (ad: unknown): KayipNedeni | null =>
 export const kayipNedeniAdiBul = (kod: string, adlar: readonly string[]): string | null =>
   Object.keys(KAYIP_NEDENI).find((ad) => KAYIP_NEDENI[ad] === kod && adlar.includes(ad)) ??
   adlar.find((ad) => ad === 'Other') ??
-  adlar[0] ??
   null;
 
 /** Son sözcük soyadıdır. Tek sözcüklü adın soyadı boştur. */

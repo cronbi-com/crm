@@ -168,6 +168,55 @@ describe('Frappe getiricisi', () => {
     expect(govde.aday).toMatchObject({ durum: 'yeni' });
   });
 
+  it('kayıt yazılıp ekran yenilenemezse kullanıcı yeniden göndermemesi gerektiğini okur', async () => {
+    const iste = await kur();
+    await iste('GET', '/crm/adaylar');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((girdi: RequestInfo | URL, secenek?: RequestInit) =>
+        yazilan.length > 0 ? Promise.reject(new TypeError('ağ yok')) : sahteFrappe(girdi, secenek),
+      ),
+    );
+    const yanit = await iste('PATCH', '/crm/adaylar/CRM-LEAD-2026-00001', {
+      durum: 'gorusuluyor',
+      surum: '2026-12-20 10:00:00',
+    });
+    expect(yazilan).toHaveLength(1);
+    expect(yanit).toMatchObject({ durum: 409, govde: { kod: 'kismi-kayit' } });
+  });
+
+  it('uzun listede parça arasında kayıt silinse de öteki kayıtlar atlanmaz', async () => {
+    const an = '2026-12-20 10:00:00';
+    const ad = (i: number) => `CRM-LEAD-${String(i).padStart(5, '0')}`;
+    const adaylar = Array.from({ length: 5003 }, (_, i) => ({
+      name: ad(i),
+      lead_name: `Aday ${i}`,
+      status: 'New',
+      creation: an,
+      modified: an,
+    }));
+    let okuma = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((girdi: RequestInfo | URL, secenek?: RequestInit) => {
+        const adres = new URL(String(girdi));
+        if (decodeURIComponent(adres.pathname) !== '/api/resource/CRM Lead') {
+          return sahteFrappe(girdi, secenek);
+        }
+        const suzgec = JSON.parse(adres.searchParams.get('filters') ?? '[]') as string[][];
+        const alt = suzgec.find(([alan]) => alan === 'name')?.[2] ?? '';
+        const bas = Number(adres.searchParams.get('limit_start') ?? 0);
+        const data = adaylar.filter((a) => a.name >= alt).slice(bas, bas + 5000);
+        okuma += 1;
+        if (okuma === 1) adaylar.shift();
+        return Promise.resolve(json({ data }));
+      }),
+    );
+    const iste = await kur();
+    expect((await iste('GET', `/crm/adaylar/${ad(5000)}`)).durum).toBe(200);
+    expect(okuma).toBe(2);
+  });
+
   it('satış ekibine başkasına atama yetkisi vermez', async () => {
     roller = ['Sales User'];
     const iste = await kur();

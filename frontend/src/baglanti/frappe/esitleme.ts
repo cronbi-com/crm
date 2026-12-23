@@ -135,6 +135,9 @@ async function oku(tur: Tur, sonra?: string): Promise<Satir[]> {
     [...ALANLAR[tur], ...ORTAK_ALANLAR],
     sonra ? [['modified', '>=', sonra]] : [],
   );
+  // Uygulama eski kaydın önce geldiğini varsayar.
+  const an = (s: Satir) => String(s.creation);
+  satirlar.sort((x, y) => (an(x) < an(y) ? -1 : an(x) > an(y) ? 1 : 0));
   if (tur !== 'CRM Deal') return satirlar;
   // Her bağlı kişi ayrı satır gelir. Fırsatın asıl kişisi seçilir.
   const tekil = new Map<string, Satir>();

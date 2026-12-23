@@ -86,7 +86,16 @@ async function yaz(istek: Request, adres: string): Promise<Response> {
     await tazele(true).catch(() => undefined);
     throw hata;
   }
-  await tazele(true);
+  try {
+    await tazele(true);
+  } catch {
+    // Kayıt yazıldı. "Bağlanılamadı" denirse kullanıcı aynı kaydı ikinci kez açar.
+    throw new ApiHatasi(
+      'kismi-kayit',
+      'Kayıt yazıldı ama ekran yenilenemedi. Yeniden göndermeyin, sayfayı yenileyin.',
+      409,
+    );
+  }
   const okunan = await yerelSira(() =>
     yerelYanit(new Request(`${new URL(istek.url).origin}${API_KOKU}${sonuc.oku}`)),
   );

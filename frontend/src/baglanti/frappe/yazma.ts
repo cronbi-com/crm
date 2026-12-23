@@ -107,6 +107,8 @@ const adayEkle: Hazirlayici = () => {
   return async () => {
     const durum = adayDurumAdiBul('yeni', crmListeleri().adayDurumlari);
     const kaynak = kaynakAdiBul(a.kaynak, crmListeleri().kaynaklar);
+    // "Diğer" kaynağı Frappe'de boş alandır. Öteki kaynak sessizce kaybolmaz.
+    if (!kaynak && a.kaynak !== 'diger') throw eksikListe('kaynak');
     const kayit = await ekle('CRM Lead', {
       ...adiBol(a.ad),
       organization: await kurumuBulYaDaAc(a.kurum_adi),
