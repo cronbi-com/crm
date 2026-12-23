@@ -3,6 +3,7 @@
  * hazırlar. İşletme sahibi e-posta ayarlarını görür, kaydeder ve bağlantıyı sınar.
  */
 import { act } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
@@ -44,6 +45,30 @@ describe('useEpostaGonderimi', () => {
       (m) => m.onizleme?.konu === 'Sağlık raporu ve İŞKUR işleri için kısa bir not',
     );
     expect(sonra.onizlemeHatasi).toBeNull();
+  });
+
+  it('projenin hazır metni yoksa beklemez, sunucunun cümlesini gösterir', async () => {
+    const cumle = 'Bu projenin teklif belgesi ve e-posta metni henüz hazır değil.';
+    sunucu.use(
+      http.get('*/api/v1/crm/eposta/secenekler', () =>
+        HttpResponse.json({
+          kitleler: [],
+          kartlar: [],
+          urunler: [],
+          en_cok_kart: 3,
+          gonderim_hazir: false,
+          gonderim_cumlesi: cumle,
+        }),
+      ),
+      http.post('*/api/v1/crm/eposta/onizle', () =>
+        HttpResponse.json({ kod: 'hazir-metin-yok', mesaj: cumle }, { status: 409 }),
+      ),
+    );
+    const m = await bekle(gonderim(ADAY), (x) => x.onizlemeHatasi !== null);
+    expect(m.durum).toBe('hazir');
+    expect(m.hazir).toBe(false);
+    expect(m.onizleme).toBeNull();
+    expect(m.onizlemeHatasi).toBe(cumle);
   });
 
   it('e-postayı gönderir, sonucu cümleyle söyler ve ikinci kez göndermez', async () => {

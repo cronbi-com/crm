@@ -53,6 +53,7 @@ KAYNAK_ADLARI = {
     "tavsiye": "Tavsiye",
     "fuar": "Fuar",
     "telefon": "Telefon",
+    "diger": "Diğer",
 }
 
 KAYIP_NEDENLERI = [
@@ -64,6 +65,10 @@ KAYIP_NEDENLERI = [
     {"kod": "diger", "ad": "Başka neden"},
 ]
 KAYIP_NEDENI_ADLARI = {n["kod"]: n["ad"] for n in KAYIP_NEDENLERI}
+
+# `crm/veri` klasöründeki teklif belgesi, tanıtım e-postası ve logo yalnız bu projelerindir.
+# Başka proje bu metinlerle belge üretemez. Böylece müşteri yanlış firmanın adını ve logosunu görmez.
+HAZIR_METIN_PROJELERI = ("segika",)
 
 GORUSME_TURLERI = ("arama", "eposta", "toplanti", "ziyaret")
 
@@ -103,6 +108,7 @@ VARSAYILAN_ESLEME = {
         "tavsiye": "Reference",
         "fuar": "Exhibition",
         "telefon": "Cold Calling",
+        "diger": "Other",
     },
     "CRM Lost Reason": {
         "fiyat": "Pricing",
@@ -113,6 +119,10 @@ VARSAYILAN_ESLEME = {
         "diger": "Other",
     },
 }
+
+# Frappe CRM'in bazı sürümlerinde hazır gelmeyen kayıtlar. Kayıt yoksa kurulum açar.
+# Durum ve aşama kayıtları burada yoktur: onların türü, sırası ve olasılığı da vardır.
+ACILABILEN_TABLOLAR = {"CRM Lead Source": "source_name"}
 
 NOT_EN_UZUN = 1000
 # Bir istekte okunan en çok kayıt sayısı. Sınır P-3 kuralı içindir.

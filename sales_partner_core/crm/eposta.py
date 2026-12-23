@@ -46,7 +46,7 @@ from sales_partner_core.crm import teklif_belgesi as belge_sablonu
 from sales_partner_core.crm import denetim
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.kayitlar import gorunen_ad, hareket_yaz, nesne, surum_eski
-from sales_partner_core.crm.sabitler import TABLOLAR
+from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
 from sales_partner_core.crm.teklif import teklif_bul
 from sales_partner_core.crm.yetki import kullanicinin_projesi, projesinde, yazma_izni
@@ -68,6 +68,7 @@ TEKLIF_GIRISI = (
 )
 TEKLIF_KAPANISI = "Sorunuz olursa bu e-postayı yanıtlayabilirsiniz."
 DOVIZ_SIMGELERI = {"USD": "$", "EUR": "€"}
+METIN_YOK_CUMLESI = "Bu projenin teklif belgesi ve e-posta metni henüz hazır değil. Yöneticinize haber verin."
 KUYRUK_CUMLESI = "E-postayı gönderim kuyruğuna aldık."
 # wkhtmltopdf seçenekleri. Belge sayfayı kendi doldurur: kenar boşluğu sıfırdır ve küçültme kapalıdır.
 # Belge betik çalıştırmaz ve sunucudaki dosyaları okuyamaz.
@@ -93,6 +94,17 @@ def adres_yok() -> ApiHatasi:
 
 def hazir_degil() -> ApiHatasi:
     return ApiHatasi(409, "eposta-hazir-degil", "E-posta ayarları eksik. İşletme sahibi ayarları tamamlamalı.")
+
+
+def metin_yok() -> ApiHatasi:
+    return ApiHatasi(409, "hazir-metin-yok", METIN_YOK_CUMLESI)
+
+
+def hazir_metin_var(proje: str | None) -> bool:
+    """Projenin teklif belgesi ve e-posta metni var mı? Örnek veri yüklüyken bütün projeler hazır metni kullanır."""
+    from sales_partner_core.crm.yollar import ornek_veri_mi
+
+    return proje in HAZIR_METIN_PROJELERI or ornek_veri_mi()
 
 
 def alan_hatasi(mesaj: str) -> ApiHatasi:
@@ -191,6 +203,13 @@ def imza_bul(b: Baglam, ayar) -> dict:
         "telefon": kendi.get("telefon") or ayar.imza_telefonu or "",
         "eposta": kullanici_adresi(b),
     }
+
+
+def imza_kurumu(b: Baglam, ayar) -> str:
+    """Destek yanıtının imzasındaki kurum adı. Hazır metni olmayan projede ayardaki firma ya da proje adı yazılır."""
+    if hazir_metin_var(b.proje):
+        return "Segika"
+    return ayar.firma_adi or frappe.db.get_value("SP Proje", b.proje, "ad") or ""
 
 
 def imza_getir(b: Baglam) -> dict:
@@ -411,6 +430,15 @@ def _mailgun_alanini_dene(belge, api_key: str) -> tuple[str, str]:
 
 
 def secenekler(b: Baglam) -> dict:
+    if not hazir_metin_var(b.proje):
+        return {
+            "kitleler": [],
+            "kartlar": [],
+            "urunler": [],
+            "en_cok_kart": sablon.veri()["en_cok_kart"],
+            "gonderim_hazir": False,
+            "gonderim_cumlesi": METIN_YOK_CUMLESI,
+        }
     veri = sablon.veri()
     hazir = hazir_mi(ayar_belgesi(b.proje))
     return {
@@ -534,6 +562,8 @@ def hazirla(b: Baglam, govde) -> dict:
         raise alan_hatasi("E-postanın türünü seçin.")
     if tur == "teklif" and govde.get("kayit_turu") != "firsat":
         raise alan_hatasi("Teklif fırsata gönderilir.")
+    if not hazir_metin_var(b.proje):
+        raise metin_yok()
     d = Depo(b)
     kayit, alici = alici_bul(d, govde.get("kayit_turu"), govde.get("kayit_kodu"))
     ayar = ayar_belgesi(b.proje)
@@ -660,6 +690,8 @@ def teklif_belgesi_html(b: Baglam, d: Depo, teklif: dict) -> str:
 
     Belgeyi hazırlayan kişi oturumdaki kullanıcıdır. Alıcı fırsatın kişisidir. Kişi yoksa belge "Sayın Yetkili" diye başlar.
     """
+    if not hazir_metin_var(b.proje):
+        raise metin_yok()
     firsat = d.bul("firsat", teklif["firsat_kodu"])
     kisi = d.bul("kisi", firsat["kisi_kodu"]) if firsat["kisi_kodu"] else None
     alici = {"ad": kisi["ad"] if kisi else "", "firma": gorunen_ad(d, "kurum", firsat["kurum_kodu"]) or ""}

@@ -59,17 +59,19 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
   const anahtar = useRef<string | null>(null);
 
   const ilkKitle = secenekler.data?.kitleler[0]?.kod;
+  // Projenin hazır metni yoksa kitle listesi boş gelir. İstek yine gider ve sunucu nedenini söyler.
+  const seceneklerGeldi = secenekler.data !== undefined;
   const istek = useMemo<EpostaIstegi | null>(() => {
     if (!hedef || !gecerli) return null;
-    if (hedef.tur === 'tanitim' && ilkKitle === undefined) return null;
+    if (hedef.tur === 'tanitim' && !seceneklerGeldi) return null;
     return {
       tur: hedef.tur,
       kayit_turu: hedef.kayitTuru,
       kayit_kodu: hedef.kayitKodu,
       ...(hedef.teklifKodu ? { teklif_kodu: hedef.teklifKodu } : {}),
-      alanlar: sade(hedef.tur === 'tanitim' ? { kitle: ilkKitle, ...canli } : canli),
+      alanlar: sade(hedef.tur === 'tanitim' && ilkKitle ? { kitle: ilkKitle, ...canli } : canli),
     };
-  }, [hedef, gecerli, ilkKitle, canli]);
+  }, [hedef, gecerli, ilkKitle, seceneklerGeldi, canli]);
   const onizlemeSorgusu = useEpostaOnizlemeSorgusu(istek);
   const sorguHatasi = onizlemeSorgusu.error instanceof ApiHatasi ? onizlemeSorgusu.error : null;
   const onizleme = onizlemeSorgusu.isError ? null : (onizlemeSorgusu.data ?? null);

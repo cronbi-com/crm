@@ -15,6 +15,8 @@ website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "pan
 # Frappe CRM tablolarına eklenen alanlar ve kod eşlemeleri her göçten sonra denetlenir.
 # İşlev yeniden çalışınca zarar vermez. Frappe CRM kurulu değilse hiçbir şey yapmaz.
 after_migrate = ["sales_partner_core.crm.kurulum.calistir"]
+# Uygulama Frappe CRM bulunan siteye sonradan kurulunca da aynı işlev çalışır.
+after_install = "sales_partner_core.crm.kurulum.calistir"
 
 # Proje yalıtımı Frappe'nin kendi yollarında da geçerlidir: `/api/resource`, `frappe.client`, `/app` ve `/crm`.
 # İş kuralı `crm/proje_izni.py` dosyasındadır. Kancalar yalnız proje kullanıcısında çalışır ve yalnız daraltır.

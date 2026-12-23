@@ -353,6 +353,7 @@ const KAYNAK_ADLARI: Record<Sema<'CrmAdayKaynagi'>, string> = {
   tavsiye: 'Tavsiye',
   fuar: 'Fuar',
   telefon: 'Telefon',
+  diger: 'Diğer',
 };
 /** Aday hunisinin adımları. Kayıp aday adım değildir. */
 const ADAY_HUNI_ADIMLARI: readonly AdayDurumu[] = ['yeni', 'gorusuluyor', 'uygun', 'donustu'];

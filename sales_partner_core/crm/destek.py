@@ -1127,10 +1127,10 @@ def talep_guncelle(b: Baglam, kod: str, govde) -> dict:
 # --- Yazma: yanıt ve iç not ---------------------------------------------------------------
 
 
-def _yanit_govdesi(alici_adi: str, metin: str, gonderen: dict) -> tuple[str, str]:
+def _yanit_govdesi(alici_adi: str, metin: str, gonderen: dict, kurum: str = "Segika") -> tuple[str, str]:
     """Yanıt e-postasının HTML ve düz metin gövdesi: selam, yanıt ve imza."""
     selam = sablon.selam(alici_adi)
-    imza = sablon.imza(gonderen)
+    imza = sablon.imza(gonderen, kurum)
     paragraflar = [p for p in metin.split("\n\n") if p.strip()]
     govde_html = (
         f"<p>{html.escape(selam)}</p>"
@@ -1161,7 +1161,7 @@ def _yaniti_gonder(t: Talepler, satir: dict, metin: str) -> None:
     kod_eki = f" ({satir['kod']})"
     konu = f"Re: {satir['konu'][: 140 - 4 - len(kod_eki)]}{kod_eki}"
     imza = eposta.imza_bul(b, ayar)
-    govde_html, duz_metin = _yanit_govdesi(satir["musteri_adi"], metin, imza)
+    govde_html, duz_metin = _yanit_govdesi(satir["musteri_adi"], metin, imza, eposta.imza_kurumu(b, ayar))
     kayit = frappe.get_doc(
         {
             "doctype": eposta.GONDERIM_TABLOSU,

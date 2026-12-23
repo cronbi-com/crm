@@ -34,6 +34,8 @@ function kaynakAdi(t: TFunction, kaynak: Aday['kaynak']): string {
       return t('crm:kaynak.fuar');
     case 'telefon':
       return t('crm:kaynak.telefon');
+    case 'diger':
+      return t('crm:kaynak.diger');
   }
 }
 

@@ -29,6 +29,7 @@ CrmAdayKaynagi:
     - tavsiye
     - fuar
     - telefon
+    - diger
 CrmIsZamani:
   type: string
   description: >-
