@@ -1001,10 +1001,20 @@
   "aktarim": {
     "disaAktar": "Listeyi dışa aktarın",
     "indirildi": "Dosyayı indirdiniz. Dosya Excel ile açılır.",
+    "dosyaTuru": {
+      "etiket": "Dosya türünü seçin",
+      "xlsx": "Excel dosyası",
+      "csv": "CSV dosyası",
+      "aciklama": {
+        "xlsx": "Excel dosyası tek sayfalıdır ve Excel ile açılır.",
+        "csv": "CSV dosyası düz metindir. Başka programlar da bu dosyayı açar."
+      }
+    },
     "iceAktar": "Adayları içe aktarın",
     "dosyaBasligi": "Dosyayı seçin",
     "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Kurum, Telefon, E-posta.",
     "dosyaExcel": "Excel dosyasında yalnız ilk sayfa okunur. Satırları sunucu denetler.",
+    "dosyaOzelAlan": "Sütunun başlığı bir özel alanın adıysa sunucu o sütunu da okur.",
     "dosyaSec": "Dosya seçin",
     "dosyaEtiketi": "Excel ya da CSV dosyası",
     "secilen": "\"{{ad}}\" dosyasını seçtiniz.",

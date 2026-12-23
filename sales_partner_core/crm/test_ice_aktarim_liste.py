@@ -80,7 +80,11 @@ class TestSatirListesi(AktarimTesti):
             [[1, "Deniz Aktaş, Aktaş Züccaciye", "yeni"], [2, "Ayşe Korkmaz, Korkmaz Züccaciye", "mukerrer"]],
         )
         self.assertEqual(liste["cumle"], "1 aday eklenecek. 1 satır eklenmeyecek.")
-        self.assertEqual(sorted(liste["satirlar"][0]), ["ad", "cumle", "durum", "eposta", "kurum_adi", "ozet", "sira", "telefon"])
+        # `ozel_alanlar` satırdan okunan özel alan değerleridir. Özel alan sütunu olmayan dosyada boş listedir.
+        self.assertEqual(
+            sorted(liste["satirlar"][0]), ["ad", "cumle", "durum", "eposta", "kurum_adi", "ozel_alanlar", "ozet", "sira", "telefon"]
+        )
+        self.assertTrue(all(s["ozel_alanlar"] == [] for s in liste["satirlar"]))
         # İkisi de gelirse sunucu satır listesini kullanır.
         _, ikisi = self.onizle(satirlar=ADAY_SATIRLARI, csv="Ad;Kurum\r\nBaşka;Kurum", kaynak="fuar")
         self.assertEqual(ikisi, liste)

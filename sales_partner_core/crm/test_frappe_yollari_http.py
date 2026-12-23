@@ -136,6 +136,8 @@ ACIK_SAYFALAR = ("/", "/login", "/update-password", "/me", "/assets/frappe/image
 # Geçici kayıtların adı bu önekle başlar. İşaret geçici kayıtlarla aynı işlemde yazılır.
 GECICI = "sp-http-gecici-"
 ISARET = "sp_http_testi_gecici"
+# Geçici kayıt eklenmeden önceki kod sayaçları. Temizlik sayaçları bu değerlere geri alır.
+SAYAC_ISARETI = "sp_http_testi_sayaclar"
 ORNEK_KULLANICI_ROLLERI = {SAHIP: "Sales Manager", ORTAK: "Sales User", SAHIP2: "Sales Manager", ORTAK2: "Sales User"}
 
 
@@ -160,6 +162,94 @@ def isareti_yaz(adlar: list[str]) -> None:
     """Geçici kayıtların adını site değerine yazar. Çağıran aynı işlemi sonra kesinleştirir."""
     onceki = json.loads(frappe.db.get_global(ISARET) or "[]")
     frappe.db.set_global(ISARET, json.dumps(sorted({*onceki, *adlar})))
+
+
+# Temizliğin geri aldığı kod sayaçları: sayacın öneki, tablosu ve kodu taşıyan alan.
+# Yalnız temizliğin satırlarını sildiği tabloların sayaçları geri alınır.
+# Öteki uygulamaların günlük tablolarında testin satırları kalır. O sayaçlar geri alınırsa sonraki kod çakışır.
+SAYAC_TABLOLARI = {
+    "ADY-": ("CRM Lead", "sp_kod"),
+    "CRM-LEAD-": ("CRM Lead", "name"),
+    "GRV-": ("CRM Task", "sp_kod"),
+    "BLD-": ("SP CRM Bildirim", "name"),
+    "DNT-": ("SP CRM Denetim", "name"),
+    "HRK-": ("SP CRM Hareket", "name"),
+    "KLN-": ("SP Kullanici Profili", "kod"),
+}
+
+
+def sayaclari_isaretle() -> None:
+    """Kod sayaçlarının şimdiki değerlerini site değerine yazar. Çağıran aynı işlemi sonra kesinleştirir.
+
+    Geçici kullanıcı profil, aday, görev, bildirim ve denetim satırı yazar. Her satır bir kod sayacını ilerletir.
+    Sayaç geri alınmazsa örnek verinin sonraki kodları kayar.
+    İşaret zaten varsa değişmez: en eski değerler geçerlidir.
+    """
+    if frappe.db.get_global(SAYAC_ISARETI):
+        return
+    sayaclar = {ad: deger for ad, deger in frappe.db.sql("select name, current from `tabSeries`") if ad.startswith(tuple(SAYAC_TABLOLARI))}
+    frappe.db.set_global(SAYAC_ISARETI, json.dumps(sayaclar))
+
+
+def en_buyuk_kod(sayac: str) -> int:
+    """Sayacın tablosunda duran en büyük kod numarası. Örnek: `ADY-0012` için 12 döner."""
+    tablo, alan = SAYAC_TABLOLARI[next(onek for onek in SAYAC_TABLOLARI if sayac.startswith(onek))]
+    satir = frappe.db.sql(
+        f"select max(cast(substring(`{alan}`, %s) as unsigned)) from `tab{tablo}` where `{alan}` like %s",
+        (len(sayac) + 1, f"{sayac}%"),
+    )
+    return int(satir[0][0] or 0)
+
+
+def sayaclari_geri_al() -> None:
+    """Kod sayaçlarını işaretteki değerlere geri alır ve işareti siler. İşlemi çağıran kesinleştirir.
+
+    Sayaç hiçbir zaman tabloda duran en büyük kodun altına inmez. Örneğin test sürerken başka biri kayıt eklediyse
+    sayaç o kaydın kodunda kalır. Böylece sonraki kod var olan bir kodla çakışmaz.
+    """
+    isaret = frappe.db.get_global(SAYAC_ISARETI)
+    if not isaret:
+        return
+    onceki = json.loads(isaret)
+    for ad, simdiki in frappe.db.sql("select name, current from `tabSeries`"):
+        if not ad.startswith(tuple(SAYAC_TABLOLARI)):
+            continue
+        hedef = max(int(onceki.get(ad, 0)), en_buyuk_kod(ad))
+        if simdiki > hedef:
+            frappe.db.sql("update `tabSeries` set current = %s where name = %s", (hedef, ad))
+    frappe.defaults.clear_default(key=SAYAC_ISARETI)
+
+
+def gecici_crm_kayitlarini_sil() -> None:
+    """Geçici kullanıcıların açtığı adayları, görevleri ve onlara bağlı satırları siler. İşlemi çağıran kesinleştirir."""
+    onek = f"{GECICI}%"
+    adaylar = frappe.get_all("CRM Lead", or_filters={"lead_owner": ("like", onek), "owner": ("like", onek)}, pluck="name")
+    gorevler = frappe.get_all("CRM Task", or_filters={"owner": ("like", onek), "assigned_to": ("like", onek)}, pluck="name")
+    if adaylar:
+        gorevler = sorted({*gorevler, *frappe.get_all("CRM Task", filters={"reference_docname": ("in", adaylar)}, pluck="name")})
+    for tablo, adlar in (("CRM Task", gorevler), ("CRM Lead", adaylar)):
+        for ad in adlar:
+            frappe.delete_doc(tablo, ad, force=True, ignore_permissions=True, delete_permanently=True)
+            frappe.db.delete("Comment", {"reference_doctype": tablo, "reference_name": ad})
+            frappe.db.delete("Comment", {"comment_type": "Deleted", "subject": f"{tablo} {ad}"})
+            frappe.db.delete("Version", {"ref_doctype": tablo, "docname": ad})
+            frappe.db.delete("ToDo", {"reference_type": tablo, "reference_name": ad})
+            frappe.db.delete("DocShare", {"share_doctype": tablo, "share_name": ad})
+            frappe.db.delete("Deleted Document", {"deleted_doctype": tablo, "deleted_name": ad})
+            for ek_tablo in ("CRM Notification", "Notification Log"):
+                if frappe.db.exists("DocType", ek_tablo):
+                    alan = "reference_name" if ek_tablo == "CRM Notification" else "document_name"
+                    if frappe.get_meta(ek_tablo).has_field(alan):
+                        frappe.db.delete(ek_tablo, {alan: ad})
+    # Bu uygulamanın iç tabloları: bildirim, denetim kaydı ve kayıt geçmişi.
+    frappe.db.delete("SP CRM Bildirim", {"alici": ("like", onek)})
+    frappe.db.delete("SP CRM Denetim", {"kullanici": ("like", onek)})
+    for tablo in ("SP CRM Hareket", "SP CRM Bildirim", "SP CRM Denetim", "CRM Status Change Log"):
+        if frappe.db.exists("DocType", tablo):
+            frappe.db.delete(tablo, {"owner": ("like", onek)})
+    for tablo in ("ToDo", "Notification Log", "CRM Notification", "Comment", "Version"):
+        if frappe.db.exists("DocType", tablo):
+            frappe.db.delete(tablo, {"owner": ("like", onek)})
 
 
 def gecici_izleri_sil() -> None:
@@ -187,8 +277,9 @@ def gecici_izleri_sil() -> None:
         (icinde, "Contact Geçici Test%", icinde, onek),
     )
     frappe.db.sql("delete from `tabDeleted Document` where deleted_name like %s or data like %s", (onek, icinde))
-    if frappe.db.exists("DocType", "Role Change Log") and frappe.get_meta("Role Change Log").has_field("user"):
-        frappe.db.delete("Role Change Log", {"user": ("like", onek)})
+    # tradehub_core iki günlük tutar: `Role Change Log` ve `Authorization Decision Log`.
+    # İkisi de silinmez kayıttır, uygulama silmeyi yasaklar. Test bu yasağı aşmaz: o satırlar sitede kalır.
+    # Geçici kullanıcıya rol verilince ve dosya yüklenince bu günlüklere satır yazılır.
 
 
 def gecici_kullaniciyi_sil(eposta: str) -> None:
@@ -209,11 +300,13 @@ def gecici_kayitlari_supur() -> list[str]:
     isaretliler = json.loads(frappe.db.get_global(ISARET) or "[]")
     kullanicilar = {a for a in isaretliler if "@" in a} | set(frappe.get_all("User", filters={"name": ("like", f"{GECICI}%")}, pluck="name"))
     dosyalar = frappe.get_all("File", filters={"file_name": ("like", f"{GECICI}%")}, pluck="name")
+    gecici_crm_kayitlarini_sil()
     for eposta in sorted(kullanicilar):
         gecici_kullaniciyi_sil(eposta)
     for dosya in dosyalar:
         frappe.delete_doc("File", dosya, force=True, ignore_permissions=True, delete_permanently=True)
     gecici_izleri_sil()
+    sayaclari_geri_al()
     frappe.defaults.clear_default(key=ISARET)
     frappe.db.commit()
     return [*sorted(kullanicilar), *dosyalar]
@@ -235,10 +328,12 @@ def kisi_kartini_bekle(eposta: str, sure: int = 20) -> None:
 def gecici_kullanici(rol: str, *frappe_rolleri: str) -> tuple[str, str]:
     """İkinci projede geçici bir kullanıcı açar. `(adres, parola)` döner. Parola rastgeledir ve hiçbir yere yazılmaz.
 
-    Kullanıcı, profili ve işaret aynı işlemde kesinleşir. Süreç bu noktadan sonra kesilirse sonraki çalışma süpürür.
+    Kullanıcı, profili, sayaç işareti ve kullanıcı işareti aynı işlemde kesinleşir. Süreç bu noktadan sonra kesilirse sonraki çalışma süpürür.
     """
     frappe.db.rollback()
     frappe.set_user("Administrator")
+    # Profil bir kod sayacını ilerletir. Sayaçlar önce işaretlenir, temizlik onları geri alır.
+    sayaclari_isaretle()
     eposta = f"{GECICI}{frappe.generate_hash(length=8)}@ornek.test"
     gecici_parola = frappe.generate_hash(length=24)
     kullanici = frappe.get_doc(

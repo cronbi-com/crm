@@ -764,6 +764,10 @@ docker compose exec -T -e SP_ORNEK_PAROLA=<örnek kullanıcıların parolası> b
 - Geçici kullanıcının adresi ve geçici dosyanın adı `sp-http-gecici-` ile başlar. Parola her çalışmada rastgele üretilir.
 - Bir geçici kullanıcı API anahtarı alır. Öteki `System Manager` rolü alır. Örnek kullanıcılara rol ya da anahtar yazılmaz.
 - Süreç yarıda kesilirse geçici kayıt sitede kalır. Sonraki çalışma o kayıtları başta süpürür.
+- Geçici kullanıcı profil, aday ve görev yazınca kod sayaçları ilerler. Temizlik bu sayaçları geri alır.
+- Sayaç hiçbir zaman tabloda duran en büyük kodun altına inmez. Böylece sonraki kod var olan kodla çakışmaz.
+- tradehub_core iki günlük tutar: `Role Change Log` ve `Authorization Decision Log`. Uygulama bu satırların silinmesini yasaklar.
+- Testler bu yasağı aşmaz. Geçici kullanıcıya rol verilince ve dosya yüklenince yazılan günlük satırları sitede kalır.
 - Örnek kullanıcıda fazladan bir rol ya da bir API anahtarı varsa testler atlanmaz, kalır.
 
 Yazma izni role göre değişir. Kural tek yerdedir: `crm/yetki.py` dosyasındaki `yazma_izni` işlevi.
@@ -821,13 +825,47 @@ docker compose exec -T backend bench --site sales-partner.localhost run-tests --
 docker compose exec -T backend bench --site sales-partner.localhost set-config allow_tests false
 ```
 
-Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/test_proje_yalitimi.py`, `crm/test_ayar_yalitimi.py`, `crm/test_frappe_yollari.py`, `crm/test_frappe_yollari_http.py` ve `hakedis/test_frappe.py` dosyalarındadır. Her test yazdığını geri alır. `sales_partner_core/sinama.py` bir isteği gerçek yönlendiriciden geçirir. 23 Aralık 2026 Çarşamba günü uygulamanın 895 bench testi geçti. 1 test atlandı.
+Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/test_proje_yalitimi.py`, `crm/test_ayar_yalitimi.py`, `crm/test_excel_aktarim.py`, `crm/test_frappe_yollari.py`, `crm/test_frappe_yollari_http.py`, `crm/test_okuma_yazilari.py`, `crm/test_okuma_yazilari_http.py` ve `hakedis/test_frappe.py` dosyalarındadır. Her test yazdığını geri alır. `sales_partner_core/sinama.py` bir isteği gerçek yönlendiriciden geçirir. 23 Aralık 2026 Çarşamba günü uygulamanın 937 bench testi geçti. 1 test atlandı.
 
 ### Arama, dışa aktarma ve içe aktarma
 
 - `GET /crm/ara?q=` adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama en az 2 harf ister.
-- `GET /crm/disa-aktar?tur=` CSV dosyası döner. Dosya UTF-8 işaretiyle başlar ve noktalı virgülle ayrılır.
-- Formül gibi başlayan hücrenin başına kesme işareti konur. Telefon `+` ile başladığı için bu kurala girer.
+
+#### Dışa aktarma
+
+`GET /crm/disa-aktar?tur=&bicim=` bir listeyi dosya olarak verir. Listeler aday, fırsat, kişi ve kurum listeleridir.
+
+| `bicim` | Dosya | Örnek dosya adı |
+|---|---|---|
+| verilmez ya da `csv` | CSV dosyası. UTF-8 işaretiyle başlar ve noktalı virgülle ayrılır. | `adaylar.csv` |
+| `xlsx` | Tek sayfalı Excel dosyası. Sayfanın adı "Adaylar", "Fırsatlar", "Kişiler" ya da "Kurumlar" olur. | `adaylar.xlsx` |
+
+- Tanınmayan `bicim` değeri 400 `bicim-gecersiz` döner. Cümle şudur: "Dosya biçimini listeden seçin."
+- Boş `bicim` değeri de tanınmayan değerdir. Sunucu önce `tur` değerini denetler.
+- İki dosya aynı tablodan üretilir. Başlıklar, satırlar ve sıra aynıdır.
+- Kayıt türünün açık özel alanları son sütunlar olur. Bu kural dört listede de geçerlidir.
+- İzin, kapsam ve proje kuralı iki dosyada aynıdır. Ortak yalnız kendi kayıtlarını indirir.
+- İki dosya denetim kaydına aynı cümleyi yazar. Cümle dosyanın türünü söylemez.
+- Dışa aktarma bir `GET` isteğidir. Frappe `GET` isteğinin yazdıklarını geri alır.
+- Bu yüzden uç Frappe'ye yazıyı kesinleştirmesini söyler. Denetim kaydı böylece kalıcı olur.
+
+Excel dosyasının hücre kuralı şudur:
+
+- CSV dosyasında düz sayı yazan değer sayı hücresidir. Örnekler fırsatın tutarı ve sayı türündeki özel alandır.
+- Öteki bütün değerler metin hücresidir. Metin CSV hücresindeki metnin aynısıdır.
+- Tarih de metin hücresidir. Örnek: `2026-11-30`. Böylece Excel tarihi kendi biçimine çevirmez.
+- Boş değer boş hücredir. Hücre hiç yazılmaz.
+- Dosyayı `openpyxl` yazar. Bu kütüphane Frappe ile gelir. Yeni bir bağımlılık eklenmedi.
+
+Formül koruması iki dosyada da vardır:
+
+- Bazı metinler formül gibi başlar. Bu metinler `=`, `+`, `-`, `@`, sekme ya da satır başı ile başlar.
+- Sunucu bu metnin başına kesme işareti koyar. Böylece Excel hücreyi çalıştırmaz.
+- Telefon `+` ile başladığı için bu kurala girer. Örnek: `'+90 555 000 01 02`.
+- Excel dosyasında bu değer metin hücresidir. Dosyada hiç formül hücresi yoktur.
+
+#### İçe aktarma
+
 - `POST /crm/ice-aktar/onizle` dosyayı denetler, kayıt eklemez. `POST /crm/ice-aktar` yalnız yeni satırları ekler.
 - İçe aktarma üç listeyi ekler: aday, kişi ve kurum. Gövdedeki `liste` alanı listeyi seçer. Alan yoksa liste adaydır.
 - Dosya iki biçimde gelir. `csv` alanı CSV metnidir. `satirlar` alanı Excel'den çevrilmiş satır listesidir.
@@ -839,7 +877,47 @@ Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/tes
 - E-posta adresi Türkçe kurala göre küçültülmez. Türkçe kural "I" harfini "ı" yapar ve adres eşleşmez.
 - Ortağın içe aktardığı kaydın sorumlusu kendisidir. Yönetim ekibi üç listede de satış temsilcisini seçer.
 - Yönetim ekibi yalnız kendi projesindeki temsilciyi seçebilir.
-- Dışa aktarmada kayıt türünün açık özel alanları son sütunlar olur. Bu kural dört listede de geçerlidir.
+
+İçe aktarma özel alan sütunlarını da okur. Kural üç listede de aynıdır:
+
+- Sunucu her başlığı önce temel başlıklarda arar. Bulamazsa başlığı özel alanlarda arar.
+- Aranan alan çağıranın projesinin alanıdır, dosyanın kayıt türüne aittir ve açıktır.
+- Başlık alanın adına eşitse sütun o alana okunur. Baştaki ve sondaki boşluk atılır.
+- Büyük küçük harf Türkçe kurala göre yok sayılır. Örnek: "İLGİLENDİĞİ PAKET" başlığı "İlgilendiği paket" alanıdır.
+- Kapalı alanın, başka kayıt türünün alanının ve başka projenin alanının sütunu atlanır. Hücresi denetlenmez.
+- Aynı alan iki sütunda varsa son sütun geçerlidir. Son sütunun hücresi boşsa alan boş kalır.
+- Boş hücre değer yazmaz.
+
+Hücre alanın türüne göre okunur:
+
+| Alan türü | Kabul edilen yazım |
+|---|---|
+| Metin | Her metin. En çok 200 harf. |
+| Sayı | `12`, `12.5` ya da `12,5`. Binlik ayracı yazılmaz. Sayı 0 ya da daha büyük olmalıdır. |
+| Seçim | Seçeneğin adı ya da kodu. Adda büyük küçük harf Türkçe kurala göre yok sayılır. |
+| Tarih | Yıl, ay ve gün. Örnek: `2026-11-13`. |
+| Evet ya da hayır | `Evet`, `Hayır`, `hayir`, `true` ya da `false`. |
+
+- Değeri formun kuralı doğrular. Aday için `aday`, kişi için `kisi-duzenle`, kurum için `kurum-duzenle` formu kullanılır.
+- Geçersiz değer satırı hatalı yapar. Cümle alanın adını söyler. Örnek: "Çalışan sayısı alanını düzeltin."
+- Zorunlu özel alanın hücresi boşsa satır hatalıdır. Örnek cümle: "Bölge alanını doldurun."
+- Zorunlu özel alanın sütunu dosyada yoksa her satır hatalıdır. Cümle aynıdır.
+- Hatalı satır eklenmez. Öteki satırlar eklenir.
+- Önizleme satırı `ozel_alanlar` alanını taşır. Alan yalnız eklenecek satırda doludur.
+- Alan okunan değerleri kayıt sayfasındaki yazımla verir. Örnek: sayı `12.5`, tarih "1 Aralık 2026 Salı".
+
+İçe aktarma, dışa aktarmanın koyduğu kesme işaretini geri alır:
+
+- Kural kesme işaretiyle başlayan hücrede işler. Hücrenin ikinci harfi formül harfi olmalıdır.
+- Formül harfleri `=`, `+`, `-`, `@`, sekme ve satır başıdır.
+- Sunucu bu hücrenin başındaki kesme işaretini atar. Örnek: `'+90 555 000 01 02` telefonu `+90 555 000 01 02` olur.
+- Öteki hücrelerde kesme işareti kalır. Örnek: `'Ege` metni `'Ege` olarak yazılır.
+- Kural temel sütunlarda ve özel alan sütunlarında geçerlidir.
+- Böylece dışa aktarılan aday, kişi ve kurum dosyası değiştirilmeden geri içe aktarılır. Özel alan değerleri aynı kalır.
+- `Kod`, `Durum`, `Sorumlu` ve `Kayıt günü` sütunları içe aktarmada tanınmaz ve atlanır.
+- Kayıtlar yerindeyse satırlar "benzeri var" sayılır ve eklenmez.
+
+Testler `crm/test_excel_aktarim.py`, `crm/test_ice_aktarim_liste.py` ve `crm/test_crm.py` dosyalarındadır.
 
 ### E-posta ve teklif belgesi
 
@@ -1190,6 +1268,11 @@ Bu uygulama zamanlanmış iş eklemez. Otomatik çekme Frappe'nin kendi zamanlay
 Bu bağlantıların hiçbiri gerçek Google ya da Microsoft hesabıyla denenmedi. Testler dış isteği taklit eder.
 
 - Hatırlatmayı zamanlanmış iş üretmez. Hatırlatma, kullanıcının bildirimleri okunurken üretilir.
+- Üretilen hatırlatma kaydedilir. Hatırlatma kodunu korur ve okundu yapılınca okunmuş kalır.
+- Görev tamamlanınca hatırlatması okundu olur. Tamamlanan görev yeniden hatırlatılmaz.
+- Her görev bir kez hatırlatılır. Bunu `kaynak` alanı sağlar. Alan veritabanında tekildir. Örnek değer: `gorev:GRV-0001`.
+- İki okuma aynı anda gelirse ikisi de aynı hatırlatmayı yazmayı dener. Veritabanı ikinci yazıyı reddeder.
+- Uç bu reddi yutar ve isteği sürdürür. Hatırlatma bir kez yazılmış olur.
 - Dosyanın baytları gizli `File` kaydında durur. Dosya yalnız `/crm/ekler/{kod}` ucundan indirilir.
 - Sunucu PDF dosyasını Frappe'nin betik denetiminden geçirir. Okunamayan PDF 400 `dosya-bozuk` döner.
 - Özel alanın değerleri kaydın `sp_ozel` alanında JSON olarak durur. Frappe'nin `Custom Field` kaydı kullanılmaz.
@@ -1212,6 +1295,42 @@ Bu bağlantıların hiçbiri gerçek Google ya da Microsoft hesabıyla denenmedi
 - Ödeme bildirimini yalnız aynı projenin sahibi ve muhasebesi görür ve karara bağlar. Başka projenin bildirimi 404 döner.
 - Davetteki kullanıcı sınırı çağıranın projesinin planından okunur. Sayılan kullanıcılar da o projenin kullanıcılarıdır.
 - Aboneliği olmayan proje boş planla başlar. Kullanıcı sınırı o durumda 10'dur.
+
+### Okuma isteğinde yazı
+
+Frappe `GET` isteğinin yazdıklarını istek bitince geri alır. Yazı ancak uç bunu açıkça isterse kalır.
+
+- Uç yazının kalmasını `frappe.local.flags.commit` bayrağıyla ister. Frappe bu bayrağı görünce işlemi kesinleştirir.
+- Bayrak yalnız gerçekten bir şey yazıldıysa ve istek başarılıysa kalkar. Reddedilen istek hiçbir şey yazmaz.
+- Süreç içi test tek bir işlemde kalır. Eski test yardımcısı bu yüzden kaybolan yazıyı hep görüyordu.
+- Test yardımcısı `sinama.cagir` artık Frappe'nin kuralını uygular. Bayrak kalkmadıysa okuma isteğinin yazdıklarını geri alır.
+- Bu yazıları gerçek HTTP testleri de dener. Test isteği atar, sonra veritabanını ayrı bir işlemde okur.
+
+23 Aralık 2026 Çarşamba günü bütün `GET` uçları tarandı. Yazan uçlar şunlardır:
+
+| Uç | Ne yazar | Karar |
+|---|---|---|
+| `GET /crm/bildirimler` ve `GET /crm/bildirimler/sayi` | Günü gelen görevin hatırlatması. | Yazı kalır. Uç hatırlatma yazdıysa bayrağı kaldırır. |
+| `GET /crm/disa-aktar` | Denetim kaydında bir satır. | Yazı kalır. Uç dosya hazırlandıysa bayrağı kaldırır. |
+| `GET /taslaklar/{kimlik}` | Hedefi değişen taslağın "eskidi" durumu ve denetim satırı. | Yazı zaten kalıyordu. Uç işlemi kendisi kesinleştirir. |
+| `GET /oturum` | Oturumun CSRF belirteci. | Yazı zaten kalıyordu. Uç işlemi kendisi kesinleştirir. |
+| Hakediş uçları | Okuma uçları hiçbir şey yazmaz. | Hakediş yönlendiricisi her isteğin sonunda işlemi kesinleştirir. |
+
+- Eski durumda hatırlatma her okumada yeniden üretiliyor ve hiç kaydedilmiyordu. Okundu isteği 404 dönüyordu.
+- Eski durumda dışa aktarma denetim kaydına hiç satır bırakmıyordu.
+- Öteki `GET` uçları veritabanına hiçbir şey yazmaz. Bunu `crm/test_okuma_yazilari.py` dosyasındaki tarama testi dener.
+- Yol tablosunda 93 `GET` ucu var. Tarama 92 ucu çağırır. `GET /oturum` süreç içinde çağrılamaz, o ucu gerçek HTTP testleri kullanır.
+- Bir CRM ucu veritabanı şeması eksikse hata kaydı yazar ve yalnız o kaydı kesinleştirir. Bu yol hata yoludur.
+- Tarama testi her `GET` ucunu örnek kullanıcılarla çağırır ve çalışan yazma sorgularını kaydeder.
+- Yeni bir `GET` ucu yazı yaparsa test kalır. Yazı ya kaldırılır ya da kalıcı yapılır.
+- Bağlantı durumunu okuyan uç belirteci yenilemez. Belirteç yalnız eşitleme işinde ve yazma isteğinde yenilenir.
+- Açık teklif bağlantısı "görüldü" işareti yazmaz. İstek sınırı sayacı veritabanında değil, önbellektedir.
+- Gerçek HTTP testleri `crm/test_okuma_yazilari_http.py` dosyasındadır. Testler geçici kullanıcıyla çalışır ve yazdığını siler.
+
+Yerel örnek sitede bir sonucu vardır:
+
+- Örnek kullanıcı bildirimlerini okuyunca hatırlatmaları sitede kalır. Bu örnek verinin olağan hâlidir.
+- Testler bu hatırlatmalara bağlı değildir. Her test başta hatırlatmaları siler ve bitince geri koyar.
 
 ### CRM'in sınırları
 

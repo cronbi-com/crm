@@ -1,12 +1,14 @@
 /**
  * CRM dışa ve içe aktarma uçları.
  *
- * Dışa aktarma kullanıcının görebildiği kayıtları CSV dosyası olarak verir.
+ * Dışa aktarma kullanıcının görebildiği kayıtları CSV ya da Excel dosyası olarak verir.
+ * İki dosya aynı tablodan üretilir: aynı başlıklar, aynı satırlar, aynı sıra.
  * İçe aktarma aday, kişi ve kurum ekler. Dosya CSV metni ya da Excel'den çevrilmiş satır listesidir.
  * Her kayıt türünün kendi başlık kuralı ve kendi benzer kayıt denetimi vardır: `LISTE_KURALLARI`.
+ * Başlığı şirketin açık bir özel alanının adı olan sütun o alana okunur. Değeri form doğrular.
  *
- * Dosya noktalı virgülle ayrılır ve UTF-8 işaretiyle başlar. Böylece Excel Türkçe harfleri doğru açar.
- * Formül gibi başlayan hücrenin başına kesme işareti konur. Böylece Excel hücreyi çalıştırmaz.
+ * CSV dosyası noktalı virgülle ayrılır ve UTF-8 işaretiyle başlar. Böylece Excel Türkçe harfleri
+ * doğru açar. Formül gibi başlayan hücrenin başına iki dosyada da kesme işareti konur.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import {
@@ -19,11 +21,15 @@ import {
   hareketEkle,
   kayitAlanlariniDogrula,
   kurumBul,
+  ozelDegerleriOku,
+  ozelDegerMetni,
   ozelHucre,
   sonrakiKod,
   yazanBaglami,
 } from './crm';
+import { excelYaz } from './crmExcelYaz';
 import { ADAY_DURUM_ADLARI, ASAMALAR } from './crmVeri';
+import type { OzelAlanKaydi } from './crmYonetimVeri';
 import { ortakHaritasi } from './veri';
 import type { Sema } from './tipler';
 import { API, baglamAl, gorebilir, hata, yanit, type Baglam } from './yardimci';
@@ -32,31 +38,61 @@ type Hucre = string | number | null | undefined;
 
 const FORMUL = /^[=+\-@\t\r]/;
 
+/** Dışa aktarılan tablo: başlık satırı ve kayıt satırları. CSV ve Excel aynı tabloyu yazar. */
+type Tablo = { basliklar: readonly string[]; satirlar: readonly Hucre[][] };
+
+/** Formül gibi başlayan metnin başına kesme işareti koyar. Böylece Excel hücreyi çalıştırmaz. */
+const guvenliMetin = (deger: string) => (FORMUL.test(deger) ? `'${deger}` : deger);
+
 function hucre(deger: Hucre): string {
   if (deger === null || deger === undefined) return '';
   if (typeof deger === 'number') return String(deger);
-  const guvenli = FORMUL.test(deger) ? `'${deger}` : deger;
+  const guvenli = guvenliMetin(deger);
   return /[";\r\n]/.test(guvenli) || guvenli !== deger
     ? `"${guvenli.replace(/"/g, '""')}"`
     : guvenli;
 }
 
-function csv(basliklar: readonly string[], satirlar: readonly Hucre[][]): string {
+function csv({ basliklar, satirlar }: Tablo): string {
   return `\ufeff${[basliklar, ...satirlar].map((satir) => satir.map(hucre).join(';')).join('\r\n')}\r\n`;
+}
+
+/**
+ * Tabloyu Excel dosyasına çevirir. Sayı sayı hücresi olur. Öteki değerler CSV hücresindeki metinle
+ * metin hücresi olur. Boş değer boş hücredir.
+ */
+function excel(sayfa: string, { basliklar, satirlar }: Tablo): Promise<ArrayBuffer> {
+  return excelYaz(sayfa, [
+    basliklar,
+    ...satirlar.map((satir) =>
+      satir.map((deger) => {
+        if (deger === null || deger === undefined) return null;
+        return typeof deger === 'number' ? deger : guvenliMetin(deger);
+      }),
+    ),
+  ]);
 }
 
 const sorumlu = (kod: string) => ortakHaritasi.get(kod)?.ad ?? '';
 const asamaAdi = new Map(ASAMALAR.map((a) => [a.kod, a.ad]));
 
-const LISTELER: Record<string, { dosya: string; ad: string; uret: (b: Baglam) => string }> = {
+/**
+ * Dışa aktarılan listeler. `dosya` dosya adının uzantısız hâlidir. `sayfa` Excel sayfasının adıdır.
+ * `ad` denetim kaydındaki cümlede yazar.
+ */
+const LISTELER: Record<
+  string,
+  { dosya: string; sayfa: string; ad: string; uret: (b: Baglam) => Tablo }
+> = {
   aday: {
-    dosya: 'adaylar.csv',
+    dosya: 'adaylar',
+    sayfa: 'Adaylar',
     ad: 'aday',
     // Şirketin açık özel alanları da sütun olur. Tarih, kayıt günü gibi yıl-ay-gün yazılır.
     uret: (b) => {
       const ozel = etkinOzelAlanlar();
-      return csv(
-        [
+      return {
+        basliklar: [
           'Kod',
           'Ad',
           'Kurum',
@@ -67,7 +103,7 @@ const LISTELER: Record<string, { dosya: string; ad: string; uret: (b: Baglam) =>
           'Kayıt günü',
           ...ozel.map((tanim) => tanim.etiket),
         ],
-        crmDeposu()
+        satirlar: crmDeposu()
           .adaylar.filter((a) => gorebilir(b, a.sahip_kodu))
           .map((a) => [
             a.kod,
@@ -80,16 +116,17 @@ const LISTELER: Record<string, { dosya: string; ad: string; uret: (b: Baglam) =>
             a.kayit_tarihi,
             ...ozel.map((tanim) => ozelHucre(tanim, a.ozel)),
           ]),
-      );
+      };
     },
   },
   firsat: {
-    dosya: 'firsatlar.csv',
+    dosya: 'firsatlar',
+    sayfa: 'Fırsatlar',
     ad: 'fırsat',
     uret: (b) => {
       const ozel = etkinOzelAlanlar('firsat');
-      return csv(
-        [
+      return {
+        basliklar: [
           'Kod',
           'Ad',
           'Kurum',
@@ -99,7 +136,7 @@ const LISTELER: Record<string, { dosya: string; ad: string; uret: (b: Baglam) =>
           'Sorumlu',
           ...ozel.map((tanim) => tanim.etiket),
         ],
-        crmDeposu()
+        satirlar: crmDeposu()
           .firsatlar.filter((f) => gorebilir(b, f.sahip_kodu))
           .map((f) => [
             f.kod,
@@ -111,17 +148,26 @@ const LISTELER: Record<string, { dosya: string; ad: string; uret: (b: Baglam) =>
             sorumlu(f.sahip_kodu),
             ...ozel.map((tanim) => ozelHucre(tanim, f.ozel)),
           ]),
-      );
+      };
     },
   },
   kisi: {
-    dosya: 'kisiler.csv',
+    dosya: 'kisiler',
+    sayfa: 'Kişiler',
     ad: 'kişi',
     uret: (b) => {
       const ozel = etkinOzelAlanlar('kisi');
-      return csv(
-        ['Kod', 'Ad', 'Unvan', 'Kurum', 'Telefon', 'E-posta', ...ozel.map((tanim) => tanim.etiket)],
-        crmDeposu()
+      return {
+        basliklar: [
+          'Kod',
+          'Ad',
+          'Unvan',
+          'Kurum',
+          'Telefon',
+          'E-posta',
+          ...ozel.map((tanim) => tanim.etiket),
+        ],
+        satirlar: crmDeposu()
           .kisiler.filter((k) => gorebilir(b, k.sahip_kodu))
           .map((k) => [
             k.kod,
@@ -132,17 +178,18 @@ const LISTELER: Record<string, { dosya: string; ad: string; uret: (b: Baglam) =>
             k.eposta,
             ...ozel.map((tanim) => ozelHucre(tanim, k.ozel)),
           ]),
-      );
+      };
     },
   },
   kurum: {
-    dosya: 'kurumlar.csv',
+    dosya: 'kurumlar',
+    sayfa: 'Kurumlar',
     ad: 'kurum',
     uret: (b) => {
       const ozel = etkinOzelAlanlar('kurum');
-      return csv(
-        ['Kod', 'Ad', 'Sektör', 'Şehir', ...ozel.map((tanim) => tanim.etiket)],
-        crmDeposu()
+      return {
+        basliklar: ['Kod', 'Ad', 'Sektör', 'Şehir', ...ozel.map((tanim) => tanim.etiket)],
+        satirlar: crmDeposu()
           .kurumlar.filter((k) => gorebilir(b, k.sahip_kodu))
           .map((k) => [
             k.kod,
@@ -151,7 +198,7 @@ const LISTELER: Record<string, { dosya: string; ad: string; uret: (b: Baglam) =>
             k.sehir,
             ...ozel.map((tanim) => ozelHucre(tanim, k.ozel)),
           ]),
-      );
+      };
     },
   },
 };
@@ -163,6 +210,8 @@ const KAYNAKLAR = ['web-formu', 'tavsiye', 'fuar', 'telefon'];
 
 type Liste = Sema<'CrmIceAktarmaListesi'>;
 type Satir = Sema<'CrmIceAktarmaSatiri'> & { alanlar: Record<string, unknown> | null };
+/** Özel alan sütunlarından okunan değerler. Anahtar alanın sabit adıdır. */
+type OzelGirdi = Record<string, unknown>;
 type Okuma = { tamam: true; liste: Liste; satirlar: Satir[] } | Ret;
 type Ret = { tamam: false; kod?: string; mesaj: string };
 type Ham = Record<string, string>;
@@ -182,7 +231,8 @@ interface ListeKurali {
   baslikCumlesi: string;
   /** Satırın kime ait olduğunu söyleyen kısa metin için alanlar. */
   ozet: readonly string[];
-  denetle: (b: Baglam, ham: Ham, baglam: IstekBaglami) => SatirSonucu;
+  /** `ozel` özel alan sütunlarının değerleridir. Form bu değerleri temel alanlarla birlikte doğrular. */
+  denetle: (b: Baglam, ham: Ham, baglam: IstekBaglami, ozel: OzelGirdi) => SatirSonucu;
   ekle: (b: Baglam, alanlar: Record<string, unknown>, baglam: IstekBaglami) => void;
 }
 
@@ -216,9 +266,10 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
     zorunluBasliklar: ['ad', 'kurum_adi'],
     baslikCumlesi: 'Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.',
     ozet: ['ad', 'kurum_adi'],
-    denetle: (b, ham, { kaynak, temsilci }) => {
+    denetle: (b, ham, { kaynak, temsilci }, ozel) => {
       const dogrulama = adayAlanlariniDogrula(b, {
         ...ham,
+        ...ozel,
         kaynak,
         ...(temsilci ? { sahip_kodu: temsilci } : {}),
       });
@@ -238,9 +289,9 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
     zorunluBasliklar: ['ad'],
     baslikCumlesi: 'Dosyanın ilk satırında "Ad" başlığı olmalı.',
     ozet: ['ad', 'kurum_adi'],
-    denetle: (b, ham, { sahip }) => {
+    denetle: (b, ham, { sahip }, ozel) => {
       const { kurum_adi: kurumAdi = '', ...alanlar } = ham;
-      const dogrulama = kayitAlanlariniDogrula(b, 'kisi-duzenle', alanlar);
+      const dogrulama = kayitAlanlariniDogrula(b, 'kisi-duzenle', { ...alanlar, ...ozel });
       if (!dogrulama.gecerli) return { durum: 'hatali', cumle: dogrulama.mesaj };
       const depo = crmDeposu();
       // Kurum, kişinin satış temsilcisinin kurumlarında adıyla aranır.
@@ -286,6 +337,7 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
         telefon: metin(alanlar.telefon),
         eposta: metin(alanlar.eposta),
         sahip_kodu: sahip,
+        ozel: ozelDegerleriOku('kisi', alanlar),
       };
       depo.kisiler.push(yeni);
       hareketEkle(b, 'kisi', yeni.kod, sahip, { tur: 'kayit' });
@@ -306,8 +358,8 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
     zorunluBasliklar: ['ad', 'sektor', 'sehir'],
     baslikCumlesi: 'Dosyanın ilk satırında "Ad", "Sektör" ve "Şehir" başlıkları olmalı.',
     ozet: ['ad', 'sektor', 'sehir'],
-    denetle: (b, ham) => {
-      const dogrulama = kayitAlanlariniDogrula(b, 'kurum-duzenle', ham);
+    denetle: (b, ham, _baglam, ozel) => {
+      const dogrulama = kayitAlanlariniDogrula(b, 'kurum-duzenle', { ...ham, ...ozel });
       if (!dogrulama.gecerli) return { durum: 'hatali', cumle: dogrulama.mesaj };
       const ad = sadeAd(ham.ad);
       const benzer = crmDeposu().kurumlar.some(
@@ -327,12 +379,53 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
         sektor: String(alanlar.sektor),
         sehir: String(alanlar.sehir),
         sahip_kodu: sahip,
+        ozel: ozelDegerleriOku('kurum', alanlar),
       };
       depo.kurumlar.push(yeni);
       hareketEkle(b, 'kurum', yeni.kod, sahip, { tur: 'kayit' });
     },
   },
 };
+
+/**
+ * Dışa aktarma formül gibi başlayan hücrenin başına kesme işareti koyar. Örnek: `'+90 555…`.
+ * İçe aktarma bu işareti geri alır. Böylece dışa aktarılan dosya değişmeden içe aktarılır.
+ * Yalnız `'` işaretinden sonra `=`, `+`, `-`, `@`, sekme ya da satır başı gelen hücre değişir.
+ */
+const KORUMA = /^'(?=[=+\-@\t\r])/;
+const hucreOku = (deger: string | undefined) => (deger ?? '').trim().replace(KORUMA, '');
+
+const SAYI = /^-?\d+(?:[.,]\d+)?$/;
+const EVET = new Set(['evet', 'true']);
+const HAYIR = new Set(['hayır', 'hayir', 'false']);
+const kucuk = (metin: string) => metin.trim().toLocaleLowerCase('tr');
+
+/**
+ * Özel alan hücresinin metnini alanın türüne çevirir. Formun beklediği değeri üretir.
+ * Çevrilemeyen metin olduğu gibi döner. Formun doğrulaması bu değeri kendi cümlesiyle reddeder.
+ * - Sayı: `12`, `12.5` ya da `12,5`. Binlik ayracı yazılmaz.
+ * - Seçim: seçeneğin adı ya da kodu. Adda büyük küçük harf Türkçe kurala göre yok sayılır.
+ * - Evet ya da hayır: `Evet`, `Hayır`, `hayir`, `true` ya da `false`.
+ * - Metin ve tarih: olduğu gibi. Tarih `2026-11-13` biçimindedir. Biçimi form denetler.
+ */
+function ozelDegerOku(tanim: OzelAlanKaydi, metin: string): unknown {
+  switch (tanim.tur) {
+    case 'sayi':
+      return SAYI.test(metin) ? Number(metin.replace(',', '.')) : metin;
+    case 'secim': {
+      const aranan = kucuk(metin);
+      return tanim.secenekler.find((s) => kucuk(s.ad) === aranan)?.kod ?? metin;
+    }
+    case 'evet-hayir': {
+      const aranan = kucuk(metin);
+      if (EVET.has(aranan)) return true;
+      return HAYIR.has(aranan) ? false : metin;
+    }
+    case 'metin':
+    case 'tarih':
+      return metin;
+  }
+}
 
 /** CSV metnini satırlara ve hücrelere böler. Tırnaklı hücreyi ve çift tırnağı tanır. */
 function csvOku(metin: string, ayirici: string): string[][] {
@@ -423,7 +516,13 @@ function dosyayiDenetle(b: Baglam, govde: Record<string, unknown> | null, onizle
   }
   const tablo = tabloyuOku(govde);
   if (!Array.isArray(tablo)) return tablo;
-  const basliklar = (tablo[0] ?? []).map((h) => kural.basliklar[h.trim().toLocaleLowerCase('tr')]);
+  const basliklar = (tablo[0] ?? []).map((h) => kural.basliklar[kucuk(h)]);
+  // Temel başlık değilse sütun, bu kayıt türünün açık özel alanlarında adıyla aranır.
+  // Kapalı alan, başka kayıt türünün alanı ve başka projenin alanı burada yoktur. Sütun atlanır.
+  const ozelTanimlar = etkinOzelAlanlar(liste);
+  const ozelSutunlar = (tablo[0] ?? []).map((h, sira) =>
+    basliklar[sira] ? undefined : ozelTanimlar.find((tanim) => kucuk(tanim.etiket) === kucuk(h)),
+  );
   if (kural.zorunluBasliklar.some((alan) => !basliklar.includes(alan))) {
     return { tamam: false, mesaj: kural.baslikCumlesi };
   }
@@ -441,8 +540,17 @@ function dosyayiDenetle(b: Baglam, govde: Record<string, unknown> | null, onizle
   const satirlar = veri.map((hucreler, sira): Satir => {
     const ham: Ham = {};
     basliklar.forEach((alan, i) => {
-      if (alan) ham[alan] = (hucreler[i] ?? '').trim();
+      if (alan) ham[alan] = hucreOku(hucreler[i]);
     });
+    // Boş hücre değer yazmaz. Aynı alan iki sütunda varsa son sütun geçerlidir.
+    const ozelDegerler = new Map<string, unknown>();
+    ozelSutunlar.forEach((tanim, i) => {
+      if (!tanim) return;
+      const metin = hucreOku(hucreler[i]);
+      if (metin === '') ozelDegerler.delete(tanim.anahtar);
+      else ozelDegerler.set(tanim.anahtar, ozelDegerOku(tanim, metin));
+    });
+    const ozel: OzelGirdi = Object.fromEntries(ozelDegerler);
     const ortak = {
       sira: sira + 1,
       ozet: kural.ozet
@@ -453,8 +561,9 @@ function dosyayiDenetle(b: Baglam, govde: Record<string, unknown> | null, onizle
       kurum_adi: ham.kurum_adi ?? '',
       eposta: ham.eposta || null,
       telefon: ham.telefon || null,
+      ozel_alanlar: [] as Sema<'CrmOzelAlan'>[],
     };
-    const sonuc = kural.denetle(b, ham, baglam);
+    const sonuc = kural.denetle(b, ham, baglam, ozel);
     if (sonuc.durum === 'hatali') {
       return { ...ortak, durum: 'hatali', cumle: sonuc.cumle, alanlar: null };
     }
@@ -466,7 +575,20 @@ function dosyayiDenetle(b: Baglam, govde: Record<string, unknown> | null, onizle
     if (sonuc.durum === 'mukerrer') {
       return { ...ortak, durum: 'mukerrer', cumle: 'Benzer bir kayıt zaten var.', alanlar: null };
     }
-    return { ...ortak, durum: 'yeni', cumle: `Bu ${kural.ad} eklenecek.`, alanlar: sonuc.alanlar };
+    // Eklenecek satır, okunan özel değerleri kayıt sayfasındaki yazımıyla taşır.
+    const okunan = ozelTanimlar.flatMap((tanim) => {
+      const deger = sonuc.alanlar[tanim.anahtar];
+      return typeof deger === 'string' || typeof deger === 'number' || typeof deger === 'boolean'
+        ? [{ anahtar: tanim.anahtar, etiket: tanim.etiket, deger: ozelDegerMetni(tanim, deger) }]
+        : [];
+    });
+    return {
+      ...ortak,
+      durum: 'yeni',
+      cumle: `Bu ${kural.ad} eklenecek.`,
+      ozel_alanlar: okunan,
+      alanlar: sonuc.alanlar,
+    };
   });
   return { tamam: true, liste, satirlar };
 }
@@ -506,6 +628,7 @@ export const crmAktarimIsleyicileri: HttpHandler[] = [
         telefon: satir.telefon,
         durum: satir.durum,
         cumle: satir.cumle,
+        ozel_alanlar: satir.ozel_alanlar ?? [],
       })),
       yeni_sayisi: yeni,
       mukerrer_sayisi: say('mukerrer'),
@@ -541,17 +664,29 @@ export const crmAktarimIsleyicileri: HttpHandler[] = [
     );
   }),
 
-  http.get(`${API}/crm/disa-aktar`, ({ request }) => {
+  http.get(`${API}/crm/disa-aktar`, async ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
-    const tur = new URL(request.url).searchParams.get('tur') ?? '';
+    const sorgu = new URL(request.url).searchParams;
+    const tur = sorgu.get('tur') ?? '';
     const liste = Object.hasOwn(LISTELER, tur) ? LISTELER[tur] : undefined;
     if (!liste) return hata(400, 'liste-gecersiz', 'Dışa aktarılacak listeyi seçin.');
+    // Biçim verilmezse CSV dosyası döner. Eski istemciler böyle çalışmaya devam eder.
+    const bicim = sorgu.get('bicim') ?? 'csv';
+    if (bicim !== 'csv' && bicim !== 'xlsx') {
+      return hata(400, 'bicim-gecersiz', 'Dosya biçimini listeden seçin.');
+    }
+    const tablo = liste.uret(b);
+    // Denetim cümlesi dosya türünü söylemez. İki dosya türünde de aynıdır.
     denetimYaz(b, 'disa-aktarma', `${liste.ad} listesini dışa aktardı.`);
-    return new HttpResponse(liste.uret(b), {
+    const govde = bicim === 'xlsx' ? await excel(liste.sayfa, tablo) : csv(tablo);
+    return new HttpResponse(govde, {
       headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${liste.dosya}"`,
+        'Content-Type':
+          bicim === 'xlsx'
+            ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            : 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${liste.dosya}.${bicim}"`,
         'Cache-Control': 'no-store',
         'X-Ornek-Veri': '1',
       },

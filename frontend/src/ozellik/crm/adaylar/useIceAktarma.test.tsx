@@ -57,6 +57,31 @@ describe('useIceAktarma', () => {
     expect(sonra.aktarilabilir).toBe(false);
   });
 
+  it('eklenecek satırda sunucunun okuduğu özel alanları gösterir', async () => {
+    const kayit = ciz();
+    const ilk = await bekle(kayit, () => true);
+    await act(() =>
+      ilk.dosyaSec(
+        dosya(
+          'Ad;Kurum;Çalışan sayısı;İlgilendiği paket\r\nDeniz Aktaş;Aktaş Züccaciye;12,5;mağaza\r\nMurat Kaya;Kaya Hırdavat;on iki;\r\nEce Tan;Tan Bordro;;',
+        ),
+      ),
+    );
+    const denetim = await bekle(kayit, (m) => m.satirlar.length > 0);
+    expect(denetim.satirlar.map((s) => [s.durumAdi, s.cumle, s.ozelAlanlar])).toEqual([
+      [
+        'Eklenecek',
+        'Bu aday eklenecek.',
+        [
+          { etiket: 'Çalışan sayısı', deger: '12.5' },
+          { etiket: 'İlgilendiği paket', deger: 'Mağaza' },
+        ],
+      ],
+      ['Hatalı', 'Çalışan sayısı alanını düzeltin.', []],
+      ['Eklenecek', 'Bu aday eklenecek.', []],
+    ]);
+  });
+
   it('başlığı olmayan dosyada sunucunun cümlesini verir', async () => {
     const kayit = ciz();
     const ilk = await bekle(kayit, () => true);

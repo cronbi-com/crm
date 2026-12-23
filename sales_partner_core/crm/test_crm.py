@@ -79,7 +79,19 @@ class CrmTesti(FrappeTestCase):
         frappe.db.savepoint("sp_crm_testi")
         # Kullanıcının projesi istek boyunca önbellekte durur. Test, isteklerin arasında önbelleği boşaltır.
         proje_izni.onbellegi_temizle()
+        self.hatirlatmalari_sifirla()
         self.ol(ORTAK)
+
+    def hatirlatmalari_sifirla(self) -> None:
+        """Sitede birikmiş görev hatırlatmalarını test süresince siler. Değişiklik test bitince geri alınır.
+
+        Hatırlatma bildirimler okunurken üretilir ve sitede kalır. Yerel siteyi kullanan kişi bir hatırlatmayı
+        okundu yapmış olabilir. Testler örnek verinin ilk hâlinden başlar: hiç hatırlatma yoktur.
+        Kod sayacı da kalan bildirimlere göre geri alınır. Böylece yeni bildirimin kodu her çalışmada aynıdır.
+        """
+        frappe.db.delete("SP CRM Bildirim", {"tur": "hatirlatma"})
+        kalan = frappe.db.sql("select coalesce(max(cast(substring(name, 5) as unsigned)), 0) from `tabSP CRM Bildirim`")[0][0]
+        frappe.db.sql("update `tabSeries` set current = %s where name = 'BLD-'", (kalan,))
 
     def tearDown(self):
         frappe.set_user("Administrator")
@@ -879,7 +891,9 @@ class TestAktarim(CrmTesti):
         self.assertEqual(veri["satirlar"][5]["cumle"], "Bu satır dosyada iki kez var.")
         self.assertEqual([veri["yeni_sayisi"], veri["mukerrer_sayisi"], veri["hatali_sayisi"]], [2, 2, 2])
         self.assertEqual(veri["cumle"], "2 aday eklenecek. 4 satır eklenmeyecek.")
-        self.assertEqual(set(veri["satirlar"][0]), {"sira", "ozet", "ad", "kurum_adi", "eposta", "telefon", "durum", "cumle"})
+        self.assertEqual(
+            set(veri["satirlar"][0]), {"sira", "ozet", "ad", "kurum_adi", "eposta", "telefon", "durum", "cumle", "ozel_alanlar"}
+        )
         # Önizleme kayıt eklemez.
         self.assertEqual(len(kayitlar.aday_listesi(self.b, None)["adaylar"]), 7)
 

@@ -652,10 +652,16 @@ export async function teklifPdfGetir(kod: string): Promise<Blob> {
 
 export type DisaAktarilanListe = 'aday' | 'firsat' | 'kisi' | 'kurum';
 
-/** Listeyi CSV dosyası olarak sunucudan alır. Dosyayı sunucu hazırlar. */
-export async function listeCsvGetir(tur: DisaAktarilanListe): Promise<Blob> {
+/** Dışa aktarılan dosyanın türü: Excel dosyası ya da CSV dosyası. */
+export type DisaAktarmaBicimi = 'xlsx' | 'csv';
+
+/** Listeyi Excel ya da CSV dosyası olarak sunucudan alır. Dosyayı sunucu hazırlar. */
+export async function listeDosyasiGetir(
+  tur: DisaAktarilanListe,
+  bicim: DisaAktarmaBicimi,
+): Promise<Blob> {
   const { data } = await api.GET('/crm/disa-aktar', {
-    params: { query: { tur } },
+    params: { query: { tur, bicim } },
     parseAs: 'blob',
   });
   return dolu(data);

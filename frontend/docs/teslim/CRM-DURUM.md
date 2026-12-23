@@ -77,7 +77,6 @@ Bu günün açık noktaları:
 - Gerçek Google, Microsoft ve Mailgun hesabıyla hiçbir deneme yapılmadı.
 - Posta ve takvimi Frappe'nin kendi zamanlayıcısı çeker. Yerel kurulumda zamanlayıcı çalışmaz.
 - Giden e-postanın geçmişe düşmesi için posta kutusunun "gönderilenler" klasörü ayrıca okunmalıdır.
-- Özel alan sütunları içe aktarılmaz.
 - E-postayla hatırlatma yoktur. Bu iş zamanlanmış görev ister.
 
 ### 23 Aralık 2026 Çarşamba günü: yedi görünüm ve proje yalıtımı
@@ -138,6 +137,62 @@ Bu bölümün açık noktaları:
 - Yeni görünümler gerçek cihazla denenmedi.
 - Yeni görünümlerin ön yüzü bağımsız bir incelemeden geçmedi.
 
+### 23 Aralık 2026 Çarşamba günü: Excel ile dışa aktarma ve özel alan sütunları
+
+Bu bölüm ön yüzü ve örnek sunucuyu anlatır.
+
+Excel dosyası olarak dışa aktarma:
+
+- Kullanıcı listeyi dışa aktarmadan önce dosya türünü seçer.
+- İlk ve varsayılan tür "Excel dosyası" seçeneğidir. Öteki tür "CSV dosyası" seçeneğidir.
+- `GET /crm/disa-aktar` ucu `bicim` sorgusunu alır. Değerler `csv` ve `xlsx` değerleridir.
+- Sorgu verilmezse CSV dosyası döner. Tanınmayan değer 400 `bicim-gecersiz` döner.
+- Excel dosyası tek sayfalıdır. Sayfanın adı Adaylar, Fırsatlar, Kişiler ya da Kurumlar olur.
+- Excel dosyası CSV dosyasıyla aynı başlıkları ve aynı satırları aynı sırayla taşır.
+- CSV dosyasının düz sayı yazdığı değer sayı hücresidir. Öteki değerler metin hücresidir.
+- Denetim kaydının cümlesi iki dosya türünde de aynıdır.
+- Örnek sunucu Excel dosyasını `write-excel-file` kitaplığıyla yazar. Sürüm 4.1.23, lisans MIT.
+- Kitaplık yalnız Excel dosyası istenince indirilir. Ana pakete girmez.
+
+İçe aktarmada özel alan sütunları:
+
+- Sütunun başlığı açık bir özel alanın adıysa sunucu o sütunu o alana okur.
+- Kural aday, kişi ve kurum dosyasında aynıdır.
+- Başlıkta baştaki ve sondaki boşluk atılır. Büyük küçük harf Türkçe kurala göre yok sayılır.
+- Değeri formun kuralı doğrular. Alan türleri metin, sayı, seçim, tarih ve evet ya da hayır türleridir.
+- Geçersiz değer satırı hatalı yapar. Cümle sütunun adını söyler. Örnek: "Çalışan sayısı alanını düzeltin."
+- Zorunlu özel alanın sütunu yoksa ya da hücresi boşsa satır hatalıdır.
+- Kapalı alanın ve başka projenin alanının sütunu atlanır.
+- Önizleme, eklenecek satırın altında okunan özel alanları gösterir.
+- Dışa aktarılan dosya değiştirilmeden içe aktarılır. Özel alan değerleri aynı kalır.
+- Bunun için içe aktarma, dışa aktarmanın koyduğu kesme işaretini geri alır. Örnek: `'+90 555 000 01 02`.
+- Ekranda sütun eşleme adımı ve örnek dosya yoktur. Bu yüzden ikisi de eklenmedi.
+
+Bu bölümün doğrulaması, 23 Aralık 2026 Çarşamba günü:
+
+| Kontrol | Sonuç |
+|---|---|
+| Tür denetimi, lint ve biçim denetimi | Hata yok |
+| Altı denetim betiği ve sözleşme denetimi | Hata yok |
+| CRM, örnek sunucu ve modül birim testleri | 777 test geçti. 1 eski asistan testi geçmedi. Bu hata bu işten önce de vardı |
+| CRM tarayıcı testleri (Chromium ve WebKit) | 382 testin 382'si geçti |
+| Uygulama ve modül derlemesi | İkisi de derlendi |
+| Gerçek sunucuda sunucu testleri | 937 test geçti. 1 test atlandı |
+| Gerçek sunucuda tarayıcıyla deneme | 59 adımın 59'u geçti. Excel indirme, CSV indirme ve hatırlatma bu adımların içindedir |
+| Sunucunun Excel dosyası ön yüzün okuma kitaplığıyla | Dört dosya açıldı. Başlıklar ve satır sayıları CSV ile aynıdır |
+
+Gerçek sunucuda düzeltilen iki hata:
+
+- Dışa aktarma denetim kaydına satır yazmıyordu. Frappe okuma isteğinin yazdıklarını geri alır. Kayıt artık kaydedilir.
+- Görev hatırlatması kaydedilmiyordu ve okundu işareti tutmuyordu. Hatırlatma artık bir kez oluşur, kodunu korur ve okundu kalır.
+- Sunucu bütün okuma uçlarını bu hata için taradı. Başka uçta bu hata bulunmadı.
+
+Bu bölümün açık noktaları:
+
+- İki iş gerçek cihazla denenmedi.
+- Excel dosyası Microsoft Excel ile açılıp denenmedi. Testler dosyayı okuma kitaplığıyla açar.
+- İki iş bağımsız bir incelemeden geçmedi.
+
 ### 23 Aralık 2026 Çarşamba günü: sunucuda proje yalıtımı
 
 Bu bölüm gerçek sunucuyu anlatır. Sunucu `sales_partner_core` uygulamasıdır.
@@ -175,7 +230,7 @@ Bu bölümün doğrulaması, 23 Aralık 2026 Çarşamba günü:
 
 | Kontrol | Sonuç |
 |---|---|
-| Sunucu testleri | 895 test geçti. 1 test atlandı |
+| Sunucu testleri | 895 test geçti. 1 test atlandı. Sonraki işlerle sayı 937 oldu |
 | Hakediş testleri | 277 test geçti. 2 test atlandı |
 | Gerçek adres üzerinden yalıtım testleri | 12 testin 12'si geçti |
 | `tradehub_core` rol testleri | 83 testin 83'ü geçti |
@@ -206,8 +261,8 @@ Gönderimler 22 Aralık 2026 Salı günü ve 23 Aralık 2026 Çarşamba günü y
 | `tradehub-tr/tradehub_core` | `crmkaraca` | `8a95b47c` | Ayrı dal olarak da gönderildi |
 | `tradehub-tr/admin-panel` | `master` | `5d966e85` ve `94308347` | Ana dala gönderildi |
 | `cronbi-com/crm` | `main` | `148cbca`, `2920937` ve `6e5af73` | Herkese açık, MIT lisanslı |
-| `sales-partner-web` | `feat/crm` | Yerel commit'ler, son iş commit'i `b22a731` | GitHub'a gönderilmedi |
-| `sales-partner-core` | `feat/crm` | Yerel commit'ler, son commit `85d7da1` | Deponun uzak adresi yok |
+| `sales-partner-web` | `feat/crm` | Yerel commit'ler | GitHub'a gönderilmedi |
+| `sales-partner-core` | `feat/crm` | Yerel commit'ler, son commit `8db7b2e` | Deponun uzak adresi yok |
 
 - İki ekip deposunda ana dala gönderim alpha sunucusuna otomatik yayın başlatır.
 - `8a95b47c` commit'i rol kurulumunu ve genel izin kancasını hataya karşı korur. Hata olursa site durmaz.
@@ -256,7 +311,7 @@ Proje sahibi 22 Aralık 2026 Salı günü üç liste verdi. Aşağıdaki tablo o
 | Arama ve süzme | Var | Her listede arama var. "Arama" ekranı bütün kayıtlarda arar. |
 | Özel alanlar | Var | İşletme sahibi aday, fırsat, kurum ve kişi formuna alan ekler, alanı düzenler ve kapatır. Form, kayıt sayfası ve dışa aktarma açık alanları gösterir. Özel alanlar her projede ayrıdır. |
 | Raporlar | Var | "Satış raporu" ekranı hat değerini, satış tahminini, sorumlu performansını ve kayıp nedenlerini gösterir. |
-| İçe ve dışa aktarma | Var | Aday, fırsat, kişi ve kurum listesi CSV dosyası olarak iner. Kullanıcı adayları CSV dosyasıyla ekler. Sunucu benzeri olan ve hatalı satırı eklemez. |
+| İçe ve dışa aktarma | Var | Aday, fırsat, kişi ve kurum listesi Excel ya da CSV dosyası olarak iner. Kullanıcı adayları, kişileri ve kurumları Excel ya da CSV dosyasıyla ekler. Özel alan sütunları da okunur. Sunucu benzeri olan ve hatalı satırı eklemez. |
 | Mobil kullanım | Var | Ekranlar önce 320 piksel için kuruldu. |
 | Dosya ekleri | Var | Aday, fırsat, kişi ve kurum sayfasında "Dosyalar" bölümü var. Kullanıcı dosya ekler, indirir ve onaylayarak siler. Sunucu boyutu ve türü denetler. |
 | Kayıt sorumluluğu | Var | Aday ve fırsat sorumluyu gösterir. |
@@ -594,7 +649,7 @@ Proje sahibi 22 Aralık 2026 Salı günü destek taleplerinin de bu modülle bir
 ## Dal ve commit
 
 - Dal `feat/crm` dalıdır. Dal `main` dalının `fef38e4` commit'inden açıldı.
-- Dalda yerel commit'ler vardır. Son iş commit'i `b22a731` commit'idir.
+- Dalda yerel commit'ler vardır.
 - Çalışma klasöründe commit edilmemiş değişiklik yoktur.
 - Dal uzak depoya gönderilmedi.
 - `.serena/` klasörü Serena aracına aittir. Bu klasörü commit'e eklemeyin. Dosyaları tek tek ekleyin.
@@ -659,7 +714,7 @@ Teknik borç, bilerek bırakılan eksiktir.
 - Şema formundaki tarih alanı klavyeyle yazılan günü kabul etmiyor. Bu, ortak katalog parçasının eski davranışıdır.
 - Tarih penceresinin başlık düğmeleri 44 pikselden dar. Bu da ortak katalog parçasındadır.
 - Menü okunmamış bildirim sayısını göstermez. Menü modeli sayı taşımıyor. Sayı yalnız "Bildirimler" ekranında yazar.
-- Örnek sunucu hatırlatmayı bildirimler okunurken üretir. Gerçek sunucuda bu iş zamanlanmış iş ister.
+- Sunucu hatırlatmayı bildirimler okunurken üretir ve kaydeder. Bu iş zamanlanmış iş istemez. E-postayla hatırlatma zamanlanmış iş ister.
 - Örnek sunucu eklenen dosyayı bellekte tutar. Sayfa yenilenince dosya gider.
 - İşletme sahibi yeni kullanıcı davet eder. Davet e-postası gönderimi ve daveti kabul ekranı yoktur.
 - Rol değişikliği örnek oturumu değiştirmez.
