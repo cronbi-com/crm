@@ -1,0 +1,100 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-23 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "Bir anahtardan ötekine geçişin kaydı. İstek içeriği ve anahtar yoktur. Yalnız eklenir.",
+ "field_order": [
+  "zaman",
+  "kullanici",
+  "proje",
+  "ozellik",
+  "onceki_saglayici",
+  "onceki_anahtar",
+  "sonraki_saglayici",
+  "sonraki_anahtar",
+  "neden",
+  "bekleme_bitis"
+ ],
+ "fields": [
+  {
+   "fieldname": "zaman",
+   "fieldtype": "Datetime",
+   "label": "Zaman",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Data",
+   "label": "İsteyen kullanıcı"
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Proje",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "ozellik",
+   "fieldtype": "Data",
+   "label": "Özellik",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "onceki_saglayici",
+   "fieldtype": "Data",
+   "label": "Önceki sağlayıcı",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "onceki_anahtar",
+   "fieldtype": "Data",
+   "label": "Önceki anahtarın etiketi"
+  },
+  {
+   "fieldname": "sonraki_saglayici",
+   "fieldtype": "Data",
+   "label": "Sonraki sağlayıcı",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sonraki_anahtar",
+   "fieldtype": "Data",
+   "label": "Sonraki anahtarın etiketi"
+  },
+  {
+   "fieldname": "neden",
+   "fieldtype": "Data",
+   "label": "Neden",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "bekleme_bitis",
+   "fieldtype": "Datetime",
+   "label": "Önceki anahtarın yeniden deneneceği an"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP YZ Gecis",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "autoname": "YZG-.#######",
+ "naming_rule": "Expression"
+}

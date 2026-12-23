@@ -1,0 +1,119 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-23 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "Her denemenin kullanım kaydı: belirteç sayısı ve sonuç. İstek ve cevap içeriği yoktur. Yalnız eklenir.",
+ "field_order": [
+  "zaman",
+  "gun",
+  "proje",
+  "kullanici",
+  "ozellik",
+  "saglayici",
+  "model",
+  "anahtar_etiketi",
+  "girdi_belirtec",
+  "cikti_belirtec",
+  "sonuc",
+  "sure_ms",
+  "deneme"
+ ],
+ "fields": [
+  {
+   "fieldname": "zaman",
+   "fieldtype": "Datetime",
+   "label": "Zaman",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "gun",
+   "fieldtype": "Date",
+   "label": "Gün",
+   "search_index": 1
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Proje",
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Data",
+   "label": "Kullanıcı"
+  },
+  {
+   "fieldname": "ozellik",
+   "fieldtype": "Data",
+   "label": "Özellik",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "saglayici",
+   "fieldtype": "Data",
+   "label": "Sağlayıcı",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "model",
+   "fieldtype": "Data",
+   "label": "Model",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "anahtar_etiketi",
+   "fieldtype": "Data",
+   "label": "Anahtarın etiketi"
+  },
+  {
+   "fieldname": "girdi_belirtec",
+   "fieldtype": "Int",
+   "label": "Girdi belirteci"
+  },
+  {
+   "fieldname": "cikti_belirtec",
+   "fieldtype": "Int",
+   "label": "Çıktı belirteci"
+  },
+  {
+   "fieldname": "sonuc",
+   "fieldtype": "Data",
+   "label": "Sonuç",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sure_ms",
+   "fieldtype": "Int",
+   "label": "Süre (ms)"
+  },
+  {
+   "fieldname": "deneme",
+   "fieldtype": "Int",
+   "label": "Deneme sırası"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP YZ Kullanim",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "autoname": "YZK-.########",
+ "naming_rule": "Expression"
+}

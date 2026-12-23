@@ -1,0 +1,368 @@
+# Yapay zekâ uçlarının OpenAPI parçası. Yollar `/api/v1` altındadır.
+# Bu dosya frontend deposundaki `api/openapi.yaml` dosyasına eklenecek parçadır.
+# Hata gövdesi öteki uçlardaki `Hata` şemasıdır: {kod, mesaj}.
+openapi: 3.1.0
+info:
+  title: Sales Partner Core, yapay zekâ uçları
+  version: 0.1.0
+paths:
+  /yapay-zeka/durum:
+    get:
+      summary: Yapay zekâ kullanılabilir mi? Oturumu açık her rol okur.
+      responses:
+        "200": {description: Durum, content: {application/json: {schema: {$ref: "#/components/schemas/YzDurum"}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/ayarlar:
+    get:
+      summary: Ayar ekranının bütün verisi. Yalnız sistem yöneticisi.
+      responses:
+        "200": {description: Ayarlar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAyarlar"}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+    patch:
+      summary: Ana şalteri ve günlük sınırları değiştirir.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                etkin: {type: boolean}
+                gunluk_proje_siniri: {type: integer, minimum: 0, maximum: 1000000, description: "0 sınırı kaldırır."}
+                gunluk_kullanici_siniri: {type: integer, minimum: 0, maximum: 1000000, description: "0 sınırı kaldırır."}
+      responses:
+        "200": {description: Yeni ayarlar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAyarlar"}}}}
+        "400": {description: "Kodlar: govde-gecersiz, etkin-gecersiz, sinir-gecersiz, degisiklik-yok"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/saglayicilar:
+    post:
+      summary: Sağlayıcı ekler. Bilinen sağlayıcıda yalnız `kod` yeter.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kod]
+              additionalProperties: false
+              properties:
+                kod: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"}
+                api: {$ref: "#/components/schemas/YzApiTuru"}
+                taban_adres: {type: string, description: "https:// ile başlar."}
+                modeller: {$ref: "#/components/schemas/YzModeller"}
+      responses:
+        "201": {description: Yeni ayarlar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAyarlar"}}}}
+        "400": {description: "Kodlar: kod-gecersiz, saglayici-gecersiz, model-gecersiz"}
+        "409": {description: "Kod: saglayici-var"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/saglayicilar/sira:
+    put:
+      summary: Sağlayıcıların sırasını yazar. Listenin ilk açık sağlayıcısı birincil olur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sira]
+              properties:
+                sira: {type: array, items: {type: string}, description: Bütün sağlayıcı kodları, birer kez.}
+      responses:
+        "200": {description: Yeni ayarlar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAyarlar"}}}}
+        "400": {description: "Kod: sira-gecersiz"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/saglayicilar/{kod}:
+    parameters:
+      - {name: kod, in: path, required: true, schema: {type: string}}
+    patch:
+      summary: Sağlayıcıyı açar, kapatır, adresini ve kademe modellerini değiştirir.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                etkin: {type: boolean}
+                taban_adres: {type: string}
+                api: {$ref: "#/components/schemas/YzApiTuru"}
+                modeller: {$ref: "#/components/schemas/YzModeller"}
+      responses:
+        "200": {description: Yeni ayarlar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAyarlar"}}}}
+        "400": {description: "Kodlar: etkin-gecersiz, model-gecersiz, saglayici-gecersiz, degisiklik-yok"}
+        "404": {description: "Kod: saglayici-yok"}
+        "409": {description: "Kod: api-degismez"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+    delete:
+      summary: Anahtarı olmayan sağlayıcıyı siler.
+      responses:
+        "204": {description: Silindi}
+        "404": {description: "Kod: saglayici-yok"}
+        "409": {description: "Kod: anahtar-var"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/saglayicilar/{kod}/anahtarlar:
+    parameters:
+      - {name: kod, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Sağlayıcıya anahtar ekler. Bir sağlayıcıya istenen sayıda anahtar eklenir.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [etiket, api_key]
+              additionalProperties: false
+              properties:
+                etiket: {type: string, minLength: 1, maxLength: 80}
+                api_key:
+                  type: string
+                  minLength: 8
+                  maxLength: 500
+                  writeOnly: true
+                  description: Anahtarın değeri. Yalnız yazılır, hiçbir yanıtta dönmez. Alan adı bilerek `api_key` olur.
+                izinli_modeller: {type: array, maxItems: 20, items: {type: string}}
+      responses:
+        "201": {description: Eklenen anahtar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAnahtar"}}}}
+        "400": {description: "Kodlar: govde-gecersiz, etiket-gecersiz, anahtar-gecersiz, model-gecersiz"}
+        "404": {description: "Kod: saglayici-yok"}
+        "409": {description: "Kod: etiket-var"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/anahtarlar/{kimlik}:
+    parameters:
+      - {name: kimlik, in: path, required: true, schema: {type: string}}
+    patch:
+      summary: Anahtarı değiştirir. `api_key` gönderilirse değer yenilenir ve durum sıfırlanır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                etiket: {type: string, minLength: 1, maxLength: 80}
+                etkin: {type: boolean}
+                sira: {type: integer, minimum: 0, maximum: 10000}
+                izinli_modeller: {type: array, maxItems: 20, items: {type: string}}
+                api_key: {type: string, minLength: 8, maxLength: 500, writeOnly: true}
+                yeniden_ac: {type: boolean, description: "`true` ise tükenen ya da geçersiz anahtar yeniden hazır olur."}
+      responses:
+        "200": {description: Anahtar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAnahtar"}}}}
+        "400": {description: "Kodlar: etiket-gecersiz, etkin-gecersiz, sira-gecersiz, anahtar-gecersiz, model-gecersiz, degisiklik-yok"}
+        "404": {description: "Kod: anahtar-yok"}
+        "409": {description: "Kodlar: etiket-var, frappe-anahtari"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+    delete:
+      summary: Anahtarı siler.
+      responses:
+        "204": {description: Silindi}
+        "404": {description: "Kod: anahtar-yok"}
+        "409": {description: "Kod: frappe-anahtari"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/anahtarlar/{kimlik}/dene:
+    parameters:
+      - {name: kimlik, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Anahtarı küçük bir canlı istekle dener. Sağlayıcıya gerçek istek gider.
+      responses:
+        "200": {description: Sınıflandırılmış sonuç, content: {application/json: {schema: {$ref: "#/components/schemas/YzDeneme"}}}}
+        "404": {description: "Kod: anahtar-yok"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/kullanim:
+    get:
+      summary: Kullanım özeti. İstek ve cevap içeriği yoktur.
+      parameters:
+        - {name: gun_sayisi, in: query, schema: {type: integer, minimum: 1, maximum: 90, default: 7}}
+      responses:
+        "200": {description: Özet, content: {application/json: {schema: {$ref: "#/components/schemas/YzKullanim"}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/gecisler:
+    get:
+      summary: Son geçişler. Sayfa 50 satırdır. Yeni satır önce gelir.
+      parameters:
+        - {name: sayfa, in: query, schema: {type: integer, minimum: 1, default: 1}}
+      responses:
+        "200": {description: Geçişler, content: {application/json: {schema: {$ref: "#/components/schemas/YzGecisler"}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+components:
+  responses:
+    OturumYok:
+      description: 'Gövde: {"kod": "oturum-yok", "mesaj": "Oturumunuz kapalı. Lütfen giriş yapın."}'
+    YetkiYok:
+      description: 'Gövde: {"kod": "yetki-yok", "mesaj": "Bu ekranı yalnız sistem yöneticisi açabilir."}'
+  schemas:
+    YzApiTuru:
+      type: string
+      enum: [anthropic_messages, responses, gemini, chat_completions]
+      description: Sağlayıcıyla konuşma biçimi. Değerler Frappe'nin `Flow Provider.api` alanıyla aynıdır.
+    YzKullanilamamaKodu:
+      type: [string, "null"]
+      enum: [kapali, ayar-yok, hepsi-kullanilamaz, gunluk-sinir-proje, gunluk-sinir-kullanici, null]
+    YzModeller:
+      type: object
+      additionalProperties: false
+      properties:
+        hizli: {type: [string, "null"]}
+        dengeli: {type: [string, "null"]}
+        guclu: {type: [string, "null"]}
+    YzDurum:
+      type: object
+      required: [kullanilabilir, kod, cumle]
+      additionalProperties: false
+      properties:
+        kullanilabilir: {type: boolean}
+        kod: {$ref: "#/components/schemas/YzKullanilamamaKodu"}
+        cumle: {type: string}
+    YzAnahtar:
+      type: object
+      required: [kimlik, etiket, son_dort, sira, etkin, kaynak, izinli_modeller, durum, kullanilabilir, durum_cumlesi]
+      properties:
+        kimlik: {type: string}
+        etiket: {type: string}
+        son_dort: {type: string, description: Anahtarın son dört harfi. Kısa anahtarda boştur.}
+        sira: {type: integer}
+        etkin: {type: boolean}
+        kaynak: {type: string, enum: [kendi, frappe-flow], description: "frappe-flow: anahtar Frappe'nin kendi ekranında girildi ve orada yönetilir."}
+        izinli_modeller: {type: array, items: {type: string}}
+        durum: {type: string, enum: [hazir, bekliyor, tukendi, gecersiz]}
+        kullanilabilir: {type: boolean}
+        durum_cumlesi: {type: string}
+        bekleme_bitis: {type: [string, "null"], format: date-time}
+        son_kullanim: {type: [string, "null"], format: date-time}
+        son_hata_sinifi: {type: [string, "null"], enum: [kisa-sinir, kota-bitti, anahtar-gecersiz, izin-ya-da-model, asiri-yuk, sunucu-hatasi, zaman-asimi, baglanti, baglam-uzun, istek-buyuk, icerik-engellendi, istek-hatali, yanit-bozuk, null]}
+        son_hata_cumlesi: {type: [string, "null"]}
+    YzSaglayici:
+      type: object
+      required: [kod, ad, api, taban_adres, etkin, sira, birincil, kaynaklar, modeller, hazir_anahtar_sayisi, anahtarlar]
+      properties:
+        kod: {type: string}
+        ad: {type: string}
+        api: {$ref: "#/components/schemas/YzApiTuru"}
+        taban_adres: {type: string}
+        etkin: {type: boolean}
+        sira: {type: integer}
+        birincil: {type: boolean, description: Sıradaki ilk açık sağlayıcı.}
+        kaynaklar: {type: array, items: {type: string, enum: [kendi, frappe-flow]}}
+        modeller: {$ref: "#/components/schemas/YzModeller"}
+        hazir_anahtar_sayisi: {type: integer}
+        anahtarlar: {type: array, items: {$ref: "#/components/schemas/YzAnahtar"}}
+    YzAyarlar:
+      type: object
+      required: [etkin, gunluk_proje_siniri, gunluk_kullanici_siniri, kullanilabilir, durum_kodu, durum_cumlesi, saglayicilar, eklenebilir_saglayicilar, kademeler, api_turleri, frappe_ekrani]
+      properties:
+        etkin: {type: boolean}
+        gunluk_proje_siniri: {type: integer}
+        gunluk_kullanici_siniri: {type: integer}
+        kullanilabilir: {type: boolean}
+        durum_kodu: {$ref: "#/components/schemas/YzKullanilamamaKodu"}
+        durum_cumlesi: {type: string}
+        saglayicilar: {type: array, items: {$ref: "#/components/schemas/YzSaglayici"}}
+        eklenebilir_saglayicilar:
+          type: array
+          items:
+            type: object
+            required: [kod, ad, api, taban_adres, adres_gerekli, modeller]
+            properties:
+              kod: {type: string}
+              ad: {type: string}
+              api: {$ref: "#/components/schemas/YzApiTuru"}
+              taban_adres: {type: string}
+              adres_gerekli: {type: boolean}
+              modeller: {$ref: "#/components/schemas/YzModeller"}
+        kademeler:
+          type: array
+          items: {type: object, required: [kod, ad], properties: {kod: {type: string, enum: [hizli, dengeli, guclu]}, ad: {type: string}}}
+        api_turleri: {type: array, items: {$ref: "#/components/schemas/YzApiTuru"}}
+        frappe_ekrani:
+          type: object
+          required: [var, eslenemeyenler]
+          properties:
+            var: {type: boolean, description: Bu sitede Frappe'nin kendi sağlayıcı ekranı var mı?}
+            eslenemeyenler: {type: array, items: {type: object, properties: {kod: {type: string}, neden: {type: string}}}}
+    YzDeneme:
+      type: object
+      required: [tamam, sinif, cumle, saglayici, model, sure_ms, istek_kimligi, anahtar]
+      properties:
+        tamam: {type: boolean}
+        sinif: {type: [string, "null"]}
+        cumle: {type: string}
+        saglayici: {type: string}
+        model: {type: [string, "null"]}
+        sure_ms: {type: integer}
+        istek_kimligi: {type: [string, "null"], description: Sağlayıcının istek kimliği. Sağlayıcıya destek sorusu açarken kullanılır.}
+        anahtar: {$ref: "#/components/schemas/YzAnahtar"}
+    YzKullanim:
+      type: object
+      required: [gun_sayisi, baslangic, toplam, kalemler, cumle]
+      properties:
+        gun_sayisi: {type: integer}
+        baslangic: {type: string, format: date}
+        toplam:
+          type: object
+          properties: {istek: {type: integer}, yanitlanan: {type: integer}, girdi_belirtec: {type: integer}, cikti_belirtec: {type: integer}}
+        kalemler:
+          type: array
+          items:
+            type: object
+            properties:
+              proje: {type: [string, "null"]}
+              kullanici: {type: [string, "null"]}
+              ozellik: {type: string}
+              saglayici: {type: string}
+              model: {type: string}
+              sonuc: {type: string, description: "`tamam` ya da hata sınıfı."}
+              sonuc_cumlesi: {type: string}
+              istek: {type: integer}
+              girdi_belirtec: {type: integer}
+              cikti_belirtec: {type: integer}
+        cumle: {type: string}
+    YzGecisler:
+      type: object
+      required: [toplam, sayfa, sayfa_boyutu, gecisler]
+      properties:
+        toplam: {type: integer}
+        sayfa: {type: integer}
+        sayfa_boyutu: {type: integer}
+        gecisler:
+          type: array
+          items:
+            type: object
+            properties:
+              kod: {type: string}
+              zaman: {type: [string, "null"]}
+              kullanici: {type: [string, "null"]}
+              proje: {type: [string, "null"]}
+              ozellik: {type: string}
+              onceki: {type: object, properties: {saglayici: {type: string}, anahtar: {type: string}}}
+              sonraki: {type: [object, "null"], properties: {saglayici: {type: string}, anahtar: {type: string}}}
+              neden: {type: string}
+              neden_cumlesi: {type: string}
+              bekleme_bitis: {type: [string, "null"]}
+              cumle: {type: string}
+    # Asistan cevabına eklenen alanlar. `AsistanCevabi` ve `AkisBitisi` şemalarına eklenir.
+    AsistanUretimEki:
+      type: object
+      description: Alanlar yalnız yapay zekâ bu sitede bağlıyken gelir. Bağlı değilken gövde bugünküyle aynıdır.
+      properties:
+        canli: {type: boolean, description: "`true`: metni gerçek model yazdı. `false`: yapay zekâ bağlı ama yanıt veremedi, metin kurallıdır."}
+        saglayici: {type: string, description: Yalnız `canli` değeri `true` iken gelir.}
+        model: {type: string, description: Yalnız `canli` değeri `true` iken gelir.}
+        yapay_zeka_notu: {type: string, description: Yalnız `canli` değeri `false` iken gelir.}

@@ -1,0 +1,315 @@
+# Yapay zekâ katmanı: araştırma
+
+Bu belge 23 Aralık 2026 Çarşamba günü yazıldı. Belge üç soruyu yanıtlar:
+
+1. Frappe CRM'in yapay zekâ asistanı nerede durur ve nasıl çalışır?
+2. Anthropic, OpenAI ve Gemini bir sınırı nasıl bildirir?
+3. Bizim kodumuzda bugün hangi yerler asistan gibi çıktı üretir?
+
+Her bilgi o gün okunan kaynaktan alındı. Kaynak okunamadıysa satırın sonunda “doğrulanmadı” yazar.
+Tasarım [TASARIM.md](TASARIM.md) belgesindedir.
+
+## 1. Frappe CRM'in yapay zekâ asistanı
+
+### Özellik CRM'de değil, Frappe'nin kendisinde
+
+Asistanın adı “Flow”dur. Flow, Frappe çatısının bir modülüdür. CRM yalnız bu modülü çağırır.
+
+- Modül `frappe/frappe` deposundaki `frappe/flow/` klasörüdür.
+- Modelle konuşan parça ayrı bir pakettir. Paketin adı `frappe-flow`, içe aktarma adı `flow_harness` olur.
+- “Connect a provider to get started.” cümlesi Frappe'nin arayüzündedir: `ui/src/components/FlowSettings/SetupPanel.vue`, satır 109.
+- Sağlayıcı listesi `ui/src/components/FlowSettings/services.ts` dosyasındadır.
+
+Okunan sürümler şunlardır:
+
+| Depo | Sürüm | Commit |
+|---|---|---|
+| `frappe/crm` | v16.10.0 (version-16 dalının ucu) | `3f710ff8` |
+| `frappe/crm` | v15.1.3 (version-15 dalının ucu) | `08b7c75f` |
+| `frappe/crm` | develop (2.0.0-dev) | `5249e2eb` |
+| `frappe/frappe` | v16.68.0 (version-16 dalının ucu) | `1e59ebb8` |
+| `frappe/frappe` | develop (17.0.0-dev) | `8da4f32e` |
+
+### Hangi sürümde geldi
+
+| Olay | Sürüm ve tarih |
+|---|---|
+| Flow modülü Frappe'ye girdi. | Frappe v16.60.0, 17 Kasım 2026. PR #44946, commit `24b50b4a`. |
+| CRM'e “Ask Flow” geldi. | CRM v16.5.0, 26 Kasım 2026. PR #3188. Dosya: `crm/fcrm/doctype/crm_dashboard/ask_flow.py`. |
+| Azure, özel sağlayıcı ve `api` alanı geldi. | Frappe v16.68.0. Commit `96d7cc7e` ve `5686231d`. |
+
+- Frappe 15'te Flow yoktur. CRM v15.1.3 sürümünde de Flow kodu yoktur.
+- Flow, Frappe 16.60.0 ve üstünü ister. O sürüm Python 3.14 ister.
+- Ekranda “Azure by Microsoft” ve “Custom provider” görünüyorsa site Frappe 16.68.0 ya da üstüdür. Bu bir çıkarımdır.
+- Yerel sitemiz Frappe 15.126.1 ve CRM 15.1.3 çalıştırır. Bu sitede Flow yoktur.
+
+### Sağlayıcı ayarı nerede durur
+
+Bilgiler Frappe v16.68.0 sürümündendir.
+
+**`Flow Provider`** kaydı (`frappe/flow/doctype/flow_provider/flow_provider.json`). Her sağlayıcı bir kayıttır. Kaydın adı sağlayıcının kodudur.
+
+| Alan | Tür | Anlamı |
+|---|---|---|
+| `provider` | Autocomplete, zorunlu, tekil | Sağlayıcının kodu. Örnek: `anthropic`. |
+| `api` | Select | Yalnız özel sağlayıcıda doludur: `chat_completions`, `anthropic_messages`, `responses`, `gemini`. |
+| `enabled` | Check | Açık mı? |
+| `api_key` | Password | Anahtar. Şifreli saklanır. |
+| `base_url` | Data | Azure'da ve özel sağlayıcıda zorunludur. |
+
+Sağlayıcı kodları şunlardır: `openai`, `anthropic`, `gemini`, `openrouter`, `xai`, `groq`, `deepseek`, `mistral`, `cerebras`, `azure`. Ayrıca `grove` (Frappe Cloud geçidi), `ollama_chat` ve özel adlar vardır.
+
+**`Flow Model`** kaydı. Alanları: `title`, `enabled`, `embedding`, `provider`, `model_id` (`sağlayıcı/model` biçiminde), `context_window`, `api_key` (modele özel anahtar), `base_url`, `extra_params`, `roles`.
+
+**`Flow Settings`** tek kayıttır. Alanları: `small_model`, `search_provider`, `search_api_key`, `guest_messages_per_hour`. Geliştirme dalında `default_model` de vardır.
+
+Önemli sonuçlar şunlardır:
+
+- Anahtar `Password` alanıdır. Kod anahtarı `doc.get_password("api_key", raise_exception=False)` ile okur.
+- Anahtar site düzeyindedir. Kullanıcıya özel anahtar yoktur.
+- **Bir sağlayıcının tek anahtarı vardır.** İkinci anahtar yalnız modele özel anahtar olarak girilebilir.
+- **Anahtarlar ve sağlayıcılar arasında otomatik geçiş yoktur.** Kodda böyle bir şey bulunmadı.
+- Site düzeyinde “birincil sağlayıcı” ayarı yoktur. Her asistan kaydı kendi modelini yazar.
+
+Proje sahibinin istediği üç şey Frappe'de yoktur: çok anahtar, birincil seçimi ve otomatik geçiş. Bu üçünü bizim katmanımız ekler.
+
+### İstek nasıl gider
+
+- İstek yalnız sunucudan gider. Tarayıcı anahtarı görmez.
+- Yol şöyledir: `frappe.flow.api.run`, sonra `FlowSession.server_config()`, sonra `DaemonClient`, sonra ayrı çalışan Flow süreci.
+- Flow süreci modeli `httpx` ile çağırır. Hazır SDK ve `litellm` kullanmaz (v16.68.0).
+- Dört konuşma biçimi vardır. `openai` için `responses`, `anthropic` için `anthropic_messages`, `gemini` için `gemini`, ötekiler için `chat_completions` kullanılır.
+- Cevap akış olarak gelir. Flow süreci olayları Redis'e yazar. Tarayıcı olayları socket.io ile alır.
+- Araçlar `@tool` işaretiyle tanımlanır. Hazır araçlar arasında `read_records`, `run_report`, `create`, `update`, `delete` ve `execute` vardır.
+- Yapılı çıktı desteği bulunmadı.
+- Yeniden deneme: en çok 2 kez, 0,5 saniyeden başlayıp 8 saniyeye kadar. `retry-after` başlığı okunur. Bekleme 60 saniyeyi aşarsa vazgeçilir.
+- 429 yanıtı “rate_limit” sayılır. İletide kota ya da ödeme sözü varsa yeniden denenmez. 401 ve 403 “auth” sayılır.
+
+### Yetki ve veri kapsamı
+
+- `Flow Provider`, `Flow Tool` ve `Flow Settings` kayıtlarını yalnız `System Manager` yönetir.
+- Sağlayıcıyı yalnız `System Manager` bağlar. Denetim `frappe.flow.api.setup.connect` işlevindedir.
+- Sohbeti `Flow User` rolü ve `System Manager` açar. CRM bu rolü kendi kullanıcılarına verir.
+- Araçlar oturum sahibinin izniyle çalışır. `read_records` aracı `frappe.get_list` kullanır.
+- `create`, `update` ve `delete` araçları onay ister. Oturumun onay kipi “Ask” olur.
+- Konuşmanın tam metni `Flow Session` ve `Flow Run` kayıtlarında saklanır. Kullanım `Flow Run.usage` alanındadır.
+
+Flow çok projeli siteyi bilmez. Araçları Frappe'nin kayıt izinleriyle çalışır. Bizim sitemizde proje yalıtımını `crm/proje_izni.py` dosyasındaki izin kancaları kurar. Flow'un araçları bu kancalardan geçer. Bu davranış gerçek bir Frappe 16 sitesinde denenmedi.
+
+### Doğrulanamayanlar
+
+- Ekrandaki cümlenin ilk çıktığı Frappe sürümü.
+- CRM'in sohbet sayfasının kurulum panelini gösterdiği.
+- Özel sağlayıcı ekranının akışı.
+- `usage.cost` alanının hesabı.
+- Hiçbir şey çalıştırılmadı. Yalnız kaynak kod okundu.
+
+## 2. Sağlayıcıların sınır bildirimi
+
+Kaynaklar 23 Aralık 2026 Çarşamba günü okundu. Üç belge sitesi taşınmıştı:
+
+- Anthropic: `platform.claude.com/docs/en/`
+- OpenAI: `developers.openai.com/api/` (eski adres `platform.openai.com/docs`)
+- Gemini: `aistudio.google.com/docs/` (eski adres `ai.google.dev`)
+
+### 2.1 Anthropic
+
+Kaynak sayfalar: `api/overview`, `api/versioning`, `api/errors`, `api/rate-limits`, `api/messages/create`, `build-with-claude/structured-outputs`, `build-with-claude/handling-stop-reasons`, `build-with-claude/thinking/reference/tool-use`, `models/overview`.
+
+**İstek.** Adres `POST https://api.anthropic.com/v1/messages` olur.
+
+| Konu | Bilgi |
+|---|---|
+| Kimlik | `x-api-key` başlığı. Belgenin örnekleri bu başlığı kullanır. `Authorization: Bearer` da kabul edilir. |
+| Sürüm | `anthropic-version: 2026-10-21`. |
+| Örnekleme | Bu sürümde `temperature`, `top_p` ve `top_k` alanları 400 döndürür. Hiçbiri gönderilmez. |
+| Düşünme | Opus 5.6, Sonnet 5.6 ve Fable 5.2 modellerinde kendiliğinden açıktır. `thinking` alanı gönderilmez. |
+| Zorla araç seçimi | Güncel modeller `tool_choice` değeri `any` ve `tool` için 400 döndürür. Bu alan gönderilmez. |
+| Yapılı çıktı | `output_config.format` alanı: `{"type": "json_schema", "schema": ...}`. Ek başlık gerekmez. |
+| Araç | `tools: [{name, description, input_schema}]`. Sonuç `tool_result` bloğuyla döner. |
+| Araç döngüsü | Asistan turu bütün `thinking` ve `redacted_thinking` bloklarıyla, sırası bozulmadan geri gider. |
+| Başka sağlayıcıdan gelen geçmiş | Düşünme bloğu olmayan asistan turu geçerlidir. `tool_use.id` kalıbı `^[a-zA-Z0-9_-]+$` olur. |
+| Kullanıcı izi | `metadata.user_id`. Ad, e-posta ve telefon yazılmaz. |
+
+**Cevap.** `stop_reason` değerleri: `end_turn`, `max_tokens`, `stop_sequence`, `tool_use`, `pause_turn`, `refusal`, `model_context_window_exceeded`, `schema_enforcement_failed`. Toplam girdi üç alanın toplamıdır: `input_tokens`, `cache_creation_input_tokens` ve `cache_read_input_tokens`.
+
+**Hata gövdesi.** `{"type": "error", "error": {"type": ..., "message": ..., "details": {"error_code": ...}}, "request_id": ...}`.
+
+| Yanıt | Anlamı | Bekleme bilgisi |
+|---|---|---|
+| 429 `rate_limit_error`, `retry-after` var | Kısa sınır | `retry-after` saniyedir. Yoksa biten kovanın `anthropic-ratelimit-*-reset` başlığı okunur. |
+| 429, `error_code: enforced_spend_limit_reached` | Aylık harcama sınırı doldu. `retry-after` yoktur. | Sonraki ayın ilk günü 00.00 (UTC). |
+| 429, `error_code: contract_spend_limit_reached` | Sözleşme harcama sınırı doldu. | Bilinmiyor. |
+| 429, `error_code: ramp_limit_exceeded` | Kısa sınır | `retry-after` |
+| 400, ileti “You have reached your specified” ile başlar | Kendi koyduğunuz harcama sınırı doldu. | İletideki gün. Biçimi doğrulanmadı. |
+| İleti “Your credit balance is too low” | Bakiye bitti. | Yok. Durum kodu belgede yazmıyor: doğrulanmadı. |
+| 402 `billing_error` | Ödeme sorunu | Yok |
+| 401 `authentication_error` | Anahtar geçersiz ya da iptal edilmiş. | Yok |
+| 403 `permission_error`, 404 `not_found_error` | İzin yok ya da model yok. | Yok |
+| 529 `overloaded_error` (503 de olabilir) | Aşırı yük | Bekleyip yeniden deneyin. |
+| 500 `api_error` | Sunucu hatası | Bekleyip yeniden deneyin. |
+| 504 ya da `timeout_error` | Zaman aşımı | Yok |
+| 400, ileti “prompt is too long” içerir | Bağlam uzun | Yok |
+| 413 `request_too_large` | İstek büyük. Gövde JSON olmayabilir. | Yok |
+| `x-should-retry: false` başlığı | Aynı istek yeniden gönderilmez. | Yok |
+
+**Modeller** (`models/overview`):
+
+| Model | Kimlik | Yeri |
+|---|---|---|
+| Haiku 5.5 | `claude-haiku-5-5` | En hızlı |
+| Sonnet 5.6 | `claude-sonnet-5-6` | Dengeli |
+| Opus 5.6 | `claude-opus-5-6` | Belgenin çoğu iş için önerdiği model |
+| Fable 5.2 | `claude-fable-5-2` | En güçlü ve en pahalı |
+
+**İstem güvenliği** (`test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks`). Belge üçüncü kişinin metnini `tool_result` bloğuna koymayı önerir. Belge ayrıca güvenilmeyen metni JSON olarak yazmayı ve en az yetkiyi önerir.
+
+### 2.2 OpenAI
+
+Kaynak sayfalar: `reference/overview`, `docs/guides/migrate-to-responses`, `reference/resources/responses/methods/create`, `docs/guides/function-calling`, `docs/guides/structured-outputs`, `docs/guides/reasoning`, `docs/guides/error-codes`, `docs/guides/rate-limits`, `docs/models`.
+
+**İstek.** Belge yeni işler için Responses API'yi önerir: `POST /v1/responses`. Chat Completions hâlâ desteklenir.
+
+| Konu | Bilgi |
+|---|---|
+| Kimlik | `Authorization: Bearer <anahtar>` |
+| Saklama | `store` alanı varsayılan olarak `true` olur. Biz `false` göndeririz. |
+| Çıktı sınırı | `max_output_tokens`, en az 16. Akıl yürütme belirteçlerini de içerir. |
+| Araç | `tools: [{type: "function", name, description, parameters}]`. Çağrı `function_call`, sonuç `function_call_output` öğesidir. |
+| Araç döngüsü | `store: false` iken bütün çıktı öğeleri sırasıyla geri gönderilir. Akıl yürütme öğeleri şifreli gelir. |
+| Yapılı çıktı | `text.format: {type: "json_schema", name, strict, schema}` |
+| Örnekleme | Akıl yürütme açıkken `temperature` ve `top_p` 400 döndürebilir. Gönderilmez. |
+| Sınır | Bazı güncel modellerde araç çağrısı Chat Completions'ta çalışmaz. Bu yüzden Responses seçildi. |
+
+**Hata gövdesi.** `error.type`, `error.code`, `error.param` ve `error.message` alanları. Belge durum koduna değil koda bakmayı söyler.
+
+| Yanıt | Anlamı | Bekleme bilgisi |
+|---|---|---|
+| 429 `rate_limit_exceeded` | Kısa sınır | Önce `retry-after-ms`, sonra `Retry-After`. |
+| 429 `slow_down` | Kısa sınır (artış sınırı) | `Retry-After` |
+| 429, kod: `credit_balance_exhausted`, `billing_not_active`, `organization_spend_limit_exceeded`, `project_spend_limit_exceeded`, `api_key_spend_limit_exceeded`, `organization_usage_limit_exceeded` | Kota ya da bakiye bitti. Tür `insufficient_quota` olabilir. | Yok. Yeniden deneme işe yaramaz. |
+| 401 | Anahtar geçersiz. Kod metni sayfada yok: doğrulanmadı. | Yok |
+| 403, 404 `model_not_found` | İzin, bölge ya da model | Yok |
+| 400 `context_length_exceeded` | Bağlam uzun | Yok |
+| 400 `invalid_json_schema`, `unsupported_parameter` | Hatalı istek | Yok |
+| 503 `server_is_overloaded` | Aşırı yük | `retry-after-ms`, sonra `Retry-After` |
+| 500 | Sunucu hatası | Bekleyip yeniden deneyin. |
+| `x-should-retry: false` | Aynı istek yeniden gönderilmez. | Yok |
+
+Belge açıkça yazar: `x-ratelimit-reset-*` başlıklarıyla yeniden deneme planlanmaz. Bu başlıklar yalnız bilgidir.
+
+**Modeller** (`docs/models`): hızlı `gpt-6-luna`, dengeli `gpt-6.2-sol`, güçlü `gpt-6.3-astra`.
+
+### 2.3 Gemini
+
+Kaynak sayfalar: `docs/interactions-overview.md`, `api-reference/interactions-api/create-interaction.md`, `docs/function-calling.md`, `docs/structured-output.md`, `docs/api-errors.md`, `docs/rate-limits.md`, `docs/billing.md`, `docs/models.md`.
+
+**Hangi API.** Google Haziran 2026'dan beri yeni işler için Interactions API'yi önerir. Eski `generateContent` yolu desteklenir ama “eski” sayılır.
+
+Biz Interactions API'yi seçtik. Neden: bu API dakikalık sınırı ve günlük kotayı ayrı kodlarla bildirir. Eski yol ikisini tek kodla (`RESOURCE_EXHAUSTED`) bildirir.
+
+| Konu | Bilgi |
+|---|---|
+| Adres | `POST https://generativelanguage.googleapis.com/v1beta/interactions` |
+| Kimlik | `x-goog-api-key` başlığı. Anahtar adrese yazılmaz. |
+| Saklama | Varsayılan olarak saklar. Biz `store: false` göndeririz. |
+| Konuşma | `input` bir adım listesidir: `user_input`, `model_output`, `thought`, `function_call`, `function_result`. |
+| Sistem metni | `system_instruction` (düz metin) |
+| Çıktı sınırı | `generation_config.max_output_tokens` |
+| Araç | `tools: [{type: "function", name, description, parameters}]` |
+| Araç döngüsü | Modelin bütün adımları “aldığınız gibi” geri gönderilir. Düşünme adımları da geri gider. |
+| Yapılı çıktı | `response_format: {type: "text", mime_type: "application/json", schema}` |
+| Kesilen cevap | `status: "incomplete"` |
+
+**Hata gövdesi.** `{"error": {"code": "<ad>", "message": ...}}`.
+
+| Yanıt | Anlamı | Bekleme bilgisi |
+|---|---|---|
+| 429 `rate_limit_exceeded`, `too_many_requests` | Kısa sınır | Belgede bekleme başlığı yok. Bekleme katlanarak artar. |
+| 429 `quota_exceeded` | Günlük kota bitti. | Pasifik saatiyle gece yarısı yenilenir. |
+| 402 `payment_required` | Ön ödeme bitti. | Yok |
+| 401 `authentication` | Anahtar geçersiz. | Yok |
+| 400, `reason: API_KEY_INVALID` (eski gövde) | Anahtar geçersiz. | Yok |
+| 403 `permission_denied`, ileti “reported as leaked” | Sızan anahtar kapatıldı. İletinin bu API'deki metni doğrulanmadı. | Yok |
+| 403 `permission_denied`, 404 `model_not_found`, 400 `failed_precondition` | İzin, model ya da ödeme ayarı | Yok |
+| 400 `safety`, `prohibited_content`, `blocklist`, `jailbreak` ve benzeri | Güvenlik engeli | Yok |
+| 500 `api_error` | Sunucu hatası | Bekleyip yeniden deneyin. |
+| 503 `service_unavailable` | Aşırı yük | Bekleyip yeniden deneyin. |
+| 504 `deadline_exceeded` | Zaman aşımı | Yok |
+
+Bağlamın uzunluğu için ayrı bir kod belgede yok: doğrulanmadı. Sınırlar anahtara değil Google projesine bağlıdır. Aynı projenin iki anahtarı aynı sınırı paylaşır.
+
+**Modeller** (`docs/models.md`): hızlı `gemini-helium`, dengeli `gemini-4-neon`, güçlü `gemini-4-carbon`. Son ikisi yalnız ücretli kademededir.
+
+### 2.4 OpenAI uyumlu sağlayıcılar
+
+Hepsi Chat Completions biçimiyle konuşur ve `Authorization: Bearer` kullanır. Azure `api-key` başlığını kullanır.
+
+| Sağlayıcı | Taban adres | Not |
+|---|---|---|
+| OpenRouter | `https://openrouter.ai/api/v1` | Biten bakiye 402 döner. Model kapalıysa 502 döner. |
+| Grok (xAI) | `https://api.grok.com/v1` | Yanlış anahtar 400 ile de gelebilir. Eski `api.x.ai` adresi doğrulanmadı. |
+| Groq | `https://api.groq.com/openai/v1` | 429 yanıtında `retry-after` saniyedir. |
+| DeepSeek | `https://api.deepseek.com` | Biten bakiye 402 döner. |
+| Mistral | `https://api.mistral.ai/v1` | Hata gövdesi doğrulanmadı. |
+| Cerebras | `https://api.cerebras.ai/v1` | Biten bakiye 402 döner. |
+| Azure | `https://<kaynak>.openai.azure.com/openai/v1` | 429 yanıtında `retry-after-ms` gelir. Güvenlik süzgeci 400 `content_filter` döner. |
+
+Bu sağlayıcıların model adları bu oturumda okunmadı. Modeli yönetici yazar.
+
+### 2.5 Tek sınıflandırma tablosu
+
+Kod her hatayı aşağıdaki sınıflardan birine çevirir. Çeviri `sales_partner_core/yapay_zeka/cekirdek/siniflandir.py` dosyasındadır.
+
+| Sınıf | Havuz ne yapar? |
+|---|---|
+| `kisa-sinir` | O anahtar bildirilen süre kadar bekler. İstek sıradaki anahtara geçer. |
+| `kota-bitti` | O anahtar “tükendi” olur. Yenilenme anı biliniyorsa o an açılır. Bilinmiyorsa yönetici açar. |
+| `anahtar-gecersiz` | O anahtar “geçersiz” olur. Yönetici düzeltir. |
+| `izin-ya-da-model` | Sıradaki sağlayıcı denenir. Anahtarın durumu değişmez. |
+| `asiri-yuk` | Sıradaki sağlayıcı denenir. Anahtar suçlanmaz. |
+| `sunucu-hatasi`, `zaman-asimi`, `baglanti`, `yanit-bozuk` | Sıradaki anahtar denenir. Art arda üç hata devreyi kısa süre açar. |
+| `baglam-uzun`, `istek-buyuk`, `icerik-engellendi`, `istek-hatali` | Geçiş yapılmaz. Başka anahtar sonucu değiştirmez. |
+
+## 3. Bizim kodumuzda asistan gibi çıktı üreten yerler
+
+| Yer | Dosya | Bugünkü üretim | Ekrandaki etiket |
+|---|---|---|---|
+| Asistan cevabı (tek istek) | `rest.py`, `sor` | Kural | “Kurallı cevap” |
+| Asistan çalışması (olay akışı) | `asistan/calisma.py`, `asistan/kurallar.py` | Kural | “Kurallı cevap” |
+| Asistan önerileri | `asistan/kurallar.py`, `oneriler` | Sabit liste | Etiket yok |
+| Hesap açıklaması | `hakedis/uclar_aciklama.py` | Kural | “Kurallar hesapladı” |
+| Rapor | `hakedis/uclar_rapor.py` | Kural | “Kurallar hesapladı” |
+| Akıllı süzgeç | `hakedis/uclar_suzgec.py` | Kural | Yalnız `ornek-kural` etiketlenir |
+| Senaryo karşılaştırması | `hakedis/senaryo.py` | Hesap motoru | Kural |
+| Taslak | `taslaklar.py` | Kural | “Yapay zekâ yazmadı” |
+| Karar | `kararlar.py` | Örnek veri ve kural | Kural |
+| CRM önerileri | `crm/kayitlar.py`, `aday_onerileri` ve `firsat_onerileri` | Kural | “Bu adımları kural önerir. Yapay zekâ kullanılmaz.” |
+| Hazır yanıtlar, e-posta ve teklif metni | `crm/destek.py`, `crm/eposta.py`, `crm/teklif_belgesi.py` | Hazır şablon | Yapay zekâ denmez |
+
+### Gerçek model nereye bağlanır
+
+Sözleşme (`sales-partner-web/api/schemas`) şunu söyler:
+
+| Şema | `uretim` alanının izinli değerleri |
+|---|---|
+| `AsistanCevabi`, `AkisBitisi` | `kural`, `yapay_zeka` |
+| `SuzgecCozumu` | `ornek-kural`, `kural`, `model` |
+| Açıklama, rapor ve taslak | Yalnız `kural` |
+
+- Bugün yalnız asistan cevabı baştan sona “yapay zekâ” diye etiketlenebilir. Bu yüzden ilk bağlanan özellik asistandır.
+- Açıklama, rapor, taslak ve CRM önerisi sözleşmede yalnız `kural` taşır. Ekran da öyle yazar.
+- Bu özelliklere model bağlamak için önce sözleşme ve frontend değişmelidir. Aksi hâlde model cevabı “Kurallar hesapladı” diye görünürdü. Ürün kuralı bunu yasaklar.
+- Frontend'de iki tuzak vardır. `useRapor.ts` dosyası `yapay_zeka` değerini etikete çeviremez. `AkilliSuzgec.tsx` dosyası `model` değerini etiketlemez.
+
+### Süper admin kimdir
+
+iStoc panelinin kodu okundu: `tradehub_core` deposu.
+
+- En katı denetim `listing_purge/preview.py` dosyasındaki `require_superadmin` işlevidir. İşlev yalnız `Administrator` hesabını ve `System Manager` rolünü kabul eder.
+- `permissions.py` dosyası rolleri şöyle tanımlar: `System Manager` Frappe'nin süper adminidir. `Marketplace Admin` ve `Platform Admin` platform işletmecisidir.
+- “Platform Super Admin” bir roldür sanılır ama değildir. O bir rol profilidir (`fixtures/role_profile.json`).
+- Panelin `is_admin` bayrağı `Marketplace Admin` rolünü de kabul eder. Bu bayrak süper adminden geniştir.
+- `Translation Settings` kaydındaki OpenAI anahtarını `Marketplace Admin` de değiştirebilir. Bu, bizim katmanımızdan gevşek bir kuraldır.
+
+Sonuç: bu katmanda süper admin, `System Manager` rolü ve `Administrator` hesabıdır. `Marketplace Admin` ayarı göremez.

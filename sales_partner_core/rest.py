@@ -15,11 +15,12 @@ import frappe
 from werkzeug.wrappers import Response
 
 from sales_partner_core import kararlar, taslaklar
-from sales_partner_core.asistan import calisma, geri_bildirim, kurallar
+from sales_partner_core.asistan import calisma, canli, geri_bildirim, kurallar
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al
 from sales_partner_core.crm import yollar as crm_yollari
 from sales_partner_core.crm.yetki import crm_baglami
 from sales_partner_core.hakedis import yollar as hakedis_yollari
+from sales_partner_core.yapay_zeka import yollar as yapay_zeka_yollari
 from sales_partner_core.yetkiler import ekran_yetkileri
 
 ORNEK_VERI_BASLIGI = "X-Ornek-Veri"
@@ -125,16 +126,19 @@ def sor() -> Response:
         raise ApiHatasi(400, "soru-bos", "Lütfen bir soru yazın.")
     kip = kurallar.kip_al(govde)
     c = kurallar.cevapla(b, soru, kip, kurallar.soru_kapsami(b, govde))
+    # Hazır anahtar varsa cevabın metnini model yazar. Yoksa cevap kurallıdır ve gövde bugünküyle aynıdır.
+    yazilan = canli.cevabi_yaz(b, soru, kip, c)
     return json_yaniti(
         {
             "soru": soru,
-            "uretim": "kural",
+            "uretim": yazilan["uretim"],
             "kip": kip,
             "zaman": kurallar.zaman(),
-            "cevap": c["cevap"],
+            "cevap": yazilan["metin"],
             "kaynaklar": c["kaynaklar"],
             "kartlar": c["kartlar"],
             "adimlar": [{**a, "sira": i + 1} for i, a in enumerate(c["adimlar"])],
+            **yazilan["ek"],
         }
     )
 
@@ -232,6 +236,8 @@ YOLLAR = [
     ("GET", r"yonetim/kararlar", kararlari_getir),
     ("PATCH", r"yonetim/kararlar", karar_ver),
     ("GET", r"yardim/kisiler", yardim_kisileri_getir),
+    # Yapay zekâ ayar uçlarını yalnız sistem yöneticisi açar. `yapay-zeka/durum` ucunu her rol okur.
+    *yapay_zeka_yollari.YOLLAR,
     # CRM uçları kendi modülündedir. E-posta ve teklif PDF uçları bu tabloda yoktur.
     *crm_yollari.YOLLAR,
     # Hakediş uçları kendi modülündedir. Yolların CRM ve asistan yollarıyla çakışmadığı testle denetlenir.

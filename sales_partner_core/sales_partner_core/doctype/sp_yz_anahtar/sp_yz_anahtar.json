@@ -1,0 +1,187 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-23 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "Sağlayıcı anahtarı ve anahtarın durumu. Bir sağlayıcının birden çok anahtarı olabilir.",
+ "field_order": [
+  "kimlik",
+  "saglayici",
+  "etiket",
+  "kaynak",
+  "api_key",
+  "son_dort",
+  "sira",
+  "etkin",
+  "izinli_modeller",
+  "sir_surumu",
+  "durum_bolumu",
+  "durum",
+  "durum_bitis",
+  "ardisik_hata",
+  "devre_bitis",
+  "devre_sayaci",
+  "sinir_sayaci",
+  "son_kullanim",
+  "son_hata_sinifi"
+ ],
+ "fields": [
+  {
+   "fieldname": "kimlik",
+   "fieldtype": "Data",
+   "label": "Kimlik",
+   "reqd": 1,
+   "unique": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "saglayici",
+   "fieldtype": "Data",
+   "label": "Sağlayıcı kodu",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "etiket",
+   "fieldtype": "Data",
+   "label": "Etiket",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kaynak",
+   "fieldtype": "Select",
+   "label": "Kaynak",
+   "options": "kendi\nfrappe-flow",
+   "default": "kendi",
+   "read_only": 1,
+   "description": "frappe-flow: anahtarın değeri Frappe'nin Flow Provider kaydındadır. Bu satır yalnız durumu tutar."
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "Anahtar"
+  },
+  {
+   "fieldname": "son_dort",
+   "fieldtype": "Data",
+   "label": "Son dört harf",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sira",
+   "fieldtype": "Int",
+   "label": "Sıra",
+   "default": "0",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "etkin",
+   "fieldtype": "Check",
+   "label": "Açık",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "izinli_modeller",
+   "fieldtype": "Small Text",
+   "label": "İzinli modeller",
+   "description": "Her satıra bir model. Boşsa anahtar her modelde kullanılır."
+  },
+  {
+   "fieldname": "sir_surumu",
+   "fieldtype": "Int",
+   "label": "Anahtar sürümü",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "durum_bolumu",
+   "fieldtype": "Section Break",
+   "label": "Durum"
+  },
+  {
+   "fieldname": "durum",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "hazir\nbekliyor\ntukendi\ngecersiz",
+   "default": "hazir",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "durum_bitis",
+   "fieldtype": "Float",
+   "label": "Durumun biteceği an (saniye damgası)",
+   "read_only": 1,
+   "precision": "3"
+  },
+  {
+   "fieldname": "ardisik_hata",
+   "fieldtype": "Int",
+   "label": "Art arda geçici hata",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "devre_bitis",
+   "fieldtype": "Float",
+   "label": "Devrenin kapanacağı an (saniye damgası)",
+   "read_only": 1,
+   "precision": "3"
+  },
+  {
+   "fieldname": "devre_sayaci",
+   "fieldtype": "Int",
+   "label": "Devre sayacı",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "sinir_sayaci",
+   "fieldtype": "Int",
+   "label": "Sınır sayacı",
+   "read_only": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "son_kullanim",
+   "fieldtype": "Float",
+   "label": "Son kullanım (saniye damgası)",
+   "read_only": 1,
+   "precision": "3"
+  },
+  {
+   "fieldname": "son_hata_sinifi",
+   "fieldtype": "Data",
+   "label": "Son hata sınıfı",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP YZ Anahtar",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "autoname": "field:kimlik",
+ "naming_rule": "By fieldname"
+}

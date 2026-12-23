@@ -206,6 +206,59 @@ Sistem yöneticisi şu adrese POST isteği atar:
 Profil adaylarını şu adres listeler: `/api/method/sales_partner_core.crm.ilk_kurulum.kurulum_durumu`.
 Adresi sistem yöneticisi tarayıcıda açar. Yanıt hiçbir şey yazmaz.
 
+## 6a. Yapay zekâ anahtarları
+
+Bu adım isteğe bağlıdır. Anahtar girilmezse uygulama kurallı cevaplarla çalışır. Hiçbir ekran bozulmaz.
+
+Anahtarı yalnız sistem yöneticisi girer: `System Manager` rolü ya da `Administrator` hesabı.
+
+### Yol 1: Frappe masaüstü
+
+1. Masaüstünde “SP YZ Saglayici” listesini açın ve yeni kayıt ekleyin.
+2. “Sağlayıcı kodu” alanına kodu yazın. Örnek: `anthropic`, `openai` ya da `gemini`.
+3. “Konuşma biçimi” ve “Taban adres” alanlarını aşağıdaki tablodan yazın.
+4. Üç kademenin modelini yazın ve kaydı saklayın.
+5. “SP YZ Anahtar” listesini açın ve yeni kayıt ekleyin.
+6. “Kimlik” alanına kısa bir ad yazın. Örnek: `yz-anthropic-1`.
+7. “Sağlayıcı kodu” alanına 2. adımdaki kodu yazın.
+8. “Etiket” alanına anahtarı tanıtan bir ad yazın. Örnek: “Ana anahtar”.
+9. “Anahtar” alanına sağlayıcının verdiği anahtarı yapıştırın ve kaydı saklayın.
+
+| Sağlayıcı kodu | Konuşma biçimi | Taban adres | Hızlı, dengeli ve güçlü model |
+|---|---|---|---|
+| `anthropic` | `anthropic_messages` | `https://api.anthropic.com` | `claude-haiku-5-5`, `claude-sonnet-5-6`, `claude-opus-5-6` |
+| `openai` | `responses` | `https://api.openai.com/v1` | `gpt-6-luna`, `gpt-6.2-sol`, `gpt-6.3-astra` |
+| `gemini` | `gemini` | `https://generativelanguage.googleapis.com/v1beta` | `gemini-helium`, `gemini-4-neon`, `gemini-4-carbon` |
+
+Aynı sağlayıcıya ikinci anahtarı eklemek için 5. adımdan 9. adıma kadar olan adımları yineleyin. “Sıra” alanı küçük olan anahtar önce denenir.
+
+### Yol 2: uçlar
+
+Aynı işi `/api/v1/yapay-zeka/` uçları yapar. Bu yol sağlayıcıyı varsayılan adres ve modellerle kendisi açar.
+Uçların listesi README.md belgesinin “Yapay zekâ” bölümündedir. Panelde bu uçların ekranı henüz yoktur.
+
+### Sıra ve birincil sağlayıcı
+
+- “SP YZ Saglayici” kaydındaki “Sıra” alanı sırayı belirler. En küçük sıradaki açık sağlayıcı birincildir.
+- Birincil sağlayıcının anahtarları bitince istek sıradaki sağlayıcıya geçer.
+
+### Anahtarı deneme
+
+`POST /api/v1/yapay-zeka/anahtarlar/{kimlik}/dene` ucu anahtarı küçük bir canlı istekle dener.
+Yanıt sonucu söyler. Örnek: “Anahtar çalışıyor. Sağlayıcı deneme isteğini yanıtladı.”
+
+### Kapatma
+
+“SP YZ Ayarlari” kaydındaki “Yapay zekâ açık” kutusunu kaldırın. Uygulama o andan sonra sağlayıcıya istek göndermez.
+
+### Bilmeniz gerekenler
+
+- Anahtar şifreli saklanır. Ekran anahtarı bir daha göstermez.
+- Anahtarı site ayarına (`site_config.json`) yazmayın. Anahtarın yeri “SP YZ Anahtar” kaydıdır.
+- Sunucu sağlayıcının adresine çıkabilmelidir. Güvenlik duvarında 443 numaralı çıkış portu açık olmalıdır.
+- Site Frappe 16 ise Frappe'nin kendi ekranında girilen anahtar da kullanılır. Ek bir iş gerekmez.
+- Kullanım kaydı kullanıcının e-postasını taşır. Kaydı yalnız sistem yöneticisi okur.
+
 ## 7. Tarayıcıdan doğrulama
 
 Aşağıdaki adresleri tarayıcının adres çubuğuna yazın. `<site>` yerine sitenin adresini yazın.

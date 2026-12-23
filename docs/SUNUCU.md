@@ -15,7 +15,9 @@ Uygulama CRM uçlarını da sunar. CRM kayıtları resmî Frappe CRM uygulaması
 
 Bu uygulama 2. aşamanın sunucu tarafıdır. Plan, bu depodaki `frontend/docs/ai-first/PLAN.md` dosyasındadır.
 
-Bu aşamada yapay zekâ modeli yoktur. Cevapları sunucudaki kurallar verir. Cevaplar örnek veriye dayanır. Bu yüzden her yanıt `X-Ornek-Veri: 1` başlığını taşır.
+Cevapları sunucudaki kurallar verir. Cevaplar örnek veriye dayanır. Bu yüzden her yanıt `X-Ornek-Veri: 1` başlığını taşır.
+
+Yapay zekâ modeli isteğe bağlıdır. Sistem yöneticisi bir sağlayıcı anahtarı eklerse asistan cevabının metnini model yazar. Anahtar yoksa uygulama eskisi gibi çalışır. Ayrıntı "Yapay zekâ" bölümündedir.
 
 ## Kurulum
 
@@ -158,6 +160,7 @@ Aynı işler `/api/method/sales_partner_core.api.<ad>` adreslerinden de çağrı
 | `PATCH /yonetim/kararlar` | `sales_partner_core.api.karar_ver` | 200, 400, 403, 404, 409 |
 | `/crm/...` | yalnız REST yolu. Yol tablosu `sales_partner_core/crm/yollar.py` dosyasındadır. | 200, 201, 202, 204, 400, 401, 403, 404, 409 |
 | Hakediş uçları | yalnız REST yolu. Yol tablosu `sales_partner_core/hakedis/yollar.py` dosyasındadır. | 200, 201, 400, 401, 403, 404, 409 |
+| `/yapay-zeka/...` | yalnız REST yolu. Yol tablosu `sales_partner_core/yapay_zeka/yollar.py` dosyasındadır. | 200, 201, 204, 400, 401, 403, 404, 409 |
 | Mailgun bildirimi | `sales_partner_core.eposta.mailgun_olayi` | 200, 401, 413 |
 
 Giriş ve çıkış Frappe'nin kendi uçlarıdır: `POST /api/method/login` ve `POST /api/method/logout`.
@@ -1472,6 +1475,101 @@ Adımlar ve ölçülen süreler [docs/KURULUM-PRESS.md](docs/KURULUM-PRESS.md) d
 - Önerilen düzeltme `tradehub_core` deposundadır. `seller` özel alanları ve `User.tradehub_tenant` alanı yalnız yamada değil, `after_migrate` adımında da açılmalıdır. Bu depo o düzeltmeyi yapmaz.
 - `CRM Partner` ve `CRM Network Leader` rollerinin kurumda silme izni yoktur. Bu rollerdeki kullanıcı kendi iki kurumunu birleştiremez. Ağ lideri ekibindeki üyenin kurumunu birleştirebilir.
 
+## Yapay zekâ
+
+Bu bölüm yapay zekâ katmanını anlatır. Tasarımın tamamı [docs/yapay-zeka/TASARIM.md](docs/yapay-zeka/TASARIM.md) belgesindedir.
+Araştırma ve kaynaklar [docs/yapay-zeka/ARASTIRMA.md](docs/yapay-zeka/ARASTIRMA.md) belgesindedir.
+
+### Ne yapar
+
+- Sistem yöneticisi sağlayıcı anahtarlarını ekler. Desteklenen sağlayıcılar Claude, ChatGPT, Gemini ve OpenAI uyumlu adreslerdir.
+- Bir sağlayıcıya birden çok anahtar eklenir.
+- Sağlayıcıların bir sırası vardır. İlk açık sağlayıcı birincildir.
+- Bir anahtarın sınırı dolarsa istek sıradaki anahtara kendiliğinden geçer. Geçiş kaydedilir.
+- Hiçbir anahtar yanıt veremezse özellik kurallı cevabını verir. Cevap öyle etiketlenir.
+
+### Anahtar yokken ne olur
+
+Hiçbir şey değişmez. Asistan kurallı cevap verir ve cevap `uretim: kural` taşır. Cevap gövdesi eskisiyle aynıdır.
+
+### Anahtar varken ne olur
+
+- Asistanın kural motoru veriyi bulur: araç adımları, kaynaklar, kartlar ve karar. Bu iş değişmez.
+- Cevabın metnini model yazar. Model yalnız kural motorunun bulduğu veriyi görür.
+- Cevap `uretim: yapay_zeka`, `canli: true`, `saglayici` ve `model` taşır.
+- Model araç çağırmaz ve kayıt değiştirmez. Taslak ve işlem kipi kurallarda kalır.
+- Anahtar var ama yanıt veremiyorsa cevap kurallıdır. Cevap `canli: false` ve `yapay_zeka_notu` taşır.
+
+Açıklama, rapor, taslak, akıllı süzgeç ve CRM önerisi modele bağlı değildir. Bu cevaplar kurallıdır.
+Neden: sözleşme bu cevaplarda yalnız `kural` değerine izin verir.
+
+### Kim yönetir
+
+Ayarı yalnız sistem yöneticisi yönetir: `System Manager` rolü ve `Administrator` hesabı.
+İşletme sahibi ve öteki roller yalnız şunu görür: yapay zekâ kullanılabilir mi?
+
+### Uçlar
+
+Yollar `/api/v1/yapay-zeka/` altındadır. Sözleşme [docs/yapay-zeka/openapi-yapay-zeka.yaml](docs/yapay-zeka/openapi-yapay-zeka.yaml) dosyasındadır.
+
+| Uç | Kim? | Ne yapar? |
+|---|---|---|
+| `GET durum` | Oturumu açık herkes | Kullanılabilir mi? |
+| `GET ayarlar`, `PATCH ayarlar` | Sistem yöneticisi | Ayar ekranının verisi, ana şalter ve günlük sınırlar. |
+| `POST saglayicilar`, `PATCH` ve `DELETE saglayicilar/{kod}` | Sistem yöneticisi | Sağlayıcı ekler, değiştirir ve siler. |
+| `PUT saglayicilar/sira` | Sistem yöneticisi | Sırayı ve birincili yazar. |
+| `POST saglayicilar/{kod}/anahtarlar` | Sistem yöneticisi | Anahtar ekler. |
+| `PATCH` ve `DELETE anahtarlar/{kimlik}` | Sistem yöneticisi | Anahtarı değiştirir, yeniden açar ve siler. |
+| `POST anahtarlar/{kimlik}/dene` | Sistem yöneticisi | Anahtarı küçük bir canlı istekle dener. |
+| `GET kullanim`, `GET gecisler` | Sistem yöneticisi | Kullanım özeti ve son geçişler. |
+
+### Tablolar
+
+| Tablo | İçerik | Değişir mi? |
+|---|---|---|
+| `SP YZ Ayarlari` | Ana şalter ve günlük sınırlar. | Evet |
+| `SP YZ Saglayici` | Sağlayıcının kodu, adresi, sırası ve kademe modelleri. | Evet |
+| `SP YZ Anahtar` | Etiket, şifreli anahtar, son dört harf ve durum. | Evet |
+| `SP YZ Gecis` | Bir anahtardan ötekine geçişin kaydı. | Hayır, yalnız eklenir. |
+| `SP YZ Kullanim` | Her denemenin belirteç sayısı ve sonucu. | Hayır, yalnız eklenir. |
+
+Beş tabloyu yalnız `System Manager` okur. Kayıtlarda istek ve cevap içeriği yoktur.
+
+### Gizlilik
+
+- Anahtar `Password` alanındadır ve şifreli saklanır. Hiçbir uç anahtarın değerini dönmez.
+- Yanıtta yalnız etiket, son dört harf ve durum vardır.
+- Anahtar hata kaydına yazılmaz. Test hatayı bilerek çıkarır ve hata kaydını okur.
+- Sağlayıcıya kullanıcının e-postası gitmez.
+- Bir projenin isteğine başka projenin kaydı girmez.
+
+### Kodun yeri
+
+| Klasör | İçerik |
+|---|---|
+| `sales_partner_core/yapay_zeka/cekirdek/` | Saf Python. Frappe'yi içe aktarmaz. Başka uygulamaya kopyalanabilir. |
+| `sales_partner_core/yapay_zeka/` | Frappe tarafı: depo, yetki, ayar uçları ve özelliklerin tek kapısı (`cagri.py`). |
+| `sales_partner_core/asistan/canli.py` | Asistan cevabının modele yazdırılması. |
+
+Frappe 16 sitesinde Frappe'nin kendi sağlayıcı kaydı (`Flow Provider`) ilk kaynaktır. Frappe ekranında girilen anahtar bu uygulamada da çalışır.
+Frappe 15'te o kayıt yoktur ve kendi tablolarımız her şeyi taşır.
+
+### Testler
+
+```bash
+# Saf testler. Frappe ve ağ gerekmez.
+python3.12 -m unittest discover -s sales_partner_core/yapay_zeka/cekirdek -t . -p "test_*.py"
+# Geçiş mantığının mutasyon denetimi.
+python3.12 -m sales_partner_core.yapay_zeka.mutasyon_denetimi
+# Frappe tarafı.
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_frappe_tarafi
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_es_zamanli
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_yz_http
+```
+
+Hiçbir test gerçek sağlayıcıya gitmez. Çekirdekte bir dosya değişince özet listesi yenilenir:
+`python3.12 -m sales_partner_core.yapay_zeka.cekirdek.kopya uret`.
+
 ## Birlikte çalışan uygulamalar
 
 Yerel kurulum resmî Frappe Helpdesk uygulamasını da kurar. Destek talepleri Helpdesk tablolarında durur.
@@ -1602,7 +1700,9 @@ docker compose exec -T backend bench --site sales-partner.localhost \
 
 ## Sınırlar
 
-- Yapay zekâ modeli yoktur. Cevapları kurallar verir.
+- Yapay zekâ yalnız asistan cevabının metnini yazar. Öteki cevapları kurallar verir.
+- Yapay zekâ cevabı akış olarak gelmez. Cevap tek parça gelir ve olay günlüğünden parça parça okunur.
+- Yapay zekâ katmanı gerçek bir sağlayıcıyla denenmedi. Bütün testler sahte sağlayıcıyla çalışır.
 - Akış açık tutulmaz. Olaylar JSON ile ya da kapanan SSE yanıtıyla okunur.
 - Hakediş uçları `sales_partner_core/hakedis` paketindedir. Ayrıntı `hakedis/BAGLANTI.md` dosyasındadır.
 - Karar listesi ay kapanışını hakediş modülünden okur.

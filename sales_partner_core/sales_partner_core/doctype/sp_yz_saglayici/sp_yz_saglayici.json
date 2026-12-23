@@ -1,0 +1,104 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-23 22:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "Yapay zekâ sağlayıcısı. Alanlar Frappe'nin Flow Provider kaydıyla uyumludur.",
+ "field_order": [
+  "saglayici",
+  "api",
+  "taban_adres",
+  "etkin",
+  "sira",
+  "model_hizli",
+  "model_dengeli",
+  "model_guclu",
+  "secenekler"
+ ],
+ "fields": [
+  {
+   "fieldname": "saglayici",
+   "fieldtype": "Data",
+   "label": "Sağlayıcı kodu",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1,
+   "set_only_once": 1,
+   "description": "Frappe'nin Flow Provider kaydındaki kodla aynıdır. Örnek: anthropic, openai, gemini."
+  },
+  {
+   "fieldname": "api",
+   "fieldtype": "Select",
+   "label": "Konuşma biçimi",
+   "options": "anthropic_messages\nresponses\ngemini\nchat_completions",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "taban_adres",
+   "fieldtype": "Data",
+   "label": "Taban adres",
+   "description": "https:// ile başlar."
+  },
+  {
+   "fieldname": "etkin",
+   "fieldtype": "Check",
+   "label": "Açık",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sira",
+   "fieldtype": "Int",
+   "label": "Sıra",
+   "default": "0",
+   "in_list_view": 1,
+   "description": "En küçük sıradaki açık sağlayıcı birincildir."
+  },
+  {
+   "fieldname": "model_hizli",
+   "fieldtype": "Data",
+   "label": "Hızlı kademenin modeli"
+  },
+  {
+   "fieldname": "model_dengeli",
+   "fieldtype": "Data",
+   "label": "Dengeli kademenin modeli"
+  },
+  {
+   "fieldname": "model_guclu",
+   "fieldtype": "Data",
+   "label": "Güçlü kademenin modeli"
+  },
+  {
+   "fieldname": "secenekler",
+   "fieldtype": "Small Text",
+   "label": "Uyumlu sağlayıcı seçenekleri (JSON)"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-23 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP YZ Saglayici",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "autoname": "field:saglayici",
+ "naming_rule": "By fieldname"
+}

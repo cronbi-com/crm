@@ -18,7 +18,7 @@ import time
 import frappe
 from frappe.utils import cint, now_datetime
 
-from sales_partner_core.asistan import kurallar
+from sales_partner_core.asistan import canli, kurallar
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, denetim_yaz
 
 BITMIS = ("tamam", "durduruldu", "hata")
@@ -205,6 +205,10 @@ def yurut(kod: str) -> None:
         baslangic = time.monotonic()
         cevap = kurallar.cevapla(b, c.soru, c.kip or "sor", kapsam)
         sure_ms = int((time.monotonic() - baslangic) * 1000)
+        # Hazır anahtar varsa cevabın metnini model yazar. Bu anda bekleyen yazı yoktur: her olay kesinleşti.
+        # Yapay zekâ katmanı durum ve kullanım yazılarını kendisi kesinleştirir.
+        yazilan = canli.cevabi_yaz(b, c.soru, c.kip or "sor", cevap)
+        bitis_bilgisi = {"sonuc": "tamam", "uretim": yazilan["uretim"], "zaman": kurallar.zaman(), **yazilan["ek"]}
 
         for no, a in enumerate(cevap["adimlar"], start=1):
             _gecikme(0.5)
@@ -252,7 +256,7 @@ def yurut(kod: str) -> None:
                     }
                 },
             )
-        for parca in _metin_parcalari(cevap["cevap"]):
+        for parca in _metin_parcalari(yazilan["metin"]):
             _gecikme(0.15)
             olay_ekle(kod, "metin", {"parca": parca})
         for kart in cevap["kartlar"]:
@@ -269,7 +273,7 @@ def yurut(kod: str) -> None:
         olay_ekle(
             kod,
             "bitti",
-            {"bitti": {"sonuc": "tamam", "uretim": "kural", "zaman": kurallar.zaman()}},
+            {"bitti": bitis_bilgisi},
             son_olay=True,
             yeni_durum="tamam",
         )
