@@ -264,6 +264,323 @@ Bu bölümün açık noktaları:
 - Düzeltme gerçek backend ile denenmedi. Backend `proje_adi` alanını henüz göndermiyor olabilir.
 - Panel modülü kabuk çizmez. Bu yüzden modülde projenin adı kullanılmaz.
 
+### 23 Aralık 2026 Çarşamba günü: “Ödemelerim” ekranı tek sütun oldu
+
+Bu bölüm frontend'i ve örnek sunucuyu anlatır.
+
+#### Sorun neydi
+
+- Eski masaüstü ekranında solda “Yapılan ödemeler”, sağda “Bekleyen ödemeler” duruyordu.
+- Sağ sütun bekleyen ödemelerin hepsini uzun kartlarla çiziyordu. Sütun aşağı doğru bitmiyordu.
+- Yönetim ekibinde 28 bekleyen ödeme vardı. Sayfa 1440 piksel genişlikte 10.057 piksel uzundu.
+
+#### Ekran şimdi nasıl çalışır
+
+1. Ekranın üstünde özet bloğu durur. Bloğun başlığı ekranın sorusudur: “Hangi ödeme yapıldı? Hangisi bekliyor?”
+   Ortak sıradaki ödemesinin gününü ve hesabına yatacak tutarı görür.
+   Yönetim ekibi bekleyen ödeme sayısını, hakediş toplamını ve sıradaki ödeme gününü görür.
+2. Özetin altında iki seçenekli bir seçim durur: “Bekleyen” ve “Yapılan”.
+   Her seçenekte o listedeki ödeme sayısı yazar. Örnek: “Bekleyen (28)”.
+3. Seçilen liste tek sütunda açılır. Öteki liste çizilmez.
+4. Satırlar ödeme gününün altında durur. Gün başlığında o günün ödeme sayısı ve hakediş toplamı yazar.
+5. Her satırda dört bilgi vardır: kim, hangi ay, tutar cümlesi ve durum.
+   Ortak kendi ekranında ad yerine yalnız ayı görür.
+6. Ekran listenin yalnız ilk sayfasını çizer. Altında sayaç cümlesi durur.
+   Örnek: “28 ödemenin 12 tanesi görünüyor.”
+7. Kullanıcı “Daha fazla gösterin” düğmesine basarsa sonraki sayfa listeye eklenir.
+8. KDV ve stopaj dökümü kapalı başlar. Kullanıcı bir satırda “Dökümü görün” düğmesine basarsa o satırın dökümü açılır.
+   Aynı anda yalnız bir satırın dökümü açıktır.
+
+#### İlk ekran: 320 x 480 piksel
+
+İlk kabul ekranı 320 x 480 pikseldir. Ölçüm Chromium ve WebKit ile yapıldı. İki tarayıcıda sayılar aynıdır.
+
+| Ölçü | Örnek veri şeridiyle | Şerit yokken |
+| --- | --- | --- |
+| Örnek veri şeridi (sayfayla kayar) | 110 piksel | Yok |
+| Üstte yapışan çubuk | 113 piksel | 113 piksel |
+| Altta sabit sekmeler | 64 piksel | 64 piksel |
+| Çubukların kapladığı toplam alan | 287 piksel | 177 piksel |
+| İçeriğe kalan alan | 193 piksel | 303 piksel |
+| Özetin başladığı yer | 295. piksel | 185. piksel |
+
+- Şerit yalnız örnek veride görünür. “Şerit yokken” sütunu şerit gizlenerek ölçüldü. Gerçek backend ile ölçülmedi.
+- Sayfanın kenar boşluğu 16 pikseldir. Bloklar arası boşluk telefonda 12 pikseldir.
+- En küçük dokunma hedefi 44 x 44 pikseldir. En küçük yazı 14 pikseldir. Yatay kaydırma yoktur.
+- Ortak ilk ekranda ekranın adını, soruyu ve cevabın ilk satırının başını görür. Alt sekmeler satırın altını örter.
+  Şerit yokken cevabın ilk üç satırını görür.
+- Sahip ilk ekranda ekranın adını, soruyu ve “Projede 28” satırının başını görür. Alt sekmeler satırın son 8 pikselini örter.
+  Şerit yokken bekleyen ödeme sayısını ve toplamı görür.
+- “Bekleyen” ve “Yapılan” seçimi ilk ekrana sığmaz. Sahipte seçim 609. pikselde, ortakta 942. pikselde başlar.
+
+Bu ekran için yapılan sıkıştırma şudur:
+
+1. Ekranın sorusu ayrı paragraf olarak yazılmaz. Soru özet bloğunun başlığıdır. Başlık 320 pikselde iki satırdır.
+   Özet yüklenirken ya da hata verince soru ekranın adının altında yazar.
+2. Asistanın kapsam çubuğu sayfanın sonuna taşındı.
+3. Telefonda bloklar arası boşluk 32 pikselden 12 piksele indi. Geniş ekranda boşluk değişmedi.
+4. Liste yüzeyinin yan dolgusu 320 pikselde 16 pikselden 12 piksele indi.
+   Böylece durum etiketi ve “Dökümü görün” düğmesi tek sıraya sığar.
+
+| Ölçü, 320 x 480 piksel | Önce | Sonra |
+| --- | --- | --- |
+| Özetin başladığı yer | 458. piksel | 295. piksel |
+| Sahipte seçimin başladığı yer | 736. piksel | 609. piksel |
+| Sahipte bir satırın yüksekliği | 211 piksel | 150 piksel |
+| Ortakta bir satırın yüksekliği | 170 piksel | 133 piksel |
+| Sahipte sayfa yüksekliği | 5.126 piksel | 4.526 piksel |
+
+Klavye odağı sabit çubukların altında kalmaz.
+Listedeki düğmeler ve bağlantılar kaydırma payı taşır. Üst pay 132, alt pay 80 pikseldir.
+Test 12 satırın bütün düğmelerini ileri ve geri gezer.
+
+#### Yapay zekâ yüzeyi
+
+| Ekrandaki yer | Kayıt | Açık eylemler | Kapalı eylem |
+| --- | --- | --- | --- |
+| Ödeme satırı | Ödemenin kendisi | “Açıklayın”, “Asistana sorun”, “Rapor oluşturun” | Yok |
+| Ortağın özeti | Sıradaki ödeme | “Açıklayın”, “Asistana sorun”, “Rapor oluşturun” | Yok |
+| Yönetim ekibinin özeti | Sıradaki ödemenin ayının talepleri | “Asistana sorun”, “Rapor oluşturun” | “Açıklayın” |
+| Yıl özeti kartı | Yılın yapılan ödemeleri | “Asistana sorun”, “Rapor oluşturun” | “Açıklayın” |
+
+- Kapalı eylem çubukta kapalı görünür ve nedeni yazar: “Bu özetin adım adım açıklaması yok. Raporu açabilirsiniz.”
+- Bekleyen ödeme yoksa özetin kaydı da yoktur. O zaman özet yapay zekâ düğmesi çizmez.
+- Satırın içindeki tutar, durum etiketi ve döküm düğmesi aynı kaydı taşır ama eylem sunmaz.
+- Liste seçimi, günün toplamı ve fatura uyarısı kayıt taşımaz. Bu parçalar yalnız kaynağı ve zamanı taşır.
+- Listenin altında kaynak etiketi durur. Örnek veride etiket “Örnek veri” yazar. Gerçek veride “Kurallar hesapladı” yazar.
+- Etiket verinin zamanını da yazar. Örnek: “Veri zamanı: 23 Aralık 2026 Çarşamba 20.21”.
+- Ekran hiçbir sayıyı yapay zekâya mal etmez.
+
+#### Hangi rol ne görür
+
+| Rol | Ekran | Ne görür |
+| --- | --- | --- |
+| Ortak | “Ödemelerim” | Kendi ödemelerini görür. Faturası bekleniyorsa uyarı görür. |
+| Ağ lideri | “Ödemelerim” | Kendi ödemelerini görür. |
+| Sahip | “Ödemelerim” | Projedeki bütün ortakların ödemelerini görür. |
+| Muhasebe | “Ödemelerim” | Projedeki bütün ortakların ödemelerini görür. |
+| Operasyon | “Ödemelerim” | Projedeki bütün ortakların ödemelerini görür. |
+
+- Yönetim ekibi ödemeleri yine “Ödeme talepleri” ekranında onaylar. O ekran değişmedi.
+- “Ödeme talepleri” ekranı zaten sınırlı uzunluktadır. Tablo ve tek ayrıntı paneli kullanır.
+
+#### Seçim adreste durur
+
+- “Yapılan” seçilince adres `/odemeler?liste=yapilan` olur.
+- Kullanıcı sayfayı yenilerse aynı liste açılır. Bağlantıyı alan kişi de aynı listeyi görür.
+
+#### Sayılar nereden gelir
+
+- Sıralamayı, sayfalamayı, sayıları, toplamları ve sayaç cümlesini backend verir.
+- Frontend sayı ve toplam hesaplamaz. Frontend yalnız gelen değerleri gösterir.
+- Sözleşme `GET /odemeler` ucuna `durum` ve `sayfa` sorgularını ekledi.
+- Yeni alanlar isteğe bağlıdır. Backend bu alanları vermezse ekran yine açılır.
+  O zaman ekran sayıları ve sayaç cümlesini yazmaz. Listenin bütün satırları tek seferde çizilir.
+
+#### Tek görünüm
+
+- Telefon ve masaüstü artık aynı görünümü kullanır. Ayrı telefon ve masaüstü dosyaları kaldırıldı.
+- Yerleşim listenin kendi genişliğine göre değişir. Bu yüzden ekran panelin içinde de aynı çalışır.
+- Dar alanda bir satır alt alta üç sıradır. Geniş alanda satır tek sıradır ve sütunlar hizalıdır.
+- Ekran yeni bir geçiş ya da hareket eklemedi. Ekran yalnız katalog parçalarını ve ortak renk değerlerini kullanır.
+
+#### Ölçüm
+
+Ölçüm örnek veriyle, sahip rolüyle ve Chromium ile yapıldı. Gerçek cihazda ölçüm yapılmadı.
+
+| Genişlik | Ölçü | Önce | Sonra |
+| --- | --- | --- | --- |
+| 1440 piksel | Sayfa yüksekliği | 10.057 piksel | 2.655 piksel |
+| 1440 piksel | Sayfadaki öğe sayısı | 1.979 | 976 |
+| 390 piksel | Sayfa yüksekliği | 13.621 piksel | 4.357 piksel |
+| 390 piksel | Sayfadaki öğe sayısı | 1.750 | 733 |
+
+#### Eksik kalanlar
+
+- Backend yeni alanları henüz vermiyor. Örnek sunucu veriyor.
+- Ekran gerçek telefonda ve gerçek backend ile denenmedi.
+- Metinler gerçek okurla denenmedi.
+
+### 23 Aralık 2026 Çarşamba günü: CRM listeleri sayfa sayfa açılır
+
+Bu bölüm frontend'i ve örnek sunucuyu anlatır.
+
+#### Sorun neydi
+
+- Gerçek bir kurulumda 5.100 aday vardı. Aday listesi bütün adayları tek seferde çiziyordu.
+- Sayfa 1440 piksel genişlikte yaklaşık 446.000 piksel uzundu. Telefonda yaklaşık 874.000 piksel uzundu.
+- Sayfada 83.000 öğe vardı. Liste geç açılıyordu ve telefonda kaydırma takılıyordu.
+- Kişiler, kurumlar, görevler ve fırsatlar da aynı sorunu yaşıyordu.
+- Tablo ve pano görünümleri de bütün kayıtları çiziyordu.
+
+#### Ekran şimdi nasıl çalışır
+
+1. Liste önce ilk sayfasını çizer.
+2. Listenin altında sayaç cümlesi durur. Örnek: “5.012 adayın 24 tanesi görünüyor.”
+3. Kullanıcı “Daha fazla gösterin” düğmesine basarsa bir sayfa daha açılır.
+4. Düğmeden sonra klavye odağı yeni gelen ilk satıra geçer. Düğme yerinde kalır.
+5. Son sayfa açılınca düğme kalkar. Cümle “5.012 adayın hepsi görünüyor.” olur.
+6. Liste tek sayfaya sığıyorsa cümle ve düğme hiç çizilmez. Küçük listeler eskisi gibi görünür.
+7. Ekran okuyucu sayaç cümlesini kendiliğinden okur.
+
+#### Bir sayfada kaç satır var
+
+| Görünüm | Bir sayfadaki satır |
+| --- | --- |
+| Kart listesi | 24 kart |
+| Tablo | 50 satır |
+| “Liste ve ayrıntı” görünümünün liste tarafı | 30 satır |
+| Pano | Her sütunda 10 kart |
+| Pano sütunları | 12 sütun |
+| Haftalık çizelge | 30 satır |
+| “Görevlerim” listesindeki her grup | 24 görev |
+| Mükerrer kayıt grupları | 24 grup |
+| Bildirimler | Her bölümde 24 bildirim |
+
+- Panoda her sütun kendi düğmesiyle açılır. Bir sütunu açmak öteki sütunları değiştirmez.
+- Kişi panosunda her kurum bir sütundur. Bu yüzden pano önce ilk 12 sütunu çizer.
+
+#### 320 x 480 piksel ekranda kabul
+
+İlk kabul ekranı 320 piksel genişlikte ve 480 piksel yükseklikte ekrandır.
+Bu ekranda üst çubuk 113 piksel, alt gezinme 64 piksel yer tutar. İçeriğe 303 piksel kalır.
+
+| Ölçü | Sonuç |
+| --- | --- |
+| “Daha fazla gösterin” düğmesi | 188,5 piksel genişlikte, 44 piksel yükseklikte |
+| Düğmenin yazısı | 16 piksel |
+| Sayaç cümlesinin yazısı | 16 piksel, satır yüksekliği 24 piksel |
+| Ekrandaki en küçük yazı | 14 piksel |
+| Sayfanın kenar boşluğu | 16 piksel |
+| Liste ile sayaç cümlesi arası | 16 piksel |
+| Sayaç cümlesi ile düğme arası | 8 piksel |
+| Yatay sayfa taşması | 0 piksel |
+
+- Klavye odağı düğmeye gelince düğme iki çubuğun arasında durur. Çubuklar düğmeyi örtmez.
+- Düğmeden sonra odak yeni gelen ilk satıra geçer. Ekran o satırı iki çubuğun arasına getirir.
+  Örnek: aday tablosunda yeni satır 157 ile 408 piksel arasında durur. Alt gezinme 416 pikselde başlar.
+- Satır boş alandan uzunsa satırın başı üst çubuğun hemen altına gelir.
+  Örnek: fırsat tablosunun satırı 396 piksel uzundur. Satırın başı 120 pikselde durur.
+- Ölçüm Chromium ve WebKit ile yapıldı. İki tarayıcı aynı sonucu verdi.
+- Koyu tema bu dalda yoktur. Yeni parçalar yalnız renk tokenlarını kullanır.
+  Koyu tema birleşince bu parçalar yeniden ölçülmelidir.
+
+#### Arama ve süzgeç
+
+- Arama ve süzgeç bütün kayıtlarda çalışır. Liste aramadan sonra kesilir.
+  Örnek: ilk sayfada olmayan bir aday aranınca bulunur.
+- Arama, süzgeç, hafta ya da görünüm değişirse liste ilk sayfaya döner.
+- “Liste ve ayrıntı” görünümünde seçili kayıt adreste durur.
+  Seçili kayıt ilk sayfada değilse liste o kaydın sayfasına kadar açılır. Kayıt seçili görünür.
+- Dışa aktarma değişmedi. Dışa aktarma backend'de yapılır ve bütün kayıtları verir.
+
+#### Hangi ekranlar değişti
+
+| Ekran | Değişen görünümler |
+| --- | --- |
+| Adaylar | Liste, tablo, pano, “Liste ve ayrıntı” |
+| Fırsatlar | Pano, tablo, “Liste ve ayrıntı”, zaman çizelgesi |
+| Kişiler | Liste, tablo, pano, “Liste ve ayrıntı”, zaman çizelgesi |
+| Kurumlar | Liste, tablo, pano, “Liste ve ayrıntı”, zaman çizelgesi |
+| Görevler | Liste, tablo, pano, “Liste ve ayrıntı”, zaman çizelgesi |
+| Destek talepleri | Tablo, pano, “Liste ve ayrıntı”, zaman çizelgesi |
+| Mükerrer kayıtlar | Grup listesi |
+| Bildirimler | Okunmamış ve okunmuş listeleri |
+
+Şu görünümler değişmedi:
+
+- Takvim bir ayı gösterir. Uzunluğu sınırlıdır.
+- Özet tablo ve huni sayı gösterir. Kayıt satırı çizmez.
+- Denetim kaydı zaten backend'den sayfa sayfa gelir.
+- Arama sayfası zaten ilk kayıtları gösterir ve kalanını cümleyle söyler.
+- Bir fırsatın teklifleri, bir kaydın notları ve geçmişi tek kayda bağlıdır. Bu listeler şimdi değişmedi.
+  Çok eski bir kayıtta geçmiş listesi uzayabilir. Bu iş ayrı ele alınmalıdır.
+
+#### Ölçüm
+
+Ölçüm örnek sunucuda yapıldı. Örnek sunucuya 5.000 aday üretildi.
+Yönetim ekibi 5.012 aday, 2.111 kişi, 1.559 kurum, 889 görev ve 860 fırsat gördü.
+Tarayıcı Chromium'du. Uygulama geliştirme sunucusunda çalıştı.
+
+1440 piksel genişlikte sonuçlar şöyledir:
+
+| Ekran | Öğe sayısı önce | Öğe sayısı sonra | Sayfa yüksekliği önce | Sayfa yüksekliği sonra | Yerleşme önce | Yerleşme sonra |
+| --- | --- | --- | --- | --- | --- | --- |
+| Adaylar, liste | 81.763 | 1.199 | 293.871 px | 4.169 px | 3,1 sn | 1,3 sn |
+| Adaylar, tablo | 57.461 | 1.228 | 404.045 px | 6.223 px | 3,8 sn | 1,6 sn |
+| Adaylar, pano | 81.795 | 1.383 | 301.878 px | 4.406 px | 5,1 sn | 1,6 sn |
+| Kişiler, liste | 19.597 | 819 | 107.613 px | 2.853 px | 2,0 sn | 1,2 sn |
+| Kurumlar, liste | 21.152 | 943 | 96.649 px | 3.173 px | 2,3 sn | 1,3 sn |
+| Görevler, liste | 11.314 | 1.680 | 93.018 px | 10.834 px | 2,1 sn | 1,3 sn |
+| Fırsatlar, pano | 12.429 | 1.681 | 57.665 px | 5.101 px | 2,2 sn | 1,6 sn |
+| Fırsatlar, tablo | 12.491 | 1.315 | 71.678 px | 5.912 px | 2,3 sn | 1,6 sn |
+
+390 piksel genişlikte sonuçlar şöyledir:
+
+| Ekran | Öğe sayısı önce | Öğe sayısı sonra | Sayfa yüksekliği önce | Sayfa yüksekliği sonra | Uzun görev önce | Uzun görev sonra |
+| --- | --- | --- | --- | --- | --- | --- |
+| Adaylar, liste | 81.498 | 934 | 877.629 px | 8.771 px | 5,3 sn | 0 sn |
+| Adaylar, tablo | 122.330 | 1.591 | 1.318.269 px | 15.836 px | 6,0 sn | 0 sn |
+| Adaylar, pano | 81.529 | 1.117 | 878.150 px | 10.951 px | 5,6 sn | 0 sn |
+| Kişiler, liste | 19.332 | 554 | 312.876 px | 5.886 px | 0,1 sn | 0 sn |
+| Kurumlar, liste | 20.887 | 678 | 275.104 px | 6.622 px | 0,3 sn | 0 sn |
+| Görevler, liste | 11.047 | 1.415 | 105.320 px | 12.429 px | 0,1 sn | 0 sn |
+| Fırsatlar, pano | 12.165 | 1.417 | 157.488 px | 15.596 px | 0,1 sn | 0 sn |
+| Fırsatlar, tablo | 26.824 | 1.878 | 333.729 px | 21.566 px | 0,1 sn | 0 sn |
+
+Tablodaki sütunların anlamı şöyledir:
+
+- “Öğe sayısı” sayfadaki HTML öğelerinin sayısıdır.
+- “Yerleşme” sayfanın açılmasından son çizime kadar geçen süredir.
+- “Uzun görev” kaydırma sırasında tarayıcıyı 50 milisaniyeden uzun tutan işlerin toplam süresidir.
+  Bu ölçümde işlemci 4 kat yavaşlatıldı. Sayfa 30 adımda aşağı kaydırıldı.
+
+Ölçüm betiği depoda değildir. Ölçüm tek bilgisayarda, tek seferde yapıldı. Sayılar yaklaşık değerdir.
+
+#### Backend'de ne değişti, ne değişmedi
+
+- Ekranlar bugün eski isteği gönderir ve bütün kayıtları tek yanıtta alır.
+  Örnek sunucuda 5.012 adayın yanıtı yaklaşık 2,1 MB tutar.
+- Frontend yalnız çizdiği satır sayısını sınırlar. Yanıtın boyutu bu işle küçülmedi.
+- Sözleşmeye altı liste için sayfalı istek eklendi: `sayfa`, `sayfa_boyutu` ve `ara`.
+  50 adaylık ilk sayfanın yanıtı örnek sunucuda yaklaşık 22 KB tutar.
+- Örnek sunucu sayfalı isteği uygular. Gerçek backend bu isteği henüz yazmadı.
+- Backend isteği yazınca ekranlar sayfalı isteğe geçmelidir. Bu geçiş ayrı bir iştir.
+- Pano görünümünün kullandığı `GET /crm/gruplar` ucu sayfalanmadı. Bu yanıt kayıt sayısıyla büyür.
+
+#### Büyük örnek veri
+
+- Büyük örnek veri yalnız test isteyince üretilir. Uygulamanın örnek verisi değişmedi.
+- Birim testi `buyukVeriEkle` işlevini çağırır.
+- Tarayıcı testi sayfa açılmadan önce `sp-ornek-buyuk-veri` anahtarına aday sayısını yazar.
+- Anahtar yoksa hiçbir kayıt üretilmez.
+
+#### Değişen metin
+
+- Destek talepleri ekranındaki “7 talep görünüyor.” cümlesi “7 talep bulundu.” oldu.
+  Neden: ekran artık bulunan taleplerin yalnız ilk sayfasını çizer. Eski cümle büyük listede yanlış olurdu.
+
+#### Kontroller
+
+| Kontrol | Sonuç |
+| --- | --- |
+| Örnek sunucu testleri, `crmSayfalama.test.ts` | 77 test geçti |
+| Görünüm modeli testleri, `useSayfalama.test.tsx` | 23 test geçti |
+| Tarayıcı testleri, `crm-sayfalama.spec.ts`, Chromium ve WebKit | 40 test geçti |
+
+- Tarayıcı testleri 320 x 480 piksel, 320 x 640 piksel ve masaüstü ekranında çalıştı.
+- Gerçek telefonda deneme yapılmadı.
+- Gerçek backend ile deneme yapılmadı.
+
+#### İki işin ortak doğrulaması
+
+| Kontrol | Sonuç |
+|---|---|
+| Bütün birim testleri | 2.130 test geçti. 34 eski test geçmedi. Aynı 34 test bu işlerden önce de geçmiyordu |
+| Tarayıcı testleri (Chromium ve WebKit) | 638 testin 606'sı geçti. Geçmeyen 30 test “Ödeme talepleri” ekranının eski testleridir. Bu ekran bu işlerde değişmedi. Öteki 2 test tekrarında 3 kez geçti |
+| Tür denetimi, lint, biçim denetimi, altı denetim betiği, sözleşme denetimi | Hatasız |
+| Uygulama ve modül derlemesi | İkisi de derlendi. Modül paketinde örnek veri metni yok |
+
 ### 23 Aralık 2026 Çarşamba günü: sunucuda proje yalıtımı
 
 Bu bölüm gerçek sunucuyu anlatır. Sunucu `sales_partner_core` uygulamasıdır.

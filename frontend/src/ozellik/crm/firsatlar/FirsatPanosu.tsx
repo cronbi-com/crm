@@ -60,6 +60,7 @@ export default function PanoGorunumu({ asamalar }: { asamalar: readonly AsamaSut
   return (
     <Pano
       etiket={t('crm:firsatlar.pano.etiket')}
+      tur="firsat"
       sutunlar={asamalar.map((asama) => ({
         kod: asama.kod,
         ad: asama.ad,

@@ -11,6 +11,8 @@ import stiller from '../ortak/crm.module.css';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
 import { GorunumSecici } from '../ortak/GorunumSecici';
 import { Bolum } from '../ortak/parcalar';
+import { Sayfali } from '../ortak/Sayfali';
+import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { useGorunum } from '../ortak/useGorunum';
 import { GOREV_GORUNUMLERI, type GorevGorunumu } from './gorunumler';
 import { useGorevler } from './useGorevler';
@@ -107,12 +109,17 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
   } else if (gorunum.secili === 'liste') {
     govde = model.gruplar.map((grup) => (
       <Bolum key={grup.kimlik} baslik={grup.baslik}>
-        <GorevListesi
-          gorevler={grup.gorevler}
-          islem={model.islem}
-          etiket={grup.baslik}
-          kayitBaglantisi
-        />
+        {/* Her grup kendi ilk sayfasını çizer ve kendi düğmesiyle açılır. */}
+        <Sayfali satirlar={grup.gorevler} boyut={SAYFA_BOYUTU.kart} tur="gorev">
+          {(gorunen) => (
+            <GorevListesi
+              gorevler={gorunen}
+              islem={model.islem}
+              etiket={grup.baslik}
+              kayitBaglantisi
+            />
+          )}
+        </Sayfali>
       </Bolum>
     ));
   } else {

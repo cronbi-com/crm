@@ -48,14 +48,24 @@ const RAKAM_STILI: { title: CSSProperties; content: CSSProperties } = {
 /**
  * Bu yıl yapılan ödemelerin toplamı. Toplamı ve sayıyı sunucu verir.
  * Rakamın altında her zaman düz cümleler durur.
- * AI düğmesi kartın sağ üstünde durur. Basınca yılın üçlü AI eylemleri açılır.
+ * AI düğmesi kartın sağ üstünde durur. Soru ve rapor açıktır.
+ * Açıklama kapalıdır ve nedeni çubukta yazar. Sunucuda yıl özetinin açıklama izi yoktur.
  */
-export function YilOzeti({ ozet, personel }: { ozet: OdemeOzeti; personel: boolean }) {
+export function YilOzeti({
+  ozet,
+  personel,
+  veriZamani,
+}: {
+  ozet: OdemeOzeti;
+  personel: boolean;
+  /** Cevabın geldiği an. AI bağlamı bunu taşır. */
+  veriZamani?: string;
+}) {
   const { t } = useTranslation();
   const deger = tutar(ozet.odenenToplam);
   return (
     <Card variant="borderless" styles={KART_STILI} data-bolum="yil-ozeti">
-      <AiBaslikSatiri ai={odemeYiliAi(t, ozet.yil)} varsayilanEylemler={UCLU_EYLEMLER}>
+      <AiBaslikSatiri ai={odemeYiliAi(t, ozet.yil, veriZamani)} varsayilanEylemler={UCLU_EYLEMLER}>
         <Statistic
           title={t('odemeler:telefon.ozet.baslik', { yil: ozet.yil })}
           value={deger}

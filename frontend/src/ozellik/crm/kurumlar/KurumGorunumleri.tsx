@@ -5,12 +5,13 @@ import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { sayi } from '@/uygulama/bicim';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import { Bolunmus } from '../ortak/Bolunmus';
-import stiller from '../ortak/crm.module.css';
 import { GrupPanosu } from '../ortak/GrupPanosu';
 import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { ListeHunisi } from '../ortak/ListeHunisi';
 import { KayitKarti } from '../ortak/parcalar';
+import { KartListesi, Sayfali } from '../ortak/Sayfali';
+import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import type { KurumGorunumu } from './gorunumler';
 import { KurumOzeti } from './KurumListesi';
@@ -88,7 +89,13 @@ export default function KurumGorunumleri({
   kartlar: readonly KurumKarti[];
 }) {
   const { t } = useTranslation();
-  if (gorunum === 'tablo') return <Tablo kartlar={kartlar} />;
+  if (gorunum === 'tablo') {
+    return (
+      <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.tablo} tur="kurum">
+        {(gorunen) => <Tablo kartlar={gorunen} />}
+      </Sayfali>
+    );
+  }
   if (gorunum === 'pano') {
     return (
       <GrupPanosu
@@ -145,14 +152,13 @@ export default function KurumGorunumleri({
   return (
     <Bolunmus
       adres="/crm/kurumlar"
+      tur="kurum"
       ogeler={kartlar.map((kart) => ({ kod: kart.kod, ad: kart.ad, alt: kart.sehir }))}
       ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
       telefonListesi={
-        <ul className={stiller.liste} aria-label={t('crm:kurumlar.bolunmus.liste')}>
-          {kartlar.map((kart) => (
-            <Kart key={kart.kod} kart={kart} />
-          ))}
-        </ul>
+        <KartListesi kartlar={kartlar} tur="kurum" etiket={t('crm:kurumlar.bolunmus.liste')}>
+          {(kart) => <Kart key={kart.kod} kart={kart} />}
+        </KartListesi>
       }
       metinler={{
         liste: t('crm:kurumlar.bolunmus.liste'),

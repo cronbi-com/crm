@@ -88,6 +88,8 @@ export function SatirListesi<T>({
           <li
             key={model.satirAnahtari(satir)}
             className={stiller.satir}
+            // Tablo satırındaki `data-row-key` gibi: satır kendi anahtarıyla bulunur.
+            data-satir={model.satirAnahtari(satir)}
             data-ai-dugmeli={dugme ? '' : undefined}
             // Düğme varsa klavye düğmeye gelir. Satırın kendisi ayrıca odak almaz.
             {...aiOznitelikleri('satir-listesi-satiri', baglam, SATIR_AI_EYLEMLERI, !dugme)}

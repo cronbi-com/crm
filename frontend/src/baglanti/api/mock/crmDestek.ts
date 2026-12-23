@@ -59,6 +59,7 @@ import {
   type Baglam,
   type OrnekYanit,
 } from './yardimci';
+import { sayfala, sayfaOku } from './crmSayfalama';
 
 type Durum = Sema<'CrmTalepDurumu'>;
 type Oncelik = Sema<'CrmTalepOnceligi'>;
@@ -553,6 +554,8 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     if (oncelik !== null && !Object.hasOwn(crmDeposu().cozumSureleri, oncelik)) {
       return hata(400, 'oncelik-gecersiz', 'Öncelik listedeki önceliklerden biri olmalı.');
     }
+    const istek = sayfaOku(sorgu);
+    if (istek instanceof HttpResponse) return istek;
     const ara = kucuk(sorgu.get('ara')).trim();
     const ben = kullaniciKimligi(b);
     const gorunen = crmDeposu()
@@ -565,8 +568,13 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
         (oncelik === null || t.oncelik === oncelik) &&
         (ara === '' || [t.konu, t.musteri_adi, t.kod].some((alan) => kucuk(alan).includes(ara))),
     );
+    const sayfa = sayfala(
+      'talep',
+      suzulen.filter((t) => durum === null || t.durum === durum).sort(sirala),
+      istek,
+    );
     return yanit({
-      talepler: suzulen.filter((t) => durum === null || t.durum === durum).sort(sirala),
+      talepler: sayfa.kayitlar,
       ozet: {
         acik_sayisi: gorunen.filter((t) => t.acik).length,
         bana_atanan_sayisi: gorunen.filter((t) => t.acik && t.sorumlu_kodu === ben).length,
@@ -578,6 +586,7 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
         ad: DURUM_ADLARI[kod],
         sayi: suzulen.filter((t) => t.durum === kod).length,
       })),
+      ...(sayfa.sayfalama ? { sayfalama: sayfa.sayfalama } : {}),
     } satisfies Sema<'CrmTalepListesi'>);
   }),
 

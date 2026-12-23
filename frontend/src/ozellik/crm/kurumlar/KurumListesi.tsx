@@ -8,6 +8,7 @@ import { TUTAR } from '../firsatlar/FirsatPanosu';
 import stiller from '../ortak/crm.module.css';
 import { ListeSayfasi } from '../ortak/ListeSayfasi';
 import { KayitKarti } from '../ortak/parcalar';
+import { KartListesi } from '../ortak/Sayfali';
 import { useGorunum } from '../ortak/useGorunum';
 import { KURUM_GORUNUMLERI } from './gorunumler';
 import { useKurumListesi, type KurumKarti } from './useKurumlar';
@@ -116,18 +117,19 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
         soru: t(`crm:rotalar.${adresKimligi}.soru`),
         suzgecBasligi: t('crm:kurumlar.suzgec.baslik'),
         araEtiketi: t('crm:kurumlar.suzgec.araEtiketi'),
-        listeBasligi: t('crm:kurumlar.liste.baslik'),
         aramadaYok: t('crm:kurumlar.liste.aramadaYok'),
         aramadaYokAciklama: t('crm:kurumlar.liste.aramadaYokAciklama'),
         bosBaslik: t('crm:kurumlar.bos.baslik'),
         bosAciklama: t('crm:kurumlar.bos.aciklama'),
       }}
     >
-      {model.kartlar.map((kart) => (
-        <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
-          <KurumOzeti kart={kart} />
-        </KayitKarti>
-      ))}
+      <KartListesi kartlar={model.kartlar} tur="kurum" etiket={t('crm:kurumlar.liste.baslik')}>
+        {(kart) => (
+          <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
+            <KurumOzeti kart={kart} />
+          </KayitKarti>
+        )}
+      </KartListesi>
     </ListeSayfasi>
   );
 }

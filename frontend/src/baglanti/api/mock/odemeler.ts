@@ -1,7 +1,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { Sema } from './tipler';
 import { meta, odemeTalepleri, ortakHaritasi, vergiProfilleri } from './veri';
-import { API, baglamAl, gorebilir, yanit, type Baglam } from './yardimci';
+import { API, baglamAl, gorebilir, hata, yanit, type Baglam } from './yardimci';
 
 type Dokum = NonNullable<Sema<'OdemeTalebi'>['dokum']>;
 type BelgeDosyasi = NonNullable<Sema<'Belge'>['dosya']>;
@@ -85,15 +85,119 @@ export function odemeOzeti(talepler: Sema<'OdemeTalebi'>[]): OdemeOzeti {
   return { yil, odenen_toplam: kurus(toplam), odenen_sayisi: odenenler.length };
 }
 
+/** Bir sayfadaki ödeme sayısı. Gerçek sunucu kendi sayfa boyunu seçer. */
+export const ODEME_SAYFA_BOYU = 12;
+
+type Talep = Sema<'OdemeTalebi'>;
+type DurumOzeti = Sema<'OdemeDurumOzeti'>;
+type OdemeListesi = 'bekleyen' | 'yapilan';
+
+/** Bekleyen liste: ödeme günü yakın olan önce gelir. Sonra eski ay, sonra ad sırası. */
+function bekleyenSirasi(a: Talep, b: Talep): number {
+  if (a.odeme_tarihi !== b.odeme_tarihi) return a.odeme_tarihi.localeCompare(b.odeme_tarihi);
+  if (a.ay !== b.ay) return a.ay.localeCompare(b.ay);
+  return a.ortak_adi.localeCompare(b.ortak_adi, 'tr') || a.no.localeCompare(b.no);
+}
+
+/** Yapılan liste: yeni ödeme günü önce gelir. Sonra yeni ay, sonra ad sırası. */
+function yapilanSirasi(a: Talep, b: Talep): number {
+  if (a.odeme_tarihi !== b.odeme_tarihi) return b.odeme_tarihi.localeCompare(a.odeme_tarihi);
+  if (a.ay !== b.ay) return b.ay.localeCompare(a.ay);
+  return a.ortak_adi.localeCompare(b.ortak_adi, 'tr') || a.no.localeCompare(b.no);
+}
+
+function dokumlu(talep: Talep): Talep {
+  return { ...talep, dokum: vergiDokumu(talep) };
+}
+
+function hakedisToplami(talepler: Talep[]): number {
+  return kurus(talepler.reduce((t, o) => t + o.tutar, 0));
+}
+
+/**
+ * Bekleyen ve yapılan ödemelerin özeti. Sunucu gibi hesaplar. Ön yüz yalnız gösterir.
+ * Özet listeye ve sayfaya bağlı değildir.
+ */
+export function odemeDurumOzeti(b: Baglam, talepler: Talep[]): DurumOzeti {
+  const bekleyenler = talepler.filter((t) => t.durum !== 'odendi').sort(bekleyenSirasi);
+  const cokOrtakli = b.personel || new Set(talepler.map((t) => t.ortak_kodu)).size > 1;
+  const ilk = bekleyenler[0];
+  const belgeBekleyen = bekleyenler.find((t) => t.belge_durumu === 'bekleniyor');
+  return {
+    bekleyen_sayisi: bekleyenler.length,
+    bekleyen_toplam: hakedisToplami(bekleyenler),
+    siradaki_odeme_tarihi: ilk?.odeme_tarihi ?? null,
+    siradaki: ilk ? dokumlu(ilk) : null,
+    belge_bekleyen_ay: cokOrtakli ? null : (belgeBekleyen?.ay ?? null),
+    yapilan_sayisi: talepler.length - bekleyenler.length,
+    cok_ortakli: cokOrtakli,
+  };
+}
+
+/**
+ * İstenen listenin bir sayfası. Gün başlıkları sayfadaki satırların günleridir.
+ * Günün sayısı ve toplamı o günün listedeki bütün ödemelerini kapsar.
+ */
+function listeSayfasi(
+  talepler: Talep[],
+  liste: OdemeListesi,
+  sayfa: number,
+): Omit<Sema<'OdemeTalebiListesi'>, 'ozet' | 'durum_ozeti'> {
+  const hepsi =
+    liste === 'bekleyen'
+      ? talepler.filter((t) => t.durum !== 'odendi').sort(bekleyenSirasi)
+      : talepler.filter((t) => t.durum === 'odendi').sort(yapilanSirasi);
+  const toplam = hepsi.length;
+  const satirlar = hepsi.slice((sayfa - 1) * ODEME_SAYFA_BOYU, sayfa * ODEME_SAYFA_BOYU);
+  const gorunen = Math.min(toplam, sayfa * ODEME_SAYFA_BOYU);
+  const gunler = [...new Set(satirlar.map((t) => t.odeme_tarihi))].map((gun) => {
+    const gununOdemeleri = hepsi.filter((t) => t.odeme_tarihi === gun);
+    return {
+      odeme_tarihi: gun,
+      sayi: gununOdemeleri.length,
+      toplam: hakedisToplami(gununOdemeleri),
+    };
+  });
+  return {
+    odeme_talepleri: satirlar.map(dokumlu),
+    gunler,
+    toplam,
+    gorunen,
+    sayfa,
+    sayfa_sayisi: Math.max(1, Math.ceil(toplam / ODEME_SAYFA_BOYU)),
+    cumle: `${toplam} ödemenin ${gorunen} tanesi görünüyor.`,
+  };
+}
+
+function listeMi(deger: string): deger is OdemeListesi {
+  return deger === 'bekleyen' || deger === 'yapilan';
+}
+
 export const odemelerIsleyicileri: HttpHandler[] = [
-  http.get(`${API}/odemeler`, () => {
+  http.get(`${API}/odemeler`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
+    const sorgu = new URL(request.url).searchParams;
+    const liste = sorgu.get('durum');
+    const sayfaMetni = sorgu.get('sayfa');
+    if (liste !== null && !listeMi(liste)) {
+      return hata(400, 'durum-gecersiz', 'Liste bekleyen ya da yapilan olmalı.');
+    }
+    const sayfa = sayfaMetni === null ? 1 : Number(sayfaMetni);
+    if (!Number.isInteger(sayfa) || sayfa < 1) {
+      return hata(400, 'sayfa-gecersiz', 'Sayfa 1 ya da daha büyük bir tam sayı olmalı.');
+    }
     const talepler = gorunenTalepler(b);
-    const odemeTalepleri = talepler.map((t) => ({ ...t, dokum: vergiDokumu(t) }));
+    const ortak = { ozet: odemeOzeti(talepler), durum_ozeti: odemeDurumOzeti(b, talepler) };
+    if (liste === null) {
+      return yanit({
+        ...ortak,
+        odeme_talepleri: talepler.map(dokumlu),
+      } satisfies Sema<'OdemeTalebiListesi'>);
+    }
     return yanit({
-      ozet: odemeOzeti(talepler),
-      odeme_talepleri: odemeTalepleri,
+      ...ortak,
+      ...listeSayfasi(talepler, liste, sayfa),
     } satisfies Sema<'OdemeTalebiListesi'>);
   }),
 ];

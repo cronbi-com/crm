@@ -1,7 +1,9 @@
-import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './crm.module.css';
 import { IslemDurumu } from './GorevListesi';
+import { DahaFazla } from './Sayfali';
+import { SAYFA_BOYUTU, useAdresAnahtari, useSayfalama, type SayfalamaTuru } from './useSayfalama';
 
 /** Sürüklenen kartın tarayıcıya verilen veri türü. */
 const SURUKLEME_TURU = 'application/x-crm-kart';
@@ -43,6 +45,8 @@ export interface PanoOzellikleri<K extends { kod: string }> {
   /** Panonun erişilebilir adı. */
   etiket: string;
   sutunlar: readonly PanoSutunu<K>[];
+  /** Karttaki kaydın türü. Sütunun sayaç cümlesi bu türle kurulur. */
+  tur: SayfalamaTuru;
   /** Kartı `<li data-kod>` olarak çizer. Sürüklenebiliyorsa ikinci değer doğrudur. */
   kartCiz: (kart: K, suruklenir: boolean) => ReactNode;
   /** Verilmezse kartlar sürüklenmez. */
@@ -61,13 +65,26 @@ function Sutun<K extends { kod: string }>({
   sutun,
   surukleme,
   kartCiz,
+  tur,
+  anahtar,
 }: {
   sutun: PanoSutunu<K>;
   surukleme: Surukleme;
   kartCiz: PanoOzellikleri<K>['kartCiz'];
+  tur: SayfalamaTuru;
+  anahtar: string;
 }) {
   const kimlik = `crm-asama-${sutun.kod}`;
   const [hedef, setHedef] = useState(false);
+  const kap = useRef<HTMLElement>(null);
+  // Her sütun kendi ilk sayfasını çizer ve kendi düğmesiyle açılır.
+  const sayfalama = useSayfalama({
+    satirlar: sutun.kartlar,
+    kodu: (kart) => kart.kod,
+    boyut: SAYFA_BOYUTU.panoKarti,
+    tur,
+    anahtar,
+  });
   const birakilabilir = surukleme.acik && surukleme.suruklenen !== null;
   const tasinir = surukleme.acik && sutun.kartlarTasinir !== false;
 
@@ -78,6 +95,7 @@ function Sutun<K extends { kod: string }>({
 
   return (
     <section
+      ref={kap}
       className={stiller.asama}
       aria-labelledby={kimlik}
       data-asama={sutun.kod}
@@ -115,9 +133,10 @@ function Sutun<K extends { kod: string }>({
       <div className={stiller.cumleler}>{sutun.cumleler}</div>
       {sutun.kartlar.length > 0 ? (
         <ul className={stiller.asamaListesi} aria-label={sutun.ad}>
-          {sutun.kartlar.map((kart) => kartCiz(kart, tasinir))}
+          {sayfalama.gorunen.map((kart) => kartCiz(kart, tasinir))}
         </ul>
       ) : null}
+      <DahaFazla sayfalama={sayfalama} kapsayici={kap} />
     </section>
   );
 }
@@ -129,13 +148,25 @@ function Sutun<K extends { kod: string }>({
  *
  * Fareyle çalışan kullanıcı kartı başka sütuna sürükleyip bırakır. Taşımayı sunucu yapar.
  * Sürükleme tek yol değildir: klavye ve dokunmatik kullanıcı kaydı kendi sayfasından değiştirir.
+ *
+ * Pano önce ilk sütunlarını, her sütun da ilk kartlarını çizer. Gerisi düğmeyle açılır.
  */
 export function Pano<K extends { kod: string }>({
   etiket,
   sutunlar,
+  tur,
   kartCiz,
   tasima,
 }: PanoOzellikleri<K>) {
+  const kap = useRef<HTMLDivElement>(null);
+  const anahtar = useAdresAnahtari();
+  const sutunSayfasi = useSayfalama({
+    satirlar: sutunlar,
+    kodu: (sutun) => sutun.kod,
+    boyut: SAYFA_BOYUTU.panoSutunu,
+    tur: 'sutun',
+    anahtar,
+  });
   // Pano yalnız masaüstünde yatay kayar. Telefonda kaymaz, bu yüzden sekme durağı olmaz.
   const kayar = useYerlesim() === 'masaustu';
   const inceIsaretci = useInceIsaretci();
@@ -155,15 +186,24 @@ export function Pano<K extends { kod: string }>({
     <>
       {suruklenebilir ? <p className={stiller.ikincilCumle}>{tasima.ipucu}</p> : null}
       <div
+        ref={kap}
         className={stiller.pano}
         role="region"
         aria-label={etiket}
         tabIndex={kayar ? 0 : undefined}
       >
-        {sutunlar.map((sutun) => (
-          <Sutun key={sutun.kod} sutun={sutun} surukleme={surukleme} kartCiz={kartCiz} />
+        {sutunSayfasi.gorunen.map((sutun) => (
+          <Sutun
+            key={sutun.kod}
+            sutun={sutun}
+            surukleme={surukleme}
+            kartCiz={kartCiz}
+            tur={tur}
+            anahtar={anahtar}
+          />
         ))}
       </div>
+      <DahaFazla sayfalama={sutunSayfasi} kapsayici={kap} />
       {tasima ? <IslemDurumu sonuc={tasima.sonuc} hata={tasima.hata} /> : null}
     </>
   );

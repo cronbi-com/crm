@@ -62,7 +62,7 @@ describe('useTalepler', () => {
     act(() => ilk.kapsamSec('atanmamis'));
     const suzuldu = await bekle(kayit, (x) => x.kartlar.length === 1);
     expect(kayit.yol()).toBe('/crm/destek?kapsam=atanmamis');
-    expect(suzuldu.sonucCumlesi).toBe('1 talep görünüyor.');
+    expect(suzuldu.sonucCumlesi).toBe('1 talep bulundu.');
     act(() => suzuldu.gorunumSec('pano'));
     const pano = await bekle(kayit, (x) => x.gorunum === 'pano');
     expect(kayit.yol()).toBe('/crm/destek?kapsam=atanmamis&gorunum=pano');

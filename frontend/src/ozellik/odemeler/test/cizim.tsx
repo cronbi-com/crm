@@ -50,17 +50,21 @@ export function sarmalayiciKur(oturum: Oturum | null) {
   };
 }
 
-/** Sayfayı yönlendirici, sorgu istemcisi ve sahte oturumla çizer. */
-export function sayfayiCiz(icerik: ReactNode, oturum: Oturum | null) {
+/**
+ * Sayfayı yönlendirici, sorgu istemcisi ve sahte oturumla çizer.
+ * `adres` verilirse sayfa o adreste açılır. Yönlendirici de döner. Test adresi ondan okur.
+ */
+export function sayfayiCiz(icerik: ReactNode, oturum: Oturum | null, adres = '/odemeler') {
   const Sarmalayici = sarmalayiciKur(oturum);
   const kok = createRootRoute({ component: () => <>{icerik}</> });
   const yonlendirici = createRouter({
     routeTree: kok,
-    history: createMemoryHistory({ initialEntries: ['/odemeler'] }),
+    history: createMemoryHistory({ initialEntries: [adres] }),
   });
-  return render(
+  const sonuc = render(
     <Sarmalayici>
       <RouterProvider router={yonlendirici} />
     </Sarmalayici>,
   );
+  return { ...sonuc, yonlendirici };
 }

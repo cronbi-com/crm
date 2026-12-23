@@ -12,6 +12,8 @@ import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bolum } from '../ortak/parcalar';
+import { Sayfali } from '../ortak/Sayfali';
+import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { useBildirimler, type BildirimlerModeli } from './useBildirimler';
 
 type Satir = BildirimlerModeli['okunmamis'][number];
@@ -29,31 +31,35 @@ function BildirimListesi({
 }) {
   const { t } = useTranslation();
   return (
-    <ul className={stiller.huniAdimlari} aria-label={etiket}>
-      {bildirimler.map((bildirim) => (
-        <li key={bildirim.kod} className={stiller.huniAdimi} data-kod={bildirim.kod}>
-          <div className={stiller.etiketler}>
-            <DurumEtiketi durum={bildirim.etiket} metin={bildirim.turAdi} />
-          </div>
-          <p className={stiller.cumle}>{bildirim.cumle}</p>
-          <p className={stiller.ikincilCumle}>{bildirim.gun}</p>
-          <Link to={bildirim.adres} className={stiller.kayitBaglantisi}>
-            {t('crm:bildirim.kaydiAc', { ad: bildirim.kayitAdi })}
-          </Link>
-          {okunabilir ? (
-            <div className={stiller.eylemler}>
-              <IkincilDugme
-                loading={model.bekleyen === bildirim.kod}
-                disabled={model.bekleyen !== null && model.bekleyen !== bildirim.kod}
-                onClick={() => model.okunduYap(bildirim.kod)}
-              >
-                {t('crm:bildirim.okunduYap')}
-              </IkincilDugme>
-            </div>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <Sayfali satirlar={bildirimler} boyut={SAYFA_BOYUTU.kart} tur="bildirim">
+      {(gorunen) => (
+        <ul className={stiller.huniAdimlari} aria-label={etiket}>
+          {gorunen.map((bildirim) => (
+            <li key={bildirim.kod} className={stiller.huniAdimi} data-kod={bildirim.kod}>
+              <div className={stiller.etiketler}>
+                <DurumEtiketi durum={bildirim.etiket} metin={bildirim.turAdi} />
+              </div>
+              <p className={stiller.cumle}>{bildirim.cumle}</p>
+              <p className={stiller.ikincilCumle}>{bildirim.gun}</p>
+              <Link to={bildirim.adres} className={stiller.kayitBaglantisi}>
+                {t('crm:bildirim.kaydiAc', { ad: bildirim.kayitAdi })}
+              </Link>
+              {okunabilir ? (
+                <div className={stiller.eylemler}>
+                  <IkincilDugme
+                    loading={model.bekleyen === bildirim.kod}
+                    disabled={model.bekleyen !== null && model.bekleyen !== bildirim.kod}
+                    onClick={() => model.okunduYap(bildirim.kod)}
+                  >
+                    {t('crm:bildirim.okunduYap')}
+                  </IkincilDugme>
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Sayfali>
   );
 }
 

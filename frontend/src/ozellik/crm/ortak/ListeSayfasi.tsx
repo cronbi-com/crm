@@ -44,7 +44,6 @@ export interface ListeMetinleri {
   soru: string;
   suzgecBasligi: string;
   araEtiketi: string;
-  listeBasligi: string;
   aramadaYok: string;
   aramadaYokAciklama: string;
   bosBaslik: string;
@@ -74,7 +73,7 @@ export function ListeSayfasi({
   iceAktar?: { adres: string; etiket: string };
   /** Verilirse liste birden çok görünümle açılır. Görünüm adreste durur. */
   gorunum?: ListeGorunumu;
-  /** Kartlar. `<li>` öğeleridir. */
+  /** Kart listesi. Liste sayfa sayfa açılır: `KartListesi` parçasıdır. */
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -132,16 +131,10 @@ export function ListeSayfasi({
             secili={gorunum.secili}
             sec={gorunum.sec}
           >
-            {gorunum.icerik ?? (
-              <ul className={stiller.liste} aria-label={metinler.listeBasligi}>
-                {children}
-              </ul>
-            )}
+            {gorunum.icerik ?? children}
           </GorunumSecici>
         ) : (
-          <ul className={stiller.liste} aria-label={metinler.listeBasligi}>
-            {children}
-          </ul>
+          children
         )}
       </div>
     );

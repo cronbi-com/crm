@@ -15,6 +15,8 @@ import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { ListeHunisi } from '../ortak/ListeHunisi';
 import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from '../ortak/model';
 import { KayitKarti } from '../ortak/parcalar';
+import { Sayfali } from '../ortak/Sayfali';
+import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import type { GorevIslemi } from '../ortak/useGorevIslemi';
 import { useGorevlerSorgusu, type Gorev } from '../sorgular';
@@ -193,13 +195,18 @@ export default function GorevGorunumleri({
   const gunCumlesi = useGunCumlesi();
   switch (gorunum) {
     case 'tablo':
-      return <Tablo gorevler={gorevler} />;
+      return (
+        <Sayfali satirlar={gorevler} boyut={SAYFA_BOYUTU.tablo} tur="gorev">
+          {(gorunen) => <Tablo gorevler={gorunen} />}
+        </Sayfali>
+      );
     case 'pano':
       return <PanoGorunumu yazabilir={islem.yazabilir} />;
     case 'bolunmus':
       return (
         <Bolunmus
           adres="/crm/gorevler"
+          tur="gorev"
           ogeler={gorevler.map((gorev) => ({
             kod: gorev.kod,
             ad: gorev.baslik,
@@ -210,20 +217,24 @@ export default function GorevGorunumleri({
             <Ayrinti key={kod} gorev={gorevler.find((g) => g.kod === kod)} islem={islem} />
           )}
           telefonListesi={
-            <ul className={stiller.liste} aria-label={t('crm:gorevler.bolunmus.liste')}>
-              {gorevler.map((gorev) => (
-                <li key={gorev.kod} className={stiller.huniAdimi} data-kod={gorev.kod}>
-                  <Link
-                    to={kayitAdresi(gorev.kayit_turu, gorev.kayit_kodu)}
-                    className={stiller.kayitBaglantisi}
-                  >
-                    {gorev.baslik}
-                  </Link>
-                  <p className={stiller.ikincilCumle}>{gorev.kayit_adi}</p>
-                  <p className={stiller.cumle}>{gunCumlesi(gorev)}</p>
-                </li>
-              ))}
-            </ul>
+            <Sayfali satirlar={gorevler} boyut={SAYFA_BOYUTU.kart} tur="gorev">
+              {(gorunen) => (
+                <ul className={stiller.liste} aria-label={t('crm:gorevler.bolunmus.liste')}>
+                  {gorunen.map((gorev) => (
+                    <li key={gorev.kod} className={stiller.huniAdimi} data-kod={gorev.kod}>
+                      <Link
+                        to={kayitAdresi(gorev.kayit_turu, gorev.kayit_kodu)}
+                        className={stiller.kayitBaglantisi}
+                      >
+                        {gorev.baslik}
+                      </Link>
+                      <p className={stiller.ikincilCumle}>{gorev.kayit_adi}</p>
+                      <p className={stiller.cumle}>{gunCumlesi(gorev)}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Sayfali>
           }
           metinler={{
             liste: t('crm:gorevler.bolunmus.liste'),

@@ -229,6 +229,22 @@
   }
 }
 
+/* Sayfa sayfa açılan liste: satırlar, altında sayaç cümlesi ve "Daha fazla gösterin" düğmesi. */
+.sayfali {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.dahaFazla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
 @container (min-width: 68rem) {
   .liste {
     grid-template-columns: repeat(3, minmax(0, 1fr));

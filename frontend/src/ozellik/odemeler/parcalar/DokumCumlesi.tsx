@@ -9,7 +9,26 @@ import type { DokumSatiri } from '../useOdemeler';
 const TUTAR = { tutar: '{{tutar}}' };
 
 /** Ortak kendi ödemesini görür. Yönetim ekibi ortağın ödemesini görür. */
-function kalip(t: TFunction, satir: DokumSatiri, personel: boolean): string {
+function kalip(t: TFunction, satir: DokumSatiri, personel: boolean, yapildi: boolean): string {
+  if (yapildi) {
+    // Yapılmış ödemede KDV ve stopaj cümleleri geçmiş zamanla yazılır.
+    switch (satir.tur) {
+      case 'kdv':
+        return satir.oran === null
+          ? t('odemeler:satirGecmis.kdvOransiz', TUTAR)
+          : t('odemeler:satirGecmis.kdv', { ...TUTAR, oran: yuzde(satir.oran) });
+      case 'stopaj':
+        return satir.oran === null
+          ? t('odemeler:satirGecmis.stopajOransiz', TUTAR)
+          : t('odemeler:satirGecmis.stopaj', { ...TUTAR, oran: yuzde(satir.oran) });
+      case 'stopajYok':
+        return t('odemeler:satirGecmis.stopajYok');
+      case 'stopajBelirsiz':
+        return t('odemeler:satirGecmis.stopajBelirsiz');
+      default:
+        break;
+    }
+  }
   switch (satir.tur) {
     case 'kdvHaric':
       return personel
@@ -47,18 +66,21 @@ function kalip(t: TFunction, satir: DokumSatiri, personel: boolean): string {
 /**
  * Döküm satırını tam bir cümle olarak yazar. Tutar varsa cümlenin içindedir.
  * `ai` verilirse tutar cümlesi ödemenin AI bağlamını taşır.
+ * `yapildi` doğruysa KDV ve stopaj cümleleri geçmiş zamanla yazılır.
  */
 export function DokumCumlesi({
   satir,
   personel,
   ai,
+  yapildi = false,
 }: {
   satir: DokumSatiri;
   personel: boolean;
   ai?: AiBaglami;
+  yapildi?: boolean;
 }) {
   const { t } = useTranslation();
-  const metin = kalip(t, satir, personel);
+  const metin = kalip(t, satir, personel, yapildi);
   if ('tutar' in satir && metin.includes(TUTAR.tutar)) {
     return <TutarCumlesi deger={satir.tutar} kalip={metin} ai={ai} />;
   }

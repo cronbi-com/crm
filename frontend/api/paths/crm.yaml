@@ -4,7 +4,9 @@ adaylar:
     tags:
       - crm
     summary: Adayları getirir.
-    description: Kullanıcının görebildiği adayları ve sayılarını döner. Ortak yalnız kendi adaylarını alır.
+    description: >-
+      Kullanıcının görebildiği adayları ve sayılarını döner. Ortak yalnız kendi adaylarını alır.
+      `sayfa` verilirse yalnız o sayfanın adayları gelir. Özet sayfaya ve aramaya bağlı değildir.
     parameters:
       - name: durum
         in: query
@@ -12,6 +14,16 @@ adaylar:
         description: Aday durumu süzgeci.
         schema:
           $ref: ../openapi.yaml#/components/schemas/CrmAdayDurumu
+      - name: ara
+        in: query
+        required: false
+        description: >-
+          Adayın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+        schema:
+          type: string
+          maxLength: 80
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
     responses:
       '200':
         description: Başarılı yanıt.
@@ -149,7 +161,21 @@ firsatlar:
     tags:
       - crm
     summary: Fırsat panosunu getirir.
-    description: Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar.
+    description: >-
+      Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar.
+      `sayfa` verilirse yalnız o sayfanın fırsatları gelir.
+      Aşamalar ve özet sayfaya ve aramaya bağlı değildir.
+    parameters:
+      - name: ara
+        in: query
+        required: false
+        description: >-
+          Fırsatın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+        schema:
+          type: string
+          maxLength: 80
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
     responses:
       '200':
         description: Başarılı yanıt.
@@ -283,7 +309,19 @@ kisiler:
     tags:
       - crm
     summary: Kişileri getirir.
-    description: Kullanıcının görebildiği kişileri döner.
+    description: >-
+      Kullanıcının görebildiği kişileri döner. `sayfa` verilirse yalnız o sayfanın kişileri gelir.
+    parameters:
+      - name: ara
+        in: query
+        required: false
+        description: >-
+          Kişinin adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+        schema:
+          type: string
+          maxLength: 80
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
     responses:
       '200':
         description: Başarılı yanıt.
@@ -385,7 +423,19 @@ kurumlar:
     tags:
       - crm
     summary: Kurumları getirir.
-    description: Kullanıcının görebildiği kurumları döner.
+    description: >-
+      Kullanıcının görebildiği kurumları döner. `sayfa` verilirse yalnız o sayfanın kurumları gelir.
+    parameters:
+      - name: ara
+        in: query
+        required: false
+        description: >-
+          Kurumun adında ve şehrinde aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+        schema:
+          type: string
+          maxLength: 80
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
     responses:
       '200':
         description: Başarılı yanıt.
@@ -488,7 +538,9 @@ gorevler:
     tags:
       - crm
     summary: Görevleri getirir.
-    description: Kullanıcının görevlerini ve sayılarını döner. Günü en yakın görev önce gelir.
+    description: >-
+      Kullanıcının görevlerini ve sayılarını döner. Günü en yakın görev önce gelir.
+      `sayfa` verilirse yalnız o sayfanın görevleri gelir. Özet sayfaya ve aramaya bağlı değildir.
     parameters:
       - name: durum
         in: query
@@ -499,6 +551,16 @@ gorevler:
           enum:
             - acik
             - tamamlandi
+      - name: ara
+        in: query
+        required: false
+        description: >-
+          Görevin başlığında ve bağlı kaydın adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+        schema:
+          type: string
+          maxLength: 80
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
     responses:
       '200':
         description: Başarılı yanıt.
@@ -2017,6 +2079,8 @@ destek_talepler:
     description: >-
       Kullanıcının görebildiği talepleri, özeti ve durum sayılarını döner. Ortak kendi kayıtlarına
       bağlı ve kendisine atanan talepleri görür.
+      `sayfa` verilirse yalnız o sayfanın talepleri gelir. Özet sayfaya ve süzgece bağlı değildir.
+      Durum sayıları süzgeçten geçen bütün talepleri sayar.
     parameters:
       - name: durum
         in: query
@@ -2043,10 +2107,13 @@ destek_talepler:
       - name: ara
         in: query
         required: false
-        description: Konuda, müşteri adında ve kodda aranan metin.
+        description: >-
+          Konuda, müşteri adında ve kodda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
         schema:
           type: string
           maxLength: 80
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
     responses:
       '200':
         description: Başarılı yanıt.

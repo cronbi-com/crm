@@ -11,6 +11,8 @@ import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { ListeHunisi } from '../ortak/ListeHunisi';
 import { KayitKarti } from '../ortak/parcalar';
+import { KartListesi, Sayfali } from '../ortak/Sayfali';
+import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import type { KisiGorunumu } from './gorunumler';
 import { KisiIcerigi } from './KisiSayfasi';
@@ -87,7 +89,13 @@ export default function KisiGorunumleri({
   kartlar: readonly KisiKarti[];
 }) {
   const { t } = useTranslation();
-  if (gorunum === 'tablo') return <Tablo kartlar={kartlar} />;
+  if (gorunum === 'tablo') {
+    return (
+      <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.tablo} tur="kisi">
+        {(gorunen) => <Tablo kartlar={gorunen} />}
+      </Sayfali>
+    );
+  }
   // Takvim kişinin görevlerinden kurulur. Hangi görevin hangi kişiye ait olduğunu sunucu söyler.
   if (gorunum === 'takvim') {
     return <TakvimGorunumu adres="/crm/kisiler" kayitTuru="kisi" kapsam="bagli" />;
@@ -145,14 +153,13 @@ export default function KisiGorunumleri({
   return (
     <Bolunmus
       adres="/crm/kisiler"
+      tur="kisi"
       ogeler={kartlar.map((kart) => ({ kod: kart.kod, ad: kart.ad, alt: kart.gorevCumlesi }))}
       ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
       telefonListesi={
-        <ul className={stiller.liste} aria-label={t('crm:kisiler.bolunmus.liste')}>
-          {kartlar.map((kart) => (
-            <Kart key={kart.kod} kart={kart} />
-          ))}
-        </ul>
+        <KartListesi kartlar={kartlar} tur="kisi" etiket={t('crm:kisiler.bolunmus.liste')}>
+          {(kart) => <Kart key={kart.kod} kart={kart} />}
+        </KartListesi>
       }
       metinler={{
         liste: t('crm:kisiler.bolunmus.liste'),

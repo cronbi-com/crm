@@ -5,13 +5,11 @@ import { TarihMetni } from '@/katalog/TarihMetni';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
 import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { tutar } from '@/uygulama/bicim';
+import { Sayfali } from '../../ortak/Sayfali';
+import { SAYFA_BOYUTU } from '../../ortak/useSayfalama';
 import type { FirsatKarti } from '../useFirsatPanosu';
 
-/**
- * Tablo görünümü. Katalogdaki veri görünümü geniş ekranda tablo, telefonda satır listesi çizer.
- * Tablo kendi kutusunda yatay kayar. Sayfa taşmaz.
- */
-export default function TabloGorunumu({ kartlar }: { kartlar: readonly FirsatKarti[] }) {
+function Tablo({ kartlar }: { kartlar: readonly FirsatKarti[] }) {
   const { t } = useTranslation();
   const model = useMemo<VeriModeli<FirsatKarti>>(
     () => ({
@@ -56,4 +54,16 @@ export default function TabloGorunumu({ kartlar }: { kartlar: readonly FirsatKar
     [kartlar, t],
   );
   return <VeriGorunumu model={model} baslik={t('crm:gorunum.tablo.baslik')} aiDugmesi={false} />;
+}
+
+/**
+ * Tablo görünümü. Katalogdaki veri görünümü geniş ekranda tablo, telefonda satır listesi çizer.
+ * Tablo kendi kutusunda yatay kayar. Sayfa taşmaz. Satırlar sayfa sayfa açılır.
+ */
+export default function TabloGorunumu({ kartlar }: { kartlar: readonly FirsatKarti[] }) {
+  return (
+    <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.tablo} tur="firsat">
+      {(gorunen) => <Tablo kartlar={gorunen} />}
+    </Sayfali>
+  );
 }

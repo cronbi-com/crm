@@ -58,11 +58,106 @@ OdemeTalebi:
         odenecek:
           type: [number, 'null']
           description: Hesaba yatacak tutar. Stopaj belli değilse boştur.
+OdemeGunBasligi:
+  type: object
+  description: |
+    Bir ödeme gününün başlığı. Sayıyı ve toplamı sunucu hesaplar.
+    Sayı ve toplam o günün istenen listedeki bütün ödemelerini kapsar. Yalnız gelen sayfayı kapsamaz.
+  required: [odeme_tarihi, sayi, toplam]
+  properties:
+    odeme_tarihi:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    sayi:
+      type: integer
+      minimum: 1
+      description: O gün istenen listede kaç ödeme olduğu.
+    toplam:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+      description: O günün ödemelerinin hakediş toplamı. KDV ve stopaj dahil değildir.
+OdemeDurumOzeti:
+  type: object
+  description: |
+    Bekleyen ve yapılan ödemelerin özeti. Bütün sayıları sunucu hesaplar.
+    Özet, çağıranın görebildiği bütün ödemeleri kapsar. İstenen listeye ve sayfaya bağlı değildir.
+  required:
+    - bekleyen_sayisi
+    - bekleyen_toplam
+    - siradaki_odeme_tarihi
+    - siradaki
+    - belge_bekleyen_ay
+    - yapilan_sayisi
+    - cok_ortakli
+  properties:
+    bekleyen_sayisi:
+      type: integer
+      minimum: 0
+      description: Durumu `bekliyor` ya da `onaylandi` olan ödemelerin sayısı.
+    bekleyen_toplam:
+      $ref: '../openapi.yaml#/components/schemas/Tutar'
+      description: Bekleyen ödemelerin hakediş toplamı. KDV ve stopaj dahil değildir.
+    siradaki_odeme_tarihi:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+      description: Bekleyen ödemelerin en yakın ödeme günü. Bekleyen ödeme yoksa boştur.
+    siradaki:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/OdemeTalebi'
+        - type: 'null'
+      description: |
+        Bekleyen listenin ilk ödemesi. Ortağın sıradaki ödemesi budur. Bekleyen ödeme yoksa boştur.
+    belge_bekleyen_ay:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/AyKodu'
+        - type: 'null'
+      description: |
+        Belgesi beklenen ilk bekleyen ödemenin ayı. Sıra bekleyen listenin sırasıdır.
+        Böyle bir ödeme yoksa boştur. Cevapta birden çok ortak varsa da boştur.
+    yapilan_sayisi:
+      type: integer
+      minimum: 0
+      description: Durumu `odendi` olan ödemelerin sayısı.
+    cok_ortakli:
+      type: boolean
+      description: Cevapta birden çok ortağın ödemesi varsa ya da çağıran yönetim ekibindense doğrudur.
 OdemeTalebiListesi:
   type: object
-  description: Ödeme talepleri. Yeni ay öncedir.
+  description: |
+    Ödeme talepleri. `durum` verilmediyse bütün talepler gelir ve yeni ay öncedir.
+    `durum` verildiyse yalnız o listenin istenen sayfası gelir.
+    Bekleyen listede ödeme günü yakın olan önce gelir. Yapılan listede yeni ödeme önce gelir.
   required: [odeme_talepleri]
   properties:
+    durum_ozeti:
+      $ref: '../openapi.yaml#/components/schemas/OdemeDurumOzeti'
+    gunler:
+      type: array
+      description: |
+        Gelen sayfadaki satırların ödeme günleri. Sıra satırların sırasıyla aynıdır.
+        Ön yüz her satırı aynı `odeme_tarihi` değerli günün altına koyar. Yalnız `durum` verilince gelir.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/OdemeGunBasligi'
+    toplam:
+      type: integer
+      minimum: 0
+      description: İstenen listedeki ödemelerin sayısı. Yalnız `durum` verilince gelir.
+    gorunen:
+      type: integer
+      minimum: 0
+      description: İlk sayfadan bu sayfanın sonuna kadar kaç ödeme geldiği. Yalnız `durum` verilince gelir.
+    sayfa:
+      type: integer
+      minimum: 1
+      description: Gelen sayfanın numarası. Yalnız `durum` verilince gelir.
+    sayfa_sayisi:
+      type: integer
+      minimum: 1
+      description: Toplam sayfa sayısı. Liste boşsa 1 gelir. Yalnız `durum` verilince gelir.
+    cumle:
+      type: string
+      description: |
+        Kaç ödemenin göründüğünü söyleyen cümle. Yalnız `durum` verilince gelir.
+      examples: ['305 ödemenin 12 tanesi görünüyor.']
     ozet:
       type: object
       description: |

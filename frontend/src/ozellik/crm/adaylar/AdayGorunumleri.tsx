@@ -16,6 +16,8 @@ import { GrupPanosu } from '../ortak/GrupPanosu';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { ADAY_ETIKETI } from '../ortak/model';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
+import { KartListesi, Sayfali } from '../ortak/Sayfali';
+import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import { useIzinler } from '../ortak/useIzinler';
 import { useAdayHunisiSorgusu, type AdayHunisi } from '../sorgular';
@@ -227,13 +229,18 @@ export default function AdayGorunumleri({
   const { t } = useTranslation();
   switch (gorunum) {
     case 'tablo':
-      return <Tablo kartlar={kartlar} />;
+      return (
+        <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.tablo} tur="aday">
+          {(gorunen) => <Tablo kartlar={gorunen} />}
+        </Sayfali>
+      );
     case 'pano':
       return <PanoGorunumu kartlar={kartlar} />;
     case 'bolunmus':
       return (
         <Bolunmus
           adres="/crm/adaylar"
+          tur="aday"
           ogeler={kartlar.map((kart) => ({
             kod: kart.kod,
             ad: kart.ad,
@@ -242,11 +249,9 @@ export default function AdayGorunumleri({
           }))}
           ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
           telefonListesi={
-            <ul className={stiller.liste} aria-label={t('crm:adaylar.bolunmus.liste')}>
-              {kartlar.map((kart) => (
-                <AdayKartiGorunumu key={kart.kod} kart={kart} />
-              ))}
-            </ul>
+            <KartListesi kartlar={kartlar} tur="aday" etiket={t('crm:adaylar.bolunmus.liste')}>
+              {(kart) => <AdayKartiGorunumu key={kart.kod} kart={kart} />}
+            </KartListesi>
           }
           metinler={{
             liste: t('crm:adaylar.bolunmus.liste'),

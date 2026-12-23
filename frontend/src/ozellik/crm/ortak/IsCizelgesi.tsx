@@ -1,5 +1,6 @@
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { Link, useSearch } from '@tanstack/react-router';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { tarih } from '@/uygulama/bicim';
@@ -12,6 +13,8 @@ import {
 } from '../sorgular';
 import stiller from './crm.module.css';
 import { kayitAdresi } from './GorevListesi';
+import { DahaFazla } from './Sayfali';
+import { SAYFA_BOYUTU, useAdresAnahtari, useSayfalama } from './useSayfalama';
 
 const HAFTA_BICIMI = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -38,8 +41,17 @@ function Icerik({
   metinler: IsCizelgesiMetinleri;
 }) {
   const { t } = useTranslation();
+  const kap = useRef<HTMLDivElement>(null);
+  // Tablo ve cümle listesi aynı satırları gösterir. İkisi tek pencereyle birlikte açılır.
+  const sayfalama = useSayfalama({
+    satirlar: cizelge.satirlar,
+    kodu: (satir) => satir.anahtar,
+    boyut: SAYFA_BOYUTU.cizelge,
+    tur: cizelge.liste,
+    anahtar: useAdresAnahtari(),
+  });
   return (
-    <div className={stiller.bolum}>
+    <div ref={kap} className={stiller.bolum}>
       <div className={stiller.gezinti}>
         <h3 className={stiller.bolumBasligi}>
           {t('crm:gorunum.zaman.baslik', { gun: tarih(cizelge.hafta_baslangici) })}
@@ -106,7 +118,7 @@ function Icerik({
                 </tr>
               </thead>
               <tbody>
-                {cizelge.satirlar.map((satir) => (
+                {sayfalama.gorunen.map((satir) => (
                   <tr key={satir.anahtar} data-kayit={satir.anahtar}>
                     <th scope="row" className={stiller.satirBasligi}>
                       <Link
@@ -133,13 +145,14 @@ function Icerik({
           </div>
           {/* Aynı bilgi cümleyle de yazar. Telefonda tabloyu kaydırmadan okunur. */}
           <ul className={stiller.huniAdimlari} aria-label={metinler.liste}>
-            {cizelge.satirlar.map((satir) => (
+            {sayfalama.gorunen.map((satir) => (
               <li key={satir.anahtar} className={stiller.huniAdimi} data-kayit={satir.anahtar}>
                 <h4 className={stiller.kartAdi}>{satir.ad}</h4>
                 <p className={stiller.cumle}>{satir.cumle}</p>
               </li>
             ))}
           </ul>
+          <DahaFazla sayfalama={sayfalama} kapsayici={kap} />
         </>
       )}
       <BilgiKutusu>{metinler.bilgi}</BilgiKutusu>

@@ -144,6 +144,49 @@ CrmAdayOzeti:
     gecikmis_is:
       type: integer
       description: Sıradaki işinin günü geçmiş aday sayısı.
+CrmSayfalama:
+  type: object
+  description: >-
+    Listenin sayfa bilgisi. Yalnız istekte `sayfa` varsa gelir. Bütün sayıları sunucu hesaplar.
+    Sayılar süzgeçten ve aramadan geçen bütün kayıtları kapsar.
+  required:
+    - sayfa
+    - sayfa_boyutu
+    - sayfa_sayisi
+    - toplam
+    - gorunen
+    - cumle
+  properties:
+    sayfa:
+      type: integer
+      minimum: 1
+      description: Gelen sayfa.
+    sayfa_boyutu:
+      type: integer
+      minimum: 1
+      maximum: 200
+      description: Bir sayfadaki en çok kayıt sayısı.
+    sayfa_sayisi:
+      type: integer
+      minimum: 1
+      description: Toplam sayfa sayısı. Hiç kayıt yoksa 1 gelir.
+    toplam:
+      type: integer
+      minimum: 0
+      description: Süzgeçten ve aramadan geçen kayıtların sayısı.
+    gorunen:
+      type: integer
+      minimum: 0
+      description: >-
+        İlk sayfadan bu sayfanın sonuna kadar olan kayıtların sayısı. Toplamdan büyük olmaz.
+        Örneğin 50 kayıtlık ikinci sayfada 100 gelir.
+    cumle:
+      type: string
+      description: >-
+        Ekrana yazılan sayaç cümlesi. Örneğin "5.100 adayın 50 tanesi görünüyor." biçimindedir.
+        Ön yüz bu cümleyi olduğu gibi gösterir.
+      examples:
+        - 5.100 adayın 50 tanesi görünüyor.
 CrmAdayListesi:
   type: object
   description: Aday listesi ve özeti.
@@ -153,11 +196,15 @@ CrmAdayListesi:
   properties:
     adaylar:
       type: array
-      description: Adaylar. Sıradaki işi en yakın olan önce gelir.
+      description: >-
+        Adaylar. Sıradaki işinin günü en yakın olan önce gelir. Sıradaki işi olmayan aday sona kalır.
+        Günler eşitse kodu küçük olan önce gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmAday
     ozet:
       $ref: ../openapi.yaml#/components/schemas/CrmAdayOzeti
+    sayfalama:
+      $ref: ../openapi.yaml#/components/schemas/CrmSayfalama
 CrmGorev:
   type: object
   description: Bir kayda bağlı görev.
@@ -252,11 +299,13 @@ CrmGorevListesi:
   properties:
     gorevler:
       type: array
-      description: Görevler. Günü en yakın olan önce gelir.
+      description: Görevler. Günü en yakın olan önce gelir. Günler eşitse kodu küçük olan önce gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmGorev
     ozet:
       $ref: ../openapi.yaml#/components/schemas/CrmGorevOzeti
+    sayfalama:
+      $ref: ../openapi.yaml#/components/schemas/CrmSayfalama
 CrmGorevGuncelleme:
   type: object
   description: >-
@@ -680,11 +729,15 @@ CrmFirsatPanosu:
         $ref: ../openapi.yaml#/components/schemas/CrmAsama
     firsatlar:
       type: array
-      description: Kullanıcının görebildiği fırsatlar.
+      description: >-
+        Kullanıcının görebildiği fırsatlar. Sıradaki işinin günü en yakın olan önce gelir.
+        Sıradaki işi olmayan fırsat sona kalır. Günler eşitse kodu küçük olan önce gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmFirsat
     ozet:
       $ref: ../openapi.yaml#/components/schemas/CrmFirsatOzeti
+    sayfalama:
+      $ref: ../openapi.yaml#/components/schemas/CrmSayfalama
 CrmFirsatAyrintisi:
   type: object
   description: Bir fırsatın bilgisi, aşamaları, görevleri, notları, geçmişi ve önerileri.
@@ -833,9 +886,11 @@ CrmKisiListesi:
   properties:
     kisiler:
       type: array
-      description: Kişiler. Ada göre sıralıdır.
+      description: Kişiler. Türkçe alfabeye göre ada göre sıralıdır. Adlar eşitse kodu küçük olan önce gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmKisi
+    sayfalama:
+      $ref: ../openapi.yaml#/components/schemas/CrmSayfalama
 CrmKisiAyrintisi:
   type: object
   description: Bir kişinin bilgisi, fırsatları ve notları.
@@ -941,9 +996,11 @@ CrmKurumListesi:
   properties:
     kurumlar:
       type: array
-      description: Kurumlar. Ada göre sıralıdır.
+      description: Kurumlar. Türkçe alfabeye göre ada göre sıralıdır. Adlar eşitse kodu küçük olan önce gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmKurum
+    sayfalama:
+      $ref: ../openapi.yaml#/components/schemas/CrmSayfalama
 CrmKurumAyrintisi:
   type: object
   description: Bir kurumun bilgisi, kişileri, fırsatları ve notları.
@@ -2938,7 +2995,9 @@ CrmTalepListesi:
   properties:
     talepler:
       type: array
-      description: Talepler. Bizden yanıt bekleyen ve süresi yaklaşan talep önce gelir.
+      description: >-
+        Talepler. Bizden yanıt bekleyen talep önce gelir. Sonra süresi geçen ve yaklaşan talep gelir.
+        Sonra son hareketi yeni olan gelir. Hepsi eşitse kodu küçük olan önce gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmTalep
     ozet:
@@ -2948,6 +3007,8 @@ CrmTalepListesi:
       description: Durumlar ve sayıları.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmTalepDurumSutunu
+    sayfalama:
+      $ref: ../openapi.yaml#/components/schemas/CrmSayfalama
 CrmTalepMesaji:
   type: object
   description: Talebin yazışma akışındaki bir satır.

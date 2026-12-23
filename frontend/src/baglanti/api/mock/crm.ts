@@ -87,6 +87,7 @@ import { SEGIKA_FIRSATLARI, SEGIKA_KISILERI, SEGIKA_KURUMLARI } from './crmSegik
 import { ornekProje } from './oturumDurumu';
 import type { Proje, Rol, Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
+import { aramaOku, aramayaUyar, sayfala, sayfaOku } from './crmSayfalama';
 import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
 
 type KayitTuru = Sema<'CrmKayitTuru'>;
@@ -721,7 +722,12 @@ export function gorunenFirsatlar(b: Baglam): FirsatKaydi[] {
   return depo.firsatlar.filter((f) => gorebilir(b, f.sahip_kodu));
 }
 
-function kisiSatiri(b: Baglam, k: KisiKaydi): Sema<'CrmKisi'> {
+function kisiSatiri(
+  b: Baglam,
+  k: KisiKaydi,
+  // Liste bütün kişiler için aynı açık fırsatları kullanır. Böylece her kişide yeniden süzülmez.
+  acikFirsatlar: readonly FirsatKaydi[] = gorunenFirsatlar(b).filter(acikMi),
+): Sema<'CrmKisi'> {
   return {
     kod: k.kod,
     ad: k.ad,
@@ -730,8 +736,7 @@ function kisiSatiri(b: Baglam, k: KisiKaydi): Sema<'CrmKisi'> {
     telefon: k.telefon,
     eposta: k.eposta,
     kurum_adi: gorunenAd(b, kurumBul(k.kurum_kodu)),
-    acik_firsat_sayisi: gorunenFirsatlar(b).filter((f) => f.kisi_kodu === k.kod && acikMi(f))
-      .length,
+    acik_firsat_sayisi: acikFirsatlar.filter((f) => f.kisi_kodu === k.kod).length,
     surum: k.surum ?? '1',
     ozel_alanlar: ozelAlanlar('kisi', k.ozel),
     form_degerleri: {
@@ -1175,6 +1180,11 @@ function firsatAyrintisi(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsatAyrintisi'> 
 }
 
 /** İşi olan kayıt önce gelir. Günü en yakın iş en üsttedir. */
+/** Ada göre sıra. Adlar eşitse kodu küçük olan önce gelir. Böylece sıra her istekte aynıdır. */
+function adSirasi(x: { ad: string; kod: string }, y: { ad: string; kod: string }): number {
+  return x.ad.localeCompare(y.ad, 'tr') || x.kod.localeCompare(y.kod);
+}
+
 function isSirasi(
   x: { siradaki_is_tarihi: string | null; kod: string },
   y: { siradaki_is_tarihi: string | null; kod: string },
@@ -1472,19 +1482,33 @@ export const crmIsleyicileri: HttpHandler[] = [
   http.get(`${API}/crm/adaylar`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
-    const durum = new URL(request.url).searchParams.get('durum');
+    const sorgu = new URL(request.url).searchParams;
+    const durum = sorgu.get('durum');
     if (durum !== null && !ADAY_DURUMLARI.has(durum)) {
       return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
     }
+    const istek = sayfaOku(sorgu);
+    if (istek instanceof HttpResponse) return istek;
+    const ara = aramaOku(sorgu);
     const gorunen = depo.adaylar.filter((a) => gorebilir(b, a.sahip_kodu)).map(adaySatiri);
     const acik = gorunen.filter((a) => a.durum !== 'kayip' && a.durum !== 'donustu');
+    // Önce süzülür ve aranır, sonra sıralanır, en son sayfa kesilir. Özet sayfaya bağlı değildir.
+    const sayfa = sayfala(
+      'aday',
+      gorunen
+        .filter((a) => durum === null || a.durum === durum)
+        .filter((a) => aramayaUyar(ara, a.ad, a.kurum_adi))
+        .sort(isSirasi),
+      istek,
+    );
     return yanit({
-      adaylar: gorunen.filter((a) => durum === null || a.durum === durum).sort(isSirasi),
+      adaylar: sayfa.kayitlar,
       ozet: {
         toplam: acik.length,
         bugun_is: acik.filter((a) => a.siradaki_is_zamani === 'bugun').length,
         gecikmis_is: acik.filter((a) => a.siradaki_is_zamani === 'gecikti').length,
       },
+      ...(sayfa.sayfalama ? { sayfalama: sayfa.sayfalama } : {}),
     } satisfies Sema<'CrmAdayListesi'>);
   }),
 
@@ -1645,21 +1669,35 @@ export const crmIsleyicileri: HttpHandler[] = [
     );
   }),
 
-  http.get(`${API}/crm/firsatlar`, () => {
+  http.get(`${API}/crm/firsatlar`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
+    const sorgu = new URL(request.url).searchParams;
+    const istek = sayfaOku(sorgu);
+    if (istek instanceof HttpResponse) return istek;
+    const ara = aramaOku(sorgu);
     const gorunen = gorunenFirsatlar(b);
     const acik = gorunen.filter(acikMi);
     const kazanilan = gorunen.filter((f) => f.asama === 'kazanildi');
+    // Aşamalar ve özet bütün fırsatları sayar. Aramaya ve sayfaya bağlı değildir.
+    const sayfa = sayfala(
+      'firsat',
+      gorunen
+        .map((f) => firsatSatiri(b, f))
+        .filter((f) => aramayaUyar(ara, f.ad, f.kurum_adi))
+        .sort(isSirasi),
+      istek,
+    );
     return yanit({
       asamalar: asamalar(gorunen),
-      firsatlar: gorunen.map((f) => firsatSatiri(b, f)).sort(isSirasi),
+      firsatlar: sayfa.kayitlar,
       ozet: {
         acik_sayisi: acik.length,
         acik_tutar: kurus(acik.reduce((toplam, f) => toplam + f.tutar, 0)),
         kazanilan_sayisi: kazanilan.length,
         kazanilan_tutar: kurus(kazanilan.reduce((toplam, f) => toplam + f.tutar, 0)),
       },
+      ...(sayfa.sayfalama ? { sayfalama: sayfa.sayfalama } : {}),
     } satisfies Sema<'CrmFirsatPanosu'>);
   }),
 
@@ -1752,14 +1790,27 @@ export const crmIsleyicileri: HttpHandler[] = [
     return yanit(firsatAyrintisi(b, f));
   }),
 
-  http.get(`${API}/crm/kisiler`, () => {
+  http.get(`${API}/crm/kisiler`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
-    const kisiler = depo.kisiler
-      .filter((k) => gorebilir(b, k.sahip_kodu))
-      .map((k) => kisiSatiri(b, k))
-      .sort((x, y) => x.ad.localeCompare(y.ad, 'tr'));
-    return yanit({ kisiler } satisfies Sema<'CrmKisiListesi'>);
+    const sorgu = new URL(request.url).searchParams;
+    const istek = sayfaOku(sorgu);
+    if (istek instanceof HttpResponse) return istek;
+    const ara = aramaOku(sorgu);
+    const acikFirsatlar = gorunenFirsatlar(b).filter(acikMi);
+    const sayfa = sayfala(
+      'kisi',
+      depo.kisiler
+        .filter((k) => gorebilir(b, k.sahip_kodu))
+        .map((k) => kisiSatiri(b, k, acikFirsatlar))
+        .filter((k) => aramayaUyar(ara, k.ad, k.kurum_adi))
+        .sort(adSirasi),
+      istek,
+    );
+    return yanit({
+      kisiler: sayfa.kayitlar,
+      ...(sayfa.sayfalama ? { sayfalama: sayfa.sayfalama } : {}),
+    } satisfies Sema<'CrmKisiListesi'>);
   }),
 
   http.get(`${API}/crm/kisiler/:kod`, ({ params }) => {
@@ -1790,14 +1841,26 @@ export const crmIsleyicileri: HttpHandler[] = [
     return yanit(kisiAyrintisi(b, k));
   }),
 
-  http.get(`${API}/crm/kurumlar`, () => {
+  http.get(`${API}/crm/kurumlar`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
-    const kurumlar = depo.kurumlar
-      .filter((k) => gorebilir(b, k.sahip_kodu))
-      .map((k) => kurumSatiri(b, k))
-      .sort((x, y) => x.ad.localeCompare(y.ad, 'tr'));
-    return yanit({ kurumlar } satisfies Sema<'CrmKurumListesi'>);
+    const sorgu = new URL(request.url).searchParams;
+    const istek = sayfaOku(sorgu);
+    if (istek instanceof HttpResponse) return istek;
+    const ara = aramaOku(sorgu);
+    const sayfa = sayfala(
+      'kurum',
+      depo.kurumlar
+        .filter((k) => gorebilir(b, k.sahip_kodu))
+        .map((k) => kurumSatiri(b, k))
+        .filter((k) => aramayaUyar(ara, k.ad, k.sehir))
+        .sort(adSirasi),
+      istek,
+    );
+    return yanit({
+      kurumlar: sayfa.kayitlar,
+      ...(sayfa.sayfalama ? { sayfalama: sayfa.sayfalama } : {}),
+    } satisfies Sema<'CrmKurumListesi'>);
   }),
 
   http.get(`${API}/crm/kurumlar/:kod`, ({ params }) => {
@@ -1859,25 +1922,35 @@ export const crmIsleyicileri: HttpHandler[] = [
   http.get(`${API}/crm/gorevler`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
-    const durum = new URL(request.url).searchParams.get('durum');
+    const sorgu = new URL(request.url).searchParams;
+    const durum = sorgu.get('durum');
     if (durum !== null && !GOREV_DURUMLARI.has(durum)) {
       return hata(400, 'durum-gecersiz', 'Durum acik ya da tamamlandi olmalı.');
     }
-    const gorunen = depo.gorevler.filter((g) => {
-      const kayit = kayitBul(g.kayit_turu, g.kayit_kodu);
-      return kayit !== null && gorebilir(b, kayit.sahip);
-    });
+    const istek = sayfaOku(sorgu);
+    if (istek instanceof HttpResponse) return istek;
+    const ara = aramaOku(sorgu);
+    const gorunen = gorunenGorevler(b);
     const acik = gorunen.filter((g) => g.durum === 'acik').map((g) => zaman(g.bitis_tarihi));
-    return yanit({
-      gorevler: gorunen
+    // Görev, başlığıyla ve bağlı kaydın adıyla aranır. Özet aramaya ve sayfaya bağlı değildir.
+    const sayfa = sayfala(
+      'gorev',
+      gorunen
         .filter((g) => durum === null || g.durum === durum)
-        .sort(gorevSirasi)
-        .map((g) => gorevSatiri(b, g)),
+        .filter(
+          (g) => ara === '' || aramayaUyar(ara, g.baslik, kayitBul(g.kayit_turu, g.kayit_kodu)?.ad),
+        )
+        .sort(gorevSirasi),
+      istek,
+    );
+    return yanit({
+      gorevler: sayfa.kayitlar.map((g) => gorevSatiri(b, g)),
       ozet: {
         gecikti: acik.filter((z) => z === 'gecikti').length,
         bugun: acik.filter((z) => z === 'bugun').length,
         sonra: acik.filter((z) => z === 'sonra').length,
       },
+      ...(sayfa.sayfalama ? { sayfalama: sayfa.sayfalama } : {}),
     } satisfies Sema<'CrmGorevListesi'>);
   }),
 

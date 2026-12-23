@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { Bolunmus } from '../../ortak/Bolunmus';
-import stiller from '../../ortak/crm.module.css';
 import { KayitSayfasiGovdesi } from '../../ortak/KayitSayfasi';
+import { KartListesi } from '../../ortak/Sayfali';
 import { FirsatKartiGorunumu } from '../FirsatPanosu';
 import { FirsatIcerigi } from '../FirsatSayfasi';
 import { useFirsat } from '../useFirsat';
@@ -27,6 +27,7 @@ export default function BolunmusGorunum({ kartlar }: { kartlar: readonly FirsatK
   return (
     <Bolunmus
       adres="/crm/firsatlar"
+      tur="firsat"
       ogeler={kartlar.map((kart) => ({
         kod: kart.kod,
         ad: kart.ad,
@@ -35,11 +36,9 @@ export default function BolunmusGorunum({ kartlar }: { kartlar: readonly FirsatK
       }))}
       ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
       telefonListesi={
-        <ul className={stiller.liste} aria-label={t('crm:gorunum.bolunmus.liste')}>
-          {kartlar.map((kart) => (
-            <FirsatKartiGorunumu key={kart.kod} kart={kart} asama />
-          ))}
-        </ul>
+        <KartListesi kartlar={kartlar} tur="firsat" etiket={t('crm:gorunum.bolunmus.liste')}>
+          {(kart) => <FirsatKartiGorunumu key={kart.kod} kart={kart} asama />}
+        </KartListesi>
       }
       metinler={{
         liste: t('crm:gorunum.bolunmus.liste'),

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import { useGruplarSorgusu, type GrupluListe } from '../sorgular';
 import stiller from './crm.module.css';
@@ -29,18 +29,22 @@ export function GrupPanosu<K extends { kod: string }>({
   tasima,
 }: GrupPanosuOzellikleri<K>) {
   const sorgu = useGruplarSorgusu(liste);
+  // Kart koduyla bir kez dizinlenir. Böylece büyük listede her sütun bütün kartları yeniden taramaz.
+  const kartHaritasi = useMemo(() => new Map(kartlar.map((kart) => [kart.kod, kart])), [kartlar]);
   return (
     <SorguDurumu sorgu={sorgu}>
       {(veri) => (
         <Pano
           etiket={etiket}
+          tur={liste}
           sutunlar={veri.gruplar.map((grup) => ({
             kod: grup.kod,
             ad: grup.ad,
             cumleler: <p className={stiller.cumle}>{sayiCumlesi(grup.sayi)}</p>,
-            kartlar: grup.kayit_kodlari.flatMap((kod) =>
-              kartlar.filter((kart) => kart.kod === kod),
-            ),
+            kartlar: grup.kayit_kodlari.flatMap((kod) => {
+              const kart = kartHaritasi.get(kod);
+              return kart ? [kart] : [];
+            }),
           }))}
           kartCiz={kartCiz}
           tasima={tasima}

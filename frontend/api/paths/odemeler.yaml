@@ -3,7 +3,27 @@ odemeler:
     operationId: odemeleriGetir
     tags: [odemeler]
     summary: Ödemeleri getirir.
-    description: Ortağın ödeme taleplerini döner. Yeni ay öncedir.
+    description: |
+      Ortağın ödeme taleplerini döner. `durum` verilmezse bütün talepler gelir. Yeni ay öncedir.
+      `durum` verilirse yalnız o listenin bir sayfası gelir. Sunucu satırları sıralar ve sayfalar.
+      Sunucu özet sayıları, ödeme günlerini ve sayaç cümlesini de verir. Ön yüz hesap yapmaz.
+    parameters:
+      - name: durum
+        in: query
+        required: false
+        description: |
+          İstenen liste. `bekleyen` listesinde durumu `bekliyor` ya da `onaylandi` olan talepler vardır.
+          `yapilan` listesinde durumu `odendi` olan talepler vardır.
+        schema:
+          type: string
+          enum: [bekleyen, yapilan]
+      - name: sayfa
+        in: query
+        required: false
+        description: İstenen sayfa. İlk sayfa 1 sayfasıdır. Yalnız `durum` verilince kullanılır.
+        schema:
+          type: integer
+          minimum: 1
     responses:
       '200':
         description: Başarılı yanıt.
@@ -14,6 +34,8 @@ odemeler:
           application/json:
             schema:
               $ref: '../openapi.yaml#/components/schemas/OdemeTalebiListesi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
       '401':
         $ref: '../openapi.yaml#/components/responses/Yetkisiz'
       '403':

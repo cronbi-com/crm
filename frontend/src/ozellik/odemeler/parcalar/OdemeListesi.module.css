@@ -1,0 +1,247 @@
+/*
+ * Ödeme listesi. Tek sütundur. Bütün günler tek yüzeydedir. Günler boşlukla ayrılır.
+ * Satırlar ince ayırıcıyla ayrılır. Kutu içinde kutu ve renkli kenar çizgisi yoktur.
+ * Yerleşim bölümün kendi genişliğine göre değişir. Böylece panelin içinde de aynı çalışır.
+ */
+.bolum {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+/*
+ * Klavye odağı bir denetime gelince tarayıcı o denetimi görünür alana kaydırır.
+ * Telefon kabuğunda üstte yapışan çubuk, altta sabit sekmeler vardır.
+ * Bu pay denetimi çubukların altından çıkarır. Üst pay üç dokunma alanı kadardır.
+ * Alt pay alt sekmelerin yüksekliği ve bir boşluktur. Kabuk yoksa alt sekme payı sıfırdır.
+ */
+.dokumDugmesi,
+.dahaFazla,
+.ai,
+.baglanti {
+  scroll-margin-block: calc(var(--sp-dokunma-alani) * 3)
+    calc(var(--kabuk-alt-sekme, 0px) + var(--sp-bosluk-b4));
+}
+
+.bolumBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.bosMetin {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.ikincil {
+  margin: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+/* Listenin yüzeyi: beyaz yüzey, büyük köşe, yumuşak gölge. Kenarlık yoktur. */
+.yuzey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+  /* 320 pikselde yan dolgu küçüktür. Böylece durum ve döküm düğmesi tek sıraya sığar. */
+  padding: var(--sp-bosluk-b4) var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Bir ödeme günü. Kendi kutusu yoktur. Başlığı ve satırları vardır. */
+.gun {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.gunBasligi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b4);
+  padding-block-end: var(--sp-bosluk-b3);
+}
+
+.gunAdi {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+.satirlar {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+
+/* Satırlar tablo ızgarası gibi ince ayırıcıyla ayrılır. */
+.satir {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  border-block-start: 1px solid var(--sp-renk-ayirici);
+}
+
+/*
+ * Dar alanda satır üç sıradır: üstte ad ve AI düğmesi, ortada tutar cümlesi,
+ * altta durum ve döküm düğmesi. Alt sıra sığmazsa düğme bir alt satıra iner.
+ * Durum ve düğme yazısı bölünmez.
+ */
+.satirUst {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'kim ai'
+    'tutar tutar'
+    'alt alt';
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+  padding-block: var(--sp-bosluk-b3);
+}
+
+.altSira {
+  grid-area: alt;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.kim {
+  grid-area: kim;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.satirBasligi {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+.tutar {
+  grid-area: tutar;
+  margin: 0;
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.durum {
+  grid-area: durum;
+  display: flex;
+  white-space: nowrap;
+}
+
+.dokumDugmesi {
+  grid-area: dugme;
+  flex: none;
+}
+
+/* AI düğmesi her genişlikte satırın sağ ucundadır. */
+.ai {
+  grid-area: ai;
+  justify-self: end;
+}
+
+/* Açılan döküm satırın altında, girintili durur. Kendi kutusu yoktur. */
+.dokum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  padding-block-end: var(--sp-bosluk-b4);
+  padding-inline-start: var(--sp-bosluk-b4);
+}
+
+.dokumListesi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dokumCumlesi {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+/* Tek başına duran bağlantı bir eylemdir. Dokunma alanı en az token kadardır. */
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: var(--sp-dokunma-alani);
+  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.altSatir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+}
+
+/*
+ * Geniş alanda satır tek sıradır. Sütunlar her satırda aynı genişliktedir.
+ * Böylece göz adları, tutarları ve durumları alt alta tarar.
+ */
+@container (min-width: 46rem) {
+  .yuzey {
+    padding: var(--sp-bosluk-b5) var(--sp-bosluk-b6);
+  }
+
+  .satirUst {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) 8rem 12rem auto;
+    grid-template-areas: 'kim tutar durum dugme ai';
+    column-gap: var(--sp-bosluk-b5);
+    padding-block: var(--sp-bosluk-b2);
+  }
+
+  /* Geniş alanda durum ve düğme kendi sütunlarına yerleşir. */
+  .altSira {
+    display: contents;
+  }
+
+  .dokumDugmesi {
+    justify-self: stretch;
+  }
+}

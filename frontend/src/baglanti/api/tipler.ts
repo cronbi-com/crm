@@ -384,7 +384,9 @@ export interface paths {
     };
     /**
      * Ödemeleri getirir.
-     * @description Ortağın ödeme taleplerini döner. Yeni ay öncedir.
+     * @description Ortağın ödeme taleplerini döner. `durum` verilmezse bütün talepler gelir. Yeni ay öncedir.
+     *     `durum` verilirse yalnız o listenin bir sayfası gelir. Sunucu satırları sıralar ve sayfalar.
+     *     Sunucu özet sayıları, ödeme günlerini ve sayaç cümlesini de verir. Ön yüz hesap yapmaz.
      */
     get: operations['odemeleriGetir'];
     put?: never;
@@ -1209,7 +1211,7 @@ export interface paths {
     };
     /**
      * Adayları getirir.
-     * @description Kullanıcının görebildiği adayları ve sayılarını döner. Ortak yalnız kendi adaylarını alır.
+     * @description Kullanıcının görebildiği adayları ve sayılarını döner. Ortak yalnız kendi adaylarını alır. `sayfa` verilirse yalnız o sayfanın adayları gelir. Özet sayfaya ve aramaya bağlı değildir.
      */
     get: operations['crmAdaylariGetir'];
     put?: never;
@@ -1257,7 +1259,7 @@ export interface paths {
     };
     /**
      * Fırsat panosunu getirir.
-     * @description Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar.
+     * @description Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar. `sayfa` verilirse yalnız o sayfanın fırsatları gelir. Aşamalar ve özet sayfaya ve aramaya bağlı değildir.
      */
     get: operations['crmFirsatlariGetir'];
     put?: never;
@@ -1305,7 +1307,7 @@ export interface paths {
     };
     /**
      * Kişileri getirir.
-     * @description Kullanıcının görebildiği kişileri döner.
+     * @description Kullanıcının görebildiği kişileri döner. `sayfa` verilirse yalnız o sayfanın kişileri gelir.
      */
     get: operations['crmKisileriGetir'];
     put?: never;
@@ -1349,7 +1351,7 @@ export interface paths {
     };
     /**
      * Kurumları getirir.
-     * @description Kullanıcının görebildiği kurumları döner.
+     * @description Kullanıcının görebildiği kurumları döner. `sayfa` verilirse yalnız o sayfanın kurumları gelir.
      */
     get: operations['crmKurumlariGetir'];
     put?: never;
@@ -1393,7 +1395,7 @@ export interface paths {
     };
     /**
      * Görevleri getirir.
-     * @description Kullanıcının görevlerini ve sayılarını döner. Günü en yakın görev önce gelir.
+     * @description Kullanıcının görevlerini ve sayılarını döner. Günü en yakın görev önce gelir. `sayfa` verilirse yalnız o sayfanın görevleri gelir. Özet sayfaya ve aramaya bağlı değildir.
      */
     get: operations['crmGorevleriGetir'];
     put?: never;
@@ -1909,7 +1911,7 @@ export interface paths {
     };
     /**
      * Destek taleplerini getirir.
-     * @description Kullanıcının görebildiği talepleri, özeti ve durum sayılarını döner. Ortak kendi kayıtlarına bağlı ve kendisine atanan talepleri görür.
+     * @description Kullanıcının görebildiği talepleri, özeti ve durum sayılarını döner. Ortak kendi kayıtlarına bağlı ve kendisine atanan talepleri görür. `sayfa` verilirse yalnız o sayfanın talepleri gelir. Özet sayfaya ve süzgece bağlı değildir. Durum sayıları süzgeçten geçen bütün talepleri sayar.
      */
     get: operations['crmTalepleriGetir'];
     put?: never;
@@ -3625,8 +3627,65 @@ export interface components {
         odenecek: number | null;
       } | null;
     };
-    /** @description Ödeme talepleri. Yeni ay öncedir. */
+    /**
+     * @description Bir ödeme gününün başlığı. Sayıyı ve toplamı sunucu hesaplar.
+     *     Sayı ve toplam o günün istenen listedeki bütün ödemelerini kapsar. Yalnız gelen sayfayı kapsamaz.
+     */
+    OdemeGunBasligi: {
+      odeme_tarihi: components['schemas']['Tarih'];
+      /** @description O gün istenen listede kaç ödeme olduğu. */
+      sayi: number;
+      /** @description O günün ödemelerinin hakediş toplamı. KDV ve stopaj dahil değildir. */
+      toplam: components['schemas']['Tutar'];
+    };
+    /**
+     * @description Bekleyen ve yapılan ödemelerin özeti. Bütün sayıları sunucu hesaplar.
+     *     Özet, çağıranın görebildiği bütün ödemeleri kapsar. İstenen listeye ve sayfaya bağlı değildir.
+     */
+    OdemeDurumOzeti: {
+      /** @description Durumu `bekliyor` ya da `onaylandi` olan ödemelerin sayısı. */
+      bekleyen_sayisi: number;
+      /** @description Bekleyen ödemelerin hakediş toplamı. KDV ve stopaj dahil değildir. */
+      bekleyen_toplam: components['schemas']['Tutar'];
+      /** @description Bekleyen ödemelerin en yakın ödeme günü. Bekleyen ödeme yoksa boştur. */
+      siradaki_odeme_tarihi: components['schemas']['Tarih'] | null;
+      /** @description Bekleyen listenin ilk ödemesi. Ortağın sıradaki ödemesi budur. Bekleyen ödeme yoksa boştur. */
+      siradaki: components['schemas']['OdemeTalebi'] | null;
+      /**
+       * @description Belgesi beklenen ilk bekleyen ödemenin ayı. Sıra bekleyen listenin sırasıdır.
+       *     Böyle bir ödeme yoksa boştur. Cevapta birden çok ortak varsa da boştur.
+       */
+      belge_bekleyen_ay: components['schemas']['AyKodu'] | null;
+      /** @description Durumu `odendi` olan ödemelerin sayısı. */
+      yapilan_sayisi: number;
+      /** @description Cevapta birden çok ortağın ödemesi varsa ya da çağıran yönetim ekibindense doğrudur. */
+      cok_ortakli: boolean;
+    };
+    /**
+     * @description Ödeme talepleri. `durum` verilmediyse bütün talepler gelir ve yeni ay öncedir.
+     *     `durum` verildiyse yalnız o listenin istenen sayfası gelir.
+     *     Bekleyen listede ödeme günü yakın olan önce gelir. Yapılan listede yeni ödeme önce gelir.
+     */
     OdemeTalebiListesi: {
+      durum_ozeti?: components['schemas']['OdemeDurumOzeti'];
+      /**
+       * @description Gelen sayfadaki satırların ödeme günleri. Sıra satırların sırasıyla aynıdır.
+       *     Ön yüz her satırı aynı `odeme_tarihi` değerli günün altına koyar. Yalnız `durum` verilince gelir.
+       */
+      gunler?: components['schemas']['OdemeGunBasligi'][];
+      /** @description İstenen listedeki ödemelerin sayısı. Yalnız `durum` verilince gelir. */
+      toplam?: number;
+      /** @description İlk sayfadan bu sayfanın sonuna kadar kaç ödeme geldiği. Yalnız `durum` verilince gelir. */
+      gorunen?: number;
+      /** @description Gelen sayfanın numarası. Yalnız `durum` verilince gelir. */
+      sayfa?: number;
+      /** @description Toplam sayfa sayısı. Liste boşsa 1 gelir. Yalnız `durum` verilince gelir. */
+      sayfa_sayisi?: number;
+      /**
+       * @description Kaç ödemenin göründüğünü söyleyen cümle. Yalnız `durum` verilince gelir.
+       * @example 305 ödemenin 12 tanesi görünüyor.
+       */
+      cumle?: string;
       /**
        * @description Bu yılın ödeme özeti. Toplamı sunucu hesaplar. Ön yüz toplam hesaplamaz.
        *     Ortak kendi ödemelerinin özetini alır. Yönetim ekibi görebildiği bütün ödemelerin özetini alır.
@@ -4897,11 +4956,30 @@ export interface components {
       /** @description Sıradaki işinin günü geçmiş aday sayısı. */
       gecikmis_is: number;
     };
+    /** @description Listenin sayfa bilgisi. Yalnız istekte `sayfa` varsa gelir. Bütün sayıları sunucu hesaplar. Sayılar süzgeçten ve aramadan geçen bütün kayıtları kapsar. */
+    CrmSayfalama: {
+      /** @description Gelen sayfa. */
+      sayfa: number;
+      /** @description Bir sayfadaki en çok kayıt sayısı. */
+      sayfa_boyutu: number;
+      /** @description Toplam sayfa sayısı. Hiç kayıt yoksa 1 gelir. */
+      sayfa_sayisi: number;
+      /** @description Süzgeçten ve aramadan geçen kayıtların sayısı. */
+      toplam: number;
+      /** @description İlk sayfadan bu sayfanın sonuna kadar olan kayıtların sayısı. Toplamdan büyük olmaz. Örneğin 50 kayıtlık ikinci sayfada 100 gelir. */
+      gorunen: number;
+      /**
+       * @description Ekrana yazılan sayaç cümlesi. Örneğin "5.100 adayın 50 tanesi görünüyor." biçimindedir. Ön yüz bu cümleyi olduğu gibi gösterir.
+       * @example 5.100 adayın 50 tanesi görünüyor.
+       */
+      cumle: string;
+    };
     /** @description Aday listesi ve özeti. */
     CrmAdayListesi: {
-      /** @description Adaylar. Sıradaki işi en yakın olan önce gelir. */
+      /** @description Adaylar. Sıradaki işinin günü en yakın olan önce gelir. Sıradaki işi olmayan aday sona kalır. Günler eşitse kodu küçük olan önce gelir. */
       adaylar: components['schemas']['CrmAday'][];
       ozet: components['schemas']['CrmAdayOzeti'];
+      sayfalama?: components['schemas']['CrmSayfalama'];
     };
     /** @description Bir kayda bağlı görev. */
     CrmGorev: {
@@ -4951,9 +5029,10 @@ export interface components {
     };
     /** @description Görev listesi ve özeti. */
     CrmGorevListesi: {
-      /** @description Görevler. Günü en yakın olan önce gelir. */
+      /** @description Görevler. Günü en yakın olan önce gelir. Günler eşitse kodu küçük olan önce gelir. */
       gorevler: components['schemas']['CrmGorev'][];
       ozet: components['schemas']['CrmGorevOzeti'];
+      sayfalama?: components['schemas']['CrmSayfalama'];
     };
     /** @description Görevin yeni durumu. `durum` ya da `grup` alanından biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir. */
     CrmGorevGuncelleme: {
@@ -5153,9 +5232,10 @@ export interface components {
     CrmFirsatPanosu: {
       /** @description Satış aşamaları. Sırayla gelir. */
       asamalar: components['schemas']['CrmAsama'][];
-      /** @description Kullanıcının görebildiği fırsatlar. */
+      /** @description Kullanıcının görebildiği fırsatlar. Sıradaki işinin günü en yakın olan önce gelir. Sıradaki işi olmayan fırsat sona kalır. Günler eşitse kodu küçük olan önce gelir. */
       firsatlar: components['schemas']['CrmFirsat'][];
       ozet: components['schemas']['CrmFirsatOzeti'];
+      sayfalama?: components['schemas']['CrmSayfalama'];
     };
     /** @description Bir fırsatın bilgisi, aşamaları, görevleri, notları, geçmişi ve önerileri. */
     CrmFirsatAyrintisi: {
@@ -5213,8 +5293,9 @@ export interface components {
     };
     /** @description Kişi listesi. */
     CrmKisiListesi: {
-      /** @description Kişiler. Ada göre sıralıdır. */
+      /** @description Kişiler. Türkçe alfabeye göre ada göre sıralıdır. Adlar eşitse kodu küçük olan önce gelir. */
       kisiler: components['schemas']['CrmKisi'][];
+      sayfalama?: components['schemas']['CrmSayfalama'];
     };
     /** @description Bir kişinin bilgisi, fırsatları ve notları. */
     CrmKisiAyrintisi: {
@@ -5258,8 +5339,9 @@ export interface components {
     };
     /** @description Kurum listesi. */
     CrmKurumListesi: {
-      /** @description Kurumlar. Ada göre sıralıdır. */
+      /** @description Kurumlar. Türkçe alfabeye göre ada göre sıralıdır. Adlar eşitse kodu küçük olan önce gelir. */
       kurumlar: components['schemas']['CrmKurum'][];
+      sayfalama?: components['schemas']['CrmSayfalama'];
     };
     /** @description Bir kurumun bilgisi, kişileri, fırsatları ve notları. */
     CrmKurumAyrintisi: {
@@ -6190,11 +6272,12 @@ export interface components {
     };
     /** @description Destek talepleri, özeti ve durum sayıları. */
     CrmTalepListesi: {
-      /** @description Talepler. Bizden yanıt bekleyen ve süresi yaklaşan talep önce gelir. */
+      /** @description Talepler. Bizden yanıt bekleyen talep önce gelir. Sonra süresi geçen ve yaklaşan talep gelir. Sonra son hareketi yeni olan gelir. Hepsi eşitse kodu küçük olan önce gelir. */
       talepler: components['schemas']['CrmTalep'][];
       ozet: components['schemas']['CrmTalepOzeti'];
       /** @description Durumlar ve sayıları. */
       durumlar: components['schemas']['CrmTalepDurumSutunu'][];
+      sayfalama?: components['schemas']['CrmSayfalama'];
     };
     /** @description Talebin yazışma akışındaki bir satır. */
     CrmTalepMesaji: {
@@ -7222,6 +7305,10 @@ export interface components {
   parameters: {
     /** @description Ay, `2026-11` biçiminde. Verilmezse içinde bulunulan ay kullanılır. */
     AySorgusu: components['schemas']['AyKodu'];
+    /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
+    CrmSayfa: number;
+    /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
+    CrmSayfaBoyutu: number;
   };
   requestBodies: never;
   headers: {
@@ -7774,7 +7861,15 @@ export interface operations {
   };
   odemeleriGetir: {
     parameters: {
-      query?: never;
+      query?: {
+        /**
+         * @description İstenen liste. `bekleyen` listesinde durumu `bekliyor` ya da `onaylandi` olan talepler vardır.
+         *     `yapilan` listesinde durumu `odendi` olan talepler vardır.
+         */
+        durum?: 'bekleyen' | 'yapilan';
+        /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Yalnız `durum` verilince kullanılır. */
+        sayfa?: number;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -7791,6 +7886,7 @@ export interface operations {
           'application/json': components['schemas']['OdemeTalebiListesi'];
         };
       };
+      400: components['responses']['GecersizIstek'];
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
@@ -9196,6 +9292,12 @@ export interface operations {
       query?: {
         /** @description Aday durumu süzgeci. */
         durum?: components['schemas']['CrmAdayDurumu'];
+        /** @description Adayın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        ara?: string;
+        /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
+        sayfa?: components['parameters']['CrmSayfa'];
+        /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
+        sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
       };
       header?: never;
       path?: never;
@@ -9312,7 +9414,14 @@ export interface operations {
   };
   crmFirsatlariGetir: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Fırsatın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        ara?: string;
+        /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
+        sayfa?: components['parameters']['CrmSayfa'];
+        /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
+        sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -9427,7 +9536,14 @@ export interface operations {
   };
   crmKisileriGetir: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Kişinin adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        ara?: string;
+        /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
+        sayfa?: components['parameters']['CrmSayfa'];
+        /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
+        sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -9513,7 +9629,14 @@ export interface operations {
   };
   crmKurumlariGetir: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Kurumun adında ve şehrinde aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        ara?: string;
+        /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
+        sayfa?: components['parameters']['CrmSayfa'];
+        /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
+        sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -9602,6 +9725,12 @@ export interface operations {
       query?: {
         /** @description Görev durumu süzgeci. */
         durum?: 'acik' | 'tamamlandi';
+        /** @description Görevin başlığında ve bağlı kaydın adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        ara?: string;
+        /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
+        sayfa?: components['parameters']['CrmSayfa'];
+        /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
+        sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
       };
       header?: never;
       path?: never;
@@ -10455,8 +10584,12 @@ export interface operations {
         kapsam?: 'hepsi' | 'benim' | 'atanmamis';
         /** @description Yalnız bu öncelikteki talepler. */
         oncelik?: components['schemas']['CrmTalepOnceligi'];
-        /** @description Konuda, müşteri adında ve kodda aranan metin. */
+        /** @description Konuda, müşteri adında ve kodda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
         ara?: string;
+        /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
+        sayfa?: components['parameters']['CrmSayfa'];
+        /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
+        sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
       };
       header?: never;
       path?: never;

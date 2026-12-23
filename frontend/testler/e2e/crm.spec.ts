@@ -1786,7 +1786,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     await expect(page.getByText('5 açık talep var.')).toBeVisible();
     await expect(page.getByText('3 talep yanıtınızı bekliyor.')).toBeVisible();
     await expect(page.getByText('1 talebin çözüm süresi geçti.')).toBeVisible();
-    await expect(page.getByText('7 talep görünüyor.')).toBeVisible();
+    await expect(page.getByText('7 talep bulundu.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Stok sayımı yanlış çıkıyor' })).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
@@ -1795,9 +1795,9 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     await page.getByRole('combobox', { name: 'Kimin taleplerini görmek istiyorsunuz?' }).click();
     await secenek(page, 'Sorumlusu olmayan talepler').click();
     await expect(page).toHaveURL(/\/crm\/destek\?kapsam=atanmamis$/);
-    await expect(page.getByText('1 talep görünüyor.')).toBeVisible();
+    await expect(page.getByText('1 talep bulundu.')).toBeVisible();
     await page.getByRole('button', { name: 'Süzgeci temizleyin' }).click();
-    await expect(page.getByText('7 talep görünüyor.')).toBeVisible();
+    await expect(page.getByText('7 talep bulundu.')).toBeVisible();
 
     await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, {
       timeout: 15_000,

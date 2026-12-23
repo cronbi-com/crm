@@ -11,6 +11,8 @@ import { UyariKutusu } from '@/katalog/UyariKutusu';
 import stiller from '../ortak/crm.module.css';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import { IslemDurumu, kayitAdresi } from '../ortak/GorevListesi';
+import { Sayfali } from '../ortak/Sayfali';
+import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { useIzinler } from '../ortak/useIzinler';
 import { hataMesaji } from '../ortak/model';
 import { useBirlestir, useMukerrerlerSorgusu, type MukerrerGrubu } from '../sorgular';
@@ -141,9 +143,18 @@ export default function MukerrerlerSayfasi({ adresKimligi }: { adresKimligi: str
               aciklama={t('crm:mukerrer.bosAciklama')}
             />
           ) : (
-            <ul className={stiller.liste} aria-label={t('crm:mukerrer.liste')}>
-              {gruplar.map(grupCiz)}
-            </ul>
+            <Sayfali
+              satirlar={gruplar}
+              kodu={(grup) => grup.kimlik}
+              boyut={SAYFA_BOYUTU.kart}
+              tur="grup"
+            >
+              {(gorunen) => (
+                <ul className={stiller.liste} aria-label={t('crm:mukerrer.liste')}>
+                  {gorunen.map(grupCiz)}
+                </ul>
+              )}
+            </Sayfali>
           )
         }
       </SorguDurumu>

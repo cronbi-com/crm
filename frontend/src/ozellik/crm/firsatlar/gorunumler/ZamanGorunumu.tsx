@@ -1,9 +1,11 @@
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { Link, useSearch } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import stiller from '../../ortak/crm.module.css';
+import { DahaFazla } from '../../ortak/Sayfali';
+import { SAYFA_BOYUTU, useAdresAnahtari, useSayfalama } from '../../ortak/useSayfalama';
 import { useZamanCizelgesiSorgusu, type ZamanCizelgesi } from '../../sorgular';
 import { zamanTablosu } from './model';
 import { SorguDurumu } from './SorguDurumu';
@@ -13,8 +15,17 @@ const HAFTA_BICIMI = /^\d{4}-\d{2}-\d{2}$/;
 function Icerik({ cizelge, adres }: { cizelge: ZamanCizelgesi; adres: string }) {
   const { t } = useTranslation();
   const tablo = useMemo(() => zamanTablosu(t, cizelge), [t, cizelge]);
+  const kap = useRef<HTMLDivElement>(null);
+  // Satırlar sayfa sayfa açılır. Alt satırdaki toplamlar bütün haftayı kapsar. Toplamı sunucu verir.
+  const sayfalama = useSayfalama({
+    satirlar: tablo.satirlar,
+    kodu: (satir) => satir.anahtar,
+    boyut: SAYFA_BOYUTU.cizelge,
+    tur: 'kayit',
+    anahtar: useAdresAnahtari(),
+  });
   return (
-    <div className={stiller.bolum}>
+    <div ref={kap} className={stiller.bolum}>
       <div className={stiller.gezinti}>
         <h3 className={stiller.bolumBasligi}>{tablo.baslik}</h3>
         <div className={stiller.eylemler}>
@@ -73,7 +84,7 @@ function Icerik({ cizelge, adres }: { cizelge: ZamanCizelgesi; adres: string }) 
                 </tr>
               </thead>
               <tbody>
-                {tablo.satirlar.map((satir) => (
+                {sayfalama.gorunen.map((satir) => (
                   <tr key={satir.anahtar} data-kayit={satir.anahtar}>
                     <th scope="row" className={stiller.satirBasligi}>
                       <Link to={satir.adres} className={stiller.kayitBaglantisi}>
@@ -111,6 +122,7 @@ function Icerik({ cizelge, adres }: { cizelge: ZamanCizelgesi; adres: string }) 
               </tfoot>
             </table>
           </div>
+          <DahaFazla sayfalama={sayfalama} kapsayici={kap} />
           <p className={stiller.ikincilCumle}>{t('crm:gorunum.zaman.kisaltma')}</p>
         </>
       )}

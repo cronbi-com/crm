@@ -19,6 +19,8 @@ import { GorunumSecici } from '../ortak/GorunumSecici';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { Pano } from '../ortak/Pano';
+import { KartListesi, Sayfali } from '../ortak/Sayfali';
+import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { Suzgec } from '../ortak/Suzgec';
 import { oncelikAdi, ONCELIKLER, type TalepKarti } from './model';
 import { TalepHunisi } from './TalepHunisi';
@@ -123,6 +125,7 @@ function Gorunum({ model }: { model: TaleplerModeli }) {
     return (
       <Pano
         etiket={t('crm:destek.pano.etiket')}
+        tur="talep"
         sutunlar={model.sutunlar.map((sutun) => ({
           kod: sutun.kod,
           ad: sutun.ad,
@@ -146,6 +149,7 @@ function Gorunum({ model }: { model: TaleplerModeli }) {
     return (
       <Bolunmus
         adres="/crm/destek"
+        tur="talep"
         ogeler={model.kartlar.map((kart) => ({
           kod: kart.kod,
           ad: kart.konu,
@@ -154,11 +158,9 @@ function Gorunum({ model }: { model: TaleplerModeli }) {
         }))}
         ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
         telefonListesi={
-          <ul className={stiller.liste} aria-label={t('crm:destek.bolunmus.liste')}>
-            {model.kartlar.map((kart) => (
-              <TalepKartiGorunumu key={kart.kod} kart={kart} />
-            ))}
-          </ul>
+          <KartListesi kartlar={model.kartlar} tur="talep" etiket={t('crm:destek.bolunmus.liste')}>
+            {(kart) => <TalepKartiGorunumu key={kart.kod} kart={kart} />}
+          </KartListesi>
         }
         metinler={{
           liste: t('crm:destek.bolunmus.liste'),
@@ -173,7 +175,11 @@ function Gorunum({ model }: { model: TaleplerModeli }) {
     // Takvimi sunucu kurar: her açık talep, çözüm süresinin bittiği günde durur.
     return <TakvimGorunumu adres="/crm/destek" kayitTuru="talep" />;
   }
-  return <Tablo kartlar={model.kartlar} />;
+  return (
+    <Sayfali satirlar={model.kartlar} boyut={SAYFA_BOYUTU.tablo} tur="talep">
+      {(gorunen) => <Tablo kartlar={gorunen} />}
+    </Sayfali>
+  );
 }
 
 function Icerik({ model }: { model: TaleplerModeli }) {

@@ -1231,7 +1231,7 @@
       "yuksek": "Yüksek",
       "acil": "Acil"
     },
-    "sonuc": "{{sayi}} talep görünüyor.",
+    "sonuc": "{{sayi}} talep bulundu.",
     "bos": {
       "baslik": "Bu süzgece uyan talep yok.",
       "aciklama": "Süzgeci değiştirin ya da yeni bir talep açın."
@@ -1486,6 +1486,33 @@
       "gecersiz": "Bu sayfa yalnız bağlantı başlatılınca açılır. Hesap bağlantıları ekranına dönün.",
       "baglanamadi": "Hesap bağlanamadı. Bağlantılar ekranından yeniden başlatın.",
       "geri": "Hesap bağlantılarına dönün"
+    }
+  },
+  "sayfalama": {
+    "dahaFazla": "Daha fazla gösterin",
+    "kismi": {
+      "aday": "{{toplam}} adayın {{gorunen}} tanesi görünüyor.",
+      "firsat": "{{toplam}} fırsatın {{gorunen}} tanesi görünüyor.",
+      "kisi": "{{toplam}} kişinin {{gorunen}} tanesi görünüyor.",
+      "kurum": "{{toplam}} kurumun {{gorunen}} tanesi görünüyor.",
+      "gorev": "{{toplam}} görevin {{gorunen}} tanesi görünüyor.",
+      "talep": "{{toplam}} talebin {{gorunen}} tanesi görünüyor.",
+      "sutun": "{{toplam}} sütunun {{gorunen}} tanesi görünüyor.",
+      "kayit": "{{toplam}} kaydın {{gorunen}} tanesi görünüyor.",
+      "bildirim": "{{toplam}} bildirimin {{gorunen}} tanesi görünüyor.",
+      "grup": "{{toplam}} grubun {{gorunen}} tanesi görünüyor."
+    },
+    "hepsi": {
+      "aday": "{{toplam}} adayın hepsi görünüyor.",
+      "firsat": "{{toplam}} fırsatın hepsi görünüyor.",
+      "kisi": "{{toplam}} kişinin hepsi görünüyor.",
+      "kurum": "{{toplam}} kurumun hepsi görünüyor.",
+      "gorev": "{{toplam}} görevin hepsi görünüyor.",
+      "talep": "{{toplam}} talebin hepsi görünüyor.",
+      "sutun": "{{toplam}} sütunun hepsi görünüyor.",
+      "kayit": "{{toplam}} kaydın hepsi görünüyor.",
+      "bildirim": "{{toplam}} bildirimin hepsi görünüyor.",
+      "grup": "{{toplam}} grubun hepsi görünüyor."
     }
   }
 }

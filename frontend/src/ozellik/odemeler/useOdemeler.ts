@@ -1,13 +1,23 @@
-import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
 import { api, ApiHatasi, sorguAnahtari, type Sema } from '@/baglanti/api';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import type { EtiketDurumu } from '@/katalog/DurumEtiketi';
+import { veriZamani } from '@/uygulama/hooks/useAsistanBaglami';
 
 type Talep = Sema<'OdemeTalebi'>;
+type Yanit = Sema<'OdemeTalebiListesi'>;
 
-/** Yapılan ödemeler listesinde bir seferde gösterilen satır sayısı. */
-export const SAYFA_BOYU = 12;
+/** Ekrandaki iki liste. Seçim adreste `liste` olarak durur. */
+export type OdemeListesi = 'bekleyen' | 'yapilan';
+
+/**
+ * Adresteki seçimi okur. Seçim yoksa ya da tanınmıyorsa bekleyen liste açılır.
+ * Adres değeri `liste` adını taşır. `durum` adı kabukta süzgeç sayılır ve kapsam çubuğuna yazılır.
+ */
+export function listeOku(arama: Record<string, unknown>): OdemeListesi {
+  return arama.liste === 'yapilan' ? 'yapilan' : 'bekleyen';
+}
 
 /**
  * Bir ödemenin döküm satırı. Her satır ekranda ayrı ve adlı bir cümle olur.
@@ -37,9 +47,6 @@ export type Cevap =
   | { tur: 'bekleyenYok' }
   | { tur: 'personel'; sayi: number };
 
-/** Tablo hücresinin değeri. Sayı tutardır. Diğerleri okunur bir söze çevrilir. */
-export type HucreDegeri = number | 'yok' | 'belliDegil' | 'bordro' | 'ucretsiz';
-
 export interface OdemeSatiri {
   no: string;
   ortakAdi: string;
@@ -54,20 +61,29 @@ export interface OdemeSatiri {
   belgeDurumu: Talep['belge_durumu'];
   /** Hesaba yatan ya da yatacak tutarın tek cümlesi. Telefon görünümü kullanır. */
   tutarSatiri: CevapSatiri;
+  /** Açılan dökümün cümleleri. Her satır ayrı bir cümledir. */
   satirlar: DokumSatiri[];
-  hucreler: {
-    kdvHaric: HucreDegeri;
-    kdv: HucreDegeri;
-    stopaj: HucreDegeri;
-    odenecek: HucreDegeri;
-  };
 }
 
-/** Ödeme gününün ayına göre bir grup. Telefon zaman çizelgesi kullanır. */
-export interface OdemeAyi {
-  /** Ödeme gününün ayı, örneğin "2026-10". */
-  ay: string;
+/** Bir ödeme günü ve o günün ekrandaki ödemeleri. Sayıyı ve toplamı sunucu verir. */
+export interface OdemeGunu {
+  /** Ödeme günü, örneğin "2026-11-30". */
+  tarih: string;
+  /** O gün listede kaç ödeme olduğu. Sunucu vermediyse `null`. */
+  sayi: number | null;
+  /** O günün hakediş toplamı. Sunucu vermediyse `null`. */
+  toplam: number | null;
   odemeler: OdemeSatiri[];
+}
+
+/** Bekleyen ödemelerin özeti. Bütün değerleri sunucu verir. */
+export interface BekleyenOzeti {
+  sayi: number;
+  toplam: number;
+  /** En yakın ödeme günü. Bekleyen ödeme yoksa `null`. */
+  siradakiGun: string | null;
+  /** Sıradaki ödemenin hakediş ayı. Yönetim ekibinin AI kaydı bu ayın talepleridir. */
+  siradakiAy: string | null;
 }
 
 /** Sunucunun verdiği yıllık özet. Toplamı sunucu hesaplar. */
@@ -78,6 +94,7 @@ export interface OdemeOzeti {
 }
 
 export interface OdemelerModeli {
+  /** İlk cevap gelene kadar doğrudur. */
   yukleniyor: boolean;
   /** Türkçe hata mesajı. Hata yoksa `null`. */
   hata: string | null;
@@ -87,20 +104,28 @@ export interface OdemelerModeli {
   /** Yönetim ekibi ya da birden çok ortağın verisi görünüyorsa doğrudur. */
   cokOrtakli: boolean;
   cevap: Cevap;
-  /** Ödeme günü yakın olan önce gelir. */
-  bekleyenler: OdemeSatiri[];
+  /** Seçili liste. */
+  liste: OdemeListesi;
+  /** Liste değişti ve yeni listenin cevabı bekleniyorsa doğrudur. */
+  listeYukleniyor: boolean;
+  /** Seçim düğmelerindeki sayılar. Sunucu vermediyse `null`. */
+  sayilar: { bekleyen: number | null; yapilan: number | null };
+  /** Bekleyen ödemelerin özeti. Sunucu vermediyse `null`. */
+  bekleyenOzeti: BekleyenOzeti | null;
   /** Ortağın sıradaki ödemesi. Yönetim ekibinde `null`. */
   siradaki: OdemeSatiri | null;
-  /** Ortağın bekleyen bir ödemesi faturasını bekliyorsa doğrudur. */
-  belgeEksik: boolean;
-  /** Yeni ödeme önce gelir. */
-  yapilanlar: OdemeSatiri[];
-  gorunenYapilanlar: OdemeSatiri[];
-  /** Görünen yapılan ödemeler, ödeme ayına göre gruplu. Yeni ay önce gelir. */
-  gorunenAylar: OdemeAyi[];
+  /** Ortağın faturası beklenen ödemesinin ayı. Böyle bir ödeme yoksa `null`. */
+  belgeBekleyenAy: string | null;
+  /** Seçili listenin satırları, ödeme gününe göre gruplu. Sıra sunucunun sırasıdır. */
+  gunler: OdemeGunu[];
+  /** Sunucunun sayaç cümlesi. Satır yoksa ya da sunucu vermediyse `null`. */
+  sayacCumlesi: string | null;
   /** Bu yılın özeti. Sunucu vermezse `null`. */
   ozet: OdemeOzeti | null;
+  /** Cevabın geldiği an, yerel saatle. AI bağlamı ve kaynak etiketi bunu taşır. */
+  veriZamani: string | undefined;
   dahaFazlaVar: boolean;
+  dahaFazlaYukleniyor: boolean;
   dahaFazlaGoster: () => void;
 }
 
@@ -133,9 +158,16 @@ function yatacakSatir(talep: Talep): CevapSatiri {
   return d.odenecek === null ? { tur: 'odenecekBelirsiz' } : { tur: 'odenecek', tutar: d.odenecek };
 }
 
+/**
+ * Açılan dökümün cümleleri. Dökümü olmayan ödemede önce tutar yazılır.
+ * Böylece bordro ve ücretsiz kullanım satırında da tutar görünür.
+ */
 function dokumSatirlari(talep: Talep): DokumSatiri[] {
   const d = talep.dokum;
-  if (!d) return [dokumsuzSatir(talep)];
+  if (!d) {
+    const satir = dokumsuzSatir(talep);
+    return satir.tur === 'tutar' ? [satir] : [{ tur: 'tutar', tutar: talep.tutar }, satir];
+  }
   const kdv: DokumSatiri =
     d.kdv === null ? { tur: 'kdvYok' } : { tur: 'kdv', tutar: d.kdv, oran: d.kdv_orani };
   let stopaj: DokumSatiri;
@@ -143,30 +175,6 @@ function dokumSatirlari(talep: Talep): DokumSatiri[] {
   else if (d.stopaj === 0) stopaj = { tur: 'stopajYok' };
   else stopaj = { tur: 'stopaj', tutar: d.stopaj, oran: d.stopaj_orani };
   return [{ tur: 'kdvHaric', tutar: d.kdv_haric }, kdv, stopaj, yatacakSatir(talep)];
-}
-
-function hucreler(talep: Talep): OdemeSatiri['hucreler'] {
-  const d = talep.dokum;
-  if (!d) {
-    const bicim: HucreDegeri =
-      talep.odeme_bicimi === 'bordro'
-        ? 'bordro'
-        : talep.odeme_bicimi === 'ucretsiz_kullanim'
-          ? 'ucretsiz'
-          : 'yok';
-    return {
-      kdvHaric: talep.tutar,
-      kdv: 'yok',
-      stopaj: bicim,
-      odenecek: bicim === 'yok' ? talep.tutar : bicim,
-    };
-  }
-  return {
-    kdvHaric: d.kdv_haric,
-    kdv: d.kdv ?? 'yok',
-    stopaj: d.stopaj ?? 'belliDegil',
-    odenecek: d.odenecek ?? 'belliDegil',
-  };
 }
 
 function satirKur(talep: Talep): OdemeSatiri {
@@ -182,86 +190,151 @@ function satirKur(talep: Talep): OdemeSatiri {
     belgeDurumu: talep.belge_durumu,
     tutarSatiri: yatacakSatir(talep),
     satirlar: dokumSatirlari(talep),
-    hucreler: hucreler(talep),
   };
 }
 
-/** Satırları ödeme gününün ayına göre gruplar. Sıra korunur. Hesap yapılmaz. */
-function aylaraBol(satirlar: OdemeSatiri[]): OdemeAyi[] {
-  const aylar: OdemeAyi[] = [];
-  for (const satir of satirlar) {
-    const ay = satir.odemeTarihi.slice(0, 7);
-    const son = aylar.at(-1);
-    if (son?.ay === ay) son.odemeler.push(satir);
-    else aylar.push({ ay, odemeler: [satir] });
+/**
+ * Sayfaların satırlarını ödeme gününün altına koyar. Sıra sunucunun sırasıdır.
+ * Günün sayısı ve toplamı sunucunun gün başlığından gelir. Burada hesap yapılmaz.
+ */
+function gunlereBol(sayfalar: { satirlar: Talep[]; basliklar: Yanit['gunler'] }[]): OdemeGunu[] {
+  const gunler = new Map<string, OdemeGunu>();
+  for (const sayfa of sayfalar) {
+    for (const talep of sayfa.satirlar) {
+      let gun = gunler.get(talep.odeme_tarihi);
+      if (!gun) {
+        gun = { tarih: talep.odeme_tarihi, sayi: null, toplam: null, odemeler: [] };
+        gunler.set(talep.odeme_tarihi, gun);
+      }
+      gun.odemeler.push(satirKur(talep));
+    }
+    for (const baslik of sayfa.basliklar ?? []) {
+      const gun = gunler.get(baslik.odeme_tarihi);
+      if (gun) {
+        gun.sayi = baslik.sayi;
+        gun.toplam = baslik.toplam;
+      }
+    }
   }
-  return aylar;
+  return [...gunler.values()];
 }
 
-function karsilastir(a: Talep, b: Talep): number {
-  if (a.odeme_tarihi !== b.odeme_tarihi) return a.odeme_tarihi.localeCompare(b.odeme_tarihi);
-  if (a.ay !== b.ay) return a.ay.localeCompare(b.ay);
-  return a.ortak_adi.localeCompare(b.ortak_adi, 'tr');
+/** Listeye giren talep mi? Yalnız eski sunucunun sayfasız cevabında kullanılır. */
+function listedeMi(talep: Talep, liste: OdemeListesi): boolean {
+  return liste === 'yapilan' ? talep.durum === 'odendi' : talep.durum !== 'odendi';
 }
 
-/** Ödemelerim ekranının ViewModel'i. */
-export function useOdemeler(): OdemelerModeli {
+/**
+ * Eski sunucu özet vermez ve bütün talepleri tek cevapta yollar.
+ * O zaman sıradaki ödeme cevaptaki en yakın günlü bekleyen ödemedir.
+ * Sunucu `durum_ozeti` verince bu yol kullanılmaz.
+ */
+function eskiSiradaki(talepler: Talep[]): Talep | null {
+  let ilk: Talep | null = null;
+  for (const talep of talepler) {
+    if (talep.durum === 'odendi') continue;
+    if (!ilk || talep.odeme_tarihi < ilk.odeme_tarihi) ilk = talep;
+  }
+  return ilk;
+}
+
+/** Ödemelerim ekranının ViewModel'i. Seçili listeyi görünüm adresten okur. */
+export function useOdemeler(liste: OdemeListesi): OdemelerModeli {
   const { oturum } = useOturum();
-  const sorgu = useQuery({
-    queryKey: sorguAnahtari.odemeler(),
-    queryFn: async () => {
-      const { data } = await api.GET('/odemeler');
-      return data ?? { odeme_talepleri: [] };
+  const sorgu = useInfiniteQuery({
+    queryKey: [...sorguAnahtari.odemeler(), liste],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }): Promise<{ liste: OdemeListesi; yanit: Yanit }> => {
+      const { data } = await api.GET('/odemeler', {
+        params: { query: { durum: liste, sayfa: pageParam } },
+      });
+      return { liste, yanit: data ?? { odeme_talepleri: [] } };
     },
+    getNextPageParam: (son) => {
+      const { sayfa, sayfa_sayisi: sayfaSayisi } = son.yanit;
+      if (sayfa === undefined || sayfaSayisi === undefined) return undefined;
+      return sayfa < sayfaSayisi ? sayfa + 1 : undefined;
+    },
+    placeholderData: keepPreviousData,
   });
-  const [gorunenSayi, setGorunenSayi] = useState(SAYFA_BOYU);
 
-  const talepler = sorgu.data?.odeme_talepleri;
-  const sunucuOzeti = sorgu.data?.ozet;
-  const ozet = useMemo<OdemeOzeti | null>(
-    () =>
-      sunucuOzeti
-        ? {
-            yil: sunucuOzeti.yil,
-            odenenToplam: sunucuOzeti.odenen_toplam,
-            odenenSayisi: sunucuOzeti.odenen_sayisi,
-          }
-        : null,
-    [sunucuOzeti],
-  );
+  const sayfalar = sorgu.data?.pages;
+  const yonetim = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
   const turetilen = useMemo(() => {
-    const liste = talepler ?? [];
-    const yonetim = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
-    const cokOrtakli = yonetim || new Set(liste.map((t) => t.ortak_kodu)).size > 1;
-    const bekleyenTalepler = liste.filter((t) => t.durum !== 'odendi').sort(karsilastir);
-    const yapilanlar = liste
-      .filter((t) => t.durum === 'odendi')
-      .sort((a, b) => karsilastir(b, a))
-      .map(satirKur);
-    const bekleyenler = bekleyenTalepler.map(satirKur);
-    const ilk = bekleyenTalepler[0];
-    const siradaki = !cokOrtakli && ilk ? satirKur(ilk) : null;
+    const hepsi = sayfalar ?? [];
+    const son = hepsi.at(-1)?.yanit;
+    const ilk = hepsi[0]?.yanit;
+    // Liste değişirken eski listenin cevabı ekranda kalır. Özet listeden bağımsızdır.
+    const listeHazir = hepsi[0]?.liste === liste;
+    const durumOzeti = son?.durum_ozeti;
+    const sayfali = son?.sayfa_sayisi !== undefined;
+    const butunSatirlar = hepsi.flatMap((s) => s.yanit.odeme_talepleri);
+    const gunler = listeHazir
+      ? gunlereBol(
+          hepsi.map((s) => ({
+            satirlar: sayfali
+              ? s.yanit.odeme_talepleri
+              : s.yanit.odeme_talepleri.filter((t) => listedeMi(t, liste)),
+            basliklar: s.yanit.gunler,
+          })),
+        )
+      : [];
+    const cokOrtakli = yonetim || durumOzeti?.cok_ortakli === true;
+    const siradakiTalep = durumOzeti ? durumOzeti.siradaki : eskiSiradaki(butunSatirlar);
     let cevap: Cevap;
-    if (cokOrtakli) cevap = { tur: 'personel', sayi: bekleyenler.length };
-    else if (ilk) cevap = { tur: 'siradaki', tarih: ilk.odeme_tarihi, satir: yatacakSatir(ilk) };
-    else cevap = { tur: 'bekleyenYok' };
-    const belgeEksik = !cokOrtakli && bekleyenTalepler.some((t) => t.belge_durumu === 'bekleniyor');
+    if (cokOrtakli) {
+      cevap = {
+        tur: 'personel',
+        sayi: durumOzeti ? durumOzeti.bekleyen_sayisi : gunler.flatMap((g) => g.odemeler).length,
+      };
+    } else if (siradakiTalep) {
+      cevap = {
+        tur: 'siradaki',
+        tarih: siradakiTalep.odeme_tarihi,
+        satir: yatacakSatir(siradakiTalep),
+      };
+    } else cevap = { tur: 'bekleyenYok' };
+    const yilOzeti = ilk?.ozet;
     return {
       cokOrtakli,
-      bekleyenler,
-      yapilanlar,
-      siradaki,
       cevap,
-      belgeEksik,
-      bos: liste.length === 0,
+      gunler,
+      siradaki: !cokOrtakli && siradakiTalep ? satirKur(siradakiTalep) : null,
+      belgeBekleyenAy: cokOrtakli ? null : (durumOzeti?.belge_bekleyen_ay ?? null),
+      sayilar: {
+        bekleyen: durumOzeti?.bekleyen_sayisi ?? null,
+        yapilan: durumOzeti?.yapilan_sayisi ?? null,
+      },
+      bekleyenOzeti: durumOzeti
+        ? {
+            sayi: durumOzeti.bekleyen_sayisi,
+            toplam: durumOzeti.bekleyen_toplam,
+            siradakiGun: durumOzeti.siradaki_odeme_tarihi,
+            siradakiAy: durumOzeti.siradaki?.ay ?? null,
+          }
+        : null,
+      bos: durumOzeti
+        ? durumOzeti.bekleyen_sayisi === 0 && durumOzeti.yapilan_sayisi === 0
+        : butunSatirlar.length === 0,
+      sayacCumlesi: listeHazir && gunler.length > 0 ? (son?.cumle ?? null) : null,
+      ozet: yilOzeti
+        ? {
+            yil: yilOzeti.yil,
+            odenenToplam: yilOzeti.odenen_toplam,
+            odenenSayisi: yilOzeti.odenen_sayisi,
+          }
+        : null,
+      listeYukleniyor: hepsi.length > 0 && !listeHazir,
     };
-  }, [talepler, oturum]);
+  }, [sayfalar, liste, yonetim]);
 
-  const { refetch } = sorgu;
+  const { refetch, fetchNextPage } = sorgu;
   const yenidenDene = useCallback(() => {
     void refetch();
   }, [refetch]);
-  const dahaFazlaGoster = useCallback(() => setGorunenSayi((s) => s + SAYFA_BOYU), []);
+  const dahaFazlaGoster = useCallback(() => {
+    void fetchNextPage();
+  }, [fetchNextPage]);
 
   const hata = sorgu.error
     ? sorgu.error instanceof ApiHatasi
@@ -269,21 +342,15 @@ export function useOdemeler(): OdemelerModeli {
       : sorgu.error.message
     : null;
 
-  const gorunenYapilanlar = useMemo(
-    () => turetilen.yapilanlar.slice(0, gorunenSayi),
-    [turetilen.yapilanlar, gorunenSayi],
-  );
-  const gorunenAylar = useMemo(() => aylaraBol(gorunenYapilanlar), [gorunenYapilanlar]);
-
   return {
     ...turetilen,
+    liste,
+    veriZamani: veriZamani(sorgu.dataUpdatedAt),
     yukleniyor: sorgu.isPending,
     hata,
     yenidenDene,
-    gorunenYapilanlar,
-    gorunenAylar,
-    ozet,
-    dahaFazlaVar: turetilen.yapilanlar.length > gorunenSayi,
+    dahaFazlaVar: !turetilen.listeYukleniyor && sorgu.hasNextPage,
+    dahaFazlaYukleniyor: sorgu.isFetchingNextPage,
     dahaFazlaGoster,
   };
 }

@@ -1,50 +1,118 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { HataDurumu } from '@/katalog/HataDurumu';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { SayfaBasligi, SayfaKapsami } from '@/katalog/SayfaBasligi';
+import { SekmeGrubu } from '@/katalog/SekmeGrubu';
+import { TutarCumlesi } from '@/katalog/TutarCumlesi';
+import { UretimEtiketi } from '@/katalog/UretimEtiketi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { ay, tarihGunu } from '@/uygulama/bicim';
 import { DokumCumlesi } from './parcalar/DokumCumlesi';
-import { OdemeBlogu } from './parcalar/OdemeBlogu';
-import { YapilanOdemeler } from './parcalar/YapilanOdemeler';
-import { odemeAi } from './parcalar/ai';
-import { useOdemeler, type OdemelerModeli } from './useOdemeler';
+import { OdemeListesi } from './parcalar/OdemeListesi';
+import { ayTalepleriAi, kaynakAi, odemeAi, VERI_URETIMI, yalnizBaglam } from './parcalar/ai';
+import {
+  listeOku,
+  useOdemeler,
+  type OdemeListesi as Liste,
+  type OdemelerModeli,
+} from './useOdemeler';
 import stiller from './Odemeler.module.css';
 
-function Cevap({ cevap }: { cevap: OdemelerModeli['cevap'] }) {
+/** TutarCumlesi kalıbındaki tutar yeri. Çeviri bu yeri olduğu gibi bırakır. */
+const TUTAR = { tutar: '{{tutar}}' };
+
+/**
+ * Sayfanın özeti. Başlığı ekranın sorusudur. Cevap sorunun hemen altındadır.
+ * Ortak sıradaki ödemesini görür.
+ * Yönetim ekibi bekleyen ödeme sayısını, toplamı ve sıradaki ödeme gününü görür.
+ * Bütün sayılar sunucudan gelir.
+ *
+ * AI düğmesi başlığın sağındadır ve bölümün kaydını açar:
+ * - Ortakta kayıt sıradaki ödemedir. Açıklama, soru ve rapor açıktır.
+ * - Yönetim ekibinde kayıt sıradaki ödemenin ayının talepleridir. Soru ve rapor açıktır.
+ *   Açıklama kapalıdır ve nedeni çubukta yazar.
+ * - Bekleyen ödeme yoksa kayıt da yoktur. O zaman düğme çizilmez.
+ */
+function Cevap({ m, soru }: { m: OdemelerModeli; soru: string }) {
   const { t } = useTranslation();
+  const baslik = soru;
+  const { cevap, bekleyenOzeti } = m;
   switch (cevap.tur) {
-    case 'siradaki':
+    case 'siradaki': {
+      const ai = m.siradaki
+        ? odemeAi(t, m.siradaki, false, { veriZamani: m.veriZamani })
+        : undefined;
       return (
-        <CevapBolumu>
+        <CevapBolumu baslik={baslik} ai={ai}>
           <p>{t('odemeler:cevap.siradaki', { tarih: tarihGunu(cevap.tarih) })}</p>
           <p>
-            <DokumCumlesi satir={cevap.satir} personel={false} />
+            <DokumCumlesi
+              satir={cevap.satir}
+              personel={false}
+              ai={ai ? yalnizBaglam(ai) : undefined}
+            />
           </p>
+          {bekleyenOzeti && bekleyenOzeti.sayi > 1 ? (
+            <p>{t('odemeler:cevap.bekleyenSayisi', { sayi: bekleyenOzeti.sayi })}</p>
+          ) : null}
         </CevapBolumu>
       );
+    }
     case 'bekleyenYok':
       return (
-        <CevapBolumu>
+        <CevapBolumu baslik={baslik} ai={kaynakAi(m.veriZamani)}>
           <p>{t('odemeler:cevap.bekleyenYok')}</p>
           <p>{t('odemeler:cevap.bekleyenYokAciklama')}</p>
         </CevapBolumu>
       );
-    case 'personel':
+    case 'personel': {
+      const ai =
+        bekleyenOzeti?.siradakiAy != null
+          ? ayTalepleriAi(t, bekleyenOzeti.siradakiAy, m.veriZamani)
+          : kaynakAi(m.veriZamani);
       return (
-        <CevapBolumu>
+        <CevapBolumu baslik={baslik} ai={ai}>
           <p>{t('odemeler:cevap.personel', { sayi: cevap.sayi })}</p>
-          <p>{t('odemeler:cevap.personelAciklama')}</p>
+          {bekleyenOzeti && bekleyenOzeti.sayi > 0 ? (
+            <>
+              <p>
+                <TutarCumlesi
+                  deger={bekleyenOzeti.toplam}
+                  kalip={t('odemeler:cevap.personelToplam', TUTAR)}
+                  ai={yalnizBaglam(ai)}
+                />
+              </p>
+              {bekleyenOzeti.siradakiGun ? (
+                <p>
+                  {t('odemeler:cevap.personelGun', {
+                    tarih: tarihGunu(bekleyenOzeti.siradakiGun),
+                  })}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p>{t('odemeler:cevap.personelAciklama')}</p>
+          )}
         </CevapBolumu>
       );
+    }
   }
 }
 
-function Icerik({ m }: { m: OdemelerModeli }) {
+function Icerik({
+  m,
+  soru,
+  listeSec,
+}: {
+  m: OdemelerModeli;
+  soru: string;
+  listeSec: (liste: Liste) => void;
+}) {
   const { t } = useTranslation();
   if (m.yukleniyor) return <YukleniyorDurumu metin={t('odemeler:yukleniyor')} />;
   if (m.hata !== null) {
@@ -55,16 +123,56 @@ function Icerik({ m }: { m: OdemelerModeli }) {
   if (m.bos) {
     return (
       <>
-        <Cevap cevap={m.cevap} />
+        <Cevap m={m} soru={soru} />
         <BosDurum baslik={t('odemeler:bos.baslik')} aciklama={t('odemeler:bos.aciklama')} />
       </>
     );
   }
-  const belgeBekleyen = m.belgeEksik ? m.bekleyenler[0] : undefined;
-  const stopajBilgisi = <BilgiKutusu>{t('odemeler:stopajBilgi')}</BilgiKutusu>;
+  const { bekleyen, yapilan } = m.sayilar;
+  // Kaydı olmayan parçalar yalnız verinin kaynağını ve zamanını taşır.
+  const kaynak = kaynakAi(m.veriZamani);
   return (
     <>
-      <Cevap cevap={m.cevap} />
+      <Cevap m={m} soru={soru} />
+      {m.belgeBekleyenAy !== null ? (
+        <UyariKutusu baslik={t('odemeler:belge.baslik')} ai={kaynak}>
+          <p className={stiller.paragraf}>
+            {t('odemeler:belge.metin', { ay: ay(m.belgeBekleyenAy) })}
+          </p>
+          <p className={stiller.paragraf}>{t('odemeler:belge.sonuc')}</p>
+          <Link to="/belgeler" className={stiller.baglanti}>
+            {t('odemeler:belge.baglanti')}
+          </Link>
+        </UyariKutusu>
+      ) : null}
+      <div className={stiller.liste}>
+        <SekmeGrubu<Liste>
+          blok
+          aria-label={t('odemeler:liste.secim')}
+          value={m.liste}
+          onChange={listeSec}
+          ai={kaynak}
+          options={[
+            {
+              value: 'bekleyen',
+              label:
+                bekleyen === null
+                  ? t('odemeler:liste.bekleyen')
+                  : t('odemeler:liste.bekleyenSayili', { sayi: bekleyen }),
+            },
+            {
+              value: 'yapilan',
+              label:
+                yapilan === null
+                  ? t('odemeler:liste.yapilan')
+                  : t('odemeler:liste.yapilanSayili', { sayi: yapilan }),
+            },
+          ]}
+        />
+        <OdemeListesi key={m.liste} m={m} />
+        {/* Kaynak etiketi: sayıları kim üretti ve veri hangi ana ait. Yapay zekâ tutar üretmez. */}
+        <UretimEtiketi uretim={VERI_URETIMI} veriZamani={m.veriZamani} />
+      </div>
       {m.cokOrtakli ? (
         <BilgiKutusu>
           <p className={stiller.paragraf}>{t('odemeler:personel.bilgi')}</p>
@@ -74,57 +182,36 @@ function Icerik({ m }: { m: OdemelerModeli }) {
           </Link>
         </BilgiKutusu>
       ) : null}
-      {belgeBekleyen ? (
-        <UyariKutusu baslik={t('odemeler:belge.baslik')}>
-          <p className={stiller.paragraf}>
-            {t('odemeler:belge.metin', { ay: ay(belgeBekleyen.ay) })}
-          </p>
-          <p className={stiller.paragraf}>{t('odemeler:belge.sonuc')}</p>
-          <Link to="/belgeler" className={stiller.baglanti}>
-            {t('odemeler:belge.baglanti')}
-          </Link>
-        </UyariKutusu>
-      ) : null}
-      {m.bekleyenler.length > 0 ? (
-        <section className={stiller.bolum} aria-labelledby="bekleyen-odemeler-basligi">
-          <h2 id="bekleyen-odemeler-basligi" className={stiller.baslik}>
-            {t('odemeler:bekleyen.baslik')}
-          </h2>
-          {stopajBilgisi}
-          {m.bekleyenler.map((odeme) => (
-            <OdemeBlogu
-              key={odeme.no}
-              odeme={odeme}
-              personel={m.cokOrtakli}
-              ai={odemeAi(t, odeme, m.cokOrtakli)}
-            />
-          ))}
-        </section>
-      ) : (
-        stopajBilgisi
-      )}
-      <YapilanOdemeler
-        satirlar={m.gorunenYapilanlar}
-        toplam={m.yapilanlar.length}
-        cokOrtakli={m.cokOrtakli}
-        dahaFazlaVar={m.dahaFazlaVar}
-        dahaFazlaGoster={m.dahaFazlaGoster}
-      />
+      <BilgiKutusu>{t('odemeler:stopajBilgi')}</BilgiKutusu>
     </>
   );
 }
 
-/** Ödemelerim: hangi ödeme yapıldı, hangisi bekliyor? */
+/**
+ * Ödemelerim: hangi ödeme yapıldı, hangisi bekliyor?
+ * Tek sütunlu tek görünümdür. Telefonda da masaüstünde de bu dosya yüklenir.
+ * Üstte ekranın adı, hemen altında özet durur. Böylece 320 x 480 ekranda cevabın başı görünür.
+ * Ekranın sorusu özetin başlığıdır. Soru ayrı paragraf olarak ikinci kez yazılmaz.
+ * Özet yükleme ve hata durumunda çizilmez. O zaman soru ekranın adının altında yazar.
+ * Sonra "Bekleyen" ve "Yapılan" seçimi ve seçili liste gelir.
+ * Seçim adreste `liste` olarak durur. Böylece bağlantı aynı listeyi açar.
+ * Asistanın kapsam çubuğu sayfanın sonundadır. Çubuk asistanın bu ekranda neyi gördüğünü yazar.
+ */
 export default function OdemelerSayfasi({ adresKimligi }: { adresKimligi: string }) {
-  const { t } = useTranslation();
-  const m = useOdemeler();
+  const navigate = useNavigate();
+  const arama = useSearch({ strict: false }) as Record<string, unknown>;
+  const m = useOdemeler(listeOku(arama));
+  const { baslik, soru } = useAdresBasligi(adresKimligi);
+  const ozetVar = !m.yukleniyor && m.hata === null;
+  const listeSec = (liste: Liste) => {
+    const search: Record<string, string> = liste === 'bekleyen' ? {} : { liste };
+    void navigate({ to: '.', search, replace: true });
+  };
   return (
     <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`odemeler:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`odemeler:rotalar.${adresKimligi}.soru`)}
-      />
-      <Icerik m={m} />
+      <SayfaBasligi baslik={baslik} aciklama={ozetVar ? undefined : soru} kapsam={false} />
+      <Icerik m={m} soru={soru} listeSec={listeSec} />
+      <SayfaKapsami />
     </div>
   );
 }

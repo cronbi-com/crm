@@ -19,6 +19,7 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from '../ortak/crm.module.css';
 import { ADAY_DURUMLARI, ADAY_ETIKETI, adayDurumAdi } from '../ortak/model';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
+import { KartListesi } from '../ortak/Sayfali';
 import { Suzgec } from '../ortak/Suzgec';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
@@ -45,8 +46,8 @@ function Liste({ model }: { model: AdayListesiModeli }) {
           {model.aramaSonucu}
         </p>
       ) : null}
-      <ul className={stiller.liste} aria-label={t('crm:adaylar.liste.baslik')}>
-        {model.kartlar.map((kart) => (
+      <KartListesi kartlar={model.kartlar} tur="aday" etiket={t('crm:adaylar.liste.baslik')}>
+        {(kart) => (
           <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
             <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
             <div className={stiller.etiketler}>
@@ -54,8 +55,8 @@ function Liste({ model }: { model: AdayListesiModeli }) {
             </div>
             <IsBilgisi is={kart.is} zaman={kart.isZamani} gun={kart.isGunu} />
           </KayitKarti>
-        ))}
-      </ul>
+        )}
+      </KartListesi>
     </section>
   );
 }

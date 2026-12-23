@@ -371,6 +371,29 @@ components:
       description: Ay, `2026-11` biçiminde. Verilmezse içinde bulunulan ay kullanılır.
       schema:
         $ref: '#/components/schemas/AyKodu'
+    CrmSayfa:
+      name: sayfa
+      in: query
+      required: false
+      description: >-
+        İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir.
+        Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir.
+        Son sayfadan büyük sayfa boş liste döner.
+      schema:
+        type: integer
+        minimum: 1
+    CrmSayfaBoyutu:
+      name: sayfa_boyutu
+      in: query
+      required: false
+      description: >-
+        Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir.
+        Verilmezse 50 kullanılır.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
   responses:
     GecersizIstek:
       description: İstek eksik ya da yanlış.
@@ -541,6 +564,10 @@ components:
       $ref: ./schemas/baglantilar.yaml#/BaglantiHunisi
     OdemeTalebi:
       $ref: ./schemas/odemeler.yaml#/OdemeTalebi
+    OdemeGunBasligi:
+      $ref: ./schemas/odemeler.yaml#/OdemeGunBasligi
+    OdemeDurumOzeti:
+      $ref: ./schemas/odemeler.yaml#/OdemeDurumOzeti
     OdemeTalebiListesi:
       $ref: ./schemas/odemeler.yaml#/OdemeTalebiListesi
     Belge:
@@ -733,6 +760,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmAday
     CrmAdayOzeti:
       $ref: ./schemas/crm.yaml#/CrmAdayOzeti
+    CrmSayfalama:
+      $ref: ./schemas/crm.yaml#/CrmSayfalama
     CrmAdayListesi:
       $ref: ./schemas/crm.yaml#/CrmAdayListesi
     CrmGorev:

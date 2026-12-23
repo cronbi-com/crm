@@ -1,24 +1,33 @@
-/* Parçalar boşlukla ayrılır. Her şey kart içine konmaz. */
+/*
+ * Parçalar boşlukla ayrılır. Her şey kart içine konmaz.
+ * İlk kabul ekranı 320 x 480 pikseldir. Sabit çubuklardan sonra az yer kalır.
+ * Bu yüzden telefonda bloklar arası boşluk küçüktür. Geniş ekranda bölüm aralığı kullanılır.
+ */
 .sayfa {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-bolum-arasi);
+  gap: var(--sp-bosluk-b3);
   min-width: 0;
 }
 
-.bolum {
+@media (min-width: 48em) {
+  .sayfa {
+    gap: var(--sp-bolum-arasi);
+  }
+}
+
+/* Liste seçimi ve seçili liste birlikte durur. */
+.liste {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-oge-arasi);
+  gap: var(--sp-bosluk-b3);
   min-width: 0;
 }
 
-.baslik {
-  margin: 0;
-  font-size: var(--sp-yazi-baslik2);
-  font-weight: var(--sp-agirlik-kalin);
-  line-height: var(--sp-satir-baslik);
-  color: var(--sp-renk-baslik);
+@media (min-width: 48em) {
+  .liste {
+    gap: var(--sp-oge-arasi);
+  }
 }
 
 .paragraf {
@@ -36,4 +45,7 @@
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
+  /* Klavye odağı gelince bağlantı sabit çubukların altında kalmaz. */
+  scroll-margin-block: calc(var(--sp-dokunma-alani) * 3)
+    calc(var(--kabuk-alt-sekme, 0px) + var(--sp-bosluk-b4));
 }

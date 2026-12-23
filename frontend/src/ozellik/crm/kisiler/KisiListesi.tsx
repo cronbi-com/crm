@@ -5,6 +5,7 @@ import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { ListeSayfasi } from '../ortak/ListeSayfasi';
 import { KayitKarti } from '../ortak/parcalar';
+import { KartListesi } from '../ortak/Sayfali';
 import { useGorunum } from '../ortak/useGorunum';
 import { KISI_GORUNUMLERI } from './gorunumler';
 import { useKisiListesi, type KisiKarti } from './useKisiler';
@@ -99,16 +100,15 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
         soru: t(`crm:rotalar.${adresKimligi}.soru`),
         suzgecBasligi: t('crm:kisiler.suzgec.baslik'),
         araEtiketi: t('crm:kisiler.suzgec.araEtiketi'),
-        listeBasligi: t('crm:kisiler.liste.baslik'),
         aramadaYok: t('crm:kisiler.liste.aramadaYok'),
         aramadaYokAciklama: t('crm:kisiler.liste.aramadaYokAciklama'),
         bosBaslik: t('crm:kisiler.bos.baslik'),
         bosAciklama: t('crm:kisiler.bos.aciklama'),
       }}
     >
-      {model.kartlar.map((kart) => (
-        <KisiKartiGorunumu key={kart.kod} kart={kart} />
-      ))}
+      <KartListesi kartlar={model.kartlar} tur="kisi" etiket={t('crm:kisiler.liste.baslik')}>
+        {(kart) => <KisiKartiGorunumu key={kart.kod} kart={kart} />}
+      </KartListesi>
     </ListeSayfasi>
   );
 }

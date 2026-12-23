@@ -10,7 +10,10 @@
     "bekleyenYok": "Bekleyen ödemeniz yok.",
     "bekleyenYokAciklama": "Yeni ödeme açılınca burada görünür.",
     "personel": "Projede {{sayi}} ödeme bekliyor.",
-    "personelAciklama": "Ödeme günü yakın olan önce yazılır."
+    "personelAciklama": "Ödeme günü yakın olan önce yazılır.",
+    "bekleyenSayisi": "Toplam {{sayi}} ödemeniz bekliyor.",
+    "personelToplam": "Bekleyen hakedişlerin KDV hariç toplamı {{tutar}}.",
+    "personelGun": "Sıradaki ödeme {{tarih}} yapılacak."
   },
   "personel": {
     "bilgi": "Bu sayfada bütün ortakların ödemeleri var.",
@@ -26,10 +29,8 @@
   "stopajBilgi": "Stopaj, ödemeden kesilip devlete ödenen vergidir.",
   "bekleyen": {
     "baslik": "Bekleyen ödemeler",
-    "blokBaslik": "{{ay}} hakedişi",
-    "blokBaslikOrtak": "{{ad}}, {{ay}} hakedişi",
-    "tarihYapilacak": "Ödeme {{tarih}} yapılacak.",
-    "tarihYapildi": "Ödeme {{tarih}} yapıldı."
+    "bos": "Bekleyen ödeme yok.",
+    "blokBaslik": "{{ay}} hakedişi"
   },
   "satir": {
     "kdvHaric": "KDV hariç hakedişiniz {{tutar}}.",
@@ -52,28 +53,31 @@
     "bordro": "Prim maaşla birlikte bordroya eklenir.",
     "ucretsiz": "Ödül ücretsiz kullanım olarak verilir."
   },
+  "satirGecmis": {
+    "kdv": "{{oran}} KDV olarak {{tutar}} eklendi.",
+    "kdvOransiz": "KDV olarak {{tutar}} eklendi.",
+    "stopaj": "{{oran}} stopaj olarak {{tutar}} kesildi.",
+    "stopajOransiz": "Stopaj olarak {{tutar}} kesildi.",
+    "stopajYok": "Bu ödemeden stopaj kesilmedi.",
+    "stopajBelirsiz": "Muhasebe ekibi stopaj oranını yazmadı."
+  },
   "yapilan": {
     "baslik": "Yapılan ödemeler",
     "bos": "Henüz yapılmış ödeme yok.",
-    "sayac": "{{toplam}} ödemenin {{gorunen}} tanesi görünüyor.",
     "dahaFazla": "Daha fazla gösterin"
   },
-  "sutun": {
-    "ay": "Ay",
-    "ortak": "Ortak",
-    "odemeGunu": "Ödeme günü",
-    "kdvHaric": "KDV hariç",
-    "kdv": "KDV",
-    "stopaj": "Stopaj",
-    "odenecek": "Hesabınıza yatan",
-    "odenecekPersonel": "Hesaba yatan",
-    "durum": "Durum"
-  },
-  "hucre": {
-    "yok": "Yok",
-    "belliDegil": "Belli değil",
-    "bordro": "Bordroyla",
-    "ucretsiz": "Ücretsiz kullanım"
+  "liste": {
+    "secim": "Ödeme listesi",
+    "bekleyen": "Bekleyen",
+    "bekleyenSayili": "Bekleyen ({{sayi}})",
+    "yapilan": "Yapılan",
+    "yapilanSayili": "Yapılan ({{sayi}})",
+    "yukleniyor": "Liste yükleniyor",
+    "gunBekleyen": "Bu gün {{sayi}} ödeme yapılacak.",
+    "gunYapilan": "Bu gün {{sayi}} ödeme yapıldı.",
+    "gunToplam": "KDV hariç hakediş toplamı {{tutar}}.",
+    "dokumuGorun": "Dökümü görün",
+    "dokumuKapatin": "Dökümü kapatın"
   },
   "bos": {
     "baslik": "Henüz ödeme kaydınız yok.",
@@ -90,11 +94,7 @@
       "sayiPersonel": "{{yil}} yılında ortaklara {{sayi}} ödeme yapıldı.",
       "kapsam": "Bu toplam hakediş tutarıdır. KDV ve stopaj bu toplama dahil değildir."
     },
-    "bekleyen": {
-      "dokum": "Ödeme dökümünü görün"
-    },
     "gecmis": {
-      "aySayisi": "Bu ay {{sayi}} ödeme yapıldı.",
       "yatti": "Hesabınıza {{tutar}} yattı.",
       "yattiPersonel": "Ortağın hesabına {{tutar}} yattı.",
       "bordro": "Priminiz {{tutar}} olarak maaşınızla ödendi.",
@@ -110,10 +110,9 @@
       "belgeYukleyin": "Belgenizi yükleyin"
     }
   },
-  "masaustu": {
-    "yanSutun": "Bekleyen ödemeler ve bilgiler"
-  },
   "ai": {
-    "yilKonusu": "{{yil}} yılında yapılan ödemeler"
+    "yilKonusu": "{{yil}} yılında yapılan ödemeler",
+    "ayTalepleri": "{{ay}} ödeme talepleri",
+    "ozetAciklamasiYok": "Bu özetin adım adım açıklaması yok. Raporu açabilirsiniz."
   }
 }
