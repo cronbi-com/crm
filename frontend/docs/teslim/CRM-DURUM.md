@@ -658,7 +658,7 @@ Gönderimler 22 Aralık 2026 Salı günü ve 23 Aralık 2026 Çarşamba günü y
 - `cronbi-com/crm` deposunun kökü Frappe uygulamasıdır. Ön yüz `frontend` klasöründedir.
 - `cronbi-com/crm` deposunda `feat/frappe-v16` adlı ayrı bir dal vardır. Dal bu çalışmanın değildir. Dal ön yüzü `/panel` adresinde sunar.
 - Sayfa izin listesi `/panel` adresini açık tutar. Bu kural `c46963b` commit'iyle geldi.
-- `cronbi-com/crm` içeriğini `/Users/w6x/Developer/ajan-calisma/cronbi-crm/topla.sh` betiği iki kaynak depodan toplar.
+- `cronbi-com/crm` içeriğini bir toplama betiği iki kaynak depodan toplar. Betik depo dışında durur.
 
 ### Açık kalanlar
 
@@ -809,7 +809,7 @@ Proje sahibi arama ekranında sonucun hangi bölüme ait olduğunu anlayamadı. 
 
 ## Frappe tarafı
 
-- Sunucu kodu `/Users/w6x/Developer/sales-partner-core` deposundadır. Commit atılmadı.
+- Backend kodu `sales-partner-core` deposundadır. Commit atılmadı.
 - CRM uçları resmî Frappe CRM kayıtlarına bağlıdır. Kurulu sürüm Frappe CRM 15.1.3 sürümüdür.
 - Eşleme şöyledir: aday `CRM Lead`, fırsat `CRM Deal`, kişi `Contact`, kurum `CRM Organization`, görev `CRM Task`, not `FCRM Note` kaydıdır.
 - Frappe CRM'de karşılığı olmayan bilgi için yedi tablo eklendi. Adları `SP` ile başlar: hareket, teklif, teklif kalemi, zaman kaydı, kur, e-posta ayarları ve e-posta gönderimi.
@@ -887,7 +887,7 @@ Bu beş iş 22 Aralık 2026 Salı günü eklendi. Hepsi örnek sunucuyla çalı�
 
 - CRM modülü ayrı bir paket olarak derlenir. Komut `npm run build:modul` komutudur. Çıktı `dist-modul/` klasörüne yazılır.
 - Modülün giriş kodu `src/modul/` klasöründedir. Giriş işlevi `crmModulunuBagla` işlevidir.
-- Panel deposu `/Users/w6x/Developer/admin-panel` klasöründedir. Dal `feat/crm-modul` dalıdır. Commit atılmadı.
+- Panel deposu `admin-panel` deposudur. Dal `feat/crm-modul` dalıdır. Commit atılmadı.
 - Panel modülü `npm run sync:crm-modul` komutuyla kendi `public/crm-modul/` klasörüne kopyalar.
 - Panelin `/crm` adresleri artık bu modülü gösterir. Gösteren dosya `CrmModulHost.vue` dosyasıdır.
 - Eski Vue ekranları silinmedi. Eski ekranlar `/crm-eski` adresinde durur.
@@ -1017,7 +1017,7 @@ Proje sahibi 22 Aralık 2026 Salı günü destek taleplerinin de bu modülle bir
 - Ön yüz modülü `tradehub-tr/admin-panel` deposuna hazır derlenmiş dosya olarak bağlanır. Panel Vue 3 ile yazılmıştır.
 - Çakışmada bu depodaki sözleşme ve ekranlar geçerlidir. Bu, proje sahibinin kararıdır.
 - İki depodaki "üç ajanlı inceleme" kuralı bu iş için istisnayla kalktı. Proje sahibi ekibe kendisi haber verecek.
-- Commit iş bitince atılacak. Depolar yerelde `/Users/w6x/Developer/tradehub_core` ve `/Users/w6x/Developer/admin-panel` klasörlerindedir.
+- Commit iş bitince atılacak. Depolar `tradehub_core` ve `admin-panel` depolarıdır.
 - `tradehub_core` içindeki hakediş yapısı (`Field Commission`) bu depodaki hakediş ekranlarıyla henüz eşleştirilmedi.
 
 ## Bağımsız incelemeden işlenenler
