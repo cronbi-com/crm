@@ -12,8 +12,18 @@ import json
 import frappe
 from werkzeug.wrappers import Response
 
+from sales_partner_core.baglam import baglam_al
 from sales_partner_core.crm.yetki import crm_baglami
-from sales_partner_core.yapay_zeka import ayarlar, belge_isi, cagri
+from sales_partner_core.yapay_zeka import (
+    aciklama,
+    akilli_suzgec,
+    alan_asistani,
+    ayarlar,
+    belge_isi,
+    cagri,
+    hakedis_ozeti,
+    uretken,
+)
 from sales_partner_core.yapay_zeka.cekirdek import belge
 
 KOD = r"(?P<kod>[a-z0-9][a-z0-9_-]{0,63})"
@@ -129,10 +139,63 @@ def belge_sonuc(isi: str) -> Response:
     return _json(belge_isi.sonuc(crm_baglami(), isi))
 
 
-IS = r"(?P<isi>[A-Za-z0-9_-]+)"
+def alan_onerisi() -> Response:
+    """Tek alan için öneri. Kayda yazmaz: öneriyi kullanıcı formun kendi kaydetme ucuyla kaydeder."""
+    return _json(alan_asistani.alan_onerisi(crm_baglami(), _secret_govde()))
 
-YOLLAR = [
-    ("GET", r"yapay-zeka/durum", durum_getir),
+
+def form_onerisi() -> Response:
+    return _json(alan_asistani.form_onerisi(crm_baglami(), _secret_govde()))
+
+
+def crm_aciklamasi(tur: str, kimlik: str) -> Response:
+    """CRM kaydının, listesinin, raporunun ya da sayısının açıklaması. Hakediş türleri bu uca düşmez."""
+    return _json(aciklama.acikla(crm_baglami(), f"crm-{tur}", kimlik, frappe.request.args.get("donem")))
+
+
+def aciklama_turleri() -> Response:
+    return _json(aciklama.turler(crm_baglami()))
+
+
+def ozet_getir(nesne: str, kimlik: str) -> Response:
+    """Kaydın özeti. CRM türünde açıklamayla aynı gövdedir. Hakediş türünde kurallı açıklamanın üstüne özet eklenir."""
+    if nesne.startswith("crm-"):
+        b = crm_baglami()
+        govde, veri = aciklama.kural_aciklamasi(b, nesne, kimlik)
+        return _json(aciklama.zenginlestir(b, govde, veri, "ozet"))
+    # Hakediş türünde oturum hakediş uçlarındaki gibi okunur: CRM izni aranmaz.
+    return _json(hakedis_ozeti.ozetle(baglam_al(), nesne, kimlik, frappe.request.args.get("ortak")))
+
+
+def taslak_yaz() -> Response:
+    """Taslak metni. Hiçbir şey gönderilmez ve kayda yazılmaz."""
+    return _json(uretken.taslak(crm_baglami(), _secret_govde()))
+
+
+def siradaki_adim(tur: str, kimlik: str) -> Response:
+    return _json(uretken.siradaki_adim(crm_baglami(), tur, kimlik))
+
+
+def rapor_anlatisi(tur: str) -> Response:
+    return _json(uretken.rapor_anlatisi(crm_baglami(), tur))
+
+
+def suzgec_coz() -> Response:
+    """Düz cümleden denetlenmiş süzgeç nesnesi. SQL dönmez."""
+    return _json(akilli_suzgec.coz(crm_baglami(), _secret_govde()))
+
+
+def suzgec_ekranlari() -> Response:
+    return _json(akilli_suzgec.ekranlar(crm_baglami()))
+
+
+IS = r"(?P<isi>[A-Za-z0-9_-]+)"
+# Tür adı düz yazılır: küçük harf ve tire. Kimlik eğik çizgi dışında her harfi kabul eder.
+TUR = r"(?P<tur>[a-z][a-z-]{0,39})"
+NESNE = r"(?P<nesne>[a-z][a-z-]{0,39})"
+
+# Ayar uçları: yalnız sistem yöneticisi açar. Bu tabloya eklenen her ucun yetki testi olmalıdır.
+AYAR_YOLLARI = [
     ("GET", r"yapay-zeka/ayarlar", ayarlari_getir),
     ("PATCH", r"yapay-zeka/ayarlar", ayarlari_degistir),
     ("POST", r"yapay-zeka/saglayicilar", saglayici_ekle),
@@ -146,6 +209,11 @@ YOLLAR = [
     ("GET", r"yapay-zeka/kullanim", kullanim_getir),
     ("GET", r"yapay-zeka/gecisler", gecisleri_getir),
     ("GET", r"yapay-zeka/rapor", raporu_getir),
+]
+
+# Özellik uçları: oturumu açık kullanıcı kendi izniyle kullanır. İzni iş kuralı denetler.
+OZELLIK_YOLLARI = [
+    ("GET", r"yapay-zeka/durum", durum_getir),
     ("POST", r"yapay-zeka/belge/plan", belge_planla),
     ("GET", rf"yapay-zeka/belge/{IS}", belge_durum),
     ("POST", rf"yapay-zeka/belge/{IS}/baslat", belge_baslat),
@@ -154,4 +222,17 @@ YOLLAR = [
     ("POST", rf"yapay-zeka/belge/{IS}/duraklat", belge_duraklat),
     ("POST", rf"yapay-zeka/belge/{IS}/iptal", belge_iptal),
     ("GET", rf"yapay-zeka/belge/{IS}/sonuc", belge_sonuc),
+    ("POST", r"yapay-zeka/alan-onerisi", alan_onerisi),
+    ("POST", r"yapay-zeka/form-onerisi", form_onerisi),
+    ("GET", r"yapay-zeka/aciklama-turleri", aciklama_turleri),
+    ("POST", r"yapay-zeka/taslak", taslak_yaz),
+    ("GET", rf"yapay-zeka/siradaki-adim/{TUR}/{KIMLIK}", siradaki_adim),
+    ("GET", rf"yapay-zeka/rapor-anlatisi/{TUR}", rapor_anlatisi),
+    ("POST", r"yapay-zeka/suzgec", suzgec_coz),
+    ("GET", r"yapay-zeka/suzgec/ekranlar", suzgec_ekranlari),
+    ("GET", rf"yapay-zeka/ozet/{NESNE}/{KIMLIK}", ozet_getir),
+    # Bu yol hakediş açıklama yolundan önce denenir ve yalnız `crm-` ile başlayan türü alır.
+    ("GET", rf"aciklama/crm-{TUR}/{KIMLIK}", crm_aciklamasi),
 ]
+
+YOLLAR = [*AYAR_YOLLARI, *OZELLIK_YOLLARI]

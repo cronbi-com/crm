@@ -70,7 +70,7 @@ describe('ödemeler örnek API: liste, sayfa ve özet', () => {
     expect(liste).toMatchObject({
       gorunen: 28,
       sayfa: 3,
-      cumle: '28 ödemenin 28 tanesi görünüyor.',
+      cumle: '28 ödemenin hepsi görünüyor.',
     });
   });
 
@@ -154,7 +154,7 @@ describe('ödemeler örnek API: liste, sayfa ve özet', () => {
     });
     expect(liste.durum_ozeti?.siradaki?.dokum?.odenecek).toBe(87392.04);
     expect(liste.gunler).toEqual([{ odeme_tarihi: '2026-11-30', sayi: 1, toplam: 72826.7 }]);
-    expect(liste.cumle).toBe('1 ödemenin 1 tanesi görünüyor.');
+    expect(liste.cumle).toBe('1 ödeme görünüyor.');
   });
 
   it('ortağın yapılan listesi iki sayfadır', async () => {
@@ -163,7 +163,7 @@ describe('ödemeler örnek API: liste, sayfa ve özet', () => {
     const ikinci = await listeAl('yapilan', 2);
     expect(ilk.odeme_talepleri).toHaveLength(12);
     expect(ikinci.odeme_talepleri).toHaveLength(7);
-    expect(ikinci.cumle).toBe('19 ödemenin 19 tanesi görünüyor.');
+    expect(ikinci.cumle).toBe('19 ödemenin hepsi görünüyor.');
     expect(ilk.odeme_talepleri.every((t) => t.dokum !== undefined)).toBe(true);
   });
 

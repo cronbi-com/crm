@@ -289,6 +289,16 @@ Bu bölümdeki adımlar gerçek bir Frappe 16 sitesinde ya da Press üzerinde de
 - Site Frappe 16 ise Frappe'nin kendi ekranında girilen anahtar da kullanılır. Ek bir iş gerekmez.
 - Kullanım kaydı kullanıcının e-postasını taşır. Kaydı yalnız sistem yöneticisi okur.
 
+
+### Üçüncü turun kurulum notları
+
+- Bu sürüm `SP YZ Belge Isi` kayıt türüne iki alan ekler: `tekil_anahtar` ve `okunan_sayfa`.
+  Sürümü aldıktan sonra `bench migrate` çalıştırın. Göç `tekil_anahtar` alanına tekil dizin kurar.
+- Yeni kayıt türü yoktur ve veri taşıyan bir yama yoktur. Eski iş kayıtlarında `tekil_anahtar` boş kalır.
+- Yapay zekâ özellikleri cevabı 10 dakika Redis'te saklar. Bunun için sitenin bugünkü Redis önbelleği kullanılır. Ek ayar gerekmez.
+- 20 MB üstündeki belgenin planı arka plan işinde hazırlanır. İş `long` kuyruğuna girer. Kuyruk işçisi çalışıyor olmalıdır.
+- Zamanlanmış iş eklenmedi.
+
 ## 7. Tarayıcıdan doğrulama
 
 Aşağıdaki adresleri tarayıcının adres çubuğuna yazın. `<site>` yerine sitenin adresini yazın.

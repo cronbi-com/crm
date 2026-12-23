@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from . import kapanis, ozetler, sayi, vergi
+from . import kapanis, odeme_listesi, ozetler, sayi, vergi
 from .eylem import izinli, izinsiz
 from .gorunum import Gorunum
 from .hata import Hata, ay_gecersiz, gecersiz_govde, kayit_yok, yalniz_sahip
@@ -65,9 +65,10 @@ def kapanisi_baslat(depo, b, ay):
 # ---------------------------------------------------------------------------
 
 
-def _guncel_talep(g: Gorunum, talep: dict) -> dict:
-    """Yüklenen belge talebin belge durumunu "geldi" yapar."""
-    yuklendi = talep["no"] in g.depo.belge_dosyalari() and talep["belge_durumu"] == "bekleniyor"
+def _guncel_talep(g: Gorunum, talep: dict, belgeler: dict | None = None) -> dict:
+    """Yüklenen belge talebin belge durumunu "geldi" yapar. `belgeler` verilirse yüklenen belgeler yeniden okunmaz."""
+    belgeler = g.depo.belge_dosyalari() if belgeler is None else belgeler
+    yuklendi = talep["no"] in belgeler and talep["belge_durumu"] == "bekleniyor"
     return {**talep, "belge_durumu": "geldi" if yuklendi else talep["belge_durumu"]}
 
 
@@ -82,7 +83,9 @@ def gorunen_talepler(g: Gorunum, b) -> list:
     """Görülebilen ödeme talepleri. Yeni ay öncedir."""
     if not b.personel:
         etkin_ortak_kodu(b)
-    liste = [_ortak_gorunumu(_guncel_talep(g, t)) for t in g.odeme_talepleri if gorebilir(g, b, t["ortak_kodu"])]
+    # Yüklenen belgeler bir kez okunur. Eski kod bu listeyi talep başına yeniden okuyordu.
+    belgeler = g.depo.belge_dosyalari()
+    liste = [_ortak_gorunumu(_guncel_talep(g, t, belgeler)) for t in g.odeme_talepleri if gorebilir(g, b, t["ortak_kodu"])]
     liste.sort(key=lambda t: t["no"])
     liste.sort(key=lambda t: t["ay"], reverse=True)
     return liste
@@ -99,14 +102,19 @@ def odeme_ozeti(g: Gorunum, talepler: list) -> dict:
     return {"yil": yil, "odenen_toplam": yuvarla(sum(t["tutar"] for t in odenenler)), "odenen_sayisi": len(odenenler)}
 
 
-def odemeleri_getir(depo, b):
-    """`GET /odemeler`. Ortak kendi taleplerini, yönetim ekibi projenin taleplerini alır."""
+def odemeleri_getir(depo, b, durum=None, sayfa=None):
+    """`GET /odemeler`. Ortak kendi taleplerini, yönetim ekibi projenin taleplerini alır.
+
+    `durum` verilmezse bütün talepler gelir. `durum` "bekleyen" ya da "yapilan" ise o listenin istenen sayfası gelir.
+    Sıra, sayfa, özet, gün başlıkları ve sayaç cümlesi `odeme_listesi.py` dosyasındadır.
+    """
     g = Gorunum(depo, b.proje)
     talepler = gorunen_talepler(g, b)
-    return 200, {
-        "ozet": odeme_ozeti(g, talepler),
-        "odeme_talepleri": [{**t, "dokum": vergi.vergi_dokumu(t, _profil(g, t["ortak_kodu"]))} for t in talepler],
-    }
+
+    def dokumlu(talep: dict) -> dict:
+        return {**talep, "dokum": vergi.vergi_dokumu(talep, _profil(g, talep["ortak_kodu"]))}
+
+    return 200, odeme_listesi.yanit(b, talepler, odeme_ozeti(g, talepler), durum, sayfa, dokumlu)
 
 
 # ---------------------------------------------------------------------------

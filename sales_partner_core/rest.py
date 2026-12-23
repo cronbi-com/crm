@@ -17,6 +17,7 @@ from werkzeug.wrappers import Response
 from sales_partner_core import kararlar, taslaklar
 from sales_partner_core.asistan import calisma, canli, geri_bildirim, kurallar
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al
+from sales_partner_core.crm import ozet_yollari
 from sales_partner_core.crm import yollar as crm_yollari
 from sales_partner_core.crm.yetki import crm_baglami
 from sales_partner_core.hakedis import yollar as hakedis_yollari
@@ -134,7 +135,8 @@ def sor() -> Response:
     return json_yaniti(
         {
             "soru": soru,
-            "uretim": yazilan["uretim"],
+            # Model cevabının adı `model` adıdır. Eski istemci `X-Uretim-Surumu: 1` başlığıyla `yapay_zeka` alır.
+            "uretim": canli.uretim_gorunumu(yazilan["uretim"]),
             "kip": kip,
             "zaman": kurallar.zaman(),
             "cevap": yazilan["metin"],
@@ -243,6 +245,8 @@ YOLLAR = [
     *yapay_zeka_yollari.YOLLAR,
     # CRM uçları kendi modülündedir. E-posta ve teklif PDF uçları bu tabloda yoktur.
     *crm_yollari.YOLLAR,
+    # Bugün ve Dashboard sayfalarının altı ucu. Yalnız okurlar. Yol tablosu `crm/ozet_yollari.py` dosyasındadır.
+    *ozet_yollari.YOLLAR,
     # Hakediş uçları kendi modülündedir. Yolların CRM ve asistan yollarıyla çakışmadığı testle denetlenir.
     *hakedis_yollari.HAKEDIS_YOLLARI,
     # Kurallı uçlar: süren işler, arama, süzgeç, açıklama ve rapor. İşleri hakediş modülündedir.

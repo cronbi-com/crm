@@ -158,6 +158,12 @@ Aynı işler `/api/method/sales_partner_core.api.<ad>` adreslerinden de çağrı
 | `GET /yetkiler?ekran=bugun` | `sales_partner_core.api.yetkiler` | 200, 400 |
 | `GET /yonetim/kararlar` | `sales_partner_core.api.kararlar` | 200, 403 |
 | `PATCH /yonetim/kararlar` | `sales_partner_core.api.karar_ver` | 200, 400, 403, 404, 409 |
+| `GET /bugun` | yalnız REST yolu | 200, 401, 403 |
+| `GET /bugun/bolumler/{bolum}` | yalnız REST yolu | 200, 401, 403, 404 |
+| `GET /dashboard?donem=` | yalnız REST yolu | 200, 400, 401, 403 |
+| `GET /dashboard/gostergeler?donem=` | yalnız REST yolu | 200, 400, 401, 403 |
+| `GET /dashboard/grafikler/{grafik}?donem=` | yalnız REST yolu | 200, 400, 401, 403, 404 |
+| `GET /dashboard/hakedis?donem=` | yalnız REST yolu | 200, 400, 401, 403, 404 |
 | `/crm/...` | yalnız REST yolu. Yol tablosu `sales_partner_core/crm/yollar.py` dosyasındadır. | 200, 201, 202, 204, 400, 401, 403, 404, 409 |
 | Hakediş uçları | yalnız REST yolu. Yol tablosu `sales_partner_core/hakedis/yollar.py` dosyasındadır. | 200, 201, 400, 401, 403, 404, 409 |
 | `/yapay-zeka/...` | yalnız REST yolu. Yol tablosu `sales_partner_core/yapay_zeka/yollar.py` dosyasındadır. | 200, 201, 204, 400, 401, 403, 404, 409 |
@@ -245,6 +251,177 @@ Raporu olan türlerin listesi `hakedis/uclar_rapor.py` dosyasındaki `RAPOR_NESN
 7. Onay başarılı olursa `SP Karar` satırı eklenir. Taslağın durumu `onaylandi` olur.
 
 Kararların ilk hâli örnek veri dosyasındadır. Kararın şimdiki durumu `SP Karar` tablosundaki son cevaptan okunur.
+
+## Bugün ve Dashboard sayfaları
+
+Altı uç iki sayfayı besler. Yol tablosu `sales_partner_core/crm/ozet_yollari.py` dosyasındadır.
+
+- Bugün sayfası "Bugün ne yapmalıyım?" sorusunu cevaplar.
+- Dashboard sayfası "İş nasıl gidiyor?" sorusunu cevaplar.
+- Bütün cümleleri ve bütün sayıları backend yazar. Frontend hesap yapmaz.
+- Backend adres yazmaz. Backend sayfanın kimliğini, yol parametrelerini ve süzgeci verir. Adresi frontend kurar.
+- Rol ve proje oturumdan gelir. İstekteki rol ve proje parametresi okunmaz.
+- Altı uç yalnız okur. Hiçbir satır yazmaz. Zamanlanmış iş kullanmaz.
+
+| Uç | Ne döner? |
+|---|---|
+| `GET /bugun` | Günün tarihi, özet cümlesi, tek ana eylem ve rolün gördüğü bölümler. |
+| `GET /bugun/bolumler/{bolum}` | Bölümün cümlesi, toplamı ve en çok 7 satırı. |
+| `GET /dashboard` | Dönem, dönemin özet cümlesi ve rolün gördüğü grafikler. |
+| `GET /dashboard/gostergeler` | Dönemin ana rakamları. Her rakam önceki dönemle karşılaştırılır. |
+| `GET /dashboard/grafikler/{grafik}` | Grafiğin özet cümlesi, serileri ve tablosu. |
+| `GET /dashboard/hakedis` | Dönemin bittiği ayın hakediş özeti. |
+
+Bölüm kimlikleri `once`, `isler`, `bekleyenler`, `yeniler` ve `para` olur. Grafik kimlikleri `huni`, `zaman`, `temsilciler`, `talepler` ve `kayip-nedenleri` olur.
+
+Her parça ayrı istektir ve tek başına çalışır. Bir bölüm hata verirse öteki bölümler çalışmayı sürdürür.
+
+### Kim neyi görür
+
+| Parça | Sahip | Muhasebe | Operasyon | Ağ lideri ve ortak |
+|---|---|---|---|---|
+| Geciken ve bugünkü işler | Projenin işleri | Yalnız para işleri | Projenin işleri | Kendi işleri |
+| Bekleyen kararlar | Görür | Yalnız ay kapanışı | Görmez | Görmez |
+| "Bugün para" bölümü | Tahsilat ve ödenecek tutar | Yapılacak ödemeler | Görmez | Kazancı ve ödemesi |
+| Satış rakamları ve grafikler | Projenin | Görmez | Projenin | Kendi kayıtlarının |
+| "Temsilciye göre satış" grafiği | Görür | Görmez | Görür | Görmez |
+| Hakediş bölümü | Hepsini görür | Kararlar hariç görür | Görmez | Kendi hakedişini görür |
+
+- Rolün görmediği bölüm ve grafik 404 döner.
+- Ortak yalnız sorumlusu olduğu kaydı görür. Ağ lideri ekibinin kayıtlarını da görür.
+- Yönetim ekibi yalnız kendi projesinin kaydını görür. Öteki projenin kaydı hiçbir sayıya ve cümleye girmez.
+- Destek talebinde görme kuralı `GET /crm/destek/talepler` ucundaki kuraldır. Kod o kuralı yeniden yazmaz, çağırır.
+- Para rakamları `GET /ozet` ucundaki rakamlarla aynıdır.
+
+Profili olmayan kullanıcı için kural CRM uçlarındaki kuraldır. Para bilgisinde hakediş uçlarının kuralı geçerlidir:
+
+- Profili olmayan hesap para bilgisi almaz.
+- Ortak kodu olmayan ortak hesabı da para bilgisi almaz.
+- Bu hesaplarda "Bugün para" bölümü ve hakediş bölümü 404 döner.
+
+### "Bugün" nasıl belirlenir
+
+- Backend zamanı tek işlevden okur: `sales_partner_core.crm.bugun.simdi`. Testler bu işlevi değiştirir.
+- Zaman CRM uçlarının zamanıdır. `sp_simdi` ve `sp_bugun` site ayarları burada da geçerlidir.
+- Ayar yoksa backend sunucunun gerçek zamanını kullanır.
+- Zaman sitenin saat dilimindedir. Gün sitenin saat diliminde gece yarısı değişir.
+- Önceki iş günü hafta sonunu atlar. Pazartesinin önceki iş günü cumadır. Resmî tatiller hesaba girmez.
+- Hakediş rakamları da aynı güne bakar. Bölüm, o günün ayını gösterir.
+
+### Dönem
+
+Dashboard uçları `donem` parametresini alır. Değerler `bu-hafta`, `bu-ay` ve `bu-ceyrek` olur.
+
+- Parametre yoksa backend `bu-ay` dönemini kullanır.
+- Bilinmeyen dönem 400 döner. Hata kodu `donem-gecersiz` olur.
+- Dönem bugünde biter. Hafta pazartesi günü başlar.
+- Önceki dönem bir önceki haftanın, ayın ya da çeyreğin aynı gün sayısıdır.
+- Önceki dönem kendi sınırını aşmaz. Örneğin 31 Mart günü önceki dönem şubat ayının tamamıdır.
+- Fırsatın kapandığı gün, "Kazanıldı" ya da "Kaybedildi" aşamasına geçtiği gündür.
+- Geçiş kaydı yoksa backend beklenen kapanış gününü kullanır.
+
+### Satırların kaynağı
+
+| Satır | Kaynak |
+|---|---|
+| Görev | `CRM Task`. Saati yazılmış görev saatli işlerin arasına girer. |
+| Görüşme | Kullanıcının bugünkü saatli `Event` kaydı. Bağlı Google takviminin kayıtları bu tabloya gelir. |
+| Destek talebi | `HD Ticket`. Çözüm süresi önceliğe göre hesaplanır. |
+| Fırsat | `CRM Deal`. Beklenen kapanış günü geçen açık fırsat. |
+| Atama | `SP CRM Bildirim`. Kullanıcının okunmamış atama bildirimi. |
+| Karar ve ay kapanışı | Hakediş modülü. Liste `GET /yonetim/kararlar` ucundaki listedir. |
+| Ödeme, belge ve kazanç | Hakediş modülü. |
+| Ödeme bildirimi | `SP CRM Odeme Bildirimi`. Onay bekleyen abonelik ödemesi. |
+
+Satırın `kayit` alanı açıklanabilen kaydı gösterir. Frontend yapay zekâ düğmesini yalnız bu alan doluyken çizer.
+Backend alanı ancak `GET /aciklama/{nesne}/{kimlik}` ucu o kaydı o kullanıcıya açıklıyorsa doldurur.
+Açıklama sabit kurallarla üretilir. Yapay zekâ modeli kullanılmaz.
+
+### Sorgular
+
+- Sayılar ve toplamlar veritabanında hesaplanır. Sorgular `crm/ozet_sorgulari.py` dosyasındadır.
+- Sorgular `frappe.qb` ile kurulur. Değerler girdi olarak gider. Döngüde sorgu yoktur.
+- Görme ölçütü sorgunun içindedir. Ölçüt `Kapsam.sahip` işlevindedir.
+- Bu uçlar liste uçlarının deposunu kullanmaz. O depo bütün kayıtları okur.
+- Hakediş rakamları hakediş modülünün görünümünden okunur. O görünüm projenin bütün satırlarını okur.
+
+### Sınırlar
+
+- Takvim kaydı işin nasıl yapılacağını söylemez. Görüşme satırının cümlesi yalnız kaydın saatini söyler.
+- Microsoft Takvim kayıtları backend'e gelmez. Görüşme satırı yalnız Frappe'nin `Event` tablosundan okunur.
+- Görüşme satırı CRM kaydına ancak takvim kaydının katılımcısı bir CRM kaydıysa bağlanır.
+- Frappe CRM'in satır izni bu sorgularda ayrıca uygulanmaz. Uçlar tablonun okuma iznini denetler.
+- Destek talepleri en çok 5.000 aday talepten süzülür. Sınır liste ucundaki sınırdır.
+
+### Testler
+
+```sh
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.crm.test_bugun_cumleleri
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.crm.test_bugun_dashboard
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.crm.test_bugun_dashboard_http
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.crm.test_bugun_sozlesme
+```
+
+- İlk dosya saf testtir. Cümleleri ve dönem tanımlarını dener.
+- İkinci dosya altı ucu her rolle ve iki projeyle dener. Yalıtımı iki yönde dener.
+- Üçüncü dosya çalışan sunucuya gerçek istek atar. Parola `SP_ORNEK_PAROLA` değişkeninden okunur.
+- Dördüncü dosya gerçek yanıtları frontend deposundaki OpenAPI şemalarıyla karşılaştırır.
+- Şema klasörünün yeri `SP_SOZLESME_KLASORU` değişkeniyle verilir. Klasör yoksa test atlanır.
+
+## Ödemeler listesi
+
+`GET /odemeler` ucu iki sorgu değeri alır. İkisi de isteğe bağlıdır.
+
+| Sorgu | Değer | Anlamı |
+|---|---|---|
+| `durum` | `bekleyen` ya da `yapilan` | İstenen liste. |
+| `sayfa` | 1 ya da daha büyük tam sayı | İstenen sayfa. Değer yoksa backend 1 kullanır. |
+
+- `durum` yoksa yanıt eskisi gibidir. Bütün talepler gelir ve yeni ay öncedir. Yanıta yalnız `durum_ozeti` eklenir.
+- `durum` varsa yalnız o listenin istenen sayfası gelir. Bir sayfada 12 ödeme vardır.
+- Bekleyen listede durumu "ödendi" olmayan talepler vardır. Yapılan listede durumu "ödendi" olan talepler vardır.
+- Son sayfadan sonraki sayfa hata değildir. Liste boş gelir.
+
+Sıra kuralı şudur:
+
+- Bekleyen listede ödeme günü yakın olan önce gelir. Aynı günde eski ay önce gelir.
+- Yapılan listede yeni ödeme günü önce gelir. Aynı günde yeni ay önce gelir.
+- Aynı ayda ortak adı Türkçe alfabe sırasıyla gelir. Adlar da eşitse talep numarası küçük olan önce gelir.
+
+Yanıta eklenen alanlar şunlardır:
+
+| Alan | Ne zaman gelir | Anlamı |
+|---|---|---|
+| `durum_ozeti` | Her yanıtta | Bekleyen ve yapılan ödemelerin özeti. Listeye ve sayfaya bağlı değildir. |
+| `gunler` | `durum` varsa | Sayfadaki satırların ödeme günleri. Günün sayısı ve toplamı o günün bütün ödemelerini kapsar. |
+| `toplam`, `gorunen`, `sayfa`, `sayfa_sayisi` | `durum` varsa | Sayfa bilgisi. |
+| `cumle` | `durum` varsa | Sayaç cümlesi. Backend yazar. |
+
+Sayaç cümlesi dört kalıptan biridir:
+
+| Durum | Cümle |
+|---|---|
+| Hiç ödeme yok | "Gösterilecek ödeme yok." |
+| Tek ödeme var | "1 ödeme görünüyor." |
+| Ödemelerin hepsi geldi | "28 ödemenin hepsi görünüyor." |
+| Ödemelerin bir kısmı geldi | "305 ödemenin 12 tanesi görünüyor." |
+
+Geçersiz değer 400 döner:
+
+- Geçersiz `durum` için kod `durum-gecersiz` olur. Cümle "Liste bekleyen ya da yapilan olmalı." olur.
+- Geçersiz `sayfa` için kod `sayfa-gecersiz` olur. Cümle "Sayfa 1 ya da daha büyük bir tam sayı olmalı." olur.
+
+Yetki kuralı değişmedi:
+
+- Ortak ve ağ lideri yalnız kendi ödemelerini görür.
+- Sahip, muhasebe ve operasyon kendi projesindeki bütün ortakların ödemelerini görür.
+- Özet sayıları da yalnız bu ödemeleri sayar. Öteki projenin ödemesi hiçbir sayıya girmez.
+
+Kod `hakedis/odeme_listesi.py` dosyasındadır. Testler `hakedis/test_odeme_listesi.py` ve `hakedis/test_odeme_sayfalari.py` dosyalarındadır.
+
+- Hakediş modülü projenin taleplerini okur. Sıralama ve sayfa bellekte yapılır.
+- Proje süzgeci sorgudadır. Ortağın kendi talepleri bellekte seçilir.
+- Yüklenen belgeler istek başına bir kez okunur. Eski kod bu listeyi talep başına yeniden okuyordu.
 
 ## CRM
 
@@ -1451,6 +1628,95 @@ Adımlar ve ölçülen süreler [docs/KURULUM-PRESS.md](docs/KURULUM-PRESS.md) d
 - Durum, aşama, kaynak ve kayıp nedeni eşlemesi masaüstünde değişir: kayıttaki `sp_kod` alanı yazılabilir.
 - Testler `crm/test_canli_kurulum.py` dosyasındadır.
 
+### Liste sayfaları ve arama
+
+Altı liste sayfa sayfa istenebilir. Listeler aday, fırsat, kişi, kurum, görev ve destek talebi listeleridir.
+
+| Uç | Listenin alanı | Aranan alanlar |
+|---|---|---|
+| `GET /crm/adaylar` | `adaylar` | `ad`, `kurum_adi` |
+| `GET /crm/firsatlar` | `firsatlar` | `ad`, `kurum_adi` |
+| `GET /crm/kisiler` | `kisiler` | `ad`, `kurum_adi` |
+| `GET /crm/kurumlar` | `kurumlar` | `ad`, `sehir` |
+| `GET /crm/gorevler` | `gorevler` | `baslik`, `kayit_adi` |
+| `GET /crm/destek/talepler` | `talepler` | `konu`, `musteri_adi`, `kod` |
+
+Üç sorgu değeri vardır. Üçü de isteğe bağlıdır.
+
+| Sorgu | Değer | Anlamı |
+|---|---|---|
+| `sayfa` | 1 ya da daha büyük tam sayı | İstenen sayfa. |
+| `sayfa_boyutu` | 1 ile 200 arasında tam sayı | Bir sayfadaki en çok kayıt sayısı. Değer yoksa backend 50 kullanır. |
+| `ara` | En çok 80 harfli metin | Aranan metin. |
+
+- `sayfa` yoksa liste sayfalanmaz. Yanıt eskisiyle aynıdır ve `sayfalama` alanı yoktur.
+- `sayfa` varsa yalnız o sayfanın kayıtları gelir. Yanıta `sayfalama` alanı eklenir.
+- `ara` tek başına da gönderilebilir. O zaman bulunan bütün kayıtlar gelir.
+- Eski süzgeçler sayfayla ve aramayla birlikte çalışır. Örneğin `durum=yeni&ara=akın&sayfa=2` isteği geçerlidir.
+- Backend önce görünen kayıtları seçer. Sonra süzer, arar, sıralar ve sayfayı keser.
+- Son sayfadan büyük sayfa hata değildir. Liste boş gelir ve toplam yine doğrudur.
+
+`sayfalama` alanı altı değer taşır. Değerler `sayfa`, `sayfa_boyutu`, `sayfa_sayisi`, `toplam`, `gorunen` ve `cumle` değerleridir.
+
+- `toplam` süzgeçten ve aramadan geçen kayıtların sayısıdır.
+- `gorunen` ilk sayfadan bu sayfanın sonuna kadar olan kayıt sayısıdır.
+- `cumle` sayaç cümlesidir. Backend yazar. Örnek: "5.100 adayın 50 tanesi görünüyor."
+- Hiç kayıt yoksa cümle "Gösterilecek aday yok." olur. Tek kayıt varsa "1 aday görünüyor." olur.
+- Kayıtların hepsi geldiyse cümle "230 adayın hepsi görünüyor." olur.
+- Özetler ve sayılar sayfaya bağlı değildir. Örneğin aday özeti görünen bütün açık adayları sayar.
+
+Arama kuralı şudur:
+
+- Backend metnin başındaki ve sonundaki boşluğu atar. Boş metin arama yok demektir.
+- Backend büyük ve küçük harfi Türkçe kurala göre eşler. `KILIÇ` araması "Kılıç" adını bulur. `KİLİÇ` araması bulmaz.
+- Metin alanın içinde geçiyorsa kayıt bulunur.
+- Kullanıcı bir kurumu göremiyorsa o kurumun adı aramada bulunmaz.
+
+Sıra her istekte aynıdır. Her listede son ayırıcı kayıt kodudur. Böylece bir kayıt iki sayfada birden gelmez.
+
+- Kişiler ve kurumlar ada göre sıralanır. Adlar eşitse kodu küçük olan önce gelir. Bu ayırıcı sayfasız listede de geçerlidir.
+- Öteki dört listenin sırası değişmedi.
+
+Geçersiz değer 400 döner. Hata kodu `sayfa-gecersiz` olur.
+
+| Koşul | Cümle |
+|---|---|
+| `sayfa` 1'den küçük ya da tam sayı değil | "Sayfa 1 ya da daha büyük bir tam sayı olmalı." |
+| `sayfa_boyutu` 1 ile 200 arasında bir tam sayı değil | "Sayfa boyutu 1 ile 200 arasında bir tam sayı olmalı." |
+| `sayfa_boyutu` var ama `sayfa` yok | "Sayfa boyutunu sayfa numarasıyla birlikte gönderin." |
+
+Yetki kuralı değişmedi:
+
+- Ortak yalnız kendi kayıtlarının sayfasını ve toplamını alır.
+- Yönetim ekibi yalnız kendi projesinin kayıtlarını alır.
+- Başka projenin kaydı listeye, toplama ve aramaya girmez.
+
+Sayfalı istek iki adımda çalışır. Kod `crm/liste_sayfalari.py` dosyasındadır.
+
+1. Dizin sorgusu görünen kayıtların yalnız sıra, süzgeç ve arama alanlarını okur. Görme ölçütü sorgunun içindedir.
+2. Sayfa deposu yalnız o sayfanın kayıtlarını okur. Satırı eski işlev kurar.
+
+- Böylece sayfadaki satır, sayfasız listedeki satırın aynısıdır.
+- Arama ve sıralama dizinde, bellekte yapılır. Arama metni hiçbir sorguya yazılmaz.
+- Destek talepleri bu yolu kullanmaz. Talep listesi eski işlevden gelir ve sayfası o listeden kesilir.
+
+5.100 adaylı denemenin sonuçları şunlardır. Ölçüm 23 Aralık 2026 Çarşamba günü yapıldı.
+
+| İstek | Süre | Yanıtın boyutu |
+|---|---|---|
+| Sayfasız aday listesi | 307 ms | 2.288.040 bayt |
+| Aday listesinin 50 kayıtlık ilk sayfası | 61 ms | 24.267 bayt |
+| Aday listesinin 50 kayıtlık son sayfası | 67 ms | 22.522 bayt |
+| Aramalı ilk sayfa | 70 ms | 24.248 bayt |
+
+`GET /crm/gruplar` ucu sayfalanmadı. Bu uç her sütunun kayıt kodlarını tek yanıtta verir.
+
+- Aynı denemede aday panosunun yanıtı 61.589 bayt tuttu.
+- Kişi panosunun yanıtı 123.565 bayt tuttu. Kişi panosunda 1.154 sütun vardı: her kurum bir sütundur.
+- Bu uç veriyle birlikte büyür. Uca sütun sınırı ve kod sınırı eklenmesi ayrı bir iştir.
+
+Testler `crm/test_sayfalama.py`, `crm/test_liste_sayfalari.py`, `crm/test_sayfalama_http.py` ve `crm/test_sayfalama_sozlesme.py` dosyalarındadır.
+
 ### CRM'in sınırları
 
 - Örnek destek talepleri ön yüzün güncel örnek verisinden farklıdır. Davranış aynıdır, kayıtlar farklıdır.
@@ -1464,7 +1730,8 @@ Adımlar ve ölçülen süreler [docs/KURULUM-PRESS.md](docs/KURULUM-PRESS.md) d
 - Sürüm, kaydın son değişme zamanıdır. Örnek API sürümü 1, 2, 3 diye sayar. Ön yüz sürümü okumadan geri gönderir.
 - Ayarlardaki e-posta hesabı Frappe'de yoksa gönderim 409 döner.
 - Geçmişi yalnız bu uçlar yazar. Frappe CRM ekranından yapılan durum değişikliği geçmişe yazılmaz.
-- Liste uçları sayfalama yapmaz. Bir liste en çok 20.000 kayıt okur: `KAYIT_SINIRI`.
+- Sayfasız liste isteği bütün kayıtları tek yanıtta verir. Bir liste en çok 20.000 kayıt okur: `KAYIT_SINIRI`.
+- Sayfalı istek "Liste sayfaları ve arama" bölümündedir. Büyük listede frontend sayfalı isteği kullanmalıdır.
 - Sınır aşılırsa en yeni kayıtlar okunur. En eski kayıtlar panelde görünmez.
 - Eski sınır 5.000 idi ve en eski kayıtları bırakıyordu. 5.001. aday görünmüyor, yeni aday 404 dönüyordu.
 - 20.400 adaylı denemede aday listesi 0,9 saniyede geldi. Yanıtın gövdesi 8,7 MB idi.
@@ -1586,6 +1853,30 @@ Tek bir hesabın okuyamadığı büyük belge parçalanır ve parçalar bütün 
 - `GET /api/v1/yapay-zeka/rapor?grup=ozellik` belirteç raporunu verir. Gruplar: `ozellik`, `saglayici`, `anahtar`, `gun`, `proje`.
 - Ölçüm betiği: `python3.12 -m sales_partner_core.yapay_zeka.olcum`. Sayılar TASARIM.md belgesinin 14.4 bölümündedir.
 
+### Yapay zekâ özellikleri
+
+Yapay zekâ CRM'in her kayıt türüne ve her form alanına bağlıdır. Özellikler şunlardır:
+
+| Özellik | Uç |
+|---|---|
+| Alan önerisi | `POST /yapay-zeka/alan-onerisi` |
+| Form önerisi | `POST /yapay-zeka/form-onerisi` |
+| CRM açıklaması ve özeti | `GET /aciklama/crm-{tur}/{kimlik}` |
+| Hakediş kaydının özeti | `GET /yapay-zeka/ozet/{nesne}/{kimlik}` |
+| Taslak | `POST /yapay-zeka/taslak` |
+| Sıradaki adım | `GET /yapay-zeka/siradaki-adim/{tur}/{kimlik}` |
+| Akıllı süzgeç | `POST /yapay-zeka/suzgec` |
+| Rapor anlatısı | `GET /yapay-zeka/rapor-anlatisi/{rapor}` |
+
+- Hiçbir özellik kayıt değiştirmez ve e-posta göndermez. Özellik yalnız önerir ya da metin yazar.
+- Her cevap kimin ürettiğini söyler: `uretim` alanı `kural` ya da `model` değerini alır.
+- Kural bir yedekse `uretim_nedeni` nedenini tek cümleyle söyler.
+- Modelin cevabı denetlenir. Kurala uymayan öneri ve veride olmayan sayı taşıyan metin atılır.
+- Telefon ve e-posta adresi sağlayıcıya gitmez.
+- Asistan uçları model cevabına artık `model` der. Eski istemci `X-Uretim-Surumu: 1` başlığıyla `yapay_zeka` alır.
+
+Ayrıntı `docs/yapay-zeka/TASARIM.md` belgesinin 15. bölümündedir.
+
 ### Kodun yeri
 
 | Klasör | İçerik |
@@ -1612,6 +1903,8 @@ bench --site sales-partner.localhost run-tests --skip-before-tests --module sale
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_yz_http
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_belge_isi
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_flow_araclari
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_ozellikler
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_uretken
 ```
 
 Hiçbir test gerçek sağlayıcıya gitmez. Çekirdekte bir dosya değişince özet listesi yenilenir:
@@ -1747,7 +2040,7 @@ docker compose exec -T backend bench --site sales-partner.localhost \
 
 ## Sınırlar
 
-- Yapay zekâ yalnız asistan cevabının metnini yazar. Öteki cevapları kurallar verir.
+- Yapay zekâ kayıt değiştirmez. Yalnız metin yazar ve öneri verir. Sayıları ve açıklama izini her zaman kurallar üretir.
 - Yapay zekâ cevabı akış olarak gelmez. Cevap tek parça gelir ve olay günlüğünden parça parça okunur.
 - Yapay zekâ katmanı gerçek bir sağlayıcıyla denenmedi. Bütün testler sahte sağlayıcıyla çalışır.
 - Akış açık tutulmaz. Olaylar JSON ile ya da kapanan SSE yanıtıyla okunur.

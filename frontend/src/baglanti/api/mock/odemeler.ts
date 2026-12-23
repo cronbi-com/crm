@@ -135,6 +135,18 @@ export function odemeDurumOzeti(b: Baglam, talepler: Talep[]): DurumOzeti {
 }
 
 /**
+ * Listenin sayaç cümlesi. Backend aynı kuralı uygular (`hakedis/odeme_listesi.py`).
+ * Liste boşsa, tek ödeme varsa ve hepsi görünüyorsa cümle ayrı yazılır.
+ */
+export function sayacCumlesi(toplam: number, gorunen: number): string {
+  const sayi = (n: number) => n.toLocaleString('tr-TR');
+  if (toplam === 0) return 'Gösterilecek ödeme yok.';
+  if (toplam === 1) return '1 ödeme görünüyor.';
+  if (gorunen >= toplam) return `${sayi(toplam)} ödemenin hepsi görünüyor.`;
+  return `${sayi(toplam)} ödemenin ${sayi(gorunen)} tanesi görünüyor.`;
+}
+
+/**
  * İstenen listenin bir sayfası. Gün başlıkları sayfadaki satırların günleridir.
  * Günün sayısı ve toplamı o günün listedeki bütün ödemelerini kapsar.
  */
@@ -165,7 +177,7 @@ function listeSayfasi(
     gorunen,
     sayfa,
     sayfa_sayisi: Math.max(1, Math.ceil(toplam / ODEME_SAYFA_BOYU)),
-    cumle: `${toplam} ödemenin ${gorunen} tanesi görünüyor.`,
+    cumle: sayacCumlesi(toplam, gorunen),
   };
 }
 

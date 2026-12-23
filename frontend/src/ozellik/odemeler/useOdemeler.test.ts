@@ -130,7 +130,7 @@ describe('useOdemeler', () => {
     expect(m.gunler).toHaveLength(1);
     expect(m.gunler[0]).toMatchObject({ tarih: '2026-11-30', sayi: 1, toplam: 72826.7 });
     expect(m.gunler[0]?.odemeler).toHaveLength(1);
-    expect(m.sayacCumlesi).toBe('1 ödemenin 1 tanesi görünüyor.');
+    expect(m.sayacCumlesi).toBe('1 ödeme görünüyor.');
     expect(m.dahaFazlaVar).toBe(false);
   });
 
@@ -144,7 +144,7 @@ describe('useOdemeler', () => {
 
     act(() => result.current.dahaFazlaGoster());
     await waitFor(() => expect(satirNolari(result.current)).toHaveLength(19));
-    expect(result.current.sayacCumlesi).toBe('19 ödemenin 19 tanesi görünüyor.');
+    expect(result.current.sayacCumlesi).toBe('19 ödemenin hepsi görünüyor.');
     expect(result.current.dahaFazlaVar).toBe(false);
     const gunler = result.current.gunler.map((g) => g.tarih);
     expect(new Set(gunler).size).toBe(gunler.length);
@@ -284,7 +284,7 @@ describe('useOdemeler', () => {
       gorunen: 0,
       sayfa: 1,
       sayfa_sayisi: 1,
-      cumle: '0 ödemenin 0 tanesi görünüyor.',
+      cumle: 'Gösterilecek ödeme yok.',
     });
     const { result } = await modeliKur('ortak');
     expect(result.current.bos).toBe(false);

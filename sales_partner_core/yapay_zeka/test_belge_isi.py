@@ -18,10 +18,17 @@ import frappe
 from sales_partner_core import sinama
 from sales_partner_core.crm.test_crm import ORTAK, SAHIP
 from sales_partner_core.yapay_zeka import belge_isi, belge_okuyucu, cagri
+from sales_partner_core.yapay_zeka.cekirdek import belge
 from sales_partner_core.yapay_zeka.cekirdek.sinama import yanit
 from sales_partner_core.yapay_zeka.cekirdek.test_belge import KOTA, SahteSaglayici
 from sales_partner_core.yapay_zeka.depo import ANAHTAR, KULLANIM
-from sales_partner_core.yapay_zeka.test_frappe_tarafi import KEY_1, KEY_2, KEY_3, YzTesti, kesinlestirmesiz
+from sales_partner_core.yapay_zeka.test_frappe_tarafi import (
+    KEY_1,
+    KEY_2,
+    KEY_3,
+    YzTesti,
+    kesinlestirmesiz,
+)
 
 GOREV = "Belgedeki ödeme koşullarını özetleyin."
 ISI, PARCA = belge_isi.ISI, belge_isi.PARCA
@@ -355,3 +362,108 @@ class TestIncelemeBulgulariBelge(BelgeIsiTesti):
             bozuk.write(b"%PDF-1.4 bu bir pdf degil")
         durum, cevap = self.uc("POST", "plan", {"dosya": dosya, "gorev": GOREV})
         self.assertEqual((durum, cevap["kod"], cevap["mesaj"]), (400, "dosya-okunamadi", "Dosya okunamadı. Dosya bozuk ya da şifreli olabilir."))
+
+
+class TestPlanKilidiVeArkaPlan(BelgeIsiTesti):
+    """Aynı dosya için iki plan açılmaz. Büyük dosyanın sayfaları web isteğinde sayılmaz."""
+
+    def is_sayisi(self) -> int:
+        return frappe.db.count(ISI)
+
+    def test_iki_istek_ayni_anda_gelse_de_tek_is_acilir(self):
+        dosya = self.dosya("yaris.pdf", pdf_uret(12))
+        ilk = self.planla(dosya)
+        # Yarış: ikinci istek ilk işi göremeden kayıt açmayı dener. Veritabanının tekil kilidi ikinci kaydı reddeder.
+        # İki arama da kör edilir: ikinci kaydı yalnız veritabanının tekil dizini durdurabilir.
+        with patch.object(belge_isi, "_onceki_is", lambda anahtar: None), patch.object(belge_isi, "_anahtarsiz_eski_is", lambda b, ozet, gorev: None):
+            ikinci = self.planla(dosya)
+        self.assertEqual(ikinci["kod"], ilk["kod"])
+        self.assertEqual(self.is_sayisi(), 1)
+        self.assertEqual(len(frappe.db.get_value(ISI, ilk["kod"], "tekil_anahtar")), 64)
+        # Başka görev başka iştir.
+        ucuncu = self.planla(dosya, "Belgedeki tarihleri listeleyin.")
+        self.assertNotEqual(ucuncu["kod"], ilk["kod"])
+        self.assertEqual(self.is_sayisi(), 2)
+
+    def test_iptal_edilen_isin_dosyasi_yeniden_planlanabilir(self):
+        dosya = self.dosya("iptal.pdf", pdf_uret(12))
+        ilk = self.planla(dosya)
+        durum, cevap = self.uc("POST", f"{ilk['kod']}/iptal")
+        self.assertEqual((durum, cevap["durum"]), (200, "iptal"), cevap)
+        yeni = self.planla(dosya)
+        self.assertNotEqual(yeni["kod"], ilk["kod"])
+        self.assertEqual(yeni["durum"], "planlandi")
+
+    def buyuk_plan(self, dosya: str):
+        with patch.object(belge_isi, "BUYUK_DOSYA_BAYT", 0), patch.object(frappe, "enqueue") as kuyruk:
+            plan = self.planla(dosya)
+        return plan, kuyruk
+
+    def plani_hazirla(self, kod: str, adim: int = 50) -> list:
+        yazilan: list = []
+        asil = belge_isi._ilerleme_yaz
+
+        def izle(kod_, okunan, toplam):
+            yazilan.append((okunan, toplam))
+            asil(kod_, okunan, toplam)
+
+        with kesinlestirmesiz(), patch.object(belge_isi, "PLAN_ILERLEME_ADIMI", adim), patch.object(belge_isi, "_ilerleme_yaz", izle):
+            belge_isi.plani_hazirla(kod)
+        return yazilan
+
+    def test_buyuk_dosyanin_sayfalari_arka_planda_sayilir_ve_ilerleme_gercektir(self):
+        dosya = self.dosya("buyuk.pdf", pdf_uret(260))
+        with patch.object(belge.Plan, "__init__", side_effect=AssertionError("Plan web isteğinde kurulmamalı.")):
+            plan, kuyruk = self.buyuk_plan(dosya)
+        kod = plan["kod"]
+        self.assertEqual((plan["durum"], plan["plan"]), ("planlaniyor", None))
+        self.assertEqual(plan["plan_ilerleme"], {"okunan_sayfa": 0, "sayfa_sayisi": None})
+        self.assertEqual(plan["cumle"], belge_isi.DURUM_CUMLELERI["planlaniyor"])
+        self.assertEqual(kuyruk.call_count, 1)
+        self.assertEqual(kuyruk.call_args.args[0], "sales_partner_core.yapay_zeka.belge_isi.plani_hazirla")
+        self.assertEqual((kuyruk.call_args.kwargs["kod"], kuyruk.call_args.kwargs["job_id"], kuyruk.call_args.kwargs["deduplicate"]), (kod, f"sp-yz-belge-plan::{kod}", True))
+        # Plan hazır olmadan iş başlamaz.
+        durum, cevap, baslatma = self.baslat(kod)
+        self.assertEqual((durum, cevap["kod"], baslatma.call_count), (409, "plan-hazir-degil", 0))
+        # Aynı dosya için ikinci istek aynı işi döner. Kuyruğa ikinci plan işi girmez.
+        ikinci, ikinci_kuyruk = self.buyuk_plan(dosya)
+        self.assertEqual((ikinci["kod"], ikinci_kuyruk.call_count, self.is_sayisi()), (kod, 0, 1))
+        yazilan = self.plani_hazirla(kod)
+        # İlerleme gerçek sayfa sayısıdır: 50 sayfada bir yazılır ve son yazı toplamdır.
+        self.assertEqual(yazilan, [(50, 260), (100, 260), (150, 260), (200, 260), (250, 260), (260, 260)])
+        frappe.set_user(SAHIP)
+        durum, hazir = self.uc("GET", kod)
+        self.assertEqual((durum, hazir["durum"], hazir["plan"]["sayfa_sayisi"]), (200, "planlandi", 260))
+        self.assertEqual(hazir["plan_ilerleme"], {"okunan_sayfa": 260, "sayfa_sayisi": 260})
+        durum, sirada, baslatma = self.baslat(kod)
+        self.assertEqual((durum, sirada["durum"], baslatma.call_count), (202, "kuyrukta", 1))
+
+    def test_plan_surerken_iptal_edilir(self):
+        dosya = self.dosya("iptal-plan.pdf", pdf_uret(120))
+        plan, _ = self.buyuk_plan(dosya)
+        kod = plan["kod"]
+        asil = belge_isi._ilerleme_yaz
+
+        def ilk_yazida_iptal(kod_, okunan, toplam):
+            asil(kod_, okunan, toplam)
+            frappe.db.set_value(ISI, kod_, "istek", belge.KONTROL_IPTAL)
+
+        with kesinlestirmesiz(), patch.object(belge_isi, "PLAN_ILERLEME_ADIMI", 20), patch.object(belge_isi, "_ilerleme_yaz", ilk_yazida_iptal):
+            belge_isi.plani_hazirla(kod)
+        frappe.set_user(SAHIP)
+        durum, cevap = self.uc("GET", kod)
+        self.assertEqual((durum, cevap["durum"], cevap["plan"]), (200, "iptal", None))
+        self.assertLess(cevap["plan_ilerleme"]["okunan_sayfa"], 120)
+
+    def test_arka_planda_okunamayan_dosya_acik_bir_cumle_alir(self):
+        dosya = self.dosya("bozuk-buyuk.pdf", pdf_uret(3))
+        plan, _ = self.buyuk_plan(dosya)
+        with open(frappe.get_doc("File", dosya).get_full_path(), "wb") as bozuk:
+            bozuk.write(b"%PDF-1.4 bu bir pdf degil")
+        self.plani_hazirla(plan["kod"])
+        frappe.set_user(SAHIP)
+        durum, cevap = self.uc("GET", plan["kod"])
+        self.assertEqual((durum, cevap["durum"], cevap["neden"]), (200, "hata", "dosya-okunamadi"))
+        self.assertEqual(cevap["cumle"], belge_isi.PLAN_HATA_CUMLESI)
+        # Hatalı plan kilidi bırakır: kullanıcı dosyayı düzeltip yeniden planlayabilir.
+        self.assertIsNone(frappe.db.get_value(ISI, plan["kod"], "tekil_anahtar"))

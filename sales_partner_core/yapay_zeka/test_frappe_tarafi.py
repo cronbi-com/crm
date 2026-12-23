@@ -102,6 +102,10 @@ class YzTesti(CrmTesti):
         for tablo in (ANAHTAR, SAGLAYICI, GECIS, KULLANIM):
             frappe.db.delete(tablo)
         frappe.db.delete("Singles", {"doctype": depo_modulu.AYAR})
+        # Güvenlik ağı: test sahte sağlayıcı kurmayı unutursa istek ağa çıkmaz. Boş taşıyıcı her isteği reddeder.
+        yama = patch.object(cagri, "tasiyici", lambda: SahteTasiyici())
+        yama.start()
+        self.addCleanup(yama.stop)
 
     def cagir(self, yontem: str, yol: str, govde=None, sorgu=None):
         durum, cevap, _ = sinama.cagir(yontem, f"yapay-zeka/{yol}", govde, sorgu)
@@ -139,7 +143,7 @@ class TestYetki(YzTesti):
             ("GET", "gecisler", None),
             ("GET", "rapor", None),
         ]
-        self.assertEqual(len(istekler), len([y for y in yollar.YOLLAR if "/belge" not in y[1]]) - 1, "Her ayar ucunun yetki testi olmalı.")
+        self.assertEqual(len(istekler), len(yollar.AYAR_YOLLARI), "Her ayar ucunun yetki testi olmalı.")
         return istekler
 
     def setUp(self):
@@ -641,7 +645,8 @@ class TestAsistanBaglantisi(YzTesti):
         with sahte_saglayici() as tasiyici:
             cevap = self.sor()
         self.assertEqual(cevap["uretim"], "kural")
-        self.assertEqual(sorted(cevap), ["adimlar", "cevap", "kartlar", "kaynaklar", "kip", "soru", "uretim", "zaman"])
+        self.assertEqual(sorted(cevap), ["adimlar", "cevap", "kartlar", "kaynaklar", "kip", "soru", "uretim", "uretim_nedeni", "zaman"])
+        self.assertEqual(cevap["uretim_nedeni"]["kod"], "anahtar-yok")
         self.assertTrue(cevap["adimlar"])
         self.assertEqual(tasiyici.cagrilar, [])
 
@@ -651,7 +656,7 @@ class TestAsistanBaglantisi(YzTesti):
         self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
         with sahte_saglayici(yanit(200, ANTHROPIC_TAMAM)) as tasiyici:
             cevap = self.sor()
-        self.assertEqual((cevap["uretim"], cevap["cevap"], cevap["canli"]), ("yapay_zeka", MODEL_CEVABI, True))
+        self.assertEqual((cevap["uretim"], cevap["cevap"], cevap["canli"]), ("model", MODEL_CEVABI, True))
         # Varsayılan ayarda sağlayıcının ve modelin adını yalnız sistem yöneticisi görür.
         self.assertNotIn("saglayici", cevap)
         self.assertNotIn("model", cevap)
@@ -717,7 +722,7 @@ class TestAsistanBaglantisi(YzTesti):
             frappe.conf.sp_olay_gecikmesi_ms = onceki_gecikme
         self.assertTrue(bitti)
         son = olaylar[-1]
-        self.assertEqual((son["tur"], son["bitti"]["sonuc"], son["bitti"]["uretim"], son["bitti"]["canli"]), ("bitti", "tamam", "yapay_zeka", True))
+        self.assertEqual((son["tur"], son["bitti"]["sonuc"], son["bitti"]["uretim"], son["bitti"]["canli"]), ("bitti", "tamam", "model", True))
         self.assertNotIn("saglayici", son["bitti"])
         self.assertEqual("".join(o["parca"] for o in olaylar if o["tur"] == "metin"), MODEL_CEVABI)
 
@@ -804,7 +809,7 @@ class TestTurIki(YzTesti):
         frappe.set_user(ORTAK)
         with sahte_saglayici(yanit(200, ANTHROPIC_TAMAM)):
             _, cevap, _ = sinama.cagir("POST", "asistan/sor", {"soru": SORU})
-        self.assertEqual((cevap["uretim"], cevap["saglayici"], cevap["model"]), ("yapay_zeka", "anthropic", "claude-sonnet-5-6"))
+        self.assertEqual((cevap["uretim"], cevap["saglayici"], cevap["model"]), ("model", "anthropic", "claude-sonnet-5-6"))
 
     def test_onbellek_belirtecleri_kayda_ve_rapora_girer(self):
         self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)

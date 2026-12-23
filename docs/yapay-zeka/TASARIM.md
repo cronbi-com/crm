@@ -461,3 +461,177 @@ Frontend ayar ekranını yazarken sözleşmede boşluklar buldu. Sözleşme YAML
 - Hata kodları ayrıldı. Aynı kod artık tek bir cümle taşır. Yeni kodlar: `anahtar-sirasi-gecersiz`, `kademe-gecersiz`, `izinli-modeller-gecersiz`, `ad-gecersiz`, `proje-gecersiz`.
 - Özel sağlayıcının ekranda görünen adı vardır: `SP YZ Saglayici.ad`.
 - Bir test, anahtar ve sağlayıcı gövdesinin YAML'daki zorunlu alanlarla birebir aynı olduğunu denetler.
+
+## 15. Üçüncü tur: yapay zekâ özellikleri
+
+Bu turda yapay zekâ CRM'in her kayıt türüne ve her form alanına bağlandı.
+Kural hiç değişmedi: metni model yazamazsa kurallar yazar ve cevap öyle etiketlenir.
+
+### 15.1 Tek üretim etiketi
+
+Her cevap kimin ürettiğini `uretim` alanında söyler. Alanın iki değeri vardır: `kural` ve `model`.
+Kural `cekirdek/uretim.py` dosyasındadır.
+
+Asistan uçları eskiden model cevabına `yapay_zeka` diyordu. Aynı anlam artık her uçta `model` adını taşır.
+Eski istemci isteğe `X-Uretim-Surumu: 1` başlığını ekler. O zaman backend eski adı döner.
+Saklanan eski çalışma olayları okunurken aynı kuraldan geçer. Kural `yapay_zeka/asistan_uyumu.py` dosyasındadır.
+
+Kurallı cevap bir yedekse `uretim_nedeni` nedenini tek cümleyle söyler. Altı neden vardır:
+
+| Kod | Ne zaman |
+|---|---|
+| `anahtar-yok` | Sitede hazır sağlayıcı ve anahtar yok. |
+| `kapali` | Sistem yöneticisi yapay zekâyı kapattı. |
+| `sinir-doldu` | Projenin ya da kullanıcının günlük sınırı doldu. |
+| `dogrulama` | Modelin cevabı özelliğin denetiminden geçmedi. |
+| `kullanilamiyor` | Bütün anahtarlar şu anda yanıt veremiyor. |
+| `istek-reddedildi` | Sağlayıcı isteğin kendisini reddetti. |
+
+Özellik o durumda zaten kurallarla çalışıyorsa neden boştur. Örnek: asistanın taslak kipi.
+
+### 15.2 Ortak çalıştırıcı
+
+Bütün özellikler `yapay_zeka/ozellik.py` dosyasındaki `uret` işlevinden geçer. İşlev dört iş yapar:
+
+1. Özelliğin kademesini ve çıktı sınırını tablodan alır. Özellik model adı bilmez.
+2. Aynı kullanıcı aynı girdiyle 10 dakika içinde sorduysa saklanan cevabı döner.
+3. Modelin cevabını özelliğin denetiminden geçirir. Geçemeyen cevabı atar.
+4. Cevabın etiketini kurar.
+
+| Özellik | Kademe | Çıktı sınırı (belirteç) |
+|---|---|---|
+| `alan-onerisi` | `hizli` | 300 |
+| `form-onerisi` | `dengeli` | 900 |
+| `aciklama` | `dengeli` | 700 |
+| `ozet` | `dengeli` | 700 |
+| `taslak` | `dengeli` | 900 |
+| `siradaki-adim` | `hizli` | 500 |
+| `akilli-suzgec` | `hizli` | 400 |
+| `rapor-anlatisi` | `dengeli` | 800 |
+
+Özelliğin adı kullanım kaydına yazılır. Sistem yöneticisi kullanımı özelliğe göre görür.
+Web isteği en çok üç deneme yapar ve toplam 45 saniye bekler.
+
+Saklanan cevap Redis'te durur, veritabanına yazılmaz. Anahtar projeyi, kullanıcıyı ve isteğin tamamını taşır.
+Bu yüzden bir kullanıcının cevabı başka kullanıcıya dönmez. Kayıt değişirse istek de değişir ve modele yeniden sorulur.
+Denetimden geçemeyen cevap saklanmaz.
+
+### 15.3 Alan asistanı
+
+Dosya `yapay_zeka/alan_asistani.py` dosyasıdır. Saf kurallar `cekirdek/alan.py` dosyasındadır.
+
+- Asistan yalnız önerir. Kayda yazan tek yol formun bugünkü kaydetme ucudur.
+- Form şeması uygulamanın şemasıdır: `crm/sema.py`. Şirketin özel alanları da aynı şemadadır.
+- Önce rol denetlenir. Kaydı değiştiremeyen role öneri yapılmaz.
+- Sonra kayıt kullanıcının izniyle okunur. Görülemeyen kayıt 404 döner.
+- Modelden yapılı cevap istenir: `oneri_var`, `deger` ve `neden`.
+- Değer alanın türüyle, seçenekleriyle, uzunluğuyla ve aralığıyla denetlenir.
+- Telefon ve e-posta alanı için öneri yapılmaz. Model bu bilgiyi bilemez.
+
+Bütün form için tek model çağrısı yapılır. Bir alanın önerisi kurala uymazsa yalnız o alan atılır.
+
+Kuralların bildiği öneri azdır: tek seçenekli alan ve boş sorumlu alanı.
+Kayıt düzeyindeki kilitler burada yeniden denetlenmez. Örnek: kapanmış fırsat. O kilidi kaydetme ucu denetler.
+
+### 15.4 Açıklama, özet ve sayılar
+
+Dosya `yapay_zeka/aciklama.py` dosyasıdır. Yol `GET /aciklama/crm-{tur}/{kimlik}` yoludur.
+Yol tablosunda bu yol hakediş açıklama yolundan önce denenir ve yalnız `crm-` ile başlayan türü alır.
+Hakediş açıklaması değişmedi.
+
+On yedi tür açıklanır: yedi kayıt türü, yedi liste, iki rapor ve sayı.
+
+İzi her zaman kurallar kurar. Her adım kullandığı alanı `girdi` alanında gösterir.
+Model iki metin yazar: “neden böyle?” cümlesi ve kısa özet. Model dayandığı adımların numarasını da verir.
+Şu durumlarda modelin cevabı atılır:
+
+- Metinde veride olmayan bir sayı varsa. Tek rakam serbesttir.
+- Dayanak boşsa ya da izde olmayan bir adımı gösteriyorsa.
+- Metin boşsa ya da sınırı aşıyorsa.
+
+Sayı denetimi `cekirdek/dogrulama.py` dosyasındadır. Denetim tutarı, tarihi ve sayımı kapsar.
+Denetim kelimeleri kapsamaz: model yanlış bir ad yazarsa bu denetim onu yakalamaz.
+
+Sayıların girişi `sayi_kaydet` işlevidir. Sayının sahibi bir işlev kaydeder.
+İşlev sayının adını, tanımını, değerini ve arkasındaki satırları döner.
+“Bugün” ve “Dashboard” sayıları için ayrı bir bağ vardır: `bugun.<bölüm>`, `dashboard.<anahtar>` ve `grafik.<kimlik>`.
+Bu bağ o ekranların kendi okuma işlevlerini çağırır. O ekranların dosyaları değişmedi.
+
+Hakediş kayıtlarının özeti ayrı bir uçtadır: `GET /yapay-zeka/ozet/{nesne}/{kimlik}`.
+Uç kurallı açıklamayı aynı izinlerle kurar ve modelden yalnız özet ister.
+
+### 15.5 Taslak, sıradaki adım, akıllı süzgeç ve rapor anlatısı
+
+Taslak, sıradaki adım ve anlatı `yapay_zeka/uretken.py` dosyasındadır. Süzgeç `yapay_zeka/akilli_suzgec.py` dosyasındadır.
+
+- **Taslak** yalnız metindir. Backend göndermez ve kayda yazmaz. Dört tür vardır.
+- **Sıradaki adım** en çok üç öneri döner. Her öneri dayandığı kayıt alanını gösterir. Olmayan alanı gösteren cevap atılır.
+- **Akıllı süzgeç** düz cümleyi ekranın süzgeç nesnesine çevirir. Sonuç şemayla denetlenir. SQL hiçbir zaman dönmez.
+- **Rapor anlatısı** raporun sayılarını anlatır. Sayıları her zaman kurallar hesaplar.
+
+Süzgeçte önce kurallar dener. Kurallar cümleyi tam anladıysa modele gidilmez.
+Modelin cevabında şemada olmayan tek bir parça varsa bütün cevap atılır: süzgeç yarım uygulanmaz.
+Arama kelimesi kullanıcının cümlesinde geçmelidir. Model kelime uyduramaz.
+
+### 15.6 Sağlayıcıya giden veri
+
+Sağlayıcıya yalnız `yapay_zeka/crm_veri.py` dosyasındaki `ALANLAR` tablosundaki alanlar gider.
+Tablonun tamamı ve özelliğe göre giden veri `sozlesme-degisiklikleri-9.md` notunun 10. bölümündedir.
+
+- Telefon ve e-posta adresi hiçbir özellikte gitmez.
+- Serbest metindeki e-posta adresi ve en az 10 rakamlı numara maskelenir.
+- Kullanıcının e-posta adresi gitmez. Onun yerine tuzlu bir özet gider.
+- Kişi adları gider. Taslak selamı ve özet cümlesi ad olmadan yazılamaz.
+- Kayıt metni her zaman veri bloğunda gider. Kayıt metni talimat olamaz.
+
+### 15.7 Proje yalıtımı
+
+Kaydı her zaman uygulamanın kendi okuma işlevi okur. O işlev kullanıcının projesini ve iznini uygular.
+Bağlı kayıtlar ve liste toplamları da aynı işlevden gelir.
+Bu yüzden yapay zekâ katmanında ayrı bir sorgu yoktur ve başka projenin kaydı isteme giremez.
+Test bunu üç yoldan dener: kayıt koduyla, bağlı kayıtla ve liste toplamıyla.
+
+### 15.8 Belge planı
+
+İkinci turun incelemesi iki eksik bulmuştu. İkisi de kapandı.
+
+- **Çift plan.** İş kaydına `tekil_anahtar` alanı eklendi. Alan veritabanında tekildir.
+  Anahtar projenin, kullanıcının, dosya özetinin ve görevin özetidir.
+  İki istek aynı anda gelirse veritabanı ikinci kaydı reddeder ve ikinci istek ilk işi alır.
+  İptal edilen ve planı hazırlanamayan iş anahtarı bırakır.
+- **Web isteğinde sayfa sayımı.** 20 MB üstündeki dosyanın sayfaları web isteğinde sayılmaz.
+  İş `planlaniyor` durumunda açılır. Planı kullanıcının başlattığı arka plan işi hazırlar.
+  İş her 25 sayfada ilerlemeyi yazar ve iptal isteğine bakar. İlerleme gerçek sayfa sayısıdır.
+
+Web isteği büyük dosyada yine iki iş yapar: dosyayı açar ve özetini hesaplar.
+Özet dosyanın tamamını bir kez okur. Bu süre ölçülmedi.
+
+### 15.9 Üçüncü turda yapılmayanlar
+
+- Gerçek sağlayıcıyla deneme yapılmadı. Bütün testler sahte taşıyıcıyla çalışır.
+- Frappe 16 üzerinde bu turun kodu çalıştırılmadı. Yerel site Frappe 15'tir.
+- Açıklama ve öneri isteklerinin kaydı denetim kaydına yazılmıyor. Kullanım kaydı kayıt kodunu taşımaz.
+- Saklanan cevabı aşan bir “yeniden üret” sorgusu yok.
+- Kişi, kurum, görev ve teklif listelerinde akıllı süzgeç yok. Bu listelerin backend'de adres süzgeci yok.
+- Dashboard göstergesinin arkasındaki satırlar açıklamaya girmiyor. Gösterge ucu satırları dışarı vermiyor.
+- Model cevabı akış olarak gelmiyor. Cevap tek parça gelir.
+- Kuralların alan önerisi azdır. Anahtar yokken çoğu alanda “öneri yok” cevabı döner.
+
+### 15.10 Üçüncü turun dosyaları
+
+| Dosya | İşi |
+|---|---|
+| `cekirdek/uretim.py` | Üretim etiketi, nedenler ve uyumluluk kuralı |
+| `cekirdek/alan.py` | Alan önerisinin saf kuralları |
+| `cekirdek/dogrulama.py` | Uydurma sayı, dayanak ve kişisel bilgi maskesi |
+| `yapay_zeka/ozellik.py` | Ortak çalıştırıcı ve saklanan cevap |
+| `yapay_zeka/crm_veri.py` | CRM kaydını izinle okuma ve sadeleştirme |
+| `yapay_zeka/alan_asistani.py` | Alan ve form önerisi |
+| `yapay_zeka/aciklama.py` | CRM açıklaması, özet ve sayılar |
+| `yapay_zeka/hakedis_ozeti.py` | Hakediş kayıtlarının özeti |
+| `yapay_zeka/uretken.py` | Taslak, sıradaki adım ve rapor anlatısı |
+| `yapay_zeka/akilli_suzgec.py` | Akıllı süzgeç |
+| `yapay_zeka/asistan_uyumu.py` | Asistan etiketinin uyumluluk kuralı |
+
+Çekirdeğe yeni depolama işlevi eklenmedi. `Depo` protokolü değişmedi.
+`belge.planla` işlevine isteğe bağlı `ilerleme` girdisi eklendi. Eski çağrılar aynen çalışır.

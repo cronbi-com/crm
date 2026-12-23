@@ -63,7 +63,10 @@ function bordroCevabiVer() {
         gorunen: satirlar.length,
         sayfa: 1,
         sayfa_sayisi: 1,
-        cumle: `${satirlar.length} ödemenin ${satirlar.length} tanesi görünüyor.`,
+        cumle:
+          satirlar.length === 1
+            ? '1 ödeme görünüyor.'
+            : `${satirlar.length} ödemenin hepsi görünüyor.`,
       } satisfies Sema<'OdemeTalebiListesi'>);
     }),
   );
@@ -93,7 +96,7 @@ describe('Ödemelerim sayfası', () => {
     expect(satirlar()).toHaveLength(1);
     expect(satirlar()[0]).toHaveTextContent('Ekim 2026 hakedişi');
     expect(satirlar()[0]).toHaveTextContent('Bekliyor');
-    expect(screen.getByText('1 ödemenin 1 tanesi görünüyor.')).toBeInTheDocument();
+    expect(screen.getByText('1 ödeme görünüyor.')).toBeInTheDocument();
     expect(screen.queryByText('Belgelerime gidin')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Daha fazla gösterin' })).not.toBeInTheDocument();
   });
@@ -155,7 +158,7 @@ describe('Ödemelerim sayfası', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Daha fazla gösterin' }));
     await waitFor(() => expect(satirlar()).toHaveLength(19));
-    expect(screen.getByText('19 ödemenin 19 tanesi görünüyor.')).toBeInTheDocument();
+    expect(screen.getByText('19 ödemenin hepsi görünüyor.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Daha fazla gösterin' })).not.toBeInTheDocument();
   });
 

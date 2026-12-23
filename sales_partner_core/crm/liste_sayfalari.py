@@ -1,0 +1,382 @@
+"""Altı CRM listesinin sayfaları ve araması: aday, fırsat, kişi, kurum, görev ve destek talebi.
+
+Üç yeni sorgu değeri vardır: `sayfa`, `sayfa_boyutu` ve `ara`. Üçü de isteğe bağlıdır.
+- Hiçbiri gönderilmezse yanıt eskisiyle aynıdır. İş `kayitlar.py` ve `destek.py` dosyalarındaki eski işleve gider.
+- `ara` tek başına gönderilirse bulunan bütün kayıtlar gelir. Yanıtta `sayfalama` alanı olmaz.
+- `sayfa` gönderilirse yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` alanı eklenir.
+Kurallar ve sayaç cümlesi `sayfalama.py` dosyasındadır.
+
+Sayfalı istek liste uçlarının deposunu kullanmaz. O depo bütün kayıtları okur ve her kaydın satırını kurar.
+Sayfalı istek iki adımda çalışır:
+1. Dizin sorgusu görünen bütün kayıtların yalnız sıra, süzgeç ve arama alanlarını okur. Sorgu `frappe.qb` ile kurulur.
+   Görme ölçütü sorgunun içindedir: `ozet_sorgulari.Kapsam`. Toplam ve sayfa bu dizinden çıkar.
+   Öteki projenin ve başka ortağın kaydı dizine hiç girmez. Bu yüzden toplama ve aramaya da girmez.
+2. Sayfa deposu yalnız o sayfanın kayıtlarını ve onların bağlı kayıtlarını okur. Satırı eski işlev kurar.
+   Böylece sayfadaki satır, sayfasız listedeki satırın aynısıdır.
+
+Süzme, arama ve sıralama dizinde, bellekte yapılır. Böylece sıra sayfasız listenin sırasıyla aynıdır.
+Türkçe alfabe sırası ve Türkçe harf eşlemesi veritabanının sırasıyla aynı değildir.
+Arama metni hiçbir sorguya yazılmaz. Sorgulara yalnız kayıt adları girdi olarak gider.
+
+Destek talepleri bu yolu kullanmaz. Talebin görme kuralı bellekte çalışır. Talep listesi eski işlevden gelir ve
+sayfası o listeden kesilir. Yanıt küçülür, okuma maliyeti aynı kalır.
+
+Bütün işlevler yalnız okur.
+"""
+
+import frappe
+from frappe.query_builder.functions import Date, IfNull, Min
+from pypika import Order
+
+from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.bicim import kurus
+from sales_partner_core.crm import destek, kayitlar, sayfalama
+from sales_partner_core.crm.depo import ADAY_DURUMU_TURDEN, BELIRTILMEDI, Depo, tr_anahtar
+from sales_partner_core.crm.ozet_sorgulari import GOREV, Sorgular, dolu, kayit_adi, okuma_izni
+from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI, KAYIT_SINIRI, KAYIT_TURLERI, TABLOLAR
+
+BAGLI_TABLOLAR = (GOREV, "FCRM Note")
+KAPALI_GOREV_DURUMLARI = ("Canceled", "Done")
+
+
+class SayfaDeposu(Depo):
+    """Yalnız istenen sayfanın kayıtlarını okuyan depo. Satır kuran eski işlevler bu depoyla çalışır.
+
+    `sec` çağrılmadan kayıt listeleri okunmaz. Görev ve not, seçilen kayıtlara bağlı olanlardır.
+    Görme kuralı değişmez: kayıt yine `Depo` içindeki kuraldan geçer.
+    """
+
+    def __init__(self, b: Baglam):
+        super().__init__(b)
+        # Seçim yapılana kadar hiçbir kayıt okunmaz.
+        self._adlar: dict[str, list] = {tablo: [] for tablo in TABLOLAR.values()}
+        self._gorevler: list | None = None
+
+    def sec(self, adlar: dict[str, set], gorevler: list | None = None) -> None:
+        """Okunacak kayıtları seçer: tablo -> kayıt adları. `gorevler` verilirse yalnız o görevler okunur."""
+        self._adlar = {tablo: sorted(a for a in adlar.get(tablo, ()) if a) for tablo in TABLOLAR.values()}
+        self._gorevler = gorevler
+
+    def _suzgec(self, tablo: str, filters: dict) -> dict:
+        if tablo in self._adlar:
+            return {**filters, "name": ("in", self._adlar[tablo])}
+        if tablo == GOREV and self._gorevler is not None:
+            return {**filters, "name": ("in", self._gorevler)}
+        if tablo in BAGLI_TABLOLAR:
+            return {**filters, "reference_docname": ("in", sorted({ad for adlar in self._adlar.values() for ad in adlar}))}
+        return filters
+
+
+def _hazirla(b: Baglam, sayfa, sayfa_boyutu, ara) -> tuple[tuple[int, int] | None, str]:
+    """Sayfa isteğini ve aranan metni okur. Geçersiz sayfa 400 `sayfa-gecersiz` verir."""
+    try:
+        istek = sayfalama.sayfa_oku(sayfa, sayfa_boyutu)
+    except sayfalama.SayfaGecersiz as hata:
+        raise ApiHatasi(400, "sayfa-gecersiz", str(hata)) from hata
+    return istek, sayfalama.arama_oku(ara)
+
+
+def _sorgular(b: Baglam, *tablolar: str) -> tuple[SayfaDeposu, Sorgular]:
+    okuma_izni(*tablolar)
+    d = SayfaDeposu(b)
+    return d, Sorgular(d, d.bugun)
+
+
+def _sonraki_is(tablo: str):
+    """Kaydın sıradaki işinin günü: günü en yakın açık görevinin günü. Alt sorgu `(kayit, gun)` döner."""
+    g = frappe.qb.DocType(GOREV)
+    return (
+        frappe.qb.from_(g)
+        .select(g.reference_docname.as_("kayit"), Min(Date(IfNull(g.due_date, g.creation))).as_("gun"))
+        .where(dolu(g.sp_kod) & (g.reference_doctype == tablo) & IfNull(g.status, "").notin(list(KAPALI_GOREV_DURUMLARI)))
+        .groupby(g.reference_docname)
+    ).as_("sonraki")
+
+
+def _en_yeniler(sorgu, t):
+    """Dizin en yeni `KAYIT_SINIRI` kaydı okur. Sınır liste uçlarının deposundaki sınırdır."""
+    return sorgu.orderby(t.creation, order=Order.desc).orderby(t.name, order=Order.desc).limit(KAYIT_SINIRI)
+
+
+def _kurum_bagi(s: Sorgular, sorgu, alan):
+    """Sorguya kaydın kurumunu bağlar. Kurum ancak kullanıcı onu görebiliyorsa bağlanır. `(sorgu, kurum)` döner."""
+    k, olcut = s.kapsam.kayit("CRM Organization", frappe.qb.DocType("CRM Organization").as_("kurum"))
+    return sorgu.left_join(k).on((k.name == alan) & olcut), k
+
+
+def _is_sirasi(k: dict):
+    """İşi olan kayıt önce gelir. Günü en yakın iş en üsttedir. Kural `kayitlar.is_sirasi` ile aynıdır."""
+    return (k["gun"] is None, k["gun"] or "", k["kod"])
+
+
+def _ad_sirasi(k: dict):
+    """Ad, Türkçe alfabe sırasıyla gelir. Adlar eşitse kodu küçük olan önce gelir."""
+    return (tr_anahtar(k["ad"]), k["kod"])
+
+
+def _sayfa(liste: str, dizin: list[dict], istek: tuple[int, int], aranan: str, alanlar: tuple[str, ...], sira) -> tuple[list[dict], dict]:
+    """Dizini arar, sıralar ve sayfayı keser. `(sayfanın dizin satırları, sayfa bilgisi)` döner."""
+    bulunan = sorted((k for k in dizin if sayfalama.aramaya_uyar(aranan, *(k[a] for a in alanlar))), key=sira)
+    return sayfalama.dilim(bulunan, istek), sayfalama.sayfa_bilgisi(liste, len(bulunan), istek)
+
+
+def _satirlar(kayitlar_: list[dict], secilen: list[dict], satir) -> list[dict]:
+    """Sayfanın satırları, dizinin sırasıyla. Dizin ile okuma arasında silinen kayıt atlanır."""
+    kodla = {k["kod"]: k for k in kayitlar_}
+    return [satir(kodla[k["kod"]]) for k in secilen if k["kod"] in kodla]
+
+
+# --- Adaylar ------------------------------------------------------------------------------
+
+
+def aday_dizini(d: Depo, s: Sorgular) -> list[dict]:
+    """Görünen adayların dizini: ad, kurum adı, durum ve sıradaki işin günü."""
+    t, olcut = s.kapsam.kayit("CRM Lead")
+    gun = _sonraki_is("CRM Lead")
+    sorgu = frappe.qb.from_(t).left_join(gun).on(gun.kayit == t.name)
+    sorgu = sorgu.select(t.name, t.sp_kod, t.lead_name, t.organization, t.status, t.converted, gun.gun).where(olcut)
+    durumlar = {k.name: (k.sp_kod or ADAY_DURUMU_TURDEN.get(k.type, "yeni")) for k in d.aday_durum_kayitlari}
+    return [
+        {
+            "_ad": x.name,
+            "kod": x.sp_kod,
+            "ad": x.lead_name or "",
+            "kurum_adi": x.organization or "",
+            "durum": "donustu" if x.converted else durumlar.get(x.status, "yeni"),
+            "gun": str(x.gun) if x.gun else None,
+        }
+        for x in _en_yeniler(sorgu, t).run(as_dict=True)
+    ]
+
+
+def aday_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+    """`GET /crm/adaylar`. Özet görünen bütün açık adayları sayar. Süzgece, aramaya ve sayfaya bağlı değildir."""
+    if durum is not None and durum not in ADAY_DURUM_ADLARI:
+        raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
+    istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
+    if istek is None:
+        govde = kayitlar.aday_listesi(b, durum)
+        govde["adaylar"] = [a for a in govde["adaylar"] if sayfalama.aramaya_uyar(aranan, a["ad"], a["kurum_adi"])]
+        return govde
+    d, s = _sorgular(b, "CRM Lead")
+    dizin = aday_dizini(d, s)
+    secilen, bilgi = _sayfa("aday", [a for a in dizin if durum is None or a["durum"] == durum], istek, aranan, ("ad", "kurum_adi"), _is_sirasi)
+    d.sec({"CRM Lead": {a["_ad"] for a in secilen}})
+    acik = [a for a in dizin if a["durum"] not in ("kayip", "donustu")]
+    return {
+        "adaylar": _satirlar(d.adaylar, secilen, lambda a: kayitlar.aday_satiri(d, a)),
+        "ozet": {
+            "toplam": len(acik),
+            "bugun_is": len([a for a in acik if a["gun"] == d.bugun]),
+            "gecikmis_is": len([a for a in acik if a["gun"] and a["gun"] < d.bugun]),
+        },
+        "sayfalama": bilgi,
+    }
+
+
+# --- Fırsatlar ----------------------------------------------------------------------------
+
+
+def firsat_dizini(d: Depo, s: Sorgular) -> list[dict]:
+    """Görünen fırsatların dizini: ad, görünen kurumun adı, aşama, tutar ve sıradaki işin günü."""
+    t, olcut = s.kapsam.kayit("CRM Deal")
+    gun = _sonraki_is("CRM Deal")
+    sorgu, k = _kurum_bagi(s, frappe.qb.from_(t).left_join(gun).on(gun.kayit == t.name), t.organization)
+    sorgu = sorgu.select(
+        t.name, t.sp_kod, t.sp_ad, t.organization, t.lead_name, t.status, t.deal_value, gun.gun,
+        k.name.as_("kurum"), k.organization_name.as_("kurum_adi"),
+    ).where(olcut)  # fmt: skip
+    return [
+        {
+            "_ad": x.name,
+            "_kurum": x.organization,
+            "kod": x.sp_kod,
+            "ad": kayit_adi("CRM Deal", x) or x.sp_kod,
+            "kurum_adi": (x.kurum_adi or x.kurum) if x.kurum else "",
+            "asama": s.asama_kodu(x.status),
+            "tutar": float(x.deal_value or 0),
+            "gun": str(x.gun) if x.gun else None,
+        }
+        for x in _en_yeniler(sorgu, t).run(as_dict=True)
+    ]
+
+
+def _firsat_kisileri(firsatlar: set) -> list:
+    """Fırsatların kişi bağları: `(fırsat, kişi)`. Alt tablo satırları ana kayıtla birlikte okunur."""
+    if not firsatlar:
+        return []
+    bag = frappe.qb.DocType("CRM Contacts")
+    sorgu = frappe.qb.from_(bag).select(bag.parent, bag.contact)
+    return sorgu.where((bag.parenttype == "CRM Deal") & bag.parent.isin(sorted(firsatlar))).limit(KAYIT_SINIRI).run(as_dict=True)
+
+
+def firsat_panosu(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+    """`GET /crm/firsatlar`. Aşamalar ve özet görünen bütün fırsatları sayar. Aramaya ve sayfaya bağlı değildir."""
+    istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
+    if istek is None:
+        govde = kayitlar.firsat_panosu(b)
+        govde["firsatlar"] = [f for f in govde["firsatlar"] if sayfalama.aramaya_uyar(aranan, f["ad"], f["kurum_adi"])]
+        return govde
+    d, s = _sorgular(b, "CRM Deal")
+    dizin = firsat_dizini(d, s)
+    secilen, bilgi = _sayfa("firsat", dizin, istek, aranan, ("ad", "kurum_adi"), _is_sirasi)
+    adlar = {f["_ad"] for f in secilen}
+    d.sec({"CRM Deal": adlar, "CRM Organization": {f["_kurum"] for f in secilen}, "Contact": {x.contact for x in _firsat_kisileri(adlar)}})
+    acik = [f for f in dizin if d.asama_haritasi[f["asama"]]["acik"]]
+    kazanilan = [f for f in dizin if f["asama"] == "kazanildi"]
+    return {
+        "asamalar": kayitlar.asama_ozeti(d, dizin),
+        "firsatlar": _satirlar(d.firsatlar, secilen, lambda f: kayitlar.firsat_satiri(d, f)),
+        "ozet": {
+            "acik_sayisi": len(acik),
+            "acik_tutar": kurus(sum(f["tutar"] for f in acik)),
+            "kazanilan_sayisi": len(kazanilan),
+            "kazanilan_tutar": kurus(sum(f["tutar"] for f in kazanilan)),
+        },
+        "sayfalama": bilgi,
+    }
+
+
+# --- Kişiler ------------------------------------------------------------------------------
+
+
+def kisi_dizini(s: Sorgular) -> list[dict]:
+    """Görünen kişilerin dizini: ad ve görünen kurumun adı."""
+    t, olcut = s.kapsam.kayit("Contact")
+    sorgu, k = _kurum_bagi(s, frappe.qb.from_(t), t.company_name)
+    sorgu = sorgu.select(t.name, t.sp_kod, t.full_name, t.company_name, k.name.as_("kurum"), k.organization_name.as_("kurum_adi")).where(olcut)
+    return [
+        {
+            "_ad": x.name,
+            "_kurum": x.company_name,
+            "kod": x.sp_kod,
+            "ad": x.full_name or x.name,
+            "kurum_adi": (x.kurum_adi or x.kurum) if x.kurum else None,
+        }
+        for x in _en_yeniler(sorgu, t).run(as_dict=True)
+    ]
+
+
+def kisi_listesi(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+    """`GET /crm/kisiler`. Kişiler ada göre, adlar eşitse koda göre sıralanır."""
+    istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
+    if istek is None:
+        govde = kayitlar.kisi_listesi(b)
+        govde["kisiler"] = [k for k in govde["kisiler"] if sayfalama.aramaya_uyar(aranan, k["ad"], k["kurum_adi"])]
+        return govde
+    d, s = _sorgular(b, "Contact")
+    secilen, bilgi = _sayfa("kisi", kisi_dizini(s), istek, aranan, ("ad", "kurum_adi"), _ad_sirasi)
+    adlar = {k["_ad"] for k in secilen}
+    # Kişinin açık fırsat sayısı için kişinin bağlı olduğu fırsatlar da okunur.
+    firsatlar = set()
+    if adlar:
+        bag = frappe.qb.DocType("CRM Contacts")
+        sorgu = frappe.qb.from_(bag).select(bag.parent).where((bag.parenttype == "CRM Deal") & bag.contact.isin(sorted(adlar)))
+        firsatlar = {x[0] for x in sorgu.limit(KAYIT_SINIRI).run()}
+    d.sec({"Contact": adlar, "CRM Organization": {k["_kurum"] for k in secilen}, "CRM Deal": firsatlar})
+    return {"kisiler": _satirlar(d.kisiler, secilen, lambda k: kayitlar.kisi_satiri(d, k)), "sayfalama": bilgi}
+
+
+# --- Kurumlar -----------------------------------------------------------------------------
+
+
+def kurum_dizini(s: Sorgular) -> list[dict]:
+    """Görünen kurumların dizini: ad, şehir ve üst kurum."""
+    t, olcut = s.kapsam.kayit("CRM Organization")
+    sorgu = frappe.qb.from_(t).select(t.name, t.sp_kod, t.organization_name, t.sp_sehir, t.sp_ust_kurum).where(olcut)
+    return [
+        {"_ad": x.name, "_ust": x.sp_ust_kurum, "kod": x.sp_kod, "ad": x.organization_name or x.name, "sehir": x.sp_sehir or BELIRTILMEDI}
+        for x in _en_yeniler(sorgu, t).run(as_dict=True)
+    ]
+
+
+def _kuruma_bagli(tablo: str, alan: str, kurumlar: set) -> set:
+    """Kurumlara bağlı kişilerin ya da fırsatların adları. Görme kuralını sayfa deposu uygular."""
+    if not kurumlar:
+        return set()
+    t = frappe.qb.DocType(tablo)
+    return {x[0] for x in frappe.qb.from_(t).select(t.name).where(dolu(t.sp_kod) & t[alan].isin(sorted(kurumlar))).limit(KAYIT_SINIRI).run()}
+
+
+def kurum_listesi(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+    """`GET /crm/kurumlar`. Kurumlar ada göre, adlar eşitse koda göre sıralanır."""
+    istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
+    if istek is None:
+        govde = kayitlar.kurum_listesi(b)
+        govde["kurumlar"] = [k for k in govde["kurumlar"] if sayfalama.aramaya_uyar(aranan, k["ad"], k["sehir"])]
+        return govde
+    d, s = _sorgular(b, "CRM Organization")
+    secilen, bilgi = _sayfa("kurum", kurum_dizini(s), istek, aranan, ("ad", "sehir"), _ad_sirasi)
+    adlar = {k["_ad"] for k in secilen}
+    # Kurumun kişi sayısı, açık fırsatları ve üst kurumu için bağlı kayıtlar da okunur.
+    d.sec(
+        {
+            "CRM Organization": adlar | {k["_ust"] for k in secilen},
+            "Contact": _kuruma_bagli("Contact", "company_name", adlar),
+            "CRM Deal": _kuruma_bagli("CRM Deal", "organization", adlar),
+        }
+    )
+    return {"kurumlar": _satirlar(d.kurumlar, secilen, lambda k: kayitlar.kurum_satiri(d, k)), "sayfalama": bilgi}
+
+
+# --- Görevler -----------------------------------------------------------------------------
+
+
+def gorev_dizini(s: Sorgular) -> list[dict]:
+    """Görünen görevlerin dizini: başlık, gün, durum ve bağlı kaydın adı. Görev, bağlı kaydı görünüyorsa görünür."""
+    g, sorgu, gunu, alanlar = s._gorev_sorgusu()
+    sorgu = sorgu.select(g.name, g.sp_kod, g.title, Date(gunu).as_("gun"), g.status, g.reference_doctype, g.reference_docname, *alanlar)
+    return [
+        {
+            "_ad": x.name,
+            "_tablo": x.reference_doctype,
+            "_kayit": x.reference_docname,
+            "kod": x.sp_kod,
+            "baslik": x.title or "",
+            "gun": str(x.gun),
+            "durum": "tamamlandi" if x.status == "Done" else "acik",
+            "kayit_adi": Sorgular.gorev_kaydi(x)["ad"],
+        }
+        for x in _en_yeniler(sorgu, g).run(as_dict=True)
+    ]
+
+
+def gorev_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+    """`GET /crm/gorevler`. Özet görünen bütün açık görevleri sayar. Süzgece, aramaya ve sayfaya bağlı değildir."""
+    if durum is not None and durum not in kayitlar.GOREV_DURUMLARI:
+        raise ApiHatasi(400, "durum-gecersiz", "Durum acik ya da tamamlandi olmalı.")
+    istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
+    if istek is None:
+        govde = kayitlar.gorev_listesi(b, durum)
+        govde["gorevler"] = [g for g in govde["gorevler"] if sayfalama.aramaya_uyar(aranan, g["baslik"], g["kayit_adi"])]
+        return govde
+    d, s = _sorgular(b, GOREV)
+    dizin = gorev_dizini(s)
+    suzulen = [g for g in dizin if durum is None or g["durum"] == durum]
+    secilen, bilgi = _sayfa("gorev", suzulen, istek, aranan, ("baslik", "kayit_adi"), lambda g: (g["gun"], g["kod"]))
+    d.sec({tablo: {g["_kayit"] for g in secilen if g["_tablo"] == tablo} for tablo in KAYIT_TURLERI}, [g["_ad"] for g in secilen])
+    acik = [g["gun"] for g in dizin if g["durum"] == "acik"]
+    return {
+        "gorevler": _satirlar(d.gorevler, secilen, lambda g: kayitlar.gorev_satiri(d, g)),
+        "ozet": {
+            "gecikti": len([gun for gun in acik if gun < d.bugun]),
+            "bugun": len([gun for gun in acik if gun == d.bugun]),
+            "sonra": len([gun for gun in acik if gun > d.bugun]),
+        },
+        "sayfalama": bilgi,
+    }
+
+
+# --- Destek talepleri -----------------------------------------------------------------------
+
+
+def talep_listesi(b: Baglam, durum, kapsam, oncelik, ara, sayfa=None, sayfa_boyutu=None) -> dict:
+    """`GET /crm/destek/talepler`. Özet ve durum sayıları sayfaya bağlı değildir.
+
+    Liste eski işlevden gelir: görme kuralı, süzgeçler, arama ve sıra orada uygulanır. Sayfa o listeden kesilir.
+    """
+    istek, _ = _hazirla(b, sayfa, sayfa_boyutu, None)
+    govde = destek.talep_listesi(b, durum, kapsam, oncelik, ara)
+    if istek is None:
+        return govde
+    return {**govde, "talepler": sayfalama.dilim(govde["talepler"], istek), "sayfalama": sayfalama.sayfa_bilgisi("talep", len(govde["talepler"]), istek)}

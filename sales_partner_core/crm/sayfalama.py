@@ -1,0 +1,111 @@
+"""CRM listelerinin sayfa, arama ve sayaç cümlesi kuralları. Altı kayıt listesi aynı kuralı kullanır.
+
+- `sayfa` gönderilmezse liste sayfalanmaz. Yanıt eskisiyle aynıdır.
+- `sayfa` gönderilirse yalnız o sayfanın kayıtları döner ve yanıta `sayfalama` eklenir.
+- Arama bütün kayıtlarda yapılır. Sayfa aramadan sonra kesilir.
+- Sayaç cümlesini backend yazar. Frontend cümleyi olduğu gibi gösterir.
+
+Bu dosya saftır: Frappe ve veritabanı istemez. Uçlar `liste_sayfalari.py` dosyasındadır.
+Kaynak: frontend deposundaki `src/baglanti/api/mock/crmSayfalama.ts` dosyası.
+"""
+
+import re
+
+from sales_partner_core.bicim import kucuk
+
+VARSAYILAN_SAYFA_BOYUTU = 50
+EN_BUYUK_SAYFA_BOYUTU = 200
+ARAMA_EN_UZUN = 80
+# Kaydın adı: yalın hâli ve "5 adayın" gibi ekli hâli.
+ADLAR = {
+    "aday": ("aday", "adayın"),
+    "firsat": ("fırsat", "fırsatın"),
+    "kisi": ("kişi", "kişinin"),
+    "kurum": ("kurum", "kurumun"),
+    "gorev": ("görev", "görevin"),
+    "talep": ("talep", "talebin"),
+}
+_TAM_SAYI = re.compile(r"[0-9]{1,9}")
+
+
+class SayfaGecersiz(ValueError):
+    """`sayfa` ya da `sayfa_boyutu` geçersiz. Uç bu hatayı 400 `sayfa-gecersiz` yanıtına çevirir. Hatanın metni yanıtın cümlesidir."""
+
+
+def _tam_sayi(deger) -> int | None:
+    metin = str(deger)
+    return int(metin) if _TAM_SAYI.fullmatch(metin) else None
+
+
+def sayfa_oku(sayfa, sayfa_boyutu) -> tuple[int, int] | None:
+    """İstenen sayfa ve sayfa boyutu. `sayfa` gönderilmediyse `None` döner. Değer geçersizse `SayfaGecersiz` verir."""
+    if sayfa is None:
+        if sayfa_boyutu is None:
+            return None
+        raise SayfaGecersiz("Sayfa boyutunu sayfa numarasıyla birlikte gönderin.")
+    no = _tam_sayi(sayfa)
+    if no is None or no < 1:
+        raise SayfaGecersiz("Sayfa 1 ya da daha büyük bir tam sayı olmalı.")
+    boyut = VARSAYILAN_SAYFA_BOYUTU if sayfa_boyutu is None else _tam_sayi(sayfa_boyutu)
+    if boyut is None or not 1 <= boyut <= EN_BUYUK_SAYFA_BOYUTU:
+        raise SayfaGecersiz(f"Sayfa boyutu 1 ile {EN_BUYUK_SAYFA_BOYUTU} arasında bir tam sayı olmalı.")
+    return no, boyut
+
+
+def arama_oku(ara) -> str:
+    """Aranan metin. Baştaki ve sondaki boşluk atılır. Harfler Türkçe kurala göre küçültülür. Boş metin arama yok demektir."""
+    return kucuk((ara if isinstance(ara, str) else "").strip()[:ARAMA_EN_UZUN])
+
+
+def aramaya_uyar(aranan: str, *alanlar) -> bool:
+    """Alanlardan biri aranan metni taşıyor mu? `aranan`, `arama_oku` işlevinden gelir.
+
+    Metin alanın içinde geçiyorsa kayıt bulunur. `I` harfi `ı`, `İ` harfi `i` ile eşleşir.
+    """
+    if not aranan:
+        return True
+    return any(aranan in kucuk(alan) for alan in alanlar if alan)
+
+
+def sayi_metni(sayi: int) -> str:
+    """Tam sayıyı Türkçe biçimle yazar: `5.100`."""
+    return f"{sayi:,}".replace(",", ".")
+
+
+def sayfa_cumlesi(liste: str, toplam: int, gorunen: int) -> str:
+    """Sayaç cümlesi. Örnek: "5.100 adayın 50 tanesi görünüyor."."""
+    yalin, ekli = ADLAR[liste]
+    if toplam <= 0:
+        return f"Gösterilecek {yalin} yok."
+    if toplam == 1:
+        return f"1 {yalin} görünüyor."
+    if gorunen >= toplam:
+        return f"{sayi_metni(toplam)} {ekli} hepsi görünüyor."
+    return f"{sayi_metni(toplam)} {ekli} {sayi_metni(gorunen)} tanesi görünüyor."
+
+
+def sayfa_bilgisi(liste: str, toplam: int, istek: tuple[int, int]) -> dict:
+    """Yanıttaki `sayfalama` alanı. Sayılar süzgeçten ve aramadan geçen bütün kayıtları kapsar."""
+    sayfa, boyut = istek
+    gorunen = min(toplam, sayfa * boyut)
+    return {
+        "sayfa": sayfa,
+        "sayfa_boyutu": boyut,
+        "sayfa_sayisi": max(1, -(-toplam // boyut)),
+        "toplam": toplam,
+        "gorunen": gorunen,
+        "cumle": sayfa_cumlesi(liste, toplam, gorunen),
+    }
+
+
+def dilim(sirali: list, istek: tuple[int, int]) -> list:
+    """Sıralı listenin istenen sayfası. Son sayfadan büyük sayfa boş liste döner."""
+    sayfa, boyut = istek
+    return sirali[(sayfa - 1) * boyut : sayfa * boyut]
+
+
+def sayfala(liste: str, sirali: list, istek: tuple[int, int] | None) -> tuple[list, dict | None]:
+    """Sıralı listeyi sayfalar. `istek` yoksa bütün liste döner ve sayfa bilgisi `None` olur."""
+    if istek is None:
+        return sirali, None
+    return dilim(sirali, istek), sayfa_bilgisi(liste, len(sirali), istek)

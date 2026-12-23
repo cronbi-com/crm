@@ -77,6 +77,27 @@ MUTASYONLAR = [
     ("dongu.py", "        if yazanlar:", "        if False:", "Yazan araç onaysız çalışmaz."),
     ("dongu.py", "            if tanim is None:", "            if False:", "İzin listesinde olmayan araç çalışmaz."),
     ("istem.py", "        if proje != self.proje:", "        if False:", "Başka projenin kaydı bağlama giremez."),
+    # --- 3. tur: üretim etiketi, alan önerisi ve metin denetimi ---
+    ("uretim.py", 'if (surum or "").strip() == ESKI_SURUM and yeni == URETIM_MODEL:', "if yeni == URETIM_MODEL:", "Eski ad yalnız uyumluluk başlığıyla döner."),
+    ("uretim.py", "hatalar.KOD_AYAR_YOK: NEDEN_ANAHTAR_YOK,", "hatalar.KOD_AYAR_YOK: NEDEN_KAPALI,", "Anahtar yokken neden doğru yazılır."),
+    ("uretim.py", "    if kod in hatalar.ISTEK_SINIFLARI:\n        return NEDEN_REDDEDILDI\n", "", "Sağlayıcının reddi ayrı bir nedendir."),
+    ("uretim.py", '"uretim_nedeni": neden(neden_kodu_) if neden_kodu_ else None}', '"uretim_nedeni": None}', "Yedek kurallı cevap nedenini taşır."),
+    ("alan.py", 'if ad in KISISEL_ALAN_ADLARI or tanim.get("format") == "email" or tanim.get("x-kisisel"):', 'if tanim.get("x-kisisel"):', "Telefon ve e-posta alanı önerilmez."),
+    ("alan.py", '            if deger not in tanim["enum"]:\n                raise OneriGecersiz(HATA_SECENEK)\n', "", "Seçenekte olmayan değer atılır."),
+    ("alan.py", 'if isinstance(tanim.get("maxLength"), int) and len(deger) > tanim["maxLength"]:', "if False:", "Uzun değer atılır."),
+    ("alan.py", "                datetime.date.fromisoformat(deger)\n", "                pass\n", "Tarih gerçek bir gün olmalıdır."),
+    ("alan.py", 'if _sayi_mi(tanim.get("minimum")) and deger < tanim["minimum"]:', "if False:", "Aralığın altındaki sayı atılır."),
+    ("alan.py", "    if mevcut is not None and deger == mevcut:\n        raise OneriGecersiz(HATA_AYNI)\n", "", "Mevcut değerle aynı öneri atılır."),
+    ("alan.py", '    if not yapi["oneri_var"]:\n        return None\n', "", "Model öneri yok dediyse değer kullanılmaz."),
+    ("alan.py", "isinstance(deger, (int, float)) and not isinstance(deger, bool) and math.isfinite(deger)", "isinstance(deger, (int, float)) and math.isfinite(deger)", "Evet-hayır değeri sayı sayılmaz."),
+    ("alan.py", "    if len(metin) > NEDEN_EN_COK:\n        raise OneriGecersiz(HATA_NEDEN)\n", "", "Nedeni çok uzun öneri atılır."),
+    ("dogrulama.py", '    if uydurma_sayilar(metin, veri):\n        raise MetinGecersiz("uydurma-sayi")\n', "", "Veride olmayan sayı taşıyan metin atılır."),
+    ("dogrulama.py", "if isinstance(no, bool) or not isinstance(no, int) or not 1 <= no <= adim_sayisi:", "if isinstance(no, bool) or not isinstance(no, int):", "Dayanak izdeki bir adımı göstermelidir."),
+    ("dogrulama.py", "    metin = _EPOSTA.sub(EPOSTA_MASKESI, metin)\n", "", "Serbest metindeki e-posta maskelenir."),
+    ("dogrulama.py", '    if "<veri" in metin or "</veri>" in metin:\n        raise MetinGecersiz("bicim")\n', "", "Veri bloğu işareti taşıyan metin atılır."),
+    ("dogrulama.py", "if len(birlesik) == 1 and int(birlesik) <= SERBEST_SINIR:", "if True:", "Yalnız tek rakam serbesttir."),
+    ("dogrulama.py", "        if _TARIHE_BENZER.search(parca) or len(re.sub(r\"\\D\", \"\", parca)) < 10:", "        if _TARIHE_BENZER.search(parca) or True:", "Uzun numara maskelenir."),
+    ("belge.py", "        if ilerleme is not None and ilerleme(no, sayfa_sayisi) is False:\n            raise PlanDurduruldu(no)\n", "        if ilerleme is not None:\n            ilerleme(no, sayfa_sayisi)\n", "İlerleme işlevi planı durdurabilir."),
 ]
 
 

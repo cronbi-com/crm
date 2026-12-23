@@ -102,3 +102,36 @@ class TestYzHttp(HttpTesti):
         frappe.db.rollback()
         self.assertFalse(frappe.db.exists(ANAHTAR, kimlik))
         self.assertFalse(frappe.db.exists("__Auth", {"doctype": ANAHTAR, "name": kimlik}))
+
+    def test_ozellik_uclari_gercek_http_ile_calisir_ve_kural_cevabini_etiketler(self):
+        """Özellik uçları çalışan sunucuda denenir. Sitede anahtar yoktur: her cevap kurallıdır ve nedenini yazar."""
+        if frappe.db.count(ANAHTAR) or frappe.db.count(SAGLAYICI):
+            self.skipTest("Sitede sağlayıcı ya da anahtar var. Test gerçek sağlayıcıya istek göndermemek için çalışmadı.")
+        site = frappe.local.site
+        for yol in ("aciklama/crm-aday-listesi/tum", "yapay-zeka/aciklama-turleri", "yapay-zeka/rapor-anlatisi/satis"):
+            misafir = requests.get(f"{ADRES}{KENDI_UCU}", params={"yol": yol}, headers={"Host": site}, timeout=SURE)
+            self.assertEqual((misafir.status_code, misafir.json()["kod"]), (401, "oturum-yok"), yol)
+
+        eposta, gecici_parola = gecici_kullanici("ortak", "Sales User")
+        kullanici = Oturum(eposta, gecici_parola)
+        liste = kullanici.al(KENDI_UCU, yol="aciklama/crm-aday-listesi/tum")
+        self.assertEqual(liste.status_code, 200, liste.text[:300])
+        govde = liste.json()
+        self.assertEqual((govde["nesne"], govde["uretim"], govde["uretim_nedeni"]["kod"]), ("crm-aday-listesi", "kural", "anahtar-yok"))
+        self.assertEqual(govde["iz"][0]["aciklama"], "Listede 0 aday var.")
+        turler = kullanici.al(KENDI_UCU, yol="yapay-zeka/aciklama-turleri")
+        self.assertEqual((turler.status_code, len(turler.json()["turler"])), (200, 17))
+        suzgec = kullanici.yaz("POST", KENDI_UCU, govde={"ekran": "crm-gorevler", "cumle": "tamamlanan görevler"}, sorgu={"yol": "yapay-zeka/suzgec"})
+        self.assertEqual((suzgec.status_code, suzgec.json()["arama"], suzgec.json()["uretim"]), (200, {"durum": "tamamlandi"}, "kural"), suzgec.text[:300])
+        oneri = kullanici.yaz("POST", KENDI_UCU, govde={"kayit_turu": "aday", "alan": "ihtiyac", "degerler": {"ad": "Deneme Kaydı"}}, sorgu={"yol": "yapay-zeka/alan-onerisi"})
+        self.assertEqual(oneri.status_code, 200, oneri.text[:300])
+        self.assertEqual((oneri.json()["oneri"], oneri.json()["uretim"], oneri.json()["uretim_nedeni"]["kod"]), (None, "kural", "anahtar-yok"))
+        olmayan = kullanici.al(KENDI_UCU, yol="yapay-zeka/siradaki-adim/aday/ADY-YOK")
+        self.assertEqual((olmayan.status_code, olmayan.json()["kod"]), (404, "kayit-yok"))
+        # Hakediş açıklaması bu yoldan etkilenmez: tür `crm-` ile başlamıyorsa eski uç yanıtlar.
+        eski = kullanici.al(KENDI_UCU, yol="aciklama/odeme/OLMAYAN")
+        # Geçici ortağın ortak kodu yoktur: hakediş ucu 403 döner. Kodu olan ortak 404 alır. İkisi de eski ucun cevabıdır.
+        self.assertIn((eski.status_code, eski.json()["kod"]), ((403, "yetki-yok"), (404, "kayit-yok")), eski.text[:200])
+        # Özellik uçları veritabanına kayıt yazmaz: kullanım kaydı yalnız sağlayıcıya gidince yazılır.
+        frappe.db.rollback()
+        self.assertEqual(frappe.db.count("SP YZ Kullanim"), 0)

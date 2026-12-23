@@ -12,9 +12,10 @@ from __future__ import annotations
 
 from sales_partner_core.baglam import Baglam
 from sales_partner_core.yapay_zeka import cagri, yetki
-from sales_partner_core.yapay_zeka.depo import ayarlar as depo_ayarlari
-from sales_partner_core.yapay_zeka.cekirdek import hatalar, havuz, istem
+from sales_partner_core.yapay_zeka.asistan_uyumu import uretim_gorunumu  # noqa: F401
+from sales_partner_core.yapay_zeka.cekirdek import hatalar, havuz, istem, uretim
 from sales_partner_core.yapay_zeka.cekirdek.turler import BITIS_TAMAM
+from sales_partner_core.yapay_zeka.depo import ayarlar as depo_ayarlari
 
 OZELLIK = "asistan"
 KADEME = "dengeli"
@@ -23,8 +24,9 @@ SURE_SINIRI = 30.0
 # Web isteği sağlayıcıyı sınırsız beklemez: en çok üç deneme ve toplam 60 saniye.
 HAVUZ_AYARI = havuz.HavuzAyari(en_cok_deneme=3, toplam_sure=60.0)
 SORU_EN_COK = 2000
-URETIM_KURAL = "kural"
-URETIM_YAPAY_ZEKA = "yapay_zeka"
+URETIM_KURAL = uretim.URETIM_KURAL
+# Model cevabının tek adı. Eski istemci `yapay_zeka` adını uyumluluk başlığıyla alır: `yapay_zeka/asistan_uyumu.py`.
+URETIM_MODEL = uretim.URETIM_MODEL
 # Bu durumlarda site yapay zekâ kullanmıyor. Cevap gövdesi bugünküyle aynı kalır.
 SESSIZ_KODLAR = (hatalar.KOD_KAPALI, hatalar.KOD_AYAR_YOK)
 
@@ -84,20 +86,22 @@ def modele_uygun(kip: str, kural_cevabi: dict) -> bool:
 def cevabi_yaz(b: Baglam, soru: str, kip: str, kural_cevabi: dict) -> dict:
     """Cevabın üretim bilgisini döner. Model yazdıysa `metin` modelin metnidir.
 
-    Dönen sözlük: `uretim`, `metin` ve varsa yanıta eklenecek `ek` alanları.
+    Dönen sözlük: `uretim`, `metin` ve yanıta eklenecek `ek` alanları. `ek` her zaman `uretim_nedeni` taşır.
+    Kural bir yedekse neden doludur. Kip zaten kural istiyorsa neden boştur.
     """
-    kuralli = {"uretim": URETIM_KURAL, "metin": kural_cevabi["cevap"], "ek": {}}
     if not modele_uygun(kip, kural_cevabi):
-        return kuralli
+        return {"uretim": URETIM_KURAL, "metin": kural_cevabi["cevap"], "ek": {"uretim_nedeni": None}}
     sonuc = cagri.calistir(b, OZELLIK, KADEME, _istek(b, soru, kural_cevabi), ayar=HAVUZ_AYARI)
     if sonuc.canli and sonuc.yanit.bitis == BITIS_TAMAM and sonuc.yanit.metin.strip():
         return {
-            "uretim": URETIM_YAPAY_ZEKA,
+            "uretim": URETIM_MODEL,
             "metin": sonuc.yanit.metin.strip(),
-            "ek": {"canli": True, **model_adlari(b.kullanici, sonuc.yanit)},
+            "ek": {"uretim_nedeni": None, "canli": True, **model_adlari(b.kullanici, sonuc.yanit)},
         }
+    # Model yarım ya da boş cevap verdiyse cevap denetimden geçmemiştir.
+    neden = uretim.neden(uretim.NEDEN_DOGRULAMA if sonuc.canli else uretim.neden_kodu(sonuc.kod))
+    kuralli = {"uretim": URETIM_KURAL, "metin": kural_cevabi["cevap"], "ek": {"uretim_nedeni": neden}}
     if sonuc.canli or sonuc.kod in SESSIZ_KODLAR:
-        # Model yarım ya da boş cevap verdiyse kurallı cevap kullanılır ve öyle etiketlenir.
         return kuralli
     # Yapay zekâ bu sitede bağlı ama şu anda yanıt veremedi. Cevap kurallıdır ve nedeni yanında yazar.
-    return {**kuralli, "ek": {"canli": False, "yapay_zeka_notu": f"{sonuc.cumle} Bu cevabı kurallar hazırladı."}}
+    return {**kuralli, "ek": {**kuralli["ek"], "canli": False, "yapay_zeka_notu": f"{sonuc.cumle} Bu cevabı kurallar hazırladı."}}

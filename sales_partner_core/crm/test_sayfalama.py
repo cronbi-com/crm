@@ -1,0 +1,131 @@
+"""CRM listelerinin sayfa, arama ve sayaç cümlesi kurallarının saf testleri. Frappe ve veritabanı gerekmez.
+
+Kabul cümlesi: `sayfa` gönderilmezse liste sayfalanmaz. Geçersiz değer 400 `sayfa-gecersiz` verir.
+Arama Türkçe harf kuralıyla eşler. Sayaç cümlesini backend yazar ve her listede adın ekini doğru kurar.
+
+Beklenen cümleler frontend deposundaki sözleşme notundan ve örnek API'den alındı.
+Kaynak: `src/baglanti/api/mock/crmSayfalama.ts`.
+"""
+
+import unittest
+
+from sales_partner_core.crm import sayfalama as s
+
+
+class TestSayfaOkuma(unittest.TestCase):
+    def test_sayfa_gonderilmezse_liste_sayfalanmaz(self):
+        self.assertIsNone(s.sayfa_oku(None, None))
+
+    def test_sayfa_ve_boyut_okunur(self):
+        self.assertEqual(s.sayfa_oku("1", None), (1, 50))
+        self.assertEqual(s.sayfa_oku("7", "200"), (7, 200))
+        self.assertEqual(s.sayfa_oku("03", "1"), (3, 1))
+        self.assertEqual([s.VARSAYILAN_SAYFA_BOYUTU, s.EN_BUYUK_SAYFA_BOYUTU], [50, 200])
+
+    def hata(self, sayfa, boyut) -> str:
+        with self.assertRaises(s.SayfaGecersiz) as yakalanan:
+            s.sayfa_oku(sayfa, boyut)
+        return str(yakalanan.exception)
+
+    def test_gecersiz_sayfa_cumlesiyle_reddedilir(self):
+        for deger in ("0", "-1", "1.5", "iki", "", " 1", "1e1", "٣"):
+            self.assertEqual(self.hata(deger, None), "Sayfa 1 ya da daha büyük bir tam sayı olmalı.", deger)
+
+    def test_gecersiz_sayfa_boyutu_cumlesiyle_reddedilir(self):
+        for deger in ("0", "201", "-5", "elli", "", "12.5"):
+            self.assertEqual(self.hata("1", deger), "Sayfa boyutu 1 ile 200 arasında bir tam sayı olmalı.", deger)
+
+    def test_sayfa_boyutu_tek_basina_gonderilemez(self):
+        self.assertEqual(self.hata(None, "50"), "Sayfa boyutunu sayfa numarasıyla birlikte gönderin.")
+        self.assertEqual(self.hata(None, "bozuk"), "Sayfa boyutunu sayfa numarasıyla birlikte gönderin.")
+
+
+class TestArama(unittest.TestCase):
+    def test_aranan_metin_kirpilir_kisaltilir_ve_kucultulur(self):
+        self.assertEqual(s.arama_oku(None), "")
+        self.assertEqual(s.arama_oku("   "), "")
+        self.assertEqual(s.arama_oku("  KILIÇ "), "kılıç")
+        self.assertEqual(s.arama_oku("İSTOÇ"), "istoç")
+        self.assertEqual(len(s.arama_oku("a" * 200)), 80)
+
+    def test_buyuk_ve_kucuk_harf_turkce_kurala_gore_eslenir(self):
+        self.assertTrue(s.aramaya_uyar(s.arama_oku("KILIÇ"), "Seda Kılıç", None))
+        self.assertFalse(s.aramaya_uyar(s.arama_oku("KİLİÇ"), "Seda Kılıç"))
+        self.assertTrue(s.aramaya_uyar(s.arama_oku("ışık"), "IŞIK Elektrik"))
+        self.assertFalse(s.aramaya_uyar(s.arama_oku("isik"), "IŞIK Elektrik"))
+        self.assertTrue(s.aramaya_uyar(s.arama_oku("İzmir"), "Merkez", "izmir"))
+
+    def test_metin_alanin_icinde_gecerse_kayit_bulunur(self):
+        self.assertTrue(s.aramaya_uyar("mobil", "Akın Mobilya"))
+        self.assertTrue(s.aramaya_uyar("akın", None, "", "Akın Mobilya"))
+        self.assertFalse(s.aramaya_uyar("akın", None, ""))
+        # Boş metin arama yok demektir.
+        self.assertTrue(s.aramaya_uyar("", None))
+
+
+class TestSayacCumlesi(unittest.TestCase):
+    def test_dort_kalip(self):
+        self.assertEqual(s.sayfa_cumlesi("aday", 0, 0), "Gösterilecek aday yok.")
+        self.assertEqual(s.sayfa_cumlesi("aday", 1, 1), "1 aday görünüyor.")
+        self.assertEqual(s.sayfa_cumlesi("aday", 230, 230), "230 adayın hepsi görünüyor.")
+        self.assertEqual(s.sayfa_cumlesi("aday", 5100, 50), "5.100 adayın 50 tanesi görünüyor.")
+        self.assertEqual(s.sayfa_cumlesi("aday", 5100, 1050), "5.100 adayın 1.050 tanesi görünüyor.")
+        self.assertEqual(s.sayfa_cumlesi("aday", 5100, 5100), "5.100 adayın hepsi görünüyor.")
+
+    def test_ad_her_listede_kendi_ekini_alir(self):
+        beklenen = {
+            "aday": ("Gösterilecek aday yok.", "1 aday görünüyor.", "3 adayın hepsi görünüyor.", "9 adayın 3 tanesi görünüyor."),
+            "firsat": ("Gösterilecek fırsat yok.", "1 fırsat görünüyor.", "3 fırsatın hepsi görünüyor.", "9 fırsatın 3 tanesi görünüyor."),
+            "kisi": ("Gösterilecek kişi yok.", "1 kişi görünüyor.", "3 kişinin hepsi görünüyor.", "9 kişinin 3 tanesi görünüyor."),
+            "kurum": ("Gösterilecek kurum yok.", "1 kurum görünüyor.", "3 kurumun hepsi görünüyor.", "9 kurumun 3 tanesi görünüyor."),
+            "gorev": ("Gösterilecek görev yok.", "1 görev görünüyor.", "3 görevin hepsi görünüyor.", "9 görevin 3 tanesi görünüyor."),
+            "talep": ("Gösterilecek talep yok.", "1 talep görünüyor.", "3 talebin hepsi görünüyor.", "9 talebin 3 tanesi görünüyor."),
+        }
+        for liste, cumleler in beklenen.items():
+            bulunan = (s.sayfa_cumlesi(liste, 0, 0), s.sayfa_cumlesi(liste, 1, 1), s.sayfa_cumlesi(liste, 3, 3), s.sayfa_cumlesi(liste, 9, 3))
+            self.assertEqual(bulunan, cumleler, liste)
+
+
+class TestSayfalama(unittest.TestCase):
+    KAYITLAR = [f"K-{no:03d}" for no in range(1, 231)]
+
+    def test_istek_yoksa_butun_kayitlar_gelir_ve_sayfa_bilgisi_gelmez(self):
+        self.assertEqual(s.sayfala("aday", self.KAYITLAR, None), (self.KAYITLAR, None))
+
+    def test_ilk_sayfa_ara_sayfa_ve_son_sayfa(self):
+        ilk, bilgi = s.sayfala("aday", self.KAYITLAR, (1, 50))
+        self.assertEqual([ilk[0], ilk[-1], len(ilk)], ["K-001", "K-050", 50])
+        self.assertEqual(
+            bilgi, {"sayfa": 1, "sayfa_boyutu": 50, "sayfa_sayisi": 5, "toplam": 230, "gorunen": 50, "cumle": "230 adayın 50 tanesi görünüyor."}
+        )
+        ikinci, bilgi = s.sayfala("aday", self.KAYITLAR, (2, 50))
+        self.assertEqual([ikinci[0], bilgi["gorunen"], bilgi["cumle"]], ["K-051", 100, "230 adayın 100 tanesi görünüyor."])
+        son, bilgi = s.sayfala("aday", self.KAYITLAR, (5, 50))
+        self.assertEqual([len(son), son[-1], bilgi["gorunen"], bilgi["cumle"]], [30, "K-230", 230, "230 adayın hepsi görünüyor."])
+
+    def test_sayfalar_art_arda_eklenince_liste_cikar_kayit_yinelenmez(self):
+        for boyut in (1, 7, 50, 200):
+            toplanan, sayfa = [], 1
+            while True:
+                kayitlar, bilgi = s.sayfala("kisi", self.KAYITLAR, (sayfa, boyut))
+                toplanan += kayitlar
+                if sayfa >= bilgi["sayfa_sayisi"]:
+                    break
+                sayfa += 1
+            self.assertEqual(toplanan, self.KAYITLAR, boyut)
+
+    def test_son_sayfadan_buyuk_sayfa_bos_liste_ve_dogru_toplam_doner(self):
+        kayitlar, bilgi = s.sayfala("gorev", self.KAYITLAR, (9, 50))
+        self.assertEqual(kayitlar, [])
+        self.assertEqual([bilgi["sayfa"], bilgi["sayfa_sayisi"], bilgi["toplam"], bilgi["gorunen"]], [9, 5, 230, 230])
+        self.assertEqual(bilgi["cumle"], "230 görevin hepsi görünüyor.")
+
+    def test_bos_ve_tek_kayitli_liste(self):
+        kayitlar, bilgi = s.sayfala("talep", [], (1, 50))
+        self.assertEqual([kayitlar, bilgi["sayfa_sayisi"], bilgi["toplam"], bilgi["gorunen"], bilgi["cumle"]], [[], 1, 0, 0, "Gösterilecek talep yok."])
+        kayitlar, bilgi = s.sayfala("kurum", ["K-001"], (1, 50))
+        self.assertEqual([kayitlar, bilgi["sayfa_sayisi"], bilgi["cumle"]], [["K-001"], 1, "1 kurum görünüyor."])
+
+
+if __name__ == "__main__":
+    unittest.main()

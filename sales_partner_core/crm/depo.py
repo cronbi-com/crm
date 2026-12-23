@@ -115,10 +115,22 @@ class Depo:
         Böylece yeni açılan kayıt hep görünür. Eski kod en eski kayıtları bırakıyordu.
         """
         satirlar = self._oku(
-            tablo, sahip_alani, fields=fields, filters=filters, order_by="creation desc, name desc", limit=sabitler.KAYIT_SINIRI
+            tablo,
+            sahip_alani,
+            fields=fields,
+            filters=self._suzgec(tablo, filters),
+            order_by="creation desc, name desc",
+            limit=sabitler.KAYIT_SINIRI,
         )
         satirlar.reverse()
         return satirlar
+
+    def _suzgec(self, tablo: str, filters: dict) -> dict:
+        """Tablonun okuma süzgeci. Bu depo süzgeci değiştirmez: bütün görünen kayıtları okur.
+
+        Sayfa deposu (`liste_sayfalari.SayfaDeposu`) süzgeci daraltır: yalnız istenen sayfanın kayıtlarını okur.
+        """
+        return filters
 
     @staticmethod
     def _ozel_oku(ham) -> dict:
@@ -256,7 +268,7 @@ class Depo:
                 "name", "sp_kod", "organization_name", "industry", "sp_sehir", "sp_sahip", "sp_ust_kurum",
                 "owner", "modified", "sp_ozel",
             ],
-            filters={"sp_kod": ("is", "set")},
+            filters=self._suzgec("CRM Organization", {"sp_kod": ("is", "set")}),
             order_by="creation desc, name desc",
             limit=sabitler.KAYIT_SINIRI,
         )
@@ -307,7 +319,7 @@ class Depo:
                 "email_id", "sp_sahip", "owner", "modified", "sp_ozel",
             ],
             # Kullanıcı hesabının kendi kişi kartı CRM kişisi sayılmaz.
-            filters={"sp_kod": ("is", "set"), "user": ("is", "not set")},
+            filters=self._suzgec("Contact", {"sp_kod": ("is", "set"), "user": ("is", "not set")}),
             order_by="creation desc, name desc",
             limit=sabitler.KAYIT_SINIRI,
         )

@@ -20,6 +20,7 @@ from frappe.utils import cint, now_datetime
 
 from sales_partner_core.asistan import canli, kurallar
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, denetim_yaz
+from sales_partner_core.yapay_zeka import asistan_uyumu
 
 BITMIS = ("tamam", "durduruldu", "hata")
 
@@ -156,6 +157,7 @@ def olaylar(kod: str, sonra) -> tuple[list[dict], bool]:
         sonra = max(0, int(sonra or 0))
     except (TypeError, ValueError):
         sonra = 0
+    surum = asistan_uyumu.istek_surumu()
     satirlar = frappe.get_all(
         "SP Asistan Olayi",
         filters={"calisma": c.name, "sira": [">", sonra]},
@@ -166,7 +168,8 @@ def olaylar(kod: str, sonra) -> tuple[list[dict], bool]:
     liste = []
     for s in satirlar:
         veri = json.loads(s.veri) if s.veri else {}
-        liste.append({"sira": s.sira, "tur": s.tur, **veri})
+        # Saklanan eski olay `yapay_zeka` yazar. Etiket okunurken tek ada çevrilir.
+        liste.append(asistan_uyumu.olay_gorunumu({"sira": s.sira, "tur": s.tur, **veri}, surum))
     bitti = (liste and liste[-1]["tur"] == "bitti") or (c.durum in BITMIS and sonra >= cint(c.son_sira))
     return liste, bool(bitti)
 

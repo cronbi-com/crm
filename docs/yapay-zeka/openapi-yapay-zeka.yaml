@@ -4,12 +4,17 @@
 openapi: 3.1.0
 info:
   title: Sales Partner Core, yapay zekâ uçları
-  version: 0.2.0
+  version: 0.3.0
   description: >-
     Bu uçlardaki bütün tarih ve saatler ISO 8601 biçimindedir ve saat farkını taşır. Örnek: 2026-11-18T13:55:02+03:00.
     Şemada `required` listesindeki alan her yanıtta vardır. Değeri olmayan alan `null` gelir, alan atlanmaz.
     Ayar uçları oturumsuz istekte 401 `oturum-yok`, sistem yöneticisi olmayan kullanıcıda 403 `yetki-yok` döner.
     Belge uçları oturumsuz istekte 401, profili olmayan kullanıcıda 403 `profil-yok` döner.
+    Özellik uçları (öneri, açıklama, özet, taslak, sıradaki adım, süzgeç, anlatı) oturumu açık kullanıcının izniyle çalışır.
+    Bu uçların her yanıtı `uretim` ve `uretim_nedeni` alanlarını taşır: şema `YzUretim`.
+    Asistan uçları (`/asistan/sor`, `/asistan/calismalar/{kod}/olaylar`) `uretim` alanında artık `model` döner.
+    Eski `yapay_zeka` değerini isteyen istemci isteğe `X-Uretim-Surumu: 1` başlığını ekler.
+    `GET /aciklama/crm-{tur}/{kimlik}` yolu `/yapay-zeka/` altında değildir: frontend'in bugünkü açıklama yoluyla aynıdır.
 paths:
   /yapay-zeka/durum:
     get:
@@ -242,7 +247,7 @@ paths:
                 dosya: {type: string, description: Özel `File` kaydının adı.}
                 gorev: {type: string, minLength: 1, maxLength: 2000}
       responses:
-        "201": {description: İş ve planı. Aynı dosya ve görev için açık iş varsa o iş döner., content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
+        "201": {description: "İş ve planı. Aynı dosya ve görev için açık iş varsa o iş döner. 20 MB üstündeki dosyada iş `planlaniyor` durumunda döner ve plan arka planda hazırlanır.", content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
         "400": {description: "Kodlar: gorev-gecersiz, dosya-gecersiz, tur-desteklenmiyor, dosya-okunamadi"}
         "404": {description: "Kod: dosya-yok"}
         "401": {$ref: "#/components/responses/OturumYok"}
@@ -263,7 +268,7 @@ paths:
       responses:
         "202": {description: İş sıraya alındı ya da zaten çalışıyor., content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
         "404": {description: "Kod: is-yok"}
-        "409": {description: "Kodlar: is-iptal, tavan-asiliyor, yapay-zeka-yok"}
+        "409": {description: "Kodlar: is-iptal, plan-hazir-degil, plan-yok, tavan-asiliyor, yapay-zeka-yok"}
         "401": {$ref: "#/components/responses/OturumYok"}
   /yapay-zeka/belge/{kod}/surdur:
     parameters:
@@ -273,7 +278,7 @@ paths:
       responses:
         "202": {description: İş sıraya alındı., content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
         "404": {description: "Kod: is-yok"}
-        "409": {description: "Kodlar: is-iptal, tavan-asiliyor, yapay-zeka-yok"}
+        "409": {description: "Kodlar: is-iptal, plan-hazir-degil, plan-yok, tavan-asiliyor, yapay-zeka-yok"}
         "401": {$ref: "#/components/responses/OturumYok"}
   /yapay-zeka/belge/{kod}/duraklat:
     parameters:
@@ -303,6 +308,173 @@ paths:
         "404": {description: "Kod: is-yok"}
         "409": {description: "Kod: sonuc-yok"}
         "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/alan-onerisi:
+    post:
+      summary: Tek alan için değer önerir. Kayda yazmaz. Kullanıcı öneriyi formun kendi kaydetme ucuyla kaydeder.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kayit_turu, alan]
+              additionalProperties: false
+              description: "`kayit_kodu` ya da `degerler` alanlarından en az biri gerekir."
+              properties:
+                kayit_turu: {$ref: "#/components/schemas/YzKayitTuru"}
+                kayit_kodu: {type: [string, "null"], description: Kayıtlı kaydın kodu. Yeni kayıt formunda boştur.}
+                alan: {type: string, description: Form şemasındaki alanın adı. Şirketin özel alanı da olabilir.}
+                degerler: {type: object, additionalProperties: true, description: "Kullanıcının formda yazdığı ama kaydetmediği değerler. Kişisel alanlar sağlayıcıya gitmez."}
+      responses:
+        "200": {description: "Öneri ya da “öneri yok” cümlesi", content: {application/json: {schema: {$ref: "#/components/schemas/YzAlanOnerisi"}}}}
+        "400": {description: "Kodlar: govde-gecersiz, kayit-turu-gecersiz, alan-gecersiz, kayit-gerekli"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {description: "Rol bu kaydı değiştiremez. Örnek kod: salt-okur"}
+        "404": {description: "Kod: kayit-yok. Kayıt yok ya da kullanıcı kaydı göremiyor."}
+  /yapay-zeka/form-onerisi:
+    post:
+      summary: Formun birkaç alanı için tek model çağrısıyla öneri döner. Kayda yazmaz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kayit_turu]
+              additionalProperties: false
+              properties:
+                kayit_turu: {$ref: "#/components/schemas/YzKayitTuru"}
+                kayit_kodu: {type: [string, "null"]}
+                alanlar: {type: array, items: {type: string}, description: Verilmezse formun boş ve önerilebilir alanları seçilir. En çok 12 alan istenir.}
+                degerler: {type: object, additionalProperties: true}
+      responses:
+        "200": {description: Öneriler, content: {application/json: {schema: {$ref: "#/components/schemas/YzFormOnerisi"}}}}
+        "400": {description: "Kodlar: govde-gecersiz, kayit-turu-gecersiz, kayit-gerekli"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {description: Rol bu kaydı değiştiremez.}
+        "404": {description: "Kod: kayit-yok"}
+  /aciklama/crm-{tur}/{kimlik}:
+    parameters:
+      - {name: tur, in: path, required: true, schema: {type: string}, description: "`YzAciklamaNesnesi` değerinin `crm-` sonrasındaki parçası. Örnek: aday, aday-listesi, satis-raporu, sayi."}
+      - {name: kimlik, in: path, required: true, schema: {type: string}, description: "Kayıt türünde kaydın kodu. Liste ve raporda `tum`. Sayıda sayının kodu."}
+      - {name: donem, in: query, required: false, schema: {type: string}, description: Yalnız dashboard sayılarında. Dashboard ucunun dönem kodu.}
+    get:
+      summary: CRM kaydının, listesinin, raporunun ya da sayısının açıklaması ve özeti.
+      responses:
+        "200": {description: Açıklama, content: {application/json: {schema: {$ref: "#/components/schemas/YzAciklama"}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "404": {description: "Kod: kayit-yok. Tür tanınmıyor, kayıt yok ya da kullanıcı kaydı göremiyor."}
+  /yapay-zeka/ozet/{nesne}/{kimlik}:
+    parameters:
+      - {name: nesne, in: path, required: true, schema: {type: string}, description: "`crm-` ile başlayan tür ya da hakediş açıklama türü. Örnek: hakedis-ayi, odeme, seviye."}
+      - {name: kimlik, in: path, required: true, schema: {type: string}}
+      - {name: ortak, in: query, required: false, schema: {type: string}, description: Yalnız hakediş türlerinde. Yönetim ekibinin ortak süzgeci.}
+    get:
+      summary: Kaydın özeti. Hakediş türünde kurallı açıklamanın üstüne özet eklenir. Açıklama ucunun kendisi değişmez.
+      responses:
+        "200": {description: Açıklama ve özet, content: {application/json: {schema: {$ref: "#/components/schemas/YzAciklama"}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {description: Hakediş türünde rolün göremediği tür.}
+        "404": {description: "Kod: kayit-yok"}
+  /yapay-zeka/aciklama-turleri:
+    get:
+      summary: Açıklanabilen CRM türleri ve kullanıcının görebildiği kayıtlı sayılar.
+      responses:
+        "200":
+          description: Türler ve sayılar
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [turler, sayilar]
+                properties:
+                  turler: {type: array, items: {type: object, required: [nesne, ad, kimlik], properties: {nesne: {$ref: "#/components/schemas/YzAciklamaNesnesi"}, ad: {type: string}, kimlik: {type: string, enum: [kayit-kodu, tum, sayi-kodu]}}}}
+                  sayilar: {type: array, items: {type: object, required: [kod, ad], properties: {kod: {type: string}, ad: {type: string}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/taslak:
+    post:
+      summary: Taslak metin yazar. Hiçbir şey göndermez ve kayda yazmaz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tur, kayit_turu, kayit_kodu]
+              additionalProperties: false
+              properties:
+                tur: {type: string, enum: [eposta-yaniti, teklif-notu, destek-yaniti, gorev-notu]}
+                kayit_turu: {$ref: "#/components/schemas/YzKayitTuru"}
+                kayit_kodu: {type: string}
+                yonerge: {type: string, maxLength: 500, description: Kullanıcının üslup isteği. Modele veri olarak gider.}
+      responses:
+        "200": {description: Taslak, content: {application/json: {schema: {$ref: "#/components/schemas/YzTaslak"}}}}
+        "400": {description: "Kodlar: govde-gecersiz, taslak-turu-gecersiz, yonerge-gecersiz"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {description: "Rol bu taslağın işini yapamaz. Örnek olarak muhasebe e-posta gönderemez."}
+        "404": {description: "Kod: kayit-yok"}
+  /yapay-zeka/siradaki-adim/{tur}/{kimlik}:
+    parameters:
+      - {name: tur, in: path, required: true, schema: {$ref: "#/components/schemas/YzKayitTuru"}}
+      - {name: kimlik, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Kayıt için en çok üç sıradaki adım önerir. İşlem yapmaz.
+      responses:
+        "200": {description: Öneriler, content: {application/json: {schema: {$ref: "#/components/schemas/YzSiradakiAdim"}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "404": {description: "Kod: kayit-yok"}
+  /yapay-zeka/suzgec:
+    post:
+      summary: Düz cümleyi ekranın süzgeç nesnesine çevirir. Sonuç şemayla denetlenir. SQL dönmez.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ekran, cumle]
+              additionalProperties: false
+              properties:
+                ekran: {type: string, enum: [crm-adaylar, crm-gorevler, crm-destek, yonetim-ortaklar, musteriler, yonetim-odemeler, yonetim-senaryolar]}
+                cumle: {type: string, minLength: 1, maxLength: 200}
+      responses:
+        "200": {description: Süzgeç, content: {application/json: {schema: {$ref: "#/components/schemas/YzSuzgec"}}}}
+        "400": {description: "Kodlar: ekran-gecersiz, cumle-gecersiz"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {description: Yönetim ekranının süzgecini yalnız yönetim ekibi kullanır.}
+  /yapay-zeka/suzgec/ekranlar:
+    get:
+      summary: Kullanıcının kullanabildiği ekranlar ve süzgeç şemaları.
+      responses:
+        "200":
+          description: Ekranlar
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ekranlar]
+                properties:
+                  ekranlar:
+                    type: array
+                    items:
+                      type: object
+                      required: [ekran, ad, anahtarlar, ara_var]
+                      properties:
+                        ekran: {type: string}
+                        ad: {type: string}
+                        ara_var: {type: boolean}
+                        anahtarlar: {type: array, items: {type: object, properties: {anahtar: {type: string}, ad: {type: string}, degerler: {type: array, items: {type: object, properties: {kod: {type: string}, ad: {type: string}}}}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/rapor-anlatisi/{rapor}:
+    parameters:
+      - {name: rapor, in: path, required: true, schema: {type: string, enum: [satis, destek]}}
+    get:
+      summary: Raporun sayılarını anlatır. Sayıları her zaman kurallar hesaplar.
+      responses:
+        "200": {description: Anlatı, content: {application/json: {schema: {$ref: "#/components/schemas/YzRaporAnlatisi"}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {description: Rol bu raporu göremez.}
+        "404": {description: "Kod: kayit-yok"}
 components:
   responses:
     OturumYok:
@@ -469,10 +641,203 @@ components:
               bekleme_bitis: {type: [string, "null"], format: date-time}
               cumle: {type: string}
     # Asistan cevabına eklenen alanlar. `AsistanCevabi` ve `AkisBitisi` şemalarına eklenir.
+    YzUretimNedeni:
+      type: [object, "null"]
+      description: Kurallı cevap bir yedekse nedeni. Kural yedek değilse ve cevabı model yazdıysa `null`.
+      required: [kod, cumle]
+      properties:
+        kod: {type: string, enum: [anahtar-yok, kapali, sinir-doldu, dogrulama, kullanilamiyor, istek-reddedildi]}
+        cumle: {type: string, description: Kullanıcıya gösterilecek tek cümle. Backend yazar.}
+    YzUretim:
+      type: object
+      description: Her yapay zekâ özelliğinin yanıtındaki ortak alanlar.
+      required: [uretim, uretim_nedeni, yeniden_kullanildi]
+      properties:
+        uretim: {type: string, enum: [kural, model], description: "`model`: metni gerçek model yazdı ve metin denetimden geçti. `kural`: metni kurallar yazdı."}
+        uretim_nedeni: {$ref: "#/components/schemas/YzUretimNedeni"}
+        yeniden_kullanildi: {type: boolean, description: "Aynı kullanıcı aynı girdiyle son 10 dakikada sordu. Saklanan cevap döndü ve sağlayıcıya gidilmedi."}
+        saglayici: {type: string, description: Yalnız `uretim` değeri `model` iken ve kullanıcı adları görebiliyorken gelir.}
+        model: {type: string, description: Yalnız `uretim` değeri `model` iken ve kullanıcı adları görebiliyorken gelir.}
+    YzKayitTuru:
+      type: string
+      enum: [aday, firsat, kisi, kurum, gorev, teklif, destek]
+    YzAciklamaNesnesi:
+      type: string
+      description: Açıklanabilen CRM türleri. Hakediş türleri frontend sözleşmesindeki `AciklamaNesnesi` listesinde kalır.
+      enum:
+        - crm-aday
+        - crm-firsat
+        - crm-kisi
+        - crm-kurum
+        - crm-gorev
+        - crm-teklif
+        - crm-destek
+        - crm-aday-listesi
+        - crm-firsat-listesi
+        - crm-kisi-listesi
+        - crm-kurum-listesi
+        - crm-gorev-listesi
+        - crm-teklif-listesi
+        - crm-destek-listesi
+        - crm-satis-raporu
+        - crm-destek-raporu
+        - crm-sayi
+    YzKaynak:
+      type: object
+      description: Cevabın dayandığı kayıt ya da satır. Frontend'in `AciklamaKaynagi` şemasına `alanlar` eklenmiş hâlidir.
+      required: [tur, kimlik, surum, baslik, adres, alanlar]
+      properties:
+        tur: {type: string, description: "Örnek: crm-aday, crm-firsat, bugun-gorev, grafik-satiri."}
+        kimlik: {type: [string, "null"]}
+        surum: {type: "null"}
+        baslik: {type: string}
+        adres: {type: "null", description: CRM kaynağında adres dönmez. Frontend bağlantıyı `tur` ve `kimlik` ile kurar.}
+        alanlar: {type: array, items: {type: string}, description: Cevabın bu kayıttan kullandığı alan adları.}
+    YzOneri:
+      type: object
+      required: [deger, gorunen, neden]
+      properties:
+        deger: {type: [string, number, boolean], description: "Alanın türünde değer. Seçimde seçeneğin kodu. Tarihte YYYY-AA-GG."}
+        gorunen: {type: string, description: "Değerin ekranda yazan hâli. Seçimde seçeneğin adı."}
+        neden: {type: string, maxLength: 240, description: Tek cümle.}
+    YzAlanOnerisi:
+      allOf:
+        - {$ref: "#/components/schemas/YzUretim"}
+        - type: object
+          required: [kayit_turu, kayit_kodu, alan, baslik, mevcut, oneri, mesaj, kaynaklar]
+          properties:
+            kayit_turu: {$ref: "#/components/schemas/YzKayitTuru"}
+            kayit_kodu: {type: [string, "null"]}
+            alan: {type: string}
+            baslik: {type: string, description: Alanın formdaki başlığı.}
+            mevcut: {type: [string, number, boolean, "null"], description: Alanın bugünkü değeri.}
+            oneri: {oneOf: [{$ref: "#/components/schemas/YzOneri"}, {type: "null"}]}
+            mesaj: {type: [string, "null"], description: "Öneri yoksa nedeni. Cümleler: “Bu alan için öneri yok.”, “Yapay zekâ bu alan için öneri bulamadı.”, “Bu alan kişisel bilgidir. Yapay zekâ bu alan için öneri yapmaz.”, “Bu alan türü için öneri yapılmıyor.”"}
+            kaynaklar: {type: array, items: {$ref: "#/components/schemas/YzKaynak"}}
+    YzFormOnerisi:
+      allOf:
+        - {$ref: "#/components/schemas/YzUretim"}
+        - type: object
+          required: [kayit_turu, kayit_kodu, oneriler, atilanlar, mesaj, kaynaklar]
+          properties:
+            kayit_turu: {$ref: "#/components/schemas/YzKayitTuru"}
+            kayit_kodu: {type: [string, "null"]}
+            oneriler:
+              type: array
+              items:
+                type: object
+                required: [alan, baslik, mevcut, deger, gorunen, neden]
+                properties:
+                  alan: {type: string}
+                  baslik: {type: string}
+                  mevcut: {type: [string, number, boolean, "null"]}
+                  deger: {type: [string, number, boolean]}
+                  gorunen: {type: string}
+                  neden: {type: string}
+            atilanlar:
+              type: array
+              description: Önerisi atılan alanlar. Ekranda gösterilmesi zorunlu değildir.
+              items:
+                type: object
+                required: [alan, kod]
+                properties:
+                  alan: {type: string}
+                  kod: {type: string, enum: [kisisel, tur-desteklenmiyor, alan-yok, bicim, bos, tur, secenek, uzunluk, aralik, neden, ayni]}
+            mesaj: {type: [string, "null"], description: "Öneri yoksa: “Bu form için öneri yok.”"}
+            kaynaklar: {type: array, items: {$ref: "#/components/schemas/YzKaynak"}}
+    YzAciklama:
+      allOf:
+        - {$ref: "#/components/schemas/YzUretim"}
+        - type: object
+          description: Frontend'in `Aciklama` şemasına `ozet`, `dayanak` ve üretim alanları eklenmiş hâlidir.
+          required: [nesne, kimlik, ozet_cumlesi, ozet, dayanak, iz, kaynaklar, veri_zamani]
+          properties:
+            nesne: {type: string}
+            kimlik: {type: string}
+            ozet_cumlesi: {type: string, description: "“Neden böyle?” sorusunun tek cümlelik cevabı."}
+            ozet: {type: string, description: Kısa özet. En çok 1200 harf.}
+            dayanak: {type: array, items: {type: integer}, description: Cümlenin ve özetin dayandığı adımların `sira` numaraları.}
+            iz:
+              type: array
+              description: Adımları her zaman kurallar kurar. Model izi değiştiremez.
+              items:
+                type: object
+                required: [sira, blok, kural_surumu, girdi, sonuc, aciklama]
+                properties:
+                  sira: {type: integer, minimum: 1}
+                  blok: {type: string}
+                  kural_surumu: {type: [integer, "null"]}
+                  girdi: {type: object, additionalProperties: true, description: Adımın kullandığı alanlar ve değerleri.}
+                  sonuc: {type: object, additionalProperties: true}
+                  aciklama: {type: string}
+            kaynaklar: {type: array, items: {$ref: "#/components/schemas/YzKaynak"}}
+            veri_zamani: {type: string, format: date}
+    YzTaslak:
+      allOf:
+        - {$ref: "#/components/schemas/YzUretim"}
+        - type: object
+          required: [tur, kayit_turu, kayit_kodu, konu, metin, kaynaklar]
+          properties:
+            tur: {type: string, enum: [eposta-yaniti, teklif-notu, destek-yaniti, gorev-notu]}
+            kayit_turu: {$ref: "#/components/schemas/YzKayitTuru"}
+            kayit_kodu: {type: string}
+            konu: {type: [string, "null"], description: Yalnız e-posta taslağında doludur.}
+            metin: {type: string, maxLength: 2000}
+            kaynaklar: {type: array, items: {$ref: "#/components/schemas/YzKaynak"}}
+    YzSiradakiAdim:
+      allOf:
+        - {$ref: "#/components/schemas/YzUretim"}
+        - type: object
+          required: [kayit_turu, kayit_kodu, oneriler, mesaj, kaynaklar]
+          properties:
+            kayit_turu: {$ref: "#/components/schemas/YzKayitTuru"}
+            kayit_kodu: {type: string}
+            oneriler:
+              type: array
+              maxItems: 3
+              items:
+                type: object
+                required: [metin, neden, alanlar]
+                properties:
+                  metin: {type: string, maxLength: 160}
+                  neden: {type: string, maxLength: 240}
+                  alanlar: {type: array, items: {type: string}, description: Önerinin dayandığı kayıt alanları.}
+            mesaj: {type: [string, "null"], description: "Öneri yoksa: “Bu kayıt için öneri yok.”"}
+            kaynaklar: {type: array, items: {$ref: "#/components/schemas/YzKaynak"}}
+    YzSuzgec:
+      allOf:
+        - {$ref: "#/components/schemas/YzUretim"}
+        - type: object
+          description: Frontend'in `SuzgecCozumu` şemasıyla aynı alanlar ve üretim alanları.
+          required: [ekran, arama, parcalar, aciklama, anlasilmayan]
+          properties:
+            ekran: {type: string}
+            arama: {type: object, additionalProperties: {type: string}, description: Ekranın adres süzgeci. Yalnız şemadaki anahtarlar ve değerler bulunur.}
+            parcalar: {type: array, items: {type: object, required: [anahtar, deger, etiket], properties: {anahtar: {type: string}, deger: {type: string}, etiket: {type: string}}}}
+            aciklama: {type: string}
+            anlasilmayan: {type: array, items: {type: string}}
+    YzRaporAnlatisi:
+      allOf:
+        - {$ref: "#/components/schemas/YzUretim"}
+        - type: object
+          required: [rapor, baslik, anlati, maddeler, dayanak, iz, kaynaklar, veri_zamani]
+          properties:
+            rapor: {type: string, enum: [satis, destek]}
+            baslik: {type: string}
+            anlati: {type: string, maxLength: 1500}
+            maddeler: {type: array, items: {type: string}}
+            dayanak: {type: array, items: {type: integer}}
+            iz: {type: array, items: {type: object, additionalProperties: true}}
+            kaynaklar: {type: array, items: {$ref: "#/components/schemas/YzKaynak"}}
+            veri_zamani: {type: string, format: date}
     AsistanUretimEki:
       type: object
-      description: Alanlar yalnız yapay zekâ bu sitede bağlıyken gelir. Bağlı değilken gövde bugünküyle aynıdır.
+      description: >-
+        Asistan cevabına eklenen alanlar. `uretim_nedeni` her cevapta vardır. Öteki alanlar yalnız yapay zekâ bu sitede bağlıyken gelir.
+        Asistanın `uretim` alanı `kural` ya da `model` değerini alır. `X-Uretim-Surumu: 1` başlığıyla `model` yerine `yapay_zeka` döner.
+      required: [uretim_nedeni]
       properties:
+        uretim_nedeni: {$ref: "#/components/schemas/YzUretimNedeni"}
         canli: {type: boolean, description: "`true`: metni gerçek model yazdı. `false`: yapay zekâ bağlı ama yanıt veremedi, metin kurallıdır."}
         saglayici: {type: string, description: Yalnız `canli` değeri `true` iken gelir.}
         model: {type: string, description: Yalnız `canli` değeri `true` iken gelir.}
@@ -501,14 +866,14 @@ components:
         para_cumlesi: {type: string}
     YzBelgeIsi:
       type: object
-      required: [kod, dosya, gorev, durum, cumle, ilerleme, kullanilan_belirtec, plan]
+      required: [kod, dosya, gorev, durum, cumle, ilerleme, plan_ilerleme, kullanilan_belirtec, plan]
       properties:
         kod: {type: string}
         dosya: {type: string}
         dosya_adi: {type: [string, "null"]}
         gorev: {type: string}
-        durum: {type: string, enum: [planlandi, kuyrukta, calisiyor, duraklatildi, tamam, iptal, hata]}
-        neden: {type: [string, "null"], enum: [kullanici, anahtar-yok, tavan, kapali, gunluk-sinir-proje, gunluk-sinir-kullanici, dosya-degisti, dosya-yok, null]}
+        durum: {type: string, enum: [planlaniyor, planlandi, kuyrukta, calisiyor, duraklatildi, tamam, iptal, hata], description: "`planlaniyor`: büyük dosyanın sayfaları arka planda sayılıyor. Plan hazır olunca durum `planlandi` olur."}
+        neden: {type: [string, "null"], enum: [kullanici, anahtar-yok, tavan, kapali, gunluk-sinir-proje, gunluk-sinir-kullanici, dosya-degisti, dosya-yok, dosya-okunamadi, null]}
         cumle: {type: string}
         en_erken: {type: [string, "null"], format: date-time, description: Hazır anahtar kalmadıysa en erken açılış anı.}
         ilerleme:
@@ -519,10 +884,18 @@ components:
             tamam_parca: {type: integer}
             okunamayan_parca: {type: integer}
             kalan_parca: {type: integer}
+        plan_ilerleme:
+          type: object
+          description: Planın gerçek ilerlemesi. `sayfa_sayisi` dosya açılana kadar `null` gelir.
+          required: [okunan_sayfa, sayfa_sayisi]
+          properties:
+            okunan_sayfa: {type: integer}
+            sayfa_sayisi: {type: [integer, "null"]}
         kullanilan_belirtec: {type: integer}
         yeniden_denenebilir: {type: boolean, description: Biten işte geçici hatayla kalan parça var. İş yeniden başlatılırsa yalnız o parçalar denenir.}
         plan:
-          type: object
+          type: [object, "null"]
+          description: Plan hazırlanırken ve plan hazırlanamadıysa `null` gelir.
           properties:
             sayfa_sayisi: {type: integer}
             parca_sayisi: {type: integer}

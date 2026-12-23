@@ -26,7 +26,9 @@
   "belirtec_tavani",
   "plan",
   "sonuc",
-  "cumle"
+  "cumle",
+  "tekil_anahtar",
+  "okunan_sayfa"
  ],
  "fields": [
   {
@@ -76,7 +78,7 @@
    "fieldname": "durum",
    "fieldtype": "Select",
    "label": "Durum",
-   "options": "planlandi\nkuyrukta\ncalisiyor\nduraklatildi\ntamam\niptal\nhata",
+   "options": "planlaniyor\nplanlandi\nkuyrukta\ncalisiyor\nduraklatildi\ntamam\niptal\nhata",
    "default": "planlandi",
    "in_list_view": 1
   },
@@ -147,11 +149,28 @@
    "fieldname": "cumle",
    "fieldtype": "Small Text",
    "label": "Durum cümlesi"
+  },
+  {
+   "fieldname": "tekil_anahtar",
+   "fieldtype": "Data",
+   "label": "Tekil anahtar",
+   "unique": 1,
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1,
+   "length": 64,
+   "description": "Proje, kullanıcı, dosya özeti ve görevin özeti. Aynı dosya ve görev için ikinci iş açılmasını veritabanı reddeder. İptal edilen ve planı bozulan işte boştur."
+  },
+  {
+   "fieldname": "okunan_sayfa",
+   "fieldtype": "Int",
+   "label": "Plan için okunan sayfa",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 01:00:00.000000",
+ "modified": "2026-12-25 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP YZ Belge Isi",

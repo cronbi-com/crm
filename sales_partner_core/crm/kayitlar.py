@@ -617,7 +617,8 @@ def firsat_getir(b: Baglam, kod: str) -> dict:
 
 def kisi_listesi(b: Baglam) -> dict:
     d = Depo(b)
-    return {"kisiler": sorted((kisi_satiri(d, k) for k in d.kisiler), key=lambda k: tr_anahtar(k["ad"]))}
+    # Adlar eşitse kodu küçük olan önce gelir. Böylece sıra her istekte aynıdır ve sayfalar çakışmaz.
+    return {"kisiler": sorted((kisi_satiri(d, k) for k in d.kisiler), key=lambda k: (tr_anahtar(k["ad"]), k["kod"]))}
 
 
 def kisi_getir(b: Baglam, kod: str) -> dict:
@@ -635,7 +636,8 @@ def kisi_getir(b: Baglam, kod: str) -> dict:
 
 def kurum_listesi(b: Baglam) -> dict:
     d = Depo(b)
-    return {"kurumlar": sorted((kurum_satiri(d, k) for k in d.kurumlar), key=lambda k: tr_anahtar(k["ad"]))}
+    # Adlar eşitse kodu küçük olan önce gelir. Böylece sıra her istekte aynıdır ve sayfalar çakışmaz.
+    return {"kurumlar": sorted((kurum_satiri(d, k) for k in d.kurumlar), key=lambda k: (tr_anahtar(k["ad"]), k["kod"]))}
 
 
 def kurum_getir(b: Baglam, kod: str) -> dict:
