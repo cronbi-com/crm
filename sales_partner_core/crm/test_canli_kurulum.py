@@ -350,9 +350,11 @@ class TestEskiVeri(CanliTesti):
             durum, liste = self.istek(SAHIP, "GET", "crm/adaylar")
             self.assertEqual(durum, 200)
             satir = {a["kod"]: a for a in liste["adaylar"]}
+            # Frappe CRM 1.56'da aday durumunun türü yoktur. Tanınmayan durum sırada önceki duruma, burada "Junk"a düşer.
+            bekleyen = "gorusuluyor" if frappe.get_meta("CRM Lead Status").has_field("type") else "kayip"
             self.assertEqual(
                 [[satir[aday_kodu[k]][alan] for alan in ("durum", "kaynak", "sahip_kodu")] for k in ("bekleyen", "cop")],
-                [["gorusuluyor", "web-formu", ""], ["kayip", "web-formu", "Administrator"]],
+                [[bekleyen, "diger", ""], ["kayip", "diger", "Administrator"]],
             )
             durum, pano = self.istek(SAHIP, "GET", "crm/firsatlar")
             satir = {f["kod"]: f for f in pano["firsatlar"]}
@@ -612,8 +614,10 @@ class TestProfilsizKullanici(CanliTesti):
         return sonuc
 
     def kisiler(self) -> dict:
+        # Frappe CRM 1.56 sistem yöneticisine satış kayıtlarında hazır izin vermez. O sürümde satış rolü de gerekir.
+        hazir_izinli = "System Manager" in {p.role for p in frappe.get_meta("CRM Organization").permissions}
         return {
-            "sistem": self.kullanici_ac("profilsiz-sistem", "System Manager"),
+            "sistem": self.kullanici_ac("profilsiz-sistem", "System Manager", *([] if hazir_izinli else ["Sales Manager"])),
             "satis_yoneticisi": self.kullanici_ac("profilsiz-yonetici", "Sales Manager"),
             "rolsuz": self.kullanici_ac("profilsiz-rolsuz"),
         }

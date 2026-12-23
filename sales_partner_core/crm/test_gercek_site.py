@@ -8,6 +8,7 @@ Her test yazdığını geri alır.
 """
 
 import frappe
+from frappe.permissions import setup_custom_perms
 
 from sales_partner_core import kararlar, sinama
 from sales_partner_core.crm import kurulum
@@ -101,6 +102,9 @@ class TestKurulum(GercekSiteTesti):
 
     def test_satis_rolleri_urunu_okur_yalniz_yonetici_yazar(self):
         frappe.set_user("Administrator")
+        # Frappe CRM 1.83 ve sonrası satış rollerine hazır izin verir. Önce hazır kurallar özel kurala kopyalanır.
+        # Sonra satış kuralları silinir. Böylece her sürümde izni olmayan site denenir.
+        setup_custom_perms("CRM Product")
         frappe.db.delete("Custom DocPerm", {"parent": "CRM Product", "role": ("like", "Sales%")})
         frappe.clear_cache(doctype="CRM Product")
         kurulum.urun_izinlerini_kur()
