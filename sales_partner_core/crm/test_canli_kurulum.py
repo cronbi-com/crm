@@ -728,6 +728,12 @@ class TestProjeKoduVeAdi(CanliTesti):
     Kabul cümlesi: Oturum yanıtı projenin kodunu ve adını taşır. Backend bu desenin dışında kod açmaz.
     """
 
+    def setUp(self):
+        super().setUp()
+        # Projenin adını kurulum yazar. Ad siteye göre değişir, bu yüzden kayıttan okunur.
+        self.istoc_adi = frappe.db.get_value("SP Proje", "istoc", "ad")
+        self.assertTrue(self.istoc_adi)
+
     def oturum(self, kullanici: str) -> tuple[int, dict]:
         with patch("frappe.sessions.get_csrf_token", return_value="deneme-belirteci"):
             return self.istek(kullanici, "GET", "oturum")
@@ -735,7 +741,7 @@ class TestProjeKoduVeAdi(CanliTesti):
     def test_oturum_iki_ornek_projede_projenin_adini_tasir(self):
         self.assertEqual(
             [[self.oturum(k)[1].get(alan) for alan in ("proje", "proje_adi", "aktif_rol")] for k in (SAHIP, ORTAK, sinama.IKINCI_PROJE_KULLANICILARI["sahip"][0])],
-            [["istoc", "İSTOÇ", "sahip"], ["istoc", "İSTOÇ", "ortak"], ["segika", "Segika", "sahip"]],
+            [["istoc", self.istoc_adi, "sahip"], ["istoc", self.istoc_adi, "ortak"], ["segika", "Segika", "sahip"]],
         )
         durum, govde = self.oturum(SAHIP)
         self.assertEqual(durum, 200)
@@ -751,7 +757,7 @@ class TestProjeKoduVeAdi(CanliTesti):
         durum, govde = self.oturum(hesap)
         self.assertEqual([durum, govde["proje"], govde["proje_adi"], govde["aktif_rol"]], [200, "great-doers", "Great Doers", "sahip"])
         # Öteki projelerin oturumu değişmez.
-        self.assertEqual(self.oturum(SAHIP)[1]["proje_adi"], "İSTOÇ")
+        self.assertEqual(self.oturum(SAHIP)[1]["proje_adi"], self.istoc_adi)
         # Üçüncü projenin kullanıcısı CRM uçlarını da kullanır. Öteki projelerin kaydını görmez.
         durum, liste = self.istek(hesap, "GET", "crm/adaylar")
         self.assertEqual([durum, liste["adaylar"]], [200, []])
@@ -770,7 +776,7 @@ class TestProjeKoduVeAdi(CanliTesti):
         frappe.db.delete("SP Kullanici Profili", {"proje": ("!=", "istoc")})
         frappe.db.delete("SP Proje", {"name": ("!=", "istoc")})
         durum, govde = self.oturum("Administrator")
-        self.assertEqual([durum, govde["proje"], govde["proje_adi"]], [200, "istoc", "İSTOÇ"])
+        self.assertEqual([durum, govde["proje"], govde["proje_adi"]], [200, "istoc", self.istoc_adi])
 
     def test_adi_bos_kalan_eski_projede_ad_alani_bos_doner(self):
         """Ad zorunludur ama eski bir kayıtta boş kalmış olabilir. Frontend o zaman projenin kodunu yazar."""
