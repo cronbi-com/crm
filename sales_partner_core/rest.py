@@ -20,6 +20,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al
 from sales_partner_core.crm import yollar as crm_yollari
 from sales_partner_core.crm.yetki import crm_baglami
 from sales_partner_core.hakedis import yollar as hakedis_yollari
+from sales_partner_core.yapay_zeka import yetki as yapay_zeka_yetkisi
 from sales_partner_core.yapay_zeka import yollar as yapay_zeka_yollari
 from sales_partner_core.yetkiler import ekran_yetkileri
 
@@ -96,6 +97,8 @@ def oturum_govdesi(b: Baglam, csrf: str) -> dict:
         "ortak_kodu": b.ortak_kodu,
         "proje": b.proje,
         "proje_adi": proje_adi(b.proje),
+        # Yapay zekâ ayar ekranını açabilir mi? Kural ayar uçlarındaki kuralla aynıdır. Asıl denetim yine o uçlardadır.
+        "sistem_yoneticisi": yapay_zeka_yetkisi.super_yonetici_mi(b.kullanici),
         "csrf_belirteci": csrf,
     }
 

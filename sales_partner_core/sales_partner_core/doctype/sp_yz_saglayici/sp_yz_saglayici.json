@@ -7,6 +7,7 @@
  "description": "Yapay zekâ sağlayıcısı. Alanlar Frappe'nin Flow Provider kaydıyla uyumludur.",
  "field_order": [
   "saglayici",
+  "ad",
   "api",
   "taban_adres",
   "etkin",
@@ -26,6 +27,12 @@
    "in_list_view": 1,
    "set_only_once": 1,
    "description": "Frappe'nin Flow Provider kaydındaki kodla aynıdır. Örnek: anthropic, openai, gemini."
+  },
+  {
+   "fieldname": "ad",
+   "fieldtype": "Data",
+   "label": "Ekrandaki ad",
+   "description": "Özel sağlayıcının ekranda görünen adı. Boşsa bilinen ad ya da kod yazılır."
   },
   {
    "fieldname": "api",
@@ -79,7 +86,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 22:00:00.000000",
+ "modified": "2026-12-24 03:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP YZ Saglayici",

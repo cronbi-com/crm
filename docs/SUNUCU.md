@@ -1496,17 +1496,20 @@ Hiçbir şey değişmez. Asistan kurallı cevap verir ve cevap `uretim: kural` t
 
 - Asistanın kural motoru veriyi bulur: araç adımları, kaynaklar, kartlar ve karar. Bu iş değişmez.
 - Cevabın metnini model yazar. Model yalnız kural motorunun bulduğu veriyi görür.
-- Cevap `uretim: yapay_zeka`, `canli: true`, `saglayici` ve `model` taşır.
+- Cevap `uretim: yapay_zeka` ve `canli: true` taşır.
+- Sağlayıcının ve modelin adını varsayılan olarak yalnız sistem yöneticisi görür. Sistem yöneticisi bunu ayardan değiştirir.
 - Model araç çağırmaz ve kayıt değiştirmez. Taslak ve işlem kipi kurallarda kalır.
 - Anahtar var ama yanıt veremiyorsa cevap kurallıdır. Cevap `canli: false` ve `yapay_zeka_notu` taşır.
 
-Açıklama, rapor, taslak, akıllı süzgeç ve CRM önerisi modele bağlı değildir. Bu cevaplar kurallıdır.
+Açıklama, rapor, taslak, akıllı süzgeç ve CRM önerisi henüz modele bağlı değildir. Bu cevaplar kurallıdır. Kalan iş TASARIM.md belgesinin 14.6 bölümündedir.
 Neden: sözleşme bu cevaplarda yalnız `kural` değerine izin verir.
 
 ### Kim yönetir
 
 Ayarı yalnız sistem yöneticisi yönetir: `System Manager` rolü ve `Administrator` hesabı.
 İşletme sahibi ve öteki roller yalnız şunu görür: yapay zekâ kullanılabilir mi?
+
+`GET /oturum` yanıtı `sistem_yoneticisi` alanını taşır. Alan `true` ise kullanıcı ayar ekranını açabilir. Frontend menüyü bu alana göre gösterir. Asıl denetim ayar uçlarındadır.
 
 ### Uçlar
 
@@ -1521,7 +1524,8 @@ Yollar `/api/v1/yapay-zeka/` altındadır. Sözleşme [docs/yapay-zeka/openapi-y
 | `POST saglayicilar/{kod}/anahtarlar` | Sistem yöneticisi | Anahtar ekler. |
 | `PATCH` ve `DELETE anahtarlar/{kimlik}` | Sistem yöneticisi | Anahtarı değiştirir, yeniden açar ve siler. |
 | `POST anahtarlar/{kimlik}/dene` | Sistem yöneticisi | Anahtarı küçük bir canlı istekle dener. |
-| `GET kullanim`, `GET gecisler` | Sistem yöneticisi | Kullanım özeti ve son geçişler. |
+| `GET kullanim`, `GET gecisler`, `GET rapor` | Sistem yöneticisi | Kullanım özeti, son geçişler ve belirteç raporu. |
+| `POST belge/plan`, `GET belge/{kod}`, `POST belge/{kod}/baslat` ve ötekiler | Oturumu açık her kullanıcı, kendi dosyası için | Büyük belge çözümlemesi. |
 
 ### Tablolar
 
@@ -1533,7 +1537,11 @@ Yollar `/api/v1/yapay-zeka/` altındadır. Sözleşme [docs/yapay-zeka/openapi-y
 | `SP YZ Gecis` | Bir anahtardan ötekine geçişin kaydı. | Hayır, yalnız eklenir. |
 | `SP YZ Kullanim` | Her denemenin belirteç sayısı ve sonucu. | Hayır, yalnız eklenir. |
 
-Beş tabloyu yalnız `System Manager` okur. Kayıtlarda istek ve cevap içeriği yoktur.
+| `SP YZ Belge Isi` | Belge çözümleme işi: plan, durum, sayaçlar ve sonuç. | Evet |
+| `SP YZ Belge Parcasi` | Bir belge parçasının saklanan sonucu. | Hayır, yalnız eklenir. |
+
+Yedi tabloyu yalnız `System Manager` okur. Kullanım ve geçiş kayıtlarında istek ve cevap içeriği yoktur.
+Belge kayıtlarında belgenin metni yoktur. Yalnız modelin özeti ve sayfa aralıkları vardır.
 
 ### Gizlilik
 
@@ -1543,6 +1551,41 @@ Beş tabloyu yalnız `System Manager` okur. Kayıtlarda istek ve cevap içeriği
 - Sağlayıcıya kullanıcının e-postası gitmez.
 - Bir projenin isteğine başka projenin kaydı girmez.
 
+### Büyük belge çözümlemesi
+
+Tek bir hesabın okuyamadığı büyük belge parçalanır ve parçalar bütün anahtarlara dağıtılır.
+
+1. `POST /api/v1/yapay-zeka/belge/plan` dosyayı okur ve planı döner. Gövde: `{"dosya": "<File kaydının adı>", "gorev": "..."}`. Harcama yapılmaz.
+2. Kullanıcı planı görür. `POST .../belge/{kod}/baslat` işi arka plan kuyruğuna koyar.
+3. `GET .../belge/{kod}` gerçek sayıları verir: toplam, biten, okunamayan ve kalan parça.
+4. Sınıra takılan anahtarın parçaları öteki anahtarlara geçer. Hiç anahtar kalmazsa iş duraklar.
+5. Duraklayan işi kullanıcı `POST .../belge/{kod}/surdur` ile sürdürür. Biten parçalara yeniden ödeme yapılmaz.
+6. `GET .../belge/{kod}/sonuc` cevabı, okunan sayfa aralıklarını ve okunamayan sayfaları verir.
+
+- Dosya özel (`is_private`) bir `File` kaydı olmalıdır. Kullanıcının dosyayı okuma izni olmalıdır.
+- Okunan türler: pdf, docx, xlsx, html, metin ve görsel. Taranmış PDF sayfası modele sayfa olarak gider.
+- Dosyanın tamamı belleğe alınmaz. Test 500 MB'lık bir belgeyi 50 MB'ın altında bellekle işler.
+- İş kendiliğinden uyanmaz. Zamanlanmış iş yoktur.
+- İşin belirteç tavanı vardır. Varsayılan 2.000.000 belirteçtir.
+
+### Frappe 16: Frappe'nin kendi asistanı
+
+- Frappe 16'da `Flow Provider` ve `Flow Model` kayıtlarındaki anahtarlar havuzun ilk kaynağıdır. Anahtar kopyalanmaz.
+- Bu uygulama üç aracı Frappe'nin asistanına kaydeder: `crm_ara`, `hakedis_sor` ve `crm_not_ekle`. Kanca `hooks.py` dosyasındaki `flow_tools` listesidir.
+- Araçlar oturumdaki kullanıcının izniyle ve bu uygulamanın proje yalıtımıyla çalışır.
+- Yazan araç insan onayı olmadan çalışmaz. Oturum "Ask" kipinde değilse araç yazmaz.
+- Sistem yöneticisi araçları masaüstünde bir “Flow Agent” kaydına ekler. Araçlar varsayılan asistana kendiliğinden takılmaz.
+- Frappe 15'te bunların hiçbiri yoktur. Uygulama kendi anahtar kayıtlarıyla aynı çalışır.
+- Bu yol gerçek bir Frappe 16 sitesinde denenmedi.
+
+### Belirteç tasarrufu
+
+- Anthropic isteği önbellek işaretini taşır. OpenAI isteğinde sistem metni önbelleğe giren ilk mesajdır.
+- Her özelliğin çıktı sınırı vardır. Belge parçaları ucuz kademede çalışır.
+- Kullanım kaydı önbellekten okunan ve önbelleğe yazılan belirteci de tutar.
+- `GET /api/v1/yapay-zeka/rapor?grup=ozellik` belirteç raporunu verir. Gruplar: `ozellik`, `saglayici`, `anahtar`, `gun`, `proje`.
+- Ölçüm betiği: `python3.12 -m sales_partner_core.yapay_zeka.olcum`. Sayılar TASARIM.md belgesinin 14.4 bölümündedir.
+
 ### Kodun yeri
 
 | Klasör | İçerik |
@@ -1550,6 +1593,8 @@ Beş tabloyu yalnız `System Manager` okur. Kayıtlarda istek ve cevap içeriği
 | `sales_partner_core/yapay_zeka/cekirdek/` | Saf Python. Frappe'yi içe aktarmaz. Başka uygulamaya kopyalanabilir. |
 | `sales_partner_core/yapay_zeka/` | Frappe tarafı: depo, yetki, ayar uçları ve özelliklerin tek kapısı (`cagri.py`). |
 | `sales_partner_core/asistan/canli.py` | Asistan cevabının modele yazdırılması. |
+| `sales_partner_core/yapay_zeka/belge_okuyucu.py`, `belge_isi.py` | Büyük belgenin sayfa sayfa okunması ve işin Frappe tarafı. |
+| `sales_partner_core/yapay_zeka/flow_araclari.py` | Frappe 16'nın asistanına verilen araçlar. Yalnız Frappe 16'da yüklenir. |
 
 Frappe 16 sitesinde Frappe'nin kendi sağlayıcı kaydı (`Flow Provider`) ilk kaynaktır. Frappe ekranında girilen anahtar bu uygulamada da çalışır.
 Frappe 15'te o kayıt yoktur ve kendi tablolarımız her şeyi taşır.
@@ -1565,6 +1610,8 @@ python3.12 -m sales_partner_core.yapay_zeka.mutasyon_denetimi
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_frappe_tarafi
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_es_zamanli
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_yz_http
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_belge_isi
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_flow_araclari
 ```
 
 Hiçbir test gerçek sağlayıcıya gitmez. Çekirdekte bir dosya değişince özet listesi yenilenir:

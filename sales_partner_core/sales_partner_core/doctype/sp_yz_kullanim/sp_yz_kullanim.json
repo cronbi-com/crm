@@ -16,6 +16,8 @@
   "anahtar_etiketi",
   "girdi_belirtec",
   "cikti_belirtec",
+  "onbellek_okuma",
+  "onbellek_yazma",
   "sonuc",
   "sure_ms",
   "deneme"
@@ -79,6 +81,16 @@
    "label": "Çıktı belirteci"
   },
   {
+   "fieldname": "onbellek_okuma",
+   "fieldtype": "Int",
+   "label": "Önbellekten okunan girdi belirteci"
+  },
+  {
+   "fieldname": "onbellek_yazma",
+   "fieldtype": "Int",
+   "label": "Önbelleğe yazılan girdi belirteci"
+  },
+  {
    "fieldname": "sonuc",
    "fieldtype": "Data",
    "label": "Sonuç",
@@ -97,7 +109,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 22:00:00.000000",
+ "modified": "2026-12-24 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP YZ Kullanim",

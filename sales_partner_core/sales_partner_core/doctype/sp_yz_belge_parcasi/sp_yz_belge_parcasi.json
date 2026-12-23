@@ -1,0 +1,96 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-24 01:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "Belge parçasının saklanan sonucu. Anahtar dosyanın özetinden, sayfa aralığından, görevden ve kademeden üretilir.",
+ "field_order": [
+  "anahtar",
+  "isi",
+  "proje",
+  "durum",
+  "bas",
+  "son",
+  "girdi",
+  "cikti",
+  "kayit"
+ ],
+ "fields": [
+  {
+   "fieldname": "anahtar",
+   "fieldtype": "Data",
+   "label": "Parçanın anahtarı",
+   "reqd": 1,
+   "unique": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "isi",
+   "fieldtype": "Data",
+   "label": "İş",
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Proje",
+   "search_index": 1
+  },
+  {
+   "fieldname": "durum",
+   "fieldtype": "Data",
+   "label": "Durum",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "bas",
+   "fieldtype": "Int",
+   "label": "İlk sayfa",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "son",
+   "fieldtype": "Int",
+   "label": "Son sayfa",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "girdi",
+   "fieldtype": "Int",
+   "label": "Girdi belirteci"
+  },
+  {
+   "fieldname": "cikti",
+   "fieldtype": "Int",
+   "label": "Çıktı belirteci"
+  },
+  {
+   "fieldname": "kayit",
+   "fieldtype": "Long Text",
+   "label": "Sonuç (JSON)"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-24 01:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP YZ Belge Parcasi",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "autoname": "field:anahtar",
+ "naming_rule": "By fieldname"
+}

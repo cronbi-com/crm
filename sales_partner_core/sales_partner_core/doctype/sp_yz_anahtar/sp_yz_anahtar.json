@@ -15,6 +15,7 @@
   "sira",
   "etkin",
   "izinli_modeller",
+  "proje",
   "sir_surumu",
   "durum_bolumu",
   "durum",
@@ -54,10 +55,10 @@
    "fieldname": "kaynak",
    "fieldtype": "Select",
    "label": "Kaynak",
-   "options": "kendi\nfrappe-flow",
+   "options": "kendi\nfrappe-flow\nfrappe-flow-model",
    "default": "kendi",
    "read_only": 1,
-   "description": "frappe-flow: anahtarın değeri Frappe'nin Flow Provider kaydındadır. Bu satır yalnız durumu tutar."
+   "description": "frappe-flow ve frappe-flow-model: anahtarın değeri Frappe'nin kendi kaydındadır. Bu satır yalnız durumu tutar."
   },
   {
    "fieldname": "api_key",
@@ -89,6 +90,12 @@
    "fieldtype": "Small Text",
    "label": "İzinli modeller",
    "description": "Her satıra bir model. Boşsa anahtar her modelde kullanılır."
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Yalnız bu proje kullansın",
+   "description": "Boşsa anahtar sitenin bütün projelerine açıktır."
   },
   {
    "fieldname": "sir_surumu",
@@ -162,7 +169,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 22:00:00.000000",
+ "modified": "2026-12-24 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP YZ Anahtar",

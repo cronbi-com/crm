@@ -19,6 +19,14 @@ after_migrate = ["sales_partner_core.crm.kurulum.calistir"]
 # Aynı iş kurulumda da yapılır. Böylece alanlar ve kodlar ilk göç beklenmeden hazır olur.
 after_install = ["sales_partner_core.crm.kurulum.calistir"]
 
+# Frappe 16.60 ve sonrası bu araçları kendi asistanına (Flow) kaydeder. Frappe 15 bu kancayı okumaz.
+# Araçlar oturumdaki kullanıcının izniyle ve bu uygulamanın iş kurallarıyla çalışır. Yazan araç insan onayı ister.
+flow_tools = [
+    "sales_partner_core.yapay_zeka.flow_araclari.crm_ara",
+    "sales_partner_core.yapay_zeka.flow_araclari.hakedis_sor",
+    "sales_partner_core.yapay_zeka.flow_araclari.crm_not_ekle",
+]
+
 # Proje yalıtımı Frappe'nin kendi yollarında da geçerlidir: `/api/resource`, `frappe.client`, `/app` ve `/crm`.
 # İş kuralı `crm/proje_izni.py` dosyasındadır. Kancalar yalnız proje kullanıcısında çalışır ve yalnız daraltır.
 # Proje kullanıcısı profili olan kullanıcıdır ya da profili olmayan CRM rollü kullanıcıdır.

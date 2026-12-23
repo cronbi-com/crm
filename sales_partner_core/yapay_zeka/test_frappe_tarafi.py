@@ -137,8 +137,9 @@ class TestYetki(YzTesti):
             ("POST", f"anahtarlar/{self.kimlik}/dene", None),
             ("GET", "kullanim", None),
             ("GET", "gecisler", None),
+            ("GET", "rapor", None),
         ]
-        self.assertEqual(len(istekler), len(yollar.YOLLAR) - 1, "Her ayar ucunun yetki testi olmalı.")
+        self.assertEqual(len(istekler), len([y for y in yollar.YOLLAR if "/belge" not in y[1]]) - 1, "Her ayar ucunun yetki testi olmalı.")
         return istekler
 
     def setUp(self):
@@ -272,7 +273,11 @@ class TestAnahtarlar(YzTesti):
             ("POST", "saglayicilar", {"kod": "sirket-ici", "api": "chat_completions", "taban_adres": "http://sifresiz.ornek.test/v1"}, 400, "saglayici-gecersiz"),
             ("POST", "saglayicilar", {"kod": "anthropic"}, 409, "saglayici-var"),
             ("PUT", "saglayicilar/sira", {"sira": ["openai"]}, 400, "sira-gecersiz"),
-            ("PATCH", "saglayicilar/anthropic", {"modeller": {"en-iyi": "x"}}, 400, "model-gecersiz"),
+            ("PATCH", "saglayicilar/anthropic", {"modeller": {"en-iyi": "x"}}, 400, "kademe-gecersiz"),
+            ("PATCH", "saglayicilar/anthropic", {"modeller": {"hizli": "boşluklu model"}}, 400, "model-gecersiz"),
+            ("PATCH", "saglayicilar/anthropic", {"taban_adres": "http://sifresiz.ornek.test"}, 400, "saglayici-gecersiz"),
+            ("POST", "saglayicilar/anthropic/anahtarlar", {"etiket": "Y", "api_key": KEY_2, "izinli_modeller": "claude"}, 400, "izinli-modeller-gecersiz"),
+            ("POST", "saglayicilar/azure/anahtarlar", {"etiket": "Y", "api_key": KEY_2}, 404, "saglayici-yok"),
             ("PATCH", "ayarlar", {"gunluk_proje_siniri": -1}, 400, "sinir-gecersiz"),
             ("PATCH", "ayarlar", {"etkin": "evet"}, 400, "etkin-gecersiz"),
             ("PATCH", "anahtarlar/yok-boyle-bir-anahtar", {"etkin": False}, 404, "anahtar-yok"),
@@ -516,9 +521,12 @@ class TestIncelemeBulgulari(YzTesti):
         self.assertEqual((durum, cevap["uretim"], cevap["canli"]), (200, "kural", False))
         self.assertEqual(cevap["yapay_zeka_notu"], "Yapay zekâ şu anda kullanılamıyor. Bu cevabı kurallar hazırladı.")
         frappe.set_user("Administrator")
-        # Hata sessizce yutulmaz: hata kaydına yazılır. Kayıtta anahtar yoktur.
+        # Hata sessizce yutulmaz: hata kaydına yazılır. Kayıtta anahtar ve kullanıcının sorusu yoktur.
         self.assertEqual(frappe.db.count("Error Log"), onceki + 1)
-        self.assertNotIn(KEY_1, frappe.get_last_doc("Error Log").error or "")
+        kayit = frappe.get_last_doc("Error Log").error or ""
+        self.assertIn("patlayan_yazma", kayit)
+        self.assertNotIn(KEY_1, kayit)
+        self.assertNotIn(SORU, kayit)
 
     def test_cagri_sirasinda_silinen_anahtar_cevabi_dusurmez(self):
         kimlik = self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)["kimlik"]
@@ -593,7 +601,7 @@ class TestHataKaydi(YzTesti):
         self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
         b = self.b.__class__(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
         # Hatanın çıktığı yer -> hata kaydında görülmesi beklenen satır. Satır, o çerçevenin kayda girdiğini kanıtlar.
-        durumlar = {"tasiyicida": "secret_basliklar = ********", "siniflandirirken": "secret_ham = ********", "kayit_yazarken": "patlayan_yazma"}
+        durumlar = {"tasiyicida": "sinama.py", "siniflandirirken": "patlayan_siniflandirma", "kayit_yazarken": "patlayan_yazma"}
         for ad, beklenen_satir in durumlar.items():
 
             def cagir(ad=ad):
@@ -613,8 +621,10 @@ class TestHataKaydi(YzTesti):
             self.assertEqual(frappe.db.count("Error Log"), onceki + 1, ad)
             metin = frappe.get_last_doc("Error Log").error or ""
             self.assertIn(beklenen_satir, metin, ad)
-            self.assertIn("key_degeri = ********", metin, ad)
             self.assertNotIn(KEY_1, metin, ad)
+            # Kayda değişken değerleri yazılmaz: isteğin metni ve müşteri verisi kayda girmez.
+            self.assertNotIn("Selam yazın.", metin, ad)
+            self.assertNotIn("********", metin, ad)
 
 
 class TestAsistanBaglantisi(YzTesti):
@@ -641,7 +651,10 @@ class TestAsistanBaglantisi(YzTesti):
         self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
         with sahte_saglayici(yanit(200, ANTHROPIC_TAMAM)) as tasiyici:
             cevap = self.sor()
-        self.assertEqual((cevap["uretim"], cevap["cevap"], cevap["canli"], cevap["saglayici"], cevap["model"]), ("yapay_zeka", MODEL_CEVABI, True, "anthropic", "claude-sonnet-5-6"))
+        self.assertEqual((cevap["uretim"], cevap["cevap"], cevap["canli"]), ("yapay_zeka", MODEL_CEVABI, True))
+        # Varsayılan ayarda sağlayıcının ve modelin adını yalnız sistem yöneticisi görür.
+        self.assertNotIn("saglayici", cevap)
+        self.assertNotIn("model", cevap)
         # Araç adımları, kaynaklar ve kartlar kurallardan gelir ve değişmez.
         for alan in ("adimlar", "kaynaklar", "kartlar"):
             self.assertEqual(cevap[alan], kuralli[alan], alan)
@@ -704,5 +717,266 @@ class TestAsistanBaglantisi(YzTesti):
             frappe.conf.sp_olay_gecikmesi_ms = onceki_gecikme
         self.assertTrue(bitti)
         son = olaylar[-1]
-        self.assertEqual((son["tur"], son["bitti"]["sonuc"], son["bitti"]["uretim"], son["bitti"]["canli"], son["bitti"]["saglayici"]), ("bitti", "tamam", "yapay_zeka", True, "anthropic"))
+        self.assertEqual((son["tur"], son["bitti"]["sonuc"], son["bitti"]["uretim"], son["bitti"]["canli"]), ("bitti", "tamam", "yapay_zeka", True))
+        self.assertNotIn("saglayici", son["bitti"])
         self.assertEqual("".join(o["parca"] for o in olaylar if o["tur"] == "metin"), MODEL_CEVABI)
+
+
+class TestTurIki(YzTesti):
+    """İkinci tur: Frappe modeli anahtarları, projeye ayrılan anahtar, adların gizlenmesi, önbellek sayıları ve saklama süresi."""
+
+    SATIR = TestFrappeEkrani.SATIR
+    MODELLER = [
+        {"name": "Claude yedek", "provider": "anthropic", "model_id": "anthropic/claude-sonnet-5-6", "base_url": None},
+        {"name": "Ayni deger", "provider": "anthropic", "model_id": "anthropic/claude-haiku-5-5", "base_url": None},
+        {"name": "Baska adres", "provider": "anthropic", "model_id": "anthropic/claude-haiku-5-5", "base_url": "https://baska.ornek.test"},
+        {"name": "Anahtarsiz", "provider": "anthropic", "model_id": "anthropic/claude-opus-5-6", "base_url": None},
+        {"name": "Yalniz model", "provider": None, "model_id": "openai/gpt-6-luna", "base_url": None},
+    ]
+    DEGERLER = {"Claude yedek": KEY_2, "Ayni deger": KEY_FLOW, "Baska adres": KEY_3, "Yalniz model": KEY_3}
+
+    @contextmanager
+    def flow(self):
+        with (
+            patch.object(depo_modulu, "flow_var_mi", lambda: True),
+            patch.object(depo_modulu, "flow_satirlari", lambda: [dict(self.SATIR)]),
+            patch.object(depo_modulu, "flow_modelleri", lambda: (None, None)),
+            patch.object(depo_modulu, "flow_anahtar_degeri", lambda kod: KEY_FLOW),
+            patch.object(depo_modulu, "flow_model_satirlari", lambda: [dict(m) for m in self.MODELLER]),
+            patch.object(depo_modulu, "flow_model_anahtar_degeri", lambda ad: self.DEGERLER.get(ad)),
+        ):
+            yield
+
+    def test_frappe_modelindeki_anahtar_saglayicinin_ek_anahtari_olur(self):
+        with self.flow():
+            self.anahtar_ekle("anthropic", "Kendi anahtarımız", KEY_1)
+            _, gorunum = self.cagir("GET", "ayarlar")
+            anthropic, openai = gorunum["saglayicilar"]
+            # Sıra: Frappe'nin sağlayıcı kaydı, Frappe modeli, kendi anahtarımız. Aynı değer bir kez sayılır.
+            self.assertEqual(
+                [(a["kimlik"], a["etiket"], a["kaynak"], a["son_dort"]) for a in anthropic["anahtarlar"]],
+                [
+                    ("flow:anthropic", "Frappe ekranındaki anahtar", "frappe-flow", "4444"),
+                    ("flowmodel:Claude yedek", "Frappe modeli: Claude yedek", "frappe-flow-model", "2222"),
+                    (anthropic["anahtarlar"][2]["kimlik"], "Kendi anahtarımız", "kendi", "1111"),
+                ],
+            )
+            # Sağlayıcı kaydı olmayan ama kendi anahtarı olan model de sağlayıcısını listeye getirir.
+            self.assertEqual((openai["kod"], [a["etiket"] for a in openai["anahtarlar"]]), ("openai", ["Frappe modeli: Yalniz model"]))
+            self.assertEqual([e["kod"] for e in gorunum["frappe_ekrani"]["eslenemeyenler"]], ["model:Baska adres"])
+            self.gizli_yok(gorunum)
+            frappe.set_user(SAHIP)
+            b = self.b.__class__(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
+            sinir = anthropic_hatasi(429, "rate_limit_error", {"retry-after": "30"})
+            with kesinlestirmesiz(), sahte_saglayici(sinir, yanit(200, ANTHROPIC_TAMAM)) as tasiyici:
+                sonuc = cagri.calistir(b, "deneme-ozelligi", "dengeli", istem.istek_kur(gorev="Selam yazın."))
+            self.assertEqual(sonuc.yanit.anahtar_etiketi, "Frappe modeli: Claude yedek")
+            self.assertEqual([c["basliklar"]["x-api-key"] for c in tasiyici.cagrilar], [KEY_FLOW, KEY_2])
+            frappe.set_user("Administrator")
+            # Değer kopyalanmaz: bizim tablomuzda yalnız durum satırı vardır.
+            self.assertEqual(frappe.db.get_value(ANAHTAR, "flow:anthropic", ["kaynak", "durum"]), ("frappe-flow", "bekliyor"))
+            self.assertEqual(frappe.db.count("__Auth", {"doctype": ANAHTAR, "name": ("like", "flow%")}), 0)
+            # Frappe modelindeki anahtar bu ekrandan silinemez.
+            self.assertEqual(self.cagir("DELETE", "anahtarlar/flowmodel:Claude yedek")[1]["kod"], "frappe-anahtari")
+
+    def test_projeye_ayrilan_anahtari_yalniz_o_proje_kullanir(self):
+        sinama.ikinci_proje_kur()
+        frappe.set_user("Administrator")
+        durum, eklenen = self.cagir("POST", "saglayicilar/anthropic/anahtarlar", {"etiket": "Segika anahtarı", "api_key": KEY_1, "proje": "segika"})
+        self.assertEqual((durum, eklenen["proje"]), (201, "segika"))
+        self.assertEqual(self.cagir("POST", "saglayicilar/anthropic/anahtarlar", {"etiket": "X", "api_key": KEY_2, "proje": "yok-boyle-proje"})[1]["kod"], "proje-gecersiz")
+        istoc = self.b.__class__(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
+        segika = self.b.__class__(kullanici="sahip.segika@ornek.test", ad="Sahip", rol="sahip", proje="segika", ortak_kodu=None)
+        with kesinlestirmesiz(), sahte_saglayici(yanit(200, ANTHROPIC_TAMAM)) as tasiyici:
+            self.assertEqual(cagri.calistir(istoc, "deneme-ozelligi", "dengeli", istem.istek_kur(gorev="Selam.")).kod, "ayar-yok")
+            self.assertTrue(cagri.calistir(segika, "deneme-ozelligi", "dengeli", istem.istek_kur(gorev="Selam.")).canli)
+        self.assertEqual(len(tasiyici.cagrilar), 1)
+
+    def test_saglayici_ve_model_adini_varsayilan_olarak_yalniz_sistem_yoneticisi_gorur(self):
+        from sales_partner_core.asistan import canli
+
+        self.assertFalse(canli.adlari_gorur(ORTAK))
+        self.assertFalse(canli.adlari_gorur(SAHIP))
+        self.assertTrue(canli.adlari_gorur("Administrator"))
+        self.assertTrue(canli.adlari_gorur(YONETICI))
+        self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
+        self.assertEqual(self.cagir("PATCH", "ayarlar", {"saglayici_adini_goster": True})[0], 200)
+        frappe.set_user(ORTAK)
+        with sahte_saglayici(yanit(200, ANTHROPIC_TAMAM)):
+            _, cevap, _ = sinama.cagir("POST", "asistan/sor", {"soru": SORU})
+        self.assertEqual((cevap["uretim"], cevap["saglayici"], cevap["model"]), ("yapay_zeka", "anthropic", "claude-sonnet-5-6"))
+
+    def test_onbellek_belirtecleri_kayda_ve_rapora_girer(self):
+        self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
+        b = self.b.__class__(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
+        ilk = {**ANTHROPIC_TAMAM, "usage": {"input_tokens": 100, "output_tokens": 30, "cache_creation_input_tokens": 900}}
+        ikinci = {**ANTHROPIC_TAMAM, "usage": {"input_tokens": 100, "output_tokens": 30, "cache_read_input_tokens": 900}}
+        with kesinlestirmesiz(), sahte_saglayici(yanit(200, ilk), yanit(200, ikinci)) as tasiyici:
+            cagri.calistir(b, "deneme-ozelligi", "dengeli", istem.istek_kur(gorev="Selam."))
+            cagri.calistir(b, "baska-ozellik", "dengeli", istem.istek_kur(gorev="Selam."))
+        # Anthropic isteği otomatik önbellek işaretini taşır.
+        self.assertEqual(tasiyici.cagrilar[0]["govde"]["cache_control"], {"type": "ephemeral"})
+        durum, rapor = self.cagir("GET", "rapor", sorgu={"grup": "ozellik"})
+        self.assertEqual(durum, 200, rapor)
+        self.assertEqual(
+            [(k["anahtar"], k["deneme"], k["girdi_belirtec"], k["onbellek_okuma"], k["onbellek_yazma"], k["onbellek_yuzdesi"]) for k in rapor["kalemler"]],
+            [("baska-ozellik", 1, 1000, 900, 0, 90), ("deneme-ozelligi", 1, 1000, 0, 900, 0)],
+        )
+        self.assertEqual(rapor["toplam"]["girdi_belirtec"], 2000)
+        self.assertEqual(rapor["para_cumlesi"], "Para tutarı hesaplanmaz. Bu sitede fiyat ayarı yoktur.")
+        for grup in ("saglayici", "anahtar", "gun", "proje"):
+            self.assertEqual(self.cagir("GET", "rapor", sorgu={"grup": grup})[0], 200, grup)
+        self.assertEqual(self.cagir("GET", "rapor", sorgu={"grup": "kullanici-adi"})[1]["kod"], "grup-gecersiz")
+        self.gizli_yok(rapor)
+
+    def test_suresi_dolan_kullanim_kaydi_yeni_kayit_yazilirken_silinir(self):
+        from frappe.utils import add_days, today
+
+        self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
+        b = self.b.__class__(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
+
+        def eski_kayit(gun_once: int):
+            return frappe.get_doc({"doctype": KULLANIM, "gun": add_days(today(), -gun_once), "ozellik": "eski", "sonuc": "tamam"}).insert(ignore_permissions=True).name
+
+        cok_eski, yeni_sayilir = eski_kayit(91), eski_kayit(89)
+        frappe.cache.delete_value(depo_modulu.SILME_ISARETI)
+        with kesinlestirmesiz(), sahte_saglayici(yanit(200, ANTHROPIC_TAMAM), yanit(200, ANTHROPIC_TAMAM)):
+            cagri.calistir(b, "deneme-ozelligi", "dengeli", istem.istek_kur(gorev="Selam."))
+            # Varsayılan süre 90 gündür. 91 günlük kayıt silinir, 89 günlük kayıt kalır.
+            self.assertFalse(frappe.db.exists(KULLANIM, cok_eski))
+            self.assertTrue(frappe.db.exists(KULLANIM, yeni_sayilir))
+            # Süre 0 ise kayıt silinmez.
+            self.assertEqual(self.cagir("PATCH", "ayarlar", {"kullanim_saklama_gunu": 0})[0], 200)
+            cok_eski = eski_kayit(400)
+            frappe.cache.delete_value(depo_modulu.SILME_ISARETI)
+            cagri.calistir(b, "deneme-ozelligi", "dengeli", istem.istek_kur(gorev="Selam."))
+            self.assertTrue(frappe.db.exists(KULLANIM, cok_eski))
+        frappe.cache.delete_value(depo_modulu.SILME_ISARETI)
+
+
+class TestSozlesmeBosluklari(YzTesti):
+    """Frontend'in sözleşmede bulduğu boşluklar ve ekrana eklenecek üç işlem."""
+
+    ISO = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$"
+
+    def test_oturum_govdesi_ayar_ekranini_kimin_acabilecegini_soyler(self):
+        durumlar = [(SAHIP, False), (ORTAK, False), (MUHASEBE, False)]
+        for kullanici, beklenen in durumlar:
+            frappe.set_user(kullanici)
+            durum, govde, _ = sinama.cagir("GET", "oturum")
+            self.assertEqual((durum, govde["sistem_yoneticisi"]), (200, beklenen), kullanici)
+            # Bayrak ile ayar ucunun kararı aynıdır.
+            self.assertEqual(self.cagir("GET", "ayarlar")[0], 200 if beklenen else 403, kullanici)
+        # Çok projeli sitede profili olmayan sistem yöneticisi varsayılan proje ayarıyla oturum açar.
+        sinama.ikinci_proje_kur()
+        ikinci = sinama.IKINCI_PROJE_KULLANICILARI
+        onceki = frappe.conf.get("sp_varsayilan_proje")
+        frappe.conf.sp_varsayilan_proje = "istoc"
+        try:
+            for kullanici, beklenen in ((ikinci["sahip"][0], False), (ikinci["ortak"][0], False), (SAHIP, False), ("Administrator", True), (YONETICI, True)):
+                frappe.set_user(kullanici)
+                durum, govde, _ = sinama.cagir("GET", "oturum")
+                self.assertEqual((durum, govde["sistem_yoneticisi"]), (200, beklenen), kullanici)
+                self.assertEqual(self.cagir("GET", "ayarlar")[0], 200 if beklenen else 403, kullanici)
+        finally:
+            frappe.conf.sp_varsayilan_proje = onceki
+        # Tek projeli sitede ayar gerekmez: sistem yöneticisi tek projenin oturumunu alır.
+        frappe.set_user("Administrator")
+        frappe.db.delete("SP Proje", {"name": ("!=", "istoc")})
+        for kullanici, beklenen in (("Administrator", True), (YONETICI, True), (SAHIP, False), (ORTAK, False)):
+            frappe.set_user(kullanici)
+            durum, govde, _ = sinama.cagir("GET", "oturum")
+            self.assertEqual((durum, govde["sistem_yoneticisi"]), (200, beklenen), kullanici)
+
+    def test_butun_tarih_ve_saatler_saat_farkiyla_iso_bicimindedir(self):
+        a1 = self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)["kimlik"]
+        self.anahtar_ekle("anthropic", "Yedek anahtar", KEY_2)
+        b = self.b.__class__(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
+        with kesinlestirmesiz(), sahte_saglayici(anthropic_hatasi(429, "rate_limit_error", {"retry-after": "30"}), yanit(200, ANTHROPIC_TAMAM)):
+            cagri.calistir(b, "deneme-ozelligi", "dengeli", istem.istek_kur(gorev="Selam."))
+        _, gecisler = self.cagir("GET", "gecisler")
+        (gecis,) = gecisler["gecisler"]
+        _, gorunum = self.cagir("GET", "ayarlar")
+        anahtarlar = {a["kimlik"]: a for a in gorunum["saglayicilar"][0]["anahtarlar"]}
+        for ad, deger in (("gecis.zaman", gecis["zaman"]), ("gecis.bekleme_bitis", gecis["bekleme_bitis"]), ("anahtar.bekleme_bitis", anahtarlar[a1]["bekleme_bitis"])):
+            self.assertRegex(deger or "", self.ISO, ad)
+        yedek = next(a for a in anahtarlar.values() if a["etiket"] == "Yedek anahtar")
+        self.assertRegex(yedek["son_kullanim"], self.ISO)
+        # Alanlar her zaman vardır. Değer yoksa `null` gelir.
+        for alan in ("bekleme_bitis", "son_kullanim", "son_hata_sinifi", "son_hata_cumlesi", "proje"):
+            self.assertIn(alan, yedek)
+        self.assertEqual((yedek["bekleme_bitis"], yedek["son_hata_sinifi"]), (None, None))
+
+    def test_ekran_durumu_kapali_ve_dinlenen_anahtari_ayri_soyler(self):
+        kimlik = self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)["kimlik"]
+        self.assertEqual(self.cagir("PATCH", f"anahtarlar/{kimlik}", {"etkin": False})[1]["ekran_durumu"], "kapali")
+        self.assertEqual(self.cagir("PATCH", f"anahtarlar/{kimlik}", {"etkin": True})[1]["ekran_durumu"], "hazir")
+        with kesinlestirmesiz():
+            for _ in range(3):
+                FrappeDeposu().durum_guncelle(kimlik, durum_kurallari.hata(Siniflama(h.SUNUCU_HATASI), FrappeDeposu().simdi()))
+        _, gorunum = self.cagir("GET", "ayarlar")
+        anahtar = gorunum["saglayicilar"][0]["anahtarlar"][0]
+        self.assertEqual((anahtar["durum"], anahtar["ekran_durumu"], anahtar["kullanilabilir"]), ("hazir", "dinleniyor", False))
+        self.assertRegex(anahtar["bekleme_bitis"], self.ISO)
+
+    def test_ozel_saglayicinin_ekrandaki_adi_yazilir_ve_degisir(self):
+        durum, cevap = self.cagir("POST", "saglayicilar", {"kod": "sirket-ici", "ad": "Şirket içi model", "api": "chat_completions", "taban_adres": "https://yz.ornek.test/v1"})
+        self.assertEqual((durum, cevap["saglayicilar"][0]["ad"]), (201, "Şirket içi model"))
+        self.assertEqual(self.cagir("PATCH", "saglayicilar/sirket-ici", {"ad": "Yeni ad"})[1]["saglayicilar"][0]["ad"], "Yeni ad")
+        self.assertEqual(self.cagir("PATCH", "saglayicilar/sirket-ici", {"ad": "a" * 81})[1]["kod"], "ad-gecersiz")
+        # Adı yazılmamış özel sağlayıcıda kod, bilinen sağlayıcıda bilinen ad yazılır.
+        self.assertEqual(self.cagir("PATCH", "saglayicilar/sirket-ici", {"ad": ""})[1]["saglayicilar"][0]["ad"], "sirket-ici")
+        self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
+        _, gorunum = self.cagir("GET", "ayarlar")
+        self.assertEqual({s["kod"]: s["ad"] for s in gorunum["saglayicilar"]}["anthropic"], "Claude (Anthropic)")
+
+    def test_anahtar_sirasi_izinli_modeller_ve_saglayici_adresi_degisir(self):
+        a1 = self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)["kimlik"]
+        a2 = self.anahtar_ekle("anthropic", "Yedek anahtar", KEY_2)["kimlik"]
+        b = self.b.__class__(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
+
+        def kullanilan(kademe="dengeli"):
+            with kesinlestirmesiz(), sahte_saglayici(yanit(200, ANTHROPIC_TAMAM)) as tasiyici:
+                sonuc = cagri.calistir(b, "deneme-ozelligi", kademe, istem.istek_kur(gorev="Selam."))
+            return sonuc.yanit.anahtar_etiketi, tasiyici.cagrilar[0]["adres"]
+
+        self.assertEqual(kullanilan()[0], "Ana anahtar")
+        # Anahtarın sırası: küçük sıra önce denenir.
+        durum, degisen = self.cagir("PATCH", f"anahtarlar/{a2}", {"sira": 0})
+        self.assertEqual((durum, degisen["sira"]), (200, 0))
+        self.assertEqual(kullanilan()[0], "Yedek anahtar")
+        _, gorunum = self.cagir("GET", "ayarlar")
+        self.assertEqual([a["etiket"] for a in gorunum["saglayicilar"][0]["anahtarlar"]], ["Yedek anahtar", "Ana anahtar"])
+        self.assertEqual(self.cagir("PATCH", f"anahtarlar/{a2}", {"sira": -1})[1]["kod"], "anahtar-sirasi-gecersiz")
+        # İzinli modeller: anahtar yalnız listedeki modellerde kullanılır. Boş liste sınırı kaldırır.
+        durum, sinirli = self.cagir("PATCH", f"anahtarlar/{a2}", {"izinli_modeller": ["claude-haiku-5-5"]})
+        self.assertEqual((durum, sinirli["izinli_modeller"]), (200, ["claude-haiku-5-5"]))
+        self.assertEqual((kullanilan("dengeli")[0], kullanilan("hizli")[0]), ("Ana anahtar", "Yedek anahtar"))
+        self.assertEqual(self.cagir("PATCH", f"anahtarlar/{a2}", {"izinli_modeller": []})[1]["izinli_modeller"], [])
+        self.assertEqual(kullanilan("dengeli")[0], "Yedek anahtar")
+        # Sağlayıcının adresi: yalnız `https://` kabul edilir ve istek yeni adrese gider.
+        durum, yeni = self.cagir("PATCH", "saglayicilar/anthropic", {"taban_adres": "https://gecit.ornek.test"})
+        self.assertEqual((durum, yeni["saglayicilar"][0]["taban_adres"]), (200, "https://gecit.ornek.test"))
+        self.assertEqual(kullanilan()[1], "https://gecit.ornek.test/v1/messages")
+        self.assertEqual(self.cagir("PATCH", "saglayicilar/anthropic", {"taban_adres": "http://sifresiz.ornek.test"})[1]["kod"], "saglayici-gecersiz")
+        self.assertEqual(frappe.db.count("SP Denetim Kaydi", {"islem": "yz.saglayici-degistir"}), 1)
+        self.assertEqual(a1 != a2, True)
+
+    def test_yanit_govdeleri_sozlesmedeki_semayla_ayni_alanlari_tasir(self):
+        import pathlib
+
+        import yaml
+
+        from sales_partner_core.yapay_zeka.cekirdek import hatalar
+
+        sozlesme = yaml.safe_load((pathlib.Path(frappe.get_app_path("sales_partner_core")).parent / "docs" / "yapay-zeka" / "openapi-yapay-zeka.yaml").read_text())
+        semalar = sozlesme["components"]["schemas"]
+        self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
+        _, gorunum = self.cagir("GET", "ayarlar")
+        anahtar = gorunum["saglayicilar"][0]["anahtarlar"][0]
+        # Sözleşme YAML dosyasıdır. Gövdedeki alanlar şemadaki zorunlu alanlarla birebir aynıdır.
+        self.assertEqual(sorted(anahtar), sorted(semalar["YzAnahtar"]["required"]))
+        self.assertEqual(sorted(gorunum["saglayicilar"][0]), sorted(semalar["YzSaglayici"]["required"]))
+        self.assertLessEqual(set(semalar["YzAyarlar"]["required"]), set(gorunum))
+        self.assertEqual(sorted(s_ for s_ in semalar["YzDeneme"]["properties"]["sinif"]["enum"] if s_), sorted(hatalar.BUTUN_SINIFLAR))
+        self.assertIn(anahtar["ekran_durumu"], semalar["YzAnahtar"]["properties"]["ekran_durumu"]["enum"])

@@ -8,7 +8,10 @@
  "field_order": [
   "etkin",
   "gunluk_proje_siniri",
-  "gunluk_kullanici_siniri"
+  "gunluk_kullanici_siniri",
+  "saglayici_adini_goster",
+  "kullanim_saklama_gunu",
+  "belge_belirtec_tavani"
  ],
  "fields": [
   {
@@ -33,11 +36,34 @@
    "default": "0",
    "non_negative": 1,
    "description": "0 yazarsanız sınır olmaz."
+  },
+  {
+   "fieldname": "saglayici_adini_goster",
+   "fieldtype": "Check",
+   "label": "Sağlayıcı ve model adını herkese göster",
+   "default": "0",
+   "description": "Kapalıyken adları yalnız sistem yöneticisi görür. Öteki kullanıcı yalnız “model” ya da “kural” bilgisini görür."
+  },
+  {
+   "fieldname": "kullanim_saklama_gunu",
+   "fieldtype": "Int",
+   "label": "Kullanım kaydının saklanacağı gün sayısı",
+   "default": "90",
+   "non_negative": 1,
+   "description": "Eski kayıtlar yeni kayıt yazılırken silinir. 0 yazarsanız kayıtlar silinmez."
+  },
+  {
+   "fieldname": "belge_belirtec_tavani",
+   "fieldtype": "Int",
+   "label": "Bir belge işinin belirteç tavanı",
+   "default": "2000000",
+   "non_negative": 1,
+   "description": "İş bu sayıya ulaşınca durur. 0 yazarsanız tavan olmaz."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 22:00:00.000000",
+ "modified": "2026-12-24 01:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP YZ Ayarlari",

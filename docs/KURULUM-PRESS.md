@@ -251,6 +251,36 @@ Yanıt sonucu söyler. Örnek: “Anahtar çalışıyor. Sağlayıcı deneme ist
 
 “SP YZ Ayarlari” kaydındaki “Yapay zekâ açık” kutusunu kaldırın. Uygulama o andan sonra sağlayıcıya istek göndermez.
 
+### Frappe 16 sitesinde: Flow
+
+Frappe 16.60 ve sonrası kendi asistanını (Flow) getirir. Bu uygulama Flow'a bağlanır ama Flow'u kurmaz.
+
+Yayın sorumlusunun Press üzerinde denetleyeceği noktalar şunlardır:
+
+1. Flow ayrı bir süreç ister: `bench flow-server serve`. Press bu süreci başlatıyor mu? Denetim: `bench flow-server status`.
+2. Süreç yöneticisi ayarı ortak ayar dosyasındadır: `flow_server_manager`. Yerel kipte süreç çökerse ya da sunucu yeniden başlarsa kendiliğinden kalkmaz.
+3. Flow sürecinin paketi `frappe-flow` adını taşır ve Python 3.14 ister. Frappe 16.68.0 da Python 3.14 ister.
+4. Yazı tanıma için `libgl1` ve `libglib2.0-0` sistem paketleri gerekir.
+5. Flow iki zamanlanmış iş ekler: her 5 dakikada tetikleyiciler ve günde bir bilgi kaynağı eşitlemesi. Bunlar Frappe'nin kendi işleridir. Bu uygulama zamanlanmış iş eklemez.
+6. Sağlayıcı ekranındaki anahtarlar (`Flow Provider`) ve model kayıtlarındaki anahtarlar (`Flow Model`) bu uygulamada da kullanılır. Ek bir iş gerekmez.
+7. Bu uygulamanın üç aracı göçten sonra “Flow Tool” listesinde görünür: `sales_partner_core/crm_ara`, `sales_partner_core/hakedis_sor`, `sales_partner_core/crm_not_ekle`. Araçları kullanmak için bir “Flow Agent” kaydına ekleyin.
+8. Yazan aracı (`crm_not_ekle`) kullanan asistan oturumu "Ask" kipinde açılmalıdır. Öteki kiplerde araç yazmaz.
+
+Flow süreci çalışmasa da bu uygulamanın kendi uçları çalışır: asistan, belge çözümlemesi ve ayar ekranı Flow sürecini kullanmaz.
+Bu bölümdeki adımlar gerçek bir Frappe 16 sitesinde ya da Press üzerinde denenmedi. Kaynak: Frappe v16.68.0 kodu.
+
+### Frappe 15 sitesinde
+
+- Flow yoktur. Anahtarların tek yeri “SP YZ Anahtar” kaydıdır.
+- Asistan, belge çözümlemesi, anahtar havuzu, otomatik geçiş ve raporlar çalışır.
+- Frappe'nin asistanına araç verme ve Frappe'nin metin çıkarıcısı yoktur. Uygulama kendi okuyucusunu kullanır.
+
+### Büyük belge işi için
+
+- İş arka plan kuyruğunun `long` sırasında çalışır. Bu sıranın bir işçisi olmalıdır.
+- İşin süre sınırı 6 saattir. Süre dolarsa iş durur ve kullanıcı işi sürdürür. Biten parçalar saklıdır.
+- Sunucunun geçici klasöründe boş yer olmalıdır: docx ve xlsx dosyalarının metni oraya yazılır.
+
 ### Bilmeniz gerekenler
 
 - Anahtar şifreli saklanır. Ekran anahtarı bir daha göstermez.

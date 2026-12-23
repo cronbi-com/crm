@@ -1,0 +1,173 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-24 01:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "Büyük belge çözümleme işi: plan, durum, sayaçlar ve sonuç. Belgenin metni bu kayıtta durmaz.",
+ "field_order": [
+  "kod",
+  "proje",
+  "kullanici",
+  "dosya",
+  "dosya_adi",
+  "dosya_ozeti",
+  "gorev",
+  "durum",
+  "istek",
+  "neden",
+  "en_erken",
+  "sayfa_sayisi",
+  "toplam_parca",
+  "tamam_parca",
+  "hata_parca",
+  "tahmini_belirtec",
+  "kullanilan_belirtec",
+  "belirtec_tavani",
+  "plan",
+  "sonuc",
+  "cumle"
+ ],
+ "fields": [
+  {
+   "fieldname": "kod",
+   "fieldtype": "Data",
+   "label": "Kod",
+   "reqd": 1,
+   "unique": 1,
+   "set_only_once": 1
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Proje",
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Data",
+   "label": "İşi başlatan kullanıcı",
+   "search_index": 1
+  },
+  {
+   "fieldname": "dosya",
+   "fieldtype": "Data",
+   "label": "Dosya kaydı",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "dosya_adi",
+   "fieldtype": "Data",
+   "label": "Dosyanın adı"
+  },
+  {
+   "fieldname": "dosya_ozeti",
+   "fieldtype": "Data",
+   "label": "Dosyanın özeti (SHA-256)",
+   "search_index": 1
+  },
+  {
+   "fieldname": "gorev",
+   "fieldtype": "Small Text",
+   "label": "Görev"
+  },
+  {
+   "fieldname": "durum",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "planlandi\nkuyrukta\ncalisiyor\nduraklatildi\ntamam\niptal\nhata",
+   "default": "planlandi",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "istek",
+   "fieldtype": "Select",
+   "label": "Kullanıcının isteği",
+   "options": "surdur\nduraklat\niptal",
+   "default": "surdur"
+  },
+  {
+   "fieldname": "neden",
+   "fieldtype": "Data",
+   "label": "Duraklama nedeni"
+  },
+  {
+   "fieldname": "en_erken",
+   "fieldtype": "Float",
+   "label": "En erken sürdürme anı (saniye damgası)",
+   "precision": "3"
+  },
+  {
+   "fieldname": "sayfa_sayisi",
+   "fieldtype": "Int",
+   "label": "Sayfa sayısı"
+  },
+  {
+   "fieldname": "toplam_parca",
+   "fieldtype": "Int",
+   "label": "Toplam parça"
+  },
+  {
+   "fieldname": "tamam_parca",
+   "fieldtype": "Int",
+   "label": "Biten parça"
+  },
+  {
+   "fieldname": "hata_parca",
+   "fieldtype": "Int",
+   "label": "Okunamayan parça"
+  },
+  {
+   "fieldname": "tahmini_belirtec",
+   "fieldtype": "Int",
+   "label": "Tahmini belirteç"
+  },
+  {
+   "fieldname": "kullanilan_belirtec",
+   "fieldtype": "Int",
+   "label": "Kullanılan belirteç"
+  },
+  {
+   "fieldname": "belirtec_tavani",
+   "fieldtype": "Int",
+   "label": "Belirteç tavanı"
+  },
+  {
+   "fieldname": "plan",
+   "fieldtype": "Long Text",
+   "label": "Plan (JSON)"
+  },
+  {
+   "fieldname": "sonuc",
+   "fieldtype": "Long Text",
+   "label": "Sonuç (JSON)"
+  },
+  {
+   "fieldname": "cumle",
+   "fieldtype": "Small Text",
+   "label": "Durum cümlesi"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-24 01:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP YZ Belge Isi",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0,
+ "autoname": "field:kod",
+ "naming_rule": "By fieldname"
+}

@@ -59,10 +59,10 @@ def calistir(b: Baglam, ozellik: str, kademe: str, istek: Istek, ayar: havuz.Hav
         return Sonuc(yanit=None, kod=reddedildi.sinif, cumle=reddedildi.cumle)
     except Exception:  # noqa: BLE001
         # Bilerek geniş yakalanır: yapay zekâ katmanındaki beklenmeyen bir hata özelliği düşürmemelidir.
-        # Özellik kurallı cevabını verir. Hata yutulmaz, hata kaydına yazılır. Kayıtta anahtar yoktur:
-        # anahtarı tutan değişkenlerin adını Frappe gizler.
+        # Özellik kurallı cevabını verir. Hata yutulmaz, hata kaydına yazılır.
         frappe.db.rollback()
-        frappe.log_error(title="Yapay zekâ çağrısı beklenmeyen hata verdi")
+        # Kayda değişken değerleri yazılmaz: isteğin içinde müşteri metni vardır. Yalnız hatanın yeri ve türü yazılır.
+        frappe.log_error(title="Yapay zekâ çağrısı beklenmeyen hata verdi", message=frappe.get_traceback(with_context=False))
         frappe.db.commit()
         return Sonuc(yanit=None, kod=hatalar.KOD_HEPSI_KULLANILAMAZ, cumle=sozler.KULLANILAMAZ[hatalar.KOD_HEPSI_KULLANILAMAZ])
 

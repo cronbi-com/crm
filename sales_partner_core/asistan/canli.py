@@ -11,7 +11,8 @@ Kurallı cevap hiçbir zaman yapay zekâ cevabı gibi etiketlenmez.
 from __future__ import annotations
 
 from sales_partner_core.baglam import Baglam
-from sales_partner_core.yapay_zeka import cagri
+from sales_partner_core.yapay_zeka import cagri, yetki
+from sales_partner_core.yapay_zeka.depo import ayarlar as depo_ayarlari
 from sales_partner_core.yapay_zeka.cekirdek import hatalar, havuz, istem
 from sales_partner_core.yapay_zeka.cekirdek.turler import BITIS_TAMAM
 
@@ -58,6 +59,19 @@ def _istek(b: Baglam, soru: str, kural_cevabi: dict):
     )
 
 
+def adlari_gorur(kullanici: str | None) -> bool:
+    """Sağlayıcının ve modelin adını kim görür? Varsayılan: yalnız sistem yöneticisi.
+
+    Öteki kullanıcı cevabı modelin yazdığını görür, hangi modelin yazdığını görmez.
+    Sistem yöneticisi “Sağlayıcı ve model adını herkese göster” ayarını açarsa adları herkes görür.
+    """
+    return depo_ayarlari()["saglayici_adini_goster"] or yetki.super_yonetici_mi(kullanici)
+
+
+def model_adlari(kullanici: str | None, yanit) -> dict:
+    return {"saglayici": yanit.saglayici, "model": yanit.model} if adlari_gorur(kullanici) else {}
+
+
 def modele_uygun(kip: str, kural_cevabi: dict) -> bool:
     """Model yalnız "Sor" kipinde ve kural motoru veri bulduysa yazar.
 
@@ -80,7 +94,7 @@ def cevabi_yaz(b: Baglam, soru: str, kip: str, kural_cevabi: dict) -> dict:
         return {
             "uretim": URETIM_YAPAY_ZEKA,
             "metin": sonuc.yanit.metin.strip(),
-            "ek": {"canli": True, "saglayici": sonuc.yanit.saglayici, "model": sonuc.yanit.model},
+            "ek": {"canli": True, **model_adlari(b.kullanici, sonuc.yanit)},
         }
     if sonuc.canli or sonuc.kod in SESSIZ_KODLAR:
         # Model yarım ya da boş cevap verdiyse kurallı cevap kullanılır ve öyle etiketlenir.

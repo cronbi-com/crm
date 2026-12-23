@@ -4,7 +4,12 @@
 openapi: 3.1.0
 info:
   title: Sales Partner Core, yapay zekâ uçları
-  version: 0.1.0
+  version: 0.2.0
+  description: >-
+    Bu uçlardaki bütün tarih ve saatler ISO 8601 biçimindedir ve saat farkını taşır. Örnek: 2026-11-18T13:55:02+03:00.
+    Şemada `required` listesindeki alan her yanıtta vardır. Değeri olmayan alan `null` gelir, alan atlanmaz.
+    Ayar uçları oturumsuz istekte 401 `oturum-yok`, sistem yöneticisi olmayan kullanıcıda 403 `yetki-yok` döner.
+    Belge uçları oturumsuz istekte 401, profili olmayan kullanıcıda 403 `profil-yok` döner.
 paths:
   /yapay-zeka/durum:
     get:
@@ -51,12 +56,13 @@ paths:
               additionalProperties: false
               properties:
                 kod: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,63}$"}
+                ad: {type: string, maxLength: 80, description: Özel sağlayıcının ekrandaki adı. Boşsa bilinen ad ya da kod yazılır.}
                 api: {$ref: "#/components/schemas/YzApiTuru"}
                 taban_adres: {type: string, description: "https:// ile başlar."}
                 modeller: {$ref: "#/components/schemas/YzModeller"}
       responses:
         "201": {description: Yeni ayarlar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAyarlar"}}}}
-        "400": {description: "Kodlar: kod-gecersiz, saglayici-gecersiz, model-gecersiz"}
+        "400": {description: "Kodlar: govde-gecersiz, kod-gecersiz, ad-gecersiz, saglayici-gecersiz, kademe-gecersiz, model-gecersiz"}
         "409": {description: "Kod: saglayici-var"}
         "401": {$ref: "#/components/responses/OturumYok"}
         "403": {$ref: "#/components/responses/YetkiYok"}
@@ -74,7 +80,7 @@ paths:
                 sira: {type: array, items: {type: string}, description: Bütün sağlayıcı kodları, birer kez.}
       responses:
         "200": {description: Yeni ayarlar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAyarlar"}}}}
-        "400": {description: "Kod: sira-gecersiz"}
+        "400": {description: "Kodlar: govde-gecersiz, sira-gecersiz. `sira-gecersiz` yalnız bu uçtadır: liste bütün sağlayıcıları birer kez taşımalıdır."}
         "401": {$ref: "#/components/responses/OturumYok"}
         "403": {$ref: "#/components/responses/YetkiYok"}
   /yapay-zeka/saglayicilar/{kod}:
@@ -92,12 +98,13 @@ paths:
               additionalProperties: false
               properties:
                 etkin: {type: boolean}
-                taban_adres: {type: string}
+                ad: {type: [string, "null"], maxLength: 80}
+                taban_adres: {type: string, description: "https:// ile başlar. Başka adres 400 `saglayici-gecersiz` döner."}
                 api: {$ref: "#/components/schemas/YzApiTuru"}
                 modeller: {$ref: "#/components/schemas/YzModeller"}
       responses:
         "200": {description: Yeni ayarlar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAyarlar"}}}}
-        "400": {description: "Kodlar: etkin-gecersiz, model-gecersiz, saglayici-gecersiz, degisiklik-yok"}
+        "400": {description: "Kodlar: govde-gecersiz, etkin-gecersiz, ad-gecersiz, kademe-gecersiz, model-gecersiz, saglayici-gecersiz, degisiklik-yok"}
         "404": {description: "Kod: saglayici-yok"}
         "409": {description: "Kod: api-degismez"}
         "401": {$ref: "#/components/responses/OturumYok"}
@@ -115,6 +122,11 @@ paths:
       - {name: kod, in: path, required: true, schema: {type: string}}
     post:
       summary: Sağlayıcıya anahtar ekler. Bir sağlayıcıya istenen sayıda anahtar eklenir.
+      description: >-
+        Sağlayıcı henüz ekli değilse ve kodu bilinen bir sağlayıcının koduysa sağlayıcı varsayılan adres ve modellerle
+        kendiliğinden açılır. Bu kodlar: anthropic, openai, gemini, openrouter, xai, groq, deepseek, mistral, cerebras.
+        404 `saglayici-yok` iki durumda döner: kod bilinmiyorsa ve sağlayıcı adres istiyorsa (azure ve özel sağlayıcı).
+        O sağlayıcılar önce `POST /yapay-zeka/saglayicilar` ile eklenir.
       requestBody:
         required: true
         content:
@@ -132,9 +144,10 @@ paths:
                   writeOnly: true
                   description: Anahtarın değeri. Yalnız yazılır, hiçbir yanıtta dönmez. Alan adı bilerek `api_key` olur.
                 izinli_modeller: {type: array, maxItems: 20, items: {type: string}}
+                proje: {type: [string, "null"], description: Doluysa anahtarı yalnız bu proje kullanır.}
       responses:
         "201": {description: Eklenen anahtar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAnahtar"}}}}
-        "400": {description: "Kodlar: govde-gecersiz, etiket-gecersiz, anahtar-gecersiz, model-gecersiz"}
+        "400": {description: "Kodlar: govde-gecersiz, etiket-gecersiz, anahtar-gecersiz, model-gecersiz, izinli-modeller-gecersiz, proje-gecersiz"}
         "404": {description: "Kod: saglayici-yok"}
         "409": {description: "Kod: etiket-var"}
         "401": {$ref: "#/components/responses/OturumYok"}
@@ -158,10 +171,11 @@ paths:
                 sira: {type: integer, minimum: 0, maximum: 10000}
                 izinli_modeller: {type: array, maxItems: 20, items: {type: string}}
                 api_key: {type: string, minLength: 8, maxLength: 500, writeOnly: true}
+                proje: {type: [string, "null"]}
                 yeniden_ac: {type: boolean, description: "`true` ise tükenen ya da geçersiz anahtar yeniden hazır olur."}
       responses:
         "200": {description: Anahtar, content: {application/json: {schema: {$ref: "#/components/schemas/YzAnahtar"}}}}
-        "400": {description: "Kodlar: etiket-gecersiz, etkin-gecersiz, sira-gecersiz, anahtar-gecersiz, model-gecersiz, degisiklik-yok"}
+        "400": {description: "Kodlar: govde-gecersiz, etiket-gecersiz, etkin-gecersiz, anahtar-sirasi-gecersiz, anahtar-gecersiz, model-gecersiz, izinli-modeller-gecersiz, proje-gecersiz, degisiklik-yok"}
         "404": {description: "Kod: anahtar-yok"}
         "409": {description: "Kodlar: etiket-var, frappe-anahtari"}
         "401": {$ref: "#/components/responses/OturumYok"}
@@ -202,6 +216,93 @@ paths:
         "200": {description: Geçişler, content: {application/json: {schema: {$ref: "#/components/schemas/YzGecisler"}}}}
         "401": {$ref: "#/components/responses/OturumYok"}
         "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/rapor:
+    get:
+      summary: Belirteç raporu. Yalnız sistem yöneticisi. İçerik ve para tutarı yoktur.
+      parameters:
+        - {name: gun_sayisi, in: query, schema: {type: integer, minimum: 1, maximum: 90, default: 7}}
+        - {name: grup, in: query, schema: {type: string, enum: [ozellik, saglayici, anahtar, gun, proje], default: ozellik}}
+      responses:
+        "200": {description: Rapor, content: {application/json: {schema: {$ref: "#/components/schemas/YzRapor"}}}}
+        "400": {description: "Kod: grup-gecersiz"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
+  /yapay-zeka/belge/plan:
+    post:
+      summary: Dosyayı okur ve planı döner. Harcama yapılmaz. Oturumu açık her kullanıcı kendi dosyası için çağırır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dosya, gorev]
+              additionalProperties: false
+              properties:
+                dosya: {type: string, description: Özel `File` kaydının adı.}
+                gorev: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        "201": {description: İş ve planı. Aynı dosya ve görev için açık iş varsa o iş döner., content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
+        "400": {description: "Kodlar: gorev-gecersiz, dosya-gecersiz, tur-desteklenmiyor, dosya-okunamadi"}
+        "404": {description: "Kod: dosya-yok"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/belge/{kod}:
+    parameters:
+      - {name: kod, in: path, required: true, schema: {type: string}}
+    get:
+      summary: İşin durumu ve gerçek ilerleme sayıları. İşi yalnız başlatan kullanıcı görür.
+      responses:
+        "200": {description: İş, content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
+        "404": {description: "Kod: is-yok"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/belge/{kod}/baslat:
+    parameters:
+      - {name: kod, in: path, required: true, schema: {type: string}}
+    post:
+      summary: İşi başlatır. `surdur` yolu aynı işi yapar. Çalışan iş ikinci kez başlamaz.
+      responses:
+        "202": {description: İş sıraya alındı ya da zaten çalışıyor., content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
+        "404": {description: "Kod: is-yok"}
+        "409": {description: "Kodlar: is-iptal, tavan-asiliyor, yapay-zeka-yok"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/belge/{kod}/surdur:
+    parameters:
+      - {name: kod, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Duraklayan işi kaldığı yerden sürdürür. Biten parçalara yeniden ödeme yapılmaz.
+      responses:
+        "202": {description: İş sıraya alındı., content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
+        "404": {description: "Kod: is-yok"}
+        "409": {description: "Kodlar: is-iptal, tavan-asiliyor, yapay-zeka-yok"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/belge/{kod}/duraklat:
+    parameters:
+      - {name: kod, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Çalışan işi duraklatır. İş bir sonraki parçada durur.
+      responses:
+        "200": {description: İş, content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
+        "404": {description: "Kod: is-yok"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/belge/{kod}/iptal:
+    parameters:
+      - {name: kod, in: path, required: true, schema: {type: string}}
+    post:
+      summary: İşi iptal eder. Biten parçaların sonucu saklanır.
+      responses:
+        "200": {description: İş, content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeIsi"}}}}
+        "404": {description: "Kod: is-yok"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+  /yapay-zeka/belge/{kod}/sonuc:
+    parameters:
+      - {name: kod, in: path, required: true, schema: {type: string}}
+    get:
+      summary: Biten işin sonucu.
+      responses:
+        "200": {description: Sonuç, content: {application/json: {schema: {$ref: "#/components/schemas/YzBelgeSonucu"}}}}
+        "404": {description: "Kod: is-yok"}
+        "409": {description: "Kod: sonuc-yok"}
+        "401": {$ref: "#/components/responses/OturumYok"}
 components:
   responses:
     OturumYok:
@@ -233,21 +334,24 @@ components:
         cumle: {type: string}
     YzAnahtar:
       type: object
-      required: [kimlik, etiket, son_dort, sira, etkin, kaynak, izinli_modeller, durum, kullanilabilir, durum_cumlesi]
+      description: Bütün alanlar her yanıtta vardır. Değeri olmayan alan `null` gelir.
+      required: [kimlik, etiket, son_dort, sira, etkin, kaynak, proje, izinli_modeller, durum, ekran_durumu, kullanilabilir, durum_cumlesi, bekleme_bitis, son_kullanim, son_hata_sinifi, son_hata_cumlesi]
       properties:
         kimlik: {type: string}
         etiket: {type: string}
         son_dort: {type: string, description: Anahtarın son dört harfi. Kısa anahtarda boştur.}
         sira: {type: integer}
         etkin: {type: boolean}
-        kaynak: {type: string, enum: [kendi, frappe-flow], description: "frappe-flow: anahtar Frappe'nin kendi ekranında girildi ve orada yönetilir."}
+        kaynak: {type: string, enum: [kendi, frappe-flow, frappe-flow-model], description: "frappe-flow ve frappe-flow-model: anahtar Frappe'nin kendi kaydında durur ve orada yönetilir."}
+        proje: {type: [string, "null"], description: Doluysa anahtarı yalnız bu proje kullanır.}
         izinli_modeller: {type: array, items: {type: string}}
-        durum: {type: string, enum: [hazir, bekliyor, tukendi, gecersiz]}
+        durum: {type: string, enum: [hazir, bekliyor, tukendi, gecersiz], description: Saklanan durum. Kapalı anahtarda da bu dört değerden biridir.}
+        ekran_durumu: {type: string, enum: [hazir, bekliyor, tukendi, gecersiz, kapali, dinleniyor], description: "Ekranda yazılacak tek durum. `kapali`: `etkin` değeri `false`. `dinleniyor`: anahtar art arda hata verdi ve kısa süre denenmiyor."}
         kullanilabilir: {type: boolean}
         durum_cumlesi: {type: string}
         bekleme_bitis: {type: [string, "null"], format: date-time}
         son_kullanim: {type: [string, "null"], format: date-time}
-        son_hata_sinifi: {type: [string, "null"], enum: [kisa-sinir, kota-bitti, anahtar-gecersiz, izin-ya-da-model, asiri-yuk, sunucu-hatasi, zaman-asimi, baglanti, baglam-uzun, istek-buyuk, icerik-engellendi, istek-hatali, yanit-bozuk, null]}
+        son_hata_sinifi: {type: [string, "null"], enum: [kisa-sinir, kota-bitti, anahtar-gecersiz, izin-ya-da-model, asiri-yuk, sunucu-hatasi, zaman-asimi, baglanti, yanit-bozuk, baglam-uzun, istek-buyuk, icerik-engellendi, istek-hatali, null]}
         son_hata_cumlesi: {type: [string, "null"]}
     YzSaglayici:
       type: object
@@ -271,6 +375,9 @@ components:
         etkin: {type: boolean}
         gunluk_proje_siniri: {type: integer}
         gunluk_kullanici_siniri: {type: integer}
+        saglayici_adini_goster: {type: boolean, description: Kapalıyken sağlayıcı ve model adını yalnız sistem yöneticisi görür.}
+        kullanim_saklama_gunu: {type: integer, description: "Varsayılan 90. 0 ise kayıt silinmez."}
+        belge_belirtec_tavani: {type: integer, description: "Varsayılan 2000000. 0 ise tavan yoktur."}
         kullanilabilir: {type: boolean}
         durum_kodu: {$ref: "#/components/schemas/YzKullanilamamaKodu"}
         durum_cumlesi: {type: string}
@@ -295,14 +402,14 @@ components:
           type: object
           required: [var, eslenemeyenler]
           properties:
-            var: {type: boolean, description: Bu sitede Frappe'nin kendi sağlayıcı ekranı var mı?}
+            var: {type: boolean, description: "Bu sitede Frappe'nin kendi sağlayıcı ekranı var."}
             eslenemeyenler: {type: array, items: {type: object, properties: {kod: {type: string}, neden: {type: string}}}}
     YzDeneme:
       type: object
       required: [tamam, sinif, cumle, saglayici, model, sure_ms, istek_kimligi, anahtar]
       properties:
         tamam: {type: boolean}
-        sinif: {type: [string, "null"]}
+        sinif: {type: [string, "null"], enum: [kisa-sinir, kota-bitti, anahtar-gecersiz, izin-ya-da-model, asiri-yuk, sunucu-hatasi, zaman-asimi, baglanti, yanit-bozuk, baglam-uzun, istek-buyuk, icerik-engellendi, istek-hatali, null], description: "Başarılı denemede `null` gelir."}
         cumle: {type: string}
         saglayici: {type: string}
         model: {type: [string, "null"]}
@@ -322,6 +429,8 @@ components:
           type: array
           items:
             type: object
+            description: Bütün alanlar her satırda vardır. `proje` ve `kullanici` anahtar denemesinde `null` gelir.
+            required: [proje, kullanici, ozellik, saglayici, model, sonuc, sonuc_cumlesi, istek, girdi_belirtec, cikti_belirtec]
             properties:
               proje: {type: [string, "null"]}
               kullanici: {type: [string, "null"]}
@@ -345,9 +454,11 @@ components:
           type: array
           items:
             type: object
+            description: Bütün alanlar her satırda vardır. Hazır anahtar kalmadıysa `sonraki` alanı `null` gelir.
+            required: [kod, zaman, kullanici, proje, ozellik, onceki, sonraki, neden, neden_cumlesi, bekleme_bitis, cumle]
             properties:
               kod: {type: string}
-              zaman: {type: [string, "null"]}
+              zaman: {type: [string, "null"], format: date-time}
               kullanici: {type: [string, "null"]}
               proje: {type: [string, "null"]}
               ozellik: {type: string}
@@ -355,7 +466,7 @@ components:
               sonraki: {type: [object, "null"], properties: {saglayici: {type: string}, anahtar: {type: string}}}
               neden: {type: string}
               neden_cumlesi: {type: string}
-              bekleme_bitis: {type: [string, "null"]}
+              bekleme_bitis: {type: [string, "null"], format: date-time}
               cumle: {type: string}
     # Asistan cevabına eklenen alanlar. `AsistanCevabi` ve `AkisBitisi` şemalarına eklenir.
     AsistanUretimEki:
@@ -366,3 +477,73 @@ components:
         saglayici: {type: string, description: Yalnız `canli` değeri `true` iken gelir.}
         model: {type: string, description: Yalnız `canli` değeri `true` iken gelir.}
         yapay_zeka_notu: {type: string, description: Yalnız `canli` değeri `false` iken gelir.}
+    YzRapor:
+      type: object
+      required: [gun_sayisi, baslangic, grup, kalemler, toplam, para_cumlesi]
+      properties:
+        gun_sayisi: {type: integer}
+        baslangic: {type: string, format: date}
+        grup: {type: string}
+        kalemler:
+          type: array
+          items:
+            type: object
+            properties:
+              anahtar: {type: [string, "null"], description: Grubun değeri. Örnek özellik adı ya da gün.}
+              deneme: {type: integer}
+              yanitlanan: {type: integer}
+              girdi_belirtec: {type: integer, description: Önbellekten okunan ve önbelleğe yazılan belirteçleri de içerir.}
+              cikti_belirtec: {type: integer}
+              onbellek_okuma: {type: integer}
+              onbellek_yazma: {type: integer}
+              onbellek_yuzdesi: {type: integer, description: Girdinin yüzde kaçı önbellekten okundu.}
+        toplam: {type: object}
+        para_cumlesi: {type: string}
+    YzBelgeIsi:
+      type: object
+      required: [kod, dosya, gorev, durum, cumle, ilerleme, kullanilan_belirtec, plan]
+      properties:
+        kod: {type: string}
+        dosya: {type: string}
+        dosya_adi: {type: [string, "null"]}
+        gorev: {type: string}
+        durum: {type: string, enum: [planlandi, kuyrukta, calisiyor, duraklatildi, tamam, iptal, hata]}
+        neden: {type: [string, "null"], enum: [kullanici, anahtar-yok, tavan, kapali, gunluk-sinir-proje, gunluk-sinir-kullanici, dosya-degisti, dosya-yok, null]}
+        cumle: {type: string}
+        en_erken: {type: [string, "null"], format: date-time, description: Hazır anahtar kalmadıysa en erken açılış anı.}
+        ilerleme:
+          type: object
+          description: Gerçek sayılar. Yüzde hesaplanmaz.
+          properties:
+            toplam_parca: {type: integer}
+            tamam_parca: {type: integer}
+            okunamayan_parca: {type: integer}
+            kalan_parca: {type: integer}
+        kullanilan_belirtec: {type: integer}
+        yeniden_denenebilir: {type: boolean, description: Biten işte geçici hatayla kalan parça var. İş yeniden başlatılırsa yalnız o parçalar denenir.}
+        plan:
+          type: object
+          properties:
+            sayfa_sayisi: {type: integer}
+            parca_sayisi: {type: integer}
+            taranmis_sayfa_sayisi: {type: integer}
+            bos_sayfa_sayisi: {type: integer}
+            tahmini_girdi_belirtec: {type: integer}
+            tahmini_cikti_belirtec: {type: integer}
+            tahmini_toplam_belirtec: {type: integer}
+            belirtec_tavani: {type: integer}
+            tavani_asiyor: {type: boolean}
+            cumle: {type: string}
+    YzBelgeSonucu:
+      type: object
+      required: [kod, uretim, metin, okunan_araliklar, okunamayan_araliklar, basarisiz_parcalar, okuma_cumlesi, kullanilan_belirtec]
+      properties:
+        kod: {type: string}
+        uretim: {type: string, enum: [model]}
+        metin: {type: string, description: "Modelin cevabı. Sayfa göndermeleri [s. 12] biçimindedir."}
+        okunan_araliklar: {type: array, items: {type: array, items: {type: integer}, minItems: 2, maxItems: 2}}
+        okunamayan_araliklar: {type: array, items: {type: array, items: {type: integer}, minItems: 2, maxItems: 2}}
+        basarisiz_parcalar: {type: array, items: {type: object, properties: {bas: {type: integer}, son: {type: integer}, neden: {type: string}, kalici: {type: boolean}}}}
+        yeniden_denenebilir: {type: boolean}
+        okuma_cumlesi: {type: string}
+        kullanilan_belirtec: {type: integer}

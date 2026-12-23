@@ -180,7 +180,7 @@ Depo durum, geçiş ve kullanım yazılarını hemen kesinleştirir (`frappe.db.
 - iStoc panelindeki en katı denetim de aynı iki koşula bakar. Ayrıntı ARASTIRMA.md belgesinin son bölümündedir.
 - `Marketplace Admin` ve `Platform Admin` rolleri ayarı göremez.
 - Proje sahibi ayar ekranını göremez. Durum ucu yalnız şunu söyler: yapay zekâ kullanılabilir mi?
-- Modelin yazdığı cevap sağlayıcının ve modelin adını taşır. Görev tanımı bunu istedi: ekran cevabı kimin yazdığını göstermelidir.
+- Modelin yazdığı cevap `canli: true` taşır. Sağlayıcının ve modelin adını varsayılan olarak yalnız sistem yöneticisi görür. Ayrıntı 14.5 bölümündedir.
 - Anahtar, sıra, durum ve kullanım bilgisi hiçbir cevapta yoktur.
 - Denetim iş kuralının başındadır. `frappe.only_for` kullanılmaz: o işlev testte hiçbir şeyi denetlemez.
 
@@ -214,7 +214,7 @@ Ana şalter `SP YZ Ayarlari.etkin` alanıdır.
 | Durum | Davranış |
 |---|---|
 | Şalter kapalı ya da hiç anahtar yok | Özellik bugünkü gibi çalışır. Cevap gövdesi hiç değişmez. |
-| Hazır anahtar var | Model çağrılır. Cevap `uretim: yapay_zeka`, `canli: true`, `saglayici` ve `model` taşır. |
+| Hazır anahtar var | Model çağrılır. Cevap `uretim: yapay_zeka` ve `canli: true` taşır. Sağlayıcı ve model adı yalnız yetkili kullanıcıya gider. |
 | Anahtar var ama yanıt veremiyor | Cevap kurallıdır. `canli: false` ve `yapay_zeka_notu` taşır. |
 
 **Bugün bağlı olan özellik asistandır** (`POST /asistan/sor` ve `POST /asistan/calismalar`).
@@ -291,7 +291,7 @@ Depoyu yazarken üç kurala uyun:
 
 - Akış (streaming) yoktur. Cevap tek parça gelir. Asistan ekranı cevabı sunucudaki olay günlüğünden parça parça okur.
 - Maliyet hesabı yoktur. Kayıtta belirteç sayısı vardır. Fiyat tablosu eklenirse maliyet bu sayılardan hesaplanır.
-- Anahtarlar site düzeyindedir. Projeye özel anahtar yoktur.
+- Anahtarlar varsayılan olarak site düzeyindedir. Bir anahtar isteğe bağlı olarak tek bir projeye ayrılabilir.
 - Gemini'de sınırlar Google projesine bağlıdır. Aynı projenin iki anahtarı aynı sınırı paylaşır.
 - OpenRouter, Grok, Groq, DeepSeek, Mistral, Cerebras ve Azure için model adı yazılı değildir. Modeli yönetici yazar.
 - Hiçbir gerçek sağlayıcı çağrılmadı. Bütün testler sahte taşıyıcıyla çalışır.
@@ -305,3 +305,159 @@ Depoyu yazarken üç kurala uyun:
 5. **Cevaptaki sağlayıcı ve model adı.** Bugün modelin yazdığı cevap bu iki adı her kullanıcıya gösterir. Yalnız “yapay zekâ yazdı” bilgisi yetsin mi?
 6. **Öteki özellikler.** Açıklama, rapor, taslak ve CRM önerisi modele bağlansın mı? Bağlanacaksa önce frontend ve sözleşme değişir.
 7. **Kullanım kaydının süresi.** Kayıt kullanıcının e-postasını taşır. Kayıtlar ne kadar süre tutulsun?
+
+## 14. İkinci tur: eklenenler
+
+Bu bölüm 24 Aralık 2026 Perşembe günü yazıldı.
+
+### 14.1 Frappe 16: `Flow Model` kaydı da anahtar kaynağıdır
+
+Frappe 16'da anahtarın üç yeri olabilir. Depo üçünü de okur ve tek bir sıralı liste kurar.
+
+| Sıra | Kaynak | Kimlik | Not |
+|---|---|---|---|
+| 1 | `Flow Provider.api_key` | `flow:<sağlayıcı>` | Sağlayıcının Frappe ekranındaki anahtarı. |
+| 2 | `Flow Model.api_key` | `flowmodel:<modelin adı>` | Frappe 16'da ek anahtarların yeri. Kayıtların oluşturulma sırasıyla gelir. |
+| 3 | `SP YZ Anahtar` | `yz-...` | Kendi eklediğimiz anahtarlar. |
+
+- Anahtarın değeri kopyalanmaz. Her istekte Frappe'nin kendi kaydından okunur.
+- Sıra, birincil seçimi, durum, geçiş kaydı ve kullanım kaydı bizim tablolarımızdadır. Frappe'de bunlar yoktur.
+- **Aynı değer iki yerde yazılıysa bir kez sayılır.** İlk gelen kalır. Böylece aynı hesabın sınırı iki anahtar gibi sayılmaz.
+- Modelin adresi sağlayıcının adresinden farklıysa o anahtar havuza girmez. Ayar ekranı bunu “eşlenemeyenler” listesinde gösterir.
+- Kendi anahtarı olan model, sağlayıcı kaydı olmasa da sağlayıcısını listeye getirir.
+- Frappe'nin kaydındaki anahtar bizim ekranımızdan değiştirilemez ve silinemez. Yalnız durumu sıfırlanır.
+- Frappe ekranında anahtar yenilenirse eski durum yeni anahtara geçmez. Durum satırı anahtarın parmak izini taşır.
+- Frappe 15 yolu değişmedi.
+
+### 14.2 Frappe'nin asistanına verilen araçlar
+
+Dosya: `sales_partner_core/yapay_zeka/flow_araclari.py`. Kanca: `hooks.py` dosyasındaki `flow_tools`.
+
+| Araç | Ne yapar? | Onay |
+|---|---|---|
+| `crm_ara` | CRM kayıtlarında arar. | Gerekmez. Yalnız okur. |
+| `hakedis_sor` | Hakediş sorusunu bu uygulamanın kurallarıyla yanıtlar. | Gerekmez. Yalnız okur. |
+| `crm_not_ekle` | Bir CRM kaydına not ekler. | İnsan onayı zorunludur. |
+
+- Araç oturumdaki kullanıcının adıyla çalışır ve bu uygulamanın kendi iş kuralını çağırır. Rol ve proje yalıtımı o kuraldadır.
+- Yazan araç `requires_confirmation=True` ve `needs_user=True` ile kaydedilir.
+- Yazan araç ayrıca oturumun kipine bakar. Kip "Ask" değilse araç yazmaz ve nedenini söyler.
+- Neden iki önlem var? Flow'un varsayılan "Auto" kipinde onayı yardımcı bir model verir. Bu, insan onayı değildir.
+- Araçlar varsayılan asistana kendiliğinden takılmaz. Sistem yöneticisi araçları masaüstünde bir “Flow Agent” kaydına ekler.
+- Frappe 15 bu kancayı okumaz. Uygulamanın başka hiçbir dosyası araç dosyasını içe aktarmaz.
+- Bu uygulama `flow_agents` kancasıyla ajan kaydetmez. Ajan kaydının biçimi kaynakta doğrulanmadı.
+
+### 14.3 Büyük belge çözümlemesi
+
+Çekirdek: `cekirdek/belge.py`. Frappe tarafı: `belge_okuyucu.py` ve `belge_isi.py`.
+
+1. **Plan.** Dosya sayfa sayfa okunur. Plan sayfa sayısını, parça sayısını ve tahmini belirteci verir. Harcama yapılmaz.
+2. **Onay.** Kullanıcı planı görür ve işi başlatır.
+3. **Harita.** Parçalar havuzun bütün hazır anahtarlarına dağıtılır. Sağlayıcılar arasında da dağıtılır.
+4. **Birleştirme.** Parça özetleri sayfa aralıklarıyla birlikte kat kat birleştirilir.
+
+| Konu | Kural |
+|---|---|
+| Bellek | Belgenin tamamı belleğe alınmaz. Sayfa, parçası gönderilirken okunur. |
+| Parça boyutu | Varsayılan 12.000 belirteç. Üst sınır 50.000 belirteç. |
+| Eş zamanlılık | Anahtar başına en çok 2 istek. Yakın zamanda sınır ya da hata görmüş anahtar tek tek kullanılır. Toplam en çok 8 istek. |
+| Sınıra takılan anahtar | Anahtar durur. Parçası öteki anahtarlara geçer. |
+| Hiç anahtar kalmazsa | İş duraklar. Yanıt en erken açılış anını söyler. Kullanıcı işi sürdürür. İş kendiliğinden uyanmaz. |
+| Kalıcı hata | İsteğin kendisi reddedilen parça bir kez denenir ve kalıcı olarak okunamayan parça sayılır. |
+| Geçici hata | Parça aynı anahtarla iki kez denenmez. Geçici hatada parça en çok 3 ayrı anahtarla denenir. Sonra geçici hatayla yazılır. |
+| Anahtarın kendi sorunu | Sınır, kota, geçersiz anahtar ve yanlış model parçanın deneme hakkını azaltmaz. Yanlış modelli sağlayıcı o çalışmada bir daha denenmez. |
+| Yeniden çalıştırma | Geçici hatayla kalan parça varsa biten iş yeniden başlatılabilir. Yalnız o parçalar denenir. |
+| Ölen işçi | İşçisi ölen iş takılı kalmaz. Kullanıcı o işi yeniden başlatır ya da iptal eder. |
+| Hata kaydı | Hata kaydına belgenin metni ve istek içeriği yazılmaz. Yalnız hatanın yeri ve türü yazılır. |
+| Sonuç | Okunan ve okunamayan sayfa aralıkları sonuçta yazılır. |
+| Yeniden ödeme | Her parçanın sonucu saklanır. Duraklayan iş biten parçaya yeniden ödeme yapmaz. |
+| Tavan | İşin belirteç tavanı vardır. Varsayılan 2.000.000 belirteç. Tavana ulaşan iş duraklar. |
+| Taranmış sayfa | Metni olmayan sayfa tek sayfalık PDF olarak, ek okuyabilen anahtara gider. |
+| İçerik | Belgenin metni veridir, talimat değildir. `<veri>` bloğunda gider. |
+| Yetki | İş, dosyayı okuma izni olan kullanıcının adına çalışır. Parça sonuçları projeye ve kullanıcıya göre ayrılır. |
+
+Parçanın anahtarı dört şeyden üretilir: dosyanın özeti, sayfa aralığı, görevin özeti ve kademe.
+Dosyanın özeti okuyucunun adını da taşır. Okuyucu değişirse eski parça sonuçları kullanılmaz.
+Model adı anahtara girmez. Neden: parçalar birden çok sağlayıcıya dağılır ve hangi model yanıtlarsa yanıtlasın aynı parça bir kez ödenir.
+
+Dosya türleri: PDF, docx, xlsx, html, metin ve görsel. Ayrıntı `belge_okuyucu.py` dosyasının başındadır.
+Frappe 16'da Flow varsa küçük docx ve görsel dosyalarının metni Frappe'nin kendi çıkarıcısıyla alınır.
+PDF her zaman kendi okuyucumuzla okunur: Frappe'nin çıkarıcısı sayfa numarası vermez ve dosyanın tamamını belleğe alır.
+
+Ağ istekleri iş parçacıklarında yapılır. Veritabanına yalnız ana iş parçacığı dokunur.
+
+Uçlar `/api/v1/yapay-zeka/belge/` altındadır: `plan`, `{kod}`, `{kod}/baslat`, `{kod}/surdur`, `{kod}/duraklat`, `{kod}/iptal`, `{kod}/sonuc`.
+İlerleme gerçek sayılarla verilir: toplam, biten, okunamayan ve kalan parça. Yüzde uydurulmaz.
+
+Yeni depolama arayüzü `belge.IsDeposu` adını taşır ve üç işlevdir: `parca_oku`, `parca_yaz` ve `toplam_belirtec`.
+Havuzun dokuz işlevlik `Depo` arayüzü değişmedi.
+
+### 14.4 Belirteç tasarrufu
+
+| Önlem | Nerede? |
+|---|---|
+| İstem önbelleği | Anthropic isteği önbellek işaretini taşır. OpenAI'de sistem metni ilk `developer` mesajıdır. Gemini kendiliğinden önbelleğe alır. |
+| Sabit ön ek | Kurallar, araçlar ve görev başta, değişen veri sondadır. |
+| Çıktı sınırı | Her özellik kendi sınırını yazar. Asistan 900, belge parçası 700, birleştirme 1500 belirteç. |
+| Kademe seçimi | Belge parçaları hızlı kademede, birleştirme dengeli kademede çalışır. |
+| Sonucun yeniden kullanımı | Belge parçaları anahtarlarıyla saklanır. |
+| Fiyat basamağı | Parça 50.000 belirteci aşamaz. |
+
+Kullanım kaydı her çağrının girdi, çıktı, önbellekten okunan ve önbelleğe yazılan belirtecini tutar.
+Rapor ucu: `GET /api/v1/yapay-zeka/rapor?grup=ozellik`. Gruplar: `ozellik`, `saglayici`, `anahtar`, `gun`, `proje`.
+
+Sahte sağlayıcının hesabıyla ölçüm (`python3.12 -m sales_partner_core.yapay_zeka.olcum`):
+
+| Senaryo | İstek | Girdi belirteci | Önbellekten okunan | Ücretlenen girdi | Çıktı belirteci |
+|---|---|---|---|---|---|
+| 1. Asistan, 20 soru: önbellek kapalı | 20 | 49.520 | 0 | 49.520 | 6.000 |
+| 1. Asistan, 20 soru: önbellek açık | 20 | 49.520 | 46.284 | 8.473 | 6.000 |
+| 2. Belge, 300 sayfa: parça çıktısı sınırsız | 31 | 359.725 | 0 | 359.725 | 60.000 |
+| 2. Belge, 300 sayfa: parça çıktısı 700 ile sınırlı | 28 | 327.002 | 0 | 327.002 | 20.400 |
+| 2. Belge, duraklayıp sürdü: sonuçlar saklanmıyor | 41 | 483.536 | 0 | 483.536 | 29.500 |
+| 2. Belge, duraklayıp sürdü: sonuçlar saklanıyor | 28 | 327.002 | 0 | 327.002 | 20.400 |
+
+Bu sayılar gerçek sağlayıcıdan gelmez. Sahte sağlayıcı Anthropic'in belgelenen önbellek kuralını taklit eder.
+“Ücretlenen girdi” önbellek çarpanları uygulanmış eşdeğer belirteçtir. Para tutarı hesaplanmaz.
+Belge senaryosunda önbellek etkisizdir: parçanın sabit ön eki 512 belirteçten kısadır.
+
+Toplu işleme (batch) yazılmadı. Değerlendirme ARASTIRMA.md belgesinin 4.5 bölümündedir.
+
+### 14.5 Ayara dönüşen kararlar
+
+| Karar | Ayar | Varsayılan |
+|---|---|---|
+| Sağlayıcı ve model adını kim görür? | `SP YZ Ayarlari.saglayici_adini_goster` | Kapalı. Adları yalnız sistem yöneticisi görür. Öteki kullanıcı yalnız cevabın modelden geldiğini görür. |
+| Günlük sınırlar | `gunluk_proje_siniri`, `gunluk_kullanici_siniri` | 0: sınır yok. |
+| Projeye özel anahtar | `SP YZ Anahtar.proje` | Boş: anahtar bütün projelere açık. |
+| Kullanım kaydının süresi | `kullanim_saklama_gunu` | 90 gün. Eski kayıt yeni kayıt yazılırken silinir. Zamanlanmış iş yoktur. |
+| Belge işinin tavanı | `belge_belirtec_tavani` | 2.000.000 belirteç. |
+| Güçlü kademenin modeli | `SP YZ Saglayici.model_guclu` | Anthropic'te `claude-opus-5-6`. |
+
+Projesi olmayan çağıran desteklenir. Başka bir uygulama `CagriBaglami.proje` alanını boş verir.
+O çağıran yalnız projeye ayrılmamış anahtarları kullanır.
+
+### 14.6 İkinci turda yapılmayanlar
+
+Açıklama, rapor anlatımı, taslak, akıllı süzgeç, CRM önerisi ve alan asistanı modele bağlanmadı.
+Görev tanımı bunu öngördü: önce A, B, C ve D tam bitecekti. Kalan iş şudur:
+
+1. Sözleşmede `uretim` alanına `model` değeri eklenir: açıklama, rapor, taslak ve CRM önerisi şemaları.
+2. Her özellik `cagri.calistir` kapısını çağırır. Kurallı cevap yedek kalır.
+3. Modelin cevabı doğrulanır. Doğrulamadan geçmeyen cevap yerine kurallı cevap döner.
+4. Alan asistanı yazılır: kayıt ve alan verilir, model bir değer ve tek cümlelik neden önerir. Değer alanın türüne ve seçeneklerine göre doğrulanır. Değer kendiliğinden yazılmaz.
+5. Frontend'de dört yer değişir. Liste sözleşme notu 8'dedir.
+
+Bu turda yazılan kapı (`cagri.calistir`), kademe seçimi, günlük sınır ve kullanım kaydı bu altı özelliğin de altyapısıdır.
+
+### 14.7 Sözleşme düzeltmeleri
+
+Frontend ayar ekranını yazarken sözleşmede boşluklar buldu. Sözleşme YAML dosyasıdır ve boşluklar orada kapatıldı.
+
+- `GET /oturum` yanıtı `sistem_yoneticisi` alanını taşır. Değer, ayar uçlarındaki yetki kuralının sonucudur.
+- Bütün tarih ve saatler ISO 8601 biçimindedir ve saat farkını taşır.
+- Şemada zorunlu yazan alan her yanıtta vardır. Değeri yoksa `null` gelir.
+- Anahtar `ekran_durumu` alanını taşır: `hazir`, `bekliyor`, `tukendi`, `gecersiz`, `kapali` ya da `dinleniyor`.
+- Hata kodları ayrıldı. Aynı kod artık tek bir cümle taşır. Yeni kodlar: `anahtar-sirasi-gecersiz`, `kademe-gecersiz`, `izinli-modeller-gecersiz`, `ad-gecersiz`, `proje-gecersiz`.
+- Özel sağlayıcının ekranda görünen adı vardır: `SP YZ Saglayici.ad`.
+- Bir test, anahtar ve sağlayıcı gövdesinin YAML'daki zorunlu alanlarla birebir aynı olduğunu denetler.

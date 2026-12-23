@@ -13,6 +13,7 @@ import json
 import re
 
 import frappe
+from frappe.query_builder import Case
 from frappe.query_builder.functions import Count, Sum
 from frappe.utils import add_days, cint, today
 
@@ -31,6 +32,8 @@ ANAHTAR_EN_AZ, ANAHTAR_EN_COK = 8, 500
 MODEL_EN_COK = 120
 IZINLI_MODEL_EN_COK = 20
 SINIR_EN_COK = 1_000_000
+TAVAN_EN_COK = 2_000_000_000
+SAKLAMA_EN_COK = 3650
 OZET_GUN_EN_COK = 90
 GECIS_SAYFA_BOYUTU = 50
 FLOW_YONETIMI = "Bu anahtar Frappe ekranında yönetilir. Değişikliği Frappe'nin sağlayıcı ekranında yapın."
@@ -47,7 +50,17 @@ def _nesne(secret_govde) -> dict:
 
 
 def _zaman(damga: float | None) -> str | None:
-    return depo_modulu.yerel_an(damga).replace(microsecond=0).isoformat() if damga else None
+    return depo_modulu.iso_yerel(depo_modulu.yerel_an(damga)) if damga else None
+
+
+def ekran_durumu(a, simdi: float) -> str:
+    """Anahtarın ekranda yazılacak tek durumu. `kapali` ve `dinleniyor` saklanan durumdan türetilir."""
+    if not a.etkin:
+        return "kapali"
+    gorunen = durum_kurallari.gorunen_durum(a.durum, simdi)
+    if gorunen == "hazir" and durum_kurallari.devre_acik(a.durum, simdi):
+        return "dinleniyor"
+    return gorunen
 
 
 def _denetim(islem: str, tur: str, ad: str, ozet: str, veri: dict | None = None) -> None:
@@ -60,7 +73,7 @@ def _denetim(islem: str, tur: str, ad: str, ozet: str, veri: dict | None = None)
 
 
 def anahtar_gorunumu(a, simdi: float) -> dict:
-    flow = a.kimlik.startswith(flow_esleme.FLOW_KIMLIK_ONEKI)
+    dis = depo_modulu.dis_kaynak(a.kimlik)
     devre_acik = durum_kurallari.devre_acik(a.durum, simdi)
     gorunen = durum_kurallari.gorunen_durum(a.durum, simdi)
     bekleme = a.durum.bitis if gorunen != "hazir" else (a.durum.devre_bitis if devre_acik else None)
@@ -70,9 +83,12 @@ def anahtar_gorunumu(a, simdi: float) -> dict:
         "son_dort": a.son_dort,
         "sira": a.sira,
         "etkin": a.etkin,
-        "kaynak": depo_modulu.KAYNAK_FLOW if flow else depo_modulu.KAYNAK_KENDI,
+        "kaynak": dis[2] if dis else depo_modulu.KAYNAK_KENDI,
+        "proje": a.proje,
         "izinli_modeller": list(a.izinli_modeller),
         "durum": gorunen,
+        # `kapali`: anahtar kapalı. `dinleniyor`: art arda hata verdi ve kısa süre denenmiyor.
+        "ekran_durumu": ekran_durumu(a, simdi),
         "kullanilabilir": a.etkin and durum_kurallari.kullanilabilir(a.durum, simdi),
         "durum_cumlesi": sozler.anahtar_durumu_cumlesi(a.durum, a.etkin, simdi, depo_modulu.yerel_an, devre_acik),
         "bekleme_bitis": _zaman(bekleme),
@@ -88,7 +104,9 @@ def ayar_gorunumu() -> dict:
     depo = FrappeDeposu()
     simdi = depo.simdi()
     liste = depo.saglayicilar()
-    kendi_kodlar = set(frappe.get_all(SAGLAYICI, pluck="name"))
+    # Sistem işi: sağlayıcının ekrandaki adı okunur. İşlev başında rol denetlendi.
+    adlar = {s.name: s.ad for s in frappe.get_all(SAGLAYICI, fields=["name", "ad"])}
+    kendi_kodlar = set(adlar)
     flow_kodlar = {str(s.get("provider") or s.get("name")) for s in depo_modulu.flow_satirlari()}
     birincil = next((s.kod for s in liste if s.etkin), None)
     saglayici_gorunumleri = []
@@ -98,7 +116,7 @@ def ayar_gorunumu() -> dict:
         saglayici_gorunumleri.append(
             {
                 "kod": s.kod,
-                "ad": saglayicilar.saglayici_adi(s.kod),
+                "ad": adlar.get(s.kod) or saglayicilar.saglayici_adi(s.kod),
                 "api": s.api,
                 "taban_adres": s.taban_adres,
                 "etkin": s.etkin,
@@ -134,10 +152,10 @@ def ayar_gorunumu() -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _sinir_oku(govde: dict, alan: str) -> int:
+def _sinir_oku(govde: dict, alan: str, en_cok: int = SINIR_EN_COK) -> int:
     deger = govde[alan]
-    if isinstance(deger, bool) or not isinstance(deger, int) or not 0 <= deger <= SINIR_EN_COK:
-        raise _hata(400, "sinir-gecersiz", f"Günlük sınır 0 ile {SINIR_EN_COK} arasında bir tam sayı olmalı. 0 sınırı kaldırır.")
+    if isinstance(deger, bool) or not isinstance(deger, int) or not 0 <= deger <= en_cok:
+        raise _hata(400, "sinir-gecersiz", f"Sınır 0 ile {en_cok} arasında bir tam sayı olmalı. 0 sınırı kaldırır.")
     return deger
 
 
@@ -150,9 +168,15 @@ def ayar_degistir(govde) -> dict:
         if not isinstance(govde["etkin"], bool):
             raise _hata(400, "etkin-gecersiz", "Açık ya da kapalı değeri `true` ya da `false` olmalı.")
         degisen["etkin"] = 1 if govde["etkin"] else 0
-    for alan in ("gunluk_proje_siniri", "gunluk_kullanici_siniri"):
+    for alan in ("gunluk_proje_siniri", "gunluk_kullanici_siniri", "belge_belirtec_tavani"):
         if alan in govde:
-            degisen[alan] = _sinir_oku(govde, alan)
+            degisen[alan] = _sinir_oku(govde, alan, SINIR_EN_COK if alan != "belge_belirtec_tavani" else TAVAN_EN_COK)
+    if "kullanim_saklama_gunu" in govde:
+        degisen["kullanim_saklama_gunu"] = _sinir_oku(govde, "kullanim_saklama_gunu", SAKLAMA_EN_COK)
+    if "saglayici_adini_goster" in govde:
+        if not isinstance(govde["saglayici_adini_goster"], bool):
+            raise _hata(400, "etkin-gecersiz", "Açık ya da kapalı değeri `true` ya da `false` olmalı.")
+        degisen["saglayici_adini_goster"] = 1 if govde["saglayici_adini_goster"] else 0
     if not degisen:
         raise _hata(400, "degisiklik-yok", "Değiştirilecek bir alan gönderin.")
     kayit.update(degisen)
@@ -174,9 +198,17 @@ def _model_oku(deger) -> str | None:
     return deger.strip()
 
 
+def _ad_oku(deger) -> str | None:
+    if deger is None or deger == "":
+        return None
+    if not isinstance(deger, str) or len(deger.strip()) > ETIKET_EN_COK:
+        raise _hata(400, "ad-gecersiz", f"Sağlayıcının adı en çok {ETIKET_EN_COK} harf olabilir.")
+    return deger.strip() or None
+
+
 def _modelleri_oku(deger) -> dict:
     if not isinstance(deger, dict) or any(k not in KADEMELER for k in deger):
-        raise _hata(400, "model-gecersiz", "Modeller `hizli`, `dengeli` ve `guclu` kademeleriyle yazılmalı.")
+        raise _hata(400, "kademe-gecersiz", "Modeller `hizli`, `dengeli` ve `guclu` kademeleriyle yazılmalı.")
     return {k: _model_oku(m) for k, m in deger.items()}
 
 
@@ -196,11 +228,12 @@ def _sonraki_sira(tablo: str, suzgec: dict | None = None) -> int:
     return cint(en_buyuk[0]) + 1 if en_buyuk else 1
 
 
-def _saglayici_ac(ayar: SaglayiciAyari, sira: int | None = None):
+def _saglayici_ac(ayar: SaglayiciAyari, sira: int | None = None, ad: str | None = None):
     kayit = frappe.get_doc(
         {
             "doctype": SAGLAYICI,
             "saglayici": ayar.kod,
+            "ad": ad,
             "api": ayar.api,
             "taban_adres": ayar.taban_adres,
             "etkin": 1 if ayar.etkin else 0,
@@ -232,7 +265,7 @@ def saglayici_ekle(govde) -> dict:
     hata = saglayicilar.ayar_hatasi(ayar)
     if hata:
         raise _hata(400, "saglayici-gecersiz", hata)
-    _saglayici_ac(ayar)
+    _saglayici_ac(ayar, ad=_ad_oku(govde.get("ad")))
     _denetim("yz.saglayici-ekle", SAGLAYICI, kod, f"“{saglayicilar.saglayici_adi(kod)}” sağlayıcısı eklendi.", {"api": ayar.api})
     return ayar_gorunumu()
 
@@ -246,6 +279,8 @@ def saglayici_degistir(kod: str, govde) -> dict:
         if not isinstance(govde["etkin"], bool):
             raise _hata(400, "etkin-gecersiz", "Açık ya da kapalı değeri `true` ya da `false` olmalı.")
         degisen["etkin"] = 1 if govde["etkin"] else 0
+    if "ad" in govde:
+        degisen["ad"] = _ad_oku(govde["ad"])
     if "taban_adres" in govde:
         degisen["taban_adres"] = govde["taban_adres"] if isinstance(govde["taban_adres"], str) else ""
     if "api" in govde:
@@ -321,21 +356,30 @@ def _izinli_modelleri_oku(deger) -> str:
     if deger is None:
         return ""
     if not isinstance(deger, list) or len(deger) > IZINLI_MODEL_EN_COK:
-        raise _hata(400, "model-gecersiz", f"İzinli modeller en çok {IZINLI_MODEL_EN_COK} adlık bir liste olmalı.")
+        raise _hata(400, "izinli-modeller-gecersiz", f"İzinli modeller en çok {IZINLI_MODEL_EN_COK} adlık bir liste olmalı.")
     return "\n".join(m for m in (_model_oku(d) for d in deger) if m)
+
+
+def _proje_oku(deger) -> str | None:
+    """Anahtarı yalnız bir projeye ayırır. Boş değer anahtarı bütün projelere açar."""
+    if deger is None or deger == "":
+        return None
+    if not isinstance(deger, str) or not frappe.db.exists("SP Proje", deger):
+        raise _hata(400, "proje-gecersiz", "Proje bu sitede kayıtlı bir proje olmalı.")
+    return deger
 
 
 def _anahtar_yaniti(kimlik: str) -> dict:
     depo = FrappeDeposu()
-    saglayici = kimlik[len(flow_esleme.FLOW_KIMLIK_ONEKI) :] if kimlik.startswith(flow_esleme.FLOW_KIMLIK_ONEKI) else frappe.db.get_value(ANAHTAR, kimlik, "saglayici")
-    bilgi = next((a for a in depo.anahtarlar(saglayici) if a.kimlik == kimlik), None) if saglayici else None
+    # Anahtar bütün sağlayıcıların listesinde aranır: Frappe'nin kendi kaydındaki anahtarın satırı tabloda olmayabilir.
+    bilgi = next((a for sag in depo.saglayicilar() for a in depo.anahtarlar(sag.kod) if a.kimlik == kimlik), None)
     if bilgi is None:
         raise _hata(404, "anahtar-yok", "Bu anahtar bulunamadı.")
     return anahtar_gorunumu(bilgi, depo.simdi())
 
 
 def _kendi_anahtari(kimlik: str):
-    if kimlik.startswith(flow_esleme.FLOW_KIMLIK_ONEKI):
+    if bool(depo_modulu.dis_kaynak(kimlik)):
         raise _hata(409, "frappe-anahtari", FLOW_YONETIMI)
     if not frappe.db.exists(ANAHTAR, kimlik):
         raise _hata(404, "anahtar-yok", "Bu anahtar bulunamadı.")
@@ -349,6 +393,7 @@ def anahtar_ekle(kod: str, secret_govde) -> dict:
     etiket = _etiket_oku(secret_govde.get("etiket"))
     key_degeri = _anahtar_degeri_oku(secret_govde.get("api_key"))
     izinli = _izinli_modelleri_oku(secret_govde.get("izinli_modeller"))
+    proje = _proje_oku(secret_govde.get("proje"))
     if not any(s.kod == kod for s in FrappeDeposu().saglayicilar()):
         varsayilan = saglayicilar.varsayilan_ayar(kod)
         if varsayilan is None or saglayicilar.ayar_hatasi(varsayilan):
@@ -368,6 +413,7 @@ def anahtar_ekle(kod: str, secret_govde) -> dict:
             "sira": _sonraki_sira(ANAHTAR, {"saglayici": kod}),
             "etkin": 1,
             "izinli_modeller": izinli,
+            "proje": proje,
         }
     )
     # Değer sözlükle değil alan atamasıyla yazılır. Sözlük, çağrılan işlevlerin girdi demetinde açık dururdu.
@@ -381,7 +427,7 @@ def anahtar_ekle(kod: str, secret_govde) -> dict:
 def anahtar_degistir(kimlik: str, secret_govde) -> dict:
     yetki.super_yonetici_sart()
     secret_govde = _nesne(secret_govde)
-    if kimlik.startswith(flow_esleme.FLOW_KIMLIK_ONEKI):
+    if bool(depo_modulu.dis_kaynak(kimlik)):
         # Frappe ekranındaki anahtarda yalnız durum sıfırlanabilir.
         if set(secret_govde) != {"yeniden_ac"} or secret_govde["yeniden_ac"] is not True:
             raise _hata(409, "frappe-anahtari", FLOW_YONETIMI)
@@ -399,10 +445,12 @@ def anahtar_degistir(kimlik: str, secret_govde) -> dict:
         degisen["etkin"] = 1 if secret_govde["etkin"] else 0
     if "sira" in secret_govde:
         if isinstance(secret_govde["sira"], bool) or not isinstance(secret_govde["sira"], int) or not 0 <= secret_govde["sira"] <= 10_000:
-            raise _hata(400, "sira-gecersiz", "Sıra 0 ile 10000 arasında bir tam sayı olmalı.")
+            raise _hata(400, "anahtar-sirasi-gecersiz", "Sıra 0 ile 10000 arasında bir tam sayı olmalı.")
         degisen["sira"] = secret_govde["sira"]
     if "izinli_modeller" in secret_govde:
         degisen["izinli_modeller"] = _izinli_modelleri_oku(secret_govde["izinli_modeller"])
+    if "proje" in secret_govde:
+        degisen["proje"] = _proje_oku(secret_govde["proje"])
     yeni_deger = "api_key" in secret_govde
     yeniden_ac = secret_govde.get("yeniden_ac") is True
     if not degisen and not yeni_deger and not yeniden_ac:
@@ -504,6 +552,67 @@ def kullanim_ozeti(gun_sayisi) -> dict:
     }
 
 
+RAPOR_GRUPLARI = {"ozellik": "ozellik", "saglayici": "saglayici", "anahtar": "anahtar_etiketi", "gun": "gun", "proje": "proje"}
+
+
+def kullanim_raporu(gun_sayisi, grup) -> dict:
+    """Belirteç raporu: özelliğe, sağlayıcıya, anahtara, güne ya da projeye göre. İçerik yoktur.
+
+    Girdi belirteci önbellekten okunan ve önbelleğe yazılan belirteçleri içerir. Rapor üçünü ayrı gösterir.
+    Para tutarı hesaplanmaz: fiyat ayarı yoktur.
+    """
+    yetki.super_yonetici_sart()
+    if grup not in RAPOR_GRUPLARI:
+        raise _hata(400, "grup-gecersiz", "Grup şunlardan biri olmalı: " + ", ".join(RAPOR_GRUPLARI) + ".")
+    gun = int(gun_sayisi) if isinstance(gun_sayisi, str) and gun_sayisi.isdigit() else 7
+    gun = min(max(gun, 1), OZET_GUN_EN_COK)
+    baslangic = add_days(today(), -(gun - 1))
+    t = frappe.qb.DocType(KULLANIM)
+    alan = t[RAPOR_GRUPLARI[grup]]
+    tamam = Sum(Case().when(t.sonuc == havuz.SONUC_TAMAM, 1).else_(0))
+    # Sistem işi: kullanım kaydını yalnız sistem yöneticisi okur. İşlev başında rol denetlendi.
+    satirlar = (
+        frappe.qb.from_(t)
+        .select(
+            alan.as_("anahtar"),
+            Count(t.name).as_("deneme"),
+            tamam.as_("yanitlanan"),
+            Sum(t.girdi_belirtec).as_("girdi"),
+            Sum(t.cikti_belirtec).as_("cikti"),
+            Sum(t.onbellek_okuma).as_("onbellek_okuma"),
+            Sum(t.onbellek_yazma).as_("onbellek_yazma"),
+        )
+        .where(t.gun >= baslangic)
+        .groupby(alan)
+        .orderby(alan)
+        .run(as_dict=True)
+    )
+    kalemler = []
+    for s in satirlar:
+        girdi, okuma = cint(s.girdi), cint(s.onbellek_okuma)
+        kalemler.append(
+            {
+                "anahtar": str(s.anahtar) if s.anahtar is not None else None,
+                "deneme": cint(s.deneme),
+                "yanitlanan": cint(s.yanitlanan),
+                "girdi_belirtec": girdi,
+                "cikti_belirtec": cint(s.cikti),
+                "onbellek_okuma": okuma,
+                "onbellek_yazma": cint(s.onbellek_yazma),
+                # Girdinin yüzde kaçı önbellekten okundu? Tam sayıya yuvarlanır.
+                "onbellek_yuzdesi": round(100 * okuma / girdi) if girdi else 0,
+            }
+        )
+    return {
+        "gun_sayisi": gun,
+        "baslangic": str(baslangic),
+        "grup": grup,
+        "kalemler": kalemler,
+        "toplam": {alan_: sum(k[alan_] for k in kalemler) for alan_ in ("deneme", "yanitlanan", "girdi_belirtec", "cikti_belirtec", "onbellek_okuma", "onbellek_yazma")},
+        "para_cumlesi": "Para tutarı hesaplanmaz. Bu sitede fiyat ayarı yoktur.",
+    }
+
+
 def gecis_listesi(sayfa) -> dict:
     """Son geçişler. Yeni satır önce gelir. İstek içeriği yoktur."""
     yetki.super_yonetici_sart()
@@ -524,7 +633,7 @@ def gecis_listesi(sayfa) -> dict:
         "gecisler": [
             {
                 "kod": s.name,
-                "zaman": str(s.zaman) if s.zaman else None,
+                "zaman": depo_modulu.iso_yerel(s.zaman),
                 "kullanici": s.kullanici or None,
                 "proje": s.proje or None,
                 "ozellik": s.ozellik,
@@ -532,7 +641,7 @@ def gecis_listesi(sayfa) -> dict:
                 "sonraki": {"saglayici": s.sonraki_saglayici, "anahtar": s.sonraki_anahtar} if s.sonraki_saglayici else None,
                 "neden": s.neden,
                 "neden_cumlesi": sozler.GECIS_NEDENI.get(s.neden, s.neden),
-                "bekleme_bitis": str(s.bekleme_bitis) if s.bekleme_bitis else None,
+                "bekleme_bitis": depo_modulu.iso_yerel(s.bekleme_bitis),
                 "cumle": _gecis_cumlesi(s),
             }
             for s in satirlar

@@ -33,7 +33,8 @@ class SPYZAnahtar(Document):
             self.son_dort = guvenlik.son_dort(key_degeri)
             self.sir_surumu = (self.sir_surumu or 0) + 1
             self.update(DURUM_SIFIR)
-        elif self.is_new() and self.kaynak != "frappe-flow":
+        elif self.is_new() and (self.kaynak or "kendi") == "kendi":
+            # Frappe'nin kendi kaydındaki anahtarın satırı değer taşımaz. Yalnız kendi anahtarımızda değer zorunludur.
             frappe.throw("Anahtarın değeri boş olamaz.")
 
     def get_password(self, fieldname="password", raise_exception=True):

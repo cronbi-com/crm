@@ -1,0 +1,412 @@
+"""Büyük belge çözümleme işinin Frappe tarafı: dosya izni, plan, kuyruk, durum ve sonuç.
+
+Akış:
+1. `planla`: dosya okunur, plan çıkar ve iş kaydı açılır. Sağlayıcıya istek gitmez.
+2. `baslat`: kullanıcı planı görüp işi başlatır. İş arka plan kuyruğuna girer (`frappe.enqueue`).
+3. `calistir`: arka plan işi parçaları anahtarlara dağıtır. Her parçanın sonucu hemen yazılır.
+4. İş biter, duraklar ya da iptal olur. Duraklayan işi kullanıcı sürdürür. İş kendiliğinden uyanmaz, zamanlanmış iş yoktur.
+
+Yetki: iş, dosyayı okuma izni olan kullanıcının adına ve onun projesinde çalışır. İşi yalnız başlatan kullanıcı görür.
+Parça sonuçları projeye göre ayrılır: bir projenin sonucu başka projenin işine girmez.
+Belgenin metni iş kaydına yazılmaz. Kayıtta yalnız modelin özeti, sayfa aralıkları ve sayılar vardır.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+
+import frappe
+from frappe.utils import cint
+
+from sales_partner_core.baglam import ApiHatasi, Baglam, denetim_yaz
+from sales_partner_core.yapay_zeka import belge_okuyucu, cagri
+from sales_partner_core.yapay_zeka import depo as depo_modulu
+from sales_partner_core.yapay_zeka.cekirdek import belge
+from sales_partner_core.yapay_zeka.cekirdek.turler import CagriBaglami
+from sales_partner_core.yapay_zeka.depo import FrappeDeposu
+
+ISI = "SP YZ Belge Isi"
+PARCA = "SP YZ Belge Parcasi"
+GOREV_EN_COK = 2000
+# Bir parçanın en çok girdi belirteci. Sağlayıcıların fiyat basamaklarının çok altındadır: ayrıntı ARASTIRMA.md belgesindedir.
+PARCA_BELIRTEC = 12000
+DURUM_PLANLANDI, DURUM_KUYRUKTA, DURUM_CALISIYOR, DURUM_HATA = "planlandi", "kuyrukta", "calisiyor", "hata"
+SUREN_DURUMLAR = (DURUM_KUYRUKTA, DURUM_CALISIYOR)
+ISTEK_ALANLARI = ["name", "proje", "kullanici", "dosya", "dosya_adi", "dosya_ozeti", "gorev", "durum", "istek", "neden", "en_erken", "sayfa_sayisi", "toplam_parca", "tamam_parca", "hata_parca", "tahmini_belirtec", "kullanilan_belirtec", "belirtec_tavani", "cumle"]
+DURUM_CUMLELERI = {
+    DURUM_PLANLANDI: "Plan hazır. İş henüz başlamadı. Başlatırsanız belirteç harcanır.",
+    DURUM_KUYRUKTA: "İş sırada bekliyor.",
+    DURUM_CALISIYOR: "İş çalışıyor.",
+    DURUM_HATA: "İş beklenmeyen bir hata verdi. Biten parçalar saklandı. İşi sürdürebilirsiniz.",
+}
+
+
+def _hata(durum: int, kod: str, mesaj: str) -> ApiHatasi:
+    return ApiHatasi(durum, kod, mesaj)
+
+
+def _yok() -> ApiHatasi:
+    return _hata(404, "is-yok", "Bu iş bulunamadı.")
+
+
+def dosyayi_al(dosya_adi) -> tuple:
+    """Dosya kaydını ve diskteki yolunu döner. Kullanıcının okuma izni yoksa ya da dosya yoksa 404 verir.
+
+    Okuma izni Frappe'nin kayıt izinleriyle denetlenir. Proje yalıtımı kancaları da bu denetimde çalışır.
+    """
+    if not isinstance(dosya_adi, str) or not frappe.db.exists("File", dosya_adi):
+        raise _hata(404, "dosya-yok", "Bu dosya bulunamadı.")
+    kayit = frappe.get_doc("File", dosya_adi)
+    if not kayit.has_permission("read"):
+        # Başkasının dosyasının varlığı söylenmez.
+        raise _hata(404, "dosya-yok", "Bu dosya bulunamadı.")
+    if not cint(kayit.is_private) or kayit.is_folder:
+        raise _hata(400, "dosya-gecersiz", "Yalnız özel dosya çözümlenir. Dosyayı özel olarak yükleyin.")
+    return kayit, kayit.get_full_path()
+
+
+def _kaynak(kayit, yol: str):
+    try:
+        return belge_okuyucu.kaynak_ac(yol, kayit)
+    except ValueError:
+        turler = ", ".join(belge_okuyucu.DESTEKLENEN_UZANTILAR)
+        raise _hata(400, "tur-desteklenmiyor", f"Bu dosya türü okunamıyor. Okunan türler: {turler}.") from None
+
+
+def _ayar(tavan: int) -> belge.BelgeAyari:
+    return belge.BelgeAyari(parca_belirtec=PARCA_BELIRTEC, belirtec_tavani=tavan)
+
+
+def _isi_al(b: Baglam, kod: str, kilitle: bool = False):
+    satir = frappe.db.get_value(ISI, kod, ISTEK_ALANLARI, as_dict=True, for_update=kilitle) if isinstance(kod, str) else None
+    # İşi yalnız başlatan kullanıcı, kendi projesinde görür. Başkasının işinin varlığı söylenmez.
+    if not satir or satir.kullanici != b.kullanici or (satir.proje or None) != (b.proje or None):
+        raise _yok()
+    return satir
+
+
+def _proje_anahtari(proje: str | None, kullanici: str | None, anahtar: str) -> str:
+    """Parça anahtarına projeyi ve kullanıcıyı katar. Bir kullanıcının sonucu başka kullanıcının ya da projenin işinde kullanılmaz."""
+    return hashlib.sha256(f"{proje or ''}\x1f{kullanici or ''}\x1f{anahtar}".encode()).hexdigest()
+
+
+def kuyruk_kimligi(kod: str) -> str:
+    return f"sp-yz-belge::{kod}"
+
+
+def isci_var(kod: str) -> bool:
+    """Bu işin arka plan işi kuyrukta ya da çalışıyor mu? İşçi ölürse kayıt "çalışıyor" görünür ama iş yoktur.
+
+    Kuyruk sorulamazsa işçi var sayılır: aynı iş iki kez başlamaz.
+    """
+    try:
+        from frappe.utils.background_jobs import is_job_enqueued
+
+        return bool(is_job_enqueued(kuyruk_kimligi(kod)))
+    except Exception:  # noqa: BLE001 - kuyruk sorulamadı: güvenli taraf işçinin var olduğunu saymaktır
+        return True
+
+
+class TazeDepo:
+    """Uzun süren işte anahtar deposunu düzenli yeniler. Böylece iş sürerken değişen ayar ve anahtar görülür."""
+
+    YENILEME = 60.0
+
+    def __init__(self):
+        self._depo, self._an = FrappeDeposu(), 0.0
+
+    def simdi(self) -> float:
+        simdi = self._depo.simdi()
+        if simdi - self._an > self.YENILEME:
+            self._depo, self._an = FrappeDeposu(), simdi
+        return simdi
+
+    def __getattr__(self, ad):
+        return getattr(self._depo, ad)
+
+
+class FrappeIsDeposu:
+    """Parça sonuçlarının kalıcı deposu. Yazılar hemen kesinleşir: duraklayan iş biten parçaya yeniden ödeme yapmaz."""
+
+    def __init__(self, isi: str, proje: str | None, kullanici: str | None):
+        self.isi, self.proje, self.kullanici = isi, proje, kullanici
+
+    def parca_oku(self, anahtar: str) -> dict | None:
+        # Sistem işi: parça kaydını sunucu okur. İşin sahibi `_isi_al` ile denetlendi.
+        ham = frappe.db.get_value(PARCA, _proje_anahtari(self.proje, self.kullanici, anahtar), "kayit")
+        return json.loads(ham) if ham else None
+
+    def parca_yaz(self, anahtar: str, kayit: dict) -> None:
+        ad = _proje_anahtari(self.proje, self.kullanici, anahtar)
+        alanlar = {
+            "isi": self.isi,
+            "durum": kayit.get("durum"),
+            "bas": kayit.get("bas"),
+            "son": kayit.get("son"),
+            "girdi": kayit.get("girdi", 0),
+            "cikti": kayit.get("cikti", 0),
+            "kayit": json.dumps(kayit, ensure_ascii=False),
+        }
+        if not frappe.db.exists(PARCA, ad):
+            frappe.db.savepoint("yz_parca")
+            try:
+                # Sistem işi: parça kaydını sunucu yazar. Kullanıcıların tabloda yazma izni yoktur.
+                frappe.get_doc({"doctype": PARCA, "anahtar": ad, "proje": self.proje, **alanlar}).insert(ignore_permissions=True)
+                frappe.db.commit()
+                return
+            except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
+                # Aynı anda başka bir istek aynı parçayı yazdı. Satır aşağıda güncellenir.
+                frappe.db.rollback(save_point="yz_parca")
+        # Geçici hatayla kalan parça yeniden denendi: eski satırın yerine yeni sonuç yazılır.
+        frappe.db.set_value(PARCA, ad, alanlar, update_modified=False)
+        frappe.db.commit()
+
+    def toplam_belirtec(self) -> int:
+        """Bu işin harcadığı belirteç. Önceki bir işten hazır gelen parça sayılmaz: ona yeniden ödeme yapılmadı."""
+        t = frappe.qb.DocType(PARCA)
+        from frappe.query_builder.functions import Sum
+
+        satir = frappe.qb.from_(t).select(Sum(t.girdi).as_("girdi"), Sum(t.cikti).as_("cikti")).where(t.isi == self.isi).run(as_dict=True)[0]
+        return cint(satir.girdi) + cint(satir.cikti)
+
+
+def _plan_gorunumu(plan: belge.Plan, tavan: int) -> dict:
+    return {
+        "sayfa_sayisi": plan.sayfa_sayisi,
+        "parca_sayisi": len(plan.parcalar),
+        "taranmis_sayfa_sayisi": plan.taranmis_sayfa_sayisi,
+        "bos_sayfa_sayisi": len(plan.bos_sayfalar),
+        "tahmini_girdi_belirtec": plan.tahmini_girdi,
+        "tahmini_cikti_belirtec": plan.tahmini_cikti,
+        "tahmini_toplam_belirtec": plan.tahmini_toplam,
+        "belirtec_tavani": tavan,
+        "tavani_asiyor": plan.tavani_asiyor,
+        "cumle": plan.cumle,
+    }
+
+
+def _plan_sakla(plan: belge.Plan) -> str:
+    return json.dumps({"sayfa_sayisi": plan.sayfa_sayisi, "parcalar": [[p.bas, p.son, p.tahmini_belirtec, int(p.taranmis)] for p in plan.parcalar], "bos": list(plan.bos_sayfalar), "girdi": plan.tahmini_girdi, "cikti": plan.tahmini_cikti, "taranmis": plan.taranmis_sayfa_sayisi, "asiyor": plan.tavani_asiyor, "cumle": plan.cumle})
+
+
+def _plan_yukle(ham: str) -> belge.Plan:
+    p = json.loads(ham)
+    parcalar = tuple(belge.ParcaPlani(i + 1, bas, son, tahmin, bool(taranmis)) for i, (bas, son, tahmin, taranmis) in enumerate(p["parcalar"]))
+    return belge.Plan(p["sayfa_sayisi"], parcalar, p["girdi"], p["cikti"], p["taranmis"], tuple(p["bos"]), p["asiyor"], p["cumle"])
+
+
+def _ilerleme(satir, plan: belge.Plan) -> tuple:
+    """Biten ve okunamayan parça sayısı. Sayılar saklanan parça kayıtlarından gelir, tahmin değildir."""
+    kademe = belge.BelgeAyari().harita_kademesi
+    adlar = [_proje_anahtari(satir.proje or None, satir.kullanici, belge.parca_anahtari(satir.dosya_ozeti, p.bas, p.son, satir.gorev, kademe)) for p in plan.parcalar]
+    if not adlar:
+        return 0, 0
+    # Sistem işi: parça kayıtlarını sunucu sayar. İşin sahibi `_isi_al` ile denetlendi.
+    durumlar = frappe.get_all(PARCA, filters={"name": ("in", adlar)}, pluck="durum", limit=0)
+    return durumlar.count(belge.PARCA_TAMAM), durumlar.count(belge.PARCA_HATA)
+
+
+def is_gorunumu(satir) -> dict:
+    plan = _plan_yukle(frappe.db.get_value(ISI, satir.name, "plan"))
+    tamam, hata = _ilerleme(satir, plan)
+    return {
+        "kod": satir.name,
+        "dosya": satir.dosya,
+        "dosya_adi": satir.dosya_adi,
+        "gorev": satir.gorev,
+        "durum": satir.durum,
+        "neden": satir.neden or None,
+        "cumle": DURUM_CUMLELERI.get(satir.durum) or satir.cumle,
+        "en_erken": depo_modulu.iso_yerel(depo_modulu.yerel_an(satir.en_erken)) if satir.en_erken and satir.en_erken > 0 else None,
+        # Gerçek sayılar: yüzde uydurulmaz.
+        "ilerleme": {"toplam_parca": len(plan.parcalar), "tamam_parca": tamam, "okunamayan_parca": hata, "kalan_parca": len(plan.parcalar) - tamam - hata},
+        "kullanilan_belirtec": cint(satir.kullanilan_belirtec),
+        # Geçici hatayla kalan parça varsa biten iş yeniden başlatılabilir. Yalnız o parçalar denenir.
+        "yeniden_denenebilir": _yeniden_denenebilir(satir),
+        "plan": _plan_gorunumu(plan, cint(satir.belirtec_tavani)),
+    }
+
+
+def _yeniden_denenebilir(satir) -> bool:
+    if satir.durum != belge.IS_TAMAM:
+        return False
+    ham = frappe.db.get_value(ISI, satir.name, "sonuc")
+    return bool(ham and json.loads(ham).get("yeniden_denenebilir"))
+
+
+# ---------------------------------------------------------------------------
+# Uçların iş kuralları
+# ---------------------------------------------------------------------------
+
+
+def planla(b: Baglam, govde) -> dict:
+    """Dosyayı okur ve planı döner. Sağlayıcıya istek gitmez, belirteç harcanmaz."""
+    govde = govde if isinstance(govde, dict) else {}
+    gorev = govde.get("gorev")
+    if not isinstance(gorev, str) or not gorev.strip() or len(gorev.strip()) > GOREV_EN_COK:
+        raise _hata(400, "gorev-gecersiz", f"Görev boş olamaz ve en çok {GOREV_EN_COK} harf olabilir.")
+    gorev = gorev.strip()
+    kayit, yol = dosyayi_al(govde.get("dosya"))
+    tavan = depo_modulu.ayarlar()["belge_belirtec_tavani"]
+    kaynak = None
+    try:
+        kaynak = _kaynak(kayit, yol)
+        onceki = frappe.db.get_value(ISI, {"kullanici": b.kullanici, "proje": b.proje, "dosya_ozeti": kaynak.ozet, "gorev": gorev, "durum": ("not in", ("iptal",))}, "name")
+        if onceki:
+            # Aynı dosya ve aynı görev için ikinci iş açılmaz. Önceki iş döner.
+            return is_gorunumu(_isi_al(b, onceki))
+        plan = belge.planla(kaynak, _ayar(tavan))
+    except ApiHatasi:
+        raise
+    except Exception:  # noqa: BLE001 - bozuk ya da şifreli dosya okuyucuda türlü hata verir: kullanıcı açık bir cümle alır
+        raise _hata(400, "dosya-okunamadi", "Dosya okunamadı. Dosya bozuk ya da şifreli olabilir.") from None
+    finally:
+        if kaynak is not None and hasattr(kaynak, "kapat"):
+            kaynak.kapat()
+    kod = f"belge-{frappe.generate_hash(length=12)}"
+    frappe.get_doc(
+        {
+            "doctype": ISI,
+            "kod": kod,
+            "proje": b.proje,
+            "kullanici": b.kullanici,
+            "dosya": kayit.name,
+            "dosya_adi": kayit.file_name,
+            "dosya_ozeti": kaynak.ozet,
+            "gorev": gorev,
+            "durum": DURUM_PLANLANDI,
+            "istek": belge.KONTROL_SURDUR,
+            "sayfa_sayisi": plan.sayfa_sayisi,
+            "toplam_parca": len(plan.parcalar),
+            "tahmini_belirtec": plan.tahmini_toplam,
+            "belirtec_tavani": tavan,
+            "plan": _plan_sakla(plan),
+        }
+        # Sistem işi: iş kaydını sunucu yazar. Dosyanın okuma izni yukarıda denetlendi.
+    ).insert(ignore_permissions=True)
+    denetim_yaz(b, "yz.belge-planla", ISI, kod, "Belge çözümleme planı hazırlandı.", {"sayfa": plan.sayfa_sayisi, "parca": len(plan.parcalar)})
+    return is_gorunumu(_isi_al(b, kod))
+
+
+def baslat(b: Baglam, kod: str) -> dict:
+    """İşi başlatır ya da duraklayan işi sürdürür. Çalışan iş ikinci kez başlamaz."""
+    satir = _isi_al(b, kod, kilitle=True)
+    # İşçisi ölen iş "çalışıyor" görünür ama iş yoktur. O iş yeniden başlatılabilir.
+    suruyor = satir.durum in SUREN_DURUMLAR and isci_var(kod)
+    if suruyor or (satir.durum == belge.IS_TAMAM and not _yeniden_denenebilir(satir)):
+        return is_gorunumu(satir)
+    if satir.durum == belge.IS_IPTAL:
+        raise _hata(409, "is-iptal", "Bu iş iptal edildi. Yeni bir plan hazırlayın.")
+    tavan = depo_modulu.ayarlar()["belge_belirtec_tavani"]
+    plan = _plan_yukle(frappe.db.get_value(ISI, kod, "plan"))
+    if tavan and plan.tahmini_toplam > tavan:
+        raise _hata(409, "tavan-asiliyor", f"Tahmin işin {tavan} belirteçlik tavanını aşıyor. Sistem yöneticisi tavanı yükseltebilir.")
+    durum = cagri.kullanilabilirlik(belge.BelgeAyari().harita_kademesi)
+    if not durum.kullanilabilir:
+        raise _hata(409, "yapay-zeka-yok", f"{durum.cumle} İş başlamadı.")
+    dosyayi_al(satir.dosya)
+    frappe.db.set_value(ISI, kod, {"durum": DURUM_KUYRUKTA, "istek": belge.KONTROL_SURDUR, "neden": None, "en_erken": 0, "belirtec_tavani": tavan})
+    denetim_yaz(b, "yz.belge-baslat", ISI, kod, "Belge çözümleme işi sıraya alındı.")
+    # Kuyruk kimliği sabittir: aynı iş kuyruğa iki kez girmez.
+    frappe.enqueue("sales_partner_core.yapay_zeka.belge_isi.calistir", queue="long", timeout=6 * 3600, kod=kod, enqueue_after_commit=True, job_id=kuyruk_kimligi(kod), deduplicate=True)
+    return is_gorunumu(_isi_al(b, kod))
+
+
+def istek_yaz(b: Baglam, kod: str, istek: str) -> dict:
+    """Kullanıcının duraklatma ya da iptal isteğini yazar. Çalışan iş isteği bir sonraki parçada görür."""
+    satir = _isi_al(b, kod, kilitle=True)
+    if satir.durum in SUREN_DURUMLAR and isci_var(kod):
+        frappe.db.set_value(ISI, kod, "istek", istek)
+    elif istek == belge.KONTROL_DURAKLAT and satir.durum in SUREN_DURUMLAR:
+        # İşçisi ölen iş: istek doğrudan uygulanır.
+        frappe.db.set_value(ISI, kod, {"durum": belge.IS_DURAKLADI, "neden": belge.NEDEN_KULLANICI, "cumle": belge.DURAKLAMA_CUMLELERI[belge.NEDEN_KULLANICI]})
+    elif istek == belge.KONTROL_IPTAL and satir.durum != belge.IS_TAMAM:
+        frappe.db.set_value(ISI, kod, {"durum": belge.IS_IPTAL, "istek": istek, "cumle": "İş iptal edildi. Biten parçaların sonucu saklandı."})
+    denetim_yaz(b, f"yz.belge-{istek}", ISI, kod, "Belge çözümleme işine istek yazıldı.", {"istek": istek})
+    return is_gorunumu(_isi_al(b, kod))
+
+
+def durum(b: Baglam, kod: str) -> dict:
+    return is_gorunumu(_isi_al(b, kod))
+
+
+def sonuc(b: Baglam, kod: str) -> dict:
+    satir = _isi_al(b, kod)
+    if satir.durum != belge.IS_TAMAM:
+        raise _hata(409, "sonuc-yok", "İş henüz bitmedi. Sonuç iş bitince hazır olur.")
+    icerik = json.loads(frappe.db.get_value(ISI, kod, "sonuc"))
+    return {
+        "kod": kod,
+        "uretim": "model",
+        "metin": icerik["metin"],
+        "okunan_araliklar": icerik["okunan_araliklar"],
+        "okunamayan_araliklar": icerik["okunamayan_araliklar"],
+        "basarisiz_parcalar": icerik["basarisiz_parcalar"],
+        "okuma_cumlesi": icerik["okuma_cumlesi"],
+        "kullanilan_belirtec": cint(satir.kullanilan_belirtec),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Arka plan işi
+# ---------------------------------------------------------------------------
+
+
+def calistir(kod: str) -> None:
+    """Arka plan işi. İşi başlatan kullanıcının adıyla çalışır ve dosya iznini yeniden denetler."""
+    # Satır kilitli okunur ve durum aynı işlemde yazılır: aynı iş iki işçide birden başlamaz.
+    satir = frappe.db.get_value(ISI, kod, ISTEK_ALANLARI, as_dict=True, for_update=True)
+    if not satir or satir.durum != DURUM_KUYRUKTA:
+        frappe.db.commit()
+        return
+    frappe.db.set_value(ISI, kod, "durum", DURUM_CALISIYOR)
+    frappe.db.commit()
+    if frappe.session.user != satir.kullanici:
+        frappe.set_user(satir.kullanici)
+    kaynak = None
+    try:
+        kayit, yol = dosyayi_al(satir.dosya)
+        kaynak = _kaynak(kayit, yol)
+        if kaynak.ozet != satir.dosya_ozeti:
+            raise _hata(409, "dosya-degisti", "Dosya plandan sonra değişti. Yeni bir plan hazırlayın.")
+        plan = _plan_yukle(frappe.db.get_value(ISI, kod, "plan"))
+        baglam = CagriBaglami(proje=satir.proje or None, kullanici=satir.kullanici, ozellik=belge.OZELLIK)
+
+        def kontrol() -> str:
+            # Depo her parçadan sonra işlemi kesinleştirir. Bu okuma bu yüzden kullanıcının son isteğini görür.
+            return frappe.db.get_value(ISI, kod, "istek") or belge.KONTROL_SURDUR
+
+        def hata_bildir(parca, hata) -> None:
+            # Kayda belgenin metni yazılmaz. Yalnız parçanın sayfa aralığı ve hatanın türü yazılır.
+            frappe.log_error(title=f"Belge parçası beklenmeyen hata verdi: {kod}", message=f"Sayfa {parca.bas}-{parca.son}: {type(hata).__name__}")
+
+        s = belge.yurut(kaynak, plan, satir.gorev, TazeDepo(), FrappeIsDeposu(kod, satir.proje or None, satir.kullanici), baglam, tasiyici=cagri.tasiyici(), ayar=_ayar(cint(satir.belirtec_tavani)), kontrol=kontrol, hata_bildir=hata_bildir)
+        frappe.db.set_value(
+            ISI,
+            kod,
+            {
+                "durum": s.durum,
+                "neden": s.neden,
+                "en_erken": s.en_erken or 0,
+                "tamam_parca": s.tamam_parca,
+                "hata_parca": s.hata_parca,
+                "kullanilan_belirtec": s.kullanilan_belirtec,
+                "sonuc": belge.sonuc_json(s.sonuc) if s.sonuc else None,
+                "cumle": s.cumle,
+            },
+        )
+        frappe.db.commit()
+    except ApiHatasi as api_hatasi:
+        frappe.db.rollback()
+        frappe.db.set_value(ISI, kod, {"durum": belge.IS_DURAKLADI, "neden": api_hatasi.kod, "cumle": api_hatasi.mesaj})
+        frappe.db.commit()
+    except Exception:  # noqa: BLE001 - arka plan işi: hata kayda yazılır ve iş açık bir durumla kalır
+        frappe.db.rollback()
+        # Kayda değişken değerleri yazılmaz: çerçevelerde belgenin metni durur. Yalnız hatanın yeri ve türü yazılır.
+        frappe.log_error(title=f"Belge çözümleme işi beklenmeyen hata verdi: {kod}", message=frappe.get_traceback(with_context=False))
+        frappe.db.set_value(ISI, kod, {"durum": DURUM_HATA, "cumle": DURUM_CUMLELERI[DURUM_HATA]})
+        frappe.db.commit()
+    finally:
+        if kaynak is not None and hasattr(kaynak, "kapat"):
+            kaynak.kapat()

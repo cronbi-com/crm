@@ -313,3 +313,127 @@ iStoc panelinin kodu okundu: `tradehub_core` deposu.
 - `Translation Settings` kaydındaki OpenAI anahtarını `Marketplace Admin` de değiştirebilir. Bu, bizim katmanımızdan gevşek bir kuraldır.
 
 Sonuç: bu katmanda süper admin, `System Manager` rolü ve `Administrator` hesabıdır. `Marketplace Admin` ayarı göremez.
+
+## 4. İkinci tur araştırması
+
+Bu bölüm 24 Aralık 2026 Perşembe günü yazıldı. Kaynaklar 23 Aralık 2026 Çarşamba günü okundu.
+
+### 4.1 Hazır altyapılar ve kararlar
+
+Bu uygulamanın lisansı MIT'tir. Copyleft (AGPL, GPL) lisanslı uygulamadan kod kopyalanmaz. O uygulamalar yalnız ayrı kurulur ve çağrılır.
+
+| Altyapı | Lisans | Frappe sürümü | Durum | Karar |
+|---|---|---|---|---|
+| `frappe.flow` (Frappe'nin içinde) | MIT | Yalnız 16.60 ve sonrası | Resmî, beta, çok hızlı değişiyor | **Olduğu gibi kullanılır.** Frappe 16'da ilk kaynak. Frappe 15'te yok. |
+| Frappe'nin hazır MCP sunucusu (`/api/v2/mcp`) | MIT | Yalnız 16.53 ve sonrası | Resmî | **Olduğu gibi kullanılır.** Bizden kod istemez. Açık uçlarımızı çağırabilir. |
+| `frappe/mcp` paketi | MIT | 15 | Arşivlendi (27 Ekim 2026) | Kullanılmaz. |
+| Raven (`frappe/raven`) | AGPL-3.0 | 15.111 ve sonrası, 16 | Etkin, v3.3.0 | Yalnız ayrı kurulur. Kod kopyalanmaz. Raven'in yapay zekâsı Flow'dan ayrıdır. Anahtarını yalnız `Raven Settings` kaydından okur. Yerleşik sağlayıcıları OpenAI ve yerel modeldir. Bu turda bağ kurulmadı. |
+| Frappe Assistant Core | AGPL-3.0 | 15 ve 16 | Etkin, v3.4.1 | Yalnız ayrı kurulur. Araç yazmak AGPL kodunu içe aktarmayı ister. Bu yüzden bağ kurulmadı. |
+| Huf, Jarvis | AGPL-3.0 | 15 ve sonrası | Etkin, beta | Kullanılmaz. Ağır ve beta. |
+| ChangAI | MIT (lisans dosyası eksik doldurulmuş) | 15 ve 16 | Tek sürüm: v0.0.1 | Güvenilmez. Kullanılmaz. |
+| NextAI | Ticari olmayan özel lisans | 14 ve 15 | Durgun | Kullanılmaz. Açık kaynak değil. |
+| Otto, flow_client, doppio_bot | AGPL ya da MIT | | Durmuş ya da arşivli | Kullanılmaz. |
+
+Sonuç: Frappe 15 ve 16'yı birlikte kapsayan resmî bir yapay zekâ katmanı yoktur. Frappe 15'te kendi ince katmanımız gerekir. Frappe 16'da Flow'a bağlanırız.
+
+Kaynaklar: `github.com/frappe/frappe`, `docs.frappe.io/framework/flow`, `github.com/frappe/raven`, `github.com/buildswithpaul/Frappe_Assistant_Core`, `github.com/tridz-dev/huf`, `github.com/aerele/jarvis`, `github.com/ERPGulf/changai`, `github.com/erpnextai/next_ai`, `github.com/frappe/mcp`, `docs.frappe.io/framework/guides-integration/mcp`.
+
+### 4.2 Flow'un ayrıntıları (Frappe v16.68.0 kaynağından)
+
+Kaynak kod `frappe/frappe` deposunun `v16.68.0` etiketinden okundu. Hiçbir şey çalıştırılmadı.
+
+**`Flow Model` kaydı** (`frappe/flow/doctype/flow_model/flow_model.json`).
+
+- Kaydın adı `title` alanıdır. Alanlar: `title`, `enabled`, `embedding`, `provider`, `model_id`, `context_window`, `api_key` (Password), `base_url`, `extra_params`, `roles`.
+- `model_id` değeri `sağlayıcı/model` biçimindedir.
+- Modelin kendi `api_key` ve `base_url` değeri sağlayıcınınkinin önüne geçer (`frappe/flow/lib/model.py`, `model_config`, satır 62-83).
+- Kendi anahtarı olan model, sağlayıcı kaydı olmadan da çalışır.
+- `Flow Provider` kaydının adı sağlayıcının kodudur. Aynı sağlayıcının ikinci kaydı açılamaz.
+- Sonuç: Frappe 16'da bir sağlayıcının ek anahtarlarının yeri `Flow Model` kaydıdır.
+
+**Araç kaydı** (`frappe/flow/lib/tool.py`, `frappe/flow/lib/agent.py`).
+
+- İçe aktarma: `from frappe.flow import ToolContext, tool`.
+- İşaretin seçenekleri: `name`, `description`, `requires_confirmation`, `confirm_prompt`, `background`, `needs_user`, `display_template`.
+- İşlev `*, ctx: ToolContext` girdisini almak zorundadır.
+- Kanca `flow_tools` listesidir. Her satır bir araç nesnesinin tam yoludur.
+- Araç, oturum sahibinin adıyla çalışır (`frappe/flow/daemon/callback.py`, satır 63).
+- Araç varsayılan asistana kendiliğinden takılmaz. Sistem yöneticisi aracı bir `Flow Agent` kaydına ekler.
+- **Uyarı:** Flow'un varsayılan kipi "Auto"dur. Bu kipte onay isteyen çağrıyı yardımcı bir model değerlendirir. İnsan onayı garanti değildir.
+- İnsan onayı için `needs_user=True` ya da "Ask" kipi gerekir.
+
+**Metin çıkarma** (`frappe/flow/knowledge/extract.py`).
+
+- `extract_file(file_doc, max_ocr_pages=None)` bir `File` kaydı alır ve tek bir metin döner.
+- İşlev dosyanın tamamını belleğe alır. Sayfa numarası vermez. Parçalama harf sayısıyla yapılır (1000 harf, 200 harf bindirme).
+- Paralel çalışma ve anahtarlara dağıtım yoktur.
+- Okunan türler: pdf, xlsx, docx, html, metin ve görsel. Görselde yazı tanıma vardır.
+
+**Çalışma koşulu.**
+
+- Flow ayrı bir süreç ister: `bench flow-server serve`. Süreç `frappe-flow` paketinden gelir ve Python 3.14 ister.
+- Flow iki zamanlanmış iş ekler: her 5 dakikada `dispatch_scheduled` ve günde bir `sync_due_sources`. Bunlar Frappe'nin kendi işleridir.
+- Frappe'nin `flow_harness` paketi 16.62 ile 16.68 arasında temelden değişti. Bu uygulama o paketi içe aktarmaz.
+- `grove` sağlayıcısı Frappe Cloud'un geçididir. Üçüncü taraf kod için açık bir arayüzü yoktur.
+
+### 4.3 Belge ve istek sınırları
+
+| Sınır | Anthropic Messages | OpenAI Responses | Gemini Interactions |
+|---|---|---|---|
+| İstek gövdesi | 128 MB | 512 MB | 100 MB |
+| Bir istekte PDF sayfası | 600 | Belgede sayı yok | 1000 |
+| PDF boyutu | İstek sınırı kadar | 50 MB | 50 MB |
+| Bir istekte görsel | 600 | 1500 | 3600 |
+| Dosya yükleme ucu | 500 MB | 512 MB | 2 GB, 48 saat sonra silinir |
+| Bağlam penceresi | 1 milyon belirteç | 1,05 milyon belirteç | 1,05 milyon belirteç |
+| Önbelleğin en küçük ön eki | 512 belirteç | 1024 belirteç | 4096 belirteç |
+| Bir belirteç | Yaklaşık 2,5 harf | Yaklaşık 4 harf | Yaklaşık 4 harf |
+| Fiyat basamağı | Haiku 5.5: 100.000 belirteçten sonra 5 kat | 272.000 belirteçten sonra 2 kat | Belgede yok |
+
+- Üç sağlayıcı da taranmış PDF sayfasını görsel olarak okur. Anthropic'te bir sayfa 1500 ile 3000 belirteç arasındadır.
+- Sınırlar kodda veridir: `cekirdek/saglayicilar.py`, `SINIRLAR`.
+- 500 MB'lık bir belge hiçbir sağlayıcıya tek istekte sığmaz. Bu yüzden belge parçalanır.
+- Parça en çok 50.000 belirteçtir. Böylece parça hiçbir sağlayıcıda pahalı basamağa girmez.
+
+Kaynak sayfalar. Anthropic: `build-with-claude/pdf-support`, `build-with-claude/vision`, `api/overview`, `build-with-claude/files`, `about-claude/pricing`. OpenAI: `docs/guides/file-inputs`, `docs/guides/images-vision`, `docs/models`. Gemini: `document-processing`, `file-input-methods`, `files`.
+
+### 4.4 İstem önbelleği
+
+| Sağlayıcı | Nasıl açılır? | Yazma | Okuma |
+|---|---|---|---|
+| Anthropic | İstek gövdesine `cache_control: {"type": "ephemeral"}` yazılır. Ön ekin sırası: araçlar, sistem metni, mesajlar. | 1,25 kat | 0,1 kat (Opus ve Sonnet 5.6'da 0,05 kat) |
+| OpenAI | Kendiliğinden. Ön ek birebir aynı olmalı. GPT-6.2 ve sonrası `instructions` alanını önbelleğe almaz. | 1,25 kat | 0,1 kat |
+| Gemini | Kendiliğinden. Gemini 4'te açık önbellek nesnesi yok. | Bugün ücretsiz. 12 Ocak 2027'den sonra 1,25 kat. | Yüzde 95 indirim |
+
+Kodda yapılanlar:
+
+- Anthropic isteği otomatik önbellek işaretini taşır.
+- OpenAI isteğinde sistem metni ilk `developer` mesajıdır. Böylece sistem metni önbelleğin ön ekine girer.
+- Sabit kısım (kurallar, araçlar, görev) başta, değişen kısım (kayıt, belge parçası) sondadır.
+
+Kaynak sayfalar: Anthropic `build-with-claude/prompt-caching`, OpenAI `docs/guides/prompt-caching`, Gemini `caching`.
+
+### 4.5 Toplu işleme (batch) değerlendirmesi
+
+| Sağlayıcı | Uç | İndirim | Süre | Engel |
+|---|---|---|---|---|
+| Anthropic | `POST /v1/messages/batches` | Yüzde 50 | Çoğu 1 saatte biter, 24 saatte süresi dolar | Sonuç sonradan çekilir. |
+| OpenAI | `POST /v1/batches` | Yüzde 50 | 24 saat | Girdi dosya olarak yüklenir. Bir dosyada tek model olur. |
+| Gemini | `batchGenerateContent` | Yüzde 50 | 24 saat hedef | Yalnız eski `generateContent` biçimiyle çalışır. |
+
+Karar: toplu işleme bu turda yazılmadı.
+
+- Kazanç açıktır: harita adımı yarı fiyata iner.
+- Engel de açıktır: sonuç saatler sonra gelir ve birinin onu çekmesi gerekir.
+- Zamanlanmış iş yasaktır. Sonucu ancak kullanıcı “sürdür” dediğinde ya da çalışan iş çekebilir.
+- Toplu işte anahtarlar arası dağıtım ve anında geçiş yoktur. Proje sahibinin asıl isteği odur.
+- Toplu işleme sonra eklenebilir: iş deposu ve parça anahtarları hazırdır. Gemini için ikinci bir istek biçimi gerekir.
+
+### 4.6 Doğrulanamayanlar
+
+- Hiçbir gerçek sağlayıcı çağrılmadı.
+- Bu uygulamanın Frappe 16 yolu gerçek bir Frappe 16 sitesinde çalıştırılmadı. `Flow Provider` ve `Flow Model` okumaları taklit edilerek denendi.
+- `flow_tools` kancasının Frappe 15'te zararsız olduğu bir çıkarımdır. Yerel Frappe 15 sitesinde göç ve testler sorunsuz geçti.
+- `needs_user=True` seçeneğinin "Auto-approve" kipinde de durdurduğu doğrulanmadı. Bu yüzden yazan araç oturumun kipine ayrıca bakar.
+- OpenAI'de PDF sayfa sınırı ve görsel boyutu belgede sayı olarak yok.
+- Gemini'de bağlam uzunluğu hatasının kodu belgede yok.
