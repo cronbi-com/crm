@@ -260,14 +260,16 @@ Gönderimler 22 Aralık 2026 Salı günü ve 23 Aralık 2026 Çarşamba günü y
 | `tradehub-tr/tradehub_core` | `version-15` | `ccc6e334`, `14292d19` ve `8a95b47c` | Ana dala gönderildi |
 | `tradehub-tr/tradehub_core` | `crmkaraca` | `8a95b47c` | Ayrı dal olarak da gönderildi |
 | `tradehub-tr/admin-panel` | `master` | `5d966e85` ve `94308347` | Ana dala gönderildi |
-| `cronbi-com/crm` | `main` | `148cbca`, `2920937` ve `6e5af73` | Herkese açık, MIT lisanslı |
+| `cronbi-com/crm` | `main` | `148cbca`, `2920937`, `6e5af73`, `eb8873a` ve `c46963b` | Herkese açık, MIT lisanslı |
 | `sales-partner-web` | `feat/crm` | Yerel commit'ler | GitHub'a gönderilmedi |
-| `sales-partner-core` | `feat/crm` | Yerel commit'ler, son commit `8db7b2e` | Deponun uzak adresi yok |
+| `sales-partner-core` | `feat/crm` | Yerel commit'ler, son commit `03908af` | Deponun uzak adresi yok |
 
 - İki ekip deposunda ana dala gönderim alpha sunucusuna otomatik yayın başlatır.
 - `8a95b47c` commit'i rol kurulumunu ve genel izin kancasını hataya karşı korur. Hata olursa site durmaz.
 - Thoptan doğrulaması 23 Aralık 2026 Çarşamba günü `ccc6e334` commit'ini içeren sürüm için geçti. Kuyruk sonraki commit'leri sırayla doğrular.
 - `cronbi-com/crm` deposunun kökü Frappe uygulamasıdır. Ön yüz `frontend` klasöründedir.
+- `cronbi-com/crm` deposunda `feat/frappe-v16` adlı ayrı bir dal vardır. Dal bu çalışmanın değildir. Dal ön yüzü `/panel` adresinde sunar.
+- Sayfa izin listesi `/panel` adresini açık tutar. Bu kural `c46963b` commit'iyle geldi.
 - `cronbi-com/crm` içeriğini `/Users/w6x/Developer/ajan-calisma/cronbi-crm/topla.sh` betiği iki kaynak depodan toplar.
 
 ### Açık kalanlar
