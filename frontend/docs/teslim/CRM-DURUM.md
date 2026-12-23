@@ -348,7 +348,8 @@ Proje sahibi arama ekranında sonucun hangi bölüme ait olduğunu anlayamadı. 
 
 - Proje sahibi 22 Aralık 2026 Salı günü yazı tipinin her yerde Roboto olmasına karar verdi.
 - Arayüz, e-posta ve PDF Roboto ile yazılır. Karar kaydı `docs/kararlar/0012-yazi-tipi-roboto.md` dosyasıdır.
-- Yönetim panelinin kendi yazı tipi değişmedi. Panelin içindeki CRM modülü yeniden derlenince Roboto ile çizilir.
+- Yönetim panelinin kendi yazı tipi değişmedi. Proje sahibi 23 Aralık 2026 Çarşamba günü böyle kalmasına karar verdi.
+- Panelin içindeki CRM modülü Roboto ile çizilir.
 
 ### E-posta kararları
 
