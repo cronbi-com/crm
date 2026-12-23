@@ -1,13 +1,16 @@
 import { useNavigate } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { useParcali } from '@/uygulama/hooks/useParcali';
 import stiller from './crm.module.css';
+import { DahaFazla } from './DahaFazla';
 import { DisaAktar } from './DisaAktar';
 import type { DisaAktarilanListe } from '../sorgular';
 import { GorunumSecici, type GorunumSecenegi } from './GorunumSecici';
@@ -80,9 +83,18 @@ export function ListeSayfasi({
   const { t } = useTranslation();
   const izin = useIzinler();
   const gezin = useNavigate();
+  const parcali = useParcali(Children.toArray(children));
+  const liste = (
+    <>
+      <ul className={stiller.liste} aria-label={metinler.listeBasligi}>
+        {parcali.gorunen}
+      </ul>
+      <DahaFazla parcali={parcali} />
+    </>
+  );
   // Yazamayan kullanıcı içe aktarma düğmesini görmez. İzni sunucu verir.
   const iceAktarDugmesi =
-    iceAktar && izin.yazabilir ? (
+    iceAktar && izin.yazabilir && !CRM_KIPI ? (
       <IkincilDugme onClick={() => void gezin({ to: iceAktar.adres })}>
         {iceAktar.etiket}
       </IkincilDugme>
@@ -132,16 +144,10 @@ export function ListeSayfasi({
             secili={gorunum.secili}
             sec={gorunum.sec}
           >
-            {gorunum.icerik ?? (
-              <ul className={stiller.liste} aria-label={metinler.listeBasligi}>
-                {children}
-              </ul>
-            )}
+            {gorunum.icerik ?? liste}
           </GorunumSecici>
         ) : (
-          <ul className={stiller.liste} aria-label={metinler.listeBasligi}>
-            {children}
-          </ul>
+          liste
         )}
       </div>
     );

@@ -1,3 +1,4 @@
+import { CRM_KIPI } from '@/baglanti/kip';
 import { yonetimRoluMu, type Rol } from '@/baglanti/oturum';
 import { adresGorunurMu } from '@/ozellik/giris/rolGezinmesi';
 import { adresBul } from '@/uygulama/adresler';
@@ -45,6 +46,8 @@ export interface SatisGrubu {
   ogeler: GezinmeOgesi[];
 }
 
+/** Frappe CRM kipinde telefonun alt sekmeleri. En çok kullanılan üç liste. */
+const TELEFON_SATIS_SEKMELERI = new Set(['crm-adaylar', 'crm-firsatlar', 'crm-gorevler']);
 const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor', 'crm-destek-hazir-yanitlar']);
 const SATIS_AYAR_KIMLIKLERI = new Set([
   'crm-eposta-ayarlari',
@@ -79,6 +82,7 @@ export function personelMi(rol: Rol): boolean {
 }
 
 export function rolAdi(rol: Rol, t: Cevirmen): string {
+  if (CRM_KIPI) return rol === 'sahip' ? t('ortak:roller.yonetici') : t('ortak:roller.satisEkibi');
   switch (rol) {
     case 'sahip':
       return t('ortak:roller.sahip');
@@ -179,11 +183,13 @@ export function gezinmeModeli(rol: Rol, t: Cevirmen, ay: string): GezinmeModeli 
     : gorunur([odemeler])[0];
   const isler = gorunur([musteriler, baglantilar, odemeler, belgeler]);
 
+  const altSekmeler = CRM_KIPI
+    ? satis.filter((o) => TELEFON_SATIS_SEKMELERI.has(o.kimlik))
+    : [bugun, hakedis, ...(ucuncuSekme ? [ucuncuSekme] : [])];
+
   return {
     telefonSekmeleri: [
-      bugun,
-      hakedis,
-      ...(ucuncuSekme ? [ucuncuSekme] : []),
+      ...altSekmeler,
       { kimlik: DAHA_FAZLA_KIMLIGI, yol: null, etiket: t('ortak:kabuk.dahaFazla') },
     ],
     dahaFazla: [

@@ -1,0 +1,119 @@
+import { getResponse, type HttpHandler } from 'msw';
+import { API_KOKU, ApiHatasi } from '../api/istemci';
+import { crmIsleyicileri } from '../api/mock/crm';
+import { crmAktarimIsleyicileri } from '../api/mock/crmAktarim';
+import { crmAramaIsleyicileri } from '../api/mock/crmArama';
+import { crmGorunumIsleyicileri } from '../api/mock/crmGorunum';
+import { crmIsCizelgesiIsleyicileri } from '../api/mock/crmIsCizelgesi';
+import { crmIzinIsleyicileri } from '../api/mock/crmIzin';
+import { crmListeHunisiIsleyicileri } from '../api/mock/crmListeHunisi';
+import { depoyuKur, esitle } from './esitleme';
+import { frappeOturumu } from './oturumBilgisi';
+import { yaziciBul, type Sonuc } from './yazma';
+
+/**
+ * Uygulamanın `/api/v1/*` isteklerini Frappe CRM ile yanıtlar.
+ *
+ * Okuma: kayıtlar Frappe'den belleğe alınır. Liste, sayı ve toplamları yerel motor hesaplar.
+ * Yazma: yerel motor isteği denetler. Geçerse kayıt Frappe'ye yazılır, kayıtlar yeniden okunur ve
+ * yanıt Frappe'deki gerçek kayıttan verilir. Frappe kabul etmezse yerel değişiklik silinir.
+ */
+const ISLEYICILER: HttpHandler[] = [
+  ...crmIsleyicileri,
+  ...crmGorunumIsleyicileri,
+  ...crmIsCizelgesiIsleyicileri,
+  ...crmListeHunisiIsleyicileri,
+  ...crmAramaIsleyicileri,
+  ...crmIzinIsleyicileri,
+  ...crmAktarimIsleyicileri,
+];
+
+/** Yanıtlanan okuma uçları. Listede olmayan uç 404 döner. */
+const OKUMA =
+  /^\/crm\/(sema\/(aday|firsat|firsat-duzenle|kisi-duzenle|kurum-duzenle|gorev|gorusme|donusum|kayip)|(adaylar|firsatlar|kisiler|kurumlar)(\/[^/]+)?|gorevler|sorumlular|izinler|mukerrerler|gruplar|aday-hunisi|sayim|rapor|huni|pivot|takvim|is-cizelgesi|liste-hunisi|ara|disa-aktar)$/;
+
+const json = (govde: unknown, durum: number) =>
+  new Response(JSON.stringify(govde), {
+    status: durum,
+    headers: { 'Content-Type': 'application/json' },
+  });
+const hataYaniti = (h: ApiHatasi) => json({ kod: h.kod, mesaj: h.mesaj }, h.durum);
+const kayitYok = () => new ApiHatasi('kayit-yok', 'Aradığınız kayıt bulunamadı.', 404);
+
+/** İşleri sıraya koyar. Yarım kalan yerel değişikliği başka istek görmez. */
+function siraKur() {
+  let son: Promise<unknown> = Promise.resolve();
+  return function sirada<T>(is: () => Promise<T>): Promise<T> {
+    const sonuc = son.then(is, is);
+    son = sonuc.catch(() => undefined);
+    return sonuc;
+  };
+}
+const yerelSira = siraKur();
+const yazmaSirasi = siraKur();
+
+async function yerelYanit(istek: Request): Promise<Response> {
+  return (await getResponse(ISLEYICILER, istek)) ?? hataYaniti(kayitYok());
+}
+
+async function tazele(zorla = false): Promise<void> {
+  await esitle(zorla);
+  await yerelSira(async () => depoyuKur());
+}
+
+async function yaz(istek: Request, adres: string): Promise<Response> {
+  const hazirla = yaziciBul(istek.method, adres);
+  if (!hazirla) return hataYaniti(kayitYok());
+  const govde = (await istek
+    .clone()
+    .json()
+    .catch(() => ({}))) as Record<string, unknown>;
+  const denetim = await yerelSira(async () => {
+    try {
+      const yanit = await yerelYanit(istek);
+      return yanit.ok ? { durum: yanit.status, yazici: hazirla(govde) } : { yanit };
+    } finally {
+      // Yerel sonuç yalnız denetim içindir. Kayıt Frappe'den gelince görünür.
+      depoyuKur();
+    }
+  });
+  if ('yanit' in denetim && denetim.yanit) return denetim.yanit;
+  let sonuc: Sonuc;
+  try {
+    sonuc = await denetim.yazici();
+  } catch (hata) {
+    // Kaydın son hâli okunur. Böylece ekran eski sürümde kalmaz.
+    await tazele(true).catch(() => undefined);
+    throw hata;
+  }
+  await tazele(true);
+  const okunan = await yerelSira(() =>
+    yerelYanit(new Request(`${new URL(istek.url).origin}${API_KOKU}${sonuc.oku}`)),
+  );
+  if (!okunan.ok) return okunan;
+  const kayit = (await okunan.json()) as Record<string, unknown>;
+  return json(sonuc.sec ? (sonuc.sec(kayit) ?? null) : kayit, denetim.durum);
+}
+
+export async function frappeGetirici(istek: Request): Promise<Response> {
+  const adres = new URL(istek.url).pathname.replace(API_KOKU, '');
+  try {
+    if (!frappeOturumu()) {
+      throw new ApiHatasi('oturum-yok', 'Oturumunuz kapalı. Lütfen giriş yapın.', 401);
+    }
+    const okuma = istek.method === 'GET' && OKUMA.test(adres);
+    // Benzer kayıt denetimi hiçbir şey yazmaz.
+    const denetim = istek.method === 'POST' && adres === '/crm/mukerrer-denetimi';
+    if (okuma || denetim) {
+      await tazele();
+      return await yerelSira(() => yerelYanit(istek));
+    }
+    return await yazmaSirasi(async () => {
+      await tazele();
+      return yaz(istek, adres);
+    });
+  } catch (hata) {
+    if (hata instanceof ApiHatasi) return hataYaniti(hata);
+    throw hata;
+  }
+}

@@ -13,7 +13,6 @@ import {
   ADAY_DURUM_ADLARI,
   ASAMALAR,
   KAYIP_NEDENLERI,
-  KURUMLAR,
   ZAMAN_KAYITLARI,
   type AdayKaydi,
   type FirsatKaydi,
@@ -109,7 +108,7 @@ function pivot(b: Baglam, boyut: Sema<'CrmPivotBoyutu'>): Sema<'CrmPivot'> {
       boyut === 'kurum' ? f.kurum_kodu : (f.beklenen_kapanis?.slice(0, 7) ?? BELIRSIZ);
     gruplar.set(anahtar, [...(gruplar.get(anahtar) ?? []), f]);
   }
-  const kurumAdi = new Map(KURUMLAR.map((k) => [k.kod, k.ad]));
+  const kurumAdi = new Map(crmDeposu().kurumlar.map((k) => [k.kod, k.ad]));
   const satirlar = [...gruplar.entries()].map(([kod, grup]) => {
     let ad = 'Günü belirsiz';
     if (boyut === 'kurum') ad = kurumAdi.get(kod) ?? kod;
@@ -353,6 +352,7 @@ const KAYNAK_ADLARI: Record<Sema<'CrmAdayKaynagi'>, string> = {
   tavsiye: 'Tavsiye',
   fuar: 'Fuar',
   telefon: 'Telefon',
+  diger: 'Diğer ya da belirtilmemiş',
 };
 /** Aday hunisinin adımları. Kayıp aday adım değildir. */
 const ADAY_HUNI_ADIMLARI: readonly AdayDurumu[] = ['yeni', 'gorusuluyor', 'uygun', 'donustu'];
@@ -486,10 +486,13 @@ function sayimKur<T>(
 
 function sayim(b: Baglam, liste: string): Sema<'CrmSayimTablosu'> | null {
   if (liste === 'aday') {
+    const adaylar = gorunenAdaylar(b);
     return sayimKur(
-      gorunenAdaylar(b),
+      adaylar,
       ['Kaynak', 'Durum'],
-      Object.entries(KAYNAK_ADLARI).map(([kod, ad]) => ({ kod, ad })),
+      Object.entries(KAYNAK_ADLARI)
+        .filter(([kod]) => kod !== 'diger' || adaylar.some((a) => a.kaynak === 'diger'))
+        .map(([kod, ad]) => ({ kod, ad })),
       ADAY_DURUMLARI.map((kod) => ({ kod, ad: ADAY_DURUM_ADLARI[kod] })),
       [(a) => a.kaynak, (a) => a.durum],
     );

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Select } from 'antd';
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
 import { useMarka } from '@/tasarim';
 import { markalar, yerlesim } from '@/tasarim/tokenlar';
@@ -87,12 +88,14 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
     <div className={stiller.kok} data-denetci={denetciVar ? 'var' : 'yok'} style={olcuDegiskenleri}>
       <nav ref={menu} aria-label={t('ortak:kabuk.anaMenu')} className={stiller.solMenu}>
         <p className={stiller.uygulamaAdi}>{t('ortak:uygulama.ad')}</p>
-        <section aria-labelledby="menu-ana" className={stiller.menuGrubu}>
-          <h2 id="menu-ana" className={stiller.grupBasligi}>
-            {t('ortak:kabuk.anaGrup')}
-          </h2>
-          <MenuListesi ogeler={gezinme.masaustuAna} tumYollar={tumYollar} sayaclar={sayaclar} />
-        </section>
+        {gezinme.masaustuAna.length > 0 ? (
+          <section aria-labelledby="menu-ana" className={stiller.menuGrubu}>
+            <h2 id="menu-ana" className={stiller.grupBasligi}>
+              {t('ortak:kabuk.anaGrup')}
+            </h2>
+            <MenuListesi ogeler={gezinme.masaustuAna} tumYollar={tumYollar} sayaclar={sayaclar} />
+          </section>
+        ) : null}
         {gezinme.satisGruplari.map((grup) => (
           <section
             key={grup.kimlik}
@@ -113,12 +116,14 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
             <MenuListesi ogeler={gezinme.yonetim} tumYollar={tumYollar} sayaclar={sayaclar} />
           </section>
         ) : null}
-        <section aria-labelledby="menu-genel" className={stiller.menuGrubu}>
-          <h2 id="menu-genel" className={stiller.grupBasligi}>
-            {t('ortak:kabuk.genelGrup')}
-          </h2>
-          <MenuListesi ogeler={gezinme.genel} tumYollar={tumYollar} sayaclar={sayaclar} />
-        </section>
+        {gezinme.genel.length > 0 ? (
+          <section aria-labelledby="menu-genel" className={stiller.menuGrubu}>
+            <h2 id="menu-genel" className={stiller.grupBasligi}>
+              {t('ortak:kabuk.genelGrup')}
+            </h2>
+            <MenuListesi ogeler={gezinme.genel} tumYollar={tumYollar} sayaclar={sayaclar} />
+          </section>
+        ) : null}
         <div className={stiller.cikis}>
           <CikisDugmesi block />
         </div>
@@ -126,12 +131,14 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
 
       <header className={stiller.ustCubuk}>
         <dl className={stiller.kimlik}>
-          <div className={stiller.kimlikOgesi}>
-            <dt>{t('ortak:kabuk.calismaAlani')}</dt>
-            <dd>
-              {marka.ad} | {ortam}
-            </dd>
-          </div>
+          {CRM_KIPI ? null : (
+            <div className={stiller.kimlikOgesi}>
+              <dt>{t('ortak:kabuk.calismaAlani')}</dt>
+              <dd>
+                {marka.ad} | {ortam}
+              </dd>
+            </div>
+          )}
           {proje ? (
             <div className={stiller.kimlikOgesi}>
               <dt>{t('ortak:kabuk.proje')}</dt>
@@ -146,24 +153,28 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
           ) : null}
         </dl>
         {/* Asistan çubuğu başlıkta durur. Başlık yapışıktır, bu yüzden çubuk her sayfada görünür. */}
-        <IntentSurfaceSlot className={stiller.basliktakiAsistan} />
-        <div className={stiller.kapsam}>
-          <label htmlFor={aySecimKimligi} className={stiller.kapsamEtiketi}>
-            {t('ortak:kabuk.ay')}
-          </label>
-          <Select
-            id={aySecimKimligi}
-            className={stiller.aySecimi}
-            value={ay}
-            onChange={aySec}
-            options={aylar.map((deger) => ({ value: deger, label: ayMetni(deger) }))}
-            popupMatchSelectWidth={false}
-          />
-        </div>
+        {CRM_KIPI ? null : (
+          <>
+            <IntentSurfaceSlot className={stiller.basliktakiAsistan} />
+            <div className={stiller.kapsam}>
+              <label htmlFor={aySecimKimligi} className={stiller.kapsamEtiketi}>
+                {t('ortak:kabuk.ay')}
+              </label>
+              <Select
+                id={aySecimKimligi}
+                className={stiller.aySecimi}
+                value={ay}
+                onChange={aySec}
+                options={aylar.map((deger) => ({ value: deger, label: ayMetni(deger) }))}
+                popupMatchSelectWidth={false}
+              />
+            </div>
+          </>
+        )}
       </header>
 
       <div className={stiller.orta}>
-        <KararKuyruguSlot className={stiller.yuva} />
+        {CRM_KIPI ? null : <KararKuyruguSlot className={stiller.yuva} />}
         <main id="ana-icerik" tabIndex={-1} className={stiller.icerik}>
           {children}
         </main>
@@ -171,7 +182,7 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
           Süren işler sayfa içeriğinden sonra gelir. Böylece sayfa başlığı ilk görünür.
           Bu bölüm her sayfada aynıdır. Sayfanın kendi içeriğine karışmasın diye ayrı yüzeyde durur.
         */}
-        <RunStripSlot className={stiller.surenIsler} />
+        {CRM_KIPI ? null : <RunStripSlot className={stiller.surenIsler} />}
       </div>
 
       {denetciVar ? (
@@ -180,7 +191,7 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
         </aside>
       ) : null}
       {/* AI katmanı: bütün katalog parçaları AI eylemlerini buradan kalıtır. */}
-      <AiKatmani />
+      {CRM_KIPI ? null : <AiKatmani />}
     </div>
   );
 }

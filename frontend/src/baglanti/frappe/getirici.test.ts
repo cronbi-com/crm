@@ -1,0 +1,179 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** Sahte Frappe sitesi. Yalnız bağlayıcının kullandığı uçları tanır. */
+const FRAPPE = 'https://crm.ornek.test';
+type Satir = Record<string, unknown>;
+let kayitlar: Record<string, Satir[]>;
+let yazilan: Array<{ yontem: string; yol: string; govde: Satir }>;
+let yazmaYaniti: (() => Response) | null;
+let roller: string[];
+
+const json = (govde: unknown, durum = 200) =>
+  new Response(JSON.stringify(govde), { status: durum });
+
+function sahteFrappe(girdi: RequestInfo | URL, secenek?: RequestInit): Promise<Response> {
+  const adres = new URL(String(girdi));
+  const yontem = secenek?.method ?? 'GET';
+  if (adres.origin !== FRAPPE) throw new Error(`Beklenmeyen adres: ${adres.href}`);
+  if (adres.pathname.endsWith('openid_profile')) {
+    return Promise.resolve(json({ email: 'a@ornek.test', name: 'Ayşe Can', roles: roller }));
+  }
+  if (adres.pathname.endsWith('get_users')) {
+    const kisiler = [{ name: 'a@ornek.test', full_name: 'Ayşe Can' }];
+    return Promise.resolve(json({ message: [kisiler, kisiler] }));
+  }
+  if (adres.pathname.includes('.oauth2.')) return Promise.resolve(json({}));
+  const [tur = '', ad] = adres.pathname
+    .replace('/api/resource/', '')
+    .split('/')
+    .map(decodeURIComponent);
+  const liste = (kayitlar[tur] ??= []);
+  if (yontem === 'GET') {
+    return Promise.resolve(json({ data: ad ? liste.find((k) => k.name === ad) : liste }));
+  }
+  const govde = JSON.parse(String(secenek?.body)) as Satir;
+  yazilan.push({ yontem, yol: `${tur}/${ad ?? ''}`, govde });
+  if (yazmaYaniti) return Promise.resolve(yazmaYaniti());
+  const an = '2026-12-23 11:00:00';
+  if (yontem === 'POST') {
+    const yeni = {
+      ...govde,
+      name: govde.organization_name ?? `${tur}-1`,
+      creation: an,
+      modified: an,
+    };
+    liste.push(yeni);
+    return Promise.resolve(json({ data: yeni }));
+  }
+  const eski = liste.find((k) => k.name === ad) ?? {};
+  Object.assign(eski, govde, { modified: an });
+  return Promise.resolve(json({ data: eski }));
+}
+
+async function kur() {
+  vi.resetModules();
+  const { frappeOAuthUyarlayicisi } = await import('../oturum/uyarlayicilar/frappeOAuth');
+  const { frappeGetirici } = await import('./getirici');
+  await frappeOAuthUyarlayicisi().mevcutOturum();
+  return async (yontem: string, yol: string, govde?: unknown) => {
+    const yanit = await frappeGetirici(
+      new Request(`http://localhost/api/v1${yol}`, {
+        method: yontem,
+        body: govde ? JSON.stringify(govde) : undefined,
+      }),
+    );
+    return { durum: yanit.status, govde: (await yanit.json()) as Record<string, never> };
+  };
+}
+
+beforeEach(() => {
+  vi.stubEnv('VITE_ARKA_UC', 'frappe-crm');
+  vi.stubEnv('VITE_FRAPPE_ADRESI', FRAPPE);
+  vi.stubEnv('VITE_FRAPPE_ISTEMCI', 'istemci');
+  vi.stubGlobal('fetch', vi.fn(sahteFrappe));
+  sessionStorage.setItem(
+    'sp-frappe-belirtec',
+    JSON.stringify({ erisim: 'deneme', yenileme: null, bitis: Date.now() + 3_600_000 }),
+  );
+  yazilan = [];
+  yazmaYaniti = null;
+  roller = ['Sales Manager'];
+  kayitlar = {
+    'CRM Lead Status': [
+      { name: 'New', type: 'Open', position: 1 },
+      { name: 'Contacted', type: 'Ongoing', position: 2 },
+    ],
+    'CRM Lead': [
+      {
+        name: 'CRM-LEAD-2026-00001',
+        lead_name: 'Gerçek Aday',
+        status: 'New',
+        creation: '2026-12-20 10:00:00',
+        modified: '2026-12-20 10:00:00',
+      },
+    ],
+  };
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+describe('Frappe getiricisi', () => {
+  it('yalnız Frappe kayıtlarını verir, örnek veri karışmaz', async () => {
+    const iste = await kur();
+    const adaylar = await iste('GET', '/crm/adaylar');
+    expect(adaylar.govde.adaylar).toMatchObject([
+      { kod: 'CRM-LEAD-2026-00001', ad: 'Gerçek Aday' },
+    ]);
+    for (const [yol, alan] of [
+      ['firsatlar', 'firsatlar'],
+      ['kisiler', 'kisiler'],
+      ['kurumlar', 'kurumlar'],
+      ['gorevler', 'gorevler'],
+    ] as const) {
+      expect((await iste('GET', `/crm/${yol}`)).govde[alan]).toEqual([]);
+    }
+  });
+
+  it('karşılığı olmayan uçları kapatır ve hiçbir şey yazmaz', async () => {
+    const iste = await kur();
+    expect((await iste('GET', '/crm/teklifler')).durum).toBe(404);
+    expect((await iste('GET', '/hakedis')).durum).toBe(404);
+    expect((await iste('DELETE', '/crm/adaylar/CRM-LEAD-2026-00001')).durum).toBe(404);
+    expect((await iste('POST', '/crm/birlestir', {})).durum).toBe(404);
+    expect(yazilan).toEqual([]);
+  });
+
+  it('durum değişikliğini sürümle yazar ve yeni kaydı döner', async () => {
+    const iste = await kur();
+    const yanit = await iste('PATCH', '/crm/adaylar/CRM-LEAD-2026-00001', {
+      durum: 'gorusuluyor',
+      surum: '2026-12-20 10:00:00',
+    });
+    expect(yanit.govde.aday).toMatchObject({ durum: 'gorusuluyor', surum: '2026-12-23 11:00:00' });
+    expect(yazilan).toEqual([
+      {
+        yontem: 'PUT',
+        yol: 'CRM Lead/CRM-LEAD-2026-00001',
+        govde: { status: 'Contacted', modified: '2026-12-20 10:00:00' },
+      },
+    ]);
+  });
+
+  it('eski sürümü Frappe’ye göndermeden reddeder', async () => {
+    const iste = await kur();
+    const yanit = await iste('PATCH', '/crm/adaylar/CRM-LEAD-2026-00001', {
+      durum: 'gorusuluyor',
+      surum: 'eski',
+    });
+    expect(yanit.durum).toBe(409);
+    expect(yazilan).toEqual([]);
+  });
+
+  it('Frappe reddederse nedenini söyler ve ekrandaki kayıt değişmez', async () => {
+    const iste = await kur();
+    const ileti = JSON.stringify([JSON.stringify({ message: 'Alan <b>zorunlu</b>' })]);
+    yazmaYaniti = () => json({ exc_type: 'ValidationError', _server_messages: ileti }, 417);
+    const yanit = await iste('PATCH', '/crm/adaylar/CRM-LEAD-2026-00001', {
+      durum: 'gorusuluyor',
+      surum: '2026-12-20 10:00:00',
+    });
+    expect(yanit).toMatchObject({
+      durum: 400,
+      govde: { mesaj: 'Frappe CRM kaydı kabul etmedi: Alan zorunlu' },
+    });
+    const { govde } = await iste('GET', '/crm/adaylar/CRM-LEAD-2026-00001');
+    expect(govde.aday).toMatchObject({ durum: 'yeni' });
+  });
+
+  it('satış ekibine başkasına atama yetkisi vermez', async () => {
+    roller = ['Sales User'];
+    const iste = await kur();
+    expect((await iste('GET', '/crm/izinler')).govde).toMatchObject({ sorumlu_atayabilir: false });
+    const { govde } = await iste('GET', '/crm/sema/aday');
+    const sema = govde.sema as { properties: Record<string, unknown> };
+    expect(sema.properties.sahip_kodu).toMatchObject({ enum: ['segika-a@ornek.test'] });
+  });
+});

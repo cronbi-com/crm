@@ -1,7 +1,9 @@
 import { Link, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useParcali } from '@/uygulama/hooks/useParcali';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './crm.module.css';
+import { DahaFazla } from './DahaFazla';
 import { gecerliKodMu } from './model';
 
 export interface BolunmusOgesi {
@@ -37,6 +39,7 @@ export function Bolunmus({
   metinler,
 }: BolunmusOzellikleri) {
   const yerlesim = useYerlesim();
+  const parcali = useParcali(ogeler);
   const arama: Record<string, unknown> = useSearch({ strict: false });
 
   if (yerlesim === 'telefon') {
@@ -58,7 +61,7 @@ export function Bolunmus({
     <div className={stiller.bolunmus}>
       <nav aria-label={metinler.liste} className={stiller.bolunmusListe}>
         <ul className={stiller.secimListesi}>
-          {ogeler.map((oge) => (
+          {parcali.gorunen.map((oge) => (
             <li key={oge.kod}>
               <Link
                 to={adres}
@@ -81,6 +84,7 @@ export function Bolunmus({
             </li>
           ))}
         </ul>
+        <DahaFazla parcali={parcali} />
       </nav>
       <section aria-label={metinler.ayrinti} className={stiller.bolunmusAyrinti}>
         {secili ? ayrinti(secili) : <p className={stiller.ikincilCumle}>{metinler.secin}</p>}

@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { KapsamCubugu } from '@/katalog/KapsamCubugu';
-import { useAsistanBaglami } from '@/uygulama/hooks/useAsistanBaglami';
+import { ASISTAN_VAR, useAsistanBaglami } from '@/uygulama/hooks/useAsistanBaglami';
 import stiller from './SayfaBasligi.module.css';
 import { tanim } from './tanim';
 
@@ -30,6 +30,10 @@ export interface SayfaBasligiOzellikleri {
  * Yalnız yönlendirici içinde çizilir.
  */
 export function SayfaKapsami({ ay }: { ay?: string }) {
+  return ASISTAN_VAR ? <AsistanKapsami ay={ay} /> : null;
+}
+
+function AsistanKapsami({ ay }: { ay?: string }) {
   const { parcalar, parcayiKaldir } = useAsistanBaglami({ ay });
   return <KapsamCubugu parcalar={parcalar} kaldir={parcayiKaldir} />;
 }

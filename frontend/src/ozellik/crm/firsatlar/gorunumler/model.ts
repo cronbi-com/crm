@@ -3,21 +3,15 @@
  * Sayıları, toplamları ve oranları sunucu verir. Bu dosya onları cümleye ve tablo hücresine çevirir.
  */
 import type { TFunction } from 'i18next';
+import { sureGorunumuSuz } from '@/baglanti/kip';
 import { sayi, tarih, tutar, yuzde } from '@/uygulama/bicim';
 import { kayitAdresi } from '../../ortak/GorevListesi';
 import type { Huni, Pivot, TakvimGunu, ZamanCizelgesi } from '../../sorgular';
 
-export const GORUNUMLER = [
-  'pano',
-  'tablo',
-  'bolunmus',
-  'huni',
-  'pivot',
-  'takvim',
-  'zaman',
-] as const;
+const TUM_GORUNUMLER = ['pano', 'tablo', 'bolunmus', 'huni', 'pivot', 'takvim', 'zaman'] as const;
 
-export type Gorunum = (typeof GORUNUMLER)[number];
+export type Gorunum = (typeof TUM_GORUNUMLER)[number];
+export const GORUNUMLER: readonly Gorunum[] = sureGorunumuSuz(TUM_GORUNUMLER);
 
 /** Adresteki görünümü okur. Tanınmayan değer panodur. */
 export function gorunumOku(deger: unknown): Gorunum {

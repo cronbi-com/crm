@@ -10,6 +10,7 @@
  *
  * Tutar ya da gizli alan bağlama girmez. Sunucu kapsamı ve yetkiyi yeniden denetler.
  */
+import { CRM_KIPI } from '@/baglanti/kip';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useMatches, useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
@@ -27,6 +28,9 @@ import { ADRESLER } from '@/uygulama/adresler';
 import { ay as ayMetni, gecerliAyMi } from '@/uygulama/bicim';
 import { useAdresBasligi } from './useAdresBasligi';
 import { useKapsam } from './useKapsam';
+
+/** Bu kurulumda asistan var mı? Frappe CRM kipinde yoktur. */
+export const ASISTAN_VAR = !CRM_KIPI;
 
 /**
  * Kapsam çubuğunun tanıdığı adres anahtarları. Başka anahtar çubukta görünmez.

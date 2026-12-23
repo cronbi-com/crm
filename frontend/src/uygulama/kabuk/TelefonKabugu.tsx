@@ -7,6 +7,7 @@ import {
 } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { Drawer } from 'antd';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
 import { useState, type CSSProperties, type ReactNode } from 'react';
@@ -99,13 +100,13 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
           {rolAdi ? <p className={stiller.rol}>{rolAdi}</p> : null}
         </div>
         {/* Asistan çubuğu yapışık başlıktadır. Her ekranda görünür. */}
-        <IntentSurfaceSlot className={stiller.basliktakiAsistan} />
+        {CRM_KIPI ? null : <IntentSurfaceSlot className={stiller.basliktakiAsistan} />}
       </header>
 
       <main id="ana-icerik" tabIndex={-1} className={stiller.icerik}>
         {children}
         {/* Süren işler içerikten sonra gelir. Ana düğme ilk görünümde kalır. */}
-        <RunStripSlot className={stiller.surenIsler} />
+        {CRM_KIPI ? null : <RunStripSlot className={stiller.surenIsler} />}
       </main>
 
       <nav aria-label={t('ortak:kabuk.altSekmeler')} className={stiller.altSekmeler}>
@@ -129,7 +130,9 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                   className={stiller.sekme}
                   activeOptions={{ exact: sekme.yol === '/' }}
                 >
-                  <span className={stiller.ikon}>{IKONLAR[sekme.kimlik]}</span>
+                  <span className={stiller.ikon}>
+                    {IKONLAR[sekme.kimlik] ?? MENU_IKONLARI[sekme.kimlik]}
+                  </span>
                   <span>{sekme.etiket}</span>
                 </Link>
               )}
@@ -211,7 +214,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         </nav>
       </Drawer>
       {/* AI katmanı: bütün katalog parçaları AI eylemlerini buradan kalıtır. */}
-      <AiKatmani />
+      {CRM_KIPI ? null : <AiKatmani />}
     </div>
   );
 }

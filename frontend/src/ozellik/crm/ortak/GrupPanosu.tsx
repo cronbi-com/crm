@@ -29,6 +29,7 @@ export function GrupPanosu<K extends { kod: string }>({
   tasima,
 }: GrupPanosuOzellikleri<K>) {
   const sorgu = useGruplarSorgusu(liste);
+  const kodaGore = new Map(kartlar.map((kart) => [kart.kod, kart]));
   return (
     <SorguDurumu sorgu={sorgu}>
       {(veri) => (
@@ -38,9 +39,7 @@ export function GrupPanosu<K extends { kod: string }>({
             kod: grup.kod,
             ad: grup.ad,
             cumleler: <p className={stiller.cumle}>{sayiCumlesi(grup.sayi)}</p>,
-            kartlar: grup.kayit_kodlari.flatMap((kod) =>
-              kartlar.filter((kart) => kart.kod === kod),
-            ),
+            kartlar: grup.kayit_kodlari.flatMap((kod) => kodaGore.get(kod) ?? []),
           }))}
           kartCiz={kartCiz}
           tasima={tasima}

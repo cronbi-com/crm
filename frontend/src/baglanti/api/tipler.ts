@@ -2573,7 +2573,7 @@ export interface paths {
     };
     /**
      * Bir haftanın iş çizelgesini getirir.
-     * @description Görev listesi görevlerin gününü, destek listesi talebin açılışından çözüm süresinin son gününe kadar süreyi, kurum listesi kurumların günlük iş sayısını döner. Kurumun işi; kendi görevleri, kişilerinin ve fırsatlarının görevleri ve açık fırsatlarının kapanış günleridir. Kişi listesi kişiyle o gün yapılan görüşme sayısını döner. Görüşme; arama, e-posta, toplantı ya da ziyaret türündeki hareket kaydıdır. Kişinin kendi kaydına ve görüşülen kişi olduğu fırsatlara yazılan görüşmeler sayılır. Yalnız kullanıcının görebildiği kayıtlar döner. Hafta verilmezse bu hafta döner.
+     * @description Görev listesi görevlerin gününü, destek listesi talebin açılışından çözüm süresinin son gününe kadar süreyi, kurum listesi kurumların günlük iş sayısını döner. Kurumun işi; kendi görevleri, kişilerinin ve fırsatlarının görevleri ve açık fırsatlarının kapanış günleridir. Kişi listesi kişiyle o gün yapılan görüşme sayısını döner. Görüşme arama, e-posta, toplantı ya da ziyaret türündeki hareket kaydıdır. Kişinin kendi kaydına ve görüşülen kişi olduğu fırsatlara yazılan görüşmeler sayılır. Yalnız kullanıcının görebildiği kayıtlar döner. Hafta verilmezse bu hafta döner.
      */
     get: operations['crmIsCizelgesiniGetir'];
     put?: never;
@@ -4793,7 +4793,7 @@ export interface components {
      * @description Adayın nereden geldiği.
      * @enum {string}
      */
-    CrmAdayKaynagi: 'web-formu' | 'tavsiye' | 'fuar' | 'telefon';
+    CrmAdayKaynagi: 'web-formu' | 'tavsiye' | 'fuar' | 'telefon' | 'diger';
     /**
      * @description Sıradaki işin ya da görevin bugüne göre yeri. Sunucu hesaplar. Ön yüz tarih karşılaştırması yapmaz.
      * @enum {string}

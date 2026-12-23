@@ -1,7 +1,9 @@
 import { useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { adresEtkinMi } from '@/baglanti/kip';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { DahaFazla } from '../ortak/DahaFazla';
 import { DisaAktar } from '../ortak/DisaAktar';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
@@ -15,6 +17,7 @@ import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { GorunumSecici } from '../ortak/GorunumSecici';
 import { useGorunum } from '../ortak/useGorunum';
 import { ADAY_GORUNUMLERI, type AdayGorunumu } from './gorunumler';
+import { useParcali } from '@/uygulama/hooks/useParcali';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from '../ortak/crm.module.css';
 import { ADAY_DURUMLARI, ADAY_ETIKETI, adayDurumAdi } from '../ortak/model';
@@ -29,6 +32,7 @@ const AdayGorunumleri = lazy(() => import('./AdayGorunumleri'));
 
 function Liste({ model }: { model: AdayListesiModeli }) {
   const { t } = useTranslation();
+  const parcali = useParcali(model.kartlar);
   if (model.aramadaYok) {
     return (
       <BosDurum
@@ -46,7 +50,7 @@ function Liste({ model }: { model: AdayListesiModeli }) {
         </p>
       ) : null}
       <ul className={stiller.liste} aria-label={t('crm:adaylar.liste.baslik')}>
-        {model.kartlar.map((kart) => (
+        {parcali.gorunen.map((kart) => (
           <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
             <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
             <div className={stiller.etiketler}>
@@ -56,6 +60,7 @@ function Liste({ model }: { model: AdayListesiModeli }) {
           </KayitKarti>
         ))}
       </ul>
+      <DahaFazla parcali={parcali} />
     </section>
   );
 }
@@ -192,9 +197,11 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
                   {t('crm:yeniAday.ekle')}
                 </AnaDugme>
               )}
-              <IkincilDugme onClick={() => void gezin({ to: '/crm/adaylar/ice-aktar' })}>
-                {t('crm:aktarim.iceAktar')}
-              </IkincilDugme>
+              {adresEtkinMi('crm-aday-ice-aktar') ? (
+                <IkincilDugme onClick={() => void gezin({ to: '/crm/adaylar/ice-aktar' })}>
+                  {t('crm:aktarim.iceAktar')}
+                </IkincilDugme>
+              ) : null}
             </>
           ) : null}
           <DisaAktar tur="aday" />

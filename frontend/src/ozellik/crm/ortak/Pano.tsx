@@ -1,6 +1,8 @@
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import { useParcali } from '@/uygulama/hooks/useParcali';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './crm.module.css';
+import { DahaFazla } from './DahaFazla';
 import { IslemDurumu } from './GorevListesi';
 
 /** Sürüklenen kartın tarayıcıya verilen veri türü. */
@@ -67,6 +69,7 @@ function Sutun<K extends { kod: string }>({
   kartCiz: PanoOzellikleri<K>['kartCiz'];
 }) {
   const kimlik = `crm-asama-${sutun.kod}`;
+  const parcali = useParcali(sutun.kartlar);
   const [hedef, setHedef] = useState(false);
   const birakilabilir = surukleme.acik && surukleme.suruklenen !== null;
   const tasinir = surukleme.acik && sutun.kartlarTasinir !== false;
@@ -115,9 +118,10 @@ function Sutun<K extends { kod: string }>({
       <div className={stiller.cumleler}>{sutun.cumleler}</div>
       {sutun.kartlar.length > 0 ? (
         <ul className={stiller.asamaListesi} aria-label={sutun.ad}>
-          {sutun.kartlar.map((kart) => kartCiz(kart, tasinir))}
+          {parcali.gorunen.map((kart) => kartCiz(kart, tasinir))}
         </ul>
       ) : null}
+      <DahaFazla parcali={parcali} />
     </section>
   );
 }

@@ -191,11 +191,15 @@
     "kayip": "Kayıp",
     "donustu": "Fırsata dönüştü"
   },
+  "parca": {
+    "dahaFazla": "Daha fazla gösterin ({{sayi}} kayıt kaldı)"
+  },
   "kaynak": {
     "webFormu": "Web formu",
     "tavsiye": "Tavsiye",
     "fuar": "Fuar",
-    "telefon": "Telefon"
+    "telefon": "Telefon",
+    "diger": "Diğer ya da belirtilmemiş"
   },
   "adaylar": {
     "ozet": {

@@ -1,3 +1,4 @@
+import { adresEtkinMi } from '@/baglanti/kip';
 import type { Rol } from '@/baglanti/oturum';
 import { ADRESLER, type AdresTanimi } from '@/uygulama/adresler';
 
@@ -119,6 +120,7 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
 };
 
 export function adresGorunurMu(rol: Rol, kimlik: string): boolean {
+  if (!adresEtkinMi(kimlik)) return false;
   const adres = ADRESLER.find((a) => a.kimlik === kimlik);
   if (adres?.acik) return true;
   return ROL_ADRESLERI[rol].includes(kimlik);

@@ -1,6 +1,7 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { FirsatKartiGorunumu } from '../firsatlar/FirsatPanosu';
 import { KisiKartiGorunumu } from '../kisiler/KisiListesi';
 import stiller from '../ortak/crm.module.css';
@@ -24,7 +25,7 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
       <section className={stiller.yuzey} aria-label={kart.ad}>
         <h2 className={stiller.kayitAdi}>{kart.ad}</h2>
         <KurumOzeti kart={kart} />
-        <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>
+        {CRM_KIPI ? null : <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>}
         {model.ustKurum ? (
           <Link to={`/crm/kurumlar/${model.ustKurum.kod}`} className={stiller.kayitBaglantisi}>
             {t('crm:kurum.ustKurumuAcin', { ad: model.ustKurum.ad })}
@@ -37,7 +38,10 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
         kayitKodu={kart.kod}
         ekIslemler={[
           { kimlik: 'duzenle', etiket: t('crm:kurum.duzenle'), ac: () => setAcik('duzenle') },
-          { kimlik: 'ust', etiket: t('crm:kurum.ustSec'), ac: () => setAcik('ust') },
+          // Frappe CRM üst kurum tutmaz.
+          ...(CRM_KIPI
+            ? []
+            : [{ kimlik: 'ust', etiket: t('crm:kurum.ustSec'), ac: () => setAcik('ust') }]),
         ]}
         ekSonuc={ustSonucu}
       />

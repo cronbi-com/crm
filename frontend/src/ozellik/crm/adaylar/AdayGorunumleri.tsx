@@ -10,8 +10,10 @@ import { sayi, yuzde } from '@/uygulama/bicim';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import ZamanGorunumu from '../firsatlar/gorunumler/ZamanGorunumu';
+import { useParcali } from '@/uygulama/hooks/useParcali';
 import { Bolunmus } from '../ortak/Bolunmus';
 import stiller from '../ortak/crm.module.css';
+import { DahaFazla } from '../ortak/DahaFazla';
 import { GrupPanosu } from '../ortak/GrupPanosu';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { ADAY_ETIKETI } from '../ortak/model';
@@ -52,8 +54,26 @@ export function AdayKartiGorunumu({
   );
 }
 
+/** Telefonda "Liste ve ayrıntı" görünümünün kart listesi. */
+function TelefonListesi({ kartlar }: { kartlar: readonly AdayKarti[] }) {
+  const { t } = useTranslation();
+  const parcali = useParcali(kartlar);
+  return (
+    <>
+      <ul className={stiller.liste} aria-label={t('crm:adaylar.bolunmus.liste')}>
+        {parcali.gorunen.map((kart) => (
+          <AdayKartiGorunumu key={kart.kod} kart={kart} />
+        ))}
+      </ul>
+      <DahaFazla parcali={parcali} />
+    </>
+  );
+}
+
 function Tablo({ kartlar }: { kartlar: readonly AdayKarti[] }) {
   const { t } = useTranslation();
+  const parcali = useParcali(kartlar);
+  const { gorunen } = parcali;
   const model = useMemo<VeriModeli<AdayKarti>>(
     () => ({
       sutunlar: [
@@ -78,13 +98,18 @@ function Tablo({ kartlar }: { kartlar: readonly AdayKarti[] }) {
           tur: 'aciklama',
         },
       ],
-      satirlar: [...kartlar],
+      satirlar: [...gorunen],
       satirAnahtari: (s) => s.kod,
       satirBaglantisi: (s) => s.adres,
     }),
-    [kartlar, t],
+    [gorunen, t],
   );
-  return <VeriGorunumu model={model} baslik={t('crm:adaylar.tablo.baslik')} aiDugmesi={false} />;
+  return (
+    <div className={stiller.bolum}>
+      <VeriGorunumu model={model} baslik={t('crm:adaylar.tablo.baslik')} aiDugmesi={false} />
+      <DahaFazla parcali={parcali} />
+    </div>
+  );
 }
 
 function PanoGorunumu({ kartlar }: { kartlar: readonly AdayKarti[] }) {
@@ -241,13 +266,7 @@ export default function AdayGorunumleri({
             etiket: <DurumEtiketi durum={ADAY_ETIKETI[kart.durum]} metin={kart.durumMetni} />,
           }))}
           ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
-          telefonListesi={
-            <ul className={stiller.liste} aria-label={t('crm:adaylar.bolunmus.liste')}>
-              {kartlar.map((kart) => (
-                <AdayKartiGorunumu key={kart.kod} kart={kart} />
-              ))}
-            </ul>
-          }
+          telefonListesi={<TelefonListesi kartlar={kartlar} />}
           metinler={{
             liste: t('crm:adaylar.bolunmus.liste'),
             ayrinti: t('crm:adaylar.bolunmus.ayrinti'),

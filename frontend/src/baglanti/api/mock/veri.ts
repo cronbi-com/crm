@@ -4,6 +4,7 @@
  * JSON dosyalarını bir kez okur ve sık kullanılan aramalar için dizin kurar.
  * Dosyalar `import.meta.glob` ile okunur. Böylece derleyici büyük JSON tiplerini çıkarmaz.
  */
+import { CRM_KIPI } from '../../kip';
 import type {
   AyKapanisiKaydi,
   AylikOzetler,
@@ -22,6 +23,11 @@ import type {
   SenaryoKaydi,
 } from './tipler';
 
+/** Türkiye'deki bugünün tarihi: `2026-12-23`. */
+export function bugunuOku(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
+}
+
 const dosyalar = import.meta.glob<unknown>('./veri/*.json', { eager: true, import: 'default' });
 
 function dosya<T>(ad: string): T {
@@ -33,6 +39,11 @@ function dosya<T>(ad: string): T {
 }
 
 export const meta = dosya<Meta>('meta');
+if (CRM_KIPI) {
+  // Kayıtlar gerçektir. "Bugün" örnek verinin günü değil, Türkiye'deki gündür.
+  meta.bugun = bugunuOku();
+  meta.bu_ay = meta.bugun.slice(0, 7);
+}
 export const ortaklar = dosya<Sema<'Ortak'>[]>('ortaklar');
 export const turler = dosya<OrtakTuruKaydi[]>('turler');
 export const kuralSetleri = dosya<KuralSetiKaydi[]>('kural-setleri');

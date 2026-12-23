@@ -2,6 +2,7 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
@@ -34,6 +35,8 @@ function kaynakAdi(t: TFunction, kaynak: Aday['kaynak']): string {
       return t('crm:kaynak.fuar');
     case 'telefon':
       return t('crm:kaynak.telefon');
+    case 'diger':
+      return t('crm:kaynak.diger');
   }
 }
 
@@ -46,7 +49,9 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
     <>
       <section className={stiller.yuzey} aria-label={aday.ad}>
         <h2 className={stiller.kayitAdi}>{aday.ad}</h2>
-        <p className={stiller.cumle}>{t('crm:aday.kurum', { kurum: aday.kurum_adi })}</p>
+        {aday.kurum_adi ? (
+          <p className={stiller.cumle}>{t('crm:aday.kurum', { kurum: aday.kurum_adi })}</p>
+        ) : null}
         {aday.ihtiyac ? (
           <p className={stiller.cumle}>{t('crm:aday.ihtiyac', { ihtiyac: aday.ihtiyac })}</p>
         ) : null}
@@ -78,11 +83,15 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
         ekIslemler={
           model.suruyor
             ? [
-                {
-                  kimlik: 'eposta',
-                  etiket: t('crm:eposta.hazirla'),
-                  ac: () => void gezin({ to: `/crm/adaylar/${aday.kod}/eposta` }),
-                },
+                ...(adresEtkinMi('crm-eposta-aday')
+                  ? [
+                      {
+                        kimlik: 'eposta',
+                        etiket: t('crm:eposta.hazirla'),
+                        ac: () => void gezin({ to: `/crm/adaylar/${aday.kod}/eposta` }),
+                      },
+                    ]
+                  : []),
                 {
                   kimlik: 'donustur',
                   etiket: t('crm:islem.donustur'),
@@ -97,7 +106,7 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
         kapat={() => setDonusumAcik(false)}
         baslik={t('crm:islem.donusturBasligi')}
         form="donusum"
-        baslangic={{ firsat_adi: aday.kurum_adi }}
+        baslangic={{ firsat_adi: aday.kurum_adi || aday.ad }}
         gonderEtiketi={t('crm:islem.donusturKaydet')}
         gonder={async (alanlar) => {
           const firsatKodu = await model.donustur(alanlar);
@@ -149,7 +158,7 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
               options={model.sorumlular.map((s) => ({ value: s.kod, label: s.ad }))}
             />
           ) : null}
-          {model.izin.sorumluAtayabilir && model.sorumlular.length > 0 ? (
+          {!CRM_KIPI && model.izin.sorumluAtayabilir && model.sorumlular.length > 0 ? (
             <p className={stiller.ikincilCumle}>{t('crm:aday.sorumluYardimi')}</p>
           ) : null}
           <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
@@ -167,7 +176,7 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
       <Bolum baslik={t('crm:aday.bilgilerBasligi')}>
         <Bilgiler
           bilgiler={[
-            { etiket: t('crm:alan.kurum'), deger: aday.kurum_adi },
+            { etiket: t('crm:alan.kurum'), deger: aday.kurum_adi || t('crm:alan.yok') },
             { etiket: t('crm:alan.sorumlu'), deger: aday.sahip_adi },
             { etiket: t('crm:alan.telefon'), deger: aday.telefon ?? t('crm:alan.yok') },
             { etiket: t('crm:alan.eposta'), deger: aday.eposta ?? t('crm:alan.yok') },

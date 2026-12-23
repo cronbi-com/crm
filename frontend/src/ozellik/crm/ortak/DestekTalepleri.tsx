@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { adresEtkinMi } from '@/baglanti/kip';
 import { talepKarti } from '../destek/model';
 import { TalepKartiGorunumu } from '../destek/TalepKartiGorunumu';
 import type { KayitTuru, Talep } from '../sorgular';
@@ -23,7 +24,7 @@ export function DestekTalepleri({
 }) {
   const { t } = useTranslation();
   const izin = useIzinler();
-  if (talepler === undefined) return null;
+  if (talepler === undefined || !adresEtkinMi('crm-destek')) return null;
   return (
     <Bolum baslik={t('crm:destek.bolum.baslik')}>
       {talepler.length === 0 ? (
