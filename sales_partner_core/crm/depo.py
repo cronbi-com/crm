@@ -406,7 +406,7 @@ class Depo:
             None,
             fields=[
                 "name", "sp_kod", "title", "due_date", "status", "reference_doctype", "reference_docname",
-                "sp_hatirlatma", "creation", "modified",
+                "sp_hatirlatma", "sp_tamamlanma", "creation", "modified",
             ],
             filters={
                 "sp_kod": ("is", "set"),
@@ -427,6 +427,8 @@ class Depo:
                 "kayit_turu": kayit["_tur"],
                 "kayit_kodu": kayit["kod"],
                 "hatirlatma": bool(s.sp_hatirlatma),
+                # Görevin tamamlandığı gün. Sözleşmede yoktur. Alt çizgiyle başlayan alan yanıta çıkmaz.
+                "_tamamlanma": gun(s.sp_tamamlanma) if s.status == "Done" else None,
                 "surum": str(s.modified),
             }
             for s, kayit in self._bagli(satirlar, "reference_doctype", "reference_docname")

@@ -37,6 +37,10 @@ def cagir(
     JSON yanıtın gövdesi çözülmüş döner. Öteki yanıtın gövdesi bayt olarak döner.
     """
     from sales_partner_core import rest
+    from sales_partner_core.crm import proje_izni
+
+    # Gerçek istekte Frappe her şeyi sıfırdan kurar. Kullanıcının projesinin önbelleği de boş başlar.
+    proje_izni.onbellegi_temizle()
 
     girdiler: dict = {
         "method": yontem,
@@ -83,6 +87,39 @@ IKINCI_PROJE_KULLANICILARI = {
     "sahip": ("sahip.segika@ornek.test", "Sales Manager", None),
     "ortak": ("ortak.segika@ornek.test", "Sales User", "segika-cozum-01"),
 }
+
+
+# İkinci projenin öteki rolleri. Örnek veride yoktur. Test gerektiğinde açar. Rol -> (e-posta, Frappe CRM rolü, ortak kodu).
+IKINCI_PROJE_EK_KULLANICILARI = {
+    "muhasebe": ("muhasebe.segika@ornek.test", "Sales Manager", None),
+    "operasyon": ("operasyon.segika@ornek.test", "Sales Manager", None),
+    "ag-lideri": ("lider.segika@ornek.test", "Sales User", "segika-cozum-03"),
+}
+
+
+def ikinci_proje_ekibini_kur() -> dict[str, str]:
+    """İkinci projenin beş rolünü de hazırlar: sahip, ortak, muhasebe, operasyon ve ağ lideri. `rol -> kullanıcı` döner.
+
+    İşlev testin geri alma noktası içinde çağrılır. Test bitince eklenen kullanıcılar geri alınır.
+    """
+    sonuc = ikinci_proje_kur()
+    onceki = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        for rol, (eposta, frappe_rolu, ortak_kodu) in IKINCI_PROJE_EK_KULLANICILARI.items():
+            if not frappe.db.exists("User", eposta):
+                kullanici = frappe.get_doc(
+                    {"doctype": "User", "email": eposta, "first_name": rol.capitalize(), "last_name": "Segika", "send_welcome_email": 0, "enabled": 1}
+                ).insert()
+                kullanici.add_roles(frappe_rolu)
+            if not frappe.db.exists("SP Kullanici Profili", eposta):
+                frappe.get_doc(
+                    {"doctype": "SP Kullanici Profili", "kullanici": eposta, "rol": rol, "proje": IKINCI_PROJE, "ortak_kodu": ortak_kodu}
+                ).insert()
+            sonuc[rol] = eposta
+        return sonuc
+    finally:
+        frappe.set_user(onceki)
 
 
 def ikinci_proje_kur() -> dict[str, str]:

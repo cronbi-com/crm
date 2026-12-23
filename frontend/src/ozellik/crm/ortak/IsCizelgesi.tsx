@@ -149,8 +149,9 @@ function Icerik({
 
 /**
  * Haftalık iş çizelgesi. Hafta adreste durur ve Pazartesi başlar.
- * Görev listesi görevin gününü, destek listesi talebin süresini, kurum listesi günlük iş sayısını
- * gösterir. Hangi satırın hangi günde ne gösterdiğini sunucu hesaplar. Bu parça yalnız çizer.
+ * Görev listesi görevin gününü, destek listesi talebin süresini, kurum listesi günlük iş sayısını,
+ * kişi listesi günlük görüşme sayısını gösterir. Hangi satırın hangi günde ne gösterdiğini sunucu
+ * hesaplar. Bu parça yalnız çizer.
  */
 export function IsCizelgesi({
   liste,

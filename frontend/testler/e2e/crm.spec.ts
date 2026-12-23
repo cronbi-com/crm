@@ -2701,6 +2701,12 @@ test.describe('CRM 320 piksel: seçim kutusunun seçenekleri', () => {
 });
 
 /**
+ * Katalog projeye özeldir. Üç Segika paketi Segika projesindedir. Örnek sunucu projeyi alan
+ * adından seçer. Bu yüzden ürün testleri Segika alan adını açar. Alan adı aynı yerel sunucuya gider.
+ */
+const segika = (yol: string) => `http://segika.localhost:${process.env.E2E_PORT ?? 5601}${yol}`;
+
+/**
  * Kabul cümlesi: İşletme sahibi ürün kataloğunu yönetir. Ürünün özellikleri teklif ekranında ve
  * teklif belgesinde ürün adının altında yazar. Uzun özellik listesi belgede kesilmez.
  */
@@ -2709,10 +2715,10 @@ test.describe('CRM 320 piksel: ürünler', () => {
 
   test('işletme sahibi Segika paketlerini özellikleriyle görür ve ürün ekler', async ({ page }) => {
     test.setTimeout(120_000);
-    await ac(page, '/crm/ayarlar/urunler', { rol: 'sahip' });
+    await ac(page, segika('/crm/ayarlar/urunler'), { rol: 'sahip' });
     await expect(page.locator('h1')).toHaveText('Ürünler');
-    await expect(page.getByText('Katalogda 8 ürün açık.')).toBeVisible();
-    await expect(urunler(page).locator('> li')).toHaveCount(8);
+    await expect(page.getByText('Katalogda 3 ürün açık.')).toBeVisible();
+    await expect(urunler(page).locator('> li')).toHaveCount(3);
     const otomasyon = urunler(page).locator('> li[data-kod="URN-0007"]');
     await expect(otomasyon.getByRole('heading', { name: 'Otomasyon' })).toBeVisible();
     await expect(
@@ -2742,7 +2748,7 @@ test.describe('CRM 320 piksel: ürünler', () => {
     await expect(
       page.getByText('Ürünü eklediniz. Ürün artık teklif formunda görünür.'),
     ).toBeVisible();
-    await expect(page.getByText('Katalogda 9 ürün açık.')).toBeVisible();
+    await expect(page.getByText('Katalogda 4 ürün açık.')).toBeVisible();
     await expect(
       page.getByRole('list', { name: 'Danışmanlık ürününün özellikleri' }).locator('li'),
     ).toHaveText(['Yerinde kurulum', 'Aylık rapor']);
@@ -2752,7 +2758,7 @@ test.describe('CRM 320 piksel: ürünler', () => {
 
   test('işletme sahibi ürünü düzenler, kapatır ve yeniden açar', async ({ page }) => {
     test.setTimeout(90_000);
-    await ac(page, '/crm/ayarlar/urunler', { rol: 'sahip' });
+    await ac(page, segika('/crm/ayarlar/urunler'), { rol: 'sahip' });
     const tesvik = urunler(page).locator('> li[data-kod="URN-0006"]');
     await tesvik.getByRole('button', { name: 'Ürünü düzenleyin' }).click();
     await expect(page.getByRole('textbox', { name: 'Ürünün adı' })).toHaveValue('Teşvik');
@@ -2770,7 +2776,7 @@ test.describe('CRM 320 piksel: ürünler', () => {
       page.getByText('Ürünü kapattınız. Ürün artık teklif formunda görünmez.'),
     ).toBeVisible();
     await expect(tesvik.getByText('Kapalı', { exact: true })).toBeVisible();
-    await expect(page.getByText('Katalogda 7 ürün açık.')).toBeVisible();
+    await expect(page.getByText('Katalogda 2 ürün açık.')).toBeVisible();
     await yerlesimiDenetle(page);
     await tesvik.getByRole('button', { name: 'Ürünü açın' }).click();
     await expect(
@@ -2779,8 +2785,8 @@ test.describe('CRM 320 piksel: ürünler', () => {
   });
 
   test('ortak kataloğu yalnız okur', async ({ page }) => {
-    await ac(page, '/crm/ayarlar/urunler', { rol: 'ortak' });
-    await expect(urunler(page).locator('> li')).toHaveCount(8);
+    await ac(page, segika('/crm/ayarlar/urunler'), { rol: 'ortak' });
+    await expect(urunler(page).locator('> li')).toHaveCount(3);
     await expect(
       page.getByText(
         'Ürünleri yalnız görebilirsiniz. Ürünleri işletme sahibi ve operasyon ekibi değiştirir.',
@@ -2795,7 +2801,8 @@ test.describe('CRM 320 piksel: ürünler', () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
+    // Segika'nın örnek fırsatı FRS-5001 kodludur. Segika'nın örnek kodları 5001'den başlar.
+    await ac(page, segika('/crm/firsatlar/FRS-5001/teklif'), { rol: 'ortak' });
     // Üç kalem de on özellikli pakettir. Böylece belgenin hesap sayfası uzar.
     for (let sira = 0; sira < 3; sira += 1) {
       await page.getByRole('button', { name: 'Satır ekleyin' }).click();
@@ -2812,7 +2819,7 @@ test.describe('CRM 320 piksel: ürünler', () => {
       await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
     }
     await page.getByRole('button', { name: 'Teklifi kaydedin' }).click();
-    await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-0003$/);
+    await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-5001$/);
     const ozellikler = page.getByRole('list', { name: 'Teşvik + Otomasyon ürününün özellikleri' });
     await expect(ozellikler).toHaveCount(3);
     await expect(ozellikler.first().locator('li')).toHaveCount(10);
@@ -2869,7 +2876,7 @@ test.describe('CRM 320 piksel: ürünler', () => {
 
 test.describe('CRM masaüstü: ürünler', () => {
   test('ekran masaüstünde taşmaz, erişilebilir ve menüde yer alır', async ({ page }) => {
-    await ac(page, '/crm/ayarlar/urunler', { rol: 'operasyon', genislik: MASAUSTU });
+    await ac(page, segika('/crm/ayarlar/urunler'), { rol: 'operasyon', genislik: MASAUSTU });
     await expect(
       page
         .getByRole('navigation', { name: 'Ana menü' })
@@ -2878,7 +2885,7 @@ test.describe('CRM masaüstü: ürünler', () => {
     await expect(page.getByRole('button', { name: 'Yeni ürün ekleyin' })).toBeVisible();
     await expect(
       page.getByRole('list', { name: 'Ürünler', exact: true }).locator('> li'),
-    ).toHaveCount(8);
+    ).toHaveCount(3);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -3005,16 +3012,47 @@ test.describe('CRM: teklifin web bağlantısı', () => {
  * Kabul cümlesi: Görev, destek, kurum, kişi ve aday listeleri yeni görünümlerle açılır.
  * Görünüm adreste durur. Grupları, sayıları ve çizelge hücrelerini sunucu hesaplar.
  */
+/**
+ * Açılan listeyi başa ya da sona kaydırır. Liste sanaldır ve yalnız görünen seçenekleri çizer.
+ * Liste ve yedi görünüm sekiz seçenek eder. Son seçenek ancak liste kayınca çizilir.
+ */
+async function listeyiKaydir(page: Page, yer: 'bas' | 'son') {
+  await page
+    .locator('.ant-select-dropdown:visible .ant-select-dropdown-list-holder')
+    .evaluate((oge, sona) => {
+      oge.scrollTop = sona ? oge.scrollHeight : 0;
+    }, yer === 'son');
+}
+
 /** Telefonda görünümü markalı seçim kutusundan seçer ve açılan listenin kapanmasını bekler. */
 async function gorunumuSec(page: Page, etiket: string, ad: string) {
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, { timeout: 15_000 });
   await page.getByRole('combobox', { name: etiket }).click();
-  await page
-    .locator('.ant-select-dropdown:visible .ant-select-item-option')
-    .filter({ hasText: new RegExp(`^${ad}$`) })
-    .click();
+  const secenekler = page.locator('.ant-select-dropdown:visible .ant-select-item-option');
+  const hedef = secenekler.filter({ hasText: new RegExp(`^${ad}$`) });
+  await expect(secenekler).not.toHaveCount(0);
+  // Seçenek çizilmediyse liste sona kayar. Kullanıcı da listeyi kaydırarak seçer.
+  await expect(async () => {
+    if ((await hedef.count()) === 0) await listeyiKaydir(page, 'son');
+    await hedef.click({ timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, { timeout: 15_000 });
   await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+}
+
+/**
+ * Açık seçim kutusunun bütün seçeneklerini sırasıyla denetler.
+ * Önce listenin başındaki seçenekleri okur. Sonra listenin sonuna kayar ve kalanları okur.
+ */
+async function secenekleriBekle(page: Page, beklenen: readonly string[]) {
+  const secenekler = page.locator('.ant-select-dropdown:visible .ant-select-item-option');
+  await listeyiKaydir(page, 'bas');
+  await expect(secenekler.first()).toHaveText(beklenen[0] ?? '');
+  const bastakiler = await secenekler.allTextContents();
+  await listeyiKaydir(page, 'son');
+  await expect(secenekler.last()).toHaveText(beklenen.at(-1) ?? '');
+  const sondakiler = await secenekler.allTextContents();
+  expect([...new Set([...bastakiler, ...sondakiler])]).toEqual([...beklenen]);
 }
 
 test.describe('CRM 320 piksel: görev görünümleri', () => {
@@ -3024,7 +3062,7 @@ test.describe('CRM 320 piksel: görev görünümleri', () => {
     await ac(page, '/crm/gorevler', { rol: 'ortak' });
     await expect(page.getByRole('heading', { name: 'Gecikenler' })).toBeVisible();
     await page.getByRole('combobox', { name: ETIKET }).click();
-    await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option')).toHaveText([
+    await secenekleriBekle(page, [
       'Liste',
       'Tablo',
       'Pano',
@@ -3032,8 +3070,10 @@ test.describe('CRM 320 piksel: görev görünümleri', () => {
       'Takvim',
       'Zaman çizelgesi',
       'Özet tablo',
+      'Huni',
     ]);
     await page.keyboard.press('Escape');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, { timeout: 15_000 });
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -3281,11 +3321,233 @@ test.describe('CRM 1024 piksel: görünüm seçici', () => {
     await expect(page.getByRole('tab')).toHaveCount(0);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
-    // Yedi görünümlü görev listesi aynı genişlikte sekmeyle açılır.
+    // Görev listesi de liste ve yedi görünüm taşır. Sekiz sekme 1024 piksele sığmaz, kutu gelir.
     await ac(page, '/crm/gorevler', { rol: 'ortak', genislik: dar });
-    await expect(page.getByRole('tab')).toHaveCount(7);
+    await expect(
+      page.getByRole('combobox', { name: 'Görevleri nasıl görmek istiyorsunuz?' }),
+    ).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(0);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
+    // Geniş masaüstünde aynı liste sekiz sekmeyle açılır.
+    await ac(page, '/crm/gorevler', { rol: 'ortak', genislik: MASAUSTU });
+    await expect(page.getByRole('tab')).toHaveText([
+      'Liste',
+      'Tablo',
+      'Pano',
+      'Liste ve ayrıntı',
+      'Takvim',
+      'Zaman çizelgesi',
+      'Özet tablo',
+      'Huni',
+    ]);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+});
+
+/**
+ * Kabul cümlesi: Kişi, kurum ve görev listesi de yedi görünümün hepsini sunar: tablo, pano, özet
+ * tablo, zaman çizelgesi, takvim, liste ve ayrıntı, huni. Yeni görünümlerin sayılarını, oranlarını
+ * ve cümlelerini sunucu verir.
+ */
+test.describe('CRM 320 piksel: kişi, kurum ve görev listesinde yedi görünüm', () => {
+  const KISI = 'Kişileri nasıl görmek istiyorsunuz?';
+  const KURUM = 'Kurumları nasıl görmek istiyorsunuz?';
+  const SEKIZ_SECENEK = [
+    'Liste',
+    'Tablo',
+    'Pano',
+    'Liste ve ayrıntı',
+    'Huni',
+    'Özet tablo',
+    'Takvim',
+    'Zaman çizelgesi',
+  ];
+  test('kişi listesi yedi görünümü sunar ve huni ilişkinin nereye vardığını gösterir', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/kisiler', { rol: 'ortak' });
+    await page.getByRole('combobox', { name: KISI }).click();
+    await secenekleriBekle(page, SEKIZ_SECENEK);
+    await page.keyboard.press('Escape');
+    await gorunumuSec(page, KISI, 'Huni');
+    await expect(page).toHaveURL(/\/crm\/kisiler\?gorunum=huni$/);
+    await expect(
+      page.getByText('Huni, kişilerle ilişkinin fırsattan satışa nasıl ilerlediğini gösterir.'),
+    ).toBeVisible();
+    await expect(page.getByText('6 kişinin 1 tanesiyle satış kazanıldı.')).toBeVisible();
+    const adimlar = page.getByRole('list', { name: 'Kişi hunisinin adımları' }).locator('> li');
+    await expect(adimlar.getByRole('heading')).toHaveText([
+      'Kişi',
+      'Fırsatı olan',
+      'Teklif alan',
+      'Kazanılan',
+    ]);
+    await expect(adimlar.nth(0)).toContainText('Listenizde 6 kişi var.');
+    await expect(adimlar.nth(1)).toContainText('5 kişinin fırsatı var.');
+    await expect(adimlar.nth(1)).toContainText('Bu sayı ilk adımın %83,33 kadarıdır.');
+    await expect(adimlar.nth(2)).toContainText('3 kişi teklif aldı.');
+    await expect(adimlar.nth(2)).toContainText('Bu sayı ilk adımın %50 kadarıdır.');
+    await expect(adimlar.nth(3)).toContainText('1 kişiyle satış kazanıldı.');
+    await expect(
+      page.getByText(
+        'Adımı kişinin en ileri fırsatı belirler. Kaybedilen fırsat yalnız “Fırsatı olan” adımında sayılır.',
+      ),
+    ).toBeVisible();
+    expect(await anaDugmeSayisi(page)).toBeLessThanOrEqual(1);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    // Görünüm adreste durur. Geri tuşu listeyi getirir.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/crm\/kisiler$/);
+    await expect(page.getByRole('list', { name: 'Kişi hunisinin adımları' })).toHaveCount(0);
+  });
+
+  test('kişi özet tablosu kişileri kurumunun şehrine ve sektörüne göre sayar', async ({ page }) => {
+    await ac(page, '/crm/kisiler?gorunum=pivot', { rol: 'ortak' });
+    await expect(
+      page.getByText('Özet tablo, kişileri kurumunun şehrine ve sektörüne göre sayar.'),
+    ).toBeVisible();
+    await expect(page.getByText('Bu tabloda 6 kişi var.')).toBeVisible();
+    const tablo = page.getByRole('region', { name: 'Kişi özet tablosu, yatay kayar' });
+    await expect(tablo.getByRole('columnheader')).toHaveText([
+      'Şehir',
+      'Gıda',
+      'Lojistik',
+      'Mobilya',
+      'Tekstil',
+      'Kurumu yok',
+      'Toplam',
+    ]);
+    await expect(tablo.getByRole('rowheader')).toHaveText([
+      'Bursa',
+      'Denizli',
+      'İstanbul',
+      'İzmir',
+      'Kurumu yok',
+      'Toplam',
+    ]);
+    await expect(tablo.locator('tr[data-kod="Bursa"] td')).toHaveText([
+      '0',
+      '0',
+      '2',
+      '0',
+      '0',
+      '2',
+    ]);
+    await expect(tablo.locator('tr[data-kod="kurumsuz"] td')).toHaveText([
+      '0',
+      '0',
+      '0',
+      '0',
+      '1',
+      '1',
+    ]);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('kişi zaman çizelgesi görüşmeleri gün gün gösterir ve hafta adreste durur', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/kisiler?gorunum=zaman', { rol: 'ortak' });
+    await expect(
+      page.getByText(
+        'Zaman çizelgesi, her kişiyle o hafta kaç görüşme yapıldığını gün gün gösterir.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('Bu hafta 2 kişiyle görüşme yapıldı.')).toBeVisible();
+    const tablo = page.getByRole('region', { name: 'Kişi çizelgesi, yatay kayar' });
+    const satir = tablo.locator('tr[data-kayit="KSI-0001"]');
+    await expect(satir.getByRole('link', { name: 'Selin Akın' })).toHaveAttribute(
+      'href',
+      /\/crm\/kisiler\/KSI-0001$/,
+    );
+    await expect(satir.locator('td[data-isaret="gorusme"]')).toHaveText(['2 görüşme', '1 görüşme']);
+    await expect(satir.locator('td[data-isaret="bos"]')).toHaveCount(5);
+    await expect(
+      page
+        .getByRole('list', { name: 'Haftanın kişileri' })
+        .getByText('Bu hafta bu kişiyle 3 görüşme yapıldı.'),
+    ).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('link', { name: 'Sonraki haftayı görün' }).click();
+    await expect(page).toHaveURL(/\/crm\/kisiler\?gorunum=zaman&hafta=2026-11-23$/);
+    await expect(page.getByText('Bu hafta kişilerle görüşme yapılmadı.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await page.goBack();
+    await expect(page.getByText('Bu hafta 2 kişiyle görüşme yapıldı.')).toBeVisible();
+  });
+
+  test('kurum listesi yedi görünümü sunar ve huni kurumun en ileri fırsatını sayar', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/kurumlar', { rol: 'ortak' });
+    await page.getByRole('combobox', { name: KURUM }).click();
+    await secenekleriBekle(page, SEKIZ_SECENEK);
+    await page.keyboard.press('Escape');
+    await gorunumuSec(page, KURUM, 'Huni');
+    await expect(page).toHaveURL(/\/crm\/kurumlar\?gorunum=huni$/);
+    await expect(
+      page.getByText('Huni, kurumlarla ilişkinin fırsattan satışa nasıl ilerlediğini gösterir.'),
+    ).toBeVisible();
+    await expect(page.getByText('4 kurumun 1 tanesiyle satış kazanıldı.')).toBeVisible();
+    const adimlar = page.getByRole('list', { name: 'Kurum hunisinin adımları' }).locator('> li');
+    await expect(adimlar.getByRole('heading')).toHaveText([
+      'Kurum',
+      'Fırsatı olan',
+      'Teklif alan',
+      'Kazanılan',
+    ]);
+    await expect(adimlar.nth(0)).toContainText('Listenizde 4 kurum var.');
+    await expect(adimlar.nth(1)).toContainText('4 kurumun fırsatı var.');
+    await expect(adimlar.nth(1)).toContainText('Bu sayı ilk adımın %100 kadarıdır.');
+    await expect(adimlar.nth(2)).toContainText('3 kurum teklif aldı.');
+    await expect(adimlar.nth(3)).toContainText('1 kurumla satış kazanıldı.');
+    await expect(adimlar.nth(3)).toContainText('Bu sayı ilk adımın %25 kadarıdır.');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('görev hunisi günü gelen, tamamlanan ve zamanında tamamlanan görevi sayar', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/gorevler', { rol: 'ortak' });
+    await gorunumuSec(page, 'Görevleri nasıl görmek istiyorsunuz?', 'Huni');
+    await expect(page).toHaveURL(/\/crm\/gorevler\?gorunum=huni$/);
+    await expect(
+      page.getByText('Huni, bütün görevlerin kaçının gününde tamamlandığını adım adım gösterir.'),
+    ).toBeVisible();
+    await expect(page.getByText('Günü gelen 6 görevin 1 tanesi tamamlandı.')).toBeVisible();
+    const adimlar = page.getByRole('list', { name: 'Görev hunisinin adımları' }).locator('> li');
+    await expect(adimlar.getByRole('heading')).toHaveText([
+      'Açılan görev',
+      'Günü gelen',
+      'Tamamlanan',
+      'Zamanında tamamlanan',
+    ]);
+    await expect(adimlar.nth(0)).toContainText('10 görev açıldı.');
+    await expect(adimlar.nth(1)).toContainText('6 görevin günü geldi.');
+    await expect(adimlar.nth(1)).toContainText('Bu sayı ilk adımın %60 kadarıdır.');
+    await expect(adimlar.nth(2)).toContainText('Günü gelen görevlerin 1 tanesi tamamlandı.');
+    await expect(adimlar.nth(3)).toContainText('1 görev gününde ya da daha önce tamamlandı.');
+    await expect(
+      page.getByText(
+        'Huni açık ve tamamlanan bütün görevleri sayar. Günü gelmeyen görev yalnız ilk adımda sayılır.',
+      ),
+    ).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    // "Tamamlananlar" seçimi huniyi değiştirmez. Huni bütün görevleri sayar.
+    await page.getByText('Tamamlananlar', { exact: true }).click();
+    await expect(page).toHaveURL(/durum=tamamlandi/);
+    await expect(page.getByText('Günü gelen 6 görevin 1 tanesi tamamlandı.')).toBeVisible();
   });
 });
 

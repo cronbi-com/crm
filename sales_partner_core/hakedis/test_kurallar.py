@@ -474,8 +474,36 @@ class OrtakTurleri(UcTesti):
                 "yayin_engeli": "Taslağa en az bir blok ekleyin.",
             },
         )
-        # Türler projeler arasında ortaktır. Öteki proje de ilk taslağını alır.
-        self.assertEqual(self.kural_al("bayi-agi-uyesi", 1, Baglam(proje="segika"))["durum"], "taslak")
+
+    def test_projenin_ekledigi_tur_oteki_projede_gorunmez_ve_taslak_acmaz(self):
+        # Veri yalıtımı: tür onu ekleyen projeye aittir. Örnek API türü bütün projelere ekler. Sunucu eklemez.
+        oteki = Baglam(proje="segika")
+        once = len(self.depo.kural_setleri("segika"))
+        self.tur_ekle()
+        _, liste = uc.turleri_getir(self.depo, oteki)
+        self.assertNotIn("bayi-agi-uyesi", [t["kod"] for t in liste["turler"]])
+        self.assertEqual(len(liste["turler"]), 4)
+        self.assertEqual(len(self.depo.kural_setleri("segika")), once)
+        for is_, girdiler in (
+            (uc.tur_getir, ("bayi-agi-uyesi",)),
+            (uc.kural_seti_getir, ("bayi-agi-uyesi", "1")),
+            (uc.ortak_turu_semasi_getir, ("bayi-agi-uyesi",)),
+        ):
+            self.assertEqual(self.hata_al(is_, oteki, *girdiler).durum, 404, is_.__name__)
+        _, matris = uc.kural_matrisi_getir(self.depo, oteki)
+        self.assertNotIn("bayi-agi-uyesi", json.dumps(matris))
+        # Öteki proje aynı adla kendi türünü ekler. İki tür birbirinin üstüne yazmaz.
+        durum, kendi = uc.tur_ekle(self.depo, oteki, yeni_tur(aciklama="Öteki projenin açıklaması."))
+        self.assertEqual([durum, kendi["tur"]["kod"]], [201, "bayi-agi-uyesi"])
+        self.assertEqual(kendi["tur"]["aciklama"], "Öteki projenin açıklaması.")
+        _, ilk = uc.tur_getir(self.depo, SAHIP, "bayi-agi-uyesi")
+        self.assertEqual(ilk["tur"]["aciklama"], "Bölgesinde satış yapar ve müşteri tanıştırır.")
+        # Olumlu satır: her proje kendi türünü ve hazır dört türü görür. Aynı projede aynı ad ikinci kez eklenmez.
+        for b in (SAHIP, oteki):
+            _, liste = uc.turleri_getir(self.depo, b)
+            self.assertEqual(len(liste["turler"]), 5, b.proje)
+            self.assertEqual(self.hata_al(uc.tur_ekle, b, yeni_tur()).kod, "tur-var", b.proje)
+            self.assertEqual(self.kural_al("bayi-agi-uyesi", 1, b)["durum"], "taslak", b.proje)
 
     def test_turkce_harfleri_ascii_kisa_ada_cevirir(self):
         veri = self.tur_ekle(ad="  Çığ Özel Şube İş Ortağı!! ")

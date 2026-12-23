@@ -8,6 +8,7 @@ Beklenen değerler ön yüzün örnek API testlerinden alındı. Kaynak: sales-p
 Örnek API sürümü 1, 2, 3 diye sayar. Sunucuda sürüm kaydın değişme zamanıdır.
 """
 
+import json
 import re
 
 import frappe
@@ -227,3 +228,185 @@ class TestKurumVeKisiGorunumleri(GorunumTesti):
         self.assertTrue(all(s["kayit_turu"] == "firsat" for s in firsat["satirlar"]))
         durum, yanit = self.al("crm/zaman-cizelgesi", kayit_turu="kisi")
         self.assertEqual([durum, yanit["kod"], yanit["mesaj"]], [400, "tur-gecersiz", "Kayıt türü aday ya da firsat olmalı."])
+
+
+class TestListeHunileri(GorunumTesti):
+    """`GET /crm/liste-hunisi`. Beklenen değerler örnek API testlerinden alındı: `crmListeGorunumu.test.ts`, "liste hunileri"."""
+
+    def huni(self, liste: str) -> dict:
+        return self.veri("crm/liste-hunisi", liste=liste)
+
+    def adimlar(self, liste: str) -> list:
+        return [[a["kod"], a["ad"], a["ulasan_sayisi"], a["ilk_adima_orani"]] for a in self.huni(liste)["adimlar"]]
+
+    def sayilar(self, liste: str) -> list[int]:
+        return [a["ulasan_sayisi"] for a in self.huni(liste)["adimlar"]]
+
+    def gorev_guncelle(self, kod: str, durum: str) -> None:
+        durum_kodu, yanit = self.tasi(kod, {"durum": durum, "surum": self.gorev(kod)["surum"]})
+        self.assertEqual(durum_kodu, 200, yanit)
+
+    def test_kisi_hunisi_iliskinin_nereye_vardigini_kisinin_en_ileri_firsatindan_sayar(self):
+        ortak = self.huni("kisi")
+        self.assertEqual(ortak["liste"], "kisi")
+        self.assertEqual(
+            self.adimlar("kisi"),
+            [["kisi", "Kişi", 6, 1], ["firsat", "Fırsatı olan", 5, 0.8333], ["teklif", "Teklif alan", 3, 0.5], ["kazanildi", "Kazanılan", 1, 0.1667]],
+        )
+        self.assertEqual(
+            [a["cumle"] for a in ortak["adimlar"]],
+            ["Listenizde 6 kişi var.", "5 kişinin fırsatı var.", "3 kişi teklif aldı.", "1 kişiyle satış kazanıldı."],
+        )
+        self.assertEqual(ortak["cumle"], "6 kişinin 1 tanesiyle satış kazanıldı.")
+        self.assertEqual(sorted(ortak), ["adimlar", "cumle", "liste"])
+        self.assertEqual(sorted(ortak["adimlar"][0]), ["ad", "cumle", "ilk_adima_orani", "kod", "ulasan_sayisi"])
+        self.kullanici = SAHIP
+        self.assertEqual(
+            self.adimlar("kisi"),
+            [["kisi", "Kişi", 11, 1], ["firsat", "Fırsatı olan", 9, 0.8182], ["teklif", "Teklif alan", 6, 0.5455], ["kazanildi", "Kazanılan", 2, 0.1818]],
+        )
+
+    def test_kaybedilen_firsat_kisiyi_ve_kurumu_yalniz_firsati_olan_adiminda_sayar(self):
+        # KSI-0005 kişisinin tek fırsatı kaybedildi. Kişi teklif adımında sayılmaz.
+        self.assertEqual(self.sayilar("kisi")[1:3], [5, 3])
+        # Kişinin fırsatı kazanılınca kişi son adıma ulaşır.
+        frappe.set_user(self.kullanici)
+        _, firsat, _ = sinama.cagir("GET", "crm/firsatlar/FRS-0002")
+        durum, yanit, _ = sinama.cagir("PATCH", "crm/firsatlar/FRS-0002", {"asama": "kazanildi", "surum": firsat["firsat"]["surum"]})
+        self.assertEqual(durum, 200, yanit)
+        self.assertEqual(self.sayilar("kisi"), [6, 5, 4, 2])
+        self.assertEqual(self.huni("kisi")["cumle"], "6 kişinin 2 tanesiyle satış kazanıldı.")
+        self.assertEqual(self.sayilar("kurum"), [4, 4, 4, 2])
+
+    def test_kurum_hunisi_kurumun_en_ileri_firsatini_sayar(self):
+        self.kullanici = SAHIP
+        sahip = self.huni("kurum")
+        self.assertEqual(sahip["liste"], "kurum")
+        self.assertEqual(
+            self.adimlar("kurum"),
+            [["kurum", "Kurum", 9, 1], ["firsat", "Fırsatı olan", 8, 0.8889], ["teklif", "Teklif alan", 6, 0.6667], ["kazanildi", "Kazanılan", 2, 0.2222]],
+        )
+        self.assertEqual(
+            [a["cumle"] for a in sahip["adimlar"]],
+            ["Listenizde 9 kurum var.", "8 kurumun fırsatı var.", "6 kurum teklif aldı.", "2 kurumla satış kazanıldı."],
+        )
+        self.assertEqual(sahip["cumle"], "9 kurumun 2 tanesiyle satış kazanıldı.")
+        self.kullanici = ORTAK
+        self.assertEqual(
+            self.adimlar("kurum"),
+            [["kurum", "Kurum", 4, 1], ["firsat", "Fırsatı olan", 4, 1], ["teklif", "Teklif alan", 3, 0.75], ["kazanildi", "Kazanılan", 1, 0.25]],
+        )
+
+    def test_gorev_hunisi_acilan_gunu_gelen_tamamlanan_ve_zamaninda_tamamlanan_gorevi_sayar(self):
+        self.kullanici = SAHIP
+        sahip = self.huni("gorev")
+        self.assertEqual(
+            self.adimlar("gorev"),
+            [
+                ["acilan", "Açılan görev", 14, 1],
+                ["gunu-gelen", "Günü gelen", 8, 0.5714],
+                ["tamamlanan", "Tamamlanan", 1, 0.0714],
+                ["zamaninda", "Zamanında tamamlanan", 1, 0.0714],
+            ],
+        )
+        self.assertEqual(
+            [a["cumle"] for a in sahip["adimlar"]],
+            ["14 görev açıldı.", "8 görevin günü geldi.", "Günü gelen görevlerin 1 tanesi tamamlandı.", "1 görev gününde ya da daha önce tamamlandı."],
+        )
+        self.assertEqual(sahip["cumle"], "Günü gelen 8 görevin 1 tanesi tamamlandı.")
+        self.kullanici = ORTAK
+        self.assertEqual(self.sayilar("gorev"), [10, 6, 1, 1])
+        # Tamamlanma günü sözleşmede yoktur. Görev yanıtı değişmedi.
+        self.assertNotIn("tamamlanma", json.dumps(self.veri("crm/gorevler")))
+
+    def test_gec_tamamlanan_gorev_zamaninda_sayilmaz_gunu_gelmeyen_gorev_yalniz_ilk_adimda_sayilir(self):
+        # GRV-0002 görevinin günü 16 Kasım 2026 idi. Bugün 18 Kasım 2026. Görev geç tamamlanır.
+        self.gorev_guncelle("GRV-0002", "tamamlandi")
+        self.assertEqual(self.sayilar("gorev"), [10, 6, 2, 1])
+        # GRV-0001 görevinin günü bugündür. Görev zamanında tamamlanır.
+        self.gorev_guncelle("GRV-0001", "tamamlandi")
+        self.assertEqual(self.sayilar("gorev"), [10, 6, 3, 2])
+        # GRV-0003 görevinin günü 20 Kasım 2026. Günü gelmediği için yalnız ilk adımda sayılır.
+        self.gorev_guncelle("GRV-0003", "tamamlandi")
+        self.assertEqual(self.sayilar("gorev"), [10, 6, 3, 2])
+        # Yeniden açılan görev tamamlanmış sayılmaz. Sunucu tamamlanma gününü siler.
+        self.gorev_guncelle("GRV-0001", "acik")
+        self.assertEqual(self.sayilar("gorev"), [10, 6, 2, 1])
+        self.assertIsNone(frappe.db.get_value("CRM Task", {"sp_kod": "GRV-0001"}, "sp_tamamlanma"))
+        self.assertEqual(str(frappe.db.get_value("CRM Task", {"sp_kod": "GRV-0002"}, "sp_tamamlanma")), "2026-11-18")
+
+    def test_kayit_yoksa_oran_bostur_ve_cumle_bunu_soyler_taninmayan_liste_400_doner(self):
+        # İkinci projenin ağ liderinin hiç kaydı yoktur.
+        self.kullanici = sinama.ikinci_proje_ekibini_kur()["ag-lideri"]
+        self.assertEqual(
+            self.adimlar("kisi"),
+            [["kisi", "Kişi", 0, None], ["firsat", "Fırsatı olan", 0, None], ["teklif", "Teklif alan", 0, None], ["kazanildi", "Kazanılan", 0, None]],
+        )
+        self.assertEqual(self.huni("kisi")["cumle"], "Henüz kişi yok.")
+        self.assertEqual(self.huni("kurum")["cumle"], "Henüz kurum yok.")
+        self.assertEqual([self.huni("gorev")["cumle"], self.sayilar("gorev")], ["Henüz görev yok.", [0, 0, 0, 0]])
+        for liste in ("aday", None, "firsat"):
+            durum, yanit = self.al("crm/liste-hunisi", **({"liste": liste} if liste else {}))
+            self.assertEqual([durum, yanit["kod"], yanit["mesaj"]], [400, "liste-gecersiz", "Liste listedeki değerlerden biri olmalı."])
+
+
+class TestKisiSayimiVeCizelgesi(GorunumTesti):
+    """Beklenen değerler örnek API testlerinden alındı: `crmListeGorunumu.test.ts` ve `crmIsCizelgesi.test.ts`."""
+
+    def cizelge(self, hafta: str | None = None) -> dict:
+        return self.veri("crm/is-cizelgesi", liste="kisi", **({"hafta": hafta} if hafta else {}))
+
+    def test_kisileri_kurumunun_sehrine_ve_sektorune_gore_sayar_kurumsuz_kisiyi_ayri_yazar(self):
+        kisi = self.veri("crm/sayim", liste="kisi")
+        self.assertEqual([kisi["satir_basligi"], kisi["sutun_basligi"], kisi["toplam"]], ["Şehir", "Sektör", 6])
+        self.assertEqual([s["ad"] for s in kisi["sutunlar"]], ["Gıda", "Lojistik", "Mobilya", "Tekstil", "Kurumu yok"])
+        self.assertEqual(
+            [[s["ad"], [h["sayi"] for h in s["hucreler"]], s["toplam"]] for s in kisi["satirlar"]],
+            [
+                ["Bursa", [0, 0, 2, 0, 0], 2],
+                ["Denizli", [0, 0, 0, 1, 0], 1],
+                ["İstanbul", [0, 1, 0, 0, 0], 1],
+                ["İzmir", [1, 0, 0, 0, 0], 1],
+                ["Kurumu yok", [0, 0, 0, 0, 1], 1],
+            ],
+        )
+        self.assertEqual([h["sayi"] for h in kisi["sutun_toplamlari"]], [1, 1, 2, 1, 1])
+        self.assertEqual(kisi["satirlar"][-1]["kod"], "kurumsuz")
+        self.kullanici = SAHIP
+        self.assertEqual(self.veri("crm/sayim", liste="kisi")["toplam"], 11)
+
+    def test_kisi_cizelgesi_kisiyle_yapilan_gunluk_gorusme_sayisini_verir(self):
+        hafta = self.cizelge()
+        self.assertEqual([hafta["liste"], hafta["hafta_baslangici"]], ["kisi", "2026-11-16"])
+        self.assertEqual(
+            [[s["ad"], s["kayit_turu"], s["kayit_kodu"], s["cumle"]] for s in hafta["satirlar"]],
+            [
+                ["Elif Yıldız", "kisi", "KSI-0003", "Bu hafta bu kişiyle 1 görüşme yapıldı."],
+                ["Selin Akın", "kisi", "KSI-0001", "Bu hafta bu kişiyle 3 görüşme yapıldı."],
+            ],
+        )
+        self.assertEqual(self.dolu(hafta["satirlar"][1]), [["16", "gorusme", "2 görüşme"], ["18", "gorusme", "1 görüşme"]])
+        self.assertEqual(len(hafta["satirlar"][1]["hucreler"]), 7)
+        self.assertEqual(hafta["cumle"], "Bu hafta 2 kişiyle görüşme yapıldı.")
+        # Başka ortağın kişisi görünmez. Yönetim ekibi projenin bütün kişilerini görür.
+        self.kullanici = SAHIP
+        self.assertEqual([s["ad"] for s in self.cizelge()["satirlar"]], ["Elif Yıldız", "Onur Ege", "Selin Akın"])
+
+    def test_kisi_cizelgesi_kisinin_firsatina_yazilan_gorusmeyi_de_sayar_notu_saymaz(self):
+        # FRS-0003 fırsatının kişisi Elif Yıldız. Toplantı 15 Kasım 2026 Pazar günü yazıldı.
+        onceki = self.cizelge("2026-11-09")
+        self.assertEqual([[s["ad"], self.dolu(s)] for s in onceki["satirlar"]], [["Elif Yıldız", [["15", "gorusme", "1 görüşme"]]]])
+        self.assertEqual(onceki["cumle"], "Bu hafta 1 kişiyle görüşme yapıldı.")
+        # FRS-0001 fırsatının kişisi Selin Akın. Yeni görüşme bugüne yazılır.
+        frappe.set_user(self.kullanici)
+        govde = {"kayit_turu": "firsat", "kayit_kodu": "FRS-0001", "alanlar": {"tur": "arama", "ozet": "Teklifi sordum."}}
+        self.assertEqual(sinama.cagir("POST", "crm/hareketler", govde)[0], 201)
+        not_govdesi = {"kayit_turu": "kisi", "kayit_kodu": "KSI-0001", "metin": "Not görüşme değildir."}
+        self.assertEqual(sinama.cagir("POST", "crm/notlar", not_govdesi)[0], 201)
+        selin = next(s for s in self.cizelge()["satirlar"] if s["kayit_kodu"] == "KSI-0001")
+        self.assertEqual(self.dolu(selin), [["16", "gorusme", "2 görüşme"], ["18", "gorusme", "2 görüşme"]])
+        self.assertEqual(selin["cumle"], "Bu hafta bu kişiyle 4 görüşme yapıldı.")
+        bos = self.cizelge("2026-11-23")
+        self.assertEqual([bos["satirlar"], bos["cumle"]], [[], "Bu hafta kişilerle görüşme yapılmadı."])
+        durum, yanit = self.al("crm/is-cizelgesi", liste="kisi", hafta="2026-11-17")
+        self.assertEqual([durum, yanit["kod"], yanit["mesaj"]], [400, "hafta-gecersiz", "Hafta bir Pazartesi günü olmalı."])

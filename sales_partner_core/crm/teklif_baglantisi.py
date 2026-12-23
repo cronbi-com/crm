@@ -43,6 +43,7 @@ ACIK_UC_SINIRI = 30
 ACIK_UC_SURESI = 60
 SAYAC_ADI = "sales_partner_core.teklif_baglantisi"
 # Ön yüzün açık adresi bu site ayarından okunur. Ayar yoksa Frappe sitesinin adresi kullanılır.
+# Ayar tek adres ya da proje kodundan adrese sözlük olabilir. Sözlükte her projenin kendi adresi yazar.
 ON_YUZ_AYARI = "sp_on_yuz_adresi"
 
 
@@ -54,9 +55,16 @@ def cok_istek() -> ApiHatasi:
     return ApiHatasi(429, "cok-istek", "Çok fazla istek geldi. Biraz sonra yeniden deneyin.")
 
 
-def on_yuz_adresi() -> str:
-    """Müşterinin açacağı sitenin adresi. Sonunda eğik çizgi yoktur."""
-    return str(frappe.conf.get(ON_YUZ_AYARI) or frappe.utils.get_url()).rstrip("/")
+def on_yuz_adresi(proje: str | None = None) -> str:
+    """Müşterinin açacağı sitenin adresi. Sonunda eğik çizgi yoktur.
+
+    Ayar sözlükse projenin kendi adresi okunur. Böylece bir projenin bağlantısı öteki projenin alan adını taşımaz.
+    Projenin adresi yazılmamışsa Frappe sitesinin adresi kullanılır.
+    """
+    ayar = frappe.conf.get(ON_YUZ_AYARI)
+    if isinstance(ayar, dict):
+        ayar = ayar.get(proje) if proje else None
+    return str(ayar or frappe.utils.get_url()).rstrip("/")
 
 
 def gun_ekle(iso: str, gun_sayisi: int) -> str:
@@ -76,19 +84,19 @@ def ozet(belirtec: str) -> str:
     return hashlib.sha256(belirtec.encode("utf-8")).hexdigest()
 
 
-def baglanti_satiri(belirtec: str, bitis: str) -> dict:
+def baglanti_satiri(belirtec: str, bitis: str, proje: str | None = None) -> dict:
     yol = baglanti_yolu(belirtec)
     return {
         "belirtec": belirtec,
-        "adres": f"{on_yuz_adresi()}{yol}",
+        "adres": f"{on_yuz_adresi(proje)}{yol}",
         "yol": yol,
         "bitis_tarihi": bitis,
         "cumle": baglanti_cumlesi(bitis),
     }
 
 
-def gecerli_baglantilar(teklifler: list[str]) -> dict[str, dict]:
-    """Tekliflerin geçerli bağlantıları. `teklif adı -> bağlantı satırı` döner.
+def gecerli_baglantilar(teklifler: list[str], proje: str | None = None) -> dict[str, dict]:
+    """Tekliflerin geçerli bağlantıları. `teklif adı -> bağlantı satırı` döner. Adres çağıranın projesinin adresidir.
 
     İptal edilen ve süresi dolan bağlantı geçerli değildir. Çağıran, teklifleri görme kuralından geçirmiştir.
     """
@@ -108,7 +116,7 @@ def gecerli_baglantilar(teklifler: list[str]) -> dict[str, dict]:
             continue
         belirtec = get_decrypted_password(TABLO, s.name, "belirtec", raise_exception=False)
         if belirtec:
-            sonuc[s.teklif] = {"_ad": s.name, **baglanti_satiri(belirtec, gun(s.bitis_tarihi))}
+            sonuc[s.teklif] = {"_ad": s.name, **baglanti_satiri(belirtec, gun(s.bitis_tarihi), proje)}
     return sonuc
 
 
@@ -159,7 +167,7 @@ def baglanti_olustur(b: Baglam, kod: str) -> dict:
     # `SP CRM Teklif Baglantisi` iç tablodur. Teklifin fırsatı yukarıda görme kuralından geçti.
     belge.insert(ignore_permissions=True)
     denetim.denetim_yaz(b, "kayit-degisikligi", f"{kod} numaralı teklif için web bağlantısı oluşturdu.", _denetim_kaydi(kod))
-    return baglanti_satiri(belirtec, bitis)
+    return baglanti_satiri(belirtec, bitis, b.proje)
 
 
 def baglanti_iptal(b: Baglam, kod: str) -> None:

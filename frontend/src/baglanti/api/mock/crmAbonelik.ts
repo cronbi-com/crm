@@ -7,6 +7,8 @@
  * - Onay bitiş gününü bir dönem uzatır ve aboneliği etkin yapar. Süre dolmuşsa dönem bugünden başlar.
  * - Karar verilmiş bildirim değişmez. Aynı dekont numarası ikinci kez bildirilemez.
  * - Ödeme sağlayıcısı yoktur. Kart bilgisi istenmez ve tutulmaz.
+ * - Abonelik ve ödeme bildirimleri projeye özeldir. Başka projenin ödemesi 404 alır.
+ *   Dekont numarası projenin içinde tektir. Öteki projedeki aynı numara engel olmaz.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { haftaGunluTarih, kurussuzTutarMetni } from './bicim';
@@ -92,9 +94,8 @@ function odemeSatiri(o: OdemeBildirimiKaydi): Sema<'CrmAbonelikOdemesi'> {
 function abonelikYaniti(b: Baglam): Sema<'CrmAbonelik'> {
   const depo = crmDeposu();
   const a = depo.abonelik;
-  const etkin = depo.kullanicilar.filter(
-    (k) => k.durum === 'etkin' && (k.ortak_kodu === null || k.ortak_kodu.startsWith(`${b.proje}-`)),
-  ).length;
+  // Kullanıcı listesi projeye özeldir. Yalnız bu projenin etkin kullanıcıları sayılır.
+  const etkin = depo.kullanicilar.filter((k) => k.durum === 'etkin').length;
   const bekleyen = depo.odemeBildirimleri.filter((o) => o.durum === 'onay-bekliyor').length;
   return {
     ...a,

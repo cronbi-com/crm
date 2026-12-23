@@ -473,9 +473,133 @@ def _sayim(kayitlar: list[dict], basliklar: tuple[str, str], satirlar: list[dict
     }
 
 
-def sayim(b: Baglam, liste: str | None) -> dict:
-    """Adayları kaynak ve duruma, kurumları sektör ve şehre göre sayar."""
+# --- Liste hunisi: kişi, kurum ve görev listesinin hunisi ----------------------------------------
+# Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmListeHunisi.ts`.
+# Teklif adımına ulaşan aşamalar. Kaybedilen fırsat bu adıma ulaşmış sayılmaz.
+TEKLIF_VE_SONRASI = ("teklif", "pazarlik", "kazanildi")
+# Kişi ve kurum hunisinin dile bağlı parçaları: (ilk adımın adı, yalın ad, -in hâli, -le hâli).
+ILISKI_METINLERI = {"kisi": ("Kişi", "kişi", "kişinin", "kişiyle"), "kurum": ("Kurum", "kurum", "kurumun", "kurumla")}
+
+
+def _huni_adimlari(adimlar: list[tuple[str, str, int, str]]) -> list[dict]:
+    """Adımları kurar. Her adımın oranı ilk adıma göredir. İlk adımda kayıt yoksa oran yoktur."""
+    ilk = adimlar[0][2] if adimlar else 0
+    return [
+        {"kod": kod, "ad": ad, "ulasan_sayisi": sayi, "ilk_adima_orani": oran(sayi, ilk), "cumle": cumle}
+        for kod, ad, sayi, cumle in adimlar
+    ]
+
+
+def _iliski_hunisi(liste: str, kayitlar: list[dict], firsatlar: list[dict], alan: str) -> dict:
+    """Kişi ve kurum hunisi. Kayıt, görünen fırsatlarından en ileri olanın adımına kadar sayılır."""
+    ilk_ad, yalin, tamlayan, birlikte = ILISKI_METINLERI[liste]
+    firsatli = teklifli = kazanilan = 0
+    for kayit in kayitlar:
+        asamalar = [f["asama"] for f in firsatlar if f[alan] == kayit["kod"]]
+        if not asamalar:
+            continue
+        firsatli += 1
+        teklifli += any(a in TEKLIF_VE_SONRASI for a in asamalar)
+        kazanilan += "kazanildi" in asamalar
+    toplam_sayi = len(kayitlar)
+    ozet = f"{toplam_sayi} {tamlayan} {kazanilan} tanesiyle satış kazanıldı."
+    if toplam_sayi == 0:
+        ozet = f"Henüz {yalin} yok."
+    elif kazanilan == 0:
+        ozet = f"{toplam_sayi} {birlikte} henüz satış kazanılmadı."
+    return {
+        "liste": liste,
+        "adimlar": _huni_adimlari(
+            [
+                (liste, ilk_ad, toplam_sayi, f"Listenizde {yalin} yok." if toplam_sayi == 0 else f"Listenizde {toplam_sayi} {yalin} var."),
+                ("firsat", "Fırsatı olan", firsatli, f"Fırsatı olan {yalin} yok." if firsatli == 0 else f"{firsatli} {tamlayan} fırsatı var."),
+                ("teklif", "Teklif alan", teklifli, f"Teklif alan {yalin} yok." if teklifli == 0 else f"{teklifli} {yalin} teklif aldı."),
+                ("kazanildi", "Kazanılan", kazanilan, f"Satış kazanılan {yalin} yok." if kazanilan == 0 else f"{kazanilan} {birlikte} satış kazanıldı."),
+            ]
+        ),
+        "cumle": ozet,
+    }
+
+
+def _gorev_hunisi(d: Depo) -> dict:
+    """Görev hunisi. Günü gelen görev, günü bugün ya da daha önce olan görevdir.
+
+    Tamamlanan ve zamanında tamamlanan adımları yalnız günü gelen görevleri sayar.
+    Günü gelmeyen görev erken tamamlansa da yalnız ilk adımda sayılır. Böylece her adım bir öncekinin içinde kalır.
+    """
+    gorevler = d.gorevler
+    gunu_gelen = [g for g in gorevler if g["bitis_tarihi"] <= d.bugun]
+    tamamlanan = [g for g in gunu_gelen if g["durum"] == "tamamlandi"]
+    zamaninda = [g for g in tamamlanan if g["_tamamlanma"] and g["_tamamlanma"] <= g["bitis_tarihi"]]
+    acilan, gelen, biten, vaktinde = len(gorevler), len(gunu_gelen), len(tamamlanan), len(zamaninda)
+    ozet = f"Günü gelen {gelen} görevin {biten} tanesi tamamlandı."
+    if acilan == 0:
+        ozet = "Henüz görev yok."
+    elif gelen == 0:
+        ozet = "Günü gelen görev yok."
+    elif biten == 0:
+        ozet = f"Günü gelen {gelen} görevin hiçbiri tamamlanmadı."
+    return {
+        "liste": "gorev",
+        "adimlar": _huni_adimlari(
+            [
+                ("acilan", "Açılan görev", acilan, "Henüz görev açılmadı." if acilan == 0 else f"{acilan} görev açıldı."),
+                ("gunu-gelen", "Günü gelen", gelen, "Günü gelen görev yok." if gelen == 0 else f"{gelen} görevin günü geldi."),
+                (
+                    "tamamlanan",
+                    "Tamamlanan",
+                    biten,
+                    "Günü gelen görevlerden tamamlanan yok." if biten == 0 else f"Günü gelen görevlerin {biten} tanesi tamamlandı.",
+                ),
+                (
+                    "zamaninda",
+                    "Zamanında tamamlanan",
+                    vaktinde,
+                    "Gününde tamamlanan görev yok." if vaktinde == 0 else f"{vaktinde} görev gününde ya da daha önce tamamlandı.",
+                ),
+            ]
+        ),
+        "cumle": ozet,
+    }
+
+
+def liste_hunisi(b: Baglam, liste: str | None) -> dict:
+    """`GET /crm/liste-hunisi`. Kişi, kurum ya da görev listesinin hunisi. Yalnız görünen kayıtlar sayılır."""
     d = Depo(b)
+    if liste == "kisi":
+        return _iliski_hunisi("kisi", d.kisiler, d.firsatlar, "kisi_kodu")
+    if liste == "kurum":
+        return _iliski_hunisi("kurum", d.kurumlar, d.firsatlar, "kurum_kodu")
+    if liste == "gorev":
+        return _gorev_hunisi(d)
+    raise liste_gecersiz()
+
+
+def _kisi_sayimi(d: Depo) -> dict:
+    """Kişileri kurumunun şehrine ve sektörüne göre sayar.
+
+    Kurumu olmayan kişi "Kurumu yok" satırında ve sütununda sayılır. Kullanıcının göremediği kurum da kurumu yok sayılır.
+    Böylece başkasının kurumu sızmaz. "Kurumu yok" satırı ve sütunu sonda durur. Kurumsuz kişi yoksa ikisi de dönmez.
+    """
+    kisiler = []
+    for k in d.kisiler:
+        kurum = d.bul("kurum", k["kurum_kodu"]) if k["kurum_kodu"] else None
+        kisiler.append({"sehir": kurum["sehir"] if kurum else KURUMSUZ, "sektor": kurum["sektor"] if kurum else KURUMSUZ})
+
+    def boyut(alan: str) -> list[dict]:
+        degerler = [k[alan] for k in kisiler]
+        adlar = sorted({ad for ad in degerler if ad != KURUMSUZ}, key=tr_anahtar)
+        son = [{"kod": KURUMSUZ, "ad": "Kurumu yok"}] if KURUMSUZ in degerler else []
+        return [*({"kod": ad, "ad": ad} for ad in adlar), *son]
+
+    return _sayim(kisiler, ("Şehir", "Sektör"), boyut("sehir"), boyut("sektor"), ("sehir", "sektor"))
+
+
+def sayim(b: Baglam, liste: str | None) -> dict:
+    """Adayları kaynak ve duruma, kurumları sektör ve şehre, kişileri kurumunun şehrine ve sektörüne göre sayar."""
+    d = Depo(b)
+    if liste == "kisi":
+        return _kisi_sayimi(d)
     if liste == "aday":
         return _sayim(
             d.adaylar,

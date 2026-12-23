@@ -9,6 +9,14 @@ Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmUrun.ts`.
 Ürünler Frappe CRM'in `CRM Product` tablosundadır. Fiyatlar Türk lirasıdır ve KDV hariçtir.
 KDV yüzdesi `sp_kdv_yuzdesi`, özellikler `sp_ozellikler` alanındadır. Her satır bir özelliktir.
 Sözleşmedeki `etkin`, kaydın `disabled` alanının tersidir. Sözleşmedeki `surum`, kaydın `modified` değeridir.
+
+Katalog projeye aittir. Ürünün projesi `sp_proje` alanındadır. Proje oturumdan gelir, istekten gelmez.
+- Her proje yalnız kendi ürünlerini görür, değiştirir ve teklife ekler.
+- Başka projenin ürün kodu bilinmeyen kod sayılır: düzenleme 404 döner, teklif kalemi reddedilir.
+- Ad denetimi projenin içinde yapılır. İki proje aynı adla ürün açabilir.
+- Projesi yazılmamış ürün sitenin varsayılan projesine aittir. Bu ürün Frappe CRM ekranından eklenmiştir.
+- Aynı kural Frappe'nin kendi yollarında da geçerlidir: liste sorgusu ve tek kayıt izni projeye bakar.
+  Kancalar `crm/proje_izni.py` dosyasındadır. O kancalar yalnız profili olan kullanıcıda çalışır.
 """
 
 import re
@@ -21,7 +29,7 @@ from sales_partner_core.crm import denetim
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
-from sales_partner_core.crm.yetki import izinler
+from sales_partner_core.crm.yetki import izinler, projesinde
 
 TABLO = "CRM Product"
 KOD_ONEKI = "URN"
@@ -63,14 +71,16 @@ def ozellikleri_oku(metin) -> list[str]:
     return ozellikler
 
 
-def urunler() -> list[dict]:
-    """Katalogdaki bütün ürünler. Kapalı ürün de listededir."""
-    satirlar = frappe.get_list(
-        TABLO,
-        fields=["name", "product_name", "standard_rate", "sp_kdv_yuzdesi", "sp_ozellikler", "disabled", "modified"],
-        order_by="name asc",
-        limit=OKUMA_SINIRI,
-    )
+ALANLAR = [
+    "name", "product_name", "standard_rate", "sp_kdv_yuzdesi", "sp_ozellikler", "disabled", "modified", "sp_proje",
+]
+
+
+def urunler(proje: str | None) -> list[dict]:
+    """Projenin kataloğundaki bütün ürünler. Kapalı ürün de listededir. Başka projenin ürünü listede yoktur."""
+    if not proje:
+        return []
+    satirlar = frappe.get_list(TABLO, fields=ALANLAR, order_by="name asc", limit=OKUMA_SINIRI)
     return [
         {
             "kod": s.name,
@@ -82,16 +92,17 @@ def urunler() -> list[dict]:
             "surum": str(s.modified),
         }
         for s in satirlar
+        if projesinde(s.sp_proje, proje)
     ]
 
 
-def acik_urunler() -> list[dict]:
-    """Yeni teklifte seçilebilen ürünler."""
-    return [u for u in urunler() if u["etkin"]]
+def acik_urunler(proje: str | None) -> list[dict]:
+    """Projenin yeni teklifte seçilebilen ürünleri."""
+    return [u for u in urunler(proje) if u["etkin"]]
 
 
-def urun_secenekleri() -> list[dict]:
-    return [{"kod": u["kod"], "ad": u["ad"]} for u in acik_urunler()]
+def urun_secenekleri(proje: str | None) -> list[dict]:
+    return [{"kod": u["kod"], "ad": u["ad"]} for u in acik_urunler(proje)]
 
 
 def _sayi(deger: float) -> float | int:
@@ -114,7 +125,7 @@ def urun_satiri(u: dict) -> dict:
 
 
 def urun_listesi(b: Baglam) -> dict:
-    liste = urunler()
+    liste = urunler(b.proje)
     acik = len([u for u in liste if u["etkin"]])
     return {
         "urunler": [urun_satiri(u) for u in liste],
@@ -141,17 +152,28 @@ def _alanlari_oku(alanlar) -> dict:
     }
 
 
-def _ad_bos_olmali(ad: str, haric: str | None = None) -> None:
-    """Aynı adla başka ürün varsa 409 verir. Karşılaştırma Türkçe kurala göre büyük küçük harfe bakmaz."""
-    if any(u["kod"] != haric and kucuk(u["ad"]) == kucuk(ad) for u in urunler()):
+def _ad_bos_olmali(proje: str, ad: str, haric: str | None = None) -> None:
+    """Projede aynı adla başka ürün varsa 409 verir. Karşılaştırma Türkçe kurala göre büyük küçük harfe bakmaz.
+
+    Başka projenin ürün adı denetime girmez. Böylece yanıt öteki projenin kataloğunu ele vermez.
+    """
+    if any(u["kod"] != haric and kucuk(u["ad"]) == kucuk(ad) for u in urunler(proje)):
         raise ad_var()
 
 
-def _sonraki_kod() -> str:
-    """Sıradaki ürün kodu. Örnek: URN-0009. Sayım var olan en büyük numaradan sürer."""
-    # Sistem işi: yalnız kodlar okunur. Kod sırası kullanıcının görebildiği ürünlere bağlı olmamalıdır.
-    numaralar = [int(e.group(1)) for e in map(_KOD.match, frappe.get_all(TABLO, pluck="name", limit=OKUMA_SINIRI)) if e]
-    return f"{KOD_ONEKI}-{max(numaralar, default=0) + 1:04d}"
+def _sonraki_kod(proje: str) -> str:
+    """Sıradaki ürün kodu. Örnek: URN-0009. Sayım projenin en büyük numarasından sürer.
+
+    Kod kaydın adıdır ve sitede tektir. Sıradaki numarayı başka proje almışsa bir sonraki boş numara verilir.
+    """
+    # Sistem işi: yalnız kodlar ve projeleri okunur. Kullanıcıya yalnız yeni ürünün kodu döner.
+    satirlar = frappe.get_all(TABLO, fields=["name", "sp_proje"], limit=OKUMA_SINIRI)
+    dolu = {s.name for s in satirlar}
+    kendi = [int(e.group(1)) for s in satirlar if projesinde(s.sp_proje, proje) and (e := _KOD.match(s.name))]
+    numara = max(kendi, default=0) + 1
+    while f"{KOD_ONEKI}-{numara:04d}" in dolu:
+        numara += 1
+    return f"{KOD_ONEKI}-{numara:04d}"
 
 
 def _doldur(belge, alanlar: dict) -> None:
@@ -161,26 +183,29 @@ def _doldur(belge, alanlar: dict) -> None:
     belge.sp_ozellikler = "\n".join(alanlar["ozellikler"]) or None
 
 
-def _satir(kod: str) -> dict:
-    return urun_satiri(next(u for u in urunler() if u["kod"] == kod))
+def _satir(b: Baglam, kod: str) -> dict:
+    return urun_satiri(next(u for u in urunler(b.proje) if u["kod"] == kod))
 
 
 def urun_ekle(b: Baglam, govde) -> dict:
     _yonetici(b)
     alanlar = _alanlari_oku(nesne(govde).get("alanlar"))
-    _ad_bos_olmali(alanlar["ad"])
+    _ad_bos_olmali(b.proje, alanlar["ad"])
     belge = frappe.new_doc(TABLO)
-    belge.product_code = _sonraki_kod()
+    belge.product_code = _sonraki_kod(b.proje)
+    # Proje oturumdan gelir. İstek gövdesindeki proje değeri okunmaz.
+    belge.sp_proje = b.proje
     _doldur(belge, alanlar)
     # Frappe CRM'in kendi izni de denetlenir. Yönetim ekibinin `Sales Manager` rolü ürün ekleyebilir.
     belge.insert()
     denetim.denetim_yaz(b, "ayar", f"“{alanlar['ad']}” adlı ürünü kataloğa ekledi.")
-    return _satir(belge.name)
+    return _satir(b, belge.name)
 
 
 def urun_guncelle(b: Baglam, kod: str, govde) -> dict:
     _yonetici(b)
-    if not frappe.db.exists(TABLO, kod):
+    # Liste yalnız çağıranın projesinin ürünlerini taşır. Başka projenin ürünü bulunamaz.
+    if not any(u["kod"] == kod for u in urunler(b.proje)):
         raise kayit_yok()
     govde = nesne(govde)
     etkin = govde.get("etkin")
@@ -188,7 +213,7 @@ def urun_guncelle(b: Baglam, kod: str, govde) -> dict:
         raise ApiHatasi(400, "alan-eksik", "Değişecek bilgiyi gönderin.")
     alanlar = _alanlari_oku(govde["alanlar"]) if "alanlar" in govde else None
     if alanlar:
-        _ad_bos_olmali(alanlar["ad"], haric=kod)
+        _ad_bos_olmali(b.proje, alanlar["ad"], haric=kod)
     belge = frappe.get_doc(TABLO, kod, for_update=True)
     belge.check_permission("write")
     if govde.get("surum") != str(belge.modified):
@@ -202,4 +227,4 @@ def urun_guncelle(b: Baglam, kod: str, govde) -> dict:
     if not alanlar:
         yapilan = "kapattı" if belge.disabled else "açtı"
     denetim.denetim_yaz(b, "ayar", f"“{belge.product_name}” adlı ürünü {yapilan}.")
-    return _satir(kod)
+    return _satir(b, kod)

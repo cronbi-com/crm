@@ -3861,7 +3861,7 @@ CrmIsCizelgesiHucresi:
       description: >-
         Günün satırdaki anlamı. `bos` o gün bir şey yok demektir. `gun` tek günlük iştir.
         `baslangic` sürenin ilk günü, `sure` ara günü, `bitis` son günüdür. `is` o gündeki iş
-        sayısıdır.
+        sayısıdır. `gorusme` o gün yapılan görüşme sayısıdır.
       enum:
         - bos
         - gun
@@ -3869,12 +3869,15 @@ CrmIsCizelgesiHucresi:
         - sure
         - bitis
         - is
+        - gorusme
     metin:
       type: string
       description: Hücrede yazan kısa metin. Sunucu yazar. Boş günde boş metindir.
 CrmIsCizelgesiSatiri:
   type: object
-  description: Zaman çizelgesinin bir satırı. Satır bir görev, bir destek talebi ya da bir kurumdur.
+  description: >-
+    Zaman çizelgesinin bir satırı. Satır bir görev, bir destek talebi, bir kurum ya da bir
+    kişidir.
   required:
     - anahtar
     - ad
@@ -3888,7 +3891,7 @@ CrmIsCizelgesiSatiri:
       description: Satırın benzersiz kimliği.
     ad:
       type: string
-      description: Satırın adı. Görevin başlığı, talebin konusu ya da kurumun adıdır.
+      description: Satırın adı. Görevin başlığı, talebin konusu, kurumun adı ya da kişinin adıdır.
     kayit_turu:
       $ref: ../openapi.yaml#/components/schemas/CrmKayitTuru
     kayit_kodu:
@@ -3906,7 +3909,8 @@ CrmIsCizelgesi:
   type: object
   description: >-
     Bir haftanın iş çizelgesi. Görevlerin gününü, destek taleplerinin açılıştan son güne kadar
-    süresini ya da kurumların günlük iş sayısını gösterir. Bütün yerleşimi sunucu hesaplar.
+    süresini, kurumların günlük iş sayısını ya da kişilerle yapılan günlük görüşme sayısını
+    gösterir. Bütün yerleşimi sunucu hesaplar.
   required:
     - liste
     - hafta_baslangici
@@ -3923,6 +3927,7 @@ CrmIsCizelgesi:
         - gorev
         - talep
         - kurum
+        - kisi
     hafta_baslangici:
       $ref: ../openapi.yaml#/components/schemas/Tarih
     onceki_hafta:
@@ -3956,6 +3961,63 @@ CrmIsCizelgesi:
     cumle:
       type: string
       description: Haftayı özetleyen cümle. Sunucu yazar.
+CrmListeHuniAdimi:
+  type: object
+  description: Liste hunisinin bir adımı. Sayıyı, oranı ve cümleyi sunucu verir.
+  required:
+    - kod
+    - ad
+    - ulasan_sayisi
+    - ilk_adima_orani
+    - cumle
+  properties:
+    kod:
+      type: string
+      description: >-
+        Adımın kodu. Kişi hunisinde `kisi`, `firsat`, `teklif`, `kazanildi`. Kurum hunisinde
+        `kurum`, `firsat`, `teklif`, `kazanildi`. Görev hunisinde `acilan`, `gunu-gelen`,
+        `tamamlanan`, `zamaninda`.
+    ad:
+      type: string
+      description: Adımın ekranda yazan adı.
+    ulasan_sayisi:
+      type: integer
+      description: Bu adıma ulaşan kayıt sayısı. Sonraki adımlara ulaşanlar da sayılır.
+    ilk_adima_orani:
+      description: >-
+        Bu adıma ulaşan kayıtların ilk adımdaki kayıtlara oranı. İlk adımda 1 olur. İlk adımda
+        kayıt yoksa `null` olur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/Oran
+        - type: 'null'
+    cumle:
+      type: string
+      description: Adımı anlatan cümle. Sunucu yazar.
+CrmListeHunisi:
+  type: object
+  description: >-
+    Kişi, kurum ya da görev listesinin hunisi. Her adım bir önceki adımın içindedir. Bütün
+    sayıları, oranları ve cümleleri sunucu hesaplar.
+  required:
+    - liste
+    - adimlar
+    - cumle
+  properties:
+    liste:
+      type: string
+      description: Huninin listesi.
+      enum:
+        - kisi
+        - kurum
+        - gorev
+    adimlar:
+      type: array
+      description: Huninin adımları, sırayla.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmListeHuniAdimi
+    cumle:
+      type: string
+      description: Huniyi özetleyen cümle. Sunucu yazar.
 CrmTalepHunisi:
   type: object
   description: >-

@@ -115,8 +115,10 @@ class FrappeDepo(Depo):
     def ortaklar(self, proje=None) -> list:
         return _oku(ORTAK, _suzgec(proje=proje))
 
-    def turler(self) -> list:
-        return _oku(TUR)
+    def turler(self, proje=None) -> list:
+        # Hazır türlerin projesi boştur ve bütün projelerde ortaktır. Projenin eklediği tür yalnız o projenindir.
+        satirlar = frappe.get_all(TUR, fields=["veri", "proje"], order_by=SIRALAMA)
+        return [json.loads(s.veri) for s in satirlar if not s.proje or proje is None or s.proje == proje]
 
     def kural_setleri(self, proje=None) -> list:
         return _oku(KURAL, _suzgec(proje=proje))
@@ -191,8 +193,11 @@ class FrappeDepo(Depo):
         _yaz(ORTAK, ortak["kod"], ortak, sutunlar)
         self._ortak_projeleri = None
 
-    def tur_ekle(self, tur: dict) -> None:
-        _yaz(TUR, tur["kod"], tur, {"ad": tur["ad"], "odeme_bicimi": tur["odeme_bicimi"]})
+    def tur_ekle(self, tur: dict, proje=None) -> None:
+        # Kaydın adı sitede tektir. Projenin türünde ad projenin kodunu da taşır.
+        # Böylece iki proje aynı kısa adı kullanır ve biri ötekinin türünün üstüne yazamaz.
+        anahtar = f"{proje}|{tur['kod']}" if proje else tur["kod"]
+        _yaz(TUR, anahtar, tur, {"ad": tur["ad"], "odeme_bicimi": tur["odeme_bicimi"], "proje": proje})
 
     def kural_seti_yaz(self, kural: dict) -> None:
         sutunlar = {a: kural.get(a) for a in ("proje", "tur", "surum", "durum", "yururluk_tarihi")}

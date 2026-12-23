@@ -270,6 +270,7 @@ YOLLAR = [
     ("GET", r"crm/gruplar", uc(gorunum.gruplar, sorgu=("liste",))),
     ("GET", r"crm/aday-hunisi", uc(gorunum.aday_hunisi)),
     ("GET", r"crm/sayim", uc(gorunum.sayim, sorgu=("liste",))),
+    ("GET", r"crm/liste-hunisi", uc(gorunum.liste_hunisi, sorgu=("liste",))),
     ("GET", r"crm/rapor", uc(gorunum.rapor)),
     ("GET", r"crm/zaman-cizelgesi", uc(gorunum.zaman_cizelgesi, sorgu=("hafta", "kayit_turu"))),
     ("GET", r"crm/is-cizelgesi", uc(is_cizelgesi.is_cizelgesi, sorgu=("liste", "hafta"))),

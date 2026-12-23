@@ -8,6 +8,10 @@
  * - Sıradaki işi, eksik bilgiyi, sonraki aşamayı ve "gecikti" bilgisini burası hesaplar.
  * - Formlar şemadan çizilir. Gelen değerler aynı şemayla burada doğrulanır.
  * - Yazma isteği okunan sürümü geri gönderir. Sürüm eskiyse 409 döner.
+ * - Proje oturumdan gelir. İstekte proje parametresi yoktur. Ürünler, kurlar, e-posta ayarları,
+ *   e-posta kaydı, hazır yanıtlar, çözüm süreleri, destek talepleri, abonelik, ödeme bildirimleri,
+ *   kullanıcılar, denetim kaydı, bildirimler, hesap bağlantıları ve özel alan tanımları projeye
+ *   özeldir. Başka projenin kodu bilinmeyen kod gibidir.
  *
  * Değişiklikler bellekte durur. Sayfa yenilenince örnek veri başa döner.
  */
@@ -21,18 +25,21 @@ import {
   FIRSATLAR,
   GOREVLER,
   HAREKETLER,
+  KISI_GORUSMELERI,
   KAYIP_NEDENLERI,
   KISILER,
   KURUMLAR,
   NOTLAR,
+  PROJE_KURLARI,
+  PROJE_URUNLERI,
   TEKLIFLER,
-  URUNLER,
   kalemiSabitle,
   type AdayKaydi,
   type FirsatKaydi,
   type GorevKaydi,
   type HareketKaydi,
   type KisiKaydi,
+  type KurTablosu,
   type KurumKaydi,
   type OzelDegerler,
   type NotKaydi,
@@ -41,22 +48,24 @@ import {
   type UrunKaydi,
 } from './crmVeri';
 import {
-  HAZIR_YANITLAR,
+  PROJE_COZUM_SURELERI,
+  PROJE_HAZIR_YANITLARI,
   TALEP_MESAJLARI,
   TALEPLER,
+  type CozumSureleri,
   type HazirYanitKaydi,
   type TalepKaydi,
   type TalepMesajiKaydi,
 } from './crmDestekVeri';
 import { epostaBaslangici, type EpostaDurumu } from './crmEpostaVeri';
 import {
-  ABONELIK,
-  BILDIRIMLER,
   EKLER,
-  KULLANICILAR,
-  ODEME_BILDIRIMLERI,
-  OZEL_ALANLAR,
-  PERSONEL_DENETIMI,
+  PROJE_ABONELIKLERI,
+  PROJE_BILDIRIMLERI,
+  PROJE_KULLANICILARI,
+  PROJE_ODEME_BILDIRIMLERI,
+  PROJE_OZEL_ALANLARI,
+  PROJE_PERSONEL_DENETIMI,
   type AbonelikKaydi,
   type BildirimKaydi,
   type DenetimEylemi,
@@ -70,11 +79,13 @@ import {
 import {
   BAGLANTI_KURULUMU,
   BAGLANTI_TURLERI,
-  BAGLANTILAR,
+  PROJE_BAGLANTILARI,
   type BaglantiKaydi,
   type BaglantiTuru,
 } from './crmBaglantiVeri';
-import type { Rol, Sema } from './tipler';
+import { SEGIKA_FIRSATLARI, SEGIKA_KISILERI, SEGIKA_KURUMLARI } from './crmSegikaVeri';
+import { ornekProje } from './oturumDurumu';
+import type { Proje, Rol, Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
 
@@ -84,11 +95,45 @@ type Alanlar = Record<string, unknown>;
 
 const BUGUN = meta.bugun;
 const NOT_EN_UZUN = 1000;
-/** Yönetim ekibinin eklediği kaydın ilk sorumlusu. Ekip sonra başkasına atar. */
-const VARSAYILAN_SAHIP = 'istoc-cozum-01';
+/** Yönetim ekibinin eklediği kaydın ilk sorumlusu. Kendi projesinin ortağıdır. Ekip sonra başkasına atar. */
+const varsayilanSahip = (b: Baglam) => `${b.proje}-cozum-01`;
+/** Segika'nın örnek kodları bu sayıdan sonra başlar. Böylece bir kod iki projede birden olmaz. */
+const SEGIKA_KOD_TABANI = 5000;
 const GORUSME_TURLERI = new Set<HareketKaydi['tur']>(['arama', 'eposta', 'toplanti', 'ziyaret']);
 
-export interface Depo {
+/**
+ * Her projenin kendine ait verisi. Kullanıcı yalnız kendi projesinin satırlarını görür ve değiştirir.
+ * Proje oturumdan gelir. İstekte proje parametresi yoktur. Başka projenin kodu bilinmeyen kod gibidir.
+ */
+export interface ProjeDeposu {
+  /** Ürün kataloğu. Teklif yalnız kendi projesinin ürününü kabul eder. */
+  urunler: UrunKaydi[];
+  /** Kur tablosu. Teklif kendi projesinin kuruyla çevrilir. */
+  kurlar: KurTablosu;
+  /** E-posta ayarları, imzalar ve gönderim kaydı. */
+  eposta: EpostaDurumu;
+  hazirYanitlar: HazirYanitKaydi[];
+  /** Destek taleplerinin önceliğe göre çözüm süreleri. */
+  cozumSureleri: CozumSureleri;
+  abonelik: AbonelikKaydi;
+  odemeBildirimleri: OdemeBildirimiKaydi[];
+  /** Projenin kullanıcıları. Kullanıcı sınırı yalnız bu listeyi sayar. */
+  kullanicilar: KullaniciKaydi[];
+  talepler: TalepKaydi[];
+  talepMesajlari: TalepMesajiKaydi[];
+  denetim: DenetimKaydi[];
+  /** Şirketin kayıt formlarına eklediği alanlar. Form şeması ve aktarım sütunları bunlardan kurulur. */
+  ozelAlanlar: OzelAlanKaydi[];
+  /** Kullanıcıların bildirimleri. Aynı kişi her projede yalnız o projenin bildirimini görür. */
+  bildirimler: BildirimKaydi[];
+  /** Kullanıcıların e-posta ve takvim bağlantıları. Aynı kişi her projede ayrıca bağlanır. */
+  baglantilar: BaglantiKaydi[];
+  /** Başlatılan ama henüz onaylanmayan bağlantılar: `kullanıcı|tür`. */
+  bekleyenBaglantilar: Set<string>;
+}
+
+/** Tek listede duran veri. Bu kayıtların görünürlüğünü kaydın sahibi olan ortağın projesi belirler. */
+interface OrtakDepo {
   adaylar: AdayKaydi[];
   firsatlar: FirsatKaydi[];
   kisiler: KisiKaydi[];
@@ -98,113 +143,164 @@ export interface Depo {
   hareketler: HareketKaydi[];
   teklifler: TeklifKaydi[];
   teklifBaglantilari: TeklifBaglantisiKaydi[];
-  urunler: UrunKaydi[];
-  eposta: EpostaDurumu;
   ekler: EkKaydi[];
-  ozelAlanlar: OzelAlanKaydi[];
-  bildirimler: BildirimKaydi[];
-  kullanicilar: KullaniciKaydi[];
-  denetim: DenetimKaydi[];
-  abonelik: AbonelikKaydi;
-  odemeBildirimleri: OdemeBildirimiKaydi[];
-  talepler: TalepKaydi[];
-  talepMesajlari: TalepMesajiKaydi[];
-  hazirYanitlar: HazirYanitKaydi[];
-  /** Kullanıcıların e-posta ve takvim bağlantıları. */
-  baglantilar: BaglantiKaydi[];
-  /** Yöneticinin sunucuda kurduğu bağlantılar. */
+  /**
+   * Yöneticinin sunucuda kurduğu bağlantı türleri. Bu ayar sunucunun kurulumudur.
+   * Uygulamadan değişmez ve bütün projeler için aynıdır.
+   */
   baglantiKurulumu: Record<BaglantiTuru, boolean>;
-  /** Başlatılan ama henüz onaylanmayan bağlantılar: `kullanıcı|tür`. */
-  bekleyenBaglantilar: Set<string>;
 }
+
+/**
+ * İşleyicilerin okuduğu depo. Projeye özel alanlar oturumdaki kullanıcının projesini gösterir.
+ * Örneğin `depo.urunler` İstoç oturumunda İstoç'un, Segika oturumunda Segika'nın kataloğudur.
+ */
+export interface Depo extends OrtakDepo, ProjeDeposu {}
 
 const ikiHane = (sayi: number) => String(sayi).padStart(2, '0');
 
 /**
  * Denetim kaydının başlangıcı. Ortakların geçmiş işlemleri kayıt geçmişinden türetilir.
  * Yönetim ekibinin geçmiş işlemleri eklenir. Satırlar zamana göre sıralanır ve kodlanır.
+ * Her projenin kaydı ayrıdır. Örnek geçmiş kayıtları İstoç'a aittir.
  */
-function baslangicDenetimi(): DenetimKaydi[] {
+function baslangicDenetimi(proje: Proje): DenetimKaydi[] {
   const adlar = new Map<string, string>([
     ...ADAYLAR.map((a): [string, string] => [a.kod, a.ad]),
     ...FIRSATLAR.map((f): [string, string] => [f.kod, f.ad]),
   ]);
-  const ortaklar = HAREKETLER.map((h, sira): Omit<DenetimKaydi, 'kod'> => {
-    const ad = adlar.get(h.kayit_kodu) ?? h.kayit_kodu;
-    const yapan = ortakHaritasi.get(h.yapan_kodu)?.ad ?? 'Çözüm ortağı';
-    const tur = h.kayit_turu === 'aday' ? 'aday' : 'fırsat';
-    let ne = `“${ad}” kaydına görüşme yazdı.`;
-    if (h.tur === 'kayit') ne = `“${ad}” adlı ${tur} kaydını ekledi.`;
-    else if (h.tur === 'durum' && h.asama) ne = `“${ad}” adlı fırsatı “${h.ek}” aşamasına taşıdı.`;
-    else if (h.tur === 'durum') ne = `“${ad}” adlı adayın durumunu “${h.ek}” yaptı.`;
-    return {
-      zaman: `${h.tarih}T${ikiHane(10 + (sira % 8))}:${ikiHane((sira * 7) % 60)}:00+03:00`,
-      yapan: h.yapan_kodu,
-      yapan_adi: yapan,
-      eylem: h.tur === 'kayit' ? 'kayit-ekleme' : 'kayit-degisikligi',
-      cumle: `${yapan} ${ne}`,
-      kayit_kodu: h.kayit_kodu,
-      kayit_adi: ad,
-    };
-  });
-  return [...ortaklar, ...PERSONEL_DENETIMI]
+  const ortaklar = HAREKETLER.filter((h) => h.yapan_kodu.startsWith(`${proje}-`)).map(
+    (h, sira): Omit<DenetimKaydi, 'kod'> => {
+      const ad = adlar.get(h.kayit_kodu) ?? h.kayit_kodu;
+      const yapan = ortakHaritasi.get(h.yapan_kodu)?.ad ?? 'Çözüm ortağı';
+      const tur = h.kayit_turu === 'aday' ? 'aday' : 'fırsat';
+      let ne = `“${ad}” kaydına görüşme yazdı.`;
+      if (h.tur === 'kayit') ne = `“${ad}” adlı ${tur} kaydını ekledi.`;
+      else if (h.tur === 'durum' && h.asama) {
+        ne = `“${ad}” adlı fırsatı “${h.ek}” aşamasına taşıdı.`;
+      } else if (h.tur === 'durum') ne = `“${ad}” adlı adayın durumunu “${h.ek}” yaptı.`;
+      return {
+        zaman: `${h.tarih}T${ikiHane(10 + (sira % 8))}:${ikiHane((sira * 7) % 60)}:00+03:00`,
+        yapan: h.yapan_kodu,
+        yapan_adi: yapan,
+        eylem: h.tur === 'kayit' ? 'kayit-ekleme' : 'kayit-degisikligi',
+        cumle: `${yapan} ${ne}`,
+        kayit_kodu: h.kayit_kodu,
+        kayit_adi: ad,
+      };
+    },
+  );
+  const taban = proje === 'segika' ? SEGIKA_KOD_TABANI : 0;
+  return [...ortaklar, ...PROJE_PERSONEL_DENETIMI[proje]]
     .sort((x, y) => x.zaman.localeCompare(y.zaman))
-    .map((kayit, sira) => ({ ...kayit, kod: `DNT-${String(sira + 1).padStart(4, '0')}` }));
+    .map((kayit, sira) => ({
+      ...kayit,
+      kod: `DNT-${String(taban + sira + 1).padStart(4, '0')}`,
+    }));
 }
 
-function depoKur(): Depo {
+/** Bir projenin kendi verisini başlangıç değerleriyle kurar. Destek talebi örnekleri İstoç'a aittir. */
+function projeDeposuKur(proje: Proje): ProjeDeposu {
   return {
-    kullanicilar: KULLANICILAR.map((k) => {
+    urunler: PROJE_URUNLERI[proje].map((u) => ({ ...u, ozellikler: [...u.ozellikler] })),
+    kurlar: { ...PROJE_KURLARI[proje] },
+    eposta: epostaBaslangici(proje),
+    hazirYanitlar: PROJE_HAZIR_YANITLARI[proje].map((y) => ({ ...y })),
+    cozumSureleri: { ...PROJE_COZUM_SURELERI[proje] },
+    abonelik: { ...PROJE_ABONELIKLERI[proje] },
+    odemeBildirimleri: PROJE_ODEME_BILDIRIMLERI[proje].map((o) => ({ ...o })),
+    kullanicilar: PROJE_KULLANICILARI[proje].map((k) => {
       const ortak = k.ortak_kodu ? ortakHaritasi.get(k.ortak_kodu) : undefined;
       return { ...k, ad: ortak?.ad ?? k.ad, eposta: ortak?.eposta ?? k.eposta };
     }),
-    denetim: baslangicDenetimi(),
-    baglantilar: BAGLANTILAR.map((x) => ({ ...x })),
-    baglantiKurulumu: { ...BAGLANTI_KURULUMU },
+    talepler: proje === 'istoc' ? TALEPLER.map((t) => ({ ...t })) : [],
+    talepMesajlari: proje === 'istoc' ? TALEP_MESAJLARI.map((m) => ({ ...m })) : [],
+    denetim: baslangicDenetimi(proje),
+    ozelAlanlar: PROJE_OZEL_ALANLARI[proje].map((a) => ({
+      ...a,
+      secenekler: a.secenekler.map((s) => ({ ...s })),
+    })),
+    bildirimler: PROJE_BILDIRIMLERI[proje].map((x) => ({ ...x })),
+    baglantilar: PROJE_BAGLANTILARI[proje].map((x) => ({ ...x })),
     bekleyenBaglantilar: new Set(),
-    abonelik: { ...ABONELIK },
-    talepler: TALEPLER.map((t) => ({ ...t })),
-    talepMesajlari: TALEP_MESAJLARI.map((m) => ({ ...m })),
-    hazirYanitlar: HAZIR_YANITLAR.map((y) => ({ ...y })),
-    odemeBildirimleri: ODEME_BILDIRIMLERI.map((o) => ({ ...o })),
+  };
+}
+
+/** Projeye özel bir alanı, oturumdaki kullanıcının projesine bağlar. */
+function projeAlani<K extends keyof ProjeDeposu>(
+  projeler: Record<Proje, ProjeDeposu>,
+  alan: K,
+): PropertyDescriptor {
+  return {
+    enumerable: true,
+    get: () => projeler[ornekProje()][alan],
+    set: (deger: ProjeDeposu[K]) => {
+      projeler[ornekProje()][alan] = deger;
+    },
+  };
+}
+
+function depoKur(): { depo: Depo; projeler: Record<Proje, ProjeDeposu> } {
+  const projeler: Record<Proje, ProjeDeposu> = {
+    istoc: projeDeposuKur('istoc'),
+    segika: projeDeposuKur('segika'),
+  };
+  const ornekUrunler = [...PROJE_URUNLERI.istoc, ...PROJE_URUNLERI.segika];
+  const ortak: OrtakDepo = {
+    baglantiKurulumu: { ...BAGLANTI_KURULUMU },
     adaylar: ADAYLAR.map((a) => ({ ...a, ozel: { ...a.ozel } })),
-    firsatlar: FIRSATLAR.map((f) => ({ ...f })),
-    kisiler: KISILER.map((k) => ({ ...k })),
-    kurumlar: KURUMLAR.map((k) => ({ ...k })),
+    firsatlar: [...FIRSATLAR, ...SEGIKA_FIRSATLARI].map((f) => ({ ...f })),
+    kisiler: [...KISILER, ...SEGIKA_KISILERI].map((k) => ({ ...k })),
+    kurumlar: [...KURUMLAR, ...SEGIKA_KURUMLARI].map((k) => ({ ...k })),
     gorevler: GOREVLER.map((g) => ({ ...g })),
     notlar: NOTLAR.map((n) => ({ ...n })),
-    hareketler: HAREKETLER.map((h) => ({ ...h })),
-    eposta: epostaBaslangici(),
-    urunler: URUNLER.map((u) => ({ ...u, ozellikler: [...u.ozellikler] })),
+    hareketler: [...HAREKETLER, ...KISI_GORUSMELERI].map((h) => ({ ...h })),
     teklifBaglantilari: [],
     teklifler: TEKLIFLER.map((t) => ({
       ...t,
       kalemler: t.kalemler.map((k) =>
         kalemiSabitle(
           k,
-          URUNLER.find((u) => u.kod === k.urun_kodu),
+          ornekUrunler.find((u) => u.kod === k.urun_kodu),
         ),
       ),
     })),
     ekler: EKLER.map((e) => ({ ...e })),
-    bildirimler: BILDIRIMLER.map((x) => ({ ...x })),
-    ozelAlanlar: OZEL_ALANLAR.map((a) => ({
-      ...a,
-      secenekler: a.secenekler.map((s) => ({ ...s })),
-    })),
   };
+  const alanlar = Object.keys(projeler.istoc) as (keyof ProjeDeposu)[];
+  const depo = Object.defineProperties(
+    ortak,
+    Object.fromEntries(alanlar.map((alan) => [alan, projeAlani(projeler, alan)])),
+  ) as Depo;
+  return { depo, projeler };
 }
 
-let depo = depoKur();
+let { depo, projeler } = depoKur();
 
-/** Görünüm uçları aynı bellekteki veriyi okur. */
+/** Görünüm uçları aynı bellekteki veriyi okur. Projeye özel alanlar oturumun projesini gösterir. */
 export function crmDeposu(): Depo {
   return depo;
 }
 
-/** Örnek veriyi başa döndürür. Testler her testten sonra çağırır. */
+/**
+ * Bütün projelerdeki ürün kodları. Yeni ürünün kodu bu listeye göre seçilir.
+ * Böylece yeni kod başka projenin bir ürününün koduyla aynı olmaz.
+ */
+export function butunUrunKodlari(): string[] {
+  return Object.values(projeler).flatMap((p) => p.urunler.map((u) => u.kod));
+}
+
+/**
+ * Bütün projelerdeki kullanıcıların e-postaları. Giriş hesabı sitede tektir.
+ * Bu yüzden davet edilen e-posta bütün projelerde aranır.
+ */
+export function butunKullaniciEpostalari(): string[] {
+  return Object.values(projeler).flatMap((p) => p.kullanicilar.map((k) => k.eposta));
+}
+
+/** Örnek veriyi başa döndürür. İki proje de başa döner. Testler her testten sonra çağırır. */
 export function crmSifirla(): void {
-  depo = depoKur();
+  ({ depo, projeler } = depoKur());
 }
 
 const asamaHaritasi = new Map(ASAMALAR.map((a) => [a.kod, a]));
@@ -360,8 +456,18 @@ export function gorunenAd(
   return kayit && gorebilir(b, kayit.sahip_kodu) ? kayit.ad : null;
 }
 
+/**
+ * Yeni kaydın kodu. Her projenin kendi sayı aralığı vardır: Segika 5001'den, İstoç 0001'den sayar.
+ * Böylece bir kod iki projede birden olmaz ve başka projenin kodu bilinmeyen kod gibi kalır.
+ * Gerçek sunucu kendi adlandırma kuralını kullanır. Aralık yalnız örnek veriye özgüdür.
+ */
 export function sonrakiKod(onek: string, kodlar: readonly string[]): string {
-  const enBuyuk = kodlar.reduce((ara, kod) => Math.max(ara, Number(kod.slice(4)) || 0), 0);
+  const taban = ornekProje() === 'segika' ? SEGIKA_KOD_TABANI : 0;
+  const tavan = taban + SEGIKA_KOD_TABANI;
+  const enBuyuk = kodlar.reduce((ara, kod) => {
+    const no = Number(kod.slice(4)) || 0;
+    return no > taban && no <= tavan ? Math.max(ara, no) : ara;
+  }, taban);
   return `${onek}-${String(enBuyuk + 1).padStart(4, '0')}`;
 }
 
@@ -722,8 +828,11 @@ function takvimCumlesi(b: Baglam, sorumlu: string | null): string | null {
 function gorevSatiri(b: Baglam, g: GorevKaydi): Sema<'CrmGorev'> {
   const kayit = kayitBul(g.kayit_turu, g.kayit_kodu);
   const takvim = takvimCumlesi(b, kayit?.sahip ?? null);
+  // Tamamlanma günü sözleşmede yoktur. Yanıtta dönmez.
+  const alanlar: GorevKaydi = { ...g };
+  delete alanlar.tamamlanma_tarihi;
   return {
-    ...g,
+    ...alanlar,
     zaman: zaman(g.bitis_tarihi),
     kayit_adi: kayit?.ad ?? '',
     // Görevin sorumlusu, bağlı olduğu kaydın satış temsilcisidir.
@@ -894,11 +1003,14 @@ export function denetimYaz(
  * Her görev bir kez hatırlatılır.
  */
 export function hatirlatmalariUret(): void {
+  const proje = ornekProje();
   for (const g of depo.gorevler) {
     if (g.durum !== 'acik' || !g.hatirlatma || g.bitis_tarihi > BUGUN) continue;
     const kaynak = `gorev:${g.kod}`;
     const kayit = kayitBul(g.kayit_turu, g.kayit_kodu);
-    if (!kayit || depo.bildirimler.some((x) => x.kaynak === kaynak)) continue;
+    // Hatırlatma görevin projesine yazılır. Başka projenin görevi burada hatırlatılmaz.
+    if (!kayit?.sahip.startsWith(`${proje}-`)) continue;
+    if (depo.bildirimler.some((x) => x.kaynak === kaynak)) continue;
     depo.bildirimler.push({
       kod: sonrakiKod(
         'BLD',
@@ -1310,7 +1422,7 @@ export function adayOlustur(b: Baglam, alanlar: Alanlar): AdayKaydi {
     kaynak: alanlar.kaynak as AdayKaydi['kaynak'],
     durum: 'yeni',
     // Şema, personelin yalnız listedeki kişiyi seçmesine izin verir.
-    sahip_kodu: b.ortakKodu ?? metin(alanlar.sahip_kodu) ?? VARSAYILAN_SAHIP,
+    sahip_kodu: b.ortakKodu ?? metin(alanlar.sahip_kodu) ?? varsayilanSahip(b),
     kayit_tarihi: BUGUN,
     son_temas_tarihi: null,
     ihtiyac: metin(alanlar.ihtiyac),
@@ -1818,6 +1930,8 @@ export const crmIsleyicileri: HttpHandler[] = [
     if (govde?.surum !== g.surum) return SURUM_ESKI();
     if (durum !== g.durum) {
       g.durum = durum as GorevKaydi['durum'];
+      // Sunucu tamamlanma gününü saklar. Yeniden açılan görevde gün silinir.
+      g.tamamlanma_tarihi = g.durum === 'tamamlandi' ? BUGUN : null;
       g.surum = sonrakiSurum(g.surum);
       denetimYaz(
         b,

@@ -326,6 +326,8 @@ paths:
     $ref: ./paths/crm.yaml#/teklif_baglantisi_acik
   /crm/is-cizelgesi:
     $ref: ./paths/crm.yaml#/is_cizelgesi
+  /crm/liste-hunisi:
+    $ref: ./paths/crm.yaml#/liste_hunisi
   /crm/destek/huni:
     $ref: ./paths/crm.yaml#/destek_huni
   /crm/izinler:
@@ -987,6 +989,10 @@ components:
       $ref: ./schemas/crm.yaml#/CrmIsCizelgesiSatiri
     CrmIsCizelgesi:
       $ref: ./schemas/crm.yaml#/CrmIsCizelgesi
+    CrmListeHuniAdimi:
+      $ref: ./schemas/crm.yaml#/CrmListeHuniAdimi
+    CrmListeHunisi:
+      $ref: ./schemas/crm.yaml#/CrmListeHunisi
     CrmTalepHunisi:
       $ref: ./schemas/crm.yaml#/CrmTalepHunisi
     CrmIzinler:

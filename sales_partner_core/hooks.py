@@ -12,15 +12,73 @@ app_license = "Henüz seçilmedi"
 # İşlev yeniden çalışınca zarar vermez. Frappe CRM kurulu değilse hiçbir şey yapmaz.
 after_migrate = ["sales_partner_core.crm.kurulum.calistir"]
 
+# Proje yalıtımı Frappe'nin kendi yollarında da geçerlidir: `/api/resource`, `frappe.client`, `/app` ve `/crm`.
+# İş kuralı `crm/proje_izni.py` dosyasındadır. Kancalar yalnız proje kullanıcısında çalışır ve yalnız daraltır.
+# Proje kullanıcısı profili olan kullanıcıdır ya da profili olmayan CRM rollü kullanıcıdır.
+# Kayıt kancası `*` ile bağlanır: böylece başka uygulamanın kancasından önce sorulur.
+# Liste kancası tabloya göre bağlanır. Frappe koşulları parantezsiz "and" ile birleştirir.
+# Bu yüzden `kosullari_sar` öteki uygulamaların koşulunu parantezle sarar. Gerekçe `crm/proje_izni.py` dosyasındadır.
+_PROJE_KOSULU = "sales_partner_core.crm.proje_izni.sorgu_kosulu"
+permission_query_conditions = {
+    "CRM Lead": _PROJE_KOSULU,
+    "CRM Deal": _PROJE_KOSULU,
+    "CRM Organization": _PROJE_KOSULU,
+    "Contact": _PROJE_KOSULU,
+    "CRM Product": _PROJE_KOSULU,
+    "CRM Task": _PROJE_KOSULU,
+    "FCRM Note": _PROJE_KOSULU,
+    "CRM Call Log": _PROJE_KOSULU,
+    "HD Ticket": _PROJE_KOSULU,
+    "Comment": _PROJE_KOSULU,
+    "Communication": _PROJE_KOSULU,
+    "File": _PROJE_KOSULU,
+    "ToDo": _PROJE_KOSULU,
+    "Tag Link": _PROJE_KOSULU,
+    "Version": _PROJE_KOSULU,
+}
+has_permission = {"*": "sales_partner_core.crm.proje_izni.kayit_izni"}
+# Öteki uygulamaların liste koşulu ilk sorgudan önce parantezle sarılır.
+before_request = ["sales_partner_core.crm.proje_izni.kosullari_sar"]
+# Çok projeli sitede proje kullanıcısı yalnız izinli Frappe işlevlerini çağırır. Tek projeli sitede kural çalışmaz.
+# Frappe bu kancayı çerez, API anahtarı ve belirteç doğrulamasından sonra çağırır. Liste `crm/proje_izni.py` dosyasındadır.
+auth_hooks = ["sales_partner_core.crm.proje_izni.istek_denetle"]
+# Arka plan işi de liste sorgusu çalıştırır. Koşullar işten önce sarılır.
+before_job = ["sales_partner_core.crm.proje_izni.kosullari_sar"]
+# Öteki projenin kaydı yeniden adlandırılamaz ve birleştirilemez.
+_ADLANDIRMA = "sales_partner_core.crm.proje_izni.yeniden_adlandirma_denetle"
+_PROFIL_DEGISTI = "sales_partner_core.crm.proje_izni.profil_degisti"
+
 # Sözleşmedeki kayıt kodu (`sp_kod`). Frappe CRM ekranından açılan kayıt da kod alır.
 _KOD_VER = {"before_insert": "sales_partner_core.crm.kodlar.kod_ver"}
+# Sahibi boş yeni adaya ve fırsata oturumdaki proje kullanıcısı yazılır. Böylece kayıt varsayılan projeye düşmez.
+# Kişide ve kurumda boş sahibin yerine kaydı açan kullanıcı geçer. O tablolarda bu kanca gerekmez.
+_KOD_VE_SAHIP = {
+    "before_insert": ["sales_partner_core.crm.kodlar.kod_ver", "sales_partner_core.crm.proje_izni.sahip_yaz"],
+}
 doc_events = {
-    "CRM Lead": _KOD_VER,
+    "CRM Lead": {**_KOD_VE_SAHIP, "before_rename": _ADLANDIRMA},
     # Kazanılan fırsat hakediş modülüne müşteri olarak kaydedilir. Hakediş satırı ödemeden doğar.
     # Satışı kapatan ortak fırsatın sahibidir (`deal_owner`), kaydı giren kişi değildir.
-    "CRM Deal": {**_KOD_VER, "on_update": "sales_partner_core.hakedis.kancalar.firsat_degisti"},
-    "CRM Organization": _KOD_VER,
-    "Contact": _KOD_VER,
+    "CRM Deal": {
+        **_KOD_VE_SAHIP,
+        "on_update": "sales_partner_core.hakedis.kancalar.firsat_degisti",
+        "before_rename": _ADLANDIRMA,
+    },
+    "CRM Organization": {**_KOD_VER, "before_rename": _ADLANDIRMA},
+    "Contact": {**_KOD_VER, "before_rename": _ADLANDIRMA},
+    # Ürün projeye aittir. Frappe ekranından eklenen ürün, ekleyen kullanıcının projesini alır.
+    "CRM Product": {"before_insert": "sales_partner_core.crm.proje_izni.proje_yaz", "before_rename": _ADLANDIRMA},
+    # Paylaşılan kayıt izin kancalarını aşar. Bu yüzden paylaşım kaydı yazılırken proje kuralı uygulanır.
+    "DocShare": {"validate": "sales_partner_core.crm.proje_izni.paylasim_denetle"},
+    # Frappe CRM atanan kişiyi adayın ve fırsatın sahibi yapar. Proje dışına atama kaydı öteki projeye taşırdı.
+    "ToDo": {"validate": "sales_partner_core.crm.proje_izni.atama_denetle"},
+    # Kullanıcının projesi istek boyunca önbellekte durur. Profil değişince önbellek boşalır.
+    "SP Kullanici Profili": {"after_insert": _PROFIL_DEGISTI, "on_update": _PROFIL_DEGISTI, "on_trash": _PROFIL_DEGISTI},
+    # İkinci proje eklenince site çok projeli olur. O anda proje dışına açılmış eski paylaşımlar silinir.
+    "SP Proje": {
+        "after_insert": "sales_partner_core.crm.proje_izni.proje_eklendi",
+        "on_trash": "sales_partner_core.crm.proje_izni.proje_silindi",
+    },
     # Günü olan görev, satış temsilcisinin bağlı takvimine yazılır. Zamanlanmış iş yoktur.
     "CRM Task": {
         **_KOD_VER,

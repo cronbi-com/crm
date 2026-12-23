@@ -34,6 +34,7 @@ from sales_partner_core.crm import (
     gorunum,
     kayitlar,
     mukerrer,
+    proje_izni,
     teklif,
     teklif_belgesi,
     tohum,
@@ -76,11 +77,14 @@ class CrmTesti(FrappeTestCase):
 
     def setUp(self):
         frappe.db.savepoint("sp_crm_testi")
+        # Kullanıcının projesi istek boyunca önbellekte durur. Test, isteklerin arasında önbelleği boşaltır.
+        proje_izni.onbellegi_temizle()
         self.ol(ORTAK)
 
     def tearDown(self):
         frappe.set_user("Administrator")
         frappe.db.rollback(save_point="sp_crm_testi")
+        proje_izni.onbellegi_temizle()
 
     def ol(self, kullanici: str):
         frappe.set_user(kullanici)
@@ -1602,7 +1606,8 @@ class TestEpostaAyarlari(EpostaTesti):
         self.assertIn("https://api.eu.mailgun.net/v3/mg.segika.test/messages", [u["adres"] for u in yeni["uc_noktalari"]])
         self.assertNotEqual(yeni["surum"], veri["surum"])
         # Anahtar veritabanında şifreli durur. Düz hâli ayar tablosunda yoktur.
-        self.assertNotIn("key-cok-gizli", json.dumps(frappe.db.get_singles_dict("SP Eposta Ayarlari"), default=str))
+        satir = frappe.db.get_value("SP Eposta Ayarlari", "istoc", "*", as_dict=True)
+        self.assertNotIn("key-cok-gizli", json.dumps(satir, default=str))
         # Boş gelen anahtar kayıtlı anahtarı silmez.
         sonra = eposta.ayarlari_yaz(self.b, {"alanlar": dict(yeni["alanlar"]), "surum": yeni["surum"]})
         self.assertTrue(sonra["api_anahtari_var"])

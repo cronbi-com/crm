@@ -36,8 +36,12 @@ class Depo:
         """Sözleşmedeki `Ortak` kayıtları. `k1_ilk_12_ay` alanı kayıtta durur."""
         raise NotImplementedError
 
-    def turler(self) -> list:
-        """`OrtakTuru` kayıtları. `ortak_sayisi` alanı yoktur. Türler projeler arasında ortaktır."""
+    def turler(self, proje=None) -> list:
+        """`OrtakTuru` kayıtları. `ortak_sayisi` alanı yoktur.
+
+        Kurulumla gelen hazır türler bütün projelerde ortaktır. Bir projenin eklediği tür yalnız o projenindir.
+        `proje` verilirse hazır türler ve o projenin türleri döner. Verilmezse bütün türler döner.
+        """
         raise NotImplementedError
 
     def kural_setleri(self, proje=None) -> list:
@@ -118,7 +122,8 @@ class Depo:
         """Ortağı ekler ya da günceller. Anahtar `kod` alanıdır."""
         raise NotImplementedError
 
-    def tur_ekle(self, tur: dict) -> None:
+    def tur_ekle(self, tur: dict, proje=None) -> None:
+        """Türü ekler. `proje` verilirse tür o projenindir. Verilmezse tür bütün projelerde ortak hazır türdür."""
         raise NotImplementedError
 
     def kural_seti_yaz(self, kural: dict) -> None:

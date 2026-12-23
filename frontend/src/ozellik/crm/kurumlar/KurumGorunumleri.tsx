@@ -9,6 +9,7 @@ import stiller from '../ortak/crm.module.css';
 import { GrupPanosu } from '../ortak/GrupPanosu';
 import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
+import { ListeHunisi } from '../ortak/ListeHunisi';
 import { KayitKarti } from '../ortak/parcalar';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import type { KurumGorunumu } from './gorunumler';
@@ -74,10 +75,10 @@ function Ayrinti({ kod }: { kod: string }) {
 }
 
 /**
- * Kurum listesinin öteki görünümleri: tablo, pano, "Liste ve ayrıntı", özet tablo, takvim ve
- * zaman çizelgesi. Pano kurumları şehrine göre dizer. Özet tablo sektöre ve şehre göre sayar.
+ * Kurum listesinin öteki görünümleri: tablo, pano, "Liste ve ayrıntı", huni, özet tablo, takvim
+ * ve zaman çizelgesi. Pano kurumları şehrine göre dizer. Özet tablo sektöre ve şehre göre sayar.
  * Takvim ve zaman çizelgesi kurumun fırsatlarından ve görevlerinden kurulur. Bunu sunucu yapar.
- * Huni yoktur. Kurumun aşaması yoktur.
+ * Huni kurumun en ileri fırsatından kurulur. Sayıları ve oranları sunucu hesaplar.
  */
 export default function KurumGorunumleri({
   gorunum,
@@ -96,6 +97,17 @@ export default function KurumGorunumleri({
         kartlar={kartlar}
         sayiCumlesi={(adet) => t('crm:kurumlar.pano.sayi', { sayi: sayi(adet) })}
         kartCiz={(kart) => <Kart key={kart.kod} kart={kart} seviye={4} />}
+      />
+    );
+  }
+  if (gorunum === 'huni') {
+    return (
+      <ListeHunisi
+        liste="kurum"
+        metinler={{
+          adimlar: t('crm:kurumlar.huni.adimlar'),
+          bilgi: t('crm:kurumlar.huni.bilgi'),
+        }}
       />
     );
   }

@@ -6,9 +6,18 @@
  * - Projede en az bir etkin sahip kalır. Son sahibin rolü değişmez ve hesabı kapanmaz.
  * - Denetim kaydını sunucu süzer ve sayfalar. Yeni satır önce gelir.
  * - Rol ve hesap değişikliği de denetim kaydına yazılır.
+ * - Kullanıcılar, kullanıcı sınırı ve denetim kaydı projeye özeldir. Proje oturumdan gelir.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { crmDeposu, denetimYaz, sahipBaglami, sonrakiKod, sonrakiSurum, SURUM_ESKI } from './crm';
+import {
+  butunKullaniciEpostalari,
+  crmDeposu,
+  denetimYaz,
+  sahipBaglami,
+  sonrakiKod,
+  sonrakiSurum,
+  SURUM_ESKI,
+} from './crm';
 import { formSemasi, semaylaDogrula } from './crmSema';
 import {
   DENETIM_EYLEM_ADLARI,
@@ -34,11 +43,12 @@ function verilebilenRoller(k: KullaniciKaydi): readonly Rol[] {
   return k.ortak_kodu ? ORTAK_ROLLERI : PERSONEL_ROLLERI;
 }
 
-/** Projenin kullanıcıları: yönetim ekibi ve projenin ortakları. */
-function projeKullanicilari(b: Baglam): KullaniciKaydi[] {
-  return crmDeposu().kullanicilar.filter(
-    (k) => k.ortak_kodu === null || k.ortak_kodu.startsWith(`${b.proje}-`),
-  );
+/**
+ * Projenin kullanıcıları: yönetim ekibi ve projenin ortakları. Liste projeye özeldir.
+ * Başka projenin kullanıcısı bu listede yoktur ve kodu bilinmeyen kod gibi 404 alır.
+ */
+function projeKullanicilari(): KullaniciKaydi[] {
+  return [...crmDeposu().kullanicilar];
 }
 
 function kullaniciSatiri(b: Baglam, k: KullaniciKaydi): Sema<'CrmKullanici'> {
@@ -91,7 +101,7 @@ export const crmYonetimIsleyicileri: HttpHandler[] = [
   http.get(`${API}/crm/kullanicilar`, () => {
     const b = sahipBaglami();
     if (b instanceof HttpResponse) return b;
-    const kullanicilar = projeKullanicilari(b).sort((x, y) => x.ad.localeCompare(y.ad, 'tr'));
+    const kullanicilar = projeKullanicilari().sort((x, y) => x.ad.localeCompare(y.ad, 'tr'));
     const kapali = kullanicilar.filter((k) => k.durum === 'kapali').length;
     const bekleyen = kullanicilar.filter((k) => k.durum === 'bekliyor').length;
     const sinir = kullaniciSiniri(kullanicilar);
@@ -128,11 +138,11 @@ export const crmYonetimIsleyicileri: HttpHandler[] = [
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
     const eposta = String(sonuc.alanlar.eposta).toLocaleLowerCase('en');
     const depo = crmDeposu();
-    // E-posta bütün projelerde tekildir. Bir kişinin iki hesabı olmaz.
-    if (depo.kullanicilar.some((k) => k.eposta.toLocaleLowerCase('en') === eposta)) {
+    // E-posta sitede tekildir. Giriş hesabı tektir. Bu yüzden bütün projelerde aranır.
+    if (butunKullaniciEpostalari().some((e) => e.toLocaleLowerCase('en') === eposta)) {
       return hata(409, 'eposta-var', 'Bu e-posta adresiyle bir kullanıcı zaten var.');
     }
-    const sinir = kullaniciSiniri(projeKullanicilari(b));
+    const sinir = kullaniciSiniri(projeKullanicilari());
     if (sinir.kalan === 0) {
       return hata(
         409,
@@ -164,7 +174,7 @@ export const crmYonetimIsleyicileri: HttpHandler[] = [
   http.patch(`${API}/crm/kullanicilar/:kod`, async ({ params, request }) => {
     const b = sahipBaglami();
     if (b instanceof HttpResponse) return b;
-    const kullanicilar = projeKullanicilari(b);
+    const kullanicilar = projeKullanicilari();
     const k = kullanicilar.find((x) => x.kod === String(params.kod));
     if (!k) return HATALAR.kayitYok();
     const ham: unknown = await request.json().catch(() => null);

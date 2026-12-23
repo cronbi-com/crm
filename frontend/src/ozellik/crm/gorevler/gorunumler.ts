@@ -1,6 +1,7 @@
 /**
  * Görev listesinin görünümleri. İlk görünüm varsayılandır.
- * Huni yoktur. Görevin aşaması yoktur, yalnız açık ya da tamamlanmış olur.
+ * Huni açılan görevlerin kaçının gününün geldiğini, kaçının tamamlandığını ve kaçının zamanında
+ * tamamlandığını gösterir. Sayıları sunucu hesaplar.
  */
 export const GOREV_GORUNUMLERI = [
   'liste',
@@ -10,5 +11,6 @@ export const GOREV_GORUNUMLERI = [
   'takvim',
   'zaman',
   'pivot',
+  'huni',
 ] as const;
 export type GorevGorunumu = (typeof GOREV_GORUNUMLERI)[number];

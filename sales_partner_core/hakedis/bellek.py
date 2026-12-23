@@ -43,6 +43,8 @@ class BellekDepo(Depo):
         self._bugun = bugun
         self._ortaklar: list = []
         self._turler: list = []
+        # Projelerin kendi ekledikleri türler: (proje, tür). Hazır türler `_turler` listesindedir.
+        self._proje_turleri: list = []
         self._kural_setleri: list = []
         self._kural_bloklari: list = []
         self._vergi_profilleri: list = []
@@ -152,8 +154,10 @@ class BellekDepo(Depo):
     def ortaklar(self, proje=None) -> list:
         return self._ortaklar if proje is None else [o for o in self._ortaklar if o["proje"] == proje]
 
-    def turler(self) -> list:
-        return self._turler
+    def turler(self, proje=None) -> list:
+        if not self._proje_turleri:
+            return self._turler
+        return self._turler + [t for p, t in self._proje_turleri if proje is None or p == proje]
 
     def kural_setleri(self, proje=None) -> list:
         return self._kural_setleri if proje is None else [k for k in self._kural_setleri if k["proje"] == proje]
@@ -233,8 +237,11 @@ class BellekDepo(Depo):
         self._yaz(self._ortaklar, ortak, ("kod",))
         self._dizinle()
 
-    def tur_ekle(self, tur: dict) -> None:
-        self._turler.append(copy.deepcopy(tur))
+    def tur_ekle(self, tur: dict, proje=None) -> None:
+        if proje:
+            self._proje_turleri.append((proje, copy.deepcopy(tur)))
+        else:
+            self._turler.append(copy.deepcopy(tur))
 
     def kural_seti_yaz(self, kural: dict) -> None:
         self._yaz(self._kural_setleri, kural, ("proje", "tur", "surum"))

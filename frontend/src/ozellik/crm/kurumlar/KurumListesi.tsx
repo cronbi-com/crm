@@ -40,7 +40,8 @@ const KurumGorunumleri = lazy(() => import('./KurumGorunumleri'));
 
 /**
  * "Kurumlarım" sayfası. Her kurum kendi kartındadır.
- * Liste beş görünümle açılır: liste, tablo, pano, liste ve ayrıntı, özet tablo.
+ * Liste varsayılan görünümdür. Aynı kurumlar yedi görünümle daha açılır: tablo, pano, liste ve
+ * ayrıntı, huni, özet tablo, takvim ve zaman çizelgesi. Görünüm adreste durur.
  */
 export default function KurumListesi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
@@ -71,6 +72,11 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
             kod: 'bolunmus',
             ad: t('crm:gorunum.ad.bolunmus'),
             aciklama: t('crm:kurumlar.gorunum.aciklama.bolunmus'),
+          },
+          {
+            kod: 'huni',
+            ad: t('crm:gorunum.ad.huni'),
+            aciklama: t('crm:kurumlar.gorunum.aciklama.huni'),
           },
           {
             kod: 'pivot',

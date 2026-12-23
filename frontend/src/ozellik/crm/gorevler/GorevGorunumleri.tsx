@@ -12,6 +12,7 @@ import stiller from '../ortak/crm.module.css';
 import { GorevListesi, kayitAdresi } from '../ortak/GorevListesi';
 import { GrupPanosu } from '../ortak/GrupPanosu';
 import { IsCizelgesi } from '../ortak/IsCizelgesi';
+import { ListeHunisi } from '../ortak/ListeHunisi';
 import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from '../ortak/model';
 import { KayitKarti } from '../ortak/parcalar';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
@@ -174,9 +175,9 @@ function Ayrinti({ gorev, islem }: { gorev: Gorev | undefined; islem: GorevIslem
 }
 
 /**
- * Görev listesinin öteki görünümleri: tablo, pano, "Liste ve ayrıntı", takvim, zaman çizelgesi
- * ve özet tablo. Bu dosya ayrı parçadır (chunk). Yalnız "Liste" dışında bir görünüm seçilince iner.
- * Grupları, sayıları, takvim günlerini ve çizelge hücrelerini sunucu hesaplar.
+ * Görev listesinin öteki görünümleri: tablo, pano, "Liste ve ayrıntı", takvim, zaman çizelgesi,
+ * özet tablo ve huni. Bu dosya ayrı parçadır (chunk). Yalnız "Liste" dışında bir görünüm seçilince
+ * iner. Grupları, sayıları, oranları, takvim günlerini ve çizelge hücrelerini sunucu hesaplar.
  */
 export default function GorevGorunumleri({
   gorunum,
@@ -257,6 +258,16 @@ export default function GorevGorunumleri({
             altBaslik: t('crm:gorevler.sayim.altBaslik'),
             ozet: (adet) => t('crm:gorevler.sayim.ozet', { sayi: adet }),
             bos: t('crm:gorevler.sayim.bos'),
+          }}
+        />
+      );
+    case 'huni':
+      return (
+        <ListeHunisi
+          liste="gorev"
+          metinler={{
+            adimlar: t('crm:gorevler.huni.adimlar'),
+            bilgi: t('crm:gorevler.huni.bilgi'),
           }}
         />
       );

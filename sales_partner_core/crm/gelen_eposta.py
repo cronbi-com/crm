@@ -140,7 +140,7 @@ def bagli_kutu(doc) -> dict | None:
     s = frappe.db.get_value("Email Account", hesap, ["connected_app", "connected_user", "email_id"], as_dict=True)
     if not s or not s.connected_app or not s.connected_user:
         return None
-    tur = baglanti._uygulamanin_turu(s.connected_app)
+    tur = baglanti._uygulamanin_turu(s.connected_app, s.connected_user)
     if not tur or baglanti.TURLER[tur]["is"] != "posta":
         return None
     return {"tur": tur, "kullanici": s.connected_user, "adres": (s.email_id or "").strip().lower()}

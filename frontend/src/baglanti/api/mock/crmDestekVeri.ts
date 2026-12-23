@@ -338,29 +338,65 @@ export const TALEP_MESAJLARI: readonly TalepMesajiKaydi[] = [
   ),
 ];
 
-export const HAZIR_YANITLAR: readonly HazirYanitKaydi[] = [
-  {
-    kod: 'HZY-0001',
-    baslik: 'Talebinizi aldık',
-    icerik:
-      'Merhaba {musteri_adi},\n{talep_kodu} numaralı talebinizi aldık. Kısa sürede dönüş yapacağız.\n{sorumlu_adi}',
-    kategori: null,
-    surum: '1',
-  },
-  {
-    kod: 'HZY-0002',
-    baslik: 'Fiyat teklifi gönderildi',
-    icerik:
-      'Merhaba {musteri_adi},\nFiyat teklifini e-postanıza gönderdik. Sorunuz olursa bu e-postayı yanıtlayabilirsiniz.\n{sorumlu_adi}',
-    kategori: 'satis-oncesi',
-    surum: '1',
-  },
-  {
-    kod: 'HZY-0003',
-    baslik: 'Sorun çözüldü',
-    icerik:
-      'Merhaba {musteri_adi},\n{talep_kodu} numaralı talebinizdeki sorunu çözdük. Sorun sürerse bu e-postayı yanıtlayın.\n{sorumlu_adi}',
-    kategori: 'satis-sonrasi',
-    surum: '1',
-  },
-];
+/** Önceliğe göre çözüm süresi, dakika. */
+export type CozumSureleri = Record<Sema<'CrmTalepOnceligi'>, number>;
+
+/**
+ * Her projenin çözüm süreleri ayrıdır. Süre talebin açıldığı andan sayılır.
+ * Talep kendi projesinin süresini alır. Örnek: yüksek öncelik İstoç'ta 8, Segika'da 4 saattir.
+ */
+export const PROJE_COZUM_SURELERI: Record<Sema<'Proje'>, CozumSureleri> = {
+  istoc: { acil: 240, yuksek: 480, orta: 1440, dusuk: 4320 },
+  segika: { acil: 120, yuksek: 240, orta: 720, dusuk: 2880 },
+};
+
+/**
+ * Her projenin hazır yanıtları ayrıdır. Kullanıcı yalnız kendi projesinin hazır yanıtlarını görür.
+ * Segika'nın örnek kodları 5001'den başlar. Böylece iki projenin kodları karışmaz.
+ */
+export const PROJE_HAZIR_YANITLARI: Record<Sema<'Proje'>, readonly HazirYanitKaydi[]> = {
+  istoc: [
+    {
+      kod: 'HZY-0001',
+      baslik: 'Talebinizi aldık',
+      icerik:
+        'Merhaba {musteri_adi},\n{talep_kodu} numaralı talebinizi aldık. Kısa sürede dönüş yapacağız.\n{sorumlu_adi}',
+      kategori: null,
+      surum: '1',
+    },
+    {
+      kod: 'HZY-0002',
+      baslik: 'Fiyat teklifi gönderildi',
+      icerik:
+        'Merhaba {musteri_adi},\nFiyat teklifini e-postanıza gönderdik. Sorunuz olursa bu e-postayı yanıtlayabilirsiniz.\n{sorumlu_adi}',
+      kategori: 'satis-oncesi',
+      surum: '1',
+    },
+    {
+      kod: 'HZY-0003',
+      baslik: 'Sorun çözüldü',
+      icerik:
+        'Merhaba {musteri_adi},\n{talep_kodu} numaralı talebinizdeki sorunu çözdük. Sorun sürerse bu e-postayı yanıtlayın.\n{sorumlu_adi}',
+      kategori: 'satis-sonrasi',
+      surum: '1',
+    },
+  ],
+  segika: [
+    {
+      kod: 'HZY-5001',
+      baslik: 'Talebinizi aldık',
+      icerik:
+        'Merhaba {musteri_adi},\n{talep_kodu} numaralı talebinizi Segika destek ekibi aldı. Bugün dönüş yapacağız.\n{sorumlu_adi}',
+      kategori: null,
+      surum: '1',
+    },
+    {
+      kod: 'HZY-5002',
+      baslik: 'Tanıtım günü önerisi',
+      icerik:
+        'Merhaba {musteri_adi},\nSegika paketlerini kısa bir çevrim içi tanıtımda gösterebiliriz. Uygun gününüzü yazar mısınız?\n{sorumlu_adi}',
+      kategori: 'satis-oncesi',
+      surum: '1',
+    },
+  ],
+};

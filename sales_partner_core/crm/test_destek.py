@@ -417,16 +417,19 @@ class TestCozumSuresi(DestekTesti):
                 {"doctype": "Helpdesk SLA Policy", "priority": "Medium", "is_active": etkin, "first_response_minutes": 30, "resolution_minutes": 60}
             ).insert()
         else:
-            frappe.get_doc({"doctype": "SP Destek SLA", "oncelik": "orta", "etkin": etkin, "cozum_dakika": 60}).insert()
+            # Projenin kendi kuralı. Örnek kullanıcılar `istoc` projesindedir.
+            frappe.get_doc(
+                {"doctype": "SP Destek SLA", "proje": "istoc", "oncelik": "orta", "etkin": etkin, "cozum_dakika": 60}
+            ).insert()
         self.ol(ORTAK)
 
     def kural_deposunu_dene(self, tradehub: bool) -> None:
         with patch.object(destek, "tablo_var", return_value=tradehub):
             # Kural yokken hazır süre geçerlidir: orta öncelik 1440 dakika.
-            self.assertEqual(destek.sla_dakikalari(), {"acil": 240, "yuksek": 480, "orta": 1440, "dusuk": 4320})
+            self.assertEqual(destek.sla_dakikalari("istoc"), {"acil": 240, "yuksek": 480, "orta": 1440, "dusuk": 4320})
             frappe.db.savepoint("sure_kurali")
             self.sure_kurali_yaz(tradehub, etkin=1)
-            self.assertEqual(destek.sla_dakikalari()["orta"], 60)
+            self.assertEqual(destek.sla_dakikalari("istoc")["orta"], 60)
             # TLP-0007 saat 09:00'da açıldı. 60 dakikalık süre tam 10:00'da dolar.
             self.assertEqual(self.talep("TLP-0007")["sla_durumu"], "yaklasiyor")
             self.assertEqual(self.talep("TLP-0001")["sla_durumu"], "gecti")

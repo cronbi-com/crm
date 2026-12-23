@@ -2,7 +2,9 @@
  * Ürün kataloğu: ürünleri listeler, ekler, düzenler, kapatır ve açar.
  *
  * Örnek API sunucu gibi davranır:
- * - Oturumu açık her kullanıcı kataloğu okur.
+ * - Her projenin kataloğu ayrıdır. Proje oturumdan gelir. Başka projenin ürünü listede yoktur
+ *   ve kodu bilinmeyen kod gibi 404 alır. Aynı ad iki projede ayrı ayrı kullanılabilir.
+ * - Oturumu açık her kullanıcı kendi projesinin kataloğunu okur.
  * - Ürünü yalnız işletme sahibi ve operasyon rolü ekler ve değiştirir. İzin `/crm/izinler` ucundadır.
  * - Ürün silinmez, kapatılır. Kapalı ürün yeni teklifte seçilemez.
  * - Kayıtlı teklif ürünün o günkü adını, fiyatını ve özelliklerini saklar. Ürün değişince teklif değişmez.
@@ -10,6 +12,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { kurussuzTutarMetni } from './bicim';
 import {
+  butunUrunKodlari,
   crmDeposu,
   denetimYaz,
   izinliBaglam,
@@ -115,10 +118,8 @@ export const crmUrunIsleyicileri: HttpHandler[] = [
     const depo = crmDeposu();
     if (depo.urunler.some((u) => kucuk(u.ad) === kucuk(alanlar.ad))) return AD_VAR();
     const yeni: UrunKaydi = {
-      kod: sonrakiKod(
-        'URN',
-        depo.urunler.map((u) => u.kod),
-      ),
+      // Kod bütün projelerde tektir. Başka projenin ürün kodu yeniden verilmez.
+      kod: sonrakiKod('URN', butunUrunKodlari()),
       ...alanlar,
       etkin: true,
       surum: '1',

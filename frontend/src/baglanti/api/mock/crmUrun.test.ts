@@ -2,8 +2,11 @@
 /**
  * Kabul cümlesi: İşletme sahibi ve operasyon ekibi ürün kataloğunu yönetir. Ürünün özellikleri
  * teklifin kalemine ve teklif belgesine taşınır. Ürün sonradan değişirse kayıtlı teklif değişmez.
+ *
+ * Katalog projeye özeldir. Üç Segika paketi Segika projesindedir. Bu yüzden testler Segika
+ * kullanıcısıyla çalışır. Proje alan adından gelir. Segika'nın örnek fırsatı FRS-5001 kodludur.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiHatasi, istemciOlustur } from '../istemci';
 import { crmSifirla } from './crm';
 import { teklifBelgesi, type BelgeGirdisi } from './crmTeklifBelgesi';
@@ -44,15 +47,21 @@ afterEach(() => {
   sunucu.resetHandlers();
   oturumDurumunuSifirla();
   crmSifirla();
+  vi.unstubAllGlobals();
   ornekRolSec('sahip');
 });
 afterAll(() => sunucu.close());
 
 describe('CRM örnek API: ürün kataloğu', () => {
+  // Segika paketleri Segika projesinin kataloğundadır. Kullanıcı Segika alan adından girer.
+  beforeEach(() => {
+    vi.stubGlobal('window', { location: { hostname: 'segika.localhost' } });
+  });
+
   it('üç Segika paketini özellikleriyle verir', async () => {
     ornekRolSec('ortak');
     const veri = await liste();
-    expect(veri?.cumle).toBe('Katalogda 8 ürün açık.');
+    expect(veri?.cumle).toBe('Katalogda 3 ürün açık.');
     const paketler = veri?.urunler.filter((u) => u.ozellikler.length > 0) ?? [];
     expect(paketler.map((u) => [u.ad, u.ozellikler.length])).toEqual([
       ['Teşvik', 1],
@@ -105,7 +114,7 @@ describe('CRM örnek API: ürün kataloğu', () => {
         surum: '1',
       });
     }
-    expect((await liste())?.cumle).toBe('Katalogda 10 ürün açık.');
+    expect((await liste())?.cumle).toBe('Katalogda 5 ürün açık.');
     for (const rol of ['muhasebe', 'ag-lideri', 'ortak'] as const) {
       ornekRolSec(rol);
       const ret = await hataAl(ekle({ ad: 'Yasak', birim_fiyat: 1, kdv_yuzdesi: 20 }));
@@ -162,7 +171,7 @@ describe('CRM örnek API: ürün kataloğu', () => {
 
     const kapali = await guncelle('URN-0006', { etkin: false, surum: '2' });
     expect(kapali.data).toMatchObject({ etkin: false, surum: '3' });
-    expect((await liste())?.cumle).toBe('Katalogda 7 ürün açık.');
+    expect((await liste())?.cumle).toBe('Katalogda 2 ürün açık.');
     const acik = await guncelle('URN-0006', { etkin: true, surum: '3' });
     expect(acik.data?.etkin).toBe(true);
   });
@@ -178,7 +187,7 @@ describe('CRM örnek API: ürün kataloğu', () => {
     const ret = await hataAl(
       api.POST('/crm/teklifler/onizle', {
         body: {
-          firsat_kodu: 'FRS-0001',
+          firsat_kodu: 'FRS-5001',
           alanlar: { para_birimi: 'TRY', kalemler: [{ urun_kodu: 'URN-0007', miktar: 1 }] },
         },
       }),
@@ -189,7 +198,7 @@ describe('CRM örnek API: ürün kataloğu', () => {
   it('teklif kalemi ürünün özelliklerini taşır ve ürün değişince kayıtlı teklif değişmez', async () => {
     const teklif = await api.POST('/crm/teklifler', {
       body: {
-        firsat_kodu: 'FRS-0001',
+        firsat_kodu: 'FRS-5001',
         alanlar: { para_birimi: 'TRY', kalemler: [{ urun_kodu: 'URN-0008', miktar: 1 }] },
       },
     });
@@ -216,7 +225,7 @@ describe('CRM örnek API: ürün kataloğu', () => {
   it('teklif e-postasının belgesi özellikleri ürün adının altında yazar', async () => {
     const teklif = await api.POST('/crm/teklifler', {
       body: {
-        firsat_kodu: 'FRS-0001',
+        firsat_kodu: 'FRS-5001',
         alanlar: { para_birimi: 'TRY', kalemler: [{ urun_kodu: 'URN-0007', miktar: 1 }] },
       },
     });
@@ -224,7 +233,7 @@ describe('CRM örnek API: ürün kataloğu', () => {
       body: {
         tur: 'teklif',
         kayit_turu: 'firsat',
-        kayit_kodu: 'FRS-0001',
+        kayit_kodu: 'FRS-5001',
         teklif_kodu: teklif.data?.kod ?? '',
         alanlar: {},
       },

@@ -17,7 +17,8 @@
   "bildiren_adi",
   "karar_veren",
   "karar_veren_adi",
-  "karar_tarihi"
+  "karar_tarihi",
+  "proje"
  ],
  "fields": [
   {
@@ -93,11 +94,19 @@
    "fieldname": "karar_tarihi",
    "fieldtype": "Date",
    "label": "Karar günü"
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Link",
+   "label": "Proje",
+   "options": "SP Proje",
+   "search_index": 1,
+   "description": "Bildirimin ait olduğu proje. Bildirimi yalnız o projenin sahibi ve muhasebesi görür."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 20:00:00.000000",
+ "modified": "2026-12-23 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Odeme Bildirimi",

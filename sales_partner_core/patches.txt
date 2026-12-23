@@ -2,3 +2,5 @@
 
 [post_model_sync]
 sales_partner_core.patches.hazir_yanitlari_helpdeske_tasi
+sales_partner_core.patches.proje_disi_paylasimlari_sil
+sales_partner_core.patches.ayarlari_projeye_tasi

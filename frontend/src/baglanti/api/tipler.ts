@@ -2509,7 +2509,7 @@ export interface paths {
     };
     /**
      * Bir listenin özet sayım tablosunu getirir.
-     * @description Sunucu görünen kayıtları iki boyuta göre sayar. Adaylarda satır kaynak, sütun durumdur. Kurumlarda satır sektör, sütun şehirdir.
+     * @description Sunucu görünen kayıtları iki boyuta göre sayar. Adaylarda satır kaynak, sütun durumdur. Kurumlarda satır sektör, sütun şehirdir. Kişilerde satır kişinin kurumunun şehri, sütun kurumunun sektörüdür. Kurumu olmayan kişi `Kurumu yok` satırında ve `Kurumu yok` sütununda sayılır. Kullanıcının göremediği kurum da kurumu yok sayılır.
      */
     get: operations['crmSayimTablosunuGetir'];
     put?: never;
@@ -2573,9 +2573,29 @@ export interface paths {
     };
     /**
      * Bir haftanın iş çizelgesini getirir.
-     * @description Görev listesi görevlerin gününü, destek listesi talebin açılışından çözüm süresinin son gününe kadar süreyi, kurum listesi kurumların günlük iş sayısını döner. Kurumun işi; kendi görevleri, kişilerinin ve fırsatlarının görevleri ve açık fırsatlarının kapanış günleridir. Yalnız kullanıcının görebildiği kayıtlar döner. Hafta verilmezse bu hafta döner.
+     * @description Görev listesi görevlerin gününü, destek listesi talebin açılışından çözüm süresinin son gününe kadar süreyi, kurum listesi kurumların günlük iş sayısını döner. Kurumun işi; kendi görevleri, kişilerinin ve fırsatlarının görevleri ve açık fırsatlarının kapanış günleridir. Kişi listesi kişiyle o gün yapılan görüşme sayısını döner. Görüşme; arama, e-posta, toplantı ya da ziyaret türündeki hareket kaydıdır. Kişinin kendi kaydına ve görüşülen kişi olduğu fırsatlara yazılan görüşmeler sayılır. Yalnız kullanıcının görebildiği kayıtlar döner. Hafta verilmezse bu hafta döner.
      */
     get: operations['crmIsCizelgesiniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/liste-hunisi': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kişi, kurum ya da görev listesinin hunisini getirir.
+     * @description Kişi ve kurum hunisi ilişkinin ne kadar ilerlediğini gösterir. Adımlar sırayla bütün kayıtlar, fırsatı olanlar, teklif alanlar ve kazanılanlardır. Adımı kaydın en ileri fırsatı belirler. Teklif adımına Teklif, Pazarlık ya da Kazanıldı aşamasındaki fırsat ulaşır. Kaybedilen fırsat yalnız `Fırsatı olan` adımında sayılır. Görev hunisinin adımları sırayla açılan, günü gelen, tamamlanan ve zamanında tamamlanan görevlerdir. Günü gelmeyen görev yalnız ilk adımda sayılır. Yalnız kullanıcının görebildiği kayıtlar sayılır.
+     */
+    get: operations['crmListeHunisiniGetir'];
     put?: never;
     post?: never;
     delete?: never;
@@ -6361,18 +6381,18 @@ export interface components {
     CrmIsCizelgesiHucresi: {
       tarih: components['schemas']['Tarih'];
       /**
-       * @description Günün satırdaki anlamı. `bos` o gün bir şey yok demektir. `gun` tek günlük iştir. `baslangic` sürenin ilk günü, `sure` ara günü, `bitis` son günüdür. `is` o gündeki iş sayısıdır.
+       * @description Günün satırdaki anlamı. `bos` o gün bir şey yok demektir. `gun` tek günlük iştir. `baslangic` sürenin ilk günü, `sure` ara günü, `bitis` son günüdür. `is` o gündeki iş sayısıdır. `gorusme` o gün yapılan görüşme sayısıdır.
        * @enum {string}
        */
-      isaret: 'bos' | 'gun' | 'baslangic' | 'sure' | 'bitis' | 'is';
+      isaret: 'bos' | 'gun' | 'baslangic' | 'sure' | 'bitis' | 'is' | 'gorusme';
       /** @description Hücrede yazan kısa metin. Sunucu yazar. Boş günde boş metindir. */
       metin: string;
     };
-    /** @description Zaman çizelgesinin bir satırı. Satır bir görev, bir destek talebi ya da bir kurumdur. */
+    /** @description Zaman çizelgesinin bir satırı. Satır bir görev, bir destek talebi, bir kurum ya da bir kişidir. */
     CrmIsCizelgesiSatiri: {
       /** @description Satırın benzersiz kimliği. */
       anahtar: string;
-      /** @description Satırın adı. Görevin başlığı, talebin konusu ya da kurumun adıdır. */
+      /** @description Satırın adı. Görevin başlığı, talebin konusu, kurumun adı ya da kişinin adıdır. */
       ad: string;
       kayit_turu: components['schemas']['CrmKayitTuru'];
       /** @description Satırın bağlantısının gittiği kaydın kodu. */
@@ -6382,13 +6402,13 @@ export interface components {
       /** @description Haftanın yedi günü, Pazartesiden Pazara. */
       hucreler: components['schemas']['CrmIsCizelgesiHucresi'][];
     };
-    /** @description Bir haftanın iş çizelgesi. Görevlerin gününü, destek taleplerinin açılıştan son güne kadar süresini ya da kurumların günlük iş sayısını gösterir. Bütün yerleşimi sunucu hesaplar. */
+    /** @description Bir haftanın iş çizelgesi. Görevlerin gününü, destek taleplerinin açılıştan son güne kadar süresini, kurumların günlük iş sayısını ya da kişilerle yapılan günlük görüşme sayısını gösterir. Bütün yerleşimi sunucu hesaplar. */
     CrmIsCizelgesi: {
       /**
        * @description Çizelgenin listesi.
        * @enum {string}
        */
-      liste: 'gorev' | 'talep' | 'kurum';
+      liste: 'gorev' | 'talep' | 'kurum' | 'kisi';
       hafta_baslangici: components['schemas']['Tarih'];
       onceki_hafta: components['schemas']['Tarih'];
       sonraki_hafta: components['schemas']['Tarih'];
@@ -6403,6 +6423,31 @@ export interface components {
       /** @description Bu haftada işi olan satırlar. */
       satirlar: components['schemas']['CrmIsCizelgesiSatiri'][];
       /** @description Haftayı özetleyen cümle. Sunucu yazar. */
+      cumle: string;
+    };
+    /** @description Liste hunisinin bir adımı. Sayıyı, oranı ve cümleyi sunucu verir. */
+    CrmListeHuniAdimi: {
+      /** @description Adımın kodu. Kişi hunisinde `kisi`, `firsat`, `teklif`, `kazanildi`. Kurum hunisinde `kurum`, `firsat`, `teklif`, `kazanildi`. Görev hunisinde `acilan`, `gunu-gelen`, `tamamlanan`, `zamaninda`. */
+      kod: string;
+      /** @description Adımın ekranda yazan adı. */
+      ad: string;
+      /** @description Bu adıma ulaşan kayıt sayısı. Sonraki adımlara ulaşanlar da sayılır. */
+      ulasan_sayisi: number;
+      /** @description Bu adıma ulaşan kayıtların ilk adımdaki kayıtlara oranı. İlk adımda 1 olur. İlk adımda kayıt yoksa `null` olur. */
+      ilk_adima_orani: components['schemas']['Oran'] | null;
+      /** @description Adımı anlatan cümle. Sunucu yazar. */
+      cumle: string;
+    };
+    /** @description Kişi, kurum ya da görev listesinin hunisi. Her adım bir önceki adımın içindedir. Bütün sayıları, oranları ve cümleleri sunucu hesaplar. */
+    CrmListeHunisi: {
+      /**
+       * @description Huninin listesi.
+       * @enum {string}
+       */
+      liste: 'kisi' | 'kurum' | 'gorev';
+      /** @description Huninin adımları, sırayla. */
+      adimlar: components['schemas']['CrmListeHuniAdimi'][];
+      /** @description Huniyi özetleyen cümle. Sunucu yazar. */
       cumle: string;
     };
     /** @description Destek taleplerinin durum hunisi. Bir adıma ulaşan talep, o durumda ya da sonraki durumda olan taleptir. Bütün sayıları ve oranları sunucu hesaplar. */
@@ -11448,7 +11493,7 @@ export interface operations {
     parameters: {
       query: {
         /** @description Sayılacak liste. */
-        liste: 'aday' | 'kurum' | 'gorev' | 'talep';
+        liste: 'aday' | 'kurum' | 'gorev' | 'talep' | 'kisi';
       };
       header?: never;
       path?: never;
@@ -11558,7 +11603,7 @@ export interface operations {
     parameters: {
       query: {
         /** @description Çizelgenin listesi. */
-        liste: 'gorev' | 'talep' | 'kurum';
+        liste: 'gorev' | 'talep' | 'kurum' | 'kisi';
         /** @description Haftanın Pazartesi günü. */
         hafta?: components['schemas']['Tarih'];
       };
@@ -11576,6 +11621,34 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmIsCizelgesi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmListeHunisiniGetir: {
+    parameters: {
+      query: {
+        /** @description Hunisi istenen liste. */
+        liste: 'kisi' | 'kurum' | 'gorev';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmListeHunisi'];
         };
       };
       400: components['responses']['GecersizIstek'];

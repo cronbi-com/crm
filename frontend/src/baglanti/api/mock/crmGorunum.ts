@@ -506,6 +506,32 @@ function sayim(b: Baglam, liste: string): Sema<'CrmSayimTablosu'> | null {
       [(k) => k.sektor, (k) => k.sehir],
     );
   }
+  if (liste === 'kisi') {
+    // Satır kişinin kurumunun şehri, sütun kurumunun sektörüdür.
+    // Kurumu olmayan ya da kurumu görünmeyen kişi "Kurumu yok" satırında ve sütununda sayılır.
+    const depo = crmDeposu();
+    const kisiler = depo.kisiler
+      .filter((k) => gorebilir(b, k.sahip_kodu))
+      .map((k) => {
+        const kurum = depo.kurumlar.find((x) => x.kod === k.kurum_kodu);
+        return kurum && gorebilir(b, kurum.sahip_kodu)
+          ? { sehir: kurum.sehir, sektor: kurum.sektor }
+          : { sehir: KURUMSUZ, sektor: KURUMSUZ };
+      });
+    const boyut = (degerler: string[]) => [
+      ...[...new Set(degerler.filter((ad) => ad !== KURUMSUZ))]
+        .map((ad) => ({ kod: ad, ad }))
+        .sort(trSirasi),
+      ...(degerler.includes(KURUMSUZ) ? [{ kod: KURUMSUZ, ad: 'Kurumu yok' }] : []),
+    ];
+    return sayimKur(
+      kisiler,
+      ['Şehir', 'Sektör'],
+      boyut(kisiler.map((k) => k.sehir)),
+      boyut(kisiler.map((k) => k.sektor)),
+      [(k) => k.sehir, (k) => k.sektor],
+    );
+  }
   if (liste === 'gorev') {
     // Satır sorumlu, sütun görevin durumudur. Sorumlu, kaydın satış temsilcisidir.
     const gorevler = gorunenGorevler(b).map((g) => ({

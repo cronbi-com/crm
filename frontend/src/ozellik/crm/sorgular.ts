@@ -265,6 +265,20 @@ export function useTalepHunisiSorgusu() {
   });
 }
 
+export type ListeHunisi = Sema<'CrmListeHunisi'>;
+export type HuniliListe = ListeHunisi['liste'];
+
+/** Kişi, kurum ya da görev listesinin hunisi. Sayıları, oranları ve cümleleri sunucu verir. */
+export function useListeHunisiSorgusu(liste: HuniliListe) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmListeHunisi(liste),
+    queryFn: async ({ signal }): Promise<ListeHunisi> => {
+      const { data } = await api.GET('/crm/liste-hunisi', { params: { query: { liste } }, signal });
+      return dolu(data);
+    },
+  });
+}
+
 export type GorevGrubuKodu = NonNullable<Sema<'CrmGorevGuncelleme'>['grup']>;
 
 /** Pano kartını bir sütuna bırakır. Görevde neyin değişeceğine sunucu karar verir. */
@@ -1272,7 +1286,7 @@ export function useEpostaImzaKaydet() {
 
 export type GrupListesi = Sema<'CrmGrupListesi'>;
 export type GrupluListe = 'aday' | 'kisi' | 'kurum' | 'gorev';
-export type SayilanListe = 'aday' | 'kurum' | 'gorev' | 'talep';
+export type SayilanListe = 'aday' | 'kurum' | 'gorev' | 'talep' | 'kisi';
 export type AdayHunisi = Sema<'CrmAdayHunisi'>;
 export type SayimTablosu = Sema<'CrmSayimTablosu'>;
 

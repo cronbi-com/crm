@@ -991,7 +991,7 @@ class TestAbonelik(YonetimTesti):
 
     def test_suresi_dolan_abonelikte_yeni_donem_bugunden_baslar(self):
         frappe.set_user("Administrator")
-        plan = frappe.get_doc("SP CRM Abonelik")
+        plan = frappe.get_doc("SP CRM Abonelik", "istoc")
         plan.update({"bitis_tarihi": "2026-10-31", "durum": "odeme-bekliyor", "donem": "yillik"})
         plan.save()
         self.ol(SAHIP)
@@ -1177,7 +1177,8 @@ class TestListeGorunumleri(YonetimTesti):
         self.assertEqual([kurum["satir_basligi"], kurum["sutun_basligi"], kurum["toplam"]], ["Sektör", "Şehir", 4])
         self.assertEqual(next(s for s in kurum["satirlar"] if s["ad"] == "Mobilya")["toplam"], 1)
         self.assertEqual([s["ad"] for s in kurum["sutunlar"]], ["Bursa", "Denizli", "İstanbul", "İzmir"])
-        for liste in ("kisi", None):
+        # Kişi listesi artık sayılır. Tanınmayan liste 400 döner.
+        for liste in ("firsat", None):
             self.assertEqual(self.hata(400, gorunum.sayim, liste).kod, "liste-gecersiz")
 
     def test_aday_takvimi_yalniz_aday_gorevlerini_gosterir(self):

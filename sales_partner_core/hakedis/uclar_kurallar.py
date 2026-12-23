@@ -37,9 +37,9 @@ def _tur_bul(turler, kod):
 
 
 def _kural_al(depo, b, tur, surum) -> dict:
-    """Projenin kural sürümünü bulur. Sürüm yoksa 404 verir."""
+    """Projenin kural sürümünü bulur. Sürüm yoksa ya da tür projenin göremediği bir türse 404 verir."""
     kural = km.kural_bul(depo.kural_setleri(b.proje), tur, km.surum_oku(surum))
-    if not kural:
+    if not kural or not _tur_bul(depo.turler(b.proje), kural["tur"]):
         raise kayit_yok()
     return kural
 
@@ -50,7 +50,7 @@ def _kural_belgesi(b, kural: dict) -> str:
 
 def _kural_gorunumu(depo, b, kural: dict) -> dict:
     """Sözleşmedeki kural sürümü. Rol, düzenleme iznini ve yayın engelini belirler."""
-    turler = depo.turler()
+    turler = depo.turler(b.proje)
     adlar = km.tur_adlari(turler)
     katalog = depo.kural_bloklari()
     tur = _tur_bul(turler, kural["tur"])
@@ -121,16 +121,8 @@ def turleri_getir(depo, b, govde=None):
     ortaklar = depo.ortaklar(b.proje)
     return 200, {
         "duzenleyebilir": b.rol == "sahip",
-        "turler": [_tur_tamamla(t, kural_setleri, ortaklar) for t in depo.turler()],
+        "turler": [_tur_tamamla(t, kural_setleri, ortaklar) for t in depo.turler(b.proje)],
     }
-
-
-def _projeler(depo, b) -> list:
-    """Kural seti olan projeler. Oturumun projesi listede yoksa eklenir."""
-    projeler = list(dict.fromkeys(k["proje"] for k in depo.kural_setleri()))
-    if b.proje not in projeler:
-        projeler.append(b.proje)
-    return projeler
 
 
 def tur_ekle(depo, b, govde=None):
@@ -139,7 +131,7 @@ def tur_ekle(depo, b, govde=None):
     kod = km.kisa_ad_uret(istek["ad"])
     if not kod:
         raise Hata(400, "istek-gecersiz", "Türün adında en az bir harf ya da rakam olmalı.")
-    if _tur_bul(depo.turler(), kod):
+    if _tur_bul(depo.turler(b.proje), kod):
         raise Hata(409, "tur-var", "Bu adla bir tür zaten var. Başka bir ad yazın.")
     _tohumlari_sakla(depo)
     ilk_surum = {
@@ -160,19 +152,19 @@ def tur_ekle(depo, b, govde=None):
         "vergi_profili": istek["vergi_profili"],
         "gorunurluk_politikasi": {**istek["gorunurluk"], "aciklama": km.gorunurluk_aciklamasi(istek["gorunurluk"])},
     }
-    depo.tur_ekle(tur)
-    # Türler projeler arasında ortaktır. Her proje kendi ilk taslağını alır.
-    for proje in _projeler(depo, b):
-        depo.kural_seti_yaz(
-            {**ilk_surum, "proje": proje, "degisiklikler": ["İlk sürüm."], "bloklar": [], "son_senaryo_no": None}
-        )
+    # Tür onu ekleyen projeye aittir. Öteki proje türü görmez ve türün taslağını almaz.
+    # Bu, ön yüzün örnek API'sinden bilerek ayrılan bir karardır. Örnek API türü bütün projelere ekler.
+    depo.tur_ekle(tur, b.proje)
+    depo.kural_seti_yaz(
+        {**ilk_surum, "proje": b.proje, "degisiklikler": ["İlk sürüm."], "bloklar": [], "son_senaryo_no": None}
+    )
     depo.denetim_yaz(b, "tur.ekle", TUR_BELGESI, kod, f"{istek['ad']} türü eklendi.", {"kod": kod})
     return 201, _tur_ayrintisi(depo, b, tur)
 
 
 def tur_getir(depo, b, tur, govde=None):
     personel_sart(b)
-    kayit = _tur_bul(depo.turler(), tur)
+    kayit = _tur_bul(depo.turler(b.proje), tur)
     if not kayit:
         raise kayit_yok()
     return 200, _tur_ayrintisi(depo, b, kayit)
@@ -201,7 +193,7 @@ def kural_taslagi_kaydet(depo, b, tur, surum, govde=None, taslak_denetle=None):
     kural = _kural_al(depo, b, tur, surum)
     if kural["durum"] != "taslak":
         raise Hata(409, "onayli-surum", "Onaylı sürüm değişmez. Yeni taslak açın.")
-    turler = depo.turler()
+    turler = depo.turler(b.proje)
     adlar = km.tur_adlari(turler)
     katalog = depo.kural_bloklari()
     istek = km.taslak_istegini_denetle(govde, katalog, adlar)
@@ -303,13 +295,13 @@ def kural_surumunu_yayinla(depo, b, tur, surum, govde=None):
 
 def kural_matrisi_getir(depo, b, govde=None):
     personel_sart(b)
-    katalog = km.blok_katalogu(depo.kural_bloklari(), km.tur_adlari(depo.turler()))
-    return 200, copy.deepcopy(km.kural_matrisi(katalog, depo.turler(), depo.kural_setleri(b.proje)))
+    katalog = km.blok_katalogu(depo.kural_bloklari(), km.tur_adlari(depo.turler(b.proje)))
+    return 200, copy.deepcopy(km.kural_matrisi(katalog, depo.turler(b.proje), depo.kural_setleri(b.proje)))
 
 
 def kural_bloklari_getir(depo, b, govde=None):
     personel_sart(b)
-    katalog = km.blok_katalogu(depo.kural_bloklari(), km.tur_adlari(depo.turler()))
+    katalog = km.blok_katalogu(depo.kural_bloklari(), km.tur_adlari(depo.turler(b.proje)))
     return 200, {"bloklar": copy.deepcopy(katalog)}
 
 
@@ -320,14 +312,14 @@ def kural_bloklari_getir(depo, b, govde=None):
 
 def ortak_turu_semasi_getir(depo, b, tur, govde=None):
     """Şemalar gizli değildir. Oturumu olan her kullanıcı okur."""
-    kayit = _tur_bul(depo.turler(), tur)
+    kayit = _tur_bul(depo.turler(b.proje), tur)
     if not kayit:
         raise kayit_yok()
     return 200, {"tur": kayit["kod"], "sema": copy.deepcopy(kayit["alan_semasi"])}
 
 
 def kural_blogu_semasi_getir(depo, b, tur, govde=None):
-    sema = km.blok_semasi(depo.kural_bloklari(), tur, km.tur_adlari(depo.turler()))
+    sema = km.blok_semasi(depo.kural_bloklari(), tur, km.tur_adlari(depo.turler(b.proje)))
     if sema is None:
         raise kayit_yok()
     return 200, {"tur": tur, "sema": copy.deepcopy(sema)}
@@ -378,7 +370,7 @@ def senaryo_baslat(depo, b, govde=None):
     sahip_sart(b)
     if not km.nesne_mi(govde) or not isinstance(govde.get("tur"), str) or not km.tam_sayi_mi(govde.get("surum"), 1):
         raise Hata(400, "istek-gecersiz", "Türü ve sürüm numarasını gönderin.")
-    tur = _tur_bul(depo.turler(), govde["tur"])
+    tur = _tur_bul(depo.turler(b.proje), govde["tur"])
     kural = km.kural_bul(depo.kural_setleri(b.proje), govde["tur"], govde["surum"])
     if not tur or not kural:
         raise kayit_yok()

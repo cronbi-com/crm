@@ -142,9 +142,9 @@ class _Ortaklar:
         hesap = frappe.db.get_value("User", kullanici, ["name", "full_name", "email", "enabled", "creation"], as_dict=True)
         if not hesap:
             return None
-        tur = next(t for t in self.depo.turler() if t["kod"] == self.tur)
         # Kullanıcının profili varsa ortak o projede açılır. Komuttaki proje yalnız profili olmayan kullanıcı içindir.
         proje = frappe.db.get_value("SP Kullanici Profili", {"kullanici": kullanici}, "proje") or self.proje
+        tur = next(t for t in self.depo.turler(proje) if t["kod"] == self.tur)
         kod = self._sonraki_kod(proje)
         self.depo.ortak_yaz(
             {

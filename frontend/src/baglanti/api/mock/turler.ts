@@ -3,7 +3,7 @@ import type { operations } from '../tipler';
 import type { OrtakTuruKaydi, Proje, Rol, Sema } from './tipler';
 import { projeOrtaklari, vergiProfilleri } from './veri';
 import { API, hata, HATALAR, personelBaglami, yanit, type OrnekYanit } from './yardimci';
-import { govdeOku, kuralDurumu, nesneMi, PROJELER, sahipBaglami, turunKurallari } from './kurallar';
+import { govdeOku, kuralDurumu, nesneMi, sahipBaglami, turunKurallari } from './kurallar';
 
 export { turunKurallari };
 
@@ -159,6 +159,7 @@ export const turlerIsleyicileri: HttpHandler[] = [
     const kod = kisaAdUret(istek.ad);
     if (!kod) return gecersiz('Türün adında en az bir harf ya da rakam olmalı.');
     const d = kuralDurumu();
+    // Ad denetimi projenin gördüğü türlerle yapılır: dört hazır tür ve projenin kendi türleri.
     if (d.turler.some((t) => t.kod === kod)) {
       return hata(409, 'tur-var', 'Bu adla bir tür zaten var. Başka bir ad yazın.');
     }
@@ -169,7 +170,8 @@ export const turlerIsleyicileri: HttpHandler[] = [
       yururluk_tarihi: null,
       aciklama: 'Yeni türün ilk taslağı.',
     } satisfies Sema<'KuralSetiOzeti'>;
-    d.turler.push({
+    // Tür yalnız ekleyen projeye yazılır. Öteki proje bu türü görmez.
+    d.eklenenTurler[b.proje].push({
       kod,
       ad: istek.ad,
       aciklama: istek.aciklama,
@@ -183,16 +185,14 @@ export const turlerIsleyicileri: HttpHandler[] = [
         aciklama: gorunurlukAciklamasi(istek.gorunurluk),
       },
     });
-    // Türler projeler arasında ortaktır. Her proje kendi ilk taslağını alır.
-    for (const proje of PROJELER) {
-      d.kurallar.push({
-        ...ilkSurum,
-        proje,
-        degisiklikler: ['İlk sürüm.'],
-        bloklar: [],
-        son_senaryo_no: null,
-      });
-    }
+    // İlk taslak yalnız ekleyen projede açılır. Öteki projede taslak açılmaz.
+    d.kurallar.push({
+      ...ilkSurum,
+      proje: b.proje,
+      degisiklikler: ['İlk sürüm.'],
+      bloklar: [],
+      son_senaryo_no: null,
+    });
     const tur = d.turler.at(-1);
     if (!tur) return HATALAR.kayitYok();
     return yanit(ayrinti(b.proje, b.rol, tur) satisfies Sema<'OrtakTuruAyrintisi'>, 201);

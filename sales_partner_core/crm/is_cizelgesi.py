@@ -1,4 +1,4 @@
-"""İş çizelgesi: bir haftanın görevleri, destek talepleri ya da kurum işleri.
+"""İş çizelgesi: bir haftanın görevleri, destek talepleri, kurum işleri ya da kişi görüşmeleri.
 
 Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmIsCizelgesi.ts`.
 Bütün yerleşimi sunucu hesaplar: hangi satır hangi günde ne gösterir.
@@ -12,16 +12,20 @@ from sales_partner_core.crm.depo import Depo, tr_anahtar
 from sales_partner_core.crm.gorunum import gun_ekle, hafta_baslangici, liste_gecersiz
 from sales_partner_core.crm.kayitlar import acik_mi, gorev_sirasi
 
-LISTELER = ("gorev", "talep", "kurum")
+LISTELER = ("gorev", "talep", "kurum", "kisi")
+# Görüşme sayılan hareket türleri. Not, durum değişikliği ve kayıt açma görüşme değildir.
+GORUSME_TURLERI = ("arama", "eposta", "toplanti", "ziyaret")
 BOS_CUMLE = {
     "gorev": "Bu hafta günü gelen açık görev yok.",
     "talep": "Bu hafta süresi işleyen açık talep yok.",
     "kurum": "Bu hafta kurumlarla iş yok.",
+    "kisi": "Bu hafta kişilerle görüşme yapılmadı.",
 }
 DOLU_CUMLE = {
     "gorev": "Bu hafta {adet} açık görevin günü var.",
     "talep": "Bu hafta {adet} açık talebin süresi işliyor.",
     "kurum": "Bu hafta {adet} kurumla iş var.",
+    "kisi": "Bu hafta {adet} kişiyle görüşme yapıldı.",
 }
 
 
@@ -138,6 +142,47 @@ def kurum_satirlari(d: Depo, gunler: list[str]) -> list[dict]:
     return satirlar
 
 
+def kisi_satirlari(d: Depo, gunler: list[str]) -> list[dict]:
+    """Kişiler: her gün kişiyle kaç görüşme yapıldığını gösterir.
+
+    Kişinin kendi kaydına ve görüşülen kişi olduğu görünen fırsatlara yazılan görüşmeler sayılır.
+    Bağlı posta kutusundan düşen e-posta hareketi de `eposta` türündedir ve sayılır.
+    """
+    firsat_kisisi = {f["kod"]: f["kisi_kodu"] for f in d.firsatlar}
+    sayilar: dict[str, dict[str, int]] = {}
+    for h in d.hareketler:
+        if h["tur"] not in GORUSME_TURLERI or h["tarih"] not in gunler:
+            continue
+        kisi_kodu = None
+        if h["kayit_turu"] == "kisi":
+            kisi_kodu = h["kayit_kodu"]
+        elif h["kayit_turu"] == "firsat":
+            kisi_kodu = firsat_kisisi.get(h["kayit_kodu"])
+        if not kisi_kodu:
+            continue
+        gun_sayilari = sayilar.setdefault(kisi_kodu, {})
+        gun_sayilari[h["tarih"]] = gun_sayilari.get(h["tarih"], 0) + 1
+    satirlar = []
+    for k in sorted((k for k in d.kisiler if k["kod"] in sayilar), key=lambda k: (tr_anahtar(k["ad"]), k["kod"])):
+        gun_sayilari = sayilar[k["kod"]]
+        satirlar.append(
+            {
+                "anahtar": k["kod"],
+                "ad": k["ad"],
+                "kayit_turu": "kisi",
+                "kayit_kodu": k["kod"],
+                "cumle": f"Bu hafta bu kişiyle {sum(gun_sayilari.values())} görüşme yapıldı.",
+                "hucreler": [
+                    {"tarih": tarih, "isaret": "gorusme", "metin": f"{gun_sayilari[tarih]} görüşme"}
+                    if tarih in gun_sayilari
+                    else bos(tarih)
+                    for tarih in gunler
+                ],
+            }
+        )
+    return satirlar
+
+
 def is_cizelgesi(b: Baglam, liste: str | None, hafta: str | None) -> dict:
     """`GET /crm/is-cizelgesi`. Hafta verilmezse bu hafta döner."""
     if liste not in LISTELER:
@@ -145,7 +190,8 @@ def is_cizelgesi(b: Baglam, liste: str | None, hafta: str | None) -> dict:
     d = Depo(b)
     baslangic = hafta_baslangici(d, hafta)
     gunler = [gun_ekle(baslangic, sira) for sira in range(7)]
-    satirlar = {"gorev": gorev_satirlari, "talep": talep_satirlari, "kurum": kurum_satirlari}[liste](d, gunler)
+    kurucular = {"gorev": gorev_satirlari, "talep": talep_satirlari, "kurum": kurum_satirlari, "kisi": kisi_satirlari}
+    satirlar = kurucular[liste](d, gunler)
     return {
         "liste": liste,
         "hafta_baslangici": baslangic,

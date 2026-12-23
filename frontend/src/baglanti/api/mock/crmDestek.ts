@@ -8,6 +8,8 @@
  * - Sırayı, kimin beklediğini, çözüm süresini ve izin verilen durum geçişini burası belirler.
  * - Yanıt müşteriye e-postayla gider. Örnek sunucu e-postayı gerçekten göndermez ve bunu akışa yazar.
  * - Metin düz yazıdır. HTML etiketi temizlenir.
+ * - Talepler, hazır yanıtlar ve çözüm süreleri projeye özeldir. Proje oturumdan gelir.
+ *   Başka projenin talebi ve hazır yanıtı bilinmeyen kod gibi 404 alır.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { haftaGunluTarih } from './bicim';
@@ -66,8 +68,8 @@ const SIMDI_MS = Date.parse(SIMDI);
 const DAKIKA = 60_000;
 const UC_SAAT = 3 * 60 * DAKIKA;
 const METIN_EN_UZUN = 5000;
-/** Önceliğe göre çözüm süresi, dakika. Süre talebin açıldığı andan sayılır. */
-const COZUM_DAKIKASI: Record<Oncelik, number> = { acil: 240, yuksek: 480, orta: 1440, dusuk: 4320 };
+/** Önceliğe göre çözüm süresi, dakika. Süreler projeye özeldir. Süre talebin açıldığı andan sayılır. */
+const cozumDakikasi = (oncelik: Oncelik) => crmDeposu().cozumSureleri[oncelik];
 const DURUM_ADLARI: Record<Durum, string> = {
   acik: 'Açık',
   yanitlandi: 'Yanıtlandı',
@@ -135,7 +137,7 @@ function ekliSaat(ms: number): string {
 /** Çözüm süresinin bittiği an, milisaniye. Çözülen ve kapanan talepte `null` döner. */
 export function cozumBitisi(t: TalepKaydi): number | null {
   if (!acikMi(t)) return null;
-  return Date.parse(t.acilis_zamani) + COZUM_DAKIKASI[t.oncelik] * DAKIKA;
+  return Date.parse(t.acilis_zamani) + cozumDakikasi(t.oncelik) * DAKIKA;
 }
 
 function sla(
@@ -150,7 +152,7 @@ function sla(
     };
   }
   const cozum_bitis_zamani = zamanYaz(bitis);
-  const sure = COZUM_DAKIKASI[t.oncelik] * DAKIKA;
+  const sure = cozumDakikasi(t.oncelik) * DAKIKA;
   const kalan = bitis - SIMDI_MS;
   if (kalan < 0) {
     return { sla_durumu: 'gecti', sla_cumlesi: 'Çözüm süresi geçti.', cozum_bitis_zamani };
@@ -198,13 +200,12 @@ function sorumluAdi(kod: string | null): string | null {
 }
 
 /** Talebin atanabileceği kişiler. Muhasebe ve kapalı hesap listede olmaz. */
-function atanabilenler(b: Baglam): Sema<'CrmSecenek'>[] {
+function atanabilenler(): Sema<'CrmSecenek'>[] {
   return crmDeposu()
     .kullanicilar.filter(
       (k) =>
-        k.durum === 'etkin' &&
-        k.rol !== 'muhasebe' &&
-        (k.ortak_kodu === null || k.ortak_kodu.startsWith(`${b.proje}-`)),
+        // Kullanıcı listesi projeye özeldir. Başka projenin kullanıcısı atanamaz.
+        k.durum === 'etkin' && k.rol !== 'muhasebe',
     )
     .map((k) => ({ kod: kullaniciKodu(k), ad: k.ad }))
     .sort((x, y) => x.ad.localeCompare(y.ad, 'tr'));
@@ -299,7 +300,7 @@ function ayrinti(b: Baglam, t: TalepKaydi): Sema<'CrmTalepAyrintisi'> {
     })),
     sonraki_durumlar: yazabilir ? [...GECISLER[t.durum]] : [],
     yanitlanabilir: yazabilir,
-    sorumlular: atayabilir(b) ? atanabilenler(b) : [],
+    sorumlular: atayabilir(b) ? atanabilenler() : [],
   };
 }
 
@@ -416,7 +417,7 @@ function rapor(b: Baglam): Sema<'CrmDestekRaporu'> {
     return ilk ? [(Date.parse(ilk.zaman) - Date.parse(t.acilis_zamani)) / DAKIKA] : [];
   });
   const zamaninda = cozulenler.filter(
-    (t, sira) => (sureler[sira] ?? 0) <= COZUM_DAKIKASI[t.oncelik],
+    (t, sira) => (sureler[sira] ?? 0) <= cozumDakikasi(t.oncelik),
   ).length;
   const sorumlular = new Map<string, Sema<'CrmDestekSorumluSatiri'>>();
   for (const t of satirlar) {
@@ -549,7 +550,7 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     if (!['hepsi', 'benim', 'atanmamis'].includes(kapsam)) {
       return hata(400, 'kapsam-gecersiz', 'Kapsam hepsi, benim ya da atanmamis olmalı.');
     }
-    if (oncelik !== null && !Object.hasOwn(COZUM_DAKIKASI, oncelik)) {
+    if (oncelik !== null && !Object.hasOwn(crmDeposu().cozumSureleri, oncelik)) {
       return hata(400, 'oncelik-gecersiz', 'Öncelik listedeki önceliklerden biri olmalı.');
     }
     const ara = kucuk(sorgu.get('ara')).trim();
@@ -659,12 +660,12 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     if (durum !== undefined && !Object.hasOwn(DURUM_ADLARI, String(durum))) {
       return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
     }
-    if (oncelik !== undefined && !Object.hasOwn(COZUM_DAKIKASI, String(oncelik))) {
+    if (oncelik !== undefined && !Object.hasOwn(crmDeposu().cozumSureleri, String(oncelik))) {
       return hata(400, 'oncelik-gecersiz', 'Öncelik listedeki önceliklerden biri olmalı.');
     }
     if (sorumluVar) {
       if (!atayabilir(b)) return HATALAR.yetkiYok();
-      if (sorumlu !== null && !atanabilenler(b).some((s) => s.kod === sorumlu)) {
+      if (sorumlu !== null && !atanabilenler().some((s) => s.kod === sorumlu)) {
         return hata(400, 'sorumlu-gecersiz', 'Sorumlu listedeki kişilerden biri olmalı.');
       }
     }

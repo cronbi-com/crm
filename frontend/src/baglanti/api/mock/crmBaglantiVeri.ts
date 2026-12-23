@@ -4,7 +4,7 @@
  * Bütün adresler uydurmadır. Gerçek bir hesaba bağlanılmaz. Parola ve belirteç saklanmaz.
  * Gerçek sunucuda bağlantıyı Frappe'nin `Connected App` ve `Token Cache` kayıtları tutar.
  */
-import type { Sema } from './tipler';
+import type { Proje, Sema } from './tipler';
 
 export type BaglantiTuru = Sema<'CrmBaglantiTuru'>;
 
@@ -46,16 +46,23 @@ export const BAGLANTI_KURULUMU: Readonly<Record<BaglantiTuru, boolean>> = {
   'microsoft-takvim': false,
 };
 
-/** Başlangıçtaki bağlantılar. Operasyon kullanıcısının Gmail bağlantısı hata durumundadır. */
-export const BAGLANTILAR: readonly BaglantiKaydi[] = [
-  {
-    kullanici: 'personel:operasyon@ornek.test',
-    tur: 'gmail',
-    durum: 'hata',
-    adres: 'operasyon@ornek.test',
-    son_esitleme: '2026-11-17T16:05:00+03:00',
-  },
-];
+/**
+ * Başlangıçtaki bağlantılar. Her projenin bağlantıları ayrıdır. Aynı kişi her projede hesabını
+ * ayrıca bağlar. İstoç'ta operasyon kullanıcısının Gmail bağlantısı hata durumundadır.
+ * Segika'da örnek bağlantı yoktur.
+ */
+export const PROJE_BAGLANTILARI: Record<Proje, readonly BaglantiKaydi[]> = {
+  istoc: [
+    {
+      kullanici: 'personel:operasyon@ornek.test',
+      tur: 'gmail',
+      durum: 'hata',
+      adres: 'operasyon@ornek.test',
+      son_esitleme: '2026-11-17T16:05:00+03:00',
+    },
+  ],
+  segika: [],
+};
 
 /** Bağlı kutudan kayda düşen e-postanın bilgisi. Olay kaydında saklanır. */
 export interface PostaIletisi {

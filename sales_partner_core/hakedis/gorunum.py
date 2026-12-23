@@ -38,7 +38,7 @@ class Gorunum:
 
     @cached_property
     def turler(self) -> list:
-        return list(self.depo.turler())
+        return list(self.depo.turler(self.proje))
 
     @cached_property
     def kural_setleri(self) -> list:

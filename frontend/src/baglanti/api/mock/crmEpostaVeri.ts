@@ -4,6 +4,8 @@
  * Metinlerin kaynağı `cronbi-com/segikaraca` deposudur (MIT lisansı). Kaynak dosyalar
  * `src/data/mailing.ts` ve `src/data/site.ts` dosyalarıdır. Gerçek sunucuda bu metinler Frappe kaydıdır.
  */
+import type { Sema } from './tipler';
+
 export interface EpostaKarti {
   kod: string;
   baslik: string;
@@ -223,8 +225,8 @@ export interface EpostaDurumu {
   imzalar: Record<string, { unvan: string; telefon: string }>;
 }
 
-/** Örnek kurulum: gönderim Frappe'nin "Mailgun" adlı e-posta hesabıyla yapılır. */
-export function epostaBaslangici(): EpostaDurumu {
+/** İstoç'un örnek kurulumu: gönderim Frappe'nin "Mailgun" adlı e-posta hesabıyla yapılır. */
+function istocBaslangici(): EpostaDurumu {
   return {
     alanlar: {
       gonderim_yolu: 'frappe-hesabi',
@@ -250,4 +252,51 @@ export function epostaBaslangici(): EpostaDurumu {
     gonderimler: [],
     imzalar: {},
   };
+}
+
+/**
+ * Segika'nın örnek kurulumu. Gönderen adresi, firma bilgisi ve teklif koşulları İstoç'tan farklıdır.
+ * Gönderim kaydında bir örnek satır vardır. Segika'nın örnek kodları 5001'den başlar.
+ */
+function segikaBaslangici(): EpostaDurumu {
+  return {
+    alanlar: {
+      gonderim_yolu: 'frappe-hesabi',
+      eposta_hesabi: 'Segika Mailgun',
+      gonderen_adi: 'Segika',
+      gonderen_adresi: 'satis@segika.ornek.test',
+      gonderen_kisi: 'kullanici',
+      yanit_adresi: 'destek@segika.ornek.test',
+      api_tabani: 'https://api.eu.mailgun.net',
+      alan_adi: 'mg.segika.ornek.test',
+      imza_unvani: 'Segika danışmanı',
+      imza_telefonu: '(0555) 000 05 00',
+      firma_adi: 'Segika Örnek A.Ş.',
+      firma_adresi: 'Örnek Ticaret Merkezi Kat 4\nBağcılar, İstanbul',
+      firma_telefonu: '(0212) 000 05 00',
+      firma_sitesi: 'https://segika.ornek.test',
+      teklif_kosullari: 'Fiyatlara KDV dahildir.\nKurulum ve eğitim ücretsizdir.',
+    },
+    apiAnahtariVar: false,
+    webhookAnahtariVar: false,
+    surum: '1',
+    gonderimler: [
+      {
+        kod: 'EPG-5001',
+        durum: 'gonderildi',
+        cumle: 'E-postayı gönderdik. Örnek sunucu e-postayı gerçekten göndermez.',
+        zaman: '2026-11-16T14:30:00+03:00',
+        anahtar: 'segika-ornek-1',
+      },
+    ],
+    imzalar: {},
+  };
+}
+
+/**
+ * Projenin e-posta durumunun başlangıcı. Her projenin ayarı, imzaları ve gönderim kaydı ayrıdır.
+ * Kullanıcı yalnız kendi projesinin ayarını görür ve değiştirir.
+ */
+export function epostaBaslangici(proje: Sema<'Proje'>): EpostaDurumu {
+  return proje === 'segika' ? segikaBaslangici() : istocBaslangici();
 }
