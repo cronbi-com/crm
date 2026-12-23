@@ -19,6 +19,9 @@ Bu aşamada yapay zekâ modeli yoktur. Cevapları sunucudaki kurallar verir. Cev
 
 ## Kurulum
 
+Canlı siteye Frappe Press ile kurulum ayrı belgededir: [docs/KURULUM-PRESS.md](docs/KURULUM-PRESS.md).
+Bu bölüm yerel kurulumu anlatır.
+
 Kurulum Colima ile çalışır. Docker Desktop gerekmez.
 
 Kurulum bu bilgisayardaki diğer kapsayıcılara dokunmaz. Kurulumun kendi proje adı vardır: `sales-partner-core`.
@@ -63,6 +66,41 @@ Kurulumun ayrıntıları şunlardır:
 
 Hepsinin projesi `istoc` olur. Yönetici hesabı `Administrator` olur. Bu hesabın parolası `.env` dosyasındaki `ADMIN_PASSWORD` değeridir.
 
+### Frappe v16 ile deneme
+
+Uygulama Frappe 15 ve 16 ile kurulur. v16 yerelde Frappe 16.36.1 ve Frappe CRM 1.83.0 ile denendi.
+
+1. `deploy/local/.env.example` dosyasını `deploy/local/.env.v16` adıyla kopyalayın.
+2. `compose.v16.yml` dosyasının başındaki değerleri bu dosyaya yazın.
+3. `deploy/local` klasöründe şu komutu çalıştırın:
+
+```sh
+docker compose -p sales-partner-v16 --env-file .env.v16 -f compose.yml -f compose.v16.yml up -d
+```
+
+Bu kurulumun proje adı ayrıdır. v15 kurulumunun verisine dokunmaz. Veritabanı MariaDB 11.8 olur.
+
+## Ön yüzü Frappe sitesinde açma
+
+Ön yüz, uygulamanın kurulu olduğu sitede `/panel` adresinde açılır. Ayrı ön yüz sunucusu ve nginx kuralı gerekmez.
+
+- `bench build --app sales_partner_core` kökteki `package.json` dosyasını okur ve ön yüzü derler. Node 24 ya da üstü gerekir.
+- Elle derlemek için `frontend` klasöründe `npm run build:frappe` komutunu çalıştırın.
+- Çıktı `sales_partner_core/public/panel` ve `sales_partner_core/www/panel.html` olur. Bu dosyalar Git'e girmez.
+- Bu derlemede örnek veri yoktur.
+
+Frappe CRM kurulu bir siteye kurarken sıra şudur:
+
+1. Sitenin yedeğini alın.
+2. `bench --site <site> install-app sales_partner_core` komutunu çalıştırın. Var olan adaylar korunur ve panelde görünür.
+3. Bir `SP Proje` kaydı açın. Ön yüz yalnız `istoc` ve `segika` kodlarını tanır.
+4. Kullanıcılara `SP Kullanici Profili` kaydı açın. Profil yoksa rol Frappe rolünden okunur: `Sales Manager` ve `System Manager` sahip olur, `Sales User` ortak olur. Bugün, Hakediş ve asistan ekranları profil kaydı ister.
+5. Teklif bağlantısı için `sp_on_yuz_adresi` ayarını `https://<site>/panel` yapın.
+
+Frappe Helpdesk isteğe bağlıdır. Kurulu değilse destek uçları 409 döner, diğer ekranlar çalışır.
+
+`sales_partner_core.tohum.calistir` komutunu gerçek sitede çalıştırmayın. Bu komut örnek kullanıcı ve örnek kayıt ekler.
+
 ## Tablolar
 
 Bütün tablolar "Sales Partner Core" modülündedir.
@@ -92,6 +130,8 @@ Yetkiyi sunucu denetler. Çalışmayı yalnız onu başlatan kullanıcı görür
 ```
 
 HTTP yöntemi değişmez. Gövde Frappe'nin `{message: ...}` zarfına girmez. Gövde OpenAPI şemasıyla aynıdır. Kural `deploy/local/nginx/frappe.conf.template` dosyasındadır.
+
+`/panel` derlemesi bu çeviriyi tarayıcıda yapar ve nginx kuralı istemez. Ayrıntı "Ön yüzü Frappe sitesinde açma" bölümündedir.
 
 Aynı işler `/api/method/sales_partner_core.api.<ad>` adreslerinden de çağrılabilir.
 
@@ -321,6 +361,16 @@ Okuma ve yazma Frappe'nin izin denetiminden geçer. Bu yüzden kullanıcının F
 
 Profili olmayan kullanıcının projesi `sp_varsayilan_proje` site ayarından gelir. Ayar yoksa ve tek `SP Proje` kaydı varsa sunucu o projeyi kullanır. Proje belirlenemiyorsa `GET /oturum` ve CRM uçları 403 `profil-yok` döner.
 
+Profili olmayan kullanıcı için kural bütün uçlarda aynıdır. Kural `baglam.py` dosyasındaki `baglam_al` işlevindedir.
+
+- Sistem yöneticisi varsayılan projenin yönetim görünümünü alır. Rolü "sahip" olur.
+- Sistem yöneticisi `System Manager` rollü kullanıcıdır. `Administrator` hesabı da böyledir.
+- Kural CRM, hakediş, asistan, taslak ve karar uçlarında geçerlidir.
+- Eski kod hakediş uçlarında yöneticiye 403 dönüyordu. CRM uçları ise aynı kullanıcıyı sahip sayıyordu.
+- Öteki profilsiz kullanıcı hakediş, asistan, taslak ve karar uçlarında 403 `profil-yok` alır.
+- Yanıt ne yapılacağını söyler. Örneğin eksik site ayarının adını yazar.
+- Cümleler [docs/KURULUM-PRESS.md](docs/KURULUM-PRESS.md) dosyasının 5. bölümündedir.
+
 ```sh
 docker compose exec -T backend bench --site sales-partner.localhost \
   set-config sp_varsayilan_proje istoc
@@ -422,6 +472,8 @@ Ortak kalan kayıtların üç sınırı vardır:
 - Hazır metin dosyaları Segika'nın adını ve logosunu taşır. Başka bir işletme bu metinleri kendi adına göre değiştiremez. Bu ayrım için proje sahibinin kararı gerekir.
 - Kurum adı ve özel alanın sabit adı sitede tektir. Ad başka projede varsa ada ek gelir. Bu ek, adın başka bir yerde kullanıldığını sezdirir.
 - Davet edilen e-posta adresi başka projede kayıtlıysa uç 409 `eposta-var` döner. Bu yanıt adresin sitede kayıtlı olduğunu söyler.
+- Adres var olan ve profili olmayan bir Frappe kullanıcısına aitse kullanıcı projeye eklenir. Davet e-postası gitmez.
+- Eklenebilen hesabın koşulları `crm/yonetim.py` dosyasındaki `var_olan_hesap` işlevindedir.
 
 #### Frappe'nin kendi adresleri
 
@@ -502,6 +554,7 @@ Sayfa adresleri de izin listesidir. Proje kullanıcısı yalnız şu sayfaları 
 | `/update-password` | Parola belirleme sayfası. Davet ve parola sıfırlama e-postası bu sayfaya gelir. |
 | `/me` | Kullanıcının kendi hesap sayfası. Yalnız kendi adını ve hesap bağlantılarını gösterir. |
 | `/website_script.js` | Giriş ve parola sayfalarının yüklediği site betiği. Veri taşımaz. |
+| `/panel` ve alt adresleri | Ürünün kendi ön yüzü. Sayfa veri taşımaz. Veriyi ön yüz bu uygulamanın uçlarından alır. |
 | `/assets/...`, `/files/...`, `/private/files/...` | Dosyalar. Gizli dosyayı Frappe bağlı kaydın iznine göre verir. |
 
 - Adres önce Frappe'nin yaptığı gibi sadeleşir. Baştaki ve sondaki eğik çizgi ile boşluk atılır.
@@ -764,6 +817,10 @@ docker compose exec -T -e SP_ORNEK_PAROLA=<örnek kullanıcıların parolası> b
 - Geçici kullanıcının adresi ve geçici dosyanın adı `sp-http-gecici-` ile başlar. Parola her çalışmada rastgele üretilir.
 - Bir geçici kullanıcı API anahtarı alır. Öteki `System Manager` rolü alır. Örnek kullanıcılara rol ya da anahtar yazılmaz.
 - Süreç yarıda kesilirse geçici kayıt sitede kalır. Sonraki çalışma o kayıtları başta süpürür.
+- Geçici kullanıcı profil, aday ve görev yazınca kod sayaçları ilerler. Temizlik bu sayaçları geri alır.
+- Sayaç hiçbir zaman tabloda duran en büyük kodun altına inmez. Böylece sonraki kod var olan kodla çakışmaz.
+- tradehub_core iki günlük tutar: `Role Change Log` ve `Authorization Decision Log`. Uygulama bu satırların silinmesini yasaklar.
+- Testler bu yasağı aşmaz. Geçici kullanıcıya rol verilince ve dosya yüklenince yazılan günlük satırları sitede kalır.
 - Örnek kullanıcıda fazladan bir rol ya da bir API anahtarı varsa testler atlanmaz, kalır.
 
 Yazma izni role göre değişir. Kural tek yerdedir: `crm/yetki.py` dosyasındaki `yazma_izni` işlevi.
@@ -821,13 +878,47 @@ docker compose exec -T backend bench --site sales-partner.localhost run-tests --
 docker compose exec -T backend bench --site sales-partner.localhost set-config allow_tests false
 ```
 
-Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/test_proje_yalitimi.py`, `crm/test_ayar_yalitimi.py`, `crm/test_frappe_yollari.py`, `crm/test_frappe_yollari_http.py` ve `hakedis/test_frappe.py` dosyalarındadır. Her test yazdığını geri alır. `sales_partner_core/sinama.py` bir isteği gerçek yönlendiriciden geçirir. 23 Aralık 2026 Çarşamba günü uygulamanın 895 bench testi geçti. 1 test atlandı.
+Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/test_proje_yalitimi.py`, `crm/test_ayar_yalitimi.py`, `crm/test_excel_aktarim.py`, `crm/test_frappe_yollari.py`, `crm/test_frappe_yollari_http.py`, `crm/test_okuma_yazilari.py`, `crm/test_okuma_yazilari_http.py`, `crm/test_canli_kurulum.py` ve `hakedis/test_frappe.py` dosyalarındadır. Her test yazdığını geri alır. `sales_partner_core/sinama.py` bir isteği gerçek yönlendiriciden geçirir. 23 Aralık 2026 Çarşamba günü uygulamanın 966 bench testi geçti. 1 test atlandı.
 
 ### Arama, dışa aktarma ve içe aktarma
 
 - `GET /crm/ara?q=` adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama en az 2 harf ister.
-- `GET /crm/disa-aktar?tur=` CSV dosyası döner. Dosya UTF-8 işaretiyle başlar ve noktalı virgülle ayrılır.
-- Formül gibi başlayan hücrenin başına kesme işareti konur. Telefon `+` ile başladığı için bu kurala girer.
+
+#### Dışa aktarma
+
+`GET /crm/disa-aktar?tur=&bicim=` bir listeyi dosya olarak verir. Listeler aday, fırsat, kişi ve kurum listeleridir.
+
+| `bicim` | Dosya | Örnek dosya adı |
+|---|---|---|
+| verilmez ya da `csv` | CSV dosyası. UTF-8 işaretiyle başlar ve noktalı virgülle ayrılır. | `adaylar.csv` |
+| `xlsx` | Tek sayfalı Excel dosyası. Sayfanın adı "Adaylar", "Fırsatlar", "Kişiler" ya da "Kurumlar" olur. | `adaylar.xlsx` |
+
+- Tanınmayan `bicim` değeri 400 `bicim-gecersiz` döner. Cümle şudur: "Dosya biçimini listeden seçin."
+- Boş `bicim` değeri de tanınmayan değerdir. Sunucu önce `tur` değerini denetler.
+- İki dosya aynı tablodan üretilir. Başlıklar, satırlar ve sıra aynıdır.
+- Kayıt türünün açık özel alanları son sütunlar olur. Bu kural dört listede de geçerlidir.
+- İzin, kapsam ve proje kuralı iki dosyada aynıdır. Ortak yalnız kendi kayıtlarını indirir.
+- İki dosya denetim kaydına aynı cümleyi yazar. Cümle dosyanın türünü söylemez.
+- Dışa aktarma bir `GET` isteğidir. Frappe `GET` isteğinin yazdıklarını geri alır.
+- Bu yüzden uç Frappe'ye yazıyı kesinleştirmesini söyler. Denetim kaydı böylece kalıcı olur.
+
+Excel dosyasının hücre kuralı şudur:
+
+- CSV dosyasında düz sayı yazan değer sayı hücresidir. Örnekler fırsatın tutarı ve sayı türündeki özel alandır.
+- Öteki bütün değerler metin hücresidir. Metin CSV hücresindeki metnin aynısıdır.
+- Tarih de metin hücresidir. Örnek: `2026-11-30`. Böylece Excel tarihi kendi biçimine çevirmez.
+- Boş değer boş hücredir. Hücre hiç yazılmaz.
+- Dosyayı `openpyxl` yazar. Bu kütüphane Frappe ile gelir. Yeni bir bağımlılık eklenmedi.
+
+Formül koruması iki dosyada da vardır:
+
+- Bazı metinler formül gibi başlar. Bu metinler `=`, `+`, `-`, `@`, sekme ya da satır başı ile başlar.
+- Sunucu bu metnin başına kesme işareti koyar. Böylece Excel hücreyi çalıştırmaz.
+- Telefon `+` ile başladığı için bu kurala girer. Örnek: `'+90 555 000 01 02`.
+- Excel dosyasında bu değer metin hücresidir. Dosyada hiç formül hücresi yoktur.
+
+#### İçe aktarma
+
 - `POST /crm/ice-aktar/onizle` dosyayı denetler, kayıt eklemez. `POST /crm/ice-aktar` yalnız yeni satırları ekler.
 - İçe aktarma üç listeyi ekler: aday, kişi ve kurum. Gövdedeki `liste` alanı listeyi seçer. Alan yoksa liste adaydır.
 - Dosya iki biçimde gelir. `csv` alanı CSV metnidir. `satirlar` alanı Excel'den çevrilmiş satır listesidir.
@@ -839,7 +930,47 @@ Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/tes
 - E-posta adresi Türkçe kurala göre küçültülmez. Türkçe kural "I" harfini "ı" yapar ve adres eşleşmez.
 - Ortağın içe aktardığı kaydın sorumlusu kendisidir. Yönetim ekibi üç listede de satış temsilcisini seçer.
 - Yönetim ekibi yalnız kendi projesindeki temsilciyi seçebilir.
-- Dışa aktarmada kayıt türünün açık özel alanları son sütunlar olur. Bu kural dört listede de geçerlidir.
+
+İçe aktarma özel alan sütunlarını da okur. Kural üç listede de aynıdır:
+
+- Sunucu her başlığı önce temel başlıklarda arar. Bulamazsa başlığı özel alanlarda arar.
+- Aranan alan çağıranın projesinin alanıdır, dosyanın kayıt türüne aittir ve açıktır.
+- Başlık alanın adına eşitse sütun o alana okunur. Baştaki ve sondaki boşluk atılır.
+- Büyük küçük harf Türkçe kurala göre yok sayılır. Örnek: "İLGİLENDİĞİ PAKET" başlığı "İlgilendiği paket" alanıdır.
+- Kapalı alanın, başka kayıt türünün alanının ve başka projenin alanının sütunu atlanır. Hücresi denetlenmez.
+- Aynı alan iki sütunda varsa son sütun geçerlidir. Son sütunun hücresi boşsa alan boş kalır.
+- Boş hücre değer yazmaz.
+
+Hücre alanın türüne göre okunur:
+
+| Alan türü | Kabul edilen yazım |
+|---|---|
+| Metin | Her metin. En çok 200 harf. |
+| Sayı | `12`, `12.5` ya da `12,5`. Binlik ayracı yazılmaz. Sayı 0 ya da daha büyük olmalıdır. |
+| Seçim | Seçeneğin adı ya da kodu. Adda büyük küçük harf Türkçe kurala göre yok sayılır. |
+| Tarih | Yıl, ay ve gün. Örnek: `2026-11-13`. |
+| Evet ya da hayır | `Evet`, `Hayır`, `hayir`, `true` ya da `false`. |
+
+- Değeri formun kuralı doğrular. Aday için `aday`, kişi için `kisi-duzenle`, kurum için `kurum-duzenle` formu kullanılır.
+- Geçersiz değer satırı hatalı yapar. Cümle alanın adını söyler. Örnek: "Çalışan sayısı alanını düzeltin."
+- Zorunlu özel alanın hücresi boşsa satır hatalıdır. Örnek cümle: "Bölge alanını doldurun."
+- Zorunlu özel alanın sütunu dosyada yoksa her satır hatalıdır. Cümle aynıdır.
+- Hatalı satır eklenmez. Öteki satırlar eklenir.
+- Önizleme satırı `ozel_alanlar` alanını taşır. Alan yalnız eklenecek satırda doludur.
+- Alan okunan değerleri kayıt sayfasındaki yazımla verir. Örnek: sayı `12.5`, tarih "1 Aralık 2026 Salı".
+
+İçe aktarma, dışa aktarmanın koyduğu kesme işaretini geri alır:
+
+- Kural kesme işaretiyle başlayan hücrede işler. Hücrenin ikinci harfi formül harfi olmalıdır.
+- Formül harfleri `=`, `+`, `-`, `@`, sekme ve satır başıdır.
+- Sunucu bu hücrenin başındaki kesme işaretini atar. Örnek: `'+90 555 000 01 02` telefonu `+90 555 000 01 02` olur.
+- Öteki hücrelerde kesme işareti kalır. Örnek: `'Ege` metni `'Ege` olarak yazılır.
+- Kural temel sütunlarda ve özel alan sütunlarında geçerlidir.
+- Böylece dışa aktarılan aday, kişi ve kurum dosyası değiştirilmeden geri içe aktarılır. Özel alan değerleri aynı kalır.
+- `Kod`, `Durum`, `Sorumlu` ve `Kayıt günü` sütunları içe aktarmada tanınmaz ve atlanır.
+- Kayıtlar yerindeyse satırlar "benzeri var" sayılır ve eklenmez.
+
+Testler `crm/test_excel_aktarim.py`, `crm/test_ice_aktarim_liste.py` ve `crm/test_crm.py` dosyalarındadır.
 
 ### E-posta ve teklif belgesi
 
@@ -1190,6 +1321,11 @@ Bu uygulama zamanlanmış iş eklemez. Otomatik çekme Frappe'nin kendi zamanlay
 Bu bağlantıların hiçbiri gerçek Google ya da Microsoft hesabıyla denenmedi. Testler dış isteği taklit eder.
 
 - Hatırlatmayı zamanlanmış iş üretmez. Hatırlatma, kullanıcının bildirimleri okunurken üretilir.
+- Üretilen hatırlatma kaydedilir. Hatırlatma kodunu korur ve okundu yapılınca okunmuş kalır.
+- Görev tamamlanınca hatırlatması okundu olur. Tamamlanan görev yeniden hatırlatılmaz.
+- Her görev bir kez hatırlatılır. Bunu `kaynak` alanı sağlar. Alan veritabanında tekildir. Örnek değer: `gorev:GRV-0001`.
+- İki okuma aynı anda gelirse ikisi de aynı hatırlatmayı yazmayı dener. Veritabanı ikinci yazıyı reddeder.
+- Uç bu reddi yutar ve isteği sürdürür. Hatırlatma bir kez yazılmış olur.
 - Dosyanın baytları gizli `File` kaydında durur. Dosya yalnız `/crm/ekler/{kod}` ucundan indirilir.
 - Sunucu PDF dosyasını Frappe'nin betik denetiminden geçirir. Okunamayan PDF 400 `dosya-bozuk` döner.
 - Özel alanın değerleri kaydın `sp_ozel` alanında JSON olarak durur. Frappe'nin `Custom Field` kaydı kullanılmaz.
@@ -1213,6 +1349,65 @@ Bu bağlantıların hiçbiri gerçek Google ya da Microsoft hesabıyla denenmedi
 - Davetteki kullanıcı sınırı çağıranın projesinin planından okunur. Sayılan kullanıcılar da o projenin kullanıcılarıdır.
 - Aboneliği olmayan proje boş planla başlar. Kullanıcı sınırı o durumda 10'dur.
 
+### Okuma isteğinde yazı
+
+Frappe `GET` isteğinin yazdıklarını istek bitince geri alır. Yazı ancak uç bunu açıkça isterse kalır.
+
+- Uç yazının kalmasını `frappe.local.flags.commit` bayrağıyla ister. Frappe bu bayrağı görünce işlemi kesinleştirir.
+- Bayrak yalnız gerçekten bir şey yazıldıysa ve istek başarılıysa kalkar. Reddedilen istek hiçbir şey yazmaz.
+- Süreç içi test tek bir işlemde kalır. Eski test yardımcısı bu yüzden kaybolan yazıyı hep görüyordu.
+- Test yardımcısı `sinama.cagir` artık Frappe'nin kuralını uygular. Bayrak kalkmadıysa okuma isteğinin yazdıklarını geri alır.
+- Bu yazıları gerçek HTTP testleri de dener. Test isteği atar, sonra veritabanını ayrı bir işlemde okur.
+
+23 Aralık 2026 Çarşamba günü bütün `GET` uçları tarandı. Yazan uçlar şunlardır:
+
+| Uç | Ne yazar | Karar |
+|---|---|---|
+| `GET /crm/bildirimler` ve `GET /crm/bildirimler/sayi` | Günü gelen görevin hatırlatması. | Yazı kalır. Uç hatırlatma yazdıysa bayrağı kaldırır. |
+| `GET /crm/disa-aktar` | Denetim kaydında bir satır. | Yazı kalır. Uç dosya hazırlandıysa bayrağı kaldırır. |
+| `GET /taslaklar/{kimlik}` | Hedefi değişen taslağın "eskidi" durumu ve denetim satırı. | Yazı zaten kalıyordu. Uç işlemi kendisi kesinleştirir. |
+| `GET /oturum` | Oturumun CSRF belirteci. | Yazı zaten kalıyordu. Uç işlemi kendisi kesinleştirir. |
+| Hakediş uçları | Okuma uçları hiçbir şey yazmaz. | Hakediş yönlendiricisi her isteğin sonunda işlemi kesinleştirir. |
+
+- Eski durumda hatırlatma her okumada yeniden üretiliyor ve hiç kaydedilmiyordu. Okundu isteği 404 dönüyordu.
+- Eski durumda dışa aktarma denetim kaydına hiç satır bırakmıyordu.
+- Öteki `GET` uçları veritabanına hiçbir şey yazmaz. Bunu `crm/test_okuma_yazilari.py` dosyasındaki tarama testi dener.
+- Yol tablosunda 93 `GET` ucu var. Tarama 92 ucu çağırır. `GET /oturum` süreç içinde çağrılamaz, o ucu gerçek HTTP testleri kullanır.
+- Bir CRM ucu veritabanı şeması eksikse hata kaydı yazar ve yalnız o kaydı kesinleştirir. Bu yol hata yoludur.
+- Tarama testi her `GET` ucunu örnek kullanıcılarla çağırır ve çalışan yazma sorgularını kaydeder.
+- Yeni bir `GET` ucu yazı yaparsa test kalır. Yazı ya kaldırılır ya da kalıcı yapılır.
+- Bağlantı durumunu okuyan uç belirteci yenilemez. Belirteç yalnız eşitleme işinde ve yazma isteğinde yenilenir.
+- Açık teklif bağlantısı "görüldü" işareti yazmaz. İstek sınırı sayacı veritabanında değil, önbellektedir.
+- Gerçek HTTP testleri `crm/test_okuma_yazilari_http.py` dosyasındadır. Testler geçici kullanıcıyla çalışır ve yazdığını siler.
+
+Yerel örnek sitede bir sonucu vardır:
+
+- Örnek kullanıcı bildirimlerini okuyunca hatırlatmaları sitede kalır. Bu örnek verinin olağan hâlidir.
+- Testler bu hatırlatmalara bağlı değildir. Her test başta hatırlatmaları siler ve bitince geri koyar.
+
+### Canlı siteye ilk kurulum
+
+Canlı sitede kayıtları Frappe CRM'in kendisi açmıştır. O kayıtlarda bu uygulamanın alanları boştur.
+Adımlar ve ölçülen süreler [docs/KURULUM-PRESS.md](docs/KURULUM-PRESS.md) dosyasındadır. Kod şuradadır:
+
+| İş | Dosya |
+|---|---|
+| Alanlar, kod eşlemeleri ve eski kayıtların kodları | `crm/kurulum.py` |
+| Proje açma, kurulumun durumu ve toplu profil | `crm/ilk_kurulum.py` |
+| Projenin kod kuralı | `sales_partner_core/doctype/sp_proje/sp_proje.py` |
+| Yayın sonrası denetim betiği | `deploy/yayin-dogrula.mjs` |
+
+- `crm/kurulum.py` dosyasındaki `calistir` işlevi kurulumda ve her göçün sonunda çalışır.
+- Frappe Press uygulamayı `install-app` ile kurar. O komut `after_migrate` kancasını çalıştırmaz.
+- Bu yüzden aynı işlev `after_install` kancasına da bağlıdır. Eski kodda alanlar ilk göçe kadar eklenmiyordu.
+- Eski kayıtlar 1.000'lik partilerle kodlanır. Her parti ayrı kesinleşir.
+- Yapacak iş kalmadıysa işlev hiçbir şey yazmaz. Ölçülen süre 5 ile 45 milisaniye arasıdır.
+- Kurulumdan önce açılmış ve günü geçmiş görevin hatırlatması kapanır.
+- Eski kodda bir satış kullanıcısı ilk girişinde 92 eski görev için hatırlatma alıyordu.
+- Sitede proje yokken `sp_ilk_proje` site ayarı projeyi açar. Proje varsa ayar hiçbir şey yapmaz.
+- Durum, aşama, kaynak ve kayıp nedeni eşlemesi masaüstünde değişir: kayıttaki `sp_kod` alanı yazılabilir.
+- Testler `crm/test_canli_kurulum.py` dosyasındadır.
+
 ### CRM'in sınırları
 
 - Örnek destek talepleri ön yüzün güncel örnek verisinden farklıdır. Davranış aynıdır, kayıtlar farklıdır.
@@ -1226,7 +1421,10 @@ Bu bağlantıların hiçbiri gerçek Google ya da Microsoft hesabıyla denenmedi
 - Sürüm, kaydın son değişme zamanıdır. Örnek API sürümü 1, 2, 3 diye sayar. Ön yüz sürümü okumadan geri gönderir.
 - Ayarlardaki e-posta hesabı Frappe'de yoksa gönderim 409 döner.
 - Geçmişi yalnız bu uçlar yazar. Frappe CRM ekranından yapılan durum değişikliği geçmişe yazılmaz.
-- Liste uçları sayfalama yapmaz. Bir istek en çok 5.000 kayıt okur.
+- Liste uçları sayfalama yapmaz. Bir liste en çok 20.000 kayıt okur: `KAYIT_SINIRI`.
+- Sınır aşılırsa en yeni kayıtlar okunur. En eski kayıtlar panelde görünmez.
+- Eski sınır 5.000 idi ve en eski kayıtları bırakıyordu. 5.001. aday görünmüyor, yeni aday 404 dönüyordu.
+- 20.400 adaylı denemede aday listesi 0,9 saniyede geldi. Yanıtın gövdesi 8,7 MB idi.
 - Frappe CRM'de kurum adı tekildir. Aynı adla ikinci kurum açılırsa ada sorumlunun kodu eklenir.
 - `Sales User` ve `Sales Manager` rolleri Frappe yönetim ekranını açar. Bu roller Frappe CRM'in kendi rolleridir.
 - Başka bir uygulamanın kancası eksik sütun ya da eksik tablo hatası verirse uç 409 `kurulum-eksik` döner. Uç 500 dönmez. Sunucu yazıları geri alır ve ayrıntıyı Frappe'nin "Error Log" kaydına yazar.

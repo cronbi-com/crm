@@ -7,7 +7,7 @@ import {
 } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { Drawer } from 'antd';
-import { CRM_KIPI } from '@/baglanti/kip';
+import { ASISTAN_ACIK } from '@/baglanti/kip';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
 import { useState, type CSSProperties, type ReactNode } from 'react';
@@ -100,13 +100,13 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
           {rolAdi ? <p className={stiller.rol}>{rolAdi}</p> : null}
         </div>
         {/* Asistan çubuğu yapışık başlıktadır. Her ekranda görünür. */}
-        {CRM_KIPI ? null : <IntentSurfaceSlot className={stiller.basliktakiAsistan} />}
+        {ASISTAN_ACIK ? <IntentSurfaceSlot className={stiller.basliktakiAsistan} /> : null}
       </header>
 
       <main id="ana-icerik" tabIndex={-1} className={stiller.icerik}>
         {children}
         {/* Süren işler içerikten sonra gelir. Ana düğme ilk görünümde kalır. */}
-        {CRM_KIPI ? null : <RunStripSlot className={stiller.surenIsler} />}
+        {ASISTAN_ACIK ? <RunStripSlot className={stiller.surenIsler} /> : null}
       </main>
 
       <nav aria-label={t('ortak:kabuk.altSekmeler')} className={stiller.altSekmeler}>
@@ -214,7 +214,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         </nav>
       </Drawer>
       {/* AI katmanı: bütün katalog parçaları AI eylemlerini buradan kalıtır. */}
-      {CRM_KIPI ? null : <AiKatmani />}
+      {ASISTAN_ACIK ? <AiKatmani /> : null}
     </div>
   );
 }

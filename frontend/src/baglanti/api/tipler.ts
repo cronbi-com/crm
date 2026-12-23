@@ -1831,7 +1831,7 @@ export interface paths {
     put?: never;
     /**
      * Dosyadaki adayları, kişileri ya da kurumları ekler.
-     * @description Sunucu yalnız yeni satırları ekler. Benzeri olan ve hatalı satırları atlar. `liste` alanı kayıt türünü seçer. Personel üç listede de satış temsilcisini seçer. Dosya CSV metni ya da satır listesi olarak gelir.
+     * @description Sunucu yalnız yeni satırları ekler. Benzeri olan ve hatalı satırları atlar. `liste` alanı kayıt türünü seçer. Personel üç listede de satış temsilcisini seçer. Dosya CSV metni ya da satır listesi olarak gelir. Başlığı şirketin açık bir özel alanının adı olan sütun kaydın o alanına yazılır.
      */
     post: operations['crmIceAktar'];
     delete?: never;
@@ -1851,7 +1851,7 @@ export interface paths {
     put?: never;
     /**
      * İçe aktarılacak dosyayı denetler.
-     * @description Sunucu her satırı doğrular ve benzer kayıt arar. Kayıt eklemez. Dosya en çok 500 satır olabilir. `liste` alanı kayıt türünü seçer. Aday, kişi ya da kurum. Her türün kendi başlık kuralı ve kendi benzer kayıt denetimi vardır. Dosya CSV metni ya da satır listesi olarak gelir. Excel dosyasını ön yüz satır listesine çevirir.
+     * @description Sunucu her satırı doğrular ve benzer kayıt arar. Kayıt eklemez. Dosya en çok 500 satır olabilir. `liste` alanı kayıt türünü seçer. Aday, kişi ya da kurum. Her türün kendi başlık kuralı ve kendi benzer kayıt denetimi vardır. Dosya CSV metni ya da satır listesi olarak gelir. Excel dosyasını ön yüz satır listesine çevirir. Başlığı şirketin açık bir özel alanının adı olan sütun o alana okunur. Değer formun kuralıyla doğrulanır. Eklenecek satır okunan özel alan değerlerini `ozel_alanlar` alanında taşır.
      */
     post: operations['crmIceAktarOnizle'];
     delete?: never;
@@ -1868,8 +1868,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Bir listeyi CSV dosyası olarak verir.
-     * @description Sunucu kullanıcının görebildiği kayıtları CSV olarak döner. Dosya noktalı virgülle ayrılır ve Excel ile açılır. Formül gibi başlayan hücrenin başına kesme işareti konur.
+     * Bir listeyi CSV ya da Excel dosyası olarak verir.
+     * @description Sunucu kullanıcının görebildiği kayıtları dosya olarak döner. `bicim` sorgusu dosya türünü seçer. CSV dosyası noktalı virgülle ayrılır ve UTF-8 işaretiyle başlar. Excel dosyası tek sayfalı bir `.xlsx` dosyasıdır. Sayfanın adı Adaylar, Fırsatlar, Kişiler ya da Kurumlar olur. İki dosyanın başlık satırı, satırları ve sırası aynıdır. Şirketin açık özel alanları da sütundur. CSV dosyasında düz sayı yazan değer Excel dosyasında sayı hücresidir. Öteki bütün değerler metin hücresidir ve CSV hücresiyle aynı metni taşır. Tarih de metin hücresidir. Boş değer boş hücredir. Formül gibi başlayan hücrenin başına iki dosyada da kesme işareti konur. Tanınmayan `bicim` değeri 400 `bicim-gecersiz` döner.
      */
     get: operations['crmDisaAktar'];
     put?: never;
@@ -5901,7 +5901,7 @@ export interface components {
     CrmIceAktarmaIstegi: {
       /** @description Eklenecek kayıt türü. Verilmezse `aday` sayılır. */
       liste?: components['schemas']['CrmIceAktarmaListesi'];
-      /** @description CSV dosyasının metni. İlk satır başlıktır. Aday başlıkları Ad, Kurum, Telefon ve E-posta. Kişi başlıkları Ad, Kurum, Görevi, Telefon ve E-posta. Kurum başlıkları Ad, Sektör ve Şehir. */
+      /** @description CSV dosyasının metni. İlk satır başlıktır. Aday başlıkları Ad, Kurum, Telefon ve E-posta. Kişi başlıkları Ad, Kurum, Görevi, Telefon ve E-posta. Kurum başlıkları Ad, Sektör ve Şehir. Başlık, o kayıt türünün açık bir özel alanının adıysa sütun o alana okunur. Karşılaştırmada baştaki ve sondaki boşluk atılır, büyük küçük harf Türkçe kurala göre yok sayılır. Sayı alanı `12` ya da `12,5` biçiminde, tarih alanı `2026-11-13` biçiminde yazılır. Seçim alanında seçeneğin adı, evet ya da hayır alanında `Evet` ya da `Hayır` yazılır. Tanınmayan başlığın ve kapalı özel alanın sütunu atlanır. */
       csv?: string;
       /** @description Dosyanın ilk sayfasının satırları. İlk satır başlıktır. Her hücre metindir. Boş hücre boş metindir. Başlıklar `csv` alanındaki başlıklarla aynıdır. Ön yüz bütün satırları olduğu gibi yollar. Sınırları sunucu denetler ve cümleyle söyler. En çok 500 veri satırı, 50 sütun ve hücre başına 500 harf olabilir. */
       satirlar?: string[][];
@@ -5934,6 +5934,8 @@ export interface components {
       durum: 'yeni' | 'mukerrer' | 'hatali';
       /** @description Sonucu söyleyen cümle. */
       cumle: string;
+      /** @description Satırdan okunan özel alan değerleri. Yalnız eklenecek satırda doludur. Değer kayıt sayfasındaki gibi yazılır. Öteki satırlarda boş listedir. Alan gelmezse boş liste sayılır. */
+      ozel_alanlar?: components['schemas']['CrmOzelAlan'][];
     };
     /** @description İçe aktarmadan önce dosyanın denetimi. Kayıt eklenmez. */
     CrmIceAktarmaOnizleme: {
@@ -10344,6 +10346,8 @@ export interface operations {
       query: {
         /** @description Dışa aktarılacak liste. */
         tur: 'aday' | 'firsat' | 'kisi' | 'kurum';
+        /** @description Dosyanın türü. Verilmezse `csv` sayılır. */
+        bicim?: 'csv' | 'xlsx';
       };
       header?: never;
       path?: never;
@@ -10351,7 +10355,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description CSV dosyası. */
+      /** @description CSV ya da Excel dosyası. Dosyanın adı `Content-Disposition` başlığındadır. Örnek `adaylar.csv` ya da `adaylar.xlsx`. */
       200: {
         headers: {
           'X-Ornek-Veri': components['headers']['OrnekVeri'];
@@ -10359,6 +10363,7 @@ export interface operations {
         };
         content: {
           'text/csv': string;
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string;
         };
       };
       400: components['responses']['GecersizIstek'];

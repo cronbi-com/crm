@@ -3,7 +3,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
-import { CRM_KIPI } from '@/baglanti/kip';
+import { CRM_KIPI, UZAK_KIP } from '@/baglanti/kip';
 import {
   OTURUM_SORGU_ANAHTARI,
   useCikisYap,
@@ -23,7 +23,7 @@ import {
 import { hataMetni, hedefAdresiSec } from './girisModeli';
 
 /** Giriş başka bir sitenin sayfasında mı yapılıyor (Keycloak ya da Frappe)? Parola burada sorulmaz. */
-const KEYCLOAK_MODU: boolean = CRM_KIPI || import.meta.env.VITE_OTURUM_UYARLAYICI === 'keycloak';
+const KEYCLOAK_MODU: boolean = UZAK_KIP || import.meta.env.VITE_OTURUM_UYARLAYICI === 'keycloak';
 
 /**
  * Örnek kişi listesi yalnız geliştirmede ve örnek veriyle görünür.

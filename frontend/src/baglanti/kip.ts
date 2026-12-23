@@ -8,6 +8,27 @@
  */
 export const CRM_KIPI: boolean = import.meta.env.VITE_ARKA_UC === 'frappe-crm';
 
+/**
+ * `VITE_ARKA_UC=sales-partner` ise ekran, başka bir alan adındaki Sales Partner Core uygulamasına bağlanır.
+ * Giriş Frappe OAuth ile yapılır. İstekler bu projenin kendi sözleşmesiyle gider, bu yüzden bütün bölümler açıktır.
+ */
+export const SALES_PARTNER_KIPI: boolean = import.meta.env.VITE_ARKA_UC === 'sales-partner';
+
+/** Ekran sunucudan ayrı bir alan adında mı? Bu kiplerde giriş OAuth iledir ve örnek veri yoktur. */
+export const UZAK_KIP: boolean = CRM_KIPI || SALES_PARTNER_KIPI;
+
+/** Asistan gerçek sitede cevap vermez (sunucu 409 döner). Uzak kiplerde ekranda yer almaz. */
+export const ASISTAN_ACIK: boolean = !UZAK_KIP;
+
+/**
+ * Sales Partner kipinde kapalı bölümler. Destek için sitede Helpdesk gerekir.
+ * `VITE_DESTEK=acik` verilirse destek bölümü açılır.
+ */
+function salesPartnerdeAcik(kimlik: string): boolean {
+  if (kimlik === 'asistan') return false;
+  return import.meta.env.VITE_DESTEK === 'acik' || !kimlik.startsWith('crm-destek');
+}
+
 /** Frappe CRM kipinde açılan adresler. Kimlikler `uygulama/adresler.ts` tablosundadır. */
 const CRM_KIPI_ADRESLERI: ReadonlySet<string> = new Set([
   'crm-adaylar',
@@ -34,6 +55,7 @@ const CRM_KIPI_ADRESLERI: ReadonlySet<string> = new Set([
 
 /** Adres bu kurulumda var mı? Ekran, olmayan sayfaya giden düğmeyi çizmez. */
 export function adresEtkinMi(kimlik: string): boolean {
+  if (SALES_PARTNER_KIPI) return salesPartnerdeAcik(kimlik);
   return !CRM_KIPI || CRM_KIPI_ADRESLERI.has(kimlik);
 }
 

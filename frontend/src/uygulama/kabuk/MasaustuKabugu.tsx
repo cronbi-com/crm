@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Select } from 'antd';
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CRM_KIPI } from '@/baglanti/kip';
+import { ASISTAN_ACIK, CRM_KIPI } from '@/baglanti/kip';
 import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
 import { useMarka } from '@/tasarim';
 import { markalar, yerlesim } from '@/tasarim/tokenlar';
@@ -155,7 +155,7 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
         {/* Asistan çubuğu başlıkta durur. Başlık yapışıktır, bu yüzden çubuk her sayfada görünür. */}
         {CRM_KIPI ? null : (
           <>
-            <IntentSurfaceSlot className={stiller.basliktakiAsistan} />
+            {ASISTAN_ACIK ? <IntentSurfaceSlot className={stiller.basliktakiAsistan} /> : null}
             <div className={stiller.kapsam}>
               <label htmlFor={aySecimKimligi} className={stiller.kapsamEtiketi}>
                 {t('ortak:kabuk.ay')}
@@ -182,7 +182,7 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
           Süren işler sayfa içeriğinden sonra gelir. Böylece sayfa başlığı ilk görünür.
           Bu bölüm her sayfada aynıdır. Sayfanın kendi içeriğine karışmasın diye ayrı yüzeyde durur.
         */}
-        {CRM_KIPI ? null : <RunStripSlot className={stiller.surenIsler} />}
+        {ASISTAN_ACIK ? <RunStripSlot className={stiller.surenIsler} /> : null}
       </div>
 
       {denetciVar ? (
@@ -191,7 +191,7 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
         </aside>
       ) : null}
       {/* AI katmanı: bütün katalog parçaları AI eylemlerini buradan kalıtır. */}
-      {CRM_KIPI ? null : <AiKatmani />}
+      {ASISTAN_ACIK ? <AiKatmani /> : null}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOturum, type Proje, type Rol } from '@/baglanti/oturum';
+import { yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
 import { sayi } from '@/uygulama/bicim';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
@@ -36,7 +37,11 @@ export function useKabukModeli(): KabukModeli {
   const { baslik } = useAdresBasligi(kimlik);
   const rol: Rol = oturum?.aktifRol ?? 'ortak';
   const cevir = useMemo(() => (anahtar: string) => t(anahtar), [t]);
-  const gezinme = useMemo(() => gezinmeModeli(rol, cevir, ay), [rol, cevir, ay]);
+  const yalnizSatis = oturum !== null && yalnizSatisMi(rol, oturum.ortakKodu);
+  const gezinme = useMemo(
+    () => gezinmeModeli(rol, cevir, ay, yalnizSatis),
+    [rol, cevir, ay, yalnizSatis],
+  );
   const bildirimOgesi = gezinme.satis.find((o) => o.kimlik === BILDIRIM_KIMLIGI);
   // Sayı yalnız oturum varken ve rol "Bildirimler" sayfasını görüyorken istenir.
   const okunmamis = useBildirimSayisi(oturum !== null && bildirimOgesi !== undefined);

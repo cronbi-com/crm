@@ -56,6 +56,8 @@ class HakedisTesti(CrmTesti):
     def setUpClass(cls):
         super().setUpClass()
         frappe.set_user("Administrator")
+        # Geri alınan bir test işareti önbellekte boş bırakabilir. İşaret veritabanından okunur.
+        frappe.cache_manager.clear_defaults_cache()
         if not frappe.db.get_default(yollar.ORNEK_VERI_AYARI):
             # Örnek hakediş verisi yüklü değilse bir kez yüklenir. Yükleme işlemi kendisi kesinleştirir.
             tohum.calistir()

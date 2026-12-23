@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --port ${PORT:-5600} --strictPort",
     "build": "tsc -b && vite build",
+    "build:frappe": "vite build --config vite.frappe.config.ts",
     "build:modul": "vite build --config vite.modul.config.ts",
     "build:modul:onizleme": "SP_MODUL_ORNEK_VERI=1 vite build --config vite.modul.config.ts",
     "preview": "vite preview",
@@ -46,7 +47,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "17.1.12",
-    "read-excel-file": "9.3.25"
+    "read-excel-file": "9.3.25",
+    "write-excel-file": "4.1.23"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

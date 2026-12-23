@@ -10,7 +10,9 @@
  * - Bütün genişliklerde ekranlar taşmaz. Masaüstünde pano kendi içinde kayar.
  * - axe 320 pikselde ve masaüstünde ciddi ihlal bulmaz.
  */
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import readXlsxFile from 'read-excel-file/node';
 import { EXCEL_TURU, ornekExcelBaytlari } from '../../src/ozellik/crm/test/ornekExcel';
 import { kucukHedefleriBul } from '../yardimci';
 import {
@@ -997,29 +999,93 @@ test.describe('CRM masaüstü: e-posta', () => {
   });
 });
 
+/**
+ * Kabul cümlesi: Kullanıcı listesini dışa aktarmadan önce dosya türünü seçer. İlk ve varsayılan tür
+ * Excel dosyasıdır. Öteki tür CSV dosyasıdır. Dosyayı sunucu hazırlar.
+ */
 test.describe('CRM 320 piksel: dışa aktarma', () => {
-  test('ortak aday listesini CSV dosyası olarak indirir', async ({ page }) => {
+  const DOSYA_TURU = 'Dosya türünü seçin';
+
+  test('ortak aday listesini Excel dosyası olarak indirir ve dosya başlık satırıyla açılır', async ({
+    page,
+  }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
+    // Dosya türü önce seçilir. İlk seçenek Excel dosyasıdır ve seçili gelir.
+    const secim = page.getByRole('radiogroup', { name: DOSYA_TURU });
+    await expect(secim.getByRole('radio')).toHaveCount(2);
+    await expect(secim.locator('label')).toHaveText(['Excel dosyası', 'CSV dosyası']);
+    await expect(secim.getByRole('radio', { name: 'Excel dosyası' })).toBeChecked();
+    await expect(page.getByText('Excel dosyası tek sayfalıdır ve Excel ile açılır.')).toBeVisible();
     const indirme = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Listeyi dışa aktarın' }).click();
     const dosya = await indirme;
-    expect(dosya.suggestedFilename()).toBe('adaylar.csv');
+    expect(dosya.suggestedFilename()).toBe('adaylar.xlsx');
     await expect(page.getByText('Dosyayı indirdiniz. Dosya Excel ile açılır.')).toBeVisible();
+    // Dosya gerçek bir Excel dosyasıdır: tek sayfa, başlık satırı ve ortağın yedi adayı.
+    const sayfalar = (await readXlsxFile(await readFile(await dosya.path()))) as {
+      sheet: string;
+      data: unknown[][];
+    }[];
+    expect(sayfalar.map((s) => s.sheet)).toEqual(['Adaylar']);
+    expect(sayfalar[0]?.data[0]).toEqual([
+      'Kod',
+      'Ad',
+      'Kurum',
+      'Telefon',
+      'E-posta',
+      'Durum',
+      'Sorumlu',
+      'Kayıt günü',
+      'Çalışan sayısı',
+      'İlgilendiği paket',
+    ]);
+    expect(sayfalar[0]?.data).toHaveLength(8);
+    // Sayı alanı sayı hücresidir. Öteki değerler metin hücresidir.
+    expect(sayfalar[0]?.data.find((satir) => satir[0] === 'ADY-0002')?.slice(7)).toEqual([
+      '2026-11-05',
+      12,
+      'Mağaza',
+    ]);
     expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
 
+  test('ortak aday listesini CSV dosyası olarak indirir', async ({ page }) => {
+    await ac(page, '/crm/adaylar', { rol: 'ortak' });
+    await page.getByText('CSV dosyası', { exact: true }).click();
+    await expect(
+      page.getByText('CSV dosyası düz metindir. Başka programlar da bu dosyayı açar.'),
+    ).toBeVisible();
+    const indirme = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Listeyi dışa aktarın' }).click();
+    const dosya = await indirme;
+    expect(dosya.suggestedFilename()).toBe('adaylar.csv');
+    await expect(page.getByText('Dosyayı indirdiniz. Dosya Excel ile açılır.')).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'CSV dosyası' })).toBeChecked();
+    expect(await anaDugmeSayisi(page)).toBe(1);
+    await yerlesimiDenetle(page);
+    // Seçim grubunun zemini kayarken renkler ara değerdedir. Denetim hareket bitince geçmelidir.
+    await expect(page.locator('.ant-segmented-thumb')).toHaveCount(0);
+    await expect(async () => {
+      await axeDenetle(page);
+    }).toPass({ timeout: 10_000 });
+  });
+
   for (const [yol, ad] of [
-    ['/crm/firsatlar', 'firsatlar.csv'],
-    ['/crm/kisiler', 'kisiler.csv'],
-    ['/crm/kurumlar', 'kurumlar.csv'],
+    ['/crm/firsatlar', 'firsatlar'],
+    ['/crm/kisiler', 'kisiler'],
+    ['/crm/kurumlar', 'kurumlar'],
   ] as const) {
-    test(`${yol} listesi ${ad} dosyasını indirir`, async ({ page }) => {
+    test(`${yol} listesi ${ad} dosyasını Excel ve CSV olarak indirir`, async ({ page }) => {
       await ac(page, yol, { rol: 'ortak' });
-      const indirme = page.waitForEvent('download');
+      const excel = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Listeyi dışa aktarın' }).click();
-      expect((await indirme).suggestedFilename()).toBe(ad);
+      expect((await excel).suggestedFilename()).toBe(`${ad}.xlsx`);
+      await page.getByText('CSV dosyası', { exact: true }).click();
+      const csv = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Listeyi dışa aktarın' }).click();
+      expect((await csv).suggestedFilename()).toBe(`${ad}.csv`);
       await yerlesimiDenetle(page);
     });
   }
@@ -1108,6 +1174,50 @@ test.describe('CRM 320 piksel: içe aktarma', () => {
     await expect(page.getByText('1 adayı eklediniz. 1 satır eklenmedi.')).toBeVisible();
     await page.getByRole('link', { name: 'Aday listesini açın' }).click();
     await expect(page.getByRole('heading', { name: 'Deniz Aktaş' })).toBeVisible();
+  });
+
+  test('ortak özel alan sütunlu dosyayı ekler, önizleme okunan değerleri gösterir', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/adaylar/ice-aktar', { rol: 'ortak' });
+    await expect(
+      page.getByText('Sütunun başlığı bir özel alanın adıysa sunucu o sütunu da okur.'),
+    ).toBeVisible();
+    await page.getByLabel('Excel ya da CSV dosyası', { exact: true }).setInputFiles({
+      name: 'adaylar.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        '\ufeffAd;Kurum;Çalışan sayısı;İlgilendiği paket\r\nDeniz Aktaş;Aktaş Züccaciye;12,5;mağaza\r\nMurat Kaya;Kaya Hırdavat;on iki;\r\n',
+        'utf8',
+      ),
+    });
+    await expect(page.getByText('1 aday eklenecek.')).toBeVisible();
+    await expect(
+      page.getByText('1 satır eksik ya da hatalı. Bu satırlar eklenmeyecek.'),
+    ).toBeVisible();
+    const satirlar = page.getByRole('list', { name: 'Dosyanın satırları' }).locator('> li');
+    await expect(satirlar).toHaveCount(2);
+    // Eklenecek satır okunan özel alanları kayıt sayfasındaki yazımıyla gösterir.
+    await expect(satirlar.nth(0).getByRole('term')).toHaveText([
+      'Çalışan sayısı',
+      'İlgilendiği paket',
+    ]);
+    await expect(satirlar.nth(0).getByRole('definition')).toHaveText(['12.5', 'Mağaza']);
+    // Geçersiz değer satırı hatalı yapar. Cümle sütunun adını söyler.
+    await expect(satirlar.nth(1)).toContainText('Çalışan sayısı alanını düzeltin.');
+    await expect(satirlar.nth(1).getByRole('term')).toHaveCount(0);
+    await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('combobox', { name: 'Bu adaylar nereden geldi?' }).click();
+    await secenek(page, 'Fuar').click();
+    await page.getByRole('button', { name: 'Adayları ekleyin' }).click();
+    await expect(page.getByText('1 adayı eklediniz. 1 satır eklenmedi.')).toBeVisible();
+    await page.getByRole('link', { name: 'Aday listesini açın' }).click();
+    await page.getByRole('link', { name: 'Deniz Aktaş' }).click();
+    await expect(page.getByText('12.5', { exact: true })).toBeVisible();
+    await expect(page.getByText('Mağaza', { exact: true })).toBeVisible();
   });
 });
 

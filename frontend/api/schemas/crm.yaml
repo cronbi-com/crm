@@ -2399,6 +2399,11 @@ CrmIceAktarmaIstegi:
       description: >-
         CSV dosyasının metni. İlk satır başlıktır. Aday başlıkları Ad, Kurum, Telefon ve E-posta.
         Kişi başlıkları Ad, Kurum, Görevi, Telefon ve E-posta. Kurum başlıkları Ad, Sektör ve Şehir.
+        Başlık, o kayıt türünün açık bir özel alanının adıysa sütun o alana okunur. Karşılaştırmada
+        baştaki ve sondaki boşluk atılır, büyük küçük harf Türkçe kurala göre yok sayılır. Sayı
+        alanı `12` ya da `12,5` biçiminde, tarih alanı `2026-11-13` biçiminde yazılır. Seçim
+        alanında seçeneğin adı, evet ya da hayır alanında `Evet` ya da `Hayır` yazılır. Tanınmayan
+        başlığın ve kapalı özel alanın sütunu atlanır.
     satirlar:
       type: array
       description: >-
@@ -2470,6 +2475,13 @@ CrmIceAktarmaSatiri:
     cumle:
       type: string
       description: Sonucu söyleyen cümle.
+    ozel_alanlar:
+      type: array
+      description: >-
+        Satırdan okunan özel alan değerleri. Yalnız eklenecek satırda doludur. Değer kayıt
+        sayfasındaki gibi yazılır. Öteki satırlarda boş listedir. Alan gelmezse boş liste sayılır.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmOzelAlan
 CrmIceAktarmaOnizleme:
   type: object
   description: İçe aktarmadan önce dosyanın denetimi. Kayıt eklenmez.

@@ -1,0 +1,363 @@
+# Frappe Press ile kurulum
+
+Bu belge uygulamayı Frappe Press ile canlı siteye kuran kişi içindir.
+Belgedeki süreler ve sayılar 23 Aralık 2026 Çarşamba günü yerel deneme sitelerinde ölçüldü.
+Gerçek Press sunucusunda hiçbir adım denenmedi. Denenmeyenler belgenin sonundadır.
+
+## 1. Kurulumdan önce bilmeniz gerekenler
+
+- Uygulamanın adı `sales_partner_core` şeklindedir.
+- Uygulama Frappe CRM'in kayıtlarını kullanır. Siteye önce Frappe CRM kurulmuş olmalı.
+- Uygulama var olan kayıtları silmez ve değiştirmez. Yalnız kendi alanlarını ekler.
+- Frappe CRM'in kendi ekranları kurulumdan sonra da aynı çalışır.
+- Kurulumda kabuk gerekmez. Bütün adımlar Press panelinden ve tarayıcıdan yapılır.
+
+### Bench'te bulunması gereken uygulamalar
+
+| Uygulama | Gerekli mi | Denenen sürüm |
+|---|---|---|
+| `frappe` | Evet | 15.126.1 |
+| `crm` (Frappe CRM) | Evet | 15.1.3 |
+| `helpdesk` ve `telephony` | Yalnız destek ekranları için | 15.3.0 ve `develop` dalı |
+| `erpnext` | Yalnız `tradehub_core` için | 15.124.5 |
+| `tradehub_core` | Hayır | 1.27.0 |
+
+- Uygulama Frappe 15 ister. `pyproject.toml` dosyası bunu yazar: `frappe >=15.0.0,<16.0.0`.
+- Denemede Python 3.11.18 ve MariaDB 10.11.19 kullanıldı.
+- Helpdesk kurulu değilse destek ekranları 409 `kurulum-eksik` yanıtını verir. Öteki ekranlar çalışır.
+
+## 2. Press panelindeki adımlar
+
+Adımları bu sırayla yapın.
+
+1. Bench grubuna uygulamayı ekleyin. Depo `https://github.com/cronbi-com/crm`, dal `main`.
+2. Sitenin ayarlarına `sp_ilk_proje` anahtarını yazın. Değer aşağıdaki 3. bölümdedir.
+3. Bench'i yayınlayın: “Deploy”.
+4. Uygulamayı siteye kurun: sitenin “Apps” sekmesinde “Install App”.
+5. Tarayıcıdan kurulumu doğrulayın. Adresler 7. bölümdedir.
+6. Kullanıcılara profil verin. Yol 6. bölümdedir.
+
+İkinci adımı atlarsanız kurulum yine tamamlanır. O zaman projeyi masaüstü formundan açarsınız.
+Bu yol 4. bölümdedir.
+
+## 3. Site ayarları
+
+Ayarları Press panelinde sitenin “Site Config” bölümüne yazın.
+
+| Anahtar | Örnek değer | Ne yapar |
+|---|---|---|
+| `sp_ilk_proje` | `{"kod": "istoc", "ad": "İSTOÇ"}` | Sitede hiç proje yoksa bu projeyi açar. |
+| `sp_varsayilan_proje` | `"istoc"` | Profili olmayan kullanıcının projesini söyler. |
+
+`sp_ilk_proje` için kurallar şunlardır:
+
+- Değerin türü JSON olmalı. Metin türü de geçerlidir: `"istoc:İSTOÇ"`.
+- Kod 2 ile 40 karakter arasındadır. Kodda küçük harf, rakam ve tire kullanılır.
+- Kod sonradan değişmez. Kayıtlar ve profiller projeye bu kodla bağlanır.
+- Uygulama ayarı kurulumda ve her göçte okur.
+- Sitede bir proje varsa ayar hiçbir şey yapmaz. Proje yeniden adlandırılmaz ve çoğalmaz.
+- Ayar bozuksa proje açılmaz ve göç durmaz. Uyarı göç çıktısına yazılır.
+
+`sp_varsayilan_proje` için kurallar şunlardır:
+
+- Sitede tek proje varsa bu ayarı yazmayın. Tek proje kendiliğinden varsayılan projedir.
+- Sitede iki proje varsa bu ayarı yazın. Yazmazsanız profili olmayan kullanıcı giremez.
+- İkinci projeyi açmadan önce bu ayarı yazın. Yoksa eski kayıtların projesi belirsiz kalır.
+
+Şu ayarları canlı siteye yazmayın: `sp_bugun`, `sp_simdi` ve `sp_olay_gecikmesi_ms`.
+Bu ayarlar tanıtım ve test içindir. Örneğin `sp_bugun` bütün ekranlarda günü sabitler.
+
+## 4. İlk kurulum: proje
+
+Sitede proje yoksa hiçbir kullanıcı ürünü kullanamaz. Projeyi üç yoldan biriyle açarsınız.
+Üç yol da aynı işi yapar ve yeniden çalışınca zarar vermez.
+
+### Önerilen yol: site ayarı
+
+- `sp_ilk_proje` ayarını uygulamayı kurmadan önce yazın.
+- Uygulama siteye kurulurken projeyi açar. Başka bir adım gerekmez.
+- Ayarı kurulumdan sonra yazdıysanız proje bir sonraki göçte açılır.
+
+Bu yolu öneriyoruz. Ayar Press panelinden yazılır, kabuk ve masaüstü gerekmez.
+
+### İkinci yol: masaüstü formu
+
+1. Siteye `Administrator` hesabıyla girin.
+2. Tarayıcıda `/app/sp-proje/new` adresini açın.
+3. “Kod” ve “Ad” alanlarını doldurun. Örnek kod `istoc`, örnek ad `İSTOÇ`.
+4. Kaydı kaydedin.
+
+Proje kaydedildiği anda kullanılır. Göç beklemeniz gerekmez.
+
+### Üçüncü yol: işlev
+
+Sistem yöneticisi şu adrese POST isteği atar:
+`/api/method/sales_partner_core.crm.ilk_kurulum.ilk_kurulum`. Gövde: `{"kod": "istoc", "ad": "İSTOÇ"}`.
+
+Kabuk varsa aynı iş şu komutla yapılır:
+
+```sh
+bench --site <site> execute sales_partner_core.crm.ilk_kurulum.calistir --kwargs '{"kod": "istoc", "ad": "İSTOÇ"}'
+```
+
+İşlev yaptığı işi cümlelerle döner. Örneğin: “İSTOÇ” projesi açıldı. Projenin kodu istoc oldu.
+
+### Projenin öteki kayıtları
+
+Projenin başka zorunlu kaydı yoktur. Aşağıdaki kayıtlar yokken ürün varsayılanla çalışır.
+
+| Kayıt | Kayıt yokken ne olur | Kaydı kim ekler |
+|---|---|---|
+| `SP CRM Abonelik` | Plan adı boştur. Kullanıcı sınırı 10 olur. | Sistem yöneticisi, masaüstünde. |
+| `SP Eposta Ayarlari` | E-posta gönderimi “hazır değil” görünür. | İşletme sahibi, panelin ayar ekranında. |
+| `SP Destek SLA` | Çözüm süreleri koddaki varsayılan sürelerdir. | Sistem yöneticisi, masaüstünde. |
+| `SP CRM Kur` | USD ve EUR teklif 409 `kur-yok` yanıtını alır. TRY teklif çalışır. | Sistem yöneticisi, masaüstünde. |
+
+Uygulama bu kayıtları kendisi açmaz. Fiyat, kur ve plan bilgisi uydurulmaz.
+
+## 5. Kurulumdan hemen sonra yönetici ne görür
+
+Kurulumdan sonra siteye ilk bakan kişi çoğu zaman profili olmayan bir yöneticidir.
+Kural bütün uçlarda aynıdır.
+
+| Kullanıcı | CRM uçları | Hakediş, asistan, taslak ve karar uçları |
+|---|---|---|
+| `Administrator` ve `System Manager` rollü kullanıcı | Varsayılan projenin yönetim görünümü | Varsayılan projenin yönetim görünümü |
+| Profili olmayan `Sales Manager` | Varsayılan projenin yönetim görünümü | 403 `profil-yok` |
+| Profili olmayan `Sales User` | Yalnız sorumlusu olduğu kayıtlar | 403 `profil-yok` |
+| Profili ve CRM rolü olmayan kullanıcı | 403 `profil-yok` | 403 `profil-yok` |
+
+- Yönetim görünümünde rol “sahip” olur. Yönetici Frappe'de zaten her kaydı okur.
+- Yalnız CRM kurulu sitede hakediş ekranları boş gelir. Hata vermez.
+- 403 yanıtı ne yapılacağını söyler. Üç cümleden biri gelir.
+
+| Durum | Yanıttaki cümle |
+|---|---|
+| Sitede proje yok | Bu sitede henüz proje yok. Sistem yöneticisi önce projeyi açmalı: masaüstünde “SP Proje” listesine bir kayıt ekleyin. |
+| Birden çok proje var, ayar yok | Bu sitede birden çok proje var ve bu hesabın profili yok. Sistem yöneticisi `sp_varsayilan_proje` site ayarını yazmalı ya da bu hesaba profil açmalı. |
+| Ayardaki proje kayıtlı değil | `sp_varsayilan_proje` site ayarındaki proje bu sitede kayıtlı değil. Sistem yöneticisi ayara kayıtlı bir projenin kodunu yazmalı. |
+| Kullanıcının profili yok | Bu hesabın Sales Partner profili yok. Yöneticinizden “Kullanıcılar” ekranında size profil açmasını isteyin. |
+
+## 6. Kullanıcılara profil verme
+
+Profil, kullanıcının projesini ve roldeki yerini söyler. Roller: sahip, muhasebe, operasyon, ağ lideri ve ortak.
+
+### Profili olmayan kullanıcı ne görür
+
+- Profili olmayan `Sales Manager` CRM'de sahip sayılır. Ayarları ve kullanıcıları da yönetir.
+- Bunu istemiyorsanız o kullanıcıya dar bir rolle profil verin. Örneğin “operasyon”.
+- Profili olmayan `Sales User` yalnız sorumlusu olduğu kayıtları görür.
+- Profili olmayan kullanıcı panelin “Kullanıcılar” ekranında görünmez.
+- Yönetim ekibi kaydı yalnız ortak kodu olan ortağa atar. Profilsiz satış kullanıcısına kayıt atanamaz.
+
+### Tek kullanıcı: panelin “Kullanıcılar” ekranı
+
+- İşletme sahibi “Kullanıcılar” ekranında kişinin e-posta adresini ve rolünü yazar.
+- Adres var olan bir Frappe kullanıcısına aitse kullanıcı projeye eklenir. Davet e-postası gitmez.
+- Adres yeni ise kullanıcı açılır ve Frappe'nin karşılama e-postası gider.
+- Bu ekran yalnız üç rol verir: sahip, muhasebe ve operasyon.
+- Eklenen hesaba `Sales Manager` rolü de verilir. Hesabın eski rolleri yerinde kalır.
+
+Şu hesaplar bu ekrandan eklenemez. Yanıt 409 `eposta-var` olur.
+
+- Kapalı hesap.
+- `Administrator` ve `System Manager` rollü hesap.
+- Başka bir projede profili olan hesap.
+- İki projeli sitede, varsayılan projesi başka proje olan hesap.
+
+### Toplu yol 1: masaüstünde içe aktarma
+
+1. Siteye sistem yöneticisi olarak girin.
+2. `/app/data-import/new` adresini açın.
+3. Belge türü olarak “SP Kullanici Profili” seçin.
+4. Şablonu indirin ve doldurun. Sütunlar: `kullanici`, `rol`, `proje` ve `ortak_kodu`.
+5. Dosyayı yükleyin ve aktarımı başlatın.
+
+Bu yol kullanıcıya Frappe rolü vermez. Kullanıcının `Sales Manager` ya da `Sales User` rolü olmalı.
+
+### Toplu yol 2: işlev
+
+Sistem yöneticisi şu adrese POST isteği atar:
+`/api/method/sales_partner_core.crm.ilk_kurulum.profilleri_ver`.
+
+```json
+{
+  "proje": "istoc",
+  "satirlar": [
+    {"kullanici": "ayse@ornek.com", "rol": "operasyon"},
+    {"kullanici": "mehmet@ornek.com", "rol": "ortak", "ortak_kodu": "istoc-cozum-01"}
+  ]
+}
+```
+
+- İşlev var olan profili değiştirmez. Kapalı ve olmayan hesaba profil açmaz.
+- Yönetim rolü `Sales Manager`, ortak rolü `Sales User` rolünü de getirir.
+- Hatalı satır işi durdurmaz. Her hatalı satır için bir uyarı cümlesi döner.
+- Ortak kodu yazılmayan ortak için de uyarı döner.
+
+Profil adaylarını şu adres listeler: `/api/method/sales_partner_core.crm.ilk_kurulum.kurulum_durumu`.
+Adresi sistem yöneticisi tarayıcıda açar. Yanıt hiçbir şey yazmaz.
+
+## 7. Tarayıcıdan doğrulama
+
+Aşağıdaki adresleri tarayıcının adres çubuğuna yazın. `<site>` yerine sitenin adresini yazın.
+
+| Adres | Giriş | Beklenen yanıt |
+|---|---|---|
+| `<site>/api/method/sales_partner_core.rest.yonlendir?yol=oturum` | Yok | 401 ve `{"kod": "oturum-yok", ...}` |
+| Aynı adres | `Administrator` | 200. Gövdede `aktif_rol` ve `proje` vardır. |
+| `<site>/api/method/sales_partner_core.rest.yonlendir?yol=crm/adaylar` | `Administrator` | 200 ve aday listesi |
+| `<site>/api/method/sales_partner_core.crm.ilk_kurulum.kurulum_durumu` | `Administrator` | 200. Projeler, kodsuz kayıt sayıları ve uyarılar. |
+| `<site>/api/method/sales_partner_core.rest.yonlendir?yol=teklif-baglantisi/deneme` | Yok | 404 ve `{"kod": "baglanti-gecersiz", ...}` |
+
+Uygulama siteye kurulu değilse ilk adres 417 yanıtını verir.
+Gövdede şu cümle geçer: `App sales_partner_core is not installed`.
+
+`kurulum_durumu` yanıtında şunlara bakın:
+
+- `projeler` listesinde projenizin kodu olmalı.
+- `varsayilan_proje` dolu olmalı.
+- `kodsuz_kayitlar` içindeki bütün sayılar 0 olmalı.
+- `uyarilar` listesi boş olmalı. Doluysa her cümle bir eksiği söyler.
+
+### Denetim betiği
+
+Betik herhangi bir bilgisayardan çalışır. Node 24 ister, ek paket istemez ve siteye kayıt yazmaz.
+
+```sh
+node deploy/yayin-dogrula.mjs https://site-adresi
+node deploy/yayin-dogrula.mjs https://site-adresi --kullanici kisi@ornek.com
+```
+
+- İlk komut giriş yapmadan denetler: uygulama kurulu mu, açık teklif bağlantısı, HTTPS ve dosya klasörü.
+- İkinci komut parolayı terminalden sorar. Parola komut satırından ve dosyadan okunmaz.
+- İkinci komut beş ürün ucunu okur ve oturumu kapatır.
+- Her satır `GEÇTİ`, `KALDI`, `BİLGİ` ya da `ATLANDI` ile başlar. Bir denetim kalırsa betik 1 koduyla biter.
+
+Betik yalnız yerel sitelerde denendi. Canlı sitede çalıştırılmadı.
+
+### Kısa adres: `/api/v1`
+
+Frontend uçları kısa adresle çağırır. Örnek: `/api/v1/crm/adaylar`.
+Yerel kurulumda bu adresi nginx uzun adrese çevirir. Kural `deploy/local/nginx/frappe.conf.template` dosyasındadır.
+
+- Press'in kendi nginx ayarında bu kural yoktur. Kısa adres Press'te kendiliğinden çalışmaz.
+- Frontend'in önündeki sunucu aynı kuralı taşımalı ya da frontend uzun adresi kullanmalı.
+- Denetim betiği bu durumu `BİLGİ` satırıyla söyler.
+- Ekip panelindeki CRM modülü uzun adresi kendisi kullanır. Panelde bu kural gerekmez.
+- Tek başına çalışan frontend için `feat/frappe-v16` dalındaki `/panel` derlemesi gerekir. O derleme adresi tarayıcıda çevirir. Dal henüz `main` dalına girmedi.
+
+## 8. Kurulum var olan sitede neyi değiştirir
+
+### Eklenen alanlar
+
+Uygulama Frappe CRM'in tablolarına `sp_` ile başlayan alanlar ekler. Yalnız CRM kurulu sitede 13 tabloya 32 alan eklenir.
+
+| Tablo | Eklenen alanlar |
+|---|---|
+| `CRM Lead` | `sp_kod`, `sp_ihtiyac`, `sp_son_temas`, `sp_ozel` |
+| `CRM Deal` | `sp_kod`, `sp_ad`, `sp_ihtiyac`, `sp_ozel` |
+| `CRM Organization` | `sp_kod`, `sp_sahip`, `sp_sehir`, `sp_ust_kurum`, `sp_ozel` |
+| `Contact` | `sp_kod`, `sp_sahip`, `sp_ozel` |
+| `CRM Task` | `sp_kod`, `sp_hatirlatma`, `sp_tamamlanma`, `sp_ms_etkinlik` |
+| `FCRM Note` | `sp_kod` |
+| `CRM Deal Status`, `CRM Lead Status`, `CRM Lead Source`, `CRM Lost Reason` | `sp_kod` |
+| `CRM Product` | `sp_proje`, `sp_kdv_yuzdesi`, `sp_ozellikler` |
+| `Email Account` | `sp_proje` |
+| `Token Cache` | `sp_adres`, `sp_son_esitleme`, `sp_hata` |
+
+Helpdesk kuruluysa `HD Ticket` tablosuna 7 alan eklenir ve “Paused” durumu açılır.
+Hazır yanıt tablosuna da 4 alan eklenir.
+
+### Eski kayıtlar
+
+- Her eski kayıt bir kod alır. Örnek: `ADY-0001`. Panel kayıtları bu kodla bulur.
+- Kodlar açılış sırasıyla verilir. Aynı anda açılan kayıtlar ada göre sıralanır.
+- Kod bir kez verilir ve değişmez. Göç yeniden çalışınca dolu koda dokunulmaz.
+- İş 1.000 kayıtlık partilerle yapılır. Her parti ayrı kesinleşir.
+- İş yarıda kesilirse sonraki göç kaldığı yerden sürdürür.
+- Kaydın `modified` ve `modified_by` değeri değişmez. E-posta ve bildirim gönderilmez.
+- Kurulumdan önce açılmış ve günü geçmiş görevlerde hatırlatma kapanır.
+- Bu kapatılmasa kullanıcı ilk girişinde her eski görev için bir hatırlatma alırdı.
+- Günü bugün ya da ileride olan eski görev hatırlatılır.
+
+### Kaydın projesi
+
+- Kayıtta proje alanı yoktur. Proje kaydın sorumlusundan bulunur.
+- Sorumlunun profili varsa kayıt o profilin projesindedir.
+- Sorumlunun profili yoksa ya da sorumlu boşsa kayıt varsayılan projededir.
+- Sorumlusu boş kaydı yalnız yönetim ekibi görür. Ortak görmez.
+
+### Tanınmayan değerler
+
+Panelde durum, aşama, kaynak ve kayıp nedeni sabit listelerdir. Frappe CRM'deki öteki değerler şöyle görünür.
+
+| Frappe CRM değeri | Panelde görünen |
+|---|---|
+| Aday durumu “Nurture” ve türü “Ongoing” ya da “On Hold” olan durumlar | Görüşülüyor |
+| Aday durumu “Junk” ve türü “Lost” olan durumlar | Kayıp |
+| Fırsat aşaması “Demo/Making” | Görüşme |
+| Fırsat aşaması “Ready to Close” | Pazarlık |
+| Eşlemesi olmayan ya da boş kaynak | Web formu |
+| Eşlemesi olmayan kayıp nedeni | Başka neden |
+
+- Tanınmayan değer listeyi bozmaz ve kaydı gizlemez.
+- Eşlemeyi sistem yöneticisi masaüstünde değiştirir. Örneğin `/app/crm-lead-source` listesinde kaydı açar.
+- Kayıttaki “Sales Partner kaynak kodu” alanına panel kodunu yazar. Örnek: `fuar`.
+
+### Ölçülen süreler
+
+Deneme sitesinde 5.100 aday, 870 fırsat ve 2.150 kişi vardı.
+Ayrıca 1.585 kurum, 1.552 görev ve 1.050 not vardı.
+
+| İş | Süre |
+|---|---|
+| Uygulamanın siteye kurulması (`install-app`): alanlar, 12.307 kod ve proje | 4,1 saniye |
+| Kurulumdan sonraki ilk göç (`bench migrate`) | 1,8 saniye |
+| İkinci göç | 2,4 saniye |
+| Göç sonrası işin kendisi, yapacak iş yokken | 5 ile 45 milisaniye arası, 0 yazma sorgusu |
+| ERPNext, Helpdesk ve tradehub_core kurulu sitede kurulum (2.944 kayıt, 121 talep) | 3,7 saniye |
+| Aynı sitede göç | 12,2 ve 12,6 saniye |
+
+Çok uygulamalı sitede göç süresinin neredeyse tamamı öteki uygulamalarındır.
+
+## 9. Geri alma
+
+Uygulamayı siteden kaldırmak için Press panelinde sitenin “Apps” sekmesini kullanın.
+Yerel denemede `bench --site <site> uninstall-app sales_partner_core` komutu 1,0 saniye sürdü.
+
+Kaldırma şunları siler:
+
+- `SP` ile başlayan 38 tabloyu ve içindeki bütün veriyi. Örneğin profiller, teklifler ve denetim kaydı.
+- 32 özel alan kaydını (`Custom Field`).
+
+Kaldırma şunları silmez:
+
+- Frappe CRM tablolarındaki `sp_` sütunlarını ve değerlerini. Kodlar tabloda kalır.
+- Kod sayaçlarını (`Series` satırları).
+- Frappe CRM'in kendi kayıtlarını. Frappe CRM ekranları kaldırmadan sonra aynı çalıştı.
+
+Uygulama yeniden kurulursa eski kodlar kullanılır. Denemede `ADY-0001` kodu aynı adayda kaldı.
+Profiller ve teklifler geri gelmez. Kaldırmadan önce site yedeği alın.
+
+## 10. Bilinen sınırlar
+
+- Listelerde sayfalama yoktur. Her liste bütün kayıtları tek istekte verir.
+- Bir türde en çok 20.000 kayıt okunur. Fazlası varsa en eski kayıtlar panelde görünmez.
+- 5.100 adaylı sitede aday listesi 0,3 saniyede geldi. Gövde 2,2 MB idi.
+- 20.400 adaylı denemede aday listesi 0,9 saniyede geldi. Gövde 8,7 MB idi.
+- Sınır sitenin bütün kayıtlarını sayar, projeyi saymaz.
+- Destek ekranları Helpdesk ister.
+- USD ve EUR teklif için kur kaydı gerekir.
+- Kısa adres `/api/v1` Press'in nginx ayarında yoktur.
+
+## 11. Denenmeyenler
+
+- Gerçek Frappe Press sunucusu. Paneldeki adımların adları ve sırası denenmedi.
+- Frappe 16. Uygulama yalnız Frappe 15 ile denendi.
+- Gerçek e-posta gönderimi. Deneme sitelerinde e-posta kapalıydı.
+- Gerçek canlı veri. Deneme verisi Frappe CRM'in kendi kod yollarıyla üretildi.
+- tradehub_core'un kendi kayıt açma yolları. Kayıtlar tradehub_core kuruluyken Frappe CRM'in yollarıyla açıldı.
+- Masaüstündeki içe aktarma ekranı elle denenmedi. Yalnız tablonun içe aktarmaya açık olduğu denendi.
+- Frontend'in deneme sitesiyle birlikte çalışması. Uçlar HTTP ile denendi, ekranlar denenmedi.
+- Kaldırma Press panelinden denenmedi. Yalnız `bench uninstall-app` komutu denendi.

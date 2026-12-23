@@ -109,7 +109,9 @@ export function yonlendiriciOlustur(gecmis?: RouterHistory) {
   const yonlendirici = createRouter({
     routeTree: rotaAgaci,
     // Yayın kök yolu. GitHub Pages'te `/sales-partner-web`, yerelde `/`.
-    basepath: import.meta.env.BASE_URL.replace(/\/$/, '') || '/',
+    // Frappe içinde dosyalar `/assets/...`, sayfalar `/panel` altındadır. O derleme kökü ayrıca verir.
+    basepath:
+      (import.meta.env.VITE_ADRES_KOKU ?? import.meta.env.BASE_URL).replace(/\/$/, '') || '/',
     history: gecmis,
     defaultNotFoundComponent: BulunamadiSayfasi,
     defaultErrorComponent: HataSayfasi,

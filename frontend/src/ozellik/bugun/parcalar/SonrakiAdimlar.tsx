@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sorguAnahtari } from '@/baglanti/api';
 import { oneriKipi, useAsistanPortu, type KipliOneri } from '@/baglanti/asistan';
+import { ASISTAN_ACIK } from '@/baglanti/kip';
 import type { AiBaglami } from '@/katalog/ai';
 import { OneriListesi, type OneriOgesi } from '@/katalog/OneriListesi';
 import { asistanaSorOlayiYayinla } from '@/uygulama/hooks/asistanaSor';
@@ -43,7 +44,10 @@ export function SonrakiAdimlar({ ay, anaKayit }: { ay: string; anaKayit: AiBagla
     queryFn: () => port.oneriler({ ekranKimligi: EKRAN, ay }),
     staleTime: 5 * 60 * 1000,
   });
-  const oneriler = (sorgu.data ?? []).slice(0, EN_COK) as KipliOneri[];
+  // Asistan kapalıyken yalnız bir ekrana giden öneriler kalır.
+  const oneriler = ((sorgu.data ?? []) as KipliOneri[])
+    .filter((o) => ASISTAN_ACIK || Boolean(o.adres))
+    .slice(0, EN_COK);
   if (oneriler.length === 0) return null;
 
   const sec = (oge: OneriOgesi) => {

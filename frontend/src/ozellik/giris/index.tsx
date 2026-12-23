@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { CRM_KIPI } from '@/baglanti/kip';
+import { UZAK_KIP } from '@/baglanti/kip';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
@@ -45,7 +45,7 @@ export default function GirisSayfasi({ adresKimligi }: { adresKimligi: string })
         ) : null}
         {m.cikisYapildi ? (
           <BilgiKutusu baslik={t('giris:cikisYapildi.baslik')}>
-            {CRM_KIPI ? t('giris:frappe.cikisYapildi') : t('giris:cikisYapildi.metin')}
+            {UZAK_KIP ? t('giris:frappe.cikisYapildi') : t('giris:cikisYapildi.metin')}
           </BilgiKutusu>
         ) : null}
         {m.hataMetni ? (
@@ -54,7 +54,7 @@ export default function GirisSayfasi({ adresKimligi }: { adresKimligi: string })
         {m.keycloakModu ? (
           <>
             <p className={stiller.metin}>
-              {CRM_KIPI ? t('giris:frappe.aciklama') : t('giris:keycloak.aciklama')}
+              {UZAK_KIP ? t('giris:frappe.aciklama') : t('giris:keycloak.aciklama')}
             </p>
             <AnaDugme block loading={m.gonderiliyor} onClick={m.keycloakIleGir}>
               {t('giris:form.girisYapin')}

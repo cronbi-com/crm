@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { UZAK_KIP } from '@/baglanti/kip';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
@@ -62,7 +63,7 @@ export default function YonetimVergiSayfasi({ adresKimligi }: { adresKimligi: st
       />
       <UyariKutusu>
         <p>{t('yonetim-vergi:uyari.onay')}</p>
-        <p>{t('yonetim-vergi:uyari.ornek')}</p>
+        {UZAK_KIP ? null : <p>{t('yonetim-vergi:uyari.ornek')}</p>}
       </UyariKutusu>
       {gorunum.durum === 'hazir' ? (
         <>

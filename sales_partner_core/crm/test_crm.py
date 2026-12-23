@@ -21,7 +21,6 @@ import time
 from unittest.mock import MagicMock, patch
 
 import frappe
-import pymysql
 from frappe.tests.utils import FrappeTestCase
 
 from sales_partner_core.baglam import ApiHatasi
@@ -79,7 +78,19 @@ class CrmTesti(FrappeTestCase):
         frappe.db.savepoint("sp_crm_testi")
         # Kullanıcının projesi istek boyunca önbellekte durur. Test, isteklerin arasında önbelleği boşaltır.
         proje_izni.onbellegi_temizle()
+        self.hatirlatmalari_sifirla()
         self.ol(ORTAK)
+
+    def hatirlatmalari_sifirla(self) -> None:
+        """Sitede birikmiş görev hatırlatmalarını test süresince siler. Değişiklik test bitince geri alınır.
+
+        Hatırlatma bildirimler okunurken üretilir ve sitede kalır. Yerel siteyi kullanan kişi bir hatırlatmayı
+        okundu yapmış olabilir. Testler örnek verinin ilk hâlinden başlar: hiç hatırlatma yoktur.
+        Kod sayacı da kalan bildirimlere göre geri alınır. Böylece yeni bildirimin kodu her çalışmada aynıdır.
+        """
+        frappe.db.delete("SP CRM Bildirim", {"tur": "hatirlatma"})
+        kalan = frappe.db.sql("select coalesce(max(cast(substring(name, 5) as unsigned)), 0) from `tabSP CRM Bildirim`")[0][0]
+        frappe.db.sql("update `tabSeries` set current = %s where name = 'BLD-'", (kalan,))
 
     def tearDown(self):
         frappe.set_user("Administrator")
@@ -224,6 +235,57 @@ class TestAdaylar(CrmTesti):
         # Dönüşen aday ikinci kez dönüştürülmez.
         ikinci = {"surum": sonra["aday"]["surum"], "alanlar": {"firsat_adi": "İkinci", "tutar": 1}}
         self.assertEqual(self.hata(409, kayitlar.aday_donustur, "ADY-0003", ikinci).kod, "durum-uygun-degil")
+
+
+class TestAdayKurumuBag(CrmTesti):
+    """Adayın kurum alanı sitede bağa çevrilmişse aday kurum kaydıyla açılır."""
+
+    def setUp(self):
+        super().setUp()
+        alan = frappe.get_meta("CRM Lead").get_field("organization")
+        eski = (alan.fieldtype, alan.options)
+        alan.fieldtype, alan.options = "Link", "CRM Organization"
+
+        def geri_al():
+            alan.fieldtype, alan.options = eski
+            # Frappe 16.68 bağ alanlarının listesini meta nesnesinde saklar. Saklanan liste sonraki testi bozmasın.
+            frappe.clear_cache(doctype="CRM Lead")
+
+        self.addCleanup(geri_al)
+
+    def ekle(self, ad: str, kurum: str) -> str:
+        alanlar = {"ad": ad, "kurum_adi": kurum, "kaynak": "web-formu"}
+        return kayitlar.aday_ekle(self.b, {"alanlar": alanlar, "mukerrer_onayi": True})["aday"]["kod"]
+
+    def test_kurum_bir_kez_acilir_ve_firsat_ayni_kurumu_kullanir(self):
+        ilk = self.ekle("Bağ Deneme", "Bağ Deneme Firması")
+        ikinci = self.ekle("Bağ Deneme İki", "Bağ Deneme Firması")
+        self.assertEqual(frappe.db.count("CRM Organization", {"organization_name": ("like", "Bağ Deneme Firması%")}), 1)
+        aday = kayitlar.aday_getir(self.b, ikinci)["aday"]
+        self.assertEqual(aday["kurum_adi"], "Bağ Deneme Firması")
+        surum = kayitlar.aday_getir(self.b, ilk)["aday"]["surum"]
+        govde = {"surum": surum, "alanlar": {"firsat_adi": "Bağ fırsatı", "tutar": 10}}
+        sonuc = kayitlar.aday_donustur(self.b, ilk, govde)
+        self.assertEqual(kayitlar.firsat_getir(self.b, sonuc["firsat_kodu"])["firsat"]["kurum_adi"], "Bağ Deneme Firması")
+        self.assertEqual(frappe.db.count("CRM Organization", {"organization_name": ("like", "Bağ Deneme Firması%")}), 1)
+
+    def test_kod_ekli_ad_baskasininsa_aday_onun_kurumuna_baglanmaz(self):
+        def kurum(ad: str, sahip: str) -> str:
+            # Proje kuralı proje dışındaki sorumluya kayıt açtırmaz. Kaydı bu yüzden sistem açar.
+            belge = frappe.get_doc({"doctype": "CRM Organization", "organization_name": ad, "sp_sahip": sahip})
+            return belge.insert(ignore_permissions=True).name
+
+        baska = "Administrator"
+        kod = kayitlar.Depo(self.b).kisi_rehberi.kod(self.b.kullanici)
+        ilk = kurum("Bağ Çakışma", baska)
+        ekli = kurum(kayitlar.sorumlu_ekli_ad("Bağ Çakışma", kod), baska)
+        with self.assertRaises(ApiHatasi) as yakalanan:
+            kayitlar.yeni_kurum("Bağ Çakışma", self.b.kullanici, kod)
+        self.assertEqual([yakalanan.exception.durum, yakalanan.exception.kod], [409, "kurum-adi-dolu"])
+        self.assertFalse(frappe.db.exists("CRM Lead", {"organization": ("in", [ilk, ekli])}))
+        # Kod ekli ad sorumlunun kendisininse aynı kurum kullanılır.
+        frappe.db.set_value("CRM Organization", ekli, "sp_sahip", self.b.kullanici)
+        self.assertEqual(kayitlar.yeni_kurum("Bağ Çakışma", self.b.kullanici, kod), ekli)
 
 
 class TestFirsatlar(CrmTesti):
@@ -879,7 +941,9 @@ class TestAktarim(CrmTesti):
         self.assertEqual(veri["satirlar"][5]["cumle"], "Bu satır dosyada iki kez var.")
         self.assertEqual([veri["yeni_sayisi"], veri["mukerrer_sayisi"], veri["hatali_sayisi"]], [2, 2, 2])
         self.assertEqual(veri["cumle"], "2 aday eklenecek. 4 satır eklenmeyecek.")
-        self.assertEqual(set(veri["satirlar"][0]), {"sira", "ozet", "ad", "kurum_adi", "eposta", "telefon", "durum", "cumle"})
+        self.assertEqual(
+            set(veri["satirlar"][0]), {"sira", "ozet", "ad", "kurum_adi", "eposta", "telefon", "durum", "cumle", "ozel_alanlar"}
+        )
         # Önizleme kayıt eklemez.
         self.assertEqual(len(kayitlar.aday_listesi(self.b, None)["adaylar"]), 7)
 
@@ -2218,7 +2282,10 @@ class TestProfilsizKullanici(CrmTesti):
         with self.assertRaises(ApiHatasi) as yakalanan:
             self.baglam("CRM Owner")
         self.assertEqual([yakalanan.exception.durum, yakalanan.exception.kod], [403, "profil-yok"])
-        self.assertEqual(yakalanan.exception.mesaj, "Bu hesap bir projeye bağlı değil. Yöneticinize haber verin.")
+        self.assertEqual(
+            yakalanan.exception.mesaj,
+            "`sp_varsayilan_proje` site ayarındaki proje bu sitede kayıtlı değil. Sistem yöneticisi ayara kayıtlı bir projenin kodunu yazmalı.",
+        )
         # Ayar yok ve iki proje var. Sunucu hangisini seçeceğini bilemez.
         frappe.conf[yetki.VARSAYILAN_PROJE_AYARI] = None
         self.ikinci_proje()
@@ -2272,7 +2339,7 @@ class TestKurulumEksigi(CrmTesti):
                 return yakalanan, sira
 
     def test_olmayan_sutun_409_kurulum_eksik_doner(self):
-        sonuc, sira = self.cagir(pymysql.err.OperationalError(1054, "Unknown column 'x' in 'SELECT'"))
+        sonuc, sira = self.cagir(frappe.db.OperationalError(1054, "Unknown column 'x' in 'SELECT'"))
         self.assertIsInstance(sonuc, ApiHatasi)
         self.assertEqual([sonuc.durum, sonuc.kod], [409, "kurulum-eksik"])
         self.assertEqual(sonuc.mesaj, "Sunucu kurulumu eksik. Yöneticinize haber verin.")
@@ -2285,13 +2352,13 @@ class TestKurulumEksigi(CrmTesti):
         self.assertNotIn("Deneme görüşmesi.", kayit["message"])
 
     def test_olmayan_tablo_409_kurulum_eksik_doner(self):
-        sonuc, _ = self.cagir(pymysql.err.ProgrammingError(1146, "Table 'x.tabYok' doesn't exist"))
+        sonuc, _ = self.cagir(frappe.db.ProgrammingError(1146, "Table 'x.tabYok' doesn't exist"))
         self.assertIsInstance(sonuc, ApiHatasi)
         self.assertEqual([sonuc.durum, sonuc.kod], [409, "kurulum-eksik"])
 
     def test_baska_veritabani_hatasi_gizlenmez(self):
-        sonuc, sira = self.cagir(pymysql.err.OperationalError(1205, "Lock wait timeout exceeded"))
-        self.assertIsInstance(sonuc, pymysql.err.OperationalError)
+        sonuc, sira = self.cagir(frappe.db.OperationalError(1205, "Lock wait timeout exceeded"))
+        self.assertIsInstance(sonuc, frappe.db.OperationalError)
         self.assertEqual(sonuc.args[0], 1205)
         self.assertEqual(sira.mock_calls, [])
 
@@ -2299,10 +2366,10 @@ class TestKurulumEksigi(CrmTesti):
         uc = yollar.uc(kayitlar.gorusme_ekle, 201, govdeli=True)
         with (
             patch.object(yollar, "_govde", return_value=self.GOVDE),
-            patch.object(kayitlar, "hareket_yaz", side_effect=pymysql.err.OperationalError(1054, "Unknown column 'x'")),
+            patch.object(kayitlar, "hareket_yaz", side_effect=frappe.db.OperationalError(1054, "Unknown column 'x'")),
             patch.object(frappe.db, "rollback") as geri_al,
             patch.object(frappe.db, "commit"),
-            patch("frappe.log_error", side_effect=pymysql.err.OperationalError(1054, "Unknown column 'y'")),
+            patch("frappe.log_error", side_effect=frappe.db.OperationalError(1054, "Unknown column 'y'")),
         ):
             with self.assertRaises(ApiHatasi) as yakalanan:
                 uc()

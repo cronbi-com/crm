@@ -565,7 +565,7 @@ function ozelHamDegerler(hedef: OzelAlanHedefi, ozel: OzelDegerler = {}): OzelDe
  * Doğrulanmış form alanlarından özel değerleri okur. Form bütün alanlarıyla gelir.
  * Açık alanın gelmeyen değeri boşalır. Kapalı alanın eski değeri kayıtta kalır.
  */
-function ozelDegerleriOku(
+export function ozelDegerleriOku(
   hedef: OzelAlanHedefi,
   alanlar: Alanlar,
   eski: OzelDegerler = {},

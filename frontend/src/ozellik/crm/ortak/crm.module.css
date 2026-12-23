@@ -107,6 +107,23 @@
   align-items: center;
 }
 
+/*
+ * Dışa aktarma: dosya türü seçimi, açıklama ve düğme alt alta durur.
+ * Parça eylem satırında kendi satırını alır. Seçim kutusu dar ekranda bütün genişliği kaplar.
+ */
+.disaAktar {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/* Geniş ekranda seçim grubu ve cümle satır boyunca uzamaz. Okunur bir genişlikte kalır. */
+.disaAktar > * {
+  max-inline-size: 26rem;
+}
+
 /* Süzgeç */
 .arama {
   display: flex;

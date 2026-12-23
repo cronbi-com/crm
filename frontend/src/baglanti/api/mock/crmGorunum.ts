@@ -20,6 +20,7 @@ import {
 import type { Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import { API, aySorgusu, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
+import { CRM_KIPI } from '../../kip';
 
 const BUGUN = meta.bugun;
 const GUN_MS = 24 * 60 * 60 * 1000;
@@ -352,7 +353,7 @@ const KAYNAK_ADLARI: Record<Sema<'CrmAdayKaynagi'>, string> = {
   tavsiye: 'Tavsiye',
   fuar: 'Fuar',
   telefon: 'Telefon',
-  diger: 'Diğer ya da belirtilmemiş',
+  diger: CRM_KIPI ? 'Diğer ya da belirtilmemiş' : 'Diğer',
 };
 /** Aday hunisinin adımları. Kayıp aday adım değildir. */
 const ADAY_HUNI_ADIMLARI: readonly AdayDurumu[] = ['yeni', 'gorusuluyor', 'uygun', 'donustu'];
@@ -491,7 +492,9 @@ function sayim(b: Baglam, liste: string): Sema<'CrmSayimTablosu'> | null {
       adaylar,
       ['Kaynak', 'Durum'],
       Object.entries(KAYNAK_ADLARI)
-        .filter(([kod]) => kod !== 'diger' || adaylar.some((a) => a.kaynak === 'diger'))
+        .filter(
+          ([kod]) => !CRM_KIPI || kod !== 'diger' || adaylar.some((a) => a.kaynak === 'diger'),
+        )
         .map(([kod, ad]) => ({ kod, ad })),
       ADAY_DURUMLARI.map((kod) => ({ kod, ad: ADAY_DURUM_ADLARI[kod] })),
       [(a) => a.kaynak, (a) => a.durum],

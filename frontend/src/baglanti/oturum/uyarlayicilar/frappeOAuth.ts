@@ -73,7 +73,15 @@ export function profiliCevir(profil: unknown): Oturum | null {
   };
 }
 
-export function frappeOAuthUyarlayicisi(konum: KonumPortu = tarayiciKonumu): OturumPortu {
+/** Belirtecin sahibini okur. Hesabın izni yoksa `null` döner. */
+export type OturumOkuyucu = () => Promise<Oturum | null>;
+
+const frappeProfili: OturumOkuyucu = async () => profiliCevir(await profil());
+
+export function frappeOAuthUyarlayicisi(
+  konum: KonumPortu = tarayiciKonumu,
+  oturumOku: OturumOkuyucu = frappeProfili,
+): OturumPortu {
   const { adres, istemciKimligi } = frappeAyari();
   const donusAdresi = () => `${new URL(konum.adres()).origin}${GIRIS_YOLU}`;
   let donusHatasi: unknown = null;
@@ -105,9 +113,9 @@ export function frappeOAuthUyarlayicisi(konum: KonumPortu = tarayiciKonumu): Otu
         donusHatasi = h;
         throw h;
       }
-      let okunan: unknown;
+      let oturum: Oturum | null;
       try {
-        okunan = await profil();
+        oturum = await oturumOku();
       } catch (h) {
         oturumuYayinla(null);
         if (!(h instanceof ApiHatasi)) throw h;
@@ -119,7 +127,6 @@ export function frappeOAuthUyarlayicisi(konum: KonumPortu = tarayiciKonumu): Otu
         if (h.kod === 'baglanti-yok') throw baglantiYok();
         throw hata(OTURUM_HATA_KODLARI.sunucuHatasi, h.mesaj, h.durum);
       }
-      const oturum = profiliCevir(okunan);
       oturumuYayinla(oturum);
       if (!oturum) {
         await belirteciIptalEt();

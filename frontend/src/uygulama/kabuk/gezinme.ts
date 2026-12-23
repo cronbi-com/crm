@@ -46,7 +46,7 @@ export interface SatisGrubu {
   ogeler: GezinmeOgesi[];
 }
 
-/** Frappe CRM kipinde telefonun alt sekmeleri. En çok kullanılan üç liste. */
+/** Yalnız satış yapan kullanıcıda telefonun alt sekmeleri. En çok kullanılan üç liste. */
 const TELEFON_SATIS_SEKMELERI = new Set(['crm-adaylar', 'crm-firsatlar', 'crm-gorevler']);
 const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor', 'crm-destek-hazir-yanitlar']);
 const SATIS_AYAR_KIMLIKLERI = new Set([
@@ -110,7 +110,13 @@ function oge(kimlik: string, etiket: string, ay: string): GezinmeOgesi {
   return { kimlik, yol: yolBul(kimlik, ay), etiket };
 }
 
-export function gezinmeModeli(rol: Rol, t: Cevirmen, ay: string): GezinmeModeli {
+/** `yalnizSatis`: hakediş ortağı kaydı olmayan satışçı. Kazanç ekranları menüde yer almaz. */
+export function gezinmeModeli(
+  rol: Rol,
+  t: Cevirmen,
+  ay: string,
+  yalnizSatis = false,
+): GezinmeModeli {
   const bugun = oge('bugun', t('ortak:gezinme.bugun'), ay);
   const hakedis = oge('hakedis-aylar', t('ortak:gezinme.hakedis'), ay);
   const musteriler = oge('musteriler', t('ortak:gezinme.musteriler'), ay);
@@ -119,7 +125,7 @@ export function gezinmeModeli(rol: Rol, t: Cevirmen, ay: string): GezinmeModeli 
   const belgeler = oge('belgeler', t('ortak:gezinme.belgeler'), ay);
 
   const gorunur = <T extends { kimlik: string }>(ogeler: T[]): T[] =>
-    ogeler.filter((o) => adresGorunurMu(rol, o.kimlik));
+    ogeler.filter((o) => adresGorunurMu(rol, o.kimlik, yalnizSatis));
   const ag = gorunur([oge('ag', t('ortak:gezinme.ag'), ay)]);
 
   const yonetim = personelMi(rol)
@@ -183,9 +189,10 @@ export function gezinmeModeli(rol: Rol, t: Cevirmen, ay: string): GezinmeModeli 
     : gorunur([odemeler])[0];
   const isler = gorunur([musteriler, baglantilar, odemeler, belgeler]);
 
-  const altSekmeler = CRM_KIPI
-    ? satis.filter((o) => TELEFON_SATIS_SEKMELERI.has(o.kimlik))
-    : [bugun, hakedis, ...(ucuncuSekme ? [ucuncuSekme] : [])];
+  const altSekmeler =
+    CRM_KIPI || yalnizSatis
+      ? satis.filter((o) => TELEFON_SATIS_SEKMELERI.has(o.kimlik))
+      : [bugun, hakedis, ...(ucuncuSekme ? [ucuncuSekme] : [])];
 
   return {
     telefonSekmeleri: [

@@ -165,6 +165,11 @@ export function useIceAktarma(liste: IceAktarmaListesi = 'aday') {
       /** Satırın kime ait olduğu. Sunucu yazar. */
       ad: satir.ozet,
       cumle: satir.cumle,
+      /** Sunucunun satırdan okuduğu özel alanlar. Etiketi ve değeri sunucu verir. */
+      ozelAlanlar: (satir.ozel_alanlar ?? []).map((alan) => ({
+        etiket: alan.etiket,
+        deger: alan.deger,
+      })),
       etiket: ETIKET[satir.durum],
       durumAdi: durumAdi(satir.durum),
     })),

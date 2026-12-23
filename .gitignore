@@ -15,6 +15,9 @@ frontend/dist/
 frontend/dist-modul/
 frontend/dist-modul-onizleme/
 frontend/coverage/
+# `npm run build:frappe` çıktısı. Sunucuda `bench build` üretir.
+sales_partner_core/public/panel/
+sales_partner_core/www/panel.html
 frontend/playwright-report/
 frontend/test-results/
 *.tsbuildinfo

@@ -17,7 +17,8 @@ import frappe
 
 from sales_partner_core.baglam import Baglam
 from sales_partner_core.bicim import kucuk
-from sales_partner_core.crm.sabitler import ASAMALAR, GORUSME_TURLERI, KAYIT_TURLERI, OKUMA_SINIRI, TABLOLAR
+from sales_partner_core.crm import sabitler
+from sales_partner_core.crm.sabitler import ASAMALAR, GORUSME_TURLERI, KAYIT_TURLERI, TABLOLAR
 from sales_partner_core.crm.yetki import Kisiler
 
 ALFABE = {harf: sira for sira, harf in enumerate("abcçdefgğhıijklmnoöprsştuüvyz")}
@@ -25,10 +26,9 @@ SIRKET_EKI = re.compile(r"(^|\s)(a\.?\s?ş\.?|ltd\.?\s?şti\.?)(?=\s|$)")
 BELIRTILMEDI = "Belirtilmedi"
 # Eşlemesi olmayan Frappe CRM durumunun kodu, durumun türünden bulunur.
 ADAY_DURUMU_TURDEN = {"Open": "yeni", "Ongoing": "gorusuluyor", "On Hold": "gorusuluyor", "Won": "uygun", "Lost": "kayip"}
-# BORC(mvp): Sözleşmede kaynak dört koddan biridir. Frappe CRM'de başka kaynaklar da vardır.
-# Etkisi: eşlemesi olmayan kaynak "web-formu" görünür. Sorumlu: proje sahibi.
-# Kapanma koşulu: sözleşmeye "diğer" kaynağı eklenir ya da bütün kaynaklar eşlenir.
-VARSAYILAN_KAYNAK = "web-formu"
+# Sözleşmede kaynak beş koddan biridir. Frappe CRM'de başka kaynaklar da vardır.
+# Eşlemesi olmayan ya da boş kaynak "Diğer" görünür. Frappe CRM kaydındaki kaynak değişmez.
+VARSAYILAN_KAYNAK = "diger"
 
 
 def bugun() -> str:
@@ -106,6 +106,19 @@ class Depo:
             girdiler["filters"] = {**girdiler.get("filters", {}), sahip_alani: ("in", [self.b.kullanici, *ekip])}
         return frappe.get_all(tablo, **girdiler)
 
+    def _kayitlari_oku(self, tablo: str, sahip_alani: str | None, fields: list[str], filters: dict) -> list:
+        """Bir listenin kayıtlarını açılış sırasıyla okur. En çok `KAYIT_SINIRI` kayıt döner.
+
+        Sınır aşılırsa en yeni kayıtlar kalır, en eski kayıtlar düşer. Bu yüzden okuma yeniden eskiye yapılır.
+        Sonra sıra çevrilir: çağıranlar kayıtları açılış sırasıyla bekler.
+        Böylece yeni açılan kayıt hep görünür. Eski kod en eski kayıtları bırakıyordu.
+        """
+        satirlar = self._oku(
+            tablo, sahip_alani, fields=fields, filters=filters, order_by="creation desc, name desc", limit=sabitler.KAYIT_SINIRI
+        )
+        satirlar.reverse()
+        return satirlar
+
     @staticmethod
     def _ozel_oku(ham) -> dict:
         from sales_partner_core.crm.ozel_alan import degerleri_oku
@@ -163,7 +176,27 @@ class Depo:
 
     @cached_property
     def aday_durum_kayitlari(self) -> list:
-        return self._eslesme("CRM Lead Status", ["type"])
+        return self._eslesme("CRM Lead Status", ["type", "position"])
+
+    @cached_property
+    def _aday_durum_kodu(self) -> dict[str, str]:
+        """Frappe CRM aday durumu -> sözleşme kodu.
+
+        Eşlemesi olmayan durumun kodu türünden bulunur. Frappe CRM'in bazı sürümlerinde aday durumunun türü yoktur.
+        O zaman durum, sırada kendinden önce gelen eşlenmiş duruma düşer. Örnek: "Nurture" görüşülüyor sayılır.
+        """
+        eslesen = sorted((k for k in self.aday_durum_kayitlari if k.sp_kod), key=lambda k: k.position or 0)
+        sonuc = {}
+        for k in self.aday_durum_kayitlari:
+            kod = k.sp_kod or ADAY_DURUMU_TURDEN.get(k.get("type"))
+            if not kod:
+                # Dönüşme durumla değil `converted` alanıyla belirlenir. Bu yüzden "donustu" komşu sayılmaz.
+                onceki = [
+                    e for e in eslesen if e.sp_kod != "donustu" and (e.position or 0) <= (k.position or 0)
+                ]
+                kod = onceki[-1].sp_kod if onceki else "yeni"
+            sonuc[k.name] = kod
+        return sonuc
 
     @cached_property
     def kaynak_kayitlari(self) -> list:
@@ -194,11 +227,11 @@ class Depo:
 
     @cached_property
     def adaylar(self) -> list[dict]:
-        durumlar = {k.name: (k.sp_kod or ADAY_DURUMU_TURDEN.get(k.type, "yeni")) for k in self.aday_durum_kayitlari}
+        durumlar = self._aday_durum_kodu
         kaynaklar = {k.name: k.sp_kod for k in self.kaynak_kayitlari if k.sp_kod}
         from sales_partner_core.crm.ozel_alan import degerleri_oku
 
-        satirlar = self._oku(
+        satirlar = self._kayitlari_oku(
             "CRM Lead",
             "lead_owner",
             fields=[
@@ -206,8 +239,6 @@ class Depo:
                 "converted", "lead_owner", "creation", "modified", "sp_son_temas", "sp_ihtiyac", "sp_ozel",
             ],
             filters={"sp_kod": ("is", "set")},
-            order_by="creation asc, name asc",
-            limit=OKUMA_SINIRI,
         )
         sonuc = []
         for s in satirlar:
@@ -237,16 +268,19 @@ class Depo:
 
     @cached_property
     def _butun_kurumlar(self) -> list:
-        return frappe.get_list(
+        # Kurum ve kişi `frappe.get_list` ile okunur: ağ liderinin ekibi bu iki tabloda Frappe izniyle zaten görünür.
+        satirlar = frappe.get_list(
             "CRM Organization",
             fields=[
                 "name", "sp_kod", "organization_name", "industry", "sp_sehir", "sp_sahip", "sp_ust_kurum",
                 "owner", "modified", "sp_ozel",
             ],
             filters={"sp_kod": ("is", "set")},
-            order_by="creation asc, name asc",
-            limit=OKUMA_SINIRI,
+            order_by="creation desc, name desc",
+            limit=sabitler.KAYIT_SINIRI,
         )
+        satirlar.reverse()
+        return satirlar
 
     @cached_property
     def kurum_kodlari(self) -> dict[str, str]:
@@ -285,7 +319,7 @@ class Depo:
 
     @cached_property
     def _butun_kisiler(self) -> list:
-        return frappe.get_list(
+        satirlar = frappe.get_list(
             "Contact",
             fields=[
                 "name", "sp_kod", "full_name", "designation", "company_name", "mobile_no", "phone",
@@ -293,9 +327,11 @@ class Depo:
             ],
             # Kullanıcı hesabının kendi kişi kartı CRM kişisi sayılmaz.
             filters={"sp_kod": ("is", "set"), "user": ("is", "not set")},
-            order_by="creation asc, name asc",
-            limit=OKUMA_SINIRI,
+            order_by="creation desc, name desc",
+            limit=sabitler.KAYIT_SINIRI,
         )
+        satirlar.reverse()
+        return satirlar
 
     @cached_property
     def kisi_kodlari(self) -> dict[str, str]:
@@ -327,7 +363,7 @@ class Depo:
     @cached_property
     def firsatlar(self) -> list[dict]:
         nedenler = {k.name: k.sp_kod for k in self.kayip_nedeni_kayitlari if k.sp_kod}
-        satirlar = self._oku(
+        satirlar = self._kayitlari_oku(
             "CRM Deal",
             "deal_owner",
             fields=[
@@ -336,8 +372,6 @@ class Depo:
                 "sp_ozel",
             ],
             filters={"sp_kod": ("is", "set")},
-            order_by="creation asc, name asc",
-            limit=OKUMA_SINIRI,
         )
         satirlar = [s for s in satirlar if self.kisi_rehberi.gorebilir(s.deal_owner)]
         ilk_kisi: dict[str, str] = {}
@@ -348,7 +382,7 @@ class Depo:
                 filters={"parenttype": "CRM Deal", "parent": ("in", [s.name for s in satirlar])},
                 fields=["parent", "contact", "is_primary"],
                 order_by="is_primary desc, idx asc",
-                limit=OKUMA_SINIRI * 5,
+                limit=sabitler.KAYIT_SINIRI * 5,
             )
             for bag in baglar:
                 ilk_kisi.setdefault(bag.parent, bag.contact)
@@ -401,7 +435,7 @@ class Depo:
     @cached_property
     def gorevler(self) -> list[dict]:
         # Görev ve not bağlı kayıttan süzülür. Aşağıdaki `_bagli` yalnız görülebilen kayıtlarınkini bırakır.
-        satirlar = self._oku(
+        satirlar = self._kayitlari_oku(
             "CRM Task",
             None,
             fields=[
@@ -413,8 +447,6 @@ class Depo:
                 "status": ("!=", "Canceled"),
                 "reference_doctype": ("in", list(KAYIT_TURLERI)),
             },
-            order_by="creation asc, name asc",
-            limit=OKUMA_SINIRI,
         )
         return [
             {
@@ -436,13 +468,11 @@ class Depo:
 
     @cached_property
     def notlar(self) -> list[dict]:
-        satirlar = self._oku(
+        satirlar = self._kayitlari_oku(
             "FCRM Note",
             None,
             fields=["name", "sp_kod", "title", "content", "reference_doctype", "reference_docname", "owner", "creation"],
             filters={"sp_kod": ("is", "set"), "reference_doctype": ("in", list(KAYIT_TURLERI))},
-            order_by="creation asc, name asc",
-            limit=OKUMA_SINIRI,
         )
         return [
             {
@@ -474,7 +504,7 @@ class Depo:
                 "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi",
             ],
             order_by="tarih asc, creation asc, name asc",
-            limit=OKUMA_SINIRI * 5,
+            limit=sabitler.KAYIT_SINIRI * 5,
         )
         return [
             {

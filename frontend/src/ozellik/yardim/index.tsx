@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { UZAK_KIP } from '@/baglanti/kip';
 import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { KisiListesi } from './parcalar/KisiListesi';
@@ -21,12 +22,15 @@ export default function YardimSayfasi({ adresKimligi }: { adresKimligi: string }
         <p>{model.cevap.ana}</p>
         <p>{model.cevap.ek}</p>
       </CevapBolumu>
-      <KisiListesi
-        baslik={model.kisilerBasligi}
-        ornekNotu={model.ornekNotu}
-        ornekAciklama={model.ornekAciklama}
-        kisiler={model.kisiler}
-      />
+      {/* Adresler örnektir. Gerçek sitede kimseye ulaşmaz, bu yüzden çizilmez. */}
+      {UZAK_KIP ? null : (
+        <KisiListesi
+          baslik={model.kisilerBasligi}
+          ornekNotu={model.ornekNotu}
+          ornekAciklama={model.ornekAciklama}
+          kisiler={model.kisiler}
+        />
+      )}
       <SoruListesi baslik={model.sorularBasligi} sorular={model.sorular} />
     </div>
   );
