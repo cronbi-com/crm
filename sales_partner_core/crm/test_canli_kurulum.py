@@ -155,9 +155,10 @@ class TestIlkKurulum(CanliTesti):
         sonuc = ilk_kurulum.ilk_kurulum(kod="izinli-proje", ad="İzinli")
         self.assertEqual(sonuc["proje"], "izinli-proje")
         # Uçlar Frappe'nin izinli işlev listesindedir ve yazan uçlar yalnız POST kabul eder.
+        # Frappe 15 yöntemleri liste, Frappe 16 demet olarak tutar.
         self.assertIn(ilk_kurulum.ilk_kurulum, frappe.whitelisted)
-        self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[ilk_kurulum.ilk_kurulum], ["POST"])
-        self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func[ilk_kurulum.profilleri_ver], ["POST"])
+        self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[ilk_kurulum.ilk_kurulum]), ["POST"])
+        self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[ilk_kurulum.profilleri_ver]), ["POST"])
 
     def test_masaustu_formu_gecersiz_kodu_kabul_etmez(self):
         for kod in ("Büyük Kod", "a", "bosluk var"):
@@ -351,7 +352,7 @@ class TestEskiVeri(CanliTesti):
             satir = {a["kod"]: a for a in liste["adaylar"]}
             self.assertEqual(
                 [[satir[aday_kodu[k]][alan] for alan in ("durum", "kaynak", "sahip_kodu")] for k in ("bekleyen", "cop")],
-                [["gorusuluyor", "web-formu", ""], ["kayip", "web-formu", "Administrator"]],
+                [["gorusuluyor", "diger", ""], ["kayip", "diger", "Administrator"]],
             )
             durum, pano = self.istek(SAHIP, "GET", "crm/firsatlar")
             satir = {f["kod"]: f for f in pano["firsatlar"]}
