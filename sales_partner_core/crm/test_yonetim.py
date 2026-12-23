@@ -1169,6 +1169,7 @@ class TestListeGorunumleri(YonetimTesti):
                 ["Tavsiye", [0, 1, 0, 1, 0], 2],
                 ["Fuar", [0, 1, 1, 0, 0], 2],
                 ["Telefon", [0, 1, 0, 0, 0], 1],
+                ["Diğer", [0, 0, 0, 0, 0], 0],
             ],
         )
         self.assertEqual(aday["satirlar"][0]["hucreler"][0], {"sutun": "yeni", "sayi": 2})

@@ -1,6 +1,7 @@
 """Yönetim kararları.
 
-Kararların ilk hâli örnek veri dosyasındadır. Verilen her cevap `SP Karar` tablosuna
+Örnek veri yüklüyken kararların ilk hâli örnek veri dosyasındadır. Örnek veri yüklü değilse dosya okunmaz:
+gerçek sitede kullanıcı uydurma karar ve tutar görmez. Verilen her cevap `SP Karar` tablosuna
 eklenir. Kararın şimdiki durumu bu tablodaki son cevaptan okunur. Tablo yalnız eklenir.
 
 Ay kapanışı hakediş modülünden okunur: `hakedis.kapanis.kapanis_bul`. Önceki ayın kapanışı
@@ -26,11 +27,23 @@ def _hakedis_gorunumu(proje: str):
     return Gorunum(FrappeDepo(), proje)
 
 
-def bu_ay() -> str:
-    """Hakediş modülünün "bu ay" saydığı ay. Örnek veri yüklüyken örnek verinin ayıdır."""
+def ornek_veri_mi() -> bool:
+    """Örnek hakediş verisi yüklü mü?"""
+    from sales_partner_core.hakedis.yollar import ORNEK_VERI_AYARI
+
+    return bool(frappe.db.get_default(ORNEK_VERI_AYARI))
+
+
+def bugun() -> str:
+    """Hakediş modülünün saydığı gün. Örnek veri yüklüyken örnek verinin günüdür."""
     from sales_partner_core.hakedis.frappe_depo import FrappeDepo
 
-    return FrappeDepo().bugun()[:7]
+    return str(FrappeDepo().bugun())
+
+
+def bu_ay() -> str:
+    """Hakediş modülünün "bu ay" saydığı ay. Örnek veri yüklüyken örnek verinin ayıdır."""
+    return bugun()[:7]
 
 
 def gosterim_ayi() -> str:
@@ -81,7 +94,9 @@ def _kapanis_karari(proje: str) -> dict | None:
 
 
 def dosya_kararlari(proje: str) -> list[dict]:
-    """Projenin dosyadaki kararları, verilen cevaplarla güncel durumda."""
+    """Projenin dosyadaki kararları, verilen cevaplarla güncel durumda. Örnek veri yüklü değilse liste boştur."""
+    if not ornek_veri_mi():
+        return []
     cevaplar = _verilen_cevaplar(proje)
     liste = []
     for k in v.kararlar():
@@ -163,7 +178,7 @@ def _etki(k: dict) -> dict | None:
 
 def karar_yaniti(k: dict, rol: str) -> dict:
     secebilir = rol == "sahip" and k["durum"] == "bekliyor" and k["tur"] != "ay_kapanisi"
-    gecikti = k["durum"] == "bekliyor" and k["son_tarih"] is not None and k["son_tarih"] < v.bugun()
+    gecikti = k["durum"] == "bekliyor" and k["son_tarih"] is not None and k["son_tarih"] < bugun()
     return {
         "no": k["no"],
         "tur": k["tur"],
