@@ -4,7 +4,7 @@
  * Metinlerin kaynağı `cronbi-com/segikaraca` deposudur (MIT lisansı). Kaynak dosyalar
  * `src/data/mailing.ts` ve `src/data/site.ts` dosyalarıdır. Gerçek sunucuda bu metinler Frappe kaydıdır.
  */
-import type { Sema } from './tipler';
+import type { Proje } from './tipler';
 
 export interface EpostaKarti {
   kod: string;
@@ -245,6 +245,13 @@ function istocBaslangici(): EpostaDurumu {
       firma_sitesi: 'https://www.ornek.test',
       teklif_kosullari:
         'Fiyatlara KDV dahildir.\nTeknik destek ücretsizdir.\nYıllık alımda 1 yıl boyunca zam uygulanmaz.',
+      // Yardım ekranının iletişim kişileri. Adresler örnektir ve `.test` alan adındadır.
+      yardim_muhasebe_adi: 'Elif Aksoy',
+      yardim_muhasebe_eposta: 'muhasebe@ornek.test',
+      yardim_operasyon_adi: 'Kerem Polat',
+      yardim_operasyon_eposta: 'operasyon@ornek.test',
+      yardim_sahip_adi: 'Murat Bey',
+      yardim_sahip_eposta: 'murat@ornek.test',
     },
     apiAnahtariVar: false,
     webhookAnahtariVar: false,
@@ -276,6 +283,11 @@ function segikaBaslangici(): EpostaDurumu {
       firma_telefonu: '(0212) 000 05 00',
       firma_sitesi: 'https://segika.ornek.test',
       teklif_kosullari: 'Fiyatlara KDV dahildir.\nKurulum ve eğitim ücretsizdir.',
+      // Segika'nın yardım kişileri İstoç'tan farklıdır. Operasyonun adı girilmemiştir.
+      // İşletme sahibinin adresi bilerek boştur. Böylece ekran girilmemiş adresi de gösterir.
+      yardim_muhasebe_adi: 'Segika muhasebe ekibi',
+      yardim_muhasebe_eposta: 'muhasebe@segika.ornek.test',
+      yardim_operasyon_eposta: 'destek@segika.ornek.test',
     },
     apiAnahtariVar: false,
     webhookAnahtariVar: false,
@@ -294,9 +306,25 @@ function segikaBaslangici(): EpostaDurumu {
 }
 
 /**
+ * Yeni kurulmuş bir projenin başlangıcı: hiçbir ayar girilmemiştir. Üçüncü örnek proje böyle başlar.
+ * Yardım ekranının üç adresi de boştur. Ekran adreslerin girilmediğini söyler.
+ */
+function bosBaslangic(): EpostaDurumu {
+  return {
+    alanlar: { gonderim_yolu: 'frappe-hesabi', gonderen_kisi: 'kullanici' },
+    apiAnahtariVar: false,
+    webhookAnahtariVar: false,
+    surum: '1',
+    gonderimler: [],
+    imzalar: {},
+  };
+}
+
+/**
  * Projenin e-posta durumunun başlangıcı. Her projenin ayarı, imzaları ve gönderim kaydı ayrıdır.
  * Kullanıcı yalnız kendi projesinin ayarını görür ve değiştirir.
  */
-export function epostaBaslangici(proje: Sema<'Proje'>): EpostaDurumu {
-  return proje === 'segika' ? segikaBaslangici() : istocBaslangici();
+export function epostaBaslangici(proje: Proje): EpostaDurumu {
+  if (proje === 'segika') return segikaBaslangici();
+  return proje === 'istoc' ? istocBaslangici() : bosBaslangic();
 }

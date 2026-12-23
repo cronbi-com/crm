@@ -1,6 +1,13 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { Proje, Sema } from './tipler';
-import { baglantilar, kuralSetleri, musteriler, musteriOdemeleri, ortakHaritasi } from './veri';
+import {
+  baglantilar,
+  kuralSetleri,
+  musteriler,
+  musteriOdemeleri,
+  ortakHaritasi,
+  projesi,
+} from './veri';
 import { API, baglamAl, gorebilir, yanit } from './yardimci';
 import { izinli, izinsiz } from './eylemler';
 
@@ -32,7 +39,7 @@ export function takipSuresi(proje: Proje, tur: string): TakipSuresi {
 /** Ortağın türüne göre takip süresi. */
 export function ortaginTakipSuresi(ortakKodu: string): TakipSuresi {
   const ortak = ortakHaritasi.get(ortakKodu);
-  return ortak ? takipSuresi(ortak.proje, ortak.tur) : VARSAYILAN_SURE;
+  return ortak ? takipSuresi(projesi(ortakKodu), ortak.tur) : VARSAYILAN_SURE;
 }
 
 /** "2026-05-14" tarihine süre ekler. Ay sonu taşarsa ayın son günü seçilir. */

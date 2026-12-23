@@ -30,6 +30,12 @@ const ALICILAR: Record<Proje, Sema<'Belge'>['alici']> = {
     vergi_no: 'ORNEK-0000000002',
     adres: 'Örnek Mahallesi, Örnek Sokağı No: 2, Ankara',
   },
+  canli: {
+    unvan: 'Canlı Deneme Örnek Anonim Şirketi',
+    vergi_dairesi: 'Örnek Vergi Dairesi',
+    vergi_no: 'ORNEK-0000000003',
+    adres: 'Örnek Mahallesi, Örnek Bulvarı No: 3, İzmir',
+  },
 };
 
 /** En büyük dosya: 5 MB. */

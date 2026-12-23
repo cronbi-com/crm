@@ -52,7 +52,9 @@ Ayarları Press panelinde sitenin “Site Config” bölümüne yazın.
 `sp_ilk_proje` için kurallar şunlardır:
 
 - Değerin türü JSON olmalı. Metin türü de geçerlidir: `"istoc:İSTOÇ"`.
-- Kod 2 ile 40 karakter arasındadır. Kodda küçük harf, rakam ve tire kullanılır.
+- Kodda yalnız küçük harf, rakam ve tire kullanılır. Kod en çok 40 karakter olur. Örnek: `great-doers`.
+- Frontend bu kurala uymayan kodla oturumu kabul etmez. Bu yüzden backend böyle bir kodu açmaz.
+- Frontend projenin adını ekranda gösterir. Adı oturum yanıtındaki `proje_adi` alanından okur.
 - Kod sonradan değişmez. Kayıtlar ve profiller projeye bu kodla bağlanır.
 - Uygulama ayarı kurulumda ve her göçte okur.
 - Sitede bir proje varsa ayar hiçbir şey yapmaz. Proje yeniden adlandırılmaz ve çoğalmaz.
@@ -114,6 +116,12 @@ Projenin başka zorunlu kaydı yoktur. Aşağıdaki kayıtlar yokken ürün vars
 | `SP CRM Kur` | USD ve EUR teklif 409 `kur-yok` yanıtını alır. TRY teklif çalışır. | Sistem yöneticisi, masaüstünde. |
 
 Uygulama bu kayıtları kendisi açmaz. Fiyat, kur ve plan bilgisi uydurulmaz.
+
+Yardım ekranının üç iletişim adresi de e-posta ayarlarındadır.
+
+- Yeni kurulan sitede adres yoktur. Yardım ekranı adresin girilmediğini söyler.
+- Ekran örnek bir adres göstermez.
+- Adresleri işletme sahibi panelin “E-posta ayarları” ekranında girer.
 
 ## 5. Kurulumdan hemen sonra yönetici ne görür
 

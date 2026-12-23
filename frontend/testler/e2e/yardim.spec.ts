@@ -9,7 +9,8 @@ import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
  * Kullanıcı kime soracağını, sık sorulan soruların numaralı cevaplarını
  * ve iletişim yollarını bir bakışta görür.
  *
- * İçerik her rol için aynıdır. İletişim adresleri örnektir.
+ * Sorular her rol için aynıdır. İletişim kişileri backend'den gelir ve projeye özeldir.
+ * Adresi girilmemiş kişide bağlantı yoktur. Ekran backend'in cümlesini gösterir.
  */
 
 const ETIKETLER = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -44,7 +45,13 @@ for (const genislik of GENISLIKLER) {
     await expect(
       page.getByRole('heading', { level: 2, name: 'Kime sorabilirsiniz' }),
     ).toBeVisible();
-    await expect(page.getByText('Bu iletişim adresleri örnektir.')).toBeVisible();
+    // Kişileri backend verir. Ekran adreslerin örnek olduğunu ayrıca yazmaz.
+    const kisiler = page.locator('[data-bolum="kisiler"] ul > li');
+    await expect(kisiler).toHaveCount(3);
+    await expect(kisiler.nth(0)).toContainText('Bu konuya Elif Aksoy bakar.');
+    await expect(kisiler.nth(0)).toContainText('E-posta adresi: muhasebe@ornek.test');
+    await expect(kisiler.nth(2)).toContainText('İşletme sahibine e-posta yazın');
+    await expect(page.getByText('Bu iletişim adresleri örnektir.')).toHaveCount(0);
 
     await expect(
       page.getByRole('heading', { level: 2, name: 'Sık sorulan sorular' }),
@@ -80,6 +87,62 @@ for (const genislik of UC_GENISLIK) {
     expect(agir).toEqual([]);
   });
 }
+
+/**
+ * Segika projesinde işletme sahibinin adresi girilmemiştir. Proje alan adından gelir.
+ * Geliştirme sunucusu `segika.localhost` adını da aynı porttan sunar.
+ */
+const SEGIKA = `http://segika.localhost:${process.env.E2E_PORT ?? 5601}`;
+
+test('Segika ortağı 320: adresi girilmemiş kişide bağlantı yerine cümle görür', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('sp-ornek-rol', 'ortak'));
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${SEGIKA}/yardim`);
+  await expect(page.locator('h1')).toHaveText('Yardım', { timeout: 30_000 });
+  const kisiler = page.locator('[data-bolum="kisiler"] ul > li');
+  await expect(kisiler).toHaveCount(3);
+  // Segika'nın adresleri İstoç'un adreslerinden farklıdır.
+  const mailtolar = page.locator('a[href^="mailto:"]');
+  await expect(mailtolar).toHaveCount(2);
+  await expect(mailtolar.nth(0)).toHaveAttribute('href', 'mailto:muhasebe@segika.ornek.test');
+  await expect(mailtolar.nth(1)).toHaveAttribute('href', 'mailto:destek@segika.ornek.test');
+  await expect(kisiler.nth(0)).toContainText('Bu konuya Segika muhasebe ekibi bakar.');
+  await expect(kisiler.nth(1)).toContainText('Bu konuya operasyon ekibi bakar.');
+  // İşletme sahibinin adresi girilmemiştir. Bağlantı ve boş adres satırı yoktur.
+  const sahip = page.locator('[data-kisi="sahip"]');
+  await expect(sahip).toHaveAttribute('data-ayarli', 'hayir');
+  await expect(sahip).toContainText(
+    'Bu e-posta adresi henüz girilmedi. Adresi işletme sahibi girer.',
+  );
+  await expect(sahip.locator('a')).toHaveCount(0);
+  await expect(sahip).not.toContainText('E-posta adresi:');
+  await expect(page.locator('[data-katalog="ana-dugme"]')).toHaveCount(1);
+  await expect(page.locator('[data-katalog="ana-dugme"]')).toHaveText('Muhasebeye e-posta yazın');
+  expect(await yatayTasma(page), 'yatay taşma olmamalı').toBeNull();
+  expect(await kucukMetinleriBul(page), '14 pikselden küçük metin olmamalı').toEqual([]);
+  expect(await kucukHedefleriBul(page), '44 pikselden küçük hedef olmamalı').toEqual([]);
+  const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
+    .withTags(ETIKETLER)
+    .analyze();
+  expect(
+    sonuc.violations
+      .filter((ihlal) => AGIR_ETKILER.has(ihlal.impact ?? ''))
+      .map((ihlal) => ihlal.id),
+  ).toEqual([]);
+});
+
+test('Segika işletme sahibi 320: girilmemiş adresi nerede gireceğini okur', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('sp-ornek-rol', 'sahip'));
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(`${SEGIKA}/yardim`);
+  await expect(page.locator('h1')).toHaveText('Yardım', { timeout: 30_000 });
+  await expect(page.locator('[data-kisi="sahip"]')).toContainText(
+    'Bu e-posta adresi henüz girilmedi. Adresi “E-posta ayarları” ekranında girin.',
+  );
+  expect(await yatayTasma(page)).toBeNull();
+});
 
 test('ortak 320: Ödemelerim bağlantısı açılır ve geri dönülür', async ({ page }) => {
   await yardimiAc(page, 'ortak', GENISLIKLER[0]);

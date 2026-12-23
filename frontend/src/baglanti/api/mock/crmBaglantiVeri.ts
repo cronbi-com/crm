@@ -62,6 +62,7 @@ export const PROJE_BAGLANTILARI: Record<Proje, readonly BaglantiKaydi[]> = {
     },
   ],
   segika: [],
+  canli: [],
 };
 
 /** Bağlı kutudan kayda düşen e-postanın bilgisi. Olay kaydında saklanır. */

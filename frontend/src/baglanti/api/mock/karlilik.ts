@@ -1,4 +1,5 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
+import { PROJE_ADLARI } from './tipler';
 import type { Proje, Sema } from './tipler';
 import {
   aylikOzetler,
@@ -17,8 +18,6 @@ import { API, BU_AY, personelBaglami, yanit } from './yardimci';
 
 type OrtakKarliligi = Sema<'Karlilik'>['ortaklar'][number];
 type AyKarliligi = Sema<'Karlilik'>['aylar'][number];
-
-const PROJE_ADLARI: Record<Proje, string> = { istoc: 'iStoc', segika: 'Segika' };
 
 /** Kuruşa yuvarlar. Örnek veri üreticisi de aynı yuvarlamayı kullanır. */
 function kurus(sayi: number): number {

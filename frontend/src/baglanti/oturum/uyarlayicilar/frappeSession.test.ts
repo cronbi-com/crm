@@ -122,7 +122,8 @@ describe('frappeOturumUyarlayicisi: session user', () => {
     ['an unknown active role', { ...telOturum, aktif_rol: 'patron' }],
     ['an unknown role in the list', { ...telOturum, roller: ['ortak', 'misafir'] }],
     ['an active role outside the list', { ...telOturum, aktif_rol: 'sahip' }],
-    ['an unknown project', { ...telOturum, proje: 'baska' }],
+    ['a malformed project code', { ...telOturum, proje: 'Başka Proje' }],
+    ['a missing project code', { ...telOturum, proje: undefined }],
     ['a missing user', { ...telOturum, kullanici: null }],
   ])('rejects %s', async (_ad, govde) => {
     const { fetchFn } = sahteFetch(yanit(200, govde));

@@ -27,7 +27,7 @@ from sales_partner_core.crm.sabitler import (
     KAYNAK_ADLARI,
     ROL_ADLARI,
 )
-from sales_partner_core.sales_partner_core.doctype.sp_proje.sp_proje import kod_gecerli
+from sales_partner_core.sales_partner_core.doctype.sp_proje.sp_proje import KOD_CUMLESI, kod_gecerli
 
 ILK_PROJE_AYARI = "sp_ilk_proje"
 PROFIL = "SP Kullanici Profili"
@@ -72,10 +72,11 @@ def yonetici_gerekli() -> None:
 def proje_kur(kod, ad) -> dict:
     """Projeyi açar. Proje varsa hiçbir şeyi değiştirmez. Yapılan işi ve uyarıları cümlelerle döner.
 
-    Kod küçük harf, rakam ve tire içerir. Örnek: `istoc`. Kod sonradan değişmez: kayıtların ve profillerin bağıdır.
+    Kod küçük harf, rakam ve tire içerir. Örnek: `great-doers`. Kod sonradan değişmez: kayıtların ve profillerin bağıdır.
+    Desen sözleşmedeki `Proje` şemasının desenidir: `^[a-z0-9-]+$`. Kural `sp_proje.py` dosyasındadır.
     """
-    if not isinstance(kod, str) or not kod_gecerli(kod):
-        raise _gecersiz("Projenin kodu 2 ile 40 karakter arasında olmalı. Kodda küçük harf, rakam ve tire kullanın.")
+    if not kod_gecerli(kod):
+        raise _gecersiz(KOD_CUMLESI)
     if not isinstance(ad, str) or not ad.strip():
         raise _gecersiz("Projenin adını yazın.")
     ad = ad.strip()[:140]
@@ -132,7 +133,9 @@ def ayardan_kur() -> dict | None:
         return {
             "proje": None,
             "yapilanlar": [],
-            "uyarilar": [f"`{ILK_PROJE_AYARI}` site ayarı okunamadı. Proje açılmadı. Doğru yazım: {ornek}."],
+            "uyarilar": [
+                f"`{ILK_PROJE_AYARI}` site ayarı okunamadı. Proje açılmadı. Doğru yazım: {ornek}. {KOD_CUMLESI}."
+            ],
         }
     return proje_kur(*cozulen)
 
@@ -198,6 +201,13 @@ def durum() -> dict:
             f"`{VARSAYILAN_PROJE_AYARI}` site ayarına bir projenin kodunu yazın. "
             "Yoksa profili olmayan kullanıcı giremez ve sorumlusu profilsiz olan kayıt görünmez."
         )
+    for kod in projeler:
+        if not kod_gecerli(kod):
+            # Desen denetimi eklenmeden önce açılmış proje. Kod kayıt adıdır, kendiliğinden değişmez.
+            uyarilar.append(
+                f"{kod} projesinin kodu kurala uymuyor. Frontend bu projede oturumu kabul etmez. "
+                "Kodda yalnız küçük harf, rakam ve tire olmalı."
+            )
     kodsuz = {}
     if kurulum.crm_kurulu():
         kodsuz = {tablo: kurulum.kodsuz_sayisi(tablo) for tablo in kurulum.kodlanan_tablolar()}

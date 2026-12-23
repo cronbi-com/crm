@@ -8,8 +8,18 @@
 export const ROLLER = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'] as const;
 export type Rol = (typeof ROLLER)[number];
 
-export const PROJELER = ['istoc', 'segika'] as const;
-export type Proje = (typeof PROJELER)[number];
+/**
+ * Proje kodunun biçimi: küçük harf, rakam ve tire. Kodu backend verir.
+ * Frontend kodu bir listeyle sınırlamaz. Yeni bir proje için frontend kodu değişmez.
+ */
+export const PROJE_KODU_DESENI = /^[a-z0-9-]+$/;
+
+/** Projenin kodu. Örnek: `istoc`, `segika`, `great-doers`. */
+export type Proje = string;
+
+export function projeKoduMu(deger: unknown): deger is Proje {
+  return typeof deger === 'string' && PROJE_KODU_DESENI.test(deger);
+}
 
 export type Oturum = {
   kullanici: { ad: string; eposta: string };
@@ -17,7 +27,14 @@ export type Oturum = {
   aktifRol: Rol;
   ortakKodu: string | null;
   proje: Proje;
+  /** Projenin ekranda yazan adı. Backend verir. Backend göndermediyse boştur. */
+  projeAdi?: string | null;
 };
+
+/** Projenin ekranda yazan adı. Backend ad göndermediyse projenin kodu yazar. Etiket boş kalmaz. */
+export function projeAdi(oturum: Pick<Oturum, 'proje' | 'projeAdi'>): string {
+  return oturum.projeAdi?.trim() || oturum.proje;
+}
 
 export type GirisBilgisi = { eposta: string; parola: string };
 

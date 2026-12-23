@@ -324,6 +324,11 @@ IKINCI_PROJE_EPOSTA_AYARLARI = {
     "imza_telefonu": "(0555) 000 05 00",
     "firma_adi": "Segika Örnek A.Ş.",
     "firma_adresi": "Örnek Ticaret Merkezi Kat 4\nBağcılar, İstanbul",
+    # Segika'nın yardım kişileri İstoç'tan farklıdır. Operasyonun adı girilmemiştir.
+    # İşletme sahibinin adresi bilerek boştur. Böylece örnek ekran girilmemiş adresi de gösterir.
+    "yardim_muhasebe_adi": "Segika muhasebe ekibi",
+    "yardim_muhasebe_eposta": "muhasebe@segika.ornek.test",
+    "yardim_operasyon_eposta": "destek@segika.ornek.test",
     "firma_telefonu": "(0212) 000 05 00",
     "firma_sitesi": "https://segika.ornek.test",
     "teklif_kosullari": "Fiyatlara KDV dahildir.\nKurulum ve eğitim ücretsizdir.",
@@ -805,7 +810,23 @@ EPOSTA_AYARLARI = {
     "firma_telefonu": "(0212) 000 00 00",
     "firma_sitesi": "https://www.ornek.test",
     "teklif_kosullari": "Fiyatlara KDV dahildir.\nTeknik destek ücretsizdir.\nYıllık alımda 1 yıl boyunca zam uygulanmaz.",
+    # Yardım ekranının iletişim kişileri. Adresler örnektir ve `.test` alan adındadır.
+    # Bu değerler yalnız örnek veridedir. Canlı sitede adresleri işletme sahibi girer.
+    "yardim_muhasebe_adi": "Elif Aksoy",
+    "yardim_muhasebe_eposta": "muhasebe@ornek.test",
+    "yardim_operasyon_adi": "Kerem Polat",
+    "yardim_operasyon_eposta": "operasyon@ornek.test",
+    "yardim_sahip_adi": "Murat Bey",
+    "yardim_sahip_eposta": "murat@ornek.test",
 }
+YARDIM_ALANLARI = (
+    "yardim_muhasebe_adi",
+    "yardim_muhasebe_eposta",
+    "yardim_operasyon_adi",
+    "yardim_operasyon_eposta",
+    "yardim_sahip_adi",
+    "yardim_sahip_eposta",
+)
 
 
 def _epostayi_hazirla() -> None:
@@ -850,6 +871,33 @@ def _proje_epostasini_hazirla(proje: str, ayarlar: dict) -> None:
         ayar = frappe.get_doc("SP Eposta Ayarlari", proje)
         ayar.update(ayarlar)
         ayar.save()
+    yardim_kisilerini_yaz(proje, ayarlar)
+
+
+def ornek_yardim_kisilerini_yaz() -> None:
+    """Var olan örnek sitede iki örnek projenin yardım kişilerini yazar. Dolu kayda dokunmaz.
+
+    Çalıştırma: `bench --site <site> execute sales_partner_core.crm.tohum.ornek_yardim_kisilerini_yaz`
+    Örnek veri yeniden kurulurken bu iş kendiliğinden yapılır. Bu işlev yalnız eski örnek site içindir.
+    """
+    yardim_kisilerini_yaz(genel_tohum.PROJE["kod"], EPOSTA_AYARLARI)
+    yardim_kisilerini_yaz(IKINCI_PROJE["kod"], IKINCI_PROJE_EPOSTA_AYARLARI)
+    frappe.db.commit()
+
+
+def yardim_kisilerini_yaz(proje: str, ayarlar: dict) -> None:
+    """Örnek projenin yardım kişilerini yazar. Altı alandan biri bile doluysa kayda dokunmaz.
+
+    Eski örnek sitede ayar kaydı vardır ama yardım alanları boştur. Bu işlev yalnız o boşluğu doldurur.
+    İşlev yalnız örnek veri kurulurken çalışır. Canlı sitede bu dosya çalışmaz.
+    """
+    kayit = frappe.db.get_value("SP Eposta Ayarlari", proje, list(YARDIM_ALANLARI), as_dict=True)
+    if not kayit or any((kayit.get(alan) or "").strip() for alan in YARDIM_ALANLARI):
+        return
+    degerler = {alan: ayarlar[alan] for alan in YARDIM_ALANLARI if ayarlar.get(alan)}
+    if degerler:
+        # Yalnız yardım alanları yazılır. Kaydın öteki alanları ve değişme zamanı aynı kalır.
+        frappe.db.set_value("SP Eposta Ayarlari", proje, degerler, update_modified=False)
 
 
 def _talepleri_ekle(kullanicilar: dict) -> None:

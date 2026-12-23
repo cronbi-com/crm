@@ -1,0 +1,48 @@
+YardimKisiRolu:
+  type: string
+  description: Yardım ekranındaki iletişim konusu. Her konunun bir kişisi vardır.
+  enum:
+    - muhasebe
+    - operasyon
+    - sahip
+YardimKisisi:
+  type: object
+  description: >-
+    Yardım ekranında bir konu için yazılacak kişi. Adresi işletme sahibi girer. Adres girilmediyse
+    ekran bağlantı çizmez ve cümleyi gösterir.
+  required: [rol, ad, eposta, ayarli, cumle]
+  properties:
+    rol:
+      $ref: '../openapi.yaml#/components/schemas/YardimKisiRolu'
+    ad:
+      oneOf:
+        - type: string
+        - type: 'null'
+      description: Yazılacak kişinin ya da ekibin adı. Girilmediyse boştur.
+    eposta:
+      oneOf:
+        - type: string
+          format: email
+        - type: 'null'
+      description: Yazılacak e-posta adresi. Girilmediyse boştur.
+    ayarli:
+      type: boolean
+      description: E-posta adresi girildiyse doğrudur.
+    cumle:
+      type: string
+      description: >-
+        Kişiyi anlatan cümle. Sunucu yazar. Adres girildiyse konuya kimin baktığını söyler. Adres
+        girilmediyse adresin girilmediğini ve adresi kimin gireceğini söyler.
+      examples:
+        - Bu konuya muhasebe ekibi bakar.
+        - Bu e-posta adresi henüz girilmedi. Adresi işletme sahibi girer.
+YardimKisileri:
+  type: object
+  description: Yardım ekranının iletişim kişileri. Oturumdaki projenin kişileridir.
+  required: [kisiler]
+  properties:
+    kisiler:
+      type: array
+      description: Üç kişi, sırayla muhasebe, operasyon ve işletme sahibi.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YardimKisisi'

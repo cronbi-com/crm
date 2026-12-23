@@ -57,6 +57,8 @@ tags:
     description: Kullanıcının hesabındaki son olaylar.
   - name: profil
     description: Kullanıcının ve ortağın kendi bilgileri.
+  - name: yardim
+    description: Yardım ekranının iletişim kişileri.
   - name: yonetim
     description: Murat Bey ve ekibinin yönetim uçları.
   - name: ortaklar
@@ -128,6 +130,8 @@ paths:
     $ref: ./paths/hareketler.yaml#/hareketler
   /profil:
     $ref: ./paths/profil.yaml#/profil
+  /yardim/kisiler:
+    $ref: ./paths/yardim.yaml#/kisiler
   /yonetim/kararlar:
     $ref: ./paths/yonetim.yaml#/kararlar
   /yonetim/ay-kapanisi/{ay}:
@@ -555,6 +559,12 @@ components:
       $ref: ./schemas/profil.yaml#/OrtakProfili
     ProfilGuncelleme:
       $ref: ./schemas/profil.yaml#/ProfilGuncelleme
+    YardimKisiRolu:
+      $ref: ./schemas/yardim.yaml#/YardimKisiRolu
+    YardimKisisi:
+      $ref: ./schemas/yardim.yaml#/YardimKisisi
+    YardimKisileri:
+      $ref: ./schemas/yardim.yaml#/YardimKisileri
     Karar:
       $ref: ./schemas/yonetim.yaml#/Karar
     KararListesi:

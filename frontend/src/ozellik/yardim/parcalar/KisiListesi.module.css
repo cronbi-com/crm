@@ -13,10 +13,6 @@
   color: var(--sp-renk-baslik);
 }
 
-.not {
-  margin: 0;
-}
-
 /* Bloklar kart değildir. Aralarını boşluk ayırır. */
 .liste {
   list-style: none;

@@ -17,7 +17,7 @@
    "reqd": 1,
    "unique": 1,
    "in_list_view": 1,
-   "description": "Küçük harf, rakam ve tire. Örnek: istoc. Kod sonradan değişmez."
+   "description": "Yalnız küçük harf, rakam ve tire. En çok 40 karakter. Örnek: great-doers. Kod sonradan değişmez."
   },
   {
    "fieldname": "ad",
@@ -30,7 +30,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 14:00:00.000000",
+ "modified": "2026-12-23 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP Proje",

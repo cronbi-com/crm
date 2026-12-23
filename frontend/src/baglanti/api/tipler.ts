@@ -468,6 +468,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/yardim/kisiler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Yardım ekranının iletişim kişilerini getirir.
+     * @description Oturumdaki projenin üç iletişim kişisini döner. Sıra muhasebe, operasyon ve işletme sahibidir. Oturumu açık her rol okur. Proje oturumdan gelir. Adresi girilmemiş kişide `eposta` boştur ve `ayarli` yanlıştır. Cümleyi sunucu yazar. Adresleri işletme sahibi e-posta ayarları formunda girer.
+     */
+    get: operations['yardimKisileriniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/yonetim/kararlar': {
     parameters: {
       query?: never;
@@ -2129,7 +2149,7 @@ export interface paths {
     };
     /**
      * E-posta ayarlarını getirir.
-     * @description Yalnız işletme sahibi görür. Gizli anahtarlar yanıtta yer almaz.
+     * @description Yalnız işletme sahibi görür. Gizli anahtarlar yanıtta yer almaz. Form, Yardım ekranının üç iletişim kişisini de taşır. Alanlar `yardim_muhasebe_adi`, `yardim_muhasebe_eposta`, `yardim_operasyon_adi`, `yardim_operasyon_eposta`, `yardim_sahip_adi` ve `yardim_sahip_eposta` alanlarıdır. Altısı da seçmelidir. Yardım ekranı bu değerleri `GET /yardim/kisiler` ucundan okur.
      */
     get: operations['crmEpostaAyarlariGetir'];
     /**
@@ -2768,10 +2788,12 @@ export interface components {
      */
     Rol: 'sahip' | 'muhasebe' | 'operasyon' | 'ag-lideri' | 'ortak';
     /**
-     * @description Projenin kısa adı. Proje alan adından seçilir.
-     * @enum {string}
+     * @description Projenin kodu. Kodu sunucu verir. Kod küçük harf, rakam ve tire taşır. Ön yüz kodu bir listeyle sınırlamaz. Biçimi doğru her kodu kabul eder. Örnek sunucuda proje alan adından seçilir.
+     * @example istoc
+     * @example segika
+     * @example great-doers
      */
-    Proje: 'istoc' | 'segika';
+    Proje: string;
     /**
      * @description Ortağın satıştaki katkısı. `tanistir` müşteriyi getirmek, `kapatir` satışı kapatmaktır.
      * @enum {string}
@@ -2816,6 +2838,8 @@ export interface components {
       /** @description Kullanıcı bir ortaksa ortağın kodu. Yönetim ekibinde boştur. */
       ortak_kodu: string | null;
       proje: components['schemas']['Proje'];
+      /** @description Projenin ekranda yazan adı. Örnek "Segika". Seçmelidir. Gelmezse ya da boşsa ön yüz projenin kodunu yazar. */
+      proje_adi?: string;
       /**
        * @description Frappe CSRF belirteci. Ön yüz bunu yalnız bellekte tutar.
        *     Veri değiştiren isteklerde `X-Frappe-CSRF-Token` başlığıyla gönderir.
@@ -3755,6 +3779,32 @@ export interface components {
       alanlar: {
         [key: string]: unknown;
       };
+    };
+    /**
+     * @description Yardım ekranındaki iletişim konusu. Her konunun bir kişisi vardır.
+     * @enum {string}
+     */
+    YardimKisiRolu: 'muhasebe' | 'operasyon' | 'sahip';
+    /** @description Yardım ekranında bir konu için yazılacak kişi. Adresi işletme sahibi girer. Adres girilmediyse ekran bağlantı çizmez ve cümleyi gösterir. */
+    YardimKisisi: {
+      rol: components['schemas']['YardimKisiRolu'];
+      /** @description Yazılacak kişinin ya da ekibin adı. Girilmediyse boştur. */
+      ad: string | null;
+      /** @description Yazılacak e-posta adresi. Girilmediyse boştur. */
+      eposta: string | null;
+      /** @description E-posta adresi girildiyse doğrudur. */
+      ayarli: boolean;
+      /**
+       * @description Kişiyi anlatan cümle. Sunucu yazar. Adres girildiyse konuya kimin baktığını söyler. Adres girilmediyse adresin girilmediğini ve adresi kimin gireceğini söyler.
+       * @example Bu konuya muhasebe ekibi bakar.
+       * @example Bu e-posta adresi henüz girilmedi. Adresi işletme sahibi girer.
+       */
+      cumle: string;
+    };
+    /** @description Yardım ekranının iletişim kişileri. Oturumdaki projenin kişileridir. */
+    YardimKisileri: {
+      /** @description Üç kişi, sırayla muhasebe, operasyon ve işletme sahibi. */
+      kisiler: components['schemas']['YardimKisisi'][];
     };
     /** @description Murat Bey'in onayını bekleyen iş. */
     Karar: {
@@ -7881,6 +7931,30 @@ export interface operations {
         };
       };
       400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  yardimKisileriniGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YardimKisileri'];
+        };
+      };
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];

@@ -12,6 +12,7 @@ import { KayitSayfasi } from '../ortak/KayitSayfasi';
 import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum } from '../ortak/parcalar';
 import type { Teklif, TeklifDurumu } from '../sorgular';
+import { hesapAciklamalari } from './hesapAciklamasi';
 import { TeklifHesabi } from './TeklifHesabi';
 import { useTeklif, type TeklifModeli } from './useTeklif';
 
@@ -63,7 +64,11 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
 
       <Bolum baslik={t('crm:teklif.kalemlerBasligi')}>
         <TeklifHesabi hesap={teklif} />
-        <p className={stiller.ikincilCumle}>{t('crm:teklif.hesapAciklama')}</p>
+        {hesapAciklamalari(t, ORNEK_VERI_ETKIN).map((cumle) => (
+          <p key={cumle} className={stiller.ikincilCumle}>
+            {cumle}
+          </p>
+        ))}
       </Bolum>
 
       <div className={`${stiller.yazdirmaz} ${stiller.sayfa}`}>

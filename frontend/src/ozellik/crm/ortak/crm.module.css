@@ -188,10 +188,22 @@
   min-inline-size: 0;
 }
 
+/*
+ * Geniş ekranda her seçim en çok 22 rem yer tutar. Üst sınır seçim kutusunun bütün satıra yayılmasını önler.
+ * Dar ekranda seçim kutusu satırın tamamını kullanır.
+ */
+@media (min-width: 48rem) {
+  .suzgecSecimleri {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 22rem));
+  }
+}
+
+/* Arama satırı okunabilir bir genişlikte kalır. Geniş ekranda kutu bütün sayfaya yayılmaz. */
 .aramaSatiri {
   display: flex;
   gap: var(--sp-bosluk-b2);
   align-items: stretch;
+  max-inline-size: 40rem;
 }
 
 .aramaKutusu {

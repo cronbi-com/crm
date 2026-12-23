@@ -20,6 +20,7 @@ import requests
 from sales_partner_core.crm.test_frappe_yollari_http import (
     ADRES,
     KENDI_UCU,
+    KULLANICILAR,
     SAHIP2,
     SURE,
     HttpTesti,
@@ -164,3 +165,22 @@ class TestDisaAktarmaDenetimKaydiKalir(OkumaHttpTesti):
         # Okuma yapan başka bir uç hiçbir şey yazmaz: aday listesi denetim kaydı bırakmaz.
         self.assertEqual(self.uc(o, "GET", "crm/adaylar").status_code, 200)
         self.assertEqual(len(self.denetim(eposta)), 2)
+
+
+class TestOturumProjeAdi(OkumaHttpTesti):
+    """Oturum yanıtı projenin kodunu ve adını taşır. Frontend adı kabukta gösterir ve kod listesi tutmaz."""
+
+    def test_oturum_iki_ornek_projede_projenin_kodunu_ve_adini_tasir(self):
+        adlar = dict(frappe.get_all("SP Proje", fields=["name", "ad"], as_list=True))
+        profiller = dict(frappe.get_all("SP Kullanici Profili", filters={"kullanici": ("in", list(KULLANICILAR))}, fields=["kullanici", "proje"], as_list=True))
+        self.assertEqual(sorted(set(profiller.values())), ["istoc", "segika"])
+        for kullanici in KULLANICILAR:
+            yanit = self.uc(self.oturumlar[kullanici], "GET", "oturum")
+            self.assertEqual(yanit.status_code, 200, kullanici)
+            govde = yanit.json()
+            self.assertEqual([govde["proje"], govde["proje_adi"]], [profiller[kullanici], adlar[profiller[kullanici]]], kullanici)
+            self.assertRegex(govde["proje"], r"^[a-z0-9-]+$")
+            self.assertTrue(govde["proje_adi"].strip())
+        # Oturumu olmayan istek oturum gövdesi almaz.
+        oturumsuz = requests.get(f"{ADRES}{KENDI_UCU}", params={"yol": "oturum"}, headers={"Host": frappe.local.site}, timeout=SURE)
+        self.assertEqual([oturumsuz.status_code, "proje_adi" in oturumsuz.text], [401, False])

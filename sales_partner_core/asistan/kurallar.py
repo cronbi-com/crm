@@ -374,12 +374,20 @@ def soru_kapsami(b: Baglam, govde) -> dict:
     ay = istenen_ay if isinstance(istenen_ay, str) and AY_BICIMI.match(istenen_ay) else v.bu_ay()
     # Ortak kapsamı yalnız personel için geçerlidir. Ortak yalnız kendi verisini görür.
     istenen_ortak = kapsam.get("ortak_kodu")
-    ortak = (
-        istenen_ortak
-        if b.personel and isinstance(istenen_ortak, str) and istenen_ortak.startswith(f"{b.proje}-")
-        else None
-    )
+    ortak = istenen_ortak if b.personel and isinstance(istenen_ortak, str) and _projenin_ortagi(b, istenen_ortak) else None
     return {"ay": ay, "ortak_kodu": ortak}
+
+
+def _projenin_ortagi(b: Baglam, ortak_kodu: str) -> bool:
+    """Ortak, oturumdaki projenin ortağı mı? Proje ortağın kaydından okunur.
+
+    Eski kod yalnız kodun başına bakıyordu. Projenin kodu tire taşıyabilir: `istoc-` başı `istoc-yeni` projesinin
+    ortağını da tutardı. Kaydı olmayan kodda eski kural kalır. O kodun verisi de yoktur.
+    """
+    kayit = v.ortak_haritasi().get(ortak_kodu)
+    if kayit:
+        return kayit.get("proje") == b.proje
+    return ortak_kodu.startswith(f"{b.proje}-")
 
 
 def cevapla(b: Baglam, soru: str, kip: str, kapsam: dict) -> dict:

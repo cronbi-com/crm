@@ -841,7 +841,7 @@ docker compose exec -T backend bench --site sales-partner.localhost run-tests --
 docker compose exec -T backend bench --site sales-partner.localhost set-config allow_tests false
 ```
 
-Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/test_proje_yalitimi.py`, `crm/test_ayar_yalitimi.py`, `crm/test_excel_aktarim.py`, `crm/test_frappe_yollari.py`, `crm/test_frappe_yollari_http.py`, `crm/test_okuma_yazilari.py`, `crm/test_okuma_yazilari_http.py`, `crm/test_canli_kurulum.py` ve `hakedis/test_frappe.py` dosyalarındadır. Her test yazdığını geri alır. `sales_partner_core/sinama.py` bir isteği gerçek yönlendiriciden geçirir. 23 Aralık 2026 Çarşamba günü uygulamanın 966 bench testi geçti. 1 test atlandı.
+Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/test_proje_yalitimi.py`, `crm/test_ayar_yalitimi.py`, `crm/test_excel_aktarim.py`, `crm/test_frappe_yollari.py`, `crm/test_frappe_yollari_http.py`, `crm/test_okuma_yazilari.py`, `crm/test_okuma_yazilari_http.py`, `crm/test_canli_kurulum.py`, `crm/test_yardim.py` ve `hakedis/test_frappe.py` dosyalarındadır. Her test yazdığını geri alır. `sales_partner_core/sinama.py` bir isteği gerçek yönlendiriciden geçirir. 23 Aralık 2026 Çarşamba günü uygulamanın 992 bench testi geçti. 1 test atlandı.
 
 ### Arama, dışa aktarma ve içe aktarma
 
@@ -1347,6 +1347,46 @@ Yerel örnek sitede bir sonucu vardır:
 
 - Örnek kullanıcı bildirimlerini okuyunca hatırlatmaları sitede kalır. Bu örnek verinin olağan hâlidir.
 - Testler bu hatırlatmalara bağlı değildir. Her test başta hatırlatmaları siler ve bitince geri koyar.
+
+### Proje kodu ve projenin adı
+
+Frontend proje kodunu bir listeyle sınırlamaz. Yeni bir proje için frontend kodu değişmez.
+
+- Projenin kodu şu desene uyar: `^[a-z0-9-]+$`. Kod en çok 40 karakter olur. Örnek: `great-doers`.
+- Desen sözleşmedeki `Proje` şemasının desenidir. Frontend bu desene uymayan kodla oturumu kabul etmez.
+- Kural tek yerdedir: `sales_partner_core/doctype/sp_proje/sp_proje.py` dosyasındaki `kod_gecerli` işlevi.
+- Proje açan dört yol da bu kuralı uygular: site ayarı, masaüstü formu, işlev ve örnek veri.
+- Kurala uymayan eski bir proje varsa `kurulum_durumu` yanıtı bunu uyarı cümlesiyle söyler.
+- `GET /oturum` yanıtı `proje_adi` alanını taşır. Değer oturumdaki projenin `SP Proje` kaydındaki addır.
+- Profili olmayan yöneticide ad, varsayılan projenin adıdır. Ad boşsa alan `null` döner.
+- Hakediş özeti ortağın projesini ortağın kaydından okur. Eski kod projeyi ortak kodunun ilk parçasından buluyordu.
+- Tire taşıyan proje kodunda bu yanlış sonuç verirdi. Örneğin `great-doers-cozum-01` kodunda proje `great` çıkardı.
+- Ay kapanışı ve asistan da ortağın projesini kayıttan okur. Eski kod ortak kodunun başına bakıyordu.
+- O kural `istoc` projesinin kullanıcısına `istoc-yeni` projesinin ortağını da açardı.
+- E-posta ve teklif şablonları Segika'nın adını ve logosunu taşır. Bu, kodda projeye bağlı kalan tek yerdir.
+
+### Yardım ekranının iletişim kişileri
+
+Yardım ekranı üç kişiyi backend'den okur: muhasebe, operasyon ve işletme sahibi. Kişiler projeye özeldir.
+Kural frontend'in örnek API'sindeki kuraldır. Kaynak: `src/baglanti/api/mock/yardim.ts`.
+
+| Uç | Dosya | Kural |
+|---|---|---|
+| `GET /yardim/kisiler` | `crm/yardim.py` | Oturumu açık her rol okur. Liste hep üç kişi taşır. |
+| `PUT /crm/eposta/ayarlar` | `crm/eposta.py` | Adresleri yalnız işletme sahibi girer. Yeni bir yazma ucu yoktur. |
+
+- Değerler projenin e-posta ayarında durur: `SP Eposta Ayarlari` kaydının altı `yardim_` alanı.
+- Yeni tablo açılmadı. E-posta ayarı zaten projeye özeldir ve yalnız işletme sahibi yazar.
+- Adres girildiyse cümle konuya kimin baktığını söyler. Örneğin: "Bu konuya Elif Aksoy bakar."
+- Ad girilmediyse cümle ekibin adını yazar. Örneğin: "Bu konuya muhasebe ekibi bakar."
+- Adres girilmediyse `eposta` boştur ve `ayarli` yanlıştır. Cümle adresi kimin gireceğini söyler.
+- İşletme sahibi bu durumda ekranın adını okur: “E-posta ayarları”.
+- Baştaki ve sondaki boşluk atılır. Yalnız boşluk olan değer girilmemiş sayılır.
+- Ayar kaydı olmayan proje üç kişiyi de "girilmedi" diye döner. Canlı site örnek adres göstermez.
+- Örnek adresler yalnız örnek veridedir: `crm/tohum.py`. Kodda başka adres yoktur.
+- Uç yalnız okur ve kayıt açmaz. Bağlam CRM uçlarındaki bağlamdır: `crm_baglami`.
+- Yanıt `X-Ornek-Veri` başlığını yalnız örnek CRM verisi yüklüyken taşır.
+- Testler `crm/test_yardim.py` dosyasındadır. İlk yedi test frontend'in örnek API testlerinin karşılığıdır.
 
 ### Canlı siteye ilk kurulum
 

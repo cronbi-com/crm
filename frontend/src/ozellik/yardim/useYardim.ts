@@ -1,25 +1,24 @@
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { api, ApiHatasi, sorguAnahtari, type Sema } from '@/baglanti/api';
 
-/**
- * ÖRNEK iletişim adresleri. Örnek kullanıcıların adresleridir.
- * Gerçek adresler ileride sunucudan ya da yapılandırmadan gelmelidir.
- */
-const ORNEK_EPOSTALAR = {
-  muhasebe: 'muhasebe@ornek.test',
-  operasyon: 'operasyon@ornek.test',
-  sahip: 'murat@ornek.test',
-} as const;
+/** Ekranın gösterdiği üç konu, sırayla. Kişiyi ve adresi backend verir. Burada adres yoktur. */
+const KONULAR = ['muhasebe', 'operasyon', 'sahip'] as const;
+type Konu = (typeof KONULAR)[number];
 
 export interface YardimKisisi {
-  kimlik: keyof typeof ORNEK_EPOSTALAR;
+  kimlik: Konu;
   konu: string;
   aciklama: string;
   eylemEtiketi: string;
-  eposta: string;
-  /** `mailto:` bağlantısı. */
-  baglanti: string;
-  adresMetni: string;
-  /** Ekranın tek ana eylemi mi? */
+  /** Backend'in cümlesi. Konuya kimin baktığını ya da adresin girilmediğini söyler. */
+  cumle: string;
+  /** Adres girilmediyse boştur. O zaman bağlantı çizilmez. */
+  eposta: string | null;
+  /** `mailto:` bağlantısı. Adres yoksa boştur. */
+  baglanti: string | null;
+  adresMetni: string | null;
+  /** Ekranın tek ana eylemi mi? Adresi olan ilk kişidir. */
   ana: boolean;
 }
 
@@ -35,8 +34,11 @@ export interface YardimSorusu {
 export interface YardimModeli {
   cevap: { ana: string; ek: string };
   kisilerBasligi: string;
-  ornekNotu: string;
-  ornekAciklama: string;
+  /** Kişiler backend'den gelir. Gelene kadar liste boştur. */
+  kisiDurumu: 'yukleniyor' | 'hata' | 'hazir';
+  /** Backend'in hata cümlesi. Cümle yoksa boştur. */
+  kisiHatasi: string | null;
+  kisileriYenidenIste: () => void;
   kisiler: YardimKisisi[];
   sorularBasligi: string;
   sorular: YardimSorusu[];
@@ -44,56 +46,62 @@ export interface YardimModeli {
 
 /**
  * Yardım ekranının görünüm modeli.
- * İçerik sabit metindir ve her rol için aynıdır. API çağrısı yoktur.
+ * Sorular sabit metindir ve her rol için aynıdır. İletişim kişileri backend'den gelir:
+ * `GET /yardim/kisiler`. Kişiler projeye özeldir. Bu dosyada adres ve kişi adı yoktur.
  */
 export function useYardim(): YardimModeli {
   const { t } = useTranslation();
+  const sorgu = useQuery({
+    queryKey: sorguAnahtari.yardimKisileri(),
+    queryFn: async ({ signal }): Promise<Sema<'YardimKisileri'>> => {
+      const { data } = await api.GET('/yardim/kisiler', { signal });
+      if (!data) throw new Error('Yanıt boş geldi.');
+      return data;
+    },
+  });
 
-  const kisi = (
-    kimlik: YardimKisisi['kimlik'],
-    metin: { konu: string; aciklama: string; eylemEtiketi: string },
-    ana: boolean,
-  ): YardimKisisi => {
-    const eposta = ORNEK_EPOSTALAR[kimlik];
-    return {
-      kimlik,
-      ...metin,
-      eposta,
-      baglanti: `mailto:${eposta}`,
-      adresMetni: t('yardim:kisiler.adres', { eposta }),
-      ana,
-    };
-  };
+  /** Konunun sabit metinleri. Her anahtar açık yazılır. Çeviri denetimi böyle ister. */
+  function konuMetinleri(konu: Konu) {
+    switch (konu) {
+      case 'muhasebe':
+        return {
+          konu: t('yardim:kisiler.muhasebe.konu'),
+          aciklama: t('yardim:kisiler.muhasebe.aciklama'),
+          eylemEtiketi: t('yardim:kisiler.muhasebe.eylem'),
+        };
+      case 'operasyon':
+        return {
+          konu: t('yardim:kisiler.operasyon.konu'),
+          aciklama: t('yardim:kisiler.operasyon.aciklama'),
+          eylemEtiketi: t('yardim:kisiler.operasyon.eylem'),
+        };
+      case 'sahip':
+        return {
+          konu: t('yardim:kisiler.sahip.konu'),
+          aciklama: t('yardim:kisiler.sahip.aciklama'),
+          eylemEtiketi: t('yardim:kisiler.sahip.eylem'),
+        };
+    }
+  }
 
-  const kisiler: YardimKisisi[] = [
-    kisi(
-      'muhasebe',
-      {
-        konu: t('yardim:kisiler.muhasebe.konu'),
-        aciklama: t('yardim:kisiler.muhasebe.aciklama'),
-        eylemEtiketi: t('yardim:kisiler.muhasebe.eylem'),
-      },
-      true,
-    ),
-    kisi(
-      'operasyon',
-      {
-        konu: t('yardim:kisiler.operasyon.konu'),
-        aciklama: t('yardim:kisiler.operasyon.aciklama'),
-        eylemEtiketi: t('yardim:kisiler.operasyon.eylem'),
-      },
-      false,
-    ),
-    kisi(
-      'sahip',
-      {
-        konu: t('yardim:kisiler.sahip.konu'),
-        aciklama: t('yardim:kisiler.sahip.aciklama'),
-        eylemEtiketi: t('yardim:kisiler.sahip.eylem'),
-      },
-      false,
-    ),
-  ];
+  // Backend'in sırası korunur. Tanınmayan konu atlanır. Adres yalnız `ayarli` doğruysa kullanılır.
+  const gelenler = (sorgu.data?.kisiler ?? []).flatMap((kisi) => {
+    const kimlik = KONULAR.find((konu) => konu === kisi.rol);
+    if (!kimlik) return [];
+    const eposta = kisi.ayarli && kisi.eposta ? kisi.eposta : null;
+    return [{ kimlik, cumle: kisi.cumle, eposta }];
+  });
+  // Ekranda tek ana eylem olur. Ana eylem, adresi girilmiş ilk kişinin düğmesidir.
+  const anaKisi = gelenler.find((kisi) => kisi.eposta !== null)?.kimlik;
+  const kisiler: YardimKisisi[] = gelenler.map(({ kimlik, cumle, eposta }) => ({
+    kimlik,
+    ...konuMetinleri(kimlik),
+    cumle,
+    eposta,
+    baglanti: eposta ? `mailto:${eposta}` : null,
+    adresMetni: eposta ? t('yardim:kisiler.adres', { eposta }) : null,
+    ana: kimlik === anaKisi,
+  }));
 
   const sorular: Omit<YardimSorusu, 'numara'>[] = [
     {
@@ -132,8 +140,9 @@ export function useYardim(): YardimModeli {
   return {
     cevap: { ana: t('yardim:cevap.ana'), ek: t('yardim:cevap.ek') },
     kisilerBasligi: t('yardim:kisiler.baslik'),
-    ornekNotu: t('yardim:kisiler.ornekNotu'),
-    ornekAciklama: t('yardim:kisiler.ornekAciklama'),
+    kisiDurumu: sorgu.data ? 'hazir' : sorgu.isPending ? 'yukleniyor' : 'hata',
+    kisiHatasi: sorgu.error instanceof ApiHatasi ? sorgu.error.message : null,
+    kisileriYenidenIste: () => void sorgu.refetch(),
     kisiler,
     sorularBasligi: t('yardim:sss.baslik'),
     sorular: sorular.map((soru, sira) => ({ ...soru, numara: `${sira + 1}.` })),

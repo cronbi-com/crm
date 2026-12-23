@@ -4,7 +4,7 @@
  * Bu dosya yalnız tipleri ve başlangıç verisini tutar. Kuralları `crmDestek.ts` uygular.
  * Örnek sunucunun "şimdi" anı 18 Kasım 2026 Çarşamba günü saat 10:00'dır.
  */
-import type { Sema } from './tipler';
+import type { Proje, Sema } from './tipler';
 
 type Talep = Sema<'CrmTalep'>;
 
@@ -345,16 +345,17 @@ export type CozumSureleri = Record<Sema<'CrmTalepOnceligi'>, number>;
  * Her projenin çözüm süreleri ayrıdır. Süre talebin açıldığı andan sayılır.
  * Talep kendi projesinin süresini alır. Örnek: yüksek öncelik İstoç'ta 8, Segika'da 4 saattir.
  */
-export const PROJE_COZUM_SURELERI: Record<Sema<'Proje'>, CozumSureleri> = {
+export const PROJE_COZUM_SURELERI: Record<Proje, CozumSureleri> = {
   istoc: { acil: 240, yuksek: 480, orta: 1440, dusuk: 4320 },
   segika: { acil: 120, yuksek: 240, orta: 720, dusuk: 2880 },
+  canli: { acil: 240, yuksek: 480, orta: 1440, dusuk: 4320 },
 };
 
 /**
  * Her projenin hazır yanıtları ayrıdır. Kullanıcı yalnız kendi projesinin hazır yanıtlarını görür.
  * Segika'nın örnek kodları 5001'den başlar. Böylece iki projenin kodları karışmaz.
  */
-export const PROJE_HAZIR_YANITLARI: Record<Sema<'Proje'>, readonly HazirYanitKaydi[]> = {
+export const PROJE_HAZIR_YANITLARI: Record<Proje, readonly HazirYanitKaydi[]> = {
   istoc: [
     {
       kod: 'HZY-0001',
@@ -399,4 +400,5 @@ export const PROJE_HAZIR_YANITLARI: Record<Sema<'Proje'>, readonly HazirYanitKay
       surum: '1',
     },
   ],
+  canli: [],
 };

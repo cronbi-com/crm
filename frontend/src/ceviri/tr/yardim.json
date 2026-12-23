@@ -11,8 +11,8 @@
   },
   "kisiler": {
     "baslik": "Kime sorabilirsiniz",
-    "ornekNotu": "Bu iletişim adresleri örnektir.",
-    "ornekAciklama": "Gerçek adresler daha sonra bu sayfaya eklenecek.",
+    "yukleniyor": "İletişim kişileri yükleniyor.",
+    "hataBaslik": "İletişim kişileri alınamadı.",
     "adres": "E-posta adresi: {{eposta}}",
     "muhasebe": {
       "konu": "Ödeme ve fatura",
@@ -26,8 +26,8 @@
     },
     "sahip": {
       "konu": "Kurallar ve oranlar",
-      "aciklama": "Kazanç kuralları ve oranlar için Murat Bey'e yazın.",
-      "eylem": "Murat Bey'e e-posta yazın"
+      "aciklama": "Kazanç kuralları ve oranlar için işletme sahibine yazın.",
+      "eylem": "İşletme sahibine e-posta yazın"
     }
   },
   "sss": {

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useOturum, type Proje, type Rol } from '@/baglanti/oturum';
+import { projeAdi, useOturum, type Rol } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
@@ -24,7 +24,11 @@ export interface KabukModeli {
   ekranAdi: string;
   rol: Rol;
   rolAdi: string;
-  proje: Proje | null;
+  /**
+   * Projenin ekranda yazan adı. Adı backend verir. Backend ad göndermediyse projenin kodu yazar.
+   * Oturum yoksa boştur.
+   */
+  projeAdi: string | null;
 }
 
 /** İki kabuğun ortak görünüm modeli. Oturum yoksa en dar rol olan "Ortak" kullanılır. */
@@ -58,6 +62,6 @@ export function useKabukModeli(): KabukModeli {
     ekranAdi: baslik,
     rol,
     rolAdi: oturum ? rolAdi(oturum.aktifRol, cevir) : '',
-    proje: oturum?.proje ?? null,
+    projeAdi: oturum ? projeAdi(oturum) : null,
   };
 }
