@@ -47,6 +47,20 @@ const gonderilenler = new Map<string, Sema<'CrmEpostaGonderimi'>>();
 export const oncekiGonderim = (anahtar: string | null) =>
   anahtar ? gonderilenler.get(anahtar) : undefined;
 
+/** Sonucu öğrenilemeyen e-postalar. Aynı içerik bu sekmede yeniden gönderilmez. */
+const belirsizler = new Set<string>();
+const sonucBelirsiz = () =>
+  new ApiHatasi(
+    'sonuc-belirsiz',
+    'Bağlantı gönderim sırasında koptu. E-posta gitmiş olabilir. İkinci kez gitmesin diye bu e-postayı yeniden göndermiyoruz. Alıcıya ulaşıp ulaşmadığını sorun.',
+    409,
+  );
+/** Ağ geçidi hatasında Frappe isteği işlemiş olabilir. `baglanti-yok` ise istek hiç çıkmamıştır. */
+const belirsizMi = (hata: unknown) =>
+  hata instanceof ApiHatasi &&
+  hata.kod !== 'baglanti-yok' &&
+  (hata.kod === 'sonuc-belirsiz' || hata.durum > 500);
+
 export async function epostaGonder(
   hedef: { tur: 'aday' | 'firsat'; kod: string },
   onizleme: Sema<'CrmEpostaOnizleme'>,
@@ -56,7 +70,7 @@ export async function epostaGonder(
     doctype: DOCTYPE[hedef.tur],
     name: belgeAdi(hedef.tur, hedef.kod),
   };
-  const yanit = (await cagir('frappe.core.doctype.communication.email.make', {
+  const ileti = {
     ...baglanti,
     recipients: onizleme.alici_adresi,
     subject: onizleme.konu,
@@ -64,8 +78,23 @@ export async function epostaGonder(
     communication_medium: 'Email',
     send_email: 1,
     add_css: 0,
-  })) as { name?: unknown; emails_not_sent_to?: unknown } | null;
-  if (yanit?.emails_not_sent_to) {
+  };
+  const iz = JSON.stringify(ileti);
+  if (belirsizler.has(iz)) throw sonucBelirsiz();
+  let yanit: { name?: unknown; emails_not_sent_to?: unknown } | null;
+  try {
+    yanit = (await cagir('frappe.core.doctype.communication.email.make', ileti)) as typeof yanit;
+  } catch (hata) {
+    if (!belirsizMi(hata)) throw hata;
+    belirsizler.add(iz);
+    throw sonucBelirsiz();
+  }
+  // Yanıt yarıda kesildiyse iletinin kimliği gelmez.
+  if (!yanit?.name) {
+    belirsizler.add(iz);
+    throw sonucBelirsiz();
+  }
+  if (yanit.emails_not_sent_to) {
     throw new ApiHatasi(
       'alici-istemiyor',
       'E-posta gitmedi. Alıcı e-posta almak istemediğini bildirmiş.',
@@ -73,7 +102,7 @@ export async function epostaGonder(
     );
   }
   const sonuc: Sema<'CrmEpostaGonderimi'> = {
-    kod: String(yanit?.name),
+    kod: String(yanit.name),
     durum: 'kuyrukta',
     cumle: 'E-postayı gönderim kuyruğuna aldık. Birkaç dakika içinde gider.',
     zaman: new Date().toISOString(),

@@ -293,6 +293,32 @@ describe('Frappe getiricisi', () => {
       expect(yazilan).toEqual([]);
     });
 
+    it.each([
+      ['bağlantı koparsa', () => Promise.reject(new TypeError('ağ'))],
+      ['ağ geçidi hata verirse', () => Promise.resolve(json({}, 504))],
+      ['yanıt yarıda kesilirse', () => Promise.resolve(new Response('{"mess'))],
+    ])('%s aynı e-postayı ikinci kez göndermez', async (_ad, yanitVer) => {
+      let gonderim = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((girdi: RequestInfo | URL, secenek?: RequestInit) => {
+          if (!String(girdi).endsWith('communication.email.make')) {
+            return sahteFrappe(girdi, secenek);
+          }
+          gonderim += 1;
+          return yanitVer();
+        }),
+      );
+      await kur();
+      for (let i = 0; i < 2; i += 1) {
+        expect(await kurVeGonder()).toMatchObject({
+          durum: 409,
+          govde: { kod: 'sonuc-belirsiz' },
+        });
+      }
+      expect(gonderim).toBe(1);
+    });
+
     it('gönderen adresi tanımlı değilse göndermez', async () => {
       vi.stubEnv('VITE_FRAPPE_GONDEREN', '');
       const iletiler = postaSunucusu({});

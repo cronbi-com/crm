@@ -85,7 +85,7 @@ async function gonder(yol: string, yontem: string, govde?: Satir): Promise<unkno
     } catch {
       if (yontem === 'GET') throw agYok();
       throw new ApiHatasi(
-        'baglanti-yok',
+        'sonuc-belirsiz',
         'Bağlantı koptu. Kayıt yazılmış olabilir. Yeniden denemeden önce listeye bakın.',
         503,
       );
