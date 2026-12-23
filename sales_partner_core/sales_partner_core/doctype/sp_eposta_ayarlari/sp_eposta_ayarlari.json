@@ -23,6 +23,13 @@
   "firma_telefonu",
   "firma_sitesi",
   "teklif_kosullari",
+  "yardim_bolumu",
+  "yardim_muhasebe_adi",
+  "yardim_muhasebe_eposta",
+  "yardim_operasyon_adi",
+  "yardim_operasyon_eposta",
+  "yardim_sahip_adi",
+  "yardim_sahip_eposta",
   "baglanti_bolumu",
   "gmail_uygulamasi",
   "outlook_uygulamasi",
@@ -133,6 +140,47 @@
    "label": "Teklif koşulları"
   },
   {
+   "fieldname": "yardim_bolumu",
+   "fieldtype": "Section Break",
+   "label": "Yardım ekranının iletişim kişileri"
+  },
+  {
+   "fieldname": "yardim_muhasebe_adi",
+   "fieldtype": "Data",
+   "label": "Yardım ekranı: muhasebe kişisinin adı",
+   "length": 80
+  },
+  {
+   "fieldname": "yardim_muhasebe_eposta",
+   "fieldtype": "Data",
+   "label": "Yardım ekranı: muhasebe e-posta adresi",
+   "options": "Email"
+  },
+  {
+   "fieldname": "yardim_operasyon_adi",
+   "fieldtype": "Data",
+   "label": "Yardım ekranı: operasyon kişisinin adı",
+   "length": 80
+  },
+  {
+   "fieldname": "yardim_operasyon_eposta",
+   "fieldtype": "Data",
+   "label": "Yardım ekranı: operasyon e-posta adresi",
+   "options": "Email"
+  },
+  {
+   "fieldname": "yardim_sahip_adi",
+   "fieldtype": "Data",
+   "label": "Yardım ekranı: işletme sahibi kişisinin adı",
+   "length": 80
+  },
+  {
+   "fieldname": "yardim_sahip_eposta",
+   "fieldtype": "Data",
+   "label": "Yardım ekranı: işletme sahibi e-posta adresi",
+   "options": "Email"
+  },
+  {
    "fieldname": "baglanti_bolumu",
    "fieldtype": "Section Break",
    "label": "Posta kutusu ve takvim bağlantıları"
@@ -168,7 +216,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 09:00:00.000000",
+ "modified": "2026-12-23 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP Eposta Ayarlari",

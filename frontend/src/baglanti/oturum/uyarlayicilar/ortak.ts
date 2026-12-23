@@ -1,12 +1,5 @@
 import { donusAdresiniKaydet, oturumGorulduIsaretle } from '../donusAdresi';
-import {
-  OTURUM_HATA_KODLARI,
-  OturumHatasi,
-  PROJELER,
-  rolMu,
-  type Oturum,
-  type Proje,
-} from '../port';
+import { OTURUM_HATA_KODLARI, OturumHatasi, projeKoduMu, rolMu, type Oturum } from '../port';
 
 /**
  * Frappe ve Keycloak uyarlayıcılarının ortak parçaları.
@@ -56,10 +49,6 @@ export function sunucuHatasi(durum: number | null): OturumHatasi {
   );
 }
 
-function projeMi(deger: unknown): deger is Proje {
-  return typeof deger === 'string' && (PROJELER as readonly string[]).includes(deger);
-}
-
 export type OkunanOturum = { oturum: Oturum; csrf: string | null };
 
 /** Sunucunun snake_case biçimini denetler ve bağlantı noktası modeline çevirir. */
@@ -70,14 +59,25 @@ export function oturumaCevir(govde: unknown): OkunanOturum {
   const aktifRol: unknown = govde.aktif_rol;
   const ortakKodu: unknown = govde.ortak_kodu;
   const proje: unknown = govde.proje;
+  const projeAdi: unknown = govde.proje_adi;
   const csrf: unknown = govde.csrf_belirteci;
   if (typeof ad !== 'string' || typeof eposta !== 'string') throw gecersizYanit();
   if (!Array.isArray(roller) || roller.length === 0 || !roller.every(rolMu)) throw gecersizYanit();
   if (!rolMu(aktifRol) || !roller.includes(aktifRol)) throw gecersizYanit();
   if (ortakKodu !== null && typeof ortakKodu !== 'string') throw gecersizYanit();
-  if (!projeMi(proje)) throw gecersizYanit();
+  // Proje kodunu backend verir. Biçimi doğru her kod kabul edilir. Eksik ya da bozuk kod reddedilir.
+  if (!projeKoduMu(proje)) throw gecersizYanit();
+  // Projenin adı seçmelidir. Gelmezse ekran projenin kodunu yazar.
+  const okunanAd = typeof projeAdi === 'string' && projeAdi.trim() !== '' ? projeAdi.trim() : null;
   return {
-    oturum: { kullanici: { ad, eposta }, roller: [...roller], aktifRol, ortakKodu, proje },
+    oturum: {
+      kullanici: { ad, eposta },
+      roller: [...roller],
+      aktifRol,
+      ortakKodu,
+      proje,
+      ...(okunanAd === null ? {} : { projeAdi: okunanAd }),
+    },
     csrf: typeof csrf === 'string' && csrf !== '' ? csrf : null,
   };
 }

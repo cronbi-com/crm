@@ -14,9 +14,9 @@ import unittest
 from sales_partner_core.hakedis import motor, ornek, ozetler, sayi
 
 
-def hesap_kur(kural_setleri=None, odemeler=None, musteriler=None) -> motor.Hesap:
+def hesap_kur(kural_setleri=None, odemeler=None, musteriler=None, ortaklar=None) -> motor.Hesap:
     return motor.Hesap(
-        ornek.dosya("ortaklar"),
+        ortaklar or ornek.dosya("ortaklar"),
         musteriler or ornek.dosya("musteriler"),
         odemeler or ornek.dosya("odemeler"),
         kural_setleri or ornek.dosya("kural-setleri"),
@@ -222,3 +222,66 @@ class Sayilar(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProjeKoduTireli(unittest.TestCase):
+    """Projenin kodu tire taşıyabilir. Örnek: `great-doers`. Proje ortağın kaydından okunur, kodunun başından değil.
+
+    Eski kod projeyi ortak kodunun ilk parçasından buluyordu. `great-doers-cozum-01` kodunda proje `great` çıkardı.
+    """
+
+    def test_proje_aylari_projeyi_ortak_kaydindan_okur(self):
+        esas = ozetler.proje_aylari(*self._hesapla(hesap_kur()))
+        istoc = [k for k in esas if k["proje"] == "istoc"]
+        self.assertGreater(sum(k["nakit_hakedis"] for k in istoc), 0)
+
+        def tasi(kayitlar):
+            return [{**k, "proje": "great-doers"} if k.get("proje") == "istoc" else k for k in kayitlar]
+
+        # Ortak kodları aynı kalır (`istoc-cozum-01`). Yalnız kayıtlardaki proje değişir.
+        tasinan = hesap_kur(
+            ortaklar=tasi(ornek.dosya("ortaklar")),
+            musteriler=tasi(ornek.dosya("musteriler")),
+            kural_setleri=tasi(ornek.dosya("kural-setleri")),
+        )
+        sonuc = ozetler.proje_aylari(*self._hesapla(tasinan))
+        self.assertEqual([k for k in sonuc if k["proje"] == "istoc"], [])
+        self.assertEqual([{**k, "proje": "istoc"} for k in sonuc if k["proje"] == "great-doers"], istoc)
+
+    def test_ay_kapanisi_ortagi_kaydindaki_projeyle_sayar(self):
+        """Bir projenin kodu başka projenin kodunun başı olabilir: `great` ve `great-doers`."""
+        proje_aylari = [
+            {"proje": "great", "ay": "2026-10", "ortaklara_odenecek": 0},
+            {"proje": "great-doers", "ay": "2026-10", "ortaklara_odenecek": 100},
+        ]
+        ortak_aylari = [
+            {"ortak_kodu": "great-doers-cozum-01", "ay": "2026-10", "toplam_hakedis": 100},
+            {"ortak_kodu": "eski-kodlu-ortak", "ay": "2026-10", "toplam_hakedis": 50},
+        ]
+        projeler = {"great-doers-cozum-01": "great-doers", "eski-kodlu-ortak": "great-doers"}
+        kapanislar = ozetler.ay_kapanislari_uret(proje_aylari, ortak_aylari, "2026-11", "Deneme", projeler)
+        self.assertEqual({k["proje"]: k["ortak_sayisi"] for k in kapanislar}, {"great": 0, "great-doers": 2})
+        # Proje eşlemesi verilmezse eski kural kalır: ortak kodunun başı projedir.
+        eski = ozetler.ay_kapanislari_uret(proje_aylari[1:], ortak_aylari, "2026-11", "Deneme")
+        self.assertEqual(eski[0]["ortak_sayisi"], 1)
+
+    def test_ay_kapanisi_kurulurken_ortaklarin_projesi_kayitlardan_verilir(self):
+        from unittest.mock import patch
+
+        from sales_partner_core.hakedis import kapanis
+        from sales_partner_core.hakedis.bellek import BellekDepo
+        from sales_partner_core.hakedis.gorunum import Gorunum
+
+        depo = BellekDepo.ornekten()
+        depo._kapanislar = []
+        g = Gorunum(depo, "istoc")
+        with patch.object(ozetler, "ay_kapanislari_uret", wraps=ozetler.ay_kapanislari_uret) as casus:
+            kurulan = kapanis.kapanis_bul(g, g.bu_ay)
+        self.assertEqual(kurulan["proje"], "istoc")
+        verilen = casus.call_args.kwargs["ortak_projeleri"]
+        self.assertEqual(verilen, {kod: o["proje"] for kod, o in g.hesap.ortaklar.items()})
+        self.assertGreater(len(verilen), 0)
+
+    @staticmethod
+    def _hesapla(hesap):
+        return hesap, hesap.butun_satirlar(), hesap.prim_satirlari()

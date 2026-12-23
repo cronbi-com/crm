@@ -1,0 +1,26 @@
+kisiler:
+  get:
+    operationId: yardimKisileriniGetir
+    tags: [yardim]
+    summary: Yardım ekranının iletişim kişilerini getirir.
+    description: >-
+      Oturumdaki projenin üç iletişim kişisini döner. Sıra muhasebe, operasyon ve işletme sahibidir.
+      Oturumu açık her rol okur. Proje oturumdan gelir. Adresi girilmemiş kişide `eposta` boştur ve
+      `ayarli` yanlıştır. Cümleyi sunucu yazar. Adresleri işletme sahibi e-posta ayarları formunda
+      girer.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YardimKisileri'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

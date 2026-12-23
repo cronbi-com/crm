@@ -68,7 +68,7 @@ function MenuListesi({
 export function MasaustuKabugu({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const marka = markalar[useMarka()];
-  const { gezinme, sayaclar, rolAdi, proje } = useKabukModeli();
+  const { gezinme, sayaclar, rolAdi, projeAdi } = useKabukModeli();
   const { ay, aylar, aySec } = useKapsam();
   const denetciVar = useYuva('denetci') !== null;
   const aySecimKimligi = useId();
@@ -129,13 +129,14 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
           <div className={stiller.kimlikOgesi}>
             <dt>{t('ortak:kabuk.calismaAlani')}</dt>
             <dd>
-              {marka.ad} | {ortam}
+              {/* Oturum varsa projenin adı yazar. Marka adı yalnız oturum yokken yazar. */}
+              {projeAdi ?? marka.ad} | {ortam}
             </dd>
           </div>
-          {proje ? (
+          {projeAdi ? (
             <div className={stiller.kimlikOgesi}>
               <dt>{t('ortak:kabuk.proje')}</dt>
-              <dd>{markalar[proje].ad}</dd>
+              <dd>{projeAdi}</dd>
             </div>
           ) : null}
           {rolAdi ? (

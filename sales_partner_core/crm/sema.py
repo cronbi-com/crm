@@ -784,6 +784,46 @@ def _eposta_ayar_semasi() -> dict:
                 "x-yardim": "Her koşulu ayrı satıra yazın. Koşullar teklif belgesinde madde olur.",
                 "x-sira": 16,
             },
+            # Yardım ekranının üç iletişim kişisi. Ortaklar bu adresleri Yardım ekranında görür.
+            # Altı alan da seçmelidir. Adres boşsa ekran adresin girilmediğini söyler. Okuyan uç `crm/yardim.py` dosyasındadır.
+            "yardim_muhasebe_adi": {
+                "type": "string",
+                "title": "Yardım ekranında muhasebe kişisinin adı",
+                "maxLength": 80,
+                "x-yardim": "Ortaklar bu kişileri Yardım ekranında görür. "
+                "Adresi boş bırakırsanız ekran adresin girilmediğini söyler.",
+                "x-sira": 17,
+            },
+            "yardim_muhasebe_eposta": {
+                "type": "string",
+                "title": "Yardım ekranında muhasebe e-posta adresi",
+                "format": "email",
+                "x-sira": 18,
+            },
+            "yardim_operasyon_adi": {
+                "type": "string",
+                "title": "Yardım ekranında operasyon kişisinin adı",
+                "maxLength": 80,
+                "x-sira": 19,
+            },
+            "yardim_operasyon_eposta": {
+                "type": "string",
+                "title": "Yardım ekranında operasyon e-posta adresi",
+                "format": "email",
+                "x-sira": 20,
+            },
+            "yardim_sahip_adi": {
+                "type": "string",
+                "title": "Yardım ekranında işletme sahibinin adı",
+                "maxLength": 80,
+                "x-sira": 21,
+            },
+            "yardim_sahip_eposta": {
+                "type": "string",
+                "title": "Yardım ekranında işletme sahibinin e-posta adresi",
+                "format": "email",
+                "x-sira": 22,
+            },
         },
     }
 

@@ -7,6 +7,7 @@
  */
 import { seciliOrnekOrtak } from './oturumOrtakSecimi';
 import { ornekRolSec, seciliOrnekRol } from './oturumSecimi';
+import { PROJE_ADLARI } from './tipler';
 import type { Proje, Rol, Sema } from './tipler';
 import { ortakHaritasi } from './veri';
 
@@ -27,31 +28,31 @@ const ORNEK_KULLANICILAR: Record<Rol, OrnekKullanici> = {
     ad: 'Murat Bey',
     eposta: 'murat@ornek.test',
     roller: ['sahip'],
-    ortakKodu: { istoc: null, segika: null },
+    ortakKodu: { istoc: null, segika: null, canli: null },
   },
   muhasebe: {
     ad: 'Elif Aksoy',
     eposta: 'muhasebe@ornek.test',
     roller: ['muhasebe'],
-    ortakKodu: { istoc: null, segika: null },
+    ortakKodu: { istoc: null, segika: null, canli: null },
   },
   operasyon: {
     ad: 'Kerem Polat',
     eposta: 'operasyon@ornek.test',
     roller: ['operasyon'],
-    ortakKodu: { istoc: null, segika: null },
+    ortakKodu: { istoc: null, segika: null, canli: null },
   },
   'ag-lideri': {
     ad: '',
     eposta: '',
     roller: ['ag-lideri', 'ortak'],
-    ortakKodu: { istoc: 'istoc-cozum-03', segika: 'segika-cozum-03' },
+    ortakKodu: { istoc: 'istoc-cozum-03', segika: 'segika-cozum-03', canli: null },
   },
   ortak: {
     ad: '',
     eposta: '',
     roller: ['ortak'],
-    ortakKodu: { istoc: 'istoc-cozum-05', segika: 'segika-cozum-05' },
+    ortakKodu: { istoc: 'istoc-cozum-05', segika: 'segika-cozum-05', canli: null },
   },
 };
 
@@ -86,10 +87,15 @@ export function oturumDurumunuSifirla(): void {
   oturumAcik = true;
 }
 
-/** Proje alan adından seçilir. Adında `segika` geçen alan adı Segika'dır. */
+/**
+ * Proje alan adından seçilir. Adında `segika` geçen alan adı Segika'dır.
+ * Adında `canli` geçen alan adı üçüncü örnek projedir. Bu projenin verisi boştur ve ortağı yoktur.
+ * Öteki bütün alan adları İstoç'tur.
+ */
 export function ornekProje(): Proje {
   const ad = typeof window !== 'undefined' ? window.location.hostname : '';
-  return ad.includes('segika') ? 'segika' : 'istoc';
+  if (ad.includes('segika')) return 'segika';
+  return ad.includes('canli') ? 'canli' : 'istoc';
 }
 
 /**
@@ -119,5 +125,7 @@ export function ornekOturum(): Sema<'Oturum'> {
     aktif_rol: rol,
     ortak_kodu: ortakKodu,
     proje,
+    // Projenin ekranda yazan adını sunucu verir. Ön yüz adı proje kodundan türetmez.
+    proje_adi: PROJE_ADLARI[proje],
   };
 }

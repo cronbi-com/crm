@@ -1,5 +1,10 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { crmSifirla } from '@/baglanti/api/mock/crm';
+import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
+import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
+import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { ROLLER, type Oturum, type Rol } from '@/baglanti/oturum';
 import YardimSayfasi from './index';
 import { yardimCiz } from './test/cizim';
@@ -13,6 +18,15 @@ function oturum(rol: Rol): Oturum {
     proje: 'istoc',
   };
 }
+
+beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => {
+  sunucu.resetHandlers();
+  oturumDurumunuSifirla();
+  crmSifirla();
+  ornekRolSec('sahip');
+});
+afterAll(() => sunucu.close());
 
 describe('YardimSayfasi', () => {
   it('sık sorulan soruları görünür numaralı ol listesi olarak çizer', async () => {
@@ -35,7 +49,55 @@ describe('YardimSayfasi', () => {
     const mailtolar = container.querySelectorAll('a[href^="mailto:"]');
     expect(mailtolar).toHaveLength(3);
     expect(container.querySelectorAll('[data-katalog="ana-dugme"]')).toHaveLength(1);
-    expect(screen.getByText('Bu iletişim adresleri örnektir.')).toBeInTheDocument();
+    // Kişiyi backend söyler. Ekranda "adresler örnektir" notu yoktur.
+    expect(screen.getByText('Bu konuya Elif Aksoy bakar.')).toBeInTheDocument();
+    expect(screen.getByText('E-posta adresi: muhasebe@ornek.test')).toBeInTheDocument();
+    expect(screen.queryByText('Bu iletişim adresleri örnektir.')).not.toBeInTheDocument();
+  });
+
+  it('adresi girilmemiş kişide bağlantı yerine backendin cümlesini gösterir', async () => {
+    const girilmedi = 'Bu e-posta adresi henüz girilmedi. Adresi işletme sahibi girer.';
+    sunucu.use(
+      http.get('*/api/v1/yardim/kisiler', () =>
+        HttpResponse.json({
+          kisiler: [
+            { rol: 'muhasebe', ad: null, eposta: null, ayarli: false, cumle: girilmedi },
+            {
+              rol: 'operasyon',
+              ad: null,
+              eposta: 'destek@segika.ornek.test',
+              ayarli: true,
+              cumle: 'Bu konuya operasyon ekibi bakar.',
+            },
+            { rol: 'sahip', ad: null, eposta: null, ayarli: false, cumle: girilmedi },
+          ],
+        }),
+      ),
+    );
+    const { container } = yardimCiz(<YardimSayfasi adresKimligi="yardim" />);
+    const eylem = await screen.findByRole('link', { name: 'Operasyona e-posta yazın' });
+    expect(eylem).toHaveAttribute('href', 'mailto:destek@segika.ornek.test');
+    // Boş `mailto:` bağlantısı çizilmez. Ana düğme adresi olan ilk kişidedir.
+    expect(container.querySelectorAll('a[href^="mailto:"]')).toHaveLength(1);
+    expect(container.querySelectorAll('[data-katalog="ana-dugme"]')).toHaveLength(1);
+    expect(eylem.closest('[data-katalog="ana-dugme"]')).not.toBeNull();
+    expect(screen.getAllByText(girilmedi)).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: 'Muhasebeye e-posta yazın' })).toBeNull();
+    expect(screen.queryByText(/E-posta adresi: $/)).toBeNull();
+  });
+
+  it('kişiler okunamazsa hatayı ve yeniden deneme düğmesini gösterir, sorular kalır', async () => {
+    sunucu.use(
+      http.get('*/api/v1/yardim/kisiler', () =>
+        HttpResponse.json({ kod: 'sunucu', mesaj: 'Kişiler şu an okunamıyor.' }, { status: 500 }),
+      ),
+    );
+    const { container } = yardimCiz(<YardimSayfasi adresKimligi="yardim" />);
+    expect(await screen.findByText('İletişim kişileri alınamadı.')).toBeInTheDocument();
+    expect(screen.getByText('Kişiler şu an okunamıyor.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tekrar deneyin' })).toBeInTheDocument();
+    expect(container.querySelectorAll('a[href^="mailto:"]')).toHaveLength(0);
+    expect(screen.getByRole('heading', { level: 2, name: 'Sık sorulan sorular' })).toBeVisible();
   });
 
   it('Ödemelerim sorusunda sayfa bağlantısı vardır', async () => {

@@ -97,8 +97,15 @@ const BUGUN = meta.bugun;
 const NOT_EN_UZUN = 1000;
 /** Yönetim ekibinin eklediği kaydın ilk sorumlusu. Kendi projesinin ortağıdır. Ekip sonra başkasına atar. */
 const varsayilanSahip = (b: Baglam) => `${b.proje}-cozum-01`;
-/** Segika'nın örnek kodları bu sayıdan sonra başlar. Böylece bir kod iki projede birden olmaz. */
-const SEGIKA_KOD_TABANI = 5000;
+/**
+ * Her projenin kod aralığı: tabandan büyük, tavana kadar. Böylece bir kod iki projede birden olmaz.
+ * İstoç 0001'den, Segika 5001'den, üçüncü örnek proje 8001'den sayar.
+ */
+const KOD_ARALIKLARI: Readonly<Record<Proje, readonly [taban: number, tavan: number]>> = {
+  istoc: [0, 5000],
+  segika: [5000, 8000],
+  canli: [8000, 9999],
+};
 const GORUSME_TURLERI = new Set<HareketKaydi['tur']>(['arama', 'eposta', 'toplanti', 'ziyaret']);
 
 /**
@@ -190,7 +197,7 @@ function baslangicDenetimi(proje: Proje): DenetimKaydi[] {
       };
     },
   );
-  const taban = proje === 'segika' ? SEGIKA_KOD_TABANI : 0;
+  const [taban] = KOD_ARALIKLARI[proje];
   return [...ortaklar, ...PROJE_PERSONEL_DENETIMI[proje]]
     .sort((x, y) => x.zaman.localeCompare(y.zaman))
     .map((kayit, sira) => ({
@@ -244,6 +251,7 @@ function depoKur(): { depo: Depo; projeler: Record<Proje, ProjeDeposu> } {
   const projeler: Record<Proje, ProjeDeposu> = {
     istoc: projeDeposuKur('istoc'),
     segika: projeDeposuKur('segika'),
+    canli: projeDeposuKur('canli'),
   };
   const ornekUrunler = [...PROJE_URUNLERI.istoc, ...PROJE_URUNLERI.segika];
   const ortak: OrtakDepo = {
@@ -462,8 +470,7 @@ export function gorunenAd(
  * Gerçek sunucu kendi adlandırma kuralını kullanır. Aralık yalnız örnek veriye özgüdür.
  */
 export function sonrakiKod(onek: string, kodlar: readonly string[]): string {
-  const taban = ornekProje() === 'segika' ? SEGIKA_KOD_TABANI : 0;
-  const tavan = taban + SEGIKA_KOD_TABANI;
+  const [taban, tavan] = KOD_ARALIKLARI[ornekProje()];
   const enBuyuk = kodlar.reduce((ara, kod) => {
     const no = Number(kod.slice(4)) || 0;
     return no > taban && no <= tavan ? Math.max(ara, no) : ara;

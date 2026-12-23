@@ -12,9 +12,15 @@ from . import motor, sayi
 from .sayi import ay_metni, gun_metni, kurus
 
 
-def projesi(ortak_kodu: str) -> str:
-    """Ortak kodunun ilk parçası projedir, örneğin `istoc-cozum-05`."""
-    return ortak_kodu.split("-")[0]
+def projesi(hesap: motor.Hesap, ortak_kodu: str) -> str:
+    """Ortağın projesi. Proje ortağın kaydından okunur.
+
+    Eski kod projeyi ortak kodunun ilk parçasından buluyordu: `istoc-cozum-05` kodunda `istoc`.
+    Projenin kodu tire taşıyabilir. `great-doers-cozum-01` kodunda ilk parça `great` olur, proje değil.
+    Kaydı olmayan ortakta eski kural kalır: kodun ilk parçası.
+    """
+    ortak = hesap.ortaklar.get(ortak_kodu)
+    return (ortak or {}).get("proje") or ortak_kodu.split("-")[0]
 
 
 # ---------------------------------------------------------------------------
@@ -103,9 +109,9 @@ def proje_aylari(hesap: motor.Hesap, satirlar, prim_satirlari) -> list:
             kayit(m["proje"], p["tarih"][:7])["tahsilat"] += p["tutar"]
     for s in satirlar:
         if s.get("satir_turu", "hakedis") == "hakedis":
-            kayit(projesi(s["ortak_kodu"]), s["ay"])["nakit_hakedis"] += s["hakedis"]
+            kayit(projesi(hesap, s["ortak_kodu"]), s["ay"])["nakit_hakedis"] += s["hakedis"]
     for p in prim_satirlari:
-        k = kayit(projesi(p["ortak_kodu"]), p["ay"])
+        k = kayit(projesi(hesap, p["ortak_kodu"]), p["ay"])
         k["kadrolu_maas"] += p["maas"]
         k["kadrolu_prim"] += p["prim"]
     sonuc = []
@@ -211,14 +217,31 @@ def ay_engeli(ay: str) -> str:
     return f"{ay_metni(ay)} ayı henüz bitmedi. Ay {gun_metni(sayi.ayin_son_gunu(ay))} günü biter."
 
 
-def ay_kapanislari_uret(proje_ay_listesi, ortak_ay_listesi, bu_ay: str, baslatan: str | None = None) -> list:
-    """Her proje ayı için kapanış kaydı kurar. Bu ay açıktır. Eski aylar ödeme talebi aşamasındadır."""
+def ay_kapanislari_uret(
+    proje_ay_listesi,
+    ortak_ay_listesi,
+    bu_ay: str,
+    baslatan: str | None = None,
+    ortak_projeleri: dict[str, str] | None = None,
+) -> list:
+    """Her proje ayı için kapanış kaydı kurar. Bu ay açıktır. Eski aylar ödeme talebi aşamasındadır.
+
+    `ortak_projeleri` ortak kodundan projeye eşlemedir. Verilirse ortağın projesi oradan okunur.
+    Verilmezse eski kural kalır: ortak kodunun başı projenin kodudur. Bu kural tire taşıyan proje kodunda yanılır:
+    `great-` başı `great-doers` projesinin ortağını da tutar.
+    """
+
+    def projede(ortak_kodu: str, proje: str) -> bool:
+        if ortak_projeleri is not None and ortak_kodu in ortak_projeleri:
+            return ortak_projeleri[ortak_kodu] == proje
+        return ortak_kodu.startswith(f"{proje}-")
+
     kayitlar = []
     for k in proje_ay_listesi:
         ortak_sayisi = sum(
             1
             for o in ortak_ay_listesi
-            if o["ay"] == k["ay"] and o["ortak_kodu"].startswith(f"{k['proje']}-") and o["toplam_hakedis"] > 0
+            if o["ay"] == k["ay"] and projede(o["ortak_kodu"], k["proje"]) and o["toplam_hakedis"] > 0
         )
         acik = k["ay"] >= bu_ay
         kayitlar.append(

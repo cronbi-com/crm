@@ -1,3 +1,4 @@
+import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +9,7 @@ import { VeriGorunumu } from '@/katalog/VeriGorunumu';
 import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useVergiProfilleri, type VergiSatiri } from './useVergiProfilleri';
+import { vergiUyarilari } from './uyarilar';
 import stiller from './YonetimVergi.module.css';
 
 /** Vergi profilleri. Yalnız okunur ekran. Kimden hangi belgenin geleceğini gösterir. */
@@ -61,8 +63,9 @@ export default function YonetimVergiSayfasi({ adresKimligi }: { adresKimligi: st
         aciklama={t(`yonetim-vergi:rotalar.${adresKimligi}.soru`)}
       />
       <UyariKutusu>
-        <p>{t('yonetim-vergi:uyari.onay')}</p>
-        <p>{t('yonetim-vergi:uyari.ornek')}</p>
+        {vergiUyarilari(t, ORNEK_VERI_ETKIN).map((cumle) => (
+          <p key={cumle}>{cumle}</p>
+        ))}
       </UyariKutusu>
       {gorunum.durum === 'hazir' ? (
         <>

@@ -2301,6 +2301,7 @@ class TestProfilsizKullanici(CrmTesti):
             self.assertIn(zorunlu, govde)
         self.assertEqual([govde["roller"], govde["aktif_rol"]], [["ag-lideri"], "ag-lideri"])
         self.assertIn(govde["proje"], ("istoc", "segika"))
+        self.assertEqual(govde["proje_adi"], frappe.db.get_value("SP Proje", govde["proje"], "ad"))
         self.assertIsNone(govde["ortak_kodu"])
         self.assertEqual(set(govde["kullanici"]), {"ad", "eposta"})
         self.assertEqual(govde["kullanici"]["eposta"], ORTAK)

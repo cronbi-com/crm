@@ -136,6 +136,7 @@ export const PROJE_OZEL_ALANLARI: Record<Proje, readonly OzelAlanKaydi[]> = {
       surum: '1',
     },
   ],
+  canli: [],
 };
 
 export type BildirimKaydi = Pick<
@@ -168,6 +169,7 @@ const ISTOC_BILDIRIMLERI: readonly BildirimKaydi[] = [
 export const PROJE_BILDIRIMLERI: Record<Proje, readonly BildirimKaydi[]> = {
   istoc: ISTOC_BILDIRIMLERI,
   segika: [],
+  canli: [],
 };
 
 export type KullaniciKaydi = {
@@ -236,6 +238,12 @@ export const PROJE_KULLANICILARI: Record<Proje, readonly KullaniciKaydi[]> = {
     personel(5003, 'Kerem Polat', 'operasyon@ornek.test', 'operasyon'),
     ortakKullanicisi(5004, 'segika-cozum-03', 'ag-lideri'),
     ortakKullanicisi(5005, 'segika-cozum-05', 'ortak'),
+  ],
+  // Üçüncü örnek projede yalnız yönetim ekibi vardır. Kodlar 8001'den başlar.
+  canli: [
+    personel(8001, 'Murat Bey', 'murat@ornek.test', 'sahip'),
+    personel(8002, 'Elif Aksoy', 'muhasebe@ornek.test', 'muhasebe'),
+    personel(8003, 'Kerem Polat', 'operasyon@ornek.test', 'operasyon'),
   ],
 };
 
@@ -312,6 +320,7 @@ export const PROJE_PERSONEL_DENETIMI: Record<Proje, readonly Omit<DenetimKaydi, 
       kayit_adi: null,
     },
   ],
+  canli: [],
 };
 
 /** Abonelik planı. Ödeme elle alınır: havale ya da EFT. Kart bilgisi tutulmaz. */
@@ -348,6 +357,14 @@ export const PROJE_ABONELIKLERI: Record<Proje, AbonelikKaydi> = {
     durum: 'etkin',
     bitis_tarihi: '2026-12-15',
   },
+  canli: {
+    plan_adi: 'Deneme',
+    kullanici_siniri: 5,
+    donem: 'aylik',
+    donem_tutari: 0,
+    durum: 'deneme',
+    bitis_tarihi: '2026-12-18',
+  },
 };
 
 /** Her projenin ödeme bildirimleri ayrıdır. Dekont numarası projenin içinde tektir. */
@@ -380,4 +397,5 @@ export const PROJE_ODEME_BILDIRIMLERI: Record<Proje, readonly OdemeBildirimiKayd
       karar_tarihi: '2026-11-16',
     },
   ],
+  canli: [],
 };

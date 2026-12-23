@@ -6,6 +6,7 @@
  * Türler, senaryolar ve şemalar bu dosyadaki durumu okur.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
+import { ornekProjeMi } from './tipler';
 import type { OrtakTuruKaydi, Proje, Rol, Sema } from './tipler';
 import {
   aylikOzetler,
@@ -558,7 +559,7 @@ type TohumSenaryo = Omit<
 
 function tohumDurumu(): KuralDurumu {
   const hazirTurler = kopya(turler);
-  const eklenenTurler: Record<Proje, OrtakTuruKaydi[]> = { istoc: [], segika: [] };
+  const eklenenTurler: Record<Proje, OrtakTuruKaydi[]> = { istoc: [], segika: [], canli: [] };
   const d: KuralDurumu = {
     get turler() {
       return [...hazirTurler, ...eklenenTurler[ornekProje()]];
@@ -584,7 +585,10 @@ function tohumDurumu(): KuralDurumu {
       (k) => k.proje === s.proje && k.tur === s.tur && k.durum === 'taslak',
     );
     if (taslak) taslak.son_senaryo_no = s.no;
-    const hesap = hesapla(d, s.proje, s.tur, taslak?.surum ?? null);
+    // Tohum senaryoların projesi örnek projelerden biridir. Tanınmayan kod atlanır.
+    const tohumProjesi = ornekProjeMi(s.proje);
+    if (!tohumProjesi) continue;
+    const hesap = hesapla(d, tohumProjesi, s.tur, taslak?.surum ?? null);
     const satirlar = s.satirlar.map((r) => {
       const kod = hesap.satirlar.find((h) => h.etiket === r.etiket)?.kod;
       return kod === undefined ? { ...r } : { kod, ...r };

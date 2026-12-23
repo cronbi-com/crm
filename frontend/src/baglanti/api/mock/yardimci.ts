@@ -7,7 +7,7 @@
 import { HttpResponse, type DefaultBodyType, type JsonBodyType } from 'msw';
 import { ORNEK_VERI_BASLIGI } from '../ornekVeri';
 import { meta } from './veri';
-import { oturumAcikMi, ornekOturum } from './oturumDurumu';
+import { oturumAcikMi, ornekOturum, ornekProje } from './oturumDurumu';
 import type { Proje, Rol, Sema } from './tipler';
 import { AY_DESENI, ayEkle } from './bicim';
 
@@ -61,7 +61,8 @@ export function baglamAl(): Baglam | OrnekYanit {
   return {
     oturum,
     rol: oturum.aktif_rol,
-    proje: oturum.proje,
+    // Oturum yanıtındaki proje kodu serbest metindir. Örnek sunucu kendi projesini alan adından bilir.
+    proje: ornekProje(),
     ortakKodu: oturum.ortak_kodu,
     personel: PERSONEL.includes(oturum.aktif_rol),
   };

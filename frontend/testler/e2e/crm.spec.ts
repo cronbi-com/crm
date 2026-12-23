@@ -2917,15 +2917,13 @@ test.describe('CRM 320 piksel: ürünler', () => {
     for (let sira = 0; sira < 3; sira += 1) {
       await page.getByRole('button', { name: 'Satır ekleyin' }).click();
       await page.getByRole('combobox', { name: 'Ürün' }).nth(sira).click();
-      // Paket listenin sonundadır. Liste yalnız görünen seçenekleri çizer. Bu yüzden ok tuşuyla inilir.
+      // Segika'nın kataloğunda üç ürün vardır. Üçü de açılan listede çizilir. Paket doğrudan seçilir.
+      // Ok tuşuyla inmek yük altında yanlış ürünü seçebiliyordu. Tıklama bu yarışı kaldırır.
       await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(1);
-      const etkin = page.locator('.ant-select-dropdown:visible .ant-select-item-option-active');
-      for (let adim = 0; adim < 12; adim += 1) {
-        if ((await etkin.textContent()) === 'Teşvik + Otomasyon') break;
-        await page.keyboard.press('ArrowDown');
-      }
-      await expect(etkin).toHaveText('Teşvik + Otomasyon');
-      await page.keyboard.press('Enter');
+      await page
+        .locator('.ant-select-dropdown:visible .ant-select-item-option')
+        .filter({ hasText: /^Teşvik \+ Otomasyon$/ })
+        .click();
       await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
     }
     await page.getByRole('button', { name: 'Teklifi kaydedin' }).click();

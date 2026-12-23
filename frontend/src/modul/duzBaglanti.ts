@@ -9,6 +9,8 @@
  *
  * Yeni sekmede açma ve adresi kopyalama tıklama olayı üretmez. Bu yüzden kullanıcı bağlantıya
  * dokununca ya da klavyeyle gelince bağlantının adresi de ev sahibinin köküne çevrilir.
+ * Tarayıcı, fare bağlantının üstündeyken adresi durum çubuğunda gösterir. Bu yüzden adres
+ * fare bağlantının üstüne gelince de çevrilir. Kullanıcı basmadan önce doğru adresi görür.
  *
  * Dinleyici şunlara karışmaz:
  * - Yönlendiricinin kendi bağlantısı. O bağlantı tıklamayı zaten kendisi işler.
@@ -97,10 +99,13 @@ export function duzBaglantilariYakala(secenek: DuzBaglantiSecenegi): () => void 
    */
   secenek.belge.addEventListener('click', dinle);
   // Dokunma, fare ve kalem `pointerdown` üretir. Klavye bağlantıya `focusin` ile gelir.
+  // Fare ve kalem bağlantının üstüne gelince `pointerover` üretir.
+  secenek.belge.addEventListener('pointerover', duzelt, true);
   secenek.belge.addEventListener('pointerdown', duzelt, true);
   secenek.belge.addEventListener('focusin', duzelt, true);
   return () => {
     secenek.belge.removeEventListener('click', dinle);
+    secenek.belge.removeEventListener('pointerover', duzelt, true);
     secenek.belge.removeEventListener('pointerdown', duzelt, true);
     secenek.belge.removeEventListener('focusin', duzelt, true);
   };

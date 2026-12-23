@@ -151,6 +151,8 @@ export default tseslint.config(
       'public/mockServiceWorker.js',
       'src/baglanti/api/tipler.ts',
       '.pane',
+      // Öteki çalışanların çalışma kopyaları `.claude/worktrees/` altındadır. Bu depoya ait değildir.
+      '.claude',
     ],
   },
   js.configs.recommended,

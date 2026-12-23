@@ -1446,7 +1446,12 @@ eposta_ayarlar:
     tags:
       - crm
     summary: E-posta ayarlarını getirir.
-    description: Yalnız işletme sahibi görür. Gizli anahtarlar yanıtta yer almaz.
+    description: >-
+      Yalnız işletme sahibi görür. Gizli anahtarlar yanıtta yer almaz. Form, Yardım ekranının üç
+      iletişim kişisini de taşır. Alanlar `yardim_muhasebe_adi`, `yardim_muhasebe_eposta`,
+      `yardim_operasyon_adi`, `yardim_operasyon_eposta`, `yardim_sahip_adi` ve
+      `yardim_sahip_eposta` alanlarıdır. Altısı da seçmelidir. Yardım ekranı bu değerleri
+      `GET /yardim/kisiler` ucundan okur.
     responses:
       '200':
         description: Başarılı yanıt.

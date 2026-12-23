@@ -193,6 +193,77 @@ Bu bölümün açık noktaları:
 - Excel dosyası Microsoft Excel ile açılıp denenmedi. Testler dosyayı okuma kitaplığıyla açar.
 - İki iş bağımsız bir incelemeden geçmedi.
 
+### 23 Aralık 2026 Çarşamba günü: Yardım ekranının iletişim kişileri
+
+Bu bölüm frontend'i ve örnek sunucuyu anlatır.
+
+- Yardım ekranı üç örnek adresi frontend kodunda tutuyordu. Bu adresler panelin canlı modül paketine giriyordu.
+- Frontend kodunda artık adres ve kişi adı yoktur.
+- Yardım ekranı kişileri backend'den okur. Yeni uç `GET /yardim/kisiler` ucudur.
+- Kişiler projeye özeldir. Oturumu açık her rol okur.
+- İşletme sahibi adresleri "E-posta ayarları" ekranında girer. Form altı yeni alan aldı.
+- Adresi girilmemiş kişide bağlantı yoktur. Ekran backend'in cümlesini gösterir.
+- Ekran o kişi için şu cümleyi yazar: "Bu e-posta adresi henüz girilmedi. Adresi işletme sahibi girer."
+- Ekranın tek ana düğmesi, adresi girilmiş ilk kişinin düğmesidir.
+- Canlı modül paketinde `ornek.test` ve `localhost.test` metni kalmadı. Paket derlendi ve arandı.
+- Depoda modül paketi için hazır bir "örnek veri yok" denetimi yoktur. Arama elle yapıldı.
+
+Canlı sitede yanlış olacak iki cümle daha düzeltildi:
+
+- Teklif ekranı "Döviz kuru örnek değerdir." cümlesini artık yalnız örnek veriyle çalışırken yazar.
+- Vergi ekranı "Bu oranlar örnek veridir." cümlesini artık yalnız örnek veriyle çalışırken yazar.
+
+Taramada bulunan ve değiştirilmeyen yerler:
+
+- Adres tablosundaki `ornekYol` alanları örnek kayıt kodları taşır. Örnek: `/ag/istoc-cozum-02`.
+- Bu alanları yalnız testler kullanır. Ekranda görünmezler, ama canlı pakete girerler.
+- Doğrulama cümlelerindeki biçim örnekleri kaldı. Örnek: "Örneğin ad@ornek.com yazın."
+- Arama kutusunun ipucu kaldı: "Örneğin Korkmaz".
+
+Bu bölümün doğrulaması, 23 Aralık 2026 Çarşamba günü:
+
+| Kontrol | Sonuç |
+|---|---|
+| Tür denetimi, lint ve biçim denetimi | Hata yok |
+| Altı denetim betiği ve sözleşme denetimi | Hata yok |
+| Bütün birim testleri | 1892 test geçti. 34 eski test geçmedi. Aynı 34 test bu işten önce de geçmiyordu |
+| Yardım ekranının tarayıcı testleri (Chromium ve WebKit) | 46 testin 46'sı geçti |
+| CRM tarayıcı testleri (Chromium ve WebKit) | YARDIM_CRM |
+| Uygulama ve modül derlemesi | YARDIM_DERLEME |
+
+Bu bölümün açık noktaları:
+
+- İş gerçek backend ile ve gerçek cihazla denenmedi.
+- İş bağımsız bir incelemeden geçmedi.
+
+### 23 Aralık 2026 Çarşamba günü: proje kodu ve projenin adı
+
+Bu bölüm frontend'i ve örnek sunucuyu anlatır.
+
+- Frontend yalnız `istoc` ve `segika` proje kodlarını kabul ediyordu. Başka kodlu bir site giriş yapamıyordu.
+- Frontend artık kodu bir listeyle sınırlamaz. Kodu backend verir.
+- Kod küçük harf, rakam ve tire taşır. Frontend biçimi doğru her kodu kabul eder.
+- Frontend eksik ya da bozuk kodu reddeder.
+- Oturum yanıtı yeni ve seçmeli `proje_adi` alanını taşır. Kabuk projenin adını bu alandan yazar.
+- Backend adı göndermezse kabuk projenin kodunu yazar. Etiket boş kalmaz.
+- Masaüstü kabuğu eskiden adı marka tablosundan alıyordu. Başka kodda ekran çökerdi. Bu da düzeldi.
+- Örnek sunucuda üçüncü bir proje vardır. Kodu `canli`, adı "Canlı Deneme" adıdır. Verisi boştur.
+- Üçüncü proje `canli.localhost` adresinde açılır.
+- Renk paketi alan adından seçilir. Tanınmayan alan adı varsayılan renk paketini alır.
+
+Bu bölümün doğrulaması, 23 Aralık 2026 Çarşamba günü:
+
+| Kontrol | Sonuç |
+|---|---|
+| Oturum okuyucusunun birim testleri | 25 testin 25'i geçti |
+| Örnek sunucunun proje testleri | 59 testin 59'u geçti |
+| Üçüncü projenin giriş testleri (Chromium ve WebKit) | 4 testin 4'ü geçti |
+
+Bu bölümün açık noktaları:
+
+- Düzeltme gerçek backend ile denenmedi. Backend `proje_adi` alanını henüz göndermiyor olabilir.
+- Panel modülü kabuk çizmez. Bu yüzden modülde projenin adı kullanılmaz.
+
 ### 23 Aralık 2026 Çarşamba günü: sunucuda proje yalıtımı
 
 Bu bölüm gerçek sunucuyu anlatır. Sunucu `sales_partner_core` uygulamasıdır.

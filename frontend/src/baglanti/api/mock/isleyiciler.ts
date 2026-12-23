@@ -46,6 +46,7 @@ import { taslaklarIsleyicileri } from './taslaklar';
 import { turlerIsleyicileri } from './turler';
 import { vergiIsleyicileri } from './vergi';
 import { yetkilerIsleyicileri } from './yetkiler';
+import { yardimIsleyicileri } from './yardim';
 import { yonetimIsleyicileri } from './yonetim';
 
 /** Kurallar dosyası `/turler/:tur/kurallar/:surum` yolunu tutar. Türlerden önce gelmesi gerekmez. */
@@ -63,6 +64,7 @@ export const isleyiciler: HttpHandler[] = [
   ...belgelerIsleyicileri,
   ...hareketlerIsleyicileri,
   ...profilIsleyicileri,
+  ...yardimIsleyicileri,
   ...yonetimIsleyicileri,
   ...ortaklarIsleyicileri,
   ...turlerIsleyicileri,

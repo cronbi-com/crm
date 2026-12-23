@@ -287,6 +287,31 @@ describe('crmModulunuBagla: ortaklık kökü', () => {
     expect(evSahibinin.getAttribute('href')).toBe('/hakedis/2026-11');
   });
 
+  it('düz bağlantının adresini fare üstüne gelince ev sahibinin köküne çevirir', async () => {
+    const kap = oge();
+    const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });
+    await bagla(kap, { ...IKI_KOK, gezinme: s.kopru });
+    await screen.findByRole('heading', { level: 1, name: 'Aylar' }, BEKLEME);
+
+    // Tarayıcı, fare bağlantının üstündeyken adresi durum çubuğunda gösterir. Adres basmadan önce doğru olmalı.
+    const aya = baglantiEkle(kap, '/hakedis/2026-11');
+    aya.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(aya.getAttribute('href')).toBe('/panel/ortaklik/hakedis/2026-11');
+
+    const talebe = baglantiEkle(kap, '/crm/destek/TLP-0003');
+    talebe.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    expect(talebe.getAttribute('href')).toBe('/panel/crm/destek/TLP-0003');
+
+    // Modülün dışındaki bağlantı ev sahibinindir. Sunucunun dosya adresi sayfa değildir.
+    const evSahibinin = baglantiEkle(document.body, '/hakedis/2026-11');
+    const dosya = baglantiEkle(kap, '/files/ozet.pdf');
+    for (const baglanti of [evSahibinin, dosya]) {
+      baglanti.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    }
+    expect(evSahibinin.getAttribute('href')).toBe('/hakedis/2026-11');
+    expect(dosya.getAttribute('href')).toBe('/files/ozet.pdf');
+  });
+
   it('dış bağlantıya, yeni sekmeye ve indirmeye karışmaz', async () => {
     const kap = oge();
     const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });

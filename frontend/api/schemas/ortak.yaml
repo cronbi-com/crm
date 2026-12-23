@@ -37,8 +37,15 @@ Rol:
   enum: [sahip, muhasebe, operasyon, ag-lideri, ortak]
 Proje:
   type: string
-  description: Projenin kısa adı. Proje alan adından seçilir.
-  enum: [istoc, segika]
+  description: >-
+    Projenin kodu. Kodu sunucu verir. Kod küçük harf, rakam ve tire taşır. Ön yüz kodu bir listeyle
+    sınırlamaz. Biçimi doğru her kodu kabul eder. Örnek sunucuda proje alan adından seçilir.
+  pattern: '^[a-z0-9-]+$'
+  minLength: 1
+  examples:
+    - istoc
+    - segika
+    - great-doers
 Katki:
   type: string
   description: Ortağın satıştaki katkısı. `tanistir` müşteriyi getirmek, `kapatir` satışı kapatmaktır.

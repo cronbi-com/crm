@@ -23,8 +23,9 @@ export default function YardimSayfasi({ adresKimligi }: { adresKimligi: string }
       </CevapBolumu>
       <KisiListesi
         baslik={model.kisilerBasligi}
-        ornekNotu={model.ornekNotu}
-        ornekAciklama={model.ornekAciklama}
+        durum={model.kisiDurumu}
+        hataMesaji={model.kisiHatasi}
+        yenidenIste={model.kisileriYenidenIste}
         kisiler={model.kisiler}
       />
       <SoruListesi baslik={model.sorularBasligi} sorular={model.sorular} />

@@ -17,6 +17,11 @@ Oturum:
       description: Kullanıcı bir ortaksa ortağın kodu. Yönetim ekibinde boştur.
     proje:
       $ref: '../openapi.yaml#/components/schemas/Proje'
+    proje_adi:
+      type: string
+      description: >-
+        Projenin ekranda yazan adı. Örnek "Segika". Seçmelidir. Gelmezse ya da boşsa ön yüz
+        projenin kodunu yazar.
     csrf_belirteci:
       type: string
       description: |

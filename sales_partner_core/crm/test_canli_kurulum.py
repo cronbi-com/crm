@@ -94,7 +94,7 @@ class TestIlkKurulum(CanliTesti):
             self.assertTrue(cumle.endswith("."), cumle)
 
     def test_gecersiz_kod_ve_bos_ad_reddedilir(self):
-        for kod, ad in (("", "Ad"), ("Büyük Harf", "Ad"), ("a", "Ad"), ("bosluk var", "Ad"), ("-tire", "Ad"), ("x" * 41, "Ad"), ("gecerli", ""), ("gecerli", "   "), (None, "Ad"), ("gecerli", None)):
+        for kod, ad in (("", "Ad"), ("Büyük Harf", "Ad"), ("alt_cizgi", "Ad"), ("bosluk var", "Ad"), ("nokta.li", "Ad"), ("x" * 41, "Ad"), ("gecerli", ""), ("gecerli", "   "), (None, "Ad"), ("gecerli", None)):
             with self.assertRaises(ApiHatasi, msg=f"{kod!r} {ad!r}") as yakalanan:
                 self.kur(kod, ad)
             self.assertEqual(yakalanan.exception.durum, 400)
@@ -161,7 +161,7 @@ class TestIlkKurulum(CanliTesti):
         self.assertEqual(list(frappe.allowed_http_methods_for_whitelisted_func[ilk_kurulum.profilleri_ver]), ["POST"])
 
     def test_masaustu_formu_gecersiz_kodu_kabul_etmez(self):
-        for kod in ("Büyük Kod", "a", "bosluk var"):
+        for kod in ("Büyük Kod", "alt_cizgi", "bosluk var"):
             with self.assertRaises(frappe.ValidationError, msg=kod):
                 frappe.get_doc({"doctype": "SP Proje", "kod": kod, "ad": "Ad"}).insert()
         belge = frappe.get_doc({"doctype": "SP Proje", "kod": "form-proje", "ad": "Form Projesi"}).insert()
@@ -713,3 +713,138 @@ class TestProfilsizKullanici(CanliTesti):
         finally:
             frappe.set_user("Administrator")
             frappe.conf.sp_varsayilan_proje = None
+
+
+# --- 6. Proje kodu ve projenin adı ------------------------------------------------------
+
+GECERLI_KODLAR = ("istoc", "segika", "canli", "great-doers", "a", "7", "x-1", "-", "a" * 40)
+GECERSIZ_KODLAR = ("", " ", "Buyuk", "bosluk var", "türkçe", "alt_cizgi", "nokta.li", "egik/cizgi", "a" * 41)
+KOD_CUMLESI = "Projenin kodunda yalnız küçük harf, rakam ve tire kullanın. Kod en çok 40 karakter olur. Örnek: great-doers"
+
+
+class TestProjeKoduVeAdi(CanliTesti):
+    """Frontend proje kodunu bir listeyle sınırlamaz: `^[a-z0-9-]+$` desenine uyan her kodu kabul eder.
+
+    Kabul cümlesi: Oturum yanıtı projenin kodunu ve adını taşır. Backend bu desenin dışında kod açmaz.
+    """
+
+    def oturum(self, kullanici: str) -> tuple[int, dict]:
+        with patch("frappe.sessions.get_csrf_token", return_value="deneme-belirteci"):
+            return self.istek(kullanici, "GET", "oturum")
+
+    def test_oturum_iki_ornek_projede_projenin_adini_tasir(self):
+        self.assertEqual(
+            [[self.oturum(k)[1].get(alan) for alan in ("proje", "proje_adi", "aktif_rol")] for k in (SAHIP, ORTAK, sinama.IKINCI_PROJE_KULLANICILARI["sahip"][0])],
+            [["istoc", "İSTOÇ", "sahip"], ["istoc", "İSTOÇ", "ortak"], ["segika", "Segika", "sahip"]],
+        )
+        durum, govde = self.oturum(SAHIP)
+        self.assertEqual(durum, 200)
+        # Yeni alan seçmelidir. Eski alanların hiçbiri değişmedi.
+        self.assertEqual(sorted(govde), ["aktif_rol", "csrf_belirteci", "kullanici", "ortak_kodu", "proje", "proje_adi", "roller"])
+
+    def test_ucuncu_projenin_kullanicisi_kendi_projesinin_kodunu_ve_adini_alir(self):
+        from sales_partner_core.crm import ilk_kurulum
+
+        ilk_kurulum.proje_kur("great-doers", "  Great Doers  ")
+        hesap = self.kullanici_ac("ucuncu-sahip", "Sales Manager")
+        ilk_kurulum.profil_ver("great-doers", [{"kullanici": hesap, "rol": "sahip"}])
+        durum, govde = self.oturum(hesap)
+        self.assertEqual([durum, govde["proje"], govde["proje_adi"], govde["aktif_rol"]], [200, "great-doers", "Great Doers", "sahip"])
+        # Öteki projelerin oturumu değişmez.
+        self.assertEqual(self.oturum(SAHIP)[1]["proje_adi"], "İSTOÇ")
+        # Üçüncü projenin kullanıcısı CRM uçlarını da kullanır. Öteki projelerin kaydını görmez.
+        durum, liste = self.istek(hesap, "GET", "crm/adaylar")
+        self.assertEqual([durum, liste["adaylar"]], [200, []])
+
+    def test_profili_olmayan_yonetici_varsayilan_projenin_adini_alir(self):
+        frappe.conf.sp_varsayilan_proje = "segika"
+        try:
+            durum, govde = self.oturum("Administrator")
+            self.assertEqual([durum, govde["proje"], govde["proje_adi"], govde["aktif_rol"]], [200, "segika", "Segika", "sahip"])
+        finally:
+            frappe.conf.sp_varsayilan_proje = None
+        # Proje belirlenemiyorsa oturum yanıtı dönmez. Yanıt 403 olur ve eksik ayarı söyler.
+        durum, govde = self.oturum("Administrator")
+        self.assertEqual([durum, govde["kod"], "proje_adi" in govde], [403, "profil-yok", False])
+        # Tek projeli sitede ayar gerekmez.
+        frappe.db.delete("SP Kullanici Profili", {"proje": ("!=", "istoc")})
+        frappe.db.delete("SP Proje", {"name": ("!=", "istoc")})
+        durum, govde = self.oturum("Administrator")
+        self.assertEqual([durum, govde["proje"], govde["proje_adi"]], [200, "istoc", "İSTOÇ"])
+
+    def test_adi_bos_kalan_eski_projede_ad_alani_bos_doner(self):
+        """Ad zorunludur ama eski bir kayıtta boş kalmış olabilir. Frontend o zaman projenin kodunu yazar."""
+        frappe.db.set_value("SP Proje", "istoc", "ad", "   ", update_modified=False)
+        durum, govde = self.oturum(SAHIP)
+        self.assertEqual([durum, govde["proje"], govde["proje_adi"]], [200, "istoc", None])
+
+    def test_proje_acan_her_yol_ayni_kod_desenini_uygular(self):
+        from sales_partner_core.crm import ilk_kurulum
+        from sales_partner_core.sales_partner_core.doctype.sp_proje.sp_proje import KOD_KURALI, kod_gecerli
+
+        self.assertEqual(KOD_KURALI.pattern, r"^[a-z0-9-]+$")
+        self.assertEqual([k for k in GECERLI_KODLAR if not kod_gecerli(k)], [])
+        self.assertEqual([k for k in GECERSIZ_KODLAR if kod_gecerli(k)], [])
+        # Sonunda satır sonu olan kod da geçersizdir. Metin olmayan değer de öyle.
+        self.assertEqual([kod_gecerli(k) for k in ("istoc\n", "\nistoc", None, 5, ["istoc"])], [False] * 5)
+        for kod in GECERSIZ_KODLAR:
+            # 1. İşlev.
+            with self.assertRaises(ApiHatasi, msg=kod) as yakalanan:
+                ilk_kurulum.proje_kur(kod, "Ad")
+            self.assertEqual([yakalanan.exception.durum, yakalanan.exception.mesaj], [400, KOD_CUMLESI], kod)
+            # 2. Sistem yöneticisinin çağırdığı uç.
+            with self.assertRaises(frappe.ValidationError, msg=kod):
+                ilk_kurulum.ilk_kurulum(kod=kod, ad="Ad")
+            # 3. Masaüstü formu.
+            if kod.strip():
+                with self.assertRaises(frappe.ValidationError, msg=kod):
+                    frappe.get_doc({"doctype": "SP Proje", "kod": kod, "ad": "Ad"}).insert()
+            frappe.clear_messages()
+        # 4. Site ayarı. Bozuk kod proje açmaz, uyarı döner ve cümle kuralı söyler.
+        frappe.db.delete("SP Kullanici Profili")
+        frappe.db.delete("SP Proje")
+        for kod in GECERSIZ_KODLAR:
+            for ayar in ({"kod": kod, "ad": "Ad"}, f"{kod}:Ad"):
+                with patch.dict(frappe.local.conf, {"sp_ilk_proje": ayar}):
+                    sonuc = ilk_kurulum.ayardan_kur()
+                self.assertEqual(frappe.db.count("SP Proje"), 0, ayar)
+                self.assertTrue(sonuc and any("küçük harf, rakam ve tire" in u for u in sonuc["uyarilar"]), ayar)
+        # Desene uyan kod dört yolda da açılır. Her denemede site tek projelidir: ikinci proje ayrı bir kuralı tetikler.
+        self.assertEqual(ilk_kurulum.proje_kur("great-doers", "Great Doers")["proje"], "great-doers")
+        frappe.db.delete("SP Proje")
+        self.assertEqual(ilk_kurulum.ilk_kurulum(kod="x-1", ad="X")["proje"], "x-1")
+        frappe.db.delete("SP Proje")
+        self.assertEqual(frappe.get_doc({"doctype": "SP Proje", "kod": "a", "ad": "A"}).insert().name, "a")
+        frappe.db.delete("SP Proje")
+        with patch.dict(frappe.local.conf, {"sp_ilk_proje": {"kod": "7", "ad": "Yedi"}}):
+            self.assertEqual(ilk_kurulum.ayardan_kur()["proje"], "7")
+
+    def test_asistan_baska_projenin_ortagini_kod_basindan_kendi_projesi_saymaz(self):
+        """`istoc` projesinin kullanıcısı `istoc-yeni` projesinin ortağını soramaz. Eski kod yalnız kodun başına bakıyordu."""
+        from sales_partner_core import ornek_veri
+        from sales_partner_core.asistan import kurallar
+        from sales_partner_core.baglam import Baglam
+
+        b = Baglam(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
+        harita = {**ornek_veri.ortak_haritasi(), "istoc-yeni-cozum-01": {"kod": "istoc-yeni-cozum-01", "proje": "istoc-yeni"}}
+        with patch.object(ornek_veri, "ortak_haritasi", return_value=harita):
+            kapsam = [kurallar.soru_kapsami(b, {"kapsam": {"ortak_kodu": kod}})["ortak_kodu"] for kod in ("istoc-cozum-05", "istoc-yeni-cozum-01", "segika-cozum-01")]
+        self.assertEqual(kapsam, ["istoc-cozum-05", None, None])
+
+    def test_ornek_verinin_proje_kodlari_desene_uyar(self):
+        from sales_partner_core import tohum as genel_tohum
+        from sales_partner_core.crm import tohum as crm_tohumu
+        from sales_partner_core.hakedis.bellek import ORNEK_PROJELER
+        from sales_partner_core.sales_partner_core.doctype.sp_proje.sp_proje import kod_gecerli
+
+        kodlar = [genel_tohum.PROJE["kod"], crm_tohumu.IKINCI_PROJE["kod"], *ORNEK_PROJELER, sinama.IKINCI_PROJE]
+        self.assertEqual([k for k in kodlar if not kod_gecerli(k)], [])
+        self.assertEqual([k for k in frappe.get_all("SP Proje", pluck="name") if not kod_gecerli(k)], [])
+
+    def test_desene_uymayan_eski_proje_kodu_durum_raporunda_uyari_olur(self):
+        from sales_partner_core.crm import ilk_kurulum
+
+        # Eski kayıt doğrudan tabloya yazılır: desen denetimi eklenmeden önce açılmış gibi.
+        frappe.db.sql("insert into `tabSP Proje` (name, kod, ad, creation, modified, owner, modified_by) values ('Eski_Kod', 'Eski_Kod', 'Eski', now(), now(), 'Administrator', 'Administrator')")
+        uyarilar = ilk_kurulum.durum()["uyarilar"]
+        self.assertIn("Eski_Kod projesinin kodu kurala uymuyor. Frontend bu projede oturumu kabul etmez. Kodda yalnız küçük harf, rakam ve tire olmalı.", uyarilar)

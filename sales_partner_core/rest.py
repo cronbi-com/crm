@@ -91,8 +91,19 @@ def calistir(is_) -> Response:
 # ---------------------------------------------------------------------------
 
 
+def proje_adi(proje: str | None) -> str | None:
+    """Projenin ekranda yazan adı. Örnek: `Segika`. Ad boşsa `None` döner: frontend o zaman projenin kodunu yazar."""
+    # Sistem işi: `SP Proje` tablosunu yalnız yönetici okur. Yanıta yalnız oturumdaki projenin adı çıkar.
+    ad = frappe.db.get_value("SP Proje", proje, "ad") if proje else None
+    return (ad.strip() or None) if isinstance(ad, str) else None
+
+
 def oturum_govdesi(b: Baglam, csrf: str) -> dict:
-    """Sözleşmedeki `Oturum` gövdesi. `proje` her zaman doludur. `ortak_kodu` yönetim ekibinde boştur."""
+    """Sözleşmedeki `Oturum` gövdesi. `proje` her zaman doludur. `ortak_kodu` yönetim ekibinde boştur.
+
+    `proje_adi` projenin adıdır. Frontend adı proje kodundan türetmez ve kod listesi tutmaz.
+    Profili olmayan yöneticide ad, varsayılan projenin adıdır. Proje belirlenemiyorsa bu gövde hiç dönmez.
+    """
     eposta = frappe.db.get_value("User", b.kullanici, "email") or b.kullanici
     return {
         "kullanici": {"ad": b.ad, "eposta": eposta},
@@ -100,6 +111,7 @@ def oturum_govdesi(b: Baglam, csrf: str) -> dict:
         "aktif_rol": b.rol,
         "ortak_kodu": b.ortak_kodu,
         "proje": b.proje,
+        "proje_adi": proje_adi(b.proje),
         "csrf_belirteci": csrf,
     }
 
@@ -205,6 +217,16 @@ def yetkiler_getir() -> Response:
     return json_yaniti(ekran_yetkileri(b, sorgu("ekran")))
 
 
+def yardim_kisileri_getir() -> Response:
+    """Yardım ekranının iletişim kişileri. Oturumu açık her rol okur. Kişiler projenin e-posta ayarında durur.
+
+    Bağlam CRM uçlarındaki bağlamdır. Böylece profili olmayan CRM kullanıcısı da kime yazacağını görür.
+    """
+    from sales_partner_core.crm import yardim
+
+    return json_yaniti(yardim.yardim_kisileri(crm_baglami()))
+
+
 def kararlari_getir() -> Response:
     return json_yaniti(kararlar.kararlari_getir())
 
@@ -231,6 +253,7 @@ YOLLAR = [
     ("GET", r"yetkiler", yetkiler_getir),
     ("GET", r"yonetim/kararlar", kararlari_getir),
     ("PATCH", r"yonetim/kararlar", karar_ver),
+    ("GET", r"yardim/kisiler", yardim_kisileri_getir),
     # CRM uçları kendi modülündedir. E-posta ve teklif PDF uçları bu tabloda yoktur.
     *crm_yollari.YOLLAR,
     # Hakediş uçları kendi modülündedir. Yolların CRM ve asistan yollarıyla çakışmadığı testle denetlenir.
@@ -247,7 +270,8 @@ def yonlendir(yol: str | None = None, **_):
     yol = (frappe.request.args.get("yol") or yol or "").strip("/")
     yanit = _yonlendir(yol)
     # CRM yanıtı örnek veri başlığını yalnız örnek CRM verisi yüklüyken taşır.
-    if yol.startswith("crm/"):
+    # Yardım kişileri de CRM'in e-posta ayarından gelir. Canlı sitede bu yanıt örnek veri değildir.
+    if yol.startswith(("crm/", "yardim/")):
         if crm_yollari.ornek_veri_mi():
             yanit.headers[ORNEK_VERI_BASLIGI] = "1"
         else:

@@ -8,7 +8,25 @@ import type { components } from '../tipler';
 
 export type Sema<Ad extends keyof components['schemas']> = components['schemas'][Ad];
 export type Rol = Sema<'Rol'>;
-export type Proje = Sema<'Proje'>;
+/**
+ * Örnek sunucunun projeleri. Sözleşmede proje kodu serbesttir: küçük harf, rakam ve tire.
+ * `istoc` ve `segika` dolu örnek veriyle gelir. `canli` üçüncü örnek projedir ve verisi boştur.
+ * Üçüncü proje, frontend'in iki koda bağlı olmadığını sınar.
+ */
+export const ORNEK_PROJELER = ['istoc', 'segika', 'canli'] as const;
+export type Proje = (typeof ORNEK_PROJELER)[number];
+
+/** Projelerin ekranda yazan adları. Oturum yanıtı adı `proje_adi` alanında taşır. */
+export const PROJE_ADLARI: Readonly<Record<Proje, string>> = {
+  istoc: 'iStoc',
+  segika: 'Segika',
+  canli: 'Canlı Deneme',
+};
+
+/** Metin örnek projelerden birinin koduysa o kodu verir. Değilse `null` döner. */
+export function ornekProjeMi(deger: string): Proje | null {
+  return ORNEK_PROJELER.find((proje) => proje === deger) ?? null;
+}
 
 type ProjeAlani = { proje: Proje };
 

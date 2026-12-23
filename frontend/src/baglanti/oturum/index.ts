@@ -2,9 +2,11 @@ export type { GirisBilgisi, Oturum, OturumHataKodu, OturumPortu, Proje, Rol } fr
 export {
   OTURUM_HATA_KODLARI,
   OturumHatasi,
-  PROJELER,
+  PROJE_KODU_DESENI,
   ROLLER,
   YONETIM_ROLLERI,
+  projeAdi,
+  projeKoduMu,
   rolMu,
   yonetimRoluMu,
 } from './port';

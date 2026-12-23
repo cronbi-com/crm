@@ -5,7 +5,7 @@
  * Günler `meta.bugun` (18 Kasım 2026 Çarşamba) gününe göre seçildi.
  */
 import type { PostaIletisi } from './crmBaglantiVeri';
-import type { Sema } from './tipler';
+import type { Proje, Sema } from './tipler';
 
 type KayitTuru = Sema<'CrmKayitTuru'>;
 
@@ -603,7 +603,7 @@ const TESVIK_OZELLIKLERI = ['SGK teşvik hesaplama'];
  * Segika'nın üç ürünü Segika paketleridir. Paketlerin özellikleri işletme sahibinin listesinden gelir.
  * Ürün kodu bütün projelerde tektir. Bir kod iki projede birden olmaz.
  */
-export const PROJE_URUNLERI: Record<Sema<'Proje'>, readonly UrunKaydi[]> = {
+export const PROJE_URUNLERI: Record<Proje, readonly UrunKaydi[]> = {
   istoc: [
     urun(1, 'Başlangıç paketi (yıllık)', 24000),
     urun(2, 'Mağaza paketi (yıllık)', 48000),
@@ -616,6 +616,8 @@ export const PROJE_URUNLERI: Record<Sema<'Proje'>, readonly UrunKaydi[]> = {
     urun(7, 'Otomasyon', 60000, OTOMASYON_OZELLIKLERI),
     urun(8, 'Teşvik + Otomasyon', 80000, [...TESVIK_OZELLIKLERI, ...OTOMASYON_OZELLIKLERI]),
   ],
+  // Üçüncü örnek projenin kataloğu boştur.
+  canli: [],
 };
 
 /** Kur tablosu: bir birimin Türk lirası karşılığı. */
@@ -625,9 +627,10 @@ export type KurTablosu = Record<Sema<'CrmParaBirimi'>, number>;
  * Örnek kurlar. Her projenin kur tablosu ayrıdır. Teklif kendi projesinin kuruyla çevrilir.
  * Gerçek sunucu kuru kendi kaynağından alır.
  */
-export const PROJE_KURLARI: Record<Sema<'Proje'>, KurTablosu> = {
+export const PROJE_KURLARI: Record<Proje, KurTablosu> = {
   istoc: { TRY: 1, USD: 40, EUR: 44 },
   segika: { TRY: 1, USD: 42, EUR: 48 },
+  canli: { TRY: 1, USD: 41, EUR: 45 },
 };
 
 /**

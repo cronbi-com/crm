@@ -58,7 +58,11 @@ def kapanis_bul(g, ay: str):
     if not proje_ayi and ay != g.bu_ay:
         return None
     kurulan = ozetler.ay_kapanislari_uret(
-        [proje_ayi or {"proje": g.proje, "ay": ay, "ortaklara_odenecek": 0}], g.ortak_aylari, sayi.ay_ekle(ay, 1)
+        [proje_ayi or {"proje": g.proje, "ay": ay, "ortaklara_odenecek": 0}],
+        g.ortak_aylari,
+        sayi.ay_ekle(ay, 1),
+        # Ortağın projesi kaydından okunur, kodunun başından değil. Projenin kodu tire taşıyabilir.
+        ortak_projeleri={kod: o.get("proje") for kod, o in g.hesap.ortaklar.items()},
     )[0]
     kurulan.update(
         {

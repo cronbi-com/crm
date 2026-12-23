@@ -1,3 +1,4 @@
+import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
@@ -6,6 +7,7 @@ import stiller from '../ortak/crm.module.css';
 import { FormSayfasi } from '../ortak/FormSayfasi';
 import { KayitSayfasi } from '../ortak/KayitSayfasi';
 import { Bolum } from '../ortak/parcalar';
+import { hesapAciklamalari } from './hesapAciklamasi';
 import { TeklifHesabi } from './TeklifHesabi';
 import { useYeniTeklif } from './useYeniTeklif';
 
@@ -52,7 +54,11 @@ function Govde({ firsatKodu, adresKimligi }: { firsatKodu: string; adresKimligi:
         </p>
         {model.hesapHatasi ? <UyariKutusu>{model.hesapHatasi}</UyariKutusu> : null}
         {model.hesap ? <TeklifHesabi hesap={model.hesap} /> : null}
-        <p className={stiller.ikincilCumle}>{t('crm:teklif.hesapAciklama')}</p>
+        {hesapAciklamalari(t, ORNEK_VERI_ETKIN).map((cumle) => (
+          <p key={cumle} className={stiller.ikincilCumle}>
+            {cumle}
+          </p>
+        ))}
       </Bolum>
     </FormSayfasi>
   );
