@@ -96,14 +96,16 @@ def kullanici_satiri(b: Baglam, k: dict) -> dict:
     }
 
 
-def plan_siniri() -> int:
-    """Planın izin verdiği kullanıcı sayısı. Sınırı abonelik verir."""
-    return int(frappe.db.get_single_value("SP CRM Abonelik", "kullanici_siniri") or VARSAYILAN_SINIR)
+def plan_siniri(proje: str | None) -> int:
+    """Projenin planının izin verdiği kullanıcı sayısı. Sınırı projenin kendi aboneliği verir."""
+    # Sistem işi: abonelik iç tablodur. Kayıt adıyla okunur. Ad projenin kodudur ve oturumdan gelir.
+    sinir = frappe.db.get_value("SP CRM Abonelik", proje, "kullanici_siniri") if proje else None
+    return int(sinir or VARSAYILAN_SINIR)
 
 
-def kullanici_siniri(kullanicilar: list[dict]) -> dict:
-    """Planın kullanıcı sınırı. Etkin ve davet bekleyen kullanıcı sayılır. Kapalı hesap sayılmaz."""
-    sinir = plan_siniri()
+def kullanici_siniri(proje: str | None, kullanicilar: list[dict]) -> dict:
+    """Projenin kullanıcı sınırı. Projenin etkin ve davet bekleyen kullanıcıları sayılır. Kapalı hesap sayılmaz."""
+    sinir = plan_siniri(proje)
     sayilan = len([k for k in kullanicilar if k["durum"] != "kapali"])
     kalan = max(0, sinir - sayilan)
     return {
@@ -128,7 +130,7 @@ def kullanici_listesi(b: Baglam) -> dict:
     kullanicilar = sorted(proje_kullanicilari(b), key=lambda k: tr_anahtar(k["ad"]))
     kapali = len([k for k in kullanicilar if k["durum"] == "kapali"])
     bekleyen = len([k for k in kullanicilar if k["durum"] == "bekliyor"])
-    sinir = kullanici_siniri(kullanicilar)
+    sinir = kullanici_siniri(b.proje, kullanicilar)
     hesaplar = "Bütün hesaplar etkin."
     if kapali > 0:
         hesaplar = f"{kapali} kullanıcının hesabı kapalı."
@@ -157,7 +159,7 @@ def kullanici_davet_et(b: Baglam, govde) -> dict:
     # E-posta bütün projelerde tekildir. Bir kişinin iki hesabı olmaz.
     if frappe.db.exists("User", eposta) or frappe.db.exists("User", {"email": eposta}):
         raise ApiHatasi(409, "eposta-var", "Bu e-posta adresiyle bir kullanıcı zaten var.")
-    sinir = kullanici_siniri(proje_kullanicilari(b))
+    sinir = kullanici_siniri(b.proje, proje_kullanicilari(b))
     if sinir["kalan"] == 0:
         raise sinir_doldu(sinir["sinir"])
     ad, _, soyad = alanlar["ad"].rpartition(" ")
@@ -214,7 +216,7 @@ def kullanici_guncelle(b: Baglam, kod: str, govde) -> dict:
             409, "son-sahip", "Projede en az bir etkin sahip kalmalı. Önce başka bir kullanıcıyı sahip yapın."
         )
     # Kapalı hesap sınırdan sayılmaz. Hesap açılırken sınır yeniden denetlenir.
-    sinir = kullanici_siniri(kullanicilar)
+    sinir = kullanici_siniri(b.proje, kullanicilar)
     if k["durum"] == "kapali" and yeni_durum != "kapali" and sinir["kalan"] == 0:
         raise sinir_doldu(sinir["sinir"])
     if yeni_rol != k["rol"]:

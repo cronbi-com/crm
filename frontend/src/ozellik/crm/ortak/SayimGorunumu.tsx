@@ -87,6 +87,7 @@ export interface SayimGorunumuOzellikleri {
 /**
  * Özet sayım tablosu. Kayıtları iki boyuta göre sayar. Bütün sayıları sunucu hesaplar.
  * Adaylarda satır kaynak, sütun durumdur. Kurumlarda satır sektör, sütun şehirdir.
+ * Kişilerde satır kişinin kurumunun şehri, sütun kurumunun sektörüdür.
  */
 export function SayimGorunumu({ liste, metinler }: SayimGorunumuOzellikleri) {
   const sorgu = useSayimSorgusu(liste);

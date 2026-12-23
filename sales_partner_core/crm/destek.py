@@ -59,7 +59,7 @@ from sales_partner_core.crm.sabitler import (
     VARSAYILAN_TALEP_KATEGORISI,
 )
 from sales_partner_core.crm.sema import EPOSTA, form_semasi, semayla_dogrula
-from sales_partner_core.crm.yetki import izin_gerekli, izinler, yazma_izni
+from sales_partner_core.crm.yetki import izin_gerekli, izinler, projesinde, yazma_izni
 
 TALEP = "HD Ticket"
 SISTEM = "Administrator"
@@ -176,23 +176,31 @@ def ekli_saat(zaman: datetime.datetime) -> str:
 # --- Çözüm süresi --------------------------------------------------------------------
 
 
-def sla_dakikalari() -> dict[str, int | None]:
-    """Önceliğe göre çözüm süresi, dakika. Değer `None` ise o öncelikte süre kuralı yoktur.
+def sla_dakikalari(proje: str | None) -> dict[str, int | None]:
+    """Projenin önceliğe göre çözüm süresi, dakika. Değer `None` ise o öncelikte süre kuralı yoktur.
 
-    Kuralı yazılmamış öncelik hazır süreyi kullanır. Kuralı kapatılmış önceliğin süresi yoktur.
+    Süre üç katmandan okunur. Sonraki katman öncekini ezer:
+    1. Hazır süre. Kuralı hiç yazılmamış öncelik bu süreyi kullanır.
+    2. tradehub_core kuruluysa platformun ortak kuralı: `Helpdesk SLA Policy`.
+       Bu tabloda öncelik tektir. Tablo proje başına satır tutamaz. Kural bütün projelerin başlangıç değeridir.
+    3. Projenin kendi kuralı: `SP Destek SLA`. Her proje yalnız kendi satırını okur.
+    Kuralı kapatılmış önceliğin süresi yoktur.
     """
     sonuc: dict[str, int | None] = dict(VARSAYILAN_SLA_DAKIKA)
+    kurallar = []
     if tablo_var("Helpdesk SLA Policy"):
         kodlar = {ad: kod for kod, ad in HELPDESK_ONCELIKLERI.items()}
         # Sistem işi: süre kuralı yönetim verisidir. Yanıta yalnız hesaplanan süre durumu çıkar.
         satirlar = frappe.get_all(
             "Helpdesk SLA Policy", fields=["priority", "is_active", "resolution_minutes"], limit=20
         )
-        kurallar = [(kodlar.get(s.priority), s.is_active, s.resolution_minutes) for s in satirlar]
-    else:
-        # Sistem işi: `SP Destek SLA` iç tablodur. Yanıta yalnız hesaplanan süre durumu çıkar.
-        satirlar = frappe.get_all("SP Destek SLA", fields=["oncelik", "etkin", "cozum_dakika"], limit=20)
-        kurallar = [(s.oncelik, s.etkin, s.cozum_dakika) for s in satirlar]
+        kurallar += [(kodlar.get(s.priority), s.is_active, s.resolution_minutes) for s in satirlar]
+    if proje:
+        # Sistem işi: `SP Destek SLA` iç tablodur. Süzgeç çağıranın projesidir. Yanıta yalnız süre durumu çıkar.
+        satirlar = frappe.get_all(
+            "SP Destek SLA", filters={"proje": proje}, fields=["oncelik", "etkin", "cozum_dakika"], limit=20
+        )
+        kurallar += [(s.oncelik, s.etkin, s.cozum_dakika) for s in satirlar]
     for kod, etkin, dakika in kurallar:
         if kod in sonuc:
             sonuc[kod] = int(dakika) if etkin and dakika else None
@@ -388,7 +396,7 @@ class Talepler:
         adlar = [str(s.name) for s, _ in gorunen]
         son_mesaj = self._son_mesajlar(adlar)
         kisi_adlari, aday_adlari = self._musteri_adlari([s for s, _ in gorunen])
-        sureler = sla_dakikalari()
+        sureler = sla_dakikalari(self.b.proje)
         rehber = self.d.kisi_rehberi
         rehber.adlari_yukle({a[0] for _, a in gorunen if a})
         oncelikler = {ad: kod for kod, ad in HELPDESK_ONCELIKLERI.items()}
@@ -1140,11 +1148,12 @@ def _yaniti_gonder(t: Talepler, satir: dict, metin: str) -> None:
         raise ApiHatasi(409, "talep-kapali", "Kapalı talebe yanıt yazılmaz. Önce talebi yeniden açın.")
     if not satir["musteri_eposta"]:
         raise eposta.adres_yok()
-    ayar = eposta.ayar_belgesi()
+    # Yanıt, çağıranın projesinin ayarıyla ve hesabıyla gider.
+    ayar = eposta.ayar_belgesi(b.proje)
     if not eposta.hazir_mi(ayar):
         raise eposta.hazir_degil()
     api_yolu = ayar.gonderim_yolu == "mailgun-api"
-    hesap = None if api_yolu else eposta.eposta_hesabi(ayar.eposta_hesabi)
+    hesap = None if api_yolu else eposta.eposta_hesabi(ayar.eposta_hesabi, b.proje)
     if not api_yolu and not hesap:
         raise eposta.hazir_degil()
     gonderen_satiri, yanit_adresi = eposta.gonderen_bilgisi(b, ayar)
@@ -1160,6 +1169,7 @@ def _yaniti_gonder(t: Talepler, satir: dict, metin: str) -> None:
             "cumle": eposta.KUYRUK_CUMLESI,
             "zaman": now_datetime().replace(microsecond=0),
             "kullanici": b.kullanici,
+            "proje": b.proje,
             "tur": "destek",
             "belge_turu": TALEP,
             "belge_adi": satir["_ad"],
@@ -1272,11 +1282,32 @@ def _hazir_yanit_deposu() -> dict:
     }
 
 
-def _hazir_yanitlar() -> list[dict]:
+# Hazır yanıtın projesi ve projenin gördüğü başlık. İki alanı `crm/kurulum.py` ekler.
+HAZIR_YANIT_PROJESI = "sp_proje"
+HAZIR_YANIT_BASLIGI = "sp_baslik"
+# Helpdesk tablolarında kaydın adı en çok 140 harftir.
+AD_EN_UZUN = 140
+
+
+def _hazir_yanitlar(proje: str | None) -> list[dict]:
+    """Projenin hazır yanıtları. Hazır yanıt projeye aittir. Başka projenin yanıtı listede yoktur.
+
+    Projesi yazılmamış yanıt sitenin varsayılan projesine aittir.
+    """
     depo = _hazir_yanit_deposu()
-    alanlar = list(dict.fromkeys(["name", "modified", *(depo[a] for a in ("kod", "baslik", "icerik", "kategori"))]))
-    # Sistem işi: hazır yanıt ortak yönetim verisidir. Kullanıcıların bu tabloda Frappe izni yoktur.
-    # Rol denetimi çağıran uçtadır. Yanıta yalnız başlık, metin ve kategori çıkar.
+    alanlar = list(
+        dict.fromkeys(
+            [
+                "name",
+                "modified",
+                HAZIR_YANIT_PROJESI,
+                HAZIR_YANIT_BASLIGI,
+                *(depo[a] for a in ("kod", "baslik", "icerik", "kategori")),
+            ]
+        )
+    )
+    # Sistem işi: hazır yanıt projenin yönetim verisidir. Kullanıcıların bu tabloda Frappe izni yoktur.
+    # Rol denetimi çağıran uçtadır. Yanıta yalnız çağıranın projesinin başlığı, metni ve kategorisi çıkar.
     satirlar = frappe.get_all(
         depo["tablo"],
         filters={**depo["sabit"], depo["kod"]: ("is", "set")},
@@ -1288,27 +1319,47 @@ def _hazir_yanitlar() -> list[dict]:
         {
             "_ad": s.name,
             "kod": s.get(depo["kod"]),
-            "baslik": s.get(depo["baslik"]) or "",
+            # Kaydın adı sitede tektir ve projenin kodunu taşıyabilir. Projenin gördüğü başlık ayrı alandadır.
+            "baslik": s.get(HAZIR_YANIT_BASLIGI) or s.get(depo["baslik"]) or "",
             "icerik": html_duz_metin(s.get(depo["icerik"])) if depo["html"] else (s.get(depo["icerik"]) or ""),
             "kategori": s.get(depo["kategori"]) if s.get(depo["kategori"]) in TALEP_KATEGORI_ADLARI else None,
             "surum": str(s.modified),
         }
         for s in satirlar
+        if projesinde(s.get(HAZIR_YANIT_PROJESI), proje)
     ]
 
 
-def _hazir_yanit_bul(kod) -> dict:
-    satir = next((s for s in _hazir_yanitlar() if s["kod"] == kod), None)
+def _hazir_yanit_bul(proje: str | None, kod) -> dict:
+    """Projenin hazır yanıtı. Başka projenin yanıtı bulunamaz ve 404 döner."""
+    satir = next((s for s in _hazir_yanitlar(proje) if s["kod"] == kod), None)
     if not satir:
         raise kayit_yok()
     return satir
+
+
+def _hazir_yanit_adi(tablo: str, baslik: str, proje: str, haric: str | None = None) -> str:
+    """Hazır yanıt kaydının sitede tek olan adı.
+
+    İki tabloda da kaydın adı başlığıdır ve sitede tektir. Başlığı başka bir kayıt almışsa ada projenin kodu eklenir.
+    Örnek: "Teşekkür (segika)". Kullanıcı bu adı görmez. Yanıt başlığı `sp_baslik` alanından verir.
+    Böylece iki proje aynı başlığı kullanır ve yanıt öteki projenin başlığını ele vermez.
+    """
+    sira = 0
+    while True:
+        ek = "" if sira == 0 else f" ({proje})" if sira == 1 else f" ({proje} {sira})"
+        ad = f"{baslik[: AD_EN_UZUN - len(ek)]}{ek}"
+        mevcut = frappe.db.exists(tablo, ad)
+        if not mevcut or mevcut == haric:
+            return ad
+        sira += 1
 
 
 def hazir_yanit_listesi(b: Baglam) -> dict:
     kurulu_olmali()
     # Muhasebe yanıt yazamaz. Hazır yanıtları da göremez.
     izin_gerekli(b, "kayit_yazabilir")
-    satirlar = _hazir_yanitlar()
+    satirlar = _hazir_yanitlar(b.proje)
     return {"hazir_yanitlar": [acik_alanlar(s) for s in sorted(satirlar, key=lambda s: tr_anahtar(s["baslik"]))]}
 
 
@@ -1323,14 +1374,20 @@ def _hazir_yanit_alanlari(gelen) -> dict:
     return alanlar
 
 
-def _hazir_yanit_doldur(belge, depo: dict, alanlar: dict) -> None:
-    belge.set(depo["baslik"], alanlar["baslik"])
+def _hazir_yanit_doldur(belge, depo: dict, alanlar: dict, ad: str | None = None) -> None:
+    """Kaydın alanlarını yazar. `ad` kaydın sitede tek olan adıdır. Verilmezse ad başlıktır."""
+    belge.set(depo["baslik"], ad or alanlar["baslik"])
+    if belge.meta.has_field(HAZIR_YANIT_BASLIGI):
+        belge.set(HAZIR_YANIT_BASLIGI, alanlar["baslik"])
     belge.set(depo["icerik"], metin_html(alanlar["icerik"]) if depo["html"] else alanlar["icerik"])
     belge.set(depo["kategori"], alanlar.get("kategori"))
 
 
-def _baslik_tekil_olmali(alanlar: dict, haric: str | None = None) -> None:
-    ayni = [s for s in _hazir_yanitlar() if kucuk(s["baslik"]) == kucuk(alanlar["baslik"]) and s["kod"] != haric]
+def _baslik_tekil_olmali(proje: str | None, alanlar: dict, haric: str | None = None) -> None:
+    """Başlık projenin içinde tektir. Başka projenin başlığı denetime girmez."""
+    ayni = [
+        s for s in _hazir_yanitlar(proje) if kucuk(s["baslik"]) == kucuk(alanlar["baslik"]) and s["kod"] != haric
+    ]
     if ayni:
         # Sözleşmede hazır yanıt ekleme ucunun 409 yanıtı yoktur. Bu yüzden hata 400 ile döner.
         raise ApiHatasi(400, "baslik-var", "Bu başlıkta bir hazır yanıt var. Başka bir başlık yazın.")
@@ -1340,50 +1397,53 @@ def hazir_yanit_ekle(b: Baglam, govde) -> dict:
     kurulu_olmali()
     yazma_izni(b, "hazir-yanit")
     alanlar = _hazir_yanit_alanlari(nesne(govde).get("alanlar"))
-    _baslik_tekil_olmali(alanlar)
+    _baslik_tekil_olmali(b.proje, alanlar)
     depo = _hazir_yanit_deposu()
-    belge = frappe.get_doc({"doctype": depo["tablo"], **depo["sabit"]})
-    _hazir_yanit_doldur(belge, depo, alanlar)
+    # Proje oturumdan gelir. İstek gövdesindeki proje değeri okunmaz.
+    belge = frappe.get_doc({"doctype": depo["tablo"], **depo["sabit"], HAZIR_YANIT_PROJESI: b.proje})
+    _hazir_yanit_doldur(belge, depo, alanlar, _hazir_yanit_adi(depo["tablo"], alanlar["baslik"], b.proje))
     # Yetkiyi yukarıdaki rol denetimi verir. Kullanıcıların bu tabloda Frappe izni yoktur.
     # Yeni kayıt açılır. Hedefi kullanıcı seçmez.
     belge.insert(ignore_permissions=True)
-    return acik_alanlar(_hazir_yanit_bul(belge.get(depo["kod"]) if depo["kod"] != "name" else belge.name))
+    return acik_alanlar(_hazir_yanit_bul(b.proje, belge.get(depo["kod"]) if depo["kod"] != "name" else belge.name))
 
 
 def hazir_yanit_guncelle(b: Baglam, kod: str, govde) -> dict:
     kurulu_olmali()
     yazma_izni(b, "hazir-yanit")
     govde = nesne(govde)
-    satir = _hazir_yanit_bul(kod)
+    # Kayıt çağıranın projesinin listesinden bulunur. Başka projenin yanıtı 404 döner.
+    satir = _hazir_yanit_bul(b.proje, kod)
     alanlar = _hazir_yanit_alanlari(govde.get("alanlar"))
-    _baslik_tekil_olmali(alanlar, haric=kod)
+    _baslik_tekil_olmali(b.proje, alanlar, haric=kod)
     depo = _hazir_yanit_deposu()
     belge = frappe.get_doc(depo["tablo"], satir["_ad"], for_update=True)
     if govde.get("surum") != str(belge.modified):
         raise surum_eski()
-    if depo["ad_basliktir"] and belge.name != alanlar["baslik"]:
+    hedef_ad = _hazir_yanit_adi(depo["tablo"], alanlar["baslik"], b.proje, haric=belge.name)
+    if depo["ad_basliktir"] and belge.name != hedef_ad:
         # Başlık değişince kayıt yeniden adlandırılır. Yetkiyi yukarıdaki rol denetimi verir.
         yeni_ad = rename_doc(
             depo["tablo"],
             belge.name,
-            alanlar["baslik"],
+            hedef_ad,
             force=True,
             ignore_permissions=True,
             show_alert=False,
             rebuild_search=False,
         )
         belge = frappe.get_doc(depo["tablo"], yeni_ad, for_update=True)
-    _hazir_yanit_doldur(belge, depo, alanlar)
-    # Yetkiyi rol denetimi verir. Hazır yanıt ortak yönetim verisidir, kişiye ait kayıt değildir.
+    _hazir_yanit_doldur(belge, depo, alanlar, hedef_ad)
+    # Yetkiyi rol denetimi verir. Hazır yanıt projenin yönetim verisidir, kişiye ait kayıt değildir.
     belge.save(ignore_permissions=True)
-    return acik_alanlar(_hazir_yanit_bul(kod))
+    return acik_alanlar(_hazir_yanit_bul(b.proje, kod))
 
 
 def hazir_yanit_sil(b: Baglam, kod: str) -> None:
     kurulu_olmali()
     yazma_izni(b, "hazir-yanit")
-    satir = _hazir_yanit_bul(kod)
-    # Yetkiyi rol denetimi verir. Hazır yanıt ortak yönetim verisidir, kişiye ait kayıt değildir.
+    satir = _hazir_yanit_bul(b.proje, kod)
+    # Yetkiyi rol denetimi verir. Hazır yanıt projenin yönetim verisidir, kişiye ait kayıt değildir.
     frappe.delete_doc(_hazir_yanit_deposu()["tablo"], satir["_ad"], ignore_permissions=True)
 
 
@@ -1391,7 +1451,7 @@ def hazir_yanit_doldur(b: Baglam, kod: str, talep: str | None) -> dict:
     """Hazır yanıtın yer tutucularını talebin bilgisiyle doldurur."""
     kurulu_olmali()
     izin_gerekli(b, "kayit_yazabilir")
-    yanit = _hazir_yanit_bul(kod)
+    yanit = _hazir_yanit_bul(b.proje, kod)
     satir = Talepler(Depo(b)).bul_ya_da_404(talep)
     degerler = {
         "musteri_adi": satir["musteri_adi"],

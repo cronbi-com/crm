@@ -33,6 +33,7 @@ from sales_partner_core.crm import (
     gorunum,
     kayitlar,
     mukerrer,
+    proje_izni,
     teklif,
     teklif_belgesi,
     tohum,
@@ -75,11 +76,26 @@ class CrmTesti(FrappeTestCase):
 
     def setUp(self):
         frappe.db.savepoint("sp_crm_testi")
+        # Kullanıcının projesi istek boyunca önbellekte durur. Test, isteklerin arasında önbelleği boşaltır.
+        proje_izni.onbellegi_temizle()
+        self.hatirlatmalari_sifirla()
         self.ol(ORTAK)
+
+    def hatirlatmalari_sifirla(self) -> None:
+        """Sitede birikmiş görev hatırlatmalarını test süresince siler. Değişiklik test bitince geri alınır.
+
+        Hatırlatma bildirimler okunurken üretilir ve sitede kalır. Yerel siteyi kullanan kişi bir hatırlatmayı
+        okundu yapmış olabilir. Testler örnek verinin ilk hâlinden başlar: hiç hatırlatma yoktur.
+        Kod sayacı da kalan bildirimlere göre geri alınır. Böylece yeni bildirimin kodu her çalışmada aynıdır.
+        """
+        frappe.db.delete("SP CRM Bildirim", {"tur": "hatirlatma"})
+        kalan = frappe.db.sql("select coalesce(max(cast(substring(name, 5) as unsigned)), 0) from `tabSP CRM Bildirim`")[0][0]
+        frappe.db.sql("update `tabSeries` set current = %s where name = 'BLD-'", (kalan,))
 
     def tearDown(self):
         frappe.set_user("Administrator")
         frappe.db.rollback(save_point="sp_crm_testi")
+        proje_izni.onbellegi_temizle()
 
     def ol(self, kullanici: str):
         frappe.set_user(kullanici)
@@ -253,7 +269,9 @@ class TestAdayKurumuBag(CrmTesti):
 
     def test_kod_ekli_ad_baskasininsa_aday_onun_kurumuna_baglanmaz(self):
         def kurum(ad: str, sahip: str) -> str:
-            return frappe.get_doc({"doctype": "CRM Organization", "organization_name": ad, "sp_sahip": sahip}).insert().name
+            # Proje kuralı proje dışındaki sorumluya kayıt açtırmaz. Kaydı bu yüzden sistem açar.
+            belge = frappe.get_doc({"doctype": "CRM Organization", "organization_name": ad, "sp_sahip": sahip})
+            return belge.insert(ignore_permissions=True).name
 
         baska = "Administrator"
         kod = kayitlar.Depo(self.b).kisi_rehberi.kod(self.b.kullanici)
@@ -921,7 +939,9 @@ class TestAktarim(CrmTesti):
         self.assertEqual(veri["satirlar"][5]["cumle"], "Bu satır dosyada iki kez var.")
         self.assertEqual([veri["yeni_sayisi"], veri["mukerrer_sayisi"], veri["hatali_sayisi"]], [2, 2, 2])
         self.assertEqual(veri["cumle"], "2 aday eklenecek. 4 satır eklenmeyecek.")
-        self.assertEqual(set(veri["satirlar"][0]), {"sira", "ozet", "ad", "kurum_adi", "eposta", "telefon", "durum", "cumle"})
+        self.assertEqual(
+            set(veri["satirlar"][0]), {"sira", "ozet", "ad", "kurum_adi", "eposta", "telefon", "durum", "cumle", "ozel_alanlar"}
+        )
         # Önizleme kayıt eklemez.
         self.assertEqual(len(kayitlar.aday_listesi(self.b, None)["adaylar"]), 7)
 
@@ -1648,7 +1668,8 @@ class TestEpostaAyarlari(EpostaTesti):
         self.assertIn("https://api.eu.mailgun.net/v3/mg.segika.test/messages", [u["adres"] for u in yeni["uc_noktalari"]])
         self.assertNotEqual(yeni["surum"], veri["surum"])
         # Anahtar veritabanında şifreli durur. Düz hâli ayar tablosunda yoktur.
-        self.assertNotIn("key-cok-gizli", json.dumps(frappe.db.get_singles_dict("SP Eposta Ayarlari"), default=str))
+        satir = frappe.db.get_value("SP Eposta Ayarlari", "istoc", "*", as_dict=True)
+        self.assertNotIn("key-cok-gizli", json.dumps(satir, default=str))
         # Boş gelen anahtar kayıtlı anahtarı silmez.
         sonra = eposta.ayarlari_yaz(self.b, {"alanlar": dict(yeni["alanlar"]), "surum": yeni["surum"]})
         self.assertTrue(sonra["api_anahtari_var"])

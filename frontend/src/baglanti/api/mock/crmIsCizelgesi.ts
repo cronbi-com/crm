@@ -1,5 +1,5 @@
 /**
- * İş çizelgesi: bir haftanın görevleri, destek talepleri ya da kurum işleri.
+ * İş çizelgesi: bir haftanın görevleri, destek talepleri, kurum işleri ya da kişi görüşmeleri.
  *
  * Bütün yerleşimi burası hesaplar: hangi satır hangi günde ne gösterir.
  * Ön yüz yalnız çizer. Hücrenin metni ve satırın cümlesi de buradan gelir.
@@ -127,15 +127,59 @@ function kurumSatirlari(b: Baglam, gunler: readonly string[]): Satir[] {
     });
 }
 
+/** Görüşme sayılan hareket türleri. Not, durum değişikliği ve kayıt açma görüşme değildir. */
+const GORUSME_TURLERI = new Set(['arama', 'eposta', 'toplanti', 'ziyaret']);
+
+/**
+ * Kişiler: her gün kişiyle kaç görüşme yapıldığını gösterir.
+ * Kişinin kendi kaydına ve görüşülen kişi olduğu fırsatlara yazılan görüşmeler sayılır.
+ */
+function kisiSatirlari(b: Baglam, gunler: readonly string[]): Satir[] {
+  const depo = crmDeposu();
+  const hafta = new Set(gunler);
+  const firsatKisisi = new Map(gorunenFirsatlar(b).map((f) => [f.kod, f.kisi_kodu]));
+  const sayilar = new Map<string, Map<string, number>>();
+  for (const h of depo.hareketler) {
+    if (!GORUSME_TURLERI.has(h.tur) || !hafta.has(h.tarih)) continue;
+    let kisiKodu: string | null | undefined = null;
+    if (h.kayit_turu === 'kisi') kisiKodu = h.kayit_kodu;
+    else if (h.kayit_turu === 'firsat') kisiKodu = firsatKisisi.get(h.kayit_kodu);
+    if (!kisiKodu) continue;
+    const gunSayilari = sayilar.get(kisiKodu) ?? new Map<string, number>();
+    gunSayilari.set(h.tarih, (gunSayilari.get(h.tarih) ?? 0) + 1);
+    sayilar.set(kisiKodu, gunSayilari);
+  }
+  return depo.kisiler
+    .filter((k) => gorebilir(b, k.sahip_kodu) && sayilar.has(k.kod))
+    .sort((x, y) => x.ad.localeCompare(y.ad, 'tr') || x.kod.localeCompare(y.kod))
+    .map((k) => {
+      const gunSayilari = sayilar.get(k.kod) ?? new Map<string, number>();
+      const toplam = [...gunSayilari.values()].reduce((ara, adet) => ara + adet, 0);
+      return {
+        anahtar: k.kod,
+        ad: k.ad,
+        kayit_turu: 'kisi' as const,
+        kayit_kodu: k.kod,
+        cumle: `Bu hafta bu kişiyle ${toplam} görüşme yapıldı.`,
+        hucreler: gunler.map((tarih): Hucre => {
+          const adet = gunSayilari.get(tarih) ?? 0;
+          return adet === 0 ? bos(tarih) : { tarih, isaret: 'gorusme', metin: `${adet} görüşme` };
+        }),
+      };
+    });
+}
+
 const BOS_CUMLE: Record<Liste, string> = {
   gorev: 'Bu hafta günü gelen açık görev yok.',
   talep: 'Bu hafta süresi işleyen açık talep yok.',
   kurum: 'Bu hafta kurumlarla iş yok.',
+  kisi: 'Bu hafta kişilerle görüşme yapılmadı.',
 };
 const DOLU_CUMLE: Record<Liste, (adet: number) => string> = {
   gorev: (adet) => `Bu hafta ${adet} açık görevin günü var.`,
   talep: (adet) => `Bu hafta ${adet} açık talebin süresi işliyor.`,
   kurum: (adet) => `Bu hafta ${adet} kurumla iş var.`,
+  kisi: (adet) => `Bu hafta ${adet} kişiyle görüşme yapıldı.`,
 };
 
 function isCizelgesi(b: Baglam, liste: Liste, baslangic: string): Sema<'CrmIsCizelgesi'> {
@@ -143,7 +187,8 @@ function isCizelgesi(b: Baglam, liste: Liste, baslangic: string): Sema<'CrmIsCiz
   let satirlar: Satir[];
   if (liste === 'gorev') satirlar = gorevSatirlari(b, gunler);
   else if (liste === 'talep') satirlar = talepSatirlari(b, gunler);
-  else satirlar = kurumSatirlari(b, gunler);
+  else if (liste === 'kurum') satirlar = kurumSatirlari(b, gunler);
+  else satirlar = kisiSatirlari(b, gunler);
   return {
     liste,
     hafta_baslangici: baslangic,
@@ -161,7 +206,7 @@ export const crmIsCizelgesiIsleyicileri: HttpHandler[] = [
     if (b instanceof HttpResponse) return b;
     const sorgu = new URL(request.url).searchParams;
     const liste = sorgu.get('liste');
-    if (liste !== 'gorev' && liste !== 'talep' && liste !== 'kurum') {
+    if (liste !== 'gorev' && liste !== 'talep' && liste !== 'kurum' && liste !== 'kisi') {
       return hata(400, 'liste-gecersiz', 'Liste listedeki değerlerden biri olmalı.');
     }
     const hafta = sorgu.get('hafta') ?? haftaBasi(BUGUN);

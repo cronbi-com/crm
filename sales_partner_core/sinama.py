@@ -6,7 +6,12 @@ Böylece yol tablosu, oturum denetimi, hata çevirisi ve yanıt gövdesi birlikt
 Yönlendirici hata olunca bütün işlemi geri alır, bazı uçlar da işlemi kesinleştirir.
 Testte ikisi de testin geri alma noktasını bozar. Bu yüzden çağrı süresince:
 - geri alma yalnız bu çağrının geri alma noktasına döner,
-- kesinleştirme iş yapmaz.
+- kesinleştirme veritabanına gitmez, yalnız geri alma noktasını ileri taşır.
+
+Yardımcı, Frappe'nin istek sonu kuralını da uygular. Kural `frappe.app.sync_database` işlevindedir:
+- `GET` isteğinin yazdıkları istek bitince geri alınır.
+- Uç `frappe.local.flags.commit` bayrağını kaldırdıysa ya da işlemi kendisi kesinleştirdiyse yazdıkları kalır.
+Bu kural olmasa test, okuma isteğinde yazılan ama gerçekte kaybolan satırı hep görürdü.
 
 Bu dosya yalnız testlerde kullanılır. Uygulama kodu bu dosyayı içe aktarmaz.
 """
@@ -20,6 +25,10 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 ISTEK_NOKTASI = "sp_istek_noktasi"
+# Frappe bu yöntemlerin yazdıklarını kendiliğinden kesinleştirir. Öteki yöntemlerde bayrağa bakar.
+YAZAN_YONTEMLER = ("POST", "PUT", "DELETE", "PATCH")
+# Son isteğin sonucu. `bayrak`: uç Frappe'den kesinleştirme istedi mi? `kesinlestirme`: uç işlemi kaç kez kendisi kesinleştirdi?
+son_istek = frappe._dict(bayrak=False, kesinlestirme=0)
 
 
 def cagir(
@@ -37,6 +46,10 @@ def cagir(
     JSON yanıtın gövdesi çözülmüş döner. Öteki yanıtın gövdesi bayt olarak döner.
     """
     from sales_partner_core import rest
+    from sales_partner_core.crm import proje_izni
+
+    # Gerçek istekte Frappe her şeyi sıfırdan kurar. Kullanıcının projesinin önbelleği de boş başlar.
+    proje_izni.onbellegi_temizle()
 
     girdiler: dict = {
         "method": yontem,
@@ -61,16 +74,31 @@ def cagir(
     frappe.local.form_dict = frappe._dict({"yol": yol, **(sorgu or {})})
     frappe.db.savepoint(ISTEK_NOKTASI)
     geri_al = frappe.db.rollback
+    # Gerçek istekte bayrak boş başlar. Test bitince önceki değer geri konur.
+    onceki_bayrak = frappe.local.flags.commit
+    frappe.local.flags.commit = False
 
     def noktaya_don(*, save_point: str | None = None, **_):
         geri_al(save_point=save_point or ISTEK_NOKTASI)
 
+    son_istek.update(bayrak=False, kesinlestirme=0)
+
+    def noktayi_tasi():
+        # Uç işlemi kendisi kesinleştirdi. O ana kadar yazılanlar kalır, sonraki geri alma bu noktaya döner.
+        frappe.db.savepoint(ISTEK_NOKTASI)
+        son_istek.kesinlestirme += 1
+
     try:
-        with patch.object(frappe.db, "rollback", noktaya_don), patch.object(frappe.db, "commit", lambda: None):
+        with patch.object(frappe.db, "rollback", noktaya_don), patch.object(frappe.db, "commit", noktayi_tasi):
             yanit = rest.yonlendir()
+        son_istek.bayrak = bool(frappe.local.flags.commit)
+        if yontem.upper() not in YAZAN_YONTEMLER and not frappe.local.flags.commit:
+            # Frappe okuma isteğinin yazdıklarını geri alır.
+            geri_al(save_point=ISTEK_NOKTASI)
     finally:
         frappe.local.request = onceki_istek
         frappe.local.form_dict = onceki_form
+        frappe.local.flags.commit = onceki_bayrak
     ham = yanit.get_data()
     tur = yanit.headers.get("Content-Type", "")
     cozulen = json.loads(ham) if ham and "json" in tur else ham
@@ -83,6 +111,39 @@ IKINCI_PROJE_KULLANICILARI = {
     "sahip": ("sahip.segika@ornek.test", "Sales Manager", None),
     "ortak": ("ortak.segika@ornek.test", "Sales User", "segika-cozum-01"),
 }
+
+
+# İkinci projenin öteki rolleri. Örnek veride yoktur. Test gerektiğinde açar. Rol -> (e-posta, Frappe CRM rolü, ortak kodu).
+IKINCI_PROJE_EK_KULLANICILARI = {
+    "muhasebe": ("muhasebe.segika@ornek.test", "Sales Manager", None),
+    "operasyon": ("operasyon.segika@ornek.test", "Sales Manager", None),
+    "ag-lideri": ("lider.segika@ornek.test", "Sales User", "segika-cozum-03"),
+}
+
+
+def ikinci_proje_ekibini_kur() -> dict[str, str]:
+    """İkinci projenin beş rolünü de hazırlar: sahip, ortak, muhasebe, operasyon ve ağ lideri. `rol -> kullanıcı` döner.
+
+    İşlev testin geri alma noktası içinde çağrılır. Test bitince eklenen kullanıcılar geri alınır.
+    """
+    sonuc = ikinci_proje_kur()
+    onceki = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        for rol, (eposta, frappe_rolu, ortak_kodu) in IKINCI_PROJE_EK_KULLANICILARI.items():
+            if not frappe.db.exists("User", eposta):
+                kullanici = frappe.get_doc(
+                    {"doctype": "User", "email": eposta, "first_name": rol.capitalize(), "last_name": "Segika", "send_welcome_email": 0, "enabled": 1}
+                ).insert()
+                kullanici.add_roles(frappe_rolu)
+            if not frappe.db.exists("SP Kullanici Profili", eposta):
+                frappe.get_doc(
+                    {"doctype": "SP Kullanici Profili", "kullanici": eposta, "rol": rol, "proje": IKINCI_PROJE, "ortak_kodu": ortak_kodu}
+                ).insert()
+            sonuc[rol] = eposta
+        return sonuc
+    finally:
+        frappe.set_user(onceki)
 
 
 def ikinci_proje_kur() -> dict[str, str]:

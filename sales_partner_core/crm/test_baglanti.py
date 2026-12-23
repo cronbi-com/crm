@@ -20,6 +20,9 @@ from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.crm import baglanti, kayitlar
 from sales_partner_core.crm.test_crm import LIDER, ORTAK, CrmTesti
 
+# Örnek kullanıcıların projesi. Bağlantı ayarı projeye aittir.
+PROJE = "istoc"
+
 GOOGLE = "frappe.integrations.doctype.google_calendar.google_calendar.get_google_calendar_object"
 YETKI_ADRESI = "https://saglayici.ornek.test/yetki"
 GOREV_ALANLARI = {"baslik": "Kataloğu gönderin.", "bitis_tarihi": "2026-11-20", "hatirlatma": True}
@@ -70,7 +73,8 @@ class BaglantiTesti(CrmTesti):
                 **alanlar,
             }
         ).insert()
-        frappe.db.set_single_value(baglanti.AYAR_TABLOSU, baglanti.TURLER[tur]["alan"], kayit.name)
+        # Bağlantı projenin ayar kaydında yazar. Örnek kullanıcılar `istoc` projesindedir.
+        frappe.db.set_value(baglanti.AYAR_TABLOSU, PROJE, baglanti.TURLER[tur]["alan"], kayit.name)
         self.uygulamalar[tur] = kayit.name
         self.ol(ORTAK)
         return kayit.name

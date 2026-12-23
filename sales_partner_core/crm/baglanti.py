@@ -14,7 +14,8 @@ Hazır özellikler:
 - Microsoft Takvim: Frappe 15'te hazır bağ yoktur. Bu modül Microsoft Graph adresini çağırır.
   Erişim belirteci yine `Connected App` kaydından gelir. Bu yol gerçek bir Microsoft hesabıyla hiç denenmedi.
 
-Hangi `Connected App` kaydının hangi bağlantıya ait olduğu `SP Eposta Ayarlari` kaydında yazar.
+Hangi `Connected App` kaydının hangi bağlantıya ait olduğu projenin `SP Eposta Ayarlari` kaydında yazar.
+Her projenin kendi kaydı vardır. Kullanıcının bağlantısı kendi projesinin kaydından kurulur.
 Yönetici kaydı seçmediyse bağlantı "kurulmadı" sayılır. Kullanıcı bağlantıyı başlatamaz.
 
 Zamanlanmış iş yoktur. Bu uygulama zamanlanmış iş eklemez.
@@ -39,7 +40,7 @@ from sales_partner_core.bicim import gun_metni
 from sales_partner_core.crm.bildirim import SAHIP_ALANLARI
 from sales_partner_core.crm.depo import gun, simdi
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI
-from sales_partner_core.crm.yetki import izinler
+from sales_partner_core.crm.yetki import izinler, kullanicinin_projesi
 
 AYAR_TABLOSU = "SP Eposta Ayarlari"
 GOREV = "CRM Task"
@@ -96,15 +97,27 @@ def _tanim(tur) -> dict:
 # --- Yöneticinin kurduğu OAuth istemcisi -------------------------------------------------
 
 
-def uygulama(tur: str):
-    """Bağlantının `Connected App` kaydı. Yönetici kaydı kurmadıysa `None` döner.
+def uygulama_adi(tur: str, proje: str | None) -> str | None:
+    """Projenin bu bağlantı için seçtiği `Connected App` kaydının adı. Proje seçmediyse `None` döner."""
+    if not proje:
+        return None
+    # Sistem işi: ayar kaydını her kullanıcı dolaylı okur. Kayıt adıyla okunur. Ad projenin kodudur.
+    return frappe.db.get_value(AYAR_TABLOSU, proje, TURLER[tur]["alan"])
+
+
+def uygulama(tur: str, kullanici: str | None):
+    """Kullanıcının projesindeki bağlantının `Connected App` kaydı. Proje `SP Kullanici Profili` kaydından gelir."""
+    return proje_uygulamasi(tur, kullanicinin_projesi(kullanici))
+
+
+def proje_uygulamasi(tur: str, proje: str | None):
+    """Projenin bağlantısının `Connected App` kaydı. Yönetici kaydı kurmadıysa `None` döner.
 
     Kayıt eksikse de `None` döner: istemci kimliği, gizli anahtar, yetki adresi ya da belirteç adresi yoksa.
     Google Takvim için Frappe'nin `Google Settings` kaydı da açık olmalıdır. Hazır eşitleme o kaydı kullanır.
     """
-    tanim = _tanim(tur)
-    # Sistem işi: ayar kaydını her kullanıcı dolaylı okur. Yanıta yalnız bağlantının durumu çıkar.
-    ad = frappe.db.get_single_value(AYAR_TABLOSU, tanim["alan"])
+    _tanim(tur)
+    ad = uygulama_adi(tur, proje)
     if not ad or not frappe.db.exists("Connected App", ad):
         return None
     kayit = frappe.get_doc("Connected App", ad)
@@ -127,7 +140,7 @@ def belirtec(tur: str, kullanici: str):
 
     Süresi dolan belirteci Frappe yeniler: `get_active_token`.
     """
-    kayit = uygulama(tur)
+    kayit = uygulama(tur, kullanici)
     if not kayit:
         return None
     onbellek = kayit.get_token_cache(kullanici)
@@ -147,7 +160,7 @@ def hatali_yap(tur: str, kullanici: str) -> None:
 
 def _onbellek_adi(tur: str, kullanici: str) -> str | None:
     """Kullanıcının `Token Cache` kaydının adı. Frappe adı uygulamadan ve kullanıcıdan kurar."""
-    ad = frappe.db.get_single_value(AYAR_TABLOSU, TURLER[tur]["alan"])
+    ad = uygulama_adi(tur, kullanicinin_projesi(kullanici))
     return f"{ad}-{kullanici}" if ad else None
 
 
@@ -158,7 +171,7 @@ def kayit_durumu(tur: str, kullanici: str) -> dict:
     kaydına bakılmaz. Belirteç yoksa `bagli-degil`, sağlayıcı belirteci geri çevirdiyse `hata`, yoksa `bagli` olur.
     """
     bos = {"durum": "bagli-degil", "adres": None, "son_esitleme": None}
-    kayit = uygulama(tur)
+    kayit = uygulama(tur, kullanici)
     if not kayit:
         return {**bos, "durum": "kurulmadi"}
     onbellek = kayit.get_token_cache(kullanici)
@@ -183,16 +196,17 @@ def bagli_takvimler(kullanici: str | None) -> list[str]:
     return [t["ad"] for tur, t in TURLER.items() if t["is"] == "takvim" and bagli_mi(tur, kullanici)]
 
 
-def takvim_baglilari() -> dict[str, list[str]]:
-    """Kullanıcı -> bağlı takvimlerinin adları. Liste yanıtı bütün sorumlular için bunu bir kez okur.
+def takvim_baglilari(proje: str | None) -> dict[str, list[str]]:
+    """Kullanıcı -> bağlı takvimlerinin adları. Liste yanıtı projenin bütün sorumluları için bunu bir kez okur.
 
     Bağlı takvim, belirteci olan ve `hata` durumunda olmayan bağlantıdır. Kural `kayit_durumu` ile aynıdır.
+    Bağlantı çağıranın projesinin ayarından okunur. Başka projenin bağlantısı sonuca girmez.
     """
     sonuc: dict[str, list[str]] = {}
     for tur, tanim in TURLER.items():
         if tanim["is"] != "takvim":
             continue
-        kayit = uygulama(tur)
+        kayit = proje_uygulamasi(tur, proje)
         if not kayit:
             continue
         # Sistem işi: belirteç tablosu iç tablodur. Yanıta yalnız görevin takvimde olup olmadığı çıkar.
@@ -278,7 +292,7 @@ def durumlar(b: Baglam) -> dict:
     kurulum = []
     if izinler(b)["ayar_yonetebilir"]:
         for tur, tanim in TURLER.items():
-            kuruldu = bool(uygulama(tur))
+            kuruldu = bool(proje_uygulamasi(tur, b.proje))
             cumle = (
                 f"{tanim['ad']} bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir."
                 if kuruldu
@@ -314,7 +328,7 @@ def baslat(b: Baglam, tur: str, govde=None) -> dict:
     Hesap zaten bağlıysa uç yine adres döner. Kullanıcı hesabını yeniden bağlayabilir.
     """
     _tanim(tur)
-    kayit = uygulama(tur)
+    kayit = proje_uygulamasi(tur, b.proje)
     if not kayit:
         raise kurulmadi()
     donus_yolu = donus_yolunu_denetle(govde.get("donus_yolu") if isinstance(govde, dict) else None)
@@ -333,7 +347,7 @@ def kaldir(b: Baglam, tur: str) -> dict:
     Eski e-postalar kayıtların geçmişinde kalır.
     """
     tanim = _tanim(tur)
-    ad = frappe.db.get_single_value(AYAR_TABLOSU, tanim["alan"])
+    ad = uygulama_adi(tur, b.proje)
     onbellek = f"{ad}-{b.kullanici}" if ad else None
     if onbellek and frappe.db.exists("Token Cache", onbellek):
         # Hedef, oturumdaki kullanıcının kendi belirtecidir. Kayıt adı uygulamadan ve kullanıcıdan kurulur.
@@ -359,7 +373,7 @@ def belirtec_degisti(doc, method=None) -> None:
 
     Frappe belirteci sağlayıcıdan dönüşte yazar. Kanca Frappe'nin dönüş ucunu hiçbir zaman durdurmaz.
     """
-    tur = _uygulamanin_turu(doc.get("connected_app"))
+    tur = _uygulamanin_turu(doc.get("connected_app"), doc.get("user"))
     if not tur or not doc.get("user") or not doc.get_password("access_token", False):
         return
     if doc.get(HATA_ALANI):
@@ -387,7 +401,7 @@ def baglantiyi_kur(tur: str, kullanici: str) -> None:
     İş bir kez çalışır, zamanlanmış iş değildir. Kurulum yarıda kalırsa yazılanlar geri alınır ve hata kaydı açılır.
     Sağlayıcı izni geri çevirirse bağlantı `hata` durumuna alınır.
     """
-    kayit = uygulama(tur)
+    kayit = uygulama(tur, kullanici)
     onbellek = kayit.get_token_cache(kullanici) if kayit else None
     if not onbellek or not onbellek.get_password("access_token", False):
         return
@@ -445,11 +459,12 @@ def hatayi_kaydet(nokta: str, baslik: str, ayrinti: str) -> None:
         frappe.logger("sales_partner_core").exception("%s. %s", baslik, ayrinti)
 
 
-def _uygulamanin_turu(uygulama_adi) -> str | None:
-    if not uygulama_adi:
+def _uygulamanin_turu(ad, kullanici: str | None) -> str | None:
+    """`Connected App` kaydı kullanıcının projesinde hangi bağlantıdır? Projenin seçmediği kayıt `None` döner."""
+    if not ad:
         return None
-    ayar = frappe.get_single(AYAR_TABLOSU)
-    return next((tur for tur, tanim in TURLER.items() if ayar.get(tanim["alan"]) == uygulama_adi), None)
+    proje = kullanicinin_projesi(kullanici)
+    return next((tur for tur in TURLER if uygulama_adi(tur, proje) == ad), None)
 
 
 def hesap_adresi(kayit, onbellek) -> str:
@@ -511,6 +526,8 @@ def posta_hesabini_kur(tur: str, onbellek, adres: str | None = None) -> str:
             "incoming_port": 993,
             "email_sync_option": "UNSEEN",
             "enable_outgoing": 0,
+            # Kutu, sahibinin projesine aittir.
+            "sp_proje": kullanicinin_projesi(onbellek.user),
             "default_incoming": 0,
             # Müşteri kaydını CRM uçları açar. Gelen e-posta kendiliğinden kişi ya da aday açmaz.
             "create_contact": 0,
@@ -532,10 +549,11 @@ def google_takvimini_kur(onbellek) -> str:
         belge.calendar_name = f"Sales Partner {onbellek.user}"
         belge.user = onbellek.user
     belge.update({"enable": 1, "pull_from_google_calendar": 1, "push_to_google_calendar": 1})
-    yenileme = onbellek.get_password("refresh_token", False)
-    if yenileme:
+    # Açık belirteç adında `token` geçen değişkende durur. Frappe hata günlüğünde bu adı maskeler.
+    yenileme_token = onbellek.get_password("refresh_token", False)
+    if yenileme_token:
         # Hazır eşitleme yenileme belirtecini kendi `Password` alanından okur.
-        belge.refresh_token = yenileme
+        belge.refresh_token = yenileme_token
     # Sistem işi: takvim kaydı kullanıcının kendi belirteciyle kurulur.
     belge.save(ignore_permissions=True)
     return belge.name
@@ -841,7 +859,7 @@ def baglantiyi_esitle(tur: str, kullanici: str) -> None:
     frappe.db.savepoint(ESITLEME_NOKTASI)
     try:
         if tanim["is"] == "posta":
-            ad = frappe.db.get_single_value(AYAR_TABLOSU, tanim["alan"])
+            ad = uygulama_adi(tur, kullanicinin_projesi(kullanici))
             suzgec = {"connected_app": ad, "connected_user": kullanici, "enable_incoming": 1}
             for hesap in frappe.get_all("Email Account", filters=suzgec, pluck="name"):
                 frappe.get_doc("Email Account", hesap).receive()

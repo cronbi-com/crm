@@ -241,6 +241,17 @@ HAREKETLER = [
     (28, "firsat", "FRS-0009", "kayit", C, "2026-10-15", None, 0),
 ]
 
+# Kişilerle yapılan örnek görüşmeler. Kişi çizelgesi bu görüşmeleri sayar. Bu satırlar denetim kaydına eklenmez.
+KISI_GORUSMELERI = [
+    (29, "kisi", "KSI-0001", "arama", A, "2026-11-16", None, 0),
+    (30, "kisi", "KSI-0001", "eposta", A, "2026-11-16", None, 0),
+    (31, "kisi", "KSI-0001", "toplanti", A, "2026-11-18", None, 0),
+    (32, "kisi", "KSI-0003", "ziyaret", A, "2026-11-17", None, 0),
+    (33, "kisi", "KSI-0006", "arama", B, "2026-11-17", None, 0),
+]
+# Tamamlanan örnek görevin tamamlandığı gün: görev kodu -> gün.
+GOREV_TAMAMLANMA_GUNLERI = {"GRV-0006": "2026-11-12"}
+
 # Kayıtlara harcanan süreler: (kayıt türü, kayıt kodu, gün, dakika). Süreyi kaydın sahibi girmiştir.
 ZAMAN_KAYITLARI = [
     ("firsat", "FRS-0001", "2026-11-10", 60),
@@ -270,19 +281,80 @@ OTOMASYON_OZELLIKLERI = [
 ]
 TESVIK_OZELLIKLERI = ["SGK teşvik hesaplama"]
 # (kod, ad, birim fiyat, özellikler). Bütün fiyatlar örnek değerdir. Gerçek fiyatı işletme sahibi girer.
-# Son üç ürün Segika paketleridir.
+# Katalog projeye aittir. Bu beş ürün birinci projenin kataloğudur. Üç Segika paketi ikinci projededir.
 URUNLER = [
     ("URN-0001", "Başlangıç paketi (yıllık)", 24000, []),
     ("URN-0002", "Mağaza paketi (yıllık)", 48000, []),
     ("URN-0003", "Kurumsal paket (yıllık)", 96000, []),
     ("URN-0004", "Ek kullanıcı (yıllık)", 3600, []),
     ("URN-0005", "Kurulum ve eğitim", 7500, []),
+]
+# Örnek kurlar: bir birimin Türk lirası karşılığı.
+KURLAR = {"USD": 40, "EUR": 44}
+
+# --- İkinci örnek proje ------------------------------------------------------------------
+# Sitede iki işletme birlikte çalışabilir. Ayarlar ve kayıtlar projeye aittir.
+# İkinci proje yerel sitede bu ayrımı gösterir. Değerler ön yüzün örnek API'sindeki Segika projesinin değerleridir.
+# Kaynak: `crmVeri.ts`, `crmSegikaVeri.ts`, `crmEpostaVeri.ts`, `crmYonetimVeri.ts` ve `crmDestekVeri.ts`.
+IKINCI_PROJE = {"kod": "segika", "ad": "Segika"}
+# (e-posta, ad, soyad, rol, Frappe CRM rolü, ortak kodu). Adresler `sinama.py` dosyasındaki adreslerle aynıdır.
+# Örnek API'de Segika'nın beş kullanıcısı vardır. Burada iki kullanıcı vardır: bir hesap tek projeye bağlanır.
+IKINCI_PROJE_KULLANICILARI = [
+    ("sahip.segika@ornek.test", "Sahip", "Segika", "sahip", "Sales Manager", None),
+    ("ortak.segika@ornek.test", "Ortak", "Segika", "ortak", "Sales User", "segika-cozum-01"),
+]
+IKINCI_PROJE_ORTAGI = "ortak.segika@ornek.test"
+# Üç Segika paketi eski kodlarını korur. Bu yüzden birinci projenin sıradaki ürün kodu URN-0009 olur.
+IKINCI_PROJE_URUNLERI = [
     ("URN-0006", "Teşvik", 30000, TESVIK_OZELLIKLERI),
     ("URN-0007", "Otomasyon", 60000, OTOMASYON_OZELLIKLERI),
     ("URN-0008", "Teşvik + Otomasyon", 80000, [*TESVIK_OZELLIKLERI, *OTOMASYON_OZELLIKLERI]),
 ]
-# Örnek kurlar: bir birimin Türk lirası karşılığı.
-KURLAR = {"USD": 40, "EUR": 44}
+IKINCI_PROJE_KURLARI = {"USD": 42, "EUR": 48}
+IKINCI_PROJE_EPOSTA_AYARLARI = {
+    "gonderim_yolu": "frappe-hesabi",
+    "eposta_hesabi": "Segika Mailgun",
+    "gonderen_adi": "Segika",
+    "gonderen_adresi": "satis@segika.ornek.test",
+    "gonderen_kisi": "kullanici",
+    "yanit_adresi": "destek@segika.ornek.test",
+    "api_tabani": "https://api.eu.mailgun.net",
+    "alan_adi": "mg.segika.ornek.test",
+    "imza_unvani": "Segika danışmanı",
+    "imza_telefonu": "(0555) 000 05 00",
+    "firma_adi": "Segika Örnek A.Ş.",
+    "firma_adresi": "Örnek Ticaret Merkezi Kat 4\nBağcılar, İstanbul",
+    "firma_telefonu": "(0212) 000 05 00",
+    "firma_sitesi": "https://segika.ornek.test",
+    "teklif_kosullari": "Fiyatlara KDV dahildir.\nKurulum ve eğitim ücretsizdir.",
+}
+IKINCI_PROJE_ABONELIGI = {
+    "plan_adi": "Başlangıç",
+    "kullanici_siniri": 6,
+    "donem": "aylik",
+    "donem_tutari": 8000,
+    "durum": "etkin",
+    "bitis_tarihi": "2026-12-15",
+}
+# (kod, ödeme günü, tutar, dekont, durum, bildiren, kararı veren, karar günü). Kod örnek API'deki koddur.
+IKINCI_PROJE_ODEMELERI = [
+    ("ODM-5001", "2026-11-15", 8000, "2026-11-0311", "onaylandi", "sahip.segika@ornek.test", "sahip.segika@ornek.test", "2026-11-16"),
+]
+# Önceliğe göre çözüm süresi, dakika. Birinci proje hazır süreleri kullanır.
+IKINCI_PROJE_COZUM_SURELERI = {"acil": 120, "yuksek": 240, "orta": 720, "dusuk": 2880}
+# İkinci projenin küçük CRM örneği: bir kurum, bir kişi ve bir fırsat. Kodlar örnek API'deki kodlardır.
+# Kodlar 5001'den başlar ve sayaçları ilerletmez. Böylece birinci projenin sıradaki kodu değişmez.
+IKINCI_PROJE_KURUMU = ("KRM-5001", "Marmara Bordro Hizmetleri", "Muhasebe", "İstanbul")
+IKINCI_PROJE_KISISI = ("KSI-5001", "Defne Aydın", "İnsan kaynakları müdürü", "+90 555 000 05 01", "kisi5001@ornek.test")
+IKINCI_PROJE_FIRSATI = {
+    "kod": "FRS-5001",
+    "ad": "Marmara Bordro paket alımı",
+    "tutar": 80000,
+    "asama": "gorusme",
+    "kapanis": "2026-12-10",
+    "kayit": "2026-11-10",
+    "ihtiyac": "Teşvik hesabını ve SGK işlerini tek panelde istiyor.",
+}
 
 # (kod, fırsat, durum, oluşturma günü, geçerlilik günü, ürün, miktar)
 TEKLIFLER = [
@@ -366,6 +438,8 @@ def calistir() -> None:
     _ekleri_ekle(kullanicilar)
     _aboneligi_hazirla()
     _sayaclari_ilerlet()
+    # İkinci proje sayaçlardan sonra kurulur. Böylece kullanıcıları örnek kodlardan sonraki kodu alır.
+    _ikinci_projeyi_hazirla()
     # Örnek kodu boşaltılan eski talep, örnek kodlardan sonraki kodu alır.
     kurulum.eksik_kodlari_ver()
     frappe.db.set_default(ORNEK_VERI_AYARI, 1)
@@ -460,24 +534,37 @@ def _eslesmeleri_hazirla() -> None:
             asama = frappe.get_doc("CRM Deal Status", ad)
             asama.probability = yuzde
             asama.save()
-    for para_birimi, kur in KURLAR.items():
-        if not frappe.db.exists("SP CRM Kur", para_birimi):
-            frappe.get_doc({"doctype": "SP CRM Kur", "para_birimi": para_birimi, "kur": kur}).insert()
+    _kurlari_hazirla(genel_tohum.PROJE["kod"], KURLAR)
 
 
-def _urunleri_hazirla() -> None:
-    for kod, ad, fiyat, ozellikler in URUNLER:
-        if not frappe.db.exists("CRM Product", kod):
-            frappe.get_doc(
-                {
-                    "doctype": "CRM Product",
-                    "product_code": kod,
-                    "product_name": ad,
-                    "standard_rate": fiyat,
-                    "sp_kdv_yuzdesi": 20,
-                    "sp_ozellikler": "\n".join(ozellikler) or None,
-                }
-            ).insert()
+def _kurlari_hazirla(proje: str, kurlar: dict) -> None:
+    """Projenin örnek kurlarını yazar. Kur projeye aittir. Dolu kura dokunmaz."""
+    for para_birimi, kur in kurlar.items():
+        if not frappe.db.exists("SP CRM Kur", {"proje": proje, "para_birimi": para_birimi}):
+            frappe.get_doc({"doctype": "SP CRM Kur", "proje": proje, "para_birimi": para_birimi, "kur": kur}).insert()
+
+
+def _urunleri_hazirla(proje: str | None = None, urunler: list | None = None) -> None:
+    """Projenin örnek kataloğunu yazar. Ürün projeye aittir. Var olan ürüne dokunmaz."""
+    proje = proje or genel_tohum.PROJE["kod"]
+    for kod, ad, fiyat, ozellikler in URUNLER if urunler is None else urunler:
+        if frappe.db.exists("CRM Product", kod):
+            if frappe.db.get_value("CRM Product", kod, "sp_proje") != proje:
+                # Bu kodlar örnek ürünlere ayrılmıştır. Eski örnek kurulumda ürünün projesi yoktur ya da farklıdır.
+                # Yalnız proje yazılır, ürünün kuralları bu alanla ilgilenmez.
+                frappe.db.set_value("CRM Product", kod, "sp_proje", proje, update_modified=False)
+            continue
+        frappe.get_doc(
+            {
+                "doctype": "CRM Product",
+                "product_code": kod,
+                "product_name": ad,
+                "standard_rate": fiyat,
+                "sp_kdv_yuzdesi": 20,
+                "sp_ozellikler": "\n".join(ozellikler) or None,
+                "sp_proje": proje,
+            }
+        ).insert()
 
 
 def _var(tablo: str, kod: str) -> bool:
@@ -610,6 +697,10 @@ def _gorevleri_ekle() -> None:
                 "sp_kod": kod,
             }
         ).insert()
+    for kod, tarih in GOREV_TAMAMLANMA_GUNLERI.items():
+        # Yalnız tamamlanma günü yazılır. Görevin kuralları bu alanla ilgilenmez.
+        if not frappe.db.get_value("CRM Task", {"sp_kod": kod}, "sp_tamamlanma"):
+            frappe.db.set_value("CRM Task", {"sp_kod": kod}, "sp_tamamlanma", tarih, update_modified=False)
 
 
 def _notlari_ekle(kullanicilar: dict) -> None:
@@ -631,7 +722,7 @@ def _notlari_ekle(kullanicilar: dict) -> None:
 
 
 def _hareketleri_ekle(kullanicilar: dict) -> None:
-    for no, tur, kayit, olay, yapan, tarih, ek, asama in HAREKETLER:
+    for no, tur, kayit, olay, yapan, tarih, ek, asama in (*HAREKETLER, *KISI_GORUSMELERI):
         ad = f"HRK-{no:04d}"
         if frappe.db.exists("SP CRM Hareket", ad):
             continue
@@ -723,27 +814,41 @@ def _epostayi_hazirla() -> None:
     Hesabın parolası yoktur. Bu hesap gerçek e-posta gönderemez.
     Yerel sitede `mute_emails` ayarı da açıktır. Kuyruğa giren e-posta gönderilmez.
     """
-    hesap = EPOSTA_AYARLARI["eposta_hesabi"]
+    _proje_epostasini_hazirla(genel_tohum.PROJE["kod"], EPOSTA_AYARLARI)
+
+
+def _proje_epostasini_hazirla(proje: str, ayarlar: dict) -> None:
+    """Projenin örnek e-posta ayarlarını ve örnek gönderim hesabını yazar. Dolu ayara dokunmaz.
+
+    Ayar da hesap da projeye aittir. Bir proje başka projenin hesabıyla e-posta gönderemez.
+    """
+    hesap = ayarlar["eposta_hesabi"]
     if not frappe.db.exists("Email Account", hesap):
         belge = frappe.get_doc(
             {
                 "doctype": "Email Account",
                 "email_account_name": hesap,
-                "email_id": EPOSTA_AYARLARI["gonderen_adresi"],
+                "email_id": ayarlar["gonderen_adresi"],
                 "enable_outgoing": 1,
                 "smtp_server": "smtp.mailgun.org",
                 "smtp_port": 587,
                 "use_tls": 1,
                 "awaiting_password": 1,
+                "sp_proje": proje,
             }
         )
         # Frappe hesabı kaydederken SMTP sunucusuna bağlanmayı dener. Örnek hesabın parolası yoktur.
         # Bu yüzden yalnız bu örnek kayıtta doğrulama atlanır. Gerçek hesabı yönetici Frappe ekranından açar.
         belge.flags.ignore_validate = True
         belge.insert()
-    ayar = frappe.get_single("SP Eposta Ayarlari")
-    if not ayar.gonderen_adresi:
-        ayar.update(EPOSTA_AYARLARI)
+    elif not frappe.db.get_value("Email Account", hesap, "sp_proje"):
+        # Eski örnek hesapta proje yoktur. Yalnız proje yazılır, hesabın kuralları bu alanla ilgilenmez.
+        frappe.db.set_value("Email Account", hesap, "sp_proje", proje, update_modified=False)
+    if not frappe.db.exists("SP Eposta Ayarlari", proje):
+        frappe.get_doc({"doctype": "SP Eposta Ayarlari", "proje": proje, **ayarlar}).insert()
+    elif not frappe.db.get_value("SP Eposta Ayarlari", proje, "gonderen_adresi"):
+        ayar = frappe.get_doc("SP Eposta Ayarlari", proje)
+        ayar.update(ayarlar)
         ayar.save()
 
 
@@ -1003,17 +1108,31 @@ def _ekleri_ekle(kullanicilar: dict) -> None:
         )
 
 
+def _plani_hazirla(proje: str, plan_alanlari: dict) -> None:
+    """Projenin örnek planını yazar. Abonelik projeye aittir. Dolu plana dokunmaz."""
+    if not frappe.db.exists("SP CRM Abonelik", proje):
+        frappe.get_doc({"doctype": "SP CRM Abonelik", "proje": proje, **plan_alanlari}).insert()
+    elif not frappe.db.get_value("SP CRM Abonelik", proje, "plan_adi"):
+        plan = frappe.get_doc("SP CRM Abonelik", proje)
+        plan.update(plan_alanlari)
+        plan.save()
+
+
 def _aboneligi_hazirla() -> None:
     """Örnek planı ve örnek ödeme bildirimini yazar. Dolu plana dokunmaz."""
-    plan = frappe.get_doc("SP CRM Abonelik")
-    if not plan.plan_adi:
-        plan.update(ABONELIK)
-        plan.save()
-    for kod, odeme_tarihi, tutar, dekont, durum, bildiren, karar_veren, karar_tarihi in ODEME_BILDIRIMLERI:
+    proje = genel_tohum.PROJE["kod"]
+    _plani_hazirla(proje, ABONELIK)
+    _odemeleri_ekle(proje, ODEME_BILDIRIMLERI)
+
+
+def _odemeleri_ekle(proje: str, odemeler: list) -> None:
+    """Projenin örnek ödeme bildirimlerini yazar. Bildirim projesini taşır. Var olan bildirime dokunmaz."""
+    for kod, odeme_tarihi, tutar, dekont, durum, bildiren, karar_veren, karar_tarihi in odemeler:
         _adli_kayit(
             "SP CRM Odeme Bildirimi",
             kod,
             {
+                "proje": proje,
                 "odeme_tarihi": odeme_tarihi,
                 "tutar": tutar,
                 "dekont_no": dekont,
@@ -1027,6 +1146,106 @@ def _aboneligi_hazirla() -> None:
         )
 
 
+def _ikinci_projeyi_hazirla() -> None:
+    """İkinci örnek projeyi kurar: iki kullanıcı, katalog, kur, e-posta ayarları ve abonelik.
+
+    Böylece yerel sitede iki işletmenin ayarları yan yana görünür. Her işletme yalnız kendi ayarını görür.
+    İşlev yeniden çalışınca zarar vermez. Var olan kullanıcıya ve dolu ayara dokunmaz.
+    """
+    proje = IKINCI_PROJE["kod"]
+    if not frappe.db.exists("SP Proje", proje):
+        frappe.get_doc({"doctype": "SP Proje", **IKINCI_PROJE}).insert()
+    parola = os.environ.get("SP_ORNEK_PAROLA")
+    for eposta, ad, soyad, rol, frappe_rolu, ortak_kodu in IKINCI_PROJE_KULLANICILARI:
+        if not frappe.db.exists("User", eposta):
+            frappe.get_doc(
+                {
+                    "doctype": "User",
+                    "email": eposta,
+                    "first_name": ad,
+                    "last_name": soyad,
+                    "send_welcome_email": 0,
+                    "enabled": 1,
+                }
+            ).insert()
+            if parola:
+                update_password(eposta, parola)
+        if not frappe.db.exists("SP Kullanici Profili", eposta):
+            frappe.get_doc(
+                {
+                    "doctype": "SP Kullanici Profili",
+                    "kullanici": eposta,
+                    "rol": rol,
+                    "proje": proje,
+                    "ortak_kodu": ortak_kodu,
+                }
+            ).insert()
+        _rol_ver(eposta, frappe_rolu)
+    _urunleri_hazirla(proje, IKINCI_PROJE_URUNLERI)
+    _kurlari_hazirla(proje, IKINCI_PROJE_KURLARI)
+    _proje_epostasini_hazirla(proje, IKINCI_PROJE_EPOSTA_AYARLARI)
+    _plani_hazirla(proje, IKINCI_PROJE_ABONELIGI)
+    _odemeleri_ekle(proje, IKINCI_PROJE_ODEMELERI)
+    for oncelik, dakika in IKINCI_PROJE_COZUM_SURELERI.items():
+        if not frappe.db.exists("SP Destek SLA", {"proje": proje, "oncelik": oncelik}):
+            frappe.get_doc(
+                {"doctype": "SP Destek SLA", "proje": proje, "oncelik": oncelik, "etkin": 1, "cozum_dakika": dakika}
+            ).insert()
+    _ikinci_projenin_kayitlarini_ekle()
+
+
+def _ikinci_projenin_kayitlarini_ekle() -> None:
+    """İkinci projenin örnek kurumunu, kişisini ve fırsatını ekler. Kayıtların sahibi ikinci projenin ortağıdır."""
+    sahip = IKINCI_PROJE_ORTAGI
+    kurum_kodu, kurum_adi, sektor, sehir = IKINCI_PROJE_KURUMU
+    if not _var("CRM Organization", kurum_kodu):
+        if not frappe.db.exists("CRM Industry", sektor):
+            frappe.get_doc({"doctype": "CRM Industry", "industry": sektor}).insert()
+        frappe.get_doc(
+            {
+                "doctype": "CRM Organization",
+                "organization_name": kurum_adi,
+                "industry": sektor,
+                "sp_sehir": sehir,
+                "sp_sahip": sahip,
+                "sp_kod": kurum_kodu,
+            }
+        ).insert()
+    kisi_kodu, ad, unvan, telefon, eposta = IKINCI_PROJE_KISISI
+    if not _var("Contact", kisi_kodu):
+        ilk_ad, _, soyad = ad.partition(" ")
+        frappe.get_doc(
+            {
+                "doctype": "Contact",
+                "first_name": ilk_ad,
+                "last_name": soyad,
+                "designation": unvan,
+                "company_name": _ad("kurum", kurum_kodu),
+                "email_ids": [{"email_id": eposta, "is_primary": 1}],
+                "phone_nos": [{"phone": telefon, "is_primary_mobile_no": 1}],
+                "sp_sahip": sahip,
+                "sp_kod": kisi_kodu,
+            }
+        ).insert()
+    f = IKINCI_PROJE_FIRSATI
+    if not _var("CRM Deal", f["kod"]):
+        belge = frappe.get_doc(
+            {
+                "doctype": "CRM Deal",
+                "organization": _ad("kurum", kurum_kodu),
+                "contacts": [{"contact": _ad("kisi", kisi_kodu), "is_primary": 1}],
+                "deal_value": f["tutar"],
+                "status": frappe.db.get_value("CRM Deal Status", {"sp_kod": f["asama"]}, "name"),
+                "expected_closure_date": f["kapanis"],
+                "deal_owner": sahip,
+                "sp_ad": f["ad"],
+                "sp_ihtiyac": f["ihtiyac"],
+                "sp_kod": f["kod"],
+            }
+        ).insert()
+        _gecmise_tasi("CRM Deal", belge.name, f["kayit"])
+
+
 def _sayaclari_ilerlet() -> None:
     """Sıradaki kod örnek kodlarla çakışmasın diye kod sayaçlarını ilerletir."""
     en_buyuk = {
@@ -1036,7 +1255,7 @@ def _sayaclari_ilerlet() -> None:
         "KSI": len(KISILER),
         "GRV": len(GOREVLER),
         "NOT": len(NOTLAR),
-        "HRK": len(HAREKETLER),
+        "HRK": len(HAREKETLER) + len(KISI_GORUSMELERI),
         "TKL": len(TEKLIFLER),
         "TLP": len(TALEPLER),
         "BLD": len(BILDIRIMLER),

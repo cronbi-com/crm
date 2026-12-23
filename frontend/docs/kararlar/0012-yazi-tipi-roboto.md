@@ -23,4 +23,5 @@ Türkçe metinde "ğ", "ş" ve "İ" gibi harfler vardır. Bu harfler Latin Exten
 
 - `@fontsource/outfit` paketi kaldırıldı.
 - Yazı tipini sınayan testler Roboto'yu arar.
-- Yönetim panelinin kendi yazı tipi bu kararın dışındadır. Panelin içindeki CRM modülü Roboto ile çizilir.
+- Yönetim panelinin kendi yazı tipi bu kararın dışındadır. Proje sahibi bunu 23 Aralık 2026 Çarşamba günü onayladı.
+- Panelin içindeki CRM modülü Roboto ile çizilir.

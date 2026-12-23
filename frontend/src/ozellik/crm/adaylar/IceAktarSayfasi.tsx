@@ -11,7 +11,7 @@ import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
-import { Bolum, GeriBaglantisi } from '../ortak/parcalar';
+import { Bilgiler, Bolum, GeriBaglantisi } from '../ortak/parcalar';
 import { useIzinler } from '../ortak/useIzinler';
 import { useFormSemasiSorgusu, type IceAktarmaListesi } from '../sorgular';
 import { useIceAktarma, type IceAktarmaModeli } from './useIceAktarma';
@@ -87,6 +87,7 @@ export default function IceAktarSayfasi({ adresKimligi }: { adresKimligi: string
       <Bolum baslik={t('crm:aktarim.dosyaBasligi')}>
         <p className={stiller.cumle}>{model.metinler.dosyaAciklama}</p>
         <p className={stiller.ikincilCumle}>{t('crm:aktarim.dosyaExcel')}</p>
+        <p className={stiller.ikincilCumle}>{t('crm:aktarim.dosyaOzelAlan')}</p>
         {/* Dosya girdisi ekranda görünmez. Düğme girdiyi açar. Ekran okuyucu girdinin etiketini okur. */}
         <input
           ref={girdi}
@@ -130,6 +131,8 @@ export default function IceAktarSayfasi({ adresKimligi }: { adresKimligi: string
                   </div>
                   {satir.ad ? <p className={stiller.cumle}>{satir.ad}</p> : null}
                   <p className={stiller.ikincilCumle}>{satir.cumle}</p>
+                  {/* Sunucunun bu satırdan okuduğu özel alanlar. Kayıt sayfasındaki gibi yazar. */}
+                  {satir.ozelAlanlar.length > 0 ? <Bilgiler bilgiler={satir.ozelAlanlar} /> : null}
                 </li>
               ))}
             </ol>

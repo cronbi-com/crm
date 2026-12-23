@@ -20,7 +20,8 @@ const GorevGorunumleri = lazy(() => import('./GorevGorunumleri'));
 /**
  * "Görevlerim" sayfası. Açık görevler geciken, bugünkü ve sonraki diye ayrılır.
  * Her görev bağlı olduğu kaydın bağlantısını taşır.
- * Aynı görevler yedi görünümle açılır. Görünüm adreste durur. İlk görünüm listedir.
+ * Liste varsayılan görünümdür. Aynı görevler yedi görünümle daha açılır: tablo, pano, liste ve
+ * ayrıntı, takvim, zaman çizelgesi, özet tablo ve huni. Görünüm adreste durur.
  */
 export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
@@ -45,6 +46,8 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
         return t('crm:gorunum.ad.zaman');
       case 'pivot':
         return t('crm:gorunum.ad.pivot');
+      case 'huni':
+        return t('crm:gorunum.ad.huni');
     }
   }
   function gorunumAciklamasi(kod: GorevGorunumu): string {
@@ -63,14 +66,17 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
         return t('crm:gorevler.gorunum.aciklama.zaman');
       case 'pivot':
         return t('crm:gorevler.gorunum.aciklama.pivot');
+      case 'huni':
+        return t('crm:gorevler.gorunum.aciklama.huni');
     }
   }
-  /** Pano, takvim, zaman çizelgesi ve özet tablo veriyi kendisi ister. Liste boşken de çizilir. */
+  /** Pano, takvim, zaman çizelgesi, özet tablo ve huni veriyi kendisi ister. Liste boşken de çizilir. */
   const kendiVerisiVar =
     gorunum.secili === 'pano' ||
     gorunum.secili === 'takvim' ||
     gorunum.secili === 'zaman' ||
-    gorunum.secili === 'pivot';
+    gorunum.secili === 'pivot' ||
+    gorunum.secili === 'huni';
 
   let govde: ReactNode;
   if (model.yukleniyor) {

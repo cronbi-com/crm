@@ -302,7 +302,7 @@ def takvim_cumlesi(d: Depo, sorumlu: str | None) -> str | None:
         return None
     # Bir istekte bütün sorumluların bağlı takvimleri bir kez okunur.
     if "_bagli_takvimler" not in d.__dict__:
-        d.__dict__["_bagli_takvimler"] = baglanti.takvim_baglilari()
+        d.__dict__["_bagli_takvimler"] = baglanti.takvim_baglilari(d.b.proje)
     takvimler = d.__dict__["_bagli_takvimler"].get(sorumlu)
     if not takvimler:
         return None
@@ -688,7 +688,7 @@ def sema_getir(b: Baglam, form: str) -> dict:
     d = Depo(b)
     # Fırsat ve aday listesi yalnız destek talebi formunda okunur.
     ek = destek.secenekler(d) if form == "destek-talep" else {}
-    sema = form_semasi(form, {**secenekler(d), "urunler": urun_secenekleri(), **ek}, d.ozel_gruplari)
+    sema = form_semasi(form, {**secenekler(d), "urunler": urun_secenekleri(b.proje), **ek}, d.ozel_gruplari)
     if not sema:
         raise kayit_yok()
     return {"tur": form, "sema": sema}
@@ -1317,6 +1317,8 @@ def gorev_guncelle(b: Baglam, kod: str, govde) -> dict:
     )
     if durum != g["durum"]:
         belge.status = "Done" if durum == "tamamlandi" else "Todo"
+        # Sunucu tamamlanma gününü saklar. Yeniden açılan görevde gün silinir.
+        belge.sp_tamamlanma = d.bugun if durum == "tamamlandi" else None
         belge.save()
         yapilan = "tamamladı" if durum == "tamamlandi" else "yeniden açtı"
         denetim_yaz(

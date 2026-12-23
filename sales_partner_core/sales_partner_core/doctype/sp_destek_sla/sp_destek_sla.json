@@ -5,18 +5,28 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
+  "proje",
   "oncelik",
   "etkin",
   "cozum_dakika"
  ],
  "fields": [
   {
+   "fieldname": "proje",
+   "fieldtype": "Link",
+   "label": "Proje",
+   "options": "SP Proje",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "set_only_once": 1
+  },
+  {
    "fieldname": "oncelik",
    "fieldtype": "Select",
    "label": "Öncelik",
    "options": "dusuk\norta\nyuksek\nacil",
    "reqd": 1,
-   "unique": 1,
    "in_list_view": 1
   },
   {
@@ -37,7 +47,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 18:00:00.000000",
+ "modified": "2026-12-23 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP Destek SLA",
@@ -56,7 +66,8 @@
  "sort_field": "creation",
  "sort_order": "DESC",
  "states": [],
- "autoname": "field:oncelik",
- "naming_rule": "By fieldname",
- "track_changes": 1
+ "autoname": "format:{proje}-{oncelik}",
+ "naming_rule": "Expression",
+ "track_changes": 1,
+ "description": "Projenin önceliğe göre çözüm süresi. Kaydın adı proje kodu ile önceliktir."
 }

@@ -20,6 +20,8 @@ from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, S
 from sales_partner_core.hakedis.test_frappe import HakedisTesti
 
 GIZLI = "Segikagizli"
+# Katalog projeye aittir. İkinci projenin teklifi kendi örnek ürünüyle hazırlanır.
+IKINCI_URUN = "URN-0006"
 DOSYA = "Segikagizli dosyanın içeriği.".encode()
 BIRINCI_PROJE = (SAHIP, MUHASEBE, OPERASYON, LIDER, ORTAK)
 # Birinci projenin örnek kayıtları. İkinci projenin yanıtında bu değerler aranır.
@@ -182,7 +184,7 @@ class YalitimTesti(HakedisTesti):
             "crm/teklifler",
             {
                 "firsat_kodu": firsat["kod"],
-                "alanlar": {"para_birimi": "TRY", "gecerlilik_tarihi": "2026-12-15", "kalemler": [{"urun_kodu": "URN-0002", "miktar": 1}]},
+                "alanlar": {"para_birimi": "TRY", "gecerlilik_tarihi": "2026-12-15", "kalemler": [{"urun_kodu": IKINCI_URUN, "miktar": 1}]},
             },
         )
         # Dosyayı işletme sahibi ekler. Böylece ortağa bildirim de yazılır.

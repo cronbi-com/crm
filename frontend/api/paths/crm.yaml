@@ -1572,10 +1572,16 @@ disa_aktar:
     operationId: crmDisaAktar
     tags:
       - crm
-    summary: Bir listeyi CSV dosyası olarak verir.
+    summary: Bir listeyi CSV ya da Excel dosyası olarak verir.
     description: >-
-      Sunucu kullanıcının görebildiği kayıtları CSV olarak döner. Dosya noktalı virgülle ayrılır ve
-      Excel ile açılır. Formül gibi başlayan hücrenin başına kesme işareti konur.
+      Sunucu kullanıcının görebildiği kayıtları dosya olarak döner. `bicim` sorgusu dosya türünü
+      seçer. CSV dosyası noktalı virgülle ayrılır ve UTF-8 işaretiyle başlar. Excel dosyası tek
+      sayfalı bir `.xlsx` dosyasıdır. Sayfanın adı Adaylar, Fırsatlar, Kişiler ya da Kurumlar olur.
+      İki dosyanın başlık satırı, satırları ve sırası aynıdır. Şirketin açık özel alanları da
+      sütundur. CSV dosyasında düz sayı yazan değer Excel dosyasında sayı hücresidir. Öteki bütün
+      değerler metin hücresidir ve CSV hücresiyle aynı metni taşır. Tarih de metin hücresidir. Boş
+      değer boş hücredir. Formül gibi başlayan hücrenin başına iki dosyada da kesme işareti konur.
+      Tanınmayan `bicim` değeri 400 `bicim-gecersiz` döner.
     parameters:
       - name: tur
         in: query
@@ -1588,9 +1594,21 @@ disa_aktar:
             - firsat
             - kisi
             - kurum
+      - name: bicim
+        in: query
+        required: false
+        description: Dosyanın türü. Verilmezse `csv` sayılır.
+        schema:
+          type: string
+          default: csv
+          enum:
+            - csv
+            - xlsx
     responses:
       '200':
-        description: CSV dosyası.
+        description: >-
+          CSV ya da Excel dosyası. Dosyanın adı `Content-Disposition` başlığındadır. Örnek
+          `adaylar.csv` ya da `adaylar.xlsx`.
         headers:
           X-Ornek-Veri:
             $ref: ../openapi.yaml#/components/headers/OrnekVeri
@@ -1598,6 +1616,10 @@ disa_aktar:
           text/csv:
             schema:
               type: string
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema:
+              type: string
+              format: binary
       '400':
         $ref: ../openapi.yaml#/components/responses/GecersizIstek
       '401':
@@ -1652,7 +1674,9 @@ ice_aktar_onizle:
       Sunucu her satırı doğrular ve benzer kayıt arar. Kayıt eklemez. Dosya en çok 500 satır
       olabilir. `liste` alanı kayıt türünü seçer. Aday, kişi ya da kurum. Her türün kendi başlık
       kuralı ve kendi benzer kayıt denetimi vardır. Dosya CSV metni ya da satır listesi olarak
-      gelir. Excel dosyasını ön yüz satır listesine çevirir.
+      gelir. Excel dosyasını ön yüz satır listesine çevirir. Başlığı şirketin açık bir özel alanının
+      adı olan sütun o alana okunur. Değer formun kuralıyla doğrulanır. Eklenecek satır okunan özel
+      alan değerlerini `ozel_alanlar` alanında taşır.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -1689,7 +1713,8 @@ ice_aktar:
     description: >-
       Sunucu yalnız yeni satırları ekler. Benzeri olan ve hatalı satırları atlar. `liste` alanı
       kayıt türünü seçer. Personel üç listede de satış temsilcisini seçer. Dosya CSV metni ya da
-      satır listesi olarak gelir.
+      satır listesi olarak gelir. Başlığı şirketin açık bir özel alanının adı olan sütun kaydın o
+      alanına yazılır.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -2905,7 +2930,9 @@ sayim:
     summary: Bir listenin özet sayım tablosunu getirir.
     description: >-
       Sunucu görünen kayıtları iki boyuta göre sayar. Adaylarda satır kaynak, sütun durumdur.
-      Kurumlarda satır sektör, sütun şehirdir.
+      Kurumlarda satır sektör, sütun şehirdir. Kişilerde satır kişinin kurumunun şehri, sütun
+      kurumunun sektörüdür. Kurumu olmayan kişi `Kurumu yok` satırında ve `Kurumu yok` sütununda
+      sayılır. Kullanıcının göremediği kurum da kurumu yok sayılır.
     parameters:
       - name: liste
         in: query
@@ -2918,6 +2945,7 @@ sayim:
             - kurum
             - gorev
             - talep
+            - kisi
     responses:
       '200':
         description: Başarılı yanıt.
@@ -3087,6 +3115,9 @@ is_cizelgesi:
       Görev listesi görevlerin gününü, destek listesi talebin açılışından çözüm süresinin son
       gününe kadar süreyi, kurum listesi kurumların günlük iş sayısını döner. Kurumun işi; kendi
       görevleri, kişilerinin ve fırsatlarının görevleri ve açık fırsatlarının kapanış günleridir.
+      Kişi listesi kişiyle o gün yapılan görüşme sayısını döner. Görüşme arama, e-posta, toplantı
+      ya da ziyaret türündeki hareket kaydıdır. Kişinin kendi kaydına ve görüşülen kişi olduğu
+      fırsatlara yazılan görüşmeler sayılır.
       Yalnız kullanıcının görebildiği kayıtlar döner. Hafta verilmezse bu hafta döner.
     parameters:
       - name: liste
@@ -3099,6 +3130,7 @@ is_cizelgesi:
             - gorev
             - talep
             - kurum
+            - kisi
       - name: hafta
         in: query
         required: false
@@ -3115,6 +3147,48 @@ is_cizelgesi:
           application/json:
             schema:
               $ref: ../openapi.yaml#/components/schemas/CrmIsCizelgesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+liste_hunisi:
+  get:
+    operationId: crmListeHunisiniGetir
+    tags:
+      - crm
+    summary: Kişi, kurum ya da görev listesinin hunisini getirir.
+    description: >-
+      Kişi ve kurum hunisi ilişkinin ne kadar ilerlediğini gösterir. Adımlar sırayla bütün
+      kayıtlar, fırsatı olanlar, teklif alanlar ve kazanılanlardır. Adımı kaydın en ileri fırsatı
+      belirler. Teklif adımına Teklif, Pazarlık ya da Kazanıldı aşamasındaki fırsat ulaşır.
+      Kaybedilen fırsat yalnız `Fırsatı olan` adımında sayılır. Görev hunisinin adımları sırayla
+      açılan, günü gelen, tamamlanan ve zamanında tamamlanan görevlerdir. Günü gelmeyen görev
+      yalnız ilk adımda sayılır. Yalnız kullanıcının görebildiği kayıtlar sayılır.
+    parameters:
+      - name: liste
+        in: query
+        required: true
+        description: Hunisi istenen liste.
+        schema:
+          type: string
+          enum:
+            - kisi
+            - kurum
+            - gorev
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmListeHunisi
       '400':
         $ref: ../openapi.yaml#/components/responses/GecersizIstek
       '401':

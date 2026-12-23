@@ -136,10 +136,16 @@ def uc(is_, durum: int = 200, govdeli: bool = False, sorgu: tuple[str, ...] = ()
 
 
 def disa_aktar(**_) -> Response:
-    """CSV dosyası döner. Gövde JSON değildir."""
+    """CSV ya da Excel dosyası döner. Gövde JSON değildir. `bicim` sorgusu dosyanın türünü seçer."""
     b = crm_baglami()
-    dosya, icerik = _calistir(lambda: aktarim.disa_aktar(b, _sorgu("tur")))
-    yanit = Response(icerik.encode("utf-8"), status=200, content_type="text/csv; charset=utf-8")
+    dosya, icerik = _calistir(lambda: aktarim.disa_aktar(b, _sorgu("tur"), _sorgu("bicim")))
+    # Dışa aktarma denetim kaydına bir satır yazar. Frappe `GET` isteğinin yazdıklarını geri alır.
+    # Bu bayrak Frappe'ye bu isteğin yazısını kesinleştirmesini söyler. Bayrak yalnız dosya hazırlandıysa kalkar.
+    frappe.local.flags.commit = True
+    if isinstance(icerik, bytes):
+        yanit = Response(icerik, status=200, content_type=aktarim.XLSX_TURU)
+    else:
+        yanit = Response(icerik.encode("utf-8"), status=200, content_type=aktarim.CSV_TURU)
     yanit.headers["Content-Disposition"] = f'attachment; filename="{dosya}"'
     yanit.headers["Cache-Control"] = "no-store"
     return yanit
@@ -270,6 +276,7 @@ YOLLAR = [
     ("GET", r"crm/gruplar", uc(gorunum.gruplar, sorgu=("liste",))),
     ("GET", r"crm/aday-hunisi", uc(gorunum.aday_hunisi)),
     ("GET", r"crm/sayim", uc(gorunum.sayim, sorgu=("liste",))),
+    ("GET", r"crm/liste-hunisi", uc(gorunum.liste_hunisi, sorgu=("liste",))),
     ("GET", r"crm/rapor", uc(gorunum.rapor)),
     ("GET", r"crm/zaman-cizelgesi", uc(gorunum.zaman_cizelgesi, sorgu=("hafta", "kayit_turu"))),
     ("GET", r"crm/is-cizelgesi", uc(is_cizelgesi.is_cizelgesi, sorgu=("liste", "hafta"))),

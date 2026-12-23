@@ -5,6 +5,8 @@ teklifin kalemine ve teklif belgesine taşınır. Ürün sonradan değişirse ka
 
 Beklenen değerler ön yüzün örnek API testlerinden alındı. Kaynak: sales-partner-web deposundaki
 `src/baglanti/api/mock/crmUrun.test.ts` dosyası. İstekler gerçek yönlendiriciden geçer.
+Katalog projeye aittir. Üç Segika paketi ikinci projededir. Bu yüzden testler ikinci projenin kullanıcılarıyla çalışır.
+İkinci projenin örnek fırsatı `FRS-5001` kodludur. Örnek API'de proje alan adından gelir. Sunucuda oturumdan gelir.
 Örnek API sürümü 1, 2, 3 diye sayar. Sunucuda sürüm kaydın değişme zamanıdır. Testler sürümün değiştiğine bakar.
 """
 
@@ -24,13 +26,16 @@ OTOMASYON = [
     "Otomatik Emniyet ve Jandarma kimlik bildirimi",
     "Toplu işlem",
 ]
+FIRSAT = "FRS-5001"
 YONETEMEZ = [403, "urun-yonetemez", "Ürünleri yalnız işletme sahibi ve operasyon ekibi değiştirebilir."]
 
 
 class UrunTesti(CrmTesti):
     def setUp(self):
         super().setUp()
-        self.kullanici = SAHIP
+        # İkinci projenin beş rolü. Örnek veride yalnız sahip ve ortak vardır. Öteki roller test süresince açılır.
+        self.ekip = sinama.ikinci_proje_ekibini_kur()
+        self.kullanici = self.ekip["sahip"]
 
     def istek(self, yontem: str, yol: str, govde=None):
         frappe.set_user(self.kullanici)
@@ -58,9 +63,9 @@ class UrunTesti(CrmTesti):
 
 class TestUrunKatalogu(UrunTesti):
     def test_uc_segika_paketini_ozellikleriyle_verir(self):
-        self.kullanici = ORTAK
+        self.kullanici = self.ekip["ortak"]
         veri = self.liste()
-        self.assertEqual(veri["cumle"], "Katalogda 8 ürün açık.")
+        self.assertEqual(veri["cumle"], "Katalogda 3 ürün açık.")
         paketler = [u for u in veri["urunler"] if u["ozellikler"]]
         self.assertEqual(
             [[u["ad"], len(u["ozellikler"])] for u in paketler],
@@ -75,13 +80,16 @@ class TestUrunKatalogu(UrunTesti):
             paketler[0]["form_degerleri"],
             {"ad": "Teşvik", "birim_fiyat": 30000, "kdv_yuzdesi": 20, "ozellikler": "SGK teşvik hesaplama"},
         )
-        # Özelliği olmayan ürünün formunda `ozellikler` anahtarı yoktur.
+        self.assertEqual(
+            sorted(paketler[0]), ["ad", "birim_fiyat", "cumle", "etkin", "form_degerleri", "kdv_orani", "kod", "ozellikler", "surum"]
+        )
+        # Özelliği olmayan ürünün formunda `ozellikler` anahtarı yoktur. Bu ürün birinci projenin kataloğundadır.
+        self.kullanici = ORTAK
+        veri = self.liste()
+        self.assertEqual(veri["cumle"], "Katalogda 5 ürün açık.")
         ilk = veri["urunler"][0]
         self.assertEqual([ilk["kod"], ilk["ozellikler"]], ["URN-0001", []])
         self.assertEqual(ilk["form_degerleri"], {"ad": "Başlangıç paketi (yıllık)", "birim_fiyat": 24000, "kdv_yuzdesi": 20})
-        self.assertEqual(
-            sorted(ilk), ["ad", "birim_fiyat", "cumle", "etkin", "form_degerleri", "kdv_orani", "kod", "ozellikler", "surum"]
-        )
 
     def test_urun_formunun_semasini_verir(self):
         durum, yanit = self.istek("GET", "crm/sema/urun")
@@ -96,7 +104,7 @@ class TestUrunKatalogu(UrunTesti):
         self.assertEqual(sema["properties"]["ozellikler"]["maxLength"], 4000)
 
     def test_sahip_ve_operasyon_urun_ekler_baska_rol_ekleyemez(self):
-        for kullanici, ad in ((SAHIP, "Deneme sahip"), (OPERASYON, "Deneme operasyon")):
+        for kullanici, ad in ((self.ekip["sahip"], "Deneme sahip"), (self.ekip["operasyon"], "Deneme operasyon")):
             self.kullanici = kullanici
             durum, yanit = self.ekle(
                 {
@@ -112,13 +120,14 @@ class TestUrunKatalogu(UrunTesti):
                 [ad, 1200, 0.1, ["Birinci özellik", "İkinci özellik"], True],
             )
             self.assertRegex(yanit["kod"], r"^URN-\d{4}$")
-        self.assertEqual(self.liste()["cumle"], "Katalogda 10 ürün açık.")
+        self.assertEqual(self.liste()["cumle"], "Katalogda 5 ürün açık.")
+        # Örnek API ikinci projeye 5001'den kod verir. Sunucu projenin en büyük numarasından sürer.
         self.assertEqual(sorted(u["kod"] for u in self.liste()["urunler"])[-2:], ["URN-0009", "URN-0010"])
-        for kullanici in (MUHASEBE, LIDER, ORTAK):
+        for kullanici in (self.ekip["muhasebe"], self.ekip["ag-lideri"], self.ekip["ortak"]):
             self.kullanici = kullanici
             self.assertEqual(self.hata(self.ekle({"ad": "Yasak", "birim_fiyat": 1, "kdv_yuzdesi": 20})), YONETEMEZ)
             self.assertEqual(self.hata(self.guncelle("URN-0006", {"etkin": False, "surum": "1"})), YONETEMEZ)
-        self.assertEqual(self.liste()["cumle"], "Katalogda 10 ürün açık.")
+        self.assertEqual(self.liste()["cumle"], "Katalogda 5 ürün açık.")
 
     def test_eksik_alani_ayni_adi_ve_cok_uzun_ozellik_listesini_reddeder(self):
         durum, yanit = self.ekle({"ad": "Fiyatsız"})
@@ -136,7 +145,7 @@ class TestUrunKatalogu(UrunTesti):
         )
         uzun = {"ad": "Uzun özellikli", "birim_fiyat": 10, "kdv_yuzdesi": 20, "ozellikler": "a" * 121}
         self.assertEqual(self.hata(self.ekle(uzun)), beklenen)
-        self.assertEqual(self.liste()["cumle"], "Katalogda 8 ürün açık.")
+        self.assertEqual(self.liste()["cumle"], "Katalogda 3 ürün açık.")
 
     def test_urunu_duzenler_kapatir_ve_acar(self):
         ilk = self.urun("URN-0006")["surum"]
@@ -164,7 +173,7 @@ class TestUrunKatalogu(UrunTesti):
         durum, kapali = self.guncelle("URN-0006", {"etkin": False, "surum": ikinci})
         self.assertEqual([durum, kapali["etkin"]], [200, False])
         self.assertNotEqual(kapali["surum"], ikinci)
-        self.assertEqual(self.liste()["cumle"], "Katalogda 7 ürün açık.")
+        self.assertEqual(self.liste()["cumle"], "Katalogda 2 ürün açık.")
         # Kapalı ürün de listededir.
         self.assertEqual(self.urun("URN-0006")["etkin"], False)
         durum, acik = self.guncelle("URN-0006", {"etkin": True, "surum": kapali["surum"]})
@@ -177,7 +186,7 @@ class TestUrunKatalogu(UrunTesti):
         durum, kayit = self.istek("GET", "crm/denetim-kaydi")
         self.assertEqual(
             [(s["eylem"], s["cumle"]) for s in kayit["kayitlar"][:2]],
-            [("ayar", "Murat Bey “Teşvik” adlı ürünü kapattı."), ("ayar", "Murat Bey “Denetim ürünü” adlı ürünü kataloğa ekledi.")],
+            [("ayar", "Sahip Segika “Teşvik” adlı ürünü kapattı."), ("ayar", "Sahip Segika “Denetim ürünü” adlı ürünü kataloğa ekledi.")],
         )
 
     def test_izin_tablosu_urun_iznini_tasir(self):
@@ -195,13 +204,13 @@ class TestUrunVeTeklif(UrunTesti):
         kodlar = yanit["sema"]["properties"]["kalemler"]["items"]["properties"]["urun_kodu"]["enum"]
         self.assertNotIn("URN-0007", kodlar)
         self.assertIn("URN-0008", kodlar)
-        govde = {"firsat_kodu": "FRS-0001", "alanlar": {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0007", "miktar": 1}]}}
+        govde = {"firsat_kodu": FIRSAT, "alanlar": {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0007", "miktar": 1}]}}
         for yol in ("crm/teklifler/onizle", "crm/teklifler"):
             durum, yanit = self.istek("POST", yol, govde)
             self.assertEqual([durum, yanit["mesaj"]], [400, "Her kalemde ürünü listeden seçin."], yol)
 
     def test_teklif_kalemi_ozellikleri_tasir_ve_urun_degisince_kayitli_teklif_degismez(self):
-        govde = {"firsat_kodu": "FRS-0001", "alanlar": {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0008", "miktar": 1}]}}
+        govde = {"firsat_kodu": FIRSAT, "alanlar": {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0008", "miktar": 1}]}}
         durum, teklif = self.istek("POST", "crm/teklifler", govde)
         self.assertEqual(durum, 201, teklif)
         kalem = teklif["kalemler"][0]
@@ -224,17 +233,19 @@ class TestUrunVeTeklif(UrunTesti):
         )
 
     def test_ozelligi_olmayan_urunun_kaleminde_bos_liste_vardir(self):
+        # Örnek teklif birinci projededir.
+        self.kullanici = SAHIP
         durum, yanit = self.istek("GET", "crm/teklifler/TKL-0001")
         self.assertEqual(durum, 200)
         self.assertTrue(all(k["ozellikler"] == [] for k in yanit["kalemler"]))
 
     def test_teklif_epostasinin_belgesi_ozellikleri_urun_adinin_altinda_yazar(self):
-        govde = {"firsat_kodu": "FRS-0001", "alanlar": {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0007", "miktar": 1}]}}
+        govde = {"firsat_kodu": FIRSAT, "alanlar": {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0007", "miktar": 1}]}}
         durum, teklif = self.istek("POST", "crm/teklifler", govde)
         durum, yanit = self.istek(
             "POST",
             "crm/eposta/onizle",
-            {"tur": "teklif", "kayit_turu": "firsat", "kayit_kodu": "FRS-0001", "teklif_kodu": teklif["kod"], "alanlar": {}},
+            {"tur": "teklif", "kayit_turu": "firsat", "kayit_kodu": FIRSAT, "teklif_kodu": teklif["kod"], "alanlar": {}},
         )
         self.assertEqual(durum, 200, yanit)
         belge = yanit["belge_html"]

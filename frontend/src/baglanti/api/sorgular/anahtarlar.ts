@@ -70,6 +70,7 @@ export const sorguAnahtari = {
   crmIsCizelgesi: (liste: string, hafta?: string) =>
     ['crm', 'is-cizelgesi', liste, hafta ?? null] as const,
   crmTalepHunisi: () => ['crm', 'destek', 'huni'] as const,
+  crmListeHunisi: (liste: string) => ['crm', 'liste-hunisi', liste] as const,
   crmSema: (form: string) => ['crm', 'sema', form] as const,
   crmSorumlular: () => ['crm', 'sorumlular'] as const,
   crmMukerrerler: () => ['crm', 'mukerrerler'] as const,

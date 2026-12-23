@@ -1,14 +1,21 @@
 """CRM dışa ve içe aktarma uçları.
 
-Dışa aktarma kullanıcının görebildiği kayıtları CSV dosyası olarak verir.
+Dışa aktarma kullanıcının görebildiği kayıtları CSV ya da Excel dosyası olarak verir.
+İki dosya aynı tablodan üretilir: aynı başlıklar, aynı satırlar, aynı sıra.
 İçe aktarma aday, kişi ve kurum ekler. Dosya CSV metni ya da Excel'den çevrilmiş satır listesidir.
+Başlığı şirketin açık bir özel alanının adı olan sütun o alana okunur. Değeri form doğrular.
+İçe aktarma, dışa aktarmanın koyduğu kesme işaretini geri alır. Böylece dışa aktarılan dosya geri içe aktarılır.
 Her kayıt türünün kendi başlık kuralı ve kendi benzer kayıt denetimi vardır: `LISTE_KURALLARI`.
 Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmAktarim.ts`.
 
-Dosya noktalı virgülle ayrılır ve UTF-8 işaretiyle başlar. Böylece Excel Türkçe harfleri doğru açar.
-Formül gibi başlayan hücrenin başına kesme işareti konur. Böylece Excel hücreyi çalıştırmaz.
+CSV dosyası noktalı virgülle ayrılır ve UTF-8 işaretiyle başlar. Böylece Excel Türkçe harfleri doğru açar.
+Excel dosyası tek sayfalı bir `.xlsx` dosyasıdır. Dosyayı `openpyxl` yazar. Bu kütüphane Frappe ile gelir.
+CSV dosyasında düz sayı yazan değer Excel dosyasında sayı hücresidir. Öteki bütün değerler metin hücresidir.
+Tarih de metin hücresidir. Böylece Excel tarihi kendi biçimine çevirmez ve dosya yeniden içe aktarılabilir.
+Formül gibi başlayan hücrenin başına iki dosyada da kesme işareti konur. Böylece Excel hücreyi çalıştırmaz.
 """
 
+import io
 import re
 
 import frappe
@@ -43,15 +50,33 @@ FORMUL = re.compile(r"^[=+\-@\t\r]")
 TIRNAK_GEREKEN = re.compile(r'[";\r\n]')
 
 
+XLSX_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+CSV_TURU = "text/csv; charset=utf-8"
+BICIMLER = ("csv", "xlsx")
+
+
+def _sayi_mi(deger) -> bool:
+    return isinstance(deger, int | float) and not isinstance(deger, bool)
+
+
+def _duz_sayi(deger):
+    """Tam sayı olan tutar ondalıksız yazılır: 96000.0 değil 96000."""
+    return int(deger) if float(deger).is_integer() else deger
+
+
+def guvenli_metin(deger) -> str:
+    """Değerin dosyaya yazılan metni. Formül gibi başlayan metnin başına kesme işareti konur."""
+    deger = str(deger)
+    return f"'{deger}" if FORMUL.match(deger) else deger
+
+
 def hucre(deger) -> str:
     if deger is None:
         return ""
-    if isinstance(deger, int | float) and not isinstance(deger, bool):
-        # Tam sayı olan tutar ondalıksız yazılır: 96000.0 değil 96000.
-        return str(int(deger)) if float(deger).is_integer() else str(deger)
-    deger = str(deger)
-    guvenli = f"'{deger}" if FORMUL.match(deger) else deger
-    if TIRNAK_GEREKEN.search(guvenli) or guvenli != deger:
+    if _sayi_mi(deger):
+        return str(_duz_sayi(deger))
+    guvenli = guvenli_metin(deger)
+    if TIRNAK_GEREKEN.search(guvenli) or guvenli != str(deger):
         return '"' + guvenli.replace('"', '""') + '"'
     return guvenli
 
@@ -59,6 +84,41 @@ def hucre(deger) -> str:
 def csv(basliklar: list[str], satirlar: list[list]) -> str:
     govde = "\r\n".join(";".join(hucre(h) for h in satir) for satir in [basliklar, *satirlar])
     return f"\ufeff{govde}\r\n"
+
+
+def excel_hucresi(deger):
+    """Değerin Excel hücresindeki karşılığı: sayı, metin ya da boş.
+
+    CSV dosyasında düz sayı yazan değer sayıdır. Öteki bütün değerler CSV hücresindeki metnin aynısıdır.
+    """
+    if deger is None or deger == "":
+        return None
+    return _duz_sayi(deger) if _sayi_mi(deger) else guvenli_metin(deger)
+
+
+def xlsx(sayfa_adi: str, basliklar: list[str], satirlar: list[list]) -> bytes:
+    """Tabloyu tek sayfalı bir Excel dosyasına yazar. Dosyanın baytlarını döner.
+
+    Metin hücresi açıkça metin olarak yazılır. `openpyxl` eşittir işaretiyle başlayan metni kendiliğinden
+    formül hücresi yapar. Açık tür bunu önler. Dosyada hiç formül hücresi olmaz.
+    """
+    from openpyxl import Workbook
+
+    kitap = Workbook()
+    sayfa = kitap.active
+    sayfa.title = sayfa_adi
+    for satir_no, satir in enumerate([basliklar, *satirlar], start=1):
+        for sutun_no, deger in enumerate(satir, start=1):
+            yazilan = excel_hucresi(deger)
+            if yazilan is None:
+                continue
+            h = sayfa.cell(row=satir_no, column=sutun_no, value=yazilan)
+            if isinstance(yazilan, str):
+                # Tür değerden sonra yazılır. Değer atanırken `openpyxl` türü kendisi tahmin eder.
+                h.data_type = "s"
+    cikti = io.BytesIO()
+    kitap.save(cikti)
+    return cikti.getvalue()
 
 
 def _bilinen(deger: str) -> str | None:
@@ -77,10 +137,10 @@ def _ozel_hucre(tanim: dict, ozel: dict):
     return str(deger) if tanim["tur"] == "tarih" else deger_metni(tanim, deger)
 
 
-def _adaylar(d: Depo) -> str:
+def _adaylar(d: Depo) -> tuple[list[str], list[list]]:
     # Şirketin açık özel alanları da sütun olur.
     ozel = d.ozel_alanlar
-    return csv(
+    return (
         ["Kod", "Ad", "Kurum", "Telefon", "E-posta", "Durum", "Sorumlu", "Kayıt günü", *(t["etiket"] for t in ozel)],
         [
             [
@@ -99,10 +159,10 @@ def _adaylar(d: Depo) -> str:
     )
 
 
-def _firsatlar(d: Depo) -> str:
+def _firsatlar(d: Depo) -> tuple[list[str], list[list]]:
     # Kayıt türünün açık özel alanları son sütunlar olur. Başlık alanın adıdır.
     ozel = d.ozel_gruplari["firsat"]
-    return csv(
+    return (
         ["Kod", "Ad", "Kurum", "Aşama", "Tutar", "Beklenen kapanış", "Sorumlu", *(t["etiket"] for t in ozel)],
         [
             [
@@ -120,9 +180,9 @@ def _firsatlar(d: Depo) -> str:
     )
 
 
-def _kisiler(d: Depo) -> str:
+def _kisiler(d: Depo) -> tuple[list[str], list[list]]:
     ozel = d.ozel_gruplari["kisi"]
-    return csv(
+    return (
         ["Kod", "Ad", "Unvan", "Kurum", "Telefon", "E-posta", *(t["etiket"] for t in ozel)],
         [
             [
@@ -139,9 +199,9 @@ def _kisiler(d: Depo) -> str:
     )
 
 
-def _kurumlar(d: Depo) -> str:
+def _kurumlar(d: Depo) -> tuple[list[str], list[list]]:
     ozel = d.ozel_gruplari["kurum"]
-    return csv(
+    return (
         ["Kod", "Ad", "Sektör", "Şehir", *(t["etiket"] for t in ozel)],
         [
             [k["kod"], k["ad"], _bilinen(k["sektor"]), _bilinen(k["sehir"]), *(_ozel_hucre(t, k["_ozel"]) for t in ozel)]
@@ -150,22 +210,33 @@ def _kurumlar(d: Depo) -> str:
     )
 
 
-# Liste -> (dosya adı, denetim cümlesindeki ad, dosyayı üreten işlev).
+# Liste -> (dosya adı, Excel sayfasının adı, denetim cümlesindeki ad, tabloyu üreten işlev).
 LISTELER = {
-    "aday": ("adaylar.csv", "aday", _adaylar),
-    "firsat": ("firsatlar.csv", "fırsat", _firsatlar),
-    "kisi": ("kisiler.csv", "kişi", _kisiler),
-    "kurum": ("kurumlar.csv", "kurum", _kurumlar),
+    "aday": ("adaylar", "Adaylar", "aday", _adaylar),
+    "firsat": ("firsatlar", "Fırsatlar", "fırsat", _firsatlar),
+    "kisi": ("kisiler", "Kişiler", "kişi", _kisiler),
+    "kurum": ("kurumlar", "Kurumlar", "kurum", _kurumlar),
 }
 
 
-def disa_aktar(b: Baglam, tur: str | None) -> tuple[str, str]:
-    """Dosyanın adını ve içeriğini döner."""
+def disa_aktar(b: Baglam, tur: str | None, bicim: str | None = None) -> tuple[str, str | bytes]:
+    """Dosyanın adını ve içeriğini döner. CSV içeriği metin, Excel içeriği bayttır.
+
+    `bicim` verilmezse dosya CSV olur. İki biçim aynı izinle, aynı kapsamla ve aynı tablodan üretilir.
+    İkisi de denetim kaydına aynı cümleyi yazar.
+    """
     if tur not in LISTELER:
         raise ApiHatasi(400, "liste-gecersiz", "Dışa aktarılacak listeyi seçin.")
-    dosya, ad, uret = LISTELER[tur]
+    # Yalnız hiç verilmeyen biçim CSV sayılır. Boş değer de tanınmayan değerdir.
+    bicim = "csv" if bicim is None else bicim
+    if bicim not in BICIMLER:
+        raise ApiHatasi(400, "bicim-gecersiz", "Dosya biçimini listeden seçin.")
+    dosya, sayfa_adi, ad, uret = LISTELER[tur]
+    basliklar, satirlar = uret(Depo(b))
     denetim_yaz(b, "disa-aktarma", f"{ad} listesini dışa aktardı.")
-    return dosya, uret(Depo(b))
+    if bicim == "xlsx":
+        return f"{dosya}.xlsx", xlsx(sayfa_adi, basliklar, satirlar)
+    return f"{dosya}.csv", csv(basliklar, satirlar)
 
 
 # --- İçe aktarma -----------------------------------------------------------------
@@ -210,6 +281,44 @@ def csv_oku(metin: str, ayirici: str) -> list[list[str]]:
     return [s for s in satirlar if any(h.strip() for h in s)]
 
 
+# Dışa aktarma formül gibi başlayan hücrenin başına kesme işareti koyar. Örnek: `'+90 555 000 01 02`.
+# İçe aktarma bu işareti geri alır. Yalnız işaretten sonra formül harfi gelen hücre değişir.
+KORUMA = re.compile(r"^'(?=[=+\-@\t\r])")
+OZEL_SAYI = re.compile(r"^-?\d+(?:[.,]\d+)?$")
+EVET_YAZIMLARI = frozenset(("evet", "true"))
+HAYIR_YAZIMLARI = frozenset(("hayır", "hayir", "false"))
+
+
+def hucre_oku(deger) -> str:
+    """Dosyadaki hücrenin değeri: baştaki ve sondaki boşluk atılır, sonra koruma işareti atılır."""
+    return KORUMA.sub("", (deger or "").strip())
+
+
+def ozel_deger_oku(tanim: dict, metin: str):
+    """Özel alan hücresinin metnini alanın türüne çevirir. Formun beklediği değeri üretir.
+
+    Çevrilemeyen metin olduğu gibi döner. Formun doğrulaması o değeri kendi cümlesiyle reddeder.
+    - Sayı: `12`, `12.5` ya da `12,5`. Binlik ayracı yazılmaz.
+    - Seçim: seçeneğin adı ya da kodu. Adda büyük küçük harf Türkçe kurala göre yok sayılır.
+    - Evet ya da hayır: `Evet`, `Hayır`, `hayir`, `true` ya da `false`.
+    - Metin ve tarih: olduğu gibi. Tarih `2026-11-13` biçimindedir. Biçimi form denetler.
+    """
+    tur = tanim["tur"]
+    if tur == "sayi":
+        if not OZEL_SAYI.match(metin):
+            return metin
+        return float(metin.replace(",", ".")) if ("." in metin or "," in metin) else int(metin)
+    if tur == "secim":
+        aranan = kucuk(metin.strip())
+        return next((sec["kod"] for sec in tanim["secenekler"] if kucuk(sec["ad"].strip()) == aranan), metin)
+    if tur == "evet-hayir":
+        aranan = kucuk(metin.strip())
+        if aranan in EVET_YAZIMLARI:
+            return True
+        return False if aranan in HAYIR_YAZIMLARI else metin
+    return metin
+
+
 def dosya_hatasi(mesaj: str) -> ApiHatasi:
     return ApiHatasi(400, "dosya-gecersiz", mesaj)
 
@@ -247,14 +356,15 @@ def tabloyu_oku(govde: dict) -> list[list[str]]:
 
 # --- Liste kuralları: aday, kişi ve kurum ---------------------------------------------
 # Her kural satırı denetler ve üç değer döner: `(durum, iz, sonuc)`.
+# Kural satırın temel alanlarını (`ham`) ve özel alan sütunlarından okunan değerleri (`ozel`) alır.
+# Form ikisini birlikte doğrular. Böylece zorunlu özel alan ve geçersiz değer formdaki cümleyle reddedilir.
 # `durum` "hatali", "mukerrer" ya da "yeni" olur. `iz` aynı kaydı dosyada ikinci kez yakalar.
 # `sonuc` hatalı satırda hata cümlesi, yeni satırda eklenecek alanlardır.
 
 
-def _aday_denetle(d: Depo, ham: dict, baglam: dict) -> tuple[str, list[str], object]:
-    alanlar, mesaj = aday_alanlarini_dogrula(
-        d, {**ham, "kaynak": baglam["kaynak"], **({"sahip_kodu": baglam["temsilci"]} if baglam["temsilci"] else {})}
-    )
+def _aday_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str, list[str], object]:
+    temsilci = {"sahip_kodu": baglam["temsilci"]} if baglam["temsilci"] else {}
+    alanlar, mesaj = aday_alanlarini_dogrula(d, {**ham, "kaynak": baglam["kaynak"], **temsilci, **ozel})
     if mesaj:
         return "hatali", [], mesaj
     # Dosya içi tekrar e-postaya, e-posta yoksa ad ve kuruma bakar.
@@ -275,9 +385,10 @@ def _kurum_adlari(d: Depo, ad, baglam: dict) -> set[str]:
     return {sade_ad(ad), sade_ad(sorumlu_ekli_ad(ad or "", d.kisi_rehberi.kod(baglam["sahip"])))}
 
 
-def _kisi_denetle(d: Depo, ham: dict, baglam: dict) -> tuple[str, list[str], object]:
+def _kisi_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str, list[str], object]:
     kurum_adi = ham.get("kurum_adi", "")
-    alanlar, mesaj = kayit_alanlarini_dogrula(d, "kisi-duzenle", {a: v for a, v in ham.items() if a != "kurum_adi"})
+    temel = {a: v for a, v in ham.items() if a != "kurum_adi"}
+    alanlar, mesaj = kayit_alanlarini_dogrula(d, "kisi-duzenle", {**temel, **ozel})
     if mesaj:
         return "hatali", [], mesaj
     # Kurum, kişinin satış temsilcisinin kurumlarında adıyla aranır.
@@ -316,8 +427,8 @@ def _kisi_ekle(d: Depo, alanlar: dict, baglam: dict) -> bool:
     return True
 
 
-def _kurum_denetle(d: Depo, ham: dict, baglam: dict) -> tuple[str, list[str], object]:
-    alanlar, mesaj = kayit_alanlarini_dogrula(d, "kurum-duzenle", ham)
+def _kurum_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str, list[str], object]:
+    alanlar, mesaj = kayit_alanlarini_dogrula(d, "kurum-duzenle", {**ham, **ozel})
     if mesaj:
         return "hatali", [], mesaj
     ad = sade_ad(ham.get("ad"))
@@ -432,9 +543,16 @@ def dosyayi_denetle(d: Depo, govde, onizleme: bool = False) -> tuple[str, dict, 
         if not temsilci:
             raise dosya_hatasi("Satış temsilcisini seçin.")
     tablo = tabloyu_oku(govde)
-    basliklar = [kural["basliklar"].get(kucuk(h.strip())) for h in (tablo[0] if tablo else [])]
+    ilk_satir = tablo[0] if tablo else []
+    basliklar = [kural["basliklar"].get(kucuk(h.strip())) for h in ilk_satir]
     if any(alan not in basliklar for alan in kural["zorunlu"]):
         raise dosya_hatasi(kural["baslik_cumlesi"])
+    # Temel başlık değilse sütun, bu kayıt türünün açık özel alanlarında adıyla aranır.
+    # Liste yalnız çağıranın projesinin açık alanlarını taşır. Kapalı alan, başka kayıt türünün alanı
+    # ve başka projenin alanı burada yoktur. O sütun tanınmayan sütun gibi atlanır.
+    ozel_tanimlar = d.ozel_gruplari[liste]
+    ada_gore = {kucuk(t["etiket"].strip()): t for t in ozel_tanimlar}
+    ozel_sutunlar = [None if basliklar[i] else ada_gore.get(kucuk(h.strip())) for i, h in enumerate(ilk_satir)]
     veri = tablo[1:]
     if not veri:
         raise dosya_hatasi(f"Dosyada {kural['ad']} satırı yok.")
@@ -452,7 +570,17 @@ def dosyayi_denetle(d: Depo, govde, onizleme: bool = False) -> tuple[str, dict, 
         ham = {}
         for i, alan in enumerate(basliklar):
             if alan:
-                ham[alan] = (hucreler[i] if i < len(hucreler) else "").strip()
+                ham[alan] = hucre_oku(hucreler[i] if i < len(hucreler) else "")
+        # Boş hücre değer yazmaz. Aynı alan iki sütunda varsa son sütun geçerlidir.
+        ozel = {}
+        for i, tanim in enumerate(ozel_sutunlar):
+            if not tanim:
+                continue
+            metin_ = hucre_oku(hucreler[i] if i < len(hucreler) else "")
+            if metin_ == "":
+                ozel.pop(tanim["anahtar"], None)
+            else:
+                ozel[tanim["anahtar"]] = ozel_deger_oku(tanim, metin_)
         satir = {
             "sira": sira + 1,
             "ozet": ", ".join(ham[alan] for alan in kural["ozet"] if ham.get(alan)),
@@ -460,9 +588,11 @@ def dosyayi_denetle(d: Depo, govde, onizleme: bool = False) -> tuple[str, dict, 
             "kurum_adi": ham.get("kurum_adi", ""),
             "eposta": ham.get("eposta") or None,
             "telefon": ham.get("telefon") or None,
+            # Yalnız eklenecek satırda dolar: satırdan okunan özel alan değerleri, kayıt sayfasındaki yazımla.
+            "ozel_alanlar": [],
             "_alanlar": None,
         }
-        durum, iz, sonuc = kural["denetle"](d, ham, baglam)
+        durum, iz, sonuc = kural["denetle"](d, ham, baglam, ozel)
         if durum == "hatali":
             satir.update(durum="hatali", cumle=sonuc)
         elif any(x in gorulen for x in iz):
@@ -473,7 +603,8 @@ def dosyayi_denetle(d: Depo, govde, onizleme: bool = False) -> tuple[str, dict, 
             if durum == "mukerrer":
                 satir.update(durum="mukerrer", cumle="Benzer bir kayıt zaten var.")
             else:
-                satir.update(durum="yeni", cumle=f"Bu {kural['ad']} eklenecek.", _alanlar=sonuc)
+                okunan = ozel_alan.gorunen_degerler(ozel_tanimlar, sonuc)
+                satir.update(durum="yeni", cumle=f"Bu {kural['ad']} eklenecek.", ozel_alanlar=okunan, _alanlar=sonuc)
         satirlar.append(satir)
     return liste, baglam, satirlar
 

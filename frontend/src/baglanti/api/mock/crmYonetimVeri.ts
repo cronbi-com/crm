@@ -5,7 +5,7 @@
  * Bu dosya yalnız tipleri ve başlangıç verisini tutar. Kuralları işleyiciler uygular.
  * Günler `meta.bugun` (18 Kasım 2026 Çarşamba) gününe göre seçildi.
  */
-import type { Rol, Sema } from './tipler';
+import type { Proje, Rol, Sema } from './tipler';
 
 type KayitTuru = Sema<'CrmKayitTuru'>;
 
@@ -91,7 +91,7 @@ export const OZEL_ALAN_TUR_ADLARI: Readonly<Record<OzelAlanTuru, string>> = {
   'evet-hayir': 'Evet ya da hayır',
 };
 
-export const OZEL_ALANLAR: readonly OzelAlanKaydi[] = [
+const ISTOC_OZEL_ALANLARI: readonly OzelAlanKaydi[] = [
   {
     hedef: 'aday',
     anahtar: 'calisan_sayisi',
@@ -118,6 +118,26 @@ export const OZEL_ALANLAR: readonly OzelAlanKaydi[] = [
   },
 ];
 
+/**
+ * Her projenin özel alan tanımları ayrıdır. Bir projede eklenen alan öteki projenin formunda,
+ * kayıt sayfasında ve dışa aktarmasında görünmez. Sabit ad projenin içinde tektir.
+ */
+export const PROJE_OZEL_ALANLARI: Record<Proje, readonly OzelAlanKaydi[]> = {
+  istoc: ISTOC_OZEL_ALANLARI,
+  segika: [
+    {
+      hedef: 'aday',
+      anahtar: 'sgk_isyeri_sayisi',
+      etiket: 'SGK işyeri sayısı',
+      tur: 'sayi',
+      secenekler: [],
+      zorunlu: false,
+      etkin: true,
+      surum: '1',
+    },
+  ],
+};
+
 export type BildirimKaydi = Pick<
   Sema<'CrmBildirim'>,
   'kod' | 'tur' | 'cumle' | 'kayit_turu' | 'kayit_kodu' | 'tarih' | 'okundu'
@@ -128,7 +148,7 @@ export type BildirimKaydi = Pick<
   kaynak?: string;
 };
 
-export const BILDIRIMLER: readonly BildirimKaydi[] = [
+const ISTOC_BILDIRIMLERI: readonly BildirimKaydi[] = [
   {
     kod: 'BLD-0001',
     alici: 'istoc-cozum-05',
@@ -140,6 +160,15 @@ export const BILDIRIMLER: readonly BildirimKaydi[] = [
     okundu: true,
   },
 ];
+
+/**
+ * Her projenin bildirimleri ayrıdır. Yönetim ekibindeki kişi iki projede aynı e-postayı kullanır.
+ * Kişi bir projedeki bildirimini öteki projede görmez. Segika'da örnek bildirim yoktur.
+ */
+export const PROJE_BILDIRIMLERI: Record<Proje, readonly BildirimKaydi[]> = {
+  istoc: ISTOC_BILDIRIMLERI,
+  segika: [],
+};
 
 export type KullaniciKaydi = {
   kod: string;
@@ -160,8 +189,9 @@ export const ROL_ADLARI: Readonly<Record<Rol, string>> = {
   ortak: 'Ortak',
 };
 
+const kullaniciKodu = (no: number) => `KLN-${String(no).padStart(4, '0')}`;
 const personel = (no: number, ad: string, eposta: string, rol: Rol): KullaniciKaydi => ({
-  kod: `KLN-000${no}`,
+  kod: kullaniciKodu(no),
   ad,
   eposta,
   rol,
@@ -175,7 +205,7 @@ const ortakKullanicisi = (
   rol: Rol,
   durum: KullaniciKaydi['durum'] = 'etkin',
 ): KullaniciKaydi => ({
-  kod: `KLN-000${no}`,
+  kod: kullaniciKodu(no),
   ad: '',
   eposta: '',
   rol,
@@ -184,15 +214,30 @@ const ortakKullanicisi = (
   surum: '1',
 });
 
-export const KULLANICILAR: readonly KullaniciKaydi[] = [
-  personel(1, 'Murat Bey', 'murat@ornek.test', 'sahip'),
-  personel(2, 'Elif Aksoy', 'muhasebe@ornek.test', 'muhasebe'),
-  personel(3, 'Kerem Polat', 'operasyon@ornek.test', 'operasyon'),
-  ortakKullanicisi(4, 'istoc-cozum-01', 'ortak'),
-  ortakKullanicisi(5, 'istoc-cozum-02', 'ortak', 'kapali'),
-  ortakKullanicisi(6, 'istoc-cozum-03', 'ag-lideri'),
-  ortakKullanicisi(7, 'istoc-cozum-05', 'ortak'),
-];
+/**
+ * Her projenin kullanıcıları ayrıdır. Kullanıcı sınırı yalnız kendi projesinin kullanıcılarını sayar.
+ * Yönetim ekibindeki üç kişi iki projede de çalışır. Her projede ayrı kullanıcı satırları vardır.
+ * Bu yüzden bir projedeki rol değişikliği öteki projeye geçmez.
+ * Segika'nın örnek kodları 5001'den başlar. Böylece iki projenin kodları karışmaz.
+ */
+export const PROJE_KULLANICILARI: Record<Proje, readonly KullaniciKaydi[]> = {
+  istoc: [
+    personel(1, 'Murat Bey', 'murat@ornek.test', 'sahip'),
+    personel(2, 'Elif Aksoy', 'muhasebe@ornek.test', 'muhasebe'),
+    personel(3, 'Kerem Polat', 'operasyon@ornek.test', 'operasyon'),
+    ortakKullanicisi(4, 'istoc-cozum-01', 'ortak'),
+    ortakKullanicisi(5, 'istoc-cozum-02', 'ortak', 'kapali'),
+    ortakKullanicisi(6, 'istoc-cozum-03', 'ag-lideri'),
+    ortakKullanicisi(7, 'istoc-cozum-05', 'ortak'),
+  ],
+  segika: [
+    personel(5001, 'Murat Bey', 'murat@ornek.test', 'sahip'),
+    personel(5002, 'Elif Aksoy', 'muhasebe@ornek.test', 'muhasebe'),
+    personel(5003, 'Kerem Polat', 'operasyon@ornek.test', 'operasyon'),
+    ortakKullanicisi(5004, 'segika-cozum-03', 'ag-lideri'),
+    ortakKullanicisi(5005, 'segika-cozum-05', 'ortak'),
+  ],
+};
 
 export type DenetimEylemi = Sema<'CrmDenetimEylemi'>;
 
@@ -222,27 +267,52 @@ export const DENETIM_EYLEM_ADLARI: Readonly<Record<DenetimEylemi, string>> = {
   odeme: 'Ödeme ve abonelik',
 };
 
-/** Yönetim ekibinin geçmiş işlemleri. Ortakların geçmiş işlemleri kayıt geçmişinden türetilir. */
-export const PERSONEL_DENETIMI: readonly Omit<DenetimKaydi, 'kod'>[] = [
-  {
-    zaman: '2026-11-03T09:15:00+03:00',
-    yapan: 'personel:murat@ornek.test',
-    yapan_adi: 'Murat Bey',
-    eylem: 'ayar',
-    cumle: 'Murat Bey e-posta ayarlarını değiştirdi.',
-    kayit_kodu: null,
-    kayit_adi: null,
-  },
-  {
-    zaman: '2026-11-17T16:40:00+03:00',
-    yapan: 'personel:operasyon@ornek.test',
-    yapan_adi: 'Kerem Polat',
-    eylem: 'kayit-degisikligi',
-    cumle: 'Kerem Polat “Gül Aydın” adlı adayı Seda Özdemir adlı sorumluya atadı.',
-    kayit_kodu: 'ADY-0005',
-    kayit_adi: 'Gül Aydın',
-  },
-];
+/**
+ * Yönetim ekibinin geçmiş işlemleri. Ortakların geçmiş işlemleri kayıt geçmişinden türetilir.
+ * Her projenin denetim kaydı ayrıdır. Sahip yalnız kendi projesinin işlemlerini görür.
+ */
+export const PROJE_PERSONEL_DENETIMI: Record<Proje, readonly Omit<DenetimKaydi, 'kod'>[]> = {
+  istoc: [
+    {
+      zaman: '2026-11-03T09:15:00+03:00',
+      yapan: 'personel:murat@ornek.test',
+      yapan_adi: 'Murat Bey',
+      eylem: 'ayar',
+      cumle: 'Murat Bey e-posta ayarlarını değiştirdi.',
+      kayit_kodu: null,
+      kayit_adi: null,
+    },
+    {
+      zaman: '2026-11-17T16:40:00+03:00',
+      yapan: 'personel:operasyon@ornek.test',
+      yapan_adi: 'Kerem Polat',
+      eylem: 'kayit-degisikligi',
+      cumle: 'Kerem Polat “Gül Aydın” adlı adayı Seda Özdemir adlı sorumluya atadı.',
+      kayit_kodu: 'ADY-0005',
+      kayit_adi: 'Gül Aydın',
+    },
+  ],
+  segika: [
+    {
+      zaman: '2026-11-05T11:20:00+03:00',
+      yapan: 'personel:murat@ornek.test',
+      yapan_adi: 'Murat Bey',
+      eylem: 'ayar',
+      cumle: 'Murat Bey e-posta ayarlarını değiştirdi.',
+      kayit_kodu: null,
+      kayit_adi: null,
+    },
+    {
+      zaman: '2026-11-16T10:05:00+03:00',
+      yapan: 'personel:muhasebe@ornek.test',
+      yapan_adi: 'Elif Aksoy',
+      eylem: 'odeme',
+      cumle: 'Elif Aksoy 8.000 ₺ tutarındaki ödemeyi onayladı.',
+      kayit_kodu: null,
+      kayit_adi: null,
+    },
+  ],
+};
 
 /** Abonelik planı. Ödeme elle alınır: havale ya da EFT. Kart bilgisi tutulmaz. */
 export type AbonelikKaydi = Pick<
@@ -260,26 +330,54 @@ export type OdemeBildirimiKaydi = Pick<
   karar_tarihi: string | null;
 };
 
-export const ABONELIK: AbonelikKaydi = {
-  plan_adi: 'Ekip',
-  kullanici_siniri: 10,
-  donem: 'aylik',
-  donem_tutari: 4500,
-  durum: 'etkin',
-  bitis_tarihi: '2026-11-30',
+/** Her projenin aboneliği ayrıdır: planı, kullanıcı sınırı, dönemi ve bitiş günü. */
+export const PROJE_ABONELIKLERI: Record<Proje, AbonelikKaydi> = {
+  istoc: {
+    plan_adi: 'Ekip',
+    kullanici_siniri: 10,
+    donem: 'aylik',
+    donem_tutari: 4500,
+    durum: 'etkin',
+    bitis_tarihi: '2026-11-30',
+  },
+  segika: {
+    plan_adi: 'Başlangıç',
+    kullanici_siniri: 6,
+    donem: 'aylik',
+    donem_tutari: 8000,
+    durum: 'etkin',
+    bitis_tarihi: '2026-12-15',
+  },
 };
 
-export const ODEME_BILDIRIMLERI: readonly OdemeBildirimiKaydi[] = [
-  {
-    kod: 'ODM-0001',
-    odeme_tarihi: '2026-10-28',
-    tutar: 4500,
-    dekont_no: '2026-10-0042',
-    aciklama: null,
-    durum: 'onaylandi',
-    surum: '2',
-    bildiren_adi: 'Murat Bey',
-    karar_veren_adi: 'Elif Aksoy',
-    karar_tarihi: '2026-10-29',
-  },
-];
+/** Her projenin ödeme bildirimleri ayrıdır. Dekont numarası projenin içinde tektir. */
+export const PROJE_ODEME_BILDIRIMLERI: Record<Proje, readonly OdemeBildirimiKaydi[]> = {
+  istoc: [
+    {
+      kod: 'ODM-0001',
+      odeme_tarihi: '2026-10-28',
+      tutar: 4500,
+      dekont_no: '2026-10-0042',
+      aciklama: null,
+      durum: 'onaylandi',
+      surum: '2',
+      bildiren_adi: 'Murat Bey',
+      karar_veren_adi: 'Elif Aksoy',
+      karar_tarihi: '2026-10-29',
+    },
+  ],
+  segika: [
+    {
+      kod: 'ODM-5001',
+      odeme_tarihi: '2026-11-15',
+      tutar: 8000,
+      dekont_no: '2026-11-0311',
+      aciklama: null,
+      durum: 'onaylandi',
+      surum: '2',
+      bildiren_adi: 'Murat Bey',
+      karar_veren_adi: 'Elif Aksoy',
+      karar_tarihi: '2026-11-16',
+    },
+  ],
+};

@@ -362,7 +362,8 @@
         "bolunmus": "Bu görünüm listeyi ve seçtiğiniz görevi birlikte gösterir.",
         "takvim": "Takvim, açık görevleri gün gün gösterir.",
         "zaman": "Zaman çizelgesi, haftanın açık görevlerini gününde gösterir.",
-        "pivot": "Özet tablo, bütün görevleri sorumluya ve duruma göre sayar."
+        "pivot": "Özet tablo, bütün görevleri sorumluya ve duruma göre sayar.",
+        "huni": "Huni, bütün görevlerin kaçının gününde tamamlandığını adım adım gösterir."
       }
     },
     "tablo": {
@@ -402,7 +403,11 @@
       "bos": "Tabloda gösterilecek görev yok."
     },
     "takvimde": "Takvimde",
-    "takvimdeDegil": "Takvimde değil"
+    "takvimdeDegil": "Takvimde değil",
+    "huni": {
+      "adimlar": "Görev hunisinin adımları",
+      "bilgi": "Huni açık ve tamamlanan bütün görevleri sayar. Günü gelmeyen görev yalnız ilk adımda sayılır."
+    }
   },
   "notlar": {
     "baslik": "Notlar",
@@ -531,7 +536,10 @@
         "tablo": "Tablo, bütün kişileri alt alta gösterir.",
         "pano": "Pano, kişileri kurumuna göre dizer.",
         "bolunmus": "Bu görünüm listeyi ve seçtiğiniz kişiyi birlikte gösterir.",
-        "takvim": "Takvim, kişilerle ilgili açık görevleri gün gün gösterir."
+        "takvim": "Takvim, kişilerle ilgili açık görevleri gün gün gösterir.",
+        "huni": "Huni, kişilerle ilişkinin fırsattan satışa nasıl ilerlediğini gösterir.",
+        "pivot": "Özet tablo, kişileri kurumunun şehrine ve sektörüne göre sayar.",
+        "zaman": "Zaman çizelgesi, her kişiyle o hafta kaç görüşme yapıldığını gün gün gösterir."
       }
     },
     "pano": {
@@ -549,6 +557,23 @@
       "ayrinti": "Seçili kişi",
       "telefon": "Kişiye dokununca ayrıntı sayfası açılır.",
       "secin": "Listeden bir kişi seçin."
+    },
+    "huni": {
+      "adimlar": "Kişi hunisinin adımları",
+      "bilgi": "Adımı kişinin en ileri fırsatı belirler. Kaybedilen fırsat yalnız “Fırsatı olan” adımında sayılır."
+    },
+    "sayim": {
+      "bolge": "Kişi özet tablosu, yatay kayar",
+      "altBaslik": "Hücreler kişi sayısını gösterir.",
+      "ozet": "Bu tabloda {{sayi}} kişi var.",
+      "bos": "Tabloda gösterilecek kişi yok."
+    },
+    "cizelge": {
+      "bolge": "Kişi çizelgesi, yatay kayar",
+      "tablo": "Haftalık kişi çizelgesi",
+      "satir": "Kişi",
+      "liste": "Haftanın kişileri",
+      "bilgi": "Görüşme arama, e-posta, toplantı ya da ziyaret kaydıdır. Çizelge kişinin fırsatlarına yazılan görüşmeleri de sayar."
     }
   },
   "kisi": {
@@ -595,7 +620,8 @@
         "bolunmus": "Bu görünüm listeyi ve seçtiğiniz kurumu birlikte gösterir.",
         "pivot": "Özet tablo, kurumları sektöre ve şehre göre sayar.",
         "takvim": "Takvim, kurumların görevlerini ve fırsat kapanış günlerini gün gün gösterir.",
-        "zaman": "Zaman çizelgesi, her kurumla o hafta kaç iş olduğunu gün gün gösterir."
+        "zaman": "Zaman çizelgesi, her kurumla o hafta kaç iş olduğunu gün gün gösterir.",
+        "huni": "Huni, kurumlarla ilişkinin fırsattan satışa nasıl ilerlediğini gösterir."
       }
     },
     "pano": {
@@ -628,6 +654,10 @@
       "satir": "Kurum",
       "liste": "Haftanın kurumları",
       "bilgi": "İş, açık görev ya da fırsatın beklenen kapanış günüdür. Sayıları sunucu hesaplar."
+    },
+    "huni": {
+      "adimlar": "Kurum hunisinin adımları",
+      "bilgi": "Adımı kurumun en ileri fırsatı belirler. Kaybedilen fırsat yalnız “Fırsatı olan” adımında sayılır."
     }
   },
   "kurum": {
@@ -766,6 +796,10 @@
       "kisaSaatDakika": "{{saat}} sa {{dakika}} dk",
       "kisaltma": "Tabloda “sa” saat, “dk” dakika demektir.",
       "bilgi": "Süreyi bu ekrandan giremezsiniz. Bu sürümde çizelge yalnız okunur."
+    },
+    "listeHunisi": {
+      "pay": "Bu sayı ilk adımın {{oran}} kadarıdır.",
+      "grafikOzeti": "İlk adımda {{ilkSayi}} kayıt var. Son adımda {{sonSayi}} kayıt var."
     }
   },
   "islem": {
@@ -967,10 +1001,20 @@
   "aktarim": {
     "disaAktar": "Listeyi dışa aktarın",
     "indirildi": "Dosyayı indirdiniz. Dosya Excel ile açılır.",
+    "dosyaTuru": {
+      "etiket": "Dosya türünü seçin",
+      "xlsx": "Excel dosyası",
+      "csv": "CSV dosyası",
+      "aciklama": {
+        "xlsx": "Excel dosyası tek sayfalıdır ve Excel ile açılır.",
+        "csv": "CSV dosyası düz metindir. Başka programlar da bu dosyayı açar."
+      }
+    },
     "iceAktar": "Adayları içe aktarın",
     "dosyaBasligi": "Dosyayı seçin",
     "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Kurum, Telefon, E-posta.",
     "dosyaExcel": "Excel dosyasında yalnız ilk sayfa okunur. Satırları sunucu denetler.",
+    "dosyaOzelAlan": "Sütunun başlığı bir özel alanın adıysa sunucu o sütunu da okur.",
     "dosyaSec": "Dosya seçin",
     "dosyaEtiketi": "Excel ya da CSV dosyası",
     "secilen": "\"{{ad}}\" dosyasını seçtiniz.",

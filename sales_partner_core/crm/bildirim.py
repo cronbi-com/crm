@@ -11,6 +11,14 @@ Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmBildirim.ts` ve `crm
 Hatırlatmayı zamanlanmış iş üretmez. Bu uygulamada zamanlanmış iş yoktur.
 Hatırlatma, alıcının bildirimleri okunurken ya da alıcıya yeni bildirim yazılırken üretilir.
 
+Okuma isteği bir `GET` isteğidir. Frappe `GET` isteğinin yazdıklarını istek bitince geri alır.
+Bu yüzden okuma uçları hatırlatma yazdığında Frappe'ye yazıyı kesinleştirmesini söyler: `frappe.local.flags.commit`.
+Bayrak yalnız gerçekten bir hatırlatma yazıldıysa ve istek başarılıysa kalkar. Hiçbir şey yazmayan okuma kesinleştirmez.
+Eski kod bayrağı kaldırmıyordu. Hatırlatma her okumada yeniden üretiliyor ve hiç kaydedilmiyordu.
+
+İki istek aynı anda gelirse ikisi de aynı hatırlatmayı yazmayı dener. `kaynak` alanı veritabanında tekildir.
+İkinci yazı reddedilir. Uç bu reddi yutar ve isteği sürdürür. Hatırlatma bir kez yazılmış olur.
+
 Bildirimler `SP CRM Bildirim` tablosunda durur. Tablo iç tablodur, kullanıcıların tabloda izni yoktur.
 Uçlar kaydı sistem kimliğiyle okur ve yazar. Kapsamı alıcı alanı kurar: alıcı oturumdaki kullanıcıdır.
 """
@@ -38,10 +46,11 @@ AD_ALANLARI = {
 ALANLAR = ["name", "tur", "cumle", "kayit_turu", "kayit_kodu", "tarih", "okundu", "creation"]
 
 
-def hatirlatmalari_uret(kullanici: str) -> None:
+def hatirlatmalari_uret(kullanici: str) -> tuple[int, int]:
     """Kullanıcının kayıtlarındaki günü gelen ve geçen açık görevleri hatırlatır.
 
     Her görev bir kez hatırlatılır. Tekrarı `kaynak` alanı önler. Örnek: `gorev:GRV-0001`.
+    `(yazılan hatırlatma sayısı, başka bir isteğin az önce yazdığı hatırlatma sayısı)` döner.
     """
     # Sistem işi: hatırlatma kaydın sorumlusuna yazılır. Kapsamı aşağıdaki sorumlu denetimi kurar.
     gorevler = frappe.get_all(
@@ -58,24 +67,25 @@ def hatirlatmalari_uret(kullanici: str) -> None:
     )
     gorevler = [g for g in gorevler if (gun(g.due_date) or gun(g.creation)) <= bugun()]
     if not gorevler:
-        return
+        return 0, 0
     kayitlar = _sorumlunun_kayitlari(kullanici, gorevler)
     benim = [g for g in gorevler if (g.reference_doctype, g.reference_docname) in kayitlar]
     if not benim:
-        return
+        return 0, 0
     var_olan = set(
         frappe.get_all(
             TABLO, filters={"kaynak": ("in", [f"gorev:{g.sp_kod}" for g in benim])}, pluck="kaynak", limit=OKUMA_SINIRI
         )
     )
     turler = {tablo: tur for tur, tablo in TABLOLAR.items()}
+    yazilan = yutulan = 0
     for g in benim:
         kaynak = f"gorev:{g.sp_kod}"
         if kaynak in var_olan:
             continue
         gunu = gun(g.due_date) or gun(g.creation)
         durum = "bugün" if gunu == bugun() else "geçti"
-        _ekle(
+        eklendi = _ekle(
             kullanici,
             "hatirlatma",
             f"“{g.title or ''}” görevinin günü {durum}.",
@@ -84,6 +94,9 @@ def hatirlatmalari_uret(kullanici: str) -> None:
             tarih=gunu,
             kaynak=kaynak,
         )
+        yazilan += eklendi
+        yutulan += not eklendi
+    return yazilan, yutulan
 
 
 def _sorumlunun_kayitlari(kullanici: str, gorevler: list) -> dict[tuple[str, str], str]:
@@ -103,6 +116,9 @@ def _sorumlunun_kayitlari(kullanici: str, gorevler: list) -> dict[tuple[str, str
     return sonuc
 
 
+YAZMA_NOKTASI = "sp_bildirim_yaz"
+
+
 def _ekle(
     alici: str,
     tur: str,
@@ -111,7 +127,13 @@ def _ekle(
     kayit_kodu: str,
     tarih: str | None = None,
     kaynak: str | None = None,
-) -> None:
+) -> bool:
+    """Bildirimi yazar. Yazdıysa `True` döner.
+
+    `kaynak` veritabanında tekildir. Aynı kaynak daha önce yazıldıysa yazı reddedilir ve işlev `False` döner.
+    Bu durum iki istek aynı anda geldiğinde olur: öteki istek satırı az önce yazmıştır.
+    Reddedilen yazı kayıt noktasına geri alınır. Böylece kod sayacı da ilerlemez.
+    """
     belge = frappe.get_doc(
         {
             "doctype": TABLO,
@@ -125,8 +147,20 @@ def _ekle(
             "kaynak": kaynak,
         }
     )
-    # `SP CRM Bildirim` iç tablodur. Alıcıyı sunucu belirler, istek belirlemez.
-    belge.insert(ignore_permissions=True)
+    if not kaynak:
+        # `SP CRM Bildirim` iç tablodur. Alıcıyı sunucu belirler, istek belirlemez.
+        belge.insert(ignore_permissions=True)
+        return True
+    frappe.db.savepoint(YAZMA_NOKTASI)
+    try:
+        belge.insert(ignore_permissions=True)
+    except frappe.UniqueValidationError:
+        # Yalnız tekil alanın reddi yutulur: `kaynak`. Başka bir hata, örneğin kod çakışması, olduğu gibi yükselir.
+        frappe.db.rollback(save_point=YAZMA_NOKTASI)
+        # Frappe reddi ileti kutusuna da yazar. İstek sürer, kutu boşaltılır.
+        frappe.clear_messages()
+        return False
+    return True
 
 
 def bildirim_yaz(
@@ -142,6 +176,7 @@ def bildirim_yaz(
     if kaynak and frappe.db.exists(TABLO, {"kaynak": kaynak}):
         return
     hatirlatmalari_uret(alici)
+    # Aynı kaynak başka bir istekte az önce yazıldıysa yazı reddedilir. İkinci bildirim yazılmaz.
     _ekle(alici, tur, cumle, kayit_turu, kayit_kodu, kaynak=kaynak)
 
 
@@ -203,18 +238,43 @@ def bildirim_satiri(s, adlar: dict[tuple[str, str], str]) -> dict:
     }
 
 
-def _liste(b: Baglam) -> dict:
-    """Kullanıcının bildirimleri. Yeni bildirim önce gelir."""
-    hatirlatmalari_uret(b.kullanici)
-    satirlar = frappe.get_all(
-        TABLO,
-        filters={"alici": b.kullanici},
-        fields=ALANLAR,
-        order_by="tarih desc, creation desc, name desc",
-        limit=OKUMA_SINIRI,
+def _satirlar(kullanici: str, guncel: bool) -> list:
+    """Kullanıcının bildirim satırları. Yeni bildirim önce gelir.
+
+    `guncel` doğruysa satırlar kilitli okumayla gelir. Kilitli okuma başka bir isteğin az önce kesinleştirdiği
+    satırı da görür. Olağan okuma isteğin başladığı andaki durumu görür.
+    """
+    if not guncel:
+        return frappe.get_all(
+            TABLO,
+            filters={"alici": kullanici},
+            fields=ALANLAR,
+            order_by="tarih desc, creation desc, name desc",
+            limit=OKUMA_SINIRI,
+        )
+    alanlar = ", ".join(f"`{alan}`" for alan in ALANLAR)
+    # Sistem işi: bildirim tablosu iç tablodur. Süzgeç alıcıdır, alıcı oturumdan gelir.
+    return frappe.db.sql(
+        f"select {alanlar} from `tab{TABLO}` where `alici` = %s "
+        f"order by `tarih` desc, `creation` desc, `name` desc limit {int(OKUMA_SINIRI)} lock in share mode",
+        (kullanici,),
+        as_dict=True,
     )
+
+
+def _liste(b: Baglam) -> dict:
+    """Kullanıcının bildirimleri. Yeni bildirim önce gelir.
+
+    Hatırlatma yazıldıysa işlev Frappe'ye yazıyı kesinleştirmesini söyler. Okuma isteği bir `GET` isteğidir.
+    Frappe `GET` isteğinin yazdıklarını geri alır. Bayrak en sonda, bütün okumalar bittikten sonra kalkar.
+    """
+    yazilan, yutulan = hatirlatmalari_uret(b.kullanici)
+    # Başka bir istek aynı hatırlatmayı az önce yazdıysa o satır olağan okumada görünmez. Kilitli okuma görür.
+    satirlar = _satirlar(b.kullanici, guncel=yutulan > 0)
     adlar = _kayit_adlari(satirlar)
     okunmamis = [bildirim_satiri(s, adlar) for s in satirlar if not s.okundu]
+    if yazilan:
+        frappe.local.flags.commit = True
     return {
         "okunmamis": okunmamis,
         "okunmus": [bildirim_satiri(s, adlar) for s in satirlar if s.okundu],

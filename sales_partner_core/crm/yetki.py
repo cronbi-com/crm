@@ -181,6 +181,27 @@ def varsayilan_proje() -> str | None:
     return projeler[0] if len(projeler) == 1 else None
 
 
+def projesinde(satir_projesi: str | None, proje: str | None) -> bool:
+    """Satır bu projenin mi? Projesi yazılmamış eski satır sitenin varsayılan projesine aittir.
+
+    Kural projeye göre ayrılan bütün ayarlarda aynıdır: ürün, hazır yanıt, e-posta hesabı ve özel alan.
+    Varsayılan proje belirsizse projesi yazılmamış satırı hiçbir proje görmez.
+    """
+    if not proje:
+        return False
+    return satir_projesi == proje or (not satir_projesi and varsayilan_proje() == proje)
+
+
+def kullanicinin_projesi(kullanici: str | None) -> str | None:
+    """Kullanıcının projesi. Profili olmayan kullanıcının projesi sitenin varsayılan projesidir.
+
+    Oturumu olmayan işler bu işlevi kullanır: arka plan işi, belge kancası ve Mailgun bildirimi.
+    """
+    # Sistem işi: profil tablosu iç eşlemedir. Yanıta yalnız projenin kodu çıkar.
+    proje = frappe.db.get_value("SP Kullanici Profili", {"kullanici": kullanici}, "proje") if kullanici else None
+    return proje or varsayilan_proje()
+
+
 def crm_baglami() -> Baglam:
     """Oturum yoksa 401 verir. Profil de CRM rolü de yoksa 403 verir.
 

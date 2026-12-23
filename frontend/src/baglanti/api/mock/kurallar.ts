@@ -21,6 +21,7 @@ import {
 import { API, baglamAl, hata, HATALAR, personelBaglami, yanit, type OrnekYanit } from './yardimci';
 import { ayEkle, tutarMetni } from './bicim';
 import { hataYanitiMi, kuralIzi, taslakBaginiDenetle } from './taslakDeposu';
+import { ornekProje } from './oturumDurumu';
 
 type BlokTuru = Sema<'KuralBloguTuru'>;
 type Katki = Sema<'Katki'>;
@@ -38,7 +39,13 @@ export type KuralKaydi = Sema<'KuralSetiOzeti'> & {
 };
 
 export type KuralDurumu = {
-  turler: OrtakTuruKaydi[];
+  /**
+   * Oturumdaki projenin gördüğü türler: dört hazır tür ve projenin kendi eklediği türler.
+   * Hazır türler bütün projelerde ortaktır. Eklenen tür yalnız ekleyen projede görünür.
+   */
+  readonly turler: OrtakTuruKaydi[];
+  /** Projelerin sonradan eklediği türler. Yeni tür buraya, ekleyen projenin listesine yazılır. */
+  eklenenTurler: Record<Proje, OrtakTuruKaydi[]>;
   kurallar: KuralKaydi[];
   senaryolar: Senaryo[];
 };
@@ -550,8 +557,13 @@ type TohumSenaryo = Omit<
 >;
 
 function tohumDurumu(): KuralDurumu {
+  const hazirTurler = kopya(turler);
+  const eklenenTurler: Record<Proje, OrtakTuruKaydi[]> = { istoc: [], segika: [] };
   const d: KuralDurumu = {
-    turler: kopya(turler),
+    get turler() {
+      return [...hazirTurler, ...eklenenTurler[ornekProje()]];
+    },
+    eklenenTurler,
     kurallar: kuralSetleri.map((k) => ({
       proje: k.proje,
       tur: k.tur,

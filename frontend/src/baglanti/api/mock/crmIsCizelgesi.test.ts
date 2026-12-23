@@ -18,7 +18,7 @@ async function hataAl(istek: Promise<unknown>): Promise<ApiHatasi> {
   return sonuc;
 }
 
-const cizelge = async (liste: 'gorev' | 'talep' | 'kurum', hafta?: string) =>
+const cizelge = async (liste: 'gorev' | 'talep' | 'kurum' | 'kisi', hafta?: string) =>
   (
     await api.GET('/crm/is-cizelgesi', {
       params: { query: { liste, ...(hafta ? { hafta } : {}) } },
@@ -218,6 +218,60 @@ describe('CRM örnek API: kurum ve kişi görünümleri', () => {
     expect(hafta?.cumle).toBe(`Bu hafta ${hafta?.satirlar.length} kurumla iş var.`);
     // Başka ortağın kurumu görünmez.
     expect(hafta?.satirlar.some((s) => s.ad === 'Ege Ambalaj')).toBe(false);
+  });
+
+  it('kişi çizelgesi kişiyle yapılan günlük görüşme sayısını verir', async () => {
+    ornekRolSec('ortak');
+    const hafta = await cizelge('kisi');
+    expect(hafta?.liste).toBe('kisi');
+    expect(hafta?.hafta_baslangici).toBe('2026-11-16');
+    expect(hafta?.satirlar.map((s) => [s.ad, s.kayit_turu, s.kayit_kodu, s.cumle])).toEqual([
+      ['Elif Yıldız', 'kisi', 'KSI-0003', 'Bu hafta bu kişiyle 1 görüşme yapıldı.'],
+      ['Selin Akın', 'kisi', 'KSI-0001', 'Bu hafta bu kişiyle 3 görüşme yapıldı.'],
+    ]);
+    expect(dolu(hafta?.satirlar[1] ?? { hucreler: [] })).toEqual([
+      ['16', 'gorusme', '2 görüşme'],
+      ['18', 'gorusme', '1 görüşme'],
+    ]);
+    expect(hafta?.satirlar[1]?.hucreler).toHaveLength(7);
+    expect(hafta?.cumle).toBe('Bu hafta 2 kişiyle görüşme yapıldı.');
+    // Başka ortağın kişisi görünmez. Yönetim ekibi projenin bütün kişilerini görür.
+    ornekRolSec('sahip');
+    expect((await cizelge('kisi'))?.satirlar.map((s) => s.ad)).toEqual([
+      'Elif Yıldız',
+      'Onur Ege',
+      'Selin Akın',
+    ]);
+  });
+
+  it('kişi çizelgesi kişinin fırsatına yazılan görüşmeyi de sayar, notu saymaz', async () => {
+    ornekRolSec('ortak');
+    // FRS-0003 fırsatının kişisi Elif Yıldız. Toplantı 15 Kasım 2026 Pazar günü yazıldı.
+    const onceki = await cizelge('kisi', '2026-11-09');
+    expect(onceki?.satirlar.map((s) => [s.ad, dolu(s)])).toEqual([
+      ['Elif Yıldız', [['15', 'gorusme', '1 görüşme']]],
+    ]);
+    expect(onceki?.cumle).toBe('Bu hafta 1 kişiyle görüşme yapıldı.');
+    // FRS-0001 fırsatının kişisi Selin Akın. Yeni görüşme bugüne yazılır.
+    await api.POST('/crm/hareketler', {
+      body: {
+        kayit_turu: 'firsat',
+        kayit_kodu: 'FRS-0001',
+        alanlar: { tur: 'arama', ozet: 'Teklifi sordum.' },
+      },
+    });
+    await api.POST('/crm/notlar', {
+      body: { kayit_turu: 'kisi', kayit_kodu: 'KSI-0001', metin: 'Not görüşme değildir.' },
+    });
+    const selin = (await cizelge('kisi'))?.satirlar.find((s) => s.kayit_kodu === 'KSI-0001');
+    expect(dolu(selin ?? { hucreler: [] })).toEqual([
+      ['16', 'gorusme', '2 görüşme'],
+      ['18', 'gorusme', '2 görüşme'],
+    ]);
+    expect(selin?.cumle).toBe('Bu hafta bu kişiyle 4 görüşme yapıldı.');
+    const bos = await cizelge('kisi', '2026-11-23');
+    expect(bos?.satirlar).toEqual([]);
+    expect(bos?.cumle).toBe('Bu hafta kişilerle görüşme yapılmadı.');
   });
 
   it('aday zaman çizelgesi yalnız adaylara harcanan süreyi verir', async () => {

@@ -1831,7 +1831,7 @@ export interface paths {
     put?: never;
     /**
      * Dosyadaki adayları, kişileri ya da kurumları ekler.
-     * @description Sunucu yalnız yeni satırları ekler. Benzeri olan ve hatalı satırları atlar. `liste` alanı kayıt türünü seçer. Personel üç listede de satış temsilcisini seçer. Dosya CSV metni ya da satır listesi olarak gelir.
+     * @description Sunucu yalnız yeni satırları ekler. Benzeri olan ve hatalı satırları atlar. `liste` alanı kayıt türünü seçer. Personel üç listede de satış temsilcisini seçer. Dosya CSV metni ya da satır listesi olarak gelir. Başlığı şirketin açık bir özel alanının adı olan sütun kaydın o alanına yazılır.
      */
     post: operations['crmIceAktar'];
     delete?: never;
@@ -1851,7 +1851,7 @@ export interface paths {
     put?: never;
     /**
      * İçe aktarılacak dosyayı denetler.
-     * @description Sunucu her satırı doğrular ve benzer kayıt arar. Kayıt eklemez. Dosya en çok 500 satır olabilir. `liste` alanı kayıt türünü seçer. Aday, kişi ya da kurum. Her türün kendi başlık kuralı ve kendi benzer kayıt denetimi vardır. Dosya CSV metni ya da satır listesi olarak gelir. Excel dosyasını ön yüz satır listesine çevirir.
+     * @description Sunucu her satırı doğrular ve benzer kayıt arar. Kayıt eklemez. Dosya en çok 500 satır olabilir. `liste` alanı kayıt türünü seçer. Aday, kişi ya da kurum. Her türün kendi başlık kuralı ve kendi benzer kayıt denetimi vardır. Dosya CSV metni ya da satır listesi olarak gelir. Excel dosyasını ön yüz satır listesine çevirir. Başlığı şirketin açık bir özel alanının adı olan sütun o alana okunur. Değer formun kuralıyla doğrulanır. Eklenecek satır okunan özel alan değerlerini `ozel_alanlar` alanında taşır.
      */
     post: operations['crmIceAktarOnizle'];
     delete?: never;
@@ -1868,8 +1868,8 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Bir listeyi CSV dosyası olarak verir.
-     * @description Sunucu kullanıcının görebildiği kayıtları CSV olarak döner. Dosya noktalı virgülle ayrılır ve Excel ile açılır. Formül gibi başlayan hücrenin başına kesme işareti konur.
+     * Bir listeyi CSV ya da Excel dosyası olarak verir.
+     * @description Sunucu kullanıcının görebildiği kayıtları dosya olarak döner. `bicim` sorgusu dosya türünü seçer. CSV dosyası noktalı virgülle ayrılır ve UTF-8 işaretiyle başlar. Excel dosyası tek sayfalı bir `.xlsx` dosyasıdır. Sayfanın adı Adaylar, Fırsatlar, Kişiler ya da Kurumlar olur. İki dosyanın başlık satırı, satırları ve sırası aynıdır. Şirketin açık özel alanları da sütundur. CSV dosyasında düz sayı yazan değer Excel dosyasında sayı hücresidir. Öteki bütün değerler metin hücresidir ve CSV hücresiyle aynı metni taşır. Tarih de metin hücresidir. Boş değer boş hücredir. Formül gibi başlayan hücrenin başına iki dosyada da kesme işareti konur. Tanınmayan `bicim` değeri 400 `bicim-gecersiz` döner.
      */
     get: operations['crmDisaAktar'];
     put?: never;
@@ -2509,7 +2509,7 @@ export interface paths {
     };
     /**
      * Bir listenin özet sayım tablosunu getirir.
-     * @description Sunucu görünen kayıtları iki boyuta göre sayar. Adaylarda satır kaynak, sütun durumdur. Kurumlarda satır sektör, sütun şehirdir.
+     * @description Sunucu görünen kayıtları iki boyuta göre sayar. Adaylarda satır kaynak, sütun durumdur. Kurumlarda satır sektör, sütun şehirdir. Kişilerde satır kişinin kurumunun şehri, sütun kurumunun sektörüdür. Kurumu olmayan kişi `Kurumu yok` satırında ve `Kurumu yok` sütununda sayılır. Kullanıcının göremediği kurum da kurumu yok sayılır.
      */
     get: operations['crmSayimTablosunuGetir'];
     put?: never;
@@ -2573,9 +2573,29 @@ export interface paths {
     };
     /**
      * Bir haftanın iş çizelgesini getirir.
-     * @description Görev listesi görevlerin gününü, destek listesi talebin açılışından çözüm süresinin son gününe kadar süreyi, kurum listesi kurumların günlük iş sayısını döner. Kurumun işi; kendi görevleri, kişilerinin ve fırsatlarının görevleri ve açık fırsatlarının kapanış günleridir. Yalnız kullanıcının görebildiği kayıtlar döner. Hafta verilmezse bu hafta döner.
+     * @description Görev listesi görevlerin gününü, destek listesi talebin açılışından çözüm süresinin son gününe kadar süreyi, kurum listesi kurumların günlük iş sayısını döner. Kurumun işi; kendi görevleri, kişilerinin ve fırsatlarının görevleri ve açık fırsatlarının kapanış günleridir. Kişi listesi kişiyle o gün yapılan görüşme sayısını döner. Görüşme arama, e-posta, toplantı ya da ziyaret türündeki hareket kaydıdır. Kişinin kendi kaydına ve görüşülen kişi olduğu fırsatlara yazılan görüşmeler sayılır. Yalnız kullanıcının görebildiği kayıtlar döner. Hafta verilmezse bu hafta döner.
      */
     get: operations['crmIsCizelgesiniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/liste-hunisi': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kişi, kurum ya da görev listesinin hunisini getirir.
+     * @description Kişi ve kurum hunisi ilişkinin ne kadar ilerlediğini gösterir. Adımlar sırayla bütün kayıtlar, fırsatı olanlar, teklif alanlar ve kazanılanlardır. Adımı kaydın en ileri fırsatı belirler. Teklif adımına Teklif, Pazarlık ya da Kazanıldı aşamasındaki fırsat ulaşır. Kaybedilen fırsat yalnız `Fırsatı olan` adımında sayılır. Görev hunisinin adımları sırayla açılan, günü gelen, tamamlanan ve zamanında tamamlanan görevlerdir. Günü gelmeyen görev yalnız ilk adımda sayılır. Yalnız kullanıcının görebildiği kayıtlar sayılır.
+     */
+    get: operations['crmListeHunisiniGetir'];
     put?: never;
     post?: never;
     delete?: never;
@@ -5881,7 +5901,7 @@ export interface components {
     CrmIceAktarmaIstegi: {
       /** @description Eklenecek kayıt türü. Verilmezse `aday` sayılır. */
       liste?: components['schemas']['CrmIceAktarmaListesi'];
-      /** @description CSV dosyasının metni. İlk satır başlıktır. Aday başlıkları Ad, Kurum, Telefon ve E-posta. Kişi başlıkları Ad, Kurum, Görevi, Telefon ve E-posta. Kurum başlıkları Ad, Sektör ve Şehir. */
+      /** @description CSV dosyasının metni. İlk satır başlıktır. Aday başlıkları Ad, Kurum, Telefon ve E-posta. Kişi başlıkları Ad, Kurum, Görevi, Telefon ve E-posta. Kurum başlıkları Ad, Sektör ve Şehir. Başlık, o kayıt türünün açık bir özel alanının adıysa sütun o alana okunur. Karşılaştırmada baştaki ve sondaki boşluk atılır, büyük küçük harf Türkçe kurala göre yok sayılır. Sayı alanı `12` ya da `12,5` biçiminde, tarih alanı `2026-11-13` biçiminde yazılır. Seçim alanında seçeneğin adı, evet ya da hayır alanında `Evet` ya da `Hayır` yazılır. Tanınmayan başlığın ve kapalı özel alanın sütunu atlanır. */
       csv?: string;
       /** @description Dosyanın ilk sayfasının satırları. İlk satır başlıktır. Her hücre metindir. Boş hücre boş metindir. Başlıklar `csv` alanındaki başlıklarla aynıdır. Ön yüz bütün satırları olduğu gibi yollar. Sınırları sunucu denetler ve cümleyle söyler. En çok 500 veri satırı, 50 sütun ve hücre başına 500 harf olabilir. */
       satirlar?: string[][];
@@ -5914,6 +5934,8 @@ export interface components {
       durum: 'yeni' | 'mukerrer' | 'hatali';
       /** @description Sonucu söyleyen cümle. */
       cumle: string;
+      /** @description Satırdan okunan özel alan değerleri. Yalnız eklenecek satırda doludur. Değer kayıt sayfasındaki gibi yazılır. Öteki satırlarda boş listedir. Alan gelmezse boş liste sayılır. */
+      ozel_alanlar?: components['schemas']['CrmOzelAlan'][];
     };
     /** @description İçe aktarmadan önce dosyanın denetimi. Kayıt eklenmez. */
     CrmIceAktarmaOnizleme: {
@@ -6361,18 +6383,18 @@ export interface components {
     CrmIsCizelgesiHucresi: {
       tarih: components['schemas']['Tarih'];
       /**
-       * @description Günün satırdaki anlamı. `bos` o gün bir şey yok demektir. `gun` tek günlük iştir. `baslangic` sürenin ilk günü, `sure` ara günü, `bitis` son günüdür. `is` o gündeki iş sayısıdır.
+       * @description Günün satırdaki anlamı. `bos` o gün bir şey yok demektir. `gun` tek günlük iştir. `baslangic` sürenin ilk günü, `sure` ara günü, `bitis` son günüdür. `is` o gündeki iş sayısıdır. `gorusme` o gün yapılan görüşme sayısıdır.
        * @enum {string}
        */
-      isaret: 'bos' | 'gun' | 'baslangic' | 'sure' | 'bitis' | 'is';
+      isaret: 'bos' | 'gun' | 'baslangic' | 'sure' | 'bitis' | 'is' | 'gorusme';
       /** @description Hücrede yazan kısa metin. Sunucu yazar. Boş günde boş metindir. */
       metin: string;
     };
-    /** @description Zaman çizelgesinin bir satırı. Satır bir görev, bir destek talebi ya da bir kurumdur. */
+    /** @description Zaman çizelgesinin bir satırı. Satır bir görev, bir destek talebi, bir kurum ya da bir kişidir. */
     CrmIsCizelgesiSatiri: {
       /** @description Satırın benzersiz kimliği. */
       anahtar: string;
-      /** @description Satırın adı. Görevin başlığı, talebin konusu ya da kurumun adıdır. */
+      /** @description Satırın adı. Görevin başlığı, talebin konusu, kurumun adı ya da kişinin adıdır. */
       ad: string;
       kayit_turu: components['schemas']['CrmKayitTuru'];
       /** @description Satırın bağlantısının gittiği kaydın kodu. */
@@ -6382,13 +6404,13 @@ export interface components {
       /** @description Haftanın yedi günü, Pazartesiden Pazara. */
       hucreler: components['schemas']['CrmIsCizelgesiHucresi'][];
     };
-    /** @description Bir haftanın iş çizelgesi. Görevlerin gününü, destek taleplerinin açılıştan son güne kadar süresini ya da kurumların günlük iş sayısını gösterir. Bütün yerleşimi sunucu hesaplar. */
+    /** @description Bir haftanın iş çizelgesi. Görevlerin gününü, destek taleplerinin açılıştan son güne kadar süresini, kurumların günlük iş sayısını ya da kişilerle yapılan günlük görüşme sayısını gösterir. Bütün yerleşimi sunucu hesaplar. */
     CrmIsCizelgesi: {
       /**
        * @description Çizelgenin listesi.
        * @enum {string}
        */
-      liste: 'gorev' | 'talep' | 'kurum';
+      liste: 'gorev' | 'talep' | 'kurum' | 'kisi';
       hafta_baslangici: components['schemas']['Tarih'];
       onceki_hafta: components['schemas']['Tarih'];
       sonraki_hafta: components['schemas']['Tarih'];
@@ -6403,6 +6425,31 @@ export interface components {
       /** @description Bu haftada işi olan satırlar. */
       satirlar: components['schemas']['CrmIsCizelgesiSatiri'][];
       /** @description Haftayı özetleyen cümle. Sunucu yazar. */
+      cumle: string;
+    };
+    /** @description Liste hunisinin bir adımı. Sayıyı, oranı ve cümleyi sunucu verir. */
+    CrmListeHuniAdimi: {
+      /** @description Adımın kodu. Kişi hunisinde `kisi`, `firsat`, `teklif`, `kazanildi`. Kurum hunisinde `kurum`, `firsat`, `teklif`, `kazanildi`. Görev hunisinde `acilan`, `gunu-gelen`, `tamamlanan`, `zamaninda`. */
+      kod: string;
+      /** @description Adımın ekranda yazan adı. */
+      ad: string;
+      /** @description Bu adıma ulaşan kayıt sayısı. Sonraki adımlara ulaşanlar da sayılır. */
+      ulasan_sayisi: number;
+      /** @description Bu adıma ulaşan kayıtların ilk adımdaki kayıtlara oranı. İlk adımda 1 olur. İlk adımda kayıt yoksa `null` olur. */
+      ilk_adima_orani: components['schemas']['Oran'] | null;
+      /** @description Adımı anlatan cümle. Sunucu yazar. */
+      cumle: string;
+    };
+    /** @description Kişi, kurum ya da görev listesinin hunisi. Her adım bir önceki adımın içindedir. Bütün sayıları, oranları ve cümleleri sunucu hesaplar. */
+    CrmListeHunisi: {
+      /**
+       * @description Huninin listesi.
+       * @enum {string}
+       */
+      liste: 'kisi' | 'kurum' | 'gorev';
+      /** @description Huninin adımları, sırayla. */
+      adimlar: components['schemas']['CrmListeHuniAdimi'][];
+      /** @description Huniyi özetleyen cümle. Sunucu yazar. */
       cumle: string;
     };
     /** @description Destek taleplerinin durum hunisi. Bir adıma ulaşan talep, o durumda ya da sonraki durumda olan taleptir. Bütün sayıları ve oranları sunucu hesaplar. */
@@ -10299,6 +10346,8 @@ export interface operations {
       query: {
         /** @description Dışa aktarılacak liste. */
         tur: 'aday' | 'firsat' | 'kisi' | 'kurum';
+        /** @description Dosyanın türü. Verilmezse `csv` sayılır. */
+        bicim?: 'csv' | 'xlsx';
       };
       header?: never;
       path?: never;
@@ -10306,7 +10355,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description CSV dosyası. */
+      /** @description CSV ya da Excel dosyası. Dosyanın adı `Content-Disposition` başlığındadır. Örnek `adaylar.csv` ya da `adaylar.xlsx`. */
       200: {
         headers: {
           'X-Ornek-Veri': components['headers']['OrnekVeri'];
@@ -10314,6 +10363,7 @@ export interface operations {
         };
         content: {
           'text/csv': string;
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string;
         };
       };
       400: components['responses']['GecersizIstek'];
@@ -11448,7 +11498,7 @@ export interface operations {
     parameters: {
       query: {
         /** @description Sayılacak liste. */
-        liste: 'aday' | 'kurum' | 'gorev' | 'talep';
+        liste: 'aday' | 'kurum' | 'gorev' | 'talep' | 'kisi';
       };
       header?: never;
       path?: never;
@@ -11558,7 +11608,7 @@ export interface operations {
     parameters: {
       query: {
         /** @description Çizelgenin listesi. */
-        liste: 'gorev' | 'talep' | 'kurum';
+        liste: 'gorev' | 'talep' | 'kurum' | 'kisi';
         /** @description Haftanın Pazartesi günü. */
         hafta?: components['schemas']['Tarih'];
       };
@@ -11576,6 +11626,34 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmIsCizelgesi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmListeHunisiniGetir: {
+    parameters: {
+      query: {
+        /** @description Hunisi istenen liste. */
+        liste: 'kisi' | 'kurum' | 'gorev';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmListeHunisi'];
         };
       };
       400: components['responses']['GecersizIstek'];

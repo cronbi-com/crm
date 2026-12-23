@@ -23,7 +23,8 @@ const KisiGorunumleri = lazy(() => import('./KisiGorunumleri'));
 
 /**
  * "Kişilerim" sayfası. Her kişi kendi kartındadır.
- * Liste dört görünümle açılır: liste, tablo, pano, liste ve ayrıntı. Görünüm adreste durur.
+ * Liste varsayılan görünümdür. Aynı kişiler yedi görünümle daha açılır: tablo, pano, liste ve
+ * ayrıntı, huni, özet tablo, takvim ve zaman çizelgesi. Görünüm adreste durur.
  */
 export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
@@ -56,9 +57,24 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
             aciklama: t('crm:kisiler.gorunum.aciklama.bolunmus'),
           },
           {
+            kod: 'huni',
+            ad: t('crm:gorunum.ad.huni'),
+            aciklama: t('crm:kisiler.gorunum.aciklama.huni'),
+          },
+          {
+            kod: 'pivot',
+            ad: t('crm:gorunum.ad.pivot'),
+            aciklama: t('crm:kisiler.gorunum.aciklama.pivot'),
+          },
+          {
             kod: 'takvim',
             ad: t('crm:gorunum.ad.takvim'),
             aciklama: t('crm:kisiler.gorunum.aciklama.takvim'),
+          },
+          {
+            kod: 'zaman',
+            ad: t('crm:gorunum.ad.zaman'),
+            aciklama: t('crm:kisiler.gorunum.aciklama.zaman'),
           },
         ],
         secili: gorunum.secili,

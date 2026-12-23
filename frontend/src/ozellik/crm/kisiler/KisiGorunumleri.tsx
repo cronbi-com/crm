@@ -7,8 +7,11 @@ import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import { Bolunmus } from '../ortak/Bolunmus';
 import stiller from '../ortak/crm.module.css';
 import { GrupPanosu } from '../ortak/GrupPanosu';
+import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
+import { ListeHunisi } from '../ortak/ListeHunisi';
 import { KayitKarti } from '../ortak/parcalar';
+import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import type { KisiGorunumu } from './gorunumler';
 import { KisiIcerigi } from './KisiSayfasi';
 import { useKisi, type KisiKarti } from './useKisiler';
@@ -70,9 +73,11 @@ function Ayrinti({ kod }: { kod: string }) {
 }
 
 /**
- * Kişi listesinin öteki görünümleri: tablo, pano ve "Liste ve ayrıntı".
+ * Kişi listesinin öteki görünümleri: tablo, pano, "Liste ve ayrıntı", huni, özet tablo, takvim
+ * ve zaman çizelgesi. Bu dosya ayrı parçadır (chunk). Yalnız "Liste" dışında bir görünüm seçilince iner.
  * Pano kişileri kurumuna göre dizer. Kişi sürüklenmez. Kişinin kurumu kendi sayfasında değişir.
- * Huni, takvim ve zaman çizelgesi yoktur. Kişinin aşaması, günü ve süre kaydı yoktur.
+ * Huni kişinin fırsatlarından, zaman çizelgesi kişiyle yapılan görüşmelerden kurulur.
+ * Grupları, sayıları, oranları ve çizelge hücrelerini sunucu hesaplar.
  */
 export default function KisiGorunumleri({
   gorunum,
@@ -86,6 +91,45 @@ export default function KisiGorunumleri({
   // Takvim kişinin görevlerinden kurulur. Hangi görevin hangi kişiye ait olduğunu sunucu söyler.
   if (gorunum === 'takvim') {
     return <TakvimGorunumu adres="/crm/kisiler" kayitTuru="kisi" kapsam="bagli" />;
+  }
+  if (gorunum === 'huni') {
+    return (
+      <ListeHunisi
+        liste="kisi"
+        metinler={{
+          adimlar: t('crm:kisiler.huni.adimlar'),
+          bilgi: t('crm:kisiler.huni.bilgi'),
+        }}
+      />
+    );
+  }
+  if (gorunum === 'pivot') {
+    return (
+      <SayimGorunumu
+        liste="kisi"
+        metinler={{
+          bolge: t('crm:kisiler.sayim.bolge'),
+          altBaslik: t('crm:kisiler.sayim.altBaslik'),
+          ozet: (adet) => t('crm:kisiler.sayim.ozet', { sayi: adet }),
+          bos: t('crm:kisiler.sayim.bos'),
+        }}
+      />
+    );
+  }
+  if (gorunum === 'zaman') {
+    return (
+      <IsCizelgesi
+        liste="kisi"
+        adres="/crm/kisiler"
+        metinler={{
+          bolge: t('crm:kisiler.cizelge.bolge'),
+          tablo: t('crm:kisiler.cizelge.tablo'),
+          satir: t('crm:kisiler.cizelge.satir'),
+          liste: t('crm:kisiler.cizelge.liste'),
+          bilgi: t('crm:kisiler.cizelge.bilgi'),
+        }}
+      />
+    );
   }
   if (gorunum === 'pano') {
     return (

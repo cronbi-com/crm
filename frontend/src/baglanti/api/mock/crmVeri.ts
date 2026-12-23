@@ -57,7 +57,13 @@ export type KurumKaydi = Pick<Sema<'CrmKurum'>, 'kod' | 'ad' | 'sektor' | 'sehir
 export type GorevKaydi = Omit<
   Sema<'CrmGorev'>,
   'zaman' | 'kayit_adi' | 'sorumlu_adi' | 'takvimde' | 'takvim_cumlesi'
->;
+> & {
+  /**
+   * Görevin tamamlandığı gün. Açık görevde boştur. Sözleşmede yoktur, yanıtta dönmez.
+   * Görev hunisi "zamanında tamamlanan" adımını bu günle hesaplar.
+   */
+  tamamlanma_tarihi?: string | null;
+};
 export type NotKaydi = {
   kod: string;
   kayit_turu: KayitTuru;
@@ -404,6 +410,7 @@ function gorev(
   baslik: string,
   bitis_tarihi: string,
   durum: Sema<'CrmGorev'>['durum'] = 'acik',
+  tamamlanma_tarihi: string | null = null,
 ): GorevKaydi {
   return {
     kod: `GRV-00${String(no).padStart(2, '0')}`,
@@ -414,6 +421,7 @@ function gorev(
     kayit_kodu,
     hatirlatma: true,
     surum: '1',
+    tamamlanma_tarihi,
   };
 }
 
@@ -423,7 +431,15 @@ export const GOREVLER: readonly GorevKaydi[] = [
   gorev(3, 'aday', 'ADY-0003', 'Tanıtım toplantısını planlayın.', '2026-11-20'),
   gorev(4, 'aday', 'ADY-0004', 'Adayı yeniden arayın.', '2026-11-18'),
   gorev(5, 'aday', 'ADY-0005', 'Adayı arayın.', '2026-11-19'),
-  gorev(6, 'aday', 'ADY-0002', 'Tanışma görüşmesini yapın.', '2026-11-12', 'tamamlandi'),
+  gorev(
+    6,
+    'aday',
+    'ADY-0002',
+    'Tanışma görüşmesini yapın.',
+    '2026-11-12',
+    'tamamlandi',
+    '2026-11-12',
+  ),
   gorev(7, 'firsat', 'FRS-0001', 'Teklifin cevabını sorun.', '2026-11-17'),
   gorev(8, 'firsat', 'FRS-0003', 'Sözleşme taslağını gönderin.', '2026-11-18'),
   gorev(9, 'firsat', 'FRS-0002', 'İhtiyaç listesini çıkarın.', '2026-11-23'),
@@ -516,6 +532,18 @@ export const HAREKETLER: readonly HareketKaydi[] = [
   hareket(28, 'firsat', 'FRS-0009', 'kayit', C, '2026-10-15'),
 ];
 
+/**
+ * Kişilerle bu hafta yapılan görüşmeler. Kişi listesinin zaman çizelgesi bunları sayar.
+ * Bu satırlar denetim kaydının başlangıcına eklenmez.
+ */
+export const KISI_GORUSMELERI: readonly HareketKaydi[] = [
+  hareket(29, 'kisi', 'KSI-0001', 'arama', A, '2026-11-16'),
+  hareket(30, 'kisi', 'KSI-0001', 'eposta', A, '2026-11-16'),
+  hareket(31, 'kisi', 'KSI-0001', 'toplanti', A, '2026-11-18'),
+  hareket(32, 'kisi', 'KSI-0003', 'ziyaret', A, '2026-11-17'),
+  hareket(33, 'kisi', 'KSI-0006', 'arama', B, '2026-11-17'),
+];
+
 export type ZamanKaydi = {
   kayit_turu: KayitTuru;
   kayit_kodu: string;
@@ -570,22 +598,37 @@ const OTOMASYON_OZELLIKLERI = [
 const TESVIK_OZELLIKLERI = ['SGK teşvik hesaplama'];
 
 /**
- * Ürün kataloğu. Fiyatlar Türk lirasıdır ve KDV hariçtir. Bütün fiyatlar örnek değerdir.
- * Son üç ürün Segika paketleridir. Paketlerin özellikleri işletme sahibinin listesinden gelir.
+ * Ürün kataloğu. Her projenin kataloğu ayrıdır. Kullanıcı yalnız kendi projesinin ürünlerini görür.
+ * Fiyatlar Türk lirasıdır ve KDV hariçtir. Bütün fiyatlar örnek değerdir.
+ * Segika'nın üç ürünü Segika paketleridir. Paketlerin özellikleri işletme sahibinin listesinden gelir.
+ * Ürün kodu bütün projelerde tektir. Bir kod iki projede birden olmaz.
  */
-export const URUNLER: readonly UrunKaydi[] = [
-  urun(1, 'Başlangıç paketi (yıllık)', 24000),
-  urun(2, 'Mağaza paketi (yıllık)', 48000),
-  urun(3, 'Kurumsal paket (yıllık)', 96000),
-  urun(4, 'Ek kullanıcı (yıllık)', 3600),
-  urun(5, 'Kurulum ve eğitim', 7500),
-  urun(6, 'Teşvik', 30000, TESVIK_OZELLIKLERI),
-  urun(7, 'Otomasyon', 60000, OTOMASYON_OZELLIKLERI),
-  urun(8, 'Teşvik + Otomasyon', 80000, [...TESVIK_OZELLIKLERI, ...OTOMASYON_OZELLIKLERI]),
-];
+export const PROJE_URUNLERI: Record<Sema<'Proje'>, readonly UrunKaydi[]> = {
+  istoc: [
+    urun(1, 'Başlangıç paketi (yıllık)', 24000),
+    urun(2, 'Mağaza paketi (yıllık)', 48000),
+    urun(3, 'Kurumsal paket (yıllık)', 96000),
+    urun(4, 'Ek kullanıcı (yıllık)', 3600),
+    urun(5, 'Kurulum ve eğitim', 7500),
+  ],
+  segika: [
+    urun(6, 'Teşvik', 30000, TESVIK_OZELLIKLERI),
+    urun(7, 'Otomasyon', 60000, OTOMASYON_OZELLIKLERI),
+    urun(8, 'Teşvik + Otomasyon', 80000, [...TESVIK_OZELLIKLERI, ...OTOMASYON_OZELLIKLERI]),
+  ],
+};
 
-/** Örnek kurlar: bir birimin Türk lirası karşılığı. Gerçek sunucu kuru kendi kaynağından alır. */
-export const ORNEK_KURLAR: Record<Sema<'CrmParaBirimi'>, number> = { TRY: 1, USD: 40, EUR: 44 };
+/** Kur tablosu: bir birimin Türk lirası karşılığı. */
+export type KurTablosu = Record<Sema<'CrmParaBirimi'>, number>;
+
+/**
+ * Örnek kurlar. Her projenin kur tablosu ayrıdır. Teklif kendi projesinin kuruyla çevrilir.
+ * Gerçek sunucu kuru kendi kaynağından alır.
+ */
+export const PROJE_KURLARI: Record<Sema<'Proje'>, KurTablosu> = {
+  istoc: { TRY: 1, USD: 40, EUR: 44 },
+  segika: { TRY: 1, USD: 42, EUR: 48 },
+};
 
 /**
  * Teklifin kalemi. Ürünün adı, fiyatı, KDV oranı ve özellikleri teklif kaydedilirken kaleme

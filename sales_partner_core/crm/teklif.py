@@ -41,12 +41,12 @@ def on_binde(oran: float) -> int:
     return yuvarla(oran * 10_000)
 
 
-def kur_bul(para_birimi: str) -> float:
-    """Bir birimin Türk lirası karşılığı."""
+def kur_bul(proje: str | None, para_birimi: str) -> float:
+    """Bir birimin Türk lirası karşılığı. Kur projeye aittir: her proje kendi kurunu kullanır."""
     if para_birimi == "TRY":
         return 1.0
-    # `SP CRM Kur` iç tablodur. Yanıta yalnız hesabın sonucu çıkar.
-    kur = frappe.db.get_value("SP CRM Kur", para_birimi, "kur")
+    # `SP CRM Kur` iç tablodur. Yanıta yalnız hesabın sonucu çıkar. Süzgeç çağıranın projesidir.
+    kur = frappe.db.get_value("SP CRM Kur", {"proje": proje, "para_birimi": para_birimi}, "kur") if proje else None
     if not kur or kur <= 0:
         raise ApiHatasi(409, "kur-yok", "Bu para biriminin kuru kayıtlı değil. Yöneticinize haber verin.")
     return float(kur)
@@ -90,8 +90,11 @@ def hesapla(kalemler: list[dict], para_birimi: str, kur: float) -> dict:
     }
 
 
-def dogrula(alanlar) -> dict:
-    """Teklif formunun değerlerini doğrular. Kalem listesi iç içe olduğu için ayrı doğrulanır."""
+def dogrula(proje: str | None, alanlar) -> dict:
+    """Teklif formunun değerlerini doğrular. Kalem listesi iç içe olduğu için ayrı doğrulanır.
+
+    Kalemin ürünü çağıranın projesinin kataloğunda aranır. Başka projenin ürün kodu bilinmeyen kod sayılır.
+    """
 
     def hata(mesaj: str) -> ApiHatasi:
         return ApiHatasi(400, "alan-gecersiz", mesaj)
@@ -107,7 +110,7 @@ def dogrula(alanlar) -> dict:
     if not isinstance(a.get("kalemler"), list) or not a["kalemler"]:
         raise hata("En az bir kalem ekleyin.")
     # Kapalı ürün yeni teklifte seçilemez.
-    katalog = {u["kod"]: u for u in acik_urunler()}
+    katalog = {u["kod"]: u for u in acik_urunler(proje)}
     kalemler = []
     for ham in a["kalemler"]:
         k = nesne(ham)
@@ -177,7 +180,7 @@ def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
                 "ozellikler": ozellik_listesi(k.ozellikler),
             }
         )
-    baglantilar = gecerli_baglantilar([s.name for s in satirlar])
+    baglantilar = gecerli_baglantilar([s.name for s in satirlar], d.b.proje)
     sonuc = []
     for s in satirlar:
         firsat = firsatlar[s.firsat]
@@ -256,8 +259,8 @@ def teklif_onizle(b: Baglam, govde) -> dict:
     govde = nesne(govde)
     d = Depo(b)
     _acik_firsat(d, govde)
-    sonuc = dogrula(govde.get("alanlar"))
-    return hesapla(sonuc["kalemler"], sonuc["para_birimi"], kur_bul(sonuc["para_birimi"]))
+    sonuc = dogrula(b.proje, govde.get("alanlar"))
+    return hesapla(sonuc["kalemler"], sonuc["para_birimi"], kur_bul(b.proje, sonuc["para_birimi"]))
 
 
 def teklif_ekle(b: Baglam, govde) -> dict:
@@ -265,14 +268,14 @@ def teklif_ekle(b: Baglam, govde) -> dict:
     govde = nesne(govde)
     d = Depo(b)
     firsat = _acik_firsat(d, govde)
-    sonuc = dogrula(govde.get("alanlar"))
+    sonuc = dogrula(b.proje, govde.get("alanlar"))
     belge = frappe.get_doc(
         {
             "doctype": "SP CRM Teklif",
             "firsat": firsat["_ad"],
             "durum": "taslak",
             "para_birimi": sonuc["para_birimi"],
-            "kur": kur_bul(sonuc["para_birimi"]),
+            "kur": kur_bul(b.proje, sonuc["para_birimi"]),
             "olusturma_tarihi": d.bugun,
             "gecerlilik_tarihi": sonuc["gecerlilik"],
             "kalemler": [

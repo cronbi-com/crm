@@ -2,7 +2,8 @@
  * CRM teklif uçları: teklif hesabı, teklif kaydı ve durumu. Ürün kataloğu `crmUrun.ts` dosyasındadır.
  *
  * İskontoyu, KDV'yi, kur çevrimini ve toplamları burası hesaplar. Ön yüz yalnız gösterir.
- * Kurlar örnek değerlerdir. Yetki kuralı fırsatla aynıdır: ortak yalnız kendi fırsatının teklifini görür.
+ * Kurlar örnek değerlerdir ve projeye özeldir. Teklif yalnız kendi projesinin ürününü kabul eder.
+ * Yetki kuralı fırsatla aynıdır: ortak yalnız kendi fırsatının teklifini görür.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { haftaGunluTarih } from './bicim';
@@ -22,7 +23,6 @@ import {
 } from './crm';
 import {
   kalemiSabitle,
-  ORNEK_KURLAR,
   type FirsatKaydi,
   type TeklifBaglantisiKaydi,
   type TeklifKalemiKaydi,
@@ -61,7 +61,8 @@ export function hesapla(
   kalemler: readonly TeklifKalemiKaydi[],
   paraBirimi: ParaBirimi,
 ): Sema<'CrmTeklifOnizleme'> {
-  const kur = ORNEK_KURLAR[paraBirimi];
+  // Kur tablosu projeye özeldir. Teklif kendi projesinin kuruyla çevrilir.
+  const kur = crmDeposu().kurlar[paraBirimi];
   // Hesap kuruş cinsinden tam sayıyla yapılır. Böylece yarım kuruş her zaman yukarı yuvarlanır.
   // Ürünün adı, fiyatı ve özellikleri kaleme kopyalanmıştır. Hesap bu kopyayla yapılır.
   const kuruslar = kalemler.map((k) => {
@@ -128,7 +129,7 @@ function dogrula(alanlar: unknown): Dogrulama {
   const kalemler: TeklifKalemiKaydi[] = [];
   for (const ham of a.kalemler as unknown[]) {
     const k = nesne(ham);
-    // Kapalı ürün yeni teklifte seçilemez.
+    // Kapalı ürün yeni teklifte seçilemez. Başka projenin ürünü katalogda yoktur ve seçilemez.
     const urun = crmDeposu().urunler.find((u) => u.kod === k.urun_kodu && u.etkin);
     if (!urun) return { gecerli: false, mesaj: 'Her kalemde ürünü listeden seçin.' };
     if (typeof k.miktar !== 'number' || !Number.isInteger(k.miktar) || k.miktar < 1) {

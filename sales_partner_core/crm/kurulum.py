@@ -65,6 +65,20 @@ def _ozel_deger_alani() -> dict:
     }
 
 
+def _proje_alani(aciklama: str, duzey: int = 0) -> dict:
+    """Kaydın ait olduğu proje. Her proje yalnız kendi kaydını görür ve kullanır."""
+    return {
+        "fieldname": "sp_proje",
+        "fieldtype": "Link",
+        "options": "SP Proje",
+        "label": "Sales Partner projesi",
+        "description": aciklama,
+        "search_index": 1,
+        "permlevel": duzey,
+        "module": MODUL,
+    }
+
+
 # Frappe CRM'de karşılığı olmayan bilgiler. Hepsi `sp_` ile başlar.
 OZEL_ALANLAR = {
     "CRM Lead": [
@@ -103,6 +117,16 @@ OZEL_ALANLAR = {
             "module": MODUL,
         },
         {
+            # Görevin tamamlandığı gün. Görev hunisi "zamanında tamamlanan" adımını bu günle sayar.
+            # Görev yeniden açılınca gün silinir. Bu gün sözleşmede yoktur, yanıta çıkmaz.
+            "fieldname": "sp_tamamlanma",
+            "fieldtype": "Date",
+            "label": "Tamamlandığı gün",
+            "read_only": 1,
+            "no_copy": 1,
+            "module": MODUL,
+        },
+        {
             # Görevin Microsoft Takvim'deki etkinliğinin kimliği. Google'da bu bağı Frappe'nin `Event` kaydı tutar.
             "fieldname": "sp_ms_etkinlik",
             "fieldtype": "Data",
@@ -138,6 +162,7 @@ OZEL_ALANLAR = {
         },
     ],
     "CRM Product": [
+        _proje_alani("Ürünün ait olduğu proje. Her proje yalnız kendi ürünlerini görür ve teklife ekler."),
         {
             "fieldname": "sp_kdv_yuzdesi",
             "fieldtype": "Percent",
@@ -199,9 +224,32 @@ DESTEK_ALANLARI = {
 }
 # tradehub_core kuruluysa hazır yanıt onun tablosunda durur. Bu uygulama tabloya yalnız iki alan ekler.
 # tradehub_core kurulu değilse hazır yanıt Helpdesk'in kendi tablosunda durur: `HD Saved Reply`.
+# Hazır yanıt projeye aittir. İki tabloda da kaydın adı başlığıdır ve sitede tektir.
+# Bu yüzden projenin gördüğü başlık ayrı alanda durur. Böylece iki proje aynı başlığı kullanabilir.
+def _hazir_yanit_alanlari() -> list[dict]:
+    return [
+        _kod_alani(),
+        _kategori_alani(),
+        _proje_alani("Hazır yanıtın ait olduğu proje. Her proje yalnız kendi hazır yanıtlarını görür."),
+        {
+            "fieldname": "sp_baslik",
+            "fieldtype": "Data",
+            "label": "Projedeki başlık",
+            "description": "Projenin gördüğü başlık. Kaydın adı sitede tek olduğu için başlık burada durur.",
+            "module": MODUL,
+        },
+    ]
+
+
 HAZIR_YANIT_ALANLARI = {
-    "Helpdesk Canned Response": [_kod_alani(), _kategori_alani()],
-    "HD Saved Reply": [_kod_alani(), _kategori_alani()],
+    "Helpdesk Canned Response": _hazir_yanit_alanlari(),
+    "HD Saved Reply": _hazir_yanit_alanlari(),
+}
+# Gönderim hesabı projeye aittir. Bir proje başka projenin hesabıyla e-posta gönderemez.
+EPOSTA_HESABI_ALANLARI = {
+    "Email Account": [
+        _proje_alani("Hesabı gönderimde kullanabilen proje. Boşsa hesap sitenin varsayılan projesine aittir."),
+    ],
 }
 # Sözleşmedeki "beklemede" durumunun Helpdesk kaydı. Helpdesk 15 bu durumu hazır getirmez.
 BEKLEME_DURUMU = "Paused"
@@ -227,6 +275,7 @@ def calistir() -> None:
         alanlar.update(DESTEK_ALANLARI)
         bekleme_durumunu_kur()
     alanlar.update({tablo: tanim for tablo, tanim in HAZIR_YANIT_ALANLARI.items() if tablo_var(tablo)})
+    alanlar.update(EPOSTA_HESABI_ALANLARI)
     create_custom_fields(alanlar, ignore_validate=True)
     eslesmeleri_kur()
     eksik_kodlari_ver()
