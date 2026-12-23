@@ -46,6 +46,8 @@ export type AsistanSorusu = {
   baglam: AsistanBaglami;
   /** Önerilen sorudan geldiyse onun kimliği. */
   oneriKimligi?: string;
+  /** Konuşmanın önceki sorusunun çalışma kodu. Sunucu konuşmayı bununla sürdürür. */
+  oncekiCalisma?: string;
 };
 
 /** Gerçek bir araç adımı. Özel düşünce değildir. */

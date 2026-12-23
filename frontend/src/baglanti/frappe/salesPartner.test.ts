@@ -136,14 +136,23 @@ describe('Sales Partner oturumu', () => {
 });
 
 describe('Sales Partner kipinde açık bölümler', () => {
-  it('asistan kapalıdır, destek yalnız ayarla açılır, ötekiler açıktır', async () => {
+  it('destek yalnız ayarla açılır, asistan ve öteki bölümler açıktır', async () => {
     vi.stubEnv('VITE_ARKA_UC', 'sales-partner');
     let kip = await import('../kip');
-    expect(['bugun', 'hakedis-aylar', 'ag', 'crm-kullanicilar'].every(kip.adresEtkinMi)).toBe(true);
-    expect(['asistan', 'crm-destek', 'crm-destek-rapor'].some(kip.adresEtkinMi)).toBe(false);
+    expect(
+      ['asistan', 'bugun', 'hakedis-aylar', 'ag', 'crm-kullanicilar'].every(kip.adresEtkinMi),
+    ).toBe(true);
+    expect(kip.ASISTAN_ACIK).toBe(true);
+    expect(['crm-destek', 'crm-destek-rapor'].some(kip.adresEtkinMi)).toBe(false);
     vi.resetModules();
     vi.stubEnv('VITE_DESTEK', 'acik');
     kip = await import('../kip');
     expect(kip.adresEtkinMi('crm-destek')).toBe(true);
+  });
+
+  it('hazır Frappe CRM sitesinde asistan kapalıdır', async () => {
+    vi.stubEnv('VITE_ARKA_UC', 'frappe-crm');
+    const kip = await import('../kip');
+    expect([kip.ASISTAN_ACIK, kip.adresEtkinMi('asistan')]).toEqual([false, false]);
   });
 });

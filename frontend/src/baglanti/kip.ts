@@ -17,15 +17,14 @@ export const SALES_PARTNER_KIPI: boolean = import.meta.env.VITE_ARKA_UC === 'sal
 /** Ekran sunucudan ayrı bir alan adında mı? Bu kiplerde giriş OAuth iledir ve örnek veri yoktur. */
 export const UZAK_KIP: boolean = CRM_KIPI || SALES_PARTNER_KIPI;
 
-/** Asistan gerçek sitede cevap vermez (sunucu 409 döner). Uzak kiplerde ekranda yer almaz. */
-export const ASISTAN_ACIK: boolean = !UZAK_KIP;
+/** Asistan bu projenin sunucusunda çalışır. Hazır Frappe CRM sitesinde sunucusu yoktur, ekranda yer almaz. */
+export const ASISTAN_ACIK: boolean = !CRM_KIPI;
 
 /**
  * Sales Partner kipinde kapalı bölümler. Destek için sitede Helpdesk gerekir.
  * `VITE_DESTEK=acik` verilirse destek bölümü açılır.
  */
 function salesPartnerdeAcik(kimlik: string): boolean {
-  if (kimlik === 'asistan') return false;
   return import.meta.env.VITE_DESTEK === 'acik' || !kimlik.startsWith('crm-destek');
 }
 

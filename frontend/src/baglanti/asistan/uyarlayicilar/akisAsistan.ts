@@ -12,7 +12,13 @@
 import type { ApiIstemcisi } from '../../api/istemci';
 import { api, ApiHatasi } from '../../api/istemci';
 import type { components } from '../../api/tipler';
-import { beklemeSuresi, bekle, EN_COK_DENEME } from '../akis/yenidenBaglan';
+import {
+  beklemeSuresi,
+  bekle,
+  EN_COK_DENEME,
+  EN_UZUN_SESSIZLIK_MS,
+  YOKLAMA_ARALIGI_MS,
+} from '../akis/yenidenBaglan';
 import { sseCerceveleri } from '../akis/sseCozucu';
 import type { AracAdimiOlayi, AyrintiliBittiOlayi } from '../olaylar';
 import type {
@@ -183,6 +189,7 @@ export function akisCalismasiOlustur(istemci: ApiIstemcisi = api): AsistanCalism
       let son = sonSira;
       let deneme = 0;
       let oneri: number | undefined;
+      let sonHaber = Date.now();
       while (!sinyal?.aborted) {
         try {
           const { data: govde } = await istemci.GET('/asistan/calismalar/{kod}/olaylar', {
@@ -203,14 +210,21 @@ export function akisCalismasiOlustur(istemci: ApiIstemcisi = api): AsistanCalism
             const olay = akisOlayiniCevir(ham);
             if (!olay || olay.sira <= son) continue;
             son = olay.sira;
-            deneme = 0;
+            sonHaber = Date.now();
             yield olay;
             if (olay.olay.tur === 'bitti') return;
           }
+          // Akış düzgün kapandı. Çalışma sürüyorsa sunucu yeniden sorulur.
+          deneme = 0;
+          if (sinyal?.aborted) return;
+          if (Date.now() - sonHaber > EN_UZUN_SESSIZLIK_MS) throw akisKoptu();
+          await bekle(Math.max(YOKLAMA_ARALIGI_MS, oneri ?? 0), sinyal);
+          continue;
         } catch (hata) {
           if (sinyal?.aborted) return;
           // İstemci hatası yeniden denemeyle düzelmez. Örneğin yetki yoksa hemen hata verilir.
           if (hata instanceof ApiHatasi && hata.durum >= 400 && hata.durum < 500) throw hata;
+          if (Date.now() - sonHaber > EN_UZUN_SESSIZLIK_MS) throw hata;
         }
         if (sinyal?.aborted) return;
         deneme += 1;

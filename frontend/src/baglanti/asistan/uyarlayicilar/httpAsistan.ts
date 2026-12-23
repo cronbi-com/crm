@@ -79,7 +79,13 @@ export function istekGovdesi(soru: AsistanSorusu): components['schemas']['Asista
       ...(k.konu ? { konu: k.konu } : {}),
     }));
   }
-  return { soru: soru.metin, adres: b.ekranKimligi, kip: soruKipi(soru), kapsam };
+  return {
+    soru: soru.metin,
+    adres: b.ekranKimligi,
+    kip: soruKipi(soru),
+    kapsam,
+    ...(soru.oncekiCalisma ? { onceki_calisma: soru.oncekiCalisma } : {}),
+  };
 }
 
 export function httpAsistanOlustur(istemci: ApiIstemcisi = api): AsistanPortu {

@@ -81,6 +81,31 @@ describe('useNiyetYuzeyi', () => {
     expect(vm.konusmalar[0]?.baslik).toBe('Bu ay ne kadar kazandım?');
   });
 
+  it('sonraki soru önceki çalışmanın kodunu ve açık CRM kaydını taşır', async () => {
+    const { port, sor } = sahteAsistan([
+      { tur: 'calisma_basladi', calismaKodu: 'calisma-1' },
+      { tur: 'metin', parca: 'Tamam.' },
+      { tur: 'bitti', sonuc: 'tamam' },
+    ]);
+    asistanIleCiz(<Sonda no={testNo} />, {
+      port,
+      yol: '/crm/adaylar/CRM-LEAD-2026-00001',
+      rota: { yol: '/crm/adaylar/$adayKodu', kimlik: 'crm-aday' },
+    });
+    await waitFor(() => expect(vm.cipler).toHaveLength(3));
+    for (const soru of ['İlk', 'İkinci']) {
+      await act(async () => {
+        await vm.gonder(soru);
+      });
+    }
+    const [ilk, ikinci] = (sor.mock.calls as unknown[][]).map((c) => c[0]);
+    expect(ilk).not.toHaveProperty('oncekiCalisma');
+    expect(ikinci).toMatchObject({
+      oncekiCalisma: 'calisma-1',
+      baglam: { nesne: { tur: 'aday', kimlik: 'CRM-LEAD-2026-00001' } },
+    });
+  });
+
   it('kapatılan kapsam soruya gitmez', async () => {
     const { port, sor } = sahteAsistan();
     asistanIleCiz(<Sonda no={testNo} />, { port });

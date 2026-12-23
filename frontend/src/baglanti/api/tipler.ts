@@ -4297,6 +4297,8 @@ export interface components {
       adres?: string;
       kip?: components['schemas']['AsistanKipi'];
       kapsam?: components['schemas']['AsistanKapsami'];
+      /** @description Konuşmanın önceki sorusunun çalışma kodu. Sunucu kodun aynı kullanıcıya ait olduğunu denetler. */
+      onceki_calisma?: string;
     };
     /** @description Cevabın dayandığı kaynak. */
     AsistanKaynagi: {
@@ -4304,7 +4306,18 @@ export interface components {
        * @description Kaynağın türü.
        * @enum {string}
        */
-      tur: 'hakedis_satiri' | 'ay' | 'kural_seti' | 'ortak' | 'belge' | 'senaryo' | 'karar';
+      tur:
+        | 'hakedis_satiri'
+        | 'ay'
+        | 'kural_seti'
+        | 'ortak'
+        | 'belge'
+        | 'senaryo'
+        | 'karar'
+        | 'liste'
+        | 'aday'
+        | 'firsat'
+        | 'rapor';
       /** @description Kaynağın adı. */
       baslik: string;
       /** @description Kaynağın ekrandaki adresi. */
@@ -4318,7 +4331,18 @@ export interface components {
        * @description Çalışan aracın adı. Örneğin `ozet_getir`.
        * @enum {string}
        */
-      arac: 'ozet_getir' | 'hakedis_acikla' | 'senaryo_calistir' | 'kural_taslagi_hazirla';
+      arac:
+        | 'ozet_getir'
+        | 'hakedis_acikla'
+        | 'senaryo_calistir'
+        | 'kural_taslagi_hazirla'
+        | 'aday_ara'
+        | 'firsat_ara'
+        | 'gorev_listele'
+        | 'kayit_oku'
+        | 'satis_raporu'
+        | 'hakedis_ozeti'
+        | 'karar_listele';
       /** @description Adımın yalın Türkçe anlatımı. */
       aciklama: string;
       /**
