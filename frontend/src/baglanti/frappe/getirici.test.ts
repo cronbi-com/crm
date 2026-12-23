@@ -244,8 +244,16 @@ describe('Frappe getiricisi', () => {
       );
       return iletiler;
     }
-    async function kurVeGonder() {
+    async function kurVeGonder(onizle = true) {
       const { frappeGetirici } = await import('./getirici');
+      if (onizle) {
+        await frappeGetirici(
+          new Request('http://localhost/api/v1/crm/eposta/onizle', {
+            method: 'POST',
+            body: JSON.stringify(istek),
+          }),
+        );
+      }
       const yanit = await frappeGetirici(
         new Request('http://localhost/api/v1/crm/eposta/gonder', {
           method: 'POST',
@@ -296,6 +304,7 @@ describe('Frappe getiricisi', () => {
     it.each([
       ['bağlantı koparsa', () => Promise.reject(new TypeError('ağ'))],
       ['ağ geçidi hata verirse', () => Promise.resolve(json({}, 504))],
+      ['sunucu hata verirse', () => Promise.resolve(json({}, 500))],
       ['yanıt yarıda kesilirse', () => Promise.resolve(new Response('{"mess'))],
     ])('%s aynı e-postayı ikinci kez göndermez', async (_ad, yanitVer) => {
       let gonderim = 0;
@@ -317,6 +326,21 @@ describe('Frappe getiricisi', () => {
         });
       }
       expect(gonderim).toBe(1);
+    });
+
+    it('önizlemeden sonra alıcı değişirse göndermez', async () => {
+      const iletiler = postaSunucusu({ name: 'ileti-1', emails_not_sent_to: '' });
+      const iste = await kur();
+      await iste('POST', '/crm/eposta/onizle', istek);
+      const aday = kayitlar['CRM Lead']?.[0];
+      if (aday) aday.email = 'baska@ornek.test';
+      expect(await kurVeGonder(false)).toMatchObject({
+        durum: 409,
+        govde: { kod: 'onizleme-eski' },
+      });
+      expect(iletiler).toEqual([]);
+      expect((await kurVeGonder()).durum).toBe(202);
+      expect(iletiler[0]).toMatchObject({ recipients: 'baska@ornek.test' });
     });
 
     it('gönderen adresi tanımlı değilse göndermez', async () => {

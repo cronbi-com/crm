@@ -55,11 +55,11 @@ const sonucBelirsiz = () =>
     'Bağlantı gönderim sırasında koptu. E-posta gitmiş olabilir. İkinci kez gitmesin diye bu e-postayı yeniden göndermiyoruz. Alıcıya ulaşıp ulaşmadığını sorun.',
     409,
   );
-/** Ağ geçidi hatasında Frappe isteği işlemiş olabilir. `baglanti-yok` ise istek hiç çıkmamıştır. */
+/** Sunucu hatasında Frappe isteği işlemiş olabilir. `baglanti-yok` ise istek hiç çıkmamıştır. */
 const belirsizMi = (hata: unknown) =>
   hata instanceof ApiHatasi &&
   hata.kod !== 'baglanti-yok' &&
-  (hata.kod === 'sonuc-belirsiz' || hata.durum > 500);
+  (hata.kod === 'sonuc-belirsiz' || hata.durum >= 500);
 
 export async function epostaGonder(
   hedef: { tur: 'aday' | 'firsat'; kod: string },
