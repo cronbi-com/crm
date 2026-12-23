@@ -70,6 +70,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_ARKA_UC', 'frappe-crm');
   vi.stubEnv('VITE_FRAPPE_ADRESI', FRAPPE);
   vi.stubEnv('VITE_FRAPPE_ISTEMCI', 'istemci');
+  vi.stubEnv('VITE_FRAPPE_GONDEREN', 'satis@mg.ornek.test');
   vi.stubGlobal('fetch', vi.fn(sahteFrappe));
   sessionStorage.setItem(
     'sp-frappe-belirtec',
@@ -219,6 +220,87 @@ describe('Frappe getiricisi', () => {
     });
     expect(yanit.durum).toBe(400);
     expect(adimlar).toEqual(beklenen);
+  });
+
+  describe('e-posta', () => {
+    const istek = {
+      tur: 'tanitim',
+      kayit_turu: 'aday',
+      kayit_kodu: 'CRM-LEAD-2026-00001',
+      alanlar: { kitle: 'mali-musavir', konu: 'Deneme konusu' },
+    };
+    /** `make` ucunun yanıtını verir ve gönderilen iletileri toplar. */
+    function postaSunucusu(yanit: Satir) {
+      const iletiler: Satir[] = [];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((girdi: RequestInfo | URL, secenek?: RequestInit) => {
+          if (!String(girdi).endsWith('communication.email.make')) {
+            return sahteFrappe(girdi, secenek);
+          }
+          iletiler.push(JSON.parse(String(secenek?.body)) as Satir);
+          return Promise.resolve(json({ message: yanit }));
+        }),
+      );
+      return iletiler;
+    }
+    async function kurVeGonder() {
+      const { frappeGetirici } = await import('./getirici');
+      const yanit = await frappeGetirici(
+        new Request('http://localhost/api/v1/crm/eposta/gonder', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': 'anahtar-1' },
+          body: JSON.stringify(istek),
+        }),
+      );
+      return { durum: yanit.status, govde: (await yanit.json()) as Satir };
+    }
+    beforeEach(() => {
+      const aday = kayitlar['CRM Lead']?.[0];
+      if (aday) aday.email = 'musteri@ornek.test';
+    });
+
+    it('önizlemedeki e-postayı kayda bağlı ve bir kez gönderir, geçmişe yazar', async () => {
+      const iletiler = postaSunucusu({ name: 'ileti-1', emails_not_sent_to: '' });
+      const iste = await kur();
+      const onizleme = await iste('POST', '/crm/eposta/onizle', istek);
+      expect(onizleme.govde).toMatchObject({
+        gonderen: 'Ayşe Can <satis@mg.ornek.test>',
+        yanit_adresi: 'a@ornek.test',
+      });
+      expect(iletiler).toEqual([]);
+      expect((await kurVeGonder()).durum).toBe(202);
+      expect((await kurVeGonder()).govde.kod).toBe('ileti-1');
+      expect(iletiler).toHaveLength(1);
+      expect(iletiler[0]).toMatchObject({
+        doctype: 'CRM Lead',
+        name: 'CRM-LEAD-2026-00001',
+        recipients: 'musteri@ornek.test',
+        subject: 'Deneme konusu',
+        send_email: 1,
+      });
+      expect(String(iletiler[0]?.content)).toMatch(/^<table/);
+      expect(yazilan.map((y) => [y.yol, y.govde.title])).toEqual([['FCRM Note/', 'E-posta']]);
+    });
+
+    it('alıcı e-posta istemiyorsa gönderildi demez', async () => {
+      postaSunucusu({ name: 'ileti-1', emails_not_sent_to: 'musteri@ornek.test' });
+      await kur();
+      expect(await kurVeGonder()).toMatchObject({
+        durum: 409,
+        govde: { kod: 'alici-istemiyor' },
+      });
+      expect(yazilan).toEqual([]);
+    });
+
+    it('gönderen adresi tanımlı değilse göndermez', async () => {
+      vi.stubEnv('VITE_FRAPPE_GONDEREN', '');
+      const iletiler = postaSunucusu({});
+      const iste = await kur();
+      expect((await iste('GET', '/crm/eposta/secenekler')).govde.gonderim_hazir).toBe(false);
+      expect((await kurVeGonder()).durum).toBe(409);
+      expect(iletiler).toEqual([]);
+    });
   });
 
   it('uzun listede parça arasında kayıt silinse de öteki kayıtlar atlanmaz', async () => {

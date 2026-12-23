@@ -3,10 +3,13 @@ import { API_KOKU, ApiHatasi } from '../api/istemci';
 import { crmIsleyicileri } from '../api/mock/crm';
 import { crmAktarimIsleyicileri } from '../api/mock/crmAktarim';
 import { crmAramaIsleyicileri } from '../api/mock/crmArama';
+import { crmEpostaIsleyicileri } from '../api/mock/crmEposta';
 import { crmGorunumIsleyicileri } from '../api/mock/crmGorunum';
 import { crmIsCizelgesiIsleyicileri } from '../api/mock/crmIsCizelgesi';
 import { crmIzinIsleyicileri } from '../api/mock/crmIzin';
 import { crmListeHunisiIsleyicileri } from '../api/mock/crmListeHunisi';
+import type { Sema } from '../api/mock/tipler';
+import { epostaGonder, oncekiGonderim } from './eposta';
 import { depoyuKur, esitle } from './esitleme';
 import { frappeOturumu } from './oturumBilgisi';
 import { yaziciBul, type Sonuc } from './yazma';
@@ -26,11 +29,12 @@ const ISLEYICILER: HttpHandler[] = [
   ...crmAramaIsleyicileri,
   ...crmIzinIsleyicileri,
   ...crmAktarimIsleyicileri,
+  ...crmEpostaIsleyicileri,
 ];
 
 /** Yanıtlanan okuma uçları. Listede olmayan uç 404 döner. */
 const OKUMA =
-  /^\/crm\/(sema\/(aday|firsat|firsat-duzenle|kisi-duzenle|kurum-duzenle|gorev|gorusme|donusum|kayip)|(adaylar|firsatlar|kisiler|kurumlar)(\/[^/]+)?|gorevler|sorumlular|izinler|mukerrerler|gruplar|aday-hunisi|sayim|rapor|huni|pivot|takvim|is-cizelgesi|liste-hunisi|ara|disa-aktar)$/;
+  /^\/crm\/(sema\/(aday|eposta|firsat|firsat-duzenle|kisi-duzenle|kurum-duzenle|gorev|gorusme|donusum|kayip)|(adaylar|firsatlar|kisiler|kurumlar)(\/[^/]+)?|gorevler|sorumlular|izinler|mukerrerler|gruplar|aday-hunisi|sayim|rapor|huni|pivot|takvim|is-cizelgesi|liste-hunisi|ara|disa-aktar|eposta\/(secenekler|imza))$/;
 
 const json = (govde: unknown, durum: number) =>
   new Response(JSON.stringify(govde), {
@@ -104,6 +108,40 @@ async function yaz(istek: Request, adres: string): Promise<Response> {
   return json(sonuc.sec ? (sonuc.sec(kayit) ?? null) : kayit, denetim.durum);
 }
 
+async function epostaYaz(istek: Request): Promise<Response> {
+  const anahtar = istek.headers.get('Idempotency-Key');
+  const onceki = oncekiGonderim(anahtar);
+  if (onceki) return json(onceki, 202);
+  const govde = (await istek
+    .clone()
+    .json()
+    .catch(() => ({}))) as Record<string, unknown>;
+  const denetim = await yerelSira(async () => {
+    try {
+      // Gönderilen e-posta, kullanıcının gördüğü önizlemenin aynısıdır.
+      const onizleme = await yerelYanit(
+        new Request(istek.url.replace(/gonder$/, 'onizle'), {
+          method: 'POST',
+          body: JSON.stringify(govde),
+        }),
+      );
+      return onizleme.ok ? { onizleme, izin: await yerelYanit(istek) } : { yanit: onizleme };
+    } finally {
+      depoyuKur();
+    }
+  });
+  if ('yanit' in denetim && denetim.yanit) return denetim.yanit;
+  if (!denetim.izin.ok) return denetim.izin;
+  const sonuc = await epostaGonder(
+    { tur: govde.kayit_turu as 'aday' | 'firsat', kod: String(govde.kayit_kodu) },
+    (await denetim.onizleme.json()) as Sema<'CrmEpostaOnizleme'>,
+    anahtar,
+  );
+  // E-posta gitti. Ekran yenilenemese de sonuç başarılıdır.
+  await tazele(true).catch(() => undefined);
+  return json(sonuc, 202);
+}
+
 export async function frappeGetirici(istek: Request): Promise<Response> {
   const adres = new URL(istek.url).pathname.replace(API_KOKU, '');
   try {
@@ -111,15 +149,18 @@ export async function frappeGetirici(istek: Request): Promise<Response> {
       throw new ApiHatasi('oturum-yok', 'Oturumunuz kapalı. Lütfen giriş yapın.', 401);
     }
     const okuma = istek.method === 'GET' && OKUMA.test(adres);
-    // Benzer kayıt denetimi hiçbir şey yazmaz.
-    const denetim = istek.method === 'POST' && adres === '/crm/mukerrer-denetimi';
+    // Benzer kayıt denetimi ve e-posta önizlemesi hiçbir şey yazmaz.
+    const denetim =
+      istek.method === 'POST' && /^\/crm\/(mukerrer-denetimi|eposta\/onizle)$/.test(adres);
     if (okuma || denetim) {
       await tazele();
       return await yerelSira(() => yerelYanit(istek));
     }
     return await yazmaSirasi(async () => {
       await tazele();
-      return yaz(istek, adres);
+      return istek.method === 'POST' && adres === '/crm/eposta/gonder'
+        ? epostaYaz(istek)
+        : yaz(istek, adres);
     });
   } catch (hata) {
     if (hata instanceof ApiHatasi) return hataYaniti(hata);

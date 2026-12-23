@@ -1,4 +1,5 @@
 import { crmDeposu } from '../api/mock/crm';
+import { epostaAyarla } from './eposta';
 import { semaUyarlayicisiAyarla } from '../api/mock/crmSema';
 import type { HareketKaydi } from '../api/mock/crmVeri';
 import type { Sema } from '../api/mock/tipler';
@@ -230,6 +231,7 @@ export function depoyuKur(): void {
   depo.ozelAlanlar = [];
   depo.bildirimler = [];
   depo.baglantilar = [];
+  epostaAyarla();
 
   ortakHaritasi.clear();
   const sorumlular = [

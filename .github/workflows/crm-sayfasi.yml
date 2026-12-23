@@ -39,6 +39,7 @@ jobs:
           VITE_ARKA_UC: frappe-crm
           VITE_FRAPPE_ADRESI: https://mogem.cronbi.com
           VITE_FRAPPE_ISTEMCI: a43lh0kkck
+          VITE_FRAPPE_GONDEREN: satis@mg.segika.com
       - name: Doğrudan açılan adresler için 404 sayfasını hazırlayın
         run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
