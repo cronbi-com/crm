@@ -177,6 +177,10 @@ IZINLI_SAYFALAR = {
 }
 # Dosya adresleri. Önek harfi harfine karşılaştırılır. Gizli dosyayı Frappe bağlı kaydın iznine göre verir.
 IZINLI_SAYFA_ONEKLERI = ("assets/", "files/", "private/files/")
+# Ürünün kendi ön yüzü. Ön yüz Frappe'nin içinden bu adreste sunulabilir (`www/panel` sayfası).
+# Sayfa veri taşımaz. Veriyi ön yüz bu uygulamanın uçlarından alır ve uçlar kullanıcının projesine bakar.
+# Alt adresleri (`/panel/crm/adaylar` gibi) tarayıcıdaki ön yüz çözer. Hepsi aynı sayfayı açar.
+URUN_SAYFASI = "panel"
 ISLEV_YOLLARI = ("/api/method/", "/api/v1/method/", "/api/v2/method/")
 # `upload_file` ucunun var olan bir dosyayı gösteren girdileri. Bu girdilerle gelen istek proje kullanıcısına kapalıdır.
 # Bu uygulamanın ekranı dosyayı `crm/ekler` ucundan yükler. Ekip paneli dosyanın içeriğini gönderir.
@@ -906,6 +910,8 @@ def sayfa_izinli(yol: str) -> bool:
             sade = sade[: -len(ek)]
     if sade == "index" or sade.endswith("/index"):
         sade = sade[: -len("index")].rstrip("/")
+    if sade == URUN_SAYFASI or sade.startswith(f"{URUN_SAYFASI}/"):
+        return True
     return sade.lower() in IZINLI_SAYFALAR
 
 

@@ -828,6 +828,8 @@ class TestKancaninSinirlari(FrappeYoluTesti):
         "/", "/index", "/index.html", "/login", "/login/", "/ login", "/login.html", "/LOGIN", "/update-password",
         "/update-password.html", "/me", "/me/", "/website_script.js",
         "/assets/frappe/a.js", "/files/a.png", "/private/files/a.pdf",
+        # Ürünün kendi ön yüzü Frappe'nin içinden `/panel` adresinde sunulabilir. Alt adresleri ön yüz çözer.
+        "/panel", "/panel/", "/panel.html", "/panel/crm/adaylar", "/panel/crm/adaylar/ADY-0001", "/panel/ayarlar/x/y",
     )  # fmt: skip
     # İzin listesinde olmayan her sayfa kapalıdır. İlk altısı 23 Aralık 2026 Çarşamba günü ölçülen adreslerdir.
     KAPALI_SAYFALAR = (
@@ -835,6 +837,8 @@ class TestKancaninSinirlari(FrappeYoluTesti):
         "/app.html", "/app/index", "/apps", "/third_party_apps", "/search", "/profile", "/message", "/application",
         "/crm-tanitim", "/teklif/abc", "/update-profile/a@b.test", "/request-for-account-deletion", "/backups/a.sql.gz",
         "/.well-known/security.txt", "/Contact/Ad Soyad", "/printviewer", "/listeler", "/mee", "/login/ek",
+        # `/panel` yalnız kendi adıyla ve kendi alt adresleriyle açıktır. Benzer ad ve üst klasöre çıkan adres kapalıdır.
+        "/panelx", "/panel-yonetim", "/panell/crm", "/panel/../app", "/panel/..", "/Panel/../CRM Lead/x",
         # Dosya önekleri yazımı tam tutmalıdır. Üst klasöre çıkan adres kapalıdır.
         "/Files/a.png", "/assets", "/files", "/private/a.pdf", "/files/../app", "/assets/../CRM Lead/x", "/files/..", "/assets\\..\\app",
     )  # fmt: skip

@@ -502,6 +502,7 @@ Sayfa adresleri de izin listesidir. Proje kullanıcısı yalnız şu sayfaları 
 | `/update-password` | Parola belirleme sayfası. Davet ve parola sıfırlama e-postası bu sayfaya gelir. |
 | `/me` | Kullanıcının kendi hesap sayfası. Yalnız kendi adını ve hesap bağlantılarını gösterir. |
 | `/website_script.js` | Giriş ve parola sayfalarının yüklediği site betiği. Veri taşımaz. |
+| `/panel` ve alt adresleri | Ürünün kendi ön yüzü. Sayfa veri taşımaz. Veriyi ön yüz bu uygulamanın uçlarından alır. |
 | `/assets/...`, `/files/...`, `/private/files/...` | Dosyalar. Gizli dosyayı Frappe bağlı kaydın iznine göre verir. |
 
 - Adres önce Frappe'nin yaptığı gibi sadeleşir. Baştaki ve sondaki eğik çizgi ile boşluk atılır.
