@@ -16,19 +16,21 @@
    "label": "Kod",
    "reqd": 1,
    "unique": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "Küçük harf, rakam ve tire. Örnek: istoc. Kod sonradan değişmez."
   },
   {
    "fieldname": "ad",
    "fieldtype": "Data",
    "label": "Ad",
    "reqd": 1,
-   "in_list_view": 1
+   "in_list_view": 1,
+   "description": "Projenin panelde görünen adı. Örnek: İSTOÇ"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-19 02:00:00.000000",
+ "modified": "2026-12-23 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP Proje",

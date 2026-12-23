@@ -2282,7 +2282,10 @@ class TestProfilsizKullanici(CrmTesti):
         with self.assertRaises(ApiHatasi) as yakalanan:
             self.baglam("CRM Owner")
         self.assertEqual([yakalanan.exception.durum, yakalanan.exception.kod], [403, "profil-yok"])
-        self.assertEqual(yakalanan.exception.mesaj, "Bu hesap bir projeye bağlı değil. Yöneticinize haber verin.")
+        self.assertEqual(
+            yakalanan.exception.mesaj,
+            "`sp_varsayilan_proje` site ayarındaki proje bu sitede kayıtlı değil. Sistem yöneticisi ayara kayıtlı bir projenin kodunu yazmalı.",
+        )
         # Ayar yok ve iki proje var. Sunucu hangisini seçeceğini bilemez.
         frappe.conf[yetki.VARSAYILAN_PROJE_AYARI] = None
         self.ikinci_proje()

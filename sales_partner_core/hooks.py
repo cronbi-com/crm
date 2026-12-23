@@ -12,11 +12,12 @@ app_license = "Henüz seçilmedi"
 # Sayfayı `npm run build:frappe` üretir. Bu yolda nginx kuralı gerekmez.
 website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "panel"}]
 
-# Frappe CRM tablolarına eklenen alanlar ve kod eşlemeleri her göçten sonra denetlenir.
-# İşlev yeniden çalışınca zarar vermez. Frappe CRM kurulu değilse hiçbir şey yapmaz.
+# Frappe CRM tablolarına eklenen alanlar, kod eşlemeleri ve eski kayıtların kodları her göçten sonra denetlenir.
+# İşlev yeniden çalışınca zarar vermez. Yapacak iş kalmadıysa hiçbir şey yazmaz.
 after_migrate = ["sales_partner_core.crm.kurulum.calistir"]
-# Uygulama Frappe CRM bulunan siteye sonradan kurulunca da aynı işlev çalışır.
-after_install = "sales_partner_core.crm.kurulum.calistir"
+# Frappe Press uygulamayı `install-app` ile kurar. O komut `after_migrate` kancasını çalıştırmaz.
+# Aynı iş kurulumda da yapılır. Böylece alanlar ve kodlar ilk göç beklenmeden hazır olur.
+after_install = ["sales_partner_core.crm.kurulum.calistir"]
 
 # Proje yalıtımı Frappe'nin kendi yollarında da geçerlidir: `/api/resource`, `frappe.client`, `/app` ve `/crm`.
 # İş kuralı `crm/proje_izni.py` dosyasındadır. Kancalar yalnız proje kullanıcısında çalışır ve yalnız daraltır.

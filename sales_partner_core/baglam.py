@@ -2,6 +2,13 @@
 
 Yetkiyi sunucu denetler. Kullanıcının rolü, projesi ve ortak kodu
 `SP Kullanici Profili` kaydından okunur. İstek gövdesindeki değerler yalnız ipucudur.
+
+Profili olmayan kullanıcı için kural bütün uçlarda aynıdır:
+- Sistem yöneticisi (`System Manager` rolü ve `Administrator` hesabı) varsayılan projenin yönetim görünümünü alır.
+  Rolü "sahip" olur. Bu kullanıcı Frappe'de zaten her kaydı okur.
+- Öteki kullanıcı hakediş, asistan, taslak ve karar uçlarında 403 `profil-yok` alır. Yanıt ne yapacağını söyler.
+- CRM uçları ayrıca Frappe CRM rollerine bakar. Kural `crm/yetki.py` dosyasındaki `crm_baglami` işlevindedir.
+Varsayılan proje belirlenemiyorsa sistem yöneticisi de 403 alır. Yanıt eksik ayarın adını söyler.
 """
 
 import json
@@ -11,6 +18,20 @@ import frappe
 from frappe.utils import now_datetime
 
 PERSONEL = ("sahip", "muhasebe", "operasyon")
+# Profili olmayan kullanıcının projesini veren site ayarı.
+VARSAYILAN_PROJE_AYARI = "sp_varsayilan_proje"
+# Profili olmasa da yönetim görünümünü alan Frappe rolü. `Administrator` hesabı bu rolü taşır.
+YONETICI_ROLU = "System Manager"
+PROFIL_YOK = "Bu hesabın Sales Partner profili yok. Yöneticinizden “Kullanıcılar” ekranında size profil açmasını isteyin."
+PROJE_YOK = "Bu sitede henüz proje yok. Sistem yöneticisi önce projeyi açmalı: masaüstünde “SP Proje” listesine bir kayıt ekleyin."
+PROJE_BELIRSIZ = (
+    "Bu sitede birden çok proje var ve bu hesabın profili yok. "
+    f"Sistem yöneticisi `{VARSAYILAN_PROJE_AYARI}` site ayarını yazmalı ya da bu hesaba profil açmalı."
+)
+PROJE_AYARI_YANLIS = (
+    f"`{VARSAYILAN_PROJE_AYARI}` site ayarındaki proje bu sitede kayıtlı değil. "
+    "Sistem yöneticisi ayara kayıtlı bir projenin kodunu yazmalı."
+)
 
 
 class ApiHatasi(Exception):
@@ -21,6 +42,10 @@ class ApiHatasi(Exception):
         self.durum = durum
         self.kod = kod
         self.mesaj = mesaj
+
+
+class ProjeBelirsiz(ApiHatasi):
+    """Profili olmayan kullanıcının projesi belirlenemedi. Yanıt 403 `profil-yok` olur ve eksik ayarı söyler."""
 
 
 def oturum_yok():
@@ -48,8 +73,57 @@ class Baglam:
         return self.rol in PERSONEL
 
 
+def varsayilan_proje() -> str | None:
+    """Profili olmayan kullanıcının projesi. Proje belirlenemiyorsa `None` döner.
+
+    Önce `sp_varsayilan_proje` site ayarına bakılır. Ayar yoksa ve tek proje kaydı varsa o proje kullanılır.
+    """
+    ayar = frappe.conf.get(VARSAYILAN_PROJE_AYARI)
+    if ayar:
+        # Yalnız projenin varlığına bakılır. Kayıtlı olmayan proje kullanılmaz.
+        return frappe.db.exists("SP Proje", str(ayar)) or None
+    # Sistem işi: `SP Proje` tablosunu yalnız yönetici okur. Yanıta yalnız projenin kodu çıkar.
+    projeler = frappe.get_all("SP Proje", pluck="name", limit=2)
+    return projeler[0] if len(projeler) == 1 else None
+
+
+def proje_belirsiz() -> ProjeBelirsiz:
+    """Varsayılan proje belirlenemedi. Yanıt nedenini ve yapılacak işi söyler.
+
+    Üç neden vardır: sitede hiç proje yoktur, ayardaki proje kayıtlı değildir ya da birden çok proje vardır ve ayar yoktur.
+    """
+    # Sistem işi: yalnız projenin var olup olmadığına bakılır. Yanıta proje bilgisi çıkmaz.
+    if not frappe.get_all("SP Proje", pluck="name", limit=1):
+        return ProjeBelirsiz(403, "profil-yok", PROJE_YOK)
+    if frappe.conf.get(VARSAYILAN_PROJE_AYARI):
+        return ProjeBelirsiz(403, "profil-yok", PROJE_AYARI_YANLIS)
+    return ProjeBelirsiz(403, "profil-yok", PROJE_BELIRSIZ)
+
+
+def profil_yok() -> ApiHatasi:
+    return ApiHatasi(403, "profil-yok", PROFIL_YOK)
+
+
+def yonetici_baglami(kullanici: str) -> Baglam | None:
+    """Profili olmayan sistem yöneticisinin bağlamı: varsayılan projenin sahibi. Başka kullanıcıda `None` döner.
+
+    Sistem yöneticisi Frappe'de her kaydı zaten okur ve değiştirir. Bu yüzden yönetim görünümü yeni bir yetki vermez.
+    Varsayılan proje belirlenemiyorsa işlev 403 verir. Yanıt eksik ayarın adını söyler.
+    """
+    if kullanici != "Administrator" and YONETICI_ROLU not in frappe.get_roles(kullanici):
+        return None
+    proje = varsayilan_proje()
+    if not proje:
+        raise proje_belirsiz()
+    ad = frappe.db.get_value("User", kullanici, "full_name") or kullanici
+    return Baglam(kullanici=kullanici, ad=ad, rol="sahip", proje=proje, ortak_kodu=None)
+
+
 def baglam_al() -> Baglam:
-    """Oturum yoksa 401, profil yoksa 403 hatası verir."""
+    """Oturum yoksa 401, profil yoksa 403 hatası verir.
+
+    Profili olmayan sistem yöneticisi varsayılan projenin yönetim görünümünü alır. Kural dosyanın başındadır.
+    """
     kullanici = frappe.session.user
     if not kullanici or kullanici == "Guest":
         raise oturum_yok()
@@ -60,7 +134,10 @@ def baglam_al() -> Baglam:
         as_dict=True,
     )
     if not profil:
-        raise ApiHatasi(403, "profil-yok", "Bu hesabın Sales Partner profili yok.")
+        yonetici = yonetici_baglami(kullanici)
+        if yonetici:
+            return yonetici
+        raise profil_yok()
     ad = frappe.db.get_value("User", kullanici, "full_name") or kullanici
     return Baglam(
         kullanici=kullanici,

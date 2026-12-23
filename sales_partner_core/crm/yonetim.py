@@ -11,6 +11,10 @@ Hesabı kapatmak `User.enabled` alanını kapatır. Frappe o kullanıcının otu
 Davet, Frappe'nin kendi karşılama e-postasıdır. Kullanıcı parolasını o e-postadaki bağlantıyla belirler.
 Davet edilen kullanıcı ilk kez giriş yapana kadar "davet bekliyor" görünür.
 
+Adres var olan bir Frappe kullanıcısına aitse davet gönderilmez: kullanıcı projeye eklenir.
+Canlı sitede kullanıcılar bu uygulamadan önce açılmıştır. Eski kod bu durumda hep 409 dönüyordu.
+Eklenebilen hesabın koşulları `var_olan_hesap` işlevindedir. Koşul sağlanmazsa yanıt yine 409 `eposta-var` olur.
+
 Kullanıcı kaydı sistem kimliğiyle okunur ve yazılır. İşletme sahibinin `User` tablosunda izni yoktur.
 Kapsamı proje kurar: hedef kullanıcı işletme sahibinin projesindeki bir profildir.
 """
@@ -21,7 +25,7 @@ from sales_partner_core.baglam import PERSONEL, ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.crm import denetim
 from sales_partner_core.crm.depo import tr_anahtar
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
-from sales_partner_core.crm.sabitler import DAVET_ROLLERI, ROL_ADLARI
+from sales_partner_core.crm.sabitler import ROL_ADLARI
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
 from sales_partner_core.crm.yetki import sahip_baglami
 
@@ -157,11 +161,14 @@ def kullanici_davet_et(b: Baglam, govde) -> dict:
         raise ApiHatasi(400, "alan-gecersiz", mesaj)
     eposta = alanlar["eposta"].lower()
     # E-posta bütün projelerde tekildir. Bir kişinin iki hesabı olmaz.
-    if frappe.db.exists("User", eposta) or frappe.db.exists("User", {"email": eposta}):
+    mevcut = frappe.db.exists("User", eposta) or frappe.db.exists("User", {"email": eposta})
+    if mevcut and not var_olan_hesap(b, mevcut):
         raise ApiHatasi(409, "eposta-var", "Bu e-posta adresiyle bir kullanıcı zaten var.")
     sinir = kullanici_siniri(b.proje, proje_kullanicilari(b))
     if sinir["kalan"] == 0:
         raise sinir_doldu(sinir["sinir"])
+    if mevcut:
+        return var_olani_ekle(b, mevcut, alanlar["rol"])
     ad, _, soyad = alanlar["ad"].rpartition(" ")
     hesap = frappe.get_doc(
         {
@@ -184,6 +191,42 @@ def kullanici_davet_et(b: Baglam, govde) -> dict:
     denetim.denetim_yaz(
         b, "kullanici", f"{alanlar['ad']} adlı kullanıcıyı “{ROL_ADLARI[alanlar['rol']]}” rolüyle davet etti."
     )
+    yeni = next(k for k in proje_kullanicilari(b) if k["_ad"] == profil.name)
+    return kullanici_satiri(b, yeni)
+
+
+def var_olan_hesap(b: Baglam, kullanici: str) -> bool:
+    """Var olan Frappe kullanıcısı bu projeye eklenebilir mi?
+
+    Eklenebilen hesap şu dört koşulu sağlar:
+    - Hesap açıktır ve `Administrator` ya da `Guest` değildir.
+    - Hesap sistem yöneticisi değildir. İşletme sahibi, kendinden yetkili bir hesabın rolünü belirleyemez.
+    - Hesabın hiçbir projede profili yoktur.
+    - Profili olmayan kullanıcıların projesi bu projedir: sitenin varsayılan projesi işletme sahibinin projesidir.
+      Böylece bir proje, başka projenin profilsiz kullanıcısını kendine çekemez.
+    """
+    from sales_partner_core.baglam import YONETICI_ROLU, varsayilan_proje
+
+    if kullanici in ("Administrator", "Guest") or not frappe.db.get_value("User", kullanici, "enabled"):
+        return False
+    if YONETICI_ROLU in frappe.get_roles(kullanici):
+        return False
+    # Sistem işi: profil tablosu iç eşlemedir. Yanıta profil bilgisi çıkmaz.
+    if frappe.db.exists(PROFIL, {"kullanici": kullanici}):
+        return False
+    return varsayilan_proje() == b.proje
+
+
+def var_olani_ekle(b: Baglam, kullanici: str, rol: str) -> dict:
+    """Var olan Frappe kullanıcısına bu projede profil açar. Davet e-postası gönderilmez ve hesabın adı değişmez."""
+    from sales_partner_core.crm.ilk_kurulum import frappe_rolunu_ver
+
+    # Sistem işi: hesabı yalnız işletme sahibi ekler. Koşulları `var_olan_hesap` denetledi.
+    profil = frappe.get_doc({"doctype": PROFIL, "kullanici": kullanici, "rol": rol, "proje": b.proje, "davet": 0})
+    profil.insert(ignore_permissions=True)
+    frappe_rolunu_ver(kullanici, rol)
+    ad = frappe.db.get_value("User", kullanici, "full_name") or kullanici
+    denetim.denetim_yaz(b, "kullanici", f"{ad} adlı kullanıcıyı “{ROL_ADLARI[rol]}” rolüyle projeye ekledi.")
     yeni = next(k for k in proje_kullanicilari(b) if k["_ad"] == profil.name)
     return kullanici_satiri(b, yeni)
 
