@@ -23,7 +23,17 @@ from functools import cached_property
 
 import frappe
 
-from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, yetki_yok
+from sales_partner_core.baglam import (
+    VARSAYILAN_PROJE_AYARI,  # noqa: F401  Eski içe aktarmalar bu adı bu dosyadan okur.
+    ApiHatasi,
+    Baglam,
+    ProjeBelirsiz,
+    baglam_al,
+    profil_yok,
+    proje_belirsiz,
+    varsayilan_proje,
+    yetki_yok,
+)
 
 # Profili olmayan kullanıcının rolü. İlk eşleşen satır geçerlidir.
 ROL_ESLEMESI = (
@@ -42,9 +52,6 @@ ROL_ESLEMESI = (
 )
 
 IZIN_YOK = "Bu işlem için Frappe CRM izniniz yok."
-PROJE_YOK = "Bu hesap bir projeye bağlı değil. Yöneticinize haber verin."
-# Profili olmayan kullanıcının projesini veren site ayarı.
-VARSAYILAN_PROJE_AYARI = "sp_varsayilan_proje"
 
 # Yazma işleri. Her yazma ucu bu adlardan birini `yazma_izni` işlevine verir.
 # "kayit" işi adayı, fırsatı, kurumu, görevi, notu ve görüşmeyi kapsar.
@@ -167,20 +174,6 @@ def sahip_baglami(b: Baglam) -> Baglam:
     return izin_gerekli(b, "ayar_yonetebilir")
 
 
-def varsayilan_proje() -> str | None:
-    """Profili olmayan kullanıcının projesi. Proje belirlenemiyorsa `None` döner.
-
-    Önce `sp_varsayilan_proje` site ayarına bakılır. Ayar yoksa ve tek proje kaydı varsa o proje kullanılır.
-    """
-    ayar = frappe.conf.get(VARSAYILAN_PROJE_AYARI)
-    if ayar:
-        # Yalnız projenin varlığına bakılır. Kayıtlı olmayan proje kullanılmaz.
-        return frappe.db.exists("SP Proje", str(ayar)) or None
-    # Sistem işi: `SP Proje` tablosunu yalnız yönetici okur. Yanıta yalnız projenin kodu çıkar.
-    projeler = frappe.get_all("SP Proje", pluck="name", limit=2)
-    return projeler[0] if len(projeler) == 1 else None
-
-
 def projesinde(satir_projesi: str | None, proje: str | None) -> bool:
     """Satır bu projenin mi? Projesi yazılmamış eski satır sitenin varsayılan projesine aittir.
 
@@ -206,9 +199,14 @@ def crm_baglami() -> Baglam:
     """Oturum yoksa 401 verir. Profil de CRM rolü de yoksa 403 verir.
 
     Profili olmayan kullanıcının projesi `varsayilan_proje` işlevinden gelir. Proje belirlenemiyorsa 403 döner.
+    Profili olmayan sistem yöneticisinin bağlamını `baglam_al` kurar: varsayılan projenin sahibi.
+    Öteki profilsiz kullanıcının rolü burada Frappe CRM rollerinden bulunur.
     """
     try:
         return baglam_al()
+    except ProjeBelirsiz:
+        # Proje belirlenemediyse yanıt eksik ayarı söyler. O yanıt olduğu gibi döner.
+        raise
     except ApiHatasi as h:
         if h.kod != "profil-yok":
             raise
@@ -218,11 +216,11 @@ def crm_baglami() -> Baglam:
         if roller.intersection(frappe_rolleri):
             proje = varsayilan_proje()
             if not proje:
-                raise ApiHatasi(403, "profil-yok", PROJE_YOK)
+                raise proje_belirsiz()
             ad = frappe.db.get_value("User", kullanici, "full_name") or kullanici
             # Profili olmayan kullanıcının ortak kodu yoktur. Kodu kendi kullanıcı adıdır.
             return Baglam(kullanici=kullanici, ad=ad, rol=rol, proje=proje, ortak_kodu=None)
-    raise ApiHatasi(403, "profil-yok", "Bu hesabın Sales Partner profili yok.")
+    raise profil_yok()
 
 
 class Kisiler:

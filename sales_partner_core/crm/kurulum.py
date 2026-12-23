@@ -1,8 +1,13 @@
 """Frappe CRM tablolarına bu uygulamanın eklediği alanlar ve kod eşlemeleri.
 
-`after_migrate` kancası her `bench migrate` sonunda `calistir` işlevini çağırır.
+`after_install` kancası uygulama siteye kurulunca, `after_migrate` kancası her `bench migrate` sonunda
+`calistir` işlevini çağırır. Frappe Press uygulamayı `install-app` ile kurar. O komut `after_migrate` kancasını
+çalıştırmaz. Bu yüzden aynı iş kurulumda da yapılır: yoksa alanlar ilk göçe kadar eklenmezdi.
 İşlev yeniden çalışınca zarar vermez. Var olan alanı ve dolu kodu değiştirmez.
-Frappe CRM kurulu değilse işlev hiçbir şey yapmaz.
+Frappe CRM kurulu değilse işlev yalnız site ayarındaki ilk projeyi açar.
+
+Canlı sitede kayıtları Frappe CRM'in kendisi açmıştır. O kayıtların kodu yoktur. `eksik_kodlari_ver` kodları verir.
+İş parti parti yapılır ve her parti ayrı kesinleşir. Yarıda kalan iş sonraki çalışmada kaldığı yerden sürer.
 
 Frappe Helpdesk de kuruluysa destek talebine (`HD Ticket`) alan eklenir.
 Helpdesk kurulu değilse destek alanları eklenmez. CRM uçları yine çalışır.
@@ -15,6 +20,8 @@ from frappe.model.naming import make_autoname
 from sales_partner_core.crm.sabitler import KOD_ONEKLERI, VARSAYILAN_ESLEME
 
 MODUL = "Sales Partner Core"
+# Bir partide kodlanan kayıt sayısı. Her parti ayrı kesinleşir: tek ve dev bir işlem açılmaz.
+PARTI = 1000
 
 
 def _kod_alani(etiket: str = "Sales Partner kodu") -> dict:
@@ -27,6 +34,15 @@ def _kod_alani(etiket: str = "Sales Partner kodu") -> dict:
         "no_copy": 1,
         "module": MODUL,
     }
+
+
+def _esleme_alani(etiket: str, kodlar: str) -> dict:
+    """Sözleşme kodunu Frappe CRM kaydına bağlayan alan. Sistem yöneticisi masaüstünde değiştirir.
+
+    Canlı sitede durum, aşama, kaynak ve kayıp nedeni kayıtlarının adı farklı olabilir. O zaman ilk kurulum
+    kodu bağlayamaz. Alan yazılabilir olduğu için yönetici bağı kabuk kullanmadan kurar.
+    """
+    return {**_kod_alani(etiket), "read_only": 0, "description": f"Sales Partner panelindeki karşılığı. Kodlar: {kodlar}."}
 
 
 def _sahip_alani() -> dict:
@@ -139,10 +155,12 @@ OZEL_ALANLAR = {
         },
     ],
     "FCRM Note": [_kod_alani()],
-    "CRM Deal Status": [_kod_alani("Sales Partner aşama kodu")],
-    "CRM Lead Status": [_kod_alani("Sales Partner durum kodu")],
-    "CRM Lead Source": [_kod_alani("Sales Partner kaynak kodu")],
-    "CRM Lost Reason": [_kod_alani("Sales Partner kayıp nedeni kodu")],
+    "CRM Deal Status": [_esleme_alani("Sales Partner aşama kodu", "gorusme, teklif, pazarlik, kazanildi, kaybedildi")],
+    "CRM Lead Status": [_esleme_alani("Sales Partner durum kodu", "yeni, gorusuluyor, uygun, kayip, donustu")],
+    "CRM Lead Source": [_esleme_alani("Sales Partner kaynak kodu", "web-formu, tavsiye, fuar, telefon")],
+    "CRM Lost Reason": [
+        _esleme_alani("Sales Partner kayıp nedeni kodu", "fiyat, rakip, zamanlama, ihtiyac-yok, ulasilamadi, diger")
+    ],
     # Kullanıcının posta kutusu ve takvim bağlantısının durumu. Kayıt Frappe'nin kendi belirteç kaydıdır.
     "Token Cache": [
         {"fieldname": "sp_adres", "fieldtype": "Data", "label": "Bağlanan hesabın adresi", "read_only": 1, "module": MODUL},
@@ -268,6 +286,7 @@ def tablo_var(tablo: str) -> bool:
 
 
 def calistir() -> None:
+    ilk_projeyi_ac()
     if not crm_kurulu():
         return
     alanlar = dict(OZEL_ALANLAR)
@@ -281,6 +300,23 @@ def calistir() -> None:
     eksik_kodlari_ver()
     kullanici_kodlarini_ver()
     ozel_alan_projelerini_yaz()
+
+
+def ilk_projeyi_ac() -> None:
+    """`sp_ilk_proje` site ayarı doluysa ve sitede hiç proje yoksa projeyi açar. Ayrıntı `ilk_kurulum.py` dosyasındadır.
+
+    Bozuk ayar göçü durdurmaz. Uyarı göç çıktısına ve hata kaydına yazılır.
+    """
+    from sales_partner_core.crm import ilk_kurulum
+
+    try:
+        sonuc = ilk_kurulum.ayardan_kur()
+    except Exception:
+        frappe.log_error(title="Sales Partner: ilk proje açılamadı")
+        print("Sales Partner: `sp_ilk_proje` ayarındaki proje açılamadı. Ayrıntı hata kaydındadır.")
+        return
+    for cumle in [*sonuc["yapilanlar"], *sonuc["uyarilar"]] if sonuc else []:
+        print(f"Sales Partner: {cumle}")
 
 
 def ozel_alan_projelerini_yaz() -> None:
@@ -330,21 +366,102 @@ def eslesmeleri_kur() -> None:
             frappe.db.set_value(tablo, ad, "sp_kod", kod, update_modified=False)
 
 
-def eksik_kodlari_ver() -> None:
-    """Bu uygulamadan önce açılmış kayıtlara kod verir. Kayıtlar açılış sırasıyla kodlanır."""
-    for tablo, onek in KOD_ONEKLERI.items():
-        # Helpdesk ya da tradehub_core kurulu değilse tablo ya da kod alanı yoktur.
-        if not tablo_var(tablo) or not frappe.get_meta(tablo).has_field("sp_kod"):
+def _kodsuz_kosulu(tablo: str) -> str:
+    """Kodu olmayan kayıtların SQL koşulu. Koşul `sp_kod` dizinini kullanır: kodsuz kayıt yoksa sorgu hemen biter."""
+    kosul = "(`sp_kod` is null or `sp_kod` = '')"
+    if tablo == "Contact":
+        # Kullanıcı hesabının kendi kişi kartı CRM kişisi sayılmaz.
+        kosul += " and (`user` is null or `user` = '')"
+    return kosul
+
+
+def kodsuz_sayisi(tablo: str) -> int:
+    return int(frappe.db.sql(f"select count(*) from `tab{tablo}` where {_kodsuz_kosulu(tablo)}")[0][0])
+
+
+def kodlanan_tablolar() -> list[str]:
+    """Kod alanı olan tablolar. Helpdesk ya da tradehub_core kurulu değilse o tablolar listede olmaz."""
+    return [tablo for tablo in KOD_ONEKLERI if tablo_var(tablo) and frappe.get_meta(tablo).has_field("sp_kod")]
+
+
+def _numara_ayir(onek: str, adet: int) -> int:
+    """Kod sayacından `adet` numara ayırır ve ilk numarayı döner. Sayaç satırı kilitlenir: iki süreç aynı numarayı almaz."""
+    sayac = f"{onek}-"
+    satir = frappe.db.sql("select `current` from `tabSeries` where `name` = %s for update", (sayac,))
+    if not satir:
+        frappe.db.sql("insert into `tabSeries` (`name`, `current`) values (%s, 0)", (sayac,))
+    son = int(satir[0][0] or 0) if satir else 0
+    frappe.db.sql("update `tabSeries` set `current` = %s where `name` = %s", (son + adet, sayac))
+    return son + 1
+
+
+def kodlari_yaz(tablo: str, satirlar: list[tuple[str, str]]) -> None:
+    """Bir partinin kodlarını tek sorguyla yazar. `satirlar`: `(kayıt adı, kod)` ikilileri.
+
+    Yalnız kod yazılır. Kaydın `modified` ve `modified_by` değeri değişmez. Böylece açık formlar eskimez.
+    Sorgu doğrudan çalışır: belge kancaları, bildirim ve e-posta tetiklenmez.
+    """
+    if not satirlar:
+        return
+    durumlar = " ".join("when %s then %s" for _ in satirlar)
+    yerler = ", ".join("%s" for _ in satirlar)
+    girdiler = [deger for ad, kod in satirlar for deger in (ad, kod)] + [ad for ad, _ in satirlar]
+    frappe.db.sql(
+        f"update `tab{tablo}` set `sp_kod` = case `name` {durumlar} end where `name` in ({yerler}) and {_kodsuz_kosulu(tablo)}",
+        girdiler,
+    )
+
+
+def _eski_hatirlatmalari_kapat(adlar: list[str]) -> None:
+    """Kurulumdan önce açılmış ve günü geçmiş görevin hatırlatmasını kapatır.
+
+    `sp_hatirlatma` alanı eklenince bütün eski görevlerde açık olur. Kapatılmazsa kullanıcı ilk girişinde
+    günü aylar önce geçmiş her görev için bir hatırlatma alır. Günü bugün ya da ileride olan görev hatırlatılır.
+    Günü yazılmamış görev açıldığı günün görevi sayılır. Kural listedeki kuralla aynıdır.
+    """
+    from sales_partner_core.crm.depo import bugun
+
+    yerler = ", ".join("%s" for _ in adlar)
+    frappe.db.sql(
+        f"update `tabCRM Task` set `sp_hatirlatma` = 0 where `name` in ({yerler}) and coalesce(`due_date`, date(`creation`)) < %s",
+        [*adlar, bugun()],
+    )
+
+
+def eksik_kodlari_ver(parti: int = PARTI, kesinlestir=None, tablolar: tuple[str, ...] | None = None) -> dict[str, int]:
+    """Bu uygulamadan önce açılmış kayıtlara kod verir. `tablo -> kodlanan kayıt sayısı` döner.
+
+    - Kayıtlar açılış sırasıyla kodlanır. Aynı anda açılan kayıtlar ada göre sıralanır. Örnek: ADY-0001.
+    - İş parti parti yapılır. Her parti ayrı kesinleşir. Süreç yarıda kesilirse kesinleşen kodlar kalır.
+    - Sonraki çalışma kalan kayıtları sıradaki numaralarla kodlar. Dolu koda dokunulmaz.
+    - Kodsuz kayıt yoksa işlev tablo başına tek bir sorgu yapar ve hiçbir şey yazmaz.
+    `kesinlestir` her partiden sonra çağrılır. Verilmezse işlem kesinleştirilir. Testte kesinleştirme yapılmaz:
+    test kendi geri alma noktasını korur.
+    """
+    if kesinlestir is None:
+        kesinlestir = (lambda: None) if frappe.flags.in_test else frappe.db.commit
+    sonuc = {}
+    for tablo in kodlanan_tablolar():
+        if tablolar and tablo not in tablolar:
             continue
-        suzgec = {"sp_kod": ("is", "not set")}
-        if tablo == "Contact":
-            # Kullanıcı hesabının kendi kişi kartı CRM kişisi sayılmaz.
-            suzgec["user"] = ("is", "not set")
-        # Sistem işi: yama bütün kayıtları görür. Kullanıcıya veri dönmez.
-        adlar = frappe.get_all(tablo, filters=suzgec, pluck="name", order_by="creation asc, name asc")
-        for ad in adlar:
-            # Yalnız kod yazılır. Kaydın `modified` değeri değişmez. Böylece açık formlar eskimez.
-            frappe.db.set_value(tablo, ad, "sp_kod", make_autoname(f"{onek}-.####"), update_modified=False)
+        onek, kosul, toplam = KOD_ONEKLERI[tablo], _kodsuz_kosulu(tablo), 0
+        while True:
+            # Sistem işi: geri doldurma bütün kayıtları görür. Kullanıcıya veri dönmez.
+            adlar = frappe.db.sql(
+                f"select `name` from `tab{tablo}` where {kosul} order by `creation` asc, `name` asc limit %s", (int(parti),), pluck=True
+            )
+            if not adlar:
+                break
+            ilk = _numara_ayir(onek, len(adlar))
+            if tablo == "CRM Task":
+                _eski_hatirlatmalari_kapat(adlar)
+            kodlari_yaz(tablo, [(ad, f"{onek}-{ilk + sira:04d}") for sira, ad in enumerate(adlar)])
+            toplam += len(adlar)
+            kesinlestir()
+        sonuc[tablo] = toplam
+        if toplam:
+            print(f"Sales Partner: {tablo} tablosunda {toplam} eski kayda kod verildi.")
+    return sonuc
 
 
 def kullanici_kodlarini_ver() -> None:

@@ -115,11 +115,14 @@ VARSAYILAN_ESLEME = {
 }
 
 NOT_EN_UZUN = 1000
-# Bir istekte okunan en çok kayıt sayısı. Sınır P-3 kuralı içindir.
-# BORC(scale): Liste uçları bütün görünen kayıtları tek istekte okur. Sayfalama yoktur.
-# Etkisi: 5.000 kayıttan sonrası listeye girmez. Sorumlu: proje sahibi.
-# Kapanma koşulu: sözleşmeye sayfalama eklenir ve uçlar sayfa sayfa okur.
+# Bir yardımcı sorguda okunan en çok satır sayısı. Sınır P-3 kuralı içindir.
 OKUMA_SINIRI = 5000
+# Bir listede okunan en çok kayıt sayısı: aday, fırsat, kişi, kurum, görev ve not.
+# BORC(scale): Liste uçları bütün görünen kayıtları tek istekte okur. Sayfalama yoktur.
+# Etkisi: bir türde 20.000 kayıttan fazlası varsa en eski kayıtlar panelde görünmez. En yeni kayıtlar hep görünür.
+# Eski sınır 5.000 idi ve en eski kayıtları bırakıyordu: 5.001. kayıt görünmüyor, yeni aday 404 dönüyordu.
+# Sorumlu: proje sahibi. Kapanma koşulu: sözleşmeye sayfalama eklenir ve uçlar sayfa sayfa okur.
+KAYIT_SINIRI = 20000
 
 # --- Destek talepleri -------------------------------------------------------------
 # Durum ve öncelik kodları sözleşmenin sabit listeleridir. Karşılıkları Frappe Helpdesk'in hazır kayıtlarıdır.
