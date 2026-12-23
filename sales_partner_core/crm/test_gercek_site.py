@@ -46,15 +46,9 @@ class TestOrnekVeriSizmaz(GercekSiteTesti):
         durum, _, _ = self.istek(SAHIP, "PATCH", "yonetim/kararlar", {"no": "K-0002", "secim": "onayla"})
         self.assertEqual(durum, 404)
 
-    def test_asistan_uydurma_cevap_vermez(self):
-        self.assertEqual(self.istek(SAHIP, "GET", "asistan/oneriler")[1], {"oneriler": []})
-        for yol, govde in (
-            ("asistan/sor", {"soru": "Bu ay ne ödeyeceğim?"}),
-            ("asistan/calismalar", {"soru": "Bu ay ne ödeyeceğim?"}),
-            ("taslaklar", {"tur": "karar", "kod": "K-0002"}),
-        ):
-            durum, yanit, _ = self.istek(SAHIP, "POST", yol, govde)
-            self.assertEqual((durum, yanit["kod"]), (409, "asistan-hazir-degil"), yol)
+    def test_karar_taslagi_gercek_sitede_kapalidir(self):
+        durum, yanit, _ = self.istek(SAHIP, "POST", "taslaklar", {"tur": "karar", "kod": "K-0002"})
+        self.assertEqual((durum, yanit["kod"]), (409, "asistan-hazir-degil"))
 
 
 class TestHazirMetinProjeyeAittir(GercekSiteTesti):

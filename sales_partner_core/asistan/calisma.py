@@ -2,7 +2,9 @@
 
 Akış şöyledir:
 1. `POST /asistan/calismalar` çalışmayı kaydeder. İlk iki olayı yazar ve işi kuyruğa koyar.
-2. Arka plan işi (`frappe.enqueue`) kurallı cevabı hesaplar. Her olayı sıra numarasıyla yazar.
+2. Arka plan işi (`frappe.enqueue`) cevabı hazırlar. Her olayı sıra numarasıyla yazar.
+   Örnek veride cevabı `kurallar.py` verir. Gerçek sitede OpenAI anahtarı varsa cevabı yapay zekâ yazar (`yapay_zeka.py`).
+   Anahtar yoksa ya da servis cevap vermezse gerçek kayıtlardan kurallı cevap hazırlanır (`gercek.py`).
 3. Ön yüz `GET .../olaylar?sonra=N` ile N'den sonraki olayları okur.
    Sayfa yenilense de olaylar tabloda durur. Ön yüz son sıradan sürer.
 4. `POST .../iptal` çalışmayı durdurur. Sona `sonuc: durduruldu` taşıyan `bitti` olayı yazılır.
@@ -18,10 +20,16 @@ import time
 import frappe
 from frappe.utils import cint, now_datetime
 
-from sales_partner_core.asistan import kurallar
+from sales_partner_core import kararlar
+from sales_partner_core.asistan import gercek, kurallar, yapay_zeka
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, denetim_yaz
 
 BITMIS = ("tamam", "durduruldu", "hata")
+# Yapay zekâ cevabı kurallı cevaptan uzun sürer. Kuyruk sınırı yapay zekânın süre sınırından uzundur.
+IS_SINIRI = 300
+# Konuşmada modele giden önceki soru sayısı.
+EN_COK_GECMIS = 4
+CEVAP_VERMEDI = "Yapay zekâ servisi şu an cevap vermedi. Cevap sabit kurallarla hazırlandı.\n"
 
 
 class CalismaBitti(Exception):
@@ -96,6 +104,14 @@ def _calisma_al(kod: str, b: Baglam):
 # ---------------------------------------------------------------------------
 
 
+def _onceki_calisma(b: Baglam, onceki) -> str | None:
+    """Konuşmanın önceki sorusu. Başkasının ya da başka rolün çalışması kullanılmaz."""
+    try:
+        return _calisma_al(onceki, b).name
+    except ApiHatasi:
+        return None
+
+
 def baslat(govde, idempotency_anahtari: str | None) -> dict:
     b = baglam_al()
     soru = govde.get("soru") if isinstance(govde, dict) else None
@@ -114,7 +130,8 @@ def baslat(govde, idempotency_anahtari: str | None) -> dict:
         if onceki:
             return {"kod": onceki, "akis_adresi": f"/asistan/calismalar/{onceki}/olaylar"}
 
-    kapsam = kurallar.soru_kapsami(b, govde)
+    ornek = kararlar.ornek_veri_mi()
+    kapsam = kurallar.soru_kapsami(b, govde) if ornek else gercek.soru_kapsami(govde)
     kod = f"calisma-{frappe.generate_hash(length=12)}"
     frappe.get_doc(
         {
@@ -129,6 +146,9 @@ def baslat(govde, idempotency_anahtari: str | None) -> dict:
             "kip": kurallar.kip_al(govde),
             "kapsam_ay": kapsam["ay"],
             "kapsam_ortak_kodu": kapsam["ortak_kodu"],
+            "kapsam_nesne_turu": kapsam.get("nesne_turu"),
+            "kapsam_nesne_kimligi": kapsam.get("nesne_kimligi"),
+            "onceki_calisma": None if ornek else _onceki_calisma(b, govde.get("onceki_calisma")),
             "adres": (govde.get("adres") if isinstance(govde.get("adres"), str) else None),
             "son_sira": 0,
             "idempotency_anahtari": anahtar,
@@ -141,8 +161,8 @@ def baslat(govde, idempotency_anahtari: str | None) -> dict:
     olay_ekle(kod, "durum", {"asama": "kuyrukta"})
     frappe.enqueue(
         "sales_partner_core.asistan.calisma.yurut",
-        queue="short",
-        timeout=300,
+        queue="short" if ornek else "default",
+        timeout=IS_SINIRI,
         kod=kod,
         enqueue_after_commit=False,
     )
@@ -180,7 +200,7 @@ def iptal(kod: str) -> None:
         olay_ekle(
             kod,
             "bitti",
-            {"bitti": {"sonuc": "durduruldu", "uretim": "kural", "zaman": kurallar.zaman()}},
+            {"bitti": {"sonuc": "durduruldu", "uretim": "kural", "zaman": _zaman()}},
             son_olay=True,
             yeni_durum="durduruldu",
         )
@@ -194,64 +214,150 @@ def iptal(kod: str) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _zaman() -> str:
+    return kurallar.zaman() if kararlar.ornek_veri_mi() else gercek.zaman()
+
+
+def _suruyor_mu(kod: str) -> bool:
+    return frappe.db.get_value("SP Asistan Calismasi", kod, "durum") not in BITMIS
+
+
+def _adim_basla(kod: str, no: int, a: dict) -> None:
+    olay_ekle(
+        kod,
+        "adim",
+        {"adim": {"adim_no": no, "arac": a["arac"], "durum": "basladi", "aciklama": a["aciklama"], "girdi": a["girdi"]}},
+    )
+
+
+def _adim_bitir(kod: str, b: Baglam, no: int, a: dict, sure_ms: int) -> None:
+    """Aracın girdisini ve sonucunu kayda ve denetime yazar, sonra ekrana bildirir."""
+    frappe.get_doc(
+        {
+            "doctype": "SP Arac Cagrisi",
+            "calisma": kod,
+            "adim": no,
+            "arac": a["arac"],
+            "aciklama": a["aciklama"],
+            "girdi": json.dumps(a["girdi"], ensure_ascii=False),
+            "sonuc": json.dumps({"ozet": a["sonuc"]}, ensure_ascii=False),
+            "durum": a["durum"],
+            "sure_ms": sure_ms,
+            "kullanici": b.kullanici,
+            "zaman": now_datetime(),
+        }
+    ).insert(ignore_permissions=True)
+    denetim_yaz(
+        b,
+        "arac.cagri",
+        "SP Arac Cagrisi",
+        f"{kod}-A{no}",
+        f"{a['arac']} aracı çalıştı. Durum: {a['durum']}.",
+        {"girdi": a["girdi"], "sonuc": a["sonuc"]},
+    )
+    frappe.db.commit()
+    _gecikme(2)
+    olay_ekle(
+        kod,
+        "adim",
+        {
+            "adim": {
+                "adim_no": no,
+                "arac": a["arac"],
+                "durum": a["durum"],
+                "aciklama": a["aciklama"],
+                "girdi": a["girdi"],
+                "sonuc": a["sonuc"],
+            }
+        },
+    )
+
+
+def _gecmis(c) -> list[tuple[str, str]]:
+    """Konuşmanın önceki soru ve cevapları, eskiden yeniye. Yalnız aynı kullanıcının, projenin, rolün ve ortağın kayıtları okunur."""
+    gecmis: list[tuple[str, str]] = []
+    kod, gorulen = c.onceki_calisma, set()
+    while kod and kod not in gorulen and len(gorulen) < EN_COK_GECMIS:
+        gorulen.add(kod)
+        o = frappe.db.get_value(
+            "SP Asistan Calismasi",
+            {"name": kod, "kullanici": c.kullanici, "proje": c.proje, "rol": c.rol},
+            ["soru", "onceki_calisma", "ortak_kodu"],
+            as_dict=True,
+        )
+        # Kullanıcı başka ortak kaydına bağlandıysa eski konuşma başka ortağın verisini taşır.
+        if not o or (o.ortak_kodu or None) != (c.ortak_kodu or None):
+            break
+        parcalar = frappe.get_all("SP Asistan Olayi", {"calisma": kod, "tur": "metin"}, pluck="veri", order_by="sira asc")
+        cevap = "".join(json.loads(p)["parca"] for p in parcalar).removeprefix(CEVAP_VERMEDI)
+        gecmis = [("user", o.soru), *([("assistant", cevap)] if cevap else []), *gecmis]
+        kod = o.onceki_calisma
+    return gecmis
+
+
+def _yapay_zeka_cevabi(c, b: Baglam, kapsam: dict) -> dict:
+    """Yapay zekâ cevabı. Adımlar geldikçe yazılır. Kullanıcı durdurduysa `CalismaBitti` verir."""
+    baslangiclar: dict[int, float] = {}
+
+    def basla(a):
+        baslangiclar[a["sira"]] = time.monotonic()
+        _adim_basla(c.name, a["sira"], a)
+
+    def bitir(a):
+        _adim_bitir(c.name, b, a["sira"], a, int((time.monotonic() - baslangiclar[a["sira"]]) * 1000))
+
+    cevap = yapay_zeka.cevapla(
+        b, yapay_zeka.soru_metni(c.soru, c.kip or "sor", kapsam), _gecmis(c), basla, bitir, lambda: _suruyor_mu(c.name)
+    )
+    if cevap is None:
+        raise CalismaBitti()
+    # Adımlar zaten yazıldı.
+    return {**cevap, "adimlar": [], "kartlar": []}
+
+
+def _cevap_hazirla(c, b: Baglam) -> tuple[dict, str, int]:
+    """Cevap, üretim biçimi ve o ana kadar yazılmış adım sayısı."""
+    kapsam = {"ay": c.kapsam_ay, "ortak_kodu": c.kapsam_ortak_kodu or None}
+    kip = c.kip or "sor"
+    if kararlar.ornek_veri_mi():
+        return kurallar.cevapla(b, c.soru, kip, kapsam), "kural", 0
+    kapsam.update(nesne_turu=c.kapsam_nesne_turu or None, nesne_kimligi=c.kapsam_nesne_kimligi or None)
+    not_ = ""
+    # Ön yüzün "İşlem yap" kipi kayıt değiştirmek ister. Bu istek yapay zekâya gitmez.
+    if kip != "islem" and yapay_zeka.hazir_mi():
+        try:
+            return _yapay_zeka_cevabi(c, b, kapsam), "yapay_zeka", 0
+        except yapay_zeka.CevapVermedi as h:
+            # Yalnız kısa neden yazılır. Hata dökümü servisin yanıtını ve anahtar parçasını kayda taşıyabilir.
+            frappe.log_error(title=f"Asistan: yapay zekâ cevap vermedi: {c.name}", message=str(h))
+            frappe.db.commit()
+            not_ = CEVAP_VERMEDI
+    cevap = gercek.cevapla(b, c.soru, kip, kapsam)
+    # Yapay zekâ yarıda kaldıysa kurallı adım onun adımlarından sonra gelir.
+    onceki = frappe.db.count("SP Arac Cagrisi", {"calisma": c.name}) if not_ else 0
+    return {**cevap, "cevap": not_ + cevap["cevap"]}, "kural", onceki
+
+
 def yurut(kod: str) -> None:
-    """Kurallı cevabı olaylara çevirir. Durdurulan çalışmada sessizce biter."""
+    """Cevabı olaylara çevirir. Durdurulan çalışmada sessizce biter."""
     c = frappe.get_doc("SP Asistan Calismasi", kod)
     b = Baglam(kullanici=c.kullanici, ad=c.kullanici, rol=c.rol, proje=c.proje, ortak_kodu=c.ortak_kodu or None)
+    uretim = "kural"
+    isci_kullanicisi = frappe.session.user
     try:
+        # Kayıtlar soruyu soran kullanıcının izniyle okunur.
+        if frappe.session.user != c.kullanici:
+            frappe.set_user(c.kullanici)
         _gecikme(0.8)
         olay_ekle(kod, "durum", {"asama": "calisiyor"}, yeni_durum="calisiyor")
-        kapsam = {"ay": c.kapsam_ay, "ortak_kodu": c.kapsam_ortak_kodu or None}
         baslangic = time.monotonic()
-        cevap = kurallar.cevapla(b, c.soru, c.kip or "sor", kapsam)
+        cevap, uretim, onceki_adim = _cevap_hazirla(c, b)
         sure_ms = int((time.monotonic() - baslangic) * 1000)
 
-        for no, a in enumerate(cevap["adimlar"], start=1):
+        for no, a in enumerate(cevap["adimlar"], start=onceki_adim + 1):
             _gecikme(0.5)
-            olay_ekle(
-                kod,
-                "adim",
-                {"adim": {"adim_no": no, "arac": a["arac"], "durum": "basladi", "aciklama": a["aciklama"], "girdi": a["girdi"]}},
-            )
-            frappe.get_doc(
-                {
-                    "doctype": "SP Arac Cagrisi",
-                    "calisma": kod,
-                    "adim": no,
-                    "arac": a["arac"],
-                    "aciklama": a["aciklama"],
-                    "girdi": json.dumps(a["girdi"], ensure_ascii=False),
-                    "sonuc": json.dumps({"ozet": a["sonuc"]}, ensure_ascii=False),
-                    "durum": a["durum"],
-                    "sure_ms": sure_ms,
-                    "kullanici": b.kullanici,
-                    "zaman": now_datetime(),
-                }
-            ).insert(ignore_permissions=True)
-            denetim_yaz(
-                b,
-                "arac.cagri",
-                "SP Arac Cagrisi",
-                f"{kod}-A{no}",
-                f"{a['arac']} aracı çalıştı. Durum: {a['durum']}.",
-                {"girdi": a["girdi"], "sonuc": a["sonuc"]},
-            )
-            frappe.db.commit()
-            _gecikme(2)
-            olay_ekle(
-                kod,
-                "adim",
-                {
-                    "adim": {
-                        "adim_no": no,
-                        "arac": a["arac"],
-                        "durum": a["durum"],
-                        "aciklama": a["aciklama"],
-                        "girdi": a["girdi"],
-                        "sonuc": a["sonuc"],
-                    }
-                },
-            )
+            _adim_basla(kod, no, a)
+            _adim_bitir(kod, b, no, a, sure_ms)
         for parca in _metin_parcalari(cevap["cevap"]):
             _gecikme(0.15)
             olay_ekle(kod, "metin", {"parca": parca})
@@ -269,7 +375,7 @@ def yurut(kod: str) -> None:
         olay_ekle(
             kod,
             "bitti",
-            {"bitti": {"sonuc": "tamam", "uretim": "kural", "zaman": kurallar.zaman()}},
+            {"bitti": {"sonuc": "tamam", "uretim": uretim, "zaman": _zaman()}},
             son_olay=True,
             yeni_durum="tamam",
         )
@@ -289,9 +395,12 @@ def yurut(kod: str) -> None:
             olay_ekle(
                 kod,
                 "bitti",
-                {"bitti": {"sonuc": "hata", "uretim": "kural", "zaman": kurallar.zaman()}},
+                {"bitti": {"sonuc": "hata", "uretim": uretim, "zaman": _zaman()}},
                 son_olay=True,
                 yeni_durum="hata",
             )
         except CalismaBitti:
             pass
+    finally:
+        if frappe.session.user != isci_kullanicisi:
+            frappe.set_user(isci_kullanicisi)
