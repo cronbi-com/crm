@@ -24,7 +24,7 @@ Deponun kökü Frappe uygulamasıdır. Bu yüzden `bench get-app` komutu depoyu 
 
 ## Sunucu neye dayanır?
 
-- Frappe Framework 15.
+- Frappe Framework 15 ya da 16.
 - Resmî Frappe CRM uygulaması. Aday, fırsat, kişi ve kurum kayıtları bu uygulamanın tablolarında durur.
 - Frappe Helpdesk uygulaması. Destek talepleri bu uygulamanın tablolarında durur.
 
