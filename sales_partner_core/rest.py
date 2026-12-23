@@ -1,6 +1,6 @@
 """OpenAPI yollarının yönlendiricisi.
 
-nginx `/api/v1/<yol>` isteğini şu adrese çevirir:
+nginx (ya da `/panel` ön yüzünün kendisi) `/api/v1/<yol>` isteğini şu adrese çevirir:
 `/api/method/sales_partner_core.rest.yonlendir?yol=<yol>`.
 HTTP yöntemi ve sorgu parametreleri değişmez. Gövde Frappe'nin `{message: ...}`
 zarfına girmez. Gövde OpenAPI şemasıyla birebir aynıdır.

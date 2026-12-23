@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --port ${PORT:-5600} --strictPort",
     "build": "tsc -b && vite build",
+    "build:frappe": "vite build --config vite.frappe.config.ts",
     "build:modul": "vite build --config vite.modul.config.ts",
     "build:modul:onizleme": "SP_MODUL_ORNEK_VERI=1 vite build --config vite.modul.config.ts",
     "preview": "vite preview",

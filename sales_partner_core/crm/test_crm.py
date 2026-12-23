@@ -21,7 +21,6 @@ import time
 from unittest.mock import MagicMock, patch
 
 import frappe
-import pymysql
 from frappe.tests.utils import FrappeTestCase
 
 from sales_partner_core.baglam import ApiHatasi
@@ -2267,7 +2266,7 @@ class TestKurulumEksigi(CrmTesti):
                 return yakalanan, sira
 
     def test_olmayan_sutun_409_kurulum_eksik_doner(self):
-        sonuc, sira = self.cagir(pymysql.err.OperationalError(1054, "Unknown column 'x' in 'SELECT'"))
+        sonuc, sira = self.cagir(frappe.db.OperationalError(1054, "Unknown column 'x' in 'SELECT'"))
         self.assertIsInstance(sonuc, ApiHatasi)
         self.assertEqual([sonuc.durum, sonuc.kod], [409, "kurulum-eksik"])
         self.assertEqual(sonuc.mesaj, "Sunucu kurulumu eksik. Yöneticinize haber verin.")
@@ -2280,13 +2279,13 @@ class TestKurulumEksigi(CrmTesti):
         self.assertNotIn("Deneme görüşmesi.", kayit["message"])
 
     def test_olmayan_tablo_409_kurulum_eksik_doner(self):
-        sonuc, _ = self.cagir(pymysql.err.ProgrammingError(1146, "Table 'x.tabYok' doesn't exist"))
+        sonuc, _ = self.cagir(frappe.db.ProgrammingError(1146, "Table 'x.tabYok' doesn't exist"))
         self.assertIsInstance(sonuc, ApiHatasi)
         self.assertEqual([sonuc.durum, sonuc.kod], [409, "kurulum-eksik"])
 
     def test_baska_veritabani_hatasi_gizlenmez(self):
-        sonuc, sira = self.cagir(pymysql.err.OperationalError(1205, "Lock wait timeout exceeded"))
-        self.assertIsInstance(sonuc, pymysql.err.OperationalError)
+        sonuc, sira = self.cagir(frappe.db.OperationalError(1205, "Lock wait timeout exceeded"))
+        self.assertIsInstance(sonuc, frappe.db.OperationalError)
         self.assertEqual(sonuc.args[0], 1205)
         self.assertEqual(sira.mock_calls, [])
 
@@ -2294,10 +2293,10 @@ class TestKurulumEksigi(CrmTesti):
         uc = yollar.uc(kayitlar.gorusme_ekle, 201, govdeli=True)
         with (
             patch.object(yollar, "_govde", return_value=self.GOVDE),
-            patch.object(kayitlar, "hareket_yaz", side_effect=pymysql.err.OperationalError(1054, "Unknown column 'x'")),
+            patch.object(kayitlar, "hareket_yaz", side_effect=frappe.db.OperationalError(1054, "Unknown column 'x'")),
             patch.object(frappe.db, "rollback") as geri_al,
             patch.object(frappe.db, "commit"),
-            patch("frappe.log_error", side_effect=pymysql.err.OperationalError(1054, "Unknown column 'y'")),
+            patch("frappe.log_error", side_effect=frappe.db.OperationalError(1054, "Unknown column 'y'")),
         ):
             with self.assertRaises(ApiHatasi) as yakalanan:
                 uc()

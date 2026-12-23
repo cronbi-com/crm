@@ -28,6 +28,7 @@ Dış istek hiçbir zaman kayıt işleminin içinde yapılmaz. Görev kaydı kes
 import datetime
 import json
 import re
+from contextlib import contextmanager
 
 import frappe
 from frappe.utils.password import remove_encrypted_password
@@ -468,6 +469,17 @@ def hesap_adresi(kayit, onbellek) -> str:
     return veri.get("email") or veri.get("mail") or veri.get("userPrincipalName") or kullanici_adresi
 
 
+@contextmanager
+def _yonetici_olarak():
+    """İçindeki işi yönetici hesabıyla yapar, sonra eski kullanıcıya döner. Yalnız arka plan işinde kullanılır."""
+    onceki = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        yield
+    finally:
+        frappe.set_user(onceki)
+
+
 def posta_hesabini_kur(tur: str, onbellek, adres: str | None = None) -> str:
     """Kullanıcının posta kutusunu Frappe'nin `Email Account` kaydı olarak kurar. Kaydın adını döner.
 
@@ -506,7 +518,9 @@ def posta_hesabini_kur(tur: str, onbellek, adres: str | None = None) -> str:
         }
     )
     # Sistem işi: kullanıcının `Email Account` tablosunda izni yoktur. Hesap kullanıcının kendi belirteciyle kurulur.
-    belge.save(ignore_permissions=True)
+    # Frappe v16 kaydı doğrularken oturumdaki kullanıcının iznine ayrıca bakar. `ignore_permissions` orada geçmez.
+    with _yonetici_olarak():
+        belge.save(ignore_permissions=True)
     return belge.name
 
 

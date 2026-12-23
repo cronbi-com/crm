@@ -63,6 +63,41 @@ Kurulumun ayrıntıları şunlardır:
 
 Hepsinin projesi `istoc` olur. Yönetici hesabı `Administrator` olur. Bu hesabın parolası `.env` dosyasındaki `ADMIN_PASSWORD` değeridir.
 
+### Frappe v16 ile deneme
+
+Uygulama Frappe 15 ve 16 ile kurulur. v16 yerelde Frappe 16.36.1 ve Frappe CRM 1.83.0 ile denendi.
+
+1. `deploy/local/.env.example` dosyasını `deploy/local/.env.v16` adıyla kopyalayın.
+2. `compose.v16.yml` dosyasının başındaki değerleri bu dosyaya yazın.
+3. `deploy/local` klasöründe şu komutu çalıştırın:
+
+```sh
+docker compose -p sales-partner-v16 --env-file .env.v16 -f compose.yml -f compose.v16.yml up -d
+```
+
+Bu kurulumun proje adı ayrıdır. v15 kurulumunun verisine dokunmaz. Veritabanı MariaDB 11.8 olur.
+
+## Ön yüzü Frappe sitesinde açma
+
+Ön yüz, uygulamanın kurulu olduğu sitede `/panel` adresinde açılır. Ayrı ön yüz sunucusu ve nginx kuralı gerekmez.
+
+- `bench build --app sales_partner_core` kökteki `package.json` dosyasını okur ve ön yüzü derler. Node 24 ya da üstü gerekir.
+- Elle derlemek için `frontend` klasöründe `npm run build:frappe` komutunu çalıştırın.
+- Çıktı `sales_partner_core/public/panel` ve `sales_partner_core/www/panel.html` olur. Bu dosyalar Git'e girmez.
+- Bu derlemede örnek veri yoktur.
+
+Frappe CRM kurulu bir siteye kurarken sıra şudur:
+
+1. Sitenin yedeğini alın.
+2. `bench --site <site> install-app sales_partner_core` komutunu çalıştırın. Var olan adaylar korunur ve panelde görünür.
+3. Bir `SP Proje` kaydı açın. Ön yüz yalnız `istoc` ve `segika` kodlarını tanır.
+4. Kullanıcılara `SP Kullanici Profili` kaydı açın. Profil yoksa rol Frappe rolünden okunur: `Sales Manager` ve `System Manager` sahip olur, `Sales User` ortak olur. Bugün, Hakediş ve asistan ekranları profil kaydı ister.
+5. Teklif bağlantısı için `sp_on_yuz_adresi` ayarını `https://<site>/panel` yapın.
+
+Frappe Helpdesk isteğe bağlıdır. Kurulu değilse destek uçları 409 döner, diğer ekranlar çalışır.
+
+`sales_partner_core.tohum.calistir` komutunu gerçek sitede çalıştırmayın. Bu komut örnek kullanıcı ve örnek kayıt ekler.
+
 ## Tablolar
 
 Bütün tablolar "Sales Partner Core" modülündedir.
@@ -92,6 +127,8 @@ Yetkiyi sunucu denetler. Çalışmayı yalnız onu başlatan kullanıcı görür
 ```
 
 HTTP yöntemi değişmez. Gövde Frappe'nin `{message: ...}` zarfına girmez. Gövde OpenAPI şemasıyla aynıdır. Kural `deploy/local/nginx/frappe.conf.template` dosyasındadır.
+
+`/panel` derlemesi bu çeviriyi tarayıcıda yapar ve nginx kuralı istemez. Ayrıntı "Ön yüzü Frappe sitesinde açma" bölümündedir.
 
 Aynı işler `/api/method/sales_partner_core.api.<ad>` adreslerinden de çağrılabilir.
 

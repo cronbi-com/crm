@@ -962,6 +962,11 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
             "status": ilk_asama,
         },
     )
+    # Frappe CRM 1.83 adayın eski atamalarını da fırsata taşır ve son atananı fırsatın sahibi yapar.
+    # Aday sonradan başka temsilciye verildiyse fırsat eski temsilciye geçer ve hakediş yanlış kişiye yazılır.
+    # Bu yüzden sahip dönüştürmeden sonra yeniden yazılır.
+    if frappe.db.get_value("CRM Deal", firsat_adi, "deal_owner") != a["_sahip"]:
+        frappe.db.set_value("CRM Deal", firsat_adi, "deal_owner", a["_sahip"], update_modified=False)
     firsat = frappe.get_doc("CRM Deal", firsat_adi)
     kisi_adi = firsat.contacts[0].contact if firsat.contacts else None
     if kisi_adi:
