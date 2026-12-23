@@ -1,0 +1,15 @@
+# Frappe v16 ile yerel deneme. "compose.yml" dosyasına eklenir.
+#
+# Kullanım: docker compose -p sales-partner-v16 --env-file .env.v16 -f compose.yml -f compose.v16.yml up -d
+# ".env.v16" dosyasını ".env.example" dosyasından kopyalayın ve şu değerleri yazın:
+#   FRAPPE_IMAGE=frappe/erpnext:v16.37.0   (Frappe 16.36.1)
+#   SITE_NAME=sales-partner-v16.localhost
+#   WEB_PORT=8516
+#   CRM_SURUMU=v1.83.0
+#   HELPDESK_SURUMU=v16.3.0
+#
+# Proje adı (-p) ayrı olduğu için v15 kurulumunun verisine dokunulmaz.
+services:
+  # v16 kalıbındaki veritabanı istemcisi TLS ister. MariaDB 11.8 TLS'i kendiliğinden açar.
+  db:
+    image: mariadb:11.8

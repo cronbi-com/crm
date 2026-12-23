@@ -737,6 +737,18 @@ def kayit_izni(doc, ptype: str | None = None, user: str | None = None, **_) -> b
         return False
 
 
+def kayit_izni_kancasi(doc, ptype: str | None = None, user: str | None = None, **_) -> bool | None:
+    """`kayit_izni` sonucunu kurulu Frappe sürümünün beklediği biçime çevirir.
+
+    Frappe 15'te `None` "görüş yok" demektir, `True` ise öteki uygulamaların kancalarını atlatır.
+    Frappe 16'da `None` ret sayılır, `True` sıradaki kancaya geçer.
+    """
+    sonuc = kayit_izni(doc, ptype, user)
+    if sonuc is None and int(frappe.__version__.split(".")[0]) >= 16:
+        return True
+    return sonuc
+
+
 # --- Paylaşım, atama, yeniden adlandırma, sahip ve proje yazma ---------------------------
 
 

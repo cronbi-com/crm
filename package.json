@@ -1,0 +1,9 @@
+{
+  "name": "sales-partner-core",
+  "private": true,
+  "description": "bench build bu dosyayı okur ve ön yüzü derler.",
+  "scripts": {
+    "postinstall": "cd frontend && npm ci",
+    "build": "cd frontend && npm run build:frappe"
+  }
+}
