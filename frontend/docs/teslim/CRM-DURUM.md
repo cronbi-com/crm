@@ -205,9 +205,9 @@ Gönderimler 22 Aralık 2026 Salı günü ve 23 Aralık 2026 Çarşamba günü y
 | `tradehub-tr/tradehub_core` | `version-15` | `ccc6e334`, `14292d19` ve `8a95b47c` | Ana dala gönderildi |
 | `tradehub-tr/tradehub_core` | `crmkaraca` | `8a95b47c` | Ayrı dal olarak da gönderildi |
 | `tradehub-tr/admin-panel` | `master` | `5d966e85` ve `94308347` | Ana dala gönderildi |
-| `cronbi-com/crm` | `main` | `148cbca` ve `2920937` | Herkese açık, MIT lisanslı |
-| `sales-partner-web` | `feat/crm` | Yerel commit'ler | GitHub'a gönderilmedi |
-| `sales-partner-core` | `feat/crm` | Yerel commit'ler | Deponun uzak adresi yok |
+| `cronbi-com/crm` | `main` | `148cbca`, `2920937` ve `6e5af73` | Herkese açık, MIT lisanslı |
+| `sales-partner-web` | `feat/crm` | Yerel commit'ler, son iş commit'i `b22a731` | GitHub'a gönderilmedi |
+| `sales-partner-core` | `feat/crm` | Yerel commit'ler, son commit `85d7da1` | Deponun uzak adresi yok |
 
 - İki ekip deposunda ana dala gönderim alpha sunucusuna otomatik yayın başlatır.
 - `8a95b47c` commit'i rol kurulumunu ve genel izin kancasını hataya karşı korur. Hata olursa site durmaz.
@@ -586,8 +586,6 @@ Proje sahibi 22 Aralık 2026 Salı günü destek taleplerinin de bu modülle bir
 ## Kalan işler
 
 - Tabloda "Yok" ve "Kısmen" yazan konular kaldı.
-- Aday listesinde zaman çizelgesi yok. Sunucudaki süre kaydı yalnız fırsatları tutar.
-- Kişi ve kurum listesinde huni, takvim ve zaman çizelgesi yok. Nedeni aşağıda yazıyor.
 - Sunucu resmî Frappe CRM uygulamasının üstünde çalışır. Proje sahibi bu kararı 22 Aralık 2026 Salı günü verdi.
 - Görev tamamlanınca odak sayfanın başına düşebilir. Tarayıcıda denenmedi.
 - Aşama, aday durumu ve kaynak listeleri sözleşmede sabittir. Frappe CRM bunları veri olarak tutar.
@@ -595,7 +593,8 @@ Proje sahibi 22 Aralık 2026 Salı günü destek taleplerinin de bu modülle bir
 ## Dal ve commit
 
 - Dal `feat/crm` dalıdır. Dal `main` dalının `fef38e4` commit'inden açıldı.
-- Commit atılmadı. Değişiklikler çalışma klasöründe duruyor.
+- Dalda yerel commit'ler vardır. Son iş commit'i `b22a731` commit'idir.
+- Çalışma klasöründe commit edilmemiş değişiklik yoktur.
 - Dal uzak depoya gönderilmedi.
 - `.serena/` klasörü Serena aracına aittir. Bu klasörü commit'e eklemeyin. Dosyaları tek tek ekleyin.
 
@@ -676,6 +675,6 @@ Teknik borç, bilerek bırakılan eksiktir.
 
 ## Sıradaki tek adım
 
-Yönetim paneli bağlantısının sonucunu doğrulayın. Sonra yeni uçların Frappe sunucu tarafını yazın.
+Thoptan kuyruğunun kalan iki commit'i doğrulayıp doğrulamadığına bakın. Sonra gerçek Mailgun, Google ve Microsoft hesabıyla denemeyi yapın.
 
 Gerçek okurla denenmedi.
