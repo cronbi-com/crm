@@ -808,6 +808,28 @@ def aday_alanlarini_dogrula(d: Depo, gelen) -> tuple[dict | None, str | None]:
     return alanlar, None
 
 
+def aday_kurumu_bag_mi() -> bool:
+    """Sitede adayın kurumu `CRM Organization` kaydına bağ mı?
+
+    Frappe CRM'de alan düz metindir. Site yöneticisi `Property Setter` ile alanı bağa çevirebilir.
+    """
+    alan = frappe.get_meta("CRM Lead").get_field("organization")
+    return bool(alan) and alan.fieldtype == "Link"
+
+
+def aday_kurumu(d: Depo, ad: str, sahip: str) -> str:
+    """Adayın kurum alanına yazılacak değer.
+
+    Alan düz metinse ad olduğu gibi yazılır. Alan bağsa kurum kaydı gerekir:
+    önce sorumlunun kurumu, sonra kullanıcının görebildiği aynı adlı kurum aranır. İkisi de yoksa kurum açılır.
+    """
+    if not aday_kurumu_bag_mi():
+        return ad
+    ayni = [k for k in d.kurumlar if sade(k["ad"]) == sade(ad)]
+    ayni.sort(key=lambda k: k["_sahip"] != sahip)
+    return ayni[0]["_ad"] if ayni else yeni_kurum(ad, sahip, d.kisi_rehberi.kod(sahip))
+
+
 def aday_olustur(d: Depo, alanlar: dict):
     """Doğrulanmış alanlardan aday kaydı açar ve geçmişe yazar.
 
@@ -827,7 +849,7 @@ def aday_olustur(d: Depo, alanlar: dict):
             "doctype": "CRM Lead",
             "first_name": ilk_ad,
             "last_name": soyad,
-            "organization": alanlar["kurum_adi"],
+            "organization": aday_kurumu(d, alanlar["kurum_adi"], sahip),
             "mobile_no": alanlar.get("telefon"),
             "email": alanlar.get("eposta"),
             "source": kaynak,
@@ -938,7 +960,10 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
 
     # Aynı adlı kurum varsa o kurum kullanılır. Yoksa yeni kurum açılır.
     kurum_adi = None
-    if a["kurum_adi"]:
+    if a["kurum_adi"] and aday_kurumu_bag_mi():
+        # Aday zaten bir kurum kaydına bağlıdır. Fırsat aynı kurumu kullanır.
+        kurum_adi = a["kurum_adi"]
+    elif a["kurum_adi"]:
         ayni = next(
             (k for k in d.kurumlar if k["_sahip"] == a["_sahip"] and sade(k["ad"]) == sade(a["kurum_adi"])), None
         )
@@ -962,6 +987,11 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
             "status": ilk_asama,
         },
     )
+    # Frappe CRM 1.83 adayın eski atamalarını da fırsata taşır ve son atananı fırsatın sahibi yapar.
+    # Aday sonradan başka temsilciye verildiyse fırsat eski temsilciye geçer ve hakediş yanlış kişiye yazılır.
+    # Bu yüzden sahip dönüştürmeden sonra yeniden yazılır.
+    if frappe.db.get_value("CRM Deal", firsat_adi, "deal_owner") != a["_sahip"]:
+        frappe.db.set_value("CRM Deal", firsat_adi, "deal_owner", a["_sahip"], update_modified=False)
     firsat = frappe.get_doc("CRM Deal", firsat_adi)
     kisi_adi = firsat.contacts[0].contact if firsat.contacts else None
     if kisi_adi:
@@ -1007,7 +1037,11 @@ def yeni_kurum(ad: str, sahip: str, sahip_kodu: str) -> str:
     """
     if frappe.db.exists("CRM Organization", ad):
         ad = sorumlu_ekli_ad(ad, sahip_kodu)
-    if frappe.db.exists("CRM Organization", ad):
+    var = frappe.db.get_value("CRM Organization", ad, ["sp_sahip", "owner"], as_dict=True)
+    if var:
+        # Kod eklenmiş ad da başka bir sorumlunun olabilir. Kayıt onun kurumuna bağlanmaz.
+        if (var.sp_sahip or var.owner) != sahip:
+            raise ApiHatasi(409, "kurum-adi-dolu", "Bu kurum adı kullanılıyor. Kurum adını değiştirin.")
         return ad
     belge = frappe.get_doc({"doctype": "CRM Organization", "organization_name": ad, "sp_sahip": sahip})
     belge.insert()

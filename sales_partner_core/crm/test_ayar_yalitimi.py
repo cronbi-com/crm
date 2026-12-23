@@ -998,6 +998,8 @@ class TestOrtakTuruYalitimi(AyarYalitimTesti):
         from sales_partner_core.hakedis import yollar as hakedis_yollari
 
         frappe.set_user("Administrator")
+        # Geri alınan bir test işareti önbellekte boş bırakabilir. İşaret veritabanından okunur.
+        frappe.cache_manager.clear_defaults_cache()
         if not frappe.db.get_default(hakedis_yollari.ORNEK_VERI_AYARI):
             hakedis_tohumu.calistir()
 

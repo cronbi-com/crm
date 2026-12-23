@@ -5,8 +5,12 @@ app_description = "Asistan çalışmaları, olay günlüğü, taslaklar, kararla
 app_email = "35493655+karacaismail@users.noreply.github.com"
 app_license = "Henüz seçilmedi"
 
-# REST yolları nginx tarafından bu yönlendiriciye çevrilir.
+# REST yolları nginx kuralıyla ya da `/panel` ön yüzünde tarayıcıda bu yönlendiriciye çevrilir.
 # Ayrıntı README.md içindeki "Uç eşlemesi" bölümündedir.
+
+# Ön yüz `/panel` adresinde açılır. Alt adresleri tarayıcıdaki uygulama kendisi çözer.
+# Sayfayı `npm run build:frappe` üretir. Bu yolda nginx kuralı gerekmez.
+website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "panel"}]
 
 # Frappe CRM tablolarına eklenen alanlar, kod eşlemeleri ve eski kayıtların kodları her göçten sonra denetlenir.
 # İşlev yeniden çalışınca zarar vermez. Yapacak iş kalmadıysa hiçbir şey yazmaz.
@@ -39,7 +43,7 @@ permission_query_conditions = {
     "Tag Link": _PROJE_KOSULU,
     "Version": _PROJE_KOSULU,
 }
-has_permission = {"*": "sales_partner_core.crm.proje_izni.kayit_izni"}
+has_permission = {"*": "sales_partner_core.crm.proje_izni.kayit_izni_kancasi"}
 # Öteki uygulamaların liste koşulu ilk sorgudan önce parantezle sarılır.
 before_request = ["sales_partner_core.crm.proje_izni.kosullari_sar"]
 # Çok projeli sitede proje kullanıcısı yalnız izinli Frappe işlevlerini çağırır. Tek projeli sitede kural çalışmaz.
