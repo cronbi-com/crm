@@ -428,14 +428,17 @@ def kodlanan_tablolar() -> list[str]:
 
 
 def _numara_ayir(onek: str, adet: int) -> int:
-    """Kod sayacından `adet` numara ayırır ve ilk numarayı döner. Sayaç satırı kilitlenir: iki süreç aynı numarayı almaz."""
+    """Kod sayacından `adet` numara ayırır ve ilk numarayı döner.
+
+    Sayaç tek sorguda açılır ya da artırılır ve satırı kilitlenir. Böylece sayaç hiç yokken bile
+    aynı anda çalışan iki süreç aynı numarayı almaz ve biri hatayla durmaz.
+    """
     sayac = f"{onek}-"
-    satir = frappe.db.sql("select `current` from `tabSeries` where `name` = %s for update", (sayac,))
-    if not satir:
-        frappe.db.sql("insert into `tabSeries` (`name`, `current`) values (%s, 0)", (sayac,))
-    son = int(satir[0][0] or 0) if satir else 0
-    frappe.db.sql("update `tabSeries` set `current` = %s where `name` = %s", (son + adet, sayac))
-    return son + 1
+    frappe.db.sql(
+        "insert into `tabSeries` (`name`, `current`) values (%s, %s) on duplicate key update `current` = `current` + %s",
+        (sayac, adet, adet),
+    )
+    return int(frappe.db.sql("select `current` from `tabSeries` where `name` = %s", (sayac,))[0][0]) - adet + 1
 
 
 def kodlari_yaz(tablo: str, satirlar: list[tuple[str, str]]) -> None:

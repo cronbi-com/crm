@@ -182,6 +182,11 @@ class TestIlkKurulum(CanliTesti):
 
 
 class TestGeriDoldurma(CanliTesti):
+    def test_sayac_yokken_de_varken_de_araliklar_ust_uste_binmez(self):
+        frappe.db.delete("Series", {"name": "DENEME-"})
+        self.assertEqual([kurulum._numara_ayir("DENEME", adet) for adet in (3, 1, 5)], [1, 4, 5])
+        self.assertEqual(frappe.db.sql("select `current` from `tabSeries` where `name` = 'DENEME-'")[0][0], 9)
+
     def eski_adaylar(self, adet: int) -> list[str]:
         """Açılış sırası kayıt adının tersidir. Böylece sıra gerçekten açılış zamanından okunur."""
         adlar = [self.eski_kayit("CRM Lead") for _ in range(adet)]
