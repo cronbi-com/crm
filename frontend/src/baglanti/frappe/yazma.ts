@@ -61,12 +61,13 @@ async function ekAdim(mesaj: string, is: () => Promise<unknown>): Promise<void> 
 }
 
 /** Kurumun Frappe'deki adı. Aynı adlı kurum yoksa açılır. */
-async function kurumuBulYaDaAc(ad: string): Promise<string> {
+async function kurumuBulYaDaAc(ad: string): Promise<{ ad: string; yeni: boolean }> {
   const var_ = hamKayitlar('CRM Organization').find(
     (k) => tr(String(k.organization_name ?? k.name)) === tr(ad),
   );
-  if (var_) return String(var_.name);
-  return String((await ekle('CRM Organization', { organization_name: ad.trim() })).name);
+  if (var_) return { ad: String(var_.name), yeni: false };
+  const acilan = await ekle('CRM Organization', { organization_name: ad.trim() });
+  return { ad: String(acilan.name), yeni: true };
 }
 
 const notEkle = (tur: KayitTuru, kod: string, baslik: string, metin: string) =>
@@ -109,14 +110,19 @@ const adayEkle: Hazirlayici = () => {
     const kaynak = kaynakAdiBul(a.kaynak, crmListeleri().kaynaklar);
     // "Diğer" kaynağı Frappe'de boş alandır. Öteki kaynak sessizce kaybolmaz.
     if (!kaynak && a.kaynak !== 'diger') throw eksikListe('kaynak');
+    const kurum = await kurumuBulYaDaAc(a.kurum_adi);
     const kayit = await ekle('CRM Lead', {
       ...adiBol(a.ad),
-      organization: await kurumuBulYaDaAc(a.kurum_adi),
+      organization: kurum.ad,
       ...(a.telefon ? { mobile_no: a.telefon } : {}),
       ...(a.eposta ? { email: a.eposta } : {}),
       ...(kaynak ? { source: kaynak } : {}),
       ...(durum ? { status: durum } : {}),
       lead_owner: kullaniciKodu(a.sahip_kodu),
+    }).catch(async (hata: unknown) => {
+      // Aday açılamadıysa az önce açılan kurum boşta kalmaz. Kayda bağlı kurumu Frappe silmez.
+      if (kurum.yeni) await sil('CRM Organization', kurum.ad).catch(() => undefined);
+      throw hata;
     });
     const kod = String(kayit.name);
     const { ihtiyac } = a;

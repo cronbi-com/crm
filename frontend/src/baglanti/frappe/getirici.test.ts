@@ -185,6 +185,42 @@ describe('Frappe getiricisi', () => {
     expect(yanit).toMatchObject({ durum: 409, govde: { kod: 'kismi-kayit' } });
   });
 
+  it.each([
+    ['yeni açılan kurum geri silinir', [], ['CRM Organization/', 'CRM Lead/', 'DELETE Yeni Kurum']],
+    ['var olan kuruma dokunulmaz', [{ name: 'Yeni Kurum' }], ['CRM Lead/']],
+  ])('aday reddedilirse %s', async (_ad, kurumlar, beklenen) => {
+    kayitlar['CRM Organization'] = kurumlar;
+    kayitlar['CRM Lead Source'] = [{ name: 'Exhibition' }];
+    const adimlar: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((girdi: RequestInfo | URL, secenek?: RequestInit) => {
+        const yol = decodeURIComponent(new URL(String(girdi)).pathname);
+        if (secenek?.method === 'DELETE') {
+          adimlar.push(`DELETE ${yol.split('/').at(-1) ?? ''}`);
+          return Promise.resolve(json({ data: 'ok' }));
+        }
+        if (secenek?.method === 'POST' && yol.startsWith('/api/resource/')) {
+          adimlar.push(`${yol.replace('/api/resource/', '')}/`);
+          if (yol.endsWith('CRM Lead')) return Promise.resolve(json({}, 417));
+        }
+        return sahteFrappe(girdi, secenek);
+      }),
+    );
+    const iste = await kur();
+    const yanit = await iste('POST', '/crm/adaylar', {
+      alanlar: {
+        ad: 'Deneme Kişi',
+        kurum_adi: 'Yeni Kurum',
+        telefon: '+905551112233',
+        kaynak: 'fuar',
+        sahip_kodu: 'segika-a@ornek.test',
+      },
+    });
+    expect(yanit.durum).toBe(400);
+    expect(adimlar).toEqual(beklenen);
+  });
+
   it('uzun listede parça arasında kayıt silinse de öteki kayıtlar atlanmaz', async () => {
     const an = '2026-12-20 10:00:00';
     const ad = (i: number) => `CRM-LEAD-${String(i).padStart(5, '0')}`;
