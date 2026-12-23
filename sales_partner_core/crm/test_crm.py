@@ -221,6 +221,53 @@ class TestAdaylar(CrmTesti):
         self.assertEqual(self.hata(409, kayitlar.aday_donustur, "ADY-0003", ikinci).kod, "durum-uygun-degil")
 
 
+class TestAdayKurumuBag(CrmTesti):
+    """Adayın kurum alanı sitede bağa çevrilmişse aday kurum kaydıyla açılır."""
+
+    def setUp(self):
+        super().setUp()
+        alan = frappe.get_meta("CRM Lead").get_field("organization")
+        eski = (alan.fieldtype, alan.options)
+        alan.fieldtype, alan.options = "Link", "CRM Organization"
+
+        def geri_al():
+            alan.fieldtype, alan.options = eski
+
+        self.addCleanup(geri_al)
+
+    def ekle(self, ad: str, kurum: str) -> str:
+        alanlar = {"ad": ad, "kurum_adi": kurum, "kaynak": "web-formu"}
+        return kayitlar.aday_ekle(self.b, {"alanlar": alanlar, "mukerrer_onayi": True})["aday"]["kod"]
+
+    def test_kurum_bir_kez_acilir_ve_firsat_ayni_kurumu_kullanir(self):
+        ilk = self.ekle("Bağ Deneme", "Bağ Deneme Firması")
+        ikinci = self.ekle("Bağ Deneme İki", "Bağ Deneme Firması")
+        self.assertEqual(frappe.db.count("CRM Organization", {"organization_name": ("like", "Bağ Deneme Firması%")}), 1)
+        aday = kayitlar.aday_getir(self.b, ikinci)["aday"]
+        self.assertEqual(aday["kurum_adi"], "Bağ Deneme Firması")
+        surum = kayitlar.aday_getir(self.b, ilk)["aday"]["surum"]
+        govde = {"surum": surum, "alanlar": {"firsat_adi": "Bağ fırsatı", "tutar": 10}}
+        sonuc = kayitlar.aday_donustur(self.b, ilk, govde)
+        self.assertEqual(kayitlar.firsat_getir(self.b, sonuc["firsat_kodu"])["firsat"]["kurum_adi"], "Bağ Deneme Firması")
+        self.assertEqual(frappe.db.count("CRM Organization", {"organization_name": ("like", "Bağ Deneme Firması%")}), 1)
+
+    def test_kod_ekli_ad_baskasininsa_aday_onun_kurumuna_baglanmaz(self):
+        def kurum(ad: str, sahip: str) -> str:
+            return frappe.get_doc({"doctype": "CRM Organization", "organization_name": ad, "sp_sahip": sahip}).insert().name
+
+        baska = "Administrator"
+        kod = kayitlar.Depo(self.b).kisi_rehberi.kod(self.b.kullanici)
+        ilk = kurum("Bağ Çakışma", baska)
+        ekli = kurum(kayitlar.sorumlu_ekli_ad("Bağ Çakışma", kod), baska)
+        with self.assertRaises(ApiHatasi) as yakalanan:
+            kayitlar.yeni_kurum("Bağ Çakışma", self.b.kullanici, kod)
+        self.assertEqual([yakalanan.exception.durum, yakalanan.exception.kod], [409, "kurum-adi-dolu"])
+        self.assertFalse(frappe.db.exists("CRM Lead", {"organization": ("in", [ilk, ekli])}))
+        # Kod ekli ad sorumlunun kendisininse aynı kurum kullanılır.
+        frappe.db.set_value("CRM Organization", ekli, "sp_sahip", self.b.kullanici)
+        self.assertEqual(kayitlar.yeni_kurum("Bağ Çakışma", self.b.kullanici, kod), ekli)
+
+
 class TestFirsatlar(CrmTesti):
     def test_asama_toplamlarini_ve_ozeti_sunucu_hesaplar(self):
         veri = kayitlar.firsat_panosu(self.b)
