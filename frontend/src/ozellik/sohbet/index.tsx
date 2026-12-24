@@ -100,6 +100,14 @@ async function girisIste(): Promise<SohbetGirisi | null> {
   }
 }
 
+/** Öğeyi kaydıran kutu. TradeHub panelinde pencere değil, içerik kolonu kayar. */
+function kaydiranKutu(oge: HTMLElement): HTMLElement | null {
+  for (let kutu = oge.parentElement; kutu && kutu !== document.body; kutu = kutu.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(kutu).overflowY)) return kutu;
+  }
+  return null;
+}
+
 /** Sohbet sayfası. Sohbet açılamazsa sayfa yalın bir cümle yazar ve yeniden deneme düğmesi verir. */
 export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
@@ -168,8 +176,12 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
       oge.dataset.telefon = telefon ? 'evet' : 'hayir';
       if (!telefon) {
         oge.dataset.telefon = 'hayir';
-        const ust = oge.getBoundingClientRect().top + window.scrollY;
+        const kutu = kaydiranKutu(oge);
+        const ust = oge.getBoundingClientRect().top + (kutu ? kutu.scrollTop : window.scrollY);
         oge.style.setProperty('--sohbet-ust', `${Math.round(ust)}px`);
+        // Panel, alt çubuğunun örttüğü yeri kaydırma payıyla bildirir. Mesaj kutusu çubuğun altında kalmaz.
+        const alt = kutu ? parseFloat(getComputedStyle(kutu).scrollPaddingBottom) || 0 : 0;
+        oge.style.setProperty('--sohbet-alt', `${Math.round(alt)}px`);
       }
     };
     olc();

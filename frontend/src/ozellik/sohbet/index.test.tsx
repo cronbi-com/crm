@@ -38,7 +38,7 @@ function kodUcu(govde: { kod: string; adres?: string } | null) {
 }
 
 /** Sayfa ortam değişkenlerini yüklenirken okur. Bu yüzden her test modülleri yeniden yükler. */
-async function sayfayiCiz(ilkTema: TemaModu = 'aydinlik') {
+async function sayfayiCiz(ilkTema: TemaModu = 'aydinlik', container?: HTMLElement) {
   vi.resetModules();
   vi.stubEnv('VITE_SOHBET_ADRESI', '');
   vi.stubEnv('VITE_SOHBET_KOD_UCU', '');
@@ -51,6 +51,7 @@ async function sayfayiCiz(ilkTema: TemaModu = 'aydinlik') {
     <TasarimSaglayici temaKaynagi={tema.kaynak}>
       <SohbetSayfasi adresKimligi="sohbet" />
     </TasarimSaglayici>,
+    { container },
   );
   return tema;
 }
@@ -83,6 +84,31 @@ describe('SohbetSayfasi', () => {
     });
     expect(betik.src.startsWith(window.location.origin)).toBe(false);
     betik.remove();
+  });
+
+  it('panelin alt çubuğunun yerini sohbetin yüksekliğinden düşer', async () => {
+    kodUcu({ kod: 'kod-1', adres: 'https://chat.ornek.test' });
+    // Panelde pencere değil, içerik kolonu kayar. Kolonun kaydırma payı alt çubuğun yeridir.
+    const kolon = document.createElement('div');
+    kolon.style.overflowY = 'auto';
+    Object.defineProperty(kolon.style, 'scrollPaddingBottom', { value: '72px' });
+    const stil = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((oge, sozde) =>
+      oge === kolon ? kolon.style : stil(oge, sozde),
+    );
+    Object.defineProperty(kolon, 'scrollTop', { value: 40 });
+    document.body.append(kolon);
+    await sayfayiCiz('aydinlik', kolon);
+    const kap = await waitFor(() => {
+      const oge = kolon.querySelector<HTMLElement>('[data-telefon]');
+      if (!oge) throw new Error('kap yok');
+      return oge;
+    });
+    expect(kap.style.getPropertyValue('--sohbet-alt')).toBe('72px');
+    expect(kap.style.getPropertyValue('--sohbet-ust')).toBe('40px');
+    vi.mocked(window.getComputedStyle).mockRestore();
+    kolon.remove();
+    document.querySelectorAll('script[src*="sohbet-modul"]').forEach((betik) => betik.remove());
   });
 
   it('sunucu kod vermezse yalın bir cümle yazar ve modülü yüklemez', async () => {

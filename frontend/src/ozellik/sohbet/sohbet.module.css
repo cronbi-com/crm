@@ -32,7 +32,10 @@
   --cronbi-sohbet-yazi: var(--sp-yazi-aile);
 
   overflow: hidden;
-  block-size: max(20rem, calc(100dvh - var(--sohbet-ust, 16rem) - var(--sp-bosluk-b4)));
+  block-size: max(
+    20rem,
+    calc(100dvh - var(--sohbet-ust, 16rem) - var(--sohbet-alt, 0px) - var(--sp-bosluk-b4))
+  );
   min-inline-size: 0;
   border-radius: var(--sp-yaricap-buyuk);
 }
