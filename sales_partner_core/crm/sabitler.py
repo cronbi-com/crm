@@ -176,6 +176,7 @@ DENETIM_EYLEM_ADLARI = {
     "ayar": "Ayar değişikliği",
     "kullanici": "Kullanıcı ve rol değişikliği",
     "odeme": "Ödeme ve abonelik",
+    "yapay-zeka": "Yapay zekâ isteği",
 }
 ROL_ADLARI = {
     "sahip": "Sahip",

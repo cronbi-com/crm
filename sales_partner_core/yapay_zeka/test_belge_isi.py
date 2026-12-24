@@ -19,7 +19,7 @@ from sales_partner_core import sinama
 from sales_partner_core.crm.test_crm import ORTAK, SAHIP
 from sales_partner_core.yapay_zeka import belge_isi, belge_okuyucu, cagri
 from sales_partner_core.yapay_zeka.cekirdek import belge
-from sales_partner_core.yapay_zeka.cekirdek.sinama import yanit
+from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur, yanit
 from sales_partner_core.yapay_zeka.cekirdek.test_belge import KOTA, SahteSaglayici
 from sales_partner_core.yapay_zeka.depo import ANAHTAR, KULLANIM
 from sales_partner_core.yapay_zeka.test_frappe_tarafi import (
@@ -29,6 +29,8 @@ from sales_partner_core.yapay_zeka.test_frappe_tarafi import (
     YzTesti,
     kesinlestirmesiz,
 )
+
+ag_kilidini_kur()
 
 GOREV = "Belgedeki ödeme koşullarını özetleyin."
 ISI, PARCA = belge_isi.ISI, belge_isi.PARCA

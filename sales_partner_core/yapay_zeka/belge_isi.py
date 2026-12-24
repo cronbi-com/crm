@@ -22,6 +22,7 @@ from frappe.utils import cint
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, denetim_yaz
 from sales_partner_core.yapay_zeka import belge_okuyucu, cagri
+from sales_partner_core.yapay_zeka import denetim as yz_denetim
 from sales_partner_core.yapay_zeka import depo as depo_modulu
 from sales_partner_core.yapay_zeka.cekirdek import belge
 from sales_partner_core.yapay_zeka.cekirdek.turler import CagriBaglami
@@ -141,6 +142,8 @@ class FrappeIsDeposu:
 
     def __init__(self, isi: str, proje: str | None, kullanici: str | None):
         self.isi, self.proje, self.kullanici = isi, proje, kullanici
+        # Bu çalışmanın yazdığı parçaların belirteci: `(girdi, çıktı)`. Denetim kaydı bu sayıyı yazar.
+        self.calisma_belirteci = [0, 0]
 
     def parca_oku(self, anahtar: str) -> dict | None:
         # Sistem işi: parça kaydını sunucu okur. İşin sahibi `_isi_al` ile denetlendi.
@@ -148,6 +151,9 @@ class FrappeIsDeposu:
         return json.loads(ham) if ham else None
 
     def parca_yaz(self, anahtar: str, kayit: dict) -> None:
+        # Yeniden denenen parçanın eski satırı ezilir. Harcama ise birikir: iki deneme de ödenmiştir.
+        self.calisma_belirteci[0] += cint(kayit.get("girdi", 0))
+        self.calisma_belirteci[1] += cint(kayit.get("cikti", 0))
         ad = _proje_anahtari(self.proje, self.kullanici, anahtar)
         alanlar = {
             "isi": self.isi,
@@ -509,12 +515,15 @@ def calistir(kod: str) -> None:
     if frappe.session.user != satir.kullanici:
         frappe.set_user(satir.kullanici)
     kaynak = None
+    # Çalışmanın parça deposu. Çalışma sağlayıcıya hiç gitmediyse `None` kalır.
+    is_deposu = None
     try:
         kayit, yol = dosyayi_al(satir.dosya)
         kaynak = _kaynak(kayit, yol)
         if kaynak.ozet != satir.dosya_ozeti:
             raise _hata(409, "dosya-degisti", "Dosya plandan sonra değişti. Yeni bir plan hazırlayın.")
         plan = _plan_yukle(frappe.db.get_value(ISI, kod, "plan"))
+        is_deposu = FrappeIsDeposu(kod, satir.proje or None, satir.kullanici)
         baglam = CagriBaglami(proje=satir.proje or None, kullanici=satir.kullanici, ozellik=belge.OZELLIK)
 
         def kontrol() -> str:
@@ -525,7 +534,7 @@ def calistir(kod: str) -> None:
             # Kayda belgenin metni yazılmaz. Yalnız parçanın sayfa aralığı ve hatanın türü yazılır.
             frappe.log_error(title=f"Belge parçası beklenmeyen hata verdi: {kod}", message=f"Sayfa {parca.bas}-{parca.son}: {type(hata).__name__}")
 
-        s = belge.yurut(kaynak, plan, satir.gorev, TazeDepo(), FrappeIsDeposu(kod, satir.proje or None, satir.kullanici), baglam, tasiyici=cagri.tasiyici(), ayar=_ayar(cint(satir.belirtec_tavani)), kontrol=kontrol, hata_bildir=hata_bildir)
+        s = belge.yurut(kaynak, plan, satir.gorev, TazeDepo(), is_deposu, baglam, tasiyici=cagri.tasiyici(), ayar=_ayar(cint(satir.belirtec_tavani)), kontrol=kontrol, hata_bildir=hata_bildir)
         frappe.db.set_value(
             ISI,
             kod,
@@ -554,3 +563,24 @@ def calistir(kod: str) -> None:
     finally:
         if kaynak is not None and hasattr(kaynak, "kapat"):
             kaynak.kapat()
+    _calismayi_denetime_yaz(satir, kod, is_deposu)
+
+
+def _calismayi_denetime_yaz(satir, kod: str, is_deposu: FrappeIsDeposu | None) -> None:
+    """Çalışmayı CRM denetim kaydına yazar: kim, hangi iş için ve kaç belirteç harcadı.
+
+    Satır çalışma bitince yazılır: belirteç sayısı ancak o zaman bellidir. Sayı bu çalışmanın harcadığıdır.
+    Çalışma sağlayıcıya gitmeden durduysa ve belirteç harcamadıysa satır yazılmaz.
+    Denetim kaydı yazılamazsa iş yine biter: hata kayda geçer.
+    """
+    if is_deposu is None:
+        return
+
+    def harcanan() -> tuple[int, int] | None:
+        girdi, cikti = is_deposu.calisma_belirteci
+        if not girdi and not cikti and frappe.db.get_value(ISI, kod, "durum") != belge.IS_TAMAM:
+            return None
+        return girdi, cikti
+
+    yz_denetim.belge_calismasini_yaz(satir.proje or None, kod, harcanan)
+    frappe.db.commit()

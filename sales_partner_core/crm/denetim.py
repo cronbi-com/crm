@@ -20,13 +20,16 @@ TABLO = "SP CRM Denetim"
 SAYFA_BOYUTU = 10
 # Sözleşmedeki zaman İstanbul saatiyle yazılır. Örnek: 2026-11-18T09:00:00+03:00.
 SAAT_FARKI = "+03:00"
+# Yapay zekâ isteğinin satırındaki ek alanlar. Öteki satırlarda boştur.
+YAPAY_ZEKA_ALANLARI = ("kayit_turu", "yz_ozellik", "yz_kaynak", "yz_neden", "yz_saglayici", "yz_model", "yz_girdi_belirtec", "yz_cikti_belirtec")
 
 
-def denetim_yaz(b: Baglam, eylem: str, ne: str, kayit: dict | None = None) -> None:
+def denetim_yaz(b: Baglam, eylem: str, ne: str, kayit: dict | None = None, ek: dict | None = None) -> None:
     """Denetim kaydına bir satır yazar.
 
     `ne` cümlenin kişiden sonraki kısmıdır. Örnek: `“Ayşe Korkmaz” adlı aday kaydını ekledi.`
     `kayit` bağlı kaydın kodunu ve adını taşır: `{"kod": ..., "ad": ...}`.
+    `ek` satırın öteki alanlarıdır. Yapay zekâ isteği bu alanları yazar: `yapay_zeka/denetim.py`.
     """
     if eylem not in DENETIM_EYLEM_ADLARI:
         raise ValueError(f"Tanınmayan denetim eylemi: {eylem}")
@@ -41,6 +44,7 @@ def denetim_yaz(b: Baglam, eylem: str, ne: str, kayit: dict | None = None) -> No
             "cumle": f"{b.ad} {ne}",
             "kayit_kodu": kayit["kod"] if kayit else None,
             "kayit_adi": kayit["ad"] if kayit else None,
+            **(ek or {}),
         }
         # `SP CRM Denetim` iç tablodur. Satırı sunucu yazar. Kullanıcıların tabloda yazma izni yoktur.
     ).insert(ignore_permissions=True)
@@ -50,7 +54,8 @@ def zaman_metni(zaman) -> str:
     return f"{frappe.utils.get_datetime(zaman).replace(microsecond=0).isoformat()}{SAAT_FARKI}"
 
 
-def denetim_satiri(s) -> dict:
+def denetim_satiri(s, yapay_zeka: dict | None = None) -> dict:
+    """Satırın yanıttaki hâli. `yapay_zeka` yalnız yapay zekâ isteğinin satırında doludur."""
     return {
         "kod": s.name,
         "zaman": zaman_metni(s.zaman),
@@ -60,6 +65,7 @@ def denetim_satiri(s) -> dict:
         "cumle": s.cumle,
         "kayit_kodu": s.kayit_kodu or None,
         "kayit_adi": s.kayit_adi or None,
+        "yapay_zeka": yapay_zeka,
     }
 
 
@@ -87,13 +93,16 @@ def denetim_listesi(b: Baglam, eylem: str | None, kullanici: str | None, sayfa: 
     satirlar = frappe.get_all(
         TABLO,
         filters=suzgec,
-        fields=["name", "zaman", "yapan_adi", "eylem", "cumle", "kayit_kodu", "kayit_adi"],
+        fields=["name", "zaman", "yapan_adi", "eylem", "cumle", "kayit_kodu", "kayit_adi", *YAPAY_ZEKA_ALANLARI],
         order_by="zaman desc, creation desc, name desc",
         limit_start=(simdiki - 1) * SAYFA_BOYUTU,
         limit=SAYFA_BOYUTU,
     )
+    # Yapay zekâ isteğinin alanlarını o katman kurar. İçe aktarma burada yapılır: o katman bu dosyayı içe aktarır.
+    from sales_partner_core.yapay_zeka.denetim import satir_gorunumleri
+
     return {
-        "kayitlar": [denetim_satiri(s) for s in satirlar],
+        "kayitlar": [denetim_satiri(s, yapay_zeka) for s, yapay_zeka in zip(satirlar, satir_gorunumleri(satirlar, b.kullanici))],
         "toplam": toplam,
         "sayfa": simdiki,
         "sayfa_sayisi": sayfa_sayisi,

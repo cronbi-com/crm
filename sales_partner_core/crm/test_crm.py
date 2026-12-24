@@ -42,6 +42,10 @@ from sales_partner_core.crm import (
     yollar,
 )
 from sales_partner_core.crm.yetki import crm_baglami
+from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
+
+# Ağ kilidi: bu dosyayı yükleyen hiçbir test gerçek yapay zekâ sağlayıcısına gidemez. Kural `cekirdek/sinama.py` dosyasındadır.
+ag_kilidini_kur()
 
 ORTAK = "seda.ozdemir.istoc@localhost.test"
 LIDER = "sibel.sahin.istoc@localhost.test"

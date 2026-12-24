@@ -19,6 +19,10 @@ after_migrate = ["sales_partner_core.crm.kurulum.calistir"]
 # Aynı iş kurulumda da yapılır. Böylece alanlar ve kodlar ilk göç beklenmeden hazır olur.
 after_install = ["sales_partner_core.crm.kurulum.calistir"]
 
+# Test çalıştırıcısı testlerden önce ağ kilidini kurar: hiçbir test gerçek yapay zekâ sağlayıcısına gidemez.
+# Frappe bu kancayı yalnız `bench run-tests` komutunda okur. Web isteği ve arka plan işi bu kancayı çalıştırmaz.
+before_tests = ["sales_partner_core.yapay_zeka.cekirdek.sinama.ag_kilidini_kur"]
+
 # Frappe 16.60 ve sonrası bu araçları kendi asistanına (Flow) kaydeder. Frappe 15 bu kancayı okumaz.
 # Araçlar oturumdaki kullanıcının izniyle ve bu uygulamanın iş kurallarıyla çalışır. Yazan araç insan onayı ister.
 flow_tools = [

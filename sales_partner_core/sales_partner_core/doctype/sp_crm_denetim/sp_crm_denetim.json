@@ -3,7 +3,7 @@
  "allow_rename": 0,
  "autoname": "naming_series:",
  "creation": "2026-12-22 20:00:00.000000",
- "description": "CRM denetim kaydı. Kayıt yalnız eklenir.",
+ "description": "CRM denetim kaydı. Kayıt yalnız eklenir. Yapay zekâ isteğinin satırı istemi, cevabı ve alan değerini taşımaz.",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -15,7 +15,15 @@
   "eylem",
   "cumle",
   "kayit_kodu",
-  "kayit_adi"
+  "kayit_adi",
+  "kayit_turu",
+  "yz_ozellik",
+  "yz_kaynak",
+  "yz_neden",
+  "yz_saglayici",
+  "yz_model",
+  "yz_girdi_belirtec",
+  "yz_cikti_belirtec"
  ],
  "fields": [
   {
@@ -62,7 +70,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "search_index": 1,
-   "options": "kayit-ekleme\nkayit-degisikligi\nbirlestirme\nice-aktarma\ndisa-aktarma\neposta\ndosya\nayar\nkullanici\nodeme"
+   "options": "kayit-ekleme\nkayit-degisikligi\nbirlestirme\nice-aktarma\ndisa-aktarma\neposta\ndosya\nayar\nkullanici\nodeme\nyapay-zeka"
   },
   {
    "fieldname": "cumle",
@@ -80,11 +88,51 @@
    "fieldname": "kayit_adi",
    "fieldtype": "Data",
    "label": "Bağlı kaydın adı"
+  },
+  {
+   "fieldname": "kayit_turu",
+   "fieldtype": "Data",
+   "label": "Bağlı kaydın türü"
+  },
+  {
+   "fieldname": "yz_ozellik",
+   "fieldtype": "Data",
+   "label": "Yapay zekâ özelliği"
+  },
+  {
+   "fieldname": "yz_kaynak",
+   "fieldtype": "Data",
+   "label": "Cevabı veren: kural ya da model"
+  },
+  {
+   "fieldname": "yz_neden",
+   "fieldtype": "Data",
+   "label": "Kural yedekse nedeninin kodu"
+  },
+  {
+   "fieldname": "yz_saglayici",
+   "fieldtype": "Data",
+   "label": "Sağlayıcı"
+  },
+  {
+   "fieldname": "yz_model",
+   "fieldtype": "Data",
+   "label": "Model"
+  },
+  {
+   "fieldname": "yz_girdi_belirtec",
+   "fieldtype": "Int",
+   "label": "Girdi belirteci"
+  },
+  {
+   "fieldname": "yz_cikti_belirtec",
+   "fieldtype": "Int",
+   "label": "Çıktı belirteci"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-22 20:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Denetim",

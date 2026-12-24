@@ -148,3 +148,99 @@ class TestListelerHttp(SayfaHttpTesti):
             self.assertEqual([oturumsuz.status_code, oturumsuz.json()["kod"]], [401, "oturum-yok"], liste)
         frappe.db.rollback()
         self.assertEqual({t: frappe.db.count(t) for t in SAYILAN_TABLOLAR}, once)
+
+
+class TestPanoHttp(SayfaHttpTesti):
+    """`GET /crm/gruplar` ucunun sınırlı cevabı, gerçek oturumla ve gerçek adres sorgusuyla."""
+
+    PANOLAR = ("aday", "kisi", "kurum", "gorev")
+
+    def ozet(self, govde: dict) -> list:
+        return [[g["kod"], g["ad"], g["sayi"], g["kayit_kodlari"]] for g in govde["gruplar"]]
+
+    def test_pano_sutunlari_gercek_oturumla_sinirli_ve_sayfa_sayfa_gelir(self):
+        for kullanici in KULLANICILAR:
+            for liste in self.PANOLAR:
+                yanit = self.uc(kullanici, "crm/gruplar", liste=liste)
+                self.assertEqual([yanit.status_code, yanit.headers["Content-Type"], yanit.headers["Cache-Control"]], [200, "application/json; charset=utf-8", "no-store"], f"{kullanici} {liste}")
+                eski = yanit.json()
+                # Yeni sorgu değeri yoksa yanıt eski biçimdedir.
+                self.assertEqual(sorted(eski), ["gruplar", "toplam"], f"{kullanici} {liste}")
+                self.assertEqual({tuple(sorted(g)) for g in eski["gruplar"]} - {("ad", "kayit_kodlari", "kod", "sayi")}, set())
+                buyuk = self.govde(kullanici, "crm/gruplar", liste=liste, kart_boyutu="200", sutun_boyutu="200")
+                self.assertEqual([self.ozet(buyuk), buyuk["toplam"]], [self.ozet(eski), eski["toplam"]], f"{kullanici} {liste}")
+                # Sütunlar ikişer ikişer, kartlar birer birer gelir. Art arda eklenince eski cevap çıkar.
+                sutunlar, sayfa = [], 1
+                while True:
+                    govde = self.govde(kullanici, "crm/gruplar", liste=liste, sutun_sayfasi=str(sayfa), sutun_boyutu="2", kart_boyutu="1")
+                    self.assertEqual([len(g["kayit_kodlari"]) <= 1 for g in govde["gruplar"]], [True] * len(govde["gruplar"]))
+                    sutunlar += govde["gruplar"]
+                    if sayfa >= govde["sutunlar"]["sayfa_sayisi"]:
+                        break
+                    sayfa += 1
+                self.assertEqual([[g["kod"], g["sayi"]] for g in sutunlar], [[g["kod"], g["sayi"]] for g in eski["gruplar"]], f"{kullanici} {liste}")
+                for sutun in eski["gruplar"][:3]:
+                    kartlar, sayfa = [], 1
+                    while True:
+                        govde = self.govde(kullanici, "crm/gruplar", liste=liste, grup=sutun["kod"], kart_boyutu="2", kart_sayfasi=str(sayfa))
+                        kartlar += govde["gruplar"][0]["kayit_kodlari"]
+                        if sayfa >= govde["gruplar"][0]["kartlar"]["sayfa_sayisi"]:
+                            break
+                        sayfa += 1
+                    self.assertEqual(kartlar, sutun["kayit_kodlari"], f"{kullanici} {liste} {sutun['kod']}")
+        # Örnek veride işletme sahibinin 12 adayı vardır. Cümleyi backend yazar.
+        govde = self.govde(SAHIP, "crm/gruplar", liste="aday", kart_boyutu="1")
+        self.assertEqual([govde["toplam"], govde["sutunlar"]["cumle"]], [12, "5 sütunun hepsi görünüyor."])
+        gorunen = sum(g["kartlar"]["gorunen"] for g in govde["gruplar"])
+        self.assertEqual(govde["cumle"], f"12 adayın {gorunen} tanesi görünüyor.")
+        self.assertEqual(self.govde(SAHIP2, "crm/gruplar", liste="aday", kart_boyutu="1")["cumle"], "Gösterilecek aday yok.")
+
+    def test_pano_aramasi_turkce_harfle_adres_sorgusundan_gelir(self):
+        bulunan = self.govde(SAHIP, "crm/gruplar", liste="aday", ara="KILIÇ")
+        self.assertEqual([bulunan["toplam"], bulunan["cumle"]], [1, "1 aday görünüyor."])
+        self.assertEqual(self.govde(SAHIP, "crm/gruplar", liste="aday", ara="KİLİÇ")["toplam"], 0)
+        # Ortak başka ortağın adayını arayınca bulamaz. Sayı da sıfırdır.
+        self.assertEqual(self.govde(ORTAK, "crm/gruplar", liste="aday", ara="KILIÇ")["cumle"], "Gösterilecek aday yok.")
+
+    def test_iki_proje_birbirinin_kaydini_sutunda_sayida_ve_aramada_gormez(self):
+        kodlar = {}
+        for kullanici in (SAHIP, SAHIP2):
+            kodlar[kullanici] = {liste: self.govde(kullanici, "crm/gruplar", liste=liste, kart_boyutu="200", sutun_boyutu="200") for liste in self.PANOLAR}
+        for liste in self.PANOLAR:
+            birinci = {kod for g in kodlar[SAHIP][liste]["gruplar"] for kod in g["kayit_kodlari"]}
+            ikinci = {kod for g in kodlar[SAHIP2][liste]["gruplar"] for kod in g["kayit_kodlari"]}
+            self.assertFalse(birinci & ikinci, liste)
+            for kullanici in (SAHIP, MUHASEBE, ORTAK):
+                for metin in ("Marmara", "segika"):
+                    govde = self.govde(kullanici, "crm/gruplar", liste=liste, ara=metin)
+                    self.assertEqual([govde["toplam"], sum(g["sayi"] for g in govde["gruplar"])], [0, 0], f"{kullanici} {liste} {metin}")
+                self.assertNotIn("Marmara", self.uc(kullanici, "crm/gruplar", liste=liste, kart_boyutu="200", sutun_boyutu="200").text)
+            for kullanici in (SAHIP2, ORTAK2):
+                for metin in ("Akın", "Mehmet", "Stok"):
+                    govde = self.govde(kullanici, "crm/gruplar", liste=liste, ara=metin)
+                    self.assertEqual(govde["toplam"], 0, f"{kullanici} {liste} {metin}")
+                self.assertNotIn("Akın Mobilya", self.uc(kullanici, "crm/gruplar", liste=liste, kart_boyutu="200", sutun_boyutu="200").text)
+        # Öteki projenin kurum sütunu istenince 404 gelir.
+        birinci_kurum = next(g["kod"] for g in kodlar[SAHIP]["kisi"]["gruplar"] if g["kod"].startswith("KRM-"))
+        for kullanici in (SAHIP2, ORTAK2):
+            yanit = self.uc(kullanici, "crm/gruplar", liste="kisi", grup=birinci_kurum)
+            self.assertEqual([yanit.status_code, yanit.json()], [404, {"kod": "grup-yok", "mesaj": "Bu sütun bulunamadı."}], kullanici)
+        self.assertEqual(self.uc(SAHIP, "crm/gruplar", liste="kisi", grup=birinci_kurum).status_code, 200)
+
+    def test_pano_gecersiz_deger_oturumsuz_istek_ve_yazmama(self):
+        frappe.db.rollback()
+        frappe.set_user("Administrator")
+        once = {t: frappe.db.count(t) for t in SAYILAN_TABLOLAR}
+        for sorgu, kod in (
+            ({"kart_boyutu": "0"}, "kart-gecersiz"), ({"kart_boyutu": "201"}, "kart-gecersiz"), ({"kart_sayfasi": "2"}, "kart-gecersiz"),
+            ({"sutun_sayfasi": "0"}, "sutun-gecersiz"), ({"sutun_boyutu": "bozuk"}, "sutun-gecersiz"), ({"grup": "yeni", "sutun_sayfasi": "1"}, "sutun-gecersiz"),
+            ({"grup": ""}, "grup-gecersiz"),
+        ):  # fmt: skip
+            yanit = self.uc(SAHIP, "crm/gruplar", liste="aday", **sorgu)
+            self.assertEqual([yanit.status_code, yanit.json()["kod"], sorted(yanit.json())], [400, kod, ["kod", "mesaj"]], sorgu)
+        self.assertEqual(self.uc(SAHIP, "crm/gruplar", liste="firsat", kart_boyutu="5").json()["kod"], "liste-gecersiz")
+        oturumsuz = requests.get(f"{ADRES}{KENDI_UCU}", params={"yol": "crm/gruplar", "liste": "aday", "kart_boyutu": "5"}, headers={"Host": frappe.local.site}, timeout=SURE)
+        self.assertEqual([oturumsuz.status_code, oturumsuz.json()["kod"]], [401, "oturum-yok"])
+        frappe.db.rollback()
+        self.assertEqual({t: frappe.db.count(t) for t in SAYILAN_TABLOLAR}, once)
+

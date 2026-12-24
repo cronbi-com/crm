@@ -28,7 +28,7 @@ from sales_partner_core.yapay_zeka import aciklama, alan_asistani, cagri, ozelli
 from sales_partner_core.yapay_zeka.asistan_uyumu import olay_gorunumu
 from sales_partner_core.yapay_zeka.cekirdek import alan as alan_kurallari
 from sales_partner_core.yapay_zeka.cekirdek import istem, uretim
-from sales_partner_core.yapay_zeka.cekirdek.sinama import SahteTasiyici, yanit
+from sales_partner_core.yapay_zeka.cekirdek.sinama import SahteTasiyici, ag_kilidini_kur, yanit
 from sales_partner_core.yapay_zeka.depo import KULLANIM
 from sales_partner_core.yapay_zeka.test_frappe_tarafi import (
     ANTHROPIC_TAMAM,
@@ -38,6 +38,8 @@ from sales_partner_core.yapay_zeka.test_frappe_tarafi import (
     YzTesti,
     sahte_saglayici,
 )
+
+ag_kilidini_kur()
 
 ORTAK_KODU = "istoc-cozum-05"
 GIZLI_TELEFON = "+90 532 000 11 22"

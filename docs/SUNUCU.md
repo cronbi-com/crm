@@ -1356,9 +1356,10 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `PATCH /crm/kurumlar/{kod}` ve `PATCH /crm/kisiler/{kod}` | `crm/kayitlar.py` | Kurumun ve kişinin bilgileri ile özel alanları düzenleme formuyla değişir. |
 | `/crm/baglantilar` | `crm/baglanti.py` | Kullanıcı posta kutusunu ve takvimini bağlar, kaldırır ve eşitler. |
 | `/crm/kullanicilar` | `crm/yonetim.py` | İşletme sahibi rol değiştirir, hesap kapatır ve kullanıcı davet eder. |
-| `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. |
+| `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. |
 | `/crm/abonelik` | `crm/abonelik.py` | Projenin aboneliği. Sahip ödemeyi bildirir. Aynı projenin sahibi ya da muhasebesi onaylar ya da reddeder. |
 | `/crm/gruplar`, `/crm/aday-hunisi`, `/crm/sayim` | `crm/gorunum.py` | Liste görünümlerinin grupları ve sayıları. Görev, talep ve kişi listeleri de sayılır. |
+| `/crm/gruplar` (sınırlı cevap) | `crm/pano_gruplari.py` | Sütun ve kart sınırı, sütun sayfası ve sayaç cümleleri. Ayrıntı "Pano sütunları" bölümündedir. |
 | `/crm/liste-hunisi` | `crm/gorunum.py` | Kişi, kurum ve görev listesinin hunisi. |
 | `/crm/is-cizelgesi` | `crm/is_cizelgesi.py` | Bir haftanın görevleri, destek talepleri, kurum işleri ya da kişi görüşmeleri. |
 | `/crm/destek/huni` | `crm/destek.py` | Destek taleplerinin durum hunisi. |
@@ -1545,12 +1546,14 @@ Frappe `GET` isteğinin yazdıklarını istek bitince geri alır. Yazı ancak u�
 |---|---|---|
 | `GET /crm/bildirimler` ve `GET /crm/bildirimler/sayi` | Günü gelen görevin hatırlatması. | Yazı kalır. Uç hatırlatma yazdıysa bayrağı kaldırır. |
 | `GET /crm/disa-aktar` | Denetim kaydında bir satır. | Yazı kalır. Uç dosya hazırlandıysa bayrağı kaldırır. |
+| `GET /aciklama/crm-{tur}/{kimlik}`, `GET /yapay-zeka/ozet/...`, `GET /yapay-zeka/siradaki-adim/...` ve `GET /yapay-zeka/rapor-anlatisi/...` | Denetim kaydında bir satır: yapay zekâ isteği. | Yazı kalır. Uç cevap hazırlandıysa bayrağı kaldırır. |
 | `GET /taslaklar/{kimlik}` | Hedefi değişen taslağın "eskidi" durumu ve denetim satırı. | Yazı zaten kalıyordu. Uç işlemi kendisi kesinleştirir. |
 | `GET /oturum` | Oturumun CSRF belirteci. | Yazı zaten kalıyordu. Uç işlemi kendisi kesinleştirir. |
 | Hakediş uçları | Okuma uçları hiçbir şey yazmaz. | Hakediş yönlendiricisi her isteğin sonunda işlemi kesinleştirir. |
 
 - Eski durumda hatırlatma her okumada yeniden üretiliyor ve hiç kaydedilmiyordu. Okundu isteği 404 dönüyordu.
 - Eski durumda dışa aktarma denetim kaydına hiç satır bırakmıyordu.
+- Yapay zekâ isteğinin satırı 24 Aralık 2026 Perşembe günü eklendi. Ayrıntı "Yapay zekâ isteklerinin denetim kaydı" bölümündedir.
 - Öteki `GET` uçları veritabanına hiçbir şey yazmaz. Bunu `crm/test_okuma_yazilari.py` dosyasındaki tarama testi dener.
 - Yol tablosunda 93 `GET` ucu var. Tarama 92 ucu çağırır. `GET /oturum` süreç içinde çağrılamaz, o ucu gerçek HTTP testleri kullanır.
 - Bir CRM ucu veritabanı şeması eksikse hata kaydı yazar ve yalnız o kaydı kesinleştirir. Bu yol hata yoludur.
@@ -1564,6 +1567,8 @@ Yerel örnek sitede bir sonucu vardır:
 
 - Örnek kullanıcı bildirimlerini okuyunca hatırlatmaları sitede kalır. Bu örnek verinin olağan hâlidir.
 - Testler bu hatırlatmalara bağlı değildir. Her test başta hatırlatmaları siler ve bitince geri koyar.
+- Örnek kullanıcı açıklama ya da özet isteyince denetim kaydında yapay zekâ satırı kalır.
+- Denetim kaydı testi başta bu satırları siler ve bitince geri koyar.
 
 ### Proje kodu ve projenin adı
 
@@ -1709,13 +1714,99 @@ Sayfalı istek iki adımda çalışır. Kod `crm/liste_sayfalari.py` dosyasında
 | Aday listesinin 50 kayıtlık son sayfası | 67 ms | 22.522 bayt |
 | Aramalı ilk sayfa | 70 ms | 24.248 bayt |
 
-`GET /crm/gruplar` ucu sayfalanmadı. Bu uç her sütunun kayıt kodlarını tek yanıtta verir.
-
-- Aynı denemede aday panosunun yanıtı 61.589 bayt tuttu.
-- Kişi panosunun yanıtı 123.565 bayt tuttu. Kişi panosunda 1.154 sütun vardı: her kurum bir sütundur.
-- Bu uç veriyle birlikte büyür. Uca sütun sınırı ve kod sınırı eklenmesi ayrı bir iştir.
+Pano sütunlarının sınırı ayrı bir bölümdedir: "Pano sütunları".
 
 Testler `crm/test_sayfalama.py`, `crm/test_liste_sayfalari.py`, `crm/test_sayfalama_http.py` ve `crm/test_sayfalama_sozlesme.py` dosyalarındadır.
+
+### Pano sütunları
+
+`GET /crm/gruplar` ucu panonun sütunlarını verir. Uç iki biçimde cevap verir.
+
+- Yeni sorgu değeri gönderilmezse cevap eski biçimdedir. Cevap bayt bayt eskisiyle aynıdır.
+- Yeni sorgu değerlerinden biri gönderilirse cevap sınırlıdır.
+
+Eski cevap bütün sütunları ve bütün kayıt kodlarını tek yanıtta verir. Bu cevap veriyle birlikte büyür.
+Frontend ilk açılışta her sütunda 10 kart ve 12 sütun çizer.
+
+Altı yeni sorgu değeri vardır. Hepsi isteğe bağlıdır.
+
+| Sorgu | Değer | Varsayılan | Anlamı |
+|---|---|---|---|
+| `kart_boyutu` | 1 ile 200 arasında tam sayı | 10 | Bir sütunda gelen en çok kart sayısı. |
+| `sutun_sayfasi` | 1 ya da daha büyük tam sayı | 1 | Gelen sütun sayfası. |
+| `sutun_boyutu` | 1 ile 200 arasında tam sayı | 12 | Bir sütun sayfasındaki en çok sütun sayısı. |
+| `grup` | En çok 140 harfli metin | yok | Sütunun kodu. Yalnız o sütun gelir. |
+| `kart_sayfasi` | 1 ya da daha büyük tam sayı | 1 | Sütunun gelen kart sayfası. Yalnız `grup` ile gönderilir. |
+| `ara` | En çok 80 harfli metin | yok | Aranan metin. Liste ucunun aradığı alanlarda aranır. |
+
+Sınırlı cevap dört alan taşır: `gruplar`, `toplam`, `sutunlar` ve `cumle`.
+
+- Sütunun `sayi` alanı sütundaki bütün kartları sayar. `kayit_kodlari` yalnız gelen sayfanın kodlarını taşır.
+- Sütunun `kartlar` alanı sütunun sayfa bilgisidir. `sutunlar` alanı sütunların sayfa bilgisidir.
+- İki alan da `sayfalama` alanının altı değerini taşır.
+- `toplam` bütün sütunlardaki kartları sayar.
+- Tek sütun isteğinde `sutunlar` ve `cumle` alanları `null` gelir.
+
+Sayaç cümlelerini backend yazar. Kalıp liste sayfalarının kalıbıdır.
+
+| Cümle | Örnek |
+|---|---|
+| Sütunun kartları | "745 adayın 10 tanesi görünüyor." |
+| Sütunlar | "1.154 sütunun 12 tanesi görünüyor." |
+| Pano | "5.100 adayın 50 tanesi görünüyor." |
+
+- Hiç kayıt yoksa cümle "Gösterilecek kişi yok." olur. Hiç sütun yoksa "Gösterilecek sütun yok." olur.
+- Pano cümlesi yüklenen sütunlarda görünen kartları sayar. Yüklenen sütunlar ilk sayfadan bu sayfaya kadar olan sütunlardır.
+
+Sıra her istekte aynıdır. Son ayırıcı kayıt kodudur.
+
+- Sütunların sırası eski cevaptaki sıradır.
+- Kartlar koda göre dizilir. Görev kartları güne, günler eşitse koda göre dizilir.
+- Kişi sütunları kurumun adına, adlar eşitse kurumun koduna göre dizilir.
+
+Geçersiz değer 400 döner. Hata gövdesi öteki uçlardaki gövdedir: `kod` ve `mesaj`.
+
+| Kod | Koşul |
+|---|---|
+| `liste-gecersiz` | `liste` yok ya da tanınmıyor. |
+| `kart-gecersiz` | `kart_boyutu` ya da `kart_sayfasi` geçersiz. `kart_sayfasi` var ama `grup` yok. |
+| `sutun-gecersiz` | `sutun_sayfasi` ya da `sutun_boyutu` geçersiz. Bu değerler `grup` ile birlikte geldi. |
+| `grup-gecersiz` | `grup` boş ya da 140 harften uzun. |
+
+Olmayan sütun 404 `grup-yok` döner. Başka projenin sütunu da bu cevabı alır: backend sütunun varlığını söylemez.
+
+Yetki kuralı değişmedi:
+
+- Ortak yalnız kendi kayıtlarını alır. Yönetim ekibi yalnız kendi projesinin kayıtlarını alır.
+- Başka projenin kaydı hiçbir sütuna, hiçbir sayıya ve aramaya girmez.
+
+Sınırlı cevap liste uçlarının deposunu kullanmaz. Kod `crm/pano_gruplari.py` dosyasındadır.
+
+- Cevap liste sayfalarının dizin sorgusunu kullanır. Sorgu yalnız kod, sütun, sıra ve arama alanlarını okur.
+- Görme ölçütü sorgunun içindedir. Öteki projenin kaydı dizine hiç girmez.
+- Gruplama, arama ve sıralama dizinde, bellekte yapılır. Arama metni ve sütun kodu hiçbir sorguya yazılmaz.
+- Sorgu sayısı sınırlara bağlı değildir. Döngüde sorgu yoktur.
+
+5.100 adaylı denemenin sonuçları şunlardır. Ölçüm 24 Aralık 2026 Perşembe günü yapıldı.
+Her istek on kez ölçüldü. Süre ortanca değerdir. İlk açılış isteği 10 kart ve 12 sütun ister.
+
+| Kullanıcı | Pano | Eski cevap | İlk açılış cevabı |
+|---|---|---|---|
+| İşletme sahibi | Aday | 55 ms, 11 sorgu, 61.589 bayt | 27 ms, 6 sorgu, 1.897 bayt |
+| İşletme sahibi | Kişi | 87 ms, 12 sorgu, 123.565 bayt | 16 ms, 5 sorgu, 2.937 bayt |
+| İşletme sahibi | Kurum | 17 ms, 8 sorgu, 19.129 bayt | 9 ms, 5 sorgu, 553 bayt |
+| İşletme sahibi | Görev | 119 ms, 21 sorgu, 14.538 bayt | 12 ms, 5 sorgu, 1.541 bayt |
+| Ortak | Aday | 21 ms, 10 sorgu, 7.463 bayt | 8 ms, 5 sorgu, 1.872 bayt |
+| Ortak | Kişi | 28 ms, 11 sorgu, 7.907 bayt | 4 ms, 4 sorgu, 2.869 bayt |
+| Ortak | Kurum | 13 ms, 7 sorgu, 2.267 bayt | 3 ms, 4 sorgu, 545 bayt |
+| Ortak | Görev | 62 ms, 20 sorgu, 2.497 bayt | 6 ms, 4 sorgu, 1.426 bayt |
+
+- Ölçüm süreç içinde yapıldı. İstek gerçek yönlendiriciden geçti. Her çağrı yeni bir bağlantıyla yapıldı.
+- Aday dizini yine 5.100 satır okur. Satır altı alan taşır. Eski cevap her satırda on beş alan okuyordu.
+- Arama ve Türkçe sıra bellekte çalışır. Bu yüzden sayım da bellekte yapılır.
+
+Sözleşme parçası [docs/crm/openapi-crm-gruplar.yaml](docs/crm/openapi-crm-gruplar.yaml) dosyasındadır.
+Testler `crm/test_pano_gruplari.py` ve `crm/test_sayfalama_http.py` dosyalarındadır.
 
 ### CRM'in sınırları
 
@@ -1877,6 +1968,55 @@ Yapay zekâ CRM'in her kayıt türüne ve her form alanına bağlıdır. Özelli
 
 Ayrıntı `docs/yapay-zeka/TASARIM.md` belgesinin 15. bölümündedir.
 
+### Yapay zekâ isteklerinin denetim kaydı
+
+Her yapay zekâ isteği CRM denetim kaydına bir satır yazar. İşletme sahibi kimin ne istediğini görür.
+
+- Satırı yukarıdaki sekiz özellik ve belge çözümlemesi yazar. Asistan soruları kendi denetim kaydındadır.
+- Satır `SP CRM Denetim` tablosundadır. İşlem türü `yapay-zeka` olur.
+- İşletme sahibi satırı `GET /crm/denetim-kaydi` ucundan okur. Öteki roller 403 alır.
+- İşletme sahibi yalnız kendi projesinin satırlarını görür.
+
+Satırın taşıdığı bilgiler şunlardır:
+
+| Bilgi | Alan |
+|---|---|
+| İsteği yapan kullanıcı ve adı | `kullanici`, `yapan_adi` |
+| İsteğin zamanı | `zaman` |
+| Proje | `proje` |
+| Özellik | `yz_ozellik` |
+| Kaydın türü ve kodu | `kayit_turu`, `kayit_kodu` |
+| Cevabı veren: `kural` ya da `model` | `yz_kaynak` |
+| Kural yedekse nedeninin kodu | `yz_neden` |
+| Sağlayıcının ve modelin adı | `yz_saglayici`, `yz_model` |
+| Girdi ve çıktı belirteci (token) sayıları | `yz_girdi_belirtec`, `yz_cikti_belirtec` |
+
+- Satır istemin metnini ve modelin cevabını taşımaz.
+- Satır kaydın alan değerlerini ve adını taşımaz. `kayit_adi` alanı boş kalır.
+- Satır anahtarı ve anahtarın hiçbir parçasını taşımaz.
+- Sağlayıcının ve modelin adı her zaman saklanır. Okuyana yalnız adları görme izni varsa döner.
+- Liste, rapor ve süzgeç isteğinde kayıt kodunun yerine listenin ya da raporun kodu yazılır.
+- Reddedilen istek satır yazmaz. Cevabı kurallar verse de satır yazılır.
+- Saklanan cevap dönerse satır yine yazılır. O satırda belirteç sayıları 0 olur.
+- Model yazdıysa ama cevabı denetimden geçmediyse satır belirteç sayılarını taşır. Belirteç harcanmıştır.
+
+Okuma isteğinde yazı kuralı burada da geçerlidir:
+
+- Açıklama, özet, sıradaki adım ve rapor anlatısı `GET` isteğidir. Frappe `GET` isteğinin yazdıklarını geri alır.
+- Yazan işlev Frappe'ye yazıyı kesinleştirmesini söyler: `frappe.local.flags.commit`.
+- Satır yazılamazsa cevap yine döner. Hata Frappe'nin hata kaydına yazılır: "Yapay zekâ denetim kaydı yazılamadı".
+
+Belge çözümlemesinin satırı farklıdır:
+
+- Satırı arka plan işi yazar. İş bitince, duraklayınca ya da hata verince yazar.
+- Belirteç sayısı ancak çalışma bitince belli olur. Bu yüzden satır o zaman yazılır.
+- Sayı o çalışmanın harcadığı belirteçtir.
+- Çalışma sağlayıcıya hiç gitmediyse satır yazılmaz.
+- Bu satırda sağlayıcının ve modelin adı yoktur. Bir iş birkaç sağlayıcıyla çalışabilir. Adlar `SP YZ Kullanim` tablosundadır.
+
+Kod `yapay_zeka/denetim.py` dosyasındadır. Testler `yapay_zeka/test_yz_denetimi.py` ve `yapay_zeka/test_yz_http.py` dosyalarındadır.
+`SP CRM Denetim` tablosuna sekiz alan eklendi. Kod güncellenince siteyi göç ettirin: `bench --site <site> migrate`.
+
 ### Kodun yeri
 
 | Klasör | İçerik |
@@ -1905,10 +2045,34 @@ bench --site sales-partner.localhost run-tests --skip-before-tests --module sale
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_flow_araclari
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_ozellikler
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_uretken
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_guvenlik_agi
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_yz_denetimi
 ```
 
-Hiçbir test gerçek sağlayıcıya gitmez. Çekirdekte bir dosya değişince özet listesi yenilenir:
+Çekirdekte bir dosya değişince özet listesi yenilenir:
 `python3.12 -m sales_partner_core.yapay_zeka.cekirdek.kopya uret`.
+
+#### Hiçbir test gerçek sağlayıcıya gitmez
+
+Bu kuralı iki ayrı güvenlik ağı korur.
+
+- Birinci ağ sahte taşıyıcıdır. Test sağlayıcının yerine sahte taşıyıcı koyar.
+- İkinci ağ ağ kilididir. Testlerde gerçek taşıyıcı istek göndermeden hata verir.
+- Yapay zekâ paketlerindeki her test dosyası başta `ag_kilidini_kur()` çağırır.
+
+Ayrıntılar şunlardır:
+
+- Ağ kilidi `cekirdek/sinama.py` dosyasındadır. Kilit `IstekTasiyici.gonder` işlevinin yerine hata veren bir işlev koyar.
+- Hata `GercekSaglayiciYasak` türündedir. Katmanın geniş hata yakalaması bu hatayı yutamaz: test açık bir hatayla kalır.
+- Kilit bağlantı açılmadan önce çalışır. Anahtar ve istek hiçbir yere gitmez.
+- Kilidi dört yer kurar. Birinci yer her test dosyasının başıdır. İkinci yer ortak test sınıfıdır.
+- Üçüncü yer `python -m unittest discover` kancasıdır. Dördüncü yer `bench run-tests` kancasıdır.
+- Yönlendirici yardımcısı (`sinama.py`) ve CRM testlerinin ortak dosyası (`crm/test_crm.py`) da kilidi kurar.
+- Bir test dosyası kilidi kurmazsa ya da sökerse `ag_kilidi_ihlalleri` denetimi bunu yakalar ve test kalır.
+- Kilit yalnız testlerde vardır. Uygulama kodu kilidi kurmaz. Bunu `test_guvenlik_agi.py` dosyası yeni bir süreçte dener.
+- Gerçek taşıyıcının kendi testi asıl işlevi yalnız sahte `requests` modülüyle açar: `asil_tasiyici`.
+- `test_yz_http.py` çalışan sunucuya istek atar. Sunucu ayrı bir süreçtir ve kilit oraya uzanmaz.
+  Bu yüzden o dosya anahtar deneme ucunu çağıramaz ve sitede anahtar varsa özellik testini atlar.
 
 ## Birlikte çalışan uygulamalar
 

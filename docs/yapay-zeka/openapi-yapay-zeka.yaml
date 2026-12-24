@@ -4,7 +4,7 @@
 openapi: 3.1.0
 info:
   title: Sales Partner Core, yapay zekâ uçları
-  version: 0.3.0
+  version: 0.4.0
   description: >-
     Bu uçlardaki bütün tarih ve saatler ISO 8601 biçimindedir ve saat farkını taşır. Örnek: 2026-11-18T13:55:02+03:00.
     Şemada `required` listesindeki alan her yanıtta vardır. Değeri olmayan alan `null` gelir, alan atlanmaz.
@@ -15,6 +15,8 @@ info:
     Asistan uçları (`/asistan/sor`, `/asistan/calismalar/{kod}/olaylar`) `uretim` alanında artık `model` döner.
     Eski `yapay_zeka` değerini isteyen istemci isteğe `X-Uretim-Surumu: 1` başlığını ekler.
     `GET /aciklama/crm-{tur}/{kimlik}` yolu `/yapay-zeka/` altında değildir: frontend'in bugünkü açıklama yoluyla aynıdır.
+    Her özellik isteği CRM denetim kaydına bir satır yazar. Satırı işletme sahibi `GET /crm/denetim-kaydi` ucundan okur.
+    O ucun satırı yeni bir alan taşır: `yapay_zeka`. Şeması `YzDenetimBilgisi` şemasıdır. İşlem türü `yapay-zeka` olur.
 paths:
   /yapay-zeka/durum:
     get:
@@ -475,6 +477,24 @@ paths:
         "401": {$ref: "#/components/responses/OturumYok"}
         "403": {description: Rol bu raporu göremez.}
         "404": {description: "Kod: kayit-yok"}
+  /crm/denetim-kaydi:
+    get:
+      summary: >-
+        CRM denetim kaydı. Uç frontend sözleşmesindeki uçtur: `CrmDenetimListesi`. Bu parça yalnız eklenen alanları yazar.
+        Yalnız işletme sahibi okur ve yalnız kendi projesinin satırlarını görür.
+      parameters:
+        - {name: eylem, in: query, required: false, schema: {type: string}, description: "İşlem türü süzgeci. Yeni değer: `yapay-zeka`."}
+        - {name: kullanici, in: query, required: false, schema: {type: string}}
+        - {name: sayfa, in: query, required: false, schema: {type: integer, minimum: 1}}
+      responses:
+        "200":
+          description: >-
+            Her satır `yapay_zeka` alanını taşır. Alan yapay zekâ isteğinin satırında `YzDenetimBilgisi` nesnesidir.
+            Öteki satırlarda `null` gelir. Yapay zekâ satırında `kayit_adi` her zaman `null` gelir.
+            `eylemler` listesine `{kod: yapay-zeka, ad: Yapay zekâ isteği}` eklendi.
+          content: {application/json: {schema: {type: object, properties: {kayitlar: {type: array, items: {type: object, required: [yapay_zeka], properties: {yapay_zeka: {oneOf: [{$ref: "#/components/schemas/YzDenetimBilgisi"}, {type: "null"}]}}}}}}}}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {$ref: "#/components/responses/YetkiYok"}
 components:
   responses:
     OturumYok:
@@ -658,6 +678,29 @@ components:
         yeniden_kullanildi: {type: boolean, description: "Aynı kullanıcı aynı girdiyle son 10 dakikada sordu. Saklanan cevap döndü ve sağlayıcıya gidilmedi."}
         saglayici: {type: string, description: Yalnız `uretim` değeri `model` iken ve kullanıcı adları görebiliyorken gelir.}
         model: {type: string, description: Yalnız `uretim` değeri `model` iken ve kullanıcı adları görebiliyorken gelir.}
+    YzDenetimBilgisi:
+      type: object
+      description: >-
+        Denetim satırındaki yapay zekâ isteğinin bilgisi. İstemin metni, modelin cevabı, kaydın alan değerleri ve anahtar yoktur.
+        `saglayici` ve `model` alanları yalnız okuyan kullanıcı adları görebiliyorsa gelir. Kural `YzUretim` şemasındaki kuraldır.
+      required: [ozellik, ozellik_adi, kayit_turu, kaynak, neden_kodu, girdi_belirtec, cikti_belirtec]
+      additionalProperties: false
+      properties:
+        ozellik: {type: string, enum: [aciklama, ozet, alan-onerisi, form-onerisi, taslak, siradaki-adim, akilli-suzgec, rapor-anlatisi, belge-cozumleme]}
+        ozellik_adi: {type: string, description: "Özelliğin ekranda yazan adı. Örnek: Açıklama."}
+        kayit_turu:
+          type: [string, "null"]
+          description: >-
+            İsteğin konusu. Kayıtta `YzKayitTuru` değeridir ve satırın `kayit_kodu` alanı kaydın kodudur.
+            Listede ve raporda açıklama nesnesidir: örneğin `crm-aday-listesi`. Hakediş özetinde hakediş açıklama türüdür.
+            Süzgeçte `liste`, rapor anlatısında `rapor`, belge çözümlemesinde `belge-isi` olur.
+            Bu üç türde `kayit_kodu` ekranın, raporun ya da işin kodudur.
+        kaynak: {type: string, enum: [kural, model], description: Cevabı veren.}
+        neden_kodu: {type: [string, "null"], enum: [anahtar-yok, kapali, sinir-doldu, dogrulama, kullanilamiyor, istek-reddedildi, null], description: Kural yedekse nedeninin kodu. Değilse `null`.}
+        girdi_belirtec: {type: integer, minimum: 0, description: Girdi belirteci (token) sayısı. Sağlayıcıya gidilmediyse 0.}
+        cikti_belirtec: {type: integer, minimum: 0, description: Çıktı belirteci (token) sayısı. Sağlayıcıya gidilmediyse 0.}
+        saglayici: {type: [string, "null"], description: Yalnız kullanıcı adları görebiliyorsa gelir. Belge çözümlemesinde `null` gelir.}
+        model: {type: [string, "null"], description: Yalnız kullanıcı adları görebiliyorsa gelir. Belge çözümlemesinde `null` gelir.}
     YzKayitTuru:
       type: string
       enum: [aday, firsat, kisi, kurum, gorev, teklif, destek]

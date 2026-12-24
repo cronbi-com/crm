@@ -24,6 +24,11 @@ import frappe
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
+from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
+
+# Ağ kilidi: bu yardımcıyı yükleyen hiçbir test gerçek yapay zekâ sağlayıcısına gidemez. Kural `cekirdek/sinama.py` dosyasındadır.
+ag_kilidini_kur()
+
 ISTEK_NOKTASI = "sp_istek_noktasi"
 # Frappe bu yöntemlerin yazdıklarını kendiliğinden kesinleştirir. Öteki yöntemlerde bayrağa bakar.
 YAZAN_YONTEMLER = ("POST", "PUT", "DELETE", "PATCH")
@@ -38,12 +43,14 @@ def cagir(
     sorgu: dict | None = None,
     basliklar: dict | None = None,
     form: dict | None = None,
+    ham: bool = False,
 ) -> tuple[int, object, dict]:
     """İsteği yönlendiriciden geçirir. `(durum kodu, gövde, başlıklar)` döner.
 
     `yol` baştaki eğik çizgi olmadan yazılır. Örnek: `crm/adaylar`.
     `form` çok parçalı gövdedir. Dosya `(ad, bayt)` ikilisi olarak verilir.
     JSON yanıtın gövdesi çözülmüş döner. Öteki yanıtın gövdesi bayt olarak döner.
+    `ham` açıksa JSON gövde de çözülmez, bayt olarak döner: iki yanıt bayt bayt karşılaştırılabilir.
     """
     from sales_partner_core import rest
     from sales_partner_core.crm import proje_izni
@@ -99,9 +106,9 @@ def cagir(
         frappe.local.request = onceki_istek
         frappe.local.form_dict = onceki_form
         frappe.local.flags.commit = onceki_bayrak
-    ham = yanit.get_data()
+    govde_ = yanit.get_data()
     tur = yanit.headers.get("Content-Type", "")
-    cozulen = json.loads(ham) if ham and "json" in tur else ham
+    cozulen = json.loads(govde_) if govde_ and "json" in tur and not ham else govde_
     return yanit.status_code, cozulen, dict(yanit.headers)
 
 

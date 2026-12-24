@@ -86,6 +86,40 @@ class TestSayacCumlesi(unittest.TestCase):
             self.assertEqual(bulunan, cumleler, liste)
 
 
+class TestGenelSayac(unittest.TestCase):
+    """Pano sütunları da aynı dört kalıbı kullanır. Ad çifti dışarıdan verilir: yalın hâl ve ekli hâl."""
+
+    def test_sutun_cumlesi_dort_kalibi_kullanir(self):
+        self.assertEqual(s.SUTUN_ADLARI, ("sütun", "sütunun"))
+        self.assertEqual(s.sayac_cumlesi(s.SUTUN_ADLARI, 0, 0), "Gösterilecek sütun yok.")
+        self.assertEqual(s.sayac_cumlesi(s.SUTUN_ADLARI, 1, 1), "1 sütun görünüyor.")
+        self.assertEqual(s.sayac_cumlesi(s.SUTUN_ADLARI, 5, 12), "5 sütunun hepsi görünüyor.")
+        self.assertEqual(s.sayac_cumlesi(s.SUTUN_ADLARI, 1154, 12), "1.154 sütunun 12 tanesi görünüyor.")
+        self.assertEqual(s.sayac_cumlesi(s.SUTUN_ADLARI, 12500, 1200), "12.500 sütunun 1.200 tanesi görünüyor.")
+
+    def test_liste_cumlesi_genel_cumleyle_aynidir(self):
+        for liste, adlar in s.ADLAR.items():
+            for toplam, gorunen in ((0, 0), (1, 1), (3, 3), (9, 3), (5100, 50)):
+                self.assertEqual(s.sayfa_cumlesi(liste, toplam, gorunen), s.sayac_cumlesi(adlar, toplam, gorunen), liste)
+                self.assertEqual(s.sayfa_bilgisi(liste, toplam, (2, 3)), s.sayac_bilgisi(adlar, toplam, (2, 3)), liste)
+
+    def test_sayac_bilgisi_alti_alani_tasir(self):
+        self.assertEqual(
+            s.sayac_bilgisi(s.SUTUN_ADLARI, 1154, (2, 12)),
+            {"sayfa": 2, "sayfa_boyutu": 12, "sayfa_sayisi": 97, "toplam": 1154, "gorunen": 24, "cumle": "1.154 sütunun 24 tanesi görünüyor."},
+        )
+        # Hiç kayıt yoksa sayfa sayısı 1 olur. Son sayfadan büyük sayfada görünen sayı toplamı geçmez.
+        self.assertEqual(s.sayac_bilgisi(s.SUTUN_ADLARI, 0, (1, 12))["sayfa_sayisi"], 1)
+        self.assertEqual(s.sayac_bilgisi(s.SUTUN_ADLARI, 5, (9, 12))["gorunen"], 5)
+
+    def test_sayi_oku_yalniz_araliktaki_tam_sayiyi_kabul_eder(self):
+        self.assertEqual([s.sayi_oku("1"), s.sayi_oku("03"), s.sayi_oku("200", en_cok=200), s.sayi_oku(7)], [1, 3, 200, 7])
+        for deger in ("0", "-1", "1.5", "iki", "", " 1", "1e1", "٣", None, "1234567890"):
+            self.assertIsNone(s.sayi_oku(deger), deger)
+        self.assertIsNone(s.sayi_oku("201", en_cok=200))
+        self.assertEqual(s.sayi_oku("0", en_az=0), 0)
+
+
 class TestSayfalama(unittest.TestCase):
     KAYITLAR = [f"K-{no:03d}" for no in range(1, 231)]
 

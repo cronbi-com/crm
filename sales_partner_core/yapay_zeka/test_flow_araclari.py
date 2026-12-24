@@ -19,6 +19,9 @@ import frappe
 
 from sales_partner_core import hooks, sinama
 from sales_partner_core.crm.test_crm import ORTAK, SAHIP, CrmTesti
+from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
+
+ag_kilidini_kur()
 
 
 @dataclass

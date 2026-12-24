@@ -29,9 +29,11 @@ from sales_partner_core.yapay_zeka.cekirdek import durum as durum_kurallari
 from sales_partner_core.yapay_zeka.cekirdek import hatalar as h
 from sales_partner_core.yapay_zeka.cekirdek import istem
 from sales_partner_core.yapay_zeka.cekirdek.hatalar import Siniflama
-from sales_partner_core.yapay_zeka.cekirdek.sinama import SahteTasiyici, yanit
+from sales_partner_core.yapay_zeka.cekirdek.sinama import SahteTasiyici, ag_kilidi_kurulu, ag_kilidini_kur, yanit
 from sales_partner_core.yapay_zeka.cekirdek.turler import CagriBaglami
 from sales_partner_core.yapay_zeka.depo import ANAHTAR, GECIS, KULLANIM, SAGLAYICI, FrappeDeposu
+
+ag_kilidini_kur()
 
 KEY_1 = "sk-ant-TEST-GIZLI-birinci-anahtar-AAAA1111"
 KEY_2 = "sk-ant-TEST-GIZLI-ikinci-anahtar-BBBB2222"
@@ -102,10 +104,13 @@ class YzTesti(CrmTesti):
         for tablo in (ANAHTAR, SAGLAYICI, GECIS, KULLANIM):
             frappe.db.delete(tablo)
         frappe.db.delete("Singles", {"doctype": depo_modulu.AYAR})
-        # Güvenlik ağı: test sahte sağlayıcı kurmayı unutursa istek ağa çıkmaz. Boş taşıyıcı her isteği reddeder.
+        # Birinci güvenlik ağı: test sahte sağlayıcı kurmayı unutursa istek ağa çıkmaz. Boş taşıyıcı her isteği reddeder.
         yama = patch.object(cagri, "tasiyici", lambda: SahteTasiyici())
         yama.start()
         self.addCleanup(yama.stop)
+        # İkinci güvenlik ağı: test birinci ağı kaldırsa bile gerçek taşıyıcı hata verir. Kilit bu teste bağlı değildir.
+        ag_kilidini_kur()
+        self.assertTrue(ag_kilidi_kurulu(), "Ağ kilidi kurulu değil. Test gerçek sağlayıcıya gidebilir.")
 
     def cagir(self, yontem: str, yol: str, govde=None, sorgu=None):
         durum, cevap, _ = sinama.cagir(yontem, f"yapay-zeka/{yol}", govde, sorgu)

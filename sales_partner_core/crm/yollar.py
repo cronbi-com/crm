@@ -27,6 +27,7 @@ from sales_partner_core.crm import (
     liste_sayfalari,
     mukerrer,
     ozel_alan,
+    pano_gruplari,
     teklif,
     teklif_baglantisi,
     urun,
@@ -275,7 +276,8 @@ YOLLAR = [
     ("GET", r"crm/huni", uc(gorunum.huni)),
     ("GET", r"crm/pivot", uc(gorunum.pivot, sorgu=("satir",))),
     ("GET", r"crm/takvim", uc(gorunum.takvim, sorgu=("ay", "kayit_turu", "kapsam", "olay"))),
-    ("GET", r"crm/gruplar", uc(gorunum.gruplar, sorgu=("liste",))),
+    # Yeni sorgu değeri yoksa yanıt eskisiyle aynıdır. Varsa pano sınırlı gelir: `pano_gruplari.py`.
+    ("GET", r"crm/gruplar", uc(pano_gruplari.gruplar, sorgu=("liste", "kart_boyutu", "kart_sayfasi", "grup", "sutun_sayfasi", "sutun_boyutu", "ara"))),
     ("GET", r"crm/aday-hunisi", uc(gorunum.aday_hunisi)),
     ("GET", r"crm/sayim", uc(gorunum.sayim, sorgu=("liste",))),
     ("GET", r"crm/liste-hunisi", uc(gorunum.liste_hunisi, sorgu=("liste",))),

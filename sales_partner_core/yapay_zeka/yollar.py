@@ -24,6 +24,7 @@ from sales_partner_core.yapay_zeka import (
     hakedis_ozeti,
     uretken,
 )
+from sales_partner_core.yapay_zeka import denetim as yz_denetim
 from sales_partner_core.yapay_zeka.cekirdek import belge
 
 KOD = r"(?P<kod>[a-z0-9][a-z0-9_-]{0,63})"
@@ -139,18 +140,41 @@ def belge_sonuc(isi: str) -> Response:
     return _json(belge_isi.sonuc(crm_baglami(), isi))
 
 
+def _denetimli(b, ozellik_adi: str, is_, kayit) -> dict:
+    """Özelliği çalıştırır ve isteği denetim kaydına yazar. Reddedilen istek satır yazmaz: iş hata verir.
+
+    `kayit` cevabın gövdesinden kaydın türünü ve kodunu çıkarır. Satır `yapay_zeka/denetim.py` dosyasında yazılır.
+    `GET` isteğinde de satır kalır: yazan işlev Frappe'ye yazıyı kesinleştirmesini söyler.
+    """
+    with yz_denetim.izle() as iz:
+        govde = is_()
+    yz_denetim.istegi_yaz(b, ozellik_adi, kayit, govde, iz)
+    return govde
+
+
+def _govdedeki_kayit(govde: dict) -> tuple:
+    return govde.get("kayit_turu"), govde.get("kayit_kodu")
+
+
+def _aciklanan_kayit(govde: dict) -> tuple:
+    return yz_denetim.kayit_kimligi(govde["nesne"], govde["kimlik"])
+
+
 def alan_onerisi() -> Response:
     """Tek alan için öneri. Kayda yazmaz: öneriyi kullanıcı formun kendi kaydetme ucuyla kaydeder."""
-    return _json(alan_asistani.alan_onerisi(crm_baglami(), _secret_govde()))
+    b = crm_baglami()
+    return _json(_denetimli(b, "alan-onerisi", lambda: alan_asistani.alan_onerisi(b, _secret_govde()), _govdedeki_kayit))
 
 
 def form_onerisi() -> Response:
-    return _json(alan_asistani.form_onerisi(crm_baglami(), _secret_govde()))
+    b = crm_baglami()
+    return _json(_denetimli(b, "form-onerisi", lambda: alan_asistani.form_onerisi(b, _secret_govde()), _govdedeki_kayit))
 
 
 def crm_aciklamasi(tur: str, kimlik: str) -> Response:
     """CRM kaydının, listesinin, raporunun ya da sayısının açıklaması. Hakediş türleri bu uca düşmez."""
-    return _json(aciklama.acikla(crm_baglami(), f"crm-{tur}", kimlik, frappe.request.args.get("donem")))
+    b = crm_baglami()
+    return _json(_denetimli(b, "aciklama", lambda: aciklama.acikla(b, f"crm-{tur}", kimlik, frappe.request.args.get("donem")), _aciklanan_kayit))
 
 
 def aciklama_turleri() -> Response:
@@ -161,28 +185,37 @@ def ozet_getir(nesne: str, kimlik: str) -> Response:
     """Kaydın özeti. CRM türünde açıklamayla aynı gövdedir. Hakediş türünde kurallı açıklamanın üstüne özet eklenir."""
     if nesne.startswith("crm-"):
         b = crm_baglami()
-        govde, veri = aciklama.kural_aciklamasi(b, nesne, kimlik)
-        return _json(aciklama.zenginlestir(b, govde, veri, "ozet"))
+
+        def crm_ozeti() -> dict:
+            govde, veri = aciklama.kural_aciklamasi(b, nesne, kimlik)
+            return aciklama.zenginlestir(b, govde, veri, "ozet")
+
+        return _json(_denetimli(b, "ozet", crm_ozeti, _aciklanan_kayit))
     # Hakediş türünde oturum hakediş uçlarındaki gibi okunur: CRM izni aranmaz.
-    return _json(hakedis_ozeti.ozetle(baglam_al(), nesne, kimlik, frappe.request.args.get("ortak")))
+    b = baglam_al()
+    return _json(_denetimli(b, "ozet", lambda: hakedis_ozeti.ozetle(b, nesne, kimlik, frappe.request.args.get("ortak")), lambda govde: yz_denetim.kayit_kimligi(nesne, kimlik)))
 
 
 def taslak_yaz() -> Response:
     """Taslak metni. Hiçbir şey gönderilmez ve kayda yazılmaz."""
-    return _json(uretken.taslak(crm_baglami(), _secret_govde()))
+    b = crm_baglami()
+    return _json(_denetimli(b, "taslak", lambda: uretken.taslak(b, _secret_govde()), _govdedeki_kayit))
 
 
 def siradaki_adim(tur: str, kimlik: str) -> Response:
-    return _json(uretken.siradaki_adim(crm_baglami(), tur, kimlik))
+    b = crm_baglami()
+    return _json(_denetimli(b, "siradaki-adim", lambda: uretken.siradaki_adim(b, tur, kimlik), _govdedeki_kayit))
 
 
 def rapor_anlatisi(tur: str) -> Response:
-    return _json(uretken.rapor_anlatisi(crm_baglami(), tur))
+    b = crm_baglami()
+    return _json(_denetimli(b, "rapor-anlatisi", lambda: uretken.rapor_anlatisi(b, tur), lambda govde: (yz_denetim.TUR_RAPOR, govde["rapor"])))
 
 
 def suzgec_coz() -> Response:
     """Düz cümleden denetlenmiş süzgeç nesnesi. SQL dönmez."""
-    return _json(akilli_suzgec.coz(crm_baglami(), _secret_govde()))
+    b = crm_baglami()
+    return _json(_denetimli(b, "akilli-suzgec", lambda: akilli_suzgec.coz(b, _secret_govde()), lambda govde: (yz_denetim.TUR_LISTE, govde["ekran"])))
 
 
 def suzgec_ekranlari() -> Response:

@@ -25,6 +25,8 @@ ADLAR = {
     "gorev": ("görev", "görevin"),
     "talep": ("talep", "talebin"),
 }
+# Pano sütunlarının sayaç cümlesi de aynı kalıbı kullanır: `pano_gruplari.py`.
+SUTUN_ADLARI = ("sütun", "sütunun")
 _TAM_SAYI = re.compile(r"[0-9]{1,9}")
 
 
@@ -35,6 +37,14 @@ class SayfaGecersiz(ValueError):
 def _tam_sayi(deger) -> int | None:
     metin = str(deger)
     return int(metin) if _TAM_SAYI.fullmatch(metin) else None
+
+
+def sayi_oku(deger, en_az: int = 1, en_cok: int | None = None) -> int | None:
+    """Sorgu değerini tam sayı olarak okur. Değer tam sayı değilse ya da aralığın dışındaysa `None` döner."""
+    sayi = _tam_sayi(deger)
+    if sayi is None or sayi < en_az or (en_cok is not None and sayi > en_cok):
+        return None
+    return sayi
 
 
 def sayfa_oku(sayfa, sayfa_boyutu) -> tuple[int, int] | None:
@@ -72,9 +82,9 @@ def sayi_metni(sayi: int) -> str:
     return f"{sayi:,}".replace(",", ".")
 
 
-def sayfa_cumlesi(liste: str, toplam: int, gorunen: int) -> str:
-    """Sayaç cümlesi. Örnek: "5.100 adayın 50 tanesi görünüyor."."""
-    yalin, ekli = ADLAR[liste]
+def sayac_cumlesi(adlar: tuple[str, str], toplam: int, gorunen: int) -> str:
+    """Sayaç cümlesinin dört kalıbı. `adlar` sayılan şeyin yalın ve ekli adıdır. Örnek: `("sütun", "sütunun")`."""
+    yalin, ekli = adlar
     if toplam <= 0:
         return f"Gösterilecek {yalin} yok."
     if toplam == 1:
@@ -84,8 +94,13 @@ def sayfa_cumlesi(liste: str, toplam: int, gorunen: int) -> str:
     return f"{sayi_metni(toplam)} {ekli} {sayi_metni(gorunen)} tanesi görünüyor."
 
 
-def sayfa_bilgisi(liste: str, toplam: int, istek: tuple[int, int]) -> dict:
-    """Yanıttaki `sayfalama` alanı. Sayılar süzgeçten ve aramadan geçen bütün kayıtları kapsar."""
+def sayfa_cumlesi(liste: str, toplam: int, gorunen: int) -> str:
+    """Sayaç cümlesi. Örnek: "5.100 adayın 50 tanesi görünüyor."."""
+    return sayac_cumlesi(ADLAR[liste], toplam, gorunen)
+
+
+def sayac_bilgisi(adlar: tuple[str, str], toplam: int, istek: tuple[int, int]) -> dict:
+    """Sayfa bilgisinin altı alanı: sayfa, sayfa boyutu, sayfa sayısı, toplam, görünen ve cümle."""
     sayfa, boyut = istek
     gorunen = min(toplam, sayfa * boyut)
     return {
@@ -94,8 +109,13 @@ def sayfa_bilgisi(liste: str, toplam: int, istek: tuple[int, int]) -> dict:
         "sayfa_sayisi": max(1, -(-toplam // boyut)),
         "toplam": toplam,
         "gorunen": gorunen,
-        "cumle": sayfa_cumlesi(liste, toplam, gorunen),
+        "cumle": sayac_cumlesi(adlar, toplam, gorunen),
     }
+
+
+def sayfa_bilgisi(liste: str, toplam: int, istek: tuple[int, int]) -> dict:
+    """Yanıttaki `sayfalama` alanı. Sayılar süzgeçten ve aramadan geçen bütün kayıtları kapsar."""
+    return sayac_bilgisi(ADLAR[liste], toplam, istek)
 
 
 def dilim(sirali: list, istek: tuple[int, int]) -> list:

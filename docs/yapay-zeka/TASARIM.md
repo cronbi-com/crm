@@ -610,7 +610,7 @@ Web isteği büyük dosyada yine iki iş yapar: dosyayı açar ve özetini hesap
 
 - Gerçek sağlayıcıyla deneme yapılmadı. Bütün testler sahte taşıyıcıyla çalışır.
 - Frappe 16 üzerinde bu turun kodu çalıştırılmadı. Yerel site Frappe 15'tir.
-- Açıklama ve öneri isteklerinin kaydı denetim kaydına yazılmıyor. Kullanım kaydı kayıt kodunu taşımaz.
+- Açıklama ve öneri isteklerinin kaydı denetim kaydına yazılmıyordu. Bu eksik dördüncü turda kapandı: 16.2 bölümü.
 - Saklanan cevabı aşan bir “yeniden üret” sorgusu yok.
 - Kişi, kurum, görev ve teklif listelerinde akıllı süzgeç yok. Bu listelerin backend'de adres süzgeci yok.
 - Dashboard göstergesinin arkasındaki satırlar açıklamaya girmiyor. Gösterge ucu satırları dışarı vermiyor.
@@ -635,3 +635,102 @@ Web isteği büyük dosyada yine iki iş yapar: dosyayı açar ve özetini hesap
 
 Çekirdeğe yeni depolama işlevi eklenmedi. `Depo` protokolü değişmedi.
 `belge.planla` işlevine isteğe bağlı `ilerleme` girdisi eklendi. Eski çağrılar aynen çalışır.
+
+## 16. Dördüncü tur: ağ kilidi ve denetim kaydı
+
+Bu bölüm 24 Aralık 2026 Perşembe günü yazıldı.
+
+### 16.1 Ağ kilidi: testlerin ikinci güvenlik ağı
+
+Bir test sahte taşıyıcıyı unutmuştu. O testte sahte anahtarlı bir istek bilgisayardan çıkmış olabilir.
+Sahte taşıyıcı her testin doğru davranmasına bağlıdır. Bu yüzden ikinci ve bağımsız bir ağ eklendi.
+
+- Ağ kilidi gerçek taşıyıcının `gonder` işlevini kilitler: `IstekTasiyici.gonder`.
+- Kilitli işlev bağlantı açmadan hata verir. Hatanın türü `GercekSaglayiciYasak` türüdür.
+- Tür bilerek `Exception` değildir. Katman beklenmeyen hatayı `except Exception` ile tutar ve kurallı cevap verir.
+  Bu hata o yakalamadan kaçar. Test sessizce geçmez, açık bir hatayla kalır.
+- Kilit `cekirdek/sinama.py` dosyasındadır. Dosya saftır ve çekirdekle birlikte kopyalanır.
+- Belge parçaları iş parçacıklarında gönderilir. Parça döngüsü olağan olmayan hatayı parça hatası saymaz ve yeniden verir.
+  Bu değişiklik `cekirdek/belge.py` dosyasındadır. Eski kod kilidin hatasını "beklenmeyen hata" diye yazıp sürüyordu.
+- Kilidi kaldıran işlev yoktur.
+
+Kilidi dört yer kurar. Biri unutulursa öteki kurar.
+
+| Yer | Hangi çalıştırma? |
+|---|---|
+| Her test dosyasının başındaki `ag_kilidini_kur()` çağrısı | Her çalıştırma. Tek dosya da olsa. |
+| `cekirdek/__init__.py` dosyasındaki `load_tests` kancası | `python -m unittest discover` |
+| `hooks.py` dosyasındaki `before_tests` kancası | `bench run-tests`. `--skip-before-tests` ile atlanır. |
+| Ortak test sınıfı `YzTesti` | Frappe tarafındaki yapay zekâ testleri. |
+
+Yönlendirici yardımcısı ve CRM testlerinin ortak dosyası da kilidi kurar. Böylece öteki paketlerin testleri de korunur.
+
+Kilidi atlayan dosyayı `ag_kilidi_ihlalleri` denetimi yakalar. Denetim üç kurala bakar:
+
+1. Her test dosyası yüklenirken `ag_kilidini_kur()` çağırır.
+2. Hiçbir test dosyası gerçek taşıyıcının `gonder` işlevini değiştirmez ve asıl işleve uzanmaz.
+3. Hiçbir test dosyası ağ kitaplığı yüklemez. Çalışan sunucuya istek atan dosya adıyla izin alır.
+
+Denetim dosyanın metnine bakar. Çalışırken kurulan adı ve `importlib` ile yüklenen kitaplığı göremez.
+Asıl koruma kilidin kendisidir.
+
+Gerçek taşıyıcının kendi testi asıl işlevi `asil_tasiyici` bloğuyla açar. Blok yalnız elle kurulmuş sahte `requests` modülünü kabul eder.
+
+Kilit yalnız testlerde vardır. Uygulama kodu kilidi kurmaz ve test yardımcısını yüklemez.
+Bunu iki test yeni bir Python sürecinde dener: `cekirdek/test_ag_kilidi.py` ve `yapay_zeka/test_guvenlik_agi.py`.
+
+Bir sınır vardır. `test_yz_http.py` çalışan sunucuya istek atar. Sunucu ayrı bir süreçtir ve kilit oraya uzanmaz.
+O dosya kendi önlemini taşır. Dosya anahtar deneme ucunu çağırmaz. Sitede anahtar varsa özellik testini atlar.
+
+### 16.2 Yapay zekâ isteklerinin denetim kaydı
+
+Her yapay zekâ isteği CRM denetim kaydına bir satır yazar. Tablo `SP CRM Denetim` tablosudur.
+
+- Satırı `yapay_zeka/denetim.py` yazar. Yol tablosundaki özellik uçları bu dosyayı çağırır.
+- Özellik çalıştırıcısı (`ozellik.py`) modelin cevabını bir ize yazar: sağlayıcı, model ve belirteç sayıları.
+- İz istek boyunca yaşar ve içerik taşımaz. Uç cevabı aldıktan sonra satırı yazar.
+- Cevabı veren ve nedenin kodu cevabın gövdesinden okunur. Böylece satır kullanıcının gördüğü etiketi taşır.
+
+Tabloya sekiz alan eklendi: `kayit_turu`, `yz_ozellik`, `yz_kaynak`, `yz_neden`, `yz_saglayici`, `yz_model`,
+`yz_girdi_belirtec` ve `yz_cikti_belirtec`. İşlem türlerine `yapay-zeka` eklendi.
+
+Satırda istemin metni ve modelin cevabı yoktur. Satırda kaydın alan değerleri, kaydın adı ve anahtar da yoktur.
+
+Okuma kuralı denetim kaydının kuralıdır:
+
+- Satırı yalnız işletme sahibi okur ve yalnız kendi projesinin satırlarını görür.
+- Sağlayıcının ve modelin adı saklanır. Okuyana yalnız adları görme izni varsa döner: `adlari_gorur`.
+
+Dört özellik ucu `GET` isteğidir. Frappe `GET` isteğinin yazdıklarını geri alır.
+Yazan işlev Frappe'ye yazıyı kesinleştirmesini söyler: `frappe.local.flags.commit`.
+
+Satır yazılamazsa cevap yine döner:
+
+- Yazma bir geri alma noktasının içindedir. Hata olursa yalnız o yazı geri alınır.
+- Hata Frappe'nin hata kaydına yazılır. Kayda değişken değerleri yazılmaz.
+
+Belge çözümlemesinin satırını arka plan işi yazar. İş çalışma bitince yazar.
+Belirteç sayısı o çalışmanın harcadığıdır. Parça deposu çalışmanın yazdığı her parçanın belirtecini toplar.
+Yeniden denenen parçanın iki denemesi de sayılır: ikisi de ödenmiştir.
+Bu satırda sağlayıcının ve modelin adı yoktur. Bir iş birkaç sağlayıcıyla çalışabilir.
+
+### 16.3 Dördüncü turda yapılmayanlar
+
+- Asistan soruları (`/asistan/sor` ve çalışmalar) CRM denetim kaydına yazılmıyor. Bu istekler `SP Denetim Kaydi` tablosundadır.
+- Belge çözümlemesi başlatılınca satır yazılmıyor. Satır çalışma bitince yazılır. İşçi ölürse satır yazılmaz.
+- Reddedilen istek satır yazmıyor. Örneğin göremediği kaydı isteyen kullanıcının isteği kayda girmez.
+- Frappe 16 üzerinde bu turun kodu çalıştırılmadı. Yerel site Frappe 15'tir.
+
+### 16.4 Dördüncü turun dosyaları
+
+| Dosya | İşi |
+|---|---|
+| `cekirdek/sinama.py` | Ağ kilidi, `asil_tasiyici` bloğu ve `ag_kilidi_ihlalleri` denetimi |
+| `cekirdek/__init__.py` | `load_tests` kancası |
+| `cekirdek/belge.py` | Parça döngüsü olağan olmayan hatayı yutmaz |
+| `cekirdek/test_ag_kilidi.py` | Ağ kilidinin saf testleri |
+| `yapay_zeka/test_guvenlik_agi.py` | Ağ kilidinin Frappe tarafındaki testleri |
+| `yapay_zeka/denetim.py` | Yapay zekâ isteğinin denetim satırı |
+| `yapay_zeka/test_yz_denetimi.py` | Denetim satırının testleri |
+
+Çekirdekte dosya değişti. Özet listesi yenilendi: `kopya.json`. Çekirdeği kopyalayan uygulama klasörü yeniden kopyalamalıdır.

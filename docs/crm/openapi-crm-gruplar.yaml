@@ -1,0 +1,150 @@
+# `GET /crm/gruplar` ucunun OpenAPI parçası. Yol `/api/v1` altındadır.
+# Bu dosya frontend deposundaki `api/openapi.yaml` dosyasına eklenecek parçadır.
+# Hata gövdesi öteki uçlardaki `Hata` şemasıdır: {kod, mesaj}.
+# Sözleşmenin yalın anlatımı frontend ekibine verilen sözleşme notundadır: 10 numaralı sözleşme değişikliği.
+openapi: 3.1.0
+info:
+  title: Sales Partner Core, pano sütunları
+  version: 0.1.0
+  description: >-
+    Pano sütunları iki biçimde gelir. Yeni sorgu değerlerinden hiçbiri gönderilmezse yanıt eski biçimdedir: `CrmGrupListesi`.
+    Yeni sorgu değerlerinden biri gönderilirse yanıt sınırlı biçimdedir: `CrmSinirliGrupListesi`.
+    Yeni sorgu değerleri şunlardır: `kart_boyutu`, `kart_sayfasi`, `grup`, `sutun_sayfasi`, `sutun_boyutu` ve `ara`.
+    Bütün sayıları ve sayaç cümlelerini backend hesaplar. Frontend cümleyi olduğu gibi gösterir.
+    Sayılar yalnız kullanıcının görebildiği kayıtları kapsar. Başka projenin kaydı hiçbir sayıya girmez.
+paths:
+  /crm/gruplar:
+    get:
+      operationId: crmGruplariGetir
+      summary: Bir listenin pano sütunlarını getirir.
+      parameters:
+        - name: liste
+          in: query
+          required: true
+          description: Gruplanacak liste. Adaylar duruma, kişiler kuruma, kurumlar şehre, görevler güne göre gruplanır.
+          schema: {type: string, enum: [aday, kisi, kurum, gorev]}
+        - name: kart_boyutu
+          in: query
+          required: false
+          description: Bir sütunda gelen en çok kart sayısı. Tek sütun isteğinde kart sayfasının boyutudur.
+          schema: {type: integer, minimum: 1, maximum: 200, default: 10}
+        - name: sutun_sayfasi
+          in: query
+          required: false
+          description: Gelen sütun sayfası. `grup` ile birlikte gönderilmez.
+          schema: {type: integer, minimum: 1, maximum: 999999999, default: 1}
+        - name: sutun_boyutu
+          in: query
+          required: false
+          description: Bir sütun sayfasındaki en çok sütun sayısı. `grup` ile birlikte gönderilmez.
+          schema: {type: integer, minimum: 1, maximum: 200, default: 12}
+        - name: grup
+          in: query
+          required: false
+          description: Sütunun kodu. Gönderilirse yalnız o sütun gelir. Kod, önceki cevaptaki `gruplar[].kod` değeridir.
+          schema: {type: string, minLength: 1, maxLength: 140}
+        - name: kart_sayfasi
+          in: query
+          required: false
+          description: Sütunun gelen kart sayfası. Yalnız `grup` ile birlikte gönderilir.
+          schema: {type: integer, minimum: 1, maximum: 999999999, default: 1}
+        - name: ara
+          in: query
+          required: false
+          description: >-
+            Aranan metin. Liste ucunun aradığı alanlarda aranır: adayda ve kişide ad ile kurum adı, kurumda ad ile şehir,
+            görevde başlık ile bağlı kaydın adı. Büyük ve küçük harf Türkçe kurala göre eşlenir.
+            Uzun metin reddedilmez: backend metnin ilk 80 harfini arar.
+          schema: {type: string}
+      responses:
+        "200":
+          description: Pano sütunları. Yeni sorgu değeri yoksa eski biçim, varsa sınırlı biçim gelir.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {$ref: "#/components/schemas/CrmGrupListesi"}
+                  - {$ref: "#/components/schemas/CrmSinirliGrupListesi"}
+        "400":
+          description: "Kodlar: liste-gecersiz, kart-gecersiz, sutun-gecersiz, grup-gecersiz"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Hata"}}}
+        "401":
+          description: "Kod: oturum-yok"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Hata"}}}
+        "403":
+          description: "Kod: yetki-yok. Kullanıcının bu listeyi okuma izni yok."
+          content: {application/json: {schema: {$ref: "#/components/schemas/Hata"}}}
+        "404":
+          description: "Kod: grup-yok. İstenen sütun yok ya da kullanıcı o sütunu göremiyor."
+          content: {application/json: {schema: {$ref: "#/components/schemas/Hata"}}}
+components:
+  schemas:
+    Hata:
+      type: object
+      required: [kod, mesaj]
+      properties:
+        kod: {type: string}
+        mesaj: {type: string, description: Ekrana yazılan yalın cümle.}
+    CrmGrup:
+      type: object
+      description: "Eski biçimdeki sütun: grubun adı, sayısı ve bütün kayıtları."
+      required: [kod, ad, sayi, kayit_kodlari]
+      additionalProperties: false
+      properties:
+        kod: {type: string, description: Sütunun kodu.}
+        ad: {type: string, description: Sütunun ekranda yazan adı.}
+        sayi: {type: integer, minimum: 0, description: Sütundaki kayıt sayısı.}
+        kayit_kodlari: {type: array, items: {type: string}, description: Sütundaki bütün kayıtların kodları.}
+    CrmGrupListesi:
+      type: object
+      description: Eski biçim. Yeni sorgu değeri gönderilmezse gelir. Bütün sütunları ve bütün kayıt kodlarını taşır.
+      required: [gruplar, toplam]
+      additionalProperties: false
+      properties:
+        gruplar: {type: array, items: {$ref: "#/components/schemas/CrmGrup"}}
+        toplam: {type: integer, minimum: 0, description: Gruplanan kayıt sayısı.}
+    CrmSayac:
+      type: object
+      description: >-
+        Sayfa bilgisi ve sayaç cümlesi. Alanlar liste uçlarındaki `CrmSayfalama` alanlarıyla aynıdır.
+        Cümlenin dört kalıbı vardır: "Gösterilecek aday yok.", "1 aday görünüyor.", "12 adayın hepsi görünüyor."
+        ve "5.100 adayın 10 tanesi görünüyor.". Sayılar binlik ayırıcısı olarak nokta taşır.
+      required: [sayfa, sayfa_boyutu, sayfa_sayisi, toplam, gorunen, cumle]
+      additionalProperties: false
+      properties:
+        sayfa: {type: integer, minimum: 1, description: Gelen sayfa.}
+        sayfa_boyutu: {type: integer, minimum: 1, maximum: 200, description: Bir sayfadaki en çok öğe sayısı.}
+        sayfa_sayisi: {type: integer, minimum: 1, description: Toplam sayfa sayısı. Hiç öğe yoksa 1 gelir.}
+        toplam: {type: integer, minimum: 0, description: Bütün öğelerin sayısı.}
+        gorunen: {type: integer, minimum: 0, description: İlk sayfadan bu sayfanın sonuna kadar olan öğelerin sayısı. Toplamdan büyük olmaz.}
+        cumle: {type: string, description: Ekrana yazılan sayaç cümlesi. Frontend cümleyi olduğu gibi gösterir.}
+    CrmSinirliGrup:
+      type: object
+      description: "Sınırlı biçimdeki sütun: sütunun adı, bütün kartlarının sayısı ve yalnız istenen sayfanın kartları."
+      required: [kod, ad, sayi, kayit_kodlari, kartlar]
+      additionalProperties: false
+      properties:
+        kod: {type: string, description: Sütunun kodu. Sonraki kartları isterken `grup` değeri olarak gönderilir.}
+        ad: {type: string, description: Sütunun ekranda yazan adı.}
+        sayi: {type: integer, minimum: 0, description: Sütundaki bütün kartların sayısı. Gelen kart sayısı değildir.}
+        kayit_kodlari: {type: array, maxItems: 200, items: {type: string}, description: Gelen sayfadaki kartların kayıt kodları. Sıra sabittir.}
+        kartlar: {$ref: "#/components/schemas/CrmSayac"}
+    CrmSinirliGrupListesi:
+      type: object
+      description: Sınırlı biçim. Yeni sorgu değerlerinden biri gönderilirse gelir.
+      required: [gruplar, toplam, sutunlar, cumle]
+      additionalProperties: false
+      properties:
+        gruplar: {type: array, maxItems: 200, items: {$ref: "#/components/schemas/CrmSinirliGrup"}, description: "Gelen sütunlar, panodaki sırayla. Tek sütun isteğinde yalnız o sütun gelir."}
+        toplam: {type: integer, minimum: 0, description: Bütün sütunlardaki kartların sayısı. Aramadan geçen kartlar sayılır.}
+        sutunlar:
+          description: Sütunların sayfa bilgisi ve sayaç cümlesi. Tek sütun isteğinde `null` gelir.
+          oneOf:
+            - {$ref: "#/components/schemas/CrmSayac"}
+            - {type: "null"}
+        cumle:
+          type: [string, "null"]
+          description: >-
+            Panonun sayaç cümlesi. Toplam bütün sütunlardaki kartları sayar. Görünen sayı, ilk sütun sayfasından bu sayfanın
+            sonuna kadar olan sütunlarda görünen kartları sayar. Her sütunda ilk `kart_boyutu` kart görünür.
+            Tek sütun isteğinde `null` gelir. O cevabın cümlesi `gruplar[0].kartlar.cumle` alanıdır.

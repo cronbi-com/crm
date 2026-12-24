@@ -20,7 +20,7 @@ import frappe
 
 from sales_partner_core.asistan import canli
 from sales_partner_core.baglam import Baglam
-from sales_partner_core.yapay_zeka import cagri
+from sales_partner_core.yapay_zeka import cagri, denetim
 from sales_partner_core.yapay_zeka.cekirdek import havuz, istem, uretim
 from sales_partner_core.yapay_zeka.cekirdek.alan import OneriGecersiz
 from sales_partner_core.yapay_zeka.cekirdek.dogrulama import MetinGecersiz
@@ -117,11 +117,15 @@ def uret(b: Baglam, ad: str, gorev: str, veri: str, dogrula, yapi: dict | None =
     # `expires=True`: değer isteğin yerel belleğinde tutulmaz, süresi Redis'te sayılır.
     sakli = _kasa().get_value(anahtar, expires=True)
     if isinstance(sakli, dict) and "deger" in sakli:
+        # Saklanan cevap döndü: sağlayıcıya gidilmedi ve belirteç harcanmadı. Denetim kaydı adları yine yazar.
+        denetim.cevabi_kaydet(sakli.get("saglayici"), sakli.get("model"))
         etiket = {**uretim.model_etiketi(), "yeniden_kullanildi": True, **_adlar(b, sakli.get("saglayici", ""), sakli.get("model", ""))}
         return Uretilen(model=True, deger=sakli["deger"], etiket=etiket)
     sonuc = cagri.calistir(b, ad, tanim.kademe, istek, ayar=HAVUZ_AYARI)
     if not sonuc.canli:
         return Uretilen(model=False, deger=None, etiket={**uretim.kural_etiketi(uretim.neden_kodu(sonuc.kod)), "yeniden_kullanildi": False})
+    # Model cevap verdi. Cevap denetimden geçmese de belirteç harcandı: denetim kaydı sayıyı yazar.
+    denetim.cevabi_kaydet(sonuc.yanit.saglayici, sonuc.yanit.model, sonuc.yanit.kullanim.girdi, sonuc.yanit.kullanim.cikti)
     try:
         if sonuc.yanit.bitis != BITIS_TAMAM:
             raise CevapGecersiz("yarim")

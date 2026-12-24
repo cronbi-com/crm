@@ -5,6 +5,7 @@ Test yardımcısı `sinama.cagir` aynı kuralı uygular: bayrak kalkmadıysa oku
 Bu dosya iki şeyi dener:
 - Hiçbir `GET` ucu incelenmemiş bir yazı yapmaz. Yazan uçların listesi `YAZAN_UCLAR` değeridir.
 - Yazan uç yazdığında Frappe'ye yazıyı kesinleştirmesini söyler. Yazmadığında söylemez.
+Yapay zekâ isteği olan dört okuma ucu isteği denetim kaydına yazar. Ayrıntılı testleri `yapay_zeka/test_yz_denetimi.py` dosyasındadır.
 Yazının çalışan sunucuda kaldığını `test_okuma_yazilari_http.py` dosyasındaki gerçek HTTP testleri dener.
 
 Kabul cümlesi (hatırlatma): Günü gelen görev sorumlusuna bir kez hatırlatılır. Hatırlatma kodunu korur,
@@ -19,14 +20,25 @@ import frappe
 from sales_partner_core import rest, sinama
 from sales_partner_core.crm import bildirim
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP, CrmTesti
+from sales_partner_core.yapay_zeka import yollar as yapay_zeka_yollari
 
 YAZMA = re.compile(r"^\s*(insert|update|delete|replace)\b", re.I)
+# Yapay zekâ isteği olan okuma uçları: işlev -> örnek yol. Her biri isteği denetim kaydına yazar.
+YAPAY_ZEKA_ORNEKLERI = {
+    yapay_zeka_yollari.siradaki_adim: "yapay-zeka/siradaki-adim/aday/ADY-0001",
+    yapay_zeka_yollari.rapor_anlatisi: "yapay-zeka/rapor-anlatisi/satis",
+    yapay_zeka_yollari.ozet_getir: "yapay-zeka/ozet/crm-aday/ADY-0001",
+    yapay_zeka_yollari.crm_aciklamasi: "aciklama/crm-aday/ADY-0001",
+}
+# Yol deseni -> örnek yol. Desen yol tablosundan okunur: desen değişirse liste kendiliğinden uyar.
+YAPAY_ZEKA_YOLLARI = {desen: YAPAY_ZEKA_ORNEKLERI[is_] for yontem, desen, is_ in yapay_zeka_yollari.OZELLIK_YOLLARI if yontem == "GET" and is_ in YAPAY_ZEKA_ORNEKLERI}
 # Okuma isteğinde yazan uçlar ve yazdıkları. Her biri incelendi ve yazısı kalıcı yapıldı.
 YAZAN_UCLAR = {
     "crm/disa-aktar": "Denetim kaydına bir satır yazar.",
     "crm/bildirimler": "Günü gelen görevin hatırlatmasını yazar.",
     "crm/bildirimler/sayi": "Günü gelen görevin hatırlatmasını yazar.",
     r"taslaklar/(?P<kimlik>[^/]+)": "Hedefi değişen taslağı eskidi yapar ve işlemi kendisi kesinleştirir.",
+    **{desen: "Yapay zekâ isteğini denetim kaydına yazar." for desen in YAPAY_ZEKA_YOLLARI},
 }
 # Süreç içinde çağrılamayan uç. Bu uç oturum belirtecini yazar ve yazıyı kendisi kesinleştirir.
 ATLANAN_UCLAR = {"oturum"}
@@ -62,6 +74,8 @@ class OkumaTesti(CrmTesti):
 class TestGetUclariniTara(OkumaTesti):
     def yol_kur(self, desen: str) -> str:
         """Yol desenindeki değişkenleri örnek değerlerle doldurur."""
+        if desen in YAPAY_ZEKA_YOLLARI:
+            return YAPAY_ZEKA_YOLLARI[desen]
         onek = desen.split("/(?P<")[0].split("/")[-1]
         degerler = {"form": "aday", "ay": "2026-11", "kod": ORNEK_KODLAR.get(onek, "yok")}
         return re.sub(r"\(\?P<(\w+)>[^)]*\)", lambda m: degerler.get(m.group(1), "yok"), desen)
@@ -90,7 +104,10 @@ class TestGetUclariniTara(OkumaTesti):
                     self.assertFalse(bayrak, f"Uç yazmadı ama kesinleştirme istedi. {yer}")
         # İncelenmiş uçlar gerçekten yazıyor. Liste eskirse bu satır söyler.
         # `crm/bildirimler/sayi` listede önce gelir ve hatırlatmaları yazar. Sonraki `crm/bildirimler` isteğine yazacak şey kalmaz.
-        self.assertEqual(sorted(yazanlar), ["crm/bildirimler/sayi", "crm/disa-aktar"])
+        self.assertEqual(len(YAPAY_ZEKA_YOLLARI), 4)
+        self.assertEqual(sorted(yazanlar), sorted(["crm/bildirimler/sayi", "crm/disa-aktar", *YAPAY_ZEKA_YOLLARI]))
+        # Yapay zekâ isteğini beş rol de yapabilir: her rolün isteği yazılır. Sıradaki adımı yalnız kaydı gören rol alır.
+        self.assertEqual(yazanlar[next(d for d, yol in YAPAY_ZEKA_YOLLARI.items() if "rapor-anlatisi" in yol)], {SAHIP, MUHASEBE, OPERASYON, LIDER, ORTAK})
         self.assertTrue(set(yazanlar) <= set(YAZAN_UCLAR))
         for neden in YAZAN_UCLAR.values():
             self.assertTrue(neden.endswith("."))
@@ -101,6 +118,11 @@ class TestGetUclariniTara(OkumaTesti):
             (ORTAK, "crm/disa-aktar", {"tur": "gorev"}, 400),
             (ORTAK, "crm/denetim-kaydi", None, 403),
             (ORTAK, "crm/adaylar/ADY-9999", None, 404),
+            (ORTAK, "aciklama/crm-aday/ADY-9999", None, 404),
+            (ORTAK, "yapay-zeka/siradaki-adim/aday/ADY-9999", None, 404),
+            (ORTAK, "yapay-zeka/rapor-anlatisi/olmayan", None, 404),
+            (ORTAK, "yapay-zeka/ozet/crm-aday/ADY-9999", None, 404),
+            ("Guest", "yapay-zeka/rapor-anlatisi/satis", None, 401),
             ("Guest", "crm/bildirimler/sayi", None, 401),
             ("Guest", "crm/disa-aktar", {"tur": "aday"}, 401),
         ):

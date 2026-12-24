@@ -24,6 +24,9 @@ from sales_partner_core.baglam import baglam_al
 from sales_partner_core.crm.test_crm import SAHIP
 from sales_partner_core.hakedis import yollar
 from sales_partner_core.hakedis.test_frappe import ROLLER, HakedisTesti
+from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
+
+ag_kilidini_kur()
 
 BASKA_ORTAK = "zeynep.dogan.istoc@localhost.test"
 YONETIM = ("sahip", "muhasebe", "operasyon")

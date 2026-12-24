@@ -18,6 +18,7 @@ import frappe
 from sales_partner_core import sinama
 from sales_partner_core.crm.test_crm import MUHASEBE, ORTAK, SAHIP
 from sales_partner_core.yapay_zeka import akilli_suzgec, ozellik, uretken
+from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
 from sales_partner_core.yapay_zeka.test_frappe_tarafi import sahte_saglayici
 from sales_partner_core.yapay_zeka.test_ozellikler import (
     GIZLI_EPOSTA,
@@ -26,6 +27,8 @@ from sales_partner_core.yapay_zeka.test_ozellikler import (
     giden,
     model_yaniti,
 )
+
+ag_kilidini_kur()
 
 
 class TestTaslak(OzellikTesti):

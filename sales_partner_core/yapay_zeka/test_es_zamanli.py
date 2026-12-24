@@ -17,7 +17,10 @@ import frappe
 from sales_partner_core.yapay_zeka.cekirdek import durum as durum_kurallari
 from sales_partner_core.yapay_zeka.cekirdek import hatalar as h
 from sales_partner_core.yapay_zeka.cekirdek.hatalar import Siniflama
+from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
 from sales_partner_core.yapay_zeka.depo import ANAHTAR, FrappeDeposu
+
+ag_kilidini_kur()
 
 KIMLIK = "yz-es-zamanli-deneme"
 IS_SAYISI = 8

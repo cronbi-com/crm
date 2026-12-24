@@ -129,12 +129,19 @@ def _satirlar(kayitlar_: list[dict], secilen: list[dict], satir) -> list[dict]:
 # --- Adaylar ------------------------------------------------------------------------------
 
 
-def aday_dizini(d: Depo, s: Sorgular) -> list[dict]:
-    """Görünen adayların dizini: ad, kurum adı, durum ve sıradaki işin günü."""
+def aday_dizini(d: Depo, s: Sorgular, is_gunu: bool = True) -> list[dict]:
+    """Görünen adayların dizini: ad, kurum adı, durum ve sıradaki işin günü.
+
+    `is_gunu` kapalıysa görev tablosu sorguya bağlanmaz ve gün boş gelir. Pano sütunları günü kullanmaz.
+    """
     t, olcut = s.kapsam.kayit("CRM Lead")
-    gun = _sonraki_is("CRM Lead")
-    sorgu = frappe.qb.from_(t).left_join(gun).on(gun.kayit == t.name)
-    sorgu = sorgu.select(t.name, t.sp_kod, t.lead_name, t.organization, t.status, t.converted, gun.gun).where(olcut)
+    sorgu = frappe.qb.from_(t)
+    alanlar = [t.name, t.sp_kod, t.lead_name, t.organization, t.status, t.converted]
+    if is_gunu:
+        gun = _sonraki_is("CRM Lead")
+        sorgu = sorgu.left_join(gun).on(gun.kayit == t.name)
+        alanlar.append(gun.gun)
+    sorgu = sorgu.select(*alanlar).where(olcut)
     durumlar = {k.name: (k.sp_kod or ADAY_DURUMU_TURDEN.get(k.type, "yeni")) for k in d.aday_durum_kayitlari}
     return [
         {
@@ -143,7 +150,7 @@ def aday_dizini(d: Depo, s: Sorgular) -> list[dict]:
             "ad": x.lead_name or "",
             "kurum_adi": x.organization or "",
             "durum": "donustu" if x.converted else durumlar.get(x.status, "yeni"),
-            "gun": str(x.gun) if x.gun else None,
+            "gun": str(x.gun) if x.get("gun") else None,
         }
         for x in _en_yeniler(sorgu, t).run(as_dict=True)
     ]
@@ -241,10 +248,13 @@ def firsat_panosu(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
 
 
 def kisi_dizini(s: Sorgular) -> list[dict]:
-    """Görünen kişilerin dizini: ad ve görünen kurumun adı."""
+    """Görünen kişilerin dizini: ad, görünen kurumun adı ve kodu. Kurum görünmüyorsa adı ve kodu boştur."""
     t, olcut = s.kapsam.kayit("Contact")
     sorgu, k = _kurum_bagi(s, frappe.qb.from_(t), t.company_name)
-    sorgu = sorgu.select(t.name, t.sp_kod, t.full_name, t.company_name, k.name.as_("kurum"), k.organization_name.as_("kurum_adi")).where(olcut)
+    sorgu = sorgu.select(
+        t.name, t.sp_kod, t.full_name, t.company_name,
+        k.name.as_("kurum"), k.organization_name.as_("kurum_adi"), k.sp_kod.as_("kurum_kodu"),
+    ).where(olcut)  # fmt: skip
     return [
         {
             "_ad": x.name,
@@ -252,6 +262,8 @@ def kisi_dizini(s: Sorgular) -> list[dict]:
             "kod": x.sp_kod,
             "ad": x.full_name or x.name,
             "kurum_adi": (x.kurum_adi or x.kurum) if x.kurum else None,
+            # Pano kişileri kurumun koduna göre sütunlara ayırır: `pano_gruplari.py`.
+            "kurum_kodu": x.kurum_kodu if x.kurum else None,
         }
         for x in _en_yeniler(sorgu, t).run(as_dict=True)
     ]

@@ -687,6 +687,10 @@ class TestKullanicilar(YonetimTesti):
 class TestDenetimKaydi(EpostaTesti, YonetimTesti):
     def setUp(self):
         super().setUp()
+        # Yerel sitede açıklama ya da özet isteyen kişi denetim kaydına yapay zekâ satırı bırakır.
+        # Testler örnek verinin ilk hâlinden başlar. Satırlar test süresince silinir, test bitince geri gelir.
+        frappe.set_user("Administrator")
+        frappe.db.delete(denetim.TABLO, {"eylem": "yapay-zeka"})
         self.ol(SAHIP)
 
     def liste(self, eylem=None, kullanici=None, sayfa=None) -> dict:
@@ -710,13 +714,15 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
                 "cumle": "Kerem Polat “Gül Aydın” adlı adayı Seda Özdemir adlı sorumluya atadı.",
                 "kayit_kodu": "ADY-0005",
                 "kayit_adi": "Gül Aydın",
+                # Yalnız yapay zekâ isteğinin satırında doludur.
+                "yapay_zeka": None,
             },
         )
         self.assertEqual(
             [e["kod"] for e in veri["eylemler"]],
             [
                 "kayit-ekleme", "kayit-degisikligi", "birlestirme", "ice-aktarma", "disa-aktarma", "eposta",
-                "dosya", "ayar", "kullanici", "odeme",
+                "dosya", "ayar", "kullanici", "odeme", "yapay-zeka",
             ],
         )
         self.assertEqual(veri["eylemler"][6], {"kod": "dosya", "ad": "Dosya ekleme ve silme"})

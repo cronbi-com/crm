@@ -20,16 +20,22 @@ from sales_partner_core.crm.test_frappe_yollari_http import (
     GECICI,
     KENDI_UCU,
     SURE,
+    SAHIP,
+    SAHIP2,
     HttpTesti,
     Oturum,
     gecici_kayitlari_supur,
     gecici_kullanici,
 )
+from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
 from sales_partner_core.yapay_zeka.depo import ANAHTAR, SAGLAYICI
+
+ag_kilidini_kur()
 
 GECICI_SAGLAYICI = "gecici-http-deneme"
 KEY_HTTP = "sk-http-TEST-GIZLI-gecici-anahtar-EEEE5555"
 DENETIM = "SP Denetim Kaydi"
+CRM_DENETIMI = "SP CRM Denetim"
 
 
 class TestYzHttp(HttpTesti):
@@ -135,3 +141,52 @@ class TestYzHttp(HttpTesti):
         # Özellik uçları veritabanına kayıt yazmaz: kullanım kaydı yalnız sağlayıcıya gidince yazılır.
         frappe.db.rollback()
         self.assertEqual(frappe.db.count("SP YZ Kullanim"), 0)
+
+    def test_aciklama_isteginin_denetim_satiri_get_isteginden_sonra_kalir(self):
+        """Frappe `GET` isteğinin yazdıklarını geri alır. Açıklama bir `GET` isteğidir ve denetim kaydına satır yazar.
+
+        Süreç içi test bunu göremez: test tek işlemde kalır. Bu test çalışan sunucuya istek atar ve tabloyu ayrı bir işlemde okur.
+        """
+        if frappe.db.count(ANAHTAR) or frappe.db.count(SAGLAYICI):
+            self.skipTest("Sitede sağlayıcı ya da anahtar var. Test gerçek sağlayıcıya istek göndermemek için çalışmadı.")
+
+        def satirlar(eposta: str) -> list:
+            # Önce bu sürecin açık işlemi kapatılır: böylece okuma günceldir.
+            frappe.db.rollback()
+            frappe.set_user("Administrator")
+            alanlar = ["name", "eylem", "proje", "yz_ozellik", "kayit_turu", "kayit_kodu", "yz_kaynak", "yz_neden", "yz_girdi_belirtec", "cumle"]
+            return frappe.get_all(CRM_DENETIMI, filters={"kullanici": eposta}, fields=alanlar, order_by="creation asc, name asc", limit=0)
+
+        eposta, gecici_parola = gecici_kullanici("ortak", "Sales User")
+        kullanici = Oturum(eposta, gecici_parola)
+        self.assertEqual(satirlar(eposta), [])
+        liste = kullanici.al(KENDI_UCU, yol="aciklama/crm-aday-listesi/tum")
+        self.assertEqual((liste.status_code, liste.json()["uretim"]), (200, "kural"), liste.text[:300])
+        (satir,) = satirlar(eposta)
+        self.assertEqual(
+            [satir.eylem, satir.proje, satir.yz_ozellik, satir.kayit_turu, satir.kayit_kodu, satir.yz_kaynak, satir.yz_neden, satir.yz_girdi_belirtec],
+            ["yapay-zeka", "segika", "aciklama", "crm-aday-listesi", "tum", "kural", "anahtar-yok", 0],
+        )
+        self.assertEqual(satir.cumle, "Geçici Test yapay zekâdan açıklama istedi. Yapay zekâ bu sitede bağlı olmadığı için cevabı kurallar hazırladı.")
+        # İkinci okuma ikinci satırı yazar. Yazma isteği de bir satır yazar.
+        anlati = kullanici.al(KENDI_UCU, yol="yapay-zeka/rapor-anlatisi/satis")
+        self.assertEqual(anlati.status_code, 200, anlati.text[:300])
+        suzgec = kullanici.yaz("POST", KENDI_UCU, govde={"ekran": "crm-gorevler", "cumle": "tamamlanan görevler"}, sorgu={"yol": "yapay-zeka/suzgec"})
+        self.assertEqual(suzgec.status_code, 200, suzgec.text[:300])
+        self.assertEqual([(s.yz_ozellik, s.kayit_turu, s.kayit_kodu) for s in satirlar(eposta)], [("aciklama", "crm-aday-listesi", "tum"), ("rapor-anlatisi", "rapor", "satis"), ("akilli-suzgec", "liste", "crm-gorevler")])
+        # Reddedilen, oturumsuz ve yapay zekâ isteği olmayan okuma satır yazmaz.
+        self.assertEqual(kullanici.al(KENDI_UCU, yol="yapay-zeka/siradaki-adim/aday/ADY-YOK").status_code, 404)
+        self.assertEqual(kullanici.al(KENDI_UCU, yol="yapay-zeka/aciklama-turleri").status_code, 200)
+        oturumsuz = requests.get(f"{ADRES}{KENDI_UCU}", params={"yol": "aciklama/crm-aday-listesi/tum"}, headers={"Host": frappe.local.site}, timeout=SURE)
+        self.assertEqual(oturumsuz.status_code, 401)
+        self.assertEqual(len(satirlar(eposta)), 3)
+        # Satırı kendi projesinin sahibi okur. Öteki projenin sahibi ve satırı yazan ortak okuyamaz.
+        kodlar = {s.name for s in satirlar(eposta)}
+        ikinci = self.oturumlar[SAHIP2].al(KENDI_UCU, yol="crm/denetim-kaydi", eylem="yapay-zeka")
+        self.assertEqual(ikinci.status_code, 200, ikinci.text[:300])
+        okunan = [k for k in ikinci.json()["kayitlar"] if k["kod"] in kodlar]
+        self.assertEqual(len(okunan), 3)
+        self.assertEqual(okunan[-1]["yapay_zeka"], {"ozellik": "aciklama", "ozellik_adi": "Açıklama", "kayit_turu": "crm-aday-listesi", "kaynak": "kural", "neden_kodu": "anahtar-yok", "girdi_belirtec": 0, "cikti_belirtec": 0})
+        birinci = self.oturumlar[SAHIP].al(KENDI_UCU, yol="crm/denetim-kaydi", eylem="yapay-zeka")
+        self.assertEqual((birinci.status_code, [k for k in birinci.json()["kayitlar"] if k["kod"] in kodlar]), (200, []))
+        self.assertEqual(kullanici.al(KENDI_UCU, yol="crm/denetim-kaydi").status_code, 403)
