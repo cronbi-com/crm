@@ -36,7 +36,8 @@ describe('AySayfasi', () => {
     adresteCiz('/hakedis/2026-11', 'ortak');
     expect(await screen.findByText('Kasım 2026', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Aylık hakediş');
-    expect(screen.getByText(/Kasım 2026 ayında/)).toHaveTextContent(
+    // Ayın adı kapsam çubuğunda da yazar ve hemen görünür. Cevap cümlesi veriyle birlikte gelir.
+    expect(await screen.findByText(/Kasım 2026 ayında/, {}, { timeout: 4000 })).toHaveTextContent(
       'Kasım 2026 ayında 55.171,75 ₺ kazandınız.',
     );
     expect(

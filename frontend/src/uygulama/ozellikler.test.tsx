@@ -7,8 +7,17 @@ import { ozellikBileseni } from './ozellikYukleyici';
 import { yonlendiriciIleCiz } from '@/test/cizim';
 import { ornekOturum } from '@/test/sahteOturum';
 
+/** Eski "Özet" adresi bir sayfa çizmez. Dashboard'a yönlenir. */
+const YONLENEN = 'yonetim-ozet';
+
+/** Bu ayrıntı sayfaları telefonda kaydın kendisini gösterir. Soru cümlesini yazmaz. */
+const SORUSUZ: readonly string[] = ['musteri', 'yonetim-ortak'];
+
 const sayfalar = [
-  ...ADRESLER.map((a) => ({ kimlik: a.kimlik, ozellik: a.ozellik })),
+  ...ADRESLER.filter((a) => a.kimlik !== YONLENEN).map((a) => ({
+    kimlik: a.kimlik,
+    ozellik: a.ozellik,
+  })),
   { kimlik: BULUNAMADI_KIMLIGI, ozellik: 'hata' as const },
 ];
 
@@ -42,6 +51,6 @@ describe('özellik yer tutucuları', () => {
         { timeout: SAYFA_YUKLEME_BEKLEMESI },
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(soru)).toBeInTheDocument();
+    if (!SORUSUZ.includes(kimlik)) expect(screen.getByText(soru)).toBeInTheDocument();
   });
 });

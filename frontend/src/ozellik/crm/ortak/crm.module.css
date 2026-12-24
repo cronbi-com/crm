@@ -970,7 +970,7 @@ button.takvimGunu {
   margin: var(--sp-bosluk-b1) 0 0;
   padding: 0 0 0 var(--sp-bosluk-b4);
   color: var(--sp-renk-metin);
-  font-size: var(--sp-yazi-yardimci);
+  font-size: var(--sp-yazi-taban);
   font-weight: 400;
   white-space: normal;
 }

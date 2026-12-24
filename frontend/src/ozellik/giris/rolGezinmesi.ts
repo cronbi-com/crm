@@ -15,6 +15,7 @@ import { ADRESLER, type AdresTanimi } from '@/uygulama/adresler';
 
 const HAKEDIS = ['hakedis-aylar', 'hakedis-ay', 'hakedis-satir'] as const;
 const AG = ['ag', 'ag-ortak'] as const;
+const MUSTERI = ['musteriler', 'musteri'] as const;
 const GENEL = ['yardim', 'asistan', 'sohbet'] as const;
 /** Satış takibi (CRM). Ortak kendi kayıtlarını, yönetim ekibi projenin kayıtlarını görür. */
 const CRM = [
@@ -55,7 +56,7 @@ const ORTAK_EKRANLARI = [
   'dashboard',
   'bugun',
   ...HAKEDIS,
-  'musteriler',
+  ...MUSTERI,
   'baglantilar',
   'odemeler',
   'belgeler',
@@ -70,7 +71,7 @@ const PERSONEL_EKRANLARI = [
   'bugun',
   ...HAKEDIS,
   ...AG,
-  'musteriler',
+  ...MUSTERI,
   ...CRM,
   ...GENEL,
 ] as const;

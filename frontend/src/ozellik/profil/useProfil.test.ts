@@ -50,6 +50,7 @@ describe('useProfil', () => {
       demo_yapabilir: true,
     });
     expect(result.current.vergi).toEqual({
+      kod: 'fatura',
       ad: 'Şirket faturası',
       aciklama: 'Ortak her ay hakediş için fatura keser.',
       belgeTuru: 'fatura',

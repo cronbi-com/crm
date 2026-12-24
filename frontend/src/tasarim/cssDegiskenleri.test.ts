@@ -8,6 +8,7 @@ import {
   hareket,
   koyuDurumRenkleri,
   markaliRenkler,
+  yaricap,
   yazi,
   yerlesim,
 } from './tokenlar';
@@ -65,7 +66,7 @@ describe('cssDegiskenleri', () => {
     expect(harita['--sp-oge-arasi']).toBe(`${yerlesim.ogeArasi.normal}px`);
     expect(harita['--sp-bolum-arasi']).toBe(`${yerlesim.bolumArasi.telefon}px`);
     expect(harita['--sp-tablo-dolgu']).toBe(`${yerlesim.tabloHucreDolgusu.rahat}px`);
-    expect(harita['--sp-yaricap-orta']).toBe('8px');
+    expect(harita['--sp-yaricap-orta']).toBe(`${yaricap.orta}px`);
     expect(harita['--sp-yaricap-tam']).toBe('999px');
     expect(harita['--sp-kontrol-yuksekligi']).toBe('44px');
     expect(harita['--sp-dokunma-alani']).toBe('44px');
@@ -105,8 +106,9 @@ describe('cssMetni', () => {
   const metin = cssMetni('istoc');
 
   it('açık seti :root üzerine, koyu seti .sp-koyu üzerine yazar', () => {
-    expect(metin).toMatch(/:root\s*\{[^}]*--sp-renk-zemin:\s*#F6F5F2;/);
-    expect(metin).toMatch(/\.sp-koyu\s*\{[^}]*--sp-renk-zemin:\s*#151515;/);
+    const { acik, koyu } = markaliRenkler('istoc');
+    expect(metin).toMatch(new RegExp(`:root\\s*\\{[^}]*--sp-renk-zemin:\\s*${acik.zemin};`));
+    expect(metin).toMatch(new RegExp(`\\.sp-koyu\\s*\\{[^}]*--sp-renk-zemin:\\s*${koyu.zemin};`));
   });
 
   it('sayfa kenarını genişliğe göre 16, 24 ve 32 piksel yapar', () => {
@@ -179,6 +181,11 @@ describe('kullanılan CSS değişkenleri', () => {
     const tanimli = new Set([
       ...Object.keys(cssDegiskenleri('istoc', 'acik')),
       ...Object.keys(cssDegiskenleri('istoc', 'koyu')),
+      // Bazı değişkenler tokenlardan hesaplanır ve temel stil dosyasında tanımlanır.
+      ...Array.from(
+        readFileSync('src/tasarim/temel.css', 'utf8').matchAll(/^\s*(--sp-[a-z0-9-]+):/gm),
+        (eslesme) => eslesme[1] ?? '',
+      ),
     ]);
     const tanimsiz: string[] = [];
     for (const dosya of kaynakDosyalari('src')) {

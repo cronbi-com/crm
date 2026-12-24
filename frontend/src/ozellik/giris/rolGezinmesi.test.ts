@@ -8,6 +8,8 @@ import {
   SISTEM_YONETICISI_ADRESLERI,
 } from './rolGezinmesi';
 
+/** Eski "Özet" adresi. Yalnız paylaşılmış bağlantılar için durur ve Dashboard'a yönlenir. Menüde yoktur. */
+const ESKI_OZET = 'yonetim-ozet';
 const yonetimAdresleri = ADRESLER.filter((a) => a.bolum === 'yonetim').map((a) => a.kimlik);
 const acikAdresler = ADRESLER.filter((a) => a.acik).map((a) => a.kimlik);
 
@@ -27,7 +29,7 @@ describe('rolGezinmesi', () => {
       ...ROLLER.flatMap((rol) => [...ROL_ADRESLERI[rol]]),
       ...SISTEM_YONETICISI_ADRESLERI,
     ]);
-    for (const adres of ADRESLER.filter((a) => !a.acik)) {
+    for (const adres of ADRESLER.filter((a) => !a.acik && a.kimlik !== ESKI_OZET)) {
       expect(verilen.has(adres.kimlik), adres.kimlik).toBe(true);
     }
   });
@@ -41,8 +43,14 @@ describe('rolGezinmesi', () => {
   });
 
   it('shows every management page to the owner', () => {
-    for (const kimlik of yonetimAdresleri) {
+    for (const kimlik of yonetimAdresleri.filter((k) => k !== ESKI_OZET)) {
       expect(adresGorunurMu('sahip', kimlik), kimlik).toBe(true);
+    }
+  });
+
+  it('keeps the old summary address out of every menu', () => {
+    for (const rol of ROLLER) {
+      expect(adresGorunurMu(rol, ESKI_OZET), rol).toBe(false);
     }
   });
 

@@ -54,9 +54,12 @@ describe('katalog örnekleri', () => {
   it.each(ornekler)(
     '$dosya içindeki "$ad" örneği hatasız ve erişilebilir çizilir',
     async ({ ciz }) => {
-      const { container } = render(<Saglayicilar>{ciz()}</Saglayicilar>);
-      expect(container.childElementCount).toBeGreaterThan(0);
-      const sonuc = await axe.run(container, AXE_AYARLARI);
+      const { container, baseElement } = render(<Saglayicilar>{ciz()}</Saglayicilar>);
+      // Çekmece ve pencere sayfanın sonunda çizilir. O zaman bütün gövdeye bakılır.
+      const cekmece = baseElement.querySelector('[role="dialog"]');
+      const kok = container.childElementCount > 0 ? container : cekmece;
+      expect(kok).not.toBeNull();
+      const sonuc = await axe.run(kok ?? container, AXE_AYARLARI);
       const ihlaller = sonuc.violations.map(
         (ihlal) => `${ihlal.id}: ${ihlal.help} (${ihlal.nodes.map((n) => n.html).join(' | ')})`,
       );
