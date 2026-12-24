@@ -106,6 +106,23 @@ class TestKodUcu(FrappeTestCase):
             imza.imzala(SIR, "crm-deneme", basliklar[imza.BASLIK_ZAMAN], basliklar[imza.BASLIK_OLAY], ham),
         )
 
+    def test_her_panel_kendi_adresi_icin_kod_alir(self):
+        frappe.set_user("Administrator")
+        self.ayarla(sohbet_panel_adresi=f"{PANEL}/\n\n  https://IKINCI.ornek.test\n{PANEL}")
+        self.assertEqual(frappe.db.get_single_value("SP Sohbet Ayarlari", "sohbet_panel_adresi"), f"{PANEL}\nhttps://ikinci.ornek.test")
+        frappe.set_user(KISI)
+        for kaynak, beklenen in ((None, PANEL), (PANEL, PANEL), ("https://ikinci.ornek.test", "https://ikinci.ornek.test")):
+            (durum, _, _), cagri = self.iste(basliklar={"Origin": kaynak} if kaynak else None)
+            self.assertEqual([durum, json.loads(cagri.call_args.kwargs["data"])["origin"]], [200, beklenen])
+        (durum, _, _), cagri = self.iste(basliklar={"Origin": "https://ucuncu.ornek.test"})
+        self.assertEqual([durum, cagri.call_count], [404, 0])
+
+    def test_adreslerden_biri_bozuksa_ayar_kaydedilmez(self):
+        frappe.set_user("Administrator")
+        for bozuk in ("http://ikinci.ornek.test", "https://ikinci.ornek.test/yol", "ikinci"):
+            with self.assertRaises(frappe.ValidationError):
+                self.ayarla(sohbet_panel_adresi=f"{PANEL}\n{bozuk}")
+
     def test_her_istegin_kimligi_yenidir(self):
         kimlikler = {self.iste()[1].call_args.kwargs["headers"][imza.BASLIK_OLAY] for _ in range(3)}
         self.assertEqual(len(kimlikler), 3)

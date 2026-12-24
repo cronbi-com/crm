@@ -34,6 +34,18 @@ def site_adresi(deger: str) -> str:
     return f"{adres.scheme}://{adres.netloc}".lower()
 
 
+def panel_adresleri(deger: str | None) -> list[str]:
+    """Panelin adresleri. Her satırda bir adres vardır. Aynı adres bir kez döner. Bozuk adres `ValueError` verir."""
+    return list(dict.fromkeys(site_adresi(satir) for satir in (deger or "").splitlines() if satir.strip()))
+
+
+def istegin_paneli(adresler: list[str], kaynak: str | None) -> str | None:
+    """İsteğin geldiği panel adresi. Kaynak listede yoksa `None` döner. Kaynak yazılmamışsa ilk adres geçerlidir."""
+    if not kaynak:
+        return adresler[0] if adresler else None
+    return kaynak.lower() if kaynak.lower() in adresler else None
+
+
 def kod_istegi_govdesi(eposta: str, panel_adresi: str, istek_kimligi: str) -> dict:
     """İsteğin gövdesini üretir. Eksik ya da yanlış değer `ValueError` verir."""
     eposta = (eposta or "").strip().lower()

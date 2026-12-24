@@ -12,7 +12,6 @@ class SPSohbetAyarlari(Document):
         for alan, ad in (
             ("sohbet_adresi", "Sohbet sitesinin adresi"),
             ("sohbet_ic_adresi", "Sohbet sitesinin iç adresi"),
-            ("sohbet_panel_adresi", "Panelin adresi"),
         ):
             deger = (self.get(alan) or "").strip()
             if deger:
@@ -21,6 +20,10 @@ class SPSohbetAyarlari(Document):
                 except ValueError:
                     frappe.throw(f"{ad} https://site.ornek.com biçiminde olmalı.")
             self.set(alan, deger)
+        try:
+            self.sohbet_panel_adresi = "\n".join(oturum.panel_adresleri(self.sohbet_panel_adresi))
+        except ValueError:
+            frappe.throw("Panelin adresleri https://site.ornek.com biçiminde olmalı. Her satıra bir adres yazın.")
 
     def get_password(self, fieldname="password", raise_exception=True):
         """Anahtarın değeri hiçbir uçtan okunamaz. Frappe'nin `frappe.client.get_password` ucu bu yöntemi çağırır."""

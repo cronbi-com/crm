@@ -33,9 +33,9 @@
   },
   {
    "fieldname": "sohbet_panel_adresi",
-   "fieldtype": "Data",
-   "label": "Panelin adresi",
-   "description": "Kullanıcının tarayıcıda gördüğü adres. Örnek: https://crm.ornek.com."
+   "fieldtype": "Small Text",
+   "label": "Panelin adresleri",
+   "description": "Kullanıcının tarayıcıda gördüğü adres. Örnek: https://crm.ornek.com. Birden çok adres varsa her satıra bir adres yazın."
   },
   {
    "fieldname": "sohbet_imza_anahtari",
@@ -46,7 +46,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 15:00:00.000000",
+ "modified": "2026-12-24 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP Sohbet Ayarlari",

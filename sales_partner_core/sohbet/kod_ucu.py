@@ -68,15 +68,19 @@ def _ayarlar() -> dict | None:
     sonuc["imza_key"] = get_decrypted_password(AYAR, AYAR, "sohbet_imza_anahtari", raise_exception=False)
     if not all(sonuc.values()):
         return None
+    try:
+        sonuc["panel_adresleri"] = oturum.panel_adresleri(sonuc.pop("sohbet_panel_adresi"))
+    except ValueError:
+        return None
     sonuc["istek_adresi"] = ayar.get("sohbet_ic_adresi") or sonuc["sohbet_adresi"]
     return sonuc
 
 
-def _kod_iste(ayar: dict, eposta: str) -> str | None:
+def _kod_iste(ayar: dict, eposta: str, panel: str) -> str | None:
     """Sohbet sitesinden kod ister. Kod alınamazsa `None` döner ve kayda yalnız hatanın türü yazılır."""
     try:
         basliklar, govde = oturum.kod_istegi(
-            ayar["sohbet_kaynagi"], ayar["imza_key"], eposta, ayar["sohbet_panel_adresi"], str(uuid.uuid4())
+            ayar["sohbet_kaynagi"], ayar["imza_key"], eposta, panel, str(uuid.uuid4())
         )
         yanit = requests.post(
             ayar["istek_adresi"] + KOD_YOLU, data=govde, headers=basliklar, timeout=SURE, allow_redirects=False
@@ -100,9 +104,10 @@ def kod_ver() -> Response:
     ayar = _ayarlar()
     if not ayar:
         return _yanit(404)
-    kaynak = frappe.request.headers.get("Origin")
-    if kaynak and kaynak.lower() != ayar["sohbet_panel_adresi"]:
+    # Kod, isteğin geldiği panel adresi için alınır. Sohbet sitesi kodu yalnız o adrese açar.
+    panel = oturum.istegin_paneli(ayar["panel_adresleri"], frappe.request.headers.get("Origin"))
+    if not panel:
         return _yanit(404)
     _siniri_denetle(frappe.session.user)
-    kod = _kod_iste(ayar, eposta)
+    kod = _kod_iste(ayar, eposta, panel)
     return _yanit(200, {"kod": kod, "adres": ayar["sohbet_adresi"]}) if kod else _yanit(404)
