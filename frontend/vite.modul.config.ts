@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { sohbetDosyalari } from './src/modul/derleme/sohbetDosyalari.ts';
 import { stilKapsamiEklentisi } from './src/modul/derleme/stilKapsami.ts';
 
 /**
@@ -12,6 +13,7 @@ import { stilKapsamiEklentisi } from './src/modul/derleme/stilKapsami.ts';
  * - `crm-modulu-<özet>.js`: modülün gövdesi. React ve antd bunun içindedir.
  * - `<ad>-<özet>.js`: sayfaların tembel parçaları.
  * - `crm-modulu-<özet>.css`: bütün stiller. Giriş dosyası bu adresi modüle verir.
+ * - `sohbet-modul-<özet>/`: sohbetin durağan dosyaları. Sohbet ekranı bunları çalışma anında yükler.
  * - `surum.json`: sürüm bilgisi. Ev sahibi önbelleği bununla aşar.
  *
  * İki derleme vardır:
@@ -20,6 +22,7 @@ import { stilKapsamiEklentisi } from './src/modul/derleme/stilKapsami.ts';
  */
 const ornekVeri = process.env.SP_MODUL_ORNEK_VERI === '1';
 const GIRIS_ADI = 'crm-modulu';
+const sohbet = sohbetDosyalari(fileURLToPath(new URL('./public/sohbet-modul', import.meta.url)));
 
 /** Adı değişmeyen giriş dosyasını ve sürüm bilgisini yazar. */
 function modulGirisi(): Plugin {
@@ -30,7 +33,12 @@ function modulGirisi(): Plugin {
     generateBundle(_secenek, paket) {
       const dosyalar = Object.values(paket);
       const govde = dosyalar.find((d) => d.type === 'chunk' && d.isEntry);
-      const stil = dosyalar.find((d) => d.type === 'asset' && d.fileName.endsWith('.css'));
+      const stil = dosyalar.find(
+        (d) =>
+          d.type === 'asset' &&
+          d.fileName.startsWith(`${GIRIS_ADI}-`) &&
+          d.fileName.endsWith('.css'),
+      );
       if (!govde || !stil) {
         this.error('Modülün gövde ya da stil dosyası çıktıda yok.');
       }
@@ -47,6 +55,7 @@ function modulGirisi(): Plugin {
         '',
       ].join('\n');
       this.emitFile({ type: 'asset', fileName: `${GIRIS_ADI}.js`, source: giris });
+      for (const dosya of sohbet.dosyalar) this.emitFile({ type: 'asset', ...dosya });
       // Sürüm giriş dosyasının özetidir. Gövde ya da stil değişince sürüm de değişir.
       const surum = createHash('sha256').update(giris).digest('hex').slice(0, 12);
       this.emitFile({
@@ -72,7 +81,7 @@ function modulGirisi(): Plugin {
 export default defineConfig({
   // Göreli taban: dosyalar hangi klasörden sunulursa oradan yüklenir.
   base: './',
-  // `public/` klasörü kopyalanmaz. Servis çalışanı (mockServiceWorker.js) modülde kullanılmaz.
+  // `public/` klasörü kopyalanmaz. Sohbet dosyalarını yukarıdaki eklenti ekler. Servis çalışanı (mockServiceWorker.js) modülde kullanılmaz.
   publicDir: false,
   plugins: [react(), modulGirisi()],
   resolve: {
@@ -86,6 +95,7 @@ export default defineConfig({
      * Paketleyici örnek veri dalını ve içe aktardığı dosyaları çıktıdan atar.
      */
     'import.meta.env.VITE_ORNEK_VERI': JSON.stringify(ornekVeri ? 'acik' : 'kapali'),
+    'import.meta.env.VITE_SOHBET_KLASORU': JSON.stringify(sohbet.klasorAdi),
   },
   css: {
     postcss: {

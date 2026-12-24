@@ -9,7 +9,15 @@ import stiller from './sohbet.module.css';
  * Sohbet modülü ayrı bir depodan gelir ve `public/sohbet-modul/` klasöründe durağan dosyadır.
  * Tarayıcı modülü çalışma anında yükler. Böylece sohbet bu uygulamanın paketine girmez.
  */
-const MODUL_ADRESI = `${import.meta.env.BASE_URL}sohbet-modul/`;
+const KLASOR = (import.meta.env.VITE_SOHBET_KLASORU as string | undefined) ?? 'sohbet-modul/';
+const TABAN = import.meta.env.BASE_URL;
+/**
+ * Panele gömülü derlemenin tabanı "./" olur. O zaman klasör sayfanın adresine göre değil,
+ * modülün kendi dosyasına göre bulunur. Panel sayfası başka bir yoldadır.
+ */
+const MODUL_ADRESI = TABAN.startsWith('.')
+  ? new URL(TABAN + KLASOR, import.meta.url).href
+  : TABAN + KLASOR;
 /**
  * Yerel denemede sohbet sitesinin adresi ve kod ucu ortamdan verilebilir.
  * Kurulu sitede ikisi de boştur: adresi ve kodu CRM'in kendi sunucusu verir.

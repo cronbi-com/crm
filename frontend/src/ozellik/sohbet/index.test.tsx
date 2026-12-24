@@ -66,6 +66,22 @@ describe('SohbetSayfasi', () => {
     delete (window as unknown as Pencere).CronbiSohbet;
   });
 
+  it('gömülü derlemede sohbet dosyalarını sayfanın değil modülün klasöründen yükler', async () => {
+    vi.stubEnv('BASE_URL', './');
+    vi.stubEnv('VITE_SOHBET_KLASORU', 'sohbet-modul-abc/');
+    kodUcu({ kod: 'kod-1', adres: 'https://chat.ornek.test' });
+    await sayfayiCiz();
+    const betik = await waitFor(() => {
+      const oge = document.querySelector<HTMLScriptElement>(
+        'script[src*="sohbet-modul-abc/kayit.js"]',
+      );
+      if (!oge) throw new Error('betik yok');
+      return oge;
+    });
+    expect(betik.src.startsWith(window.location.origin)).toBe(false);
+    betik.remove();
+  });
+
   it('sunucu kod vermezse yalın bir cümle yazar ve modülü yüklemez', async () => {
     kodUcu(null);
     await sayfayiCiz();

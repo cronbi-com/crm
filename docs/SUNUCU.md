@@ -2155,6 +2155,7 @@ Tarayıcı bu kodla sohbet sitesinde oturum açar. İşler `sohbet/kod_ucu.py` d
 - Yanıt kodu ve sohbet sitesinin adresini taşır. Panel sohbeti bu adresten açar.
 - Kod alınamazsa yanıt gövdesiz 404 olur. Panel o zaman sohbeti gizler.
 - Misafir 401 alır. 10 dakikada 20 isteği geçen kişi 429 alır.
+- Panele konan CRM modülü sohbet dosyalarını kendi klasöründe taşır. Klasörün adı sürümle değişir.
 
 Ayarlar “SP Sohbet Ayarlari” kaydındadır. Kaydı yalnız sistem yöneticisi açar.
 
