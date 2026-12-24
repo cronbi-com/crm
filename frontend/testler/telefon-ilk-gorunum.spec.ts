@@ -14,7 +14,13 @@ test('320 × 640 ekranda bağlantılarım ana düğmesi ilk görünümdedir', as
   await expect(dugme).toBeVisible();
   const kutu = await dugme.boundingBox();
   expect(kutu, 'ana düğme ölçülebilmeli').not.toBeNull();
-  expect((kutu?.y ?? 0) + (kutu?.height ?? 0)).toBeLessThanOrEqual(640);
+  // Düğme alt sekmelerin de üstünde kalmalı. Sekmelerin altında kalan düğmeye basılamaz.
+  const altSekmeler = await page
+    .locator('nav')
+    .filter({ hasText: 'Daha fazla' })
+    .last()
+    .boundingBox();
+  expect((kutu?.y ?? 0) + (kutu?.height ?? 0)).toBeLessThanOrEqual(altSekmeler?.y ?? 0);
 });
 
 test('320 × 640 ekranda örnek veri şeridi kısa ve okunurdur', async ({ page }) => {

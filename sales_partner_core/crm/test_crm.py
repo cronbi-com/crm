@@ -28,6 +28,7 @@ from sales_partner_core.crm import (
     aktarim,
     arama,
     bildirim,
+    denetim,
     eposta,
     eposta_sablonu,
     gorunum,
@@ -57,6 +58,16 @@ KALEMLER = [
     {"urun_kodu": "URN-0002", "miktar": 2, "iskonto_yuzdesi": 10},
     {"urun_kodu": "URN-0005", "miktar": 1},
 ]
+
+
+# Örnek veri denetim kaydına 30 satır yazar. Sonraki satırları yerel siteyi kullanan kişi bırakır.
+SON_ORNEK_DENETIM = "DNT-0030"
+
+
+def yerel_denetim_satirlarini_ayikla() -> None:
+    """Yerel sitede kalan denetim satırlarını test süresince siler. Test bitince satırlar geri gelir."""
+    frappe.set_user("Administrator")
+    frappe.db.delete(denetim.TABLO, {"name": (">", SON_ORNEK_DENETIM)})
 
 
 class CrmTesti(FrappeTestCase):

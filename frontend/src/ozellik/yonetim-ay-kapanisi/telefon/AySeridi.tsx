@@ -48,7 +48,7 @@ export function AySeridi({ ayAdi, gunler, seciliGun, gunSec }: AySeridiOzellikle
           <>
             <span className={stiller.gunAdi} aria-hidden="true">
               {kisaGun.format(new Date(`${gun.tarih}T12:00:00`))}
-            </span>
+            </span>{' '}
             <span className={stiller.gunNo} aria-hidden="true">
               {gun.gunNo}
             </span>
@@ -71,10 +71,12 @@ export function AySeridi({ ayAdi, gunler, seciliGun, gunSec }: AySeridiOzellikle
               <button
                 type="button"
                 {...ortak}
-                aria-label={t('yonetim-ay-kapanisi:takvim.serit.gunOlayli', {
-                  tarih: tarih(gun.tarih),
-                  sayi: sayi(gun.olaySayisi),
-                })}
+                // Okunan ad, düğmede görünen "Per 1" yazısıyla başlar. Sesle komut veren kişi
+                // düğmeyi gördüğü yazıyla çağırabilir.
+                aria-label={`${kisaGun.format(new Date(`${gun.tarih}T12:00:00`))} ${gun.gunNo}, ${t(
+                  'yonetim-ay-kapanisi:takvim.serit.gunOlayli',
+                  { tarih: tarih(gun.tarih), sayi: sayi(gun.olaySayisi) },
+                )}`}
                 aria-current={gun.bugun ? 'date' : undefined}
                 onClick={() => gunSec(gun.tarih)}
               >

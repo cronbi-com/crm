@@ -9,9 +9,11 @@ export type BelgeTuru = Sema<'BelgeTuru'>;
 export function useVergiProfilleriSorgusu() {
   return useQuery({
     queryKey: sorguAnahtari.vergiProfilleri(),
-    queryFn: async (): Promise<VergiProfili[]> => {
+    // Ön belleği tür ve ortak ekranları da okur. Bu yüzden sunucunun cevabı olduğu gibi saklanır.
+    queryFn: async () => {
       const { data } = await api.GET('/vergi/profiller');
-      return data?.profiller ?? [];
+      return data ?? { profiller: [] };
     },
+    select: (cevap): VergiProfili[] => cevap.profiller,
   });
 }

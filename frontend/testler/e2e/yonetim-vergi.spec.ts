@@ -131,12 +131,18 @@ test.describe('Vergi profilleri', () => {
     await axeDenetle(page);
   });
 
-  test('klavye: tablo bölgesine Tab ile ulaşılır', async ({ page }) => {
+  test('klavye: tablo bölgesine Tab ile ulaşılır', async ({ page, browserName }) => {
+    // WebKit bağlantılara Option + Tab ile gider.
+    const ileri = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
     await ac(page, YOL, { genislik: MASAUSTU });
     await listeHazir(page);
-    const bolge = page.getByRole('main').getByRole('region').first();
-    for (let i = 0; i < 40; i += 1) {
-      await page.keyboard.press('Tab');
+    const bolge = page.getByRole('region', { name: 'Vergi profilleri listesi tablosu' });
+    // Menü uzundur. Klavye kullanan kişi ilk sıradaki bağlantıyla menüyü atlar.
+    await page.keyboard.press(ileri);
+    await expect(page.getByRole('link', { name: 'Ana içeriğe geçin' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    for (let i = 0; i < 10; i += 1) {
+      await page.keyboard.press(ileri);
       if (await bolge.evaluate((el) => el === document.activeElement)) break;
     }
     await expect(bolge).toBeFocused();

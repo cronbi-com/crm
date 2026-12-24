@@ -116,8 +116,13 @@ test.describe('Ay kapanışı 320 piksel', () => {
     await adimYap(page, 'Ödeme taleplerini açın', 'Ödeme talepleri açıldı.');
     await expect(anaDugme(page)).toHaveCount(0);
     // Düğme kalktı. Odak kaybolmaz, sonuç cümlesine gider.
-    await expect(page.locator('main p[role="status"]')).toBeFocused();
-    const baglanti = page.getByRole('link', { name: 'Ödeme taleplerini görün' });
+    await expect(
+      page.locator('main p[role="status"]').filter({ hasText: 'Ödeme talepleri açıldı.' }),
+    ).toBeFocused();
+    // Takvimde Eylül taleplerinin bağlantısı da vardır. Bakılan bağlantı sıradaki adımdadır.
+    const baglanti = page
+      .getByRole('region', { name: 'Sıradaki adım' })
+      .getByRole('link', { name: 'Ödeme taleplerini görün' });
     await expect(baglanti).toHaveAttribute('href', '/yonetim/odemeler?ay=2026-10');
     await expect(adimlar(page).filter({ hasText: 'Yapıldı' })).toHaveCount(4);
     await expect(page.locator('main [data-katalog="durum-etiketi"]')).toHaveText(

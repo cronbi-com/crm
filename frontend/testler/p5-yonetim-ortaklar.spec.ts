@@ -8,8 +8,8 @@ import { BASLIK_BEKLEME, kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from
  * - Sahip ortaklar listesini açar. Liste "Kim ne kadar kazandırıyor?" sorusunu cevaplar.
  *   Telefonda satırlar, 1024 piksel ve üstünde tablo görünür.
  * - Sahip türe ve ada göre süzer. Süzgeç adrese yazılır. Geri düğmesi önceki listeye döner.
- * - Sahip bir satıra dokunur ve ortağın sayfasını açar. Koyu bölüm ortağın hakedişini
- *   cümleyle söyler. Performans cümleleri, müşteriler ve aylık hakediş görünür.
+ * - Sahip bir satıra dokunur ve ortağın sayfasını açar. Dört rakam hakedişi ve
+ *   müşterileri söyler. Müşteriler, ödemeler ve kurallar ayrı sekmededir.
  * - Muhasebe iki ekranı da görür. Ortak rolü sunucunun "izin yok" mesajını okur.
  * - Hiçbir genişlikte sayfa yana taşmaz, metin 14 pikselden küçük olmaz.
  *   Etkileşimli öğeler en az 44 × 44 pikseldir.
@@ -46,8 +46,14 @@ async function agirIhlaller(page: Page) {
     .map((ihlal) => ({ kural: ihlal.id, ogeler: ihlal.nodes.map((n) => n.target.join(' ')) }));
 }
 
+/** Sonuçların bölümü. Telefonda kartlar, masaüstünde tablo bu bölümde durur. */
 function sonuclar(page: Page) {
-  return page.getByRole('list', { name: 'Ortaklar ve hakedişleri' });
+  return page.getByRole('region', { name: 'Ortaklar ve hakedişleri', exact: true });
+}
+
+/** Ortağın sayfası. Telefonda ayrı sayfadır, masaüstünde listenin yanındaki bölümdür. */
+function ortakSayilari(page: Page) {
+  return page.getByRole('list', { name: 'Ortağın sayıları' });
 }
 
 async function genelDenetim(page: Page) {
@@ -65,6 +71,7 @@ test.describe('ortaklar 320 piksel', () => {
     await ac(page, LISTE);
     await expect(page.locator('h1')).toHaveText('Ortaklar');
     await expect(sonuclar(page)).toBeVisible();
+    await expect(sonuclar(page).getByRole('listitem').first()).toBeVisible();
     await expect(page.locator('main table')).toHaveCount(0);
     await expect(page.getByText(/^\d+ ortak listeleniyor\.$/)).toBeVisible();
     await genelDenetim(page);
@@ -109,45 +116,50 @@ test.describe('ortaklar 320 piksel', () => {
     await ac(page, `${LISTE}?ara=istoc-cozum-02`);
     await sonuclar(page).getByRole('link').first().click();
     await expect(page).toHaveURL(/\/yonetim\/ortaklar\/istoc-cozum-02/);
-    await expect(page.locator('h1')).toHaveText('Bir ortak', { timeout: 45_000 });
+    const baslik = page.getByRole('heading', { level: 1 });
+    await expect(baslik).toHaveText('Sinan Koç', { timeout: 45_000 });
 
-    const koyu = page.locator('[data-katalog="cevap-bolumu"]');
-    await expect(koyu).toHaveCount(1);
-    await expect(koyu).toContainText('bugüne kadar');
-    await expect(koyu).toContainText('Bu ay');
-    await expect(page.getByRole('heading', { name: 'Performans' })).toBeVisible();
+    await expect(ortakSayilari(page).getByRole('listitem')).toHaveCount(4);
+    await expect(ortakSayilari(page)).toContainText('bugüne kadar');
+    await expect(ortakSayilari(page)).toContainText('Bu ay hakediş');
     await expect(
-      page.getByRole('list', { name: 'Performans' }).getByRole('listitem').first(),
+      page.getByRole('region', { name: 'Performans' }).getByRole('listitem').first(),
     ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Müşterileri' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Aylara göre hakediş' })).toBeVisible();
     await expect(page.getByText(/çalışmaya başladı\.$/)).toBeVisible();
     await genelDenetim(page);
 
-    await page.getByRole('link', { name: 'Ortaklara dönün' }).click();
-    await expect(page).toHaveURL(/\/yonetim\/ortaklar$/);
-    await expect(page.locator('h1')).toHaveText('Ortaklar');
+    await page.getByRole('tab', { name: 'Müşteriler' }).click();
+    await expect(
+      page.getByRole('tabpanel', { name: 'Müşteriler' }).getByRole('listitem').first(),
+    ).toBeVisible();
+    await genelDenetim(page);
+
+    await page.getByRole('button', { name: 'Ortaklara dönün' }).click();
+    await expect(page).toHaveURL(/\/yonetim\/ortaklar(\?.*)?$/);
+    await expect(baslik).toHaveText('Ortaklar');
   });
 
-  test('bütün aylar adresle açılır', async ({ page }) => {
-    await ac(page, ORNEK_ORTAK);
-    const aylar = page.getByRole('list', { name: 'Aylara göre hakediş' }).getByRole('listitem');
+  test('bütün aylar adresle açılır, geri düğmesi doğrudan listeye döner', async ({ page }) => {
+    await ac(page, `${LISTE}?ara=istoc-cozum-02`);
+    await sonuclar(page).getByRole('link').first().click();
+    const aylar = page.getByRole('region', { name: 'Aylara göre hakediş' }).getByRole('listitem');
     await expect(aylar).toHaveCount(12);
     await page.getByRole('button', { name: 'Bütün ayları görün' }).click();
     await expect(page).toHaveURL(/aylar=hepsi/);
     expect(await aylar.count()).toBeGreaterThan(12);
     await page.goBack();
-    await expect(aylar).toHaveCount(12);
+    await expect(page).toHaveURL(/\/yonetim\/ortaklar\?ara=istoc-cozum-02$/);
+    await expect(sonuclar(page).getByRole('listitem')).toHaveCount(1);
   });
 
   test('türün alanları şemadaki adlarla görünür', async ({ page }) => {
     await ac(page, '/yonetim/ortaklar/istoc-cozum-01');
-    await expect(page.getByText('Şirket türü')).toBeVisible();
-    await expect(page.getByText('Şahıs şirketi')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Çözüm ortağı' })).toHaveAttribute(
-      'href',
-      '/yonetim/turler/cozum-ortagi',
-    );
+    const bilgiler = page.getByRole('region', { name: 'Ortağın bilgileri' });
+    await expect(bilgiler).toContainText('Şirket türü');
+    await expect(bilgiler).toContainText('Şahıs şirketi');
+    // Vergi profilinin adı yazar. Sistemin iç kodu ("fatura") ekrana çıkmaz.
+    await expect(bilgiler.getByRole('cell', { name: 'Şirket faturası' })).toBeVisible();
   });
 
   test('bilinmeyen kodda bulunamadı durumu görünür', async ({ page }) => {
@@ -161,7 +173,7 @@ test.describe('ortaklar 320 piksel', () => {
     await ac(page, LISTE);
     await expect(sonuclar(page)).toBeVisible();
     await ac(page, ORNEK_ORTAK);
-    await expect(page.locator('[data-katalog="cevap-bolumu"]')).toContainText('bugüne kadar');
+    await expect(ortakSayilari(page)).toContainText('bugüne kadar');
   });
 
   test('ortak rolü izin yok mesajını görür', async ({ page }) => {
@@ -188,17 +200,18 @@ test.describe('ortaklar bütün genişlikler', () => {
       await expect(page.locator('h1')).toHaveText('Ortaklar');
       if (genis) {
         await expect(page.locator('main table')).toBeVisible();
-        await expect(sonuclar(page)).toHaveCount(0);
       } else {
-        await expect(sonuclar(page)).toBeVisible();
+        await expect(sonuclar(page).getByRole('listitem').first()).toBeVisible();
         await expect(page.locator('main table')).toHaveCount(0);
       }
       await genelDenetim(page);
 
       await ac(page, ORNEK_ORTAK);
-      await expect(page.locator('h1')).toHaveText('Bir ortak', { timeout: 45_000 });
-      await expect(page.locator('[data-katalog="cevap-bolumu"]')).toContainText('bugüne kadar');
-      await expect(page.getByRole('heading', { name: 'Müşterileri' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Sinan Koç' })).toBeVisible({
+        timeout: 45_000,
+      });
+      await expect(ortakSayilari(page)).toContainText('bugüne kadar');
+      await expect(page.getByRole('heading', { name: 'Performans' })).toBeVisible();
       await genelDenetim(page);
     });
   }
@@ -208,7 +221,7 @@ test.describe('ortaklar bütün genişlikler', () => {
     await ac(page, `${LISTE}?ara=istoc-cozum-02`);
     await page.locator('main table').getByRole('link').first().click();
     await expect(page).toHaveURL(/\/yonetim\/ortaklar\/istoc-cozum-02/);
-    await expect(page.locator('[data-katalog="cevap-bolumu"]')).toContainText('bugüne kadar');
+    await expect(ortakSayilari(page)).toContainText('bugüne kadar');
   });
 });
 
@@ -220,7 +233,7 @@ test.describe('ortaklar erişilebilirlik', () => {
       await expect(page.getByText(/ortak listeleniyor\.$/)).toBeVisible();
       expect(await agirIhlaller(page), 'liste').toEqual([]);
       await ac(page, ORNEK_ORTAK);
-      await expect(page.getByRole('heading', { name: 'Müşterileri' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Performans' })).toBeVisible();
       expect(await agirIhlaller(page), 'ayrıntı').toEqual([]);
     });
   }

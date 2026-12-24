@@ -27,6 +27,7 @@ from sales_partner_core.crm.test_crm import (
     CrmTesti,
     EkipTesti,
     EpostaTesti,
+    yerel_denetim_satirlarini_ayikla,
 )
 
 DIGER_ORTAK = "zeynep.dogan.istoc@localhost.test"
@@ -1088,6 +1089,9 @@ class TestOrnekApiDavranislari(EpostaTesti, DestekTesti):
     def setUp(self):
         super().setUp()
         self._dosyalar: list[str] = []
+        kullanici = frappe.session.user
+        yerel_denetim_satirlarini_ayikla()
+        frappe.set_user(kullanici)
 
     def tearDown(self):
         # Geri alma dosya kaydını siler ama diskteki dosyayı silmez. Testin yazdığı dosyalar burada silinir.

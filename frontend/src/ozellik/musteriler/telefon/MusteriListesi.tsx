@@ -168,7 +168,7 @@ function Liste({ model }: { model: MusteriListesiModeli }) {
           {model.aramaSonucu}
         </p>
       ) : null}
-      <ul ref={listeRef} className={stiller.liste}>
+      <ul ref={listeRef} className={stiller.liste} role="list">
         {model.kartlar.map((kart) => (
           <MusteriKarti key={kart.kod} kart={kart} />
         ))}

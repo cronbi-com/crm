@@ -54,7 +54,8 @@ test.describe('bağlantılar 320 piksel', () => {
   ] as const) {
     test(`${rol} tek bağlantısını, süresini ve ana kopyalama düğmesini görür`, async ({ page }) => {
       await ac(page, rol);
-      await expect(page.getByText('Paylaşacağınız bağlantı aşağıda.')).toBeVisible();
+      // Tek bağlantı varsa ekran doğrudan bağlantının kartıyla açılır.
+      await expect(page.getByRole('article', { name: 'Sizin bağlantınız' })).toBeInViewport();
       await expect(
         page.getByText(`https://istoc.ornek.test/r/${kod}`, { exact: true }),
       ).toBeVisible();

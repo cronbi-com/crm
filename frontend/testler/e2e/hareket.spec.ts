@@ -479,7 +479,8 @@ test.describe('Hareket, 320 piksel', () => {
   test('antd açılır paneli: yer hemen açılır, yazı kırpılmaz ve panel kapanınca yer hemen kapanır', async ({
     page,
   }) => {
-    await ac(page, '/odemeler', { rol: 'ortak', genislik: IPHONE4 });
+    // Karlılık ekranında "Ayların rakamlarını görün" düğmesi antd açılır panelidir.
+    await ac(page, '/yonetim/karlilik', { rol: 'sahip', genislik: IPHONE4 });
     await expect(page.locator('main .ant-collapse-header').first()).toBeVisible({
       timeout: 15_000,
     });
@@ -487,7 +488,8 @@ test.describe('Hareket, 320 piksel', () => {
 
     const acilis = await paneliOlc(page);
     expect(acilis.genisleme, 'durum hemen güncellenir').toBe('true');
-    const gorunen = acilis.kareler.filter((k) => !k.gizli && k.boy > 0);
+    // Panelin 1 piksellik kenar çizgisi boy sayılmaz.
+    const gorunen = acilis.kareler.filter((k) => !k.gizli && k.boy > PAY);
     const sonBoy = acilis.kareler.at(-1)?.boy ?? 0;
     expect(sonBoy).toBeGreaterThan(0);
     // Yükseklik hareket etmez: içerik göründüğü ilk karede son boyundadır ve hiç kırpılmaz.

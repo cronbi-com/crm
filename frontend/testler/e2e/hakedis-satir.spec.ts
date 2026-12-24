@@ -140,7 +140,8 @@ function genislikTestleri(genislik: Genislik) {
       await olculeriDenetle(page);
       await page.getByRole('link', { name: 'Kasım 2026 hakedişine dönün' }).click();
       await expect(page).toHaveURL(/\/hakedis\/2026-11$/);
-      await expect(page.locator('h1')).toHaveText('Aylık hakediş');
+      // Eski ekran geçiş bitene kadar gizli durur. Yalnız görünen başlık okunur.
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aylık hakediş');
     });
 
     test('dönüş bağlantısı aya döner', async ({ page }) => {

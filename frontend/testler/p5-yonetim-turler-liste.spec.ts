@@ -30,10 +30,18 @@ async function agirIhlaller(page: Page, kapsam?: string) {
 
 async function secenekSec(page: Page, kutu: Locator, secenek: string) {
   await kutu.click();
-  await page
-    .locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: secenek })
-    .first()
-    .click();
+  const liste = page.locator('.ant-select-dropdown:visible');
+  const aranan = liste.locator('.ant-select-item-option', { hasText: secenek }).first();
+  await expect(liste.locator('.ant-select-item-option').first()).toBeVisible();
+  // Kısa ekranda liste kısalır. Alttaki seçenek liste kaydırılınca çizilir.
+  await expect(async () => {
+    if ((await aranan.count()) === 0) {
+      await liste.locator('.ant-select-item-option').first().hover();
+      await page.mouse.wheel(0, 120);
+    }
+    await expect(aranan).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 10_000 });
+  await aranan.click();
 }
 
 /**
@@ -135,14 +143,13 @@ test.describe('Ortak türleri listesi', () => {
       await page.setViewportSize({ width: genislik.width, height: genislik.height });
       await sayfayiAc(page);
       await expect(page.getByText('4 ortak türü var.')).toBeVisible();
-      const tablo = page.locator('table');
-      if (genislik.width >= 1024) {
-        await expect(tablo).toBeVisible();
-      } else {
-        await expect(tablo).toHaveCount(0);
-      }
-      await expect(page.getByRole('link', { name: 'Çözüm ortağı' })).toBeVisible();
-      await expect(page.getByText('Bu türde', { exact: false }).first()).toBeVisible();
+      // Masaüstünde her sütun bir türdür. Telefonda her kart bir türdür.
+      const genis = genislik.width >= 1024;
+      await expect(page.getByRole('columnheader', { name: 'Çözüm ortağı' })).toHaveCount(
+        genis ? 1 : 0,
+      );
+      await expect(page.getByRole('link', { name: 'Çözüm ortağı' }).first()).toBeVisible();
+      if (!genis) await expect(page.getByText('Bu türde 12 ortak var.').first()).toBeVisible();
       await olcumleriDenetle(page);
 
       await page.getByRole('button', { name: 'Yeni tür ekleyin' }).click();

@@ -16,6 +16,13 @@ const AGIR_ETKILER = new Set(['serious', 'critical']);
  */
 type AxeSayfasi = ConstructorParameters<typeof AxeBuilder>[0]['page'];
 
+/**
+ * E-posta önizlemesi güvenlik için kod çalıştırmayan bir çerçevede açılır.
+ * axe çerçevenin içinde kod çalıştırır ve orada hiç bitmez. Bu yüzden çerçevenin içi taranmaz.
+ * Çerçevenin adı ayrıca denetlenir.
+ */
+const KOD_CALISTIRMAYAN_CERCEVE = 'iframe[sandbox]:not([sandbox*="allow-scripts"])';
+
 const SINANAN_GENISLIKLER = GENISLIKLER.filter((g) => g.ad === '320' || g.ad === 'masaustu');
 
 for (const adres of SINANACAK_ADRESLER) {
@@ -25,10 +32,23 @@ for (const adres of SINANACAK_ADRESLER) {
         await page.setViewportSize({ width: genislik.width, height: genislik.height });
         await page.goto(adres.ornekYol);
         await expect(page.locator('h1')).toBeVisible({ timeout: BASLIK_BEKLEME });
+        // Yazılar belirirken bir an soluktur. Tarama yükleme ve hareket bitince yapılır.
+        await expect(page.getByText('Yükleniyor', { exact: true })).toHaveCount(0);
+        await page.waitForFunction(() =>
+          document
+            .getAnimations()
+            .every(
+              (h) => h.playState !== 'running' || h.effect?.getTiming().iterations === Infinity,
+            ),
+        );
 
         const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
           .withTags(ETIKETLER)
+          .exclude(KOD_CALISTIRMAYAN_CERCEVE)
           .analyze();
+        for (const cerceve of await page.locator(KOD_CALISTIRMAYAN_CERCEVE).all()) {
+          await expect(cerceve, 'çerçevenin adı olmalı').toHaveAttribute('title', /\S/);
+        }
         const agirIhlaller = sonuc.violations
           .filter((ihlal) => AGIR_ETKILER.has(ihlal.impact ?? ''))
           .map((ihlal) => ({

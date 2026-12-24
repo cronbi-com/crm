@@ -359,7 +359,6 @@ test.describe('ödemeler 320 x 480 ilk ekran', () => {
     const geri = browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab';
     await rolleAc(page, 'sahip');
     await expect(page.locator('[data-odeme]')).toHaveCount(12);
-    await page.locator('main h1').click();
 
     // İleri yürüyüş: odak ekranın altından gelir. Alt sekmelerin altında kalmamalı.
     const gorulen: string[] = [];

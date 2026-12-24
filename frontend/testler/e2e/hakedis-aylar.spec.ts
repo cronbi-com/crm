@@ -7,11 +7,11 @@ import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
  * Kabul cümlesi:
  * Ortak "/hakedis" adresinde seçili yılın aylarını görür. Önce 320 piksel kabul edilir.
  * Her ayda ay adı, ayrı görünen durum etiketi, kazanç cümlesi ve ödeme günü cümlesi vardır.
- * Yıl adresteki `?yil=` değerinden ya da "Yıl" seçim kutusundan gelir.
- * Telefonda satır listesi, 1024 piksel ve üstünde tablo görünür. Sayfa yana taşmaz.
+ * Yıl adresteki `?yil=` değerinden ya da "Yıl" sekmelerinden gelir.
+ * Telefonda ay kartları, 1024 piksel ve üstünde tablo görünür. Sayfa yana taşmaz.
  * Mevcut müşteri ortakta ekranda hiç "₺", "Ödendi", "ödeme" ve "tutar" sözü yoktur.
  * Her rolde 320 ve 1440 pikselde ciddi ya da kritik axe ihlali yoktur.
- * Tab tuşu yıl seçim kutusuna ve ay bağlantılarına ulaşır.
+ * Tab tuşu yıl sekmelerine ve ay bağlantılarına ulaşır.
  */
 
 /** Ortak geliştirme sunucusu birkaç görevliyle paylaşılır. İlk açılış yavaş olabilir. */
@@ -46,6 +46,16 @@ function ana(page: Page) {
   return page.getByRole('main');
 }
 
+/** Seçili yılın ay kartları. Bölümün adı listenin başlığından gelir. */
+function ayListesi(page: Page, yil: number) {
+  return page.getByRole('region', { name: `${yil} yılının ayları` }).getByRole('list');
+}
+
+/** Yıl sekmesi. Sekmeler tek seçimli gruptur. */
+function yilSekmesi(page: Page, yil: number) {
+  return page.getByRole('radiogroup', { name: 'Yıl' }).getByRole('radio', { name: String(yil) });
+}
+
 /** Ay adı ödeme cümlesinde de geçebilir. Bu yüzden satır, ayın `time` öğesiyle bulunur. */
 function ayOgesi(kap: Locator, ay: string) {
   return kap.getByRole('listitem').filter({ has: kap.page().locator(`time[datetime="${ay}"]`) });
@@ -59,9 +69,9 @@ test.describe('Aylar ekranı 320 piksel', () => {
     await ac(page, '/hakedis', '2026 yılında 11 ayın kaydı var.');
     await expect(page.getByText('Hangi ay ne kadar kazandım?')).toBeVisible();
     await expect(page.getByText('Hakediş, ortak olarak kazandığınız paradır.')).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Yıl' })).toBeVisible();
+    await expect(yilSekmesi(page, 2026)).toBeChecked();
 
-    const liste = page.getByRole('list', { name: '2026 yılının ayları' });
+    const liste = ayListesi(page, 2026);
     await expect(liste).toBeVisible();
     await expect(page.getByRole('table')).toHaveCount(0);
 
@@ -82,16 +92,14 @@ test.describe('Aylar ekranı 320 piksel', () => {
   test('ay bağlantısı ayın sayfasını açar', async ({ page }) => {
     await rolKur(page, 'ortak');
     await ac(page, '/hakedis', '2026 yılında 11 ayın kaydı var.');
-    await ayOgesi(page.getByRole('list', { name: '2026 yılının ayları' }), '2026-11')
-      .getByRole('link')
-      .click();
+    await ayOgesi(ayListesi(page, 2026), '2026-11').getByRole('link').click();
     await expect(page).toHaveURL(/\/hakedis\/2026-11$/, { timeout: ACILIS_SURESI });
   });
 
   test('adresteki yıl gösterilir', async ({ page }) => {
     await rolKur(page, 'ortak');
     await ac(page, '/hakedis?yil=2025', '2025 yılında 10 ayın kaydı var.');
-    await expect(page.getByRole('list', { name: '2025 yılının ayları' })).toBeVisible();
+    await expect(ayListesi(page, 2025)).toBeVisible();
   });
 
   test('geçersiz yılda en yeni yıl gösterilir', async ({ page }) => {
@@ -102,12 +110,8 @@ test.describe('Aylar ekranı 320 piksel', () => {
   test('yıl klavyeyle seçilir ve geri tuşu önceki yıla döner', async ({ page }) => {
     await rolKur(page, 'ortak');
     await ac(page, '/hakedis', '2026 yılında 11 ayın kaydı var.');
-    const secim = page.getByRole('combobox', { name: 'Yıl' });
-    await secim.focus();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.locator('.ant-select-dropdown')).toBeVisible();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
+    await yilSekmesi(page, 2026).focus();
+    await page.keyboard.press('ArrowRight');
     await expect(page).toHaveURL(/\?yil=2025$/);
     await expect(page.getByText('2025 yılında 10 ayın kaydı var.')).toBeVisible();
     await page.goBack();
@@ -117,8 +121,7 @@ test.describe('Aylar ekranı 320 piksel', () => {
   test('yıl fareyle seçilir', async ({ page }) => {
     await rolKur(page, 'ortak');
     await ac(page, '/hakedis', '2026 yılında 11 ayın kaydı var.');
-    await page.getByRole('combobox', { name: 'Yıl' }).click();
-    await page.locator('.ant-select-item-option').filter({ hasText: '2025' }).click();
+    await page.getByRole('radiogroup', { name: 'Yıl' }).getByText('2025').click();
     await expect(page).toHaveURL(/\?yil=2025$/);
     await expect(page.getByText('2025 yılında 10 ayın kaydı var.')).toBeVisible();
   });
@@ -164,7 +167,7 @@ for (const genislik of GENISLIKLER) {
       if (genislik.width >= 1024) {
         const tablo = page.getByRole('table');
         await expect(tablo).toBeVisible();
-        await expect(page.getByRole('list', { name: '2026 yılının ayları' })).toHaveCount(0);
+        await expect(ayListesi(page, 2026)).toHaveCount(0);
         await expect(tablo.getByRole('columnheader', { name: 'Ödeme günü' })).toBeVisible();
         const satir = tablo
           .getByRole('row')
@@ -174,7 +177,7 @@ for (const genislik of GENISLIKLER) {
         await satir.getByRole('link', { name: 'Kasım 2026' }).click();
         await expect(page).toHaveURL(/\/hakedis\/2026-11$/, { timeout: ACILIS_SURESI });
       } else {
-        await expect(page.getByRole('list', { name: '2026 yılının ayları' })).toBeVisible();
+        await expect(ayListesi(page, 2026)).toBeVisible();
         await expect(page.getByRole('table')).toHaveCount(0);
         await denetle(page);
       }
@@ -231,14 +234,15 @@ for (const genislik of GENISLIKLER.filter((g) => g.ad === '320' || g.ad === 'mas
       });
     }
 
-    test('Tab yıl seçim kutusuna ve ay bağlantılarına ulaşır', async ({ page, browserName }) => {
+    test('Tab yıl sekmelerine ve ay bağlantılarına ulaşır', async ({ page, browserName }) => {
       // macOS WebKit Tab ile bağlantıları atlar. Safari'de bağlantıya Option ile Tab ulaşır.
       const sekme = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
       await rolKur(page, 'ortak');
       await ac(page, '/hakedis', '2026 yılında 11 ayın kaydı var.');
-      await page.locator('h1').click();
-      const secim = page.getByRole('combobox', { name: 'Yıl' });
-      const ilkBaglanti = page.locator('a[href="/hakedis/2026-11"]');
+      const secim = yilSekmesi(page, 2026);
+      // Masaüstündeki özet de aynı aya bağlanır. Aranan bağlantı ay listesinin içindedir.
+      const bolum = page.getByRole('region', { name: '2026 yılının ayları', exact: true });
+      const ilkBaglanti = bolum.locator('a[href="/hakedis/2026-11"]');
       let secimeUlasti = false;
       let baglantiyaUlasti = false;
       for (let i = 0; i < 60 && !baglantiyaUlasti; i += 1) {
@@ -248,10 +252,15 @@ for (const genislik of GENISLIKLER.filter((g) => g.ad === '320' || g.ad === 'mas
           baglantiyaUlasti = true;
         }
       }
-      expect(secimeUlasti, 'Tab yıl seçim kutusuna ulaşmalı').toBe(true);
+      expect(secimeUlasti, 'Tab yıl sekmelerine ulaşmalı').toBe(true);
       expect(baglantiyaUlasti, 'Tab ilk ay bağlantısına ulaşmalı').toBe(true);
+      // Kartın yapay zekâ düğmesi araya girebilir. Sıradaki bağlantı bir sonraki aydır.
+      const sonrakiBaglanti = bolum.locator('a[href="/hakedis/2026-10"]');
       await page.keyboard.press(sekme);
-      await expect(page.locator('a[href="/hakedis/2026-10"]')).toBeFocused();
+      if (!(await sonrakiBaglanti.evaluate((o) => o === document.activeElement))) {
+        await page.keyboard.press(sekme);
+      }
+      await expect(sonrakiBaglanti).toBeFocused();
     });
   });
 }

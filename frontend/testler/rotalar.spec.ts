@@ -19,6 +19,18 @@ import {
  * - Görünen her metin en az 14 CSS pikseldir. Gövde metni 16 CSS pikseldir.
  * - Gövde yazı tipi Roboto ile başlar ve Roboto yüklenmiştir.
  */
+/**
+ * Bazı sayfalarda başlık genel ad değildir. Kişinin sayfasında başlık kişinin adıdır.
+ * Masaüstünde ayrıntı listenin yanında açılır. Bu yüzden orada listenin başlığı görünür.
+ * Eski "Özet" adresi Dashboard sayfasına yönlenir.
+ */
+const OZEL_BASLIKLAR: Record<string, { telefon?: string; masaustu?: string }> = {
+  musteri: { telefon: 'Arslan Elektrik', masaustu: 'Müşterilerim' },
+  'ag-ortak': { masaustu: 'Ağım' },
+  'yonetim-ozet': { telefon: 'Dashboard', masaustu: 'Dashboard' },
+  'yonetim-ortak': { telefon: 'Zeynep Doğan', masaustu: 'Ortaklar' },
+};
+
 for (const adres of SINANACAK_ADRESLER) {
   test.describe(`${adres.kimlik} (${adres.ornekYol})`, () => {
     for (const genislik of GENISLIKLER) {
@@ -29,7 +41,9 @@ for (const adres of SINANACAK_ADRESLER) {
         const baslik = page.locator('h1');
         await expect(baslik).toHaveCount(1, { timeout: BASLIK_BEKLEME });
         await expect(baslik).toBeVisible();
-        await expect(baslik).toHaveText(adresMetni(adres, 'baslik'));
+        const ozel =
+          OZEL_BASLIKLAR[adres.kimlik]?.[genislik.width >= 1024 ? 'masaustu' : 'telefon'];
+        await expect(baslik).toHaveText(ozel ?? adresMetni(adres, 'baslik'));
 
         await expect(page.getByText('Örnek veri').filter({ visible: true }).first()).toBeVisible();
 

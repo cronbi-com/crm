@@ -245,7 +245,7 @@ function OzetSekmesi({
     {
       key: 'vergi',
       label: t('yonetim-ortaklar:ayrinti.vergiProfili'),
-      children: ortak.vergi_profili_kodu,
+      children: model.vergiProfili,
     },
     { key: 'eposta', label: t('yonetim-ortaklar:ayrinti.eposta'), children: ortak.eposta },
     ...model.alanlar.map((alan) => ({

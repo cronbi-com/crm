@@ -89,6 +89,11 @@ describe('alanSatirlari', () => {
 });
 
 describe('useOrtakSayfasi', () => {
+  it('vergi profilinin kodunu değil adını verir', async () => {
+    const { result } = ciz('istoc-cozum-05');
+    await waitFor(() => expect(result.current.vergiProfili).toBe('Şirket faturası'));
+  });
+
   it('sahip ortağın ayrıntısını ve şemadan adlandırılmış alanlarını görür', async () => {
     const { result } = ciz('istoc-cozum-01');
     expect(result.current.durum).toBe('yukleniyor');

@@ -2,7 +2,7 @@
  * Kabul cümlesi:
  * Murat Bey /yonetim/odemeler ekranında bir ayın bütün ödeme taleplerini görür.
  * Her talepte KDV hariç tutar, KDV, stopaj, ödenecek tutar ve belge durumu ayrı ayrı yazar.
- * Süzgeçler adreste durur.
+ * Süzgeçler adreste durur. Telefonda yalnız ay seçilir, öteki süzgeçler cümleyle yazılır.
  * Murat Bey bekleyen talepleri bir onay penceresinden sonra topluca onaylar.
  */
 import { expect as temelExpect, test, type Locator, type Page } from '@playwright/test';
@@ -39,7 +39,6 @@ async function ac(
 }
 
 const EYLUL = '/yonetim/odemeler?ay=2026-09';
-const LISTE_ADI = /ödeme talepleri$/;
 const MASAUSTU = GENISLIKLER[GENISLIKLER.length - 1];
 
 /** Açılış hareketi bitmeden erişilebilirlik taraması yapılmaz. */
@@ -53,11 +52,11 @@ function ana(page: Page): Locator {
   return page.locator('main');
 }
 
-/** Telefonda satır listesinin, masaüstünde tablonun satırları. */
+/** Telefonda talep kartları, masaüstünde tablonun satırları. */
 function satirlar(page: Page): Locator {
-  const liste = ana(page).getByRole('list', { name: LISTE_ADI }).getByRole('listitem');
+  const kartlar = ana(page).getByRole('article');
   const tablo = ana(page).locator('tbody tr.ant-table-row');
-  return liste.or(tablo);
+  return kartlar.or(tablo);
 }
 
 function secimKutusu(page: Page, etiket: string): Locator {
@@ -66,7 +65,11 @@ function secimKutusu(page: Page, etiket: string): Locator {
 
 async function secenekSec(page: Page, etiket: string, secenek: string): Promise<void> {
   await secimKutusu(page, etiket).click();
-  await page.locator(`.ant-select-item-option[title="${secenek}"]:visible`).click();
+  const aranan = page.locator(`.ant-select-item-option[title="${secenek}"]:visible`);
+  await expect(aranan).toBeVisible();
+  // Liste açılırken seçili satıra kayar. Tıklama liste durunca yapılır.
+  await hareketBitsin(page);
+  await aranan.click();
 }
 
 /** Ekim 2026 taleplerini sayfa içinden açar. Sayfa yenilenmez, örnek durum korunur. */
@@ -94,17 +97,26 @@ test.describe('ödeme talepleri 320 piksel', () => {
   test('Eylül 2026 taleplerinde vergi ayrıntısı ayrı ayrı yazar', async ({ page }) => {
     await ac(page, EYLUL);
     await expect(ana(page).getByText(/^Eylül 2026 için \d+ talep var\.$/)).toBeVisible();
-    const sayi = await satirlar(page).count();
-    expect(sayi).toBeGreaterThan(0);
-    for (let i = 0; i < sayi; i += 1) {
-      const satir = satirlar(page).nth(i);
-      for (const ad of ['KDV hariç', 'KDV', 'Stopaj', 'Ödenecek', 'Belge durumu']) {
-        await expect(satir.getByText(ad, { exact: true })).toBeVisible();
-      }
+    await expect(satirlar(page).first()).toBeVisible();
+    const kartlar = await satirlar(page).allInnerTexts();
+    expect(kartlar.length).toBeGreaterThan(0);
+    // Her kart tutarı, vergiyi, stopajı, ödeme gününü ve belgenin durumunu cümleyle söyler.
+    for (const metin of kartlar) {
+      expect(metin).toMatch(/Ortağa .+ ₺ ödenecek\./);
+      expect(metin).toMatch(/KDV/);
+      expect(metin).toMatch(/[Ss]topaj/);
+      expect(metin).toMatch(/Belge /);
+      expect(metin).toMatch(/Ödeme .+ günü yapılır\./);
     }
-    await expect(ana(page).getByText('Stopaj yok').first()).toBeVisible();
     await expect(
-      ana(page).getByText(/Belirlenmedi yazan oranları muhasebe belirleyecek\./),
+      ana(page)
+        .getByText(/Stopaj yok\./)
+        .first(),
+    ).toBeVisible();
+    await expect(
+      ana(page)
+        .getByText(/Stopaj oranını muhasebe belirleyecek\./)
+        .first(),
     ).toBeVisible();
     await yerlesimiDenetle(page);
   });
@@ -124,8 +136,8 @@ test.describe('ödeme talepleri 320 piksel', () => {
     await yerlesimiDenetle(page);
   });
 
-  test('Durum süzgeci adrese yazılır, geri tuşu önceki listeye döner', async ({ page }) => {
-    await ac(page, EYLUL);
+  test('1440: Durum süzgeci adrese yazılır, geri tuşu önceki listeye döner', async ({ page }) => {
+    await ac(page, EYLUL, { genislik: MASAUSTU });
     await expect(satirlar(page).first()).toBeVisible();
     const ilkSayi = await satirlar(page).count();
     await secenekSec(page, 'Durum', 'Onay bekliyor');
@@ -138,8 +150,17 @@ test.describe('ödeme talepleri 320 piksel', () => {
     await expect(ana(page).getByText('Onay bekliyor', { exact: true })).toHaveCount(0);
   });
 
-  test('paylaşılan adres aynı süzgeçlerle açılır', async ({ page }) => {
+  test('320: paylaşılan adresin süzgeçleri telefonda da uygulanır', async ({ page }) => {
     await ac(page, '/yonetim/odemeler?ay=2026-09&durum=odendi&belge=geldi');
+    await expect(satirlar(page).first()).toBeVisible();
+    for (const metin of await satirlar(page).allInnerTexts()) {
+      expect(metin).toContain('Ödendi');
+      expect(metin).toContain('Belge geldi');
+    }
+  });
+
+  test('1440: paylaşılan adres aynı süzgeçlerle açılır', async ({ page }) => {
+    await ac(page, '/yonetim/odemeler?ay=2026-09&durum=odendi&belge=geldi', { genislik: MASAUSTU });
     const kutu = (etiket: string) =>
       secimKutusu(page, etiket).locator('xpath=ancestor::*[contains(@class,"ant-select")][1]');
     await expect(kutu('Ay')).toContainText('Eylül 2026');
@@ -260,21 +281,27 @@ test.describe('ödeme talepleri erişilebilirlik', () => {
       await expect(satirlar(page).first()).toBeVisible();
       await axeDenetle(page);
       await ekimeGec(page);
-      await ana(page).getByRole('button', { name: 'Bekleyen talepleri onaylayın' }).click();
+      if (genislik.width >= 1024) {
+        // Masaüstünde toplu onay tablodan satır seçilerek yapılır.
+        await ana(page).getByRole('table').getByRole('checkbox').nth(1).click();
+        await ana(page).getByRole('button', { name: 'Seçilen talepleri onaylayın' }).click();
+      } else {
+        await ana(page).getByRole('button', { name: 'Bekleyen talepleri onaylayın' }).click();
+      }
       await expect(page.getByRole('dialog')).toBeVisible();
       await hareketBitsin(page);
       await axeDenetle(page);
       await page.getByRole('dialog').getByRole('button', { name: 'Vazgeçin' }).click();
       await expect(page.getByRole('dialog')).toBeHidden();
-      await secimKutusu(page, 'Durum').click();
+      await secimKutusu(page, genislik.width >= 1024 ? 'Durum' : 'Ay').click();
       await expect(page.locator('.ant-select-item-option:visible').first()).toBeVisible();
       await hareketBitsin(page);
       await axeDenetle(page);
     });
   }
 
-  test('klavyeyle Durum süzgeci seçilir ve adres değişir', async ({ page }) => {
-    await ac(page, EYLUL);
+  test('1440: klavyeyle Durum süzgeci seçilir ve adres değişir', async ({ page }) => {
+    await ac(page, EYLUL, { genislik: MASAUSTU });
     await expect(satirlar(page).first()).toBeVisible();
     const kutu = secimKutusu(page, 'Durum');
     let bulundu = false;

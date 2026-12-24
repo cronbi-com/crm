@@ -84,7 +84,7 @@ export function BlokKartlari({
                 odak={`${yer}:yukari`}
                 kapali={islemde || yer === 0}
                 onSec={() => onTasi(yer, 'yukari')}
-                erisim={t('yonetim-turler:blok.erisim.yukariTasiyin', { ad: blok.ad })}
+                erisim={t('yonetim-turler:telefon.yukariErisim', { ad: blok.ad })}
               >
                 {t('yonetim-turler:telefon.yukari')}
               </Dugme>
@@ -92,7 +92,7 @@ export function BlokKartlari({
                 odak={`${yer}:asagi`}
                 kapali={islemde || yer === bloklar.length - 1}
                 onSec={() => onTasi(yer, 'asagi')}
-                erisim={t('yonetim-turler:blok.erisim.asagiTasiyin', { ad: blok.ad })}
+                erisim={t('yonetim-turler:telefon.asagiErisim', { ad: blok.ad })}
               >
                 {t('yonetim-turler:telefon.asagi')}
               </Dugme>

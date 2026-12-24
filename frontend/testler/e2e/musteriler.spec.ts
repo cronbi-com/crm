@@ -1,6 +1,6 @@
 /**
- * Kabul cümlesi: Ortak, müşterilerini cümlelerle görür: kim, ne zamandan beri, ne kadar ödedi,
- * tanıştırma geçerli mi ve hangi güne kadar.
+ * Kabul cümlesi: Ortak, müşterilerini kart kart görür: kim, durumu ne, ne kadar kazandırdı.
+ * Karta basınca müşterinin sayfası açılır: ne kadar ödedi, kim getirdi, tanıştırma geçerli mi.
  *
  * Sınananlar:
  * - Her rol 320 piksel genişlikte doğru cümleleri görür.
@@ -25,13 +25,22 @@ async function rolSec(page: Page, rol: Rol) {
   await page.addInitScript((r) => localStorage.setItem('sp-ornek-rol', r), rol);
 }
 
-/** Açılan paneldeki görünen seçenek. Ant Design görünen öğeye rol koymaz. */
-function secenek(page: Page, ad: string) {
-  return page.locator('.ant-select-item-option').filter({ hasText: new RegExp(`^${ad}$`) });
+/** "Müşteri durumu" seçiminin bir sekmesi. Sekmeler tek seçimli gruptur. */
+function durum(page: Page, ad: string) {
+  return page.getByRole('radiogroup', { name: 'Müşteri durumu' }).getByRole('radio', { name: ad });
 }
 
+/** Sekmeye fareyle basar. Kullanıcı sekmenin yazısına basar. */
+async function durumSec(page: Page, ad: string) {
+  await page
+    .getByRole('radiogroup', { name: 'Müşteri durumu' })
+    .getByText(ad, { exact: true })
+    .click();
+}
+
+/** Telefonda müşteri kartlarının listesi. */
 function liste(page: Page) {
-  return page.getByRole('list', { name: 'Müşteriler' });
+  return page.getByRole('region', { name: 'Müşteriler', exact: true }).getByRole('list');
 }
 
 async function ac(page: Page, rol: Rol, yol = '/musteriler') {
@@ -66,15 +75,30 @@ test.describe('müşteriler 320 piksel', () => {
     await expect(page.getByText('28 müşteriniz var.')).toBeVisible();
     await expect(page.getByText('20 müşteri şu an aktif.')).toBeVisible();
     await expect(liste(page).getByRole('listitem')).toHaveCount(28);
-    const satir = liste(page).locator('li[data-kod="IST-0037"]');
-    await expect(satir.getByRole('heading', { name: 'Çetin Ayakkabı' })).toBeVisible();
-    await expect(satir.getByText('8 Nisan 2025 Salı gününden beri müşteriniz.')).toBeVisible();
-    await expect(satir.getByText('Bu müşteri şimdiye kadar 441.373,80 ₺ ödedi.')).toBeVisible();
-    await expect(satir.getByText('Bu müşteri size 93.791,96 ₺ hakediş kazandırdı.')).toBeVisible();
-    await expect(satir.getByText('Bu satışı siz kapattınız.')).toBeVisible();
-    await expect(page.getByText(/^Tanıştırma geçersiz\./)).toHaveCount(1);
-    await expect(page.getByText(/^Tanıştırma geçerli\./).first()).toBeVisible();
+    const kart = liste(page)
+      .getByRole('listitem')
+      .filter({ has: page.locator('a[href="/musteriler/IST-0037"]') });
+    await expect(kart.getByRole('heading', { name: 'Çetin Ayakkabı' })).toBeVisible();
+    await expect(kart).toContainText('Aktif');
+    await expect(kart).toContainText('Bu müşteri size 93.791,96 ₺ hakediş kazandırdı.');
+    await expect(kart).toContainText('Bu satışı siz kapattınız.');
     await expect(page.getByRole('button', { name: 'Daha fazla müşteri gösterin' })).toHaveCount(0);
+    await genelDenetim(page);
+    await axeDenetimi(page);
+  });
+
+  test('karta basınca müşterinin ödemesi ve getireni görünür', async ({ page }) => {
+    await ac(page, 'ortak');
+    // Aynı adda iki müşteri vardır. Müşteri koduyla seçilir.
+    await liste(page).locator('a[href="/musteriler/IST-0037"]').click();
+    await expect(page).toHaveURL(/\/musteriler\/IST-0037$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Çetin Ayakkabı', {
+      timeout: 20_000,
+    });
+    const ana = page.getByRole('main');
+    await expect(ana.getByText('Satış 8 Nisan 2025 Salı günü kapandı.')).toBeVisible();
+    await expect(ana.getByText('441.373,80 ₺').first()).toBeVisible();
+    await expect(ana.getByText('Bu satışı siz kapattınız.')).toBeVisible();
     await genelDenetim(page);
     await axeDenetimi(page);
   });
@@ -124,23 +148,19 @@ test.describe('müşteriler 320 piksel', () => {
   test('süzgeç adrese yazılır ve geri düğmesi önceki listeyi getirir', async ({ page }) => {
     await ac(page, 'ortak');
     await expect(liste(page).getByRole('listitem')).toHaveCount(28);
-    const secim = page.getByRole('combobox', { name: 'Müşteri durumu' });
-    await secim.click();
-    await secenek(page, 'Ayrıldı').click();
+    await durumSec(page, 'Ayrıldı');
     await expect(page).toHaveURL(/\/musteriler\?durum=ayrildi$/);
     await expect(page.getByText('8 müşteriniz ayrıldı.')).toBeVisible();
     await expect(liste(page).getByRole('listitem')).toHaveCount(8);
 
-    await secim.click();
-    await secenek(page, 'Aktif').click();
+    await durumSec(page, 'Aktif');
     await expect(page).toHaveURL(/\/musteriler\?durum=aktif$/);
     await expect(liste(page).getByRole('listitem')).toHaveCount(20);
 
     await page.goBack();
     await expect(page).toHaveURL(/\/musteriler\?durum=ayrildi$/);
     await expect(liste(page).getByRole('listitem')).toHaveCount(8);
-    await expect(secim).toHaveAccessibleName('Müşteri durumu');
-    await expect(page.locator('.ant-select').filter({ has: secim })).toContainText('Ayrıldı');
+    await expect(durum(page, 'Ayrıldı')).toBeChecked();
 
     await page.goBack();
     await expect(page).toHaveURL(/\/musteriler$/);
@@ -149,11 +169,8 @@ test.describe('müşteriler 320 piksel', () => {
 
   test('süzgeç ve düğme klavyeyle kullanılır', async ({ page }) => {
     await ac(page, 'sahip');
-    const secim = page.getByRole('combobox', { name: 'Müşteri durumu' });
-    await secim.focus();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
+    await durum(page, 'Hepsi').focus();
+    await page.keyboard.press('ArrowRight');
     await expect(page).toHaveURL(/\/musteriler\?durum=aktif$/);
     await expect(page.getByText('Projede 263 müşteri şu an aktif.')).toBeVisible();
 
@@ -170,7 +187,13 @@ test.describe('müşteriler bütün genişlikler', () => {
       test(`${rol} ${genislik.ad} genişlikte doğru açılır`, async ({ page }) => {
         await page.setViewportSize({ width: genislik.width, height: genislik.height });
         await ac(page, rol);
-        await expect(liste(page).getByRole('listitem').first()).toBeVisible();
+        // Telefonda kart listesi, masaüstünde tablo vardır.
+        const bolum = page.getByRole('region', { name: 'Müşteriler', exact: true });
+        const ilk =
+          genislik.width >= 1024
+            ? bolum.getByRole('table').getByRole('link').first()
+            : bolum.getByRole('listitem').first();
+        await expect(ilk).toBeVisible();
         await genelDenetim(page);
         if (genislik.ad === 'masaustu') await axeDenetimi(page);
       });

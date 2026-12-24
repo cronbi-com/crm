@@ -149,3 +149,11 @@ a {
 [data-yuva]:empty {
   display: none;
 }
+
+/*
+ * Ant Design tablo genişliğini ölçmek için gizli bir satır çizer. Satırda "hepsini seçin" kutusunun
+ * bir kopyası da vardır. Bu kural klavyenin görünmeyen kopyaya gitmesini önler. Ölçüm bozulmaz.
+ */
+.ant-table-measure-row {
+  visibility: hidden;
+}

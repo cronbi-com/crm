@@ -39,6 +39,7 @@ from sales_partner_core.crm.test_crm import (
     CrmTesti,
     EpostaTesti,
     tanitim,
+    yerel_denetim_satirlarini_ayikla,
 )
 
 SIMDI = "2026-11-18 10:00:00"
@@ -687,10 +688,7 @@ class TestKullanicilar(YonetimTesti):
 class TestDenetimKaydi(EpostaTesti, YonetimTesti):
     def setUp(self):
         super().setUp()
-        # Yerel sitede açıklama ya da özet isteyen kişi denetim kaydına yapay zekâ satırı bırakır.
-        # Testler örnek verinin ilk hâlinden başlar. Satırlar test süresince silinir, test bitince geri gelir.
-        frappe.set_user("Administrator")
-        frappe.db.delete(denetim.TABLO, {"eylem": "yapay-zeka"})
+        yerel_denetim_satirlarini_ayikla()
         self.ol(SAHIP)
 
     def liste(self, eylem=None, kullanici=None, sayfa=None) -> dict:

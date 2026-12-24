@@ -7,7 +7,8 @@ import { BASLIK_BEKLEME, kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from
  * Kabul cümlesi:
  * Sahip "Karlılık" ekranını 320 piksel telefonda açar. İlk ekranda koyu cevap bölümünü görür.
  * Bu bölüm müşterilerin ödediği tutarı, ortaklara ödenen tutarı ve katkı payını söyler.
- * İlk ekranda grafik yoktur. Türler ve ortaklar telefonda satır, masaüstünde tablo olur.
+ * İlk ekranda grafik yoktur. Türler ve ortaklar telefonda iki sekmede kart olur.
+ * Masaüstünde ikisi de tablo olur.
  * Sahip ortakları türe göre süzer, bütün ortakları açar ve bir ortağın sayfasına gider.
  * Muhasebe de ekranı okur. Ortak rolü izin yok mesajını görür. Başlık aynı kalır.
  */
@@ -39,6 +40,21 @@ async function secenekSec(page: Page, ad: string) {
     .click();
 }
 
+/** Telefonda ortaklar ikinci sekmededir. Sekme açılınca ortak kartlarını verir. */
+function ortakKartlari(page: Page) {
+  return page.getByRole('tabpanel', { name: 'Ortaklara göre' }).getByRole('listitem');
+}
+
+async function ortaklarSekmesiniAc(page: Page) {
+  await page.getByRole('tab', { name: 'Ortaklara göre' }).click();
+  await expect(ortakKartlari(page).first()).toBeVisible();
+}
+
+/** Aylık grafiğin çizgisi. Adı görünen açıklama cümlesidir. */
+function aylikGrafik(page: Page) {
+  return page.getByRole('figure', { name: /son 12 ayı gösterir/ });
+}
+
 async function genelDenetim(page: Page) {
   expect(await yatayTasma(page), 'sayfada yatay taşma olmamalı').toBeNull();
   expect(await kucukMetinleriBul(page), '14 pikselden küçük metin olmamalı').toEqual([]);
@@ -62,33 +78,34 @@ test.describe('Karlılık 320 piksel', () => {
     expect(cevapKutusu, 'cevap bölümü ölçülmeli').not.toBeNull();
     expect(cevapKutusu?.y ?? 9999, 'cevap ilk ekranda başlamalı').toBeLessThan(640);
 
-    const grafikler = page.locator('figure[data-grafik]');
-    await expect(grafikler).toHaveCount(2);
-    for (const grafik of await grafikler.all()) {
-      const kutu = await grafik.boundingBox();
-      expect(kutu?.y ?? 0, 'grafik ilk ekranın altında olmalı').toBeGreaterThan(640);
-    }
+    const kutu = await aylikGrafik(page).boundingBox();
+    expect(kutu?.y ?? 0, 'grafik ilk ekranın altında olmalı').toBeGreaterThan(640);
 
-    await expect(page.getByText('Katkı payı şöyle bulunur:')).toBeVisible();
     await expect(page.getByText('En çok katkı payını Marka elçisi bıraktı.')).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Ortak türlerine göre katkı payı' })).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Ortaklara göre katkı payı' })).toBeVisible();
+    await expect(
+      page.getByRole('tabpanel', { name: 'Ortak türlerine göre' }).getByRole('listitem'),
+    ).toHaveCount(4);
+    await page.getByRole('button', { name: 'Katkı payı nedir?' }).click();
+    await expect(page.getByText('Katkı payı şöyle bulunur:')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await ortaklarSekmesiniAc(page);
     await expect(page.locator('main .ant-table')).toHaveCount(0);
     await genelDenetim(page);
   });
 
   test('tür süzgeci adresi ve satırları değiştirir', async ({ page }) => {
     await ac(page);
-    const liste = page.getByRole('list', { name: 'Ortaklara göre katkı payı' });
-    await expect(liste.getByRole('listitem')).toHaveCount(10);
+    await ortaklarSekmesiniAc(page);
+    const kartlar = ortakKartlari(page);
+    await expect(kartlar).toHaveCount(10);
     await page
       .getByRole('combobox', { name: 'Hangi türün ortaklarını görmek istiyorsunuz?' })
       .click();
     await secenekSec(page, 'Marka elçisi');
     await expect(page).toHaveURL(/tur=marka-elcisi/);
-    const satirlar = liste.getByRole('listitem');
-    await expect(satirlar.first()).toContainText('Marka elçisi');
-    for (const s of await satirlar.all()) {
+    await expect(kartlar.first()).toContainText('Marka elçisi');
+    for (const s of await kartlar.all()) {
       await expect(s).toContainText('Marka elçisi');
     }
     await genelDenetim(page);
@@ -96,28 +113,28 @@ test.describe('Karlılık 320 piksel', () => {
 
   test('bütün ortaklar açılır ve ortak bağlantısı ortağın sayfasına gider', async ({ page }) => {
     await ac(page);
-    const liste = page.getByRole('list', { name: 'Ortaklara göre katkı payı' });
-    await expect(liste.getByRole('listitem')).toHaveCount(10);
+    await ortaklarSekmesiniAc(page);
+    const kartlar = ortakKartlari(page);
+    await expect(kartlar).toHaveCount(10);
     await page.getByRole('button', { name: 'Bütün ortakları görün' }).click();
     await expect(page).toHaveURL(/ortaklar=hepsi/);
-    expect(await liste.getByRole('listitem').count()).toBeGreaterThan(10);
+    expect(await kartlar.count()).toBeGreaterThan(10);
 
-    const ilkBaglanti = liste.getByRole('link').first();
+    const ilkBaglanti = kartlar.getByRole('link').first();
     const adres = await ilkBaglanti.getAttribute('href');
     expect(adres).toMatch(/^\/yonetim\/ortaklar\/istoc-[a-z-]+-\d+$/);
     await ilkBaglanti.click();
     await expect(page).toHaveURL(new RegExp(`${adres ?? ''}$`));
-    await expect(page.locator('h1')).toHaveCount(1, { timeout: BASLIK_BEKLEME });
-    await expect(page.locator('h1')).not.toHaveText(BASLIK);
+    const yeniBaslik = page.getByRole('heading', { level: 1 });
+    await expect(yeniBaslik).toHaveCount(1, { timeout: BASLIK_BEKLEME });
+    await expect(yeniBaslik).not.toHaveText(BASLIK);
   });
 
-  test('grafiklerin veri tablosu açılır', async ({ page }) => {
+  test('grafiğin altında 12 ayın rakamları açılır', async ({ page }) => {
     await ac(page);
-    const aylik = page.locator('figure[data-grafik="aylik"]');
-    await expect(aylik.getByRole('img')).toHaveCount(12);
-    await aylik.getByText('Grafiğin verilerini görün').click();
-    await expect(aylik.getByRole('table')).toBeVisible();
-    await expect(aylik.getByRole('table').locator('tbody tr')).toHaveCount(12);
+    const aylik = aylikGrafik(page);
+    await aylik.getByRole('button', { name: 'Ayların rakamlarını görün' }).click();
+    await expect(aylik.getByRole('listitem')).toHaveCount(12);
     await genelDenetim(page);
   });
 
@@ -140,10 +157,7 @@ test.describe('Karlılık 320 piksel', () => {
 
   test('axe taraması ağır ihlal bulmaz', async ({ page }) => {
     await ac(page);
-    await page
-      .locator('figure[data-grafik="aylik"]')
-      .getByText('Grafiğin verilerini görün')
-      .click();
+    await aylikGrafik(page).getByRole('button', { name: 'Ayların rakamlarını görün' }).click();
     const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
       .withTags(ETIKETLER)
       .analyze();
@@ -167,9 +181,7 @@ for (const genislik of GENISLIKLER) {
       ).toBeVisible();
     } else {
       await expect(page.locator('main .ant-table')).toHaveCount(0);
-      await expect(
-        page.getByRole('list', { name: 'Ortak türlerine göre katkı payı' }),
-      ).toBeVisible();
+      await expect(page.getByRole('tabpanel', { name: 'Ortak türlerine göre' })).toBeVisible();
     }
     await genelDenetim(page);
   });

@@ -6,7 +6,7 @@
  */
 import { ApiHatasi } from '@/baglanti/api';
 import { asilTur, jsonSemaMi, siraliAlanlar } from '@/katalog/semaForm';
-import { useOrtak, useOrtakTuruSemasi } from './sorgular';
+import { useOrtak, useOrtakTuruSemasi, useVergiProfiliAdi } from './sorgular';
 
 /** Varsayılan olarak görünen ay sayısı. */
 export const SON_AY_SAYISI = 12;
@@ -81,6 +81,7 @@ export function useOrtakSayfasi(
   const sorgu = useOrtak(gecerli ? kod : '');
   const ayrinti = sorgu.data;
   const sema = useOrtakTuruSemasi(ayrinti?.ortak.tur);
+  const vergiAdi = useVergiProfiliAdi(ayrinti?.ortak.vergi_profili_kodu);
 
   const hata = sorgu.error;
   const hataDurumu = hata instanceof ApiHatasi ? hata.durum : undefined;
@@ -105,6 +106,8 @@ export function useOrtakSayfasi(
     tekrarDene: () => void sorgu.refetch(),
     ayrinti,
     alanlar: ayrinti ? alanSatirlari(sema.data?.sema, ayrinti.ortak.alanlar) : [],
+    /** Vergi profilinin adı. Ad gelene kadar boştur. Ekran iç kodu hiç göstermez. */
+    vergiProfili: vergiAdi ?? '',
     gorunenAylar,
     toplamAySayisi: aylar.length,
     dahaFazlaAyVar: aylar.length > SON_AY_SAYISI,

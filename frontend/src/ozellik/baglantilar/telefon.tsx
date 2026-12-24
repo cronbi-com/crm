@@ -15,7 +15,8 @@ import stiller from './telefon/telefon.module.css';
 
 /**
  * Bağlantılar ekranının telefon görünümü.
- * Sıra şöyledir: cevap, huni, bağlantılar ve çerez bilgisi.
+ * Sıra şöyledir: cevap, bağlantılar, huni ve çerez bilgisi.
+ * Kişi bu ekrana bağlantısını paylaşmak için gelir. Bu yüzden bağlantı huniden önce durur.
  * Bu dosya yalnız telefon kabuğunda yüklenir.
  */
 export default function BaglantilarTelefon({ adresKimligi }: { adresKimligi: string }) {
@@ -38,11 +39,12 @@ export default function BaglantilarTelefon({ adresKimligi }: { adresKimligi: str
   else {
     govde = (
       <>
-        <CevapBolumu ai={h.cevapAi}>
-          <p className={stiller.cevap}>{v.cevap}</p>
-        </CevapBolumu>
-
-        <HuniBolumu h={h} yukleniyorMetni={t('baglantilar:huni.yukleniyor')} />
+        {/* Tek bağlantı varsa cevap bağlantının kendisidir. Kart ilk ekranda durur. */}
+        {v.tekBaglanti ? null : (
+          <CevapBolumu ai={h.cevapAi}>
+            <p className={stiller.cevap}>{v.cevap}</p>
+          </CevapBolumu>
+        )}
 
         {v.gorunenCumlesi ? <p className={stiller.cumle}>{v.gorunenCumlesi}</p> : null}
 
@@ -70,6 +72,8 @@ export default function BaglantilarTelefon({ adresKimligi }: { adresKimligi: str
             <IkincilDugme onClick={v.dahaFazlaGoster}>{v.etiketler.dahaFazla}</IkincilDugme>
           </div>
         ) : null}
+
+        <HuniBolumu h={h} yukleniyorMetni={t('baglantilar:huni.yukleniyor')} />
 
         <BilgiKutusu baslik={v.cerezBasligi}>
           <div className={stiller.cerez}>

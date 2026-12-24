@@ -113,9 +113,7 @@ test.describe('320 piksel kabul yolculukları', () => {
       page.getByRole('button', { name: /bloğu çıkarın|ayarları değiştirin/i }),
     ).toHaveCount(0);
 
-    await blok(page, 'taban-oran')
-      .getByRole('button', { name: /ayarları görün/ })
-      .click();
+    await blok(page, 'taban-oran').getByRole('button', { name: 'Ayarları görün' }).click();
     await expect(blok(page, 'taban-oran').getByText('Satışı kapatanın oranı')).toBeVisible();
     await expect(blok(page, 'taban-oran').getByText('%15', { exact: true })).toBeVisible();
     await olculeriDenetle(page);
@@ -208,10 +206,10 @@ test.describe('320 piksel kabul yolculukları', () => {
 
   test('taşıma ve çıkarmadan sonra odak kaybolmaz', async ({ page }) => {
     await surumAc(page, 'cozum-ortagi', 2);
-    await page.getByRole('button', { name: 'Takip süresi bloğunu aşağı taşıyın' }).click();
+    await page.getByRole('button', { name: 'Takip süresi bloğunu aşağı alın' }).click();
     await expect(page.locator('li[data-blok]').nth(1)).toHaveAttribute('data-blok', 'takip-suresi');
     await expect(
-      page.getByRole('button', { name: 'Takip süresi bloğunu aşağı taşıyın' }),
+      page.getByRole('button', { name: 'Takip süresi bloğunu aşağı alın' }),
     ).toBeFocused();
 
     await page.getByRole('button', { name: 'Taban oran adlı bloğu çıkarın' }).click();
@@ -270,7 +268,12 @@ test.describe('her genişlikte', () => {
       await page.goto('/yonetim/turler/cozum-ortagi');
       await expect(page.locator('h1')).toHaveText(TUR_BASLIGI);
       await expect(page.getByRole('link', { name: 'Sürüm 2' })).toBeVisible();
-      await expect(page.locator('table')).toHaveCount(genis ? 1 : 0);
+      // Sürümler masaüstünde yan bölümde, telefonda sayfanın içinde durur.
+      await expect(page.getByRole('complementary', { name: 'Kural sürümleri' })).toHaveCount(
+        genis ? 1 : 0,
+      );
+      // Telefonda da iki küçük seviye tablosu vardır. Tablo kendi bölümünde kayar.
+      await expect(page.getByRole('table', { name: 'Satışı kapatanın seviyeleri' })).toBeVisible();
       expect(await anaDugmeSayisi(page)).toBe(1);
       await olculeriDenetle(page);
 
@@ -280,7 +283,7 @@ test.describe('her genişlikte', () => {
       await olculeriDenetle(page);
 
       await blok(page, 'takip-suresi')
-        .getByRole('button', { name: /yukarı taşıyın|aşağı taşıyın/ })
+        .getByRole('button', { name: /(yukarı|aşağı) (taşıyın|alın)$/ })
         .last()
         .click();
       await expect(page.locator('li[data-blok]').nth(1)).toHaveAttribute(
@@ -308,6 +311,8 @@ test.describe('erişilebilirlik', () => {
         await page.setViewportSize({ width: genislik.width, height: genislik.height });
         await page.goto(adres);
         await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+        // "Yükleniyor" yazısı belirirken bir an soluktur. Tarama yükleme bitince yapılır.
+        await expect(page.getByText('Yükleniyor', { exact: true })).toHaveCount(0);
         const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .analyze();

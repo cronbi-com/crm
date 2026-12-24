@@ -95,7 +95,7 @@ function Bilgiler({ model, ayrinti }: { model: OrtakSayfasiModeli; ayrinti: Orta
             ? t('yonetim-ortaklar:durum.etkin')
             : t('yonetim-ortaklar:durum.pasif')}
         </Bilgi>
-        <Bilgi ad={t('yonetim-ortaklar:ayrinti.vergiProfili')}>{ortak.vergi_profili_kodu}</Bilgi>
+        <Bilgi ad={t('yonetim-ortaklar:ayrinti.vergiProfili')}>{model.vergiProfili}</Bilgi>
         <Bilgi ad={t('yonetim-ortaklar:ayrinti.eposta')}>{ortak.eposta}</Bilgi>
         {model.alanlar.map((alan) => (
           <Bilgi key={alan.anahtar} ad={alan.etiket}>

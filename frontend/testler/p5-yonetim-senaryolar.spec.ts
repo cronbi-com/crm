@@ -5,8 +5,8 @@ import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from './yardimci';
 
 /**
  * Kabul cümlesi: Sahip S-0001 senaryosunu açar. "Bu kural bana kaça mal olur?" sorusunun
- * cevabını koyu bölümde sunucunun cümlesiyle görür. Telefonda satır listesi, 1024 piksel ve
- * üstünde tablo görür. Aylar önce son 12 ayı gösterir. "Bütün ayları görün" bütün ayları
+ * cevabını sonuç bölümünde sunucunun cümlesiyle görür. Ayrıntılar telefonda açılır panelde,
+ * 1024 piksel ve üstünde sekmededir. Aylar önce son 12 ayı gösterir. "Bütün ayları görün" bütün ayları
  * açar ve adresi günceller. Bulunmayan senaryo temiz bir "bulunamadı" durumu gösterir.
  * Muhasebe sonucu okur. Ortak yasak durumunu görür. Başlık her durumda rota başlığıdır.
  */
@@ -24,8 +24,25 @@ async function ac(page: Page, genislik: Genislik, yol: string, baslik: string) {
   await expect(page.locator('h1')).toHaveText(baslik, { timeout: 30_000 });
 }
 
-function bolum(page: Page, kimlik: string) {
-  return page.locator(`section[aria-labelledby="${kimlik}"]`);
+type Ayrinti = 'Aylara göre' | 'Bütün ortaklar';
+
+/** Ayrıntıyı açar. Telefonda düğmeye, masaüstünde sekmeye basılır. */
+async function ayrintiyiAc(page: Page, genislik: Genislik, ad: Ayrinti) {
+  const rol = genislik.width >= 1024 ? 'tab' : 'button';
+  const dugme = page.getByRole(rol, { name: ad, exact: true });
+  await expect(dugme).toBeVisible();
+  const acik =
+    (await dugme.getAttribute('aria-expanded')) === 'true' ||
+    (await dugme.getAttribute('aria-selected')) === 'true';
+  if (!acik) await dugme.click();
+}
+
+/** Ayrıntıdaki satırlar. Telefonda liste ögesi, masaüstünde tablo satırıdır. */
+function ayrintiSatirlari(page: Page, genislik: Genislik) {
+  const bolum = page.getByRole('region', { name: 'Ayrıntılar', exact: true });
+  return genislik.width >= 1024
+    ? bolum.locator('tbody tr.ant-table-row:visible')
+    : bolum.locator('li:visible');
 }
 
 async function rolSec(page: Page, rol: string) {
@@ -50,8 +67,15 @@ for (const genislik of GENISLIKLER) {
       const cevap = page.locator('[data-katalog="cevap-bolumu"]');
       await expect(page.locator('[data-katalog="cevap-bolumu"]')).toHaveCount(1);
       await expect(cevap).toContainText('daha az prim ödenirdi');
-      await expect(cevap).toContainText('Eski kuralla 3.100.744,28 ₺ ödenirdi.');
-      await expect(cevap).toContainText('Taslakla 1.033.581,51 ₺ ödenirdi.');
+      if (genislik.width >= 1024) {
+        // Masaüstünde iki tutar yan yana duran karşılaştırmadadır.
+        const yanYana = page.getByRole('region', { name: 'Şimdiki kural ve taslak' });
+        await expect(yanYana).toContainText('3.100.744,28 ₺');
+        await expect(yanYana).toContainText('1.033.581,51 ₺');
+      } else {
+        await expect(cevap).toContainText('Eski kuralla 3.100.744,28 ₺ ödenirdi.');
+        await expect(cevap).toContainText('Taslakla 1.033.581,51 ₺ ödenirdi.');
+      }
       await expect(cevap).toContainText('Taslak 2.067.162,77 ₺ daha az ödetir.');
       await expect(
         page.getByText('Senaryo Mayıs 2024 ile Kasım 2026 arasını kapsar.'),
@@ -59,34 +83,29 @@ for (const genislik of GENISLIKLER) {
       await expect(
         page.getByRole('heading', { level: 2, name: 'Kadrolu uzman prim oranı' }),
       ).toBeVisible();
-      await expect(page.getByRole('heading', { level: 3, name: 'Eski kural' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 3, name: 'Şimdiki' })).toBeVisible();
       await expect(page.getByRole('heading', { level: 3, name: 'Taslak' })).toBeVisible();
       await expect(
-        page.getByText('Kadrolu uzman: 3.100.744,28 ₺ yerine 1.033.581,51 ₺ ödenirdi.'),
+        page.getByText('Taslak bu türe 2.067.162,77 ₺ daha az ödetir.', { exact: true }),
       ).toBeVisible();
       await expect(page.getByText('Ebru Aslan 686.055,86 ₺ daha az alırdı.')).toBeVisible();
       await expect(page.locator('[data-katalog="ana-dugme"]')).toHaveCount(1);
 
-      const ortaklar = bolum(page, 'senaryo-ortaklar');
-      if (genislik.width >= 1024) {
-        await expect(page.locator('table')).toHaveCount(2);
-        await expect(page.getByRole('columnheader', { name: 'Ortak' })).toBeVisible();
-      } else {
-        await expect(page.locator('table')).toHaveCount(0);
-        await expect(ortaklar.getByRole('listitem').first()).toBeVisible();
-        await expect(ortaklar).toContainText('Ebru Aslan');
-      }
+      await ayrintiyiAc(page, genislik, 'Bütün ortaklar');
+      await expect(
+        ayrintiSatirlari(page, genislik).filter({ hasText: 'Ebru Aslan' }),
+      ).toBeVisible();
       await genelDenetim(page);
     });
 
     test('"Bütün ayları görün" bütün ayları açar ve adresi günceller', async ({ page }) => {
       await sonucuAc(page, genislik);
-      const aylar = bolum(page, 'senaryo-aylar');
-      const satirSecici = genislik.width >= 1024 ? 'tbody tr.ant-table-row' : 'li';
-      await expect(aylar.locator(satirSecici)).toHaveCount(12);
+      await ayrintiyiAc(page, genislik, 'Aylara göre');
+      const aylar = ayrintiSatirlari(page, genislik);
+      await expect(aylar).toHaveCount(12);
       await page.getByRole('button', { name: 'Bütün ayları görün' }).click();
       await expect(page).toHaveURL(/aylar=hepsi/);
-      await expect(aylar.locator(satirSecici)).toHaveCount(31);
+      await expect(aylar).toHaveCount(31);
       await expect(page.getByRole('button', { name: 'Bütün ayları görün' })).toHaveCount(0);
       await expect(page.locator('h1')).toHaveText('Senaryo');
       await genelDenetim(page);

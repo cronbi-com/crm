@@ -376,7 +376,9 @@
     "gecerliKural": "Geçerli kural",
     "kuralYok": "Bu türün henüz kural sürümü yok.",
     "yukari": "Yukarı alın",
-    "asagi": "Aşağı alın"
+    "asagi": "Aşağı alın",
+    "yukariErisim": "{{ad}} bloğunu yukarı alın",
+    "asagiErisim": "{{ad}} bloğunu aşağı alın"
   },
   "matris": {
     "baslik": "Hangi kural hangi türe uygulanır?",
