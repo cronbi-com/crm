@@ -20,7 +20,8 @@
 
   .panel {
     position: sticky;
-    inset-block-start: var(--sp-bosluk-b4);
+    /* Panel üst çubuğun altında durur. İlk düğmesi çubuğun arkasında kalmaz. */
+    inset-block-start: calc(var(--sp-bosluk-b6) * 3);
   }
 
   .secimiKaldir {

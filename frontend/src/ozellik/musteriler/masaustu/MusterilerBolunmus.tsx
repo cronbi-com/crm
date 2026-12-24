@@ -7,7 +7,7 @@ import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { ListeDuzeni } from '@/katalog/ListeDuzeni';
+import { aracaOdaklan, ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import { aiOznitelikleri } from '@/katalog/ai';
@@ -251,7 +251,10 @@ export default function MusterilerBolunmus() {
                 className={stiller.secimiKaldir}
                 onClick={() => {
                   // Düğme birazdan kaybolur. Odak listede aynı kaydın adına döner.
-                  listeRef.current?.querySelector<HTMLElement>('a[aria-current]')?.focus();
+                  // Kayıt süzgeç yüzünden listede yoksa odak arama kutusuna gider.
+                  const kayit = listeRef.current?.querySelector<HTMLElement>('a[aria-current]');
+                  if (kayit) kayit.focus();
+                  else aracaOdaklan(true);
                   adres.secimiKaldir();
                 }}
               >

@@ -1,3 +1,4 @@
+export { aracaOdaklan } from './aracaOdaklan';
 export { ListeDuzeni } from './ListeDuzeni';
 export type {
   ListeAcilani,

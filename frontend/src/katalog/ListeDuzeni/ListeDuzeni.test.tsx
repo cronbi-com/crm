@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { genislikAyarla, matchMediaKur } from '@/test/matchMediaTaklidi';
 import { ListeDuzeni, type ListeDuzeniOzellikleri } from './ListeDuzeni';
@@ -133,6 +134,33 @@ describe('ListeDuzeni', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Süzgeci temizleyin' }));
     expect(ayar.temizle).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [1280, 'searchbox', 'Ad ya da kurum yazın'],
+    [320, 'button', 'Listeyi ayarlayın'],
+  ] as const)(
+    'süzgeç temizlenince düğme kaybolur, odak araç satırında kalır (%i piksel)',
+    async (genislik, rol, ad) => {
+      matchMediaKur(genislik);
+      function Sayfa() {
+        const [secili, setSecili] = useState(true);
+        return (
+          <ListeDuzeni
+            baslik="Adaylarım"
+            soru="Bugün hangi adayla ilgilenmeliyim?"
+            gorunum={GORUNUM}
+            suzgec={suzgec({ secili, temizle: () => setSecili(false) })}
+          >
+            <p>Kayıtlar</p>
+          </ListeDuzeni>
+        );
+      }
+      render(<Sayfa />);
+      await userEvent.click(screen.getByRole('button', { name: 'Süzgeci temizleyin' }));
+      expect(screen.queryByRole('button', { name: 'Süzgeci temizleyin' })).not.toBeInTheDocument();
+      expect(screen.getByRole(rol, { name: ad })).toHaveFocus();
+    },
+  );
 
   it('telefonda kapalı bölümdeki etkin seçimi yazar, bölüm açılınca tekrar etmez', async () => {
     ciz(320, { suzgec: suzgec({ secili: true, etkinSecimler: ['Adayın durumu: Kayıp'] }) });

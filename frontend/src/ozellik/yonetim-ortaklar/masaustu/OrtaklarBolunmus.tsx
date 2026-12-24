@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { ListeDuzeni } from '@/katalog/ListeDuzeni';
+import { aracaOdaklan, ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { Gecis } from '@/katalog/Gecis';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
@@ -236,7 +236,10 @@ export default function OrtaklarBolunmus() {
                   className={stiller.secimiKaldir}
                   onClick={() => {
                     // Düğme birazdan kaybolur. Odak listede aynı kaydın adına döner.
-                    listeRef.current?.querySelector<HTMLElement>('a[aria-current]')?.focus();
+                    // Kayıt süzgeç yüzünden listede yoksa odak arama kutusuna gider.
+                    const kayit = listeRef.current?.querySelector<HTMLElement>('a[aria-current]');
+                    if (kayit) kayit.focus();
+                    else aracaOdaklan(true);
                     adres.secimiKaldir();
                   }}
                 >

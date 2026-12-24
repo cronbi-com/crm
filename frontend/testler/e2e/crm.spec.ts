@@ -4235,19 +4235,21 @@ test.describe('CRM masaüstü: kişi ve kurum içe aktarma', () => {
   test('kurum içe aktarma masaüstünde taşmaz ve Excel parçası yalnız gerekince iner', async ({
     page,
   }) => {
+    // Yayın derlemesi dosyaya paketin adını vermez. İki adresin ortak parçası aranır.
+    const excelParcasi = /read-excel-file|universal-single-thread/;
     const istekler: string[] = [];
     page.on('request', (istek) => istekler.push(istek.url()));
     await ac(page, '/crm/kurumlar/ice-aktar', { rol: 'ortak', genislik: MASAUSTU });
     await expect(page.getByRole('button', { name: 'Dosya seçin' })).toBeVisible();
     // Dosya seçilmeden Excel okuma kitaplığı istenmez.
-    expect(istekler.filter((adres) => adres.includes('read-excel-file'))).toEqual([]);
+    expect(istekler.filter((adres) => excelParcasi.test(adres))).toEqual([]);
     await page.getByLabel('Excel ya da CSV dosyası', { exact: true }).setInputFiles({
       name: 'kurumlar.xlsx',
       mimeType: EXCEL_TURU,
       buffer: Buffer.from(ornekExcelBaytlari()),
     });
     await expect(page.getByText('1 kurum eklenecek.')).toBeVisible();
-    expect(istekler.some((adres) => adres.includes('read-excel-file'))).toBe(true);
+    expect(istekler.some((adres) => excelParcasi.test(adres))).toBe(true);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });

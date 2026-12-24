@@ -7,6 +7,7 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
@@ -92,6 +93,17 @@ describe('useOrtakSayfasi', () => {
   it('vergi profilinin kodunu değil adını verir', async () => {
     const { result } = ciz('istoc-cozum-05');
     await waitFor(() => expect(result.current.vergiProfili).toBe('Şirket faturası'));
+  });
+
+  it('vergi listesi okunamazsa boş alan yerine ne yapılacağını söyler', async () => {
+    sunucu.use(http.get('*/vergi/profiller', () => new HttpResponse(null, { status: 500 })));
+    const { result } = ciz('istoc-cozum-05');
+    expect(result.current.vergiProfili).toBe('Bilgi yükleniyor.');
+    await waitFor(() =>
+      expect(result.current.vergiProfili).toBe(
+        'Vergi profilinin adı okunamadı. Sayfayı yenileyin.',
+      ),
+    );
   });
 
   it('sahip ortağın ayrıntısını ve şemadan adlandırılmış alanlarını görür', async () => {

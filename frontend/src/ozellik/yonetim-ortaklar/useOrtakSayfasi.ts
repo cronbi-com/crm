@@ -4,6 +4,7 @@
  * Tutarlar ve performans cümleleri sunucudan gelir. Burada hesap yapılmaz.
  * Türün alanları sunucunun şemasıyla adlandırılır. Yeni tür için kod yazılmaz.
  */
+import { useTranslation } from 'react-i18next';
 import { ApiHatasi } from '@/baglanti/api';
 import { asilTur, jsonSemaMi, siraliAlanlar } from '@/katalog/semaForm';
 import { useOrtak, useOrtakTuruSemasi, useVergiProfiliAdi } from './sorgular';
@@ -77,11 +78,12 @@ export function useOrtakSayfasi(
   butunAylar: boolean,
   aylarDegisti: (butun: boolean) => void,
 ) {
+  const { t } = useTranslation();
   const gecerli = KOD_BICIMI.test(kod);
   const sorgu = useOrtak(gecerli ? kod : '');
   const ayrinti = sorgu.data;
   const sema = useOrtakTuruSemasi(ayrinti?.ortak.tur);
-  const vergiAdi = useVergiProfiliAdi(ayrinti?.ortak.vergi_profili_kodu);
+  const vergi = useVergiProfiliAdi(ayrinti?.ortak.vergi_profili_kodu);
 
   const hata = sorgu.error;
   const hataDurumu = hata instanceof ApiHatasi ? hata.durum : undefined;
@@ -106,8 +108,14 @@ export function useOrtakSayfasi(
     tekrarDene: () => void sorgu.refetch(),
     ayrinti,
     alanlar: ayrinti ? alanSatirlari(sema.data?.sema, ayrinti.ortak.alanlar) : [],
-    /** Vergi profilinin adı. Ad gelene kadar boştur. Ekran iç kodu hiç göstermez. */
-    vergiProfili: vergiAdi ?? '',
+    /** Vergi profilinin adı. Ad yoksa nedenini söyleyen cümle. Ekran iç kodu hiç göstermez. */
+    vergiProfili:
+      vergi.ad ??
+      t(
+        vergi.okunamadi
+          ? 'yonetim-ortaklar:ayrinti.vergiOkunamadi'
+          : 'yonetim-ortaklar:ayrinti.vergiYukleniyor',
+      ),
     gorunenAylar,
     toplamAySayisi: aylar.length,
     dahaFazlaAyVar: aylar.length > SON_AY_SAYISI,

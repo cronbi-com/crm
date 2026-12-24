@@ -10,6 +10,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { aracaOdaklan } from './aracaOdaklan';
 import stiller from './ListeDuzeni.module.css';
 import { tanim } from './tanim';
 
@@ -224,7 +225,13 @@ export function ListeDuzeni({
   );
 
   const temizle = suzgec?.secili ? (
-    <IkincilDugme onClick={suzgec.temizle}>
+    <IkincilDugme
+      onClick={() => {
+        // Süzgeç temizlenince bu düğme kaybolur.
+        aracaOdaklan(masaustu);
+        suzgec.temizle();
+      }}
+    >
       {suzgec.temizleEtiketi ?? t('katalog:listeDuzeni.temizle')}
     </IkincilDugme>
   ) : null;

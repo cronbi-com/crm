@@ -38,6 +38,10 @@ async function rolSec(page: Page, rol: string) {
 }
 
 async function agirIhlaller(page: Page) {
+  // Sekme rengi yavaşça değişir. Renkler hareket bitince denetlenir.
+  await page.waitForFunction(() =>
+    document.getAnimations().every((hareket) => hareket.playState !== 'running'),
+  );
   const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
     .withTags(ETIKETLER)
     .analyze();

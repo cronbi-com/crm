@@ -59,14 +59,21 @@ export function useOrtakTuruSemasi(tur: string | undefined) {
   });
 }
 
-/** Vergi profilinin ekranda yazan adını verir. Örneğin "fatura" kodunun adı "Şirket faturası"dır. */
-export function useVergiProfiliAdi(kod: string | undefined): string | undefined {
+/**
+ * Vergi profilinin ekranda yazan adını verir. Örneğin "fatura" kodunun adı "Şirket faturası"dır.
+ * Liste okunamazsa ya da kod listede yoksa `okunamadi` doğru olur.
+ */
+export function useVergiProfiliAdi(kod: string | undefined): {
+  ad: string | undefined;
+  okunamadi: boolean;
+} {
   const sorgu = useQuery({
     queryKey: sorguAnahtari.vergiProfilleri(),
     queryFn: async () => veri(await api.GET('/vergi/profiller')),
     enabled: kod !== undefined,
   });
-  return sorgu.data?.profiller.find((p) => p.kod === kod)?.ad;
+  const ad = sorgu.data?.profiller.find((p) => p.kod === kod)?.ad;
+  return { ad, okunamadi: ad === undefined && (sorgu.isError || sorgu.isSuccess) };
 }
 
 /** Ortağın ödeme taleplerini getirir. Ödemeler sekmesi açılınca çalışır. */

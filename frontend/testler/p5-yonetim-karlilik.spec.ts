@@ -158,6 +158,10 @@ test.describe('Karlılık 320 piksel', () => {
   test('axe taraması ağır ihlal bulmaz', async ({ page }) => {
     await ac(page);
     await aylikGrafik(page).getByRole('button', { name: 'Ayların rakamlarını görün' }).click();
+    // Liste yavaşça belirir. Renkler hareket bitince denetlenir.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((hareket) => hareket.playState !== 'running'),
+    );
     const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
       .withTags(ETIKETLER)
       .analyze();
