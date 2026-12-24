@@ -10,6 +10,7 @@
 }
 
 .ust {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b1);
@@ -22,11 +23,16 @@
   line-height: var(--sp-satir-govde);
 }
 
+/* İpucunu ekran okuyucu okur. Göz aynı bilgiyi kutudaki örnekte ve açılan listede görür. */
 .ipucu {
-  margin: 0;
-  color: var(--sp-renk-metin-ikincil);
-  font-size: var(--sp-yazi-taban);
-  line-height: var(--sp-satir-govde);
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Tek satırlık hap biçimli kutu. Düğme kutunun içinde eş merkezli bir dairedir. */
@@ -34,12 +40,25 @@
   --dis-yaricap: var(--sp-yaricap-tam);
   --dis-dolgu: var(--sp-bosluk-b1);
 
-  min-height: var(--sp-kontrol-yuksekligi);
-  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b1) var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  min-height: var(--sp-dokunma-alani);
+  padding: 0;
   border-color: var(--sp-renk-kenar);
   border-radius: var(--sp-yaricap-tam);
   background: var(--sp-renk-yuzey);
   box-shadow: none;
+}
+
+/* Kütüphanenin iç dolgusu kaldırılır. Boş kutu bir satır ve bir düğme kadar yer tutar. */
+.icerik.icerik {
+  align-items: center;
+  padding-block: 0;
+  padding-inline: var(--sp-bosluk-b4) 0;
+}
+
+.girdi::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .girdi {

@@ -1,29 +1,54 @@
-/* Açık şerit. Ayrım yüzey tonuyla yapılır. Kenar çizgisi kullanılmaz. */
+/* Üst çubuktaki karar bağlantısı. Ayrım yüzey tonuyla yapılır. Kenar çizgisi kullanılmaz. */
 .serit {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b4);
-  padding: 0 var(--sp-bosluk-b4);
-  background: var(--sp-renk-yuzey-ikincil);
-  border-radius: var(--sp-yaricap-orta);
-  color: var(--sp-renk-metin);
-  font-size: var(--sp-yazi-govde);
-  line-height: var(--sp-satir-govde);
-}
-
-.cumle {
-  margin: 0;
-  font-weight: var(--sp-agirlik-orta);
+  min-inline-size: 0;
 }
 
 .baglanti {
   display: inline-flex;
+  gap: var(--sp-bosluk-b2);
   align-items: center;
   min-block-size: var(--sp-dokunma-alani);
-  color: var(--sp-renk-baglanti);
+  padding-inline: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
   font-weight: var(--sp-agirlik-orta);
-  text-decoration: underline;
-  text-underline-offset: var(--sp-odak-aralik);
+  line-height: var(--sp-satir-govde);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.baglanti:hover {
+  color: var(--sp-renk-baglanti);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.ikon {
+  flex: none;
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.kisa {
+  display: none;
+}
+
+/* Üst çubuk darsa uzun cümleyi yalnız ekran okuyucu okur. Göz kısa sözü görür. */
+@container ust-cubuk (inline-size < 78rem) {
+  .uzun {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .kisa {
+    display: inline;
+  }
 }

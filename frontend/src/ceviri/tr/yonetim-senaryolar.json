@@ -22,7 +22,10 @@
     "suzgecSayi": "{{toplam}} senaryodan {{sayi}} tanesi süzgece uyuyor.",
     "suzgecBosBaslik": "Bu süzgece uyan senaryo yok.",
     "suzgecBosAciklama": "Süzgeci temizleyin. Sonra bütün senaryoları görürsünüz.",
-    "temizle": "Süzgeci temizleyin"
+    "temizle": "Süzgeci temizleyin",
+    "hepsi": "Hepsi",
+    "suzgecBasligi": "Listeyi süzün",
+    "turKisa": "Tür"
   },
   "durum": {
     "sirada": "Sırada",

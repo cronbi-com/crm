@@ -25,27 +25,6 @@
   min-inline-size: 0;
 }
 
-.ozet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b4);
-  min-inline-size: 0;
-}
-
-.seviyeler {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--sp-bosluk-b5);
-  row-gap: var(--sp-bosluk-b1);
-  margin: 0;
-  padding: var(--sp-bosluk-b3) 0 0;
-  list-style: none;
-  font-size: var(--sp-yazi-govde);
-  line-height: var(--sp-satir-govde);
-  color: var(--sp-renk-metin-ikincil);
-  border-block-start: 1px solid var(--sp-renk-ayirici);
-}
-
 .dahaFazla {
   display: flex;
   flex-wrap: wrap;
@@ -64,15 +43,6 @@
 
 .duzen[data-secim] .yan {
   order: -1;
-}
-
-/* Özet ve görünürlük bilgisi yan yana durur. */
-@container ag-duzen (inline-size >= 48rem) {
-  .ozet {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
-    align-items: stretch;
-  }
 }
 
 @container ag-duzen (inline-size >= 42rem) {

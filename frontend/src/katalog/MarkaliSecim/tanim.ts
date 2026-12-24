@@ -6,6 +6,8 @@ export const tanim: KatalogTanimi = {
   amac: 'Markalı açılır listeyle tek bir seçenek seçtirir.',
   ozellikler: {
     etiket: 'Görünür etiket. Zorunludur.',
+    kisaEtiket:
+      'Kutunun içinde yazan kısa ad. Verilirse etiket üstte çizilmez, kutu tek satır yer tutar.',
     options: 'Seçenekler. Ant Design Select ile aynıdır.',
     onChange: 'Seçim değişince çağrılır.',
     ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',

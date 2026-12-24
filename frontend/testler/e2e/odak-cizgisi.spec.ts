@@ -163,11 +163,14 @@ for (const [ad, genislik, yol] of [
   });
 }
 
+/** Sekmesi ve ekrandan uzun paneli olan sayfa. Arama listeyi tek satıra indirir, odak sekmeye çabuk gelir. */
+const SEKMELI_SAYFA = '/yonetim/ortaklar/istoc-cozum-01?ara=istoc-cozum-01';
+
 for (const tema of ['aydinlik', 'karanlik'] as const) {
   test.describe(`Odak çizgisi, ${tema} tema`, () => {
     test.beforeEach(async ({ page }) => {
       await page.emulateMedia({ colorScheme: tema === 'karanlik' ? 'dark' : 'light' });
-      await ac(page, '/crm/gorevler', { rol: 'ortak', genislik: MASAUSTU });
+      await ac(page, SEKMELI_SAYFA, { rol: 'sahip', genislik: MASAUSTU });
       await expect(page.getByRole('tab', { selected: true })).toBeVisible({ timeout: 15_000 });
       await durulmayiBekle(page);
     });
@@ -194,14 +197,14 @@ for (const tema of ['aydinlik', 'karanlik'] as const) {
     });
 
     for (const [ad, yol, secici] of [
-      ['sekme paneli', '/crm/gorevler', '[role="tabpanel"][tabindex="0"]'],
+      ['sekme paneli', SEKMELI_SAYFA, '[role="tabpanel"][tabindex="0"]'],
       ['tablo bölgesi', '/hakedis', '[role="region"][tabindex]'],
     ] as const) {
       test(`ekrandan uzun ${ad} odak alınca çizgi ekranın içinde görünür`, async ({
         page,
         browserName,
       }) => {
-        if (yol !== '/crm/gorevler') {
+        if (yol !== SEKMELI_SAYFA) {
           await ac(page, yol, { rol: 'ortak', genislik: MASAUSTU });
           await durulmayiBekle(page);
         }

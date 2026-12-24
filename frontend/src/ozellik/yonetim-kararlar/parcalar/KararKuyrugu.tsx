@@ -1,3 +1,4 @@
+import { AuditOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
@@ -9,8 +10,10 @@ import stiller from './KararKuyrugu.module.css';
 const GIZLI_EKRANLAR = new Set(['bugun', 'yonetim-kararlar']);
 
 /**
- * Masaüstü kabuğunda her ekranın üstündeki açık şerit.
+ * Masaüstü kabuğunun üst çubuğundaki karar bağlantısı.
  * Personel rolüne bekleyen karar sayısını söyler ve kararlar ekranına götürür.
+ * Gömülü modülde üst çubuk yoktur. Bağlantı orada sayfanın altında durur.
+ * Sayfanın üstünde ayrı satır tutmaz. Üst çubuk darsa yalnız kısa söz görünür: "4 karar".
  */
 export function KararKuyrugu() {
   const { t } = useTranslation();
@@ -25,11 +28,18 @@ export function KararKuyrugu() {
   }
   return (
     <aside className={stiller.serit} aria-label={t('yonetim-kararlar:kuyruk.etiket')}>
-      <p className={stiller.cumle}>
-        {t('yonetim-kararlar:kuyruk.bekleyenSayisi', { count: sayi })}
-      </p>
-      <Link to="/yonetim/kararlar" className={stiller.baglanti}>
-        {t('yonetim-kararlar:kuyruk.baglanti')}
+      <Link
+        to="/yonetim/kararlar"
+        className={stiller.baglanti}
+        title={t('yonetim-kararlar:kuyruk.baglanti')}
+      >
+        <AuditOutlined aria-hidden className={stiller.ikon} />
+        <span className={stiller.uzun}>
+          {t('yonetim-kararlar:kuyruk.bekleyenSayisi', { count: sayi })}
+        </span>
+        <span className={stiller.kisa} aria-hidden="true">
+          {t('yonetim-kararlar:kuyruk.kisa', { count: sayi })}
+        </span>
       </Link>
     </aside>
   );

@@ -2,13 +2,12 @@ import { Tag } from 'antd';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useTurlerSayfasi, type TurSatiri } from '../useTurlerSayfasi';
 import {
@@ -63,13 +62,51 @@ export default function TurlerMasaustu({ adresKimligi }: { adresKimligi: string 
   }
 
   const durum = matris.durum;
+  const hazir =
+    !['yukleniyor', 'yasak', 'hata'].includes(liste.durum) &&
+    !['yukleniyor', 'yasak', 'hata', 'bulunamadi'].includes(durum.tur);
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`yonetim-turler:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`yonetim-turler:rotalar.${adresKimligi}.soru`)}
-      />
-
+    <ListeDuzeni
+      baslik={t(`yonetim-turler:rotalar.${adresKimligi}.baslik`)}
+      soru={t(`yonetim-turler:rotalar.${adresKimligi}.soru`)}
+      ozet={
+        hazir ? { baslik: t('yonetim-turler:telefon.ozet'), cumleler: [liste.sayiCumlesi] } : null
+      }
+      anaEylem={
+        hazir && liste.duzenleyebilir
+          ? {
+              id: ACMA_DUGMESI,
+              etiket: t('yonetim-turler:liste.yeniTurDugmesi'),
+              tikla: liste.cekmeceyiAc,
+            }
+          : null
+      }
+      bilgi={
+        hazir && !liste.duzenleyebilir ? (
+          <BilgiKutusu>{t('yonetim-turler:liste.yalnizSahip')}</BilgiKutusu>
+        ) : null
+      }
+      onSecim={
+        hazir && matris.kartlar.length > 0 ? (
+          <SekmeGrubu
+            value={gorunum}
+            aria-label={t('yonetim-turler:telefon.gorunumEtiketi')}
+            options={[
+              { value: 'turler', label: t('yonetim-turler:telefon.gorunumTurler') },
+              {
+                value: 'karsilastirma',
+                label: t('yonetim-turler:telefon.gorunumKarsilastirma'),
+              },
+            ]}
+            onChange={(deger) =>
+              aramayiDegistir({
+                gorunum: deger === 'karsilastirma' ? 'karsilastirma' : 'turler',
+              })
+            }
+          />
+        ) : null
+      }
+    >
       {liste.durum === 'yukleniyor' || durum.tur === 'yukleniyor' ? (
         <YukleniyorDurumu metin={t('yonetim-turler:liste.yukleniyor')} />
       ) : liste.durum === 'yasak' || durum.tur === 'yasak' ? (
@@ -88,35 +125,6 @@ export default function TurlerMasaustu({ adresKimligi }: { adresKimligi: string 
         />
       ) : (
         <>
-          <div className={stiller.ustSerit}>
-            <SekmeGrubu
-              className={stiller.secici}
-              value={gorunum}
-              aria-label={t('yonetim-turler:telefon.gorunumEtiketi')}
-              options={[
-                { value: 'turler', label: t('yonetim-turler:telefon.gorunumTurler') },
-                {
-                  value: 'karsilastirma',
-                  label: t('yonetim-turler:telefon.gorunumKarsilastirma'),
-                },
-              ]}
-              onChange={(deger) =>
-                aramayiDegistir({
-                  gorunum: deger === 'karsilastirma' ? 'karsilastirma' : 'turler',
-                })
-              }
-            />
-            {liste.duzenleyebilir ? (
-              <AnaDugme id={ACMA_DUGMESI} onClick={liste.cekmeceyiAc}>
-                {t('yonetim-turler:liste.yeniTurDugmesi')}
-              </AnaDugme>
-            ) : null}
-          </div>
-          <p className={stiller.metin}>{liste.sayiCumlesi}</p>
-          {liste.duzenleyebilir ? null : (
-            <BilgiKutusu>{t('yonetim-turler:liste.yalnizSahip')}</BilgiKutusu>
-          )}
-
           {matris.kartlar.length === 0 ? (
             <BosDurum
               baslik={t('yonetim-turler:liste.bosBaslik')}
@@ -148,7 +156,7 @@ export default function TurlerMasaustu({ adresKimligi }: { adresKimligi: string 
           ) : null}
         </>
       )}
-    </div>
+    </ListeDuzeni>
   );
 }
 

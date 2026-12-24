@@ -169,11 +169,6 @@
   gap: var(--sp-bosluk-b2);
 }
 
-/* Görünüm seçici telefon genişliğini doldurur. Her seçenek en az 44 piksel yüksektir. */
-.secici {
-  inline-size: 100%;
-}
-
 /* Açılır bölümün başlığı en az 44 piksel yüksektir. */
 .acilir :global(.ant-collapse-header) {
   min-block-size: var(--sp-dokunma-alani);

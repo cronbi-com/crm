@@ -57,4 +57,19 @@ describe('SayfaBasligi', () => {
     render(<SayfaBasligi baslik="Bugün" />);
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveAttribute('data-gorunmez');
   });
+
+  it('özet verilince özeti başlığın yanına yazar, soruyu yalnız ekran okuyucu okur', () => {
+    render(
+      <SayfaBasligi
+        baslik="Adaylarım"
+        aciklama="Bugün hangi adayla ilgilenmeliyim?"
+        ozet="11 açık aday var."
+      />,
+    );
+    expect(screen.getByText('11 açık aday var.')).toBeVisible();
+    expect(screen.getByText('Bugün hangi adayla ilgilenmeliyim?')).toHaveAttribute(
+      'data-gorunmez',
+      'true',
+    );
+  });
 });

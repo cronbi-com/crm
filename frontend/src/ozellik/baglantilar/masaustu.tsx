@@ -30,10 +30,6 @@ export default function BaglantilarMasaustu({ adresKimligi }: { adresKimligi: st
   else {
     govde = (
       <>
-        <CevapBolumu ai={h.cevapAi}>
-          <p className={stiller.cevap}>{v.cevap}</p>
-        </CevapBolumu>
-
         <HuniPaneli h={h} />
 
         <BaglantiTablosu v={v} />
@@ -60,6 +56,13 @@ export default function BaglantilarMasaustu({ adresKimligi }: { adresKimligi: st
       <SayfaBasligi
         baslik={t(`baglantilar:rotalar.${adresKimligi}.baslik`)}
         aciklama={t(`baglantilar:rotalar.${adresKimligi}.soru`)}
+        ozet={
+          v.yukleniyor || v.yetkiYok || v.hata || v.bos ? undefined : (
+            <CevapBolumu ai={h.cevapAi} yogun>
+              <p>{v.cevap}</p>
+            </CevapBolumu>
+          )
+        }
       />
       {govde}
     </div>

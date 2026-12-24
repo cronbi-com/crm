@@ -171,7 +171,7 @@
   position: sticky;
   inset-block-start: 0;
   z-index: 5;
-  padding: var(--sp-bosluk-b3) var(--sp-sayfa-kenari);
+  padding: var(--sp-bosluk-b2) var(--sp-sayfa-kenari);
   background: var(--sp-renk-yuzey);
   box-shadow: var(--sp-golge-cizgi);
 }
@@ -234,11 +234,11 @@
   max-inline-size: 1200px;
   margin-inline: auto;
   padding: var(--sp-sayfa-kenari);
-  padding-block-start: var(--sp-bosluk-b6);
+  padding-block-start: var(--sp-bosluk-b4);
 }
 
-.yuva {
-  min-inline-size: 0;
+.karar {
+  flex: none;
 }
 
 /*

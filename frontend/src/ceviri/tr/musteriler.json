@@ -27,7 +27,8 @@
     "hepsi": "Hepsi",
     "aktif": "Aktif",
     "ayrildi": "Ayrıldı",
-    "iade": "İade edildi"
+    "iade": "İade edildi",
+    "kisaEtiket": "Durum"
   },
   "liste": {
     "baslik": "Müşteriler",
@@ -81,8 +82,6 @@
   "telefon": {
     "suzgecBasligi": "Listeyi süzün",
     "araEtiketi": "Ad ya da kod",
-    "araIpucu": "Örneğin Arslan",
-    "araDugmesi": "Arayın",
     "temizle": "Süzgeçleri temizleyin",
     "iadeKisa": "İade",
     "aramaSonucu": "Adında ya da kodunda “{{ara}}” geçen {{sayi}} müşteri var.",
@@ -140,7 +139,8 @@
     },
     "odendi": "Ödendi",
     "iadeAciklama": "İade edilen ödemeler toplam ödemeye girmez.",
-    "aiSutunu": "Yapay zekâ eylemleri"
+    "aiSutunu": "Yapay zekâ eylemleri",
+    "secimiKaldir": "Seçimi kaldırın"
   },
   "ai": {
     "musteri": "{{ad}} adlı müşteri",

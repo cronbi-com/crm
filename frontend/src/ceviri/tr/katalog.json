@@ -125,5 +125,11 @@
     "sonuc": "Sonuç",
     "kaynaklar": "Kaynaklar ({{sayi}})",
     "degerYok": "Yok"
+  },
+  "listeDuzeni": {
+    "bul": "Bulun",
+    "temizle": "Süzgeci temizleyin",
+    "ayarla": "Listeyi ayarlayın",
+    "gorunum": "Görünüm"
   }
 }

@@ -2,6 +2,7 @@ import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -61,6 +62,13 @@ export default function YonetimVergiSayfasi({ adresKimligi }: { adresKimligi: st
       <SayfaBasligi
         baslik={t(`yonetim-vergi:rotalar.${adresKimligi}.baslik`)}
         aciklama={t(`yonetim-vergi:rotalar.${adresKimligi}.soru`)}
+        ozet={
+          gorunum.durum === 'hazir' ? (
+            <CevapBolumu yogun>
+              <p>{gorunum.profilSayisiCumlesi}</p>
+            </CevapBolumu>
+          ) : undefined
+        }
       />
       <UyariKutusu>
         {vergiUyarilari(t, ORNEK_VERI_ETKIN).map((cumle) => (
@@ -70,7 +78,6 @@ export default function YonetimVergiSayfasi({ adresKimligi }: { adresKimligi: st
       {gorunum.durum === 'hazir' ? (
         <>
           <div className={stiller.metin}>
-            <p>{gorunum.profilSayisiCumlesi}</p>
             <p>
               {t('yonetim-vergi:terimler.kdv')} {t('yonetim-vergi:terimler.stopaj')}
             </p>

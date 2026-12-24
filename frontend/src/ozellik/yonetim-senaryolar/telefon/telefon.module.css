@@ -231,3 +231,15 @@
 .satir:last-child {
   box-shadow: none;
 }
+
+/* Listenin adını ekran okuyucu okur. Göz aynı bilgiyi başlık satırında görür. */
+.gizliBaslik {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

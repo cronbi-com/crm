@@ -33,6 +33,17 @@ describe('CevapBolumu', () => {
     expect(metin.closest('.sp-koyu')).not.toBeNull();
   });
 
+  it('yoğun biçimde bölümün adı kalır, cümleler düz yazı olarak akar', () => {
+    render(
+      <CevapBolumu baslik="Adayların özeti" yogun>
+        <p>11 açık aday var.</p>
+      </CevapBolumu>,
+    );
+    const bolum = screen.getByRole('region', { name: 'Adayların özeti' });
+    expect(bolum).toHaveTextContent('11 açık aday var.');
+    expect(bolum).toHaveAttribute('data-katalog', 'cevap-bolumu');
+  });
+
   it('başlık yoksa aria-labelledby koymaz', () => {
     const { container } = render(
       <CevapBolumu>

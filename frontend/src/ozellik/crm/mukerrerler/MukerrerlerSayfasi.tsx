@@ -130,11 +130,9 @@ export default function MukerrerlerSayfasi({ adresKimligi }: { adresKimligi: str
         aciklama={t(`crm:rotalar.${adresKimligi}.soru`)}
       />
       {/* Birleştiremeyen kullanıcı grupları görür. Düğmelerin yerine tek cümle okur. */}
-      <BilgiKutusu>
-        {izin.hazir && !izin.birlestirebilir
-          ? t('crm:izin.birlestiremez')
-          : t('crm:mukerrer.aciklama')}
-      </BilgiKutusu>
+      {izin.hazir && !izin.birlestirebilir ? (
+        <BilgiKutusu>{t('crm:izin.birlestiremez')}</BilgiKutusu>
+      ) : null}
       <SorguDurumu sorgu={sorgu}>
         {(gruplar) =>
           gruplar.length === 0 ? (
@@ -158,6 +156,7 @@ export default function MukerrerlerSayfasi({ adresKimligi }: { adresKimligi: str
           )
         }
       </SorguDurumu>
+      <BilgiKutusu>{t('crm:mukerrer.aciklama')}</BilgiKutusu>
       <IslemDurumu sonuc={sonuc} hata={hata} />
     </div>
   );

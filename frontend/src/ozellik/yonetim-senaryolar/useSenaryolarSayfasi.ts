@@ -19,12 +19,17 @@ export interface SenaryolarSuzgeci {
   durum?: SenaryoOzeti['durum'];
 }
 
-const DURUMLAR: readonly SenaryoOzeti['durum'][] = ['sirada', 'calisiyor', 'tamamlandi', 'hata'];
+export const SENARYO_DURUMLARI: readonly SenaryoOzeti['durum'][] = [
+  'sirada',
+  'calisiyor',
+  'tamamlandi',
+  'hata',
+];
 
 /** Adres sorgusunu okur. Tanınmayan değerler yok sayılır. */
 export function suzgeciOku(arama: Record<string, unknown>): SenaryolarSuzgeci {
   const tur = typeof arama.tur === 'string' ? arama.tur.trim() : '';
-  const durum = DURUMLAR.find((d) => d === arama.durum);
+  const durum = SENARYO_DURUMLARI.find((d) => d === arama.durum);
   return {
     ...(tur && /^[a-z0-9-]+$/.test(tur) ? { tur } : {}),
     ...(durum ? { durum } : {}),
@@ -43,6 +48,8 @@ export type SenaryolarGorunumu =
       /** Sunucunun döndürdüğü bütün senaryoların sayısı. */
       toplam: number;
       suzgecVar: boolean;
+      /** Listede geçen ortak türleri. Tür süzgecinin seçenekleridir. */
+      turler: { kod: string; ad: string }[];
       satirlar: SenaryoListeSatiri[];
     };
 
@@ -72,6 +79,10 @@ export function useSenaryolarSayfasi(suzgec: SenaryolarSuzgeci = {}): Senaryolar
     sayi: uyanlar.length,
     toplam: senaryolar.length,
     suzgecVar: suzgec.tur !== undefined || suzgec.durum !== undefined,
+    turler: [...new Set(senaryolar.map((s) => s.tur))].map((kod) => ({
+      kod,
+      ad: adlar[kod] ?? kod,
+    })),
     satirlar: uyanlar.map((s) => ({
       no: s.no,
       baslik: s.baslik,

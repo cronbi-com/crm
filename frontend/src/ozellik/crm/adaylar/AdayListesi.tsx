@@ -2,16 +2,14 @@ import { useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adresEtkinMi } from '@/baglanti/kip';
-import { AnaDugme } from '@/katalog/AnaDugme';
 import { DisaAktar } from '../ortak/DisaAktar';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
-import { ListeDuzeni } from '../ortak/ListeDuzeni';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { useGorunum } from '../ortak/useGorunum';
 import { ADAY_GORUNUMLERI, type AdayGorunumu } from './gorunumler';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
@@ -149,7 +147,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
   const izin = useIzinler();
 
   // Liste ve ayrıntı görünümünde seçili adayın kendi ana düğmesi vardır.
-  const Dugme = gorunum.secili === 'bolunmus' && yerlesim === 'masaustu' ? IkincilDugme : AnaDugme;
+  const eylemIkincil = gorunum.secili === 'bolunmus' && yerlesim === 'masaustu';
 
   return (
     <ListeDuzeni
@@ -158,11 +156,13 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
       ozet={{ baslik: model.ozetBasligi, cumleler: model.ozet }}
       // Yazamayan kullanıcı ekleme ve içe aktarma düğmesini görmez. İzni sunucu verir.
       anaEylem={
-        suzgecGorunur && izin.yazabilir ? (
-          <Dugme onClick={() => void gezin({ to: '/crm/adaylar/yeni' })}>
-            {t('crm:yeniAday.ekle')}
-          </Dugme>
-        ) : null
+        suzgecGorunur && izin.yazabilir
+          ? {
+              etiket: t('crm:yeniAday.ekle'),
+              tikla: () => void gezin({ to: '/crm/adaylar/yeni' }),
+              ikincil: eylemIkincil,
+            }
+          : null
       }
       bilgi={suzgecGorunur ? <IzinBilgisi izin={izin} tur="liste" /> : null}
       suzgec={
@@ -183,19 +183,20 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
                   ]
                 : [],
               secimler: [
-                <MarkaliSecim
-                  key="durum"
-                  etiket={t('crm:adaylar.suzgec.durumEtiketi')}
-                  value={model.secimDegeri}
-                  onChange={(deger) => model.durumSec(deger)}
-                  options={[
+                {
+                  kod: 'durum',
+                  etiket: t('crm:adaylar.suzgec.durumEtiketi'),
+                  kisaEtiket: t('crm:duzen.durum'),
+                  deger: model.secimDegeri,
+                  sec: (deger) => model.durumSec(deger),
+                  secenekler: [
                     { value: 'hepsi', label: t('crm:adayDurumu.hepsi') },
                     ...ADAY_DURUMLARI.map((durum) => ({
                       value: durum,
                       label: adayDurumAdi(t, durum),
                     })),
-                  ]}
-                />,
+                  ],
+                },
               ],
             }
           : null
@@ -214,17 +215,25 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
             }
           : null
       }
-      dosya={
-        suzgecGorunur ? (
-          <>
-            {izin.yazabilir && adresEtkinMi('crm-aday-ice-aktar') ? (
-              <IkincilDugme onClick={() => void gezin({ to: '/crm/adaylar/ice-aktar' })}>
-                {t('crm:aktarim.iceAktar')}
-              </IkincilDugme>
-            ) : null}
-            <DisaAktar tur="aday" />
-          </>
-        ) : null
+      acilanlar={
+        suzgecGorunur
+          ? [
+              {
+                kod: 'dosya',
+                etiket: t('crm:duzen.dosyaAktar'),
+                icerik: (
+                  <div className={stiller.dosyaIsleri}>
+                    {izin.yazabilir && adresEtkinMi('crm-aday-ice-aktar') ? (
+                      <IkincilDugme onClick={() => void gezin({ to: '/crm/adaylar/ice-aktar' })}>
+                        {t('crm:aktarim.iceAktar')}
+                      </IkincilDugme>
+                    ) : null}
+                    <DisaAktar tur="aday" />
+                  </div>
+                ),
+              },
+            ]
+          : []
       }
       altBilgi={
         model.kartlar.length > 0 ? (

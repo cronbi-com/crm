@@ -115,7 +115,7 @@ describe('cssMetni', () => {
     expect(metin).toContain(`@media (min-width: ${yerlesim.tabletEsigi}px)`);
     expect(metin).toMatch(/min-width: 768px\)\s*\{\s*:root\s*\{[^}]*--sp-sayfa-kenari:\s*24px/);
     expect(metin).toMatch(/min-width: 1024px\)\s*\{\s*:root\s*\{[^}]*--sp-sayfa-kenari:\s*32px/);
-    expect(metin).toMatch(/min-width: 1024px\)\s*\{\s*:root\s*\{[^}]*--sp-bolum-arasi:\s*48px/);
+    expect(metin).toMatch(/min-width: 1024px\)\s*\{\s*:root\s*\{[^}]*--sp-bolum-arasi:\s*32px/);
   });
 
   it('kaba işaretçide dokunma alanını 48 piksel yapar', () => {

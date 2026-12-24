@@ -84,15 +84,6 @@
   min-inline-size: 0;
 }
 
-/* Üst şerit: sayı cümlesi solda, ana düğme sağda. */
-.ustSerit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-bosluk-b4);
-}
-
 /* Ana sütun ve yan sütun. Yan sütun dar masaüstünde de yanda kalır. */
 .anaVeYan {
   display: grid;

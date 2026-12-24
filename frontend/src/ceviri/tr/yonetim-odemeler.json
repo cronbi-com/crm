@@ -71,7 +71,6 @@
     "sonuc": "{{sayi}} talep onaylandı. Toplam {{tutar}} ödenecek."
   },
   "telefon": {
-    "ozetBasligi": "Onay bekleyen talep",
     "grup": {
       "bekliyor": "Onay bekleyen talepler",
       "bekletildi": "Bekletilen talepler",
@@ -111,8 +110,6 @@
   },
   "masaustu": {
     "ozetEtiketi": "Ayın özeti",
-    "talepSayisi": "Bu ayın talepleri",
-    "bekleyenToplam": "Bekleyenlerin toplamı",
     "islemYok": "Bu talepte sizin yapacağınız bir iş yok.",
     "secili": {
       "sayi": "{{count}} talep seçtiniz.",

@@ -183,8 +183,6 @@
     "sonra": "Sonra"
   },
   "suzgec": {
-    "araIpucu": "Örneğin Korkmaz",
-    "bul": "Bulun",
     "temizle": "Süzgeci temizleyin"
   },
   "adayDurumu": {
@@ -327,7 +325,6 @@
   "gorevler": {
     "baslik": "Görevler",
     "bos": "Bu kayıtta görev yok.",
-    "aciklama": "Görevi bitirince kutuyu işaretleyin.",
     "tamamlandi": "Görevi tamamladınız.",
     "acildi": "Görevi yeniden açtınız.",
     "tamamlandiEtiketi": "Tamamlandı",
@@ -344,8 +341,8 @@
     },
     "secim": {
       "etiket": "Hangi görevleri görmek istiyorsunuz?",
-      "acik": "Açık görevler",
-      "tamamlandi": "Tamamlananlar"
+      "acik": "Açık",
+      "tamamlandi": "Tamamlanan"
     },
     "grup": {
       "gecikti": "Gecikenler",
@@ -413,7 +410,8 @@
     "huni": {
       "adimlar": "Görev hunisinin adımları",
       "bilgi": "Huni açık ve tamamlanan bütün görevleri sayar. Günü gelmeyen görev yalnız ilk adımda sayılır."
-    }
+    },
+    "aciklama": "Görevi bitirince kutuyu işaretleyin."
   },
   "notlar": {
     "baslik": "Notlar",
@@ -1184,7 +1182,9 @@
     "kayit": "İşlem “{{ad}}” kaydında yapıldı. Kayıt kodu {{kod}}.",
     "onceki": "Önceki sayfa",
     "sonraki": "Sonraki sayfa",
-    "sayfalar": "Sayfalar"
+    "sayfalar": "Sayfalar",
+    "eylemKisa": "İşlem",
+    "kullaniciKisa": "Kişi"
   },
   "abonelik": {
     "planBasligi": "Planınız",
@@ -1531,9 +1531,11 @@
     }
   },
   "duzen": {
-    "ayarla": "Listeyi ayarlayın",
     "dosyaAktar": "Dosya aktarın",
-    "etkinSecim": "{{ad}}: {{deger}}"
+    "etkinSecim": "{{ad}}: {{deger}}",
+    "durum": "Durum",
+    "sorumlu": "Sorumlu",
+    "oncelik": "Öncelik"
   },
   "telefonTakvimi": {
     "baslik": "Telefon takvimi",

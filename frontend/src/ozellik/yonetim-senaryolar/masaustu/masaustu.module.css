@@ -265,3 +265,15 @@
   inset-block: min(0px, calc((100% - var(--sp-dokunma-alani)) / 2));
   content: '';
 }
+
+/* Listenin adını ekran okuyucu okur. Göz aynı bilgiyi başlık satırında görür. */
+.gizliBaslik {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

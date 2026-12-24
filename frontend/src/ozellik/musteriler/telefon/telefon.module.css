@@ -60,50 +60,6 @@
   min-inline-size: 0;
 }
 
-/* Süzgeç */
-.arama {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b2);
-}
-
-.etiket {
-  color: var(--sp-renk-baslik);
-  font-size: var(--sp-yazi-govde);
-  font-weight: var(--sp-agirlik-orta);
-}
-
-.aramaSatiri {
-  display: flex;
-  gap: var(--sp-bosluk-b2);
-  align-items: stretch;
-}
-
-.aramaKutusu {
-  flex: 1;
-  min-inline-size: 0;
-  min-block-size: var(--sp-dokunma-alani);
-  font-size: var(--sp-yazi-govde);
-}
-
-.secimAlani {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b2);
-}
-
-.secenekler {
-  inline-size: 100%;
-  padding: var(--sp-bosluk-b1);
-  background: var(--sp-renk-yuzey-ikincil);
-}
-
-@media (pointer: coarse) {
-  .aramaKutusu {
-    min-block-size: 48px;
-  }
-}
-
 /* Kart listesi. Her kişi kendi yüzeyindedir. Kartlar arasında boşluk vardır. */
 .liste {
   display: flex;

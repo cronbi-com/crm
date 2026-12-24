@@ -321,10 +321,12 @@ export function AkilliSuzgec({
                 loading={bekliyor}
                 submitType="enter"
                 placeholder={yerTutucu ?? t('katalog:akilliSuzgec.yerTutucu')}
-                autoSize={{ minRows: 1, maxRows: 3 }}
+                // Kutu boşken tek satırdır. Örnek cümle sarmaz, sonu üç noktayla kısalır.
+                // Kullanıcı uzun yazarsa kutu en çok üç satıra büyür.
+                autoSize={{ minRows: 1, maxRows: metin ? 3 : 1 }}
                 components={{ input: SuzgecAlani }}
                 rootClassName={stiller.sender}
-                classNames={{ input: stiller.girdi }}
+                classNames={{ content: stiller.icerik, input: stiller.girdi }}
                 suffix={(_, { components: { SendButton, LoadingButton } }) =>
                   bekliyor ? (
                     <LoadingButton

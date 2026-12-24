@@ -1,0 +1,156 @@
+/*
+ * Liste sayfalarının düzeni. 320 piksel önce gelir.
+ * Amaç: kullanıcı kaydırmadan ilk kaydı görür. Bu yüzden üst alan iki satırdır.
+ */
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+/* Araçlar ve açılan bölüm tek kümedir. */
+.araclar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/* Açılan bölüm kapalıyken satır boşluğu bırakmaz. */
+.bolumKabi:empty {
+  display: none;
+}
+
+.satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+/* Arama kutusu satırda kalan yeri alır. Bulma düğmesi kutunun içinde, sağdadır. */
+.arama {
+  position: relative;
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+
+.kutu.kutu {
+  inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline-end: calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1));
+  font-size: var(--sp-yazi-govde);
+  text-overflow: ellipsis;
+}
+
+.bul {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: none;
+  border-radius: var(--sp-yaricap-orta);
+  background: transparent;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-buyuk);
+  cursor: pointer;
+  transition: color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.bul:hover {
+  color: var(--sp-renk-baslik);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.onSecim {
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* Bağlantı ve seyrek araçlar. Yer varsa satırın sonuna yaslanır. */
+.sagda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  align-items: center;
+}
+
+/* Yalnız simge taşıyan kare düğme. Adını ekran okuyucu okur, fare üstünde bekleyince yazar. */
+.simge.simge {
+  flex: none;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  font-size: var(--sp-yazi-buyuk);
+}
+
+/* Açılan ayar bölümü. Seçimler dar ekranda alt alta, yer varsa yan yana durur. */
+.ayarlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  padding-block: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.secimler {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--sp-bosluk-b3);
+  align-items: end;
+}
+
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.cumle {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Bölümün başlığı ekran okuyucu içindir. Görünen araçlar zaten kendini anlatır. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Geniş alan: arama, seçimler ve düğmeler tek satırdadır. Seçim kutusu içeriği kadar yer tutar. */
+@container (min-width: 44rem) {
+  .arama {
+    flex: 1 1 14rem;
+    max-inline-size: 26rem;
+  }
+
+  .onSecim {
+    flex: 0 1 auto;
+  }
+
+  .sagda {
+    margin-inline-start: auto;
+  }
+
+  .ayarlar {
+    padding-block: var(--sp-bosluk-b3);
+  }
+}

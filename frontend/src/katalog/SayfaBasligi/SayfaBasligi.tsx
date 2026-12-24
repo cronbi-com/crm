@@ -4,6 +4,7 @@ import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { KapsamCubugu } from '@/katalog/KapsamCubugu';
 import { ASISTAN_VAR, useAsistanBaglami } from '@/uygulama/hooks/useAsistanBaglami';
 import { useKabukBasligi } from '@/uygulama/hooks/useKabukBasligi';
+import { useKapsam } from '@/uygulama/hooks/useKapsam';
 import stiller from './SayfaBasligi.module.css';
 import { tanim } from './tanim';
 
@@ -12,6 +13,11 @@ export interface SayfaBasligiOzellikleri {
   baslik: string;
   /** Ekranın cevapladığı soru. Düz paragraf olarak yazılır. */
   aciklama?: string;
+  /**
+   * Ekranın kısa özeti. Başlıkla aynı satırda durur. Genelde yoğun `CevapBolumu` parçasıdır.
+   * Özet varsa soru cümlesini yalnız ekran okuyucu okur: özet o sorunun cevabıdır.
+   */
+  ozet?: ReactNode;
   /** Başlığın üstündeki yuva. Örneğin geri bağlantısı. */
   ust?: ReactNode;
   /** Sayfanın ana eylemi. Geniş ekranda başlığın sağında, telefonda sorunun altında durur. */
@@ -32,20 +38,36 @@ export interface SayfaBasligiOzellikleri {
  * Başlığı kendi kartında çizen ekranlar (örneğin telefondaki kayıt sayfası) bunu doğrudan kullanır.
  * Yalnız yönlendirici içinde çizilir.
  */
-export function SayfaKapsami({ ay }: { ay?: string }) {
-  return ASISTAN_VAR ? <AsistanKapsami ay={ay} /> : null;
+export function SayfaKapsami({ ay, yalnizYeni = false }: SayfaKapsamiOzellikleri) {
+  return ASISTAN_VAR ? <AsistanKapsami ay={ay} yalnizYeni={yalnizYeni} /> : null;
 }
 
-function AsistanKapsami({ ay }: { ay?: string }) {
-  const { parcalar, parcayiKaldir } = useAsistanBaglami({ ay });
+interface SayfaKapsamiOzellikleri {
+  ay?: string;
+  /** Sayfanın üstünde açık olur: çubuk yalnız başlıkta ve kabukta yazmayan bir bilgi varsa çizilir. */
+  yalnizYeni?: boolean;
+}
+
+function AsistanKapsami({ ay, yalnizYeni }: SayfaKapsamiOzellikleri) {
+  const { parcalar, parcayiKaldir, ay: ekranAyi } = useAsistanBaglami({ ay });
+  const kabukAyi = useKapsam().ay;
+  /*
+   * Ekranın adı başlıkta, seçili ay kabuğun ay kutusunda yazar. Çubuk bunları yinelemez.
+   * Çubuk yalnız yeni bir şey söyleyince çizilir: seçili kayıt, süzgeç ya da kabuktan başka bir ay.
+   */
+  const yeniBilgi = parcalar.some(
+    (parca) => parca.kaldirilabilir || (parca.tur === 'ay' && ekranAyi !== kabukAyi),
+  );
   // Telefon kabuğunda yer azdır. Kapsam orada tek satırlık yoğun biçimde çizilir.
   const yogun = useKabukBasligi() !== null;
+  if (yalnizYeni && !yeniBilgi) return null;
   return <KapsamCubugu parcalar={parcalar} kaldir={parcayiKaldir} yogun={yogun} />;
 }
 
 export function SayfaBasligi({
   baslik,
   aciklama,
+  ozet,
   ust,
   eylem,
   kapsam = true,
@@ -66,16 +88,24 @@ export function SayfaBasligi({
     <header
       className={stiller.kok}
       data-yogun={yogun || undefined}
-      data-eylemli={eylem ? '' : undefined}
       {...aiOznitelikleri('sayfa-basligi', ai, tanim.ai.eylemler)}
     >
       {ust ? <div className={stiller.ust}>{ust}</div> : null}
-      <h1 className={stiller.baslik} data-gorunmez={adTekrari || undefined}>
-        {baslik}
-      </h1>
-      {aciklama ? <p className={stiller.aciklama}>{aciklama}</p> : null}
-      {kapsam && yonlendirici ? <SayfaKapsami ay={kapsamAyi} /> : null}
-      {eylem ? <div className={stiller.eylem}>{eylem}</div> : null}
+      <div className={stiller.satir}>
+        <div className={stiller.metin}>
+          <h1 className={stiller.baslik} data-gorunmez={adTekrari || undefined}>
+            {baslik}
+          </h1>
+          {aciklama ? (
+            <p className={stiller.aciklama} data-gorunmez={ozet ? true : undefined}>
+              {aciklama}
+            </p>
+          ) : null}
+          {ozet ? <div className={stiller.ozet}>{ozet}</div> : null}
+        </div>
+        {eylem ? <div className={stiller.eylem}>{eylem}</div> : null}
+      </div>
+      {kapsam && yonlendirici ? <SayfaKapsami ay={kapsamAyi} yalnizYeni /> : null}
     </header>
   );
 }

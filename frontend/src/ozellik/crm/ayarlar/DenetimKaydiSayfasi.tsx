@@ -18,6 +18,7 @@ function Icerik({ model }: { model: DenetimKaydiModeli }) {
         {/* Liste sanal değildir. Böylece bütün seçenekler klavyeyle ve ekran okuyucuyla okunur. */}
         <MarkaliSecim
           etiket={t('crm:denetim.eylemEtiketi')}
+          kisaEtiket={t('crm:denetim.eylemKisa')}
           value={model.secili.eylem}
           onChange={(deger) => model.eylemSec(deger)}
           options={model.eylemSecenekleri}
@@ -25,6 +26,7 @@ function Icerik({ model }: { model: DenetimKaydiModeli }) {
         />
         <MarkaliSecim
           etiket={t('crm:denetim.kullaniciEtiketi')}
+          kisaEtiket={t('crm:denetim.kullaniciKisa')}
           value={model.secili.kullanici}
           onChange={(deger) => model.kullaniciSec(deger)}
           options={model.kullaniciSecenekleri}

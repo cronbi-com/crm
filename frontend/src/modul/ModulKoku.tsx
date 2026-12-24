@@ -108,6 +108,8 @@ export function ModulKoku() {
       {ornekVeri ? <OrnekVeriSeridi /> : null}
       <div className={stiller.icerik}>
         <OturumKapisi>
+          <Outlet />
+          {/* Modülün üst çubuğu yoktur. Bağlantı sayfanın altında durur, kayıtları aşağı itmez. */}
           {seritler && masaustu ? (
             <Suspense fallback={null}>
               <div data-yuva="karar-kuyrugu">
@@ -115,7 +117,6 @@ export function ModulKoku() {
               </div>
             </Suspense>
           ) : null}
-          <Outlet />
           {seritler ? (
             <Suspense fallback={null}>
               {/* Şerit boş dönerse kutu `temel.css` kuralıyla gizlenir. */}

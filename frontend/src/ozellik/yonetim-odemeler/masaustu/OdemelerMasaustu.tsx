@@ -1,6 +1,6 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Gecis } from '@/katalog/Gecis';
-import { Avatar, ConfigProvider, List, Statistic, Table } from 'antd';
+import { Avatar, ConfigProvider, List, Table } from 'antd';
 import type { TableColumnsType, ThemeConfig } from 'antd';
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -9,19 +9,18 @@ import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
-import { aiOznitelikleri, UCLU_EYLEMLER } from '@/katalog/ai';
-import { AiBaslikSatiri, AiDugmesi } from '@/katalog/AiDugmesi';
-import { tarihGunu, tutar } from '@/uygulama/bicim';
-import { bolumAi, ozetAi, yalnizBaglam } from '../ai';
+import { aiOznitelikleri } from '@/katalog/ai';
+import { AiDugmesi } from '@/katalog/AiDugmesi';
+import { tarihGunu } from '@/uygulama/bicim';
+import { yalnizBaglam } from '../ai';
 import type { TalepIslemi } from '../model';
 import { basHarfler } from '../parcalar/metinler';
-import { OdemelerAkilliSuzgec } from '../parcalar/OdemelerAkilliSuzgec';
-import { Suzgecler } from '../parcalar/Suzgecler';
+import { useTaleplerUstAlani } from '../parcalar/useTaleplerUstAlani';
 import {
   aramayiGuncelle,
   useOdemeTalepleri,
@@ -55,7 +54,7 @@ const TABLO_TEMASI: ThemeConfig = {
 
 /**
  * Masaüstünde ödeme talepleri.
- * Üstte yapışan süzgeç çubuğu ve özet sayılar durur.
+ * Üstte ayın özeti ve tek satırlık süzgeçler durur.
  * Solda seçilebilir talep tablosu, sağda seçili talebin ayrıntısı vardır.
  * Seçili talep adreste `talep` olarak durur. Süzgeçler telefonla aynı adres değerlerini kullanır.
  * Para işi her zaman iki adımdır. Önce iş seçilir, sonra onay penceresinde onaylanır.
@@ -79,31 +78,34 @@ export function OdemelerMasaustu({ adresKimligi }: { adresKimligi: string }) {
   }, [durum, navigate]);
 
   // Kapanma hareketi sürerken son iş gösterilir. Böylece pencerenin içi birden boşalmaz.
+  const ustAlan = useTaleplerUstAlani(model, {
+    degistir: suzgecDegisti,
+    uygula: (yeni) => {
+      setSeciliNolar([]);
+      void navigate({ to: EKRAN_YOLU, search: yeni });
+    },
+  });
+
   const [gosterilenIslem, setGosterilenIslem] = useState(tekil.acik);
   if (tekil.acik !== null && tekil.acik !== gosterilenIslem) setGosterilenIslem(tekil.acik);
 
-  const baslik = (
-    <SayfaBasligi
-      baslik={t(`yonetim-odemeler:rotalar.${adresKimligi}.baslik`)}
-      aciklama={t(`yonetim-odemeler:rotalar.${adresKimligi}.soru`)}
-      kapsamAyi={model.secilenAy}
-    />
-  );
+  const baslik = {
+    baslik: t(`yonetim-odemeler:rotalar.${adresKimligi}.baslik`),
+    soru: t(`yonetim-odemeler:rotalar.${adresKimligi}.soru`),
+  };
 
   if (durum === 'hata') {
     return (
-      <div className={stiller.kok}>
-        {baslik}
+      <ListeDuzeni {...baslik}>
         <HataDurumu tekrarDene={model.tekrarDene} />
-      </div>
+      </ListeDuzeni>
     );
   }
   if (durum !== 'hazir' || !ozet) {
     return (
-      <div className={stiller.kok}>
-        {baslik}
+      <ListeDuzeni {...baslik}>
         <YukleniyorDurumu />
-      </div>
+      </ListeDuzeni>
     );
   }
 
@@ -234,80 +236,11 @@ export function OdemelerMasaustu({ adresKimligi }: { adresKimligi: string }) {
   ];
 
   const acikIslem = gosterilenIslem;
-  const ozetBaglami = ozetAi(t, ozet.ay, ozet.ayAdi);
   const gorunenSonuc = sonuc ?? topluOnay.sonucCumlesi;
 
   return (
-    <div className={stiller.kok}>
-      {baslik}
-
-      <div className={stiller.cubuk}>
-        <Suzgecler
-          suzgec={model.suzgec}
-          secilenAy={model.secilenAy}
-          aySecenekleri={model.aySecenekleri}
-          durumSecenekleri={model.durumSecenekleri}
-          belgeSecenekleri={model.belgeSecenekleri}
-          suzgecVar={model.suzgecVar}
-          degistir={suzgecDegisti}
-          temizle={() => {
-            setSeciliNolar([]);
-            void navigate({ to: EKRAN_YOLU, search: {} });
-          }}
-        />
-      </div>
-
-      {ozet.talepleriAcik ? (
-        <section className={stiller.ozet} aria-label={t('yonetim-odemeler:masaustu.ozetEtiketi')}>
-          {/* Üç kutu da ayın taleplerini anlatır. Her kutunun düğmesi kendi sayısını sorar. */}
-          <div className={stiller.sayi}>
-            <AiBaslikSatiri
-              ai={bolumAi(t, ozetBaglami, t('yonetim-odemeler:masaustu.talepSayisi'))}
-              varsayilanEylemler={UCLU_EYLEMLER}
-            >
-              <Statistic
-                title={t('yonetim-odemeler:masaustu.talepSayisi')}
-                value={ozet.talepSayisi}
-                classNames={{ title: stiller.sayiBasligi, content: stiller.sayiDegeri }}
-              />
-            </AiBaslikSatiri>
-            <p className={stiller.metin}>{ozet.talepSayisiCumlesi}</p>
-          </div>
-          <div className={stiller.sayi}>
-            <AiBaslikSatiri
-              ai={bolumAi(t, ozetBaglami, t('yonetim-odemeler:telefon.ozetBasligi'))}
-              varsayilanEylemler={UCLU_EYLEMLER}
-            >
-              <Statistic
-                title={t('yonetim-odemeler:telefon.ozetBasligi')}
-                value={ozet.bekleyenSayisi}
-                classNames={{ title: stiller.sayiBasligi, content: stiller.sayiDegeri }}
-              />
-            </AiBaslikSatiri>
-            <p className={stiller.metin}>{ozet.bekleyenCumlesi}</p>
-          </div>
-          <div className={stiller.sayi}>
-            <AiBaslikSatiri
-              ai={bolumAi(t, ozetBaglami, t('yonetim-odemeler:masaustu.bekleyenToplam'))}
-              varsayilanEylemler={UCLU_EYLEMLER}
-            >
-              <Statistic
-                title={t('yonetim-odemeler:masaustu.bekleyenToplam')}
-                value={ozet.bekleyenToplam}
-                formatter={(deger) => tutar(Number(deger))}
-                classNames={{ title: stiller.sayiBasligi, content: stiller.sayiDegeri }}
-              />
-            </AiBaslikSatiri>
-            {ozet.bekleyenToplamKalibi ? (
-              <p className={stiller.metin}>
-                <TutarCumlesi deger={ozet.bekleyenToplam} kalip={ozet.bekleyenToplamKalibi} />
-              </p>
-            ) : (
-              <p className={stiller.metin}>{ozet.bekleyenCumlesi}</p>
-            )}
-          </div>
-        </section>
-      ) : (
+    <ListeDuzeni {...baslik} {...ustAlan}>
+      {ozet.talepleriAcik ? null : (
         <BilgiKutusu>
           <p className={stiller.metin}>{t('yonetim-odemeler:ozet.kapali', { ay: ozet.ayAdi })}</p>
           <Link to={ozet.kapanisAdresi} className={stiller.baglanti}>
@@ -315,17 +248,6 @@ export function OdemelerMasaustu({ adresKimligi }: { adresKimligi: string }) {
           </Link>
         </BilgiKutusu>
       )}
-
-      {/* Ay açılmadıysa süzülecek talep yoktur. Cümleyle süzme o zaman çizilmez. */}
-      {ozet.talepleriAcik ? (
-        <OdemelerAkilliSuzgec
-          suzgec={model.suzgec}
-          uygula={(yeni) => {
-            setSeciliNolar([]);
-            void navigate({ to: EKRAN_YOLU, search: yeni });
-          }}
-        />
-      ) : null}
 
       <div role="status" className={stiller.sonuc}>
         {gorunenSonuc ? (
@@ -494,6 +416,6 @@ export function OdemelerMasaustu({ adresKimligi }: { adresKimligi: string }) {
         />
         <p className={stiller.metin}>{t('yonetim-odemeler:onay.geriAlinamaz')}</p>
       </OnayPenceresi>
-    </div>
+    </ListeDuzeni>
   );
 }

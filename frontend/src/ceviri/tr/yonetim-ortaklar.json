@@ -35,7 +35,8 @@
       "buAy": "Bu ay hakediş",
       "toplam": "Toplam hakediş"
     },
-    "akilliYerTutucu": "Örneğin: pasif çözüm ortakları"
+    "akilliYerTutucu": "Örneğin: pasif çözüm ortakları",
+    "ozetBasligi": "Ortak listesinin özeti"
   },
   "durum": {
     "etkin": "Etkin",
@@ -172,7 +173,8 @@
     "odenecekYok": "Henüz hesaplanmadı",
     "odenecekAciklama": "“Hesaba yatan” sütunu KDV ve stopajdan sonra ortağa ödenen tutarı gösterir.",
     "bloklarSayi": "Hakediş bu {{sayi}} adımla hesaplanır. Bir adıma tıklarsanız açıklaması açılır.",
-    "aiSutunu": "Yapay zekâ eylemleri"
+    "aiSutunu": "Yapay zekâ eylemleri",
+    "secimiKaldir": "Seçimi kaldırın"
   },
   "ai": {
     "ortak": "{{ad}} adlı çözüm ortağı",

@@ -28,6 +28,14 @@ export default function BaglantilarTelefon({ adresKimligi }: { adresKimligi: str
     <SayfaBasligi
       baslik={t(`baglantilar:rotalar.${adresKimligi}.baslik`)}
       aciklama={t(`baglantilar:rotalar.${adresKimligi}.soru`)}
+      ozet={
+        // Tek bağlantı varsa cevap bağlantının kendisidir. Kart ilk ekranda durur.
+        v.yukleniyor || v.yetkiYok || v.hata || v.bos || v.tekBaglanti ? undefined : (
+          <CevapBolumu ai={h.cevapAi} yogun>
+            <p>{v.cevap}</p>
+          </CevapBolumu>
+        )
+      }
     />
   );
 
@@ -39,13 +47,6 @@ export default function BaglantilarTelefon({ adresKimligi }: { adresKimligi: str
   else {
     govde = (
       <>
-        {/* Tek bağlantı varsa cevap bağlantının kendisidir. Kart ilk ekranda durur. */}
-        {v.tekBaglanti ? null : (
-          <CevapBolumu ai={h.cevapAi}>
-            <p className={stiller.cevap}>{v.cevap}</p>
-          </CevapBolumu>
-        )}
-
         {v.gorunenCumlesi ? <p className={stiller.cumle}>{v.gorunenCumlesi}</p> : null}
 
         <ul className={stiller.liste} aria-label={v.listeAdi}>

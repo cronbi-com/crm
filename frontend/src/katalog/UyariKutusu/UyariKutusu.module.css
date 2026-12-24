@@ -77,3 +77,28 @@
   gap: var(--sp-bosluk-b2);
   margin-block-start: var(--sp-bosluk-b2);
 }
+
+/* Kütüphane açıklamalı kutuya büyük dolgu ve büyük başlık yazar. Ölçüler burada geri alınır. */
+.kok.kok:not([data-yuzey='yok']) {
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+}
+
+.kok.kok .baslikSatiri {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+}
+
+/* Başlıksız kutu: söz ve metin yan yana durur. Çok dar kutuda metin alta geçer. */
+.kok[data-tek-satir] .bolum {
+  flex-flow: row wrap;
+  gap: 0 var(--sp-bosluk-b2);
+}
+
+.kok[data-tek-satir] .aciklama {
+  flex: 1 1 9rem;
+  min-inline-size: 0;
+}
+
+.aciklama p {
+  margin: 0;
+}

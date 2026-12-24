@@ -10,6 +10,11 @@ import { tanim } from './tanim';
 export type MarkaliSecimOzellikleri = Omit<SelectProps<string>, 'mode'> & {
   /** Görünür etiket. Seçim kutusuna bağlanır. */
   etiket: string;
+  /**
+   * Kutunun içinde yazan kısa ad. Örnek: "Durum". Verilirse etiket kutunun üstünde çizilmez.
+   * Araç satırında kullanılır: kutu tek satır yer tutar. Tam etiketi ekran okuyucu okur.
+   */
+  kisaEtiket?: string;
   /** Parçanın AI bağlamı: kayıt, konu, üretim ve izin verilen eylemler. */
   ai?: AiBaglami;
 };
@@ -25,6 +30,8 @@ function birlestir(...siniflar: (string | undefined)[]): string {
  */
 export function MarkaliSecim({
   etiket,
+  kisaEtiket,
+  prefix,
   ai,
   id,
   className,
@@ -65,6 +72,12 @@ export function MarkaliSecim({
   }
   const ekSiniflar = typeof classNames === 'object' ? classNames : undefined;
 
+  // Gözün gördüğü söz, kutunun adında da geçmelidir. Sesle kumanda eden kişi gördüğü sözü söyler.
+  const kisaKimligi = `${etiketKimligi}-kisa`;
+  const kisaAdEksik =
+    kisaEtiket !== undefined &&
+    !etiket.toLocaleLowerCase('tr').includes(kisaEtiket.toLocaleLowerCase('tr'));
+
   // antd açılan listeye ad vermez. Ekran okuyucu listeyi etiketin adıyla okusun.
   useEffect(() => {
     if (!acik) return undefined;
@@ -80,14 +93,29 @@ export function MarkaliSecim({
   }, [acik, kutuKimligi, etiketKimligi]);
 
   return (
-    <div className={stiller.alan} {...aiOznitelikleri('markali-secim', ai, tanim.ai.eylemler)}>
+    <div
+      className={stiller.alan}
+      data-satir-ici={kisaEtiket ? '' : undefined}
+      {...aiOznitelikleri('markali-secim', ai, tanim.ai.eylemler)}
+    >
       <label id={etiketKimligi} htmlFor={kutuKimligi} className={stiller.etiket}>
         {etiket}
       </label>
       <Select<string>
         {...digerleri}
         id={kutuKimligi}
-        aria-labelledby={etiketKimligi}
+        prefix={
+          kisaEtiket ? (
+            <span id={kisaKimligi} className={stiller.icEtiket} aria-hidden="true">
+              {`${kisaEtiket}:`}
+            </span>
+          ) : (
+            prefix
+          )
+        }
+        // Kutu dar olabilir. Açılan listede seçeneğin tam adı görünür.
+        popupMatchSelectWidth={kisaEtiket ? false : undefined}
+        aria-labelledby={kisaAdEksik ? `${kisaKimligi} ${etiketKimligi}` : etiketKimligi}
         open={acik}
         onOpenChange={acikDegisti}
         onKeyDown={tusBasildi}

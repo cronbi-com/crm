@@ -201,27 +201,27 @@ test.describe('Karar kuyruğu yuvası', () => {
     const yuva = page.locator('[data-yuva="karar-kuyrugu"]');
     await expect(yuva.getByText(/^\d+ karar sizi bekliyor\.$/)).toBeVisible();
     await expect(yuva.locator('[data-katalog="ana-dugme"]')).toHaveCount(0);
-    await yuva.getByRole('link', { name: 'Kararları görün' }).click();
+    await yuva.getByRole('link', { name: /karar sizi bekliyor/ }).click();
     await expect(page).toHaveURL(/\/yonetim\/kararlar$/);
     await expect(page.locator('h1')).toHaveText('Kararlarım');
-    await expect(page.getByRole('link', { name: 'Kararları görün' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /karar sizi bekliyor/ })).toHaveCount(0);
   });
 
   test('1440: kararlar ekranında kuyruk görünmez', async ({ page }) => {
     await ac(page, YOL, { genislik: MASAUSTU });
     await karariGoster(page, PRIM_KARARI, true);
-    await expect(page.getByRole('link', { name: 'Kararları görün' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /karar sizi bekliyor/ })).toHaveCount(0);
   });
 
   test('1440: ortak rolü kuyruğu görmez', async ({ page }) => {
     await ac(page, '/', { rol: 'ortak', genislik: MASAUSTU });
     await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('link', { name: 'Kararları görün' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /karar sizi bekliyor/ })).toHaveCount(0);
   });
 
   test('390: telefon kabuğunda kuyruk yoktur', async ({ page }) => {
     await ac(page, '/yonetim/vergi', { genislik: TELEFON_390 });
     await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('link', { name: 'Kararları görün' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /karar sizi bekliyor/ })).toHaveCount(0);
   });
 });

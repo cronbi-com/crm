@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
-import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { Gecis } from '@/katalog/Gecis';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -47,27 +46,6 @@ export function AgMasaustu({ ekran, seciliKod, panel }: AgMasaustuOzellikleri) {
 
   return (
     <div className={stiller.kap}>
-      {/* Özet her zaman görünür. Seçim değişince düzen kaymaz. */}
-      {
-        <div className={stiller.ozet}>
-          {ekran.cevap ? (
-            <CevapBolumu ai={ekran.cevapAi}>
-              <p>{ekran.cevap}</p>
-              {ekran.cevapAciklamasi ? <p>{ekran.cevapAciklamasi}</p> : null}
-              {ekran.seviyeCumleleri.length > 0 ? (
-                <ul className={stiller.seviyeler} aria-label={t('ag:agac.seviyelerBaslik')}>
-                  {ekran.seviyeCumleleri.map((cumle) => (
-                    <li key={cumle}>{cumle}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </CevapBolumu>
-          ) : null}
-          {ekran.politikaAciklamasi ? (
-            <BilgiKutusu baslik={t('ag:politika.baslik')}>{ekran.politikaAciklamasi}</BilgiKutusu>
-          ) : null}
-        </div>
-      }
       <div className={stiller.duzen} data-secim={seciliKod ? 'var' : undefined}>
         <div className={stiller.ana}>
           <AgacMasaustu
@@ -91,6 +69,9 @@ export function AgMasaustu({ ekran, seciliKod, panel }: AgMasaustuOzellikleri) {
           <Gecis anahtar={seciliKod ?? 'bos'}>{panel}</Gecis>
         </aside>
       </div>
+      {ekran.politikaAciklamasi ? (
+        <BilgiKutusu baslik={t('ag:politika.baslik')}>{ekran.politikaAciklamasi}</BilgiKutusu>
+      ) : null}
     </div>
   );
 }

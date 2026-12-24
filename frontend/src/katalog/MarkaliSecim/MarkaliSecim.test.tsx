@@ -15,6 +15,33 @@ describe('MarkaliSecim', () => {
     expect(screen.getByRole('combobox', { name: 'Ay seçin' })).toBeInTheDocument();
   });
 
+  it('kısa etiket kutunun içinde yazar, tam etiketi ekran okuyucu okur', () => {
+    render(
+      <MarkaliSecim
+        etiket="Adayın durumu"
+        kisaEtiket="Durum"
+        value="a"
+        options={[{ value: 'a', label: 'Hepsi' }]}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Adayın durumu' })).toBeInTheDocument();
+    expect(screen.getByText('Durum:')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('kısa etiket tam etikette geçmiyorsa kutunun adına eklenir', () => {
+    render(
+      <MarkaliSecim
+        etiket="Adayları nasıl görmek istiyorsunuz?"
+        kisaEtiket="Görünüm"
+        value="a"
+        options={[{ value: 'a', label: 'Liste' }]}
+      />,
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Görünüm: Adayları nasıl görmek istiyorsunuz?' }),
+    ).toBeInTheDocument();
+  });
+
   it('işletim sisteminin seçim kutusunu kullanmaz', () => {
     const { container } = render(<MarkaliSecim etiket="Ay seçin" options={secenekler} />);
     expect(container.querySelector('select')).toBeNull();

@@ -292,3 +292,8 @@ export function useAgEkrani(): AgEkrani {
     seviyeCumleleri: hazir?.seviyeCumleleri ?? [],
   };
 }
+
+/** Özet yalnız veri hazırken yazılır. Yüklenirken ve hatada başlığın yanında soru durur. */
+export function agOzetiVar(ekran: AgEkrani): boolean {
+  return !ekran.yukleniyor && !ekran.hata && !ekran.bos && Boolean(ekran.cevap);
+}

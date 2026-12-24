@@ -1,13 +1,11 @@
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { ConfigProvider, Input, Table, Tag, type TableColumnsType } from 'antd';
-import { SekmeGrubu } from '@/katalog/SekmeGrubu';
-import { lazy, Suspense, useId, useState, type FormEvent, type HTMLAttributes } from 'react';
+import { ConfigProvider, Table, Tag, type TableColumnsType } from 'antd';
+import { lazy, Suspense, useRef, type HTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { MarkaliSecim } from '@/katalog/MarkaliSecim';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { Gecis } from '@/katalog/Gecis';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
@@ -16,9 +14,8 @@ import { ortakAi } from '../ai';
 import { tutar } from '@/uygulama/bicim';
 import type { OrtakListeSatiri } from '../sorgular';
 import { sekmeOku, type SekmeAdi } from '../useOrtakSekmeleri';
-import { OrtaklarAkilliSuzgec } from '../parcalar/OrtaklarAkilliSuzgec';
+import { useOrtaklarUstAlani } from '../parcalar/useOrtaklarUstAlani';
 import {
-  HEPSI,
   suzgeciOku,
   useOrtaklarSayfasi,
   type OrtaklarSayfasiModeli,
@@ -74,6 +71,7 @@ function useBolunmusAdres() {
     suzgeciDegistir: (yeni: OrtaklarSuzgeci) => void yaz(seciliKod, yeni, panel),
     akilliSuzgeciUygula: (yeni: OrtaklarSuzgeci) => void yaz(seciliKod, yeni, panel, true),
     panelDegistir: (yeni: PanelAdresi) => void yaz(seciliKod, suzgec, yeni),
+    secimiKaldir: () => void yaz(undefined, suzgec, { sekme: 'ozet', butunAylar: false }),
     ortakSec: (kod: string) => void yaz(kod, suzgec, { sekme: panel.sekme, butunAylar: false }),
     ortakAdresi: (kod: string) => ({
       to: `${LISTE_ADRESI}/${kod}`,
@@ -86,111 +84,6 @@ function useBolunmusAdres() {
 }
 
 type BolunmusAdres = ReturnType<typeof useBolunmusAdres>;
-
-function Suzgec({ model }: { model: OrtaklarSayfasiModeli }) {
-  const { t } = useTranslation();
-  const baslikKimligi = useId();
-  const araKimligi = useId();
-  const durumKimligi = useId();
-  const [ara, setAra] = useState(model.suzgec.ara ?? '');
-
-  function gonder(olay: FormEvent<HTMLFormElement>) {
-    olay.preventDefault();
-    model.aramaYap(ara);
-  }
-
-  return (
-    <section className={stiller.yuzey} aria-labelledby={baslikKimligi}>
-      <h2 id={baslikKimligi} className={stiller.altBaslik}>
-        {t('yonetim-ortaklar:liste.suzgecBasligi')}
-      </h2>
-      <div className={stiller.suzgec}>
-        <form
-          className={`${stiller.suzgecAlani} ${stiller.aramaAlani}`}
-          role="search"
-          aria-labelledby={baslikKimligi}
-          onSubmit={gonder}
-        >
-          <label htmlFor={araKimligi} className={stiller.etiket}>
-            {t('yonetim-ortaklar:liste.araEtiketi')}
-          </label>
-          <div className={stiller.aramaSatiri}>
-            <Input
-              id={araKimligi}
-              type="search"
-              className={stiller.aramaKutusu}
-              value={ara}
-              placeholder={t('yonetim-ortaklar:liste.araIpucu')}
-              autoComplete="off"
-              onChange={(olay) => setAra(olay.target.value)}
-            />
-            <IkincilDugme htmlType="submit">{t('yonetim-ortaklar:liste.araDugmesi')}</IkincilDugme>
-          </div>
-        </form>
-        <div className={stiller.suzgecAlani}>
-          <span id={durumKimligi} className={stiller.etiket}>
-            {t('yonetim-ortaklar:liste.durumEtiketi')}
-          </span>
-          <SekmeGrubu<string>
-            aria-labelledby={durumKimligi}
-            className={stiller.secenekler}
-            value={model.suzgec.durum ?? HEPSI}
-            onChange={model.durumSec}
-            options={[
-              { value: HEPSI, label: t('yonetim-ortaklar:telefon.hepsi') },
-              { value: 'etkin', label: t('yonetim-ortaklar:durum.etkin') },
-              { value: 'pasif', label: t('yonetim-ortaklar:durum.pasif') },
-            ]}
-          />
-        </div>
-        <div className={stiller.suzgecAlani}>
-          <MarkaliSecim
-            etiket={t('yonetim-ortaklar:liste.turEtiketi')}
-            value={model.suzgec.tur ?? HEPSI}
-            onChange={model.turSec}
-            options={[
-              { value: HEPSI, label: t('yonetim-ortaklar:liste.butunTurler') },
-              ...model.turSecenekleri.map((s) => ({ value: s.deger, label: s.ad })),
-            ]}
-          />
-        </div>
-      </div>
-      {model.suzgecVar ? (
-        <div className={stiller.eylemler}>
-          <IkincilDugme onClick={model.suzgecleriTemizle}>
-            {t('yonetim-ortaklar:liste.temizle')}
-          </IkincilDugme>
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
-function SuzgecCumleleri({ model }: { model: OrtaklarSayfasiModeli }) {
-  const { t } = useTranslation();
-  const { suzgec } = model;
-  return (
-    <div className={stiller.cumleler} aria-live="polite">
-      <p className={stiller.cumle}>{t('yonetim-ortaklar:liste.sayi', { sayi: model.sayi })}</p>
-      {model.seciliTurAdi ? (
-        <p className={stiller.ikincilCumle}>
-          {t('yonetim-ortaklar:liste.turCumlesi', { tur: model.seciliTurAdi })}
-        </p>
-      ) : null}
-      {suzgec.durum === 'etkin' ? (
-        <p className={stiller.ikincilCumle}>{t('yonetim-ortaklar:liste.etkinCumlesi')}</p>
-      ) : null}
-      {suzgec.durum === 'pasif' ? (
-        <p className={stiller.ikincilCumle}>{t('yonetim-ortaklar:liste.pasifCumlesi')}</p>
-      ) : null}
-      {suzgec.ara ? (
-        <p className={stiller.ikincilCumle}>
-          {t('yonetim-ortaklar:liste.araCumlesi', { ara: suzgec.ara })}
-        </p>
-      ) : null}
-    </div>
-  );
-}
 
 function OrtakTablosu({ model, adres }: { model: OrtaklarSayfasiModeli; adres: BolunmusAdres }) {
   const { t } = useTranslation();
@@ -290,7 +183,6 @@ function Liste({ model, adres }: { model: OrtaklarSayfasiModeli; adres: Bolunmus
   if (model.sayi === 0) {
     return (
       <>
-        <SuzgecCumleleri model={model} />
         <BosDurum
           baslik={t('yonetim-ortaklar:liste.bosBaslik')}
           aciklama={model.suzgecVar ? t('yonetim-ortaklar:liste.bosAciklama') : undefined}
@@ -307,7 +199,6 @@ function Liste({ model, adres }: { model: OrtaklarSayfasiModeli; adres: Bolunmus
   }
   return (
     <section className={stiller.bolum} aria-label={t('yonetim-ortaklar:liste.tabloBasligi')}>
-      <SuzgecCumleleri model={model} />
       <OrtakTablosu model={model} adres={adres} />
     </section>
   );
@@ -321,25 +212,37 @@ function Liste({ model, adres }: { model: OrtaklarSayfasiModeli; adres: Bolunmus
 export default function OrtaklarBolunmus() {
   const { t } = useTranslation();
   const adres = useBolunmusAdres();
+  const listeRef = useRef<HTMLDivElement>(null);
   const model = useOrtaklarSayfasi(adres.suzgec, adres.suzgeciDegistir);
+  const ustAlan = useOrtaklarUstAlani(model, adres.akilliSuzgeciUygula);
 
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t('yonetim-ortaklar:rotalar.yonetim-ortaklar.baslik')}
-        aciklama={t('yonetim-ortaklar:rotalar.yonetim-ortaklar.soru')}
-      />
+    <ListeDuzeni
+      baslik={t('yonetim-ortaklar:rotalar.yonetim-ortaklar.baslik')}
+      soru={t('yonetim-ortaklar:rotalar.yonetim-ortaklar.soru')}
+      {...ustAlan}
+    >
       {model.durum === 'yasak' ? (
         <HataDurumu baslik={t('yonetim-ortaklar:hata.yasakBaslik')} aciklama={model.hataMesaji} />
       ) : (
         <>
-          <OrtaklarAkilliSuzgec suzgec={adres.suzgec} uygula={adres.akilliSuzgeciUygula} />
-          <Suzgec key={adres.suzgec.ara ?? ''} model={model} />
           <div className={stiller.bolunmus}>
-            <div className={stiller.sol}>
+            <div className={stiller.sol} ref={listeRef}>
               <Liste model={model} adres={adres} />
             </div>
             <div className={stiller.panel}>
+              {adres.seciliKod ? (
+                <IkincilDugme
+                  className={stiller.secimiKaldir}
+                  onClick={() => {
+                    // Düğme birazdan kaybolur. Odak listede aynı kaydın adına döner.
+                    listeRef.current?.querySelector<HTMLElement>('a[aria-current]')?.focus();
+                    adres.secimiKaldir();
+                  }}
+                >
+                  {t('yonetim-ortaklar:masaustu.secimiKaldir')}
+                </IkincilDugme>
+              ) : null}
               <Gecis anahtar={adres.seciliKod ?? 'bos'}>
                 {adres.seciliKod ? (
                   <Suspense fallback={<YukleniyorDurumu />}>
@@ -364,6 +267,6 @@ export default function OrtaklarBolunmus() {
           </div>
         </>
       )}
-    </div>
+    </ListeDuzeni>
   );
 }

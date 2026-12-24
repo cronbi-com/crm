@@ -7,6 +7,8 @@ export const tanim: KatalogTanimi = {
   ozellikler: {
     children: 'Ana cevap. İlk paragraf büyük yazıyla çizilir.',
     baslik: 'Bölümün adı. Verilirse bölüm bu adla okunur.',
+    yogun:
+      'Kısa biçim. Cevap kutusuz düz yazıdır ve sayfa başlığının satırında durur. Liste sayfalarında kullanılır.',
     ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
     aiDugmesi:
       'Yanlışsa parça AI düğmesini çizmez. Özellik aynı alana kendi düğmesini koyduysa kullanılır. Varsayılan doğru.',

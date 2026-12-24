@@ -2,54 +2,6 @@
  * Masaüstü ödeme talepleri. Solda talep tablosu, sağda seçili talebin ayrıntısı durur.
  * Yüzeyler beyazdır, büyük yarıçaplıdır ve yüzey gölgesi taşır. Kenarlık ve renkli kenar çizgisi yoktur.
  */
-.kok {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b5);
-  min-inline-size: 0;
-}
-
-/* Süzgeç çubuğu sayfa kayarken üstte kalır. */
-.cubuk {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
-  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
-  border-radius: var(--sp-yaricap-buyuk);
-  background: var(--sp-renk-yuzey);
-  box-shadow: var(--sp-golge-yuzey);
-}
-
-/* Üç özet sayı yan yana durur. Her sayı kendi yüzeyindedir. */
-.ozet {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--sp-bosluk-b4);
-}
-
-.sayi {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b2);
-  padding: var(--sp-bosluk-b5);
-  border-radius: var(--sp-yaricap-buyuk);
-  background: var(--sp-renk-yuzey);
-  box-shadow: var(--sp-golge-yuzey);
-  min-inline-size: 0;
-}
-
-.sayiBasligi {
-  color: var(--sp-renk-metin-ikincil);
-  font-size: var(--sp-yazi-taban);
-  font-weight: var(--sp-agirlik-orta);
-}
-
-.sayiDegeri {
-  color: var(--sp-renk-baslik);
-  font-size: var(--sp-yazi-baslik2);
-  font-weight: var(--sp-agirlik-kalin);
-  font-variant-numeric: tabular-nums;
-}
 
 .metin {
   margin: 0;
@@ -107,8 +59,8 @@
 @media (width >= 72rem) {
   .bolme > .ayrinti {
     position: sticky;
-    inset-block-start: calc(var(--sp-bosluk-b6) * 4.5);
-    max-block-size: calc(100dvh - var(--sp-bosluk-b6) * 5);
+    inset-block-start: calc(var(--sp-bosluk-b6) * 3);
+    max-block-size: calc(100dvh - var(--sp-bosluk-b6) * 4);
     overflow-y: auto;
   }
 }

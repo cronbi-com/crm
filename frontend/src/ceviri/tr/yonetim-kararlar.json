@@ -36,7 +36,8 @@
   "kuyruk": {
     "etiket": "Bekleyen kararlar",
     "bekleyenSayisi": "{{count}} karar sizi bekliyor.",
-    "baglanti": "Kararları görün"
+    "baglanti": "Kararları görün",
+    "kisa": "{{count}} karar"
   },
   "telefon": {
     "sekmeEtiketi": "Hangi kararları görmek istiyorsunuz?",

@@ -51,6 +51,8 @@ export function BilgiKutusu({
       data-tur="bilgi"
       {...aiOznitelikleri('bilgi-kutusu', ai, tanim.ai.eylemler)}
       data-yuzey={yuzey}
+      // Başlık yoksa söz ve metin aynı satırda başlar. Kutu boş satır tutmaz.
+      data-tek-satir={!baslik && !ai ? '' : undefined}
       className={stiller.kok}
       classNames={{
         icon: stiller.ikon,

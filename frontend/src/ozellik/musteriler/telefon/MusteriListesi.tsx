@@ -1,24 +1,21 @@
 import { RightOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
-import { Input, Tag } from 'antd';
-import { SekmeGrubu } from '@/katalog/SekmeGrubu';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Tag } from 'antd';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
-import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import { aiOznitelikleri } from '@/katalog/ai';
 import { AiDugmesi } from '@/katalog/AiDugmesi';
-import { ozetAi, yalnizBaglam } from '../ai';
-import { MusterilerAkilliSuzgec } from '../parcalar/MusterilerAkilliSuzgec';
-import type { SecimDegeri } from '../useMusteriler';
+import { yalnizBaglam } from '../ai';
+import { useMusteriUstAlani } from '../parcalar/useMusteriUstAlani';
 import {
   useMusteriListesi,
   type MusteriKarti as Kart,
@@ -26,73 +23,6 @@ import {
 } from '../useMusteriListesi';
 import { BasHarf, DURUM_ETIKETLERI } from './parcalar';
 import stiller from './telefon.module.css';
-
-function Suzgec({ model }: { model: MusteriListesiModeli }) {
-  const { t } = useTranslation();
-  const baslikKimligi = useId();
-  const araKimligi = useId();
-  const durumKimligi = useId();
-  const [ara, setAra] = useState(model.suzgec.ara ?? '');
-
-  function gonder(olay: FormEvent<HTMLFormElement>) {
-    olay.preventDefault();
-    model.aramaYap(ara);
-  }
-
-  return (
-    <section className={stiller.bolum} aria-labelledby={baslikKimligi}>
-      <h2 id={baslikKimligi} className={stiller.bolumBasligi}>
-        {t('musteriler:telefon.suzgecBasligi')}
-      </h2>
-      <form
-        className={stiller.arama}
-        role="search"
-        aria-labelledby={baslikKimligi}
-        onSubmit={gonder}
-      >
-        <label htmlFor={araKimligi} className={stiller.etiket}>
-          {t('musteriler:telefon.araEtiketi')}
-        </label>
-        <div className={stiller.aramaSatiri}>
-          <Input
-            id={araKimligi}
-            type="search"
-            enterKeyHint="search"
-            className={stiller.aramaKutusu}
-            value={ara}
-            placeholder={t('musteriler:telefon.araIpucu')}
-            autoComplete="off"
-            onChange={(olay) => setAra(olay.target.value)}
-          />
-          <IkincilDugme htmlType="submit">{t('musteriler:telefon.araDugmesi')}</IkincilDugme>
-        </div>
-      </form>
-      <div className={stiller.secimAlani}>
-        <span id={durumKimligi} className={stiller.etiket}>
-          {t('musteriler:secim.etiket')}
-        </span>
-        <SekmeGrubu<string>
-          aria-labelledby={durumKimligi}
-          className={stiller.secenekler}
-          blok
-          value={model.secimDegeri}
-          onChange={(deger) => model.durumSec(deger as SecimDegeri)}
-          options={[
-            { value: 'hepsi', label: t('musteriler:secim.hepsi') },
-            { value: 'aktif', label: t('musteriler:secim.aktif') },
-            { value: 'ayrildi', label: t('musteriler:secim.ayrildi') },
-            { value: 'iade', label: t('musteriler:telefon.iadeKisa') },
-          ]}
-        />
-      </div>
-      {model.suzgec.durum || model.suzgec.ara ? (
-        <div className={stiller.eylemler}>
-          <IkincilDugme onClick={model.temizle}>{t('musteriler:telefon.temizle')}</IkincilDugme>
-        </div>
-      ) : null}
-    </section>
-  );
-}
 
 /**
  * Müşteri kartı. Müşterinin adı bağlantıdır. Bağlantının görünmez alanı bütün kartı kaplar.
@@ -189,6 +119,7 @@ function Liste({ model }: { model: MusteriListesiModeli }) {
 export default function MusteriListesi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const model = useMusteriListesi();
+  const ustAlan = useMusteriUstAlani(model);
 
   let govde;
   if (model.yukleniyor) {
@@ -215,27 +146,20 @@ export default function MusteriListesi({ adresKimligi }: { adresKimligi: string 
   }
 
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`musteriler:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`musteriler:rotalar.${adresKimligi}.soru`)}
-      />
-      {model.ozet.length > 0 ? (
-        <CevapBolumu baslik={model.ozetBasligi} ai={ozetAi(model.ozetBasligi, model.personel)}>
-          {model.ozet.map((cumle) => (
-            <p key={cumle}>{cumle}</p>
-          ))}
-        </CevapBolumu>
-      ) : null}
-      {model.yetkiYok || model.hata ? null : <MusterilerAkilliSuzgec model={model} />}
-      {model.yetkiYok || model.hata ? null : <Suzgec key={model.suzgec.ara ?? ''} model={model} />}
+    <ListeDuzeni
+      baslik={t(`musteriler:rotalar.${adresKimligi}.baslik`)}
+      soru={t(`musteriler:rotalar.${adresKimligi}.soru`)}
+      {...ustAlan}
+      altBilgi={
+        model.kartlar.length > 0 ? (
+          <BilgiKutusu baslik={t('musteriler:bilgi.baslik')}>
+            <p className={stiller.cumle}>{t('musteriler:bilgi.kapatan')}</p>
+            <p className={stiller.cumle}>{t('musteriler:bilgi.tanistirma')}</p>
+          </BilgiKutusu>
+        ) : null
+      }
+    >
       {govde}
-      {model.kartlar.length > 0 ? (
-        <BilgiKutusu baslik={t('musteriler:bilgi.baslik')}>
-          <p className={stiller.cumle}>{t('musteriler:bilgi.kapatan')}</p>
-          <p className={stiller.cumle}>{t('musteriler:bilgi.tanistirma')}</p>
-        </BilgiKutusu>
-      ) : null}
-    </div>
+    </ListeDuzeni>
   );
 }

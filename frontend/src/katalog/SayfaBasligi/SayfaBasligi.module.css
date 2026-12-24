@@ -3,7 +3,27 @@
   flex-direction: column;
   gap: var(--sp-bosluk-b2);
   min-width: 0;
-  padding-block-end: var(--sp-bosluk-b2);
+}
+
+/* Tek satır: solda ad ile soru ya da özet, sağda ana eylem. */
+.satir {
+  display: flex;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b5);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.metin {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b4);
+  align-items: baseline;
+  min-inline-size: 0;
+}
+
+.ozet {
+  min-inline-size: 0;
 }
 
 .ust {
@@ -24,7 +44,7 @@
 
 .aciklama {
   margin: 0;
-  font-size: var(--sp-yazi-buyuk);
+  font-size: var(--sp-yazi-govde);
   line-height: var(--sp-satir-govde);
   color: var(--sp-renk-metin-ikincil);
   overflow-wrap: break-word;
@@ -33,11 +53,11 @@
 /*
  * Yoğun biçim: telefon kabuğu. Ekran adını kabuğun yapışık satırı yazar.
  * Başlık ekranda ikinci kez çizilmez ama sayfada kalır. Ekran okuyucu onu okur.
- * Soru gövde boyundadır. Alt dolgu yoktur: sayfanın öğe arası boşluğu yeter.
- * Böylece 320 × 480 pikselde sayfanın içeriği ilk ekrana girer.
+ * Böylece 320 × 480 pikselde sayfanın içeriği ilk ekrana girer. Ana eylem sorunun altındadır.
  */
-.kok[data-yogun] {
-  padding-block-end: 0;
+.kok[data-yogun] .satir {
+  flex-direction: column;
+  align-items: stretch;
 }
 
 /*
@@ -54,7 +74,8 @@
  * Başlık da kırpılırsa basılı sayfanın adı kalmaz.
  */
 @media screen {
-  .baslik[data-gorunmez] {
+  .baslik[data-gorunmez],
+  .aciklama[data-gorunmez] {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -70,16 +91,20 @@
   font-size: var(--sp-yazi-baslik2);
 }
 
-.kok[data-yogun] .aciklama {
-  font-size: var(--sp-yazi-govde);
-}
-
 /*
- * Kapta yalnız görünmeyen başlık varsa kap akıştan çıkar. Böylece öğe arası boşluk iki kez sayılmaz.
+ * Kapta yalnız görünmeyen yazı varsa kap akıştan çıkar. Böylece öğe arası boşluk iki kez sayılmaz.
  * Kap gizlenmez: gizlenirse ekran okuyucu h1 başlığını da okuyamaz.
  */
 @media screen {
-  .kok[data-yogun]:not(:has(> :not([data-gorunmez]))) {
+  .kok[data-yogun]:not(
+      :has(
+        > :not(.satir),
+        .eylem,
+        .ozet,
+        .baslik:not([data-gorunmez]),
+        .aciklama:not([data-gorunmez])
+      )
+    ) {
     position: absolute;
   }
 }
@@ -88,28 +113,13 @@
 .eylem {
   display: flex;
   flex-wrap: wrap;
+  flex: none;
   gap: var(--sp-bosluk-b2);
   align-items: center;
   min-width: 0;
+  max-inline-size: 100%;
 }
 
 .kok[data-yogun] .eylem > :only-child {
   flex: 1 1 100%;
-}
-
-/* Geniş ekran: solda başlık, sağda ana eylem. Eylem başlıkla aynı satırda başlar. */
-.kok[data-eylemli]:not([data-yogun]) {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--sp-bosluk-b5);
-}
-
-.kok[data-eylemli]:not([data-yogun]) > * {
-  grid-column: 1;
-}
-
-.kok[data-eylemli]:not([data-yogun]) > .eylem {
-  grid-row: 1 / span 4;
-  grid-column: 2;
-  align-self: start;
 }

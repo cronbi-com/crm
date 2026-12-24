@@ -362,7 +362,7 @@ test.describe('Hareket, masaüstü: katman ve açılan bölüm', () => {
 
   test('sekme başparmağı orta sürede ve token eğrisiyle kayar', async ({ page }) => {
     // Ekran ölçümünün bulgusu (R11): başparmak 220 milisaniyede kayıyordu. antd'nin kendi süresi kazanıyordu.
-    await ac(page, '/crm/gorevler', { rol: 'ortak', genislik: MASAUSTU });
+    await ac(page, '/yonetim/ortaklar/istoc-cozum-01', { rol: 'sahip', genislik: MASAUSTU });
     const basparmak = page.locator('main .ant-tabs-ink-bar').first();
     await expect(basparmak).toBeAttached({ timeout: 15_000 });
     const gecis = await basparmak.evaluate((oge) => {

@@ -1,0 +1,369 @@
+import { ControlOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { Input } from 'antd';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
+import { AnaDugme } from '@/katalog/AnaDugme';
+import { CevapBolumu } from '@/katalog/CevapBolumu';
+import { Acilir } from '@/katalog/Gecis';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { MarkaliSecim } from '@/katalog/MarkaliSecim';
+import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import stiller from './ListeDuzeni.module.css';
+import { tanim } from './tanim';
+
+export interface GorunumSecenegi {
+  kod: string;
+  /** Görünümün seçim kutusunda yazan adı. */
+  ad: string;
+  /** Görünümün ne gösterdiğini söyleyen tek cümle. */
+  aciklama: string;
+}
+
+/** Tek seçimli süzgeç. Araç satırında adı kutunun içinde yazar. */
+export interface ListeSecimi {
+  kod: string;
+  /** Seçimin tam adı. Örnek: "Adayın durumu". */
+  etiket: string;
+  /** Kutunun içinde yazan kısa ad. Örnek: "Durum". */
+  kisaEtiket: string;
+  deger: string;
+  secenekler: readonly { value: string; label: string }[];
+  sec: (deger: string) => void;
+}
+
+export interface ListeSuzgeci {
+  /** Bölümün adı. Ekran okuyucu okur. */
+  baslik: string;
+  /** Arama kutusunun adı. Kutu boşken içinde de yazar. */
+  araEtiketi?: string;
+  ara?: string;
+  /** Verilmezse arama kutusu çizilmez. */
+  aramaYap?: (ara: string) => void;
+  /** Süzgeç seçiliyse temizleme düğmesi görünür. */
+  secili: boolean;
+  temizle: () => void;
+  /** Temizleme düğmesinin adı. Verilmezse "Süzgeci temizleyin" yazar. */
+  temizleEtiketi?: string;
+  /** Ek seçimler. Geniş ekranda aramanın yanında, telefonda ayar bölümünde durur. */
+  secimler?: readonly ListeSecimi[];
+  /**
+   * Etkin seçimlerin kısa metni. Örnek: "Adayın durumu: Kayıp".
+   * Telefonda seçimler kapalı bölümdedir. Liste neden kısa, kullanıcı buradan anlar.
+   */
+  etkinSecimler?: readonly string[];
+}
+
+export interface ListeGorunumSecimi {
+  /** Seçimin sorusu. Örnek: "Adayları nasıl görmek istiyorsunuz?" */
+  etiket: string;
+  secenekler: readonly GorunumSecenegi[];
+  secili: string;
+  sec: (kod: string) => void;
+}
+
+export interface ListeAnaEylemi {
+  /** Düğmenin adı. Fiille biter. Örnek: "Yeni aday ekleyin". */
+  etiket: string;
+  tikla: () => void;
+  /** Düğmenin kimliği. Açılan pencere kapanınca odak bu düğmeye döner. */
+  id?: string;
+  /** Ekranda başka bir ana düğme varsa bu düğme ikincil çizilir. */
+  ikincil?: boolean;
+}
+
+/** Seyrek kullanılan araç. Kapalı başlar, düğmesine basılınca araç satırının altında açılır. */
+export interface ListeAcilani {
+  kod: string;
+  /** Düğmenin adı. Örnek: "Dosya aktarın". */
+  etiket: string;
+  icerik: ReactNode;
+}
+
+export interface ListeDuzeniOzellikleri {
+  baslik: string;
+  soru: string;
+  /** Listenin kısa özeti. Başlıkla aynı satırda durur. İlk cümle öne çıkar. */
+  ozet?: { baslik: string; cumleler: readonly ReactNode[]; ai?: AiBaglami } | null;
+  /** Sayfanın tek ana düğmesi. Geniş ekranda başlığın sağında, telefonda araç satırındadır. */
+  anaEylem?: ListeAnaEylemi | null;
+  /** Kullanıcı yazamıyorsa nedenini söyleyen cümle. */
+  bilgi?: ReactNode;
+  suzgec?: ListeSuzgeci | null;
+  /** Araç satırının başındaki seçim. Örnek: "Açık" ve "Tamamlanan" görevler. */
+  onSecim?: ReactNode;
+  gorunum?: ListeGorunumSecimi | null;
+  /** Seyrek kullanılan araçlar. Örneğin dosya işleri ve cümleyle süzme. */
+  acilanlar?: readonly ListeAcilani[];
+  /** Ek bağlantı. Örneğin mükerrer kayıtlar. */
+  baglanti?: ReactNode;
+  /** Listenin üstündeki sonuç cümlesi. */
+  sonuc?: ReactNode;
+  /** Sayfanın sonundaki açıklama. */
+  altBilgi?: ReactNode;
+  children: ReactNode;
+  /** Parçanın AI bağlamı. */
+  ai?: AiBaglami;
+}
+
+function AramaAlani({
+  suzgec,
+  aramaYap,
+}: {
+  suzgec: ListeSuzgeci;
+  aramaYap: (ara: string) => void;
+}) {
+  const { t } = useTranslation();
+  const kimlik = useId();
+  const [metin, setMetin] = useState(suzgec.ara ?? '');
+  // Arama adresten değişirse (geri tuşu, temizleme) kutu da değişir. Form sökülmez, odak kaybolmaz.
+  const [sonAra, setSonAra] = useState(suzgec.ara);
+  if (suzgec.ara !== sonAra) {
+    setSonAra(suzgec.ara);
+    setMetin(suzgec.ara ?? '');
+  }
+  function gonder(olay: FormEvent<HTMLFormElement>) {
+    olay.preventDefault();
+    aramaYap(metin);
+  }
+  return (
+    <form className={stiller.arama} role="search" aria-label={suzgec.baslik} onSubmit={gonder}>
+      {/* Kutunun adı ekran okuyucu içindir. Göz aynı sözü kutunun içinde okur. */}
+      <label htmlFor={kimlik} className={stiller.gizli}>
+        {suzgec.araEtiketi}
+      </label>
+      <Input
+        id={kimlik}
+        type="search"
+        enterKeyHint="search"
+        className={stiller.kutu}
+        value={metin}
+        placeholder={suzgec.araEtiketi}
+        autoComplete="off"
+        onChange={(olay) => setMetin(olay.target.value)}
+      />
+      <button
+        type="submit"
+        className={stiller.bul}
+        aria-label={t('katalog:listeDuzeni.bul')}
+        title={t('katalog:listeDuzeni.bul')}
+      >
+        <SearchOutlined aria-hidden />
+      </button>
+    </form>
+  );
+}
+
+/**
+ * Liste sayfalarının ana düzeni: başlık, araçlar ve kayıtlar.
+ *
+ * Kullanıcı bu sayfaya bir kayıt bulmak için gelir. Bu yüzden üst alan iki satırdır.
+ * 1. Başlık satırı: ekranın adı, kısa özet ve ana düğme.
+ * 2. Araç satırı: arama, süzgeçler, görünüm ve seyrek araçlar.
+ * Telefonda ekran adını kabuk yazar. Araç satırında arama, ayar düğmesi ve ana düğme durur.
+ * Süzgeç, görünüm ve seyrek araçlar ayar düğmesinin altında açılır.
+ */
+export function ListeDuzeni({
+  baslik,
+  soru,
+  ozet,
+  anaEylem,
+  bilgi,
+  suzgec,
+  onSecim,
+  gorunum,
+  acilanlar = [],
+  baglanti,
+  sonuc,
+  altBilgi,
+  children,
+  ai,
+}: ListeDuzeniOzellikleri) {
+  const { t } = useTranslation();
+  const masaustu = useYerlesim() === 'masaustu';
+  /** Açık bölümün kodu. Telefonda tek bölüm vardır: `ayar`. */
+  const [acikKod, setAcikKod] = useState<string | null>(null);
+  const [sonAcilan, setSonAcilan] = useState<string | null>(null);
+  const bolumKimligi = useId();
+  const listeBasligi = useId();
+  const secimler = suzgec?.secimler ?? [];
+  // Araması olmayan listede yer boştur. Görünüm ya da ilk süzgeç telefonda da araç satırındadır.
+  const yerBos = !suzgec?.aramaYap && !onSecim;
+  const gorunumSatirda = gorunum && (masaustu || yerBos);
+  const satirSecimleri = masaustu ? secimler : yerBos && !gorunum ? secimler.slice(0, 1) : [];
+  const bolumSecimleri = masaustu ? [] : secimler.slice(satirSecimleri.length);
+
+  // Ekran büyürse ya da küçülürse açık bölümün düğmesi değişir. Karşılığı olmayan kod kapalı sayılır.
+  const bolumAcik = masaustu ? acilanlar.some((a) => a.kod === acikKod) : acikKod !== null;
+
+  function bolumuDegistir(kod: string) {
+    setSonAcilan(kod);
+    setAcikKod(bolumAcik && (!masaustu || acikKod === kod) ? null : kod);
+  }
+
+  const gorunumSecimi = (kisa: boolean) =>
+    gorunum ? (
+      <MarkaliSecim
+        etiket={gorunum.etiket}
+        kisaEtiket={kisa ? t('katalog:listeDuzeni.gorunum') : undefined}
+        value={gorunum.secili}
+        onChange={gorunum.sec}
+        options={gorunum.secenekler.map((s) => ({ value: s.kod, label: s.ad }))}
+      />
+    ) : null;
+  const secimKutusu = (secim: ListeSecimi, kisa: boolean) => (
+    <MarkaliSecim
+      key={secim.kod}
+      etiket={secim.etiket}
+      kisaEtiket={kisa ? secim.kisaEtiket : undefined}
+      value={secim.deger}
+      onChange={secim.sec}
+      options={[...secim.secenekler]}
+    />
+  );
+
+  const temizle = suzgec?.secili ? (
+    <IkincilDugme onClick={suzgec.temizle}>
+      {suzgec.temizleEtiketi ?? t('katalog:listeDuzeni.temizle')}
+    </IkincilDugme>
+  ) : null;
+
+  const Dugme = anaEylem?.ikincil ? IkincilDugme : AnaDugme;
+  const aracVar = Boolean(suzgec || onSecim || gorunum || acilanlar.length > 0 || baglanti);
+  // Telefonda ayar bölümünde bir şey yoksa düğme çizilmez.
+  const ayarVar =
+    !masaustu &&
+    Boolean(
+      acilanlar.length > 0 || baglanti || bolumSecimleri.length > 0 || (gorunum && !gorunumSatirda),
+    );
+  // Telefonda ana düğme araç satırındaki artı simgesidir. Araç satırı yoksa yazılı düğme çizilir.
+  const kisaEylem = anaEylem && !masaustu && aracVar;
+  const etkin = !masaustu && !bolumAcik ? (suzgec?.etkinSecimler ?? []) : [];
+
+  const ilkGorunum = gorunum?.secili === gorunum?.secenekler[0]?.kod;
+  const aciklama = gorunum?.secenekler.find((s) => s.kod === gorunum.secili)?.aciklama;
+  // Bölüm kapanırken içeriği yerinde kalır. Kapanış hareketi bitince sökülür.
+  const gosterilen = acilanlar.find((a) => a.kod === (acikKod ?? sonAcilan));
+
+  return (
+    <div className={stiller.sayfa} {...aiOznitelikleri('liste-duzeni', ai, tanim.ai.eylemler)}>
+      <SayfaBasligi
+        baslik={baslik}
+        aciklama={soru}
+        // Süzgeçler araç satırında yazar. Kapsam çubuğu aynı bilgiyi ikinci kez yazardı.
+        kapsam={false}
+        ozet={
+          ozet && ozet.cumleler.length > 0 ? (
+            <CevapBolumu baslik={ozet.baslik} ai={ozet.ai} yogun>
+              {ozet.cumleler.map((cumle, sira) => (
+                <p key={sira}>{cumle}</p>
+              ))}
+            </CevapBolumu>
+          ) : undefined
+        }
+        eylem={
+          anaEylem && !kisaEylem ? (
+            <Dugme id={anaEylem.id} onClick={anaEylem.tikla}>
+              {anaEylem.etiket}
+            </Dugme>
+          ) : undefined
+        }
+      />
+      {bilgi}
+      {aracVar ? (
+        <div className={stiller.araclar} data-parca="liste-araclari" data-suzgec-secimleri>
+          <div className={stiller.satir}>
+            {onSecim ? <div className={stiller.onSecim}>{onSecim}</div> : null}
+            {suzgec?.aramaYap ? <AramaAlani suzgec={suzgec} aramaYap={suzgec.aramaYap} /> : null}
+            {satirSecimleri.map((secim) => secimKutusu(secim, true))}
+            {gorunumSatirda ? gorunumSecimi(true) : null}
+            {masaustu ? temizle : null}
+            {masaustu && (baglanti || acilanlar.length > 0) ? (
+              <div className={stiller.sagda}>
+                {baglanti}
+                {acilanlar.map((a) => (
+                  <IkincilDugme
+                    key={a.kod}
+                    aria-expanded={acikKod === a.kod}
+                    aria-controls={bolumKimligi}
+                    onClick={() => bolumuDegistir(a.kod)}
+                  >
+                    {a.etiket}
+                  </IkincilDugme>
+                ))}
+              </div>
+            ) : null}
+            {ayarVar ? (
+              <IkincilDugme
+                className={stiller.simge}
+                icon={<ControlOutlined aria-hidden />}
+                aria-label={t('katalog:listeDuzeni.ayarla')}
+                title={t('katalog:listeDuzeni.ayarla')}
+                aria-expanded={bolumAcik}
+                aria-controls={bolumKimligi}
+                onClick={() => bolumuDegistir('ayar')}
+              />
+            ) : null}
+            {kisaEylem ? (
+              <Dugme
+                id={anaEylem.id}
+                className={stiller.simge}
+                icon={<PlusOutlined aria-hidden />}
+                aria-label={anaEylem.etiket}
+                title={anaEylem.etiket}
+                onClick={anaEylem.tikla}
+              />
+            ) : null}
+          </div>
+          {!masaustu && (etkin.length > 0 || temizle) ? (
+            <div className={stiller.satir}>
+              {etkin.length > 0 ? <p className={stiller.cumle}>{etkin.join(', ')}</p> : null}
+              {temizle}
+            </div>
+          ) : null}
+          {ayarVar || (masaustu && acilanlar.length > 0) ? (
+            <div id={bolumKimligi} className={stiller.bolumKabi}>
+              <Acilir acik={bolumAcik}>
+                <div className={stiller.ayarlar}>
+                  {masaustu ? (
+                    gosterilen?.icerik
+                  ) : (
+                    <>
+                      {bolumSecimleri.length > 0 || (gorunum && !gorunumSatirda) ? (
+                        <div className={stiller.secimler}>
+                          {gorunumSatirda ? null : gorunumSecimi(false)}
+                          {bolumSecimleri.map((secim) => secimKutusu(secim, false))}
+                        </div>
+                      ) : null}
+                      {baglanti}
+                      {acilanlar.map((a) => (
+                        <div key={a.kod}>{a.icerik}</div>
+                      ))}
+                    </>
+                  )}
+                </div>
+              </Acilir>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <section
+        className={stiller.govde}
+        data-parca="liste-govdesi"
+        aria-labelledby={gorunum ? listeBasligi : undefined}
+      >
+        {gorunum ? (
+          <h2 id={listeBasligi} className={stiller.gizli}>
+            {gorunum.etiket}
+          </h2>
+        ) : null}
+        {/* İlk görünüm kendini anlatır. Öteki görünümde neyin gösterildiği burada yazar. */}
+        {aciklama && !ilkGorunum ? <p className={stiller.cumle}>{aciklama}</p> : null}
+        {sonuc}
+        {children}
+      </section>
+      {altBilgi}
+    </div>
+  );
+}

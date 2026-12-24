@@ -1,13 +1,11 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
-import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { DisaAktar } from '../ortak/DisaAktar';
-import { ListeDuzeni } from '../ortak/ListeDuzeni';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
@@ -57,7 +55,7 @@ function Gorunumun({ gorunum, model }: { gorunum: Gorunum; model: FirsatPanosuMo
  * pano, tablo, liste ve ayrıntı, huni, özet tablo, takvim ve zaman çizelgesi.
  * Görünüm adreste durur. Böylece adres paylaşılır ve geri tuşu önceki görünümü getirir.
  *
- * Masaüstünde görünüm sekmeyle seçilir. Telefonda seçim kutusu "Listeyi ayarlayın" bölümündedir.
+ * Görünüm araç satırındaki seçim kutusuyla seçilir. Telefonda da kutu aynı satırdadır.
  */
 export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
@@ -99,7 +97,7 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
 
   const listeAcik = !model.yukleniyor && !model.yetkiYok && !model.hata;
   // Liste ve ayrıntı görünümünde seçili fırsatın kendi ana düğmesi vardır.
-  const Dugme = gorunum === 'bolunmus' && yerlesim === 'masaustu' ? IkincilDugme : AnaDugme;
+  const eylemIkincil = gorunum === 'bolunmus' && yerlesim === 'masaustu';
   const { cumleler, acikTutar, kazanilanTutar } = model.ozet;
 
   return (
@@ -131,9 +129,9 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
       }
       // Yazamayan kullanıcı ekleme düğmesini görmez. İzni sunucu verir.
       anaEylem={
-        listeAcik && izin.yazabilir ? (
-          <Dugme onClick={yeniFirsat}>{t('crm:yeniFirsat.ekle')}</Dugme>
-        ) : null
+        listeAcik && izin.yazabilir
+          ? { etiket: t('crm:yeniFirsat.ekle'), tikla: yeniFirsat, ikincil: eylemIkincil }
+          : null
       }
       bilgi={listeAcik ? <IzinBilgisi izin={izin} tur="liste" /> : null}
       gorunum={
@@ -150,7 +148,17 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
             }
           : null
       }
-      dosya={listeAcik ? <DisaAktar tur="firsat" /> : null}
+      acilanlar={
+        listeAcik
+          ? [
+              {
+                kod: 'dosya',
+                etiket: t('crm:duzen.dosyaAktar'),
+                icerik: <DisaAktar tur="firsat" />,
+              },
+            ]
+          : []
+      }
       altBilgi={
         hazir && gorunum === 'pano' ? (
           <BilgiKutusu baslik={t('crm:firsatlar.bilgi.baslik')}>

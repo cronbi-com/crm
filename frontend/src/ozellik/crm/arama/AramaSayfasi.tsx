@@ -6,7 +6,7 @@ import { HataDurumu } from '@/katalog/HataDurumu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { KayitKarti } from '../ortak/parcalar';
-import { ListeDuzeni } from '../ortak/ListeDuzeni';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { useArama } from './useArama';
 
 /**

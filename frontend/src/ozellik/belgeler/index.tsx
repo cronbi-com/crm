@@ -23,6 +23,16 @@ export default function BelgelerSayfasi({ adresKimligi }: { adresKimligi: string
       <SayfaBasligi
         baslik={t(`belgeler:rotalar.${adresKimligi}.baslik`)}
         aciklama={t(`belgeler:rotalar.${adresKimligi}.soru`)}
+        ozet={
+          vm.durum === 'yukleniyor' || vm.durum === 'hata' ? undefined : (
+            <CevapBolumu ai={vm.siradaki?.tutarAi} yogun>
+              <p>{vm.cevap.ana}</p>
+              {vm.cevap.ek.map((cumle) => (
+                <p key={cumle}>{cumle}</p>
+              ))}
+            </CevapBolumu>
+          )
+        }
       />
       {vm.durum === 'yukleniyor' ? (
         <YukleniyorDurumu metin={t('belgeler:liste.yukleniyor')} />
@@ -30,22 +40,6 @@ export default function BelgelerSayfasi({ adresKimligi }: { adresKimligi: string
         <HataDurumu tekrarDene={vm.tekrarDene} />
       ) : (
         <>
-          <CevapBolumu ai={vm.siradaki?.tutarAi}>
-            <p>{vm.cevap.ana}</p>
-            {vm.cevap.ek.map((cumle) => (
-              <p key={cumle}>{cumle}</p>
-            ))}
-          </CevapBolumu>
-
-          {vm.kip === 'yonetim' ? (
-            <div className={stiller.yonetim}>
-              <BilgiKutusu>{t('belgeler:yonetim.bilgi')}</BilgiKutusu>
-              <Link to="/yonetim/vergi" className={stiller.baglanti}>
-                {t('belgeler:yonetim.vergiBaglantisi')}
-              </Link>
-            </div>
-          ) : null}
-
           {vm.siradaki ? (
             <>
               <FaturaBilgisi belge={vm.siradaki} />
@@ -68,6 +62,15 @@ export default function BelgelerSayfasi({ adresKimligi }: { adresKimligi: string
             dahaFazlaVar={vm.dahaFazlaVar}
             dahaFazlaGoster={vm.dahaFazlaGoster}
           />
+
+          {vm.kip === 'yonetim' ? (
+            <div className={stiller.yonetim}>
+              <BilgiKutusu>{t('belgeler:yonetim.bilgi')}</BilgiKutusu>
+              <Link to="/yonetim/vergi" className={stiller.baglanti}>
+                {t('belgeler:yonetim.vergiBaglantisi')}
+              </Link>
+            </div>
+          ) : null}
         </>
       )}
     </div>

@@ -322,7 +322,7 @@ export const bosluk = {
 export const yerlesim = {
   sayfaKenari: { telefon: 16, tablet: 24, masaustu: 32 },
   ogeArasi: { rahat: 24, normal: 16, yogun: 8 },
-  bolumArasi: { telefon: 32, masaustu: 48 },
+  bolumArasi: { telefon: 24, masaustu: 32 },
   tabloHucreDolgusu: { rahat: 16, yogun: 8 },
   /** Kabuk ölçüleri. */
   solMenuGenisligi: 264,

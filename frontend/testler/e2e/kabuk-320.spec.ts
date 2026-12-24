@@ -934,6 +934,8 @@ test.describe('Dokunmatik ekran: kaba işaretçi', () => {
     page,
   }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak', genislik: TELEFON });
+    // Seçim kutusu ekranın üstündedir. Yerin daralması için ekran kısaltılır.
+    await page.setViewportSize({ width: 320, height: 400 });
     // Telefonda seçimler "Listeyi ayarlayın" bölümündedir.
     await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
     await durul(page);
@@ -1057,7 +1059,8 @@ test.describe('Seçim listesi açıkken', () => {
     await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
     await durul(page);
     const kutu = page.getByRole('combobox', { name: 'Adayın durumu' });
-    await kutu.scrollIntoViewIfNeeded();
+    // Kutu ekranın üst yarısına gelir. Ekran kısalınca iki yanında da az yer kalır.
+    await kutu.evaluate((o) => window.scrollBy(0, o.getBoundingClientRect().top - 150));
     await kutu.click();
     await expect(
       page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)'),
@@ -1066,7 +1069,7 @@ test.describe('Seçim listesi açıkken', () => {
     const once = await listeyiOlc(page, kutu);
     expect(once).toMatchObject({ ekranIcinde: true, kutuyuOrter: false });
     // Telefon döndü ya da klavye açıldı: yükseklik azaldı.
-    await page.setViewportSize({ width: 320, height: 380 });
+    await page.setViewportSize({ width: 320, height: 300 });
     await expect
       .poll(async () => {
         const o = await listeyiOlc(page, kutu);

@@ -1,15 +1,12 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Badge, Statistic } from 'antd';
+import { Badge } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
-import { AiBaslikSatiri } from '@/katalog/AiDugmesi';
-import { UCLU_EYLEMLER } from '@/katalog/ai';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
-import { MarkaliSecim } from '@/katalog/MarkaliSecim';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -21,12 +18,12 @@ import {
   useOdemeTalepleri,
   type TalepSatiri,
 } from '../useOdemeTalepleri';
-import { OdemelerAkilliSuzgec } from '../parcalar/OdemelerAkilliSuzgec';
+import { useTaleplerUstAlani } from '../parcalar/useTaleplerUstAlani';
 import { useTalepIslemi } from '../useTalepIslemi';
 import { grupBasligi, grupCumlesi } from '../parcalar/metinler';
 import { OnayCekmecesi } from './OnayCekmecesi';
 import { TalepKarti } from './TalepKarti';
-import { ozetAi, yalnizBaglam } from '../ai';
+import { yalnizBaglam } from '../ai';
 import stiller from './OdemelerTelefon.module.css';
 
 const EKRAN_YOLU = '/yonetim/odemeler';
@@ -56,36 +53,33 @@ export function OdemelerTelefon({ adresKimligi }: { adresKimligi: string }) {
   }, [durum, navigate]);
 
   // Kapanma hareketi sürerken son iş gösterilir. Böylece çekmecenin içi birden boşalmaz.
+  const ustAlan = useTaleplerUstAlani(model, {
+    degistir: (alan, deger) =>
+      void navigate({ to: EKRAN_YOLU, search: aramayiGuncelle(model.suzgec, alan, deger) }),
+    uygula: (yeni) => void navigate({ to: EKRAN_YOLU, search: yeni }),
+  });
+
   const [gosterilenIslem, setGosterilenIslem] = useState(tekil.acik);
   if (tekil.acik !== null && tekil.acik !== gosterilenIslem) setGosterilenIslem(tekil.acik);
 
-  const baslik = (
-    <SayfaBasligi
-      baslik={t(`yonetim-odemeler:rotalar.${adresKimligi}.baslik`)}
-      aciklama={t(`yonetim-odemeler:rotalar.${adresKimligi}.soru`)}
-      kapsamAyi={model.secilenAy}
-    />
-  );
+  const baslik = {
+    baslik: t(`yonetim-odemeler:rotalar.${adresKimligi}.baslik`),
+    soru: t(`yonetim-odemeler:rotalar.${adresKimligi}.soru`),
+  };
 
   if (durum === 'hata') {
     return (
-      <div className={stiller.kok}>
-        {baslik}
+      <ListeDuzeni {...baslik}>
         <HataDurumu tekrarDene={model.tekrarDene} />
-      </div>
+      </ListeDuzeni>
     );
   }
   if (durum !== 'hazir' || !ozet) {
     return (
-      <div className={stiller.kok}>
-        {baslik}
+      <ListeDuzeni {...baslik}>
         <YukleniyorDurumu />
-      </div>
+      </ListeDuzeni>
     );
-  }
-
-  function ayDegisti(ay: string) {
-    void navigate({ to: EKRAN_YOLU, search: aramayiGuncelle(model.suzgec, 'ay', ay) });
   }
 
   function isleSec(talep: TalepSatiri, islem: TalepIslemi, acan: HTMLElement) {
@@ -126,32 +120,9 @@ export function OdemelerTelefon({ adresKimligi }: { adresKimligi: string }) {
   const gorunenSonuc = sonuc ?? topluOnay.sonucCumlesi;
 
   return (
-    <div className={stiller.kok}>
-      {baslik}
-
-      <MarkaliSecim
-        etiket={t('yonetim-odemeler:suzgec.ay')}
-        options={model.aySecenekleri}
-        value={model.secilenAy}
-        onChange={ayDegisti}
-      />
-
+    <ListeDuzeni {...baslik} {...ustAlan}>
       {ozet.talepleriAcik ? (
-        <section className={stiller.ozet} aria-label={t('yonetim-odemeler:telefon.ozetBasligi')}>
-          <AiBaslikSatiri ai={ozetAi(t, ozet.ay, ozet.ayAdi)} varsayilanEylemler={UCLU_EYLEMLER}>
-            <Statistic
-              title={t('yonetim-odemeler:telefon.ozetBasligi')}
-              value={ozet.bekleyenSayisi}
-              classNames={{ title: stiller.istatistikBasligi, content: stiller.istatistikDegeri }}
-            />
-          </AiBaslikSatiri>
-          <p className={stiller.cumle}>{ozet.talepSayisiCumlesi}</p>
-          <p className={stiller.cumle}>{ozet.bekleyenCumlesi}</p>
-          {ozet.bekleyenToplamKalibi ? (
-            <p className={stiller.cumle}>
-              <TutarCumlesi deger={ozet.bekleyenToplam} kalip={ozet.bekleyenToplamKalibi} />
-            </p>
-          ) : null}
+        <>
           {topluOnay.yapabilir ? (
             <div ref={topluDugmeRef} className={stiller.topluDugme}>
               <AnaDugme onClick={topluOnay.pencereyiAc}>
@@ -162,7 +133,7 @@ export function OdemelerTelefon({ adresKimligi }: { adresKimligi: string }) {
           {topluOnay.yalnizSahip ? (
             <p className={stiller.cumle}>{t('yonetim-odemeler:onay.yalnizSahip')}</p>
           ) : null}
-        </section>
+        </>
       ) : (
         <BilgiKutusu>
           <p className={stiller.cumle}>{t('yonetim-odemeler:ozet.kapali', { ay: ozet.ayAdi })}</p>
@@ -171,14 +142,6 @@ export function OdemelerTelefon({ adresKimligi }: { adresKimligi: string }) {
           </Link>
         </BilgiKutusu>
       )}
-
-      {/* Ay açılmadıysa süzülecek talep yoktur. Cümleyle süzme o zaman çizilmez. */}
-      {ozet.talepleriAcik ? (
-        <OdemelerAkilliSuzgec
-          suzgec={model.suzgec}
-          uygula={(yeni) => void navigate({ to: EKRAN_YOLU, search: yeni })}
-        />
-      ) : null}
 
       <div role="status" className={stiller.sonuc}>
         {gorunenSonuc ? (
@@ -288,6 +251,6 @@ export function OdemelerTelefon({ adresKimligi }: { adresKimligi: string }) {
         ) : null}
         <p className={stiller.cumle}>{t('yonetim-odemeler:onay.geriAlinamaz')}</p>
       </OnayCekmecesi>
-    </div>
+    </ListeDuzeni>
   );
 }

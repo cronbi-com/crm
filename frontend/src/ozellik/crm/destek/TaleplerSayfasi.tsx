@@ -2,11 +2,8 @@ import { useNavigate } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnaDugme } from '@/katalog/AnaDugme';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
-import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
 import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
@@ -15,7 +12,7 @@ import { Bolunmus } from '../ortak/Bolunmus';
 import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import stiller from '../ortak/crm.module.css';
-import { ListeDuzeni } from '../ortak/ListeDuzeni';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { Pano } from '../ortak/Pano';
@@ -231,7 +228,7 @@ export default function TaleplerSayfasi({ adresKimligi }: { adresKimligi: string
     );
   }
   // Liste ve ayrıntı görünümünde seçili talebin kendi ana düğmesi vardır.
-  const Dugme = model.gorunum === 'bolunmus' && yerlesim === 'masaustu' ? IkincilDugme : AnaDugme;
+  const eylemIkincil = model.gorunum === 'bolunmus' && yerlesim === 'masaustu';
   return (
     <ListeDuzeni
       baslik={baslik}
@@ -239,11 +236,13 @@ export default function TaleplerSayfasi({ adresKimligi }: { adresKimligi: string
       ozet={{ baslik: t('crm:destek.ozetBasligi'), cumleler: model.ozet }}
       // Yazamayan kullanıcı talep açamaz. Düğmenin yerine tek cümle okur. İzni sunucu verir.
       anaEylem={
-        model.izin.yazabilir ? (
-          <Dugme onClick={() => void gezin({ to: '/crm/destek/yeni' })}>
-            {t('crm:destek.yeni')}
-          </Dugme>
-        ) : null
+        model.izin.yazabilir
+          ? {
+              etiket: t('crm:destek.yeni'),
+              tikla: () => void gezin({ to: '/crm/destek/yeni' }),
+              ikincil: eylemIkincil,
+            }
+          : null
       }
       bilgi={<IzinBilgisi izin={model.izin} tur="liste" />}
       suzgec={{
@@ -255,37 +254,40 @@ export default function TaleplerSayfasi({ adresKimligi }: { adresKimligi: string
         temizle: model.temizle,
         etkinSecimler: etkinSecimler(t, model),
         secimler: [
-          <MarkaliSecim
-            key="durum"
-            etiket={t('crm:destek.suzgec.durum')}
-            value={model.suzgec.durum}
-            onChange={model.durumSec}
-            options={[
+          {
+            kod: 'durum',
+            etiket: t('crm:destek.suzgec.durum'),
+            kisaEtiket: t('crm:duzen.durum'),
+            deger: model.suzgec.durum,
+            sec: model.durumSec,
+            secenekler: [
               { value: HEPSI, label: t('crm:destek.suzgec.butunDurumlar') },
               ...model.durumSecenekleri,
-            ]}
-          />,
-          <MarkaliSecim
-            key="kapsam"
-            etiket={t('crm:destek.suzgec.kapsam')}
-            value={model.suzgec.kapsam}
-            onChange={model.kapsamSec}
-            options={[
+            ],
+          },
+          {
+            kod: 'kapsam',
+            etiket: t('crm:destek.suzgec.kapsam'),
+            kisaEtiket: t('crm:duzen.sorumlu'),
+            deger: model.suzgec.kapsam,
+            sec: model.kapsamSec,
+            secenekler: [
               { value: 'hepsi', label: t('crm:destek.kapsam.hepsi') },
               { value: 'benim', label: t('crm:destek.kapsam.benim') },
               { value: 'atanmamis', label: t('crm:destek.kapsam.atanmamis') },
-            ]}
-          />,
-          <MarkaliSecim
-            key="oncelik"
-            etiket={t('crm:destek.suzgec.oncelik')}
-            value={model.suzgec.oncelik}
-            onChange={model.oncelikSec}
-            options={[
+            ],
+          },
+          {
+            kod: 'oncelik',
+            etiket: t('crm:destek.suzgec.oncelik'),
+            kisaEtiket: t('crm:duzen.oncelik'),
+            deger: model.suzgec.oncelik,
+            sec: model.oncelikSec,
+            secenekler: [
               { value: HEPSI, label: t('crm:destek.suzgec.butunOncelikler') },
               ...ONCELIKLER.map((oncelik) => ({ value: oncelik, label: oncelikAdi(t, oncelik) })),
-            ]}
-          />,
+            ],
+          },
         ],
       }}
       sonuc={

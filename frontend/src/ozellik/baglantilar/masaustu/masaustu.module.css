@@ -10,10 +10,6 @@
   min-inline-size: 0;
 }
 
-.cevap {
-  margin: 0;
-}
-
 .yuzey {
   display: flex;
   flex-direction: column;

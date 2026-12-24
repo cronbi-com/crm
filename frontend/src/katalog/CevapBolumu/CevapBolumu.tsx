@@ -18,8 +18,9 @@ export interface CevapBolumuOzellikleri {
    */
   aiDugmesi?: boolean;
   /**
-   * Kısa biçim. Cevap tek şerittir: ana cümle solda, öteki cümleler yanında durur.
+   * Kısa biçim. Cevap kutusuz düz yazıdır ve sayfa başlığının satırında durur.
    * Asıl işin liste olduğu sayfalarda kullanılır. Böylece liste ilk ekranda başlar.
+   * Başlığı yalnız ekran okuyucu okur.
    */
   yogun?: boolean;
 }
@@ -39,10 +40,26 @@ export function CevapBolumu({
 }: CevapBolumuOzellikleri) {
   const baslikKimligi = useId();
   const aiAlan = aiAlani(ai, tanim.ai.eylemler, aiDugmesi);
+  if (yogun) {
+    return (
+      <section
+        className={stiller.yogun}
+        {...aiOznitelikleri('cevap-bolumu', ai, tanim.ai.eylemler)}
+        aria-labelledby={baslik ? baslikKimligi : undefined}
+      >
+        {baslik ? (
+          <h2 id={baslikKimligi} className={stiller.gizliBaslik}>
+            {baslik}
+          </h2>
+        ) : null}
+        <div className={stiller.yogunCevap}>{children}</div>
+        {aiAlan.dugme}
+      </section>
+    );
+  }
   return (
     <section
       className={stiller.kok}
-      data-yogun={yogun || undefined}
       {...aiOznitelikleri('cevap-bolumu', ai, tanim.ai.eylemler)}
       aria-labelledby={baslik ? baslikKimligi : undefined}
     >

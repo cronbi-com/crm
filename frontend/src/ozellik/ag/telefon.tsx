@@ -3,37 +3,46 @@ import { useTranslation } from 'react-i18next';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { AgOrtagiTelefon } from './telefon/AgOrtagiTelefon';
 import { AgTelefon } from './telefon/AgTelefon';
-import { useAgEkrani } from './useAgEkrani';
+import { AgOzeti } from './parcalar/AgOzeti';
+import { agOzetiVar, useAgEkrani } from './useAgEkrani';
 import { useAgOrtagiEkrani } from './useAgOrtagiEkrani';
 import stiller from './telefon/sayfa.module.css';
 
 function AgListesiSayfasi() {
-  return <AgTelefon ekran={useAgEkrani()} />;
+  const { t } = useTranslation();
+  const ekran = useAgEkrani();
+  return (
+    <div className={stiller.sayfa}>
+      <SayfaBasligi
+        baslik={t('ag:rotalar.ag.baslik')}
+        aciklama={t('ag:rotalar.ag.soru')}
+        ozet={agOzetiVar(ekran) ? <AgOzeti ekran={ekran} /> : undefined}
+      />
+      <AgTelefon ekran={ekran} />
+    </div>
+  );
 }
 
 function AgOrtagiSayfasi() {
+  const { t } = useTranslation();
   const parametreler: { ortakKodu?: string } = useParams({ strict: false });
-  return <AgOrtagiTelefon ekran={useAgOrtagiEkrani(parametreler.ortakKodu ?? '')} />;
+  return (
+    <div className={stiller.sayfa}>
+      <SayfaBasligi
+        baslik={t('ag:rotalar.ag-ortak.baslik')}
+        aciklama={t('ag:rotalar.ag-ortak.soru')}
+        ust={
+          <Link to="/ag" className={stiller.geri}>
+            {t('ag:ortak.geri')}
+          </Link>
+        }
+      />
+      <AgOrtagiTelefon ekran={useAgOrtagiEkrani(parametreler.ortakKodu ?? '')} />
+    </div>
+  );
 }
 
 /** Telefonda `/ag` ve `/ag/$ortakKodu` adreslerini çizer. Başlık her durumda görünür. */
 export default function AgTelefonSayfasi({ adresKimligi }: { adresKimligi: string }) {
-  const { t } = useTranslation();
-  const ayrinti = adresKimligi === 'ag-ortak';
-  return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`ag:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`ag:rotalar.${adresKimligi}.soru`)}
-        ust={
-          ayrinti ? (
-            <Link to="/ag" className={stiller.geri}>
-              {t('ag:ortak.geri')}
-            </Link>
-          ) : undefined
-        }
-      />
-      {ayrinti ? <AgOrtagiSayfasi /> : <AgListesiSayfasi />}
-    </div>
-  );
+  return adresKimligi === 'ag-ortak' ? <AgOrtagiSayfasi /> : <AgListesiSayfasi />;
 }

@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
-import { sayi as sayiYaz } from '@/uygulama/bicim';
 import { SenaryoDurumu } from '../parcalar/SenaryoDurumu';
-import { SenaryolarAkilliSuzgec, useSenaryoSuzgeci } from '../parcalar/SenaryolarSuzgeci';
+import { useSenaryoSuzgeci } from '../parcalar/SenaryolarSuzgeci';
+import { useSenaryolarUstAlani } from '../parcalar/useSenaryolarUstAlani';
 import { useSenaryolarSayfasi, type SenaryoListeSatiri } from '../useSenaryolarSayfasi';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import { aiOznitelikleri, UCLU_EYLEMLER } from '@/katalog/ai';
@@ -21,13 +21,14 @@ export default function SenaryolarTelefon({ adresKimligi }: { adresKimligi: stri
   const { t } = useTranslation();
   const [suzgec, suzgeciDegistir] = useSenaryoSuzgeci();
   const g = useSenaryolarSayfasi(suzgec);
+  const ustAlan = useSenaryolarUstAlani(g, suzgec, suzgeciDegistir);
 
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`yonetim-senaryolar:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`yonetim-senaryolar:rotalar.${adresKimligi}.soru`)}
-      />
+    <ListeDuzeni
+      baslik={t(`yonetim-senaryolar:rotalar.${adresKimligi}.baslik`)}
+      soru={t(`yonetim-senaryolar:rotalar.${adresKimligi}.soru`)}
+      {...ustAlan}
+    >
       {g.durum === 'yukleniyor' ? <YukleniyorDurumu /> : null}
       {g.durum === 'yasak' ? (
         <HataDurumu baslik={t('yonetim-senaryolar:hata.yasakBaslik')} aciklama={g.mesaj} />
@@ -38,9 +39,6 @@ export default function SenaryolarTelefon({ adresKimligi }: { adresKimligi: stri
           baslik={t('yonetim-senaryolar:liste.bosBaslik')}
           aciklama={t('yonetim-senaryolar:liste.bosAciklama')}
         />
-      ) : null}
-      {g.durum === 'hazir' ? (
-        <SenaryolarAkilliSuzgec suzgec={suzgec} uygula={suzgeciDegistir} />
       ) : null}
       {g.durum === 'hazir' && g.sayi === 0 ? (
         <BosDurum
@@ -55,17 +53,9 @@ export default function SenaryolarTelefon({ adresKimligi }: { adresKimligi: stri
       ) : null}
       {g.durum === 'hazir' && g.sayi > 0 ? (
         <section className={stiller.bolum} aria-labelledby="senaryo-kartlari">
-          <h2 id="senaryo-kartlari" className={stiller.bolumBasligi}>
+          <h2 id="senaryo-kartlari" className={stiller.gizliBaslik}>
             {t('yonetim-senaryolar:liste.tabloBasligi')}
           </h2>
-          <p className={stiller.metin} aria-live="polite">
-            {g.suzgecVar
-              ? t('yonetim-senaryolar:liste.suzgecSayi', {
-                  sayi: sayiYaz(g.sayi),
-                  toplam: sayiYaz(g.toplam),
-                })
-              : t('yonetim-senaryolar:liste.sayi', { sayi: sayiYaz(g.sayi) })}
-          </p>
           <ul className={stiller.liste}>
             {g.satirlar.map((s) => (
               <SenaryoKarti key={s.no} satir={s} />
@@ -73,7 +63,7 @@ export default function SenaryolarTelefon({ adresKimligi }: { adresKimligi: stri
           </ul>
         </section>
       ) : null}
-    </div>
+    </ListeDuzeni>
   );
 }
 

@@ -179,7 +179,8 @@ test.describe('akış ve roller', () => {
         await expect(
           page
             .getByRole('link', { name: 'Kadrolu uzman prim oranı', exact: true })
-            .or(page.locator('[data-katalog="cevap-bolumu"]')),
+            .or(page.locator('[data-katalog="cevap-bolumu"]'))
+            .first(),
         ).toBeVisible();
         const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
           .withTags(ETIKETLER)

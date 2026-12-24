@@ -93,33 +93,61 @@
   margin: 0;
 }
 
-/* Kısa biçim: tek şerit. Cümleler sığdıkça yan yana durur, sığmazsa alt satıra geçer. */
-.kok[data-yogun] .ic {
-  gap: var(--sp-bosluk-b1);
-  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+/*
+ * Kısa biçim: kutusuz düz yazı. Cümleler yazı gibi yan yana akar, sığmazsa alt satıra geçer.
+ * İlk cümle kalındır. Yüzey ve gölge yoktur, bu yüzden sayfanın üstünde yer kaplamaz.
+ */
+.yogun {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
 }
 
-.kok[data-yogun] .cevap {
-  flex-flow: row wrap;
-  align-items: baseline;
-  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b4);
+.yogunCevap {
+  min-inline-size: 0;
+  color: var(--sp-renk-metin-ikincil);
   font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
 }
 
-.kok[data-yogun] .cevap > :first-child {
-  font-size: var(--sp-yazi-baslik3);
+.yogunCevap > * {
+  display: inline;
+  margin: 0;
 }
 
-@media (min-width: 48em) {
-  .kok[data-yogun] .ic {
-    padding: var(--sp-bosluk-b4) var(--sp-bosluk-b5);
-  }
+/* Kısa liste de cümlelerin devamı gibi akar. */
+.yogunCevap ul {
+  padding: 0;
+  list-style: none;
+}
 
-  .kok[data-yogun] .cevap {
-    column-gap: var(--sp-bosluk-b5);
-  }
+.yogunCevap li {
+  display: inline;
+}
 
-  .kok[data-yogun] .cevap > :first-child {
-    font-size: var(--sp-yazi-baslik2);
-  }
+.yogunCevap li:not(:last-child)::after {
+  content: ' ';
+}
+
+/* Cümleler arasındaki boşluk. Satır kırılınca boşluk satır sonunda kalır. */
+.yogunCevap > :not(:last-child)::after {
+  content: ' ';
+}
+
+.yogunCevap > :first-child {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.gizliBaslik {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

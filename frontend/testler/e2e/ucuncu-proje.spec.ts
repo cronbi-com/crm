@@ -40,9 +40,9 @@ test('üçüncü proje masaüstü: kullanıcı giriş yapar ve kabuk projenin ad
   await expect(page).not.toHaveURL(/\/giris/);
   await expect(page.getByText('Giriş yapılamadı')).toHaveCount(0);
   await expect(page.locator('h1')).toBeVisible();
-  // Projenin adını backend verir. Kabuk adı yazar, marka adını ya da boş etiketi yazmaz.
+  // Projenin adını backend verir. Kabuk adı çalışma alanında yazar, marka adını yazmaz.
   const kimlik = page.locator('header dl');
-  await expect(kimlik).toContainText('Proje');
+  await expect(kimlik).toContainText('Çalışma alanı');
   await expect(kimlik).toContainText('Canlı Deneme');
   await expect(kimlik).not.toContainText('iStoc');
   await expect(kimlik).not.toContainText('Segika');

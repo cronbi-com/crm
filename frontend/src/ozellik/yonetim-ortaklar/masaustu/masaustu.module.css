@@ -4,14 +4,6 @@
  * Renkli kenar çizgisi kullanılmaz.
  */
 
-.sayfa {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bolum-arasi);
-  min-inline-size: 0;
-  container-type: inline-size;
-}
-
 .bolunmus {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -29,6 +21,10 @@
   .panel {
     position: sticky;
     inset-block-start: var(--sp-bosluk-b4);
+  }
+
+  .secimiKaldir {
+    align-self: flex-end;
   }
 }
 
@@ -97,47 +93,6 @@
   background: var(--sp-renk-yuzey);
   box-shadow: var(--sp-golge-yuzey);
   min-inline-size: 0;
-}
-
-/* Süzgeç çubuğu */
-.suzgec {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b3);
-  align-items: flex-end;
-}
-
-.suzgecAlani {
-  display: flex;
-  flex: 1 1 12rem;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b2);
-  min-inline-size: 0;
-}
-
-.etiket {
-  color: var(--sp-renk-baslik);
-  font-size: var(--sp-yazi-govde);
-  font-weight: var(--sp-agirlik-orta);
-}
-
-.aramaSatiri {
-  display: flex;
-  gap: var(--sp-bosluk-b2);
-  align-items: stretch;
-  min-inline-size: 0;
-}
-
-.aramaKutusu {
-  flex: 1;
-  min-inline-size: 0;
-  min-block-size: var(--sp-dokunma-alani);
-  font-size: var(--sp-yazi-govde);
-}
-
-.secenekler {
-  padding: var(--sp-bosluk-b1);
-  background: var(--sp-renk-yuzey-ikincil);
 }
 
 .eylemler {
@@ -431,10 +386,6 @@
     inset-block-start: 0;
     z-index: 1;
   }
-}
-
-.aramaAlani {
-  flex: 2 1 18rem;
 }
 
 .genisHucre {

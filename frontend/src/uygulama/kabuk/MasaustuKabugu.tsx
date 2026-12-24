@@ -138,12 +138,6 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
               {projeAdi ?? marka.ad} | {ortam}
             </dd>
           </div>
-          {projeAdi ? (
-            <div className={stiller.kimlikOgesi}>
-              <dt>{t('ortak:kabuk.proje')}</dt>
-              <dd>{projeAdi}</dd>
-            </div>
-          ) : null}
           {rolAdi ? (
             <div className={stiller.kimlikOgesi}>
               <dt>{t('ortak:kabuk.rol')}</dt>
@@ -155,6 +149,7 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
         {CRM_KIPI ? null : (
           <>
             {ASISTAN_ACIK ? <IntentSurfaceSlot className={stiller.basliktakiAsistan} /> : null}
+            <KararKuyruguSlot className={stiller.karar} />
             <div className={stiller.kapsam}>
               <label htmlFor={aySecimKimligi} className={stiller.kapsamEtiketi}>
                 {t('ortak:kabuk.ay')}
@@ -173,7 +168,6 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
       </header>
 
       <div className={stiller.orta}>
-        {CRM_KIPI ? null : <KararKuyruguSlot className={stiller.yuva} />}
         <main id="ana-icerik" tabIndex={-1} className={stiller.icerik}>
           {children}
         </main>

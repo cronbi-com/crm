@@ -178,40 +178,6 @@
   color: var(--sp-renk-baslik);
 }
 
-/* Süzgecin seçimleri: her seçim en az 16 rem yer tutar. Sığmayan seçim alt satıra geçer. */
-.suzgecSecimleri {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--sp-oge-arasi);
-  align-items: end;
-  min-inline-size: 0;
-}
-
-/*
- * Geniş ekranda her seçim en çok 22 rem yer tutar. Üst sınır seçim kutusunun bütün satıra yayılmasını önler.
- * Dar ekranda seçim kutusu satırın tamamını kullanır.
- */
-@media (min-width: 48rem) {
-  .suzgecSecimleri {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 22rem));
-  }
-}
-
-/* Arama satırı okunabilir bir genişlikte kalır. Geniş ekranda kutu bütün sayfaya yayılmaz. */
-.aramaSatiri {
-  display: flex;
-  gap: var(--sp-bosluk-b2);
-  align-items: stretch;
-  max-inline-size: 40rem;
-}
-
-.aramaKutusu {
-  flex: 1;
-  min-inline-size: 0;
-  min-block-size: var(--sp-dokunma-alani);
-  font-size: var(--sp-yazi-govde);
-}
-
 /* Kart listesi. Her kayıt kendi yüzeyindedir. */
 .liste {
   display: grid;
@@ -343,17 +309,6 @@
 }
 
 /* Açık ve tamamlanan görev seçimi. Geniş ekranda cümle seçimin yanında durur. */
-.gorevSecimi {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
-  align-items: center;
-}
-
-.gorevSecimi > :first-child {
-  flex: 0 1 26rem;
-}
-
 /* Görevler. Her satır bir onay kutusudur. Satırları ince çizgi ayırır. */
 .gorevler {
   display: flex;
@@ -551,12 +506,6 @@
     overflow-x: auto;
     padding-block-end: var(--sp-bosluk-b3);
     overscroll-behavior-x: contain;
-  }
-}
-
-@media (pointer: coarse) {
-  .aramaKutusu {
-    min-block-size: 48px;
   }
 }
 
@@ -1072,4 +1021,13 @@ button.takvimGunu {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Araç satırının altında açılan dosya işleri: içe ve dışa aktarma. */
+.dosyaIsleri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b3) var(--sp-bosluk-b5);
+  align-items: flex-start;
+  min-inline-size: 0;
 }

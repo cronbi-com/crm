@@ -48,7 +48,7 @@ function Cevap({ m, soru }: { m: OdemelerModeli; soru: string }) {
         ? odemeAi(t, m.siradaki, false, { veriZamani: m.veriZamani })
         : undefined;
       return (
-        <CevapBolumu baslik={baslik} ai={ai}>
+        <CevapBolumu baslik={baslik} ai={ai} yogun>
           <p>{t('odemeler:cevap.siradaki', { tarih: tarihGunu(cevap.tarih) })}</p>
           <p>
             <DokumCumlesi
@@ -65,7 +65,7 @@ function Cevap({ m, soru }: { m: OdemelerModeli; soru: string }) {
     }
     case 'bekleyenYok':
       return (
-        <CevapBolumu baslik={baslik} ai={kaynakAi(m.veriZamani)}>
+        <CevapBolumu baslik={baslik} ai={kaynakAi(m.veriZamani)} yogun>
           <p>{t('odemeler:cevap.bekleyenYok')}</p>
           <p>{t('odemeler:cevap.bekleyenYokAciklama')}</p>
         </CevapBolumu>
@@ -76,7 +76,7 @@ function Cevap({ m, soru }: { m: OdemelerModeli; soru: string }) {
           ? ayTalepleriAi(t, bekleyenOzeti.siradakiAy, m.veriZamani)
           : kaynakAi(m.veriZamani);
       return (
-        <CevapBolumu baslik={baslik} ai={ai}>
+        <CevapBolumu baslik={baslik} ai={ai} yogun>
           <p>{t('odemeler:cevap.personel', { sayi: cevap.sayi })}</p>
           {bekleyenOzeti && bekleyenOzeti.sayi > 0 ? (
             <>
@@ -104,15 +104,7 @@ function Cevap({ m, soru }: { m: OdemelerModeli; soru: string }) {
   }
 }
 
-function Icerik({
-  m,
-  soru,
-  listeSec,
-}: {
-  m: OdemelerModeli;
-  soru: string;
-  listeSec: (liste: Liste) => void;
-}) {
+function Icerik({ m, listeSec }: { m: OdemelerModeli; listeSec: (liste: Liste) => void }) {
   const { t } = useTranslation();
   if (m.yukleniyor) return <YukleniyorDurumu metin={t('odemeler:yukleniyor')} />;
   if (m.hata !== null) {
@@ -121,19 +113,13 @@ function Icerik({
     );
   }
   if (m.bos) {
-    return (
-      <>
-        <Cevap m={m} soru={soru} />
-        <BosDurum baslik={t('odemeler:bos.baslik')} aciklama={t('odemeler:bos.aciklama')} />
-      </>
-    );
+    return <BosDurum baslik={t('odemeler:bos.baslik')} aciklama={t('odemeler:bos.aciklama')} />;
   }
   const { bekleyen, yapilan } = m.sayilar;
   // Kaydı olmayan parçalar yalnız verinin kaynağını ve zamanını taşır.
   const kaynak = kaynakAi(m.veriZamani);
   return (
     <>
-      <Cevap m={m} soru={soru} />
       {m.belgeBekleyenAy !== null ? (
         <UyariKutusu baslik={t('odemeler:belge.baslik')} ai={kaynak}>
           <p className={stiller.paragraf}>
@@ -190,7 +176,7 @@ function Icerik({
 /**
  * Ödemelerim: hangi ödeme yapıldı, hangisi bekliyor?
  * Tek sütunlu tek görünümdür. Telefonda da masaüstünde de bu dosya yüklenir.
- * Üstte ekranın adı, hemen altında özet durur. Böylece 320 x 480 ekranda cevabın başı görünür.
+ * Üstte ekranın adı ve kısa özet aynı satırda durur. Böylece liste ilk ekranda başlar.
  * Ekranın sorusu özetin başlığıdır. Soru ayrı paragraf olarak ikinci kez yazılmaz.
  * Özet yükleme ve hata durumunda çizilmez. O zaman soru ekranın adının altında yazar.
  * Sonra "Bekleyen" ve "Yapılan" seçimi ve seçili liste gelir.
@@ -209,8 +195,13 @@ export default function OdemelerSayfasi({ adresKimligi }: { adresKimligi: string
   };
   return (
     <div className={stiller.sayfa}>
-      <SayfaBasligi baslik={baslik} aciklama={ozetVar ? undefined : soru} kapsam={false} />
-      <Icerik m={m} soru={soru} listeSec={listeSec} />
+      <SayfaBasligi
+        baslik={baslik}
+        aciklama={ozetVar ? undefined : soru}
+        ozet={ozetVar ? <Cevap m={m} soru={soru} /> : undefined}
+        kapsam={false}
+      />
+      <Icerik m={m} listeSec={listeSec} />
       <SayfaKapsami />
     </div>
   );

@@ -7,7 +7,7 @@ import { SekmeGrubu } from '@/katalog/SekmeGrubu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
-import { ListeDuzeni } from '../ortak/ListeDuzeni';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { Bolum } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
@@ -138,24 +138,28 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
       soru={t(`crm:rotalar.${adresKimligi}.soru`)}
       ozet={{ baslik: model.ozetBasligi, cumleler: model.ozet }}
+      // Yazamayan kullanıcı görevi işaretleyemez. Nedenini tek cümleyle okur.
       bilgi={
+        secimGorunur && !model.islem.yazabilir ? (
+          <p className={stiller.ikincilCumle}>{t('crm:izin.saltOkurGorev')}</p>
+        ) : null
+      }
+      altBilgi={
+        secimGorunur && model.islem.yazabilir ? (
+          <p className={stiller.ikincilCumle}>{t('crm:gorevler.aciklama')}</p>
+        ) : null
+      }
+      onSecim={
         secimGorunur ? (
-          <div className={stiller.gorevSecimi}>
-            <SekmeGrubu<string>
-              aria-label={t('crm:gorevler.secim.etiket')}
-              blok
-              value={model.secim}
-              onChange={(deger) => model.secimDegistir(deger)}
-              options={[
-                { value: 'acik', label: t('crm:gorevler.secim.acik') },
-                { value: 'tamamlandi', label: t('crm:gorevler.secim.tamamlandi') },
-              ]}
-            />
-            {/* Yazamayan kullanıcı görevi işaretleyemez. Nedenini tek cümleyle okur. */}
-            <p className={stiller.ikincilCumle}>
-              {model.islem.yazabilir ? t('crm:gorevler.aciklama') : t('crm:izin.saltOkurGorev')}
-            </p>
-          </div>
+          <SekmeGrubu<string>
+            aria-label={t('crm:gorevler.secim.etiket')}
+            value={model.secim}
+            onChange={(deger) => model.secimDegistir(deger)}
+            options={[
+              { value: 'acik', label: t('crm:gorevler.secim.acik') },
+              { value: 'tamamlandi', label: t('crm:gorevler.secim.tamamlandi') },
+            ]}
+          />
         ) : null
       }
       gorunum={

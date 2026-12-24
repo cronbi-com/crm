@@ -254,7 +254,7 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
     await expect(page.getByText('Görevi tamamladınız.')).toBeVisible();
     await expect(page.getByText('1 görev gecikti.')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Gecikenler' }).locator('> li')).toHaveCount(1);
-    await page.getByText('Tamamlananlar', { exact: true }).click();
+    await page.getByText('Tamamlanan', { exact: true }).click();
     await expect(page).toHaveURL(/durum=tamamlandi/);
     await expect(page.getByRole('list', { name: 'Tamamlananlar' }).locator('> li')).toHaveCount(2);
   });
@@ -356,7 +356,7 @@ const GORUNUM_ADLARI = [
 ] as const;
 
 test.describe('CRM 320 piksel: fırsat görünümleri', () => {
-  test('görünüm sekmesi adrese yazılır ve geri düğmesi panoyu getirir', async ({ page }) => {
+  test('görünüm seçimi adrese yazılır ve geri düğmesi panoyu getirir', async ({ page }) => {
     await ac(page, '/crm/firsatlar', { rol: 'ortak' });
     // Telefonda yedi sekme sığmaz. Görünüm markalı seçim kutusuyla seçilir.
     await ayarlariAc(page);
@@ -471,18 +471,13 @@ test.describe('CRM 320 piksel: fırsat görünümleri', () => {
 });
 
 test.describe('CRM masaüstü: fırsat görünümleri', () => {
-  test('yedi görünüm sekmesi vardır ve her biri erişilebilir açılır', async ({ page }) => {
+  test('yedi görünüm seçim kutusundan açılır ve her biri erişilebilirdir', async ({ page }) => {
     test.setTimeout(120_000);
     await ac(page, '/crm/firsatlar', { rol: 'ortak', genislik: MASAUSTU });
-    for (const ad of GORUNUM_ADLARI) {
-      await expect(page.getByRole('tab', { name: ad, exact: true })).toBeVisible();
-    }
-    for (const ad of GORUNUM_ADLARI) {
-      const sekme = page.getByRole('tab', { name: ad, exact: true });
-      await sekme.click();
-      await expect(sekme).toHaveAttribute('aria-selected', 'true');
-      await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
-      await expect(page.getByRole('tabpanel')).toBeVisible();
+    // Açılış görünümü panodur. Pano en sona alınır, böylece her seçim yeni bir görünüm açar.
+    for (const ad of [...GORUNUM_ADLARI.slice(1), GORUNUM_ADLARI[0]]) {
+      await gorunumuSec(page, 'Fırsatları nasıl görmek istiyorsunuz?', ad);
+      await expect(page.locator('main [data-parca="liste-govdesi"]')).toBeVisible();
       await yerlesimiDenetle(page);
       await axeDenetle(page);
     }
@@ -493,7 +488,7 @@ test.describe('CRM masaüstü: fırsat görünümleri', () => {
       rol: 'ortak',
       genislik: MASAUSTU,
     });
-    await page.getByRole('tab', { name: 'Huni', exact: true }).click();
+    await gorunumuSec(page, 'Fırsatları nasıl görmek istiyorsunuz?', 'Huni');
     await expect(page).toHaveURL(/\/crm\/firsatlar\?gorunum=huni$/);
   });
 
@@ -1976,11 +1971,9 @@ test.describe('CRM masaüstü: destek talepleri', () => {
         .getByRole('navigation', { name: 'Ana menü' })
         .getByRole('link', { name: 'Destek talepleri', exact: true }),
     ).toBeVisible();
+    // Liste tabloyla açılır. Sonra öteki üç görünüm seçilir.
     for (const ad of ['Tablo', 'Pano', 'Takvim', 'Liste ve ayrıntı']) {
-      const sekme = page.getByRole('tab', { name: ad, exact: true });
-      await sekme.click();
-      await expect(sekme).toHaveAttribute('aria-selected', 'true');
-      await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+      await gorunumuSec(page, 'Talepleri nasıl görmek istiyorsunuz?', ad);
       // Renk geçişi sürerken kontrast yanlış ölçülür. Tarama geçişler bitince yapılır.
       await page.evaluate(() =>
         Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
@@ -2118,7 +2111,9 @@ test.describe('CRM 320 piksel: liste görünümleri', () => {
 });
 
 test.describe('CRM masaüstü: liste görünümleri', () => {
-  test('aday listesinin yedi görünümü sekmeyle açılır ve erişilebilir', async ({ page }) => {
+  test('aday listesinin yedi görünümü seçim kutusundan açılır ve erişilebilir', async ({
+    page,
+  }) => {
     test.setTimeout(150_000);
     await ac(page, '/crm/adaylar', { rol: 'ortak', genislik: MASAUSTU });
     for (const ad of [
@@ -2130,10 +2125,7 @@ test.describe('CRM masaüstü: liste görünümleri', () => {
       'Özet tablo',
       'Takvim',
     ]) {
-      const sekme = page.getByRole('tab', { name: ad, exact: true });
-      await sekme.click();
-      await expect(sekme).toHaveAttribute('aria-selected', 'true');
-      await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+      await gorunumuSec(page, 'Adayları nasıl görmek istiyorsunuz?', ad);
       await page.evaluate(() =>
         Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
       );
@@ -2180,8 +2172,7 @@ test.describe('CRM masaüstü: liste görünümleri', () => {
       page.getByRole('region', { name: 'Seçili kurum' }).getByRole('heading', { level: 2 }).first(),
     ).toBeVisible();
     for (const ad of ['Tablo', 'Pano', 'Özet tablo']) {
-      await page.getByRole('tab', { name: ad, exact: true }).click();
-      await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+      await gorunumuSec(page, 'Kurumları nasıl görmek istiyorsunuz?', ad);
       await page.evaluate(() =>
         Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
       );
@@ -3160,7 +3151,8 @@ async function listeyiKaydir(page: Page, yer: 'bas' | 'son') {
 /** Telefonda görünümü markalı seçim kutusundan seçer ve açılan listenin kapanmasını bekler. */
 async function gorunumuSec(page: Page, etiket: string, ad: string) {
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, { timeout: 15_000 });
-  await ayarlariAc(page);
+  // Telefonda görünüm ayar bölümündedir. Geniş ekranda araç satırında durur.
+  if ((page.viewportSize()?.width ?? 0) < 1024) await ayarlariAc(page);
   await page.getByRole('combobox', { name: etiket }).click();
   const secenekler = page.locator('.ant-select-dropdown:visible .ant-select-item-option');
   const hedef = secenekler.filter({ hasText: new RegExp(`^${ad}$`) });
@@ -3329,7 +3321,7 @@ test.describe('CRM masaüstü: görev görünümleri', () => {
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
-    await page.getByRole('tab', { name: 'Liste ve ayrıntı' }).click();
+    await gorunumuSec(page, 'Görevleri nasıl görmek istiyorsunuz?', 'Liste ve ayrıntı');
     await expect(page).toHaveURL(/gorunum=bolunmus/);
     await page
       .getByRole('navigation', { name: 'Görev listesi' })
@@ -3443,42 +3435,31 @@ test.describe('CRM 320 piksel: destek, kurum, kişi ve aday görünümleri', () 
 });
 
 test.describe('CRM 1024 piksel: görünüm seçici', () => {
-  test('sekmeler sığmayınca masaüstü kabuğunda da seçim kutusu çizilir', async ({ page }) => {
+  test('görünüm her genişlikte araç satırındaki tek seçim kutusundadır', async ({ page }) => {
     const dar = GENISLIKLER.find((g) => g.ad === '1024x768') as Genislik;
-    // Aday listesinin sekiz görünümü 1024 piksele sığmaz. Taşan sekme menüsü yerine kutu gelir.
     await ac(page, '/crm/adaylar', { rol: 'ortak', genislik: dar });
-    await ayarlariAc(page);
-    const kutu = page.getByRole('combobox', { name: 'Adayları nasıl görmek istiyorsunuz?' });
-    await expect(kutu).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(0);
     await gorunumuSec(page, 'Adayları nasıl görmek istiyorsunuz?', 'Huni');
     await expect(page).toHaveURL(/gorunum=huni/);
     await expect(page.getByRole('list', { name: 'Aday hunisinin adımları' })).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(0);
-    await yerlesimiDenetle(page);
-    await axeDenetle(page);
-    // Görev listesi de liste ve yedi görünüm taşır. Sekiz sekme 1024 piksele sığmaz, kutu gelir.
-    await ac(page, '/crm/gorevler', { rol: 'ortak', genislik: dar });
-    await expect(
-      page.getByRole('combobox', { name: 'Görevleri nasıl görmek istiyorsunuz?' }),
-    ).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(0);
-    await yerlesimiDenetle(page);
-    await axeDenetle(page);
-    // Geniş masaüstünde aynı liste sekiz sekmeyle açılır.
-    await ac(page, '/crm/gorevler', { rol: 'ortak', genislik: MASAUSTU });
-    await expect(page.getByRole('tab')).toHaveText([
-      'Liste',
-      'Tablo',
-      'Pano',
-      'Liste ve ayrıntı',
-      'Takvim',
-      'Zaman çizelgesi',
-      'Özet tablo',
-      'Huni',
-    ]);
-    await yerlesimiDenetle(page);
-    await axeDenetle(page);
+    for (const genislik of [dar, MASAUSTU]) {
+      await ac(page, '/crm/gorevler', { rol: 'ortak', genislik });
+      const kutu = page.getByRole('combobox', { name: 'Görevleri nasıl görmek istiyorsunuz?' });
+      await expect(kutu).toBeVisible();
+      await expect(page.locator('main').getByRole('tab')).toHaveCount(0);
+      await yerlesimiDenetle(page);
+      await axeDenetle(page);
+      await kutu.click();
+      await secenekleriBekle(page, [
+        'Liste',
+        'Tablo',
+        'Pano',
+        'Liste ve ayrıntı',
+        'Takvim',
+        'Zaman çizelgesi',
+        'Özet tablo',
+        'Huni',
+      ]);
+    }
   });
 });
 
@@ -3682,8 +3663,8 @@ test.describe('CRM 320 piksel: kişi, kurum ve görev listesinde yedi görünüm
     ).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
-    // "Tamamlananlar" seçimi huniyi değiştirmez. Huni bütün görevleri sayar.
-    await page.getByText('Tamamlananlar', { exact: true }).click();
+    // "Tamamlanan" seçimi huniyi değiştirmez. Huni bütün görevleri sayar.
+    await page.locator('main').getByText('Tamamlanan', { exact: true }).first().click();
     await expect(page).toHaveURL(/durum=tamamlandi/);
     await expect(page.getByText('Günü gelen 6 görevin 1 tanesi tamamlandı.')).toBeVisible();
   });

@@ -5,13 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { VeriTablosu } from '@/katalog/VeriTablosu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
-import { sayi as sayiYaz } from '@/uygulama/bicim';
 import { SenaryoDurumu } from '../parcalar/SenaryoDurumu';
-import { SenaryolarAkilliSuzgec, useSenaryoSuzgeci } from '../parcalar/SenaryolarSuzgeci';
+import { useSenaryoSuzgeci } from '../parcalar/SenaryolarSuzgeci';
+import { useSenaryolarUstAlani } from '../parcalar/useSenaryolarUstAlani';
 import { useSenaryolarSayfasi, type SenaryoListeSatiri } from '../useSenaryolarSayfasi';
 import { senaryoAi } from '../ai';
 import stiller from './masaustu.module.css';
@@ -23,6 +23,7 @@ export default function SenaryolarMasaustu({ adresKimligi }: { adresKimligi: str
   const { t } = useTranslation();
   const [suzgec, suzgeciDegistir] = useSenaryoSuzgeci();
   const g = useSenaryolarSayfasi(suzgec);
+  const ustAlan = useSenaryolarUstAlani(g, suzgec, suzgeciDegistir);
   const satirlar = g.durum === 'hazir' ? g.satirlar : BOS;
 
   const model = useMemo<VeriModeli<SenaryoListeSatiri>>(
@@ -70,11 +71,11 @@ export default function SenaryolarMasaustu({ adresKimligi }: { adresKimligi: str
   );
 
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`yonetim-senaryolar:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`yonetim-senaryolar:rotalar.${adresKimligi}.soru`)}
-      />
+    <ListeDuzeni
+      baslik={t(`yonetim-senaryolar:rotalar.${adresKimligi}.baslik`)}
+      soru={t(`yonetim-senaryolar:rotalar.${adresKimligi}.soru`)}
+      {...ustAlan}
+    >
       {g.durum === 'yukleniyor' ? <YukleniyorDurumu /> : null}
       {g.durum === 'yasak' ? (
         <HataDurumu baslik={t('yonetim-senaryolar:hata.yasakBaslik')} aciklama={g.mesaj} />
@@ -85,9 +86,6 @@ export default function SenaryolarMasaustu({ adresKimligi }: { adresKimligi: str
           baslik={t('yonetim-senaryolar:liste.bosBaslik')}
           aciklama={t('yonetim-senaryolar:liste.bosAciklama')}
         />
-      ) : null}
-      {g.durum === 'hazir' ? (
-        <SenaryolarAkilliSuzgec suzgec={suzgec} uygula={suzgeciDegistir} />
       ) : null}
       {g.durum === 'hazir' && g.sayi === 0 ? (
         <BosDurum
@@ -102,19 +100,9 @@ export default function SenaryolarMasaustu({ adresKimligi }: { adresKimligi: str
       ) : null}
       {g.durum === 'hazir' && g.sayi > 0 ? (
         <section className={stiller.bolum} aria-labelledby="senaryo-tablosu">
-          <div className={stiller.bolumUst}>
-            <h2 id="senaryo-tablosu" className={stiller.bolumBasligi}>
-              {t('yonetim-senaryolar:liste.tabloBasligi')}
-            </h2>
-            <p className={stiller.ikincilMetin} aria-live="polite">
-              {g.suzgecVar
-                ? t('yonetim-senaryolar:liste.suzgecSayi', {
-                    sayi: sayiYaz(g.sayi),
-                    toplam: sayiYaz(g.toplam),
-                  })
-                : t('yonetim-senaryolar:liste.sayi', { sayi: sayiYaz(g.sayi) })}
-            </p>
-          </div>
+          <h2 id="senaryo-tablosu" className={stiller.gizliBaslik}>
+            {t('yonetim-senaryolar:liste.tabloBasligi')}
+          </h2>
           <VeriTablosu
             model={model}
             baslik={t('yonetim-senaryolar:liste.tabloBasligi')}
@@ -122,6 +110,6 @@ export default function SenaryolarMasaustu({ adresKimligi }: { adresKimligi: str
           />
         </section>
       ) : null}
-    </div>
+    </ListeDuzeni>
   );
 }

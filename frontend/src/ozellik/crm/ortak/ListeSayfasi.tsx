@@ -6,12 +6,11 @@ import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { ListeDuzeni, type GorunumSecenegi } from '@/katalog/ListeDuzeni';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from './crm.module.css';
 import { DisaAktar } from './DisaAktar';
 import type { DisaAktarilanListe } from '../sorgular';
-import type { GorunumSecenegi } from './GorunumSecici';
-import { ListeDuzeni } from './ListeDuzeni';
 import { useIzinler } from './useIzinler';
 
 /** Listenin görünüm seçimi. `icerik` boşsa kart listesi çizilir. */
@@ -136,13 +135,21 @@ export function ListeSayfasi({
       }
       gorunum={suzgecGorunur && !model.aramadaYok ? (gorunum ?? null) : null}
       baglanti={suzgecGorunur ? eylem : null}
-      dosya={
-        suzgecGorunur && (disaAktar || iceAktarDugmesi) ? (
-          <>
-            {iceAktarDugmesi}
-            {disaAktar ? <DisaAktar tur={disaAktar} /> : null}
-          </>
-        ) : null
+      acilanlar={
+        suzgecGorunur && (disaAktar || iceAktarDugmesi)
+          ? [
+              {
+                kod: 'dosya',
+                etiket: t('crm:duzen.dosyaAktar'),
+                icerik: (
+                  <div className={stiller.dosyaIsleri}>
+                    {iceAktarDugmesi}
+                    {disaAktar ? <DisaAktar tur={disaAktar} /> : null}
+                  </div>
+                ),
+              },
+            ]
+          : []
       }
       sonuc={
         suzgecGorunur && !model.aramadaYok && model.aramaSonucu ? (

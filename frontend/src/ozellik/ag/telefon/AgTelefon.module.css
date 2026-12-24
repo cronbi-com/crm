@@ -5,20 +5,6 @@
   min-inline-size: 0;
 }
 
-/* Seviye cümleleri cevabın altında, ayrı satırlarda durur. */
-.seviyeler {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b1);
-  margin: 0;
-  padding: var(--sp-bosluk-b3) 0 0;
-  list-style: none;
-  font-size: var(--sp-yazi-govde);
-  line-height: var(--sp-satir-govde);
-  color: var(--sp-renk-metin-ikincil);
-  border-block-start: 1px solid var(--sp-renk-ayirici);
-}
-
 .dahaFazla {
   display: flex;
   flex-direction: column;

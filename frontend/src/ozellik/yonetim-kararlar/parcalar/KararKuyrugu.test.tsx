@@ -66,8 +66,8 @@ afterAll(() => sunucu.close());
 describe('KararKuyrugu', () => {
   it('Sahip başka ekrandayken bekleyen karar sayısını ve bağlantıyı görür', async () => {
     ciz('/yonetim/vergi', 'sahip');
-    expect(await screen.findByText('4 karar sizi bekliyor.')).toBeInTheDocument();
-    const baglanti = screen.getByRole('link', { name: 'Kararları görün' });
+    // Bağlantının adı tam cümledir. Üst çubuk darsa göz yalnız "4 karar" sözünü görür.
+    const baglanti = await screen.findByRole('link', { name: '4 karar sizi bekliyor.' });
     expect(baglanti).toHaveAttribute('href', '/yonetim/kararlar');
     expect(screen.queryByRole('button')).toBeNull();
   });
