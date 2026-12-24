@@ -18,7 +18,7 @@ except ImportError as hata:
 from frappe.tests.utils import FrappeTestCase
 
 from sales_partner_core import sinama
-from sales_partner_core.sohbet import imza, urun_ucu, urunler
+from sales_partner_core.sohbet import imza, urunler
 
 SIR = "yalniz-test-icin-imza-anahtari"
 KAYNAK = "crm-deneme"

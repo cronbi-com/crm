@@ -375,6 +375,18 @@ Aramada iki tür ürün çıkar:
 - Projelerin vitrini ayrıysa her proje için bir adres yazın. Örnek değer: `{"a-projesi": "https://a.ornek.com"}`.
 - Vitrin adresi bilinmiyorsa vitrin ürünleri çıkmaz.
 
+Sitede birden çok proje varsa stok ürünleri ilk kurulumda çıkmaz.
+Sitenin `sp_stok_kapsami` ayarında her projeyi bir şirkete ya da depolara bağlayın. Örnek değer:
+
+```json
+{"a-projesi": {"sirket": "A Ticaret", "fiyat_listesi": "A Satış"}, "b-projesi": {"depolar": ["B Depo - B"]}}
+```
+
+- Kanal yalnız kendi projesinin ürününü ve stokunu gösterir.
+- Projenin ayarı yoksa ya da yanlışsa o projede stok ürünü çıkmaz.
+- `fiyat_listesi` yazmazsanız sistem sitenin genel satış listesini okur.
+- Tek projeli sitede bu ayar gerekmez.
+
 Aramayı sohbet sitesinde de açmanız gerekir. Bunun için şu adımları izleyin:
 
 1. Sohbet sitesinde bu sitenin “Cronbi Chat Source” kaydını açın.
