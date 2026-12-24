@@ -71,6 +71,36 @@ describe('useEpostaGonderimi', () => {
     expect(m.onizlemeHatasi).toBe(cumle);
   });
 
+  it('sunucu bir alanı reddedince son önizleme kalır, alan düzelince uyarı kalkar', async () => {
+    const kayit = gonderim(ADAY);
+    const ilk = await bekle(kayit, (m) => m.onizleme !== null);
+    const cumle = 'Randevu gününü seçin.';
+    sunucu.use(
+      http.post('*/api/v1/crm/eposta/onizle', () =>
+        HttpResponse.json({ kod: 'alan-gecersiz', mesaj: cumle }, { status: 400 }),
+      ),
+      http.post('*/api/v1/crm/eposta/gonder', () =>
+        HttpResponse.json({ kod: 'alan-gecersiz', mesaj: cumle }, { status: 400 }),
+      ),
+    );
+    act(() => ilk.degis({ randevu_saati: '14:30' }));
+    const hatali = await bekle(kayit, (m) => m.onizlemeHatasi !== null);
+    expect(hatali.onizlemeHatasi).toBe(cumle);
+    expect(hatali.durum).toBe('hazir');
+    expect(hatali.onizleme).toEqual(ilk.onizleme);
+    // Aynı cümle iki kez yazılmaz.
+    await act(() => hatali.gonder());
+    expect(kayit.son?.hata).toBeNull();
+    expect(kayit.son?.gonderildi).toBe(false);
+    sunucu.resetHandlers();
+    act(() => hatali.degis({ kitle: 'ik-calisan' }));
+    const sonra = await bekle(
+      kayit,
+      (m) => m.onizleme?.konu === 'Sağlık raporu ve İŞKUR işleri için kısa bir not',
+    );
+    expect(sonra.onizlemeHatasi).toBeNull();
+  });
+
   it('e-postayı gönderir, sonucu cümleyle söyler ve ikinci kez göndermez', async () => {
     const kayit = gonderim(ADAY);
     const ilk = await bekle(kayit, (m) => m.onizleme !== null);

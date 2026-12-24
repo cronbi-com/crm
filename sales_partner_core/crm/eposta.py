@@ -45,7 +45,7 @@ from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm import teklif_belgesi as belge_sablonu
 from sales_partner_core.crm import denetim
 from sales_partner_core.crm.depo import Depo
-from sales_partner_core.crm.kayitlar import gorunen_ad, hareket_yaz, nesne, surum_eski
+from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
 from sales_partner_core.crm.teklif import teklif_bul
@@ -480,10 +480,29 @@ def alici_bul(d: Depo, tur, kod) -> tuple[dict, dict]:
         return firsat, {
             "ad": kisi["ad"],
             "unvan": kisi["unvan"] or "",
-            "firma": gorunen_ad(d, "kurum", firsat["kurum_kodu"]) or "",
+            "firma": musteriye_kurum_adi(d, firsat["kurum_kodu"]),
             "adres": kisi["eposta"],
         }
     raise ApiHatasi(400, "kayit-turu-gecersiz", "E-posta adaya ya da fırsata gönderilir.")
+
+
+def randevu_girdisi(veri: dict, gelen: dict) -> dict | None:
+    """Formdaki randevu. Yarım ya da bozuk randevu hata verir. Böylece bilgi e-postadan sessizce düşmez."""
+    if not veri.get("gorusme_turleri"):
+        return None
+    tarih, saat, tur, baglanti = (
+        metin(gelen.get(ad)) for ad in ("randevu_tarihi", "randevu_saati", "gorusme_turu", "gorusme_baglantisi")
+    )
+    if not tarih:
+        if saat or tur or baglanti:
+            raise alan_hatasi("Randevu gününü seçin.")
+        return None
+    if not sablon.randevu_metni(tarih):
+        raise alan_hatasi("Randevu günü takvimde yok. Günü düzeltin.")
+    if baglanti and not sablon.guvenli_baglanti(baglanti):
+        raise alan_hatasi("Görüşme bağlantısı https:// ile başlamalı.")
+    tur_adi = next((x["ad"] for x in veri["gorusme_turleri"] if x["kod"] == tur), "")
+    return {"tarih": tarih, "saat": saat, "tur": tur_adi, "baglanti": baglanti}
 
 
 def gecerlilik_cumlesi(teklif: dict) -> str | None:
@@ -598,6 +617,7 @@ def hazirla(b: Baglam, govde) -> dict:
             "kapanis": metin(gelen.get("kapanis")) or kitle["kapanis"],
             "kartlar": kartlar or kitle["kartlar"],
             "urunler": urunler or kitle["urunler"],
+            "randevu": randevu_girdisi(veri, gelen),
             "gonderen": gonderen,
         }
         ekler = []
@@ -698,7 +718,7 @@ def teklif_belgesi_html(b: Baglam, d: Depo, teklif: dict) -> str:
         raise metin_yok()
     firsat = d.bul("firsat", teklif["firsat_kodu"])
     kisi = d.bul("kisi", firsat["kisi_kodu"]) if firsat["kisi_kodu"] else None
-    alici = {"ad": kisi["ad"] if kisi else "", "firma": gorunen_ad(d, "kurum", firsat["kurum_kodu"]) or ""}
+    alici = {"ad": kisi["ad"] if kisi else "", "firma": musteriye_kurum_adi(d, firsat["kurum_kodu"])}
     ayar = ayar_belgesi(b.proje)
     return belge_sablonu.teklif_belgesi(belge_girdisi(metin_projesi(b.proje), teklif, alici, imza_bul(b, ayar), ayar))
 
@@ -844,23 +864,44 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     return gonderim_yaniti(kayit)
 
 
+def _tam_belge(html: str) -> str:
+    """Kuyruğa giren HTML belgesi. Frappe okundu işaretini `email_open_check` yorumunun yerine koyar."""
+    isaret = "<!--email_open_check-->"
+    if "</body>" in html:
+        return html.replace("</body>", f"{isaret}</body>")
+    return (
+        '<!doctype html>\n<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" '
+        'content="width=device-width, initial-scale=1"></head><body style="font-family:Roboto,Arial,Helvetica,sans-serif;'
+        f'font-size:16px;line-height:26px">{html}{isaret}</body></html>'
+    )
+
+
 def _frappe_kuyruguna_al(kayit, hazir: dict, hesap, iletisim_adi: str, mesaj: str | None = None) -> None:
     """E-postayı Frappe'nin e-posta kuyruğuna koyar. Kuyruk yeniden denemeyi ve durumu yürütür.
 
-    `mesaj` verilirse gövde odur. Destek yanıtı bu yolu kullanır. Verilmezse gövde tanıtım şablonudur.
+    `mesaj` verilirse gövde odur. Destek yanıtı bu yolu kullanır. Verilmezse gövde önizlemenin HTML belgesidir.
     """
     from frappe.email.doctype.email_queue.email_queue import QueueBuilder
+
+    class Kurucu(QueueBuilder):
+        """Belgeyi olduğu gibi gönderir.
+
+        Frappe gövdeyi kendi kabına koyar ve altına "Sent via ERPNext" yazar.
+        Müşteriye giden e-posta önizlemenin aynısı olmalıdır. Bu yüzden kap kullanılmaz.
+        """
+
+        def email_html_content(self):
+            return _tam_belge(self._message)
 
     onizleme = hazir["onizleme"]
     ekler = []
     if hazir["teklif"]:
         ekler.append({"fname": onizleme["ekler"][0]["ad"], "fcontent": pdf_uret(onizleme["belge_html"])})
-    kurucu = QueueBuilder(
+    kurucu = Kurucu(
         recipients=[onizleme["alici_adresi"]],
         sender=onizleme["gonderen"],
         subject=onizleme["konu"],
-        # Frappe gövdeyi kendi e-posta kabına koyar. Bu yüzden yalnız tablo verilir.
-        message=mesaj or sablon.eposta_tablosu(hazir["girdi"]),
+        message=mesaj or onizleme["html"],
         text_content=onizleme["duz_metin"],
         reference_doctype=kayit.belge_turu,
         reference_name=kayit.belge_adi,

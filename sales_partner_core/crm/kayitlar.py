@@ -13,6 +13,7 @@ Sunucunun kuralları şunlardır:
 """
 
 import html
+import re
 
 import frappe
 
@@ -187,6 +188,17 @@ def gorunen_ad(d: Depo, tur: str, kod) -> str | None:
     """Bağlı kaydın adı yalnız kullanıcı o kaydı görebiliyorsa verilir."""
     kayit = d.bul(tur, kod) if kod else None
     return kayit["ad"] if kayit else None
+
+
+def musteriye_kurum_adi(d: Depo, kod) -> str:
+    """Kurumun müşteriye yazılan adı. E-posta ve teklif belgesi bu adı kullanır.
+
+    Aynı ad başka sorumluda da varsa kayıt adına sorumlunun kodu eklenir: `sorumlu_ekli_ad`.
+    Kod iç bilgidir, müşteriye yazılmaz. Parantez içi bir sorumlunun kodu değilse ada dokunulmaz.
+    """
+    ad = gorunen_ad(d, "kurum", kod) or ""
+    eslesme = re.fullmatch(r"(.+) \(([^()]+)\)", ad)
+    return eslesme[1] if eslesme and d.kisi_rehberi.kodu_var(eslesme[2]) else ad
 
 
 def firsat_satiri(d: Depo, f: dict) -> dict:

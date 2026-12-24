@@ -250,6 +250,10 @@ class Kisiler:
         profil = self.profiller.get(kullanici)
         return (profil.ortak_kodu if profil else None) or kullanici
 
+    def kodu_var(self, kod: str) -> bool:
+        """Bu değer bir sorumlunun kodu mu? Ortak kodu olmayan kullanıcının kodu e-posta adresidir."""
+        return kod in self._kullanici or kod in self.profiller
+
     def kimlik(self, kullanici: str | None) -> str:
         """Kullanıcının sözleşmedeki kimliği: ortağın kodu ya da `personel:` önekiyle e-posta adresi.
 

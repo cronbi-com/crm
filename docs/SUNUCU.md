@@ -1190,7 +1190,24 @@ E-posta ayarları projeye aittir. Her projenin bir kaydı vardır. Kaydın adı 
 - Mailgun isteği `_mailgun_cagir` işlevinden geçer. Kütüphanenin içindeki hata bu işlevden yeni bir hata olarak çıkar.
 - Böylece kütüphanenin anahtarı taşıyan çerçeveleri hata günlüğüne girmez.
 - E-postanın HTML'ini sunucu üretir. Şablon `crm/eposta_sablonu.py` dosyasındadır. Hazır metinler `crm/veri/eposta.json` dosyasındadır.
-- Frappe gövdeyi kendi e-posta kabına koyar. Bu yüzden kuyruğa yalnız e-postanın tablosu verilir.
+- Kuyruğa önizlemenin HTML belgesi girer. Müşteri önizlemede ne varsa onu görür.
+- Frappe'nin kendi e-posta kabı kullanılmaz. O kap e-postanın altına "Sent via ERPNext" yazar.
+- "Email Account" kaydındaki imza ve alt yazı bu e-postalara eklenmez. İmzayı CRM yazar.
+- Kurum adının sonundaki sorumlu kodu müşteriye yazılmaz. Kural `musteriye_kurum_adi` işlevindedir.
+
+Projenin tasarımı projenin `eposta.json` dosyasındadır. `renk` ve `tasarim` alanları bu dosyada durur.
+
+| Proje | Tanıtım e-postasının tasarımı |
+|---|---|
+| `segika` | Segika'nın e-posta hazırlama sayfasındaki tasarımdır. |
+| `istoc` | Thoptan ve iStoc için onaylanan tasarımdır. Üstte Thoptan logosu ve "connect to istoc.com" yazar. |
+
+- iStoc'un formunda randevu alanları vardır. Gün, saat, görüşme türü ve bağlantı yazılır.
+- Günü olmayan randevu 400 döner. `https://` ile başlamayan görüşme bağlantısı da 400 döner.
+- iStoc'un teklif e-postası iStoc logosunu taşır. Çünkü ekteki teklif belgesi iStoc adınadır.
+
+E-postanın öteki kuralları şunlardır:
+
 - Teklif e-postasına `Teklif-<kod>.pdf` dosyası eklenir. Aynı dosyayı `GET /crm/teklifler/{kod}/pdf` de verir.
 - Taslak teklif e-postası kuyruğa girince teklifin durumu "gonderildi" olur.
 

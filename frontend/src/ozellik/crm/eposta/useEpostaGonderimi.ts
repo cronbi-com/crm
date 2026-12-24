@@ -16,6 +16,7 @@ import {
   useEpostaSecenekleriSorgusu,
   useTeklifSorgusu,
   type EpostaIstegi,
+  type EpostaOnizleme,
   type FormAdi,
   type FormVerisi,
 } from '../sorgular';
@@ -74,7 +75,10 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
   }, [hedef, gecerli, ilkKitle, seceneklerGeldi, canli]);
   const onizlemeSorgusu = useEpostaOnizlemeSorgusu(istek);
   const sorguHatasi = onizlemeSorgusu.error instanceof ApiHatasi ? onizlemeSorgusu.error : null;
-  const onizleme = onizlemeSorgusu.isError ? null : (onizlemeSorgusu.data ?? null);
+  // Sunucu bir alanı reddederse son önizleme kalır. Kaybolsaydı form da kaybolurdu ve alan düzeltilemezdi.
+  const [onizleme, setOnizleme] = useState<EpostaOnizleme | null>(null);
+  const yeniOnizleme = onizlemeSorgusu.isError ? null : (onizlemeSorgusu.data ?? null);
+  if (yeniOnizleme && yeniOnizleme !== onizleme) setOnizleme(yeniOnizleme);
 
   let durum: SayfaDurumu = 'yukleniyor';
   if (!gecerli || sorguHatasi?.durum === 404) durum = 'bulunamadi';
@@ -94,6 +98,10 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     }
   }
 
+  // Sunucunun önizlemeyi reddettiği durumda sunucunun cümlesi. Örneğin adres yoksa.
+  const onizlemeHatasi = onizlemeSorgusu.isError
+    ? (hataMesaji(sorguHatasi) ?? t('crm:eposta.onizlemeHatasi'))
+    : null;
   const form: FormAdi = hedef?.tur === 'teklif' ? 'eposta-teklif' : 'eposta';
   return {
     durum,
@@ -105,10 +113,7 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     hazir: secenekler.data?.gonderim_hazir ?? true,
     hazirCumlesi: secenekler.data?.gonderim_cumlesi ?? '',
     onizleme,
-    /** Sunucunun önizlemeyi reddettiği durumda sunucunun cümlesi. Örneğin adres yoksa. */
-    onizlemeHatasi: sorguHatasi
-      ? (hataMesaji(sorguHatasi) ?? t('crm:eposta.onizlemeHatasi'))
-      : null,
+    onizlemeHatasi,
     aliciCumlesi: onizleme
       ? t('crm:eposta.alici', { ad: onizleme.alici_adi, adres: onizleme.alici_adresi })
       : '',
@@ -127,12 +132,16 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
       },
       sonuc: imzaSonucu,
     },
-    degis: setCanli,
+    degis: (alanlar: FormVerisi) => {
+      setHata(null);
+      setCanli(alanlar);
+    },
     gonder,
     bekliyor: gonderme.isPending,
     gonderildi: sonuc !== null,
     sonuc,
-    hata,
+    // Önizleme aynı cümleyi zaten gösteriyorsa ikinci kez yazılmaz.
+    hata: hata === onizlemeHatasi ? null : hata,
   };
 }
 

@@ -681,11 +681,44 @@ def _eposta_semasi(proje: str) -> dict:
                 },
             ),
             "urunler": _coklu_secim(
-                "Ürün tanıtımı",
+                veri.get("urun_alani", "Ürün tanıtımı"),
                 [{"kod": u["kod"], "ad": u["ad"]} for u in veri["urunler"]],
                 7,
-                {"x-yardim": "Boş bırakırsanız kitlenin ürünleri eklenir."},
+                {"x-yardim": veri.get("urun_yardimi", "Boş bırakırsanız kitlenin ürünleri eklenir.")},
             ),
+            **_randevu_alanlari(veri.get("gorusme_turleri")),
+        },
+    }
+
+
+def _randevu_alanlari(turler: list[dict] | None) -> dict:
+    """Randevu alanları. Görüşme türü yazılmamış projenin formunda randevu yoktur."""
+    if not turler:
+        return {}
+    return {
+        "randevu_tarihi": {
+            "type": "string",
+            "format": "date",
+            "title": "Randevu günü",
+            "x-yardim": "Randevu yoksa boş bırakın.",
+            "x-sira": 8,
+        },
+        "randevu_saati": {
+            "type": "string",
+            "title": "Randevu saati",
+            "maxLength": 5,
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "x-yardim": "Örneğin: 14:30",
+            "x-sira": 9,
+        },
+        "gorusme_turu": secim("Görüşme türü", turler, 10),
+        "gorusme_baglantisi": {
+            "type": "string",
+            "format": "uri",
+            "title": "Görüşme bağlantısı",
+            "maxLength": 500,
+            "x-yardim": "Çevrim içi görüşmenin adresidir. https:// ile başlar.",
+            "x-sira": 11,
         },
     }
 

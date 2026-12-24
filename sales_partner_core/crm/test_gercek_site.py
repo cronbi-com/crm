@@ -7,13 +7,15 @@
 Her test yazdığını geri alır.
 """
 
+import email
+from email import policy
 from unittest.mock import patch
 
 import frappe
 from frappe.permissions import setup_custom_perms
 
 from sales_partner_core import kararlar, sinama
-from sales_partner_core.crm import eposta, eposta_sablonu, kurulum, teklif_belgesi
+from sales_partner_core.crm import eposta, eposta_sablonu, kurulum, sema, teklif_belgesi
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.teklif import teklif_bul
 from sales_partner_core.crm.test_crm import ORTAK, SAHIP, CrmTesti
@@ -71,9 +73,9 @@ class TestHazirMetinProjeyeAittir(GercekSiteTesti):
 
     def test_istocun_epostasi_ve_belgesi_kendi_adini_tasir(self):
         durum, secenek, _ = self.istek(SAHIP, "GET", "crm/eposta/secenekler")
-        self.assertEqual((durum, secenek["kitleler"][0]["kod"]), (200, "uretici"))
+        self.assertEqual((durum, [k["kod"] for k in secenek["kitleler"]]), (200, ["satici", "alici"]))
         durum, form, _ = self.istek(SAHIP, "GET", "crm/sema/eposta")
-        self.assertEqual((durum, form["sema"]["properties"]["kitle"]["default"]), (200, "uretici"))
+        self.assertEqual((durum, form["sema"]["properties"]["kitle"]["default"]), (200, "satici"))
         for kitle in secenek["kitleler"]:
             govde = {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": "ADY-0001", "alanlar": {"kitle": kitle["kod"]}}
             durum, yanit, _ = self.istek(SAHIP, "POST", "crm/eposta/onizle", govde)
@@ -122,6 +124,121 @@ class TestHazirMetinProjeyeAittir(GercekSiteTesti):
         self.assertEqual(kurum, "iStoc")
         govde, duz = destek._yanit_govdesi("Ayşe", "Merhaba", {"ad": "Murat"}, kurum)
         self.assertNotIn("Segika", govde + duz)
+
+
+class TestIstocTanitimTasarimi(GercekSiteTesti):
+    """iStoc ve Thoptan'ın tanıtım e-postası, onaylı e-posta hazırlama sayfasının tasarımıdır."""
+
+    def onizle(self, **alanlar):
+        govde = {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": "ADY-0001", "alanlar": {"kitle": "satici", **alanlar}}
+        return self.istek(SAHIP, "POST", "crm/eposta/onizle", govde)[:2]
+
+    def test_tanitim_onayli_tasarimin_parcalarini_tasir(self):
+        durum, yanit = self.onizle()
+        self.assertEqual((durum, yanit["konu"]), (200, "Thoptan sizi istoc.com ağına bağlar"))
+        html, metin = yanit["html"], yanit["duz_metin"]
+        # Sıra: logo, slogan, giriş, kartlar, iki platform, kapanış, düğme, ikinci bağlantı, imza.
+        sira = [
+            'src="https://thoptan.com/images/thoptan-logo.png"',
+            ">connect to istoc.com</a>",
+            "Size iki platformumuzu kısaca tanıtmak istiyoruz.",
+            "Toptan alıcıyla doğrudan buluşun.",
+            "Kataloğunuzu bir bağlantıyla paylaşın.",
+            "Satışınızdan komisyon alınmaz.",
+            "İki platformumuz",
+            "Küresel platformumuzdur.",
+            "İki siteye aşağıdaki bağlantılardan bakabilirsiniz.",
+            ">thoptan.com adresini açın</a>",
+            ">istoc.com adresini açın</a>",
+            "Bu e-postaları almak istemiyorsanız",
+        ]
+        yerler = [html.find(p) for p in sira]
+        self.assertNotIn(-1, yerler, dict(zip(sira, yerler, strict=True)))
+        self.assertEqual(yerler, sorted(yerler))
+        # Renkler: lacivert düğme, sarı çizgi, açık mavi kart. Yazı tipi Outfit ile başlar.
+        for parca in ("background-color:#23488d", "border-bottom:4px solid #fcde00", 'bgcolor="#e9eff8"', "font-family:Outfit"):
+            self.assertIn(parca, html)
+        for parca in ("font-family:Roboto", "border-radius", "#126a36", "#0f2326"):
+            self.assertNotIn(parca, html)
+        self.assertTrue(metin.startswith("connect to istoc.com\n"))
+        self.assertIn("thoptan.com adresini açın\nhttps://thoptan.com/", metin)
+        self.assertIn("istoc.com adresini açın\nhttps://istoc.com/", metin)
+
+    def test_randevu_yazilirsa_epostada_gorunur(self):
+        durum, form, _ = self.istek(SAHIP, "GET", "crm/sema/eposta")
+        alanlar = form["sema"]["properties"]
+        self.assertEqual(durum, 200)
+        self.assertLessEqual({"randevu_tarihi", "randevu_saati", "gorusme_turu", "gorusme_baglantisi"}, set(alanlar))
+        self.assertEqual(alanlar["urunler"]["title"], "Platform tanıtımı")
+        durum, yanit = self.onizle(
+            randevu_tarihi="2026-12-23",
+            randevu_saati="14:30",
+            gorusme_turu="cevrim-ici",
+            gorusme_baglantisi="https://ornek.test/gorusme?a=1&b=2",
+        )
+        self.assertEqual(durum, 200, yanit)
+        for parca in (
+            "Görüşme zamanı",
+            "23 Aralık 2026 Çarşamba günü, saat 14:30",
+            "Çevrim içi görüşme",
+            'href="https://ornek.test/gorusme?a=1&amp;b=2"',
+            'bgcolor="#fff4bf"',
+        ):
+            self.assertIn(parca, yanit["html"])
+        self.assertIn("23 Aralık 2026 Çarşamba günü, saat 14:30", yanit["duz_metin"])
+        self.assertNotIn("Görüşme zamanı", self.onizle()[1]["html"])
+
+    def test_eksik_ya_da_bozuk_randevu_sessizce_kaybolmaz(self):
+        for alanlar, cumle in (
+            ({"randevu_saati": "14:30"}, "Randevu gününü seçin."),
+            ({"randevu_tarihi": "2026-02-31"}, "Randevu günü takvimde yok. Günü düzeltin."),
+            ({"randevu_tarihi": "2026-12-23", "randevu_saati": "25:00"}, "Randevu saati alanını düzeltin."),
+            (
+                {"randevu_tarihi": "2026-12-23", "gorusme_baglantisi": "javascript:alert(1)"},
+                "Görüşme bağlantısı https:// ile başlamalı.",
+            ),
+        ):
+            durum, yanit = self.onizle(**alanlar)
+            self.assertEqual((durum, yanit["mesaj"]), (400, cumle), alanlar)
+
+    def test_kullanicinin_metni_kacislanir(self):
+        durum, yanit = self.onizle(giris="<script>alert(1)</script>")
+        self.assertEqual(durum, 200)
+        self.assertNotIn("<script>", yanit["html"])
+
+    def test_giden_eposta_onizlemenin_aynisidir_ve_reklam_yazisi_tasimaz(self):
+        """Frappe kendi kabını ve "Sent via ERPNext" yazısını eklerdi. Müşteriye yalnız önizlenen e-posta gider."""
+        govde = {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": "ADY-0001", "alanlar": {"kitle": "satici"}}
+        _, onizleme = self.onizle()
+        durum, yanit, _ = self.istek(SAHIP, "POST", "crm/eposta/gonder", govde)
+        self.assertEqual(durum, 202, yanit)
+        frappe.set_user("Administrator")
+        kuyruk = frappe.db.get_value("SP Eposta Gonderimi", yanit["kod"], "kuyruk_kaydi")
+        ileti = email.message_from_string(frappe.db.get_value("Email Queue", kuyruk, "message"), policy=policy.default)
+        # E-posta standardı satırı CRLF ile bitirir. Karşılaştırma satır sonuna bakmaz.
+        html = ileti.get_body(("html",)).get_content().replace("\r\n", "\n").replace("<!--email_open_check-->", "")
+        self.assertEqual(html.strip(), onizleme["html"].strip())
+        self.assertNotIn("Sent via", ileti.as_string())
+
+    def test_musteri_ic_kodu_gormez(self):
+        """Kurum adı başka sorumluda da varsa kayıt adına kod eklenir. Kod teklife ve e-postaya çıkmaz."""
+        b = crm_baglami()
+        d = Depo(b)
+        teklif = next(t for k in frappe.get_all("SP CRM Teklif", pluck="name") if (t := teklif_bul(d, k)))
+        kurum = d.bul("kurum", d.bul("firsat", teklif["firsat_kodu"])["kurum_kodu"])
+        sade = kurum["ad"]
+        for ek, beklenen in (
+            (d.kisi_rehberi.kod(b.kullanici), sade),
+            (SAHIP, sade),
+            ("İstanbul", f"{sade} (İstanbul)"),
+        ):
+            kurum["ad"] = f"{sade} ({ek})"
+            _, alici = eposta.alici_bul(d, "firsat", teklif["firsat_kodu"])
+            self.assertEqual(alici["firma"], beklenen)
+            self.assertIn(f"{beklenen} için hazırlandı.", eposta.teklif_belgesi_html(b, d, teklif))
+
+    def test_segikanin_formunda_randevu_yoktur(self):
+        self.assertNotIn("randevu_tarihi", sema.form_semasi("eposta", {"metin_projesi": "segika"})["properties"])
 
 
 class TestKurulum(GercekSiteTesti):

@@ -1,23 +1,66 @@
 {
-  "aciklama": "iStoc'un tanıtım e-postası metinleri. Bilgiler istoc.com adresindeki satıcı sayfasından ve yasal metinlerden alındı (Aralık 2026). Komisyon ya da deneme süresi değişirse bu dosya da değişir.",
+  "aciklama": "iStoc ve Thoptan'ın tanıtım e-postası. Metinler, renkler ve sıra onaylı e-posta hazırlama sayfasından alındı (23 Aralık 2026 Çarşamba günü). thoptan.com ulusal, istoc.com küresel platformdur. Kaynağı olmayan sayı, fiyat ya da söz yazılmaz. Deneme süresi ya da komisyon değişirse bu dosya da değişir.",
   "marka": "iStoc",
   "en_cok_kart": 3,
-  "site_adresi": "https://istoc.com",
+  "site_adresi": "https://thoptan.com",
   "logo_adresi": "https://istoc.com/images/istoc-logo.png",
   "logo_olcusu": [
     87,
     32
   ],
-  "kayit_adresi": "https://istoc.com/satici-ol",
-  "ana_dugme": "Satıcı başvurusu yapın",
-  "urun_basligi": "iStoc’ta inceleyebilecekleriniz",
+  "kayit_adresi": "https://thoptan.com/",
+  "ana_dugme": "thoptan.com adresini açın",
+  "urun_basligi": "İki platformumuz",
+  "urun_alani": "Platform tanıtımı",
   "renk": {
-    "yesil": "#232323",
-    "nane": "#fff3d0",
-    "kart": "#f6f5f1",
-    "bag": "#0b5cad"
+    "zemin": "#f7f9fc",
+    "kart": "#e9eff8",
+    "nane": "#fff4bf",
+    "murekkep": "#1c3a72",
+    "soluk": "#4a5a78",
+    "yesil": "#23488d",
+    "bag": "#23488d",
+    "cizgi": "#d3ddec"
   },
-  "talep_tesekkuru": "iStoc hakkında bilgi istediğiniz için teşekkür ederiz.",
+  "tasarim": {
+    "yazi_tipi": "font-family:Outfit,Helvetica,Arial,sans-serif",
+    "tanitim_basligi": {
+      "marka": "Thoptan",
+      "logo_adresi": "https://thoptan.com/images/thoptan-logo.png",
+      "logo_olcusu": [
+        160,
+        41
+      ]
+    },
+    "slogan": {
+      "metin": "connect to istoc.com",
+      "adres": "https://istoc.com/"
+    },
+    "ust_cizgi": "4px solid #fcde00",
+    "dugme_kosesi": 0,
+    "ikinci_baglanti": {
+      "ad": "istoc.com adresini açın",
+      "adres": "https://istoc.com/"
+    },
+    "kapanis_dugmeden_once": true,
+    "imzada_eposta": true,
+    "bos_selam": "Merhaba,"
+  },
+  "gorusme_turleri": [
+    {
+      "kod": "telefon",
+      "ad": "Telefon görüşmesi"
+    },
+    {
+      "kod": "cevrim-ici",
+      "ad": "Çevrim içi görüşme"
+    },
+    {
+      "kod": "yuz-yuze",
+      "ad": "Yüz yüze görüşme"
+    }
+  ],
+  "talep_tesekkuru": "Thoptan ve iStoc hakkında bilgi istediğiniz için teşekkür ederiz.",
   "olcek_kaynagi": "",
   "iletisim": {
     "unvan": "iStoc Private Company Limited",
@@ -28,162 +71,119 @@
   },
   "sosyal": [
     {
-      "ad": "LinkedIn",
-      "adres": "https://www.linkedin.com/company/istoc-com"
+      "ad": "istoc.com",
+      "adres": "https://istoc.com/"
     }
   ],
   "kartlar": [
     {
-      "kod": "alici",
-      "baslik": "Ürününüz yeni alıcılara ulaşsın.",
-      "metin": "iStoc üreticileri ve toptancıları farklı ülkelerdeki kurumsal alıcılarla buluşturur.",
+      "kod": "toptan-alici",
+      "baslik": "Toptan alıcıyla doğrudan buluşun.",
+      "metin": "iStoc sizi toptan alıcıyla doğrudan buluşturur.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "katalog",
+      "baslik": "Kataloğunuzu bir bağlantıyla paylaşın.",
+      "metin": "Thoptan kataloğu bir bağlantıyla paylaşır. Alıcı sepetini kendisi doldurur.",
       "sayi_cumlesi": null
     },
     {
       "kod": "komisyon",
-      "baslik": "Şu an satış komisyonu yok.",
-      "metin": "iStoc şu an satışlardan komisyon almaz. Üyelik ücretlerini satıcı sayfasında görürsünüz.",
+      "baslik": "Satışınızdan komisyon alınmaz.",
+      "metin": "Thoptan satıcının satışından komisyon almaz.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "siparis",
+      "baslik": "Siparişleri tek ekranda toplayın.",
+      "metin": "WhatsApp’tan gelen siparişler tek ekranda toplanır.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "urun-bilgisi",
+      "baslik": "Ürün bilginiz alıcı için hazır olsun.",
+      "metin": "Ürün bilgisi eksiksiz tutulur. Ölçü, ağırlık, malzeme ve üretildiği ülke yazılır.",
       "sayi_cumlesi": null
     },
     {
       "kod": "deneme",
-      "baslik": "Önce deneyin, sonra karar verin.",
-      "metin": "Satıcı paketlerinin 14 günlük ücretsiz denemesi vardır. Başvuru ücretsizdir.",
+      "baslik": "Önce ücretsiz deneyin.",
+      "metin": "Satıcı paketini 14 gün ücretsiz denersiniz.",
       "sayi_cumlesi": null
     },
     {
-      "kod": "yukleme",
-      "baslik": "Ürünlerinizi tek dosyayla yükleyin.",
-      "metin": "Ürün listenizi CSV dosyasıyla toplu yüklersiniz. Ürünleri tek tek girmezsiniz.",
-      "sayi_cumlesi": null
-    },
-    {
-      "kod": "teklif",
-      "baslik": "Alıcıdan teklif talebi alın.",
-      "metin": "Alıcılar aradıkları ürün için fiyat teklifi ister. Talebi panelde görür ve yanıtlarsınız.",
-      "sayi_cumlesi": null
-    },
-    {
-      "kod": "dil",
-      "baslik": "Vitrininiz birden çok dilde görünür.",
-      "metin": "Ürün sayfalarınız alıcının dilinde açılır. Dil sayısı seçtiğiniz pakete göre değişir.",
+      "kod": "uretici",
+      "baslik": "Üreticiyle aracısız buluşun.",
+      "metin": "iStoc üreticiyi alıcıyla aracısız buluşturur.",
       "sayi_cumlesi": null
     },
     {
       "kod": "dogrulama",
-      "baslik": "Doğrulanmış satıcı olun.",
-      "metin": "iStoc şirket belgelerinizi inceler. Alıcı, doğrulanmış satıcıyı mağaza sayfasında görür.",
+      "baslik": "Doğrulanmış mağazadan alın.",
+      "metin": "Rozetli mağazanın kimlik ve işletme doğrulamasını iStoc yapar.",
       "sayi_cumlesi": null
     },
     {
-      "kod": "tek-panel",
-      "baslik": "Sipariş ve sevkiyat tek panelde.",
-      "metin": "Siparişleri, mesajları ve sevkiyatı aynı satıcı panelinden yönetirsiniz.",
+      "kod": "siparis-izleme",
+      "baslik": "Siparişiniz teslimata kadar izlenir.",
+      "metin": "iStoc sipariş koşullarınızı saklar. Siparişinizi teslimata kadar izler.",
       "sayi_cumlesi": null
     },
     {
-      "kod": "tedarikci",
-      "baslik": "Tedarikçileri tek yerde karşılaştırın.",
-      "metin": "Ürünü, fiyatı ve en az sipariş miktarını aynı sayfada görürsünüz.",
-      "sayi_cumlesi": null
-    },
-    {
-      "kod": "teklif-iste",
-      "baslik": "Tek taleple birden çok teklif alın.",
-      "metin": "Aradığınız ürünü yazarsınız. Satıcılar size fiyat teklifi gönderir.",
-      "sayi_cumlesi": null
-    },
-    {
-      "kod": "dogrulama-alici",
-      "baslik": "Doğrulanmış satıcıları seçin.",
-      "metin": "iStoc satıcıların şirket belgelerini inceler. Doğrulanmış satıcı mağaza sayfasında belirtilir.",
+      "kod": "odeme",
+      "baslik": "Ödemeyi doğrudan satıcıya yapın.",
+      "metin": "Ödemeyi satıcının sunduğu yöntemle doğrudan satıcıya yaparsınız. iStoc ödemeyi tutmaz.",
       "sayi_cumlesi": null
     }
   ],
   "urunler": [
     {
-      "kod": "satici-ol",
-      "ad": "Satıcı paketleri",
-      "ozet": "Paketleri, ürün limitlerini ve ücretleri karşılaştırırsınız.",
-      "adres": "https://istoc.com/satici-ol"
+      "kod": "thoptan",
+      "ad": "thoptan.com",
+      "ozet": "Türkiye içindeki platformumuzdur. Sizi istoc.com ağına bağlar.",
+      "adres": "https://thoptan.com/"
     },
     {
-      "kod": "ureticiler",
-      "ad": "Üreticiler",
-      "ozet": "iStoc’taki üreticileri ve mağazalarını görürsünüz.",
-      "adres": "https://istoc.com/ureticiler"
-    },
-    {
-      "kod": "kategoriler",
-      "ad": "Kategoriler",
-      "ozet": "Ürünleri kategoriye göre incelersiniz.",
-      "adres": "https://istoc.com/kategoriler"
+      "kod": "istoc",
+      "ad": "istoc.com",
+      "ozet": "Küresel platformumuzdur. Toptan satış ve ticaret için kurulmuş bir pazaryeridir.",
+      "adres": "https://istoc.com/"
     }
   ],
   "kitleler": [
     {
-      "kod": "uretici",
-      "ad": "Üretici",
-      "konu": "Ürünleriniz iStoc’ta kurumsal alıcılara ulaşsın",
-      "giris": "iStoc üreticileri kurumsal alıcılarla aracısız buluşturan bir toptan ticaret pazaryeridir.\nÜrünlerinizi listeler, siparişleri ve sevkiyatı tek panelden yönetirsiniz.",
-      "kapanis": "Satıcı panelini kısa bir çevrim içi tanıtımda gösterebiliriz.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
+      "kod": "satici",
+      "ad": "Satıcı firma",
+      "konu": "Thoptan sizi istoc.com ağına bağlar",
+      "giris": "Size iki platformumuzu kısaca tanıtmak istiyoruz.\nthoptan.com Türkiye içindeki platformumuzdur. istoc.com küresel platformumuzdur.\nThoptan sizi istoc.com ağına bağlar. Sloganımız da budur: connect to istoc.com.",
+      "kapanis": "İki siteye aşağıdaki bağlantılardan bakabilirsiniz.\nSorunuz olursa bu e-postayı yanıtlayın.",
       "kartlar": [
-        "alici",
-        "komisyon",
-        "yukleme"
+        "toptan-alici",
+        "katalog",
+        "komisyon"
       ],
       "urunler": [
-        "satici-ol"
-      ]
-    },
-    {
-      "kod": "toptanci",
-      "ad": "Toptancı",
-      "konu": "Toptan satışınıza iStoc’u ekleyin",
-      "giris": "Toptan müşteriye ulaşmak zaman alır.\niStoc’ta ürünlerinizi listelersiniz. Alıcılar size sipariş ve fiyat teklifi talebi gönderir.",
-      "kapanis": "Satıcı panelini kısa bir çevrim içi tanıtımda gösterebiliriz.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
-      "kartlar": [
-        "komisyon",
-        "teklif",
-        "tek-panel"
-      ],
-      "urunler": [
-        "satici-ol",
-        "kategoriler"
-      ]
-    },
-    {
-      "kod": "ihracatci",
-      "ad": "İhracatçı",
-      "konu": "Yurt dışındaki alıcılar sizi iStoc’ta bulsun",
-      "giris": "iStoc farklı ülkelerdeki kurumsal alıcılara açık bir toptan ticaret pazaryeridir.\nMağazanız birden çok dilde görünür. Alıcılar size panelden yazar.",
-      "kapanis": "Satıcı panelini kısa bir çevrim içi tanıtımda gösterebiliriz.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
-      "kartlar": [
-        "alici",
-        "dil",
-        "dogrulama"
-      ],
-      "urunler": [
-        "satici-ol"
+        "thoptan",
+        "istoc"
       ]
     },
     {
       "kod": "alici",
       "ad": "Alıcı firma",
-      "konu": "Toptan alımlarınız için kısa bir not",
-      "giris": "iStoc’ta üreticileri ve toptancıları tek yerde bulursunuz.\nÜrünleri inceler, satıcıdan fiyat teklifi istersiniz.",
-      "kapanis": "Aradığınız ürünü bu e-postayı yanıtlayarak yazabilirsiniz.",
+      "konu": "thoptan.com ve istoc.com ile tanışın",
+      "giris": "Size iki platformumuzu kısaca tanıtmak istiyoruz.\nthoptan.com Türkiye içindeki platformumuzdur. istoc.com küresel platformumuzdur.\nThoptan sizi istoc.com ağına bağlar. Sloganımız da budur: connect to istoc.com.",
+      "kapanis": "İki siteye aşağıdaki bağlantılardan bakabilirsiniz.\nSorunuz olursa bu e-postayı yanıtlayın.",
       "kartlar": [
-        "tedarikci",
-        "teklif-iste",
-        "dogrulama-alici"
+        "uretici",
+        "dogrulama",
+        "siparis-izleme"
       ],
       "urunler": [
-        "ureticiler",
-        "kategoriler"
-      ],
-      "ana_dugme": "Ürünleri inceleyin",
-      "dugme_adresi": "https://istoc.com/urunler"
+        "thoptan",
+        "istoc"
+      ]
     }
-  ]
+  ],
+  "urun_yardimi": "Boş bırakırsanız iki platform da eklenir."
 }
