@@ -2273,3 +2273,23 @@ docker compose exec -T backend bench --site sales-partner.localhost \
 - Süzgeç kuralları yalnız Türkçe cümleyi çözer. Kural köke bakar, cümlenin anlamına bakmaz.
 - `POST /oturum/keycloak` ucu yoktur. Bu adres 404 döner.
 - Lisans henüz seçilmedi. Lisansı proje sahibi seçecek.
+
+## Yeni sürümü öteki depolara hazırlama
+
+Bu bölüm geliştirici içindir. Geliştirici tek komutla iki depoyu hazırlar.
+Bu depolar `tradehub_core` ve `admin-panel` depolarıdır.
+
+1. Değişikliğinizi bu depoda commit edin.
+2. `tradehub_core` ve `admin-panel` depolarını güncelleyin.
+3. `tradehubfront` deposunu `admin-panel` klasörünün yanına indirin.
+4. Şu komutu bu deponun kökünde çalıştırın:
+
+```bash
+python3 deploy/dagit.py --core <tradehub_core klasörü> --panel <admin-panel klasörü>
+```
+
+Komut kodu aktarır, panel modülünü derler ve testleri çalıştırır. Bu işler aynı anda yürür.
+Bir iş hata verirse komut hatanın nedenini yazar. Öteki işler yine tamamlanır.
+
+Komut commit atmaz ve hiçbir yere göndermez. Bütün satırlarda "TAMAM" görürseniz iki depoda commit atın.
+Backend testlerinin tamamını `tradehub_core` deposundaki GitHub denetimi çalıştırır.
