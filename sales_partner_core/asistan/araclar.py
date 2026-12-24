@@ -5,6 +5,7 @@ Model bu araçlarla yalnız okur. Kayıt değiştiren araç burada yoktur.
 - Her araç ekranın kendi okuma işlevini çağırır. Rol, proje ve kayıt izni o işlevdedir. Burada ikinci bir kural yazılmaz.
 - Kapsamı (proje, rol, ortak) model seçemez. Kapsam oturumdan gelir ve araca bağlı kurulur.
 - Kayıtlardan yalnız `crm_veri.ALANLAR` tablosundaki alanlar gider. Telefon ve e-posta gitmez.
+- Metnin içinde geçen telefon ve e-posta da maskelenir. Kural bütün araçların sonucunda aynıdır.
 - Her çalışan araç gerçek bir adımdır. Ekran adımın adını, girdisini ve sonucunu gösterir.
 """
 
@@ -45,6 +46,15 @@ def _nesne(ozellikler: dict, zorunlu: tuple = ()) -> dict:
 
 def _metin(aciklama: str, **ek) -> dict:
     return {"type": "string", "description": aciklama, **ek}
+
+
+def maskeli(veri):
+    """Verinin içindeki bütün metinleri maskeler. Başlık, not ve özel alan gibi serbest metinler de buradan geçer."""
+    if isinstance(veri, dict):
+        return {ad: maskeli(deger) for ad, deger in veri.items()}
+    if isinstance(veri, (list, tuple)):
+        return [maskeli(deger) for deger in veri]
+    return kisisel_maskele(veri)
 
 
 def _secim(deger, izinli, varsayilan):
@@ -100,6 +110,7 @@ class Okuyucu:
             self._bildir(no, dict(adim))
             raise
         self._bildir(no, dict(adim))
+        veri = maskeli(veri)
         self.veriler.append(veri)
         return json.dumps(veri, ensure_ascii=False, default=str)
 
@@ -120,7 +131,7 @@ class Okuyucu:
     def _satir(self, tur: str, satir: dict) -> dict:
         self._kayit_gordu(tur, satir.get("kod"), satir.get("ad") or satir.get("baslik") or satir.get("konu") or satir.get("firsat_adi"))
         sade = {ad: satir[ad] for ad in crm_veri.ALANLAR[tur] if satir.get(ad) not in (None, "", [])}
-        return {"kod": satir.get("kod"), **{ad: kisisel_maskele(d) for ad, d in sade.items()}}
+        return {"kod": satir.get("kod"), **sade}
 
     # --- CRM -----------------------------------------------------------------------------
 
@@ -131,7 +142,7 @@ class Okuyucu:
         for s in sonuclar[:SAYFA_BOYUTU]:
             if s["tur"] in KAYIT_ADRESLERI:
                 self._kayit_gordu(s["tur"], s["kod"], s["ad"])
-        satirlar = [{ad: kisisel_maskele(d) for ad, d in s.items()} for s in sonuclar[:SAYFA_BOYUTU]]
+        satirlar = sonuclar[:SAYFA_BOYUTU]
         return {"toplam": len(sonuclar), "sonuclar": satirlar}, f"{len(sonuclar)} kayıt bulundu."
 
     def _listele(self, girdi: dict) -> tuple:

@@ -9,12 +9,13 @@ Her istek gerçek yönlendiriciden geçer: `sinama.cagir`. Saf kurallar `test_sa
 """
 
 import json
+from unittest.mock import patch
 
 import frappe
 
 from sales_partner_core import sinama
 from sales_partner_core.bicim import kucuk
-from sales_partner_core.crm import destek, kayitlar, liste_sayfalari
+from sales_partner_core.crm import depo, destek, kayitlar, liste_sayfalari
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.test_bugun_dashboard import DIGER_ORTAK, ROLLER, OzetTesti
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP
@@ -147,6 +148,45 @@ class TestAzOkuma(ListeTesti):
             liste = kayitlar.aday_listesi(b, "yeni")["adaylar"]
             beklenen = sum(1 for a in liste if not a["son_temas_tarihi"])
             self.assertEqual(liste_sayfalari.gorusulmemis_aday_sayisi(b), beklenen, kullanici)
+
+    def test_kodu_olmayan_durum_listede_ve_kartta_aynidir(self):
+        """Frappe CRM'in bazı sürümlerinde aday durumunun türü yoktur. "Nurture" orada önceki eşlenmiş duruma düşer."""
+        frappe.set_user("Administrator")
+        sira = frappe.db.get_value("CRM Lead Status", {"sp_kod": "gorusuluyor"}, "position")
+        frappe.get_doc({"doctype": "CRM Lead Status", "lead_status": "Türsüz Deneme", "position": sira}).insert()
+        frappe.db.set_value("CRM Lead Status", "Türsüz Deneme", {"sp_kod": None, "position": sira})
+        frappe.set_user(SAHIP)
+        aday = next(a for a in kayitlar.aday_listesi(crm_baglami(), "yeni")["adaylar"] if not a["son_temas_tarihi"])
+        frappe.db.set_value("CRM Lead", {"sp_kod": aday["kod"]}, "status", "Türsüz Deneme")
+        with patch.dict(depo.ADAY_DURUMU_TURDEN, clear=True):
+            b = crm_baglami()
+            for durum in ("yeni", "gorusuluyor"):
+                sayfali = liste_sayfalari.aday_listesi(b, durum, 1, 200)["adaylar"]
+                self.assertEqual(sorted(a["kod"] for a in sayfali), sorted(a["kod"] for a in kayitlar.aday_listesi(b, durum)["adaylar"]))
+                self.assertEqual({a["durum"] for a in sayfali}, {durum})
+            self.assertIn(aday["kod"], [a["kod"] for a in sayfali])
+            beklenen = sum(1 for a in kayitlar.aday_listesi(b, "yeni")["adaylar"] if not a["son_temas_tarihi"])
+            self.assertEqual(liste_sayfalari.gorusulmemis_aday_sayisi(b), beklenen)
+
+    def test_olay_siniri_asilinca_en_yeni_olay_kalir(self):
+        frappe.set_user(ORTAK)
+        b = crm_baglami()
+        tam = [h["kod"] for h in Depo(b).hareketler]
+        d = Depo(b)
+        self.assertGreater(len(d._addan), 1)
+        self.assertGreater(len(tam), 5)
+        with patch.object(depo.sabitler, "KAYIT_SINIRI", 1):
+            self.assertEqual([h["kod"] for h in d.hareketler], tam[-5:])
+
+    def test_ortak_baskasinin_aday_olaylarini_veritabanindan_okumaz(self):
+        frappe.set_user(ORTAK)
+        d = Depo(crm_baglami())
+        with patch.object(Depo, "_bagli", return_value=[]) as bagli:
+            self.assertEqual(d.hareketler, [])
+        gelen = bagli.call_args.args[0]
+        adaylar = {s.belge_adi for s in gelen if s.belge_turu == "CRM Lead"}
+        self.assertTrue(adaylar)
+        self.assertLessEqual(adaylar, {a["_ad"] for a in Depo(crm_baglami()).adaylar})
 
 
 class TestSayfalar(ListeTesti):

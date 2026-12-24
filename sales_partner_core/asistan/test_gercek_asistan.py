@@ -221,6 +221,20 @@ class TestYapayZeka(AsistanTesti):
         self.assertIn("Ada", sonuc)
         self.assertNotRegex(sonuc, r"532|ali@")
 
+    def test_metindeki_telefon_ve_eposta_hicbir_aractan_modele_gitmez(self):
+        frappe.set_user(SAHIP)
+        aday = araclar.aday_ara(baglam_al())["veri"]["adaylar"][0]["kod"]
+        frappe.db.set_value("CRM Lead", {"sp_kod": aday}, "sp_ihtiyac", "0532 123 45 67 ya da ali@ornek.test")
+        frappe.db.set_value("CRM Task", {"sp_kod": ("is", "set"), "status": ("!=", "Done")}, "title", "0532 123 45 67 numarasını arayın")
+        ilk, _ = self.calistir(SAHIP, "ali@ornek.test kim?", yazi("Bilmiyorum."))
+        self.calistir(
+            SAHIP, "0532 123 45 67 kimin?", arac("bugunun_isleri"), arac("crm_kayit_oku", tur="aday", kod=aday), yazi("Tamam."),
+            onceki_calisma=ilk,
+        )  # fmt: skip
+        self.assertIn("[numara]", self.giden())
+        self.assertIn("[e-posta]", self.giden())
+        self.assertNotRegex(self.giden(), r"532 123|ali@")
+
     def test_servis_cevap_vermezse_gercek_kayitlardan_kuralli_cevap_gelir(self):
         beklenen = self.metin(self.calistir(SAHIP, "Fırsat listesi")[1])
         for hata in (yanit(401, {"type": "error", "error": {"type": "authentication_error", "message": ANAHTAR}}), yazi("  ")):

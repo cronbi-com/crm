@@ -17,6 +17,7 @@ Bitmiş çalışmaya yeni olay eklenmez.
 import json
 import re
 import time
+from importlib.util import find_spec
 
 import frappe
 from frappe.utils import cint, now_datetime
@@ -28,9 +29,9 @@ from sales_partner_core.yapay_zeka import asistan_uyumu, cagri
 from sales_partner_core.yapay_zeka.cekirdek import hatalar
 from sales_partner_core.yapay_zeka.cekirdek import uretim as uretim_bilgisi
 
-try:
+if find_spec(f"{__package__}.yapay_zeka"):
     from sales_partner_core.asistan import yapay_zeka
-except ImportError:
+else:
     # TradeHub içindeki kopyada bu dosya yoktur. Orada yalnız ekrandaki anahtarlar kullanılır.
     yapay_zeka = None
 
@@ -39,8 +40,6 @@ BITMIS = ("tamam", "durduruldu", "hata")
 IS_SINIRI = 300
 # Modele giden önceki soru ve cevap sayısı.
 GECMIS_EN_COK = 4
-# Yapay zekâ cevabı kurallı cevaptan uzun sürer. Kuyruk sınırı yapay zekânın süre sınırından uzundur.
-IS_SINIRI = 300
 CEVAP_VERMEDI = "Yapay zekâ servisi şu an cevap vermedi. Cevap sabit kurallarla hazırlandı.\n"
 
 

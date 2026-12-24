@@ -120,6 +120,11 @@ export function DahaFazla({
       <p id={kimlik} className={stiller.ikincilCumle} aria-live="polite">
         {sayfalama.cumle}
       </p>
+      {sayfalama.parcaHatasi ? (
+        <p className={stiller.ikincilCumle} role="alert">
+          {t('crm:sayfalama.parcaHatasi')}
+        </p>
+      ) : null}
       {sayfalama.dahaVar ? (
         <IkincilDugme onClick={sayfalama.dahaFazla} aria-describedby={kimlik}>
           {t('crm:sayfalama.dahaFazla')}

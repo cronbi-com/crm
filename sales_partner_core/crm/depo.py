@@ -14,6 +14,7 @@ import re
 from functools import cached_property
 
 import frappe
+from pypika import Order
 
 from sales_partner_core.baglam import Baglam
 from sales_partner_core.bicim import kucuk
@@ -563,25 +564,28 @@ class Depo:
         """Görülebilen kayıtların olayları. Liste eskiden yeniye sıralıdır."""
         okundu = self._adaylar_okundu()
         adlar = list({ad for (_, ad) in (self._addan if okundu else self._adaysiz)})
-        secenek = {}
+        h = frappe.qb.DocType("SP CRM Hareket")
+        olcut = h.belge_adi.isin(adlar or [""])
         if not okundu:
-            # Aday listesi okunmaz: adayların olayları tablodan süzülür, aşağıda `_bagli` görülemeyeni atar.
-            secenek = {"or_filters": {"belge_turu": TABLOLAR["aday"], "belge_adi": ("in", adlar or [""])}}
-        elif not adlar:
-            return []
+            from sales_partner_core.crm.ozet_sorgulari import Kapsam
+
+            # Aday listesi okunmaz. Veritabanı yalnız görülebilen adayların olaylarını verir.
+            # `_bagli` görme kuralını aşağıda yeniden uygular.
+            t, gorunen = Kapsam(self).kayit(TABLOLAR["aday"])
+            adaylar = frappe.qb.from_(t).select(t.name).where(gorunen)
+            olcut = olcut | ((h.belge_turu == TABLOLAR["aday"]) & h.belge_adi.isin(adaylar))
         # `SP CRM Hareket` bu uygulamanın iç tablosudur. Kullanıcıların bu tabloda izni yoktur.
         # Yetki, olayın bağlı olduğu kayıttan gelir. O kaydı `_bagli` izin denetiminden geçirir.
-        satirlar = frappe.get_all(
-            "SP CRM Hareket",
-            filters={} if secenek else {"belge_adi": ("in", adlar)},
-            **secenek,
-            fields=[
-                "name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation",
-                "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi",
-            ],
-            order_by="tarih asc, creation asc, name asc",
-            limit=sabitler.KAYIT_SINIRI * 5,
-        )
+        alanlar = (
+            "name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation",
+            "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi",
+        )  # fmt: skip
+        sorgu = frappe.qb.from_(h).select(*(h[alan] for alan in alanlar)).where(olcut)
+        for alan in ("tarih", "creation", "name"):
+            sorgu = sorgu.orderby(h[alan], order=Order.desc)
+        # Sınır aşılırsa en eski olaylar düşer. Yeni yazılan olay her zaman listededir.
+        satirlar = sorgu.limit(sabitler.KAYIT_SINIRI * 5).run(as_dict=True)
+        satirlar.reverse()
         return [
             {
                 "_sira": sira,

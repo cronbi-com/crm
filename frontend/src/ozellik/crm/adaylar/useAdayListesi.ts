@@ -96,7 +96,7 @@ export function useAdayKartlari(
 ) {
   const { t } = useTranslation();
   const sorgu = useAdaylarSorgusu(durum, ara, secenek);
-  const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = sorgu;
+  const { data, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage, refetch } = sorgu;
   const kartlar = useMemo(() => {
     const adaylar = (data?.pages ?? []).flatMap((parca) => parca.adaylar);
     return [...new Map(adaylar.map((aday) => [aday.kod, aday])).values()].map((aday) =>
@@ -107,8 +107,12 @@ export function useAdayKartlari(
     // Bütün parçalar geldiyse sayı eldeki kartlardır. Böylece düğme boş yere kalmaz.
     toplam: hasNextPage ? (data?.pages.at(-1)?.sayfalama?.toplam ?? 0) : kartlar.length,
     getir: () => {
-      if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+      if (!hasNextPage || isFetchingNextPage) return;
+      // Liste o anda yenileniyorsa yenileme önce biter. Yarım kalırsa taşınan kart iki sütunda görünür.
+      const hazir = isFetching ? refetch({ cancelRefetch: false }) : Promise.resolve();
+      void hazir.then(() => fetchNextPage({ cancelRefetch: false }));
     },
+    hata: sorgu.isFetchNextPageError,
   };
   return { kartlar, uzak, sorgu };
 }
@@ -135,12 +139,14 @@ export function useAdayListesi() {
     });
   }
 
-  const hata = sorgu.error;
+  // Yalnız sonraki parça gelemediyse eldeki liste ekranda kalır. Hatayı listenin altı söyler.
+  const parcaGelmedi = sorgu.isFetchNextPageError;
+  const hata = parcaGelmedi ? null : sorgu.error;
   const yetkiYok = hata instanceof ApiHatasi && hata.durum === 403;
   const yukleniyor = oturumYukleniyor || (oturum !== null && sorgu.isPending);
   // Süzgeç ya da arama değişti ve yeni liste daha gelmedi. Süzgeç satırı ekranda kalır.
   const yenileniyor = sorgu.isPlaceholderData;
-  const yuklendi = !yukleniyor && sorgu.isSuccess;
+  const yuklendi = !yukleniyor && (sorgu.isSuccess || parcaGelmedi);
   const listeHazir = yuklendi && !yenileniyor;
   const ozet = sorgu.data?.pages[0]?.ozet;
 

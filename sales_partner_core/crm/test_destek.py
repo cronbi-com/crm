@@ -216,6 +216,16 @@ class TestTalepGorunurlugu(DestekTesti):
         destek.talep_ekle(self.b, {"alanlar": alanlar})
         self.assertEqual(frappe.session.user, ORTAK)
 
+    def test_buyuk_harfli_adresle_gelen_talep_adayla_eslesir(self):
+        aday = next(a for a in destek.Depo(self.b).adaylar if a["eposta"])
+        frappe.db.set_value("CRM Lead", aday["_ad"], "email", "info@firma.ornek.test")
+        frappe.set_user("Administrator")
+        belge = frappe.get_doc(
+            {"doctype": "HD Ticket", "subject": "Büyük harfli adres", "description": "<p>Merhaba</p>", "raised_by": "INFO@FIRMA.ORNEK.TEST"}
+        ).insert()
+        self.ol(ORTAK)
+        self.assertEqual(self.talep(belge.sp_kod)["musteri_adi"], aday["ad"])
+
     def test_helpdesk_ekranindan_acilan_talep_kod_alir_ve_ortaga_gorunmez(self):
         frappe.set_user("Administrator")
         belge = frappe.get_doc(

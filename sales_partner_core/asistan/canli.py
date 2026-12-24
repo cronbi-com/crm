@@ -18,7 +18,7 @@ import frappe
 
 from sales_partner_core import kararlar
 from sales_partner_core.asistan import kurallar
-from sales_partner_core.asistan.araclar import Okuyucu
+from sales_partner_core.asistan.araclar import Okuyucu, maskeli
 from sales_partner_core.baglam import Baglam
 from sales_partner_core.yapay_zeka import cagri, yetki
 from sales_partner_core.yapay_zeka.asistan_uyumu import uretim_gorunumu  # noqa: F401
@@ -128,7 +128,8 @@ def _durum_bilgisi(b: Baglam, kapsam: dict, adres: str | None) -> dict:
 
 
 def _istek(b: Baglam, soru: str, kapsam: dict, adres: str | None, gecmis: list):
-    durum = _durum_bilgisi(b, kapsam, adres)
+    # Sorudaki, geçmişteki ve açık kaydın adındaki telefon ve e-posta da sağlayıcıya gitmez.
+    durum, soru, gecmis = maskeli([_durum_bilgisi(b, kapsam, adres), soru, gecmis])
     gorev = f"Kullanıcının sorusu:\n{istem.veri_blogu('soru', soru[:SORU_EN_COK])}"
     istek = istem.istek_kur(
         gorev=gorev,

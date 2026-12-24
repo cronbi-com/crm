@@ -31,7 +31,7 @@ from pypika import Order
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import kurus
 from sales_partner_core.crm import destek, kayitlar, sayfalama
-from sales_partner_core.crm.depo import ADAY_DURUMU_TURDEN, BELIRTILMEDI, Depo, tr_anahtar
+from sales_partner_core.crm.depo import BELIRTILMEDI, Depo, tr_anahtar
 from sales_partner_core.crm.ozet_sorgulari import GOREV, Sorgular, dolu, kayit_adi, okuma_izni
 from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI, GORUSME_TURLERI, KAYIT_SINIRI, KAYIT_TURLERI, TABLOLAR
 
@@ -144,7 +144,7 @@ def aday_dizini(d: Depo, s: Sorgular, is_gunu: bool = True) -> list[dict]:
         sorgu = sorgu.left_join(gun).on(gun.kayit == t.name)
         alanlar.append(gun.gun)
     sorgu = sorgu.select(*alanlar).where(olcut)
-    durumlar = {k.name: (k.sp_kod or ADAY_DURUMU_TURDEN.get(k.type, "yeni")) for k in d.aday_durum_kayitlari}
+    durumlar = d._aday_durum_kodu
     return [
         {
             "_ad": x.name,
@@ -165,7 +165,7 @@ def gorusulmemis_aday_sayisi(b: Baglam) -> int:
     h = frappe.qb.DocType("SP CRM Hareket")
     gorusulen = frappe.qb.from_(h).select(h.belge_adi).where((h.belge_turu == "CRM Lead") & h.tur.isin(list(GORUSME_TURLERI)))
     # Tanınmayan durum "yeni" sayılır. Kural `aday_dizini` ile aynıdır.
-    baska = [k.name for k in d.aday_durum_kayitlari if (k.sp_kod or ADAY_DURUMU_TURDEN.get(k.type, "yeni")) != "yeni"]
+    baska = [ad for ad, kod in d._aday_durum_kodu.items() if kod != "yeni"]
     kosul = olcut & (IfNull(t.converted, 0) == 0) & t.sp_son_temas.isnull() & t.name.notin(gorusulen)
     if baska:
         kosul &= IfNull(t.status, "").notin(baska)

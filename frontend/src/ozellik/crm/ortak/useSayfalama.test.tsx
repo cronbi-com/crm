@@ -6,7 +6,12 @@
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DahaFazla, cubukBosluklari, satiriGoster, sayfaOdagi } from './Sayfali';
-import { adresAnahtari, useSayfalama, type SayfalamaSecenekleri } from './useSayfalama';
+import {
+  adresAnahtari,
+  useSayfalama,
+  type SayfalamaSecenekleri,
+  type UzakListe,
+} from './useSayfalama';
 import { useRef } from 'react';
 
 interface Satir {
@@ -183,7 +188,7 @@ describe('adresAnahtari', () => {
   });
 });
 
-function Liste({ adet, boyut = 3 }: { adet: number; boyut?: number }) {
+function Liste({ adet, boyut = 3, uzak }: { adet: number; boyut?: number; uzak?: UzakListe }) {
   const kap = useRef<HTMLDivElement>(null);
   const sayfalama = useSayfalama({
     satirlar: satirlar(adet),
@@ -191,6 +196,7 @@ function Liste({ adet, boyut = 3 }: { adet: number; boyut?: number }) {
     boyut,
     tur: 'aday',
     anahtar: 'a',
+    uzak,
   });
   return (
     <div ref={kap}>
@@ -228,6 +234,16 @@ describe('DahaFazla', () => {
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Kayıt 7' }));
     expect(screen.queryByRole('button', { name: 'Daha fazla gösterin' })).toBeNull();
     expect(screen.getByText('8 adayın hepsi görünüyor.')).toBeTruthy();
+  });
+
+  it('sonraki parça gelmediyse bunu duyurur ve düğmeyi yerinde bırakır', () => {
+    const { rerender } = render(<Liste adet={8} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    rerender(<Liste adet={8} uzak={{ toplam: 20, getir: () => undefined, hata: true }} />);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Kalan kayıtlar gelmedi. “Daha fazla gösterin” düğmesine yeniden basın.',
+    );
+    expect(screen.getByRole('button', { name: 'Daha fazla gösterin' })).toBeTruthy();
   });
 
   it('liste tek sayfaya sığıyorsa hiçbir şey çizmez', () => {

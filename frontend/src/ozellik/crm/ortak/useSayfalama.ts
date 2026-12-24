@@ -52,6 +52,8 @@ export interface UzakListe {
   toplam: number;
   /** Sunucudan sonraki parçayı ister. Kalan yoksa ya da istek sürüyorsa bir şey yapmaz. */
   getir: () => void;
+  /** Son istenen parça gelemedi mi? Gelen satırlar ekranda kalır. */
+  hata?: boolean;
 }
 
 export interface SayfalamaSecenekleri<T> {
@@ -75,6 +77,8 @@ export interface Sayfalama<T> {
   dahaVar: boolean;
   /** Sayaç cümlesi. Liste tek sayfaya sığıyorsa `null` gelir. */
   cumle: string | null;
+  /** Sonraki parça gelemediyse doğrudur. Düğme aynı parçayı yeniden ister. */
+  parcaHatasi: boolean;
   dahaFazla: () => void;
   /** Düğmeden sonra odağın taşınacağı satırın kodu. Yeni gelen ilk satırdır. */
   odakKodu: string | null;
@@ -146,6 +150,7 @@ export function useSayfalama<T>({
     toplam,
     dahaVar,
     cumle: toplam > boyut ? sayfaCumlesi(t, tur, toplam, gorunenSayisi) : null,
+    parcaHatasi: dahaVar && uzak?.hata === true,
     dahaFazla: () => {
       if (!dahaVar) return;
       // Sonraki parça, kullanıcı gelen satırların sonuna varmadan istenir. Böylece beklemez.

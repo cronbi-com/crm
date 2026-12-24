@@ -242,6 +242,11 @@ def _atananlar(deger) -> list[str]:
     return [k for k in liste if isinstance(k, str)] if isinstance(liste, list) else []
 
 
+def eposta_anahtari(adres: str) -> str:
+    """Adresin karşılaştırma biçimi. Türkçe küçültme burada kullanılmaz: `INFO@` adresi `ınfo@` olurdu."""
+    return adres.strip().lower()
+
+
 def _adres(deger) -> str | None:
     """Değer e-posta adresine benziyorsa adresi döner. Helpdesk bu alana kullanıcı adı da yazabilir."""
     adres = (deger or "").strip()
@@ -295,7 +300,7 @@ class Talepler:
     def _musteri_adresleri(self) -> set[str]:
         """Kullanıcının görebildiği kişilerin ve adayların e-posta adresleri."""
         kayitlar = [*self.d.kisiler, *self._adaylar]
-        return {kucuk(k["eposta"]) for k in kayitlar if k["eposta"]}
+        return {eposta_anahtari(k["eposta"]) for k in kayitlar if k["eposta"]}
 
     def _projede(self, s, atananlar: list[str]) -> bool:
         """Talep yönetim ekibinin projesinde mi? Talebin projesi sırayla şuradan bulunur:
@@ -337,7 +342,7 @@ class Talepler:
 
     def _adresle_gorunur(self, s) -> bool:
         """Bağı olmayan talep müşterinin adresinden eşlenir. Adres kullanıcının bir kaydında ve tek projede olmalıdır."""
-        adres = kucuk(s.raised_by.strip()) if s.raised_by else ""
+        adres = eposta_anahtari(s.raised_by) if s.raised_by else ""
         return bool(adres) and adres in self._musteri_adresleri and self._adres_tek_projede(adres)
 
     def _gorunur(self, s, atananlar: list[str]) -> bool:
@@ -370,12 +375,12 @@ class Talepler:
         for tur, kayitlar in dizin.items():
             for k in self._adaylar if tur == "aday" else self.d.kisiler:
                 if k["eposta"]:
-                    kayitlar.setdefault(kucuk(k["eposta"]), k)
+                    kayitlar.setdefault(eposta_anahtari(k["eposta"]), k)
         return dizin
 
     def _eslesen(self, tur: str, adres: str | None) -> dict | None:
         """Görünen kayıtlardan e-postası bu adres olan ilk kayıt."""
-        return self._adresten[tur].get(kucuk(adres)) if adres else None
+        return self._adresten[tur].get(eposta_anahtari(adres)) if adres else None
 
     @cached_property
     def satirlar(self) -> list[dict]:
@@ -398,7 +403,7 @@ class Talepler:
             limit=OKUMA_SINIRI,
         )
         self._secilen_adaylar = self.d.aday_sec(
-            {s.sp_aday for s in ham if s.sp_aday}, {kucuk(s.raised_by.strip()) for s in ham if s.raised_by and s.raised_by.strip()}
+            {s.sp_aday for s in ham if s.sp_aday}, {eposta_anahtari(s.raised_by) for s in ham if s.raised_by and s.raised_by.strip()}
         )
         gorunen = []
         for s in ham:
@@ -455,7 +460,7 @@ class Talepler:
                     "_kurum": kurum["_ad"] if kurum else s.sp_kurum,
                     "_firsat": s.sp_firsat,
                     "_aday": aday["_ad"] if aday else s.sp_aday,
-                    "_adres": kucuk(adres) if adres else None,
+                    "_adres": eposta_anahtari(adres) if adres else None,
                     "_acilis": acilis,
                     "_son": son,
                     "_ilk_yanit": get_datetime(s.first_responded_on) if s.first_responded_on else None,
@@ -603,7 +608,7 @@ def bagli_talepler(d: Depo, tur: str, kayit: dict) -> list[dict]:
         secilen = [s for s in t.satirlar if s["_kurum"] == ad or (s["_kisi"] and s["_kisi"] in kisiler)]
     else:
         alan = "_kisi" if tur == "kisi" else "_aday"
-        adres = kucuk(kayit["eposta"]) if kayit.get("eposta") else None
+        adres = eposta_anahtari(kayit["eposta"]) if kayit.get("eposta") else None
         secilen = [s for s in t.satirlar if s[alan] == ad or (adres and s["_adres"] == adres)]
     return [acik_alanlar(s) for s in sorted(secilen, key=lambda s: (s["_acilis"], s["kod"]), reverse=True)]
 

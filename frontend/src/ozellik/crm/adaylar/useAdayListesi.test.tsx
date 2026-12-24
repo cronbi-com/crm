@@ -116,7 +116,7 @@ describe('useAdayListesi', () => {
 
   describe('çok uzun listede', () => {
     /** Sunucunun parça parça verdiği liste. İstenen adresleri de tutar. */
-    function uzunListe(toplam: number) {
+    function uzunListe(toplam: number, bozuk: { sayfa?: number } = {}) {
       const istekler: URLSearchParams[] = [];
       sunucu.use(
         http.get('*/api/v1/crm/adaylar', async ({ request }) => {
@@ -125,6 +125,9 @@ describe('useAdayListesi', () => {
           // Arama gerçek sunucudaki gibi biraz sürer.
           if (sorgu.get('ara')) await delay(300);
           const sayfa = Number(sorgu.get('sayfa'));
+          if (sayfa === bozuk.sayfa) {
+            return HttpResponse.json({ kod: 'sorun', mesaj: 'Bir sorun oldu.' }, { status: 500 });
+          }
           const boyut = Number(sorgu.get('sayfa_boyutu'));
           const bulunan = sorgu.get('ara') ? 1 : toplam;
           const ilk = (sayfa - 1) * boyut;
@@ -170,6 +173,36 @@ describe('useAdayListesi', () => {
       // Kalan yoksa yeni istek çıkmaz.
       act(() => uc.uzak.getir());
       expect(istekler.map((s) => s.get('sayfa'))).toEqual(['1', '2', '3']);
+    });
+
+    it('sonraki parça gelmezse eldeki listeyi korur ve aynı parçayı yeniden ister', async () => {
+      const bozuk: { sayfa?: number } = { sayfa: 2 };
+      const istekler = uzunListe(250, bozuk);
+      const kayit = ciz('sahip');
+      const m = await bekle(kayit, (x) => !x.yukleniyor);
+      act(() => m.uzak.getir());
+      const kalan = await bekle(kayit, (x) => x.uzak.hata === true);
+      expect(kalan.hata).toBe(false);
+      expect(kalan.kartlar).toHaveLength(100);
+      expect(kalan.ozet).not.toHaveLength(0);
+      bozuk.sayfa = undefined;
+      act(() => kalan.uzak.getir());
+      const sonra = await bekle(kayit, (x) => x.kartlar.length === 200);
+      expect(sonra.uzak.hata).toBe(false);
+      expect(istekler.map((s) => s.get('sayfa'))).toEqual(['1', '2', '2']);
+    });
+
+    it('liste yenilenirken istenen parça yenilemeyi yarıda kesmez', async () => {
+      const istekler = uzunListe(250);
+      const kayit = ciz('sahip');
+      const m = await bekle(kayit, (x) => !x.yukleniyor);
+      act(() => {
+        m.tekrarDene();
+      });
+      await bekle(kayit, (x) => x !== m);
+      act(() => kayit.son?.uzak.getir());
+      await bekle(kayit, (x) => x.kartlar.length === 200);
+      expect(istekler.map((s) => s.get('sayfa'))).toEqual(['1', '1', '2']);
     });
 
     it('aramayı sunucu yapar ve arama sürerken süzgeç satırını kaldırmaz', async () => {
