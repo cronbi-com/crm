@@ -237,6 +237,24 @@ describe('crmModulunuBagla: ortaklık kökü', () => {
     expect(screen.queryByRole('button', { name: /Çıkış/ })).not.toBeInTheDocument();
   });
 
+  it('AI düğmesi menüsünü modülün katmanında açar', async () => {
+    const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });
+    await bagla(oge(), { ...IKI_KOK, gezinme: s.kopru });
+    await screen.findByRole('heading', { level: 1, name: 'Aylar' }, BEKLEME);
+    const dugme = await vi.waitFor(() => {
+      const ilk = document.querySelector<HTMLElement>('[data-katalog="ai-dugmesi"]');
+      if (!ilk) throw new Error('AI düğmesi yok');
+      return ilk;
+    }, BEKLEME);
+    await vi.waitFor(() => {
+      if (dugme.getAttribute('aria-expanded') !== 'true') act(() => dugme.click());
+      expect(dugme).toHaveAttribute('aria-expanded', 'true');
+    }, BEKLEME);
+    // Modülün biçimleri yalnız modülün içinde ve katmanında geçerlidir. Çubuk bu yüzden katmandadır.
+    const menu = await screen.findByRole('toolbar', undefined, BEKLEME);
+    expect(menu.closest('.sp-crm-modulu-katman')).not.toBeNull();
+  });
+
   it('süren işler şeridini ortaklık ekranında çizer, satış takibi ekranında çizmez', async () => {
     const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });
     await bagla(oge(), { ...IKI_KOK, gezinme: s.kopru });

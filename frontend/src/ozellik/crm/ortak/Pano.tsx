@@ -3,7 +3,13 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './crm.module.css';
 import { IslemDurumu } from './GorevListesi';
 import { DahaFazla } from './Sayfali';
-import { SAYFA_BOYUTU, useAdresAnahtari, useSayfalama, type SayfalamaTuru } from './useSayfalama';
+import {
+  SAYFA_BOYUTU,
+  useAdresAnahtari,
+  useSayfalama,
+  type SayfalamaTuru,
+  type UzakListe,
+} from './useSayfalama';
 
 /** Sürüklenen kartın tarayıcıya verilen veri türü. */
 const SURUKLEME_TURU = 'application/x-crm-kart';
@@ -29,6 +35,8 @@ export interface PanoSutunu<K extends { kod: string }> {
   kartlar: readonly K[];
   /** Yanlışsa bu sütunun kartları sürüklenmez. Varsayılan doğrudur. */
   kartlarTasinir?: boolean;
+  /** Sütunun geri kalan kartları sunucudaysa verilir. */
+  uzak?: UzakListe;
 }
 
 export interface PanoTasima {
@@ -84,6 +92,7 @@ function Sutun<K extends { kod: string }>({
     boyut: SAYFA_BOYUTU.panoKarti,
     tur,
     anahtar,
+    uzak: sutun.uzak,
   });
   const birakilabilir = surukleme.acik && surukleme.suruklenen !== null;
   const tasinir = surukleme.acik && sutun.kartlarTasinir !== false;

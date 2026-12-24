@@ -5270,6 +5270,7 @@ export interface components {
         | 'gorev_listele'
         | 'kayit_oku'
         | 'satis_raporu'
+        | 'hesap_acikla'
         | 'karar_listele';
       /** @description Adımın yalın Türkçe anlatımı. */
       aciklama: string;

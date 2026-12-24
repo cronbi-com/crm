@@ -8,6 +8,7 @@ import {
   useSayfalama,
   type Sayfalama,
   type SayfalamaTuru,
+  type UzakListe,
 } from './useSayfalama';
 
 const ODAKLANIR =
@@ -140,6 +141,8 @@ export interface SayfaliOzellikleri<T extends object> {
   kodu?: (satir: T) => string;
   boyut: number;
   tur: SayfalamaTuru;
+  /** Kayıtların geri kalanı sunucudaysa verilir. */
+  uzak?: UzakListe;
   /** Görünen satırları çizer. */
   children: (gorunen: readonly T[]) => ReactNode;
 }
@@ -153,11 +156,12 @@ export function Sayfali<T extends object>({
   kodu = kodAlani,
   boyut,
   tur,
+  uzak,
   children,
 }: SayfaliOzellikleri<T>) {
   const kap = useRef<HTMLDivElement>(null);
   const anahtar = useAdresAnahtari();
-  const sayfalama = useSayfalama({ satirlar, kodu, boyut, tur, anahtar });
+  const sayfalama = useSayfalama({ satirlar, kodu, boyut, tur, anahtar, uzak });
   return (
     <div ref={kap} className={stiller.sayfali}>
       {children(sayfalama.gorunen)}
@@ -171,17 +175,19 @@ export function KartListesi<T extends { kod: string }>({
   kartlar,
   tur,
   etiket,
+  uzak,
   children,
 }: {
   kartlar: readonly T[];
   tur: SayfalamaTuru;
   /** Listenin erişilebilir adı. */
   etiket: string;
+  uzak?: UzakListe;
   /** Bir kartı `<li>` olarak çizer. */
   children: (kart: T) => ReactNode;
 }) {
   return (
-    <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.kart} tur={tur}>
+    <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.kart} tur={tur} uzak={uzak}>
       {(gorunen) => (
         <ul className={stiller.liste} aria-label={etiket}>
           {gorunen.map(children)}

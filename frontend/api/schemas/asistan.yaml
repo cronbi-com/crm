@@ -232,6 +232,7 @@ AracAdimi:
         - gorev_listele
         - kayit_oku
         - satis_raporu
+        - hesap_acikla
         - karar_listele
     aciklama:
       type: string

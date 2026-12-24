@@ -35,6 +35,7 @@ export function AracAdimlari({ adimlar, surer }: { adimlar: AracGorunumu[]; sure
     gorev_listele: t('asistan:arac.ad.gorev_listele'),
     kayit_oku: t('asistan:arac.ad.kayit_oku'),
     satis_raporu: t('asistan:arac.ad.satis_raporu'),
+    hesap_acikla: t('asistan:arac.ad.hesap_acikla'),
     karar_listele: t('asistan:arac.ad.karar_listele'),
   };
   const durumlar: Record<AracGorunumu['durum'], string> = {

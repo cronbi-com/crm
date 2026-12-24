@@ -164,23 +164,60 @@ test.describe('CRM listeleri sayfa sayfa açılır: adaylar', () => {
     const liste = page.getByRole('navigation', { name: 'Aday listesi' });
     await expect(liste.getByRole('link')).toHaveCount(30);
     await expect(liste.getByText('612 adayın 30 tanesi görünüyor.')).toBeVisible();
-    await expect(liste.locator('[data-kod="ADY-0300"]')).toHaveCount(0);
+    // Üçüncü sayfadaki bir adayın kodu okunur. Bu aday ilk sayfada yoktur.
+    await dahaFazla(liste).click();
+    await dahaFazla(liste).click();
+    await expect(liste.getByRole('link')).toHaveCount(90);
+    const kod = await liste.getByRole('link').nth(70).getAttribute('data-kod');
+    expect(kod).toBeTruthy();
 
-    await buyukAc(page, '/crm/adaylar?gorunum=bolunmus&secili=ADY-0300', MASAUSTU);
-    const secili = liste.locator('[data-kod="ADY-0300"]');
+    await buyukAc(page, `/crm/adaylar?gorunum=bolunmus&secili=${kod}`, MASAUSTU);
+    const secili = liste.locator(`[data-kod="${kod}"]`);
     await expect(secili).toBeVisible();
     await expect(secili).toHaveAttribute('data-secili', 'evet');
     // Pencere seçili adayın sayfasına kadar açılır. Sayfa 30 satırdır.
-    const adet = await liste.getByRole('link').count();
-    expect(adet % 30).toBe(0);
-    expect(adet).toBeGreaterThan(30);
-    expect(adet).toBeLessThan(612);
-    // Düğme bir sayfa daha açar ve odağı yeni gelen ilk adaya taşır.
+    await expect(liste.getByRole('link')).toHaveCount(90);
+    // Düğme bir sayfa daha açar. Yeni satırlar gerekirse sunucudan gelir. Seçim yerinde kalır.
     await dahaFazla(liste).click();
-    await expect(liste.getByRole('link')).toHaveCount(adet + 30);
-    await expect(liste.getByRole('link').nth(adet)).toBeFocused();
-    // Seçim yerinde kalır.
+    await expect(liste.getByRole('link').nth(90)).toBeFocused();
     await expect(secili).toHaveAttribute('data-secili', 'evet');
+    await dahaFazla(liste).click();
+    await expect(liste.getByRole('link')).toHaveCount(150);
+  });
+
+  test('liste ve ayrıntı: daha gelmemiş aday adresle açılınca ayrıntısı görünür', async ({
+    page,
+  }) => {
+    await buyukAc(page, '/crm/adaylar?gorunum=bolunmus&secili=ADY-0300', MASAUSTU);
+    const liste = page.getByRole('navigation', { name: 'Aday listesi' });
+    await expect(liste.getByRole('link')).toHaveCount(30);
+    // Aday ilk parçada yoktur. Liste bütün adayları indirmez, ayrıntı yine de açılır.
+    await expect(liste.locator('[data-kod="ADY-0300"]')).toHaveCount(0);
+    const ayrinti = page.getByRole('region', { name: 'Seçili aday' });
+    await expect(
+      ayrinti.getByText('ADY-0300').or(ayrinti.getByRole('heading')).first(),
+    ).toBeVisible();
+    await expect(liste.locator('[data-secili="evet"]')).toHaveCount(0);
+  });
+
+  test('liste sunucudan parça parça gelir, bütün adaylar tek istekte istenmez', async ({
+    page,
+  }) => {
+    const istekler: string[] = [];
+    page.on('request', (istek) => {
+      const adres = new URL(istek.url());
+      if (adres.pathname.endsWith('/api/v1/crm/adaylar')) istekler.push(adres.search);
+    });
+    await buyukAc(page, '/crm/adaylar');
+    await expect(kartlar(page, 'Adaylar')).toHaveCount(24);
+    expect(istekler.length).toBeGreaterThan(0);
+    expect(istekler.every((s) => s === '?sayfa=1&sayfa_boyutu=100')).toBe(true);
+    for (const adet of [48, 72, 96, 120, 144]) {
+      await dahaFazla(page).click();
+      await expect(kartlar(page, 'Adaylar')).toHaveCount(adet);
+    }
+    expect(istekler.filter((s) => s === '?sayfa=2&sayfa_boyutu=100')).toHaveLength(1);
+    expect(istekler.some((s) => s.includes('sayfa=3'))).toBe(false);
   });
 });
 

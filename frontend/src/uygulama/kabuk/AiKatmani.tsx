@@ -1,7 +1,8 @@
 import { CloseOutlined } from '@ant-design/icons';
-import { Drawer } from 'antd';
+import { ConfigProvider, Drawer } from 'antd';
 import {
   lazy,
+  use,
   Suspense,
   useCallback,
   useEffect,
@@ -119,6 +120,8 @@ export function AiKatmani() {
   const aciklama = useAciklama();
   const rapor = useRapor();
   const asistanaSor = useAsistanaSor();
+  // Modül başka bir panelin içindeyse çubuk modülün katmanında durur. Biçimler yalnız orada geçerlidir.
+  const { getPopupContainer } = use(ConfigProvider.ConfigContext);
   const [acik, acikAyarla] = useState<Acik | null>(null);
   const [yer, yerAyarla] = useState<Yer | null>(null);
   /** Çubuk görünür mü? Yanlışken çubuk çıkış geçişini oynar, sonra ağaçtan kalkar. */
@@ -446,7 +449,7 @@ export function AiKatmani() {
               kapanisBitti={kapanisBitti}
               yon={yer.yon}
             />,
-            document.body,
+            getPopupContainer?.(document.body) ?? document.body,
           )
         : null}
       {yerlesim === 'telefon' ? (

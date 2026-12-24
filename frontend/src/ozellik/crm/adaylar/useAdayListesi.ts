@@ -2,7 +2,7 @@
  * Aday listesinin ViewModel kancası.
  *
  * Süzgeç ve arama adreste durur. Böylece adaydan geri dönünce liste aynı süzgeçle açılır.
- * Durum süzgecini sunucu uygular. Ad ve kurum araması yalnız gösterim işidir.
+ * Durum süzgecini ve aramayı sunucu uygular. Adaylar sunucudan parça parça gelir.
  * Sayıları ve sırayı sunucu verir. Burada tarih karşılaştırması yapılmaz.
  */
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -12,14 +12,9 @@ import { useTranslation } from 'react-i18next';
 import { ApiHatasi } from '@/baglanti/api';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
-import {
-  adayDurumAdi,
-  adayDurumuCoz,
-  alanlardaVarMi,
-  aramaMetni,
-  hataMesaji,
-} from '../ortak/model';
+import { adayDurumAdi, adayDurumuCoz, aramaMetni, hataMesaji } from '../ortak/model';
 import { gorunumuKoru } from '../ortak/useGorunum';
+import type { UzakListe } from '../ortak/useSayfalama';
 import { useAdaylarSorgusu, type Aday, type AdayDurumu, type IsZamani } from '../sorgular';
 
 const LISTE_ADRESI = '/crm/adaylar';
@@ -90,6 +85,34 @@ export function adayOzeti(
   return [toplam, bugun, gecikmis];
 }
 
+/**
+ * Bir durumun aday kartları. Gelen parçalar tek listede birleşir.
+ * İki istek arasında liste değişirse aynı aday iki parçada gelebilir. Aday bir kez gösterilir.
+ */
+export function useAdayKartlari(
+  durum: AdayDurumu | null,
+  ara: string | undefined,
+  secenek?: Parameters<typeof useAdaylarSorgusu>[2],
+) {
+  const { t } = useTranslation();
+  const sorgu = useAdaylarSorgusu(durum, ara, secenek);
+  const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = sorgu;
+  const kartlar = useMemo(() => {
+    const adaylar = (data?.pages ?? []).flatMap((parca) => parca.adaylar);
+    return [...new Map(adaylar.map((aday) => [aday.kod, aday])).values()].map((aday) =>
+      kart(t, aday),
+    );
+  }, [data, t]);
+  const uzak: UzakListe = {
+    // Bütün parçalar geldiyse sayı eldeki kartlardır. Böylece düğme boş yere kalmaz.
+    toplam: hasNextPage ? (data?.pages.at(-1)?.sayfalama?.toplam ?? 0) : kartlar.length,
+    getir: () => {
+      if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+    },
+  };
+  return { kartlar, uzak, sorgu };
+}
+
 export function useAdayListesi() {
   const { t } = useTranslation();
   const arama: Record<string, unknown> = useSearch({ strict: false });
@@ -98,15 +121,10 @@ export function useAdayListesi() {
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
   const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
 
-  const sorgu = useAdaylarSorgusu(suzgec.durum ?? null, oturum !== null);
-  const butun = useMemo(() => sorgu.data?.adaylar ?? [], [sorgu.data]);
-  const kartlar = useMemo(
-    () =>
-      butun
-        .filter((aday) => alanlardaVarMi(suzgec.ara, aday.ad, aday.kurum_adi))
-        .map((aday) => kart(t, aday)),
-    [butun, suzgec.ara, t],
-  );
+  const { kartlar, uzak, sorgu } = useAdayKartlari(suzgec.durum ?? null, suzgec.ara, {
+    etkin: oturum !== null,
+    oncekiniTut: true,
+  });
 
   /** Süzgeç değişince geçmişe adım eklenir. Geri tuşu önceki listeyi getirir. */
   function yaz(yeni: AdaySuzgeci) {
@@ -120,11 +138,15 @@ export function useAdayListesi() {
   const hata = sorgu.error;
   const yetkiYok = hata instanceof ApiHatasi && hata.durum === 403;
   const yukleniyor = oturumYukleniyor || (oturum !== null && sorgu.isPending);
+  // Süzgeç ya da arama değişti ve yeni liste daha gelmedi. Süzgeç satırı ekranda kalır.
+  const yenileniyor = sorgu.isPlaceholderData;
   const yuklendi = !yukleniyor && sorgu.isSuccess;
-  const ozet = sorgu.data?.ozet;
+  const listeHazir = yuklendi && !yenileniyor;
+  const ozet = sorgu.data?.pages[0]?.ozet;
 
   return {
     yukleniyor,
+    yenileniyor,
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
@@ -134,13 +156,14 @@ export function useAdayListesi() {
     ozetBasligi: personel ? t('crm:adaylar.ozet.projeBaslik') : t('crm:adaylar.ozet.baslik'),
     ozet: yuklendi && ozet && ozet.toplam > 0 ? adayOzeti(t, ozet, personel) : [],
     /** Hiç aday yok mu? Süzgeç seçiliyken bu, o durumda aday olmadığını söyler. */
-    bos: yuklendi && butun.length === 0,
+    bos: listeHazir && kartlar.length === 0 && !suzgec.ara,
     aramaSonucu:
-      yuklendi && suzgec.ara
-        ? t('crm:adaylar.liste.aramaSonucu', { ara: suzgec.ara, sayi: sayi(kartlar.length) })
+      listeHazir && suzgec.ara
+        ? t('crm:adaylar.liste.aramaSonucu', { ara: suzgec.ara, sayi: sayi(uzak.toplam) })
         : null,
-    aramadaYok: yuklendi && butun.length > 0 && kartlar.length === 0,
+    aramadaYok: listeHazir && kartlar.length === 0 && Boolean(suzgec.ara),
     kartlar,
+    uzak,
     secimDegeri: (suzgec.durum ?? 'hepsi') as AdaySecimi,
     durumSec: (deger: string) => yaz({ ara: suzgec.ara, durum: adayDurumuCoz(deger) ?? undefined }),
     aramaYap: (ara: string) => yaz({ durum: suzgec.durum, ara }),

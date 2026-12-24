@@ -42,7 +42,12 @@ function Liste({ model }: { model: AdayListesiModeli }) {
           {model.aramaSonucu}
         </p>
       ) : null}
-      <KartListesi kartlar={model.kartlar} tur="aday" etiket={t('crm:adaylar.liste.baslik')}>
+      <KartListesi
+        kartlar={model.kartlar}
+        tur="aday"
+        etiket={t('crm:adaylar.liste.baslik')}
+        uzak={model.uzak}
+      >
         {(kart) => (
           <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
             <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
@@ -108,7 +113,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
   }
 
   let govde: ReactNode;
-  if (model.yukleniyor) {
+  if (model.yukleniyor || model.yenileniyor) {
     govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.yetkiYok) {
     govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
@@ -138,7 +143,12 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
   } else {
     govde = (
       <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
-        <AdayGorunumleri gorunum={gorunum.secili} kartlar={model.kartlar} />
+        <AdayGorunumleri
+          gorunum={gorunum.secili}
+          kartlar={model.kartlar}
+          uzak={model.uzak}
+          suzgec={model.suzgec}
+        />
       </Suspense>
     );
   }

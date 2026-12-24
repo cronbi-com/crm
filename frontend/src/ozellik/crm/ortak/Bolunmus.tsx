@@ -5,7 +5,13 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './crm.module.css';
 import { gecerliKodMu } from './model';
 import { DahaFazla } from './Sayfali';
-import { SAYFA_BOYUTU, adresAnahtari, useSayfalama, type SayfalamaTuru } from './useSayfalama';
+import {
+  SAYFA_BOYUTU,
+  adresAnahtari,
+  useSayfalama,
+  type SayfalamaTuru,
+  type UzakListe,
+} from './useSayfalama';
 
 export interface BolunmusOgesi {
   kod: string;
@@ -26,6 +32,8 @@ export interface BolunmusOzellikleri {
   telefonListesi: ReactNode;
   /** Listedeki kaydın türü. Sayaç cümlesi bu türle kurulur. */
   tur: SayfalamaTuru;
+  /** Kayıtların geri kalanı sunucudaysa verilir. O zaman seçili kayıt listede olmasa da açılır. */
+  uzak?: UzakListe;
   metinler: { liste: string; ayrinti: string; telefon: string; secin: string };
 }
 
@@ -44,6 +52,7 @@ export function Bolunmus({
   telefonListesi,
   metinler,
   tur,
+  uzak,
 }: BolunmusOzellikleri) {
   const yerlesim = useYerlesim();
   const arama: Record<string, unknown> = useSearch({ strict: false });
@@ -51,7 +60,7 @@ export function Bolunmus({
 
   const istenen = typeof arama.secili === 'string' ? arama.secili : '';
   const secili =
-    gecerliKodMu(istenen) && ogeler.some((oge) => oge.kod === istenen)
+    gecerliKodMu(istenen) && (uzak || ogeler.some((oge) => oge.kod === istenen))
       ? istenen
       : (ogeler[0]?.kod ?? '');
   const sayfalama = useSayfalama({
@@ -61,6 +70,7 @@ export function Bolunmus({
     tur,
     anahtar: adresAnahtari(arama),
     secili,
+    uzak,
   });
 
   if (yerlesim === 'telefon') {

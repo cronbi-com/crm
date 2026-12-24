@@ -123,6 +123,41 @@ describe('useSayfalama', () => {
     expect(result.current.gorunen).toHaveLength(30);
   });
 
+  it('kayıtların kalanı sunucudaysa toplamı sunucudan alır ve sona gelmeden sonraki parçayı ister', () => {
+    const getir = vi.fn();
+    const uzak = { toplam: 45000, getir };
+    const { result } = ciz({ satirlar: satirlar(100), uzak });
+    expect(result.current.cumle).toBe('45.000 adayın 24 tanesi görünüyor.');
+    expect(result.current.toplam).toBe(45000);
+    // 100 satır geldi. İlk iki basıştan sonra 72 satır görünür, daha bir sayfalık satır vardır.
+    act(() => result.current.dahaFazla());
+    act(() => result.current.dahaFazla());
+    expect(getir).not.toHaveBeenCalled();
+    act(() => result.current.dahaFazla());
+    expect(getir).toHaveBeenCalledTimes(1);
+    expect(result.current.gorunen).toHaveLength(96);
+    expect(result.current.odakKodu).toBe('ADY-0073');
+  });
+
+  it('gelen satırlar bitince pencere yeni parça gelir gelmez büyür', () => {
+    const getir = vi.fn();
+    const uzak = { toplam: 300, getir };
+    const ortak = { kodu, boyut: 50, tur: 'aday' as const, anahtar: 'a', uzak };
+    const { result, rerender } = ciz({ satirlar: satirlar(100), ...ortak });
+    act(() => result.current.dahaFazla());
+    expect(result.current.gorunen).toHaveLength(100);
+    expect(result.current.dahaVar).toBe(true);
+    act(() => result.current.odakTamam());
+    // Satırlar daha gelmedi. Art arda basış pencereyi yalnız bir sayfa büyütür.
+    act(() => result.current.dahaFazla());
+    act(() => result.current.dahaFazla());
+    expect(result.current.gorunen).toHaveLength(100);
+    expect(result.current.odakKodu).toBeNull();
+    rerender({ satirlar: satirlar(200), ...ortak });
+    expect(result.current.gorunen).toHaveLength(150);
+    expect(result.current.cumle).toBe('300 adayın 150 tanesi görünüyor.');
+  });
+
   it('her kayıt türünün kendi cümlesi vardır', () => {
     const cumle = (tur: SayfalamaSecenekleri<Satir>['tur']) =>
       ciz({ tur, satirlar: satirlar(30), boyut: 10 }).result.current.cumle;

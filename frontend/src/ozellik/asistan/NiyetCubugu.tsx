@@ -24,8 +24,11 @@ const TembelPanel = lazy(() =>
  * Düğme ya da Ctrl+K asistan çekmecesini açar.
  * Çekmecedeki gerçek soru kutusu Ant Design X Sender'dır. X paketi burada yüklenmez.
  * "Asistan" sayfasında bu yuva boş kalır. Sayfa yüzeyi kendisi gösterir.
+ *
+ * `yalnizCekmece` verilirse düğme ve Ctrl+K çizilmez. Çekmece yalnız "Asistana sorun" ile açılır.
+ * Başka bir panelin içindeki modül bunu kullanır. Orada kabuğu ve kısayolları ev sahibi verir.
  */
-export function NiyetCubugu() {
+export function NiyetCubugu({ yalnizCekmece = false }: { yalnizCekmece?: boolean }) {
   const { t } = useTranslation();
   const { kimlik } = useAktifAdres();
   const [acik, acikAyarla] = useState(false);
@@ -40,7 +43,7 @@ export function NiyetCubugu() {
     // Çekmece zaten açıksa odak soru kutusuna döner.
     girdi.current?.focus();
   }, []);
-  useKisayol(ac, sayfadaGorunur);
+  useKisayol(ac, sayfadaGorunur && !yalnizCekmece);
 
   /*
    * Ekranlardaki "Asistana sorun" düğmesi pencerede bir olay yayınlar.
@@ -69,6 +72,41 @@ export function NiyetCubugu() {
     return () => window.removeEventListener(ASISTANA_SOR_OLAYI, dinle);
   }, [ac, sayfadaGorunur]);
   if (!sayfadaGorunur) return null;
+
+  const cekmece = (
+    <Drawer
+      open={acik}
+      onClose={() => acikAyarla(false)}
+      placement="right"
+      size={560}
+      title={
+        <span className={stiller.cekmeceBasligi}>
+          <RobotOutlined aria-hidden />
+          <span>{t('asistan:niyet.cekmeceBasligi')}</span>
+        </span>
+      }
+      destroyOnHidden={false}
+      // Çekmeceyi çubuk açmadıysa odak, çekmeceyi açan öğeye döner.
+      focusable={{ focusTriggerAfterClose: true }}
+      afterOpenChange={(gorunur) => {
+        if (gorunur) girdi.current?.focus();
+        else dugme.current?.focus();
+      }}
+      rootClassName={stiller.cekmece}
+    >
+      {yuklendi ? (
+        <Suspense fallback={<YukleniyorDurumu />}>
+          <TembelPanel
+            girdiRef={girdi}
+            otomatikOdak
+            aramaSecildi={() => acikAyarla(false)}
+            bekleyenSoru={bekleyenSoru}
+          />
+        </Suspense>
+      ) : null}
+    </Drawer>
+  );
+  if (yalnizCekmece) return cekmece;
 
   return (
     <div className={stiller.cubuk} data-bicim={kisa ? 'kisa' : 'tam'}>
@@ -104,35 +142,7 @@ export function NiyetCubugu() {
           <span>{t('asistan:etiket.ornek')}</span>
         </span>
       ) : null}
-      <Drawer
-        open={acik}
-        onClose={() => acikAyarla(false)}
-        placement="right"
-        size={560}
-        title={
-          <span className={stiller.cekmeceBasligi}>
-            <RobotOutlined aria-hidden />
-            <span>{t('asistan:niyet.cekmeceBasligi')}</span>
-          </span>
-        }
-        destroyOnHidden={false}
-        afterOpenChange={(gorunur) => {
-          if (gorunur) girdi.current?.focus();
-          else dugme.current?.focus();
-        }}
-        rootClassName={stiller.cekmece}
-      >
-        {yuklendi ? (
-          <Suspense fallback={<YukleniyorDurumu />}>
-            <TembelPanel
-              girdiRef={girdi}
-              otomatikOdak
-              aramaSecildi={() => acikAyarla(false)}
-              bekleyenSoru={bekleyenSoru}
-            />
-          </Suspense>
-        ) : null}
-      </Drawer>
+      {cekmece}
     </div>
   );
 }

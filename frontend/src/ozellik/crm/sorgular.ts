@@ -7,6 +7,7 @@
  */
 import {
   keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -63,17 +64,39 @@ function dolu<T>(veri: T | undefined): T {
   return veri;
 }
 
-export function useAdaylarSorgusu(durum: AdayDurumu | null, etkin = true) {
-  return useQuery({
-    queryKey: sorguAnahtari.crmAdaylar(durum ?? undefined),
-    queryFn: async ({ signal }): Promise<AdayListesi> => {
+/** Aday listesinin bir isteğinde gelen en çok kayıt sayısı. */
+export const ADAY_PARCASI = 100;
+
+/**
+ * Adaylar parça parça gelir. On binlerce aday tek istekte okunmaz.
+ * Aramayı da sunucu yapar. Böylece daha gelmemiş adaylar da bulunur.
+ */
+export function useAdaylarSorgusu(
+  durum: AdayDurumu | null,
+  ara: string | undefined,
+  { etkin = true, oncekiniTut = false }: { etkin?: boolean; oncekiniTut?: boolean } = {},
+) {
+  return useInfiniteQuery({
+    queryKey: [...sorguAnahtari.crmAdaylar(durum ?? undefined), 'sayfali', ara ?? null],
+    queryFn: async ({ pageParam, signal }): Promise<AdayListesi> => {
       const { data } = await api.GET('/crm/adaylar', {
-        params: { query: durum ? { durum } : {} },
+        params: {
+          query: {
+            ...(durum ? { durum } : {}),
+            ...(ara ? { ara } : {}),
+            sayfa: pageParam,
+            sayfa_boyutu: ADAY_PARCASI,
+          },
+        },
         signal,
       });
       return dolu(data);
     },
+    initialPageParam: 1,
+    getNextPageParam: ({ sayfalama }) =>
+      sayfalama && sayfalama.sayfa < sayfalama.sayfa_sayisi ? sayfalama.sayfa + 1 : undefined,
     enabled: etkin,
+    placeholderData: oncekiniTut ? keepPreviousData : undefined,
   });
 }
 

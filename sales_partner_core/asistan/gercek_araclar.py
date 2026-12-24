@@ -261,22 +261,6 @@ def hakedis_ozeti(b: Baglam) -> dict:
     return _sonuc(ozet, veri, kaynaklar)
 
 
-def karar_listele(b: Baglam) -> dict:
-    """Onay bekleyen kararlar. Yalnız yönetim ekibi görür."""
-    if not b.personel:
-        return _sonuc("Karar listesini yalnız yönetim ekibi görür.", {}, [])
-    bekleyen = [k for k in kararlar.proje_kararlari(b.proje) if k["durum"] == "bekliyor"]
-    satirlar = [
-        {"baslik": k["baslik"], "aciklama": k["aciklama"], "son_tarih": gun_metni(k["son_tarih"]) if k.get("son_tarih") else None}
-        for k in bekleyen[:EN_COK_SATIR]
-    ]
-    return _sonuc(
-        f"{len(bekleyen)} karar onay bekliyor." if bekleyen else "Onay bekleyen karar yok.",
-        {"sayi": len(bekleyen), "kararlar": satirlar},
-        [kaynak("karar", k["baslik"], k["adres"]) for k in bekleyen[:5]] or [kaynak("karar", "Kararlar", "/yonetim/kararlar")],
-    )
-
-
 def hesap_acikla(b: Baglam, tur: str, kod: str) -> dict:
     """Hakediş yarısındaki bir kaydın hesap açıklaması. Ekrandaki "Açıklayın" panelinin cümleleri okunur."""
     from sales_partner_core.hakedis.frappe_depo import FrappeDepo

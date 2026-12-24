@@ -29,6 +29,16 @@ const SurenIsler = lazy(() =>
     default: m.CalismaSeridiYuvasi,
   })),
 );
+/*
+ * AI düğmesinin menüsü ve asistan çekmecesi. Uygulamada bunları kabuk çizer. Modülün kabuğu yoktur.
+ * Bu iki parça olmazsa ekranlardaki AI düğmeleri basılınca hiçbir şey açmaz.
+ */
+const AiKatmani = lazy(() =>
+  import('@/uygulama/kabuk/AiKatmani').then((m) => ({ default: m.AiKatmani })),
+);
+const NiyetCubugu = lazy(() =>
+  import('@/ozellik/asistan/NiyetCubugu').then((m) => ({ default: m.NiyetCubugu })),
+);
 
 /** Açık ekran satış ortaklığı (hakediş) yarısında mı? Satış takibi ekranı bu yarıda değildir. */
 function ortaklikEkraniMi(kimlik: string | null): boolean {
@@ -87,6 +97,7 @@ function OturumKapisi({ children }: { children: ReactNode }) {
 /**
  * Modülün kök düzeni. Uygulamanın kabuğu burada yoktur: yan menü, telefonun alt sekmeleri,
  * üst çubuk, asistan çubuğu ve çıkış düğmesi çizilmez. Kabuğu ev sahibi verir.
+ * AI düğmesinin menüsü ve asistan çekmecesi modülün içindedir.
  * Düzen örnek veri şeridini, oturum kapısını ve açık sayfayı çizer.
  * Satış ortaklığı ekranlarında iki genel şerit de çizilir: karar kuyruğu ve süren işler.
  * Karar kuyruğu uygulamadaki gibi yalnız masaüstü yerleşiminde görünür.
@@ -125,6 +136,10 @@ export function ModulKoku() {
               </div>
             </Suspense>
           ) : null}
+          <Suspense fallback={null}>
+            <AiKatmani />
+            <NiyetCubugu yalnizCekmece />
+          </Suspense>
         </OturumKapisi>
       </div>
     </KapsamSaglayici>

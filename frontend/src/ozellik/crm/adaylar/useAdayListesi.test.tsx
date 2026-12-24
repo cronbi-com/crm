@@ -3,7 +3,7 @@
  * Özet bugünkü ve geciken işi cümleyle söyler. Süzgeç adreste durur.
  */
 import { act } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
@@ -112,5 +112,79 @@ describe('useAdayListesi', () => {
     const hatali = await bekle(ciz('ortak'), (x) => !x.yukleniyor);
     expect(hatali.hata).toBe(true);
     expect(hatali.yetkiYok).toBe(false);
+  });
+
+  describe('çok uzun listede', () => {
+    /** Sunucunun parça parça verdiği liste. İstenen adresleri de tutar. */
+    function uzunListe(toplam: number) {
+      const istekler: URLSearchParams[] = [];
+      sunucu.use(
+        http.get('*/api/v1/crm/adaylar', async ({ request }) => {
+          const sorgu = new URL(request.url).searchParams;
+          istekler.push(sorgu);
+          // Arama gerçek sunucudaki gibi biraz sürer.
+          if (sorgu.get('ara')) await delay(300);
+          const sayfa = Number(sorgu.get('sayfa'));
+          const boyut = Number(sorgu.get('sayfa_boyutu'));
+          const bulunan = sorgu.get('ara') ? 1 : toplam;
+          const ilk = (sayfa - 1) * boyut;
+          const adet = Math.max(0, Math.min(boyut, bulunan - ilk));
+          return HttpResponse.json({
+            adaylar: Array.from({ length: adet }, (_, sira) => ({
+              kod: `ADY-${String(ilk + sira + 1).padStart(5, '0')}`,
+              ad: `Aday ${ilk + sira + 1}`,
+              kurum_adi: 'Deneme Kurumu',
+              durum: 'yeni',
+              siradaki_is: null,
+              siradaki_is_zamani: null,
+              siradaki_is_tarihi: null,
+              surum: '1',
+            })),
+            ozet: { toplam, bugun_is: 0, gecikmis_is: 0 },
+            sayfalama: {
+              sayfa,
+              sayfa_boyutu: boyut,
+              sayfa_sayisi: Math.max(1, Math.ceil(bulunan / boyut)),
+              toplam: bulunan,
+              gorunen: ilk + adet,
+              cumle: '',
+            },
+          });
+        }),
+      );
+      return istekler;
+    }
+
+    it('ilk istekte yalnız bir parça okur, sonraki parça istenince gelir', async () => {
+      const istekler = uzunListe(250);
+      const kayit = ciz('sahip');
+      const m = await bekle(kayit, (x) => !x.yukleniyor);
+      expect(m.kartlar).toHaveLength(100);
+      expect(m.uzak.toplam).toBe(250);
+      expect(istekler.map((s) => s.get('sayfa'))).toEqual(['1']);
+      act(() => m.uzak.getir());
+      const iki = await bekle(kayit, (x) => x.kartlar.length === 200);
+      act(() => iki.uzak.getir());
+      const uc = await bekle(kayit, (x) => x.kartlar.length === 250);
+      expect(uc.uzak.toplam).toBe(250);
+      // Kalan yoksa yeni istek çıkmaz.
+      act(() => uc.uzak.getir());
+      expect(istekler.map((s) => s.get('sayfa'))).toEqual(['1', '2', '3']);
+    });
+
+    it('aramayı sunucu yapar ve arama sürerken süzgeç satırını kaldırmaz', async () => {
+      const istekler = uzunListe(250);
+      const kayit = ciz('sahip');
+      const m = await bekle(kayit, (x) => !x.yukleniyor);
+      act(() => m.aramaYap('aday 240'));
+      const ara = await bekle(kayit, (x) => x.yenileniyor);
+      // Süzgeç satırı `yukleniyor` doğruyken gizlenir. Arama sürerken gizlenmez ve sonuç yazılmaz.
+      expect(ara.yukleniyor).toBe(false);
+      expect(ara.aramaSonucu).toBeNull();
+      expect(ara.bos || ara.aramadaYok).toBe(false);
+      const sonra = await bekle(kayit, (x) => !x.yenileniyor);
+      expect(istekler.at(-1)?.get('ara')).toBe('aday 240');
+      expect(sonra.aramaSonucu).toBe('“aday 240” için 1 aday bulundu.');
+    });
   });
 });

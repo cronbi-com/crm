@@ -4,6 +4,9 @@
  *
  * Burada iş kuralı yoktur. Süzme, arama ve sıra bu kancadan önce yapılır.
  * Kanca yalnız kaç satırın çizileceğini seçer. Böylece arama bütün kayıtlarda çalışır.
+ *
+ * Çok uzun listede kayıtlar sunucudan parça parça gelir. O zaman `uzak` verilir.
+ * Kanca toplamı sunucudan alır ve gereken parçayı kullanıcı sona gelmeden ister.
  */
 import { useSearch } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
@@ -43,8 +46,16 @@ export type SayfalamaTuru =
   | 'bildirim'
   | 'grup';
 
+/** Kayıtların geri kalanı sunucudaysa verilir. */
+export interface UzakListe {
+  /** Süzgeçten ve aramadan geçen bütün kayıtların sayısı. Sayıyı sunucu verir. */
+  toplam: number;
+  /** Sunucudan sonraki parçayı ister. Kalan yoksa ya da istek sürüyorsa bir şey yapmaz. */
+  getir: () => void;
+}
+
 export interface SayfalamaSecenekleri<T> {
-  /** Süzülmüş ve sıralanmış bütün satırlar. */
+  /** Süzülmüş ve sıralanmış satırlar. `uzak` varsa bunlar şimdiye kadar gelen satırlardır. */
   satirlar: readonly T[];
   /** Satırın kodu. Odak ve seçim bu kodla bulunur. */
   kodu: (satir: T) => string;
@@ -54,6 +65,7 @@ export interface SayfalamaSecenekleri<T> {
   anahtar: string;
   /** Seçili kaydın kodu. Kayıt pencerenin dışındaysa pencere o kaydın sayfasına kadar genişler. */
   secili?: string;
+  uzak?: UzakListe;
 }
 
 export interface Sayfalama<T> {
@@ -111,6 +123,7 @@ export function useSayfalama<T>({
   tur,
   anahtar,
   secili,
+  uzak,
 }: SayfalamaSecenekleri<T>): Sayfalama<T> {
   const { t } = useTranslation();
   const [kayitli, setKayitli] = useState<Durum>({ anahtar, sayfa: 1, odak: null });
@@ -123,20 +136,27 @@ export function useSayfalama<T>({
   if (gerekli > durum.sayfa) durum = { ...durum, sayfa: gerekli };
   if (durum !== kayitli) setKayitli(durum);
 
-  const toplam = satirlar.length;
-  const gorunenSayisi = Math.min(toplam, durum.sayfa * boyut);
+  const toplam = Math.max(satirlar.length, uzak?.toplam ?? 0);
+  const gorunenSayisi = Math.min(satirlar.length, durum.sayfa * boyut);
   const dahaVar = gorunenSayisi < toplam;
   const simdiki = durum;
 
   return {
-    gorunen: dahaVar ? satirlar.slice(0, gorunenSayisi) : satirlar,
+    gorunen: gorunenSayisi < satirlar.length ? satirlar.slice(0, gorunenSayisi) : satirlar,
     toplam,
     dahaVar,
     cumle: toplam > boyut ? sayfaCumlesi(t, tur, toplam, gorunenSayisi) : null,
     dahaFazla: () => {
+      if (!dahaVar) return;
+      // Sonraki parça, kullanıcı gelen satırların sonuna varmadan istenir. Böylece beklemez.
+      if (satirlar.length < toplam && satirlar.length < (simdiki.sayfa + 2) * boyut) uzak?.getir();
       const ilkYeni = satirlar[gorunenSayisi];
-      if (ilkYeni === undefined) return;
-      setKayitli({ anahtar, sayfa: simdiki.sayfa + 1, odak: kodu(ilkYeni) });
+      if (ilkYeni !== undefined) {
+        setKayitli({ anahtar, sayfa: simdiki.sayfa + 1, odak: kodu(ilkYeni) });
+      } else if (satirlar.length >= simdiki.sayfa * boyut) {
+        // Satırlar daha gelmedi. Pencere bir kez büyür ve satırlar gelince dolar. Odak düğmede kalır.
+        setKayitli({ anahtar, sayfa: simdiki.sayfa + 1, odak: null });
+      }
     },
     odakKodu: durum.odak,
     odakTamam: () =>
