@@ -21,7 +21,8 @@ function abone(dinleyici: () => void): () => void {
   return () => liste.removeEventListener('change', dinleyici);
 }
 
-function anlik(): Yerlesim {
+/** Şu anki yerleşim. Bileşen dışında, örneğin yönlendiricide kullanılır. Değişimi izlemez. */
+export function simdikiYerlesim(): Yerlesim {
   return sorguListesi()?.matches ? 'masaustu' : 'telefon';
 }
 
@@ -31,5 +32,5 @@ function anlik(): Yerlesim {
  * Sunucuda ve matchMedia yoksa telefon döner.
  */
 export function useYerlesim(): Yerlesim {
-  return useSyncExternalStore(abone, anlik, () => 'telefon');
+  return useSyncExternalStore(abone, simdikiYerlesim, () => 'telefon');
 }

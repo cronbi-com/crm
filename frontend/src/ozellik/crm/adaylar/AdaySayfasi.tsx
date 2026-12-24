@@ -7,6 +7,7 @@ import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { TarihMetni } from '@/katalog/TarihMetni';
 import stiller from '../ortak/crm.module.css';
+import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
@@ -44,150 +45,159 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
 
   return (
     <>
-      <section className={stiller.yuzey} aria-label={aday.ad}>
-        <h2 className={stiller.kayitAdi}>{aday.ad}</h2>
-        <p className={stiller.cumle}>{t('crm:aday.kurum', { kurum: aday.kurum_adi })}</p>
-        {aday.ihtiyac ? (
-          <p className={stiller.cumle}>{t('crm:aday.ihtiyac', { ihtiyac: aday.ihtiyac })}</p>
-        ) : null}
-        <div className={stiller.etiketler}>
-          <DurumEtiketi durum={ADAY_ETIKETI[aday.durum]} metin={model.durumMetni} />
-        </div>
-        {model.suruyor ? (
-          <IsBilgisi
-            is={aday.siradaki_is}
-            zaman={aday.siradaki_is_zamani}
-            gun={aday.siradaki_is_tarihi}
-          />
-        ) : null}
-        <Iletisim
-          telefon={model.telefon}
-          eposta={model.eposta}
-          araMetni={t('crm:aday.ara')}
-          epostaMetni={t('crm:aday.eposta')}
-          telefonYokMetni={t('crm:aday.telefonYok')}
-        />
-      </section>
-
-      {model.donustu ? <BilgiKutusu>{t('crm:aday.donustu')}</BilgiKutusu> : null}
-
-      <KayitIslemleri
-        kayitTuru="aday"
-        kayitKodu={aday.kod}
-        kapali={!model.suruyor}
-        ekIslemler={
-          model.suruyor
-            ? [
-                {
-                  kimlik: 'eposta',
-                  etiket: t('crm:eposta.hazirla'),
-                  ac: () => void gezin({ to: `/crm/adaylar/${aday.kod}/eposta` }),
-                },
-                {
-                  kimlik: 'donustur',
-                  etiket: t('crm:islem.donustur'),
-                  ac: () => setDonusumAcik(true),
-                },
-              ]
-            : []
-        }
-      />
-      <FormCekmecesi
-        acik={donusumAcik}
-        kapat={() => setDonusumAcik(false)}
-        baslik={t('crm:islem.donusturBasligi')}
-        form="donusum"
-        baslangic={{ firsat_adi: aday.kurum_adi }}
-        gonderEtiketi={t('crm:islem.donusturKaydet')}
-        gonder={async (alanlar) => {
-          const firsatKodu = await model.donustur(alanlar);
-          await gezin({ to: `/crm/firsatlar/${firsatKodu}` });
-        }}
-      />
-
-      <Oneriler oneriler={model.oneriler} />
-
-      <Bolum baslik={t('crm:gorevler.baslik')}>
-        {model.gorevler.length === 0 ? (
-          <p className={stiller.ikincilCumle}>{t('crm:gorevler.bos')}</p>
-        ) : (
+      <IkiSutun
+        yan={
           <>
-            {model.gorevIslemi.yazabilir ? (
-              <p className={stiller.ikincilCumle}>{t('crm:gorevler.aciklama')}</p>
-            ) : null}
-            <GorevListesi
-              gorevler={model.gorevler}
-              islem={model.gorevIslemi}
-              etiket={t('crm:gorevler.baslik')}
+            {model.donustu || !model.izin.yazabilir ? null : (
+              <Bolum baslik={t('crm:aday.durumBasligi')}>
+                <MarkaliSecim
+                  etiket={t('crm:aday.durumEtiketi')}
+                  value={aday.durum}
+                  disabled={model.durumBekliyor}
+                  onChange={(deger) => {
+                    const durum = adayDurumuCoz(deger);
+                    if (durum) model.durumDegistir(durum);
+                  }}
+                  options={SECILEBILIR_ADAY_DURUMLARI.map((durum) => ({
+                    value: durum,
+                    label: adayDurumAdi(t, durum),
+                  }))}
+                />
+                {model.izin.sorumluAtayabilir && model.sorumlular.length > 0 ? (
+                  <MarkaliSecim
+                    etiket={t('crm:aday.sorumluEtiketi')}
+                    value={aday.sahip_kodu}
+                    disabled={model.durumBekliyor}
+                    onChange={(deger) => model.sorumluDegistir(deger)}
+                    options={model.sorumlular.map((s) => ({ value: s.kod, label: s.ad }))}
+                  />
+                ) : null}
+                {model.izin.sorumluAtayabilir && model.sorumlular.length > 0 ? (
+                  <p className={stiller.ikincilCumle}>{t('crm:aday.sorumluYardimi')}</p>
+                ) : null}
+                <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
+              </Bolum>
+            )}
+
+            <Bolum baslik={t('crm:aday.bilgilerBasligi')}>
+              <Bilgiler
+                bilgiler={[
+                  { etiket: t('crm:alan.kurum'), deger: aday.kurum_adi },
+                  { etiket: t('crm:alan.sorumlu'), deger: aday.sahip_adi },
+                  { etiket: t('crm:alan.telefon'), deger: aday.telefon ?? t('crm:alan.yok') },
+                  { etiket: t('crm:alan.eposta'), deger: aday.eposta ?? t('crm:alan.yok') },
+                  { etiket: t('crm:alan.kaynak'), deger: kaynakAdi(t, aday.kaynak) },
+                  { etiket: t('crm:alan.ihtiyac'), deger: aday.ihtiyac ?? t('crm:alan.yok') },
+                  { etiket: t('crm:alan.kayit'), deger: <TarihMetni deger={aday.kayit_tarihi} /> },
+                  {
+                    etiket: t('crm:alan.sonTemas'),
+                    deger: aday.son_temas_tarihi ? (
+                      <TarihMetni deger={aday.son_temas_tarihi} />
+                    ) : (
+                      t('crm:alan.sonTemasYok')
+                    ),
+                  },
+                  // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.
+                  ...aday.ozel_alanlar.map((alan) => ({ etiket: alan.etiket, deger: alan.deger })),
+                ]}
+              />
+            </Bolum>
+
+            <Oneriler oneriler={model.oneriler} />
+
+            <DestekTalepleri
+              talepler={model.destekTalepleri}
+              kayitTuru="aday"
+              kayitKodu={aday.kod}
             />
+
+            <Dosyalar kayitTuru="aday" kayitKodu={aday.kod} />
           </>
-        )}
-        <IslemDurumu sonuc={model.gorevIslemi.sonuc} hata={model.gorevIslemi.hata} />
-      </Bolum>
-
-      {model.donustu || !model.izin.yazabilir ? null : (
-        <Bolum baslik={t('crm:aday.durumBasligi')}>
-          <MarkaliSecim
-            etiket={t('crm:aday.durumEtiketi')}
-            value={aday.durum}
-            disabled={model.durumBekliyor}
-            onChange={(deger) => {
-              const durum = adayDurumuCoz(deger);
-              if (durum) model.durumDegistir(durum);
-            }}
-            options={SECILEBILIR_ADAY_DURUMLARI.map((durum) => ({
-              value: durum,
-              label: adayDurumAdi(t, durum),
-            }))}
-          />
-          {model.izin.sorumluAtayabilir && model.sorumlular.length > 0 ? (
-            <MarkaliSecim
-              etiket={t('crm:aday.sorumluEtiketi')}
-              value={aday.sahip_kodu}
-              disabled={model.durumBekliyor}
-              onChange={(deger) => model.sorumluDegistir(deger)}
-              options={model.sorumlular.map((s) => ({ value: s.kod, label: s.ad }))}
+        }
+      >
+        <section className={stiller.yuzey} aria-label={aday.ad}>
+          <h2 className={stiller.kayitAdi}>{aday.ad}</h2>
+          <p className={stiller.cumle}>{t('crm:aday.kurum', { kurum: aday.kurum_adi })}</p>
+          {aday.ihtiyac ? (
+            <p className={stiller.cumle}>{t('crm:aday.ihtiyac', { ihtiyac: aday.ihtiyac })}</p>
+          ) : null}
+          <div className={stiller.etiketler}>
+            <DurumEtiketi durum={ADAY_ETIKETI[aday.durum]} metin={model.durumMetni} />
+          </div>
+          {model.suruyor ? (
+            <IsBilgisi
+              is={aday.siradaki_is}
+              zaman={aday.siradaki_is_zamani}
+              gun={aday.siradaki_is_tarihi}
             />
           ) : null}
-          {model.izin.sorumluAtayabilir && model.sorumlular.length > 0 ? (
-            <p className={stiller.ikincilCumle}>{t('crm:aday.sorumluYardimi')}</p>
-          ) : null}
-          <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
-        </Bolum>
-      )}
+          <Iletisim
+            telefon={model.telefon}
+            eposta={model.eposta}
+            araMetni={t('crm:aday.ara')}
+            epostaMetni={t('crm:aday.eposta')}
+            telefonYokMetni={t('crm:aday.telefonYok')}
+          />
+        </section>
 
-      <Bolum baslik={t('crm:notlar.baslik')}>
-        <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
-      </Bolum>
+        {model.donustu ? <BilgiKutusu>{t('crm:aday.donustu')}</BilgiKutusu> : null}
 
-      <DestekTalepleri talepler={model.destekTalepleri} kayitTuru="aday" kayitKodu={aday.kod} />
-
-      <Dosyalar kayitTuru="aday" kayitKodu={aday.kod} />
-
-      <Bolum baslik={t('crm:aday.bilgilerBasligi')}>
-        <Bilgiler
-          bilgiler={[
-            { etiket: t('crm:alan.kurum'), deger: aday.kurum_adi },
-            { etiket: t('crm:alan.sorumlu'), deger: aday.sahip_adi },
-            { etiket: t('crm:alan.telefon'), deger: aday.telefon ?? t('crm:alan.yok') },
-            { etiket: t('crm:alan.eposta'), deger: aday.eposta ?? t('crm:alan.yok') },
-            { etiket: t('crm:alan.kaynak'), deger: kaynakAdi(t, aday.kaynak) },
-            { etiket: t('crm:alan.ihtiyac'), deger: aday.ihtiyac ?? t('crm:alan.yok') },
-            { etiket: t('crm:alan.kayit'), deger: <TarihMetni deger={aday.kayit_tarihi} /> },
-            {
-              etiket: t('crm:alan.sonTemas'),
-              deger: aday.son_temas_tarihi ? (
-                <TarihMetni deger={aday.son_temas_tarihi} />
-              ) : (
-                t('crm:alan.sonTemasYok')
-              ),
-            },
-            // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.
-            ...aday.ozel_alanlar.map((alan) => ({ etiket: alan.etiket, deger: alan.deger })),
-          ]}
+        <KayitIslemleri
+          kayitTuru="aday"
+          kayitKodu={aday.kod}
+          kapali={!model.suruyor}
+          ekIslemler={
+            model.suruyor
+              ? [
+                  {
+                    kimlik: 'eposta',
+                    etiket: t('crm:eposta.hazirla'),
+                    ac: () => void gezin({ to: `/crm/adaylar/${aday.kod}/eposta` }),
+                  },
+                  {
+                    kimlik: 'donustur',
+                    etiket: t('crm:islem.donustur'),
+                    ac: () => setDonusumAcik(true),
+                  },
+                ]
+              : []
+          }
         />
-      </Bolum>
+        <FormCekmecesi
+          acik={donusumAcik}
+          kapat={() => setDonusumAcik(false)}
+          baslik={t('crm:islem.donusturBasligi')}
+          form="donusum"
+          baslangic={{ firsat_adi: aday.kurum_adi }}
+          gonderEtiketi={t('crm:islem.donusturKaydet')}
+          gonder={async (alanlar) => {
+            const firsatKodu = await model.donustur(alanlar);
+            await gezin({ to: `/crm/firsatlar/${firsatKodu}` });
+          }}
+        />
 
+        <Bolum baslik={t('crm:gorevler.baslik')}>
+          {model.gorevler.length === 0 ? (
+            <p className={stiller.ikincilCumle}>{t('crm:gorevler.bos')}</p>
+          ) : (
+            <>
+              {model.gorevIslemi.yazabilir ? (
+                <p className={stiller.ikincilCumle}>{t('crm:gorevler.aciklama')}</p>
+              ) : null}
+              <GorevListesi
+                gorevler={model.gorevler}
+                islem={model.gorevIslemi}
+                etiket={t('crm:gorevler.baslik')}
+              />
+            </>
+          )}
+          <IslemDurumu sonuc={model.gorevIslemi.sonuc} hata={model.gorevIslemi.hata} />
+        </Bolum>
+
+        <Bolum baslik={t('crm:notlar.baslik')}>
+          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+        </Bolum>
+      </IkiSutun>
       <Gecmis hareketler={model.hareketler} />
     </>
   );

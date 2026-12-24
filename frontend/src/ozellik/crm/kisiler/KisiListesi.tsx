@@ -35,7 +35,6 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
     <ListeSayfasi
       gorunum={{
         etiket: t('crm:kisiler.gorunum.etiket'),
-        baslik: t('crm:kisiler.gorunum.baslik'),
         secenekler: [
           {
             kod: 'liste',
@@ -82,7 +81,9 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
         sec: gorunum.sec,
         icerik:
           gorunum.secili === 'liste' ? null : (
-            <Suspense fallback={<YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />}>
+            <Suspense
+              fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}
+            >
               <KisiGorunumleri gorunum={gorunum.secili} kartlar={model.kartlar} />
             </Suspense>
           ),

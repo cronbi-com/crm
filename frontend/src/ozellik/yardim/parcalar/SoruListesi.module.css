@@ -80,3 +80,12 @@
   align-self: stretch;
   min-inline-size: 0;
 }
+
+/* Geniş ekranda sorular iki sütundur. Satırlar okunur uzunlukta kalır. */
+@media (min-width: 64em) {
+  .liste {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-bosluk-b5) var(--sp-bosluk-b7);
+  }
+}

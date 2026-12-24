@@ -1,11 +1,10 @@
 import { DeleteOutlined, EllipsisOutlined, RobotOutlined, UserOutlined } from '@ant-design/icons';
-import { Bubble, Conversations, Welcome, type BubbleItemType } from '@ant-design/x';
+import { Bubble, Conversations, type BubbleItemType } from '@ant-design/x';
 import { useRouter } from '@tanstack/react-router';
 import type { SenderRef } from './parcalar/senderRef';
 import { useEffect, useId, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { KipliOneri } from '@/baglanti/asistan';
-import { AiKarakteri } from '@/katalog/AiKarakteri';
 import { OneriListesi, type OneriOgesi } from '@/katalog/OneriListesi';
 import type { Mesaj } from './model/konusmaDeposu';
 import { useNiyetYuzeyi } from './model/useNiyetYuzeyi';
@@ -137,23 +136,11 @@ export function AsistanPaneli({
   return (
     <XSaglayici>
       <div className={stiller.panel}>
-        <OrnekAsistanEtiketi ornekVeri={vm.ornekVeri} />
-        {vm.mesajlar.length === 0 ? (
-          <Welcome
-            variant="borderless"
-            icon={<AiKarakteri boyut="orta" bakis="asagi" bakiyor={vm.yukleniyor} />}
-            // Başlık alanı h4 çizer. Sayfada h1'den sonra h2 gelir. Bu yüzden selam düz metindir.
-            description={
-              <>
-                <span className={stiller.selam}>{t('asistan:panel.selam')}</span>
-                <span className={stiller.selamAciklama}>{t('asistan:panel.selamAciklama')}</span>
-              </>
-            }
-            rootClassName={stiller.karsilama}
-            classNames={{ icon: stiller.karsilamaIkonu, description: stiller.karsilamaMetni }}
-          />
-        ) : null}
+        {/* Kullanıcı sormadan önce bilir: örnek asistan yapay zekâ kullanmaz. Ayrıntı kutunun altındadır. */}
+        {vm.ornekVeri ? <p className={stiller.aciklama}>{t('asistan:etiket.kisa')}</p> : null}
         <NiyetYuzeyi vm={vm} girdiRef={ref} aramaSecildi={aramaSecildi} />
+        {/* Asistanın sınırı soru kutusunun hemen altında yazar. Kullanıcı sormadan önce görür. */}
+        <OrnekAsistanEtiketi ornekVeri={vm.ornekVeri} />
 
         {vm.mesajlar.length === 0 ? oneriBolumu : null}
 

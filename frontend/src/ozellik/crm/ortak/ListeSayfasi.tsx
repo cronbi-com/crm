@@ -5,19 +5,17 @@ import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from './crm.module.css';
 import { DisaAktar } from './DisaAktar';
 import type { DisaAktarilanListe } from '../sorgular';
-import { GorunumSecici, type GorunumSecenegi } from './GorunumSecici';
-import { Suzgec } from './Suzgec';
+import type { GorunumSecenegi } from './GorunumSecici';
+import { ListeDuzeni } from './ListeDuzeni';
 import { useIzinler } from './useIzinler';
 
 /** Listenin görünüm seçimi. `icerik` boşsa kart listesi çizilir. */
 export interface ListeGorunumu {
   etiket: string;
-  baslik: string;
   secenekler: readonly GorunumSecenegi[];
   secili: string;
   sec: (kod: string) => void;
@@ -88,7 +86,7 @@ export function ListeSayfasi({
     ) : null;
   let govde: ReactNode;
   if (model.yukleniyor) {
-    govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+    govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.yetkiYok) {
     govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
   } else if (model.hata) {
@@ -116,52 +114,44 @@ export function ListeSayfasi({
       />
     );
   } else {
-    govde = (
-      <div className={stiller.bolum}>
-        {model.aramaSonucu ? (
-          <p className={stiller.cumle} aria-live="polite">
-            {model.aramaSonucu}
-          </p>
-        ) : null}
-        {gorunum ? (
-          <GorunumSecici
-            etiket={gorunum.etiket}
-            baslik={gorunum.baslik}
-            secenekler={gorunum.secenekler}
-            secili={gorunum.secili}
-            sec={gorunum.sec}
-          >
-            {gorunum.icerik ?? children}
-          </GorunumSecici>
-        ) : (
-          children
-        )}
-      </div>
-    );
+    govde = gorunum?.icerik ?? children;
   }
   const suzgecGorunur = !model.yukleniyor && !model.yetkiYok && !model.hata && !model.bos;
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi baslik={metinler.baslik} aciklama={metinler.soru} />
-      {suzgecGorunur ? (
-        <Suzgec
-          key={model.ara ?? ''}
-          baslik={metinler.suzgecBasligi}
-          araEtiketi={metinler.araEtiketi}
-          ara={model.ara}
-          aramaYap={model.aramaYap}
-          secili={Boolean(model.ara)}
-          temizle={model.temizle}
-        />
-      ) : null}
-      {suzgecGorunur && (eylem || disaAktar || iceAktarDugmesi) ? (
-        <div className={stiller.eylemler}>
-          {iceAktarDugmesi}
-          {eylem}
-          {disaAktar ? <DisaAktar tur={disaAktar} /> : null}
-        </div>
-      ) : null}
+    <ListeDuzeni
+      baslik={metinler.baslik}
+      soru={metinler.soru}
+      suzgec={
+        suzgecGorunur
+          ? {
+              baslik: metinler.suzgecBasligi,
+              araEtiketi: metinler.araEtiketi,
+              ara: model.ara,
+              aramaYap: model.aramaYap,
+              secili: Boolean(model.ara),
+              temizle: model.temizle,
+            }
+          : null
+      }
+      gorunum={suzgecGorunur && !model.aramadaYok ? (gorunum ?? null) : null}
+      baglanti={suzgecGorunur ? eylem : null}
+      dosya={
+        suzgecGorunur && (disaAktar || iceAktarDugmesi) ? (
+          <>
+            {iceAktarDugmesi}
+            {disaAktar ? <DisaAktar tur={disaAktar} /> : null}
+          </>
+        ) : null
+      }
+      sonuc={
+        suzgecGorunur && !model.aramadaYok && model.aramaSonucu ? (
+          <p className={stiller.cumle} aria-live="polite">
+            {model.aramaSonucu}
+          </p>
+        ) : null
+      }
+    >
       {govde}
-    </div>
+    </ListeDuzeni>
   );
 }

@@ -17,6 +17,11 @@ export interface CevapBolumuOzellikleri {
    * Özellik aynı alana kendi AI düğmesini koyduysa bunu kullanır. Böylece alanda tek düğme olur.
    */
   aiDugmesi?: boolean;
+  /**
+   * Kısa biçim. Cevap tek şerittir: ana cümle solda, öteki cümleler yanında durur.
+   * Asıl işin liste olduğu sayfalarda kullanılır. Böylece liste ilk ekranda başlar.
+   */
+  yogun?: boolean;
 }
 
 /**
@@ -25,12 +30,19 @@ export interface CevapBolumuOzellikleri {
  * Kayıt verilirse AI düğmesi başlık satırının sağında durur.
  * Başlık yoksa düğme cevabın üstünde, kendi satırında sağda durur. Büyük cevap cümlesi daralmaz.
  */
-export function CevapBolumu({ children, baslik, ai, aiDugmesi = true }: CevapBolumuOzellikleri) {
+export function CevapBolumu({
+  children,
+  baslik,
+  ai,
+  aiDugmesi = true,
+  yogun = false,
+}: CevapBolumuOzellikleri) {
   const baslikKimligi = useId();
   const aiAlan = aiAlani(ai, tanim.ai.eylemler, aiDugmesi);
   return (
     <section
       className={stiller.kok}
+      data-yogun={yogun || undefined}
       {...aiOznitelikleri('cevap-bolumu', ai, tanim.ai.eylemler)}
       aria-labelledby={baslik ? baslikKimligi : undefined}
     >

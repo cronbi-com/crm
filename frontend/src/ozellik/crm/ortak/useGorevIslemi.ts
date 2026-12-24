@@ -77,8 +77,12 @@ export function useNotIslemi(kayitTuru: KayitTuru, kayitKodu: string) {
 
   function kaydet() {
     const metin = taslak.trim();
-    if (metin.length === 0 || ekleme.isPending || !yazabilir) return;
+    if (ekleme.isPending || !yazabilir) return;
     setSonuc(null);
+    if (metin.length === 0) {
+      setHata(t('crm:notlar.once'));
+      return;
+    }
     setHata(null);
     ekleme.mutate(
       { kayit_turu: kayitTuru, kayit_kodu: kayitKodu, metin },
@@ -96,7 +100,10 @@ export function useNotIslemi(kayitTuru: KayitTuru, kayitKodu: string) {
     /** Kullanıcı not yazabiliyorsa doğrudur. İzni sunucu verir. */
     yazabilir,
     taslak,
-    taslakDegistir: setTaslak,
+    taslakDegistir: (metin: string) => {
+      setTaslak(metin);
+      setHata(null);
+    },
     kaydet,
     kaydediyor: ekleme.isPending,
     sonuc: ekleme.isPending ? t('crm:notlar.kaydediliyor') : sonuc,

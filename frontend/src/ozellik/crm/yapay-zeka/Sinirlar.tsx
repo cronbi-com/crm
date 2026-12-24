@@ -52,10 +52,9 @@ export function Sinirlar({ model }: { model: YapayZekaModeli }) {
 
   return (
     <Bolum baslik={t('yapay-zeka:sinirlar.baslik')}>
-      <div className={ortak.cumleler}>
-        <p className={ortak.cumle}>{t('yapay-zeka:sinirlar.aciklama')}</p>
-        <p className={ortak.cumle}>{t('yapay-zeka:sinirlar.sifir')}</p>
-      </div>
+      <p className={ortak.ikincilCumle}>
+        {t('yapay-zeka:sinirlar.aciklama')} {t('yapay-zeka:sinirlar.sifir')}
+      </p>
       <form className={stiller.sinirFormu} onSubmit={gonderildi} noValidate>
         <div className={stiller.sinirAlanlari}>
           {alanlar.map((alan) => (

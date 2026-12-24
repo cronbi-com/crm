@@ -1,0 +1,67 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-24 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "description": "Sohbet sitesinin bağlantı ayarları. İç adres dışındaki değerlerden biri boşsa panel sohbeti göstermez.",
+ "field_order": [
+  "sohbet_adresi",
+  "sohbet_ic_adresi",
+  "sohbet_kaynagi",
+  "sohbet_panel_adresi",
+  "sohbet_imza_anahtari"
+ ],
+ "fields": [
+  {
+   "fieldname": "sohbet_adresi",
+   "fieldtype": "Data",
+   "label": "Sohbet sitesinin adresi",
+   "description": "Örnek: https://chat.ornek.com. Adresin sonuna yol yazmayın."
+  },
+  {
+   "fieldname": "sohbet_ic_adresi",
+   "fieldtype": "Data",
+   "label": "Sohbet sitesinin iç adresi",
+   "description": "İsteğe bağlı. Bu site sohbet sitesine başka bir adresten ulaşıyorsa o adresi yazın. Boşsa üstteki adres kullanılır."
+  },
+  {
+   "fieldname": "sohbet_kaynagi",
+   "fieldtype": "Data",
+   "label": "Bu sitenin sohbetteki kaynak adı",
+   "description": "Sohbet sitesinde bu site için açılan kaynağın adı."
+  },
+  {
+   "fieldname": "sohbet_panel_adresi",
+   "fieldtype": "Data",
+   "label": "Panelin adresi",
+   "description": "Kullanıcının tarayıcıda gördüğü adres. Örnek: https://crm.ornek.com."
+  },
+  {
+   "fieldname": "sohbet_imza_anahtari",
+   "fieldtype": "Password",
+   "label": "İmza anahtarı",
+   "description": "Sohbet sitesindeki kaynakla aynı anahtar. Değer şifreli saklanır ve bir daha gösterilmez."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-24 15:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP Sohbet Ayarlari",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "issingle": 1
+}

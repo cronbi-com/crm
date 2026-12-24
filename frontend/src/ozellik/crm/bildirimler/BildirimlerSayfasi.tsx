@@ -35,17 +35,19 @@ function BildirimListesi({
       {(gorunen) => (
         <ul className={stiller.huniAdimlari} aria-label={etiket}>
           {gorunen.map((bildirim) => (
-            <li key={bildirim.kod} className={stiller.huniAdimi} data-kod={bildirim.kod}>
+            <li key={bildirim.kod} className={stiller.olaySatiri} data-kod={bildirim.kod}>
               <div className={stiller.etiketler}>
                 <DurumEtiketi durum={bildirim.etiket} metin={bildirim.turAdi} />
               </div>
-              <p className={stiller.cumle}>{bildirim.cumle}</p>
-              <p className={stiller.ikincilCumle}>{bildirim.gun}</p>
-              <Link to={bildirim.adres} className={stiller.kayitBaglantisi}>
-                {t('crm:bildirim.kaydiAc', { ad: bildirim.kayitAdi })}
-              </Link>
-              {okunabilir ? (
-                <div className={stiller.eylemler}>
+              <div className={stiller.cumleler}>
+                <p className={stiller.cumle}>{bildirim.cumle}</p>
+                <p className={stiller.ikincilCumle}>{bildirim.gun}</p>
+              </div>
+              <div className={stiller.eylemler}>
+                <Link to={bildirim.adres} className={stiller.kayitBaglantisi}>
+                  {t('crm:bildirim.kaydiAc', { ad: bildirim.kayitAdi })}
+                </Link>
+                {okunabilir ? (
                   <IkincilDugme
                     loading={model.bekleyen === bildirim.kod}
                     disabled={model.bekleyen !== null && model.bekleyen !== bildirim.kod}
@@ -53,8 +55,8 @@ function BildirimListesi({
                   >
                     {t('crm:bildirim.okunduYap')}
                   </IkincilDugme>
-                </div>
-              ) : null}
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>
@@ -67,8 +69,9 @@ function Icerik({ model }: { model: BildirimlerModeli }) {
   const { t } = useTranslation();
   return (
     <>
+      {/* Hiç bildirim yoksa bunu alttaki boş durum söyler. Aynı cümle iki kez yazılmaz. */}
       <p role="status" className={stiller.cumle}>
-        {model.cumle}
+        {model.bos ? '' : model.cumle}
       </p>
       {model.bos ? (
         <BosDurum baslik={t('crm:bildirim.bosBaslik')} aciklama={t('crm:bildirim.bosAciklama')} />
@@ -76,11 +79,6 @@ function Icerik({ model }: { model: BildirimlerModeli }) {
 
       {model.okunmamis.length > 0 ? (
         <Bolum baslik={t('crm:bildirim.okunmamisBasligi')}>
-          <div className={stiller.eylemler}>
-            <AnaDugme loading={model.topluBekliyor} onClick={model.tumunuOku}>
-              {t('crm:bildirim.tumunuOku')}
-            </AnaDugme>
-          </div>
           <BildirimListesi
             bildirimler={model.okunmamis}
             etiket={t('crm:bildirim.okunmamisBasligi')}
@@ -135,6 +133,13 @@ export default function BildirimlerSayfasi({ adresKimligi }: { adresKimligi: str
       <SayfaBasligi
         baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
         aciklama={t(`crm:rotalar.${adresKimligi}.soru`)}
+        eylem={
+          model.durum === 'hazir' && model.okunmamis.length > 0 ? (
+            <AnaDugme loading={model.topluBekliyor} onClick={model.tumunuOku}>
+              {t('crm:bildirim.tumunuOku')}
+            </AnaDugme>
+          ) : null
+        }
       />
       {govde}
     </div>

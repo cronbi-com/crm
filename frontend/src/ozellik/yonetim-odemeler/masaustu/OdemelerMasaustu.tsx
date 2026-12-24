@@ -241,14 +241,6 @@ export function OdemelerMasaustu({ adresKimligi }: { adresKimligi: string }) {
     <div className={stiller.kok}>
       {baslik}
 
-      <OdemelerAkilliSuzgec
-        suzgec={model.suzgec}
-        uygula={(yeni) => {
-          setSeciliNolar([]);
-          void navigate({ to: EKRAN_YOLU, search: yeni });
-        }}
-      />
-
       <div className={stiller.cubuk}>
         <Suzgecler
           suzgec={model.suzgec}
@@ -323,6 +315,17 @@ export function OdemelerMasaustu({ adresKimligi }: { adresKimligi: string }) {
           </Link>
         </BilgiKutusu>
       )}
+
+      {/* Ay açılmadıysa süzülecek talep yoktur. Cümleyle süzme o zaman çizilmez. */}
+      {ozet.talepleriAcik ? (
+        <OdemelerAkilliSuzgec
+          suzgec={model.suzgec}
+          uygula={(yeni) => {
+            setSeciliNolar([]);
+            void navigate({ to: EKRAN_YOLU, search: yeni });
+          }}
+        />
+      ) : null}
 
       <div role="status" className={stiller.sonuc}>
         {gorunenSonuc ? (

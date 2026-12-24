@@ -1,0 +1,57 @@
+/* Kabuğun iskeleti. Yüzeyler gerçek kabukla aynı yerdedir. İçleri boştur. */
+.kok {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+  background: var(--sp-renk-zemin);
+  color: var(--sp-renk-metin);
+}
+
+.ust {
+  box-sizing: content-box;
+  block-size: var(--sp-dokunma-alani);
+  padding-block: var(--sp-bosluk-b2);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-cizgi);
+}
+
+.icerik {
+  flex: 1;
+  min-inline-size: 0;
+  padding: var(--sp-sayfa-kenari);
+}
+
+.alt {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: var(--iskelet-alt-sekme);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-acilir);
+}
+
+.kok[data-yerlesim='masaustu'] {
+  display: grid;
+  grid-template-columns: var(--iskelet-sol-menu) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.kok[data-yerlesim='masaustu'] .menu {
+  grid-row: 1 / -1;
+  background: var(--sp-renk-yuzey);
+  box-shadow: 1px 0 0 var(--sp-renk-ayirici);
+}
+
+.kok[data-yerlesim='masaustu'] .ust {
+  grid-column: 2;
+  padding-block: calc(var(--sp-bosluk-b3) + var(--sp-bosluk-b1));
+}
+
+/* İçerik gerçek sayfadaki gibi ortalanır ve aynı genişlikte kalır. */
+.kok[data-yerlesim='masaustu'] .icerik {
+  grid-column: 2;
+  inline-size: 100%;
+  max-inline-size: 1200px;
+  margin-inline: auto;
+  padding-block-start: var(--sp-bosluk-b6);
+}

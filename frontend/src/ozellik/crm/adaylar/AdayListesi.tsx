@@ -5,14 +5,12 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { DisaAktar } from '../ortak/DisaAktar';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
-import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
-import { GorunumSecici } from '../ortak/GorunumSecici';
+import { ListeDuzeni } from '../ortak/ListeDuzeni';
 import { useGorunum } from '../ortak/useGorunum';
 import { ADAY_GORUNUMLERI, type AdayGorunumu } from './gorunumler';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
@@ -20,7 +18,6 @@ import stiller from '../ortak/crm.module.css';
 import { ADAY_DURUMLARI, ADAY_ETIKETI, adayDurumAdi } from '../ortak/model';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
-import { Suzgec } from '../ortak/Suzgec';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
 import { useAdayListesi, type AdayListesiModeli } from './useAdayListesi';
@@ -113,7 +110,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
 
   let govde: ReactNode;
   if (model.yukleniyor) {
-    govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+    govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.yetkiYok) {
     govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
   } else if (model.hata) {
@@ -137,98 +134,107 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
     ) : (
       <BosDurum baslik={t('crm:adaylar.bos.baslik')} aciklama={t('crm:adaylar.bos.aciklama')} />
     );
+  } else if (gorunum.secili === 'liste') {
+    govde = <Liste model={model} />;
   } else {
     govde = (
-      <GorunumSecici
-        etiket={t('crm:adaylar.gorunum.etiket')}
-        baslik={t('crm:adaylar.gorunum.baslik')}
-        secenekler={ADAY_GORUNUMLERI.map((kod) => ({
-          kod,
-          ad: gorunumAdi(kod),
-          aciklama: gorunumAciklamasi(kod),
-        }))}
-        secili={gorunum.secili}
-        sec={gorunum.sec}
-      >
-        {gorunum.secili === 'liste' ? (
-          <Liste model={model} />
-        ) : (
-          <Suspense fallback={<YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />}>
-            <AdayGorunumleri gorunum={gorunum.secili} kartlar={model.kartlar} />
-          </Suspense>
-        )}
-      </GorunumSecici>
+      <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
+        <AdayGorunumleri gorunum={gorunum.secili} kartlar={model.kartlar} />
+      </Suspense>
     );
   }
 
   const suzgecGorunur = !model.yukleniyor && !model.yetkiYok && !model.hata;
   const izin = useIzinler();
 
+  // Liste ve ayrıntı görünümünde seçili adayın kendi ana düğmesi vardır.
+  const Dugme = gorunum.secili === 'bolunmus' && yerlesim === 'masaustu' ? IkincilDugme : AnaDugme;
+
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`crm:rotalar.${adresKimligi}.soru`)}
-      />
-      {model.ozet.length > 0 ? (
-        <CevapBolumu baslik={model.ozetBasligi}>
-          {model.ozet.map((cumle) => (
-            <p key={cumle}>{cumle}</p>
-          ))}
-        </CevapBolumu>
-      ) : null}
-      {suzgecGorunur ? <IzinBilgisi izin={izin} tur="liste" /> : null}
-      {suzgecGorunur ? (
-        <div className={stiller.eylemler}>
-          {/* Yazamayan kullanıcı ekleme ve içe aktarma düğmesini görmez. İzni sunucu verir. */}
-          {izin.yazabilir ? (
-            <>
-              {/* Liste ve ayrıntı görünümünde seçili adayın kendi ana düğmesi vardır. */}
-              {gorunum.secili === 'bolunmus' && yerlesim === 'masaustu' ? (
-                <IkincilDugme onClick={() => void gezin({ to: '/crm/adaylar/yeni' })}>
-                  {t('crm:yeniAday.ekle')}
-                </IkincilDugme>
-              ) : (
-                <AnaDugme onClick={() => void gezin({ to: '/crm/adaylar/yeni' })}>
-                  {t('crm:yeniAday.ekle')}
-                </AnaDugme>
-              )}
+    <ListeDuzeni
+      baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
+      soru={t(`crm:rotalar.${adresKimligi}.soru`)}
+      ozet={{ baslik: model.ozetBasligi, cumleler: model.ozet }}
+      // Yazamayan kullanıcı ekleme ve içe aktarma düğmesini görmez. İzni sunucu verir.
+      anaEylem={
+        suzgecGorunur && izin.yazabilir ? (
+          <Dugme onClick={() => void gezin({ to: '/crm/adaylar/yeni' })}>
+            {t('crm:yeniAday.ekle')}
+          </Dugme>
+        ) : null
+      }
+      bilgi={suzgecGorunur ? <IzinBilgisi izin={izin} tur="liste" /> : null}
+      suzgec={
+        suzgecGorunur
+          ? {
+              baslik: t('crm:adaylar.suzgec.baslik'),
+              araEtiketi: t('crm:adaylar.suzgec.araEtiketi'),
+              ara: model.suzgec.ara,
+              aramaYap: model.aramaYap,
+              secili: Boolean(model.suzgec.durum || model.suzgec.ara),
+              temizle: model.temizle,
+              etkinSecimler: model.suzgec.durum
+                ? [
+                    t('crm:duzen.etkinSecim', {
+                      ad: t('crm:adaylar.suzgec.durumEtiketi'),
+                      deger: adayDurumAdi(t, model.suzgec.durum),
+                    }),
+                  ]
+                : [],
+              secimler: [
+                <MarkaliSecim
+                  key="durum"
+                  etiket={t('crm:adaylar.suzgec.durumEtiketi')}
+                  value={model.secimDegeri}
+                  onChange={(deger) => model.durumSec(deger)}
+                  options={[
+                    { value: 'hepsi', label: t('crm:adayDurumu.hepsi') },
+                    ...ADAY_DURUMLARI.map((durum) => ({
+                      value: durum,
+                      label: adayDurumAdi(t, durum),
+                    })),
+                  ]}
+                />,
+              ],
+            }
+          : null
+      }
+      gorunum={
+        suzgecGorunur && !model.bos
+          ? {
+              etiket: t('crm:adaylar.gorunum.etiket'),
+              secenekler: ADAY_GORUNUMLERI.map((kod) => ({
+                kod,
+                ad: gorunumAdi(kod),
+                aciklama: gorunumAciklamasi(kod),
+              })),
+              secili: gorunum.secili,
+              sec: gorunum.sec,
+            }
+          : null
+      }
+      dosya={
+        suzgecGorunur ? (
+          <>
+            {izin.yazabilir ? (
               <IkincilDugme onClick={() => void gezin({ to: '/crm/adaylar/ice-aktar' })}>
                 {t('crm:aktarim.iceAktar')}
               </IkincilDugme>
-            </>
-          ) : null}
-          <DisaAktar tur="aday" />
-        </div>
-      ) : null}
-      {suzgecGorunur ? (
-        <Suzgec
-          key={model.suzgec.ara ?? ''}
-          baslik={t('crm:adaylar.suzgec.baslik')}
-          araEtiketi={t('crm:adaylar.suzgec.araEtiketi')}
-          ara={model.suzgec.ara}
-          aramaYap={model.aramaYap}
-          secili={Boolean(model.suzgec.durum || model.suzgec.ara)}
-          temizle={model.temizle}
-        >
-          <MarkaliSecim
-            etiket={t('crm:adaylar.suzgec.durumEtiketi')}
-            value={model.secimDegeri}
-            onChange={(deger) => model.durumSec(deger)}
-            options={[
-              { value: 'hepsi', label: t('crm:adayDurumu.hepsi') },
-              ...ADAY_DURUMLARI.map((durum) => ({ value: durum, label: adayDurumAdi(t, durum) })),
-            ]}
-          />
-        </Suzgec>
-      ) : null}
+            ) : null}
+            <DisaAktar tur="aday" />
+          </>
+        ) : null
+      }
+      altBilgi={
+        model.kartlar.length > 0 ? (
+          <BilgiKutusu baslik={t('crm:adaylar.bilgi.baslik')}>
+            <p className={stiller.cumle}>{t('crm:adaylar.bilgi.tanim')}</p>
+            <p className={stiller.cumle}>{t('crm:adaylar.bilgi.sira')}</p>
+          </BilgiKutusu>
+        ) : null
+      }
+    >
       {govde}
-      {model.kartlar.length > 0 ? (
-        <BilgiKutusu baslik={t('crm:adaylar.bilgi.baslik')}>
-          <p className={stiller.cumle}>{t('crm:adaylar.bilgi.tanim')}</p>
-          <p className={stiller.cumle}>{t('crm:adaylar.bilgi.sira')}</p>
-        </BilgiKutusu>
-      ) : null}
-    </div>
+    </ListeDuzeni>
   );
 }

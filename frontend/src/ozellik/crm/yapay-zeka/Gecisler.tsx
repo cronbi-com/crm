@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -11,11 +10,13 @@ import stiller from './YapayZeka.module.css';
 /**
  * Son geçişler: hangi anahtar yerini hangi anahtara bıraktı, ne zaman ve neden?
  * Geçiş cümlesini sunucu yazar. Ekran yalnız anı gün adıyla ve saatiyle yazar.
- * Geçiş yoksa ekran bunu söyler ve geçişin ne zaman görüneceğini anlatır.
+ * Geçiş yoksa bölüm çizilmez.
  */
 export function Gecisler({ model }: { model: YapayZekaModeli }) {
   const { t } = useTranslation();
   const { gecisler } = model;
+  // Geçiş yoksa söylenecek bir şey yoktur. Boş bölüm yer tutmaz.
+  if (gecisler.durum === 'hazir' && gecisler.bos) return null;
   return (
     <Bolum baslik={t('yapay-zeka:gecisler.baslik')}>
       <p className={ortak.cumle}>{t('yapay-zeka:gecisler.aciklama')}</p>
@@ -27,11 +28,6 @@ export function Gecisler({ model }: { model: YapayZekaModeli }) {
         />
       ) : gecisler.durum !== 'hazir' ? (
         <YukleniyorDurumu metin={t('yapay-zeka:durum.parcaYukleniyor')} />
-      ) : gecisler.bos ? (
-        <BosDurum
-          baslik={t('yapay-zeka:gecisler.bos')}
-          aciklama={t('yapay-zeka:gecisler.bosAciklama')}
-        />
       ) : (
         <>
           <p className={ortak.cumle}>{gecisler.toplamCumlesi}</p>

@@ -7,7 +7,7 @@
 .sayfa {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-bolum-arasi);
+  gap: var(--sp-bosluk-b6);
   min-inline-size: 0;
   container-type: inline-size;
 }
@@ -50,13 +50,12 @@
   min-inline-size: 0;
 }
 
-/* Kayıt sayfasının gövdesi. Geniş ekranda satırlar okunur uzunlukta kalır. */
+/* Kayıt sayfasının gövdesi. İçindeki iki sütun satırları okunur uzunlukta tutar. */
 .kayit {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-bolum-arasi);
+  gap: var(--sp-bosluk-b6);
   inline-size: 100%;
-  max-inline-size: 52rem;
   min-inline-size: 0;
 }
 
@@ -343,6 +342,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Açık ve tamamlanan görev seçimi. Geniş ekranda cümle seçimin yanında durur. */
+.gorevSecimi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  align-items: center;
+}
+
+.gorevSecimi > :first-child {
+  flex: 0 1 26rem;
+}
+
 /* Görevler. Her satır bir onay kutusudur. Satırları ince çizgi ayırır. */
 .gorevler {
   display: flex;
@@ -401,6 +412,11 @@
   font-weight: var(--sp-agirlik-orta);
 }
 
+/* Boş durum satırı yer tutmaz. Ağaçta kalır: ekran okuyucu ilk sonucu böyle duyar. */
+.durumSatiri:empty {
+  position: absolute;
+}
+
 /* Sessiz durum satırı. İşlemin sonucunu yazar. */
 .durumSatiri {
   margin: 0;
@@ -443,12 +459,6 @@
 
 .balonUstu {
   font-weight: var(--sp-agirlik-orta);
-}
-
-.notAlani {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b2);
 }
 
 .sender.sender {
@@ -1003,4 +1013,63 @@ button.takvimGunu {
 
 .cizelgeHucresi[data-isaret='sure'] {
   font-weight: var(--sp-agirlik-normal);
+}
+
+/* Olay satırı: tür, cümle ve gün. Dar alanda alt alta, geniş alanda tek satırdadır. */
+.olaySatiri {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b5);
+  padding-block: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.olaySatiri + .olaySatiri {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+
+@container (min-width: 52rem) {
+  .olaySatiri {
+    grid-template-columns: 12rem minmax(0, 1fr) minmax(12rem, auto);
+    align-items: center;
+  }
+}
+
+/* Süzgeç satırı: seçimler okunur genişlikte yan yana durur. */
+.suzgecSatiri {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--sp-bosluk-b3);
+  align-items: end;
+  max-inline-size: 48rem;
+}
+
+/* İki sütuna ayrılmayan kayıt sayfası okunur genişlikte kalır. */
+.kayit:not(:has([data-iki-sutun])) {
+  max-inline-size: 52rem;
+}
+
+/* Aşama işi: ana düğme ve seçim kutusu yan yana. Kutu içeriği kadar yer tutar. */
+.asamaSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  align-items: flex-end;
+}
+
+.asamaSecimi {
+  flex: 0 1 15rem;
+  min-inline-size: min(100%, 13rem);
+}
+
+/* Yalnız ekran okuyucunun okuduğu başlık. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

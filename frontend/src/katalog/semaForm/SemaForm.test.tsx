@@ -359,3 +359,36 @@ describe('SemaForm', () => {
     });
   });
 });
+
+describe('SemaForm grupları', () => {
+  const sema = {
+    type: 'object',
+    properties: {
+      ad: { type: 'string', title: 'Ad' },
+      adres: { type: 'string', title: 'Adres' },
+      yeni: { type: 'string', title: 'Yeni alan' },
+    },
+  } as const;
+
+  it('alanları başlıklara ayırır, gruplanmayan alanı kaybetmez', () => {
+    render(
+      <SemaForm
+        sema={sema}
+        onGonder={() => undefined}
+        gonderEtiketi="Kaydedin"
+        gruplar={[
+          { baslik: 'Kişi', alanlar: ['ad', 'olmayan'] },
+          { baslik: 'Yer', alanlar: ['adres'] },
+          { baslik: 'Boş grup', alanlar: ['hic'] },
+        ]}
+        digerBasligi="Diğer ayarlar"
+      />,
+    );
+    const kisi = screen.getByRole('group', { name: 'Kişi' });
+    expect(within(kisi).getByLabelText('Ad')).toBeInTheDocument();
+    expect(within(kisi).queryByLabelText('Adres')).not.toBeInTheDocument();
+    const diger = screen.getByRole('group', { name: 'Diğer ayarlar' });
+    expect(within(diger).getByLabelText('Yeni alan')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Boş grup' })).not.toBeInTheDocument();
+  });
+});

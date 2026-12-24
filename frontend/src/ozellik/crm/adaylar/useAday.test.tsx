@@ -115,7 +115,7 @@ describe('useAday', () => {
     expect(sonra.notlar[0]?.metin).toBe('Yarın sabah arayacağım.');
     expect(sonra.notlar[0]?.siz).toBe(true);
     expect(sonra.notIslemi.taslak).toBe('');
-    expect(sonra.notIslemi.sonuc).toBe('Notu kaydettiniz.');
+    expect(sonra.notIslemi.sonuc).toBe('Notunuz eklendi. Başka bir not ekleyebilirsiniz.');
   });
 
   it('boş notu göndermez', async () => {

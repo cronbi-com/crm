@@ -51,9 +51,10 @@
   min-inline-size: 0;
 }
 
+/* Sol ve sağ dolgu eşittir. Böylece asistan düğmesinin iki yanındaki boşluk aynı olur. */
 .satirSonu {
   flex: none;
-  padding-inline-end: var(--sp-bosluk-b2);
+  padding-inline: var(--sp-bosluk-b2);
 }
 
 /*

@@ -194,7 +194,7 @@ for (const tema of ['aydinlik', 'karanlik'] as const) {
     });
 
     for (const [ad, yol, secici] of [
-      ['sekme paneli', '/crm/gorevler', '[role="tabpanel"][tabindex]'],
+      ['sekme paneli', '/crm/gorevler', '[role="tabpanel"][tabindex="0"]'],
       ['tablo bölgesi', '/hakedis', '[role="region"][tabindex]'],
     ] as const) {
       test(`ekrandan uzun ${ad} odak alınca çizgi ekranın içinde görünür`, async ({

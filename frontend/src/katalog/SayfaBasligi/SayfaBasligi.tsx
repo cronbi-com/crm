@@ -14,6 +14,8 @@ export interface SayfaBasligiOzellikleri {
   aciklama?: string;
   /** Başlığın üstündeki yuva. Örneğin geri bağlantısı. */
   ust?: ReactNode;
+  /** Sayfanın ana eylemi. Geniş ekranda başlığın sağında, telefonda sorunun altında durur. */
+  eylem?: ReactNode;
   /**
    * Kapsam çubuğu. Varsayılan olarak açıktır ve yönlendiriciden kurulur.
    * `false` verilirse çizilmez. Yönlendirici yoksa da çizilmez.
@@ -41,6 +43,7 @@ export function SayfaBasligi({
   baslik,
   aciklama,
   ust,
+  eylem,
   kapsam = true,
   kapsamAyi,
   ai,
@@ -59,6 +62,7 @@ export function SayfaBasligi({
     <header
       className={stiller.kok}
       data-yogun={yogun || undefined}
+      data-eylemli={eylem ? '' : undefined}
       {...aiOznitelikleri('sayfa-basligi', ai, tanim.ai.eylemler)}
     >
       {ust ? <div className={stiller.ust}>{ust}</div> : null}
@@ -67,6 +71,7 @@ export function SayfaBasligi({
       </h1>
       {aciklama ? <p className={stiller.aciklama}>{aciklama}</p> : null}
       {kapsam && yonlendirici ? <SayfaKapsami ay={kapsamAyi} /> : null}
+      {eylem ? <div className={stiller.eylem}>{eylem}</div> : null}
     </header>
   );
 }

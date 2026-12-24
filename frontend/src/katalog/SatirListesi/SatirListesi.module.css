@@ -79,12 +79,12 @@
 
 /*
  * Düğmenin yuvası. Üst dolgu satırın dolgusuyla aynıdır. Böylece düğme ilk satırla hizalanır.
- * Sağ dolgu küçüktür. Dokunma alanı satırın içinde kalır.
+ * Sol ve sağ dolgu eşittir. Böylece dairenin iki yanındaki boşluk aynı olur.
  */
 .satirSonu {
   flex: none;
   padding-block: var(--sp-bosluk-b4);
-  padding-inline-end: var(--sp-bosluk-b2);
+  padding-inline: var(--sp-bosluk-b2);
 }
 
 /* Bağlantılı satırda üzerine gelme tonu bütün satırı kaplar. Düğmenin yanı da tonlanır. */

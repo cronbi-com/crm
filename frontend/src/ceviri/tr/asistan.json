@@ -12,7 +12,8 @@
     "kuralAciklama": "Bu cevap sabit kurallarla üretildi. Yapay zekâ kullanılmadı.",
     "yapayZeka": "Yapay zekâ cevabı",
     "yapayZekaAciklama": "Bu cevabı yapay zekâ yazdı. Kaynakları kontrol edin.",
-    "yalnizTaslak": "Asistan yalnız taslak hazırlar. Ödeme yapamaz ve kural yayınlayamaz."
+    "yalnizTaslak": "Asistan yalnız taslak hazırlar. Ödeme yapamaz ve kural yayınlayamaz.",
+    "kisa": "Bu bir örnektir. Asistan yapay zekâ kullanmaz."
   },
   "niyet": {
     "baslik": "Ne yapmak istiyorsunuz?",
@@ -65,8 +66,6 @@
     }
   },
   "panel": {
-    "selam": "Merhaba. Size nasıl yardım edebilirim?",
-    "selamAciklama": "Aşağıdan önerilen bir adımı seçin ya da kendi sorunuzu yazın.",
     "onerilerBasligi": "Sonraki adımlar",
     "konusmalarBasligi": "Konuşmalar",
     "yeniKonusma": "Yeni konuşma",

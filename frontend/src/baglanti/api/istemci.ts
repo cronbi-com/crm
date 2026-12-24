@@ -107,6 +107,22 @@ export function istemciOlustur(kok: string = varsayilanKok()) {
   return istemci;
 }
 
+/**
+ * Gövdesi olmayan bir POST isteği gönderir ve ham yanıtı döner. CSRF belirteci eklenir.
+ * Sözleşmede yanıtı isteğe bağlı olan uçlar içindir. Örnek: sohbet kodu. Hata fırlatmaz.
+ */
+export function govdesizGonder(yol: string): Promise<Response> {
+  const basliklar = new Headers();
+  const belirtec = csrfOkuyucu();
+  if (belirtec) basliklar.set('X-Frappe-CSRF-Token', belirtec);
+  const istek = new Request(`${varsayilanKok()}${yol}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: basliklar,
+  });
+  return (getirici ?? globalThis.fetch)(istek);
+}
+
 export type ApiIstemcisi = ReturnType<typeof istemciOlustur>;
 
 /** Uygulamanın kullandığı istemci. */

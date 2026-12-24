@@ -17,7 +17,7 @@ export default function YardimSayfasi({ adresKimligi }: { adresKimligi: string }
         baslik={t(`yardim:rotalar.${adresKimligi}.baslik`)}
         aciklama={t(`yardim:rotalar.${adresKimligi}.soru`)}
       />
-      <CevapBolumu ai={yardimAi(t, t('yardim:ai.ozet'))}>
+      <CevapBolumu yogun ai={yardimAi(t, t('yardim:ai.ozet'))}>
         <p>{model.cevap.ana}</p>
         <p>{model.cevap.ek}</p>
       </CevapBolumu>

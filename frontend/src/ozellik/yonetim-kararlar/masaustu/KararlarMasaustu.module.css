@@ -103,7 +103,8 @@
 .satirKabi {
   display: flex;
   align-items: center;
-  gap: var(--sp-bosluk-b1);
+  /* Aralık sağ dolguyla aynıdır. Böylece asistan düğmesinin iki yanındaki boşluk eşit olur. */
+  gap: var(--sp-bosluk-b2);
   padding-inline-end: var(--sp-bosluk-b2);
   border-radius: var(--sp-yaricap-buyuk);
   background: transparent;

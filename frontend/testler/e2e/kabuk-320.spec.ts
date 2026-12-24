@@ -364,8 +364,10 @@ async function katmanDursun(page: Page): Promise<void> {
 test.describe('Katmanlar, 320 × 480 piksel', () => {
   test('açılan seçim listesi ekranın içinde kalır ve kendi kutusunu örtmez', async ({ page }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak', genislik: TELEFON });
+    // Telefonda seçimler "Listeyi ayarlayın" bölümündedir.
+    await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
     await durul(page);
-    const kutu = page.locator('main [role=combobox]:visible').first();
+    const kutu = page.getByRole('combobox', { name: 'Adayın durumu' });
     await kutu.scrollIntoViewIfNeeded();
     await kutu.click();
     const liste = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
@@ -932,8 +934,10 @@ test.describe('Dokunmatik ekran: kaba işaretçi', () => {
     page,
   }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak', genislik: TELEFON });
+    // Telefonda seçimler "Listeyi ayarlayın" bölümündedir.
+    await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
     await durul(page);
-    const kutu = page.locator('main [role=combobox]:visible').first();
+    const kutu = page.getByRole('combobox', { name: 'Adayın durumu' });
     await kutu.scrollIntoViewIfNeeded();
     await kutu.tap();
     const liste = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
@@ -1049,8 +1053,10 @@ test.describe('Seçim listesi açıkken', () => {
 
   test('ekranın boyu değişince açık liste yeniden yerleşir', async ({ page }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak', genislik: TELEFON });
+    // Telefonda seçimler "Listeyi ayarlayın" bölümündedir.
+    await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
     await durul(page);
-    const kutu = page.locator('main [role=combobox]:visible').first();
+    const kutu = page.getByRole('combobox', { name: 'Adayın durumu' });
     await kutu.scrollIntoViewIfNeeded();
     await kutu.click();
     await expect(

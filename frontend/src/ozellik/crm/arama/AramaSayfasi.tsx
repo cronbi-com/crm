@@ -3,11 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { KayitKarti } from '../ortak/parcalar';
-import { Suzgec } from '../ortak/Suzgec';
+import { ListeDuzeni } from '../ortak/ListeDuzeni';
 import { useArama } from './useArama';
 
 /**
@@ -21,7 +20,7 @@ export default function AramaSayfasi({ adresKimligi }: { adresKimligi: string })
 
   let govde: ReactNode = null;
   if (model.yukleniyor) {
-    govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+    govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.hata) {
     govde = (
       <HataDurumu
@@ -48,20 +47,19 @@ export default function AramaSayfasi({ adresKimligi }: { adresKimligi: string })
   }
 
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`crm:rotalar.${adresKimligi}.soru`)}
-      />
-      <Suzgec
-        baslik={t('crm:arama.suzgecBasligi')}
-        araEtiketi={t('crm:arama.araEtiketi')}
-        ara={model.ara}
-        aramaYap={model.aramaYap}
-        secili={Boolean(model.ara)}
-        temizle={model.temizle}
-        temizleEtiketi={t('crm:arama.temizle')}
-      />
+    <ListeDuzeni
+      baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
+      soru={t(`crm:rotalar.${adresKimligi}.soru`)}
+      suzgec={{
+        baslik: t('crm:arama.suzgecBasligi'),
+        araEtiketi: t('crm:arama.araEtiketi'),
+        ara: model.ara,
+        aramaYap: model.aramaYap,
+        secili: Boolean(model.ara),
+        temizle: model.temizle,
+        temizleEtiketi: t('crm:arama.temizle'),
+      }}
+    >
       {/*
         Sonuçlar kendi başlığının altında durur. Sayı cümlesi ve liste aynı bölümdedir.
         Arama yapılmadıysa başlık görünmez, yalnız ipucu cümlesi görünür.
@@ -81,6 +79,6 @@ export default function AramaSayfasi({ adresKimligi }: { adresKimligi: string })
           {model.durumCumlesi}
         </p>
       )}
-    </div>
+    </ListeDuzeni>
   );
 }

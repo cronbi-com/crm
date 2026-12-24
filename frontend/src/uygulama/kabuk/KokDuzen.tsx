@@ -2,7 +2,6 @@ import { Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOturum } from '@/baglanti/oturum';
-import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { adresBul } from '@/uygulama/adresler';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
@@ -10,6 +9,7 @@ import { KapsamSaglayici } from '@/uygulama/hooks/useKapsam';
 import { AcikDuzen } from './AcikDuzen';
 import { IcerigeGecis } from './IcerigeGecis';
 import { Kabuk } from './Kabuk';
+import { KabukIskeleti } from './KabukIskeleti';
 import { OrnekVeriSeridi } from './OrnekVeriSeridi';
 
 const GIRIS_YOLU = adresBul('giris')?.yol ?? '/giris';
@@ -28,11 +28,7 @@ function OturumKorumasi({ children }: { children: ReactNode }) {
   // Yönlendirme sürerken konum yeni sayfayı gösterir. Bu sırada yeniden yönlendirme yapılmaz.
   // Yoksa dönüş adresi kendi içine eklenir ve döngü olur.
   if (yukleniyor || (hata && yol === SORUN_YOLU)) {
-    return (
-      <AcikDuzen>
-        <YukleniyorDurumu />
-      </AcikDuzen>
-    );
+    return <KabukIskeleti />;
   }
   if (hata) {
     return <Navigate to={SORUN_YOLU} search={{ donus: adres }} replace />;

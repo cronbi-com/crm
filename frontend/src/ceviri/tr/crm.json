@@ -215,7 +215,7 @@
     },
     "suzgec": {
       "baslik": "Adayları süzün",
-      "durumEtiketi": "Hangi durumdaki adayları görmek istiyorsunuz?",
+      "durumEtiketi": "Adayın durumu",
       "araEtiketi": "Ad ya da kurum yazın"
     },
     "liste": {
@@ -237,7 +237,6 @@
     },
     "gorunum": {
       "etiket": "Adayları nasıl görmek istiyorsunuz?",
-      "baslik": "Görünüm",
       "aciklama": {
         "liste": "Liste, adayları sıradaki işine göre dizer.",
         "tablo": "Tablo, bütün adayları alt alta gösterir.",
@@ -358,7 +357,6 @@
     },
     "gorunum": {
       "etiket": "Görevleri nasıl görmek istiyorsunuz?",
-      "baslik": "Görünüm",
       "aciklama": {
         "liste": "Liste, görevleri gününe göre gruplar.",
         "tablo": "Tablo, görevleri alt alta gösterir.",
@@ -419,11 +417,14 @@
     "gunluk": "Not günlüğü",
     "yazEtiketi": "Yeni not",
     "yerTutucu": "Notunuzu yazın",
-    "kaydet": "Notu kaydedin",
     "kaydediliyor": "Not kaydediliyor.",
-    "kaydedildi": "Notu kaydettiniz.",
-    "siz": "Siz",
-    "tarih": "{{tarih}} günü yazıldı."
+    "kaydedildi": "Notunuz eklendi. Başka bir not ekleyebilirsiniz.",
+    "tarih": "{{tarih}} günü yazdı.",
+    "sayi": "Bu kayıtta {{sayi}} not var.",
+    "sizin": "Bu not sizin.",
+    "ekle": "Notu ekleyin",
+    "ipucu": "Birden çok not ekleyebilirsiniz. Her not ayrı durur. Enter tuşu notu ekler.",
+    "once": "Önce notunuzu yazın."
   },
   "gecmis": {
     "baslik": "Geçmiş",
@@ -534,7 +535,6 @@
     },
     "gorunum": {
       "etiket": "Kişileri nasıl görmek istiyorsunuz?",
-      "baslik": "Görünüm",
       "aciklama": {
         "liste": "Liste, kişileri ada göre dizer.",
         "tablo": "Tablo, bütün kişileri alt alta gösterir.",
@@ -616,7 +616,6 @@
     },
     "gorunum": {
       "etiket": "Kurumları nasıl görmek istiyorsunuz?",
-      "baslik": "Görünüm",
       "aciklama": {
         "liste": "Liste, kurumları ada göre dizer.",
         "tablo": "Tablo, bütün kurumları alt alta gösterir.",
@@ -687,8 +686,7 @@
   },
   "gorunum": {
     "secim": {
-      "etiket": "Fırsatları nasıl görmek istiyorsunuz?",
-      "baslik": "Görünüm"
+      "etiket": "Fırsatları nasıl görmek istiyorsunuz?"
     },
     "ad": {
       "pano": "Pano",
@@ -993,7 +991,14 @@
       },
       "ucBasligi": "Uç noktaları",
       "ucAciklama": "Sunucu bu adresleri ayarlardan türetir. Adresleri Mailgun panelinde de kullanırsınız.",
-      "uclar": "Uç noktaları"
+      "uclar": "Uç noktaları",
+      "grup": {
+        "gonderim": "Gönderen bilgileri",
+        "baglanti": "Mailgun bağlantısı",
+        "firma": "İmza ve firma bilgileri",
+        "yardim": "Yardım ekranındaki kişiler",
+        "diger": "Diğer ayarlar"
+      }
     },
     "imza": {
       "duzenle": "İmzanızı düzenleyin",
@@ -1203,7 +1208,8 @@
     "reddet": "Ödemeyi reddedin",
     "bildirildi": "Ödemeyi bildirdiniz. Bildirim onay bekliyor.",
     "onaylandi": "Ödemeyi onayladınız. Abonelik süresi uzadı.",
-    "reddedildi": "Ödemeyi reddettiniz."
+    "reddedildi": "Ödemeyi reddettiniz.",
+    "durumBasligi": "Aboneliğin durumu"
   },
   "destek": {
     "ozetBasligi": "Destek özeti",
@@ -1218,10 +1224,10 @@
     "suzgec": {
       "baslik": "Talepleri süzün",
       "araEtiketi": "Konu, müşteri ya da talep kodu yazın",
-      "durum": "Hangi durumdaki talepleri görmek istiyorsunuz?",
+      "durum": "Talebin durumu",
       "butunDurumlar": "Bütün durumlar",
-      "kapsam": "Kimin taleplerini görmek istiyorsunuz?",
-      "oncelik": "Hangi öncelikteki talepleri görmek istiyorsunuz?",
+      "kapsam": "Talebin sorumlusu",
+      "oncelik": "Talebin önceliği",
       "butunOncelikler": "Bütün öncelikler"
     },
     "kapsam": {
@@ -1242,7 +1248,6 @@
     },
     "gorunum": {
       "etiket": "Talepleri nasıl görmek istiyorsunuz?",
-      "baslik": "Görünüm",
       "tablo": "Tablo, talepleri alt alta gösterir. Yanıt bekleyen talep en üsttedir.",
       "pano": "Pano, talepleri durumuna göre dizer.",
       "bolunmus": "Bu görünüm listeyi ve seçtiğiniz talebi birlikte gösterir.",
@@ -1518,5 +1523,10 @@
       "bildirim": "{{toplam}} bildirimin hepsi görünüyor.",
       "grup": "{{toplam}} grubun hepsi görünüyor."
     }
+  },
+  "duzen": {
+    "ayarla": "Listeyi ayarlayın",
+    "dosyaAktar": "Dosya aktarın",
+    "etkinSecim": "{{ad}}: {{deger}}"
   }
 }

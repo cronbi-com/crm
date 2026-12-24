@@ -13,11 +13,20 @@ import stiller from './crm.module.css';
 import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from './model';
 
 /** Başlıklı bölüm. Başlık bölümün erişilebilir adıdır. */
-export function Bolum({ baslik, children }: { baslik: string; children: ReactNode }) {
+export function Bolum({
+  baslik,
+  gizliBaslik = false,
+  children,
+}: {
+  baslik: string;
+  /** Sayfanın tek bölümünde başlık görünmez. Ekran okuyucu yine okur ve başlık sırası bozulmaz. */
+  gizliBaslik?: boolean;
+  children: ReactNode;
+}) {
   const kimlik = useId();
   return (
     <section className={stiller.bolum} aria-labelledby={kimlik}>
-      <h2 id={kimlik} className={stiller.bolumBasligi}>
+      <h2 id={kimlik} className={gizliBaslik ? stiller.gizli : stiller.bolumBasligi}>
         {baslik}
       </h2>
       {children}

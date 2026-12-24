@@ -72,10 +72,6 @@ export function NiyetYuzeyi({
         {t('asistan:niyet.baslik')}
       </h2>
       <KipSecimi kip={vm.kip} kipler={vm.kipler} kipSec={vm.kipSec} />
-      <p id={aciklama} className={stiller.aciklama}>
-        {vm.kipAciklamasi}
-      </p>
-      <KapsamCipleri cipler={vm.cipler} cipDegistir={vm.cipDegistir} />
       {vm.kip === 'ara' && vm.kayitAramasiVar ? (
         <>
           <KayitArama
@@ -92,6 +88,10 @@ export function NiyetYuzeyi({
       ) : (
         soruKutusu()
       )}
+      <p id={aciklama} className={stiller.aciklama}>
+        {vm.kipAciklamasi}
+      </p>
+      <KapsamCipleri cipler={vm.cipler} cipDegistir={vm.cipDegistir} />
       {vm.aramaSonuclari ? (
         <AramaSonuclari
           sonuclar={vm.aramaSonuclari}

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { govdesizGonder } from '@/baglanti/api/istemci';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { useTemaModu, type TemaModu } from '@/tasarim';
 import stiller from './sohbet.module.css';
@@ -9,9 +10,13 @@ import stiller from './sohbet.module.css';
  * Tarayıcı modülü çalışma anında yükler. Böylece sohbet bu uygulamanın paketine girmez.
  */
 const MODUL_ADRESI = `${import.meta.env.BASE_URL}sohbet-modul/`;
-const SOHBET_ADRESI = (import.meta.env.VITE_SOHBET_ADRESI as string | undefined) ?? '';
-/** Backend bu uçta, giriş yapmış kişi için sohbet sitesinden tek kullanımlık kod ister. */
-const KOD_UCU = (import.meta.env.VITE_SOHBET_KOD_UCU as string | undefined) ?? '/api/v1/sohbet/kod';
+/**
+ * Yerel denemede sohbet sitesinin adresi ve kod ucu ortamdan verilebilir.
+ * Kurulu sitede ikisi de boştur: adresi ve kodu CRM'in kendi sunucusu verir.
+ * Böylece tek derleme her sitede çalışır.
+ */
+const YEREL_ADRES = (import.meta.env.VITE_SOHBET_ADRESI as string | undefined) ?? '';
+const YEREL_KOD_UCU = (import.meta.env.VITE_SOHBET_KOD_UCU as string | undefined) ?? '';
 
 type ModulTemasi = 'acik' | 'koyu';
 
@@ -54,12 +59,33 @@ function modulYukle(): Promise<SohbetModulu> {
   });
 }
 
-async function kodAl(): Promise<string | null> {
+interface SohbetGirisi {
+  kod: string;
+  /** Sohbet sitesinin adresi, örneğin "https://chat.ornek.com". */
+  adres: string;
+}
+
+/** Yalnız http ve https adresi kabul edilir. Yol ve sorgu atılır. */
+function siteAdresi(deger: unknown): string | null {
+  if (typeof deger !== 'string') return null;
   try {
-    const yanit = await fetch(KOD_UCU, { method: 'POST', credentials: 'include' });
+    const adres = new URL(deger);
+    return adres.protocol === 'https:' || adres.protocol === 'http:' ? adres.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Giriş yapmış kişi için tek kullanımlık kod ister. Kod alınamazsa `null` döner. */
+async function girisIste(): Promise<SohbetGirisi | null> {
+  try {
+    const yanit = YEREL_KOD_UCU
+      ? await fetch(YEREL_KOD_UCU, { method: 'POST', credentials: 'include' })
+      : await govdesizGonder('/sohbet/kod');
     if (!yanit.ok) return null;
-    const govde = (await yanit.json()) as { kod?: unknown };
-    return typeof govde.kod === 'string' ? govde.kod : null;
+    const govde = (await yanit.json()) as { kod?: unknown; adres?: unknown };
+    const adres = siteAdresi(YEREL_ADRES || govde.adres);
+    return typeof govde.kod === 'string' && adres ? { kod: govde.kod, adres } : null;
   } catch {
     return null;
   }
@@ -69,7 +95,7 @@ async function kodAl(): Promise<string | null> {
 export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const kap = useRef<HTMLDivElement>(null);
-  const [kapali, kapaliAyarla] = useState(!SOHBET_ADRESI);
+  const [durum, durumAyarla] = useState<'aciliyor' | 'acik' | 'kapali'>('aciliyor');
   const tema = modulTemasi(useTemaModu());
   // Modül bir kez bağlanır. Tema sonradan değişirse bağlantı yenilenmez, modüle yalnız yeni tema bildirilir.
   const sonTema = useRef(tema);
@@ -77,22 +103,37 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
 
   useEffect(() => {
     const oge = kap.current;
-    if (!SOHBET_ADRESI || !oge) return;
+    if (!oge) return;
     let baglanti: SohbetBaglantisi | undefined;
     let iptal = false;
-    modulYukle()
-      .then((modul) => {
-        if (iptal) return;
-        baglanti = modul.sohbetModulunuBagla(oge, {
-          sohbetAdresi: SOHBET_ADRESI,
-          modulAdresi: MODUL_ADRESI,
-          tema: sonTema.current,
-          kodAl,
-          gizle: () => kapaliAyarla(true),
-        });
-        baglantiKutusu.current = baglanti;
-      })
-      .catch(() => kapaliAyarla(true));
+    const kapat = () => {
+      if (!iptal) durumAyarla('kapali');
+    };
+    void (async () => {
+      const giris = await girisIste();
+      if (iptal) return;
+      if (!giris) {
+        kapat();
+        return;
+      }
+      const modul = await modulYukle();
+      if (iptal) return;
+      // İlk kod zaten elimizdedir. Oturum yenilenirken modül yeni kod ister.
+      let ilkKod: string | null = giris.kod;
+      baglanti = modul.sohbetModulunuBagla(oge, {
+        sohbetAdresi: giris.adres,
+        modulAdresi: MODUL_ADRESI,
+        tema: sonTema.current,
+        kodAl: async () => {
+          const kod = ilkKod ?? (await girisIste())?.kod ?? null;
+          ilkKod = null;
+          return kod;
+        },
+        gizle: kapat,
+      });
+      baglantiKutusu.current = baglanti;
+      durumAyarla('acik');
+    })().catch(kapat);
     return () => {
       iptal = true;
       baglantiKutusu.current = undefined;
@@ -130,7 +171,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
       gozlemci.disconnect();
       window.removeEventListener('resize', olc);
     };
-  }, [kapali]);
+  }, [durum]);
 
   return (
     <div className={stiller.sayfa}>
@@ -138,11 +179,12 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
         baslik={t(`sohbet:rotalar.${adresKimligi}.baslik`)}
         aciklama={t(`sohbet:rotalar.${adresKimligi}.soru`)}
       />
-      {kapali ? (
-        <p className={stiller.durum}>{t('sohbet:kapali')}</p>
-      ) : (
-        <div ref={kap} className={stiller.kap} />
+      {durum === 'acik' ? null : (
+        <p className={stiller.durum} role="status">
+          {durum === 'kapali' ? t('sohbet:kapali') : t('sohbet:yukleniyor')}
+        </p>
       )}
+      <div ref={kap} className={stiller.kap} hidden={durum !== 'acik'} />
     </div>
   );
 }

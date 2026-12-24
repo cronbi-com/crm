@@ -24,7 +24,7 @@ export function GenelDurum({ model, soru, anahtarEkle }: GenelDurumOzellikleri) 
   const ai = ekranAi('yapay-zeka-ayari', 'site', t('yapay-zeka:konu'), model.ornekVeri);
   const salterIsi = model.bekleyen?.hedef === 'genel';
   return (
-    <CevapBolumu baslik={soru} ai={ai} aiDugmesi={false}>
+    <CevapBolumu yogun baslik={soru} ai={ai} aiDugmesi={false}>
       <p className={stiller.genelCumle} data-genel-cumle="">
         {model.genel.cumle}
       </p>
@@ -48,7 +48,6 @@ export function GenelDurum({ model, soru, anahtarEkle }: GenelDurumOzellikleri) 
           <DurumEtiketi durum="taslak" metin={t('yapay-zeka:ornekVeriEtiketi')} />
         ) : null}
       </div>
-      <p className={stiller.koyuYardim}>{t('yapay-zeka:genel.salterAciklama')}</p>
       {model.onay?.tur === 'salter-kapat' ? (
         <OnayKutusu
           baslik={t('yapay-zeka:genel.kapatOnayBaslik')}

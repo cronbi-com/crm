@@ -3,7 +3,6 @@
   flex-direction: column;
   gap: var(--sp-bosluk-b4);
   min-width: 0;
-  padding-block: var(--sp-bosluk-b5);
   font-size: var(--sp-yazi-govde);
   line-height: var(--sp-satir-govde);
   color: var(--sp-renk-metin);
@@ -33,8 +32,125 @@
  */
 @media (prefers-reduced-motion: no-preference) {
   .kok :global(.ant-skeleton-active .ant-skeleton-title),
-  .kok :global(.ant-skeleton-active .ant-skeleton-paragraph > li) {
+  .kok :global(.ant-skeleton-active .ant-skeleton-paragraph > li),
+  .kok :global(.ant-skeleton-active .ant-skeleton-node) {
     animation-duration: calc(var(--sp-sure-uzun-acilis) * 6);
     animation-timing-function: var(--sp-egri);
+  }
+}
+
+/* Kutu iskeleti: antd düğümü sınıfın verdiği boyu ve genişliği doldurur. */
+.kutu.kutu {
+  display: block;
+  inline-size: 100%;
+}
+
+.kutu.kutu > :global(.ant-skeleton-node) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: 100%;
+  border-radius: var(--sp-yaricap-kucuk);
+}
+
+.baslik.baslik {
+  block-size: var(--sp-bosluk-b6);
+  max-inline-size: 14rem;
+}
+
+.soru.soru {
+  block-size: var(--sp-bosluk-b5);
+  max-inline-size: 22rem;
+}
+
+.arac.arac {
+  block-size: var(--sp-dokunma-alani);
+  max-inline-size: 28rem;
+}
+
+.ozet.ozet {
+  block-size: calc(var(--sp-dokunma-alani) * 3);
+}
+
+.kartAdi.kartAdi {
+  block-size: var(--sp-bosluk-b5);
+  max-inline-size: 60%;
+}
+
+.satir.satir {
+  block-size: var(--sp-bosluk-b4);
+  max-inline-size: 85%;
+}
+
+.etiket.etiket {
+  block-size: var(--sp-bosluk-b5);
+  max-inline-size: 6rem;
+}
+
+.sayfa,
+.sutun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.iskelet {
+  container-type: inline-size;
+}
+
+/* Kart ızgarası gerçek listeyle aynı eşiklerde sütun açar: 44 ve 68 rem. */
+.kartlar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b3);
+}
+
+.kart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+}
+
+/* Ayar satırları: solda ad, sağda düğme yeri. */
+.ayarSatiri {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8rem);
+  gap: var(--sp-bosluk-b4);
+  padding-block: var(--sp-bosluk-b4);
+}
+
+.ayarSatiri + .ayarSatiri {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+
+.ayarSatiri > .etiket.etiket {
+  block-size: var(--sp-dokunma-alani);
+  max-inline-size: none;
+}
+
+.kayit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b6);
+}
+
+@container (min-width: 44rem) {
+  .kartlar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 56rem) {
+  .kayit {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+  }
+}
+
+@container (min-width: 68rem) {
+  .kartlar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

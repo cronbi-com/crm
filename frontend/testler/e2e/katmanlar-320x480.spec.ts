@@ -209,9 +209,8 @@ const KATMANLAR: readonly Katman[] = [
     rol: 'ortak',
     secici: '.ant-select-dropdown',
     ac: async (page) => {
-      await page
-        .getByRole('combobox', { name: 'Hangi durumdaki adayları görmek istiyorsunuz?' })
-        .click();
+      await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
+      await page.getByRole('combobox', { name: 'Adayın durumu' }).click();
       await expect(page.locator('.ant-select-item-option').first()).toBeVisible();
       await durulmayiBekle(page);
       // Liste ekrana sığmayan seçenekleri kendi içinde kaydırır. Son seçeneğe de ulaşılır.

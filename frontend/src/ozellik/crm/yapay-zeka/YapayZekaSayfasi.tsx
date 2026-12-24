@@ -5,6 +5,7 @@ import { HataDurumu } from '@/katalog/HataDurumu';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import ortak from '../ortak/crm.module.css';
+import { IkiSutun } from '../ortak/duzen';
 import {
   AnahtarEkleCekmecesi,
   DegerCekmecesi,
@@ -44,6 +45,16 @@ function Hazir({ model, baslik, soru }: { model: YapayZekaModeli; baslik: string
       ?.focus();
   }, [sonuc]);
 
+  const saglayicilar = (
+    <Saglayicilar
+      model={model}
+      anahtarEkle={(kod) => setAnahtarEkleme({ kod })}
+      degeriDegistir={setDegisenAnahtar}
+      modelleriDegistir={setModelKodu}
+      saglayiciEkle={() => setSaglayiciEkleme(true)}
+    />
+  );
+
   return (
     <>
       {/*
@@ -59,16 +70,25 @@ function Hazir({ model, baslik, soru }: { model: YapayZekaModeli; baslik: string
         <GenelDurum model={model} soru={soru} anahtarEkle={() => setAnahtarEkleme({ kod: null })} />
       </div>
       <FrappeNotu model={model} />
-      <Saglayicilar
-        model={model}
-        anahtarEkle={(kod) => setAnahtarEkleme({ kod })}
-        degeriDegistir={setDegisenAnahtar}
-        modelleriDegistir={setModelKodu}
-        saglayiciEkle={() => setSaglayiciEkleme(true)}
-      />
-      <Gecisler model={model} />
-      <Sinirlar model={model} />
-      <Kullanim model={model} />
+      {/*
+       * Kullanıcının yolu: önce anahtarı bağlar, sonra kullanıldığını görür, isterse sınır koyar.
+       * Bağlı sağlayıcı yokken kullanım ve sınır anlamsızdır. O zaman yalnız ilk adım görünür.
+       */}
+      {model.saglayicilar.length === 0 ? (
+        saglayicilar
+      ) : (
+        <IkiSutun
+          yan={
+            <>
+              <Sinirlar model={model} />
+              <Gecisler model={model} />
+            </>
+          }
+        >
+          {saglayicilar}
+          <Kullanim model={model} />
+        </IkiSutun>
+      )}
 
       <AnahtarEkleCekmecesi
         acik={anahtarEkleme !== null}
@@ -99,8 +119,8 @@ function Hazir({ model, baslik, soru }: { model: YapayZekaModeli; baslik: string
  * "Yapay zekâ" ayar sayfası. Ekranı yalnız sistem yöneticisi açar. Yetkiyi sunucu denetler.
  * Başka kullanıcı sayfanın yerine sunucunun yalın cümlesini görür. O durumda başka veri istenmez.
  *
- * Sayfanın parçaları sırayla: genel durum ve ana şalter, sağlayıcılar ve anahtarları, son
- * geçişler, günlük sınırlar ve kullanım özeti.
+ * Üstte genel durum, ana düğme ve ana şalter vardır. Solda sağlayıcılar ve kullanım, sağda günlük
+ * sınırlar durur. Son geçişler yalnız geçiş varsa çizilir. Telefonda hepsi alt altadır.
  * Ayar bütün siteye aittir. Bu yüzden sayfada proje ve ay kapsamı çubuğu yoktur.
  */
 export default function YapayZekaSayfasi({ adresKimligi }: { adresKimligi: string }) {
@@ -119,7 +139,7 @@ export default function YapayZekaSayfasi({ adresKimligi }: { adresKimligi: strin
     <div className={ortak.sayfa} data-ekran="yapay-zeka">
       <SayfaBasligi baslik={baslik} aciklama={soru} kapsam={false} />
       {model.durum === 'yukleniyor' ? (
-        <YukleniyorDurumu metin={t('yapay-zeka:durum.yukleniyor')} />
+        <YukleniyorDurumu bicim="kayit" metin={t('yapay-zeka:durum.yukleniyor')} />
       ) : model.durum === 'yasak' ? (
         // Sunucunun cümlesi yazılır: "Bu ekranı yalnız sistem yöneticisi açabilir."
         <BilgiKutusu>{model.hataMesaji ?? t('yapay-zeka:durum.yetkiYok')}</BilgiKutusu>

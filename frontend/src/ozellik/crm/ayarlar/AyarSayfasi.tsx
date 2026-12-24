@@ -15,6 +15,10 @@ export interface AyarSayfasiOzellikleri {
   durum: SayfaDurumu;
   hataMesaji?: string;
   tekrarDene: () => void;
+  /** Sayfanın tek ana düğmesi. Geniş ekranda başlığın sağında durur. Veri hazırken çizilir. */
+  eylem?: ReactNode;
+  /** Sayfanın sonundaki açıklama. Veri hazırken çizilir. */
+  altBilgi?: ReactNode;
   /** Veri hazırken çizilen içerik. */
   children: ReactNode;
 }
@@ -29,11 +33,14 @@ export function AyarSayfasi({
   durum,
   hataMesaji,
   tekrarDene,
+  eylem,
+  altBilgi,
   children,
 }: AyarSayfasiOzellikleri) {
   const { t } = useTranslation();
   let govde: ReactNode;
-  if (durum === 'yukleniyor') govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+  if (durum === 'yukleniyor')
+    govde = <YukleniyorDurumu bicim="satirlar" metin={t('crm:durum.yukleniyor')} />;
   else if (durum === 'yasak') govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
   else if (durum === 'hazir') govde = children;
   else {
@@ -47,8 +54,9 @@ export function AyarSayfasi({
   }
   return (
     <div className={stiller.sayfa}>
-      <SayfaBasligi baslik={baslik} aciklama={soru} />
+      <SayfaBasligi baslik={baslik} aciklama={soru} eylem={durum === 'hazir' ? eylem : null} />
       {govde}
+      {durum === 'hazir' && altBilgi ? <BilgiKutusu>{altBilgi}</BilgiKutusu> : null}
     </div>
   );
 }

@@ -21,6 +21,7 @@ from sales_partner_core.crm import ozet_yollari
 from sales_partner_core.crm import yollar as crm_yollari
 from sales_partner_core.crm.yetki import crm_baglami
 from sales_partner_core.hakedis import yollar as hakedis_yollari
+from sales_partner_core.sohbet import kod_ucu as sohbet_kod_ucu
 from sales_partner_core.yapay_zeka import yetki as yapay_zeka_yetkisi
 from sales_partner_core.yapay_zeka import yollar as yapay_zeka_yollari
 from sales_partner_core.yetkiler import ekran_yetkileri
@@ -242,6 +243,8 @@ YOLLAR = [
     ("GET", r"yonetim/kararlar", kararlari_getir),
     ("PATCH", r"yonetim/kararlar", karar_ver),
     ("GET", r"yardim/kisiler", yardim_kisileri_getir),
+    # Sohbetin tek oturumu: giriş yapmış kişi kendisi için tek kullanımlık kod alır.
+    ("POST", r"sohbet/kod", sohbet_kod_ucu.kod_ver),
     # Yapay zekâ ayar uçlarını yalnız sistem yöneticisi açar. `yapay-zeka/durum` ucunu her rol okur.
     *yapay_zeka_yollari.YOLLAR,
     # CRM uçları kendi modülündedir. E-posta ve teklif PDF uçları bu tabloda yoktur.

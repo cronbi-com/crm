@@ -10,6 +10,7 @@ import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { tarih, tutar, yuzde } from '@/uygulama/bicim';
 import stiller from '../ortak/crm.module.css';
+import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
@@ -97,159 +98,172 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
   const [acik, setAcik] = useState<'duzenle' | 'kayip' | null>(null);
   return (
     <>
-      <section className={stiller.yuzey} aria-label={firsat.ad}>
-        <h2 className={stiller.kayitAdi}>{firsat.ad}</h2>
-        <div className={stiller.etiketler}>
-          <DurumEtiketi durum={model.asamaEtiketi} metin={firsat.asama_adi} />
-        </div>
-        <div className={stiller.cumleler}>
-          <p className={stiller.cumle}>
-            <TutarCumlesi
-              deger={firsat.tutar}
-              kalip={t('crm:firsatlar.kart.tutar', { tutar: TUTAR })}
+      <IkiSutun
+        yan={
+          <>
+            <Ozet model={model} firsat={firsat} />
+
+            <Oneriler oneriler={model.oneriler} />
+
+            <Teklifler firsatKodu={firsat.kod} acik={firsat.acik} />
+
+            <DestekTalepleri
+              talepler={model.destekTalepleri}
+              kayitTuru="firsat"
+              kayitKodu={firsat.kod}
             />
-          </p>
-          {firsat.acik ? (
-            <p className={stiller.ikincilCumle}>
+
+            <Dosyalar kayitTuru="firsat" kayitKodu={firsat.kod} />
+          </>
+        }
+      >
+        <section className={stiller.yuzey} aria-label={firsat.ad}>
+          <h2 className={stiller.kayitAdi}>{firsat.ad}</h2>
+          <div className={stiller.etiketler}>
+            <DurumEtiketi durum={model.asamaEtiketi} metin={firsat.asama_adi} />
+          </div>
+          <div className={stiller.cumleler}>
+            <p className={stiller.cumle}>
               <TutarCumlesi
-                deger={firsat.beklenen_tutar}
-                kalip={t('crm:firsat.beklenen', { tutar: TUTAR })}
-                vurgu={false}
+                deger={firsat.tutar}
+                kalip={t('crm:firsatlar.kart.tutar', { tutar: TUTAR })}
               />
             </p>
-          ) : null}
-          {firsat.ihtiyac ? (
-            <p className={stiller.cumle}>{t('crm:firsat.ihtiyac', { ihtiyac: firsat.ihtiyac })}</p>
-          ) : null}
-          <p className={stiller.ikincilCumle}>
-            {firsat.beklenen_kapanis
-              ? t('crm:firsat.kapanis', { tarih: tarih(firsat.beklenen_kapanis) })
-              : t('crm:firsat.kapanisYok')}
-          </p>
-          {model.kapali === 'kazanildi' ? (
-            <p className={stiller.cumle}>{t('crm:firsat.kazanildi')}</p>
-          ) : null}
-          {model.kapali === 'kaybedildi' ? (
-            <p className={stiller.cumle}>{t('crm:firsat.kaybedildi')}</p>
-          ) : null}
-        </div>
-        {firsat.acik ? (
-          <IsBilgisi
-            is={firsat.siradaki_is}
-            zaman={firsat.siradaki_is_zamani}
-            gun={firsat.siradaki_is_tarihi}
-          />
-        ) : null}
-      </section>
-
-      {model.eksikler.length > 0 ? (
-        <UyariKutusu baslik={t('crm:firsat.eksik.baslik')}>
-          <ul className={stiller.eksikler}>
-            {model.eksikler.map((cumle) => (
-              <li key={cumle} className={stiller.cumle}>
-                {cumle}
-              </li>
-            ))}
-          </ul>
-        </UyariKutusu>
-      ) : null}
-
-      <Bolum baslik={t('crm:firsat.asamaBasligi')}>
-        <NumaraliAdimlar adimlar={model.adimlar} />
-        {/* Yazamayan kullanıcı aşamaları okur. Aşama düğmesi ve seçim kutusu çizilmez. */}
-        {model.izin.yazabilir && sonrakiAsama ? (
-          <div className={stiller.eylemler}>
-            <AnaDugme
-              loading={model.asamaBekliyor}
-              onClick={() => model.asamaDegistir(sonrakiAsama.kod as AsamaKodu)}
-            >
-              {t('crm:firsat.sonraki', { asama: sonrakiAsama.ad })}
-            </AnaDugme>
-          </div>
-        ) : null}
-        {model.izin.yazabilir ? (
-          <MarkaliSecim
-            etiket={t('crm:firsat.asamaEtiketi')}
-            value={firsat.asama}
-            disabled={model.asamaBekliyor}
-            onChange={(deger) => {
-              const secilen = model.asamaSecenekleri.find((s) => s.value === deger);
-              if (!secilen) return;
-              // Kaybedilen fırsatın nedeni sorulur. Neden seçilmeden aşama değişmez.
-              if (secilen.value === 'kaybedildi') setAcik('kayip');
-              else model.asamaDegistir(secilen.value);
-            }}
-            options={model.asamaSecenekleri}
-          />
-        ) : null}
-        <IslemDurumu sonuc={model.asamaSonucu} hata={model.asamaHatasi} />
-      </Bolum>
-
-      <KayitIslemleri
-        kayitTuru="firsat"
-        kayitKodu={firsat.kod}
-        kapali={!firsat.acik}
-        ekIslemler={[
-          { kimlik: 'duzenle', etiket: t('crm:islem.duzenle'), ac: () => setAcik('duzenle') },
-          {
-            kimlik: 'eposta',
-            etiket: t('crm:eposta.hazirla'),
-            ac: () => void gezin({ to: `/crm/firsatlar/${firsat.kod}/eposta` }),
-          },
-        ]}
-      />
-      <FormCekmecesi
-        acik={acik === 'duzenle'}
-        kapat={() => setAcik(null)}
-        baslik={t('crm:islem.duzenleBasligi')}
-        form="firsat-duzenle"
-        // İlk değerleri sunucu hazırlar. Şirketin fırsat için tanımladığı alanlar da içindedir.
-        baslangic={firsat.form_degerleri}
-        gonderEtiketi={t('crm:islem.duzenleKaydet')}
-        gonder={model.duzenle}
-      />
-      <FormCekmecesi
-        acik={acik === 'kayip'}
-        kapat={() => setAcik(null)}
-        baslik={t('crm:islem.kayipBasligi')}
-        aciklama={t('crm:firsat.kayipAciklama')}
-        form="kayip"
-        gonderEtiketi={t('crm:islem.kayipKaydet')}
-        gonder={model.kaybet}
-      />
-
-      <Teklifler firsatKodu={firsat.kod} acik={firsat.acik} />
-
-      <Ozet model={model} firsat={firsat} />
-
-      <Oneriler oneriler={model.oneriler} />
-
-      <Bolum baslik={t('crm:gorevler.baslik')}>
-        {model.gorevler.length === 0 ? (
-          <p className={stiller.ikincilCumle}>{t('crm:gorevler.bos')}</p>
-        ) : (
-          <>
-            {model.gorevIslemi.yazabilir ? (
-              <p className={stiller.ikincilCumle}>{t('crm:gorevler.aciklama')}</p>
+            {firsat.acik ? (
+              <p className={stiller.ikincilCumle}>
+                <TutarCumlesi
+                  deger={firsat.beklenen_tutar}
+                  kalip={t('crm:firsat.beklenen', { tutar: TUTAR })}
+                  vurgu={false}
+                />
+              </p>
             ) : null}
-            <GorevListesi
-              gorevler={model.gorevler}
-              islem={model.gorevIslemi}
-              etiket={t('crm:gorevler.baslik')}
+            {firsat.ihtiyac ? (
+              <p className={stiller.cumle}>
+                {t('crm:firsat.ihtiyac', { ihtiyac: firsat.ihtiyac })}
+              </p>
+            ) : null}
+            <p className={stiller.ikincilCumle}>
+              {firsat.beklenen_kapanis
+                ? t('crm:firsat.kapanis', { tarih: tarih(firsat.beklenen_kapanis) })
+                : t('crm:firsat.kapanisYok')}
+            </p>
+            {model.kapali === 'kazanildi' ? (
+              <p className={stiller.cumle}>{t('crm:firsat.kazanildi')}</p>
+            ) : null}
+            {model.kapali === 'kaybedildi' ? (
+              <p className={stiller.cumle}>{t('crm:firsat.kaybedildi')}</p>
+            ) : null}
+          </div>
+          {firsat.acik ? (
+            <IsBilgisi
+              is={firsat.siradaki_is}
+              zaman={firsat.siradaki_is_zamani}
+              gun={firsat.siradaki_is_tarihi}
             />
-          </>
-        )}
-        <IslemDurumu sonuc={model.gorevIslemi.sonuc} hata={model.gorevIslemi.hata} />
-      </Bolum>
+          ) : null}
+        </section>
 
-      <Bolum baslik={t('crm:notlar.baslik')}>
-        <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
-      </Bolum>
+        {model.eksikler.length > 0 ? (
+          <UyariKutusu baslik={t('crm:firsat.eksik.baslik')}>
+            <ul className={stiller.eksikler}>
+              {model.eksikler.map((cumle) => (
+                <li key={cumle} className={stiller.cumle}>
+                  {cumle}
+                </li>
+              ))}
+            </ul>
+          </UyariKutusu>
+        ) : null}
 
-      <DestekTalepleri talepler={model.destekTalepleri} kayitTuru="firsat" kayitKodu={firsat.kod} />
+        <Bolum baslik={t('crm:firsat.asamaBasligi')}>
+          <NumaraliAdimlar adimlar={model.adimlar} />
+          {/* Yazamayan kullanıcı aşamaları okur. Aşama düğmesi ve seçim kutusu çizilmez. */}
+          {model.izin.yazabilir ? (
+            <div className={stiller.asamaSatiri}>
+              {sonrakiAsama ? (
+                <AnaDugme
+                  loading={model.asamaBekliyor}
+                  onClick={() => model.asamaDegistir(sonrakiAsama.kod as AsamaKodu)}
+                >
+                  {t('crm:firsat.sonraki', { asama: sonrakiAsama.ad })}
+                </AnaDugme>
+              ) : null}
+              <div className={stiller.asamaSecimi}>
+                <MarkaliSecim
+                  etiket={t('crm:firsat.asamaEtiketi')}
+                  value={firsat.asama}
+                  disabled={model.asamaBekliyor}
+                  onChange={(deger) => {
+                    const secilen = model.asamaSecenekleri.find((s) => s.value === deger);
+                    if (!secilen) return;
+                    // Kaybedilen fırsatın nedeni sorulur. Neden seçilmeden aşama değişmez.
+                    if (secilen.value === 'kaybedildi') setAcik('kayip');
+                    else model.asamaDegistir(secilen.value);
+                  }}
+                  options={model.asamaSecenekleri}
+                />
+              </div>
+            </div>
+          ) : null}
+          <IslemDurumu sonuc={model.asamaSonucu} hata={model.asamaHatasi} />
+        </Bolum>
 
-      <Dosyalar kayitTuru="firsat" kayitKodu={firsat.kod} />
+        <KayitIslemleri
+          kayitTuru="firsat"
+          kayitKodu={firsat.kod}
+          kapali={!firsat.acik}
+          ekIslemler={[
+            { kimlik: 'duzenle', etiket: t('crm:islem.duzenle'), ac: () => setAcik('duzenle') },
+            {
+              kimlik: 'eposta',
+              etiket: t('crm:eposta.hazirla'),
+              ac: () => void gezin({ to: `/crm/firsatlar/${firsat.kod}/eposta` }),
+            },
+          ]}
+        />
+        <FormCekmecesi
+          acik={acik === 'duzenle'}
+          kapat={() => setAcik(null)}
+          baslik={t('crm:islem.duzenleBasligi')}
+          form="firsat-duzenle"
+          // İlk değerleri sunucu hazırlar. Şirketin fırsat için tanımladığı alanlar da içindedir.
+          baslangic={firsat.form_degerleri}
+          gonderEtiketi={t('crm:islem.duzenleKaydet')}
+          gonder={model.duzenle}
+        />
+        <FormCekmecesi
+          acik={acik === 'kayip'}
+          kapat={() => setAcik(null)}
+          baslik={t('crm:islem.kayipBasligi')}
+          aciklama={t('crm:firsat.kayipAciklama')}
+          form="kayip"
+          gonderEtiketi={t('crm:islem.kayipKaydet')}
+          gonder={model.kaybet}
+        />
 
+        <Bolum baslik={t('crm:gorevler.baslik')}>
+          {model.gorevler.length === 0 ? (
+            <p className={stiller.ikincilCumle}>{t('crm:gorevler.bos')}</p>
+          ) : (
+            <>
+              {model.gorevIslemi.yazabilir ? (
+                <p className={stiller.ikincilCumle}>{t('crm:gorevler.aciklama')}</p>
+              ) : null}
+              <GorevListesi
+                gorevler={model.gorevler}
+                islem={model.gorevIslemi}
+                etiket={t('crm:gorevler.baslik')}
+              />
+            </>
+          )}
+          <IslemDurumu sonuc={model.gorevIslemi.sonuc} hata={model.gorevIslemi.hata} />
+        </Bolum>
+
+        <Bolum baslik={t('crm:notlar.baslik')}>
+          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+        </Bolum>
+      </IkiSutun>
       <Gecmis hareketler={model.hareketler} />
     </>
   );

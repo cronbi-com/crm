@@ -14,7 +14,7 @@ function Icerik({ model }: { model: DenetimKaydiModeli }) {
   const { t } = useTranslation();
   return (
     <>
-      <Bolum baslik={t('crm:denetim.suzgecBasligi')}>
+      <section className={stiller.suzgecSatiri} aria-label={t('crm:denetim.suzgecBasligi')}>
         {/* Liste sanal değildir. Böylece bütün seçenekler klavyeyle ve ekran okuyucuyla okunur. */}
         <MarkaliSecim
           etiket={t('crm:denetim.eylemEtiketi')}
@@ -31,11 +31,9 @@ function Icerik({ model }: { model: DenetimKaydiModeli }) {
           virtual={false}
         />
         {model.suzgecVar ? (
-          <div className={stiller.eylemler}>
-            <IkincilDugme onClick={model.temizle}>{t('crm:denetim.temizle')}</IkincilDugme>
-          </div>
+          <IkincilDugme onClick={model.temizle}>{t('crm:denetim.temizle')}</IkincilDugme>
         ) : null}
-      </Bolum>
+      </section>
 
       <Bolum baslik={t('crm:denetim.listeBasligi')}>
         <p role="status" className={stiller.cumle}>
@@ -44,15 +42,17 @@ function Icerik({ model }: { model: DenetimKaydiModeli }) {
         {model.satirlar.length > 0 ? (
           <ol className={stiller.huniAdimlari} aria-label={t('crm:denetim.liste')}>
             {model.satirlar.map((satir) => (
-              <li key={satir.kod} className={stiller.huniAdimi} data-kod={satir.kod}>
+              <li key={satir.kod} className={stiller.olaySatiri} data-kod={satir.kod}>
                 <div className={stiller.etiketler}>
                   <DurumEtiketi durum="taslak" metin={satir.eylemAdi} />
                 </div>
-                <p className={stiller.cumle}>{satir.cumle}</p>
+                <div className={stiller.cumleler}>
+                  <p className={stiller.cumle}>{satir.cumle}</p>
+                  {satir.kayitCumlesi ? (
+                    <p className={stiller.ikincilCumle}>{satir.kayitCumlesi}</p>
+                  ) : null}
+                </div>
                 <p className={stiller.ikincilCumle}>{satir.zamanCumlesi}</p>
-                {satir.kayitCumlesi ? (
-                  <p className={stiller.ikincilCumle}>{satir.kayitCumlesi}</p>
-                ) : null}
               </li>
             ))}
           </ol>

@@ -8,14 +8,15 @@ import { ADRESLER } from './adresler';
 import { testSorguIstemcisi } from '@/test/cizim';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { ornekOturum, sahteOturumPortu } from '@/test/sahteOturum';
-import { yonlendiriciOlustur } from './yonlendirici';
+import { ekranKoku, yonlendiriciOlustur } from './yonlendirici';
 
 function ac(
   yol: string,
   oturum: Oturum | null = ornekOturum('sahip'),
   port: OturumPortu = sahteOturumPortu(oturum),
+  genislik = 320,
 ) {
-  matchMediaKur(320);
+  matchMediaKur(genislik);
   const yonlendirici = yonlendiriciOlustur(createMemoryHistory({ initialEntries: [yol] }));
   render(
     <QueryClientProvider client={testSorguIstemcisi()}>
@@ -43,6 +44,34 @@ describe('yönlendirici', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Aylar' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Ana sekmeler' })).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('Aylar | Satış Ortaklığı'));
+  });
+
+  it('aynı ekranın içinde adres değişince sayfa sökülüp yeniden kurulmaz', async () => {
+    // Listeden bir müşteri seçmek aynı ekranın bir durumudur. Sayfa yeniden kurulursa
+    // içerik bir an boşalır, kaydırma yeri kaybolur ve ekran başa zıplar.
+    const yonlendirici = ac('/musteriler', undefined, undefined, 1280);
+    const baslik = await screen.findByRole('heading', { level: 1 });
+    const sayfa = baslik.closest('main') ?? baslik.parentElement;
+    const ilkCocuk = sayfa?.firstElementChild;
+    expect(ilkCocuk).toBeTruthy();
+
+    await yonlendirici.navigate({
+      to: '/musteriler/$musteriKodu',
+      params: { musteriKodu: 'IST-0001' },
+    });
+    await waitFor(() => expect(yonlendirici.state.location.pathname).toBe('/musteriler/IST-0001'));
+    await waitFor(() => expect(yonlendirici.state.status).toBe('idle'));
+
+    expect(baslik.isConnected).toBe(true);
+    expect(ilkCocuk?.isConnected).toBe(true);
+  });
+
+  it('başka bir ekrana geçince sayfa yeniden kurulur', async () => {
+    const yonlendirici = ac('/musteriler', undefined, undefined, 1280);
+    const baslik = await screen.findByRole('heading', { level: 1 });
+    await yonlendirici.navigate({ to: '/hakedis' });
+    await screen.findByRole('heading', { level: 1, name: 'Aylar' });
+    expect(baslik.isConnected).toBe(false);
   });
 
   it('geçersiz ayda bulunamadı ekranını gösterir', async () => {
@@ -87,5 +116,26 @@ describe('yönlendirici', () => {
       'href',
       '#ana-icerik',
     );
+  });
+});
+
+describe('ekranKoku', () => {
+  it('geniş ekranda liste ile seçili kaydı aynı ekran sayar, telefonda ayırır', () => {
+    expect(ekranKoku('/musteriler/IST-0001', 'masaustu')).toBe(
+      ekranKoku('/musteriler', 'masaustu'),
+    );
+    expect(ekranKoku('/yonetim/ortaklar/x', 'masaustu')).toBe('yonetim/ortaklar');
+    expect(ekranKoku('/musteriler/IST-0001', 'telefon')).not.toBe(
+      ekranKoku('/musteriler', 'telefon'),
+    );
+  });
+
+  it('satış takibinde her adres kendi ekranıdır', () => {
+    for (const yerlesim of ['masaustu', 'telefon'] as const) {
+      expect(ekranKoku('/crm/adaylar', yerlesim)).not.toBe(ekranKoku('/crm/firsatlar', yerlesim));
+      expect(ekranKoku('/crm/adaylar/ADY-0001', yerlesim)).not.toBe(
+        ekranKoku('/crm/adaylar', yerlesim),
+      );
+    }
   });
 });

@@ -20,6 +20,12 @@ import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { secenekSayisiniSay, useAcilirYerlesimi } from '@/katalog/MarkaliSecim/acilirYerlesimi';
 import { tanim } from './tanim';
 
+/** Formun bir başlığı ve başlığın altındaki alan adları. */
+export interface SemaFormGrubu {
+  baslik: string;
+  alanlar: readonly string[];
+}
+
 export interface SemaFormOzellikleri {
   /** Sunucudan gelen nesne şeması. Alanlar `properties` içindedir. */
   sema: JsonSema;
@@ -43,6 +49,13 @@ export interface SemaFormOzellikleri {
    * `<button type="submit" form={formKimligi}>`. Böylece uzun formda ana düğme hep görünür.
    */
   gonderYeri?: 'form' | 'disari';
+  /**
+   * Uzun formu başlıklara ayırır. Alanın kendisi yine şemadan gelir, burada yalnız yeri seçilir.
+   * Şemada olmayan alan adı atlanır. Hiçbir grupta olmayan alan `digerBasligi` altında çizilir.
+   */
+  gruplar?: readonly SemaFormGrubu[];
+  /** Gruplara girmeyen alanların başlığı. `gruplar` verilirse kullanılır. */
+  digerBasligi?: string;
   /** Parçanın AI bağlamı: kayıt, konu, üretim ve izin verilen eylemler. */
   ai?: AiBaglami;
 }
@@ -374,11 +387,23 @@ function Alan(ozellikler: AlanOzellikleri) {
   );
 }
 
-function NesneAlanlari({ sema, yol, t }: { sema: JsonSema; yol: AlanYolu; t: Ceviri }) {
+function NesneAlanlari({
+  sema,
+  yol,
+  t,
+  yalniz,
+}: {
+  sema: JsonSema;
+  yol: AlanYolu;
+  t: Ceviri;
+  /** Verilirse yalnız bu alanlar çizilir. */
+  yalniz?: readonly string[];
+}) {
   const zorunlular = sema.required ?? [];
+  const alanlar = siraliAlanlar(sema).filter(([ad]) => !yalniz || yalniz.includes(ad));
   return (
     <>
-      {siraliAlanlar(sema).map(([ad, alt]) => (
+      {alanlar.map(([ad, alt]) => (
         <Alan
           key={ad}
           ad={ad}
@@ -387,6 +412,38 @@ function NesneAlanlari({ sema, yol, t }: { sema: JsonSema; yol: AlanYolu; t: Cev
           zorunlu={zorunlular.includes(ad)}
           t={t}
         />
+      ))}
+    </>
+  );
+}
+
+/** Başlıklara ayrılan form. Yer varsa her başlığın alanları iki sütunda durur. */
+function GrupluAlanlar({
+  sema,
+  gruplar,
+  digerBasligi,
+  t,
+}: {
+  sema: JsonSema;
+  gruplar: readonly SemaFormGrubu[];
+  digerBasligi: string;
+  t: Ceviri;
+}) {
+  const adlar = siraliAlanlar(sema).map(([ad]) => ad);
+  const gruplanan = new Set(gruplar.flatMap((grup) => grup.alanlar));
+  const hepsi = [
+    ...gruplar,
+    { baslik: digerBasligi, alanlar: adlar.filter((ad) => !gruplanan.has(ad)) },
+  ].filter((grup) => grup.alanlar.some((ad) => adlar.includes(ad)));
+  return (
+    <>
+      {hepsi.map((grup) => (
+        <fieldset key={grup.baslik} className={stiller.alanGrubu}>
+          <legend className={stiller.grupBasligi}>{grup.baslik}</legend>
+          <div className={stiller.grupIzgarasi}>
+            <NesneAlanlari sema={sema} yol={[]} t={t} yalniz={grup.alanlar} />
+          </div>
+        </fieldset>
       ))}
     </>
   );
@@ -408,6 +465,8 @@ export function SemaForm({
   devreDisi = false,
   formKimligi,
   gonderYeri = 'form',
+  gruplar,
+  digerBasligi,
   ai,
 }: SemaFormOzellikleri) {
   const { t: cevir } = useTranslation();
@@ -478,7 +537,11 @@ export function SemaForm({
           {hataOzeti}
         </p>
       ) : null}
-      <NesneAlanlari sema={sema} yol={[]} t={t} />
+      {gruplar ? (
+        <GrupluAlanlar sema={sema} gruplar={gruplar} digerBasligi={digerBasligi ?? ''} t={t} />
+      ) : (
+        <NesneAlanlari sema={sema} yol={[]} t={t} />
+      )}
       {gonderYeri === 'form' ? (
         <Form.Item className={stiller.gonderAlani}>
           <Button type="primary" htmlType="submit" className={stiller.gonder}>

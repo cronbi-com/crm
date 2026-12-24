@@ -299,6 +299,26 @@ Bu bölümdeki adımlar gerçek bir Frappe 16 sitesinde ya da Press üzerinde de
 - 20 MB üstündeki belgenin planı arka plan işinde hazırlanır. İş `long` kuyruğuna girer. Kuyruk işçisi çalışıyor olmalıdır.
 - Zamanlanmış iş eklenmedi.
 
+## 6b. Sohbet bağlantısı
+
+Panelin içindeki sohbet, kullanıcıyı parola sormadan içeri alır.
+Bunun için sistem yöneticisi “SP Sohbet Ayarlari” kaydını doldurur.
+
+| Alan | Ne yazılır? |
+|---|---|
+| Sohbet sitesinin adresi | Örneğin `https://chat.ornek.com`. Adres `https` ile başlar. |
+| Sohbet sitesinin iç adresi | İsteğe bağlıdır. Canlı sitede boş bırakın. |
+| Bu sitenin sohbetteki kaynak adı | Sohbet sitesinde bu site için açılan kaynağın adı. |
+| Panelin adresi | Kullanıcının tarayıcıda gördüğü adres. |
+| İmza anahtarı | Sohbet sitesindeki kaynakla aynı anahtar. |
+
+- İç adres dışındaki alanlardan biri boşsa panel sohbeti göstermez. Kullanıcı hata görmez.
+- İmza anahtarı şifreli saklanır. Ekran anahtarı bir daha göstermez.
+- Backend sohbet sitesinin adresine çıkabilmelidir.
+- Bir kişi 10 dakikada en çok 20 kez giriş kodu ister.
+- Sürümü aldıktan sonra `bench migrate` çalıştırın. Göç yeni ayar kaydını kurar.
+- Zamanlanmış iş eklenmedi.
+
 ## 7. Tarayıcıdan doğrulama
 
 Aşağıdaki adresleri tarayıcının adres çubuğuna yazın. `<site>` yerine sitenin adresini yazın.

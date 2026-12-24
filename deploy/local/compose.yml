@@ -158,6 +158,8 @@ services:
   backend:
     <<: *frappe
     command: ["start.sh"]
+    # Backend bu bilgisayardaki sohbet sitesine bu adla ulaşır.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       create-site:
         condition: service_completed_successfully

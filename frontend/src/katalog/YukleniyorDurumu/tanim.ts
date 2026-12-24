@@ -6,10 +6,11 @@ export const tanim: KatalogTanimi = {
   amac: 'Veri gelirken bekleme durumunu gösterir.',
   ozellikler: {
     metin: 'Görünür metin. Verilmezse "Yükleniyor" yazar.',
+    bicim: 'İskeletin biçimi: paragraf, liste, kayit ya da sayfa. Gelecek içeriğin biçimi seçilir.',
     ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
   },
   telefon: 'Yazı üstte durur. Altında içeriğe benzeyen iskelet satırları vardır.',
-  masaustu: 'Telefonla aynı görünür.',
+  masaustu: 'Liste ve kayıt biçimi gerçek ızgarayla aynı sütunları açar.',
   erisilebilirlik: [
     'Rolü status olur ve aria-busy taşır.',
     'İskeletin üstünde her zaman yazı vardır.',

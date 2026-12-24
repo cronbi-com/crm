@@ -4,12 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
-import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { DisaAktar } from '../ortak/DisaAktar';
-import { GorunumSecici } from '../ortak/GorunumSecici';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { ListeDuzeni } from '../ortak/ListeDuzeni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
@@ -59,8 +57,7 @@ function Gorunumun({ gorunum, model }: { gorunum: Gorunum; model: FirsatPanosuMo
  * pano, tablo, liste ve ayrıntı, huni, özet tablo, takvim ve zaman çizelgesi.
  * Görünüm adreste durur. Böylece adres paylaşılır ve geri tuşu önceki görünümü getirir.
  *
- * Masaüstünde görünüm sekmeyle seçilir. Telefonda yedi sekme sığmaz ve taşan sekme menüsü
- * sekme listesinin erişilebilirlik kuralını bozar. Bu yüzden telefonda markalı seçim kutusu vardır.
+ * Masaüstünde görünüm sekmeyle seçilir. Telefonda seçim kutusu "Listeyi ayarlayın" bölümündedir.
  */
 export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
@@ -81,7 +78,7 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
 
   let govde: ReactNode = null;
   if (model.yukleniyor) {
-    govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+    govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.yetkiYok) {
     govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
   } else if (model.hata) {
@@ -100,74 +97,76 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
   const hazir = govde === null;
   const ozetVar = hazir && model.ozet.cumleler.length > 0;
 
+  const listeAcik = !model.yukleniyor && !model.yetkiYok && !model.hata;
+  // Liste ve ayrıntı görünümünde seçili fırsatın kendi ana düğmesi vardır.
+  const Dugme = gorunum === 'bolunmus' && yerlesim === 'masaustu' ? IkincilDugme : AnaDugme;
+  const { cumleler, acikTutar, kazanilanTutar } = model.ozet;
+
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`crm:rotalar.${adresKimligi}.soru`)}
-      />
-      {ozetVar ? (
-        <CevapBolumu baslik={model.ozetBasligi}>
-          {model.ozet.cumleler[0] ? <p>{model.ozet.cumleler[0]}</p> : null}
-          {model.ozet.acikTutar !== null ? (
-            <p>
-              <TutarCumlesi
-                deger={model.ozet.acikTutar}
-                kalip={t('crm:firsatlar.ozet.acikTutar', { tutar: TUTAR })}
-              />
-            </p>
-          ) : null}
-          {model.ozet.cumleler[1] ? <p>{model.ozet.cumleler[1]}</p> : null}
-          {model.ozet.kazanilanTutar !== null ? (
-            <p>
-              <TutarCumlesi
-                deger={model.ozet.kazanilanTutar}
-                kalip={t('crm:firsatlar.ozet.kazanilanTutar', { tutar: TUTAR })}
-              />
-            </p>
-          ) : null}
-        </CevapBolumu>
-      ) : null}
-      {model.yukleniyor || model.yetkiYok || model.hata ? null : (
-        <>
-          <IzinBilgisi izin={izin} tur="liste" />
-          <div className={stiller.eylemler}>
-            {/* Yazamayan kullanıcı ekleme düğmesini görmez. İzni sunucu verir. */}
-            {!izin.yazabilir ? null : gorunum === 'bolunmus' && yerlesim === 'masaustu' ? (
-              // Liste ve ayrıntı görünümünde seçili fırsatın kendi ana düğmesi vardır.
-              <IkincilDugme onClick={yeniFirsat}>{t('crm:yeniFirsat.ekle')}</IkincilDugme>
-            ) : (
-              <AnaDugme onClick={yeniFirsat}>{t('crm:yeniFirsat.ekle')}</AnaDugme>
-            )}
-            <DisaAktar tur="firsat" />
-          </div>
-        </>
-      )}
+    <ListeDuzeni
+      baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
+      soru={t(`crm:rotalar.${adresKimligi}.soru`)}
+      ozet={
+        ozetVar
+          ? {
+              baslik: model.ozetBasligi,
+              cumleler: [
+                cumleler[0],
+                acikTutar !== null ? (
+                  <TutarCumlesi
+                    deger={acikTutar}
+                    kalip={t('crm:firsatlar.ozet.acikTutar', { tutar: TUTAR })}
+                  />
+                ) : null,
+                cumleler[1],
+                kazanilanTutar !== null ? (
+                  <TutarCumlesi
+                    deger={kazanilanTutar}
+                    kalip={t('crm:firsatlar.ozet.kazanilanTutar', { tutar: TUTAR })}
+                  />
+                ) : null,
+              ].filter(Boolean),
+            }
+          : null
+      }
+      // Yazamayan kullanıcı ekleme düğmesini görmez. İzni sunucu verir.
+      anaEylem={
+        listeAcik && izin.yazabilir ? (
+          <Dugme onClick={yeniFirsat}>{t('crm:yeniFirsat.ekle')}</Dugme>
+        ) : null
+      }
+      bilgi={listeAcik ? <IzinBilgisi izin={izin} tur="liste" /> : null}
+      gorunum={
+        hazir
+          ? {
+              etiket: t('crm:gorunum.secim.etiket'),
+              secenekler: GORUNUMLER.map((secenek) => ({
+                kod: secenek,
+                ad: gorunumAdi(t, secenek),
+                aciklama: gorunumAciklamasi(t, secenek),
+              })),
+              secili: gorunum,
+              sec: gorunumSec,
+            }
+          : null
+      }
+      dosya={listeAcik ? <DisaAktar tur="firsat" /> : null}
+      altBilgi={
+        hazir && gorunum === 'pano' ? (
+          <BilgiKutusu baslik={t('crm:firsatlar.bilgi.baslik')}>
+            <p className={stiller.cumle}>{t('crm:firsatlar.bilgi.tanim')}</p>
+            <p className={stiller.cumle}>{t('crm:firsatlar.bilgi.asamalar')}</p>
+          </BilgiKutusu>
+        ) : null
+      }
+    >
       {hazir ? (
-        <GorunumSecici
-          etiket={t('crm:gorunum.secim.etiket')}
-          baslik={t('crm:gorunum.secim.baslik')}
-          secenekler={GORUNUMLER.map((secenek) => ({
-            kod: secenek,
-            ad: gorunumAdi(t, secenek),
-            aciklama: gorunumAciklamasi(t, secenek),
-          }))}
-          secili={gorunum}
-          sec={gorunumSec}
-        >
-          <Suspense fallback={<YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />}>
-            <Gorunumun gorunum={gorunum} model={model} />
-          </Suspense>
-        </GorunumSecici>
+        <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
+          <Gorunumun gorunum={gorunum} model={model} />
+        </Suspense>
       ) : (
         govde
       )}
-      {hazir && gorunum === 'pano' ? (
-        <BilgiKutusu baslik={t('crm:firsatlar.bilgi.baslik')}>
-          <p className={stiller.cumle}>{t('crm:firsatlar.bilgi.tanim')}</p>
-          <p className={stiller.cumle}>{t('crm:firsatlar.bilgi.asamalar')}</p>
-        </BilgiKutusu>
-      ) : null}
-    </div>
+    </ListeDuzeni>
   );
 }

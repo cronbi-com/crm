@@ -38,7 +38,8 @@ export function KayitSayfasiGovdesi({
   children,
 }: Pick<KayitSayfasiOzellikleri, 'durum' | 'hataMesaji' | 'tekrarDene' | 'children'>) {
   const { t } = useTranslation();
-  if (durum === 'yukleniyor') return <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+  if (durum === 'yukleniyor')
+    return <YukleniyorDurumu bicim="kayit" metin={t('crm:durum.yukleniyor')} />;
   if (durum === 'yasak') {
     return <HataDurumu baslik={t('crm:durum.yetkiYok')} aciklama={hataMesaji} />;
   }

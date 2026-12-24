@@ -68,7 +68,7 @@ export default function CrmSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const Acik = ACIK_SAYFALAR[adresKimligi];
   if (Acik) {
     return (
-      <Suspense fallback={<YukleniyorDurumu />}>
+      <Suspense fallback={<YukleniyorDurumu bicim="sayfa" />}>
         <Acik adresKimligi={adresKimligi} />
       </Suspense>
     );
@@ -88,7 +88,7 @@ function OturumluSayfa({ adresKimligi }: { adresKimligi: string }) {
   if (cevapGeldi && !acildi) setAcildi(true);
   if (!cevapGeldi && !acildi) return <YukleniyorDurumu />;
   return (
-    <Suspense fallback={<YukleniyorDurumu />}>
+    <Suspense fallback={<YukleniyorDurumu bicim="sayfa" />}>
       <Sayfa adresKimligi={adresKimligi} />
     </Suspense>
   );

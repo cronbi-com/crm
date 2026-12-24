@@ -1,6 +1,6 @@
 .sayfa {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-bolum-arasi);
+  gap: var(--sp-bosluk-b6);
   min-width: 0;
 }

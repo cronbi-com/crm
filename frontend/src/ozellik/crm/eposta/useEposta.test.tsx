@@ -3,6 +3,7 @@
  * hazırlar. İşletme sahibi e-posta ayarlarını görür, kaydeder ve bağlantıyı sınar.
  */
 import { act } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
@@ -116,6 +117,22 @@ describe('useEpostaAyarlari', () => {
     ]);
     expect(m.ucNoktalari).toHaveLength(5);
     expect(m.baslangic).not.toHaveProperty('api_anahtari');
+  });
+
+  it('kaydedilemezse nedenini söyler ve formu yeniden kurmaz', async () => {
+    sunucu.use(
+      http.put('*/crm/eposta/ayarlar', () =>
+        HttpResponse.json({ kod: 'hata', mesaj: 'Ayarlar kaydedilemedi.' }, { status: 500 }),
+      ),
+    );
+    const kayit = ayarlar('sahip');
+    const ilk = await bekle(kayit, (x) => x.durum === 'hazir');
+    await act(() => ilk.kaydet({ ...ilk.baslangic, gonderen_adi: 'Yeni ad' }));
+    const sonra = await bekle(kayit, (x) => x.hata !== null);
+    expect(sonra.hata).toBeTruthy();
+    expect(sonra.sonuc).toBeNull();
+    // Form anahtarı değişirse form yeniden kurulur ve yazılanlar silinir.
+    expect(sonra.formSurumu).toBe(ilk.formSurumu);
   });
 
   it('ayarı kaydeder ve bağlantıyı sınar', async () => {

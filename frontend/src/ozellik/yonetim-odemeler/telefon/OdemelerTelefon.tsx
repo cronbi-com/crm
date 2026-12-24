@@ -129,11 +129,6 @@ export function OdemelerTelefon({ adresKimligi }: { adresKimligi: string }) {
     <div className={stiller.kok}>
       {baslik}
 
-      <OdemelerAkilliSuzgec
-        suzgec={model.suzgec}
-        uygula={(yeni) => void navigate({ to: EKRAN_YOLU, search: yeni })}
-      />
-
       <MarkaliSecim
         etiket={t('yonetim-odemeler:suzgec.ay')}
         options={model.aySecenekleri}
@@ -176,6 +171,14 @@ export function OdemelerTelefon({ adresKimligi }: { adresKimligi: string }) {
           </Link>
         </BilgiKutusu>
       )}
+
+      {/* Ay açılmadıysa süzülecek talep yoktur. Cümleyle süzme o zaman çizilmez. */}
+      {ozet.talepleriAcik ? (
+        <OdemelerAkilliSuzgec
+          suzgec={model.suzgec}
+          uygula={(yeni) => void navigate({ to: EKRAN_YOLU, search: yeni })}
+        />
+      ) : null}
 
       <div role="status" className={stiller.sonuc}>
         {gorunenSonuc ? (

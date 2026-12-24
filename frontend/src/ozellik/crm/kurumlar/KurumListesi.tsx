@@ -52,7 +52,6 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
     <ListeSayfasi
       gorunum={{
         etiket: t('crm:kurumlar.gorunum.etiket'),
-        baslik: t('crm:kurumlar.gorunum.baslik'),
         secenekler: [
           {
             kod: 'liste',
@@ -99,7 +98,9 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
         sec: gorunum.sec,
         icerik:
           gorunum.secili === 'liste' ? null : (
-            <Suspense fallback={<YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />}>
+            <Suspense
+              fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}
+            >
               <KurumGorunumleri gorunum={gorunum.secili} kartlar={model.kartlar} />
             </Suspense>
           ),

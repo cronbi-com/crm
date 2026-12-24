@@ -7,6 +7,7 @@ import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { sayi } from '@/uygulama/bicim';
 import { AyarSayfasi } from '../ayarlar/AyarSayfasi';
 import stiller from '../ortak/crm.module.css';
+import { IkiSutun } from '../ortak/duzen';
 import { Bolum } from '../ortak/parcalar';
 import {
   useDestekRaporu,
@@ -45,31 +46,36 @@ function Icerik({ model }: { model: DestekRaporuModeli }) {
   );
   return (
     <>
-      <CevapBolumu baslik={t('crm:destek.rapor.ozetBasligi')}>
+      <CevapBolumu baslik={t('crm:destek.rapor.ozetBasligi')} yogun>
         {model.cumleler.map((cumle) => (
           <p key={cumle}>{cumle}</p>
         ))}
       </CevapBolumu>
-      <Bolum baslik={t('crm:destek.rapor.kategoriBasligi')}>
-        <div className={stiller.cumleler}>
-          {model.kategoriler.map((cumle) => (
-            <p key={cumle} className={stiller.cumle}>
-              {cumle}
-            </p>
-          ))}
-        </div>
-      </Bolum>
-      <Bolum baslik={t('crm:destek.rapor.sorumluBasligi')}>
-        {model.sorumlular.length === 0 ? (
-          <p className={stiller.ikincilCumle}>{t('crm:destek.rapor.sorumluBos')}</p>
-        ) : (
-          <VeriGorunumu
-            model={tablo}
-            baslik={t('crm:destek.rapor.tablo.baslik')}
-            aiDugmesi={false}
-          />
-        )}
-      </Bolum>
+      <IkiSutun
+        yan={
+          <Bolum baslik={t('crm:destek.rapor.kategoriBasligi')}>
+            <div className={stiller.cumleler}>
+              {model.kategoriler.map((cumle) => (
+                <p key={cumle} className={stiller.cumle}>
+                  {cumle}
+                </p>
+              ))}
+            </div>
+          </Bolum>
+        }
+      >
+        <Bolum baslik={t('crm:destek.rapor.sorumluBasligi')}>
+          {model.sorumlular.length === 0 ? (
+            <p className={stiller.ikincilCumle}>{t('crm:destek.rapor.sorumluBos')}</p>
+          ) : (
+            <VeriGorunumu
+              model={tablo}
+              baslik={t('crm:destek.rapor.tablo.baslik')}
+              aiDugmesi={false}
+            />
+          )}
+        </Bolum>
+      </IkiSutun>
       <BilgiKutusu>{t('crm:destek.rapor.bilgi')}</BilgiKutusu>
     </>
   );

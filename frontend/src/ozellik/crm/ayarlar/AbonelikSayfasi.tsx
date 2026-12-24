@@ -4,6 +4,7 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import stiller from '../ortak/crm.module.css';
+import { IkiSutun } from '../ortak/duzen';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bilgiler, Bolum } from '../ortak/parcalar';
@@ -53,9 +54,15 @@ function Odemeler({ model }: { model: AbonelikModeli }) {
 function Icerik({ model }: { model: AbonelikModeli }) {
   const { t } = useTranslation();
   const [bildirimAcik, setBildirimAcik] = useState(false);
+  const plan = (
+    <Bolum baslik={t('crm:abonelik.planBasligi')}>
+      <Bilgiler bilgiler={model.bilgiler} />
+    </Bolum>
+  );
   return (
     <>
-      <Bolum baslik={t('crm:abonelik.planBasligi')}>
+      {/* Sayfanın sorusunun cevabı en üsttedir: abonelik etkin mi, ne zaman bitiyor? */}
+      <Bolum baslik={t('crm:abonelik.durumBasligi')} gizliBaslik>
         <div className={stiller.etiketler}>
           <DurumEtiketi durum={model.etiketDurumu} metin={model.durumAdi} />
         </div>
@@ -66,36 +73,38 @@ function Icerik({ model }: { model: AbonelikModeli }) {
             </p>
           ))}
         </div>
-        <Bilgiler bilgiler={model.bilgiler} />
       </Bolum>
+      <IkiSutun yan={plan}>
+        <Bolum baslik={t('crm:abonelik.bildirimBasligi')}>
+          {model.bildirebilir ? (
+            <>
+              <p className={stiller.cumle}>{t('crm:abonelik.bildirimAciklama')}</p>
+              <p className={stiller.ikincilCumle}>{t('crm:abonelik.kartYok')}</p>
+              <div className={stiller.eylemler}>
+                <AnaDugme onClick={() => setBildirimAcik(true)}>
+                  {t('crm:abonelik.bildir')}
+                </AnaDugme>
+              </div>
+            </>
+          ) : (
+            <p className={stiller.cumle}>{t('crm:abonelik.bildirimYetkisi')}</p>
+          )}
+        </Bolum>
+        <FormCekmecesi
+          acik={bildirimAcik}
+          kapat={() => setBildirimAcik(false)}
+          baslik={t('crm:abonelik.bildirBasligi')}
+          aciklama={t('crm:abonelik.bildirAciklama')}
+          form="odeme-bildirimi"
+          gonderEtiketi={t('crm:abonelik.bildirKaydet')}
+          gonder={model.bildir}
+        />
 
-      <Bolum baslik={t('crm:abonelik.bildirimBasligi')}>
-        {model.bildirebilir ? (
-          <>
-            <p className={stiller.cumle}>{t('crm:abonelik.bildirimAciklama')}</p>
-            <p className={stiller.ikincilCumle}>{t('crm:abonelik.kartYok')}</p>
-            <div className={stiller.eylemler}>
-              <AnaDugme onClick={() => setBildirimAcik(true)}>{t('crm:abonelik.bildir')}</AnaDugme>
-            </div>
-          </>
-        ) : (
-          <p className={stiller.cumle}>{t('crm:abonelik.bildirimYetkisi')}</p>
-        )}
-      </Bolum>
-      <FormCekmecesi
-        acik={bildirimAcik}
-        kapat={() => setBildirimAcik(false)}
-        baslik={t('crm:abonelik.bildirBasligi')}
-        aciklama={t('crm:abonelik.bildirAciklama')}
-        form="odeme-bildirimi"
-        gonderEtiketi={t('crm:abonelik.bildirKaydet')}
-        gonder={model.bildir}
-      />
-
-      <Bolum baslik={t('crm:abonelik.odemelerBasligi')}>
-        <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
-        <Odemeler model={model} />
-      </Bolum>
+        <Bolum baslik={t('crm:abonelik.odemelerBasligi')}>
+          <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
+          <Odemeler model={model} />
+        </Bolum>
+      </IkiSutun>
     </>
   );
 }

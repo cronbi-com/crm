@@ -83,3 +83,33 @@
     position: absolute;
   }
 }
+
+/* Ana eylem. Telefonda sorunun altında ve satırın tamamında durur. */
+.eylem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  min-width: 0;
+}
+
+.kok[data-yogun] .eylem > :only-child {
+  flex: 1 1 100%;
+}
+
+/* Geniş ekran: solda başlık, sağda ana eylem. Eylem başlıkla aynı satırda başlar. */
+.kok[data-eylemli]:not([data-yogun]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--sp-bosluk-b5);
+}
+
+.kok[data-eylemli]:not([data-yogun]) > * {
+  grid-column: 1;
+}
+
+.kok[data-eylemli]:not([data-yogun]) > .eylem {
+  grid-row: 1 / span 4;
+  grid-column: 2;
+  align-self: start;
+}

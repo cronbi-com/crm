@@ -44,13 +44,6 @@ p.genelCumle[data-genel-cumle] {
   align-items: center;
 }
 
-.koyuYardim {
-  margin: 0;
-  color: var(--sp-renk-metin-ikincil);
-  font-size: var(--sp-yazi-govde);
-  line-height: var(--sp-satir-govde);
-}
-
 /* Açma kapama anahtarı ve görünür etiketi. Etiket de dokunma alanıdır. */
 .acKapa {
   display: flex;
@@ -145,10 +138,12 @@ p.genelCumle[data-genel-cumle] {
   min-inline-size: 0;
 }
 
+/* Solda ad, sağda açma kapama anahtarı. */
 .saglayiciBasi {
   display: flex;
-  gap: var(--sp-bosluk-b3);
-  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  align-items: center;
   min-inline-size: 0;
 }
 
@@ -174,8 +169,10 @@ p.genelCumle[data-genel-cumle] {
 
 .saglayiciAdlari {
   display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b2);
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  align-items: center;
   min-inline-size: 0;
 }
 
@@ -264,9 +261,36 @@ p.genelCumle[data-genel-cumle] {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   min-inline-size: 0;
+}
+
+/* Ad, son dört harf ve durum aynı satırdadır. */
+.anahtarKimligi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+/* Anahtarın ikinci satırı: solda durum cümlesi, sağda düğmeler. */
+.anahtarAlti {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+
+.altBaslikSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  align-items: center;
+  justify-content: space-between;
 }
 
 .anahtarAdi {
@@ -448,4 +472,23 @@ p.genelCumle[data-genel-cumle] {
   flex-direction: column;
   gap: var(--sp-bosluk-b4);
   min-inline-size: 0;
+}
+
+/* Üç model geniş alanda yan yana durur. Kademe adı üstte, modelin adı alttadır. */
+@container (min-width: 34rem) {
+  .modeller {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--sp-bosluk-b4);
+  }
+
+  .modeller .modelSatiri {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .modeller .modelSatiri > * {
+    flex: none;
+  }
 }

@@ -30,6 +30,8 @@ export function useEpostaAyarlari() {
   const kaydetme = useEpostaAyarKaydet();
   const sinama = useEpostaSina();
   const [sonuc, setSonuc] = useState<string | null>(null);
+  const [hata, setHata] = useState<string | null>(null);
+  const [formSurumu, setFormSurumu] = useState(0);
   const ayarlar = sorgu.data;
 
   /** Adım durumunun ekranda yazan adı. Her anahtar açık yazılır. Çeviri denetimi böyle ister. */
@@ -60,16 +62,25 @@ export function useEpostaAyarlari() {
       : [],
     /** Formun ilk değeri. Gizli anahtar alanları boş gelir. */
     baslangic: (ayarlar?.alanlar ?? {}) as FormVerisi,
-    /** Sürüm değişince form yeniden kurulur. Böylece yazılan anahtar ekranda kalmaz. */
-    surum: ayarlar?.surum ?? '',
+    /** Başarılı kayıtta değişir. Form yeniden kurulur ve yazılan anahtar ekranda kalmaz. */
+    formSurumu,
     ucNoktalari: ayarlar?.uc_noktalari ?? [],
     kaydet: async (alanlar: FormVerisi) => {
       if (!ayarlar) return;
       setSonuc(null);
-      await kaydetme.mutateAsync({ alanlar, surum: ayarlar.surum });
+      setHata(null);
+      try {
+        await kaydetme.mutateAsync({ alanlar, surum: ayarlar.surum });
+      } catch (h) {
+        setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
+        return;
+      }
+      setFormSurumu((onceki) => onceki + 1);
       setSonuc(t('crm:eposta.ayar.kaydedildi'));
     },
     sonuc,
+    /** Kaydedilemezse nedeni. Yazılanlar formda kalır. */
+    hata,
     sina: () => sinama.mutate(),
     sinaniyor: sinama.isPending,
     sinamaHatasi: sinama.isError ? (hataMesaji(sinama.error) ?? t('crm:durum.islemHatasi')) : null,

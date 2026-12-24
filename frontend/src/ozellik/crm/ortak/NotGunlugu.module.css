@@ -1,0 +1,118 @@
+/*
+ * Not günlüğü. Notlar alt alta durur, her not ayrı bir öğedir.
+ * Ayrım boşlukla yapılır. Notun çevresinde kutu ya da çerçeve yoktur.
+ */
+
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.sayi {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Solda yazanın baş harfleri, sağda adı, notu ve günü durur. */
+.not {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-bosluk-b3);
+  align-items: start;
+}
+
+.harfler {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--sp-bosluk-b6) + var(--sp-bosluk-b2));
+  block-size: calc(var(--sp-bosluk-b6) + var(--sp-bosluk-b2));
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.yazan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  align-items: baseline;
+  margin: 0;
+}
+
+.ad {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.sizin,
+.tarih {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-normal);
+}
+
+.metin {
+  max-inline-size: 70ch;
+  margin: 0;
+  color: var(--sp-renk-metin);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.tarih {
+  margin: 0;
+}
+
+/* Yeni not alanı okunur bir genişlikte kalır. Geniş ekranda bütün satıra yayılmaz. */
+.yeni {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  max-inline-size: 40rem;
+}
+
+.etiket {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/*
+ * Kutu yazdıkça büyür. Boy hemen değişir, hareketle değişmez. antd bütün özelliklere geçiş verir.
+ * Burada yalnız kenar ve zemin rengi geçişlidir.
+ */
+.alan.alan {
+  transition-property: border-color, background-color;
+  transition-duration: var(--sp-sure-kisa-kapanis);
+  transition-timing-function: var(--sp-egri);
+}
+
+.ipucu {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.eylem {
+  display: flex;
+}

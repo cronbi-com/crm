@@ -18,7 +18,6 @@
       "sinirDoldu": "Sınır doldu"
     },
     "salter": "Yapay zekâ açık",
-    "salterAciklama": "Kapatırsanız sistem hiçbir sağlayıcıya istek göndermez.",
     "anahtarEkle": "Anahtar ekleyin",
     "kapatOnayBaslik": "Yapay zekâyı kapatmak istiyor musunuz?",
     "kapatOnayAciklama": "Kapatınca asistan cevaplarını yalnız kurallar yazar. Sağlayıcılar ve anahtarlar silinmez.",
@@ -26,7 +25,6 @@
   },
   "saglayicilar": {
     "baslik": "Sağlayıcılar",
-    "tanim": "Sağlayıcı, yapay zekâ hizmetini veren şirkettir.",
     "sira": "Sistem sağlayıcıları bu sırayla dener.",
     "gecis": "Bir anahtarın sınırı dolunca sistem sıradaki anahtara kendiliğinden geçer.",
     "liste": "Sağlayıcılar, öncelik sırasıyla",
@@ -50,8 +48,6 @@
     "asagiErisim": "{{ad}} sağlayıcısını aşağı taşıyın",
     "frappeDe": "Bu sağlayıcı Frappe ekranında da bağlı.",
     "anahtarlar": "{{ad}} anahtarları",
-    "anahtarSayisi_one": "Bu sağlayıcının {{count}} anahtarı var.",
-    "anahtarSayisi_other": "Bu sağlayıcının {{count}} anahtarı var.",
     "ayrintiGoster": "Anahtarları ve modelleri gösterin",
     "ayrintiGizle": "Anahtarları ve modelleri gizleyin",
     "ayrintiGosterErisim": "Anahtarları ve modelleri gösterin, {{ad}}",
@@ -168,7 +164,7 @@
     "degismedi": "Sınırlar zaten böyle. Değişiklik yok."
   },
   "kullanim": {
-    "baslik": "Kullanım özeti",
+    "baslik": "Kullanım",
     "aciklama": "Özet yalnız sayıları gösterir. Soruların ve cevapların metni burada yoktur.",
     "belirtec": "Belirteç, modelin okuduğu ve yazdığı metin parçasıdır.",
     "gunSecimi": "Hangi günleri görmek istiyorsunuz?",
@@ -202,8 +198,6 @@
     "baslik": "Son geçişler",
     "aciklama": "Geçiş, bir anahtarın yerini sıradaki anahtara bırakmasıdır.",
     "liste": "Son geçişler, yeniden eskiye",
-    "bos": "Henüz geçiş yok.",
-    "bosAciklama": "Bir anahtar yanıt veremezse geçiş burada görünür.",
     "toplam_one": "Sistem toplam {{count}} geçiş kaydetti.",
     "toplam_other": "Sistem toplam {{count}} geçiş kaydetti.",
     "sayfa": "{{sayfa}}. sayfayı görüyorsunuz. Toplam {{toplam}} sayfa var.",

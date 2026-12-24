@@ -92,3 +92,34 @@
 .cevap > * {
   margin: 0;
 }
+
+/* Kısa biçim: tek şerit. Cümleler sığdıkça yan yana durur, sığmazsa alt satıra geçer. */
+.kok[data-yogun] .ic {
+  gap: var(--sp-bosluk-b1);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+}
+
+.kok[data-yogun] .cevap {
+  flex-flow: row wrap;
+  align-items: baseline;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b4);
+  font-size: var(--sp-yazi-govde);
+}
+
+.kok[data-yogun] .cevap > :first-child {
+  font-size: var(--sp-yazi-baslik3);
+}
+
+@media (min-width: 48em) {
+  .kok[data-yogun] .ic {
+    padding: var(--sp-bosluk-b4) var(--sp-bosluk-b5);
+  }
+
+  .kok[data-yogun] .cevap {
+    column-gap: var(--sp-bosluk-b5);
+  }
+
+  .kok[data-yogun] .cevap > :first-child {
+    font-size: var(--sp-yazi-baslik2);
+  }
+}

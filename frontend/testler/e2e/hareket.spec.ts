@@ -535,8 +535,10 @@ test.describe('Hareket, 320 piksel', () => {
     page,
   }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak', genislik: IPHONE4 });
+    // Telefonda seçimler "Listeyi ayarlayın" bölümündedir.
+    await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
     const kutu = page.getByRole('combobox', {
-      name: 'Hangi durumdaki adayları görmek istiyorsunuz?',
+      name: 'Adayın durumu',
     });
     await expect(kutu).toBeVisible({ timeout: 15_000 });
     await durulmayiBekle(page);

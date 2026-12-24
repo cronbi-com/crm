@@ -7,6 +7,7 @@ import {
   type AnyRoute,
   type ErrorComponentProps,
   type RouterHistory,
+  useMatch,
 } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { HataDurumu } from '@/katalog/HataDurumu';
@@ -53,26 +54,47 @@ const AY_KAPANISI_KOKU = '/yonetim/ay-kapanisi';
 // Özelliğin girişi ayrı parçadır (chunk). Her ekran da kendi parçasını açılınca indirir.
 const CrmSayfasi = lazy(() => import('@/ozellik/crm'));
 
-function crmSayfasiKur(kimlik: string) {
-  return function ModulSayfasi() {
+/** Etkin rotanın adres kimliği. */
+function useAdresKimligi(): string {
+  return useMatch({ strict: false, select: (eslesme) => eslesme.staticData.adresKimligi }) ?? '';
+}
+
+/**
+ * Satış takibinin bütün adresleri bu tek bileşeni kullanır. Adres değişince sayfa boş yere sökülmez.
+ * Hangi ekranın çizileceğini etkin rota söyler.
+ */
+function ModulSayfasi() {
+  const kimlik = useAdresKimligi();
+  return (
+    <Suspense fallback={<YukleniyorDurumu bicim="sayfa" />}>
+      <CrmSayfasi adresKimligi={kimlik} />
+    </Suspense>
+  );
+}
+
+/** Ortaklık sayfası uygulamadaki gibi yerleşime göre yüklenir: telefon ya da masaüstü parçası. */
+function ortaklikSayfasiUret(ozellik: OzellikAdi) {
+  return function OrtaklikSayfasi() {
+    const kimlik = useAdresKimligi();
+    const Sayfa = ozellikBileseni(ozellik, useYerlesim());
     return (
-      <Suspense fallback={<YukleniyorDurumu />}>
-        <CrmSayfasi adresKimligi={kimlik} />
+      <Suspense fallback={<YukleniyorDurumu bicim="sayfa" />}>
+        <Sayfa adresKimligi={kimlik} />
       </Suspense>
     );
   };
 }
 
-/** Ortaklık sayfası uygulamadaki gibi yerleşime göre yüklenir: telefon ya da masaüstü parçası. */
-function ortaklikSayfasiKur(ozellik: OzellikAdi, kimlik: string) {
-  return function OrtaklikSayfasi() {
-    const Sayfa = ozellikBileseni(ozellik, useYerlesim());
-    return (
-      <Suspense fallback={<YukleniyorDurumu />}>
-        <Sayfa adresKimligi={kimlik} />
-      </Suspense>
-    );
-  };
+const ortaklikSayfalari = new Map<OzellikAdi, ReturnType<typeof ortaklikSayfasiUret>>();
+
+/** Aynı özelliğin adresleri aynı bileşeni alır. Listeden kayıt seçince liste yerinde kalır. */
+function ortaklikSayfasi(ozellik: OzellikAdi) {
+  let sayfa = ortaklikSayfalari.get(ozellik);
+  if (!sayfa) {
+    sayfa = ortaklikSayfasiUret(ozellik);
+    ortaklikSayfalari.set(ozellik, sayfa);
+  }
+  return sayfa;
 }
 
 function HataSayfasi({ reset }: ErrorComponentProps) {
@@ -99,7 +121,7 @@ function rotaAgaciKur(ortaklikVar: boolean) {
       getParentRoute: () => kokRota,
       path: adres.yol,
       staticData: { adresKimligi: adres.kimlik, acik: false },
-      component: crmSayfasiKur(adres.kimlik),
+      component: ModulSayfasi,
     });
 
   const ortaklikRotasi = (adres: AdresTanimi): AnyRoute =>
@@ -109,7 +131,7 @@ function rotaAgaciKur(ortaklikVar: boolean) {
       // Modülde oturum kapısı her ekranda aynıdır. Bu yüzden `acik` burada kullanılmaz.
       staticData: { adresKimligi: adres.kimlik, acik: false },
       beforeLoad: ayiDenetle,
-      component: ortaklikSayfasiKur(adres.ozellik, adres.kimlik),
+      component: ortaklikSayfasi(adres.ozellik),
     });
 
   /** Satış takibinin kökü boş bir sayfa değildir. Kullanıcı aday listesine gider. */

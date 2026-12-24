@@ -1,0 +1,107 @@
+/*
+ * Ayar ve kayıt sayfalarının düzen parçaları. 320 piksel önce gelir: her şey tek sütundur.
+ * Geniş alanda ayar satırı yatay olur, kayıt sayfası iki sütuna ayrılır.
+ */
+.satirlar {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  container-type: inline-size;
+}
+
+.satir {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b5);
+  padding-block: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.satir + .satir {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+
+.kimlik,
+.icerik {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.adSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  align-items: center;
+}
+
+.ad {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  overflow-wrap: break-word;
+}
+
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+}
+
+/* Satırın altında bütün genişliği kaplayan bölüm. Örneğin silme onayı. */
+.alt {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+/* Geniş alan: solda kim ya da ne, ortada bilgisi, sağda düğmeler. Bir kayıt bir satırdır. */
+@container (min-width: 52rem) {
+  .satir {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) minmax(11rem, auto);
+    align-items: center;
+  }
+
+  .satir[data-icerik='yok'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .eylemler {
+    justify-content: flex-end;
+  }
+}
+
+/* İki sütun: solda iş, sağda bilgi. Dar alanda yan sütun işin altına iner. */
+.sarmal {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+.sutunlar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b6);
+  min-inline-size: 0;
+}
+
+/* Her sütun kendi ölçüsünü bilir. Böylece içindeki kartlar sütuna göre dizilir. */
+.sutun {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b6);
+  min-inline-size: 0;
+}
+
+@container (min-width: 56rem) {
+  .sutunlar {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    column-gap: var(--sp-bosluk-b7);
+    align-items: start;
+  }
+}

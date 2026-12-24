@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FirsatKartiGorunumu } from '../firsatlar/FirsatPanosu';
 import { KisiKartiGorunumu } from '../kisiler/KisiListesi';
 import stiller from '../ortak/crm.module.css';
+import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
@@ -21,113 +22,122 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
   const [ustSonucu, setUstSonucu] = useState<string | null>(null);
   return (
     <>
-      <section className={stiller.yuzey} aria-label={kart.ad}>
-        <h2 className={stiller.kayitAdi}>{kart.ad}</h2>
-        <KurumOzeti kart={kart} />
-        <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>
-        {model.ustKurum ? (
-          <Link to={`/crm/kurumlar/${model.ustKurum.kod}`} className={stiller.kayitBaglantisi}>
-            {t('crm:kurum.ustKurumuAcin', { ad: model.ustKurum.ad })}
-          </Link>
-        ) : null}
-      </section>
+      <IkiSutun
+        yan={
+          <>
+            <Bolum baslik={t('crm:kurum.bilgilerBasligi')}>
+              <Bilgiler
+                bilgiler={[
+                  { etiket: t('crm:alan.sektor'), deger: model.kurum?.sektor ?? t('crm:alan.yok') },
+                  { etiket: t('crm:alan.sehir'), deger: model.kurum?.sehir ?? t('crm:alan.yok') },
+                  // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.
+                  ...model.ozelAlanlar,
+                ]}
+              />
+            </Bolum>
 
-      <KayitIslemleri
-        kayitTuru="kurum"
-        kayitKodu={kart.kod}
-        ekIslemler={[
-          { kimlik: 'duzenle', etiket: t('crm:kurum.duzenle'), ac: () => setAcik('duzenle') },
-          { kimlik: 'ust', etiket: t('crm:kurum.ustSec'), ac: () => setAcik('ust') },
-        ]}
-        ekSonuc={ustSonucu}
-      />
-      <FormCekmecesi
-        acik={acik === 'duzenle'}
-        kapat={() => setAcik(null)}
-        baslik={t('crm:kurum.duzenleBasligi')}
-        aciklama={t('crm:kurum.duzenleAciklama')}
-        form="kurum-duzenle"
-        baslangic={model.duzenlemeDegerleri}
-        gonderEtiketi={t('crm:kurum.duzenleKaydet')}
-        gonder={async (alanlar) => {
-          await model.duzenle(alanlar);
-          setUstSonucu(t('crm:kurum.duzenlendi'));
-        }}
-      />
-      <FormCekmecesi
-        acik={acik === 'ust'}
-        kapat={() => setAcik(null)}
-        baslik={t('crm:kurum.ustSecBasligi')}
-        aciklama={t('crm:kurum.ustSecAciklama')}
-        form="kurum-ust"
-        baslangic={model.ustKurum ? { ust_kurum_kodu: model.ustKurum.kod } : {}}
-        gonderEtiketi={t('crm:kurum.ustKaydet')}
-        gonder={async (alanlar) => {
-          await model.ustKurumSec(alanlar);
-          setUstSonucu(t('crm:kurum.ustKaydedildi'));
-        }}
-      />
+            <DestekTalepleri
+              talepler={model.destekTalepleri}
+              kayitTuru="kurum"
+              kayitKodu={kart.kod}
+            />
 
-      {model.altKurumlar.length > 0 ? (
-        <Bolum baslik={t('crm:kurum.altKurumlarBasligi')}>
-          <ul className={stiller.liste} aria-label={t('crm:kurum.altKurumlarBasligi')}>
-            {model.altKurumlar.map((alt) => (
-              <KayitKarti
-                key={alt.kod}
-                kod={alt.kod}
-                adres={`/crm/kurumlar/${alt.kod}`}
-                baslik={alt.ad}
-              >
-                <p className={stiller.ikincilCumle}>{alt.kod}</p>
-              </KayitKarti>
-            ))}
-          </ul>
-        </Bolum>
-      ) : null}
+            <Dosyalar kayitTuru="kurum" kayitKodu={kart.kod} />
+          </>
+        }
+      >
+        <section className={stiller.yuzey} aria-label={kart.ad}>
+          <h2 className={stiller.kayitAdi}>{kart.ad}</h2>
+          <KurumOzeti kart={kart} />
+          <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>
+          {model.ustKurum ? (
+            <Link to={`/crm/kurumlar/${model.ustKurum.kod}`} className={stiller.kayitBaglantisi}>
+              {t('crm:kurum.ustKurumuAcin', { ad: model.ustKurum.ad })}
+            </Link>
+          ) : null}
+        </section>
 
-      <Bolum baslik={t('crm:kurum.firsatlarBasligi')}>
-        {model.firsatlar.length === 0 ? (
-          <p className={stiller.ikincilCumle}>{t('crm:kurum.firsatYok')}</p>
-        ) : (
-          <ul className={stiller.liste} aria-label={t('crm:kurum.firsatlarBasligi')}>
-            {model.firsatlar.map((firsat) => (
-              <FirsatKartiGorunumu key={firsat.kod} kart={firsat} asama />
-            ))}
-          </ul>
-        )}
-      </Bolum>
-
-      <Bolum baslik={t('crm:kurum.kisilerBasligi')}>
-        {model.kisiler.length === 0 ? (
-          <p className={stiller.ikincilCumle}>{t('crm:kurum.kisiYok')}</p>
-        ) : (
-          <ul className={stiller.liste} aria-label={t('crm:kurum.kisilerBasligi')}>
-            {model.kisiler.map((kisi) => (
-              <KisiKartiGorunumu key={kisi.kod} kart={kisi} />
-            ))}
-          </ul>
-        )}
-      </Bolum>
-
-      <Bolum baslik={t('crm:notlar.baslik')}>
-        <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
-      </Bolum>
-
-      <Bolum baslik={t('crm:kurum.bilgilerBasligi')}>
-        <Bilgiler
-          bilgiler={[
-            { etiket: t('crm:alan.sektor'), deger: model.kurum?.sektor ?? t('crm:alan.yok') },
-            { etiket: t('crm:alan.sehir'), deger: model.kurum?.sehir ?? t('crm:alan.yok') },
-            // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.
-            ...model.ozelAlanlar,
+        <KayitIslemleri
+          kayitTuru="kurum"
+          kayitKodu={kart.kod}
+          ekIslemler={[
+            { kimlik: 'duzenle', etiket: t('crm:kurum.duzenle'), ac: () => setAcik('duzenle') },
+            { kimlik: 'ust', etiket: t('crm:kurum.ustSec'), ac: () => setAcik('ust') },
           ]}
+          ekSonuc={ustSonucu}
         />
-      </Bolum>
+        <FormCekmecesi
+          acik={acik === 'duzenle'}
+          kapat={() => setAcik(null)}
+          baslik={t('crm:kurum.duzenleBasligi')}
+          aciklama={t('crm:kurum.duzenleAciklama')}
+          form="kurum-duzenle"
+          baslangic={model.duzenlemeDegerleri}
+          gonderEtiketi={t('crm:kurum.duzenleKaydet')}
+          gonder={async (alanlar) => {
+            await model.duzenle(alanlar);
+            setUstSonucu(t('crm:kurum.duzenlendi'));
+          }}
+        />
+        <FormCekmecesi
+          acik={acik === 'ust'}
+          kapat={() => setAcik(null)}
+          baslik={t('crm:kurum.ustSecBasligi')}
+          aciklama={t('crm:kurum.ustSecAciklama')}
+          form="kurum-ust"
+          baslangic={model.ustKurum ? { ust_kurum_kodu: model.ustKurum.kod } : {}}
+          gonderEtiketi={t('crm:kurum.ustKaydet')}
+          gonder={async (alanlar) => {
+            await model.ustKurumSec(alanlar);
+            setUstSonucu(t('crm:kurum.ustKaydedildi'));
+          }}
+        />
 
-      <DestekTalepleri talepler={model.destekTalepleri} kayitTuru="kurum" kayitKodu={kart.kod} />
+        {model.altKurumlar.length > 0 ? (
+          <Bolum baslik={t('crm:kurum.altKurumlarBasligi')}>
+            <ul className={stiller.liste} aria-label={t('crm:kurum.altKurumlarBasligi')}>
+              {model.altKurumlar.map((alt) => (
+                <KayitKarti
+                  key={alt.kod}
+                  kod={alt.kod}
+                  adres={`/crm/kurumlar/${alt.kod}`}
+                  baslik={alt.ad}
+                >
+                  <p className={stiller.ikincilCumle}>{alt.kod}</p>
+                </KayitKarti>
+              ))}
+            </ul>
+          </Bolum>
+        ) : null}
 
-      <Dosyalar kayitTuru="kurum" kayitKodu={kart.kod} />
+        <Bolum baslik={t('crm:kurum.firsatlarBasligi')}>
+          {model.firsatlar.length === 0 ? (
+            <p className={stiller.ikincilCumle}>{t('crm:kurum.firsatYok')}</p>
+          ) : (
+            <ul className={stiller.liste} aria-label={t('crm:kurum.firsatlarBasligi')}>
+              {model.firsatlar.map((firsat) => (
+                <FirsatKartiGorunumu key={firsat.kod} kart={firsat} asama />
+              ))}
+            </ul>
+          )}
+        </Bolum>
 
+        <Bolum baslik={t('crm:kurum.kisilerBasligi')}>
+          {model.kisiler.length === 0 ? (
+            <p className={stiller.ikincilCumle}>{t('crm:kurum.kisiYok')}</p>
+          ) : (
+            <ul className={stiller.liste} aria-label={t('crm:kurum.kisilerBasligi')}>
+              {model.kisiler.map((kisi) => (
+                <KisiKartiGorunumu key={kisi.kod} kart={kisi} />
+              ))}
+            </ul>
+          )}
+        </Bolum>
+
+        <Bolum baslik={t('crm:notlar.baslik')}>
+          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+        </Bolum>
+      </IkiSutun>
       <Gecmis hareketler={model.hareketler} kayitGoster />
     </>
   );

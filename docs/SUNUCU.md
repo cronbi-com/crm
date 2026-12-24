@@ -2106,6 +2106,20 @@ docker compose exec -T backend bench --site sales-partner.localhost run-tests --
 
 `--module` ile test çalıştırırken `--skip-before-tests` yazın. Yazmazsanız diğer uygulamaların test hazırlığı siteye örnek kullanıcı ekler.
 
+## Sohbetin tek oturumu
+
+`POST /sohbet/kod` ucu giriş yapmış kişiye tek kullanımlık bir kod verir.
+Tarayıcı bu kodla sohbet sitesinde oturum açar. İşler `sohbet/kod_ucu.py` dosyasındadır.
+
+- Backend kişiyi oturumdan okur. İstekte gelen e-postayı okumaz.
+- Backend isteği imzalar ve sohbet sitesine gönderir. İmza `sohbet/imza.py` dosyasındadır.
+- Kod yalnız yanıtın gövdesindedir. Backend kodu günlüğe ve veritabanına yazmaz.
+- Yanıt kodu ve sohbet sitesinin adresini taşır. Panel sohbeti bu adresten açar.
+- Kod alınamazsa yanıt gövdesiz 404 olur. Panel o zaman sohbeti gizler.
+- Misafir 401 alır. 10 dakikada 20 isteği geçen kişi 429 alır.
+
+Ayarlar “SP Sohbet Ayarlari” kaydındadır. Kaydı yalnız sistem yöneticisi açar.
+
 ## Doğrulama
 
 Bu kontroller 19 Kasım 2026 Perşembe günü elle çalıştırıldı. CRM dışındaki uçların otomatik testi yoktur.

@@ -9,9 +9,41 @@ import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
+import { IkiSutun } from '../ortak/duzen';
 import { Bolum } from '../ortak/parcalar';
 import { useFormSemasiSorgusu } from '../sorgular';
 import { useEpostaAyarlari, type EpostaAyarModeli } from './useEpostaAyarlari';
+
+/*
+ * Formun başlıkları. Alanları sunucunun şeması verir. Listede olmayan yeni alan kaybolmaz:
+ * form onu "Diğer ayarlar" başlığının altında çizer.
+ */
+const GONDERIM_ALANLARI = [
+  'gonderim_yolu',
+  'eposta_hesabi',
+  'gonderen_adi',
+  'gonderen_adresi',
+  'gonderen_kisi',
+  'yanit_adresi',
+];
+const BAGLANTI_ALANLARI = ['api_tabani', 'alan_adi', 'api_anahtari', 'webhook_anahtari'];
+const FIRMA_ALANLARI = [
+  'imza_unvani',
+  'imza_telefonu',
+  'firma_adi',
+  'firma_adresi',
+  'firma_telefonu',
+  'firma_sitesi',
+  'teklif_kosullari',
+];
+const YARDIM_ALANLARI = [
+  'yardim_muhasebe_adi',
+  'yardim_muhasebe_eposta',
+  'yardim_operasyon_adi',
+  'yardim_operasyon_eposta',
+  'yardim_sahip_adi',
+  'yardim_sahip_eposta',
+];
 
 function AyarFormu({ model }: { model: EpostaAyarModeli }) {
   const { t } = useTranslation();
@@ -25,12 +57,20 @@ function AyarFormu({ model }: { model: EpostaAyarModeli }) {
   }
   return (
     <section className={stiller.yuzey} aria-label={t('crm:eposta.ayar.formBasligi')}>
-      {/* Sürüm değişince form yeniden kurulur. Böylece yazılan gizli anahtar ekranda kalmaz. */}
+      {/* Kayıt başarılı olunca form yeniden kurulur. Böylece yazılan gizli anahtar ekranda kalmaz.
+          Kayıt başarısızsa form yerinde kalır, yazılanlar kaybolmaz. */}
       <SemaForm
-        key={model.surum}
+        key={model.formSurumu}
         sema={sema}
+        gruplar={[
+          { baslik: t('crm:eposta.ayar.grup.gonderim'), alanlar: GONDERIM_ALANLARI },
+          { baslik: t('crm:eposta.ayar.grup.baglanti'), alanlar: BAGLANTI_ALANLARI },
+          { baslik: t('crm:eposta.ayar.grup.firma'), alanlar: FIRMA_ALANLARI },
+          { baslik: t('crm:eposta.ayar.grup.yardim'), alanlar: YARDIM_ALANLARI },
+        ]}
+        digerBasligi={t('crm:eposta.ayar.grup.diger')}
         baslangic={model.baslangic}
-        onGonder={(alanlar) => void model.kaydet(alanlar).catch(() => undefined)}
+        onGonder={(alanlar) => void model.kaydet(alanlar)}
         gonderEtiketi={t('crm:eposta.ayar.kaydet')}
         formKimligi="crm-eposta-ayarlari"
       />
@@ -42,59 +82,66 @@ function Icerik({ model }: { model: EpostaAyarModeli }) {
   const { t } = useTranslation();
   return (
     <>
-      <Bolum baslik={t('crm:eposta.ayar.durumBasligi')}>
-        <div className={stiller.cumleler}>
-          <p className={stiller.cumle}>{model.durumCumlesi}</p>
-          {model.anahtarCumleleri.map((cumle) => (
-            <p key={cumle} className={stiller.ikincilCumle}>
-              {cumle}
-            </p>
-          ))}
-        </div>
-      </Bolum>
+      {/* Sayfanın sorusunun cevabı en üsttedir. */}
+      <p className={stiller.cumle}>{model.durumCumlesi}</p>
+      <IkiSutun
+        yan={
+          <>
+            <Bolum baslik={t('crm:eposta.ayar.durumBasligi')}>
+              <div className={stiller.cumleler}>
+                {model.anahtarCumleleri.map((cumle) => (
+                  <p key={cumle} className={stiller.ikincilCumle}>
+                    {cumle}
+                  </p>
+                ))}
+              </div>
+            </Bolum>
 
-      <Bolum baslik={t('crm:eposta.ayar.formBasligi')}>
-        <AyarFormu model={model} />
-        <IslemDurumu sonuc={model.sonuc} hata={null} />
-      </Bolum>
+            <Bolum baslik={t('crm:eposta.ayar.sinaBasligi')}>
+              <p className={stiller.ikincilCumle}>{t('crm:eposta.ayar.sinaAciklama')}</p>
+              <div className={stiller.eylemler}>
+                <IkincilDugme loading={model.sinaniyor} onClick={model.sina}>
+                  {t('crm:eposta.ayar.sina')}
+                </IkincilDugme>
+              </div>
+              <IslemDurumu sonuc={model.sinama?.cumle ?? null} hata={model.sinamaHatasi} />
+              {model.sinama ? (
+                <ol className={stiller.huniAdimlari} aria-label={t('crm:eposta.ayar.adimlar')}>
+                  {model.sinama.adimlar.map((adim) => (
+                    <li key={adim.kod} className={stiller.huniAdimi} data-adim={adim.kod}>
+                      <h3 className={stiller.kartAdi}>{adim.ad}</h3>
+                      <div className={stiller.etiketler}>
+                        <DurumEtiketi durum={adim.etiket} metin={adim.durumAdi} />
+                      </div>
+                      <p className={stiller.cumle}>{adim.cumle}</p>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+            </Bolum>
 
-      <Bolum baslik={t('crm:eposta.ayar.sinaBasligi')}>
-        <p className={stiller.ikincilCumle}>{t('crm:eposta.ayar.sinaAciklama')}</p>
-        <div className={stiller.eylemler}>
-          <IkincilDugme loading={model.sinaniyor} onClick={model.sina}>
-            {t('crm:eposta.ayar.sina')}
-          </IkincilDugme>
-        </div>
-        <IslemDurumu sonuc={model.sinama?.cumle ?? null} hata={model.sinamaHatasi} />
-        {model.sinama ? (
-          <ol className={stiller.huniAdimlari} aria-label={t('crm:eposta.ayar.adimlar')}>
-            {model.sinama.adimlar.map((adim) => (
-              <li key={adim.kod} className={stiller.huniAdimi} data-adim={adim.kod}>
-                <h3 className={stiller.kartAdi}>{adim.ad}</h3>
-                <div className={stiller.etiketler}>
-                  <DurumEtiketi durum={adim.etiket} metin={adim.durumAdi} />
-                </div>
-                <p className={stiller.cumle}>{adim.cumle}</p>
-              </li>
-            ))}
-          </ol>
-        ) : null}
-      </Bolum>
-
-      <Bolum baslik={t('crm:eposta.ayar.ucBasligi')}>
-        <p className={stiller.ikincilCumle}>{t('crm:eposta.ayar.ucAciklama')}</p>
-        <ul className={stiller.huniAdimlari} aria-label={t('crm:eposta.ayar.uclar')}>
-          {model.ucNoktalari.map((uc) => (
-            <li key={uc.ad} className={stiller.huniAdimi}>
-              <h3 className={stiller.kartAdi}>{uc.ad}</h3>
-              <p className={stiller.ucAdresi}>
-                {uc.yontem} {uc.adres}
-              </p>
-              <p className={stiller.ikincilCumle}>{uc.aciklama}</p>
-            </li>
-          ))}
-        </ul>
-      </Bolum>
+            <Bolum baslik={t('crm:eposta.ayar.ucBasligi')}>
+              <p className={stiller.ikincilCumle}>{t('crm:eposta.ayar.ucAciklama')}</p>
+              <ul className={stiller.huniAdimlari} aria-label={t('crm:eposta.ayar.uclar')}>
+                {model.ucNoktalari.map((uc) => (
+                  <li key={uc.ad} className={stiller.huniAdimi}>
+                    <h3 className={stiller.kartAdi}>{uc.ad}</h3>
+                    <p className={stiller.ucAdresi}>
+                      {uc.yontem} {uc.adres}
+                    </p>
+                    <p className={stiller.ikincilCumle}>{uc.aciklama}</p>
+                  </li>
+                ))}
+              </ul>
+            </Bolum>
+          </>
+        }
+      >
+        <Bolum baslik={t('crm:eposta.ayar.formBasligi')}>
+          <AyarFormu model={model} />
+          <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
+        </Bolum>
+      </IkiSutun>
     </>
   );
 }

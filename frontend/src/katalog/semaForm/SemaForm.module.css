@@ -30,6 +30,7 @@
 }
 
 .zorunlu {
+  margin-inline-start: var(--sp-bosluk-b1);
   color: var(--sp-renk-metin-ikincil);
   font-weight: var(--sp-agirlik-normal);
 }
@@ -47,6 +48,23 @@
   font-size: var(--sp-yazi-buyuk);
   font-weight: var(--sp-agirlik-orta);
   line-height: var(--sp-satir-baslik);
+  color: var(--sp-renk-baslik);
+}
+
+/* Grubun alanları. Yer varsa iki sütun olur, uzun yazı alanı satırın tamamını alır. */
+.grupIzgarasi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  column-gap: var(--sp-bosluk-b5);
+}
+
+.grupIzgarasi > :has(textarea) {
+  grid-column: 1 / -1;
+}
+
+/* antd grup başlığına çizgi ve soluk renk verir. Başlık burada kendi rengini taşır, çizgisi yoktur. */
+.form .grupBasligi {
+  border: 0;
   color: var(--sp-renk-baslik);
 }
 

@@ -1,0 +1,27 @@
+import frappe
+from frappe.model.document import Document
+
+from sales_partner_core.sohbet import oturum
+
+
+class SPSohbetAyarlari(Document):
+    """Sohbet sitesinin bağlantı ayarları. İmza anahtarı şifreli saklanır ve hiçbir uçtan dönmez."""
+
+    def validate(self):
+        self.sohbet_kaynagi = (self.sohbet_kaynagi or "").strip()
+        for alan, ad in (
+            ("sohbet_adresi", "Sohbet sitesinin adresi"),
+            ("sohbet_ic_adresi", "Sohbet sitesinin iç adresi"),
+            ("sohbet_panel_adresi", "Panelin adresi"),
+        ):
+            deger = (self.get(alan) or "").strip()
+            if deger:
+                try:
+                    deger = oturum.site_adresi(deger)
+                except ValueError:
+                    frappe.throw(f"{ad} https://site.ornek.com biçiminde olmalı.")
+            self.set(alan, deger)
+
+    def get_password(self, fieldname="password", raise_exception=True):
+        """Anahtarın değeri hiçbir uçtan okunamaz. Frappe'nin `frappe.client.get_password` ucu bu yöntemi çağırır."""
+        frappe.throw("Anahtarın değeri okunamaz. Yeni bir değer yazabilirsiniz.", frappe.PermissionError)

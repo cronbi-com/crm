@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
@@ -85,10 +84,6 @@ export function Kullanim({ model }: { model: YapayZekaModeli }) {
 
   return (
     <Bolum baslik={t('yapay-zeka:kullanim.baslik')}>
-      <div className={ortak.cumleler}>
-        <p className={ortak.cumle}>{t('yapay-zeka:kullanim.aciklama')}</p>
-        <p className={ortak.cumle}>{t('yapay-zeka:kullanim.belirtec')}</p>
-      </div>
       <div className={stiller.gunSecimi}>
         <MarkaliSecim
           etiket={t('yapay-zeka:kullanim.gunSecimi')}
@@ -107,7 +102,7 @@ export function Kullanim({ model }: { model: YapayZekaModeli }) {
         <YukleniyorDurumu metin={t('yapay-zeka:durum.parcaYukleniyor')} />
       ) : kullanim.bos ? (
         // Boş özet dürüstçe söylenir. Cümleyi sunucu yazar.
-        <BosDurum baslik={kullanim.cumle} />
+        <p className={ortak.cumle}>{kullanim.cumle}</p>
       ) : (
         <>
           <div className={ortak.cumleler} data-kullanim-ozeti="">
@@ -117,6 +112,9 @@ export function Kullanim({ model }: { model: YapayZekaModeli }) {
                 {cumle}
               </p>
             ))}
+            <p className={ortak.ikincilCumle}>
+              {t('yapay-zeka:kullanim.belirtec')} {t('yapay-zeka:kullanim.aciklama')}
+            </p>
           </div>
           <Acilir
             kimlik="yz-kullanim-satirlari"

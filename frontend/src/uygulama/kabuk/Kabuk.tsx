@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { KabukIskeleti } from './KabukIskeleti';
 import './yuvaKayitlari';
 
 /*
@@ -21,7 +21,7 @@ const TelefonKabugu = lazy(() =>
 export function Kabuk({ children }: { children: ReactNode }) {
   const yerlesim = useYerlesim();
   return (
-    <Suspense fallback={<YukleniyorDurumu />}>
+    <Suspense fallback={<KabukIskeleti />}>
       {yerlesim === 'masaustu' ? (
         <MasaustuKabugu>{children}</MasaustuKabugu>
       ) : (

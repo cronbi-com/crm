@@ -51,3 +51,8 @@
 .durum {
   margin: 0;
 }
+
+/* Sohbet açılana kadar kap yer tutmaz. */
+.kap[hidden] {
+  display: none;
+}
