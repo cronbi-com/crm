@@ -175,4 +175,68 @@ describe('SohbetSayfasi', () => {
     await waitFor(() => expect(temaAyarla).toHaveBeenLastCalledWith('koyu'));
     expect(bagla).toHaveBeenCalledTimes(1);
   });
+
+  describe('kapanan sohbet', () => {
+    const DAKIKA = 60_000;
+    beforeEach(() => {
+      vi.useFakeTimers({
+        shouldAdvanceTime: true,
+        toFake: ['setInterval', 'clearInterval', 'Date'],
+      });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+    const gorunur = (deger: boolean) => vi.spyOn(document, 'hidden', 'get').mockReturnValue(!deger);
+
+    it('kişiye izin verilince sayfa yenilenmeden açılır', async () => {
+      kodUcu(null);
+      const bagla = vi.fn<(...girdiler: unknown[]) => unknown>(() => ({
+        kaldir: vi.fn(),
+        temaAyarla: vi.fn(),
+      }));
+      (window as unknown as Pencere).CronbiSohbet = { sohbetModulunuBagla: bagla };
+      await sayfayiCiz();
+      await screen.findByText(KAPALI);
+      kodUcu({ kod: 'kod-2', adres: 'https://chat.ornek.test' });
+      await act(() => vi.advanceTimersByTimeAsync(DAKIKA));
+      await waitFor(() => expect(bagla).toHaveBeenCalledTimes(1));
+      expect(screen.queryByText(KAPALI)).toBeNull();
+    });
+
+    it('açıkken kapanırsa eski bağlantıyı kaldırır ve yeniden sorar', async () => {
+      kodUcu({ kod: 'kod-1', adres: 'https://chat.ornek.test' });
+      const kaldir = vi.fn();
+      const bagla = vi.fn<(...girdiler: unknown[]) => unknown>(() => ({
+        kaldir,
+        temaAyarla: vi.fn(),
+      }));
+      (window as unknown as Pencere).CronbiSohbet = { sohbetModulunuBagla: bagla };
+      await sayfayiCiz();
+      await waitFor(() => expect(bagla).toHaveBeenCalledTimes(1));
+      act(() => (bagla.mock.calls[0]?.[1] as { gizle: () => void }).gizle());
+      expect(await screen.findByText(KAPALI)).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(DAKIKA));
+      await waitFor(() => expect(bagla).toHaveBeenCalledTimes(2));
+      expect(kaldir).toHaveBeenCalledTimes(1);
+    });
+
+    it('10 dakikada 20 istek sınırını aşmaz ve gizli sekmede sormaz', async () => {
+      const istekler = kodUcu(null);
+      await sayfayiCiz();
+      await screen.findByText(KAPALI);
+      gorunur(false);
+      await act(() => vi.advanceTimersByTimeAsync(5 * DAKIKA));
+      expect(istekler).toHaveLength(1);
+      gorunur(true);
+      // Kişi sekmeler arasında durmadan geçse de istekler arasında en az yarım dakika vardır.
+      for (let i = 0; i < 60; i += 1) {
+        act(() => void document.dispatchEvent(new Event('visibilitychange')));
+        await act(() => vi.advanceTimersByTimeAsync(5_000));
+      }
+      expect(istekler.length).toBeGreaterThan(5);
+      expect(istekler.length).toBeLessThanOrEqual(12);
+    });
+  });
 });

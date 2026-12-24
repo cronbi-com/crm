@@ -27,6 +27,13 @@ const MODUL_ADRESI = TABAN.startsWith('.')
 const YEREL_ADRES = (import.meta.env.VITE_SOHBET_ADRESI as string | undefined) ?? '';
 const YEREL_KOD_UCU = (import.meta.env.VITE_SOHBET_KOD_UCU as string | undefined) ?? '';
 
+/**
+ * Kapalı sohbet bu aralıkla yeniden sorulur. Böylece kişiye izin verilince sayfayı yenilemesi gerekmez.
+ * İki istek arasındaki en kısa ara, sunucunun kişi başına istek sınırını aşmayı önler.
+ */
+const YENIDEN_SORMA_MS = 60_000;
+const EN_KISA_ARA_MS = 35_000;
+
 type ModulTemasi = 'acik' | 'koyu';
 
 interface SohbetBaglantisi {
@@ -114,6 +121,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
   const kap = useRef<HTMLDivElement>(null);
   const [durum, durumAyarla] = useState<'aciliyor' | 'acik' | 'kapali'>('aciliyor');
   const [deneme, denemeAyarla] = useState(0);
+  const sonDeneme = useRef(0);
   const tema = modulTemasi(useTemaModu());
   // Modül bir kez bağlanır. Tema sonradan değişirse bağlantı yenilenmez, modüle yalnız yeni tema bildirilir.
   const sonTema = useRef(tema);
@@ -124,6 +132,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
     if (!oge) return;
     let baglanti: SohbetBaglantisi | undefined;
     let iptal = false;
+    sonDeneme.current = Date.now();
     const kapat = () => {
       if (!iptal) durumAyarla('kapali');
     };
@@ -158,6 +167,20 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
       baglanti?.kaldir();
     };
   }, [deneme]);
+
+  useEffect(() => {
+    if (durum !== 'kapali') return;
+    const yenidenSor = () => {
+      if (document.hidden || Date.now() - sonDeneme.current < EN_KISA_ARA_MS) return;
+      denemeAyarla((n) => n + 1);
+    };
+    const sayac = setInterval(yenidenSor, YENIDEN_SORMA_MS);
+    document.addEventListener('visibilitychange', yenidenSor);
+    return () => {
+      clearInterval(sayac);
+      document.removeEventListener('visibilitychange', yenidenSor);
+    };
+  }, [durum]);
 
   useEffect(() => {
     sonTema.current = tema;

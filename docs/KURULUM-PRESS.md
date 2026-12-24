@@ -317,6 +317,7 @@ Bunun için sistem yöneticisi “SP Sohbet Ayarlari” kaydını doldurur.
 - Backend sohbet sitesinin adresine çıkabilmelidir.
 - Bir kişi 10 dakikada en çok 60 kez giriş kodu ister.
 - Kişileri, grupları, kanalları ve panele giriş iznini sohbet sitesinde yönetin. Bu sitede kişi listesi yoktur.
+- Kişinin izni kalkınca paneldeki sohbet birkaç saniyede kapanır. İzin geri gelince sohbet yaklaşık 1 dakikada açılır.
 - Sürümü aldıktan sonra `bench migrate` çalıştırın. Göç yeni ayar kaydını kurar.
 
 ### Destek taleplerinin sohbete bildirilmesi
@@ -332,6 +333,7 @@ Aynı ayar kaydı doluysa destek taleplerinin olayları da sohbete gider. Ek aya
 - Talebin durumu değişir.
 
 Ekibin iç notları sohbete gitmez.
+Müşterinin e-posta adresi de gitmez. Metindeki ve konudaki adresin yerine “[e-posta adresi]” yazılır.
 
 Sitede birden çok proje varsa talebin projesi kesin olmalıdır.
 Projeyi talebin kendisi, bağlı kaydı, sorumlusu ya da müşterinin adresi gösterir.
