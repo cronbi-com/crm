@@ -1,6 +1,9 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemaKaynagi, TemaModu } from '@/tasarim';
+
+const KAPALI = 'Sohbet şu anda kullanılamıyor. Birkaç dakika sonra yeniden deneyin.';
 
 type Pencere = { CronbiSohbet?: unknown };
 
@@ -85,14 +88,30 @@ describe('SohbetSayfasi', () => {
   it('sunucu kod vermezse yalın bir cümle yazar ve modülü yüklemez', async () => {
     kodUcu(null);
     await sayfayiCiz();
-    expect(await screen.findByText('Sohbet şu anda kullanılamıyor.')).toBeInTheDocument();
+    expect(await screen.findByText(KAPALI)).toBeInTheDocument();
     expect(document.querySelector('script[src*="sohbet-modul"]')).toBeNull();
+  });
+
+  it('sohbet açılamazsa düğmeyle yeniden denenir ve açılınca düğme kalkar', async () => {
+    kodUcu(null);
+    const bagla = vi.fn<(...girdiler: unknown[]) => unknown>(() => ({
+      kaldir: vi.fn(),
+      temaAyarla: vi.fn(),
+    }));
+    (window as unknown as Pencere).CronbiSohbet = { sohbetModulunuBagla: bagla };
+    await sayfayiCiz();
+    const dugme = await screen.findByRole('button', { name: 'Yeniden deneyin' });
+    expect(bagla).not.toHaveBeenCalled();
+    kodUcu({ kod: 'kod-2', adres: 'https://chat.ornek.test' });
+    await userEvent.click(dugme);
+    await waitFor(() => expect(bagla).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('button', { name: 'Yeniden deneyin' })).toBeNull();
   });
 
   it('sunucu adresi vermezse ya da adres yanlışsa sohbeti açmaz', async () => {
     kodUcu({ kod: 'kod-1', adres: 'javascript:alert(1)' });
     await sayfayiCiz();
-    expect(await screen.findByText('Sohbet şu anda kullanılamıyor.')).toBeInTheDocument();
+    expect(await screen.findByText(KAPALI)).toBeInTheDocument();
   });
 
   it('adresi ve kodu sunucudan alır, isteğe CSRF belirtecini ekler', async () => {

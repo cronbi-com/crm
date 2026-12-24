@@ -5,6 +5,7 @@
       "soru": "Ekibinizle buradan yazışın."
     }
   },
-  "kapali": "Sohbet şu anda kullanılamıyor.",
+  "kapali": "Sohbet şu anda kullanılamıyor. Birkaç dakika sonra yeniden deneyin.",
+  "yenidenDene": "Yeniden deneyin",
   "yukleniyor": "Sohbet açılıyor."
 }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { govdesizGonder } from '@/baglanti/api/istemci';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { useTemaModu, type TemaModu } from '@/tasarim';
 import stiller from './sohbet.module.css';
@@ -99,11 +100,12 @@ async function girisIste(): Promise<SohbetGirisi | null> {
   }
 }
 
-/** Sohbet sayfası. Sohbet açılamazsa sayfa hata göstermez, yalın bir cümle yazar. */
+/** Sohbet sayfası. Sohbet açılamazsa sayfa yalın bir cümle yazar ve yeniden deneme düğmesi verir. */
 export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const kap = useRef<HTMLDivElement>(null);
   const [durum, durumAyarla] = useState<'aciliyor' | 'acik' | 'kapali'>('aciliyor');
+  const [deneme, denemeAyarla] = useState(0);
   const tema = modulTemasi(useTemaModu());
   // Modül bir kez bağlanır. Tema sonradan değişirse bağlantı yenilenmez, modüle yalnız yeni tema bildirilir.
   const sonTema = useRef(tema);
@@ -147,7 +149,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
       baglantiKutusu.current = undefined;
       baglanti?.kaldir();
     };
-  }, []);
+  }, [deneme]);
 
   useEffect(() => {
     sonTema.current = tema;
@@ -181,6 +183,11 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
     };
   }, [durum]);
 
+  const yenidenDene = () => {
+    durumAyarla('aciliyor');
+    denemeAyarla((onceki) => onceki + 1);
+  };
+
   return (
     <div className={stiller.sayfa}>
       <SayfaBasligi
@@ -192,6 +199,11 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
           {durum === 'kapali' ? t('sohbet:kapali') : t('sohbet:yukleniyor')}
         </p>
       )}
+      {durum === 'kapali' ? (
+        <IkincilDugme className={stiller.dugme} onClick={yenidenDene}>
+          {t('sohbet:yenidenDene')}
+        </IkincilDugme>
+      ) : null}
       <div ref={kap} className={stiller.kap} hidden={durum !== 'acik'} />
     </div>
   );

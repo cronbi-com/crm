@@ -52,6 +52,10 @@
   margin: 0;
 }
 
+.dugme {
+  align-self: start;
+}
+
 /* Sohbet açılana kadar kap yer tutmaz. */
 .kap[hidden] {
   display: none;
