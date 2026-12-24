@@ -15,17 +15,16 @@ import uuid
 
 import frappe
 import requests
-from frappe.utils.password import get_decrypted_password
 from werkzeug.wrappers import Response
 
 from sales_partner_core.baglam import ApiHatasi, oturum_yok
-from sales_partner_core.sohbet import oturum
+from sales_partner_core.sohbet import ayarlar, gonderici, oturum
 
-AYAR = "SP Sohbet Ayarlari"
 KOD_YOLU = "/api/method/cronbi_chat.sso.exchange.issue_code"
 SURE = 10
-# Kişi başına 10 dakikada 20 istek. Sohbet sitesi aynı sınırı kendisi de uygular.
-ISTEK_SINIRI = 20
+# Kişi başına 10 dakikada 60 istek. Her sayfa yenilemesi bir kod ister.
+# Telefonunu ve bilgisayarını birlikte kullanan kişi 20 sınırına takılıyordu.
+ISTEK_SINIRI = 60
 SINIR_SURESI = 600
 KOD_DESENI = re.compile(r"[A-Za-z0-9_-]{43}")
 
@@ -61,21 +60,6 @@ def _siniri_denetle(kisi: str) -> None:
         raise ApiHatasi(429, "cok-istek", "Çok sık istek gönderdiniz. Birkaç dakika bekleyin.")
 
 
-def _ayarlar() -> dict | None:
-    """Bağlantı ayarları. Zorunlu dört ayardan biri boşsa `None` döner. İç adres isteğe bağlıdır."""
-    ayar = frappe.db.get_singles_dict(AYAR)
-    sonuc = {ad: ayar.get(ad) for ad in ("sohbet_adresi", "sohbet_kaynagi", "sohbet_panel_adresi")}
-    sonuc["imza_key"] = get_decrypted_password(AYAR, AYAR, "sohbet_imza_anahtari", raise_exception=False)
-    if not all(sonuc.values()):
-        return None
-    try:
-        sonuc["panel_adresleri"] = oturum.panel_adresleri(sonuc.pop("sohbet_panel_adresi"))
-    except ValueError:
-        return None
-    sonuc["istek_adresi"] = ayar.get("sohbet_ic_adresi") or sonuc["sohbet_adresi"]
-    return sonuc
-
-
 def _kod_iste(ayar: dict, eposta: str, panel: str) -> str | None:
     """Sohbet sitesinden kod ister. Kod alınamazsa `None` döner ve kayda yalnız hatanın türü yazılır."""
     try:
@@ -101,7 +85,7 @@ def _kod_iste(ayar: dict, eposta: str, panel: str) -> str | None:
 
 def kod_ver() -> Response:
     eposta = _kisi()
-    ayar = _ayarlar()
+    ayar = ayarlar.oku()
     if not ayar:
         return _yanit(404)
     # Kod, isteğin geldiği panel adresi için alınır. Sohbet sitesi kodu yalnız o adrese açar.
@@ -110,4 +94,8 @@ def kod_ver() -> Response:
         return _yanit(404)
     _siniri_denetle(frappe.session.user)
     kod = _kod_iste(ayar, eposta, panel)
-    return _yanit(200, {"kod": kod, "adres": ayar["sohbet_adresi"]}) if kod else _yanit(404)
+    if not kod:
+        return _yanit(404)
+    # Sohbet sitesi yanıt verdi. Bekleyen bildirim varsa şimdi gönderilir.
+    gonderici.bekleyen_varsa_gonder()
+    return _yanit(200, {"kod": kod, "adres": ayar["sohbet_adresi"]})

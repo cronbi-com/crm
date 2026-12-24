@@ -16,7 +16,7 @@ import requests
 from frappe.tests.utils import FrappeTestCase
 
 from sales_partner_core import sinama
-from sales_partner_core.sohbet import imza, kod_ucu
+from sales_partner_core.sohbet import ayarlar, gonderici, imza, kod_ucu
 
 KISI = "murat@ornek.test"
 OTEKI = "seda.ozdemir.istoc@localhost.test"
@@ -146,7 +146,7 @@ class TestKodUcu(FrappeTestCase):
             self.assertEqual([alan, durum, govde, cagri.call_count], [alan, 404, b"", 0])
 
     def test_anahtar_yoksa_govdesiz_404_doner(self):
-        with patch.object(kod_ucu, "get_decrypted_password", return_value=None):
+        with patch.object(ayarlar, "get_decrypted_password", return_value=None):
             (durum, govde, _), cagri = self.iste()
         self.assertEqual([durum, govde, cagri.call_count], [404, b"", 0])
 
@@ -171,8 +171,8 @@ class TestKodUcu(FrappeTestCase):
             (durum, govde, basliklar), _ = self.iste(yanit)
             self.assertEqual([durum, govde, basliklar["Cache-Control"]], [404, b"", "no-store"], repr(yanit))
 
-    def test_yirmi_istekten_sonra_kisi_bekler_oteki_kisi_beklemez(self):
-        for _ in range(20):
+    def test_siniri_asan_kisi_bekler_oteki_kisi_beklemez(self):
+        for _ in range(kod_ucu.ISTEK_SINIRI):
             self.assertEqual(self.iste()[0][0], 200)
         (durum, govde, _), cagri = self.iste()
         self.assertEqual([durum, govde["kod"], cagri.call_count], [429, "cok-istek", 0])
@@ -199,3 +199,9 @@ class TestKodUcu(FrappeTestCase):
                 self.ayarla(sohbet_adresi=adres)
         self.ayarla(sohbet_adresi="http://chat.localhost:8520/")
         self.assertEqual(frappe.db.get_single_value("SP Sohbet Ayarlari", "sohbet_adresi"), "http://chat.localhost:8520")
+
+    def test_kod_verilince_bekleyen_bildirimler_gonderilir(self):
+        for yanit, beklenen in ((SahteYanit(), 1), (SahteYanit(401, {}), 0)):
+            with self.subTest(durum=yanit.status_code), patch.object(gonderici, "bekleyen_varsa_gonder") as gonder:
+                self.iste(yanit)
+                self.assertEqual(gonder.call_count, beklenen)

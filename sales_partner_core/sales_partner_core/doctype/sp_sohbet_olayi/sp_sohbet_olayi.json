@@ -1,0 +1,122 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "autoincrement",
+ "creation": "2026-12-24 22:30:00.000000",
+ "description": "Sohbet sitesine gidecek bildirimler. Giden bildirim bu listeden silinir. Listede kalan bildirim henüz gitmemiştir.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "durum",
+  "son_hata",
+  "deneme",
+  "son_deneme",
+  "tur",
+  "proje",
+  "talep",
+  "talep_kodu",
+  "olay_kimligi",
+  "govde"
+ ],
+ "fields": [
+  {
+   "fieldname": "durum",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "Bekliyor\nDurdu",
+   "default": "Bekliyor",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "search_index": 1,
+   "description": "Yeniden göndermek için durumu “Bekliyor” yapıp kaydedin."
+  },
+  {
+   "fieldname": "son_hata",
+   "fieldtype": "Small Text",
+   "label": "Son hata",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "deneme",
+   "fieldtype": "Int",
+   "label": "Deneme sayısı",
+   "default": "0",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "son_deneme",
+   "fieldtype": "Datetime",
+   "label": "Son deneme zamanı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "tur",
+   "fieldtype": "Data",
+   "label": "Olay türü",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Proje",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "talep",
+   "fieldtype": "Data",
+   "label": "Talep kaydı",
+   "reqd": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "talep_kodu",
+   "fieldtype": "Data",
+   "label": "Talep kodu",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "olay_kimligi",
+   "fieldtype": "Data",
+   "label": "Olay kimliği",
+   "reqd": 1,
+   "read_only": 1,
+   "unique": 1,
+   "description": "Sohbet sitesi aynı kimliği ikinci kez yazmaz."
+  },
+  {
+   "fieldname": "govde",
+   "fieldtype": "Long Text",
+   "label": "Bildirimin içeriği",
+   "reqd": 1,
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-24 22:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP Sohbet Olayi",
+ "naming_rule": "Autoincrement",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "delete": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "talep_kodu",
+ "track_changes": 0
+}

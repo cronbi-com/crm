@@ -1,7 +1,7 @@
 import frappe
 from frappe.model.document import Document
 
-from sales_partner_core.sohbet import oturum
+from sales_partner_core.sohbet import gonderici, oturum
 
 
 class SPSohbetAyarlari(Document):
@@ -24,6 +24,10 @@ class SPSohbetAyarlari(Document):
             self.sohbet_panel_adresi = "\n".join(oturum.panel_adresleri(self.sohbet_panel_adresi))
         except ValueError:
             frappe.throw("Panelin adresleri https://site.ornek.com biçiminde olmalı. Her satıra bir adres yazın.")
+
+    def on_update(self):
+        # Yönetici adresi ya da anahtarı düzeltince bekleyen bildirimler yeniden gönderilir.
+        gonderici.bekleyen_varsa_gonder()
 
     def get_password(self, fieldname="password", raise_exception=True):
         """Anahtarın değeri hiçbir uçtan okunamaz. Frappe'nin `frappe.client.get_password` ucu bu yöntemi çağırır."""

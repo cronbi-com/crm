@@ -90,7 +90,10 @@ doc_events = {
     # Paylaşılan kayıt izin kancalarını aşar. Bu yüzden paylaşım kaydı yazılırken proje kuralı uygulanır.
     "DocShare": {"validate": "sales_partner_core.crm.proje_izni.paylasim_denetle"},
     # Frappe CRM atanan kişiyi adayın ve fırsatın sahibi yapar. Proje dışına atama kaydı öteki projeye taşırdı.
-    "ToDo": {"validate": "sales_partner_core.crm.proje_izni.atama_denetle"},
+    "ToDo": {
+        "validate": "sales_partner_core.crm.proje_izni.atama_denetle",
+        "after_insert": "sales_partner_core.sohbet.gonderici.atama_eklendi",
+    },
     # Kullanıcının projesi istek boyunca önbellekte durur. Profil değişince önbellek boşalır.
     "SP Kullanici Profili": {"after_insert": _PROFIL_DEGISTI, "on_update": _PROFIL_DEGISTI, "on_trash": _PROFIL_DEGISTI},
     # İkinci proje eklenince site çok projeli olur. O anda proje dışına açılmış eski paylaşımlar silinir.
@@ -110,9 +113,20 @@ doc_events = {
     "Token Cache": {"on_update": "sales_partner_core.crm.baglanti.belirtec_degisti"},
     "FCRM Note": _KOD_VER,
     # Destek talebi Helpdesk ekranından ya da e-postayla açılsa da kod alır.
-    "HD Ticket": _KOD_VER,
+    # Talebin olayları ekip sohbetine bildirilir. Sohbet ayarı boşsa kancalar iş yapmaz.
+    "HD Ticket": {
+        **_KOD_VER,
+        "after_insert": "sales_partner_core.sohbet.gonderici.talep_eklendi",
+        "on_update": "sales_partner_core.sohbet.gonderici.talep_degisti",
+        "on_trash": "sales_partner_core.sohbet.gonderici.talep_silindi",
+    },
     "Helpdesk Canned Response": _KOD_VER,
     "HD Saved Reply": _KOD_VER,
     # Müşterinin gelen e-postası kaydın geçmişine yazılır ve satış temsilcisine bildirilir.
-    "Communication": {"after_insert": "sales_partner_core.crm.gelen_eposta.iletisim_eklendi"},
+    "Communication": {
+        "after_insert": [
+            "sales_partner_core.crm.gelen_eposta.iletisim_eklendi",
+            "sales_partner_core.sohbet.gonderici.mesaj_eklendi",
+        ]
+    },
 }

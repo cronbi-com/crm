@@ -315,8 +315,45 @@ Bunun için sistem yöneticisi “SP Sohbet Ayarlari” kaydını doldurur.
 - İç adres dışındaki alanlardan biri boşsa panel sohbeti göstermez. Kullanıcı hata görmez.
 - İmza anahtarı şifreli saklanır. Ekran anahtarı bir daha göstermez.
 - Backend sohbet sitesinin adresine çıkabilmelidir.
-- Bir kişi 10 dakikada en çok 20 kez giriş kodu ister.
+- Bir kişi 10 dakikada en çok 60 kez giriş kodu ister.
+- Kişileri, grupları, kanalları ve panele giriş iznini sohbet sitesinde yönetin. Bu sitede kişi listesi yoktur.
 - Sürümü aldıktan sonra `bench migrate` çalıştırın. Göç yeni ayar kaydını kurar.
+
+### Destek taleplerinin sohbete bildirilmesi
+
+Aynı ayar kaydı doluysa destek taleplerinin olayları da sohbete gider. Ek ayar gerekmez.
+
+Şu olaylar bildirilir:
+
+- Yeni talep açılır.
+- Müşteri mesaj yazar.
+- Temsilci müşteriye yanıt yazar.
+- Talep bir kişiye atanır.
+- Talebin durumu değişir.
+
+Ekibin iç notları sohbete gitmez.
+
+Sitede birden çok proje varsa talebin projesi kesin olmalıdır.
+Projeyi talebin kendisi, bağlı kaydı, sorumlusu ya da müşterinin adresi gösterir.
+Hiçbiri projeyi göstermiyorsa bildirim gitmez. Böylece bir projenin talebi öteki projenin kanalına düşmez.
+Talep bir kişiye atanınca sonraki olaylar o kişinin projesine gider.
+
+Bildirimin düşeceği kanalı sohbet sitesindeki kaynak kaydı belirler.
+Bildirimdeki bağlantı `sp_on_yuz_adresi` ayarıyla kurulur. Örnek değer: `https://crm.ornek.com`.
+Panel alt adresteyse o yolu da yazın. Örnek değer: `https://ornek.com/panel`.
+Bu adres, sohbet sitesindeki kaynağın adresiyle başlamalıdır.
+
+Sohbet sitesi kapalıysa bildirim kaybolmaz. Bildirim “SP Sohbet Olayi” listesinde bekler.
+Sonraki olay, bir kişinin sohbete girişi ya da ayar kaydı bekleyenleri yeniden gönderir.
+
+Bir bildirim durduysa şu adımları izleyin:
+
+1. “SP Sohbet Olayi” listesini açın.
+2. Bildirimin “Son hata” alanını okuyun ve nedeni düzeltin.
+3. Bildirimin durumunu “Bekliyor” yapın.
+4. Kaydı kaydedin. Bildirim yeniden gönderilir.
+
+Duran bildirim 30 gün sonra silinir. Talep silinirse bildirimleri de silinir.
 - Zamanlanmış iş eklenmedi.
 
 ## 6c. Telefon takvimi
