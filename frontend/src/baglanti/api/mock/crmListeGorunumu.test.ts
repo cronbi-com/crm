@@ -106,6 +106,7 @@ describe('CRM örnek API: liste görünümleri', () => {
       ['Tavsiye', [0, 1, 0, 1, 0], 2],
       ['Fuar', [0, 1, 1, 0, 0], 2],
       ['Telefon', [0, 1, 0, 0, 0], 1],
+      ['Diğer', [0, 0, 0, 0, 0], 0],
     ]);
     expect(aday?.sutun_toplamlari.map((h) => h.sayi)).toEqual([2, 3, 1, 1, 0]);
     const kurum = await sayim('kurum');

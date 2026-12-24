@@ -47,6 +47,30 @@ describe('useEpostaGonderimi', () => {
     expect(sonra.onizlemeHatasi).toBeNull();
   });
 
+  it('projenin hazır metni yoksa beklemez, sunucunun cümlesini gösterir', async () => {
+    const cumle = 'Bu projenin teklif belgesi ve e-posta metni henüz hazır değil.';
+    sunucu.use(
+      http.get('*/api/v1/crm/eposta/secenekler', () =>
+        HttpResponse.json({
+          kitleler: [],
+          kartlar: [],
+          urunler: [],
+          en_cok_kart: 3,
+          gonderim_hazir: false,
+          gonderim_cumlesi: cumle,
+        }),
+      ),
+      http.post('*/api/v1/crm/eposta/onizle', () =>
+        HttpResponse.json({ kod: 'hazir-metin-yok', mesaj: cumle }, { status: 409 }),
+      ),
+    );
+    const m = await bekle(gonderim(ADAY), (x) => x.onizlemeHatasi !== null);
+    expect(m.durum).toBe('hazir');
+    expect(m.hazir).toBe(false);
+    expect(m.onizleme).toBeNull();
+    expect(m.onizlemeHatasi).toBe(cumle);
+  });
+
   it('e-postayı gönderir, sonucu cümleyle söyler ve ikinci kez göndermez', async () => {
     const kayit = gonderim(ADAY);
     const ilk = await bekle(kayit, (m) => m.onizleme !== null);

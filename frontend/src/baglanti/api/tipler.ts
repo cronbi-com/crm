@@ -5680,7 +5680,7 @@ export interface components {
      * @description Adayın nereden geldiği.
      * @enum {string}
      */
-    CrmAdayKaynagi: 'web-formu' | 'tavsiye' | 'fuar' | 'telefon';
+    CrmAdayKaynagi: 'web-formu' | 'tavsiye' | 'fuar' | 'telefon' | 'diger';
     /**
      * @description Sıradaki işin ya da görevin bugüne göre yeri. Sunucu hesaplar. Ön yüz tarih karşılaştırması yapmaz.
      * @enum {string}

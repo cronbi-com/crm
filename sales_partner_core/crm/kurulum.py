@@ -17,7 +17,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.model.naming import make_autoname
 
-from sales_partner_core.crm.sabitler import KOD_ONEKLERI, VARSAYILAN_ESLEME
+from sales_partner_core.crm.sabitler import ACILABILEN_TABLOLAR, KOD_ONEKLERI, VARSAYILAN_ESLEME
 
 MODUL = "Sales Partner Core"
 # Bir partide kodlanan kayıt sayısı. Her parti ayrı kesinleşir: tek ve dev bir işlem açılmaz.
@@ -271,6 +271,11 @@ EPOSTA_HESABI_ALANLARI = {
 }
 # Sözleşmedeki "beklemede" durumunun Helpdesk kaydı. Helpdesk 15 bu durumu hazır getirmez.
 BEKLEME_DURUMU = "Paused"
+# Satış rollerinin ürün tablosundaki izinleri.
+URUN_IZINLERI = {
+    "Sales Manager": {"read": 1, "write": 1, "create": 1},
+    "Sales User": {"read": 1, "write": 0, "create": 0},
+}
 
 
 def crm_kurulu() -> bool:
@@ -296,6 +301,7 @@ def calistir() -> None:
     alanlar.update({tablo: tanim for tablo, tanim in HAZIR_YANIT_ALANLARI.items() if tablo_var(tablo)})
     alanlar.update(EPOSTA_HESABI_ALANLARI)
     create_custom_fields(alanlar, ignore_validate=True)
+    urun_izinlerini_kur()
     eslesmeleri_kur()
     eksik_kodlari_ver()
     kullanici_kodlarini_ver()
@@ -354,12 +360,49 @@ def bekleme_durumunu_kur() -> None:
     ).insert()
 
 
+def urun_izinlerini_kur() -> None:
+    """Satış rollerine ürün tablosunun iznini verir. Rolün kuralı varsa ona dokunmaz.
+
+    Frappe CRM 1.56 bu tabloyu yalnız sistem yöneticisine açar. O zaman satış ekibi teklif hazırlayamaz.
+    Sonraki sürümler iki satış rolüne de izin verir. Burada satış kullanıcısı yalnız okur.
+    Ürünü kimin değiştireceğini ayrıca `urun.py` denetler. Proje ayrımını `proje_izni.py` uygular.
+    """
+    from frappe.permissions import setup_custom_perms
+
+    eksik = [rol for rol in URUN_IZINLERI if rol not in {p.role for p in frappe.get_meta("CRM Product").permissions}]
+    if not eksik:
+        return
+    # Özel kural yazılınca hazır kurallar okunmaz. Bu işlev önce hazır kuralları özel kurala kopyalar.
+    setup_custom_perms("CRM Product")
+    for rol in eksik:
+        frappe.get_doc(
+            {
+                "doctype": "Custom DocPerm",
+                "parent": "CRM Product",
+                "parenttype": "DocType",
+                "parentfield": "permissions",
+                "role": rol,
+                "permlevel": 0,
+                **URUN_IZINLERI[rol],
+            }
+        ).insert(ignore_permissions=True)
+    frappe.clear_cache(doctype="CRM Product")
+
+
 def eslesmeleri_kur() -> None:
-    """Sözleşme kodlarını Frappe CRM'in hazır kayıtlarına bağlar. Dolu eşlemeye dokunmaz."""
+    """Sözleşme kodlarını Frappe CRM'in hazır kayıtlarına bağlar. Dolu eşlemeye dokunmaz.
+
+    Aday kaynağı sitede yoksa açılır. Örnek: Frappe CRM 1.56 "Web Form" kaynağını hazır getirmez.
+    """
     for tablo, eslesme in VARSAYILAN_ESLEME.items():
         for kod, ad in eslesme.items():
-            if frappe.db.exists(tablo, {"sp_kod": kod}) or not frappe.db.exists(tablo, ad):
+            if frappe.db.exists(tablo, {"sp_kod": kod}):
                 continue
+            if not frappe.db.exists(tablo, ad):
+                ad_alani = ACILABILEN_TABLOLAR.get(tablo)
+                if not ad_alani:
+                    continue
+                ad = frappe.get_doc({"doctype": tablo, ad_alani: ad}).insert(ignore_permissions=True).name
             if frappe.db.get_value(tablo, ad, "sp_kod"):
                 continue
             # Yalnız eşleme kodu yazılır. Kaydın kendi kuralları bu alanla ilgilenmez.
@@ -385,14 +428,17 @@ def kodlanan_tablolar() -> list[str]:
 
 
 def _numara_ayir(onek: str, adet: int) -> int:
-    """Kod sayacından `adet` numara ayırır ve ilk numarayı döner. Sayaç satırı kilitlenir: iki süreç aynı numarayı almaz."""
+    """Kod sayacından `adet` numara ayırır ve ilk numarayı döner.
+
+    Sayaç tek sorguda açılır ya da artırılır ve satırı kilitlenir. Böylece sayaç hiç yokken bile
+    aynı anda çalışan iki süreç aynı numarayı almaz ve biri hatayla durmaz.
+    """
     sayac = f"{onek}-"
-    satir = frappe.db.sql("select `current` from `tabSeries` where `name` = %s for update", (sayac,))
-    if not satir:
-        frappe.db.sql("insert into `tabSeries` (`name`, `current`) values (%s, 0)", (sayac,))
-    son = int(satir[0][0] or 0) if satir else 0
-    frappe.db.sql("update `tabSeries` set `current` = %s where `name` = %s", (son + adet, sayac))
-    return son + 1
+    frappe.db.sql(
+        "insert into `tabSeries` (`name`, `current`) values (%s, %s) on duplicate key update `current` = `current` + %s",
+        (sayac, adet, adet),
+    )
+    return int(frappe.db.sql("select `current` from `tabSeries` where `name` = %s", (sayac,))[0][0]) - adet + 1
 
 
 def kodlari_yaz(tablo: str, satirlar: list[tuple[str, str]]) -> None:

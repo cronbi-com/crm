@@ -71,10 +71,10 @@ def firma_cumlesi(firma: str) -> str:
     return f"Bu notu {t(firma)} için hazırladık." if t(firma) else "Bu notu sizin için hazırladık."
 
 
-def imza(gonderen: dict) -> list[str]:
+def imza(gonderen: dict, kurum: str = "Segika") -> list[str]:
     ad = t(gonderen.get("ad"))
     satirlar = [ad, t(gonderen.get("unvan"))] if ad else []
-    return [x for x in (*satirlar, t(gonderen.get("telefon")), "Segika") if x]
+    return [x for x in (*satirlar, t(gonderen.get("telefon")), t(kurum)) if x]
 
 
 def secilen_kartlar(g: dict) -> list[dict]:

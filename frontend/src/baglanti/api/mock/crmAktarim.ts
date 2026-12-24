@@ -206,7 +206,7 @@ const LISTELER: Record<
 const EN_COK_SATIR = 500;
 const EN_COK_SUTUN = 50;
 const HUCRE_EN_UZUN = 500;
-const KAYNAKLAR = ['web-formu', 'tavsiye', 'fuar', 'telefon'];
+const KAYNAKLAR = ['web-formu', 'tavsiye', 'fuar', 'telefon', 'diger'];
 
 type Liste = Sema<'CrmIceAktarmaListesi'>;
 type Satir = Sema<'CrmIceAktarmaSatiri'> & { alanlar: Record<string, unknown> | null };

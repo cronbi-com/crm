@@ -26,10 +26,9 @@ SIRKET_EKI = re.compile(r"(^|\s)(a\.?\s?ş\.?|ltd\.?\s?şti\.?)(?=\s|$)")
 BELIRTILMEDI = "Belirtilmedi"
 # Eşlemesi olmayan Frappe CRM durumunun kodu, durumun türünden bulunur.
 ADAY_DURUMU_TURDEN = {"Open": "yeni", "Ongoing": "gorusuluyor", "On Hold": "gorusuluyor", "Won": "uygun", "Lost": "kayip"}
-# BORC(mvp): Sözleşmede kaynak dört koddan biridir. Frappe CRM'de başka kaynaklar da vardır.
-# Etkisi: eşlemesi olmayan kaynak "web-formu" görünür. Sorumlu: proje sahibi.
-# Kapanma koşulu: sözleşmeye "diğer" kaynağı eklenir ya da bütün kaynaklar eşlenir.
-VARSAYILAN_KAYNAK = "web-formu"
+# Sözleşmede kaynak beş koddan biridir. Frappe CRM'de başka kaynaklar da vardır.
+# Eşlemesi olmayan ya da boş kaynak "Diğer" görünür. Frappe CRM kaydındaki kaynak değişmez.
+VARSAYILAN_KAYNAK = "diger"
 
 
 def bugun() -> str:
@@ -189,7 +188,27 @@ class Depo:
 
     @cached_property
     def aday_durum_kayitlari(self) -> list:
-        return self._eslesme("CRM Lead Status", ["type"])
+        return self._eslesme("CRM Lead Status", ["type", "position"])
+
+    @cached_property
+    def _aday_durum_kodu(self) -> dict[str, str]:
+        """Frappe CRM aday durumu -> sözleşme kodu.
+
+        Eşlemesi olmayan durumun kodu türünden bulunur. Frappe CRM'in bazı sürümlerinde aday durumunun türü yoktur.
+        O zaman durum, sırada kendinden önce gelen eşlenmiş duruma düşer. Örnek: "Nurture" görüşülüyor sayılır.
+        """
+        eslesen = sorted((k for k in self.aday_durum_kayitlari if k.sp_kod), key=lambda k: k.position or 0)
+        sonuc = {}
+        for k in self.aday_durum_kayitlari:
+            kod = k.sp_kod or ADAY_DURUMU_TURDEN.get(k.get("type"))
+            if not kod:
+                # Dönüşme durumla değil `converted` alanıyla belirlenir. Bu yüzden "donustu" komşu sayılmaz.
+                onceki = [
+                    e for e in eslesen if e.sp_kod != "donustu" and (e.position or 0) <= (k.position or 0)
+                ]
+                kod = onceki[-1].sp_kod if onceki else "yeni"
+            sonuc[k.name] = kod
+        return sonuc
 
     @cached_property
     def kaynak_kayitlari(self) -> list:
@@ -220,7 +239,7 @@ class Depo:
 
     @cached_property
     def adaylar(self) -> list[dict]:
-        durumlar = {k.name: (k.sp_kod or ADAY_DURUMU_TURDEN.get(k.type, "yeni")) for k in self.aday_durum_kayitlari}
+        durumlar = self._aday_durum_kodu
         kaynaklar = {k.name: k.sp_kod for k in self.kaynak_kayitlari if k.sp_kod}
         from sales_partner_core.crm.ozel_alan import degerleri_oku
 

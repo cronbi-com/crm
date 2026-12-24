@@ -29,6 +29,24 @@ from sales_partner_core.yetkiler import ekran_yetkileri
 ORNEK_VERI_BASLIGI = "X-Ornek-Veri"
 
 
+def asistan_hazir_olmali() -> None:
+    """Asistanın kuralları yalnız örnek veri dosyasını okur. Gerçek sitede uydurma tutar söylemesin diye durur.
+
+    BORC(mvp): Asistan gerçek hakediş kayıtlarını okumaz. Etkisi: gerçek sitede soru ve taslak ucu 409 döner.
+    Sorumlu: proje sahibi. Kapanma koşulu: `asistan/kurallar.py` ve `taslaklar.py` hakediş deposunu okur.
+    """
+    if not kararlar.ornek_veri_mi():
+        raise ApiHatasi(
+            409, "asistan-hazir-degil", "Asistan bu sitede henüz gerçek kayıtlara bağlı değil. Şimdilik cevap veremez."
+        )
+
+
+def _basligi_yaz(yanit: Response) -> None:
+    """Örnek veri yüklüyse başlığı yazar. Ekran o yanıtı "Örnek" diye gösterir."""
+    if kararlar.ornek_veri_mi():
+        yanit.headers[ORNEK_VERI_BASLIGI] = "1"
+
+
 def json_yaniti(govde, durum: int = 200) -> Response:
     yanit = Response(
         json.dumps(govde, ensure_ascii=False),
@@ -36,15 +54,14 @@ def json_yaniti(govde, durum: int = 200) -> Response:
         content_type="application/json; charset=utf-8",
     )
     yanit.headers["Cache-Control"] = "no-store"
-    # Asistan cevapları ve kararlar örnek veriye dayanır. Ekran bunu "Örnek" diye yazar.
-    yanit.headers[ORNEK_VERI_BASLIGI] = "1"
+    _basligi_yaz(yanit)
     return yanit
 
 
 def bos_yanit(durum: int = 204) -> Response:
     yanit = Response(status=durum)
     yanit.headers["Cache-Control"] = "no-store"
-    yanit.headers[ORNEK_VERI_BASLIGI] = "1"
+    _basligi_yaz(yanit)
     return yanit
 
 
@@ -118,12 +135,13 @@ def oturum_getir() -> Response:
 
 def oneriler_getir() -> Response:
     b = baglam_al()
-    return json_yaniti({"oneriler": kurallar.oneriler(b)})
+    return json_yaniti({"oneriler": kurallar.oneriler(b) if kararlar.ornek_veri_mi() else []})
 
 
 def sor() -> Response:
     """1. sürüm uyumluluğu. Cevap tek seferde döner. Çalışma kaydı tutulmaz."""
     b = baglam_al()
+    asistan_hazir_olmali()
     govde = govde_oku()
     soru = govde.get("soru") if isinstance(govde, dict) else None
     soru = soru.strip() if isinstance(soru, str) else ""
@@ -151,6 +169,8 @@ def sor() -> Response:
 
 
 def calisma_baslat() -> Response:
+    baglam_al()
+    asistan_hazir_olmali()
     govde = govde_oku()
     sonuc = calisma.baslat(govde, frappe.get_request_header("Idempotency-Key"))
     return json_yaniti(sonuc, 202)
@@ -174,7 +194,7 @@ def calisma_olaylari(kod: str) -> Response:
         # İstemci `sonra` ile yeniden bağlanır ya da JSON yoluna geçer.
         yanit = Response(_sse(liste), status=200, content_type="text/event-stream; charset=utf-8")
         yanit.headers["Cache-Control"] = "no-store"
-        yanit.headers[ORNEK_VERI_BASLIGI] = "1"
+        _basligi_yaz(yanit)
         return yanit
     return json_yaniti({"olaylar": liste, "bitti": bitti})
 
@@ -190,6 +210,8 @@ def geri_bildirim_gonder() -> Response:
 
 
 def taslak_hazirla() -> Response:
+    baglam_al()
+    asistan_hazir_olmali()
     return json_yaniti(taslaklar.taslak_hazirla(govde_oku()), 201)
 
 
