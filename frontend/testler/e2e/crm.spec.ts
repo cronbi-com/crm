@@ -3728,7 +3728,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await expect(kart(page, 'gmail').getByText('Gmail hesabınız bağlı değil.')).toBeVisible();
     // Ekran şifre ya da belirteç istemez.
     await expect(page.locator('main input')).toHaveCount(0);
-    expect(await anaDugmeSayisi(page)).toBe(0);
+    expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 

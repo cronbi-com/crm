@@ -10,7 +10,8 @@ import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { bekle, hookCiz } from '../test/hookCiz';
 import { useAcikTeklif } from './useAcikTeklif';
-import { useTeklif, type PanoyaYaz } from './useTeklif';
+import type { PanoyaYaz } from '../ortak/panoyaYaz';
+import { useTeklif } from './useTeklif';
 
 const acik = (belirtec: string) =>
   hookCiz(() => useAcikTeklif(belirtec), 'ortak', '/teklif/$belirtec', `/teklif/${belirtec}`);

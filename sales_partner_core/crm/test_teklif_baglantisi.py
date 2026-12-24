@@ -6,7 +6,7 @@ açar ve yalnız teklif belgesini görür. İptal edilen ve süresi dolan bağla
 Beklenen değerler ön yüzün örnek API testlerinden alındı. Kaynak: sales-partner-web deposundaki
 `src/baglanti/api/mock/crmTeklifBaglantisi.test.ts` dosyası. İstekler gerçek yönlendiriciden geçer.
 Güvenlik kuralları proje sahibinin yazılı isteğidir: belirteç özet olarak aranır, süresi dolar, iptal edilir,
-istek sayısı sınırlanır ve açık yanıt başka kaydın kodunu taşımaz. Bu uçtan başka hiçbir uç oturumsuz çalışmaz.
+istek sayısı sınırlanır ve açık yanıt başka kaydın kodunu taşımaz. Telefon takvimi ucundan başka hiçbir uç oturumsuz çalışmaz.
 """
 
 import hashlib
@@ -279,7 +279,8 @@ class TestOturumsuzErisim(BaglantiTesti):
                 acik.append((yontem, desen, durum))
                 continue
             self.assertEqual(yanit["kod"], "oturum-yok", f"{yontem} {yol}")
-        self.assertEqual(acik, [("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", 404)])
+        # İki uç da adresteki gizli belirteçle korunur. Belirteç bilinmiyorsa 404 döner.
+        self.assertCountEqual(acik, [("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", 404), ("GET", r"takvim-aboneligi/(?P<belirtec>[^/]+)\.ics", 404)])
         self.assertGreater(len(rest.YOLLAR), 100)
 
 

@@ -6,6 +6,7 @@ Eksik sütun ve eksik tablo hatası 409 `kurulum-eksik` olur. Uç bu durumda 500
 """
 
 import json
+import re
 
 import frappe
 from werkzeug.wrappers import Response
@@ -28,6 +29,7 @@ from sales_partner_core.crm import (
     mukerrer,
     ozel_alan,
     pano_gruplari,
+    takvim_aboneligi,
     teklif,
     teklif_baglantisi,
     urun,
@@ -80,6 +82,10 @@ def frappe_hatasini_cevir(hata: Exception) -> ApiHatasi:
     return ApiHatasi(400, "alan-gecersiz", "Kayıt bu hâliyle kaydedilemedi. Bilgileri denetleyin.")
 
 
+# Bu yollar gizli belirteç taşır. Belirteç hata kaydına yazılmaz.
+BELIRTECLI_YOL = re.compile(r"^/?(takvim-aboneligi|teklif-baglantisi)/.*", re.DOTALL)
+
+
 def sema_hatasi_mi(hata: Exception) -> bool:
     """Hata eksik sütun ya da eksik tablo hatası mı? MariaDB'de kodlar 1054 ve 1146'dır."""
     return bool(frappe.db.is_missing_column(hata) or frappe.db.is_table_missing(hata))
@@ -95,7 +101,8 @@ def kurulum_eksik(hata: Exception) -> ApiHatasi:
     frappe.db.rollback()
     frappe.clear_messages()
     istek = getattr(frappe.local, "request", None)
-    yol = f"{istek.method} {str(istek.args.get('yol') or '')[:140]}" if istek else "istek yok"
+    adres = BELIRTECLI_YOL.sub(r"\1/***", str(istek.args.get("yol") or "")) if istek else ""
+    yol = f"{istek.method} {adres[:140]}" if istek else "istek yok"
     ayrinti = f"Uç: {yol}\nHata: {type(hata).__name__} {hata}\n\n{frappe.get_traceback()}"
     try:
         frappe.log_error(title="CRM ucu: veritabanı şeması eksik", message=ayrinti)
@@ -218,7 +225,9 @@ def teklif_baglantisi_iptal(kod: str) -> Response:
 
 
 def acik_teklif(belirtec: str) -> Response:
-    """Web bağlantısıyla teklif belgesini döner. Bu uç oturum istemez. Başka hiçbir uç oturumsuz çalışmaz.
+    """Web bağlantısıyla teklif belgesini döner. Bu uç oturum istemez.
+
+    Oturumsuz çalışan öteki tek uç `acik_takvim` ucudur.
 
     Yanıt önbelleğe alınmaz, arama motoruna girmez ve adresi başka siteye sızdırmaz.
     """
@@ -226,6 +235,19 @@ def acik_teklif(belirtec: str) -> Response:
         yanit = _json(teklif_baglantisi.acik_teklif(belirtec))
     except ApiHatasi as hata:
         # Hata yanıtı da aynı başlıkları taşır. Yönlendiricinin genel hata yanıtı bu başlıkları yazmaz.
+        frappe.db.rollback()
+        yanit = _json({"kod": hata.kod, "mesaj": hata.mesaj}, hata.durum)
+    acik_basliklari_ekle(yanit)
+    return yanit
+
+
+def acik_takvim(belirtec: str) -> Response:
+    """Kullanıcının görevlerini takvim dosyası olarak döner. Takvim uygulaması oturum açamaz, uç belirteçle korunur."""
+    try:
+        yanit = Response(_calistir(lambda: takvim_aboneligi.acik_takvim(belirtec)).encode("utf-8"), status=200, content_type="text/calendar; charset=utf-8")
+        yanit.headers["Content-Disposition"] = 'inline; filename="crm-gorevleri.ics"'
+        yanit.headers["X-Content-Type-Options"] = "nosniff"
+    except ApiHatasi as hata:
         frappe.db.rollback()
         yanit = _json({"kod": hata.kod, "mesaj": hata.mesaj}, hata.durum)
     acik_basliklari_ekle(yanit)
@@ -333,6 +355,11 @@ YOLLAR = [
     ("POST", r"crm/bildirimler/okundu", uc(bildirim.hepsini_okundu_yap)),
     ("PATCH", rf"crm/bildirimler/{KOD}", uc(bildirim.bildirim_guncelle, govdeli=True)),
     # Hesap bağlantıları: Gmail, Outlook, Google Takvim ve Microsoft Takvim. Kullanıcı yalnız kendi bağlantısını görür.
+    ("GET", r"crm/telefon-takvimi", uc(takvim_aboneligi.durum)),
+    ("POST", r"crm/telefon-takvimi", uc(takvim_aboneligi.ac)),
+    ("POST", r"crm/telefon-takvimi/yenile", uc(takvim_aboneligi.yenile)),
+    ("DELETE", r"crm/telefon-takvimi", uc(takvim_aboneligi.kapat)),
+    ("GET", r"takvim-aboneligi/(?P<belirtec>[^/]+)\.ics", acik_takvim),
     ("GET", r"crm/baglantilar", uc(baglanti.durumlar)),
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/baslat", uc(baglanti.baslat, govdeli=True)),
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/esitle", uc(baglanti.esitle, 202)),

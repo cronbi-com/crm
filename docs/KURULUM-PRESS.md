@@ -309,7 +309,7 @@ Bunun için sistem yöneticisi “SP Sohbet Ayarlari” kaydını doldurur.
 | Sohbet sitesinin adresi | Örneğin `https://chat.ornek.com`. Adres `https` ile başlar. |
 | Sohbet sitesinin iç adresi | İsteğe bağlıdır. Canlı sitede boş bırakın. |
 | Bu sitenin sohbetteki kaynak adı | Sohbet sitesinde bu site için açılan kaynağın adı. |
-| Panelin adresi | Kullanıcının tarayıcıda gördüğü adres. |
+| Panelin adresleri | Kullanıcının tarayıcıda gördüğü adres. Birden çok adres varsa her satıra bir adres yazın. |
 | İmza anahtarı | Sohbet sitesindeki kaynakla aynı anahtar. |
 
 - İç adres dışındaki alanlardan biri boşsa panel sohbeti göstermez. Kullanıcı hata görmez.
@@ -318,6 +318,23 @@ Bunun için sistem yöneticisi “SP Sohbet Ayarlari” kaydını doldurur.
 - Bir kişi 10 dakikada en çok 20 kez giriş kodu ister.
 - Sürümü aldıktan sonra `bench migrate` çalıştırın. Göç yeni ayar kaydını kurar.
 - Zamanlanmış iş eklenmedi.
+
+## 6c. Telefon takvimi
+
+Her kullanıcı CRM görevlerini kendi telefonunun takviminde görür.
+Kullanıcı “Hesap bağlantıları” ekranında “Telefon takvimini açın” düğmesine basar.
+Yöneticinin bu bölüm için ayar yapması gerekmez.
+
+- Takvim iPhone Takvimi, Google Takvim ve Outlook ile çalışır.
+- Bilgi tek yönde gider. Telefonda yapılan değişiklik CRM'e yazılmaz.
+- Site internetten `https` ile açılmalıdır. Telefon bu bilgisayardaki deneme sitesine ulaşamaz.
+- Takvim adresi site ayarındaki `host_name` değerinden kurulur. Bu değer sitenin gerçek adresi olmalıdır.
+- Adres gizlidir. Kullanıcı isterse yeni adres alır. Eski adres hemen çalışmaz olur.
+- Zamanlanmış iş yoktur. Takvim uygulaması adresi kendisi yeniden okur.
+
+İki yönlü takvim başka bir bağlantıdır. Bunun için Google ya da Microsoft uygulaması gerekir.
+Yönetici bu uygulamayı önce Google ya da Microsoft hesabında açar.
+Sonra onu “SP Eposta Ayarlari” kaydında seçer.
 
 ## 7. Tarayıcıdan doğrulama
 

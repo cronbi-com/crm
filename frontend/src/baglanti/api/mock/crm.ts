@@ -137,6 +137,8 @@ export interface ProjeDeposu {
   bildirimler: BildirimKaydi[];
   /** Kullanıcıların e-posta ve takvim bağlantıları. Aynı kişi her projede ayrıca bağlanır. */
   baglantilar: BaglantiKaydi[];
+  /** Telefon takvimi açık olan kullanıcı -> adresin sıra numarası. Yenileme numarayı artırır. */
+  telefonTakvimleri: Map<string, number>;
   /** Başlatılan ama henüz onaylanmayan bağlantılar: `kullanıcı|tür`. */
   bekleyenBaglantilar: Set<string>;
 }
@@ -231,6 +233,7 @@ function projeDeposuKur(proje: Proje): ProjeDeposu {
     })),
     bildirimler: PROJE_BILDIRIMLERI[proje].map((x) => ({ ...x })),
     baglantilar: PROJE_BAGLANTILARI[proje].map((x) => ({ ...x })),
+    telefonTakvimleri: new Map(),
     bekleyenBaglantilar: new Set(),
   };
 }

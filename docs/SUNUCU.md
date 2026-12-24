@@ -479,6 +479,7 @@ Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 | `SP CRM Abonelik` | Abonelik planı. Her projenin bir kaydı vardır. |
 | `SP CRM Odeme Bildirimi` | Elle yapılan abonelik ödemesinin bildirimi. Bildirim projesini taşır. |
 | `SP CRM Teklif Baglantisi` | Teklifin müşteriyle paylaşılan web bağlantısı. Belirtecin özeti ve o günkü belge saklanır. |
+| `SP CRM Takvim Aboneligi` | Kullanıcının telefon takvimi için gizli adresi. Her kullanıcının en çok bir adresi vardır. |
 
 ### Neden kendi tablomuz var
 
@@ -503,6 +504,7 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | `SP CRM Ek` | Duruyor | Baytlar Frappe'nin `File` kaydındadır. Bu tablo sözleşmedeki kodu, temiz adı ve ekleyeni tutar. |
 | `SP CRM Abonelik` ve `SP CRM Odeme Bildirimi` | Duruyor | Elle bildirilen ve onaylanan ödeme için Frappe'de hazır tablo yoktur. |
 | `SP CRM Teklif Baglantisi` | Eklendi | Frappe'nin paylaşım anahtarı (`Document Share Key`) belirteci düz metin saklar ve belgenin o günkü hâlini tutmaz. |
+| `SP CRM Takvim Aboneligi` | Eklendi | Frappe'nin takvim çıktısı oturum ister. Telefonun takvim uygulaması oturum açamaz. |
 | Posta kutusu ve takvim tablosu | Açılmadı | Bağlantı Frappe'nin `Connected App`, `Token Cache`, `Email Account`, `Google Calendar` ve `Event` kayıtlarıyla kurulur. |
 | Müşteri yanıtı tablosu | Açılmadı | Gelen e-posta Frappe'nin `Communication` kaydıdır. Olay `SP CRM Hareket`, bildirim `SP CRM Bildirim` tablosuna yazılır. |
 | Ürün özelliği tablosu | Açılmadı | Özellikler `CRM Product` kaydının `sp_ozellikler` alanındadır. Her satır bir özelliktir. |
@@ -736,7 +738,7 @@ Kural proje kullanıcısına uygulanır. Sistem yöneticisine, `Administrator` h
 - Bu yüzden kural API anahtarıyla gelen istekte de çalışır. Eski kural `before_request` kancasıydı ve o istekte çalışmıyordu.
 - Kural neden izin listesidir: Frappe bir işlevi başka bir işlevin girdisiyle de çağırır. Yasak listesi bu yüzden tamamlanamaz.
 - Proje kullanıcısının ekranı yalnız bu uygulamanın uçlarını, `login` ve `logout` işlevlerini çağırır. Kural o ekranı bozmaz.
-- Telefon ve e-posta sağlayıcısının bildirimleri oturumsuz gelir. Açık teklif bağlantısı da oturumsuz açılır. Kural bunlara dokunmaz.
+- Telefon ve e-posta sağlayıcısının bildirimleri oturumsuz gelir. Açık teklif bağlantısı ve takvim adresi de oturumsuz açılır. Kural bunlara dokunmaz.
 - Karar verilirken hata olursa izinli olmayan istek reddedilir. Örnek: proje sayısı ya da kullanıcının rolü okunamadı.
 - `upload_file` ucu var olan bir dosyayı adresiyle ya da kayıt adıyla yeniden bağlayabilir. Bu iki girdi proje kullanıcısına kapalıdır.
 - Bu uygulamanın ekranı dosyayı `crm/ekler` ucundan yükler. Ekip paneli dosyanın içeriğini gönderir. İkisi de bu girdileri kullanmaz.
@@ -1381,7 +1383,10 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `/crm/destek/huni` | `crm/destek.py` | Destek taleplerinin durum hunisi. |
 | `GET`, `POST /crm/urunler` ve `PATCH /crm/urunler/{kod}` | `crm/urun.py` | Projenin ürün kataloğu. Projedeki herkes okur. Sahip ve operasyon ekler, düzenler, kapatır ve açar. |
 | `POST`, `DELETE /crm/teklifler/{kod}/baglanti` | `crm/teklif_baglantisi.py` | Teklifin web bağlantısını oluşturur ve iptal eder. |
-| `GET /teklif-baglantisi/{belirtec}` | `crm/teklif_baglantisi.py` | Müşteri teklif belgesini oturum açmadan okur. Oturumsuz çalışan tek uç budur. |
+| `GET /teklif-baglantisi/{belirtec}` | `crm/teklif_baglantisi.py` | Müşteri teklif belgesini oturum açmadan okur. |
+| `GET`, `POST`, `DELETE /crm/telefon-takvimi` | `crm/takvim_aboneligi.py` | Kullanıcının kendi takvim adresini okur, açar ve kapatır. |
+| `POST /crm/telefon-takvimi/yenile` | `crm/takvim_aboneligi.py` | Yeni takvim adresi verir. Eski adres hemen çalışmaz olur. |
+| `GET /takvim-aboneligi/{belirtec}.ics` | `crm/takvim_aboneligi.py` | Takvim uygulaması görevleri oturum açmadan okur. Oturumsuz çalışan uçlar bu uç ve teklif bağlantısıdır. |
 
 #### Liste görünümleri
 

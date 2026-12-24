@@ -218,7 +218,71 @@ async function govdeOku(request: Request): Promise<Record<string, unknown>> {
   return typeof govde === 'object' && govde !== null ? (govde as Record<string, unknown>) : {};
 }
 
+const TAKVIM_KOKU =
+  'https://crm.ornek.test/api/method/sales_partner_core.rest.yonlendir?yol=takvim-aboneligi/';
+
+/** Örnek telefon takvimi. Adres gerçek değildir, hiçbir takvim uygulaması bu adresi okuyamaz. */
+function telefonTakvimi(b: Baglam): Sema<'CrmTelefonTakvimi'> {
+  const sira = crmDeposu().telefonTakvimleri.get(kullaniciKimligi(b));
+  if (sira === undefined) {
+    return {
+      acik: false,
+      adres: null,
+      telefon_adresi: null,
+      google_adresi: null,
+      outlook_adresi: null,
+      internetten_ulasilir: true,
+      cumle: 'Telefon takviminiz henüz açık değil.',
+      son_okuma_cumlesi: null,
+    };
+  }
+  const adres = `${TAKVIM_KOKU}ornek-adres-${sira}.ics`;
+  const telefon = adres.replace('https://', 'webcal://');
+  return {
+    acik: true,
+    adres,
+    telefon_adresi: telefon,
+    google_adresi: `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(telefon)}`,
+    outlook_adresi: `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(adres)}&name=CRM%20g%C3%B6revleri`,
+    internetten_ulasilir: true,
+    cumle: 'Takvim adresiniz hazır. Henüz hiçbir takvim bu adresi okumadı.',
+    son_okuma_cumlesi: null,
+  };
+}
+
 export const crmBaglantiIsleyicileri: HttpHandler[] = [
+  http.get(`${API}/crm/telefon-takvimi`, () => {
+    const b = baglamAl();
+    return b instanceof HttpResponse ? b : yanit(telefonTakvimi(b));
+  }),
+
+  http.post(`${API}/crm/telefon-takvimi`, () => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const takvimler = crmDeposu().telefonTakvimleri;
+    const kisi = kullaniciKimligi(b);
+    if (!takvimler.has(kisi)) takvimler.set(kisi, 1);
+    return yanit(telefonTakvimi(b));
+  }),
+
+  http.post(`${API}/crm/telefon-takvimi/yenile`, () => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const takvimler = crmDeposu().telefonTakvimleri;
+    const kisi = kullaniciKimligi(b);
+    const sira = takvimler.get(kisi);
+    if (sira === undefined) return HATALAR.kayitYok();
+    takvimler.set(kisi, sira + 1);
+    return yanit(telefonTakvimi(b));
+  }),
+
+  http.delete(`${API}/crm/telefon-takvimi`, () => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    crmDeposu().telefonTakvimleri.delete(kullaniciKimligi(b));
+    return yanit(telefonTakvimi(b));
+  }),
+
   http.get(`${API}/crm/baglantilar`, () => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;

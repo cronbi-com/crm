@@ -7,6 +7,7 @@ import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bolum } from '../ortak/parcalar';
 import { AyarSayfasi } from './AyarSayfasi';
+import { TelefonTakvimiBolumu } from './TelefonTakvimiBolumu';
 import { useBaglantilar, type BaglantiKarti, type BaglantilarModeli } from './useBaglantilar';
 
 /** Kartın eylemleri. Durumun tek eylemi vardır. Bağlı hesap ayrıca şimdi eşitlenebilir. */
@@ -51,12 +52,16 @@ function Icerik({ model }: { model: BaglantilarModeli }) {
   return (
     <>
       {model.ornekVeri ? <BilgiKutusu>{t('crm:baglanti.ornekVeri')}</BilgiKutusu> : null}
-      <div className={stiller.cumleler}>
-        <p className={stiller.cumle}>{t('crm:baglanti.aciklama')}</p>
-        <p className={stiller.cumle}>{t('crm:baglanti.guvenlik')}</p>
-      </div>
+      <p className={stiller.cumle}>{t('crm:baglanti.aciklama')}</p>
+
+      <TelefonTakvimiBolumu />
 
       <Bolum baslik={t('crm:baglanti.listeBasligi')}>
+        <div className={stiller.cumleler}>
+          <p className={stiller.cumle}>{t('crm:baglanti.hesapAciklama')}</p>
+          <p className={stiller.cumle}>{t('crm:baglanti.neden')}</p>
+          <p className={stiller.cumle}>{t('crm:baglanti.guvenlik')}</p>
+        </div>
         <p className={stiller.cumle}>{model.cumle}</p>
         <ul className={stiller.huniAdimlari} aria-label={t('crm:baglanti.liste')}>
           {model.kartlar.map((kart) => (
@@ -134,7 +139,7 @@ function Icerik({ model }: { model: BaglantilarModeli }) {
 }
 
 /**
- * "Hesap bağlantıları" sayfası. Her kullanıcı kendi Gmail, Outlook, Google Takvim ve Microsoft
+ * "Hesap bağlantıları" sayfası. Telefon takvimi en üsttedir ve kurulum istemez. Her kullanıcı ayrıca kendi Gmail, Outlook, Google Takvim ve Microsoft
  * Takvim hesabını buradan bağlar ve kaldırır. Bağlantıyı sunucu yürütür. Ekran durumu gösterir.
  * İzin sağlayıcının kendi sayfasında verilir. Bu ekran parola ya da belirteç istemez.
  */

@@ -1458,9 +1458,9 @@
   },
   "baglanti": {
     "ornekVeri": "Bu ekran örnek veriyle çalışır. Gerçek hesabınıza bağlanmaz.",
-    "aciklama": "Hesabınızı bağlayınca e-postalarınız müşteri kaydının geçmişine düşer. Görevleriniz takviminize yazılır.",
+    "aciklama": "Telefon takvimi herkese açıktır. Yöneticinin kurulum yapması gerekmez.",
     "guvenlik": "İzni Google ya da Microsoft sayfasında verirsiniz. Bu uygulama şifrenizi istemez.",
-    "listeBasligi": "Hesaplarınız",
+    "listeBasligi": "E-posta ve iki yönlü takvim",
     "liste": "Bağlantılar",
     "is": {
       "posta": "E-posta kutusu",
@@ -1499,7 +1499,9 @@
       "gecersiz": "Bu sayfa yalnız bağlantı başlatılınca açılır. Hesap bağlantıları ekranına dönün.",
       "baglanamadi": "Hesap bağlanamadı. Bağlantılar ekranından yeniden başlatın.",
       "geri": "Hesap bağlantılarına dönün"
-    }
+    },
+    "hesapAciklama": "Hesabınızı bağlayınca e-postalarınız müşteri kaydının geçmişine düşer. Takvimde yaptığınız değişiklik göreve de yazılır.",
+    "neden": "Bu hesapları önce yönetici kurar. Kurulmayan hesabın bağlama düğmesi görünmez."
   },
   "sayfalama": {
     "dahaFazla": "Daha fazla gösterin",
@@ -1532,5 +1534,68 @@
     "ayarla": "Listeyi ayarlayın",
     "dosyaAktar": "Dosya aktarın",
     "etkinSecim": "{{ad}}: {{deger}}"
+  },
+  "telefonTakvimi": {
+    "baslik": "Telefon takvimi",
+    "ne": "CRM görevleriniz telefonunuzun takviminde görünür.",
+    "uygulamalar": "iPhone Takvimi, Google Takvim ve Outlook bu adresi okur.",
+    "yon": "Bilgi tek yönde gider. Telefonda yaptığınız değişiklik CRM'e yazılmaz.",
+    "ac": "Telefon takvimini açın",
+    "acildi": "Takvim adresiniz hazır. Şimdi takviminizi seçin.",
+    "etiket": {
+      "kapali": "Kapalı",
+      "hazir": "Hazır",
+      "calisiyor": "Çalışıyor"
+    },
+    "ulasilmaz": {
+      "baslik": "Telefonunuz bu adrese şimdi ulaşamaz",
+      "aciklama": "Bu CRM şimdi yalnız bu bilgisayarda açılıyor. CRM internette yayına girince telefonunuz takvimi okur."
+    },
+    "secin": "Takviminizi seçin",
+    "iphone": {
+      "ad": "iPhone Takvimi",
+      "adim1": "Bu sayfayı iPhone'unuzda açın.",
+      "adim2": "Aşağıdaki düğmeye basın.",
+      "adim3": "iPhone sorunca “Abone Ol” düğmesine basın.",
+      "dugme": "iPhone Takvimi'ne ekleyin"
+    },
+    "google": {
+      "ad": "Google Takvim",
+      "adim1": "Bu sayfayı bilgisayarda açın.",
+      "adim2": "Aşağıdaki düğmeye basın.",
+      "adim3": "Google sorunca “Ekle” düğmesine basın.",
+      "sonuc": "Takvim birkaç saat içinde telefonunuzdaki Google Takvim'de de görünür.",
+      "dugme": "Google Takvim'e ekleyin"
+    },
+    "outlook": {
+      "ad": "Outlook",
+      "adim1": "Aşağıdaki düğmeye basın.",
+      "adim2": "Outlook sorunca “İçeri Aktar” düğmesine basın.",
+      "dugme": "Outlook'a ekleyin"
+    },
+    "baska": {
+      "ad": "Başka bir takvim",
+      "aciklama": "Adresi kopyalayın. Takvim uygulamanızda “Adresle abone ol” bölümüne yapıştırın.",
+      "adres": "Takvim adresiniz",
+      "kopyala": "Adresi kopyalayın"
+    },
+    "kopyalandi": "Takvim adresini kopyaladınız.",
+    "kopyalanamadi": "Adres kopyalanamadı. Adresi elle kopyalayın.",
+    "gizli": "Bu adres size özeldir. Adresi bilen kişi görevlerinizi görür. Adresi kimseyle paylaşmayın.",
+    "yenile": "Yeni adres alın",
+    "kapat": "Telefon takvimini kapatın",
+    "yenileSoru": {
+      "baslik": "Yeni adres almak istiyor musunuz?",
+      "aciklama": "Eski adres hemen çalışmaz olur. Takvimi telefonunuza yeniden eklersiniz.",
+      "onayla": "Evet, yeni adres verin"
+    },
+    "kapatSoru": {
+      "baslik": "Telefon takvimini kapatmak istiyor musunuz?",
+      "aciklama": "Adres hemen çalışmaz olur. Görevleriniz telefonunuzda güncellenmez.",
+      "onayla": "Evet, takvimi kapatın"
+    },
+    "vazgec": "Vazgeçin",
+    "yenilendi": "Yeni adresiniz hazır. Eski adres artık çalışmaz.",
+    "kapandi": "Telefon takvimini kapattınız."
   }
 }

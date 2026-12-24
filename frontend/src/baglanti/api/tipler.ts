@@ -2811,6 +2811,54 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/telefon-takvimi': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının telefon takvimini getirir.
+     * @description Oturumu açık her kullanıcı kendi takvim adresini görür. Başka kullanıcının adresi dönmez.
+     */
+    get: operations['crmTelefonTakvimiGetir'];
+    put?: never;
+    /**
+     * Telefon takvimini açar.
+     * @description Kullanıcıya gizli bir takvim adresi verir. Yöneticinin kurulum yapması gerekmez. Takvim zaten açıksa aynı adres döner.
+     */
+    post: operations['crmTelefonTakvimiAc'];
+    /**
+     * Telefon takvimini kapatır.
+     * @description Adres hemen çalışmaz olur. Takvim zaten kapalıysa uç yine başarılı döner.
+     */
+    delete: operations['crmTelefonTakvimiKapat'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/telefon-takvimi/yenile': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Yeni takvim adresi verir.
+     * @description Eski adres hemen çalışmaz olur. Takvim kapalıysa 404 döner.
+     */
+    post: operations['crmTelefonTakvimiYenile'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/baglantilar': {
     parameters: {
       query?: never;
@@ -7654,6 +7702,25 @@ export interface components {
     CrmKisiGuncelleme: {
       alanlar: components['schemas']['CrmFormVerisi'];
       surum: components['schemas']['CrmSurum'];
+    };
+    /** @description Kullanıcının telefon takvimi. Adres yalnız sahibine döner. */
+    CrmTelefonTakvimi: {
+      /** @description Takvim açık mı? */
+      acik: boolean;
+      /** @description Takvimin gizli adresi. Takvim kapalıysa boştur. */
+      adres: string | null;
+      /** @description iPhone ve Mac takvimini doğrudan açan `webcal` adresi. */
+      telefon_adresi: string | null;
+      /** @description Google Takvim ekleme sayfasının adresi. */
+      google_adresi: string | null;
+      /** @description Outlook takvim ekleme sayfasının adresi. */
+      outlook_adresi: string | null;
+      /** @description Telefon bu adrese internetten ulaşabilir mi? Bilgisayardaki deneme kurulumunda yanlıştır. */
+      internetten_ulasilir: boolean;
+      /** @description Takvimin durumunu söyleyen cümle. Sunucu yazar. */
+      cumle: string;
+      /** @description Adresi en son hangi uygulamanın ne zaman okuduğunu söyler. Hiç okunmadıysa boştur. */
+      son_okuma_cumlesi: string | null;
     };
     /**
      * @description Hesap bağlantısının türü. `gmail` ve `outlook` posta kutusudur. `google-takvim` ve `microsoft-takvim` takvimdir.
@@ -13227,6 +13294,102 @@ export interface operations {
         };
       };
       400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTelefonTakvimiGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTelefonTakvimi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTelefonTakvimiAc: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTelefonTakvimi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTelefonTakvimiKapat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTelefonTakvimi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTelefonTakvimiYenile: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTelefonTakvimi'];
+        };
+      };
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];

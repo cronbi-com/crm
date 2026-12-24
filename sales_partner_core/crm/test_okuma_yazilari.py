@@ -39,6 +39,7 @@ YAZAN_UCLAR = {
     "crm/bildirimler": "Günü gelen görevin hatırlatmasını yazar.",
     "crm/bildirimler/sayi": "Günü gelen görevin hatırlatmasını yazar.",
     r"taslaklar/(?P<kimlik>[^/]+)": "Hedefi değişen taslağı eskidi yapar ve işlemi kendisi kesinleştirir.",
+    r"takvim-aboneligi/(?P<belirtec>[^/]+)\.ics": "Takvimin son okunduğu zamanı yazar.",
     **{desen: "Yapay zekâ isteğini denetim kaydına yazar." for desen in YAPAY_ZEKA_YOLLARI},
 }
 # Süreç içinde çağrılamayan uç. Bu uç oturum belirtecini yazar ve yazıyı kendisi kesinleştirir.

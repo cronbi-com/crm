@@ -3296,6 +3296,110 @@ destek_huni:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+telefon_takvimi:
+  get:
+    operationId: crmTelefonTakvimiGetir
+    tags:
+      - crm
+    summary: Kullanıcının telefon takvimini getirir.
+    description: >-
+      Oturumu açık her kullanıcı kendi takvim adresini görür. Başka kullanıcının adresi dönmez.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTelefonTakvimi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmTelefonTakvimiAc
+    tags:
+      - crm
+    summary: Telefon takvimini açar.
+    description: >-
+      Kullanıcıya gizli bir takvim adresi verir. Yöneticinin kurulum yapması gerekmez. Takvim zaten
+      açıksa aynı adres döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTelefonTakvimi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  delete:
+    operationId: crmTelefonTakvimiKapat
+    tags:
+      - crm
+    summary: Telefon takvimini kapatır.
+    description: >-
+      Adres hemen çalışmaz olur. Takvim zaten kapalıysa uç yine başarılı döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTelefonTakvimi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+telefon_takvimi_yenile:
+  post:
+    operationId: crmTelefonTakvimiYenile
+    tags:
+      - crm
+    summary: Yeni takvim adresi verir.
+    description: >-
+      Eski adres hemen çalışmaz olur. Takvim kapalıysa 404 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTelefonTakvimi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 baglantilar:
   get:
     operationId: crmBaglantilariGetir

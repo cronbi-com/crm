@@ -1374,6 +1374,38 @@ export function useKullaniciDavetEt() {
   });
 }
 
+export type TelefonTakvimi = Sema<'CrmTelefonTakvimi'>;
+
+/** Kullanıcının telefon takvimi. Adres gizlidir ve yalnız sahibine gelir. */
+export function useTelefonTakvimiSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTelefonTakvimi(),
+    queryFn: async ({ signal }): Promise<TelefonTakvimi> => {
+      const { data } = await api.GET('/crm/telefon-takvimi', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export type TelefonTakvimiIsi = 'ac' | 'yenile' | 'kapat';
+
+/** Telefon takvimini açar, yeni adres verir ya da kapatır. Yanıt takvimin yeni durumudur. */
+export function useTelefonTakvimiIsi() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (is: TelefonTakvimiIsi): Promise<TelefonTakvimi> => {
+      const yanit =
+        is === 'ac'
+          ? await api.POST('/crm/telefon-takvimi')
+          : is === 'yenile'
+            ? await api.POST('/crm/telefon-takvimi/yenile')
+            : await api.DELETE('/crm/telefon-takvimi');
+      return dolu(yanit.data);
+    },
+    onSuccess: (veri) => istemci.setQueryData(sorguAnahtari.crmTelefonTakvimi(), veri),
+  });
+}
+
 export type Baglanti = Sema<'CrmBaglanti'>;
 export type BaglantiTuru = Sema<'CrmBaglantiTuru'>;
 export type BaglantiDurumu = Sema<'CrmBaglantiDurumu'>;

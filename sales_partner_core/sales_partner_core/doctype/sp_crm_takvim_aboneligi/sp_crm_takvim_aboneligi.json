@@ -1,0 +1,79 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-24 12:00:00.000000",
+ "description": "Kullanıcının telefon takvimi için gizli adresi. Adres yalnız kullanıcının kendi açık görevlerini verir.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "kullanici",
+  "belirtec_ozeti",
+  "belirtec",
+  "olusturma_tarihi",
+  "son_okuma",
+  "son_okuyan"
+ ],
+ "fields": [
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "label": "Kullanıcı",
+   "options": "User",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "belirtec_ozeti",
+   "fieldtype": "Data",
+   "label": "Belirtecin özeti (SHA-256)",
+   "description": "Açık uç takvimi bu özetle bulur. Belirtecin kendisi bu alanda durmaz.",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "belirtec",
+   "fieldtype": "Password",
+   "label": "Belirteç (şifreli)",
+   "description": "Kullanıcı adresini yeniden görebilsin diye şifreli saklanır.",
+   "length": 255
+  },
+  {
+   "fieldname": "olusturma_tarihi",
+   "fieldtype": "Date",
+   "label": "Oluşturma günü",
+   "reqd": 1
+  },
+  {
+   "fieldname": "son_okuma",
+   "fieldtype": "Datetime",
+   "label": "Son okuma",
+   "read_only": 1
+  },
+  {
+   "fieldname": "son_okuyan",
+   "fieldtype": "Data",
+   "label": "Son okuyan uygulama",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-24 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Takvim Aboneligi",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

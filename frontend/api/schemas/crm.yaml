@@ -4189,6 +4189,51 @@ CrmIzinler:
       description: >-
         Kullanıcı ürün kataloğuna ürün ekleyebiliyor, ürünü değiştirebiliyor ve kapatabiliyorsa
         doğrudur. İşletme sahibi ve operasyon rolü için doğrudur.
+CrmTelefonTakvimi:
+  type: object
+  description: Kullanıcının telefon takvimi. Adres yalnız sahibine döner.
+  required:
+    - acik
+    - adres
+    - telefon_adresi
+    - google_adresi
+    - outlook_adresi
+    - internetten_ulasilir
+    - cumle
+    - son_okuma_cumlesi
+  properties:
+    acik:
+      type: boolean
+      description: >-
+        Takvim açık mı?
+    adres:
+      type: [string, 'null']
+      description: >-
+        Takvimin gizli adresi. Takvim kapalıysa boştur.
+    telefon_adresi:
+      type: [string, 'null']
+      description: >-
+        iPhone ve Mac takvimini doğrudan açan `webcal` adresi.
+    google_adresi:
+      type: [string, 'null']
+      description: >-
+        Google Takvim ekleme sayfasının adresi.
+    outlook_adresi:
+      type: [string, 'null']
+      description: >-
+        Outlook takvim ekleme sayfasının adresi.
+    internetten_ulasilir:
+      type: boolean
+      description: >-
+        Telefon bu adrese internetten ulaşabilir mi? Bilgisayardaki deneme kurulumunda yanlıştır.
+    cumle:
+      type: string
+      description: >-
+        Takvimin durumunu söyleyen cümle. Sunucu yazar.
+    son_okuma_cumlesi:
+      type: [string, 'null']
+      description: >-
+        Adresi en son hangi uygulamanın ne zaman okuduğunu söyler. Hiç okunmadıysa boştur.
 CrmBaglantiTuru:
   type: string
   description: >-

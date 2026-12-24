@@ -354,6 +354,10 @@ paths:
     $ref: ./paths/crm.yaml#/destek_huni
   /crm/izinler:
     $ref: ./paths/crm.yaml#/izinler
+  /crm/telefon-takvimi:
+    $ref: ./paths/crm.yaml#/telefon_takvimi
+  /crm/telefon-takvimi/yenile:
+    $ref: ./paths/crm.yaml#/telefon_takvimi_yenile
   /crm/baglantilar:
     $ref: ./paths/crm.yaml#/baglantilar
   /crm/baglantilar/{tur}:
@@ -1170,6 +1174,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmOzelAlanGrubu
     CrmKisiGuncelleme:
       $ref: ./schemas/crm.yaml#/CrmKisiGuncelleme
+    CrmTelefonTakvimi:
+      $ref: ./schemas/crm.yaml#/CrmTelefonTakvimi
     CrmBaglantiTuru:
       $ref: ./schemas/crm.yaml#/CrmBaglantiTuru
     CrmBaglantiDurumu:
