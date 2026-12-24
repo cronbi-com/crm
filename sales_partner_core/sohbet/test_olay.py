@@ -84,6 +84,19 @@ class YanitKarariTesti(unittest.TestCase):
         for durum in (409, 429, 500, 502, 503, 504, None):
             self.assertEqual(olay.yanit_karari(durum), olay.YENIDEN, durum)
 
+    def test_adres_konuda_metinde_ve_adda_gizlenir(self):
+        govde = olay.olay_govdesi(
+            "ticket.created",
+            "istoc",
+            {"kod": "TLP-1", "konu": "ali@firma.test yazdı", "adres": "https://panel.test/crm/destek/TLP-1"},
+            "k1",
+            "2026-12-24T10:00:00+00:00",
+            musteri="Ali (ali.veli+1@firma.com.tr)",
+            metin="Kimden: <ali@firma.test>\nmailto:ali@firma.test, x",
+        )
+        self.assertNotIn("@", str(govde))
+        self.assertEqual(govde["ticket"]["subject"], "[e-posta adresi] yazdı")
+
     def test_kalici_hata_birakilir(self):
         for durum in (400, 413, 422):
             self.assertEqual(olay.yanit_karari(durum), olay.BIRAK, durum)

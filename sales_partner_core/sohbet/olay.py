@@ -7,6 +7,7 @@ Alan adları İngilizcedir, çünkü sohbet sitesinin sözleşmesi öyledir. Sö
 from __future__ import annotations
 
 import json
+import re
 
 OLAY_TURLERI = (
     "ticket.created",
@@ -25,6 +26,12 @@ BIRAK = "birak"
 
 # Bu yanıtlar yeniden denense de değişmez: gövde bozuktur ya da kanal tanımlı değildir.
 _KALICI_HATALAR = (400, 413, 422)
+_ADRES = re.compile(r"[^\s<>()\[\],;:\"'@]+@[^\s<>()\[\],;:\"'@]+")
+
+
+def adresleri_gizle(metin: str) -> str:
+    """Müşterinin adresi sohbete gitmez. Adres alıntıda, imzada ve konuda da geçebilir."""
+    return _ADRES.sub("[e-posta adresi]", metin)
 
 
 def olay_govdesi(
@@ -54,16 +61,16 @@ def olay_govdesi(
         "occurred_at": zaman,
         "ticket": {
             "code": talep["kod"],
-            "subject": talep["konu"],
+            "subject": adresleri_gizle(talep["konu"]),
             "status": talep.get("durum") or "",
             "url": talep["adres"],
         },
     }
     for alan, ad in (("customer", musteri), ("actor", yapan), ("assignee", sorumlu)):
         if ad and ad.strip():
-            govde[alan] = {"name": ad.strip()}
+            govde[alan] = {"name": adresleri_gizle(ad.strip())}
     if metin and metin.strip():
-        govde["text"] = metin.strip()[:EN_UZUN_METIN]
+        govde["text"] = adresleri_gizle(metin.strip())[:EN_UZUN_METIN]
     return govde
 
 
