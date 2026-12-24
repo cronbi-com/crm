@@ -178,6 +178,8 @@ class TestYardimFormu(YardimTesti):
             durum, hata = self.ayar_yaz(SAHIP, {alan: "bozuk@"})
             self.assertEqual([durum, hata["mesaj"]], [400, f"{baslik} alanını düzeltin."])
         self.assertEqual(self.ozet(ORTAK), ISTOC)
+        # Deneme günü sabittir. Sitede elle bırakılmış daha geç saatli bir kayıt yeni kaydın önüne geçebilir.
+        frappe.db.delete("SP CRM Denetim")
         durum, _ = self.ayar_yaz(SAHIP, {"yardim_operasyon_eposta": "yeni.operasyon@ornek.test"})
         self.assertEqual(durum, 200)
         durum, kayit, _ = self.istek(SAHIP, "GET", "crm/denetim-kaydi")
