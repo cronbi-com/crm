@@ -38,12 +38,24 @@ class UrunTesti(FrappeTestCase):
         onceki = frappe.conf.get("sp_vitrin_adresi")
         frappe.conf.sp_vitrin_adresi = VITRIN
         self.addCleanup(lambda: frappe.conf.update({"sp_vitrin_adresi": onceki}))
+        self.projeler(1)
+        self.kapsam(None)
+
+    def projeler(self, sayi):
+        yama = patch.object(urunler.proje_izni, "cok_projeli_mi", return_value=sayi > 1)
+        yama.start()
+        self.addCleanup(yama.stop)
+
+    def kapsam(self, deger):
+        onceki = frappe.conf.get(urunler.STOK_AYARI)
+        frappe.conf[urunler.STOK_AYARI] = deger
+        self.addCleanup(lambda: frappe.conf.update({urunler.STOK_AYARI: onceki}))
 
     def ara(self, metin="", sinir=10, proje=None):
         return [u for u in urunler.ara(metin, proje, sinir) if u["kind"] == self.TUR]
 
-    def kodlar(self, metin="", sinir=10):
-        return [u["code"] for u in self.ara(metin, sinir)]
+    def kodlar(self, metin="", sinir=10, proje=None):
+        return [u["code"] for u in self.ara(metin, sinir, proje)]
 
 
 class TestIlan(UrunTesti):
@@ -261,6 +273,78 @@ class TestStokUrunu(UrunTesti):
         self.fiyat_yaz("ZZO-1", 13, valid_from="2099-01-01")
         self.assertEqual(self.ara("zzözel")[0]["price"], "")
 
+    def test_partiye_ozel_fiyat_yazilmaz(self):
+        self.ekle("ZZB-1", "Zzparti fiyatı")
+        self.fiyat_yaz("ZZB-1", 20)
+        self.fiyat_yaz("ZZB-1", 5, batch_no="PARTI-1", valid_from="2026-01-01")
+        self.assertEqual(self.ara("zzparti")[0]["price"], "20 ₺")
+
+    def depo_yaz(self, ad, sirket):
+        depo = frappe.new_doc("Warehouse")
+        depo.update({"name": ad, "warehouse_name": ad, "company": sirket})
+        depo.db_insert()
+
+    def varsayilan_yaz(self, kod, **alanlar):
+        satir = frappe.new_doc("Item Default")
+        satir.update(
+            {"name": frappe.generate_hash(length=10), "parent": kod, "parenttype": "Item", "parentfield": "item_defaults", "idx": 1, **alanlar}
+        )
+        satir.db_insert()
+
+    def iki_proje_kur(self):
+        """İki şirket, iki depo. ZZC-3 iki şirkette de vardır, ZZC-4 hiçbirine bağlı değildir."""
+        self.projeler(2)
+        self.depo_yaz("ZZ A Depo", "ZZ A Şirketi")
+        self.depo_yaz("ZZ B Depo", "ZZ B Şirketi")
+        for sira in range(1, 6):
+            self.ekle(f"ZZC-{sira}", f"Zzortak ürün {sira}")
+            self.fiyat_yaz(f"ZZC-{sira}", 10 * sira)
+        self.stok_yaz("ZZC-1", 5, 0, "ZZ A Depo")
+        self.stok_yaz("ZZC-2", 7, 0, "ZZ B Depo")
+        self.stok_yaz("ZZC-3", 3, 0, "ZZ A Depo")
+        self.stok_yaz("ZZC-3", 90, 0, "ZZ B Depo")
+        self.varsayilan_yaz("ZZC-5", company="ZZ A Şirketi")
+
+    def test_cok_projeli_sitede_kapsami_yazilmayan_proje_stok_urunu_gormez(self):
+        self.iki_proje_kur()
+        for ayar in (
+            None,
+            {},
+            "ZZ A Şirketi",
+            {"b-projesi": {"sirket": "ZZ B Şirketi"}},
+            {"a-projesi": None},
+            {"a-projesi": {}},
+            {"a-projesi": {"sirket": ""}},
+            {"a-projesi": {"depolar": []}},
+            {"a-projesi": {"depolar": "ZZ A Depo"}},
+            {"a-projesi": {"sirket": 5}},
+            {"a-projesi": {"sirket": "ZZ A Şirketi", "depo": ["ZZ B Depo"]}},
+        ):
+            self.kapsam(ayar)
+            self.assertEqual(self.kodlar("zzortak", proje="a-projesi"), [], ayar)
+        # Kanalın projesi bilinmiyorsa da ürün çıkmaz.
+        self.kapsam({"a-projesi": {"sirket": "ZZ A Şirketi"}})
+        self.assertEqual(self.kodlar("zzortak", proje=None), [])
+        self.assertEqual(self.kodlar("ZZC-1", proje=None), [])
+
+    def test_proje_yalniz_kendi_sirketinin_urununu_ve_stokunu_gorur(self):
+        self.iki_proje_kur()
+        self.kapsam({"a-projesi": {"sirket": "ZZ A Şirketi"}, "b-projesi": {"sirket": "ZZ B Şirketi"}})
+        a = {u["code"]: u["stock"] for u in self.ara("zzortak", proje="a-projesi")}
+        self.assertEqual(a, {"ZZC-1": "Stokta 5 Adet", "ZZC-3": "Stokta 3 Adet", "ZZC-5": "Stokta yok"})
+        b = {u["code"]: u["stock"] for u in self.ara("zzortak", proje="b-projesi")}
+        self.assertEqual(b, {"ZZC-2": "Stokta 7 Adet", "ZZC-3": "Stokta 90 Adet"})
+        # Kodu tam yazmak kuralı aşmaz.
+        self.assertEqual(self.kodlar("ZZC-2", proje="a-projesi"), [])
+
+    def test_proje_depoya_ve_fiyat_listesine_baglanabilir(self):
+        self.iki_proje_kur()
+        self.fiyat_yaz("ZZC-2", 99, price_list="ZZ B Satış")
+        self.kapsam({"b-projesi": {"depolar": ["ZZ B Depo"], "fiyat_listesi": "ZZ B Satış"}})
+        b = {u["code"]: [u["stock"], u["price"]] for u in self.ara("zzortak", proje="b-projesi")}
+        # Projenin listesinde fiyatı olmayan üründe sitenin genel fiyatı yazılmaz.
+        self.assertEqual(b, {"ZZC-2": ["Stokta 7 Adet", "99 ₺"], "ZZC-3": ["Stokta 90 Adet", ""]})
+
     def test_stoksuz_ve_stok_tutulmayan_urun(self):
         self.ekle("ZZE-1", "Zzstoksuz")
         self.ekle("ZZE-2", "Zzhizmet", is_stock_item=0)
@@ -297,3 +381,25 @@ class TestOrtak(FrappeTestCase):
             urunler.ara("x", None, 5)
         self.assertEqual([float(sure) for sure in gorulen], [urunler.SORGU_SURESI])
         self.assertEqual(frappe.db.get_execution_timeout(), onceki)
+
+    def test_bir_turun_suresi_dolarsa_oteki_yine_aranir(self):
+        urun = {"kind": "item", "code": "X"}
+        with patch.object(urunler, "SORGU_SURESI", 0.1), patch.object(urunler, "_ilanlar", self.gercek_sure_asimi):
+            with patch.object(urunler, "_stok_urunleri", lambda *_: [urun]):
+                self.assertEqual(urunler.ara("x", None, 5), [urun])
+            # Hiç ürün yoksa “bulunamadı” denmez, çünkü ilanlara bakılamadı.
+            with patch.object(urunler, "_stok_urunleri", lambda *_: []), self.assertRaises(urunler.SureDoldu):
+                urunler.ara("x", None, 5)
+
+    def gercek_sure_asimi(self, *_):
+        # Gerçek veritabanı hatası: süreyi veritabanı keser.
+        frappe.db.sql("select count(*) from information_schema.columns a, information_schema.columns b, information_schema.columns c")
+
+    def test_kodu_tam_yazilan_urun_uzun_arama_kesilse_de_bulunur(self):
+        kod = frappe.db.get_value("DocType", {"name": "User"}, "name")
+        tablo = frappe.qb.DocType("DocType")
+        sorgu = frappe.qb.from_(tablo).select(tablo.name)
+        with patch.object(urunler, "_kelimelerle", side_effect=urunler.SureDoldu):
+            self.assertEqual([s.name for s in urunler._bul(sorgu, tablo, tablo.name, ["name"], kod, 5)], [kod])
+            with self.assertRaises(urunler.SureDoldu):
+                urunler._bul(sorgu, tablo, tablo.name, ["name"], "yok-boyle-kod", 5)

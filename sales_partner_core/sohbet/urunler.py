@@ -5,6 +5,8 @@
 - `Item`: ERPNext'in stok ürünleri. Yalnız satışa açık ürün döner.
 
 Maliyet, değerleme, tedarikçi ve satıcı bilgisi hiçbir sorguda okunmaz. Alan listeleri aşağıdadır.
+Çok projeli sitede stok ürünü yalnız `sp_stok_kapsami` ayarındaki şirket ya da depoyla sınırlı döner.
+Projenin ayarı yoksa stok ürünü dönmez.
 Alan adları İngilizcedir, çünkü sohbet sitesinin sözleşmesi öyledir. Sözleşme sohbet deposundaki
 `docs/URUN-SECIMI.md` belgesindedir.
 """
@@ -20,15 +22,19 @@ from frappe.query_builder.functions import Sum
 from frappe.utils import flt, get_url, get_url_to_form, nowdate
 
 from sales_partner_core.bicim import para_metni, sayi_metni
+from sales_partner_core.crm import proje_izni
 from sales_partner_core.sohbet import oturum
 
 EN_COK_URUN = 10
 EN_UZUN_METIN = 80
 EN_COK_KELIME = 6
-# Bir sorgu en çok bu kadar saniye sürer. Büyük katalogda uzun arama siteyi yavaşlatmaz.
-SORGU_SURESI = 2
+# Bir sorgu en çok bu kadar saniye sürer. İki türün sorgusu da kesilirse yanıt, sohbet sitesinin
+# beklediği 4 saniyenin içinde yine döner.
+SORGU_SURESI = 1.5
 # Vitrinin adresi. Tek adres ya da proje kodundan adrese sözlük olabilir. Boşsa tradehub_core'un adresi okunur.
 VITRIN_AYARI = "sp_vitrin_adresi"
+# Proje kodundan stok kapsamına sözlük. Örnek: {"a-projesi": {"sirket": "A Ltd", "fiyat_listesi": "A Satış"}}
+STOK_AYARI = "sp_stok_kapsami"
 KAPALI_MAGAZA = ("Suspended", "Blocked")
 # ERPNext'in İngilizce gelen iki adet birimi.
 ADET_BIRIMLERI = ("Nos", "Unit")
@@ -46,17 +52,30 @@ _birlestir = CustomFunction("CONCAT_WS", ["ayirac", "a", "b", "c", "d"])
 _degistir = CustomFunction("REPLACE", ["metin", "eski", "yeni"])
 
 
+class SureDoldu(Exception):
+    """Veritabanı aramayı süre sınırında kesti ve gösterilecek ürün bulunamadı."""
+
+
 def ara(metin: str, proje: str | None, sinir: int) -> list[dict]:
     """Metne uyan ürünler. Metin boşsa en son değişen ürünler döner."""
     sinir = max(1, min(sinir, EN_COK_URUN))
     metin = unicodedata.normalize("NFC", metin or "").strip()[:EN_UZUN_METIN]
     onceki = frappe.db.get_execution_timeout()
     frappe.db.set_execution_timeout(SORGU_SURESI)
+    bulunan, kesilen = [], False
     try:
-        ilanlar = _ilanlar(metin, proje, sinir)
-        urunler = _stok_urunleri(metin, sinir)
+        # Bir türün araması uzun sürüp kesilirse öteki tür yine aranır.
+        for tur in (_ilanlar, _stok_urunleri):
+            try:
+                bulunan.append(_sureli(tur, metin, proje, sinir))
+            except SureDoldu:
+                bulunan.append([])
+                kesilen = True
     finally:
         frappe.db.set_execution_timeout(onceki)
+    ilanlar, urunler = bulunan
+    if kesilen and not (ilanlar or urunler):
+        raise SureDoldu
     # İki tür de çoksa liste paylaşılır. Fazla olan sıra ilanlarındır.
     ilan_sayisi = max(sinir - len(urunler), sinir - sinir // 2)
     ilanlar = ilanlar[:ilan_sayisi]
@@ -100,7 +119,7 @@ def _ilanlar(metin: str, proje: str | None, sinir: int) -> list[dict]:
         kapali = frappe.qb.from_(magaza).select(magaza.name).where(magaza.status.isin(KAPALI_MAGAZA))
         sorgu = sorgu.where(tablo.seller_profile.isnull() | tablo.seller_profile.notin(kapali))
     aranan = [ad for ad in _ILAN_ARANAN if alanlar.has_field(ad)]
-    satirlar = _sirala(sorgu, tablo, tablo.listing_code, aranan, metin).limit(sinir).run(as_dict=True)
+    satirlar = _bul(sorgu, tablo, tablo.listing_code, aranan, metin, sinir)
     return [
         {
             "kind": "listing",
@@ -129,8 +148,11 @@ def _ilan_fiyati(s) -> str:
 # --- Stok ürünleri ------------------------------------------------------------------------
 
 
-def _stok_urunleri(metin: str, sinir: int) -> list[dict]:
+def _stok_urunleri(metin: str, proje: str | None, sinir: int) -> list[dict]:
     if not _tablo_var("Item", _URUN_ZORUNLU):
+        return []
+    kapsam = _stok_kapsami(proje)
+    if kapsam is None:
         return []
     tablo = frappe.qb.DocType("Item")
     sorgu = (
@@ -139,11 +161,14 @@ def _stok_urunleri(metin: str, sinir: int) -> list[dict]:
         .where((tablo.disabled == 0) & (tablo.is_sales_item == 1) & (tablo.has_variants == 0))
         .where(tablo.end_of_life.isnull() | (tablo.end_of_life >= nowdate()))
     )
-    satirlar = _sirala(sorgu, tablo, tablo.item_code, _URUN_ARANAN, metin).limit(sinir).run(as_dict=True)
+    if kapsam:
+        sorgu = sorgu.where(_kapsamda(tablo, kapsam))
+    satirlar = _bul(sorgu, tablo, tablo.item_code, _URUN_ARANAN, metin, sinir)
     if not satirlar:
         return []
     adlar = [s.name for s in satirlar]
-    fiyatlar, stoklar, sayfalar = _fiyatlar(satirlar), _stoklar(adlar), _acik_sayfalar(adlar)
+    fiyatlar = _fiyatlar(satirlar, kapsam.get("fiyat_listesi"))
+    stoklar, sayfalar = _stoklar(adlar, kapsam), _acik_sayfalar(adlar)
     return [
         {
             "kind": "item",
@@ -159,9 +184,57 @@ def _stok_urunleri(metin: str, sinir: int) -> list[dict]:
     ]
 
 
-def _fiyatlar(satirlar: list) -> dict[str, str]:
-    """Genel satış listesindeki geçerli fiyat. Müşteriye özel fiyat okunmaz."""
-    liste = frappe.db.get_single_value("Selling Settings", "selling_price_list")
+def _stok_kapsami(proje: str | None) -> dict | None:
+    """Projenin görebileceği stok. Boş sözlük sınır yok demektir. `None` stok ürünü gösterilmez demektir.
+
+    Stok kaydında proje alanı yoktur. Projeyi şirkete ya da depoya yalnız site ayarı bağlar.
+    """
+    ayar = frappe.conf.get(STOK_AYARI)
+    ayar = ayar if isinstance(ayar, dict) else {}
+    if proje not in ayar:
+        return None if proje_izni.cok_projeli_mi() else {}
+    kapsam = ayar[proje]
+    if isinstance(kapsam, dict) and set(kapsam) <= {"sirket", "depolar", "fiyat_listesi"}:
+        sirket, depolar, liste = (kapsam.get(ad) for ad in ("sirket", "depolar", "fiyat_listesi"))
+        yazilar_dogru = all(deger is None or (isinstance(deger, str) and deger) for deger in (sirket, liste))
+        depolar_dogru = depolar is None or (
+            isinstance(depolar, list) and depolar and all(isinstance(depo, str) and depo for depo in depolar)
+        )
+        if yazilar_dogru and depolar_dogru and (sirket or depolar):
+            return kapsam
+    # Yanlış yazılan ayar ürünleri herkese açmaz.
+    frappe.logger("sp_sohbet").warning(f"Ürün araması: {STOK_AYARI} ayarı bir proje için yanlış yazılmış.")
+    return None
+
+
+def _kapsam_depolari(kapsam: dict):
+    """Kapsamdaki depolar: ayarda yazan depolar ya da şirketin bütün depoları."""
+    if kapsam.get("depolar"):
+        return kapsam["depolar"]
+    depo = frappe.qb.DocType("Warehouse")
+    return frappe.qb.from_(depo).select(depo.name).where(depo.company == kapsam["sirket"])
+
+
+def _kapsamda(tablo, kapsam: dict):
+    """Ürün projenindir: kapsamdaki bir depoda stok kaydı vardır ya da şirket ürünün varsayılanlarında yazar."""
+    kutu = frappe.qb.DocType("Bin")
+    kosul = tablo.name.isin(
+        frappe.qb.from_(kutu).select(kutu.item_code).where(kutu.warehouse.isin(_kapsam_depolari(kapsam)))
+    )
+    if kapsam.get("sirket"):
+        satir = frappe.qb.DocType("Item Default")
+        kosul |= tablo.name.isin(
+            frappe.qb.from_(satir).select(satir.parent).where((satir.company == kapsam["sirket"]) & (satir.parenttype == "Item"))
+        )
+    return kosul
+
+
+def _fiyatlar(satirlar: list, liste: str | None) -> dict[str, str]:
+    """Satış listesindeki geçerli fiyat. Müşteriye ya da partiye özel fiyat okunmaz.
+
+    Projenin listesi yazılmışsa yalnız o liste okunur. Yazılmamışsa sitenin genel satış listesi okunur.
+    """
+    liste = liste or frappe.db.get_single_value("Selling Settings", "selling_price_list")
     if not liste:
         return {}
     tablo, bugun = frappe.qb.DocType("Item Price"), nowdate()
@@ -171,6 +244,7 @@ def _fiyatlar(satirlar: list) -> dict[str, str]:
         .select(tablo.item_code, tablo.price_list_rate, tablo.currency, tablo.uom)
         .where((tablo.price_list == liste) & (tablo.selling == 1) & tablo.item_code.isin(list(birimler)))
         .where(tablo.customer.isnull() | (tablo.customer == ""))
+        .where(tablo.batch_no.isnull() | (tablo.batch_no == ""))
         .where(tablo.valid_from.isnull() | (tablo.valid_from <= bugun))
         .where(tablo.valid_upto.isnull() | (tablo.valid_upto >= bugun))
         .orderby(tablo.valid_from, order=Order.desc)
@@ -184,17 +258,18 @@ def _fiyatlar(satirlar: list) -> dict[str, str]:
     return sonuc
 
 
-def _stoklar(adlar: list[str]) -> dict[str, float]:
-    """Bütün depolardaki kullanılabilir miktar: eldeki eksi ayrılan."""
+def _stoklar(adlar: list[str], kapsam: dict) -> dict[str, float]:
+    """Kapsamdaki depolarda kullanılabilir miktar: eldeki eksi ayrılan. Kapsam boşsa bütün depolar sayılır."""
     tablo = frappe.qb.DocType("Bin")
-    satirlar = (
+    sorgu = (
         frappe.qb.from_(tablo)
         .select(tablo.item_code, Sum(tablo.actual_qty - tablo.reserved_qty))
         .where(tablo.item_code.isin(adlar))
         .groupby(tablo.item_code)
-        .run()
     )
-    return dict(satirlar)
+    if kapsam:
+        sorgu = sorgu.where(tablo.warehouse.isin(_kapsam_depolari(kapsam)))
+    return dict(sorgu.run())
 
 
 def _acik_sayfalar(adlar: list[str]) -> dict[str, str]:
@@ -237,8 +312,34 @@ def _sade(metin: str) -> str:
     return metin
 
 
-def _sirala(sorgu, tablo, kod, aranan, metin: str):
-    """Arama koşulunu ve sırayı ekler. Her kelime aranan alanlardan birinde geçmelidir."""
+def _sureli(islev, *girdiler):
+    """İşlevi çalıştırır. Veritabanının süre hatasını `SureDoldu` hatasına çevirir."""
+    try:
+        return islev(*girdiler)
+    except frappe.db.OperationalError as hata:
+        if frappe.db.is_statement_timeout(hata):
+            raise SureDoldu from hata
+        raise
+
+
+def _bul(sorgu, tablo, kod, aranan, metin: str, sinir: int) -> list:
+    """Metne uyan satırlar. Kodu tam yazılan ürün başta gelir.
+
+    Tam kod ayrı aranır, çünkü o sorgu dizinden hemen döner. Uzun arama kesilse de bu ürün gösterilir.
+    """
+    tam = sorgu.where(kod == metin).limit(sinir).run(as_dict=True) if metin else []
+    try:
+        satirlar = _sureli(_kelimelerle, sorgu, tablo, aranan, metin, sinir)
+    except SureDoldu:
+        if not tam:
+            raise
+        satirlar = []
+    adlar = {s.name for s in tam}
+    return (tam + [s for s in satirlar if s.name not in adlar])[:sinir]
+
+
+def _kelimelerle(sorgu, tablo, aranan, metin: str, sinir: int) -> list:
+    """Her kelime aranan alanlardan birinde geçmelidir. En son değişen ürün başta gelir."""
     if metin:
         alanlar = [tablo[ad] for ad in aranan]
         alanlar += [""] * (4 - len(alanlar))
@@ -246,9 +347,7 @@ def _sirala(sorgu, tablo, kod, aranan, metin: str):
         for kelime in _sade(metin).split()[:EN_COK_KELIME]:
             kelime = kelime.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             sorgu = sorgu.where(yazi.like(f"%{kelime}%"))
-        # Kodu tam yazılan ürün başta gelir.
-        sorgu = sorgu.orderby(kod == metin, order=Order.desc)
-    return sorgu.orderby(tablo.modified, order=Order.desc)
+    return sorgu.orderby(tablo.modified, order=Order.desc).limit(sinir).run(as_dict=True)
 
 
 def _para(tutar, birim: str | None) -> str:

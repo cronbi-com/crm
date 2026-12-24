@@ -127,8 +127,7 @@ class TestUrunUcu(FrappeTestCase):
 
     def test_uzun_suren_sorgu_503_doner(self):
         govde = self.govde()
-        hata = frappe.db.OperationalError(1969, "Query execution was interrupted (max_statement_time exceeded)")
-        with patch.object(urunler, "ara", side_effect=hata):
+        with patch.object(urunler, "ara", side_effect=urunler.SureDoldu):
             durum, yanit, _ = sinama.cagir("POST", "sohbet/urunler", govde, basliklar=self.basliklar(govde))
         self.assertEqual(durum, 503)
         self.assertFalse(yanit)

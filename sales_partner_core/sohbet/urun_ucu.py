@@ -76,8 +76,6 @@ def urunleri_ver() -> Response:
         return _yanit(401)
     try:
         return _yanit(200, {"products": urunler.ara(*girdi)})
-    except frappe.db.OperationalError as hata:
-        if not frappe.db.is_statement_timeout(hata):
-            raise
+    except urunler.SureDoldu:
         frappe.logger("sp_sohbet").warning("Ürün araması süre sınırını aştı.")
         return _yanit(503)
