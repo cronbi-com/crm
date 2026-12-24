@@ -224,6 +224,88 @@ class YalitimTesti(HakedisTesti):
         }
 
 
+class TestDonusumKisisi(YalitimTesti):
+    """Aynı e-posta adresi başka projede ya da başka sorumluda da bulunabilir.
+
+    Frappe CRM aynı adresli kişiyi bütün sitede arar. Bulursa onu bağlar ve bilgilerini adaya kopyalar.
+    """
+
+    def donustur(self, kullanici: str, eposta: str, ad: str = f"{GIZLI} Üçüncü") -> tuple[dict, dict]:
+        aday = self.ekle(
+            kullanici,
+            "crm/adaylar",
+            {"alanlar": {"ad": ad, "kurum_adi": f"{ad} Kurumu", "kaynak": "fuar", "eposta": eposta}, "mukerrer_onayi": True},
+        )["aday"]
+        yol = f"crm/adaylar/{aday['kod']}"
+        sonuc = self.ekle(
+            kullanici, f"{yol}/donustur", {"surum": aday["surum"], "alanlar": {"firsat_adi": f"{ad} fırsatı", "tutar": 100}}
+        )
+        durum, yanit = self.istek(kullanici, "GET", yol)
+        self.assertEqual(durum, 200)
+        return sonuc, yanit
+
+    def kisi(self, eposta: str):
+        ad = frappe.db.get_value("Contact Email", {"email_id": eposta, "parenttype": "Contact"}, "parent", order_by="creation asc")
+        return frappe.db.get_value("Contact", ad, ["name", "sp_kod", "full_name", "sp_sahip", "owner", "modified"], as_dict=True)
+
+    def adres_bulunur(self, kullanici: str, firsat_kodu: str) -> None:
+        frappe.set_user(kullanici)
+        from sales_partner_core.crm import eposta
+        from sales_partner_core.crm.depo import Depo
+        from sales_partner_core.crm.yetki import crm_baglami
+
+        _, alici = eposta.alici_bul(Depo(crm_baglami()), "firsat", firsat_kodu)
+        self.assertTrue(alici["adres"])
+
+    def test_oteki_projenin_kisisi_baglanmaz_ve_bilgisi_adaya_gecmez(self):
+        eposta = "ortak.adres@ornek.test"
+        self.donustur(LIDER, eposta, "Birinci Projenin Kişisi")
+        eski = self.kisi(eposta)
+        sonuc, aday = self.donustur(self.ikinci["ortak"], eposta)
+        self.assertNotIn("Birinci Projenin", metin(aday))
+        self.assertNotEqual(sonuc["kisi_kodu"], eski.sp_kod)
+        self.assertEqual(self.istek(self.ikinci["ortak"], "GET", f"crm/kisiler/{sonuc['kisi_kodu']}")[0], 200)
+        self.adres_bulunur(self.ikinci["ortak"], sonuc["firsat_kodu"])
+        self.assertEqual(self.kisi(eposta), eski)
+
+    def test_baska_sorumlunun_kisisi_baglanmaz(self):
+        eposta = "ayni.proje@ornek.test"
+        ilk, _ = self.donustur(LIDER, eposta, "Liderin Kişisi")
+        sonuc, aday = self.donustur(ORTAK, eposta, "Ortağın Kişisi")
+        self.assertNotEqual(sonuc["kisi_kodu"], ilk["kisi_kodu"])
+        self.assertNotIn("Liderin", metin(aday))
+        kisi = self.istek(ORTAK, "GET", f"crm/kisiler/{sonuc['kisi_kodu']}")[1]
+        self.assertEqual(kisi.get("kisi", kisi)["kurum_kodu"], sonuc["kurum_kodu"])
+        self.adres_bulunur(ORTAK, sonuc["firsat_kodu"])
+
+    def sabit_telefonlu(self, kullanici: str, ad: str) -> str:
+        """Frappe ekranından girilen adayda yalnız sabit telefon bulunabilir. E-posta ve cep telefonu boştur."""
+        aday = self.ekle(
+            kullanici,
+            "crm/adaylar",
+            {"alanlar": {"ad": ad, "kurum_adi": f"{ad} Kurumu", "kaynak": "fuar", "eposta": "gecici@ornek.test"}, "mukerrer_onayi": True},
+        )["aday"]
+        kayit = frappe.db.get_value("CRM Lead", {"sp_kod": aday["kod"]}, "name")
+        frappe.db.set_value("CRM Lead", kayit, {"email": None, "phone": "+90 212 555 01 99"}, update_modified=False)
+        return self.ekle(
+            kullanici,
+            f"crm/adaylar/{aday['kod']}/donustur",
+            {"surum": aday["surum"], "alanlar": {"firsat_adi": f"{ad} fırsatı", "tutar": 100}},
+        )["kisi_kodu"]
+
+    def test_yalniz_sabit_telefon_eslesirse_de_kural_aynidir(self):
+        liderin = self.sabit_telefonlu(LIDER, "Liderin Telefonu")
+        ortagin = self.sabit_telefonlu(ORTAK, "Ortağın Telefonu")
+        self.assertNotEqual(ortagin, liderin)
+        self.assertEqual(self.sabit_telefonlu(ORTAK, "Ortağın Telefonu"), ortagin)
+
+    def test_kullanicinin_kendi_kisisi_yeniden_kullanilir(self):
+        eposta = "ikinci.is@ornek.test"
+        ilk, _ = self.donustur(ORTAK, eposta, "Aynı Kişi")
+        ikinci, _ = self.donustur(ORTAK, eposta.upper(), "Aynı Kişi")
+        self.assertEqual(ikinci["kisi_kodu"], ilk["kisi_kodu"])
+
+
 class TestIkinciProjeKendiVerisiniGorur(YalitimTesti):
     """Kurulumun doğrulaması: ikinci projenin kullanıcıları kendi kayıtlarını görür."""
 

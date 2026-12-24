@@ -1950,6 +1950,17 @@ class TestAgLideriEkipYazmasi(EkipTesti):
         # Ekibinde olmayan ortağın (istoc-cozum-01) kurumu gizlidir.
         self.hata(404, kayitlar.kurum_guncelle, "KRM-0007", {"ust_kurum_kodu": None, "surum": "1"})
 
+    def test_lider_donusturunce_ayni_adresli_baska_kisi_baglanmaz(self):
+        ilk = kayitlar.aday_getir(self.b, "ADY-0003")["aday"]
+        yabanci = frappe.get_doc({"doctype": "Contact", "first_name": "Yabancı", "sp_sahip": SAHIP})
+        yabanci.append("email_ids", {"email_id": ilk["eposta"], "is_primary": 1})
+        yabanci.insert(ignore_permissions=True)
+        govde = {"surum": ilk["surum"], "alanlar": {"firsat_adi": "Üyenin fırsatı", "tutar": 75000}}
+        sonuc = kayitlar.aday_donustur(self.b, "ADY-0003", govde)
+        kisi = frappe.db.get_value("Contact", {"sp_kod": sonuc["kisi_kodu"]}, ["full_name", "sp_sahip"])
+        self.assertEqual(kisi, ("Fatma Şahin", ORTAK))
+        self.assertEqual(kayitlar.aday_getir(self.b, "ADY-0003")["aday"]["ad"], "Fatma Şahin")
+
     def test_lider_ekip_uyesinin_adayini_firsata_donusturur(self):
         surum = kayitlar.aday_getir(self.b, "ADY-0003")["aday"]["surum"]
         govde = {"surum": surum, "alanlar": {"firsat_adi": "Şahin Ev Tekstili mağaza paketi", "tutar": 75000}}

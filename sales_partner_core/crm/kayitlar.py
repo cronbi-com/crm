@@ -996,6 +996,7 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
         # ve Frappe CRM kendi denetimini atlar. Gerekçe `kilitli_belge` açıklamasındadır.
         # Olağan kayıtta bayrak yoktur. Frappe CRM izni yine denetler.
         doc=belge,
+        existing_contact=donusum_kisisi(d, a, belge, kurum_adi),
         existing_organization=kurum_adi,
         deal={
             # Adayın kodu fırsata kopyalanmaz. Fırsat kendi kodunu alır.
@@ -1028,6 +1029,47 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
         if firsat.organization
         else None,
     }
+
+
+def donusum_kisisi(d: Depo, a: dict, aday, kurum_adi: str | None) -> str | None:
+    """Fırsata bağlanacak kişinin kayıt adını döner. Kişiyi Frappe CRM açacaksa `None` döner.
+
+    Frappe CRM aynı e-postayı ya da telefonu bütün sitede arar. Bulduğu kişiyi bağlar ve bilgilerini adaya
+    kopyalar. O kişi başka projenin ya da başka sorumlunun olabilir. Bu yüzden yalnız aynı sorumlunun kişisi
+    kullanılır. Kurum da aynı kuralla seçilir. Adres başkasında kayıtlıysa sorumluya kendi kişisi açılır.
+    """
+    eposta = eposta_anahtari(a["eposta"])
+    telefonlar = {sade(t) for t in (aday.mobile_no, aday.phone) if t}
+    kisiler = [k for k in d.kisiler if k["_sahip"] == a["_sahip"]]
+    kendi = next((k for k in kisiler if eposta and eposta_anahtari(k["eposta"]) == eposta), None) or next(
+        (k for k in kisiler if k["telefon"] and sade(k["telefon"]) in telefonlar), None
+    )
+    if kendi:
+        return kendi["_ad"]
+    if not aday.contact_exists(throw=False):
+        return None
+    kisi = frappe.new_doc("Contact")
+    kisi.update(
+        {
+            "first_name": aday.first_name or aday.lead_name,
+            "last_name": aday.last_name,
+            "salutation": aday.salutation,
+            "gender": aday.gender,
+            "designation": aday.job_title,
+            "company_name": kurum_adi or aday.organization,
+            "image": aday.image or "",
+            "sp_sahip": a["_sahip"],
+        }
+    )
+    if aday.email:
+        kisi.append("email_ids", {"email_id": aday.email, "is_primary": 1})
+    if aday.phone:
+        kisi.append("phone_nos", {"phone": aday.phone, "is_primary_phone": 1})
+    if aday.mobile_no:
+        kisi.append("phone_nos", {"phone": aday.mobile_no, "is_primary_mobile_no": 1})
+    # Adayı dönüştürme izni yukarıda denetlendi. Frappe CRM de kişiyi aynı biçimde ekler.
+    kisi.insert(ignore_permissions=True)
+    return kisi.name
 
 
 def sorumlu_ekli_ad(ad: str, sahip_kodu: str) -> str:
