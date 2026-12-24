@@ -76,12 +76,15 @@ test.describe('ortaklar 320 piksel', () => {
     await expect(page.getByText(/^\d+ ortak listeleniyor\.$/)).toBeVisible();
     await genelDenetim(page);
 
+    await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
     await page.getByRole('combobox', { name: 'Ortak türü' }).click();
     await page
       .locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'Marka elçisi' })
       .click();
     await expect(page).toHaveURL(/tur=marka-elcisi/);
-    await expect(page.getByText('Yalnız Marka elçisi türündeki ortaklar görünüyor.')).toBeVisible();
+    // Ayarlar kapanınca seçili tür kısa bir satırda görünür kalır.
+    await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
+    await expect(page.getByText('Ortak türü: Marka elçisi')).toBeVisible();
     const satirlar = sonuclar(page).getByRole('listitem');
     await expect(satirlar.first()).toBeVisible();
     const turler = await satirlar.allInnerTexts();
@@ -90,15 +93,13 @@ test.describe('ortaklar 320 piksel', () => {
 
     await page.goBack();
     await expect(page).not.toHaveURL(/tur=/);
-    await expect(page.getByText('Yalnız Marka elçisi türündeki ortaklar görünüyor.')).toHaveCount(
-      0,
-    );
+    await expect(page.getByText('Ortak türü: Marka elçisi')).toHaveCount(0);
   });
 
   test('ad araması ve süzgeçleri temizleme çalışır', async ({ page }) => {
     await ac(page, LISTE);
     await page.getByRole('searchbox', { name: 'Ad ya da kod' }).fill('istoc-cozum-01');
-    await page.getByRole('button', { name: 'Arayın' }).click();
+    await page.getByRole('button', { name: 'Bulun' }).click();
     await expect(page).toHaveURL(/ara=istoc-cozum-01/);
     await expect(sonuclar(page).getByRole('listitem')).toHaveCount(1);
     await expect(page.getByText('1 ortak listeleniyor.')).toBeVisible();

@@ -81,4 +81,7 @@ test('kapsam çubuğu yalnız yeni bilgi verince görünür', async ({ page }) =
     genislik: MASAUSTU,
   });
   await expect(page.locator('main [data-katalog="kapsam-cubugu"]')).toBeVisible();
+  // Ay adresin içindeyse ve üst çubuktaki aydan farklıysa kapsam yine yazar.
+  await ac(page, '/hakedis/2026-10', { rol: 'sahip', genislik: MASAUSTU });
+  await expect(page.locator('main [data-katalog="kapsam-cubugu"]').first()).toBeVisible();
 });

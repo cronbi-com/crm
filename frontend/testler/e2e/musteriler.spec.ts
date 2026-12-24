@@ -25,16 +25,21 @@ async function rolSec(page: Page, rol: Rol) {
   await page.addInitScript((r) => localStorage.setItem('sp-ornek-rol', r), rol);
 }
 
-/** "Müşteri durumu" seçiminin bir sekmesi. Sekmeler tek seçimli gruptur. */
-function durum(page: Page, ad: string) {
-  return page.getByRole('radiogroup', { name: 'Müşteri durumu' }).getByRole('radio', { name: ad });
+/** "Müşteri durumu" kutusu. Telefonda "Listeyi ayarlayın" düğmesinin altındadır. */
+async function durumKutusu(page: Page) {
+  const dugme = page.getByRole('button', { name: 'Listeyi ayarlayın' });
+  if ((await dugme.getAttribute('aria-expanded')) !== 'true') await dugme.click();
+  await expect(dugme).toHaveAttribute('aria-expanded', 'true');
+  return page.getByRole('combobox', { name: 'Müşteri durumu' });
 }
 
-/** Sekmeye fareyle basar. Kullanıcı sekmenin yazısına basar. */
+/** Kutuyu açar ve bir durum seçer. */
 async function durumSec(page: Page, ad: string) {
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+  await (await durumKutusu(page)).click();
   await page
-    .getByRole('radiogroup', { name: 'Müşteri durumu' })
-    .getByText(ad, { exact: true })
+    .locator('.ant-select-dropdown:visible .ant-select-item-option')
+    .filter({ hasText: new RegExp(`^${ad}$`) })
     .click();
 }
 
@@ -160,7 +165,9 @@ test.describe('müşteriler 320 piksel', () => {
     await page.goBack();
     await expect(page).toHaveURL(/\/musteriler\?durum=ayrildi$/);
     await expect(liste(page).getByRole('listitem')).toHaveCount(8);
-    await expect(durum(page, 'Ayrıldı')).toBeChecked();
+    await expect(
+      page.locator('.ant-select', { has: await durumKutusu(page) }).getByText('Ayrıldı'),
+    ).toBeVisible();
 
     await page.goBack();
     await expect(page).toHaveURL(/\/musteriler$/);
@@ -169,8 +176,11 @@ test.describe('müşteriler 320 piksel', () => {
 
   test('süzgeç ve düğme klavyeyle kullanılır', async ({ page }) => {
     await ac(page, 'sahip');
-    await durum(page, 'Hepsi').focus();
-    await page.keyboard.press('ArrowRight');
+    await (await durumKutusu(page)).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(1);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/musteriler\?durum=aktif$/);
     await expect(page.getByText('Projede 263 müşteri şu an aktif.')).toBeVisible();
 
