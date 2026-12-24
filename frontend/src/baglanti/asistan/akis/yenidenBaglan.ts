@@ -11,8 +11,8 @@
 export const EN_COK_DENEME = 3;
 /** Yeni olay beklerken iki soru arasındaki süre. */
 export const YOKLAMA_MS = 600;
-/** Bu süre boyunca hiç yeni olay gelmezse akış kopmuş sayılır. Arka plan işi en çok 5 dakika sürer. */
-export const SESSIZLIK_SINIRI_MS = 180_000;
+/** Bu süre boyunca hiç yeni olay gelmezse akış kopmuş sayılır. Süre, arka plan işinin 5 dakikalık sınırından uzundur. */
+export const SESSIZLIK_SINIRI_MS = 6 * 60 * 1000;
 const TABAN_MS = 500;
 const TAVAN_MS = 4000;
 

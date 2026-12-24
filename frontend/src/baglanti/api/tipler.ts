@@ -5178,7 +5178,18 @@ export interface components {
        * @enum {string}
        */
       tur:
-        'hakedis_satiri' | 'ay' | 'kural_seti' | 'ortak' | 'belge' | 'senaryo' | 'karar' | 'kayit';
+        | 'hakedis_satiri'
+        | 'ay'
+        | 'kural_seti'
+        | 'ortak'
+        | 'belge'
+        | 'senaryo'
+        | 'karar'
+        | 'kayit'
+        | 'liste'
+        | 'aday'
+        | 'firsat'
+        | 'rapor';
       /** @description Kaynağın adı. */
       baslik: string;
       /** @description Kaynağın ekrandaki adresi. */
@@ -5205,7 +5216,13 @@ export interface components {
         | 'crm_kayit_oku'
         | 'hakedis_ozeti'
         | 'bekleyen_kararlar'
-        | 'prim_senaryosu';
+        | 'prim_senaryosu'
+        | 'aday_ara'
+        | 'firsat_ara'
+        | 'gorev_listele'
+        | 'kayit_oku'
+        | 'satis_raporu'
+        | 'karar_listele';
       /** @description Adımın yalın Türkçe anlatımı. */
       aciklama: string;
       /**

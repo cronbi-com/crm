@@ -4,6 +4,7 @@
  */
 import type { TFunction } from 'i18next';
 import { ApiHatasi } from '@/baglanti/api';
+import { CRM_KIPI } from '@/baglanti/kip';
 import type { EtiketDurumu } from '@/katalog/DurumEtiketi';
 import { tarih, tutar } from '@/uygulama/bicim';
 import type { AdayDurumu, Asama, IsZamani, ParaBirimi, TeklifDurumu } from '../sorgular';
@@ -14,7 +15,8 @@ export type SayfaDurumu = 'yukleniyor' | 'yasak' | 'bulunamadi' | 'hata' | 'hazi
 const KOD_BICIMI = /^[A-Z]{3}-\d{4}$/;
 
 export function gecerliKodMu(kod: string): boolean {
-  return KOD_BICIMI.test(kod);
+  // Frappe CRM kayıtları kendi adıyla durur. Örnek: `CRM-LEAD-2026-00001`.
+  return CRM_KIPI ? kod !== '' : KOD_BICIMI.test(kod);
 }
 
 interface SorguDurumu {

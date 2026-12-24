@@ -1,3 +1,4 @@
+import { adresEtkinMi } from '@/baglanti/kip';
 import type { Rol } from '@/baglanti/oturum';
 import { ADRESLER, type AdresTanimi } from '@/uygulama/adresler';
 
@@ -134,7 +135,33 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
  */
 export const SISTEM_YONETICISI_ADRESLERI: readonly string[] = ['crm-yapay-zeka'];
 
-export function adresGorunurMu(rol: Rol, kimlik: string): boolean {
+/**
+ * Ortağın kendi hakediş kaydını isteyen ekranlar. Kayıt yoksa sunucu bu ekranlara 403 döner.
+ * "Dashboard" ve "Bugün" bu listede yoktur. İkisi de kaydı olmayan satışçıya satış işlerini gösterir.
+ */
+const ORTAK_KAYDI_ISTEYENLER: ReadonlySet<string> = new Set([
+  ...HAKEDIS,
+  ...AG,
+  'musteriler',
+  'musteri',
+  'baglantilar',
+  'odemeler',
+  'belgeler',
+  'profil',
+]);
+
+/** Kullanıcı yalnız satış yapıyor mu? Ortak rolündedir ama hakediş ortağı kaydı yoktur. */
+export function yalnizSatisMi(rol: Rol, ortakKodu: string | null): boolean {
+  return ortakKodu === null && (rol === 'ortak' || rol === 'ag-lideri');
+}
+
+export function ortakKaydiGerekirMi(kimlik: string): boolean {
+  return ORTAK_KAYDI_ISTEYENLER.has(kimlik);
+}
+
+export function adresGorunurMu(rol: Rol, kimlik: string, yalnizSatis = false): boolean {
+  if (!adresEtkinMi(kimlik)) return false;
+  if (yalnizSatis && ortakKaydiGerekirMi(kimlik)) return false;
   const adres = ADRESLER.find((a) => a.kimlik === kimlik);
   if (adres?.acik) return true;
   return ROL_ADRESLERI[rol].includes(kimlik);

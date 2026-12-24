@@ -180,7 +180,21 @@ AsistanKaynagi:
     tur:
       type: string
       description: Kaynağın türü.
-      enum: [hakedis_satiri, ay, kural_seti, ortak, belge, senaryo, karar, kayit]
+      enum:
+        [
+          hakedis_satiri,
+          ay,
+          kural_seti,
+          ortak,
+          belge,
+          senaryo,
+          karar,
+          kayit,
+          liste,
+          aday,
+          firsat,
+          rapor,
+        ]
     baslik:
       type: string
       description: Kaynağın adı.
@@ -213,6 +227,12 @@ AracAdimi:
         - hakedis_ozeti
         - bekleyen_kararlar
         - prim_senaryosu
+        - aday_ara
+        - firsat_ara
+        - gorev_listele
+        - kayit_oku
+        - satis_raporu
+        - karar_listele
     aciklama:
       type: string
       description: Adımın yalın Türkçe anlatımı.

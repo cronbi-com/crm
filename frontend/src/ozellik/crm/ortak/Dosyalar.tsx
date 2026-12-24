@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -56,13 +57,23 @@ function DosyaListesi({ model }: { model: DosyalarModeli }) {
   );
 }
 
+interface DosyalarOzellikleri {
+  kayitTuru: KayitTuru;
+  kayitKodu: string;
+}
+
 /**
  * Kaydın "Dosyalar" bölümü. Aday, fırsat, kişi, kurum ve destek talebi sayfası aynı bölümü kullanır.
  * Yazamayan kullanıcı dosyaları görür ve indirir. Ekleme düğmesi çizilmez.
  * Dosya girdisi ekranda görünmez. İkincil düğme girdiyi açar. Böylece sayfada tek ana düğme kalır.
  * Silme iki adımdır. Kullanıcı önce ne olacağını okur, sonra onaylar.
+ * Frappe CRM kipinde dosya bağlantısı yoktur. Bölüm çizilmez.
  */
-export function Dosyalar({ kayitTuru, kayitKodu }: { kayitTuru: KayitTuru; kayitKodu: string }) {
+export function Dosyalar(ozellikler: DosyalarOzellikleri) {
+  return CRM_KIPI ? null : <DosyaBolumu {...ozellikler} />;
+}
+
+function DosyaBolumu({ kayitTuru, kayitKodu }: DosyalarOzellikleri) {
   const { t } = useTranslation();
   const model = useDosyalar(kayitTuru, kayitKodu);
   const girdi = useRef<HTMLInputElement>(null);

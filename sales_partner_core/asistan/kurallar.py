@@ -397,10 +397,10 @@ def soru_kapsami(b: Baglam, govde) -> dict:
     # Ortak kapsamı yalnız personel için geçerlidir. Ortak yalnız kendi verisini görür.
     istenen_ortak = kapsam.get("ortak_kodu")
     ortak = istenen_ortak if b.personel and isinstance(istenen_ortak, str) and _projenin_ortagi(b, istenen_ortak) else None
-    return {"ay": ay, "ortak_kodu": ortak, "acik_kayit": _acik_kayit(kapsam.get("nesne"))}
+    return {"ay": ay, "ortak_kodu": ortak, "acik_kayit": acik_kayit(kapsam.get("nesne"))}
 
 
-def _acik_kayit(nesne) -> str | None:
+def acik_kayit(nesne) -> str | None:
     """Kullanıcının baktığı kayıt, örnek: `crm-firsat FRS-0001`. Yalnız ipucudur. Kaydı okuyan araç izni yeniden denetler."""
     if not isinstance(nesne, dict):
         return None

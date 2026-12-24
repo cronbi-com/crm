@@ -16,6 +16,7 @@
  * Değişiklikler bellekte durur. Sayfa yenilenince örnek veri başa döner.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
+import { CRM_KIPI } from '../../kip';
 import { haftaGunluTarih, kurus } from './bicim';
 import { formSemasi, semaylaDogrula, type FormAdi } from './crmSema';
 import {
@@ -373,7 +374,21 @@ const ROL_IZINLERI: Readonly<Record<Rol, Izinler>> = {
 
 /** Oturumdaki kullanıcının CRM izinleri. */
 export function izinler(b: Baglam): Izinler {
-  return { ...ROL_IZINLERI[b.rol] };
+  const izin = { ...ROL_IZINLERI[b.rol] };
+  if (!CRM_KIPI) return izin;
+  // Bu işlerin Frappe CRM'de karşılığı yoktur. Ekran düğmelerini çizmez.
+  return {
+    ...izin,
+    kayit_silebilir: false,
+    kayit_birlestirebilir: false,
+    teklif_durumu_degistirebilir: false,
+    odeme_onaylayabilir: false,
+    ayar_yonetebilir: false,
+    hazir_yanit_yonetebilir: false,
+    urun_yonetebilir: false,
+    // Satış ekibi yalnız kendi kayıtlarını görür. Başkasına atadığı kayıt ondan kaybolur.
+    sorumlu_atayabilir: b.rol === 'sahip',
+  };
 }
 
 /** İzni olan kullanıcının bağlamı. İzin yoksa verilen ret yanıtı döner. */
@@ -1190,7 +1205,8 @@ function isSirasi(
   y: { siradaki_is_tarihi: string | null; kod: string },
 ): number {
   if (x.siradaki_is_tarihi === null && y.siradaki_is_tarihi === null) {
-    return x.kod.localeCompare(y.kod);
+    // Gerçek kayıtlarda en yeni kayıt üstte durur. Yeni gelen aday böylece hemen görünür.
+    return CRM_KIPI ? y.kod.localeCompare(x.kod) : x.kod.localeCompare(y.kod);
   }
   if (x.siradaki_is_tarihi === null) return 1;
   if (y.siradaki_is_tarihi === null) return -1;

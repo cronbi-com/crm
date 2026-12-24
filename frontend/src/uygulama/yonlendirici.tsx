@@ -4,11 +4,13 @@ import {
   createRouter,
   notFound,
   useMatch,
+  redirect,
   type AnyRoute,
   type ErrorComponentProps,
   type RouterHistory,
 } from '@tanstack/react-router';
 import { Suspense, type ReactElement } from 'react';
+import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import {
@@ -106,7 +108,19 @@ function rotaKur(adres: AdresTanimi): AnyRoute {
   });
 }
 
-const rotaAgaci = kokRota.addChildren(ADRESLER.map(rotaKur));
+/** Frappe CRM kipinde "Bugün" ekranı yoktur. Ana adres aday listesini açar. */
+const crmAnaSayfasi = createRoute({
+  getParentRoute: () => kokRota,
+  path: '/',
+  beforeLoad: () => {
+    throw redirect({ to: '/crm/adaylar', replace: true });
+  },
+});
+
+const rotaAgaci = kokRota.addChildren([
+  ...ADRESLER.filter((adres) => adresEtkinMi(adres.kimlik)).map(rotaKur),
+  ...(CRM_KIPI ? [crmAnaSayfasi] : []),
+]);
 
 /** Geniş ekranda liste ile kaydın yan yana durduğu ekranlar. Telefonda ikisi ayrı ekrandır. */
 const BOLUNMUS_EKRANLAR = ['musteriler', 'ag', 'yonetim/ortaklar'];

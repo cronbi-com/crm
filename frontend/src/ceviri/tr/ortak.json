@@ -70,7 +70,9 @@
     "muhasebe": "Muhasebe",
     "operasyon": "Operasyon",
     "agLideri": "Ağ lideri",
-    "ortak": "Ortak"
+    "ortak": "Ortak",
+    "yonetici": "Yönetici",
+    "satisEkibi": "Satış ekibi"
   },
   "ornekVeri": {
     "etiket": "Bilgi",

@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { adresEtkinMi } from '@/baglanti/kip';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DisaAktar } from '../ortak/DisaAktar';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
@@ -216,7 +217,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
       dosya={
         suzgecGorunur ? (
           <>
-            {izin.yazabilir ? (
+            {izin.yazabilir && adresEtkinMi('crm-aday-ice-aktar') ? (
               <IkincilDugme onClick={() => void gezin({ to: '/crm/adaylar/ice-aktar' })}>
                 {t('crm:aktarim.iceAktar')}
               </IkincilDugme>

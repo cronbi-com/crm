@@ -16,6 +16,8 @@
   "kip",
   "kapsam_ay",
   "kapsam_ortak_kodu",
+  "kapsam_nesne_turu",
+  "kapsam_nesne_kimligi",
   "adres",
   "acik_kayit",
   "onceki_calisma",
@@ -90,6 +92,16 @@
    "fieldname": "kapsam_ortak_kodu",
    "fieldtype": "Data",
    "label": "Kapsam ortak kodu"
+  },
+  {
+   "fieldname": "kapsam_nesne_turu",
+   "fieldtype": "Data",
+   "label": "Kapsam kaydının türü"
+  },
+  {
+   "fieldname": "kapsam_nesne_kimligi",
+   "fieldtype": "Data",
+   "label": "Kapsam kaydının kodu"
   },
   {
    "fieldname": "adres",

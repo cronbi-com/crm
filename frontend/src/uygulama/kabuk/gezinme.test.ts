@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import i18n from '@/uygulama/i18n';
 import { ADRESLER } from '@/uygulama/adresler';
 import type { Rol } from '@/baglanti/oturum';
-import { adresGorunurMu } from '@/ozellik/giris/rolGezinmesi';
-import { gezinmeModeli, personelMi } from './gezinme';
+import { adresGorunurMu, yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
+import { DAHA_FAZLA_KIMLIGI, gezinmeModeli, personelMi } from './gezinme';
 
 const ROLLER: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'];
 
@@ -114,5 +114,22 @@ describe('gezinme modeli', () => {
       expect(kimlikler).not.toContain(kimlik);
     }
     expect(model.yonetim.map((o) => o.kimlik)).not.toContain('yonetim-turler');
+  });
+
+  it('hakediş ortağı kaydı olmayan satışçı yalnız satış ekranlarını görür', () => {
+    const model = gezinmeModeli('ortak', (a) => a, '2026-11', { yalnizSatis: true });
+    expect(model.masaustuAna.map((o) => o.kimlik)).toEqual(['dashboard', 'bugun']);
+    expect(model.telefonSekmeleri.map((s) => s.kimlik)).toEqual([
+      'dashboard',
+      'bugun',
+      'crm-adaylar',
+      DAHA_FAZLA_KIMLIGI,
+    ]);
+    expect(model.dahaFazla.map((o) => o.kimlik)).not.toContain('crm-adaylar');
+    expect(model.dahaFazla.map((o) => o.kimlik)).toContain('crm-firsatlar');
+    expect(model.genel.map((o) => o.kimlik)).not.toContain('profil');
+    expect(yalnizSatisMi('ortak', null)).toBe(true);
+    expect(yalnizSatisMi('ortak', 'segika-01')).toBe(false);
+    expect(yalnizSatisMi('sahip', null)).toBe(false);
   });
 });

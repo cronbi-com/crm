@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
@@ -79,7 +80,7 @@ export function ListeSayfasi({
   const gezin = useNavigate();
   // Yazamayan kullanıcı içe aktarma düğmesini görmez. İzni sunucu verir.
   const iceAktarDugmesi =
-    iceAktar && izin.yazabilir ? (
+    iceAktar && izin.yazabilir && !CRM_KIPI ? (
       <IkincilDugme onClick={() => void gezin({ to: iceAktar.adres })}>
         {iceAktar.etiket}
       </IkincilDugme>

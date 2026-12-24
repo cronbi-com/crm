@@ -30,6 +30,12 @@ export function AracAdimlari({ adimlar, surer }: { adimlar: AracGorunumu[]; sure
     hakedis_ozeti: t('asistan:arac.ad.hakedis_ozeti'),
     bekleyen_kararlar: t('asistan:arac.ad.bekleyen_kararlar'),
     prim_senaryosu: t('asistan:arac.ad.prim_senaryosu'),
+    aday_ara: t('asistan:arac.ad.aday_ara'),
+    firsat_ara: t('asistan:arac.ad.firsat_ara'),
+    gorev_listele: t('asistan:arac.ad.gorev_listele'),
+    kayit_oku: t('asistan:arac.ad.kayit_oku'),
+    satis_raporu: t('asistan:arac.ad.satis_raporu'),
+    karar_listele: t('asistan:arac.ad.karar_listele'),
   };
   const durumlar: Record<AracGorunumu['durum'], string> = {
     basladi: t('asistan:arac.durum.basladi'),

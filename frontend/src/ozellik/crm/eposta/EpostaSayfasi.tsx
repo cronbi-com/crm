@@ -2,6 +2,7 @@ import { useParams } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -46,11 +47,14 @@ function Onizleme({ model }: { model: Model }) {
           <p className={stiller.ikincilCumle}>{model.gonderenCumlesi}</p>
           <p className={stiller.ikincilCumle}>{model.yanitCumlesi}</p>
         </div>
-        <div className={stiller.eylemler}>
-          <IkincilDugme onClick={() => setImzaAcik(true)}>
-            {t('crm:eposta.imza.duzenle')}
-          </IkincilDugme>
-        </div>
+        {/* Frappe CRM imza bilgisi tutmaz. O kipte imzada yalnız kullanıcının adı yazar. */}
+        {CRM_KIPI ? null : (
+          <div className={stiller.eylemler}>
+            <IkincilDugme onClick={() => setImzaAcik(true)}>
+              {t('crm:eposta.imza.duzenle')}
+            </IkincilDugme>
+          </div>
+        )}
         <IslemDurumu sonuc={model.imza.sonuc} hata={null} />
         <FormCekmecesi
           acik={imzaAcik}

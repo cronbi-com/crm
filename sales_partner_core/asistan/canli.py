@@ -16,6 +16,7 @@ from dataclasses import replace
 
 import frappe
 
+from sales_partner_core import kararlar
 from sales_partner_core.asistan import kurallar
 from sales_partner_core.asistan.araclar import Okuyucu
 from sales_partner_core.baglam import Baglam
@@ -93,8 +94,11 @@ def modele_uygun(kip: str, kural_cevabi: dict) -> bool:
     """Model yalnız "Sor" kipinde yazar: kural motoru veri bulduysa ya da soruyu tanımadıysa.
 
     Taslak ve işlem kipinde karar ve taslak doğar: o metinler kurallarda kalır.
+    Gerçek sitede taslak metnini de model yazar: kural cevabı `model_yazar` taşır.
     Kural motoru soruyu reddettiyse (örnek: ödeme emri) model çağrılmaz.
     """
+    if kural_cevabi.get("model_yazar"):
+        return True
     return kip == "sor" and bool(kural_cevabi.get("adimlar") or kural_cevabi.get("bilinmeyen"))
 
 
@@ -115,7 +119,7 @@ def _kurali_dondur(kural_cevabi: dict, neden: dict | None = None, okuyucu: Okuyu
 def _durum_bilgisi(b: Baglam, kapsam: dict, adres: str | None) -> dict:
     """Soruyla giden durum. E-posta ve kullanıcı kodu gitmez."""
     return {
-        "bugun": kurallar.zaman(),
+        "bugun": kararlar.bugun(),
         "rol": "yönetim ekibi" if b.personel else "satış ortağı",
         "secili_ay": kapsam.get("ay"),
         "acik_ekran": (adres or "").split("?")[0][:200] or None,

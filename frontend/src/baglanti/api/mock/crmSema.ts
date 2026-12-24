@@ -229,7 +229,23 @@ function ozelAlanFormu(turIle: boolean): FormSemasi {
   };
 }
 
+type SemaUyarlayicisi = (form: string, sema: FormSemasi) => FormSemasi;
+let semaUyarlayicisi: SemaUyarlayicisi | null = null;
+/** Başka bir arka uca bağlanan kurulum, o arka uçta yeri olmayan alanları formdan çıkarır. */
+export function semaUyarlayicisiAyarla(uyarlayici: SemaUyarlayicisi | null): void {
+  semaUyarlayicisi = uyarlayici;
+}
+
+/** Formun şemasını kurar. Tanınmayan form için `null` döner. */
 export function formSemasi(
+  form: string,
+  secenekler: Parameters<typeof temelSema>[1],
+): FormSemasi | null {
+  const sema = temelSema(form, secenekler);
+  return sema && semaUyarlayicisi ? semaUyarlayicisi(form, sema) : sema;
+}
+
+function temelSema(
   form: string,
   secenekler: {
     kurumlar: readonly Secenek[];

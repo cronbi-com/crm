@@ -421,6 +421,7 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   font-size: var(--sp-yazi-buyuk);
   line-height: var(--sp-satir-govde);
   overflow-wrap: break-word;
+  white-space: pre-line;
 }
 
 .cevapMetni p,

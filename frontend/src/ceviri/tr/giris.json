@@ -46,6 +46,10 @@
   "keycloak": {
     "aciklama": "Giriş için kurumunuzun giriş sayfası açılır. Orada e-posta ve parolanızı yazın."
   },
+  "frappe": {
+    "aciklama": "Düğmeye basınca Frappe CRM'in giriş sayfası açılır. Oradaki e-posta ve parolanızla girin.",
+    "cikisYapildi": "Bu sayfadaki oturumunuz kapandı. Ortak bilgisayardaysanız Frappe CRM'den de çıkış yapın."
+  },
   "ornek": {
     "baslik": "Örnek kişiyle girin",
     "aciklama": "Bu bölüm yalnız geliştirmede görünür. Uygulamayı seçtiğiniz kişinin gözüyle görürsünüz. Gerçek parola gerekmez.",

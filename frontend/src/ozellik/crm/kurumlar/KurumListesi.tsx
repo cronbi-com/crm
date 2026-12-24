@@ -19,8 +19,11 @@ export function KurumOzeti({ kart }: { kart: KurumKarti }) {
   return (
     <>
       <div className={stiller.etiketler}>
-        <Tag variant="filled">{kart.sektor}</Tag>
-        <Tag variant="filled">{kart.sehir}</Tag>
+        {[...new Set([kart.sektor, kart.sehir])].map((ad) => (
+          <Tag key={ad} variant="filled">
+            {ad}
+          </Tag>
+        ))}
       </div>
       <p className={stiller.cumle}>{kart.firsatCumlesi}</p>
       {kart.acikTutar !== null ? (

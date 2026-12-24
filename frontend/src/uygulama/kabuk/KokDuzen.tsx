@@ -2,6 +2,7 @@ import { Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOturum } from '@/baglanti/oturum';
+import { ortakKaydiGerekirMi, yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
 import { adresBul } from '@/uygulama/adresler';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
@@ -13,16 +14,19 @@ import { KabukIskeleti } from './KabukIskeleti';
 import { OrnekVeriSeridi } from './OrnekVeriSeridi';
 
 const GIRIS_YOLU = adresBul('giris')?.yol ?? '/giris';
+const SATIS_YOLU = adresBul('crm-adaylar')?.yol ?? '/crm/adaylar';
 const SORUN_YOLU = adresBul('hata-500')?.yol ?? '/sorun';
 
 /**
  * Oturum koruması. Oturum yoksa giriş sayfasına yönlendirir.
  * Oturum okunamazsa (ağ ya da sunucu hatası) sorun sayfasına gider.
  * Sorun sayfası "Yeniden deneyin" ile aynı adrese döner.
- * Rol denetimi yapılmaz. Sunucu her role yalnız kendi verisini verir.
+ * Hakediş ortağı kaydı olmayan satışçıda kazanç ekranı yoktur. O adresler aday listesini açar.
+ * Başka rol denetimi yapılmaz. Sunucu her role yalnız kendi verisini verir.
  */
 function OturumKorumasi({ children }: { children: ReactNode }) {
   const { oturum, yukleniyor, hata } = useOturum();
+  const { kimlik } = useAktifAdres();
   const yol = useRouterState({ select: (s) => s.location.pathname });
   const adres = useRouterState({ select: (s) => s.location.href });
   // Yönlendirme sürerken konum yeni sayfayı gösterir. Bu sırada yeniden yönlendirme yapılmaz.
@@ -35,6 +39,13 @@ function OturumKorumasi({ children }: { children: ReactNode }) {
   }
   if (!oturum) {
     return <Navigate to={GIRIS_YOLU} replace />;
+  }
+  if (
+    kimlik !== null &&
+    ortakKaydiGerekirMi(kimlik) &&
+    yalnizSatisMi(oturum.aktifRol, oturum.ortakKodu)
+  ) {
+    return <Navigate to={SATIS_YOLU} replace />;
   }
   return <>{children}</>;
 }

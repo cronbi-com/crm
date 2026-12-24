@@ -5,6 +5,8 @@
  * `DELETE /oturum` oturumu kapatır, `POST /oturum` yeniden açar.
  * Durum bellekte tutulur. Sayfa yenilenince oturum yeniden açık başlar.
  */
+import { frappeOturumu } from '../../frappe/oturumBilgisi';
+import { CRM_KIPI } from '../../kip';
 import { seciliOrnekOrtak } from './oturumOrtakSecimi';
 import { ornekRolSec, seciliOrnekRol } from './oturumSecimi';
 import { PROJE_ADLARI } from './tipler';
@@ -59,7 +61,7 @@ const ORNEK_KULLANICILAR: Record<Rol, OrnekKullanici> = {
 let oturumAcik = true;
 
 export function oturumAcikMi(): boolean {
-  return oturumAcik;
+  return CRM_KIPI ? frappeOturumu() !== null : oturumAcik;
 }
 
 export function oturumuAc(eposta?: string): void {
@@ -93,6 +95,7 @@ export function oturumDurumunuSifirla(): void {
  * Öteki bütün alan adları İstoç'tur.
  */
 export function ornekProje(): Proje {
+  if (CRM_KIPI) return 'segika';
   const ad = typeof window !== 'undefined' ? window.location.hostname : '';
   if (ad.includes('segika')) return 'segika';
   return ad.includes('canli') ? 'canli' : 'istoc';
@@ -111,6 +114,16 @@ function ortakKoduSec(rol: Rol, proje: Proje): string | null {
 }
 
 export function ornekOturum(): Sema<'Oturum'> {
+  const gercek = CRM_KIPI ? frappeOturumu() : null;
+  if (gercek) {
+    return {
+      kullanici: gercek.kullanici,
+      roller: gercek.roller,
+      aktif_rol: gercek.aktifRol,
+      ortak_kodu: gercek.ortakKodu,
+      proje: gercek.proje,
+    };
+  }
   const rol = seciliOrnekRol();
   const proje = ornekProje();
   const kullanici = ORNEK_KULLANICILAR[rol];

@@ -3,6 +3,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
+import { CRM_KIPI, UZAK_KIP } from '@/baglanti/kip';
 import {
   OTURUM_SORGU_ANAHTARI,
   useCikisYap,
@@ -21,8 +22,8 @@ import {
 } from '@/baglanti/oturum/donusAdresi';
 import { hataMetni, hedefAdresiSec } from './girisModeli';
 
-/** Uygulama Keycloak ile mi giriş yapıyor? Seçim ortam değişkeniyle yapılır. */
-const KEYCLOAK_MODU: boolean = import.meta.env.VITE_OTURUM_UYARLAYICI === 'keycloak';
+/** Giriş başka bir sitenin sayfasında mı yapılıyor (Keycloak ya da Frappe)? Parola burada sorulmaz. */
+const KEYCLOAK_MODU: boolean = UZAK_KIP || import.meta.env.VITE_OTURUM_UYARLAYICI === 'keycloak';
 
 /**
  * Örnek kişi listesi yalnız geliştirmede ve örnek veriyle görünür.
@@ -186,6 +187,7 @@ export function useGirisModeli(): GirisModeli {
 }
 
 function rolAdi(rol: Rol, t: (anahtar: string) => string): string {
+  if (CRM_KIPI) return rol === 'sahip' ? t('ortak:roller.yonetici') : t('ortak:roller.satisEkibi');
   switch (rol) {
     case 'sahip':
       return t('giris:roller.sahip');

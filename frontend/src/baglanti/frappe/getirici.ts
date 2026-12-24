@@ -1,0 +1,190 @@
+import { getResponse, type HttpHandler } from 'msw';
+import { API_KOKU, ApiHatasi } from '../api/istemci';
+import { crmIsleyicileri } from '../api/mock/crm';
+import { crmAktarimIsleyicileri } from '../api/mock/crmAktarim';
+import { crmAramaIsleyicileri } from '../api/mock/crmArama';
+import { crmEpostaIsleyicileri } from '../api/mock/crmEposta';
+import { crmGorunumIsleyicileri } from '../api/mock/crmGorunum';
+import { crmIsCizelgesiIsleyicileri } from '../api/mock/crmIsCizelgesi';
+import { crmIzinIsleyicileri } from '../api/mock/crmIzin';
+import { crmListeHunisiIsleyicileri } from '../api/mock/crmListeHunisi';
+import type { Sema } from '../api/mock/tipler';
+import { epostaGonder, oncekiGonderim } from './eposta';
+import { depoyuKur, esitle } from './esitleme';
+import { frappeOturumu } from './oturumBilgisi';
+import { yaziciBul, type Sonuc } from './yazma';
+
+/**
+ * Uygulamanın `/api/v1/*` isteklerini Frappe CRM ile yanıtlar.
+ *
+ * Okuma: kayıtlar Frappe'den belleğe alınır. Liste, sayı ve toplamları yerel motor hesaplar.
+ * Yazma: yerel motor isteği denetler. Geçerse kayıt Frappe'ye yazılır, kayıtlar yeniden okunur ve
+ * yanıt Frappe'deki gerçek kayıttan verilir. Frappe kabul etmezse yerel değişiklik silinir.
+ */
+const ISLEYICILER: HttpHandler[] = [
+  ...crmIsleyicileri,
+  ...crmGorunumIsleyicileri,
+  ...crmIsCizelgesiIsleyicileri,
+  ...crmListeHunisiIsleyicileri,
+  ...crmAramaIsleyicileri,
+  ...crmIzinIsleyicileri,
+  ...crmAktarimIsleyicileri,
+  ...crmEpostaIsleyicileri,
+];
+
+/** Yanıtlanan okuma uçları. Listede olmayan uç 404 döner. */
+const OKUMA =
+  /^\/crm\/(sema\/(aday|eposta|firsat|firsat-duzenle|kisi-duzenle|kurum-duzenle|gorev|gorusme|donusum|kayip)|(adaylar|firsatlar|kisiler|kurumlar)(\/[^/]+)?|gorevler|sorumlular|izinler|mukerrerler|gruplar|aday-hunisi|sayim|rapor|huni|pivot|takvim|is-cizelgesi|liste-hunisi|ara|disa-aktar|eposta\/(secenekler|imza))$/;
+
+const json = (govde: unknown, durum: number) =>
+  new Response(JSON.stringify(govde), {
+    status: durum,
+    headers: { 'Content-Type': 'application/json' },
+  });
+const hataYaniti = (h: ApiHatasi) => json({ kod: h.kod, mesaj: h.mesaj }, h.durum);
+const kayitYok = () => new ApiHatasi('kayit-yok', 'Aradığınız kayıt bulunamadı.', 404);
+
+/** İşleri sıraya koyar. Yarım kalan yerel değişikliği başka istek görmez. */
+function siraKur() {
+  let son: Promise<unknown> = Promise.resolve();
+  return function sirada<T>(is: () => Promise<T>): Promise<T> {
+    const sonuc = son.then(is, is);
+    son = sonuc.catch(() => undefined);
+    return sonuc;
+  };
+}
+const yerelSira = siraKur();
+const yazmaSirasi = siraKur();
+
+async function yerelYanit(istek: Request): Promise<Response> {
+  return (await getResponse(ISLEYICILER, istek)) ?? hataYaniti(kayitYok());
+}
+
+async function tazele(zorla = false): Promise<void> {
+  await esitle(zorla);
+  await yerelSira(async () => depoyuKur());
+}
+
+async function yaz(istek: Request, adres: string): Promise<Response> {
+  const hazirla = yaziciBul(istek.method, adres);
+  if (!hazirla) return hataYaniti(kayitYok());
+  const govde = (await istek
+    .clone()
+    .json()
+    .catch(() => ({}))) as Record<string, unknown>;
+  const denetim = await yerelSira(async () => {
+    try {
+      const yanit = await yerelYanit(istek);
+      return yanit.ok ? { durum: yanit.status, yazici: hazirla(govde) } : { yanit };
+    } finally {
+      // Yerel sonuç yalnız denetim içindir. Kayıt Frappe'den gelince görünür.
+      depoyuKur();
+    }
+  });
+  if ('yanit' in denetim && denetim.yanit) return denetim.yanit;
+  let sonuc: Sonuc;
+  try {
+    sonuc = await denetim.yazici();
+  } catch (hata) {
+    // Kaydın son hâli okunur. Böylece ekran eski sürümde kalmaz.
+    await tazele(true).catch(() => undefined);
+    throw hata;
+  }
+  try {
+    await tazele(true);
+  } catch {
+    // Kayıt yazıldı. "Bağlanılamadı" denirse kullanıcı aynı kaydı ikinci kez açar.
+    throw new ApiHatasi(
+      'kismi-kayit',
+      'Kayıt yazıldı ama ekran yenilenemedi. Yeniden göndermeyin, sayfayı yenileyin.',
+      409,
+    );
+  }
+  const okunan = await yerelSira(() =>
+    yerelYanit(new Request(`${new URL(istek.url).origin}${API_KOKU}${sonuc.oku}`)),
+  );
+  if (!okunan.ok) return okunan;
+  const kayit = (await okunan.json()) as Record<string, unknown>;
+  return json(sonuc.sec ? (sonuc.sec(kayit) ?? null) : kayit, denetim.durum);
+}
+
+/** Ekranda son gösterilen önizlemeler. Anahtar, önizleme isteğinin gövdesidir. */
+const gosterilenler = new Map<string, string>();
+
+async function epostaOnizle(istek: Request): Promise<Response> {
+  const govde = await istek.clone().text();
+  const yanit = await yerelSira(() => yerelYanit(istek));
+  if (yanit.ok) gosterilenler.set(govde, await yanit.clone().text());
+  else gosterilenler.delete(govde);
+  return yanit;
+}
+
+async function epostaYaz(istek: Request): Promise<Response> {
+  const anahtar = istek.headers.get('Idempotency-Key');
+  const onceki = oncekiGonderim(anahtar);
+  if (onceki) return json(onceki, 202);
+  const metin = await istek.clone().text();
+  const gosterilen = gosterilenler.get(metin);
+  const govde = JSON.parse(metin) as Record<string, unknown>;
+  const denetim = await yerelSira(async () => {
+    try {
+      // Gönderilen e-posta, kullanıcının gördüğü önizlemenin aynısıdır.
+      const onizleme = await yerelYanit(
+        new Request(istek.url.replace(/gonder$/, 'onizle'), {
+          method: 'POST',
+          body: metin,
+        }),
+      );
+      return onizleme.ok ? { onizleme, izin: await yerelYanit(istek) } : { yanit: onizleme };
+    } finally {
+      depoyuKur();
+    }
+  });
+  if ('yanit' in denetim && denetim.yanit) return denetim.yanit;
+  if (!denetim.izin.ok) return denetim.izin;
+  const guncel = await denetim.onizleme.text();
+  if (guncel !== gosterilen) {
+    // Kayıt bu arada değişmiştir. Kullanıcı görmediği adrese veya metne onay vermez.
+    throw new ApiHatasi(
+      'onizleme-eski',
+      'Önizleme siz bakarken değişti. E-posta gitmedi. Yeni önizlemeye bakın ve yeniden gönderin.',
+      409,
+    );
+  }
+  const sonuc = await epostaGonder(
+    { tur: govde.kayit_turu as 'aday' | 'firsat', kod: String(govde.kayit_kodu) },
+    JSON.parse(guncel) as Sema<'CrmEpostaOnizleme'>,
+    anahtar,
+  );
+  // E-posta gitti. Ekran yenilenemese de sonuç başarılıdır.
+  await tazele(true).catch(() => undefined);
+  return json(sonuc, 202);
+}
+
+export async function frappeGetirici(istek: Request): Promise<Response> {
+  const adres = new URL(istek.url).pathname.replace(API_KOKU, '');
+  try {
+    if (!frappeOturumu()) {
+      throw new ApiHatasi('oturum-yok', 'Oturumunuz kapalı. Lütfen giriş yapın.', 401);
+    }
+    const okuma = istek.method === 'GET' && OKUMA.test(adres);
+    // Benzer kayıt denetimi ve e-posta önizlemesi hiçbir şey yazmaz.
+    const denetim =
+      istek.method === 'POST' && /^\/crm\/(mukerrer-denetimi|eposta\/onizle)$/.test(adres);
+    if (okuma || denetim) {
+      await tazele();
+      return adres === '/crm/eposta/onizle'
+        ? await epostaOnizle(istek)
+        : await yerelSira(() => yerelYanit(istek));
+    }
+    return await yazmaSirasi(async () => {
+      const eposta = istek.method === 'POST' && adres === '/crm/eposta/gonder';
+      // E-posta geri alınamaz. Alıcının adresi her gönderimde Frappe'den yeniden okunur.
+      await tazele(eposta);
+      return eposta ? epostaYaz(istek) : yaz(istek, adres);
+    });
+  } catch (hata) {
+    if (hata instanceof ApiHatasi) return hataYaniti(hata);
+    throw hata;
+  }
+}

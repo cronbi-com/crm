@@ -8,6 +8,7 @@ import {
 } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { Drawer } from 'antd';
+import { ASISTAN_ACIK } from '@/baglanti/kip';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
 import { useState, type CSSProperties, type ReactNode } from 'react';
@@ -109,13 +110,13 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         <p className={stiller.ekranAdi}>{ekranAdi}</p>
         {rolAdi ? <p className={stiller.rol}>{rolAdi}</p> : null}
         {/* Asistan girişi yapışık başlıktadır. Her ekranda görünür ve tek dokunuşla açılır. */}
-        <IntentSurfaceSlot className={stiller.basliktakiAsistan} />
+        {ASISTAN_ACIK ? <IntentSurfaceSlot className={stiller.basliktakiAsistan} /> : null}
       </header>
 
       <main id="ana-icerik" tabIndex={-1} className={stiller.icerik}>
         <KabukBasligiSaglayici baslik={ekranAdi}>{children}</KabukBasligiSaglayici>
         {/* Süren işler içerikten sonra gelir. Ana düğme ilk görünümde kalır. */}
-        <RunStripSlot className={stiller.surenIsler} />
+        {ASISTAN_ACIK ? <RunStripSlot className={stiller.surenIsler} /> : null}
       </main>
 
       <nav
@@ -143,7 +144,9 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                   className={stiller.sekme}
                   activeOptions={{ exact: sekme.yol === '/' }}
                 >
-                  <span className={stiller.ikon}>{IKONLAR[sekme.kimlik]}</span>
+                  <span className={stiller.ikon}>
+                    {IKONLAR[sekme.kimlik] ?? MENU_IKONLARI[sekme.kimlik]}
+                  </span>
                   <span>{sekme.etiket}</span>
                 </Link>
               )}
@@ -229,7 +232,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         </nav>
       </Drawer>
       {/* AI katmanı: bütün katalog parçaları AI eylemlerini buradan kalıtır. */}
-      <AiKatmani />
+      {ASISTAN_ACIK ? <AiKatmani /> : null}
     </div>
   );
 }

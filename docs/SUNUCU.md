@@ -40,7 +40,7 @@ Kurulumun parçaları şunlardır:
 |---|---|
 | `frontend` | nginx. Yalnız `127.0.0.1:8510` adresinde açılır. |
 | `backend` | Frappe v15 uygulama sunucusu. |
-| `queue-short` | Asistan çalışmalarını yürüten arka plan işçisi. |
+| `queue-short` | Örnek verili asistan çalışmalarını yürüten arka plan işçisi. Gerçek sitede `default` kuyruğu gerekir. |
 | `websocket` | Frappe'nin anlık bağlantı sunucusu. |
 | `db` | MariaDB 10.11. |
 | `redis-cache` ve `redis-queue` | Önbellek ve iş kuyruğu. |
@@ -183,6 +183,22 @@ Veri değiştiren isteklerde CSRF belirteci gerekir. Belirteç `GET /api/v1/otur
 4. Arka plan işçisi kurallı cevabı hesaplar. İşçi her olayı artan sıra numarasıyla yazar.
 5. Ön yüz `GET .../olaylar?sonra=N` ile N'den sonraki olayları okur.
 6. Son olay `bitti` olur. Bundan sonra yanıttaki `bitti` alanı `true` olur.
+
+#### Gerçek sitede cevap
+
+Örnek veri yüklü olmayan sitede asistan gerçek kayıtları okur. Cevap iki yoldan gelir:
+
+- Sitede OpenAI anahtarı varsa cevabı yapay zekâ yazar (`asistan/yapay_zeka.py`). Yanıtın `uretim` değeri `yapay_zeka` olur.
+- Anahtar yoksa ya da servis cevap vermezse sabit kurallar cevap verir (`asistan/gercek.py`). `uretim` değeri `kural` olur.
+
+İki yol da aynı yedi okuma aracını kullanır (`asistan/araclar.py`). Yazan, gönderen ya da onaylayan araç yoktur. Araç, soruyu soran kullanıcının izniyle çalışır. Modele giden soruda, konuşma geçmişinde ve kayıtlarda telefon ve e-posta kapatılır. Kişi ve kurum adları, tutarlar ve notlar servise gider.
+
+| Site ayarı | Anlamı |
+| --- | --- |
+| `openai_api_key` | OpenAI anahtarı. Yalnız site ayarında durur. |
+| `sp_openai_model` | Model adı. Boşsa `gpt-4.1-mini` kullanılır. |
+
+Gerçek sitede çalışma `default` kuyruğunda yürür. `POST /taslaklar` gerçek sitede 409 döner.
 
 Kurallar ön yüzün örnek asistanından aktarıldı. Kaynak dosya `src/baglanti/api/mock/asistan.ts` dosyasıdır.
 

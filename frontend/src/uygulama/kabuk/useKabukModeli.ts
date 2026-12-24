@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useYapayZekaYonetimi } from '@/baglanti/api/yapayZeka';
 import { projeAdi, useOturum, type Rol } from '@/baglanti/oturum';
+import { yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
 import { sayi } from '@/uygulama/bicim';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
@@ -43,9 +44,10 @@ export function useKabukModeli(): KabukModeli {
   const cevir = useMemo(() => (anahtar: string) => t(anahtar), [t]);
   // Oturum yanıtında "sistem yöneticisi" alanı yoktur. Cevabı ayar ucu verir: 403 gelirse öğe gizlenir.
   const yapayZekaAyari = useYapayZekaYonetimi(oturum !== null);
+  const yalnizSatis = oturum !== null && yalnizSatisMi(rol, oturum.ortakKodu);
   const gezinme = useMemo(
-    () => gezinmeModeli(rol, cevir, ay, { yapayZekaAyari }),
-    [rol, cevir, ay, yapayZekaAyari],
+    () => gezinmeModeli(rol, cevir, ay, { yapayZekaAyari, yalnizSatis }),
+    [rol, cevir, ay, yapayZekaAyari, yalnizSatis],
   );
   const bildirimOgesi = gezinme.satis.find((o) => o.kimlik === BILDIRIM_KIMLIGI);
   // Sayı yalnız oturum varken ve rol "Bildirimler" sayfasını görüyorken istenir.

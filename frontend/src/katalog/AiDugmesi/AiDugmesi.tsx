@@ -8,6 +8,7 @@ import {
   type AiBaglami,
   type AiEylemleriDurumAyrintisi,
 } from '@/katalog/ai';
+import { ASISTAN_VAR } from '@/uygulama/hooks/useAsistanBaglami';
 import { tanim } from './tanim';
 import stiller from './AiDugmesi.module.css';
 
@@ -55,7 +56,7 @@ export function AiDugmesi({ ai, yer = 'serbest', className }: AiDugmesiOzellikle
     return () => window.removeEventListener(AI_EYLEMLERI_DURUM_OLAYI, dinle);
   }, []);
 
-  if (!ai.nesne || ai.kapali) return null;
+  if (!ASISTAN_VAR || !ai.nesne || ai.kapali) return null;
   const konu = ai.konu ?? ai.nesne.kimlik;
 
   const bas = (olay: MouseEvent<HTMLButtonElement>) => {

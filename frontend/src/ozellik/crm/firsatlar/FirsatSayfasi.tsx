@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { adresEtkinMi } from '@/baglanti/kip';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
@@ -40,10 +41,12 @@ function Ozet({ model, firsat }: { model: FirsatModeli; firsat: Firsat }) {
         bilgiler={[
           {
             etiket: t('crm:firsat.soru.musteri'),
-            deger: (
+            deger: firsat.kurum_kodu ? (
               <Link to={`/crm/kurumlar/${firsat.kurum_kodu}`} className={stiller.kayitBaglantisi}>
                 {firsat.kurum_adi}
               </Link>
+            ) : (
+              bilinmiyor
             ),
           },
           {
@@ -105,7 +108,9 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
 
             <Oneriler oneriler={model.oneriler} />
 
-            <Teklifler firsatKodu={firsat.kod} acik={firsat.acik} />
+            {adresEtkinMi('crm-teklif') ? (
+              <Teklifler firsatKodu={firsat.kod} acik={firsat.acik} />
+            ) : null}
 
             <DestekTalepleri
               talepler={model.destekTalepleri}
@@ -215,11 +220,15 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           kapali={!firsat.acik}
           ekIslemler={[
             { kimlik: 'duzenle', etiket: t('crm:islem.duzenle'), ac: () => setAcik('duzenle') },
-            {
-              kimlik: 'eposta',
-              etiket: t('crm:eposta.hazirla'),
-              ac: () => void gezin({ to: `/crm/firsatlar/${firsat.kod}/eposta` }),
-            },
+            ...(adresEtkinMi('crm-eposta-firsat')
+              ? [
+                  {
+                    kimlik: 'eposta',
+                    etiket: t('crm:eposta.hazirla'),
+                    ac: () => void gezin({ to: `/crm/firsatlar/${firsat.kod}/eposta` }),
+                  },
+                ]
+              : []),
           ]}
         />
         <FormCekmecesi

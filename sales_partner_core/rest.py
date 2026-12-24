@@ -15,7 +15,7 @@ import frappe
 from werkzeug.wrappers import Response
 
 from sales_partner_core import kararlar, taslaklar
-from sales_partner_core.asistan import calisma, canli, geri_bildirim, kurallar
+from sales_partner_core.asistan import calisma, canli, gercek, geri_bildirim, kurallar
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al
 from sales_partner_core.crm import ozet_yollari
 from sales_partner_core.crm import yollar as crm_yollari
@@ -29,15 +29,15 @@ from sales_partner_core.yetkiler import ekran_yetkileri
 ORNEK_VERI_BASLIGI = "X-Ornek-Veri"
 
 
-def asistan_hazir_olmali() -> None:
-    """Asistanın kuralları yalnız örnek veri dosyasını okur. Gerçek sitede uydurma tutar söylemesin diye durur.
+def taslak_hazir_olmali() -> None:
+    """Karar ve kural taslağı yalnız örnek veri dosyasını okur. Gerçek sitede uydurma tutar söylemesin diye durur.
 
-    BORC(mvp): Asistan gerçek hakediş kayıtlarını okumaz. Etkisi: gerçek sitede soru ve taslak ucu 409 döner.
-    Sorumlu: proje sahibi. Kapanma koşulu: `asistan/kurallar.py` ve `taslaklar.py` hakediş deposunu okur.
+    BORC(mvp): Taslak ucu gerçek hakediş kayıtlarını okumaz. Etkisi: gerçek sitede taslak ucu 409 döner.
+    Sorumlu: proje sahibi. Kapanma koşulu: `taslaklar.py` hakediş deposunu okur.
     """
     if not kararlar.ornek_veri_mi():
         raise ApiHatasi(
-            409, "asistan-hazir-degil", "Asistan bu sitede henüz gerçek kayıtlara bağlı değil. Şimdilik cevap veremez."
+            409, "asistan-hazir-degil", "Taslak hazırlama bu sitede henüz gerçek kayıtlara bağlı değil. Kararı ekranda siz verirsiniz."
         )
 
 
@@ -135,21 +135,21 @@ def oturum_getir() -> Response:
 
 def oneriler_getir() -> Response:
     b = baglam_al()
-    return json_yaniti({"oneriler": kurallar.oneriler(b) if kararlar.ornek_veri_mi() else []})
+    return json_yaniti({"oneriler": kurallar.oneriler(b) if kararlar.ornek_veri_mi() else gercek.oneriler(b)})
 
 
 def sor() -> Response:
-    """1. sürüm uyumluluğu. Cevap tek seferde döner. Çalışma kaydı tutulmaz."""
+    """1. sürüm uyumluluğu. Cevap tek seferde ve sabit kurallarla döner. Çalışma kaydı tutulmaz."""
     b = baglam_al()
-    asistan_hazir_olmali()
     govde = govde_oku()
     soru = govde.get("soru") if isinstance(govde, dict) else None
     soru = soru.strip() if isinstance(soru, str) else ""
     if not soru:
         raise ApiHatasi(400, "soru-bos", "Lütfen bir soru yazın.")
     kip = kurallar.kip_al(govde)
-    kapsam = kurallar.soru_kapsami(b, govde)
-    c = kurallar.cevapla(b, soru, kip, kapsam)
+    ornek = kararlar.ornek_veri_mi()
+    kapsam = kurallar.soru_kapsami(b, govde) if ornek else gercek.soru_kapsami(govde)
+    c = (kurallar if ornek else gercek).cevapla(b, soru, kip, kapsam)
     # Hazır anahtar varsa soruyu model cevaplar. Yoksa cevap kurallıdır ve gövde bugünküyle aynıdır.
     yazilan = canli.cevabi_yaz(b, soru, kip, c, kapsam, govde.get("adres"), calisma.gecmis(b, govde.get("onceki_calisma")))
     return json_yaniti(
@@ -158,7 +158,7 @@ def sor() -> Response:
             # Model cevabının adı `model` adıdır. Eski istemci `X-Uretim-Surumu: 1` başlığıyla `yapay_zeka` alır.
             "uretim": canli.uretim_gorunumu(yazilan["uretim"]),
             "kip": kip,
-            "zaman": kurallar.zaman(),
+            "zaman": kurallar.zaman() if ornek else gercek.zaman(),
             "cevap": yazilan["metin"],
             "kaynaklar": yazilan["kaynaklar"],
             "kartlar": yazilan["kartlar"],
@@ -169,8 +169,6 @@ def sor() -> Response:
 
 
 def calisma_baslat() -> Response:
-    baglam_al()
-    asistan_hazir_olmali()
     govde = govde_oku()
     sonuc = calisma.baslat(govde, frappe.get_request_header("Idempotency-Key"))
     return json_yaniti(sonuc, 202)
@@ -211,7 +209,7 @@ def geri_bildirim_gonder() -> Response:
 
 def taslak_hazirla() -> Response:
     baglam_al()
-    asistan_hazir_olmali()
+    taslak_hazir_olmali()
     return json_yaniti(taslaklar.taslak_hazirla(govde_oku()), 201)
 
 

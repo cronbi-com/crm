@@ -95,7 +95,14 @@ export interface NiyetYuzeyiModeli {
   ornekVeri: boolean;
 }
 
-type Parametreler = Partial<Record<'ay' | 'ortakKodu', string>>;
+type Parametreler = Partial<Record<'ay' | 'ortakKodu' | 'adayKodu' | 'firsatKodu', string>>;
+
+/** Açık CRM kaydı. Asistan "bu kayıt" denince onu okur. */
+function crmNesnesi(p: Parametreler): { tur: string; kimlik: string } | undefined {
+  if (p.adayKodu) return { tur: 'aday', kimlik: p.adayKodu };
+  if (p.firsatKodu) return { tur: 'firsat', kimlik: p.firsatKodu };
+  return undefined;
+}
 
 /**
  * Niyet yüzeyinin ve asistan panelinin görünüm modeli.
@@ -145,7 +152,10 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
 
   // Ekranın bağlamı (sözleşme C2): rotadaki kayıt, adres süzgeçleri ve ekrandaki kayıtlar.
   const ekran = useAsistanBaglami();
-  const rotaNesnesi = ekran.nesne;
+  const rotaNesnesi = useMemo(
+    () => ekran.nesne ?? crmNesnesi(parametreler),
+    [ekran.nesne, parametreler],
+  );
   const onerilerSorgusu = useQuery({
     queryKey: [
       ...sorguAnahtari.asistanOnerileri(ekranKimligi),
@@ -176,9 +186,9 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
     mesajDeposuOku: konusmaYonetimi.mesajDeposuOku,
   });
   const mesajlar = hazir ? sohbet.mesajlar : [];
+  // Konuşmanın son çalışması. Sunucu önceki soruyu ve cevabı bundan bulur.
+  const oncekiCalisma = mesajlar.findLast((m) => m.cevap?.calismaKodu)?.cevap?.calismaKodu ?? null;
   const { sor: sohbetSor, durdur } = sohbet;
-  // Asistan önceki soruyu hatırlasın diye son çalışmanın kodu soruyla gider.
-  const oncekiCalisma = mesajlar.findLast((m) => m.cevap?.calismaKodu)?.cevap?.calismaKodu;
   const { baslikVer } = konusmaYonetimi;
 
   // Kayıt araması (sözleşme C12). Yazma durunca gider. Eski istek iptal edilir.
@@ -301,7 +311,10 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
     { deger: 'ara', etiket: t('asistan:niyet.kip.ara') },
     { deger: 'sor', etiket: t('asistan:niyet.kip.sor') },
     { deger: 'taslak', etiket: t('asistan:niyet.kip.taslak') },
-    { deger: 'islem', etiket: t('asistan:niyet.kip.islem') },
+    // Gerçek sitede asistan işlem yapmaz. Bu kip yalnız örnek veride senaryo karşılaştırır.
+    ...(ORNEK_VERI_ETKIN
+      ? [{ deger: 'islem' as const, etiket: t('asistan:niyet.kip.islem') }]
+      : []),
   ];
   const aciklamalar: Record<NiyetKipi, string> = {
     ara: t('asistan:niyet.kipAciklamasi.ara'),
