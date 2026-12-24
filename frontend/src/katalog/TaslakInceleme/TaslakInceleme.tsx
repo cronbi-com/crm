@@ -341,7 +341,7 @@ export function TaslakInceleme({
       {uyari !== null ? <UyariKutusu yuzey="yok">{uyari}</UyariKutusu> : null}
       {kapaliNot ? <p className={stiller.vurguluMetin}>{kapaliNot}</p> : null}
 
-      <Gecis anahtar={`${taslak.surum}-${adim}`} tur="icerik">
+      <Gecis anahtar={`${taslak.surum}-${adim}`}>
         <div className={stiller.govde}>{adim === 'onay' && acik ? onayAdimi : inceleme}</div>
       </Gecis>
     </article>

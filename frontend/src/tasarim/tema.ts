@@ -3,18 +3,22 @@
  * antd varsayılanları tasarım kararı sayılmaz.
  */
 import { theme, type MappingAlgorithm, type ThemeConfig } from 'antd';
+import { antdParcaRenkleri, antdRenkTokenlari } from './antdRenkleri';
 import { odakTemaAyarlari } from './odak';
 import {
-  acikDurumRenkleri,
+  bolgeAdi,
   dokunma,
+  durumRenkleri,
+  golgeler,
   hareket,
-  koyuDurumRenkleri,
   markaliRenkler,
   yaricap,
   yazi,
+  type BolgeAdi,
   type DurumRenkleri,
   type MarkaKimligi,
   type RenkSeti,
+  type TemaModu,
 } from './tokenlar';
 
 type Nesne = Record<string, unknown>;
@@ -35,43 +39,18 @@ export function derinBirlestir<T extends object>(taban: T, ek: object): T {
 
 const ms = (deger: number): string => `${deger}ms`;
 
-function temaTokenlari(renkler: RenkSeti, durumlar: DurumRenkleri): ThemeConfig['token'] {
-  const { varsayilan, guclu } = hareket.egri;
+type Golge = (typeof golgeler)[keyof typeof golgeler];
+
+function temaTokenlari(
+  renkler: RenkSeti,
+  durumlar: DurumRenkleri,
+  golge: Golge,
+): ThemeConfig['token'] {
+  // Bütün eğriler varsayılan eğridir. Güçlü eğri bugün hiçbir ekranda kullanılmaz (HAREKET.md).
+  const { varsayilan } = hareket.egri;
   return {
-    // Renk
-    colorText: renkler.metin,
-    colorTextSecondary: renkler.metinIkincil,
-    colorTextTertiary: renkler.metinIkincil,
-    colorTextHeading: renkler.baslik,
-    colorTextDisabled: renkler.devreDisiMetin,
-    colorTextPlaceholder: renkler.metinIkincil,
-    colorTextLightSolid: renkler.birincilUstuMetin,
-    colorBgLayout: renkler.zemin,
-    colorBgContainer: renkler.yuzey,
-    colorBgElevated: renkler.yuzey,
-    colorFillSecondary: renkler.yuzeyIkincil,
-    colorPrimary: renkler.birincil,
-    colorPrimaryHover: renkler.birincilUzerinde,
-    colorPrimaryActive: renkler.birincilUzerinde,
-    colorBorder: renkler.kenar,
-    colorBorderSecondary: renkler.ayirici,
-    colorSplit: renkler.ayirici,
-    colorLink: renkler.baglanti,
-    colorLinkHover: renkler.baglanti,
-    colorLinkActive: renkler.baglanti,
-    // Durum
-    colorInfo: durumlar.bilgi.ikon,
-    colorInfoBg: durumlar.bilgi.zemin,
-    colorInfoText: durumlar.bilgi.metin,
-    colorWarning: durumlar.uyari.ikon,
-    colorWarningBg: durumlar.uyari.zemin,
-    colorWarningText: durumlar.uyari.metin,
-    colorSuccess: durumlar.basari.ikon,
-    colorSuccessBg: durumlar.basari.zemin,
-    colorSuccessText: durumlar.basari.metin,
-    colorError: durumlar.hata.ikon,
-    colorErrorBg: durumlar.hata.zemin,
-    colorErrorText: durumlar.hata.metin,
+    // Renkler. Kullanılan parçaların okuduğu her renk tokenı açıkça eşlenir (antdRenkleri.ts).
+    ...antdRenkTokenlari(renkler, durumlar, golge),
     // Yazı. Okunur metin en az 14 piksel.
     fontFamily: yazi.aile,
     fontFamilyCode: yazi.aileKod,
@@ -96,12 +75,12 @@ function temaTokenlari(renkler: RenkSeti, durumlar: DurumRenkleri): ThemeConfig[
     // Hareket. Bütün eğriler token eğrisidir.
     motionEaseInOut: varsayilan,
     motionEaseOut: varsayilan,
-    motionEaseInOutCirc: guclu,
-    motionEaseOutCirc: guclu,
+    motionEaseInOutCirc: varsayilan,
+    motionEaseOutCirc: varsayilan,
     motionEaseOutBack: varsayilan,
     motionEaseInBack: varsayilan,
-    motionEaseInQuint: guclu,
-    motionEaseOutQuint: guclu,
+    motionEaseInQuint: varsayilan,
+    motionEaseOutQuint: varsayilan,
     motionDurationFast: ms(hareket.sure.kisaAcilis),
     motionDurationMid: ms(hareket.sure.ortaAcilis),
     motionDurationSlow: ms(hareket.sure.uzunAcilis),
@@ -128,10 +107,15 @@ export const tokenRenkleriniKoru: Algoritma = (tohum, harita) => {
   };
 };
 
-function temaKur(algoritma: Algoritma, renkler: RenkSeti, durumlar: DurumRenkleri): ThemeConfig {
+function temaKur(
+  algoritma: Algoritma,
+  renkler: RenkSeti,
+  durumlar: DurumRenkleri,
+  golge: Golge,
+): ThemeConfig {
   const tema: ThemeConfig = {
     algorithm: [algoritma, tokenRenkleriniKoru],
-    token: temaTokenlari(renkler, durumlar),
+    token: temaTokenlari(renkler, durumlar, golge),
     components: {
       /*
        * Segmented bir düğme grubudur. Grubun zemini belirgin bir yüzeydir.
@@ -155,17 +139,44 @@ function temaKur(algoritma: Algoritma, renkler: RenkSeti, durumlar: DurumRenkler
         motionDurationSlow: ms(hareket.sure.ortaAcilis),
         motionEaseInOut: hareket.egri.varsayilan,
       },
+      // Renk okuyan parça tokenları: seçim listesi, onay kutusu, anahtar ve ipucu.
+      ...antdParcaRenkleri(renkler, durumlar),
+      // Sekme başparmağı orta sürede kayar. antd varsayılanı yavaş süredir.
+      Tabs: { motionDurationSlow: ms(hareket.sure.ortaAcilis) },
     },
   };
   return derinBirlestir(tema, odakTemaAyarlari);
 }
 
-/** Açık sayfa teması. */
-export function acikTema(marka: MarkaKimligi): ThemeConfig {
-  return temaKur(theme.defaultAlgorithm, markaliRenkler(marka).acik, acikDurumRenkleri);
+/** Koyu zeminli bölgeler antd koyu algoritmasını kullanır. Renkler yine tokenlardan gelir. */
+const KOYU_ZEMINLI: readonly BolgeAdi[] = ['koyu', 'karanlik', 'karanlikKoyu'];
+
+/** Bir bölgenin antd teması. Renkler ve gölgeler bölgenin tokenlarıdır. */
+function bolgeTemasi(marka: MarkaKimligi, bolge: BolgeAdi): ThemeConfig {
+  const algoritma = KOYU_ZEMINLI.includes(bolge) ? theme.darkAlgorithm : theme.defaultAlgorithm;
+  const mod = bolge === 'karanlik' || bolge === 'karanlikKoyu' ? 'karanlik' : 'aydinlik';
+  return temaKur(algoritma, markaliRenkler(marka)[bolge], durumRenkleri[bolge], golgeler[mod]);
 }
 
-/** Koyu bölüm teması. KoyuBolum iç içe ConfigProvider ile kullanır. */
-export function koyuTema(marka: MarkaKimligi): ThemeConfig {
-  return temaKur(theme.darkAlgorithm, markaliRenkler(marka).koyu, koyuDurumRenkleri);
+/** Sayfa teması. Aydınlık temada açık, karanlık temada karanlık renk setini kullanır. */
+export function sayfaTemasi(marka: MarkaKimligi, mod: TemaModu): ThemeConfig {
+  return bolgeTemasi(marka, bolgeAdi(mod, false));
+}
+
+/** Açık sayfa teması. */
+export function acikTema(marka: MarkaKimligi): ThemeConfig {
+  return sayfaTemasi(marka, 'aydinlik');
+}
+
+/** Karanlık sayfa teması. */
+export function karanlikTema(marka: MarkaKimligi): ThemeConfig {
+  return sayfaTemasi(marka, 'karanlik');
+}
+
+/**
+ * Koyu bölüm teması. KoyuBolum iç içe ConfigProvider ile kullanır.
+ * Karanlık temada bölüm yükseltilmiş yüzeydir ve kendi renk setini kullanır.
+ */
+export function koyuTema(marka: MarkaKimligi, mod: TemaModu = 'aydinlik'): ThemeConfig {
+  return bolgeTemasi(marka, bolgeAdi(mod, true));
 }

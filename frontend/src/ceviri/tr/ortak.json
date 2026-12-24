@@ -24,6 +24,7 @@
     "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış"
   },
   "gezinme": {
+    "dashboard": "Dashboard",
     "bugun": "Bugün",
     "hakedis": "Hakediş",
     "ag": "Ağ",
@@ -35,6 +36,7 @@
     "profil": "Profil",
     "yardim": "Yardım",
     "asistan": "Asistan",
+    "sohbet": "Sohbet",
     "yonetimKararlar": "Kararlar",
     "yonetimAyKapanisi": "Ay kapanışı",
     "yonetimOdemeler": "Ödeme talepleri",
@@ -60,7 +62,8 @@
     "crmAbonelik": "Abonelik",
     "crmAra": "Arama",
     "crmUrunler": "Ürünler",
-    "crmBaglantilar": "Hesap bağlantıları"
+    "crmBaglantilar": "Hesap bağlantıları",
+    "crmYapayZeka": "Yapay zekâ"
   },
   "roller": {
     "sahip": "Sahip",
@@ -72,7 +75,8 @@
   "ornekVeri": {
     "etiket": "Bilgi",
     "metin": "Bu ekranda örnek veri var. Sayılar gerçek değildir.",
-    "rolSecimi": "Örnek rol"
+    "rolSecimi": "Örnek rol",
+    "sistemYoneticisi": "Sistem yöneticisi"
   },
   "aiKatmani": {
     "ozetSorusu": "{{konu}} için kısa bir özet yazın.",

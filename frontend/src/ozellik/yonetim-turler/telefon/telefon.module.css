@@ -286,8 +286,10 @@
   color: var(--sp-renk-metin);
 }
 
+/* Sütun en az 64 pikseldir. Kısa başlıklı sütun ("Oran") sıkışmaz. Tablo kendi kabında kayar. */
 .izgara th,
 .izgara td {
+  min-inline-size: calc(var(--sp-bosluk-b4) * 4);
   padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
   text-align: start;
   white-space: nowrap;

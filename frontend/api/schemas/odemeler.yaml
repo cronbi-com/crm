@@ -157,7 +157,8 @@ OdemeTalebiListesi:
       type: string
       description: |
         Kaç ödemenin göründüğünü söyleyen cümle. Yalnız `durum` verilince gelir.
-      examples: ['305 ödemenin 12 tanesi görünüyor.', '28 ödemenin hepsi görünüyor.', '1 ödeme görünüyor.']
+      examples:
+        ['305 ödemenin 12 tanesi görünüyor.', '28 ödemenin hepsi görünüyor.', '1 ödeme görünüyor.']
     ozet:
       type: object
       description: |

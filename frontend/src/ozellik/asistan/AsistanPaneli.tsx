@@ -219,7 +219,6 @@ export function AsistanPaneli({
                   aria-busy={vm.yukleniyor}
                   className={stiller.mesajlar}
                 >
-                  {/* Ant Design X 2: listenin kaydırılması için açık bir yükseklik gerekir. */}
                   <Bubble.List
                     items={ogeler}
                     autoScroll={false}

@@ -12,9 +12,15 @@
 import type { ApiIstemcisi } from '../../api/istemci';
 import { api, ApiHatasi } from '../../api/istemci';
 import type { components } from '../../api/tipler';
-import { beklemeSuresi, bekle, EN_COK_DENEME } from '../akis/yenidenBaglan';
+import {
+  beklemeSuresi,
+  bekle,
+  EN_COK_DENEME,
+  SESSIZLIK_SINIRI_MS,
+  YOKLAMA_MS,
+} from '../akis/yenidenBaglan';
 import { sseCerceveleri } from '../akis/sseCozucu';
-import type { AracAdimiOlayi, AyrintiliBittiOlayi } from '../olaylar';
+import { uretimAdi, type AracAdimiOlayi, type AyrintiliBittiOlayi } from '../olaylar';
 import type {
   AsistanAsamasi,
   AsistanCalismaPortu,
@@ -138,10 +144,11 @@ export function akisOlayiniCevir(ham: unknown): SiraliAsistanOlayi | null {
       const b: unknown = o.bitti;
       if (!nesneMi(b)) return sar({ tur: 'bitti' });
       const sonuc = metinMi(b.sonuc) && SONUCLAR.includes(b.sonuc) ? b.sonuc : 'tamam';
-      if ((b.uretim === 'kural' || b.uretim === 'yapay_zeka') && metinMi(b.zaman)) {
+      const uretim = uretimAdi(b.uretim);
+      if (uretim && metinMi(b.zaman)) {
         const bitti: AyrintiliBittiOlayi = {
           tur: 'bitti',
-          uretim: b.uretim,
+          uretim,
           zaman: b.zaman,
           sonuc: sonuc as AyrintiliBittiOlayi['sonuc'] & string,
         };
@@ -183,7 +190,9 @@ export function akisCalismasiOlustur(istemci: ApiIstemcisi = api): AsistanCalism
       let son = sonSira;
       let deneme = 0;
       let oneri: number | undefined;
+      let sonHareket = Date.now();
       while (!sinyal?.aborted) {
+        let ulasti = false;
         try {
           const { data: govde } = await istemci.GET('/asistan/calismalar/{kod}/olaylar', {
             params: { path: { kod: calismaKodu }, query: { sonra: son } },
@@ -203,16 +212,24 @@ export function akisCalismasiOlustur(istemci: ApiIstemcisi = api): AsistanCalism
             const olay = akisOlayiniCevir(ham);
             if (!olay || olay.sira <= son) continue;
             son = olay.sira;
-            deneme = 0;
+            sonHareket = Date.now();
             yield olay;
             if (olay.olay.tur === 'bitti') return;
           }
+          ulasti = true;
         } catch (hata) {
           if (sinyal?.aborted) return;
           // İstemci hatası yeniden denemeyle düzelmez. Örneğin yetki yoksa hemen hata verilir.
           if (hata instanceof ApiHatasi && hata.durum >= 400 && hata.durum < 500) throw hata;
         }
         if (sinyal?.aborted) return;
+        if (ulasti) {
+          // Sunucu yanıt verdi. Çalışma sürüyor ve yeni olay bekleniyor. Bu bir kopma değildir.
+          deneme = 0;
+          if (Date.now() - sonHareket > SESSIZLIK_SINIRI_MS) throw akisKoptu();
+          await bekle(YOKLAMA_MS, sinyal);
+          continue;
+        }
         deneme += 1;
         if (deneme > EN_COK_DENEME) throw akisKoptu();
         await bekle(beklemeSuresi(deneme, oneri), sinyal);

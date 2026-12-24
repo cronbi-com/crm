@@ -471,3 +471,21 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/*
+ * Dokunma alanı. Görünen yazı satır kadar yüksektir, dokunma alanı en az 44 pikseldir.
+ * Alan sözde öğeyle büyür: yerleşim oynamaz ve satırlar sıklaşmaz.
+ * Satırlar arası en az 57 pikseldir. Bu yüzden iki bağlantının alanı üst üste binmez.
+ */
+.adBaglantisi {
+  position: relative;
+}
+
+/* Alan, altındaki etiket satırının üstünde kalır. Etiketler dokunulur değildir. */
+.adBaglantisi::after {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  inset-block: min(0px, calc((100% - var(--sp-dokunma-alani)) / 2));
+  content: '';
+}

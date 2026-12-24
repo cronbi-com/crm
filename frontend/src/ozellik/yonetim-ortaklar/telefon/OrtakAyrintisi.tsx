@@ -23,7 +23,7 @@ import { sekmeOku, type SekmeAdi } from '../useOrtakSekmeleri';
 import { useOrtakSayfasi, type AlanDegeri, type OrtakSayfasiModeli } from '../useOrtakSayfasi';
 import { BasHarf, OrtakDurumRozeti } from './parcalar';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
-import { SayfaKapsami } from '@/katalog/SayfaBasligi';
+import { SayfaBasligi, SayfaKapsami } from '@/katalog/SayfaBasligi';
 import { aiOznitelikleri, type AiBaglami, UCLU_EYLEMLER } from '@/katalog/ai';
 import { AiBaslikSatiri, AiDugmesi } from '@/katalog/AiDugmesi';
 import { bolumAi, musteriAi, ortakAi, yalnizBaglam } from '../ai';
@@ -494,7 +494,11 @@ export default function OrtakAyrintisi({ adresKimligi }: { adresKimligi: string 
     <div className={stiller.sayfa}>
       <GeriDugmesi />
       {hazir ? null : (
-        <h1 className={stiller.baslik}>{t(`yonetim-ortaklar:rotalar.${adresKimligi}.baslik`)}</h1>
+        // Telefon kabuğu aynı adı üst satırda yazar. Ortak başlık parçası adı ikinci kez çizmez.
+        <SayfaBasligi
+          baslik={t(`yonetim-ortaklar:rotalar.${adresKimligi}.baslik`)}
+          kapsam={false}
+        />
       )}
       <Icerik model={model} adres={adres} adresiDegistir={adresiDegistir} />
     </div>

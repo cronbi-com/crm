@@ -104,7 +104,7 @@ describe('useGirisModeli', () => {
     await waitFor(() => expect(m().yukleniyor).toBe(false));
     expect(m().oturumKapandi).toBe(false);
     await act(() => m().gonder({ eposta: 'murat@ornek.test', parola: 'x' }));
-    expect(await screen.findByText('Hedef: /')).toBeInTheDocument();
+    expect(await screen.findByText('Hedef: /dashboard')).toBeInTheDocument();
   });
 
   it('shows what to do when the password is wrong and stays on the page', async () => {
@@ -165,6 +165,6 @@ describe('useGirisModeli', () => {
       eposta: elci?.eposta,
       parola: 'ornek-parola',
     });
-    expect(await screen.findByText('Hedef: /')).toBeInTheDocument();
+    expect(await screen.findByText('Hedef: /dashboard')).toBeInTheDocument();
   });
 });

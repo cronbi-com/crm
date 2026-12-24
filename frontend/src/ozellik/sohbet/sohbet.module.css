@@ -1,0 +1,53 @@
+/*
+ * Sohbet sayfasının yerleşimi. Sohbetin kendi stili ayrı modülden gelir.
+ * Ayrım boşlukla yapılır. Çerçeve ve renkli kenar çizgisi kullanılmaz.
+ */
+
+.sayfa {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-block-size: 0;
+}
+
+/*
+ * Geniş ekran: sohbet, sayfanın üstünden ekranın altına kadar olan alanı doldurur.
+ * Modül renklerini bu değişkenlerden okur. Böylece sohbet panelin kimliğini ve temasını taşır.
+ * Bu dosya renk yazmaz, yalnız panelin renk değişkenlerini modüle aktarır.
+ */
+.kap {
+  --cronbi-sohbet-zemin: var(--sp-renk-yuzey);
+  --cronbi-sohbet-zemin-ikinci: var(--sp-renk-yuzey-ikincil);
+  --cronbi-sohbet-zemin-secili: color-mix(
+    in srgb,
+    var(--sp-renk-vurgu-dolgu) 22%,
+    var(--sp-renk-yuzey)
+  );
+  --cronbi-sohbet-metin: var(--sp-renk-metin);
+  --cronbi-sohbet-metin-ikinci: var(--sp-renk-metin-ikincil);
+  /* Vurgu dolgusunun üstündeki yazı yüzey rengini alır. Yüzey ile birincil renk her temada zıt tondadır. */
+  --cronbi-sohbet-vurgu: var(--sp-renk-birincil);
+  --cronbi-sohbet-vurgu-ustu: var(--sp-renk-yuzey);
+  --cronbi-sohbet-cizgi: var(--sp-renk-ayirici);
+  --cronbi-sohbet-yazi: var(--sp-yazi-aile);
+
+  overflow: hidden;
+  block-size: max(20rem, calc(100dvh - var(--sohbet-ust, 16rem) - var(--sp-bosluk-b4)));
+  min-inline-size: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+}
+
+/* Telefon: sohbet bir uygulama ekranı gibidir. Üstten alt menüye kadar bütün alanı kaplar. */
+.kap[data-telefon='evet'] {
+  position: fixed;
+  z-index: 3;
+  inset-block-start: 0;
+  inset-block-end: calc(var(--kabuk-alt-sekme, 0px) + env(safe-area-inset-bottom, 0px));
+  inset-inline: 0;
+  block-size: auto;
+  border-radius: 0;
+}
+
+.durum {
+  margin: 0;
+}

@@ -46,7 +46,11 @@
   block-size: 28px;
   border-radius: var(--sp-yaricap-orta);
   background:
-    linear-gradient(135deg, transparent 0 50%, rgba(20, 23, 28, 0.18) 50% 100%),
+    linear-gradient(
+      135deg,
+      transparent 0 50%,
+      color-mix(in srgb, var(--sp-renk-vurgu-ustu-metin) 18%, transparent) 50% 100%
+    ),
     var(--sp-renk-vurgu-dolgu);
 }
 
@@ -133,7 +137,7 @@
  * Kenar çizgisi kullanılmaz. Seçili durum odak göstergesinden ayrıdır.
  */
 .menuBaglantisi[aria-current='page'] .menuIkonu {
-  color: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-birincil-ustu-isaret);
 }
 
 .menuBaglantisi[aria-current='page'] {
@@ -148,7 +152,7 @@
   inline-size: 8px;
   block-size: 8px;
   border-radius: var(--sp-yaricap-tam);
-  background: var(--sp-renk-vurgu-dolgu);
+  background: var(--sp-renk-birincil-ustu-isaret);
 }
 
 /*

@@ -32,6 +32,7 @@ export const OZELLIKLER = [
   'yonetim-karlilik',
   'asistan',
   'crm',
+  'sohbet',
 ] as const;
 
 export type OzellikAdi = (typeof OZELLIKLER)[number];
@@ -53,6 +54,15 @@ export interface AdresTanimi {
 }
 
 export const ADRESLER: readonly AdresTanimi[] = [
+  // Her rolün iki ana sayfası. Menüde ilk öğe "Dashboard", ikinci öğe "Bugün" olur.
+  // İki sayfa aynı özelliktedir: `src/ozellik/bugun`.
+  {
+    kimlik: 'dashboard',
+    yol: '/dashboard',
+    ozellik: 'bugun',
+    bolum: 'ortak',
+    ornekYol: '/dashboard',
+  },
   // Ortağın adresleri
   { kimlik: 'bugun', yol: '/', ozellik: 'bugun', bolum: 'ortak', ornekYol: '/' },
   {
@@ -310,6 +320,14 @@ export const ADRESLER: readonly AdresTanimi[] = [
     bolum: 'ortak',
     ornekYol: '/crm/ayarlar/baglantilar',
   },
+  // Yapay zekâ sağlayıcıları ve anahtarları. Ekranı yalnız sistem yöneticisi açar.
+  {
+    kimlik: 'crm-yapay-zeka',
+    yol: '/crm/ayarlar/yapay-zeka',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/yapay-zeka',
+  },
   // Örnek izin sayfası. Yalnız örnek veride açılır. Gerçek sunucuda sağlayıcının sayfası açılır.
   {
     kimlik: 'crm-baglanti-ornek-onay',
@@ -384,6 +402,7 @@ export const ADRESLER: readonly AdresTanimi[] = [
     bolum: 'genel',
     ornekYol: '/asistan',
   },
+  { kimlik: 'sohbet', yol: '/sohbet', ozellik: 'sohbet', bolum: 'genel', ornekYol: '/sohbet' },
 
   // Murat Bey'in (Sahip) adresleri
   {

@@ -7,13 +7,18 @@ import { GIRIS_HATA_KODLARI } from '@/baglanti/oturum/girisHatalari';
  * Giriş ekranının saf kuralları. React kullanmaz. Birim testleri bu dosyayı sınar.
  */
 
+/** Girişten sonra açılan sayfa: menünün ilk öğesi olan Dashboard. */
+export const ACILIS_YOLU = '/dashboard';
+
 /**
  * Girişten sonra açılacak adresi seçer.
- * Sıra şöyledir: adresteki `?donus=`, oturum kapanınca saklanan adres, ana sayfa.
+ * Sıra şöyledir: adresteki `?donus=`, oturum kapanınca saklanan adres, açılış sayfası.
+ * Dönüş adresi kök adresse kullanıcı belli bir sayfa istememiştir. O zaman açılış sayfası açılır.
  * Başka siteye giden adres kabul edilmez.
  */
 export function hedefAdresiSec(aramaDonusu: unknown, kaydedilen: string | null): string {
-  return guvenliDonusAdresi(aramaDonusu) ?? guvenliDonusAdresi(kaydedilen) ?? '/';
+  const secilen = guvenliDonusAdresi(aramaDonusu) ?? guvenliDonusAdresi(kaydedilen);
+  return !secilen || secilen === '/' ? ACILIS_YOLU : secilen;
 }
 
 /**

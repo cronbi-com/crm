@@ -27,7 +27,8 @@
     "enAzSecim": "En az {{sayi}} seçenek seçin.",
     "enCokSecim": "En çok {{sayi}} seçenek seçin.",
     "enAzSatir": "En az {{sayi}} satır ekleyin.",
-    "enCokSatir": "En çok {{sayi}} satır ekleyin."
+    "enCokSatir": "En çok {{sayi}} satır ekleyin.",
+    "ozet": "Form gönderilmedi. {{sayi}} alanı düzeltin."
   },
   "liste": {
     "satirEkleyin": "Satır ekleyin",

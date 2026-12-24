@@ -129,9 +129,10 @@ def sor() -> Response:
     if not soru:
         raise ApiHatasi(400, "soru-bos", "Lütfen bir soru yazın.")
     kip = kurallar.kip_al(govde)
-    c = kurallar.cevapla(b, soru, kip, kurallar.soru_kapsami(b, govde))
-    # Hazır anahtar varsa cevabın metnini model yazar. Yoksa cevap kurallıdır ve gövde bugünküyle aynıdır.
-    yazilan = canli.cevabi_yaz(b, soru, kip, c)
+    kapsam = kurallar.soru_kapsami(b, govde)
+    c = kurallar.cevapla(b, soru, kip, kapsam)
+    # Hazır anahtar varsa soruyu model cevaplar. Yoksa cevap kurallıdır ve gövde bugünküyle aynıdır.
+    yazilan = canli.cevabi_yaz(b, soru, kip, c, kapsam, govde.get("adres"), calisma.gecmis(b, govde.get("onceki_calisma")))
     return json_yaniti(
         {
             "soru": soru,
@@ -140,9 +141,9 @@ def sor() -> Response:
             "kip": kip,
             "zaman": kurallar.zaman(),
             "cevap": yazilan["metin"],
-            "kaynaklar": c["kaynaklar"],
-            "kartlar": c["kartlar"],
-            "adimlar": [{**a, "sira": i + 1} for i, a in enumerate(c["adimlar"])],
+            "kaynaklar": yazilan["kaynaklar"],
+            "kartlar": yazilan["kartlar"],
+            "adimlar": [{**a, "sira": i + 1} for i, a in enumerate(yazilan["adimlar"])],
             **yazilan["ek"],
         }
     )

@@ -1,0 +1,147 @@
+/*
+ * "Bugün" sayfası. Bütün değerler merkezi tokenlardan gelir.
+ * Kırılma noktasını içeriğin genişliği belirler. Bu yüzden kapsayıcı sorgusu kullanılır.
+ * Telefonda tek sütundur. Geniş alanda işler solda, gelenler ve para sağda durur.
+ */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+/*
+ * Günün özet cümlesi ve tek ana düğme. Dar alanda alt alta, geniş alanda yan yana durur.
+ * Dar alanda cümle gövde boyundadır ve aralar dardır. Böylece cümle ve düğme ilk ekrana sığar.
+ */
+.gunOzeti {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.ozet {
+  margin: 0;
+  max-inline-size: 44rem;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.anaEylem {
+  flex: none;
+  max-inline-size: 100%;
+}
+
+.duzen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bolum-arasi);
+  align-items: start;
+  min-inline-size: 0;
+}
+
+.sutun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.bolumBasi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.bolumBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.bolumCumlesi,
+.fazlasi {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.bolumSonu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.fazlasi {
+  font-size: var(--sp-yazi-taban);
+}
+
+/* Bağlantının görünen metni küçüktür. Dokunma alanı satır yüksekliğiyle büyür. */
+.tumu {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.bosGun {
+  min-inline-size: 0;
+  padding-inline: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+@container (min-width: 30rem) {
+  .ozet {
+    font-size: var(--sp-yazi-baslik3);
+    font-weight: var(--sp-agirlik-orta);
+  }
+}
+
+@container (min-width: 40rem) {
+  .gunOzeti {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-bosluk-b5);
+  }
+}
+
+/* İki sütun yalnız iki sütun da doluysa kurulur. Böylece yarı boş sütun olmaz. */
+@container (min-width: 56rem) {
+  .duzen[data-iki-sutun='evet'] {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  /* Tek sütunlu sayfada satır çok uzamaz. Okuma genişliği korunur. */
+  .duzen[data-iki-sutun='hayir'],
+  .bosGun {
+    max-inline-size: 52rem;
+  }
+}

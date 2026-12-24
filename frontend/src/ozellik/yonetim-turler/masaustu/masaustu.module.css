@@ -434,3 +434,19 @@
 .tablo thead .aiHucresi {
   background: var(--sp-renk-yuzey-ikincil);
 }
+
+/*
+ * Dokunma alanı. Görünen yazı satır kadar yüksektir, dokunma alanı en az 44 pikseldir.
+ * Alan sözde öğeyle büyür: yerleşim oynamaz ve satırlar sıklaşmaz.
+ * Satırlar arası en az 57 pikseldir. Bu yüzden iki bağlantının alanı üst üste binmez.
+ */
+.baglanti {
+  position: relative;
+}
+
+.baglanti::after {
+  position: absolute;
+  inset-inline: 0;
+  inset-block: min(0px, calc((100% - var(--sp-dokunma-alani)) / 2));
+  content: '';
+}

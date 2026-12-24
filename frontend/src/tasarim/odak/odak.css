@@ -118,6 +118,41 @@ html[data-klavye='acik']
   transition: none !important;
 }
 
+/*
+ * Tarayıcı odaklanan öğeyi ekrana getirirken altında yer bırakır.
+ * Çizgi öğenin altındadır. Öğe ekranın alt kenarına yaslanırsa çizgi dışarıda kalır.
+ * Bırakılan yer çizginin kalınlığı ve küçük bir boşluktur. Yerleşimi değiştirmez.
+ */
+:where(a, button, input, select, textarea, summary, [tabindex], [contenteditable]) {
+  scroll-margin-block-end: calc(var(--sp-odak-kalinlik) + var(--sp-bosluk-b2));
+}
+
+/*
+ * Odak alabilen bölge: kayan tablo, sekme paneli, belge önizlemesi.
+ * Bölge ekrandan uzun olabilir. Alt çizgi o zaman ekranın dışında kalır ve odak görünmez.
+ * Bu bölgelerde çizgi bölgenin üstünde durur. Öğeyi çevrelemez.
+ * Çizgi kutunun dışındadır. İç gölge olsaydı bölgenin içeriği (tablo başlığı) onu örterdi.
+ * Çizginin değdiği üst köşeler radiussuz olur.
+ * Tarayıcı odaklanan bölgeyi ekrana getirirken üstte çizgi kadar yer bırakır.
+ * Yapışan üst çubuğun kapladığı yer ayrıca ölçülür ve köke yazılır (`kaydirmaPayi.ts`).
+ */
+:is([role='region'], [role='tabpanel'], [role='group'], [role='document'])[tabindex] {
+  scroll-margin-block-start: calc(var(--sp-odak-kalinlik) + var(--sp-bosluk-b2));
+}
+
+html[data-klavye='acik']
+  :is(
+    [role='region'],
+    [role='tabpanel'],
+    [role='group'],
+    [role='document']
+  )[tabindex]:focus-visible {
+  box-shadow: 0 calc(var(--sp-odak-kalinlik) * -1) 0 0 var(--sp-odak-renk) !important;
+  border-start-start-radius: 0 !important;
+  border-start-end-radius: 0 !important;
+  transition: none !important;
+}
+
 /* 4. Tek istisna: zorunlu renk modu ve klavye modu birlikte açık. */
 @media (forced-colors: active) {
   html[data-klavye='acik'] :focus-visible {

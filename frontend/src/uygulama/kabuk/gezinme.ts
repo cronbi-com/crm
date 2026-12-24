@@ -54,7 +54,17 @@ const SATIS_AYAR_KIMLIKLERI = new Set([
   'crm-denetim-kaydi',
   'crm-abonelik',
   'crm-baglantilar',
+  'crm-yapay-zeka',
 ]);
+
+/** "Yapay zekâ" ayar sayfası. Menüde yalnız sistem yöneticisine görünür. */
+export const YAPAY_ZEKA_KIMLIGI = 'crm-yapay-zeka';
+
+/** Rolden bağımsız, sunucunun ayrıca verdiği izinler. */
+export interface EkIzinler {
+  /** Kullanıcı sistem yöneticisiyse doğrudur. Cevabı sunucu verir, rol adından çıkarılmaz. */
+  yapayZekaAyari?: boolean;
+}
 
 export interface GezinmeModeli {
   telefonSekmeleri: TelefonSekmesi[];
@@ -106,7 +116,14 @@ function oge(kimlik: string, etiket: string, ay: string): GezinmeOgesi {
   return { kimlik, yol: yolBul(kimlik, ay), etiket };
 }
 
-export function gezinmeModeli(rol: Rol, t: Cevirmen, ay: string): GezinmeModeli {
+export function gezinmeModeli(
+  rol: Rol,
+  t: Cevirmen,
+  ay: string,
+  ekIzinler: EkIzinler = {},
+): GezinmeModeli {
+  // Menünün ilk öğesi "Dashboard", ikinci öğesi "Bugün" olur. Sıra her kabukta aynıdır.
+  const dashboard = oge('dashboard', t('ortak:gezinme.dashboard'), ay);
   const bugun = oge('bugun', t('ortak:gezinme.bugun'), ay);
   const hakedis = oge('hakedis-aylar', t('ortak:gezinme.hakedis'), ay);
   const musteriler = oge('musteriler', t('ortak:gezinme.musteriler'), ay);
@@ -131,7 +148,7 @@ export function gezinmeModeli(rol: Rol, t: Cevirmen, ay: string): GezinmeModeli 
       ])
     : [];
 
-  const satis = gorunur([
+  const rolunSatisOgeleri = gorunur([
     oge('crm-adaylar', t('ortak:gezinme.crmAdaylar'), ay),
     oge('crm-firsatlar', t('ortak:gezinme.crmFirsatlar'), ay),
     oge('crm-kisiler', t('ortak:gezinme.crmKisiler'), ay),
@@ -151,6 +168,10 @@ export function gezinmeModeli(rol: Rol, t: Cevirmen, ay: string): GezinmeModeli 
     oge('crm-abonelik', t('ortak:gezinme.crmAbonelik'), ay),
     oge('crm-baglantilar', t('ortak:gezinme.crmBaglantilar'), ay),
   ]);
+  // Bu öğe rol listesinden gelmez. Sunucu kullanıcıyı sistem yöneticisi saydıysa eklenir.
+  const satis = ekIzinler.yapayZekaAyari
+    ? [...rolunSatisOgeleri, oge(YAPAY_ZEKA_KIMLIGI, t('ortak:gezinme.crmYapayZeka'), ay)]
+    : rolunSatisOgeleri;
 
   const destekOgeleri = satis.filter((o) => DESTEK_KIMLIKLERI.has(o.kimlik));
   const ayarOgeleri = satis.filter((o) => SATIS_AYAR_KIMLIKLERI.has(o.kimlik));
@@ -169,30 +190,28 @@ export function gezinmeModeli(rol: Rol, t: Cevirmen, ay: string): GezinmeModeli 
 
   const genel = gorunur([
     oge('asistan', t('ortak:gezinme.asistan'), ay),
+    oge('sohbet', t('ortak:gezinme.sohbet'), ay),
     oge('yardim', t('ortak:gezinme.yardim'), ay),
     oge('profil', t('ortak:gezinme.profil'), ay),
   ]);
 
-  // Ağı görmeyen rolde telefonun üçüncü sekmesi "Ödemeler" olur.
-  const ucuncuSekme: GezinmeOgesi | undefined = ag[0]
-    ? oge('ag', t('ortak:gezinme.agim'), ay)
-    : gorunur([odemeler])[0];
   const isler = gorunur([musteriler, baglantilar, odemeler, belgeler]);
 
   return {
+    // Telefonda dört sekme sığar: iki ana sayfa, hakediş ve "Daha fazla".
+    // Ağ ve ödemeler "Daha fazla" listesindedir.
     telefonSekmeleri: [
-      bugun,
-      hakedis,
-      ...(ucuncuSekme ? [ucuncuSekme] : []),
+      ...gorunur([dashboard, bugun, hakedis]),
       { kimlik: DAHA_FAZLA_KIMLIGI, yol: null, etiket: t('ortak:kabuk.dahaFazla') },
     ],
     dahaFazla: [
-      ...isler.filter((o) => o.kimlik !== ucuncuSekme?.kimlik),
+      ...ag.map((o) => ({ ...o, etiket: t('ortak:gezinme.agim') })),
+      ...isler,
       ...satis,
       ...yonetim,
       ...genel,
     ],
-    masaustuAna: [...gorunur([bugun, hakedis]), ...ag, ...isler],
+    masaustuAna: [...gorunur([dashboard, bugun, hakedis]), ...ag, ...isler],
     satis,
     satisGruplari,
     yonetim,

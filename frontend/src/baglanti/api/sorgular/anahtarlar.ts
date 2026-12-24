@@ -107,4 +107,10 @@ export const sorguAnahtari = {
   crmEpostaImzasi: () => ['crm', 'eposta-imzasi'] as const,
   /** Kullanıcının e-posta ve takvim bağlantıları. */
   crmBaglantilar: () => ['crm', 'baglantilar'] as const,
+  /** Yapay zekâ ayar ekranının bütün anahtarları bu önekle başlar. Yazma sonrası bu önek yenilenir. */
+  yapayZeka: () => ['yapay-zeka'] as const,
+  /** Ayar ekranının verisi. Menü de aynı anahtarı kullanır: 403 gelirse menü öğesi görünmez. */
+  yapayZekaAyarlari: () => ['yapay-zeka', 'ayarlar'] as const,
+  yapayZekaKullanimi: (gunSayisi: number) => ['yapay-zeka', 'kullanim', gunSayisi] as const,
+  yapayZekaGecisleri: (sayfa: number) => ['yapay-zeka', 'gecisler', sayfa] as const,
 };

@@ -28,13 +28,13 @@
 }
 
 /*
- * İskelet parıltısı (shimmer) her parçada önce görünür.
- * Parıltı yavaş başlar ve yavaş biter. Eğri hareket tokenından gelir.
+ * İskelet parıltısı (shimmer) süren bir döngüdür, durum değişimi değildir.
+ * Bir tur, katman açılış süresinin altı katıdır. Eğri hareket tokenından gelir.
  */
 @media (prefers-reduced-motion: no-preference) {
   .kok :global(.ant-skeleton-active .ant-skeleton-title),
   .kok :global(.ant-skeleton-active .ant-skeleton-paragraph > li) {
-    animation-duration: calc(var(--sp-sure-sahne-acilis) * 3);
+    animation-duration: calc(var(--sp-sure-uzun-acilis) * 6);
     animation-timing-function: var(--sp-egri);
   }
 }

@@ -1,0 +1,390 @@
+/*
+ * Dashboard sayfası. Bütün değerler merkezi tokenlardan gelir. Sabit renk yoktur.
+ * Kırılma noktasını içeriğin genişliği belirler. Bu yüzden kapsayıcı sorgusu kullanılır.
+ * Rakamlar tek yüzeyde durur. Hücreleri ince çizgi ayırır. Kutu içinde kutu yoktur.
+ */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+/*
+ * Dönem bloğu. Dar alanda sıra şöyledir: özet cümlesi, dönem seçimi, dönemin günleri.
+ * Böylece telefonun ilk ekranında cevap ve dönem seçimi birlikte görünür.
+ * Geniş alanda cümle solda, seçim sağda durur.
+ */
+.donem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'ozet'
+    'secim'
+    'metin';
+  justify-items: start;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.donemSecimi {
+  grid-area: secim;
+  max-inline-size: 100%;
+}
+
+.donemMetni {
+  grid-area: metin;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+/* Durum satırı boşken yer tutmaz. Böylece metin gelince sayfa az oynar. */
+.donemMetni > [role='status']:empty {
+  display: none;
+}
+
+.ozet {
+  grid-area: ozet;
+  margin: 0;
+  max-inline-size: 44rem;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.cumle,
+.ikincil {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.ikincil {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.bolumBasligi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--sp-bosluk-b3);
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.bolumEki {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/*
+ * Rakam şeridi. Hücreler satırı doldurur. Bu yüzden boyları eşit kalır ve boş hücre kalmaz.
+ * Hücreleri ince çizgi ayırır. Çizgi, hücrelerin arasından görünen ayırıcı rengidir.
+ * Şerit köşeleri için içeriği kırpar. Klavye odak çizgisi bağlantının altına çizilir.
+ * Bu yüzden bağlantı hücrenin altına değmez. Çizgi hücrenin içinde kalır ve kırpılmaz.
+ */
+.gostergeler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  min-inline-size: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-ayirici);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.gosterge {
+  display: flex;
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+  padding-block-end: calc(var(--sp-odak-kalinlik) + var(--sp-odak-aralik));
+  background: var(--sp-renk-yuzey);
+}
+
+.hucre {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b4);
+  color: var(--sp-renk-metin);
+  text-decoration: none;
+}
+
+a.hucre {
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+@media (hover: hover) {
+  a.hucre:hover {
+    background: var(--sp-renk-zemin);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+.gostergeBasligi {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.deger {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+/* Değişim rozeti. Yön simgeyle ve sözle, işin anlamı renkle anlatılır. */
+.degisim {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--sp-bosluk-b1);
+  max-inline-size: 100%;
+  padding: 0 var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.degisim[data-ton='iyi'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.degisim[data-ton='kotu'] {
+  background: var(--sp-durum-hata-zemin);
+  color: var(--sp-durum-hata-metin);
+}
+
+.degisimIkonu {
+  flex: none;
+}
+
+.gostergeCumlesi {
+  margin-block-start: var(--sp-bosluk-b1);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.onceki {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+/* Bağlantı metni hücrenin altına yaslanır. Böylece bir satırdaki bağlantılar aynı hizada durur. */
+.hucreBaglantisi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  margin-block-start: auto;
+  padding-block-start: var(--sp-bosluk-b2);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.grafikler,
+.ikili {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-oge-arasi);
+  align-items: start;
+  min-inline-size: 0;
+}
+
+.kart,
+.kararlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+/*
+ * Grafik tablosu. Dar kartta değer listesi, geniş kartta tablo görünür.
+ * Değer listesinde ad üstte, değerler etiketleriyle altta yan yana durur.
+ */
+.tabloGenis {
+  display: none;
+  min-inline-size: 0;
+}
+
+.tabloDar {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-inline-size: 0;
+}
+
+.degerSatiri {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  padding-block: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.degerSatiri + .degerSatiri {
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+.degerAdi {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.degerCiftleri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b5);
+  margin: 0;
+}
+
+.degerCifti {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.degerCifti dt {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.degerCifti dd {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.kart {
+  container-type: inline-size;
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.kartBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.yan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Aynı satırdaki grafik kartları eşit boydadır. Kartın bağlantısı alta yaslanır. */
+.grafikler {
+  align-items: stretch;
+}
+
+.kart > .baglanti {
+  margin-block-start: auto;
+}
+
+@container (min-width: 26rem) {
+  .tabloGenis {
+    display: block;
+  }
+
+  .tabloDar {
+    display: none;
+  }
+}
+
+@container (min-width: 30rem) {
+  .ozet {
+    font-size: var(--sp-yazi-baslik3);
+    font-weight: var(--sp-agirlik-orta);
+  }
+}
+
+@container (min-width: 40rem) {
+  .donem {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'ozet secim'
+      'metin secim';
+    column-gap: var(--sp-bosluk-b5);
+  }
+}
+
+/* Grafikler iki sütun olur. Tek kalan son grafik bütün satırı alır. */
+@container (min-width: 56rem) {
+  .grafikler,
+  .ikili[data-tek='hayir'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grafikler > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .ikili[data-tek='evet'] {
+    max-inline-size: 44rem;
+  }
+}

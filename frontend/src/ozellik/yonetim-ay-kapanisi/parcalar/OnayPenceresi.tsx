@@ -40,7 +40,7 @@ export function OnayPenceresi({
       maskClosable={!bekliyor}
       closable={!bekliyor}
       keyboard={!bekliyor}
-      focusTriggerAfterClose={false}
+      focusable={{ focusTriggerAfterClose: false }}
       afterClose={kapandi}
       footer={
         <div className={stiller.altlik}>

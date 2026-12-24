@@ -201,10 +201,14 @@
   vertical-align: top;
 }
 
-/* Satır açma düğmesi dokunma alanı kadar büyüktür. */
+/*
+ * Satır açma düğmesi dokunma alanı kadar büyüktür.
+ * antd düğmeyi yüzde 94'e küçültür. Küçültme kalkar: 44 piksellik düğme 41 piksel çizilmez.
+ */
 .tablo :global(.ant-table-row-expand-icon) {
   inline-size: var(--sp-dokunma-alani);
   block-size: var(--sp-dokunma-alani);
+  transform: none;
   border: 0;
   border-radius: var(--sp-yaricap-orta);
   background: var(--sp-renk-yuzey-ikincil);

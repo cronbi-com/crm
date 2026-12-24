@@ -17,7 +17,8 @@ import {
   FileTextOutlined,
   FormOutlined,
   HistoryOutlined,
-  HomeOutlined,
+  CarryOutOutlined,
+  DashboardOutlined,
   LineChartOutlined,
   MailOutlined,
   MessageOutlined,
@@ -29,6 +30,7 @@ import {
   RobotOutlined,
   SafetyCertificateOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
   UserAddOutlined,
   UserOutlined,
   UserSwitchOutlined,
@@ -41,7 +43,8 @@ import type { ReactNode } from 'react';
  * Okumakta zorlanan kişi sayfayı ikondan da tanır.
  */
 export const MENU_IKONLARI: Record<string, ReactNode> = {
-  bugun: <HomeOutlined aria-hidden />,
+  dashboard: <DashboardOutlined aria-hidden />,
+  bugun: <CarryOutOutlined aria-hidden />,
   'hakedis-aylar': <WalletOutlined aria-hidden />,
   ag: <ApartmentOutlined aria-hidden />,
   musteriler: <TeamOutlined aria-hidden />,
@@ -66,6 +69,7 @@ export const MENU_IKONLARI: Record<string, ReactNode> = {
   'crm-denetim-kaydi': <HistoryOutlined aria-hidden />,
   'crm-abonelik': <SafetyCertificateOutlined aria-hidden />,
   'crm-baglantilar': <ApiOutlined aria-hidden />,
+  'crm-yapay-zeka': <ThunderboltOutlined aria-hidden />,
   'yonetim-kararlar': <CheckSquareOutlined aria-hidden />,
   'yonetim-ay-kapanisi': <CalendarOutlined aria-hidden />,
   'yonetim-odemeler': <BankOutlined aria-hidden />,
@@ -75,6 +79,7 @@ export const MENU_IKONLARI: Record<string, ReactNode> = {
   'yonetim-senaryolar': <ExperimentOutlined aria-hidden />,
   'yonetim-karlilik': <LineChartOutlined aria-hidden />,
   asistan: <RobotOutlined aria-hidden />,
+  sohbet: <MessageOutlined aria-hidden />,
   yardim: <QuestionCircleOutlined aria-hidden />,
   profil: <UserOutlined aria-hidden />,
 };

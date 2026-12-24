@@ -52,6 +52,7 @@ ADIM_GOREVI = (
     "Aşağıdaki kayıt için kullanıcının yapabileceği en çok üç sıradaki adımı önerin. "
     "Her öneri tek bir iş söylesin. `neden` alanına öneriyi kayıttaki hangi bilgiden çıkardığınızı tek cümleyle yazın. "
     "`alanlar` alanına dayandığınız kayıt alanlarının adlarını yazın. Yalnız `kayit` bloğundaki alan adlarını kullanın. "
+    "Tarihi `24 Aralık 2026` biçiminde yazın. "
     "Kayıtta dayanak yoksa boş liste dönün. Siz işlem yapmazsınız: yalnız önerirsiniz."
 )
 ADIM_CIKTISI = {

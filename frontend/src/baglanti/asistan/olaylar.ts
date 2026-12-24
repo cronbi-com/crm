@@ -49,6 +49,12 @@ export interface AracAdimiOlayi extends AsistanAdimOlayi {
 /** Cevabın nasıl üretildiği. `kural` yapay zekâ kullanılmadı demektir. */
 export type AsistanUretimi = 'kural' | 'yapay_zeka';
 
+/** Sunucunun üretim adını ekranın adına çevirir. Yeni sunucu `model`, eski sunucu `yapay_zeka` yazar. */
+export function uretimAdi(deger: unknown): AsistanUretimi | null {
+  if (deger === 'model' || deger === 'yapay_zeka') return 'yapay_zeka';
+  return deger === 'kural' ? 'kural' : null;
+}
+
 /** Bitti olayı cevabın üretimini ve zamanını taşır. `sonuc` yoksa `tamam` sayılır. */
 export interface AyrintiliBittiOlayi extends AsistanBittiOlayi {
   uretim: AsistanUretimi;

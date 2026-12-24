@@ -1,88 +1,9 @@
 /*
- * Ana geçiş. Eski ve yeni içerik aynı hücrede üst üste durur.
- * Hareket yavaş başlar ve yavaş biter (varsayılan easeInOut). Saydamlık değişmez.
- * Giriş kaydırma ve kırpmayla açılır. Çıkış ters yönde kayar ve kapanır.
+ * Yerinde değişim. Kap sabittir, içinde her zaman tek içerik durur.
+ * Giriş hareketi ortak kalıptan gelir: `tasarim/hareket.css` içindeki `[data-gecis='belir']`.
+ * Bu dosya hareket yazmaz.
  */
-.kap {
-  display: grid;
+.kap,
+.icerik {
   min-inline-size: 0;
-}
-
-.kap > * {
-  grid-area: 1 / 1;
-  min-inline-size: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .kap[data-tur='panel'] > .giren {
-    animation: panelGir var(--sp-sure-sahne-acilis) var(--sp-egri) backwards;
-  }
-
-  .kap[data-tur='panel'] > .cikan {
-    pointer-events: none;
-    animation: panelCik var(--sp-sure-sahne-kapanis) var(--sp-egri) both;
-  }
-
-  .kap[data-tur='icerik'] > .giren {
-    animation: icerikGir var(--sp-sure-sahne-acilis) var(--sp-egri) backwards;
-  }
-
-  .kap[data-tur='icerik'] > .cikan {
-    pointer-events: none;
-    animation: icerikCik var(--sp-sure-sahne-kapanis) var(--sp-egri) both;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cikan {
-    display: none;
-  }
-}
-
-@keyframes panelGir {
-  from {
-    transform: translateX(var(--sp-bosluk-b6));
-    clip-path: inset(0 0 0 16% round var(--sp-yaricap-buyuk));
-  }
-
-  to {
-    transform: translateX(0);
-    clip-path: inset(0 0 0 0 round var(--sp-yaricap-buyuk));
-  }
-}
-
-@keyframes panelCik {
-  from {
-    transform: translateX(0);
-    clip-path: inset(0 0 0 0 round var(--sp-yaricap-buyuk));
-  }
-
-  to {
-    transform: translateX(calc(-1 * var(--sp-bosluk-b5)));
-    clip-path: inset(0 100% 0 0 round var(--sp-yaricap-buyuk));
-  }
-}
-
-@keyframes icerikGir {
-  from {
-    transform: translateY(var(--sp-bosluk-b4));
-    clip-path: inset(0 0 12% 0);
-  }
-
-  to {
-    transform: translateY(0);
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-@keyframes icerikCik {
-  from {
-    transform: translateY(0);
-    clip-path: inset(0 0 0 0);
-  }
-
-  to {
-    transform: translateY(calc(-1 * var(--sp-bosluk-b3)));
-    clip-path: inset(0 0 100% 0);
-  }
 }

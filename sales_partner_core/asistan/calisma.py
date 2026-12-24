@@ -23,6 +23,8 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, denetim_yaz
 from sales_partner_core.yapay_zeka import asistan_uyumu
 
 BITMIS = ("tamam", "durduruldu", "hata")
+# Modele giden önceki soru ve cevap sayısı.
+GECMIS_EN_COK = 4
 
 
 class CalismaBitti(Exception):
@@ -92,6 +94,25 @@ def _calisma_al(kod: str, b: Baglam):
     return c
 
 
+def gecmis(b: Baglam, kod) -> list[dict]:
+    """Aynı konuşmanın önceki soru ve cevapları, eskiden yeniye. Zincir en çok `GECMIS_EN_COK` çalışmadır.
+
+    Zinciri istemci yalnız son çalışmanın koduyla başlatır. Metinler sunucunun kendi kaydından okunur.
+    Başkasının, başka projenin ya da başka rolün çalışması zinciri sessizce bitirir.
+    """
+    turlar: list[dict] = []
+    while isinstance(kod, str) and kod and len(turlar) < GECMIS_EN_COK:
+        c = frappe.db.get_value("SP Asistan Calismasi", kod, ["name", "kullanici", "proje", "rol", "soru", "onceki_calisma"], as_dict=True)
+        if not c or not _sahip_mi(c, b) or any(t["kod"] == kod for t in turlar):
+            break
+        parcalar = frappe.get_all("SP Asistan Olayi", filters={"calisma": c.name, "tur": "metin"}, pluck="veri", order_by="sira asc", limit_page_length=0)
+        cevap = "".join(json.loads(p).get("parca") or "" for p in parcalar if p)
+        if cevap:
+            turlar.append({"kod": kod, "soru": c.soru, "cevap": cevap})
+        kod = c.onceki_calisma
+    return [{"soru": t["soru"], "cevap": t["cevap"]} for t in reversed(turlar)]
+
+
 # ---------------------------------------------------------------------------
 # Uçlar
 # ---------------------------------------------------------------------------
@@ -131,6 +152,8 @@ def baslat(govde, idempotency_anahtari: str | None) -> dict:
             "kapsam_ay": kapsam["ay"],
             "kapsam_ortak_kodu": kapsam["ortak_kodu"],
             "adres": (govde.get("adres") if isinstance(govde.get("adres"), str) else None),
+            "acik_kayit": kapsam["acik_kayit"],
+            "onceki_calisma": (govde.get("onceki_calisma")[:140] if isinstance(govde.get("onceki_calisma"), str) else None),
             "son_sira": 0,
             "idempotency_anahtari": anahtar,
             "baslama": now_datetime(),
@@ -197,82 +220,84 @@ def iptal(kod: str) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _adim_yaz(kod: str, b: Baglam, no: int, a: dict, saat: dict, sure_ms: int | None = None) -> None:
+    """Bir adımın başladığını ya da bittiğini yazar. Biten adım araç kaydına ve denetim kaydına da girer."""
+    if a["durum"] == "basladi":
+        saat[no] = time.monotonic()
+        olay_ekle(kod, "adim", {"adim": {"adim_no": no, "arac": a["arac"], "durum": "basladi", "aciklama": a["aciklama"], "girdi": a["girdi"]}})
+        return
+    if sure_ms is None:
+        sure_ms = int((time.monotonic() - saat[no]) * 1000)
+    frappe.get_doc(
+        {
+            "doctype": "SP Arac Cagrisi",
+            "calisma": kod,
+            "adim": no,
+            "arac": a["arac"],
+            "aciklama": a["aciklama"],
+            "girdi": json.dumps(a["girdi"], ensure_ascii=False),
+            "sonuc": json.dumps({"ozet": a["sonuc"]}, ensure_ascii=False),
+            "durum": a["durum"],
+            "sure_ms": sure_ms,
+            "kullanici": b.kullanici,
+            "zaman": now_datetime(),
+        }
+    ).insert(ignore_permissions=True)
+    denetim_yaz(
+        b,
+        "arac.cagri",
+        "SP Arac Cagrisi",
+        f"{kod}-A{no}",
+        f"{a['arac']} aracı çalıştı. Durum: {a['durum']}.",
+        {"girdi": a["girdi"], "sonuc": a["sonuc"]},
+    )
+    frappe.db.commit()
+    adim = {"adim_no": no, **{ad: a[ad] for ad in ("arac", "durum", "aciklama", "girdi", "sonuc")}}
+    olay_ekle(kod, "adim", {"adim": adim})
+
+
 def yurut(kod: str) -> None:
-    """Kurallı cevabı olaylara çevirir. Durdurulan çalışmada sessizce biter."""
+    """Cevabı olaylara çevirir. Durdurulan çalışmada sessizce biter."""
     c = frappe.get_doc("SP Asistan Calismasi", kod)
     b = Baglam(kullanici=c.kullanici, ad=c.kullanici, rol=c.rol, proje=c.proje, ortak_kodu=c.ortak_kodu or None)
     try:
         _gecikme(0.8)
         olay_ekle(kod, "durum", {"asama": "calisiyor"}, yeni_durum="calisiyor")
-        kapsam = {"ay": c.kapsam_ay, "ortak_kodu": c.kapsam_ortak_kodu or None}
+        kapsam = {"ay": c.kapsam_ay, "ortak_kodu": c.kapsam_ortak_kodu or None, "acik_kayit": c.acik_kayit or None}
         baslangic = time.monotonic()
         cevap = kurallar.cevapla(b, c.soru, c.kip or "sor", kapsam)
         sure_ms = int((time.monotonic() - baslangic) * 1000)
-        # Hazır anahtar varsa cevabın metnini model yazar. Bu anda bekleyen yazı yoktur: her olay kesinleşti.
+        saat: dict[int, float] = {}
+        # Hazır anahtar varsa soruyu model cevaplar. Bu anda bekleyen yazı yoktur: her olay kesinleşti.
         # Yapay zekâ katmanı durum ve kullanım yazılarını kendisi kesinleştirir.
-        yazilan = canli.cevabi_yaz(b, c.soru, c.kip or "sor", cevap)
+        yazilan = canli.cevabi_yaz(
+            b, c.soru, c.kip or "sor", cevap, kapsam, c.adres, gecmis(b, c.onceki_calisma), bildir=lambda no, a: _adim_yaz(kod, b, no, a, saat)
+        )
+        modelden = yazilan["uretim"] == canli.URETIM_MODEL
+        bekle = (lambda carpan: None) if modelden else _gecikme
         bitis_bilgisi = {"sonuc": "tamam", "uretim": yazilan["uretim"], "zaman": kurallar.zaman(), **yazilan["ek"]}
-
-        for no, a in enumerate(cevap["adimlar"], start=1):
-            _gecikme(0.5)
-            olay_ekle(
-                kod,
-                "adim",
-                {"adim": {"adim_no": no, "arac": a["arac"], "durum": "basladi", "aciklama": a["aciklama"], "girdi": a["girdi"]}},
-            )
-            frappe.get_doc(
-                {
-                    "doctype": "SP Arac Cagrisi",
-                    "calisma": kod,
-                    "adim": no,
-                    "arac": a["arac"],
-                    "aciklama": a["aciklama"],
-                    "girdi": json.dumps(a["girdi"], ensure_ascii=False),
-                    "sonuc": json.dumps({"ozet": a["sonuc"]}, ensure_ascii=False),
-                    "durum": a["durum"],
-                    "sure_ms": sure_ms,
-                    "kullanici": b.kullanici,
-                    "zaman": now_datetime(),
-                }
-            ).insert(ignore_permissions=True)
-            denetim_yaz(
-                b,
-                "arac.cagri",
-                "SP Arac Cagrisi",
-                f"{kod}-A{no}",
-                f"{a['arac']} aracı çalıştı. Durum: {a['durum']}.",
-                {"girdi": a["girdi"], "sonuc": a["sonuc"]},
-            )
-            frappe.db.commit()
-            _gecikme(2)
-            olay_ekle(
-                kod,
-                "adim",
-                {
-                    "adim": {
-                        "adim_no": no,
-                        "arac": a["arac"],
-                        "durum": a["durum"],
-                        "aciklama": a["aciklama"],
-                        "girdi": a["girdi"],
-                        "sonuc": a["sonuc"],
-                    }
-                },
-            )
+        # Modelin çalıştırdığı adımlar yazıldı. Kuralların adımları burada yazılır.
+        for no, a in enumerate(yazilan["adimlar"], start=1):
+            if no in saat:
+                continue
+            bekle(0.5)
+            _adim_yaz(kod, b, no, {**a, "durum": "basladi"}, saat)
+            bekle(2)
+            _adim_yaz(kod, b, no, a, saat, sure_ms)
         for parca in _metin_parcalari(yazilan["metin"]):
-            _gecikme(0.15)
+            bekle(0.15)
             olay_ekle(kod, "metin", {"parca": parca})
-        for kart in cevap["kartlar"]:
+        for kart in yazilan["kartlar"]:
             if kart["katalog_kimligi"] != "kaynak":
-                _gecikme(0.4)
+                bekle(0.4)
                 olay_ekle(kod, "kart", {"kart": kart})
-        for kaynak in cevap["kaynaklar"]:
-            _gecikme(0.2)
+        for kaynak in yazilan["kaynaklar"]:
+            bekle(0.2)
             olay_ekle(kod, "kaynak", {"kaynak": kaynak})
-        if cevap.get("karar"):
-            _gecikme(0.25)
-            olay_ekle(kod, "karar_gerekli", {"karar": cevap["karar"]})
-        _gecikme(0.25)
+        if yazilan["karar"]:
+            bekle(0.25)
+            olay_ekle(kod, "karar_gerekli", {"karar": yazilan["karar"]})
+        bekle(0.25)
         olay_ekle(
             kod,
             "bitti",

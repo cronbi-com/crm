@@ -26,7 +26,7 @@ export const tanim: KatalogTanimi = {
     'Yüklenirken iskelet parıltısının üstünde görünür bir yazı vardır. Alan aria-busy taşır.',
     'Grafiğin özeti ekran okuyucuya okunur. Tablo sekmesi aynı veriyi yazıyla verir.',
     'Neden ve sonuç çiftleri numaralı listedir. Her çiftte neden ve sonuç ayrı satırdır.',
-    'İçerik Gecis ile kayarak gelir. Az hareket tercihinde içerik hemen değişir.',
+    'İçerik gelince hemen değişir ve kısa bir girişle görünür. Az hareket tercihinde giriş yoktur.',
   ],
   ai: {
     anlam: 'Bir kaydın grafik, tablo ve neden ile sonuç raporu.',

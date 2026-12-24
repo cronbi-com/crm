@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ROLLER } from '@/baglanti/oturum';
 import { ADRESLER } from '@/uygulama/adresler';
-import { adresGorunurMu, gorunurAdresler, ROL_ADRESLERI } from './rolGezinmesi';
+import {
+  adresGorunurMu,
+  gorunurAdresler,
+  ROL_ADRESLERI,
+  SISTEM_YONETICISI_ADRESLERI,
+} from './rolGezinmesi';
 
 const yonetimAdresleri = ADRESLER.filter((a) => a.bolum === 'yonetim').map((a) => a.kimlik);
 const acikAdresler = ADRESLER.filter((a) => a.acik).map((a) => a.kimlik);
@@ -17,7 +22,11 @@ describe('rolGezinmesi', () => {
   });
 
   it('gives every closed address to at least one role', () => {
-    const verilen = new Set(ROLLER.flatMap((rol) => [...ROL_ADRESLERI[rol]]));
+    // Sistem yöneticisinin ekranı role bağlı değildir. İzni sunucu verir.
+    const verilen = new Set([
+      ...ROLLER.flatMap((rol) => [...ROL_ADRESLERI[rol]]),
+      ...SISTEM_YONETICISI_ADRESLERI,
+    ]);
     for (const adres of ADRESLER.filter((a) => !a.acik)) {
       expect(verilen.has(adres.kimlik), adres.kimlik).toBe(true);
     }
@@ -71,6 +80,7 @@ describe('rolGezinmesi', () => {
     const sira = ADRESLER.map((a) => a.kimlik);
     const gorunen = gorunurAdresler('muhasebe').map((a) => a.kimlik);
     expect(gorunen).toEqual([...gorunen].sort((a, b) => sira.indexOf(a) - sira.indexOf(b)));
-    expect(gorunen[0]).toBe('bugun');
+    // Menünün ilk öğesi Dashboard, ikinci öğesi "Bugün" olur.
+    expect(gorunen.slice(0, 2)).toEqual(['dashboard', 'bugun']);
   });
 });

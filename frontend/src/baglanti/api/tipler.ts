@@ -75,6 +75,151 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/bugun': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bugün sayfasının çerçevesini getirir.
+     * @description Günün tarihini, özet cümlesini, tek ana eylemi ve rolün gördüğü bölümlerin listesini döner.
+     *     Sayfa "Bugün ne yapmalıyım?" sorusuna cevap verir. Rapor değildir.
+     *     Rol ve proje oturumdan gelir. İstekte rol ya da proje parametresi yoktur.
+     *     Ortak ve ağ lideri yalnız kendi kayıtlarının işlerini alır.
+     *     Sahip ve operasyon projenin işlerini alır. Muhasebe yalnız para işlerini alır.
+     *     Başka projenin kaydı hiçbir cümlede ve sayıda yer almaz.
+     *     Gün boşsa `bolumler` boş gelir ve `bos_gun` dolar.
+     *     Bütün cümleleri ve sayıları sunucu yazar. Ön yüz hesap yapmaz.
+     */
+    get: operations['bugunuGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/bugun/bolumler/{bolum}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bugün sayfasının bir bölümünü getirir.
+     * @description Bölümün satırlarını döner. En çok 7 satır gelir. `toplam` bütün işlerin sayısıdır.
+     *     Fazlası için `tumu` bağlantısı süzülmüş listeyi açar.
+     *     Her satır işin ne olduğunu, hangi kayda ait olduğunu ve durumunu söyler.
+     *     Sıra sunucunun sırasıdır. Geciken işlerde en çok geciken öncedir.
+     *     "Bugünün işleri" bölümünde saatli işler saat sırasıyla önce, saatsiz işler sonra gelir.
+     *     Rolün görmediği bölüm 404 döner. Rol ve proje oturumdan gelir.
+     */
+    get: operations['bugunBolumunuGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/dashboard': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Dashboard sayfasının çerçevesini getirir.
+     * @description Dönemi, dönemin özet cümlesini ve rolün gördüğü parçaları döner.
+     *     Sayfa "İş nasıl gidiyor?" sorusuna cevap verir.
+     *     Rol ve proje oturumdan gelir. Ortak yalnız kendi rakamlarını görür.
+     *     Sahip ve operasyon projenin rakamlarını görür. Muhasebe yalnız para rakamlarını görür.
+     *     Bütün cümleleri ve sayıları sunucu yazar. Ön yüz hesap yapmaz.
+     */
+    get: operations['dashboardGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/dashboard/gostergeler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Dönemin ana rakamlarını getirir.
+     * @description Her rakamın değeri, cümlesi ve önceki döneme göre değişimi vardır.
+     *     Önceki dönem, bir önceki haftanın, ayın ya da çeyreğin aynı gün sayısıdır.
+     *     Her rakam özetlediği listeye ya da rapora bağlanır.
+     *     Rol yalnız kendi rakamlarını alır. Ortak yalnız kendi kayıtlarından hesaplanan rakamları alır.
+     */
+    get: operations['dashboardGostergeleriniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/dashboard/grafikler/{grafik}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Dashboard sayfasının bir grafiğini getirir.
+     * @description Grafiğin özet cümlesini, serilerini ve aynı verinin tablosunu döner.
+     *     Veri yoksa `bos_cumle` dolar ve seriler boş gelir.
+     *     Rolün görmediği grafik 404 döner. Örneğin ortak "temsilciler" grafiğini görmez.
+     */
+    get: operations['dashboardGrafiginiGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/dashboard/hakedis': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Dashboard sayfasının hakediş bölümünü getirir.
+     * @description Dönemin bittiği ayın hakediş özetini döner.
+     *     Yönetim ekibi ortaklara ödenecek tutarı, şirkete kalanı, tahsilatı, türlere göre dağılımı,
+     *     ay kapanışını ve bekleyen kararları rolüne göre alır.
+     *     Ortak ve ağ lideri yalnız kendi hakedişini ve ödeme gününü alır.
+     *     Rol bu bölümü görmüyorsa 404 döner.
+     */
+    get: operations['dashboardHakedisiniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/yetkiler': {
     parameters: {
       query?: never;
@@ -2746,6 +2891,218 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/yapay-zeka/durum': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Yapay zekâ kullanılabilir mi?
+     * @description Oturumu açık her rol okur. Yanıt üç alan taşır: kullanılabilirlik, neden kodu ve cümle. Cümleyi sunucu yazar.
+     */
+    get: operations['yapayZekaDurumuGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/yapay-zeka/ayarlar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Ayar ekranının bütün verisini getirir.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Yanıt genel durumu, sağlayıcıları, anahtarları ve eklenebilir sağlayıcıları taşır. Anahtarın değeri yanıtta yoktur. Yalnız etiket ve son dört harf vardır.
+     */
+    get: operations['yapayZekaAyarlariGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Ana şalteri ve günlük sınırları değiştirir.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Hata kodları: `govde-gecersiz`, `etkin-gecersiz`, `sinir-gecersiz`, `degisiklik-yok`. Yanıt yeni ayarlardır.
+     */
+    patch: operations['yapayZekaAyarlariDegistir'];
+    trace?: never;
+  };
+  '/yapay-zeka/saglayicilar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sağlayıcı ekler.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Bilinen sağlayıcıda yalnız `kod` yeter. Özel sağlayıcıda konuşma biçimi ve adres de gerekir. Hata kodları: `kod-gecersiz`, `saglayici-gecersiz`, `model-gecersiz`. Sağlayıcı zaten ekliyse 409 ve `saglayici-var` döner. Yanıt yeni ayarlardır.
+     */
+    post: operations['yapayZekaSaglayiciEkle'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/yapay-zeka/saglayicilar/sira': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Sağlayıcıların sırasını yazar.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Listenin ilk açık sağlayıcısı birincil olur. Liste bütün sağlayıcıları birer kez taşır. Taşımazsa 400 ve `sira-gecersiz` döner. Yanıt yeni ayarlardır.
+     */
+    put: operations['yapayZekaSaglayiciSirasiniYaz'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/yapay-zeka/saglayicilar/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Anahtarı olmayan sağlayıcıyı siler.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Sağlayıcının anahtarı varsa 409 ve `anahtar-var` döner. Önce anahtarlar silinir. Sağlayıcı yoksa 404 ve `saglayici-yok` döner.
+     */
+    delete: operations['yapayZekaSaglayiciSil'];
+    options?: never;
+    head?: never;
+    /**
+     * Sağlayıcıyı açar, kapatır ve ayarını değiştirir.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Adres ve kademe modelleri de buradan değişir. Bilinen sağlayıcının konuşma biçimi değişmez: 409 ve `api-degismez` döner. Hata kodları: `etkin-gecersiz`, `model-gecersiz`, `saglayici-gecersiz`, `degisiklik-yok`. Sağlayıcı yoksa 404 ve `saglayici-yok` döner.
+     */
+    patch: operations['yapayZekaSaglayiciDegistir'];
+    trace?: never;
+  };
+  '/yapay-zeka/saglayicilar/{kod}/anahtarlar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sağlayıcıya anahtar ekler.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Bir sağlayıcıya istenen sayıda anahtar eklenir. Anahtarın değeri `api_key` alanıyla gider ve hiçbir yanıtta dönmez. Bilinen sağlayıcıya ilk anahtar eklenince sağlayıcı kendiliğinden eklenir. Hata kodları: `govde-gecersiz`, `etiket-gecersiz`, `anahtar-gecersiz`, `model-gecersiz`. Aynı etiket varsa 409 ve `etiket-var` döner.
+     */
+    post: operations['yapayZekaAnahtarEkle'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/yapay-zeka/anahtarlar/{kimlik}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Anahtarı siler.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Frappe ekranındaki anahtar buradan silinmez: 409 ve `frappe-anahtari` döner. Anahtar yoksa 404 ve `anahtar-yok` döner.
+     */
+    delete: operations['yapayZekaAnahtarSil'];
+    options?: never;
+    head?: never;
+    /**
+     * Anahtarı değiştirir ya da yeniden açar.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. `api_key` gönderilirse değer yenilenir ve durum sıfırlanır. `yeniden_ac` doğruysa tükenen ya da geçersiz anahtar yeniden hazır olur. Frappe ekranındaki anahtarda yalnız `yeniden_ac` çalışır. Başka değişiklikte 409 ve `frappe-anahtari` döner. Aynı etiket varsa 409 ve `etiket-var` döner.
+     */
+    patch: operations['yapayZekaAnahtarDegistir'];
+    trace?: never;
+  };
+  '/yapay-zeka/anahtarlar/{kimlik}/dene': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Anahtarı küçük bir canlı istekle dener.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Sağlayıcıya gerçek ve küçük bir istek gider. Sonuç sınıflandırılmış döner. Sağlayıcının ham iletisi dönmez. Yanıt anahtarın yeni durumunu da taşır.
+     */
+    post: operations['yapayZekaAnahtarDene'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/yapay-zeka/kullanim': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Son günlerin kullanım özetini getirir.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Özet proje, kullanıcı, özellik, sağlayıcı, model ve sonuca göre satır taşır. İstek ve cevap içeriği yoktur.
+     */
+    get: operations['yapayZekaKullaniminiGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/yapay-zeka/gecisler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Son geçişleri getirir.
+     * @description Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır. Geçiş, bir anahtarın yerini başka bir anahtara bıraktığı andır. Sayfa 50 satırdır. Yeni satır önce gelir. İstek içeriği yoktur.
+     */
+    get: operations['yapayZekaGecisleriniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2874,6 +3231,406 @@ export interface components {
       donus_adresi: string;
       /** @description Kimlik belirtecindeki `nonce` değeriyle karşılaştırılır. */
       nonce: string;
+    };
+    /** @description Uygulamanın içindeki bir sayfaya giden bağlantı. Sunucu adres yazmaz. Sunucu adres tablosundaki kimliği, yol parametrelerini ve süzgeç parametrelerini verir. Ön yüz adresi kendi tablosundan kurar. Böylece aynı bağlantı ana uygulamada ve yönetim panelinin içinde doğru adrese gider. */
+    SayfaBaglantisi: {
+      /**
+       * @description Bağlantının görünen metni. Yalın Türkçedir ve fiille biter.
+       * @example Geciken görevleri açın
+       */
+      metin: string;
+      /**
+       * @description Adres tablosundaki sayfa kimliği.
+       * @example crm-gorevler
+       */
+      adres_kimligi: string;
+      /**
+       * @description Yol parametreleri. Örneğin `talepKodu`. Parametre yoksa boş nesnedir.
+       * @example {
+       *       "talepKodu": "TLP-0003"
+       *     }
+       */
+      parametreler: {
+        [key: string]: string;
+      };
+      /**
+       * @description Süzgeç parametreleri. Liste bu süzgeçle açılır. Süzgeç yoksa boş nesnedir.
+       * @example {
+       *       "durum": "acik"
+       *     }
+       */
+      arama: {
+        [key: string]: string;
+      };
+    };
+    /**
+     * @description "Bugün" sayfasının bölümü.
+     *     once: geciken ve kullanıcıya ait işler.
+     *     isler: bugünün işleri. Saatli işler öncedir.
+     *     bekleyenler: kullanıcının cevabını ya da onayını bekleyen işler.
+     *     yeniler: önceki iş gününden beri gelen kayıtlar.
+     *     para: role göre bu ayın para bilgisi: kazanç, beklenen ödeme, tahsilat ve yapılacak ödeme.
+     * @enum {string}
+     */
+    BugunBolumKimligi: 'once' | 'isler' | 'bekleyenler' | 'yeniler' | 'para';
+    /** @description Kullanıcının rolüne açık olan bir bölüm. Sıra ekrandaki sıradır. */
+    BugunBolumTanimi: {
+      kimlik: components['schemas']['BugunBolumKimligi'];
+      /**
+       * @description Bölümün başlığı.
+       * @example Önce bunlar
+       */
+      baslik: string;
+    };
+    /** @description Günün hiç işi yoksa dolar. Ekran bölümleri çizmez. Yerine bu sakin boş durumu gösterir. */
+    BugunBosGun: {
+      /** @example Bugün bekleyen işiniz yok. */
+      baslik: string;
+      /**
+       * @description Durumu açıklayan cümle.
+       * @example Geciken iş
+       * @example bugünün işi ve yanıt bekleyen iş yok.
+       */
+      cumle: string;
+      /**
+       * @description Sıradaki işi adıyla söyleyen cümle. Sırada iş yoksa boştur.
+       * @example Sıradaki iş: “Marmara Bordro paket alımı” fırsatının kapanış günü 10 Aralık 2026 Perşembe.
+       */
+      siradaki_cumle: string | null;
+      /** @description Sıradaki işin sayfası. Sırada iş yoksa boştur. */
+      baglanti: components['schemas']['SayfaBaglantisi'] | null;
+    };
+    /** @description "Bugün" sayfasının çerçevesi: gün başlığı ve rolün gördüğü bölümlerin listesi. Bölümlerin satırları ayrı uçtan gelir. Böylece her bölüm kendi başına yüklenir ve hata verir. */
+    Bugun: {
+      tarih: components['schemas']['Tarih'];
+      /**
+       * @description Günü tek cümleyle anlatır. Sayıları sunucu sayar.
+       * @example Bugün 2 görüşmeniz
+       * @example 3 göreviniz ve yanıt bekleyen 1 talebiniz var.
+       */
+      ozet_cumlesi: string;
+      /** @description Sayfanın tek ana düğmesi. Sunucu en acil işi seçer. Acil iş yoksa boştur. */
+      ana_eylem: components['schemas']['SayfaBaglantisi'] | null;
+      /** @description Rolün gördüğü bölümler. Gün boşsa iş bölümleri gelmez. Rol para bilgisi görüyorsa yalnız `para` bölümü kalır. */
+      bolumler: components['schemas']['BugunBolumTanimi'][];
+      /** @description Gün boşsa dolar. Değilse boştur. */
+      bos_gun: components['schemas']['BugunBosGun'] | null;
+    };
+    /**
+     * @description Satırın anlattığı işin türü. Ekran simgeyi bu türe göre seçer.
+     * @enum {string}
+     */
+    BugunSatirTuru:
+      | 'gorev'
+      | 'gorusme'
+      | 'talep'
+      | 'aday'
+      | 'firsat'
+      | 'karar'
+      | 'odeme-bildirimi'
+      | 'odeme-talebi'
+      | 'ay-kapanisi'
+      | 'hakedis'
+      | 'tahsilat'
+      | 'belge';
+    /**
+     * @description Satırın durum vurgusu. Ekran simgeyi ve rengi buna göre seçer.
+     *     gecikti: günü ya da süresi geçti.
+     *     bugun: günü bugün.
+     *     bekliyor: kullanıcının cevabını ya da onayını bekliyor.
+     *     yeni: yeni geldi.
+     *     bilgi: yalnız bilgi verir.
+     * @enum {string}
+     */
+    BugunSatirVurgusu: 'gecikti' | 'bugun' | 'bekliyor' | 'yeni' | 'bilgi';
+    /** @description Tek iş satırı. Satır işin ne olduğunu, hangi kayda ait olduğunu ve durumunu söyler. Satırın tek bağlantısı vardır. */
+    BugunSatiri: {
+      /**
+       * @description Satırın bölüm içindeki tek kimliği.
+       * @example gorev-GRV-0002
+       */
+      anahtar: string;
+      tur: components['schemas']['BugunSatirTuru'];
+      /**
+       * @description Türün görünen adı.
+       * @example Görev
+       */
+      tur_adi: string;
+      /**
+       * @description İşin ne olduğunu söyler.
+       * @example Fiyat listesini gönderin.
+       */
+      baslik: string;
+      /**
+       * @description İşin ait olduğu kaydın adı. Kayıt yoksa boştur.
+       * @example Mehmet Öztürk
+       */
+      kayit_adi: string | null;
+      /**
+       * @description İşin sorumlusunu söyleyen cümle. Yalnız projenin bütün işlerini gören role gelir. Kullanıcı kendi işini görüyorsa boştur.
+       * @example Sorumlusu Sibel Şahin.
+       */
+      sorumlu_cumlesi: string | null;
+      /**
+       * @description İşin ne kadar geciktiğini ya da neyi beklediğini söyleyen cümle.
+       * @example 2 gün gecikti.
+       */
+      durum_cumlesi: string;
+      vurgu: components['schemas']['BugunSatirVurgusu'];
+      /**
+       * @description İşin saati. Saatsiz işte boştur.
+       * @example 10:30
+       */
+      saat: string | null;
+      /** @description Satır bir tutarı anlatıyorsa tutar. Türk lirasıdır. Değilse boştur. */
+      tutar: number | null;
+      /** @description Satırın açıklanabilen asıl kaydı. Ekran bu kayıt için yapay zekâ düğmesini çizer: "Açıklayın", "Asistana sorun" ve "Rapor oluşturun". Açıklama ucu bu kaydı tanımıyorsa boştur. Ekran o zaman düğme çizmez. */
+      kayit: components['schemas']['AciklamaHedefi'] | null;
+      baglanti: components['schemas']['SayfaBaglantisi'];
+    };
+    /** @description Bir bölümün satırları. Sunucu en çok 7 satır döner. Fazlası için `tumu` bağlantısı süzülmüş listeyi açar. */
+    BugunBolumu: {
+      kimlik: components['schemas']['BugunBolumKimligi'];
+      /** @example Önce bunlar */
+      baslik: string;
+      /**
+       * @description Bölümü tek cümleyle anlatır. Bölüm boşsa bunu söyler.
+       * @example Geciken 3 işiniz var.
+       */
+      cumle: string;
+      /** @description Bölümdeki bütün işlerin sayısı. Dönen satır sayısından büyük olabilir. */
+      toplam: number;
+      satirlar: components['schemas']['BugunSatiri'][];
+      /**
+       * @description Bölümde dönen satırdan fazla iş varsa bunu söyleyen cümle. Yoksa boştur.
+       * @example 8 işin ilk 7 tanesi görünüyor.
+       */
+      fazlasi_cumlesi: string | null;
+      /** @description Bölümün ana listesi. Liste süzülmüş açılır. Bölüm birden çok türde iş taşıyabilir. Bağlantı bölümün asıl iş türünün listesini açar. Böyle bir liste yoksa boştur. */
+      tumu: components['schemas']['SayfaBaglantisi'] | null;
+    };
+    /**
+     * @description Dashboard sayfasının dönemi. Dönem bugünde biter.
+     *     bu-hafta: pazartesiden bugüne.
+     *     bu-ay: ayın ilk gününden bugüne.
+     *     bu-ceyrek: çeyreğin ilk gününden bugüne.
+     *     Önceki dönem, bir önceki haftanın, ayın ya da çeyreğin aynı gün sayısıdır.
+     * @enum {string}
+     */
+    DashboardDonemi: 'bu-hafta' | 'bu-ay' | 'bu-ceyrek';
+    /** @description Seçilebilen bir dönem. */
+    DashboardDonemSecenegi: {
+      kod: components['schemas']['DashboardDonemi'];
+      /** @example Bu ay */
+      ad: string;
+    };
+    /**
+     * @description Dashboard grafiği.
+     *     huni: satış hunisi. Açık fırsatların aşamalara dağılımı.
+     *     zaman: dönem içinde gelen adaylar ve kazanılan fırsatlar.
+     *     temsilciler: satış temsilcisine ya da ortağa göre kazanılan satış.
+     *     talepler: destek taleplerinin duruma göre dağılımı.
+     *     kayip-nedenleri: kaybedilen fırsatların nedenleri.
+     * @enum {string}
+     */
+    DashboardGrafikKimligi: 'huni' | 'zaman' | 'temsilciler' | 'talepler' | 'kayip-nedenleri';
+    /** @description Rolün gördüğü bir grafik. Sıra ekrandaki sıradır. */
+    DashboardGrafikTanimi: {
+      kimlik: components['schemas']['DashboardGrafikKimligi'];
+      /** @example Satış hunisi */
+      baslik: string;
+    };
+    /** @description Dashboard sayfasının çerçevesi: dönem, özet cümlesi ve rolün gördüğü parçalar. Rakamlar, grafikler ve hakediş ayrı uçlardan gelir. Böylece her parça kendi başına yüklenir. */
+    Dashboard: {
+      donem: components['schemas']['DashboardDonemi'];
+      /** @example Bu ay */
+      donem_adi: string;
+      /**
+       * @description Dönemin ilk ve son gününü söyleyen cümle.
+       * @example 1 Kasım 2026 Pazar ile 18 Kasım 2026 Çarşamba arası.
+       */
+      aralik_cumlesi: string;
+      /**
+       * @description Karşılaştırılan önceki dönemin adı.
+       * @example Geçen ayın ilk 18 günü
+       */
+      onceki_donem_adi: string;
+      /**
+       * @description Rakamların hangi dönemle karşılaştırıldığını söyleyen cümle.
+       * @example Rakamlar şu dönemle karşılaştırılır: Geçen ayın ilk 18 günü.
+       */
+      karsilastirma_cumlesi: string;
+      /** @description Seçilebilen dönemler. Sıra ekrandaki sıradır. */
+      donemler: components['schemas']['DashboardDonemSecenegi'][];
+      /**
+       * @description Dönemi tek cümleyle anlatır.
+       * @example Bu ay 7 yeni aday geldi ve 2 fırsat kazanıldı.
+       */
+      ozet_cumlesi: string;
+      /** @description Rolün gördüğü grafikler. Rol hiç grafik görmüyorsa liste boştur. */
+      grafikler: components['schemas']['DashboardGrafikTanimi'][];
+      /** @description Rol "Hakediş" bölümünü görüyorsa doğrudur. */
+      hakedis_var: boolean;
+    };
+    /**
+     * @description Rakamın önceki döneme göre yönü.
+     *     artti: rakam büyüdü. azaldi: rakam küçüldü. ayni: rakam değişmedi.
+     *     yok: karşılaştırma yapılamıyor. Örneğin önceki dönemde veri yok.
+     * @enum {string}
+     */
+    DashboardDegisimYonu: 'artti' | 'azaldi' | 'ayni' | 'yok';
+    /**
+     * @description Değişimin iş için anlamı. Örneğin açık talep sayısının azalması iyidir. Ekran rengi buna göre seçer.
+     * @enum {string}
+     */
+    DashboardDegisimTonu: 'iyi' | 'kotu' | 'notr';
+    /** @description Rakamın önceki döneme göre değişimi. */
+    DashboardDegisimi: {
+      yon: components['schemas']['DashboardDegisimYonu'];
+      ton: components['schemas']['DashboardDegisimTonu'];
+      /**
+       * @description Değişimin kısa yazımı.
+       * @example %40 arttı
+       */
+      metin: string;
+      /**
+       * @description Önceki dönemin değerini söyleyen cümle.
+       * @example Geçen ayın ilk 18 gününde 5 aday gelmişti.
+       */
+      cumle: string;
+    };
+    /** @description Tek ana rakam. Değeri sunucu hesaplar ve biçimler. Ön yüz hesap yapmaz. Rakam, özetlediği listeye ya da rapora bağlanır. */
+    DashboardGostergesi: {
+      /**
+       * @description Rakamın sabit adı.
+       * @example yeni-aday
+       */
+      anahtar: string;
+      /** @example Yeni aday */
+      baslik: string;
+      /**
+       * @description Biçimlenmiş değer.
+       * @example 7
+       * @example %67
+       * @example 128.500,00 ₺
+       * @example 2 saat 30 dakika
+       */
+      deger_metni: string;
+      /**
+       * @description Rakamı yalın Türkçeyle anlatan cümle.
+       * @example Bu ay 7 yeni aday geldi.
+       */
+      cumle: string;
+      /** @description Önceki döneme göre değişim. Karşılaştırması olmayan rakamda boştur. */
+      degisim: components['schemas']['DashboardDegisimi'] | null;
+      /** @description Rakamın özetlediği liste ya da rapor. Böyle bir sayfa yoksa boştur. */
+      baglanti: components['schemas']['SayfaBaglantisi'] | null;
+    };
+    /** @description Dönemin ana rakamları. Sıra ekrandaki sıradır. Rol yalnız kendi rakamlarını alır. */
+    DashboardGostergeleri: {
+      donem: components['schemas']['DashboardDonemi'];
+      gostergeler: components['schemas']['DashboardGostergesi'][];
+    };
+    /**
+     * @description Grafiğin çizim biçimi.
+     * @enum {string}
+     */
+    DashboardGrafikTuru: 'huni' | 'cizgi' | 'cubuk' | 'halka';
+    /** @description Grafiğin bir serisi. Değerler `kategoriler` ile aynı sıradadır. */
+    DashboardSerisi: {
+      /** @example Yeni aday */
+      ad: string;
+      degerler: number[];
+    };
+    /** @description Tablonun bir satırı. Hücreler `sutunlar` ile aynı sıradadır ve biçimlenmiştir. */
+    DashboardTabloSatiri: {
+      anahtar: string;
+      hucreler: string[];
+    };
+    /** @description Grafiğin aynı veriyi gösteren tablosu. İlk sütun satırın adıdır. */
+    DashboardTablosu: {
+      /**
+       * @example [
+       *       "Aşama",
+       *       "Fırsat sayısı",
+       *       "Toplam tutar"
+       *     ]
+       */
+      sutunlar: string[];
+      satirlar: components['schemas']['DashboardTabloSatiri'][];
+    };
+    /** @description Tek grafik: özet cümlesi, çizilecek seriler ve aynı verinin tablosu. Çizilecek veri yoksa `bos_cumle` dolar, seriler boş gelir ve ekran grafiği çizmez. Tablonun satırı varsa ekran tabloyu yine gösterir. */
+    DashboardGrafigi: {
+      /**
+       * @description Grafiğin sabit adı.
+       * @example huni
+       */
+      kimlik: string;
+      /** @example Satış hunisi */
+      baslik: string;
+      /**
+       * @description Grafiğin söylediği şeyin düz cümlesi. Ekran okuyucu bunu okur.
+       * @example 7 açık fırsatın toplam değeri 644.500
+       * @example 00 ₺. En çok fırsat Görüşme aşamasında.
+       */
+      ozet: string;
+      tur: components['schemas']['DashboardGrafikTuru'];
+      /** @description Eksen ya da dilim adları. */
+      kategoriler: string[];
+      seriler: components['schemas']['DashboardSerisi'][];
+      tablo: components['schemas']['DashboardTablosu'];
+      /**
+       * @description Veri yoksa bunu söyleyen cümle. Veri varsa boştur.
+       * @example Bu dönemde kaybedilen fırsat yok.
+       */
+      bos_cumle: string | null;
+      /** @description Grafiğin özetlediği liste ya da rapor. */
+      baglanti: components['schemas']['SayfaBaglantisi'] | null;
+    };
+    /** @description Ayın kapanış durumu. */
+    DashboardKapanisi: {
+      durum: components['schemas']['AyKapanisiDurumu'];
+      /** @example Açık */
+      durum_adi: string;
+      /** @example Kasım 2026 ayı açık. Ay bitince kapanışı başlatın. */
+      cumle: string;
+      /** @description Ay kapanışı sayfası. Rol bu sayfayı görmüyorsa boştur. */
+      baglanti: components['schemas']['SayfaBaglantisi'] | null;
+    };
+    /** @description Bekleyen kararlar. Sunucu en çok 5 karar döner. */
+    DashboardKararlari: {
+      /** @example Onayınızı bekleyen 4 karar var. */
+      cumle: string;
+      /**
+       * @description Dönen satırdan fazla karar varsa bunu söyleyen cümle. Yoksa boştur.
+       * @example 8 kararın ilk 5 tanesi görünüyor.
+       */
+      fazlasi_cumlesi: string | null;
+      toplam: number;
+      satirlar: components['schemas']['BugunSatiri'][];
+      tumu: components['schemas']['SayfaBaglantisi'] | null;
+    };
+    /** @description Dashboard sayfasının "Hakediş" bölümü. Hakediş ay ay hesaplanır. Bu yüzden bölüm, dönemin bittiği ayı gösterir. Yönetim ekibi şirketin ayını, ortak kendi ayını alır. */
+    DashboardHakedisi: {
+      /** @example Hakediş */
+      baslik: string;
+      ay: components['schemas']['AyKodu'];
+      /**
+       * @description Ayı tek cümleyle anlatır.
+       * @example Kasım 2026 için ortaklara 37.515
+       * @example 60 ₺ ödenecek.
+       */
+      cumle: string;
+      /** @description Bölümün açıklanabilen asıl kaydı. Yönetim ekibinde ayın kapanışı, ortakta ortağın hakediş ayıdır. Ekran bu kayıt için yapay zekâ düğmesini çizer. Yoksa boştur. */
+      kayit: components['schemas']['AciklamaHedefi'] | null;
+      /** @description Ayın rakamları. Rol yalnız kendi rakamlarını alır. */
+      rakamlar: components['schemas']['DashboardGostergesi'][];
+      /** @description Ödenecek tutarın ortak türlerine dağılımı. Rol görmüyorsa boştur. */
+      dagilim: components['schemas']['DashboardGrafigi'] | null;
+      /** @description Ayın kapanış durumu. Rol görmüyorsa boştur. */
+      kapanis: components['schemas']['DashboardKapanisi'] | null;
+      /** @description Bekleyen kararlar. Rol görmüyorsa boştur. */
+      kararlar: components['schemas']['DashboardKararlari'] | null;
     };
     /** @description Rolüne göre ana sayfa özeti. Ortak ve ağ lideri ortak özetini alır. Yönetim ekibi yönetim özetini alır. */
     Ozet: components['schemas']['OrtakOzeti'] | components['schemas']['YonetimOzeti'];
@@ -3684,6 +4441,8 @@ export interface components {
       /**
        * @description Kaç ödemenin göründüğünü söyleyen cümle. Yalnız `durum` verilince gelir.
        * @example 305 ödemenin 12 tanesi görünüyor.
+       * @example 28 ödemenin hepsi görünüyor.
+       * @example 1 ödeme görünüyor.
        */
       cumle?: string;
       /**
@@ -4406,6 +5165,11 @@ export interface components {
       adres?: string;
       kip?: components['schemas']['AsistanKipi'];
       kapsam?: components['schemas']['AsistanKapsami'];
+      /**
+       * @description Aynı konuşmadaki son çalışmanın kodu. Sunucu önceki soru ve cevapları kendi kaydından okur.
+       *     Kod başka bir kullanıcının çalışmasıysa yok sayılır.
+       */
+      onceki_calisma?: string;
     };
     /** @description Cevabın dayandığı kaynak. */
     AsistanKaynagi: {
@@ -4413,7 +5177,8 @@ export interface components {
        * @description Kaynağın türü.
        * @enum {string}
        */
-      tur: 'hakedis_satiri' | 'ay' | 'kural_seti' | 'ortak' | 'belge' | 'senaryo' | 'karar';
+      tur:
+        'hakedis_satiri' | 'ay' | 'kural_seti' | 'ortak' | 'belge' | 'senaryo' | 'karar' | 'kayit';
       /** @description Kaynağın adı. */
       baslik: string;
       /** @description Kaynağın ekrandaki adresi. */
@@ -4427,7 +5192,20 @@ export interface components {
        * @description Çalışan aracın adı. Örneğin `ozet_getir`.
        * @enum {string}
        */
-      arac: 'ozet_getir' | 'hakedis_acikla' | 'senaryo_calistir' | 'kural_taslagi_hazirla';
+      arac:
+        | 'ozet_getir'
+        | 'hakedis_acikla'
+        | 'senaryo_calistir'
+        | 'kural_taslagi_hazirla'
+        | 'donem_rakamlari'
+        | 'grafik_oku'
+        | 'bugunun_isleri'
+        | 'crm_listele'
+        | 'crm_ara'
+        | 'crm_kayit_oku'
+        | 'hakedis_ozeti'
+        | 'bekleyen_kararlar'
+        | 'prim_senaryosu';
       /** @description Adımın yalın Türkçe anlatımı. */
       aciklama: string;
       /**
@@ -4449,10 +5227,10 @@ export interface components {
       /** @description Cevabın yalın Türkçe metni. */
       cevap: string;
       /**
-       * @description Cevabın nasıl üretildiği. `kural` sabit kuralla, `yapay_zeka` yapay zekâyla üretildi demektir.
+       * @description Cevabın nasıl üretildiği. `kural` sabit kuralla, `model` yapay zekâyla üretildi demektir. Eski sunucu `model` yerine `yapay_zeka` yazar.
        * @enum {string}
        */
-      uretim: 'kural' | 'yapay_zeka';
+      uretim: 'kural' | 'model' | 'yapay_zeka';
       kip?: components['schemas']['AsistanKipi'];
       zaman: components['schemas']['Tarih'];
       kaynaklar: components['schemas']['AsistanKaynagi'][];
@@ -4571,10 +5349,10 @@ export interface components {
        */
       sonuc: 'tamam' | 'durduruldu' | 'hata';
       /**
-       * @description Cevabın nasıl üretildiği. `kural` yapay zekâ kullanılmadı demektir.
+       * @description Cevabın nasıl üretildiği. `kural` yapay zekâ kullanılmadı demektir. `model` cevabı yapay zekâ yazdı demektir. Eski sunucu `yapay_zeka` yazar.
        * @enum {string}
        */
-      uretim: 'kural' | 'yapay_zeka';
+      uretim: 'kural' | 'model' | 'yapay_zeka';
       zaman: components['schemas']['Tarih'];
     };
     /**
@@ -6969,6 +7747,356 @@ export interface components {
       alinti: string;
     };
     /**
+     * @description Sağlayıcıyla konuşma biçimi. Değerler Frappe'nin `Flow Provider.api` alanıyla aynıdır.
+     * @enum {string}
+     */
+    YzApiTuru: 'anthropic_messages' | 'responses' | 'gemini' | 'chat_completions';
+    /**
+     * @description Yapay zekâ kullanılamıyorsa nedeni. Kullanılabiliyorsa boştur.
+     * @enum {string|null}
+     */
+    YzKullanilamamaKodu:
+      | 'kapali'
+      | 'ayar-yok'
+      | 'hepsi-kullanilamaz'
+      | 'gunluk-sinir-proje'
+      | 'gunluk-sinir-kullanici'
+      | null;
+    /**
+     * @description Sağlayıcı hatasının sınıfı. Hata yoksa boştur.
+     * @enum {string|null}
+     */
+    YzHataSinifi:
+      | 'kisa-sinir'
+      | 'kota-bitti'
+      | 'anahtar-gecersiz'
+      | 'izin-ya-da-model'
+      | 'asiri-yuk'
+      | 'sunucu-hatasi'
+      | 'zaman-asimi'
+      | 'baglanti'
+      | 'baglam-uzun'
+      | 'istek-buyuk'
+      | 'icerik-engellendi'
+      | 'istek-hatali'
+      | 'yanit-bozuk'
+      | null;
+    /**
+     * @description Model kademesi. Her özellik bir kademe ister.
+     * @enum {string}
+     */
+    YzKademeKodu: 'hizli' | 'dengeli' | 'guclu';
+    /**
+     * @description Kaydın yeri. `kendi` bu ekranda girildi. `frappe-flow` Frappe'nin kendi ekranında girildi ve orada yönetilir.
+     * @enum {string}
+     */
+    YzKaynak: 'kendi' | 'frappe-flow';
+    /** @description Kademe başına model adı. Model yazılmayan kademe boştur. */
+    YzModeller: {
+      /** @description Hızlı kademenin modeli. */
+      hizli?: string | null;
+      /** @description Dengeli kademenin modeli. */
+      dengeli?: string | null;
+      /** @description Güçlü kademenin modeli. */
+      guclu?: string | null;
+    };
+    /** @description Yapay zekânın bu kullanıcı için kullanılabilirliği. Oturumu açık her rol okur. */
+    YzDurum: {
+      /** @description Yapay zekâ şu anda kullanılabiliyorsa doğrudur. */
+      kullanilabilir: boolean;
+      kod: components['schemas']['YzKullanilamamaKodu'];
+      /**
+       * @description Durumu anlatan cümle. Sunucu yazar.
+       * @example Yapay zekâ kullanıma hazır.
+       */
+      cumle: string;
+    };
+    /** @description Bir sağlayıcı anahtarı. Anahtarın değeri hiçbir yanıtta yoktur. Yanıt yalnız etiketi, son dört harfi ve durumu taşır. */
+    YzAnahtar: {
+      /** @description Anahtarın kimliği. Değeri değildir. */
+      kimlik: string;
+      /** @description Yöneticinin anahtara verdiği ad. */
+      etiket: string;
+      /** @description Anahtarın son dört harfi. Kısa anahtarda boştur. */
+      son_dort: string;
+      /** @description Anahtarın sağlayıcı içindeki sırası. */
+      sira: number;
+      /** @description Anahtar açıksa doğrudur. Sistem kapalı anahtarı kullanmaz. */
+      etkin: boolean;
+      kaynak: components['schemas']['YzKaynak'];
+      /** @description Anahtarın kullanabildiği modeller. Boş liste bütün modeller demektir. */
+      izinli_modeller: string[];
+      /**
+       * @description Anahtarın durumu. Kapalı anahtar `etkin` alanıyla söylenir.
+       * @enum {string}
+       */
+      durum: 'hazir' | 'bekliyor' | 'tukendi' | 'gecersiz';
+      /** @description Sistem bu anahtarı şu anda kullanabiliyorsa doğrudur. */
+      kullanilabilir: boolean;
+      /**
+       * @description Durumu anlatan cümle. Sunucu yazar.
+       * @example Bu anahtar kullanıma hazır.
+       */
+      durum_cumlesi: string;
+      /**
+       * Format: date-time
+       * @description Sistemin anahtarı yeniden deneyeceği an. Belli değilse boştur.
+       */
+      bekleme_bitis?: string | null;
+      /**
+       * Format: date-time
+       * @description Anahtarın son kullanıldığı an. Hiç kullanılmadıysa boştur.
+       */
+      son_kullanim?: string | null;
+      son_hata_sinifi?: components['schemas']['YzHataSinifi'];
+      /** @description Son hatayı anlatan cümle. Sunucu yazar. Hata yoksa boştur. */
+      son_hata_cumlesi?: string | null;
+    };
+    /** @description Bir yapay zekâ sağlayıcısı, kademe modelleri ve anahtarları. */
+    YzSaglayici: {
+      /** @description Sağlayıcının kodu. */
+      kod: string;
+      /** @description Sağlayıcının ekranda yazan adı. */
+      ad: string;
+      api: components['schemas']['YzApiTuru'];
+      /** @description Sağlayıcının adresi. */
+      taban_adres: string;
+      /** @description Sağlayıcı açıksa doğrudur. */
+      etkin: boolean;
+      /** @description Sağlayıcının sırası. Küçük sayı önce kullanılır. */
+      sira: number;
+      /** @description Sıradaki ilk açık sağlayıcıysa doğrudur. */
+      birincil: boolean;
+      /** @description Sağlayıcının bağlı olduğu yerler. */
+      kaynaklar: components['schemas']['YzKaynak'][];
+      modeller: components['schemas']['YzModeller'];
+      /** @description Şu anda kullanılabilen anahtar sayısı. */
+      hazir_anahtar_sayisi: number;
+      /** @description Sağlayıcının anahtarları, sırasıyla. */
+      anahtarlar: components['schemas']['YzAnahtar'][];
+    };
+    /** @description Henüz eklenmemiş bilinen sağlayıcı. */
+    YzEklenebilirSaglayici: {
+      /** @description Sağlayıcının kodu. */
+      kod: string;
+      /** @description Sağlayıcının ekranda yazan adı. */
+      ad: string;
+      api: components['schemas']['YzApiTuru'];
+      /** @description Sağlayıcının varsayılan adresi. Adres gerekliyse boştur. */
+      taban_adres: string;
+      /** @description Doğruysa yönetici adresi kendisi yazar. Örnek Azure. */
+      adres_gerekli: boolean;
+      modeller: components['schemas']['YzModeller'];
+    };
+    /** @description Bir model kademesi ve ekranda yazan adı. */
+    YzKademe: {
+      kod: components['schemas']['YzKademeKodu'];
+      /** @description Kademenin ekranda yazan adı. */
+      ad: string;
+    };
+    /** @description Frappe ekranında olan ama bu ekrana alınamayan sağlayıcı. */
+    YzFrappeEslenemeyen: {
+      /** @description Sağlayıcının kodu. */
+      kod?: string;
+      /** @description Sağlayıcının neden alınamadığını anlatan cümle. */
+      neden?: string;
+    };
+    /** @description Frappe'nin kendi sağlayıcı ekranının durumu. */
+    YzFrappeEkrani: {
+      /** @description Bu sitede Frappe'nin kendi sağlayıcı ekranı varsa doğrudur. */
+      var: boolean;
+      /** @description Frappe ekranında olan ama bu ekrana alınamayan sağlayıcılar. */
+      eslenemeyenler: components['schemas']['YzFrappeEslenemeyen'][];
+    };
+    /** @description Yapay zekâ ayar ekranının bütün verisi. Yalnız sistem yöneticisi okur. */
+    YzAyarlar: {
+      /** @description Ana şalter. Kapalıysa bu sitede yapay zekâ çalışmaz. */
+      etkin: boolean;
+      /** @description Bir projenin bir günde yapabildiği istek sayısı. 0 sınır yok demektir. */
+      gunluk_proje_siniri: number;
+      /** @description Bir kullanıcının bir günde yapabildiği istek sayısı. 0 sınır yok demektir. */
+      gunluk_kullanici_siniri: number;
+      /** @description Yapay zekâ şu anda kullanılabiliyorsa doğrudur. */
+      kullanilabilir: boolean;
+      durum_kodu: components['schemas']['YzKullanilamamaKodu'];
+      /** @description Genel durumu anlatan cümle. Sunucu yazar. */
+      durum_cumlesi: string;
+      /** @description Sağlayıcılar, öncelik sırasıyla. */
+      saglayicilar: components['schemas']['YzSaglayici'][];
+      /** @description Henüz eklenmemiş bilinen sağlayıcılar. */
+      eklenebilir_saglayicilar: components['schemas']['YzEklenebilirSaglayici'][];
+      /** @description Model kademeleri. */
+      kademeler: components['schemas']['YzKademe'][];
+      /** @description Özel sağlayıcı için seçilebilen konuşma biçimleri. */
+      api_turleri: components['schemas']['YzApiTuru'][];
+      frappe_ekrani: components['schemas']['YzFrappeEkrani'];
+    };
+    /** @description Ana şalter ve günlük sınırlar. En az bir alan gönderilir. */
+    YzAyarDegisikligi: {
+      /** @description Ana şalter. */
+      etkin?: boolean;
+      /** @description 0 sınırı kaldırır. */
+      gunluk_proje_siniri?: number;
+      /** @description 0 sınırı kaldırır. */
+      gunluk_kullanici_siniri?: number;
+    };
+    /** @description Yeni sağlayıcı. Bilinen sağlayıcıda yalnız `kod` yeter. */
+    YzSaglayiciEklemeIstegi: {
+      /** @description Sağlayıcının kodu. Küçük harf, rakam, tire ve alt çizgi. */
+      kod: string;
+      api?: components['schemas']['YzApiTuru'];
+      /** @description Sağlayıcının adresi. `https://` ile başlar. */
+      taban_adres?: string;
+      modeller?: components['schemas']['YzModeller'];
+    };
+    /** @description Sağlayıcıların yeni sırası. */
+    YzSiraIstegi: {
+      /** @description Bütün sağlayıcı kodları, birer kez. İlk açık sağlayıcı birincil olur. */
+      sira: string[];
+    };
+    /** @description Sağlayıcıda değişecek alanlar. En az bir alan gönderilir. */
+    YzSaglayiciDegisikligi: {
+      /** @description Sağlayıcıyı açar ya da kapatır. */
+      etkin?: boolean;
+      /** @description Sağlayıcının adresi. `https://` ile başlar. */
+      taban_adres?: string;
+      api?: components['schemas']['YzApiTuru'];
+      modeller?: components['schemas']['YzModeller'];
+    };
+    /** @description Yeni anahtar. Bir sağlayıcıya istenen sayıda anahtar eklenir. */
+    YzAnahtarEklemeIstegi: {
+      /** @description Anahtarın adı. Sağlayıcı içinde tektir. */
+      etiket: string;
+      /** @description Anahtarın değeri. Yalnız yazılır, hiçbir yanıtta dönmez. Alan adı bilerek `api_key` olur. Sunucunun hata kaydı bu adı gizler. */
+      api_key: string;
+      /** @description Anahtarın kullanabildiği modeller. Boş liste bütün modeller demektir. */
+      izinli_modeller?: string[];
+    };
+    /** @description Anahtarda değişecek alanlar. En az bir alan gönderilir. `api_key` gönderilirse değer yenilenir ve durum sıfırlanır. */
+    YzAnahtarDegisikligi: {
+      /** @description Anahtarın adı. */
+      etiket?: string;
+      /** @description Anahtarı açar ya da kapatır. */
+      etkin?: boolean;
+      /** @description Anahtarın sağlayıcı içindeki sırası. */
+      sira?: number;
+      /** @description Anahtarın kullanabildiği modeller. */
+      izinli_modeller?: string[];
+      /** @description Anahtarın yeni değeri. Yalnız yazılır, hiçbir yanıtta dönmez. */
+      api_key?: string;
+      /** @description `true` ise tükenen ya da geçersiz anahtar yeniden hazır olur. */
+      yeniden_ac?: boolean;
+    };
+    /** @description Canlı denemenin sınıflandırılmış sonucu. Sağlayıcının ham iletisi yoktur. */
+    YzDeneme: {
+      /** @description Sağlayıcı deneme isteğini yanıtladıysa doğrudur. */
+      tamam: boolean;
+      /** @description Hata sınıfı. Deneme başarılıysa boştur. */
+      sinif: string | null;
+      /** @description Sonucu anlatan cümle. Sunucu yazar. */
+      cumle: string;
+      /** @description Denenen sağlayıcının kodu. */
+      saglayici: string;
+      /** @description Denemede kullanılan model. */
+      model: string | null;
+      /** @description Denemenin süresi, milisaniye. */
+      sure_ms: number;
+      /** @description Sağlayıcının istek kimliği. Sağlayıcıya destek sorusu açarken kullanılır. */
+      istek_kimligi: string | null;
+      anahtar: components['schemas']['YzAnahtar'];
+    };
+    /** @description Seçilen günlerin toplamları. */
+    YzKullanimToplami: {
+      /** @description Yapılan deneme sayısı. */
+      istek?: number;
+      /** @description Yanıtlanan istek sayısı. */
+      yanitlanan?: number;
+      /** @description Gönderilen belirteç sayısı. */
+      girdi_belirtec?: number;
+      /** @description Alınan belirteç sayısı. */
+      cikti_belirtec?: number;
+    };
+    /** @description Kullanım özetinin bir satırı. İstek ve cevap içeriği yoktur. */
+    YzKullanimKalemi: {
+      /** @description Projenin kodu. Proje dışı istekte boştur. */
+      proje?: string | null;
+      /** @description İsteği yapan kullanıcı. */
+      kullanici?: string | null;
+      /** @description İsteği yapan özellik. */
+      ozellik?: string;
+      /** @description Sağlayıcının kodu. */
+      saglayici?: string;
+      /** @description Kullanılan model. */
+      model?: string;
+      /** @description `tamam` ya da hata sınıfı. */
+      sonuc?: string;
+      /** @description Sonucu anlatan cümle. Sunucu yazar. */
+      sonuc_cumlesi?: string;
+      /** @description İstek sayısı. */
+      istek?: number;
+      /** @description Gönderilen belirteç sayısı. */
+      girdi_belirtec?: number;
+      /** @description Alınan belirteç sayısı. */
+      cikti_belirtec?: number;
+    };
+    /** @description Son günlerin kullanım özeti. */
+    YzKullanim: {
+      /** @description Özetin kapsadığı gün sayısı. */
+      gun_sayisi: number;
+      /**
+       * Format: date
+       * @description Özetin ilk günü.
+       */
+      baslangic: string;
+      toplam: components['schemas']['YzKullanimToplami'];
+      /** @description Proje, kullanıcı, özellik, sağlayıcı, model ve sonuca göre satırlar. */
+      kalemler: components['schemas']['YzKullanimKalemi'][];
+      /** @description Özeti anlatan cümle. Sunucu yazar. */
+      cumle: string;
+    };
+    /** @description Geçişin bir ucu. Anahtar etiketiyle yazılır, değeriyle değil. */
+    YzGecisUcu: {
+      /** @description Sağlayıcının kodu. */
+      saglayici?: string;
+      /** @description Anahtarın etiketi. */
+      anahtar?: string;
+    };
+    /** @description Bir anahtarın yerini başka bir anahtara bıraktığı an. İstek içeriği yoktur. */
+    YzGecis: {
+      /** @description Geçiş kaydının kodu. */
+      kod?: string;
+      /** @description Geçişin anı, sitenin saatiyle. */
+      zaman?: string | null;
+      /** @description İsteği yapan kullanıcı. */
+      kullanici?: string | null;
+      /** @description Projenin kodu. */
+      proje?: string | null;
+      /** @description İsteği yapan özellik. */
+      ozellik?: string;
+      onceki?: components['schemas']['YzGecisUcu'];
+      /** @description İsteğin geçtiği anahtar. Hazır anahtar kalmadıysa boştur. */
+      sonraki?: components['schemas']['YzGecisUcu'] | null;
+      /** @description Geçişin nedeni, hata sınıfı olarak. */
+      neden?: string;
+      /** @description Nedeni anlatan cümle. Sunucu yazar. */
+      neden_cumlesi?: string;
+      /** @description Önceki anahtarın yeniden deneneceği an. */
+      bekleme_bitis?: string | null;
+      /** @description Geçişi anlatan cümle. Sunucu yazar. */
+      cumle?: string;
+    };
+    /** @description Son geçişler. Sayfa 50 satırdır. Yeni satır önce gelir. */
+    YzGecisler: {
+      /** @description Bütün geçişlerin sayısı. */
+      toplam: number;
+      /** @description Dönen sayfanın numarası. */
+      sayfa: number;
+      /** @description Bir sayfadaki satır sayısı. */
+      sayfa_boyutu: number;
+      /** @description Bu sayfanın geçişleri. */
+      gecisler: components['schemas']['YzGecis'][];
+    };
+    /**
      * @description Satırın türü. `hakedis` normal kazançtır. `duzeltme` eski bir satırı düzeltir. `geri_alma` eski bir satırı ters kayıtla geri alır. Defter silinmez.
      * @enum {string}
      */
@@ -7442,6 +8570,174 @@ export interface operations {
           'application/json': components['schemas']['Ozet'];
         };
       };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  bugunuGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Bugun'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  bugunBolumunuGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Bölümün kimliği. */
+        bolum: components['schemas']['BugunBolumKimligi'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BugunBolumu'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  dashboardGetir: {
+    parameters: {
+      query?: {
+        /** @description Dönem. Verilmezse `bu-ay` kullanılır. Bilinmeyen dönem 400 döner. */
+        donem?: components['schemas']['DashboardDonemi'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Dashboard'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  dashboardGostergeleriniGetir: {
+    parameters: {
+      query?: {
+        /** @description Dönem. Verilmezse `bu-ay` kullanılır. Bilinmeyen dönem 400 döner. */
+        donem?: components['schemas']['DashboardDonemi'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DashboardGostergeleri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  dashboardGrafiginiGetir: {
+    parameters: {
+      query?: {
+        /** @description Dönem. Verilmezse `bu-ay` kullanılır. Bilinmeyen dönem 400 döner. */
+        donem?: components['schemas']['DashboardDonemi'];
+      };
+      header?: never;
+      path: {
+        /** @description Grafiğin kimliği. */
+        grafik: components['schemas']['DashboardGrafikKimligi'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DashboardGrafigi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  dashboardHakedisiniGetir: {
+    parameters: {
+      query?: {
+        /** @description Dönem. Verilmezse `bu-ay` kullanılır. Bilinmeyen dönem 400 döner. */
+        donem?: components['schemas']['DashboardDonemi'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DashboardHakedisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
@@ -12032,6 +13328,374 @@ export interface operations {
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
       409: components['responses']['Cakisma'];
+    };
+  };
+  yapayZekaDurumuGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzDurum'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  yapayZekaAyarlariGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzAyarlar'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  yapayZekaAyarlariDegistir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['YzAyarDegisikligi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzAyarlar'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  yapayZekaSaglayiciEkle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['YzSaglayiciEklemeIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzAyarlar'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  yapayZekaSaglayiciSirasiniYaz: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['YzSiraIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzAyarlar'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  yapayZekaSaglayiciSil: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Sağlayıcının kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Silindi. Gövde yoktur. */
+      204: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  yapayZekaSaglayiciDegistir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Sağlayıcının kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['YzSaglayiciDegisikligi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzAyarlar'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  yapayZekaAnahtarEkle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Sağlayıcının kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['YzAnahtarEklemeIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzAnahtar'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  yapayZekaAnahtarSil: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Anahtarın kimliği. Anahtarın değeri değildir. */
+        kimlik: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Silindi. Gövde yoktur. */
+      204: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  yapayZekaAnahtarDegistir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Anahtarın kimliği. Anahtarın değeri değildir. */
+        kimlik: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['YzAnahtarDegisikligi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzAnahtar'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  yapayZekaAnahtarDene: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Anahtarın kimliği. Anahtarın değeri değildir. */
+        kimlik: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzDeneme'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  yapayZekaKullaniminiGetir: {
+    parameters: {
+      query?: {
+        /** @description Özetin kapsadığı gün sayısı. Verilmezse 7 gün kullanılır. */
+        gun_sayisi?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzKullanim'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  yapayZekaGecisleriniGetir: {
+    parameters: {
+      query?: {
+        /** @description Sayfa numarası. Verilmezse ilk sayfa döner. */
+        sayfa?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzGecisler'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
     };
   };
 }

@@ -665,19 +665,21 @@ class TestAsistanBaglantisi(YzTesti):
         # Varsayılan ayarda sağlayıcının ve modelin adını yalnız sistem yöneticisi görür.
         self.assertNotIn("saglayici", cevap)
         self.assertNotIn("model", cevap)
-        # Araç adımları, kaynaklar ve kartlar kurallardan gelir ve değişmez.
-        for alan in ("adimlar", "kaynaklar", "kartlar"):
-            self.assertEqual(cevap[alan], kuralli[alan], alan)
+        # Model araç çağırmadı. Kuralların adımı modelin adımı gibi gösterilmez.
+        self.assertTrue(kuralli["adimlar"])
+        self.assertEqual((cevap["adimlar"], cevap["kaynaklar"], cevap["kartlar"]), ([], [], []))
         (cagri_,) = tasiyici.cagrilar
         govde = cagri_["govde"]
         self.assertTrue(govde["system"].startswith(istem.VERI_KURALI))
-        # Araç verilmez: model kayıt okuyamaz ve değiştiremez.
-        self.assertNotIn("tools", govde)
+        # Modele yalnız okuma araçları verilir. Ortak, yönetimin araçlarını almaz.
+        araclar = {a["name"] for a in govde["tools"]}
+        self.assertLessEqual({"crm_listele", "donem_rakamlari", "hakedis_ozeti"}, araclar)
+        self.assertFalse(araclar & {"bekleyen_kararlar", "prim_senaryosu"})
         giden = json.dumps(govde, ensure_ascii=False)
         self.assertIn("<veri", giden)
         # Kullanıcının sorusu ve bulunan veri sistem metnine girmez.
         self.assertNotIn(SORU, govde["system"])
-        # Başka projenin kaydı ve kullanıcının e-postası sağlayıcıya gitmez.
+        # Kullanıcının e-postası ve başka projenin adı sağlayıcıya gitmez.
         self.assertNotIn("segika", giden.lower())
         self.assertNotIn(ORTAK, giden)
         frappe.set_user("Administrator")
@@ -692,6 +694,118 @@ class TestAsistanBaglantisi(YzTesti):
         self.assertEqual((cevap["uretim"], cevap["canli"]), ("kural", False))
         self.assertEqual(cevap["yapay_zeka_notu"], "Yapay zekâ şu anda kullanılamıyor. Bu cevabı kurallar hazırladı.")
         self.assertNotIn("saglayici", cevap)
+
+    @staticmethod
+    def arac_ister(ad: str, girdi: dict | None = None, kimlik: str = "toolu_1"):
+        blok = {"type": "tool_use", "id": kimlik, "name": ad, "input": girdi or {}}
+        return yanit(200, {"content": [blok], "stop_reason": "tool_use", "usage": {"input_tokens": 100, "output_tokens": 20}})
+
+    @staticmethod
+    def metin_yazar(metin: str):
+        return yanit(200, {**ANTHROPIC_TAMAM, "content": [{"type": "text", "text": metin}]})
+
+    def anahtarli(self) -> None:
+        frappe.set_user("Administrator")
+        self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
+
+    def test_model_veriyi_kendisi_secer_ve_calisan_arac_adim_olur(self):
+        self.anahtarli()
+        with sahte_saglayici(self.arac_ister("crm_listele", {"tur": "firsat"}), self.metin_yazar("Akın Mobilya yıllık paket öne çıkıyor.")) as tasiyici:
+            cevap = self.sor(kullanici=SAHIP, soru="En önemli fırsat hangisi?")
+        self.assertEqual((cevap["uretim"], cevap["cevap"]), ("model", "Akın Mobilya yıllık paket öne çıkıyor."))
+        (adim,) = cevap["adimlar"]
+        self.assertEqual((adim["sira"], adim["arac"], adim["durum"], adim["girdi"]), (1, "crm_listele", "tamamlandi", {"tur": "firsat"}))
+        # Kaynak, cevapta adı geçen kayıttır.
+        self.assertEqual([(x["tur"], x["baslik"]) for x in cevap["kaynaklar"]], [("kayit", "Akın Mobilya yıllık paket")])
+        self.assertTrue(cevap["kaynaklar"][0]["adres"].startswith("/crm/firsatlar/"))
+        ikinci = json.dumps(tasiyici.cagrilar[1]["govde"], ensure_ascii=False)
+        self.assertIn("arac-sonucu", ikinci)
+        # Telefon, e-posta ve kullanıcının kodu araç sonucunda da gitmez.
+        for gizli in ("ornek.test", "+90", SAHIP):
+            self.assertNotIn(gizli, ikinci)
+
+    def test_kuralin_tanimadigi_soruyu_model_cevaplar(self):
+        self.anahtarli()
+        with sahte_saglayici(self.metin_yazar("Merhaba. Size nasıl yardım edeyim?")):
+            cevap = self.sor(kullanici=SAHIP, soru="Selam")
+        self.assertEqual((cevap["uretim"], cevap["cevap"]), ("model", "Merhaba. Size nasıl yardım edeyim?"))
+
+    def test_veride_olmayan_sayi_bir_kez_duzelttirilir(self):
+        self.anahtarli()
+        with sahte_saglayici(self.metin_yazar("Bu ay 987.654 ₺ kazandınız."), self.metin_yazar("Tutarı ekranda görebilirsiniz.")) as tasiyici:
+            cevap = self.sor()
+        self.assertEqual((cevap["uretim"], cevap["cevap"], len(tasiyici.cagrilar)), ("model", "Tutarı ekranda görebilirsiniz.", 2))
+        self.assertIn("987.654", json.dumps(tasiyici.cagrilar[1]["govde"]["messages"][-1], ensure_ascii=False))
+        uydurma = self.metin_yazar("Bu ay 987.654 ₺ kazandınız.")
+        with sahte_saglayici(uydurma, uydurma):
+            cevap = self.sor()
+        self.assertEqual((cevap["uretim"], cevap["uretim_nedeni"]["kod"]), ("kural", "dogrulama"))
+        self.assertNotIn("987.654", cevap["cevap"])
+
+    def test_hakedis_ozeti_dashboard_ile_ayni_tutari_okur(self):
+        self.anahtarli()
+        with sahte_saglayici(self.arac_ister("hakedis_ozeti"), self.metin_yazar("Özet hazır.")) as tasiyici:
+            self.sor(kullanici=SAHIP, soru="Bu ay ne kazandık?")
+        frappe.set_user(SAHIP)
+        _, hakedis, _ = sinama.cagir("GET", "dashboard/hakedis")
+        giden = json.dumps(tasiyici.cagrilar[1]["govde"], ensure_ascii=False)
+        self.assertEqual(len(hakedis["rakamlar"]), 3)
+        for rakam in hakedis["rakamlar"]:
+            # "529.270,90 ₺" araç sonucunda 529270.9 sayısıdır.
+            sayi = float(rakam["deger_metni"].removesuffix(" ₺").replace(".", "").replace(",", "."))
+            self.assertIn(str(sayi), giden, rakam["anahtar"])
+
+    def test_operasyon_rolu_para_araclarini_almaz(self):
+        from sales_partner_core.asistan.araclar import Okuyucu
+        from sales_partner_core.baglam import Baglam
+
+        para = {"hakedis_ozeti", "hakedis_acikla", "bekleyen_kararlar", "prim_senaryosu"}
+        for rol, beklenen in (("operasyon", set()), ("muhasebe", para), ("sahip", para)):
+            b = Baglam(kullanici=SAHIP, ad="", rol=rol, proje="istoc", ortak_kodu=None)
+            self.assertEqual(set(Okuyucu(b, {"ay": "2026-11", "ortak_kodu": None}).araclar()) & para, beklenen, rol)
+
+    def test_gecmis_yalniz_ayni_kisinin_calismasindan_okunur(self):
+        from sales_partner_core.asistan import calisma
+
+        self.anahtarli()
+        frappe.set_user(ORTAK)
+        with kesinlestirmesiz(), patch.object(frappe, "enqueue", lambda *a, **k: None):
+            with sahte_saglayici(self.metin_yazar("Birinci cevap.")):
+                ilk = calisma.baslat({"soru": "Birinci soru"}, None)["kod"]
+                calisma.yurut(ilk)
+            with sahte_saglayici(self.metin_yazar("İkinci cevap.")) as tasiyici:
+                calisma.yurut(calisma.baslat({"soru": "Peki ya öteki?", "onceki_calisma": ilk}, None)["kod"])
+            frappe.set_user(SAHIP)
+            with sahte_saglayici(self.metin_yazar("Üçüncü cevap.")) as yabanci:
+                calisma.yurut(calisma.baslat({"soru": "Ne konuştuk?", "onceki_calisma": ilk}, None)["kod"])
+        mesajlar = tasiyici.cagrilar[0]["govde"]["messages"]
+        self.assertEqual([m["role"] for m in mesajlar], ["user", "assistant", "user"])
+        self.assertIn("Birinci cevap.", json.dumps(mesajlar[1], ensure_ascii=False))
+        self.assertNotIn("Birinci", json.dumps(yabanci.cagrilar[0]["govde"]["messages"], ensure_ascii=False))
+
+    def test_adim_calistigi_anda_yazilir_ve_durdurulan_calisma_modele_geri_donmez(self):
+        from sales_partner_core.asistan import calisma
+
+        self.anahtarli()
+        frappe.set_user(SAHIP)
+        with kesinlestirmesiz(), patch.object(frappe, "enqueue", lambda *a, **k: None):
+            kod = calisma.baslat({"soru": "Fırsatlar nasıl?"}, None)["kod"]
+            with sahte_saglayici(self.arac_ister("crm_listele", {"tur": "firsat"}), self.metin_yazar("İyi gidiyor.")):
+                calisma.yurut(kod)
+            olaylar, _ = calisma.olaylar(kod, 0)
+            adimlar = [(o["adim"]["adim_no"], o["adim"]["durum"]) for o in olaylar if o["tur"] == "adim"]
+            self.assertEqual(adimlar, [(1, "basladi"), (1, "tamamlandi")])
+            kod = calisma.baslat({"soru": "Fırsatlar nasıl?"}, None)["kod"]
+            asil = calisma._adim_yaz
+
+            def durduran(k_, *a, **k):
+                calisma.iptal(kod)
+                return asil(k_, *a, **k)
+
+            with patch.object(calisma, "_adim_yaz", durduran), sahte_saglayici(self.arac_ister("crm_listele", {"tur": "firsat"}), self.metin_yazar("Yazılmamalı.")) as tasiyici:
+                calisma.yurut(kod)
+            olaylar, bitti = calisma.olaylar(kod, 0)
+        self.assertEqual((len(tasiyici.cagrilar), bitti, olaylar[-1]["bitti"]["sonuc"]), (1, True, "durduruldu"))
 
     def test_modelin_yarim_cevabi_kullanilmaz(self):
         frappe.set_user("Administrator")

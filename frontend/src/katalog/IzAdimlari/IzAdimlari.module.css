@@ -58,6 +58,8 @@
 /*
  * Sonuç kartı marka vurgusunun dolgusunu kullanır. Kenarlık ve renkli kenar çizgisi yoktur.
  * Kartın içindeki bütün metin vurgu üstü metin rengindedir. Kontrast tokenla korunur.
+ * Renk yalnız dolguyu boyayan bu kuralda yazılır. İçindeki öğeler rengi miras alır.
+ * Böylece dolgu kalkınca (kartsız biçim) yazı rengi de kalkar ve yazı zeminde kaybolmaz.
  */
 .sonucKarti {
   display: flex;
@@ -89,7 +91,7 @@
   font-size: var(--sp-yazi-taban);
   font-weight: var(--sp-agirlik-kalin);
   line-height: var(--sp-satir-govde);
-  color: var(--sp-renk-vurgu-ustu-metin);
+  color: inherit;
 }
 
 .liste .icerik {
@@ -118,12 +120,13 @@
 .sonuc .cumle {
   font-size: var(--sp-yazi-buyuk);
   font-weight: var(--sp-agirlik-orta);
-  color: var(--sp-renk-vurgu-ustu-metin);
+  color: inherit;
 }
 
+/* Sonuç kartındaki tutar ve not kartın rengini miras alır. Kartsız biçimde metin rengini alır. */
 .sonuc .tutar,
 .sonuc .meta {
-  color: var(--sp-renk-vurgu-ustu-metin);
+  color: inherit;
 }
 
 .meta {

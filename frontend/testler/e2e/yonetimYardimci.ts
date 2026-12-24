@@ -19,6 +19,12 @@ export { GENISLIKLER, type Genislik };
 /** Kabul sırası 320 pikselden başlar. İlk öğe her zaman 320 genişliğidir. */
 export const ILK_GENISLIK = GENISLIKLER[0];
 
+/**
+ * İlk kabul ekranı: 320 × 480 CSS piksel (iPhone 4). Sahibin 23 Aralık 2026 kararıdır.
+ * Yükseklik kısadır. Yapışan çubuklar ve katmanlar bu ekrana sığmalıdır.
+ */
+export const IPHONE4 = { ad: '320x480', width: 320, height: 480 } as const;
+
 /** Sayfa açılmadan önce örnek rolü seçer. */
 export async function rolSec(page: Page, rol: OrnekRol): Promise<void> {
   await page.addInitScript((secilen) => {
@@ -37,7 +43,10 @@ export async function rolSec(page: Page, rol: OrnekRol): Promise<void> {
 export async function ac(
   page: Page,
   yol: string,
-  { rol = 'sahip', genislik = ILK_GENISLIK }: { rol?: OrnekRol; genislik?: Genislik } = {},
+  {
+    rol = 'sahip',
+    genislik = ILK_GENISLIK,
+  }: { rol?: OrnekRol; genislik?: { width: number; height: number } } = {},
 ): Promise<void> {
   await page.setViewportSize({ width: genislik.width, height: genislik.height });
   await rolSec(page, rol);
@@ -61,6 +70,18 @@ const ETIKETLER = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
  * çerçevede betik çalışmaz, bu yüzden axe içine giremez.
  */
 export async function axeDenetle(page: Page, haric?: string): Promise<void> {
+  /*
+   * Kontrast durulmuş ekranda ölçülür. Yeni içerik kısa bir süre yarı belirgin girer.
+   * O anda ölçülen kontrast yanlış olur. Bu yüzden sonu olan hareketlerin bitmesi beklenir.
+   * Sonsuz döngüler (iskelet parıltısı, AI karakteri) beklenmez.
+   */
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+      ),
+  );
   let tarama = new AxeBuilder({ page: page as unknown as AxeSayfasi }).withTags(ETIKETLER);
   if (haric) tarama = tarama.exclude(haric);
   const sonuc = await tarama.analyze();

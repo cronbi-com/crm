@@ -125,9 +125,7 @@ test.describe('ödemeler davranış', () => {
     await expect(satirlar).toHaveCount(12);
     await page.getByRole('button', { name: 'Daha fazla gösterin' }).click();
     await expect(satirlar).toHaveCount(19);
-    await expect(page.locator('[data-bolum="sayac"]')).toHaveText(
-      '19 ödemenin hepsi görünüyor.',
-    );
+    await expect(page.locator('[data-bolum="sayac"]')).toHaveText('19 ödemenin hepsi görünüyor.');
     await expect(page.getByRole('button', { name: 'Daha fazla gösterin' })).toHaveCount(0);
   });
 

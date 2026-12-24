@@ -38,7 +38,9 @@ describe('örnek asistan', () => {
     ornekRolSec('ortak');
     const { data } = await api.GET('/asistan/oneriler');
     expect(data?.oneriler.length).toBeGreaterThanOrEqual(3);
-    expect(data?.oneriler.every((o) => o.kip === 'sor')).toBe(true);
+    // Sıradaki iş önerisi “islem” kipi, hazır soru “sor” kipi taşır.
+    expect(data?.oneriler.every((o) => o.kip === 'sor' || o.kip === 'islem')).toBe(true);
+    expect(data?.oneriler.some((o) => o.kip === 'sor')).toBe(true);
   });
 
   it('kazanç sorusu ozet_getir aracını girdi ve sonuçla çağırır', async () => {

@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import stiller from './MarkaliSecim.module.css';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
+import { secenekSayisiniSay, useAcilirYerlesimi } from './acilirYerlesimi';
 import { tanim } from './tanim';
 
 export type MarkaliSecimOzellikleri = Omit<SelectProps<string>, 'mode'> & {
@@ -31,12 +32,25 @@ export function MarkaliSecim({
   open,
   onOpenChange,
   onKeyDown,
+  placement,
+  listHeight,
   ...digerleri
 }: MarkaliSecimOzellikleri) {
   const [icAcik, setIcAcik] = useState(false);
   const acik = open ?? icAcik;
+  const uretilen = useId();
+  const kutuKimligi = id ?? `secim-${uretilen}`;
+  const etiketKimligi = `${kutuKimligi}-etiket`;
+  // Liste açılmadan önce boş yer ölçülür. Liste ekrandan taşmaz ve kendi kutusunu örtmez.
+  // Liste açıkken gerçek satır boyu ve içerik izlenir: seçenekler sonradan da gelebilir.
+  const { yerlesim, olc } = useAcilirYerlesimi(
+    kutuKimligi,
+    acik,
+    secenekSayisiniSay(digerleri.options),
+  );
 
   function acikDegisti(yeni: boolean) {
+    if (yeni) olc();
     setIcAcik(yeni);
     onOpenChange?.(yeni);
   }
@@ -49,9 +63,6 @@ export function MarkaliSecim({
       acikDegisti(true);
     }
   }
-  const uretilen = useId();
-  const kutuKimligi = id ?? `secim-${uretilen}`;
-  const etiketKimligi = `${kutuKimligi}-etiket`;
   const ekSiniflar = typeof classNames === 'object' ? classNames : undefined;
 
   // antd açılan listeye ad vermez. Ekran okuyucu listeyi etiketin adıyla okusun.
@@ -80,6 +91,8 @@ export function MarkaliSecim({
         open={acik}
         onOpenChange={acikDegisti}
         onKeyDown={tusBasildi}
+        placement={placement ?? yerlesim.placement}
+        listHeight={listHeight ?? yerlesim.listHeight}
         className={birlestir(stiller.kutu, className)}
         classNames={{
           ...ekSiniflar,

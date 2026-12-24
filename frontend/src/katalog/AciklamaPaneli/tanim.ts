@@ -27,7 +27,7 @@ export const tanim: KatalogTanimi = {
     'Panel kapanınca odak paneli açan düğmeye döner.',
     'Yüklenirken iskelet parıltısının üstünde görünür bir yazı vardır. Alan aria-busy taşır.',
     'Hesap adımları numaralı listedir. Kaynaklar gerçek bağlantılardır.',
-    'İçerik Gecis ile kayarak gelir. Az hareket tercihinde içerik hemen değişir.',
+    'İçerik gelince hemen değişir ve kısa bir girişle görünür. Az hareket tercihinde giriş yoktur.',
     'Açıklamayı kurallar üretir. Panel bunu yazıyla söyler.',
   ],
   ai: {

@@ -14,10 +14,10 @@ export const tanim: KatalogTanimi = {
     ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
   },
   telefon:
-    'Başlığı kendi kartında çizen ekran SayfaKapsami parçasıyla aynı kapsam çubuğunu kullanır. Başlık tam genişlikte durur. Uzun başlık kelime sınırından alt satıra geçer.',
+    'Telefon kabuğu ekran adını kendi yapışık satırında yazar. Başlık aynı adı taşıyorsa ekranda ikinci kez çizilmez, h1 sayfada kalır. Soru gövde boyundadır ve kapsam çubuğu tek satırlık yoğun biçimdedir. Başlığı kendi kartında çizen ekran SayfaKapsami parçasıyla aynı kapsam çubuğunu kullanır. Uzun başlık kelime sınırından alt satıra geçer.',
   masaustu: 'Başlık çalışma alanının üstünde durur. Yazı boyutu küçülmez.',
   erisilebilirlik: [
-    'Her ekranda yalnız bir h1 vardır.',
+    'Her ekranda yalnız bir h1 vardır. Telefon kabuğunda h1 görünmese de ekran okuyucu onu okur.',
     'Açıklama düz paragraf olarak okunur.',
     'Kapsam çubuğu adı olan bir listedir. Kaldırma düğmeleri klavyeyle açılır.',
     'Yazı boyutu tokenlardan gelir ve ekrana sığdırmak için küçültülmez.',

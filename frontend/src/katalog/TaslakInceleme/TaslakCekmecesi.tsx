@@ -212,9 +212,7 @@ export function TaslakCekmecesi({
       destroyOnHidden
       {...aiOznitelikleri('taslak-cekmecesi')}
     >
-      <Gecis anahtar={asama} tur="icerik">
-        {icerik}
-      </Gecis>
+      <Gecis anahtar={asama}>{icerik}</Gecis>
     </Drawer>
   );
 }

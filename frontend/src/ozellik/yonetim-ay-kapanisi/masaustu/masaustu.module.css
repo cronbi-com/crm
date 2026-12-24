@@ -175,19 +175,20 @@
 }
 
 /* Olay kümesinin rengi. Renk tek başına anlam taşımaz. Yanında her zaman ad yazar. */
-[data-kume='odeme'] {
+/* Seçici bu dosyanın sınıflarına bağlıdır. Böylece kural başka sayfadaki öğeye sızmaz. */
+:is(.kume, .olay, .hucreOlayi, .nokta)[data-kume='odeme'] {
   --kume-ikon: var(--sp-durum-basari-ikon);
   --kume-zemin: var(--sp-durum-basari-zemin);
   --kume-metin: var(--sp-durum-basari-metin);
 }
 
-[data-kume='kapanis'] {
+:is(.kume, .olay, .hucreOlayi, .nokta)[data-kume='kapanis'] {
   --kume-ikon: var(--sp-durum-bilgi-ikon);
   --kume-zemin: var(--sp-durum-bilgi-zemin);
   --kume-metin: var(--sp-durum-bilgi-metin);
 }
 
-[data-kume='baglanti'] {
+:is(.kume, .olay, .hucreOlayi, .nokta)[data-kume='baglanti'] {
   --kume-ikon: var(--sp-durum-uyari-ikon);
   --kume-zemin: var(--sp-durum-uyari-zemin);
   --kume-metin: var(--sp-durum-uyari-metin);

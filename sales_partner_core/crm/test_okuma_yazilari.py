@@ -21,6 +21,7 @@ from sales_partner_core import rest, sinama
 from sales_partner_core.crm import bildirim
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP, CrmTesti
 from sales_partner_core.yapay_zeka import yollar as yapay_zeka_yollari
+from sales_partner_core.yapay_zeka.depo import FrappeDeposu
 
 YAZMA = re.compile(r"^\s*(insert|update|delete|replace)\b", re.I)
 # Yapay zekâ isteği olan okuma uçları: işlev -> örnek yol. Her biri isteği denetim kaydına yazar.
@@ -84,6 +85,10 @@ class TestGetUclariniTara(OkumaTesti):
         """Yeni bir `GET` ucu yazı yaparsa bu test kalır. Yazıyı ya kaldırın ya da kalıcı yapın, sonra listeye ekleyin."""
         desenler = [desen for yontem, desen, _ in rest.YOLLAR if yontem == "GET" and desen not in ATLANAN_UCLAR]
         self.assertGreater(len(desenler), 80)
+        # Sitede gerçek bir yapay zekâ anahtarı olabilir. Test yapay zekâyı kapatır: dışarı istek gitmez, cevap kurallıdır.
+        kapali = patch.object(FrappeDeposu, "acik_mi", lambda _: False)
+        kapali.start()
+        self.addCleanup(kapali.stop)
         # Sitede önceki okumaların yazdığı hatırlatmalar olabilir. Test boş durumdan başlar: böylece ilk okuma yazar.
         frappe.db.delete("SP CRM Bildirim", {"tur": "hatirlatma"})
         yazanlar: dict[str, set] = {}

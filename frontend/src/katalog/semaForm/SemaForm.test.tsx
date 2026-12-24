@@ -287,4 +287,75 @@ describe('SemaForm', () => {
     await kullanici.type(screen.getByRole('textbox', { name: /Adınız/ }), 'Ay');
     await waitFor(() => expect(degisti).toHaveBeenLastCalledWith({ ad: 'Ay' }));
   });
+
+  describe('gönder düğmesi formun dışında', () => {
+    const disSema: JsonSema = {
+      type: 'object',
+      required: ['ad', 'soyad'],
+      properties: {
+        ad: { type: 'string', title: 'Ad', 'x-sira': 1 },
+        not: { type: 'string', title: 'Not', 'x-sira': 2 },
+        soyad: { type: 'string', title: 'Soyad', 'x-sira': 3 },
+      },
+    };
+
+    function disaridaCiz(baslangic?: FormVerisi) {
+      const gonder = vi.fn();
+      const sonuc = render(
+        <>
+          <SemaForm
+            sema={disSema}
+            baslangic={baslangic}
+            onGonder={gonder}
+            gonderEtiketi="Bilgileri kaydedin"
+            formKimligi="dis-form"
+            gonderYeri="disari"
+          />
+          {/* Çekmecenin sabit alt alanındaki gerçek düğme böyledir. */}
+          <button type="submit" form="dis-form">
+            Bilgileri kaydedin
+          </button>
+        </>,
+      );
+      return { gonder, ...sonuc };
+    }
+
+    it('form düğme çizmez, dışarıdaki düğmeye basınca form bir kez gönderilir', async () => {
+      const kullanici = userEvent.setup();
+      const { gonder, container } = disaridaCiz({ ad: 'Deneme', soyad: 'Kişi' });
+      const form = container.querySelector('form');
+      expect(form).toHaveAttribute('id', 'dis-form');
+      expect(form?.querySelector('button[type="submit"]')).toBeNull();
+      await kullanici.click(screen.getByRole('button', { name: 'Bilgileri kaydedin' }));
+      await waitFor(() => expect(gonder).toHaveBeenCalledTimes(1));
+      expect(gonder).toHaveBeenCalledWith({ ad: 'Deneme', soyad: 'Kişi' });
+    });
+
+    // "Alanda Enter formu bir kez gönderir" sınaması gerçek tarayıcıdadır: testler/e2e/kabuk-320.spec.ts.
+    // Test kitaplığı formun dışındaki gönder düğmesini varsayılan düğme saymaz.
+
+    it('eksik alan varsa hata yazar, alanı işaretler ve odağı ilk hatalı alana taşır', async () => {
+      const kullanici = userEvent.setup();
+      const { gonder } = disaridaCiz({ ad: 'Deneme' });
+      const dugme = screen.getByRole('button', { name: 'Bilgileri kaydedin' });
+      await kullanici.click(dugme);
+      // Hata alanın altında yazar ve alana bağlıdır. Özet cümlesi ekran okuyucuya duyurulur.
+      expect(await screen.findByText('Bu alanı doldurun.')).toBeInTheDocument();
+      const uyari = await screen.findByRole('alert');
+      expect(uyari).toHaveTextContent('Form gönderilmedi. 1 alanı düzeltin.');
+      const soyad = screen.getByRole('textbox', { name: /Soyad/ });
+      expect(soyad).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByRole('textbox', { name: /Ad/ })).not.toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      // Düğme sabit alt alandadır. Kullanıcı hatayı görsün diye odak ilk hatalı alana gider.
+      await waitFor(() => expect(soyad).toHaveFocus());
+      expect(soyad).toHaveAccessibleDescription(/Bu alanı doldurun\./);
+      expect(gonder).not.toHaveBeenCalled();
+      // Kullanıcı alanı düzeltince özet kalkar. Eski hata yeniden okunmaz.
+      await kullanici.type(soyad, 'Kişi');
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    });
+  });
 });

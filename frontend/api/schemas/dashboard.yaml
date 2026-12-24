@@ -1,0 +1,329 @@
+DashboardDonemi:
+  type: string
+  description: |
+    Dashboard sayfasının dönemi. Dönem bugünde biter.
+    bu-hafta: pazartesiden bugüne.
+    bu-ay: ayın ilk gününden bugüne.
+    bu-ceyrek: çeyreğin ilk gününden bugüne.
+    Önceki dönem, bir önceki haftanın, ayın ya da çeyreğin aynı gün sayısıdır.
+  enum: [bu-hafta, bu-ay, bu-ceyrek]
+DashboardDonemSecenegi:
+  type: object
+  description: Seçilebilen bir dönem.
+  required: [kod, ad]
+  properties:
+    kod:
+      $ref: '../openapi.yaml#/components/schemas/DashboardDonemi'
+    ad:
+      type: string
+      examples: [Bu ay]
+DashboardGrafikKimligi:
+  type: string
+  description: |
+    Dashboard grafiği.
+    huni: satış hunisi. Açık fırsatların aşamalara dağılımı.
+    zaman: dönem içinde gelen adaylar ve kazanılan fırsatlar.
+    temsilciler: satış temsilcisine ya da ortağa göre kazanılan satış.
+    talepler: destek taleplerinin duruma göre dağılımı.
+    kayip-nedenleri: kaybedilen fırsatların nedenleri.
+  enum: [huni, zaman, temsilciler, talepler, kayip-nedenleri]
+DashboardGrafikTanimi:
+  type: object
+  description: Rolün gördüğü bir grafik. Sıra ekrandaki sıradır.
+  required: [kimlik, baslik]
+  properties:
+    kimlik:
+      $ref: '../openapi.yaml#/components/schemas/DashboardGrafikKimligi'
+    baslik:
+      type: string
+      examples: [Satış hunisi]
+Dashboard:
+  type: object
+  description: >-
+    Dashboard sayfasının çerçevesi: dönem, özet cümlesi ve rolün gördüğü parçalar. Rakamlar,
+    grafikler ve hakediş ayrı uçlardan gelir. Böylece her parça kendi başına yüklenir.
+  required:
+    - donem
+    - donem_adi
+    - aralik_cumlesi
+    - onceki_donem_adi
+    - karsilastirma_cumlesi
+    - donemler
+    - ozet_cumlesi
+    - grafikler
+    - hakedis_var
+  properties:
+    donem:
+      $ref: '../openapi.yaml#/components/schemas/DashboardDonemi'
+    donem_adi:
+      type: string
+      examples: [Bu ay]
+    aralik_cumlesi:
+      type: string
+      description: Dönemin ilk ve son gününü söyleyen cümle.
+      examples: [1 Kasım 2026 Pazar ile 18 Kasım 2026 Çarşamba arası.]
+    onceki_donem_adi:
+      type: string
+      description: Karşılaştırılan önceki dönemin adı.
+      examples: [Geçen ayın ilk 18 günü]
+    karsilastirma_cumlesi:
+      type: string
+      description: Rakamların hangi dönemle karşılaştırıldığını söyleyen cümle.
+      examples: ['Rakamlar şu dönemle karşılaştırılır: Geçen ayın ilk 18 günü.']
+    donemler:
+      type: array
+      description: Seçilebilen dönemler. Sıra ekrandaki sıradır.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/DashboardDonemSecenegi'
+    ozet_cumlesi:
+      type: string
+      description: Dönemi tek cümleyle anlatır.
+      examples: [Bu ay 7 yeni aday geldi ve 2 fırsat kazanıldı.]
+    grafikler:
+      type: array
+      description: Rolün gördüğü grafikler. Rol hiç grafik görmüyorsa liste boştur.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/DashboardGrafikTanimi'
+    hakedis_var:
+      type: boolean
+      description: Rol "Hakediş" bölümünü görüyorsa doğrudur.
+DashboardDegisimYonu:
+  type: string
+  description: |
+    Rakamın önceki döneme göre yönü.
+    artti: rakam büyüdü. azaldi: rakam küçüldü. ayni: rakam değişmedi.
+    yok: karşılaştırma yapılamıyor. Örneğin önceki dönemde veri yok.
+  enum: [artti, azaldi, ayni, yok]
+DashboardDegisimTonu:
+  type: string
+  description: >-
+    Değişimin iş için anlamı. Örneğin açık talep sayısının azalması iyidir. Ekran rengi buna
+    göre seçer.
+  enum: [iyi, kotu, notr]
+DashboardDegisimi:
+  type: object
+  description: Rakamın önceki döneme göre değişimi.
+  required: [yon, ton, metin, cumle]
+  properties:
+    yon:
+      $ref: '../openapi.yaml#/components/schemas/DashboardDegisimYonu'
+    ton:
+      $ref: '../openapi.yaml#/components/schemas/DashboardDegisimTonu'
+    metin:
+      type: string
+      description: Değişimin kısa yazımı.
+      examples: ['%40 arttı']
+    cumle:
+      type: string
+      description: Önceki dönemin değerini söyleyen cümle.
+      examples: [Geçen ayın ilk 18 gününde 5 aday gelmişti.]
+DashboardGostergesi:
+  type: object
+  description: >-
+    Tek ana rakam. Değeri sunucu hesaplar ve biçimler. Ön yüz hesap yapmaz. Rakam, özetlediği
+    listeye ya da rapora bağlanır.
+  required: [anahtar, baslik, deger_metni, cumle, degisim, baglanti]
+  properties:
+    anahtar:
+      type: string
+      description: Rakamın sabit adı.
+      examples: [yeni-aday]
+    baslik:
+      type: string
+      examples: [Yeni aday]
+    deger_metni:
+      type: string
+      description: Biçimlenmiş değer.
+      examples: ['7', '%67', '128.500,00 ₺', 2 saat 30 dakika]
+    cumle:
+      type: string
+      description: Rakamı yalın Türkçeyle anlatan cümle.
+      examples: [Bu ay 7 yeni aday geldi.]
+    degisim:
+      description: Önceki döneme göre değişim. Karşılaştırması olmayan rakamda boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/DashboardDegisimi'
+        - type: 'null'
+    baglanti:
+      description: Rakamın özetlediği liste ya da rapor. Böyle bir sayfa yoksa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/SayfaBaglantisi'
+        - type: 'null'
+DashboardGostergeleri:
+  type: object
+  description: Dönemin ana rakamları. Sıra ekrandaki sıradır. Rol yalnız kendi rakamlarını alır.
+  required: [donem, gostergeler]
+  properties:
+    donem:
+      $ref: '../openapi.yaml#/components/schemas/DashboardDonemi'
+    gostergeler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/DashboardGostergesi'
+DashboardGrafikTuru:
+  type: string
+  description: Grafiğin çizim biçimi.
+  enum: [huni, cizgi, cubuk, halka]
+DashboardSerisi:
+  type: object
+  description: Grafiğin bir serisi. Değerler `kategoriler` ile aynı sıradadır.
+  required: [ad, degerler]
+  properties:
+    ad:
+      type: string
+      examples: [Yeni aday]
+    degerler:
+      type: array
+      items:
+        type: number
+DashboardTabloSatiri:
+  type: object
+  description: Tablonun bir satırı. Hücreler `sutunlar` ile aynı sıradadır ve biçimlenmiştir.
+  required: [anahtar, hucreler]
+  properties:
+    anahtar:
+      type: string
+    hucreler:
+      type: array
+      items:
+        type: string
+DashboardTablosu:
+  type: object
+  description: Grafiğin aynı veriyi gösteren tablosu. İlk sütun satırın adıdır.
+  required: [sutunlar, satirlar]
+  properties:
+    sutunlar:
+      type: array
+      items:
+        type: string
+      examples: [[Aşama, Fırsat sayısı, Toplam tutar]]
+    satirlar:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/DashboardTabloSatiri'
+DashboardGrafigi:
+  type: object
+  description: >-
+    Tek grafik: özet cümlesi, çizilecek seriler ve aynı verinin tablosu. Çizilecek veri yoksa
+    `bos_cumle` dolar, seriler boş gelir ve ekran grafiği çizmez. Tablonun satırı varsa ekran
+    tabloyu yine gösterir.
+  required: [kimlik, baslik, ozet, tur, kategoriler, seriler, tablo, bos_cumle, baglanti]
+  properties:
+    kimlik:
+      type: string
+      description: Grafiğin sabit adı.
+      examples: [huni]
+    baslik:
+      type: string
+      examples: [Satış hunisi]
+    ozet:
+      type: string
+      description: Grafiğin söylediği şeyin düz cümlesi. Ekran okuyucu bunu okur.
+      examples: [7 açık fırsatın toplam değeri 644.500, 00 ₺. En çok fırsat Görüşme aşamasında.]
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/DashboardGrafikTuru'
+    kategoriler:
+      type: array
+      description: Eksen ya da dilim adları.
+      items:
+        type: string
+    seriler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/DashboardSerisi'
+    tablo:
+      $ref: '../openapi.yaml#/components/schemas/DashboardTablosu'
+    bos_cumle:
+      type: [string, 'null']
+      description: Veri yoksa bunu söyleyen cümle. Veri varsa boştur.
+      examples: [Bu dönemde kaybedilen fırsat yok.]
+    baglanti:
+      description: Grafiğin özetlediği liste ya da rapor.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/SayfaBaglantisi'
+        - type: 'null'
+DashboardKapanisi:
+  type: object
+  description: Ayın kapanış durumu.
+  required: [durum, durum_adi, cumle, baglanti]
+  properties:
+    durum:
+      $ref: '../openapi.yaml#/components/schemas/AyKapanisiDurumu'
+    durum_adi:
+      type: string
+      examples: [Açık]
+    cumle:
+      type: string
+      examples: [Kasım 2026 ayı açık. Ay bitince kapanışı başlatın.]
+    baglanti:
+      description: Ay kapanışı sayfası. Rol bu sayfayı görmüyorsa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/SayfaBaglantisi'
+        - type: 'null'
+DashboardKararlari:
+  type: object
+  description: Bekleyen kararlar. Sunucu en çok 5 karar döner.
+  required: [cumle, toplam, satirlar, fazlasi_cumlesi, tumu]
+  properties:
+    cumle:
+      type: string
+      examples: [Onayınızı bekleyen 4 karar var.]
+    fazlasi_cumlesi:
+      type: [string, 'null']
+      description: Dönen satırdan fazla karar varsa bunu söyleyen cümle. Yoksa boştur.
+      examples: [8 kararın ilk 5 tanesi görünüyor.]
+    toplam:
+      type: integer
+      minimum: 0
+    satirlar:
+      type: array
+      maxItems: 5
+      items:
+        $ref: '../openapi.yaml#/components/schemas/BugunSatiri'
+    tumu:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/SayfaBaglantisi'
+        - type: 'null'
+DashboardHakedisi:
+  type: object
+  description: >-
+    Dashboard sayfasının "Hakediş" bölümü. Hakediş ay ay hesaplanır. Bu yüzden bölüm, dönemin
+    bittiği ayı gösterir. Yönetim ekibi şirketin ayını, ortak kendi ayını alır.
+  required: [baslik, ay, cumle, kayit, rakamlar, dagilim, kapanis, kararlar]
+  properties:
+    baslik:
+      type: string
+      examples: [Hakediş]
+    ay:
+      $ref: '../openapi.yaml#/components/schemas/AyKodu'
+    cumle:
+      type: string
+      description: Ayı tek cümleyle anlatır.
+      examples: [Kasım 2026 için ortaklara 37.515, 60 ₺ ödenecek.]
+    kayit:
+      description: >-
+        Bölümün açıklanabilen asıl kaydı. Yönetim ekibinde ayın kapanışı, ortakta ortağın
+        hakediş ayıdır. Ekran bu kayıt için yapay zekâ düğmesini çizer. Yoksa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/AciklamaHedefi'
+        - type: 'null'
+    rakamlar:
+      type: array
+      description: Ayın rakamları. Rol yalnız kendi rakamlarını alır.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/DashboardGostergesi'
+    dagilim:
+      description: Ödenecek tutarın ortak türlerine dağılımı. Rol görmüyorsa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/DashboardGrafigi'
+        - type: 'null'
+    kapanis:
+      description: Ayın kapanış durumu. Rol görmüyorsa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/DashboardKapanisi'
+        - type: 'null'
+    kararlar:
+      description: Bekleyen kararlar. Rol görmüyorsa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/DashboardKararlari'
+        - type: 'null'

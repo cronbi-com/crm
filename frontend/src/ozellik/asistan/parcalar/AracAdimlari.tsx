@@ -1,5 +1,4 @@
 import { ThoughtChain, type ThoughtChainItemType } from '@ant-design/x';
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AracGorunumu } from '@/baglanti/asistan';
 import stiller from './parcalar.module.css';
@@ -11,17 +10,26 @@ const DURUM: Record<AracGorunumu['durum'], ThoughtChainItemType['status']> = {
 };
 
 /**
- * Asistanın çalıştırdığı gerçek araçlar. Ant Design X ThoughtChain ile çizilir.
- * Özel düşünce gösterilmez. Her araç adı, durumu, girdisi ve sonucuyla yazılır.
+ * Asistanın baktığı gerçek veriler. Ant Design X ThoughtChain ile çizilir. Özel düşünce gösterilmez.
+ * Cevap hazırlanırken liste açıktır: kullanıcı o anda neye bakıldığını görür.
+ * Cevap gelince liste cevabın altında kapalı durur. Kullanıcı isterse açar.
  */
-export function AracAdimlari({ adimlar }: { adimlar: AracGorunumu[] }) {
+export function AracAdimlari({ adimlar, surer }: { adimlar: AracGorunumu[]; surer: boolean }) {
   const { t } = useTranslation();
-  const baslik = useId();
   const adlar: Record<string, string> = {
     ozet_getir: t('asistan:arac.ad.ozet_getir'),
     hakedis_acikla: t('asistan:arac.ad.hakedis_acikla'),
     senaryo_calistir: t('asistan:arac.ad.senaryo_calistir'),
     kural_taslagi_hazirla: t('asistan:arac.ad.kural_taslagi_hazirla'),
+    donem_rakamlari: t('asistan:arac.ad.donem_rakamlari'),
+    grafik_oku: t('asistan:arac.ad.grafik_oku'),
+    bugunun_isleri: t('asistan:arac.ad.bugunun_isleri'),
+    crm_listele: t('asistan:arac.ad.crm_listele'),
+    crm_ara: t('asistan:arac.ad.crm_ara'),
+    crm_kayit_oku: t('asistan:arac.ad.crm_kayit_oku'),
+    hakedis_ozeti: t('asistan:arac.ad.hakedis_ozeti'),
+    bekleyen_kararlar: t('asistan:arac.ad.bekleyen_kararlar'),
+    prim_senaryosu: t('asistan:arac.ad.prim_senaryosu'),
   };
   const durumlar: Record<AracGorunumu['durum'], string> = {
     basladi: t('asistan:arac.durum.basladi'),
@@ -30,46 +38,29 @@ export function AracAdimlari({ adimlar }: { adimlar: AracGorunumu[] }) {
   };
   const ogeler: ThoughtChainItemType[] = adimlar.map((a) => ({
     key: `${a.sira}-${a.arac}`,
-    title: `${a.sira}. ${adlar[a.arac] ?? t('asistan:arac.ad.bilinmeyen')}`,
+    title: adlar[a.arac] ?? t('asistan:arac.ad.bilinmeyen'),
     description: (
-      <span className={stiller.aracAlt}>
-        <code className={stiller.kod}>{a.arac}</code>
-        <span className={stiller.aracDurumu} data-durum={a.durum}>
-          {durumlar[a.durum]}
-        </span>
+      <span className={stiller.aracAlt} data-durum={a.durum}>
+        {a.sonuc ? a.sonuc : durumlar[a.durum]}
       </span>
     ),
     status: DURUM[a.durum],
-    content: (
-      <div className={stiller.aracIcerik}>
-        <p className={stiller.aracOzet}>{a.ozet}</p>
-        {a.girdi.length > 0 ? (
-          <dl className={stiller.girdiler}>
-            <dt>{t('asistan:arac.girdi')}</dt>
-            {a.girdi.map(([ad, deger]) => (
-              <dd key={ad}>
-                <code className={stiller.kod}>{ad}</code> {deger}
-              </dd>
-            ))}
-          </dl>
-        ) : null}
-        {a.sonuc ? (
-          <dl className={stiller.girdiler}>
-            <dt>{t('asistan:arac.sonuc')}</dt>
-            <dd>{a.sonuc}</dd>
-          </dl>
-        ) : null}
-      </div>
-    ),
     collapsible: false,
   }));
+  const zincir = <ThoughtChain items={ogeler} className={stiller.zincir} />;
+  if (surer) {
+    return (
+      <section aria-label={t('asistan:arac.baslik')} className={stiller.araclar}>
+        {zincir}
+      </section>
+    );
+  }
   return (
-    <section aria-labelledby={baslik} className={stiller.araclar}>
-      <h3 id={baslik} className={stiller.altBaslik}>
-        {t('asistan:arac.baslik')}
-      </h3>
-      <p className={stiller.aciklama}>{t('asistan:arac.aciklama')}</p>
-      <ThoughtChain items={ogeler} className={stiller.zincir} />
-    </section>
+    <details className={stiller.araclar}>
+      <summary className={stiller.aracOzeti}>
+        {t('asistan:arac.ozet', { sayi: adimlar.length })}
+      </summary>
+      {zincir}
+    </details>
   );
 }

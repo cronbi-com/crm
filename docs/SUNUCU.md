@@ -1852,15 +1852,19 @@ Hiçbir şey değişmez. Asistan kurallı cevap verir ve cevap `uretim: kural` t
 
 ### Anahtar varken ne olur
 
-- Asistanın kural motoru veriyi bulur: araç adımları, kaynaklar, kartlar ve karar. Bu iş değişmez.
-- Cevabın metnini model yazar. Model yalnız kural motorunun bulduğu veriyi görür.
-- Cevap `uretim: yapay_zeka` ve `canli: true` taşır.
+- Soruyu model okur. Hangi veriye bakacağını da model seçer.
+- Modele yalnız okuma araçları verilir. Örnekler: dönemin rakamları, dashboard grafiği, CRM listesi, bir kaydın ayrıntısı ve hakediş özeti.
+- Araçlar role göre değişir. Operasyon rolü para araçlarını almaz. Bekleyen kararları ve prim senaryosunu yalnız sahip ve muhasebe sorabilir.
+- Her araç kullanıcının kendi yetkisiyle çalışır. Telefon numarası ve e-posta adresi modele gitmez.
+- Asistan aynı konuşmadaki son 4 soruyu ve cevabı hatırlar. Sunucu bunları kendi kaydından okur. Başka kullanıcının konuşması okunmaz.
+- Cevaptaki her sayı okunan veride aranır. Veride olmayan sayı varsa model cevabı bir kez düzeltir. Sayı yine yanlışsa kurallı cevap gösterilir.
+- Çalışan her araç ekranda ve `SP Arac Cagrisi` tablosunda görünür.
+- Cevap `uretim: model` ve `canli: true` taşır.
 - Sağlayıcının ve modelin adını varsayılan olarak yalnız sistem yöneticisi görür. Sistem yöneticisi bunu ayardan değiştirir.
-- Model araç çağırmaz ve kayıt değiştirmez. Taslak ve işlem kipi kurallarda kalır.
+- Model kayıt değiştirmez. Taslak ve işlem kipi kurallarda kalır.
 - Anahtar var ama yanıt veremiyorsa cevap kurallıdır. Cevap `canli: false` ve `yapay_zeka_notu` taşır.
 
-Açıklama, rapor, taslak, akıllı süzgeç ve CRM önerisi henüz modele bağlı değildir. Bu cevaplar kurallıdır. Kalan iş TASARIM.md belgesinin 14.6 bölümündedir.
-Neden: sözleşme bu cevaplarda yalnız `kural` değerine izin verir.
+Asistan soruları arka planda sırayla çalışır. Bir `queue-short` işçisi aynı anda bir soruyu cevaplar. Çok kişi birden soracaksa işçi sayısını artırın.
 
 ### Kim yönetir
 
@@ -2024,6 +2028,7 @@ Kod `yapay_zeka/denetim.py` dosyasındadır. Testler `yapay_zeka/test_yz_denetim
 | `sales_partner_core/yapay_zeka/cekirdek/` | Saf Python. Frappe'yi içe aktarmaz. Başka uygulamaya kopyalanabilir. |
 | `sales_partner_core/yapay_zeka/` | Frappe tarafı: depo, yetki, ayar uçları ve özelliklerin tek kapısı (`cagri.py`). |
 | `sales_partner_core/asistan/canli.py` | Asistan cevabının modele yazdırılması. |
+| `sales_partner_core/asistan/araclar.py` | Modele verilen okuma araçları ve rol sınırları. |
 | `sales_partner_core/yapay_zeka/belge_okuyucu.py`, `belge_isi.py` | Büyük belgenin sayfa sayfa okunması ve işin Frappe tarafı. |
 | `sales_partner_core/yapay_zeka/flow_araclari.py` | Frappe 16'nın asistanına verilen araçlar. Yalnız Frappe 16'da yüklenir. |
 

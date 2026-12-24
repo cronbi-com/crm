@@ -219,6 +219,17 @@
   gap: var(--sp-bosluk-b2);
 }
 
+/* Yalnız ekran okuyucunun duyduğu metin. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .onizleme {
   --agac-avatar: var(--sp-bosluk-b6);
 }
@@ -284,21 +295,12 @@
   white-space: nowrap;
 }
 
-/* Alt liste açılıp kapanırken yüksekliği yumuşakça değişir. Saydamlık değişmez. */
+/*
+ * Alt liste ortak "açılan bölüm" kalıbıyla açılır ve kapanır (`data-gecis="acilir"`).
+ * Yer hemen açılır, liste sonra görünür olur. Yükseklik hareket etmez ve yazı kırpılmaz.
+ */
 .altKap {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--sp-sure-uzun-kapanis) var(--sp-egri);
-}
-
-.altKap[data-acik] {
-  grid-template-rows: 1fr;
-  transition-duration: var(--sp-sure-uzun-acilis);
-}
-
-.altKap > * {
-  min-block-size: 0;
-  overflow: hidden;
+  min-inline-size: 0;
 }
 
 /* Alt liste üst kişinin avatar ortasından başlar. Çizgi bu kenardadır. */

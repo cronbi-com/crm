@@ -209,7 +209,7 @@ export function KararlarMasaustu({ adresKimligi }: { adresKimligi: string }) {
               })}
             </ul>
           </nav>
-          <Gecis anahtar={secili.no}>
+          <Gecis anahtar={secili.no} className={stiller.ayrintiYuzeyi}>
             <KararAyrintisi
               karar={secili}
               secimiAc={secimiAc}

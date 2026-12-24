@@ -10,7 +10,8 @@ export const tanim: KatalogTanimi = {
     onChange: 'Seçim değişince çağrılır.',
     ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
   },
-  telefon: 'Etiket üstte, kutu tam genişliktedir. Kutu en az 44 px yüksekliğindedir.',
+  telefon:
+    'Etiket üstte, kutu tam genişliktedir. Kutu en az 44 px yüksekliğindedir. Açılan liste yapışık çubukların arasındaki boş yere sığar, kendi kutusunu örtmez ve ekrandan taşmaz. Fazla seçenek listenin içinde kayar.',
   masaustu: 'Aynı görünüm kullanılır. Kutu kapsayıcının genişliğini alır.',
   erisilebilirlik: [
     'İşletim sisteminin açılır listesi kullanılmaz.',

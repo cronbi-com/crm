@@ -17,11 +17,16 @@ describe('hedefAdresiSec', () => {
 
   it('ignores an unsafe ?donus= address and falls back', () => {
     expect(hedefAdresiSec('https://kotu.ornek.test', '/hakedis')).toBe('/hakedis');
-    expect(hedefAdresiSec('//kotu.ornek.test', null)).toBe('/');
+    expect(hedefAdresiSec('//kotu.ornek.test', null)).toBe('/dashboard');
   });
 
-  it('goes to the home page when nothing is known', () => {
-    expect(hedefAdresiSec(undefined, null)).toBe('/');
+  it('goes to the landing page (Dashboard, the first menu item) when nothing is known', () => {
+    expect(hedefAdresiSec(undefined, null)).toBe('/dashboard');
+  });
+
+  it('treats the root address as "no page asked for" and opens the landing page', () => {
+    expect(hedefAdresiSec('/', null)).toBe('/dashboard');
+    expect(hedefAdresiSec(undefined, '/')).toBe('/dashboard');
   });
 });
 

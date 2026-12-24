@@ -104,8 +104,9 @@ describe('useNiyetYuzeyi', () => {
     asistanIleCiz(<Sonda no={testNo} />, { port });
     await waitFor(() => expect(vm.cipler).toHaveLength(3));
     act(() => vm.kipSec('ara'));
+    act(() => vm.metinDegistir('ödeme'));
     await act(async () => {
-      await vm.gonder('ödeme');
+      await vm.gonder();
     });
     expect(sor).not.toHaveBeenCalled();
     expect(vm.aramaSonuclari?.map((s) => s.yol)).toContain('/odemeler');

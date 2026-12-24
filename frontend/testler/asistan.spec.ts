@@ -6,7 +6,7 @@ import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from './yardimci';
  * Asistan (P6) uçtan uca testleri. Kabul sırası 320 pikselden başlar.
  *
  * Kabul cümleleri:
- * 1. Ortak "Asistan" sayfasında hazır bir soruya dokunur. Cevap, araç adımları ve kaynak kartı görünür.
+ * 1. Ortak "Asistan" sayfasında hazır bir soruya dokunur. Önce cevap görünür. Bakılan veriler altta kapalı durur.
  * 2. Cevap "Örnek asistan" olarak etiketlenir. Canlı yapay zekâ gibi görünmez.
  * 3. Sahip taslak ister. Taslak kartı "Taslak" yazar ve kaydedilmediğini söyler.
  * 4. Sahip süren işleri durumlarıyla görür ve bir işi açar.
@@ -37,7 +37,7 @@ for (const genislik of GENISLIKLER) {
       await page.setViewportSize({ width: genislik.width, height: genislik.height });
     });
 
-    test('ortak hazır soruyu sorar, araç adımı ve kaynak kartını görür', async ({ page }) => {
+    test('ortak hazır soruyu sorar, önce cevabı sonra kaynağı görür', async ({ page }) => {
       await rolSec(page, 'ortak');
       await page.goto('/asistan');
       const ana = page.locator('main');
@@ -51,15 +51,17 @@ for (const genislik of GENISLIKLER) {
       const cevap = ana.getByRole('region', { name: 'Asistanın cevabı' });
       await expect(cevap).toContainText('Kasım 2026 ayında');
       await expect(cevap).toContainText('kazandınız');
-      const araclar = ana.getByRole('region', { name: 'Asistanın çalıştırdığı araçlar' }).last();
-      await expect(araclar).toContainText('Özeti getir');
-      await expect(araclar).toContainText('ozet_getir');
-      await expect(araclar).toContainText('Tamamlandı');
-      await expect(araclar).toContainText('Girdi');
-      await expect(araclar).toContainText('Sonuç');
-      const kaynak = ana.getByRole('article', { name: 'Bu cevabın kaynakları' });
-      await expect(kaynak).toBeVisible();
-      await expect(kaynak).toContainText('18 Kasım 2026 Çarşamba');
+      await expect(ana.getByText('Bu cevap şu kayıtlara dayanır.')).toBeVisible();
+      // Cevap önce gelir. Bakılan veriler cevabın altında kapalı durur ve dokununca açılır.
+      const ayrinti = ana.getByText(/^Asistan \d+ veriye baktı$/);
+      const cevapYeri = await cevap.boundingBox();
+      const ayrintiYeri = await ayrinti.boundingBox();
+      expect(ayrintiYeri?.y ?? 0).toBeGreaterThan(
+        (cevapYeri?.y ?? 0) + (cevapYeri?.height ?? 0) - 1,
+      );
+      await expect(ana.getByText('Ayın özeti', { exact: true })).toBeHidden();
+      await ayrinti.click();
+      await expect(ana.getByText('Ayın özeti', { exact: true })).toBeVisible();
       await sayfaDenetimleri(page);
     });
 
@@ -81,9 +83,10 @@ for (const genislik of GENISLIKLER) {
       await rolSec(page, 'sahip');
       await page.goto('/asistan');
       const ana = page.locator('main');
-      await ana
-        .getByRole('button', { name: 'Kadrolu uzman prim kuralı için taslak hazırlayın.' })
-        .click();
+      await ana.getByText('Taslak hazırla', { exact: true }).click();
+      const soru = ana.getByRole('textbox', { name: 'Sorunuz' });
+      await soru.fill('Kadrolu uzman prim kuralı için taslak hazırlayın.');
+      await soru.press('Enter');
       await expect(ana.getByRole('radio', { name: 'Taslak hazırla' })).toBeChecked();
       const kart = ana.getByRole('article', { name: 'Kadrolu uzman için kural taslağı' });
       await expect(kart).toContainText('Taslak');

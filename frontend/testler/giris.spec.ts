@@ -92,7 +92,7 @@ test.describe('giriş akışı (320 piksel)', () => {
   test('başka siteye giden ?donus= adresi yok sayılır', async ({ page }) => {
     await page.goto(`/giris?donus=${encodeURIComponent('https://kotu.ornek.test/')}`);
     await page.getByRole('button', { name: 'Devam edin' }).click();
-    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/dashboard$/);
   });
 });
 
@@ -114,7 +114,7 @@ test.describe('örnek kişiyle giriş (geliştirme)', () => {
       await oturumuKapat(page);
       await page.goto('/giris');
       await page.getByRole('button', { name: kisi.dugme }).click();
-      await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+      await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/dashboard$/);
       const ust = page.locator('header').first();
       await expect(ust).toContainText(kisi.rol);
     });
@@ -124,7 +124,7 @@ test.describe('örnek kişiyle giriş (geliştirme)', () => {
     await oturumuKapat(page);
     await page.goto('/giris');
     await page.getByRole('button', { name: 'Marka elçisi olarak girin' }).click();
-    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/);
+    await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/dashboard$/);
     const oturum = await page.evaluate(async () => {
       const yanit = await fetch('/api/v1/oturum');
       return (await yanit.json()) as { aktif_rol: string; ortak_kodu: string };

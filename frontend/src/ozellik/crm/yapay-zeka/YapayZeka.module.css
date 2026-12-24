@@ -1,0 +1,451 @@
+/*
+ * "Yapay zekâ" ayar ekranının stilleri. 320 CSS piksel genişlik önce gelir.
+ * Bütün değerler merkezi tokenlardan gelir. Ayrım boşluk, ince çizgi ve yüzeyle kurulur.
+ * Kutu içinde kutu yoktur: sağlayıcı bir yüzeydir, içindeki anahtarları ince çizgi ayırır.
+ * Renkli kenar çizgisi ve çevreleyen odak halkası yoktur. Hareket yalnız ortak kalıplardan gelir.
+ */
+
+/* Sayfanın başı: başlık ve cevap bölümü. Aralarındaki boşluk bölüm boşluğundan küçüktür. */
+.ust {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+/* Genel durum (koyu bölümün içi). Etiket cümlenin altında durur. */
+.genelEtiket {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+/*
+ * Cevap cümlesi. Sunucu yazar. Büyük ve kalın yazılır ama 320 pikselde iki satırı geçmez.
+ * Böylece cümle ve ana düğme ilk görünümde birlikte durur.
+ */
+/* Seçici bilerek özgüldür: cevap bölümü ilk paragrafı daha büyük yazar. */
+p.genelCumle[data-genel-cumle] {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+/* Ana düğme ve ana şalter. Dar ekranda alt alta, sığınca yan yana durur. */
+.genelEylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b3) var(--sp-bosluk-b5);
+  align-items: center;
+}
+
+.koyuYardim {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Açma kapama anahtarı ve görünür etiketi. Etiket de dokunma alanıdır. */
+.acKapa {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  min-inline-size: 0;
+}
+
+.acKapaEtiketi {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  min-inline-size: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* Anahtarın görünür boyu küçüktür. Dokunma alanı en az dokunma tokenı kadardır. */
+.anahtarDugmesi {
+  flex: none;
+}
+
+.anahtarDugmesi::after {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: max(100%, var(--sp-dokunma-alani));
+  block-size: var(--sp-dokunma-alani);
+  transform: translate(-50%, -50%);
+  content: '';
+}
+
+/*
+ * İşlemin sonucu. Satır her zaman ekrandadır, boşken yüksekliği sıfırdır.
+ * Böylece ekran okuyucu satıra yazılan cümleyi kendiliğinden okur.
+ */
+.islemSatiri {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.basariSatiri {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Ekran okuyucuya okunan ama görünmeyen metin. Örneğin "Anahtarın son dört harfi 1111." */
+.gorunmez {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.onay {
+  min-inline-size: 0;
+}
+
+/* Sağlayıcılar: numaralı liste. Her sağlayıcı bir yüzeydir. */
+.saglayicilar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saglayici {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.saglayiciBasi {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+
+/* Sıra numarası. Öncelik renkle değil sayıyla ve sözle söylenir. */
+.siraNo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--sp-kontrol-yuksekligi);
+  block-size: var(--sp-kontrol-yuksekligi);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.saglayici[data-birincil] .siraNo {
+  background: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-vurgu-ustu-metin);
+}
+
+.saglayiciAdlari {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/* Sağlayıcının alt bölümü: modeller ve anahtarlar. Üstünde ince düz çizgi vardır. */
+.altBolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  padding-block-start: var(--sp-bosluk-b4);
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+  min-inline-size: 0;
+}
+
+.altBaslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+.modeller {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+}
+
+.modelSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  align-items: baseline;
+  min-inline-size: 0;
+}
+
+.modelSatiri dt {
+  flex: 0 0 5rem;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.modelSatiri dd {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--sp-renk-metin);
+  font-family: var(--sp-yazi-aile-kod);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: anywhere;
+}
+
+.modelSatiri dd[data-bos] {
+  color: var(--sp-renk-metin-ikincil);
+  font-family: var(--sp-yazi-aile);
+}
+
+/* Anahtarlar. Satırları ince düz çizgi ayırır. */
+.anahtarlar {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.anahtar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding-block: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.anahtar:first-child {
+  padding-block-start: 0;
+}
+
+.anahtar + .anahtar {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+
+.anahtarBasi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  align-items: baseline;
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+
+.anahtarAdi {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: baseline;
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: anywhere;
+}
+
+.kilit {
+  flex: none;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Anahtarın son dört harfi. Sabit genişlikli yazıyla yazılır, bölünmez. */
+.sonDort {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-family: var(--sp-yazi-aile-kod);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  white-space: nowrap;
+}
+
+.yardim {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+/* Geçişler: yeniden eskiye liste. Satırları ince düz çizgi ayırır. */
+.gecisler {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gecis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  padding-block: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.gecis + .gecis {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+
+.gecisZamani {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Günlük sınırlar. Kutular dar ekranda alt alta, geniş ekranda yan yana durur. */
+.sinirFormu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.sinirAlanlari {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-oge-arasi);
+}
+
+@container (min-width: 44rem) {
+  .sinirAlanlari {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--sp-bosluk-b5);
+  }
+}
+
+.sayiKutusu {
+  inline-size: 100%;
+  max-inline-size: 16rem;
+  min-block-size: var(--sp-kontrol-yuksekligi);
+  font-size: var(--sp-yazi-govde);
+}
+
+.gunSecimi {
+  max-inline-size: 22rem;
+}
+
+/* Çekmecedeki form. Alanlar alt alta durur. Etiket alanın üstündedir. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+}
+
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.alanEtiketi {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.kontrol {
+  inline-size: 100%;
+  min-block-size: var(--sp-kontrol-yuksekligi);
+  font-size: var(--sp-yazi-govde);
+}
+
+/*
+ * Anahtarın değerinin yazıldığı kutu. Tarayıcının kendi giriş kutusudur, denetimsizdir.
+ * Görünüşü öteki form kutularıyla aynıdır: aynı yükseklik, kenar, yarıçap ve yazı boyutu.
+ * Odak göstergesi ortak odak sisteminden gelir: kutunun altında düz bir çizgi.
+ */
+.gizliAlan {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--sp-kontrol-yuksekligi);
+  margin: 0;
+  padding-block: var(--sp-bosluk-b2);
+  padding-inline: var(--sp-bosluk-b3);
+  border: 1px solid var(--sp-renk-kenar);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-metin);
+  font-family: var(--sp-yazi-aile-kod);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  transition: border-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.gizliAlan:hover {
+  border-color: var(--sp-renk-baslik);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.gizliAlan[aria-invalid='true'] {
+  border-color: var(--sp-durum-hata-metin);
+}
+
+.gizliAlan:disabled {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin-ikincil);
+  cursor: not-allowed;
+}
+
+.formDugmeleri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+}
+
+/* Açılır bölüm. Görünürlüğü ortak "açılır" kalıbı yönetir. İçerik alt alta dizilir. */
+.acilir {
+  min-inline-size: 0;
+}
+
+.acilirIcerik {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}

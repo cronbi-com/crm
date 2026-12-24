@@ -1,0 +1,116 @@
+{
+  "aciklama": "Ekran ölçümünün sayıları. Önce: ilk ölçüm (birlesim/hareket-tema dalı). Sonra: birleşmiş ürün, yeni Bugün ve Dashboard sayfalarıyla. Aynı betikler, 320x480 ve 1440x900, iki tema, Chromium.",
+  "birim": "Sayı, kusurun görüldüğü ekran durumudur. Bir durumda iki ayrı kusur varsa iki kez sayılır.",
+  "ekranVeDurum": {
+    "once": "110 ekran",
+    "sonra": "111 ekran, 444 durum"
+  },
+  "yaziKapisi": {
+    "once": "660/660",
+    "sonra": "444/444"
+  },
+  "metinDisiIsaret3e1Alti": {
+    "once": {
+      "grup": 49,
+      "320x480/light": 74,
+      "320x480/dark": 76,
+      "1440x900/light": 107,
+      "1440x900/dark": 199
+    },
+    "sonra": {
+      "grup": 0,
+      "320x480/light": 0,
+      "320x480/dark": 0,
+      "1440x900/light": 0,
+      "1440x900/dark": 0
+    }
+  },
+  "sayfaMetni4e5Alti": {
+    "once": {
+      "grup": 0,
+      "320x480/light": 0,
+      "320x480/dark": 0,
+      "1440x900/light": 0,
+      "1440x900/dark": 0
+    },
+    "sonra": {
+      "grup": 0,
+      "320x480/light": 0,
+      "320x480/dark": 0,
+      "1440x900/light": 0,
+      "1440x900/dark": 0
+    }
+  },
+  "sayfaMetni7Alti": {
+    "once": {
+      "grup": 0,
+      "320x480/light": 0,
+      "320x480/dark": 0,
+      "1440x900/light": 0,
+      "1440x900/dark": 0
+    },
+    "sonra": {
+      "grup": 0,
+      "320x480/light": 0,
+      "320x480/dark": 0,
+      "1440x900/light": 0,
+      "1440x900/dark": 0
+    }
+  },
+  "katmanMetni4e5Alti": {
+    "once": {
+      "grup": 2,
+      "320x480/light": 5,
+      "320x480/dark": 5,
+      "1440x900/light": 0,
+      "1440x900/dark": 0
+    },
+    "sonra": {
+      "grup": 0,
+      "320x480/light": 0,
+      "320x480/dark": 0,
+      "1440x900/light": 0,
+      "1440x900/dark": 0
+    }
+  },
+  "odakGorunmeyenDurak": {
+    "chromium": {
+      "once": {
+        "durak": 120,
+        "gorunmeyen": 0
+      },
+      "sonra": {
+        "durak": 120,
+        "gorunmeyen": 0
+      }
+    },
+    "webkit": {
+      "once": {
+        "durak": 120,
+        "gorunmeyen": 5
+      },
+      "sonra": {
+        "durak": 120,
+        "gorunmeyen": 0
+      }
+    }
+  },
+  "yerlesimHareketi": {
+    "once": [
+      "div.ant-tabs-ink-bar.ant left 220 ms",
+      "div.ant-tabs-ink-bar.ant width 220 ms"
+    ],
+    "sonra": [
+      "div.ant-tabs-ink-bar.ant left 160 ms",
+      "div.ant-tabs-ink-bar.ant width 160 ms",
+      "div.ant-segmented-thumb. width 160 ms",
+      "div.ant-collapse-panel.a height 160 ms"
+    ]
+  },
+  "dashboardGrafigiKaranlik": {
+    "eksenVeGostergeYazisi": "rgb(203, 198, 186) / rgb(28, 27, 24) = 10.11:1",
+    "izgaraCizgisi": "#35322C",
+    "enKucukYazi": "14 px",
+    "beyazCizgi": "önce 6, sonra 0"
+  }
+}

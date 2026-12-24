@@ -46,6 +46,7 @@
     "girdiEtiketi": "Sorunuz",
     "kisayol": "Kısayol: Ctrl ve K tuşları",
     "acDugmesi": "Asistana sorun",
+    "kisaDugme": "Asistan",
     "cekmeceBasligi": "Asistan",
     "aramaBasligi": "Bulunan sayfalar",
     "aramaBos": "Bu adla bir sayfa bulunamadı.",
@@ -91,21 +92,28 @@
     "onerilerEtiketi": "Size önerilen sonraki adımlar"
   },
   "arac": {
-    "baslik": "Asistanın çalıştırdığı araçlar",
-    "aciklama": "Asistan yalnız bu araçları çalıştırdı. Her aracın girdisi ve sonucu aşağıdadır.",
-    "girdi": "Girdi",
-    "sonuc": "Sonuç",
+    "baslik": "Asistanın baktığı veriler",
+    "ozet": "Asistan {{sayi}} veriye baktı",
     "durum": {
       "bitti": "Tamamlandı",
       "hata": "Hata verdi",
-      "basladi": "Çalışıyor"
+      "basladi": "Okunuyor"
     },
     "ad": {
-      "ozet_getir": "Özeti getir",
-      "hakedis_acikla": "Hakedişi açıkla",
-      "senaryo_calistir": "Senaryoyu çalıştır",
-      "kural_taslagi_hazirla": "Kural taslağı hazırla",
-      "bilinmeyen": "Bilinmeyen araç"
+      "ozet_getir": "Ayın özeti",
+      "hakedis_acikla": "Hakediş hesabı",
+      "senaryo_calistir": "Prim senaryosu",
+      "kural_taslagi_hazirla": "Kural taslağı",
+      "donem_rakamlari": "Dönemin rakamları",
+      "grafik_oku": "Dashboard grafiği",
+      "bugunun_isleri": "Bugünün işleri",
+      "crm_listele": "CRM listesi",
+      "crm_ara": "Kayıt araması",
+      "crm_kayit_oku": "Kaydın ayrıntısı",
+      "hakedis_ozeti": "Hakediş özeti",
+      "bekleyen_kararlar": "Bekleyen kararlar",
+      "prim_senaryosu": "Prim senaryosu",
+      "bilinmeyen": "Başka bir veri"
     }
   },
   "kaynak": {

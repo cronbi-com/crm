@@ -1,12 +1,19 @@
 import { CloseOutlined } from '@ant-design/icons';
 import { Drawer } from 'antd';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { AciklamaPaneli } from '@/katalog/AciklamaPaneli';
 import { AiEylemCubugu } from '@/katalog/AiEylemCubugu';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
-import { RaporPaneli } from '@/katalog/RaporPaneli';
 import {
   AI_EYLEMLERI_AC_OLAYI,
   AI_OZNITELIK,
@@ -22,14 +29,38 @@ import { asistanaSorOlayiYayinla, useAsistanaSor } from '@/uygulama/hooks/asista
 import { useAciklama, type AciklamaNesnesi } from '@/uygulama/hooks/useAciklama';
 import { useRapor } from '@/uygulama/hooks/useRapor';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
-import { hareket as hareketTokenlari } from '@/tasarim/tokenlar';
+import { gecisVarMi } from '@/katalog/Gecis';
+
+/*
+ * İki panel Ant Design X kullanır ve ağırdır. Panel ilk açılışta iner, sayfa açılırken inmez.
+ * Panel bir kez açıldıktan sonra ağaçta kalır. Böylece kapanış hareketi oynar.
+ */
+const AciklamaPaneli = lazy(() =>
+  import('@/katalog/AciklamaPaneli').then((m) => ({ default: m.AciklamaPaneli })),
+);
+const RaporPaneli = lazy(() =>
+  import('@/katalog/RaporPaneli').then((m) => ({ default: m.RaporPaneli })),
+);
+
+function IlkAcilistaInen<O extends { acik: boolean }>({
+  Panel,
+  ozellikler,
+}: {
+  Panel: ComponentType<O>;
+  ozellikler: O;
+}) {
+  const [acildi, acildiAyarla] = useState(ozellikler.acik);
+  if (ozellikler.acik && !acildi) acildiAyarla(true);
+  if (!acildi && !ozellikler.acik) return null;
+  return (
+    <Suspense fallback={null}>
+      <Panel {...ozellikler} />
+    </Suspense>
+  );
+}
 
 /** Uzun basma süresi (dokunma). Bu süre bir etkileşim eşiğidir, hareket süresi değildir. */
 const UZUN_BASMA = 500;
-/** Çıkış hareketinin süresi. CSS'teki sahne kapanış tokenıdır. */
-const CIKIS_SURESI = hareketTokenlari.sure.sahneKapanis;
-/** Kayma hareketinin süresi. CSS'teki sahne açılış tokenıdır. */
-const KAYMA_SURESI = hareketTokenlari.sure.sahneAcilis;
 /** Çubuk ile AI düğmesi arasındaki boşluk ve ekran kenarı payı (CSS piksel). */
 const ARALIK = 8;
 
@@ -90,18 +121,29 @@ export function AiKatmani() {
   const asistanaSor = useAsistanaSor();
   const [acik, acikAyarla] = useState<Acik | null>(null);
   const [yer, yerAyarla] = useState<Yer | null>(null);
-  const [hareket, hareketAyarla] = useState<'giriyor' | 'yerinde' | 'cikiyor' | undefined>();
+  /** Çubuk görünür mü? Yanlışken çubuk çıkış geçişini oynar, sonra ağaçtan kalkar. */
+  const [gorunur, gorunurAyarla] = useState(false);
   const [sayfaAcik, sayfaAcikAyarla] = useState(false);
   const cubuk = useRef<HTMLDivElement>(null);
   const sayfaCubugu = useRef<HTMLDivElement>(null);
   /** Mantıksal olarak açık olan çubuk. Çıkış hareketi sırasında boştur. */
   const acikRef = useRef<Acik | null>(null);
-  const zamanlayici = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const zamanlayiciyiTemizle = () => {
-    if (zamanlayici.current) clearTimeout(zamanlayici.current);
-    zamanlayici.current = null;
-  };
+  /**
+   * Kapanış geçişi bitince çubuğu ağaçtan kaldırır. Zamanlayıcı kullanılmaz.
+   * Kullanıcı geçiş bitmeden yeniden açtıysa çubuk kalır.
+   */
+  const kapanisBitti = useCallback(() => {
+    if (!acikRef.current) acikAyarla(null);
+  }, []);
+
+  // Geçiş yoksa bitiş olayı da gelmez (az hareket tercihi). Çubuk hemen kalkar.
+  useLayoutEffect(() => {
+    if (gorunur || !cubuk.current) return;
+    // Çubuk daha görünür olmadan kapandıysa geçiş başlamaz. O zaman da hemen kalkar.
+    const gizli = getComputedStyle(cubuk.current).opacity === '0';
+    if (gizli || !gecisVarMi(cubuk.current)) kapanisBitti();
+  }, [gorunur, kapanisBitti]);
 
   /*
    * Çubuk AI düğmesinin altına konur. Altta yer yoksa düğmenin üstüne konur.
@@ -127,7 +169,7 @@ export function AiKatmani() {
   }, []);
 
   /**
-   * Çubuğu kapatır. Masaüstünde çubuk yavaşça kapanarak gider.
+   * Çubuğu kapatır. Masaüstünde çubuk silikleşerek gider.
    * `odakGeri` doğruysa odak çubuğu açan düğmeye döner.
    * `sonra` verilirse odak döndükten sonra çağrılır. Böylece açılan panel odağı düğmeye geri verir.
    */
@@ -142,12 +184,8 @@ export function AiKatmani() {
         secenek.sonra?.();
       };
       if (yerlesim === 'masaustu') {
-        hareketAyarla('cikiyor');
-        zamanlayiciyiTemizle();
-        zamanlayici.current = setTimeout(() => {
-          zamanlayici.current = null;
-          acikAyarla(null);
-        }, CIKIS_SURESI);
+        // Çubuk silikleşir. Geçişin bitiş olayı çubuğu ağaçtan kaldırır (kapanisBitti).
+        gorunurAyarla(false);
         bitir();
         return;
       }
@@ -178,17 +216,11 @@ export function AiKatmani() {
         sayfaAcikAyarla(true);
         return;
       }
-      zamanlayiciyiTemizle();
-      // Çubuk açıkken başka düğmeye geçilirse çubuk yeni yerine kayar. Işınlanmaz.
-      if (onceki) {
-        hareketAyarla('yerinde');
-        zamanlayici.current = setTimeout(() => {
-          zamanlayici.current = null;
-          hareketAyarla(undefined);
-        }, KAYMA_SURESI);
-      } else {
-        hareketAyarla('giriyor');
-      }
+      /*
+       * Çubuk ağaçtaysa yeniden kurulmaz. Çıkış sürerken açılırsa geçiş kaldığı yerden geri döner.
+       * Başka düğmeye geçilirse çubuk yeni yerine kayar, ışınlanmaz. Konum geçişi kalıptadır.
+       */
+      gorunurAyarla(true);
       konumla(yeni.oge, tercihYonu(yeni));
       requestAnimationFrame(() => cubuk.current?.querySelector('button')?.focus());
     },
@@ -352,10 +384,9 @@ export function AiKatmani() {
     acikRef.current = null;
     aiEylemleriDurumu({ dugme: onceki.oge, acik: false });
     sayfaAcikAyarla(false);
+    gorunurAyarla(false);
     acikAyarla(null);
   }, [yerlesim]);
-
-  useEffect(() => () => zamanlayiciyiTemizle(), []);
 
   /** Seçilen eylemi çalıştırır. Önce çubuk kapanır ve odak düğmeye döner. */
   const eylemiCalistir = useCallback(
@@ -411,7 +442,8 @@ export function AiKatmani() {
               vazgec={vazgec}
               bicim="yuzen"
               style={{ translate: `${yer.sol}px ${yer.ust}px` }}
-              hareket={hareket}
+              acik={gorunur}
+              kapanisBitti={kapanisBitti}
               yon={yer.yon}
             />,
             document.body,
@@ -426,7 +458,7 @@ export function AiKatmani() {
           title={konu}
           closeIcon={<CloseOutlined aria-label={t('ortak:aiKatmani.kapat')} />}
           focusable={{ focusTriggerAfterClose: false }}
-          styles={{ ...altSayfaStilleri('icerik'), body: { padding: 'var(--sp-bosluk-b4)' } }}
+          styles={altSayfaStilleri('icerik')}
           afterOpenChange={(gorunur) => {
             if (gorunur) sayfaCubugu.current?.querySelector('button')?.focus();
             else if (!acikRef.current) acikAyarla(null);
@@ -446,8 +478,8 @@ export function AiKatmani() {
           ) : null}
         </Drawer>
       ) : null}
-      <AciklamaPaneli {...aciklama.panel} />
-      <RaporPaneli {...rapor.panel} />
+      <IlkAcilistaInen Panel={AciklamaPaneli} ozellikler={aciklama.panel} />
+      <IlkAcilistaInen Panel={RaporPaneli} ozellikler={rapor.panel} />
     </>
   );
 }

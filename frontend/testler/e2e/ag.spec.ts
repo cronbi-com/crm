@@ -90,7 +90,11 @@ test.describe('/ag 320 piksel', () => {
 
   test('alt ortağa gidilir ve geri tuşu ağa döner', async ({ page }) => {
     await ac(page, 'ag-lideri', '/ag');
-    await page.getByRole('link', { name: 'Serkan Koç' }).click();
+    // Alt dal kapalı başlar. Önce Oğuz Aydın'ın altı açılır.
+    const serkan = page.getByRole('link', { name: 'Serkan Koç' });
+    const dal = agListesi(page).getByRole('button', { name: /^Altındakileri gösterin/ });
+    while ((await dal.count()) > 0 && !(await serkan.isVisible())) await dal.first().click();
+    await serkan.click();
     await expect(page).toHaveURL(/\/ag\/istoc-elci-03$/);
     await expect(page.getByText('Bu kişi ağınızın 2. seviyesinde.')).toBeVisible();
     await page.goBack();

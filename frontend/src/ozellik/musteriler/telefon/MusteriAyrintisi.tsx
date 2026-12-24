@@ -22,7 +22,7 @@ import { useMusteriAyrintisi, type MusteriAyrintisiModeli } from '../useMusteriA
 import { durumMetni } from '../useMusteriler';
 import { BasHarf, DURUM_ETIKETLERI } from './parcalar';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
-import { SayfaKapsami } from '@/katalog/SayfaBasligi';
+import { SayfaBasligi, SayfaKapsami } from '@/katalog/SayfaBasligi';
 import { aiOznitelikleri, type AiBaglami, UCLU_EYLEMLER } from '@/katalog/ai';
 import { AiBaslikSatiri, AiDugmesi } from '@/katalog/AiDugmesi';
 import { bolumAi, musteriAi, ortakAi, yalnizBaglam } from '../ai';
@@ -415,7 +415,8 @@ export default function MusteriAyrintisi({ adresKimligi }: { adresKimligi: strin
     <div className={stiller.sayfa}>
       <GeriDugmesi />
       {model.durum === 'hazir' && ayrinti ? null : (
-        <h1 className={stiller.baslik}>{t(`musteriler:rotalar.${adresKimligi}.baslik`)}</h1>
+        // Telefon kabuğu aynı adı üst satırda yazar. Ortak başlık parçası adı ikinci kez çizmez.
+        <SayfaBasligi baslik={t(`musteriler:rotalar.${adresKimligi}.baslik`)} kapsam={false} />
       )}
       {govde}
     </div>

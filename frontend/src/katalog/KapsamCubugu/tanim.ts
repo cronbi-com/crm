@@ -7,9 +7,12 @@ export const tanim: KatalogTanimi = {
   ozellikler: {
     parcalar: 'Kapsam parçaları: ekran, ay, kayıt ve süzgeç. Her parçanın kısa bir sözü vardır.',
     kaldir: 'Kaldırma düğmesi bunu çağırır. Ekran yeni adresi geçmişe ekler.',
+    yogun:
+      'Yoğun biçim. Telefon kabuğunda çubuk tek satırlık düz yazıdır. Kaldırılabilen parça hap olarak kalır.',
     ai: 'AI bağlamı. Çubuk bir kayıt göstermez. Genelde boş kalır.',
   },
-  telefon: 'Başlığın altında durur. Parçalar alt satıra geçer. Yazı küçülmez.',
+  telefon:
+    'Telefon kabuğunda yoğun biçimdedir: başlığın altında tek satırlık düz yazı. Satır dolarsa parçalar alt satıra geçer. Yazı küçülmez.',
   masaustu: 'Başlığın altında tek satırda durur. Satır dolarsa parçalar alt satıra geçer.',
   erisilebilirlik: [
     'Parçalar bir listedir. Liste adı ekran okuyucuya okunur.',

@@ -4,11 +4,19 @@ import { yuvaKaydet, yuvalariSifirla } from '@/uygulama/yuvalar';
 import { yonlendiriciIleCiz } from '@/test/cizim';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { ornekOturum } from '@/test/sahteOturum';
+import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { useKabukBasligi } from '@/uygulama/hooks/useKabukBasligi';
 import { Kabuk } from './Kabuk';
 
 afterEach(() => {
   yuvalariSifirla();
 });
+
+/** Kabuğun yazdığı adı kendi başlığı yapan sayfa. Gerçek sayfaların çoğu böyledir. */
+function AyniAdliSayfa() {
+  const ad = useKabukBasligi();
+  return <SayfaBasligi baslik={ad ?? ''} kapsam={false} />;
+}
 
 describe('Kabuk', () => {
   it('1024 pikselin altında telefon kabuğunu çizer', async () => {
@@ -89,7 +97,7 @@ describe('Kabuk', () => {
     expect(await screen.findByRole('button', { name: 'Çıkış yapın' })).toBeInTheDocument();
   });
 
-  it('telefonda niyet yüzeyi ve süren işler sayfa içeriğinden sonra çizilir', async () => {
+  it('telefonda asistan girişi üst satırdadır, süren işler sayfa içeriğinden sonra çizilir', async () => {
     matchMediaKur(320);
     yuvaKaydet('niyet-yuzeyi', () => <p>Niyet yüzeyi</p>);
     yuvaKaydet('calisma-seridi', () => <p>Süren işler</p>);
@@ -100,9 +108,47 @@ describe('Kabuk', () => {
       { oturum: ornekOturum('sahip') },
     );
     const ana = await screen.findByRole('main');
+    // Asistan her ekranda görünsün diye yapışık üst satırdadır, sayfa içeriğinde değildir.
+    const ustSatir = screen.getByRole('banner');
+    expect(within(ustSatir).getByText('Niyet yüzeyi')).toBeInTheDocument();
+    expect(within(ana).queryByText('Niyet yüzeyi')).not.toBeInTheDocument();
     const metinler = within(ana)
-      .getAllByText(/Sayfa içeriği|Niyet yüzeyi|Süren işler/)
+      .getAllByText(/Sayfa içeriği|Süren işler/)
       .map((o) => o.textContent);
-    expect(metinler).toEqual(['Sayfa içeriği', 'Niyet yüzeyi', 'Süren işler']);
+    expect(metinler).toEqual(['Sayfa içeriği', 'Süren işler']);
+  });
+
+  it('telefonda ekran adı üst satırda yazar ve sayfa başlığı aynı adı ikinci kez çizmez', async () => {
+    matchMediaKur(320);
+    yonlendiriciIleCiz(
+      <Kabuk>
+        <AyniAdliSayfa />
+      </Kabuk>,
+      { oturum: ornekOturum('ortak') },
+    );
+    const baslik = await screen.findByRole('heading', { level: 1 });
+    const ad = baslik.textContent ?? '';
+    expect(ad).not.toBe('');
+    // Sayfa başlığı da bir `header` öğesidir. Kabuğun üst satırı ilk olandır.
+    const [ustSatir] = screen.getAllByRole('banner');
+    expect(ustSatir).toHaveAttribute('data-kabuk-cubugu', 'ust');
+    expect(within(ustSatir as HTMLElement).getByText(ad)).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(baslik).toHaveAttribute('data-gorunmez');
+  });
+
+  it('telefonda rol "Daha fazla" sayfasında yazar', async () => {
+    matchMediaKur(320);
+    yonlendiriciIleCiz(
+      <Kabuk>
+        <p>Sayfa içeriği</p>
+      </Kabuk>,
+      { oturum: ornekOturum('ortak') },
+    );
+    const sekmeler = await screen.findByRole('navigation', { name: 'Ana sekmeler' });
+    fireEvent.click(within(sekmeler).getByRole('button', { name: 'Daha fazla' }));
+    const sayfa = await screen.findByRole('dialog');
+    expect(within(sayfa).getByText('Rolünüz:')).toBeInTheDocument();
+    expect(within(sayfa).getByText(/Ortak/)).toBeInTheDocument();
   });
 });

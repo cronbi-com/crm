@@ -20,7 +20,11 @@
   inline-size: 70%;
   aspect-ratio: 1;
   border-radius: var(--sp-yaricap-tam);
-  background: radial-gradient(closest-side, rgba(255, 194, 14, 0.14), transparent);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--sp-renk-vurgu-dolgu) 14%, transparent),
+    transparent
+  );
   pointer-events: none;
 }
 

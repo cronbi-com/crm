@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { KabukBasligiSaglayici } from '@/uygulama/hooks/useKabukBasligi';
 
 describe('SayfaBasligi', () => {
   it('tek bir h1 başlık çizer', () => {
@@ -28,5 +29,32 @@ describe('SayfaBasligi', () => {
     expect(
       baglanti.compareDocumentPosition(baslik) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('kabuk aynı adı yazıyorsa başlığı ikinci kez çizmez ama h1 sayfada kalır', () => {
+    render(
+      <KabukBasligiSaglayici baslik="Bugün">
+        <SayfaBasligi baslik="Bugün" aciklama="Bugün ne yapmalıyım?" />
+      </KabukBasligiSaglayici>,
+    );
+    const basliklar = screen.getAllByRole('heading', { level: 1 });
+    expect(basliklar).toHaveLength(1);
+    expect(basliklar[0]).toHaveTextContent('Bugün');
+    expect(basliklar[0]).toHaveAttribute('data-gorunmez');
+    expect(screen.getByText('Bugün ne yapmalıyım?')).toBeInTheDocument();
+  });
+
+  it('kabuk başka bir ad yazıyorsa başlık görünür kalır', () => {
+    render(
+      <KabukBasligiSaglayici baslik="Bir ortak">
+        <SayfaBasligi baslik="Zeynep Doğan" />
+      </KabukBasligiSaglayici>,
+    );
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveAttribute('data-gorunmez');
+  });
+
+  it('kabuk ad yazmıyorsa başlık görünür kalır', () => {
+    render(<SayfaBasligi baslik="Bugün" />);
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveAttribute('data-gorunmez');
   });
 });

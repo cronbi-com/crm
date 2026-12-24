@@ -32,21 +32,17 @@ describe('useAdresBasligi', () => {
   });
 
   it('ortak ortağa yazılmış soruyu görür', async () => {
-    const { result } = renderHook(() => useAdresBasligi('bugun'), {
+    const { result } = renderHook(() => useAdresBasligi('hakedis-aylar'), {
       wrapper: sarmalayici('ortak'),
     });
-    await waitFor(() =>
-      expect(result.current.soru).toBe('Bu ay ne kadar kazandım? Ne zaman ödenecek?'),
-    );
+    await waitFor(() => expect(result.current.soru).toBe('Hangi ay ne kadar kazandım?'));
   });
 
   it('yönetim ekibi kendi sorusunu görür', async () => {
-    const { result } = renderHook(() => useAdresBasligi('bugun'), {
+    const { result } = renderHook(() => useAdresBasligi('hakedis-aylar'), {
       wrapper: sarmalayici('sahip'),
     });
-    await waitFor(() =>
-      expect(result.current.soru).toBe('Bu ay ortaklar ne kazandı? Ödemeler ne zaman?'),
-    );
+    await waitFor(() => expect(result.current.soru).toBe('Ortaklar hangi ay ne kazandı?'));
   });
 
   it('ayrı soru yoksa yönetim ekibi de ortak soruyu görür', async () => {

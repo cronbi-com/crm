@@ -1,7 +1,9 @@
 /*
  * Temel stiller. main.tsx bu dosyayı bir kez içe aktarır.
  * Bütün değerler CSS değişkenlerinden gelir. Değişkenleri TasarimSaglayici ekler.
- * Sayfa açıktır. Genel koyu mod yoktur. Koyu bölüm yalnız .sp-koyu sınıfıyla açılır.
+ * Tema aydınlık ya da karanlıktır. Seçimi `temaSecimi.ts` yapar ve `data-sp-tema` ile yazar.
+ * Uygulamada tema düğmesi yoktur: sistem ya da ev sahibi sayfa karar verir.
+ * Koyu bölüm iki temada da .sp-koyu sınıfıyla açılır.
  */
 
 /* Roboto yazı tipi kendi sunucumuzdan gelir. Bu dosyalar latin ve latin-ext alt kümelerini içerir. */
@@ -10,6 +12,7 @@
 @import '@fontsource/roboto/600.css';
 @import './odak/odak.css';
 @import './hareket.css';
+@import './katman.css';
 
 *,
 *::before,
@@ -103,6 +106,28 @@ a {
 
 .sp-koyu :is(h1, h2, h3, h4, h5, h6) {
   color: var(--sp-renk-baslik);
+}
+
+/*
+ * Tema değişimi. Renkler tek karede değişir, eski ve yeni renk üst üste solmaz.
+ * İşareti `temaSecimi.ts` koyar ve iki kare sonra kaldırır. Bu bir durum geçişi değildir.
+ */
+[data-sp-tema-degisiyor],
+[data-sp-tema-degisiyor] *,
+[data-sp-tema-degisiyor] *::before,
+[data-sp-tema-degisiyor] *::after {
+  transition: none !important;
+}
+
+/*
+ * Modülde işaret modülün kökünde ve açılır pencere katmanındadır. İkisi de kök sınıfı taşır.
+ * Bu kural kök sınıfı kendisi yazar. Böylece işaret kökün üstündeyken de geçerlidir.
+ */
+.sp-crm-modulu[data-sp-tema-degisiyor],
+.sp-crm-modulu[data-sp-tema-degisiyor] *,
+.sp-crm-modulu[data-sp-tema-degisiyor] *::before,
+.sp-crm-modulu[data-sp-tema-degisiyor] *::after {
+  transition: none !important;
 }
 
 /* Az hareket isteyen kullanıcı. Süre değişkenleri burada 0ms olur. */

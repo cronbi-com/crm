@@ -40,6 +40,7 @@ const SAYFALAR: Record<string, Sayfa> = {
   'crm-abonelik': lazy(() => import('./ayarlar/AbonelikSayfasi')),
   'crm-baglantilar': lazy(() => import('./ayarlar/BaglantilarSayfasi')),
   'crm-baglanti-ornek-onay': lazy(() => import('./ayarlar/OrnekBaglantiOnaySayfasi')),
+  'crm-yapay-zeka': lazy(() => import('./yapay-zeka/YapayZekaSayfasi')),
   'crm-aday-ice-aktar': lazy(() => import('./adaylar/IceAktarSayfasi')),
   // Kişi ve kurum içe aktarma aynı sayfayı kullanır. Kayıt türünü adres belirler.
   'crm-kisi-ice-aktar': lazy(() => import('./adaylar/IceAktarSayfasi')),

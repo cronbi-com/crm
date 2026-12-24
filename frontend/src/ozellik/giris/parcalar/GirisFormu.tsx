@@ -3,6 +3,17 @@ import { useTranslation } from 'react-i18next';
 import type { GirisBilgisi } from '@/baglanti/oturum';
 import { AnaDugme } from '@/katalog/AnaDugme';
 
+/**
+ * Frappe'nin ilk sistem yöneticisi. Her yeni sitede vardır ve adı e-posta değildir.
+ * Yapay zekâ anahtarlarını kurulumdan sonra bu hesap yazar.
+ */
+const ILK_YONETICI = 'administrator';
+
+/** Backend'in kabul ettiği iki ad: e-posta adresi ya da ilk sistem yöneticisinin adı. */
+function yoneticiAdiMi(deger: unknown): boolean {
+  return typeof deger === 'string' && deger.trim().toLowerCase() === ILK_YONETICI;
+}
+
 /** E-posta ve parola formu. Ekranın tek ana düğmesi "Giriş yapın" düğmesidir. */
 export function GirisFormu({
   gonder,
@@ -24,10 +35,21 @@ export function GirisFormu({
         name="eposta"
         rules={[
           { required: true, message: t('giris:dogrulama.epostaGerekli') },
-          { type: 'email', message: t('giris:dogrulama.epostaGecersiz') },
+          ({ getFieldValue }) =>
+            yoneticiAdiMi(getFieldValue('eposta'))
+              ? {}
+              : { type: 'email', message: t('giris:dogrulama.epostaGecersiz') },
         ]}
       >
-        <Input type="email" autoComplete="username" inputMode="email" spellCheck={false} />
+        {/* `type="email"` kullanılmaz: tarayıcının kendi denetimi yönetici adını reddeder. */}
+        <Input
+          type="text"
+          inputMode="email"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+        />
       </Form.Item>
       <Form.Item
         label={t('giris:form.parola')}

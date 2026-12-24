@@ -80,7 +80,7 @@ test.describe('hakedis-ay 320 piksel önce', () => {
     await page.goto('/hakedis/2026-11');
     await basligiDenetle(page);
     const main = page.locator('main');
-    await expect(main.getByText('Kasım 2026', { exact: true })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Kasım 2026' })).toBeVisible();
     await expect(main.getByText(/Kasım 2026 ayında .* kazandınız\./)).toBeVisible();
     await expect(main.getByText('Ödemeniz 31 Aralık 2026 Perşembe günü yapılacak.')).toBeVisible();
     await expect(main.getByText('Bu ayda 15 satır var.')).toBeVisible();
@@ -157,7 +157,7 @@ for (const genislik of GENISLIKLER) {
       await page.goto('/hakedis/2026-10');
       await basligiDenetle(page);
       const main = page.locator('main');
-      await expect(main.getByText('Ekim 2026', { exact: true })).toBeVisible();
+      await expect(main.getByRole('heading', { name: 'Ekim 2026' })).toBeVisible();
       await expect(main.locator('[data-ay-durumu="acik"]')).toContainText('Açık');
       await expect(
         main.getByText('Ödemeniz 30 Kasım 2026 Pazartesi günü yapılacak.'),

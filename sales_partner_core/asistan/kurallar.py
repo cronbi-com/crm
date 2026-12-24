@@ -12,9 +12,11 @@ from sales_partner_core import ornek_veri as v
 from sales_partner_core.baglam import Baglam
 from sales_partner_core.bicim import ay_metni, ayin_son_gunu, gun_metni, kucuk, odeme_tarihi, tutar_metni
 from sales_partner_core.kararlar import bekleyen_karar_sayisi, dosya_kararlari
+from sales_partner_core.hakedis.sayi import yuvarla
 
 KIPLER = ("sor", "taslak", "islem")
 AY_BICIMI = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+ACIK_KAYIT_BICIMI = re.compile(r"^[a-z-]{1,40} [A-Za-z0-9_-]{1,80}$")
 
 ORTAK_ONERILERI = [
     {"kod": "bu-ay-kazanc", "soru": "Bu ay ne kadar kazandım?", "kip": "sor"},
@@ -53,12 +55,17 @@ def _kaynak_karti(kaynaklar: list) -> dict:
     }
 
 
+def kartlari_tamamla(kartlar: list, kaynaklar: list) -> list:
+    """Kaynak varsa kartların sonuna kaynak kartı eklenir."""
+    return [*kartlar, _kaynak_karti(kaynaklar)] if kaynaklar else kartlar
+
+
 def _cevap(metin: str, adimlar: list, kaynaklar: list, kartlar: list, karar=None) -> dict:
     c = {
         "cevap": metin,
         "adimlar": adimlar,
         "kaynaklar": kaynaklar,
-        "kartlar": [*kartlar, _kaynak_karti(kaynaklar)] if kaynaklar else kartlar,
+        "kartlar": kartlari_tamamla(kartlar, kaynaklar),
     }
     if karar:
         c["karar"] = karar
@@ -106,14 +113,35 @@ def _karar_cevabi(b: Baglam, girdi: dict) -> dict:
     )
 
 
+def gorunum(b: Baglam):
+    """Projenin canlı hakediş görünümü. Dashboard ve ay kapanışı da aynı görünümü okur, bu yüzden tutarlar aynıdır."""
+    from sales_partner_core.hakedis.frappe_depo import FrappeDepo
+    from sales_partner_core.hakedis.gorunum import Gorunum
+
+    return Gorunum(FrappeDepo(), b.proje)
+
+
+def proje_ayi(g, ay: str) -> dict | None:
+    """Projenin bir ayı. Geri alma ve düzeltme satırları tutara eklenmiştir."""
+    kayit = g.proje_ayi(ay)
+    if not kayit:
+        return None
+    ek = g.proje_ek_toplami(ay)
+    return {
+        **kayit,
+        "ortaklara_odenecek": yuvarla(kayit["ortaklara_odenecek"] + ek),
+        "sirkete_kalan": yuvarla(kayit["sirkete_kalan"] - ek),
+    }
+
+
 def _yonetim_ozet_cevabi(b: Baglam, ay: str, soru: str) -> dict:
     girdi = {"ay": ay, "proje": b.proje}
     if _iceriyor(soru, ["karar"]):
         return _karar_cevabi(b, girdi)
-    kayit = next((p for p in v.aylik_ozetler()["projeler"] if p["proje"] == b.proje and p["ay"] == ay), None)
+    kayit = proje_ayi(gorunum(b), ay)
     if not kayit:
         return _cevap(
-            f"{ay_metni(ay)} için örnek veride özet yok.",
+            f"{ay_metni(ay)} için özet yok.",
             [_adim("ozet_getir", "Yönetim özeti istendi.", girdi, "Bu ay için kayıt bulunamadı.", "hata")],
             [],
             [],
@@ -191,14 +219,8 @@ def _ozet_getir(b: Baglam, kapsam: dict, soru: str) -> dict:
 
 def _hakedis_acikla(b: Baglam, kapsam: dict) -> dict:
     ay = kapsam["ay"]
-    if b.personel:
-        satirlar = [
-            s
-            for s in v.proje_ay_satirlari().get(f"{b.proje}|{ay}", [])
-            if not kapsam["ortak_kodu"] or s["ortak_kodu"] == kapsam["ortak_kodu"]
-        ]
-    else:
-        satirlar = [s for s in v.ortak_satirlari().get(b.ortak_kodu or "", []) if s["ay"] == ay]
+    ortak = kapsam["ortak_kodu"] if b.personel else (b.ortak_kodu or "")
+    satirlar = [s for s in gorunum(b).butun_satirlar if s["ay"] == ay and (ortak is None or s["ortak_kodu"] == ortak)]
     girdi = {"ay": ay}
     if kapsam["ortak_kodu"]:
         girdi["ortak_kodu"] = kapsam["ortak_kodu"]
@@ -375,7 +397,15 @@ def soru_kapsami(b: Baglam, govde) -> dict:
     # Ortak kapsamı yalnız personel için geçerlidir. Ortak yalnız kendi verisini görür.
     istenen_ortak = kapsam.get("ortak_kodu")
     ortak = istenen_ortak if b.personel and isinstance(istenen_ortak, str) and _projenin_ortagi(b, istenen_ortak) else None
-    return {"ay": ay, "ortak_kodu": ortak}
+    return {"ay": ay, "ortak_kodu": ortak, "acik_kayit": _acik_kayit(kapsam.get("nesne"))}
+
+
+def _acik_kayit(nesne) -> str | None:
+    """Kullanıcının baktığı kayıt, örnek: `crm-firsat FRS-0001`. Yalnız ipucudur. Kaydı okuyan araç izni yeniden denetler."""
+    if not isinstance(nesne, dict):
+        return None
+    metin = f"{nesne.get('tur') or ''} {nesne.get('kimlik') or ''}".strip()
+    return metin if ACIK_KAYIT_BICIMI.match(metin) else None
 
 
 def _projenin_ortagi(b: Baglam, ortak_kodu: str) -> bool:
@@ -416,4 +446,5 @@ def cevapla(b: Baglam, soru: str, kip: str, kapsam: dict) -> dict:
         return _senaryo_calistir(b)
     if _iceriyor(s, ["kazan", "seviye", "özet", "ne kadar", "karar", *ODEME_SORULARI]):
         return _ozet_getir(b, kapsam, s)
-    return _reddet("Örnek veride bu sorunun hazır cevabı yok. Lütfen hazır sorulardan birini seçin.")
+    # Kurallar bu soruyu tanımıyor. Hazır bir anahtar varsa cevabı model yazar: `canli.py`.
+    return {**_reddet("Örnek veride bu sorunun hazır cevabı yok. Lütfen hazır sorulardan birini seçin."), "bilinmeyen": True}

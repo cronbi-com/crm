@@ -2779,13 +2779,18 @@ test.describe('CRM 320 piksel: seçim kutusunun seçenekleri', () => {
     await ac(page, '/crm/adaylar/yeni', { rol: 'ortak' });
     await page.getByRole('combobox', { name: /Aday nereden geldi/ }).click();
     await expect(secenek(page, 'Fuar')).toBeVisible();
+    // Ölçüm durulmuş listede yapılır. Önce açılan listenin hareketinin bitmesi beklenir.
+    await page.evaluate(() =>
+      Promise.all(
+        Array.from(document.querySelectorAll('.ant-select-dropdown'))
+          .flatMap((liste) => liste.getAnimations({ subtree: true }))
+          .map((a) => a.finished.catch(() => null)),
+      ),
+    );
     await yerlesimiDenetle(page);
     const boylar = await secenekBoylari(page);
     expect(boylar.length).toBeGreaterThan(1);
     expect(Math.min(...boylar)).toBeGreaterThanOrEqual(44);
-    await page.evaluate(() =>
-      Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
-    );
     const kutu = await secenek(page, 'Fuar').boundingBox();
     expect(kutu?.height ?? 0).toBeGreaterThanOrEqual(44);
   });

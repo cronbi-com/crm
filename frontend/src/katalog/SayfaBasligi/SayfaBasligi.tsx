@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { KapsamCubugu } from '@/katalog/KapsamCubugu';
 import { useAsistanBaglami } from '@/uygulama/hooks/useAsistanBaglami';
+import { useKabukBasligi } from '@/uygulama/hooks/useKabukBasligi';
 import stiller from './SayfaBasligi.module.css';
 import { tanim } from './tanim';
 
@@ -31,7 +32,9 @@ export interface SayfaBasligiOzellikleri {
  */
 export function SayfaKapsami({ ay }: { ay?: string }) {
   const { parcalar, parcayiKaldir } = useAsistanBaglami({ ay });
-  return <KapsamCubugu parcalar={parcalar} kaldir={parcayiKaldir} />;
+  // Telefon kabuğunda yer azdır. Kapsam orada tek satırlık yoğun biçimde çizilir.
+  const yogun = useKabukBasligi() !== null;
+  return <KapsamCubugu parcalar={parcalar} kaldir={parcayiKaldir} yogun={yogun} />;
 }
 
 export function SayfaBasligi({
@@ -44,10 +47,24 @@ export function SayfaBasligi({
 }: SayfaBasligiOzellikleri) {
   // Katalog örnekleri ve testler yönlendiricisiz çizilir. O zaman kapsam çubuğu çizilmez.
   const yonlendirici = useRouter({ warn: false }) as ReturnType<typeof useRouter> | undefined;
+  /*
+   * Telefon kabuğu ekran adını kendi yapışık satırında yazar. Aynı ad burada ikinci kez çizilmez.
+   * `h1` sayfada kalır: ekran okuyucu onu okur ve başlıklar arasında gezinir.
+   * Ad farklıysa (örneğin kaydın adı) başlık görünür kalır.
+   */
+  const kabukBasligi = useKabukBasligi();
+  const yogun = kabukBasligi !== null;
+  const adTekrari = yogun && kabukBasligi.trim() === baslik.trim();
   return (
-    <header className={stiller.kok} {...aiOznitelikleri('sayfa-basligi', ai, tanim.ai.eylemler)}>
+    <header
+      className={stiller.kok}
+      data-yogun={yogun || undefined}
+      {...aiOznitelikleri('sayfa-basligi', ai, tanim.ai.eylemler)}
+    >
       {ust ? <div className={stiller.ust}>{ust}</div> : null}
-      <h1 className={stiller.baslik}>{baslik}</h1>
+      <h1 className={stiller.baslik} data-gorunmez={adTekrari || undefined}>
+        {baslik}
+      </h1>
       {aciklama ? <p className={stiller.aciklama}>{aciklama}</p> : null}
       {kapsam && yonlendirici ? <SayfaKapsami ay={kapsamAyi} /> : null}
     </header>

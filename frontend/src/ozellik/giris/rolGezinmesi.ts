@@ -14,7 +14,7 @@ import { ADRESLER, type AdresTanimi } from '@/uygulama/adresler';
 
 const HAKEDIS = ['hakedis-aylar', 'hakedis-ay', 'hakedis-satir'] as const;
 const AG = ['ag', 'ag-ortak'] as const;
-const GENEL = ['yardim', 'asistan'] as const;
+const GENEL = ['yardim', 'asistan', 'sohbet'] as const;
 /** Satış takibi (CRM). Ortak kendi kayıtlarını, yönetim ekibi projenin kayıtlarını görür. */
 const CRM = [
   'crm-adaylar',
@@ -51,6 +51,7 @@ const CRM = [
 
 /** Ortağın kendi işleri: kazancı, müşterileri, bağlantıları, ödemeleri, belgeleri ve profili. */
 const ORTAK_EKRANLARI = [
+  'dashboard',
   'bugun',
   ...HAKEDIS,
   'musteriler',
@@ -63,11 +64,19 @@ const ORTAK_EKRANLARI = [
 ] as const;
 
 /** Yönetim ekibinin ortak ekranları. Ekip bütün ortakların verisini görür. */
-const PERSONEL_EKRANLARI = ['bugun', ...HAKEDIS, ...AG, 'musteriler', ...CRM, ...GENEL] as const;
+const PERSONEL_EKRANLARI = [
+  'dashboard',
+  'bugun',
+  ...HAKEDIS,
+  ...AG,
+  'musteriler',
+  ...CRM,
+  ...GENEL,
+] as const;
 
 /**
- * Eski "Özet" adresi. Özet artık "Bugün" ekranındadır.
- * Adres yalnız paylaşılmış bağlantılar için durur ve "Bugün" ekranına yönlenir. Menüde yoktur.
+ * Eski "Özet" adresi. Özet artık Dashboard sayfasındadır.
+ * Adres yalnız paylaşılmış bağlantılar için durur ve Dashboard sayfasına yönlenir. Menüde yoktur.
  */
 const ESKI_OZET = 'yonetim-ozet';
 
@@ -117,6 +126,13 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
   /** Ortağın altında ortak yoktur. Bu yüzden "Ağım" ekranı görünmez. */
   ortak: ORTAK_EKRANLARI,
 };
+
+/**
+ * Rol listesinde olmayan adresler. Bu ekranları rol değil, sunucunun ayrı bir izni açar.
+ * Yapay zekâ ayarlarını yalnız sistem yöneticisi açar. Sistem yöneticisi bir rol değildir:
+ * işletme sahibi sistem yöneticisi olmayabilir. Menü bu öğeyi sunucunun cevabına göre gösterir.
+ */
+export const SISTEM_YONETICISI_ADRESLERI: readonly string[] = ['crm-yapay-zeka'];
 
 export function adresGorunurMu(rol: Rol, kimlik: string): boolean {
   const adres = ADRESLER.find((a) => a.kimlik === kimlik);

@@ -29,6 +29,7 @@ from sales_partner_core.yapay_zeka.asistan_uyumu import olay_gorunumu
 from sales_partner_core.yapay_zeka.cekirdek import alan as alan_kurallari
 from sales_partner_core.yapay_zeka.cekirdek import istem, uretim
 from sales_partner_core.yapay_zeka.cekirdek.sinama import SahteTasiyici, ag_kilidini_kur, yanit
+from sales_partner_core.yapay_zeka.cekirdek.turler import Istek
 from sales_partner_core.yapay_zeka.depo import KULLANIM
 from sales_partner_core.yapay_zeka.test_frappe_tarafi import (
     ANTHROPIC_TAMAM,
@@ -175,8 +176,8 @@ class TestAlanAsistani(OzellikTesti):
         for gizli in (GIZLI_TELEFON, "532 000", GIZLI_EPOSTA, "ornek.test", SAHIP):
             self.assertNotIn(gizli, metin)
         self.assertIn("Depo yazılımı arıyor", metin)
-        # Çıktı sınırı küçüktür ve yapı sıkıdır.
-        self.assertLessEqual(govde["max_tokens"], 400)
+        # Görünen cevabın sınırı küçüktür. Sınıra yalnız modelin düşünme payı eklenir. Yapı sıkıdır.
+        self.assertLessEqual(govde["max_tokens"] - Istek.dusunme_payi, 400)
         self.assertEqual(govde["output_config"]["format"]["schema"]["required"], ["oneri_var", "deger", "neden"])
         (kullanim,) = self.kullanim()
         self.assertEqual((kullanim.proje, kullanim.kullanici, kullanim.ozellik, kullanim.sonuc), ("istoc", SAHIP, "alan-onerisi", "tamam"))

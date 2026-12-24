@@ -33,11 +33,11 @@ describe('httpAsistan', () => {
   it('önerileri kimlik, metin ve kip olarak verir', async () => {
     ornekRolSec('ortak');
     const oneriler = await asistan.oneriler({ ekranKimligi: 'bugun' });
-    expect(oneriler[0]).toEqual({
-      kimlik: 'bu-ay-kazanc',
-      metin: 'Bu ay ne kadar kazandım?',
-      kip: 'sor',
-    });
+    expect(oneriler.length).toBeGreaterThanOrEqual(3);
+    for (const o of oneriler)
+      expect(o).toMatchObject({ kimlik: expect.any(String), kip: expect.any(String) });
+    // Sıra sunucudan gelir. En önemli iş başta durur.
+    expect(oneriler[0]).toMatchObject({ kip: 'islem', oncelik: 1, adres: '/belgeler' });
   });
 
   it('cevabı sıralı olaylara çevirir', async () => {

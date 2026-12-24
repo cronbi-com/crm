@@ -1,4 +1,6 @@
 .kok {
+  --kabuk-alt-sekme: var(--kabuk-alt-sekme-normal);
+
   display: flex;
   flex-direction: column;
   min-block-size: 100dvh;
@@ -7,23 +9,33 @@
   color: var(--sp-renk-metin);
 }
 
+/*
+ * Üst satır. Tek satırdır: solda ekran adı, sağda asistan girişi.
+ * Satır yapışıktır. Böylece kullanıcı nerede olduğunu ve asistanı her an görür.
+ * Yüksekliği dokunma alanı + iki küçük dolgudur. 320 × 480 pikselde ekranın sekizde birini alır.
+ */
 .ustCubuk {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  align-items: center;
   gap: var(--sp-bosluk-b3);
-  padding-block: var(--sp-bosluk-b3);
+  /* Asistan girişi olmayan ekranda da satır aynı boydadır. Böylece sayfa değişince içerik zıplamaz. */
+  box-sizing: content-box;
+  min-block-size: var(--sp-dokunma-alani);
+  min-inline-size: 0;
+  padding-block: var(--sp-bosluk-b2);
   padding-inline: max(var(--sp-sayfa-kenari), env(safe-area-inset-left))
     max(var(--sp-sayfa-kenari), env(safe-area-inset-right));
-  padding-block-start: max(var(--sp-bosluk-b3), env(safe-area-inset-top));
+  padding-block-start: max(var(--sp-bosluk-b2), env(safe-area-inset-top));
   background: var(--sp-renk-yuzey);
   box-shadow: var(--sp-golge-cizgi);
 }
 
+/* Ad kalan yeri alır. Uzun ad kelime arasından alt satıra geçer, kesilmez. */
 .ekranAdi {
+  flex: 1 1 auto;
   margin: 0;
   min-inline-size: 0;
   font-size: var(--sp-yazi-buyuk);
@@ -33,13 +45,21 @@
   overflow-wrap: break-word;
 }
 
+/* Rol dar satırda yer tutmaz. "Daha fazla" sayfası rolü her genişlikte yazar. */
 .rol {
+  display: none;
   flex-shrink: 0;
   margin: 0;
   font-size: var(--sp-yazi-taban);
   line-height: var(--sp-satir-govde);
   color: var(--sp-renk-metin-ikincil);
   white-space: nowrap;
+}
+
+@media (min-width: 30em) {
+  .rol {
+    display: block;
+  }
 }
 
 .icerik {
@@ -211,7 +231,7 @@
 }
 
 .cekmeceBaglantisi[aria-current='page'] .cekmeceIkonu {
-  color: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-birincil-ustu-isaret);
 }
 
 .yuva {
@@ -220,25 +240,20 @@
 
 /*
  * Süren işler bütün sayfalarda aynıdır. Sayfanın kendi içeriğinden ayrı durur:
- * önünde geniş boşluk vardır ve bölüm ekranın iki kenarına kadar ikincil yüzeydedir.
+ * önünde bölüm arası boşluk vardır ve bölüm ekranın iki kenarına kadar ikincil yüzeydedir.
+ * Kabın öğe arası boşluğu bu boşluğa eklenir. Toplam, boşluk ölçeğindeki 48 pikseldir.
  */
 .surenIsler {
   min-inline-size: 0;
-  margin-block-start: var(--sp-bosluk-b7);
+  margin-block-start: calc(var(--sp-bosluk-b7) - var(--sp-oge-arasi));
   margin-inline: calc(-1 * var(--sp-sayfa-kenari));
   padding: var(--sp-bosluk-b5) var(--sp-sayfa-kenari);
   background: var(--sp-renk-yuzey-ikincil);
 }
 
-.ustSatir {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-bosluk-b3);
-  min-inline-size: 0;
-}
-
+/* Asistan girişi içeriği kadar yer tutar. Ekran adı kalan yeri alır. */
 .basliktakiAsistan {
+  flex: none;
   min-inline-size: 0;
 }
 
@@ -285,8 +300,40 @@
   min-inline-size: 0;
 }
 
-/* Çekmecenin kapatma düğmesi. Görünen simge küçüktür ama dokunma alanı en az 44 pikseldir. */
-.cekmeceKapat {
-  min-inline-size: var(--sp-dokunma-alani);
-  min-block-size: var(--sp-dokunma-alani);
+/* Rol "Daha fazla" sayfasının ilk satırıdır. Dar ekranda üst satırda yer yoktur. */
+.cekmeceRolu {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin);
+}
+
+.cekmeceRolEtiketi {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/*
+ * Kısa ekran: yatay tutulan telefon. Yükseklik azdır, çubuklar incelir.
+ * Üst satırın dolgusu kalkar. Alt sekmelerde ikon ve ad yan yana durur.
+ * Eşik 420 pikseldir: 320 × 480 dik telefon bu kuralın dışındadır, 480 × 320 ve 844 × 390 içindedir.
+ */
+@media (max-height: 420px) {
+  .kok {
+    --kabuk-alt-sekme: var(--kabuk-alt-sekme-kisa);
+  }
+
+  .ustCubuk {
+    padding-block: 0;
+    padding-block-start: env(safe-area-inset-top);
+  }
+
+  .sekme {
+    flex-direction: row;
+    gap: var(--sp-bosluk-b2);
+  }
+
+  .ikon {
+    min-inline-size: 0;
+    padding-inline: var(--sp-bosluk-b2);
+  }
 }

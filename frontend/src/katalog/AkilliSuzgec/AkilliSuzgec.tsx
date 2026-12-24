@@ -15,7 +15,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Gecis } from '@/katalog/Gecis';
+import { Acilir, Gecis } from '@/katalog/Gecis';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import {
   adrestekiParcalar,
@@ -68,7 +68,6 @@ type Durum =
 interface AlanBaglami {
   etiketKimligi: string;
   ipucuKimligi: string;
-  acik: boolean;
 }
 
 const AlanBaglami = createContext<AlanBaglami | null>(null);
@@ -86,7 +85,6 @@ const SuzgecAlani = forwardRef<TextAreaRef, ComponentProps<typeof Input.TextArea
         ref={ref}
         aria-labelledby={baglam?.etiketKimligi}
         aria-describedby={baglam?.ipucuKimligi}
-        aria-expanded={baglam?.acik ?? false}
         aria-autocomplete="list"
         enterKeyHint="search"
       />
@@ -277,7 +275,9 @@ export function AkilliSuzgec({
     durum.tur === 'sonuc' && durum.parcalar.length > 0 && gorunenParcalar.length === 0;
   const sonucDegisti =
     durum.tur === 'sonuc' && !sonucGeriAlindi && gorunenParcalar.length < durum.parcalar.length;
-  const gecisAnahtari = sonucGeriAlindi ? 'bos' : durum.tur;
+  // Sonuç alanı boşsa kapalıdır. Alan akışta belirir ve kaybolur (Acilir).
+  // Alan açıkken bekleme, hata ve sonuç yerinde değişir (Gecis).
+  const sonucAcik = !sonucGeriAlindi && durum.tur !== 'bos';
 
   return (
     <section
@@ -293,7 +293,7 @@ export function AkilliSuzgec({
           {t('katalog:akilliSuzgec.ipucu')}
         </p>
       </div>
-      <AlanBaglami.Provider value={{ etiketKimligi, ipucuKimligi, acik }}>
+      <AlanBaglami.Provider value={{ etiketKimligi, ipucuKimligi }}>
         <div ref={alanKutusu} className={stiller.alanKutusu}>
           <Suggestion<string>
             items={ogeler}
@@ -345,72 +345,76 @@ export function AkilliSuzgec({
       </AlanBaglami.Provider>
 
       <div className={stiller.sonucAlani} role="status" aria-live="polite" aria-busy={bekliyor}>
-        <Gecis anahtar={gecisAnahtari} tur="icerik">
-          {durum.tur === 'bekliyor' ? (
-            <div className={stiller.bekleme}>
-              <p className={stiller.cumle}>
-                {t('katalog:akilliSuzgec.bekliyor', { cumle: durum.cumle })}
-              </p>
-              <div className={stiller.iskelet} aria-hidden="true">
-                <Skeleton.Button active size="small" shape="round" />
-                <Skeleton.Button active size="small" shape="round" />
+        <Acilir acik={sonucAcik}>
+          <Gecis anahtar={durum.tur}>
+            {durum.tur === 'bekliyor' ? (
+              <div className={stiller.bekleme}>
+                <p className={stiller.cumle}>
+                  {t('katalog:akilliSuzgec.bekliyor', { cumle: durum.cumle })}
+                </p>
+                <div className={stiller.iskelet} aria-hidden="true">
+                  <Skeleton.Button active size="small" shape="round" />
+                  <Skeleton.Button active size="small" shape="round" />
+                </div>
               </div>
-            </div>
-          ) : null}
-          {durum.tur === 'hata' ? (
-            <p className={stiller.cumle}>{durum.mesaj ?? t('katalog:akilliSuzgec.hata')}</p>
-          ) : null}
-          {durum.tur === 'sonuc' && !sonucGeriAlindi ? (
-            <div className={stiller.sonuc}>
-              {durum.sonuc.uretim === 'ornek-kural' ? (
-                <p className={stiller.ornek}>
-                  <ExperimentOutlined aria-hidden />
-                  <span>{t('katalog:akilliSuzgec.ornek')}</span>
+            ) : null}
+            {durum.tur === 'hata' ? (
+              <p className={stiller.cumle}>{durum.mesaj ?? t('katalog:akilliSuzgec.hata')}</p>
+            ) : null}
+            {durum.tur === 'sonuc' && !sonucGeriAlindi ? (
+              <div className={stiller.sonuc}>
+                {durum.sonuc.uretim === 'ornek-kural' ? (
+                  <p className={stiller.ornek}>
+                    <ExperimentOutlined aria-hidden />
+                    <span>{t('katalog:akilliSuzgec.ornek')}</span>
+                  </p>
+                ) : null}
+                <p className={stiller.cumle}>
+                  {sonucDegisti ? t('katalog:akilliSuzgec.degisti') : durum.sonuc.aciklama}
                 </p>
-              ) : null}
-              <p className={stiller.cumle}>
-                {sonucDegisti ? t('katalog:akilliSuzgec.degisti') : durum.sonuc.aciklama}
-              </p>
-              {gorunenParcalar.length > 0 ? (
-                <ul
-                  className={stiller.etiketler}
-                  aria-label={t('katalog:akilliSuzgec.etiketlerBasligi')}
-                >
-                  {gorunenParcalar.map((parca) => (
-                    <li key={parca.anahtar}>
-                      <Tag variant="filled" className={stiller.parca}>
-                        <span>{parca.etiket}</span>
-                        <button
-                          type="button"
-                          className={stiller.kaldir}
-                          aria-label={t('katalog:akilliSuzgec.kaldirin', { etiket: parca.etiket })}
-                          onClick={() => parcayiKaldir(parca)}
-                        >
-                          <CloseOutlined aria-hidden />
-                        </button>
-                      </Tag>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {gorunenParcalar.length > 0 ? (
-                <p className={stiller.ikincil}>{t('katalog:akilliSuzgec.geriAlma')}</p>
-              ) : null}
-              {durum.sonuc.anlasilmayan.length > 0 ? (
-                <p className={stiller.ikincil}>
-                  {t('katalog:akilliSuzgec.anlasilmayan', {
-                    parcalar: durum.sonuc.anlasilmayan.join(', '),
-                  })}
-                </p>
-              ) : null}
-              {durum.atilanlar.length > 0 ? (
-                <p className={stiller.ikincil}>
-                  {t('katalog:akilliSuzgec.atilan', { parcalar: durum.atilanlar.join(', ') })}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </Gecis>
+                {gorunenParcalar.length > 0 ? (
+                  <ul
+                    className={stiller.etiketler}
+                    aria-label={t('katalog:akilliSuzgec.etiketlerBasligi')}
+                  >
+                    {gorunenParcalar.map((parca) => (
+                      <li key={parca.anahtar}>
+                        <Tag variant="filled" className={stiller.parca}>
+                          <span>{parca.etiket}</span>
+                          <button
+                            type="button"
+                            className={stiller.kaldir}
+                            aria-label={t('katalog:akilliSuzgec.kaldirin', {
+                              etiket: parca.etiket,
+                            })}
+                            onClick={() => parcayiKaldir(parca)}
+                          >
+                            <CloseOutlined aria-hidden />
+                          </button>
+                        </Tag>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {gorunenParcalar.length > 0 ? (
+                  <p className={stiller.ikincil}>{t('katalog:akilliSuzgec.geriAlma')}</p>
+                ) : null}
+                {durum.sonuc.anlasilmayan.length > 0 ? (
+                  <p className={stiller.ikincil}>
+                    {t('katalog:akilliSuzgec.anlasilmayan', {
+                      parcalar: durum.sonuc.anlasilmayan.join(', '),
+                    })}
+                  </p>
+                ) : null}
+                {durum.atilanlar.length > 0 ? (
+                  <p className={stiller.ikincil}>
+                    {t('katalog:akilliSuzgec.atilan', { parcalar: durum.atilanlar.join(', ') })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </Gecis>
+        </Acilir>
       </div>
     </section>
   );

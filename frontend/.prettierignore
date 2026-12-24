@@ -7,6 +7,7 @@ playwright-report
 test-results
 package-lock.json
 public/mockServiceWorker.js
+public/sohbet-modul
 src/baglanti/api/mock/veri
 docs
 veri

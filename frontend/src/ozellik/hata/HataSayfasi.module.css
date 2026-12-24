@@ -29,8 +29,9 @@
   color: var(--sp-renk-metin);
 }
 
+/* Kabın öğe arası boşluğu 16 pikseldir. Bu 8 pikselle düğmenin üstünde ölçekteki 24 piksel olur. */
 .eylem {
-  margin-block-start: var(--sp-bosluk-b3);
+  margin-block-start: var(--sp-bosluk-b2);
 }
 
 @media (min-width: 40rem) {

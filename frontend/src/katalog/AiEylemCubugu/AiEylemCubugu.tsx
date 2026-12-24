@@ -135,11 +135,13 @@ export interface AiEylemCubuguOzellikleri {
   className?: string;
   style?: React.CSSProperties;
   /**
-   * Yüzen çubuğun hareket durumu.
-   * "giriyor": yavaşça açılarak gelir. "yerinde": başka düğmeye geçince yeni yerine kayar.
-   * "cikiyor": yavaşça kapanarak gider. Süreler ve eğri hareket tokenlarındandır.
+   * Yüzen çubuk açık mı? Verilirse çubuk ortak katman kalıbını kullanır (`tasarim/hareket.css`).
+   * Çubuk görünür olur ve düğmeden kısa bir yol alır. Kapanırken silikleşerek düğmeye döner.
+   * Hareket bir geçiştir. Kullanıcı vazgeçerse çubuk kaldığı yerden geri döner.
    */
-  hareket?: 'giriyor' | 'yerinde' | 'cikiyor';
+  acik?: boolean;
+  /** Kapanış geçişi bitince çağrılır. Çağıran çubuğu ağaçtan bu olayla kaldırır. */
+  kapanisBitti?: () => void;
   /** Yüzen çubuk düğmenin altındaysa "alt", üstündeyse "ust". Açılış bu yönden gelir. */
   yon?: 'alt' | 'ust';
 }
@@ -165,7 +167,8 @@ export const AiEylemCubugu = forwardRef<HTMLDivElement, AiEylemCubuguOzellikleri
       ai,
       className,
       style,
-      hareket,
+      acik,
+      kapanisBitti,
       yon,
     },
     ref,
@@ -205,8 +208,14 @@ export const AiEylemCubugu = forwardRef<HTMLDivElement, AiEylemCubuguOzellikleri
         aria-label={etiket ?? t('katalog:aiEylemCubugu.baslik')}
         className={className ? `${stiller.kok} ${className}` : stiller.kok}
         data-bicim={bicim}
-        data-hareket={hareket}
+        data-gecis={acik === undefined ? undefined : 'katman'}
+        data-acik={acik || undefined}
         data-yon={yon}
+        onTransitionEnd={(olay) => {
+          // Yalnız çubuğun kendi saydamlık geçişi sayılır. Düğmelerin renk geçişi sayılmaz.
+          if (olay.target !== olay.currentTarget || olay.propertyName !== 'opacity') return;
+          if (acik === false) kapanisBitti?.();
+        }}
         {...aiOznitelikleri(parca, ai, tanim.ai.eylemler)}
         style={style}
         onKeyDown={tusaBasildi}

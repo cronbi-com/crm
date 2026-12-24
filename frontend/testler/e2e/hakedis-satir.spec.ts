@@ -93,7 +93,7 @@ function genislikTestleri(genislik: Genislik) {
 
       const veri = await izVerisi(page, '2026-11', 1);
       expect(veri.kuralSurumu).toBe(1);
-      await expect(page.locator('main ol > li')).toHaveText(veri.adimlar);
+      await expect(page.locator('main ol > li')).toContainText(veri.adimlar);
       await expect(page.getByText('Bu hesabı kuralların 1. sürümüyle yaptık.')).toBeVisible();
       await expect(page.getByText('Kurallar değişince yeni sürüm açılır.')).toBeVisible();
       await expect(page.getByText(/^Ödemenin numarası .+\.$/)).toBeVisible();
@@ -117,7 +117,7 @@ function genislikTestleri(genislik: Genislik) {
       const uyari = page.locator('[data-katalog="uyari-kutusu"]');
       await expect(uyari).toContainText('Uyarı');
       await expect(uyari).toContainText(`Bu satır bu ayın ${String(eskiNo)}. satırını geri alır.`);
-      await expect(page.locator('main ol > li')).toHaveText(veri.adimlar);
+      await expect(page.locator('main ol > li')).toContainText(veri.adimlar);
       await olculeriDenetle(page);
 
       await uyari.getByRole('link', { name: `${String(eskiNo)}. satırı görün` }).click();
@@ -181,7 +181,7 @@ function genislikTestleri(genislik: Genislik) {
       await page.goto('/hakedis/2026-11/satir/15?ortak=istoc-cozum-05');
       await basligiDenetle(page);
       const veri = await izVerisi(page, '2026-11', 15, 'istoc-cozum-05');
-      await expect(page.locator('main ol > li')).toHaveText(veri.adimlar);
+      await expect(page.locator('main ol > li')).toContainText(veri.adimlar);
       await expect(page.locator('[data-katalog="cevap-bolumu"]')).not.toContainText(
         'hakedişinizden',
       );

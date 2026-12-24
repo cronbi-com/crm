@@ -343,7 +343,7 @@ function Icerik({ vm, tur }: { vm: KuralSurumuGorunumu; tur: string }) {
           if (onay?.tur === 'cikar') kapanistaOdak.current = `${onay.yer}:cikar`;
           setOnay(null);
         }}
-        focusTriggerAfterClose={sonOnayTuru !== 'cikar'}
+        focusable={{ focusTriggerAfterClose: sonOnayTuru !== 'cikar' }}
         afterClose={() => {
           if (kapanistaOdak.current) odakla(kapanistaOdak.current);
           kapanistaOdak.current = null;

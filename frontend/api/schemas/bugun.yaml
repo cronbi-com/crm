@@ -1,0 +1,234 @@
+SayfaBaglantisi:
+  type: object
+  description: >-
+    Uygulamanın içindeki bir sayfaya giden bağlantı. Sunucu adres yazmaz. Sunucu adres tablosundaki
+    kimliği, yol parametrelerini ve süzgeç parametrelerini verir. Ön yüz adresi kendi tablosundan
+    kurar. Böylece aynı bağlantı ana uygulamada ve yönetim panelinin içinde doğru adrese gider.
+  required: [metin, adres_kimligi, parametreler, arama]
+  properties:
+    metin:
+      type: string
+      description: Bağlantının görünen metni. Yalın Türkçedir ve fiille biter.
+      examples: [Geciken görevleri açın]
+    adres_kimligi:
+      type: string
+      description: Adres tablosundaki sayfa kimliği.
+      examples: [crm-gorevler]
+    parametreler:
+      type: object
+      description: Yol parametreleri. Örneğin `talepKodu`. Parametre yoksa boş nesnedir.
+      additionalProperties:
+        type: string
+      examples: [{ talepKodu: TLP-0003 }]
+    arama:
+      type: object
+      description: Süzgeç parametreleri. Liste bu süzgeçle açılır. Süzgeç yoksa boş nesnedir.
+      additionalProperties:
+        type: string
+      examples: [{ durum: acik }]
+BugunBolumKimligi:
+  type: string
+  description: |
+    "Bugün" sayfasının bölümü.
+    once: geciken ve kullanıcıya ait işler.
+    isler: bugünün işleri. Saatli işler öncedir.
+    bekleyenler: kullanıcının cevabını ya da onayını bekleyen işler.
+    yeniler: önceki iş gününden beri gelen kayıtlar.
+    para: role göre bu ayın para bilgisi: kazanç, beklenen ödeme, tahsilat ve yapılacak ödeme.
+  enum: [once, isler, bekleyenler, yeniler, para]
+BugunBolumTanimi:
+  type: object
+  description: Kullanıcının rolüne açık olan bir bölüm. Sıra ekrandaki sıradır.
+  required: [kimlik, baslik]
+  properties:
+    kimlik:
+      $ref: '../openapi.yaml#/components/schemas/BugunBolumKimligi'
+    baslik:
+      type: string
+      description: Bölümün başlığı.
+      examples: [Önce bunlar]
+BugunBosGun:
+  type: object
+  description: >-
+    Günün hiç işi yoksa dolar. Ekran bölümleri çizmez. Yerine bu sakin boş durumu gösterir.
+  required: [baslik, cumle, siradaki_cumle, baglanti]
+  properties:
+    baslik:
+      type: string
+      examples: [Bugün bekleyen işiniz yok.]
+    cumle:
+      type: string
+      description: Durumu açıklayan cümle.
+      examples: [Geciken iş, bugünün işi ve yanıt bekleyen iş yok.]
+    siradaki_cumle:
+      type: [string, 'null']
+      description: Sıradaki işi adıyla söyleyen cümle. Sırada iş yoksa boştur.
+      examples:
+        [
+          'Sıradaki iş: “Marmara Bordro paket alımı” fırsatının kapanış günü 10 Aralık 2026 Perşembe.',
+        ]
+    baglanti:
+      description: Sıradaki işin sayfası. Sırada iş yoksa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/SayfaBaglantisi'
+        - type: 'null'
+Bugun:
+  type: object
+  description: >-
+    "Bugün" sayfasının çerçevesi: gün başlığı ve rolün gördüğü bölümlerin listesi. Bölümlerin
+    satırları ayrı uçtan gelir. Böylece her bölüm kendi başına yüklenir ve hata verir.
+  required: [tarih, ozet_cumlesi, ana_eylem, bolumler, bos_gun]
+  properties:
+    tarih:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+    ozet_cumlesi:
+      type: string
+      description: Günü tek cümleyle anlatır. Sayıları sunucu sayar.
+      examples: [Bugün 2 görüşmeniz, 3 göreviniz ve yanıt bekleyen 1 talebiniz var.]
+    ana_eylem:
+      description: >-
+        Sayfanın tek ana düğmesi. Sunucu en acil işi seçer. Acil iş yoksa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/SayfaBaglantisi'
+        - type: 'null'
+    bolumler:
+      type: array
+      description: >-
+        Rolün gördüğü bölümler. Gün boşsa iş bölümleri gelmez. Rol para bilgisi görüyorsa yalnız
+        `para` bölümü kalır.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/BugunBolumTanimi'
+    bos_gun:
+      description: Gün boşsa dolar. Değilse boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/BugunBosGun'
+        - type: 'null'
+BugunSatirTuru:
+  type: string
+  description: Satırın anlattığı işin türü. Ekran simgeyi bu türe göre seçer.
+  enum:
+    - gorev
+    - gorusme
+    - talep
+    - aday
+    - firsat
+    - karar
+    - odeme-bildirimi
+    - odeme-talebi
+    - ay-kapanisi
+    - hakedis
+    - tahsilat
+    - belge
+BugunSatirVurgusu:
+  type: string
+  description: |
+    Satırın durum vurgusu. Ekran simgeyi ve rengi buna göre seçer.
+    gecikti: günü ya da süresi geçti.
+    bugun: günü bugün.
+    bekliyor: kullanıcının cevabını ya da onayını bekliyor.
+    yeni: yeni geldi.
+    bilgi: yalnız bilgi verir.
+  enum: [gecikti, bugun, bekliyor, yeni, bilgi]
+BugunSatiri:
+  type: object
+  description: >-
+    Tek iş satırı. Satır işin ne olduğunu, hangi kayda ait olduğunu ve durumunu söyler. Satırın
+    tek bağlantısı vardır.
+  required:
+    - anahtar
+    - tur
+    - tur_adi
+    - baslik
+    - kayit_adi
+    - sorumlu_cumlesi
+    - durum_cumlesi
+    - vurgu
+    - saat
+    - tutar
+    - kayit
+    - baglanti
+  properties:
+    anahtar:
+      type: string
+      description: Satırın bölüm içindeki tek kimliği.
+      examples: [gorev-GRV-0002]
+    tur:
+      $ref: '../openapi.yaml#/components/schemas/BugunSatirTuru'
+    tur_adi:
+      type: string
+      description: Türün görünen adı.
+      examples: [Görev]
+    baslik:
+      type: string
+      description: İşin ne olduğunu söyler.
+      examples: [Fiyat listesini gönderin.]
+    kayit_adi:
+      type: [string, 'null']
+      description: İşin ait olduğu kaydın adı. Kayıt yoksa boştur.
+      examples: [Mehmet Öztürk]
+    sorumlu_cumlesi:
+      type: [string, 'null']
+      description: >-
+        İşin sorumlusunu söyleyen cümle. Yalnız projenin bütün işlerini gören role gelir.
+        Kullanıcı kendi işini görüyorsa boştur.
+      examples: [Sorumlusu Sibel Şahin.]
+    durum_cumlesi:
+      type: string
+      description: İşin ne kadar geciktiğini ya da neyi beklediğini söyleyen cümle.
+      examples: [2 gün gecikti.]
+    vurgu:
+      $ref: '../openapi.yaml#/components/schemas/BugunSatirVurgusu'
+    saat:
+      type: [string, 'null']
+      pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+      description: İşin saati. Saatsiz işte boştur.
+      examples: ['10:30']
+    tutar:
+      type: [number, 'null']
+      description: Satır bir tutarı anlatıyorsa tutar. Türk lirasıdır. Değilse boştur.
+    kayit:
+      description: >-
+        Satırın açıklanabilen asıl kaydı. Ekran bu kayıt için yapay zekâ düğmesini çizer:
+        "Açıklayın", "Asistana sorun" ve "Rapor oluşturun". Açıklama ucu bu kaydı tanımıyorsa
+        boştur. Ekran o zaman düğme çizmez.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/AciklamaHedefi'
+        - type: 'null'
+    baglanti:
+      $ref: '../openapi.yaml#/components/schemas/SayfaBaglantisi'
+BugunBolumu:
+  type: object
+  description: >-
+    Bir bölümün satırları. Sunucu en çok 7 satır döner. Fazlası için `tumu` bağlantısı süzülmüş
+    listeyi açar.
+  required: [kimlik, baslik, cumle, toplam, satirlar, fazlasi_cumlesi, tumu]
+  properties:
+    kimlik:
+      $ref: '../openapi.yaml#/components/schemas/BugunBolumKimligi'
+    baslik:
+      type: string
+      examples: [Önce bunlar]
+    cumle:
+      type: string
+      description: Bölümü tek cümleyle anlatır. Bölüm boşsa bunu söyler.
+      examples: [Geciken 3 işiniz var.]
+    toplam:
+      type: integer
+      minimum: 0
+      description: Bölümdeki bütün işlerin sayısı. Dönen satır sayısından büyük olabilir.
+    satirlar:
+      type: array
+      maxItems: 7
+      items:
+        $ref: '../openapi.yaml#/components/schemas/BugunSatiri'
+    fazlasi_cumlesi:
+      type: [string, 'null']
+      description: Bölümde dönen satırdan fazla iş varsa bunu söyleyen cümle. Yoksa boştur.
+      examples: [8 işin ilk 7 tanesi görünüyor.]
+    tumu:
+      description: >-
+        Bölümün ana listesi. Liste süzülmüş açılır. Bölüm birden çok türde iş taşıyabilir.
+        Bağlantı bölümün asıl iş türünün listesini açar. Böyle bir liste yoksa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/SayfaBaglantisi'
+        - type: 'null'

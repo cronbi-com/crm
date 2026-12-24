@@ -2,6 +2,7 @@ import { Drawer } from 'antd';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
+import { AnaDugme } from '@/katalog/AnaDugme';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -30,7 +31,8 @@ export interface FormCekmecesiOzellikleri {
  * Şemadan çizilen formun çekmecesi. Telefonda alttan, masaüstünde sağdan açılır.
  * Formun alanlarını sunucunun şeması belirler. Şirketin kendi alanları da böyle gelir.
  * Çekmece kapanınca odak onu açan düğmeye döner. Gönderim sürerken çekmece kapanmaz.
- * Hata olursa form ve yazılanlar yerinde kalır. Sunucunun cümlesi formun altında görünür.
+ * Gönder düğmesi çekmecenin sabit alt alanındadır. Form uzun olsa da düğme kaydırmadan görünür.
+ * Hata olursa form ve yazılanlar yerinde kalır. Sunucunun cümlesi düğmenin üstünde görünür.
  */
 export function FormCekmecesi({
   acik,
@@ -48,6 +50,7 @@ export function FormCekmecesi({
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
   const sema = jsonSemaMi(sorgu.data) ? sorgu.data : null;
+  const formKimligi = `crm-${form}`;
 
   async function kaydet(alanlar: FormVerisi) {
     if (bekliyor) return;
@@ -81,7 +84,8 @@ export function FormCekmecesi({
         onGonder={(alanlar) => void kaydet(alanlar)}
         gonderEtiketi={gonderEtiketi}
         devreDisi={bekliyor}
-        formKimligi={`crm-${form}`}
+        formKimligi={formKimligi}
+        gonderYeri="disari"
       />
     );
   }
@@ -102,15 +106,25 @@ export function FormCekmecesi({
       destroyOnHidden
       classNames={{ close: stiller.cekmeceKapat }}
       styles={genis ? undefined : altSayfaStilleri('icerik')}
+      footer={
+        sema ? (
+          <div className={stiller.cekmeceAlti}>
+            {hata ? (
+              <p className={stiller.hataSatiri} role="alert">
+                {hata}
+              </p>
+            ) : null}
+            {/* Düğme formun dışındadır. `form` özniteliği onu forma bağlar. */}
+            <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor}>
+              {gonderEtiketi}
+            </AnaDugme>
+          </div>
+        ) : null
+      }
     >
       <div className={stiller.bolum}>
         {aciklama ? <p className={stiller.cumle}>{aciklama}</p> : null}
         {govde}
-        {hata ? (
-          <p className={stiller.hataSatiri} role="alert">
-            {hata}
-          </p>
-        ) : null}
       </div>
     </Drawer>
   );

@@ -65,9 +65,15 @@
   white-space: nowrap;
 }
 
+/*
+ * Seçili düğme ana yüzeydedir. Klavye odak çizgisi de ana yüzeyin işaret rengini alır.
+ * Sayfanın odak rengi ana yüzeyde okunmaz: açık temada mavi mürekkepte, karanlıkta sarı kâğıtta kaybolur.
+ */
 .grup :global(.ant-segmented-item-selected),
 .grup :global(.ant-segmented-item-selected .ant-segmented-item-label) {
   color: var(--sp-renk-birincil-ustu-metin);
+
+  --sp-odak-renk: var(--sp-renk-birincil-ustu-isaret);
 }
 
 .grup[data-blok] {
@@ -139,8 +145,11 @@
   }
 }
 
+/* Seçili sekme ana yüzeydedir. Odak çizgisi ana yüzeyin işaret rengini alır. */
 .sekmeler :global(.ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn) {
   color: var(--sp-renk-birincil-ustu-metin);
+
+  --sp-odak-renk: var(--sp-renk-birincil-ustu-isaret);
 }
 
 .sekmeler :global(.ant-tabs-ink-bar) {
@@ -149,13 +158,95 @@
   z-index: 0;
   border-radius: 0;
   background: var(--sp-renk-birincil);
+}
+
+/*
+ * Başparmağın kayması. antd yerini `left` ve `width` ile verir ve eğri yazmaz (tarayıcının `ease` eğrisi).
+ * Bu kural antd'nin kuralından özgüldür. Süre orta süredir, eğri token eğrisidir.
+ * Başparmak süs yüzeyidir, yazı taşımaz. Sekmenin kutusu ve dokunma alanı sabittir.
+ */
+.sekmeler :global(.ant-tabs-ink-bar.ant-tabs-ink-bar-animated) {
   transition:
     left var(--sp-sure-orta-acilis) var(--sp-egri),
     width var(--sp-sure-orta-acilis) var(--sp-egri);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sekmeler :global(.ant-tabs-ink-bar) {
+  .sekmeler :global(.ant-tabs-ink-bar.ant-tabs-ink-bar-animated) {
     transition: none;
   }
+}
+
+/*
+ * ---------- Sarılı şerit ----------
+ * Seçenekler kabına sığmazsa alt satıra geçer (`useSarma`). Yazı küçülmez ve hiçbir seçenek kesilmez.
+ * Kayan dolgu yalnız tek satırda anlamlıdır. Sarılı şeritte seçili seçeneği kendi zemini gösterir.
+ * Seçim hemen görünür: zemin kısa bir renk geçişiyle değişir. Kutunun boyu ve yeri oynamaz.
+ */
+.grup[data-sarili]:global(.ant-segmented) {
+  display: flex;
+  inline-size: 100%;
+}
+
+.grup[data-sarili] :global(.ant-segmented-group) {
+  flex-wrap: wrap;
+}
+
+.grup[data-sarili] :global(.ant-segmented-item),
+.grup[data-sarili] :global(.ant-segmented-item::after) {
+  flex: 1 1 auto;
+  border-radius: 0;
+}
+
+.grup[data-sarili] :global(.ant-segmented-thumb) {
+  opacity: 0;
+}
+
+.grup[data-sarili] :global(.ant-segmented-item) {
+  transition:
+    background-color var(--sp-sure-kisa-kapanis) var(--sp-egri),
+    color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.grup[data-sarili] :global(.ant-segmented-item:has(.ant-segmented-item-input:checked)) {
+  background: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.grup[data-sarili]
+  :global(.ant-segmented-item:has(.ant-segmented-item-input:checked) .ant-segmented-item-label) {
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+.sekmeler[data-sarili] :global(.ant-tabs-nav-list) {
+  flex-wrap: wrap;
+  inline-size: 100%;
+  /* antd sığmayan listeyi kaydırmak için `transform` yazar. Sarılı listede kaydırma yoktur. */
+  transform: none !important;
+}
+
+.sekmeler[data-sarili] :global(.ant-tabs-tab),
+.sekmeler[data-sarili] :global(.ant-tabs-tab + .ant-tabs-tab) {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.sekmeler[data-sarili] :global(.ant-tabs-ink-bar) {
+  opacity: 0;
+}
+
+.sekmeler[data-sarili] :global(.ant-tabs-tab.ant-tabs-tab-active) {
+  background: var(--sp-renk-birincil);
+  transition-duration: var(--sp-sure-orta-acilis), var(--sp-sure-kisa-acilis);
+}
+
+/* Sarılı listede taşma yoktur. "Daha fazla" düğmesi ve kenar gölgeleri çizilmez. */
+.sekmeler[data-sarili] :global(.ant-tabs-nav-operations) {
+  display: none;
+}
+
+.sekmeler[data-sarili] :global(.ant-tabs-nav-wrap)::before,
+.sekmeler[data-sarili] :global(.ant-tabs-nav-wrap)::after {
+  display: none;
 }

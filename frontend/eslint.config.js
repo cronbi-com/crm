@@ -149,6 +149,8 @@ export default tseslint.config(
       'test-results',
       'node_modules',
       'public/mockServiceWorker.js',
+      // Sohbet modülü başka bir depodan gelen durağan dosyadır. Kendi deposunda denetlenir.
+      'public/sohbet-modul/**',
       'src/baglanti/api/tipler.ts',
       '.pane',
       // Öteki çalışanların çalışma kopyaları `.claude/worktrees/` altındadır. Bu depoya ait değildir.

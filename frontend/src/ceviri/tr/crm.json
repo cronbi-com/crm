@@ -136,6 +136,10 @@
       "baslik": "Hesap bağlantıları",
       "soru": "Hangi e-posta ve takvim hesabım bağlı?"
     },
+    "crm-yapay-zeka": {
+      "baslik": "Yapay zekâ",
+      "soru": "Yapay zekâ şu anda çalışıyor mu?"
+    },
     "crm-baglanti-ornek-onay": {
       "baslik": "Örnek izin sayfası",
       "soru": "Bu hesabı bağlamak istiyor musunuz?"

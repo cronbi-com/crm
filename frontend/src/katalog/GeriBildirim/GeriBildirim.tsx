@@ -2,7 +2,7 @@ import { DislikeOutlined, LikeOutlined } from '@ant-design/icons';
 import { Input } from 'antd';
 import { useId, useState, type FormEvent } from 'react';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
-import { Gecis } from '@/katalog/Gecis';
+import { Acilir } from '@/katalog/Gecis';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import cubuk from '../AiEylemCubugu/AiEylemCubugu.module.css';
 import { tanim } from './tanim';
@@ -106,7 +106,8 @@ export function GeriBildirim({ metinler, gonder, enCokHarf = 280, ai }: GeriBild
           <span>{metinler.kotu}</span>
         </button>
       </div>
-      <Gecis anahtar={deger === 'kotu' && durum !== 'neden-alindi' ? 'neden' : 'yok'} tur="icerik">
+      {/* Neden formu akışta belirir ve kaybolur. İki yönde de hareketle gelir ve gider. */}
+      <Acilir acik={deger === 'kotu' && durum !== 'neden-alindi'}>
         {deger === 'kotu' && durum !== 'neden-alindi' ? (
           <form className={stiller.neden} onSubmit={nedenGonder}>
             <label htmlFor={`${kimlik}-neden`} className={stiller.etiket}>
@@ -126,7 +127,7 @@ export function GeriBildirim({ metinler, gonder, enCokHarf = 280, ai }: GeriBild
             </div>
           </form>
         ) : null}
-      </Gecis>
+      </Acilir>
       <p role="status" className={stiller.durum}>
         {durumMetni}
       </p>

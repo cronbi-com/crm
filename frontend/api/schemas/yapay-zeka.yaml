@@ -1,0 +1,600 @@
+YzApiTuru:
+  type: string
+  description: >-
+    Sağlayıcıyla konuşma biçimi. Değerler Frappe'nin `Flow Provider.api` alanıyla aynıdır.
+  enum:
+    - anthropic_messages
+    - responses
+    - gemini
+    - chat_completions
+YzKullanilamamaKodu:
+  type: [string, 'null']
+  description: Yapay zekâ kullanılamıyorsa nedeni. Kullanılabiliyorsa boştur.
+  enum:
+    - kapali
+    - ayar-yok
+    - hepsi-kullanilamaz
+    - gunluk-sinir-proje
+    - gunluk-sinir-kullanici
+    - null
+YzHataSinifi:
+  type: [string, 'null']
+  description: Sağlayıcı hatasının sınıfı. Hata yoksa boştur.
+  enum:
+    - kisa-sinir
+    - kota-bitti
+    - anahtar-gecersiz
+    - izin-ya-da-model
+    - asiri-yuk
+    - sunucu-hatasi
+    - zaman-asimi
+    - baglanti
+    - baglam-uzun
+    - istek-buyuk
+    - icerik-engellendi
+    - istek-hatali
+    - yanit-bozuk
+    - null
+YzKademeKodu:
+  type: string
+  description: Model kademesi. Her özellik bir kademe ister.
+  enum:
+    - hizli
+    - dengeli
+    - guclu
+YzKaynak:
+  type: string
+  description: >-
+    Kaydın yeri. `kendi` bu ekranda girildi. `frappe-flow` Frappe'nin kendi ekranında girildi ve
+    orada yönetilir.
+  enum:
+    - kendi
+    - frappe-flow
+YzModeller:
+  type: object
+  description: Kademe başına model adı. Model yazılmayan kademe boştur.
+  additionalProperties: false
+  properties:
+    hizli:
+      type: [string, 'null']
+      description: Hızlı kademenin modeli.
+    dengeli:
+      type: [string, 'null']
+      description: Dengeli kademenin modeli.
+    guclu:
+      type: [string, 'null']
+      description: Güçlü kademenin modeli.
+YzDurum:
+  type: object
+  description: Yapay zekânın bu kullanıcı için kullanılabilirliği. Oturumu açık her rol okur.
+  required: [kullanilabilir, kod, cumle]
+  additionalProperties: false
+  properties:
+    kullanilabilir:
+      type: boolean
+      description: Yapay zekâ şu anda kullanılabiliyorsa doğrudur.
+    kod:
+      $ref: '../openapi.yaml#/components/schemas/YzKullanilamamaKodu'
+    cumle:
+      type: string
+      description: Durumu anlatan cümle. Sunucu yazar.
+      examples:
+        - Yapay zekâ kullanıma hazır.
+YzAnahtar:
+  type: object
+  description: >-
+    Bir sağlayıcı anahtarı. Anahtarın değeri hiçbir yanıtta yoktur. Yanıt yalnız etiketi, son dört
+    harfi ve durumu taşır.
+  required:
+    - kimlik
+    - etiket
+    - son_dort
+    - sira
+    - etkin
+    - kaynak
+    - izinli_modeller
+    - durum
+    - kullanilabilir
+    - durum_cumlesi
+  properties:
+    kimlik:
+      type: string
+      description: Anahtarın kimliği. Değeri değildir.
+    etiket:
+      type: string
+      description: Yöneticinin anahtara verdiği ad.
+    son_dort:
+      type: string
+      description: Anahtarın son dört harfi. Kısa anahtarda boştur.
+    sira:
+      type: integer
+      description: Anahtarın sağlayıcı içindeki sırası.
+    etkin:
+      type: boolean
+      description: Anahtar açıksa doğrudur. Sistem kapalı anahtarı kullanmaz.
+    kaynak:
+      $ref: '../openapi.yaml#/components/schemas/YzKaynak'
+    izinli_modeller:
+      type: array
+      description: Anahtarın kullanabildiği modeller. Boş liste bütün modeller demektir.
+      items:
+        type: string
+    durum:
+      type: string
+      description: Anahtarın durumu. Kapalı anahtar `etkin` alanıyla söylenir.
+      enum:
+        - hazir
+        - bekliyor
+        - tukendi
+        - gecersiz
+    kullanilabilir:
+      type: boolean
+      description: Sistem bu anahtarı şu anda kullanabiliyorsa doğrudur.
+    durum_cumlesi:
+      type: string
+      description: Durumu anlatan cümle. Sunucu yazar.
+      examples:
+        - Bu anahtar kullanıma hazır.
+    bekleme_bitis:
+      type: [string, 'null']
+      format: date-time
+      description: Sistemin anahtarı yeniden deneyeceği an. Belli değilse boştur.
+    son_kullanim:
+      type: [string, 'null']
+      format: date-time
+      description: Anahtarın son kullanıldığı an. Hiç kullanılmadıysa boştur.
+    son_hata_sinifi:
+      $ref: '../openapi.yaml#/components/schemas/YzHataSinifi'
+    son_hata_cumlesi:
+      type: [string, 'null']
+      description: Son hatayı anlatan cümle. Sunucu yazar. Hata yoksa boştur.
+YzSaglayici:
+  type: object
+  description: Bir yapay zekâ sağlayıcısı, kademe modelleri ve anahtarları.
+  required:
+    - kod
+    - ad
+    - api
+    - taban_adres
+    - etkin
+    - sira
+    - birincil
+    - kaynaklar
+    - modeller
+    - hazir_anahtar_sayisi
+    - anahtarlar
+  properties:
+    kod:
+      type: string
+      description: Sağlayıcının kodu.
+    ad:
+      type: string
+      description: Sağlayıcının ekranda yazan adı.
+    api:
+      $ref: '../openapi.yaml#/components/schemas/YzApiTuru'
+    taban_adres:
+      type: string
+      description: Sağlayıcının adresi.
+    etkin:
+      type: boolean
+      description: Sağlayıcı açıksa doğrudur.
+    sira:
+      type: integer
+      description: Sağlayıcının sırası. Küçük sayı önce kullanılır.
+    birincil:
+      type: boolean
+      description: Sıradaki ilk açık sağlayıcıysa doğrudur.
+    kaynaklar:
+      type: array
+      description: Sağlayıcının bağlı olduğu yerler.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzKaynak'
+    modeller:
+      $ref: '../openapi.yaml#/components/schemas/YzModeller'
+    hazir_anahtar_sayisi:
+      type: integer
+      description: Şu anda kullanılabilen anahtar sayısı.
+    anahtarlar:
+      type: array
+      description: Sağlayıcının anahtarları, sırasıyla.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzAnahtar'
+YzEklenebilirSaglayici:
+  type: object
+  description: Henüz eklenmemiş bilinen sağlayıcı.
+  required: [kod, ad, api, taban_adres, adres_gerekli, modeller]
+  properties:
+    kod:
+      type: string
+      description: Sağlayıcının kodu.
+    ad:
+      type: string
+      description: Sağlayıcının ekranda yazan adı.
+    api:
+      $ref: '../openapi.yaml#/components/schemas/YzApiTuru'
+    taban_adres:
+      type: string
+      description: Sağlayıcının varsayılan adresi. Adres gerekliyse boştur.
+    adres_gerekli:
+      type: boolean
+      description: Doğruysa yönetici adresi kendisi yazar. Örnek Azure.
+    modeller:
+      $ref: '../openapi.yaml#/components/schemas/YzModeller'
+YzKademe:
+  type: object
+  description: Bir model kademesi ve ekranda yazan adı.
+  required: [kod, ad]
+  properties:
+    kod:
+      $ref: '../openapi.yaml#/components/schemas/YzKademeKodu'
+    ad:
+      type: string
+      description: Kademenin ekranda yazan adı.
+YzFrappeEslenemeyen:
+  type: object
+  description: Frappe ekranında olan ama bu ekrana alınamayan sağlayıcı.
+  properties:
+    kod:
+      type: string
+      description: Sağlayıcının kodu.
+    neden:
+      type: string
+      description: Sağlayıcının neden alınamadığını anlatan cümle.
+YzFrappeEkrani:
+  type: object
+  description: Frappe'nin kendi sağlayıcı ekranının durumu.
+  required: [var, eslenemeyenler]
+  properties:
+    var:
+      type: boolean
+      description: Bu sitede Frappe'nin kendi sağlayıcı ekranı varsa doğrudur.
+    eslenemeyenler:
+      type: array
+      description: Frappe ekranında olan ama bu ekrana alınamayan sağlayıcılar.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzFrappeEslenemeyen'
+YzAyarlar:
+  type: object
+  description: Yapay zekâ ayar ekranının bütün verisi. Yalnız sistem yöneticisi okur.
+  required:
+    - etkin
+    - gunluk_proje_siniri
+    - gunluk_kullanici_siniri
+    - kullanilabilir
+    - durum_kodu
+    - durum_cumlesi
+    - saglayicilar
+    - eklenebilir_saglayicilar
+    - kademeler
+    - api_turleri
+    - frappe_ekrani
+  properties:
+    etkin:
+      type: boolean
+      description: Ana şalter. Kapalıysa bu sitede yapay zekâ çalışmaz.
+    gunluk_proje_siniri:
+      type: integer
+      description: Bir projenin bir günde yapabildiği istek sayısı. 0 sınır yok demektir.
+    gunluk_kullanici_siniri:
+      type: integer
+      description: Bir kullanıcının bir günde yapabildiği istek sayısı. 0 sınır yok demektir.
+    kullanilabilir:
+      type: boolean
+      description: Yapay zekâ şu anda kullanılabiliyorsa doğrudur.
+    durum_kodu:
+      $ref: '../openapi.yaml#/components/schemas/YzKullanilamamaKodu'
+    durum_cumlesi:
+      type: string
+      description: Genel durumu anlatan cümle. Sunucu yazar.
+    saglayicilar:
+      type: array
+      description: Sağlayıcılar, öncelik sırasıyla.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzSaglayici'
+    eklenebilir_saglayicilar:
+      type: array
+      description: Henüz eklenmemiş bilinen sağlayıcılar.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzEklenebilirSaglayici'
+    kademeler:
+      type: array
+      description: Model kademeleri.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzKademe'
+    api_turleri:
+      type: array
+      description: Özel sağlayıcı için seçilebilen konuşma biçimleri.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzApiTuru'
+    frappe_ekrani:
+      $ref: '../openapi.yaml#/components/schemas/YzFrappeEkrani'
+YzAyarDegisikligi:
+  type: object
+  description: Ana şalter ve günlük sınırlar. En az bir alan gönderilir.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    etkin:
+      type: boolean
+      description: Ana şalter.
+    gunluk_proje_siniri:
+      type: integer
+      minimum: 0
+      maximum: 1000000
+      description: 0 sınırı kaldırır.
+    gunluk_kullanici_siniri:
+      type: integer
+      minimum: 0
+      maximum: 1000000
+      description: 0 sınırı kaldırır.
+YzSaglayiciEklemeIstegi:
+  type: object
+  description: Yeni sağlayıcı. Bilinen sağlayıcıda yalnız `kod` yeter.
+  required: [kod]
+  additionalProperties: false
+  properties:
+    kod:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'
+      description: Sağlayıcının kodu. Küçük harf, rakam, tire ve alt çizgi.
+    api:
+      $ref: '../openapi.yaml#/components/schemas/YzApiTuru'
+    taban_adres:
+      type: string
+      description: Sağlayıcının adresi. `https://` ile başlar.
+    modeller:
+      $ref: '../openapi.yaml#/components/schemas/YzModeller'
+YzSiraIstegi:
+  type: object
+  description: Sağlayıcıların yeni sırası.
+  required: [sira]
+  properties:
+    sira:
+      type: array
+      description: Bütün sağlayıcı kodları, birer kez. İlk açık sağlayıcı birincil olur.
+      items:
+        type: string
+YzSaglayiciDegisikligi:
+  type: object
+  description: Sağlayıcıda değişecek alanlar. En az bir alan gönderilir.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    etkin:
+      type: boolean
+      description: Sağlayıcıyı açar ya da kapatır.
+    taban_adres:
+      type: string
+      description: Sağlayıcının adresi. `https://` ile başlar.
+    api:
+      $ref: '../openapi.yaml#/components/schemas/YzApiTuru'
+    modeller:
+      $ref: '../openapi.yaml#/components/schemas/YzModeller'
+YzAnahtarEklemeIstegi:
+  type: object
+  description: Yeni anahtar. Bir sağlayıcıya istenen sayıda anahtar eklenir.
+  required: [etiket, api_key]
+  additionalProperties: false
+  properties:
+    etiket:
+      type: string
+      minLength: 1
+      maxLength: 80
+      description: Anahtarın adı. Sağlayıcı içinde tektir.
+    api_key:
+      type: string
+      minLength: 8
+      maxLength: 500
+      writeOnly: true
+      description: >-
+        Anahtarın değeri. Yalnız yazılır, hiçbir yanıtta dönmez. Alan adı bilerek `api_key` olur.
+        Sunucunun hata kaydı bu adı gizler.
+    izinli_modeller:
+      type: array
+      maxItems: 20
+      description: Anahtarın kullanabildiği modeller. Boş liste bütün modeller demektir.
+      items:
+        type: string
+YzAnahtarDegisikligi:
+  type: object
+  description: >-
+    Anahtarda değişecek alanlar. En az bir alan gönderilir. `api_key` gönderilirse değer yenilenir
+    ve durum sıfırlanır.
+  minProperties: 1
+  additionalProperties: false
+  properties:
+    etiket:
+      type: string
+      minLength: 1
+      maxLength: 80
+      description: Anahtarın adı.
+    etkin:
+      type: boolean
+      description: Anahtarı açar ya da kapatır.
+    sira:
+      type: integer
+      minimum: 0
+      maximum: 10000
+      description: Anahtarın sağlayıcı içindeki sırası.
+    izinli_modeller:
+      type: array
+      maxItems: 20
+      description: Anahtarın kullanabildiği modeller.
+      items:
+        type: string
+    api_key:
+      type: string
+      minLength: 8
+      maxLength: 500
+      writeOnly: true
+      description: Anahtarın yeni değeri. Yalnız yazılır, hiçbir yanıtta dönmez.
+    yeniden_ac:
+      type: boolean
+      description: '`true` ise tükenen ya da geçersiz anahtar yeniden hazır olur.'
+YzDeneme:
+  type: object
+  description: Canlı denemenin sınıflandırılmış sonucu. Sağlayıcının ham iletisi yoktur.
+  required: [tamam, sinif, cumle, saglayici, model, sure_ms, istek_kimligi, anahtar]
+  properties:
+    tamam:
+      type: boolean
+      description: Sağlayıcı deneme isteğini yanıtladıysa doğrudur.
+    sinif:
+      type: [string, 'null']
+      description: Hata sınıfı. Deneme başarılıysa boştur.
+    cumle:
+      type: string
+      description: Sonucu anlatan cümle. Sunucu yazar.
+    saglayici:
+      type: string
+      description: Denenen sağlayıcının kodu.
+    model:
+      type: [string, 'null']
+      description: Denemede kullanılan model.
+    sure_ms:
+      type: integer
+      description: Denemenin süresi, milisaniye.
+    istek_kimligi:
+      type: [string, 'null']
+      description: Sağlayıcının istek kimliği. Sağlayıcıya destek sorusu açarken kullanılır.
+    anahtar:
+      $ref: '../openapi.yaml#/components/schemas/YzAnahtar'
+YzKullanimToplami:
+  type: object
+  description: Seçilen günlerin toplamları.
+  properties:
+    istek:
+      type: integer
+      description: Yapılan deneme sayısı.
+    yanitlanan:
+      type: integer
+      description: Yanıtlanan istek sayısı.
+    girdi_belirtec:
+      type: integer
+      description: Gönderilen belirteç sayısı.
+    cikti_belirtec:
+      type: integer
+      description: Alınan belirteç sayısı.
+YzKullanimKalemi:
+  type: object
+  description: Kullanım özetinin bir satırı. İstek ve cevap içeriği yoktur.
+  properties:
+    proje:
+      type: [string, 'null']
+      description: Projenin kodu. Proje dışı istekte boştur.
+    kullanici:
+      type: [string, 'null']
+      description: İsteği yapan kullanıcı.
+    ozellik:
+      type: string
+      description: İsteği yapan özellik.
+    saglayici:
+      type: string
+      description: Sağlayıcının kodu.
+    model:
+      type: string
+      description: Kullanılan model.
+    sonuc:
+      type: string
+      description: '`tamam` ya da hata sınıfı.'
+    sonuc_cumlesi:
+      type: string
+      description: Sonucu anlatan cümle. Sunucu yazar.
+    istek:
+      type: integer
+      description: İstek sayısı.
+    girdi_belirtec:
+      type: integer
+      description: Gönderilen belirteç sayısı.
+    cikti_belirtec:
+      type: integer
+      description: Alınan belirteç sayısı.
+YzKullanim:
+  type: object
+  description: Son günlerin kullanım özeti.
+  required: [gun_sayisi, baslangic, toplam, kalemler, cumle]
+  properties:
+    gun_sayisi:
+      type: integer
+      description: Özetin kapsadığı gün sayısı.
+    baslangic:
+      type: string
+      format: date
+      description: Özetin ilk günü.
+    toplam:
+      $ref: '../openapi.yaml#/components/schemas/YzKullanimToplami'
+    kalemler:
+      type: array
+      description: Proje, kullanıcı, özellik, sağlayıcı, model ve sonuca göre satırlar.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzKullanimKalemi'
+    cumle:
+      type: string
+      description: Özeti anlatan cümle. Sunucu yazar.
+YzGecisUcu:
+  type: object
+  description: Geçişin bir ucu. Anahtar etiketiyle yazılır, değeriyle değil.
+  properties:
+    saglayici:
+      type: string
+      description: Sağlayıcının kodu.
+    anahtar:
+      type: string
+      description: Anahtarın etiketi.
+YzGecis:
+  type: object
+  description: Bir anahtarın yerini başka bir anahtara bıraktığı an. İstek içeriği yoktur.
+  properties:
+    kod:
+      type: string
+      description: Geçiş kaydının kodu.
+    zaman:
+      type: [string, 'null']
+      description: Geçişin anı, sitenin saatiyle.
+    kullanici:
+      type: [string, 'null']
+      description: İsteği yapan kullanıcı.
+    proje:
+      type: [string, 'null']
+      description: Projenin kodu.
+    ozellik:
+      type: string
+      description: İsteği yapan özellik.
+    onceki:
+      $ref: '../openapi.yaml#/components/schemas/YzGecisUcu'
+    sonraki:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/YzGecisUcu'
+        - type: 'null'
+      description: İsteğin geçtiği anahtar. Hazır anahtar kalmadıysa boştur.
+    neden:
+      type: string
+      description: Geçişin nedeni, hata sınıfı olarak.
+    neden_cumlesi:
+      type: string
+      description: Nedeni anlatan cümle. Sunucu yazar.
+    bekleme_bitis:
+      type: [string, 'null']
+      description: Önceki anahtarın yeniden deneneceği an.
+    cumle:
+      type: string
+      description: Geçişi anlatan cümle. Sunucu yazar.
+YzGecisler:
+  type: object
+  description: Son geçişler. Sayfa 50 satırdır. Yeni satır önce gelir.
+  required: [toplam, sayfa, sayfa_boyutu, gecisler]
+  properties:
+    toplam:
+      type: integer
+      description: Bütün geçişlerin sayısı.
+    sayfa:
+      type: integer
+      description: Dönen sayfanın numarası.
+    sayfa_boyutu:
+      type: integer
+      description: Bir sayfadaki satır sayısı.
+    gecisler:
+      type: array
+      description: Bu sayfanın geçişleri.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzGecis'

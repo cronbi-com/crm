@@ -2,14 +2,14 @@
  * Ana AI eylem çubuğu. Yüzen biçim AI düğmesinin yanında açılan bir haptır.
  * Hap, içindeki hap düğmelerle eş merkezlidir: dış yarıçap tam, dolgu küçük,
  * iç yarıçap dış yarıçaptan dolgu kadar küçüktür (--sp-yaricap-ic).
- * Açılır gölge ile yüzeyden ayrılır. Saydamlık kullanılmaz.
+ * Açılır gölge ile yüzeyden ayrılır. Çubuğun kendisi saydam değildir.
  * İnce açık kenar çizgisi çubuğu koyu bölümün üstünde de ayırır. Açık sayfada çizgi görünmez.
  * Koyu zeminde klavye odak çizgisi vurgu rengindedir. Böylece çizgi görünür.
  */
 .kok[data-bicim='yuzen'] {
   --dis-yaricap: var(--sp-yaricap-tam);
   --dis-dolgu: var(--sp-bosluk-b1);
-  --sp-odak-renk: var(--sp-renk-vurgu-dolgu);
+  --sp-odak-renk: var(--sp-renk-birincil-ustu-isaret);
 
   position: fixed;
   inset-block-start: 0;
@@ -27,90 +27,17 @@
 
 /*
  * Sakin hareket. Çubuk ani belirmez, ani kaybolmaz, yer değiştirirken ışınlanmaz.
- * - giriyor: düğme tarafından açılarak gelir. Düğmenin altındaysa yukarıdan aşağı açılır.
- * - yerinde: başka düğmeye geçince yeni yerine yumuşakça kayar (translate geçişi).
- * - cikiyor: düğmeye doğru kapanarak gider. Bu sırada tıklanamaz.
- * Konum `translate` ile verilir. Böylece açılış hareketi (`transform`) ile karışmaz.
+ * Hareket ortak katman kalıbından gelir: `tasarim/hareket.css` içindeki `data-gecis="katman"`.
+ * Çubuk görünür olur ve düğmeden kısa bir yol alır. Kırpma yoktur, yazı hiçbir karede kesilmez.
+ * Düğmenin altındaki çubuk yukarıdan gelir. Düğmenin üstündeki çubuk aşağıdan gelir.
+ * Konum `translate` ile verilir. Böylece giriş hareketi (`transform`) ile karışmaz.
  */
-@media (prefers-reduced-motion: no-preference) {
-  .kok[data-bicim='yuzen'][data-hareket='giriyor'] {
-    animation: cubukAltaAcil var(--sp-sure-sahne-acilis) var(--sp-egri) backwards;
-  }
-
-  .kok[data-bicim='yuzen'][data-hareket='giriyor'][data-yon='ust'] {
-    animation-name: cubukUsteAcil;
-  }
-
-  .kok[data-bicim='yuzen'][data-hareket='yerinde'] {
-    transition: translate var(--sp-sure-sahne-acilis) var(--sp-egri);
-  }
-
-  .kok[data-bicim='yuzen'][data-hareket='cikiyor'] {
-    pointer-events: none;
-    animation: cubukUsteKapan var(--sp-sure-sahne-kapanis) var(--sp-egri) forwards;
-  }
-
-  .kok[data-bicim='yuzen'][data-hareket='cikiyor'][data-yon='ust'] {
-    animation-name: cubukAltaKapan;
-  }
+.kok[data-bicim='yuzen'] {
+  --giris-yonu: -1;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .kok[data-bicim='yuzen'][data-hareket='cikiyor'] {
-    display: none;
-  }
-}
-
-/* Düğmenin altındaki çubuk: üst kenardan aşağı doğru açılır. */
-@keyframes cubukAltaAcil {
-  from {
-    transform: translateY(calc(var(--sp-bosluk-b2) * -1));
-    clip-path: inset(0 0 100% 0 round var(--sp-yaricap-tam));
-  }
-
-  to {
-    transform: translateY(0);
-    clip-path: inset(0 0 0 0 round var(--sp-yaricap-tam));
-  }
-}
-
-/* Düğmenin altındaki çubuk: yukarı, düğmeye doğru kapanır. */
-@keyframes cubukUsteKapan {
-  from {
-    transform: translateY(0);
-    clip-path: inset(0 0 0 0 round var(--sp-yaricap-tam));
-  }
-
-  to {
-    transform: translateY(calc(var(--sp-bosluk-b2) * -1));
-    clip-path: inset(0 0 100% 0 round var(--sp-yaricap-tam));
-  }
-}
-
-/* Düğmenin üstündeki çubuk: alt kenardan yukarı doğru açılır. */
-@keyframes cubukUsteAcil {
-  from {
-    transform: translateY(var(--sp-bosluk-b2));
-    clip-path: inset(100% 0 0 0 round var(--sp-yaricap-tam));
-  }
-
-  to {
-    transform: translateY(0);
-    clip-path: inset(0 0 0 0 round var(--sp-yaricap-tam));
-  }
-}
-
-/* Düğmenin üstündeki çubuk: aşağı, düğmeye doğru kapanır. */
-@keyframes cubukAltaKapan {
-  from {
-    transform: translateY(0);
-    clip-path: inset(0 0 0 0 round var(--sp-yaricap-tam));
-  }
-
-  to {
-    transform: translateY(var(--sp-bosluk-b2));
-    clip-path: inset(100% 0 0 0 round var(--sp-yaricap-tam));
-  }
+.kok[data-bicim='yuzen'][data-yon='ust'] {
+  --giris-yonu: 1;
 }
 
 .kok[data-bicim='yuzen'] .dugme {
@@ -137,7 +64,7 @@
 }
 
 .kok[data-bicim='yuzen'] .dugme :global(.anticon) {
-  color: var(--sp-renk-vurgu-dolgu);
+  color: var(--sp-renk-birincil-ustu-isaret);
 }
 
 /*

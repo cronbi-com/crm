@@ -17,6 +17,8 @@
   "kapsam_ay",
   "kapsam_ortak_kodu",
   "adres",
+  "acik_kayit",
+  "onceki_calisma",
   "son_sira",
   "idempotency_anahtari",
   "baslama",
@@ -95,6 +97,16 @@
    "label": "Ekran adresi"
   },
   {
+   "fieldname": "acik_kayit",
+   "fieldtype": "Data",
+   "label": "Ekranda açık olan kayıt"
+  },
+  {
+   "fieldname": "onceki_calisma",
+   "fieldtype": "Data",
+   "label": "Aynı konuşmadaki önceki çalışma"
+  },
+  {
    "fieldname": "son_sira",
    "fieldtype": "Int",
    "label": "Son sıra",
@@ -119,7 +131,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-19 02:00:00.000000",
+ "modified": "2026-12-24 11:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP Asistan Calismasi",

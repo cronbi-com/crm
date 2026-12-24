@@ -326,11 +326,11 @@ html[data-klavye='acik'] .kip:has(input:focus) {
 }
 
 /*
- * Ant Design X 2 mesaj listesi kendi içinde kayar. Bunun için açık bir yükseklik ister.
- * Yükseklik ekranın yüksekliğine göre verilir. Telefonda da soru kutusu görünür kalır.
+ * Mesaj listesi içeriği kadar uzar. Panel zaten kayar.
+ * Listenin ayrıca kendi içinde kayması cevabı ortasından kesiyordu.
  */
 .mesajListesi {
-  block-size: min(64dvh, 44rem);
+  block-size: auto;
 }
 
 /* Konuşmanın işlem düğmesi. Her zaman görünür. Dokunma alanı token boyutundadır. */
@@ -414,10 +414,25 @@ html[data-klavye='acik'] .kip:has(input:focus) {
 }
 
 .cevapMetni {
-  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  white-space: pre-line;
   font-size: var(--sp-yazi-buyuk);
   line-height: var(--sp-satir-govde);
   overflow-wrap: break-word;
+}
+
+.cevapMetni p,
+.cevapMetni ul {
+  margin: 0;
+}
+
+.cevapMetni ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding-inline-start: var(--sp-bosluk-b4);
 }
 
 .uretim {
@@ -444,48 +459,18 @@ html[data-klavye='acik'] .kip:has(input:focus) {
 }
 
 .aracAlt {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
   font-size: var(--sp-yazi-taban);
   color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
 }
 
-.aracDurumu {
-  font-weight: var(--sp-agirlik-orta);
-  color: var(--sp-renk-metin);
-}
-
-.aracIcerik {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b2);
-  min-inline-size: 0;
-}
-
-.aracOzet {
-  margin: 0;
+.aracOzeti {
+  display: list-item;
+  min-block-size: var(--sp-dokunma-alani);
+  align-content: center;
   font-size: var(--sp-yazi-govde);
-}
-
-.girdiler {
-  margin: 0;
-  font-size: var(--sp-yazi-taban);
-  overflow-wrap: break-word;
-}
-
-.girdiler dt {
-  font-weight: var(--sp-agirlik-kalin);
-}
-
-.girdiler dd {
-  margin: 0;
-}
-
-.kod {
-  font-family: var(--sp-yazi-aile-kod);
-  font-size: var(--sp-yazi-taban);
-  overflow-wrap: break-word;
+  color: var(--sp-renk-metin-ikincil);
+  cursor: pointer;
 }
 
 /* Süren işler şeridi */
@@ -745,5 +730,45 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   .kisayollar,
   .cubukEtiketi {
     display: none;
+  }
+}
+
+/*
+ * Kısa asistan girişi: telefon kabuğunun üst satırında durur.
+ * Düğme içeriği kadardır: küçük karakter ve "Asistan" yazısı. Yüksekliği dokunma alanıdır.
+ * Hap biçimi korunur: yarıçap tamdır, dolgu dört yanda aynıdır ve karakter eş merkezlidir.
+ * Kısayol ipuçları, gönder dairesi ve "Örnek" etiketi çizilmez. Çekmece örnek asistanı kendisi söyler.
+ */
+.cubuk[data-bicim='kisa'] {
+  container-type: normal;
+}
+
+.cubuk[data-bicim='kisa'] .cubukDugmesi {
+  flex: none;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline-end: var(--sp-bosluk-b3);
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-orta);
+  cursor: pointer;
+}
+
+.cubuk[data-bicim='kisa'] .cubukMetni {
+  flex: none;
+  overflow: visible;
+}
+
+.cubuk[data-bicim='kisa'] .cubukEtiketi {
+  display: none;
+}
+
+/*
+ * Kısa ekranda (yatay telefon) üst satır dokunma alanı kadar incedir.
+ * Düğme satırın içinde düz durur: kenarı ve gölgesi yoktur. Böylece satıra yapışık görünmez.
+ */
+@media (max-height: 420px) {
+  .cubuk[data-bicim='kisa'] .cubukDugmesi {
+    border-color: transparent;
+    box-shadow: none;
   }
 }

@@ -1,10 +1,18 @@
 /**
- * Kopan akışın yeniden bağlanma kuralı.
+ * Akışın yeniden bağlanma kuralı. İki durum birbirinden ayrıdır:
  *
+ * Sunucu yanıt verdi ama yeni olay yok: çalışma sürüyor demektir. Yapay zekâ cevabı uzun sürebilir.
+ * İstemci kısa aralıklarla yeniden sorar. Bu durum hata sayılmaz. Sınır yalnız toplam sessizliktir.
+ *
+ * Bağlantı koptu:
  * Bekleme her denemede iki katına çıkar. Sunucu `retry` önerirse öneri daha uzunsa o kullanılır.
  * Üst sınır 4 saniyedir. En çok 3 deneme yapılır. Sonra akış hata verir.
  */
 export const EN_COK_DENEME = 3;
+/** Yeni olay beklerken iki soru arasındaki süre. */
+export const YOKLAMA_MS = 600;
+/** Bu süre boyunca hiç yeni olay gelmezse akış kopmuş sayılır. Arka plan işi en çok 5 dakika sürer. */
+export const SESSIZLIK_SINIRI_MS = 180_000;
 const TABAN_MS = 500;
 const TAVAN_MS = 4000;
 

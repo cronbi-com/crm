@@ -1,0 +1,10 @@
+{
+  "rotalar": {
+    "sohbet": {
+      "baslik": "Sohbet",
+      "soru": "Ekibinizle buradan yazışın."
+    }
+  },
+  "kapali": "Sohbet şu anda kullanılamıyor.",
+  "yukleniyor": "Sohbet açılıyor."
+}

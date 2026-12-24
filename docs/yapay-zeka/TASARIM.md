@@ -149,7 +149,7 @@ Süreli durumlar okunurken biter. Durumu değiştiren zamanlanmış iş yoktur.
 | Zaman aşımı, sunucu hatası, bağlantı hatası, okunamayan cevap | Suçlanmaz. Art arda üç hatada devre açılır. | Sıradaki anahtar |
 | İstek hatalı, bağlam uzun, içerik engellendi | Değişmez. | Geçiş yok. Özellik hatayı alır. |
 
-- Bir istek en çok 4 deneme yapar. Asistan en çok 3 deneme yapar ve toplam 60 saniye bekler.
+- Bir istek en çok 4 deneme yapar. Asistan en çok 6 tur araç çağırır ve toplam 75 saniye bekler.
 - Değeri okunamayan ya da o anda silinen anahtar atlanır.
 - Katmandaki beklenmeyen hata özelliği düşürmez. Hata kaydına yazılır ve özellik kurallı cevabını verir.
 - Yan etki üreten istek (`tekrar_yok`) yeniden denenmez.
@@ -217,17 +217,14 @@ Ana şalter `SP YZ Ayarlari.etkin` alanıdır.
 | Hazır anahtar var | Model çağrılır. Cevap `uretim: yapay_zeka` ve `canli: true` taşır. Sağlayıcı ve model adı yalnız yetkili kullanıcıya gider. |
 | Anahtar var ama yanıt veremiyor | Cevap kurallıdır. `canli: false` ve `yapay_zeka_notu` taşır. |
 
-**Bugün bağlı olan özellik asistandır** (`POST /asistan/sor` ve `POST /asistan/calismalar`).
+**Asistan** (`POST /asistan/sor` ve `POST /asistan/calismalar`) şöyle çalışır:
 
-- Kural motoru veriyi bulur: araç adımları, kaynaklar, kartlar ve karar. Bu iş değişmedi.
-- Hazır anahtar varsa cevabın metnini model yazar. Model yalnız kural motorunun bulduğu veriyi görür.
-- Model araç çağırmaz ve kayıt değiştirmez. Taslak ve işlem kipi kurallarda kalır.
+- Soruyu model okur. Hangi veriye bakacağını da model seçer.
+- Model yalnız okuma araçlarını çağırır ve kayıt değiştirmez. Araçlar ve rol sınırları `asistan/araclar.py` dosyasındadır.
+- Kural motoru yedektir. Model yanıt veremezse kurallı cevap gösterilir.
+- Taslak ve işlem kipi kurallarda kalır.
 
-**Henüz bağlanmayan özellikler:** açıklama, rapor, taslak, akıllı süzgeç ve CRM önerileri.
-
-- Sözleşme bu cevaplarda yalnız `kural` değerine izin verir. Ekran da “Kurallar hesapladı” yazar.
-- Model bağlanırsa model cevabı kural diye görünürdü. Ürün kuralı bunu yasaklar.
-- Bu özellikler için önce sözleşme ve frontend değişmelidir. Gereken değişiklikler sözleşme notundadır.
+Öteki özellikler de modele bağlıdır. Ayrıntı 15. bölümdedir.
 
 ## 9. Uçlar
 
@@ -398,7 +395,7 @@ Havuzun dokuz işlevlik `Depo` arayüzü değişmedi.
 |---|---|
 | İstem önbelleği | Anthropic isteği önbellek işaretini taşır. OpenAI'de sistem metni ilk `developer` mesajıdır. Gemini kendiliğinden önbelleğe alır. |
 | Sabit ön ek | Kurallar, araçlar ve görev başta, değişen veri sondadır. |
-| Çıktı sınırı | Her özellik kendi sınırını yazar. Asistan 900, belge parçası 700, birleştirme 1500 belirteç. |
+| Çıktı sınırı | Her özellik kendi sınırını yazar. Asistan 1200, belge parçası 700, birleştirme 1500 belirteç. Sınıra modelin düşünme payı eklenir (`dusunme_payi`, varsayılan 3000). Pay olmazsa cevap yarım kesilir. |
 | Kademe seçimi | Belge parçaları hızlı kademede, birleştirme dengeli kademede çalışır. |
 | Sonucun yeniden kullanımı | Belge parçaları anahtarlarıyla saklanır. |
 | Fiyat basamağı | Parça 50.000 belirteci aşamaz. |

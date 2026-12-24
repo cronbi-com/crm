@@ -29,6 +29,11 @@ export interface KapsamCubuguOzellikleri {
   parcalar: readonly KapsamParcasi[];
   /** Kaldırma düğmesi bunu çağırır. Ekran yeni adresi geçmişe ekler. */
   kaldir?: (parca: KapsamParcasi) => void;
+  /**
+   * Yoğun biçim. Telefon kabuğunda kullanılır: çubuk tek satırlık düz yazıdır.
+   * Kaldırılamayan parça yüzey ve dokunma yüksekliği taşımaz. Kaldırılabilen parça hap olarak kalır.
+   */
+  yogun?: boolean;
   /** Parçanın AI bağlamı. Çubuk bir kayıt göstermez. Genelde boş kalır. */
   ai?: AiBaglami;
 }
@@ -49,18 +54,31 @@ const IKONLAR: Record<
  * Süzgeç ve kayıt parçaları kaldırılabilir. Kaldırma yeni bir geçmiş adımıdır.
  * Geri düğmesi kaldırılan parçayı geri getirir.
  */
-export function KapsamCubugu({ parcalar, kaldir, ai }: KapsamCubuguOzellikleri) {
+export function KapsamCubugu({ parcalar, kaldir, yogun = false, ai }: KapsamCubuguOzellikleri) {
   const { t } = useTranslation();
   if (parcalar.length === 0) return null;
+  /*
+   * Yoğun biçimde ekran adı ikinci kez yazılmaz: telefon kabuğunun üst satırı adı zaten yazar.
+   * Parça listede kalır, ekran okuyucu onu okur. Listede başka parça yoksa ekran adı görünür kalır.
+   */
+  const ekranGizli = yogun && parcalar.some((parca) => parca.tur !== 'ekran');
   return (
-    <div className={stiller.kok} {...aiOznitelikleri('kapsam-cubugu', ai, tanim.ai.eylemler)}>
+    <div
+      className={stiller.kok}
+      data-yogun={yogun || undefined}
+      {...aiOznitelikleri('kapsam-cubugu', ai, tanim.ai.eylemler)}
+    >
       <span className={stiller.giris}>{t('katalog:kapsamCubugu.giris')}</span>
       <ul className={stiller.liste} aria-label={t('katalog:kapsamCubugu.listeAdi')}>
         {parcalar.map((parca) => {
           const Ikon = IKONLAR[parca.tur];
           const kaldirilir = parca.kaldirilabilir === true && kaldir !== undefined;
           return (
-            <li key={`${parca.tur}-${parca.anahtar}`} className={stiller.oge}>
+            <li
+              key={`${parca.tur}-${parca.anahtar}`}
+              className={stiller.oge}
+              data-gorunmez={(ekranGizli && parca.tur === 'ekran') || undefined}
+            >
               <Tag
                 variant="filled"
                 className={stiller.parca}

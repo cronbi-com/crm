@@ -10,7 +10,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { Gecis } from '@/katalog/Gecis';
-import { Grafik, type GrafikSecenegi } from '@/katalog/Grafik';
+import { Grafik, grafikRengi, type GrafikSecenegi } from '@/katalog/Grafik';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { KaynakListesi, icKaynakMi } from '@/katalog/KaynakListesi';
 import { Sekmeler } from '@/katalog/Sekmeler';
@@ -99,10 +99,6 @@ const KISA_SAYI = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumF
 /** Eksen etiketinin en çok genişliği (CSS piksel). Uzun ad kelime arasından alt satıra geçer. */
 const ETIKET_GENISLIGI = 72;
 
-function tokenOku(ad: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(ad).trim();
-}
-
 function degerMetni(birim: RaporGrafigi['birim'], deger: number): string {
   if (birim === 'tl') return tutar(deger);
   if (birim === 'yuzde') return yuzde(deger);
@@ -138,7 +134,7 @@ function grafikSecenegi(g: RaporGrafigi): GrafikSecenegi {
           avoidLabelOverlap: true,
           label: { show: false },
           labelLine: { show: false },
-          itemStyle: { borderColor: tokenOku('--sp-renk-yuzey'), borderWidth: 3 },
+          itemStyle: { borderColor: grafikRengi('--sp-renk-yuzey'), borderWidth: 3 },
           data: g.etiketler.map((ad, i) => ({ name: ad, value: seri?.degerler[i] ?? 0 })),
         },
       ],
@@ -353,16 +349,14 @@ function HazirRapor({
                 />
               ),
               children: (
-                <Gecis anahtar="grafik">
-                  <Grafik
-                    ozet={rapor.grafik.ozet}
-                    secenek={secenek}
-                    yukseklik={yukseklik}
-                    yuzey="yok"
-                  >
-                    <Lejant grafik={rapor.grafik} />
-                  </Grafik>
-                </Gecis>
+                <Grafik
+                  ozet={rapor.grafik.ozet}
+                  secenek={secenek}
+                  yukseklik={yukseklik}
+                  yuzey="yok"
+                >
+                  <Lejant grafik={rapor.grafik} />
+                </Grafik>
               ),
             },
             {
@@ -373,11 +367,7 @@ function HazirRapor({
                   metin={t('katalog:raporPaneli.tablo')}
                 />
               ),
-              children: (
-                <Gecis anahtar="tablo">
-                  <VeriGorunumu model={model} baslik={rapor.baslik} yuzey="yok" />
-                </Gecis>
-              ),
+              children: <VeriGorunumu model={model} baslik={rapor.baslik} yuzey="yok" />,
             },
           ]}
         />
@@ -403,7 +393,7 @@ function HazirRapor({
  *
  * Sıra: başlık (kaydın adı), üretim etiketi, tek cümlelik özet, "Grafik" ve "Tablo" sekmeleri,
  * "Neden ve sonuç" çiftleri ve kaynaklar. İlk sekme grafiktir. Tablo aynı veriyi gösterir.
- * Önce iskelet parıltısı görünür. İçerik Gecis ile kayarak gelir. Kutu içinde kutu yoktur.
+ * Cevap gecikirse iskelet görünür. İçerik gelince Gecis ile hemen değişir. Kutu içinde kutu yoktur.
  * Bu parça hesap yapmaz. Bütün sayılar ve cümleler sunucudan gelir.
  */
 export function RaporPaneli({
@@ -488,9 +478,7 @@ export function RaporPaneli({
         {acik ? durumSozu : ''}
       </p>
       <div aria-busy={durum === 'yukleniyor'} className={stiller.icerik}>
-        <Gecis anahtar={`${konu}|${durum}`} tur="icerik">
-          {icerik}
-        </Gecis>
+        <Gecis anahtar={`${konu}|${durum}`}>{icerik}</Gecis>
       </div>
     </Drawer>
   );

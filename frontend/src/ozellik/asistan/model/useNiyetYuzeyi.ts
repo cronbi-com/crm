@@ -177,6 +177,8 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
   });
   const mesajlar = hazir ? sohbet.mesajlar : [];
   const { sor: sohbetSor, durdur } = sohbet;
+  // Asistan önceki soruyu hatırlasın diye son çalışmanın kodu soruyla gider.
+  const oncekiCalisma = mesajlar.findLast((m) => m.cevap?.calismaKodu)?.cevap?.calismaKodu;
   const { baslikVer } = konusmaYonetimi;
 
   // Kayıt araması (sözleşme C12). Yazma durunca gider. Eski istek iptal edilir.
@@ -238,7 +240,12 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
                 nesne: ek?.nesne ?? rotaNesnesi,
               }),
             };
-      const soru: KipliSoru = { metin: soruMetni, kip, baglam };
+      const soru: KipliSoru = {
+        metin: soruMetni,
+        kip,
+        baglam,
+        ...(oncekiCalisma ? { oncekiCalisma } : {}),
+      };
       await sohbetSor(soru);
     },
     [
@@ -250,6 +257,7 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
       ekrandakiAiKayitlari,
       suzgec,
       rotaNesnesi,
+      oncekiCalisma,
     ],
   );
 

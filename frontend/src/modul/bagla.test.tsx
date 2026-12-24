@@ -93,6 +93,38 @@ describe('crmModulunuBagla', () => {
     expect(oturumKapaninca).toHaveBeenCalled();
   });
 
+  it('ev sahibi karanlıksa modülün kökü ve açılır pencere katmanı karanlık temayla açılır', async () => {
+    document.documentElement.classList.add('dark');
+    const kap = oge();
+    const s = sahteKopru('/panel/crm/adaylar', { kendiliginden: true });
+    const modul = await bagla(kap, { tabanYol: '/panel/crm', ornekVeri: true, gezinme: s.kopru });
+    await screen.findByRole('heading', { level: 1, name: 'Adaylarım' }, BEKLEME);
+    const katman = document.querySelector<HTMLElement>('body > .sp-crm-modulu-katman');
+    expect(kap).toHaveAttribute('data-sp-tema', 'karanlik');
+    expect(katman).toHaveAttribute('data-sp-tema', 'karanlik');
+    expect(kap.style.colorScheme).toBe('dark');
+    // Tema ev sahibinin sayfasına yazılmaz. Yalnız modülün iki öğesi değişir.
+    expect(document.documentElement).not.toHaveAttribute('data-sp-tema');
+
+    // Ev sahibi temayı değiştirir. Modül yeniden yüklenmeden izler.
+    await act(async () => {
+      document.documentElement.classList.remove('dark');
+      await Promise.resolve();
+    });
+    await vi.waitFor(() => expect(kap).toHaveAttribute('data-sp-tema', 'aydinlik'));
+    expect(katman).toHaveAttribute('data-sp-tema', 'aydinlik');
+    await act(async () => {
+      document.documentElement.classList.add('dark');
+      await Promise.resolve();
+    });
+    await vi.waitFor(() => expect(katman).toHaveAttribute('data-sp-tema', 'karanlik'));
+
+    act(() => modul.kaldir());
+    expect(kap).not.toHaveAttribute('data-sp-tema');
+    expect(kap.style.colorScheme).toBe('');
+    document.documentElement.classList.remove('dark');
+  });
+
   it('kaldırılınca ekranı, kök sınıfı, katmanı, köprü kaydını ve getiriciyi bırakır', async () => {
     const kap = oge();
     const s = sahteKopru('/panel/crm/adaylar', { kendiliginden: true });

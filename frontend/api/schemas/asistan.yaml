@@ -166,6 +166,12 @@ AsistanSorusu:
       $ref: '#/AsistanKipi'
     kapsam:
       $ref: '#/AsistanKapsami'
+    onceki_calisma:
+      type: string
+      maxLength: 140
+      description: |
+        Aynı konuşmadaki son çalışmanın kodu. Sunucu önceki soru ve cevapları kendi kaydından okur.
+        Kod başka bir kullanıcının çalışmasıysa yok sayılır.
 AsistanKaynagi:
   type: object
   description: Cevabın dayandığı kaynak.
@@ -174,7 +180,7 @@ AsistanKaynagi:
     tur:
       type: string
       description: Kaynağın türü.
-      enum: [hakedis_satiri, ay, kural_seti, ortak, belge, senaryo, karar]
+      enum: [hakedis_satiri, ay, kural_seti, ortak, belge, senaryo, karar, kayit]
     baslik:
       type: string
       description: Kaynağın adı.
@@ -193,7 +199,20 @@ AracAdimi:
     arac:
       type: string
       description: Çalışan aracın adı. Örneğin `ozet_getir`.
-      enum: [ozet_getir, hakedis_acikla, senaryo_calistir, kural_taslagi_hazirla]
+      enum:
+        - ozet_getir
+        - hakedis_acikla
+        - senaryo_calistir
+        - kural_taslagi_hazirla
+        - donem_rakamlari
+        - grafik_oku
+        - bugunun_isleri
+        - crm_listele
+        - crm_ara
+        - crm_kayit_oku
+        - hakedis_ozeti
+        - bekleyen_kararlar
+        - prim_senaryosu
     aciklama:
       type: string
       description: Adımın yalın Türkçe anlatımı.
@@ -355,8 +374,8 @@ AsistanCevabi:
       description: Cevabın yalın Türkçe metni.
     uretim:
       type: string
-      description: Cevabın nasıl üretildiği. `kural` sabit kuralla, `yapay_zeka` yapay zekâyla üretildi demektir.
-      enum: [kural, yapay_zeka]
+      description: Cevabın nasıl üretildiği. `kural` sabit kuralla, `model` yapay zekâyla üretildi demektir. Eski sunucu `model` yerine `yapay_zeka` yazar.
+      enum: [kural, model, yapay_zeka]
     kip:
       $ref: '#/AsistanKipi'
     zaman:
@@ -503,8 +522,8 @@ AkisBitisi:
       enum: [tamam, durduruldu, hata]
     uretim:
       type: string
-      description: Cevabın nasıl üretildiği. `kural` yapay zekâ kullanılmadı demektir.
-      enum: [kural, yapay_zeka]
+      description: Cevabın nasıl üretildiği. `kural` yapay zekâ kullanılmadı demektir. `model` cevabı yapay zekâ yazdı demektir. Eski sunucu `yapay_zeka` yazar.
+      enum: [kural, model, yapay_zeka]
     zaman:
       $ref: '../openapi.yaml#/components/schemas/Tarih'
 AsistanAkisOlayi:

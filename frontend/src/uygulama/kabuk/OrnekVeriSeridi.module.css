@@ -55,3 +55,49 @@
 .secim {
   min-inline-size: calc(var(--sp-dokunma-alani) * 3);
 }
+
+/*
+ * Dar ekran. Şerit tek satırlık yer tutar: solda cümle, sağda rol seçimi.
+ * Cümle kısalmaz ve gizlenmez: verinin örnek olduğu her genişlikte yazar.
+ * Rol seçimi yalnız geliştirmede vardır. Dar ekranda kare bir düğmeye iner: ikonu görünür, adı
+ * ekran okuyucuya okunur. Seçili rol "Daha fazla" sayfasında ve açılan listede yazar.
+ * 320 × 480 pikselde şerit böylece 110 piksel yerine 60 piksel tutar.
+ */
+@media (max-width: 29.99em) {
+  .ic {
+    column-gap: var(--sp-bosluk-b3);
+  }
+
+  .rolSecimi label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .secim {
+    inline-size: var(--sp-dokunma-alani);
+    min-inline-size: var(--sp-dokunma-alani);
+    justify-content: center;
+  }
+
+  /* Seçili rolün yazısı ve ok çizilmez. Giriş alanı kutunun tamamını kaplar ve dokunulur kalır. */
+  .secim :global(.ant-select-content) {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+
+  .secim :global(.ant-select-suffix) {
+    display: none;
+  }
+
+  .secim :global(.ant-select-prefix) {
+    margin-inline-end: 0;
+    font-size: var(--sp-yazi-buyuk);
+  }
+}

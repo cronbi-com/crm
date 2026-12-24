@@ -39,6 +39,27 @@ describe('cssDenetle', () => {
     expect(cssDenetle(iyi, 'iyi.css')).toEqual([]);
   });
 
+  it('uzun bölgenin üstündeki tek çizgiyi kabul eder, iç gölgeyi ve halkayı reddeder', () => {
+    // Ekrandan uzun bölgede alt çizgi ekranın dışında kalır. Çizgi o zaman bölgenin üstünde durur.
+    const iyi = `
+      html[data-klavye='acik'] [role='region'][tabindex]:focus-visible {
+        box-shadow: 0 calc(var(--sp-odak-kalinlik) * -1) 0 0 var(--sp-odak-renk) !important;
+      }
+      .a:focus-visible { box-shadow: 0 -3px 0 0 blue; }
+    `;
+    expect(cssDenetle(iyi, 'iyi.css')).toEqual([]);
+    const kotu = [
+      // İç gölgeyi öğenin içeriği örter. Çizgi görünmez.
+      '.a:focus-visible { box-shadow: inset 0 3px 0 0 blue; }',
+      '.b:focus-visible { box-shadow: inset 0 0 0 2px blue; }',
+      // Üst ve alt çizgi birlikte öğeyi çevrelemeye başlar.
+      '.c:focus-visible { box-shadow: 0 -3px 0 0 blue, 0 3px 0 0 blue; }',
+      '.d:focus-visible { box-shadow: -3px -3px 0 0 blue; }',
+      '.e:focus-visible { box-shadow: 0 -3px 4px 0 blue; }',
+    ].join('\n');
+    expect(cssDenetle(kotu, 'kotu.css').map((h) => h.satir)).toEqual([1, 2, 3, 4, 5]);
+  });
+
   it('gerçek odak.css geçer', async () => {
     const yol = path.join(kok, 'src/tasarim/odak/odak.css');
     expect(cssDenetle(await readFile(yol, 'utf8'), yol)).toEqual([]);

@@ -5,6 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { ASISTANA_SOR_OLAYI, type AsistanaSorAyrintisi } from '@/uygulama/hooks/asistanaSor';
 import { AiKarakteri } from '@/katalog/AiKarakteri';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -17,8 +18,10 @@ const TembelPanel = lazy(() =>
 );
 
 /**
- * Masaüstü kabuğundaki niyet yüzeyi yuvası.
- * Düğme bir soru kutusuna benzer. Düğme ya da Ctrl+K asistan çekmecesini açar.
+ * Kabuktaki niyet yüzeyi yuvası. İki kabuk da aynı parçayı kullanır.
+ * Masaüstünde düğme bir soru kutusuna benzer. Telefonda düğme kısadır: karakter ve "Asistan" yazısı.
+ * Kısa düğme üst satırda ekran adının yanında durur. Böylece asistan her ekranda tek dokunuştur.
+ * Düğme ya da Ctrl+K asistan çekmecesini açar.
  * Çekmecedeki gerçek soru kutusu Ant Design X Sender'dır. X paketi burada yüklenmez.
  * "Asistan" sayfasında bu yuva boş kalır. Sayfa yüzeyi kendisi gösterir.
  */
@@ -30,6 +33,7 @@ export function NiyetCubugu() {
   const girdi = useRef<SenderRef>(null);
   const dugme = useRef<HTMLButtonElement>(null);
   const sayfadaGorunur = kimlik !== 'asistan';
+  const kisa = useYerlesim() === 'telefon';
   const ac = useCallback(() => {
     yuklendiAyarla(true);
     acikAyarla(true);
@@ -67,7 +71,8 @@ export function NiyetCubugu() {
   if (!sayfadaGorunur) return null;
 
   return (
-    <div className={stiller.cubuk}>
+    <div className={stiller.cubuk} data-bicim={kisa ? 'kisa' : 'tam'}>
+      {/* Kısa düğmenin adı görünen yazısıdır: "Asistan". Ad ile yazı aynıdır (WCAG 2.5.3). */}
       <button
         ref={dugme}
         type="button"
@@ -77,15 +82,21 @@ export function NiyetCubugu() {
         aria-keyshortcuts="Control+K Meta+K"
         onClick={ac}
       >
-        <AiKarakteri boyut="orta" bakis="sag" />
-        <span className={stiller.cubukMetni}>{t('asistan:niyet.acDugmesi')}</span>
-        <span className={stiller.kisayollar}>
-          <kbd className={stiller.kisayol}>Ctrl K</kbd>
-          <kbd className={stiller.kisayol}>⌘ K</kbd>
-        </span>
-        <span className={stiller.cubukGonder} aria-hidden>
-          <ArrowUpOutlined />
-        </span>
+        <AiKarakteri boyut={kisa ? 'kucuk' : 'orta'} bakis="sag" />
+        {kisa ? (
+          <span className={stiller.cubukMetni}>{t('asistan:niyet.kisaDugme')}</span>
+        ) : (
+          <>
+            <span className={stiller.cubukMetni}>{t('asistan:niyet.acDugmesi')}</span>
+            <span className={stiller.kisayollar}>
+              <kbd className={stiller.kisayol}>Ctrl K</kbd>
+              <kbd className={stiller.kisayol}>⌘ K</kbd>
+            </span>
+            <span className={stiller.cubukGonder} aria-hidden>
+              <ArrowUpOutlined />
+            </span>
+          </>
+        )}
       </button>
       {ORNEK_VERI_ETKIN ? (
         <span className={stiller.cubukEtiketi}>

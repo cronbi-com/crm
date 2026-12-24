@@ -2,7 +2,8 @@ import {
   ApartmentOutlined,
   AppstoreOutlined,
   CreditCardOutlined,
-  HomeOutlined,
+  CarryOutOutlined,
+  DashboardOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
@@ -12,6 +13,7 @@ import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { yerlesim } from '@/tasarim/tokenlar';
+import { KabukBasligiSaglayici } from '@/uygulama/hooks/useKabukBasligi';
 import type { GezinmeOgesi, MenuSayaci } from './gezinme';
 import { MENU_IKONLARI, tamEslesmeMi } from './menuIkonlari';
 import stiller from './TelefonKabugu.module.css';
@@ -20,14 +22,17 @@ import { useKabukModeli } from './useKabukModeli';
 import { IntentSurfaceSlot, RunStripSlot } from './Yuvalar';
 
 const IKONLAR: Record<string, ReactNode> = {
-  bugun: <HomeOutlined aria-hidden />,
+  dashboard: <DashboardOutlined aria-hidden />,
+  bugun: <CarryOutOutlined aria-hidden />,
   'hakedis-aylar': <WalletOutlined aria-hidden />,
   ag: <ApartmentOutlined aria-hidden />,
   odemeler: <CreditCardOutlined aria-hidden />,
 };
 
+/** Alt sekmelerin iki boyu. Hangisinin geçerli olduğuna stil dosyası ekranın yüksekliğine göre karar verir. */
 const olcuDegiskenleri = {
-  '--kabuk-alt-sekme': `${yerlesim.altSekmeYuksekligi}px`,
+  '--kabuk-alt-sekme-normal': `${yerlesim.altSekmeYuksekligi}px`,
+  '--kabuk-alt-sekme-kisa': `${yerlesim.altSekmeKisaYuksekligi}px`,
 } as CSSProperties;
 
 function BaglantiListesi({
@@ -73,7 +78,14 @@ function BaglantiListesi({
   );
 }
 
-/** Telefon kabuğu: üstte ekran adı ve rol, altta dört sekme. */
+/**
+ * Telefon kabuğu. Üstte tek satır vardır: ekran adı ve asistan girişi. Altta dört sekme vardır.
+ *
+ * İlk kabul ekranı 320 × 480 pikseldir. Bu ekranda her piksel sayfanın içeriğine ayrılır:
+ * - Ekran adı yalnız bu satırda yazar. Sayfanın `h1` başlığı aynı adı ikinci kez çizmez.
+ * - Asistan her ekranda bu satırdadır ve tek dokunuşla açılır.
+ * - Rol dar ekranda "Daha fazla" sayfasında yazar. Satır genişse rol satırda da yazar.
+ */
 export function TelefonKabugu({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { gezinme, sayaclar, ekranAdi, rolAdi } = useKabukModeli();
@@ -93,22 +105,24 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
 
   return (
     <div className={stiller.kok} style={olcuDegiskenleri}>
-      <header className={stiller.ustCubuk}>
-        <div className={stiller.ustSatir}>
-          <p className={stiller.ekranAdi}>{ekranAdi}</p>
-          {rolAdi ? <p className={stiller.rol}>{rolAdi}</p> : null}
-        </div>
-        {/* Asistan çubuğu yapışık başlıktadır. Her ekranda görünür. */}
+      <header className={stiller.ustCubuk} data-kabuk-cubugu="ust">
+        <p className={stiller.ekranAdi}>{ekranAdi}</p>
+        {rolAdi ? <p className={stiller.rol}>{rolAdi}</p> : null}
+        {/* Asistan girişi yapışık başlıktadır. Her ekranda görünür ve tek dokunuşla açılır. */}
         <IntentSurfaceSlot className={stiller.basliktakiAsistan} />
       </header>
 
       <main id="ana-icerik" tabIndex={-1} className={stiller.icerik}>
-        {children}
+        <KabukBasligiSaglayici baslik={ekranAdi}>{children}</KabukBasligiSaglayici>
         {/* Süren işler içerikten sonra gelir. Ana düğme ilk görünümde kalır. */}
         <RunStripSlot className={stiller.surenIsler} />
       </main>
 
-      <nav aria-label={t('ortak:kabuk.altSekmeler')} className={stiller.altSekmeler}>
+      <nav
+        aria-label={t('ortak:kabuk.altSekmeler')}
+        className={stiller.altSekmeler}
+        data-kabuk-cubugu="alt"
+      >
         <ul className={stiller.sekmeListesi}>
           {gezinme.telefonSekmeleri.map((sekme) => (
             <li key={sekme.kimlik} className={stiller.sekmeOgesi}>
@@ -145,10 +159,14 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         size="auto"
         title={t('ortak:kabuk.dahaFazlaBaslik')}
         styles={altSayfaStilleri('icerik')}
-        classNames={{ close: stiller.cekmeceKapat }}
         destroyOnHidden
       >
         <nav aria-label={t('ortak:kabuk.dahaFazlaBaslik')} className={stiller.cekmece}>
+          {rolAdi ? (
+            <p className={stiller.cekmeceRolu}>
+              <span className={stiller.cekmeceRolEtiketi}>{t('ortak:kabuk.rol')}:</span> {rolAdi}
+            </p>
+          ) : null}
           {ortakOgeler.length > 0 ? (
             <section aria-labelledby="cekmece-ana" className={stiller.cekmeceGrubu}>
               <h2 id="cekmece-ana" className={stiller.grupBasligi}>

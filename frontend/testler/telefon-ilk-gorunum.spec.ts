@@ -25,7 +25,8 @@ test('320 × 640 ekranda örnek veri şeridi kısa ve okunurdur', async ({ page 
   await expect(serit).toBeVisible();
   await expect(serit).toContainText('Bu ekranda örnek veri var. Sayılar gerçek değildir.');
   const kutu = await serit.boundingBox();
-  expect(kutu?.height ?? 999, 'şerit yüksekliği').toBeLessThanOrEqual(112);
+  // Dar ekranda şerit tek satırlık yer tutar: cümle iki satır, rol seçimi yanında kare düğmedir.
+  expect(kutu?.height ?? 999, 'şerit yüksekliği').toBeLessThanOrEqual(64);
   const boyut = await serit.locator('p').evaluate((p) => parseFloat(getComputedStyle(p).fontSize));
   expect(boyut).toBeGreaterThanOrEqual(14);
 });
@@ -34,8 +35,9 @@ test('320 genişlikte asistan çekmecesi taşmadan açılır', async ({ page }) 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
   await expect(page.locator('h1')).toBeVisible({ timeout: BASLIK_BEKLEME });
-  const dugme = page.locator('main [data-yuva="niyet-yuzeyi"] button').first();
-  await dugme.scrollIntoViewIfNeeded();
+  // Asistan girişi kabuğun yapışık üst satırındadır. Kaydırmadan görünür.
+  const dugme = page.locator('header [data-yuva="niyet-yuzeyi"] button').first();
+  await expect(dugme).toBeInViewport();
   await dugme.click();
   const cekmece = page.getByRole('dialog');
   await expect(cekmece).toBeVisible();

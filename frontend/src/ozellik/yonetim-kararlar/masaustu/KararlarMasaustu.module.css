@@ -98,7 +98,7 @@
 /*
  * Liste satırı. Solda kararı seçen düğme, sonda AI düğmesi durur.
  * Yüzey satırın tamamındadır. Seçili satır beyaz yüzey ve gölgeyle ayrılır.
- * Renk değişimi kısa hareket tokenlarıyla yavaşça olur.
+ * Renk ve gölge kısa hareket tokenlarıyla değişir.
  */
 .satirKabi {
   display: flex;
@@ -216,15 +216,22 @@
   color: var(--sp-durum-hata-metin);
 }
 
-/* Seçili kararın ayrıntı paneli. */
-.ayrinti {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b4);
+/*
+ * Ayrıntı panelinin yüzeyi. Yüzey sabit kaptadır (Gecis).
+ * Başka karar seçilince yüzey yerinde kalır, yalnız içindeki karar değişir.
+ */
+.ayrintiYuzeyi {
   padding: var(--sp-bosluk-b6);
   border-radius: var(--sp-yaricap-buyuk);
   background: var(--sp-renk-yuzey);
   box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Seçili kararın içeriği. */
+.ayrinti {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
   font-size: var(--sp-yazi-govde);
   line-height: var(--sp-satir-govde);
   min-inline-size: 0;

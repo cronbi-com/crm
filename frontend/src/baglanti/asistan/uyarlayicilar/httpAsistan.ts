@@ -12,7 +12,7 @@ import type { ApiIstemcisi } from '../../api/istemci';
 import { api } from '../../api/istemci';
 import type { components } from '../../api/tipler';
 import type { AracAdimiOlayi, AyrintiliBittiOlayi, KipliOneri } from '../olaylar';
-import { soruKipi } from '../olaylar';
+import { soruKipi, uretimAdi } from '../olaylar';
 import type {
   AsistanGeriBildirimi,
   AsistanKayitSonucu,
@@ -44,7 +44,11 @@ function adimOlayi(adim: Cevap['adimlar'][number]): AracAdimiOlayi {
 
 /** Sunucu cevabını sıralı olaylara çevirir: adımlar, metin, kartlar, kaynaklar, bitti. */
 export function cevabiOlaylaraCevir(cevap: Cevap): AsistanOlayi[] {
-  const bitti: AyrintiliBittiOlayi = { tur: 'bitti', uretim: cevap.uretim, zaman: cevap.zaman };
+  const bitti: AyrintiliBittiOlayi = {
+    tur: 'bitti',
+    uretim: uretimAdi(cevap.uretim) ?? 'kural',
+    zaman: cevap.zaman,
+  };
   return [
     ...cevap.adimlar.map(adimOlayi),
     { tur: 'metin', parca: cevap.cevap },
@@ -79,7 +83,13 @@ export function istekGovdesi(soru: AsistanSorusu): components['schemas']['Asista
       ...(k.konu ? { konu: k.konu } : {}),
     }));
   }
-  return { soru: soru.metin, adres: b.ekranKimligi, kip: soruKipi(soru), kapsam };
+  return {
+    soru: soru.metin,
+    adres: b.ekranKimligi,
+    kip: soruKipi(soru),
+    kapsam,
+    ...(soru.oncekiCalisma ? { onceki_calisma: soru.oncekiCalisma } : {}),
+  };
 }
 
 export function httpAsistanOlustur(istemci: ApiIstemcisi = api): AsistanPortu {

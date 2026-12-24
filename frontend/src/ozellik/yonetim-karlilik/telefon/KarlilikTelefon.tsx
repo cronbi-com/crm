@@ -5,7 +5,7 @@ import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 're
 import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { CevapBolumu } from '@/katalog/CevapBolumu';
-import { Grafik, type GrafikSecenegi } from '@/katalog/Grafik';
+import { Grafik, grafikRengi, type GrafikSecenegi } from '@/katalog/Grafik';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
@@ -132,11 +132,6 @@ function Cevap({ gorunum }: { gorunum: KarlilikGorunumu }) {
   );
 }
 
-/** Tasarım tokenını CSS değişkeninden okur. Böylece çizgi rengi tek kaynaktan gelir. */
-function tokenOku(ad: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(ad).trim();
-}
-
 /** İki çizgili grafiğin ECharts seçeneği. Renkler tokenlardan gelir. */
 function cizgiSecenegi(
   noktalar: AylikCizgiNoktasi[],
@@ -145,7 +140,7 @@ function cizgiSecenegi(
 ): GrafikSecenegi {
   const eksenYazisi = { fontSize: yazi.boyut.taban };
   // Sarı vurgu rengi beyaz yüzeyde zayıf kalır. İkinci çizgi bilgi rengini alır.
-  const ikinciRenk = tokenOku('--sp-durum-bilgi-ikon');
+  const ikinciRenk = grafikRengi('--sp-durum-bilgi-ikon');
   return {
     legend: { show: true, top: 0, left: 0, itemGap: 16 },
     grid: { left: 4, right: 8, top: 72, bottom: 4, containLabel: true },

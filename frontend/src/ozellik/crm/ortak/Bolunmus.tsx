@@ -1,5 +1,6 @@
 import { Link, useSearch } from '@tanstack/react-router';
 import { useRef, type ReactNode } from 'react';
+import { Gecis } from '@/katalog/Gecis';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './crm.module.css';
 import { gecerliKodMu } from './model';
@@ -32,6 +33,8 @@ export interface BolunmusOzellikleri {
  * "Liste ve ayrıntı" görünümü. Geniş ekranda liste solda, seçili kayıt sağda durur.
  * Seçili kayıt adreste durur. Böylece adres paylaşılır ve geri tuşu önceki seçimi getirir.
  * Telefonda iki bölme sığmaz. Orada liste görünür ve kayda dokununca ayrıntı sayfası açılır.
+ * Başka kayıt seçilince ayrıntı ortak Gecis parçasıyla değişir. Eski kayıt hemen gider,
+ * yeni kayıt kısa bir girişle görünür. Yeni kayıt yüklenirken bölme eski boyunu tutar.
  * Liste önce ilk sayfasını çizer. Seçili kayıt ilk sayfada değilse liste o kayda kadar açılır.
  */
 export function Bolunmus({
@@ -99,7 +102,11 @@ export function Bolunmus({
         <DahaFazla sayfalama={sayfalama} kapsayici={liste} />
       </nav>
       <section aria-label={metinler.ayrinti} className={stiller.bolunmusAyrinti}>
-        {secili ? ayrinti(secili) : <p className={stiller.ikincilCumle}>{metinler.secin}</p>}
+        {secili ? (
+          <Gecis anahtar={secili}>{ayrinti(secili)}</Gecis>
+        ) : (
+          <p className={stiller.ikincilCumle}>{metinler.secin}</p>
+        )}
       </section>
     </div>
   );

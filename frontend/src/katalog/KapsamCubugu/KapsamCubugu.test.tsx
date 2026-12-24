@@ -31,4 +31,19 @@ describe('KapsamCubugu', () => {
     const { container } = render(<KapsamCubugu parcalar={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('yoğun biçimde ekran adını ikinci kez çizmez ama listede tutar', () => {
+    render(<KapsamCubugu parcalar={PARCALAR} kaldir={() => undefined} yogun />);
+    const ogeler = screen.getAllByRole('listitem');
+    expect(ogeler).toHaveLength(3);
+    expect(ogeler[0]).toHaveAttribute('data-gorunmez');
+    expect(ogeler[1]).not.toHaveAttribute('data-gorunmez');
+    // Kaldırma düğmesi yoğun biçimde de vardır.
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('yoğun biçimde tek parça ekran adıysa ad görünür kalır', () => {
+    render(<KapsamCubugu parcalar={PARCALAR.slice(0, 1)} yogun />);
+    expect(screen.getByRole('listitem')).not.toHaveAttribute('data-gorunmez');
+  });
 });

@@ -35,12 +35,21 @@
 .secenek {
   display: flex;
   align-items: center;
-  min-height: var(--sp-dokunma-alani);
   padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
   font-size: var(--sp-yazi-govde);
   line-height: var(--sp-satir-govde);
   color: var(--sp-renk-metin);
   border-radius: var(--sp-yaricap-kucuk);
+}
+
+/*
+ * Seçeneğin en az yüksekliği dokunma alanıdır: farede 44, parmakla kullanılan ekranda 48 piksel.
+ * antd kendi en az yüksekliğini iki sınıflı seçiciyle yazar. Tek sınıflı kural onu geçemez ve
+ * seçenek dokunmatik ekranda 44 pikselde kalır. Bu yüzden seçici burada iki sınıflıdır.
+ * Kural antd'nin kuralından sonra yüklenir. Geliştirme ve yayın derlemesinde böyle ölçüldü.
+ */
+.acilir .secenek {
+  min-height: var(--sp-dokunma-alani);
 }
 
 /*

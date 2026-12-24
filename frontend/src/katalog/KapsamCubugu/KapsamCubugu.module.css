@@ -96,3 +96,54 @@
 .kaldir:hover {
   color: var(--sp-renk-baslik);
 }
+
+/*
+ * Yoğun biçim: telefon kabuğu. Çubuk sayfa başlığının altında tek satırlık düz yazıdır.
+ * Kaldırılamayan parça bir düğme değildir. Bu yüzden yüzeyi ve 44 piksellik yüksekliği yoktur.
+ * Kaldırılabilen parça hap olarak kalır ve düğmesinin dokunma alanı en az 44 pikseldir.
+ * Satır dolarsa parçalar alt satıra geçer. Yazı küçülmez: 14 pikseldir.
+ */
+.kok[data-yogun] {
+  display: block;
+  line-height: var(--sp-satir-govde);
+}
+
+/* Giriş sözü ve parçalar aynı satırda yazı gibi akar. Satır dolarsa parça alt satıra geçer. */
+.kok[data-yogun] .giris {
+  margin-inline-end: var(--sp-bosluk-b2);
+}
+
+.kok[data-yogun] .liste {
+  display: inline;
+}
+
+.kok[data-yogun] .oge {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: var(--sp-bosluk-b3);
+}
+
+.kok[data-yogun] .oge:last-child {
+  margin-inline-end: 0;
+}
+
+/* Ekran adı üst satırda yazar. Burada görünmez ama ekran okuyucu okur. */
+.kok[data-yogun] .oge[data-gorunmez] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.kok[data-yogun] .parca.parca[data-kaldirilir='hayir'] {
+  min-block-size: 0;
+  padding-inline: 0;
+  background: transparent;
+  border-radius: 0;
+  font-weight: var(--sp-agirlik-orta);
+  color: var(--sp-renk-baslik);
+}

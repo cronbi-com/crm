@@ -124,7 +124,7 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
         </div>
       </nav>
 
-      <header className={stiller.ustCubuk}>
+      <header className={stiller.ustCubuk} data-kabuk-cubugu="ust">
         <dl className={stiller.kimlik}>
           <div className={stiller.kimlikOgesi}>
             <dt>{t('ortak:kabuk.calismaAlani')}</dt>

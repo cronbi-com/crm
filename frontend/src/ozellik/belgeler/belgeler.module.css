@@ -5,6 +5,14 @@
   min-width: 0;
 }
 
+/*
+ * Yükleme sonucunun duyuru alanı her zaman sayfadadır. Boşken de bir aralık tutar.
+ * Boş alan kendi aralığını geri alır. Böylece iki bölüm arasında çift boşluk kalmaz.
+ */
+.sayfa > [data-bolum='yukleme-sonucu']:empty {
+  margin-block-start: calc(-1 * var(--sp-bolum-arasi));
+}
+
 .yonetim {
   display: flex;
   flex-direction: column;

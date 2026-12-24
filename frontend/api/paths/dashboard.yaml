@@ -1,0 +1,147 @@
+dashboard:
+  get:
+    operationId: dashboardGetir
+    tags: [dashboard]
+    summary: Dashboard sayfasının çerçevesini getirir.
+    description: |
+      Dönemi, dönemin özet cümlesini ve rolün gördüğü parçaları döner.
+      Sayfa "İş nasıl gidiyor?" sorusuna cevap verir.
+      Rol ve proje oturumdan gelir. Ortak yalnız kendi rakamlarını görür.
+      Sahip ve operasyon projenin rakamlarını görür. Muhasebe yalnız para rakamlarını görür.
+      Bütün cümleleri ve sayıları sunucu yazar. Ön yüz hesap yapmaz.
+    parameters:
+      - name: donem
+        in: query
+        required: false
+        description: Dönem. Verilmezse `bu-ay` kullanılır. Bilinmeyen dönem 400 döner.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/DashboardDonemi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Dashboard'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+dashboard_gostergeler:
+  get:
+    operationId: dashboardGostergeleriniGetir
+    tags: [dashboard]
+    summary: Dönemin ana rakamlarını getirir.
+    description: |
+      Her rakamın değeri, cümlesi ve önceki döneme göre değişimi vardır.
+      Önceki dönem, bir önceki haftanın, ayın ya da çeyreğin aynı gün sayısıdır.
+      Her rakam özetlediği listeye ya da rapora bağlanır.
+      Rol yalnız kendi rakamlarını alır. Ortak yalnız kendi kayıtlarından hesaplanan rakamları alır.
+    parameters:
+      - name: donem
+        in: query
+        required: false
+        description: Dönem. Verilmezse `bu-ay` kullanılır. Bilinmeyen dönem 400 döner.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/DashboardDonemi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/DashboardGostergeleri'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+dashboard_grafik:
+  get:
+    operationId: dashboardGrafiginiGetir
+    tags: [dashboard]
+    summary: Dashboard sayfasının bir grafiğini getirir.
+    description: |
+      Grafiğin özet cümlesini, serilerini ve aynı verinin tablosunu döner.
+      Veri yoksa `bos_cumle` dolar ve seriler boş gelir.
+      Rolün görmediği grafik 404 döner. Örneğin ortak "temsilciler" grafiğini görmez.
+    parameters:
+      - name: grafik
+        in: path
+        required: true
+        description: Grafiğin kimliği.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/DashboardGrafikKimligi'
+      - name: donem
+        in: query
+        required: false
+        description: Dönem. Verilmezse `bu-ay` kullanılır. Bilinmeyen dönem 400 döner.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/DashboardDonemi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/DashboardGrafigi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+dashboard_hakedis:
+  get:
+    operationId: dashboardHakedisiniGetir
+    tags: [dashboard]
+    summary: Dashboard sayfasının hakediş bölümünü getirir.
+    description: |
+      Dönemin bittiği ayın hakediş özetini döner.
+      Yönetim ekibi ortaklara ödenecek tutarı, şirkete kalanı, tahsilatı, türlere göre dağılımı,
+      ay kapanışını ve bekleyen kararları rolüne göre alır.
+      Ortak ve ağ lideri yalnız kendi hakedişini ve ödeme gününü alır.
+      Rol bu bölümü görmüyorsa 404 döner.
+    parameters:
+      - name: donem
+        in: query
+        required: false
+        description: Dönem. Verilmezse `bu-ay` kullanılır. Bilinmeyen dönem 400 döner.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/DashboardDonemi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/DashboardHakedisi'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

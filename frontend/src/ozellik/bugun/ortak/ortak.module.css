@@ -1,0 +1,281 @@
+/*
+ * "Bugün" ve Dashboard sayfalarının ortak parçaları: iş satırları ve bölüm durumları.
+ * Bütün değerler merkezi tokenlardan gelir. Sabit renk yoktur.
+ * Bir bölümün satırları tek beyaz yüzeyde durur. Satırları ince çizgi ayırır.
+ * Yüzeyin içinde ikinci bir kutu yoktur. Renkli kenar çizgisi yoktur.
+ */
+
+/* Ekranda görünmez, ekran okuyucu okur. Bağlantının ne yaptığını söyler. */
+.gorunmez {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  container-type: inline-size;
+}
+
+.satir {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.satir + .satir {
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+/*
+ * Yapay zekâ düğmeli satır. Solda satırın bağlantısı, sağda ana düğme durur.
+ * Düğme bağlantının dışındadır. Düğmenin görünümü katalogdan gelir, burada değişmez.
+ */
+.satir[data-ai-dugmeli] {
+  display: flex;
+  align-items: center;
+}
+
+.satir[data-ai-dugmeli] > :is(.satirBaglantisi, .satirGovdesi) {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.satirSonu {
+  flex: none;
+  padding-inline-end: var(--sp-bosluk-b2);
+}
+
+/*
+ * Sayfanın başı. Telefonda başlık, özet ve ana eylem ilk ekrana sığsın diye aralar dardır.
+ * Tarih, soru ve asistanın gördüğü kapsam ana eylemin altında durur.
+ */
+.bas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.bas[data-yerlesim='telefon'] {
+  gap: var(--sp-bosluk-b2);
+}
+
+.basAlti {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  padding-block-start: var(--sp-bosluk-b3);
+}
+
+.basTarihi,
+.basSorusu {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.basTarihi {
+  color: var(--sp-renk-metin);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/*
+ * Satırın yerleşimi. Dar alanda parçalar alt alta durur, ok sağda ortalanır.
+ * Satırın en az yüksekliği dokunma alanıdır. Metin kesilmez, kelime arasından alt satıra geçer.
+ */
+.satirBaglantisi,
+.satirGovdesi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'saat ok'
+    'govde ok'
+    'durum ok';
+  column-gap: var(--sp-bosluk-b3);
+  row-gap: var(--sp-bosluk-b1);
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  text-decoration: none;
+}
+
+.satirBaglantisi {
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+/* Yüzeyin köşeleri yuvarlaktır. İlk ve son satır aynı köşeyi izler. */
+.satir:first-child > .satirBaglantisi {
+  border-start-start-radius: var(--sp-yaricap-buyuk);
+  border-start-end-radius: var(--sp-yaricap-buyuk);
+}
+
+.satir:last-child > .satirBaglantisi {
+  border-end-start-radius: var(--sp-yaricap-buyuk);
+  border-end-end-radius: var(--sp-yaricap-buyuk);
+}
+
+@media (hover: hover) {
+  .satirBaglantisi:hover {
+    background: var(--sp-renk-zemin);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+.saat {
+  grid-area: saat;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+.govde {
+  grid-area: govde;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.baslik {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-orta);
+  overflow-wrap: break-word;
+}
+
+.kayit {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--sp-bosluk-b2);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  min-inline-size: 0;
+}
+
+.tur {
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.kayitAdi {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.durum {
+  grid-area: durum;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-taban);
+  --durum-ikon: var(--sp-renk-metin-ikincil);
+}
+
+.durum[data-vurgu='gecikti'] {
+  --durum-ikon: var(--sp-durum-hata-ikon);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.durum[data-vurgu='bugun'] {
+  --durum-ikon: var(--sp-durum-uyari-ikon);
+}
+
+.durum[data-vurgu='bekliyor'] {
+  --durum-ikon: var(--sp-durum-bilgi-ikon);
+}
+
+.durum[data-vurgu='yeni'] {
+  --durum-ikon: var(--sp-durum-basari-ikon);
+}
+
+/* Simge ilk satırın ortasına hizalanır. */
+.durumIkonu {
+  flex: none;
+  margin-block-start: calc((var(--sp-satir-govde) * 1em - 1em) / 2);
+  color: var(--durum-ikon);
+}
+
+.durumMetni {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.sorumlu {
+  color: var(--sp-renk-metin-ikincil);
+  font-weight: var(--sp-agirlik-normal);
+}
+
+.ok {
+  grid-area: ok;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+.satirGovdesi {
+  grid-template-areas:
+    'saat saat'
+    'govde govde'
+    'durum durum';
+}
+
+/* Saatsiz listede saat satırı yoktur. */
+.liste[data-saatli='hayir'] :is(.satirBaglantisi, .satirGovdesi) {
+  grid-template-areas:
+    'govde ok'
+    'durum ok';
+}
+
+/*
+ * Geniş alan: parçalar yan yana durur. Durum kendi sütunundadır.
+ * Böylece bütün satırlarda başlık, durum ve ok aynı hizada başlar.
+ */
+@container (min-width: 30rem) {
+  .satirBaglantisi,
+  .satirGovdesi,
+  .liste[data-saatli='hayir'] :is(.satirBaglantisi, .satirGovdesi) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) auto;
+    grid-template-areas: 'govde durum ok';
+    column-gap: var(--sp-bosluk-b4);
+  }
+
+  .liste[data-saatli='evet'] :is(.satirBaglantisi, .satirGovdesi) {
+    grid-template-columns: 4.75rem minmax(0, 5fr) minmax(0, 4fr) auto;
+    grid-template-areas: 'saat govde durum ok';
+  }
+
+  .saat {
+    font-size: var(--sp-yazi-govde);
+  }
+}
+
+/* Bölüm yüklenirken yerini korur. Böylece cevap gelince sayfa zıplamaz. */
+.bekleme {
+  min-block-size: 7rem;
+  min-inline-size: 0;
+}
+
+.hata {
+  min-inline-size: 0;
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}

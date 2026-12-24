@@ -11,6 +11,7 @@ import { tarihGunu } from '@/uygulama/bicim';
 import { AsistanKartlari } from '../kartlar/AsistanKartlari';
 import type { Mesaj } from '../model/konusmaDeposu';
 import { AracAdimlari } from './AracAdimlari';
+import { CevapMetni } from './CevapMetni';
 import { KararNoktasi } from './KararNoktasi';
 import stiller from './parcalar.module.css';
 
@@ -29,9 +30,8 @@ function geriBildirimMetinleri(t: TFunction): GeriBildirimMetinleri {
 }
 
 /**
- * Asistanın bir cevabı. Parçalar geliş sırasıyla alt alta durur:
- * araç adımları, cevap metni, kaynaklar, karar noktası ve kartlar.
- * Yeni parça hep alta eklenir. Böylece akış sırasında üstteki parçalar kaymaz.
+ * Asistanın bir cevabı. Önce cevap metni gelir. Altında kaynaklar, karar noktası ve kartlar durur.
+ * Asistanın baktığı veriler en altta kapalı durur. Cevap hazırlanırken bu liste tek başına ve açıktır.
  * En son cevap ekranın tek koyu bölümüdür. Önceki cevaplar açık kalır.
  */
 export function AsistanMesaji({
@@ -63,7 +63,7 @@ export function AsistanMesaji({
       : { ad: t('asistan:etiket.kural'), aciklama: t('asistan:etiket.kuralAciklama') };
   const govde = (
     <div className={stiller.cevapGovdesi}>
-      <p className={stiller.cevapMetni}>{cevap.metin}</p>
+      <CevapMetni metin={cevap.metin} />
       {cevap.uretim ? (
         <p className={stiller.uretim}>
           <span className={stiller.uretimAdi}>{uretim.ad}</span> {uretim.aciklama}
@@ -78,7 +78,9 @@ export function AsistanMesaji({
   );
   return (
     <div className={stiller.mesaj} ref={kok}>
-      {cevap.adimlar.length > 0 ? <AracAdimlari adimlar={cevap.adimlar} /> : null}
+      {cevap.metin === '' && cevap.adimlar.length > 0 ? (
+        <AracAdimlari adimlar={cevap.adimlar} surer={!cevap.bitti} />
+      ) : null}
       {cevap.metin === '' ? null : son ? (
         <KoyuBolum etiket={t('asistan:panel.cevapBasligi')}>{govde}</KoyuBolum>
       ) : (
@@ -93,6 +95,9 @@ export function AsistanMesaji({
       />
       <KararNoktasi kararlar={cevap.kararlar} />
       <AsistanKartlari kartlar={cevap.kartlar} onek={mesaj.kimlik} />
+      {cevap.metin !== '' && cevap.adimlar.length > 0 ? (
+        <AracAdimlari adimlar={cevap.adimlar} surer={false} />
+      ) : null}
       {cevap.hata ? <UyariKutusu>{cevap.hata.mesaj}</UyariKutusu> : null}
       {mesaj.durum === 'hata' && !cevap.hata ? (
         <UyariKutusu>{mesaj.hataMetni ?? t('asistan:panel.hata')}</UyariKutusu>

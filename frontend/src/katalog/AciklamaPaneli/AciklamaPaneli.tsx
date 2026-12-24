@@ -104,7 +104,7 @@ export function AciklamaPaneli({
       size={telefon ? 'auto' : 480}
       destroyOnHidden={false}
       rootClassName={stiller.cekmece}
-      classNames={{ body: stiller.govde, footer: stiller.alt }}
+      classNames={{ body: stiller.govde }}
       styles={telefon ? altSayfaStilleri('icerik') : undefined}
       title={
         <span className={stiller.baslik} id={baslikKimligi}>
@@ -125,7 +125,7 @@ export function AciklamaPaneli({
       {...aiOznitelikleri('aciklama-paneli', ai, tanim.ai.eylemler)}
     >
       <div aria-busy={durum === 'yukleniyor'} aria-live="polite" className={stiller.icerik}>
-        <Gecis anahtar={`${konu}|${durum}`} tur="icerik">
+        <Gecis anahtar={`${konu}|${durum}`}>
           {durum === 'yukleniyor' ? (
             <YukleniyorDurumu metin={t('aciklama:panel.yukleniyor')} />
           ) : durum === 'hata' ? (

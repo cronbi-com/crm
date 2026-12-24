@@ -7,7 +7,8 @@
  *   Tek istisna: @media (forced-colors: active) içinde "outline: 2px solid CanvasText".
  * - Sıfırdan büyük outline-offset.
  * - :focus, :focus-visible ya da :focus-within seçicisinde çevreleyen box-shadow.
- *   İzinli değerler "none" ve saf alt çizgidir: "0 <uzunluk> 0 0 <renk>".
+ *   İzinli değerler "none", saf alt çizgi ("0 <uzunluk> 0 0 <renk>") ve uzun bölgenin
+ *   üstündeki tek çizgidir ("0 -<uzunluk> 0 0 <renk>").
  * - TS ve TSX stil nesnelerinde outline metni ve "0 0 0 Npx" halkası.
  * Bir hata bulunursa betik 1 koduyla çıkar.
  */
@@ -62,11 +63,28 @@ const pozitifUzunlukMu = (deger) =>
     ? !/^0*\.?0+(px|rem|em)$/.test(deger)
     : false;
 
-/** box-shadow değeri yalnız alt çizgi katmanlarından mı oluşuyor? */
+const negatifUzunlukMu = (deger) =>
+  /^calc\(var\(--[\w-]+\) \* -1\)$/.test(deger) ||
+  (/^-(\d*\.?\d+)(px|rem|em)$/.test(deger) && !/^-0*\.?0+(px|rem|em)$/.test(deger));
+
+/**
+ * box-shadow değeri izinli bir odak çizgisi mi?
+ * İki biçim izinlidir: öğenin altındaki düz çizgi ve uzun bölgenin üstündeki düz çizgi.
+ * Üst çizgi tek katmandır: "0 -<uzunluk> 0 0 <renk>". Öğeyi çevrelemez.
+ * İç gölge (inset) izinli değildir: öğenin içeriği onu örter ve çizgi görünmez.
+ */
 export function altCizgiMi(deger) {
   const temiz = temizDeger(deger);
   if (temiz === 'none') return true;
-  return ustDuzeydeBol(temiz, ',').every((katman) => {
+  const katmanlar = ustDuzeydeBol(temiz, ',');
+  if (katmanlar.length === 1) {
+    const parcalar = ustDuzeydeBol(katmanlar[0], ' ');
+    if (parcalar.length === 5 && negatifUzunlukMu(parcalar[1])) {
+      const [x, , bulanik, yayilma, renk] = parcalar;
+      return sifirMi(x) && sifirMi(bulanik) && sifirMi(yayilma) && renk !== 'transparent';
+    }
+  }
+  return katmanlar.every((katman) => {
     const parcalar = ustDuzeydeBol(katman, ' ');
     if (parcalar.length !== 5) return false;
     const [x, y, bulanik, yayilma, renk] = parcalar;
@@ -121,7 +139,9 @@ export function cssDenetle(metin, yol) {
       }
     }
     if (ozellik === 'box-shadow' && odakSecici && !altCizgiMi(deger)) {
-      ekle('Odakta çevreleyen box-shadow yasak. Yalnız "0 <uzunluk> 0 0 <renk>" izinli.');
+      ekle(
+        'Odakta çevreleyen box-shadow yasak. Yalnız "0 <uzunluk> 0 0 <renk>" ve tek "0 -<uzunluk> 0 0 <renk>" izinli.',
+      );
     }
   };
 

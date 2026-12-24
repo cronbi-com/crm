@@ -1,0 +1,246 @@
+[
+  {
+    "tarayici": "chromium",
+    "boyut": "320x480",
+    "tema": "aydinlik",
+    "robotoYuklu": true,
+    "kenarSol": 16,
+    "kenarSag": 16,
+    "blokAraliklari": [
+      {
+        "arasi": "Yapay zekâ → Yapay zekâ şu anda çalışıyor",
+        "piksel": 12
+      },
+      {
+        "arasi": "Yapay zekâ şu anda çalışıyor → Sağlayıcılar",
+        "piksel": 32
+      },
+      {
+        "arasi": "Sağlayıcılar → Son geçişler",
+        "piksel": 32
+      },
+      {
+        "arasi": "Son geçişler → Günlük sınırlar",
+        "piksel": 32
+      },
+      {
+        "arasi": "Günlük sınırlar → Kullanım özeti",
+        "piksel": 32
+      }
+    ],
+    "saglayiciAraligi": 16,
+    "saglayiciDolgusu": 16,
+    "enKucukHedef": {
+      "ad": "Ana içeriğe geçin",
+      "genislik": 154,
+      "yukseklik": 44
+    },
+    "enKucukMetin": {
+      "metin": "Bu ekranda örnek veri var. Sayılar gerçe",
+      "piksel": 14
+    },
+    "govdeMetni": 16,
+    "ustSabitCubuk": 112.5,
+    "altSabitCubuk": 64,
+    "sabitToplam": 176.5,
+    "ornekVeriSeridi": 110,
+    "ilkGorunum": {
+      "pencere": 480,
+      "cumleAlti": 403.3,
+      "anaDugmeAlti": 455.3,
+      "serbestAlt": 416
+    },
+    "cubukYapisik": {
+      "serbestUst": 112.5,
+      "serbestAlt": 416,
+      "cumleUstu": 225.3,
+      "anaDugmeAlti": 337.3,
+      "sigiyor": true
+    },
+    "yatayTasma": 0,
+    "sayfaYuksekligi": 4950
+  },
+  {
+    "tarayici": "chromium",
+    "boyut": "320x480",
+    "tema": "karanlik",
+    "robotoYuklu": true,
+    "kenarSol": 16,
+    "kenarSag": 16,
+    "blokAraliklari": [
+      {
+        "arasi": "Yapay zekâ → Yapay zekâ şu anda çalışıyor",
+        "piksel": 12
+      },
+      {
+        "arasi": "Yapay zekâ şu anda çalışıyor → Sağlayıcılar",
+        "piksel": 32
+      },
+      {
+        "arasi": "Sağlayıcılar → Son geçişler",
+        "piksel": 32
+      },
+      {
+        "arasi": "Son geçişler → Günlük sınırlar",
+        "piksel": 32
+      },
+      {
+        "arasi": "Günlük sınırlar → Kullanım özeti",
+        "piksel": 32
+      }
+    ],
+    "saglayiciAraligi": 16,
+    "saglayiciDolgusu": 16,
+    "enKucukHedef": {
+      "ad": "Ana içeriğe geçin",
+      "genislik": 154,
+      "yukseklik": 44
+    },
+    "enKucukMetin": {
+      "metin": "Bu ekranda örnek veri var. Sayılar gerçe",
+      "piksel": 14
+    },
+    "govdeMetni": 16,
+    "ustSabitCubuk": 112.5,
+    "altSabitCubuk": 64,
+    "sabitToplam": 176.5,
+    "ornekVeriSeridi": 110,
+    "ilkGorunum": {
+      "pencere": 480,
+      "cumleAlti": 403.3,
+      "anaDugmeAlti": 455.3,
+      "serbestAlt": 416
+    },
+    "cubukYapisik": {
+      "serbestUst": 112.5,
+      "serbestAlt": 416,
+      "cumleUstu": 225.3,
+      "anaDugmeAlti": 337.3,
+      "sigiyor": true
+    },
+    "yatayTasma": 0,
+    "sayfaYuksekligi": 4950
+  },
+  {
+    "tarayici": "chromium",
+    "boyut": "1440x900",
+    "tema": "aydinlik",
+    "robotoYuklu": true,
+    "kenarSol": 32,
+    "kenarSag": 32,
+    "blokAraliklari": [
+      {
+        "arasi": "Yapay zekâ → Yapay zekâ şu anda çalışıyor",
+        "piksel": 12
+      },
+      {
+        "arasi": "Yapay zekâ şu anda çalışıyor → Sağlayıcılar",
+        "piksel": 48
+      },
+      {
+        "arasi": "Sağlayıcılar → Son geçişler",
+        "piksel": 48
+      },
+      {
+        "arasi": "Son geçişler → Günlük sınırlar",
+        "piksel": 48
+      },
+      {
+        "arasi": "Günlük sınırlar → Kullanım özeti",
+        "piksel": 48
+      }
+    ],
+    "saglayiciAraligi": 16,
+    "saglayiciDolgusu": 16,
+    "enKucukHedef": {
+      "ad": "Ana içeriğe geçin",
+      "genislik": 154,
+      "yukseklik": 44
+    },
+    "enKucukMetin": {
+      "metin": "Bu ekranda örnek veri var. Sayılar gerçe",
+      "piksel": 14
+    },
+    "govdeMetni": 16,
+    "ustSabitCubuk": 78,
+    "altSabitCubuk": 0,
+    "sabitToplam": 78,
+    "ornekVeriSeridi": 60,
+    "ilkGorunum": {
+      "pencere": 900,
+      "cumleAlti": 384.8,
+      "anaDugmeAlti": 436.8,
+      "serbestAlt": 900
+    },
+    "cubukYapisik": {
+      "serbestUst": 78,
+      "serbestAlt": 900,
+      "cumleUstu": 286.8,
+      "anaDugmeAlti": 368.8,
+      "sigiyor": true
+    },
+    "yatayTasma": 0,
+    "sayfaYuksekligi": 5123
+  },
+  {
+    "tarayici": "chromium",
+    "boyut": "1440x900",
+    "tema": "karanlik",
+    "robotoYuklu": true,
+    "kenarSol": 32,
+    "kenarSag": 32,
+    "blokAraliklari": [
+      {
+        "arasi": "Yapay zekâ → Yapay zekâ şu anda çalışıyor",
+        "piksel": 12
+      },
+      {
+        "arasi": "Yapay zekâ şu anda çalışıyor → Sağlayıcılar",
+        "piksel": 48
+      },
+      {
+        "arasi": "Sağlayıcılar → Son geçişler",
+        "piksel": 48
+      },
+      {
+        "arasi": "Son geçişler → Günlük sınırlar",
+        "piksel": 48
+      },
+      {
+        "arasi": "Günlük sınırlar → Kullanım özeti",
+        "piksel": 48
+      }
+    ],
+    "saglayiciAraligi": 16,
+    "saglayiciDolgusu": 16,
+    "enKucukHedef": {
+      "ad": "Ana içeriğe geçin",
+      "genislik": 154,
+      "yukseklik": 44
+    },
+    "enKucukMetin": {
+      "metin": "Bu ekranda örnek veri var. Sayılar gerçe",
+      "piksel": 14
+    },
+    "govdeMetni": 16,
+    "ustSabitCubuk": 78,
+    "altSabitCubuk": 0,
+    "sabitToplam": 78,
+    "ornekVeriSeridi": 60,
+    "ilkGorunum": {
+      "pencere": 900,
+      "cumleAlti": 384.8,
+      "anaDugmeAlti": 436.8,
+      "serbestAlt": 900
+    },
+    "cubukYapisik": {
+      "serbestUst": 78,
+      "serbestAlt": 900,
+      "cumleUstu": 286.8,
+      "anaDugmeAlti": 368.8,
+      "sigiyor": true
+    },
+    "yatayTasma": 0,
+    "sayfaYuksekligi": 5123
+  }
+]

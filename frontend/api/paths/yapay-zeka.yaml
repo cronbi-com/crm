@@ -1,0 +1,479 @@
+durum:
+  get:
+    operationId: yapayZekaDurumuGetir
+    tags:
+      - yapay-zeka
+    summary: Yapay zekâ kullanılabilir mi?
+    description: >-
+      Oturumu açık her rol okur. Yanıt üç alan taşır: kullanılabilirlik, neden kodu ve cümle.
+      Cümleyi sunucu yazar.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzDurum'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+ayarlar:
+  get:
+    operationId: yapayZekaAyarlariGetir
+    tags:
+      - yapay-zeka
+    summary: Ayar ekranının bütün verisini getirir.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Yanıt genel durumu, sağlayıcıları, anahtarları ve eklenebilir sağlayıcıları taşır.
+      Anahtarın değeri yanıtta yoktur. Yalnız etiket ve son dört harf vardır.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzAyarlar'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+  patch:
+    operationId: yapayZekaAyarlariDegistir
+    tags:
+      - yapay-zeka
+    summary: Ana şalteri ve günlük sınırları değiştirir.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Hata kodları: `govde-gecersiz`, `etkin-gecersiz`, `sinir-gecersiz`, `degisiklik-yok`.
+      Yanıt yeni ayarlardır.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/YzAyarDegisikligi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzAyarlar'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+saglayicilar:
+  post:
+    operationId: yapayZekaSaglayiciEkle
+    tags:
+      - yapay-zeka
+    summary: Sağlayıcı ekler.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Bilinen sağlayıcıda yalnız `kod` yeter. Özel sağlayıcıda konuşma biçimi ve adres de gerekir.
+      Hata kodları: `kod-gecersiz`, `saglayici-gecersiz`, `model-gecersiz`. Sağlayıcı zaten ekliyse
+      409 ve `saglayici-var` döner. Yanıt yeni ayarlardır.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/YzSaglayiciEklemeIstegi'
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzAyarlar'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+saglayici_sirasi:
+  put:
+    operationId: yapayZekaSaglayiciSirasiniYaz
+    tags:
+      - yapay-zeka
+    summary: Sağlayıcıların sırasını yazar.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Listenin ilk açık sağlayıcısı birincil olur. Liste bütün sağlayıcıları birer kez taşır.
+      Taşımazsa 400 ve `sira-gecersiz` döner. Yanıt yeni ayarlardır.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/YzSiraIstegi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzAyarlar'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+saglayici:
+  patch:
+    operationId: yapayZekaSaglayiciDegistir
+    tags:
+      - yapay-zeka
+    summary: Sağlayıcıyı açar, kapatır ve ayarını değiştirir.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Adres ve kademe modelleri de buradan değişir. Bilinen sağlayıcının konuşma biçimi değişmez:
+      409 ve `api-degismez` döner. Hata kodları: `etkin-gecersiz`, `model-gecersiz`,
+      `saglayici-gecersiz`, `degisiklik-yok`. Sağlayıcı yoksa 404 ve `saglayici-yok` döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Sağlayıcının kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/YzSaglayiciDegisikligi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzAyarlar'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+  delete:
+    operationId: yapayZekaSaglayiciSil
+    tags:
+      - yapay-zeka
+    summary: Anahtarı olmayan sağlayıcıyı siler.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Sağlayıcının anahtarı varsa 409 ve `anahtar-var` döner. Önce anahtarlar silinir.
+      Sağlayıcı yoksa 404 ve `saglayici-yok` döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Sağlayıcının kodu.
+        schema:
+          type: string
+    responses:
+      '204':
+        description: Silindi. Gövde yoktur.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+saglayici_anahtarlari:
+  post:
+    operationId: yapayZekaAnahtarEkle
+    tags:
+      - yapay-zeka
+    summary: Sağlayıcıya anahtar ekler.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Bir sağlayıcıya istenen sayıda anahtar eklenir. Anahtarın değeri `api_key` alanıyla gider ve
+      hiçbir yanıtta dönmez. Bilinen sağlayıcıya ilk anahtar eklenince sağlayıcı kendiliğinden eklenir.
+      Hata kodları: `govde-gecersiz`, `etiket-gecersiz`, `anahtar-gecersiz`, `model-gecersiz`.
+      Aynı etiket varsa 409 ve `etiket-var` döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Sağlayıcının kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/YzAnahtarEklemeIstegi'
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzAnahtar'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+anahtar:
+  patch:
+    operationId: yapayZekaAnahtarDegistir
+    tags:
+      - yapay-zeka
+    summary: Anahtarı değiştirir ya da yeniden açar.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      `api_key` gönderilirse değer yenilenir ve durum sıfırlanır. `yeniden_ac` doğruysa tükenen ya da
+      geçersiz anahtar yeniden hazır olur. Frappe ekranındaki anahtarda yalnız `yeniden_ac` çalışır.
+      Başka değişiklikte 409 ve `frappe-anahtari` döner. Aynı etiket varsa 409 ve `etiket-var` döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kimlik
+        in: path
+        required: true
+        description: Anahtarın kimliği. Anahtarın değeri değildir.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/YzAnahtarDegisikligi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzAnahtar'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+  delete:
+    operationId: yapayZekaAnahtarSil
+    tags:
+      - yapay-zeka
+    summary: Anahtarı siler.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Frappe ekranındaki anahtar buradan silinmez: 409 ve `frappe-anahtari` döner.
+      Anahtar yoksa 404 ve `anahtar-yok` döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kimlik
+        in: path
+        required: true
+        description: Anahtarın kimliği. Anahtarın değeri değildir.
+        schema:
+          type: string
+    responses:
+      '204':
+        description: Silindi. Gövde yoktur.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+anahtar_dene:
+  post:
+    operationId: yapayZekaAnahtarDene
+    tags:
+      - yapay-zeka
+    summary: Anahtarı küçük bir canlı istekle dener.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Sağlayıcıya gerçek ve küçük bir istek gider. Sonuç sınıflandırılmış döner.
+      Sağlayıcının ham iletisi dönmez. Yanıt anahtarın yeni durumunu da taşır.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kimlik
+        in: path
+        required: true
+        description: Anahtarın kimliği. Anahtarın değeri değildir.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzDeneme'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+kullanim:
+  get:
+    operationId: yapayZekaKullaniminiGetir
+    tags:
+      - yapay-zeka
+    summary: Son günlerin kullanım özetini getirir.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Özet proje, kullanıcı, özellik, sağlayıcı, model ve sonuca göre satır taşır.
+      İstek ve cevap içeriği yoktur.
+    parameters:
+      - name: gun_sayisi
+        in: query
+        required: false
+        description: Özetin kapsadığı gün sayısı. Verilmezse 7 gün kullanılır.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 90
+          default: 7
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzKullanim'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+gecisler:
+  get:
+    operationId: yapayZekaGecisleriniGetir
+    tags:
+      - yapay-zeka
+    summary: Son geçişleri getirir.
+    description: >-
+      Yalnız sistem yöneticisi çağırır. Başka kullanıcı 403 alır.
+      Geçiş, bir anahtarın yerini başka bir anahtara bıraktığı andır. Sayfa 50 satırdır.
+      Yeni satır önce gelir. İstek içeriği yoktur.
+    parameters:
+      - name: sayfa
+        in: query
+        required: false
+        description: Sayfa numarası. Verilmezse ilk sayfa döner.
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzGecisler'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

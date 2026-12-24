@@ -1,0 +1,69 @@
+bugun:
+  get:
+    operationId: bugunuGetir
+    tags: [bugun]
+    summary: Bugün sayfasının çerçevesini getirir.
+    description: |
+      Günün tarihini, özet cümlesini, tek ana eylemi ve rolün gördüğü bölümlerin listesini döner.
+      Sayfa "Bugün ne yapmalıyım?" sorusuna cevap verir. Rapor değildir.
+      Rol ve proje oturumdan gelir. İstekte rol ya da proje parametresi yoktur.
+      Ortak ve ağ lideri yalnız kendi kayıtlarının işlerini alır.
+      Sahip ve operasyon projenin işlerini alır. Muhasebe yalnız para işlerini alır.
+      Başka projenin kaydı hiçbir cümlede ve sayıda yer almaz.
+      Gün boşsa `bolumler` boş gelir ve `bos_gun` dolar.
+      Bütün cümleleri ve sayıları sunucu yazar. Ön yüz hesap yapmaz.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Bugun'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+bugun_bolumu:
+  get:
+    operationId: bugunBolumunuGetir
+    tags: [bugun]
+    summary: Bugün sayfasının bir bölümünü getirir.
+    description: |
+      Bölümün satırlarını döner. En çok 7 satır gelir. `toplam` bütün işlerin sayısıdır.
+      Fazlası için `tumu` bağlantısı süzülmüş listeyi açar.
+      Her satır işin ne olduğunu, hangi kayda ait olduğunu ve durumunu söyler.
+      Sıra sunucunun sırasıdır. Geciken işlerde en çok geciken öncedir.
+      "Bugünün işleri" bölümünde saatli işler saat sırasıyla önce, saatsiz işler sonra gelir.
+      Rolün görmediği bölüm 404 döner. Rol ve proje oturumdan gelir.
+    parameters:
+      - name: bolum
+        in: path
+        required: true
+        description: Bölümün kimliği.
+        schema:
+          $ref: '../openapi.yaml#/components/schemas/BugunBolumKimligi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/BugunBolumu'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

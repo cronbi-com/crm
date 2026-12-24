@@ -73,6 +73,9 @@ describe('cssDegiskenleri', () => {
     expect(harita['--sp-egri-guclu']).toBe(hareket.egri.guclu);
     expect(harita['--sp-sure-kisa-acilis']).toBe(`${hareket.sure.kisaAcilis}ms`);
     expect(harita['--sp-sure-uzun-kapanis']).toBe(`${hareket.sure.uzunKapanis}ms`);
+    expect(harita['--sp-gecikme-yukleniyor']).toBe(`${hareket.gecikme.yukleniyor}ms`);
+    expect(harita['--sp-mesafe-giris']).toBe(`${hareket.mesafe.giris}px`);
+    expect(harita['--sp-saydamlik-giris']).toBe(String(hareket.saydamlik.giris));
     expect(harita['--sp-odak-renk']).toBe(markaliRenkler('istoc').acik.odakGosterge);
     expect(harita['--sp-odak-kalinlik']).toBe('3px');
     expect(harita['--sp-golge-yuzey']).toBeTruthy();
@@ -128,6 +131,12 @@ describe('cssMetni', () => {
     }
   });
 
+  it('azaltılmış harekette giriş yolunu sıfırlar ama gecikmeyi korur', () => {
+    const blok = /@media \(prefers-reduced-motion: reduce\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(metin);
+    expect(blok?.[1]).toContain('--sp-mesafe-giris: 0px;');
+    expect(blok?.[1]).not.toContain('--sp-gecikme-');
+  });
+
   it('geçiş bildirimi içermez', () => {
     expect(metin).not.toMatch(/transition\s*:/);
   });
@@ -146,6 +155,24 @@ function kaynakDosyalari(klasor: string): string[] {
   }
   return sonuc;
 }
+
+describe('katman değişkenleri', () => {
+  /*
+   * Çekmecenin iç kenarı ve başlık sırası kabuk yerleşimiyle aynı eşikte değişir.
+   * Eşik tek tokendır: `yerlesim.masaustuEsigi`. `useYerlesim` de aynı tokenı kullanır.
+   * Stil dosyasına "64em" yazılırsa tarayıcının yazı boyu 16 piksel değilken iki eşik ayrışır.
+   */
+  it('telefon değerlerini köke, masaüstü değerlerini masaüstü eşiğine yazar', () => {
+    const kok = cssDegiskenleri('istoc', 'acik');
+    expect(kok['--sp-katman-kenari']).toBe('var(--sp-sayfa-kenari)');
+    expect(kok['--sp-katman-baslik-yonu']).toBe('row-reverse');
+    const metin = cssMetni('istoc');
+    const esik = new RegExp(
+      `@media \\(min-width: ${yerlesim.masaustuEsigi}px\\) \\{[^@]*--sp-katman-kenari: ${bosluk.b5}px;[^@]*--sp-katman-baslik-yonu: row;`,
+    );
+    expect(metin).toMatch(esik);
+  });
+});
 
 describe('kullanılan CSS değişkenleri', () => {
   it('kaynakta kullanılan her var(--sp-...) değişkeni tanımlıdır', () => {

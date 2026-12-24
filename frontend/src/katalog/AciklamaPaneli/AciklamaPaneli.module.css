@@ -31,12 +31,13 @@
   overflow-wrap: break-word;
 }
 
-.cekmece :global(.ant-drawer-body).govde {
-  padding: var(--sp-bosluk-b4) var(--sp-bosluk-b2);
-}
-
-.alt {
-  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+/*
+ * Gövdenin yan dolgusu yoktur. İç kenarı içerik taşır: katman sözleşmesinin tek değeri.
+ * Böylece yazı öteki çekmecelerle aynı hizadadır ve adım dairesi kırpılmaz.
+ * Seçici üç sınıflıdır ve sözleşmenin kuralından sonra gelir.
+ */
+.cekmece:global(.ant-drawer) :global(.ant-drawer-body).govde {
+  padding-inline: 0;
 }
 
 .icerik {
@@ -48,7 +49,7 @@
  * Dolgu kırpma alanının içindedir. Böylece daire kesilmez.
  */
 .icerik > [data-katalog='gecis'] > * {
-  padding-inline: var(--sp-bosluk-b4);
+  padding-inline: var(--katman-kenari);
 }
 
 .hazir {

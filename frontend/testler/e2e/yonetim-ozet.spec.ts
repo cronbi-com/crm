@@ -1,6 +1,6 @@
 /*
  * Kabul cümlesi:
- * Eski "Özet" adresi (/yonetim) artık "Bugün" ekranına yönlenir.
+ * Eski "Özet" adresi (/yonetim) artık Dashboard sayfasına yönlenir.
  * Yönlenme geçmişte yeni kayıt açmaz. Geri düğmesi önceki ekrana döner.
  * Menüde ayrı bir "Özet" bağlantısı yoktur.
  */
@@ -10,14 +10,14 @@ import { ILK_GENISLIK, ORTAK_ROLLERI, YONETIM_ROLLERI, rolSec } from './yonetimY
 
 test.describe('eski özet adresi', () => {
   for (const rol of [...YONETIM_ROLLERI, ...ORTAK_ROLLERI]) {
-    test(`${rol} rolü /yonetim adresinden Bugün ekranına gelir`, async ({ page }) => {
+    test(`${rol} rolü /yonetim adresinden Dashboard sayfasına gelir`, async ({ page }) => {
       await page.setViewportSize({ width: ILK_GENISLIK.width, height: ILK_GENISLIK.height });
       await rolSec(page, rol);
       await page.goto('/hakedis');
       await expect(page.locator('h1')).toHaveCount(1, { timeout: BASLIK_BEKLEME });
       await page.goto('/yonetim');
-      await expect(page).toHaveURL(/\/$/);
-      await expect(page.getByRole('heading', { level: 1, name: 'Bugün' })).toBeVisible({
+      await expect(page).toHaveURL(/\/dashboard$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible({
         timeout: BASLIK_BEKLEME,
       });
       await page.goBack();

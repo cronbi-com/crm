@@ -18,7 +18,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-oge-arasi);
-  margin-block-start: var(--sp-bolum-arasi);
+  /* Kabın öğe arası boşluğu bu boşluğa eklenir. Toplam, bölüm arası boşluk kadardır. */
+  margin-block-start: calc(var(--sp-bolum-arasi) - var(--sp-oge-arasi));
   padding-block-start: var(--sp-bolum-arasi);
   border-block-start: 1px solid var(--sp-renk-ayirici);
 }

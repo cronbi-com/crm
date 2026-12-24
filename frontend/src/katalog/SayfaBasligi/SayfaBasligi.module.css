@@ -29,3 +29,57 @@
   color: var(--sp-renk-metin-ikincil);
   overflow-wrap: break-word;
 }
+
+/*
+ * Yoğun biçim: telefon kabuğu. Ekran adını kabuğun yapışık satırı yazar.
+ * Başlık ekranda ikinci kez çizilmez ama sayfada kalır. Ekran okuyucu onu okur.
+ * Soru gövde boyundadır. Alt dolgu yoktur: sayfanın öğe arası boşluğu yeter.
+ * Böylece 320 × 480 pikselde sayfanın içeriği ilk ekrana girer.
+ */
+.kok[data-yogun] {
+  padding-block-end: 0;
+}
+
+/*
+ * Üst yuvada tek bir bağlantı varsa (örneğin "geri dönün") dokunma alanı 44 pikseldir.
+ * Görünen yazı daha kısadır. Kap yerleşimde yazının boyu kadar yer tutar, dokunma alanı taşar.
+ * Taşan yerde başka dokunulur öğe yoktur: üstte sayfa kenarı, altta soru cümlesi vardır.
+ */
+.kok[data-yogun] .ust:has(> a:only-child) {
+  margin-block: calc((var(--sp-yazi-govde) * var(--sp-satir-govde) - var(--sp-dokunma-alani)) / 2);
+}
+
+/*
+ * Kırpma yalnız ekranda geçerlidir. Yazdırılan sayfada kabuğun üst satırı basılmaz.
+ * Başlık da kırpılırsa basılı sayfanın adı kalmaz.
+ */
+@media screen {
+  .baslik[data-gorunmez] {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.kok[data-yogun] .baslik:not([data-gorunmez]) {
+  font-size: var(--sp-yazi-baslik2);
+}
+
+.kok[data-yogun] .aciklama {
+  font-size: var(--sp-yazi-govde);
+}
+
+/*
+ * Kapta yalnız görünmeyen başlık varsa kap akıştan çıkar. Böylece öğe arası boşluk iki kez sayılmaz.
+ * Kap gizlenmez: gizlenirse ekran okuyucu h1 başlığını da okuyamaz.
+ */
+@media screen {
+  .kok[data-yogun]:not(:has(> :not([data-gorunmez]))) {
+    position: absolute;
+  }
+}

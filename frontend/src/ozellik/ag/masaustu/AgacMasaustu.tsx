@@ -97,25 +97,29 @@ function Dal({ satir, aciklik, seciliKod, baglantiRef }: DalOzellikleri) {
               className={stiller.dalTutamagi}
               aria-expanded={acik}
               aria-controls={listeKimligi}
-              aria-label={`${acik ? t('ag:agac.gizle') : t('ag:agac.goster')}: ${satir.altSayisiMetni}`}
               aria-describedby={adKimligi}
               onClick={() => aciklik.degistir(satir)}
             >
+              <span className={stiller.gizli}>
+                {`${acik ? t('ag:agac.gizle') : t('ag:agac.goster')}: `}
+              </span>
               <span className={stiller.ok} aria-hidden="true">
                 <RightOutlined />
               </span>
-              <Avatar.Group max={{ count: 3 }} className={stiller.onizleme} aria-hidden="true">
-                {satir.altlar.map((alt) => (
-                  <KisiAvatari
-                    key={alt.kod}
-                    basHarfler={alt.basHarfler}
-                    adGizli={alt.adGizli}
-                    kendisi={false}
-                  />
-                ))}
-              </Avatar.Group>
-              <span className={stiller.tutamakSayisi} aria-hidden="true">
-                <TeamOutlined />
+              <span aria-hidden="true">
+                <Avatar.Group max={{ count: 3 }} className={stiller.onizleme}>
+                  {satir.altlar.map((alt) => (
+                    <KisiAvatari
+                      key={alt.kod}
+                      basHarfler={alt.basHarfler}
+                      adGizli={alt.adGizli}
+                      kendisi={false}
+                    />
+                  ))}
+                </Avatar.Group>
+              </span>
+              <span className={stiller.tutamakSayisi}>
+                <TeamOutlined aria-hidden />
                 {satir.altSayisiMetni}
               </span>
             </button>
@@ -125,7 +129,12 @@ function Dal({ satir, aciklik, seciliKod, baglantiRef }: DalOzellikleri) {
       </div>
 
       {altVar ? (
-        <div className={stiller.altKap} data-acik={acik || undefined} inert={!acik}>
+        <div
+          className={stiller.altKap}
+          data-gecis="acilir"
+          data-acik={acik || undefined}
+          inert={!acik}
+        >
           <ul
             id={listeKimligi}
             className={stiller.altlar}

@@ -8,7 +8,7 @@ import '@/tasarim/temel.css';
 import './modul.css';
 import { csrfAyarla, getiriciAyarla } from '@/baglanti/api/istemci';
 import { OturumPortuSaglayici } from '@/baglanti/oturum';
-import { TasarimSaglayici } from '@/tasarim';
+import { evSahibiTemaKaynagi, TasarimSaglayici } from '@/tasarim';
 import { odakModunuBaslat } from '@/tasarim/odak';
 import i18n from '@/uygulama/i18n';
 import { sorguIstemcisiOlustur } from '@/uygulama/sorguIstemcisi';
@@ -98,6 +98,14 @@ export function crmModulunuBagla(
 
     temizlikler.push(odakModunuBaslat(belge));
 
+    /*
+     * Tema ev sahibinden gelir: `html` öğesinde `dark` sınıfı varsa modül karanlıktır.
+     * Tema yalnız modülün köküne ve açılır pencere katmanına yazılır. Ev sahibinin sayfası değişmez.
+     * Ev sahibi temayı değiştirince modül yeniden yüklenmeden izler.
+     */
+    const temaKaynagi = evSahibiTemaKaynagi(belge);
+    const temaHedefleri = [oge, katman];
+
     // Her adres modülün bir kökünün altında kalır. Modül ev sahibinin bilmediği adrese gitmez.
     const kokler = modulKokleri(secenekler);
     const yoluKapat = (yol: string) => kapaliDisYol(yol, kokler);
@@ -143,7 +151,7 @@ export function crmModulunuBagla(
     kok.render(
       <StrictMode>
         <QueryClientProvider client={sorguIstemcisi}>
-          <TasarimSaglayici>
+          <TasarimSaglayici temaKaynagi={temaKaynagi} temaHedefleri={temaHedefleri}>
             <ConfigProvider getPopupContainer={() => katman}>
               <I18nextProvider i18n={i18n}>
                 <OturumPortuSaglayici port={oturumPortu}>

@@ -11,10 +11,14 @@ export const tanim: KatalogTanimi = {
     onDegis: 'Her değişiklikte formun canlı değerini verir.',
     gonderEtiketi: 'Gönder düğmesinin metni. Fiille biter.',
     devreDisi: 'Doğruysa alanlar düzenlenemez.',
-    formKimligi: 'Alan kimliklerinin ön eki. Sayfada birden çok form varsa verilir.',
+    formKimligi:
+      'Alan kimliklerinin ön eki ve form öğesinin kimliği. Sayfada birden çok form varsa verilir.',
+    gonderYeri:
+      'Gönder düğmesinin yeri. "disari" verilirse düğmeyi formu saran katman sabit alt alanında çizer.',
     ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
   },
-  telefon: 'Tek sütun görünür. Etiket alanın üstündedir. Kontroller tam genişliktedir.',
+  telefon:
+    'Tek sütun görünür. Etiket alanın üstündedir. Kontroller tam genişliktedir. Alt sayfadaki formda gönder düğmesi sayfanın sabit alt alanındadır ve kaydırmadan görünür.',
   masaustu: 'Yine tek sütun görünür. Gönder düğmesi kendi genişliğindedir.',
   erisilebilirlik: [
     'Her alanın görünür bir etiketi vardır. Etiket alana bağlıdır.',

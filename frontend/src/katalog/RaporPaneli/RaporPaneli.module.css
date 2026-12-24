@@ -44,7 +44,8 @@
   overflow-wrap: break-word;
 }
 
-.cekmece :global(.ant-drawer-body).govde {
+/* Gövdenin yan dolgusu yoktur. İç kenarı içerik taşır: katman sözleşmesinin tek değeri. */
+.cekmece:global(.ant-drawer) :global(.ant-drawer-body).govde {
   padding: var(--sp-bosluk-b4) 0 var(--sp-bosluk-b6);
 }
 
@@ -54,13 +55,7 @@
 
 /* Geçiş içeriği kırparak açar. Dolgu kırpma alanının içindedir. Böylece kenarlar kesilmez. */
 .icerik > [data-katalog='gecis'] > * {
-  padding-inline: var(--sp-bosluk-b4);
-}
-
-@media (min-width: 768px) {
-  .icerik > [data-katalog='gecis'] > * {
-    padding-inline: var(--sp-bosluk-b5);
-  }
+  padding-inline: var(--katman-kenari);
 }
 
 .hazir {

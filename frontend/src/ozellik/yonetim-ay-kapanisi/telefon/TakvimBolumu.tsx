@@ -135,7 +135,7 @@ export function TakvimBolumu({ ay }: { ay: string }) {
           options={SUZGECLER.map((s) => ({
             value: s,
             label: (
-              <span data-kume={s === 'hepsi' ? undefined : s}>
+              <span className={stiller.kume} data-kume={s === 'hepsi' ? undefined : s}>
                 {s === 'hepsi' ? null : <span className={stiller.nokta} aria-hidden="true" />}{' '}
                 {suzgecAdi(t, s)}
               </span>

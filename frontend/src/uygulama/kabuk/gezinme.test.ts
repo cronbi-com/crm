@@ -13,12 +13,28 @@ describe('gezinme modeli', () => {
   it('telefonda sırayla dört sekme vardır', () => {
     const model = gezinmeModeli('ag-lideri', t, '2026-11');
     expect(model.telefonSekmeleri.map((s) => s.etiket)).toEqual([
+      'Dashboard',
       'Bugün',
       'Hakediş',
-      'Ağım',
       'Daha fazla',
     ]);
-    expect(model.telefonSekmeleri.map((s) => s.yol)).toEqual(['/', '/hakedis', '/ag', null]);
+    expect(model.telefonSekmeleri.map((s) => s.yol)).toEqual(['/dashboard', '/', '/hakedis', null]);
+    // Ağ artık "Daha fazla" listesinin başındadır.
+    expect(model.dahaFazla[0]).toMatchObject({ kimlik: 'ag', etiket: 'Ağım' });
+  });
+
+  it('her rolde menünün ilk öğesi Dashboard, ikinci öğesi Bugün olur', () => {
+    for (const rol of ROLLER) {
+      const model = gezinmeModeli(rol, t, '2026-11');
+      expect([rol, model.masaustuAna.slice(0, 2).map((o) => o.kimlik)]).toEqual([
+        rol,
+        ['dashboard', 'bugun'],
+      ]);
+      expect([rol, model.telefonSekmeleri.slice(0, 2).map((s) => s.kimlik)]).toEqual([
+        rol,
+        ['dashboard', 'bugun'],
+      ]);
+    }
   });
 
   it('bütün yollar adres tablosundan gelir', () => {
@@ -43,7 +59,7 @@ describe('gezinme modeli', () => {
     expect(personelMi(rol)).toBe(true);
     expect(model.yonetim.length).toBeGreaterThan(0);
     expect(model.dahaFazla.some((o) => o.kimlik === 'yonetim-kararlar')).toBe(true);
-    // Özet artık "Bugün" ekranındadır. Menüde ayrı "Özet" yoktur.
+    // Özet artık Dashboard sayfasındadır. Menüde ayrı "Özet" yoktur.
     expect(model.dahaFazla.some((o) => o.kimlik === 'yonetim-ozet')).toBe(false);
     expect(model.yonetim.some((o) => o.kimlik === 'yonetim-ozet')).toBe(false);
   });
@@ -76,15 +92,16 @@ describe('gezinme modeli', () => {
     }
   });
 
-  it('ortak Ağım sekmesini görmez, üçüncü sekmesi Ödemeler olur', () => {
+  it('ortak Ağım öğesini görmez, ödemeleri "Daha fazla" listesinde bulur', () => {
     const model = gezinmeModeli('ortak', t, '2026-11');
     expect(model.telefonSekmeleri.map((s) => s.kimlik)).toEqual([
+      'dashboard',
       'bugun',
       'hakedis-aylar',
-      'odemeler',
       'daha-fazla',
     ]);
-    expect(model.dahaFazla.map((o) => o.kimlik)).not.toContain('odemeler');
+    expect(model.dahaFazla.map((o) => o.kimlik)).toContain('odemeler');
+    expect(model.dahaFazla.map((o) => o.kimlik)).not.toContain('ag');
     expect(model.masaustuAna.map((o) => o.kimlik)).not.toContain('ag');
   });
 
