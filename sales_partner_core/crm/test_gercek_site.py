@@ -7,12 +7,15 @@
 Her test yazdığını geri alır.
 """
 
+from unittest.mock import patch
+
 import frappe
 from frappe.permissions import setup_custom_perms
 
 from sales_partner_core import kararlar, sinama
-from sales_partner_core.crm import kurulum
+from sales_partner_core.crm import eposta, eposta_sablonu, kurulum, teklif_belgesi
 from sales_partner_core.crm.depo import Depo
+from sales_partner_core.crm.teklif import teklif_bul
 from sales_partner_core.crm.test_crm import ORTAK, SAHIP, CrmTesti
 from sales_partner_core.crm.yetki import crm_baglami
 from sales_partner_core.crm.yollar import ORNEK_VERI_AYARI as CRM_ORNEK
@@ -52,11 +55,13 @@ class TestOrnekVeriSizmaz(GercekSiteTesti):
 
 
 class TestHazirMetinProjeyeAittir(GercekSiteTesti):
+    @patch("sales_partner_core.crm.eposta.HAZIR_METIN_PROJELERI", ("segika",))
     def test_hazir_metni_olmayan_proje_belge_ve_eposta_uretmez(self):
         durum, yanit, _ = self.istek(SAHIP, "GET", "crm/eposta/secenekler")
         self.assertEqual((durum, yanit["kitleler"], yanit["gonderim_hazir"]), (200, [], False))
         self.assertNotIn("Segika", str(yanit))
         for yontem, yol, govde in (
+            ("GET", "crm/sema/eposta", None),
             ("GET", "crm/teklifler/TKL-0001/pdf", None),
             ("POST", "crm/eposta/onizle", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": "ADY-0001"}),
             ("POST", "crm/eposta/gonder", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": "ADY-0001"}),
@@ -64,21 +69,57 @@ class TestHazirMetinProjeyeAittir(GercekSiteTesti):
             durum, yanit, _ = self.istek(SAHIP, yontem, yol, govde)
             self.assertEqual((durum, yanit["kod"]), (409, "hazir-metin-yok"), yol)
 
-    def test_hazir_metni_olan_proje_etkilenmez(self):
-        from sales_partner_core.crm import eposta
+    def test_istocun_epostasi_ve_belgesi_kendi_adini_tasir(self):
+        durum, secenek, _ = self.istek(SAHIP, "GET", "crm/eposta/secenekler")
+        self.assertEqual((durum, secenek["kitleler"][0]["kod"]), (200, "uretici"))
+        durum, form, _ = self.istek(SAHIP, "GET", "crm/sema/eposta")
+        self.assertEqual((durum, form["sema"]["properties"]["kitle"]["default"]), (200, "uretici"))
+        for kitle in secenek["kitleler"]:
+            govde = {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": "ADY-0001", "alanlar": {"kitle": kitle["kod"]}}
+            durum, yanit, _ = self.istek(SAHIP, "POST", "crm/eposta/onizle", govde)
+            self.assertEqual(durum, 200, yanit)
+            for metin in (yanit["html"], yanit["duz_metin"]):
+                self.assertNotIn("segika", metin.lower())
+                self.assertIn("iStoc Private Company Limited", metin)
+        frappe.set_user(SAHIP)
+        b = crm_baglami()
+        d = Depo(b)
+        teklif = next(t for k in frappe.get_all("SP CRM Teklif", pluck="name") if (t := teklif_bul(d, k)))
+        html = eposta.teklif_belgesi_html(b, d, teklif)
+        self.assertIn("Neden iStoc?", html)
+        # Örnek ürün adı Segika'dan söz edebilir. Marka, logo ve hazır metin edemez.
+        self.assertNotIn(teklif_belgesi.logo_verisi("segika"), html)
+        self.assertNotIn("SGK Teşvik ve", html)
 
+    def test_her_projenin_metni_tamdir(self):
+        """Kitlenin kartı ve ürünü projenin listesinde olmalı. Eksik kod e-postada sessizce kaybolur."""
+        for proje in eposta.HAZIR_METIN_PROJELERI:
+            veri = eposta_sablonu.veri(proje)
+            kartlar, urunler = {k["kod"] for k in veri["kartlar"]}, {u["kod"] for u in veri["urunler"]}
+            for kitle in veri["kitleler"]:
+                self.assertLessEqual(set(kitle["kartlar"]), kartlar, (proje, kitle["kod"]))
+                self.assertLessEqual(len(kitle["kartlar"]), veri["en_cok_kart"])
+                self.assertLessEqual(set(kitle["urunler"]), urunler, (proje, kitle["kod"]))
+            belge = teklif_belgesi.sablon(proje)
+            self.assertEqual((len(belge["istatistikler"]), len(belge["adimlar"])), (4, 4))
+            self.assertTrue(teklif_belgesi.logo_verisi(proje).startswith("data:image/png;base64,"))
+
+    def test_hazir_metni_olan_proje_etkilenmez(self):
         self.assertTrue(eposta.hazir_metin_var("segika"))
-        self.assertFalse(eposta.hazir_metin_var("istoc"))
+        self.assertTrue(eposta.hazir_metin_var("istoc"))
+        self.assertFalse(eposta.hazir_metin_var("baska"))
 
     def test_destek_yanitinin_imzasi_projenin_adini_tasir(self):
-        from sales_partner_core.crm import destek, eposta
+        from sales_partner_core.crm import destek
 
         frappe.set_user(SAHIP)
         b = crm_baglami()
         ayar = eposta.ayar_belgesi(b.proje)
         ayar.firma_adi = ""
+        with patch("sales_partner_core.crm.eposta.HAZIR_METIN_PROJELERI", ("segika",)):
+            self.assertEqual(eposta.imza_kurumu(b, ayar), frappe.db.get_value("SP Proje", b.proje, "ad"))
         kurum = eposta.imza_kurumu(b, ayar)
-        self.assertEqual(kurum, frappe.db.get_value("SP Proje", b.proje, "ad"))
+        self.assertEqual(kurum, "iStoc")
         govde, duz = destek._yanit_govdesi("Ayşe", "Merhaba", {"ad": "Murat"}, kurum)
         self.assertNotIn("Segika", govde + duz)
 

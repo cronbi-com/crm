@@ -1,0 +1,189 @@
+{
+  "aciklama": "iStoc'un tanıtım e-postası metinleri. Bilgiler istoc.com adresindeki satıcı sayfasından ve yasal metinlerden alındı (Aralık 2026). Komisyon ya da deneme süresi değişirse bu dosya da değişir.",
+  "marka": "iStoc",
+  "en_cok_kart": 3,
+  "site_adresi": "https://istoc.com",
+  "logo_adresi": "https://istoc.com/images/istoc-logo.png",
+  "logo_olcusu": [
+    87,
+    32
+  ],
+  "kayit_adresi": "https://istoc.com/satici-ol",
+  "ana_dugme": "Satıcı başvurusu yapın",
+  "urun_basligi": "iStoc’ta inceleyebilecekleriniz",
+  "renk": {
+    "yesil": "#232323",
+    "nane": "#fff3d0",
+    "kart": "#f6f5f1",
+    "bag": "#0b5cad"
+  },
+  "talep_tesekkuru": "iStoc hakkında bilgi istediğiniz için teşekkür ederiz.",
+  "olcek_kaynagi": "",
+  "iletisim": {
+    "unvan": "iStoc Private Company Limited",
+    "adres": [
+      "İngiltere ve Galler’de kayıtlı"
+    ],
+    "eposta": "info@istoc.com"
+  },
+  "sosyal": [
+    {
+      "ad": "LinkedIn",
+      "adres": "https://www.linkedin.com/company/istoc-com"
+    }
+  ],
+  "kartlar": [
+    {
+      "kod": "alici",
+      "baslik": "Ürününüz yeni alıcılara ulaşsın.",
+      "metin": "iStoc üreticileri ve toptancıları farklı ülkelerdeki kurumsal alıcılarla buluşturur.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "komisyon",
+      "baslik": "Şu an satış komisyonu yok.",
+      "metin": "iStoc şu an satışlardan komisyon almaz. Üyelik ücretlerini satıcı sayfasında görürsünüz.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "deneme",
+      "baslik": "Önce deneyin, sonra karar verin.",
+      "metin": "Satıcı paketlerinin 14 günlük ücretsiz denemesi vardır. Başvuru ücretsizdir.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "yukleme",
+      "baslik": "Ürünlerinizi tek dosyayla yükleyin.",
+      "metin": "Ürün listenizi CSV dosyasıyla toplu yüklersiniz. Ürünleri tek tek girmezsiniz.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "teklif",
+      "baslik": "Alıcıdan teklif talebi alın.",
+      "metin": "Alıcılar aradıkları ürün için fiyat teklifi ister. Talebi panelde görür ve yanıtlarsınız.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "dil",
+      "baslik": "Vitrininiz birden çok dilde görünür.",
+      "metin": "Ürün sayfalarınız alıcının dilinde açılır. Dil sayısı seçtiğiniz pakete göre değişir.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "dogrulama",
+      "baslik": "Doğrulanmış satıcı olun.",
+      "metin": "iStoc şirket belgelerinizi inceler. Alıcı, doğrulanmış satıcıyı mağaza sayfasında görür.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "tek-panel",
+      "baslik": "Sipariş ve sevkiyat tek panelde.",
+      "metin": "Siparişleri, mesajları ve sevkiyatı aynı satıcı panelinden yönetirsiniz.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "tedarikci",
+      "baslik": "Tedarikçileri tek yerde karşılaştırın.",
+      "metin": "Ürünü, fiyatı ve en az sipariş miktarını aynı sayfada görürsünüz.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "teklif-iste",
+      "baslik": "Tek taleple birden çok teklif alın.",
+      "metin": "Aradığınız ürünü yazarsınız. Satıcılar size fiyat teklifi gönderir.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "dogrulama-alici",
+      "baslik": "Doğrulanmış satıcıları seçin.",
+      "metin": "iStoc satıcıların şirket belgelerini inceler. Doğrulanmış satıcı mağaza sayfasında belirtilir.",
+      "sayi_cumlesi": null
+    }
+  ],
+  "urunler": [
+    {
+      "kod": "satici-ol",
+      "ad": "Satıcı paketleri",
+      "ozet": "Paketleri, ürün limitlerini ve ücretleri karşılaştırırsınız.",
+      "adres": "https://istoc.com/satici-ol"
+    },
+    {
+      "kod": "ureticiler",
+      "ad": "Üreticiler",
+      "ozet": "iStoc’taki üreticileri ve mağazalarını görürsünüz.",
+      "adres": "https://istoc.com/ureticiler"
+    },
+    {
+      "kod": "kategoriler",
+      "ad": "Kategoriler",
+      "ozet": "Ürünleri kategoriye göre incelersiniz.",
+      "adres": "https://istoc.com/kategoriler"
+    }
+  ],
+  "kitleler": [
+    {
+      "kod": "uretici",
+      "ad": "Üretici",
+      "konu": "Ürünleriniz iStoc’ta kurumsal alıcılara ulaşsın",
+      "giris": "iStoc üreticileri kurumsal alıcılarla aracısız buluşturan bir toptan ticaret pazaryeridir.\nÜrünlerinizi listeler, siparişleri ve sevkiyatı tek panelden yönetirsiniz.",
+      "kapanis": "Satıcı panelini kısa bir çevrim içi tanıtımda gösterebiliriz.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
+      "kartlar": [
+        "alici",
+        "komisyon",
+        "yukleme"
+      ],
+      "urunler": [
+        "satici-ol"
+      ]
+    },
+    {
+      "kod": "toptanci",
+      "ad": "Toptancı",
+      "konu": "Toptan satışınıza iStoc’u ekleyin",
+      "giris": "Toptan müşteriye ulaşmak zaman alır.\niStoc’ta ürünlerinizi listelersiniz. Alıcılar size sipariş ve fiyat teklifi talebi gönderir.",
+      "kapanis": "Satıcı panelini kısa bir çevrim içi tanıtımda gösterebiliriz.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
+      "kartlar": [
+        "komisyon",
+        "teklif",
+        "tek-panel"
+      ],
+      "urunler": [
+        "satici-ol",
+        "kategoriler"
+      ]
+    },
+    {
+      "kod": "ihracatci",
+      "ad": "İhracatçı",
+      "konu": "Yurt dışındaki alıcılar sizi iStoc’ta bulsun",
+      "giris": "iStoc farklı ülkelerdeki kurumsal alıcılara açık bir toptan ticaret pazaryeridir.\nMağazanız birden çok dilde görünür. Alıcılar size panelden yazar.",
+      "kapanis": "Satıcı panelini kısa bir çevrim içi tanıtımda gösterebiliriz.\nUygun zamanı yazmak için bu e-postayı yanıtlayabilirsiniz.",
+      "kartlar": [
+        "alici",
+        "dil",
+        "dogrulama"
+      ],
+      "urunler": [
+        "satici-ol"
+      ]
+    },
+    {
+      "kod": "alici",
+      "ad": "Alıcı firma",
+      "konu": "Toptan alımlarınız için kısa bir not",
+      "giris": "iStoc’ta üreticileri ve toptancıları tek yerde bulursunuz.\nÜrünleri inceler, satıcıdan fiyat teklifi istersiniz.",
+      "kapanis": "Aradığınız ürünü bu e-postayı yanıtlayarak yazabilirsiniz.",
+      "kartlar": [
+        "tedarikci",
+        "teklif-iste",
+        "dogrulama-alici"
+      ],
+      "urunler": [
+        "ureticiler",
+        "kategoriler"
+      ],
+      "ana_dugme": "Ürünleri inceleyin",
+      "dugme_adresi": "https://istoc.com/urunler"
+    }
+  ]
+}

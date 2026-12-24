@@ -7,7 +7,7 @@ Tasarım kuralları:
 - Her yazı en az 16 pikseldir.
 - Yerleşim tabloyla ve mutlak konumla kurulur. PDF aracı eskidir: flex ve grid tanımaz.
 - Renkler ve yazı tipi burada sabittir. PDF aracı CSS değişkeni tanımaz.
-- Belgenin metinleri `veri/teklif_sablonu.json` dosyasındadır. Başka kurulum bu veriyi değiştirir, kodu değiştirmez.
+- Belgenin metinleri, logosu ve renkleri projeye aittir. Segika'nınkiler `veri`, iStoc'unkiler `veri/istoc` klasöründedir.
 - Yazı tipi ve logo belgeye gömülür. PDF üretilirken ağdan dosya istenmez.
 - Kullanıcının yazdığı her metin HTML'e kaçışlanarak girer.
 
@@ -19,7 +19,7 @@ import json
 import os
 from functools import lru_cache
 
-from sales_partner_core.crm.eposta_sablonu import KLASOR, kacis, selam, t
+from sales_partner_core.crm.eposta_sablonu import KLASOR, KOK_PROJE, kacis, marka, proje_dosyasi, selam, t
 
 YAZI_TIPI_KLASORU = os.path.join(KLASOR, "yazi-tipi")
 # Temel Latin harfleri `RobotoA`, genişletilmiş Latin harfleri `RobotoB` ailesindedir. Türkçe harfler ikincidedir.
@@ -56,17 +56,26 @@ def _gomulu(dosya_yolu: str) -> str:
         return base64.b64encode(dosya.read()).decode("ascii")
 
 
-@lru_cache(maxsize=1)
-def sablon() -> dict:
-    """Belgenin hazır metinleri: başlık, giriş, sayılar, özellikler ve adımlar."""
-    with open(os.path.join(KLASOR, "teklif_sablonu.json"), encoding="utf-8") as dosya:
+@lru_cache(maxsize=None)
+def sablon(proje: str = KOK_PROJE) -> dict:
+    """Projenin belge metinleri: başlık, giriş, sayılar, özellikler ve adımlar."""
+    with open(proje_dosyasi(proje, "teklif_sablonu.json"), encoding="utf-8") as dosya:
         return json.load(dosya)
 
 
-@lru_cache(maxsize=1)
-def logo_verisi() -> str:
-    """Logonun belgeye gömülen hâli."""
-    return "data:image/png;base64," + _gomulu(os.path.join(KLASOR, "segika-logo.png"))
+def renkler(proje: str = KOK_PROJE) -> dict:
+    """Projenin renkleri. Projenin dosyasında olmayan renk ortak renktir."""
+    return {**R, **sablon(proje).get("renk", {})}
+
+
+@lru_cache(maxsize=None)
+def logo_verisi(proje: str = KOK_PROJE) -> str:
+    """Projenin logosunun belgeye gömülen hâli."""
+    return "data:image/png;base64," + _gomulu(proje_dosyasi(proje, f"{proje}-logo.png"))
+
+
+def logo(proje: str, stil_eki: str = "", resim_eki: str = "") -> str:
+    return f'<div class="logo"{stil_eki}><img src="{logo_verisi(proje)}" alt="{kacis(marka(proje))}"{resim_eki}></div>'
 
 
 @lru_cache(maxsize=1)
@@ -79,63 +88,68 @@ def yazi_tipi_css() -> str:
     )
 
 
-@lru_cache(maxsize=1)
-def stil() -> str:
+@lru_cache(maxsize=None)
+def stil(proje: str = KOK_PROJE) -> str:
     """Belgenin stilleri. Sınıf adları kısadır, çünkü belge her önizlemede sunucudan gelir."""
+    r = renkler(proje)
     return f"""{yazi_tipi_css()}
 html,body{{margin:0;padding:0}}
-html{{background:{R["zemin"]}}}
-body{{{INCE};font-size:16px;line-height:26px;color:{R["murekkep"]};background:{R["zemin"]}}}
-.s{{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;background:{R["zemin"]}}}
-.a{{position:relative;width:210mm;min-height:296mm;background:{R["zemin"]};page-break-after:always}}
+html{{background:{r["zemin"]}}}
+body{{{INCE};font-size:16px;line-height:26px;color:{r["murekkep"]};background:{r["zemin"]}}}
+.s{{position:relative;width:210mm;height:297mm;overflow:hidden;page-break-after:always;background:{r["zemin"]}}}
+.a{{position:relative;width:210mm;min-height:296mm;background:{r["zemin"]};page-break-after:always}}
 .son{{page-break-after:auto}}
 .ic{{padding:18mm 18mm 0 18mm}}
 .k{{{KALIN}}}
 h1,h2,h3,p,ul,ol{{margin:0;padding:0}}
-.logo{{display:inline-block;background:{R["yuzey"]};padding:5mm 7mm;border-radius:3mm}}
+.logo{{display:inline-block;background:{r["yuzey"]};padding:5mm 7mm;border-radius:3mm}}
 .logo img{{display:block;width:42mm;height:auto;border:0}}
-.v{{display:inline-block;background:{R["canli"]};color:{R["gece"]};padding:1mm 4mm 2mm 4mm;border-radius:2mm}}
-.d1{{position:absolute;right:-38mm;top:-38mm;width:130mm;height:130mm;border-radius:65mm;background:{R["nane"]}}}
-.d2{{position:absolute;right:24mm;top:74mm;width:22mm;height:22mm;border-radius:14mm;border:2.5mm solid {R["canli"]}}}
-.d3{{position:absolute;right:-22mm;bottom:-22mm;width:90mm;height:90mm;border-radius:45mm;background:{R["gece2"]}}}
-.bant{{position:absolute;left:0;right:0;bottom:0;height:92mm;background:{R["gece"]};color:{R["gece_yazi"]};overflow:hidden}}
-.yan{{position:absolute;left:0;top:0;bottom:0;width:74mm;background:{R["gece"]};color:{R["gece_yazi"]};overflow:hidden}}
+.v{{display:inline-block;background:{r["canli"]};color:{r["gece"]};padding:1mm 4mm 2mm 4mm;border-radius:2mm}}
+.d1{{position:absolute;right:-38mm;top:-38mm;width:130mm;height:130mm;border-radius:65mm;background:{r["nane"]}}}
+.d2{{position:absolute;right:24mm;top:74mm;width:22mm;height:22mm;border-radius:14mm;border:2.5mm solid {r["canli"]}}}
+.d3{{position:absolute;right:-22mm;bottom:-22mm;width:90mm;height:90mm;border-radius:45mm;background:{r["gece2"]}}}
+.bant{{position:absolute;left:0;right:0;bottom:0;height:92mm;background:{r["gece"]};color:{r["gece_yazi"]};overflow:hidden}}
+.yan{{position:absolute;left:0;top:0;bottom:0;width:74mm;background:{r["gece"]};color:{r["gece_yazi"]};overflow:hidden}}
 .sag{{margin-left:74mm;padding:18mm 14mm 0 10mm}}
-.bar{{background:{R["gece"]};color:{R["canli"]};padding:4mm 6mm;{KALIN};font-size:30px;line-height:38px}}
+.bar{{background:{r["gece"]};color:{r["canli"]};padding:4mm 6mm;{KALIN};font-size:30px;line-height:38px}}
 table{{border-collapse:collapse;border-spacing:0}}
 .bilgi{{width:100%;margin-top:6mm}}
 .bilgi td{{padding:0 0 2mm 0;vertical-align:middle;font-size:16px;line-height:24px}}
-.bilgi .e{{width:39mm;color:{R["soluk"]}}}
-.bilgi .d{{background:{R["yuzey"]};padding:2.2mm 4mm;{KALIN};font-size:16px}}
-.kart{{background:{R["yuzey"]};border-radius:3mm;padding:5mm 6mm}}
-.koyu{{background:{R["gece"]};color:{R["gece_yazi"]}}}
+.bilgi .e{{width:39mm;color:{r["soluk"]}}}
+.bilgi .d{{background:{r["yuzey"]};padding:2.2mm 4mm;{KALIN};font-size:16px}}
+.kart{{background:{r["yuzey"]};border-radius:3mm;padding:5mm 6mm}}
+.koyu{{background:{r["gece"]};color:{r["gece_yazi"]}}}
 .ist{{width:100%;margin-top:3mm}}
 .ist td{{width:50%;vertical-align:top;padding:0 0 4mm 0}}
-.sayi{{{KALIN};font-size:27px;line-height:34px;color:{R["yesil"]}}}
+.sayi{{{KALIN};font-size:27px;line-height:34px;color:{r["yesil"]}}}
 .ist .kart{{min-height:27mm;padding:4mm 6mm}}
 .oz{{width:100%;margin-top:6mm}}
 .oz td{{width:50%;vertical-align:top;padding:0 0 4mm 0}}
 .oz .kart{{min-height:28mm;padding:4mm 6mm}}
-.no{{{KALIN};font-size:26px;line-height:32px;color:{R["canli"]}}}
-.kalem{{width:100%;margin-top:5mm;background:{R["yuzey"]}}}
-.kalem th,.kalem td{{padding:3mm 2.5mm;white-space:nowrap;font-size:16px;line-height:24px;text-align:right;vertical-align:top;border-bottom:0.3mm solid {R["cizgi"]}}}
-.kalem th{{{KALIN};background:{R["gece"]};color:{R["gece_yazi"]};border-bottom:0}}
+.no{{{KALIN};font-size:26px;line-height:32px;color:{r["canli"]}}}
+.kalem{{width:100%;margin-top:5mm;background:{r["yuzey"]}}}
+.kalem th,.kalem td{{padding:3mm 2.5mm;white-space:nowrap;font-size:16px;line-height:24px;text-align:right;vertical-align:top;border-bottom:0.3mm solid {r["cizgi"]}}}
+.kalem th{{{KALIN};background:{r["gece"]};color:{r["gece_yazi"]};border-bottom:0}}
 .kalem .u{{text-align:left;white-space:normal}}
-.kalem tr.c td{{background:{R["zemin"]}}}
+.kalem tr.c td{{background:{r["zemin"]}}}
 .top{{width:100%;margin-top:5mm;page-break-inside:avoid}}
 .top td{{vertical-align:top}}
 .tut td{{padding:1.5mm 0;font-size:16px;line-height:24px}}
-.gt{{background:{R["gece"]};color:{R["gece_yazi"]};border-radius:3mm;padding:5mm 6mm;margin-top:3mm}}
-.gt .t{{{KALIN};font-size:36px;line-height:44px;color:{R["canli"]}}}
+.gt{{background:{r["gece"]};color:{r["gece_yazi"]};border-radius:3mm;padding:5mm 6mm;margin-top:3mm}}
+.gt .t{{{KALIN};font-size:36px;line-height:44px;color:{r["canli"]}}}
 .m li{{margin:0 0 2mm 6mm;font-size:16px;line-height:25px}}
 .ad{{width:100%;margin-top:3mm;page-break-inside:avoid}}
 .ad td{{width:25%;vertical-align:top;padding-right:4mm}}
-.alt{{margin-top:8mm;padding-top:5mm;border-top:0.3mm solid {R["cizgi"]};font-size:16px;line-height:24px;color:{R["soluk"]}}}
-.b2{{{KALIN};font-size:30px;line-height:38px;color:{R["murekkep"]}}}
+.alt{{margin-top:8mm;padding-top:5mm;border-top:0.3mm solid {r["cizgi"]};font-size:16px;line-height:24px;color:{r["soluk"]}}}
+.b2{{{KALIN};font-size:30px;line-height:38px;color:{r["murekkep"]}}}
 .b3{{{KALIN};font-size:19px;line-height:26px}}
-.kucuk{{font-size:16px;line-height:24px;color:{R["soluk"]}}}
-.kaynak{{font-size:16px;line-height:22px;color:{R["soluk"]};margin-top:2mm}}
+.kucuk{{font-size:16px;line-height:24px;color:{r["soluk"]}}}
+.kaynak{{font-size:16px;line-height:22px;color:{r["soluk"]};margin-top:2mm}}
 """
+
+
+def kucuk_logo(proje: str) -> str:
+    return logo(proje, ' style="padding:4mm 5mm"', ' style="width:34mm"')
 
 
 def iki(sayi: int) -> str:
@@ -164,26 +178,28 @@ def ikili(hucreler: list[str]) -> str:
     return "".join(satirlar)
 
 
-def kapak(b: dict, s: dict) -> str:
+def kapak(b: dict, s: dict, proje: str) -> str:
+    r = renkler(proje)
     firma = t(b["alici"].get("firma"))
     hitap = f"{firma} için hazırlandı." if firma else "Sizin için hazırlandı."
     return f"""<div class="s" data-sayfa="kapak">
 <div class="d1"></div><div class="d2"></div>
 <div class="ic">
-<div class="logo"><img src="{logo_verisi()}" alt="Segika"></div>
+{logo(proje)}
 <p class="kucuk" style="margin-top:8mm">Teklif numarası: {kacis(b["kod"])}</p>
-<h1 class="k" style="margin-top:34mm;font-size:58px;line-height:70px;color:{R["murekkep"]}">{"<br>".join(kacis(x) for x in s["baslik"])}<br><span class="v">{kacis(s["vurgu"])}</span></h1>
+<h1 class="k" style="margin-top:34mm;font-size:58px;line-height:70px;color:{r["murekkep"]}">{"<br>".join(kacis(x) for x in s["baslik"])}<br><span class="v">{kacis(s["vurgu"])}</span></h1>
 <p style="margin-top:12mm;font-size:24px;line-height:34px">{kacis(hitap)}</p>
 </div>
 <div class="bant"><div class="d3"></div>
 <div style="position:relative;padding:14mm 18mm 0 18mm">
-<p class="k" style="font-size:30px;line-height:40px;color:{R["gece_yazi"]}">“{kacis(s["slogan"])}”</p>
-<p style="margin-top:10mm;font-size:18px;line-height:28px;color:{R["gece_soluk"]}">{kacis(b["tarih"])}<br>{kacis(_yoksa(b.get("gecerlilik"), "Geçerlilik günü belirtilmedi."))}<br>Hazırlayan: {kacis(b["gonderen"]["ad"])}</p>
+<p class="k" style="font-size:30px;line-height:40px;color:{r["gece_yazi"]}">“{kacis(s["slogan"])}”</p>
+<p style="margin-top:10mm;font-size:18px;line-height:28px;color:{r["gece_soluk"]}">{kacis(b["tarih"])}<br>{kacis(_yoksa(b.get("gecerlilik"), "Geçerlilik günü belirtilmedi."))}<br>Hazırlayan: {kacis(b["gonderen"]["ad"])}</p>
 </div></div>
 </div>"""
 
 
-def ozet(b: dict, s: dict) -> str:
+def ozet(b: dict, s: dict, proje: str) -> str:
+    r = renkler(proje)
     firma = t(b["alici"].get("firma"))
     toplamlar = b["toplamlar"]
     satirlar = [
@@ -199,6 +215,7 @@ def ozet(b: dict, s: dict) -> str:
     bilgi = "".join(
         f'<tr><td class="e">{kacis(e)}</td><td><div class="d">{kacis(d)}</div></td></tr>' for e, d in satirlar
     )
+    neden = s.get("neden_basligi", "Neden Segika?")
     istatistikler = ikili(
         [
             f'<div class="kart"><p class="sayi">{kacis(i["deger"])}</p>'
@@ -209,29 +226,30 @@ def ozet(b: dict, s: dict) -> str:
     return f"""<div class="s" data-sayfa="ozet">
 <div class="yan"><div class="d3"></div>
 <div style="position:relative;padding:18mm 9mm 0 12mm">
-<div class="logo" style="padding:4mm 5mm"><img src="{logo_verisi()}" alt="Segika" style="width:34mm"></div>
-<p class="k" style="margin-top:22mm;font-size:24px;line-height:32px;color:{R["canli"]}">FİYAT TEKLİFİ</p>
+{kucuk_logo(proje)}
+<p class="k" style="margin-top:22mm;font-size:24px;line-height:32px;color:{r["canli"]}">FİYAT TEKLİFİ</p>
 <p class="k" style="margin-top:4mm;font-size:20px;line-height:28px">{kacis(firma or "Size özel")}</p>
-<p style="margin-top:14mm;font-size:17px;line-height:27px;color:{R["gece_yazi"]}">{"<br><br>".join(kacis(x) for x in s["giris"])}</p>
+<p style="margin-top:14mm;font-size:17px;line-height:27px;color:{r["gece_yazi"]}">{"<br><br>".join(kacis(x) for x in s["giris"])}</p>
 </div></div>
 <div class="sag">
 <p class="b2">Size özel</p>
 <div class="bar" style="margin-top:2mm">Fiyat teklifimiz</div>
 <p class="k" style="margin-top:8mm;font-size:19px;line-height:28px">{kacis(selam(b["alici"].get("ad")))}</p>
 <table class="bilgi" style="margin-top:4mm">{bilgi}</table>
-<p class="b3" style="margin-top:5mm">Neden Segika?</p>
+<p class="b3" style="margin-top:5mm">{kacis(neden)}</p>
 <table class="ist">{istatistikler}</table>
 <p class="kaynak">{kacis(s["istatistik_kaynagi"])}</p>
 </div>
 </div>"""
 
 
-def ozellikler(s: dict) -> str:
+def ozellikler(s: dict, proje: str) -> str:
+    r = renkler(proje)
     kartlar = []
     for i, o in enumerate(s["ozellikler"]):
         ilk_kart = i == 0
-        canli = f' style="color:{R["canli"]}"' if ilk_kart else ""
-        acik = f";color:{R['gece_yazi']}" if ilk_kart else ""
+        canli = f' style="color:{r["canli"]}"' if ilk_kart else ""
+        acik = f";color:{r['gece_yazi']}" if ilk_kart else ""
         kartlar.append(
             f'<div class="kart{" koyu" if ilk_kart else ""}"><p class="no">{iki(i + 1)}</p>'
             f'<p class="b3"{canli}>{kacis(o["baslik"])}</p>'
@@ -240,14 +258,14 @@ def ozellikler(s: dict) -> str:
     ilk, *kalan = s["ozellik_basligi"].split(" ")
     return f"""<div class="s" data-sayfa="ozellikler">
 <div class="ic" style="padding-top:14mm">
-<div class="logo" style="padding:4mm 5mm"><img src="{logo_verisi()}" alt="Segika" style="width:34mm"></div>
+{kucuk_logo(proje)}
 <h2 class="k" style="margin-top:7mm;font-size:36px;line-height:46px"><span class="v">{kacis(ilk)}</span> {kacis(" ".join(kalan))}</h2>
 <table class="oz">{ikili(kartlar)}</table>
 </div>
 </div>"""
 
 
-def hesap(b: dict, s: dict) -> str:
+def hesap(b: dict, s: dict, proje: str) -> str:
     # Teklifte iskonto var mı? Çağıran toplam iskonto tutarına bakar. Alan verilmezse iskonto var sayılır.
     # İskonto yoksa iskonto sütunu çizilmez. Çağıran toplamlara da iskonto satırı koymaz.
     iskonto_var = b.get("iskonto_var") is not False
@@ -285,7 +303,7 @@ def hesap(b: dict, s: dict) -> str:
     )
     return f"""<div class="a son" data-sayfa="hesap">
 <div class="ic" style="padding-top:11mm;padding-bottom:4mm">
-<div class="logo" style="padding:4mm 5mm"><img src="{logo_verisi()}" alt="Segika" style="width:34mm"></div>
+{kucuk_logo(proje)}
 <h2 class="k" style="margin-top:6mm;font-size:36px;line-height:46px">Teklifin <span class="v">hesabı</span></h2>
 <table class="kalem">
 <thead><tr>{baslik_satiri}</tr></thead>
@@ -322,7 +340,8 @@ def teklif_belgesi(b: dict) -> str:
     Hesap sayfası uzun teklifte kendiliğinden ikinci sayfaya taşar.
     `b["sablon"]` verilirse hazır metinler oradan okunur.
     """
-    s = b.get("sablon") or sablon()
+    proje = b.get("proje") or KOK_PROJE
+    s = b.get("sablon") or sablon(proje)
     return f"""<!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{kacis(b["kod"])}</title><style>{stil()}</style></head>
-<body>{kapak(b, s)}{ozet(b, s)}{ozellikler(s)}{hesap(b, s)}</body></html>"""
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{kacis(b["kod"])}</title><style>{stil(proje)}</style></head>
+<body>{kapak(b, s, proje)}{ozet(b, s, proje)}{ozellikler(s, proje)}{hesap(b, s, proje)}</body></html>"""

@@ -446,7 +446,7 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
             },
         }
     if form == "eposta":
-        return _eposta_semasi()
+        return _eposta_semasi(secenekler.get("metin_projesi") or eposta_sablonu.KOK_PROJE)
     if form == "eposta-imza":
         return {
             "type": "object",
@@ -658,8 +658,8 @@ def _coklu_secim(baslik: str, secenekler: list[dict], sira: float, ek: dict | No
     }
 
 
-def _eposta_semasi() -> dict:
-    veri = eposta_sablonu.veri()
+def _eposta_semasi(proje: str) -> dict:
+    veri = eposta_sablonu.veri(proje)
     en_cok = veri["en_cok_kart"]
     return {
         "type": "object",

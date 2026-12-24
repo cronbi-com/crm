@@ -14,7 +14,8 @@ import frappe
 
 from sales_partner_core import sinama
 from sales_partner_core.bicim import kucuk
-from sales_partner_core.crm import destek, kayitlar
+from sales_partner_core.crm import destek, kayitlar, liste_sayfalari
+from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.test_bugun_dashboard import DIGER_ORTAK, ROLLER, OzetTesti
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP
 from sales_partner_core.crm.test_proje_yalitimi import GIZLI, YalitimTesti
@@ -109,6 +110,43 @@ class TestSayfasizListe(ListeTesti):
             self.assertEqual(sira, sorted(sira), liste)
             sayfali, _ = self.butun_sayfalar(SAHIP, liste, 4)
             self.assertEqual(sayfali, kayitlar_, liste)
+
+
+class TestAzOkuma(ListeTesti):
+    """Aday listesi okunmadan bulunan kayıt, bütün liste okunduğunda bulunan kayıtla aynıdır."""
+
+    def test_tek_aday_ve_bagli_kayitlar_butun_listeyle_aynidir(self):
+        for kullanici in (SAHIP, LIDER, ORTAK):
+            frappe.set_user(kullanici)
+            b = crm_baglami()
+            tam, az = Depo(b), Depo(b)
+            self.assertTrue(tam.adaylar)
+            for ad in ("gorevler", "notlar", "hareketler"):
+                self.assertEqual(getattr(az, ad), getattr(tam, ad), (kullanici, ad))
+            frappe.set_user(SAHIP)
+            kodlar = [a["kod"] for a in Depo(crm_baglami()).adaylar]
+            frappe.set_user(kullanici)
+            for kod in (*kodlar, "ADY-9999", "ady-0001", None, "", {"a": 1}):
+                self.assertEqual(az.bul("aday", kod), tam.bul("aday", kod), (kullanici, kod))
+            self.assertNotIn("adaylar", az.__dict__, "Aday listesinin tamamı okundu.")
+            self.assertEqual(destek.talep_deposu(az).satirlar, destek.talep_deposu(tam).satirlar, kullanici)
+            self.assertNotIn("adaylar", az.__dict__, "Destek talepleri aday listesinin tamamını okudu.")
+            for (tablo, ad), kayit in tam._addan.items():
+                self.assertEqual(az.adindan(tablo, ad), kayit)
+            # Aday listesi sonradan okunursa eski kısa okuma yanıtı eksiltmez.
+            sonra = Depo(b)
+            self.assertEqual(sonra.notlar, tam.notlar)
+            self.assertTrue(sonra.adaylar)
+            self.assertEqual(sonra.gorevler, tam.gorevler)
+            self.assertEqual(sonra.hareketler, tam.hareketler)
+
+    def test_gorusulmemis_aday_sayisi_listeyle_aynidir(self):
+        for kullanici in (SAHIP, LIDER, ORTAK):
+            frappe.set_user(kullanici)
+            b = crm_baglami()
+            liste = kayitlar.aday_listesi(b, "yeni")["adaylar"]
+            beklenen = sum(1 for a in liste if not a["son_temas_tarihi"])
+            self.assertEqual(liste_sayfalari.gorusulmemis_aday_sayisi(b), beklenen, kullanici)
 
 
 class TestSayfalar(ListeTesti):

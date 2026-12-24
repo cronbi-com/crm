@@ -205,10 +205,17 @@ def imza_bul(b: Baglam, ayar) -> dict:
     }
 
 
+def metin_projesi(proje: str | None) -> str:
+    """Metni, logosu ve renkleri kullanılacak proje. Örnek veride bütün projeler ön yüzün örnek metnini kullanır."""
+    from sales_partner_core.crm.yollar import ornek_veri_mi
+
+    return sablon.KOK_PROJE if ornek_veri_mi() else proje
+
+
 def imza_kurumu(b: Baglam, ayar) -> str:
     """Destek yanıtının imzasındaki kurum adı. Hazır metni olmayan projede ayardaki firma ya da proje adı yazılır."""
     if hazir_metin_var(b.proje):
-        return "Segika"
+        return sablon.marka(metin_projesi(b.proje))
     return ayar.firma_adi or frappe.db.get_value("SP Proje", b.proje, "ad") or ""
 
 
@@ -431,15 +438,8 @@ def _mailgun_alanini_dene(belge, api_key: str) -> tuple[str, str]:
 
 def secenekler(b: Baglam) -> dict:
     if not hazir_metin_var(b.proje):
-        return {
-            "kitleler": [],
-            "kartlar": [],
-            "urunler": [],
-            "en_cok_kart": sablon.veri()["en_cok_kart"],
-            "gonderim_hazir": False,
-            "gonderim_cumlesi": METIN_YOK_CUMLESI,
-        }
-    veri = sablon.veri()
+        return {"kitleler": [], "kartlar": [], "urunler": [], "en_cok_kart": 0, "gonderim_hazir": False, "gonderim_cumlesi": METIN_YOK_CUMLESI}
+    veri = sablon.veri(metin_projesi(b.proje))
     hazir = hazir_mi(ayar_belgesi(b.proje))
     return {
         "kitleler": [dict(k) for k in veri["kitleler"]],
@@ -503,7 +503,7 @@ def gun_farki(ilk: str, son: str | None) -> str | None:
     return f"{gun} gün" if gun >= 0 else None
 
 
-def belge_girdisi(teklif: dict, alici: dict, gonderen: dict, ayar) -> dict:
+def belge_girdisi(proje: str, teklif: dict, alici: dict, gonderen: dict, ayar) -> dict:
     """Teklif belgesinin içeriği. E-posta eki ve PDF ucu aynı içeriği kullanır.
 
     `gonderen` oturumdaki kullanıcının imzasıdır: ad, unvan, telefon ve e-posta.
@@ -518,6 +518,7 @@ def belge_girdisi(teklif: dict, alici: dict, gonderen: dict, ayar) -> dict:
     # İskonto yoksa belgede iskonto sütunu ve iskonto satırı olmaz.
     iskonto_var = teklif["iskonto_tutari"] > 0
     return {
+        "proje": proje,
         "kod": teklif["kod"],
         "tarih": f"{gun_metni(teklif['olusturma_tarihi'])} günü",
         "alici": {"ad": alici["ad"], "firma": alici["firma"]},
@@ -574,10 +575,10 @@ def hazirla(b: Baglam, govde) -> dict:
     girdi_alici = {"ad": alici["ad"], "unvan": alici["unvan"], "firma": alici["firma"]}
 
     if tur == "tanitim":
-        _, mesaj = semayla_dogrula(form_semasi("eposta", {}), gelen)
+        _, mesaj = semayla_dogrula(form_semasi("eposta", {"metin_projesi": metin_projesi(b.proje)}), gelen)
         if mesaj:
             raise alan_hatasi(mesaj)
-        veri = sablon.veri()
+        veri = sablon.veri(metin_projesi(b.proje))
         kitle = next((k for k in veri["kitleler"] if k["kod"] == gelen.get("kitle")), None)
         if not kitle:
             raise alan_hatasi("Alıcı kitlesini seçin.")
@@ -588,8 +589,10 @@ def hazirla(b: Baglam, govde) -> dict:
         if len(kartlar) > veri["en_cok_kart"]:
             raise alan_hatasi(f"En çok {veri['en_cok_kart']} kart seçin.")
         girdi = {
+            "proje": metin_projesi(b.proje),
             "alici": girdi_alici,
             "konu": metin(gelen.get("konu")) or kitle["konu"],
+            "kitle": kitle["kod"],
             "talep": gelen.get("talep") is True,
             "giris": metin(gelen.get("giris")) or kitle["giris"],
             "kapanis": metin(gelen.get("kapanis")) or kitle["kapanis"],
@@ -610,6 +613,7 @@ def hazirla(b: Baglam, govde) -> dict:
             raise alan_hatasi(mesaj)
         birim = teklif["para_birimi"]
         girdi = {
+            "proje": metin_projesi(b.proje),
             "alici": girdi_alici,
             "konu": metin(gelen.get("konu")) or f"Fiyat teklifiniz ({teklif['kod']})",
             "talep": False,
@@ -629,7 +633,7 @@ def hazirla(b: Baglam, govde) -> dict:
             "gonderen": gonderen,
         }
         sonuc["teklif"] = teklif
-        sonuc["belge"] = belge_girdisi(teklif, alici, gonderen, ayar)
+        sonuc["belge"] = belge_girdisi(metin_projesi(b.proje), teklif, alici, gonderen, ayar)
         ekler = [
             {
                 "ad": f"Teklif-{teklif['kod']}.pdf",
@@ -696,7 +700,7 @@ def teklif_belgesi_html(b: Baglam, d: Depo, teklif: dict) -> str:
     kisi = d.bul("kisi", firsat["kisi_kodu"]) if firsat["kisi_kodu"] else None
     alici = {"ad": kisi["ad"] if kisi else "", "firma": gorunen_ad(d, "kurum", firsat["kurum_kodu"]) or ""}
     ayar = ayar_belgesi(b.proje)
-    return belge_sablonu.teklif_belgesi(belge_girdisi(teklif, alici, imza_bul(b, ayar), ayar))
+    return belge_sablonu.teklif_belgesi(belge_girdisi(metin_projesi(b.proje), teklif, alici, imza_bul(b, ayar), ayar))
 
 
 # --- Gönderim ------------------------------------------------------------------------

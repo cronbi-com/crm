@@ -8,6 +8,7 @@ Araçlar yalnız dört tanedir: `ozet_getir`, `hakedis_acikla`, `senaryo_calisti
 
 import re
 
+from sales_partner_core import kararlar
 from sales_partner_core import ornek_veri as v
 from sales_partner_core.baglam import Baglam
 from sales_partner_core.bicim import ay_metni, ayin_son_gunu, gun_metni, kucuk, odeme_tarihi, tutar_metni
@@ -38,7 +39,7 @@ def oneriler(b: Baglam) -> list:
 
 def zaman() -> str:
     """Örnek verinin bugünü. Kartlardaki ve bitiş olayındaki zaman budur."""
-    return v.bugun()
+    return kararlar.bugun()
 
 
 def _iceriyor(metin: str, sozler) -> bool:
@@ -79,8 +80,14 @@ def _adim(arac, aciklama, girdi, sonuc, durum="tamamlandi") -> dict:
 # Araç: ozet_getir
 
 
+def bekleyen_kararlar(proje: str) -> list[dict]:
+    """Örnek veride dosyadaki kararlar, gerçek sitede kuyruktaki gerçek kararlar."""
+    kaynak = dosya_kararlari if kararlar.ornek_veri_mi() else kararlar.proje_kararlari
+    return [k for k in kaynak(proje) if k["durum"] == "bekliyor"]
+
+
 def _karar_cevabi(b: Baglam, girdi: dict) -> dict:
-    bekleyen = [k for k in dosya_kararlari(b.proje) if k["durum"] == "bekliyor"]
+    bekleyen = bekleyen_kararlar(b.proje)
     sonuc = f"{bekleyen_karar_sayisi(b.proje)} karar onay bekliyor."
     if not bekleyen:
         return _cevap("Bekleyen karar yok.", [_adim("ozet_getir", "Yönetim özeti okundu.", girdi, sonuc)], [], [])
@@ -220,7 +227,8 @@ def _ozet_getir(b: Baglam, kapsam: dict, soru: str) -> dict:
 def _hakedis_acikla(b: Baglam, kapsam: dict) -> dict:
     ay = kapsam["ay"]
     ortak = kapsam["ortak_kodu"] if b.personel else (b.ortak_kodu or "")
-    satirlar = [s for s in gorunum(b).butun_satirlar if s["ay"] == ay and (ortak is None or s["ortak_kodu"] == ortak)]
+    g = gorunum(b)
+    satirlar = [s for s in g.butun_satirlar if s["ay"] == ay and (ortak is None or s["ortak_kodu"] == ortak)]
     girdi = {"ay": ay}
     if kapsam["ortak_kodu"]:
         girdi["ortak_kodu"] = kapsam["ortak_kodu"]
@@ -236,10 +244,10 @@ def _hakedis_acikla(b: Baglam, kapsam: dict) -> dict:
     iz = satir["iz"]
     ozet_cumlesi = iz[-1]["aciklama"] if iz else ""
     adres = f"/hakedis/{satir['ay']}/satir/{satir['id']}"
-    ortak_adi = v.ortak_haritasi().get(satir["ortak_kodu"], {}).get("ad", satir["ortak_kodu"])
+    ortak_adi = g.ortaklar.get(satir["ortak_kodu"], {}).get("ad", satir["ortak_kodu"])
     tutar = tutar_metni(satir["hakedis"])
     baslik = f"{ortak_adi} için {tutar} hakediş" if b.personel else f"{tutar} hakedişinizin açıklaması"
-    kural_surumu = v.meta()["kural_surumu"]
+    kural_surumu = satir.get("kural_surumu") or (v.meta()["kural_surumu"] if kararlar.ornek_veri_mi() else "")
     return _cevap(
         f"En son tutar {tutar}. {ozet_cumlesi} Adımlar aşağıdaki kartta.",
         [_adim("hakedis_acikla", "Hakediş satırının hesap izi okundu.", girdi, f"{len(iz)} adımlık iz bulundu.")],

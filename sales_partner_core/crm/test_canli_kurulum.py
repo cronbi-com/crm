@@ -435,9 +435,11 @@ class TestEskiVeri(CanliTesti):
             durum, liste = self.istek(SAHIP, "GET", "crm/adaylar")
             self.assertIn(kod, [a["kod"] for a in liste["adaylar"]])
             self.assertLessEqual(len(liste["adaylar"]), 5)
-            # En eski aday artık listede yoktur ve sayfası bulunamaz.
+            # En eski aday artık listede yoktur. Kodu bilinen kayıt sınıra takılmaz ve sayfası açılır.
             en_eski = frappe.db.sql("select sp_kod from `tabCRM Lead` where sp_kod is not null order by creation asc, name asc limit 1")[0][0]
-            self.assertEqual(self.istek(SAHIP, "GET", f"crm/adaylar/{en_eski}")[0], 404)
+            self.assertNotIn(en_eski, [a["kod"] for a in liste["adaylar"]])
+            durum, ayrinti = self.istek(SAHIP, "GET", f"crm/adaylar/{en_eski}")
+            self.assertEqual([durum, ayrinti["aday"]["kod"]], [200, en_eski])
         self.assertGreaterEqual(sabitler.KAYIT_SINIRI, 20000)
 
 

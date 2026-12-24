@@ -1,0 +1,108 @@
+{
+  "renk": {
+    "gece": "#232323",
+    "gece2": "#353431",
+    "murekkep": "#232323",
+    "soluk": "#55524b",
+    "gece_yazi": "#ffffff",
+    "gece_soluk": "#d6d1c6",
+    "yesil": "#8a5300",
+    "canli": "#ffc107",
+    "nane": "#ffefbf",
+    "zemin": "#f7f6f3",
+    "cizgi": "#e2dfd8"
+  },
+  "baslik": [
+    "Toptan Ticaret",
+    "Pazaryeri"
+  ],
+  "vurgu": "Fiyat Teklifi",
+  "slogan": "Listeleyin, satın, sevk edin.",
+  "giris": [
+    "iStoc, üreticileri ve toptancıları kurumsal alıcılarla buluşturan bir toptan ticaret pazaryeridir.",
+    "Ürünlerinizi listeler, siparişleri ve sevkiyatı tek panelden yönetirsiniz.",
+    "Size özel fiyat teklifimizi bu belgede bulacaksınız."
+  ],
+  "neden_basligi": "Neden iStoc?",
+  "istatistikler": [
+    {
+      "deger": "Şu an yok",
+      "aciklama": "satış komisyonu"
+    },
+    {
+      "deger": "14 gün",
+      "aciklama": "ücretsiz deneme süresi"
+    },
+    {
+      "deger": "4 dakika",
+      "aciklama": "ortalama başvuru süresi"
+    },
+    {
+      "deger": "2 iş günü",
+      "aciklama": "ortalama onay süresi"
+    }
+  ],
+  "istatistik_kaynagi": "Kaynak: istoc.com satıcı sayfası, Aralık 2026.",
+  "ozellik_basligi": "iStoc ile neler yaparsınız?",
+  "ozellikler": [
+    {
+      "baslik": "Mağaza sayfası",
+      "metin": "Ürünleriniz ve şirket bilginiz kendi mağaza sayfanızda görünür."
+    },
+    {
+      "baslik": "Toplu ürün yükleme",
+      "metin": "Ürün listenizi CSV dosyasıyla tek seferde yüklersiniz."
+    },
+    {
+      "baslik": "Sipariş yönetimi",
+      "metin": "Gelen siparişleri satıcı panelinden izler ve yanıtlarsınız."
+    },
+    {
+      "baslik": "Fiyat teklifi talepleri",
+      "metin": "Alıcının teklif talebini panelde görür ve fiyat verirsiniz."
+    },
+    {
+      "baslik": "Mesajlaşma",
+      "metin": "Alıcıyla aynı panelden yazışırsınız."
+    },
+    {
+      "baslik": "Sevkiyat takibi",
+      "metin": "Siparişin sevkiyat durumunu panelden izlersiniz."
+    },
+    {
+      "baslik": "Çoklu dil",
+      "metin": "Ürün sayfalarınız birden çok dilde açılır. Dil sayısı pakete göre değişir."
+    },
+    {
+      "baslik": "Satıcı doğrulama",
+      "metin": "iStoc şirket belgelerinizi inceler. Alıcı doğrulanmış satıcıyı görür."
+    },
+    {
+      "baslik": "Satış raporları",
+      "metin": "Satış ve ziyaretçi bilgilerinizi panelde görürsünüz."
+    },
+    {
+      "baslik": "Ekip kullanıcıları",
+      "metin": "Ekibiniz aynı mağazayı kendi hesabıyla yönetir. Kişi sayısı pakete göre değişir."
+    }
+  ],
+  "adimlar": [
+    {
+      "baslik": "Onay",
+      "metin": "Teklifi onaylarsınız."
+    },
+    {
+      "baslik": "Başvuru",
+      "metin": "Şirket bilginizi girersiniz."
+    },
+    {
+      "baslik": "Listeleme",
+      "metin": "Ürünlerinizi yüklersiniz."
+    },
+    {
+      "baslik": "Satış",
+      "metin": "Siparişleri panelden yönetirsiniz."
+    }
+  ],
+  "kapanis": "Sorularınız için bize her zaman yazabilirsiniz."
+}

@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 
+from sales_partner_core import kararlar
 from sales_partner_core.asistan import kurallar as k
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import ay_metni, tutar_metni
@@ -83,7 +84,7 @@ class Okuyucu:
             "arac": ad,
             "aciklama": aciklama,
             "durum": "basladi",
-            "girdi": {str(a): str(d) for a, d in girdi.items() if d not in (None, "")},
+            "girdi": {str(a): kisisel_maskele(str(d)) for a, d in girdi.items() if d not in (None, "")},
             "sonuc": "",
         }
         self.adimlar.append(adim)
@@ -130,7 +131,8 @@ class Okuyucu:
         for s in sonuclar[:SAYFA_BOYUTU]:
             if s["tur"] in KAYIT_ADRESLERI:
                 self._kayit_gordu(s["tur"], s["kod"], s["ad"])
-        return {"toplam": len(sonuclar), "sonuclar": sonuclar[:SAYFA_BOYUTU]}, f"{len(sonuclar)} kayıt bulundu."
+        satirlar = [{ad: kisisel_maskele(d) for ad, d in s.items()} for s in sonuclar[:SAYFA_BOYUTU]]
+        return {"toplam": len(sonuclar), "sonuclar": satirlar}, f"{len(sonuclar)} kayıt bulundu."
 
     def _listele(self, girdi: dict) -> tuple:
         from sales_partner_core.crm import liste_sayfalari as ls
@@ -262,7 +264,7 @@ class Okuyucu:
     def _kararlar(self, girdi: dict) -> tuple:
         _, sonuc = self._kuraldan(k._karar_cevabi(self.b, {"proje": self.b.proje}))
         alanlar = ("baslik", "aciklama", "etki_tutari", "son_tarih")
-        bekleyen = [x for x in k.dosya_kararlari(self.b.proje) if x["durum"] == "bekliyor"]
+        bekleyen = k.bekleyen_kararlar(self.b.proje)
         return {"toplam": len(bekleyen), "kararlar": [{ad: x[ad] for ad in alanlar if x.get(ad) is not None} for x in bekleyen]}, sonuc
 
     # --- Araç listesi --------------------------------------------------------------------
@@ -310,6 +312,9 @@ class Okuyucu:
                  "Kadrolu uzman priminde bugünkü kural ile hazır senaryonun farkı. Yalnız prim kuralı değişirse ne olur sorularında kullanın.",
                  _nesne({}), lambda g: self._kuraldan(k._senaryo_calistir(self.b))),
             ]  # fmt: skip
+        if not kararlar.ornek_veri_mi():
+            # Hazır senaryo yalnız örnek veri dosyasındadır. Gerçek sitede model uydurma tutar okumaz.
+            tanimlar = [t for t in tanimlar if t[0] != "prim_senaryosu"]
         return {
             ad: AracTanimi(Arac(ad, tarif, sema), lambda girdi, ad=ad, aciklama=aciklama, is_=is_: self._calistir(ad, aciklama, is_, girdi))
             for ad, aciklama, tarif, sema, is_ in tanimlar

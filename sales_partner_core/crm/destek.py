@@ -256,6 +256,17 @@ class Talepler:
         self.b = d.b
         self.simdi = simdi()
         self._adres_projeleri: dict[str, set] = {}
+        # Taleplerle ilgili adaylar. Aday listesinin tamamı okunmadıysa `satirlar` bu listeyi doldurur.
+        self._secilen_adaylar: list[dict] | None = None
+
+    @property
+    def _adaylar(self) -> list[dict]:
+        return self.d.adaylar if self._secilen_adaylar is None else self._secilen_adaylar
+
+    @cached_property
+    def _addan(self) -> dict[tuple[str, str], dict]:
+        """(Frappe tablosu, kayıt adı) -> taleplerin gösterebileceği görünen kayıt."""
+        return self.d._addan if self._secilen_adaylar is None else self.d.adaylarla(self._secilen_adaylar)
 
     @cached_property
     def durum_kayitlari(self) -> list:
@@ -283,7 +294,7 @@ class Talepler:
     @cached_property
     def _musteri_adresleri(self) -> set[str]:
         """Kullanıcının görebildiği kişilerin ve adayların e-posta adresleri."""
-        kayitlar = [*self.d.kisiler, *self.d.adaylar]
+        kayitlar = [*self.d.kisiler, *self._adaylar]
         return {kucuk(k["eposta"]) for k in kayitlar if k["eposta"]}
 
     def _projede(self, s, atananlar: list[str]) -> bool:
@@ -299,7 +310,7 @@ class Talepler:
             return s.sp_proje == self.b.proje
         baglar = (("Contact", s.sp_kisi), ("CRM Organization", s.sp_kurum), ("CRM Deal", s.sp_firsat), ("CRM Lead", s.sp_aday))
         if any(ad for _, ad in baglar):
-            return any(ad and (tablo, ad) in self.d._addan for tablo, ad in baglar)
+            return any(ad and (tablo, ad) in self._addan for tablo, ad in baglar)
         rehber = self.d.kisi_rehberi
         if atananlar:
             return any(rehber.projesi(k) == self.b.proje for k in atananlar)
@@ -348,7 +359,7 @@ class Talepler:
         if any(ad for _, ad in baglar):
             # Bağı olan talebi bağlı kaydın sahibi görür. E-posta eşleşmesi bağın önüne geçmez.
             # Aksi hâlde ortak, başkasının müşterisinin adresiyle aday açıp o müşterinin talebini görürdü.
-            return any(ad and (tablo, ad) in self.d._addan for tablo, ad in baglar)
+            return any(ad and (tablo, ad) in self._addan for tablo, ad in baglar)
         # Bağı olmayan talep e-postayla ya da Helpdesk ekranından açılmıştır. Müşterinin adresi eşlenir.
         return self._adresle_gorunur(s)
 
@@ -357,7 +368,7 @@ class Talepler:
         """Kayıt türü -> e-posta adresi -> görünen ilk kayıt. Dizin bir kez kurulur."""
         dizin: dict[str, dict[str, dict]] = {"kisi": {}, "aday": {}}
         for tur, kayitlar in dizin.items():
-            for k in self.d.liste(tur):
+            for k in self._adaylar if tur == "aday" else self.d.kisiler:
                 if k["eposta"]:
                     kayitlar.setdefault(kucuk(k["eposta"]), k)
         return dizin
@@ -386,6 +397,9 @@ class Talepler:
             order_by="creation desc, name desc",
             limit=OKUMA_SINIRI,
         )
+        self._secilen_adaylar = self.d.aday_sec(
+            {s.sp_aday for s in ham if s.sp_aday}, {kucuk(s.raised_by.strip()) for s in ham if s.raised_by and s.raised_by.strip()}
+        )
         gorunen = []
         for s in ham:
             atananlar = _atananlar(s.get("_assign"))
@@ -403,10 +417,10 @@ class Talepler:
         sonuc = []
         for s, atananlar in gorunen:
             adres = _adres(s.raised_by)
-            kisi = self.d._addan.get(("Contact", s.sp_kisi)) if s.sp_kisi else self._eslesen("kisi", adres)
-            aday = self.d._addan.get(("CRM Lead", s.sp_aday)) if s.sp_aday else self._eslesen("aday", adres)
-            firsat = self.d._addan.get(("CRM Deal", s.sp_firsat)) if s.sp_firsat else None
-            kurum = self.d._addan.get(("CRM Organization", s.sp_kurum)) if s.sp_kurum else None
+            kisi = self._addan.get(("Contact", s.sp_kisi)) if s.sp_kisi else self._eslesen("kisi", adres)
+            aday = self._addan.get(("CRM Lead", s.sp_aday)) if s.sp_aday else self._eslesen("aday", adres)
+            firsat = self._addan.get(("CRM Deal", s.sp_firsat)) if s.sp_firsat else None
+            kurum = self._addan.get(("CRM Organization", s.sp_kurum)) if s.sp_kurum else None
             if not kurum and kisi and kisi.get("kurum_kodu"):
                 kurum = self.d.bul("kurum", kisi["kurum_kodu"])
             musteri_adi = (
@@ -510,8 +524,8 @@ class Talepler:
         """
         kisiler = {s.sp_kisi or (s.contact if self.b.personel else None) for s in satirlar}
         kisiler.discard(None)
-        kisiler = {ad for ad in kisiler if ("Contact", ad) not in self.d._addan}
-        adaylar = {s.sp_aday for s in satirlar if s.sp_aday and ("CRM Lead", s.sp_aday) not in self.d._addan}
+        kisiler = {ad for ad in kisiler if ("Contact", ad) not in self._addan}
+        adaylar = {s.sp_aday for s in satirlar if s.sp_aday and ("CRM Lead", s.sp_aday) not in self._addan}
         kisi_adlari, aday_adlari = {}, {}
         if kisiler:
             # Sistem işi: talebi gören kullanıcı müşterinin adını da görür. Yanıta yalnız ad çıkar.
@@ -1127,7 +1141,7 @@ def talep_guncelle(b: Baglam, kod: str, govde) -> dict:
 # --- Yazma: yanıt ve iç not ---------------------------------------------------------------
 
 
-def _yanit_govdesi(alici_adi: str, metin: str, gonderen: dict, kurum: str = "Segika") -> tuple[str, str]:
+def _yanit_govdesi(alici_adi: str, metin: str, gonderen: dict, kurum: str) -> tuple[str, str]:
     """Yanıt e-postasının HTML ve düz metin gövdesi: selam, yanıt ve imza."""
     selam = sablon.selam(alici_adi)
     imza = sablon.imza(gonderen, kurum)

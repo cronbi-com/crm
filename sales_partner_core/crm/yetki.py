@@ -287,7 +287,7 @@ class Kisiler:
 
     @cached_property
     def ekip(self) -> set[str]:
-        """Ağ liderinin liderliğini yaptığı etkin satış ekiplerinin üyeleri. Lider kendisi listede yoktur.
+        """Ağ liderinin liderliğini yaptığı etkin satış ekiplerinin kendi projesindeki üyeleri. Lider listede yoktur.
 
         Ekipler tradehub_core'un `Sales Team` tablosundadır. Tablo yoksa ya da rol ağ lideri değilse küme boştur.
         """
@@ -303,7 +303,8 @@ class Kisiler:
             pluck="agent",
             limit=5000,
         )
-        return {u for u in uyeler if u and u != self.b.kullanici}
+        # Satış ekibi projeyi denetlemez. Öteki projenin satışçısı ekipte olsa da kayıtları lidere açılmaz.
+        return {u for u in uyeler if u and u != self.b.kullanici and self.projesi(u) == self.b.proje}
 
     def ekip_kaydi(self, sahip: str | None) -> bool:
         """Kayıt, ağ liderinin ekibindeki bir üyenin kaydı mı?"""

@@ -22,13 +22,21 @@ import frappe
 from frappe.utils import cint, now_datetime
 
 from sales_partner_core import kararlar
-from sales_partner_core.asistan import canli, gercek, kurallar, yapay_zeka
+from sales_partner_core.asistan import canli, gercek, kurallar
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, denetim_yaz
 from sales_partner_core.yapay_zeka import asistan_uyumu, cagri
 from sales_partner_core.yapay_zeka.cekirdek import hatalar
 from sales_partner_core.yapay_zeka.cekirdek import uretim as uretim_bilgisi
 
+try:
+    from sales_partner_core.asistan import yapay_zeka
+except ImportError:
+    # TradeHub içindeki kopyada bu dosya yoktur. Orada yalnız ekrandaki anahtarlar kullanılır.
+    yapay_zeka = None
+
 BITMIS = ("tamam", "durduruldu", "hata")
+# Yapay zekâ cevabı kurallı cevaptan uzun sürer. Kuyruk sınırı modelin süre sınırından uzundur.
+IS_SINIRI = 300
 # Modele giden önceki soru ve cevap sayısı.
 GECMIS_EN_COK = 4
 # Yapay zekâ cevabı kurallı cevaptan uzun sürer. Kuyruk sınırı yapay zekânın süre sınırından uzundur.
@@ -88,15 +96,15 @@ def _metin_parcalari(metin: str) -> list[str]:
 
 
 def _sahip_mi(c, b: Baglam) -> bool:
-    return c.kullanici == b.kullanici and c.proje == b.proje and c.rol == b.rol
+    # Kullanıcı başka ortak kaydına bağlandıysa eski konuşma başka ortağın verisini taşır.
+    ayni_ortak = (c.ortak_kodu or None) == (b.ortak_kodu or None)
+    return c.kullanici == b.kullanici and c.proje == b.proje and c.rol == b.rol and ayni_ortak
 
 
 def _calisma_al(kod: str, b: Baglam):
     if not isinstance(kod, str) or not frappe.db.exists("SP Asistan Calismasi", kod):
         raise _bulunamadi()
-    c = frappe.db.get_value(
-        "SP Asistan Calismasi", kod, ["name", "kullanici", "proje", "rol", "durum", "son_sira"], as_dict=True
-    )
+    c = frappe.db.get_value("SP Asistan Calismasi", kod, ["name", "kullanici", "proje", "rol", "ortak_kodu", "durum", "son_sira"], as_dict=True)
     # Başkasının çalışması yok sayılır. Varlığı da söylenmez.
     if not _sahip_mi(c, b):
         raise _bulunamadi()
@@ -293,7 +301,7 @@ def site_anahtari_kullanilir() -> bool:
     Yalnız ayar ekranında hiç sağlayıcı yokken kullanılır. Yönetici yapay zekâyı kapattıysa kullanılmaz.
     Ekrandaki anahtarların günlük sınırı dolduysa da kullanılmaz: sınır bu yoldan aşılamaz.
     """
-    return yapay_zeka.hazir_mi() and cagri.kullanilabilirlik().kod == hatalar.KOD_AYAR_YOK
+    return yapay_zeka is not None and yapay_zeka.hazir_mi() and cagri.kullanilabilirlik().kod == hatalar.KOD_AYAR_YOK
 
 
 def _site_anahtariyla(c, b: Baglam, kapsam: dict, saat: dict) -> dict:

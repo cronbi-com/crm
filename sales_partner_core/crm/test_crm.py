@@ -42,7 +42,7 @@ from sales_partner_core.crm import (
     yetki,
     yollar,
 )
-from sales_partner_core.crm.yetki import crm_baglami
+from sales_partner_core.crm.yetki import Kisiler, crm_baglami
 from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
 
 # Ağ kilidi: bu dosyayı yükleyen hiçbir test gerçek yapay zekâ sağlayıcısına gidemez. Kural `cekirdek/sinama.py` dosyasındadır.
@@ -1882,6 +1882,22 @@ class TestAgLideriEkibi(EkipTesti):
         # Ekibinde olmayan ortağın (istoc-cozum-01) kaydı gizlidir.
         self.hata(404, kayitlar.aday_getir, "ADY-0011")
         self.hata(404, kayitlar.firsat_getir, "FRS-0009")
+
+    def test_oteki_projenin_ekip_uyesi_lidere_acilmaz(self):
+        """Satış ekibi üyelerin projesini denetlemez. Kapsamı bu uygulama kurar."""
+        self.assertEqual(kayitlar.aday_getir(self.b, "ADY-0002")["aday"]["kod"], "ADY-0002")
+        profil = frappe.db.get_value("SP Kullanici Profili", {"kullanici": ORTAK})
+        onceki = frappe.db.get_value("SP Kullanici Profili", profil, "proje")
+        frappe.db.set_value("SP Kullanici Profili", profil, "proje", "segika")
+        try:
+            b = crm_baglami()
+            self.assertNotIn(ORTAK, Kisiler(b).ekip)
+            with self.assertRaises(ApiHatasi) as hata:
+                kayitlar.aday_getir(b, "ADY-0002")
+            self.assertEqual(hata.exception.durum, 404)
+            self.assertNotIn("ADY-0002", [a["kod"] for a in kayitlar.aday_listesi(b, None)["adaylar"]])
+        finally:
+            frappe.db.set_value("SP Kullanici Profili", profil, "proje", onceki)
 
     def test_lider_ekip_uyesinin_kaydina_yazar(self):
         once = kayitlar.aday_getir(self.b, "ADY-0001")

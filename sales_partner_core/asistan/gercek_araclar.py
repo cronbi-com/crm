@@ -275,3 +275,36 @@ def karar_listele(b: Baglam) -> dict:
         {"sayi": len(bekleyen), "kararlar": satirlar},
         [kaynak("karar", k["baslik"], k["adres"]) for k in bekleyen[:5]] or [kaynak("karar", "Kararlar", "/yonetim/kararlar")],
     )
+
+
+def hesap_acikla(b: Baglam, tur: str, kod: str) -> dict:
+    """Hakediş yarısındaki bir kaydın hesap açıklaması. Ekrandaki "Açıklayın" panelinin cümleleri okunur."""
+    from sales_partner_core.hakedis.frappe_depo import FrappeDepo
+    from sales_partner_core.hakedis.hata import Hata
+    from sales_partner_core.hakedis.uclar_aciklama import aciklama_getir
+
+    # Yetkiyi açıklama ucu denetler. Görülemeyen ve bilinmeyen kayıtta onun iletisi döner.
+    try:
+        _, a = aciklama_getir(FrappeDepo(), b, tur, kod)
+    except Hata as h:
+        raise ApiHatasi(h.durum, h.kod, h.mesaj) from h
+    adimlar = [adim["aciklama"] for adim in a["iz"][:EN_COK_SATIR]]
+    return _sonuc(
+        a["ozet_cumlesi"], {"sayi": len(a["iz"]), "adimlar": adimlar}, [kaynak(k["tur"], k["baslik"], k["adres"]) for k in a["kaynaklar"] if k["adres"]]
+    )
+
+
+def karar_listele(b: Baglam) -> dict:
+    """Onay bekleyen kararlar. Yalnız yönetim ekibi görür."""
+    if not b.personel:
+        return _sonuc("Karar listesini yalnız yönetim ekibi görür.", {}, [])
+    bekleyen = [k for k in kararlar.proje_kararlari(b.proje) if k["durum"] == "bekliyor"]
+    satirlar = [
+        {"baslik": k["baslik"], "aciklama": k["aciklama"], "son_tarih": gun_metni(k["son_tarih"]) if k.get("son_tarih") else None}
+        for k in bekleyen[:EN_COK_SATIR]
+    ]
+    return _sonuc(
+        f"{len(bekleyen)} karar onay bekliyor." if bekleyen else "Onay bekleyen karar yok.",
+        {"sayi": len(bekleyen), "kararlar": satirlar},
+        [kaynak("karar", k["baslik"], k["adres"]) for k in bekleyen[:5]] or [kaynak("karar", "Kararlar", "/yonetim/kararlar")],
+    )

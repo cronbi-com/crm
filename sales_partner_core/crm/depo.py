@@ -86,6 +86,9 @@ def eski_destek(s) -> bool:
 
 
 class Depo:
+    # Sayfa deposu yalnız seçilen adayları okur. Orada aday listesi zaten kısadır.
+    _kisa_liste = False
+
     def __init__(self, b: Baglam):
         self.b = b
         self.kisi_rehberi = Kisiler(b)
@@ -239,6 +242,13 @@ class Depo:
 
     @cached_property
     def adaylar(self) -> list[dict]:
+        """Görülebilen bütün adaylar. On binlerce kayıt olabilir: tek kayıt için `bul`, bağlı kayıtlar için `_bagli` kullanılır."""
+        return self._adaylari_oku({})
+
+    def _adaylar_okundu(self) -> bool:
+        return self._kisa_liste or "adaylar" in self.__dict__
+
+    def _adaylari_oku(self, suzgec: dict) -> list[dict]:
         durumlar = self._aday_durum_kodu
         kaynaklar = {k.name: k.sp_kod for k in self.kaynak_kayitlari if k.sp_kod}
         from sales_partner_core.crm.ozel_alan import degerleri_oku
@@ -250,7 +260,7 @@ class Depo:
                 "name", "sp_kod", "lead_name", "organization", "mobile_no", "email", "source", "status",
                 "converted", "lead_owner", "creation", "modified", "sp_son_temas", "sp_ihtiyac", "sp_ozel",
             ],
-            filters={"sp_kod": ("is", "set")},
+            filters={"sp_kod": ("is", "set"), **suzgec},
         )
         sonuc = []
         for s in satirlar:
@@ -427,20 +437,68 @@ class Depo:
     # --- Bağlı kayıtlar --------------------------------------------------------
 
     def liste(self, tur: str) -> list[dict]:
-        return {"aday": self.adaylar, "firsat": self.firsatlar, "kisi": self.kisiler, "kurum": self.kurumlar}[tur]
+        # Yalnız istenen liste okunur.
+        return getattr(self, {"aday": "adaylar", "firsat": "firsatlar", "kisi": "kisiler", "kurum": "kurumlar"}[tur])
+
+    @cached_property
+    def _adaysiz(self) -> dict[tuple[str, str], dict]:
+        """(Frappe tablosu, kayıt adı) -> görülebilen fırsat, kişi ve kurum."""
+        return {(TABLOLAR[tur], k["_ad"]): {**k, "_tur": tur} for tur in TABLOLAR if tur != "aday" for k in self.liste(tur)}
 
     @cached_property
     def _addan(self) -> dict[tuple[str, str], dict]:
-        """(Frappe tablosu, kayıt adı) -> görülebilen kayıt."""
-        return {(TABLOLAR[tur], k["_ad"]): {**k, "_tur": tur} for tur in TABLOLAR for k in self.liste(tur)}
+        """(Frappe tablosu, kayıt adı) -> görülebilen kayıt. Bütün aday listesini okur."""
+        return self.adaylarla(self.adaylar)
+
+    def adaylarla(self, adaylar: list[dict]) -> dict[tuple[str, str], dict]:
+        """`_addan` ile aynı dizin. İçinde yalnız verilen adaylar vardır."""
+        return {**{(TABLOLAR["aday"], k["_ad"]): {**k, "_tur": "aday"} for k in adaylar}, **self._adaysiz}
+
+    def aday_sec(self, adlar: set[str], adresler: set[str]) -> list[dict] | None:
+        """Adı ya da e-posta adresi verilen adaylar. Aday listesi zaten okunduysa `None` döner.
+
+        Adresle bulunanlar önce gelir ve kendi aralarında listedeki sırayla durur.
+        """
+        if self._adaylar_okundu():
+            return None
+        adresten = self._adaylari_oku({"email": ("in", sorted(adresler))}) if adresler else []
+        kalan = adlar - {a["_ad"] for a in adresten}
+        return adresten + (self._adaylari_oku({"name": ("in", sorted(kalan))}) if kalan else [])
+
+    def adindan(self, tablo: str, ad: str) -> dict | None:
+        """Görülebilen kaydı Frappe adıyla bulur."""
+        return next((kayit for _, kayit in self._bagli([{"tablo": tablo, "ad": ad}], "tablo", "ad")), None)
 
     def bul(self, tur: str, kod) -> dict | None:
         """Görülebilen kaydı koduyla bulur. Kayıt yoksa ya da görülemiyorsa `None` döner."""
-        return next((k for k in self.liste(tur) if k["kod"] == kod), None) if tur in TABLOLAR else None
+        if tur not in TABLOLAR:
+            return None
+        if tur == "aday" and not self._adaylar_okundu():
+            return self._aday_bul(kod)
+        return next((k for k in self.liste(tur) if k["kod"] == kod), None)
+
+    def _aday_bul(self, kod) -> dict | None:
+        """Tek adayı okur. Görme kuralı listeyle aynıdır. Veritabanı büyük küçük harf ayırmaz, bu yüzden kod yeniden karşılaştırılır."""
+        if not isinstance(kod, str) or not kod:
+            return None
+        if kod not in self._bulunan_adaylar:
+            self._bulunan_adaylar[kod] = next((a for a in self._adaylari_oku({"sp_kod": kod}) if a["kod"] == kod), None)
+        return self._bulunan_adaylar[kod]
+
+    @cached_property
+    def _bulunan_adaylar(self) -> dict:
+        return {}
 
     def _bagli(self, satirlar: list, tablo_alani: str, ad_alani: str):
+        if self._adaylar_okundu():
+            addan = self._addan
+        else:
+            # Yalnız satırların bağlı olduğu adaylar okunur.
+            tablo = TABLOLAR["aday"]
+            adlar = sorted({s.get(ad_alani) for s in satirlar if s.get(tablo_alani) == tablo and s.get(ad_alani)})
+            addan = self.adaylarla(self._adaylari_oku({"name": ("in", adlar)}) if adlar else [])
         for s in satirlar:
-            kayit = self._addan.get((s.get(tablo_alani), s.get(ad_alani)))
+            kayit = addan.get((s.get(tablo_alani), s.get(ad_alani)))
             if kayit:
                 yield s, kayit
 
@@ -503,14 +561,20 @@ class Depo:
     @cached_property
     def hareketler(self) -> list[dict]:
         """Görülebilen kayıtların olayları. Liste eskiden yeniye sıralıdır."""
-        adlar = list({ad for (_, ad) in self._addan})
-        if not adlar:
+        okundu = self._adaylar_okundu()
+        adlar = list({ad for (_, ad) in (self._addan if okundu else self._adaysiz)})
+        secenek = {}
+        if not okundu:
+            # Aday listesi okunmaz: adayların olayları tablodan süzülür, aşağıda `_bagli` görülemeyeni atar.
+            secenek = {"or_filters": {"belge_turu": TABLOLAR["aday"], "belge_adi": ("in", adlar or [""])}}
+        elif not adlar:
             return []
         # `SP CRM Hareket` bu uygulamanın iç tablosudur. Kullanıcıların bu tabloda izni yoktur.
-        # Yetki, olayın bağlı olduğu kayıttan gelir. O kayıt yukarıda izin denetiminden geçti.
+        # Yetki, olayın bağlı olduğu kayıttan gelir. O kaydı `_bagli` izin denetiminden geçirir.
         satirlar = frappe.get_all(
             "SP CRM Hareket",
-            filters={"belge_adi": ("in", adlar)},
+            filters={} if secenek else {"belge_adi": ("in", adlar)},
+            **secenek,
             fields=[
                 "name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation",
                 "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi",

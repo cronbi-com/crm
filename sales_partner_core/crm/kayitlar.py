@@ -690,6 +690,13 @@ def sema_getir(b: Baglam, form: str) -> dict:
     d = Depo(b)
     # Fırsat ve aday listesi yalnız destek talebi formunda okunur.
     ek = destek.secenekler(d) if form == "destek-talep" else {}
+    if form == "eposta":
+        from sales_partner_core.crm import eposta
+
+        # Kitleler, kartlar ve ürün tanıtımları projenin kendi metninden gelir.
+        if not eposta.hazir_metin_var(b.proje):
+            raise eposta.metin_yok()
+        ek = {"metin_projesi": eposta.metin_projesi(b.proje)}
     sema = form_semasi(form, {**secenekler(d), "urunler": urun_secenekleri(b.proje), **ek}, d.ozel_gruplari)
     if not sema:
         raise kayit_yok()

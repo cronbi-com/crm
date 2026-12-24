@@ -185,7 +185,7 @@ def gorunen_ek(d: Depo, kod: str) -> tuple:
     if s.kayit_turu == "talep":
         kayit_kodu = frappe.db.get_value(s.belge_turu, s.belge_adi, "sp_kod")
     else:
-        bagli = d._addan.get((s.belge_turu, s.belge_adi))
+        bagli = d.adindan(s.belge_turu, s.belge_adi)
         kayit_kodu = bagli["kod"] if bagli else None
     kayit = gorunen_kayit(d, s.kayit_turu, kayit_kodu)
     if not kayit:

@@ -25,7 +25,7 @@ Bütün işlevler yalnız okur.
 """
 
 import frappe
-from frappe.query_builder.functions import Date, IfNull, Min
+from frappe.query_builder.functions import Count, Date, IfNull, Min
 from pypika import Order
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
@@ -33,7 +33,7 @@ from sales_partner_core.bicim import kurus
 from sales_partner_core.crm import destek, kayitlar, sayfalama
 from sales_partner_core.crm.depo import ADAY_DURUMU_TURDEN, BELIRTILMEDI, Depo, tr_anahtar
 from sales_partner_core.crm.ozet_sorgulari import GOREV, Sorgular, dolu, kayit_adi, okuma_izni
-from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI, KAYIT_SINIRI, KAYIT_TURLERI, TABLOLAR
+from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI, GORUSME_TURLERI, KAYIT_SINIRI, KAYIT_TURLERI, TABLOLAR
 
 BAGLI_TABLOLAR = (GOREV, "FCRM Note")
 KAPALI_GOREV_DURUMLARI = ("Canceled", "Done")
@@ -45,6 +45,8 @@ class SayfaDeposu(Depo):
     `sec` çağrılmadan kayıt listeleri okunmaz. Görev ve not, seçilen kayıtlara bağlı olanlardır.
     Görme kuralı değişmez: kayıt yine `Depo` içindeki kuraldan geçer.
     """
+
+    _kisa_liste = True
 
     def __init__(self, b: Baglam):
         super().__init__(b)
@@ -154,6 +156,20 @@ def aday_dizini(d: Depo, s: Sorgular, is_gunu: bool = True) -> list[dict]:
         }
         for x in _en_yeniler(sorgu, t).run(as_dict=True)
     ]
+
+
+def gorusulmemis_aday_sayisi(b: Baglam) -> int:
+    """Durumu "yeni" olan ve henüz görüşülmeyen adayların sayısı. Kayıtlar okunmaz, veritabanı sayar."""
+    d, s = _sorgular(b, "CRM Lead")
+    t, olcut = s.kapsam.kayit("CRM Lead")
+    h = frappe.qb.DocType("SP CRM Hareket")
+    gorusulen = frappe.qb.from_(h).select(h.belge_adi).where((h.belge_turu == "CRM Lead") & h.tur.isin(list(GORUSME_TURLERI)))
+    # Tanınmayan durum "yeni" sayılır. Kural `aday_dizini` ile aynıdır.
+    baska = [k.name for k in d.aday_durum_kayitlari if (k.sp_kod or ADAY_DURUMU_TURDEN.get(k.type, "yeni")) != "yeni"]
+    kosul = olcut & (IfNull(t.converted, 0) == 0) & t.sp_son_temas.isnull() & t.name.notin(gorusulen)
+    if baska:
+        kosul &= IfNull(t.status, "").notin(baska)
+    return frappe.qb.from_(t).select(Count(t.name)).where(kosul).run()[0][0]
 
 
 def aday_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:

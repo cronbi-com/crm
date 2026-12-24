@@ -1,81 +1,67 @@
-"""Gerçek kayıtlara bağlı asistanın testleri: araçlar, kurallı cevap ve OpenAI bağlantısı.
+"""Gerçek kayıtlara bağlı asistanın testleri: araçlar, kurallı cevap ve modelin cevabı.
 
-OpenAI burada gerçekten çağrılmaz. İstekler taklit edilen bir servise gider.
+Hiçbir sağlayıcı gerçekten çağrılmaz. İstekler sahte taşıyıcıya gider.
 Her test yazdığını geri alır.
 """
 
-import copy
 import json
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import frappe
 
-from sales_partner_core.asistan import calisma, gercek, yapay_zeka
+from sales_partner_core import kararlar, sinama
+from sales_partner_core.asistan import araclar as model_araclari
+from sales_partner_core.asistan import calisma, canli, gercek
 from sales_partner_core.asistan import gercek_araclar as araclar
 from sales_partner_core.baglam import baglam_al
 from sales_partner_core.crm.test_crm import OPERASYON, ORTAK, SAHIP
 from sales_partner_core.crm.test_gercek_site import GercekSiteTesti
-from sales_partner_core.yapay_zeka.cekirdek import hatalar
-from sales_partner_core.yapay_zeka.cekirdek.havuz import Kullanilabilirlik
-from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
-from sales_partner_core.yapay_zeka.depo import FrappeDeposu
+from sales_partner_core.yapay_zeka import cagri
+from sales_partner_core.yapay_zeka.cekirdek.sinama import SahteTasiyici, ag_kilidini_kur, yanit
+from sales_partner_core.yapay_zeka.depo import ANAHTAR as ANAHTAR_TABLOSU
 
-# Ağ kilidi: bu dosyadaki hiçbir test gerçek yapay zekâ sağlayıcısına gidemez.
 ag_kilidini_kur()
 
-YEDI_ARAC = {"aday_ara", "firsat_ara", "gorev_listele", "kayit_oku", "satis_raporu", "hakedis_ozeti", "karar_listele"}
-ANAHTAR = "sk-test-anahtari"
-# Servisin beklenmeyen biçimdeki yanıtları.
-BOZUK = ([], {}, {"output": None}, {"output": ["x"]}, {"output": [{"type": "message"}]}, {"output": [{"type": "function_call"}]})
+ANAHTAR = "sk-ant-TEST-GIZLI-gercek-site-EEEE5555"
 
 
-def yazi(metin: str) -> dict:
-    return {"output": [{"type": "message", "content": [{"type": "output_text", "text": metin}]}]}
+def yazi(metin: str):
+    return yanit(200, {"content": [{"type": "text", "text": metin}], "stop_reason": "end_turn", "usage": {"input_tokens": 1, "output_tokens": 1}})
 
 
-def arac(ad: str, **girdi) -> dict:
-    return {"output": [{"type": "function_call", "id": "fc_1", "call_id": "c1", "name": ad, "arguments": json.dumps(girdi)}]}
-
-
-class SahteServis:
-    """OpenAI yerine geçer. Yanıtları sırayla verir ve gelen istekleri saklar. Sayı verilirse o HTTP kodu döner."""
-
-    def __init__(self, *yanitlar):
-        self.yanitlar, self.istekler = list(yanitlar), []
-
-    def __call__(self, adres, json, headers, timeout):
-        self.istekler.append(copy.deepcopy(json))
-        self.basliklar = headers
-        yanit = self.yanitlar.pop(0) if len(self.yanitlar) > 1 else self.yanitlar[0]
-        if isinstance(yanit, Exception):
-            raise yanit
-        kod = yanit if isinstance(yanit, int) else 200
-        return SimpleNamespace(status_code=kod, text=f"hata {ANAHTAR}", json=lambda: yanit)
+def arac(ad: str, **girdi):
+    blok = {"type": "tool_use", "id": "t1", "name": ad, "input": girdi}
+    return yanit(200, {"content": [blok], "stop_reason": "tool_use", "usage": {"input_tokens": 1, "output_tokens": 1}})
 
 
 class AsistanTesti(GercekSiteTesti):
     def setUp(self):
         super().setUp()
+        # Testler sınıf bitince geri alınır. Önceki testin anahtarı bu teste kalmasın.
+        frappe.db.delete(ANAHTAR_TABLOSU)
         # Asistan her olayı kalıcı yazar. Testte yazılanlar geri alınabilsin diye kalıcı yazma ve geri alma durur.
-        # Ayar ekranında sağlayıcı yokmuş gibi davranır. Yerel sitedeki gerçek anahtar testin sonucunu değiştirmez.
-        yama = patch.object(FrappeDeposu, "saglayicilar", lambda _: [])
-        yama.start()
-        self.addCleanup(yama.stop)
-        for hedef, ad in ((frappe.db, "commit"), (frappe.db, "rollback"), (frappe, "enqueue"), (yapay_zeka.time, "sleep")):
+        for hedef, ad in ((frappe.db, "commit"), (frappe.db, "rollback"), (frappe, "enqueue")):
             yama = patch.object(hedef, ad)
             yama.start()
             self.addCleanup(yama.stop)
 
-    def calistir(self, kullanici, soru, servis=None, **ek):
-        """Soruyu çalışma ucundan sorar ve işi hemen yürütür. Servis yoksa sitede anahtar da yoktur."""
+    def calistir(self, kullanici, soru, *yanitlar, **ek):
+        """Soruyu çalışma ucundan sorar ve işi hemen yürütür. Yanıt verilmezse sitede anahtar da yoktur."""
+        frappe.set_user("Administrator")
+        frappe.db.delete(ANAHTAR_TABLOSU)
+        if yanitlar:
+            durum, govde, _ = sinama.cagir("POST", "yapay-zeka/saglayicilar/anthropic/anahtarlar", {"etiket": "Ana", "api_key": ANAHTAR})
+            self.assertEqual(durum, 201, govde)
         frappe.set_user(kullanici)
         kod = calisma.baslat({"soru": soru, **ek}, None)["kod"]
-        ayar = {"openai_api_key": ANAHTAR if servis else None}
-        with patch.dict(frappe.local.conf, ayar), patch.object(yapay_zeka.requests, "post", servis):
+        self.tasiyici = SahteTasiyici(*yanitlar)
+        with patch.object(cagri, "tasiyici", lambda: self.tasiyici):
             calisma.yurut(kod)
         frappe.set_user(kullanici)
         return kod, calisma.olaylar(kod, 0)[0]
+
+    def giden(self, sira: int = -1) -> str:
+        return json.dumps(self.tasiyici.cagrilar[sira]["govde"]["messages"], ensure_ascii=False)
 
     @staticmethod
     def metin(olaylar) -> str:
@@ -88,9 +74,7 @@ class AsistanTesti(GercekSiteTesti):
 
 class TestAraclar(AsistanTesti):
     def test_telefon_ve_eposta_kapanir_diger_degerler_kalir(self):
-        kapali = araclar.gizle(
-            {"a": ["Ara: +90 532 123 45 67", "yaz ali.veli@ornek.test"], "b": "0(532) 123-45-67", "c": 5321234567}
-        )
+        kapali = araclar.gizle({"a": ["Ara: +90 532 123 45 67", "yaz ali.veli@ornek.test"], "b": "0(532) 123-45-67", "c": 5321234567})
         self.assertNotRegex(str({k: kapali[k] for k in "ab"}), r"532|@")
         self.assertNotIn("532", araclar.gizle("2026-12-23 5321234567"))
         for acik in ("2026-12-23 14:30", "23.12.2026 14:30", "CRM-LEAD-2026-00012", "126.000,00 ₺", "2026-11"):
@@ -146,6 +130,20 @@ class TestKuralliCevap(AsistanTesti):
         cevap = self.sor("Ne yapmalıyım?", nesne={"tur": "aday", "kimlik": aday["kod"]})
         self.assertEqual(cevap["adimlar"][0]["arac"], "kayit_oku")
 
+    def test_hakedis_kaydinin_sorusu_hesap_aciklamasini_okur(self):
+        frappe.set_user(SAHIP)
+        ay = kararlar.bu_ay()
+        aciklama = araclar.hesap_acikla(baglam_al(), "ay-kapanisi", ay)
+        self.assertTrue(aciklama["ozet"])
+        for soru in ("Ay kapanışı neden böyle? Bana açıklayın.", "Bu karar neden böyle? Bana açıklayın.", "Ne yapmalıyım?"):
+            cevap = self.sor(soru, nesne={"tur": "ay-kapanisi", "kimlik": ay})
+            self.assertEqual([a["arac"] for a in cevap["adimlar"]], ["hesap_acikla"], soru)
+            self.assertIn(aciklama["ozet"], cevap["cevap"])
+        # Ay kapanışını yalnız yönetim ekibi görür.
+        cevap = self.sor("Ay kapanışı neden böyle?", kullanici=ORTAK, nesne={"tur": "ay-kapanisi", "kimlik": ay})
+        self.assertEqual(cevap["adimlar"], [])
+        self.assertNotIn(aciklama["ozet"], cevap["cevap"])
+
     def test_gorulemeyen_kaydin_bilgisi_verilmez(self):
         frappe.set_user(ORTAK)
         kendi = {f["kod"] for f in araclar.firsat_ara(baglam_al(), yalniz_acik=False, adet=20)["veri"]["firsatlar"]}
@@ -173,91 +171,78 @@ class TestKuralliCevap(AsistanTesti):
 
 
 class TestYapayZeka(AsistanTesti):
-    def test_adim_metin_ve_kaynak_olay_olur(self):
-        servis = SahteServis(arac("aday_ara", adet=2, bilinmeyen="x"), yazi("**Adaylar** var.\n* [Ada](https://disarisi.test)"))
-        _, olaylar = self.calistir(SAHIP, "Adaylar?", servis)
-        self.assertEqual(self.adimlar(olaylar), [(1, "aday_ara", "basladi"), (1, "aday_ara", "tamamlandi")])
-        self.assertEqual(self.metin(olaylar), "Adaylar var.\n- Ada")
-        self.assertEqual([o["kaynak"]["adres"] for o in olaylar if o["tur"] == "kaynak"], ["/crm/adaylar"])
-        self.assertEqual((olaylar[-1]["bitti"]["sonuc"], olaylar[-1]["bitti"]["uretim"]), ("tamam", "model"))
-        ilk, ikinci = servis.istekler
-        self.assertEqual({a["name"] for a in ilk["tools"]}, YEDI_ARAC)
-        self.assertIs(ilk["store"], False)
-        self.assertEqual([g.get("type") for g in ikinci["input"]], [None, "function_call", "function_call_output"])
-        self.assertEqual(servis.basliklar["Authorization"], f"Bearer {ANAHTAR}")
+    def test_adim_metin_ve_uretim_olay_olur(self):
+        _, olaylar = self.calistir(SAHIP, "Adaylar nasıl?", arac("crm_listele", tur="aday"), yazi("Adaylar iyi gidiyor."))
+        self.assertEqual(self.adimlar(olaylar), [(1, "crm_listele", "basladi"), (1, "crm_listele", "tamamlandi")])
+        self.assertEqual(self.metin(olaylar), "Adaylar iyi gidiyor.")
+        self.assertEqual((olaylar[-1]["bitti"]["sonuc"], olaylar[-1]["bitti"]["uretim"]), ("tamam", canli.URETIM_MODEL))
+
+    def test_kurallarin_tanimadigi_soruyu_model_cevaplar(self):
+        _, olaylar = self.calistir(SAHIP, "Selam", yazi("Merhaba."))
+        self.assertEqual(self.metin(olaylar), "Merhaba.")
 
     def test_arac_soran_kullanicinin_izniyle_calisir(self):
         sayilar = []
         for kullanici in (SAHIP, ORTAK):
-            servis = SahteServis(arac("firsat_ara", yalniz_acik=False), yazi("Tamam."))
-            self.calistir(kullanici, "Fırsatlar?", servis)
-            sayilar.append(json.loads(servis.istekler[1]["input"][-1]["output"])["veri"]["sayi"])
-        self.assertLess(sayilar[1], sayilar[0])
+            _, olaylar = self.calistir(kullanici, "Fırsatlar?", arac("crm_listele", tur="firsat"), yazi("Tamam."))
+            sayilar.append(next(o["adim"]["sonuc"] for o in olaylar if o["tur"] == "adim" and o["adim"]["durum"] == "tamamlandi"))
+        self.assertNotEqual(*sayilar)
 
-    def test_telefon_ve_eposta_modele_gitmez(self):
-        ilk, _ = self.calistir(SAHIP, "ali@ornek.test kim?", SahteServis(yazi("Telefonu 0532 123 45 67.")))
-        servis = SahteServis(arac("kayit_oku", tur="aday", kod="x"), yazi("Tamam."))
-        sahte = {"ozet": "Ara: 0532 123 45 67", "veri": {"not": "ali@ornek.test"}, "kaynaklar": []}
-        with patch.object(araclar, "kayit_oku", return_value=sahte):
-            self.calistir(SAHIP, "0532 123 45 67 kimin?", servis, onceki_calisma=ilk)
-        self.assertNotRegex(json.dumps(servis.istekler, ensure_ascii=False), r"532|ali@")
+    def test_ornek_veri_araci_ve_ornek_gun_gercek_sitede_yoktur(self):
+        frappe.set_user(SAHIP)
+        b = baglam_al()
+        self.assertNotIn("prim_senaryosu", model_araclari.Okuyucu(b, {"ay": kararlar.bu_ay(), "ortak_kodu": None}).araclar())
+        self.calistir(SAHIP, "Selam", yazi("Merhaba."))
+        self.assertIn(kararlar.bugun(), self.giden(0))
 
-    def test_servis_cevap_vermezse_kuralli_cevap_gelir(self):
-        for yanit in (401, 503, yapay_zeka.requests.ConnectionError(ANAHTAR), yazi("  "), arac("kayit_sil", kod="x"), arac("satis_raporu"), *BOZUK):
-            _, olaylar = self.calistir(SAHIP, "Fırsat listesi", SahteServis(yanit))
-            self.assertTrue(self.metin(olaylar).startswith(calisma.CEVAP_VERMEDI), yanit)
+    def test_modelin_kararlari_gercek_kuyruktan_gelir(self):
+        karar = {
+            "proje": "istoc",
+            "no": "K-AK",
+            "tur": "ay_kapanisi",
+            "baslik": "Deneme ayını kapatın",
+            "aciklama": "x",
+            "durum": "bekliyor",
+            "son_tarih": None,
+            "etki_tutari": None,
+            "adres": "/yonetim",
+        }
+        with patch.object(kararlar, "proje_kararlari", return_value=[karar]):
+            self.calistir(SAHIP, "Kararlar?", arac("bekleyen_kararlar"), yazi("Bir karar var."))
+        self.assertIn("Deneme ayını kapatın", self.giden())
+
+    def test_aramadaki_telefon_ve_eposta_modele_ve_kayda_gitmez(self):
+        satir = {"tur": "aday", "kod": "ADY-0001", "ad": "Ada", "aciklama": "0532 123 45 67, ali@ornek.test"}
+        with patch("sales_partner_core.crm.arama.ara", return_value={"sonuclar": [satir]}):
+            kod, olaylar = self.calistir(SAHIP, "Bul", arac("crm_ara", sorgu="0532 123 45 67"), yazi("Ada bulundu."))
+        kayit = frappe.get_all("SP Arac Cagrisi", {"calisma": kod}, pluck="girdi")
+        self.assertNotRegex(json.dumps([olaylar, kayit]), r"532|ali@")
+        sonuc = json.dumps(self.tasiyici.cagrilar[-1]["govde"]["messages"][-1], ensure_ascii=False)
+        self.assertIn("Ada", sonuc)
+        self.assertNotRegex(sonuc, r"532|ali@")
+
+    def test_servis_cevap_vermezse_gercek_kayitlardan_kuralli_cevap_gelir(self):
+        beklenen = self.metin(self.calistir(SAHIP, "Fırsat listesi")[1])
+        for hata in (yanit(401, {"type": "error", "error": {"type": "authentication_error", "message": ANAHTAR}}), yazi("  ")):
+            _, olaylar = self.calistir(SAHIP, "Fırsat listesi", hata)
+            self.assertEqual(self.metin(olaylar), beklenen)
             self.assertEqual((olaylar[-1]["bitti"]["sonuc"], olaylar[-1]["bitti"]["uretim"]), ("tamam", "kural"))
             self.assertNotIn(ANAHTAR, json.dumps(olaylar))
         self.assertFalse(frappe.get_all("Error Log", {"error": ("like", f"%{ANAHTAR}%")}))
 
-    def test_gecici_hatada_yeniden_dener_yetki_hatasinda_denemez(self):
-        servis = SahteServis(503, 429, yazi("Tamam."))
-        _, olaylar = self.calistir(SAHIP, "Adaylar?", servis)
-        self.assertEqual((len(servis.istekler), olaylar[-1]["bitti"]["uretim"]), (3, "model"))
-        servis = SahteServis(401)
-        self.calistir(SAHIP, "Adaylar?", servis)
-        self.assertEqual(len(servis.istekler), 1)
-
-    def test_yarida_kalan_adimdan_sonra_numara_surer(self):
-        _, olaylar = self.calistir(SAHIP, "Fırsat listesi", SahteServis(arac("kayit_oku", tur="aday"), 401))
-        self.assertEqual(
-            self.adimlar(olaylar),
-            [(1, "kayit_oku", "basladi"), (1, "kayit_oku", "hata"), (2, "firsat_ara", "basladi"), (2, "firsat_ara", "tamamlandi")],
-        )
-
-    def test_durdurulan_soru_servise_gitmez_ve_metin_yazilmaz(self):
-        servis = SahteServis(yazi("Tamam."))
-        with patch.object(calisma, "_suruyor_mu", return_value=False):
-            _, olaylar = self.calistir(SAHIP, "Adaylar?", servis)
-        self.assertEqual((servis.istekler, self.metin(olaylar)), ([], ""))
-
     def test_konusma_yalniz_ayni_kullanicinin_gecmisiyle_surer(self):
-        ilk, _ = self.calistir(SAHIP, "Adaylar?", SahteServis(yazi("Beş aday var.")))
-        servis = SahteServis(yazi("İki."))
-        self.calistir(SAHIP, "Kaçı yeni?", servis, onceki_calisma=ilk)
-        self.assertEqual([g["content"] for g in servis.istekler[0]["input"]], ["Adaylar?", "Beş aday var.", "Kaçı yeni?"])
+        ilk, _ = self.calistir(SAHIP, "Adaylar?", yazi("Adaylar iyi."))
+        self.calistir(SAHIP, "Kaçı yeni?", yazi("Birkaçı."), onceki_calisma=ilk)
+        self.assertIn("Adaylar iyi.", self.giden(0))
         for kullanici, onceki in ((OPERASYON, ilk), (SAHIP, "calisma-yok"), (SAHIP, {"a": 1})):
-            servis = SahteServis(yazi("İki."))
-            self.calistir(kullanici, "Kaçı yeni?", servis, onceki_calisma=onceki)
-            self.assertEqual(len(servis.istekler[0]["input"]), 1)
+            self.calistir(kullanici, "Kaçı yeni?", yazi("Birkaçı."), onceki_calisma=onceki)
+            self.assertNotIn("Adaylar iyi.", self.giden(0))
 
     def test_baska_ortaga_baglanan_kullanici_eski_konusmayi_tasimaz(self):
-        ilk, _ = self.calistir(ORTAK, "Adaylar?", SahteServis(yazi("Beş aday var.")))
+        ilk, _ = self.calistir(ORTAK, "Adaylar?", yazi("Adaylar iyi."))
         frappe.db.set_value("SP Asistan Calismasi", ilk, "ortak_kodu", "baska-ortak")
-        servis = SahteServis(yazi("İki."))
-        self.calistir(ORTAK, "Kaçı yeni?", servis, onceki_calisma=ilk)
-        self.assertEqual(len(servis.istekler[0]["input"]), 1)
-
-    def test_arac_girdisindeki_telefon_kayda_yazilmaz(self):
-        servis = SahteServis(arac("aday_ara", ara="0532 123 45 67"), yazi("Yok."))
-        kod, olaylar = self.calistir(SAHIP, "Bul", servis)
-        kayit = frappe.get_all("SP Arac Cagrisi", {"calisma": kod}, pluck="girdi")
-        self.assertNotIn("532", json.dumps([olaylar, kayit, servis.istekler]))
-
-    def test_bos_zorunlu_girdi_araci_calistirmaz(self):
-        _, olaylar = self.calistir(SAHIP, "Oku", SahteServis(arac("kayit_oku", tur="aday", kod=""), yazi("Kod yok.")))
-        self.assertEqual(self.adimlar(olaylar)[-1], (1, "kayit_oku", "hata"))
-        self.assertEqual(olaylar[-1]["bitti"]["uretim"], "model")
+        self.calistir(ORTAK, "Kaçı yeni?", yazi("Birkaçı."), onceki_calisma=ilk)
+        self.assertNotIn("Adaylar iyi.", self.giden(0))
 
     def test_is_bitince_iscinin_kullanicisi_geri_gelir(self):
         frappe.set_user(SAHIP)
@@ -267,22 +252,5 @@ class TestYapayZeka(AsistanTesti):
         self.assertEqual(frappe.session.user, "Administrator")
 
     def test_yazma_kipi_yapay_zekaya_gitmez(self):
-        servis = SahteServis(yazi("Yaptım."))
-        _, olaylar = self.calistir(SAHIP, "Fırsatı sil", servis, kip="islem")
-        self.assertEqual((servis.istekler, self.metin(olaylar)), ([], gercek.REDDEDILEN_EMIR))
-
-    def test_anahtar_yoksa_kuralli_cevap_not_dusmeden_gelir(self):
-        _, olaylar = self.calistir(SAHIP, "Fırsat listesi")
-        self.assertNotIn(calisma.CEVAP_VERMEDI, self.metin(olaylar))
-        self.assertEqual(olaylar[-1]["bitti"]["uretim"], "kural")
-
-    def test_yonetici_yapay_zekayi_kapattiysa_site_anahtari_da_kullanilmaz(self):
-        servis = SahteServis(yazi("Tamam."))
-        with patch.object(FrappeDeposu, "acik_mi", lambda _: False):
-            _, olaylar = self.calistir(SAHIP, "Fırsat listesi", servis)
-        self.assertEqual((servis.istekler, olaylar[-1]["bitti"]["uretim"]), ([], "kural"))
-
-    def test_ekranda_saglayici_varken_site_anahtari_kullanilmaz(self):
-        dolu = Kullanilabilirlik(False, hatalar.KOD_HEPSI_KULLANILAMAZ, "Sınır doldu.")
-        with patch.object(calisma.cagri, "kullanilabilirlik", return_value=dolu), patch.dict(frappe.local.conf, {"openai_api_key": ANAHTAR}):
-            self.assertFalse(calisma.site_anahtari_kullanilir())
+        _, olaylar = self.calistir(SAHIP, "Fırsatı sil", yazi("Yaptım."), kip="islem")
+        self.assertEqual((self.tasiyici.cagrilar, self.metin(olaylar)), ([], gercek.REDDEDILEN_EMIR))

@@ -12,9 +12,11 @@ from sales_partner_core.asistan import gercek_araclar as araclar
 from sales_partner_core.asistan.kurallar import AY_BICIMI, ODEME_SORULARI, YASAK_EMIRLER, acik_kayit
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import gun_metni, kucuk
-from sales_partner_core.crm import kayitlar
+from sales_partner_core.crm import kayitlar, liste_sayfalari
+from sales_partner_core.hakedis.uclar_aciklama import ACIKLAMA_NESNELERI
 
-NESNE_TURLERI = ("aday", "firsat")
+CRM_NESNELERI = ("aday", "firsat")
+NESNE_TURLERI = (*CRM_NESNELERI, *ACIKLAMA_NESNELERI)
 NESNE_KIMLIGI = re.compile(r"^[\w-]{1,60}$")
 EN_COK_MADDE = 5
 
@@ -26,11 +28,12 @@ ARAC_ACIKLAMALARI = {
     "satis_raporu": "Satış raporu okundu.",
     "hakedis_ozeti": "Hakediş özeti okundu.",
     "karar_listele": "Bekleyen kararlar okundu.",
+    "hesap_acikla": "Kaydın hesap açıklaması okundu.",
 }
 REDDEDILEN_EMIR = "Asistan kayıt değiştiremez, e-posta gönderemez, ödeme yapamaz ve onay veremez. Bu işleri ilgili ekranda siz yaparsınız."
 TASLAK_YOK = (
     "Taslak metnini yapay zekâ yazar, şu an kullanılamıyor. "
-    "Sistem yöneticisi yapay zekâ ayarlarını denetler."
+    "Sistem yöneticisi “Yapay zekâ” ekranındaki anahtarı denetler."
 )
 ANLASILMADI = (
     "Bu soruya hazır bir cevabım yok. Adayları, fırsatları, görevleri, satış özetini ve hakedişi sorabilirsiniz. "
@@ -72,10 +75,9 @@ def soru_kapsami(govde) -> dict:
 
 def oneriler(b: Baglam) -> list[dict]:
     """Kayıtlardan çıkan sonraki adımlar. Öneri yalnız karşılığı varsa görünür. Öneride tutar yazılmaz."""
-    adaylar = kayitlar.aday_listesi(b, None)["adaylar"]
     firsatlar = [f for f in kayitlar.firsat_panosu(b)["firsatlar"] if f["acik"]]
     gorevler = kayitlar.gorev_listesi(b, "acik")["ozet"]
-    gorusulmemis = sum(1 for a in adaylar if a["durum"] == "yeni" and not a["son_temas_tarihi"])
+    gorusulmemis = liste_sayfalari.gorusulmemis_aday_sayisi(b)
     issiz = sum(1 for f in firsatlar if not f["siradaki_is"])
     bekleyen = kararlar.bekleyen_karar_sayisi(b.proje) if b.personel else 0
     adimlar = [
@@ -110,6 +112,8 @@ def _madde(metin: str, *ekler) -> str:
 
 def _maddeler(ad: str, veri: dict) -> list[str]:
     """Araç sonucunun ilk satırları. Yazılan her değer araçtan gelir."""
+    if ad == "hesap_acikla":
+        return [_madde(a) for a in veri["adimlar"]]
     if ad == "aday_ara":
         return [_madde(a["ad"], a["kurum"], a["durum"], a["siradaki_is"]) for a in veri["adaylar"]]
     if ad == "firsat_ara":
@@ -179,12 +183,24 @@ def _ada_gore(b: Baglam, soru: str) -> dict:
     return _cevap(ANLASILMADI, bilinmeyen=True)
 
 
+def _kayit_ayrintisi(b: Baglam, ad: str, kapsam: dict) -> dict:
+    """Kullanıcının baktığı kaydı okur. Görülemeyen kayıtta yalnız nedeni söylenir."""
+    try:
+        return _calistir(b, ad, tur=kapsam["nesne_turu"], kod=kapsam["nesne_kimligi"])
+    except ApiHatasi as h:
+        return _cevap(h.mesaj)
+
+
 def cevapla(b: Baglam, soru: str, kip: str, kapsam: dict) -> dict:
     s = kucuk(soru)
     if kip == "islem" or any(k in YASAK_EMIRLER for k in re.findall(r"[^\W\d_]+", s)):
         return _cevap(REDDEDILEN_EMIR)
     if kip == "taslak":
         return _cevap(TASLAK_YOK, model_yazar=True)
+    # Hakediş kaydının AI düğmesi "... neden böyle?" diye sorar. Soruda geçen kayıt adı başka araca yönlendirmesin.
+    hesap_kaydi = kapsam.get("nesne_turu") in ACIKLAMA_NESNELERI
+    if hesap_kaydi and _gecer(s, "neden", "açıkla"):
+        return _kayit_ayrintisi(b, "hesap_acikla", kapsam)
     if _gecer(s, "karar"):
         return _calistir(b, "karar_listele")
     if _gecer(s, "görev", "yapılacak", "gecik", "günü geçen", "bugün ne"):
@@ -195,10 +211,7 @@ def cevapla(b: Baglam, soru: str, kip: str, kapsam: dict) -> dict:
     if _gecer(s, "satış özet", "rapor", "performans", "tahmin", "kayıp neden", "kazanma"):
         return _calistir(b, "satis_raporu")
     if kapsam.get("nesne_turu"):
-        try:
-            return _calistir(b, "kayit_oku", tur=kapsam["nesne_turu"], kod=kapsam["nesne_kimligi"])
-        except ApiHatasi as h:
-            return _cevap(h.mesaj)
+        return _kayit_ayrintisi(b, "hesap_acikla" if hesap_kaydi else "kayit_oku", kapsam)
     if _gecer(s, "fırsatlar", "açık fırsat", "kaç fırsat"):
         return _calistir(b, "firsat_ara", yalniz_acik=not _gecer(s, "bütün", "tüm", "kazanılan", "kaybedilen"))
     if _gecer(s, "adaylar", "kaç aday", "yeni aday"):
