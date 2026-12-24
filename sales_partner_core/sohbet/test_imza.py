@@ -47,6 +47,18 @@ class ImzaTesti(unittest.TestCase):
         self.assertEqual(basliklar["X-Cronbi-Signature"], ORTAK_IMZA)
         self.assertEqual(basliklar["Content-Type"], "application/json")
 
+    def test_gelen_istek_dogrulanir(self):
+        basliklar = imza.istek_basliklari("a-sirketi", IMZA_KEY, "ornek-1", GOVDE, simdi=1798000000)
+        self.assertTrue(imza.dogrula(basliklar, "a-sirketi", IMZA_KEY, GOVDE, simdi=1798000300))
+        self.assertFalse(imza.dogrula(basliklar, "a-sirketi", IMZA_KEY, GOVDE, simdi=1798000301))
+        self.assertFalse(imza.dogrula(basliklar, "a-sirketi", IMZA_KEY, GOVDE, simdi=1797999699))
+        self.assertFalse(imza.dogrula(basliklar, "b-sirketi", IMZA_KEY, GOVDE, simdi=1798000000))
+        self.assertFalse(imza.dogrula(basliklar, "a-sirketi", IMZA_KEY, GOVDE + b" ", simdi=1798000000))
+        self.assertFalse(imza.dogrula(basliklar, "a-sirketi", "", GOVDE, simdi=1798000000))
+        self.assertFalse(imza.dogrula({}, "a-sirketi", IMZA_KEY, GOVDE, simdi=1798000000))
+        for ad, deger in (("X-Cronbi-Signature", "v1=ç"), ("X-Cronbi-Timestamp", "yarın"), ("X-Cronbi-Timestamp", "٣" * 10), ("X-Cronbi-Event-Id", "")):
+            self.assertFalse(imza.dogrula({**basliklar, ad: deger}, "a-sirketi", IMZA_KEY, GOVDE, simdi=1798000000), deger)
+
     def test_bos_anahtarla_imza_uretilmez(self):
         with self.assertRaises(ValueError):
             imza.imzala("", "a-sirketi", "1798000000", "ornek-1", GOVDE)

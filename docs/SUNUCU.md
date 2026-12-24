@@ -2159,6 +2159,30 @@ Tarayıcı bu kodla sohbet sitesinde oturum açar. İşler `sohbet/kod_ucu.py` d
 
 Ayarlar “SP Sohbet Ayarlari” kaydındadır. Kaydı yalnız sistem yöneticisi açar.
 
+## Sohbette ürün arama
+
+`POST /sohbet/urunler` ucunu yalnız sohbet sitesi çağırır. Uç yalnız okur.
+İstek `sohbet/urun_ucu.py`, arama `sohbet/urunler.py` dosyasındadır.
+
+- Sohbet sitesi isteği giriş kodundaki ortak anahtarla imzalar.
+- Gövde `purpose`, `request_id`, `query`, `project` ve `limit` alanlarını taşır. `purpose` değeri `products.search` olur.
+- Yanıt `products` listesidir. Bir ürün `kind`, `code`, `title`, `price`, `stock`, `image` ve `link` alanlarını taşır.
+- Bir istek kimliği bir kez geçer. Aynı istek ikinci kez gelirse uç 401 verir.
+- Ayar kaydı boşsa uç 404 verir. İmza yanlışsa uç 401 verir. Gövde bozuksa uç 400 verir.
+- Bir sorgu en çok 1,5 saniye sürer. Bir türün süresi dolarsa öteki tür yine aranır.
+- Süre dolarsa ve hiç ürün bulunmazsa uç 503 verir.
+- Çok projeli sitede stok ürünlerini `sp_stok_kapsami` ayarı sınırlar. Ayar `KURULUM-PRESS.md` belgesindedir.
+
+Panel sohbet modülünün bir kopyasını taşır. Kopya `frontend/public/sohbet-modul/` klasöründedir.
+Bu klasördeki dosyaları burada değiştirmeyin. Asıl dosyalar sohbet deposundadır.
+Sohbet deposunda şu komut klasörü yeniler:
+
+```sh
+node frontend/araclar/modul-ozeti.mjs --hedef <crm deposu>/frontend/public/sohbet-modul
+```
+
+`frontend/src/modul/derleme/sohbetOzeti.test.ts` testi, değişen kopyayı bulur.
+
 ## Doğrulama
 
 Bu kontroller 19 Kasım 2026 Perşembe günü elle çalıştırıldı. CRM dışındaki uçların otomatik testi yoktur.

@@ -358,6 +358,45 @@ Bir bildirim durduysa şu adımları izleyin:
 Duran bildirim 30 gün sonra silinir. Talep silinirse bildirimleri de silinir.
 - Zamanlanmış iş eklenmedi.
 
+### Sohbette “/” ile ürün arama
+
+Ekip üyesi sohbette `/ürün` yazar ve bu sitedeki ürünü mesaja bağlantı olarak ekler.
+Aynı ayar kaydı doluysa bu sitede ek bir işlem gerekmez.
+
+Aramada iki tür ürün çıkar:
+
+| Tür | Hangi ürün çıkar? | Bağlantı nereye gider? |
+|---|---|---|
+| Vitrin ürünü (`Listing`) | Vitrinde yayında olan ilan. Askıdaki mağazanın ilanı çıkmaz. | Vitrindeki ürün sayfasına |
+| Stok ürünü (`Item`) | Satışa açık ve etkin ürün | Bu sitedeki ürün kaydına. Bu sayfa giriş ister. |
+
+- Sitede bu tablolardan biri yoksa o tür çıkmaz. İkisi de yoksa arama boş döner.
+- Arama maliyeti, tedarikçiyi ve satıcıyı göstermez.
+- Vitrin adresini tradehub_core verir. Başka adres kullanacaksanız sitenin `sp_vitrin_adresi` ayarını yazın.
+- `sp_vitrin_adresi` tek adres olabilir. Örnek değer: `https://www.ornek.com`.
+- Projelerin vitrini ayrıysa her proje için bir adres yazın. Örnek değer: `{"a-projesi": "https://a.ornek.com"}`.
+- Vitrin adresi bilinmiyorsa vitrin ürünleri çıkmaz.
+
+Sitede birden çok proje varsa stok ürünleri ilk kurulumda çıkmaz.
+Sitenin `sp_stok_kapsami` ayarında her projeyi bir şirkete ya da depolara bağlayın. Örnek değer:
+
+```json
+{"a-projesi": {"sirket": "A Ticaret", "fiyat_listesi": "A Satış"}, "b-projesi": {"depolar": ["B Depo - B"]}}
+```
+
+- Kanal yalnız kendi projesinin ürününü ve stokunu gösterir.
+- Projenin ayarı yoksa ya da yanlışsa o projede stok ürünü çıkmaz.
+- `fiyat_listesi` yazmazsanız sistem sitenin genel satış listesini okur.
+- Tek projeli sitede bu ayar gerekmez.
+
+Aramayı sohbet sitesinde de açmanız gerekir. Bunun için şu adımları izleyin:
+
+1. Sohbet sitesinde bu sitenin “Cronbi Chat Source” kaydını açın.
+2. “Ürün araması açık” kutusunu işaretleyin.
+3. “Ürün bağlantısı adresleri” alanına vitrinin adresini yazın.
+4. Panel ile bu Frappe sitesi ayrı adreslerdeyse “Ürün sitesinin adresi” alanını doldurun. Alana bu sitenin adresini yazın.
+5. Kaydı kaydedin.
+
 ## 6c. Telefon takvimi
 
 Her kullanıcı CRM görevlerini kendi telefonunun takviminde görür.

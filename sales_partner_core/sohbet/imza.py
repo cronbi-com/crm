@@ -16,6 +16,8 @@ BASLIK_KAYNAK = "X-Cronbi-Source"
 BASLIK_ZAMAN = "X-Cronbi-Timestamp"
 BASLIK_OLAY = "X-Cronbi-Event-Id"
 BASLIK_IMZA = "X-Cronbi-Signature"
+# Gelen isteğin zamanı en çok bu kadar saniye kayabilir. Sohbet deposundaki sınır da budur.
+ZAMAN_PAYI = 300
 
 
 def imzala(imza_key: str, kaynak: str, zaman: str, olay_kimligi: str, govde: bytes) -> str:
@@ -39,3 +41,18 @@ def istek_basliklari(
         BASLIK_OLAY: olay_kimligi,
         BASLIK_IMZA: imzala(imza_key, kaynak, zaman, olay_kimligi, govde),
     }
+
+
+def dogrula(basliklar, kaynak: str, imza_key: str, govde: bytes, simdi: float | None = None) -> bool:
+    """Sohbet sitesinden gelen isteğin imzasını denetler. Hangi alanın yanlış olduğunu söylemez."""
+    zaman = basliklar.get(BASLIK_ZAMAN) or ""
+    olay_kimligi = basliklar.get(BASLIK_OLAY) or ""
+    if not (imza_key and kaynak and olay_kimligi and zaman.isascii() and zaman.isdigit() and len(zaman) <= 12):
+        return False
+    if basliklar.get(BASLIK_KAYNAK) != kaynak:
+        return False
+    if abs((time.time() if simdi is None else simdi) - int(zaman)) > ZAMAN_PAYI:
+        return False
+    beklenen = imzala(imza_key, kaynak, zaman, olay_kimligi, govde)
+    # Bayt karşılaştırması ASCII dışı imzada hata vermez.
+    return hmac.compare_digest(beklenen.encode(), (basliklar.get(BASLIK_IMZA) or "").encode("utf-8", "replace"))

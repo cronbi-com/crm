@@ -260,6 +260,8 @@ class TestOturumsuzErisim(BaglantiTesti):
     """Oturumsuz çalışan tek uç açık teklif ucudur. Yol tablosundaki öteki bütün uçlar 401 döner."""
 
     ORNEKLER = ("X-0001", "aday", "x1", "2026-10", "bugun")
+    # Bu ucu kişi değil sohbet sitesi çağırır. Uç oturum yerine ortak imza ister (`sohbet/urun_ucu.py`).
+    IMZALI_UCLAR = (("POST", r"sohbet/urunler"),)
 
     def ornek_yol(self, desen: str) -> str:
         for ornek in self.ORNEKLER:
@@ -275,6 +277,11 @@ class TestOturumsuzErisim(BaglantiTesti):
             yol = self.ornek_yol(desen)
             govde = None if yontem in ("GET", "DELETE") else {}
             durum, yanit, _ = sinama.cagir(yontem, yol, govde)
+            if (yontem, desen) in self.IMZALI_UCLAR:
+                # İmzasız istek gövdesiz reddedilir. Sohbet ayarı boşsa uç hiç yokmuş gibi 404 döner.
+                self.assertIn(durum, (401, 404))
+                self.assertFalse(yanit)
+                continue
             if durum != 401:
                 acik.append((yontem, desen, durum))
                 continue
