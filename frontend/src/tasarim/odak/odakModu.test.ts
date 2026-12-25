@@ -272,3 +272,48 @@ describe('useKlavyeModu', () => {
     expect(result.current).toBe(false);
   });
 });
+
+describe('tıklanan düğmenin odağı', () => {
+  /** Safari tıklanan düğmeye odak vermez. jsdom da kendiliğinden vermez. */
+  function tikla(dugme: Element) {
+    dugme.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    dugme.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  }
+
+  function oge(secici: string): HTMLElement {
+    const bulunan = document.querySelector<HTMLElement>(secici);
+    if (!bulunan) throw new Error(`${secici} bulunamadı`);
+    return bulunan;
+  }
+
+  it('düğme tıklama işlenmeden önce odağı alır', () => {
+    document.body.innerHTML = '<main tabindex="-1"><button><span>Aç</span></button></main>';
+    const birak = odakModunuBaslat();
+    const dugme = oge('button');
+    let islerkenOdak: Element | null = null;
+    dugme.addEventListener('click', () => (islerkenOdak = document.activeElement));
+    tikla(oge('span'));
+    expect(islerkenOdak).toBe(dugme);
+    birak();
+  });
+
+  it('basmayı kendisi yöneten düğme odağı yazı kutusundan almaz', () => {
+    document.body.innerHTML = '<input /><button>Temizle</button>';
+    const birak = odakModunuBaslat();
+    const dugme = oge('button');
+    dugme.addEventListener('mousedown', (olay) => olay.preventDefault());
+    const kutu = oge('input');
+    kutu.focus();
+    tikla(dugme);
+    expect(document.activeElement).toBe(kutu);
+    birak();
+  });
+
+  it('panelin kendi düğmesine dokunmaz', () => {
+    document.body.innerHTML = '<button>Panel</button><div class="sp-crm-modulu"></div>';
+    const birak = odakModunuBaslat();
+    tikla(oge('button'));
+    expect(document.activeElement).toBe(document.body);
+    birak();
+  });
+});

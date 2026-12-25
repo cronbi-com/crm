@@ -4212,6 +4212,8 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await axeDenetle(page);
     await pencere.getByRole('button', { name: '1 kişiyi ekleyin' }).press('Enter');
     await expect(pencere.getByText("1 kişi CRM'e eklendi.")).toBeVisible();
+    // Ekleme düğmesi kapanır. Klavye kullanıcısının odağı sonuç cümlesine geçer, sayfanın başına düşmez.
+    await expect(pencere.locator('[data-rehber-sonucu]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(pencere).toBeHidden();
     await expect(rehberDugmesi).toBeFocused();

@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import frappe
 import requests
+from rq.timeouts import JobTimeoutException
 
 from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.crm import baglanti, baglanti_donusu, kayitlar, rehber, rehber_saglayici
@@ -46,6 +47,8 @@ class SahteGoogle:
         self.kabul_edilmeyen = None
         # Google'ın listesi geç güncellenir. Verilirse liste bu eski hâli gösterir.
         self.eski_liste = None
+        # Google kişileri açar, yanıt yolda kaybolur.
+        self.yanit_kaybolur = False
 
     def kisi(self, ad, telefon=None, eposta=None, **ek) -> str:
         self.sira += 1
@@ -84,7 +87,7 @@ class SahteGoogle:
         if self.hata:
             return Yanit({}, self.hata)
         if yol.startswith("/people/me/connections"):
-            liste = self.eski_liste or [frappe.parse_json(json.dumps(k)) for k in self.kisiler.values()]
+            liste = [frappe.parse_json(json.dumps(k)) for k in self.kisiler.values()] if self.eski_liste is None else self.eski_liste
             sayfa = int((parse_qs(urlsplit(adres).query).get("pageToken") or ["0"])[0])
             sonraki = {"nextPageToken": str(sayfa + 1)} if (sayfa + 1) * 10 < len(liste) else {}
             return Yanit({"connections": liste[sayfa * 10 : sayfa * 10 + 10], **sonraki})
@@ -101,6 +104,9 @@ class SahteGoogle:
                 kimlik = f"people/c{self.sira}"
                 self.kisiler[kimlik] = {"resourceName": kimlik, "etag": "yeni", **c["contactPerson"]}
                 acilan.append({"person": self.kisiler[kimlik]})
+            if self.yanit_kaybolur:
+                self.yanit_kaybolur = False
+                raise requests.Timeout
             return Yanit({"createdPeople": acilan})
         if yol.endswith(":batchUpdateContacts"):
             if self.reddet(govde["contacts"].values()) or any(y["etag"] != self.kisiler[k]["etag"] for k, y in govde["contacts"].items()):
@@ -124,6 +130,8 @@ class SahteMicrosoft:
         self.kisiler: dict[str, dict] = {}
         self.sira, self.kalan_hata, self.hata_kodu = 0, 0, 429
         self.hesap, self.isaretler, self.yanit_kaybolur = "ben@ornek.test", {}, False
+        # Microsoft bir kutuda aynı anda sınırlı sayıda isteğe izin verir. Başka klasördeki kişi listede görünmez.
+        self.ayni_anda, self.baska_klasorde = 20, set()
 
     def kisi(self, **alanlar) -> str:
         self.sira += 1
@@ -137,12 +145,12 @@ class SahteMicrosoft:
             return Yanit({"mail": None, "userPrincipalName": self.hesap})
         if yontem == "GET":
             atla = int((parse_qs(urlsplit(adres).query).get("$skip") or ["0"])[0])
-            liste = list(self.kisiler.values())
+            liste = [k for k in self.kisiler.values() if k["id"] not in self.baska_klasorde]
             ek = {"@odata.nextLink": f"{baglanti.GRAPH}/me/contacts?$skip={atla + 10}"} if atla + 10 < len(liste) else {}
             return Yanit({"value": [dict(k) for k in liste[atla : atla + 10]], **ek})
         istekler = json.loads(data)["requests"]
-        assert len(istekler) <= 20
-        yanit = Yanit({"responses": [{"id": i["id"], **self.tek(i)} for i in reversed(istekler)]})
+        assert len(istekler) <= 4, "Microsoft bir kutuda aynı anda dört istek kabul eder."
+        yanit = Yanit({"responses": [{"id": i["id"], **(self.tek(i) if sira < self.ayni_anda else {"status": 429, "headers": {"Retry-After": "1"}})} for sira, i in enumerate(istekler)][::-1]})
         if self.yanit_kaybolur and istekler[0]["method"] == "POST":
             self.yanit_kaybolur = False
             raise requests.Timeout
@@ -152,6 +160,9 @@ class SahteMicrosoft:
         if self.kalan_hata:
             self.kalan_hata -= 1
             return {"status": self.hata_kodu, "headers": {"Retry-After": "7"}, "body": {"error": {}}}
+        if i["method"] == "GET" and "$filter" not in i["url"]:
+            kisi = self.kisiler.get(unquote(urlsplit(i["url"]).path.removeprefix("/me/contacts/")))
+            return {"status": 200, "body": dict(kisi)} if kisi else {"status": 404}
         if i["method"] == "GET":
             suzgec = parse_qs(urlsplit(i["url"]).query)["$filter"][0]
             bulunan = [self.kisiler[k] for k, (ad, kod) in self.isaretler.items() if k in self.kisiler and f"'{ad}'" in suzgec and f"'{kod}'" in suzgec]
@@ -321,7 +332,7 @@ class TestGoogleRehberi(RehberTesti):
 
     def test_rehberde_bulunan_kisi_ikinci_kez_acilmaz_bos_bilgiler_dolar(self):
         k = self.ilk_kisi()
-        benzer = f"{k['ad'].split()[0]} Rehberdeki"
+        benzer = k["ad"].split()[0]
         kimlik = self.uzak.kisi(benzer, telefon="0" + "".join(c for c in k["telefon"] if c.isdigit())[-10:])
         self.bagla()
         self.esitle()
@@ -349,6 +360,37 @@ class TestGoogleRehberi(RehberTesti):
         self.assertIsNone(next(x for x in self.kisilerim().values() if x["kod"] == k["kod"])["eposta"])
         self.assertIn(k["ad"], self.uzak.adlar())
         self.assertNotIn("organizations", self.uzak.kisiler[kimlik])
+
+    def test_ilk_adi_ayni_soyadi_farkli_kisiler_numara_ortak_olsa_da_karismaz(self):
+        k = self.ilk_kisi()
+        self.crm_degistir(k, eposta="")
+        kimlik = self.uzak.kisi(f"{k['ad'].split()[0]} Bambaşka", telefon=k["telefon"], eposta="calisan@ornek.test")
+        self.bagla()
+        self.esitle()
+        self.assertIsNone(next(x for x in self.kisilerim().values() if x["kod"] == k["kod"])["eposta"])
+        self.assertNotEqual(self.es(k["kod"]).dis_kimlik, kimlik)
+
+    def test_ortak_eposta_kutusunu_tasiyan_iki_calisan_karismaz(self):
+        k = self.ilk_kisi()
+        kimlik = self.uzak.kisi("Bambaşka Çalışan", eposta=k["eposta"])
+        self.bagla()
+        self.esitle()
+        self.assertNotEqual(self.es(k["kod"]).dis_kimlik, kimlik)
+        self.assertEqual(self.uzak.telefon(kimlik), [])
+
+    def test_baska_sitenin_actigi_kisi_ayni_kodu_tasisa_da_karismaz(self):
+        """Aynı Google hesabı iki siteye bağlanabilir. Kişi kodları her sitede baştan başlar."""
+        k = self.ilk_kisi()
+        yabancilar = [
+            self.uzak.kisi(f"Yabancı {sira}", telefon=f"+90 555 333 00 0{sira}", clientData=[{"key": rehber_saglayici.GOOGLE_ISARETI, "value": deger}])
+            for sira, deger in enumerate((k["kod"], f"baska.ornek.test:{k['kod']}"))
+        ]
+        self.bagla()
+        self.esitle()
+        self.assertNotIn(self.es(k["kod"]).dis_kimlik, yabancilar)
+        frappe.db.set_value("Contact", k["_ad"], "sp_sahip", LIDER)
+        self.esitle()
+        self.assertTrue(set(yabancilar) <= set(self.uzak.kisiler))
 
     def test_google_tek_kisiyi_kabul_etmezse_otekiler_yazilir(self):
         self.bagla()
@@ -428,6 +470,27 @@ class TestGoogleRehberi(RehberTesti):
         self.esitle()
         es = self.es(k["kod"])
         self.assertEqual([es.dis_kimlik, es.birakildi], ["people/birlesik", 0])
+        # Birleşen kayıt kullanıcının kendi bilgisini de taşır. Kişi başka temsilciye geçince silinmez.
+        frappe.db.set_value("Contact", k["_ad"], "sp_sahip", LIDER)
+        self.esitle()
+        self.assertIn("people/birlesik", self.uzak.kisiler)
+        # Kişi geri döner ve yeniden devredilir. Kayıt yine kullanıcınındır.
+        frappe.db.set_value("Contact", k["_ad"], "sp_sahip", ORTAK)
+        self.esitle()
+        self.assertEqual([self.es(k["kod"]).dis_kimlik, self.es(k["kod"]).biz_actik], ["people/birlesik", 0])
+        frappe.db.set_value("Contact", k["_ad"], "sp_sahip", LIDER)
+        self.esitle()
+        self.assertIn("people/birlesik", self.uzak.kisiler)
+
+    def test_iki_sitenin_actigi_kayitlar_birlesirse_esitleme_surer(self):
+        self.bagla()
+        self.esitle()
+        k = self.ilk_kisi()
+        eski = self.uzak.kisiler.pop(self.es(k["kod"]).dis_kimlik)
+        yabanci = {"key": rehber_saglayici.GOOGLE_ISARETI, "value": "baska.ornek.test:KSI-9999"}
+        self.uzak.kisiler["people/birlesik"] = {**eski, "resourceName": "people/birlesik", "clientData": [yabanci, *eski["clientData"]]}
+        self.esitle()
+        self.assertEqual([self.es(k["kod"]).dis_kimlik, self.es(k["kod"]).birakildi], ["people/birlesik", 0])
 
     def test_profili_olmayan_crm_kullanicisinin_rehberi_de_esitlenir(self):
         self.bagla()
@@ -529,6 +592,95 @@ class TestGoogleRehberi(RehberTesti):
             baglanti.baglantiyi_esitle(GOOGLE, ORTAK)
         self.assertEqual(self.uzak.istekler, [])
 
+    def test_ayrilan_kullanicinin_rehberinden_yalniz_devredilen_kisi_silinir(self):
+        self.bagla()
+        self.esitle()
+        devredilen, kapanan, kalan = [k for k in self.kisilerim().values() if self.es(k["kod"])][:3]
+        self.crm_degistir(kalan, unvan="Yeni Unvan")
+        frappe.db.set_value("Contact", devredilen["_ad"], "sp_sahip", LIDER)
+        with patch.object(rehber, "crm_baglami", side_effect=ApiHatasi(403, "profil-yok", "x")):
+            self.esitle()
+        frappe.db.set_value("Contact", kapanan["_ad"], "sp_sahip", LIDER)
+        frappe.db.set_value("User", ORTAK, "enabled", 0)
+        self.uzak.istekler.clear()
+        with patch.object(frappe.db, "commit", lambda: None):
+            baglanti.baglantiyi_esitle(GOOGLE, ORTAK)
+        self.assertEqual({yol for yontem, yol, _ in self.uzak.istekler if yontem == "POST"}, {"/people:batchDeleteContacts"})
+        adlar = self.uzak.adlar()
+        self.assertEqual([devredilen["ad"] in adlar, kapanan["ad"] in adlar, kalan["ad"] in adlar], [False, False, True])
+        self.assertNotIn("Yeni Unvan", json.dumps(self.uzak.kisiler))
+
+    def test_yazarken_baska_hesap_baglanirsa_yeni_kimlikler_eski_hesaba_yazilmaz(self):
+        self.bagla()
+        asil = self.uzak
+
+        def gecis(yontem, adres, **k):
+            yanit = asil(yontem, adres, **k)
+            if adres.endswith("batchCreateContacts"):
+                baglanti._durumu_yaz(GOOGLE, ORTAK, {baglanti.ADRES_ALANI: "oteki@ornek.test"})
+            return yanit
+
+        self.uzak = gecis
+        with patch.object(rehber_saglayici, "GOOGLE_TOPLU", 2):
+            self.esitle()
+        self.assertEqual([len(asil.kisiler), frappe.db.count("SP Rehber Kaydi", {"kullanici": ORTAK})], [2, 0])
+        self.assertIsNone(self.durum(GOOGLE)["son_esitleme"])
+
+    def test_yaniti_kaybolan_kisiler_googlein_eski_listesiyle_ikinci_kez_acilmaz(self):
+        self.bagla()
+        self.uzak.yanit_kaybolur, self.uzak.eski_liste = True, []
+        self.addCleanup(frappe.cache.delete, rehber._anahtar(GOOGLE, ORTAK, f"belirsiz:{self.uzak.hesap}"))
+        self.esitle()
+        acilan = len(self.uzak.kisiler)
+        self.assertTrue(acilan)
+        self.esitle(dakika=1)
+        self.assertEqual([len(self.uzak.kisiler), self.durum(GOOGLE)["son_esitleme"]], [acilan, None])
+        self.uzak.eski_liste = None
+        self.esitle()
+        self.assertEqual(self.uzak.adlar(), sorted(self.kisilerim()))
+        self.assertTrue(self.durum(GOOGLE)["son_esitleme"])
+
+    def test_kisi_acarken_suresi_dolan_isten_sonra_kisiler_ikinci_kez_acilmaz(self):
+        self.bagla()
+        self.addCleanup(frappe.cache.delete, rehber._anahtar(GOOGLE, ORTAK, f"belirsiz:{self.uzak.hesap}"))
+        asil = self.uzak
+
+        def dolan(yontem, adres, **k):
+            yanit = asil(yontem, adres, **k)
+            if adres.endswith("batchCreateContacts"):
+                raise JobTimeoutException
+            return yanit
+
+        self.uzak = dolan
+        with self.assertRaises(JobTimeoutException):
+            rehber.esitle(GOOGLE, ORTAK)
+        acilan, self.uzak = len(asil.kisiler), asil
+        asil.eski_liste = []
+        self.esitle(dakika=1)
+        self.assertEqual(len(asil.kisiler), acilan)
+
+    def test_suresi_dolan_is_oteki_adima_gecmez(self):
+        self.bagla()
+        self.esitle()
+        k = self.ilk_kisi()
+        uzak = self.uzak.kisiler[self.es(k["kod"]).dis_kimlik]
+        uzak["phoneNumbers"][0]["value"] = "+90 555 000 55 66"
+        self.an += frappe.utils.datetime.timedelta(minutes=15)
+        with patch.object(kayitlar, "kisi_bilgilerini_yaz", side_effect=JobTimeoutException), self.assertRaises(JobTimeoutException):
+            rehber.esitle(GOOGLE, ORTAK)
+        uzak["phoneNumbers"][0]["value"] = k["telefon"]
+        self.crm_degistir(k, unvan="Müdür")
+        frappe.db.delete("SP Rehber Kaydi", {"kisi_kodu": next(x["kod"] for x in self.kisilerim().values() if x["kod"] != k["kod"])})
+        google = rehber_saglayici.GoogleKisiler
+        with (
+            patch.object(google, "degistir", side_effect=JobTimeoutException),
+            patch.object(google, "ekle") as ekle,
+            self.assertRaises(JobTimeoutException),
+        ):
+            rehber.esitle(GOOGLE, ORTAK)
+        ekle.assert_not_called()
+        self.assertGreater(rehber.KILIT_SURESI, rehber.IS_SURESI)
+
     def test_kayit_yazamayan_rolde_rehber_crmi_degistirmez(self):
         k = self.ilk_kisi()
         frappe.db.set_value("Contact", k["_ad"], "sp_sahip", MUHASEBE)
@@ -603,6 +755,21 @@ class TestTekIs(RehberTesti):
         with patch.object(rehber, "_rehberi_esitle", side_effect=yavas):
             self.assertTrue(rehber.esitle(GOOGLE, ORTAK))
         self.assertEqual(len(sayi), 2)
+
+    def test_hata_veren_is_sonraki_istegi_engellemez(self):
+        self.bagla()
+
+        def hatali(tur, kullanici):
+            # Eşitleme sürerken CRM'de kişi değişir. Sonra iş hata verir.
+            rehber.esitle(tur, kullanici)
+            raise rehber_saglayici.RehberMesgul
+
+        with patch.object(rehber, "_rehberi_esitle", side_effect=hatali), self.assertRaises(rehber_saglayici.RehberMesgul):
+            rehber.esitle(GOOGLE, ORTAK)
+        with patch.object(rehber.frappe, "enqueue") as sira:
+            rehber.siraya_koy(GOOGLE, ORTAK)
+        frappe.cache.delete(rehber._anahtar(GOOGLE, ORTAK, "istek"))
+        self.assertEqual(sira.call_count, 1)
 
     def test_bekleyen_istek_varken_yeni_is_siraya_girmez(self):
         frappe.cache.delete(rehber._anahtar(GOOGLE, ORTAK, "istek"))
@@ -701,6 +868,54 @@ class TestMicrosoftRehberi(RehberTesti):
         self.esitle()
         self.assertEqual([len(self.uzak.kisiler), self.beklenen], [len(self.kisilerim()), [7]])
         self.assertTrue(self.durum(MICROSOFT)["son_esitleme"])
+
+    def test_microsoft_ayni_anda_az_istek_kabul_etse_de_is_biter(self):
+        self.bagla()
+        self.uzak.ayni_anda = 1
+        with patch.object(rehber_saglayici, "DENEME", 2):
+            self.esitle()
+        self.assertEqual(len(self.uzak.kisiler), len(self.kisilerim()))
+        self.assertTrue(self.durum(MICROSOFT)["son_esitleme"])
+
+    def test_baska_klasore_tasinan_kisi_silinmis_sayilmaz(self):
+        self.bagla()
+        self.esitle()
+        k = self.ilk_kisi()
+        kimlik = self.es(k["kod"]).dis_kimlik
+        self.uzak.baska_klasorde.add(kimlik)
+        self.esitle()
+        self.assertEqual(self.es(k["kod"]).birakildi, 0)
+        self.crm_degistir(k, unvan="Müdür")
+        self.esitle()
+        self.assertEqual(self.uzak.kisiler[kimlik]["jobTitle"], "Müdür")
+        self.uzak.kisiler.pop(kimlik)
+        self.esitle()
+        self.assertEqual(self.es(k["kod"]).birakildi, 1)
+
+    def test_microsoft_sunucu_hatasi_kisiyi_silinmis_saydirmaz_ve_ikinci_kez_actirmaz(self):
+        self.bagla()
+        self.esitle()
+        k = self.ilk_kisi()
+        self.uzak.baska_klasorde.add(self.es(k["kod"]).dis_kimlik)
+        self.uzak.kalan_hata, self.uzak.hata_kodu = 1, 504
+        self.esitle()
+        self.assertEqual(self.es(k["kod"]).birakildi, 0)
+        self.uzak.baska_klasorde.clear()
+        # Eşler kaybolmuştur. İşaret araması ilk denemede sunucu hatası verir.
+        frappe.db.delete("SP Rehber Kaydi", {"kullanici": ORTAK})
+        once, self.uzak.kalan_hata = len(self.uzak.kisiler), 1
+        with patch.object(rehber._Eslesme, "bul", return_value=None):
+            self.esitle()
+        self.assertEqual(len(self.uzak.kisiler), once)
+
+    def test_baska_sitenin_isareti_bu_sitede_aranmaz(self):
+        k = self.ilk_kisi()
+        for deger in (k["kod"], f"baska.ornek.test:{k['kod']}"):
+            kimlik = self.uzak.kisi(givenName="Yabancı", surname="Kişi")
+            self.uzak.isaretler[kimlik] = (rehber_saglayici.GRAPH_ISARETI, deger)
+        self.bagla()
+        self.esitle()
+        self.assertEqual(self.uzak.kisiler[self.es(k["kod"]).dis_kimlik]["displayName"], k["ad"])
 
     def test_yaniti_kaybolan_kisiler_ikinci_kez_acilmaz_ve_kopyasi_silinebilir(self):
         self.bagla()

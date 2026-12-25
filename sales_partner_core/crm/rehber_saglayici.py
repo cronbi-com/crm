@@ -22,7 +22,7 @@ GOOGLE_HESABI = "https://openidconnect.googleapis.com/v1/userinfo"
 GOOGLE_ALANLARI = "names,emailAddresses,phoneNumbers,organizations,clientData,metadata"
 # Yalnız kullanıcının kendi yazdığı bilgi okunur. Google yoksa kişinin herkese açık profilini de karıştırır.
 GOOGLE_KAYNAGI = "READ_SOURCE_TYPE_CONTACT"
-# Google'daki kişinin hangi CRM kaydı için açıldığını gösteren işaret. Değer yalnız kayıt kodudur. Örnek: KIS-0001.
+# Google'daki kişinin hangi CRM kaydı için açıldığını gösteren işaret. Değeri `_isaret` kurar.
 GOOGLE_ISARETI = "sales_partner_crm"
 GRAPH_ALANLARI = (
     "id,givenName,middleName,surname,displayName,emailAddresses,mobilePhone,businessPhones,homePhones,jobTitle,companyName"
@@ -31,7 +31,9 @@ GRAPH_ALANLARI = (
 GRAPH_BASLIGI = {"Prefer": 'IdType="ImmutableId"'}
 # Microsoft'taki kişinin hangi CRM kaydı için açıldığını gösteren işaret. Numara sabittir, değişirse eski işaret bulunmaz.
 GRAPH_ISARETI = "String {7d1f3c52-8a0e-4b67-9c1d-2f5e6a9b0c34} Name SalesPartnerCrmKodu"
-GOOGLE_TOPLU, GOOGLE_SILME, GRAPH_TOPLU = 200, 500, 20
+GOOGLE_TOPLU, GOOGLE_SILME = 200, 500
+# Microsoft bir kutuda aynı anda dört isteğe izin verir. Daha büyük parçanın kalanı geri çevrilir ve bekler.
+GRAPH_TOPLU = 4
 # Kişiler adresin içinde gider. Bu sayı adresin uzunluğunu sınırlar.
 GOOGLE_TAZE_OKUMA = 50
 # Toplu yazma uzun sürebilir. Yanıt kaybolursa kişinin açılıp açılmadığı bilinmez.
@@ -48,6 +50,20 @@ class RehberOkunamadi(Exception):
 
 class RehberMesgul(Exception):
     """Sağlayıcı yeni istek kabul etmiyor. Yazılmayan kişi sonraki eşitlemede yeniden denenir."""
+
+
+def _isaret(kod: str) -> str:
+    """İşaretin değeri. Örnek: `crm.ornek.com:KSI-0001`.
+
+    Kişi kodları her sitede baştan başlar. Aynı hesap iki siteye bağlanabilir. Site adı olmazsa iki ayrı kişi karışır.
+    """
+    return f"{frappe.local.site}:{kod}"
+
+
+def _isaretin_kodu(deger: str | None) -> str | None:
+    """İşaretin gösterdiği kişi kodu. Başka sitenin işaretinde `None` döner."""
+    on_ek = _isaret("")
+    return deger.removeprefix(on_ek) if deger and deger.startswith(on_ek) else None
 
 
 def _bekleme(basliklar: dict | None, deneme: int) -> int | None:
@@ -132,6 +148,8 @@ def _adres_al(veri: dict, *alanlar: str) -> str:
 
 class GoogleKisiler:
     tur = "google-kisiler"
+    # Google yeni açılan kişiyi listesinde birkaç dakika geç gösterebilir.
+    gec_gosterir = True
 
     @staticmethod
     def _ilk(satirlar: list[dict] | None, alan: str, tercih: str | None = None) -> str | None:
@@ -151,9 +169,15 @@ class GoogleKisiler:
             "telefon": self._ilk(ham.get("phoneNumbers"), "value", "mobile"),
             "unvan": is_.get("title") or None,
             "kurum": is_.get("name") or None,
-            "crm_kodu": next((c.get("value") for c in ham.get("clientData") or [] if c.get("key") == GOOGLE_ISARETI), None),
+            "crm_kodu": self._crm_kodu(ham),
             "ham": ham,
         }
+
+    @staticmethod
+    def _crm_kodu(ham: dict) -> str | None:
+        """Bu sitenin işareti. Birleştirilen kişi başka sitenin işaretini de taşıyabilir."""
+        kodlar = (_isaretin_kodu(c.get("value")) for c in ham.get("clientData") or [] if c.get("key") == GOOGLE_ISARETI)
+        return next((kod for kod in kodlar if kod), None)
 
     def hesap(self, kullanici: str) -> str:
         """Bağlanan Google hesabının adresi. Okunamazsa hata verir."""
@@ -161,6 +185,10 @@ class GoogleKisiler:
 
     def isaretliler(self, kullanici: str, kodlar: list[str]) -> dict[str, dict]:
         """Google işareti listeyle birlikte verir. Ayrıca aramak gerekmez."""
+        return {}
+
+    def bul(self, kullanici: str, kimlikler: list[str]) -> dict[str, dict]:
+        """Google'ın listesi kullanıcının bütün kişilerini taşır. Listede olmayan kişi ayrıca aranmaz."""
         return {}
 
     def oku(self, kullanici: str) -> list[dict]:
@@ -215,7 +243,7 @@ class GoogleKisiler:
 
         def govde(parca):
             acilacak = [
-                {**self._govde({}, {}, {a: v for a, v in alanlar.items() if v}), "clientData": [{"key": GOOGLE_ISARETI, "value": kod}]}
+                {**self._govde({}, {}, {a: v for a, v in alanlar.items() if v}), "clientData": [{"key": GOOGLE_ISARETI, "value": _isaret(kod)}]}
                 for kod, alanlar in parca
             ]
             return {"contacts": [{"contactPerson": k} for k in acilacak], "readMask": GOOGLE_ALANLARI, "sources": [GOOGLE_KAYNAGI]}
@@ -282,6 +310,7 @@ class GoogleKisiler:
 
 class MicrosoftKisiler:
     tur = "microsoft-kisiler"
+    gec_gosterir = False
 
     def sade(self, ham: dict) -> dict:
         adresler = [e.get("address") for e in ham.get("emailAddresses") or [] if e.get("address")]
@@ -309,12 +338,23 @@ class MicrosoftKisiler:
         """
 
         def yol(kod):
-            suzgec = f"singleValueExtendedProperties/Any(ep: ep/id eq '{GRAPH_ISARETI}' and ep/value eq '{kod}')"
+            suzgec = f"singleValueExtendedProperties/Any(ep: ep/id eq '{GRAPH_ISARETI}' and ep/value eq '{_isaret(kod)}')"
             return f"/me/contacts?$select={GRAPH_ALANLARI}&$top=1&$filter={quote(suzgec, safe='')}"
 
         bulunan = {}
         for sonuc in self._toplu(kullanici, [(kod, "GET", yol(kod), None) for kod in kodlar]):
             bulunan |= {kod: self.sade(govde["value"][0]) for kod, govde in sonuc.items() if govde.get("value")}
+        return bulunan
+
+    def bul(self, kullanici: str, kimlikler: list[str]) -> dict[str, dict]:
+        """Listede olmayan kişileri kimliğiyle arar.
+
+        `/me/contacts` yalnız ana klasörü verir. Kullanıcı kişiyi başka klasöre taşımış olabilir.
+        """
+        istekler = [(k, "GET", f"/me/contacts/{quote(k, safe='')}?$select={GRAPH_ALANLARI}", None) for k in kimlikler]
+        bulunan = {}
+        for sonuc in self._toplu(kullanici, istekler):
+            bulunan |= {kimlik: {**self.sade(ham), "kimlik": kimlik} for kimlik, ham in sonuc.items() if ham.get("id")}
         return bulunan
 
     def oku(self, kullanici: str) -> list[dict]:
@@ -356,19 +396,22 @@ class MicrosoftKisiler:
         """`(anahtar, yöntem, yol, gövde)` istekleri. Her parçadan sonra başarılı yanıtları verir.
 
         Tek isteğin hatası öteki istekleri durdurmaz. Microsoft "çok istek geldi" derse yalnız o istekler yeniden gider.
+        Her turda en az bir istek geçiyorsa iş ilerliyordur ve sürer. Yalnız boş geçen turlar sayılır.
         """
         reddedilen: list[str] = []
         try:
             for parca in _parcala(istekler, GRAPH_TOPLU):
-                for deneme in range(DENEME):
-                    sonuc, parca, saniye = self._gonder(kullanici, parca, deneme, reddedilen)
+                bos_tur = 0
+                while parca:
+                    onceki = len(parca)
+                    sonuc, parca, saniye = self._gonder(kullanici, parca, bos_tur, reddedilen)
                     if sonuc:
                         yield sonuc
-                    if not parca:
-                        break
-                    if saniye is None or deneme == DENEME - 1:
+                    bos_tur = 0 if len(parca) < onceki else bos_tur + 1
+                    if parca and (saniye is None or bos_tur >= DENEME):
                         raise RehberMesgul("Microsoft yeni istek kabul etmiyor.")
-                    time.sleep(saniye)
+                    if parca:
+                        time.sleep(saniye)
         finally:
             _reddedileni_kaydet(self.tur, reddedilen)
 
@@ -395,7 +438,8 @@ class MicrosoftKisiler:
             kod = int(y.get("status") or 0)
             if 200 <= kod < 300 or (yontem == "DELETE" and kod == 404):
                 sonuc[anahtar] = y.get("body") or {}
-            elif kod in (429, 503):
+            elif kod in (429, 503) or (yontem == "GET" and (kod == 0 or kod >= 500)):
+                # Okuma hatası "kişi yok" demek değildir. Yazmada sonuç belirsizdir, o istek yeniden gitmez.
                 yeniden.append(istek)
                 sureler.append(_bekleme(y.get("headers"), deneme))
             elif kod == 401:
@@ -409,11 +453,11 @@ class MicrosoftKisiler:
 
     def ekle(self, kullanici: str, kisiler: dict[str, dict]):
         istekler = [
-            (kod, "POST", "/me/contacts", {**self._govde({}, {}, alanlar), "singleValueExtendedProperties": [{"id": GRAPH_ISARETI, "value": kod}]})
+            (kod, "POST", "/me/contacts", {**self._govde({}, {}, alanlar), "singleValueExtendedProperties": [{"id": GRAPH_ISARETI, "value": _isaret(kod)}]})
             for kod, alanlar in kisiler.items()
         ]
         for sonuc in self._toplu(kullanici, istekler):
-            yield {kod: self.sade(ham) for kod, ham in sonuc.items() if ham.get("id")}
+            yield {kod: {**self.sade(ham), "crm_kodu": kod} for kod, ham in sonuc.items() if ham.get("id")}
 
     def degistir(self, kullanici: str, degisiklikler: dict[str, tuple[dict, dict]]):
         istekler = [

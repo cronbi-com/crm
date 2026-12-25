@@ -648,12 +648,15 @@ test.describe('Yapay zekâ ayarı: genişlikler ve temalar', () => {
       await hazirBekle(page);
       await expect(page.locator('html')).toHaveAttribute('data-sp-tema', 'aydinlik');
       await ayrintiyiAc(page, 'openai');
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await axeDenetle(page);
       await page
         .getByRole('button', { name: 'Bu sağlayıcıya anahtar ekleyin, ChatGPT (OpenAI)' })
         .click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await durulmayiBekle(page);
-      await axeDenetle(page);
+      // Arkadaki sayfa yukarıda ayrıca denetlendi. Kayan sayfada bir düğme üst çubuğun altında yarım kalabilir.
+      await axeDenetle(page, '#ana-icerik');
     });
   }
 });

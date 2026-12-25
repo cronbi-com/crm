@@ -66,9 +66,15 @@ export function useRehberPenceresi(tur: BaglantiTuru, acik: boolean) {
     setSecim(yeni);
   }
 
-  function ekle() {
+  /** Seçilenleri ekler. `bitince` sonuç gelince çalışır, ekran odağı sonuç cümlesine taşır. */
+  function ekle(bitince?: () => void) {
     if (secim.size === 0 || cok || ekleme.isPending) return;
-    ekleme.mutate([...secim], { onSuccess: () => setSecim(new Set()) });
+    ekleme.mutate([...secim], {
+      onSuccess: () => {
+        setSecim(new Set());
+        bitince?.();
+      },
+    });
   }
 
   return {

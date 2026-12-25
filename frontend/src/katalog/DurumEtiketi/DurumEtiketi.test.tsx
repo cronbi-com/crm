@@ -12,6 +12,8 @@ const beklenen: Record<EtiketDurumu, string> = {
   acik: 'Açık',
   kapandi: 'Kapandı',
   uyari: 'Dikkat edin',
+  'bagli-degil': 'Bağlı değil',
+  kurulmadi: 'Kurulmadı',
 };
 
 describe('DurumEtiketi', () => {
@@ -30,6 +32,15 @@ describe('DurumEtiketi', () => {
   it('ikon ekran okuyucudan gizlenir', () => {
     const { container } = render(<DurumEtiketi durum="odendi" />);
     expect(container.querySelector('.anticon')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('bağlı olmayan ve kurulmayan bağlantı kendi ikonuyla görünür', () => {
+    const ikon = (durum: EtiketDurumu) =>
+      render(<DurumEtiketi durum={durum} />)
+        .container.querySelector('.anticon svg')
+        ?.getAttribute('data-icon');
+    // Saat beklemeyi, kalem taslağı anlatır. Bağlantı durumları bu ikonları kullanmaz.
+    expect([ikon('bagli-degil'), ikon('kurulmadi')]).toEqual(['disconnect', 'minus-circle']);
   });
 
   it('ön kapanış bekliyor durumundan ayrı bir ikonla görünür', () => {

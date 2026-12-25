@@ -4,7 +4,7 @@
  */
 import { act } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { crmSifirla } from '@/baglanti/api/mock/crm';
+import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { ornekBaglantiyiOnayla } from '@/baglanti/api/mock/crmBaglanti';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
@@ -151,6 +151,24 @@ describe('useBaglantilar', () => {
     const sonra = await bekle(kayit, (x) => x.kartlar[2]?.eylem === 'bagla');
     expect(sonra.sonuc).toBe('Bağlantıyı kaldırdınız. Eşitleme durdu.');
     expect(sonra.kaldirilacak).toBeNull();
+  });
+
+  it('eşitleme sürerken bağlantı kaldırılırsa eşitlemeyi beklemez', async () => {
+    const hazirlik = ciz();
+    const ilk = await bekle(hazirlik, (x) => x.durum === 'hazir');
+    act(() => ilk.bagla('gmail'));
+    await bekle(hazirlik, () => hazirlik.yol().startsWith(ONAY));
+    ornekBaglantiyiOnayla('gmail');
+    // Dönüşte ilk eşitleme beklenir. Backend henüz bitirmemiştir, son eşitleme zamanı boştur.
+    for (const b of crmDeposu().baglantilar) if (b.tur === 'gmail') b.son_esitleme = null;
+    const kayit = hookCiz(useBaglantilar, 'ortak', YOL, `${YOL}?baglanti_sonucu=tamam&tur=gmail`);
+    const m = await bekle(kayit, (x) => x.kartlar[0]?.esitleniyor === true);
+    act(() => m.kaldirmayiSor('gmail'));
+    await bekle(kayit, (x) => x.kaldirilacak === 'gmail');
+    act(() => kayit.son?.kaldir());
+    const sonra = await bekle(kayit, (x) => x.sonuc !== null && x.bekleyen === null);
+    expect(sonra.sonuc).toBe('Bağlantıyı kaldırdınız. Eşitleme durdu.');
+    expect(sonra.kartlar[0]?.esitleniyor).toBe(false);
   });
 
   it('çalışmayan bağlantı yeniden bağlamayı önerir ve eşitlenmez', async () => {

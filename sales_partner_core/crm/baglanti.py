@@ -40,6 +40,7 @@ from zoneinfo import ZoneInfo
 import frappe
 import requests
 from frappe.utils.password import remove_encrypted_password
+from rq.timeouts import JobTimeoutException
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, ayni_anda_yazmaya_izin_ver
 from sales_partner_core.bicim import gun_metni
@@ -106,8 +107,16 @@ BASLIKTAKI_SAAT = re.compile(r"\s*Saat \d{2}:\d{2}\.$")
 YETKI_HATALARI = ("BelirtecYok", "RefreshError", "AuthenticationError", "InvalidGrantError", "TokenExpiredError")
 
 
+# Sağlayıcı bu yanıtlarda kullanıcının iznini geri çevirmiştir. Öteki hatalar geçicidir ya da yöneticinin ayarıyla ilgilidir.
+IZIN_YANITLARI = ("invalid_grant", "access_denied", "consent_required", "interaction_required", "login_required")
+
+
 class BelirtecYok(Exception):
     """Sağlayıcı yeni belirteç vermedi. Kullanıcı hesabını yeniden bağlamalıdır."""
+
+
+class BelirtecYenilenemedi(Exception):
+    """Belirteç şimdi yenilenemedi. Kullanıcının izni duruyor. Sonraki iş yeniden dener."""
 
 
 def tur_gecersiz() -> ApiHatasi:
@@ -168,7 +177,8 @@ def _google_ayari_tam(kayit) -> bool:
 def belirtec(tur: str, kullanici: str):
     """Kullanıcının geçerli erişim belirteci (`Token Cache`). Bağlantı yoksa `None` döner.
 
-    Süresi dolan belirteci Frappe yeniler: `get_active_token`.
+    Süresi dolan belirteç burada yenilenir. Frappe'nin `get_active_token` işlevi her hatada `None` döner.
+    Ağ hatası da izin hatası gibi görünür ve kullanıcı boşuna yeniden bağlanır.
     """
     kayit = uygulama(tur, kullanici)
     if not kayit:
@@ -176,11 +186,23 @@ def belirtec(tur: str, kullanici: str):
     onbellek = kayit.get_token_cache(kullanici)
     if not onbellek or not onbellek.get_password("access_token", False):
         return None
-    etkin = kayit.get_active_token(kullanici)
-    if not etkin:
-        # Frappe belirteci yenileyemedi. Sağlayıcı izni geri çevirmiştir. Kullanıcı hesabını yeniden bağlamalıdır.
-        hatali_yap(tur, kullanici)
-    return etkin
+    if not onbellek.is_expired():
+        return onbellek
+    try:
+        if not onbellek.get_password("refresh_token", False):
+            raise BelirtecYok("Yenileme belirteci yok.")
+        yeni = kayit.get_oauth2_session(kullanici).refresh_token(
+            token_url=kayit.token_uri, body=f"redirect_uri={kayit.redirect_uri}", timeout=DIS_ISTEK_SURESI
+        )
+    except Exception as hata:
+        # Bilerek geniş yakalama: ağ, sağlayıcı ve ayar hataları ayrı türlerdedir. Yalnız izin hatası bağlantıyı bozar.
+        if isinstance(hata, BelirtecYok) or getattr(hata, "error", None) in IZIN_YANITLARI:
+            hatali_yap(tur, kullanici)
+            return None
+        if isinstance(hata, JobTimeoutException):
+            raise
+        raise BelirtecYenilenemedi(f"{TURLER[tur]['ad']} belirteci yenilenemedi: {type(hata).__name__}") from hata
+    return onbellek.update_data(yeni)
 
 
 def hatali_yap(tur: str, kullanici: str) -> None:
@@ -1222,7 +1244,7 @@ def microsoft_takviminden_cek(kullanici: str) -> int:
         try:
             degisen += 1 if microsoft_etkinligini_isle(kullanici, g) else 0
         except Exception as hata:
-            if yetki_hatasi_mi(hata):
+            if yetki_hatasi_mi(hata) or isinstance(hata, (BelirtecYenilenemedi, JobTimeoutException)):
                 raise
             # Bilerek geniş yakalama: bir etkinliğin hatası öteki görevlerin eşitlemesini durdurmaz.
             hatayi_kaydet(nokta, "Microsoft Takvim okunamadı", f"CRM Task: {g.name}")
@@ -1302,6 +1324,9 @@ def baglantiyi_esitle(tur: str, kullanici: str) -> None:
                 for takvim in frappe.get_all("Google Calendar", filters={"user": kullanici, "enable": 1}, pluck="name"):
                     sync_events_from_google_calendar(takvim)
             else:
+                # Belirteç bir kez, işin başında yenilenir. Yoksa her görev aynı ağ hatasını ayrıca bekler.
+                if not belirtec(tur, kullanici):
+                    return
                 microsoft_takviminden_cek(kullanici)
             acik_gorevleri_takvime_yaz(kullanici)
         if not bagli_mi(tur, kullanici):

@@ -218,7 +218,11 @@ export function useBaglantilar() {
   function kaldir() {
     if (kaldirilacak === null || !basla(kaldirilacak, 'kaldir')) return;
     kaldirma.mutate(kaldirilacak, {
-      onSuccess: () => setSonuc(t('crm:baglanti.kaldirildi')),
+      onSuccess: () => {
+        // Kaldırılan hesabın eşitlemesi beklenmez.
+        setSuren((eski) => (eski?.tur === kaldirilacak ? null : eski));
+        setSonuc(t('crm:baglanti.kaldirildi'));
+      },
       onError: hataYaz,
       onSettled: () => {
         setBekleyen(null);

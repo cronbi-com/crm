@@ -194,7 +194,10 @@ function Icerik({ model }: { model: BaglantilarModeli }) {
             {model.kurulum.map((satir) => (
               <li key={satir.tur} className={baglantiStilleri.baslik} data-tur={satir.tur}>
                 <h3 className={stiller.kartAdi}>{satir.ad}</h3>
-                <DurumEtiketi durum={satir.kuruldu ? 'onayli' : 'taslak'} metin={satir.durumAdi} />
+                <DurumEtiketi
+                  durum={satir.kuruldu ? 'onayli' : 'kurulmadi'}
+                  metin={satir.durumAdi}
+                />
               </li>
             ))}
           </ul>

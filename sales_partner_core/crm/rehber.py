@@ -10,6 +10,8 @@ Kurallar:
   Kullanıcı kişileri listeden seçer: `yeni_kisiler` ve `kisileri_al`.
 - Rehberde silinen kişi CRM'de kalır ve rehbere yeniden yazılmaz. Rehberde boşaltılan bilgi de CRM'de kalır.
 - CRM'de silinen ya da başka temsilciye geçen kişinin rehberdeki kopyası silinir. CRM yalnız kendi açtığı kaydı siler.
+  Bu kural CRM'den ayrılan kullanıcıda da geçerlidir. Onun rehberine yeni bilgi yazılmaz.
+- Kullanıcı iki kaydı rehberinde birleştirirse kayıt artık kullanıcınındır. CRM o kaydı silmez.
 - Kurum adı yalnız CRM'den rehbere gider. CRM'de kurum ayrı bir kayıttır.
 
 Zamanlanmış iş yoktur. Eşitleme üç durumda çalışır: CRM'de kişi değişince, kullanıcı kişiler ekranını açınca
@@ -24,12 +26,14 @@ import json
 import re
 
 import frappe
+import requests
+from rq.timeouts import JobTimeoutException
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.crm import baglanti
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, simdi
-from sales_partner_core.crm.rehber_saglayici import SAGLAYICILAR
+from sales_partner_core.crm.rehber_saglayici import SAGLAYICILAR, RehberMesgul
 from sales_partner_core.crm.takvim_aboneligi import _kacir, _katla, _sahibi_olarak
 from sales_partner_core.crm.yetki import crm_baglami, izinler, kullanicinin_projesi, yazma_izni
 
@@ -41,6 +45,8 @@ ALANLAR = (*IKI_YONLU, "kurum")
 # Bu süre içinde yazdığımız kayıtta rehberden gelen farklı bilgi beklemeye alınır.
 YAZMA_PAYI = datetime.timedelta(minutes=10)
 IS_SURESI = 1500
+# Kilit işten uzun yaşar. Yoksa süresi dolmak üzere olan işin yanında ikinci iş başlar ve kişiler iki kez açılır.
+KILIT_SURESI = IS_SURESI + 120
 # İstek işareti. İş kaybolursa işaret bu sürede silinir ve yeni istek iş açar.
 ISTEK_OMRU = 900
 # Kullanıcı bir seferde en çok bu kadar kişi ekler.
@@ -80,18 +86,21 @@ def _crm_kisisi(d: Depo, k: dict) -> dict:
     return {**_alanlar(k), "kurum": gorunen_ad(d, "kurum", k["kurum_kodu"]) or None}
 
 
-def _adlar_benzer(bir: str | None, iki: str | None) -> bool:
-    """İlk ad aynıysa ya da kısa ad uzun adın içindeyse doğrudur. Örnek: “Mehmet Usta” ile “Mehmet Yılmaz”."""
+def _adlar_benzer(bir: str | None, iki: str | None, ilk_ad_yeter: bool) -> bool:
+    """Kısa ad uzun adın içindeyse doğrudur. Örnek: “Mehmet” ile “Mehmet Yılmaz”. Adı olmayan kayıt da benzer sayılır.
+
+    `ilk_ad_yeter` doğruysa ilk adın aynı olması da yeter. Örnek: soyadı değişen kişi.
+    """
     bir, iki = ([sade(kelime) for kelime in (ad or "").split()] for ad in (bir, iki))
-    return not bir or not iki or bir[0] == iki[0] or set(bir) <= set(iki) or set(iki) <= set(bir)
+    return not bir or not iki or set(bir) <= set(iki) or set(iki) <= set(bir) or (ilk_ad_yeter and bir[0] == iki[0])
 
 
 class _Eslesme:
     """Eşi olmayan kişiler için aynı kişiyi bulur.
 
-    E-posta ya da telefon aynı olmalıdır. Aynı numara birden çok kişide varsa ad da aynı olmalıdır.
-    Yalnız telefon aynıysa adlar da benzemelidir. İki çalışan aynı santral numarasını taşıyabilir.
-    Onlar tek kişi sayılırsa birinin e-postası ötekinin kaydına yazılır.
+    E-posta ya da telefon aynı olmalıdır. Aynı bilgi birden çok kişide varsa ad da aynı olmalıdır.
+    Bilgi tek kişideyse adlar benzemelidir. İki çalışan aynı santral numarasını ya da ortak e-posta kutusunu taşıyabilir.
+    Onlar tek kişi sayılırsa birinin bilgisi ötekinin kaydına yazılır. E-posta kişiye daha özeldir, ilk ad yeter.
     """
 
     def __init__(self, kisiler: list[dict]):
@@ -111,7 +120,7 @@ class _Eslesme:
             ayni_ad = next((a for a in adaylar if sade(a.get("ad")) == sade(k.get("ad"))), None)
             if ayni_ad:
                 return ayni_ad
-            if len(adaylar) == 1 and kendi_tekil(anahtar) and (anahtar[0] == "e" or _adlar_benzer(k.get("ad"), adaylar[0].get("ad"))):
+            if len(adaylar) == 1 and kendi_tekil(anahtar) and _adlar_benzer(k.get("ad"), adaylar[0].get("ad"), anahtar[0] == "e"):
                 return adaylar[0]
         return None
 
@@ -189,12 +198,13 @@ def esitle(tur: str, kullanici: str) -> bool:
     """Kullanıcının rehberini eşitler. Aynı rehberde tek iş çalışır. İş çalıştıysa `True` döner.
 
     Rehber eşitlenirken yeni istek gelebilir. Çalışan iş bitince isteğe bakar ve bir kez daha eşitler.
+    İş hata verirse istek işareti silinir. Yoksa sonraki değişiklik işaret eskiyene kadar iş açamaz.
     """
     onbellek, istek = _onbellek(), _anahtar(tur, kullanici, "istek")
     onbellek.set(istek, 1, ex=ISTEK_OMRU)
     calisti = False
     while onbellek.get(istek):
-        kilit = onbellek.lock(_anahtar(tur, kullanici, "kilit"), timeout=IS_SURESI)
+        kilit = onbellek.lock(_anahtar(tur, kullanici, "kilit"), timeout=KILIT_SURESI)
         if not kilit.acquire(blocking=False):
             return calisti
         try:
@@ -202,21 +212,62 @@ def esitle(tur: str, kullanici: str) -> bool:
             # Kilidi bırakan işin yazdığı eşler görünsün diye veritabanı yeniden okunur.
             _kesinlestir()
             calisti = _rehberi_esitle(tur, kullanici)
+        except Exception:
+            onbellek.delete(istek)
+            raise
         finally:
             kilit.release()
     return calisti
 
 
 def _rehberi_esitle(tur: str, kullanici: str) -> bool:
-    if not frappe.db.get_value("User", kullanici, "enabled") or not baglanti.bagli_mi(tur, kullanici):
+    if not baglanti.bagli_mi(tur, kullanici):
         return False
+    if not frappe.db.get_value("User", kullanici, "enabled"):
+        return _devredilenleri_sil(tur, kullanici)
     with _sahibi_olarak(kullanici):
         try:
             b = crm_baglami()
         except ApiHatasi:
             # Kullanıcının artık projesi ya da CRM rolü yoktur. Rehberine müşteri bilgisi yazılmaz.
-            return False
+            return _devredilenleri_sil(tur, kullanici)
         return _Esitleme(b, tur, _hesap(tur, kullanici) or hesabi_tani(tur, kullanici)).calis()
+
+
+def _rehberi_oku(tur: str, kullanici: str, esler: list) -> dict[str, dict]:
+    """Rehberdeki kişiler. Listede olmayan eşler sağlayıcıya ayrıca sorulur."""
+    dis = {k["kimlik"]: k for k in SAGLAYICILAR[tur].oku(kullanici)}
+    eksik = [es.dis_kimlik for es in esler if es.dis_kimlik not in dis and not es.birakildi]
+    return {**dis, **(SAGLAYICILAR[tur].bul(kullanici, eksik) if eksik else {})}
+
+
+def _kisi_kullanicinin(kod: str, kullanici: str) -> bool:
+    """Silme geri alınamaz. Bu yüzden kişinin sorumlusu listeden değil tablodan okunur."""
+    s = frappe.db.get_value("Contact", {"sp_kod": kod}, ["sp_sahip", "owner"], as_dict=True)
+    return bool(s) and (s.sp_sahip or s.owner) == kullanici
+
+
+def _devredilenleri_sil(tur: str, kullanici: str) -> bool:
+    """CRM'den ayrılan kullanıcının rehberinden, başkasına geçen müşterileri siler. Rehbere başka hiçbir şey yazılmaz.
+
+    Her zaman `False` döner: rehber eşitlenmiş sayılmaz.
+    """
+    hesap = _hesap(tur, kullanici)
+    esler = [es for es in _esler(tur, kullanici, hesap) if es.biz_actik and not es.birakildi] if hesap else []
+    giden = [es for es in esler if not _kisi_kullanicinin(es.kisi_kodu, kullanici)]
+    if not giden:
+        return False
+    dis = _rehberi_oku(tur, kullanici, giden)
+    silinecek = {es.dis_kimlik: es.name for es in giden if es.dis_kimlik in dis}
+    for silinen in SAGLAYICILAR[tur].sil(kullanici, list(silinecek)) if silinecek else ():
+        for kimlik in silinen:
+            _es_sil(silinecek[kimlik])
+        _kesinlestir()
+    return False
+
+
+class _HesapDegisti(Exception):
+    """Kullanıcı eşitleme sürerken başka hesap bağladı. Eldeki kimlikler yeni hesapta geçersizdir."""
 
 
 class _Esitleme:
@@ -231,8 +282,8 @@ class _Esitleme:
 
     def calis(self) -> bool:
         """Eşitlemeyi yapar. Kullanıcı bu sırada başka hesap bağladıysa `False` döner."""
-        self.dis = {k["kimlik"]: k for k in self.saglayici.oku(self.b.kullanici)}
         esler = _esler(self.tur, self.b.kullanici, self.hesap)
+        self.dis = _rehberi_oku(self.tur, self.b.kullanici, esler)
         esli = {es.dis_kimlik for es in esler}
         self.isaretli = {x["crm_kodu"]: x for x in self.dis.values() if x["crm_kodu"] and x["kimlik"] not in esli}
         for es in esler:
@@ -247,10 +298,13 @@ class _Esitleme:
     def _es_isle(self, es) -> None:
         k, dis = self.crm.get(es.kisi_kodu), self.dis.get(es.dis_kimlik)
         if not k:
-            if self._kisi_hala_kullanicinin(es.kisi_kodu):
+            if _kisi_kullanicinin(es.kisi_kodu, self.b.kullanici):
                 return
             if dis and es.biz_actik and not es.birakildi:
                 self.silinecek[es.dis_kimlik] = es.name
+            elif dis and not es.biz_actik and dis["crm_kodu"] == es.kisi_kodu:
+                # Birleşen kaydın eşi durur. Silinirse geri dönen kişi işaretten bulunur ve CRM'in açtığı kayıt sanılır.
+                return
             else:
                 _es_sil(es.name)
         elif es.birakildi:
@@ -259,18 +313,14 @@ class _Esitleme:
             # Kullanıcı Google'da iki kaydı birleştirmiştir. Google kişiye yeni kimlik verir, işaretimiz yeni kayıtta durur.
             yeni = self.isaretli.pop(es.kisi_kodu)
             es.dis_kimlik = yeni["kimlik"]
-            _es_guncelle(es.name, {"dis_kimlik": es.dis_kimlik})
+            # Birleşen kayıt kullanıcının kendi numaralarını ve notlarını da taşır. CRM onu artık silmez.
+            _es_guncelle(es.name, {"dis_kimlik": es.dis_kimlik, "biz_actik": 0})
             self._birlestir(es, k, yeni)
         elif not dis:
             if not self._taze(es):
                 _es_guncelle(es.name, {"birakildi": 1})
         else:
             self._birlestir(es, k, dis)
-
-    def _kisi_hala_kullanicinin(self, kod: str) -> bool:
-        """Liste kişiyi vermedi. Silme geri alınamaz. Bu yüzden kişi ayrıca tablodan aranır."""
-        s = frappe.db.get_value("Contact", {"sp_kod": kod}, ["sp_sahip", "owner"], as_dict=True)
-        return bool(s) and (s.sp_sahip or s.owner) == self.b.kullanici
 
     def _birlestir(self, es, k: dict, dis: dict) -> None:
         taban = frappe.parse_json(es.taban) or {}
@@ -329,6 +379,8 @@ class _Esitleme:
             denetim_yaz(
                 self.b, "kayit-degisikligi", f"“{ad}” adlı kişinin bilgilerini rehberinden güncelledi.", {"kod": k["kod"], "ad": ad}
             )
+        except JobTimeoutException:
+            raise
         except Exception:
             # Bilerek geniş yakalama: bir kişinin hatası öteki kişilerin eşitlemesini durdurmaz.
             baglanti.hatayi_kaydet(NOKTA, "Rehberdeki değişiklik CRM'e yazılamadı", f"Kişi: {k['kod']}")
@@ -383,11 +435,13 @@ class _Esitleme:
         for adim, isler in ((self._sil, self.silinecek), (self._degistir, self.disa), (self._ekle, eklenecek)):
             if not isler:
                 continue
-            if _hesap(self.tur, self.b.kullanici) != self.hesap:
-                # Kullanıcı başka hesap bağlamıştır. Eldeki kimlikler yeni hesapta geçersizdir.
-                return False
             try:
+                self._hesap_ayni_mi()
                 adim(isler)
+            except _HesapDegisti:
+                return False
+            except JobTimeoutException:
+                raise
             except Exception as hata:
                 # Bilerek geniş yakalama: hata aşağıda yeniden verilir.
                 if baglanti.yetki_hatasi_mi(hata):
@@ -397,24 +451,48 @@ class _Esitleme:
             raise ilk_hata
         return True
 
+    def _hesap_ayni_mi(self) -> None:
+        if _hesap(self.tur, self.b.kullanici) != self.hesap:
+            raise _HesapDegisti
+
+    def _parcalar(self, sonuclar):
+        """Sağlayıcının yazdığı parçaları sırayla verir ve her parçayı kesinleştirir.
+
+        Kullanıcı uzun yazma sırasında başka hesap bağlayabilir. O zaman parçanın eşi yazılmaz ve iş durur.
+        """
+        for sonuc in sonuclar:
+            # Veritabanı yeniden okunur. Yoksa hesabın değiştiği görünmez.
+            _kesinlestir()
+            self._hesap_ayni_mi()
+            yield sonuc
+            _kesinlestir()
+
     def _sil(self, silinecek: dict[str, str]) -> None:
-        for silinen in self.saglayici.sil(self.b.kullanici, list(silinecek)):
+        for silinen in self._parcalar(self.saglayici.sil(self.b.kullanici, list(silinecek))):
             for kimlik in silinen:
                 _es_sil(silinecek[kimlik])
-            _kesinlestir()
 
     def _degistir(self, disa: dict[str, tuple[dict, dict]]) -> None:
-        for sonuc in self.saglayici.degistir(self.b.kullanici, disa):
+        for sonuc in self._parcalar(self.saglayici.degistir(self.b.kullanici, disa)):
             for kimlik, dis in sonuc.items():
                 self._yazildi(kimlik, dis)
-            _kesinlestir()
 
     def _ekle(self, eklenecek: dict[str, dict]) -> None:
-        for sonuc in self.saglayici.ekle(self.b.kullanici, eklenecek):
-            for kod, dis in sonuc.items():
-                if kod in eklenecek:
-                    _es_yaz(self.tur, self.b.kullanici, self.hesap, kod, dis["kimlik"], eklenecek[kod], dis, True)
-            _kesinlestir()
+        belirsiz = _anahtar(self.tur, self.b.kullanici, f"belirsiz:{self.hesap}")
+        onceki = _onbellek().get(belirsiz)
+        if onceki and simdi() - frappe.utils.get_datetime(onceki.decode()) < YAZMA_PAYI:
+            raise RehberMesgul("Önceki yazmanın yanıtı kayboldu. Kişiler rehberde görünene kadar yeni kişi açılmaz.")
+        try:
+            for sonuc in self._parcalar(self.saglayici.ekle(self.b.kullanici, eklenecek)):
+                for kod, dis in sonuc.items():
+                    if kod in eklenecek:
+                        _es_yaz(self.tur, self.b.kullanici, self.hesap, kod, dis["kimlik"], eklenecek[kod], dis, True)
+        except (requests.RequestException, JobTimeoutException) as hata:
+            # Yanıt gelmediyse, iş süresi dolduysa ya da sunucu hatası varsa kişilerin açılıp açılmadığı bilinmez.
+            yanit = getattr(hata, "response", None)
+            if self.saglayici.gec_gosterir and (yanit is None or yanit.status_code >= 500):
+                _onbellek().set(belirsiz, str(simdi()), ex=int(YAZMA_PAYI.total_seconds()))
+            raise
 
     def _yazildi(self, kimlik: str, dis: dict) -> None:
         """Rehbere yazılan alanların tabanını günceller. Yanıttaki öteki farklar yeni değişikliktir, tabana girmez."""

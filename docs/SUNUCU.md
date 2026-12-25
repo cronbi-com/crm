@@ -1680,10 +1680,17 @@ Dört uç vardır. Hepsi oturum ister. Her kullanıcı yalnız kendi bağlantıs
 - Rehberde boşaltılan ya da geçersiz olan bilgi CRM'i değiştirmez.
 - Rehberden silinen kişi CRM'de kalır. Eşitleme o kişiyi rehbere yeniden yazmaz.
 - CRM'den silinen ya da başka temsilciye geçen kişi eski temsilcinin rehberinden silinir. Kullanıcının kendi açtığı rehber kaydı silinmez.
+- Kullanıcı iki kaydı rehberinde birleştirebilir. Birleşen kayıt artık kullanıcınındır ve silinmez.
+- Kullanıcının hesabı kapanabilir ya da CRM izni bitebilir. O zaman rehberine yeni bilgi yazılmaz. Yalnız başkasına geçen müşteriler rehberinden silinir.
 - Rehberdeki yeni kişi CRM'e kendiliğinden girmez. Kullanıcı kişiyi ekranda seçer.
-- E-posta adresi aynı olan iki kayıt tek kişi sayılır.
-- Yalnız telefon numarası aynıysa adlar da benzemelidir. İki çalışan aynı santral numarasını taşıyabilir.
+- E-posta adresi ve ilk adı aynı olan iki kayıt tek kişi sayılır.
+- Yalnız telefon numarası aynıysa soyadları da uymalıdır. İki çalışan aynı santral numarasını taşıyabilir.
+- Rehberde yalnız ilk ad yazıyorsa numara yeterlidir. Örneğin “Mehmet” ile “Mehmet Yılmaz” tek kişi sayılır.
+- Aynı hesap iki siteye bağlanabilir. CRM'in açtığı kayıt site adını taşır. Bir site öteki sitenin kaydını kendi kaydı saymaz.
 - Backend bağlanan hesabın adresini sağlayıcıdan okur. Adres okunamazsa eşitleme başlamaz.
+- Kullanıcı eşitleme sürerken başka hesap bağlarsa iş durur. Yeni hesap ayrıca eşitlenir.
+- Ağ hatası bağlantıyı bozmaz. Bağlantı yalnız sağlayıcı izni geri çevirince "hata" durumuna geçer.
+- Google yeni kişileri açar ama yanıtı kaybolabilir. O zaman 10 dakika yeni kişi açılmaz. Böylece kişi iki kez açılmaz.
 - Sağlayıcı tek kişiyi kabul etmezse öteki kişiler yine yazılır. Kabul edilmeyen kişi hata kaydına yazılır.
 - Sağlayıcı "çok istek geldi" derse iş en çok 60 saniye bekler ve yeniden dener.
 - CRM'deki değişiklik kayıttan sonra arka plan işiyle hemen gider.

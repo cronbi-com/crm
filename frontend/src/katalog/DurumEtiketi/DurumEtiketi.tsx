@@ -2,10 +2,12 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
+  DisconnectOutlined,
   EditOutlined,
   FolderOpenOutlined,
   HourglassOutlined,
   LockOutlined,
+  MinusCircleOutlined,
   SafetyCertificateOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
@@ -26,7 +28,9 @@ export type EtiketDurumu =
   | 'on-kapanis'
   | 'acik'
   | 'kapandi'
-  | 'uyari';
+  | 'uyari'
+  | 'bagli-degil'
+  | 'kurulmadi';
 
 export interface DurumEtiketiOzellikleri {
   durum: EtiketDurumu;
@@ -51,6 +55,8 @@ const DURUMLAR: Record<
   acik: { ikon: FolderOpenOutlined, ton: 'bilgi' },
   kapandi: { ikon: LockOutlined, ton: 'notr' },
   uyari: { ikon: WarningOutlined, ton: 'uyari' },
+  'bagli-degil': { ikon: DisconnectOutlined, ton: 'notr' },
+  kurulmadi: { ikon: MinusCircleOutlined, ton: 'notr' },
 };
 
 /** Çeviri anahtarları düz yazılır. Böylece çeviri denetimi her anahtarı görür. */
@@ -74,6 +80,10 @@ function durumSozu(t: TFunction, durum: EtiketDurumu): string {
       return t('katalog:durum.kapandi');
     case 'uyari':
       return t('katalog:durum.uyari');
+    case 'bagli-degil':
+      return t('katalog:durum.bagliDegil');
+    case 'kurulmadi':
+      return t('katalog:durum.kurulmadi');
   }
 }
 

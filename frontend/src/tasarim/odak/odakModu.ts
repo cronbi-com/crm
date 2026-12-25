@@ -123,12 +123,33 @@ export function odakModunuBaslat(belge: Document = document): () => void {
       odaktaGetir(hedef, yukseklik);
       payiSonraBirak();
     };
+    /*
+     * Safari tıklanan düğmeye odak vermez. Pencere kapanınca odak açan düğmeye dönemez.
+     * Bu yüzden düğme odağı, tıklama işlenmeden önce burada alır. Diğer tarayıcılarda odak zaten oradadır.
+     * Basmayı kendisi yöneten düğme (örneğin yazı kutusunu temizleyen) odağı bilerek almaz.
+     */
+    let basilan: Element | null = null;
+    const dugmeyeBasildi = (olay: MouseEvent) => {
+      const dugme = olay.target instanceof Element ? olay.target.closest('button') : null;
+      const bizim = dugme && (!modulIcinde() || dugme.closest(MODUL_ALANI));
+      basilan = bizim && !olay.defaultPrevented ? dugme : null;
+    };
+    const dugmeTiklandi = (olay: MouseEvent) => {
+      const dugme = olay.target instanceof Element ? olay.target.closest('button') : null;
+      if (dugme && dugme === basilan && belge.activeElement !== dugme) {
+        dugme.focus({ preventScroll: true });
+      }
+      basilan = null;
+    };
     const secenek: AddEventListenerOptions = { capture: true, passive: true };
 
     belge.addEventListener('keydown', tusaBasildi, true);
     belge.addEventListener('pointerdown', isaretciKullanildi, secenek);
     belge.addEventListener('touchstart', isaretciKullanildi, secenek);
     belge.addEventListener('focusin', odakGeldi, secenek);
+    // Basma, sayfanın kendi dinleyicilerinden sonra okunur. Düğmenin basmayı yönetip yönetmediği o zaman bellidir.
+    pencere?.addEventListener('mousedown', dugmeyeBasildi);
+    belge.addEventListener('click', dugmeTiklandi, true);
     moduAyarla(belge, false);
 
     kayitlar.set(belge, {
@@ -138,6 +159,8 @@ export function odakModunuBaslat(belge: Document = document): () => void {
         belge.removeEventListener('pointerdown', isaretciKullanildi, secenek);
         belge.removeEventListener('touchstart', isaretciKullanildi, secenek);
         belge.removeEventListener('focusin', odakGeldi, secenek);
+        pencere?.removeEventListener('mousedown', dugmeyeBasildi);
+        belge.removeEventListener('click', dugmeTiklandi, true);
         bekleyeniIptalEt();
         kaydirmaPayiniKaldir(belge);
         moduAyarla(belge, false);

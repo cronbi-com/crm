@@ -15,6 +15,7 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
 import frappe
+import requests
 
 from sales_partner_core import sinama
 from sales_partner_core.crm import baglanti, kayitlar, takvim_bildirimi
@@ -776,6 +777,14 @@ class TestMicrosoftTakvim(MicrosoftTesti):
             self.adayi_devret()
         self.assertEqual(frappe.db.get_value("CRM Task", ad, ["status", "sp_ms_etkinlik"]), ("Todo", "ms-etkinlik-2"))
 
+    def test_microsoft_belirteci_yenilenemezse_takvim_isi_bir_kez_dener(self):
+        """Açık görev çok olabilir. Her görev ağ hatasını ayrıca beklerse iş süresi dolar."""
+        kayit = f"{self.uygulamalar['microsoft-takvim']}-{ORTAK}"
+        frappe.db.set_value("Token Cache", kayit, {"expires_in": 0, "modified": "2020-01-01 00:00:00"}, update_modified=False)
+        with patch("requests_oauthlib.OAuth2Session.refresh_token", side_effect=requests.Timeout()) as yenile:
+            baglanti.baglantiyi_esitle("microsoft-takvim", ORTAK)
+        self.assertEqual([yenile.call_count, self.durum("microsoft-takvim")["durum"]], [1, "bagli"])
+
     def test_yeniden_baglanan_hesap_yeniden_kurulur(self):
         onbellek = f"{self.uygulamalar['microsoft-takvim']}-{ORTAK}"
         frappe.db.set_value("Token Cache", onbellek, {"sp_hata": 1, "sp_hesap": "eski", "sp_haber": "eski-istek"})
@@ -1281,11 +1290,32 @@ class TestEsitlemeUcu(UcTesti):
         with patch(yol, side_effect=AuthenticationError("izin geri alındı")):
             baglanti.baglantiyi_esitle("gmail", ORTAK)
         self.assertEqual(self.satir("gmail")["durum"], "hata")
-        # Frappe belirteci yenileyemezse de durum hata olur.
+
+    def test_yalniz_izin_geri_alininca_baglanti_hataya_duser(self):
+        """Ağ hatası ya da süresi dolan istemci şifresi kullanıcının iznini bozmaz. Kullanıcı yeniden bağlanmamalıdır."""
+        from oauthlib.oauth2 import InvalidClientError, InvalidGrantError
+
         self.bagla("outlook")
-        with patch("frappe.integrations.doctype.connected_app.connected_app.ConnectedApp.get_active_token", return_value=None):
+        kayit = f"{baglanti.uygulama_adi('outlook', self.b.proje)}-{ORTAK}"
+        frappe.db.set_value("Token Cache", kayit, {"expires_in": 0, "modified": "2020-01-01 00:00:00"}, update_modified=False)
+        yenile = "requests_oauthlib.OAuth2Session.refresh_token"
+        for gecici in (requests.Timeout(), requests.ConnectionError(), InvalidClientError(), ValueError("HTML yanıtı")):
+            with patch(yenile, side_effect=gecici), self.assertRaises(baglanti.BelirtecYenilenemedi) as h:
+                baglanti.belirtec("outlook", ORTAK)
+            self.assertFalse(baglanti.yetki_hatasi_mi(h.exception))
+            self.assertEqual(self.satir("outlook")["durum"], "bagli", gecici)
+        with patch(yenile, side_effect=InvalidGrantError()):
             self.assertIsNone(baglanti.belirtec("outlook", ORTAK))
         self.assertEqual(self.satir("outlook")["durum"], "hata")
+
+    def test_suresi_dolan_belirtec_yenilenir(self):
+        self.bagla("outlook")
+        kayit = f"{baglanti.uygulama_adi('outlook', self.b.proje)}-{ORTAK}"
+        frappe.db.set_value("Token Cache", kayit, {"expires_in": 0, "modified": "2020-01-01 00:00:00"}, update_modified=False)
+        yeni = {"access_token": "yeni-belirtec", "expires_in": 3600, "token_type": "Bearer"}
+        with patch("requests_oauthlib.OAuth2Session.refresh_token", return_value=yeni) as yenile, patch.object(frappe.db, "commit", lambda: None):
+            self.assertEqual(baglanti.belirtec("outlook", ORTAK).get_password("access_token"), "yeni-belirtec")
+        self.assertTrue(yenile.call_args.kwargs["timeout"])
 
     def test_ilk_esitleme_acik_gorevleri_takvime_yazar(self):
         self.bagla("google-takvim")

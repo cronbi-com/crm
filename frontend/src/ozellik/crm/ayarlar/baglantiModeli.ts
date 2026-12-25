@@ -18,8 +18,8 @@ export const DURUM_EYLEMI: Readonly<Record<BaglantiDurumu, BaglantiEylemi | null
 };
 
 export const DURUM_ETIKETI: Readonly<Record<BaglantiDurumu, EtiketDurumu>> = {
-  kurulmadi: 'taslak',
-  'bagli-degil': 'bekliyor',
+  kurulmadi: 'kurulmadi',
+  'bagli-degil': 'bagli-degil',
   bagli: 'onayli',
   hata: 'uyari',
 };

@@ -51,7 +51,7 @@ export function useTelefonTakvimi({ panoyaYaz = tarayiciPanosu }: { panoyaYaz?: 
   }
 
   let etiket: { durum: EtiketDurumu; metin: string };
-  if (!veri?.acik) etiket = { durum: 'taslak', metin: t('crm:telefonTakvimi.etiket.kapali') };
+  if (!veri?.acik) etiket = { durum: 'kurulmadi', metin: t('crm:telefonTakvimi.etiket.kapali') };
   else if (veri.son_okuma_cumlesi === null)
     etiket = { durum: 'bekliyor', metin: t('crm:telefonTakvimi.etiket.hazir') };
   else etiket = { durum: 'onayli', metin: t('crm:telefonTakvimi.etiket.calisiyor') };

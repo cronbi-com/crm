@@ -1,4 +1,5 @@
 import { Checkbox, Input } from 'antd';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { HataDurumu } from '@/katalog/HataDurumu';
@@ -113,6 +114,8 @@ export function RehberPenceresi({
 }) {
   const { t } = useTranslation();
   const model = useRehberPenceresi(tur, acik);
+  // Kişiler eklenince düğme kapanır. Odak kaybolmasın diye sonuç cümlesine geçer.
+  const sonucAlani = useRef<HTMLDivElement>(null);
   return (
     <ListePenceresi
       acik={acik}
@@ -121,12 +124,14 @@ export function RehberPenceresi({
       genislik="32rem"
       alt={
         <>
-          <IslemDurumu sonuc={model.sonuc} hata={model.sinirCumlesi ?? model.hata} />
+          <div ref={sonucAlani} tabIndex={-1} data-rehber-sonucu>
+            <IslemDurumu sonuc={model.sonuc} hata={model.sinirCumlesi ?? model.hata} />
+          </div>
           {model.durum === 'hazir' && !model.bos ? (
             <AnaDugme
               disabled={model.secilen === 0 || model.sinirCumlesi !== null}
               loading={model.bekliyor}
-              onClick={model.ekle}
+              onClick={() => model.ekle(() => sonucAlani.current?.focus())}
             >
               {model.secilen === 0
                 ? t('crm:baglanti.rehber.ekle')
