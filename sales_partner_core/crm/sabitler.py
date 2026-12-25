@@ -202,3 +202,6 @@ DAVET_ROLLERI = ("sahip", "muhasebe", "operasyon")
 # Destek formlarının uzunluk sınırları. Değerler ön yüzün örnek API'sindeki şemalarla aynıdır.
 TALEP_ACIKLAMASI_EN_UZUN = 4000
 HAZIR_YANIT_EN_UZUN = 2000
+
+# Saati olan görevin takvimde kapladığı süre.
+SAATLI_GOREV_DAKIKASI = 30

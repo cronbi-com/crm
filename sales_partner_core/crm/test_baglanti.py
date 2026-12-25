@@ -121,6 +121,15 @@ class BaglantiTesti(CrmTesti):
         self.ol(ORTAK)
         return kayitlar.gorev_ekle(self.b, {"kayit_turu": "aday", "kayit_kodu": kod, "alanlar": GOREV_ALANLARI})
 
+    def randevu_ekle(self) -> str:
+        """Saati olan görev. Durum seçimi kurulum ve demo randevusunu böyle açar."""
+        from sales_partner_core.crm import aday_durumu
+
+        self.ol(ORTAK)
+        aday = frappe.db.get_value("CRM Lead", {"sp_kod": "ADY-0007"})
+        aday_durumu._gorev_ac({"_ad": aday}, "Kurulum görüşmesini yapın. Saat 14:30.", "2026-11-20", "14:30")
+        return frappe.db.get_value("CRM Task", {"reference_docname": aday, "sp_durum_gorevi": 1})
+
 
 class TestDurumVeBaslatma(BaglantiTesti):
     def test_yonetici_kurmadiysa_durum_bunu_soyler_ve_baslatma_hata_doner(self):
@@ -330,6 +339,32 @@ class TestGoogleTakvim(BaglantiTesti):
         self.assertEqual(frappe.db.get_value("Event", etkinlik.name, "google_calendar_event_id"), "google-etkinlik-1")
         self.assertEqual(frappe.db.count("Event", {"reference_doctype": "CRM Task", "reference_docname": ad}), 1)
 
+    def test_saati_olan_randevu_takvimde_o_saatte_durur(self):
+        servis = self.google()
+        with patch(GOOGLE, side_effect=lambda ad: (servis, self.hesap())):
+            ad = self.randevu_ekle()
+        etkinlik = frappe.get_doc("Event", {"reference_doctype": "CRM Task", "reference_docname": ad})
+        # Takvim saati kendisi gösterir. Başlıkta saat olsaydı randevu taşınınca eski saat kalırdı.
+        self.assertEqual(etkinlik.subject, "Kurulum görüşmesini yapın.")
+        self.assertEqual([str(etkinlik.starts_on), str(etkinlik.ends_on), etkinlik.all_day], ["2026-11-20 14:30:00", "2026-11-20 15:00:00", 0])
+        self.assertEqual(servis.events.return_value.insert.call_args.kwargs["body"]["start"]["dateTime"], "2026-11-20T14:30:00")
+
+    def test_takvimde_saati_degisen_randevu_goreve_doner(self):
+        servis = self.google()
+        with patch(GOOGLE, side_effect=lambda ad: (servis, self.hesap())):
+            ad = self.randevu_ekle()
+            etkinlik = frappe.get_doc("Event", {"reference_doctype": "CRM Task", "reference_docname": ad})
+            frappe.set_user("Administrator")
+            etkinlik.update({"starts_on": "2026-11-21 16:00:00", "ends_on": "2026-11-21 16:30:00"})
+            etkinlik.save(ignore_permissions=True)
+            kayit = frappe.db.get_value("CRM Task", ad, ["title", "due_date"], as_dict=True)
+            self.assertEqual([kayit.title, str(kayit.due_date)], ["Kurulum görüşmesini yapın. Saat 16:00.", "2026-11-21 16:00:00"])
+            # Kullanıcı takvimde randevuyu bütün güne çevirirse başlıkta eski saat kalmaz.
+            etkinlik.update({"all_day": 1, "starts_on": "2026-11-21 00:00:00"})
+            etkinlik.save(ignore_permissions=True)
+        kayit = frappe.db.get_value("CRM Task", ad, ["title", "due_date"], as_dict=True)
+        self.assertEqual([kayit.title, str(kayit.due_date)], ["Kurulum görüşmesini yapın.", "2026-11-21 00:00:00"])
+
     def test_takvimde_degisen_etkinlik_goreve_doner(self):
         from frappe.integrations.doctype.google_calendar.google_calendar import update_event_in_calendar
 
@@ -426,6 +461,30 @@ class TestMicrosoftTakvim(BaglantiTesti):
         self.assertEqual(frappe.db.get_value("CRM Task", {"sp_kod": gorev["kod"]}, "sp_ms_etkinlik"), "ms-etkinlik-1")
         self.assertEqual(self.durum("microsoft-takvim")["durum"], "bagli")
 
+    def test_saati_olan_randevu_takvimde_o_saatte_durur(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            self.randevu_ekle()
+        govde = self.istekler[0][2]
+        self.assertEqual(
+            [govde["subject"], govde["isAllDay"], govde["start"]["dateTime"], govde["end"]["dateTime"], govde["showAs"]],
+            ["Kurulum görüşmesini yapın.", False, "2026-11-20T14:30:00", "2026-11-20T15:00:00", "busy"],
+        )
+
+    def test_takvimde_saati_degisen_randevu_goreve_doner(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            # Graph saati UTC olarak verir. Görev sitenin saatini taşır.
+            self.yanitlar["GET"] = {
+                "subject": "Kurulum görüşmesini yapın.",
+                "isAllDay": False,
+                "start": {"dateTime": "2026-11-21T13:00:00.0000000", "timeZone": "UTC"},
+                "isCancelled": False,
+            }
+            with patch.object(baglanti.frappe.utils, "get_system_timezone", return_value="Europe/Istanbul"):
+                baglanti.microsoft_takviminden_cek(ORTAK)
+        kayit = frappe.db.get_value("CRM Task", ad, ["title", "due_date"], as_dict=True)
+        self.assertEqual([kayit.title, str(kayit.due_date)], ["Kurulum görüşmesini yapın. Saat 16:00.", "2026-11-21 16:00:00"])
+
     def test_gorev_degisince_etkinlik_guncellenir_ve_silinince_kaldirilir(self):
         with patch.object(baglanti.requests, "request", side_effect=self.graph):
             gorev = self.gorev_ekle()
@@ -442,7 +501,7 @@ class TestMicrosoftTakvim(BaglantiTesti):
     def test_takvimde_degisen_etkinlik_goreve_doner(self):
         with patch.object(baglanti.requests, "request", side_effect=self.graph):
             gorev = self.gorev_ekle()
-            self.yanitlar["GET"] = {"subject": "Kataloğu ve fiyatı gönderin.", "start": {"dateTime": "2026-11-25T00:00:00.0000000"}, "isCancelled": False}
+            self.yanitlar["GET"] = {"subject": "Kataloğu ve fiyatı gönderin.", "isAllDay": True, "start": {"dateTime": "2026-11-25T00:00:00.0000000", "timeZone": "UTC"}, "isCancelled": False}
             self.istekler.clear()
             baglanti.microsoft_takviminden_cek(ORTAK)
         self.assertEqual(self.istekler[0][0], "GET")

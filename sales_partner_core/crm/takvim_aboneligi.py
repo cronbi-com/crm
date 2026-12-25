@@ -31,6 +31,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.bicim import gun_metni
 from sales_partner_core.crm import denetim
 from sales_partner_core.crm.depo import Depo, bugun
+from sales_partner_core.crm.sabitler import SAATLI_GOREV_DAKIKASI
 from sales_partner_core.crm.teklif_baglantisi import on_yuz_adresi
 from sales_partner_core.crm.yetki import crm_baglami
 
@@ -45,7 +46,6 @@ SAYAC_ADI = "sales_partner_core.takvim_aboneligi"
 # Frappe'nin kendi yöntem adresi. Bu yol sunucuda ek yönlendirme kuralı istemez.
 UC_YOLU = "/api/method/sales_partner_core.rest.yonlendir?yol=takvim-aboneligi/{belirtec}.ics"
 TAKVIM_ADI = "CRM görevleri"
-SAATLI_GOREV_DAKIKASI = 30
 SATIR_BAYTI = 75
 # Okuyan uygulamanın kimlik satırında geçen parça -> ekranda yazan ad. Sıra önemlidir.
 OKUYANLAR = (

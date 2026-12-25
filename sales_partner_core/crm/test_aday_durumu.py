@@ -82,6 +82,8 @@ class TestDurumSecimi(DurumTesti):
         frappe.db.delete("SP CRM Bildirim", {"kayit_kodu": ADAY})
         yanit = self.sec("tanisma", "planlandi", tarih=YARIN, saat="14:30")
         self.assertEqual(self.durum_gorevleri(), [("Kurulum görüşmesini yapın. Saat 14:30.", YARIN, "Todo")])
+        # Randevunun saati görevde durur. Takvimler randevuyu o saatte gösterir.
+        self.assertEqual(str(frappe.db.get_value("CRM Task", {"sp_durum_gorevi": 1, "status": "Todo"}, "due_date")), f"{YARIN} 14:30:00")
         a = yanit["aday"]
         self.assertEqual((a["arama"], a["ilgi"], a["tanisma"], a["durum"]), ("gorusuldu", "ilgileniyor", "planlandi", "uygun"))
         bildirimler = frappe.get_all("SP CRM Bildirim", filters={"kayit_kodu": ADAY}, fields=["alici", "cumle"])

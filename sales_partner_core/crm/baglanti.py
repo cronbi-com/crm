@@ -30,6 +30,7 @@ import datetime
 import json
 import re
 from contextlib import contextmanager
+from zoneinfo import ZoneInfo
 
 import frappe
 from frappe.utils.password import remove_encrypted_password
@@ -39,7 +40,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import gun_metni
 from sales_partner_core.crm.bildirim import SAHIP_ALANLARI
 from sales_partner_core.crm.depo import gun, simdi
-from sales_partner_core.crm.sabitler import OKUMA_SINIRI
+from sales_partner_core.crm.sabitler import OKUMA_SINIRI, SAATLI_GOREV_DAKIKASI
 from sales_partner_core.crm.yetki import izinler, kullanicinin_projesi
 
 AYAR_TABLOSU = "SP Eposta Ayarlari"
@@ -76,6 +77,8 @@ HATA_ALANI = "sp_hata"
 SAAT_FARKI = "+03:00"
 # İlk eşitlemede takvime yazılacak açık görevlerin üst sınırı.
 ILK_GOREV_SINIRI = 500
+# Randevunun başlığındaki saat. Örnek: “Kurulum görüşmesini yapın. Saat 14:30.”
+BASLIKTAKI_SAAT = re.compile(r"\s*Saat \d{2}:\d{2}\.$")
 # Sağlayıcının belirteci geri çevirdiğini gösteren hata sınıfları.
 YETKI_HATALARI = ("RefreshError", "AuthenticationError", "InvalidGrantError", "TokenExpiredError")
 
@@ -637,6 +640,19 @@ def _guvenli(is_, ayrinti: str) -> None:
         frappe.flags[BAYRAK] = onceki
 
 
+def _gorevin_zamani(doc) -> tuple[datetime.datetime, datetime.datetime, bool]:
+    """Görevin takvimdeki başlangıcı, bitişi ve bütün gün sürüp sürmediği. Gece yarısı, saati olmayan görevdir."""
+    an = frappe.utils.get_datetime(doc.due_date)
+    if (an.hour, an.minute) == (0, 0):
+        return an, an + datetime.timedelta(days=1), True
+    return an, an + datetime.timedelta(minutes=SAATLI_GOREV_DAKIKASI), False
+
+
+def _takvim_basligi(doc) -> str:
+    """Takvimdeki başlık. Saati takvim kendisi gösterir, bu yüzden başlıkta saat yazmaz."""
+    return BASLIKTAKI_SAAT.sub("", doc.title or "") or "Görev"
+
+
 def _takvimde_olmali(doc) -> bool:
     """Günü olan ve iptal edilmemiş görev takvimde durur."""
     return bool(doc.get("due_date")) and doc.get("status") != "Canceled"
@@ -671,12 +687,13 @@ def google_etkinligini_yaz(doc, kullanici: str) -> str | None:
         return None
     ad = frappe.db.get_value("Event", {"reference_doctype": GOREV, "reference_docname": doc.name}, "name")
     belge = frappe.get_doc("Event", ad) if ad else frappe.new_doc("Event")
+    bas, bitis, tam_gun = _gorevin_zamani(doc)
     belge.update(
         {
-            "subject": doc.title or "Görev",
-            "starts_on": f"{gun(doc.due_date)} 00:00:00",
-            "ends_on": None,
-            "all_day": 1,
+            "subject": _takvim_basligi(doc),
+            "starts_on": str(bas),
+            "ends_on": None if tam_gun else str(bitis),
+            "all_day": int(tam_gun),
             "event_type": "Private",
             "status": "Completed" if doc.status == "Done" else "Open",
             "reference_doctype": GOREV,
@@ -721,16 +738,15 @@ def graph_istegi(kullanici: str, yontem: str, yol: str, govde: dict | None = Non
 
 
 def microsoft_govdesi(doc) -> dict:
-    """Görevin Microsoft Takvim kaydı: tam gün süren etkinlik."""
-    gunu = gun(doc.due_date)
-    ertesi = (datetime.date.fromisoformat(gunu) + datetime.timedelta(days=1)).isoformat()
+    """Görevin Microsoft Takvim kaydı. Saati olmayan görev bütün gün sürer."""
+    bas, bitis, tam_gun = _gorevin_zamani(doc)
     saat_dilimi = frappe.utils.get_system_timezone()
     return {
-        "subject": doc.title or "Görev",
-        "isAllDay": True,
-        "start": {"dateTime": f"{gunu}T00:00:00", "timeZone": saat_dilimi},
-        "end": {"dateTime": f"{ertesi}T00:00:00", "timeZone": saat_dilimi},
-        "showAs": "free",
+        "subject": _takvim_basligi(doc),
+        "isAllDay": tam_gun,
+        "start": {"dateTime": bas.isoformat(), "timeZone": saat_dilimi},
+        "end": {"dateTime": bitis.isoformat(), "timeZone": saat_dilimi},
+        "showAs": "free" if tam_gun else "busy",
     }
 
 
@@ -760,7 +776,7 @@ def etkinlik_degisti(doc, method=None) -> None:
         return
     if not _gorevin_etkinligi(doc):
         return
-    _guvenli(lambda: goreve_yaz(doc.reference_docname, doc.subject, gun(doc.starts_on)), f"Event: {doc.name}")
+    _guvenli(lambda: goreve_yaz(doc.reference_docname, doc.subject, doc.starts_on, bool(doc.all_day)), f"Event: {doc.name}")
 
 
 def _gorevin_etkinligi(doc) -> bool:
@@ -780,16 +796,24 @@ def _gorevin_etkinligi(doc) -> bool:
     return bool(kullanici) and takvim_sahibi == kullanici and sahip == kullanici
 
 
-def goreve_yaz(gorev_adi: str, baslik: str | None, gunu: str | None) -> bool:
-    """Takvimdeki başlığı ve günü göreve yazar. Görev değiştiyse `True` döner."""
+def goreve_yaz(gorev_adi: str, baslik: str | None, zaman, tam_gun: bool = True) -> bool:
+    """Takvimdeki başlığı, günü ve saati göreve yazar. Görev değiştiyse `True` döner.
+
+    Randevunun CRM'deki başlığı saati de söyler. Saat takvimde değişince başlıktaki saat de değişir.
+    """
     if not frappe.db.exists(GOREV, gorev_adi):
         return False
     gorev = frappe.get_doc(GOREV, gorev_adi)
     degisti = False
+    an = frappe.utils.get_datetime(zaman) if zaman else None
+    if an and tam_gun:
+        an = an.replace(hour=0, minute=0, second=0, microsecond=0)
+    if an and baslik and (BASLIKTAKI_SAAT.search(gorev.title or "") or BASLIKTAKI_SAAT.search(baslik)):
+        baslik = BASLIKTAKI_SAAT.sub("", baslik) + ("" if tam_gun else f" Saat {an:%H:%M}.")
     if baslik and baslik != gorev.title:
         gorev.title, degisti = baslik, True
-    if gunu and gunu != gun(gorev.due_date):
-        gorev.due_date, degisti = f"{gunu} 00:00:00", True
+    if an and an != (frappe.utils.get_datetime(gorev.due_date) if gorev.due_date else None):
+        gorev.due_date, degisti = str(an), True
     if degisti:
         onceki = frappe.flags.get(BAYRAK)
         # Takvimden gelen değişiklik yeniden takvime yazılmaz.
@@ -809,12 +833,23 @@ def microsoft_takviminden_cek(kullanici: str) -> int:
     for g in gorevler:
         if gorevin_kullanicisi(g) != kullanici:
             continue
-        etkinlik = graph_istegi(kullanici, "GET", f"/me/events/{g.sp_ms_etkinlik}?$select=subject,start,isCancelled")
+        etkinlik = graph_istegi(kullanici, "GET", f"/me/events/{g.sp_ms_etkinlik}?$select=subject,start,isAllDay,isCancelled")
         if not etkinlik or etkinlik.get("isCancelled"):
             continue
-        gunu = str((etkinlik.get("start") or {}).get("dateTime") or "")[:10] or None
-        degisen += 1 if goreve_yaz(g.name, etkinlik.get("subject"), gunu) else 0
+        tam_gun = etkinlik.get("isAllDay") is not False
+        degisen += 1 if goreve_yaz(g.name, etkinlik.get("subject"), _graph_zamani(etkinlik.get("start"), tam_gun), tam_gun) else 0
     return degisen
+
+
+def _graph_zamani(baslangic: dict | None, tam_gun: bool) -> datetime.datetime | None:
+    """Graph'ın verdiği başlangıcı sitenin saatine çevirir. Bütün gün süren etkinlikte yalnız gün geçerlidir."""
+    metin = str((baslangic or {}).get("dateTime") or "")[:19]
+    if not metin:
+        return None
+    an = datetime.datetime.fromisoformat(metin)
+    if tam_gun or baslangic.get("timeZone") != "UTC":
+        return an
+    return an.replace(tzinfo=datetime.timezone.utc).astimezone(ZoneInfo(frappe.utils.get_system_timezone())).replace(tzinfo=None)
 
 
 def esitle(b: Baglam, tur: str) -> dict:

@@ -87,8 +87,8 @@ def cevaplari_oku(b: Baglam, durum: dict, gelen: dict, bugun: str) -> dict:
     return {ad: cevap.get(ad) for ad in CEVAPLAR}
 
 
-def gorev_bilgisi(b: Baglam, grup: str, durum: str, cevap: dict, bugun: str) -> tuple[str, str] | None:
-    """Durumun açtığı görev: `(başlık, gün)`. Durum görev açmıyorsa `None` döner."""
+def gorev_bilgisi(b: Baglam, grup: str, durum: str, cevap: dict, bugun: str) -> tuple | None:
+    """Durumun açtığı görev: `(başlık, gün)` ya da `(başlık, gün, saat)`. Durum görev açmıyorsa `None` döner."""
     if durum == "acmadi":
         return "Müşteriyi yeniden arayın.", durum_gruplari.sonraki_is_gunu(bugun)
     if durum == "gelmedi":
@@ -102,7 +102,7 @@ def gorev_bilgisi(b: Baglam, grup: str, durum: str, cevap: dict, bugun: str) -> 
             "denemede": "Deneme bugün bitiyor. Müşteriyi arayın.",
             "karar-bekliyor": "Müşterinin kararını sorun.",
         }.get(durum, "Müşteriyi yeniden arayın.")
-    return f"{baslik} Saat {cevap['saat']}." if cevap["saat"] else baslik, cevap["tarih"]
+    return f"{baslik} Saat {cevap['saat']}." if cevap["saat"] else baslik, cevap["tarih"], cevap["saat"]
 
 
 def eski_gorevleri_kapat(d: Depo, a: dict, kapandi: bool) -> None:
@@ -129,12 +129,12 @@ def eski_gorevleri_kapat(d: Depo, a: dict, kapandi: bool) -> None:
         bildirim.gorev_hatirlatmasini_kapat(g.sp_kod)
 
 
-def _gorev_ac(a: dict, baslik: str, gun: str) -> None:
+def _gorev_ac(a: dict, baslik: str, gun: str, saat: str | None = None) -> None:
     frappe.get_doc(
         {
             "doctype": "CRM Task",
             "title": baslik,
-            "due_date": f"{gun} 00:00:00",
+            "due_date": f"{gun} {saat or '00:00'}:00",
             "status": "Todo",
             "reference_doctype": "CRM Lead",
             "reference_docname": a["_ad"],

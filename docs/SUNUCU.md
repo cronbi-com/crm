@@ -1560,6 +1560,9 @@ Dört uç vardır. Hepsi oturum ister. Her kullanıcı yalnız kendi bağlantıs
 - Görev yanıtı iki alan taşır: `takvimde` ve `takvim_cumlesi`. Sorumlunun bağlı takvimi varsa görev takvimdedir.
 - Yanıtlar belirteç, parola ve istemci gizli anahtarı taşımaz.
 - Günü olan görev, satış temsilcisinin bağlı takvimine yazılır. İşi `CRM Task` kancası sıraya koyar.
+- Saati olan görev takvimde o saatte durur ve 30 dakika sürer. Saati olmayan görev bütün gün görünür.
+- Kullanıcı saati takviminde değiştirirse görevin saati de değişir. Başlıktaki saat de yenilenir.
+- Microsoft saati UTC olarak verir. Sunucu saati sitenin saatine çevirir.
 - Takvim isteği görev kaydı kesinleşince arka plan işinde yapılır. İş `frappe.enqueue` ile bir kez çalışır. Bu zamanlanmış iş değildir.
 - Google'a yazmayı Frappe'nin `Event` kancası yapar. Google'daki değişiklik `Event` kaydına gelince görev de değişir.
 - Görevi yalnız temsilcinin kendi takvimindeki etkinlik değiştirir. Başkasının açtığı etkinlik görevi değiştiremez.
