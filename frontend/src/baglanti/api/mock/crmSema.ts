@@ -479,10 +479,11 @@ function temelSema(
           kurum_adi: { type: 'string', title: 'Kurum', minLength: 1, maxLength: 100, 'x-sira': 2 },
           telefon: {
             type: 'string',
+            format: 'telefon',
             title: 'Telefon',
             maxLength: 20,
             pattern: '^[+0-9 ()-]{7,20}$',
-            'x-yardim': 'Örneğin +90 555 000 00 00 yazın.',
+            'x-yardim': 'Ülkeyi seçin. Numarayı 555 000 00 00 gibi yazın.',
             'x-sira': 3,
           },
           eposta: {
@@ -573,10 +574,11 @@ function temelSema(
           unvan: { type: 'string', title: 'Kurumdaki görevi', maxLength: 100, 'x-sira': 2 },
           telefon: {
             type: 'string',
+            format: 'telefon',
             title: 'Telefon',
             maxLength: 20,
             pattern: '^[+0-9 ()-]{7,20}$',
-            'x-yardim': 'Örneğin +90 555 000 00 00 yazın.',
+            'x-yardim': 'Ülkeyi seçin. Numarayı 555 000 00 00 gibi yazın.',
             'x-sira': 3,
           },
           eposta: {

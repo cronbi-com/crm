@@ -17,5 +17,6 @@ Yeni karar yeni bir dosyaya yazılır. Dosya adı sıra numarasıyla başlar.
 | 0009 | Ekranda yetkiye göre görünen bölüm, blok ve alanlar | [0009-yetki-gorunurlugu.md](0009-yetki-gorunurlugu.md) |
 | 0011 | Asistan sohbeti Ant Design X 2 SDK ile yönetilir | [0011-ant-design-x-v2-sdk.md](0011-ant-design-x-v2-sdk.md) |
 | 0012 | Asistan sohbeti Roboto yazı tipi| [0012-yazi-tipi-roboto.md](0012-yazi-tipi-roboto.md) |
+| 0013 | Ülke bayrakları yazı tipiyle çizilir | [0013-ulke-bayraklari.md](0013-ulke-bayraklari.md) |
 
 Bir karar değişirse eski dosya silinmez. Yeni dosya eski kararın yerini aldığını yazar.

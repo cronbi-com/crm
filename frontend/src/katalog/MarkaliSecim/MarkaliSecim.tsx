@@ -115,7 +115,7 @@ function SecimKutusu<D extends string | string[]>({
           )
         }
         // Kutu dar olabilir. Açılan listede seçeneğin tam adı görünür.
-        popupMatchSelectWidth={kisaEtiket ? false : undefined}
+        popupMatchSelectWidth={kisaEtiket ? false : digerleri.popupMatchSelectWidth}
         aria-labelledby={kisaAdEksik ? `${kisaKimligi} ${etiketKimligi}` : etiketKimligi}
         open={acik}
         onOpenChange={acikDegisti}

@@ -1,0 +1,64 @@
+/*
+ * Ülke bayrakları. Windows bayrak emojisi çizmez, yerine iki harf gösterir.
+ * Bayraklar bu yüzden kendi sunucumuzdaki yazı tipinden gelir. Dosya yalnız bayrak çizilince iner.
+ */
+@font-face {
+  font-family: 'SP Bayrak';
+  src: url('country-flag-emoji-polyfill/dist/TwemojiCountryFlags.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+1F1E6-1F1FF;
+}
+
+.kok {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* Tek çerçeve antd kutusunundur. Ülke seçimi çerçevesizdir ve kutunun boyunu doldurur. */
+.numara.numara {
+  min-block-size: var(--sp-kontrol-yuksekligi);
+  padding-block: 0;
+  padding-inline-start: 0;
+  font-size: var(--sp-yazi-govde);
+}
+
+.ulke {
+  position: relative;
+  inline-size: 6.75rem;
+  /* Seçim 44 piksel dokunma alanını korur, kutu öteki alanlarla aynı yükseklikte kalır. */
+  margin-block: -1px;
+  margin-inline-end: var(--sp-bosluk-b2);
+  border-inline-end: 1px solid var(--sp-renk-ayirici);
+}
+
+/* Zemin saydamdır: seçim çerçeve çizgisinin üstüne taşar ama çizgiyi örtmez. */
+.secim.secim {
+  background: transparent;
+}
+
+.bayrak {
+  flex: none;
+  font-family: 'Roboto', 'SP Bayrak', sans-serif;
+  font-size: var(--sp-yazi-buyuk);
+  line-height: 1;
+}
+
+.secili,
+.satir {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.ad {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.kod {
+  flex: none;
+  color: var(--sp-renk-metin-ikincil);
+}

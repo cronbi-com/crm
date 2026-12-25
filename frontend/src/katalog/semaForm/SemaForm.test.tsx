@@ -392,3 +392,44 @@ describe('SemaForm grupları', () => {
     expect(screen.queryByRole('group', { name: 'Boş grup' })).not.toBeInTheDocument();
   });
 });
+
+describe('SemaForm telefon alanı', () => {
+  const telefonlu: JsonSema = {
+    type: 'object',
+    properties: {
+      ad: { type: 'string', title: 'Ad' },
+      telefon: { type: 'string', format: 'telefon', title: 'Telefon', maxLength: 20 },
+    },
+  };
+
+  it('numarayı ülke koduyla gönderir', async () => {
+    const { onGonder, kullanici } = ciz(telefonlu);
+    await kullanici.type(screen.getByRole('textbox', { name: 'Telefon' }), '05551234567');
+    await kullanici.click(screen.getByRole('button', { name: 'Bilgileri kaydedin' }));
+    await waitFor(() => expect(onGonder).toHaveBeenCalledWith({ telefon: '+90 555 123 45 67' }));
+  });
+
+  it('boş telefon formu engellemez ve veriye konmaz', async () => {
+    const { onGonder, kullanici } = ciz(telefonlu);
+    await kullanici.type(screen.getByRole('textbox', { name: 'Ad' }), 'Ayşe');
+    await kullanici.click(screen.getByRole('button', { name: 'Bilgileri kaydedin' }));
+    await waitFor(() => expect(onGonder).toHaveBeenCalledWith({ ad: 'Ayşe' }));
+  });
+
+  it('eksik numarada hatayı gösterir', async () => {
+    const { onGonder, kullanici } = ciz(telefonlu);
+    await kullanici.type(screen.getByRole('textbox', { name: 'Telefon' }), '555');
+    await kullanici.click(screen.getByRole('button', { name: 'Bilgileri kaydedin' }));
+    expect(await screen.findByText(/Numarayı 10 hane olarak yazın/)).toBeInTheDocument();
+    expect(onGonder).not.toHaveBeenCalled();
+  });
+
+  it('dokunulmayan eski numara öteki alanın kaydını engellemez', async () => {
+    const { onGonder, kullanici } = ciz(telefonlu, { telefon: '+90 555 12' });
+    await kullanici.type(screen.getByRole('textbox', { name: 'Ad' }), 'Ayşe');
+    await kullanici.click(screen.getByRole('button', { name: 'Bilgileri kaydedin' }));
+    await waitFor(() =>
+      expect(onGonder).toHaveBeenCalledWith({ ad: 'Ayşe', telefon: '+90 555 12' }),
+    );
+  });
+});

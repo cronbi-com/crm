@@ -10,6 +10,7 @@ describe('alanTuruBelirle', () => {
     [{ type: 'string', format: 'date' }, 'tarih'],
     [{ type: 'string', format: 'password' }, 'parola'],
     [{ type: 'string', format: 'cok-satir' }, 'cokSatir'],
+    [{ type: 'string', format: 'telefon' }, 'telefon'],
     [{ type: 'string', enum: ['a', 'b'] }, 'secim'],
     [{ enum: ['a', 'b'] }, 'secim'],
     [{ type: ['string', 'null'] }, 'metin'],

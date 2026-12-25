@@ -188,6 +188,8 @@ class TestAdaylar(CrmTesti):
         self.assertEqual(sema["required"], ["ad", "kurum_adi", "kaynak"])
         for alan in ("ad", "eposta", "ihtiyac", "calisan_sayisi", "ilgilendigi_paket"):
             self.assertIn(alan, sema["properties"])
+        # Ekran bu biçimi görünce ülke kodu listesini çizer.
+        self.assertEqual(sema["properties"]["telefon"]["format"], "telefon")
         self.assertEqual(self.hata(404, kayitlar.sema_getir, "olmayan").kod, "kayit-yok")
 
     def test_yeni_aday_semayla_dogrulanir_eklenir_ve_ozel_alani_gorunur(self):
