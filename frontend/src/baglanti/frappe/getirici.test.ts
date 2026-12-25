@@ -118,6 +118,13 @@ describe('Frappe getiricisi', () => {
     }
   });
 
+  it('filtre penceresinin alanlarını ve kayıt sayılarını verir', async () => {
+    const iste = await kur();
+    expect((await iste('GET', '/crm/liste-alanlari?liste=aday')).durum).toBe(200);
+    const ozet = await iste('GET', '/crm/liste-ozeti?liste=aday');
+    expect(ozet).toMatchObject({ durum: 200, govde: { liste: 'aday', toplam: 1 } });
+  });
+
   it('karşılığı olmayan uçları kapatır ve hiçbir şey yazmaz', async () => {
     const iste = await kur();
     expect((await iste('GET', '/crm/teklifler')).durum).toBe(404);

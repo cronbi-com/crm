@@ -365,7 +365,6 @@ test.describe('CRM 320 piksel: fırsat görünümleri', () => {
     await secim.click();
     await secenek(page, 'Tablo').click();
     await expect(page).toHaveURL(/\/crm\/firsatlar\?gorunum=tablo$/);
-    await expect(page.getByText('Tablo, bütün fırsatları alt alta gösterir.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Akın Mobilya yıllık paket' })).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
@@ -2745,7 +2744,7 @@ test.describe('CRM menüsü: okunmamış bildirim sayısı', () => {
   });
 
   test('bildirimi olmayan kullanıcının menüsünde sayı yoktur', async ({ page }) => {
-    await ac(page, '/crm/adaylar', { rol: 'sahip', genislik: MASAUSTU });
+    await ac(page, '/crm/adaylar?gorunum=liste', { rol: 'sahip', genislik: MASAUSTU });
     const menu = page.getByRole('navigation', { name: 'Ana menü' });
     await expect(menu.getByRole('link', { name: 'Bildirimler', exact: true })).toBeVisible();
     await expect(kartlar(page, 'Adaylar').first()).toBeVisible();
@@ -4303,13 +4302,15 @@ test.describe('CRM yerleşimi: kayıt ilk ekranlarda başlar', () => {
       (oge) => oge.closest('.ant-select')?.getBoundingClientRect().width ?? 0,
     );
     expect(kutu).toBeLessThanOrEqual(260);
-    await ac(page, '/crm/adaylar', { rol: 'sahip', genislik: { width: 1056, height: 768 } });
-    const gorunum = page.getByRole('combobox', { name: 'Adayları nasıl görmek istiyorsunuz?' });
-    await expect(gorunum).toBeVisible();
-    const bosluk = await gorunum.evaluate((oge) => {
-      const secim = oge.closest('.ant-select') as HTMLElement;
+    await ac(page, '/crm/adaylar?gorunum=liste', {
+      rol: 'sahip',
+      genislik: { width: 1056, height: 768 },
+    });
+    await expect(kartlar(page, 'Adaylar').first()).toBeVisible();
+    // Araçlar iki satır olabilir. Boşluk son araç satırından ilk karta kadar ölçülür.
+    const bosluk = await page.locator('[data-parca="liste-araclari"]').evaluate((araclar) => {
       const ilk = document.querySelector('main li[data-kod]') as HTMLElement;
-      return ilk.getBoundingClientRect().top - secim.getBoundingClientRect().bottom;
+      return ilk.getBoundingClientRect().top - araclar.getBoundingClientRect().bottom;
     });
     expect(bosluk).toBeLessThan(80);
   });

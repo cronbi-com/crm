@@ -219,11 +219,30 @@ LISTELER = {
 }
 
 
-def disa_aktar(b: Baglam, tur: str | None, bicim: str | None = None) -> tuple[str, str | bytes]:
+def liste_kodlari(b: Baglam, tur: str, durum, ara, kosul, sirala) -> list[str] | None:
+    """Ekrandaki listenin kayıt kodları, ekrandaki sırayla. Hiçbir süzgeç yoksa `None` döner."""
+    from sales_partner_core.crm import liste_sayfalari as ls
+
+    if not any((durum, ara, kosul, sirala)):
+        return None
+    ek = {"ara": ara, "kosul": kosul, "sirala": sirala}
+    if tur == "aday":
+        satirlar = ls.aday_listesi(b, durum or None, **ek)["adaylar"]
+    elif tur == "firsat":
+        satirlar = ls.firsat_panosu(b, **ek)["firsatlar"]
+    elif tur == "kisi":
+        satirlar = ls.kisi_listesi(b, **ek)["kisiler"]
+    else:
+        satirlar = ls.kurum_listesi(b, **ek)["kurumlar"]
+    return [satir["kod"] for satir in satirlar]
+
+
+def disa_aktar(b: Baglam, tur: str | None, bicim: str | None = None, durum=None, ara=None, kosul=None, sirala=None) -> tuple[str, str | bytes]:
     """Dosyanın adını ve içeriğini döner. CSV içeriği metin, Excel içeriği bayttır.
 
     `bicim` verilmezse dosya CSV olur. İki biçim aynı izinle, aynı kapsamla ve aynı tablodan üretilir.
     İkisi de denetim kaydına aynı cümleyi yazar.
+    `durum`, `ara`, `kosul` ve `sirala` ekrandaki listenin süzgeçleridir. Dosyaya yalnız ekrandaki kayıtlar yazılır.
     """
     if tur not in LISTELER:
         raise ApiHatasi(400, "liste-gecersiz", "Dışa aktarılacak listeyi seçin.")
@@ -233,6 +252,11 @@ def disa_aktar(b: Baglam, tur: str | None, bicim: str | None = None) -> tuple[st
         raise ApiHatasi(400, "bicim-gecersiz", "Dosya biçimini listeden seçin.")
     dosya, sayfa_adi, ad, uret = LISTELER[tur]
     basliklar, satirlar = uret(Depo(b))
+    kodlar = liste_kodlari(b, tur, durum, ara, kosul, sirala)
+    if kodlar is not None:
+        # Her satırın ilk hücresi kaydın kodudur.
+        kodla = {satir[0]: satir for satir in satirlar}
+        satirlar = [kodla[kod] for kod in kodlar if kod in kodla]
     denetim_yaz(b, "disa-aktarma", f"{ad} listesini dışa aktardı.")
     if bicim == "xlsx":
         return f"{dosya}.xlsx", xlsx(sayfa_adi, basliklar, satirlar)

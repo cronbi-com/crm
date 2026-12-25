@@ -17,6 +17,8 @@ import stiller from '../ortak/crm.module.css';
 import { ADAY_DURUMLARI, ADAY_ETIKETI, adayDurumAdi } from '../ortak/model';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
+import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
+import { filtreUygulanirMi, ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
 import { useAdayListesi, type AdayListesiModeli } from './useAdayListesi';
@@ -91,12 +93,12 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
         return t('crm:gorunum.ad.zaman');
     }
   }
-  function gorunumAciklamasi(kod: AdayGorunumu): string {
+  function gorunumAciklamasi(kod: AdayGorunumu): string | undefined {
     switch (kod) {
       case 'liste':
         return t('crm:adaylar.gorunum.aciklama.liste');
       case 'tablo':
-        return t('crm:adaylar.gorunum.aciklama.tablo');
+        return undefined;
       case 'pano':
         return t('crm:adaylar.gorunum.aciklama.pano');
       case 'bolunmus':
@@ -113,10 +115,13 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
   }
 
   let govde: ReactNode;
-  if (model.yukleniyor || model.yenileniyor) {
+  // Tablo eski satırlarını tutar. Böylece sütun başlığındaki odak kaybolmaz.
+  if (model.yukleniyor || (model.yenileniyor && gorunum.secili !== 'tablo')) {
     govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.yetkiYok) {
     govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
+  } else if (model.filtreHatasi) {
+    govde = <FiltreHatasi denetim={model.denetim} mesaj={model.hataMesaji} />;
   } else if (model.hata) {
     govde = (
       <HataDurumu
@@ -125,6 +130,8 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
         tekrarDene={model.tekrarDene}
       />
     );
+  } else if (model.filtredeYok && filtreUygulanirMi(gorunum.secili)) {
+    govde = <FiltreBos denetim={model.denetim} />;
   } else if (model.bos) {
     govde = model.suzgec.durum ? (
       <BosDurum
@@ -143,12 +150,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
   } else {
     govde = (
       <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
-        <AdayGorunumleri
-          gorunum={gorunum.secili}
-          kartlar={model.kartlar}
-          uzak={model.uzak}
-          suzgec={model.suzgec}
-        />
+        <AdayGorunumleri gorunum={gorunum.secili} model={model} />
       </Suspense>
     );
   }
@@ -211,6 +213,12 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
             }
           : null
       }
+      isler={suzgecGorunur ? listeIsleri(t, model.denetim, gorunum.secili) : []}
+      etkinFiltre={
+        suzgecGorunur ? (
+          <ListeEkleri denetim={model.denetim} gorunum={gorunum.secili} toplam={model.toplam} />
+        ) : null
+      }
       gorunum={
         suzgecGorunur && !model.bos
           ? {
@@ -221,6 +229,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
                 aciklama: gorunumAciklamasi(kod),
               })),
               secili: gorunum.secili,
+              varsayilan: gorunum.varsayilan,
               sec: gorunum.sec,
             }
           : null
@@ -238,7 +247,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
                         {t('crm:aktarim.iceAktar')}
                       </IkincilDugme>
                     ) : null}
-                    <DisaAktar tur="aday" />
+                    <DisaAktar tur="aday" ekrandaki={{ ...model.suzgec, ...model.denetim.sorgu }} />
                   </div>
                 ),
               },

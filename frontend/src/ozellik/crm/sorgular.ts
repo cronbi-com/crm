@@ -14,6 +14,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { api, sorguAnahtari, type Sema } from '@/baglanti/api';
+import type { paths } from '@/baglanti/api/tipler';
 
 export type Aday = Sema<'CrmAday'>;
 export type AdayDurumu = Sema<'CrmAdayDurumu'>;
@@ -64,6 +65,60 @@ function dolu<T>(veri: T | undefined): T {
   return veri;
 }
 
+/** Listenin koşullu filtresi ve sıralaması. Değerler sunucuya olduğu gibi gider. */
+export interface ListeSuzgeciSorgusu {
+  /** JSON metni. Biçimi sözleşmedeki `CrmListeKosulu` şemasıdır. */
+  kosul?: string;
+  /** Alan adları. Başındaki tire büyükten küçüğe demektir. Örnek: `-tutar,ad`. */
+  sirala?: string;
+}
+
+/** Filtre yoksa anahtar eskisiyle aynıdır. Filtre değişince liste yeniden istenir. */
+const suzgecAnahtari = ({ kosul, sirala }: ListeSuzgeciSorgusu = {}) =>
+  kosul || sirala ? [{ kosul, sirala }] : [];
+
+/** Listenin süzülen, sıralanan ve sütun olan alanları. Seçenekleri sunucu verir. */
+export function useListeAlanlariSorgusu(liste: Sema<'CrmListeAdi'>) {
+  return useQuery({
+    queryKey: ['crm', 'liste-alanlari', liste],
+    queryFn: async ({ signal }): Promise<Sema<'CrmListeAlanlari'>> => {
+      const { data } = await api.GET('/crm/liste-alanlari', {
+        params: { query: { liste } },
+        signal,
+      });
+      return dolu(data);
+    },
+  });
+}
+
+export type ListeOzetiSorgusu = Omit<
+  NonNullable<paths['/crm/liste-ozeti']['get']['parameters']['query']>,
+  'liste'
+>;
+
+/**
+ * Filtre penceresinin kayıt sayıları. Yeni sayılar gelene kadar eskileri durur, ekran zıplamaz.
+ * Pencere kapalıyken istek gitmez.
+ */
+export function useListeOzetiSorgusu(
+  liste: Sema<'CrmListeAdi'>,
+  sorgu: ListeOzetiSorgusu,
+  etkin: boolean,
+) {
+  return useQuery({
+    queryKey: ['crm', 'liste-ozeti', liste, sorgu],
+    enabled: etkin,
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }): Promise<Sema<'CrmListeOzeti'>> => {
+      const { data } = await api.GET('/crm/liste-ozeti', {
+        params: { query: { liste, ...sorgu } },
+        signal,
+      });
+      return dolu(data);
+    },
+  });
+}
+
 /** Aday listesinin bir isteğinde gelen en çok kayıt sayısı. */
 export const ADAY_PARCASI = 100;
 
@@ -74,16 +129,26 @@ export const ADAY_PARCASI = 100;
 export function useAdaylarSorgusu(
   durum: AdayDurumu | null,
   ara: string | undefined,
-  { etkin = true, oncekiniTut = false }: { etkin?: boolean; oncekiniTut?: boolean } = {},
+  {
+    etkin = true,
+    oncekiniTut = false,
+    suzgec,
+  }: { etkin?: boolean; oncekiniTut?: boolean; suzgec?: ListeSuzgeciSorgusu } = {},
 ) {
   return useInfiniteQuery({
-    queryKey: [...sorguAnahtari.crmAdaylar(durum ?? undefined), 'sayfali', ara ?? null],
+    queryKey: [
+      ...sorguAnahtari.crmAdaylar(durum ?? undefined),
+      'sayfali',
+      ara ?? null,
+      ...suzgecAnahtari(suzgec),
+    ],
     queryFn: async ({ pageParam, signal }): Promise<AdayListesi> => {
       const { data } = await api.GET('/crm/adaylar', {
         params: {
           query: {
             ...(durum ? { durum } : {}),
             ...(ara ? { ara } : {}),
+            ...suzgec,
             sayfa: pageParam,
             sayfa_boyutu: ADAY_PARCASI,
           },
@@ -111,14 +176,16 @@ export function useAdaySorgusu(kod: string) {
   });
 }
 
-export function useFirsatPanosuSorgusu(etkin = true) {
+export function useFirsatPanosuSorgusu(etkin = true, suzgec: ListeSuzgeciSorgusu = {}) {
   return useQuery({
-    queryKey: sorguAnahtari.crmFirsatlar(),
+    queryKey: [...sorguAnahtari.crmFirsatlar(), ...suzgecAnahtari(suzgec)],
     queryFn: async ({ signal }): Promise<FirsatPanosu> => {
-      const { data } = await api.GET('/crm/firsatlar', { signal });
+      const { data } = await api.GET('/crm/firsatlar', { params: { query: suzgec }, signal });
       return dolu(data);
     },
     enabled: etkin,
+    // Filtre değişirken eski liste ekranda kalır. Böylece sayfa zıplamaz.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -133,14 +200,16 @@ export function useFirsatSorgusu(kod: string) {
   });
 }
 
-export function useKisilerSorgusu(etkin = true) {
+export function useKisilerSorgusu(etkin = true, suzgec: ListeSuzgeciSorgusu = {}) {
   return useQuery({
-    queryKey: sorguAnahtari.crmKisiler(),
+    queryKey: [...sorguAnahtari.crmKisiler(), ...suzgecAnahtari(suzgec)],
     queryFn: async ({ signal }): Promise<Kisi[]> => {
-      const { data } = await api.GET('/crm/kisiler', { signal });
+      const { data } = await api.GET('/crm/kisiler', { params: { query: suzgec }, signal });
       return dolu(data).kisiler;
     },
     enabled: etkin,
+    // Filtre değişirken eski liste ekranda kalır. Böylece sayfa zıplamaz.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -155,14 +224,16 @@ export function useKisiSorgusu(kod: string) {
   });
 }
 
-export function useKurumlarSorgusu(etkin = true) {
+export function useKurumlarSorgusu(etkin = true, suzgec: ListeSuzgeciSorgusu = {}) {
   return useQuery({
-    queryKey: sorguAnahtari.crmKurumlar(),
+    queryKey: [...sorguAnahtari.crmKurumlar(), ...suzgecAnahtari(suzgec)],
     queryFn: async ({ signal }): Promise<Kurum[]> => {
-      const { data } = await api.GET('/crm/kurumlar', { signal });
+      const { data } = await api.GET('/crm/kurumlar', { params: { query: suzgec }, signal });
       return dolu(data).kurumlar;
     },
     enabled: etkin,
+    // Filtre değişirken eski liste ekranda kalır. Böylece sayfa zıplamaz.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -177,16 +248,21 @@ export function useKurumSorgusu(kod: string) {
   });
 }
 
-export function useGorevlerSorgusu(durum: GorevDurumu | null, etkin = true) {
+export function useGorevlerSorgusu(
+  durum: GorevDurumu | null,
+  etkin = true,
+  suzgec: ListeSuzgeciSorgusu = {},
+) {
   return useQuery({
-    queryKey: sorguAnahtari.crmGorevler(durum ?? undefined),
+    queryKey: [...sorguAnahtari.crmGorevler(durum ?? undefined), ...suzgecAnahtari(suzgec)],
     queryFn: async ({ signal }): Promise<GorevListesi> => {
       const { data } = await api.GET('/crm/gorevler', {
-        params: { query: durum ? { durum } : {} },
+        params: { query: { ...(durum ? { durum } : {}), ...suzgec } },
         signal,
       });
       return dolu(data);
     },
+    placeholderData: keepPreviousData,
     enabled: etkin,
   });
 }
@@ -678,13 +754,20 @@ export type DisaAktarilanListe = 'aday' | 'firsat' | 'kisi' | 'kurum';
 /** Dışa aktarılan dosyanın türü: Excel dosyası ya da CSV dosyası. */
 export type DisaAktarmaBicimi = 'xlsx' | 'csv';
 
+/** Ekrandaki listenin süzgeçleri. Dosyaya yalnız ekrandaki kayıtlar, ekrandaki sırayla yazılır. */
+export interface EkrandakiListe extends ListeSuzgeciSorgusu {
+  durum?: AdayDurumu;
+  ara?: string;
+}
+
 /** Listeyi Excel ya da CSV dosyası olarak sunucudan alır. Dosyayı sunucu hazırlar. */
 export async function listeDosyasiGetir(
   tur: DisaAktarilanListe,
   bicim: DisaAktarmaBicimi,
+  ekrandaki: EkrandakiListe = {},
 ): Promise<Blob> {
   const { data } = await api.GET('/crm/disa-aktar', {
-    params: { query: { tur, bicim } },
+    params: { query: { tur, bicim, ...ekrandaki } },
     parseAs: 'blob',
   });
   return dolu(data);
@@ -1137,7 +1220,7 @@ export type TalepMesaji = Sema<'CrmTalepMesaji'>;
 export type HazirYanit = Sema<'CrmHazirYanit'>;
 export type DestekRaporu = Sema<'CrmDestekRaporu'>;
 
-export interface TalepSuzgeci {
+export interface TalepSuzgeci extends ListeSuzgeciSorgusu {
   durum?: TalepDurumu;
   kapsam?: 'hepsi' | 'benim' | 'atanmamis';
   oncelik?: TalepOnceligi;
@@ -1320,11 +1403,14 @@ export type AdayHunisi = Sema<'CrmAdayHunisi'>;
 export type SayimTablosu = Sema<'CrmSayimTablosu'>;
 
 /** Panonun sütunları. Gruplamayı ve sayıları sunucu yapar. */
-export function useGruplarSorgusu(liste: GrupluListe) {
+export function useGruplarSorgusu(liste: GrupluListe, kosul?: string) {
   return useQuery({
-    queryKey: sorguAnahtari.crmGruplar(liste),
+    queryKey: [...sorguAnahtari.crmGruplar(liste), ...suzgecAnahtari({ kosul })],
     queryFn: async ({ signal }): Promise<GrupListesi> => {
-      const { data } = await api.GET('/crm/gruplar', { params: { query: { liste } }, signal });
+      const { data } = await api.GET('/crm/gruplar', {
+        params: { query: { liste, ...(kosul ? { kosul } : {}) } },
+        signal,
+      });
       return dolu(data);
     },
   });

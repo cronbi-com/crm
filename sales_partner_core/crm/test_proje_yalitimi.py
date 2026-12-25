@@ -27,6 +27,8 @@ BIRINCI_PROJE = (SAHIP, MUHASEBE, OPERASYON, LIDER, ORTAK)
 # Birinci projenin örnek kayıtları. İkinci projenin yanıtında bu değerler aranır.
 ISTOC_IZLERI = ("Ayşe Korkmaz", "Akın Mobilya", "Selin Akın", "istoc-cozum", "Stok ekranı açılmıyor", "aday01@ornek.test")
 # Gövde istemeyen okuma uçları. Her uç her kullanıcıyla çağrılır.
+# Her kayda uyan filtre. Yalıtım bozulursa öteki projenin kaydı da gelir.
+DOLU_AD = '{"bag":"ve","kurallar":[{"alan":"ad","islem":"dolu"}]}'
 CRM_OKUMA_UCLARI = (
     ("crm/adaylar", None),
     ("crm/firsatlar", None),
@@ -73,6 +75,26 @@ CRM_OKUMA_UCLARI = (
     ("crm/takvim", {"ay": "2026-11", "kayit_turu": "kurum", "kapsam": "bagli"}),
     ("crm/takvim", {"ay": "2026-11", "kayit_turu": "kisi", "kapsam": "bagli"}),
     ("crm/takvim", {"ay": "2026-11", "olay": "gorev"}),
+    # Filtre ekranının alanları: seçeneklerde sorumlu, şehir ve sektör adı yazar.
+    ("crm/liste-alanlari", {"liste": "aday"}),
+    ("crm/liste-alanlari", {"liste": "firsat"}),
+    ("crm/liste-alanlari", {"liste": "kisi"}),
+    ("crm/liste-alanlari", {"liste": "kurum"}),
+    ("crm/liste-alanlari", {"liste": "gorev"}),
+    ("crm/liste-alanlari", {"liste": "talep"}),
+    ("crm/liste-ozeti", {"liste": "aday"}),
+    ("crm/liste-ozeti", {"liste": "firsat"}),
+    ("crm/liste-ozeti", {"liste": "kisi"}),
+    ("crm/liste-ozeti", {"liste": "kurum"}),
+    ("crm/liste-ozeti", {"liste": "gorev"}),
+    ("crm/liste-ozeti", {"liste": "talep"}),
+    ("crm/adaylar", {"kosul": DOLU_AD, "sirala": "-ad"}),
+    ("crm/firsatlar", {"kosul": DOLU_AD, "sirala": "-ad"}),
+    ("crm/kisiler", {"kosul": DOLU_AD, "sirala": "-ad"}),
+    ("crm/kurumlar", {"kosul": DOLU_AD, "sirala": "-ad"}),
+    ("crm/gruplar", {"liste": "aday", "kosul": DOLU_AD}),
+    ("crm/disa-aktar", {"tur": "aday", "kosul": DOLU_AD, "sirala": "-ad"}),
+    ("crm/disa-aktar", {"tur": "firsat", "kosul": DOLU_AD, "sirala": "-ad"}),
     ("crm/zaman-cizelgesi", {"kayit_turu": "aday"}),
     ("crm/is-cizelgesi", {"liste": "gorev", "hafta": "2026-11-16"}),
     ("crm/is-cizelgesi", {"liste": "talep", "hafta": "2026-11-16"}),

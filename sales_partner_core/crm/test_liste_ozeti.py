@@ -1,0 +1,118 @@
+"""Kabul cümlesi: Filtre penceresi her seçeneğin yanında, o seçilince gelecek kayıt sayısını yazar."""
+
+import unittest
+
+from sales_partner_core.crm.liste_ozeti import ozetle, sayi_dilimleri
+from sales_partner_core.crm.liste_suzgeci import DONEMLER, kosul_oku, uyar
+
+BUGUN = "2026-12-25"
+ALANLAR = {
+    a["alan"]: a
+    for a in (
+        {"alan": "kurum", "ad": "Kurum", "tur": "metin", "secenekler": []},
+        {"alan": "asama", "ad": "Aşama", "tur": "secim", "secenekler": [{"kod": k, "ad": k} for k in ("yeni", "teklif", "kayip")]},
+        {"alan": "tutar", "ad": "Tutar", "tur": "tutar", "secenekler": []},
+        {"alan": "gun", "ad": "Gün", "tur": "tarih", "secenekler": []},
+        {"alan": "acik", "ad": "Açık mı?", "tur": "evet-hayir", "secenekler": []},
+    )
+}
+
+
+def satir(kurum, asama, tutar, gun, acik) -> dict:
+    return {"kurum": kurum, "asama": asama, "tutar": tutar, "gun": gun, "acik": acik}
+
+
+SATIRLAR = [
+    satir("Akın", "yeni", 1000, "2026-12-25", True),
+    satir("AKIN", "teklif", 30000, "2026-12-21", False),
+    satir("Ege", "teklif", 60000, "2026-11-30", True),
+    satir(None, "yeni", None, None, None),
+]
+
+
+def ozet(kurallar=(), bag="ve") -> dict:
+    import json
+
+    kosul = kosul_oku(json.dumps({"bag": bag, "kurallar": list(kurallar)}), ALANLAR) if kurallar else None
+    sonuc = ozetle(ALANLAR, SATIRLAR, kosul, BUGUN)
+    return {"toplam": sonuc["toplam"], **{a["alan"]: a for a in sonuc["alanlar"]}}
+
+
+def sayilar(alan: dict) -> dict:
+    return {d["kod"]: d["sayi"] for d in alan["degerler"]}
+
+
+class ListeOzetiTesti(unittest.TestCase):
+    def test_filtresiz_butun_kayitlari_sayar(self):
+        o = ozet()
+        self.assertEqual(o["toplam"], 4)
+        self.assertEqual(sayilar(o["asama"]), {"yeni": 2, "teklif": 2, "kayip": 0})
+        self.assertEqual(sayilar(o["acik"]), {"evet": 2, "hayir": 1})
+        self.assertEqual({ad: o[ad]["bos"] for ad in ALANLAR}, {"kurum": 1, "asama": 0, "tutar": 1, "gun": 1, "acik": 1})
+
+    def test_alan_kendi_filtresini_saymaz_oteki_alanlar_sayar(self):
+        o = ozet([{"alan": "asama", "islem": "biri", "deger": ["teklif"]}])
+        self.assertEqual(o["toplam"], 2)
+        self.assertEqual(sayilar(o["asama"]), {"yeni": 2, "teklif": 2, "kayip": 0})
+        self.assertEqual(sayilar(o["acik"]), {"evet": 1, "hayir": 1})
+        self.assertEqual((o["asama"]["kayit"], o["acik"]["kayit"]), (4, 2))
+
+    def test_kural_olamayan_metin_onerilmez(self):
+        uzun = "x" * 141
+        satirlar = [satir(ad, "yeni", 1, None, None) for ad in (uzun, uzun, " Ege", " Ege", "Can", "Can")]
+        alan = ozetle(ALANLAR, satirlar, None, BUGUN)["alanlar"][0]
+        self.assertEqual(sayilar(alan), {"Can": 2})
+
+    def test_iki_alana_takilan_satir_hicbir_sayiya_girmez(self):
+        o = ozet([{"alan": "asama", "islem": "biri", "deger": ["teklif"]}, {"alan": "tutar", "islem": "en-az", "deger": 50000}])
+        self.assertEqual(o["toplam"], 1)
+        self.assertEqual(sayilar(o["asama"]), {"yeni": 0, "teklif": 1, "kayip": 0})
+
+    def test_ayni_metnin_iki_yazimi_tek_secenektir(self):
+        self.assertEqual(o_kurum := sayilar(ozet()["kurum"]), {"Akın": 2}, o_kurum)
+
+    def test_donem_sayisi_donemi_secince_gelen_kayit_sayisidir(self):
+        gelen = sayilar(ozet()["gun"])
+        self.assertEqual(list(gelen), list(DONEMLER))
+        for donem, sayi in gelen.items():
+            kosul = {"bag": "ve", "kurallar": [{"alan": "gun", "tur": "tarih", "islem": "donem", "deger": donem}]}
+            self.assertEqual(sayi, len([s for s in SATIRLAR if uyar(kosul, s, BUGUN)]), donem)
+        self.assertEqual((gelen["bugun"], gelen["bu-hafta"], gelen["gecen-ay"]), (1, 2, 1))
+
+    def test_veya_ile_bagli_filtrede_toplam_dogrudur(self):
+        o = ozet([{"alan": "asama", "islem": "biri", "deger": ["yeni"]}, {"alan": "tutar", "islem": "en-az", "deger": 50000}], "veya")
+        self.assertEqual(o["toplam"], 3)
+
+    def test_grup_icindeki_kural_butun_alanlara_uygulanir(self):
+        grup = {"bag": "veya", "kurallar": [{"alan": "tutar", "islem": "en-az", "deger": 50000}, {"alan": "kurum", "islem": "bos"}]}
+        o = ozet([grup])
+        self.assertEqual(o["toplam"], 2)
+        self.assertEqual(sayilar(o["asama"]), {"yeni": 1, "teklif": 1, "kayip": 0})
+
+
+class SayiDilimleriTesti(unittest.TestCase):
+    def test_az_sayida_deger_kendisi_yazar(self):
+        self.assertEqual(sayi_dilimleri([0, 2, 0, 1]), [(0, 0), (1, 1), (2, 2)])
+        self.assertEqual(sayi_dilimleri([]), [])
+
+    def test_sinirlar_yuvarlaktir_ve_butun_sayilari_kapsar(self):
+        degerler = [900, 1500, 4200, 9000, 12000, 31000, 64000, 88000, 128500, 9500000]
+        dilimler = sayi_dilimleri(degerler)
+        self.assertLessEqual(len(dilimler), 5)
+        self.assertGreaterEqual(len(dilimler), 3)
+        self.assertEqual((dilimler[0][0], dilimler[-1][1]), (None, None))
+        for (_, bit), (bas, _) in zip(dilimler, dilimler[1:], strict=False):
+            self.assertEqual(bit, bas)
+            self.assertIn(str(bit)[0], "125")
+        self.assertTrue(all(any((a is None or a <= x) and (b is None or x <= b) for a, b in dilimler) for x in degerler))
+
+    def test_tek_uc_deger_oteki_kayitlari_tek_dilime_toplamaz(self):
+        dilimler = sayi_dilimleri([*range(1000, 100000, 7000), 50_000_000])
+        self.assertLess(dilimler[0][1], 50_000)
+
+    def test_araya_yuvarlak_sayi_girmezse_dilim_yoktur(self):
+        self.assertEqual(sayi_dilimleri([61, 62, 63, 64, 65, 66]), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

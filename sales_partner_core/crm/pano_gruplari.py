@@ -142,8 +142,10 @@ def _pano(liste: str, d: Depo, kartlar: list[dict]) -> Pano:
     )
 
 
-def _sinirli(b: Baglam, liste: str, istek: Istek) -> dict:
+def _sinirli(b: Baglam, liste: str, istek: Istek, kodlar: set[str] | None) -> dict:
     d, dizin = _dizin(b, liste)
+    if kodlar is not None:
+        dizin = [k for k in dizin if k["kod"] in kodlar]
     alanlar = LISTELER[liste][1]
     kartlar = [k for k in dizin if sayfalama.aramaya_uyar(istek.aranan, *(k[alan] for alan in alanlar))]
     pano = _pano(liste, d, kartlar)
@@ -191,11 +193,28 @@ def _sinirli(b: Baglam, liste: str, istek: Istek) -> dict:
     }
 
 
-def gruplar(b: Baglam, liste: str | None, kart_boyutu=None, kart_sayfasi=None, grup=None, sutun_sayfasi=None, sutun_boyutu=None, ara=None) -> dict:
-    """`GET /crm/gruplar`. Yeni sorgu değeri yoksa yanıt eskisiyle aynıdır. Varsa cevap sınırlıdır."""
-    yeni = (kart_boyutu, kart_sayfasi, grup, sutun_sayfasi, sutun_boyutu, ara)
-    if all(deger is None for deger in yeni):
-        return gorunum.gruplar(b, liste)
+def _suz(liste: str, govde: dict, kodlar: set[str] | None) -> dict:
+    """Sınırsız cevabı filtreye uyan kayıtlara indirir. Kurum ve şehir sütunu boş kalırsa cevaptan çıkar."""
+    if kodlar is None:
+        return govde
+    sonuc = []
+    for grup in govde["gruplar"]:
+        kalan = [kod for kod in grup["kayit_kodlari"] if kod in kodlar]
+        if kalan or liste in ("aday", "gorev"):
+            sonuc.append({**grup, "sayi": len(kalan), "kayit_kodlari": kalan})
+    return {**govde, "gruplar": sonuc, "toplam": sum(g["sayi"] for g in sonuc)}
+
+
+def gruplar(b: Baglam, liste: str | None, kart_boyutu=None, kart_sayfasi=None, grup=None, sutun_sayfasi=None, sutun_boyutu=None, ara=None, kosul=None) -> dict:
+    """`GET /crm/gruplar`. Yeni sorgu değeri yoksa yanıt eskisiyle aynıdır. Varsa cevap sınırlıdır.
+
+    `kosul` listenin koşullu filtresidir. Kartlar, sayılar ve toplam yalnız filtreye uyan kayıtları kapsar.
+    """
     if liste not in LISTELER:
         raise gorunum.liste_gecersiz()
-    return _sinirli(b, liste, istek_oku(*yeni))
+    bulunan = liste_sayfalari.suzulen_kodlar(b, liste, kosul)
+    kodlar = None if bulunan is None else set(bulunan)
+    yeni = (kart_boyutu, kart_sayfasi, grup, sutun_sayfasi, sutun_boyutu, ara)
+    if all(deger is None for deger in yeni):
+        return _suz(liste, gorunum.gruplar(b, liste), kodlar)
+    return _sinirli(b, liste, istek_oku(*yeni), kodlar)

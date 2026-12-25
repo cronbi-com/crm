@@ -147,7 +147,7 @@ def uc(is_, durum: int = 200, govdeli: bool = False, sorgu: tuple[str, ...] = ()
 def disa_aktar(**_) -> Response:
     """CSV ya da Excel dosyası döner. Gövde JSON değildir. `bicim` sorgusu dosyanın türünü seçer."""
     b = crm_baglami()
-    dosya, icerik = _calistir(lambda: aktarim.disa_aktar(b, _sorgu("tur"), _sorgu("bicim")))
+    dosya, icerik = _calistir(lambda: aktarim.disa_aktar(b, *(_sorgu(ad) for ad in ("tur", "bicim", "durum", "ara", "kosul", "sirala"))))
     # Dışa aktarma denetim kaydına bir satır yazar. Frappe `GET` isteğinin yazdıklarını geri alır.
     # Bu bayrak Frappe'ye bu isteğin yazısını kesinleştirmesini söyler. Bayrak yalnız dosya hazırlandıysa kalkar.
     frappe.local.flags.commit = True
@@ -275,22 +275,25 @@ YOLLAR = [
     ("GET", r"crm/sema/(?P<form>[a-z-]+)", uc(kayitlar.sema_getir)),
     ("GET", r"crm/sorumlular", uc(kayitlar.sorumlu_listesi)),
     # Altı liste `sayfa`, `sayfa_boyutu` ve `ara` değerlerini alır. Değerler yoksa yanıt eskisiyle aynıdır.
-    ("GET", r"crm/adaylar", uc(liste_sayfalari.aday_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara"))),
+    # Filtre penceresinin ve sütun seçiminin alanları: `liste_alanlari.py`.
+    ("GET", r"crm/liste-alanlari", uc(liste_sayfalari.liste_alanlari_getir, sorgu=("liste",))),
+    ("GET", r"crm/liste-ozeti", uc(liste_sayfalari.liste_ozeti_getir, sorgu=("liste", "kosul", "durum", "ara", "kapsam", "oncelik"))),
+    ("GET", r"crm/adaylar", uc(liste_sayfalari.aday_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
     ("POST", r"crm/adaylar", uc(kayitlar.aday_ekle, 201, govdeli=True)),
     ("GET", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_getir)),
     ("PATCH", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_guncelle, govdeli=True)),
     ("POST", rf"crm/adaylar/{KOD}/donustur", uc(kayitlar.aday_donustur, 201, govdeli=True)),
-    ("GET", r"crm/firsatlar", uc(liste_sayfalari.firsat_panosu, sorgu=("sayfa", "sayfa_boyutu", "ara"))),
+    ("GET", r"crm/firsatlar", uc(liste_sayfalari.firsat_panosu, sorgu=("sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
     ("POST", r"crm/firsatlar", uc(kayitlar.firsat_ekle, 201, govdeli=True)),
     ("GET", rf"crm/firsatlar/{KOD}", uc(kayitlar.firsat_getir)),
     ("PATCH", rf"crm/firsatlar/{KOD}", uc(kayitlar.firsat_guncelle, govdeli=True)),
-    ("GET", r"crm/kisiler", uc(liste_sayfalari.kisi_listesi, sorgu=("sayfa", "sayfa_boyutu", "ara"))),
+    ("GET", r"crm/kisiler", uc(liste_sayfalari.kisi_listesi, sorgu=("sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
     ("GET", rf"crm/kisiler/{KOD}", uc(kayitlar.kisi_getir)),
     ("PATCH", rf"crm/kisiler/{KOD}", uc(kayitlar.kisi_guncelle, govdeli=True)),
-    ("GET", r"crm/kurumlar", uc(liste_sayfalari.kurum_listesi, sorgu=("sayfa", "sayfa_boyutu", "ara"))),
+    ("GET", r"crm/kurumlar", uc(liste_sayfalari.kurum_listesi, sorgu=("sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
     ("GET", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_getir)),
     ("PATCH", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_guncelle, govdeli=True)),
-    ("GET", r"crm/gorevler", uc(liste_sayfalari.gorev_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara"))),
+    ("GET", r"crm/gorevler", uc(liste_sayfalari.gorev_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
     ("POST", r"crm/gorevler", uc(kayitlar.gorev_ekle, 201, govdeli=True)),
     ("PATCH", rf"crm/gorevler/{KOD}", uc(kayitlar.gorev_guncelle, govdeli=True)),
     ("POST", r"crm/hareketler", uc(kayitlar.gorusme_ekle, 201, govdeli=True)),
@@ -299,7 +302,7 @@ YOLLAR = [
     ("GET", r"crm/pivot", uc(gorunum.pivot, sorgu=("satir",))),
     ("GET", r"crm/takvim", uc(gorunum.takvim, sorgu=("ay", "kayit_turu", "kapsam", "olay"))),
     # Yeni sorgu değeri yoksa yanıt eskisiyle aynıdır. Varsa pano sınırlı gelir: `pano_gruplari.py`.
-    ("GET", r"crm/gruplar", uc(pano_gruplari.gruplar, sorgu=("liste", "kart_boyutu", "kart_sayfasi", "grup", "sutun_sayfasi", "sutun_boyutu", "ara"))),
+    ("GET", r"crm/gruplar", uc(pano_gruplari.gruplar, sorgu=("liste", "kart_boyutu", "kart_sayfasi", "grup", "sutun_sayfasi", "sutun_boyutu", "ara", "kosul"))),
     ("GET", r"crm/aday-hunisi", uc(gorunum.aday_hunisi)),
     ("GET", r"crm/sayim", uc(gorunum.sayim, sorgu=("liste",))),
     ("GET", r"crm/liste-hunisi", uc(gorunum.liste_hunisi, sorgu=("liste",))),
@@ -337,7 +340,7 @@ YOLLAR = [
     ("PUT", r"crm/eposta/ayarlar", uc(eposta.ayarlari_yaz, govdeli=True)),
     ("POST", r"crm/eposta/ayarlar/sina", uc(eposta.sina)),
     # Destek talepleri. Veri resmî Frappe Helpdesk kayıtlarında durur.
-    ("GET", r"crm/destek/talepler", uc(liste_sayfalari.talep_listesi, sorgu=("durum", "kapsam", "oncelik", "ara", "sayfa", "sayfa_boyutu"))),
+    ("GET", r"crm/destek/talepler", uc(liste_sayfalari.talep_listesi, sorgu=("durum", "kapsam", "oncelik", "ara", "sayfa", "sayfa_boyutu", "kosul", "sirala"))),
     ("POST", r"crm/destek/talepler", uc(destek.talep_ekle, 201, govdeli=True)),
     ("GET", rf"crm/destek/talepler/{KOD}", uc(destek.talep_getir)),
     ("PATCH", rf"crm/destek/talepler/{KOD}", uc(destek.talep_guncelle, govdeli=True)),

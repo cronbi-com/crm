@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
-import type { DisaAktarilanListe } from '../sorgular';
+import type { DisaAktarilanListe, EkrandakiListe } from '../sorgular';
 import stiller from './crm.module.css';
 import { IslemDurumu } from './GorevListesi';
 import { useDisaAktar } from './useDisaAktar';
@@ -12,9 +12,17 @@ import { useDisaAktar } from './useDisaAktar';
  * Sonra "Listeyi dışa aktarın" düğmesine basar ve görebildiği kayıtları dosya olarak alır.
  * Dosyayı sunucu hazırlar. Düğme ikincil düğmedir. Sonuç cümlesi düğmenin altında yazar.
  */
-export function DisaAktar({ tur }: { tur: DisaAktarilanListe }) {
+export function DisaAktar({
+  tur,
+  ekrandaki,
+}: {
+  tur: DisaAktarilanListe;
+  /** Listenin araması, filtresi ve sırası. Dosya da aynı kayıtları aynı sırayla taşır. */
+  ekrandaki?: EkrandakiListe;
+}) {
   const { t } = useTranslation();
-  const model = useDisaAktar(tur);
+  const model = useDisaAktar(tur, ekrandaki);
+  const suzulu = Boolean(ekrandaki?.kosul || ekrandaki?.ara || ekrandaki?.durum);
   const etiketKimligi = useId();
   return (
     <div className={stiller.disaAktar} data-parca="disa-aktar">
@@ -29,6 +37,7 @@ export function DisaAktar({ tur }: { tur: DisaAktarilanListe }) {
         options={model.secenekler}
       />
       <p className={stiller.ikincilCumle}>{model.aciklama}</p>
+      {suzulu ? <p className={stiller.cumle}>{t('crm:aktarim.suzulu')}</p> : null}
       <div className={stiller.eylemler}>
         <IkincilDugme loading={model.bekliyor} onClick={() => void model.indir()}>
           {t('crm:aktarim.disaAktar')}

@@ -13,7 +13,8 @@ import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
 import { hataMesaji } from '../ortak/model';
 import { useGorevIslemi } from '../ortak/useGorevIslemi';
-import { gorunumuKoru } from '../ortak/useGorunum';
+import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
+import { listeyiKoru } from '../ortak/useGorunum';
 import { useGorevlerSorgusu, type Gorev, type GorevDurumu, type IsZamani } from '../sorgular';
 
 const ADRES = '/crm/gorevler';
@@ -80,7 +81,8 @@ export function useGorevler() {
   const secim = secimOku(arama.durum);
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
   const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
-  const sorgu = useGorevlerSorgusu(secim, oturum !== null);
+  const denetim = useListeDenetimi('gorev', ADRES, { durum: secim });
+  const sorgu = useGorevlerSorgusu(secim, oturum !== null, denetim.sorgu);
   const islem = useGorevIslemi();
   const gorevler = useMemo(() => sorgu.data?.gorevler ?? [], [sorgu.data]);
 
@@ -88,10 +90,17 @@ export function useGorevler() {
   const yetkiYok = hata instanceof ApiHatasi && hata.durum === 403;
   const yukleniyor = oturumYukleniyor || (oturum !== null && sorgu.isPending);
   const yuklendi = !yukleniyor && sorgu.isSuccess;
+  // Yeni liste yoldayken ekrandaki eski listedir. Eski listenin boş olması bir şey söylemez.
+  const listeHazir = yuklendi && !sorgu.isPlaceholderData;
   const ozet = sorgu.data?.ozet;
 
   return {
     yukleniyor,
+    denetim,
+    yenileniyor: sorgu.isPlaceholderData,
+    toplam: listeHazir ? gorevler.length : null,
+    filtreHatasi: denetim.filtreHatasiMi(hata),
+    filtredeYok: listeHazir && gorevler.length === 0 && denetim.kosul !== null,
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
@@ -101,15 +110,17 @@ export function useGorevler() {
     secimDegistir: (deger: string) =>
       void gezin({
         to: ADRES,
-        // Seçim değişirken seçili görünüm adreste kalır.
+        // Seçim değişirken görünüm, filtre ve sıralama adreste kalır.
         search: {
-          ...gorunumuKoru(arama),
+          ...listeyiKoru(arama),
           ...(deger === 'tamamlandi' ? { durum: 'tamamlandi' } : {}),
         },
       }),
     ozetBasligi: personel ? t('crm:gorevler.ozet.projeBaslik') : t('crm:gorevler.ozet.baslik'),
     ozet: yuklendi && ozet ? gorevOzeti(t, ozet, personel) : [],
-    bos: yuklendi && gorevler.length === 0,
+    bos: listeHazir && gorevler.length === 0 && denetim.kosul === null,
+    /** Görevler, sunucunun sırasıyla. */
+    gorevler,
     gruplar: useMemo(() => gruplar(t, gorevler, secim), [t, gorevler, secim]),
     islem,
   };

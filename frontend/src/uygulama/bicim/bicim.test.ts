@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { ay, ayAdresi, gecerliAyMi, sayi, tarih, tarihGunu, tutar, yuzde } from './index';
+import {
+  ay,
+  ayAdresi,
+  gecerliAyMi,
+  sayi,
+  tarih,
+  tarihGunu,
+  tutar,
+  yuzde,
+  sayiyiOku,
+} from './index';
 
 describe('tutar', () => {
   it('tam tutarı kuruşsuz ve TL işaretiyle yazar', () => {
@@ -58,5 +68,21 @@ describe('ay', () => {
   });
   it('tarihten adres ayı üretir', () => {
     expect(ayAdresi('2026-11-30')).toBe('2026-11');
+  });
+});
+
+describe('sayiyiOku', () => {
+  it.each([
+    ['50.000', '50000'],
+    ['1.234.567,8', '1234567.8'],
+    ['12,5', '12.5'],
+    ['12.5', '12.5'],
+    ['-3.000', '-3000'],
+    ['5.000 TL', '5000'],
+    ['0.125', '0.125'],
+    ['-0.025', '-0.025'],
+    ['1,234.56', 'NaN'],
+  ])('%s sayısını %s okur', (yazilan, okunan) => {
+    expect(sayiyiOku(yazilan)).toBe(okunan);
   });
 });

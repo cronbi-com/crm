@@ -4,6 +4,14 @@ import type { AiBaglami, AiEylemTuru } from '@/katalog/ai';
 /** Sütundaki içeriğin türü. En az genişliği ve hizayı belirler. */
 export type SutunTuru = 'metin' | 'tutar' | 'tarih' | 'kimlik' | 'durum' | 'aciklama';
 
+/** Sütunun sıralaması. Sıralamayı liste sahibi yapar. Tablo yalnız durumu gösterir. */
+export interface SutunSiralamasi {
+  yon: 'artan' | 'azalan' | null;
+  /** Düğmeye basınca ne olacağını söyleyen cümle. */
+  aciklama: string;
+  sec: () => void;
+}
+
 export interface VeriSutunu<T> {
   anahtar: string;
   baslik: string;
@@ -11,6 +19,10 @@ export interface VeriSutunu<T> {
   tur?: SutunTuru;
   /** rem cinsinden en az genişlik. Verilmezse türe göre seçilir. */
   enAzGenislik?: number;
+  /** Verilirse başlık bir sıralama düğmesi olur. Verilmezse başlık düz yazıdır. */
+  siralama?: SutunSiralamasi;
+  /** Başlığın yanındaki eylem. Örneğin sütunun filtre düğmesi. */
+  baslikEylemi?: ReactNode;
   /** Telefonda satırın başlığı olur. Masaüstünde bağlantı hücresi olur. */
   birincil?: boolean;
 }

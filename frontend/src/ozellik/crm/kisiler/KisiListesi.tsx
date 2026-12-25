@@ -44,7 +44,6 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
           {
             kod: 'tablo',
             ad: t('crm:gorunum.ad.tablo'),
-            aciklama: t('crm:kisiler.gorunum.aciklama.tablo'),
           },
           {
             kod: 'pano',
@@ -78,13 +77,14 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
           },
         ],
         secili: gorunum.secili,
+        varsayilan: gorunum.varsayilan,
         sec: gorunum.sec,
         icerik:
           gorunum.secili === 'liste' ? null : (
             <Suspense
               fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}
             >
-              <KisiGorunumleri gorunum={gorunum.secili} kartlar={model.kartlar} />
+              <KisiGorunumleri gorunum={gorunum.secili} model={model} />
             </Suspense>
           ),
       }}

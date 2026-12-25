@@ -13,7 +13,8 @@ import { ApiHatasi } from '@/baglanti/api';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
 import { adayDurumAdi, adayDurumuCoz, aramaMetni, hataMesaji } from '../ortak/model';
-import { gorunumuKoru } from '../ortak/useGorunum';
+import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
+import { listeyiKoru } from '../ortak/useGorunum';
 import type { UzakListe } from '../ortak/useSayfalama';
 import { useAdaylarSorgusu, type Aday, type AdayDurumu, type IsZamani } from '../sorgular';
 
@@ -39,6 +40,8 @@ export interface AdayKarti {
   adres: string;
   /** Kaydın sürümü. Panoda durum değişirken sunucuya geri gönderilir. */
   surum: string;
+  /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
+  kayit: Aday;
 }
 
 /** Adres sorgusunu okur. Tanınmayan değerler yok sayılır. */
@@ -60,6 +63,7 @@ function kart(t: TFunction, aday: Aday): AdayKarti {
     isGunu: aday.siradaki_is_tarihi,
     adres: `${LISTE_ADRESI}/${aday.kod}`,
     surum: aday.surum,
+    kayit: aday,
   };
 }
 
@@ -125,17 +129,22 @@ export function useAdayListesi() {
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
   const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
 
+  const denetim = useListeDenetimi('aday', LISTE_ADRESI, suzgec);
   const { kartlar, uzak, sorgu } = useAdayKartlari(suzgec.durum ?? null, suzgec.ara, {
+    suzgec: denetim.sorgu,
     etkin: oturum !== null,
     oncekiniTut: true,
   });
 
   /** Süzgeç değişince geçmişe adım eklenir. Geri tuşu önceki listeyi getirir. */
-  function yaz(yeni: AdaySuzgeci) {
-    // Seçili görünüm adreste kalır. Yalnız süzgeç değişir.
+  function yaz(yeni: AdaySuzgeci, filtreyiSil = false) {
+    // Görünüm ve sıralama adreste kalır. Temizleme koşullu filtreyi de siler.
     void gezin({
       to: LISTE_ADRESI,
-      search: { ...adaySuzgeciOku({ ...yeni }), ...gorunumuKoru(arama) },
+      search: {
+        ...adaySuzgeciOku({ ...yeni }),
+        ...listeyiKoru(filtreyiSil ? { ...arama, filtre: undefined } : arama),
+      },
     });
   }
 
@@ -153,6 +162,10 @@ export function useAdayListesi() {
   return {
     yukleniyor,
     yenileniyor,
+    denetim,
+    toplam: listeHazir ? uzak.toplam : null,
+    filtreHatasi: denetim.filtreHatasiMi(hata),
+    filtredeYok: listeHazir && kartlar.length === 0 && denetim.kosul !== null,
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
@@ -162,7 +175,7 @@ export function useAdayListesi() {
     ozetBasligi: personel ? t('crm:adaylar.ozet.projeBaslik') : t('crm:adaylar.ozet.baslik'),
     ozet: yuklendi && ozet && ozet.toplam > 0 ? adayOzeti(t, ozet, personel) : [],
     /** Hiç aday yok mu? Süzgeç seçiliyken bu, o durumda aday olmadığını söyler. */
-    bos: listeHazir && kartlar.length === 0 && !suzgec.ara,
+    bos: listeHazir && kartlar.length === 0 && !suzgec.ara && !denetim.kosul,
     aramaSonucu:
       listeHazir && suzgec.ara
         ? t('crm:adaylar.liste.aramaSonucu', { ara: suzgec.ara, sayi: sayi(uzak.toplam) })
@@ -173,7 +186,7 @@ export function useAdayListesi() {
     secimDegeri: (suzgec.durum ?? 'hepsi') as AdaySecimi,
     durumSec: (deger: string) => yaz({ ara: suzgec.ara, durum: adayDurumuCoz(deger) ?? undefined }),
     aramaYap: (ara: string) => yaz({ durum: suzgec.durum, ara }),
-    temizle: () => yaz({}),
+    temizle: () => yaz({}, true),
   };
 }
 

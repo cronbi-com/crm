@@ -1,0 +1,76 @@
+import { Drawer, Modal } from 'antd';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { altSayfaStilleri } from '@/katalog/altSayfa';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import crmStilleri from '../crm.module.css';
+import stiller from './liste.module.css';
+
+/**
+ * Liste araçlarının penceresi: ayrıntılı filtre, sıralama ve sütunlar.
+ * Geniş ekranda ortada, telefonda alttan açılır. Kapanınca odak açan düğmeye döner.
+ * Düğmeler sabit alt alandadır: temizleme solda, uygulama sağda. İçerik uzun olsa da görünürler.
+ */
+export function ListePenceresi({
+  acik,
+  kapat,
+  baslik,
+  genislik,
+  alt,
+  children,
+}: {
+  acik: boolean;
+  kapat: () => void;
+  baslik: string;
+  /** Geniş ekranda pencerenin eni. Pencere içeriği kadar yer tutar. */
+  genislik: string;
+  alt: ReactNode;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const genis = useYerlesim() === 'masaustu';
+  const icerik = <div className={stiller.pencere}>{children}</div>;
+  const altAlan = <div className={stiller.pencereAlti}>{alt}</div>;
+  if (genis) {
+    return (
+      <Modal
+        open={acik}
+        onCancel={kapat}
+        title={baslik}
+        width={`min(100vw - 2rem, ${genislik})`}
+        closable={{ 'aria-label': t('crm:islem.kapat') }}
+        destroyOnHidden
+        styles={{ body: { maxBlockSize: 'calc(100dvh - 18rem)', overflowY: 'auto' } }}
+        footer={altAlan}
+      >
+        {icerik}
+      </Modal>
+    );
+  }
+  return (
+    <Drawer
+      open={acik}
+      onClose={kapat}
+      placement="bottom"
+      size="auto"
+      title={baslik}
+      closable={{ 'aria-label': t('crm:islem.kapat') }}
+      destroyOnHidden
+      classNames={{ close: crmStilleri.cekmeceKapat }}
+      styles={altSayfaStilleri('icerik')}
+      footer={altAlan}
+    >
+      {icerik}
+    </Drawer>
+  );
+}
+
+/** Basılan çıkarma düğmesi satırıyla birlikte kaybolur. Odak komşu satıra ya da ekleme düğmesine geçer. */
+export function komsuyaOdaklan(dugme: HTMLElement): void {
+  const kap = dugme.closest('[data-parca="satirlar"]');
+  const hepsi = Array.from(kap?.querySelectorAll<HTMLElement>('[data-parca="cikar"]') ?? []);
+  const yer = hepsi.indexOf(dugme);
+  const hedef =
+    hepsi[yer + 1] ?? hepsi[yer - 1] ?? kap?.querySelector<HTMLElement>('[data-parca="ekle"]');
+  hedef?.focus();
+}

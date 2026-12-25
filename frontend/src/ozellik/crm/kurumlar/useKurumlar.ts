@@ -11,7 +11,8 @@ import { useOturum } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
 import { firsatKartlari, kisiKarti } from '../kisiler/useKisiler';
 import { alanlardaVarMi, aramaMetni, gecerliKodMu, hataMesaji, sayfaDurumu } from '../ortak/model';
-import { gorunumuKoru } from '../ortak/useGorunum';
+import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
+import { listeyiKoru } from '../ortak/useGorunum';
 import { useNotIslemi } from '../ortak/useGorevIslemi';
 import {
   useKurumlarSorgusu,
@@ -33,6 +34,8 @@ export interface KurumKarti {
   /** Açık fırsatların sunucudan gelen toplamı. Açık fırsat yoksa `null`. */
   acikTutar: number | null;
   adres: string;
+  /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
+  kayit: Kurum;
 }
 
 export function kurumKarti(t: TFunction, kurum: Kurum): KurumKarti {
@@ -48,6 +51,7 @@ export function kurumKarti(t: TFunction, kurum: Kurum): KurumKarti {
         : t('crm:kurumlar.kart.firsatYok'),
     acikTutar: kurum.acik_firsat_sayisi > 0 ? kurum.acik_firsat_tutari : null,
     adres: `${LISTE_ADRESI}/${kurum.kod}`,
+    kayit: kurum,
   };
 }
 
@@ -57,7 +61,8 @@ export function useKurumListesi() {
   const gezin = useNavigate();
   const ara = aramaMetni(arama.ara);
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
-  const sorgu = useKurumlarSorgusu(oturum !== null);
+  const denetim = useListeDenetimi('kurum', LISTE_ADRESI, ara ? { ara } : {});
+  const sorgu = useKurumlarSorgusu(oturum !== null, denetim.sorgu);
   const butun = useMemo(() => sorgu.data ?? [], [sorgu.data]);
   const kartlar = useMemo(
     () =>
@@ -67,12 +72,15 @@ export function useKurumListesi() {
     [butun, ara, t],
   );
 
-  function yaz(yeni: string | undefined) {
+  /** Görünüm ve sıralama adreste kalır. Temizleme filtreyi de siler. */
+  function yaz(yeni: string | undefined, filtreyiSil = false) {
     const metin = aramaMetni(yeni);
-    // Seçili görünüm adreste kalır. Yalnız arama değişir.
     void gezin({
       to: LISTE_ADRESI,
-      search: { ...(metin ? { ara: metin } : {}), ...gorunumuKoru(arama) },
+      search: {
+        ...(metin ? { ara: metin } : {}),
+        ...listeyiKoru(filtreyiSil ? { ...arama, filtre: undefined } : arama),
+      },
     });
   }
 
@@ -80,23 +88,31 @@ export function useKurumListesi() {
   const yetkiYok = hata instanceof ApiHatasi && hata.durum === 403;
   const yukleniyor = oturumYukleniyor || (oturum !== null && sorgu.isPending);
   const yuklendi = !yukleniyor && sorgu.isSuccess;
+  // Yeni liste yoldayken ekrandaki eski listedir. Eski listenin boş olması bir şey söylemez.
+  const listeHazir = yuklendi && !sorgu.isPlaceholderData;
 
   return {
     yukleniyor,
+    denetim,
+    /** Yeni filtre ya da sıralama yolda mı? Eski liste o ana kadar ekranda kalır. */
+    yenileniyor: sorgu.isPlaceholderData,
+    toplam: listeHazir ? kartlar.length : null,
+    filtreHatasi: denetim.filtreHatasiMi(hata),
+    filtredeYok: listeHazir && denetim.kosul !== null && butun.length === 0,
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
     tekrarDene: () => void sorgu.refetch(),
     ara,
-    bos: yuklendi && butun.length === 0,
+    bos: listeHazir && butun.length === 0 && denetim.kosul === null,
     aramaSonucu:
       yuklendi && ara
         ? t('crm:kurumlar.liste.aramaSonucu', { ara, sayi: sayi(kartlar.length) })
         : null,
-    aramadaYok: yuklendi && butun.length > 0 && kartlar.length === 0,
+    aramadaYok: listeHazir && butun.length > 0 && kartlar.length === 0,
     kartlar,
     aramaYap: (metin: string) => yaz(metin),
-    temizle: () => yaz(undefined),
+    temizle: () => yaz(undefined, true),
   };
 }
 

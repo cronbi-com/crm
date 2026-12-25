@@ -111,6 +111,38 @@ describe('ListeDuzeni', () => {
     expect(tikla).toHaveBeenCalledTimes(1);
   });
 
+  it('pencere açan araçlar telefonda ayar bölümündedir, etkin koşul sayısını düğmenin adı söyler', async () => {
+    const tikla = vi.fn();
+    const isler = [
+      {
+        kod: 'filtre',
+        etiket: 'Filtre',
+        simge: null,
+        sayi: 2,
+        sayiEtiketi: 'Filtre, 2 koşul etkin',
+        tikla,
+      },
+      {
+        kod: 'sirala',
+        etiket: 'Sırala',
+        simge: null,
+        sayi: 0,
+        sayiEtiketi: 'Sırala, 0 sütun',
+        tikla: vi.fn(),
+      },
+    ];
+    const { unmount } = ciz(320, { isler });
+    await userEvent.click(screen.getByRole('button', { name: 'Filtre, 2 koşul etkin' }));
+    expect(tikla).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Sırala' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Listeyi ayarlayın' }));
+    expect(screen.getByRole('button', { name: 'Sırala' })).toBeInTheDocument();
+    unmount();
+    ciz(1440, { isler });
+    expect(screen.getByRole('button', { name: 'Filtre, 2 koşul etkin' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sırala' })).toBeInTheDocument();
+  });
+
   it('araması olmayan listede ilk seçim telefonda da araç satırındadır', () => {
     ciz(320, { suzgec: suzgec({ aramaYap: undefined }), gorunum: null });
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();

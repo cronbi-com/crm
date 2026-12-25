@@ -10,6 +10,8 @@ Bu testler çalışan sunucuya gerçek istek atar. Kurallar `test_frappe_yollari
 Testler hiçbir kayıt yazmaz. Sayılar sitenin o anki kayıtlarından okunur: sayfalar sayfasız listeyle karşılaştırılır.
 """
 
+import json
+
 import frappe
 import requests
 
@@ -119,6 +121,18 @@ class TestListelerHttp(SayfaHttpTesti):
         govde = self.govde(SAHIP, "crm/adaylar", durum="yeni", ara="a", sayfa="1", sayfa_boyutu="2")
         yeni = [a for a in self.govde(SAHIP, "crm/adaylar", durum="yeni")["adaylar"] if "a" in (a["ad"] + a["kurum_adi"]).lower()]
         self.assertEqual([govde["adaylar"], govde["sayfalama"]["toplam"]], [yeni[:2], len(yeni)])
+
+    def test_filtre_ve_siralama_adres_sorgusundan_gelir(self):
+        # Koşul adreste JSON metnidir. Türkçe harf, tırnak ve ayraç yüzde kodlamasıyla gider.
+        kosul = json.dumps({"bag": "ve", "kurallar": [{"alan": "ad", "islem": "icerir", "deger": "KILIÇ"}]}, ensure_ascii=False)
+        govde = self.govde(SAHIP, "crm/adaylar", kosul=kosul, sayfa="1")
+        self.assertEqual([[a["ad"] for a in govde["adaylar"]], govde["sayfalama"]["toplam"]], [["Seda Kılıç"], 1])
+        self.assertEqual(self.govde(ORTAK, "crm/adaylar", kosul=kosul, sayfa="1")["sayfalama"]["toplam"], 0)
+        for liste, (yol, alan, *_rest) in LISTELER.items():
+            ilk = self.govde(SAHIP, "crm/liste-alanlari", liste=liste)["alanlar"][0]["alan"]
+            tam = self.govde(SAHIP, yol, sirala=f"-{ilk}")
+            sayfali, _ = self.butun_sayfalar(SAHIP, yol, alan, lambda g: g["sayfalama"], sayfa_boyutu="5", sirala=f"-{ilk}")
+            self.assertEqual(sayfali, tam[alan], liste)
 
     def test_iki_proje_birbirinin_kaydini_sayfada_toplamda_ve_aramada_gormez(self):
         for liste, (yol, alan, yalin, *_rest) in LISTELER.items():

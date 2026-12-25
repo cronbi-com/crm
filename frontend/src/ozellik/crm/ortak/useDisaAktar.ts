@@ -4,7 +4,12 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { listeDosyasiGetir, type DisaAktarilanListe, type DisaAktarmaBicimi } from '../sorgular';
+import {
+  listeDosyasiGetir,
+  type DisaAktarilanListe,
+  type DisaAktarmaBicimi,
+  type EkrandakiListe,
+} from '../sorgular';
 import { dosyaIndir, hataMesaji } from './model';
 
 /** Dosya adının uzantısız hâli. Uzantıyı seçilen dosya türü verir. */
@@ -18,7 +23,7 @@ const DOSYA_ADLARI: Record<DisaAktarilanListe, string> = {
 /** Dosya türleri, ekrandaki sırayla. İlk tür varsayılandır. */
 const BICIMLER: readonly DisaAktarmaBicimi[] = ['xlsx', 'csv'];
 
-export function useDisaAktar(tur: DisaAktarilanListe) {
+export function useDisaAktar(tur: DisaAktarilanListe, ekrandaki?: EkrandakiListe) {
   const { t } = useTranslation();
   const [bicim, setBicim] = useState<DisaAktarmaBicimi>('xlsx');
   const [bekliyor, setBekliyor] = useState(false);
@@ -31,7 +36,7 @@ export function useDisaAktar(tur: DisaAktarilanListe) {
     setSonuc(null);
     setHata(null);
     try {
-      dosyaIndir(await listeDosyasiGetir(tur, bicim), `${DOSYA_ADLARI[tur]}.${bicim}`);
+      dosyaIndir(await listeDosyasiGetir(tur, bicim, ekrandaki), `${DOSYA_ADLARI[tur]}.${bicim}`);
       setSonuc(t('crm:aktarim.indirildi'));
     } catch (h) {
       setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));

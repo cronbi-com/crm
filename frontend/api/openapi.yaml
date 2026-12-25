@@ -216,6 +216,10 @@ paths:
     $ref: ./paths/taslaklar.yaml#/taslak
   /taslaklar/{kimlik}/reddet:
     $ref: ./paths/taslaklar.yaml#/taslak_reddet
+  /crm/liste-alanlari:
+    $ref: ./paths/crm.yaml#/liste_alanlari
+  /crm/liste-ozeti:
+    $ref: ./paths/crm.yaml#/liste_ozeti
   /crm/adaylar:
     $ref: ./paths/crm.yaml#/adaylar
   /crm/adaylar/{kod}:
@@ -436,6 +440,29 @@ components:
         minimum: 1
         maximum: 200
         default: 50
+    CrmKosul:
+      name: kosul
+      in: query
+      required: false
+      description: >-
+        Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır.
+        En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner.
+      schema:
+        type: string
+        maxLength: 8000
+        contentMediaType: application/json
+        contentSchema:
+          $ref: '#/components/schemas/CrmListeKosulu'
+    CrmSirala:
+      name: sirala
+      in: query
+      required: false
+      description: >-
+        Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`.
+        En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır.
+      schema:
+        type: string
+        maxLength: 200
   responses:
     GecersizIstek:
       description: İstek eksik ya da yanlış.
@@ -852,6 +879,22 @@ components:
       $ref: ./schemas/crm.yaml#/CrmAdayKaynagi
     CrmIsZamani:
       $ref: ./schemas/crm.yaml#/CrmIsZamani
+    CrmListeAdi:
+      $ref: ./schemas/crm.yaml#/CrmListeAdi
+    CrmListeAlani:
+      $ref: ./schemas/crm.yaml#/CrmListeAlani
+    CrmListeAlanlari:
+      $ref: ./schemas/crm.yaml#/CrmListeAlanlari
+    CrmListeAlanOzeti:
+      $ref: ./schemas/crm.yaml#/CrmListeAlanOzeti
+    CrmListeOzeti:
+      $ref: ./schemas/crm.yaml#/CrmListeOzeti
+    CrmListeKurali:
+      $ref: ./schemas/crm.yaml#/CrmListeKurali
+    CrmListeKuralGrubu:
+      $ref: ./schemas/crm.yaml#/CrmListeKuralGrubu
+    CrmListeKosulu:
+      $ref: ./schemas/crm.yaml#/CrmListeKosulu
     CrmAday:
       $ref: ./schemas/crm.yaml#/CrmAday
     CrmAdayOzeti:

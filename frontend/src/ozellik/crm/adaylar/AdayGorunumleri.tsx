@@ -4,8 +4,6 @@ import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { Grafik, type GrafikSecenegi } from '@/katalog/Grafik';
-import { VeriGorunumu } from '@/katalog/VeriGorunumu';
-import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { sayi, yuzde } from '@/uygulama/bicim';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
@@ -13,18 +11,31 @@ import ZamanGorunumu from '../firsatlar/gorunumler/ZamanGorunumu';
 import { Bolunmus } from '../ortak/Bolunmus';
 import stiller from '../ortak/crm.module.css';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
+import { IsHucresi } from '../ortak/liste/IsHucresi';
+import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { ADAY_DURUMLARI, ADAY_ETIKETI, adayDurumAdi } from '../ortak/model';
 import { Pano } from '../ortak/Pano';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
-import { SAYFA_BOYUTU, type UzakListe } from '../ortak/useSayfalama';
+import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import { useIzinler } from '../ortak/useIzinler';
-import { useAdayHunisiSorgusu, type AdayDurumu, type AdayHunisi } from '../sorgular';
+import {
+  useAdayHunisiSorgusu,
+  type Aday,
+  type AdayDurumu,
+  type AdayHunisi,
+  type ListeSuzgeciSorgusu,
+} from '../sorgular';
 import { AdayIcerigi } from './AdaySayfasi';
 import type { AdayGorunumu } from './gorunumler';
 import { useAday } from './useAday';
-import { useAdayKartlari, type AdayKarti, type AdaySuzgeci } from './useAdayListesi';
+import {
+  useAdayKartlari,
+  type AdayKarti,
+  type AdayListesiModeli,
+  type AdaySuzgeci,
+} from './useAdayListesi';
 import { useAdayTasima } from './useAdayTasima';
 
 /** Bir adayın kartı. Liste, pano ve "Liste ve ayrıntı" görünümü aynı kartı kullanır. */
@@ -54,61 +65,45 @@ export function AdayKartiGorunumu({
   );
 }
 
-function Tablo({ kartlar }: { kartlar: readonly AdayKarti[] }) {
+function Tablo({ model, kartlar }: { model: AdayListesiModeli; kartlar: readonly AdayKarti[] }) {
   const { t } = useTranslation();
-  const model = useMemo<VeriModeli<AdayKarti>>(
-    () => ({
-      sutunlar: [
-        {
-          anahtar: 'ad',
-          baslik: t('crm:adaylar.tablo.aday'),
-          deger: (s) => s.ad,
-          tur: 'metin',
-          birincil: true,
-        },
-        { anahtar: 'kurum', baslik: t('crm:adaylar.tablo.kurum'), deger: (s) => s.kurumAdi },
-        {
-          anahtar: 'durum',
-          baslik: t('crm:adaylar.tablo.durum'),
-          deger: (s) => <DurumEtiketi durum={ADAY_ETIKETI[s.durum]} metin={s.durumMetni} />,
-          tur: 'durum',
-        },
-        {
-          anahtar: 'is',
-          baslik: t('crm:adaylar.tablo.is'),
-          deger: (s) => s.is ?? t('crm:adaylar.tablo.isYok'),
-          tur: 'aciklama',
-        },
-      ],
-      satirlar: [...kartlar],
-      satirAnahtari: (s) => s.kod,
-      satirBaglantisi: (s) => s.adres,
-    }),
-    [kartlar, t],
+  const hucreler: Hucreler<Aday> = {
+    durum: (aday) => (
+      <DurumEtiketi durum={ADAY_ETIKETI[aday.durum]} metin={adayDurumAdi(t, aday.durum)} />
+    ),
+    siradaki_is_tarihi: (aday) => <IsHucresi kayit={aday} />,
+  };
+  return (
+    <KayitTablosu
+      denetim={model.denetim}
+      baslik={t('crm:adaylar.tablo.baslik')}
+      satirlar={kartlar}
+      hucreler={hucreler}
+      bekliyor={model.yenileniyor}
+    />
   );
-  return <VeriGorunumu model={model} baslik={t('crm:adaylar.tablo.baslik')} aiDugmesi={false} />;
 }
 
 /**
  * Panonun sütunları. Her durumun adayları kendi isteğiyle gelir. Sütunun sayısını sunucu verir.
  * Durum süzgeci seçiliyse yalnız o durumun sütunu istenir ve çizilir.
  */
-function useAdaySutunlari({ durum: secili, ara }: AdaySuzgeci) {
+function useAdaySutunlari({ durum: secili, ara }: AdaySuzgeci, suzgec: ListeSuzgeciSorgusu) {
   const gerekli = (durum: AdayDurumu) => !secili || secili === durum;
   // Kancalar koşula ve döngüye girmez. Durumlar sabittir, bu yüzden her durum açık yazılır.
   const sutunlar = {
-    yeni: useAdayKartlari('yeni', ara, { etkin: gerekli('yeni') }),
-    gorusuluyor: useAdayKartlari('gorusuluyor', ara, { etkin: gerekli('gorusuluyor') }),
-    uygun: useAdayKartlari('uygun', ara, { etkin: gerekli('uygun') }),
-    donustu: useAdayKartlari('donustu', ara, { etkin: gerekli('donustu') }),
-    kayip: useAdayKartlari('kayip', ara, { etkin: gerekli('kayip') }),
+    yeni: useAdayKartlari('yeni', ara, { etkin: gerekli('yeni'), suzgec }),
+    gorusuluyor: useAdayKartlari('gorusuluyor', ara, { etkin: gerekli('gorusuluyor'), suzgec }),
+    uygun: useAdayKartlari('uygun', ara, { etkin: gerekli('uygun'), suzgec }),
+    donustu: useAdayKartlari('donustu', ara, { etkin: gerekli('donustu'), suzgec }),
+    kayip: useAdayKartlari('kayip', ara, { etkin: gerekli('kayip'), suzgec }),
   } satisfies Record<AdayDurumu, unknown>;
   return ADAY_DURUMLARI.filter(gerekli).map((durum) => ({ durum, ...sutunlar[durum] }));
 }
 
-function PanoGorunumu({ suzgec }: { suzgec: AdaySuzgeci }) {
+function PanoGorunumu({ model }: { model: AdayListesiModeli }) {
   const { t } = useTranslation();
-  const sutunlar = useAdaySutunlari(suzgec);
+  const sutunlar = useAdaySutunlari(model.suzgec, model.denetim.sorgu);
   const tasima = useAdayTasima();
   const izin = useIzinler();
   const bekleyen = sutunlar.find((sutun) => sutun.sorgu.data === undefined);
@@ -250,25 +245,22 @@ function HuniGorunumu() {
  */
 export default function AdayGorunumleri({
   gorunum,
-  kartlar,
-  uzak,
-  suzgec,
+  model,
 }: {
   gorunum: Exclude<AdayGorunumu, 'liste'>;
-  kartlar: readonly AdayKarti[];
-  uzak: UzakListe;
-  suzgec: AdaySuzgeci;
+  model: AdayListesiModeli;
 }) {
   const { t } = useTranslation();
+  const { kartlar, uzak } = model;
   switch (gorunum) {
     case 'tablo':
       return (
         <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.tablo} tur="aday" uzak={uzak}>
-          {(gorunen) => <Tablo kartlar={gorunen} />}
+          {(gorunen) => <Tablo model={model} kartlar={gorunen} />}
         </Sayfali>
       );
     case 'pano':
-      return <PanoGorunumu suzgec={suzgec} />;
+      return <PanoGorunumu model={model} />;
     case 'bolunmus':
       return (
         <Bolunmus

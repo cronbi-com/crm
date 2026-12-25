@@ -13,7 +13,7 @@ import pathlib
 import frappe
 
 from sales_partner_core import sinama
-from sales_partner_core.crm import sayfalama
+from sales_partner_core.crm import liste_suzgeci, sayfalama
 from sales_partner_core.crm.test_bugun_dashboard import ROLLER, OzetTesti
 from sales_partner_core.crm.test_bugun_sozlesme import KLASOR, Sozlesme, atla
 from sales_partner_core.crm.test_crm import MUHASEBE, ORTAK, SAHIP
@@ -131,6 +131,28 @@ class TestSayfaSozlesmesi(SayfaSozlesmeTesti):
             durum, govde = self.al(kullanici, LISTELER[liste][0], **sorgu)
             self.assertEqual([durum, govde["kod"]], [400, "sayfa-gecersiz"])
             self.uyar("Hata", govde, f"{kullanici} {liste} {sorgu}")
+
+    def test_filtre_ve_siralama_sozlesmesi_backenddeki_kurallardir(self):
+        for liste, (yol, sema) in LISTE_SEMALARI.items():
+            self.assertLessEqual({"kosul", "sirala"}, set(self.girdiler(yol)), liste)
+            for kullanici in (SAHIP, ORTAK):
+                alanlar = self.govde(kullanici, "crm/liste-alanlari", liste=liste)
+                self.uyar("CrmListeAlanlari", alanlar, f"{kullanici} {liste}")
+                ilk = alanlar["alanlar"][0]["alan"]
+                kosul = {"bag": "ve", "kurallar": [{"alan": ilk, "islem": "dolu"}, {"bag": "veya", "kurallar": [{"alan": ilk, "islem": "icerir", "deger": "a"}]}]}
+                self.uyar("CrmListeKosulu", kosul, liste)
+                govde = self.govde(kullanici, LISTELER[liste][0], kosul=frappe.as_json(kosul), sirala=f"-{ilk}", sayfa="1")
+                self.uyar(sema, govde, f"{kullanici} {liste}")
+                ozet = self.govde(kullanici, "crm/liste-ozeti", liste=liste, kosul=frappe.as_json(kosul))
+                self.uyar("CrmListeOzeti", ozet, f"{kullanici} {liste}")
+            for sorgu in ({"kosul": "{"}, {"sirala": "olmayan"}):
+                durum, govde = self.al(SAHIP, LISTELER[liste][0], **sorgu)
+                self.assertEqual([durum, govde["kod"]], [400, "suzgec-gecersiz"], f"{liste} {sorgu}")
+                self.uyar("Hata", govde, f"{liste} {sorgu}")
+        islemler = {i for grup in liste_suzgeci.ISLEMLER.values() for i in grup}
+        self.assertEqual(set(self.sozlesme.sema("CrmListeKurali")["properties"]["islem"]["enum"]), islemler)
+        self.assertEqual(set(self.sozlesme.sema("CrmListeAlani")["properties"]["tur"]["enum"]), set(liste_suzgeci.ISLEMLER))
+        self.assertEqual(set(self.sozlesme.sema("CrmListeAdi")["enum"]), set(LISTE_SEMALARI))
 
     def test_sema_kaymayi_yakalar(self):
         """Doğrulayıcının kendisi denenir: eksik alan, yanlış tür, sınır aşımı ve fazladan alan hata verir."""

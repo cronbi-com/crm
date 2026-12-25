@@ -9,6 +9,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sayi } from '@/uygulama/bicim';
 import { aramaMetni, hataMesaji, sayfaDurumu } from '../ortak/model';
+import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
+import { listeyiKoru } from '../ortak/useGorunum';
 import { useIzinler } from '../ortak/useIzinler';
 import {
   useTalepGuncelle,
@@ -53,15 +55,26 @@ export function useTalepler() {
     ...(oncelik ? { oncelik } : {}),
     ...(ara ? { ara } : {}),
   };
-  const sorgu = useTaleplerSorgusu(suzgec);
+  const denetim = useListeDenetimi('talep', ADRES, suzgec);
+  const sorgu = useTaleplerSorgusu({ ...suzgec, ...denetim.sorgu });
   const veri = sorgu.data;
   const kartlar = (veri?.talepler ?? []).map((talep) => talepKarti(t, talep));
 
-  /** Adresi yeni süzgeçle yazar. Boş süzgeç ve varsayılan görünüm adrese yazılmaz. */
-  function git(yeni: TalepSuzgeci, yeniGorunum: TalepGorunumu = gorunum) {
+  /**
+   * Adresi yeni süzgeçle yazar. Boş süzgeç ve varsayılan görünüm adrese yazılmaz.
+   * Koşullu filtre ve sıralama kalır. Temizleme filtreyi de siler.
+   */
+  function git(yeni: TalepSuzgeci, yeniGorunum: TalepGorunumu = gorunum, filtreyiSil = false) {
     void gezin({
       to: ADRES,
-      search: { ...yeni, ...(yeniGorunum === 'tablo' ? {} : { gorunum: yeniGorunum }) },
+      search: {
+        ...yeni,
+        ...listeyiKoru({
+          gorunum: yeniGorunum === 'tablo' ? undefined : yeniGorunum,
+          filtre: filtreyiSil ? undefined : arama.filtre,
+          sirala: arama.sirala,
+        }),
+      },
     });
   }
 
@@ -86,6 +99,10 @@ export function useTalepler() {
 
   const ozet = veri?.ozet;
   return {
+    denetim,
+    yenileniyor: sorgu.isPlaceholderData,
+    toplam: veri && !sorgu.isPlaceholderData ? kartlar.length : null,
+    filtreHatasi: denetim.filtreHatasiMi(sorgu.error),
     durum: sayfaDurumu(true, sorgu),
     hataMesaji: hataMesaji(sorgu.error),
     tekrarDene: () => void sorgu.refetch(),
@@ -99,7 +116,7 @@ export function useTalepler() {
       : [],
     kartlar,
     sonucCumlesi: t('crm:destek.sonuc', { sayi: sayi(kartlar.length) }),
-    bos: veri !== undefined && kartlar.length === 0,
+    bos: veri !== undefined && !sorgu.isPlaceholderData && kartlar.length === 0,
     /** Pano sütunları. Sütunu ve sayıyı sunucu verir. Kart kendi durumunun sütununda durur. */
     sutunlar: (veri?.durumlar ?? []).map((sutun) => ({
       kod: sutun.kod,
@@ -123,7 +140,7 @@ export function useTalepler() {
       git(degisen({ kapsam: KAPSAMLAR.find((k) => k === deger && k !== 'hepsi') })),
     oncelikSec: (deger: string) => git(degisen({ oncelik: ONCELIKLER.find((o) => o === deger) })),
     aramaYap: (metin: string) => git(degisen({ ara: metin.trim() || undefined })),
-    temizle: () => git({}),
+    temizle: () => git({}, gorunum, true),
     gorunum,
     gorunumSec: (deger: string) =>
       git(suzgec, TALEP_GORUNUMLERI.find((g) => g === deger) ?? 'tablo'),

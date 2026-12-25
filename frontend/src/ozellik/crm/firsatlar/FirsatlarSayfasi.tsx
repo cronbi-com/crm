@@ -10,6 +10,9 @@ import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from '../ortak/crm.module.css';
+import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
+import { filtreUygulanirMi, ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
+import { listeyiKoru } from '../ortak/useGorunum';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
 import { TUTAR } from './FirsatPanosu';
@@ -36,7 +39,7 @@ function Gorunumun({ gorunum, model }: { gorunum: Gorunum; model: FirsatPanosuMo
     case 'pano':
       return <PanoGorunumu asamalar={model.asamalar} />;
     case 'tablo':
-      return <TabloGorunumu kartlar={model.kartlar} />;
+      return <TabloGorunumu model={model} />;
     case 'bolunmus':
       return <BolunmusGorunum kartlar={model.kartlar} />;
     case 'huni':
@@ -66,10 +69,13 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
   const yerlesim = useYerlesim();
   const izin = useIzinler();
 
-  /** Görünüm değişince öteki görünümün süzgeçleri adresten silinir. */
+  /** Görünüm değişince öteki görünümün seçimleri adresten silinir. Filtre ve sıralama kalır. */
   function gorunumSec(secilen: string) {
     const yeni = gorunumOku(secilen);
-    void gezin({ to: '/crm/firsatlar', search: yeni === 'pano' ? {} : { gorunum: yeni } });
+    void gezin({
+      to: '/crm/firsatlar',
+      search: listeyiKoru({ ...arama, gorunum: yeni === 'pano' ? undefined : yeni }),
+    });
   }
 
   const yeniFirsat = () => void gezin({ to: '/crm/firsatlar/yeni' });
@@ -79,6 +85,8 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
     govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.yetkiYok) {
     govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
+  } else if (model.filtreHatasi) {
+    govde = <FiltreHatasi denetim={model.denetim} mesaj={model.hataMesaji} />;
   } else if (model.hata) {
     govde = (
       <HataDurumu
@@ -93,6 +101,9 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
     );
   }
   const hazir = govde === null;
+  if (hazir && model.filtredeYok && filtreUygulanirMi(gorunum)) {
+    govde = <FiltreBos denetim={model.denetim} />;
+  }
   const ozetVar = hazir && model.ozet.cumleler.length > 0;
 
   const listeAcik = !model.yukleniyor && !model.yetkiYok && !model.hata;
@@ -134,6 +145,12 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
           : null
       }
       bilgi={listeAcik ? <IzinBilgisi izin={izin} tur="liste" /> : null}
+      isler={hazir ? listeIsleri(t, model.denetim, gorunum) : []}
+      etkinFiltre={
+        hazir ? (
+          <ListeEkleri denetim={model.denetim} gorunum={gorunum} toplam={model.toplam} />
+        ) : null
+      }
       gorunum={
         hazir
           ? {
@@ -154,7 +171,7 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
               {
                 kod: 'dosya',
                 etiket: t('crm:duzen.dosyaAktar'),
-                icerik: <DisaAktar tur="firsat" />,
+                icerik: <DisaAktar tur="firsat" ekrandaki={model.denetim.sorgu} />,
               },
             ]
           : []
@@ -168,7 +185,7 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
         ) : null
       }
     >
-      {hazir ? (
+      {govde === null ? (
         <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
           <Gorunumun gorunum={gorunum} model={model} />
         </Suspense>

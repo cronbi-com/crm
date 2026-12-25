@@ -40,7 +40,8 @@
 .bolge .tablo :global(.ant-table-thead > tr > th),
 .bolge .tablo :global(.ant-table-tbody > tr > td) {
   padding: var(--sp-tablo-dolgu);
-  vertical-align: top;
+  /* Hücrelerin ilk satırları aynı hizada durur. Bağlantı 44 piksel yer tutsa da yazısı kaymaz. */
+  vertical-align: baseline;
   /* Kelimeler yalnız aralarından sarılır. Kelime ortasından bölünmez. */
   word-break: normal;
   overflow-wrap: normal;
@@ -142,4 +143,57 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Sıralanan başlık. Düğmeler hücreyi doldurur, bu yüzden hücrenin dolgusu küçülür. */
+.bolge .tablo :global(.ant-table-thead > tr > th[data-eylemli]) {
+  padding-block: 0;
+  padding-inline-end: var(--sp-bosluk-b1);
+  vertical-align: middle;
+}
+
+.baslikAlani {
+  display: flex;
+  gap: var(--sp-bosluk-b1);
+  align-items: center;
+  justify-content: flex-start;
+}
+
+/* Sayılar sağa yaslıdır. Başlık da sayının üstünde, sağda durur. */
+.baslikAlani[data-tur='tutar'] {
+  justify-content: flex-end;
+}
+
+.siralaDugmesi {
+  display: inline-flex;
+  flex: 0 1 auto;
+  gap: var(--sp-bosluk-b1);
+  align-items: center;
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.siralaDugmesi:hover {
+  color: var(--sp-renk-baglanti);
+}
+
+/* Simge, başlığa basılabildiğini hep söyler. Sıralı sütunda okun yönü sıranın yönüdür. */
+.yon {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.siralaDugmesi[data-yon] .yon {
+  color: inherit;
+}
+
+.siralaDugmesi[data-yon] {
+  color: var(--sp-renk-baglanti);
 }

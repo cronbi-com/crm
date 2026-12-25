@@ -1,10 +1,11 @@
+import { ArrowDownIcon, ArrowsDownUpIcon, ArrowUpIcon } from '@/tasarim/simge';
 import { ConfigProvider, Table } from 'antd';
 import type { TableColumnsType, ThemeConfig } from 'antd';
 import type { HTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import { birincilSutun, enAzGenislik } from '@/katalog/VeriGorunumu/model';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
-import type { SatirAi, VeriModeli } from '@/katalog/VeriGorunumu/model';
+import type { SatirAi, VeriModeli, VeriSutunu } from '@/katalog/VeriGorunumu/model';
 import { aiDugmesiBaglami, aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { AiDugmesi } from '@/katalog/AiDugmesi';
 import { tanim } from './tanim';
@@ -48,6 +49,36 @@ export interface VeriTablosuOzellikleri<T> {
   aiDugmesi?: boolean;
 }
 
+const ARIA_SIRALAMA = { artan: 'ascending', azalan: 'descending' } as const;
+
+/** Sıralanan ya da eylemi olan başlık. Öteki başlıklar düz yazıdır. */
+function SutunBasligi<T>({ sutun }: { sutun: VeriSutunu<T> }) {
+  const { siralama, baslikEylemi, baslik } = sutun;
+  return (
+    <span className={stiller.baslikAlani} data-tur={sutun.tur}>
+      {siralama ? (
+        <button
+          type="button"
+          className={stiller.siralaDugmesi}
+          data-yon={siralama.yon ?? undefined}
+          title={siralama.aciklama}
+          onClick={siralama.sec}
+        >
+          {baslik}
+          <span className={stiller.yon} aria-hidden="true">
+            {siralama.yon === null ? <ArrowsDownUpIcon /> : null}
+            {siralama.yon === 'artan' ? <ArrowUpIcon weight="bold" /> : null}
+            {siralama.yon === 'azalan' ? <ArrowDownIcon weight="bold" /> : null}
+          </span>
+        </button>
+      ) : (
+        baslik
+      )}
+      {baslikEylemi}
+    </span>
+  );
+}
+
 /**
  * Masaüstü görünümü. Tablo kendi bölgesi içinde yana kayar.
  * Bölge beyaz yüzeydir. Köşeleri yuvarlaktır ve yumuşak gölgesi vardır.
@@ -76,9 +107,14 @@ export function VeriTablosu<T extends object>({
     const tur = sutun.tur ?? 'metin';
     return {
       key: sutun.anahtar,
-      title: sutun.baslik,
+      title: sutun.siralama || sutun.baslikEylemi ? <SutunBasligi sutun={sutun} /> : sutun.baslik,
       align: tur === 'tutar' ? 'right' : 'left',
-      onHeaderCell: () => ({ style: { minWidth: genislik }, className: stiller.baslikHucresi }),
+      onHeaderCell: () => ({
+        style: { minWidth: genislik },
+        className: stiller.baslikHucresi,
+        'aria-sort': sutun.siralama?.yon ? ARIA_SIRALAMA[sutun.siralama.yon] : undefined,
+        'data-eylemli': sutun.siralama || sutun.baslikEylemi ? '' : undefined,
+      }),
       onCell: () => ({ style: { minWidth: genislik }, 'data-tur': tur }) as object,
       render: (_: unknown, satir: T) => {
         const icerik = sutun.deger(satir);

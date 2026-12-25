@@ -1,7 +1,4 @@
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { VeriGorunumu } from '@/katalog/VeriGorunumu';
-import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { sayi } from '@/uygulama/bicim';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import { Bolunmus } from '../ortak/Bolunmus';
@@ -10,13 +7,15 @@ import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { ListeHunisi } from '../ortak/ListeHunisi';
 import { KayitKarti } from '../ortak/parcalar';
+import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
+import type { Kurum } from '../sorgular';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import type { KurumGorunumu } from './gorunumler';
 import { KurumOzeti } from './KurumListesi';
 import { KurumIcerigi } from './KurumSayfasi';
-import { useKurum, type KurumKarti } from './useKurumlar';
+import { useKurum, type KurumKarti, type KurumListesiModeli } from './useKurumlar';
 
 function Kart({ kart, seviye }: { kart: KurumKarti; seviye?: 3 | 4 }) {
   return (
@@ -26,41 +25,7 @@ function Kart({ kart, seviye }: { kart: KurumKarti; seviye?: 3 | 4 }) {
   );
 }
 
-function Tablo({ kartlar }: { kartlar: readonly KurumKarti[] }) {
-  const { t } = useTranslation();
-  const model = useMemo<VeriModeli<KurumKarti>>(
-    () => ({
-      sutunlar: [
-        {
-          anahtar: 'ad',
-          baslik: t('crm:kurumlar.tablo.kurum'),
-          deger: (s) => s.ad,
-          tur: 'metin',
-          birincil: true,
-        },
-        { anahtar: 'sektor', baslik: t('crm:kurumlar.tablo.sektor'), deger: (s) => s.sektor },
-        { anahtar: 'sehir', baslik: t('crm:kurumlar.tablo.sehir'), deger: (s) => s.sehir },
-        {
-          anahtar: 'firsat',
-          baslik: t('crm:kurumlar.tablo.firsat'),
-          deger: (s) => s.firsatCumlesi,
-          tur: 'aciklama',
-        },
-        {
-          anahtar: 'kisi',
-          baslik: t('crm:kurumlar.tablo.kisi'),
-          deger: (s) => s.kisiCumlesi,
-          tur: 'aciklama',
-        },
-      ],
-      satirlar: [...kartlar],
-      satirAnahtari: (s) => s.kod,
-      satirBaglantisi: (s) => s.adres,
-    }),
-    [kartlar, t],
-  );
-  return <VeriGorunumu model={model} baslik={t('crm:kurumlar.tablo.baslik')} aiDugmesi={false} />;
-}
+const HUCRELER: Hucreler<Kurum> = {};
 
 function Ayrinti({ kod }: { kod: string }) {
   const model = useKurum(kod);
@@ -83,16 +48,25 @@ function Ayrinti({ kod }: { kod: string }) {
  */
 export default function KurumGorunumleri({
   gorunum,
-  kartlar,
+  model,
 }: {
   gorunum: Exclude<KurumGorunumu, 'liste'>;
-  kartlar: readonly KurumKarti[];
+  model: KurumListesiModeli;
 }) {
   const { t } = useTranslation();
+  const { kartlar, denetim } = model;
   if (gorunum === 'tablo') {
     return (
       <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.tablo} tur="kurum">
-        {(gorunen) => <Tablo kartlar={gorunen} />}
+        {(gorunen) => (
+          <KayitTablosu
+            denetim={denetim}
+            baslik={t('crm:kurumlar.tablo.baslik')}
+            satirlar={gorunen}
+            hucreler={HUCRELER}
+            bekliyor={model.yenileniyor}
+          />
+        )}
       </Sayfali>
     );
   }
@@ -102,6 +76,8 @@ export default function KurumGorunumleri({
         liste="kurum"
         etiket={t('crm:kurumlar.pano.etiket')}
         kartlar={kartlar}
+        kosul={denetim.sorgu.kosul}
+        sirali={denetim.siralar.length > 0}
         sayiCumlesi={(adet) => t('crm:kurumlar.pano.sayi', { sayi: sayi(adet) })}
         kartCiz={(kart) => <Kart key={kart.kod} kart={kart} seviye={4} />}
       />

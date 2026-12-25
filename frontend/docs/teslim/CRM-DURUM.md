@@ -637,6 +637,33 @@ Bu bölümün açık noktaları:
 - Site sonradan çok projeli olursa paylaşım yaması elle yeniden çalıştırılır. Komut sunucu belgesindedir.
 - Gerçek Mailgun, Google ve Microsoft hesabıyla deneme yapılmadı.
 
+### 25 Aralık 2026 Cuma günü: listelerde sıralama, filtre ve sütun seçimi
+
+Altı liste aynı araçları kullanır. Bu listeler adaylar, fırsatlar, kişiler, kurumlar, görevler ve destek talepleridir.
+
+- Kullanıcı sütun başlığına basar. İlk basış sıralar. İkinci basış sırayı çevirir. Üçüncü basış sıralamayı kaldırır. “Sırala” penceresi en çok üç sütunu birlikte sıralar.
+- Başlıktaki huni simgesi küçük bir pencere açar. Pencere yalnız o sütunun verisini gösterir ve filtreler.
+- “Sütunlar” penceresi sütun ekler, çıkarır ve sütunun yerini değiştirir. Seçim kişinin tarayıcısında kalır.
+- “Filtre” düğmesi bir pencere açar. Pencerede “Alanlar” ve “Koşullar” bölümleri vardır.
+- “Alanlar” bölümünde kullanıcı bir alana basar. Ekran o alandaki gerçek seçenekleri ve kayıt sayılarını gösterir. Kullanıcı istediği satıra basar.
+- Ana düğme sonucu önceden söyler. Örneğin düğmede “4 kaydı gösterin” yazar.
+- “Koşullar” bölümü ayrıntılı filtre içindir. Her koşul bir cümledir. Kullanıcı “ve” sözüne basınca söz “ya da” olur. Kullanıcı koşul grubu da kurar.
+- Filtre etkinken listenin üstünde tek satırlık bir çubuk görünür. Çubuk kayıt sayısını ve koşulları yazar. Kullanıcı her koşulu tek basışla kaldırır.
+
+Liste araçlarının simgeleri Phosphor simgeleridir. Simgeler `src/tasarim/simge.ts` dosyasından gelir.
+
+Filtre ve sıralama adreste durur. Adresi alan kişi aynı filtreyi açar. Bu kişi yalnız kendi görebildiği kayıtları görür.
+
+Geniş ekranda listeler tabloyla açılır. Telefonda kart listesi açılır. Dışa aktarılan dosya ekrandaki filtreyi, sıralamayı ve aramayı kullanır.
+
+Huni, özet tablo, takvim ve zaman çizelgesi bütün kayıtları gösterir. Bu görünümlerde filtre uygulanmaz ve ekran bunu yazar.
+
+Eksik değer kalırsa filtre uygulanmaz. Ekran ilk eksik kutuya gider ve ne yazılacağını söyler.
+
+Sayı kutuları Türkçe yazımı okur. Kullanıcı “50.000” yazınca değer elli bin olur. Bu düzeltme bütün formlarda geçerlidir.
+
+Kod `src/ozellik/crm/ortak/liste/` klasöründedir. Backend kuralları `docs/SUNUCU.md` dosyasındadır.
+
 ### Gönderim
 
 Gönderimler 22 Aralık 2026 Salı günü ve 23 Aralık 2026 Çarşamba günü yapıldı.

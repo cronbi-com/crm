@@ -7,7 +7,7 @@ import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { secenekSayisiniSay, useAcilirYerlesimi } from './acilirYerlesimi';
 import { tanim } from './tanim';
 
-export type MarkaliSecimOzellikleri = Omit<SelectProps<string>, 'mode'> & {
+type OrtakOzellikler<D extends string | string[]> = Omit<SelectProps<D>, 'mode'> & {
   /** Görünür etiket. Seçim kutusuna bağlanır. */
   etiket: string;
   /**
@@ -15,22 +15,22 @@ export type MarkaliSecimOzellikleri = Omit<SelectProps<string>, 'mode'> & {
    * Araç satırında kullanılır: kutu tek satır yer tutar. Tam etiketi ekran okuyucu okur.
    */
   kisaEtiket?: string;
+  /** Doğruysa etiket görünmez, yalnız ekran okuyucu okur. Anlamı satırın kendisi söylüyorsa kullanılır. */
+  gizliEtiket?: boolean;
   /** Parçanın AI bağlamı: kayıt, konu, üretim ve izin verilen eylemler. */
   ai?: AiBaglami;
 };
+export type MarkaliSecimOzellikleri = OrtakOzellikler<string>;
+export type MarkaliCokluSecimOzellikleri = OrtakOzellikler<string[]>;
 
 function birlestir(...siniflar: (string | undefined)[]): string {
   return siniflar.filter(Boolean).join(' ');
 }
 
-/**
- * Markalı seçim kutusu.
- * İşletim sisteminin açılır listesini kullanmaz. Ant Design Select kullanır.
- * Etiket görünür ve seçim kutusuna bağlıdır.
- */
-export function MarkaliSecim({
+function SecimKutusu<D extends string | string[]>({
   etiket,
   kisaEtiket,
+  gizliEtiket = false,
   prefix,
   ai,
   id,
@@ -42,7 +42,7 @@ export function MarkaliSecim({
   placement,
   listHeight,
   ...digerleri
-}: MarkaliSecimOzellikleri) {
+}: OrtakOzellikler<D> & { mode?: 'multiple' }) {
   const [icAcik, setIcAcik] = useState(false);
   const acik = open ?? icAcik;
   const uretilen = useId();
@@ -96,12 +96,13 @@ export function MarkaliSecim({
     <div
       className={stiller.alan}
       data-satir-ici={kisaEtiket ? '' : undefined}
+      data-gizli-etiket={gizliEtiket || undefined}
       {...aiOznitelikleri('markali-secim', ai, tanim.ai.eylemler)}
     >
       <label id={etiketKimligi} htmlFor={kutuKimligi} className={stiller.etiket}>
         {etiket}
       </label>
-      <Select<string>
+      <Select<D>
         {...digerleri}
         id={kutuKimligi}
         prefix={
@@ -132,5 +133,27 @@ export function MarkaliSecim({
         }}
       />
     </div>
+  );
+}
+
+/**
+ * Markalı seçim kutusu.
+ * İşletim sisteminin açılır listesini kullanmaz. Ant Design Select kullanır.
+ * Etiket görünür ve seçim kutusuna bağlıdır.
+ */
+export function MarkaliSecim(ozellikler: MarkaliSecimOzellikleri) {
+  return <SecimKutusu<string> {...ozellikler} />;
+}
+
+/** Birden çok seçenek alan kutu. Seçilenlerin adı tek satırda virgülle yazar. Kutu büyümez. */
+export function MarkaliCokluSecim(ozellikler: MarkaliCokluSecimOzellikleri) {
+  return (
+    <SecimKutusu<string[]>
+      maxTagCount={0}
+      maxTagPlaceholder={(secilen) => secilen.map((s) => s.label ?? s.value).join(', ')}
+      optionFilterProp="label"
+      {...ozellikler}
+      mode="multiple"
+    />
   );
 }

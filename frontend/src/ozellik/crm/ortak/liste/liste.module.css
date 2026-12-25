@@ -1,0 +1,812 @@
+/*
+ * Liste araçları: ayrıntılı filtre, sıralama, sütunlar, sütun başlığı ve etkin filtre çubuğu.
+ * 320 piksel önce gelir. Odak göstergesi ortak odak sisteminden gelir.
+ */
+.pencere {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+/* Koşullar tek satırdır. Satırlar yalnız boşlukla ayrılır. */
+.satirlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+/* Yalnız ekran okuyucunun okuduğu ad. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* İki düğme eşit genişliktedir. Temizleme solda, uygulama sağdadır. */
+.pencereAlti {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 12rem));
+  gap: var(--sp-bosluk-b2);
+  justify-content: space-between;
+}
+
+.pencereAlti > button {
+  padding-inline: var(--sp-bosluk-b1);
+}
+
+.pencereAlti > .hata {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.alan {
+  min-inline-size: 0;
+}
+
+.kontrol.kontrol {
+  inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+}
+
+.not {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.hata {
+  margin: var(--sp-bosluk-b2) 0 0;
+  color: var(--sp-durum-hata-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  justify-content: center;
+}
+
+/* Seçilen seçenekler öteki kutulardaki gibi düz yazıdır. */
+.satirlar :global(.ant-select-multiple .ant-select-selection-item) {
+  margin-inline: 0;
+  padding-inline: 0;
+  background: none;
+}
+
+/* Pencerenin iki bölümü ortadadır ve eşit genişliktedir. */
+.filtre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.bolumSecimi.bolumSecimi {
+  align-self: center;
+  inline-size: min(100%, 18rem);
+}
+
+/* Telefonda alanlar alt alta durur. Açılan alanın seçenekleri kendi altındadır. */
+.alanlar {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.alanKabi {
+  display: contents;
+}
+
+.alanSatiri {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  border: none;
+  border-radius: var(--sp-yaricap-orta);
+  background: transparent;
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.alanSatiri > svg,
+.kosulMetni > svg {
+  flex: none;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.alanSatiri:hover {
+  color: var(--sp-renk-baglanti);
+}
+
+/* Yalnız açık alan dolgu alır. İki alan aynı anda seçili gibi görünmez. */
+.alanSatiri[aria-expanded='true'] {
+  background: var(--sp-renk-yuzey-ikincil);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.alanSatiri[aria-expanded='true'],
+.alanSatiri[data-etkin] {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.alanSatiri[data-etkin] > svg:first-child {
+  color: var(--sp-renk-baglanti);
+}
+
+.alanYazisi {
+  display: grid;
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.alanDegeri {
+  overflow: hidden;
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-normal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ok {
+  transition: rotate var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.alanSatiri[aria-expanded='true'] > .ok {
+  rotate: 180deg;
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.alanPaneli {
+  min-inline-size: 0;
+}
+
+.alanPaneli > * {
+  padding-block: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+}
+
+/* Cümle gibi okunan koşul. */
+.kosul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--sp-dokunma-alani);
+  gap: var(--sp-bosluk-b1);
+  align-items: center;
+}
+
+.kosulMetni {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  border: none;
+  border-radius: var(--sp-yaricap-orta);
+  background: transparent;
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.kosulMetni:hover {
+  background: var(--sp-renk-yuzey-ikincil);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.kosulMetni > span {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.kosulMetni strong {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/* Bağlacın görünen boyu 28 piksel, dokunma alanı 44 pikseldir. */
+.baglac {
+  align-self: center;
+  min-inline-size: 5rem;
+  min-block-size: var(--sp-dokunma-alani);
+  margin-block: calc(-1 * var(--sp-bosluk-b2));
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--sp-renk-baslik);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  cursor: pointer;
+}
+
+.baglac > span {
+  display: inline-flex;
+  gap: var(--sp-bosluk-b1);
+  align-items: center;
+  padding: 2px var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  line-height: var(--sp-satir-baslik);
+}
+
+.grup .baglac > span {
+  background: var(--sp-renk-yuzey);
+}
+
+.baglac:hover {
+  color: var(--sp-renk-baglanti);
+}
+
+/* Bir satırdaki bütün kutular aynı boydadır. */
+.satirlar :global(.ant-select) {
+  min-block-size: var(--sp-dokunma-alani);
+}
+
+.kural {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kuralAdi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+}
+
+/* Telefonda iki satır: üstte alan ve çıkarma düğmesi, altta koşul ve değer. */
+.kuralAlanlari {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr) var(--sp-dokunma-alani);
+  gap: var(--sp-bosluk-b2);
+  align-items: start;
+}
+
+.kuralAlanlari > * {
+  min-inline-size: 0;
+}
+
+.kuralAlanlari > :first-child {
+  grid-column: 1 / 3;
+}
+
+.kuralAlanlari > .simge {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.kuralDegeri {
+  grid-column: 2 / -1;
+}
+
+.kuralAlanlari[data-degersiz] > :nth-child(2) {
+  grid-column: 1 / -1;
+}
+
+.kuralAlanlari[data-degersiz] > .kuralDegeri {
+  display: none;
+}
+
+.siraAlanlari {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--sp-dokunma-alani);
+  gap: var(--sp-bosluk-b2);
+  align-items: start;
+}
+
+.siraAlanlari > * {
+  min-inline-size: 0;
+}
+
+.siraAlanlari > :nth-child(2) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+/* Anlamı belli düğme yalnız simgedir ve çerçevesizdir. Dokunma alanı 44 pikseldir. */
+.simge.simge {
+  flex: none;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.simge.simge:hover:not(:disabled) {
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+/* Grubun kendi yüzeyi vardır. Hangi koşulların birlikte olduğu böyle görünür. */
+.grup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--sp-bosluk-b3);
+  border: 0;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.cift {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Gün adıyla yazan tarih dar kutuda kesilirdi. İki gün alt alta durur. */
+.cift[data-tur='tarih'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Alanın gerçek verisi. Her satır aynı dört sütundadır: işaret, ad, oran ve sayı. */
+.secenekler {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.secenekler > .kontrol:not(:last-child),
+.secenekler > .donemler {
+  margin-block-end: var(--sp-bosluk-b2);
+}
+
+.secenekler > .secenek + .cift,
+.secenekler > .cift + .secenek {
+  margin-block-start: var(--sp-bosluk-b2);
+}
+
+.secenek {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 3rem 2rem;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  border: none;
+  border-radius: var(--sp-yaricap-orta);
+  background: transparent;
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.secenek > svg {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.secenek:hover,
+.donem:hover {
+  background: var(--sp-renk-yuzey-ikincil);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.secenek[aria-pressed='true'] {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.secenek[aria-pressed='true'] > svg {
+  color: var(--sp-renk-baglanti);
+}
+
+.secenek[data-bos],
+.donem[data-bos]:not([aria-pressed='true']) {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.secenekAdi {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+/* Oranı gösteren ince çubuk. Sayı yanında yazdığı için ekran okuyucudan gizlidir. */
+.oran {
+  display: block;
+  block-size: 6px;
+  overflow: hidden;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.secenek:hover > .oran {
+  background: var(--sp-renk-yuzey);
+}
+
+.oran > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--sp-renk-baglanti);
+}
+
+.adet {
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* Üç satır gün, hafta ve aydır. Üç sütun geçmiş, şimdi ve gelecektir. */
+.donemler {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-bosluk-b2);
+}
+
+.donem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: 4rem;
+  padding: var(--sp-bosluk-b1);
+  border: none;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color var(--sp-sure-kisa-kapanis) var(--sp-egri),
+    color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.donem > .adet {
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.donem:hover:not([aria-pressed='true']) {
+  color: var(--sp-renk-baglanti);
+}
+
+.donem[aria-pressed='true'] {
+  background: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+.kutucuk.kutucuk {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+}
+
+.sutunlar {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sutun {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.oklar {
+  display: flex;
+  flex: none;
+  gap: var(--sp-bosluk-b1);
+}
+
+/* Sütun başlığından açılan form. */
+.sutunFormu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  inline-size: min(22rem, calc(100vw - 4rem));
+  max-block-size: min(32rem, 70vh);
+}
+
+/* Uzun listede yalnız seçenekler kayar. Düğmeler hep görünür. */
+.sutunFormu > .secenekler {
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.sutunFormu > .secenekler > * {
+  flex: none;
+}
+
+.sutunDugmesi {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: none;
+  border-radius: var(--sp-yaricap-orta);
+  background: transparent;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  cursor: pointer;
+  transition:
+    background-color var(--sp-sure-kisa-kapanis) var(--sp-egri),
+    color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.sutunDugmesi:hover {
+  background: var(--sp-renk-zemin);
+  color: var(--sp-renk-baslik);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.sutunDugmesi[data-etkin] {
+  color: var(--sp-renk-baglanti);
+}
+
+/* Yeni liste gelene kadar eski satırlar soluk durur. */
+.tablo {
+  min-inline-size: 0;
+  transition: opacity var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.tablo[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+/*
+ * Etkin filtre çubuğu tek satırdır: solda kayıt sayısı, ortada koşullar, sağda temizleme.
+ * Ton farkı, listenin süzülmüş olduğunu ilk bakışta söyler. Sığmayan koşullar yana kayar.
+ */
+.etkin {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+  padding-inline: var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.etkin > .not {
+  flex: 1 1 100%;
+  padding-block-end: var(--sp-bosluk-b2);
+}
+
+.parcalar {
+  display: flex;
+  flex: 1 1 0;
+  gap: 0 var(--sp-bosluk-b2);
+  align-items: center;
+  min-inline-size: 0;
+  overflow-x: auto;
+  padding-inline-end: var(--sp-bosluk-b5);
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Sağ uç silikleşir. Satırın devam ettiği böyle anlaşılır. */
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--sp-bosluk-b5)), transparent);
+}
+
+.parcalar > * {
+  flex: none;
+}
+
+.etkinBaslik {
+  display: inline-flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-govde);
+  white-space: nowrap;
+}
+
+/* Ok ve yazı, yandaki parçaların yazısıyla aynı hizadadır. */
+.sira {
+  display: inline-flex;
+  vertical-align: middle;
+  gap: var(--sp-bosluk-b1);
+  align-items: center;
+}
+
+.sira + .sira {
+  margin-inline-start: var(--sp-bosluk-b2);
+}
+
+.bag {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+}
+
+/* Görünen parça 36 piksel, dokunma alanı 44 pikseldir. Zemin üstten ve alttan içeri çekilir. */
+.parca {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  white-space: nowrap;
+}
+
+.parca::before {
+  content: '';
+  position: absolute;
+  inset: var(--sp-bosluk-b1) 0;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+}
+
+.parca > * {
+  position: relative;
+}
+
+.parcaMetni,
+.parcaKapat {
+  min-block-size: var(--sp-dokunma-alani);
+  border: none;
+  border-radius: var(--sp-yaricap-orta);
+  background: transparent;
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  cursor: pointer;
+  transition: color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.parcaMetni {
+  display: inline-flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  padding-block: var(--sp-bosluk-b1);
+  padding-inline: var(--sp-bosluk-b3) 0;
+  text-align: start;
+}
+
+.parcaMetni > svg,
+.etkinBaslik > svg {
+  flex: none;
+  color: var(--sp-renk-baglanti);
+}
+
+.parcaKapat {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  padding: 0;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.parcaMetni:hover,
+.parcaKapat:hover {
+  color: var(--sp-renk-baglanti);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.temizle {
+  display: inline-flex;
+  flex: none;
+  gap: var(--sp-bosluk-b1);
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+  margin-inline-end: calc(-1 * var(--sp-bosluk-b2));
+  padding: 0 var(--sp-bosluk-b2);
+  border: none;
+  background: transparent;
+  color: var(--sp-renk-baslik);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  cursor: pointer;
+  transition: color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.temizle:hover {
+  color: var(--sp-renk-baglanti);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+/* Geniş pencerede alan, koşul, değer ve çıkarma düğmesi tek satırdadır. */
+@container (min-width: 32rem) {
+  .kuralAlanlari {
+    grid-template-columns: minmax(0, 1fr) 7.5rem minmax(0, 1.3fr) var(--sp-dokunma-alani);
+  }
+
+  .kuralAlanlari > :first-child,
+  .kuralAlanlari > .kuralDegeri {
+    grid-column: auto;
+  }
+
+  .kuralAlanlari > .simge {
+    grid-column: 4;
+  }
+
+  .kuralAlanlari[data-degersiz] > :nth-child(2) {
+    grid-column: 2 / 4;
+  }
+
+  .siraAlanlari {
+    grid-template-columns: minmax(0, 1fr) 14rem var(--sp-dokunma-alani);
+  }
+
+  .siraAlanlari > :nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .siraAlanlari > .simge {
+    grid-column: 3;
+  }
+}
+
+/* Geniş pencerede alanlar solda, seçenekler sağdadır. Sağ taraf bütün satırları kaplar. */
+@container (min-width: 34rem) {
+  .alanlar {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-rows: repeat(var(--alan-sayisi), auto) 1fr;
+    column-gap: var(--sp-bosluk-b4);
+  }
+
+  .alanSatiri {
+    grid-column: 1;
+  }
+
+  .alanSatiri > .ok,
+  .alanSatiri[aria-expanded='true'] > .ok {
+    rotate: -90deg;
+  }
+
+  .alanPaneli {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  .alanPaneli > * {
+    padding-block: 0;
+  }
+
+  .secenek {
+    grid-template-columns: auto minmax(0, 1fr) 6rem 2.5rem;
+    gap: var(--sp-bosluk-b3);
+    padding-inline: var(--sp-bosluk-b3);
+  }
+}

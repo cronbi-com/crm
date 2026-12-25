@@ -11,6 +11,9 @@ import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from './crm.module.css';
 import { DisaAktar } from './DisaAktar';
 import type { DisaAktarilanListe } from '../sorgular';
+import { FiltreBos, FiltreHatasi } from './liste/FiltreDurumlari';
+import { filtreUygulanirMi, ListeEkleri, listeIsleri } from './liste/ListeEkleri';
+import type { ListeDenetimi } from './liste/useListeDenetimi';
 import { useIzinler } from './useIzinler';
 
 /** Listenin görünüm seçimi. `icerik` boşsa kart listesi çizilir. */
@@ -18,6 +21,7 @@ export interface ListeGorunumu {
   etiket: string;
   secenekler: readonly GorunumSecenegi[];
   secili: string;
+  varsayilan: string;
   sec: (kod: string) => void;
   /** Seçili görünümün içeriği. Varsayılan liste görünümünde `null` verilir. */
   icerik: ReactNode | null;
@@ -27,12 +31,19 @@ export interface ListeModeli {
   yukleniyor: boolean;
   hata: boolean;
   yetkiYok: boolean;
+  /** Sunucu filtreyi geri çevirdi mi? Kullanıcı o zaman filtreyi kaldırabilir. */
+  filtreHatasi: boolean;
   hataMesaji: string | undefined;
   tekrarDene: () => void;
   ara: string | undefined;
   bos: boolean;
   aramaSonucu: string | null;
   aramadaYok: boolean;
+  /** Filtreye uyan kayıt yok mu? */
+  filtredeYok: boolean;
+  /** Ekrandaki kayıt sayısı. */
+  toplam: number | null;
+  denetim: ListeDenetimi;
   aramaYap: (ara: string) => void;
   temizle: () => void;
 }
@@ -84,11 +95,14 @@ export function ListeSayfasi({
         {iceAktar.etiket}
       </IkincilDugme>
     ) : null;
+  const gorunumKodu = gorunum?.secili ?? 'liste';
   let govde: ReactNode;
   if (model.yukleniyor) {
     govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.yetkiYok) {
     govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
+  } else if (model.filtreHatasi) {
+    govde = <FiltreHatasi denetim={model.denetim} mesaj={model.hataMesaji} />;
   } else if (model.hata) {
     govde = (
       <HataDurumu
@@ -105,6 +119,8 @@ export function ListeSayfasi({
         eylem={iceAktarDugmesi ?? undefined}
       />
     );
+  } else if (model.filtredeYok && filtreUygulanirMi(gorunumKodu)) {
+    govde = <FiltreBos denetim={model.denetim} />;
   } else if (model.aramadaYok) {
     govde = (
       <BosDurum
@@ -133,6 +149,12 @@ export function ListeSayfasi({
             }
           : null
       }
+      isler={suzgecGorunur ? listeIsleri(t, model.denetim, gorunumKodu) : []}
+      etkinFiltre={
+        suzgecGorunur ? (
+          <ListeEkleri denetim={model.denetim} gorunum={gorunumKodu} toplam={model.toplam} />
+        ) : null
+      }
       gorunum={suzgecGorunur && !model.aramadaYok ? (gorunum ?? null) : null}
       baglanti={suzgecGorunur ? eylem : null}
       acilanlar={
@@ -144,7 +166,15 @@ export function ListeSayfasi({
                 icerik: (
                   <div className={stiller.dosyaIsleri}>
                     {iceAktarDugmesi}
-                    {disaAktar ? <DisaAktar tur={disaAktar} /> : null}
+                    {disaAktar ? (
+                      <DisaAktar
+                        tur={disaAktar}
+                        ekrandaki={{
+                          ...model.denetim.sorgu,
+                          ...(model.ara ? { ara: model.ara } : {}),
+                        }}
+                      />
+                    ) : null}
                   </div>
                 ),
               },

@@ -4,6 +4,7 @@
 """
 
 import datetime
+import unicodedata
 from decimal import ROUND_HALF_UP, Decimal
 
 AY_ADLARI = [
@@ -16,6 +17,34 @@ GUN_ADLARI = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartes
 def kucuk(metin: str) -> str:
     """Türkçe küçük harf. `I` harfi `ı`, `İ` harfi `i` olur."""
     return metin.replace("I", "ı").replace("İ", "i").lower()
+
+
+# `q`, `w` ve `x` Türkçe alfabede yoktur. Latin alfabesindeki yerlerinde sıralanırlar.
+_ALFABE = {harf: sira for sira, harf in enumerate("abcçdefgğhıijklmnoöpqrsştuüvwxyz")}
+# İşaret, rakam, Türkçe ve Latin harfi, öteki alfabelerin harfi. Boşluk hepsinden önce gelir.
+_ISARET, _RAKAM, _HARF, _YABANCI = 1, 2_000_000, 3_000_000, 4_000_000
+
+
+def _harf_sirasi(harf: str) -> int:
+    if harf in _ALFABE:
+        return _HARF + _ALFABE[harf]
+    if harf.isspace():
+        return 0
+    if "0" <= harf <= "9":
+        return _RAKAM + ord(harf)
+    if not harf.isalpha():
+        return _ISARET + ord(harf)
+    # Şapkalı ve aksanlı harf kendi harfiyle aynı yerdedir: `â` ile `a` gibi.
+    yalin = unicodedata.normalize("NFD", harf)[0]
+    return _HARF + _ALFABE[yalin] if yalin in _ALFABE else _YABANCI + ord(harf)
+
+
+def tr_anahtar(metin: str) -> list[int]:
+    """Türkçe alfabe sırası için sıralama anahtarı. Boşluk, işaret ve rakam harflerden önce gelir.
+
+    Ön yüzdeki `trSirala` işlevi (`frontend/src/baglanti/api/crmListeIslemleri.ts`) aynı sırayı verir.
+    """
+    return [_harf_sirasi(harf) for harf in kucuk(unicodedata.normalize("NFC", metin or ""))]
 
 
 def _yuvarla(sayi: float, hane: int) -> Decimal:

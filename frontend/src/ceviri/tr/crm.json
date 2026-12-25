@@ -183,7 +183,7 @@
     "sonra": "Sonra"
   },
   "suzgec": {
-    "temizle": "Süzgeci temizleyin"
+    "temizle": "Filtreleri temizleyin"
   },
   "adayDurumu": {
     "hepsi": "Hepsi",
@@ -241,7 +241,6 @@
       "etiket": "Adayları nasıl görmek istiyorsunuz?",
       "aciklama": {
         "liste": "Liste, adayları sıradaki işine göre dizer.",
-        "tablo": "Tablo, bütün adayları alt alta gösterir.",
         "pano": "Pano, adayları durumuna göre dizer.",
         "bolunmus": "Bu görünüm listeyi ve seçtiğiniz adayı birlikte gösterir.",
         "huni": "Huni, adayların adımdan adıma nasıl azaldığını gösterir.",
@@ -360,7 +359,6 @@
       "etiket": "Görevleri nasıl görmek istiyorsunuz?",
       "aciklama": {
         "liste": "Liste, görevleri gününe göre gruplar.",
-        "tablo": "Tablo, görevleri alt alta gösterir.",
         "pano": "Pano, bütün görevleri gününe ve durumuna göre dizer.",
         "bolunmus": "Bu görünüm listeyi ve seçtiğiniz görevi birlikte gösterir.",
         "takvim": "Takvim, açık görevleri gün gün gösterir.",
@@ -539,7 +537,6 @@
       "etiket": "Kişileri nasıl görmek istiyorsunuz?",
       "aciklama": {
         "liste": "Liste, kişileri ada göre dizer.",
-        "tablo": "Tablo, bütün kişileri alt alta gösterir.",
         "pano": "Pano, kişileri kurumuna göre dizer.",
         "bolunmus": "Bu görünüm listeyi ve seçtiğiniz kişiyi birlikte gösterir.",
         "takvim": "Takvim, kişilerle ilgili açık görevleri gün gün gösterir.",
@@ -620,7 +617,6 @@
       "etiket": "Kurumları nasıl görmek istiyorsunuz?",
       "aciklama": {
         "liste": "Liste, kurumları ada göre dizer.",
-        "tablo": "Tablo, bütün kurumları alt alta gösterir.",
         "pano": "Pano, kurumları şehrine göre dizer.",
         "bolunmus": "Bu görünüm listeyi ve seçtiğiniz kurumu birlikte gösterir.",
         "pivot": "Özet tablo, kurumları sektöre ve şehre göre sayar.",
@@ -702,7 +698,6 @@
     },
     "aciklama": {
       "pano": "Pano, fırsatları satış aşamasına göre dizer.",
-      "tablo": "Tablo, bütün fırsatları alt alta gösterir.",
       "bolunmus": "Bu görünüm listeyi ve seçtiğiniz fırsatı birlikte gösterir.",
       "huni": "Huni, fırsatların aşamadan aşamaya nasıl azaldığını gösterir.",
       "pivot": "Özet tablo, fırsatları satıra ve aşamaya göre toplar.",
@@ -1059,7 +1054,8 @@
       "yeni": "{{sayi}} kurum eklenecek.",
       "aktar": "Kurumları ekleyin",
       "listeyeDon": "Kurum listesini açın"
-    }
+    },
+    "suzulu": "Dosyaya yalnız arama ve filtreye uyan kayıtlar yazılır."
   },
   "arama": {
     "suzgecBasligi": "Bütün kayıtlarda arayın",
@@ -1229,13 +1225,13 @@
       "baslik": "Talepleri süzün",
       "araEtiketi": "Konu, müşteri ya da talep kodu yazın",
       "durum": "Talebin durumu",
-      "butunDurumlar": "Bütün durumlar",
+      "butunDurumlar": "Hepsi",
       "kapsam": "Talebin sorumlusu",
       "oncelik": "Talebin önceliği",
-      "butunOncelikler": "Bütün öncelikler"
+      "butunOncelikler": "Hepsi"
     },
     "kapsam": {
-      "hepsi": "Bütün talepler",
+      "hepsi": "Hepsi",
       "benim": "Bana atanan talepler",
       "atanmamis": "Sorumlusu olmayan talepler"
     },
@@ -1247,12 +1243,11 @@
     },
     "sonuc": "{{sayi}} talep bulundu.",
     "bos": {
-      "baslik": "Bu süzgece uyan talep yok.",
-      "aciklama": "Süzgeci değiştirin ya da yeni bir talep açın."
+      "baslik": "Bu seçime uyan talep yok.",
+      "aciklama": "Seçimi değiştirin ya da yeni bir talep açın."
     },
     "gorunum": {
       "etiket": "Talepleri nasıl görmek istiyorsunuz?",
-      "tablo": "Tablo, talepleri alt alta gösterir. Yanıt bekleyen talep en üsttedir.",
       "pano": "Pano, talepleri durumuna göre dizer.",
       "bolunmus": "Bu görünüm listeyi ve seçtiğiniz talebi birlikte gösterir.",
       "takvim": "Takvim, açık talepleri çözüm süresinin bittiği günde gösterir.",
@@ -1600,5 +1595,193 @@
     "vazgec": "Vazgeçin",
     "yenilendi": "Yeni adresiniz hazır. Eski adres artık çalışmaz.",
     "kapandi": "Telefon takvimini kapattınız."
+  },
+  "filtre": {
+    "dugme": "Filtre",
+    "dugmeEtkin": "Filtre, {{sayi}} koşul etkin",
+    "baslik": "Filtre",
+    "alan": "Alan",
+    "kosul": "Koşul",
+    "deger": "Değer",
+    "evet": "Evet",
+    "hayir": "Hayır",
+    "enAz": "En az",
+    "enCok": "En çok",
+    "ilkGun": "İlk gün",
+    "sonGun": "Son gün",
+    "gun": "Gün",
+    "gunSayisi": "Gün sayısı",
+    "donemEtiketi": "Dönem",
+    "secenekler": "Seçenekler",
+    "secenekAra": "Seçenek arayın",
+    "secenekBulunamadi": "Bu adla seçenek yok.",
+    "secenekYok": "Bu alanda henüz seçenek yok.",
+    "birim": {
+      "tl": "₺",
+      "gun": "gün"
+    },
+    "kuralAdi": "{{sira}}. koşul",
+    "grupAdi": "{{sira}}. koşul: grup",
+    "grupKuralAdi": "{{grup}}. grubun {{sira}}. koşulu",
+    "kuraliCikar": "Çıkarın: {{ad}}",
+    "kuralEkle": "Koşul ekleyin",
+    "grupEkle": "Grup ekleyin",
+    "grubaEkle": "Gruba koşul ekleyin",
+    "grupNedir": "Grup, birkaç koşulu tek koşul gibi kullanır. Örneğin “şehri Ankara ya da İzmir olanlar” bir gruptur.",
+    "sinir": "En çok {{sayi}} koşul ekleyebilirsiniz.",
+    "kosulYok": "Koşul yok. Bütün kayıtlar görünür.",
+    "uygula": "Uygulayın",
+    "ayrintili": "Ayrıntı",
+    "bag": {
+      "ve": "ve",
+      "veya": "ya da",
+      "degistir": "{{soz}}: “{{oteki}}” yapın"
+    },
+    "donem": {
+      "bugun": "Bugün",
+      "dun": "Dün",
+      "yarin": "Yarın",
+      "buHafta": "Bu hafta",
+      "gecenHafta": "Geçen hafta",
+      "gelecekHafta": "Gelecek hafta",
+      "buAy": "Bu ay",
+      "gecenAy": "Geçen ay",
+      "gelecekAy": "Gelecek ay"
+    },
+    "islem": {
+      "icerir": "İçerir",
+      "icermez": "İçermez",
+      "tamOlarak": "Eşit",
+      "degil": "Farklı",
+      "cevap": "Cevap",
+      "esit": "Eşit",
+      "esitDegil": "Farklı",
+      "baslar": "Başlar",
+      "biter": "Biter",
+      "buyuk": "Büyük",
+      "enAz": "En az",
+      "kucuk": "Küçük",
+      "enCok": "En çok",
+      "arasinda": "Arası",
+      "gunlerArasinda": "Arası",
+      "donem": "Dönem",
+      "gunu": "Gün",
+      "once": "Önce",
+      "sonra": "Sonra",
+      "sonGun": "Son",
+      "gelecekGun": "Gelecek",
+      "biri": "Eşit",
+      "hicbiri": "Hariç",
+      "bos": "Boş",
+      "dolu": "Dolu"
+    },
+    "cumle": {
+      "kural": "{{alan}}: {{kosul}}",
+      "alanYok": "Bu alan artık listede yok",
+      "bos": "boş",
+      "dolu": "dolu",
+      "icerir": "“{{deger}}” içerir",
+      "icermez": "“{{deger}}” içermez",
+      "baslar": "“{{deger}}” ile başlar",
+      "biter": "“{{deger}}” ile biter",
+      "degil": "{{deger}} değil",
+      "buyuk": "{{deger}} üstünde",
+      "enAz": "en az {{deger}}",
+      "kucuk": "{{deger}} altında",
+      "enCok": "en çok {{deger}}",
+      "arasinda": "{{bas}} ile {{bit}} arasında",
+      "once": "{{gun}} öncesi",
+      "sonra": "{{gun}} sonrası",
+      "sonGun": "son {{sayi}} gün",
+      "gelecekGun": "gelecek {{sayi}} gün",
+      "secenekDaha": "{{adlar}} ve {{sayi}} seçenek",
+      "disinda": "{{deger}} hariç"
+    },
+    "hata": {
+      "metin": "Bir söz yazın.",
+      "sayi": "Bir sayı yazın.",
+      "sayiAraligi": "İki sayıyı da yazın. İlk sayı ikinciden büyük olamaz.",
+      "donem": "Bir dönem seçin.",
+      "gun": "Bir gün seçin.",
+      "gunAraligi": "İki günü de seçin. İlk gün, son günden sonra olamaz.",
+      "gunSayisi": "1 ile 3650 arasında bir gün sayısı yazın.",
+      "secim": "1 ile 100 arasında seçenek işaretleyin.",
+      "evetHayir": "Evet ya da hayır seçin.",
+      "uzun": "Filtre çok uzun oldu. Daha az koşul ya da seçenek bırakın."
+    },
+    "sutun": {
+      "dugme": "Filtreleyin: {{ad}}",
+      "etkin": "Filtre etkin: {{ad}}",
+      "kaldir": "Filtreyi kaldırın: {{ad}}"
+    },
+    "etkin": {
+      "bolge": "Etkin filtre ve sıralama",
+      "baslik": "Filtre etkin",
+      "sonuc": "{{sayi}} kayıt",
+      "duzenle": "Koşulu değiştirin",
+      "cikar": "Koşulu kaldırın: {{cumle}}",
+      "kaldir": "Filtreyi temizleyin",
+      "uygulanmaz": "Bu görünüm bütün kayıtları gösterir. Filtre ve sıralama burada uygulanmaz."
+    },
+    "yok": {
+      "baslik": "Filtreye uyan kayıt yok",
+      "aciklama": "Bir koşulu değiştirin ya da filtreyi temizleyin."
+    },
+    "gecersiz": {
+      "baslik": "Filtre uygulanamadı",
+      "kaldir": "Filtreyi ve sıralamayı kaldırın"
+    },
+    "secin": "Seçin",
+    "grup": "Grup",
+    "temizle": "Temizleyin",
+    "ayrintiliAciklama": "Bütün alanları ve koşulları açar",
+    "alanlar": "Alanlar",
+    "kosullar": "Koşullar",
+    "bolum": "Filtrenin bölümü",
+    "kosullarda": "Bu alanın koşulunu “Koşullar” bölümünde değiştirin.",
+    "goster": "{{sayi}} kaydı gösterin",
+    "kayit": "kayıt",
+    "ara": "Arayın: {{ad}}",
+    "arayin": "Arayın",
+    "dahaAlan": "{{sayi}} alan daha",
+    "dilim": "{{bas}} ile {{bit}}"
+  },
+  "sirala": {
+    "dugme": "Sırala",
+    "dugmeEtkin": "Sırala, {{sayi}} alana göre sıralı",
+    "baslik": "Sıralama",
+    "uygula": "Uygulayın",
+    "ekle": "Alan ekleyin",
+    "siraAdi": "{{sira}}. sıralama",
+    "yok": "Sıralama yok.",
+    "yon": {
+      "etiket": "Sıralamanın yönü",
+      "aZ": "A-Z",
+      "zA": "Z-A",
+      "kucukten": "Artan",
+      "buyukten": "Azalan",
+      "eskiden": "Eski önce",
+      "yeniden": "Yeni önce",
+      "bastan": "Baştan",
+      "sondan": "Sondan",
+      "onceHayir": "Önce hayır",
+      "onceEvet": "Önce evet"
+    },
+    "sutun": {
+      "sirala": "{{ad}} sütununu sıralayın: {{yon}}",
+      "kaldir": "{{ad}} sütununun sıralamasını kaldırın"
+    }
+  },
+  "sutunlar": {
+    "dugme": "Sütunlar",
+    "baslik": "Sütunlar",
+    "uygula": "Uygulayın",
+    "ilkHal": "İlk hâline döndürün",
+    "hepGorunur": "Bu sütun hep görünür.",
+    "yukari": "Yukarı taşıyın: {{ad}}",
+    "asagi": "Aşağı taşıyın: {{ad}}",
+    "bosDeger": "Yazılmamış",
+    "sifirla": "Sıfırlayın",
+    "tasindi": "{{ad}} artık {{sira}}. sırada."
   }
 }

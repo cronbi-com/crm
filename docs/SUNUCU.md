@@ -1756,6 +1756,35 @@ Pano sütunlarının sınırı ayrı bir bölümdedir: "Pano sütunları".
 
 Testler `crm/test_sayfalama.py`, `crm/test_liste_sayfalari.py`, `crm/test_sayfalama_http.py` ve `crm/test_sayfalama_sozlesme.py` dosyalarındadır.
 
+### Listelerde koşullu filtre, sıralama ve sütunlar
+
+Altı CRM listesi `kosul` ve `sirala` değerlerini alır. Pano ve dışa aktarma da bu değerleri alır.
+
+- `GET /crm/liste-alanlari?liste=aday` listenin alanlarını verir. Her alanın adı, türü ve seçenekleri vardır.
+- `GET /crm/liste-ozeti?liste=aday` filtre penceresinin sayılarını verir. Uç `kosul`, `durum`, `ara`, `kapsam` ve `oncelik` değerlerini alır.
+- `kosul` değeri JSON metnidir. Örnek: `{"bag":"ve","kurallar":[{"alan":"tutar","islem":"buyuk","deger":1000}]}`
+- `bag` değeri `ve` ya da `veya` olur. Bir kuralın yerinde tek düzey bir grup da durabilir.
+- Bir filtrede en çok 20 kural olur.
+- `sirala` değeri en çok üç alan alır. Eksi işareti ters sıra demektir. Örnek: `-tutar,ad`
+- Boş değerler iki yönde de listenin sonunda durur.
+- Metin Türkçe alfabeyle sıralanır. Boşluk, işaret ve rakam harflerden önce gelir. Backend ve frontend aynı sırayı verir.
+- Uygulama sunucusu en çok 4094 baytlık istek satırı kabul eder. Bu yüzden ekran daha uzun filtreyi göndermez. Ekran kullanıcıya filtreyi kısaltmasını söyler.
+- Geçersiz filtreye backend 400 ve `suzgec-gecersiz` koduyla cevap verir.
+
+Özet cevabında `toplam`, filtreye uyan kayıt sayısıdır. Her seçeneğin yanında o seçenekteki kayıt sayısı gelir.
+Bir alanın sayıları o alanın kendi filtresine bakmaz. Örneğin “Teklif” seçiliyken “Görüşme” satırının sayısı da görünür.
+Filtre “ya da” ile bağlıysa bütün sayılar filtreye uyan kayıtlardan çıkar.
+
+Backend önce kullanıcının görebildiği kayıtları seçer. Filtre yalnız bu kayıtlara uygulanır. Alanın seçenekleri de yalnız bu kayıtlardan gelir.
+
+| Dosya | İşi |
+|---|---|
+| `crm/liste_suzgeci.py` | Filtreyi okur, denetler ve uygular. Frappe gerektirmez. |
+| `crm/liste_alanlari.py` | Listelerin alanlarını, türlerini ve seçeneklerini tutar. |
+| `crm/liste_ozeti.py` | Filtre penceresinin sayılarını hesaplar. Frappe gerektirmez. |
+
+Testler `crm/test_liste_suzgeci.py`, `crm/test_liste_ozeti.py` ve `crm/test_liste_alanlari.py` dosyalarındadır.
+
 ### Pano sütunları
 
 `GET /crm/gruplar` ucu panonun sütunlarını verir. Uç iki biçimde cevap verir.

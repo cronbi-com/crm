@@ -19,7 +19,8 @@ import {
   sayfaDurumu,
   telefonBaglantisi,
 } from '../ortak/model';
-import { gorunumuKoru } from '../ortak/useGorunum';
+import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
+import { listeyiKoru } from '../ortak/useGorunum';
 import { useNotIslemi } from '../ortak/useGorevIslemi';
 import {
   useKisiGuncelle,
@@ -38,6 +39,8 @@ export interface KisiKarti {
   gorevCumlesi: string;
   firsatCumlesi: string;
   adres: string;
+  /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
+  kayit: Kisi;
 }
 
 /** Kişinin kurumunu ve görevini anlatan cümle. */
@@ -57,6 +60,7 @@ export function kisiKarti(t: TFunction, kisi: Kisi): KisiKarti {
         ? t('crm:kisiler.kart.firsat', { sayi: sayi(kisi.acik_firsat_sayisi) })
         : t('crm:kisiler.kart.firsatYok'),
     adres: `${LISTE_ADRESI}/${kisi.kod}`,
+    kayit: kisi,
   };
 }
 
@@ -71,7 +75,8 @@ export function useKisiListesi() {
   const gezin = useNavigate();
   const ara = aramaMetni(arama.ara);
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
-  const sorgu = useKisilerSorgusu(oturum !== null);
+  const denetim = useListeDenetimi('kisi', LISTE_ADRESI, ara ? { ara } : {});
+  const sorgu = useKisilerSorgusu(oturum !== null, denetim.sorgu);
   const butun = useMemo(() => sorgu.data ?? [], [sorgu.data]);
   const kartlar = useMemo(
     () =>
@@ -81,12 +86,15 @@ export function useKisiListesi() {
     [butun, ara, t],
   );
 
-  function yaz(yeni: string | undefined) {
+  /** Görünüm ve sıralama adreste kalır. Temizleme filtreyi de siler. */
+  function yaz(yeni: string | undefined, filtreyiSil = false) {
     const metin = aramaMetni(yeni);
-    // Seçili görünüm adreste kalır. Yalnız arama değişir.
     void gezin({
       to: LISTE_ADRESI,
-      search: { ...(metin ? { ara: metin } : {}), ...gorunumuKoru(arama) },
+      search: {
+        ...(metin ? { ara: metin } : {}),
+        ...listeyiKoru(filtreyiSil ? { ...arama, filtre: undefined } : arama),
+      },
     });
   }
 
@@ -94,23 +102,31 @@ export function useKisiListesi() {
   const yetkiYok = hata instanceof ApiHatasi && hata.durum === 403;
   const yukleniyor = oturumYukleniyor || (oturum !== null && sorgu.isPending);
   const yuklendi = !yukleniyor && sorgu.isSuccess;
+  // Yeni liste yoldayken ekrandaki eski listedir. Eski listenin boş olması bir şey söylemez.
+  const listeHazir = yuklendi && !sorgu.isPlaceholderData;
 
   return {
     yukleniyor,
+    denetim,
+    /** Yeni filtre ya da sıralama yolda mı? Eski liste o ana kadar ekranda kalır. */
+    yenileniyor: sorgu.isPlaceholderData,
+    toplam: listeHazir ? kartlar.length : null,
+    filtreHatasi: denetim.filtreHatasiMi(hata),
+    filtredeYok: listeHazir && denetim.kosul !== null && butun.length === 0,
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
     tekrarDene: () => void sorgu.refetch(),
     ara,
-    bos: yuklendi && butun.length === 0,
+    bos: listeHazir && butun.length === 0 && denetim.kosul === null,
     aramaSonucu:
       yuklendi && ara
         ? t('crm:kisiler.liste.aramaSonucu', { ara, sayi: sayi(kartlar.length) })
         : null,
-    aramadaYok: yuklendi && butun.length > 0 && kartlar.length === 0,
+    aramadaYok: listeHazir && butun.length > 0 && kartlar.length === 0,
     kartlar,
     aramaYap: (metin: string) => yaz(metin),
-    temizle: () => yaz(undefined),
+    temizle: () => yaz(undefined, true),
   };
 }
 

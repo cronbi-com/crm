@@ -87,6 +87,27 @@ describe('useDisaAktar', () => {
     expect((await bekle(kayit, () => true)).bicim).toBe('csv');
   });
 
+  it('dosyayı ekrandaki filtre, sıralama ve aramayla ister', async () => {
+    let istenen: URLSearchParams | null = null;
+    sunucu.use(
+      http.get('*/crm/disa-aktar', ({ request }) => {
+        istenen = new URL(request.url).searchParams;
+        return new HttpResponse('a', { headers: { 'Content-Type': 'text/csv' } });
+      }),
+    );
+    const ekrandaki = { kosul: '{"bag":"ve","kurallar":[]}', sirala: '-ad', ara: 'selin' };
+    const kayit = hookCiz(
+      () => useDisaAktar('aday', ekrandaki),
+      'ortak',
+      '/crm/adaylar',
+      '/crm/adaylar',
+    );
+    const ilk = await bekle(kayit, () => true);
+    await act(() => ilk.indir());
+    await bekle(kayit, (m) => m.sonuc !== null);
+    expect(Object.fromEntries(istenen ?? [])).toMatchObject(ekrandaki);
+  });
+
   it('sunucu dosyayı veremezse sunucunun cümlesini gösterir ve dosya inmez', async () => {
     sunucu.use(
       http.get('*/api/v1/crm/disa-aktar', () =>

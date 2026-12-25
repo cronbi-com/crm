@@ -8,6 +8,8 @@ import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
 import { ListeDuzeni } from '@/katalog/ListeDuzeni';
+import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
+import { ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
 import { Bolum } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
@@ -26,7 +28,8 @@ const GorevGorunumleri = lazy(() => import('./GorevGorunumleri'));
 export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const model = useGorevler();
-  const gorunum = useGorunum('/crm/gorevler', GOREV_GORUNUMLERI);
+  // Görev listede tamamlanır. Tabloda tamamlama kutusu yoktur.
+  const gorunum = useGorunum('/crm/gorevler', GOREV_GORUNUMLERI, false);
 
   /** Görünümün adı ve cümlesi. Her anahtar açık yazılır. Çeviri denetimi böyle ister. */
   function gorunumAdi(kod: GorevGorunumu): string {
@@ -49,12 +52,12 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
         return t('crm:gorunum.ad.huni');
     }
   }
-  function gorunumAciklamasi(kod: GorevGorunumu): string {
+  function gorunumAciklamasi(kod: GorevGorunumu): string | undefined {
     switch (kod) {
       case 'liste':
         return t('crm:gorevler.gorunum.aciklama.liste');
       case 'tablo':
-        return t('crm:gorevler.gorunum.aciklama.tablo');
+        return undefined;
       case 'pano':
         return t('crm:gorevler.gorunum.aciklama.pano');
       case 'bolunmus':
@@ -82,6 +85,8 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
     govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.yetkiYok) {
     govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
+  } else if (model.filtreHatasi) {
+    govde = <FiltreHatasi denetim={model.denetim} mesaj={model.hataMesaji} />;
   } else if (model.hata) {
     govde = (
       <HataDurumu
@@ -90,6 +95,8 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
         tekrarDene={model.tekrarDene}
       />
     );
+  } else if (model.filtredeYok && !kendiVerisiVar) {
+    govde = <FiltreBos denetim={model.denetim} />;
   } else if (model.bos && !kendiVerisiVar) {
     govde =
       model.secim === 'acik' ? (
@@ -124,8 +131,13 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
       <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
         <GorevGorunumleri
           gorunum={gorunum.secili}
-          gorevler={model.gruplar.flatMap((grup) => grup.gorevler)}
-          islem={model.islem}
+          // Sıralama seçilmediyse gecikenler öne gelir. Seçildiyse sunucunun sırası geçerlidir.
+          gorevler={
+            model.denetim.siralar.length > 0
+              ? model.gorevler
+              : model.gruplar.flatMap((grup) => grup.gorevler)
+          }
+          model={model}
         />
       </Suspense>
     );
@@ -162,6 +174,17 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
           />
         ) : null
       }
+      isler={secimGorunur ? listeIsleri(t, model.denetim, gorunum.secili) : []}
+      etkinFiltre={
+        secimGorunur ? (
+          <ListeEkleri
+            denetim={model.denetim}
+            gorunum={gorunum.secili}
+            // Pano açık ve tamamlanan görevleri birlikte gösterir. Oradaki sayı bu listeninki değildir.
+            toplam={gorunum.secili === 'pano' ? null : model.toplam}
+          />
+        ) : null
+      }
       gorunum={
         secimGorunur
           ? {
@@ -172,6 +195,7 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
                 aciklama: gorunumAciklamasi(kod),
               })),
               secili: gorunum.secili,
+              varsayilan: gorunum.varsayilan,
               sec: gorunum.sec,
             }
           : null

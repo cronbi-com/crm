@@ -10,7 +10,8 @@ import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { useAdayTasima } from '../adaylar/useAdayTasima';
 import { bekle, hookCiz } from '../test/hookCiz';
-import { useGorunum } from './useGorunum';
+import { matchMediaKur } from '@/test/matchMediaTaklidi';
+import { listeyiKoru, useGorunum } from './useGorunum';
 
 const GORUNUMLER = ['liste', 'tablo', 'pano'] as const;
 
@@ -47,6 +48,45 @@ describe('useGorunum', () => {
     act(() => tablo.sec('liste'));
     await bekle(kayit, (m) => m.secili === 'liste');
     expect(kayit.yol()).toBe('/crm/kisiler?ara=selin');
+  });
+
+  it('geniş ekranda tabloyla açılır, tablo adrese yazılmaz', async () => {
+    matchMediaKur(1440);
+    const kayit = hookCiz(
+      () => useGorunum('/crm/kisiler', GORUNUMLER),
+      'ortak',
+      '/crm/kisiler',
+      '/crm/kisiler',
+    );
+    const ilk = await bekle(kayit, () => true);
+    expect([ilk.secili, ilk.varsayilan]).toEqual(['tablo', 'tablo']);
+    act(() => ilk.sec('liste'));
+    const liste = await bekle(kayit, (m) => m.secili === 'liste');
+    expect(kayit.yol()).toBe('/crm/kisiler?gorunum=liste');
+    act(() => liste.sec('tablo'));
+    await bekle(kayit, (m) => m.secili === 'tablo');
+    expect(kayit.yol()).toBe('/crm/kisiler');
+    matchMediaKur(320);
+  });
+
+  it('asıl işi listede olan sayfa geniş ekranda da listeyle açılır', async () => {
+    matchMediaKur(1440);
+    const kayit = hookCiz(
+      () => useGorunum('/crm/gorevler', GORUNUMLER, false),
+      'ortak',
+      '/crm/gorevler',
+      '/crm/gorevler',
+    );
+    expect((await bekle(kayit, () => true)).secili).toBe('liste');
+    matchMediaKur(320);
+  });
+
+  it('arama değişirken görünümü, filtreyi ve sıralamayı korur, sayfaya özel değeri korumaz', () => {
+    const filtre = { bag: 've', kurallar: [] };
+    expect(
+      listeyiKoru({ gorunum: 'pano', filtre, sirala: '-ad', ara: 'x', secili: 'KSI-1' }),
+    ).toEqual({ gorunum: 'pano', filtre, sirala: '-ad' });
+    expect(listeyiKoru({ ara: 'x' })).toEqual({});
   });
 });
 

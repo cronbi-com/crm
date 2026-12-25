@@ -400,7 +400,7 @@ def gruplar(b: Baglam, liste: str | None) -> dict:
         if kurumsuzlar:
             sonuc.append(_grup(KURUMSUZ, "Kurumu olmayanlar", kurumsuzlar))
     elif liste == "kurum":
-        sehirler = sorted({k["sehir"] for k in d.kurumlar}, key=tr_anahtar)
+        sehirler = sorted({k["sehir"] for k in d.kurumlar}, key=lambda x: (tr_anahtar(x), x))
         sonuc = [_grup(sehir, sehir, [k["kod"] for k in d.kurumlar if k["sehir"] == sehir]) for sehir in sehirler]
     elif liste == "gorev":
         gorevler = sorted(d.gorevler, key=gorev_sirasi)
@@ -588,7 +588,7 @@ def _kisi_sayimi(d: Depo) -> dict:
 
     def boyut(alan: str) -> list[dict]:
         degerler = [k[alan] for k in kisiler]
-        adlar = sorted({ad for ad in degerler if ad != KURUMSUZ}, key=tr_anahtar)
+        adlar = sorted({ad for ad in degerler if ad != KURUMSUZ}, key=lambda x: (tr_anahtar(x), x))
         son = [{"kod": KURUMSUZ, "ad": "Kurumu yok"}] if KURUMSUZ in degerler else []
         return [*({"kod": ad, "ad": ad} for ad in adlar), *son]
 
@@ -611,7 +611,7 @@ def sayim(b: Baglam, liste: str | None) -> dict:
     if liste == "kurum":
 
         def benzersiz(alan: str) -> list[dict]:
-            return [{"kod": ad, "ad": ad} for ad in sorted({k[alan] for k in d.kurumlar}, key=tr_anahtar)]
+            return [{"kod": ad, "ad": ad} for ad in sorted({k[alan] for k in d.kurumlar}, key=lambda x: (tr_anahtar(x), x))]
 
         return _sayim(d.kurumlar, ("Sektör", "Şehir"), benzersiz("sektor"), benzersiz("sehir"), ("sektor", "sehir"))
     if liste == "gorev":

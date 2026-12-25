@@ -4438,3 +4438,256 @@ CrmKisiGuncelleme:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmListeAdi:
+  type: string
+  description: Filtre ve sütun seçimi olan liste.
+  enum:
+    - aday
+    - firsat
+    - kisi
+    - kurum
+    - gorev
+    - talep
+CrmListeAlani:
+  type: object
+  description: Listenin süzülen, sıralanan ve sütun olarak gösterilen bir alanı.
+  required:
+    - alan
+    - ad
+    - tur
+    - secenekler
+    - varsayilan
+    - ozel
+  properties:
+    alan:
+      type: string
+      description: Alanın listedeki adı. Şirketin özel alanı `ozel.` önekiyle başlar.
+      examples:
+        - tutar
+    ad:
+      type: string
+      description: Alanın ekranda yazan adı.
+    tur:
+      type: string
+      description: Alanın türü. Hangi koşulların kullanılacağını tür belirler.
+      enum:
+        - metin
+        - sayi
+        - tutar
+        - tarih
+        - secim
+        - evet-hayir
+    secenekler:
+      type: array
+      description: Seçim alanının seçenekleri, ekrandaki sırayla. Öteki türlerde boştur.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmSecenek
+    varsayilan:
+      type: boolean
+      description: Sütun tabloda ilk açılışta görünür mü?
+    ozel:
+      type: boolean
+      description: Alan şirketin kendi alanı mı?
+CrmListeAlanlari:
+  type: object
+  description: Bir listenin bütün alanları.
+  required:
+    - liste
+    - alanlar
+  properties:
+    liste:
+      $ref: ../openapi.yaml#/components/schemas/CrmListeAdi
+    alanlar:
+      type: array
+      description: Alanlar, tablodaki sırayla.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmListeAlani
+CrmListeAlanOzeti:
+  type: object
+  description: Bir alanın seçenekleri ve kayıt sayıları.
+  required:
+    - alan
+    - kayit
+    - degerler
+    - dilimler
+    - bos
+  properties:
+    alan:
+      type: string
+      description: Alanın listedeki adı.
+      examples:
+        - asama
+    kayit:
+      type: integer
+      minimum: 0
+      description: Öteki alanların filtresine uyan kayıt sayısı. Seçeneğin payı bu sayıya göre hesaplanır.
+      examples:
+        - 10
+    degerler:
+      type: array
+      description: >-
+        Seçim alanında seçenekler, tarih alanında dönemler, evet ya da hayır alanında iki cevap gelir.
+        Metin alanında birden çok kayıtta geçen metinler gelir, en çok altı tane.
+      items:
+        type: object
+        required:
+          - kod
+          - sayi
+        properties:
+          kod:
+            type: string
+            description: Seçeneğin kodu. Metin alanında metnin kendisidir.
+            examples:
+              - teklif
+          sayi:
+            type: integer
+            minimum: 0
+            description: Bu seçenek seçilince gelecek kayıt sayısı.
+            examples:
+              - 3
+    dilimler:
+      type: array
+      description: Sayı ve tutar alanının aralıkları. İki uç da aralığa girer.
+      items:
+        type: object
+        required:
+          - en_az
+          - en_cok
+          - sayi
+        properties:
+          en_az:
+            type:
+              - number
+              - 'null'
+            description: Aralığın en küçük değeri. Boşsa alt sınır yoktur.
+            examples:
+              - 1000
+          en_cok:
+            type:
+              - number
+              - 'null'
+            description: Aralığın en büyük değeri. Boşsa üst sınır yoktur.
+            examples:
+              - 5000
+          sayi:
+            type: integer
+            minimum: 0
+            description: Aralıktaki kayıt sayısı.
+            examples:
+              - 4
+    bos:
+      type: integer
+      minimum: 0
+      description: Bu alanı boş olan kayıtların sayısı.
+      examples:
+        - 1
+CrmListeOzeti:
+  type: object
+  description: Filtre penceresinin kayıt sayıları.
+  required:
+    - liste
+    - toplam
+    - alanlar
+  properties:
+    liste:
+      $ref: ../openapi.yaml#/components/schemas/CrmListeAdi
+    toplam:
+      type: integer
+      minimum: 0
+      description: Filtreye uyan kayıtların sayısı.
+      examples:
+        - 6
+    alanlar:
+      type: array
+      description: Alanların özetleri, tablodaki sırayla.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmListeAlanOzeti
+CrmListeKurali:
+  type: object
+  description: Filtrenin tek kuralı. Örneğin tutar 1.000 sayısından büyük olmalı.
+  required:
+    - alan
+    - islem
+  properties:
+    alan:
+      type: string
+      description: Kuralın sorduğu alan.
+    islem:
+      type: string
+      description: >-
+        Koşul. Metin alanında icerir, icermez, esit, esit-degil, baslar ve biter kullanılır.
+        Sayı ve tutar alanında esit, esit-degil, buyuk, en-az, kucuk, en-cok ve arasinda kullanılır.
+        Tarih alanında donem, gunu, once, sonra, arasinda, son-gun ve gelecek-gun kullanılır.
+        Seçim alanında biri ve hicbiri, evet ya da hayır alanında esit kullanılır. Bos ve dolu bütün türlerde vardır.
+      enum:
+        - icerir
+        - icermez
+        - esit
+        - esit-degil
+        - baslar
+        - biter
+        - buyuk
+        - en-az
+        - kucuk
+        - en-cok
+        - arasinda
+        - donem
+        - gunu
+        - once
+        - sonra
+        - son-gun
+        - gelecek-gun
+        - biri
+        - hicbiri
+        - bos
+        - dolu
+    deger:
+      description: Aranan değer. Türü alanın türüne ve koşula bağlıdır. Bos ve dolu koşullarında yoktur.
+      oneOf:
+        - type: string
+        - type: number
+        - type: boolean
+        - type: array
+          items:
+            type: string
+        - type: array
+          items:
+            type: number
+CrmListeKuralGrubu:
+  type: object
+  description: Kendi bağı olan kural grubu. Grubun içinde grup olmaz.
+  required:
+    - bag
+    - kurallar
+  properties:
+    bag:
+      type: string
+      description: Ve seçilirse bütün kurallar tutmalıdır. Veya seçilirse birinin tutması yeter.
+      enum:
+        - ve
+        - veya
+    kurallar:
+      type: array
+      description: Grubun kuralları.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmListeKurali
+CrmListeKosulu:
+  type: object
+  description: Listenin koşullu filtresi.
+  required:
+    - bag
+    - kurallar
+  properties:
+    bag:
+      type: string
+      description: Kuralların ve grupların bağı.
+      enum:
+        - ve
+        - veya
+    kurallar:
+      type: array
+      description: Kurallar ve kural grupları.
+      items:
+        anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/CrmListeKurali
+          - $ref: ../openapi.yaml#/components/schemas/CrmListeKuralGrubu

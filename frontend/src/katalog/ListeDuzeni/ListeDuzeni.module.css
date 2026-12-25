@@ -138,7 +138,7 @@
 /* Geniş alan: arama, seçimler ve düğmeler tek satırdadır. Seçim kutusu içeriği kadar yer tutar. */
 @container (min-width: 44rem) {
   .arama {
-    flex: 1 1 14rem;
+    flex: 1 1 12rem;
     max-inline-size: 26rem;
   }
 
@@ -153,4 +153,74 @@
   .ayarlar {
     padding-block: var(--sp-bosluk-b3);
   }
+}
+
+/*
+ * Orta genişlik: ilk araç yazılı kalır, ötekiler simgeye iner. Araçlar alt satıra kaymaz.
+ * Çok süzgeçli listede bu kural her genişlikte geçerlidir. Fare üstünde bekleyince ad yazar.
+ */
+.daralan.daralan.hepDar {
+  position: relative;
+  flex: none;
+  inline-size: var(--sp-dokunma-alani);
+  padding: 0;
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.daralan.hepDar .yazi {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container (max-width: 60rem) {
+  .daralan.daralan {
+    position: relative;
+    flex: none;
+    inline-size: var(--sp-dokunma-alani);
+    padding: 0;
+    font-size: var(--sp-yazi-buyuk);
+  }
+
+  .daralan .yazi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* 320 piksel telefon: görünüm kutusunun kısa adı gizlenir. Seçili görünüm ve düğmeler tek satıra sığar. */
+@container (max-width: 20rem) {
+  .satir :global(.ant-select-prefix) {
+    display: none;
+  }
+}
+
+/* Etkin koşulların sayısı. Düğmenin köşesinde durur. Sayı çıkınca düğme büyümez, satır kaymaz. */
+.sayac {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--sp-bosluk-b1));
+  inset-inline-end: calc(-1 * var(--sp-bosluk-b1));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.5em;
+  padding-inline: var(--sp-bosluk-b1);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: 1.5;
+}
+
+.sayili.sayili {
+  position: relative;
+  overflow: visible;
 }

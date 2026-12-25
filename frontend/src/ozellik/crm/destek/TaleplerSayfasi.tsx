@@ -1,11 +1,8 @@
 import { useNavigate } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
-import { VeriGorunumu } from '@/katalog/VeriGorunumu';
-import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { AyarSayfasi } from '../ayarlar/AyarSayfasi';
 import { Bolunmus } from '../ortak/Bolunmus';
@@ -13,12 +10,16 @@ import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import stiller from '../ortak/crm.module.css';
 import { ListeDuzeni } from '@/katalog/ListeDuzeni';
+import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
+import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
+import { ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { Pano } from '../ortak/Pano';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
-import { oncelikAdi, ONCELIKLER, type TalepKarti } from './model';
+import type { Talep } from '../sorgular';
+import { oncelikAdi, ONCELIKLER, TALEP_ETIKETI, type TalepKarti } from './model';
 import { TalepHunisi } from './TalepHunisi';
 import { TalepIcerigi } from './TalepIcerigi';
 import { TalepKartiGorunumu } from './TalepKartiGorunumu';
@@ -28,45 +29,22 @@ import { useTalepler, type TaleplerModeli } from './useTalepler';
 
 const HEPSI = 'hepsi';
 
-function Tablo({ kartlar }: { kartlar: readonly TalepKarti[] }) {
+function Tablo({ model, kartlar }: { model: TaleplerModeli; kartlar: readonly TalepKarti[] }) {
   const { t } = useTranslation();
-  const model = useMemo<VeriModeli<TalepKarti>>(
-    () => ({
-      sutunlar: [
-        {
-          anahtar: 'konu',
-          baslik: t('crm:destek.tablo.konu'),
-          deger: (s) => s.konu,
-          tur: 'metin',
-          birincil: true,
-        },
-        { anahtar: 'musteri', baslik: t('crm:destek.tablo.musteri'), deger: (s) => s.musteriAdi },
-        {
-          anahtar: 'durum',
-          baslik: t('crm:destek.tablo.durum'),
-          deger: (s) => <DurumEtiketi durum={s.etiket} metin={s.durumAdi} />,
-          tur: 'durum',
-        },
-        { anahtar: 'oncelik', baslik: t('crm:destek.tablo.oncelik'), deger: (s) => s.oncelikAdi },
-        {
-          anahtar: 'sorumlu',
-          baslik: t('crm:destek.tablo.sorumlu'),
-          deger: (s) => s.sorumluAdi ?? t('crm:destek.tablo.sorumluYok'),
-        },
-        {
-          anahtar: 'sure',
-          baslik: t('crm:destek.tablo.sure'),
-          deger: (s) => s.slaCumlesi,
-          tur: 'aciklama',
-        },
-      ],
-      satirlar: [...kartlar],
-      satirAnahtari: (s) => s.kod,
-      satirBaglantisi: (s) => s.adres,
-    }),
-    [kartlar, t],
+  const hucreler: Hucreler<Talep> = {
+    durum: (talep) => <DurumEtiketi durum={TALEP_ETIKETI[talep.durum]} metin={talep.durum_adi} />,
+    sorumlu_adi: (talep) => talep.sorumlu_adi ?? t('crm:destek.tablo.sorumluYok'),
+    sla_durumu: (talep) => talep.sla_cumlesi,
+  };
+  return (
+    <KayitTablosu
+      denetim={model.denetim}
+      baslik={t('crm:destek.tablo.baslik')}
+      satirlar={kartlar}
+      hucreler={hucreler}
+      bekliyor={model.yenileniyor}
+    />
   );
-  return <VeriGorunumu model={model} baslik={t('crm:destek.tablo.baslik')} aiDugmesi={false} />;
 }
 
 function Ayrinti({ kod }: { kod: string }) {
@@ -113,6 +91,9 @@ function Gorunum({ model }: { model: TaleplerModeli }) {
         }}
       />
     );
+  }
+  if (model.bos && model.denetim.kosul && model.gorunum !== 'takvim') {
+    return <FiltreBos denetim={model.denetim} />;
   }
   if (model.bos && model.gorunum !== 'takvim') {
     return <BosDurum baslik={t('crm:destek.bos.baslik')} aciklama={t('crm:destek.bos.aciklama')} />;
@@ -173,7 +154,7 @@ function Gorunum({ model }: { model: TaleplerModeli }) {
   }
   return (
     <Sayfali satirlar={model.kartlar} boyut={SAYFA_BOYUTU.tablo} tur="talep">
-      {(gorunen) => <Tablo kartlar={gorunen} />}
+      {(gorunen) => <Tablo model={model} kartlar={gorunen} />}
     </Sayfali>
   );
 }
@@ -214,6 +195,13 @@ export default function TaleplerSayfasi({ adresKimligi }: { adresKimligi: string
   const yerlesim = useYerlesim();
   const baslik = t(`crm:rotalar.${adresKimligi}.baslik`);
   const soru = t(`crm:rotalar.${adresKimligi}.soru`);
+  if (model.filtreHatasi && model.durum !== 'hazir') {
+    return (
+      <ListeDuzeni baslik={baslik} soru={soru}>
+        <FiltreHatasi denetim={model.denetim} mesaj={model.hataMesaji} />
+      </ListeDuzeni>
+    );
+  }
   if (model.durum !== 'hazir') {
     return (
       <AyarSayfasi
@@ -291,14 +279,19 @@ export default function TaleplerSayfasi({ adresKimligi }: { adresKimligi: string
         ],
       }}
       sonuc={
-        <p role="status" className={stiller.ikincilCumle}>
+        // Özet cümlesi açık talepleri zaten sayar. Sonuç yalnız liste süzülünce gözle görünür.
+        <p role="status" className={model.suzgecVar ? stiller.ikincilCumle : stiller.gizli}>
           {model.sonucCumlesi}
         </p>
+      }
+      isler={listeIsleri(t, model.denetim, model.gorunum)}
+      etkinFiltre={
+        <ListeEkleri denetim={model.denetim} gorunum={model.gorunum} toplam={model.toplam} />
       }
       gorunum={{
         etiket: t('crm:destek.gorunum.etiket'),
         secenekler: [
-          { kod: 'tablo', ad: t('crm:gorunum.ad.tablo'), aciklama: t('crm:destek.gorunum.tablo') },
+          { kod: 'tablo', ad: t('crm:gorunum.ad.tablo') },
           { kod: 'pano', ad: t('crm:gorunum.ad.pano'), aciklama: t('crm:destek.gorunum.pano') },
           {
             kod: 'bolunmus',

@@ -4,6 +4,7 @@
  * Kayıtlar elle yazılır. Sayıları, toplamları ve sıradaki işi işleyici hesaplar.
  * Günler `meta.bugun` (18 Kasım 2026 Çarşamba) gününe göre seçildi.
  */
+import { CRM_KIPI } from '../../kip';
 import type { PostaIletisi } from './crmBaglantiVeri';
 import type { Proje, Sema } from './tipler';
 
@@ -112,6 +113,14 @@ export const ADAY_DURUM_ADLARI: Record<Sema<'CrmAdayDurumu'>, string> = {
   uygun: 'Uygun',
   kayip: 'Kayıp',
   donustu: 'Fırsata dönüştü',
+};
+
+export const KAYNAK_ADLARI: Record<Sema<'CrmAdayKaynagi'>, string> = {
+  'web-formu': 'Web formu',
+  tavsiye: 'Tavsiye',
+  fuar: 'Fuar',
+  telefon: 'Telefon',
+  diger: CRM_KIPI ? 'Diğer ya da belirtilmemiş' : 'Diğer',
 };
 
 export const KAYIP_NEDENLERI: ReadonlyArray<{ kod: Sema<'CrmKayipNedeniKodu'>; ad: string }> = [

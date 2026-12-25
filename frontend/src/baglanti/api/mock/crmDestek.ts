@@ -29,6 +29,7 @@ import {
   sonrakiKod,
   sonrakiSurum,
   SURUM_ESKI,
+  suz,
   talepBulucuyuKaydet,
   talepErisiminiKaydet,
   yazanBaglami,
@@ -43,6 +44,7 @@ import { HAZIR_DEGIL, hazirMi } from './crmEposta';
 import {
   formSemasi,
   semaylaDogrula,
+  TALEP_DURUM_ADLARI,
   TALEP_KATEGORILERI,
   TALEP_ONCELIKLERI,
   TALEP_TURLERI,
@@ -71,13 +73,6 @@ const UC_SAAT = 3 * 60 * DAKIKA;
 const METIN_EN_UZUN = 5000;
 /** Önceliğe göre çözüm süresi, dakika. Süreler projeye özeldir. Süre talebin açıldığı andan sayılır. */
 const cozumDakikasi = (oncelik: Oncelik) => crmDeposu().cozumSureleri[oncelik];
-const DURUM_ADLARI: Record<Durum, string> = {
-  acik: 'Açık',
-  yanitlandi: 'Yanıtlandı',
-  beklemede: 'Beklemede',
-  cozuldu: 'Çözüldü',
-  kapali: 'Kapalı',
-};
 /** İzin verilen durum geçişleri. "Yanıtlandı" durumu yalnız yanıtla oluşur. */
 const GECISLER: Record<Durum, readonly Durum[]> = {
   acik: ['beklemede', 'cozuldu'],
@@ -237,6 +232,11 @@ function epostaSahibiMi(sahip: string, eposta: string | null): boolean {
 }
 
 /** Kullanıcının görebildiği talepler. Görünüm uçları bu listeyi sayar. */
+/** Kullanıcının gördüğü bütün taleplerin liste satırları. */
+export function talepSatirlari(b: Baglam): Sema<'CrmTalep'>[] {
+  return gorunenTalepler(b).map(talepSatiri).sort(sirala);
+}
+
 export function gorunenTalepler(b: Baglam): TalepKaydi[] {
   return crmDeposu().talepler.filter((t) => gorunur(b, t));
 }
@@ -271,7 +271,7 @@ function talepSatiri(t: TalepKaydi): Sema<'CrmTalep'> {
   delete alanlar.cozum_zamani;
   return {
     ...alanlar,
-    durum_adi: DURUM_ADLARI[t.durum],
+    durum_adi: TALEP_DURUM_ADLARI[t.durum],
     oncelik_adi: adBul(TALEP_ONCELIKLERI, t.oncelik),
     kategori_adi: adBul(TALEP_KATEGORILERI, t.kategori),
     kurum_adi: kurumBul(t.kurum_kodu)?.ad ?? null,
@@ -545,7 +545,7 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     const durum = sorgu.get('durum');
     const kapsam = sorgu.get('kapsam') ?? 'hepsi';
     const oncelik = sorgu.get('oncelik');
-    if (durum !== null && !Object.hasOwn(DURUM_ADLARI, durum)) {
+    if (durum !== null && !Object.hasOwn(TALEP_DURUM_ADLARI, durum)) {
       return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
     }
     if (!['hepsi', 'benim', 'atanmamis'].includes(kapsam)) {
@@ -561,16 +561,18 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     const gorunen = crmDeposu()
       .talepler.filter((t) => gorunur(b, t))
       .map(talepSatiri);
-    const suzulen = gorunen.filter(
+    const aranan = gorunen.filter(
       (t) =>
         (kapsam === 'hepsi' ||
           (kapsam === 'benim' ? t.sorumlu_kodu === ben : t.sorumlu_kodu === null)) &&
         (oncelik === null || t.oncelik === oncelik) &&
         (ara === '' || [t.konu, t.musteri_adi, t.kod].some((alan) => kucuk(alan).includes(ara))),
     );
+    const suzulen = suz('talep', sorgu, aranan.sort(sirala));
+    if (suzulen instanceof HttpResponse) return suzulen;
     const sayfa = sayfala(
       'talep',
-      suzulen.filter((t) => durum === null || t.durum === durum).sort(sirala),
+      suzulen.filter((t) => durum === null || t.durum === durum),
       istek,
     );
     return yanit({
@@ -581,9 +583,9 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
         yanit_bekleyen_sayisi: gorunen.filter((t) => t.bekleyen === 'biz').length,
         sla_gecen_sayisi: gorunen.filter((t) => t.sla_durumu === 'gecti').length,
       },
-      durumlar: (Object.keys(DURUM_ADLARI) as Durum[]).map((kod) => ({
+      durumlar: (Object.keys(TALEP_DURUM_ADLARI) as Durum[]).map((kod) => ({
         kod,
-        ad: DURUM_ADLARI[kod],
+        ad: TALEP_DURUM_ADLARI[kod],
         sayi: suzulen.filter((t) => t.durum === kod).length,
       })),
       ...(sayfa.sayfalama ? { sayfalama: sayfa.sayfalama } : {}),
@@ -666,7 +668,7 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     if (durum === undefined && oncelik === undefined && !sorumluVar) {
       return hata(400, 'alan-eksik', 'Değişecek bilgiyi gönderin.');
     }
-    if (durum !== undefined && !Object.hasOwn(DURUM_ADLARI, String(durum))) {
+    if (durum !== undefined && !Object.hasOwn(TALEP_DURUM_ADLARI, String(durum))) {
       return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
     }
     if (oncelik !== undefined && !Object.hasOwn(crmDeposu().cozumSureleri, String(oncelik))) {
@@ -692,7 +694,7 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     let degisti = false;
     if (yeniDurum !== undefined && yeniDurum !== t.durum) {
       t.durum = yeniDurum;
-      const olay = `durumu “${DURUM_ADLARI[yeniDurum]}” yaptı.`;
+      const olay = `durumu “${TALEP_DURUM_ADLARI[yeniDurum]}” yaptı.`;
       mesajEkle(t.kod, 'olay', ben, `${ben[0]} ${olay}`);
       denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebinin ${olay}`, kayit);
       if (yeniDurum === 'cozuldu') {

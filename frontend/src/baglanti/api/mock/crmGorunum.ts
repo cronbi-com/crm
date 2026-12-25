@@ -6,13 +6,29 @@
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { AY_DESENI, ayEkle, ayMetni, kurus } from './bicim';
-import { acikMi, crmDeposu, gorevGrubu, gorunenFirsatlar, gorunenGorevler, kayitBul } from './crm';
-import { gorunenTalepler, talepTakvimOlaylari } from './crmDestek';
+import {
+  acikMi,
+  crmDeposu,
+  etkinOzelAlanlar,
+  gorevGrubu,
+  gorunenFirsatlar,
+  gorunenGorevler,
+  kayitBul,
+  kullaniciKimligi,
+  listeOzeti,
+  listeSatirlari,
+  suz,
+} from './crm';
+import type { ListeAdi } from '../crmListeIslemleri';
+import { gorunenTalepler, talepSatirlari, talepTakvimOlaylari } from './crmDestek';
+import { listeAdiMi, listeAlanlari, ozelAlanHedefi } from './crmListeAlanlari';
+import { aramaOku, aramayaUyar } from './crmSayfalama';
 import { TALEP_KATEGORILERI, TALEP_ONCELIKLERI } from './crmSema';
 import {
   ADAY_DURUM_ADLARI,
   ASAMALAR,
   KAYIP_NEDENLERI,
+  KAYNAK_ADLARI,
   ZAMAN_KAYITLARI,
   type AdayKaydi,
   type FirsatKaydi,
@@ -348,13 +364,6 @@ function rapor(b: Baglam): Sema<'CrmRapor'> {
 
 type AdayDurumu = Sema<'CrmAdayDurumu'>;
 const ADAY_DURUMLARI = Object.keys(ADAY_DURUM_ADLARI) as AdayDurumu[];
-const KAYNAK_ADLARI: Record<Sema<'CrmAdayKaynagi'>, string> = {
-  'web-formu': 'Web formu',
-  tavsiye: 'Tavsiye',
-  fuar: 'Fuar',
-  telefon: 'Telefon',
-  diger: CRM_KIPI ? 'Diğer ya da belirtilmemiş' : 'Diğer',
-};
 /** Aday hunisinin adımları. Kayıp aday adım değildir. */
 const ADAY_HUNI_ADIMLARI: readonly AdayDurumu[] = ['yeni', 'gorusuluyor', 'uygun', 'donustu'];
 const KURUMSUZ = 'kurumsuz';
@@ -565,6 +574,40 @@ function sayim(b: Baglam, liste: string): Sema<'CrmSayimTablosu'> | null {
   return null;
 }
 
+/** Kullanıcının gördüğü bütün satırlar. Talep listesi destek dosyasından gelir. */
+const butunSatirlar = (b: Baglam, liste: ListeAdi): { kod: string }[] =>
+  liste === 'talep' ? talepSatirlari(b) : listeSatirlari(b, liste);
+
+/** Koşullu filtreden önce ekranda olan satırlar: durum, kapsam, öncelik ve arama uygulanmıştır. */
+function listedekiSatirlar(b: Baglam, liste: ListeAdi, sorgu: URLSearchParams) {
+  const [durum, oncelik, kapsam] = [sorgu.get('durum'), sorgu.get('oncelik'), sorgu.get('kapsam')];
+  const ara = aramaOku(sorgu);
+  const ben = kullaniciKimligi(b);
+  return butunSatirlar(b, liste).filter((satir) => {
+    const s = satir as Record<string, unknown>;
+    const metin = (ad: string) => (typeof s[ad] === 'string' ? s[ad] : null);
+    const kapsamda =
+      liste !== 'talep' ||
+      kapsam === null ||
+      kapsam === 'hepsi' ||
+      s.sorumlu_kodu === (kapsam === 'benim' ? ben : null);
+    return (
+      kapsamda &&
+      (durum === null || !('durum' in s) || s.durum === durum) &&
+      (oncelik === null || !('oncelik' in s) || s.oncelik === oncelik) &&
+      aramayaUyar(ara, ...ARANAN_ALANLAR[liste].map(metin))
+    );
+  });
+}
+const ARANAN_ALANLAR: Record<ListeAdi, readonly string[]> = {
+  aday: ['ad', 'kurum_adi'],
+  firsat: ['ad', 'kurum_adi'],
+  kisi: ['ad', 'kurum_adi'],
+  kurum: ['ad', 'sehir'],
+  gorev: ['baslik', 'kayit_adi'],
+  talep: ['konu', 'musteri_adi', 'kod'],
+};
+
 const LISTE_GECERSIZ = () =>
   hata(400, 'liste-gecersiz', 'Liste listedeki değerlerden biri olmalı.');
 
@@ -572,8 +615,48 @@ export const crmGorunumIsleyicileri: HttpHandler[] = [
   http.get(`${API}/crm/gruplar`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
-    const sonuc = gruplar(b, new URL(request.url).searchParams.get('liste') ?? '');
-    return sonuc ? yanit(sonuc) : LISTE_GECERSIZ();
+    const sorgu = new URL(request.url).searchParams;
+    const liste = sorgu.get('liste') ?? '';
+    const sonuc = gruplar(b, liste);
+    if (!sonuc || !listeAdiMi(liste)) return LISTE_GECERSIZ();
+    if (!sorgu.get('kosul')) return yanit(sonuc);
+    const suzulen = suz(liste, sorgu, butunSatirlar(b, liste));
+    if (suzulen instanceof HttpResponse) return suzulen;
+    const uyanlar = new Set(suzulen.map((s) => s.kod));
+    // Filtreyle boşalan kurum ve şehir sütunu panodan çıkar. Durum ve gün sütunları kalır.
+    const gruplarSuzulu = sonuc.gruplar
+      .map((g) => {
+        const kodlar = g.kayit_kodlari.filter((kod) => uyanlar.has(kod));
+        return { ...g, sayi: kodlar.length, kayit_kodlari: kodlar };
+      })
+      .filter((g) => g.sayi > 0 || liste === 'aday' || liste === 'gorev');
+    return yanit({
+      gruplar: gruplarSuzulu,
+      toplam: gruplarSuzulu.reduce((ara, g) => ara + g.sayi, 0),
+    } satisfies Sema<'CrmGrupListesi'>);
+  }),
+
+  http.get(`${API}/crm/liste-alanlari`, ({ request }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const liste = new URL(request.url).searchParams.get('liste') ?? '';
+    if (!listeAdiMi(liste)) return hata(400, 'liste-gecersiz', 'Liste bulunamadı.');
+    const hedef = ozelAlanHedefi(liste);
+    return yanit({
+      liste,
+      alanlar: listeAlanlari(liste, butunSatirlar(b, liste), hedef ? etkinOzelAlanlar(hedef) : []),
+    } satisfies Sema<'CrmListeAlanlari'>);
+  }),
+
+  http.get(`${API}/crm/liste-ozeti`, ({ request }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const sorgu = new URL(request.url).searchParams;
+    const liste = sorgu.get('liste') ?? '';
+    if (!listeAdiMi(liste)) return hata(400, 'liste-gecersiz', 'Liste bulunamadı.');
+    const ozet = listeOzeti(liste, sorgu, listedekiSatirlar(b, liste, sorgu));
+    if (ozet instanceof HttpResponse) return ozet;
+    return yanit({ liste, ...ozet } satisfies Sema<'CrmListeOzeti'>);
   }),
 
   http.get(`${API}/crm/aday-hunisi`, () => {

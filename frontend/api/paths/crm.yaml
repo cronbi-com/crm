@@ -1,3 +1,103 @@
+liste_alanlari:
+  get:
+    operationId: crmListeAlanlariniGetir
+    tags:
+      - crm
+    summary: Bir listenin alanlarını getirir.
+    description: >-
+      Filtre penceresi, sütun sıralaması ve sütun seçimi bu alanları kullanır. Şirketin açık özel alanları da listededir.
+      Sorumlu ve şehir gibi seçenekler yalnız kullanıcının gördüğü kayıtlardan toplanır.
+    parameters:
+      - name: liste
+        in: query
+        required: true
+        description: Alanları istenen liste.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmListeAdi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmListeAlanlari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+liste_ozeti:
+  get:
+    operationId: crmListeOzetiniGetir
+    tags:
+      - crm
+    summary: Filtre penceresinin kayıt sayılarını getirir.
+    description: >-
+      Her seçeneğin yanında, o seçilince gelecek kayıt sayısı vardır. Bir alanın sayısı öteki alanların filtresine uyar,
+      kendi filtresine uymaz. Sayılar yalnız kullanıcının gördüğü kayıtlardan çıkar.
+      `durum`, `ara`, `kapsam` ve `oncelik` ekrandaki listenin seçimleridir. Listede olmayan seçim yok sayılır.
+    parameters:
+      - name: liste
+        in: query
+        required: true
+        description: Özeti istenen liste.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmListeAdi
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - name: durum
+        in: query
+        required: false
+        description: Listenin durum seçimi. Aday, görev ve talep listesinde kullanılır.
+        schema:
+          type: string
+          maxLength: 40
+      - name: ara
+        in: query
+        required: false
+        description: Listenin arama kutusundaki metin.
+        schema:
+          type: string
+          maxLength: 80
+      - name: kapsam
+        in: query
+        required: false
+        description: Talep listesinin kapsam seçimi.
+        schema:
+          type: string
+          enum:
+            - hepsi
+            - benim
+            - atanmamis
+      - name: oncelik
+        in: query
+        required: false
+        description: Talep listesinin öncelik seçimi.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmTalepOnceligi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmListeOzeti
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 adaylar:
   get:
     operationId: crmAdaylariGetir
@@ -24,6 +124,8 @@ adaylar:
           maxLength: 80
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - $ref: ../openapi.yaml#/components/parameters/CrmSirala
     responses:
       '200':
         description: Başarılı yanıt.
@@ -176,6 +278,8 @@ firsatlar:
           maxLength: 80
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - $ref: ../openapi.yaml#/components/parameters/CrmSirala
     responses:
       '200':
         description: Başarılı yanıt.
@@ -322,6 +426,8 @@ kisiler:
           maxLength: 80
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - $ref: ../openapi.yaml#/components/parameters/CrmSirala
     responses:
       '200':
         description: Başarılı yanıt.
@@ -436,6 +542,8 @@ kurumlar:
           maxLength: 80
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - $ref: ../openapi.yaml#/components/parameters/CrmSirala
     responses:
       '200':
         description: Başarılı yanıt.
@@ -561,6 +669,8 @@ gorevler:
           maxLength: 80
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - $ref: ../openapi.yaml#/components/parameters/CrmSirala
     responses:
       '200':
         description: Başarılı yanıt.
@@ -1671,6 +1781,21 @@ disa_aktar:
           enum:
             - csv
             - xlsx
+      - name: durum
+        in: query
+        required: false
+        description: Ekrandaki aday listesinin durum süzgeci. Öteki listelerde kullanılmaz.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmAdayDurumu
+      - name: ara
+        in: query
+        required: false
+        description: Ekrandaki listede aranan metin. Dosyaya yalnız bulunan kayıtlar yazılır.
+        schema:
+          type: string
+          maxLength: 80
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - $ref: ../openapi.yaml#/components/parameters/CrmSirala
     responses:
       '200':
         description: >-
@@ -2114,6 +2239,8 @@ destek_talepler:
           maxLength: 80
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
       - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - $ref: ../openapi.yaml#/components/parameters/CrmSirala
     responses:
       '200':
         description: Başarılı yanıt.
@@ -2937,6 +3064,7 @@ gruplar:
     description: >-
       Sunucu görünen kayıtları gruplar ve sayar. Adaylar duruma, kişiler kuruma, kurumlar şehre göre
       gruplanır. Pano görünümü bu grupları sütun olarak çizer.
+      `kosul` verilirse yalnız filtreye uyan kayıtlar sayılır.
     parameters:
       - name: liste
         in: query
@@ -2949,6 +3077,7 @@ gruplar:
             - kisi
             - kurum
             - gorev
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
     responses:
       '200':
         description: Başarılı yanıt.

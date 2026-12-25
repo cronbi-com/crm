@@ -21,25 +21,28 @@ import {
   hareketEkle,
   kayitAlanlariniDogrula,
   kurumBul,
+  listeSatirlari,
   ozelDegerleriOku,
   ozelDegerMetni,
   ozelHucre,
   sonrakiKod,
+  suz,
   yazanBaglami,
 } from './crm';
+import { aramaOku } from './crmSayfalama';
 import { excelYaz } from './crmExcelYaz';
 import { ADAY_DURUM_ADLARI, ASAMALAR } from './crmVeri';
 import type { OzelAlanKaydi } from './crmYonetimVeri';
 import { ortakHaritasi } from './veri';
 import type { Sema } from './tipler';
-import { API, baglamAl, gorebilir, hata, yanit, type Baglam } from './yardimci';
+import { API, baglamAl, gorebilir, hata, yanit, type Baglam, type OrnekYanit } from './yardimci';
 
 type Hucre = string | number | null | undefined;
 
 const FORMUL = /^[=+\-@\t\r]/;
 
 /** Dışa aktarılan tablo: başlık satırı ve kayıt satırları. CSV ve Excel aynı tabloyu yazar. */
-type Tablo = { basliklar: readonly string[]; satirlar: readonly Hucre[][] };
+type Tablo = { basliklar: readonly string[]; satirlar: Hucre[][] };
 
 /** Formül gibi başlayan metnin başına kesme işareti koyar. Böylece Excel hücreyi çalıştırmaz. */
 const guvenliMetin = (deger: string) => (FORMUL.test(deger) ? `'${deger}` : deger);
@@ -202,6 +205,28 @@ const LISTELER: Record<
     },
   },
 };
+
+type DisaAktarilan = 'aday' | 'firsat' | 'kisi' | 'kurum';
+
+/** Ekrandaki listenin kayıt kodları, ekrandaki sırayla. Hiçbir süzgeç yoksa `null` döner. */
+function ekrandakiKodlar(
+  b: Baglam,
+  tur: DisaAktarilan,
+  sorgu: URLSearchParams,
+): string[] | null | OrnekYanit {
+  if (!['durum', 'ara', 'kosul', 'sirala'].some((ad) => sorgu.get(ad))) return null;
+  const durum = tur === 'aday' ? sorgu.get('durum') : null;
+  if (durum && !Object.hasOwn(ADAY_DURUM_ADLARI, durum)) {
+    return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
+  }
+  const satirlar: { kod: string; durum?: string }[] = listeSatirlari(b, tur, aramaOku(sorgu));
+  const suzulen = suz(
+    tur,
+    sorgu,
+    satirlar.filter((s) => !durum || s.durum === durum),
+  );
+  return Array.isArray(suzulen) ? suzulen.map((s) => s.kod) : suzulen;
+}
 
 const EN_COK_SATIR = 500;
 const EN_COK_SUTUN = 50;
@@ -677,6 +702,16 @@ export const crmAktarimIsleyicileri: HttpHandler[] = [
       return hata(400, 'bicim-gecersiz', 'Dosya biçimini listeden seçin.');
     }
     const tablo = liste.uret(b);
+    const ekrandaki = ekrandakiKodlar(b, tur as DisaAktarilan, sorgu);
+    if (ekrandaki instanceof HttpResponse) return ekrandaki;
+    if (ekrandaki) {
+      // Her satırın ilk hücresi kaydın kodudur.
+      const kodla = new Map(tablo.satirlar.map((satir) => [satir[0], satir]));
+      tablo.satirlar = ekrandaki.flatMap((kod) => {
+        const satir = kodla.get(kod);
+        return satir ? [satir] : [];
+      });
+    }
     // Denetim cümlesi dosya türünü söylemez. İki dosya türünde de aynıdır.
     denetimYaz(b, 'disa-aktarma', `${liste.ad} listesini dışa aktardı.`);
     const govde = bicim === 'xlsx' ? await excel(liste.sayfa, tablo) : csv(tablo);

@@ -37,12 +37,12 @@ export function gorunumAdi(t: TFunction, gorunum: Gorunum): string {
   }
 }
 
-export function gorunumAciklamasi(t: TFunction, gorunum: Gorunum): string {
+export function gorunumAciklamasi(t: TFunction, gorunum: Gorunum): string | undefined {
   switch (gorunum) {
     case 'pano':
       return t('crm:gorunum.aciklama.pano');
     case 'tablo':
-      return t('crm:gorunum.aciklama.tablo');
+      return undefined;
     case 'bolunmus':
       return t('crm:gorunum.aciklama.bolunmus');
     case 'huni':

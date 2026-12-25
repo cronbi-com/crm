@@ -27,7 +27,8 @@
   flex: 0 1 auto;
 }
 
-.alan[data-satir-ici] .etiket {
+.alan[data-satir-ici] .etiket,
+.alan[data-gizli-etiket] .etiket {
   position: absolute;
   inline-size: 1px;
   block-size: 1px;

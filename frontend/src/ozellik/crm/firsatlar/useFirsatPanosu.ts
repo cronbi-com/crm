@@ -12,6 +12,7 @@ import type { EtiketDurumu } from '@/katalog/DurumEtiketi';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
 import { asamaEtiketi, hataMesaji } from '../ortak/model';
+import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
 import {
   useFirsatPanosuSorgusu,
   type AsamaKodu,
@@ -36,6 +37,8 @@ export interface FirsatKarti {
   isZamani: IsZamani | null;
   isGunu: string | null;
   adres: string;
+  /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
+  kayit: Firsat;
 }
 
 export interface AsamaSutunu {
@@ -65,6 +68,7 @@ export function firsatKarti(firsat: Firsat, acik: boolean): FirsatKarti {
     isZamani: firsat.siradaki_is_zamani,
     isGunu: firsat.siradaki_is_tarihi,
     adres: `/crm/firsatlar/${firsat.kod}`,
+    kayit: firsat,
   };
 }
 
@@ -92,8 +96,10 @@ export function useFirsatPanosu() {
   const { t } = useTranslation();
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
   const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
-  const sorgu = useFirsatPanosuSorgusu(oturum !== null);
+  const denetim = useListeDenetimi('firsat', '/crm/firsatlar');
+  const sorgu = useFirsatPanosuSorgusu(oturum !== null, denetim.sorgu);
   const pano = sorgu.data;
+  const sirali = denetim.siralar.length > 0;
 
   const asamalar = useMemo(() => (pano ? sutunlar(t, pano) : []), [pano, t]);
 
@@ -119,6 +125,11 @@ export function useFirsatPanosu() {
 
   return {
     yukleniyor,
+    denetim,
+    yenileniyor: sorgu.isPlaceholderData,
+    toplam: pano && !sorgu.isPlaceholderData ? pano.firsatlar.length : null,
+    filtreHatasi: denetim.filtreHatasiMi(hata),
+    filtredeYok: !sorgu.isPlaceholderData && pano?.firsatlar.length === 0 && denetim.kosul !== null,
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
@@ -131,10 +142,24 @@ export function useFirsatPanosu() {
       acikTutar: ozet && ozet.acik_sayisi > 0 ? ozet.acik_tutar : null,
       kazanilanTutar: ozet && ozet.kazanilan_sayisi > 0 ? ozet.kazanilan_tutar : null,
     },
-    bos: !yukleniyor && sorgu.isSuccess && (pano?.firsatlar.length ?? 0) === 0,
+    bos:
+      !yukleniyor &&
+      sorgu.isSuccess &&
+      !sorgu.isPlaceholderData &&
+      (pano?.firsatlar.length ?? 0) === 0 &&
+      denetim.kosul === null,
     asamalar,
-    /** Bütün fırsatlar, sunucunun sırasıyla. Tablo ve liste görünümü bunu kullanır. */
-    kartlar: useMemo(() => asamalar.flatMap((asama) => asama.kartlar), [asamalar]),
+    /**
+     * Bütün fırsatlar. Tablo ve liste görünümü bunu kullanır.
+     * Kullanıcı sıralama seçtiyse sunucunun sırası geçerlidir. Seçmediyse aşama sırası geçerlidir.
+     */
+    kartlar: useMemo(
+      () =>
+        sirali && pano
+          ? pano.firsatlar.map((firsat) => firsatKarti(firsat, firsat.acik))
+          : asamalar.flatMap((asama) => asama.kartlar),
+      [asamalar, pano, sirali],
+    ),
   };
 }
 

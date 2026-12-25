@@ -1,9 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
-import { VeriGorunumu } from '@/katalog/VeriGorunumu';
-import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { sayi, tarih } from '@/uygulama/bicim';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
@@ -12,6 +9,7 @@ import stiller from '../ortak/crm.module.css';
 import { GorevListesi, kayitAdresi } from '../ortak/GorevListesi';
 import { GrupPanosu } from '../ortak/GrupPanosu';
 import { IsCizelgesi } from '../ortak/IsCizelgesi';
+import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { ListeHunisi } from '../ortak/ListeHunisi';
 import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from '../ortak/model';
 import { KayitKarti } from '../ortak/parcalar';
@@ -19,8 +17,9 @@ import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import type { GorevIslemi } from '../ortak/useGorevIslemi';
-import { useGorevlerSorgusu, type Gorev } from '../sorgular';
+import { useGorevlerSorgusu, type Gorev, type ListeSuzgeciSorgusu } from '../sorgular';
 import type { GorevGorunumu } from './gorunumler';
+import type { GorevlerModeli } from './useGorevler';
 import { useGorevTasima } from './useGorevTasima';
 
 /** Görevin gününü anlatan cümle. Tamamlanan görevde "Tamamlandı" yazar. */
@@ -41,49 +40,9 @@ function DurumRozeti({ gorev }: { gorev: Gorev }) {
   );
 }
 
-function Tablo({ gorevler }: { gorevler: readonly Gorev[] }) {
-  const { t } = useTranslation();
-  const model = useMemo<VeriModeli<Gorev>>(
-    () => ({
-      sutunlar: [
-        {
-          anahtar: 'gorev',
-          baslik: t('crm:gorevler.tablo.gorev'),
-          deger: (s) => s.baslik,
-          tur: 'metin',
-          birincil: true,
-        },
-        {
-          anahtar: 'gun',
-          baslik: t('crm:gorevler.tablo.gun'),
-          deger: (s) => tarih(s.bitis_tarihi),
-        },
-        {
-          anahtar: 'durum',
-          baslik: t('crm:gorevler.tablo.durum'),
-          deger: (s) => <DurumRozeti gorev={s} />,
-          tur: 'durum',
-        },
-        { anahtar: 'kayit', baslik: t('crm:gorevler.tablo.kayit'), deger: (s) => s.kayit_adi },
-        {
-          anahtar: 'sorumlu',
-          baslik: t('crm:gorevler.tablo.sorumlu'),
-          deger: (s) => s.sorumlu_adi,
-        },
-        {
-          anahtar: 'takvim',
-          baslik: t('crm:gorevler.tablo.takvim'),
-          deger: (s) => (s.takvimde ? t('crm:gorevler.takvimde') : t('crm:gorevler.takvimdeDegil')),
-        },
-      ],
-      satirlar: [...gorevler],
-      satirAnahtari: (s) => s.kod,
-      satirBaglantisi: (s) => kayitAdresi(s.kayit_turu, s.kayit_kodu),
-    }),
-    [gorevler, t],
-  );
-  return <VeriGorunumu model={model} baslik={t('crm:gorevler.tablo.baslik')} aiDugmesi={false} />;
-}
+const HUCRELER: Hucreler<Gorev> = {
+  zaman: (gorev) => <DurumRozeti gorev={gorev} />,
+};
 
 /** Bir görevin kartı. Başlık görevin bağlı olduğu kaydı açar. */
 function GorevKarti({
@@ -114,9 +73,9 @@ function GorevKarti({
  * Görev panosu. Sütunları ve sayıları sunucu verir: gecikmiş, bugün, sonra ve tamamlandı.
  * Pano açık ve tamamlanan görevlerin hepsini gösterir. Bu yüzden görevleri kendisi ister.
  */
-function PanoGorunumu({ yazabilir }: { yazabilir: boolean }) {
+function PanoGorunumu({ yazabilir, suzgec }: { yazabilir: boolean; suzgec: ListeSuzgeciSorgusu }) {
   const { t } = useTranslation();
-  const sorgu = useGorevlerSorgusu(null);
+  const sorgu = useGorevlerSorgusu(null, true, suzgec);
   const tasima = useGorevTasima();
   return (
     <SorguDurumu sorgu={sorgu}>
@@ -125,6 +84,8 @@ function PanoGorunumu({ yazabilir }: { yazabilir: boolean }) {
           liste="gorev"
           etiket={t('crm:gorevler.pano.etiket')}
           kartlar={veri.gorevler}
+          kosul={suzgec.kosul}
+          sirali={Boolean(suzgec.sirala)}
           sayiCumlesi={(adet) => t('crm:gorevler.pano.sayi', { sayi: sayi(adet) })}
           kartCiz={(gorev, suruklenir) => (
             <GorevKarti key={gorev.kod} gorev={gorev} seviye={4} suruklenir={suruklenir} />
@@ -184,24 +145,37 @@ function Ayrinti({ gorev, islem }: { gorev: Gorev | undefined; islem: GorevIslem
 export default function GorevGorunumleri({
   gorunum,
   gorevler,
-  islem,
+  model,
 }: {
   gorunum: Exclude<GorevGorunumu, 'liste'>;
   /** Sayfadaki seçime göre gelen görevler: açık görevler ya da tamamlananlar. */
   gorevler: readonly Gorev[];
-  islem: GorevIslemi;
+  model: GorevlerModeli;
 }) {
   const { t } = useTranslation();
+  const { islem } = model;
   const gunCumlesi = useGunCumlesi();
   switch (gorunum) {
     case 'tablo':
       return (
         <Sayfali satirlar={gorevler} boyut={SAYFA_BOYUTU.tablo} tur="gorev">
-          {(gorunen) => <Tablo gorevler={gorunen} />}
+          {(gorunen) => (
+            <KayitTablosu
+              denetim={model.denetim}
+              baslik={t('crm:gorevler.tablo.baslik')}
+              satirlar={gorunen.map((gorev) => ({
+                kod: gorev.kod,
+                adres: kayitAdresi(gorev.kayit_turu, gorev.kayit_kodu),
+                kayit: gorev,
+              }))}
+              hucreler={HUCRELER}
+              bekliyor={model.yenileniyor}
+            />
+          )}
         </Sayfali>
       );
     case 'pano':
-      return <PanoGorunumu yazabilir={islem.yazabilir} />;
+      return <PanoGorunumu yazabilir={islem.yazabilir} suzgec={model.denetim.sorgu} />;
     case 'bolunmus':
       return (
         <Bolunmus

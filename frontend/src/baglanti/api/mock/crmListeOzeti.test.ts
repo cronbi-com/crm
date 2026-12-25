@@ -1,0 +1,83 @@
+// @vitest-environment node
+/**
+ * Kabul cümlesi: Filtre penceresi her seçeneğin yanında, o seçilince gelecek kayıt sayısını yazar.
+ * Örnekler sunucudaki `crm/test_liste_ozeti.py` dosyasıyla aynıdır.
+ */
+import { describe, expect, it } from 'vitest';
+import type { ListeAlani, ListeKosulu, ListeKurali } from '../crmListeIslemleri';
+import { ozetle, sayiDilimleri } from './crmListeOzeti';
+
+const BUGUN = '2026-12-25';
+const alan = (ad: string, tur: ListeAlani['tur'], kodlar: string[] = []): ListeAlani => ({
+  alan: ad,
+  ad,
+  tur,
+  secenekler: kodlar.map((kod) => ({ kod, ad: kod })),
+  varsayilan: true,
+  ozel: false,
+});
+const ALANLAR = [
+  alan('kurum', 'metin'),
+  alan('asama', 'secim', ['yeni', 'teklif', 'kayip']),
+  alan('tutar', 'tutar'),
+  alan('gun', 'tarih'),
+  alan('acik', 'evet-hayir'),
+];
+const SATIRLAR = [
+  { kurum: 'Akın', asama: 'yeni', tutar: 1000, gun: '2026-12-25', acik: true },
+  { kurum: 'AKIN', asama: 'teklif', tutar: 30000, gun: '2026-12-21', acik: false },
+  { kurum: 'Ege', asama: 'teklif', tutar: 60000, gun: '2026-11-30', acik: true },
+  { kurum: null, asama: 'yeni', tutar: null, gun: null, acik: null },
+];
+function ozet(kosul: ListeKosulu | null = null) {
+  const { toplam, alanlar } = ozetle(ALANLAR, SATIRLAR, kosul, BUGUN);
+  const bul = (ad: string) => {
+    const bu = alanlar.find((a) => a.alan === ad);
+    if (!bu) throw new Error(ad);
+    return bu;
+  };
+  const sayilar = (ad: string) =>
+    Object.fromEntries(bul(ad).degerler.map((d) => [d.kod, d.sayi] as const));
+  return { toplam, bul, sayilar };
+}
+const TEKLIF: ListeKurali = { alan: 'asama', islem: 'biri', deger: ['teklif'] };
+
+describe('liste özeti', () => {
+  it('filtre yokken bütün kayıtları sayar', () => {
+    const o = ozet();
+    expect(o.toplam).toBe(4);
+    expect(o.sayilar('asama')).toEqual({ yeni: 2, teklif: 2, kayip: 0 });
+    expect(o.sayilar('acik')).toEqual({ evet: 2, hayir: 1 });
+    expect(o.sayilar('kurum')).toEqual({ Akın: 2 });
+    expect(o.sayilar('gun')).toMatchObject({ bugun: 1, 'bu-hafta': 2, 'gecen-ay': 1 });
+    expect(o.bul('tutar').bos).toBe(1);
+  });
+
+  it('alan kendi filtresini saymaz, öteki alanlar sayar', () => {
+    const o = ozet({ bag: 've', kurallar: [TEKLIF] });
+    expect(o.toplam).toBe(2);
+    expect(o.sayilar('asama')).toEqual({ yeni: 2, teklif: 2, kayip: 0 });
+    expect(o.sayilar('acik')).toEqual({ evet: 1, hayir: 1 });
+    expect([o.bul('asama').kayit, o.bul('acik').kayit]).toEqual([4, 2]);
+  });
+
+  it('“ya da” filtresinde bütün sayılar filtreye uyan kayıtlardandır', () => {
+    const o = ozet({
+      bag: 'veya',
+      kurallar: [TEKLIF, { alan: 'tutar', islem: 'en-cok', deger: 1000 }],
+    });
+    expect(o.toplam).toBe(3);
+    expect(o.sayilar('asama')).toEqual({ yeni: 1, teklif: 2, kayip: 0 });
+  });
+
+  it('az sayıda farklı sayı tek tek, çok sayı yuvarlak sınırlarla gelir', () => {
+    expect(sayiDilimleri([3, 1, 3])).toEqual([
+      [1, 1],
+      [3, 3],
+    ]);
+    const dilimler = sayiDilimleri([1200, 8000, 15000, 42000, 64000, 96000, 150000]);
+    expect(dilimler[0]?.[0]).toBeNull();
+    expect(dilimler.at(-1)?.[1]).toBeNull();
+    dilimler.slice(1).forEach(([bas], i) => expect(bas).toBe(dilimler[i]?.[1]));
+  });
+});

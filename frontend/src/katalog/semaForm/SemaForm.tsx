@@ -18,7 +18,11 @@ import {
 import stiller from './SemaForm.module.css';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { secenekSayisiniSay, useAcilirYerlesimi } from '@/katalog/MarkaliSecim/acilirYerlesimi';
+import { sayiyiOku } from '@/uygulama/bicim';
 import { tanim } from './tanim';
+
+/** Türkçede nokta binleri ayırır. `50.000` yazan kullanıcı elli bin demek ister. */
+const TURKCE_SAYI = { decimalSeparator: ',', parser: sayiyiOku };
 
 /** Formun bir başlığı ve başlığın altındaki alan adları. */
 export interface SemaFormGrubu {
@@ -196,9 +200,9 @@ function kontrolKur(sema: JsonSema, t: Ceviri): ReactElement {
     case 'adres':
       return <Input type="url" inputMode="url" className={stiller.kontrol} />;
     case 'sayi':
-      return <InputNumber decimalSeparator="," className={stiller.kontrol} />;
+      return <InputNumber {...TURKCE_SAYI} className={stiller.kontrol} />;
     case 'tamSayi':
-      return <InputNumber decimalSeparator="," precision={0} className={stiller.kontrol} />;
+      return <InputNumber {...TURKCE_SAYI} precision={0} className={stiller.kontrol} />;
     case 'secim':
       return (
         <SecimAlani

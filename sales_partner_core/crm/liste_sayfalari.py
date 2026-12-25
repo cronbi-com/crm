@@ -21,19 +21,32 @@ Arama metni hiçbir sorguya yazılmaz. Sorgulara yalnız kayıt adları girdi ol
 Destek talepleri bu yolu kullanmaz. Talebin görme kuralı bellekte çalışır. Talep listesi eski işlevden gelir ve
 sayfası o listeden kesilir. Yanıt küçülür, okuma maliyeti aynı kalır.
 
+Koşullu filtre ve sütun sıralaması `kosul` ve `sirala` değerleriyle gelir: `liste_alanlari.py`.
+İkisi de satırlara bellekte uygulanır. Durum süzgeci ve arama ile birlikte çalışırlar.
+Aday listesinde dizine filtrenin istediği alanlar da eklenir. Öteki listelerde filtre bütün satırlara uygulanır.
+Sayılar: `sayfalama.toplam` filtreye uyan kayıtları sayar. `ozet` filtreye bağlı değildir.
+
 Bütün işlevler yalnız okur.
 """
 
 import frappe
-from frappe.query_builder.functions import Count, Date, IfNull, Min
+from frappe.query_builder.functions import Count, Date, IfNull, Max, Min
 from pypika import Order
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import destek, kayitlar, sayfalama
-from sales_partner_core.crm.depo import BELIRTILMEDI, Depo, tr_anahtar
+from sales_partner_core.crm import destek, kayitlar, liste_alanlari, liste_ozeti, sayfalama
+from sales_partner_core.crm.depo import BELIRTILMEDI, VARSAYILAN_KAYNAK, Depo, gun, tr_anahtar
+from sales_partner_core.crm.ozel_alan import degerleri_oku
 from sales_partner_core.crm.ozet_sorgulari import GOREV, Sorgular, dolu, kayit_adi, okuma_izni
-from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI, GORUSME_TURLERI, KAYIT_SINIRI, KAYIT_TURLERI, TABLOLAR
+from sales_partner_core.crm.sabitler import (
+    ADAY_DURUM_ADLARI,
+    GORUSME_TURLERI,
+    KAYIT_SINIRI,
+    KAYIT_TURLERI,
+    TABLOLAR,
+    TALEP_DURUM_ADLARI,
+)
 
 BAGLI_TABLOLAR = (GOREV, "FCRM Note")
 KAPALI_GOREV_DURUMLARI = ("Canceled", "Done")
@@ -116,10 +129,27 @@ def _ad_sirasi(k: dict):
     return (tr_anahtar(k["ad"]), k["kod"])
 
 
+def _ara(dizin: list[dict], aranan: str, alanlar: tuple[str, ...], sira) -> list[dict]:
+    """Dizinde arar ve bulunanları listenin kendi sırasına dizer."""
+    return sorted((k for k in dizin if sayfalama.aramaya_uyar(aranan, *(k[a] for a in alanlar))), key=sira)
+
+
+def _kes(liste: str, sirali: list[dict], istek: tuple[int, int] | None) -> tuple[list[dict], dict]:
+    """Sayfayı keser. `(sayfanın satırları, yanıta eklenen alanlar)` döner. Sayfa istenmediyse eklenen alan yoktur."""
+    secilen, bilgi = sayfalama.sayfala(liste, sirali, istek)
+    return secilen, {} if bilgi is None else {"sayfalama": bilgi}
+
+
 def _sayfa(liste: str, dizin: list[dict], istek: tuple[int, int], aranan: str, alanlar: tuple[str, ...], sira) -> tuple[list[dict], dict]:
     """Dizini arar, sıralar ve sayfayı keser. `(sayfanın dizin satırları, sayfa bilgisi)` döner."""
-    bulunan = sorted((k for k in dizin if sayfalama.aramaya_uyar(aranan, *(k[a] for a in alanlar))), key=sira)
+    bulunan = _ara(dizin, aranan, alanlar, sira)
     return sayfalama.dilim(bulunan, istek), sayfalama.sayfa_bilgisi(liste, len(bulunan), istek)
+
+
+def _suzulmus(b: Baglam, liste: str, satirlar: list[dict], kosul, sirala) -> list[dict]:
+    """Koşullu filtreyi ve sütun sıralamasını listenin bütün satırlarına uygular."""
+    suzgec = liste_alanlari.suzgec_oku(Depo(b), liste, kosul, sirala)
+    return suzgec.uygula(satirlar) if suzgec else satirlar
 
 
 def _satirlar(kayitlar_: list[dict], secilen: list[dict], satir) -> list[dict]:
@@ -158,6 +188,51 @@ def aday_dizini(d: Depo, s: Sorgular, is_gunu: bool = True) -> list[dict]:
     ]
 
 
+def _son_gorusmeler():
+    """Adayların son görüşme günleri. Alt sorgu `(kayit, gun)` döner."""
+    h = frappe.qb.DocType("SP CRM Hareket")
+    return (
+        frappe.qb.from_(h)
+        .select(h.belge_adi.as_("kayit"), Max(h.tarih).as_("gun"))
+        .where((h.belge_turu == "CRM Lead") & h.tur.isin(list(GORUSME_TURLERI)))
+        .groupby(h.belge_adi)
+    ).as_("gorusme")
+
+
+def aday_suzgec_dizini(d: Depo, s: Sorgular) -> list[dict]:
+    """Aday dizini ve filtrenin sorabildiği öteki alanlar. Alanların adı ve değeri `kayitlar.aday_satiri` ile aynıdır."""
+    t, olcut = s.kapsam.kayit("CRM Lead")
+    gorusme = _son_gorusmeler()
+    sorgu = frappe.qb.from_(t).left_join(gorusme).on(gorusme.kayit == t.name)
+    sorgu = sorgu.select(
+        t.name, t.mobile_no, t.email, t.source, t.lead_owner, t.creation, t.sp_son_temas, t.sp_ihtiyac, t.sp_ozel, gorusme.gun
+    ).where(olcut)  # fmt: skip
+    ekler = {x.name: x for x in _en_yeniler(sorgu, t).run(as_dict=True)}
+    kaynaklar = {k.name: k.sp_kod for k in d.kaynak_kayitlari if k.sp_kod}
+    d.kisi_rehberi.adlari_yukle({x.lead_owner for x in ekler.values() if x.lead_owner})
+    sonuc = []
+    for a in aday_dizini(d, s):
+        x = ekler.get(a["_ad"])
+        if x is None:
+            continue
+        temaslar = [g for g in (gun(x.sp_son_temas), gun(x.gun)) if g]
+        sonuc.append(
+            {
+                **a,
+                "siradaki_is_tarihi": a["gun"],
+                "telefon": x.mobile_no or None,
+                "eposta": x.email or None,
+                "kaynak": kaynaklar.get(x.source, VARSAYILAN_KAYNAK),
+                "sahip_adi": d.kisi_rehberi.ad(x.lead_owner),
+                "kayit_tarihi": gun(x.creation),
+                "son_temas_tarihi": max(temaslar) if temaslar else None,
+                "ihtiyac": x.sp_ihtiyac or None,
+                "_ozel": degerleri_oku(x.sp_ozel),
+            }
+        )
+    return sonuc
+
+
 def gorusulmemis_aday_sayisi(b: Baglam) -> int:
     """Durumu "yeni" olan ve henüz görüşülmeyen adayların sayısı. Kayıtlar okunmaz, veritabanı sayar."""
     d, s = _sorgular(b, "CRM Lead")
@@ -172,18 +247,20 @@ def gorusulmemis_aday_sayisi(b: Baglam) -> int:
     return frappe.qb.from_(t).select(Count(t.name)).where(kosul).run()[0][0]
 
 
-def aday_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+def aday_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None) -> dict:
     """`GET /crm/adaylar`. Özet görünen bütün açık adayları sayar. Süzgece, aramaya ve sayfaya bağlı değildir."""
     if durum is not None and durum not in ADAY_DURUM_ADLARI:
         raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
     istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
-    if istek is None:
+    if istek is None and not kosul and not sirala:
         govde = kayitlar.aday_listesi(b, durum)
         govde["adaylar"] = [a for a in govde["adaylar"] if sayfalama.aramaya_uyar(aranan, a["ad"], a["kurum_adi"])]
         return govde
     d, s = _sorgular(b, "CRM Lead")
-    dizin = aday_dizini(d, s)
-    secilen, bilgi = _sayfa("aday", [a for a in dizin if durum is None or a["durum"] == durum], istek, aranan, ("ad", "kurum_adi"), _is_sirasi)
+    suzgec = liste_alanlari.suzgec_oku(d, "aday", kosul, sirala)
+    dizin = aday_suzgec_dizini(d, s) if suzgec else aday_dizini(d, s)
+    bulunan = _ara([a for a in dizin if durum is None or a["durum"] == durum], aranan, ("ad", "kurum_adi"), _is_sirasi)
+    secilen, ek = _kes("aday", suzgec.uygula(bulunan) if suzgec else bulunan, istek)
     d.sec({"CRM Lead": {a["_ad"] for a in secilen}})
     acik = [a for a in dizin if a["durum"] not in ("kayip", "donustu")]
     return {
@@ -193,7 +270,7 @@ def aday_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ar
             "bugun_is": len([a for a in acik if a["gun"] == d.bugun]),
             "gecikmis_is": len([a for a in acik if a["gun"] and a["gun"] < d.bugun]),
         },
-        "sayfalama": bilgi,
+        **ek,
     }
 
 
@@ -233,13 +310,18 @@ def _firsat_kisileri(firsatlar: set) -> list:
     return sorgu.where((bag.parenttype == "CRM Deal") & bag.parent.isin(sorted(firsatlar))).limit(KAYIT_SINIRI).run(as_dict=True)
 
 
-def firsat_panosu(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+def firsat_panosu(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None) -> dict:
     """`GET /crm/firsatlar`. Aşamalar ve özet görünen bütün fırsatları sayar. Aramaya ve sayfaya bağlı değildir."""
     istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
-    if istek is None:
+    if istek is None or kosul or sirala:
         govde = kayitlar.firsat_panosu(b)
         govde["firsatlar"] = [f for f in govde["firsatlar"] if sayfalama.aramaya_uyar(aranan, f["ad"], f["kurum_adi"])]
-        return govde
+        satirlar = _suzulmus(b, "firsat", govde["firsatlar"], kosul, sirala)
+        if kosul:
+            # Pano sütunlarının sayısı ve toplamı filtreye uyan fırsatları sayar.
+            govde["asamalar"] = kayitlar.asama_ozeti(Depo(b), satirlar)
+        govde["firsatlar"], sayfa_alani = _kes("firsat", satirlar, istek)
+        return {**govde, **sayfa_alani}
     d, s = _sorgular(b, "CRM Deal")
     dizin = firsat_dizini(d, s)
     secilen, bilgi = _sayfa("firsat", dizin, istek, aranan, ("ad", "kurum_adi"), _is_sirasi)
@@ -285,13 +367,15 @@ def kisi_dizini(s: Sorgular) -> list[dict]:
     ]
 
 
-def kisi_listesi(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+def kisi_listesi(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None) -> dict:
     """`GET /crm/kisiler`. Kişiler ada göre, adlar eşitse koda göre sıralanır."""
     istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
-    if istek is None:
+    if istek is None or kosul or sirala:
         govde = kayitlar.kisi_listesi(b)
         govde["kisiler"] = [k for k in govde["kisiler"] if sayfalama.aramaya_uyar(aranan, k["ad"], k["kurum_adi"])]
-        return govde
+        satirlar = _suzulmus(b, "kisi", govde["kisiler"], kosul, sirala)
+        govde["kisiler"], sayfa_alani = _kes("kisi", satirlar, istek)
+        return {**govde, **sayfa_alani}
     d, s = _sorgular(b, "Contact")
     secilen, bilgi = _sayfa("kisi", kisi_dizini(s), istek, aranan, ("ad", "kurum_adi"), _ad_sirasi)
     adlar = {k["_ad"] for k in secilen}
@@ -326,13 +410,15 @@ def _kuruma_bagli(tablo: str, alan: str, kurumlar: set) -> set:
     return {x[0] for x in frappe.qb.from_(t).select(t.name).where(dolu(t.sp_kod) & t[alan].isin(sorted(kurumlar))).limit(KAYIT_SINIRI).run()}
 
 
-def kurum_listesi(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+def kurum_listesi(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None) -> dict:
     """`GET /crm/kurumlar`. Kurumlar ada göre, adlar eşitse koda göre sıralanır."""
     istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
-    if istek is None:
+    if istek is None or kosul or sirala:
         govde = kayitlar.kurum_listesi(b)
         govde["kurumlar"] = [k for k in govde["kurumlar"] if sayfalama.aramaya_uyar(aranan, k["ad"], k["sehir"])]
-        return govde
+        satirlar = _suzulmus(b, "kurum", govde["kurumlar"], kosul, sirala)
+        govde["kurumlar"], sayfa_alani = _kes("kurum", satirlar, istek)
+        return {**govde, **sayfa_alani}
     d, s = _sorgular(b, "CRM Organization")
     secilen, bilgi = _sayfa("kurum", kurum_dizini(s), istek, aranan, ("ad", "sehir"), _ad_sirasi)
     adlar = {k["_ad"] for k in secilen}
@@ -369,15 +455,17 @@ def gorev_dizini(s: Sorgular) -> list[dict]:
     ]
 
 
-def gorev_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None) -> dict:
+def gorev_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None) -> dict:
     """`GET /crm/gorevler`. Özet görünen bütün açık görevleri sayar. Süzgece, aramaya ve sayfaya bağlı değildir."""
     if durum is not None and durum not in kayitlar.GOREV_DURUMLARI:
         raise ApiHatasi(400, "durum-gecersiz", "Durum acik ya da tamamlandi olmalı.")
     istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
-    if istek is None:
+    if istek is None or kosul or sirala:
         govde = kayitlar.gorev_listesi(b, durum)
         govde["gorevler"] = [g for g in govde["gorevler"] if sayfalama.aramaya_uyar(aranan, g["baslik"], g["kayit_adi"])]
-        return govde
+        satirlar = _suzulmus(b, "gorev", govde["gorevler"], kosul, sirala)
+        govde["gorevler"], sayfa_alani = _kes("gorev", satirlar, istek)
+        return {**govde, **sayfa_alani}
     d, s = _sorgular(b, GOREV)
     dizin = gorev_dizini(s)
     suzulen = [g for g in dizin if durum is None or g["durum"] == durum]
@@ -398,13 +486,85 @@ def gorev_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, a
 # --- Destek talepleri -----------------------------------------------------------------------
 
 
-def talep_listesi(b: Baglam, durum, kapsam, oncelik, ara, sayfa=None, sayfa_boyutu=None) -> dict:
-    """`GET /crm/destek/talepler`. Özet ve durum sayıları sayfaya bağlı değildir.
+def talep_listesi(b: Baglam, durum, kapsam, oncelik, ara, sayfa=None, sayfa_boyutu=None, kosul=None, sirala=None) -> dict:
+    """`GET /crm/destek/talepler`. Özet sayfaya ve koşullu filtreye bağlı değildir.
 
     Liste eski işlevden gelir: görme kuralı, süzgeçler, arama ve sıra orada uygulanır. Sayfa o listeden kesilir.
+    Koşullu filtre varsa durum sayıları filtreye uyan talepleri sayar. Bu yüzden durum en son süzülür.
     """
     istek, _ = _hazirla(b, sayfa, sayfa_boyutu, None)
-    govde = destek.talep_listesi(b, durum, kapsam, oncelik, ara)
-    if istek is None:
-        return govde
-    return {**govde, "talepler": sayfalama.dilim(govde["talepler"], istek), "sayfalama": sayfalama.sayfa_bilgisi("talep", len(govde["talepler"]), istek)}
+    if kosul:
+        if durum is not None and durum not in TALEP_DURUM_ADLARI:
+            raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
+        govde = destek.talep_listesi(b, None, kapsam, oncelik, ara)
+        satirlar = _suzulmus(b, "talep", govde["talepler"], kosul, sirala)
+        govde["durumlar"] = [{**x, "sayi": len([t for t in satirlar if t["durum"] == x["kod"]])} for x in govde["durumlar"]]
+        satirlar = [t for t in satirlar if durum is None or t["durum"] == durum]
+    else:
+        govde = destek.talep_listesi(b, durum, kapsam, oncelik, ara)
+        satirlar = _suzulmus(b, "talep", govde["talepler"], None, sirala)
+    govde["talepler"], sayfa_alani = _kes("talep", satirlar, istek)
+    return {**govde, **sayfa_alani}
+
+
+# --- Alanlar ve kodlar ----------------------------------------------------------------------
+
+
+def _butun_satirlar(b: Baglam, d: Depo, liste: str) -> list[dict]:
+    """Listenin görünen bütün satırları. Aday satırı dizinden gelir: seçenekler ve kodlar için yeterlidir."""
+    if liste == "aday":
+        okuma_izni("CRM Lead")
+        return aday_suzgec_dizini(d, Sorgular(d, d.bugun))
+    is_, alan = {
+        "firsat": (kayitlar.firsat_panosu, "firsatlar"),
+        "kisi": (kayitlar.kisi_listesi, "kisiler"),
+        "kurum": (kayitlar.kurum_listesi, "kurumlar"),
+        "gorev": (lambda b: kayitlar.gorev_listesi(b, None), "gorevler"),
+        "talep": (lambda b: destek.talep_listesi(b, None, None, None, None), "talepler"),
+    }[liste]
+    return is_(b)[alan]
+
+
+def liste_alanlari_getir(b: Baglam, liste: str | None) -> dict:
+    """`GET /crm/liste-alanlari`. Listenin süzülen, sıralanan ve sütun olan alanları."""
+    if liste not in liste_alanlari.ALANLAR:
+        raise liste_alanlari.liste_gecersiz()
+    d = Depo(b)
+    alanlar = liste_alanlari.secenekleri_doldur(liste_alanlari.tanimlar(d, liste), _butun_satirlar(b, d, liste))
+    return {"liste": liste, "alanlar": [kayitlar.acik_alanlar(a) for a in alanlar.values()]}
+
+
+def _listedeki_satirlar(b: Baglam, d: Depo, liste: str, durum, ara, kapsam, oncelik) -> list[dict]:
+    """Koşullu filtreden önce ekranda olan satırlar: durum seçimi ve arama uygulanmıştır."""
+    if liste == "talep":
+        return destek.talep_listesi(b, durum, kapsam, oncelik, ara)["talepler"]
+    if liste == "gorev":
+        satirlar = kayitlar.gorev_listesi(b, durum)["gorevler"]
+    else:
+        satirlar = _butun_satirlar(b, d, liste)
+    if liste == "aday" and durum is not None:
+        if durum not in ADAY_DURUM_ADLARI:
+            raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
+        satirlar = [s for s in satirlar if s["durum"] == durum]
+    aranan = sayfalama.arama_oku(ara)
+    alanlar = {"kurum": ("ad", "sehir"), "gorev": ("baslik", "kayit_adi")}.get(liste, ("ad", "kurum_adi"))
+    return [s for s in satirlar if sayfalama.aramaya_uyar(aranan, *(s[a] for a in alanlar))]
+
+
+def liste_ozeti_getir(b: Baglam, liste: str | None, kosul=None, durum=None, ara=None, kapsam=None, oncelik=None) -> dict:
+    """`GET /crm/liste-ozeti`. Filtre penceresinin sayıları: seçeneklerdeki kayıtlar ve filtreye uyan toplam."""
+    if liste not in liste_alanlari.ALANLAR:
+        raise liste_alanlari.liste_gecersiz()
+    d = Depo(b)
+    suzgec = liste_alanlari.suzgec_oku(d, liste, kosul, None)
+    satirlar = _listedeki_satirlar(b, d, liste, durum, ara, kapsam, oncelik)
+    alanlar = liste_alanlari.secenekleri_doldur(liste_alanlari.tanimlar(d, liste), satirlar)
+    ozet = liste_ozeti.ozetle(alanlar, [liste_alanlari.suzulen_degerler(s) for s in satirlar], suzgec.kosul if suzgec else None, d.bugun)
+    return {"liste": liste, **ozet}
+
+
+def suzulen_kodlar(b: Baglam, liste: str, kosul, sirala=None) -> list[str] | None:
+    """Filtreye uyan kayıtların kodları, istenen sırayla. Filtre ve sıralama yoksa `None` döner."""
+    d = Depo(b)
+    suzgec = liste_alanlari.suzgec_oku(d, liste, kosul, sirala)
+    return [x["kod"] for x in suzgec.uygula(_butun_satirlar(b, d, liste))] if suzgec else None

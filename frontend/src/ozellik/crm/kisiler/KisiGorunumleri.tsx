@@ -1,7 +1,4 @@
-import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { VeriGorunumu } from '@/katalog/VeriGorunumu';
-import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { sayi } from '@/uygulama/bicim';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import { Bolunmus } from '../ortak/Bolunmus';
@@ -11,12 +8,14 @@ import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { ListeHunisi } from '../ortak/ListeHunisi';
 import { KayitKarti } from '../ortak/parcalar';
+import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
+import type { Kisi } from '../sorgular';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
 import type { KisiGorunumu } from './gorunumler';
 import { KisiIcerigi } from './KisiSayfasi';
-import { useKisi, type KisiKarti } from './useKisiler';
+import { useKisi, type KisiKarti, type KisiListesiModeli } from './useKisiler';
 
 function Kart({ kart, seviye }: { kart: KisiKarti; seviye?: 3 | 4 }) {
   return (
@@ -27,39 +26,7 @@ function Kart({ kart, seviye }: { kart: KisiKarti; seviye?: 3 | 4 }) {
   );
 }
 
-function Tablo({ kartlar }: { kartlar: readonly KisiKarti[] }) {
-  const { t } = useTranslation();
-  const model = useMemo<VeriModeli<KisiKarti>>(
-    () => ({
-      sutunlar: [
-        {
-          anahtar: 'ad',
-          baslik: t('crm:kisiler.tablo.kisi'),
-          deger: (s) => s.ad,
-          tur: 'metin',
-          birincil: true,
-        },
-        {
-          anahtar: 'gorev',
-          baslik: t('crm:kisiler.tablo.gorev'),
-          deger: (s) => s.gorevCumlesi,
-          tur: 'aciklama',
-        },
-        {
-          anahtar: 'firsat',
-          baslik: t('crm:kisiler.tablo.firsat'),
-          deger: (s) => s.firsatCumlesi,
-          tur: 'aciklama',
-        },
-      ],
-      satirlar: [...kartlar],
-      satirAnahtari: (s) => s.kod,
-      satirBaglantisi: (s) => s.adres,
-    }),
-    [kartlar, t],
-  );
-  return <VeriGorunumu model={model} baslik={t('crm:kisiler.tablo.baslik')} aiDugmesi={false} />;
-}
+const HUCRELER: Hucreler<Kisi> = {};
 
 function Ayrinti({ kod }: { kod: string }) {
   const model = useKisi(kod);
@@ -83,16 +50,25 @@ function Ayrinti({ kod }: { kod: string }) {
  */
 export default function KisiGorunumleri({
   gorunum,
-  kartlar,
+  model,
 }: {
   gorunum: Exclude<KisiGorunumu, 'liste'>;
-  kartlar: readonly KisiKarti[];
+  model: KisiListesiModeli;
 }) {
   const { t } = useTranslation();
+  const { kartlar, denetim } = model;
   if (gorunum === 'tablo') {
     return (
       <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.tablo} tur="kisi">
-        {(gorunen) => <Tablo kartlar={gorunen} />}
+        {(gorunen) => (
+          <KayitTablosu
+            denetim={denetim}
+            baslik={t('crm:kisiler.tablo.baslik')}
+            satirlar={gorunen}
+            hucreler={HUCRELER}
+            bekliyor={model.yenileniyor}
+          />
+        )}
       </Sayfali>
     );
   }
@@ -145,6 +121,8 @@ export default function KisiGorunumleri({
         liste="kisi"
         etiket={t('crm:kisiler.pano.etiket')}
         kartlar={kartlar}
+        kosul={denetim.sorgu.kosul}
+        sirali={denetim.siralar.length > 0}
         sayiCumlesi={(adet) => t('crm:kisiler.pano.sayi', { sayi: sayi(adet) })}
         kartCiz={(kart) => <Kart key={kart.kod} kart={kart} seviye={4} />}
       />

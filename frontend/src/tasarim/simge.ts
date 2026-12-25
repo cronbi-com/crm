@@ -1,0 +1,55 @@
+/**
+ * Liste araçlarının simgeleri. Hepsi Phosphor paketindendir.
+ * Her simge kendi dosyasından alınır. Böylece paketin öteki binlerce simgesi inmez.
+ */
+export type { Icon as Simge } from '@phosphor-icons/react/dist/lib/types';
+export { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
+export { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
+export { ArrowsDownUpIcon } from '@phosphor-icons/react/dist/csr/ArrowsDownUp';
+export { BroomIcon } from '@phosphor-icons/react/dist/csr/Broom';
+export { BuildingsIcon } from '@phosphor-icons/react/dist/csr/Buildings';
+export { CalendarBlankIcon } from '@phosphor-icons/react/dist/csr/CalendarBlank';
+export { CalendarCheckIcon } from '@phosphor-icons/react/dist/csr/CalendarCheck';
+export { CalendarPlusIcon } from '@phosphor-icons/react/dist/csr/CalendarPlus';
+export { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+export { ChatCircleIcon } from '@phosphor-icons/react/dist/csr/ChatCircle';
+export { ChatTextIcon } from '@phosphor-icons/react/dist/csr/ChatText';
+export { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
+export { CheckSquareIcon } from '@phosphor-icons/react/dist/csr/CheckSquare';
+export { CircleIcon } from '@phosphor-icons/react/dist/csr/Circle';
+export { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
+export { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
+export { CoinsIcon } from '@phosphor-icons/react/dist/csr/Coins';
+export { ColumnsIcon } from '@phosphor-icons/react/dist/csr/Columns';
+export { EnvelopeIcon } from '@phosphor-icons/react/dist/csr/Envelope';
+export { FactoryIcon } from '@phosphor-icons/react/dist/csr/Factory';
+export { FlagIcon } from '@phosphor-icons/react/dist/csr/Flag';
+export { FlagCheckeredIcon } from '@phosphor-icons/react/dist/csr/FlagCheckered';
+export { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
+export { HandshakeIcon } from '@phosphor-icons/react/dist/csr/Handshake';
+export { HashIcon } from '@phosphor-icons/react/dist/csr/Hash';
+export { HourglassMediumIcon } from '@phosphor-icons/react/dist/csr/HourglassMedium';
+export { IdentificationBadgeIcon } from '@phosphor-icons/react/dist/csr/IdentificationBadge';
+export { LinkIcon } from '@phosphor-icons/react/dist/csr/Link';
+export { ListChecksIcon } from '@phosphor-icons/react/dist/csr/ListChecks';
+export { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
+export { MapPinIcon } from '@phosphor-icons/react/dist/csr/MapPin';
+export { MegaphoneIcon } from '@phosphor-icons/react/dist/csr/Megaphone';
+export { MoneyIcon } from '@phosphor-icons/react/dist/csr/Money';
+export { NoteIcon } from '@phosphor-icons/react/dist/csr/Note';
+export { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
+export { PhoneIcon } from '@phosphor-icons/react/dist/csr/Phone';
+export { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+export { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
+export { SquareIcon } from '@phosphor-icons/react/dist/csr/Square';
+export { TagIcon } from '@phosphor-icons/react/dist/csr/Tag';
+export { TextTIcon } from '@phosphor-icons/react/dist/csr/TextT';
+export { TimerIcon } from '@phosphor-icons/react/dist/csr/Timer';
+export { ToggleLeftIcon } from '@phosphor-icons/react/dist/csr/ToggleLeft';
+export { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash';
+export { TreeStructureIcon } from '@phosphor-icons/react/dist/csr/TreeStructure';
+export { UserIcon } from '@phosphor-icons/react/dist/csr/User';
+export { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle';
+export { UsersIcon } from '@phosphor-icons/react/dist/csr/Users';
+export { XIcon } from '@phosphor-icons/react/dist/csr/X';
+export { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';

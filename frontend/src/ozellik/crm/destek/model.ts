@@ -87,6 +87,8 @@ export function talepKarti(t: TFunction, talep: Talep) {
       ? t('crm:destek.kart.sorumlu', { ad: talep.sorumlu_adi })
       : t('crm:destek.kart.sorumluYok'),
     surum: talep.surum,
+    /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
+    kayit: talep,
   };
 }
 

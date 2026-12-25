@@ -31,6 +31,7 @@ Sürümler şu kurala göre seçildi:
 | `@ant-design/x` | 2.10.0 | Asistan yüzeyleri için kullanılır. `antd` 6.1.1 ve sonrasını ister. |
 | `@ant-design/x-card` | 2.10.0 | X Cards paketidir. Asistanın yapılı kartlarını çizer. |
 | `@ant-design/icons` | 6.3.4 | `antd` 6 ile uyumlu simge paketidir. |
+| `@phosphor-icons/react` | 2.1.10 | Liste araçlarının simgeleridir. MIT lisanslıdır. |
 | `@tanstack/react-query` | 5.105.3 | Sunucu verisini yönetir. |
 | `@tanstack/react-router` | 1.170.46 | Türlü adresleri ve arama değerlerini yönetir. |
 | `i18next` | 26.7.1 | Çeviri altyapısıdır. |

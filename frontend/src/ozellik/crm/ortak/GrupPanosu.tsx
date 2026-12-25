@@ -13,6 +13,10 @@ export interface GrupPanosuOzellikleri<K extends { kod: string }> {
   /** Sütundaki kayıt sayısını söyleyen cümle. Sayı sunucudan gelir. */
   sayiCumlesi: (sayi: number) => string;
   tasima?: PanoTasima;
+  /** Listenin koşullu filtresi. Sütunların sayısı da bu filtreye uyar. */
+  kosul?: string;
+  /** Kullanıcı sıralama seçtiyse kartlar sütunda listenin sırasıyla durur. */
+  sirali?: boolean;
 }
 
 /**
@@ -27,10 +31,15 @@ export function GrupPanosu<K extends { kod: string }>({
   kartCiz,
   sayiCumlesi,
   tasima,
+  kosul,
+  sirali = false,
 }: GrupPanosuOzellikleri<K>) {
-  const sorgu = useGruplarSorgusu(liste);
+  const sorgu = useGruplarSorgusu(liste, kosul);
   // Kart koduyla bir kez dizinlenir. Böylece büyük listede her sütun bütün kartları yeniden taramaz.
-  const kartHaritasi = useMemo(() => new Map(kartlar.map((kart) => [kart.kod, kart])), [kartlar]);
+  const kartHaritasi = useMemo(
+    () => new Map(kartlar.map((kart, yer) => [kart.kod, { kart, yer }])),
+    [kartlar],
+  );
   return (
     <SorguDurumu sorgu={sorgu}>
       {(veri) => (
@@ -41,10 +50,10 @@ export function GrupPanosu<K extends { kod: string }>({
             kod: grup.kod,
             ad: grup.ad,
             cumleler: <p className={stiller.cumle}>{sayiCumlesi(grup.sayi)}</p>,
-            kartlar: grup.kayit_kodlari.flatMap((kod) => {
-              const kart = kartHaritasi.get(kod);
-              return kart ? [kart] : [];
-            }),
+            kartlar: grup.kayit_kodlari
+              .flatMap((kod) => kartHaritasi.get(kod) ?? [])
+              .sort((x, y) => (sirali ? x.yer - y.yer : 0))
+              .map(({ kart }) => kart),
           }))}
           kartCiz={kartCiz}
           tasima={tasima}

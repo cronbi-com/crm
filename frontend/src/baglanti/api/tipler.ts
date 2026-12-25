@@ -1347,6 +1347,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/liste-alanlari': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bir listenin alanlarını getirir.
+     * @description Filtre penceresi, sütun sıralaması ve sütun seçimi bu alanları kullanır. Şirketin açık özel alanları da listededir. Sorumlu ve şehir gibi seçenekler yalnız kullanıcının gördüğü kayıtlardan toplanır.
+     */
+    get: operations['crmListeAlanlariniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/liste-ozeti': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Filtre penceresinin kayıt sayılarını getirir.
+     * @description Her seçeneğin yanında, o seçilince gelecek kayıt sayısı vardır. Bir alanın sayısı öteki alanların filtresine uyar, kendi filtresine uymaz. Sayılar yalnız kullanıcının gördüğü kayıtlardan çıkar. `durum`, `ara`, `kapsam` ve `oncelik` ekrandaki listenin seçimleridir. Listede olmayan seçim yok sayılır.
+     */
+    get: operations['crmListeOzetiniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/adaylar': {
     parameters: {
       query?: never;
@@ -2636,7 +2676,7 @@ export interface paths {
     };
     /**
      * Bir listenin pano sütunlarını getirir.
-     * @description Sunucu görünen kayıtları gruplar ve sayar. Adaylar duruma, kişiler kuruma, kurumlar şehre göre gruplanır. Pano görünümü bu grupları sütun olarak çizer.
+     * @description Sunucu görünen kayıtları gruplar ve sayar. Adaylar duruma, kişiler kuruma, kurumlar şehre göre gruplanır. Pano görünümü bu grupları sütun olarak çizer. `kosul` verilirse yalnız filtreye uyan kayıtlar sayılır.
      */
     get: operations['crmGruplariGetir'];
     put?: never;
@@ -5752,6 +5792,153 @@ export interface components {
      * @enum {string}
      */
     CrmIsZamani: 'gecikti' | 'bugun' | 'sonra';
+    /**
+     * @description Filtre ve sütun seçimi olan liste.
+     * @enum {string}
+     */
+    CrmListeAdi: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev' | 'talep';
+    /** @description Listenin süzülen, sıralanan ve sütun olarak gösterilen bir alanı. */
+    CrmListeAlani: {
+      /**
+       * @description Alanın listedeki adı. Şirketin özel alanı `ozel.` önekiyle başlar.
+       * @example tutar
+       */
+      alan: string;
+      /** @description Alanın ekranda yazan adı. */
+      ad: string;
+      /**
+       * @description Alanın türü. Hangi koşulların kullanılacağını tür belirler.
+       * @enum {string}
+       */
+      tur: 'metin' | 'sayi' | 'tutar' | 'tarih' | 'secim' | 'evet-hayir';
+      /** @description Seçim alanının seçenekleri, ekrandaki sırayla. Öteki türlerde boştur. */
+      secenekler: components['schemas']['CrmSecenek'][];
+      /** @description Sütun tabloda ilk açılışta görünür mü? */
+      varsayilan: boolean;
+      /** @description Alan şirketin kendi alanı mı? */
+      ozel: boolean;
+    };
+    /** @description Bir listenin bütün alanları. */
+    CrmListeAlanlari: {
+      liste: components['schemas']['CrmListeAdi'];
+      /** @description Alanlar, tablodaki sırayla. */
+      alanlar: components['schemas']['CrmListeAlani'][];
+    };
+    /** @description Bir alanın seçenekleri ve kayıt sayıları. */
+    CrmListeAlanOzeti: {
+      /**
+       * @description Alanın listedeki adı.
+       * @example asama
+       */
+      alan: string;
+      /**
+       * @description Öteki alanların filtresine uyan kayıt sayısı. Seçeneğin payı bu sayıya göre hesaplanır.
+       * @example 10
+       */
+      kayit: number;
+      /** @description Seçim alanında seçenekler, tarih alanında dönemler, evet ya da hayır alanında iki cevap gelir. Metin alanında birden çok kayıtta geçen metinler gelir, en çok altı tane. */
+      degerler: {
+        /**
+         * @description Seçeneğin kodu. Metin alanında metnin kendisidir.
+         * @example teklif
+         */
+        kod: string;
+        /**
+         * @description Bu seçenek seçilince gelecek kayıt sayısı.
+         * @example 3
+         */
+        sayi: number;
+      }[];
+      /** @description Sayı ve tutar alanının aralıkları. İki uç da aralığa girer. */
+      dilimler: {
+        /**
+         * @description Aralığın en küçük değeri. Boşsa alt sınır yoktur.
+         * @example 1000
+         */
+        en_az: number | null;
+        /**
+         * @description Aralığın en büyük değeri. Boşsa üst sınır yoktur.
+         * @example 5000
+         */
+        en_cok: number | null;
+        /**
+         * @description Aralıktaki kayıt sayısı.
+         * @example 4
+         */
+        sayi: number;
+      }[];
+      /**
+       * @description Bu alanı boş olan kayıtların sayısı.
+       * @example 1
+       */
+      bos: number;
+    };
+    /** @description Filtre penceresinin kayıt sayıları. */
+    CrmListeOzeti: {
+      liste: components['schemas']['CrmListeAdi'];
+      /**
+       * @description Filtreye uyan kayıtların sayısı.
+       * @example 6
+       */
+      toplam: number;
+      /** @description Alanların özetleri, tablodaki sırayla. */
+      alanlar: components['schemas']['CrmListeAlanOzeti'][];
+    };
+    /** @description Filtrenin tek kuralı. Örneğin tutar 1.000 sayısından büyük olmalı. */
+    CrmListeKurali: {
+      /** @description Kuralın sorduğu alan. */
+      alan: string;
+      /**
+       * @description Koşul. Metin alanında icerir, icermez, esit, esit-degil, baslar ve biter kullanılır. Sayı ve tutar alanında esit, esit-degil, buyuk, en-az, kucuk, en-cok ve arasinda kullanılır. Tarih alanında donem, gunu, once, sonra, arasinda, son-gun ve gelecek-gun kullanılır. Seçim alanında biri ve hicbiri, evet ya da hayır alanında esit kullanılır. Bos ve dolu bütün türlerde vardır.
+       * @enum {string}
+       */
+      islem:
+        | 'icerir'
+        | 'icermez'
+        | 'esit'
+        | 'esit-degil'
+        | 'baslar'
+        | 'biter'
+        | 'buyuk'
+        | 'en-az'
+        | 'kucuk'
+        | 'en-cok'
+        | 'arasinda'
+        | 'donem'
+        | 'gunu'
+        | 'once'
+        | 'sonra'
+        | 'son-gun'
+        | 'gelecek-gun'
+        | 'biri'
+        | 'hicbiri'
+        | 'bos'
+        | 'dolu';
+      /** @description Aranan değer. Türü alanın türüne ve koşula bağlıdır. Bos ve dolu koşullarında yoktur. */
+      deger?: string | number | boolean | string[] | number[];
+    };
+    /** @description Kendi bağı olan kural grubu. Grubun içinde grup olmaz. */
+    CrmListeKuralGrubu: {
+      /**
+       * @description Ve seçilirse bütün kurallar tutmalıdır. Veya seçilirse birinin tutması yeter.
+       * @enum {string}
+       */
+      bag: 've' | 'veya';
+      /** @description Grubun kuralları. */
+      kurallar: components['schemas']['CrmListeKurali'][];
+    };
+    /** @description Listenin koşullu filtresi. */
+    CrmListeKosulu: {
+      /**
+       * @description Kuralların ve grupların bağı.
+       * @enum {string}
+       */
+      bag: 've' | 'veya';
+      /** @description Kurallar ve kural grupları. */
+      kurallar: (
+        components['schemas']['CrmListeKurali'] | components['schemas']['CrmListeKuralGrubu']
+      )[];
+    };
     /** @description Bir aday. Aday, henüz müşteri olmamış ve satış görüşmesi yapılacak kişidir. */
     CrmAday: {
       /**
@@ -8522,6 +8709,10 @@ export interface components {
     CrmSayfa: number;
     /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
     CrmSayfaBoyutu: number;
+    /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+    CrmKosul: string;
+    /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+    CrmSirala: string;
   };
   requestBodies: never;
   headers: {
@@ -10668,6 +10859,72 @@ export interface operations {
       409: components['responses']['Cakisma'];
     };
   };
+  crmListeAlanlariniGetir: {
+    parameters: {
+      query: {
+        /** @description Alanları istenen liste. */
+        liste: components['schemas']['CrmListeAdi'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmListeAlanlari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmListeOzetiniGetir: {
+    parameters: {
+      query: {
+        /** @description Özeti istenen liste. */
+        liste: components['schemas']['CrmListeAdi'];
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Listenin durum seçimi. Aday, görev ve talep listesinde kullanılır. */
+        durum?: string;
+        /** @description Listenin arama kutusundaki metin. */
+        ara?: string;
+        /** @description Talep listesinin kapsam seçimi. */
+        kapsam?: 'hepsi' | 'benim' | 'atanmamis';
+        /** @description Talep listesinin öncelik seçimi. */
+        oncelik?: components['schemas']['CrmTalepOnceligi'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmListeOzeti'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
   crmAdaylariGetir: {
     parameters: {
       query?: {
@@ -10679,6 +10936,10 @@ export interface operations {
         sayfa?: components['parameters']['CrmSayfa'];
         /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
         sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
       };
       header?: never;
       path?: never;
@@ -10802,6 +11063,10 @@ export interface operations {
         sayfa?: components['parameters']['CrmSayfa'];
         /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
         sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
       };
       header?: never;
       path?: never;
@@ -10924,6 +11189,10 @@ export interface operations {
         sayfa?: components['parameters']['CrmSayfa'];
         /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
         sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
       };
       header?: never;
       path?: never;
@@ -11017,6 +11286,10 @@ export interface operations {
         sayfa?: components['parameters']['CrmSayfa'];
         /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
         sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
       };
       header?: never;
       path?: never;
@@ -11112,6 +11385,10 @@ export interface operations {
         sayfa?: components['parameters']['CrmSayfa'];
         /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
         sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
       };
       header?: never;
       path?: never;
@@ -11932,6 +12209,14 @@ export interface operations {
         tur: 'aday' | 'firsat' | 'kisi' | 'kurum';
         /** @description Dosyanın türü. Verilmezse `csv` sayılır. */
         bicim?: 'csv' | 'xlsx';
+        /** @description Ekrandaki aday listesinin durum süzgeci. Öteki listelerde kullanılmaz. */
+        durum?: components['schemas']['CrmAdayDurumu'];
+        /** @description Ekrandaki listede aranan metin. Dosyaya yalnız bulunan kayıtlar yazılır. */
+        ara?: string;
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
       };
       header?: never;
       path?: never;
@@ -11971,6 +12256,10 @@ export interface operations {
         sayfa?: components['parameters']['CrmSayfa'];
         /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
         sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
       };
       header?: never;
       path?: never;
@@ -13034,6 +13323,8 @@ export interface operations {
       query: {
         /** @description Gruplanacak liste. */
         liste: 'aday' | 'kisi' | 'kurum' | 'gorev';
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
       };
       header?: never;
       path?: never;

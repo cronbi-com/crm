@@ -1,2 +1,2 @@
-export { MarkaliSecim } from './MarkaliSecim';
-export type { MarkaliSecimOzellikleri } from './MarkaliSecim';
+export { MarkaliCokluSecim, MarkaliSecim } from './MarkaliSecim';
+export type { MarkaliCokluSecimOzellikleri, MarkaliSecimOzellikleri } from './MarkaliSecim';

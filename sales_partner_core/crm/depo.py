@@ -17,12 +17,12 @@ import frappe
 from pypika import Order
 
 from sales_partner_core.baglam import Baglam
-from sales_partner_core.bicim import kucuk
+# `tr_anahtar` bu dosyadan da alınır: liste dosyaları sıralama anahtarını depoyla birlikte ister.
+from sales_partner_core.bicim import kucuk, tr_anahtar  # noqa: F401
 from sales_partner_core.crm import sabitler
 from sales_partner_core.crm.sabitler import ASAMALAR, GORUSME_TURLERI, KAYIT_TURLERI, TABLOLAR
 from sales_partner_core.crm.yetki import Kisiler
 
-ALFABE = {harf: sira for sira, harf in enumerate("abcçdefgğhıijklmnoöprsştuüvyz")}
 SIRKET_EKI = re.compile(r"(^|\s)(a\.?\s?ş\.?|ltd\.?\s?şti\.?)(?=\s|$)")
 BELIRTILMEDI = "Belirtilmedi"
 # Eşlemesi olmayan Frappe CRM durumunun kodu, durumun türünden bulunur.
@@ -59,11 +59,6 @@ def simdi() -> datetime.datetime:
     if gun_ayari:
         return datetime.datetime.combine(frappe.utils.getdate(str(gun_ayari)), gercek.time())
     return gercek
-
-
-def tr_anahtar(metin: str) -> list[int]:
-    """Türkçe alfabe sırası için sıralama anahtarı."""
-    return [ALFABE.get(harf, 100 + ord(harf)) for harf in kucuk(metin or "")]
 
 
 def sade(deger) -> str:

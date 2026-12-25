@@ -64,7 +64,6 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
           {
             kod: 'tablo',
             ad: t('crm:gorunum.ad.tablo'),
-            aciklama: t('crm:kurumlar.gorunum.aciklama.tablo'),
           },
           {
             kod: 'pano',
@@ -98,13 +97,14 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
           },
         ],
         secili: gorunum.secili,
+        varsayilan: gorunum.varsayilan,
         sec: gorunum.sec,
         icerik:
           gorunum.secili === 'liste' ? null : (
             <Suspense
               fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}
             >
-              <KurumGorunumleri gorunum={gorunum.secili} kartlar={model.kartlar} />
+              <KurumGorunumleri gorunum={gorunum.secili} model={model} />
             </Suspense>
           ),
       }}

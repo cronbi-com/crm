@@ -115,3 +115,15 @@ export function ayAdresi(deger: string | Date): string {
 export function gecerliAyMi(deger: string): boolean {
   return AY_BICIMI.test(deger);
 }
+
+/**
+ * Yazılan sayıyı okur. Türkçede nokta binleri, virgül kuruşu ayırır.
+ * `50.000` elli bindir. `12.5` gibi üçlü olmayan nokta kuruş ayracı sayılır.
+ */
+export function sayiyiOku(metin: string | undefined): string {
+  const yalin = (metin ?? '').replace(/[^\d.,-]/g, '');
+  // `1,234.56` Türkçe yazım değildir. Yanlış sayı okumak yerine geçersiz sayılır.
+  if (/,.*\./.test(yalin)) return 'NaN';
+  if (yalin.includes(',')) return yalin.replace(/\./g, '').replace(',', '.');
+  return /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(yalin) ? yalin.replace(/\./g, '') : yalin;
+}

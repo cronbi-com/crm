@@ -6,6 +6,7 @@ import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
+import { sayiyiOku } from '@/uygulama/bicim';
 import {
   TUM_ISLECLER,
   islecleriSec,
@@ -294,6 +295,7 @@ function SayiAlani({
         <InputNumber<number>
           id={kimlik}
           decimalSeparator=","
+          parser={(metin) => sayiyiOku(metin) as unknown as number}
           className={stiller.sayi}
           value={deger}
           aria-describedby={birim ? birimKimligi : undefined}

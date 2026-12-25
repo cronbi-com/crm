@@ -49,7 +49,8 @@ test.describe('CRM listeleri sayfa sayfa açılır: adaylar', () => {
     test(`${genislik.ad}: liste ilk 24 adayı çizer, düğme bir sayfa ekler ve odağı taşır`, async ({
       page,
     }) => {
-      await buyukAc(page, '/crm/adaylar', genislik);
+      // Geniş ekran listeyi tabloyla açar. Kart listesi adresten seçilir.
+      await buyukAc(page, '/crm/adaylar?gorunum=liste', genislik);
       await expect(kartlar(page, 'Adaylar')).toHaveCount(24);
       const cumle = page.getByText('612 adayın 24 tanesi görünüyor.');
       await expect(cumle).toBeVisible();

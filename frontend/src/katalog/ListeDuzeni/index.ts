@@ -8,4 +8,5 @@ export type {
   ListeSecimi,
   ListeSuzgeci,
   GorunumSecenegi,
+  ListeIsi,
 } from './ListeDuzeni';

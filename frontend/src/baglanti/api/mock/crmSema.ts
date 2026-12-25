@@ -14,6 +14,7 @@ import {
   type OzelAlanHedefi,
   type OzelAlanKaydi,
 } from './crmYonetimVeri';
+import type { Sema } from './tipler';
 
 export type FormAdi =
   | 'aday'
@@ -78,6 +79,13 @@ const IHTIYAC: Alan = {
   'x-yardim': 'Müşterinin ne istediğini bir cümleyle yazın.',
 };
 
+export const TALEP_DURUM_ADLARI: Record<Sema<'CrmTalepDurumu'>, string> = {
+  acik: 'Açık',
+  yanitlandi: 'Yanıtlandı',
+  beklemede: 'Beklemede',
+  cozuldu: 'Çözüldü',
+  kapali: 'Kapalı',
+};
 export const TALEP_KATEGORILERI: readonly Secenek[] = [
   { kod: 'satis-oncesi', ad: 'Satış öncesi soru' },
   { kod: 'satis-sonrasi', ad: 'Satış sonrası destek' },
