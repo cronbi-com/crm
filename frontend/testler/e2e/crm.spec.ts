@@ -3107,6 +3107,51 @@ test.describe('CRM masaüstü: ürünler', () => {
 });
 
 /**
+ * Kabul cümlesi: Temsilci adayın randevu bağlantısını kopyalar. Adres dar ekranda da taşmaz.
+ * Görüşmesi biten adayda ve yazamayan kullanıcıda düğme yoktur.
+ */
+test.describe('CRM: randevu bağlantısı', () => {
+  const DUGME = 'Randevu bağlantısını kopyalayın';
+
+  for (const genislik of GENISLIKLER) {
+    test(`ortak ${genislik.ad} genişliğinde bağlantıyı kopyalar ve iptal eder`, async ({
+      page,
+      context,
+      browserName,
+    }) => {
+      if (browserName === 'chromium') {
+        await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      }
+      await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik });
+      await page.getByRole('button', { name: DUGME }).click();
+      const bolum = page.locator('[data-bolum="randevu-baglantisi"]');
+      await expect(
+        bolum.getByText('Bu bağlantı 18 Aralık 2026 Cuma gününe kadar çalışır.'),
+      ).toBeVisible();
+      const adres = (await bolum.locator('p').nth(3).textContent()) ?? '';
+      expect(adres).toMatch(/\/randevu\/[A-Za-z0-9_-]{32,}$/);
+      if (browserName === 'chromium') {
+        await expect(page.getByText('Randevu bağlantısını kopyaladınız.')).toBeVisible();
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(adres);
+      }
+      expect(await anaDugmeSayisi(page)).toBeLessThanOrEqual(1);
+      await yerlesimiDenetle(page);
+      await axeDenetle(page);
+      await page.getByRole('button', { name: 'Randevu bağlantısını iptal edin' }).click();
+      await expect(page.getByText('Randevu bağlantısını iptal ettiniz.')).toBeVisible();
+      await expect(bolum).toHaveCount(0);
+    });
+  }
+
+  test('muhasebe randevu düğmesini görmez', async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0001', { rol: 'muhasebe' });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByText('Bu kaydı yalnız görebilirsiniz.').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: DUGME })).toHaveCount(0);
+  });
+});
+
+/**
  * Kabul cümlesi: Kullanıcı teklifin web bağlantısını kopyalar. Müşteri bağlantıyı menüsüz ve
  * oturumsuz sayfada açar ve teklif belgesini görür.
  */

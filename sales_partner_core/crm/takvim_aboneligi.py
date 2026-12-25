@@ -30,9 +30,9 @@ from frappe.utils.password import get_decrypted_password
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.bicim import gun_metni
 from sales_partner_core.crm import denetim
+from sales_partner_core.crm.adres import acik_sayfa_adresi, on_yuz_adresi
 from sales_partner_core.crm.depo import Depo, bugun
 from sales_partner_core.crm.sabitler import SAATLI_GOREV_DAKIKASI
-from sales_partner_core.crm.teklif_baglantisi import on_yuz_adresi
 from sales_partner_core.crm.yetki import crm_baglami
 
 TABLO = "SP CRM Takvim Aboneligi"
@@ -43,8 +43,6 @@ BELIRTEC_DESENI = re.compile(r"^[A-Za-z0-9_-]{22,128}$")
 ACIK_UC_SINIRI = 120
 ACIK_UC_SURESI = 60
 SAYAC_ADI = "sales_partner_core.takvim_aboneligi"
-# Frappe'nin kendi yöntem adresi. Bu yol sunucuda ek yönlendirme kuralı istemez.
-UC_YOLU = "/api/method/sales_partner_core.rest.yonlendir?yol=takvim-aboneligi/{belirtec}.ics"
 TAKVIM_ADI = "CRM görevleri"
 SATIR_BAYTI = 75
 # Okuyan uygulamanın kimlik satırında geçen parça -> ekranda yazan ad. Sıra önemlidir.
@@ -70,8 +68,8 @@ def ozet(belirtec: str) -> str:
 # --- Kullanıcının adresi ------------------------------------------------------------------
 
 
-def takvim_adresi(belirtec: str) -> str:
-    return str(frappe.utils.get_url()).rstrip("/") + UC_YOLU.format(belirtec=belirtec)
+def takvim_adresi(belirtec: str, proje: str | None) -> str:
+    return acik_sayfa_adresi(f"takvim-aboneligi/{belirtec}.ics", proje)
 
 
 def internetten_ulasilir(adres: str) -> bool:
@@ -109,11 +107,11 @@ def durum(b: Baglam) -> dict:
             "telefon_adresi": None,
             "google_adresi": None,
             "outlook_adresi": None,
-            "internetten_ulasilir": internetten_ulasilir(takvim_adresi("")),
+            "internetten_ulasilir": internetten_ulasilir(takvim_adresi("", b.proje)),
             "cumle": "Telefon takviminiz henüz açık değil.",
             "son_okuma_cumlesi": None,
         }
-    adres = takvim_adresi(belirtec)
+    adres = takvim_adresi(belirtec, b.proje)
     telefon = "webcal://" + adres.split("://", 1)[1]
     son_okuma = okuma_cumlesi(kayit.son_okuma, kayit.son_okuyan)
     return {

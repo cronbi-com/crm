@@ -237,6 +237,14 @@ def crm_baglami() -> Baglam:
     raise profil_yok()
 
 
+def satis_ekibi_var() -> bool:
+    """tradehub_core'un satış ekibi tablosu kurulu mu?
+
+    ERPNext de `Sales Team` adında bir tablo getirir. O tabloda ekip lideri ve üyeleri yoktur.
+    """
+    return bool(frappe.db.exists("DocType", "Sales Team Member")) and frappe.get_meta("Sales Team").has_field("leader")
+
+
 class Kisiler:
     """Kullanıcı, sorumlu kodu ve ad eşlemesi. Bir istek boyunca yaşar.
 
@@ -319,7 +327,7 @@ class Kisiler:
 
         Ekipler tradehub_core'un `Sales Team` tablosundadır. Tablo yoksa ya da rol ağ lideri değilse küme boştur.
         """
-        if self.b.rol != "ag-lideri" or not frappe.db.exists("DocType", "Sales Team"):
+        if self.b.rol != "ag-lideri" or not satis_ekibi_var():
             return set()
         # Sistem işi: ekip üyeliği kapsamı belirler. Yanıta ekip listesi çıkmaz.
         ekipler = frappe.get_all("Sales Team", filters={"leader": self.b.kullanici, "is_active": 1}, pluck="name")

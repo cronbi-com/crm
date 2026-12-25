@@ -3947,6 +3947,25 @@ CrmSayimTablosu:
     toplam:
       type: integer
       description: Tablodaki kayıt sayısı.
+CrmRandevuBaglantisi:
+  type: object
+  description: >-
+    Müşterinin randevu saatini seçtiği sayfanın bağlantısı. Bağlantı oturum istemez. Adreste yalnız
+    tahmin edilemeyen bir belirteç vardır.
+  required:
+    - adres
+    - bitis_tarihi
+    - cumle
+  properties:
+    adres:
+      type: string
+      format: uri
+      description: Müşterinin açacağı tam adres. Sunucu kurar. Ön yüz bu adresi olduğu gibi kopyalar.
+    bitis_tarihi:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    cumle:
+      type: string
+      description: Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar.
 CrmTeklifBaglantisi:
   type: object
   description: >-
@@ -3972,7 +3991,7 @@ CrmTeklifBaglantisi:
         olduğu gibi kopyalar.
     yol:
       type: string
-      description: Ön yüzdeki açık sayfanın yolu. Örnek `/teklif/Ab3dE…`. Uygulama içi önizleme bunu kullanır.
+      description: Ön yüzdeki açık sayfanın yolu. Örnek `/teklif/Ab3dE…`. Yalnız uygulama içi önizleme bunu kullanır.
     bitis_tarihi:
       $ref: ../openapi.yaml#/components/schemas/Tarih
     cumle:

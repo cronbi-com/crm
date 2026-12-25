@@ -155,7 +155,7 @@ function dogrula(alanlar: unknown): Dogrulama {
 export const baglantiYolu = (belirtec: string) => `/teklif/${belirtec}`;
 
 /** Örnek sunucunun açık site adresi. Gerçek sunucu bu adresi kendi ayarından okur. */
-function siteAdresi(): string {
+export function siteAdresi(): string {
   const kok = typeof location === 'undefined' ? 'http://localhost' : location.origin;
   return `${kok}${import.meta.env.BASE_URL.replace(/\/$/, '')}`;
 }

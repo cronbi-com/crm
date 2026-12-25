@@ -20,7 +20,7 @@ from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.test_bugun_dashboard import DIGER_ORTAK, ROLLER, OzetTesti
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP
 from sales_partner_core.crm.test_proje_yalitimi import GIZLI, YalitimTesti
-from sales_partner_core.crm.yetki import crm_baglami
+from sales_partner_core.crm.yetki import crm_baglami, satis_ekibi_var
 
 # Liste -> (yol, yanıttaki alan, yalın ad, ekli ad, aranan alanlar).
 LISTELER = {
@@ -272,7 +272,7 @@ class TestSayfalar(ListeTesti):
             self.assertEqual(sayfalar[0], sayfalar[2], liste)
 
     def test_ag_lideri_ekibinin_kayitlarini_da_sayfalar(self):
-        if not frappe.db.exists("DocType", "Sales Team"):
+        if not satis_ekibi_var():
             self.skipTest("tradehub_core kurulu değil. Satış ekibi tablosu yok.")
         once = {liste: self.sayfa(LIDER, liste, 1, 4)["sayfalama"]["toplam"] for liste in LISTELER}
         frappe.set_user("Administrator")

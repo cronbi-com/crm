@@ -17,6 +17,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.model.naming import make_autoname
 
+from sales_partner_core.crm import erpnext_randevu
 from sales_partner_core.crm.sabitler import ACILABILEN_TABLOLAR, KOD_ONEKLERI, VARSAYILAN_ESLEME
 
 MODUL = "Sales Partner Core"
@@ -163,6 +164,27 @@ OZEL_ALANLAR = {
             "module": MODUL,
         },
         {
+            # Görevi açan durumun grubu. Demo ve kurulum randevusunun grubu `tanisma` olur.
+            "fieldname": "sp_durum_grubu",
+            "fieldtype": "Data",
+            "label": "Görevi açan durum grubu",
+            "hidden": 1,
+            "read_only": 1,
+            "no_copy": 1,
+            "module": MODUL,
+        },
+        {
+            # Randevunun ERPNext'teki `Appointment` kaydı. ERPNext kurulu değilse alan boş kalır.
+            "fieldname": "sp_randevu",
+            "fieldtype": "Data",
+            "label": "ERPNext randevusu",
+            "hidden": 1,
+            "read_only": 1,
+            "no_copy": 1,
+            "search_index": 1,
+            "module": MODUL,
+        },
+        {
             # Görevin tamamlandığı gün. Görev hunisi "zamanında tamamlanan" adımını bu günle sayar.
             # Görev yeniden açılınca gün silinir. Bu gün sözleşmede yoktur, yanıta çıkmaz.
             "fieldname": "sp_tamamlanma",
@@ -177,6 +199,17 @@ OZEL_ALANLAR = {
             "fieldname": "sp_ms_etkinlik",
             "fieldtype": "Data",
             "label": "Microsoft Takvim etkinliği",
+            "hidden": 1,
+            "read_only": 1,
+            "no_copy": 1,
+            "length": 255,
+            "module": MODUL,
+        },
+        {
+            # Etkinliğin durduğu Microsoft hesabı. Aday başka temsilciye geçince etkinlik bu hesaptan silinir.
+            "fieldname": "sp_ms_hesabi",
+            "fieldtype": "Data",
+            "label": "Microsoft Takvim hesabı",
             "hidden": 1,
             "read_only": 1,
             "no_copy": 1,
@@ -208,6 +241,16 @@ OZEL_ALANLAR = {
             "read_only": 1,
             "module": MODUL,
         },
+        # Bağlanan Microsoft hesabının özeti. Randevunun hangi hesapta durduğunu ayırır.
+        {"fieldname": "sp_hesap", "fieldtype": "Data", "label": "Bağlanan hesabın özeti", "hidden": 1, "read_only": 1, "module": MODUL},
+        # Microsoft'un değişiklik haberi. Sırrın kendisi saklanmaz, yalnız özeti saklanır: `takvim_bildirimi.py`.
+        {"fieldname": "sp_haber", "fieldtype": "Data", "label": "Değişiklik haberi", "hidden": 1, "read_only": 1, "search_index": 1, "module": MODUL},
+        {"fieldname": "sp_haber_ozeti", "fieldtype": "Data", "label": "Değişiklik haberinin özeti", "hidden": 1, "read_only": 1, "module": MODUL},
+        {"fieldname": "sp_haber_bitisi", "fieldtype": "Datetime", "label": "Değişiklik haberinin bitişi", "hidden": 1, "read_only": 1, "module": MODUL},
+    ],
+    # Google Takvim'e yazılan CRM görevi. İşaret, kişinin elle açtığı etkinliği korur.
+    "Event": [
+        {"fieldname": "sp_gorev_etkinligi", "fieldtype": "Check", "label": "CRM görevinin etkinliği", "hidden": 1, "read_only": 1, "no_copy": 1, "module": MODUL},
     ],
     "CRM Product": [
         _proje_alani("Ürünün ait olduğu proje. Her proje yalnız kendi ürünlerini görür ve teklife ekler."),
@@ -337,6 +380,28 @@ def calistir() -> None:
     kullanici_kodlarini_ver()
     ozel_alan_projelerini_yaz()
     eposta_durumlarini_yaz()
+    randevu_gruplarini_yaz()
+    erpnext_randevu.eksikleri_ac()
+
+
+def randevu_gruplarini_yaz() -> None:
+    """Görevin grubu yazılmadan önce verilmiş randevuları işaretler. İşaretsiz randevu, ilk aramada kapanırdı."""
+    gorevler = frappe.get_all(
+        "CRM Task",
+        filters={
+            "sp_durum_gorevi": 1,
+            "sp_durum_grubu": ("is", "not set"),
+            "status": ("not in", ("Done", "Canceled")),
+            "reference_doctype": "CRM Lead",
+            "title": ("like", "%yapın. Saat %"),
+        },
+        fields=["name", "reference_docname"],
+        limit=0,
+    )
+    planli = set(frappe.get_all("CRM Lead", filters={"name": ("in", [g.reference_docname for g in gorevler]), "sp_tanisma": "planlandi"}, pluck="name", limit=0)) if gorevler else set()
+    for g in gorevler:
+        if g.reference_docname in planli:
+            frappe.db.set_value("CRM Task", g.name, "sp_durum_grubu", "tanisma", update_modified=False)
 
 
 def eposta_durumlarini_yaz() -> None:

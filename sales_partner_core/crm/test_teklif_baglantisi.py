@@ -12,15 +12,18 @@ istek sayısı sınırlanır ve açık yanıt başka kaydın kodunu taşımaz. T
 import hashlib
 import json
 import re
+from unittest.mock import MagicMock, patch
 
 import frappe
 
 from sales_partner_core import rest, sinama
-from sales_partner_core.crm import teklif_baglantisi
+from sales_partner_core.crm import adres, teklif_baglantisi
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, ORTAK, CrmTesti
 
 GECERSIZ = [404, "baglanti-gecersiz", "Bu bağlantı çalışmıyor. Teklifi gönderen kişiden yeni bağlantı isteyin."]
 KASIM_CUMLESI = "Bu bağlantı 30 Kasım 2026 Pazartesi gününe kadar çalışır. O gün de çalışır."
+
+UC = "/api/method/sales_partner_core.rest.yonlendir"
 
 
 class BaglantiTesti(CrmTesti):
@@ -28,12 +31,12 @@ class BaglantiTesti(CrmTesti):
         super().setUp()
         self.kullanici = ORTAK
         # Sitenin panel adresi ayarı testin sonucunu değiştirmesin. Ayarsız sitede adres isteğin geldiği sitedir.
-        self._onceki_adres = frappe.conf.get(teklif_baglantisi.ON_YUZ_AYARI)
-        frappe.conf[teklif_baglantisi.ON_YUZ_AYARI] = None
+        self._onceki_adres = frappe.conf.get(adres.ON_YUZ_AYARI)
+        frappe.conf[adres.ON_YUZ_AYARI] = None
         self.sayaci_sifirla()
 
     def tearDown(self):
-        frappe.conf[teklif_baglantisi.ON_YUZ_AYARI] = self._onceki_adres
+        frappe.conf[adres.ON_YUZ_AYARI] = self._onceki_adres
         self.sayaci_sifirla()
         super().tearDown()
 
@@ -80,7 +83,7 @@ class TestBaglanti(BaglantiTesti):
         self.assertRegex(belirtec, r"^[A-Za-z0-9_-]{32,}$")
         self.assertEqual(ilk["yol"], f"/teklif/{belirtec}")
         # Adres isteğin geldiği sitenin adresiyle kurulur. Test isteği `localhost` adresine gider.
-        self.assertEqual(ilk["adres"], f"http://localhost/teklif/{belirtec}")
+        self.assertEqual(ilk["adres"], f"http://localhost{UC}?yol=teklif/{belirtec}")
         # Adresin yolunda kişi, kurum ya da teklif kodu yoktur.
         self.assertNotRegex(ilk["yol"], r"(?i)TKL|Ak[ıi]n|Selin|FRS")
         self.assertEqual(sorted(ilk), ["adres", "belirtec", "bitis_tarihi", "cumle", "yol"])
@@ -88,6 +91,23 @@ class TestBaglanti(BaglantiTesti):
         self.assertEqual(self.teklif("TKL-0001")["baglanti"], ilk)
         durum, liste, _ = self.istek("GET", "crm/teklifler")
         self.assertEqual({t["kod"]: t["baglanti"] for t in liste["teklifler"]}, {"TKL-0001": ilk})
+
+    def test_musteri_adresi_acinca_belgeyi_sayfa_olarak_gorur(self):
+        belirtec = self.olustur("TKL-0001")[1]["belirtec"]
+        self.kullanici = "Guest"
+        durum, html, basliklar = self.istek("GET", f"teklif/{belirtec}")
+        html = html.decode("utf-8")
+        self.assertEqual((durum, basliklar["Content-Type"]), (200, "text/html; charset=utf-8"))
+        self.assertIn("Akın Mobilya için hazırlandı.", html)
+        # Belge A4 genişliğindedir. Telefon sayfanın tamamını sığdırır.
+        self.assertIn('content="width=794"', html)
+        # Logo belgenin içinde gömülüdür. Frappe'nin kayıt süzgeci logoyu silmemelidir.
+        self.assertIn('<img src="data:image/png;base64,', html)
+        self.assertIn("sandbox", basliklar["Content-Security-Policy"])
+        self.assertEqual(basliklar["X-Robots-Tag"], "noindex")
+        durum, html, _ = self.istek("GET", "teklif/" + "a" * 43)
+        self.assertEqual(durum, 404)
+        self.assertIn("Bu bağlantı çalışmıyor", html.decode("utf-8"))
 
     def test_gecerlilik_gunu_olmayan_teklifin_baglantisi_30_gun_calisir(self):
         self.kullanici = LIDER
@@ -261,7 +281,7 @@ class TestSayacAnahtari(BaglantiTesti):
 
 
 class TestOturumsuzErisim(BaglantiTesti):
-    """Oturumsuz çalışan tek uç açık teklif ucudur. Yol tablosundaki öteki bütün uçlar 401 döner."""
+    """Oturumsuz çalışan uçlar müşterinin ve takvim uygulamasının uçlarıdır. Yol tablosundaki öteki bütün uçlar 401 döner."""
 
     ORNEKLER = ("X-0001", "aday", "x1", "2026-10", "bugun")
     # Bu ucu kişi değil sohbet sitesi çağırır. Uç oturum yerine ortak imza ister (`sohbet/urun_ucu.py`).
@@ -290,17 +310,85 @@ class TestOturumsuzErisim(BaglantiTesti):
                 acik.append((yontem, desen, durum))
                 continue
             self.assertEqual(yanit["kod"], "oturum-yok", f"{yontem} {yol}")
-        # İki uç da adresteki gizli belirteçle korunur. Belirteç bilinmiyorsa 404 döner.
-        self.assertCountEqual(acik, [("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", 404), ("GET", r"takvim-aboneligi/(?P<belirtec>[^/]+)\.ics", 404)])
+        # Açık uçlar adresteki gizli belirteçle korunur. Belirteç bilinmiyorsa 404 döner.
+        self.assertCountEqual(
+            acik,
+            [
+                ("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", 404),
+                ("GET", r"teklif/(?P<belirtec>[^/]+)", 404),
+                ("GET", r"takvim-aboneligi/(?P<belirtec>[^/]+)\.ics", 404),
+                ("GET", r"randevu/(?P<belirtec>[^/.]+)\.ics", 404),
+                ("GET", r"randevu/(?P<belirtec>[^/.]+)", 404),
+                ("POST", r"randevu/(?P<belirtec>[^/.]+)", 404),
+                ("POST", r"takvim/microsoft-bildirimi", 202),
+            ],
+        )
         self.assertGreater(len(rest.YOLLAR), 100)
 
 
 class TestOnYuzAdresi(BaglantiTesti):
     def test_adres_site_ayarindaki_on_yuz_adresiyle_kurulur(self):
-        onceki = frappe.conf.get(teklif_baglantisi.ON_YUZ_AYARI)
+        onceki = frappe.conf.get(adres.ON_YUZ_AYARI)
         try:
-            frappe.conf[teklif_baglantisi.ON_YUZ_AYARI] = "https://ornek-on-yuz.test/"
+            frappe.conf[adres.ON_YUZ_AYARI] = "https://ornek-on-yuz.test/panel"
             yanit = self.olustur("TKL-0001")[1]
         finally:
-            frappe.conf[teklif_baglantisi.ON_YUZ_AYARI] = onceki
-        self.assertEqual(yanit["adres"], f"https://ornek-on-yuz.test/teklif/{yanit['belirtec']}")
+            frappe.conf[adres.ON_YUZ_AYARI] = onceki
+        self.assertEqual(yanit["adres"], f"https://ornek-on-yuz.test{UC}?yol=teklif/{yanit['belirtec']}")
+
+
+class TestBackendAdresi(BaglantiTesti):
+    """Ekranların adresi backend'e ulaşmıyorsa müşteriye backend'in kendi adresi verilir."""
+
+    ON_YUZ = "https://ekran.ornek.test"
+
+    def setUp(self):
+        super().setUp()
+        frappe.conf[adres.ON_YUZ_AYARI] = f"{self.ON_YUZ}/panel"
+        self.sakliyi_sil()
+        self.son_sonucu_sil()
+
+    def tearDown(self):
+        self.sakliyi_sil()
+        self.son_sonucu_sil()
+        super().tearDown()
+
+    def sakliyi_sil(self):
+        frappe.cache().delete_value(f"sp_backend_adresi:{self.ON_YUZ}")
+
+    def son_sonucu_sil(self):
+        frappe.cache().delete_value(f"sp_backend_adresi:{self.ON_YUZ}:son")
+
+    def yanit(self, durum=200, govde=None):
+        y = MagicMock(status_code=durum)
+        if govde is None:
+            y.json.side_effect = ValueError("JSON değil")
+        else:
+            y.json.return_value = govde
+        return y
+
+    def bul(self, **taklit) -> str:
+        with patch.object(adres.requests, "get", **taklit):
+            return adres.backend_adresi("istoc")
+
+    def test_istegi_ileten_alan_adi_kullanilir_ve_sonuc_saklanir(self):
+        self.assertEqual(self.bul(return_value=self.yanit(govde={"message": "pong"})), self.ON_YUZ)
+        self.assertEqual(self.bul(side_effect=AssertionError("İkinci istek gitmemeli.")), self.ON_YUZ)
+
+    def test_yalniz_ekran_dosyasi_veren_alan_adi_kullanilmaz(self):
+        kendi = adres._kok(frappe.utils.get_url())
+        self.assertEqual(self.bul(return_value=self.yanit(404)), kendi)
+        self.sakliyi_sil()
+        # Bazı sunucular bilinmeyen adreste de 200 ile ekran dosyası verir.
+        self.assertEqual(self.bul(return_value=self.yanit(200)), kendi)
+
+    def test_ulasilamayan_adres_ayardaki_gibi_kalir(self):
+        self.assertEqual(self.bul(side_effect=adres.requests.ConnectionError("ağ yok")), self.ON_YUZ)
+        self.sakliyi_sil()
+        self.assertEqual(self.bul(return_value=self.yanit(503)), self.ON_YUZ)
+
+    def test_kesinti_son_kesin_sonucu_degistirmez(self):
+        kendi = self.bul(return_value=self.yanit(404))
+        self.sakliyi_sil()
+        self.assertEqual(self.bul(return_value=self.yanit(502)), kendi)
+        self.assertNotEqual(kendi, self.ON_YUZ)

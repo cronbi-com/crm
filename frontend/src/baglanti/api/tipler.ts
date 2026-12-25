@@ -1755,6 +1755,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/adaylar/{kod}/randevu-baglantisi': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Adayın randevu bağlantısını oluşturur ya da getirir.
+     * @description Müşteri bağlantıyı giriş yapmadan açar ve boş bir saat seçer. Geçerli bağlantı varsa uç aynı bağlantıyı döner. Bağlantı oluşturulduğu günden sonraki 30. günün sonuna kadar çalışır. Kapanan, fırsata dönüşen ya da görüşmesi biten aday için 409 döner. Kayda yazabilen ve adayı görebilen kullanıcı oluşturur.
+     */
+    post: operations['crmRandevuBaglantisiOlustur'];
+    /**
+     * Adayın randevu bağlantısını iptal eder.
+     * @description İptal edilen bağlantı bir daha açılmaz. Müşterinin aldığı randevu yerinde kalır. Geçerli bağlantı yoksa uç yine 204 döner. Kayda yazabilen ve adayı görebilen kullanıcı iptal eder.
+     */
+    delete: operations['crmRandevuBaglantisiIptalEt'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/adaylar/{kod}/donustur': {
     parameters: {
       query?: never;
@@ -7597,6 +7621,17 @@ export interface components {
     CrmKullaniciDaveti: {
       alanlar: components['schemas']['CrmFormVerisi'];
     };
+    /** @description Müşterinin randevu saatini seçtiği sayfanın bağlantısı. Bağlantı oturum istemez. Adreste yalnız tahmin edilemeyen bir belirteç vardır. */
+    CrmRandevuBaglantisi: {
+      /**
+       * Format: uri
+       * @description Müşterinin açacağı tam adres. Sunucu kurar. Ön yüz bu adresi olduğu gibi kopyalar.
+       */
+      adres: string;
+      bitis_tarihi: components['schemas']['Tarih'];
+      /** @description Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar. */
+      cumle: string;
+    };
     /** @description Teklifin müşteriyle paylaşılan web bağlantısı. Bağlantı oturum istemez. Adreste yalnız tahmin edilemeyen bir belirteç vardır. Adreste kişi, kurum ya da teklif bilgisi yoktur. */
     CrmTeklifBaglantisi: {
       /** @description Tahmin edilemeyen opak belirteç. Sunucu en az 128 bit rastgele veriden üretir. Yalnız harf, rakam, tire ve alt çizgi taşır. */
@@ -7606,7 +7641,7 @@ export interface components {
        * @description Müşterinin açacağı tam adres. Sunucu kendi açık site adresiyle kurar. Ön yüz bu adresi olduğu gibi kopyalar.
        */
       adres: string;
-      /** @description Ön yüzdeki açık sayfanın yolu. Örnek `/teklif/Ab3dE…`. Uygulama içi önizleme bunu kullanır. */
+      /** @description Ön yüzdeki açık sayfanın yolu. Örnek `/teklif/Ab3dE…`. Yalnız uygulama içi önizleme bunu kullanır. */
       yol: string;
       bitis_tarihi: components['schemas']['Tarih'];
       /** @description Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar. */
@@ -11860,6 +11895,61 @@ export interface operations {
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
       409: components['responses']['Cakisma'];
+    };
+  };
+  crmRandevuBaglantisiOlustur: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmRandevuBaglantisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmRandevuBaglantisiIptalEt: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      204: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
     };
   };
   crmAdayDonustur: {

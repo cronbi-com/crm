@@ -60,6 +60,20 @@ def kayit_yok():
     return ApiHatasi(404, "kayit-yok", "Aradığınız kayıt bulunamadı.")
 
 
+def ayni_anda_yazmaya_izin_ver() -> None:
+    """Bu bağlantıda, başka bir isteğin az önce değiştirdiği satır yeniden okunur ve istek sürer.
+
+    MariaDB 11.6 ve sonrası bu durumda isteği 1020 hatasıyla keser ve bütün yazdıklarını geri alır.
+    Frappe 16 o sürümü kullanır. Örnek: iki sekme aynı anda bildirim sayısını okur ve biri hata alır.
+    Takvim işinde etkinlik dışarıda açılmış ama kimliği kaydedilmemiş olurdu. Eski sürümlerin kuralı budur:
+    istek satırın kilidini bekler ve son hâlini okur. Kaydın ezilmesini `surum` alanı önler.
+
+    Ayar yalnız bu bağlantı içindir. Bağlantı istek ya da iş bitince kapanır. Eski MariaDB'de ayar yoktur.
+    """
+    if frappe.db.db_type == "mariadb" and frappe.db.sql("show variables like 'innodb_snapshot_isolation'"):
+        frappe.db.sql("set session innodb_snapshot_isolation = OFF")
+
+
 @dataclass
 class Baglam:
     kullanici: str

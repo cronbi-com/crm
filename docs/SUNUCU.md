@@ -49,7 +49,8 @@ Kurulumun parçaları şunlardır:
 
 Kurulumun ayrıntıları şunlardır:
 
-- Kalıp `frappe/erpnext:v15.124.5` olur. Siteye Frappe, bu uygulama ve Frappe CRM kurulur. ERPNext kurulmaz.
+- Kalıp `frappe/erpnext:v15.124.5` olur. Siteye Frappe, bu uygulama ve Frappe CRM kurulur.
+- ERPNext'i `compose.tradehub.yml` dosyası kurar. ERPNext'i elle de kurabilirsiniz: `bench --site <site> install-app erpnext`.
 - Frappe CRM sürümü `.env` dosyasındaki `CRM_SURUMU` değeridir. Değer yoksa `v15.1.3` kullanılır.
 - Frappe CRM'in kodu `crm-uygulamasi` biriminde durur. Ek Python paketleri `crm-paketleri` birimindedir.
 - Frappe CRM'in ön yüz dosyaları derlenmez. Bu yüzden `/crm` adresindeki Frappe CRM ekranı açılmaz.
@@ -70,7 +71,7 @@ Hepsinin projesi `istoc` olur. Yönetici hesabı `Administrator` olur. Bu hesab�
 
 ### Frappe v16 ile deneme
 
-Uygulama Frappe 15 ve 16 ile kurulur. v16 yerelde Frappe 16.36.1 ve Frappe CRM 1.83.0 ile denendi.
+Uygulama Frappe 15 ve 16 ile kurulur. v16 yerelde Frappe 16.56.0, ERPNext 16.55.0 ve Frappe CRM 1.83.0 ile denendi.
 
 1. `deploy/local/.env.example` dosyasını `deploy/local/.env.v16` adıyla kopyalayın.
 2. `compose.v16.yml` dosyasının başındaki değerleri bu dosyaya yazın.
@@ -81,6 +82,10 @@ docker compose -p sales-partner-v16 --env-file .env.v16 -f compose.yml -f compos
 ```
 
 Bu kurulumun proje adı ayrıdır. v15 kurulumunun verisine dokunmaz. Veritabanı MariaDB 11.8 olur.
+
+MariaDB 11.8 aynı satırı değiştiren iki istekten birini 1020 hatasıyla keser.
+Uygulama bu kuralı yalnız kendi bağlantısında kapatır. Kod `baglam.py` dosyasındaki `ayni_anda_yazmaya_izin_ver` işlevidir.
+Dışarıya istek gönderen yeni bir arka plan işi yazarsanız işin başında bu işlevi çağırın.
 
 ## Ön yüzü Frappe sitesinde açma
 
@@ -97,7 +102,7 @@ Frappe CRM kurulu bir siteye kurarken sıra şudur:
 2. `bench --site <site> install-app sales_partner_core` komutunu çalıştırın. Var olan adaylar korunur ve panelde görünür.
 3. Bir `SP Proje` kaydı açın. Ön yüz yalnız `istoc` ve `segika` kodlarını tanır.
 4. Kullanıcılara `SP Kullanici Profili` kaydı açın. Profil yoksa rol Frappe rolünden okunur: `Sales Manager` ve `System Manager` sahip olur, `Sales User` ortak olur. Bugün, Hakediş ve asistan ekranları profil kaydı ister.
-5. Teklif bağlantısı için `sp_on_yuz_adresi` ayarını `https://<site>/panel` yapın.
+5. Bildirimlerdeki bağlantılar için `sp_on_yuz_adresi` ayarını `https://<site>/panel` yapın.
 
 Frappe Helpdesk isteğe bağlıdır. Kurulu değilse destek uçları 409 döner, diğer ekranlar çalışır.
 
@@ -364,7 +369,7 @@ Açıklama sabit kurallarla üretilir. Yapay zekâ modeli kullanılmaz.
 ### Sınırlar
 
 - Takvim kaydı işin nasıl yapılacağını söylemez. Görüşme satırının cümlesi yalnız kaydın saatini söyler.
-- Microsoft Takvim kayıtları backend'e gelmez. Görüşme satırı yalnız Frappe'nin `Event` tablosundan okunur.
+- Microsoft Takvim'den yalnız CRM görevlerinin değişikliği gelir. Kişinin öteki etkinlikleri gelmez. Görüşme satırı yalnız Frappe'nin `Event` tablosundan okunur.
 - Görüşme satırı CRM kaydına ancak takvim kaydının katılımcısı bir CRM kaydıysa bağlanır.
 - Frappe CRM'in satır izni bu sorgularda ayrıca uygulanmaz. Uçlar tablonun okuma iznini denetler.
 - Destek talepleri en çok 5.000 aday talepten süzülür. Sınır liste ucundaki sınırdır.
@@ -520,6 +525,7 @@ Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 | `SP CRM Abonelik` | Abonelik planı. Her projenin bir kaydı vardır. |
 | `SP CRM Odeme Bildirimi` | Elle yapılan abonelik ödemesinin bildirimi. Bildirim projesini taşır. |
 | `SP CRM Teklif Baglantisi` | Teklifin müşteriyle paylaşılan web bağlantısı. Belirtecin özeti ve o günkü belge saklanır. |
+| `SP CRM Randevu Baglantisi` | Müşterinin randevu saatini seçtiği bağlantı. Belirtecin özeti ve son günü saklanır. |
 | `SP CRM Takvim Aboneligi` | Kullanıcının telefon takvimi için gizli adresi. Her kullanıcının en çok bir adresi vardır. |
 
 ### Neden kendi tablomuz var
@@ -539,12 +545,13 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | `SP CRM Denetim` | Duruyor | Frappe'nin sürüm kaydı yalnız alan değişikliğini tutar. Dışa aktarma ve e-posta gönderme gibi işleri tutmaz. |
 | `SP Eposta Ayarlari` | Duruyor | Frappe'de Mailgun yolunu, gönderen kuralını ve firma bilgisini tutan hazır tablo yoktur. |
 | `SP Eposta Gonderimi` | Duruyor | Tekrar önleme anahtarı ve Mailgun teslim durumu için Frappe'de hazır tablo yoktur. |
-| `SP CRM Teklif` ve `SP CRM Teklif Kalemi` | Duruyor | Frappe CRM'de teklif tablosu yoktur. Teklif tablosu ERPNext'tedir ve ERPNext kurulmaz. |
+| `SP CRM Teklif` ve `SP CRM Teklif Kalemi` | Duruyor | Frappe CRM'de teklif tablosu yoktur. ERPNext'in teklif tablosu ERPNext'in kendi müşteri ve ürün kayıtlarını ister. |
 | `SP CRM Zaman Kaydi` | Duruyor | Frappe CRM'de kayda harcanan süreyi tutan tablo yoktur. |
 | `SP CRM Kur` | Duruyor | Teklifin kurunu yönetici elle yazar. Frappe'nin kur tablosu ERPNext ile gelir. |
 | `SP CRM Ek` | Duruyor | Baytlar Frappe'nin `File` kaydındadır. Bu tablo sözleşmedeki kodu, temiz adı ve ekleyeni tutar. |
 | `SP CRM Abonelik` ve `SP CRM Odeme Bildirimi` | Duruyor | Elle bildirilen ve onaylanan ödeme için Frappe'de hazır tablo yoktur. |
 | `SP CRM Teklif Baglantisi` | Eklendi | Frappe'nin paylaşım anahtarı (`Document Share Key`) belirteci düz metin saklar ve belgenin o günkü hâlini tutmaz. |
+| `SP CRM Randevu Baglantisi` | Eklendi | Bu tablo yalnız müşterinin gizli bağlantısını tutar. Randevunun kendisi ERPNext'in `Appointment` kaydıdır. |
 | `SP CRM Takvim Aboneligi` | Eklendi | Frappe'nin takvim çıktısı oturum ister. Telefonun takvim uygulaması oturum açamaz. |
 | Posta kutusu ve takvim tablosu | Açılmadı | Bağlantı Frappe'nin `Connected App`, `Token Cache`, `Email Account`, `Google Calendar` ve `Event` kayıtlarıyla kurulur. |
 | Müşteri yanıtı tablosu | Açılmadı | Gelen e-posta Frappe'nin `Communication` kaydıdır. Olay `SP CRM Hareket`, bildirim `SP CRM Bildirim` tablosuna yazılır. |
@@ -564,14 +571,15 @@ Frappe CRM tablolarına eklenen alanların adı `sp_` ile başlar.
 | `CRM Deal` | `sp_kod`, `sp_ad`, `sp_ihtiyac`, `sp_ozel` |
 | `CRM Organization` | `sp_kod`, `sp_sahip`, `sp_sehir`, `sp_ust_kurum`, `sp_ozel` |
 | `Contact` | `sp_kod`, `sp_sahip`, `sp_ozel` |
-| `CRM Task` | `sp_kod`, `sp_hatirlatma`, `sp_tamamlanma`, `sp_ms_etkinlik` |
+| `CRM Task` | `sp_kod`, `sp_hatirlatma`, `sp_tamamlanma`, `sp_durum_gorevi`, `sp_durum_grubu`, `sp_randevu`, `sp_ms_etkinlik`, `sp_ms_hesabi` |
 | `FCRM Note` | `sp_kod` |
 | `HD Saved Reply` ve `Helpdesk Canned Response` | `sp_kod`, `sp_kategori`, `sp_proje`, `sp_baslik` |
 | `CRM Deal Status`, `CRM Lead Status`, `CRM Lead Source`, `CRM Lost Reason` | `sp_kod` |
 | `CRM Product` | `sp_kdv_yuzdesi`, `sp_ozellikler`, `sp_proje` |
 | `Email Account` | `sp_proje` |
 | `HD Ticket` | `sp_kod`, `sp_kategori`, `sp_kisi`, `sp_kurum`, `sp_firsat`, `sp_aday`, `sp_proje` |
-| `Token Cache` | `sp_adres`, `sp_son_esitleme`, `sp_hata` |
+| `Event` | `sp_gorev_etkinligi` |
+| `Token Cache` | `sp_adres`, `sp_hesap`, `sp_son_esitleme`, `sp_hata`, `sp_haber`, `sp_haber_ozeti`, `sp_haber_bitisi` |
 
 Alanları `crm/kurulum.py` dosyası ekler. Dosya her `bench migrate` sonunda çalışır. Dosya yeniden çalışınca zarar vermez.
 
@@ -645,7 +653,7 @@ Ayarlar da projeye aittir. Proje oturumdan gelir. Kullanıcı istekte proje gön
 | Kur | `SP CRM Kur`, `proje` alanı | Teklif, çağıranın projesinin kuruyla hesaplanır. |
 | Özel alan tanımı | `SP CRM Ozel Alan`, `proje` alanı | İşletme sahibi yalnız kendi projesinin alanlarını görür. |
 | Ortak türü | `SP HK Ortak Turu`, `proje` alanı | Bir projenin eklediği tür yalnız o projenindir. İlk taslak yalnız o projeye yazılır. |
-| Ön yüzün adresi | `sp_on_yuz_adresi` site ayarı | Ayar sözlükse her projenin teklif bağlantısı kendi adresini taşır. |
+| Ön yüzün adresi | `sp_on_yuz_adresi` site ayarı | Ayar sözlükse her projenin teklif ve randevu bağlantısı kendi alan adını taşır. |
 
 - Öteki projenin ayar kaydı 404 `kayit-yok` döner. Rolün hiç yapamadığı iş 403 döner.
 - Ad denetimi projenin içinde yapılır. İki proje aynı ürün adını, aynı hazır yanıt başlığını ve aynı dekont numarasını kullanabilir.
@@ -1441,10 +1449,15 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `/crm/destek/huni` | `crm/destek.py` | Destek taleplerinin durum hunisi. |
 | `GET`, `POST /crm/urunler` ve `PATCH /crm/urunler/{kod}` | `crm/urun.py` | Projenin ürün kataloğu. Projedeki herkes okur. Sahip ve operasyon ekler, düzenler, kapatır ve açar. |
 | `POST`, `DELETE /crm/teklifler/{kod}/baglanti` | `crm/teklif_baglantisi.py` | Teklifin web bağlantısını oluşturur ve iptal eder. |
-| `GET /teklif-baglantisi/{belirtec}` | `crm/teklif_baglantisi.py` | Müşteri teklif belgesini oturum açmadan okur. |
+| `GET /teklif-baglantisi/{belirtec}` | `crm/teklif_baglantisi.py` | Uygulamanın kendi önizleme sayfası teklif belgesini okur. |
+| `GET /teklif/{belirtec}` | `crm/teklif_baglantisi.py` | Müşteri teklif belgesini oturum açmadan sayfa olarak görür. |
+| `POST`, `DELETE /crm/adaylar/{kod}/randevu-baglantisi` | `crm/randevu.py` | Adayın randevu bağlantısını oluşturur ve iptal eder. |
+| `GET`, `POST /randevu/{belirtec}` | `crm/randevu.py` | Müşteri boş saatleri oturum açmadan görür ve bir saat seçer. |
+| `GET /randevu/{belirtec}.ics` | `crm/randevu.py` | Müşterinin takvimine ekleyeceği dosya. |
 | `GET`, `POST`, `DELETE /crm/telefon-takvimi` | `crm/takvim_aboneligi.py` | Kullanıcının kendi takvim adresini okur, açar ve kapatır. |
 | `POST /crm/telefon-takvimi/yenile` | `crm/takvim_aboneligi.py` | Yeni takvim adresi verir. Eski adres hemen çalışmaz olur. |
-| `GET /takvim-aboneligi/{belirtec}.ics` | `crm/takvim_aboneligi.py` | Takvim uygulaması görevleri oturum açmadan okur. Oturumsuz çalışan uçlar bu uç ve teklif bağlantısıdır. |
+| `GET /takvim-aboneligi/{belirtec}.ics` | `crm/takvim_aboneligi.py` | Takvim uygulaması görevleri oturum açmadan okur. Oturumsuz çalışan öteki uçlar teklif bağlantısı, randevu bağlantısı ve Microsoft bildirimidir. |
+| `POST /takvim/microsoft-bildirimi` | `crm/takvim_bildirimi.py` | Microsoft Takvim değişen etkinliği bu uca haber verir. Uç oturum istemez ve haberin sırrını denetler. |
 
 #### Liste görünümleri
 
@@ -1483,7 +1496,13 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 - Açık yanıt yalnız `belge_html` ve `cumle` alanlarını taşır. Belge, bağlantı oluşturulurken saklanan belgedir.
 - Açık ucu Frappe'nin istek sınırlayıcısı korur: bir adres bir dakikada en çok 30 istek gönderir. Fazlası 429 `cok-istek` alır.
 - Sözleşmede 429 yanıtı yazmaz. Bu yanıt sunucunun ekidir.
-- Bağlantının adresi `sp_on_yuz_adresi` site ayarıyla kurulur. Ayar yoksa Frappe sitesinin adresi kullanılır.
+- Müşterinin sayfasını backend çizer. Adres şöyledir: `https://<alan adı>/api/method/sales_partner_core.rest.yonlendir?yol=teklif/<belirtec>`.
+- Bu adres her sitede ek ayar istemeden çalışır. Pazar yerinin frontend'inde `/teklif/…` sayfası yoktur.
+- Belge yalıtılmış açılır. Belge betik çalıştırmaz ve sitenin çerezlerini göremez.
+- Alan adı `sp_on_yuz_adresi` site ayarından alınır. Ayar yoksa Frappe sitesinin adresi kullanılır.
+- Bazı sitelerde bu alan adı yalnız ekran dosyalarını verir ve isteği backend'e iletmez. Örneğin `crm.segika.com` böyledir.
+- Backend bunu kendisi anlar: `crm/adres.py`. Bu adrese küçük bir istek gönderir ve sonucu bir gün saklar.
+- Alan adı isteği backend'e iletmiyorsa müşteriye Frappe sitesinin adresi verilir.
 - Ayar tek adres ya da sözlük olabilir. Sözlük proje kodundan adrese gider. Örneğin `{"istoc": "https://a.ornek.test", "segika": "https://b.ornek.test"}`.
 - Sözlükte her projenin bağlantısı kendi adresini taşır. Adresi yazılmamış proje Frappe sitesinin adresini kullanır.
 
@@ -1491,6 +1510,56 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 docker compose exec -T backend bench --site sales-partner.localhost \
   set-config sp_on_yuz_adresi https://ornek-on-yuz.test
 ```
+
+### Müşterinin randevu bağlantısı
+
+Kod `crm/randevu.py` dosyasındadır. Satış temsilcisi aday sayfasında bağlantıyı kopyalar ve müşteriye gönderir.
+
+1. Müşteri bağlantıyı giriş yapmadan açar.
+2. Müşteri bir gün ve boş bir saat seçer.
+3. Sistem adayın durumunu “Planlandı” yapar ve temsilciye bir görev açar.
+4. Sistem temsilciye haber verir. Görev temsilcinin bağlı takvimine de gider.
+5. Müşteri randevuyu kendi takvimine ekler.
+
+Boş saatler şöyle hesaplanır:
+
+- ERPNext'te "Appointment Booking Settings" açıksa çalışma günleri, saatler ve tatiller o kayıttan okunur.
+- O kayıt kapalıysa müşteri hafta içi günleri ve 09:00 ile 18:00 arasını görür. O zaman resmî tatiller hesaba katılmaz.
+- Sayfa bugünden başlayarak 14 günün iş günlerini gösterir. Her randevu 30 dakika sürer.
+- İlk boş saat en erken iki saat sonradır.
+- Temsilcinin saatli görevi ve kendi takvim etkinliği o saati kapatır.
+- Saati olmayan görev ve bütün gün süren etkinlik saati kapatmaz.
+- Temsilcinin yalnız Microsoft takvimine yazdığı etkinlik backend'e gelmez. O saat boş görünür.
+
+Adayın durumu değişince randevu görevine şu olur:
+
+- Arama ya da ilgi durumu değişirse randevu yerinde kalır. Örneğin temsilci müşteriyi randevudan önce yeniden aradı.
+- Randevu başka güne alınırsa eski görev iptal edilir.
+- Görüşme erken yapılırsa görev tamamlanmış sayılır.
+- Aday kapanırsa görev iptal edilir.
+
+#### ERPNext'teki randevu kaydı
+
+Demo ve kurulum randevusu ERPNext'in `Appointment` tablosuna da yazılır. Kod `crm/erpnext_randevu.py` dosyasındadır.
+
+- Randevunun CRM görevi ile `Appointment` kaydı birlikte değişir. Kullanıcı saati iki ekrandan da değiştirebilir.
+- `Appointment` kaydı CRM adayına bağlıdır: `appointment_with` alanı `CRM Lead` olur.
+- ERPNext bu kayıt için ikinci bir aday, İngilizce e-posta ya da herkese açık etkinlik üretmez: `crm/erpnext_appointment.py`.
+- Adaya bağlı olmayan randevuda ERPNext aynı çalışır.
+- Kapanan ya da silinen `Appointment` kaydının görevi de kapanır. Temsilci haber alır.
+- Kullanıcı yalnız kendi projesinin randevularını görür.
+- ERPNext kurulu değilse randevu yalnız CRM görevinde durur. ERPNext sonra kurulursa `bench migrate` açık randevuları yazar.
+- ERPNext hata verirse randevu yine kaydedilir. Hata "Error Log" kaydına yazılır.
+
+Güvenlik kuralları şunlardır:
+
+- Belirteç teklif bağlantısındaki gibi saklanır ve aynı istek sınırıyla korunur.
+- Sayfa müşterinin adını, telefonunu ve aday kodunu göstermez.
+- Müşteri bir günde en çok 10 kez saat seçer. Aynı saati yeniden seçerse kimseye haber gitmez.
+- Kurulum görüşmesi yapıldıysa bağlantı çalışmaz. Müşteri adayı geriye götüremez.
+- Bağlantı 30 gün çalışır. Aday kapanırsa ya da temsilcinin hesabı kapanırsa bağlantı çalışmaz.
+- İki müşteri aynı saati aynı anda seçerse ilk seçen alır. Öteki müşteri “Bu saat doldu” yazısını görür.
+- Sayfa betik çalıştırmaz ve başka bir sitenin içine gömülemez.
 
 ### Müşterinin e-posta yanıtı
 
@@ -1532,7 +1601,8 @@ Yönetici şu kurulumu Frappe yönetim ekranında yapar:
 1. Her bağlantı için bir `Connected App` kaydı açın. Kayda istemci kimliğini ve gizli anahtarı yazın. Yetki adresini, belirteç adresini ve kapsamları da yazın.
 2. Projenin "SP Eposta Ayarlari" kaydını açın. Dört bağlantı alanına bu kayıtları seçin. Her projenin kendi kaydı vardır.
 3. Google Takvim için "Google Settings" kaydını da açın. İstemci kimliği `Connected App` kaydındakiyle aynı olmalı.
-4. Sağlayıcının panelinde dönüş adresi olarak `Connected App` kaydındaki "Redirect URI" değerini yazın.
+4. "SP Eposta Ayarlari" kaydını kaydedin. Backend dönüş adresini `Connected App` kaydının "Redirect URI" alanına yazar.
+5. Sağlayıcının panelinde dönüş adresi olarak bu "Redirect URI" değerini yazın.
 
 - İstemci gizli anahtarı yalnız Frappe'nin `Password` alanındadır. Koda, yanıta ve günlüğe yazılmaz.
 - Yönetici kurulumu yapmadıysa durum şunu söyler: "Yöneticiniz bu bağlantıyı henüz kurmadı." Başlatma 409 `baglanti-kurulmadi` döner.
@@ -1553,6 +1623,8 @@ Dört uç vardır. Hepsi oturum ister. Her kullanıcı yalnız kendi bağlantıs
 - `baslat` ucu `donus_yolu` alanını denetler. Yol `/` ile başlamalı ve bu sitenin içinde kalmalıdır.
 - Tam adres, `//` ile başlayan adres ve ters eğik çizgi taşıyan yol 400 `donus-gecersiz` döner.
 - Sunucu yalnız denetlenmiş yolu saklar. Frappe'nin dönüş ucu kullanıcıyı bu yola gönderir.
+- Dönüş adresi projenin alan adını taşır. Kullanıcının oturumu o adreste açıktır.
+- Ekranlar ayrı bir alan adındaysa dönüş önce backend'e gelir. Sonra kullanıcı ekranların tam adresine gider.
 - `kaldir` belirteci siler, posta kutusunun okumasını ve takvim eşitlemesini kapatır. Eski e-postalar geçmişte kalır.
 - `kaldir` Google Takvim kaydındaki yenileme belirtecinin kopyasını da siler.
 - Sağlayıcıdan dönüşte sunucu dış istek yapmaz. Adresi okuma ve posta kutusunu kurma işi arka plan işidir.
@@ -1572,14 +1644,44 @@ Dört uç vardır. Hepsi oturum ister. Her kullanıcı yalnız kendi bağlantıs
 Bu uygulama zamanlanmış iş eklemez. Otomatik çekme Frappe'nin kendi zamanlayıcısına bağlıdır:
 
 - Gelen e-postayı Frappe'nin `email_account.pull` işi 10 dakikada bir çeker.
-- Google'daki takvim değişikliğini Frappe'nin `google_calendar.sync` işi çeker.
-- Microsoft Takvim'deki değişikliği hiçbir zamanlanmış iş çekmez.
+- Google'daki takvim değişikliğini Frappe'nin `google_calendar.sync` işi çeker. Bu iş zamanlayıcının her turunda çalışır.
+- Microsoft Takvim'deki değişikliği Microsoft'un kendisi haber verir. Zamanlanmış iş yoktur.
 - Yerel kurulumda zamanlayıcı servisi yoktur. Bu yüzden yerelde hiçbir otomatik çekme çalışmaz.
 - `POST /crm/baglantilar/{tur}/esitle` ucu çekmeyi arka plan işi olarak hemen başlatır.
 - Giden e-postanın geçmişe düşmesi için posta kutusunun "gönderilenler" klasörü de okunmalıdır.
 - Sunucu bu klasörü kendiliğinden eklemez. Klasörün adı sağlayıcıya ve dile göre değişir.
 - Yönetici klasörü `Email Account` kaydındaki "IMAP Folder" tablosuna ekler. Örneğin Gmail'de klasör `[Gmail]/Sent Mail` olur.
-- Google'da silinen etkinlik görevi silmez. Frappe bu durumda `Event` kaydını kanca çalıştırmadan kapatır.
+- Eşitleme önce takvimi okur, sonra açık görevleri takvime yazar. Böylece takvimde değişen saat kaybolmaz.
+
+Takvimden silinen etkinlikte şu olur:
+
+- Saati olan randevu CRM'de iptal edilir. Temsilci haber alır ve adayın durumunu değiştirir.
+- Saati geçmiş randevu tamamlanmış sayılır.
+- Saati olmayan görev CRM'de kalır. Kişi yalnız takvimini temizlemiş olabilir.
+- Frappe, Google'da silinen etkinliği `Event` kaydına yorum olarak yazar. Backend silmeyi bu yorumdan anlar.
+
+#### Microsoft Takvim'in değişiklik haberi
+
+Kod `crm/takvim_bildirimi.py` dosyasındadır.
+
+1. Kullanıcı Microsoft takvimini bağlar.
+2. Backend Microsoft'tan takvim değişikliklerini haber vermesini ister.
+3. Kullanıcı takviminde bir randevuyu değiştirir.
+4. Microsoft bunu `POST /takvim/microsoft-bildirimi` ucuna haber verir.
+5. Arka plan işi etkinliği Microsoft'tan okur ve göreve yazar.
+
+- Site internetten `https` ile açılmalıdır. Microsoft başka adrese haber göndermez.
+- Haber isteği altı gün geçerlidir. Süre bitmeden Microsoft yenileme ister ve backend isteği uzatır.
+- Microsoft isteği silerse backend yeni istek açar. Bazı haberler kaybolduysa bütün görevler yeniden okunur.
+- Her haber isteğin sırrını taşır. `Token Cache` kaydında yalnız sırrın özeti durur.
+- Yanıt her haberde aynıdır. Dışarıdaki kişi hangi kaydın var olduğunu öğrenemez.
+- Kişinin özel etkinlikleri okunmaz. Backend yalnız CRM görevinin etkinliğini okur.
+- Görev CRM'de daha sonra değiştiyse eski takvim saati görevi değiştirmez.
+- Görev, etkinliğin hangi hesapta durduğunu saklar. Etkinlik başka hesapta bulunamazsa randevu iptal edilmez.
+- Hesabı takvimin kendi kimliği belirler. Kullanıcı hesabını yeniden bağlayınca kimlik yeniden okunur.
+- Aday başka temsilciye geçerse etkinlik eski takvimden silinir ve yeni temsilcinin takvimine yazılır.
+- Eski takvim yanıt vermezse yeni temsilcinin takvimi yine yazılır. Hata "Error Log" kaydına yazılır.
+- Kişinin göreve elle bağladığı `Event` kaydına dokunulmaz.
 
 Bu bağlantıların hiçbiri gerçek Google ya da Microsoft hesabıyla denenmedi. Testler dış isteği taklit eder.
 
@@ -2205,6 +2307,7 @@ docker compose -f compose.yml -f compose.tradehub.yml up -d
 - Ek dosya `tradehub_core` klasörünü salt okunur bağlar. Klasörün yeri `TRADEHUB_CORE_YOLU` değeridir.
 - `tradehub_core` ERPNext tablolarına bağlıdır. Bu yüzden kurulum önce ERPNext'i kurar.
 - Uygulama sırası önemlidir. ERPNext ve `tradehub_core` aynı adlı `Sales Team` tablosunu tanımlar. Sonra kurulan kazanır.
+- CRM, satış ekibini yalnız `tradehub_core` tablosundan okur. Tabloda `leader` alanı yoksa ekip boş sayılır.
 - `tradehub_core` kuruluyken beş CRM modül rolü tanınır: `CRM Owner`, `CRM Operations`, `CRM Accountant`, `CRM Network Leader`, `CRM Partner`.
 - Ağ lideri kendi kayıtlarını ve liderliğini yaptığı satış ekibinin kayıtlarını görür. Ekip `tradehub_core` içindeki `Sales Team` kaydıdır.
 - Hakediş eşleştirmesi `docs/hakedis-eslestirme.md` dosyasındadır.

@@ -134,6 +134,10 @@ def acik_mi(d: Depo, f: dict) -> bool:
     return d.asama_haritasi[f["asama"]]["acik"]
 
 
+# Müşterinin yaptığı durum olayının işareti. İşaretten sonra randevunun günü ve saati yazar.
+MUSTERI_EKI = "musteri:"
+
+
 def hareket_cumlesi(d: Depo, h: dict) -> str:
     """Olayın cümlesi. Olayı oturumdaki kişi yaptıysa cümle "siz" ile kurulur."""
     siz = h["yapan"] == d.b.kullanici
@@ -151,6 +155,9 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
     if tur == "destek":
         cumle = DESTEK_CUMLELERI["cozuldu" if ek == "cozuldu" else "acildi"]
         return cumle[0] if siz else f"{ad} {cumle[1]}"
+    if tur == "durum" and ek.startswith(MUSTERI_EKI):
+        # Müşterinin kendi bağlantısından aldığı randevu. Olayı `randevu.py` yazar. `yapan` kaydın satış temsilcisidir.
+        return f"Müşteri {ek[len(MUSTERI_EKI):]} için randevu aldı."
     if tur == "durum":
         if h["asama"]:
             return f"Fırsatı “{ek}” aşamasına taşıdınız." if siz else f"{ad} fırsatı “{ek}” aşamasına taşıdı."

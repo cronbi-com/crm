@@ -42,7 +42,7 @@ from sales_partner_core.crm import (
     yetki,
     yollar,
 )
-from sales_partner_core.crm.yetki import Kisiler, crm_baglami
+from sales_partner_core.crm.yetki import Kisiler, crm_baglami, satis_ekibi_var
 from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
 
 # Ağ kilidi: bu dosyayı yükleyen hiçbir test gerçek yapay zekâ sağlayıcısına gidemez. Kural `cekirdek/sinama.py` dosyasındadır.
@@ -1879,7 +1879,7 @@ class EkipTesti(CrmTesti):
 
     def setUp(self):
         super().setUp()
-        if not frappe.db.exists("DocType", "Sales Team"):
+        if not satis_ekibi_var():
             self.skipTest("tradehub_core kurulu değil. Satış ekibi tablosu yok.")
         frappe.set_user("Administrator")
         ekip = frappe.get_doc(

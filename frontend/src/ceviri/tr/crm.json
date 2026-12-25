@@ -857,6 +857,16 @@
     "bilgilerKaydedildi": "Bilgileri kaydettiniz.",
     "semaHatasi": "Form açılamadı."
   },
+  "randevu": {
+    "kopyala": "Randevu bağlantısını kopyalayın",
+    "aciklama": "Müşteri bağlantıyı açar ve boş bir saat seçer.",
+    "adres": "Bağlantının adresi şudur:",
+    "iptal": "Randevu bağlantısını iptal edin",
+    "kopyalandi": "Randevu bağlantısını kopyaladınız. Bağlantıyı müşteriye gönderebilirsiniz.",
+    "kopyalanamadi": "Bağlantı kopyalanamadı. Adresi elle kopyalayın.",
+    "iptalEdildi": "Randevu bağlantısını iptal ettiniz. Eski bağlantı artık açılmaz.",
+    "ornekVeri": "Örnek veri: Bu bağlantı açılmaz."
+  },
   "yeniAday": {
     "ekle": "Yeni aday ekleyin",
     "kaydet": "Adayı kaydedin",

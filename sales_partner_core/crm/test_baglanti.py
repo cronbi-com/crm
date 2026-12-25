@@ -12,12 +12,12 @@ Belirteçler ve istemci gizli anahtarı test sırasında rastgele üretilir. Dos
 
 import json
 from unittest.mock import MagicMock, patch
+from urllib.parse import parse_qs, urlsplit
 
 import frappe
 
 from sales_partner_core import sinama
-from sales_partner_core.baglam import ApiHatasi
-from sales_partner_core.crm import baglanti, kayitlar
+from sales_partner_core.crm import baglanti, kayitlar, takvim_bildirimi
 from sales_partner_core.crm.test_crm import LIDER, ORTAK, CrmTesti
 
 # Örnek kullanıcıların projesi. Bağlantı ayarı projeye aittir.
@@ -40,7 +40,7 @@ class BaglantiTesti(CrmTesti):
         self._sira_yamasi.start()
 
     def isi_calistir(self, yontem, *args, **girdiler):
-        if not (isinstance(yontem, str) and yontem.startswith("sales_partner_core.crm.baglanti.")):
+        if not (isinstance(yontem, str) and yontem.startswith(("sales_partner_core.crm.baglanti.", "sales_partner_core.crm.takvim_bildirimi."))):
             # Frappe'nin kendi işleri olağan yoldan sıraya girer.
             return self._gercek_sira(yontem, *args, **girdiler)
         self.assertTrue(girdiler.pop("enqueue_after_commit"), "İş kayıt kesinleşince çalışmalı.")
@@ -127,8 +127,15 @@ class BaglantiTesti(CrmTesti):
 
         self.ol(ORTAK)
         aday = frappe.db.get_value("CRM Lead", {"sp_kod": "ADY-0007"})
-        aday_durumu._gorev_ac({"_ad": aday}, "Kurulum görüşmesini yapın. Saat 14:30.", "2026-11-20", "14:30")
+        aday_durumu._gorev_ac({"_ad": aday}, "Kurulum görüşmesini yapın. Saat 14:30.", "2026-11-20", "14:30", grup="tanisma")
         return frappe.db.get_value("CRM Task", {"reference_docname": aday, "sp_durum_gorevi": 1})
+
+    def adayi_devret(self, kullanici: str = LIDER):
+        """Yönetici adayı başka temsilciye verir."""
+        frappe.set_user("Administrator")
+        aday = frappe.get_doc("CRM Lead", {"sp_kod": "ADY-0007"})
+        aday.lead_owner = kullanici
+        aday.save()
 
 
 class TestDurumVeBaslatma(BaglantiTesti):
@@ -187,6 +194,49 @@ class TestDurumVeBaslatma(BaglantiTesti):
         # Gizli anahtar adreste ve yanıtta yoktur.
         gizli = frappe.get_doc("Connected App", ad).get_password("client_secret")
         self.assertNotIn(gizli, json.dumps(yanit))
+
+
+class TestDonusAdresi(BaglantiTesti):
+    """Sağlayıcı kullanıcıyı oturumunun açık olduğu adrese geri gönderir."""
+
+    def setUp(self):
+        super().setUp()
+        self.onceki = frappe.conf.get("sp_on_yuz_adresi")
+        self.ad = self.uygulama_kur("microsoft-takvim")
+        self.anahtarlar = []
+
+    def tearDown(self):
+        frappe.conf.sp_on_yuz_adresi = self.onceki
+        for anahtar in self.anahtarlar:
+            frappe.cache().delete_value(anahtar)
+        super().tearDown()
+
+    def ekranlar(self, adres: str, backende_ulasiyor: bool):
+        frappe.conf.sp_on_yuz_adresi = {PROJE: f"{adres}/panel"}
+        self.anahtarlar.append(f"sp_backend_adresi:{adres}")
+        frappe.cache().set_value(self.anahtarlar[-1], int(backende_ulasiyor))
+
+    def baglat(self, yol="/panel/hesap/baglantilar"):
+        with patch.object(frappe.db, "commit", lambda: None):
+            adres = baglanti.baslat(self.baglam(ORTAK), "microsoft-takvim", {"donus_yolu": yol})["adres"]
+        donus = parse_qs(urlsplit(adres).query)["redirect_uri"][0]
+        self.assertEqual(frappe.db.get_value("Connected App", self.ad, "redirect_uri"), donus)
+        return donus, frappe.db.get_value("Token Cache", f"{self.ad}-{ORTAK}", "success_uri")
+
+    def test_pazaryerinde_donus_projenin_alan_adina_gelir(self):
+        self.ekranlar("https://pazar.ornek.test", True)
+        self.assertEqual(self.baglat(), (f"https://pazar.ornek.test{baglanti.DONUS_UCU}{self.ad}", "/panel/hesap/baglantilar"))
+
+    def test_ekranlar_ayri_adresteyse_donus_backende_sonra_ekrana_gelir(self):
+        self.ekranlar("https://ekran.ornek.test", False)
+        kendi = "{0.scheme}://{0.netloc}".format(urlsplit(frappe.utils.get_url()))
+        self.assertEqual(self.baglat(), (f"{kendi}{baglanti.DONUS_UCU}{self.ad}", "https://ekran.ornek.test/panel/hesap/baglantilar"))
+
+    def test_yonetici_ayari_kaydedince_dogru_adresi_gorur(self):
+        self.ekranlar("https://pazar.ornek.test", True)
+        frappe.set_user("Administrator")
+        frappe.get_doc(baglanti.AYAR_TABLOSU, PROJE).save()
+        self.assertEqual(frappe.db.get_value("Connected App", self.ad, "redirect_uri"), f"https://pazar.ornek.test{baglanti.DONUS_UCU}{self.ad}")
 
 
 class TestPostaKutusu(BaglantiTesti):
@@ -349,6 +399,65 @@ class TestGoogleTakvim(BaglantiTesti):
         self.assertEqual([str(etkinlik.starts_on), str(etkinlik.ends_on), etkinlik.all_day], ["2026-11-20 14:30:00", "2026-11-20 15:00:00", 0])
         self.assertEqual(servis.events.return_value.insert.call_args.kwargs["body"]["start"]["dateTime"], "2026-11-20T14:30:00")
 
+    def test_googledan_geri_gelen_eski_saat_yeni_saati_ezmez(self):
+        """Google, CRM'in yazdığı etkinliği de geri gönderir. O sırada görev CRM'de değişmiş olabilir."""
+        from frappe.integrations.doctype.google_calendar.google_calendar import update_event_in_calendar
+
+        with patch(GOOGLE, side_effect=lambda ad: (self.google(), self.hesap())):
+            ad = self.randevu_ekle()
+            frappe.db.set_value("CRM Task", ad, "due_date", "2026-11-20 16:00:00")
+            frappe.set_user("Administrator")
+            zaman = {a: {"dateTime": f"2026-11-20T{s}:00+03:00", "timeZone": "Europe/Istanbul"} for a, s in (("start", "14:30"), ("end", "15:00"))}
+            update_event_in_calendar(self.hesap(), {"id": "google-etkinlik-1", "summary": "Kurulum görüşmesini yapın.", **zaman})
+        self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-20 16:00:00")
+
+    def test_devredilen_adayin_randevusu_eski_takvimden_cikar(self):
+        with patch(GOOGLE, side_effect=lambda ad: (self.google(), self.hesap())):
+            ad = self.randevu_ekle()
+            self.adayi_devret()
+        self.assertFalse(frappe.db.exists("Event", {"reference_doctype": "CRM Task", "reference_docname": ad}))
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, "status"), "Todo")
+
+    def test_hesabini_kaldiran_temsilcinin_randevusu_devredilir(self):
+        """Google'a ulaşılamasa da sitedeki etkinlik silinir. Burada Frappe'nin takvim işlevi taklit edilmez."""
+        with patch(GOOGLE, side_effect=lambda ad: (self.google(), self.hesap())):
+            ad = self.randevu_ekle()
+        baglanti.kaldir(self.baglam(ORTAK), "google-takvim")
+        self.adayi_devret()
+        self.assertFalse(frappe.db.exists("Event", {"reference_doctype": "CRM Task", "reference_docname": ad}))
+
+    def test_goreve_elle_baglanan_etkinlik_korunur(self):
+        elle = {"doctype": "Event", "subject": "Ekip toplantısı", "starts_on": "2026-11-20 09:00:00", "event_type": "Private"}
+        with patch(GOOGLE, side_effect=lambda ad: (self.google(), self.hesap())):
+            ad = self.randevu_ekle()
+            frappe.set_user("Administrator")
+            etkinlik = frappe.get_doc({**elle, "reference_doctype": "CRM Task", "reference_docname": ad}).insert()
+            gorev = frappe.get_doc("CRM Task", ad)
+            gorev.status = "Canceled"
+            gorev.save()
+        self.assertEqual(frappe.get_all("Event", {"reference_docname": ad}, pluck="name"), [etkinlik.name])
+        self.assertEqual(frappe.db.get_value("Event", etkinlik.name, "subject"), "Ekip toplantısı")
+
+    def test_baska_google_hesabi_baglaninca_takvim_yeniden_acilir(self):
+        with patch(GOOGLE, side_effect=lambda ad: (self.google(), self.hesap())):
+            ad = self.randevu_ekle()
+        frappe.db.set_value("Google Calendar", self.takvim, "next_sync_token", "eski-isaret")
+
+        def yok(_):
+            try:
+                raise type("HttpError", (Exception,), {"resp": MagicMock(status=404)})()
+            except Exception:
+                frappe.throw("Could not find Calendar")
+
+        with patch(GOOGLE, side_effect=RuntimeError("Google yanıt vermedi")):
+            self.izin_ver("google-takvim")
+        self.assertEqual(self.hesap().google_calendar_id, "ornek-takvim")
+        with patch(GOOGLE, side_effect=yok):
+            self.izin_ver("google-takvim")
+        self.assertEqual([self.hesap().google_calendar_id, self.hesap().next_sync_token], [None, None])
+        self.assertIsNone(frappe.db.get_value("Event", {"reference_docname": ad}, "google_calendar_event_id"))
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, "status"), "Todo")
+
     def test_takvimde_saati_degisen_randevu_goreve_doner(self):
         servis = self.google()
         with patch(GOOGLE, side_effect=lambda ad: (servis, self.hesap())):
@@ -390,6 +499,33 @@ class TestGoogleTakvim(BaglantiTesti):
         ad = frappe.db.get_value("CRM Task", {"sp_kod": gorev["kod"]}, "name")
         self.assertEqual(self.sira, [("sales_partner_core.crm.baglanti.gorevi_esitle", {"gorev": ad})])
 
+    def google_da_sil(self, kimlik="google-etkinlik-1"):
+        """Frappe'nin hazır eşitlemesini, Google'da silinen bir etkinlikle çalıştırır."""
+        from frappe.integrations.doctype.google_calendar.google_calendar import sync_events_from_google_calendar
+
+        servis = self.google()
+        servis.events.return_value.list.return_value.execute.return_value = {
+            "items": [{"id": kimlik, "status": "cancelled"}],
+            "nextSyncToken": "isaret",
+        }
+        frappe.set_user("Administrator")
+        with patch(GOOGLE, side_effect=lambda ad: (servis, self.hesap())):
+            sync_events_from_google_calendar(self.takvim)
+
+    def test_googledan_silinen_randevu_iptal_olur_ve_temsilci_haber_alir(self):
+        with patch(GOOGLE, side_effect=lambda ad: (self.google(), self.hesap())):
+            ad = self.randevu_ekle()
+        self.google_da_sil()
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, "status"), "Canceled")
+        cumle = frappe.db.get_value("SP CRM Bildirim", {"alici": ORTAK, "kayit_kodu": "ADY-0007", "cumle": ("like", "%iptal edildi%")}, "cumle")
+        self.assertIn("20 Kasım 2026 Cuma günü saat 14:30 randevusu iptal edildi. Kaydın durumunu değiştirin.", cumle)
+
+    def test_googledan_silinen_saatsiz_gorev_crmde_kalir(self):
+        with patch(GOOGLE, side_effect=lambda ad: (self.google(), self.hesap())):
+            gorev = self.gorev_ekle()
+        self.google_da_sil()
+        self.assertEqual(frappe.db.get_value("CRM Task", {"sp_kod": gorev["kod"]}, "status"), "Todo")
+
     def test_baskasinin_actigi_etkinlik_gorevi_degistiremez(self):
         servis = self.google()
         with patch(GOOGLE, side_effect=lambda ad: (servis, self.hesap())):
@@ -430,7 +566,7 @@ class TestGoogleTakvim(BaglantiTesti):
         self.assertFalse(frappe.db.exists("Event", {"reference_doctype": "CRM Task"}))
 
 
-class TestMicrosoftTakvim(BaglantiTesti):
+class MicrosoftTesti(BaglantiTesti):
     """Microsoft Graph yolu gerçek hesapla hiç denenmedi. HTTP isteği burada taklit edilir."""
 
     def setUp(self):
@@ -438,16 +574,33 @@ class TestMicrosoftTakvim(BaglantiTesti):
         self.uygulama_kur("microsoft-takvim")
         self.izin_ver("microsoft-takvim")
         self.istekler: list[tuple] = []
+        # Bağlı hesabın takviminin kimliği. Başka hesap başka kimlik verir.
+        self.takvim_kimligi: str | None = "takvim-a"
         self.yanitlar: dict[str, dict | None] = {"POST": {"id": "ms-etkinlik-1"}, "PATCH": {"id": "ms-etkinlik-1"}, "DELETE": {}}
         self.sira.clear()
 
     def graph(self, yontem, adres, headers=None, data=None, timeout=None):
+        if "/me/calendar?" in adres:
+            yanit = MagicMock(status_code=200 if self.takvim_kimligi else 404, content=b"{}")
+            yanit.json.return_value = {"id": self.takvim_kimligi, "owner": {"address": f"{self.takvim_kimligi}@ornek.test"}}
+            return yanit
         self.istekler.append((yontem, adres, json.loads(data) if data else None, timeout, headers))
         govde = self.yanitlar.get(yontem)
         yanit = MagicMock(status_code=404 if govde is None else 200, content=b"{}")
         yanit.json.return_value = govde
         return yanit
 
+    def etkinlik(self, **alanlar) -> dict:
+        return {
+            "subject": "Kurulum görüşmesini yapın.",
+            "isAllDay": False,
+            "start": {"dateTime": "2026-11-21T16:00:00.0000000", "timeZone": "Turkey Standard Time"},
+            "isCancelled": False,
+            **alanlar,
+        }
+
+
+class TestMicrosoftTakvim(MicrosoftTesti):
     def test_gunu_olan_gorev_graph_ile_takvime_yazilir(self):
         with patch.object(baglanti.requests, "request", side_effect=self.graph):
             gorev = self.gorev_ekle()
@@ -511,6 +664,159 @@ class TestMicrosoftTakvim(BaglantiTesti):
         gorev_kaydi = frappe.db.get_value("CRM Task", {"sp_kod": gorev["kod"]}, ["title", "due_date"], as_dict=True)
         self.assertEqual([gorev_kaydi.title, str(gorev_kaydi.due_date)[:10]], ["Kataloğu ve fiyatı gönderin.", "2026-11-25"])
 
+    def test_takvimden_silinen_randevu_iptal_olur(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            self.yanitlar["GET"] = None
+            baglanti.microsoft_takviminden_cek(ORTAK)
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, "status"), "Canceled")
+
+    def test_devredilen_adayin_randevusu_yeni_temsilcinin_takvimine_gecer(self):
+        self.izin_ver("microsoft-takvim", LIDER)
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            self.istekler.clear()
+            self.yanitlar.update({"GET": self.etkinlik(lastModifiedDateTime="2020-01-01T00:00:00Z"), "POST": {"id": "ms-etkinlik-2"}})
+            self.adayi_devret()
+        self.istekler = [i for i in self.istekler if i[0] != "GET"]
+        self.assertEqual([(i[0], i[1].rsplit("/", 1)[1]) for i in self.istekler], [("DELETE", "ms-etkinlik-1"), ("POST", "events")])
+        # Silme isteği eski temsilcinin, yazma isteği yeni temsilcinin belirtecini taşır.
+        self.assertNotEqual(self.istekler[0][4]["Authorization"], self.istekler[1][4]["Authorization"])
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, ["status", "sp_ms_etkinlik"]), ("Todo", "ms-etkinlik-2"))
+
+    def test_baska_hesap_baglaninca_randevu_iptal_olmaz(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            self.assertEqual(self.durum("microsoft-takvim")["adres"], "takvim-a@ornek.test")
+            self.izin_ver("microsoft-takvim")
+            self.takvim_kimligi = "takvim-b"
+            # Eski etkinlik yeni hesapta yoktur.
+            self.yanitlar.update({"GET": None, "PATCH": None, "POST": {"id": "ms-etkinlik-2"}})
+            self.istekler.clear()
+            baglanti.baglantiyi_esitle("microsoft-takvim", ORTAK)
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, ["status", "sp_ms_etkinlik"]), ("Todo", "ms-etkinlik-2"))
+        # Yeni hesaba eski etkinliğin kimliğiyle istek gitmez.
+        self.assertFalse([i for i in self.istekler if "ms-etkinlik-1" in i[1]])
+        self.assertEqual(self.durum("microsoft-takvim")["adres"], "takvim-b@ornek.test")
+
+    def test_ayni_hesap_yeniden_baglaninca_randevu_cogalmaz(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            self.izin_ver("microsoft-takvim")
+            self.istekler.clear()
+            baglanti.gorevi_esitle(ad)
+        self.assertEqual([(i[0], i[1].rsplit("/", 1)[1]) for i in self.istekler], [("PATCH", "ms-etkinlik-1")])
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, "sp_ms_etkinlik"), "ms-etkinlik-1")
+
+    def test_hesap_okunamazsa_randevu_ve_bagi_korunur(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            self.izin_ver("microsoft-takvim")
+            self.takvim_kimligi, self.yanitlar["GET"] = None, None
+            baglanti.baglantiyi_esitle("microsoft-takvim", ORTAK)
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, ["status", "sp_ms_etkinlik"]), ("Todo", "ms-etkinlik-1"))
+
+    def test_devirden_once_eski_takvimdeki_son_saat_okunur(self):
+        self.izin_ver("microsoft-takvim", LIDER)
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            self.yanitlar["GET"] = self.etkinlik(lastModifiedDateTime="2090-01-01T00:00:00.0000000Z")
+            self.istekler.clear()
+            self.adayi_devret()
+        self.assertEqual([i[0] for i in self.istekler], ["GET", "DELETE", "POST"])
+        self.assertEqual(self.istekler[-1][2]["start"]["dateTime"], "2026-11-21T16:00:00")
+        self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-21 16:00:00")
+
+    def test_devirde_eski_etkinlik_yoksa_randevu_iptal_olmaz(self):
+        """Eski etkinliği yarıda kalan başka bir devir işi silmiş olabilir."""
+        self.izin_ver("microsoft-takvim", LIDER)
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            self.yanitlar.update({"GET": None, "DELETE": None, "POST": {"id": "ms-etkinlik-2"}})
+            self.adayi_devret()
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, ["status", "sp_ms_etkinlik"]), ("Todo", "ms-etkinlik-2"))
+
+    def test_eski_takvim_hata_verse_de_yeni_temsilcinin_takvimine_yazilir(self):
+        self.izin_ver("microsoft-takvim", LIDER)
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+        self.yanitlar.update({"GET": self.etkinlik(lastModifiedDateTime="2020-01-01T00:00:00Z"), "POST": {"id": "ms-etkinlik-2"}})
+
+        def istek(yontem, adres, **girdiler):
+            if yontem == "DELETE":
+                raise baglanti.requests.ConnectionError("ağ yok")
+            return self.graph(yontem, adres, **girdiler)
+
+        with patch.object(baglanti.requests, "request", side_effect=istek):
+            self.adayi_devret()
+        self.assertEqual(frappe.db.get_value("CRM Task", ad, ["status", "sp_ms_etkinlik"]), ("Todo", "ms-etkinlik-2"))
+
+    def test_yeniden_baglanan_hesap_yeniden_kurulur(self):
+        onbellek = f"{self.uygulamalar['microsoft-takvim']}-{ORTAK}"
+        frappe.db.set_value("Token Cache", onbellek, {"sp_hata": 1, "sp_hesap": "eski", "sp_haber": "eski-istek"})
+        self.sira.clear()
+        self.baslat("microsoft-takvim")
+        # İzin sayfası açıkken bağlantı düzelmiş sayılmaz.
+        self.assertEqual((self.sira, frappe.db.get_value("Token Cache", onbellek, "sp_hata")), ([], 1))
+        self.izin_ver("microsoft-takvim")
+        self.assertIn("sales_partner_core.crm.baglanti.baglantiyi_kur", [y for y, _ in self.sira])
+        # Yeni izin başka hesaba ait olabilir. Eski hesabın kimliği ve haber isteği silinir.
+        self.assertEqual(frappe.db.get_value("Token Cache", onbellek, list(baglanti.HESABA_BAGLI_ALANLAR)), (None,) * 4)
+        self.assertEqual(self.durum("microsoft-takvim")["durum"], "bagli")
+        # Frappe belirteci kendisi yenileyince kurulum yeniden çalışmaz.
+        self.sira.clear()
+        frappe.set_user("Administrator")
+        frappe.get_doc("Token Cache", onbellek).save(ignore_permissions=True)
+        self.assertEqual(self.sira, [])
+
+    def test_bir_etkinligin_hatasi_otekini_durdurmaz(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            gorev = self.gorev_ekle()
+            frappe.db.set_value("CRM Task", {"sp_kod": gorev["kod"]}, "sp_ms_etkinlik", "bozuk")
+        self.yanitlar["GET"] = self.etkinlik()
+
+        def istek(yontem, adres, **girdiler):
+            yanit = self.graph(yontem, adres, **girdiler)
+            if "bozuk" in adres:
+                yanit.raise_for_status.side_effect = baglanti.requests.HTTPError(response=MagicMock(status_code=400))
+            return yanit
+
+        with patch.object(baglanti.requests, "request", side_effect=istek):
+            self.assertEqual(baglanti.microsoft_takviminden_cek(ORTAK), 1)
+        self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-21 16:00:00")
+
+    def test_izin_kalkinca_baglanti_hatali_gorunur(self):
+        def istek(*_, **__):
+            yanit = MagicMock(status_code=401, content=b"{}")
+            yanit.raise_for_status.side_effect = baglanti.requests.HTTPError(response=yanit)
+            return yanit
+
+        with patch.object(baglanti.requests, "request", side_effect=istek):
+            self.gorev_ekle()
+        self.assertEqual(self.durum("microsoft-takvim")["durum"], "hata")
+
+    def test_crmde_sonradan_degisen_saati_eski_takvim_ezmez(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            self.yanitlar["GET"] = self.etkinlik(lastModifiedDateTime="2020-01-01T00:00:00.0000000Z")
+            baglanti.microsoft_takviminden_cek(ORTAK)
+            self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-20 14:30:00")
+            self.yanitlar["GET"] = self.etkinlik(lastModifiedDateTime="2090-01-01T00:00:00.0000000Z")
+            baglanti.microsoft_takviminden_cek(ORTAK)
+        self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-21 16:00:00")
+
+    def test_esitleme_once_takvimi_okur(self):
+        """CRM'deki eski saat takvimde değişen saatin üstüne yazılmaz."""
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            ad = self.randevu_ekle()
+            self.yanitlar["GET"] = self.etkinlik()
+            self.istekler.clear()
+            baglanti.baglantiyi_esitle("microsoft-takvim", ORTAK)
+        self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-21 16:00:00")
+        self.assertEqual(self.istekler[0][0], "GET")
+        self.assertIn("2026-11-21T16:00:00", [i[2]["start"]["dateTime"] for i in self.istekler if i[0] == "PATCH"])
+
     def test_graph_hata_verirse_gorev_yine_kaydedilir(self):
         with patch.object(baglanti.requests, "request", side_effect=baglanti.requests.ConnectionError("ağ yok")):
             gorev = self.gorev_ekle()
@@ -522,6 +828,109 @@ class TestMicrosoftTakvim(BaglantiTesti):
         self.assertEqual([hata.kod, hata.mesaj], ["baglanti-yok", "Gmail hesabınız bağlı değil."])
 
 
+class TestMicrosoftHaberi(MicrosoftTesti):
+    """Microsoft takvimdeki değişikliği backend'e haber verir. Uç oturum istemez."""
+
+    ADRES = "https://pazar.ornek.com"
+
+    def setUp(self):
+        super().setUp()
+        self.onceki = frappe.conf.get("sp_on_yuz_adresi")
+        frappe.conf.sp_on_yuz_adresi = self.ADRES
+        frappe.cache().set_value(f"sp_backend_adresi:{self.ADRES}", 1)
+        self.onbellek = f"{self.uygulamalar['microsoft-takvim']}-{ORTAK}"
+
+    def tearDown(self):
+        frappe.conf.sp_on_yuz_adresi = self.onceki
+        frappe.cache().delete_value(f"sp_backend_adresi:{self.ADRES}")
+        super().tearDown()
+
+    def haber_iste(self) -> str:
+        """Haber isteğini açar ve sırrını döner."""
+        self.yanitlar["POST"] = {"id": "haber-1"}
+        takvim_bildirimi.aboneligi_sagla(ORTAK)
+        self.yanitlar["POST"] = {"id": "ms-etkinlik-1"}
+        return self.istekler[-1][2]["clientState"]
+
+    def haber(self, sir, **alanlar):
+        govde = {"value": [{"subscriptionId": "haber-1", "clientState": sir, **alanlar}]}
+        frappe.set_user("Guest")
+        self.sira.clear()
+        durum, _, _ = sinama.cagir("POST", takvim_bildirimi.YOL, govde)
+        self.assertEqual(durum, 202)
+        return [yontem.rsplit(".", 1)[1] for yontem, _ in self.sira]
+
+    def test_haber_istegi_acilir_ve_sir_duz_yazi_saklanmaz(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            sir = self.haber_iste()
+            yontem, adres, govde, *_ = self.istekler[-1]
+            self.assertEqual((yontem, adres), ("POST", "https://graph.microsoft.com/v1.0/subscriptions"))
+            self.assertEqual((govde["resource"], govde["changeType"]), ("/me/events", "updated,deleted"))
+            uc = f"{self.ADRES}/api/method/sales_partner_core.rest.yonlendir?yol=takvim/microsoft-bildirimi"
+            self.assertEqual((govde["notificationUrl"], govde["lifecycleNotificationUrl"]), (uc, uc))
+            self.assertLessEqual(len(sir), 128)
+            # Süre uzunken yeni istek gitmez.
+            self.istekler.clear()
+            takvim_bildirimi.aboneligi_sagla(ORTAK)
+        self.assertEqual(self.istekler, [])
+        satir = frappe.db.get_value("Token Cache", self.onbellek, "*", as_dict=True)
+        self.assertEqual(satir.sp_haber, "haber-1")
+        self.assertNotIn(sir, [str(x) for x in satir.values()])
+
+    def test_disaridan_acilmayan_site_haber_istemez(self):
+        frappe.conf.sp_on_yuz_adresi = None
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            takvim_bildirimi.aboneligi_sagla(ORTAK)
+        self.assertEqual(self.istekler, [])
+
+    def test_adres_dogrulamasi_degeri_duz_yazi_verir(self):
+        frappe.set_user("Guest")
+        durum, govde, basliklar = sinama.cagir("POST", takvim_bildirimi.YOL, sorgu={"validationToken": "Validation: <b>1</b>"})
+        self.assertEqual((durum, basliklar["Content-Type"], basliklar["X-Content-Type-Options"]), (200, "text/plain; charset=utf-8", "nosniff"))
+        self.assertEqual(govde.decode() if isinstance(govde, bytes) else govde, "Validation: <b>1</b>")
+
+    def test_degisen_randevu_haberle_hemen_goreve_gelir(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            sir = self.haber_iste()
+            ad = self.randevu_ekle()
+            self.yanitlar["GET"] = self.etkinlik()
+            self.assertEqual(self.haber(sir, changeType="updated", resourceData={"id": "ms-etkinlik-1"}), ["etkinligi_oku"])
+        self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-21 16:00:00")
+
+    def test_yanlis_sir_ve_ozel_etkinlik_is_acmaz(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            sir = self.haber_iste()
+            self.randevu_ekle()
+            olay = {"changeType": "updated", "resourceData": {"id": "ms-etkinlik-1"}}
+            self.assertEqual(self.haber("yanlis", **olay), [])
+            self.assertEqual(self.haber(None, **olay), [])
+            self.assertEqual(self.haber(sir, changeType="updated", resourceData={"id": "dis-hekimi"}), [])
+            self.assertEqual(self.haber(sir, changeType="updated", resourceData="bozuk"), [])
+        for govde in (None, [], {"value": "x"}, {"value": [None, 1, {"subscriptionId": {}}]}):
+            self.assertEqual(sinama.cagir("POST", takvim_bildirimi.YOL, govde)[0], 202)
+
+    def test_microsoft_isteyince_sure_uzar_ve_silinen_istek_yeniden_acilir(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            sir = self.haber_iste()
+            self.istekler.clear()
+            self.haber(sir, lifecycleEvent="reauthorizationRequired")
+            self.assertEqual([(i[0], i[1].rsplit("/v1.0", 1)[1]) for i in self.istekler], [("PATCH", "/subscriptions/haber-1")])
+            self.assertEqual(list(self.istekler[0][2]), ["expirationDateTime"])
+            self.istekler.clear()
+            self.yanitlar.update({"PATCH": None, "POST": {"id": "haber-2"}})
+            self.haber(sir, lifecycleEvent="subscriptionRemoved")
+        self.assertEqual([i[0] for i in self.istekler], ["PATCH", "POST"])
+        self.assertEqual(frappe.db.get_value("Token Cache", self.onbellek, "sp_haber"), "haber-2")
+
+    def test_kacan_haberde_takvimin_tamami_okunur(self):
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            sir = self.haber_iste()
+            ad = self.randevu_ekle()
+            self.yanitlar["GET"] = self.etkinlik()
+            self.assertEqual(self.haber(sir, lifecycleEvent="missed"), ["hepsini_oku"])
+        self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-21 16:00:00")
+
+
 class TestKancalar(BaglantiTesti):
     def test_kancalar_hooks_dosyasina_baglidir_ve_zamanlanmis_is_yoktur(self):
         olaylar = frappe.get_hooks("doc_events")
@@ -529,6 +938,11 @@ class TestKancalar(BaglantiTesti):
         self.assertIn("sales_partner_core.crm.baglanti.gorev_silindi", olaylar["CRM Task"]["on_trash"])
         self.assertIn("sales_partner_core.crm.baglanti.etkinlik_degisti", olaylar["Event"]["on_update"])
         self.assertIn("sales_partner_core.crm.baglanti.belirtec_degisti", olaylar["Token Cache"]["on_update"])
+        self.assertIn("sales_partner_core.crm.baglanti.yorum_eklendi", olaylar["Comment"]["after_insert"])
+        self.assertIn("sales_partner_core.crm.erpnext_randevu.randevuyu_yaz", olaylar["CRM Task"]["on_update"])
+        self.assertIn("sales_partner_core.crm.erpnext_randevu.randevuyu_birak", olaylar["CRM Task"]["on_trash"])
+        for tablo in ("CRM Lead", "CRM Deal"):
+            self.assertIn("sales_partner_core.crm.baglanti.sahip_degisti", olaylar[tablo]["on_update"])
         # Bu uygulama zamanlanmış iş eklemez.
         from sales_partner_core import hooks
 

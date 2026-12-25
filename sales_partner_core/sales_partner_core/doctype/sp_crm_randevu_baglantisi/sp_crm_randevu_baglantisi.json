@@ -1,0 +1,87 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-25 12:00:00.000000",
+ "description": "Müşterinin randevu saatini seçtiği web bağlantısı. Belirtecin özeti ve şifreli kendisi saklanır.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "aday_kodu",
+  "belirtec_ozeti",
+  "belirtec",
+  "olusturma_tarihi",
+  "bitis_tarihi",
+  "iptal",
+  "olusturan"
+ ],
+ "fields": [
+  {
+   "fieldname": "aday_kodu",
+   "fieldtype": "Data",
+   "label": "Aday kodu",
+   "description": "Müşterinin CRM'deki kodu. Örnek: ADY-0001.",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "belirtec_ozeti",
+   "fieldtype": "Data",
+   "label": "Belirtecin özeti (SHA-256)",
+   "description": "Açık uç bağlantıyı bu özetle bulur. Belirtecin kendisi bu alanda durmaz.",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "belirtec",
+   "fieldtype": "Password",
+   "label": "Belirteç (şifreli)",
+   "description": "Satış temsilcisi bağlantıyı yeniden görebilsin diye şifreli saklanır.",
+   "length": 255
+  },
+  {
+   "fieldname": "olusturma_tarihi",
+   "fieldtype": "Date",
+   "label": "Oluşturma günü",
+   "reqd": 1
+  },
+  {
+   "fieldname": "bitis_tarihi",
+   "fieldtype": "Date",
+   "label": "Bağlantının çalıştığı son gün",
+   "reqd": 1
+  },
+  {
+   "fieldname": "iptal",
+   "fieldtype": "Check",
+   "label": "İptal edildi",
+   "default": "0"
+  },
+  {
+   "fieldname": "olusturan",
+   "fieldtype": "Link",
+   "label": "Oluşturan",
+   "options": "User",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-25 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Randevu Baglantisi",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

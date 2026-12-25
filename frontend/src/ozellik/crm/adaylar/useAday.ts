@@ -97,6 +97,11 @@ export function useAday(kod: string) {
     /** Aday sürüyor mu? Kayıp ve dönüşmüş adayda işlem yapılmaz. */
     suruyor: aday !== null && aday.durum !== 'kayip' && aday.durum !== 'donustu',
     donustu: aday?.durum === 'donustu',
+    /** Görüşmesi biten adayın randevusu olmaz. Aynı kuralı sunucu da denetler. */
+    randevuVerilebilir:
+      aday !== null &&
+      !['kapali', 'firsat', 'abonelik', 'donustu'].includes(aday.adim) &&
+      !['liste-bekleniyor', 'urun-yukleniyor'].includes(aday.tanisma ?? ''),
     telefon: telefonBaglantisi(aday?.telefon ?? null),
     eposta: epostaBaglantisi(aday?.eposta ?? null),
     gorevler: ayrinti?.gorevler ?? [],

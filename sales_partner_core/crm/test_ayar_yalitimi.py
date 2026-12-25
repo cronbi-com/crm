@@ -17,6 +17,7 @@ kaydı kendi projesi görür, öteki proje göremez. Testler `sp_varsayilan_proj
 import hashlib
 import hmac
 import json
+import re
 import time
 from unittest.mock import MagicMock, patch
 
@@ -626,8 +627,9 @@ class TestBaglantiAyariYalitimi(EpostaYalitimTesti):
         self.assertIn("/yetki/segika", ikinci["adres"])
         self.assertIn("/yetki/istoc", birinci["adres"])
         self.assertIn("istemci-segika-gmail", ikinci["adres"])
-        self.assertNotIn("istoc", ikinci["adres"])
-        self.assertNotIn("segika", birinci["adres"])
+        # Dönüş adresi projenin değil sitenin alan adını taşıyabilir. O parça karşılaştırılmaz.
+        self.assertNotIn("istoc", re.sub(r"redirect_uri=[^&]*", "", ikinci["adres"]))
+        self.assertNotIn("segika", re.sub(r"redirect_uri=[^&]*", "", birinci["adres"]))
 
 
 # --- 3. Hazır yanıtlar --------------------------------------------------------------------
@@ -1052,6 +1054,7 @@ class TestOnYuzAdresiYalitimi(AyarYalitimTesti):
         super().tearDown()
 
     def test_teklif_baglantisi_cagiranin_projesinin_adresini_tasir(self):
+        uc = "/api/method/sales_partner_core.rest.yonlendir?yol=teklif/"
         frappe.conf.sp_on_yuz_adresi = {BIRINCI: "https://istoc.ornek.test/", IKINCI: "https://segika.ornek.test"}
         firsat2 = self.firsat_ac(self.ortak2, GIZLI)
         alanlar = {"para_birimi": "TRY", "gecerlilik_tarihi": "2026-12-15", "kalemler": [{"urun_kodu": "URN-0006", "miktar": 1}]}
@@ -1060,14 +1063,14 @@ class TestOnYuzAdresiYalitimi(AyarYalitimTesti):
         self.assertEqual(durum, 200, metin(ikinci))
         durum, birinci = self.istek(ORTAK, "POST", "crm/teklifler/TKL-0001/baglanti")
         self.assertEqual(durum, 200, metin(birinci))
-        self.assertTrue(ikinci["adres"].startswith("https://segika.ornek.test/teklif/"), ikinci["adres"])
-        self.assertTrue(birinci["adres"].startswith("https://istoc.ornek.test/teklif/"), birinci["adres"])
+        self.assertTrue(ikinci["adres"].startswith(f"https://segika.ornek.test{uc}"), ikinci["adres"])
+        self.assertTrue(birinci["adres"].startswith(f"https://istoc.ornek.test{uc}"), birinci["adres"])
         # Teklif kaydı da aynı adresi gösterir.
         self.assertEqual(self.al(self.ortak2, f"crm/teklifler/{teklif2}")["baglanti"]["adres"], ikinci["adres"])
         self.assertEqual(self.al(ORTAK, "crm/teklifler/TKL-0001")["baglanti"]["adres"], birinci["adres"])
         # Tek adres yazılmışsa bütün projeler o adresi kullanır. Eski kurulum böyle çalışmaya devam eder.
         frappe.conf.sp_on_yuz_adresi = "https://ortak.ornek.test"
-        self.assertTrue(self.al(ORTAK, "crm/teklifler/TKL-0001")["baglanti"]["adres"].startswith("https://ortak.ornek.test/teklif/"))
+        self.assertTrue(self.al(ORTAK, "crm/teklifler/TKL-0001")["baglanti"]["adres"].startswith(f"https://ortak.ornek.test{uc}"))
 
 
 # --- Taşıma yaması ------------------------------------------------------------------------

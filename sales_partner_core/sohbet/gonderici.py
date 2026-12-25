@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 
 from sales_partner_core.crm import destek, proje_izni
 from sales_partner_core.crm.sabitler import HELPDESK_DURUMLARI, TALEP_DURUM_ADLARI
-from sales_partner_core.crm.teklif_baglantisi import on_yuz_adresi
+from sales_partner_core.crm.adres import on_yuz_adresi
 from sales_partner_core.sohbet import ayarlar, imza, olay
 
 TABLO = "SP Sohbet Olayi"

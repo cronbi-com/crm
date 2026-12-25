@@ -34,7 +34,7 @@ from frappe.utils import getdate
 from . import olaylar, sayi
 from .frappe_depo import MUSTERI, ORTAK, SATIR, TUR, FrappeDepo
 from .gorunum import Gorunum
-from .kancalar import _ortak_kodu, _tablo_var, musteri_kaydi
+from .kancalar import _ortak_kodu, _tablo_var, musteri_kaydi, satis_ekibi_var
 
 ESKI_TABLO = "Field Commission"
 GERI_ALMA_NOKTASI = "sp_hk_aktarim"
@@ -180,7 +180,7 @@ class _Ortaklar:
 
 def _agi_kur(depo: FrappeDepo, ortaklar: _Ortaklar, rapor: dict) -> None:
     """Etkin satış ekiplerinden ağı kurar. Lider, üyelerin üst ortağı olur. Üye ilk ekibine bağlanır."""
-    if not _tablo_var("Sales Team") or not _tablo_var("Sales Team Member"):
+    if not satis_ekibi_var():
         return
     baglananlar: set[str] = set()
     for ekip in frappe.get_all("Sales Team", filters={"is_active": 1}, fields=["name", "leader"], order_by="creation asc, name asc"):

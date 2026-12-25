@@ -20,7 +20,7 @@ import os
 # Kullanıcı tablosu kuralda yoktur. Ama kullanıcı listesi veren bir işlev öteki projenin kullanıcılarını sızdırır.
 TARANAN_TABLOLAR = (
     "CRM Lead", "CRM Deal", "CRM Organization", "Contact", "CRM Product", "CRM Task", "FCRM Note", "CRM Call Log",
-    "HD Ticket", "Comment", "Communication", "File", "ToDo", "Tag Link", "Version", "User",
+    "HD Ticket", "Comment", "Communication", "File", "ToDo", "Tag Link", "Version", "User", "Appointment",
 )  # fmt: skip
 
 # CRM, destek, kişi, satış ekibi ya da eski hakediş verisi okuyan ve yazan modüller. Proje kullanıcısına kapalıdır.

@@ -180,6 +180,8 @@ interface OrtakDepo {
   hareketler: HareketKaydi[];
   teklifler: TeklifKaydi[];
   teklifBaglantilari: TeklifBaglantisiKaydi[];
+  /** Adayların randevu bağlantıları. Örnek API müşterinin sayfasını çizmez. */
+  randevuBaglantilari: { belirtec: string; aday_kodu: string; bitis_tarihi: string }[];
   ekler: EkKaydi[];
   /**
    * Yöneticinin sunucuda kurduğu bağlantı türleri. Bu ayar sunucunun kurulumudur.
@@ -295,6 +297,7 @@ function depoKur(): { depo: Depo; projeler: Record<Proje, ProjeDeposu> } {
     notlar: NOTLAR.map((n) => ({ ...n })),
     hareketler: [...HAREKETLER, ...KISI_GORUSMELERI].map((h) => ({ ...h })),
     teklifBaglantilari: [],
+    randevuBaglantilari: [],
     teklifler: TEKLIFLER.map((t) => ({
       ...t,
       kalemler: t.kalemler.map((k) =>

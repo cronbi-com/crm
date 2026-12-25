@@ -21,6 +21,7 @@ from sales_partner_core.crm import bugun_cumleleri as c
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP
 from sales_partner_core.crm.test_destek import ORNEK_KODLAR
 from sales_partner_core.crm.test_proje_yalitimi import GIZLI, ISTOC_IZLERI, YalitimTesti, metin
+from sales_partner_core.crm.yetki import satis_ekibi_var
 from sales_partner_core.hakedis.test_frappe import HakedisTesti
 
 AN = datetime.datetime(2026, 11, 18, 10, 0, 0)
@@ -620,7 +621,7 @@ class TestKayitKurali(OzetTesti):
             self.assertEqual(sonuclar[v][MUHASEBE], sonuclar[v][SAHIP], v)
 
     def test_ag_lideri_ekibinin_kayitlarini_da_sayar(self):
-        if not frappe.db.exists("DocType", "Sales Team"):
+        if not satis_ekibi_var():
             self.skipTest("tradehub_core kurulu değil. Satış ekibi tablosu yok.")
         once = self.karsilastir(LIDER)
         frappe.set_user("Administrator")

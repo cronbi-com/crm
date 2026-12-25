@@ -38,7 +38,7 @@ import requests
 from frappe.utils import now_datetime
 from frappe.utils.password import get_decrypted_password
 
-from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
+from sales_partner_core.baglam import ApiHatasi, Baglam, ayni_anda_yazmaya_izin_ver, kayit_yok, yetki_yok
 from sales_partner_core.bicim import _tr_bicim, _yuvarla, gun_metni, kurussuz_tutar_metni
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm import teklif_belgesi as belge_sablonu
@@ -972,6 +972,7 @@ def _frappe_kuyruguna_al(kayit, hazir: dict, hesap, iletisim_adi: str, mesaj: st
 
 def mailgun_ile_gonder(gonderim: str) -> None:
     """Arka plan işi. E-postayı Mailgun'ın HTTP adresine gönderir. İş yeniden çalışırsa ikinci kez göndermez."""
+    ayni_anda_yazmaya_izin_ver()
     kayit = frappe.get_doc(GONDERIM_TABLOSU, gonderim, for_update=True)
     if kayit.durum != "kuyrukta" or kayit.saglayici_kimligi:
         return

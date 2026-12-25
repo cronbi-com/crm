@@ -18,7 +18,7 @@ import { meta } from './veri';
 import { API, bosYanit, hata, HATALAR, yanit } from './yardimci';
 
 /** Geçerlilik günü olmayan teklifin bağlantısı bu kadar gün çalışır. */
-const VARSAYILAN_GUN = 30;
+export const VARSAYILAN_GUN = 30;
 
 const GECERSIZ = () =>
   hata(
@@ -27,12 +27,12 @@ const GECERSIZ = () =>
     'Bu bağlantı çalışmıyor. Teklifi gönderen kişiden yeni bağlantı isteyin.',
   );
 
-function gunEkle(iso: string, gun: number): string {
+export function gunEkle(iso: string, gun: number): string {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + gun * 86_400_000).toISOString().slice(0, 10);
 }
 
 /** 24 rastgele bayttan 32 karakterlik adres güvenli belirteç üretir. */
-function belirtecUret(): string {
+export function belirtecUret(): string {
   const baytlar = crypto.getRandomValues(new Uint8Array(24));
   return btoa(String.fromCharCode(...baytlar))
     .replace(/\+/g, '-')

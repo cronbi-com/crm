@@ -3214,6 +3214,79 @@ izinler:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+randevu_baglantisi:
+  post:
+    operationId: crmRandevuBaglantisiOlustur
+    tags:
+      - crm
+    summary: Adayın randevu bağlantısını oluşturur ya da getirir.
+    description: >-
+      Müşteri bağlantıyı giriş yapmadan açar ve boş bir saat seçer. Geçerli bağlantı varsa uç aynı
+      bağlantıyı döner. Bağlantı oluşturulduğu günden sonraki 30. günün sonuna kadar çalışır.
+      Kapanan, fırsata dönüşen ya da görüşmesi biten aday için 409 döner. Kayda yazabilen ve adayı
+      görebilen kullanıcı oluşturur.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmRandevuBaglantisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+  delete:
+    operationId: crmRandevuBaglantisiIptalEt
+    tags:
+      - crm
+    summary: Adayın randevu bağlantısını iptal eder.
+    description: >-
+      İptal edilen bağlantı bir daha açılmaz. Müşterinin aldığı randevu yerinde kalır. Geçerli
+      bağlantı yoksa uç yine 204 döner. Kayda yazabilen ve adayı görebilen kullanıcı iptal eder.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+    responses:
+      '204':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 teklif_baglantisi:
   post:
     operationId: crmTeklifBaglantisiOlustur

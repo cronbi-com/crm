@@ -16,7 +16,7 @@ from werkzeug.wrappers import Response
 
 from sales_partner_core import kararlar, taslaklar
 from sales_partner_core.asistan import calisma, canli, gercek, geri_bildirim, kurallar
-from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al
+from sales_partner_core.baglam import ApiHatasi, Baglam, ayni_anda_yazmaya_izin_ver, baglam_al
 from sales_partner_core.crm import ozet_yollari
 from sales_partner_core.crm import yollar as crm_yollari
 from sales_partner_core.crm.yetki import acik_resim, crm_baglami
@@ -286,6 +286,7 @@ def yonlendir(yol: str | None = None, **_):
     # JSON gövdeli isteklerde Frappe sorgu parametresini işlev girdisine koymaz.
     # Bu yüzden yol doğrudan adres sorgusundan okunur.
     yol = (frappe.request.args.get("yol") or yol or "").strip("/")
+    ayni_anda_yazmaya_izin_ver()
     yanit = _yonlendir(yol)
     # CRM yanıtı örnek veri başlığını yalnız örnek CRM verisi yüklüyken taşır.
     # Yardım kişileri de CRM'in e-posta ayarından gelir. Canlı sitede bu yanıt örnek veri değildir.

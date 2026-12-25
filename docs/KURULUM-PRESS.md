@@ -19,11 +19,14 @@ Gerçek Press sunucusunda hiçbir adım denenmedi. Denenmeyenler belgenin sonund
 | `frappe` | Evet | 15.126.1 |
 | `crm` (Frappe CRM) | Evet | 15.1.3 |
 | `helpdesk` ve `telephony` | Yalnız destek ekranları için | 15.3.0 ve `develop` dalı |
-| `erpnext` | Yalnız `tradehub_core` için | 15.124.5 |
+| `erpnext` | `tradehub_core` ve ERPNext randevu kaydı için | 15.124.5 |
 | `tradehub_core` | Hayır | 1.27.0 |
 
-- Uygulama Frappe 15 ister. `pyproject.toml` dosyası bunu yazar: `frappe >=15.0.0,<16.0.0`.
-- Denemede Python 3.11.18 ve MariaDB 10.11.19 kullanıldı.
+- Uygulama Frappe 15 ve Frappe 16 ile kurulur. `pyproject.toml` dosyası bunu yazar: `frappe >=15.0.0,<17.0.0`.
+- Frappe 16 denemesinde şu sürümler kullanıldı: Frappe 16.56.0, ERPNext 16.55.0, Frappe CRM 1.83.0, Helpdesk 16.3.0.
+- Tablodaki sürümler Frappe 15 denemesinin sürümleridir.
+- Frappe 15 denemesinde Python 3.11.18 ve MariaDB 10.11.19 kullanıldı.
+- Frappe 16 denemesinde MariaDB 11.8 kullanıldı.
 - Helpdesk kurulu değilse destek ekranları 409 `kurulum-eksik` yanıtını verir. Öteki ekranlar çalışır.
 
 ## 2. Press panelindeki adımlar
@@ -413,7 +416,39 @@ Yöneticinin bu bölüm için ayar yapması gerekmez.
 
 İki yönlü takvim başka bir bağlantıdır. Bunun için Google ya da Microsoft uygulaması gerekir.
 Yönetici bu uygulamayı önce Google ya da Microsoft hesabında açar.
-Sonra onu “SP Eposta Ayarlari” kaydında seçer.
+Sonra onu “SP Eposta Ayarlari” kaydında seçer ve kaydı kaydeder.
+Backend dönüş adresini `Connected App` kaydının “Redirect URI” alanına yazar.
+Yönetici bu adresi Google ya da Microsoft hesabına ekler.
+
+- Google'daki değişiklik birkaç dakika içinde CRM'e gelir. Bunun için sitenin zamanlayıcısı açık olmalıdır.
+- Microsoft'taki değişiklik hemen CRM'e gelir. Bunun için site internetten `https` ile açılmalıdır.
+- Kişi iPhone, Mac, Android ya da Windows takvimine aynı Google ya da Microsoft hesabını ekler. O zaman bu takvimler de iki yönlü çalışır.
+
+## 6d. ERPNext randevu kaydı
+
+Demo ve kurulum randevusu ERPNext'in `Appointment` tablosuna da yazılır. Bunun için sitede ERPNext gerekir.
+
+ERPNext yoksa CRM aynı çalışır. O zaman randevu yalnız CRM görevinde durur.
+
+### ERPNext'i var olan siteye ekleme
+
+1. Press panelinde sitenin yedeğini alın.
+2. Bench grubuna `erpnext` uygulamasını ekleyin. Frappe 16 sitesinde `version-16` dalını seçin. Frappe 15 sitesinde `version-15` dalını seçin.
+3. Bench'i yayınlayın: “Deploy”.
+4. Sitenin “Apps” sekmesinde “Install App” düğmesine basın ve ERPNext'i seçin.
+5. Siteye “Migrate” işlemini uygulayın. Bu işlem açık randevuları ERPNext'e yazar.
+
+### Sonucu denetleme
+
+1. CRM'de bir adaya demo ya da kurulum randevusu verin.
+2. Masaüstünde “Appointment” listesini açın. Yeni randevu listede görünür.
+3. Randevunun saatini masaüstünde değiştirin. CRM'deki görevin saati de değişir.
+
+### Bilmeniz gerekenler
+
+- ERPNext bu uygulamadan sonra da kurulabilir. Kurulum sırası bu bağı bozmaz.
+- ERPNext siteye çok sayıda tablo ve menü ekler. CRM kullanıcısının ekranı değişmez.
+- ERPNext'i kaldırmak onun kayıtlarını siler. Kaldırmadan önce yedek alın.
 
 ## 7. Tarayıcıdan doğrulama
 
@@ -426,6 +461,7 @@ Aşağıdaki adresleri tarayıcının adres çubuğuna yazın. `<site>` yerine s
 | `<site>/api/method/sales_partner_core.rest.yonlendir?yol=crm/adaylar` | `Administrator` | 200 ve aday listesi |
 | `<site>/api/method/sales_partner_core.crm.ilk_kurulum.kurulum_durumu` | `Administrator` | 200. Projeler, kodsuz kayıt sayıları ve uyarılar. |
 | `<site>/api/method/sales_partner_core.rest.yonlendir?yol=teklif-baglantisi/deneme` | Yok | 404 ve `{"kod": "baglanti-gecersiz", ...}` |
+| `<site>/api/method/sales_partner_core.rest.yonlendir?yol=randevu/deneme` | Yok | 404 ve “Bağlantı çalışmıyor” sayfası |
 
 Uygulama siteye kurulu değilse ilk adres 417 yanıtını verir.
 Gövdede şu cümle geçer: `App sales_partner_core is not installed`.
@@ -476,12 +512,13 @@ Uygulama Frappe CRM'in tablolarına `sp_` ile başlayan alanlar ekler. Yalnız C
 | `CRM Deal` | `sp_kod`, `sp_ad`, `sp_ihtiyac`, `sp_ozel` |
 | `CRM Organization` | `sp_kod`, `sp_sahip`, `sp_sehir`, `sp_ust_kurum`, `sp_ozel` |
 | `Contact` | `sp_kod`, `sp_sahip`, `sp_ozel` |
-| `CRM Task` | `sp_kod`, `sp_hatirlatma`, `sp_tamamlanma`, `sp_ms_etkinlik` |
+| `CRM Task` | `sp_kod`, `sp_hatirlatma`, `sp_tamamlanma`, `sp_durum_gorevi`, `sp_durum_grubu`, `sp_randevu`, `sp_ms_etkinlik`, `sp_ms_hesabi` |
 | `FCRM Note` | `sp_kod` |
 | `CRM Deal Status`, `CRM Lead Status`, `CRM Lead Source`, `CRM Lost Reason` | `sp_kod` |
 | `CRM Product` | `sp_proje`, `sp_kdv_yuzdesi`, `sp_ozellikler` |
 | `Email Account` | `sp_proje` |
-| `Token Cache` | `sp_adres`, `sp_son_esitleme`, `sp_hata` |
+| `Event` | `sp_gorev_etkinligi` |
+| `Token Cache` | `sp_adres`, `sp_hesap`, `sp_son_esitleme`, `sp_hata`, `sp_haber`, `sp_haber_ozeti`, `sp_haber_bitisi` |
 
 Helpdesk kuruluysa `HD Ticket` tablosuna 7 alan eklenir ve “Paused” durumu açılır.
 Hazır yanıt tablosuna da 4 alan eklenir.
@@ -571,7 +608,7 @@ Profiller ve teklifler geri gelmez. Kaldırmadan önce site yedeği alın.
 ## 11. Denenmeyenler
 
 - Gerçek Frappe Press sunucusu. Paneldeki adımların adları ve sırası denenmedi.
-- Frappe 16. Uygulama yalnız Frappe 15 ile denendi.
+- Frappe 16 kurulumu yalnız yerelde denendi. Press üzerinde denenmedi.
 - Gerçek e-posta gönderimi. Deneme sitelerinde e-posta kapalıydı.
 - Gerçek canlı veri. Deneme verisi Frappe CRM'in kendi kod yollarıyla üretildi.
 - tradehub_core'un kendi kayıt açma yolları. Kayıtlar tradehub_core kuruluyken Frappe CRM'in yollarıyla açıldı.

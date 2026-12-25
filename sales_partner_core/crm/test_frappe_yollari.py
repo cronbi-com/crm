@@ -1234,12 +1234,20 @@ class TestKancaninSinirlari(FrappeYoluTesti):
     def test_baska_uygulamanin_kosulu_parantezle_doner_bos_kosul_bos_kalir(self):
         proje_izni.kosullari_sar()
         # Frappe CRM'in koşulu satış kullanıcısında üst düzeyde "or" taşır. Sarılınca tek parça olur.
-        for yol in (
-            "crm.permissions.reference_records.get_note_permission_query_conditions",
-            "crm.permissions.reference_records.get_task_permission_query_conditions",
-            "crm.permissions.org_hierarchy.get_lead_permission_query_conditions",
-            "crm.permissions.org_hierarchy.get_deal_permission_query_conditions",
-        ):
+        # Not ve görev koşulu her Frappe CRM sürümünde yoktur. Test yalnız kurulu sürümün kancasındaki yolları dener.
+        kancadaki = {yol for yollar in frappe.get_hooks("permission_query_conditions").values() for yol in yollar}
+        yollar = [
+            yol
+            for yol in (
+                "crm.permissions.reference_records.get_note_permission_query_conditions",
+                "crm.permissions.reference_records.get_task_permission_query_conditions",
+                "crm.permissions.org_hierarchy.get_lead_permission_query_conditions",
+                "crm.permissions.org_hierarchy.get_deal_permission_query_conditions",
+            )
+            if yol in kancadaki
+        ]
+        self.assertGreaterEqual(len(yollar), 2)
+        for yol in yollar:
             islev = frappe.get_attr(yol)
             kosul = frappe.call(islev, self.ortak2, doctype="FCRM Note")
             self.assertIn(" OR ", kosul, yol)

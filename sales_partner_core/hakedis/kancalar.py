@@ -18,6 +18,8 @@ from __future__ import annotations
 import frappe
 from frappe.utils import today
 
+from sales_partner_core.crm.yetki import satis_ekibi_var
+
 from . import olaylar
 from .frappe_depo import MUSTERI, ORTAK, FrappeDepo
 
@@ -148,7 +150,7 @@ def ekipleri_esitle() -> int:
     `Sales Team` tablosu yoksa iş yapmaz ve 0 döner. Değişen ortak sayısını döner.
     Çalıştırma: `bench --site <site> execute sales_partner_core.hakedis.kancalar.ekipleri_esitle`
     """
-    if not _tablo_var("Sales Team") or not _tablo_var("Sales Team Member"):
+    if not satis_ekibi_var():
         return 0
     projeler: dict = {}
     for ekip in frappe.get_all("Sales Team", filters={"is_active": 1}, fields=["name", "leader"]):

@@ -2,9 +2,11 @@ import { useNavigate, useParams } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { TarihMetni } from '@/katalog/TarihMetni';
 import stiller from '../ortak/crm.module.css';
@@ -26,6 +28,7 @@ import { Bilgiler, Bolum, Iletisim, IsBilgisi } from '../ortak/parcalar';
 import type { Aday } from '../sorgular';
 import { DurumSecici } from './DurumSecici';
 import { useAday, type AdayModeli } from './useAday';
+import { useRandevuBaglantisi, type RandevuBaglantisiModeli } from './useRandevuBaglantisi';
 
 function kaynakAdi(t: TFunction, kaynak: Aday['kaynak']): string {
   switch (kaynak) {
@@ -42,10 +45,38 @@ function kaynakAdi(t: TFunction, kaynak: Aday['kaynak']): string {
   }
 }
 
+/** Randevu bağlantısının adresi ve sonucu. Bağlantı kopyalanmadan önce bölüm boştur. */
+function RandevuBaglantisi({ model }: { model: RandevuBaglantisiModeli }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
+      {model.baglanti ? (
+        <div className={stiller.cumleler} data-bolum="randevu-baglantisi">
+          <p className={stiller.cumle}>{t('crm:randevu.aciklama')}</p>
+          {/* Bağlantının hangi güne kadar çalıştığını sunucu söyler. */}
+          <p className={stiller.cumle}>{model.baglanti.cumle}</p>
+          <p className={stiller.ikincilCumle}>{t('crm:randevu.adres')}</p>
+          <p className={stiller.ucAdresi}>{model.baglanti.adres}</p>
+          {ORNEK_VERI_ETKIN ? (
+            <p className={stiller.ikincilCumle}>{t('crm:randevu.ornekVeri')}</p>
+          ) : null}
+          <div className={stiller.eylemler}>
+            <IkincilDugme disabled={model.bekliyor} onClick={model.iptalEt}>
+              {t('crm:randevu.iptal')}
+            </IkincilDugme>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) {
   const { t } = useTranslation();
   const gezin = useNavigate();
   const [donusumAcik, setDonusumAcik] = useState(false);
+  const randevu = useRandevuBaglantisi(aday.kod);
 
   return (
     <>
@@ -171,6 +202,16 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
           ekIslemler={
             model.suruyor
               ? [
+                  ...(model.randevuVerilebilir
+                    ? [
+                        {
+                          kimlik: 'randevu',
+                          etiket: t('crm:randevu.kopyala'),
+                          ac: () => void randevu.kopyala(),
+                          bekliyor: randevu.bekliyor,
+                        },
+                      ]
+                    : []),
                   ...(adresEtkinMi('crm-eposta-aday')
                     ? [
                         {
@@ -188,7 +229,9 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
                 ]
               : []
           }
-        />
+        >
+          <RandevuBaglantisi model={randevu} />
+        </KayitIslemleri>
         <FormCekmecesi
           acik={donusumAcik}
           kapat={() => setDonusumAcik(false)}

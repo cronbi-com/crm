@@ -12,6 +12,7 @@ import frappe
 
 from sales_partner_core import sinama
 from sales_partner_core.crm.test_crm import MUHASEBE, ORTAK, SAHIP, CrmTesti
+from sales_partner_core.crm.yetki import satis_ekibi_var
 
 KURUM = {"ad": "Akın Mobilya", "sektor": "Mobilya", "sehir": "Bursa"}
 KISI = {"ad": "Selin Akın", "unvan": "Satın alma müdürü", "telefon": "+90 555 000 02 01", "eposta": "kisi01@ornek.test"}
@@ -258,7 +259,7 @@ class TestKurumunDuzenlemeFormu(HedefTesti):
     def test_ag_lideri_ekibindeki_uyenin_kurumunun_adini_degistirir(self):
         from sales_partner_core.crm.test_crm import LIDER
 
-        if not frappe.db.exists("DocType", "Sales Team"):
+        if not satis_ekibi_var():
             self.skipTest("tradehub_core kurulu değil. Satış ekibi tablosu yok.")
         frappe.set_user("Administrator")
         ekip = frappe.get_doc(

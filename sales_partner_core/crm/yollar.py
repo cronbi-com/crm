@@ -30,7 +30,9 @@ from sales_partner_core.crm import (
     mukerrer,
     ozel_alan,
     pano_gruplari,
+    randevu,
     takvim_aboneligi,
+    takvim_bildirimi,
     teklif,
     teklif_baglantisi,
     urun,
@@ -84,7 +86,7 @@ def frappe_hatasini_cevir(hata: Exception) -> ApiHatasi:
 
 
 # Bu yollar gizli belirteç taşır. Belirteç hata kaydına yazılmaz.
-BELIRTECLI_YOL = re.compile(r"^/?(takvim-aboneligi|teklif-baglantisi)/.*", re.DOTALL)
+BELIRTECLI_YOL = re.compile(r"^/?(takvim-aboneligi|teklif-baglantisi|teklif|randevu)/.*", re.DOTALL)
 
 
 def sema_hatasi_mi(hata: Exception) -> bool:
@@ -255,6 +257,105 @@ def acik_takvim(belirtec: str) -> Response:
     return yanit
 
 
+def randevu_baglantisi_iptal(kod: str) -> Response:
+    """Adayın randevu bağlantısını iptal eder. Yanıtın gövdesi yoktur."""
+    b = crm_baglami()
+    _calistir(lambda: randevu.baglanti_iptal(b, kod))
+    yanit = Response(status=204)
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
+# Randevu sayfası betik çalıştırmaz, dışarıdan dosya almaz ve başka sitenin içine gömülemez.
+RANDEVU_SAYFASI_IZNI = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+
+
+def _html(govde: str, durum: int = 200, izin: str = RANDEVU_SAYFASI_IZNI) -> Response:
+    yanit = Response(govde, status=durum, content_type="text/html; charset=utf-8")
+    yanit.headers["Content-Security-Policy"] = izin
+    yanit.headers["X-Content-Type-Options"] = "nosniff"
+    acik_basliklari_ekle(yanit)
+    return yanit
+
+
+# Teklif belgesi yazı tipini ve logoyu kendi içinde taşır. Belge bu sitenin çerezlerine ve sayfalarına ulaşamaz.
+TEKLIF_SAYFASI_IZNI = "sandbox allow-popups; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; frame-ancestors 'none'"
+
+
+def acik_teklif_sayfasi(belirtec: str) -> Response:
+    """Teklif belgesini müşteriye sayfa olarak gösterir. Oturum istemez."""
+    try:
+        belge = teklif_baglantisi.acik_teklif(belirtec)["belge_html"]
+    except ApiHatasi as hata:
+        frappe.db.rollback()
+        return _html(randevu.hata_sayfasi(hata), hata.durum)
+    # Belge A4 genişliğinde çizilir. Telefon bu değerle sayfanın tamamını ekrana sığdırır.
+    return _html(belge.replace('content="width=device-width, initial-scale=1"', 'content="width=794"', 1), izin=TEKLIF_SAYFASI_IZNI)
+
+
+def _csrf() -> str | None:
+    return frappe.sessions.get_csrf_token() if frappe.session.user != "Guest" else None
+
+
+def acik_randevu(belirtec: str) -> Response:
+    """Müşterinin randevu sayfası. Oturum istemez."""
+    csrf = _csrf()
+    try:
+        return _html(_calistir(lambda: randevu.sayfa(belirtec, _sorgu("gun"), _sorgu("degistir") == "1", csrf=csrf)))
+    except ApiHatasi as hata:
+        frappe.db.rollback()
+        return _html(randevu.hata_sayfasi(hata), hata.durum)
+
+
+def randevu_sec(belirtec: str) -> Response:
+    """Müşterinin seçtiği saati yazar ve sayfaya geri döndürür. Sayfayı yenilemek formu yeniden göndermez."""
+    csrf, secim = _csrf(), frappe.request.form.get("an")
+    try:
+        try:
+            _calistir(lambda: randevu.sec(belirtec, secim))
+        except ApiHatasi as hata:
+            if hata.durum != 409:
+                raise
+            # Saat o arada dolduysa müşteri aynı günün kalan saatlerini görür.
+            frappe.db.rollback()
+            return _html(_calistir(lambda: randevu.sayfa(belirtec, str(secim or "")[:10], uyari=randevu.dolu().mesaj, csrf=csrf)), 409)
+    except ApiHatasi as hata:
+        frappe.db.rollback()
+        return _html(randevu.hata_sayfasi(hata), hata.durum)
+    yanit = Response(status=303)
+    yanit.headers["Location"] = f"?yol=randevu/{belirtec}"
+    acik_basliklari_ekle(yanit)
+    return yanit
+
+
+def acik_randevu_takvimi(belirtec: str) -> Response:
+    """Randevunun takvim dosyası."""
+    try:
+        dosya = _calistir(lambda: randevu.takvim_dosyasi(belirtec))
+    except ApiHatasi as hata:
+        frappe.db.rollback()
+        return _html(randevu.hata_sayfasi(hata), hata.durum)
+    yanit = Response(dosya.encode("utf-8"), status=200, content_type="text/calendar; charset=utf-8")
+    yanit.headers["Content-Disposition"] = 'inline; filename="randevu.ics"'
+    yanit.headers["X-Content-Type-Options"] = "nosniff"
+    acik_basliklari_ekle(yanit)
+    return yanit
+
+
+def microsoft_bildirimi() -> Response:
+    """Microsoft Takvim'in değişiklik haberi. Uç oturum istemez. Yanıt haberin tanınıp tanınmadığını söylemez."""
+    dogrulama = _sorgu("validationToken")
+    if dogrulama is not None:
+        metin = takvim_bildirimi.dogrulama_yaniti(dogrulama)
+        yanit = Response(metin or "", status=200 if metin else 400, content_type="text/plain; charset=utf-8")
+        yanit.headers["X-Content-Type-Options"] = "nosniff"
+    else:
+        takvim_bildirimi.haberleri_al(_govde())
+        yanit = Response(status=202)
+    acik_basliklari_ekle(yanit)
+    return yanit
+
+
 def acik_basliklari_ekle(yanit: Response) -> None:
     yanit.headers["Cache-Control"] = "no-store"
     yanit.headers["Referrer-Policy"] = "no-referrer"
@@ -286,6 +387,14 @@ YOLLAR = [
     # Durum grupları: arama, e-posta, ilgi, demo ya da kurulum, abonelik. Kurallar `durum_gruplari.py` dosyasındadır.
     ("GET", r"crm/durum-gruplari", uc(aday_durumu.katalog)),
     ("POST", rf"crm/adaylar/{KOD}/durum", uc(aday_durumu.durum_yaz, govdeli=True)),
+    # Müşterinin randevu bağlantısı. Açık uçlar oturum istemez.
+    ("POST", rf"crm/adaylar/{KOD}/randevu-baglantisi", uc(randevu.baglanti_olustur)),
+    ("DELETE", rf"crm/adaylar/{KOD}/randevu-baglantisi", randevu_baglantisi_iptal),
+    ("GET", r"randevu/(?P<belirtec>[^/.]+)\.ics", acik_randevu_takvimi),
+    ("GET", r"randevu/(?P<belirtec>[^/.]+)", acik_randevu),
+    ("POST", r"randevu/(?P<belirtec>[^/.]+)", randevu_sec),
+    # Microsoft Takvim değişikliği bu uca haber verir. Uç oturum istemez, haberin sırrını denetler.
+    ("POST", takvim_bildirimi.YOL, microsoft_bildirimi),
     ("POST", rf"crm/adaylar/{KOD}/donustur", uc(kayitlar.aday_donustur, 201, govdeli=True)),
     ("GET", r"crm/firsatlar", uc(liste_sayfalari.firsat_panosu, sorgu=("sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
     ("POST", r"crm/firsatlar", uc(kayitlar.firsat_ekle, 201, govdeli=True)),
@@ -330,6 +439,7 @@ YOLLAR = [
     ("POST", rf"crm/teklifler/{KOD}/baglanti", uc(teklif_baglantisi.baglanti_olustur)),
     ("DELETE", rf"crm/teklifler/{KOD}/baglanti", teklif_baglantisi_iptal),
     ("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", acik_teklif),
+    ("GET", r"teklif/(?P<belirtec>[^/]+)", acik_teklif_sayfasi),
     ("GET", r"crm/ara", uc(arama.ara, sorgu=("q",))),
     ("GET", r"crm/disa-aktar", disa_aktar),
     ("POST", r"crm/ice-aktar/onizle", uc(aktarim.ice_aktarma_onizle, govdeli=True)),

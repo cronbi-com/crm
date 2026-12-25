@@ -59,6 +59,38 @@ class TestKatalogUcu(DurumTesti):
         self.assertEqual(sorted(govde), ["gruplar", "konular", "nedenler"])
 
 
+class TestRandevuGorevi(DurumTesti):
+    """Randevu görevi yalnız randevu değişince kapanır. Yapılan iş “iptal” sayılmaz."""
+
+    def saatler(self, kod=ADAY):
+        ad = frappe.db.get_value("CRM Lead", {"sp_kod": kod})
+        alanlar = ["due_date", "status", "sp_durum_grubu", "sp_tamamlanma"]
+        satirlar = frappe.get_all("CRM Task", filters={"reference_docname": ad, "sp_durum_gorevi": 1}, fields=alanlar, order_by="due_date asc, creation asc")
+        return [(str(s.due_date)[:16], s.status, s.sp_durum_grubu) for s in satirlar], satirlar
+
+    def test_randevudan_once_aranan_musterinin_randevusu_kalir(self):
+        self.sec("tanisma", "planlandi", tarih="2026-11-20", saat="14:30")
+        self.sec("arama", "tekrar-aranacak", tarih=YARIN, saat="10:00")
+        self.assertEqual(self.saatler()[0], [(f"{YARIN} 10:00", "Todo", "arama"), ("2026-11-20 14:30", "Todo", "tanisma")])
+        yanit = self.sec("arama", "gorusuldu")
+        # Müşteri arandı. Arama görevi biter, randevu yerinde kalır.
+        self.assertEqual(self.saatler()[0], [(f"{YARIN} 10:00", "Done", "arama"), ("2026-11-20 14:30", "Todo", "tanisma")])
+        self.assertEqual(yanit["aday"]["tanisma"], "planlandi")
+
+    def test_erken_yapilan_is_tamamlanmis_sayilir(self):
+        self.sec("tanisma", "planlandi", tarih="2026-11-20", saat="14:30")
+        self.sec("tanisma", "gelmedi")
+        kayit = self.saatler()[1]
+        self.assertEqual([k.status for k in kayit if str(k.due_date).endswith("14:30:00")], ["Done"])
+
+    def test_ertelenen_ve_kapanan_randevu_iptal_sayilir(self):
+        self.sec("tanisma", "planlandi", tarih="2026-11-20", saat="14:30")
+        self.sec("tanisma", "planlandi", tarih="2026-11-23", saat="11:00")
+        self.sec("arama", "aramayin")
+        self.assertEqual([s[1] for s in self.saatler()[0]], ["Canceled", "Canceled"])
+        self.assertEqual([k.sp_tamamlanma for k in self.saatler()[1]], [None, None])
+
+
 class TestDurumSecimi(DurumTesti):
     def test_acilmayan_telefon_sonraki_is_gunune_gorev_acar(self):
         yanit = self.sec("arama", "acmadi")

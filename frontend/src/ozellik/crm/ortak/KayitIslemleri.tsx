@@ -14,6 +14,8 @@ export interface EkIslem {
   /** Düğmenin metni. Fiille biter. */
   etiket: string;
   ac: () => void;
+  /** İşlem sürüyorsa düğme bekler. */
+  bekliyor?: boolean;
 }
 
 export interface KayitIslemleriOzellikleri {
@@ -25,6 +27,7 @@ export interface KayitIslemleriOzellikleri {
   ekSonuc?: string | null;
   /** Kayıt kapalıysa görüşme ve görev eklenmez. */
   kapali?: boolean;
+  /** Ek işlemin düğmelerin altında duran ayrıntısı. Örneğin randevu bağlantısının adresi. */
   children?: ReactNode;
 }
 
@@ -41,6 +44,7 @@ export function KayitIslemleri({
   ekIslemler = [],
   ekSonuc = null,
   kapali = false,
+  children,
 }: KayitIslemleriOzellikleri) {
   const { t } = useTranslation();
   const gorusme = useGorusmeEkle();
@@ -73,12 +77,13 @@ export function KayitIslemleri({
           </>
         )}
         {ekIslemler.map((islem) => (
-          <IkincilDugme key={islem.kimlik} onClick={islem.ac}>
+          <IkincilDugme key={islem.kimlik} loading={islem.bekliyor ?? false} onClick={islem.ac}>
             {islem.etiket}
           </IkincilDugme>
         ))}
       </div>
       <IslemDurumu sonuc={ekSonuc ?? sonuc} hata={null} />
+      {children}
       <FormCekmecesi
         acik={acik === 'gorusme'}
         kapat={() => setAcik(null)}

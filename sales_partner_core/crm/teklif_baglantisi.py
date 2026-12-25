@@ -29,6 +29,7 @@ from frappe.utils.password import get_decrypted_password
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.bicim import gun_metni
 from sales_partner_core.crm import denetim
+from sales_partner_core.crm.adres import acik_sayfa_adresi
 from sales_partner_core.crm.depo import Depo, bugun, gun
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI
 from sales_partner_core.crm.yetki import yazma_izni
@@ -42,9 +43,6 @@ BELIRTEC_DESENI = re.compile(r"^[A-Za-z0-9_-]{22,128}$")
 ACIK_UC_SINIRI = 30
 ACIK_UC_SURESI = 60
 SAYAC_ADI = "sales_partner_core.teklif_baglantisi"
-# Ön yüzün açık adresi bu site ayarından okunur. Ayar yoksa Frappe sitesinin adresi kullanılır.
-# Ayar tek adres ya da proje kodundan adrese sözlük olabilir. Sözlükte her projenin kendi adresi yazar.
-ON_YUZ_AYARI = "sp_on_yuz_adresi"
 
 
 def gecersiz() -> ApiHatasi:
@@ -53,18 +51,6 @@ def gecersiz() -> ApiHatasi:
 
 def cok_istek() -> ApiHatasi:
     return ApiHatasi(429, "cok-istek", "Çok fazla istek geldi. Biraz sonra yeniden deneyin.")
-
-
-def on_yuz_adresi(proje: str | None = None) -> str:
-    """Müşterinin açacağı sitenin adresi. Sonunda eğik çizgi yoktur.
-
-    Ayar sözlükse projenin kendi adresi okunur. Böylece bir projenin bağlantısı öteki projenin alan adını taşımaz.
-    Projenin adresi yazılmamışsa Frappe sitesinin adresi kullanılır.
-    """
-    ayar = frappe.conf.get(ON_YUZ_AYARI)
-    if isinstance(ayar, dict):
-        ayar = ayar.get(proje) if proje else None
-    return str(ayar or frappe.utils.get_url()).rstrip("/")
 
 
 def gun_ekle(iso: str, gun_sayisi: int) -> str:
@@ -88,7 +74,7 @@ def baglanti_satiri(belirtec: str, bitis: str, proje: str | None = None) -> dict
     yol = baglanti_yolu(belirtec)
     return {
         "belirtec": belirtec,
-        "adres": f"{on_yuz_adresi(proje)}{yol}",
+        "adres": acik_sayfa_adresi(f"teklif/{belirtec}", proje),
         "yol": yol,
         "bitis_tarihi": bitis,
         "cumle": baglanti_cumlesi(bitis),

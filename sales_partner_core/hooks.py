@@ -54,6 +54,7 @@ permission_query_conditions = {
     "ToDo": _PROJE_KOSULU,
     "Tag Link": _PROJE_KOSULU,
     "Version": _PROJE_KOSULU,
+    "Appointment": _PROJE_KOSULU,
 }
 has_permission = {"*": "sales_partner_core.crm.proje_izni.kayit_izni_kancasi"}
 # Öteki uygulamaların liste koşulu ilk sorgudan önce parantezle sarılır.
@@ -63,6 +64,8 @@ before_request = ["sales_partner_core.crm.proje_izni.kosullari_sar"]
 auth_hooks = ["sales_partner_core.crm.proje_izni.istek_denetle"]
 # Arka plan işi de liste sorgusu çalıştırır. Koşullar işten önce sarılır.
 before_job = ["sales_partner_core.crm.proje_izni.kosullari_sar"]
+# Adaya bağlı ERPNext randevusu ikinci bir aday kaydı ve İngilizce e-posta üretmez. ERPNext yoksa satır etkisizdir.
+override_doctype_class = {"Appointment": "sales_partner_core.crm.erpnext_appointment.CrmRandevusu"}
 # Öteki projenin kaydı yeniden adlandırılamaz ve birleştirilemez.
 _ADLANDIRMA = "sales_partner_core.crm.proje_izni.yeniden_adlandirma_denetle"
 _PROFIL_DEGISTI = "sales_partner_core.crm.proje_izni.profil_degisti"
@@ -78,13 +81,15 @@ doc_events = {
     "CRM Lead": {
         **_KOD_VE_SAHIP,
         "validate": "sales_partner_core.crm.aday_durumu.durum_alanlarini_koru",
+        # Aday başka temsilciye geçince randevusu onun takvimine taşınır.
+        "on_update": "sales_partner_core.crm.baglanti.sahip_degisti",
         "before_rename": _ADLANDIRMA,
     },
     # Kazanılan fırsat hakediş modülüne müşteri olarak kaydedilir. Hakediş satırı ödemeden doğar.
     # Satışı kapatan ortak fırsatın sahibidir (`deal_owner`), kaydı giren kişi değildir.
     "CRM Deal": {
         **_KOD_VE_SAHIP,
-        "on_update": "sales_partner_core.hakedis.kancalar.firsat_degisti",
+        "on_update": ["sales_partner_core.hakedis.kancalar.firsat_degisti", "sales_partner_core.crm.baglanti.sahip_degisti"],
         "before_rename": _ADLANDIRMA,
     },
     "CRM Organization": {**_KOD_VER, "before_rename": _ADLANDIRMA},
@@ -108,11 +113,20 @@ doc_events = {
     # Günü olan görev, satış temsilcisinin bağlı takvimine yazılır. Zamanlanmış iş yoktur.
     "CRM Task": {
         **_KOD_VER,
-        "on_update": "sales_partner_core.crm.baglanti.gorev_degisti",
-        "on_trash": "sales_partner_core.crm.baglanti.gorev_silindi",
+        "on_update": [
+            "sales_partner_core.crm.baglanti.gorev_degisti",
+            # Demo ve kurulum randevusu ERPNext'in `Appointment` kaydına da yazılır. ERPNext yoksa kanca iş yapmaz.
+            "sales_partner_core.crm.erpnext_randevu.randevuyu_yaz",
+        ],
+        "on_trash": [
+            "sales_partner_core.crm.baglanti.gorev_silindi",
+            "sales_partner_core.crm.erpnext_randevu.randevuyu_birak",
+        ],
     },
     # Takvimde değişen etkinlik görevi günceller. Değişikliği Frappe'nin hazır Google eşitlemesi getirir.
     "Event": {"on_update": "sales_partner_core.crm.baglanti.etkinlik_degisti"},
+    # Google Takvim'den silinen randevu CRM'de iptal edilir. Frappe silmeyi yalnız etkinliğin yorumuna yazar.
+    "Comment": {"after_insert": "sales_partner_core.crm.baglanti.yorum_eklendi"},
     # Kullanıcı hesabına izin verince Frappe belirteci yazar. Posta kutusu ve takvim o anda kurulur.
     "Token Cache": {"on_update": "sales_partner_core.crm.baglanti.belirtec_degisti"},
     "FCRM Note": _KOD_VER,

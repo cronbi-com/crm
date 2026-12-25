@@ -1063,6 +1063,28 @@ export function useOzelAlanGuncelle() {
 export type TeklifBaglantisi = Sema<'CrmTeklifBaglantisi'>;
 export type AcikTeklif = Sema<'CrmAcikTeklif'>;
 
+export type RandevuBaglantisi = Sema<'CrmRandevuBaglantisi'>;
+
+/** Adayın randevu bağlantısını oluşturur. Geçerli bağlantı varsa sunucu onu döner. */
+export function useRandevuBaglantisiOlustur(kod: string) {
+  return useMutation({
+    mutationFn: async (): Promise<RandevuBaglantisi> => {
+      const { data } = await api.POST('/crm/adaylar/{kod}/randevu-baglantisi', {
+        params: { path: { kod } },
+      });
+      return dolu(data);
+    },
+  });
+}
+
+export function useRandevuBaglantisiIptal(kod: string) {
+  return useMutation({
+    mutationFn: async (): Promise<void> => {
+      await api.DELETE('/crm/adaylar/{kod}/randevu-baglantisi', { params: { path: { kod } } });
+    },
+  });
+}
+
 /** Teklifin web bağlantısını oluşturur. Geçerli bağlantı varsa sunucu onu döner. */
 export function useTeklifBaglantisiOlustur(kod: string) {
   const istemci = useQueryClient();

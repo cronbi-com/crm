@@ -41,6 +41,18 @@ class DagitTesti(unittest.TestCase):
             (core / "tradehub_core" / "hooks.py").write_text('("CRM Lead", "before_insert", "kod_ver"),')
             self.assertEqual(dagit.eksik_kancalar(kanca, core), ["CRM Lead validate koru"])
 
+    def test_eklenmemis_proje_siniri_ve_sinif_yayini_durdurur(self):
+        with tempfile.TemporaryDirectory() as k:
+            core = Path(k)
+            (core / "tradehub_core").mkdir()
+            kanca = core / "kanca.py"
+            kanca.write_text('doc_events = {}\npermission_query_conditions = {"Appointment": "a.kosul"}\noverride_doctype_class = {"Appointment": "a.Sinif"}')
+            liste = core / "tradehub_core" / "hooks.py"
+            liste.write_text("")
+            self.assertEqual(dagit.eksik_kancalar(kanca, core), ["Appointment override_doctype_class", "Appointment permission_query_conditions"])
+            liste.write_text('for _sp_tablo in (\n\t"Appointment",\n):\n\t_sp_kosul = 1\noverride_doctype_class["Appointment"] = "b.a.Sinif"')
+            self.assertEqual(dagit.eksik_kancalar(kanca, core), [])
+
 
 if __name__ == "__main__":
     unittest.main()

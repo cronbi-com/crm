@@ -137,9 +137,21 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
               {ORNEK_VERI_ETKIN ? (
                 <p className={stiller.ikincilCumle}>{t('crm:teklif.baglantiOrnekVeri')}</p>
               ) : null}
-              <Link to={model.baglanti.yol} className={stiller.kayitBaglantisi}>
-                {t('crm:teklif.baglantiAc')}
-              </Link>
+              {/* Örnek veride sunucu yoktur. O zaman sayfayı uygulamanın kendisi açar. */}
+              {ORNEK_VERI_ETKIN ? (
+                <Link to={model.baglanti.yol} className={stiller.kayitBaglantisi}>
+                  {t('crm:teklif.baglantiAc')}
+                </Link>
+              ) : (
+                <a
+                  href={model.baglanti.adres}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={stiller.kayitBaglantisi}
+                >
+                  {t('crm:teklif.baglantiAc')}
+                </a>
+              )}
               {model.izin.yazabilir ? (
                 <div className={stiller.eylemler}>
                   <IkincilDugme disabled={model.baglantiBekliyor} onClick={model.baglantiyiIptalEt}>

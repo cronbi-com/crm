@@ -42,7 +42,8 @@ def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
 
     tradehub_core kendi kanca listesini kullanır. Aktarma betiği yeni kancayı o listeye eklemez.
     """
-    olaylar = runpy.run_path(str(kanca_dosyasi))["doc_events"]
+    kancalar_ = runpy.run_path(str(kanca_dosyasi))
+    olaylar = kancalar_["doc_events"]
     liste = (core / "tradehub_core" / "hooks.py").read_text(encoding="utf-8")
     eksik = set()
     for tablo, kancalar in olaylar.items():
@@ -51,6 +52,14 @@ def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
                 ad = yol.rsplit(".", 1)[-1]
                 if f'("{tablo}", "{olay}", "{ad}")' not in liste:
                     eksik.add(f"{tablo} {olay} {ad}")
+    # Proje sınırı ve ERPNext sınıfı da o dosyada elle yazılır. Eksik tablo öteki projenin kaydını açar.
+    sinirli = re.search(r"for _sp_tablo in \(([^()]*)\):\s*_sp_kosul", liste)
+    for tablo in kancalar_.get("permission_query_conditions", {}):
+        if f'"{tablo}"' not in (sinirli[1] if sinirli else ""):
+            eksik.add(f"{tablo} permission_query_conditions")
+    for tablo, sinif in kancalar_.get("override_doctype_class", {}).items():
+        if f'override_doctype_class["{tablo}"]' not in liste or sinif not in liste:
+            eksik.add(f"{tablo} override_doctype_class")
     return sorted(eksik)
 
 

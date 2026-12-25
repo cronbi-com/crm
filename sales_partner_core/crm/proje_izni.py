@@ -52,7 +52,7 @@ Kaydın projesi şöyle bulunur. Kural `yetki.Kisiler.projesi` ile aynıdır:
 - Ürün: `sp_proje` alanı.
 - Görev, not ve arama kaydı: bağlı olduğu adayın, fırsatın, kişinin ya da kurumun projesi.
 - Destek talebi: `sp_proje` alanı. Alan boşsa bağlı kayıt, o da yoksa sorumlu.
-- Yorum, dosya, yapılacak iş, etiket, sürüm ve e-posta satırı: bağlı olduğu kaydın projesi.
+- Yorum, dosya, yapılacak iş, etiket, sürüm, e-posta ve ERPNext randevusu satırı: bağlı olduğu kaydın projesi.
   Kanca yalnız CRM kaydına bağlı satıra bakar. Öteki satırda görüş bildirmez.
 - Sahibi ya da bağı olmayan satır, satırı açan kullanıcının projesindedir.
 - Sahibin ya da açanın profili yoksa satır sitenin varsayılan projesindedir.
@@ -133,6 +133,8 @@ GENEL_TABLOLAR = {
     "ToDo": ("reference_type", "reference_name"),
     "Tag Link": ("document_type", "document_name"),
     "Version": ("ref_doctype", "docname"),
+    # ERPNext'in randevusu. ERPNext kurulu değilse tablo kurala girmez.
+    "Appointment": ("appointment_with", "party"),
 }
 KAPSAM = frozenset((*KAYIT_TABLOLARI, *GENEL_TABLOLAR))
 

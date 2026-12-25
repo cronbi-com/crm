@@ -220,6 +220,7 @@ export function depoyuKur(): void {
   // Örnek uygulamanın öteki bütün kayıtları boşalır. Ekranda örnek veri kalmaz.
   depo.teklifler = [];
   depo.teklifBaglantilari = [];
+  depo.randevuBaglantilari = [];
   depo.ekler = [];
   depo.urunler = [];
   depo.hazirYanitlar = [];
