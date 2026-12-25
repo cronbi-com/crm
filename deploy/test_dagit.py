@@ -32,6 +32,15 @@ class DagitTesti(unittest.TestCase):
         dagit.hepsi([(str(i), [[PY, "-c", "import time; time.sleep(1)"]], BURASI) for i in range(3)], 3)
         self.assertLess(time.monotonic() - bas, 2.5)
 
+    def test_eklenmemis_kanca_yayini_durdurur(self):
+        with tempfile.TemporaryDirectory() as k:
+            core = Path(k)
+            (core / "tradehub_core").mkdir()
+            kanca = core / "kanca.py"
+            kanca.write_text('doc_events = {"CRM Lead": {"validate": "a.b.koru", "before_insert": ["a.kod_ver"]}}')
+            (core / "tradehub_core" / "hooks.py").write_text('("CRM Lead", "before_insert", "kod_ver"),')
+            self.assertEqual(dagit.eksik_kancalar(kanca, core), ["CRM Lead validate koru"])
+
 
 if __name__ == "__main__":
     unittest.main()

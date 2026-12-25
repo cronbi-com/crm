@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -34,6 +35,23 @@ def kos(ad: str, komutlar: list[list[str]], klasor: Path, ortam: dict | None = N
         if s.returncode:
             return {"ad": ad, "sure": time.monotonic() - bas, "hata": s.stdout[-3000:] or "çıktı yok"}
     return {"ad": ad, "sure": time.monotonic() - bas, "hata": ""}
+
+
+def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
+    """CRM'in kayıt kancalarından tradehub_core'a eklenmemiş olanlar.
+
+    tradehub_core kendi kanca listesini kullanır. Aktarma betiği yeni kancayı o listeye eklemez.
+    """
+    olaylar = runpy.run_path(str(kanca_dosyasi))["doc_events"]
+    liste = (core / "tradehub_core" / "hooks.py").read_text(encoding="utf-8")
+    eksik = set()
+    for tablo, kancalar in olaylar.items():
+        for olay, yollar in kancalar.items():
+            for yol in [yollar] if isinstance(yollar, str) else yollar:
+                ad = yol.rsplit(".", 1)[-1]
+                if f'("{tablo}", "{olay}", "{ad}")' not in liste:
+                    eksik.add(f"{tablo} {olay} {ad}")
+    return sorted(eksik)
 
 
 def hepsi(isler: list[tuple], ayni_anda: int) -> list[dict]:
@@ -76,6 +94,9 @@ def main() -> int:
         print("uvx bulunamadı. Önce uv aracını kurun.")
         return 1
 
+    if eksik := eksik_kancalar(KOK / "sales_partner_core" / "hooks.py", core):
+        print("Şu kancalar tradehub_core içindeki hooks.py ve kanca.py dosyalarında yok:", *eksik, sep="\n- ")
+        return 1
     ruff = ruff_komutu(core)
     # Aktarma betiği `ruff` adlı komutu arar. Sabit sürüm uvx ortamının içinden verilir.
     ruffla = ["uvx", "-q", "--from", ruff[-1].replace("@", "=="), "--with", ruff[-1].replace("@", "==")]
