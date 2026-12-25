@@ -15,6 +15,7 @@ import frappe
 
 from sales_partner_core import sinama
 from sales_partner_core.crm.test_crm import MUHASEBE, ORTAK, SAHIP, CrmTesti
+from sales_partner_core.crm.test_destek import ORNEK_KODLAR
 
 GUN_DEGISMEZ = "Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz."
 
@@ -136,6 +137,11 @@ class TestGorevGorunumleri(GorunumTesti):
 class TestDestekGorunumleri(GorunumTesti):
     def setUp(self):
         super().setUp()
+        # Sitede örnek olmayan talepler de olabilir. Sayılar yalnız örnek veridendir.
+        # Satır silinmez, "birleştirilmiş" işaretlenir. Gerekçe `test_destek.py` dosyasındadır.
+        frappe.set_user("Administrator")
+        for ad in frappe.get_all("HD Ticket", filters={"sp_kod": ("not in", ORNEK_KODLAR)}, pluck="name"):
+            frappe.db.set_value("HD Ticket", ad, "is_merged", 1, update_modified=False)
         self.kullanici = SAHIP
 
     def test_talepleri_durum_hunisine_dizer(self):

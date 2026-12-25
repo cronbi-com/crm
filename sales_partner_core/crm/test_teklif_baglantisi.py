@@ -27,9 +27,13 @@ class BaglantiTesti(CrmTesti):
     def setUp(self):
         super().setUp()
         self.kullanici = ORTAK
+        # Sitenin panel adresi ayarı testin sonucunu değiştirmesin. Ayarsız sitede adres isteğin geldiği sitedir.
+        self._onceki_adres = frappe.conf.get(teklif_baglantisi.ON_YUZ_AYARI)
+        frappe.conf[teklif_baglantisi.ON_YUZ_AYARI] = None
         self.sayaci_sifirla()
 
     def tearDown(self):
+        frappe.conf[teklif_baglantisi.ON_YUZ_AYARI] = self._onceki_adres
         self.sayaci_sifirla()
         super().tearDown()
 
