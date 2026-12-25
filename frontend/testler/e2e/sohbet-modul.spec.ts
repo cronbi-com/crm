@@ -47,3 +47,20 @@ test('sohbet dosyaları modülün klasöründen gelir ve sohbet sitesine bağlan
   );
   expect(tasma).toBe(0);
 });
+
+test('site yöneticisi kendi hesabıyla girmesi gerektiğini okur', async ({ page }, bilgi) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route(/sohbet(\/|%2F)kod/, (rota) =>
+    rota.fulfill({ status: 403, json: { kod: 'site-yoneticisi', mesaj: '' } }),
+  );
+  await page.goto(`${evSahibi.adres}/ortaklik/sohbet`);
+  await expect(
+    page.getByText('Bu hesapla sohbete girilmez. Kendi hesabınızla girin.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Yeniden deneyin' })).toHaveCount(0);
+  const tasma = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(tasma).toBe(0);
+  await page.screenshot({ path: bilgi.outputPath('site-yoneticisi-320.png') });
+});

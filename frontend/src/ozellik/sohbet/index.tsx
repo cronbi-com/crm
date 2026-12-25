@@ -35,6 +35,14 @@ const YENIDEN_SORMA_MS = 60_000;
 const EN_KISA_ARA_MS = 35_000;
 
 type ModulTemasi = 'acik' | 'koyu';
+type Durum = 'aciliyor' | 'acik' | 'kapali' | 'siteYoneticisi';
+
+/** Sohbet açık değilken ekranda duran cümlenin çeviri anahtarı. */
+const DURUM_YAZISI = {
+  aciliyor: 'sohbet:yukleniyor',
+  kapali: 'sohbet:kapali',
+  siteYoneticisi: 'sohbet:siteYoneticisi',
+} as const;
 
 interface SohbetBaglantisi {
   kaldir: () => void;
@@ -92,13 +100,23 @@ function siteAdresi(deger: unknown): string | null {
   }
 }
 
-/** Giriş yapmış kişi için tek kullanımlık kod ister. Kod alınamazsa `null` döner. */
-async function girisIste(): Promise<SohbetGirisi | null> {
+/** Sohbet sitesi `Administrator` hesabını içeri almaz. Sunucu bu durumu ayrı bir hata koduyla bildirir. */
+async function siteYoneticisiMi(yanit: Response): Promise<boolean> {
+  if (yanit.status !== 403) return false;
+  const govde = (await yanit.json()) as { kod?: unknown } | null;
+  return govde?.kod === 'site-yoneticisi';
+}
+
+/**
+ * Giriş yapmış kişi için tek kullanımlık kod ister. Kod alınamazsa `null` döner.
+ * Hesap sohbete hiç giremiyorsa `site-yoneticisi` döner.
+ */
+async function girisIste(): Promise<SohbetGirisi | 'site-yoneticisi' | null> {
   try {
     const yanit = YEREL_KOD_UCU
       ? await fetch(YEREL_KOD_UCU, { method: 'POST', credentials: 'include' })
       : await govdesizGonder('/sohbet/kod');
-    if (!yanit.ok) return null;
+    if (!yanit.ok) return (await siteYoneticisiMi(yanit)) ? 'site-yoneticisi' : null;
     const govde = (await yanit.json()) as { kod?: unknown; adres?: unknown };
     const adres = siteAdresi(YEREL_ADRES || govde.adres);
     return typeof govde.kod === 'string' && adres ? { kod: govde.kod, adres } : null;
@@ -119,7 +137,7 @@ function kaydiranKutu(oge: HTMLElement): HTMLElement | null {
 export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const kap = useRef<HTMLDivElement>(null);
-  const [durum, durumAyarla] = useState<'aciliyor' | 'acik' | 'kapali'>('aciliyor');
+  const [durum, durumAyarla] = useState<Durum>('aciliyor');
   const [deneme, denemeAyarla] = useState(0);
   const sonDeneme = useRef(0);
   const tema = modulTemasi(useTemaModu());
@@ -143,6 +161,10 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
         kapat();
         return;
       }
+      if (giris === 'site-yoneticisi') {
+        durumAyarla('siteYoneticisi');
+        return;
+      }
       const modul = await modulYukle();
       if (iptal) return;
       // İlk kod zaten elimizdedir. Oturum yenilenirken modül yeni kod ister.
@@ -152,9 +174,13 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
         modulAdresi: MODUL_ADRESI,
         tema: sonTema.current,
         kodAl: async () => {
-          const kod = ilkKod ?? (await girisIste())?.kod ?? null;
-          ilkKod = null;
-          return kod;
+          if (ilkKod) {
+            const kod = ilkKod;
+            ilkKod = null;
+            return kod;
+          }
+          const yeni = await girisIste();
+          return yeni && yeni !== 'site-yoneticisi' ? yeni.kod : null;
         },
         gizle: kapat,
       });
@@ -231,7 +257,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
       />
       {durum === 'acik' ? null : (
         <p className={stiller.durum} role="status">
-          {durum === 'kapali' ? t('sohbet:kapali') : t('sohbet:yukleniyor')}
+          {t(DURUM_YAZISI[durum])}
         </p>
       )}
       {durum === 'kapali' ? (

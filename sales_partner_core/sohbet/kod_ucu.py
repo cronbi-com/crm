@@ -4,6 +4,7 @@
 - Yanıt kodu ve sohbet sitesinin tarayıcıda açılan adresini taşır. İç adres yanıta girmez.
 - Kod yalnız yanıtın gövdesinde döner. Kod adrese, günlüğe ve veritabanına yazılmaz.
 - Kod alınamazsa yanıt gövdesiz 404 olur ve nedeni taşımaz. Panel o zaman sohbeti gizler.
+- `Administrator` hesabı 403 `site-yoneticisi` alır. Sohbet sitesi bu hesabı hiç içeri almaz, beklemek işe yaramaz.
 - İmza ve istek gövdesi `oturum.py` ile `imza.py` dosyalarındadır. O dosyalar Frappe'yi içe aktarmaz.
 """
 
@@ -53,6 +54,12 @@ def _kisi() -> str:
     return kayit.email or kullanici
 
 
+def _site_yoneticisini_reddet() -> None:
+    """Sohbet sitesi `Administrator` hesabına kod vermez. Kişi nedeni görür ve kendi hesabıyla girer."""
+    if frappe.session.user == "Administrator":
+        raise ApiHatasi(403, "site-yoneticisi", "Bu hesapla sohbete girilmez. Kendi hesabınızla girin.")
+
+
 def _siniri_denetle(kisi: str) -> None:
     ad = sayac_adi(kisi)
     frappe.cache.set(ad, 0, ex=SINIR_SURESI, nx=True)
@@ -92,6 +99,7 @@ def kod_ver() -> Response:
     panel = oturum.istegin_paneli(ayar["panel_adresleri"], frappe.request.headers.get("Origin"))
     if not panel:
         return _yanit(404)
+    _site_yoneticisini_reddet()
     _siniri_denetle(frappe.session.user)
     kod = _kod_iste(ayar, eposta, panel)
     if not kod:

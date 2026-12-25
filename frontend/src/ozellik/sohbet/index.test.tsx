@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemaKaynagi, TemaModu } from '@/tasarim';
 
 const KAPALI = 'Sohbet şu anda kullanılamıyor. Birkaç dakika sonra yeniden deneyin.';
+const SITE_YONETICISI = 'Bu hesapla sohbete girilmez. Kendi hesabınızla girin.';
 
 type Pencere = { CronbiSohbet?: unknown };
 
@@ -33,6 +34,16 @@ function kodUcu(govde: { kod: string; adres?: string } | null) {
   vi.stubGlobal('fetch', async (istek: Request) => {
     istekler.push(istek);
     return govde ? Response.json(govde) : new Response(null, { status: 404 });
+  });
+  return istekler;
+}
+
+/** Kod ucu reddeder ve hata gövdesi döner. */
+function kodUcuReddi(durum: number, kod: string) {
+  const istekler: Request[] = [];
+  vi.stubGlobal('fetch', async (istek: Request) => {
+    istekler.push(istek);
+    return Response.json({ kod, mesaj: 'sunucunun yazısı' }, { status: durum });
   });
   return istekler;
 }
@@ -116,6 +127,22 @@ describe('SohbetSayfasi', () => {
     await sayfayiCiz();
     expect(await screen.findByText(KAPALI)).toBeInTheDocument();
     expect(document.querySelector('script[src*="sohbet-modul"]')).toBeNull();
+  });
+
+  it('site yöneticisine nedeni yazar ve yeniden deneme düğmesi vermez', async () => {
+    kodUcuReddi(403, 'site-yoneticisi');
+    await sayfayiCiz();
+    expect(await screen.findByText(SITE_YONETICISI)).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(KAPALI)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Yeniden deneyin' })).toBeNull();
+    expect(document.querySelector('script[src*="sohbet-modul"]')).toBeNull();
+  });
+
+  it('başka bir 403 yanıtında genel cümle ve düğme kalır', async () => {
+    kodUcuReddi(403, 'yetki-yok');
+    await sayfayiCiz();
+    expect(await screen.findByText(KAPALI)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yeniden deneyin' })).toBeInTheDocument();
   });
 
   it('sohbet açılamazsa düğmeyle yeniden denenir ve açılınca düğme kalkar', async () => {
@@ -203,6 +230,15 @@ describe('SohbetSayfasi', () => {
       await act(() => vi.advanceTimersByTimeAsync(DAKIKA));
       await waitFor(() => expect(bagla).toHaveBeenCalledTimes(1));
       expect(screen.queryByText(KAPALI)).toBeNull();
+    });
+
+    it('site yöneticisi için yeniden sormaz', async () => {
+      const istekler = kodUcuReddi(403, 'site-yoneticisi');
+      await sayfayiCiz();
+      await screen.findByText(SITE_YONETICISI);
+      await act(() => vi.advanceTimersByTimeAsync(5 * DAKIKA));
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(istekler).toHaveLength(1);
     });
 
     it('açıkken kapanırsa eski bağlantıyı kaldırır ve yeniden sorar', async () => {

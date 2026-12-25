@@ -313,6 +313,7 @@ Bunun için sistem yöneticisi “SP Sohbet Ayarlari” kaydını doldurur.
 | İmza anahtarı | Sohbet sitesindeki kaynakla aynı anahtar. |
 
 - İç adres dışındaki alanlardan biri boşsa panel sohbeti göstermez. Kullanıcı hata görmez.
+- `Administrator` hesabı sohbete giremez. Sohbeti kendi hesabınızla deneyin.
 - İmza anahtarı şifreli saklanır. Ekran anahtarı bir daha göstermez.
 - Backend sohbet sitesinin adresine çıkabilmelidir.
 - Bir kişi 10 dakikada en çok 60 kez giriş kodu ister.

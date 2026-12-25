@@ -132,6 +132,21 @@ class TestKodUcu(FrappeTestCase):
         (durum, govde, _), cagri = self.iste()
         self.assertEqual([durum, govde["kod"], cagri.call_count], [401, "oturum-yok", 0])
 
+    def test_site_yoneticisi_nedeni_ogrenir_ve_istek_gitmez(self):
+        frappe.set_user("Administrator")
+        (durum, govde, basliklar), cagri = self.iste()
+        self.assertEqual(
+            [durum, govde, cagri.call_count],
+            [403, {"kod": "site-yoneticisi", "mesaj": "Bu hesapla sohbete girilmez. Kendi hesabınızla girin."}, 0],
+        )
+        self.assertEqual(basliklar["Cache-Control"], "no-store")
+
+    def test_sohbet_kurulu_degilse_site_yoneticisi_de_404_alir(self):
+        frappe.set_user("Administrator")
+        self.ayarla(sohbet_adresi="")
+        (durum, govde, _), cagri = self.iste()
+        self.assertEqual([durum, govde, cagri.call_count], [404, b"", 0])
+
     def test_kapali_kullanici_kod_alamaz(self):
         frappe.db.set_value("User", KISI, "enabled", 0)
         (durum, _, _), cagri = self.iste()
