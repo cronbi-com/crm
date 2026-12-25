@@ -47,8 +47,8 @@
     "aciklama": "Giriş için kurumunuzun giriş sayfası açılır. Orada e-posta ve parolanızı yazın."
   },
   "frappe": {
-    "aciklama": "Düğmeye basınca Frappe CRM'in giriş sayfası açılır. Oradaki e-posta ve parolanızla girin.",
-    "cikisYapildi": "Bu sayfadaki oturumunuz kapandı. Ortak bilgisayardaysanız Frappe CRM'den de çıkış yapın."
+    "aciklama": "Düğmeye basınca giriş sayfası açılır. O sayfada iş e-postanızı ve parolanızı yazın.",
+    "cikisYapildi": "Bu sayfadaki oturumunuz kapandı. Ortak bilgisayardaysanız giriş sayfasından da çıkış yapın."
   },
   "ornek": {
     "baslik": "Örnek kişiyle girin",
