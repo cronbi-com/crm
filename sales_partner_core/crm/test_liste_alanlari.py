@@ -5,6 +5,7 @@ Her istek gerçek yönlendiriciden geçer. Saf kurallar `test_liste_suzgeci.py` 
 """
 
 import json
+from unittest.mock import patch
 
 import frappe
 
@@ -44,6 +45,15 @@ class TestAlanListesi(SuzgecTesti):
                 if alan["tur"] == "secim" and not alan["ozel"]:
                     degerler = {s[ad] for s in satirlar} - {None, "", "Belirtilmedi"}
                     self.assertLessEqual(degerler, {s["kod"] for s in alan["secenekler"]}, (liste, ad))
+
+    def test_aday_sorumlulari_adaylar_tek_tek_okunmadan_bulunur(self):
+        """Sütun listesi on binlerce adayı beklemez. Sorumlular, bütün adaylardan toplananlarla aynıdır."""
+        for kullanici in (SAHIP, ORTAK):
+            satirlar = self.govde(kullanici, "crm/adaylar")["adaylar"]
+            beklenen = {a["sahip_adi"] for a in satirlar if a["sahip_adi"]}
+            with patch.object(liste_sayfalari, "aday_suzgec_dizini", side_effect=AssertionError("dizin okundu")):
+                alanlar = self.alanlar(kullanici, "aday")
+            self.assertEqual({x["kod"] for x in alanlar["sahip_adi"]["secenekler"]}, beklenen, kullanici)
 
     def test_ortak_baska_sorumlunun_adini_secenekte_gormez(self):
         for liste, alan in (("aday", "sahip_adi"), ("firsat", "sahip_adi"), ("gorev", "sorumlu_adi")):

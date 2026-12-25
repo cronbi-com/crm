@@ -226,6 +226,15 @@ class TestSayfalar(ListeTesti):
                     # Son sayfa kalan kayıtları taşır. Cümle hepsinin göründüğünü söyler.
                     self.assertEqual(govdeler[-1]["sayfalama"]["cumle"], cumle(liste, len(tam[alan]), len(tam[alan])))
 
+    def test_suzgecsiz_aday_sayfasini_veritabani_kurar_dizin_okunmaz(self):
+        """On binlerce adayda bütün satırlar okunmaz. Yanıt, dizinden kurulan yanıtla aynıdır."""
+        for kullanici in (*ROLLER.values(), DIGER_ORTAK):
+            for no, boyut in ((1, 3), (2, 3), (1, 100), (99, 3)):
+                with patch.object(liste_sayfalari, "_aday_sayfasi", return_value=None):
+                    dizinden = self.sayfa(kullanici, "aday", no, boyut)
+                with patch.object(liste_sayfalari, "aday_dizini", side_effect=AssertionError("dizin okundu")):
+                    self.assertEqual(self.sayfa(kullanici, "aday", no, boyut), dizinden, (kullanici, no, boyut))
+
     def test_son_sayfadan_buyuk_sayfa_bos_liste_ve_dogru_toplam_doner(self):
         for liste, (yol, alan, *_rest) in LISTELER.items():
             toplam = len(self.tam(SAHIP, liste)[alan])

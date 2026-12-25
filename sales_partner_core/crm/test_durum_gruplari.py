@@ -6,6 +6,7 @@
 import json
 import os
 import unittest
+from unittest.mock import patch
 
 from sales_partner_core.crm import durum_gruplari as dg
 
@@ -69,6 +70,21 @@ class TestCozum(unittest.TestCase):
     def test_taninmayan_deger_yazilmamis_sayilir(self):
         g = dg.coz("segika", "yeni", {"arama": "bozuk", "konu": "bozuk", "neden": "bozuk"})
         self.assertEqual((g["arama"], g["konu"], g["neden"]), ("aranacak", None, None))
+
+
+class TestSatir(unittest.TestCase):
+    def test_ayni_durum_bir_kez_hesaplanir_ve_satirlar_birbirini_degistirmez(self):
+        """Listede on binlerce aday vardır, farklı durum sayısı ise azdır."""
+        dg._satir.cache_clear()
+        ham = {ad: None for ad in dg.SAKLANANLAR}
+        with patch.object(dg, "coz", wraps=dg.coz) as coz:
+            ilk, ikinci = dg.satir("istoc", "yeni", ham), dg.satir("istoc", "yeni", dict(ham))
+            segika = dg.satir("segika", "yeni", ham)
+        self.assertEqual(coz.call_count, 2)
+        self.assertEqual(ilk, ikinci)
+        ilk["durum_adi"] = "değişti"
+        self.assertNotEqual(ilk, dg.satir("istoc", "yeni", ham))
+        self.assertEqual(segika, dg.satir("segika", "yeni", ham))
 
 
 class TestDegisim(unittest.TestCase):

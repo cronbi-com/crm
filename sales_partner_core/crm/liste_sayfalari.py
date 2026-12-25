@@ -14,6 +14,8 @@ Sayfalı istek iki adımda çalışır:
 2. Sayfa deposu yalnız o sayfanın kayıtlarını ve onların bağlı kayıtlarını okur. Satırı eski işlev kurar.
    Böylece sayfadaki satır, sayfasız listedeki satırın aynısıdır.
 
+Aday listesinde süzgeç ve arama yoksa dizin hiç okunmaz. Sayfayı ve sayıları veritabanı kurar: `_aday_sayfasi`.
+
 Süzme, arama ve sıralama dizinde, bellekte yapılır. Böylece sıra sayfasız listenin sırasıyla aynıdır.
 Türkçe alfabe sırası ve Türkçe harf eşlemesi veritabanının sırasıyla aynı değildir.
 Arama metni hiçbir sorguya yazılmaz. Sorgulara yalnız kayıt adları girdi olarak gider.
@@ -30,8 +32,8 @@ Bütün işlevler yalnız okur.
 """
 
 import frappe
-from frappe.query_builder.functions import Count, Date, IfNull, Max, Min
-from pypika import Order
+from frappe.query_builder.functions import Cast, Count, Date, IfNull, Max, Min, Sum
+from pypika import Case, Order
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import kurus
@@ -252,6 +254,45 @@ def gorusulmemis_aday_sayisi(b: Baglam) -> int:
     return frappe.qb.from_(t).select(Count(t.name)).where(kosul).run()[0][0]
 
 
+def _aday_sayfasi(d: Depo, s: Sorgular, istek: tuple[int, int]) -> dict | None:
+    """Süzgeçsiz ve aramasız sayfa. Sırayı ve sayıları veritabanı kurar, öteki adaylar okunmaz.
+
+    Sıra `_is_sirasi` ile aynıdır. Kayıt sınırı aşılırsa `None` döner ve liste dizinden kurulur.
+    """
+    t, olcut = s.kapsam.kayit("CRM Lead")
+    is_ = _sonraki_is("CRM Lead")
+    kaynak = frappe.qb.from_(t).left_join(is_).on(is_.kayit == t.name).where(olcut)
+    acik = IfNull(t.converted, 0) == 0
+    kapali = [ad for ad, kod in d._aday_durum_kodu.items() if kod in ("kayip", "donustu")]
+    if kapali:
+        acik &= IfNull(t.status, "").notin(kapali)
+
+    def say(kosul):
+        return IfNull(Sum(Case().when(kosul, 1).else_(0)), 0)
+
+    toplam, acik_sayisi, bugun_is, gecikmis_is = kaynak.select(
+        Count(t.name), say(acik), say(acik & (is_.gun == d.bugun)), say(acik & (is_.gun < d.bugun))
+    ).run()[0]
+    if toplam > KAYIT_SINIRI:
+        return None
+    sayfa, boyut = istek
+    secilen = (
+        kaynak.select(t.name, t.sp_kod.as_("kod"))
+        .orderby(Case().when(is_.gun.isnull(), 1).else_(0))
+        .orderby(is_.gun)
+        .orderby(Cast(t.sp_kod, "BINARY"))
+        .limit(boyut)
+        .offset((sayfa - 1) * boyut)
+        .run(as_dict=True)
+    )
+    d.sec({"CRM Lead": {a["name"] for a in secilen}})
+    return {
+        "adaylar": _satirlar(d.adaylar, secilen, lambda a: kayitlar.aday_satiri(d, a)),
+        "ozet": {"toplam": int(acik_sayisi), "bugun_is": int(bugun_is), "gecikmis_is": int(gecikmis_is)},
+        "sayfalama": sayfalama.sayfa_bilgisi("aday", toplam, istek),
+    }
+
+
 def aday_listesi(
     b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None, adim: str | None = None
 ) -> dict:
@@ -267,6 +308,10 @@ def aday_listesi(
         return govde
     d, s = _sorgular(b, "CRM Lead")
     suzgec = liste_alanlari.suzgec_oku(d, "aday", kosul, sirala)
+    if istek and not suzgec and not aranan and durum is None and adim is None:
+        hazir = _aday_sayfasi(d, s, istek)
+        if hazir:
+            return hazir
     dizin = aday_suzgec_dizini(d, s) if suzgec else aday_dizini(d, s)
     secili = [a for a in dizin if (durum is None or a["durum"] == durum) and (adim is None or a["adim"] == adim)]
     bulunan = _ara(secili, aranan, ("ad", "kurum_adi"), _is_sirasi)
@@ -535,12 +580,22 @@ def _butun_satirlar(b: Baglam, d: Depo, liste: str) -> list[dict]:
     return is_(b)[alan]
 
 
+def _aday_sorumlulari(d: Depo) -> list[dict]:
+    """Görünen adayların sorumluları, her ad bir kez. Aday alanlarında satırdan toplanan tek seçenek budur."""
+    okuma_izni("CRM Lead")
+    t, olcut = Sorgular(d, d.bugun).kapsam.kayit("CRM Lead")
+    sahipler = frappe.qb.from_(t).select(t.lead_owner).distinct().where(olcut).run(pluck=True)
+    d.kisi_rehberi.adlari_yukle({s for s in sahipler if s})
+    return [{"sahip_adi": d.kisi_rehberi.ad(s)} for s in sahipler]
+
+
 def liste_alanlari_getir(b: Baglam, liste: str | None) -> dict:
     """`GET /crm/liste-alanlari`. Listenin süzülen, sıralanan ve sütun olan alanları."""
     if liste not in liste_alanlari.ALANLAR:
         raise liste_alanlari.liste_gecersiz()
     d = Depo(b)
-    alanlar = liste_alanlari.secenekleri_doldur(liste_alanlari.tanimlar(d, liste), _butun_satirlar(b, d, liste))
+    satirlar = _aday_sorumlulari(d) if liste == "aday" else _butun_satirlar(b, d, liste)
+    alanlar = liste_alanlari.secenekleri_doldur(liste_alanlari.tanimlar(d, liste), satirlar)
     return {"liste": liste, "alanlar": [kayitlar.acik_alanlar(a) for a in alanlar.values()]}
 
 

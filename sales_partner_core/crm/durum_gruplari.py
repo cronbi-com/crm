@@ -14,7 +14,7 @@ Kurallar:
 import datetime
 import json
 import os
-from functools import cache
+from functools import cache, lru_cache
 
 DOSYA = os.path.join(os.path.dirname(__file__), "veri", "durum_gruplari.json")
 ELLE_SECILENLER = ("arama", "ilgi", "tanisma", "abonelik")
@@ -236,6 +236,12 @@ def sonraki_is_gunu(tarih: str) -> str:
 
 def satir(proje: str | None, eski_durum: str, ham: dict) -> dict:
     """Sözleşmedeki `CrmAdayDurumGruplari`."""
-    g = coz(proje, eski_durum, ham)
+    return dict(_satir(proje, eski_durum, tuple(ham.items())))
+
+
+@lru_cache(maxsize=2048)
+def _satir(proje: str | None, eski_durum: str, ham: tuple) -> dict:
+    """Aynı durumun hesabı bir kez yapılır. On binlerce adayın listesi bu yüzden beklemez."""
+    g = coz(proje, eski_durum, dict(ham))
     kod, grup_adi, ad = adim(proje, eski_durum, g)
     return {**g, "adim": kod, "grup_adi": grup_adi, "durum_adi": ad}
