@@ -1,6 +1,6 @@
 """E-posta şablonu. Teklif belgesi `teklif_belgesi.py` dosyasındadır. Saf işlevler: aynı girdi aynı çıktıyı verir.
 
-E-posta gövdesi `cronbi-com/segikaraca` deposundaki `src/lib/eposta-sablonu.ts` dosyasından uyarlandı
+E-posta gövdesi `cronbi-com/segika-web` deposundaki `src/lib/eposta-sablonu.ts` dosyasından uyarlandı
 (MIT lisansı). Ön yüzün örnek API'sindeki `crmEpostaSablonu.ts` dosyasıyla aynı çıktıyı verir.
 Kurallar aynıdır: tek tablo, satır içi stil, en az 16 piksel yazı. `<style>`, `<script>` ve `class` yoktur.
 Kullanıcının yazdığı her metin HTML'e kaçışlanarak girer.

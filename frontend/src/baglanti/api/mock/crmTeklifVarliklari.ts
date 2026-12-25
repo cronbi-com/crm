@@ -4,7 +4,7 @@
  * Belge PDF olarak basılır. PDF aracı dış adresten yazı tipi indirmez. Bu yüzden yazı tipi belgeye gömülür.
  * Temel ve genişletilmiş Latin harfleri iki ayrı ailededir: `RobotoA` ve `RobotoB`. Türkçe harfler ikincidedir.
  * Her ailenin ince (400) ve kalın (700) dosyası vardır.
- * Kaynak: `@fontsource/roboto` paketi (OFL lisansı) ve `cronbi-com/segikaraca` deposundaki logo.
+ * Kaynak: `@fontsource/roboto` paketi (OFL lisansı) ve `cronbi-com/segika-web` deposundaki logo.
  * Bu dosya üretilir. Elle düzenlemeyin.
  */
 export const TEKLIF_YAZI_TIPI_CSS =

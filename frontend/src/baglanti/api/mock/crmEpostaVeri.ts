@@ -1,7 +1,7 @@
 /**
  * E-posta şablonunun hazır metinleri: alıcı kitleleri, değer kartları ve ürün tanıtımları.
  *
- * Metinlerin kaynağı `cronbi-com/segikaraca` deposudur (MIT lisansı). Kaynak dosyalar
+ * Metinlerin kaynağı `cronbi-com/segika-web` deposudur (MIT lisansı). Kaynak dosyalar
  * `src/data/mailing.ts` ve `src/data/site.ts` dosyalarıdır. Gerçek sunucuda bu metinler Frappe kaydıdır.
  */
 import type { Proje } from './tipler';

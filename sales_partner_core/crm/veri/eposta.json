@@ -1,5 +1,5 @@
 {
-  "aciklama": "E-posta şablonunun hazır metinleri. Kaynak: cronbi-com/segikaraca deposu (MIT lisansı), src/data/mailing.ts ve src/data/site.ts dosyaları.",
+  "aciklama": "E-posta şablonunun hazır metinleri. Kaynak: cronbi-com/segika-web deposu (MIT lisansı), src/data/mailing.ts ve src/data/site.ts dosyaları.",
   "en_cok_kart": 3,
   "site_adresi": "https://www.segika.com",
   "logo_adresi": "https://www.segika.com/gorsel/eposta/segika-logo.png",

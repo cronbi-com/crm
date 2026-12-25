@@ -782,7 +782,7 @@ Proje sahibi 22 Aralık 2026 Salı günü üç liste verdi. Aşağıdaki tablo o
 - Kullanıcı teklif sayfasında "Teklifi e-postayla gönderin" düğmesine basar.
 - Sayfa önce alıcıyı ve önizlemeyi gösterir. Kullanıcı sonra "E-postayı gönderin" düğmesine basar.
 - Alıcıyı, metni, eki ve teklif belgesini sunucu hazırlar. Ön yüz hesap ya da metin üretmez.
-- Şablon `cronbi-com/segikaraca` deposundan uyarlandı (MIT lisansı). Uyarlanan dosya `src/lib/eposta-sablonu.ts` dosyasıdır.
+- Şablon `cronbi-com/segika-web` deposundan uyarlandı (MIT lisansı). Uyarlanan dosya `src/lib/eposta-sablonu.ts` dosyasıdır.
 - Teklif e-postasına teklif belgesi PDF olarak eklenir. Örnek sunucu PDF üretmez, yalnız belgenin önizlemesini verir.
 - Aynı sayfa aynı e-postayı iki kez göndermez. İstek `Idempotency-Key` başlığı taşır.
 - "E-posta ayarları" ekranını yalnız işletme sahibi görür. Adresi `/crm/ayarlar/eposta` adresidir.

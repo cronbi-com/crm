@@ -1,7 +1,7 @@
 /**
  * E-posta şablonu. Teklif belgesi `crmTeklifBelgesi.ts` dosyasındadır. Saf fonksiyonlar: aynı girdi aynı çıktıyı verir.
  *
- * E-posta gövdesi `cronbi-com/segikaraca` deposundaki `src/lib/eposta-sablonu.ts` dosyasından uyarlandı
+ * E-posta gövdesi `cronbi-com/segika-web` deposundaki `src/lib/eposta-sablonu.ts` dosyasından uyarlandı
  * (MIT lisansı). Kurallar aynıdır: tek tablo, satır içi stil, en az 16 piksel yazı. `<style>`, `<script>`
  * ve `class` yoktur. Gerçek sunucuda aynı gövdeyi Frappe hazırlar.
  */
