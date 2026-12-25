@@ -75,12 +75,15 @@ export async function axeDenetle(page: Page, haric?: string): Promise<void> {
    * O anda ölçülen kontrast yanlış olur. Bu yüzden sonu olan hareketlerin bitmesi beklenir.
    * Sonsuz döngüler (iskelet parıltısı, AI karakteri) beklenmez.
    */
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
-      ),
+  await page.waitForFunction(
+    () =>
+      // Açılan menü önce hazırlık sınıfını alır, hareketi sonra başlar. O arada da beklenir.
+      !document.querySelector('[class*="-enter"], [class*="-appear"]') &&
+      document
+        .getAnimations()
+        .every(
+          (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
+        ),
   );
   let tarama = new AxeBuilder({ page: page as unknown as AxeSayfasi }).withTags(ETIKETLER);
   if (haric) tarama = tarama.exclude(haric);
