@@ -99,7 +99,9 @@ test.describe('CRM 320 piksel: adaylar', () => {
     );
     expect(await anaDugmeSayisi(page)).toBe(1);
     await expect(page.getByText('Geciken görevi bugün tamamlayın.')).toBeVisible();
-    await expect(page.getByText('Bu adımları kural önerir. Yapay zekâ kullanılmaz.')).toBeVisible();
+    await expect(
+      page.getByText('Sistem bu adımları kaydın durumuna bakarak önerir.'),
+    ).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await page.getByRole('link', { name: 'Adaylara dönün' }).click();

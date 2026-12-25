@@ -284,7 +284,7 @@ Kod her hatayı aşağıdaki sınıflardan birine çevirir. Çeviri `sales_partn
 | Senaryo karşılaştırması | `hakedis/senaryo.py` | Hesap motoru | Kural |
 | Taslak | `taslaklar.py` | Kural | “Yapay zekâ yazmadı” |
 | Karar | `kararlar.py` | Örnek veri ve kural | Kural |
-| CRM önerileri | `crm/kayitlar.py`, `aday_onerileri` ve `firsat_onerileri` | Kural | “Bu adımları kural önerir. Yapay zekâ kullanılmaz.” |
+| CRM önerileri | `crm/kayitlar.py`, `aday_onerileri` ve `firsat_onerileri` | Kural | “Sistem bu adımları kaydın durumuna bakarak önerir.” |
 | Hazır yanıtlar, e-posta ve teklif metni | `crm/destek.py`, `crm/eposta.py`, `crm/teklif_belgesi.py` | Hazır şablon | Yapay zekâ denmez |
 
 ### Gerçek model nereye bağlanır

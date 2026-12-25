@@ -11,7 +11,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
@@ -150,5 +150,26 @@ describe('AdaySayfasi', () => {
     expect(screen.getByRole('button', { name: /^Arama ?Bu adım şimdi açılmaz\.$/ })).toBeDisabled();
     // Düğmeler kapanınca odak kaybolmaz. Kilit cümlesine geçer.
     await waitFor(() => expect(screen.getByText(/yalnız yönetim yeniden açar/)).toHaveFocus());
+  }, 40_000);
+
+  it('bilgiyi tekrarlamaz, telefon ve e-posta dokununca açılır, eksikler tek cümledir', async () => {
+    ornekRolSec('sahip');
+    sayfayiCiz('ADY-0001');
+    const bolum = within(
+      await screen.findByRole('region', { name: 'Aday bilgileri' }, { timeout: 15_000 }),
+    );
+    expect(bolum.getByRole('link', { name: '+90 555 000 01 01' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^tel:/),
+    );
+    expect(bolum.getByRole('link', { name: 'aday01@ornek.test' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^mailto:/),
+    );
+    expect(bolum.queryByText('Kayıtlı değil')).not.toBeInTheDocument();
+    expect(bolum.queryByText('Korkmaz Züccaciye')).not.toBeInTheDocument();
+    // Satış temsilcisi seçim kutusunda yazar. Listede ikinci kez yazmaz.
+    await waitFor(() => expect(bolum.queryByText('Seda Özdemir')).not.toBeInTheDocument());
+    expect(bolum.getByText('Adayın ihtiyacı henüz yazılmadı.')).toBeInTheDocument();
   }, 40_000);
 });

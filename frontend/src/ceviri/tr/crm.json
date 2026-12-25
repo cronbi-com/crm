@@ -328,7 +328,17 @@
     "sorumluYardimi": "Müşteri satın alırsa hakediş bu kişiye yazılır.",
     "sorumluDegisti": "Satış temsilcisini değiştirdiniz.",
     "ihtiyac": "Adayın ihtiyacı şu: {{ihtiyac}}",
-    "aramayin": "Müşteri aranmak istemiyor. Bu müşteriyi aramayın."
+    "aramayin": "Müşteri aranmak istemiyor. Bu müşteriyi aramayın.",
+    "bilgi": {
+      "kaynak": "Nereden geldi",
+      "eksikler": "Adayın {{liste}} henüz yazılmadı.",
+      "eksik": {
+        "telefon": "telefonu",
+        "eposta": "e-postası",
+        "kurum": "çalıştığı kurum",
+        "ihtiyac": "ihtiyacı"
+      }
+    }
   },
   "alan": {
     "kurum": "Kurum",
@@ -347,7 +357,7 @@
   },
   "oneriler": {
     "baslik": "Sıradaki adımlar",
-    "kaynak": "Bu adımları kural önerir. Yapay zekâ kullanılmaz."
+    "kaynak": "Sistem bu adımları kaydın durumuna bakarak önerir."
   },
   "gorevler": {
     "baslik": "Görevler",

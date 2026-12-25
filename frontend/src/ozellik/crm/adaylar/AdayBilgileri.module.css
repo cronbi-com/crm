@@ -1,0 +1,53 @@
+.kutu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.satirlar {
+  margin: 0;
+}
+
+/* Bilginin adı solda, değeri sağdadır. Göz aşağı inerken aynı hizada kalır. */
+.satir {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  padding-block: var(--sp-bosluk-b1);
+}
+
+.satir + .satir {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+
+.satir dt {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.satir dd {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  min-inline-size: 0;
+  /* Uzun e-posta adresinin içinde boşluk yoktur. Adres ancak böyle satıra sığar. */
+  overflow-wrap: anywhere;
+}
+
+.baglanti {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+}
