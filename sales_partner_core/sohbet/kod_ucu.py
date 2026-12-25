@@ -4,6 +4,7 @@
 - Yanıt kodu ve sohbet sitesinin tarayıcıda açılan adresini taşır. İç adres yanıta girmez.
 - Kod yalnız yanıtın gövdesinde döner. Kod adrese, günlüğe ve veritabanına yazılmaz.
 - Kod alınamazsa yanıt gövdesiz 404 olur ve nedeni taşımaz. Panel o zaman sohbeti gizler.
+- Ayar eksikse sistem yöneticisi 403 `ayar-eksik` alır. Öteki kişiler gövdesiz 404 alır.
 - `Administrator` hesabı 403 `site-yoneticisi` alır. Sohbet sitesi bu hesabı hiç içeri almaz, beklemek işe yaramaz.
 - İmza ve istek gövdesi `oturum.py` ile `imza.py` dosyalarındadır. O dosyalar Frappe'yi içe aktarmaz.
 """
@@ -54,6 +55,12 @@ def _kisi() -> str:
     return kayit.email or kullanici
 
 
+def _eksik_ayari_bildir() -> None:
+    """Ayarı yalnız sistem yöneticisi doldurur. Nedeni de yalnız sistem yöneticisi okur."""
+    if frappe.session.user == "Administrator" or "System Manager" in frappe.get_roles():
+        raise ApiHatasi(403, "ayar-eksik", "Sohbet bu sitede henüz kurulmadı. “SP Sohbet Ayarlari” kaydını doldurun.")
+
+
 def _site_yoneticisini_reddet() -> None:
     """Sohbet sitesi `Administrator` hesabına kod vermez. Kişi nedeni görür ve kendi hesabıyla girer."""
     if frappe.session.user == "Administrator":
@@ -94,6 +101,7 @@ def kod_ver() -> Response:
     eposta = _kisi()
     ayar = ayarlar.oku()
     if not ayar:
+        _eksik_ayari_bildir()
         return _yanit(404)
     # Kod, isteğin geldiği panel adresi için alınır. Sohbet sitesi kodu yalnız o adrese açar.
     panel = oturum.istegin_paneli(ayar["panel_adresleri"], frappe.request.headers.get("Origin"))

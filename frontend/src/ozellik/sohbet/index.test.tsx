@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TemaKaynagi, TemaModu } from '@/tasarim';
 
 const KAPALI = 'Sohbet şu anda kullanılamıyor. Birkaç dakika sonra yeniden deneyin.';
+const AYAR_EKSIK =
+  'Sohbet bu sitede henüz kurulmadı. Sistem yöneticisi “SP Sohbet Ayarlari” kaydını doldurur.';
 const SITE_YONETICISI = 'Bu hesapla sohbete girilmez. Kendi hesabınızla girin.';
 
 type Pencere = { CronbiSohbet?: unknown };
@@ -136,6 +138,14 @@ describe('SohbetSayfasi', () => {
     expect(screen.queryByText(KAPALI)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Yeniden deneyin' })).toBeNull();
     expect(document.querySelector('script[src*="sohbet-modul"]')).toBeNull();
+  });
+
+  it('ayar eksikse nedeni yazar ve yeniden deneme düğmesini bırakır', async () => {
+    kodUcuReddi(403, 'ayar-eksik');
+    await sayfayiCiz();
+    expect(await screen.findByText(AYAR_EKSIK)).toHaveAttribute('role', 'status');
+    expect(screen.queryByText(KAPALI)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Yeniden deneyin' })).toBeInTheDocument();
   });
 
   it('başka bir 403 yanıtında genel cümle ve düğme kalır', async () => {

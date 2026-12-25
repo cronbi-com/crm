@@ -141,11 +141,18 @@ class TestKodUcu(FrappeTestCase):
         )
         self.assertEqual(basliklar["Cache-Control"], "no-store")
 
-    def test_sohbet_kurulu_degilse_site_yoneticisi_de_404_alir(self):
+    def test_ayar_eksikse_yalniz_sistem_yoneticisi_nedeni_okur(self):
+        self.addCleanup(frappe.clear_cache, user=OTEKI)
         frappe.set_user("Administrator")
         self.ayarla(sohbet_adresi="")
-        (durum, govde, _), cagri = self.iste()
-        self.assertEqual([durum, govde, cagri.call_count], [404, b"", 0])
+        frappe.get_doc("User", OTEKI).add_roles("System Manager")
+        for yonetici in ("Administrator", OTEKI):
+            frappe.set_user(yonetici)
+            (durum, govde, _), cagri = self.iste()
+            self.assertEqual([yonetici, durum, govde["kod"], cagri.call_count], [yonetici, 403, "ayar-eksik", 0])
+        frappe.set_user(KISI)
+        (durum, govde, _), _ = self.iste()
+        self.assertEqual([durum, govde], [404, b""])
 
     def test_kapali_kullanici_kod_alamaz(self):
         frappe.db.set_value("User", KISI, "enabled", 0)

@@ -35,13 +35,15 @@ const YENIDEN_SORMA_MS = 60_000;
 const EN_KISA_ARA_MS = 35_000;
 
 type ModulTemasi = 'acik' | 'koyu';
-type Durum = 'aciliyor' | 'acik' | 'kapali' | 'siteYoneticisi';
+type Engel = 'siteYoneticisi' | 'ayarEksik';
+type Durum = 'aciliyor' | 'acik' | 'kapali' | Engel;
 
 /** Sohbet açık değilken ekranda duran cümlenin çeviri anahtarı. */
 const DURUM_YAZISI = {
   aciliyor: 'sohbet:yukleniyor',
   kapali: 'sohbet:kapali',
   siteYoneticisi: 'sohbet:siteYoneticisi',
+  ayarEksik: 'sohbet:ayarEksik',
 } as const;
 
 interface SohbetBaglantisi {
@@ -100,23 +102,27 @@ function siteAdresi(deger: unknown): string | null {
   }
 }
 
-/** Sohbet sitesi `Administrator` hesabını içeri almaz. Sunucu bu durumu ayrı bir hata koduyla bildirir. */
-async function siteYoneticisiMi(yanit: Response): Promise<boolean> {
-  if (yanit.status !== 403) return false;
+/**
+ * Beklemekle geçmeyen iki engel vardır. Sunucu ikisini ayrı hata koduyla bildirir:
+ * sohbet sitesi `Administrator` hesabını içeri almaz ya da bu sitenin sohbet ayarı eksiktir.
+ */
+async function engeliOku(yanit: Response): Promise<Engel | null> {
+  if (yanit.status !== 403) return null;
   const govde = (await yanit.json()) as { kod?: unknown } | null;
-  return govde?.kod === 'site-yoneticisi';
+  if (govde?.kod === 'site-yoneticisi') return 'siteYoneticisi';
+  return govde?.kod === 'ayar-eksik' ? 'ayarEksik' : null;
 }
 
 /**
  * Giriş yapmış kişi için tek kullanımlık kod ister. Kod alınamazsa `null` döner.
- * Hesap sohbete hiç giremiyorsa `site-yoneticisi` döner.
+ * Neden biliniyorsa engelin adı döner.
  */
-async function girisIste(): Promise<SohbetGirisi | 'site-yoneticisi' | null> {
+async function girisIste(): Promise<SohbetGirisi | Engel | null> {
   try {
     const yanit = YEREL_KOD_UCU
       ? await fetch(YEREL_KOD_UCU, { method: 'POST', credentials: 'include' })
       : await govdesizGonder('/sohbet/kod');
-    if (!yanit.ok) return (await siteYoneticisiMi(yanit)) ? 'site-yoneticisi' : null;
+    if (!yanit.ok) return await engeliOku(yanit);
     const govde = (await yanit.json()) as { kod?: unknown; adres?: unknown };
     const adres = siteAdresi(YEREL_ADRES || govde.adres);
     return typeof govde.kod === 'string' && adres ? { kod: govde.kod, adres } : null;
@@ -139,6 +145,8 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
   const kap = useRef<HTMLDivElement>(null);
   const [durum, durumAyarla] = useState<Durum>('aciliyor');
   const [deneme, denemeAyarla] = useState(0);
+  // Ayar sonradan dolabilir ve izin sonradan verilebilir. `Administrator` için beklemek işe yaramaz.
+  const yenidenSorulur = durum === 'kapali' || durum === 'ayarEksik';
   const sonDeneme = useRef(0);
   const tema = modulTemasi(useTemaModu());
   // Modül bir kez bağlanır. Tema sonradan değişirse bağlantı yenilenmez, modüle yalnız yeni tema bildirilir.
@@ -161,8 +169,8 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
         kapat();
         return;
       }
-      if (giris === 'site-yoneticisi') {
-        durumAyarla('siteYoneticisi');
+      if (typeof giris === 'string') {
+        durumAyarla(giris);
         return;
       }
       const modul = await modulYukle();
@@ -180,7 +188,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
             return kod;
           }
           const yeni = await girisIste();
-          return yeni && yeni !== 'site-yoneticisi' ? yeni.kod : null;
+          return yeni && typeof yeni !== 'string' ? yeni.kod : null;
         },
         gizle: kapat,
       });
@@ -195,7 +203,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
   }, [deneme]);
 
   useEffect(() => {
-    if (durum !== 'kapali') return;
+    if (!yenidenSorulur) return;
     const yenidenSor = () => {
       if (document.hidden || Date.now() - sonDeneme.current < EN_KISA_ARA_MS) return;
       denemeAyarla((n) => n + 1);
@@ -206,7 +214,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
       clearInterval(sayac);
       document.removeEventListener('visibilitychange', yenidenSor);
     };
-  }, [durum]);
+  }, [yenidenSorulur, durum]);
 
   useEffect(() => {
     sonTema.current = tema;
@@ -260,7 +268,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
           {t(DURUM_YAZISI[durum])}
         </p>
       )}
-      {durum === 'kapali' ? (
+      {yenidenSorulur ? (
         <IkincilDugme className={stiller.dugme} onClick={yenidenDene}>
           {t('sohbet:yenidenDene')}
         </IkincilDugme>
