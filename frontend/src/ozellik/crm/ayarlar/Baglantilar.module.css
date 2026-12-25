@@ -1,0 +1,79 @@
+/* Satır: solda hesabın bilgisi, sağda düğmeleri. Dar yerde düğmeler alta iner. */
+.satir {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-bosluk-b3);
+  row-gap: var(--sp-bosluk-b2);
+  padding-block: var(--sp-bosluk-b3);
+}
+.satir + .satir {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+.simge {
+  display: flex;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-buyuk);
+  line-height: var(--sp-satir-baslik);
+  padding-block-start: 0.15em;
+}
+.govde {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+.bilgi {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+.baslik {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  align-items: center;
+}
+.genis {
+  grid-column: 1 / -1;
+}
+/* Telefon türleri geniş yerde yan yana, dar yerde alt alta durur. */
+.telefonlar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--sp-bosluk-b4) var(--sp-bosluk-b6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.telefon {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+.kisi.kisi {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  margin: 0;
+  padding-block: var(--sp-bosluk-b1);
+  font-size: var(--sp-yazi-govde);
+}
+.kisiBilgisi {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+.kisiler {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.arama {
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+}

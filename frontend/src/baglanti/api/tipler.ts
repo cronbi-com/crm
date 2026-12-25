@@ -1527,6 +1527,26 @@ export interface paths {
     patch: operations['crmKisiGuncelle'];
     trace?: never;
   };
+  '/crm/kisiler/{kod}/kart': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bir kişinin kartını verir.
+     * @description Kullanıcı dosyayı telefonunda açar ve kişiyi rehberine ekler.
+     */
+    get: operations['crmKisiKarti'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/kurumlar': {
     parameters: {
       query?: never;
@@ -2981,6 +3001,50 @@ export interface paths {
      * @description Eski adres hemen çalışmaz olur. Takvim kapalıysa 404 döner.
      */
     post: operations['crmTelefonTakvimiYenile'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/rehber/kart': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının sorumlu olduğu bütün kişilerin kartlarını tek dosyada verir.
+     * @description Kullanıcı dosyayı telefonunda açar ve kişileri rehberine ekler. Hesap bağlamak gerekmez.
+     */
+    get: operations['crmRehberKartlari'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/rehber/{tur}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Rehberde olup CRM'de olmayan kişileri listeler.
+     * @description Sunucu rehberi o anda okur ve listeyi saklamaz. Rehberdeki kişi CRM'e kendiliğinden girmez. Hesap bağlı değilse 409 döner. Rehber okunamazsa 502 döner.
+     */
+    get: operations['crmRehberKisileri'];
+    put?: never;
+    /**
+     * Seçilen kişileri CRM'e ekler.
+     * @description Sunucu kişinin bilgisini rehberden yeniden okur. Eklenen kişi rehberdeki kaydıyla eşlenir. Sonraki değişiklikler iki yönde eşitlenir.
+     */
+    post: operations['crmRehberKisileriAl'];
     delete?: never;
     options?: never;
     head?: never;
@@ -8169,10 +8233,16 @@ export interface components {
       son_okuma_cumlesi: string | null;
     };
     /**
-     * @description Hesap bağlantısının türü. `gmail` ve `outlook` posta kutusudur. `google-takvim` ve `microsoft-takvim` takvimdir.
+     * @description Hesap bağlantısının türü. `gmail` ve `outlook` posta kutusudur. `google-takvim` ve `microsoft-takvim` takvimdir. `google-kisiler` ve `microsoft-kisiler` kişi rehberidir.
      * @enum {string}
      */
-    CrmBaglantiTuru: 'gmail' | 'outlook' | 'google-takvim' | 'microsoft-takvim';
+    CrmBaglantiTuru:
+      | 'gmail'
+      | 'outlook'
+      | 'google-takvim'
+      | 'microsoft-takvim'
+      | 'google-kisiler'
+      | 'microsoft-kisiler';
     /**
      * @description Bağlantının durumu. `kurulmadi`: yönetici bu bağlantıyı sunucuda henüz kurmadı. `bagli-degil`: kullanıcı hesabını bağlamadı. `bagli`: hesap bağlı ve çalışıyor. `hata`: hesap bağlı ama sağlayıcı izni geri çevirdi, kullanıcı hesabını yeniden bağlamalı.
      * @enum {string}
@@ -8187,10 +8257,10 @@ export interface components {
        */
       ad: string;
       /**
-       * @description Bağlantının işi. Posta kutusu e-postaları getirir. Takvim görevleri taşır.
+       * @description Bağlantının işi. Posta kutusu e-postaları getirir. Takvim görevleri taşır. Kişi rehberi kişileri taşır.
        * @enum {string}
        */
-      is: 'posta' | 'takvim';
+      is: 'posta' | 'takvim' | 'kisi';
       durum: components['schemas']['CrmBaglantiDurumu'];
       /**
        * @description Durumu söyleyen yalın cümle. Sunucu yazar.
@@ -8223,9 +8293,9 @@ export interface components {
        */
       cumle: string;
     };
-    /** @description Oturumdaki kullanıcının dört hesap bağlantısı. Başka kullanıcının bağlantısı görünmez. */
+    /** @description Oturumdaki kullanıcının hesap bağlantıları. Başka kullanıcının bağlantısı görünmez. */
     CrmBaglantiListesi: {
-      /** @description Bağlantılar. Sıra sabittir. Gmail, Outlook, Google Takvim, Microsoft Takvim. */
+      /** @description Bağlantılar. Sıra sabittir. Önce posta kutuları, sonra takvimler, sonra kişi rehberleri gelir. */
       baglantilar: components['schemas']['CrmBaglanti'][];
       /**
        * @description Kaç hesabın bağlı olduğunu söyleyen cümle. Sunucu yazar.
@@ -8234,6 +8304,70 @@ export interface components {
       cumle: string;
       /** @description Her bağlantının kurulum durumu. Yalnız ayarları yönetebilen kullanıcıya dolu gelir. Öteki kullanıcılarda boş listedir. */
       kurulum: components['schemas']['CrmBaglantiKurulumu'][];
+    };
+    /** @description Kullanıcının Google ya da Microsoft rehberinde olan ama CRM'de olmayan bir kişi. */
+    CrmRehberKisisi: {
+      /** @description Kişinin rehberdeki kimliği. Ekleme isteği bu değeri taşır. */
+      kimlik: string;
+      /** @description Kişinin adı. */
+      ad: string;
+      /** @description Kişinin ilk e-posta adresi. */
+      eposta: string | null;
+      /** @description Kişinin ilk telefonu. */
+      telefon: string | null;
+      /** @description Kişinin unvanı. */
+      unvan: string | null;
+      /** @description Kişinin çalıştığı kurumun rehberdeki adı. */
+      kurum: string | null;
+    };
+    /** @description Rehberde olup CRM'de olmayan kişiler. Sunucu bu listeyi saklamaz. */
+    CrmRehberKisileri: {
+      /** @description Kişiler. Sıra ada göredir. */
+      kisiler: components['schemas']['CrmRehberKisisi'][];
+      /**
+       * @description Kaç yeni kişi olduğunu söyleyen cümle. Sunucu yazar.
+       * @example Rehberinizde CRM'de olmayan 2 kişi var.
+       */
+      cumle: string;
+      /**
+       * @description Bir istekte en çok kaç kişi eklenebilir.
+       * @example 200
+       */
+      secim_siniri: number;
+    };
+    /** @description CRM'e eklenecek kişiler. İstek yalnız kimlik taşır. Bilgiyi sunucu rehberden yeniden okur. */
+    CrmRehberSecimi: {
+      /** @description Seçilen kişilerin rehberdeki kimlikleri. */
+      kimlikler: string[];
+    };
+    /** @description Ekleme işinin sonucu. */
+    CrmRehberSonucu: {
+      /** @description CRM'e eklenen kişi sayısı. */
+      eklenen: number;
+      /** @description Eklenemeyen kişiler ve nedenleri. */
+      atlanan: {
+        /** @description Kişinin adı. */
+        ad: string;
+        /** @description Kişinin neden eklenmediğini söyleyen cümle. */
+        neden: string;
+      }[];
+      /**
+       * @description Sonucu söyleyen cümle. Sunucu yazar.
+       * @example 2 kişi CRM'e eklendi.
+       */
+      cumle: string;
+    };
+    /** @description Telefonun ve bilgisayarın rehberinde açılan kişi kartı dosyası. */
+    CrmKisiKarti: {
+      /**
+       * @description İndirilecek dosyanın adı.
+       * @example crm-kisileri.vcf
+       */
+      dosya_adi: string;
+      /** @description Dosyadaki kişi sayısı. */
+      kisi_sayisi: number;
+      /** @description Dosyanın vCard 3.0 biçimindeki metni. */
+      icerik: string;
     };
     /** @description Bağlantıyı başlatma isteği. */
     CrmBaglantiBaslatmaIstegi: {
@@ -11539,6 +11673,33 @@ export interface operations {
       409: components['responses']['Cakisma'];
     };
   };
+  crmKisiKarti: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kişinin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKisiKarti'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
   crmKurumlariGetir: {
     parameters: {
       query?: {
@@ -14124,6 +14285,92 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmRehberKartlari: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKisiKarti'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmRehberKisileri: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Rehberin türü. `google-kisiler` ya da `microsoft-kisiler` olur. */
+        tur: components['schemas']['CrmBaglantiTuru'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmRehberKisileri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmRehberKisileriAl: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Rehberin türü. `google-kisiler` ya da `microsoft-kisiler` olur. */
+        tur: components['schemas']['CrmBaglantiTuru'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmRehberSecimi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmRehberSonucu'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmBaglantilariGetir: {

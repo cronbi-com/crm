@@ -4377,12 +4377,14 @@ CrmBaglantiTuru:
   type: string
   description: >-
     Hesap bağlantısının türü. `gmail` ve `outlook` posta kutusudur. `google-takvim` ve
-    `microsoft-takvim` takvimdir.
+    `microsoft-takvim` takvimdir. `google-kisiler` ve `microsoft-kisiler` kişi rehberidir.
   enum:
     - gmail
     - outlook
     - google-takvim
     - microsoft-takvim
+    - google-kisiler
+    - microsoft-kisiler
 CrmBaglantiDurumu:
   type: string
   description: >-
@@ -4418,10 +4420,11 @@ CrmBaglanti:
         - Gmail
     is:
       type: string
-      description: Bağlantının işi. Posta kutusu e-postaları getirir. Takvim görevleri taşır.
+      description: Bağlantının işi. Posta kutusu e-postaları getirir. Takvim görevleri taşır. Kişi rehberi kişileri taşır.
       enum:
         - posta
         - takvim
+        - kisi
     durum:
       $ref: ../openapi.yaml#/components/schemas/CrmBaglantiDurumu
     cumle:
@@ -4473,7 +4476,7 @@ CrmBaglantiKurulumu:
         - Gmail bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir.
 CrmBaglantiListesi:
   type: object
-  description: Oturumdaki kullanıcının dört hesap bağlantısı. Başka kullanıcının bağlantısı görünmez.
+  description: Oturumdaki kullanıcının hesap bağlantıları. Başka kullanıcının bağlantısı görünmez.
   required:
     - baglantilar
     - cumle
@@ -4481,7 +4484,7 @@ CrmBaglantiListesi:
   properties:
     baglantilar:
       type: array
-      description: Bağlantılar. Sıra sabittir. Gmail, Outlook, Google Takvim, Microsoft Takvim.
+      description: Bağlantılar. Sıra sabittir. Önce posta kutuları, sonra takvimler, sonra kişi rehberleri gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmBaglanti
     cumle:
@@ -4496,6 +4499,129 @@ CrmBaglantiListesi:
         kullanıcılarda boş listedir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmBaglantiKurulumu
+CrmRehberKisisi:
+  type: object
+  description: Kullanıcının Google ya da Microsoft rehberinde olan ama CRM'de olmayan bir kişi.
+  required:
+    - kimlik
+    - ad
+    - eposta
+    - telefon
+    - unvan
+    - kurum
+  properties:
+    kimlik:
+      type: string
+      description: Kişinin rehberdeki kimliği. Ekleme isteği bu değeri taşır.
+    ad:
+      type: string
+      description: Kişinin adı.
+    eposta:
+      type:
+        - string
+        - 'null'
+      description: Kişinin ilk e-posta adresi.
+    telefon:
+      type:
+        - string
+        - 'null'
+      description: Kişinin ilk telefonu.
+    unvan:
+      type:
+        - string
+        - 'null'
+      description: Kişinin unvanı.
+    kurum:
+      type:
+        - string
+        - 'null'
+      description: Kişinin çalıştığı kurumun rehberdeki adı.
+CrmRehberKisileri:
+  type: object
+  description: Rehberde olup CRM'de olmayan kişiler. Sunucu bu listeyi saklamaz.
+  required:
+    - kisiler
+    - cumle
+    - secim_siniri
+  properties:
+    kisiler:
+      type: array
+      description: Kişiler. Sıra ada göredir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmRehberKisisi
+    cumle:
+      type: string
+      description: Kaç yeni kişi olduğunu söyleyen cümle. Sunucu yazar.
+      examples:
+        - Rehberinizde CRM'de olmayan 2 kişi var.
+    secim_siniri:
+      type: integer
+      description: Bir istekte en çok kaç kişi eklenebilir.
+      examples:
+        - 200
+CrmRehberSecimi:
+  type: object
+  description: CRM'e eklenecek kişiler. İstek yalnız kimlik taşır. Bilgiyi sunucu rehberden yeniden okur.
+  required:
+    - kimlikler
+  properties:
+    kimlikler:
+      type: array
+      minItems: 1
+      maxItems: 200
+      description: Seçilen kişilerin rehberdeki kimlikleri.
+      items:
+        type: string
+CrmRehberSonucu:
+  type: object
+  description: Ekleme işinin sonucu.
+  required:
+    - eklenen
+    - atlanan
+    - cumle
+  properties:
+    eklenen:
+      type: integer
+      description: CRM'e eklenen kişi sayısı.
+    atlanan:
+      type: array
+      description: Eklenemeyen kişiler ve nedenleri.
+      items:
+        type: object
+        required:
+          - ad
+          - neden
+        properties:
+          ad:
+            type: string
+            description: Kişinin adı.
+          neden:
+            type: string
+            description: Kişinin neden eklenmediğini söyleyen cümle.
+    cumle:
+      type: string
+      description: Sonucu söyleyen cümle. Sunucu yazar.
+      examples:
+        - 2 kişi CRM'e eklendi.
+CrmKisiKarti:
+  type: object
+  description: Telefonun ve bilgisayarın rehberinde açılan kişi kartı dosyası.
+  required:
+    - dosya_adi
+    - kisi_sayisi
+    - icerik
+  properties:
+    dosya_adi:
+      type: string
+      description: İndirilecek dosyanın adı.
+      examples:
+        - crm-kisileri.vcf
+    kisi_sayisi:
+      type: integer
+      description: Dosyadaki kişi sayısı.
+    icerik:
+      type: string
+      description: Dosyanın vCard 3.0 biçimindeki metni.
 CrmBaglantiBaslatmaIstegi:
   type: object
   description: Bağlantıyı başlatma isteği.

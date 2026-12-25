@@ -1254,21 +1254,31 @@ def kisi_guncelle(b: Baglam, kod: str, govde) -> dict:
         raise ApiHatasi(400, "alan-eksik", "Değişecek bilgiyi gönderin.")
     alanlar = formu_dogrula(d, "kisi-duzenle", govde["alanlar"])
     belge = kilitli_belge("Contact", k["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(k["_sahip"]))
-    ilk_ad, soyad = ad_bol(alanlar["ad"])
-    belge.first_name, belge.last_name = ilk_ad, soyad
-    belge.designation = alanlar.get("unvan")
-    # Frappe kişinin e-postasını ve telefonunu alt tabloda tutar. Birincil satır değişir, öteki satırlar kalır.
-    _birincil_satiri_yaz(belge, "email_ids", "email_id", ("is_primary",), alanlar.get("eposta"))
-    # Ekranda cep telefonu, o yoksa sabit telefon yazar. Yalnız ekranda yazan satır değişir.
-    cep_var = any(satir.get("is_primary_mobile_no") for satir in belge.get("phone_nos"))
-    sabit_var = any(satir.get("is_primary_phone") for satir in belge.get("phone_nos"))
-    isaret = "is_primary_phone" if sabit_var and not cep_var else "is_primary_mobile_no"
-    _birincil_satiri_yaz(belge, "phone_nos", "phone", (isaret,), alanlar.get("telefon"))
+    kisi_bilgilerini_yaz(belge, {alan: alanlar.get(alan) for alan in ("ad", "unvan", "eposta", "telefon")})
     belge.sp_ozel = ozel_alan.degerleri_birlestir(d.ozel_gruplari["kisi"], alanlar, k["_ozel"])
     belge.save()
     yeni = {"kod": k["kod"], "ad": alanlar["ad"]}
     denetim_yaz(b, "kayit-degisikligi", f"“{alanlar['ad']}” adlı kişinin bilgilerini değiştirdi.", yeni)
     return kisi_getir(b, kod)
+
+
+def kisi_bilgilerini_yaz(belge, alanlar: dict) -> None:
+    """Verilen bilgileri `Contact` kaydına yazar. Sözlükte olmayan bilgi değişmez."""
+    if "ad" in alanlar:
+        belge.first_name, belge.last_name = ad_bol(alanlar["ad"])
+        # Ekrandaki ad ilk adı ve soyadı gösterir. İkinci ad kalırsa ad iki kez yazılır.
+        belge.middle_name = None
+    if "unvan" in alanlar:
+        belge.designation = alanlar["unvan"]
+    if "eposta" in alanlar:
+        # Frappe kişinin e-postasını ve telefonunu alt tabloda tutar. Birincil satır değişir, öteki satırlar kalır.
+        _birincil_satiri_yaz(belge, "email_ids", "email_id", ("is_primary",), alanlar["eposta"])
+    if "telefon" in alanlar:
+        # Ekranda cep telefonu, o yoksa sabit telefon yazar. Yalnız ekranda yazan satır değişir.
+        cep_var = any(satir.get("is_primary_mobile_no") for satir in belge.get("phone_nos"))
+        sabit_var = any(satir.get("is_primary_phone") for satir in belge.get("phone_nos"))
+        isaret = "is_primary_phone" if sabit_var and not cep_var else "is_primary_mobile_no"
+        _birincil_satiri_yaz(belge, "phone_nos", "phone", (isaret,), alanlar["telefon"])
 
 
 def _birincil_satiri_yaz(belge, tablo: str, alan: str, isaretler: tuple[str, ...], deger: str | None) -> None:

@@ -1681,9 +1681,13 @@ export type BaglantiTuru = Sema<'CrmBaglantiTuru'>;
 export type BaglantiDurumu = Sema<'CrmBaglantiDurumu'>;
 export type BaglantiListesi = Sema<'CrmBaglantiListesi'>;
 
-/** Kullanıcının e-posta ve takvim bağlantıları. Her kullanıcı yalnız kendi bağlantısını görür. */
-export function useBaglantilarSorgusu() {
+/**
+ * Kullanıcının e-posta, takvim ve kişi bağlantıları. Her kullanıcı yalnız kendi bağlantısını görür.
+ * `yenileme` verilirse liste o aralıkla yeniden okunur. Ekran süren eşitlemenin sonucunu böyle öğrenir.
+ */
+export function useBaglantilarSorgusu(yenileme: number | false = false) {
   return useQuery({
+    refetchInterval: yenileme,
     queryKey: sorguAnahtari.crmBaglantilar(),
     queryFn: async ({ signal }): Promise<BaglantiListesi> => {
       const { data } = await api.GET('/crm/baglantilar', { signal });
@@ -1732,6 +1736,49 @@ export function useBaglantiEsitle() {
       });
       return dolu(data);
     },
-    onSettled: () => crmYenile(istemci),
+    // Eşitleme arka planda sürer. Kişi ve görev listeleri iş bitince yenilenir, şimdi değil.
+    onSettled: () => istemci.invalidateQueries({ queryKey: sorguAnahtari.crmBaglantilar() }),
   });
+}
+
+export type RehberKisisi = Sema<'CrmRehberKisisi'>;
+
+/** Rehberde olup CRM'de olmayan kişiler. Sunucu rehberi o anda okur. Bu yüzden yalnız istenince çalışır. */
+export function useRehberSorgusu(tur: BaglantiTuru, etkin: boolean) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmRehber(tur),
+    enabled: etkin,
+    staleTime: 0,
+    gcTime: 0,
+    // Her okuma bütün rehberi sağlayıcıdan getirir. Kullanıcı başka sekmeden dönünce yeniden okunmaz.
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }): Promise<Sema<'CrmRehberKisileri'>> => {
+      const { data } = await api.GET('/crm/rehber/{tur}', { params: { path: { tur } }, signal });
+      return dolu(data);
+    },
+  });
+}
+
+/** Rehberden seçilen kişileri CRM'e ekler. */
+export function useRehberdenAl(tur: BaglantiTuru) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (kimlikler: string[]): Promise<Sema<'CrmRehberSonucu'>> => {
+      const { data } = await api.POST('/crm/rehber/{tur}', {
+        params: { path: { tur } },
+        body: { kimlikler },
+      });
+      return dolu(data);
+    },
+    onSuccess: () => crmYenile(istemci),
+  });
+}
+
+/** Kişi kartı dosyası. Kod verilmezse kullanıcının sorumlu olduğu bütün kişiler gelir. */
+export async function kisiKartiGetir(kod?: string): Promise<Sema<'CrmKisiKarti'>> {
+  const { data } =
+    kod === undefined
+      ? await api.GET('/crm/rehber/kart')
+      : await api.GET('/crm/kisiler/{kod}/kart', { params: { path: { kod } } });
+  return dolu(data);
 }

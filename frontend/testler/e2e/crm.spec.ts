@@ -4000,7 +4000,7 @@ test.describe('CRM 320 piksel: kişi, kurum ve görev listesinde yedi görünüm
 test.describe('CRM 320 piksel: hesap bağlantıları', () => {
   const BAGLANTILAR = /\/crm\/ayarlar\/baglantilar$/;
   const kart = (page: Page, tur: string) =>
-    page.getByRole('list', { name: 'Bağlantılar', exact: true }).locator(`> li[data-tur="${tur}"]`);
+    page.getByRole('list', { name: / hesapları$/ }).locator(`> li[data-tur="${tur}"]`);
 
   /** Bağlantıyı başlatır ve örnek izin sayfasında onaylar. */
   async function bagla(page: Page, ad: string) {
@@ -4027,11 +4027,12 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
       page.getByText('Bu ekran örnek veriyle çalışır. Gerçek hesabınıza bağlanmaz.'),
     ).toBeVisible();
     await expect(page.getByText('Henüz bağlı hesabınız yok.')).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Bağlantılar' }).locator('> li')).toHaveCount(4);
-    await expect(kart(page, 'gmail').getByText('Gmail hesabınız bağlı değil.')).toBeVisible();
+    for (const ad of ['Google hesapları', 'Microsoft hesapları'])
+      await expect(page.getByRole('list', { name: ad }).locator('> li')).toHaveCount(3);
+    await expect(kart(page, 'gmail').getByText('Bağlı değil', { exact: true })).toBeVisible();
     // Ekran şifre ya da belirteç istemez.
     await expect(page.locator('main input')).toHaveCount(0);
-    expect(await anaDugmeSayisi(page)).toBe(1);
+    expect(await anaDugmeSayisi(page)).toBe(0);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
@@ -4053,8 +4054,8 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await expect(page).toHaveURL(BAGLANTILAR);
     const gmail = kart(page, 'gmail');
     await expect(gmail).toHaveAttribute('data-durum', 'bagli');
-    await expect(gmail.getByText('Gmail hesabınız bağlı.')).toBeVisible();
-    await expect(gmail.getByText(/^Bağlı hesabınız .+@.+ adresidir\.$/)).toBeVisible();
+    await expect(gmail.getByText('Bağlı', { exact: true })).toBeVisible();
+    await expect(gmail.getByText(/^\S+@\S+$/)).toBeVisible();
     await expect(
       gmail.getByText(/^Son eşitleme 18 Kasım 2026 Çarşamba günü saat \d\d\.\d\d idi\.$/),
     ).toBeVisible();
@@ -4127,13 +4128,9 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await ac(page, '/crm/ayarlar/baglantilar', { rol: 'muhasebe' });
     await bagla(page, 'Outlook');
     const outlook = kart(page, 'outlook');
-    await expect(outlook.getByText('Bağlı hesabınız muhasebe@ornek.test adresidir.')).toBeVisible();
-    await page.getByRole('button', { name: 'Outlook hesabını şimdi eşitleyin' }).click();
-    await expect(
-      page.getByText(
-        'Eşitleme başladı. Yeni e-postalar ve takvim değişiklikleri birazdan görünür.',
-      ),
-    ).toBeVisible();
+    await expect(outlook.getByText('muhasebe@ornek.test')).toBeVisible();
+    await page.getByRole('button', { name: 'Outlook hesabını eşitleyin' }).click();
+    await expect(page.getByText('Outlook eşitlemesi bitti.')).toBeVisible();
     await page.getByRole('button', { name: 'Outlook bağlantısını kaldırın' }).click();
     await expect(page.getByText('Bağlantıyı kaldırmak istiyor musunuz?')).toBeVisible();
     await expect(
@@ -4145,11 +4142,14 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await axeDenetle(page);
     await page.getByRole('button', { name: 'Vazgeçin' }).click();
     await expect(outlook).toHaveAttribute('data-durum', 'bagli');
-    await page.getByRole('button', { name: 'Outlook bağlantısını kaldırın' }).click();
-    await page.getByRole('button', { name: 'Evet, bağlantıyı kaldırın' }).click();
+    // Soru kapanınca klavye kullanan kişi satırda kalır.
+    const kaldir = page.getByRole('button', { name: 'Outlook bağlantısını kaldırın' });
+    await expect(kaldir).toBeFocused();
+    await kaldir.press('Enter');
+    await page.getByRole('button', { name: 'Evet, bağlantıyı kaldırın' }).press('Enter');
     await expect(page.getByText('Bağlantıyı kaldırdınız. Eşitleme durdu.')).toBeVisible();
     await expect(outlook).toHaveAttribute('data-durum', 'bagli-degil');
-    await expect(page.getByRole('button', { name: 'Outlook hesabını bağlayın' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Outlook hesabını bağlayın' })).toBeFocused();
   });
 
   test('kurulmamış bağlantının düğmesi yoktur, çalışmayan bağlantı yeniden bağlanır', async ({
@@ -4184,20 +4184,60 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
       ),
     ).toBeVisible();
     const kurulum = page.getByRole('list', { name: 'Kurulum durumu' }).locator('> li');
-    await expect(kurulum).toHaveCount(4);
+    await expect(kurulum).toHaveCount(6);
     await expect(
-      kurulum
-        .filter({ hasText: 'Microsoft Takvim' })
-        .getByText(
-          'Microsoft Takvim bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın.',
-        ),
+      kurulum.filter({ hasText: 'Microsoft Takvim' }).getByText('Kurulmadı'),
     ).toBeVisible();
-    await expect(
-      kurulum
-        .filter({ hasText: 'Gmail' })
-        .getByText('Gmail bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir.'),
-    ).toBeVisible();
+    await expect(kurulum.filter({ hasText: 'Gmail' }).getByText('Kuruldu')).toBeVisible();
     await expect(page.locator('main input')).toHaveCount(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('ortak rehberini bağlar, yalnız seçtiği kişiyi CRM kaydı yapar', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/ayarlar/baglantilar', { rol: 'ortak' });
+    await bagla(page, 'Google Kişiler');
+    const rehberDugmesi = page.getByRole('button', {
+      name: 'Google Kişiler rehberinden kişi seçin',
+    });
+    await rehberDugmesi.press('Enter');
+    const pencere = page.getByRole('dialog', { name: 'Rehberden kişi seçin' });
+    await expect(pencere.getByText("Rehberinizde CRM'de olmayan 3 kişi var.")).toBeVisible();
+    await expect(pencere.getByRole('button', { name: 'Seçtiklerinizi ekleyin' })).toBeDisabled();
+    await pencere.getByRole('searchbox').fill('çiğdem');
+    await expect(pencere.getByRole('checkbox', { name: /Kemal/ })).toHaveCount(0);
+    await pencere.getByRole('checkbox', { name: /Çiğdem/ }).press('Space');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await pencere.getByRole('button', { name: '1 kişiyi ekleyin' }).press('Enter');
+    await expect(pencere.getByText("1 kişi CRM'e eklendi.")).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(pencere).toBeHidden();
+    await expect(rehberDugmesi).toBeFocused();
+    await menudenAc(page, 'Kişiler');
+    await expect(page.getByRole('link', { name: 'Çiğdem Örnek' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Kemal Örnek' })).toHaveCount(0);
+  });
+
+  test('kişi kartı telefona kaydedilecek dosya olarak iner', async ({ page }) => {
+    await ac(page, '/crm/ayarlar/baglantilar', { rol: 'ortak' });
+    const hepsi = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Kişilerimi indirin' }).click();
+    expect((await hepsi).suggestedFilename()).toBe('crm-kisileri.vcf');
+    await expect(page.getByText('Dosya indi. Dosyayı açın ve rehberinize ekleyin.')).toBeVisible();
+    await ac(page, '/crm/kisiler/KSI-0001', { rol: 'ortak' });
+    const tek = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Telefona kaydedin' }).click();
+    expect((await tek).suggestedFilename()).toBe('KSI-0001.vcf');
+    await yerlesimiDenetle(page);
+  });
+
+  test('izin verilmeyen dönüşte ekran nedenini söyler', async ({ page }) => {
+    const sorgu = 'baglanti_sonucu=yonetici-onayi&tur=microsoft-kisiler';
+    await ac(page, `/crm/ayarlar/baglantilar?${sorgu}`, { rol: 'ortak' });
+    await expect(page.getByText('Hesabınız bağlanmadı')).toBeVisible();
+    await expect(page).toHaveURL(BAGLANTILAR);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -4233,7 +4273,9 @@ test.describe('CRM masaüstü: hesap bağlantıları', () => {
       const menu = page.getByRole('navigation', { name: 'Ana menü' });
       await menu.getByRole('link', { name: 'Hesap bağlantıları', exact: true }).click();
       await expect(page.locator('h1')).toHaveText('Hesap bağlantıları');
-      await expect(page.getByRole('list', { name: 'Bağlantılar' }).locator('> li')).toHaveCount(4);
+      await expect(
+        page.getByRole('list', { name: 'Google hesapları' }).locator('> li'),
+      ).toHaveCount(3);
       await yerlesimiDenetle(page);
     }
     await axeDenetle(page);
@@ -4243,7 +4285,7 @@ test.describe('CRM masaüstü: hesap bağlantıları', () => {
     test(`${genislik.ad} genişlikte bağlantılar ekranı taşmaz`, async ({ page }) => {
       await ac(page, '/crm/ayarlar/baglantilar', { rol: 'sahip', genislik });
       await expect(page.getByRole('list', { name: 'Kurulum durumu' }).locator('> li')).toHaveCount(
-        4,
+        6,
       );
       await yerlesimiDenetle(page);
     });

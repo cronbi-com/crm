@@ -7,6 +7,7 @@ import { ListeSayfasi } from '../ortak/ListeSayfasi';
 import { KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
 import { useGorunum } from '../ortak/useGorunum';
+import { useRehberTazele } from '../ayarlar/useRehberTazele';
 import { KISI_GORUNUMLERI } from './gorunumler';
 import { useKisiListesi, type KisiKarti } from './useKisiler';
 
@@ -28,6 +29,7 @@ const KisiGorunumleri = lazy(() => import('./KisiGorunumleri'));
  * ayrıntı, huni, özet tablo, takvim ve zaman çizelgesi. Görünüm adreste durur.
  */
 export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) {
+  useRehberTazele();
   const { t } = useTranslation();
   const model = useKisiListesi();
   const gorunum = useGorunum('/crm/kisiler', KISI_GORUNUMLERI);

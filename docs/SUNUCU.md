@@ -554,6 +554,7 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | `SP CRM Teklif Baglantisi` | Eklendi | Frappe'nin paylaşım anahtarı (`Document Share Key`) belirteci düz metin saklar ve belgenin o günkü hâlini tutmaz. |
 | `SP CRM Randevu Baglantisi` | Eklendi | Bu tablo yalnız müşterinin gizli bağlantısını tutar. Randevunun kendisi ERPNext'in `Appointment` kaydıdır. |
 | `SP CRM Takvim Aboneligi` | Eklendi | Frappe'nin takvim çıktısı oturum ister. Telefonun takvim uygulaması oturum açamaz. |
+| `SP Rehber Kaydi` | Eklendi | CRM kişisi ile rehberdeki kaydı eşler. Frappe'nin kişi kaydı kullanıcı başına ayrı kimlik tutamaz. |
 | Posta kutusu ve takvim tablosu | Açılmadı | Bağlantı Frappe'nin `Connected App`, `Token Cache`, `Email Account`, `Google Calendar` ve `Event` kayıtlarıyla kurulur. |
 | Müşteri yanıtı tablosu | Açılmadı | Gelen e-posta Frappe'nin `Communication` kaydıdır. Olay `SP CRM Hareket`, bildirim `SP CRM Bildirim` tablosuna yazılır. |
 | Ürün özelliği tablosu | Açılmadı | Özellikler `CRM Product` kaydının `sp_ozellikler` alanındadır. Her satır bir özelliktir. |
@@ -645,7 +646,7 @@ Ayarlar da projeye aittir. Proje oturumdan gelir. Kullanıcı istekte proje gön
 | Ürün kataloğu | `CRM Product`, `sp_proje` alanı | Her proje yalnız kendi ürünlerini görür, değiştirir ve teklife ekler. |
 | E-posta ayarları | `SP Eposta Ayarlari`, proje başına bir kayıt | Gönderen, Mailgun alan adı, anahtarlar, imza, firma bilgisi ve teklif koşulları projenindir. |
 | Gönderim hesabı | `Email Account`, `sp_proje` alanı | Bir proje başka projenin hesabıyla e-posta gönderemez. |
-| Posta kutusu ve takvim istemcisi | `SP Eposta Ayarlari` kaydındaki dört `Connected App` bağı | Kullanıcının bağlantısı kendi projesinin istemcisiyle kurulur. |
+| Posta kutusu, takvim ve kişi istemcisi | `SP Eposta Ayarlari` kaydındaki altı `Connected App` bağı | Kullanıcının bağlantısı kendi projesinin istemcisiyle kurulur. |
 | E-posta gönderimi | `SP Eposta Gonderimi`, `proje` alanı | Mailgun bildirimi yalnız imzasını doğrulayan projenin gönderimini değiştirir. |
 | E-posta taslağı | `SP Eposta Taslagi`, `proje` alanı | Taslak kullanıcının, projesinin ve kaydınındır. |
 | Hazır yanıt | `HD Saved Reply` ya da `Helpdesk Canned Response`, `sp_proje` alanı | Her proje yalnız kendi hazır yanıtlarını görür, değiştirir ve siler. |
@@ -1606,9 +1607,9 @@ Kod `crm/gelen_eposta.py` dosyasındadır. Dosya `Communication` kaydının `aft
 - E-posta başka ortağın ya da başka projenin kaydına yazılmaz. Gönderen adresi ve bilgi satırı bu kuralı değiştiremez.
 - Elle yazılan e-posta görüşmesinde `eposta` alanı boştur.
 
-### Posta kutusu ve takvim bağlantıları
+### Posta kutusu, takvim ve kişi bağlantıları
 
-Kod `crm/baglanti.py` dosyasındadır. Dört bağlantı vardır: Gmail, Outlook, Google Takvim ve Microsoft Takvim. Her bağlantı kullanıcıya özeldir.
+Kod `crm/baglanti.py` dosyasındadır. Altı bağlantı vardır: Gmail, Outlook, Google Takvim, Microsoft Takvim, Google Kişiler ve Microsoft Kişiler. Her bağlantı kullanıcıya özeldir.
 
 Bağlantı Frappe'nin hazır özellikleriyle kurulur.
 
@@ -1618,11 +1619,12 @@ Bağlantı Frappe'nin hazır özellikleriyle kurulur.
 | Gelen e-posta | `Email Account`. Hesap `OAuth` yöntemiyle kullanıcıya bağlanır. |
 | Google Takvim | `Google Calendar` ve `Event`. Her görev için bir `Event` kaydı tutulur. |
 | Microsoft Takvim | Hazır özellik yoktur. Sunucu Microsoft Graph adresini `Connected App` belirteciyle çağırır. |
+| Google Kişiler ve Microsoft Kişiler | Hazır özellik kullanılmaz. Frappe'nin Google kişi eşitlemesi sorumluyu ve çakışmayı bilmez. Kod `crm/rehber.py` dosyasındadır. |
 
 Yönetici şu kurulumu Frappe yönetim ekranında yapar:
 
 1. Her bağlantı için bir `Connected App` kaydı açın. Kayda istemci kimliğini ve gizli anahtarı yazın. Yetki adresini, belirteç adresini ve kapsamları da yazın.
-2. Projenin "SP Eposta Ayarlari" kaydını açın. Dört bağlantı alanına bu kayıtları seçin. Her projenin kendi kaydı vardır.
+2. Projenin "SP Eposta Ayarlari" kaydını açın. Altı bağlantı alanına bu kayıtları seçin. Her projenin kendi kaydı vardır.
 3. Google Takvim için "Google Settings" kaydını da açın. İstemci kimliği `Connected App` kaydındakiyle aynı olmalı.
 4. "SP Eposta Ayarlari" kaydını kaydedin. Backend dönüş adresini `Connected App` kaydının "Redirect URI" alanına yazar.
 5. Sağlayıcının panelinde dönüş adresi olarak bu "Redirect URI" değerini yazın.
@@ -1635,7 +1637,7 @@ Dört uç vardır. Hepsi oturum ister. Her kullanıcı yalnız kendi bağlantıs
 
 | Uç | İş |
 |---|---|
-| `GET /crm/baglantilar` | Dört bağlantının durumunu verir. İşletme sahibi `kurulum` listesini de görür. |
+| `GET /crm/baglantilar` | Bütün bağlantıların durumunu verir. İşletme sahibi `kurulum` listesini de görür. |
 | `POST /crm/baglantilar/{tur}/baslat` | Sağlayıcının yetki adresini verir. Adresi Frappe kurar. |
 | `DELETE /crm/baglantilar/{tur}` | Bağlantıyı kaldırır ve yeni durumu döner. Uç yinelenebilir. |
 | `POST /crm/baglantilar/{tur}/esitle` | Eşitlemeyi arka plan işi olarak başlatır ve 202 döner. |
@@ -1663,6 +1665,36 @@ Dört uç vardır. Hepsi oturum ister. Her kullanıcı yalnız kendi bağlantıs
 - Görevi yalnız temsilcinin kendi takvimindeki etkinlik değiştirir. Başkasının açtığı etkinlik görevi değiştiremez.
 - Takvim hata verirse görev yine kaydedilir. Hata "Error Log" kaydına yazılır.
 - Bağlanan adres başka bir `Email Account` kaydında varsa o kayda dokunulmaz. Posta kutusu kurulmaz ve hata kaydı açılır.
+
+İzin sayfasından dönüşü `crm/baglanti_donusu.py` karşılar. İşlev kullanıcıyı her durumda bağlantılar ekranına döndürür.
+
+- Adrese `baglanti_sonucu` ve `tur` eklenir. Sonuç `tamam`, `izin-verilmedi`, `izin-eksik`, `yonetici-onayi` ya da `baglanamadi` olur.
+- Sağlayıcının hata metni ekrana taşınmaz.
+- `state` değeri uymazsa istek Frappe'nin kendi ucuna gider.
+
+### Kişi eşitlemesi
+
+- Kullanıcının sorumlu olduğu kişiler bağlı rehberine yazılır. Başkasının kişisi yazılmaz.
+- Ad, telefon, e-posta ve unvan iki yönde eşitlenir. Kurum yalnız CRM'den rehbere gider.
+- Aynı bilgi iki yerde de değiştiyse CRM'deki değer kalır.
+- Rehberde boşaltılan ya da geçersiz olan bilgi CRM'i değiştirmez.
+- Rehberden silinen kişi CRM'de kalır. Eşitleme o kişiyi rehbere yeniden yazmaz.
+- CRM'den silinen ya da başka temsilciye geçen kişi eski temsilcinin rehberinden silinir. Kullanıcının kendi açtığı rehber kaydı silinmez.
+- Rehberdeki yeni kişi CRM'e kendiliğinden girmez. Kullanıcı kişiyi ekranda seçer.
+- E-posta adresi aynı olan iki kayıt tek kişi sayılır.
+- Yalnız telefon numarası aynıysa adlar da benzemelidir. İki çalışan aynı santral numarasını taşıyabilir.
+- Backend bağlanan hesabın adresini sağlayıcıdan okur. Adres okunamazsa eşitleme başlamaz.
+- Sağlayıcı tek kişiyi kabul etmezse öteki kişiler yine yazılır. Kabul edilmeyen kişi hata kaydına yazılır.
+- Sağlayıcı "çok istek geldi" derse iş en çok 60 saniye bekler ve yeniden dener.
+- CRM'deki değişiklik kayıttan sonra arka plan işiyle hemen gider.
+- Rehberdeki değişiklik üç durumda gelir: CRM'de bir kişi değişince, "Kişiler" ekranı açılınca ya da kullanıcı "Eşitleyin" düğmesine basınca. Zamanlanmış iş yoktur.
+
+| Uç | İş |
+|---|---|
+| `GET /crm/rehber/{tur}` | Rehberde olup CRM'de olmayan kişileri verir. Liste saklanmaz. |
+| `POST /crm/rehber/{tur}` | Seçilen en çok 200 kişiyi CRM'e ekler. |
+| `GET /crm/rehber/kart` | Kullanıcının sorumlu olduğu kişileri vCard metni olarak verir. |
+| `GET /crm/kisiler/{kod}/kart` | Bir kişinin vCard metnini verir. |
 
 Bu uygulama zamanlanmış iş eklemez. Otomatik çekme Frappe'nin kendi zamanlayıcısına bağlıdır:
 

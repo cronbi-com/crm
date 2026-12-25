@@ -134,7 +134,7 @@
     },
     "crm-baglantilar": {
       "baslik": "Hesap bağlantıları",
-      "soru": "Hangi e-posta ve takvim hesabım bağlı?"
+      "soru": "Hangi hesaplarım CRM'e bağlı?"
     },
     "crm-yapay-zeka": {
       "baslik": "Yapay zekâ",
@@ -633,7 +633,8 @@
     "duzenleBasligi": "Kişi bilgileri",
     "duzenleAciklama": "Boş bıraktığınız alanın eski değeri silinir.",
     "duzenleKaydet": "Kişiyi kaydedin",
-    "duzenlendi": "Kişinin bilgilerini kaydettiniz."
+    "duzenlendi": "Kişinin bilgilerini kaydettiniz.",
+    "telefonaKaydet": "Telefona kaydedin"
   },
   "kurumlar": {
     "suzgec": {
@@ -1561,13 +1562,12 @@
   },
   "baglanti": {
     "ornekVeri": "Bu ekran örnek veriyle çalışır. Gerçek hesabınıza bağlanmaz.",
-    "aciklama": "Telefon takvimi herkese açıktır. Yöneticinin kurulum yapması gerekmez.",
-    "guvenlik": "İzni Google ya da Microsoft sayfasında verirsiniz. Bu uygulama şifrenizi istemez.",
-    "listeBasligi": "E-posta ve iki yönlü takvim",
-    "liste": "Bağlantılar",
+    "guvenlik": "İzni Google ya da Microsoft sayfasında verirsiniz. CRM şifrenizi istemez.",
+    "kutular": "Google izin sayfasında bütün kutuları işaretleyin. Boş kutunun bilgisi eşitlenmez.",
     "is": {
-      "posta": "E-posta kutusu",
-      "takvim": "Takvim"
+      "posta": "Müşteri e-postaları kaydın geçmişinde görünür.",
+      "takvim": "Görevler ve randevular takviminizde görünür. Değişiklik iki yöne de gider.",
+      "kisi": "Sorumlu olduğunuz kişiler rehberinizde görünür. Değişiklik iki yöne de gider."
     },
     "durum": {
       "kurulmadi": "Kurulmadı",
@@ -1575,21 +1575,18 @@
       "bagli": "Bağlı",
       "hata": "Çalışmıyor"
     },
-    "adres": "Bağlı hesabınız {{adres}} adresidir.",
     "bagla": "{{ad}} hesabını bağlayın",
     "yenidenBagla": "{{ad}} hesabını yeniden bağlayın",
-    "esitle": "{{ad}} hesabını şimdi eşitleyin",
+    "esitle": "{{ad}} hesabını eşitleyin",
     "kaldir": "{{ad}} bağlantısını kaldırın",
     "kaldirOnayBaslik": "Bağlantıyı kaldırmak istiyor musunuz?",
-    "kaldirOnayAciklama": "{{ad}} bağlantısını kaldırırsanız eşitleme durur. Eski e-postalar kayıtlarda kalır.",
     "kaldirOnayla": "Evet, bağlantıyı kaldırın",
     "vazgec": "Vazgeçin",
     "kaldirildi": "Bağlantıyı kaldırdınız. Eşitleme durdu.",
-    "esitlemeIstendi": "Eşitleme başladı. Yeni e-postalar ve takvim değişiklikleri birazdan görünür.",
     "adresGecersiz": "Sunucu geçerli bir izin sayfası vermedi. Yöneticinize haber verin.",
     "kurulum": {
       "baslik": "Yönetici kurulumu",
-      "aciklama": "Bu bölümü yalnız işletme sahibi görür. Her bağlantıyı önce yönetici kurar.",
+      "aciklama": "Bu bölümü yalnız işletme sahibi görür.",
       "yer": "Kurulum sunucunun kendi ayar sayfasında yapılır. Bu ekran yalnız durumu gösterir.",
       "liste": "Kurulum durumu",
       "kuruldu": "Kuruldu",
@@ -1603,8 +1600,72 @@
       "baglanamadi": "Hesap bağlanamadı. Bağlantılar ekranından yeniden başlatın.",
       "geri": "Hesap bağlantılarına dönün"
     },
-    "hesapAciklama": "Hesabınızı bağlayınca e-postalarınız müşteri kaydının geçmişine düşer. Takvimde yaptığınız değişiklik göreve de yazılır.",
-    "neden": "Bu hesapları önce yönetici kurar. Kurulmayan hesabın bağlama düğmesi görünmez."
+    "uyari": "Google “doğrulanmamış uygulama” uyarısı gösterirse önce yöneticinize sorun.",
+    "liste": "{{ad}} hesapları",
+    "kurulmamis": "Yöneticiniz {{ad}} hesaplarını henüz kurmadı.",
+    "dugme": {
+      "bagla": "Bağlayın",
+      "yenidenBagla": "Yeniden bağlayın",
+      "esitle": "Eşitleyin",
+      "kaldir": "Kaldırın",
+      "kisiSec": "Kişi seçin"
+    },
+    "esitleniyor": "Eşitleme sürüyor.",
+    "esitlemeBitti": "{{ad}} eşitlemesi bitti.",
+    "esitlemeUzadi": "Eşitleme henüz bitmedi. Biraz sonra yeniden deneyin.",
+    "kaldirAciklama": {
+      "posta": "{{ad}} bağlantısını kaldırırsanız eşitleme durur. Eski e-postalar kayıtlarda kalır.",
+      "takvim": "{{ad}} bağlantısını kaldırırsanız eşitleme durur. CRM görevleriniz yerinde kalır.",
+      "kisi": "{{ad}} bağlantısını kaldırırsanız eşitleme durur. Kişiler iki yerde de kalır."
+    },
+    "donus": {
+      "baslik": "Hesabınız bağlanmadı",
+      "izinVerilmedi": "İzin sayfasında onay vermediniz. Hesabı bağlamak isterseniz yeniden başlayın.",
+      "izinEksik": "Bazı izinler kapalı kaldı. Yeniden bağlayın ve izin sayfasında bütün kutuları işaretleyin.",
+      "yoneticiOnayi": "Şirketinizin Microsoft yöneticisi önce bu uygulamayı onaylamalı. Yöneticinize haber verin.",
+      "baglanamadi": "Bağlantı kurulamadı. Biraz sonra yeniden deneyin. Sorun sürerse yöneticinize haber verin."
+    },
+    "rehber": {
+      "baslik": "Rehberden kişi seçin",
+      "kisiSec": "{{ad}} rehberinden kişi seçin",
+      "ara": "Ad, telefon ya da e-posta arayın",
+      "hepsi": "Hepsini seçin",
+      "gorunenler": "Görünen {{sayi}} kişiyi seçin",
+      "liste": "Rehberinizdeki yeni kişiler",
+      "sonucYok": "Aramanıza uyan kişi yok.",
+      "sinir": "Bir seferde en çok {{sinir}} kişi ekleyebilirsiniz.",
+      "dahaFazla": "Daha fazla kişi gösterin",
+      "ekle": "Seçtiklerinizi ekleyin",
+      "ekleSayili": "{{sayi}} kişiyi ekleyin",
+      "atlanan": "Eklenmeyen kişiler",
+      "kapat": "Kapatın"
+    },
+    "telefon": {
+      "baslik": "Telefonunuz",
+      "aciklama": "Hesabınızı telefonunuza da ekleyin. Kişiler ve takvim telefonunuzla birlikte güncellenir.",
+      "iphone": {
+        "ad": "iPhone",
+        "adim1": "“Ayarlar” uygulamasını açın.",
+        "adim2": "“Uygulamalar” ve sonra “Kişiler” satırına basın.",
+        "adim3": "“Kişi Hesapları” ve sonra “Hesap Ekle” satırına basın.",
+        "adim4": "CRM'e bağladığınız hesapla giriş yapın.",
+        "adim5": "Kişileri ve takvimleri açın."
+      },
+      "android": {
+        "ad": "Android",
+        "adim1": "“Ayarlar” uygulamasını açın.",
+        "adim2": "Arama alanına “hesap ekle” yazın.",
+        "adim3": "CRM'e bağladığınız hesapla giriş yapın.",
+        "adim4": "Kişileri ve takvimi açın."
+      },
+      "kart": {
+        "ad": "Hesap bağlamadan kaydetme",
+        "aciklama": "Kişileri bir dosyayla da kaydedebilirsiniz. Dosya sonraki değişiklikleri taşımaz.",
+        "indir": "Kişilerimi indirin",
+        "indirildi": "Dosya indi. Dosyayı açın ve rehberinize ekleyin.",
+        "bos": "Sorumlu olduğunuz kişi yok."
+      }
+    }
   },
   "sayfalama": {
     "dahaFazla": "Daha fazla gösterin",

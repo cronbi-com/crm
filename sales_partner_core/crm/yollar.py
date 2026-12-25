@@ -31,6 +31,7 @@ from sales_partner_core.crm import (
     ozel_alan,
     pano_gruplari,
     randevu,
+    rehber,
     takvim_aboneligi,
     takvim_bildirimi,
     teklif,
@@ -403,6 +404,7 @@ YOLLAR = [
     ("GET", r"crm/kisiler", uc(liste_sayfalari.kisi_listesi, sorgu=("sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
     ("GET", rf"crm/kisiler/{KOD}", uc(kayitlar.kisi_getir)),
     ("PATCH", rf"crm/kisiler/{KOD}", uc(kayitlar.kisi_guncelle, govdeli=True)),
+    ("GET", rf"crm/kisiler/{KOD}/kart", uc(rehber.kisi_karti)),
     ("GET", r"crm/kurumlar", uc(liste_sayfalari.kurum_listesi, sorgu=("sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
     ("GET", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_getir)),
     ("PATCH", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_guncelle, govdeli=True)),
@@ -484,6 +486,10 @@ YOLLAR = [
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/baslat", uc(baglanti.baslat, govdeli=True)),
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/esitle", uc(baglanti.esitle, 202)),
     ("DELETE", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}", uc(baglanti.kaldir)),
+    # Kişi rehberi. Rehberdeki yeni kişi CRM'e yalnız kullanıcı seçince girer.
+    ("GET", r"crm/rehber/kart", uc(rehber.kisi_kartlari)),
+    ("GET", rf"crm/rehber/{KOD.replace('kod', 'tur')}", uc(rehber.yeni_kisiler)),
+    ("POST", rf"crm/rehber/{KOD.replace('kod', 'tur')}", uc(rehber.kisileri_al, govdeli=True)),
     # Dosya ekleri. Dosya çok parçalı gövdeyle yüklenir ve ikili gövdeyle indirilir.
     ("GET", r"crm/ekler", uc(ekler.ek_listesi, sorgu=("kayit_turu", "kayit_kodu"))),
     ("POST", r"crm/ekler", ek_ekle),

@@ -1,4 +1,4 @@
-"""Posta kutusu ve takvim bağlantıları: Gmail, Outlook, Google Takvim ve Microsoft Takvim.
+"""Posta kutusu, takvim ve kişi bağlantıları: Gmail, Outlook, Google Takvim, Microsoft Takvim, Google Kişiler, Microsoft Kişiler.
 
 Her bağlantı kullanıcıya özeldir. Kullanıcı kendi hesabını bağlar ve kendi bağlantısını kaldırır.
 Bu modül bağlantıyı Frappe'nin hazır özellikleriyle kurar. Kendi OAuth akışını yazmaz.
@@ -73,6 +73,9 @@ TURLER = {
     },
     "google-takvim": {"ad": "Google Takvim", "is": "takvim", "alan": "google_takvim_uygulamasi"},
     "microsoft-takvim": {"ad": "Microsoft Takvim", "is": "takvim", "alan": "microsoft_takvim_uygulamasi"},
+    # Kişi eşitlemesinin kuralı `rehber.py` dosyasındadır.
+    "google-kisiler": {"ad": "Google Kişiler", "is": "kisi", "alan": "google_kisiler_uygulamasi"},
+    "microsoft-kisiler": {"ad": "Microsoft Kişiler", "is": "kisi", "alan": "microsoft_kisiler_uygulamasi"},
 }
 KURULMADI = "Yöneticiniz bu bağlantıyı henüz kurmadı."
 # Sağlayıcıdan dönüşte kullanıcının gönderileceği yol. Tek eğik çizgiyle başlar ve ters eğik çizgi taşımaz.
@@ -90,7 +93,7 @@ HATA_ALANI = "sp_hata"
 # Bağlanan Microsoft hesabının kimliği. Hesap bağlandıktan sonra Microsoft'tan okunur: `ms_hesabi`.
 HESAP_ALANI = "sp_hesap"
 # Kullanıcı izni yeniden verince silinen alanlar. Yeni izin başka bir hesaba ait olabilir.
-HESABA_BAGLI_ALANLAR = (HESAP_ALANI, "sp_haber", "sp_haber_ozeti", "sp_haber_bitisi")
+HESABA_BAGLI_ALANLAR = (ADRES_ALANI, ESITLEME_ALANI, HESAP_ALANI, "sp_haber", "sp_haber_ozeti", "sp_haber_bitisi")
 # Bu modülün görev için açtığı `Event` kaydını gösteren alan. İşaretsiz etkinliğe dokunulmaz.
 ETKINLIK_ISARETI = "sp_gorev_etkinligi"
 # Sözleşmedeki zaman İstanbul saatiyle yazılır. Örnek: 2026-11-18T09:30:00+03:00.
@@ -183,6 +186,11 @@ def belirtec(tur: str, kullanici: str):
 def hatali_yap(tur: str, kullanici: str) -> None:
     """Bağlantıyı `hata` durumuna alır. Kullanıcı hesabını yeniden bağlayınca durum düzelir."""
     _durumu_yaz(tur, kullanici, {HATA_ALANI: 1})
+
+
+def _is_suresi(tur: str) -> dict:
+    """Eşitleme işinin kuyruğu ve süresi. İlk eşitlemede binlerce kişi yazılabilir. Bu iş uzun kuyrukta çalışır."""
+    return {"queue": "long", "timeout": 1500} if TURLER[tur]["is"] == "kisi" else {"queue": "short", "timeout": 300}
 
 
 def _onbellek_adi(tur: str, kullanici: str) -> str | None:
@@ -310,7 +318,7 @@ def durum_satiri(tur: str, kullanici: str) -> dict:
 
 
 def durumlar(b: Baglam) -> dict:
-    """Oturumdaki kullanıcının dört bağlantısı. Başka kullanıcının bağlantısı görünmez.
+    """Oturumdaki kullanıcının bağlantıları. Başka kullanıcının bağlantısı görünmez.
 
     Kurulum durumunu yalnız ayarları yönetebilen kullanıcı görür. Öteki kullanıcıda liste boştur.
     """
@@ -484,7 +492,13 @@ def baglantiyi_kur(tur: str, kullanici: str) -> None:
         return
     frappe.db.savepoint(KURULUM_NOKTASI)
     try:
-        adres = hesap_adresi(kayit, onbellek)
+        if TURLER[tur]["is"] == "kisi":
+            from sales_partner_core.crm import rehber
+
+            # Kişi eşleri hesabın adresiyle ayrılır. Adres okunamazsa eşitleme başlamaz.
+            adres = rehber.hesabi_tani(tur, kullanici)
+        else:
+            adres = hesap_adresi(kayit, onbellek)
         _durumu_yaz(tur, kullanici, {ADRES_ALANI: adres})
         if TURLER[tur]["is"] == "posta":
             posta_hesabini_kur(tur, onbellek, adres)
@@ -500,8 +514,7 @@ def baglantiyi_kur(tur: str, kullanici: str) -> None:
     # İlk eşitleme: posta kutusu okunur, açık görevler takvime yazılır.
     frappe.enqueue(
         "sales_partner_core.crm.baglanti.baglantiyi_esitle",
-        queue="short",
-        timeout=300,
+        **_is_suresi(tur),
         enqueue_after_commit=True,
         tur=tur,
         kullanici=kullanici,
@@ -730,8 +743,11 @@ def _esitlemeyi_siraya_koy(gorev: str) -> None:
 
 def gorev_silindi(doc, method=None) -> None:
     """`CRM Task` kancası (`on_trash`). Görevin takvim kaydını kaldıracak işi sıraya koyar."""
-    etkinlik_var = frappe.db.exists("Event", _etkinlik_suzgeci(doc.name))
-    if frappe.flags.get(BAYRAK) or not (etkinlik_var or doc.get("sp_ms_etkinlik")):
+    etkinlikler = frappe.get_all("Event", filters=_etkinlik_suzgeci(doc.name), pluck="name")
+    for ad in etkinlikler:
+        # Frappe bu kancadan sonra bağlı kayıt arar. Etkinlik görevi gösterirse görev silinemez.
+        frappe.db.set_value("Event", ad, "reference_docname", None, update_modified=False)
+    if frappe.flags.get(BAYRAK) or not (etkinlikler or doc.get("sp_ms_etkinlik")):
         return
     frappe.enqueue(
         "sales_partner_core.crm.baglanti.gorevi_takvimden_sil",
@@ -741,6 +757,7 @@ def gorev_silindi(doc, method=None) -> None:
         gorev=doc.name,
         ms_etkinlik=doc.get("sp_ms_etkinlik"),
         hesap=doc.get("sp_ms_hesabi"),
+        etkinlikler=etkinlikler,
     )
 
 
@@ -753,10 +770,12 @@ def gorevi_esitle(gorev: str) -> None:
     _guvenli(lambda: _gorevi_takvime_yaz(doc), f"CRM Task: {gorev}")
 
 
-def gorevi_takvimden_sil(gorev: str, ms_etkinlik: str | None = None, hesap: str | None = None) -> None:
-    """Arka plan işi. Silinen görevin takvim kayıtlarını kaldırır."""
+def gorevi_takvimden_sil(
+    gorev: str, ms_etkinlik: str | None = None, hesap: str | None = None, etkinlikler: list[str] | None = None
+) -> None:
+    """Arka plan işi. Silinen görevin takvim kayıtlarını kaldırır. Bağı kesilen etkinlikler adıyla gelir."""
     ayni_anda_yazmaya_izin_ver()
-    _guvenli(lambda: _takvimden_sil(gorev, ms_etkinlik, hesap), f"CRM Task: {gorev}")
+    _guvenli(lambda: _takvimden_sil(gorev, ms_etkinlik, hesap, etkinlikler), f"CRM Task: {gorev}")
 
 
 def _guvenli(is_, ayrinti: str) -> None:
@@ -917,8 +936,9 @@ def _ms_etkinligini_sil(gorev: str, etkinlik: str, hesap: str | None) -> None:
         frappe.db.set_value(GOREV, gorev, {"sp_ms_etkinlik": None, "sp_ms_hesabi": None}, update_modified=False)
 
 
-def _takvimden_sil(gorev: str, ms_etkinlik: str | None, hesap: str | None) -> None:
-    for e in frappe.get_all("Event", filters=_etkinlik_suzgeci(gorev), fields=["name", "google_calendar"]):
+def _takvimden_sil(gorev: str, ms_etkinlik: str | None, hesap: str | None, etkinlikler: list[str] | None = None) -> None:
+    suzgec = {"name": ("in", etkinlikler)} if etkinlikler else _etkinlik_suzgeci(gorev)
+    for e in frappe.get_all("Event", filters=suzgec, fields=["name", "google_calendar"]):
         _google_etkinligini_sil(gorev, e.name, e.google_calendar)
     if ms_etkinlik:
         _ms_etkinligini_sil(gorev, ms_etkinlik, hesap)
@@ -1236,8 +1256,7 @@ def esitle(b: Baglam, tur: str) -> dict:
         raise ApiHatasi(409, "baglanti-yok", bagli_degil(tanim["ad"]))
     frappe.enqueue(
         "sales_partner_core.crm.baglanti.baglantiyi_esitle",
-        queue="short",
-        timeout=300,
+        **_is_suresi(tur),
         enqueue_after_commit=True,
         tur=tur,
         kullanici=b.kullanici,
@@ -1267,6 +1286,12 @@ def baglantiyi_esitle(tur: str, kullanici: str) -> None:
             suzgec = {"connected_app": ad, "connected_user": kullanici, "enable_incoming": 1}
             for hesap in frappe.get_all("Email Account", filters=suzgec, pluck="name"):
                 frappe.get_doc("Email Account", hesap).receive()
+        elif tanim["is"] == "kisi":
+            from sales_partner_core.crm import rehber
+
+            if not rehber.esitle(tur, kullanici):
+                # Aynı rehberi başka bir iş eşitliyor ya da kullanıcının CRM izni yok. Eşitleme bitmiş sayılmaz.
+                return
         else:
             # Önce takvim okunur. Yoksa CRM'deki eski saat, takvimde değişen saati ezer.
             if tur == "google-takvim":
@@ -1279,9 +1304,9 @@ def baglantiyi_esitle(tur: str, kullanici: str) -> None:
             else:
                 microsoft_takviminden_cek(kullanici)
             acik_gorevleri_takvime_yaz(kullanici)
-            if not bagli_mi(tur, kullanici):
-                # Sağlayıcı izni yazarken geri çevirdi. Eşitleme bitmiş sayılmaz.
-                return
+        if not bagli_mi(tur, kullanici):
+            # Sağlayıcı izni yazarken geri çevirdi. Eşitleme bitmiş sayılmaz.
+            return
     except Exception as hata:
         # Bilerek geniş yakalama: iş dış servise bağlıdır. İş yeniden denenmez, ayrıntı hata kaydına yazılır.
         yetki_hatasi = yetki_hatasi_mi(hata)

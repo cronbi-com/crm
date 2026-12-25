@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
@@ -194,9 +193,9 @@ export function TelefonTakvimiBolumu() {
           <AcikTakvim model={model} />
         ) : (
           <div className={stiller.eylemler}>
-            <AnaDugme loading={model.bekliyor} onClick={model.ac}>
+            <IkincilDugme loading={model.bekliyor} onClick={model.ac}>
               {t('crm:telefonTakvimi.ac')}
-            </AnaDugme>
+            </IkincilDugme>
           </div>
         )}
         <IslemDurumu sonuc={model.sonuc} hata={model.hata} />

@@ -66,6 +66,10 @@ auth_hooks = ["sales_partner_core.crm.proje_izni.istek_denetle"]
 before_job = ["sales_partner_core.crm.proje_izni.kosullari_sar"]
 # Adaya bağlı ERPNext randevusu ikinci bir aday kaydı ve İngilizce e-posta üretmez. ERPNext yoksa satır etkisizdir.
 override_doctype_class = {"Appointment": "sales_partner_core.crm.erpnext_appointment.CrmRandevusu"}
+# Kullanıcı Google ya da Microsoft sayfasında izin vermezse Frappe ham hata sayfası açar. Bu işlev kullanıcıyı ekrana döndürür.
+override_whitelisted_methods = {
+    "frappe.integrations.doctype.connected_app.connected_app.callback": "sales_partner_core.crm.baglanti_donusu.donus"
+}
 # Öteki projenin kaydı yeniden adlandırılamaz ve birleştirilemez.
 _ADLANDIRMA = "sales_partner_core.crm.proje_izni.yeniden_adlandirma_denetle"
 _PROFIL_DEGISTI = "sales_partner_core.crm.proje_izni.profil_degisti"
@@ -93,7 +97,13 @@ doc_events = {
         "before_rename": _ADLANDIRMA,
     },
     "CRM Organization": {**_KOD_VER, "before_rename": _ADLANDIRMA},
-    "Contact": {**_KOD_VER, "before_rename": _ADLANDIRMA},
+    # Kişi değişince sorumlusunun Google ya da Microsoft rehberi de güncellenir. Zamanlanmış iş yoktur.
+    "Contact": {
+        **_KOD_VER,
+        "on_update": "sales_partner_core.crm.rehber.kisi_degisti",
+        "on_trash": "sales_partner_core.crm.rehber.kisi_degisti",
+        "before_rename": _ADLANDIRMA,
+    },
     # Ürün projeye aittir. Frappe ekranından eklenen ürün, ekleyen kullanıcının projesini alır.
     "CRM Product": {"before_insert": "sales_partner_core.crm.proje_izni.proje_yaz", "before_rename": _ADLANDIRMA},
     # Paylaşılan kayıt izin kancalarını aşar. Bu yüzden paylaşım kaydı yazılırken proje kuralı uygulanır.

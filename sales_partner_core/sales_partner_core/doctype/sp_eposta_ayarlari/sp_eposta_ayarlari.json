@@ -34,7 +34,9 @@
   "gmail_uygulamasi",
   "outlook_uygulamasi",
   "google_takvim_uygulamasi",
-  "microsoft_takvim_uygulamasi"
+  "microsoft_takvim_uygulamasi",
+  "google_kisiler_uygulamasi",
+  "microsoft_kisiler_uygulamasi"
  ],
  "fields": [
   {
@@ -212,11 +214,25 @@
    "label": "Microsoft Takvim bağlantısının Connected App kaydı",
    "options": "Connected App",
    "description": "Bu bağlantının OAuth istemcisi. İstemci gizli anahtarı Connected App kaydının şifreli alanındadır."
+  },
+  {
+   "fieldname": "google_kisiler_uygulamasi",
+   "fieldtype": "Link",
+   "label": "Google Kişiler bağlantısı",
+   "options": "Connected App",
+   "description": "Bu bağlantının OAuth istemcisi. İstemci gizli anahtarı Connected App kaydının şifreli alanındadır."
+  },
+  {
+   "fieldname": "microsoft_kisiler_uygulamasi",
+   "fieldtype": "Link",
+   "label": "Microsoft Kişiler bağlantısı",
+   "options": "Connected App",
+   "description": "Bu bağlantının OAuth istemcisi. İstemci gizli anahtarı Connected App kaydının şifreli alanındadır."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 20:00:00.000000",
+ "modified": "2026-12-25 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP Eposta Ayarlari",

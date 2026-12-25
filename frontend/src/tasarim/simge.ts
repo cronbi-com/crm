@@ -3,6 +3,7 @@
  * Her simge kendi dosyasından alınır. Böylece paketin öteki binlerce simgesi inmez.
  */
 export type { Icon as Simge } from '@phosphor-icons/react/dist/lib/types';
+export { AddressBookIcon } from '@phosphor-icons/react/dist/csr/AddressBook';
 export { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
 export { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
 export { ArrowsDownUpIcon } from '@phosphor-icons/react/dist/csr/ArrowsDownUp';

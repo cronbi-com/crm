@@ -3862,6 +3862,139 @@ baglanti_esitle:
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
       '409':
         $ref: ../openapi.yaml#/components/responses/Cakisma
+rehber_kartlari:
+  get:
+    operationId: crmRehberKartlari
+    tags:
+      - crm
+    summary: Kullanıcının sorumlu olduğu bütün kişilerin kartlarını tek dosyada verir.
+    description: Kullanıcı dosyayı telefonunda açar ve kişileri rehberine ekler. Hesap bağlamak gerekmez.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKisiKarti
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+kisi_karti:
+  get:
+    operationId: crmKisiKarti
+    tags:
+      - crm
+    summary: Bir kişinin kartını verir.
+    description: Kullanıcı dosyayı telefonunda açar ve kişiyi rehberine ekler.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kişinin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKisiKarti
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+rehber:
+  get:
+    operationId: crmRehberKisileri
+    tags:
+      - crm
+    summary: Rehberde olup CRM'de olmayan kişileri listeler.
+    description: >-
+      Sunucu rehberi o anda okur ve listeyi saklamaz. Rehberdeki kişi CRM'e kendiliğinden girmez.
+      Hesap bağlı değilse 409 döner. Rehber okunamazsa 502 döner.
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Rehberin türü. `google-kisiler` ya da `microsoft-kisiler` olur.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmBaglantiTuru
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmRehberKisileri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+  post:
+    operationId: crmRehberKisileriAl
+    tags:
+      - crm
+    summary: Seçilen kişileri CRM'e ekler.
+    description: >-
+      Sunucu kişinin bilgisini rehberden yeniden okur. Eklenen kişi rehberdeki kaydıyla eşlenir.
+      Sonraki değişiklikler iki yönde eşitlenir.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Rehberin türü. `google-kisiler` ya da `microsoft-kisiler` olur.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmBaglantiTuru
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmRehberSecimi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmRehberSonucu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 durum_gruplari:
   get:
     operationId: crmDurumGruplariniGetir

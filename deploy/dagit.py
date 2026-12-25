@@ -60,6 +60,9 @@ def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
     for tablo, sinif in kancalar_.get("override_doctype_class", {}).items():
         if f'override_doctype_class["{tablo}"]' not in liste or sinif not in liste:
             eksik.add(f"{tablo} override_doctype_class")
+    for uc in kancalar_.get("override_whitelisted_methods", {}):
+        if f'override_whitelisted_methods["{uc}"]' not in liste:
+            eksik.add(f"{uc} override_whitelisted_methods")
     return sorted(eksik)
 
 

@@ -5,11 +5,12 @@
  * Durum cümlesini, bağlı adresi ve eşitleme cümlesini sunucu yazar.
  * Ön yüz parola ya da belirteç istemez ve saklamaz. İzin sağlayıcının kendi sayfasında verilir.
  */
-import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { ORNEK_VERI_ETKIN } from '@/baglanti/api';
+import { ORNEK_VERI_ETKIN, sorguAnahtari } from '@/baglanti/api';
 import { hataMesaji, sayfaDurumu } from '../ortak/model';
 import {
   useBaglantiBaslat,
@@ -20,7 +21,16 @@ import {
   type BaglantiDurumu,
   type BaglantiTuru,
 } from '../sorgular';
-import { DURUM_ETIKETI, DURUM_EYLEMI, yetkiAdresiniCoz } from './baglantiModeli';
+import {
+  BEKLEME_SINIRI,
+  donusuOku,
+  DURUM_ETIKETI,
+  DURUM_EYLEMI,
+  SAGLAYICILAR,
+  SORMA_ARALIGI,
+  yetkiAdresiniCoz,
+  type DonusSonucu,
+} from './baglantiModeli';
 
 function durumAdi(t: TFunction, durum: BaglantiDurumu): string {
   switch (durum) {
@@ -35,8 +45,46 @@ function durumAdi(t: TFunction, durum: BaglantiDurumu): string {
   }
 }
 
-function isAdi(t: TFunction, is: Baglanti['is']): string {
-  return is === 'posta' ? t('crm:baglanti.is.posta') : t('crm:baglanti.is.takvim');
+/** Bağlanmayan hesabın satırı ne işe yaradığını söyler. */
+function isCumlesi(t: TFunction, is: Baglanti['is']): string {
+  switch (is) {
+    case 'posta':
+      return t('crm:baglanti.is.posta');
+    case 'takvim':
+      return t('crm:baglanti.is.takvim');
+    case 'kisi':
+      return t('crm:baglanti.is.kisi');
+  }
+}
+
+function kaldirmaCumlesi(t: TFunction, is: Baglanti['is'], ad: string): string {
+  switch (is) {
+    case 'posta':
+      return t('crm:baglanti.kaldirAciklama.posta', { ad });
+    case 'takvim':
+      return t('crm:baglanti.kaldirAciklama.takvim', { ad });
+    case 'kisi':
+      return t('crm:baglanti.kaldirAciklama.kisi', { ad });
+  }
+}
+
+function donusCumlesi(t: TFunction, sonuc: Exclude<DonusSonucu, 'tamam'>): string {
+  switch (sonuc) {
+    case 'izin-verilmedi':
+      return t('crm:baglanti.donus.izinVerilmedi');
+    case 'izin-eksik':
+      return t('crm:baglanti.donus.izinEksik');
+    case 'yonetici-onayi':
+      return t('crm:baglanti.donus.yoneticiOnayi');
+    case 'baglanamadi':
+      return t('crm:baglanti.donus.baglanamadi');
+  }
+}
+
+/** Sunucunun arka planda yaptığı eşitleme. Son eşitleme zamanı değişince iş bitmiştir. */
+interface Eslesme {
+  tur: string;
+  onceki: string | null;
 }
 
 /** Süren iş: hangi bağlantıda ne yapılıyor? */
@@ -48,7 +96,14 @@ interface Bekleyen {
 export function useBaglantilar() {
   const { t } = useTranslation();
   const gezin = useNavigate();
-  const sorgu = useBaglantilarSorgusu();
+  const istemci = useQueryClient();
+  const arama: Record<string, unknown> = useSearch({ strict: false });
+  // Dönüş sonucu bir kez okunur. Adres hemen temizlenir. Sayfa yenilenince eski sonuç görünmez.
+  const [donus] = useState(() => donusuOku(arama));
+  const [suren, setSuren] = useState<Eslesme | null>(
+    donus?.sonuc === 'tamam' ? { tur: donus.tur, onceki: null } : null,
+  );
+  const sorgu = useBaglantilarSorgusu(suren ? SORMA_ARALIGI : false);
   const baslatma = useBaglantiBaslat();
   const kaldirma = useBaglantiKaldir();
   const esitleme = useBaglantiEsitle();
@@ -57,6 +112,45 @@ export function useBaglantilar() {
   const [sonuc, setSonuc] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const baglantilar = sorgu.data?.baglantilar ?? [];
+
+  const surenSatir = suren ? baglantilar.find((x) => x.tur === suren.tur) : undefined;
+  if (
+    suren &&
+    surenSatir &&
+    (surenSatir.son_esitleme !== suren.onceki || surenSatir.durum === 'hata')
+  ) {
+    setSuren(null);
+    if (surenSatir.durum !== 'hata')
+      setSonuc(t('crm:baglanti.esitlemeBitti', { ad: surenSatir.ad }));
+  }
+
+  const donusVar = donus !== null;
+  useEffect(() => {
+    if (donusVar) void gezin({ to: '.', search: {}, replace: true });
+  }, [donusVar, gezin]);
+
+  useEffect(() => {
+    if (!suren) return undefined;
+    const sayac = window.setTimeout(() => {
+      setSuren(null);
+      setHata(t('crm:baglanti.esitlemeUzadi'));
+    }, BEKLEME_SINIRI);
+    return () => {
+      window.clearTimeout(sayac);
+      // İş bitti. Kişi, görev ve e-posta listeleri yeni veriyi okur.
+      void istemci.invalidateQueries({ queryKey: sorguAnahtari.crm() });
+    };
+  }, [suren, istemci, t]);
+
+  // Kullanıcı izin sayfasından tarayıcının geri düğmesiyle döner. Tarayıcı ekranı olduğu gibi geri getirir.
+  // Başlatma işi artık sürmez, düğmeler yeniden açılır.
+  useEffect(() => {
+    const geriGelindi = (olay: PageTransitionEvent) => {
+      if (olay.persisted) setBekleyen(null);
+    };
+    window.addEventListener('pageshow', geriGelindi);
+    return () => window.removeEventListener('pageshow', geriGelindi);
+  }, []);
 
   function basla(tur: BaglantiTuru, is: Bekleyen['is']): Baglanti | null {
     const baglanti = baglantilar.find((x) => x.tur === tur);
@@ -104,9 +198,10 @@ export function useBaglantilar() {
   }
 
   function esitle(tur: BaglantiTuru) {
-    if (!basla(tur, 'esitle')) return;
+    const baglanti = basla(tur, 'esitle');
+    if (!baglanti) return;
     esitleme.mutate(tur, {
-      onSuccess: () => setSonuc(t('crm:baglanti.esitlemeIstendi')),
+      onSuccess: () => setSuren({ tur, onceki: baglanti.son_esitleme }),
       onError: hataYaz,
       onSettled: () => setBekleyen(null),
     });
@@ -132,6 +227,27 @@ export function useBaglantilar() {
     });
   }
 
+  const kartlar = baglantilar.map((b) => ({
+    tur: b.tur,
+    ad: b.ad,
+    is: b.is,
+    durum: b.durum,
+    durumAdi: durumAdi(t, b.durum),
+    etiketDurumu: DURUM_ETIKETI[b.durum],
+    // Bağlanmayan hesap ne işe yaradığını, öteki durumlar sunucunun cümlesini yazar.
+    cumle: b.durum === 'bagli-degil' ? isCumlesi(t, b.is) : b.durum === 'bagli' ? null : b.cumle,
+    adres: b.adres,
+    esitlemeCumlesi:
+      b.durum === 'bagli' && suren?.tur === b.tur
+        ? t('crm:baglanti.esitleniyor')
+        : b.esitleme_cumlesi,
+    kaldirmaCumlesi: kaldirmaCumlesi(t, b.is, b.ad),
+    eylem: DURUM_EYLEMI[b.durum],
+    /** Yalnız çalışan bağlantı eşitlenir. */
+    esitlenebilir: b.durum === 'bagli',
+    esitleniyor: suren?.tur === b.tur,
+  }));
+
   return {
     durum: sayfaDurumu(true, sorgu),
     hataMesaji: hataMesaji(sorgu.error),
@@ -139,20 +255,17 @@ export function useBaglantilar() {
     cumle: sorgu.data?.cumle ?? '',
     /** Örnek veri açıksa ekran bunu tek cümleyle söyler. */
     ornekVeri: ORNEK_VERI_ETKIN,
-    kartlar: baglantilar.map((b) => ({
-      tur: b.tur,
-      ad: b.ad,
-      isAdi: isAdi(t, b.is),
-      durum: b.durum,
-      durumAdi: durumAdi(t, b.durum),
-      etiketDurumu: DURUM_ETIKETI[b.durum],
-      cumle: b.cumle,
-      adresCumlesi: b.adres ? t('crm:baglanti.adres', { adres: b.adres }) : null,
-      esitlemeCumlesi: b.esitleme_cumlesi,
-      eylem: DURUM_EYLEMI[b.durum],
-      /** Yalnız çalışan bağlantı eşitlenir. */
-      esitlenebilir: b.durum === 'bagli',
-    })),
+    /** Google ve Microsoft hesapları. Yönetici hiçbirini kurmadıysa grup tek cümle yazar. */
+    gruplar: SAGLAYICILAR.map(({ kimlik, ad, turler }) => {
+      const satirlar = kartlar.filter((k) => turler.includes(k.tur));
+      return { kimlik, ad, satirlar, kuruldu: satirlar.some((k) => k.durum !== 'kurulmadi') };
+    }),
+    kartlar,
+    /** İzin sayfasından başarısız dönüşün nedeni. */
+    donusSorunu:
+      donus && donus.sonuc !== 'tamam' && sonuc === null && bekleyen === null
+        ? donusCumlesi(t, donus.sonuc)
+        : null,
     /** Kurulum durumu. Sunucu yalnız ayarları yönetebilen kullanıcıya dolu gönderir. */
     kurulum: (sorgu.data?.kurulum ?? []).map((k) => ({
       tur: k.tur,

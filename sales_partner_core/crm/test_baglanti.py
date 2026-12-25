@@ -34,6 +34,8 @@ class BaglantiTesti(CrmTesti):
         self.uygulamalar: dict[str, str] = {}
         self.sira: list[tuple[str, dict]] = []
         self.esitleme_calissin = False
+        # Liste verilirse işler hemen çalışmaz, listede bekler. Canlıda iş kayıt kesinleştikten sonra çalışır.
+        self.bekleyen: list | None = None
         # Takvim işi kayıt kesinleşince arka planda çalışır. Testte iş sıraya girdiği anda çalıştırılır.
         self._gercek_sira = frappe.enqueue
         self._sira_yamasi = patch.object(baglanti.frappe, "enqueue", side_effect=self.isi_calistir)
@@ -50,7 +52,19 @@ class BaglantiTesti(CrmTesti):
         if yontem.endswith(".baglantiyi_esitle") and not self.esitleme_calissin:
             # Eşitleme işi dış servise gider. Test işi yalnız kendi taklidiyle çalıştırır.
             return None
+        if self.bekleyen is not None:
+            self.bekleyen.append((yontem, girdiler))
+            return None
         return frappe.get_attr(yontem)(**girdiler)
+
+    def gorevi_sil(self, ad: str) -> None:
+        """Görevi canlıdaki sırayla siler: önce Frappe'nin bağ denetimi, sonra arka plan işi çalışır."""
+        frappe.set_user("Administrator")
+        self.bekleyen = []
+        frappe.delete_doc("CRM Task", ad)
+        isler, self.bekleyen = self.bekleyen, None
+        for yontem, girdiler in isler:
+            frappe.get_attr(yontem)(**girdiler)
 
     def tearDown(self):
         self._sira_yamasi.stop()
@@ -160,7 +174,7 @@ class TestDurumVeBaslatma(BaglantiTesti):
                 "kurulum": [],
             },
         )
-        self.assertEqual(list(baglanti.TURLER), ["gmail", "outlook", "google-takvim", "microsoft-takvim"])
+        self.assertEqual(list(baglanti.TURLER), ["gmail", "outlook", "google-takvim", "microsoft-takvim", "google-kisiler", "microsoft-kisiler"])
         for tur in baglanti.TURLER:
             hata = self.hata(409, baglanti.baslat, tur)
             self.assertEqual([hata.kod, hata.mesaj], ["baglanti-kurulmadi", "Yöneticiniz bu bağlantıyı henüz kurmadı."])
@@ -418,6 +432,18 @@ class TestGoogleTakvim(BaglantiTesti):
         self.assertFalse(frappe.db.exists("Event", {"reference_doctype": "CRM Task", "reference_docname": ad}))
         self.assertEqual(frappe.db.get_value("CRM Task", ad, "status"), "Todo")
 
+    def test_silinen_gorevin_etkinligi_takvimden_de_silinir(self):
+        """Etkinlik görevi gösterir. Frappe bağlı kaydı silmez, bu yüzden bağ silme anında kesilmelidir."""
+        servis = self.google()
+        with patch(GOOGLE, side_effect=lambda ad: (servis, self.hesap())):
+            ad = self.randevu_ekle()
+            etkinlik = frappe.db.get_value("Event", {"reference_doctype": "CRM Task", "reference_docname": ad}, "name")
+            self.gorevi_sil(ad)
+        self.assertFalse(frappe.db.exists("CRM Task", ad))
+        self.assertFalse(frappe.db.exists("Event", etkinlik))
+        # Frappe Google'daki etkinliği "iptal" durumuyla kaldırır.
+        self.assertEqual(servis.events.return_value.update.call_args.kwargs["body"]["status"], "cancelled")
+
     def test_hesabini_kaldiran_temsilcinin_randevusu_devredilir(self):
         """Google'a ulaşılamasa da sitedeki etkinlik silinir. Burada Frappe'nin takvim işlevi taklit edilmez."""
         with patch(GOOGLE, side_effect=lambda ad: (self.google(), self.hesap())):
@@ -644,8 +670,7 @@ class TestMicrosoftTakvim(MicrosoftTesti):
             self.ol(ORTAK)
             kayitlar.gorev_guncelle(self.b, gorev["kod"], {"durum": "tamamlandi", "surum": gorev["surum"]})
             ad = frappe.db.get_value("CRM Task", {"sp_kod": gorev["kod"]}, "name")
-            frappe.set_user("Administrator")
-            frappe.delete_doc("CRM Task", ad, force=True)
+            self.gorevi_sil(ad)
         self.assertEqual(
             [(i[0], i[1].rsplit("/v1.0", 1)[1]) for i in self.istekler],
             [("POST", "/me/events"), ("PATCH", "/me/events/ms-etkinlik-1"), ("DELETE", "/me/events/ms-etkinlik-1")],
@@ -761,7 +786,8 @@ class TestMicrosoftTakvim(MicrosoftTesti):
         self.izin_ver("microsoft-takvim")
         self.assertIn("sales_partner_core.crm.baglanti.baglantiyi_kur", [y for y, _ in self.sira])
         # Yeni izin başka hesaba ait olabilir. Eski hesabın kimliği ve haber isteği silinir.
-        self.assertEqual(frappe.db.get_value("Token Cache", onbellek, list(baglanti.HESABA_BAGLI_ALANLAR)), (None,) * 4)
+        silinen = [alan for alan in baglanti.HESABA_BAGLI_ALANLAR if alan != baglanti.ADRES_ALANI]
+        self.assertEqual(frappe.db.get_value("Token Cache", onbellek, silinen), (None,) * len(silinen))
         self.assertEqual(self.durum("microsoft-takvim")["durum"], "bagli")
         # Frappe belirteci kendisi yenileyince kurulum yeniden çalışmaz.
         self.sira.clear()
@@ -1041,7 +1067,7 @@ class UcTesti(BaglantiTesti):
 
 
 class TestBaglantiDurumuUcu(UcTesti):
-    def test_ortak_dort_baglantisini_durum_cumlesiyle_gorur(self):
+    def test_ortak_baglantilarini_durum_cumlesiyle_gorur(self):
         veri = self.liste()
         self.assertEqual([veri["cumle"], veri["kurulum"]], ["Henüz bağlı hesabınız yok.", []])
         self.assertEqual(
@@ -1051,6 +1077,8 @@ class TestBaglantiDurumuUcu(UcTesti):
                 ["outlook", "Outlook", "posta", "bagli-degil", "Outlook hesabınız bağlı değil."],
                 ["google-takvim", "Google Takvim", "takvim", "bagli-degil", "Google Takvim hesabınız bağlı değil."],
                 ["microsoft-takvim", "Microsoft Takvim", "takvim", "kurulmadi", "Yöneticiniz bu bağlantıyı henüz kurmadı."],
+                ["google-kisiler", "Google Kişiler", "kisi", "kurulmadi", "Yöneticiniz bu bağlantıyı henüz kurmadı."],
+                ["microsoft-kisiler", "Microsoft Kişiler", "kisi", "kurulmadi", "Yöneticiniz bu bağlantıyı henüz kurmadı."],
             ],
         )
         for x in veri["baglantilar"]:
@@ -1077,6 +1105,8 @@ class TestBaglantiDurumuUcu(UcTesti):
                 ["outlook", "Outlook", True, "Outlook bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir."],
                 ["google-takvim", "Google Takvim", True, "Google Takvim bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir."],
                 ["microsoft-takvim", "Microsoft Takvim", False, "Microsoft Takvim bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın."],
+                ["google-kisiler", "Google Kişiler", False, "Google Kişiler bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın."],
+                ["microsoft-kisiler", "Microsoft Kişiler", False, "Microsoft Kişiler bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın."],
             ],
         )
         for kullanici in (MUHASEBE, OPERASYON, LIDER, ORTAK):

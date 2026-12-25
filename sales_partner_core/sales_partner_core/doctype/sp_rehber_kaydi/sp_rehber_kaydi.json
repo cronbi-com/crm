@@ -1,0 +1,106 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-25 21:00:00.000000",
+ "description": "CRM kişisi ile kullanıcının Google ya da Microsoft rehberindeki kaydın eşi.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "kullanici",
+  "tur",
+  "hesap",
+  "kisi_kodu",
+  "dis_kimlik",
+  "taban",
+  "yazildi",
+  "biz_actik",
+  "birakildi"
+ ],
+ "fields": [
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "label": "Kullanıcı",
+   "read_only": 1,
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "tur",
+   "fieldtype": "Data",
+   "label": "Bağlantının türü",
+   "read_only": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "hesap",
+   "fieldtype": "Data",
+   "label": "Bağlanan hesabın adresi",
+   "read_only": 1,
+   "description": "Kullanıcı başka hesap bağlayınca eski hesabın eşleri kullanılmaz."
+  },
+  {
+   "fieldname": "kisi_kodu",
+   "fieldtype": "Data",
+   "label": "CRM kişisinin kodu",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1,
+   "description": "Kişi silinse de satır kalır. Rehberdeki kopya sonraki eşitlemede silinir."
+  },
+  {
+   "fieldname": "dis_kimlik",
+   "fieldtype": "Data",
+   "label": "Rehberdeki kaydın kimliği",
+   "read_only": 1,
+   "length": 255
+  },
+  {
+   "fieldname": "taban",
+   "fieldtype": "Long Text",
+   "label": "Son eşitlemedeki bilgiler (JSON)",
+   "read_only": 1,
+   "description": "Değişikliğin hangi yanda yapıldığı bu bilgiyle bulunur."
+  },
+  {
+   "fieldname": "yazildi",
+   "fieldtype": "Datetime",
+   "label": "Rehbere son yazma",
+   "read_only": 1
+  },
+  {
+   "fieldname": "biz_actik",
+   "fieldtype": "Check",
+   "label": "Rehberdeki kaydı CRM açtı",
+   "read_only": 1,
+   "description": "CRM yalnız kendi açtığı kaydı siler."
+  },
+  {
+   "fieldname": "birakildi",
+   "fieldtype": "Check",
+   "label": "Kullanıcı kişiyi rehberinden sildi",
+   "read_only": 1,
+   "description": "Bu kişi rehbere yeniden yazılmaz. CRM kaydı yerinde kalır."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-25 21:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP Rehber Kaydi",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

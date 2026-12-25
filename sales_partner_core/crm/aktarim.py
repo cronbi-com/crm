@@ -432,6 +432,12 @@ def _kisi_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str, li
 
 
 def _kisi_ekle(d: Depo, alanlar: dict, baglam: dict) -> bool:
+    kisi_ac(d, alanlar, baglam["sahip"])
+    return True
+
+
+def kisi_ac(d: Depo, alanlar: dict, sahip: str):
+    """Doğrulanmış alanlardan kişi kaydı açar ve geçmişe yazar. `_kurum` kurum kaydının adıdır ya da boştur."""
     ilk_ad, soyad = ad_bol(alanlar["ad"])
     belge = frappe.get_doc(
         {
@@ -442,13 +448,13 @@ def _kisi_ekle(d: Depo, alanlar: dict, baglam: dict) -> bool:
             "company_name": alanlar["_kurum"],
             "email_ids": [{"email_id": alanlar["eposta"], "is_primary": 1}] if alanlar.get("eposta") else [],
             "phone_nos": [{"phone": alanlar["telefon"], "is_primary_mobile_no": 1}] if alanlar.get("telefon") else [],
-            "sp_sahip": baglam["sahip"],
+            "sp_sahip": sahip,
             "sp_ozel": ozel_alan.degerleri_sec(d.ozel_gruplari["kisi"], alanlar),
         }
     )
     belge.insert()
     hareket_yaz(d, "kisi", {"_ad": belge.name}, {"tur": "kayit"})
-    return True
+    return belge
 
 
 def _kurum_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str, list[str], object]:

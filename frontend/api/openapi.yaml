@@ -232,6 +232,8 @@ paths:
     $ref: ./paths/crm.yaml#/kisiler
   /crm/kisiler/{kod}:
     $ref: ./paths/crm.yaml#/kisi
+  /crm/kisiler/{kod}/kart:
+    $ref: ./paths/crm.yaml#/kisi_karti
   /crm/kurumlar:
     $ref: ./paths/crm.yaml#/kurumlar
   /crm/kurumlar/{kod}:
@@ -370,6 +372,10 @@ paths:
     $ref: ./paths/crm.yaml#/telefon_takvimi
   /crm/telefon-takvimi/yenile:
     $ref: ./paths/crm.yaml#/telefon_takvimi_yenile
+  /crm/rehber/kart:
+    $ref: ./paths/crm.yaml#/rehber_kartlari
+  /crm/rehber/{tur}:
+    $ref: ./paths/crm.yaml#/rehber
   /crm/baglantilar:
     $ref: ./paths/crm.yaml#/baglantilar
   /crm/baglantilar/{tur}:
@@ -1263,6 +1269,16 @@ components:
       $ref: ./schemas/crm.yaml#/CrmBaglantiKurulumu
     CrmBaglantiListesi:
       $ref: ./schemas/crm.yaml#/CrmBaglantiListesi
+    CrmRehberKisisi:
+      $ref: ./schemas/crm.yaml#/CrmRehberKisisi
+    CrmRehberKisileri:
+      $ref: ./schemas/crm.yaml#/CrmRehberKisileri
+    CrmRehberSecimi:
+      $ref: ./schemas/crm.yaml#/CrmRehberSecimi
+    CrmRehberSonucu:
+      $ref: ./schemas/crm.yaml#/CrmRehberSonucu
+    CrmKisiKarti:
+      $ref: ./schemas/crm.yaml#/CrmKisiKarti
     CrmBaglantiBaslatmaIstegi:
       $ref: ./schemas/crm.yaml#/CrmBaglantiBaslatmaIstegi
     CrmBaglantiBaslatma:

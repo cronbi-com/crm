@@ -1,5 +1,5 @@
 /**
- * Hesap bağlantılarının örnek verisi: Gmail, Outlook, Google Takvim ve Microsoft Takvim.
+ * Hesap bağlantılarının örnek verisi: Gmail, Outlook, takvimler ve kişi rehberleri.
  *
  * Bütün adresler uydurmadır. Gerçek bir hesaba bağlanılmaz. Parola ve belirteç saklanmaz.
  * Gerçek sunucuda bağlantıyı Frappe'nin `Connected App` ve `Token Cache` kayıtları tutar.
@@ -19,6 +19,8 @@ export const BAGLANTI_TURLERI: Readonly<Record<BaglantiTuru, BaglantiTanimi>> = 
   outlook: { ad: 'Outlook', is: 'posta' },
   'google-takvim': { ad: 'Google Takvim', is: 'takvim' },
   'microsoft-takvim': { ad: 'Microsoft Takvim', is: 'takvim' },
+  'google-kisiler': { ad: 'Google Kişiler', is: 'kisi' },
+  'microsoft-kisiler': { ad: 'Microsoft Kişiler', is: 'kisi' },
 };
 
 export const BAGLANTI_SIRASI = Object.keys(BAGLANTI_TURLERI) as BaglantiTuru[];
@@ -44,6 +46,8 @@ export const BAGLANTI_KURULUMU: Readonly<Record<BaglantiTuru, boolean>> = {
   outlook: true,
   'google-takvim': true,
   'microsoft-takvim': false,
+  'google-kisiler': true,
+  'microsoft-kisiler': false,
 };
 
 /**
@@ -90,5 +94,33 @@ export const ORNEK_ILETILER: ReadonlyArray<Pick<PostaIletisi, 'yon' | 'konu' | '
     yon: 'gelen',
     konu: 'Toplantı günü',
     alinti: 'Perşembe saat 14.00 bana uygun. Görüşmek üzere.',
+  },
+];
+
+/** Örnek rehberde olup CRM'de olmayan kişiler. Bütün bilgiler uydurmadır. */
+export const ORNEK_REHBER: ReadonlyArray<Sema<'CrmRehberKisisi'>> = [
+  {
+    kimlik: 'ornek-1',
+    ad: 'Çiğdem Örnek',
+    eposta: 'cigdem@ornek.test',
+    telefon: '+90 555 000 01 01',
+    unvan: 'Satın alma müdürü',
+    kurum: 'Örnek Mobilya',
+  },
+  {
+    kimlik: 'ornek-2',
+    ad: 'Kemal Örnek',
+    eposta: null,
+    telefon: '+90 555 000 01 02',
+    unvan: null,
+    kurum: null,
+  },
+  {
+    kimlik: 'ornek-3',
+    ad: 'Zeynep Örnek',
+    eposta: 'zeynep@ornek.test',
+    telefon: null,
+    unvan: null,
+    kurum: 'Örnek Tekstil',
   },
 ];

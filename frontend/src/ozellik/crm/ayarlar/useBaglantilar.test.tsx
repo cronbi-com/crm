@@ -28,16 +28,32 @@ afterEach(() => {
 afterAll(() => sunucu.close());
 
 describe('useBaglantilar', () => {
-  it('dört kartı durum cümlesi ve tek eylemiyle verir', async () => {
+  it('hesapları Google ve Microsoft altında, tek eylemiyle verir', async () => {
     const m = await bekle(ciz(), (x) => x.durum === 'hazir');
     expect(m.cumle).toBe('Henüz bağlı hesabınız yok.');
-    expect(m.kartlar.map((k) => [k.ad, k.isAdi, k.durumAdi, k.cumle, k.eylem])).toEqual([
-      ['Gmail', 'E-posta kutusu', 'Bağlı değil', 'Gmail hesabınız bağlı değil.', 'bagla'],
-      ['Outlook', 'E-posta kutusu', 'Bağlı değil', 'Outlook hesabınız bağlı değil.', 'bagla'],
-      ['Google Takvim', 'Takvim', 'Bağlı değil', 'Google Takvim hesabınız bağlı değil.', 'bagla'],
-      ['Microsoft Takvim', 'Takvim', 'Kurulmadı', 'Yöneticiniz bu bağlantıyı henüz kurmadı.', null],
+    expect(
+      m.gruplar.map((g) => [g.ad, g.satirlar.map((k) => [k.ad, k.durumAdi, k.eylem])]),
+    ).toEqual([
+      [
+        'Google',
+        [
+          ['Gmail', 'Bağlı değil', 'bagla'],
+          ['Google Takvim', 'Bağlı değil', 'bagla'],
+          ['Google Kişiler', 'Bağlı değil', 'bagla'],
+        ],
+      ],
+      [
+        'Microsoft',
+        [
+          ['Outlook', 'Bağlı değil', 'bagla'],
+          ['Microsoft Takvim', 'Kurulmadı', null],
+          ['Microsoft Kişiler', 'Kurulmadı', null],
+        ],
+      ],
     ]);
-    expect(m.kartlar.every((k) => !k.esitlenebilir && k.adresCumlesi === null)).toBe(true);
+    expect(m.kartlar[0]?.cumle).toBe('Müşteri e-postaları kaydın geçmişinde görünür.');
+    expect(m.kartlar[3]?.cumle).toBe('Yöneticiniz bu bağlantıyı henüz kurmadı.');
+    expect(m.kartlar.every((k) => !k.esitlenebilir && k.adres === null)).toBe(true);
     expect(m.kurulum).toEqual([]);
   });
 
@@ -48,6 +64,8 @@ describe('useBaglantilar', () => {
       ['Outlook', 'Kuruldu'],
       ['Google Takvim', 'Kuruldu'],
       ['Microsoft Takvim', 'Kurulmadı'],
+      ['Google Kişiler', 'Kuruldu'],
+      ['Microsoft Kişiler', 'Kurulmadı'],
     ]);
     expect(sahip.kurulum[3]?.cumle).toBe(
       'Microsoft Takvim bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın.',
@@ -101,17 +119,15 @@ describe('useBaglantilar', () => {
     const yeni = ciz();
     const m = await bekle(yeni, (x) => x.durum === 'hazir' && x.kartlar[0]?.eylem === 'kaldir');
     const gmail = m.kartlar[0];
-    expect(gmail).toMatchObject({ durumAdi: 'Bağlı', cumle: 'Gmail hesabınız bağlı.' });
-    expect(gmail?.adresCumlesi).toMatch(/^Bağlı hesabınız .+@.+ adresidir\.$/);
+    expect(gmail).toMatchObject({ durumAdi: 'Bağlı', cumle: null });
+    expect(gmail?.adres).toMatch(/.+@.+/);
     expect(gmail?.esitlemeCumlesi).toMatch(/^Son eşitleme 18 Kasım 2026 Çarşamba günü saat /);
     expect(gmail?.esitlenebilir).toBe(true);
     expect(m.cumle).toBe('1 hesabınız bağlı.');
 
     act(() => m.esitle('gmail'));
     const sonra = await bekle(yeni, (x) => x.sonuc !== null && x.bekleyen === null);
-    expect(sonra.sonuc).toBe(
-      'Eşitleme başladı. Yeni e-postalar ve takvim değişiklikleri birazdan görünür.',
-    );
+    expect(sonra.sonuc).toBe('Gmail eşitlemesi bitti.');
   });
 
   it('bağlantıyı iki adımda kaldırır', async () => {
@@ -145,6 +161,34 @@ describe('useBaglantilar', () => {
       esitlenebilir: false,
       cumle: 'Gmail bağlantısı çalışmıyor. Hesabınızı yeniden bağlayın.',
     });
+  });
+});
+
+describe('izin sayfasından dönüş', () => {
+  const don = (sorgu: string) => hookCiz(useBaglantilar, 'ortak', YOL, `${YOL}?${sorgu}`);
+
+  it.each([
+    ['izin-verilmedi', /onay vermediniz/],
+    ['izin-eksik', /bütün kutuları işaretleyin/],
+    ['yonetici-onayi', /yöneticisi önce bu uygulamayı onaylamalı/],
+    ['baglanamadi', /Bağlantı kurulamadı/],
+  ])('%s nedenini söyler ve adresi temizler', async (neden, cumle) => {
+    const kayit = don(`baglanti_sonucu=${neden}&tur=google-kisiler`);
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && kayit.yol() === YOL);
+    expect(m.donusSorunu).toMatch(cumle);
+  });
+
+  it('başarılı dönüşte sorun yazmaz, ilk eşitlemeyi bekler', async () => {
+    const kayit = don('baglanti_sonucu=tamam&tur=gmail');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && kayit.yol() === YOL);
+    expect(m.donusSorunu).toBeNull();
+    expect(m.kartlar[0]?.esitleniyor).toBe(true);
+  });
+
+  it('tanınmayan sonucu yok sayar', async () => {
+    const kayit = don('baglanti_sonucu=<b>kotu</b>&tur=gmail');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir');
+    expect(m.donusSorunu).toBeNull();
   });
 });
 

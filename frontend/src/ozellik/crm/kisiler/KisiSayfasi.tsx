@@ -10,12 +10,16 @@ import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bilgiler, Bolum, Iletisim } from '../ortak/parcalar';
 import type { Kisi } from '../sorgular';
+import { useKisiKarti } from '../ayarlar/useKisiKarti';
 import { useKisi, type KisiModeli } from './useKisiler';
 
 export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) {
   const { t } = useTranslation();
+  const kart = useKisiKarti(kisi.kod);
   const [duzenleAcik, setDuzenleAcik] = useState(false);
   const [duzenlemeSonucu, setDuzenlemeSonucu] = useState<string | null>(null);
   return (
@@ -69,6 +73,13 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
             epostaMetni={t('crm:kisi.eposta')}
             telefonYokMetni={t('crm:kisi.telefonYok')}
           />
+          {/* Kart dosyası telefonun ve bilgisayarın rehberinde açılır. Hesap bağlamak gerekmez. */}
+          <div className={stiller.eylemler}>
+            <IkincilDugme loading={kart.bekliyor} onClick={() => void kart.indir()}>
+              {t('crm:kisi.telefonaKaydet')}
+            </IkincilDugme>
+          </div>
+          <IslemDurumu sonuc={kart.sonuc} hata={kart.hata} />
         </section>
 
         {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}

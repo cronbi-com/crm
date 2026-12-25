@@ -107,6 +107,7 @@ export const sorguAnahtari = {
     ['crm', 'denetim-kaydi', eylem, kullanici, sayfa] as const,
   /** Kullanıcının e-posta ve takvim bağlantıları. */
   crmBaglantilar: () => ['crm', 'baglantilar'] as const,
+  crmRehber: (tur: string) => ['crm', 'rehber', tur] as const,
   crmTelefonTakvimi: () => ['crm', 'telefon-takvimi'] as const,
   /** Yapay zekâ ayar ekranının bütün anahtarları bu önekle başlar. Yazma sonrası bu önek yenilenir. */
   yapayZeka: () => ['yapay-zeka'] as const,

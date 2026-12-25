@@ -424,6 +424,25 @@ Yönetici bu adresi Google ya da Microsoft hesabına ekler.
 - Microsoft'taki değişiklik hemen CRM'e gelir. Bunun için site internetten `https` ile açılmalıdır.
 - Kişi iPhone, Mac, Android ya da Windows takvimine aynı Google ya da Microsoft hesabını ekler. O zaman bu takvimler de iki yönlü çalışır.
 
+### Kişi eşitlemesi
+
+Kullanıcı CRM kişilerini Google ya da Microsoft rehberiyle eşitler. Yönetici önce iki kayıt açar.
+
+1. Google ya da Microsoft hesabında takvim için açtığınız uygulamayı kullanın.
+2. Uygulamaya aşağıdaki kişi iznini ekleyin.
+3. Sitede yeni bir `Connected App` kaydı açın. Takvim kaydını değiştirmeyin.
+4. Kayda aynı istemci kimliğini, gizli anahtarı ve adresleri yazın. “Scopes” tablosuna aşağıdaki izinleri yazın.
+5. “SP Eposta Ayarlari” kaydını açın. Kaydı “Google Kişiler bağlantısı” ya da “Microsoft Kişiler bağlantısı” alanında seçin ve kaydedin.
+6. Backend dönüş adresini `Connected App` kaydının “Redirect URI” alanına yazar. Bu adresi Google ya da Microsoft hesabına ekleyin.
+
+| Sağlayıcı | “Scopes” tablosundaki izinler | Ek ayar |
+|---|---|---|
+| Google | `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/contacts` | Google Cloud'da “People API” açık olmalıdır. |
+| Microsoft | `offline_access`, `User.Read`, `Contacts.ReadWrite` | İzinler “Delegated” türünde olmalıdır. |
+
+- Google kişi iznini hassas sayar. Uygulama doğrulanana kadar yalnız test kullanıcıları bağlanır.
+- Zamanlanmış iş kurulmaz.
+
 ## 6d. ERPNext randevu kaydı
 
 Demo ve kurulum randevusu ERPNext'in `Appointment` tablosuna da yazılır. Bunun için sitede ERPNext gerekir.

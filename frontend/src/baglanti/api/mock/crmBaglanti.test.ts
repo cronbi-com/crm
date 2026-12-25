@@ -54,7 +54,7 @@ afterEach(() => {
 afterAll(() => sunucu.close());
 
 describe('CRM örnek API: bağlantıların durumu', () => {
-  it('ortak dört bağlantısını durum cümlesiyle görür', async () => {
+  it('ortak bağlantılarını durum cümlesiyle görür', async () => {
     ornekRolSec('ortak');
     const veri = await liste();
     expect(veri?.cumle).toBe('Henüz bağlı hesabınız yok.');
@@ -73,6 +73,20 @@ describe('CRM örnek API: bağlantıların durumu', () => {
         'microsoft-takvim',
         'Microsoft Takvim',
         'takvim',
+        'kurulmadi',
+        'Yöneticiniz bu bağlantıyı henüz kurmadı.',
+      ],
+      [
+        'google-kisiler',
+        'Google Kişiler',
+        'kisi',
+        'bagli-degil',
+        'Google Kişiler hesabınız bağlı değil.',
+      ],
+      [
+        'microsoft-kisiler',
+        'Microsoft Kişiler',
+        'kisi',
         'kurulmadi',
         'Yöneticiniz bu bağlantıyı henüz kurmadı.',
       ],
@@ -105,6 +119,16 @@ describe('CRM örnek API: bağlantıların durumu', () => {
         'microsoft-takvim',
         false,
         'Microsoft Takvim bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın.',
+      ],
+      [
+        'google-kisiler',
+        true,
+        'Google Kişiler bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir.',
+      ],
+      [
+        'microsoft-kisiler',
+        false,
+        'Microsoft Kişiler bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın.',
       ],
     ]);
     for (const rol of ['muhasebe', 'operasyon', 'ag-lideri', 'ortak'] as const) {
