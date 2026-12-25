@@ -250,6 +250,10 @@ paths:
     $ref: ./paths/crm.yaml#/takvim
   /crm/zaman-cizelgesi:
     $ref: ./paths/crm.yaml#/zaman_cizelgesi
+  /crm/durum-gruplari:
+    $ref: ./paths/crm.yaml#/durum_gruplari
+  /crm/adaylar/{kod}/durum:
+    $ref: ./paths/crm.yaml#/aday_durumu
   /crm/adaylar/{kod}/donustur:
     $ref: ./paths/crm.yaml#/aday_donustur
   /crm/hareketler:
@@ -1199,6 +1203,26 @@ components:
       $ref: ./schemas/crm.yaml#/CrmGrup
     CrmGrupListesi:
       $ref: ./schemas/crm.yaml#/CrmGrupListesi
+    CrmAdayAdimi:
+      $ref: ./schemas/crm.yaml#/CrmAdayAdimi
+    CrmDurumGrubuKodu:
+      $ref: ./schemas/crm.yaml#/CrmDurumGrubuKodu
+    CrmDurumSorusu:
+      $ref: ./schemas/crm.yaml#/CrmDurumSorusu
+    CrmDurum:
+      $ref: ./schemas/crm.yaml#/CrmDurum
+    CrmDurumGrubu:
+      $ref: ./schemas/crm.yaml#/CrmDurumGrubu
+    CrmKonu:
+      $ref: ./schemas/crm.yaml#/CrmKonu
+    CrmDurumKatalogu:
+      $ref: ./schemas/crm.yaml#/CrmDurumKatalogu
+    CrmDurumCevaplari:
+      $ref: ./schemas/crm.yaml#/CrmDurumCevaplari
+    CrmDurumSecimi:
+      $ref: ./schemas/crm.yaml#/CrmDurumSecimi
+    CrmAdayKonusu:
+      $ref: ./schemas/crm.yaml#/CrmAdayKonusu
     CrmAdayHuniAdimi:
       $ref: ./schemas/crm.yaml#/CrmAdayHuniAdimi
     CrmAdayHunisi:

@@ -1108,11 +1108,12 @@ class TestListeGorunumleri(YonetimTesti):
         self.assertEqual(
             [[g["kod"], g["ad"], g["sayi"]] for g in aday["gruplar"]],
             [
-                ["yeni", "Yeni", 2],
-                ["gorusuluyor", "Görüşülüyor", 3],
-                ["uygun", "Uygun", 1],
-                ["kayip", "Kayıp", 1],
-                ["donustu", "Fırsata dönüştü", 0],
+                ["arama", "Arama", 2],
+                ["ilgi", "İlgi", 3],
+                ["tanisma", "Kurulum", 1],
+                ["abonelik", "Abonelik", 0],
+                ["firsat", "Fırsat", 0],
+                ["kapali", "Kapalı", 1],
             ],
         )
         self.assertEqual(aday["gruplar"][2]["kayit_kodlari"], ["ADY-0003"])
@@ -1135,22 +1136,24 @@ class TestListeGorunumleri(YonetimTesti):
             hata = self.hata(400, gorunum.gruplar, liste)
             self.assertEqual([hata.kod, hata.mesaj], ["liste-gecersiz", "Liste listedeki değerlerden biri olmalı."])
 
-    def test_aday_hunisinde_sayilari_ve_gecis_oranlarini_verir_kayip_adayi_ilk_adimda_sayar(self):
+    def test_aday_hunisinde_sayilari_ve_gecis_oranlarini_verir(self):
         huni = gorunum.aday_hunisi(self.b)
         self.assertEqual(
             [[a["kod"], a["ad"], a["ulasan_sayisi"], a["gecis_orani"]] for a in huni["adimlar"]],
             [
-                ["yeni", "Yeni", 7, None],
-                ["gorusuluyor", "Görüşülüyor", 4, 0.5714],
-                ["uygun", "Uygun", 1, 0.25],
-                ["donustu", "Fırsata dönüştü", 0, 0],
+                ["aday", "Aday", 7, None],
+                ["gorusuldu", "Görüşüldü", 5, 0.7143],
+                ["ilgileniyor", "İlgileniyor", 1, 0.2],
+                ["tanisma", "Yayında", 0, 0],
+                ["ucretli", "Ücretli", 0, None],
             ],
         )
         self.assertEqual([huni["kayip_sayisi"], huni["donusum_orani"]], [1, 0])
         govde = {"alanlar": {"firsat_adi": "Şahin paket", "tutar": 1000}, "surum": self.surum("ADY-0003")}
         kayitlar.aday_donustur(self.b, "ADY-0003", govde)
         sonra = gorunum.aday_hunisi(self.b)
-        self.assertEqual([sonra["adimlar"][-1]["ulasan_sayisi"], sonra["adimlar"][-1]["gecis_orani"]], [1, 1])
+        # Fırsata dönüşen aday ilgilenen adaydır. Kurulum ve ödeme ayrı durumlardır.
+        self.assertEqual([a["ulasan_sayisi"] for a in sonra["adimlar"]], [7, 5, 1, 0, 0])
         self.assertEqual(sonra["donusum_orani"], 0.1429)
 
     def test_adaylari_kaynak_ve_duruma_kurumlari_sektor_ve_sehre_gore_sayar(self):
@@ -1159,25 +1162,26 @@ class TestListeGorunumleri(YonetimTesti):
         self.assertEqual(
             aday["sutunlar"],
             [
-                {"kod": "yeni", "ad": "Yeni"},
-                {"kod": "gorusuluyor", "ad": "Görüşülüyor"},
-                {"kod": "uygun", "ad": "Uygun"},
-                {"kod": "kayip", "ad": "Kayıp"},
-                {"kod": "donustu", "ad": "Fırsata dönüştü"},
+                {"kod": "arama", "ad": "Arama"},
+                {"kod": "ilgi", "ad": "İlgi"},
+                {"kod": "tanisma", "ad": "Kurulum"},
+                {"kod": "abonelik", "ad": "Abonelik"},
+                {"kod": "firsat", "ad": "Fırsat"},
+                {"kod": "kapali", "ad": "Kapalı"},
             ],
         )
         self.assertEqual(
             [[s["ad"], [h["sayi"] for h in s["hucreler"]], s["toplam"]] for s in aday["satirlar"]],
             [
-                ["Web formu", [2, 0, 0, 0, 0], 2],
-                ["Tavsiye", [0, 1, 0, 1, 0], 2],
-                ["Fuar", [0, 1, 1, 0, 0], 2],
-                ["Telefon", [0, 1, 0, 0, 0], 1],
-                ["Diğer", [0, 0, 0, 0, 0], 0],
+                ["Web formu", [2, 0, 0, 0, 0, 0], 2],
+                ["Tavsiye", [0, 1, 0, 0, 0, 1], 2],
+                ["Fuar", [0, 1, 1, 0, 0, 0], 2],
+                ["Telefon", [0, 1, 0, 0, 0, 0], 1],
+                ["Diğer", [0, 0, 0, 0, 0, 0], 0],
             ],
         )
-        self.assertEqual(aday["satirlar"][0]["hucreler"][0], {"sutun": "yeni", "sayi": 2})
-        self.assertEqual([h["sayi"] for h in aday["sutun_toplamlari"]], [2, 3, 1, 1, 0])
+        self.assertEqual(aday["satirlar"][0]["hucreler"][0], {"sutun": "arama", "sayi": 2})
+        self.assertEqual([h["sayi"] for h in aday["sutun_toplamlari"]], [2, 3, 1, 0, 0, 1])
         kurum = gorunum.sayim(self.b, "kurum")
         self.assertEqual([kurum["satir_basligi"], kurum["sutun_basligi"], kurum["toplam"]], ["Sektör", "Şehir", 4])
         self.assertEqual(next(s for s in kurum["satirlar"] if s["ad"] == "Mobilya")["toplam"], 1)

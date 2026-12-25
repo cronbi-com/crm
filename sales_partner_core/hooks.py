@@ -75,7 +75,11 @@ _KOD_VE_SAHIP = {
     "before_insert": ["sales_partner_core.crm.kodlar.kod_ver", "sales_partner_core.crm.proje_izni.sahip_yaz"],
 }
 doc_events = {
-    "CRM Lead": {**_KOD_VE_SAHIP, "before_rename": _ADLANDIRMA},
+    "CRM Lead": {
+        **_KOD_VE_SAHIP,
+        "validate": "sales_partner_core.crm.aday_durumu.durum_alanlarini_koru",
+        "before_rename": _ADLANDIRMA,
+    },
     # Kazanılan fırsat hakediş modülüne müşteri olarak kaydedilir. Hakediş satırı ödemeden doğar.
     # Satışı kapatan ortak fırsatın sahibidir (`deal_owner`), kaydı giren kişi değildir.
     "CRM Deal": {

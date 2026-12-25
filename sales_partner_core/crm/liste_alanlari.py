@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.bicim import tr_anahtar
-from sales_partner_core.crm import liste_suzgeci
+from sales_partner_core.crm import durum_gruplari, liste_suzgeci
 from sales_partner_core.crm.depo import BELIRTILMEDI, Depo
 from sales_partner_core.crm.sabitler import (
     ADAY_DURUM_ADLARI,
@@ -33,14 +33,25 @@ KAYIT_TURU_ADLARI = {"aday": "Aday", "firsat": "Fırsat", "kisi": "Kişi", "kuru
 SLA_ADLARI = {"gecti": "Süresi geçti", "yaklasiyor": "Süresi yaklaşıyor", "zamaninda": "Süresi var", "yok": "Süre sayılmıyor"}
 BEKLEYEN_ADLARI = {"biz": "Sıra bizde", "musteri": "Sıra müşteride", "yok": "Bekleyen iş yok"}
 
+# Seçenekleri projenin durum listesinden gelen alan. "Demo" ve "Kurulum" gibi adlar projeye göre değişir.
+GRUPTAN = "gruptan"
+
 # Liste -> alanlar: (alan, ad, tür, seçenekler, ilk açılışta görünür mü).
 ALANLAR = {
     "aday": (
         ("ad", "Aday", "metin", None, True),
         ("kurum_adi", "Kurum", "metin", None, True),
-        ("durum", "Durum", "secim", ADAY_DURUM_ADLARI, True),
+        ("adim", "Durum", "secim", GRUPTAN, True),
         ("siradaki_is_tarihi", "Sıradaki iş", "tarih", None, True),
         ("sahip_adi", "Sorumlu", "secim", SATIRDAN, True),
+        ("arama", "Arama", "secim", GRUPTAN, False),
+        ("eposta_durumu", "Tanıtım e-postası", "secim", GRUPTAN, False),
+        ("ilgi", "İlgi", "secim", GRUPTAN, False),
+        ("tanisma", "Kurulum", "secim", GRUPTAN, False),
+        ("abonelik", "Abonelik", "secim", GRUPTAN, False),
+        ("konu", "İlgi konusu", "secim", GRUPTAN, False),
+        ("neden", "Kapanma nedeni", "secim", GRUPTAN, False),
+        ("durum", "Genel durum", "secim", ADAY_DURUM_ADLARI, False),
         ("kaynak", "Kaynak", "secim", KAYNAK_ADLARI, False),
         ("telefon", "Telefon", "metin", None, False),
         ("eposta", "E-posta", "metin", None, False),
@@ -112,12 +123,19 @@ def liste_gecersiz() -> ApiHatasi:
 
 def tanimlar(d: Depo, liste: str) -> dict[str, dict]:
     """Listenin alanları: alan adı -> tanım. Satırdan toplanan seçenekler burada boştur."""
+
+    def secenek_adlari(alan: str, secenekler) -> dict:
+        if secenekler == GRUPTAN:
+            return durum_gruplari.adlar(d.b.proje, alan)
+        return secenekler if isinstance(secenekler, dict) else {}
+
     sonuc = {
         alan: {
             "alan": alan,
-            "ad": ad,
+            # Bu sütunun adı projeye göre değişir: Segika'da "Demo", iStoc'ta "Kurulum".
+            "ad": durum_gruplari.grup(d.b.proje, "tanisma")["ad"] if alan == "tanisma" else ad,
             "tur": tur,
-            "secenekler": [{"kod": k, "ad": a} for k, a in secenekler.items()] if isinstance(secenekler, dict) else [],
+            "secenekler": [{"kod": k, "ad": a} for k, a in secenek_adlari(alan, secenekler).items()],
             "varsayilan": varsayilan,
             "ozel": False,
             "_satirdan": secenekler == SATIRDAN,

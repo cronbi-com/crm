@@ -82,6 +82,19 @@ export function useRapor() {
         })),
       [rapor, t],
     ),
+    konular: useMemo(
+      () =>
+        (rapor?.aday_konulari ?? []).map((k) => ({
+          kod: k.kod,
+          ad: k.ad,
+          sayiCumlesi: t('crm:rapor.konu.sayi', { aday: sayi(k.aday_sayisi) }),
+          randevuCumlesi: t('crm:rapor.konu.randevu', {
+            randevu: sayi(k.randevu_sayisi),
+            ucretli: sayi(k.ucretli_sayisi),
+          }),
+        })),
+      [rapor, t],
+    ),
     kayipNedenleri: useMemo(
       () =>
         (rapor?.kayip_nedenleri ?? []).map((n) => ({

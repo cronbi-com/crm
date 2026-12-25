@@ -318,7 +318,7 @@ class TestBugunOrtak(OzetTesti):
         adaylar = [[s["tur"], s["baslik"], s["kayit_adi"], s["durum_cumlesi"]] for s in b["satirlar"] if s["tur"] == "aday"]
         self.assertEqual(adaylar, [["aday", "Gül Aydın", "Aydın Oyuncak", "Dün geldi."]])
         self.assertEqual(b["cumle"], f"Dünden beri {b['toplam']} yeni kayıt geldi.")
-        self.assertEqual(b["tumu"]["arama"], {"durum": "yeni"})
+        self.assertEqual(b["tumu"]["arama"], {"adim": "arama"})
         # Dün gelen aday bugün ağ liderine atanır. Aday hem yeni hem yeni atanmış olur. Satır tektir.
         aday = self.govde(SAHIP, "crm/adaylar/ADY-0005")["aday"]
         self.yaz(SAHIP, "PATCH", "crm/adaylar/ADY-0005", {"sahip_kodu": "istoc-cozum-03", "surum": aday["surum"]}, 200)

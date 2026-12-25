@@ -193,6 +193,33 @@
     "kayip": "Kayıp",
     "donustu": "Fırsata dönüştü"
   },
+  "durumGrubu": {
+    "etiket": "{{grup}}: {{durum}}",
+    "yol": "Müşterinin yolu",
+    "bitti": "Bu adım bitti.",
+    "kapali": "Bu adım şimdi açılmaz.",
+    "simdiki": "Şimdiki durum",
+    "kilitli": "Müşteri aranmak istemiyor. Kaydı yalnız yönetim yeniden açar.",
+    "kaydet": "“{{durum}}” yapın",
+    "eposta": "Tanıtım e-postası: {{durum}}",
+    "soyleyin": "Müşteriye şunu söyleyin: “{{cumle}}”",
+    "adim": {
+      "arama": "Arama",
+      "ilgi": "İlgi",
+      "tanisma": "Kurulum",
+      "abonelik": "Abonelik",
+      "firsat": "Fırsat",
+      "kapali": "Kapalı"
+    },
+    "soru": {
+      "gun": "Gün",
+      "saat": "Saat",
+      "konu": "İlgisini çeken konu",
+      "neden": "Neden",
+      "telefon": "Yeni telefon numarası",
+      "telefonOrnegi": "+90 555 000 00 00"
+    }
+  },
   "parca": {
     "dahaFazla": "Daha fazla gösterin ({{sayi}} kayıt kaldı)"
   },
@@ -252,8 +279,9 @@
     "pano": {
       "etiket": "Aday durumları",
       "sayi": "Bu durumda {{sayi}} aday var.",
-      "surukle": "Adayı fareyle başka durumun üstüne sürükleyip bırakabilirsiniz.",
-      "tasindi": "Adayın durumunu “{{durum}}” yaptınız."
+      "surukle": "Adayı fareyle başka sütuna sürükleyip bırakabilirsiniz.",
+      "tasindi": "Adayın durumunu “{{durum}}” yaptınız.",
+      "sayfadanSecin": "Bu sütun yeni bilgi ister. Adayı açın ve durumu orada seçin."
     },
     "tablo": {
       "baslik": "Adaylar",
@@ -274,11 +302,11 @@
       "ulasan": "{{sayi}} aday bu adıma ulaştı.",
       "gecis": "Önceki adımdaki adayların {{oran}} kadarı bu adıma geçti.",
       "donusum": "Adayların {{oran}} kadarı fırsata dönüştü.",
-      "kayip": "{{sayi}} aday kaybedildi.",
-      "kayipYok": "Kaybedilen aday yok.",
-      "grafikOzeti": "{{ilkSayi}} aday ilk adıma ulaştı. {{sonSayi}} aday fırsata dönüştü.",
+      "kayip": "{{sayi}} adayın kaydı kapandı.",
+      "kayipYok": "Kaydı kapanan aday yok.",
+      "grafikOzeti": "{{ilkSayi}} aday ilk adıma ulaştı. {{sonSayi}} aday ücretli müşteri oldu.",
       "bos": "Hunide gösterilecek aday yok.",
-      "bilgi": "Kayıp aday yalnız ilk adımda sayılır."
+      "bilgi": "Kaydı kapanan aday, ulaştığı son adıma kadar sayılır."
     },
     "sayim": {
       "bolge": "Aday özet tablosu, yatay kayar",
@@ -300,7 +328,8 @@
     "sorumluEtiketi": "Satış temsilcisini seçin",
     "sorumluYardimi": "Müşteri satın alırsa hakediş bu kişiye yazılır.",
     "sorumluDegisti": "Satış temsilcisini değiştirdiniz.",
-    "ihtiyac": "Adayın ihtiyacı şu: {{ihtiyac}}"
+    "ihtiyac": "Adayın ihtiyacı şu: {{ihtiyac}}",
+    "aramayin": "Müşteri aranmak istemiyor. Bu müşteriyi aramayın."
   },
   "alan": {
     "kurum": "Kurum",
@@ -894,6 +923,13 @@
       "sayi": "Bu neden {{sayi}} fırsat kaybettirdi.",
       "tutar": "Bu fırsatların toplamı {{tutar}}.",
       "bos": "Kaybedilen fırsat yok."
+    },
+    "konu": {
+      "baslik": "Müşterinin ilgisini çeken konular",
+      "bos": "Henüz seçilen konu yok.",
+      "liste": "Konular",
+      "sayi": "{{aday}} aday bu konuyla ilgilendi.",
+      "randevu": "{{randevu}} aday randevu verdi. {{ucretli}} aday ödeme yaptı."
     }
   },
   "teklif": {

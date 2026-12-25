@@ -16,7 +16,7 @@ import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
 import {
-  ADAY_ETIKETI,
+  ADIM_ETIKETI,
   adayDurumAdi,
   adayDurumuCoz,
   SECILEBILIR_ADAY_DURUMLARI,
@@ -24,6 +24,7 @@ import {
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { Bilgiler, Bolum, Iletisim, IsBilgisi } from '../ortak/parcalar';
 import type { Aday } from '../sorgular';
+import { DurumSecici } from './DurumSecici';
 import { useAday, type AdayModeli } from './useAday';
 
 function kaynakAdi(t: TFunction, kaynak: Aday['kaynak']): string {
@@ -51,7 +52,7 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
       <IkiSutun
         yan={
           <>
-            {model.donustu || !model.izin.yazabilir ? null : (
+            {!CRM_KIPI || model.donustu || !model.izin.yazabilir ? null : (
               <Bolum baslik={t('crm:aday.durumBasligi')}>
                 <MarkaliSecim
                   etiket={t('crm:aday.durumEtiketi')}
@@ -66,19 +67,26 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
                     label: adayDurumAdi(t, durum),
                   }))}
                 />
-                {model.izin.sorumluAtayabilir && model.sorumlular.length > 0 ? (
-                  <MarkaliSecim
-                    etiket={t('crm:aday.sorumluEtiketi')}
-                    value={aday.sahip_kodu}
-                    disabled={model.durumBekliyor}
-                    onChange={(deger) => model.sorumluDegistir(deger)}
-                    options={model.sorumlular.map((s) => ({ value: s.kod, label: s.ad }))}
-                  />
-                ) : null}
-                {!CRM_KIPI && model.izin.sorumluAtayabilir && model.sorumlular.length > 0 ? (
+                <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
+              </Bolum>
+            )}
+            {model.donustu ||
+            !model.izin.sorumluAtayabilir ||
+            model.sorumlular.length === 0 ? null : (
+              <Bolum baslik={t('crm:alan.sorumlu')}>
+                <MarkaliSecim
+                  etiket={t('crm:aday.sorumluEtiketi')}
+                  value={aday.sahip_kodu}
+                  disabled={model.durumBekliyor}
+                  onChange={(deger) => model.sorumluDegistir(deger)}
+                  options={model.sorumlular.map((s) => ({ value: s.kod, label: s.ad }))}
+                />
+                {!CRM_KIPI ? (
                   <p className={stiller.ikincilCumle}>{t('crm:aday.sorumluYardimi')}</p>
                 ) : null}
-                <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
+                {CRM_KIPI ? null : (
+                  <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
+                )}
               </Bolum>
             )}
 
@@ -127,7 +135,7 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
             <p className={stiller.cumle}>{t('crm:aday.ihtiyac', { ihtiyac: aday.ihtiyac })}</p>
           ) : null}
           <div className={stiller.etiketler}>
-            <DurumEtiketi durum={ADAY_ETIKETI[aday.durum]} metin={model.durumMetni} />
+            <DurumEtiketi durum={ADIM_ETIKETI[aday.adim]} metin={model.durumMetni} />
           </div>
           {model.suruyor ? (
             <IsBilgisi
@@ -137,15 +145,19 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
             />
           ) : null}
           <Iletisim
-            telefon={model.telefon}
-            eposta={model.eposta}
+            telefon={model.aramayin ? null : model.telefon}
+            eposta={model.aramayin ? null : model.eposta}
             araMetni={t('crm:aday.ara')}
             epostaMetni={t('crm:aday.eposta')}
-            telefonYokMetni={t('crm:aday.telefonYok')}
+            telefonYokMetni={model.aramayin ? t('crm:aday.aramayin') : t('crm:aday.telefonYok')}
           />
         </section>
 
         {model.donustu ? <BilgiKutusu>{t('crm:aday.donustu')}</BilgiKutusu> : null}
+
+        {CRM_KIPI || !model.izin.yazabilir ? null : (
+          <DurumSecici aday={aday} personel={model.personel} />
+        )}
 
         <KayitIslemleri
           kayitTuru="aday"

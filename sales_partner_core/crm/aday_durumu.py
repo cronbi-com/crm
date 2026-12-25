@@ -1,0 +1,269 @@
+"""Adayın durumunu değiştiren uçlar: `GET /crm/durum-gruplari` ve `POST /crm/adaylar/<kod>/durum`.
+
+Kişi yalnız bir durum seçer. Geri kalan işi CRM yapar:
+- Seçilen durum gün soruyorsa o güne görev açar. Önceki durumun açtığı görevi kapatır.
+- Kaydın genel durumunu yazar. Raporlar ve Frappe CRM masası genel durumu okur.
+- Demo ya da kurulum planlanınca projenin yönetimine bildirim yazar.
+- Seçimi kaydın geçmişine ve denetim kaydına yazar.
+
+"Aramayın" diyen müşterinin kaydını yalnız yönetim yeniden açar. Bu kayda tanıtım e-postası gitmez.
+Grupların kuralları `durum_gruplari.py` dosyasındadır.
+"""
+
+import datetime
+import re
+
+import frappe
+
+from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.bicim import gun_metni
+from sales_partner_core.crm import bildirim, durum_gruplari, kayitlar
+from sales_partner_core.crm.denetim import denetim_yaz
+from sales_partner_core.crm.depo import Depo
+from sales_partner_core.crm.yetki import yazma_izni
+
+SAAT = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+CEVAPLAR = ("tarih", "saat", "konu", "neden", "telefon")
+EKSIK_CUMLELERI = {
+    "tarih": "Günü seçin.",
+    "saat": "Saati seçin.",
+    "neden": "Nedeni seçin.",
+}
+# Planlanan demoyu ve kurulumu bu roller öğrenir.
+HABER_ROLLERI = ("sahip", "operasyon")
+
+
+def alan_hatasi(mesaj: str) -> ApiHatasi:
+    return ApiHatasi(400, "alan-gecersiz", mesaj)
+
+
+def katalog(b: Baglam) -> dict:
+    """Projenin durum grupları, konuları ve nedenleri. Ekran seçenekleri bu yanıttan çizer."""
+    k = durum_gruplari.katalog(durum_gruplari.kol(b.proje))
+    return {
+        "gruplar": k["gruplar"],
+        "konular": [{"kod": x["kod"], "ad": x["ad"], "cumle": x["cumle"]} for x in k["konular"]],
+        "nedenler": k["nedenler"],
+    }
+
+
+def gun_gecerli_mi(deger: str) -> bool:
+    try:
+        return datetime.date.fromisoformat(deger).isoformat() == deger
+    except ValueError:
+        return False
+
+
+def cevaplari_oku(b: Baglam, durum: dict, gelen: dict, bugun: str) -> dict:
+    """Durumun sorduğu bilgileri okur ve denetler. Sorulmayan bilgi kabul edilmez."""
+    sorular = {s["alan"]: s["zorunlu"] for s in durum["sorular"]}
+    cevap = {ad: deger.strip() if isinstance(deger, str) else deger for ad, deger in gelen.items() if deger not in (None, "")}
+    if not set(cevap) <= set(sorular):
+        raise alan_hatasi("Bu durum gönderdiğiniz bilgiyi sormaz.")
+    if not all(isinstance(deger, str) for deger in cevap.values()):
+        raise alan_hatasi("Bilgileri metin olarak gönderin.")
+    for alan, zorunlu in sorular.items():
+        if zorunlu and not cevap.get(alan):
+            raise alan_hatasi(EKSIK_CUMLELERI[alan])
+    if cevap.get("saat") and not cevap.get("tarih"):
+        raise alan_hatasi(EKSIK_CUMLELERI["tarih"])
+    if cevap.get("tarih"):
+        if not gun_gecerli_mi(cevap["tarih"]):
+            raise alan_hatasi("Gün takvimde yok. Günü düzeltin.")
+        if cevap["tarih"] < bugun:
+            raise alan_hatasi("Gün bugünden önce olamaz.")
+    if cevap.get("saat") and not SAAT.fullmatch(cevap["saat"]):
+        raise alan_hatasi("Saati 14:30 gibi yazın.")
+    if cevap.get("konu") and not durum_gruplari.konu(b.proje, cevap["konu"]):
+        raise alan_hatasi("Konuyu listeden seçin.")
+    if cevap.get("neden") and not durum_gruplari.neden(b.proje, cevap["neden"]):
+        raise alan_hatasi("Nedeni listeden seçin.")
+    if cevap.get("telefon"):
+        try:
+            frappe.utils.validate_phone_number_with_country_code(cevap["telefon"], "mobile_no")
+        except frappe.ValidationError:
+            frappe.clear_messages()
+            raise alan_hatasi("Telefonu ülke koduyla yazın. Örnek: +90 555 000 00 00.") from None
+    return {ad: cevap.get(ad) for ad in CEVAPLAR}
+
+
+def gorev_bilgisi(b: Baglam, grup: str, durum: str, cevap: dict, bugun: str) -> tuple[str, str] | None:
+    """Durumun açtığı görev: `(başlık, gün)`. Durum görev açmıyorsa `None` döner."""
+    if durum == "acmadi":
+        return "Müşteriyi yeniden arayın.", durum_gruplari.sonraki_is_gunu(bugun)
+    if durum == "gelmedi":
+        return "Müşteriden yeni gün isteyin.", bugun
+    if not cevap["tarih"]:
+        return None
+    if grup == "tanisma":
+        baslik = "Demoyu yapın." if durum_gruplari.kol(b.proje) == "segika" else "Kurulum görüşmesini yapın."
+    else:
+        baslik = {
+            "denemede": "Deneme bugün bitiyor. Müşteriyi arayın.",
+            "karar-bekliyor": "Müşterinin kararını sorun.",
+        }.get(durum, "Müşteriyi yeniden arayın.")
+    return f"{baslik} Saat {cevap['saat']}." if cevap["saat"] else baslik, cevap["tarih"]
+
+
+def eski_gorevleri_kapat(d: Depo, a: dict, kapandi: bool) -> None:
+    """Önceki durumun açtığı görevleri kapatır. Kişinin kendi yazdığı göreve dokunmaz.
+
+    Kayıt kapandıysa iş yapılmamıştır. O zaman görev tamamlanmış sayılmaz, iptal edilir.
+    """
+    # Sistem işi: aday yukarıda yazma izninden geçti. Görevleri durum seçimi açmıştı.
+    for g in frappe.get_all(
+        "CRM Task",
+        filters={
+            "reference_doctype": "CRM Lead",
+            "reference_docname": a["_ad"],
+            "sp_durum_gorevi": 1,
+            "status": ("not in", ("Done", "Canceled")),
+        },
+        fields=["name", "sp_kod"],
+        limit=100,
+    ):
+        belge = frappe.get_doc("CRM Task", g.name)
+        belge.status = "Canceled" if kapandi else "Done"
+        belge.sp_tamamlanma = None if kapandi else d.bugun
+        belge.save(ignore_permissions=True)
+        bildirim.gorev_hatirlatmasini_kapat(g.sp_kod)
+
+
+def _gorev_ac(a: dict, baslik: str, gun: str) -> None:
+    frappe.get_doc(
+        {
+            "doctype": "CRM Task",
+            "title": baslik,
+            "due_date": f"{gun} 00:00:00",
+            "status": "Todo",
+            "reference_doctype": "CRM Lead",
+            "reference_docname": a["_ad"],
+            "sp_hatirlatma": 1,
+            "sp_durum_gorevi": 1,
+        }
+    ).insert(ignore_permissions=True)
+
+
+def _yonetime_haber_ver(b: Baglam, a: dict, cevap: dict) -> None:
+    ne = "demosu" if durum_gruplari.kol(b.proje) == "segika" else "kurulum görüşmesi"
+    # Sistem işi: profil tablosu iç eşlemedir. Yalnız projenin yönetimi okunur.
+    for kullanici in frappe.get_all(
+        "SP Kullanici Profili", filters={"proje": b.proje, "rol": ("in", HABER_ROLLERI)}, pluck="kullanici"
+    ):
+        if frappe.db.get_value("User", kullanici, "enabled"):
+            bildirim.bildirim_ekle(
+                b,
+                kullanici,
+                "atama",
+                f"“{a['ad']}” adlı adayın {ne} {gun_metni(cevap['tarih'])} günü saat {cevap['saat']} için planlandı.",
+                "aday",
+                a["kod"],
+            )
+
+
+def _ozet(b: Baglam, cevap: dict) -> str | None:
+    """Geçmişteki olayın altına yazılan cümleler."""
+    cumleler = []
+    if cevap["tarih"]:
+        saat = f" saat {cevap['saat']}" if cevap["saat"] else ""
+        cumleler.append(f"Seçilen gün {gun_metni(cevap['tarih'])}{saat}.")
+    if cevap["konu"]:
+        cumleler.append(f"Müşterinin ilgisini “{durum_gruplari.konu(b.proje, cevap['konu'])['ad']}” konusu çekti.")
+    if cevap["neden"]:
+        cumleler.append(f"Müşterinin nedeni “{durum_gruplari.neden(b.proje, cevap['neden'])['ad']}” oldu.")
+    if cevap["telefon"]:
+        cumleler.append("Yeni numara yazıldı.")
+    return " ".join(cumleler) or None
+
+
+def _denetle(b: Baglam, a: dict, grup: str, durum: str) -> None:
+    if a["arama"] == "aramayin":
+        if not b.personel:
+            raise ApiHatasi(403, "aramayin", "Bu müşteri aranmak istemiyor. Kaydı yalnız yönetim yeniden açar.")
+        if grup != "arama":
+            raise ApiHatasi(409, "aramayin", "Bu müşteri aranmak istemiyor. Önce Arama durumunu değiştirin.")
+    elif a["durum"] == "donustu" and grup != "abonelik" and (grup, durum) != ("arama", "aramayin"):
+        raise ApiHatasi(409, "durum-uygun-degil", "Bu aday fırsata dönüştü. Yalnız Abonelik durumunu değiştirebilirsiniz.")
+
+
+def durum_yaz(b: Baglam, kod: str, govde) -> dict:
+    """Adayın bir grubunda yeni durum seçer. Yanıt adayın güncel ayrıntısıdır."""
+    yazma_izni(b, "kayit")
+    govde = kayitlar.nesne(govde)
+    d = Depo(b)
+    a = kayitlar.bul_ya_da_404(d, "aday", kod)
+    grup_kodu, durum_kodu = govde.get("grup"), govde.get("durum")
+    grup = durum_gruplari.grup(b.proje, grup_kodu)
+    if grup and grup["otomatik"]:
+        raise ApiHatasi(400, "durum-gecersiz", "E-posta durumunu CRM kendisi değiştirir.")
+    durum = durum_gruplari.durum(b.proje, grup_kodu, durum_kodu) if grup else None
+    if not durum:
+        raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
+    cevap = cevaplari_oku(b, durum, kayitlar.nesne(govde.get("cevaplar")), d.bugun)
+    _denetle(b, a, grup_kodu, durum_kodu)
+    belge = kayitlar.kilitli_belge("CRM Lead", a["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(a["_sahip"]))
+
+    yeni = durum_gruplari.degistir(
+        b.proje, a, grup_kodu, durum_kodu, konu=cevap["konu"], neden=cevap["neden"], telefon=cevap["telefon"]
+    )
+    # E-posta durumunu CRM yazar. O an gelen yanıt burada eski değerle ezilmez.
+    for ad in durum_gruplari.SAKLANANLAR:
+        if ad != "eposta_durumu":
+            belge.set(f"sp_{ad}", yeni[ad])
+    belge.flags.sp_durum_yazilir = True
+    if cevap["telefon"]:
+        belge.mobile_no = cevap["telefon"]
+    if grup_kodu != "arama" or durum_kodu in ("gorusuldu", "aramayin", "tekrar-aranacak"):
+        # Bu durumları müşteriyle konuşan kişi seçer.
+        belge.sp_son_temas = d.bugun
+    genel = durum_gruplari.genel_durum(b.proje, yeni)
+    if a["durum"] != "donustu" and genel != a["durum"]:
+        kayitlar.genel_durumu_yaz(d, belge, genel, not_=durum["ad"])
+    belge.save()
+
+    kapandi = durum["kapatir"]
+    eski_gorevleri_kapat(d, a, kapandi)
+    gorev = None if kapandi else gorev_bilgisi(b, grup_kodu, durum_kodu, cevap, d.bugun)
+    if gorev:
+        _gorev_ac(a, *gorev)
+    if (grup_kodu, durum_kodu) == ("tanisma", "planlandi"):
+        _yonetime_haber_ver(b, a, cevap)
+    kayitlar.hareket_yaz(
+        d, "aday", a, {"tur": "durum", "ek": durum["ad"], "grup": grup_kodu, "sonuc": durum_kodu, "ozet": _ozet(b, cevap)}
+    )
+    denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı adayın {grup['ad']} durumunu “{durum['ad']}” yaptı.", a)
+    d = Depo(b)
+    return kayitlar.aday_ayrintisi(d, kayitlar.bul_ya_da_404(d, "aday", kod))
+
+
+def durum_alanlarini_koru(belge, method=None) -> None:
+    """Durum alanlarını yalnız bu uygulama yazar. Frappe'nin kendi ucundan gelen değer kayda geçmez.
+
+    Salt okunur alanı Frappe yalnız ekranda korur. Bu kanca olmazsa "Aramayın" engeli ham istekle kalkar.
+    """
+    once = belge.get_doc_before_save()
+    if once is None or belge.flags.sp_durum_yazilir:
+        return
+    for ad in durum_gruplari.SAKLANANLAR:
+        belge.set(f"sp_{ad}", once.get(f"sp_{ad}"))
+
+
+# --- E-posta grubu: durumu CRM yazar -----------------------------------------------------
+
+
+def eposta_durumunu_yaz(aday_adi: str, durum: str, yalniz: tuple[str, ...] | None = None) -> None:
+    """Tanıtım e-postasının durumunu adaya yazar. `yalniz` verilirse yalnız bu durumlardan geçilir.
+
+    Kaydın sürümü değişmez. Kaydı o an düzenleyen kişi "kayıt değişti" uyarısı almaz.
+    """
+    if yalniz is not None and frappe.db.get_value("CRM Lead", aday_adi, "sp_eposta_durumu") not in yalniz:
+        return
+    frappe.db.set_value("CRM Lead", aday_adi, "sp_eposta_durumu", durum, update_modified=False)
+
+
+def tanitim_kapali_mi(tur: str, kayit: dict) -> bool:
+    """Müşteri "Aramayın" dedi mi? Fırsatta fırsatın adayına bakılır."""
+    if tur == "aday":
+        return kayit["arama"] == "aramayin"
+    aday = frappe.db.get_value("CRM Deal", kayit["_ad"], "lead")
+    return bool(aday) and frappe.db.get_value("CRM Lead", aday, "sp_arama") == "aramayin"

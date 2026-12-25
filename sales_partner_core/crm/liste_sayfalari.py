@@ -35,7 +35,7 @@ from pypika import Order
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import destek, kayitlar, liste_alanlari, liste_ozeti, sayfalama
+from sales_partner_core.crm import destek, durum_gruplari, kayitlar, liste_alanlari, liste_ozeti, sayfalama
 from sales_partner_core.crm.depo import BELIRTILMEDI, VARSAYILAN_KAYNAK, Depo, gun, tr_anahtar
 from sales_partner_core.crm.ozel_alan import degerleri_oku
 from sales_partner_core.crm.ozet_sorgulari import GOREV, Sorgular, dolu, kayit_adi, okuma_izni
@@ -169,23 +169,28 @@ def aday_dizini(d: Depo, s: Sorgular, is_gunu: bool = True) -> list[dict]:
     t, olcut = s.kapsam.kayit("CRM Lead")
     sorgu = frappe.qb.from_(t)
     alanlar = [t.name, t.sp_kod, t.lead_name, t.organization, t.status, t.converted]
+    alanlar += [t[f"sp_{ad}"] for ad in durum_gruplari.SAKLANANLAR]
     if is_gunu:
         gun = _sonraki_is("CRM Lead")
         sorgu = sorgu.left_join(gun).on(gun.kayit == t.name)
         alanlar.append(gun.gun)
     sorgu = sorgu.select(*alanlar).where(olcut)
     durumlar = d._aday_durum_kodu
-    return [
-        {
-            "_ad": x.name,
-            "kod": x.sp_kod,
-            "ad": x.lead_name or "",
-            "kurum_adi": x.organization or "",
-            "durum": "donustu" if x.converted else durumlar.get(x.status, "yeni"),
-            "gun": str(x.gun) if x.get("gun") else None,
-        }
-        for x in _en_yeniler(sorgu, t).run(as_dict=True)
-    ]
+    sonuc = []
+    for x in _en_yeniler(sorgu, t).run(as_dict=True):
+        durum = "donustu" if x.converted else durumlar.get(x.status, "yeni")
+        sonuc.append(
+            {
+                "_ad": x.name,
+                "kod": x.sp_kod,
+                "ad": x.lead_name or "",
+                "kurum_adi": x.organization or "",
+                "durum": durum,
+                **durum_gruplari.satir(d.b.proje, durum, durum_gruplari.ham(x)),
+                "gun": str(x.gun) if x.get("gun") else None,
+            }
+        )
+    return sonuc
 
 
 def _son_gorusmeler():
@@ -247,19 +252,24 @@ def gorusulmemis_aday_sayisi(b: Baglam) -> int:
     return frappe.qb.from_(t).select(Count(t.name)).where(kosul).run()[0][0]
 
 
-def aday_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None) -> dict:
+def aday_listesi(
+    b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None, adim: str | None = None
+) -> dict:
     """`GET /crm/adaylar`. Özet görünen bütün açık adayları sayar. Süzgece, aramaya ve sayfaya bağlı değildir."""
     if durum is not None and durum not in ADAY_DURUM_ADLARI:
         raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
+    if adim is not None and adim not in durum_gruplari.adlar(b.proje, "adim"):
+        raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
     istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
-    if istek is None and not kosul and not sirala:
+    if istek is None and not kosul and not sirala and adim is None:
         govde = kayitlar.aday_listesi(b, durum)
         govde["adaylar"] = [a for a in govde["adaylar"] if sayfalama.aramaya_uyar(aranan, a["ad"], a["kurum_adi"])]
         return govde
     d, s = _sorgular(b, "CRM Lead")
     suzgec = liste_alanlari.suzgec_oku(d, "aday", kosul, sirala)
     dizin = aday_suzgec_dizini(d, s) if suzgec else aday_dizini(d, s)
-    bulunan = _ara([a for a in dizin if durum is None or a["durum"] == durum], aranan, ("ad", "kurum_adi"), _is_sirasi)
+    secili = [a for a in dizin if (durum is None or a["durum"] == durum) and (adim is None or a["adim"] == adim)]
+    bulunan = _ara(secili, aranan, ("ad", "kurum_adi"), _is_sirasi)
     secilen, ek = _kes("aday", suzgec.uygula(bulunan) if suzgec else bulunan, istek)
     d.sec({"CRM Lead": {a["_ad"] for a in secilen}})
     acik = [a for a in dizin if a["durum"] not in ("kayip", "donustu")]
@@ -534,7 +544,7 @@ def liste_alanlari_getir(b: Baglam, liste: str | None) -> dict:
     return {"liste": liste, "alanlar": [kayitlar.acik_alanlar(a) for a in alanlar.values()]}
 
 
-def _listedeki_satirlar(b: Baglam, d: Depo, liste: str, durum, ara, kapsam, oncelik) -> list[dict]:
+def _listedeki_satirlar(b: Baglam, d: Depo, liste: str, durum, ara, kapsam, oncelik, adim=None) -> list[dict]:
     """Koşullu filtreden önce ekranda olan satırlar: durum seçimi ve arama uygulanmıştır."""
     if liste == "talep":
         return destek.talep_listesi(b, durum, kapsam, oncelik, ara)["talepler"]
@@ -546,18 +556,24 @@ def _listedeki_satirlar(b: Baglam, d: Depo, liste: str, durum, ara, kapsam, once
         if durum not in ADAY_DURUM_ADLARI:
             raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
         satirlar = [s for s in satirlar if s["durum"] == durum]
+    if liste == "aday" and adim is not None:
+        if adim not in durum_gruplari.adlar(b.proje, "adim"):
+            raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
+        satirlar = [s for s in satirlar if s["adim"] == adim]
     aranan = sayfalama.arama_oku(ara)
     alanlar = {"kurum": ("ad", "sehir"), "gorev": ("baslik", "kayit_adi")}.get(liste, ("ad", "kurum_adi"))
     return [s for s in satirlar if sayfalama.aramaya_uyar(aranan, *(s[a] for a in alanlar))]
 
 
-def liste_ozeti_getir(b: Baglam, liste: str | None, kosul=None, durum=None, ara=None, kapsam=None, oncelik=None) -> dict:
+def liste_ozeti_getir(
+    b: Baglam, liste: str | None, kosul=None, durum=None, ara=None, kapsam=None, oncelik=None, adim=None
+) -> dict:
     """`GET /crm/liste-ozeti`. Filtre penceresinin sayıları: seçeneklerdeki kayıtlar ve filtreye uyan toplam."""
     if liste not in liste_alanlari.ALANLAR:
         raise liste_alanlari.liste_gecersiz()
     d = Depo(b)
     suzgec = liste_alanlari.suzgec_oku(d, liste, kosul, None)
-    satirlar = _listedeki_satirlar(b, d, liste, durum, ara, kapsam, oncelik)
+    satirlar = _listedeki_satirlar(b, d, liste, durum, ara, kapsam, oncelik, adim)
     alanlar = liste_alanlari.secenekleri_doldur(liste_alanlari.tanimlar(d, liste), satirlar)
     ozet = liste_ozeti.ozetle(alanlar, [liste_alanlari.suzulen_degerler(s) for s in satirlar], suzgec.kosul if suzgec else None, d.bugun)
     return {"liste": liste, **ozet}

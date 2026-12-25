@@ -308,7 +308,7 @@ class TestSinirliYanit(PanoTesti):
 
         def bozuk_durumlu(d, s, is_gunu=True):
             dizin = asil(d, s, is_gunu=is_gunu)
-            return [*dizin, {"_ad": "x", "kod": "ADY-9998", "ad": "Tanınmayan Durum", "kurum_adi": "", "durum": "listede-olmayan-durum", "gun": None}]
+            return [*dizin, {"_ad": "x", "kod": "ADY-9998", "ad": "Tanınmayan Durum", "kurum_adi": "", "adim": "listede-olmayan-durum", "gun": None}]
 
         eski = self.eski(SAHIP, "aday")
         with patch.object(pano_gruplari.liste_sayfalari, "aday_dizini", bozuk_durumlu):
@@ -399,8 +399,8 @@ class TestSinirliYanit(PanoTesti):
         # Sayfa değerleri en çok dokuz basamaklıdır.
         for ad in ("kart_sayfasi", "sutun_sayfasi"):
             self.assertEqual(girdiler[ad]["maximum"], 999999999)
-            self.assertEqual(self.pano(SAHIP, liste="aday", grup="yeni", kart_sayfasi="999999999")[0] if ad == "kart_sayfasi" else self.pano(SAHIP, liste="aday", sutun_sayfasi="999999999")[0], 200)
-            self.assertEqual(self.pano(SAHIP, liste="aday", grup="yeni", kart_sayfasi="1000000000")[0] if ad == "kart_sayfasi" else self.pano(SAHIP, liste="aday", sutun_sayfasi="1000000000")[0], 400)
+            self.assertEqual(self.pano(SAHIP, liste="aday", grup="arama", kart_sayfasi="999999999")[0] if ad == "kart_sayfasi" else self.pano(SAHIP, liste="aday", sutun_sayfasi="999999999")[0], 200)
+            self.assertEqual(self.pano(SAHIP, liste="aday", grup="arama", kart_sayfasi="1000000000")[0] if ad == "kart_sayfasi" else self.pano(SAHIP, liste="aday", sutun_sayfasi="1000000000")[0], 400)
         self.assertEqual(sorted(semalar["CrmSinirliGrupListesi"]["required"]), ["cumle", "gruplar", "sutunlar", "toplam"])
         for kullanici in (SAHIP, ORTAK):
             for liste in LISTELER:

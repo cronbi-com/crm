@@ -288,7 +288,7 @@ test.describe('Bugün ve Dashboard: bağlantılar', () => {
   test('"Yeni adayları açın" yeni adayların listesini açar', async ({ page }) => {
     await bugunuAc(page, 'ortak');
     await page.getByRole('link', { name: 'Yeni adayları açın' }).click();
-    await expect(page).toHaveURL(/\/crm\/adaylar\?durum=yeni$/);
+    await expect(page).toHaveURL(/\/crm\/adaylar\?adim=arama$/);
     await expect(page.getByRole('heading', { name: 'Gül Aydın' })).toBeVisible(BEKLEME);
     // Süzgeç çalışır: görüşülen aday listede yoktur.
     await expect(page.getByRole('heading', { name: 'Mehmet Öztürk' })).toHaveCount(0);

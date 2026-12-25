@@ -12,18 +12,18 @@ import { useTranslation } from 'react-i18next';
 import { ApiHatasi } from '@/baglanti/api';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
-import { adayDurumAdi, adayDurumuCoz, aramaMetni, hataMesaji } from '../ortak/model';
+import { adayAdimiCoz, adayDurumMetni, aramaMetni, hataMesaji } from '../ortak/model';
 import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
 import { listeyiKoru } from '../ortak/useGorunum';
 import type { UzakListe } from '../ortak/useSayfalama';
-import { useAdaylarSorgusu, type Aday, type AdayDurumu, type IsZamani } from '../sorgular';
+import { useAdaylarSorgusu, type Aday, type AdayAdimi, type IsZamani } from '../sorgular';
 
 const LISTE_ADRESI = '/crm/adaylar';
 
-export type AdaySecimi = AdayDurumu | 'hepsi';
+export type AdaySecimi = AdayAdimi | 'hepsi';
 
 export interface AdaySuzgeci {
-  durum?: AdayDurumu;
+  adim?: AdayAdimi;
   ara?: string;
 }
 
@@ -31,7 +31,7 @@ export interface AdayKarti {
   kod: string;
   ad: string;
   kurumAdi: string;
-  durum: AdayDurumu;
+  adim: AdayAdimi;
   durumMetni: string;
   /** Sıradaki işin cümlesi. İş yoksa `null`. */
   is: string | null;
@@ -46,9 +46,9 @@ export interface AdayKarti {
 
 /** Adres sorgusunu okur. Tanınmayan değerler yok sayılır. */
 export function adaySuzgeciOku(arama: Record<string, unknown>): AdaySuzgeci {
-  const durum = adayDurumuCoz(arama.durum);
+  const adim = adayAdimiCoz(arama.adim);
   const ara = aramaMetni(arama.ara);
-  return { ...(durum ? { durum } : {}), ...(ara ? { ara } : {}) };
+  return { ...(adim ? { adim } : {}), ...(ara ? { ara } : {}) };
 }
 
 function kart(t: TFunction, aday: Aday): AdayKarti {
@@ -56,8 +56,8 @@ function kart(t: TFunction, aday: Aday): AdayKarti {
     kod: aday.kod,
     ad: aday.ad,
     kurumAdi: aday.kurum_adi,
-    durum: aday.durum,
-    durumMetni: adayDurumAdi(t, aday.durum),
+    adim: aday.adim,
+    durumMetni: adayDurumMetni(t, aday),
     is: aday.siradaki_is,
     isZamani: aday.siradaki_is_zamani,
     isGunu: aday.siradaki_is_tarihi,
@@ -90,16 +90,16 @@ export function adayOzeti(
 }
 
 /**
- * Bir durumun aday kartları. Gelen parçalar tek listede birleşir.
+ * Yolun bir adımındaki aday kartları. Gelen parçalar tek listede birleşir.
  * İki istek arasında liste değişirse aynı aday iki parçada gelebilir. Aday bir kez gösterilir.
  */
 export function useAdayKartlari(
-  durum: AdayDurumu | null,
+  adim: AdayAdimi | null,
   ara: string | undefined,
   secenek?: Parameters<typeof useAdaylarSorgusu>[2],
 ) {
   const { t } = useTranslation();
-  const sorgu = useAdaylarSorgusu(durum, ara, secenek);
+  const sorgu = useAdaylarSorgusu(adim, ara, secenek);
   const { data, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage, refetch } = sorgu;
   const kartlar = useMemo(() => {
     const adaylar = (data?.pages ?? []).flatMap((parca) => parca.adaylar);
@@ -130,7 +130,7 @@ export function useAdayListesi() {
   const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
 
   const denetim = useListeDenetimi('aday', LISTE_ADRESI, suzgec);
-  const { kartlar, uzak, sorgu } = useAdayKartlari(suzgec.durum ?? null, suzgec.ara, {
+  const { kartlar, uzak, sorgu } = useAdayKartlari(suzgec.adim ?? null, suzgec.ara, {
     suzgec: denetim.sorgu,
     etkin: oturum !== null,
     oncekiniTut: true,
@@ -183,9 +183,9 @@ export function useAdayListesi() {
     aramadaYok: listeHazir && kartlar.length === 0 && Boolean(suzgec.ara),
     kartlar,
     uzak,
-    secimDegeri: (suzgec.durum ?? 'hepsi') as AdaySecimi,
-    durumSec: (deger: string) => yaz({ ara: suzgec.ara, durum: adayDurumuCoz(deger) ?? undefined }),
-    aramaYap: (ara: string) => yaz({ durum: suzgec.durum, ara }),
+    secimDegeri: (suzgec.adim ?? 'hepsi') as AdaySecimi,
+    durumSec: (deger: string) => yaz({ ara: suzgec.ara, adim: adayAdimiCoz(deger) ?? undefined }),
+    aramaYap: (ara: string) => yaz({ adim: suzgec.adim, ara }),
     temizle: () => yaz({}, true),
   };
 }

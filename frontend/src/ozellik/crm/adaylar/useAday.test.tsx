@@ -29,7 +29,7 @@ describe('useAday', () => {
   it('adayın bilgisini, görevlerini, notlarını ve önerilerini verir', async () => {
     const m = await bekle(ciz('ADY-0002'), (x) => x.durum === 'hazir' && x.izin.hazir);
     expect(m.aday?.ad).toBe('Mehmet Öztürk');
-    expect(m.durumMetni).toBe('Görüşülüyor');
+    expect(m.durumMetni).toBe('İlgi: Anlatılmadı');
     expect(m.telefon).toBe('tel:+905550000102');
     expect(m.eposta).toBe('mailto:aday02@ornek.test');
     expect(m.gorevler.map((g) => g.kod)).toEqual(['GRV-0002', 'GRV-0006']);
@@ -67,7 +67,7 @@ describe('useAday', () => {
     const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
     act(() => m.durumDegistir('gorusuluyor'));
     const sonra = await bekle(kayit, (x) => x.aday?.durum === 'gorusuluyor' && !x.durumBekliyor);
-    expect(sonra.durumSonucu).toBe('Adayın durumunu “Görüşülüyor” yaptınız.');
+    expect(sonra.durumSonucu).toBe('Adayın durumunu “İlgi: Anlatılmadı” yaptınız.');
     expect(sonra.hareketler[0]?.cumle).toBe('Durumu “Görüşülüyor” yaptınız.');
     expect(sonra.durumHatasi).toBeNull();
   });

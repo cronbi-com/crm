@@ -8,6 +8,7 @@ import { http, HttpResponse, type HttpHandler } from 'msw';
 import { AY_DESENI, ayEkle, ayMetni, kurus } from './bicim';
 import {
   acikMi,
+  adayGruplari,
   crmDeposu,
   etkinOzelAlanlar,
   gorevGrubu,
@@ -25,7 +26,6 @@ import { listeAdiMi, listeAlanlari, ozelAlanHedefi } from './crmListeAlanlari';
 import { aramaOku, aramayaUyar } from './crmSayfalama';
 import { TALEP_KATEGORILERI, TALEP_ONCELIKLERI } from './crmSema';
 import {
-  ADAY_DURUM_ADLARI,
   ASAMALAR,
   KAYIP_NEDENLERI,
   KAYNAK_ADLARI,
@@ -33,6 +33,7 @@ import {
   type AdayKaydi,
   type FirsatKaydi,
 } from './crmVeri';
+import { adimlar, grupBul, huniAdimi, katalog, kol, randevuVarMi } from './durumGruplari';
 import type { Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import { API, aySorgusu, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
@@ -359,13 +360,19 @@ function rapor(b: Baglam): Sema<'CrmRapor'> {
     })
       .filter((satir) => satir.firsat_sayisi > 0)
       .sort((x, y) => y.firsat_sayisi - x.firsat_sayisi || y.toplam_tutar - x.toplam_tutar),
+    aday_konulari: adayKonulari(b),
   };
 }
 
-type AdayDurumu = Sema<'CrmAdayDurumu'>;
-const ADAY_DURUMLARI = Object.keys(ADAY_DURUM_ADLARI) as AdayDurumu[];
-/** Aday hunisinin adımları. Kayıp aday adım değildir. */
-const ADAY_HUNI_ADIMLARI: readonly AdayDurumu[] = ['yeni', 'gorusuluyor', 'uygun', 'donustu'];
+type HuniAdimi = Sema<'CrmAdayHuniAdimi'>['kod'];
+/** Aday hunisinin adımları. Kapanan aday, kapanmadan önce ulaştığı adımlarda sayılır. */
+const ADAY_HUNI_ADIMLARI: readonly HuniAdimi[] = [
+  'aday',
+  'gorusuldu',
+  'ilgileniyor',
+  'tanisma',
+  'ucretli',
+];
 const KURUMSUZ = 'kurumsuz';
 
 function gorunenAdaylar(b: Baglam): AdayKaydi[] {
@@ -382,20 +389,15 @@ const GOREV_GRUPLARI = [
   { kod: 'tamamlandi', ad: 'Tamamlandı' },
 ] as const;
 
-/** Panonun sütunları. Adaylar duruma, kişiler kuruma, kurumlar şehre göre gruplanır. */
+/** Panonun sütunları. Adaylar yolun adımına, kişiler kuruma, kurumlar şehre göre gruplanır. */
 function gruplar(b: Baglam, liste: string): Sema<'CrmGrupListesi'> | null {
   const depo = crmDeposu();
   let sonuc: Sema<'CrmGrup'>[];
   if (liste === 'aday') {
     const adaylar = gorunenAdaylar(b);
-    sonuc = ADAY_DURUMLARI.map((durum) => {
-      const kodlar = adaylar.filter((a) => a.durum === durum).map((a) => a.kod);
-      return {
-        kod: durum,
-        ad: ADAY_DURUM_ADLARI[durum],
-        sayi: kodlar.length,
-        kayit_kodlari: kodlar,
-      };
+    sonuc = adimlar(b.proje).map(({ kod, ad }) => {
+      const kodlar = adaylar.filter((a) => adayGruplari(a).adim === kod).map((a) => a.kod);
+      return { kod, ad, sayi: kodlar.length, kayit_kodlari: kodlar };
     });
   } else if (liste === 'kisi') {
     const kisiler = depo.kisiler.filter((k) => gorebilir(b, k.sahip_kodu));
@@ -437,20 +439,24 @@ function gruplar(b: Baglam, liste: string): Sema<'CrmGrupListesi'> | null {
   return { gruplar: sonuc, toplam: sonuc.reduce((ara, grup) => ara + grup.sayi, 0) };
 }
 
-/** Aday hunisi. Bir adıma ulaşan aday, o adımda ya da sonraki adımda olan adaydır. */
+/** Aday hunisi: müşterinin yolu. Bir adıma ulaşan aday, o adımda ya da sonraki adımda olan adaydır. */
 function adayHunisi(b: Baglam): Sema<'CrmAdayHunisi'> {
-  const adaylar = gorunenAdaylar(b);
-  const kayip = adaylar.filter((a) => a.durum === 'kayip').length;
-  const sira = (durum: AdayDurumu) => ADAY_HUNI_ADIMLARI.indexOf(durum);
+  const adaylar = gorunenAdaylar(b).map((a) => ({ durum: a.durum, g: adayGruplari(a) }));
+  const ulasilan = adaylar.map(({ g }) => ADAY_HUNI_ADIMLARI.indexOf(huniAdimi(b.proje, g)));
+  const bitis = grupBul(b.proje, 'tanisma')?.durumlar.find((d) => d.bitirir)?.ad ?? '';
+  const adlar: Record<HuniAdimi, string> = {
+    aday: 'Aday',
+    gorusuldu: 'Görüşüldü',
+    ilgileniyor: 'İlgileniyor',
+    tanisma: kol(b.proje) === 'segika' ? 'Demo yapıldı' : bitis,
+    ucretli: 'Ücretli',
+  };
   let onceki: number | null = null;
-  const adimlar = ADAY_HUNI_ADIMLARI.map((kod, adimSirasi) => {
-    // Kayıp adayın hangi adımda kaybedildiği bilinmez. Bu yüzden yalnız ilk adımda sayılır.
-    const ulasan =
-      adaylar.filter((a) => a.durum !== 'kayip' && sira(a.durum) >= adimSirasi).length +
-      (adimSirasi === 0 ? kayip : 0);
+  const adimListesi = ADAY_HUNI_ADIMLARI.map((kod, sira) => {
+    const ulasan = ulasilan.filter((u) => u >= sira).length;
     const adim = {
       kod,
-      ad: ADAY_DURUM_ADLARI[kod],
+      ad: adlar[kod],
       ulasan_sayisi: ulasan,
       gecis_orani: onceki === null ? null : oran(ulasan, onceki),
     };
@@ -458,10 +464,33 @@ function adayHunisi(b: Baglam): Sema<'CrmAdayHunisi'> {
     return adim;
   });
   return {
-    adimlar,
-    kayip_sayisi: kayip,
+    adimlar: adimListesi,
+    kayip_sayisi: adaylar.filter(({ g }) => g.adim === 'kapali').length,
     donusum_orani: oran(adaylar.filter((a) => a.durum === 'donustu').length, adaylar.length),
   };
+}
+
+/** Müşterinin ilgisini çeken konular. En çok randevu getiren konu önce gelir. */
+function adayKonulari(b: Baglam): Sema<'CrmAdayKonusu'>[] {
+  const gruplar = gorunenAdaylar(b).map(adayGruplari);
+  return katalog(b.proje)
+    .konular.map(({ kod, ad }) => {
+      const grup = gruplar.filter((g) => g.konu === kod);
+      return {
+        kod,
+        ad,
+        aday_sayisi: grup.length,
+        randevu_sayisi: grup.filter(randevuVarMi).length,
+        ucretli_sayisi: grup.filter((g) => g.abonelik === 'ucretli').length,
+      };
+    })
+    .filter((k) => k.aday_sayisi > 0)
+    .sort(
+      (x, y) =>
+        y.randevu_sayisi - x.randevu_sayisi ||
+        y.aday_sayisi - x.aday_sayisi ||
+        x.ad.localeCompare(y.ad, 'tr'),
+    );
 }
 
 type Secenek = { kod: string; ad: string };
@@ -505,8 +534,8 @@ function sayim(b: Baglam, liste: string): Sema<'CrmSayimTablosu'> | null {
           ([kod]) => !CRM_KIPI || kod !== 'diger' || adaylar.some((a) => a.kaynak === 'diger'),
         )
         .map(([kod, ad]) => ({ kod, ad })),
-      ADAY_DURUMLARI.map((kod) => ({ kod, ad: ADAY_DURUM_ADLARI[kod] })),
-      [(a) => a.kaynak, (a) => a.durum],
+      adimlar(b.proje),
+      [(a) => a.kaynak, (a) => adayGruplari(a).adim],
     );
   }
   if (liste === 'kurum') {
@@ -581,6 +610,7 @@ const butunSatirlar = (b: Baglam, liste: ListeAdi): { kod: string }[] =>
 /** Koşullu filtreden önce ekranda olan satırlar: durum, kapsam, öncelik ve arama uygulanmıştır. */
 function listedekiSatirlar(b: Baglam, liste: ListeAdi, sorgu: URLSearchParams) {
   const [durum, oncelik, kapsam] = [sorgu.get('durum'), sorgu.get('oncelik'), sorgu.get('kapsam')];
+  const adim = sorgu.get('adim');
   const ara = aramaOku(sorgu);
   const ben = kullaniciKimligi(b);
   return butunSatirlar(b, liste).filter((satir) => {
@@ -594,6 +624,7 @@ function listedekiSatirlar(b: Baglam, liste: ListeAdi, sorgu: URLSearchParams) {
     return (
       kapsamda &&
       (durum === null || !('durum' in s) || s.durum === durum) &&
+      (adim === null || !('adim' in s) || s.adim === adim) &&
       (oncelik === null || !('oncelik' in s) || s.oncelik === oncelik) &&
       aramayaUyar(ara, ...ARANAN_ALANLAR[liste].map(metin))
     );

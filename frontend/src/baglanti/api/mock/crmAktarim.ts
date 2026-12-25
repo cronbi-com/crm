@@ -21,6 +21,7 @@ import {
   hareketEkle,
   kayitAlanlariniDogrula,
   kurumBul,
+  adayGruplari,
   listeSatirlari,
   ozelDegerleriOku,
   ozelDegerMetni,
@@ -32,6 +33,7 @@ import {
 import { aramaOku } from './crmSayfalama';
 import { excelYaz } from './crmExcelYaz';
 import { ADAY_DURUM_ADLARI, ASAMALAR } from './crmVeri';
+import { adimlar, durumEtiketi } from './durumGruplari';
 import type { OzelAlanKaydi } from './crmYonetimVeri';
 import { ortakHaritasi } from './veri';
 import type { Sema } from './tipler';
@@ -114,7 +116,7 @@ const LISTELER: Record<
             a.kurum_adi,
             a.telefon,
             a.eposta,
-            ADAY_DURUM_ADLARI[a.durum],
+            durumEtiketi(adayGruplari(a)),
             sorumlu(a.sahip_kodu),
             a.kayit_tarihi,
             ...ozel.map((tanim) => ozelHucre(tanim, a.ozel)),
@@ -214,16 +216,24 @@ function ekrandakiKodlar(
   tur: DisaAktarilan,
   sorgu: URLSearchParams,
 ): string[] | null | OrnekYanit {
-  if (!['durum', 'ara', 'kosul', 'sirala'].some((ad) => sorgu.get(ad))) return null;
+  if (!['durum', 'ara', 'kosul', 'sirala', 'adim'].some((ad) => sorgu.get(ad))) return null;
   const durum = tur === 'aday' ? sorgu.get('durum') : null;
   if (durum && !Object.hasOwn(ADAY_DURUM_ADLARI, durum)) {
     return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
   }
-  const satirlar: { kod: string; durum?: string }[] = listeSatirlari(b, tur, aramaOku(sorgu));
+  const adim = tur === 'aday' ? sorgu.get('adim') : null;
+  if (adim && !adimlar(b.proje).some((x) => x.kod === adim)) {
+    return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
+  }
+  const satirlar: { kod: string; durum?: string; adim?: string }[] = listeSatirlari(
+    b,
+    tur,
+    aramaOku(sorgu),
+  );
   const suzulen = suz(
     tur,
     sorgu,
-    satirlar.filter((s) => !durum || s.durum === durum),
+    satirlar.filter((s) => (!durum || s.durum === durum) && (!adim || s.adim === adim)),
   );
   return Array.isArray(suzulen) ? suzulen.map((s) => s.kod) : suzulen;
 }

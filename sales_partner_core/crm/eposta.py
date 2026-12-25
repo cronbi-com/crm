@@ -43,7 +43,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import _tr_bicim, _yuvarla, gun_metni, kurussuz_tutar_metni
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm import teklif_belgesi as belge_sablonu
-from sales_partner_core.crm import denetim
+from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
@@ -574,6 +574,14 @@ def belge_girdisi(proje: str, teklif: dict, alici: dict, gonderen: dict, ayar) -
     }
 
 
+def konu_kartlari(proje: str, kayit: dict, veri: dict, kartlar: list[str]) -> list[str]:
+    """Müşterinin ilgisini çeken konunun kartı başa gelir. Konu yoksa kitlenin kartları aynen kalır."""
+    konu = durum_gruplari.konu(proje, kayit.get("konu"))
+    if not konu or konu["kart"] not in {k["kod"] for k in veri["kartlar"]}:
+        return kartlar
+    return [konu["kart"], *(k for k in kartlar if k != konu["kart"])][: veri["en_cok_kart"]]
+
+
 def hazirla(b: Baglam, govde) -> dict:
     """Önizlemeyi ve gönderimi aynı yoldan hazırlar. Böylece gönderilen e-posta önizlemeyle aynı olur."""
     govde = nesne(govde)
@@ -586,6 +594,8 @@ def hazirla(b: Baglam, govde) -> dict:
         raise metin_yok()
     d = Depo(b)
     kayit, alici = alici_bul(d, govde.get("kayit_turu"), govde.get("kayit_kodu"))
+    if tur == "tanitim" and aday_durumu.tanitim_kapali_mi(govde["kayit_turu"], kayit):
+        raise ApiHatasi(409, "aramayin", "Bu müşteri aranmak istemiyor. Tanıtım e-postası gönderilmez.")
     ayar = ayar_belgesi(b.proje)
     gelen = nesne(govde.get("alanlar"))
     gonderen = imza_bul(b, ayar)
@@ -615,7 +625,7 @@ def hazirla(b: Baglam, govde) -> dict:
             "talep": gelen.get("talep") is True,
             "giris": metin(gelen.get("giris")) or kitle["giris"],
             "kapanis": metin(gelen.get("kapanis")) or kitle["kapanis"],
-            "kartlar": kartlar or kitle["kartlar"],
+            "kartlar": kartlar or konu_kartlari(b.proje, kayit, veri, kitle["kartlar"]),
             "urunler": urunler or kitle["urunler"],
             "randevu": randevu_girdisi(veri, gelen),
             "gonderen": gonderen,
@@ -769,6 +779,44 @@ def durumu_yaz(kayit, durum: str, cumle: str, hata: str | None = None) -> None:
         kayit.hata = hata[:500]
     # İç tablo. Durumu sistem yazar: kuyruk sonucu, arka plan işi ya da imzası doğrulanmış bildirim.
     kayit.save(ignore_permissions=True)
+    if durum == "hata" and kayit.tur == "tanitim" and kayit.belge_turu == "CRM Lead":
+        son = frappe.get_all(
+            GONDERIM_TABLOSU,
+            filters={"tur": "tanitim", "belge_turu": kayit.belge_turu, "belge_adi": kayit.belge_adi},
+            order_by="creation desc, name desc",
+            pluck="name",
+            limit=1,
+        )
+        # Eski gönderimin geç gelen hatası yeni gönderimin durumunu bozmaz.
+        if son == [kayit.name]:
+            aday_durumu.eposta_durumunu_yaz(kayit.belge_adi, "ulasmadi", yalniz=("gonderildi",))
+
+
+def kuyrugu_isle(kullanici: str) -> int:
+    """Kullanıcının kuyrukta bekleyen gönderimlerinin sonucunu işler. Sonucu değişen gönderim sayısını döner."""
+    degisen = 0
+    gonderim, kuyruk = frappe.qb.DocType(GONDERIM_TABLOSU), frappe.qb.DocType("Email Queue")
+    # İç tablo. Süzgeç oturumdaki kullanıcının kendi gönderimlerini arar. Sonucu belli olmayan gönderim okunmaz.
+    adlar = (
+        frappe.qb.from_(gonderim)
+        .join(kuyruk)
+        .on(kuyruk.name == gonderim.kuyruk_kaydi)
+        .select(gonderim.name)
+        .where((gonderim.kullanici == kullanici) & (gonderim.durum == "kuyrukta") & kuyruk.status.isin(["Sent", "Error"]))
+        .orderby(gonderim.creation)
+        .limit(20)
+    ).run(pluck=True)
+    for ad in adlar:
+        frappe.db.savepoint("kuyruk_sonucu")
+        try:
+            kayit = frappe.get_doc(GONDERIM_TABLOSU, ad)
+            kuyruk_durumunu_isle(kayit)
+            degisen += kayit.durum != "kuyrukta"
+        except frappe.ValidationError:
+            # Aynı kaydı başka bir istek işlemiş olabilir. Bildirim listesi bu yüzden hata vermez.
+            frappe.db.rollback(save_point="kuyruk_sonucu")
+            frappe.clear_last_message()
+    return degisen
 
 
 def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
@@ -854,6 +902,9 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     else:
         _frappe_kuyruguna_al(kayit, hazir, hesap, iletisim.name)
 
+    if hazir["tur"] == "tanitim" and kayit.belge_turu == "CRM Lead" and kayit.durum != "hata":
+        # Yeni e-posta gitti. Hata sonradan gelirse `durumu_yaz` durumu "Ulaşmadı" yapar.
+        aday_durumu.eposta_durumunu_yaz(kayit.belge_adi, "gonderildi")
     hareket_yaz(d, hazir["kayit_turu"], hazir["kayit"], {"tur": "eposta", "ozet": onizleme["konu"]})
     denetim.denetim_yaz(b, "eposta", f"“{hazir['kayit']['ad']}” kaydına e-posta gönderdi.", hazir["kayit"])
     if teklif and teklif["durum"] == "taslak":

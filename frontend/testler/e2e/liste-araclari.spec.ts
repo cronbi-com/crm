@@ -271,15 +271,15 @@ test.describe('Liste araçları: masaüstü', () => {
     await ac(page, '/crm/adaylar', { genislik: MASAUSTU });
     await page.getByRole('button', { name: 'Filtreleyin: Durum' }).click();
     const form = pencere(page, 'Durum');
-    await secenek(form, 'Yeni').click();
+    await secenek(form, 'Arama').click();
     await uygula(page, form);
-    await expect(etkin(page).getByRole('button', { name: /^Yeni$/ })).toHaveAttribute(
+    await expect(etkin(page).getByRole('button', { name: /^Arama$/ })).toHaveAttribute(
       'title',
-      'Durum: Yeni',
+      'Durum: Arama',
     );
     const main = page.locator('main');
     await sec(page, main, /Adayları nasıl görmek istiyorsunuz/, 'Pano');
-    await expect(etkin(page)).toContainText('Yeni');
+    await expect(etkin(page)).toContainText('Arama');
     await sec(page, main, /Adayları nasıl görmek istiyorsunuz/, 'Huni');
     await expect(etkin(page)).toContainText('Bu görünüm bütün kayıtları gösterir.');
     await page.goBack();
@@ -326,11 +326,11 @@ test.describe('Liste araçları: 320 piksel', () => {
     await page.getByRole('button', { name: 'Filtre', exact: true }).click();
     const p = pencere(page, 'Filtre');
     await alanAc(p, 'Durum');
-    await secenek(p, 'Yeni').click();
+    await secenek(p, 'Arama').click();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await uygula(page, p);
-    await expect(etkin(page)).toContainText('Yeni');
+    await expect(etkin(page)).toContainText('Arama');
     await yerlesimiDenetle(page);
 
     await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();

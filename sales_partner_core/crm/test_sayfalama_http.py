@@ -204,7 +204,7 @@ class TestPanoHttp(SayfaHttpTesti):
                     self.assertEqual(kartlar, sutun["kayit_kodlari"], f"{kullanici} {liste} {sutun['kod']}")
         # Örnek veride işletme sahibinin 12 adayı vardır. Cümleyi backend yazar.
         govde = self.govde(SAHIP, "crm/gruplar", liste="aday", kart_boyutu="1")
-        self.assertEqual([govde["toplam"], govde["sutunlar"]["cumle"]], [12, "5 sütunun hepsi görünüyor."])
+        self.assertEqual([govde["toplam"], govde["sutunlar"]["cumle"]], [12, "6 sütunun hepsi görünüyor."])
         gorunen = sum(g["kartlar"]["gorunen"] for g in govde["gruplar"])
         self.assertEqual(govde["cumle"], f"12 adayın {gorunen} tanesi görünüyor.")
         self.assertEqual(self.govde(SAHIP2, "crm/gruplar", liste="aday", kart_boyutu="1")["cumle"], "Gösterilecek aday yok.")

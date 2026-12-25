@@ -11,7 +11,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
@@ -54,34 +54,40 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
+/** Adayın sayfasını gerçek yönlendiriciyle çizer. */
+function sayfayiCiz(kod: string) {
+  const kok = createRootRoute();
+  const sayfa = createRoute({
+    getParentRoute: () => kok,
+    path: '/crm/adaylar/$adayKodu',
+    component: () => <AdaySayfasi adresKimligi="crm-aday" />,
+  });
+  const yonlendirici = createRouter({
+    routeTree: kok.addChildren([sayfa]),
+    history: createMemoryHistory({ initialEntries: [`/crm/adaylar/${kod}`] }),
+  });
+  const istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={istemci}>
+      <OturumPortuSaglayici
+        port={{
+          mevcutOturum: () => Promise.resolve(OTURUM),
+          girisYap: () => Promise.resolve(OTURUM),
+          cikisYap: () => Promise.resolve(),
+          csrfBelirteci: () => null,
+        }}
+      >
+        <RouterProvider router={yonlendirici} />
+      </OturumPortuSaglayici>
+    </QueryClientProvider>,
+  );
+  return yonlendirici;
+}
+
 describe('AdaySayfasi', () => {
   it('bir adaya yazılan not taslağı başka adayın sayfasına taşınmaz', async () => {
     ornekRolSec('ortak');
-    const kok = createRootRoute();
-    const sayfa = createRoute({
-      getParentRoute: () => kok,
-      path: '/crm/adaylar/$adayKodu',
-      component: () => <AdaySayfasi adresKimligi="crm-aday" />,
-    });
-    const yonlendirici = createRouter({
-      routeTree: kok.addChildren([sayfa]),
-      history: createMemoryHistory({ initialEntries: ['/crm/adaylar/ADY-0001'] }),
-    });
-    const istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={istemci}>
-        <OturumPortuSaglayici
-          port={{
-            mevcutOturum: () => Promise.resolve(OTURUM),
-            girisYap: () => Promise.resolve(OTURUM),
-            cikisYap: () => Promise.resolve(),
-            csrfBelirteci: () => null,
-          }}
-        >
-          <RouterProvider router={yonlendirici} />
-        </OturumPortuSaglayici>
-      </QueryClientProvider>,
-    );
+    const yonlendirici = sayfayiCiz('ADY-0001');
 
     expect(
       await screen.findByRole('heading', { name: 'Ayşe Korkmaz' }, { timeout: 15_000 }),
@@ -97,5 +103,52 @@ describe('AdaySayfasi', () => {
       await screen.findByRole('heading', { name: 'Mehmet Öztürk' }, { timeout: 15_000 }),
     ).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Yeni not' })).toHaveValue('');
+  }, 40_000);
+
+  it('durum seçilince sıra sonraki gruba geçer ve randevu günü sorulur', async () => {
+    ornekRolSec('ortak');
+    sayfayiCiz('ADY-0001');
+    const dugme = (name: string | RegExp) =>
+      screen.findByRole('button', { name }, { timeout: 15_000 });
+
+    // Yalnız sırası gelen grubun durumları görünür. Sonraki gruplar kapalıdır.
+    expect(await dugme('Arama')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('button', { name: /^İlgi ?Bu adım şimdi açılmaz\.$/ })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'İlgileniyor' })).not.toBeInTheDocument();
+
+    await userEvent.click(await dugme('Görüşüldü'));
+    expect(screen.getByText('Sıra İlgi grubuna geçer.')).toBeInTheDocument();
+    await userEvent.click(await dugme('“Görüşüldü” yapın'));
+    expect(
+      await screen.findByText('Adayın durumunu “İlgi: Anlatılmadı” yaptınız.'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'İlgi' })).toHaveFocus());
+
+    await userEvent.click(await dugme('İlgileniyor'));
+    await userEvent.click(await dugme('“İlgileniyor” yapın'));
+    expect(await dugme('Kurulum')).toHaveAttribute('aria-current', 'step');
+
+    await userEvent.click(await dugme('Planlandı'));
+    expect(screen.getByRole('combobox', { name: 'Saat' })).toBeInTheDocument();
+    await userEvent.click(await dugme('“Planlandı” yapın'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Günü seçin.');
+  }, 40_000);
+
+  it('aramayın diyen müşteride arama düğmesi görünmez, ortak durumu değiştiremez', async () => {
+    ornekRolSec('ortak');
+    sayfayiCiz('ADY-0001');
+    const dugme = (name: string) => screen.findByRole('button', { name }, { timeout: 15_000 });
+    expect(
+      await screen.findByRole('link', { name: 'Adayı telefonla arayın' }, { timeout: 15_000 }),
+    ).toBeInTheDocument();
+    await userEvent.click(await dugme('Aramayın'));
+    await userEvent.click(await dugme('“Aramayın” yapın'));
+    expect(
+      await screen.findByText('Müşteri aranmak istemiyor. Bu müşteriyi aramayın.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Adayı telefonla arayın' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Arama ?Bu adım şimdi açılmaz\.$/ })).toBeDisabled();
+    // Düğmeler kapanınca odak kaybolmaz. Kilit cümlesine geçer.
+    await waitFor(() => expect(screen.getByText(/yalnız yönetim yeniden açar/)).toHaveFocus());
   }, 40_000);
 });

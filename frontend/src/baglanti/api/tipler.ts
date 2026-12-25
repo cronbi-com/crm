@@ -1715,6 +1715,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/durum-gruplari': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Adayın durum gruplarını getirir.
+     * @description Projenin durum gruplarını, konularını ve kapanma nedenlerini döner. Segika'nın listesi ayrıdır. iStoc ve Thoptan aynı listeyi kullanır.
+     */
+    get: operations['crmDurumGruplariniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/adaylar/{kod}/durum': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Adayın bir grubunda yeni durum seçer.
+     * @description Kişi yalnız durumu seçer. Görevi, genel durumu, geçmişi ve yönetime haberi sunucu yazar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez. "Aramayın" diyen müşterinin kaydını yalnız yönetim yeniden açar.
+     */
+    post: operations['crmAdayDurumuSec'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/adaylar/{kod}/donustur': {
     parameters: {
       query?: never;
@@ -5977,6 +6017,25 @@ export interface components {
       ihtiyac: string | null;
       /** @description Şirketin kendi alanları. */
       ozel_alanlar: components['schemas']['CrmOzelAlan'][];
+      /** @description Arama grubundaki durumun kodu. */
+      arama: string;
+      /** @description E-posta grubundaki durumun kodu. Bu durumu sunucu yazar. */
+      eposta_durumu: string;
+      /** @description İlgi grubundaki durumun kodu. */
+      ilgi: string;
+      /** @description Demo ya da kurulum durumunun kodu. Sıra bu gruba gelmediyse boştur. */
+      tanisma: string | null;
+      /** @description Abonelik durumunun kodu. Sıra bu gruba gelmediyse boştur. */
+      abonelik: string | null;
+      /** @description Müşterinin ilgisini çeken konunun kodu. Bilinmiyorsa boştur. */
+      konu: string | null;
+      /** @description Kaydın kapanma nedeninin kodu. Kayıt açıksa boştur. */
+      neden: string | null;
+      adim: components['schemas']['CrmAdayAdimi'];
+      /** @description Sıranın olduğu grubun adı. */
+      grup_adi: string;
+      /** @description Sıradaki grupta seçili durumun adı. */
+      durum_adi: string;
     };
     /** @description Aday listesinin sayıları. Sunucu sayar. */
     CrmAdayOzeti: {
@@ -6734,6 +6793,8 @@ export interface components {
       sorumlular: components['schemas']['CrmSorumluPerformansi'][];
       /** @description Kayıp nedenleri. En çok kaybettiren önce gelir. */
       kayip_nedenleri: components['schemas']['CrmKayipNedeniSatiri'][];
+      /** @description Adayların ilgisini çeken konular. En çok randevu getiren konu önce gelir. */
+      aday_konulari: components['schemas']['CrmAdayKonusu'][];
     };
     /**
      * @description Teklifin para birimi.
@@ -7811,9 +7872,114 @@ export interface components {
       /** @description Gruplanan kayıt sayısı. */
       toplam: number;
     };
+    /**
+     * @description Müşterinin yolunda sıranın olduğu yer. İlk dört değer durum grubudur. `firsat` adayın fırsata dönüştüğünü, `kapali` kaydın kapandığını söyler.
+     * @enum {string}
+     */
+    CrmAdayAdimi: 'arama' | 'ilgi' | 'tanisma' | 'abonelik' | 'firsat' | 'kapali';
+    /**
+     * @description Durum grubunun kodu. `tanisma` Segika'da demo, iStoc'ta ve Thoptan'da kurulumdur.
+     * @enum {string}
+     */
+    CrmDurumGrubuKodu: 'arama' | 'eposta_durumu' | 'ilgi' | 'tanisma' | 'abonelik';
+    /** @description Durum seçilince sorulan bir bilgi. */
+    CrmDurumSorusu: {
+      /**
+       * @description Sorulan bilginin adı.
+       * @enum {string}
+       */
+      alan: 'tarih' | 'saat' | 'konu' | 'neden' | 'telefon';
+      /** @description Bilgi zorunluysa doğrudur. */
+      zorunlu: boolean;
+    };
+    /** @description Bir durum. */
+    CrmDurum: {
+      /** @description Durumun kodu. */
+      kod: string;
+      /** @description Durumun ekranda yazan adı. */
+      ad: string;
+      /** @description Durum seçilince ne olacağını söyleyen cümle. */
+      aciklama: string;
+      /** @description Durum seçilince sorulan bilgiler, sırayla. */
+      sorular: components['schemas']['CrmDurumSorusu'][];
+      /** @description Durum kaydı kapatıyorsa doğrudur. */
+      kapatir: boolean;
+      /** @description Durum grubu bitiriyorsa doğrudur. Sıra sonraki gruba geçer. */
+      bitirir: boolean;
+    };
+    /** @description Bir durum grubu ve durumları. */
+    CrmDurumGrubu: {
+      kod: components['schemas']['CrmDurumGrubuKodu'];
+      /** @description Grubun ekranda yazan adı. */
+      ad: string;
+      /** @description Grubun cevapladığı soru. */
+      soru: string;
+      /** @description Durumu sunucu değiştiriyorsa doğrudur. Bu grupta kişi seçim yapmaz. */
+      otomatik: boolean;
+      /** @description Grubun durumları, sırayla. */
+      durumlar: components['schemas']['CrmDurum'][];
+    };
+    /** @description Müşterinin ilgisini çeken bir konu. */
+    CrmKonu: {
+      /** @description Konunun kodu. */
+      kod: string;
+      /** @description Konunun adı. */
+      ad: string;
+      /** @description Müşteriye söylenecek cümle. */
+      cumle: string;
+    };
+    /** @description Projenin durum grupları, konuları ve kapanma nedenleri. */
+    CrmDurumKatalogu: {
+      /** @description Durum grupları, müşterinin yolundaki sırayla. */
+      gruplar: components['schemas']['CrmDurumGrubu'][];
+      /** @description Müşterinin ilgisini çekebilecek konular. */
+      konular: components['schemas']['CrmKonu'][];
+      /** @description Müşterinin istememe nedenleri. */
+      nedenler: components['schemas']['CrmSecenek'][];
+    };
+    /** @description Durumun sorduğu bilgiler. Durumun sormadığı bilgi gönderilmez. */
+    CrmDurumCevaplari: {
+      tarih?: components['schemas']['Tarih'];
+      /**
+       * @description Seçilen saat.
+       * @example 14:30
+       */
+      saat?: string;
+      /** @description Müşterinin ilgisini çeken konunun kodu. */
+      konu?: string;
+      /** @description Müşterinin istememe nedeninin kodu. */
+      neden?: string;
+      /** @description Müşterinin yeni telefonu, ülke koduyla. */
+      telefon?: string;
+    };
+    /** @description Adayın bir grubunda seçilen yeni durum. */
+    CrmDurumSecimi: {
+      grup: components['schemas']['CrmDurumGrubuKodu'];
+      /** @description Seçilen durumun kodu. */
+      durum: string;
+      cevaplar?: components['schemas']['CrmDurumCevaplari'];
+      surum: components['schemas']['CrmSurum'];
+    };
+    /** @description Bir konunun getirdiği adaylar ve randevular. */
+    CrmAdayKonusu: {
+      /** @description Konunun kodu. */
+      kod: string;
+      /** @description Konunun adı. */
+      ad: string;
+      /** @description Bu konuyla ilgilenen aday sayısı. */
+      aday_sayisi: number;
+      /** @description Bu adaylardan demo ya da kurulum günü veren aday sayısı. */
+      randevu_sayisi: number;
+      /** @description Bu adaylardan ödeme yapan aday sayısı. */
+      ucretli_sayisi: number;
+    };
     /** @description Aday hunisinin bir adımı. */
     CrmAdayHuniAdimi: {
-      kod: components['schemas']['CrmAdayDurumu'];
+      /**
+       * @description Adımın kodu. Adımlar müşterinin yoludur.
+       * @enum {string}
+       */
+      kod: 'aday' | 'gorusuldu' | 'ilgileniyor' | 'tanisma' | 'ucretli';
       /** @description Adımın adı. */
       ad: string;
       /** @description Bu adıma ulaşan aday sayısı. */
@@ -10902,6 +11068,8 @@ export interface operations {
         kapsam?: 'hepsi' | 'benim' | 'atanmamis';
         /** @description Talep listesinin öncelik seçimi. */
         oncelik?: components['schemas']['CrmTalepOnceligi'];
+        /** @description Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir. */
+        adim?: components['schemas']['CrmAdayAdimi'];
       };
       header?: never;
       path?: never;
@@ -10930,6 +11098,8 @@ export interface operations {
       query?: {
         /** @description Aday durumu süzgeci. */
         durum?: components['schemas']['CrmAdayDurumu'];
+        /** @description Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir. */
+        adim?: components['schemas']['CrmAdayAdimi'];
         /** @description Adayın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
@@ -11620,6 +11790,63 @@ export interface operations {
       404: components['responses']['Bulunamadi'];
     };
   };
+  crmDurumGruplariniGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmDurumKatalogu'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmAdayDurumuSec: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmDurumSecimi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAdayAyrintisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
   crmAdayDonustur: {
     parameters: {
       query?: never;
@@ -12211,6 +12438,8 @@ export interface operations {
         bicim?: 'csv' | 'xlsx';
         /** @description Ekrandaki aday listesinin durum süzgeci. Öteki listelerde kullanılmaz. */
         durum?: components['schemas']['CrmAdayDurumu'];
+        /** @description Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir. */
+        adim?: components['schemas']['CrmAdayAdimi'];
         /** @description Ekrandaki listede aranan metin. Dosyaya yalnız bulunan kayıtlar yazılır. */
         ara?: string;
         /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */

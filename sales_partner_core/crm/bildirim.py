@@ -265,15 +265,19 @@ def _satirlar(kullanici: str, guncel: bool) -> list:
 def _liste(b: Baglam) -> dict:
     """Kullanıcının bildirimleri. Yeni bildirim önce gelir.
 
-    Hatırlatma yazıldıysa işlev Frappe'ye yazıyı kesinleştirmesini söyler. Okuma isteği bir `GET` isteğidir.
+    Hatırlatma yazıldıysa ya da e-postanın sonucu işlendiyse işlev Frappe'ye yazıyı kesinleştirmesini söyler. Okuma isteği bir `GET` isteğidir.
     Frappe `GET` isteğinin yazdıklarını geri alır. Bayrak en sonda, bütün okumalar bittikten sonra kalkar.
     """
+    from sales_partner_core.crm import eposta
+
     yazilan, yutulan = hatirlatmalari_uret(b.kullanici)
+    # Frappe kuyruğu e-postanın sonucunu bu uygulamaya bildirmez. Menü bu ucu sık okur, sonuç burada işlenir.
+    islenen = eposta.kuyrugu_isle(b.kullanici)
     # Başka bir istek aynı hatırlatmayı az önce yazdıysa o satır olağan okumada görünmez. Kilitli okuma görür.
     satirlar = _satirlar(b.kullanici, guncel=yutulan > 0)
     adlar = _kayit_adlari(satirlar)
     okunmamis = [bildirim_satiri(s, adlar) for s in satirlar if not s.okundu]
-    if yazilan:
+    if yazilan or islenen:
         frappe.local.flags.commit = True
     return {
         "okunmamis": okunmamis,

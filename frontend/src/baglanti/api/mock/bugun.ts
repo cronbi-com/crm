@@ -735,7 +735,7 @@ function tumBaglantisi(b: Baglam, kimlik: BolumKimligi): Baglanti | null {
         ? muhasebeListesi(b, 'Bekleyen ödeme taleplerini açın', { durum: 'bekliyor' })
         : bag('Açık destek taleplerini açın', 'crm-destek', {}, { durum: 'acik' });
     case 'yeniler':
-      return bag('Yeni adayları açın', 'crm-adaylar', {}, { durum: 'yeni' });
+      return bag('Yeni adayları açın', 'crm-adaylar', {}, { adim: 'arama' });
     case 'para':
       if (ortakMi(b)) return bag('Ödemelerinizi açın', 'odemeler');
       return muhasebe

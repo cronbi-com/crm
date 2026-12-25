@@ -218,7 +218,7 @@ const KATMANLAR: readonly Katman[] = [
       if (!liste) throw new Error('Seçim listesi bulunamadı.');
       await page.mouse.move(liste.x + liste.width / 2, liste.y + liste.height / 2);
       await page.mouse.wheel(0, 400);
-      const son = page.locator('.ant-select-item-option').filter({ hasText: 'Fırsata dönüştü' });
+      const son = page.locator('.ant-select-item-option').filter({ hasText: 'Kapalı' });
       await expect(son).toBeInViewport();
     },
   },

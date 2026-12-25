@@ -60,6 +60,16 @@ CrmAday:
     - sahip_adi
     - ihtiyac
     - ozel_alanlar
+    - arama
+    - eposta_durumu
+    - ilgi
+    - tanisma
+    - abonelik
+    - konu
+    - neden
+    - adim
+    - grup_adi
+    - durum_adi
   properties:
     kod:
       type: string
@@ -128,6 +138,43 @@ CrmAday:
       description: Şirketin kendi alanları.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmOzelAlan
+    arama:
+      type: string
+      description: Arama grubundaki durumun kodu.
+    eposta_durumu:
+      type: string
+      description: E-posta grubundaki durumun kodu. Bu durumu sunucu yazar.
+    ilgi:
+      type: string
+      description: İlgi grubundaki durumun kodu.
+    tanisma:
+      type:
+        - string
+        - 'null'
+      description: Demo ya da kurulum durumunun kodu. Sıra bu gruba gelmediyse boştur.
+    abonelik:
+      type:
+        - string
+        - 'null'
+      description: Abonelik durumunun kodu. Sıra bu gruba gelmediyse boştur.
+    konu:
+      type:
+        - string
+        - 'null'
+      description: Müşterinin ilgisini çeken konunun kodu. Bilinmiyorsa boştur.
+    neden:
+      type:
+        - string
+        - 'null'
+      description: Kaydın kapanma nedeninin kodu. Kayıt açıksa boştur.
+    adim:
+      $ref: ../openapi.yaml#/components/schemas/CrmAdayAdimi
+    grup_adi:
+      type: string
+      description: Sıranın olduğu grubun adı.
+    durum_adi:
+      type: string
+      description: Sıradaki grupta seçili durumun adı.
 CrmAdayOzeti:
   type: object
   description: Aday listesinin sayıları. Sunucu sayar.
@@ -1733,6 +1780,7 @@ CrmRapor:
     - tahmin
     - sorumlular
     - kayip_nedenleri
+    - aday_konulari
   properties:
     hat:
       $ref: ../openapi.yaml#/components/schemas/CrmRaporHatti
@@ -1751,6 +1799,11 @@ CrmRapor:
       description: Kayıp nedenleri. En çok kaybettiren önce gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmKayipNedeniSatiri
+    aday_konulari:
+      type: array
+      description: Adayların ilgisini çeken konular. En çok randevu getiren konu önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmAdayKonusu
 CrmParaBirimi:
   type: string
   description: Teklifin para birimi.
@@ -3768,7 +3821,14 @@ CrmAdayHuniAdimi:
     - gecis_orani
   properties:
     kod:
-      $ref: ../openapi.yaml#/components/schemas/CrmAdayDurumu
+      type: string
+      description: Adımın kodu. Adımlar müşterinin yoludur.
+      enum:
+        - aday
+        - gorusuldu
+        - ilgileniyor
+        - tanisma
+        - ucretli
     ad:
       type: string
       description: Adımın adı.
@@ -4691,3 +4751,202 @@ CrmListeKosulu:
         anyOf:
           - $ref: ../openapi.yaml#/components/schemas/CrmListeKurali
           - $ref: ../openapi.yaml#/components/schemas/CrmListeKuralGrubu
+CrmAdayAdimi:
+  type: string
+  description: >-
+    Müşterinin yolunda sıranın olduğu yer. İlk dört değer durum grubudur. `firsat` adayın fırsata
+    dönüştüğünü, `kapali` kaydın kapandığını söyler.
+  enum:
+    - arama
+    - ilgi
+    - tanisma
+    - abonelik
+    - firsat
+    - kapali
+CrmDurumGrubuKodu:
+  type: string
+  description: Durum grubunun kodu. `tanisma` Segika'da demo, iStoc'ta ve Thoptan'da kurulumdur.
+  enum:
+    - arama
+    - eposta_durumu
+    - ilgi
+    - tanisma
+    - abonelik
+CrmDurumSorusu:
+  type: object
+  description: Durum seçilince sorulan bir bilgi.
+  required:
+    - alan
+    - zorunlu
+  properties:
+    alan:
+      type: string
+      description: Sorulan bilginin adı.
+      enum:
+        - tarih
+        - saat
+        - konu
+        - neden
+        - telefon
+    zorunlu:
+      type: boolean
+      description: Bilgi zorunluysa doğrudur.
+CrmDurum:
+  type: object
+  description: Bir durum.
+  required:
+    - kod
+    - ad
+    - aciklama
+    - sorular
+    - kapatir
+    - bitirir
+  properties:
+    kod:
+      type: string
+      description: Durumun kodu.
+    ad:
+      type: string
+      description: Durumun ekranda yazan adı.
+    aciklama:
+      type: string
+      description: Durum seçilince ne olacağını söyleyen cümle.
+    sorular:
+      type: array
+      description: Durum seçilince sorulan bilgiler, sırayla.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmDurumSorusu
+    kapatir:
+      type: boolean
+      description: Durum kaydı kapatıyorsa doğrudur.
+    bitirir:
+      type: boolean
+      description: Durum grubu bitiriyorsa doğrudur. Sıra sonraki gruba geçer.
+CrmDurumGrubu:
+  type: object
+  description: Bir durum grubu ve durumları.
+  required:
+    - kod
+    - ad
+    - soru
+    - otomatik
+    - durumlar
+  properties:
+    kod:
+      $ref: ../openapi.yaml#/components/schemas/CrmDurumGrubuKodu
+    ad:
+      type: string
+      description: Grubun ekranda yazan adı.
+    soru:
+      type: string
+      description: Grubun cevapladığı soru.
+    otomatik:
+      type: boolean
+      description: Durumu sunucu değiştiriyorsa doğrudur. Bu grupta kişi seçim yapmaz.
+    durumlar:
+      type: array
+      description: Grubun durumları, sırayla.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmDurum
+CrmKonu:
+  type: object
+  description: Müşterinin ilgisini çeken bir konu.
+  required:
+    - kod
+    - ad
+    - cumle
+  properties:
+    kod:
+      type: string
+      description: Konunun kodu.
+    ad:
+      type: string
+      description: Konunun adı.
+    cumle:
+      type: string
+      description: Müşteriye söylenecek cümle.
+CrmDurumKatalogu:
+  type: object
+  description: Projenin durum grupları, konuları ve kapanma nedenleri.
+  required:
+    - gruplar
+    - konular
+    - nedenler
+  properties:
+    gruplar:
+      type: array
+      description: Durum grupları, müşterinin yolundaki sırayla.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmDurumGrubu
+    konular:
+      type: array
+      description: Müşterinin ilgisini çekebilecek konular.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKonu
+    nedenler:
+      type: array
+      description: Müşterinin istememe nedenleri.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmSecenek
+CrmDurumCevaplari:
+  type: object
+  description: Durumun sorduğu bilgiler. Durumun sormadığı bilgi gönderilmez.
+  properties:
+    tarih:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    saat:
+      type: string
+      description: Seçilen saat.
+      examples:
+        - '14:30'
+    konu:
+      type: string
+      description: Müşterinin ilgisini çeken konunun kodu.
+    neden:
+      type: string
+      description: Müşterinin istememe nedeninin kodu.
+    telefon:
+      type: string
+      description: Müşterinin yeni telefonu, ülke koduyla.
+CrmDurumSecimi:
+  type: object
+  description: Adayın bir grubunda seçilen yeni durum.
+  required:
+    - grup
+    - durum
+    - surum
+  properties:
+    grup:
+      $ref: ../openapi.yaml#/components/schemas/CrmDurumGrubuKodu
+    durum:
+      type: string
+      description: Seçilen durumun kodu.
+    cevaplar:
+      $ref: ../openapi.yaml#/components/schemas/CrmDurumCevaplari
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmAdayKonusu:
+  type: object
+  description: Bir konunun getirdiği adaylar ve randevular.
+  required:
+    - kod
+    - ad
+    - aday_sayisi
+    - randevu_sayisi
+    - ucretli_sayisi
+  properties:
+    kod:
+      type: string
+      description: Konunun kodu.
+    ad:
+      type: string
+      description: Konunun adı.
+    aday_sayisi:
+      type: integer
+      description: Bu konuyla ilgilenen aday sayısı.
+    randevu_sayisi:
+      type: integer
+      description: Bu adaylardan demo ya da kurulum günü veren aday sayısı.
+    ucretli_sayisi:
+      type: integer
+      description: Bu adaylardan ödeme yapan aday sayısı.

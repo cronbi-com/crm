@@ -18,6 +18,11 @@ import type { paths } from '@/baglanti/api/tipler';
 
 export type Aday = Sema<'CrmAday'>;
 export type AdayDurumu = Sema<'CrmAdayDurumu'>;
+export type AdayAdimi = Sema<'CrmAdayAdimi'>;
+export type DurumKatalogu = Sema<'CrmDurumKatalogu'>;
+export type DurumGrubu = Sema<'CrmDurumGrubu'>;
+export type DurumCevaplari = Sema<'CrmDurumCevaplari'>;
+export type DurumSecimi = Sema<'CrmDurumSecimi'>;
 export type AdayListesi = Sema<'CrmAdayListesi'>;
 export type AdayAyrintisi = Sema<'CrmAdayAyrintisi'>;
 export type Firsat = Sema<'CrmFirsat'>;
@@ -127,7 +132,7 @@ export const ADAY_PARCASI = 100;
  * Aramayı da sunucu yapar. Böylece daha gelmemiş adaylar da bulunur.
  */
 export function useAdaylarSorgusu(
-  durum: AdayDurumu | null,
+  adim: AdayAdimi | null,
   ara: string | undefined,
   {
     etkin = true,
@@ -137,8 +142,9 @@ export function useAdaylarSorgusu(
 ) {
   return useInfiniteQuery({
     queryKey: [
-      ...sorguAnahtari.crmAdaylar(durum ?? undefined),
+      ...sorguAnahtari.crmAdaylar(),
       'sayfali',
+      adim,
       ara ?? null,
       ...suzgecAnahtari(suzgec),
     ],
@@ -146,7 +152,7 @@ export function useAdaylarSorgusu(
       const { data } = await api.GET('/crm/adaylar', {
         params: {
           query: {
-            ...(durum ? { durum } : {}),
+            ...(adim ? { adim } : {}),
             ...(ara ? { ara } : {}),
             ...suzgec,
             sayfa: pageParam,
@@ -449,6 +455,38 @@ export function useAdayGuncelle(kod: string) {
       return dolu(data);
     },
     onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAday(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Projenin durum grupları. Liste kod ile gelir ve oturumda değişmez. */
+export function useDurumKatalogu(etkin = true) {
+  return useQuery({
+    queryKey: ['crm', 'durum-gruplari'],
+    queryFn: async ({ signal }): Promise<DurumKatalogu> => {
+      const { data } = await api.GET('/crm/durum-gruplari', { signal });
+      return dolu(data);
+    },
+    enabled: etkin,
+    staleTime: Infinity,
+  });
+}
+
+/** Adayın bir grubunda yeni durum seçer. Görevi, geçmişi ve haberi sunucu yazar. */
+export function useAdayDurumSec() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      kod,
+      ...istek
+    }: DurumSecimi & { kod: string }): Promise<AdayAyrintisi> => {
+      const { data } = await api.POST('/crm/adaylar/{kod}/durum', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAday(yeni.aday.kod), yeni),
     onSettled: () => crmYenile(istemci),
   });
 }
@@ -756,7 +794,7 @@ export type DisaAktarmaBicimi = 'xlsx' | 'csv';
 
 /** Ekrandaki listenin süzgeçleri. Dosyaya yalnız ekrandaki kayıtlar, ekrandaki sırayla yazılır. */
 export interface EkrandakiListe extends ListeSuzgeciSorgusu {
-  durum?: AdayDurumu;
+  adim?: AdayAdimi;
   ara?: string;
 }
 

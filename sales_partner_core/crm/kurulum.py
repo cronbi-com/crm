@@ -95,12 +95,33 @@ def _proje_alani(aciklama: str, duzey: int = 0) -> dict:
     }
 
 
+def _durum_alanlari() -> list[dict]:
+    """Adayın durum grupları. Değerler `veri/durum_gruplari.json` dosyasındaki kodlardır.
+
+    Alan masada yalnız okunur. Durumu `aday_durumu.py` yazar: görevi, geçmişi ve genel durumu da o değiştirir.
+    """
+    adlar = {
+        "arama": "Arama durumu",
+        "eposta_durumu": "Tanıtım e-postasının durumu",
+        "ilgi": "İlgi durumu",
+        "tanisma": "Demo ya da kurulum durumu",
+        "abonelik": "Abonelik durumu",
+        "konu": "Müşterinin ilgisini çeken konu",
+        "neden": "Kaydın kapanma nedeni",
+    }
+    return [
+        {"fieldname": f"sp_{ad}", "fieldtype": "Data", "label": etiket, "read_only": 1, "no_copy": 1, "module": MODUL}
+        for ad, etiket in adlar.items()
+    ]
+
+
 # Frappe CRM'de karşılığı olmayan bilgiler. Hepsi `sp_` ile başlar.
 OZEL_ALANLAR = {
     "CRM Lead": [
         _kod_alani(),
         _ihtiyac_alani(),
         {"fieldname": "sp_son_temas", "fieldtype": "Date", "label": "Son görüşme günü", "module": MODUL},
+        *_durum_alanlari(),
         _ozel_deger_alani(),
     ],
     "CRM Deal": [
@@ -130,6 +151,15 @@ OZEL_ALANLAR = {
             "fieldtype": "Check",
             "label": "Görev gününde hatırlatılsın",
             "default": "1",
+            "module": MODUL,
+        },
+        {
+            # Görevi durum seçimi açtı. Yeni durum seçilince CRM bu görevi kendisi kapatır.
+            "fieldname": "sp_durum_gorevi",
+            "fieldtype": "Check",
+            "label": "Görevi durum seçimi açtı",
+            "read_only": 1,
+            "no_copy": 1,
             "module": MODUL,
         },
         {
@@ -306,6 +336,28 @@ def calistir() -> None:
     eksik_kodlari_ver()
     kullanici_kodlarini_ver()
     ozel_alan_projelerini_yaz()
+    eposta_durumlarini_yaz()
+
+
+def eposta_durumlarini_yaz() -> None:
+    """Durum grupları gelmeden önce gönderilen tanıtım e-postalarını adaya yazar. Yazılmış duruma dokunmaz."""
+    if not tablo_var("SP Eposta Gonderimi"):
+        return
+    gonderimler = frappe.get_all(
+        "SP Eposta Gonderimi",
+        filters={"tur": "tanitim", "belge_turu": "CRM Lead"},
+        fields=["belge_adi", "durum"],
+        order_by="creation asc",
+        limit=0,
+    )
+    # Son gönderim geçerlidir.
+    son = {g.belge_adi: "ulasmadi" if g.durum == "hata" else "gonderildi" for g in gonderimler}
+    if not son:
+        return
+    for ad in frappe.get_all(
+        "CRM Lead", filters={"name": ("in", list(son)), "sp_eposta_durumu": ("is", "not set")}, pluck="name", limit=0
+    ):
+        frappe.db.set_value("CRM Lead", ad, "sp_eposta_durumu", son[ad], update_modified=False)
 
 
 def ilk_projeyi_ac() -> None:

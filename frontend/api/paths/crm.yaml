@@ -80,6 +80,13 @@ liste_ozeti:
         description: Talep listesinin öncelik seçimi.
         schema:
           $ref: ../openapi.yaml#/components/schemas/CrmTalepOnceligi
+      - name: adim
+        in: query
+        required: false
+        description: >-
+          Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmAdayAdimi
     responses:
       '200':
         description: Başarılı yanıt.
@@ -114,6 +121,13 @@ adaylar:
         description: Aday durumu süzgeci.
         schema:
           $ref: ../openapi.yaml#/components/schemas/CrmAdayDurumu
+      - name: adim
+        in: query
+        required: false
+        description: >-
+          Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmAdayAdimi
       - name: ara
         in: query
         required: false
@@ -1787,6 +1801,13 @@ disa_aktar:
         description: Ekrandaki aday listesinin durum süzgeci. Öteki listelerde kullanılmaz.
         schema:
           $ref: ../openapi.yaml#/components/schemas/CrmAdayDurumu
+      - name: adim
+        in: query
+        required: false
+        description: >-
+          Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmAdayAdimi
       - name: ara
         in: query
         required: false
@@ -3672,6 +3693,77 @@ baglanti_esitle:
           application/json:
             schema:
               $ref: ../openapi.yaml#/components/schemas/CrmBaglanti
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+durum_gruplari:
+  get:
+    operationId: crmDurumGruplariniGetir
+    tags:
+      - crm
+    summary: Adayın durum gruplarını getirir.
+    description: >-
+      Projenin durum gruplarını, konularını ve kapanma nedenlerini döner. Segika'nın listesi ayrıdır.
+      iStoc ve Thoptan aynı listeyi kullanır.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmDurumKatalogu
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+aday_durumu:
+  post:
+    operationId: crmAdayDurumuSec
+    tags:
+      - crm
+    summary: Adayın bir grubunda yeni durum seçer.
+    description: >-
+      Kişi yalnız durumu seçer. Görevi, genel durumu, geçmişi ve yönetime haberi sunucu yazar. Sürüm
+      eskiyse sunucu 409 döner ve kayıt değişmez. "Aramayın" diyen müşterinin kaydını yalnız yönetim
+      yeniden açar.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmDurumSecimi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAdayAyrintisi
       '400':
         $ref: ../openapi.yaml#/components/responses/GecersizIstek
       '401':

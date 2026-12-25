@@ -37,11 +37,12 @@ describe('CRM örnek API: liste görünümleri', () => {
     const aday = await gruplar('aday');
     expect(aday?.toplam).toBe(7);
     expect(aday?.gruplar.map((g) => [g.kod, g.ad, g.sayi])).toEqual([
-      ['yeni', 'Yeni', 2],
-      ['gorusuluyor', 'Görüşülüyor', 3],
-      ['uygun', 'Uygun', 1],
-      ['kayip', 'Kayıp', 1],
-      ['donustu', 'Fırsata dönüştü', 0],
+      ['arama', 'Arama', 2],
+      ['ilgi', 'İlgi', 3],
+      ['tanisma', 'Kurulum', 1],
+      ['abonelik', 'Abonelik', 0],
+      ['firsat', 'Fırsat', 0],
+      ['kapali', 'Kapalı', 1],
     ]);
     expect(aday?.gruplar[2]?.kayit_kodlari).toEqual(['ADY-0003']);
     const kisi = await gruplar('kisi');
@@ -67,14 +68,15 @@ describe('CRM örnek API: liste görünümleri', () => {
     expect(gecersiz instanceof ApiHatasi && gecersiz.durum).toBe(400);
   });
 
-  it('aday hunisinde sayıları ve geçiş oranlarını verir, kayıp adayı ilk adımda sayar', async () => {
+  it('aday hunisinde sayıları ve geçiş oranlarını verir', async () => {
     ornekRolSec('ortak');
     const huni = (await api.GET('/crm/aday-hunisi')).data;
     expect(huni?.adimlar.map((a) => [a.kod, a.ad, a.ulasan_sayisi, a.gecis_orani])).toEqual([
-      ['yeni', 'Yeni', 7, null],
-      ['gorusuluyor', 'Görüşülüyor', 4, 0.5714],
-      ['uygun', 'Uygun', 1, 0.25],
-      ['donustu', 'Fırsata dönüştü', 0, 0],
+      ['aday', 'Aday', 7, null],
+      ['gorusuldu', 'Görüşüldü', 5, 0.7143],
+      ['ilgileniyor', 'İlgileniyor', 1, 0.2],
+      ['tanisma', 'Yayında', 0, 0],
+      ['ucretli', 'Ücretli', 0, null],
     ]);
     expect([huni?.kayip_sayisi, huni?.donusum_orani]).toEqual([1, 0]);
     await api.POST('/crm/adaylar/{kod}/donustur', {
@@ -82,7 +84,8 @@ describe('CRM örnek API: liste görünümleri', () => {
       body: { alanlar: { firsat_adi: 'Şahin paket', tutar: 1000 }, surum: '1' },
     });
     const sonra = (await api.GET('/crm/aday-hunisi')).data;
-    expect(sonra?.adimlar.at(-1)).toMatchObject({ ulasan_sayisi: 1, gecis_orani: 1 });
+    // Fırsata dönüşen aday ilgilenen adaydır. Kurulum ve ödeme ayrı durumlardır.
+    expect(sonra?.adimlar.map((a) => a.ulasan_sayisi)).toEqual([7, 5, 1, 0, 0]);
     expect(sonra?.donusum_orani).toBe(0.1429);
   });
 
@@ -95,20 +98,21 @@ describe('CRM örnek API: liste görünümleri', () => {
       7,
     ]);
     expect(aday?.sutunlar.map((s) => s.ad)).toEqual([
-      'Yeni',
-      'Görüşülüyor',
-      'Uygun',
-      'Kayıp',
-      'Fırsata dönüştü',
+      'Arama',
+      'İlgi',
+      'Kurulum',
+      'Abonelik',
+      'Fırsat',
+      'Kapalı',
     ]);
     expect(aday?.satirlar.map((s) => [s.ad, s.hucreler.map((h) => h.sayi), s.toplam])).toEqual([
-      ['Web formu', [2, 0, 0, 0, 0], 2],
-      ['Tavsiye', [0, 1, 0, 1, 0], 2],
-      ['Fuar', [0, 1, 1, 0, 0], 2],
-      ['Telefon', [0, 1, 0, 0, 0], 1],
-      ['Diğer', [0, 0, 0, 0, 0], 0],
+      ['Web formu', [2, 0, 0, 0, 0, 0], 2],
+      ['Tavsiye', [0, 1, 0, 0, 0, 1], 2],
+      ['Fuar', [0, 1, 1, 0, 0, 0], 2],
+      ['Telefon', [0, 1, 0, 0, 0, 0], 1],
+      ['Diğer', [0, 0, 0, 0, 0, 0], 0],
     ]);
-    expect(aday?.sutun_toplamlari.map((h) => h.sayi)).toEqual([2, 3, 1, 1, 0]);
+    expect(aday?.sutun_toplamlari.map((h) => h.sayi)).toEqual([2, 3, 1, 0, 0, 1]);
     const kurum = await sayim('kurum');
     expect([kurum?.satir_basligi, kurum?.sutun_basligi, kurum?.toplam]).toEqual([
       'Sektör',

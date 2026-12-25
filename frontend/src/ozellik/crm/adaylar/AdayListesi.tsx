@@ -14,13 +14,14 @@ import { useGorunum } from '../ortak/useGorunum';
 import { ADAY_GORUNUMLERI, type AdayGorunumu } from './gorunumler';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from '../ortak/crm.module.css';
-import { ADAY_DURUMLARI, ADAY_ETIKETI, adayDurumAdi } from '../ortak/model';
+import { ADIM_ETIKETI } from '../ortak/model';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
 import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
 import { filtreUygulanirMi, ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
+import { useAdimlar } from './useAdimlar';
 import { useAdayListesi, type AdayListesiModeli } from './useAdayListesi';
 
 // Öteki görünümler ayrı parçadır (chunk). Yalnız seçilince indirilir.
@@ -54,7 +55,7 @@ function Liste({ model }: { model: AdayListesiModeli }) {
           <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
             <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
             <div className={stiller.etiketler}>
-              <DurumEtiketi durum={ADAY_ETIKETI[kart.durum]} metin={kart.durumMetni} />
+              <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />
             </div>
             <IsBilgisi is={kart.is} zaman={kart.isZamani} gun={kart.isGunu} />
           </KayitKarti>
@@ -71,6 +72,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
   const gezin = useNavigate();
   const gorunum = useGorunum('/crm/adaylar', ADAY_GORUNUMLERI);
   const yerlesim = useYerlesim();
+  const adimlar = useAdimlar();
 
   /** Görünümün adı ve cümlesi. Her anahtar açık yazılır. Çeviri denetimi böyle ister. */
   function gorunumAdi(kod: AdayGorunumu): string {
@@ -133,7 +135,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
   } else if (model.filtredeYok && filtreUygulanirMi(gorunum.secili)) {
     govde = <FiltreBos denetim={model.denetim} />;
   } else if (model.bos) {
-    govde = model.suzgec.durum ? (
+    govde = model.suzgec.adim ? (
       <BosDurum
         baslik={t('crm:adaylar.bos.durumBaslik')}
         eylem={
@@ -184,13 +186,13 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
               araEtiketi: t('crm:adaylar.suzgec.araEtiketi'),
               ara: model.suzgec.ara,
               aramaYap: model.aramaYap,
-              secili: Boolean(model.suzgec.durum || model.suzgec.ara),
+              secili: Boolean(model.suzgec.adim || model.suzgec.ara),
               temizle: model.temizle,
-              etkinSecimler: model.suzgec.durum
+              etkinSecimler: model.suzgec.adim
                 ? [
                     t('crm:duzen.etkinSecim', {
                       ad: t('crm:adaylar.suzgec.durumEtiketi'),
-                      deger: adayDurumAdi(t, model.suzgec.durum),
+                      deger: adimlar.find((a) => a.kod === model.suzgec.adim)?.ad ?? '',
                     }),
                   ]
                 : [],
@@ -203,10 +205,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
                   sec: (deger) => model.durumSec(deger),
                   secenekler: [
                     { value: 'hepsi', label: t('crm:adayDurumu.hepsi') },
-                    ...ADAY_DURUMLARI.map((durum) => ({
-                      value: durum,
-                      label: adayDurumAdi(t, durum),
-                    })),
+                    ...adimlar.map(({ kod, ad }) => ({ value: kod, label: ad })),
                   ],
                 },
               ],

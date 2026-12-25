@@ -107,7 +107,7 @@ test.describe('CRM listeleri sayfa sayfa açılır: adaylar', () => {
     await expect(page.getByText('56 adayın 24 tanesi görünüyor.')).toBeVisible();
     await dahaFazla(page).click();
     await expect(kartlar(page, 'Adaylar')).toHaveCount(48);
-    await page.goto('/crm/adaylar?ara=tekstil&durum=yeni');
+    await page.goto('/crm/adaylar?ara=tekstil&adim=arama');
     await expect(kartlar(page, 'Adaylar').first()).toBeVisible();
     expect(await kartlar(page, 'Adaylar').count()).toBeLessThanOrEqual(24);
   });
@@ -134,9 +134,11 @@ test.describe('CRM listeleri sayfa sayfa açılır: adaylar', () => {
     const pano = page.getByRole('region', { name: 'Aday durumları' });
     await expect(pano).toBeVisible();
     const sutunlar = pano.locator('section[data-asama]');
-    const yeni = sutunlar.filter({ has: page.getByRole('heading', { name: 'Yeni', exact: true }) });
+    const yeni = sutunlar.filter({
+      has: page.getByRole('heading', { name: 'Arama', exact: true }),
+    });
     const uygun = sutunlar.filter({
-      has: page.getByRole('heading', { name: 'Uygun', exact: true }),
+      has: page.getByRole('heading', { name: 'Kurulum', exact: true }),
     });
     await expect(yeni.locator('li[data-kod]')).toHaveCount(10);
     await expect(uygun.locator('li[data-kod]')).toHaveCount(10);

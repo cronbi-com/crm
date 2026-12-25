@@ -19,7 +19,7 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import baglanti
+from sales_partner_core.crm import baglanti, durum_gruplari
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
 from sales_partner_core.crm.sabitler import (
@@ -34,6 +34,8 @@ from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
 from sales_partner_core.crm.yetki import yazma_izni
 
 GOREV_DURUMLARI = ("acik", "tamamlandi")
+# Müşteri bu kadar ayrı gün telefonu açmazsa CRM başka bir yol önerir.
+ACILMAYAN_GUN_SINIRI = 3
 # Destek talebinin olayı kaydın geçmişine "destek" türüyle yazılır. Cümleyi `ek` alanı belirler.
 # İlk cümle "siz" ile, ikincisi kişinin adıyla kurulur. Ek "cozuldu" değilse talep açılmıştır.
 DESTEK_CUMLELERI = {
@@ -431,11 +433,38 @@ IS_YOK_ONERISI = {
 }
 
 
+def acilmayan_gun_sayisi(d: Depo, kod: str) -> int:
+    """Müşterinin telefonu açmadığı ayrı gün sayısı. Görüşme olunca sayı sıfırdan başlar."""
+    gunler: set[str] = set()
+    for h in d.hareketler:
+        if h["kayit_turu"] != "aday" or h["kayit_kodu"] != kod or h["grup"] is None:
+            continue
+        if (h["grup"], h["sonuc"]) == ("arama", "acmadi"):
+            gunler.add(h["tarih"])
+        elif h["grup"] != "arama" or h["sonuc"] == "gorusuldu":
+            gunler.clear()
+    return len(gunler)
+
+
+def durum_onerileri(d: Depo, a: dict) -> list[dict]:
+    """Durum gruplarının önerdiği sıradaki adım."""
+    if a["eposta_durumu"] == "yanit-geldi" and a["adim"] == "arama":
+        return [{"kimlik": "yanit-geldi", "metin": "Müşteriyi arayın.", "neden": "Müşteri tanıtım e-postanızı yanıtladı."}]
+    if a["ilgi"] == "bilgi-istedi" and a["eposta_durumu"] == "gonderilmedi":
+        return [{"kimlik": "tanitim-epostasi", "metin": "Tanıtım e-postası gönderin.", "neden": "Müşteri bilgi istedi."}]
+    if a["arama"] == "acmadi" and acilmayan_gun_sayisi(d, a["kod"]) >= ACILMAYAN_GUN_SINIRI:
+        neden = f"Müşteri {ACILMAYAN_GUN_SINIRI} ayrı gün telefonu açmadı."
+        if a["eposta_durumu"] == "gonderilmedi" and a["eposta"]:
+            return [{"kimlik": "tanitim-epostasi", "metin": "Tanıtım e-postası gönderin.", "neden": neden}]
+        return [{"kimlik": "ulasilamadi", "metin": "Durumu “Ulaşılamadı” yapabilirsiniz.", "neden": neden}]
+    return []
+
+
 def aday_onerileri(d: Depo, a: dict, satir: dict) -> list[dict]:
     """Öneriyi kural üretir. Yapay zekâ kullanılmaz."""
     if a["durum"] in ("kayip", "donustu"):
         return []
-    oneriler = geciken_onerisi(d, "aday", a["kod"])
+    oneriler = [*geciken_onerisi(d, "aday", a["kod"]), *durum_onerileri(d, a)]
     if a["durum"] == "yeni" and satir["son_temas_tarihi"] is None:
         oneriler.append(
             {"kimlik": "ilk-arama", "metin": "Adayı bugün arayın.", "neden": "Bu adayla henüz görüşmediniz."}
@@ -906,10 +935,25 @@ def aday_ekle(b: Baglam, govde) -> dict:
     return aday_ayrintisi(d, bul_ya_da_404(d, "aday", belge.sp_kod))
 
 
+def genel_durumu_yaz(d: Depo, belge, durum: str, not_: str) -> None:
+    """Adayın Frappe CRM masasındaki durumunu yazar. Kayıp adayda Frappe CRM neden ister, `not_` nedenin notudur."""
+    belge.status = d.frappe_adi(d.aday_durum_kayitlari, durum)
+    if not belge.status:
+        raise eslesme_yok()
+    belge.lost_reason = belge.lost_notes = None
+    if durum == "kayip":
+        belge.lost_reason = d.frappe_adi(d.kayip_nedeni_kayitlari, "diger")
+        if not belge.lost_reason:
+            raise eslesme_yok()
+        belge.lost_notes = not_
+
+
 def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
     yazma_izni(b, "kayit")
     govde = nesne(govde)
     d = Depo(b)
+    from sales_partner_core.crm import aday_durumu
+
     a = bul_ya_da_404(d, "aday", kod)
     durum = govde.get("durum")
     sahip_kodu = govde.get("sahip_kodu")
@@ -925,24 +969,20 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
         yeni_sahip = d.kisi_rehberi.kullanici(sahip_kodu)
         if not yeni_sahip or not d.kisi_rehberi.gorebilir(yeni_sahip):
             raise ApiHatasi(400, "sorumlu-gecersiz", "Sorumlu listedeki kişilerden biri olmalı.")
+    if durum is not None and durum != a["durum"] and a["arama"] == "aramayin":
+        raise ApiHatasi(409, "aramayin", "Bu müşteri aranmak istemiyor. Önce Arama durumunu değiştirin.")
     belge = kilitli_belge("CRM Lead", a["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(a["_sahip"]))
     olaylar = []
     denetimler: list[str] = []
     if isinstance(durum, str) and durum != a["durum"]:
         if a["durum"] == "donustu":
             raise ApiHatasi(409, "durum-uygun-degil", "Fırsata dönüşen adayın durumu değişmez.")
-        belge.status = d.frappe_adi(d.aday_durum_kayitlari, durum)
-        if not belge.status:
-            raise eslesme_yok()
-        if durum == "kayip":
-            # Frappe CRM kayıp adayda neden ister. Sözleşmede adayın kayıp nedeni yoktur.
-            belge.lost_reason = d.frappe_adi(d.kayip_nedeni_kayitlari, "diger")
-            if not belge.lost_reason:
-                raise eslesme_yok()
-            belge.lost_notes = KAYIP_NEDENI_ADLARI["diger"]
-        else:
-            belge.lost_reason = None
-            belge.lost_notes = None
+        genel_durumu_yaz(d, belge, durum, KAYIP_NEDENI_ADLARI["diger"])
+        # Durum grupları genel duruma uyar. Eski grup değerleri kayıtta kalmaz.
+        for ad, deger in {**dict.fromkeys(durum_gruplari.ELLE_SECILENLER), **durum_gruplari.ESKI_DURUMDAN[durum], "neden": None}.items():
+            belge.set(f"sp_{ad}", deger)
+        belge.flags.sp_durum_yazilir = True
+        aday_durumu.eski_gorevleri_kapat(d, a, kapandi=durum == "kayip")
         olaylar.append({"tur": "durum", "ek": ADAY_DURUM_ADLARI[durum]})
         denetimler.append(f"“{a['ad']}” adlı adayın durumunu “{ADAY_DURUM_ADLARI[durum]}” yaptı.")
     if yeni_sahip and yeni_sahip != a["_sahip"]:
@@ -971,7 +1011,7 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
     govde = nesne(govde)
     d = Depo(b)
     a = bul_ya_da_404(d, "aday", kod)
-    if a["durum"] in ("donustu", "kayip"):
+    if a["durum"] in ("donustu", "kayip") or a["arama"] == "aramayin":
         raise ApiHatasi(409, "durum-uygun-degil", "Bu aday fırsata dönüştürülemez.")
     alanlar = formu_dogrula(d, "donusum", govde.get("alanlar"))
     belge = kilitli_belge("CRM Lead", a["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(a["_sahip"]))

@@ -7,7 +7,15 @@ import { ApiHatasi } from '@/baglanti/api';
 import { CRM_KIPI } from '@/baglanti/kip';
 import type { EtiketDurumu } from '@/katalog/DurumEtiketi';
 import { tarih, tutar } from '@/uygulama/bicim';
-import type { AdayDurumu, Asama, IsZamani, ParaBirimi, TeklifDurumu } from '../sorgular';
+import type {
+  Aday,
+  AdayAdimi,
+  AdayDurumu,
+  Asama,
+  IsZamani,
+  ParaBirimi,
+  TeklifDurumu,
+} from '../sorgular';
 
 export type SayfaDurumu = 'yukleniyor' | 'yasak' | 'bulunamadi' | 'hata' | 'hazir';
 
@@ -73,6 +81,39 @@ export const ADAY_DURUMLARI: readonly AdayDurumu[] = [
   'kayip',
   'donustu',
 ];
+
+/** Müşterinin yolundaki yerler, sırayla. Pano sütunları ve durum süzgeci bu sırayı kullanır. */
+export const ADAY_ADIMLARI: readonly AdayAdimi[] = [
+  'arama',
+  'ilgi',
+  'tanisma',
+  'abonelik',
+  'firsat',
+  'kapali',
+];
+
+export function adayAdimiCoz(deger: unknown): AdayAdimi | null {
+  return ADAY_ADIMLARI.find((a) => a === deger) ?? null;
+}
+
+export const ADIM_ETIKETI: Record<AdayAdimi, EtiketDurumu> = {
+  arama: 'acik',
+  ilgi: 'bekliyor',
+  tanisma: 'bekliyor',
+  abonelik: 'onayli',
+  firsat: 'kapandi',
+  kapali: 'iptal',
+};
+
+/** Adayın durumu: önce grup, sonra durum. Örnek: "Arama: Açmadı". */
+export function adayDurumMetni(
+  t: TFunction,
+  aday: Pick<Aday, 'adim' | 'grup_adi' | 'durum_adi'>,
+): string {
+  return aday.adim === 'firsat'
+    ? aday.durum_adi
+    : t('crm:durumGrubu.etiket', { grup: aday.grup_adi, durum: aday.durum_adi });
+}
 
 /** Kullanıcının elle seçebildiği durumlar. "Fırsata dönüştü" yalnız dönüştürme işlemiyle oluşur. */
 export const SECILEBILIR_ADAY_DURUMLARI: readonly AdayDurumu[] = [

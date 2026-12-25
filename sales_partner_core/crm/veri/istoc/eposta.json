@@ -135,6 +135,30 @@
       "baslik": "Ödemeyi doğrudan satıcıya yapın.",
       "metin": "Ödemeyi satıcının sunduğu yöntemle doğrudan satıcıya yaparsınız. iStoc ödemeyi tutmaz.",
       "sayi_cumlesi": null
+    },
+    {
+      "kod": "google",
+      "baslik": "Ürününüz Google'da sizin adınızla çıkabilir.",
+      "metin": "Ürününüzün kendi sayfası olur. Google bu sayfayı arama sonuçlarında gösterebilir.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "hazir-vitrin",
+      "baslik": "Listeyi verin, vitrini ekibimiz hazırlasın.",
+      "metin": "Ürün listenizi bize verirsiniz. Ekibimiz ürünlerinizi vitrine yükler.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "dort-dil",
+      "baslik": "Vitrininiz dört dilde görünsün.",
+      "metin": "Alıcı vitrininizi dört dilde açabilir.",
+      "sayi_cumlesi": null
+    },
+    {
+      "kod": "kalan-stok",
+      "baslik": "Bekleyen malınızı toplu alıcıya gösterin.",
+      "metin": "Elinizde kalan ürünleri vitrininize eklersiniz. Toplu alıcı bu ürünleri görür.",
+      "sayi_cumlesi": null
     }
   ],
   "urunler": [

@@ -6,6 +6,7 @@
  */
 import { CRM_KIPI } from '../../kip';
 import type { PostaIletisi } from './crmBaglantiVeri';
+import type { GrupBilgisi, Gruplar } from './durumGruplari';
 import type { Proje, Sema } from './tipler';
 
 type KayitTuru = Sema<'CrmKayitTuru'>;
@@ -20,8 +21,15 @@ export type OzelDegerler = Record<string, string | number | boolean>;
 
 export type AdayKaydi = Omit<
   Sema<'CrmAday'>,
-  'siradaki_is' | 'siradaki_is_tarihi' | 'siradaki_is_zamani' | 'sahip_adi' | 'ozel_alanlar'
+  | 'siradaki_is'
+  | 'siradaki_is_tarihi'
+  | 'siradaki_is_zamani'
+  | 'sahip_adi'
+  | 'ozel_alanlar'
+  | keyof GrupBilgisi
 > & {
+  /** Kayda yazılan durum grupları. Yazılmamışsa gruplar genel durumdan bulunur. */
+  gruplar?: Partial<Gruplar>;
   /** Şirketin kendi alanlarının değerleri. Alan tanımları `crmYonetimVeri.ts` dosyasındadır. */
   ozel: OzelDegerler;
 };
@@ -64,6 +72,8 @@ export type GorevKaydi = Omit<
    * Görev hunisi "zamanında tamamlanan" adımını bu günle hesaplar.
    */
   tamamlanma_tarihi?: string | null;
+  /** Görevi durum seçimi açtıysa doğrudur. Yeni durum seçilince bu görev kapanır. Yanıtta dönmez. */
+  durum_gorevi?: boolean;
 };
 export type NotKaydi = {
   kod: string;
@@ -92,6 +102,9 @@ export type HareketKaydi = {
   ek?: string;
   /** Aşama olayı mı? Cümle buna göre kurulur. */
   asama?: boolean;
+  /** Durum olayında grubun ve durumun kodu. Yanıtta dönmez. */
+  grup?: string;
+  sonuc?: string;
   /** Olay bağlı bir posta kutusundan düştüyse iletinin bilgisi. */
   posta?: PostaIletisi;
   tarih: string;

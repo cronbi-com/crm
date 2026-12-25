@@ -52,7 +52,7 @@ describe('useAdayListesi', () => {
     expect(ilk?.kod).toBe('ADY-0002');
     expect(ilk?.ad).toBe('Mehmet Öztürk');
     expect(ilk?.kurumAdi).toBe('Öztürk Hırdavat');
-    expect(ilk?.durumMetni).toBe('Görüşülüyor');
+    expect(ilk?.durumMetni).toBe('İlgi: Anlatılmadı');
     expect(ilk?.is).toBe('Fiyat listesini gönderin.');
     expect(ilk?.isZamani).toBe('gecikti');
     expect(ilk?.adres).toBe('/crm/adaylar/ADY-0002');
@@ -61,11 +61,11 @@ describe('useAdayListesi', () => {
   it('durum süzgecini adrese yazar ve sunucudan süzülmüş listeyi alır', async () => {
     const kayit = ciz('ortak');
     const m = await bekle(kayit, (x) => !x.yukleniyor);
-    act(() => m.durumSec('yeni'));
+    act(() => m.durumSec('arama'));
     const sonra = await bekle(kayit, (x) => !x.yukleniyor && x.kartlar.length === 2);
-    expect(kayit.yol()).toBe('/crm/adaylar?durum=yeni');
+    expect(kayit.yol()).toBe('/crm/adaylar?adim=arama');
     expect(sonra.kartlar.map((k) => k.kod).sort()).toEqual(['ADY-0001', 'ADY-0005']);
-    expect(sonra.secimDegeri).toBe('yeni');
+    expect(sonra.secimDegeri).toBe('arama');
     // Özet süzgeçten etkilenmez. Sayılar bütün adaylar içindir.
     expect(sonra.ozet[0]).toBe('6 açık adayınız var.');
   });
@@ -87,7 +87,7 @@ describe('useAdayListesi', () => {
   });
 
   it('tanımadığı durumu yok sayar', async () => {
-    const m = await bekle(ciz('ortak', '/crm/adaylar?durum=silindi'), (x) => !x.yukleniyor);
+    const m = await bekle(ciz('ortak', '/crm/adaylar?adim=silindi'), (x) => !x.yukleniyor);
     expect(m.secimDegeri).toBe('hepsi');
     expect(m.kartlar).toHaveLength(7);
   });

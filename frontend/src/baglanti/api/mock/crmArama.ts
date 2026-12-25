@@ -3,8 +3,9 @@
  * Sonuçlarda yalnız kullanıcının görebildiği kayıtlar olur. Eşleşmeyi burası yapar, ön yüz süzmez.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { crmDeposu, kurumBul } from './crm';
-import { ADAY_DURUM_ADLARI, ASAMALAR } from './crmVeri';
+import { adayGruplari, crmDeposu, kurumBul } from './crm';
+import { durumEtiketi } from './durumGruplari';
+import { ASAMALAR } from './crmVeri';
 import type { Sema } from './tipler';
 import { API, baglamAl, gorebilir, hata, yanit, type Baglam } from './yardimci';
 
@@ -39,7 +40,7 @@ function bul(b: Baglam, aranan: string): Sonuc[] {
         tur: 'aday',
         kod: a.kod,
         ad: a.ad,
-        aciklama: [a.kurum_adi, ADAY_DURUM_ADLARI[a.durum]].filter(Boolean).join(', '),
+        aciklama: [a.kurum_adi, durumEtiketi(adayGruplari(a))].filter(Boolean).join(', '),
       })),
     ...depo.firsatlar
       .filter((f) => gorebilir(b, f.sahip_kodu) && uyar(f.ad, f.kod, kurumBul(f.kurum_kodu)?.ad))

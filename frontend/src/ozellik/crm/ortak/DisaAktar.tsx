@@ -22,7 +22,7 @@ export function DisaAktar({
 }) {
   const { t } = useTranslation();
   const model = useDisaAktar(tur, ekrandaki);
-  const suzulu = Boolean(ekrandaki?.kosul || ekrandaki?.ara || ekrandaki?.durum);
+  const suzulu = Boolean(ekrandaki?.kosul || ekrandaki?.ara || ekrandaki?.adim);
   const etiketKimligi = useId();
   return (
     <div className={stiller.disaAktar} data-parca="disa-aktar">

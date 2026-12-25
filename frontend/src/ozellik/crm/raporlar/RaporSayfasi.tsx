@@ -195,6 +195,21 @@ export default function RaporSayfasi({ adresKimligi }: { adresKimligi: string })
         </CevapBolumu>
         <Tahmin model={model} />
         <Performans satirlar={model.sorumlular} />
+        <Bolum baslik={t('crm:rapor.konu.baslik')}>
+          {model.konular.length === 0 ? (
+            <p className={stiller.cumle}>{t('crm:rapor.konu.bos')}</p>
+          ) : (
+            <ul className={stiller.huniAdimlari} aria-label={t('crm:rapor.konu.liste')}>
+              {model.konular.map((konu) => (
+                <li key={konu.kod} className={stiller.huniAdimi} data-konu={konu.kod}>
+                  <h3 className={stiller.kartAdi}>{konu.ad}</h3>
+                  <p className={stiller.cumle}>{konu.sayiCumlesi}</p>
+                  <p className={stiller.ikincilCumle}>{konu.randevuCumlesi}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Bolum>
         <Bolum baslik={t('crm:rapor.kayip.baslik')}>
           {model.kayipNedenleri.length === 0 ? (
             <p className={stiller.cumle}>{t('crm:rapor.kayip.bos')}</p>

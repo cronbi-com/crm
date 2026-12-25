@@ -4,6 +4,8 @@
  * Sorumlu ve şehir gibi değişen seçenekler kullanıcının gördüğü satırlardan toplanır.
  */
 import { trSirala, type AlanTuru, type ListeAdi, type ListeAlani } from '../crmListeIslemleri';
+import { adimlar, grupBul, katalog } from './durumGruplari';
+import { ornekProje } from './oturumDurumu';
 import { ozetle } from './crmListeOzeti';
 import { kosulOku, SuzgecGecersiz, suzVeSirala, type Satir } from './crmListeSuzgeci';
 import { TALEP_DURUM_ADLARI, TALEP_KATEGORILERI, TALEP_ONCELIKLERI } from './crmSema';
@@ -21,6 +23,8 @@ import { hata, type OrnekYanit } from './yardimci';
 type Secenek = ListeAlani['secenekler'][number];
 /** Seçenekleri satırlardan toplanan alan. */
 const SATIRDAN = 'satirdan';
+/** Seçenekleri projenin durum listesinden gelen alan. */
+const GRUPTAN = 'gruptan';
 const OZEL = 'ozel.';
 const BELIRTILMEDI = 'Belirtilmedi';
 
@@ -31,7 +35,7 @@ type Tanim = readonly [
   alan: string,
   ad: string,
   tur: AlanTuru,
-  secenekler: readonly Secenek[] | typeof SATIRDAN | null,
+  secenekler: readonly Secenek[] | typeof SATIRDAN | typeof GRUPTAN | null,
   varsayilan: boolean,
 ];
 
@@ -39,9 +43,17 @@ const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
   aday: [
     ['ad', 'Aday', 'metin', null, true],
     ['kurum_adi', 'Kurum', 'metin', null, true],
-    ['durum', 'Durum', 'secim', secenekler(ADAY_DURUM_ADLARI), true],
+    ['adim', 'Durum', 'secim', GRUPTAN, true],
     ['siradaki_is_tarihi', 'Sıradaki iş', 'tarih', null, true],
     ['sahip_adi', 'Sorumlu', 'secim', SATIRDAN, true],
+    ['arama', 'Arama', 'secim', GRUPTAN, false],
+    ['eposta_durumu', 'Tanıtım e-postası', 'secim', GRUPTAN, false],
+    ['ilgi', 'İlgi', 'secim', GRUPTAN, false],
+    ['tanisma', 'Kurulum', 'secim', GRUPTAN, false],
+    ['abonelik', 'Abonelik', 'secim', GRUPTAN, false],
+    ['konu', 'İlgi konusu', 'secim', GRUPTAN, false],
+    ['neden', 'Kapanma nedeni', 'secim', GRUPTAN, false],
+    ['durum', 'Genel durum', 'secim', secenekler(ADAY_DURUM_ADLARI), false],
     ['kaynak', 'Kaynak', 'secim', secenekler(KAYNAK_ADLARI), false],
     ['telefon', 'Telefon', 'metin', null, false],
     ['eposta', 'E-posta', 'metin', null, false],
@@ -135,6 +147,15 @@ const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
   ],
 };
 
+/** Durum grubu alanının seçenekleri. Oturumdaki projenin listesinden gelir. */
+function gruptan(alan: string): readonly Secenek[] {
+  const proje = ornekProje();
+  if (alan === 'adim') return adimlar(proje);
+  if (alan === 'konu') return katalog(proje).konular;
+  if (alan === 'neden') return katalog(proje).nedenler;
+  return grupBul(proje, alan)?.durumlar ?? [];
+}
+
 export function listeAdiMi(deger: string): deger is ListeAdi {
   return Object.hasOwn(ALANLAR, deger);
 }
@@ -158,12 +179,16 @@ export function listeAlanlari(
   return [
     ...ALANLAR[liste].map(([alan, ad, tur, secenek, varsayilan]) => ({
       alan,
-      ad,
+      // Bu sütunun adı projeye göre değişir: Segika'da "Demo", iStoc'ta "Kurulum".
+      ad: alan === 'tanisma' ? (grupBul(ornekProje(), alan)?.ad ?? ad) : ad,
       tur,
       secenekler:
         secenek === SATIRDAN
           ? gorulen(alan)
-          : (secenek ?? []).map((s) => ({ kod: s.kod, ad: s.ad })),
+          : (secenek === GRUPTAN ? gruptan(alan) : (secenek ?? [])).map((s) => ({
+              kod: s.kod,
+              ad: s.ad,
+            })),
       varsayilan,
       ozel: false,
     })),

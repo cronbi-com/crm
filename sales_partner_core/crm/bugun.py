@@ -560,7 +560,7 @@ class Gun:
                 return self.muhasebe_listesi("Bekleyen ödeme taleplerini açın", {"durum": "bekliyor"})
             return bag("Açık destek taleplerini açın", "crm-destek", {}, {"durum": "acik"})
         if kimlik == "yeniler":
-            return bag("Yeni adayları açın", "crm-adaylar", {}, {"durum": "yeni"})
+            return bag("Yeni adayları açın", "crm-adaylar", {}, {"adim": "arama"})
         if not self.b.personel:
             return bag("Ödemelerinizi açın", "odemeler")
         if muhasebe:

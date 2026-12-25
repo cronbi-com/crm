@@ -29,11 +29,10 @@ from dataclasses import dataclass
 from typing import Callable
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
-from sales_partner_core.crm import gorunum, liste_sayfalari, sayfalama
+from sales_partner_core.crm import durum_gruplari, gorunum, liste_sayfalari, sayfalama
 from sales_partner_core.crm.depo import Depo, tr_anahtar
 from sales_partner_core.crm.kayitlar import zaman
 from sales_partner_core.crm.ozet_sorgulari import GOREV, Sorgular, okuma_izni
-from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI
 
 VARSAYILAN_KART_BOYUTU = 10
 VARSAYILAN_SUTUN_BOYUTU = 12
@@ -123,7 +122,7 @@ def _dizin(b: Baglam, liste: str) -> tuple[Depo, list[dict]]:
 def _pano(liste: str, d: Depo, kartlar: list[dict]) -> Pano:
     """Listenin sütunlarını ve kart sırasını kurar. Kurallar `gorunum.gruplar` işlevindeki kurallardır."""
     if liste == "aday":
-        return Pano(list(ADAY_DURUM_ADLARI.items()), lambda a: a["durum"], _kod_sirasi)
+        return Pano(list(durum_gruplari.adlar(d.b.proje, "adim").items()), lambda a: a["adim"], _kod_sirasi)
     if liste == "kisi":
         # Kurumu olmayan ya da kurumu görülemeyen kişiler son sütundadır.
         kurumlar = {k["kurum_kodu"]: k["kurum_adi"] for k in kartlar if k["kurum_kodu"]}

@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import {
-  adayDurumAdi,
+  adayDurumMetni,
   epostaBaglantisi,
   gecerliKodMu,
   hataMesaji,
@@ -56,7 +56,7 @@ export function useAday(kod: string) {
       { durum, surum: aday.surum },
       {
         onSuccess: (yeni) =>
-          setDurumSonucu(t('crm:aday.durumDegisti', { durum: adayDurumAdi(t, yeni.aday.durum) })),
+          setDurumSonucu(t('crm:aday.durumDegisti', { durum: adayDurumMetni(t, yeni.aday) })),
         onError: (hata) => setDurumHatasi(hataMesaji(hata) ?? t('crm:durum.islemHatasi')),
       },
     );
@@ -91,7 +91,9 @@ export function useAday(kod: string) {
     personel,
     /** Kullanıcının bu ekranda yapabildikleri. İzni sunucu verir. */
     izin,
-    durumMetni: aday ? adayDurumAdi(t, aday.durum) : '',
+    durumMetni: aday ? adayDurumMetni(t, aday) : '',
+    /** Müşteri "Aramayın" dedi. Arama ve tanıtım e-postası düğmeleri görünmez. */
+    aramayin: aday?.arama === 'aramayin',
     /** Aday sürüyor mu? Kayıp ve dönüşmüş adayda işlem yapılmaz. */
     suruyor: aday !== null && aday.durum !== 'kayip' && aday.durum !== 'donustu',
     donustu: aday?.durum === 'donustu',

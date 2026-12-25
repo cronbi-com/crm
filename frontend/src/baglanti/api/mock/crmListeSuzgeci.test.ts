@@ -239,7 +239,7 @@ describe('listelerin uçları', () => {
     });
     const adaylar = await LISTELER.aday({ kosul: adayKosulu });
     expect(dolu(gruplar.data).toplam).toBe(adaylar.length);
-    expect(dolu(gruplar.data).gruplar).toHaveLength(5);
+    expect(dolu(gruplar.data).gruplar).toHaveLength(6);
   });
 
   it('dışa aktarılan dosya ekrandaki kayıtları ekrandaki sırayla yazar', async () => {

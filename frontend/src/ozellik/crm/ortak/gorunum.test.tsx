@@ -91,14 +91,14 @@ describe('useGorunum', () => {
 });
 
 describe('useAdayTasima', () => {
-  it('adayı başka duruma taşır, sunucunun ret cümlesini gösterir', async () => {
+  it('adayı başka sütuna taşır, bilgi isteyen sütunda adayı açtırır', async () => {
     const kayit = hookCiz(useAdayTasima, 'ortak', '/crm/adaylar', '/crm/adaylar');
     const ilk = await bekle(kayit, () => true);
-    act(() => ilk.tasi({ kod: 'ADY-0001', surum: '1' }, 'yeni', 'donustu'));
+    act(() => ilk.tasi({ kod: 'ADY-0001', surum: '1' }, 'arama', 'abonelik'));
     const ret = await bekle(kayit, (m) => m.hata !== null);
-    expect(ret.hata).toBe('Durum yeni, gorusuluyor, uygun ya da kayip olmalı.');
-    act(() => ret.tasi({ kod: 'ADY-0001', surum: '1' }, 'yeni', 'uygun'));
+    expect(ret.hata).toBe('Bu sütun yeni bilgi ister. Adayı açın ve durumu orada seçin.');
+    act(() => ret.tasi({ kod: 'ADY-0001', surum: '1' }, 'arama', 'tanisma'));
     const tasindi = await bekle(kayit, (m) => m.sonuc !== null);
-    expect(tasindi.sonuc).toBe('Adayın durumunu “Uygun” yaptınız.');
+    expect(tasindi.sonuc).toBe('Adayın durumunu “Kurulum: Planlanacak” yaptınız.');
   });
 });

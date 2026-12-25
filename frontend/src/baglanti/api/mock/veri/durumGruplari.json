@@ -1,0 +1,254 @@
+{
+  "aciklama": "Adayın durum grupları. Örnek API'nin kopyası: frontend/src/baglanti/api/mock/veri/durumGruplari.json. İki dosya aynı olmalıdır.",
+  "gruplar": [
+    {
+      "kod": "arama",
+      "ad": "Arama",
+      "soru": "Müşteriye ulaştınız mı?",
+      "otomatik": false,
+      "durumlar": [
+        { "kod": "aranacak", "ad": "Aranacak", "aciklama": "Kayıt arama listesinde durur." },
+        { "kod": "acmadi", "ad": "Açmadı", "aciklama": "CRM sonraki iş gününe arama görevi ekler." },
+        {
+          "kod": "tekrar-aranacak",
+          "ad": "Tekrar aranacak",
+          "aciklama": "CRM seçtiğiniz güne arama görevi ekler.",
+          "sorular": { "tarih": true, "saat": false }
+        },
+        { "kod": "gorusuldu", "ad": "Görüşüldü", "aciklama": "Sıra İlgi grubuna geçer." },
+        {
+          "kod": "ulasilamadi",
+          "ad": "Ulaşılamadı",
+          "aciklama": "Kayıt kapanır. Müşteri ararsa kaydı yeniden açarsınız.",
+          "kapatir": true
+        },
+        {
+          "kod": "numara-yanlis",
+          "ad": "Numara yanlış",
+          "aciklama": "Yeni numarayı yazarsanız kayıt arama listesine döner.",
+          "sorular": { "telefon": false }
+        },
+        {
+          "kod": "aramayin",
+          "ad": "Aramayın",
+          "aciklama": "CRM aramayı ve tanıtım e-postasını kapatır. Kaydı yalnız yönetim yeniden açar.",
+          "kapatir": true
+        }
+      ]
+    },
+    {
+      "kod": "eposta_durumu",
+      "ad": "E-posta",
+      "soru": "Tanıtım e-postası ne oldu?",
+      "otomatik": true,
+      "durumlar": [
+        { "kod": "gonderilmedi", "ad": "Gönderilmedi", "aciklama": "Tanıtım e-postası henüz gitmedi." },
+        { "kod": "gonderildi", "ad": "Gönderildi", "aciklama": "Tanıtım e-postası gitti." },
+        { "kod": "ulasmadi", "ad": "Ulaşmadı", "aciklama": "E-posta müşteriye ulaşmadı." },
+        { "kod": "yanit-geldi", "ad": "Yanıt geldi", "aciklama": "Müşteri e-postayı yanıtladı." }
+      ]
+    },
+    {
+      "kod": "ilgi",
+      "ad": "İlgi",
+      "soru": "Müşteri ne dedi?",
+      "otomatik": false,
+      "durumlar": [
+        { "kod": "anlatilmadi", "ad": "Anlatılmadı", "aciklama": "Müşteri ürünü henüz duymadı." },
+        {
+          "kod": "bilgi-istedi",
+          "ad": "Bilgi istedi",
+          "aciklama": "CRM tanıtım e-postası göndermenizi önerir.",
+          "sorular": { "konu": false }
+        },
+        {
+          "kod": "ilgileniyor",
+          "ad": "İlgileniyor",
+          "aciklama": { "segika": "Sıra Demo grubuna geçer.", "istoc": "Sıra Kurulum grubuna geçer." },
+          "sorular": { "konu": false }
+        },
+        {
+          "kod": "dusunuyor",
+          "ad": "Düşünüyor",
+          "aciklama": "CRM seçtiğiniz güne arama görevi ekler.",
+          "sorular": { "tarih": true, "saat": false, "konu": false }
+        },
+        {
+          "kod": "simdi-degil",
+          "ad": "Şimdi değil",
+          "aciklama": "CRM seçtiğiniz gün hatırlatır.",
+          "sorular": { "tarih": true, "saat": false, "konu": false }
+        },
+        {
+          "kod": "istemiyor",
+          "ad": "İstemiyor",
+          "aciklama": "Kayıt kapanır.",
+          "sorular": { "neden": true },
+          "kapatir": true
+        },
+        { "kod": "uygun-degil", "ad": "Uygun değil", "aciklama": "Kayıt kapanır.", "kapatir": true },
+        {
+          "kod": "alici",
+          "ad": "Alıcı",
+          "aciklama": "Kişi satıcı değildir. Satıcı aramaları biter.",
+          "kapatir": true,
+          "projeler": ["istoc"]
+        }
+      ]
+    },
+    {
+      "kod": "tanisma",
+      "ad": { "segika": "Demo", "istoc": "Kurulum" },
+      "soru": { "segika": "Müşteri ürünü gördü mü?", "istoc": "Vitrin hazır mı?" },
+      "otomatik": false,
+      "durumlar": [
+        { "kod": "planlanacak", "ad": "Planlanacak", "aciklama": "Müşteriyle gün belirleyin." },
+        {
+          "kod": "planlandi",
+          "ad": "Planlandı",
+          "aciklama": "CRM o güne görev ekler ve yönetime haber verir.",
+          "sorular": { "tarih": true, "saat": true }
+        },
+        {
+          "kod": "ertelendi",
+          "ad": "Ertelendi",
+          "aciklama": "Yeni gün belliyse yazın. CRM o güne görev ekler.",
+          "sorular": { "tarih": false, "saat": false },
+          "projeler": ["segika"]
+        },
+        { "kod": "gelmedi", "ad": "Gelmedi", "aciklama": "CRM bugüne arama görevi ekler. Yeni gün isteyin." },
+        {
+          "kod": "yapildi",
+          "ad": "Yapıldı",
+          "aciklama": "Sıra Abonelik grubuna geçer.",
+          "bitirir": true,
+          "projeler": ["segika"]
+        },
+        {
+          "kod": "liste-bekleniyor",
+          "ad": "Liste bekleniyor",
+          "aciklama": "Satıcı ürün listesini gönderecek.",
+          "projeler": ["istoc"]
+        },
+        {
+          "kod": "urun-yukleniyor",
+          "ad": "Ürün yükleniyor",
+          "aciklama": "Ürünler vitrine ekleniyor.",
+          "projeler": ["istoc"]
+        },
+        {
+          "kod": "yayinda",
+          "ad": "Yayında",
+          "aciklama": "Profil tamamsa ve en az 10 ürün yayındaysa seçin.",
+          "bitirir": true,
+          "projeler": ["istoc"]
+        }
+      ]
+    },
+    {
+      "kod": "abonelik",
+      "ad": "Abonelik",
+      "soru": "Müşteri ürünü kullanıyor mu?",
+      "otomatik": false,
+      "durumlar": [
+        {
+          "kod": "denemede",
+          "ad": "Denemede",
+          "aciklama": "Denemenin son gününü yazarsanız CRM o gün hatırlatır.",
+          "sorular": { "tarih": false }
+        },
+        {
+          "kod": "ilk-sonuc",
+          "ad": "İlk sonucu gördü",
+          "aciklama": { "segika": "Müşteri ilk raporunu aldı.", "istoc": "Satıcıya ilk alıcı yazdı." }
+        },
+        {
+          "kod": "karar-bekliyor",
+          "ad": "Karar bekliyor",
+          "aciklama": "Karar gününü yazarsanız CRM o gün hatırlatır.",
+          "sorular": { "tarih": false }
+        },
+        { "kod": "ucretli", "ad": "Ücretli", "aciklama": "Müşterinin ödemesi geldi." },
+        { "kod": "odeme-gecikti", "ad": "Ödeme gecikti", "aciklama": "Ödeme günü geçti." },
+        {
+          "kod": "birakti",
+          "ad": "Bıraktı",
+          "aciklama": "Kayıt kapanır.",
+          "sorular": { "neden": true },
+          "kapatir": true
+        }
+      ]
+    }
+  ],
+  "konular": {
+    "segika": [
+      { "kod": "tesvik", "ad": "Teşvik", "cumle": "Kaçan teşvik, fazladan ödenen primdir.", "kart": "tesvik" },
+      { "kod": "saglik-raporu", "ad": "Sağlık raporu", "cumle": "Rapor onayı SMS kodu beklemez.", "kart": "vizite" },
+      { "kod": "iskur", "ad": "İŞKUR", "cumle": "Aylık çizelge hazır gelir, siz onaylarsınız.", "kart": "iskur" },
+      {
+        "kod": "kimlik-bildirimi",
+        "ad": "Kimlik bildirimi",
+        "cumle": "Bildirim her gece kendiliğinden gider.",
+        "kart": "kimlik"
+      },
+      { "kod": "sgk-isleri", "ad": "SGK işleri", "cumle": "Bütün siciller tek ekranda durur.", "kart": "araclar" },
+      {
+        "kod": "personel-takibi",
+        "ad": "Personel takibi",
+        "cumle": "Deneme süresi dolmadan haber alırsınız.",
+        "kart": "ik"
+      },
+      { "kod": "myk", "ad": "MYK belgesi", "cumle": "Süresi dolan belgeyi önceden görürsünüz.", "kart": "myk" }
+    ],
+    "istoc": [
+      {
+        "kod": "yeni-alici",
+        "ad": "Yeni alıcı",
+        "cumle": "Ürünlerinizi Türkiye'nin her yerindeki alıcı görür.",
+        "kart": "toptan-alici"
+      },
+      {
+        "kod": "google",
+        "ad": "Google",
+        "cumle": "Ürününüz Google'da sizin adınızla çıkabilir.",
+        "kart": "google"
+      },
+      {
+        "kod": "hazir-vitrin",
+        "ad": "Hazır vitrin",
+        "cumle": "Listeyi verin, vitrini ekibimiz hazırlasın.",
+        "kart": "hazir-vitrin"
+      },
+      {
+        "kod": "kolay-siparis",
+        "ad": "Kolay sipariş",
+        "cumle": "WhatsApp siparişleri tek ekranda toplanır.",
+        "kart": "siparis"
+      },
+      { "kod": "komisyon-yok", "ad": "Komisyon yok", "cumle": "Satışınızdan komisyon alınmaz.", "kart": "komisyon" },
+      { "kod": "dort-dil", "ad": "Dört dil", "cumle": "Vitrininiz dört dilde görünür.", "kart": "dort-dil" },
+      {
+        "kod": "kalan-stok",
+        "ad": "Kalan stok",
+        "cumle": "Bekleyen malı toplu alıcıya gösterirsiniz.",
+        "kart": "kalan-stok"
+      }
+    ]
+  },
+  "nedenler": {
+    "segika": [
+      { "kod": "musavir-bakiyor", "ad": "Müşavir bakıyor" },
+      { "kod": "vakit-yok", "ad": "Vakit yok" },
+      { "kod": "fiyat", "ad": "Fiyat" },
+      { "kod": "baska-program", "ad": "Başka program" },
+      { "kod": "ihtiyac-yok", "ad": "İhtiyaç yok" }
+    ],
+    "istoc": [
+      { "kod": "dukkan-yeter", "ad": "Dükkân yeter" },
+      { "kod": "baska-site", "ad": "Başka site" },
+      { "kod": "vakit-yok", "ad": "Vakit yok" },
+      { "kod": "fiyat", "ad": "Fiyat" },
+      { "kod": "alici-yok", "ad": "Alıcı yok" }
+    ]
+  }
+}

@@ -14,6 +14,7 @@ from werkzeug.wrappers import Response
 from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.crm import (
     abonelik,
+    aday_durumu,
     aktarim,
     arama,
     baglanti,
@@ -147,7 +148,7 @@ def uc(is_, durum: int = 200, govdeli: bool = False, sorgu: tuple[str, ...] = ()
 def disa_aktar(**_) -> Response:
     """CSV ya da Excel dosyası döner. Gövde JSON değildir. `bicim` sorgusu dosyanın türünü seçer."""
     b = crm_baglami()
-    dosya, icerik = _calistir(lambda: aktarim.disa_aktar(b, *(_sorgu(ad) for ad in ("tur", "bicim", "durum", "ara", "kosul", "sirala"))))
+    dosya, icerik = _calistir(lambda: aktarim.disa_aktar(b, *(_sorgu(ad) for ad in ("tur", "bicim", "durum", "ara", "kosul", "sirala", "adim"))))
     # Dışa aktarma denetim kaydına bir satır yazar. Frappe `GET` isteğinin yazdıklarını geri alır.
     # Bu bayrak Frappe'ye bu isteğin yazısını kesinleştirmesini söyler. Bayrak yalnız dosya hazırlandıysa kalkar.
     frappe.local.flags.commit = True
@@ -277,11 +278,14 @@ YOLLAR = [
     # Altı liste `sayfa`, `sayfa_boyutu` ve `ara` değerlerini alır. Değerler yoksa yanıt eskisiyle aynıdır.
     # Filtre penceresinin ve sütun seçiminin alanları: `liste_alanlari.py`.
     ("GET", r"crm/liste-alanlari", uc(liste_sayfalari.liste_alanlari_getir, sorgu=("liste",))),
-    ("GET", r"crm/liste-ozeti", uc(liste_sayfalari.liste_ozeti_getir, sorgu=("liste", "kosul", "durum", "ara", "kapsam", "oncelik"))),
-    ("GET", r"crm/adaylar", uc(liste_sayfalari.aday_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
+    ("GET", r"crm/liste-ozeti", uc(liste_sayfalari.liste_ozeti_getir, sorgu=("liste", "kosul", "durum", "ara", "kapsam", "oncelik", "adim"))),
+    ("GET", r"crm/adaylar", uc(liste_sayfalari.aday_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara", "kosul", "sirala", "adim"))),
     ("POST", r"crm/adaylar", uc(kayitlar.aday_ekle, 201, govdeli=True)),
     ("GET", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_getir)),
     ("PATCH", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_guncelle, govdeli=True)),
+    # Durum grupları: arama, e-posta, ilgi, demo ya da kurulum, abonelik. Kurallar `durum_gruplari.py` dosyasındadır.
+    ("GET", r"crm/durum-gruplari", uc(aday_durumu.katalog)),
+    ("POST", rf"crm/adaylar/{KOD}/durum", uc(aday_durumu.durum_yaz, govdeli=True)),
     ("POST", rf"crm/adaylar/{KOD}/donustur", uc(kayitlar.aday_donustur, 201, govdeli=True)),
     ("GET", r"crm/firsatlar", uc(liste_sayfalari.firsat_panosu, sorgu=("sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
     ("POST", r"crm/firsatlar", uc(kayitlar.firsat_ekle, 201, govdeli=True)),

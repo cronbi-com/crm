@@ -10,6 +10,18 @@ CRM, satış takibi demektir. Aday, fırsat, kişi, kurum ve görev kayıtların
 
 Bu bölüm 22 Aralık 2026 Salı günü gece yazıldı. Aşağıdaki bölümlerle çelişirse bu bölüm geçerlidir.
 
+### 25 Aralık 2026 Cuma günü eklenenler
+
+- Aday için beş durum grubu eklendi: Arama, E-posta, İlgi, Demo ya da Kurulum ve Abonelik.
+- Aday sayfasında yalnız sırası gelen grubun durumları görünür.
+- Liste, filtre, pano, huni ve dışa aktarma aynı grupları kullanır.
+- Raporlar sayfası müşterinin ilgisini çeken konuları sayar.
+- Tanıtım e-postası seçilen konunun kartıyla başlar.
+- Listelerin filtre ekranı sadeleşti. Alanlar simgeyle ve tek kelimeyle görünür.
+- Gün kutusu elle yazılan günü de kabul eder. Örneğin "25.11.2026" yazılabilir.
+
+Kurallar `docs/SUNUCU.md` dosyasının "Adayın durum grupları" bölümündedir.
+
 ### Biten işler
 
 - Frappe sunucusu ön yüzün kullandığı bütün uçları sunar.

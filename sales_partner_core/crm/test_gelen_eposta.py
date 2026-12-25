@@ -80,6 +80,14 @@ class TestBagliKayit(GelenEpostaTesti):
             ],
         )
 
+    def test_yanit_gelince_adayin_eposta_durumu_degisir(self):
+        ad = self.frappe_adi("CRM Lead", "ADY-0001")
+        # Tanıtım e-postası gitmeden gelen yanıt bu durumu değiştirmez.
+        for once, sonra in (("gonderilmedi", "gonderilmedi"), ("gonderildi", "yanit-geldi"), ("ulasmadi", "yanit-geldi")):
+            frappe.db.set_value("CRM Lead", ad, "sp_eposta_durumu", once)
+            self.iletisim_ekle("aday01@ornek.test", reference_doctype="CRM Lead", reference_name=ad)
+            self.assertEqual(frappe.db.get_value("CRM Lead", ad, "sp_eposta_durumu"), sonra)
+
     def test_yonetim_ekibi_olayi_baskasinin_cumlesiyle_gorur(self):
         self.iletisim_ekle(
             "aday01@ornek.test", reference_doctype="CRM Lead", reference_name=self.frappe_adi("CRM Lead", "ADY-0001")

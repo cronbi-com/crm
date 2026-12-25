@@ -195,7 +195,7 @@ describe('Bugün örnek API: ortak', () => {
     expect(b.satirlar.map((s) => [s.tur, s.baslik, s.kayit_adi, s.durum_cumlesi])).toEqual([
       ['aday', 'Gül Aydın', 'Aydın Oyuncak', 'Dün geldi.'],
     ]);
-    expect(b.tumu?.arama).toEqual({ durum: 'yeni' });
+    expect(b.tumu?.arama).toEqual({ adim: 'arama' });
   });
 
   it('"Bugün para" kazancı ve beklenen ödemeyi söyler', async () => {

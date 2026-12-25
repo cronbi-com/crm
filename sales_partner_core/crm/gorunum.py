@@ -12,10 +12,10 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import ay_ekle, ay_metni, kurus
+from sales_partner_core.crm import durum_gruplari
 from sales_partner_core.crm.depo import Depo, tr_anahtar
 from sales_partner_core.crm.kayitlar import acik_mi, gorev_grubu, gorev_sirasi
 from sales_partner_core.crm.sabitler import (
-    ADAY_DURUM_ADLARI,
     KAYIP_NEDENLERI,
     KAYNAK_ADLARI,
     OKUMA_SINIRI,
@@ -30,7 +30,7 @@ TAKVIM_TURLERI = (*TABLOLAR, "talep")
 # Görev panosunun sütunları. Açık görev gününe göre, tamamlanan görev ayrı sütunda durur.
 GOREV_GRUP_ADLARI = {"gecikti": "Gecikmiş", "bugun": "Bugün", "sonra": "Sonra", "tamamlandi": "Tamamlandı"}
 # Aday hunisinin adımları. Kayıp aday adım değildir.
-ADAY_HUNI_ADIMLARI = ("yeni", "gorusuluyor", "uygun", "donustu")
+ADAY_HUNI_ADIMLARI = ("aday", "gorusuldu", "ilgileniyor", "tanisma", "ucretli")
 AY_DESENI = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 TARIH_DESENI = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -364,6 +364,7 @@ def rapor(b: Baglam) -> dict:
         ],
         "sorumlular": sorted(sorumlular, key=lambda s: (-s["kazanilan_tutar"], tr_anahtar(s["ad"]))),
         "kayip_nedenleri": sorted(nedenler, key=lambda s: (-s["firsat_sayisi"], -s["toplam_tutar"])),
+        "aday_konulari": aday_konulari(b, d),
     }
 
 
@@ -384,8 +385,8 @@ def gruplar(b: Baglam, liste: str | None) -> dict:
     d = Depo(b)
     if liste == "aday":
         sonuc = [
-            _grup(durum, ad, [a["kod"] for a in d.adaylar if a["durum"] == durum])
-            for durum, ad in ADAY_DURUM_ADLARI.items()
+            _grup(adim, ad, [a["kod"] for a in d.adaylar if a["adim"] == adim])
+            for adim, ad in durum_gruplari.adlar(b.proje, "adim").items()
         ]
     elif liste == "kisi":
         kisi_kurumlari = {k["kurum_kodu"] for k in d.kisiler}
@@ -416,20 +417,29 @@ def gruplar(b: Baglam, liste: str | None) -> dict:
 
 
 def aday_hunisi(b: Baglam) -> dict:
-    """Aday hunisi. Bir adıma ulaşan aday, o adımda ya da sonraki adımda olan adaydır."""
+    """Aday hunisi: müşterinin yolu. Bir adıma ulaşan aday, o adımda ya da sonraki adımda olan adaydır.
+
+    Kapanan aday kapanmadan önce ulaştığı adımlarda sayılır. Kaydında yazmayan adım sayılmaz.
+    """
     adaylar = Depo(b).adaylar
-    kayip = len([a for a in adaylar if a["durum"] == "kayip"])
+    sira = {kod: no for no, kod in enumerate(ADAY_HUNI_ADIMLARI)}
+    ulasilan = [sira[durum_gruplari.huni_adimi(b.proje, a["durum"], a)] for a in adaylar]
+    bitis = next(x["ad"] for x in durum_gruplari.grup(b.proje, "tanisma")["durumlar"] if x["bitirir"])
+    adlar = {
+        "aday": "Aday",
+        "gorusuldu": "Görüşüldü",
+        "ilgileniyor": "İlgileniyor",
+        "tanisma": "Demo yapıldı" if durum_gruplari.kol(b.proje) == "segika" else bitis,
+        "ucretli": "Ücretli",
+    }
     adimlar = []
     onceki = None
-    for sira, kod in enumerate(ADAY_HUNI_ADIMLARI):
-        ulasan = len([a for a in adaylar if a["durum"] != "kayip" and ADAY_HUNI_ADIMLARI.index(a["durum"]) >= sira])
-        # Kayıp adayın hangi adımda kaybedildiği bilinmez. Bu yüzden yalnız ilk adımda sayılır.
-        if sira == 0:
-            ulasan += kayip
+    for no, kod in enumerate(ADAY_HUNI_ADIMLARI):
+        ulasan = len([u for u in ulasilan if u >= no])
         adimlar.append(
             {
                 "kod": kod,
-                "ad": ADAY_DURUM_ADLARI[kod],
+                "ad": adlar[kod],
                 "ulasan_sayisi": ulasan,
                 "gecis_orani": None if onceki is None else oran(ulasan, onceki),
             }
@@ -437,9 +447,27 @@ def aday_hunisi(b: Baglam) -> dict:
         onceki = ulasan
     return {
         "adimlar": adimlar,
-        "kayip_sayisi": kayip,
+        "kayip_sayisi": len([a for a in adaylar if a["adim"] == durum_gruplari.KAPALI]),
         "donusum_orani": oran(len([a for a in adaylar if a["durum"] == "donustu"]), len(adaylar)),
     }
+
+
+def aday_konulari(b: Baglam, d: Depo) -> list[dict]:
+    """Müşterinin ilgisini çeken konular: hangi konu daha çok randevu getiriyor?"""
+    sonuc = []
+    for kod, ad in durum_gruplari.adlar(b.proje, "konu").items():
+        grup = [a for a in d.adaylar if a["konu"] == kod]
+        if grup:
+            sonuc.append(
+                {
+                    "kod": kod,
+                    "ad": ad,
+                    "aday_sayisi": len(grup),
+                    "randevu_sayisi": len([a for a in grup if durum_gruplari.randevu_var_mi(a)]),
+                    "ucretli_sayisi": len([a for a in grup if a["abonelik"] == "ucretli"]),
+                }
+            )
+    return sorted(sonuc, key=lambda s: (-s["randevu_sayisi"], -s["aday_sayisi"], tr_anahtar(s["ad"])))
 
 
 def _sayim(kayitlar: list[dict], basliklar: tuple[str, str], satirlar: list[dict], sutunlar: list[dict], alanlar) -> dict:
@@ -605,8 +633,8 @@ def sayim(b: Baglam, liste: str | None) -> dict:
             d.adaylar,
             ("Kaynak", "Durum"),
             [{"kod": kod, "ad": ad} for kod, ad in KAYNAK_ADLARI.items()],
-            [{"kod": kod, "ad": ad} for kod, ad in ADAY_DURUM_ADLARI.items()],
-            ("kaynak", "durum"),
+            [{"kod": kod, "ad": ad} for kod, ad in durum_gruplari.adlar(b.proje, "adim").items()],
+            ("kaynak", "adim"),
         )
     if liste == "kurum":
 

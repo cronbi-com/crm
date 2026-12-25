@@ -8,6 +8,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { haftaGunluTarih, kurussuzTutarMetni } from './bicim';
 import {
+  adayGruplari,
   crmDeposu,
   denetimYaz,
   hareketEkle,
@@ -17,6 +18,7 @@ import {
   sonrakiSurum,
   SURUM_ESKI,
 } from './crm';
+import { konuBul } from './durumGruplari';
 import {
   EN_COK_KART,
   KARTLAR,
@@ -285,6 +287,17 @@ interface Hazirlanan {
   teklifKodu: string | null;
 }
 
+/** Müşterinin ilgisini çeken konunun kartı başa gelir. Konu yoksa kitlenin kartları aynen kalır. */
+function konuKartlari(
+  b: Baglam,
+  konu: string | null | undefined,
+  kartlar: readonly string[],
+): string[] {
+  const kart = konuBul(b.proje, konu)?.kart;
+  if (!kart || !KARTLAR.some((k) => k.kod === kart)) return [...kartlar];
+  return [kart, ...kartlar.filter((k) => k !== kart)].slice(0, EN_COK_KART);
+}
+
 /** Önizlemeyi ve gönderimi aynı yoldan hazırlar. Böylece gönderilen e-posta önizlemeyle aynı olur. */
 function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirlanan> {
   const red = (mesaj: string): Sonuc<Hazirlanan> => ({
@@ -296,6 +309,11 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
   if (tur === 'teklif' && govde?.kayit_turu !== 'firsat') return red('Teklif fırsata gönderilir.');
   const alici = aliciBul(b, govde?.kayit_turu, govde?.kayit_kodu);
   if (!alici.tamam) return alici;
+  const adayKaydi =
+    govde?.kayit_turu === 'aday'
+      ? crmDeposu().adaylar.find((a) => a.kod === govde.kayit_kodu)
+      : undefined;
+  const gruplar = adayKaydi ? adayGruplari(adayKaydi) : null;
   const e = crmDeposu().eposta;
   const alanlar =
     typeof govde?.alanlar === 'object' && govde.alanlar !== null
@@ -309,6 +327,16 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
   };
 
   if (tur === 'tanitim') {
+    if (gruplar?.arama === 'aramayin') {
+      return {
+        tamam: false,
+        yanit: hata(
+          409,
+          'aramayin',
+          'Bu müşteri aranmak istemiyor. Tanıtım e-postası gönderilmez.',
+        ),
+      };
+    }
     const dogrulama = semaylaDogrula(formSemasi('eposta', BOS_SECENEK), alanlar);
     if (!dogrulama.gecerli) return red(dogrulama.mesaj);
     const kitle = KITLELER.find((k) => k.kod === alanlar.kitle);
@@ -329,7 +357,7 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
       talep: alanlar.talep === true,
       giris: metin(alanlar.giris) || kitle.giris,
       kapanis: metin(alanlar.kapanis) || kitle.kapanis,
-      kartlar: kartlar.length > 0 ? kartlar : kitle.kartlar,
+      kartlar: kartlar.length > 0 ? kartlar : konuKartlari(b, gruplar?.konu, kitle.kartlar),
       urunler: urunler.length > 0 ? urunler : kitle.urunler,
       gonderen,
     };
@@ -482,6 +510,10 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
       tur: 'eposta',
       ozet: sonuc.deger.onizleme.konu,
     });
+    const aday = depo.adaylar.find((a) => kayitTuru === 'aday' && a.kod === kayitKodu);
+    if (aday && govde?.tur === 'tanitim') {
+      aday.gruplar = { ...adayGruplari(aday), eposta_durumu: 'gonderildi' };
+    }
     const kayitAdi = kayitBul(kayitTuru, kayitKodu)?.ad ?? kayitKodu;
     denetimYaz(b, 'eposta', `“${kayitAdi}” kaydına e-posta gönderdi.`, {
       kod: kayitKodu,

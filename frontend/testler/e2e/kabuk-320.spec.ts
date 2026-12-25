@@ -899,13 +899,15 @@ test.describe('Dokunmatik ekran: kaba işaretçi', () => {
   test.use({ hasTouch: true });
 
   test('seçim listesinin satırları 48 pikseldir ve son seçenek kesilmez', async ({ page }) => {
-    await ac(page, '/crm/adaylar/ADY-0001', {
+    await ac(page, '/crm/adaylar/ADY-0002', {
       rol: 'ortak',
       genislik: { width: 320, height: 640 },
     });
     await durul(page);
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
-    const kutu = page.locator('main [role=combobox]:visible').first();
+    // Neden listesi beş seçeneklidir. Bu yüzden ekrana kaymadan sığar.
+    await page.getByRole('button', { name: 'İstemiyor', exact: true }).tap();
+    const kutu = page.getByRole('combobox', { name: 'Neden' });
     await kutu.scrollIntoViewIfNeeded();
     await kutu.tap();
     const liste = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');

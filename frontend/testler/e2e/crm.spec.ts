@@ -25,6 +25,7 @@ import {
   yerlesimiDenetle,
   type Genislik,
 } from './yonetimYardimci';
+import { durulmayiBekle } from './hareketOlcer';
 
 /**
  * Telefonda süzgeç, görünüm ve dosya işleri "Listeyi ayarlayın" düğmesinin altındadır.
@@ -68,8 +69,8 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
     await ayarlariAc(page);
     await page.getByRole('combobox', { name: 'Adayın durumu' }).click();
-    await secenek(page, 'Yeni').click();
-    await expect(page).toHaveURL(/\/crm\/adaylar\?durum=yeni$/);
+    await secenek(page, 'Arama').click();
+    await expect(page).toHaveURL(/\/crm\/adaylar\?adim=arama$/);
     await expect(kartlar(page, 'Adaylar')).toHaveCount(2);
     await page.goBack();
     await expect(kartlar(page, 'Adaylar')).toHaveCount(7);
@@ -132,11 +133,48 @@ test.describe('CRM 320 piksel: adaylar', () => {
     ).toBeVisible();
     await expect(not).toHaveValue('');
 
-    await page.getByRole('combobox', { name: 'Adayın durumunu seçin' }).click();
-    await secenek(page, 'Uygun').click();
-    await expect(page.getByText('Adayın durumunu “Uygun” yaptınız.')).toBeVisible();
-    await expect(page.getByText('Durumu “Uygun” yaptınız.')).toBeVisible();
+    // Müşteri ilgilenir. Sıra Kurulum grubuna geçer.
+    await page.getByRole('button', { name: 'İlgileniyor', exact: true }).click();
+    await page.getByRole('button', { name: '“İlgileniyor” yapın' }).click();
+    await expect(page.getByText('Adayın durumunu “Kurulum: Planlanacak” yaptınız.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kurulum', exact: true })).toHaveAttribute(
+      'aria-current',
+      'step',
+    );
     await yerlesimiDenetle(page);
+  });
+
+  test('durum adım adım seçilir: arama, ilgi, kurulum günü', async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak' });
+    const dugme = (ad: string) => page.getByRole('button', { name: ad, exact: true });
+    // Sırası gelmeyen grup açılmaz.
+    await expect(
+      page.getByRole('button', { name: 'Kurulum Bu adım şimdi açılmaz.' }),
+    ).toBeDisabled();
+    await dugme('Görüşüldü').click();
+    await dugme('“Görüşüldü” yapın').click();
+    await expect(dugme('İlgi')).toBeFocused();
+    await dugme('İlgileniyor').click();
+    await dugme('“İlgileniyor” yapın').click();
+    await expect(dugme('Kurulum')).toHaveAttribute('aria-current', 'step');
+    await dugme('Planlandı').click();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    // Gün seçilmeden kayıt olmaz.
+    await dugme('“Planlandı” yapın').click();
+    await expect(page.getByText('Günü seçin.')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Gün' }).fill('25.11.2026');
+    await page.keyboard.press('Enter');
+    await page.getByRole('combobox', { name: 'Saat' }).click();
+    await secenek(page, '10:30').click();
+    await dugme('“Planlandı” yapın').click();
+    await expect(page.getByText('Adayın durumunu “Kurulum: Planlandı” yaptınız.')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Görevler' })).toContainText('10:30');
+    // Kullanıcı önceki gruba dönebilir.
+    await page.getByRole('button', { name: 'İlgi Bu adım bitti.' }).click();
+    await expect(dugme('Düşünüyor')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
   });
 
   test('başka ortağın adayı bulunamadı görünür', async ({ page }) => {
@@ -1974,9 +2012,7 @@ test.describe('CRM masaüstü: destek talepleri', () => {
     for (const ad of ['Tablo', 'Pano', 'Takvim', 'Liste ve ayrıntı']) {
       await gorunumuSec(page, 'Talepleri nasıl görmek istiyorsunuz?', ad);
       // Renk geçişi sürerken kontrast yanlış ölçülür. Tarama geçişler bitince yapılır.
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
-      );
+      await durulmayiBekle(page);
       await yerlesimiDenetle(page);
       await axeDenetle(page);
     }
@@ -2043,19 +2079,19 @@ test.describe('CRM 320 piksel: liste görünümleri', () => {
     await gorunumSec(page, etiket, 'Pano');
     await expect(page).toHaveURL(/\/crm\/adaylar\?gorunum=pano$/);
     const pano = page.getByRole('region', { name: 'Aday durumları' });
-    await expect(pano.locator('section[data-asama="gorusuluyor"] li[data-kod]')).toHaveCount(3);
+    await expect(pano.locator('section[data-asama="ilgi"] li[data-kod]')).toHaveCount(3);
     await expect(pano.getByText('Bu durumda 3 aday var.')).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
     await gorunumSec(page, etiket, 'Huni');
     const adimlar = page.getByRole('list', { name: 'Aday hunisinin adımları' }).locator('> li');
-    await expect(adimlar).toHaveCount(4);
-    await expect(adimlar.nth(1).getByText('4 aday bu adıma ulaştı.')).toBeVisible();
+    await expect(adimlar).toHaveCount(5);
+    await expect(adimlar.nth(1).getByText('5 aday bu adıma ulaştı.')).toBeVisible();
     await expect(
-      adimlar.nth(1).getByText('Önceki adımdaki adayların %57,14 kadarı bu adıma geçti.'),
+      adimlar.nth(1).getByText('Önceki adımdaki adayların %71,43 kadarı bu adıma geçti.'),
     ).toBeVisible();
-    await expect(page.getByText('1 aday kaybedildi.')).toBeVisible();
+    await expect(page.getByText('1 adayın kaydı kapandı.')).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
@@ -2125,30 +2161,30 @@ test.describe('CRM masaüstü: liste görünümleri', () => {
       'Takvim',
     ]) {
       await gorunumuSec(page, 'Adayları nasıl görmek istiyorsunuz?', ad);
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
-      );
+      await durulmayiBekle(page);
       await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
       await yerlesimiDenetle(page);
       await axeDenetle(page);
     }
   });
 
-  test('aday panoda başka duruma sürüklenir, dönüşen durumu sunucu reddeder', async ({ page }) => {
+  test('aday panoda başka sütuna sürüklenir, bilgi isteyen sütun adayı açtırır', async ({
+    page,
+  }) => {
     await ac(page, '/crm/adaylar?gorunum=pano', { rol: 'ortak', genislik: MASAUSTU });
     await expect(
-      page.getByText('Adayı fareyle başka durumun üstüne sürükleyip bırakabilirsiniz.'),
+      page.getByText('Adayı fareyle başka sütuna sürükleyip bırakabilirsiniz.'),
     ).toBeVisible();
-    const yeni = page.locator('section[data-asama="yeni"] li[data-kod]');
+    const yeni = page.locator('section[data-asama="arama"] li[data-kod]');
     await expect(yeni).toHaveCount(2);
-    await yeni.first().dragTo(page.locator('section[data-asama="donustu"]'));
+    await yeni.first().dragTo(page.locator('section[data-asama="abonelik"]'));
     await expect(
-      page.getByText('Durum yeni, gorusuluyor, uygun ya da kayip olmalı.'),
+      page.getByText('Bu sütun yeni bilgi ister. Adayı açın ve durumu orada seçin.'),
     ).toBeVisible();
-    await yeni.first().dragTo(page.locator('section[data-asama="uygun"]'));
-    await expect(page.getByText('Adayın durumunu “Uygun” yaptınız.')).toBeVisible();
+    await yeni.first().dragTo(page.locator('section[data-asama="tanisma"]'));
+    await expect(page.getByText('Adayın durumunu “Kurulum: Planlanacak” yaptınız.')).toBeVisible();
     await expect(yeni).toHaveCount(1);
-    await expect(page.locator('section[data-asama="uygun"] li[data-kod]')).toHaveCount(2);
+    await expect(page.locator('section[data-asama="tanisma"] li[data-kod]')).toHaveCount(2);
   });
 
   test('kişi ve kurum listesi liste ve ayrıntı görünümünde seçili kaydı gösterir', async ({
@@ -2172,9 +2208,7 @@ test.describe('CRM masaüstü: liste görünümleri', () => {
     ).toBeVisible();
     for (const ad of ['Tablo', 'Pano', 'Özet tablo']) {
       await gorunumuSec(page, 'Kurumları nasıl görmek istiyorsunuz?', ad);
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
-      );
+      await durulmayiBekle(page);
       await yerlesimiDenetle(page);
       await axeDenetle(page);
     }
@@ -2383,7 +2417,7 @@ test.describe('CRM 320 piksel: izinler', () => {
     await expect(gorevler.getByRole('checkbox')).toHaveCount(0);
     await expect(page.getByText('Görevi bitirince kutuyu işaretleyin.')).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Yeni not' })).toHaveCount(0);
-    await expect(page.getByRole('combobox', { name: 'Adayın durumunu seçin' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Adayın durumu' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Destek talebi açın' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Dosyalar' })).toBeVisible();
     await yerlesimiDenetle(page);
@@ -2406,7 +2440,7 @@ test.describe('CRM 320 piksel: izinler', () => {
     await ac(page, '/crm/adaylar/ADY-0002', { rol: 'ortak' });
     await expect(page.getByRole('button', { name: 'Görüşme kaydedin' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Dosya ekleyin' })).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'Adayın durumunu seçin' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Adayın durumu' })).toBeVisible();
     await expect(page.getByText('Bu kaydı yalnız görebilirsiniz.')).toHaveCount(0);
   });
 
@@ -2771,17 +2805,15 @@ test.describe('CRM 320 piksel: seçim kutusunun seçenekleri', () => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
     await ayarlariAc(page);
     await page.getByRole('combobox', { name: 'Adayın durumu' }).click();
-    await expect(secenek(page, 'Yeni')).toBeVisible();
+    await expect(secenek(page, 'Arama')).toBeVisible();
     // Denetim liste açılırken de çalışır. Açılış ölçeği seçeneği küçük göstermemeli.
     await yerlesimiDenetle(page);
     const boylar = await secenekBoylari(page);
     expect(boylar.length).toBeGreaterThan(1);
     expect(Math.min(...boylar)).toBeGreaterThanOrEqual(44);
     // Açılış bitince ekrandaki kutu da en az 44 pikseldir.
-    await page.evaluate(() =>
-      Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
-    );
-    const kutu = await secenek(page, 'Yeni').boundingBox();
+    await durulmayiBekle(page);
+    const kutu = await secenek(page, 'Arama').boundingBox();
     expect(kutu?.height ?? 0).toBeGreaterThanOrEqual(44);
     await yerlesimiDenetle(page);
   });
@@ -2810,10 +2842,8 @@ test.describe('CRM 320 piksel: seçim kutusunun seçenekleri', () => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
     await ayarlariAc(page);
     await page.getByRole('combobox', { name: 'Adayın durumu' }).click();
-    await expect(secenek(page, 'Yeni')).toBeVisible();
-    await page.evaluate(() =>
-      Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))),
-    );
+    await expect(secenek(page, 'Arama')).toBeVisible();
+    await durulmayiBekle(page);
     expect(await kucukHedefleriBul(page)).toEqual([]);
     // Seçenek bilerek kısaltılır. Denetim bu seçeneği bulmalıdır.
     await page.addStyleTag({

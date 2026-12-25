@@ -22,7 +22,7 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import kucuk
-from sales_partner_core.crm import ozel_alan
+from sales_partner_core.crm import durum_gruplari, ozel_alan
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import BELIRTILMEDI, Depo
 from sales_partner_core.crm.kayitlar import (
@@ -38,7 +38,7 @@ from sales_partner_core.crm.kayitlar import (
     sorumlu_ekli_ad,
     temsilciler,
 )
-from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI, ASAMA_ADLARI, KAYNAK_ADLARI
+from sales_partner_core.crm.sabitler import ASAMA_ADLARI, KAYNAK_ADLARI
 from sales_partner_core.crm.yetki import yazma_izni
 
 # Dosyanın sınırları. Sınırlar CSV metninde de Excel'den gelen satır listesinde de aynıdır.
@@ -149,7 +149,7 @@ def _adaylar(d: Depo) -> tuple[list[str], list[list]]:
                 a["kurum_adi"],
                 a["telefon"],
                 a["eposta"],
-                ADAY_DURUM_ADLARI[a["durum"]],
+                durum_gruplari.etiket(a),
                 d.kisi_rehberi.ad(a["_sahip"]),
                 a["kayit_tarihi"],
                 *(_ozel_hucre(t, a["ozel"]) for t in ozel),
@@ -219,15 +219,15 @@ LISTELER = {
 }
 
 
-def liste_kodlari(b: Baglam, tur: str, durum, ara, kosul, sirala) -> list[str] | None:
+def liste_kodlari(b: Baglam, tur: str, durum, ara, kosul, sirala, adim=None) -> list[str] | None:
     """Ekrandaki listenin kayıt kodları, ekrandaki sırayla. Hiçbir süzgeç yoksa `None` döner."""
     from sales_partner_core.crm import liste_sayfalari as ls
 
-    if not any((durum, ara, kosul, sirala)):
+    if not any((durum, ara, kosul, sirala, adim)):
         return None
     ek = {"ara": ara, "kosul": kosul, "sirala": sirala}
     if tur == "aday":
-        satirlar = ls.aday_listesi(b, durum or None, **ek)["adaylar"]
+        satirlar = ls.aday_listesi(b, durum or None, adim=adim or None, **ek)["adaylar"]
     elif tur == "firsat":
         satirlar = ls.firsat_panosu(b, **ek)["firsatlar"]
     elif tur == "kisi":
@@ -237,12 +237,12 @@ def liste_kodlari(b: Baglam, tur: str, durum, ara, kosul, sirala) -> list[str] |
     return [satir["kod"] for satir in satirlar]
 
 
-def disa_aktar(b: Baglam, tur: str | None, bicim: str | None = None, durum=None, ara=None, kosul=None, sirala=None) -> tuple[str, str | bytes]:
+def disa_aktar(b: Baglam, tur: str | None, bicim: str | None = None, durum=None, ara=None, kosul=None, sirala=None, adim=None) -> tuple[str, str | bytes]:
     """Dosyanın adını ve içeriğini döner. CSV içeriği metin, Excel içeriği bayttır.
 
     `bicim` verilmezse dosya CSV olur. İki biçim aynı izinle, aynı kapsamla ve aynı tablodan üretilir.
     İkisi de denetim kaydına aynı cümleyi yazar.
-    `durum`, `ara`, `kosul` ve `sirala` ekrandaki listenin süzgeçleridir. Dosyaya yalnız ekrandaki kayıtlar yazılır.
+    `durum`, `ara`, `kosul`, `sirala` ve `adim` ekrandaki listenin süzgeçleridir. Dosyaya yalnız ekrandaki kayıtlar yazılır.
     """
     if tur not in LISTELER:
         raise ApiHatasi(400, "liste-gecersiz", "Dışa aktarılacak listeyi seçin.")
@@ -252,7 +252,7 @@ def disa_aktar(b: Baglam, tur: str | None, bicim: str | None = None, durum=None,
         raise ApiHatasi(400, "bicim-gecersiz", "Dosya biçimini listeden seçin.")
     dosya, sayfa_adi, ad, uret = LISTELER[tur]
     basliklar, satirlar = uret(Depo(b))
-    kodlar = liste_kodlari(b, tur, durum, ara, kosul, sirala)
+    kodlar = liste_kodlari(b, tur, durum, ara, kosul, sirala, adim)
     if kodlar is not None:
         # Her satırın ilk hücresi kaydın kodudur.
         kodla = {satir[0]: satir for satir in satirlar}

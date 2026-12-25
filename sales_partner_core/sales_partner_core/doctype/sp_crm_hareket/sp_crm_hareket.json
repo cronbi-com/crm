@@ -13,6 +13,8 @@
   "ozet",
   "ek",
   "asama",
+  "grup",
+  "sonuc",
   "yapan",
   "tarih",
   "posta_yonu",
@@ -78,6 +80,18 @@
    "default": "0"
   },
   {
+   "fieldname": "grup",
+   "fieldtype": "Data",
+   "label": "Durum grubu",
+   "description": "Seçilen durumun grubu. Örnek: arama."
+  },
+  {
+   "fieldname": "sonuc",
+   "fieldtype": "Data",
+   "label": "Durum kodu",
+   "description": "Seçilen durumun kodu. Örnek: acmadi."
+  },
+  {
    "fieldname": "yapan",
    "fieldtype": "Link",
    "label": "Yapan kullanıcı",
@@ -119,7 +133,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-23 01:00:00.000000",
+ "modified": "2026-12-25 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Hareket",

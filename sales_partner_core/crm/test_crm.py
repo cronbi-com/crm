@@ -864,7 +864,7 @@ class TestArama(CrmTesti):
         teklif_sonucu = arama.ara(self.b, "TKL-0001")["sonuclar"][0]
         self.assertEqual([teklif_sonucu["tur"], teklif_sonucu["kod"]], ["teklif", "TKL-0001"])
         aday = arama.ara(self.b, "aday01@")["sonuclar"][0]
-        self.assertEqual([aday["tur"], aday["kod"], aday["aciklama"]], ["aday", "ADY-0001", "Korkmaz Züccaciye, Yeni"])
+        self.assertEqual([aday["tur"], aday["kod"], aday["aciklama"]], ["aday", "ADY-0001", "Korkmaz Züccaciye, Arama: Aranacak"])
 
     def test_turkce_harf_kurali_ve_baska_ortagin_kaydi(self):
         self.assertEqual(arama.ara(self.b, "İPEK")["toplam"], 0)
@@ -905,7 +905,7 @@ class TestAktarim(CrmTesti):
         self.assertFalse(any(s.startswith("ADY-0008;") for s in satirlar))
         self.assertIn(
             # Telefon "+" ile başlar. Formül kuralı bu hücreyi de etkisiz yapar.
-            "ADY-0001;Ayşe Korkmaz;Korkmaz Züccaciye;\"'+90 555 000 01 01\";aday01@ornek.test;Yeni;Seda Özdemir;2026-11-16;;",
+            "ADY-0001;Ayşe Korkmaz;Korkmaz Züccaciye;\"'+90 555 000 01 01\";aday01@ornek.test;Arama: Aranacak;Seda Özdemir;2026-11-16;;",
             satirlar,
         )
 

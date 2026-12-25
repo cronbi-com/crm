@@ -6,9 +6,10 @@ Büyük ve küçük harf Türkçe kurala göre eşlenir. Örneğin "İPEK" arama
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import kucuk
+from sales_partner_core.crm import durum_gruplari
 from sales_partner_core.crm.depo import BELIRTILMEDI, Depo, tr_anahtar
 from sales_partner_core.crm.kayitlar import gorunen_ad
-from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI, ASAMA_ADLARI
+from sales_partner_core.crm.sabitler import ASAMA_ADLARI
 from sales_partner_core.crm.teklif import teklif_kodlari
 
 EN_COK = 30
@@ -38,7 +39,7 @@ def ara(b: Baglam, q: str | None) -> dict:
                     "tur": "aday",
                     "kod": a["kod"],
                     "ad": a["ad"],
-                    "aciklama": _aciklama(a["kurum_adi"], ADAY_DURUM_ADLARI[a["durum"]]),
+                    "aciklama": _aciklama(a["kurum_adi"], durum_gruplari.etiket(a)),
                 }
             )
     for f in d.firsatlar:

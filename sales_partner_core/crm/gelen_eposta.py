@@ -31,7 +31,7 @@ import json
 import frappe
 
 from sales_partner_core.baglam import PERSONEL
-from sales_partner_core.crm import baglanti, bildirim
+from sales_partner_core.crm import aday_durumu, baglanti, bildirim
 from sales_partner_core.crm.depo import bugun
 from sales_partner_core.crm.sabitler import KAYIT_TURLERI, OKUMA_SINIRI
 from sales_partner_core.crm.yetki import varsayilan_proje
@@ -356,6 +356,9 @@ def _yaz(doc, hedef: dict, kutu: dict | None = None, adres: str | None = None) -
     if hedef["gecmise_yaz"]:
         gonderen = f"{hedef['musteri']} ({adres})" if adres else hedef["musteri"]
         _gecmise_yaz(doc, hedef, kutu, "gelen", gonderen)
+    if hedef["tur"] == "aday":
+        # Yanıt tanıtım e-postasınadır. Tanıtım e-postası gitmemiş adayın durumu değişmez.
+        aday_durumu.eposta_durumunu_yaz(hedef["ad"], "yanit-geldi", yalniz=("gonderildi", "ulasmadi"))
     if hedef.get("talebi_ac"):
         _talebi_ac(hedef["ad"])
     cumle = hedef.get("cumle") or f"{hedef['musteri']} adlı müşteri e-postanızı yanıtladı."

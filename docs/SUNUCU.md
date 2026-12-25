@@ -461,6 +461,47 @@ CRM verisi tek yerde durur: resmî Frappe CRM uygulamasının tablolarında. Bu 
 | Kayıp nedeni | `CRM Lost Reason` |
 | Ürün | `CRM Product` |
 
+### Adayın durum grupları
+
+Adayın durumu beş gruptadır. Gruplar müşterinin yolunu izler. E-posta grubu bu yolla aynı anda ilerler.
+
+| Grup | Soru | Durumu kim değiştirir |
+|---|---|---|
+| Arama | Müşteriye ulaştık mı? | Arayan kişi |
+| E-posta | Tanıtım e-postası ne oldu? | CRM |
+| İlgi | Müşteri ne dedi? | Arayan kişi |
+| Demo ya da Kurulum | Müşteri ürünü gördü mü? | Uzman ya da kurulum ekibi |
+| Abonelik | Müşteri kullanıyor ve ödüyor mu? | Müşteriyle ilgilenen kişi |
+
+Segika "Demo" grubunu kullanır. iStoc ve Thoptan "Kurulum" grubunu kullanır.
+
+Durumların listesi `crm/veri/durum_gruplari.json` dosyasındadır. Kurallar `crm/durum_gruplari.py` dosyasındadır. Durumu `crm/aday_durumu.py` yazar.
+
+| Uç | İşi |
+|---|---|
+| `GET /crm/durum-gruplari` | Projenin gruplarını, durumlarını, konularını ve nedenlerini verir. |
+| `POST /crm/adaylar/{kod}/durum` | Seçilen durumu yazar. |
+
+Backend durumu yazarken şu işleri de yapar:
+
+- Gereken görevi ekler ve önceki durumun görevini kapatır.
+- Kaydın geçmişine olayı yazar.
+- Randevu planlanınca yönetime haber verir. Kaydın sorumlusu değişmez.
+- `CRM Lead Status` alanını yeni duruma uydurur.
+
+Kurallar şunlardır:
+
+- Sırası gelmeyen grubun durumu seçilemez.
+- Önceki gruba dönülürse sonraki grupların durumu silinir.
+- "Aramayın" seçilirse tanıtım e-postası gitmez. Kaydı yalnız yönetim yeniden açar.
+- Fırsata dönüşen adayda yalnız "Abonelik" durumu ve "Aramayın" seçilir.
+- "Açmadı" seçilirse görev sonraki iş gününe eklenir.
+- Müşterinin ilgisini çeken konu kayda yazılır. Tanıtım e-postası o konunun kartıyla başlar.
+
+Eski beş durum silinmez. Grubu seçilmemiş adayda backend eski durumu okurken yeni gruba çevirir.
+
+Durum alanlarını yalnız bu uygulama yazar. Frappe'nin kendi ucundan gelen değer kayda geçmez.
+
 Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 
 | Tablo | İçerik |

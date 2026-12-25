@@ -13,7 +13,7 @@ import stiller from '../ortak/crm.module.css';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { IsHucresi } from '../ortak/liste/IsHucresi';
 import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
-import { ADAY_DURUMLARI, ADAY_ETIKETI, adayDurumAdi } from '../ortak/model';
+import { ADAY_ETIKETI, adayDurumAdi, adayDurumMetni, ADIM_ETIKETI } from '../ortak/model';
 import { Pano } from '../ortak/Pano';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
@@ -23,7 +23,7 @@ import { useIzinler } from '../ortak/useIzinler';
 import {
   useAdayHunisiSorgusu,
   type Aday,
-  type AdayDurumu,
+  type AdayAdimi,
   type AdayHunisi,
   type ListeSuzgeciSorgusu,
 } from '../sorgular';
@@ -37,6 +37,7 @@ import {
   type AdaySuzgeci,
 } from './useAdayListesi';
 import { useAdayTasima } from './useAdayTasima';
+import { useAdimlar } from './useAdimlar';
 
 /** Bir adayın kartı. Liste, pano ve "Liste ve ayrıntı" görünümü aynı kartı kullanır. */
 export function AdayKartiGorunumu({
@@ -58,7 +59,7 @@ export function AdayKartiGorunumu({
     >
       <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
       <div className={stiller.etiketler}>
-        <DurumEtiketi durum={ADAY_ETIKETI[kart.durum]} metin={kart.durumMetni} />
+        <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />
       </div>
       <IsBilgisi is={kart.is} zaman={kart.isZamani} gun={kart.isGunu} />
     </KayitKarti>
@@ -68,6 +69,9 @@ export function AdayKartiGorunumu({
 function Tablo({ model, kartlar }: { model: AdayListesiModeli; kartlar: readonly AdayKarti[] }) {
   const { t } = useTranslation();
   const hucreler: Hucreler<Aday> = {
+    adim: (aday) => (
+      <DurumEtiketi durum={ADIM_ETIKETI[aday.adim]} metin={adayDurumMetni(t, aday)} />
+    ),
     durum: (aday) => (
       <DurumEtiketi durum={ADAY_ETIKETI[aday.durum]} metin={adayDurumAdi(t, aday.durum)} />
     ),
@@ -85,20 +89,24 @@ function Tablo({ model, kartlar }: { model: AdayListesiModeli; kartlar: readonly
 }
 
 /**
- * Panonun sütunları. Her durumun adayları kendi isteğiyle gelir. Sütunun sayısını sunucu verir.
- * Durum süzgeci seçiliyse yalnız o durumun sütunu istenir ve çizilir.
+ * Panonun sütunları. Her adımın adayları kendi isteğiyle gelir. Sütunun sayısını sunucu verir.
+ * Durum süzgeci seçiliyse yalnız o adımın sütunu istenir ve çizilir.
  */
-function useAdaySutunlari({ durum: secili, ara }: AdaySuzgeci, suzgec: ListeSuzgeciSorgusu) {
-  const gerekli = (durum: AdayDurumu) => !secili || secili === durum;
-  // Kancalar koşula ve döngüye girmez. Durumlar sabittir, bu yüzden her durum açık yazılır.
+function useAdaySutunlari({ adim: secili, ara }: AdaySuzgeci, suzgec: ListeSuzgeciSorgusu) {
+  const adimlar = useAdimlar();
+  const gerekli = (adim: AdayAdimi) => !secili || secili === adim;
+  // Kancalar koşula ve döngüye girmez. Adımlar sabittir, bu yüzden her adım açık yazılır.
   const sutunlar = {
-    yeni: useAdayKartlari('yeni', ara, { etkin: gerekli('yeni'), suzgec }),
-    gorusuluyor: useAdayKartlari('gorusuluyor', ara, { etkin: gerekli('gorusuluyor'), suzgec }),
-    uygun: useAdayKartlari('uygun', ara, { etkin: gerekli('uygun'), suzgec }),
-    donustu: useAdayKartlari('donustu', ara, { etkin: gerekli('donustu'), suzgec }),
-    kayip: useAdayKartlari('kayip', ara, { etkin: gerekli('kayip'), suzgec }),
-  } satisfies Record<AdayDurumu, unknown>;
-  return ADAY_DURUMLARI.filter(gerekli).map((durum) => ({ durum, ...sutunlar[durum] }));
+    arama: useAdayKartlari('arama', ara, { etkin: gerekli('arama'), suzgec }),
+    ilgi: useAdayKartlari('ilgi', ara, { etkin: gerekli('ilgi'), suzgec }),
+    tanisma: useAdayKartlari('tanisma', ara, { etkin: gerekli('tanisma'), suzgec }),
+    abonelik: useAdayKartlari('abonelik', ara, { etkin: gerekli('abonelik'), suzgec }),
+    firsat: useAdayKartlari('firsat', ara, { etkin: gerekli('firsat'), suzgec }),
+    kapali: useAdayKartlari('kapali', ara, { etkin: gerekli('kapali'), suzgec }),
+  } satisfies Record<AdayAdimi, unknown>;
+  return adimlar
+    .filter(({ kod }) => gerekli(kod))
+    .map(({ kod, ad }) => ({ adim: kod, ad, ...sutunlar[kod] }));
 }
 
 function PanoGorunumu({ model }: { model: AdayListesiModeli }) {
@@ -112,9 +120,9 @@ function PanoGorunumu({ model }: { model: AdayListesiModeli }) {
     <Pano
       tur="aday"
       etiket={t('crm:adaylar.pano.etiket')}
-      sutunlar={sutunlar.map(({ durum, kartlar, uzak }) => ({
-        kod: durum,
-        ad: adayDurumAdi(t, durum),
+      sutunlar={sutunlar.map(({ adim, ad, kartlar, uzak }) => ({
+        kod: adim,
+        ad,
         cumleler: (
           <p className={stiller.cumle}>{t('crm:adaylar.pano.sayi', { sayi: sayi(uzak.toplam) })}</p>
         ),
@@ -271,7 +279,7 @@ export default function AdayGorunumleri({
             kod: kart.kod,
             ad: kart.ad,
             alt: kart.kurumAdi,
-            etiket: <DurumEtiketi durum={ADAY_ETIKETI[kart.durum]} metin={kart.durumMetni} />,
+            etiket: <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />,
           }))}
           ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
           telefonListesi={

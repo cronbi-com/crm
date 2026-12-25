@@ -19,7 +19,8 @@ import { donemAdi } from './cumleler';
 import stiller from './liste.module.css';
 
 const GUN_BICIMI = 'YYYY-MM-DD';
-const GUN_GORUNUMU = ['D MMMM YYYY dddd', 'D MMMM YYYY', GUN_BICIMI];
+/** İlk biçim ekranda görünür. Ötekiler elle yazılan günü okur. Kitaplık Türkçe ay adını okumaz. */
+const GUN_GORUNUMU = ['D MMMM YYYY dddd', 'DD.MM.YYYY', 'D.M.YYYY', GUN_BICIMI];
 
 function Alan({ etiket, children }: { etiket: string; children: (kimlik: string) => ReactNode }) {
   const kimlik = useId();

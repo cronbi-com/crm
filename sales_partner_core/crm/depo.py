@@ -19,7 +19,7 @@ from pypika import Order
 from sales_partner_core.baglam import Baglam
 # `tr_anahtar` bu dosyadan da alınır: liste dosyaları sıralama anahtarını depoyla birlikte ister.
 from sales_partner_core.bicim import kucuk, tr_anahtar  # noqa: F401
-from sales_partner_core.crm import sabitler
+from sales_partner_core.crm import durum_gruplari, sabitler
 from sales_partner_core.crm.sabitler import ASAMALAR, GORUSME_TURLERI, KAYIT_TURLERI, TABLOLAR
 from sales_partner_core.crm.yetki import Kisiler
 
@@ -255,6 +255,7 @@ class Depo:
             fields=[
                 "name", "sp_kod", "lead_name", "organization", "mobile_no", "email", "source", "status",
                 "converted", "lead_owner", "creation", "modified", "sp_son_temas", "sp_ihtiyac", "sp_ozel",
+                *(f"sp_{ad}" for ad in durum_gruplari.SAKLANANLAR),
             ],
             filters={"sp_kod": ("is", "set"), **suzgec},
         )
@@ -274,6 +275,7 @@ class Depo:
                     "eposta": s.email or None,
                     "kaynak": kaynaklar.get(s.source, VARSAYILAN_KAYNAK),
                     "durum": durum,
+                    **durum_gruplari.satir(self.b.proje, durum, durum_gruplari.ham(s)),
                     "sahip_kodu": self.kisi_rehberi.kod(s.lead_owner),
                     "kayit_tarihi": gun(s.creation),
                     "son_temas_tarihi": gun(s.sp_son_temas),
@@ -573,7 +575,7 @@ class Depo:
         # Yetki, olayın bağlı olduğu kayıttan gelir. O kaydı `_bagli` izin denetiminden geçirir.
         alanlar = (
             "name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation",
-            "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi",
+            "grup", "sonuc", "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi",
         )  # fmt: skip
         sorgu = frappe.qb.from_(h).select(*(h[alan] for alan in alanlar)).where(olcut)
         for alan in ("tarih", "creation", "name"):
@@ -591,6 +593,8 @@ class Depo:
                 "ozet": s.ozet or None,
                 "ek": (s.ek or "").removeprefix("destek-") if eski_destek(s) else (s.ek or ""),
                 "asama": bool(s.asama),
+                "grup": s.grup or None,
+                "sonuc": s.sonuc or None,
                 "yapan": s.yapan,
                 "tarih": gun(s.tarih),
                 # Olay bağlı bir posta kutusundan düştüyse e-postanın yönü, kutusu, göndereni ve alıntısı.
