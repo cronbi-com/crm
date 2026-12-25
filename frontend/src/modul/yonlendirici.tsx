@@ -109,7 +109,10 @@ function ayiDenetle({ params }: { params: Record<string, string> }) {
 }
 
 /** Rota ağacını kurar. Her yönlendiricinin kendi ağacı vardır. */
-function rotaAgaciKur(ortaklikVar: boolean) {
+function rotaAgaciKur(
+  ortaklikVar: boolean,
+  crmSayfasiAcilirken: ModulYonlendiriciSecenegi['crmSayfasiAcilirken'],
+) {
   const kokRota = createRootRoute({
     component: ModulKoku,
     notFoundComponent: BulunamadiDurumu,
@@ -121,6 +124,10 @@ function rotaAgaciKur(ortaklikVar: boolean) {
       getParentRoute: () => kokRota,
       path: adres.yol,
       staticData: { adresKimligi: adres.kimlik, acik: false },
+      // Söz beklenmez. Ekran çizimi ön yükleme yüzünden gecikmez.
+      loader: ({ cause, params }) => {
+        if (cause === 'enter') crmSayfasiAcilirken?.(adres.kimlik, params);
+      },
       component: ModulSayfasi,
     });
 
@@ -169,6 +176,11 @@ export interface ModulYonlendiriciSecenegi {
   /** Satış ortaklığı sayfalarının ev sahibindeki kök yolu. Örnek: `/panel/ortaklik`. */
   ortaklikYolu?: string;
   gecmis: RouterHistory;
+  /** Satış takibi sayfası açılırken çağrılır. Bağlayan katman gerekenleri burada önden ister. */
+  crmSayfasiAcilirken?: (
+    adresKimligi: string,
+    parametreler: Readonly<Record<string, string | undefined>>,
+  ) => void;
 }
 
 /** Yönlendirici seçeneklerinden kök yolları kurar. */
@@ -185,7 +197,7 @@ export function modulKokleri(secenek: { tabanYol: string; ortaklikYolu?: string 
 export function modulYonlendiricisiOlustur(secenek: ModulYonlendiriciSecenegi) {
   const kokler = modulKokleri(secenek);
   const yonlendirici = createRouter({
-    routeTree: rotaAgaciKur(secenek.ortaklikYolu !== undefined),
+    routeTree: rotaAgaciKur(secenek.ortaklikYolu !== undefined, secenek.crmSayfasiAcilirken),
     history: secenek.gecmis,
     rewrite: {
       input: ({ url }) => {

@@ -7,6 +7,7 @@
  */
 import {
   keepPreviousData,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useMutationState,
@@ -220,15 +221,21 @@ export function useKisilerSorgusu(etkin = true, suzgec: ListeSuzgeciSorgusu = {}
   });
 }
 
-export function useKisiSorgusu(kod: string) {
-  return useQuery({
+/** Kişinin sorgusu. Ekran da ön yükleme de (`onYukle.ts`) bunu kullanır. */
+export function kisiSorgusu(kod: string) {
+  return queryOptions({
     queryKey: sorguAnahtari.crmKisi(kod),
     queryFn: async ({ signal }): Promise<KisiAyrintisi> => {
       const { data } = await api.GET('/crm/kisiler/{kod}', { params: { path: { kod } }, signal });
       return dolu(data);
     },
-    enabled: kod.length > 0,
+    // Ön yüklenen veri ekran açılınca ikinci kez istenmez. Yazma işlemi veriyi yine hemen yeniler.
+    staleTime: 10_000,
   });
+}
+
+export function useKisiSorgusu(kod: string) {
+  return useQuery({ ...kisiSorgusu(kod), enabled: kod.length > 0 });
 }
 
 export function useKurumlarSorgusu(etkin = true, suzgec: ListeSuzgeciSorgusu = {}) {
@@ -1557,8 +1564,8 @@ export type Izinler = Sema<'CrmIzinler'>;
  * Kullanıcının CRM izinleri. Sunucu rolden ve kapsamdan hesaplar. Ön yüz rol adına bakmaz.
  * İzinler oturum boyunca seyrek değişir. Bu yüzden yanıt bir süre taze sayılır.
  */
-export function useIzinlerSorgusu() {
-  return useQuery({
+export function izinlerSorgusu() {
+  return queryOptions({
     queryKey: sorguAnahtari.crmIzinler(),
     queryFn: async ({ signal }): Promise<Izinler> => {
       const { data } = await api.GET('/crm/izinler', { signal });
@@ -1569,6 +1576,10 @@ export function useIzinlerSorgusu() {
     // art arda çağrılır. Kullanıcı sayfayı yenileyince ya da pencereye dönünce yeniden denenir.
     retryOnMount: false,
   });
+}
+
+export function useIzinlerSorgusu() {
+  return useQuery(izinlerSorgusu());
 }
 
 /** Yeni kullanıcı davet eder. Alanlar "kullanici-davet" formunun şemasına uyar. */

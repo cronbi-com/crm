@@ -1033,6 +1033,57 @@ class TestMusteriGorunumu(DestekTesti):
         # KSI-0011 aynı kişinin ikinci kaydıdır. Talep e-posta adresiyle eşleşir.
         self.assertEqual(self.talepler(kayitlar.kisi_getir, "KSI-0011"), ["TLP-0008"])
 
+    def test_kayit_sayfasi_yalniz_bagli_taleplerin_adresini_denetler(self):
+        # Bağı, projesi ve sorumlusu olmayan talep müşterinin adresinden eşlenir. Bu denetim talep başına sorgu yapar.
+        # Kişi sayfası başka müşterilerin taleplerini denetlerse talep sayısı arttıkça yavaşlar.
+        self.ol(SAHIP)
+        for no in ("KSI-0001", "KSI-0002", "KSI-0010"):
+            self._bagsiz_talep(no)
+        for is_, kod, bagli in (
+            (kayitlar.kisi_getir, "KSI-0002", {"kisi02@ornek.test"}),
+            (kayitlar.kurum_getir, "KRM-0002", {"kisi02@ornek.test"}),
+            (kayitlar.firsat_getir, "FRS-0002", set()),
+            (kayitlar.aday_getir, "ADY-0001", set()),
+        ):
+            with self.subTest(kod=kod), patch.object(
+                destek.Talepler, "_adres_tek_projede", autospec=True, return_value=True
+            ) as denetim_:
+                is_(self.b, kod)
+                self.assertLessEqual({cagri.args[1] for cagri in denetim_.call_args_list}, bagli)
+
+    def test_kayit_sayfasi_ile_talep_listesi_ayni_talepleri_verir(self):
+        self.ol(SAHIP)
+        for no in ("KSI-0001", "KSI-0002", "KSI-0010"):
+            self._bagsiz_talep(no)
+        for kullanici in (SAHIP, ORTAK, LIDER):
+            self.ol(kullanici)
+            d = depo.Depo(self.b)
+            hepsi = {t["kod"]: t for t in destek.talep_listesi(self.b, None, None, None, None)["talepler"]}
+            for tur, alan in (("kisi", "_kisi"), ("aday", "_aday"), ("firsat", "_firsat"), ("kurum", "_kurum")):
+                for kayit in d.liste(tur):
+                    dar = destek.bagli_talepler(depo.Depo(self.b), tur, kayit)
+                    tam_depo = depo.Depo(self.b)
+                    tam = [
+                        s["kod"]
+                        for s in destek.talep_deposu(tam_depo).satirlar
+                        if s[alan] == kayit["_ad"]
+                        or (kayit.get("eposta") and tur in ("kisi", "aday") and s["_adres"] == destek.eposta_anahtari(kayit["eposta"]))
+                    ]
+                    with self.subTest(kullanici=kullanici, kod=kayit["kod"]):
+                        self.assertEqual(sorted(t["kod"] for t in dar), sorted(tam))
+                        self.assertEqual(dar, [hepsi[t["kod"]] for t in dar])
+
+    def _bagsiz_talep(self, kisi_kodu: str) -> None:
+        """Kişinin adresinden gelen, hiçbir kayda bağlı olmayan talep. Adres büyük harflidir."""
+        adres = frappe.db.get_value("Contact", {"sp_kod": kisi_kodu}, "email_id")
+        frappe.set_user("Administrator")
+        belge = frappe.get_doc(
+            {"doctype": "HD Ticket", "subject": f"Bağsız talep {kisi_kodu}", "description": "<p>Merhaba</p>", "raised_by": adres.upper()}
+        ).insert()
+        bos = dict.fromkeys(("sp_kisi", "sp_kurum", "sp_firsat", "sp_aday", "sp_proje", "_assign"))
+        frappe.db.set_value("HD Ticket", belge.name, bos, update_modified=False)
+        self.ol(SAHIP)
+
     def test_destek_kurulu_degilse_alan_gelmez_ve_uclar_409_doner(self):
         with patch.object(destek, "kurulu", return_value=False):
             for is_, kod in ((kayitlar.aday_getir, "ADY-0002"), (kayitlar.firsat_getir, "FRS-0002"), (kayitlar.kisi_getir, "KSI-0002"), (kayitlar.kurum_getir, "KRM-0002")):
