@@ -106,6 +106,8 @@ function alanTuruSozu(tur: AlanTuru, t: TFunction): string {
       return t('yonetim-turler:tur.alanTuru.parola');
     case 'cokSatir':
       return t('yonetim-turler:tur.alanTuru.cokSatir');
+    case 'telefon':
+      return t('yonetim-turler:tur.alanTuru.telefon');
     case 'secim':
       return t('yonetim-turler:tur.alanTuru.secim');
     case 'sayi':

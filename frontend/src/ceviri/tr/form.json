@@ -6,6 +6,11 @@
   "aramaliSecimYerTutucu": "Adı yazın ya da listeden seçin",
   "secimBulunamadi": "Bu ada uyan kişi yok.",
   "tarihYerTutucu": "Bir tarih seçin",
+  "telefon": {
+    "ulke": "Ülke kodu",
+    "numaraOrnegi": "555 000 00 00",
+    "ulkeBulunamadi": "Bu ada uyan ülke yok."
+  },
   "dogrulama": {
     "zorunlu": "Bu alanı doldurun.",
     "secim": "Listeden bir seçenek seçin.",
@@ -21,6 +26,8 @@
     "metin": "Bu alana yazı yazın.",
     "evetHayir": "Evet ya da Hayır seçin.",
     "eposta": "Geçerli bir e-posta yazın.",
+    "telefon": "Telefon numarasını eksiksiz yazın.",
+    "telefonTurkiye": "Numarayı 10 hane olarak yazın. Örneğin 555 000 00 00 yazın.",
     "adres": "Geçerli bir internet adresi yazın. Örneğin https://ornek.com yazın.",
     "tarih": "Geçerli bir tarih seçin.",
     "desen": "Bu alanı istenen biçimde yazın.",

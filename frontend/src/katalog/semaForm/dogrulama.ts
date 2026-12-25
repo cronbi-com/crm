@@ -2,6 +2,7 @@ import type { FormRule } from 'antd';
 import i18next from 'i18next';
 import { sayi } from '@/uygulama/bicim';
 import { alanTuruBelirle } from './eslestirme';
+import { telefonSorunu } from '@/katalog/TelefonGirisi';
 import { asilTur, nesneMi, siraliAlanlar, type JsonSema } from './sema';
 
 /**
@@ -140,6 +141,14 @@ function metinHatasi(sema: JsonSema, deger: unknown, t: Ceviri): string | null {
   return null;
 }
 
+function telefonHatasi(sema: JsonSema, deger: unknown, t: Ceviri): string | null {
+  const sorun = typeof deger === 'string' ? telefonSorunu(deger) : null;
+  if (sorun) {
+    return t(sorun === 'turkiye' ? 'form:dogrulama.telefonTurkiye' : 'form:dogrulama.telefon');
+  }
+  return metinHatasi(sema, deger, t);
+}
+
 function satirHatasi(sema: JsonSema, deger: unknown, t: Ceviri, secimMi: boolean): string | null {
   if (!Array.isArray(deger)) {
     return t('form:dogrulama.zorunlu');
@@ -184,6 +193,8 @@ export function alanHatasi(
     case 'parola':
     case 'cokSatir':
       return metinHatasi(sema, deger, t);
+    case 'telefon':
+      return telefonHatasi(sema, deger, t);
     case 'sayi':
     case 'tamSayi':
       return sayiHatasi(sema, deger, t);
@@ -266,6 +277,8 @@ export function antdKurallari(
   sema: JsonSema,
   zorunlu: boolean,
   t: Ceviri = varsayilanCeviri,
+  /** Denetim anında kullanılacak şema. Verilmezse `sema` kullanılır. */
+  anlikSema: () => JsonSema = () => sema,
 ): FormRule[] {
   const kurallar: FormRule[] = [];
   if (zorunlu) {
@@ -280,7 +293,7 @@ export function antdKurallari(
       if (bosMu(deger)) {
         return Promise.resolve();
       }
-      const hata = alanHatasi(sema, deger, false, t);
+      const hata = alanHatasi(anlikSema(), deger, false, t);
       return hata ? Promise.reject(new Error(hata)) : Promise.resolve();
     },
   });

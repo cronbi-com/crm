@@ -14,6 +14,7 @@ export type AlanTuru =
   | 'tarih'
   | 'parola'
   | 'cokSatir'
+  | 'telefon'
   | 'secim'
   | 'sayi'
   | 'tamSayi'
@@ -31,6 +32,7 @@ export const KONTROL_ESLEMESI: Readonly<Record<AlanTuru, string>> = {
   tarih: 'DatePicker',
   parola: 'Input.Password',
   cokSatir: 'Input.TextArea',
+  telefon: 'TelefonGirisi',
   secim: 'Select',
   sayi: 'InputNumber',
   tamSayi: 'InputNumber precision={0}',
@@ -68,6 +70,10 @@ export function alanTuruBelirle(sema: JsonSema): AlanTuru {
       // Uzun metin birkaç satırlık kutuda yazılır. Örneğin e-posta metni.
       if (sema.format === 'cok-satir') {
         return 'cokSatir';
+      }
+      // Ülke bayraklı listeden seçilir. Değer ülke koduyla yazılır.
+      if (sema.format === 'telefon') {
+        return 'telefon';
       }
       return 'metin';
     case 'number':

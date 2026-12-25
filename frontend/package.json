@@ -41,6 +41,7 @@
     "@tanstack/react-query": "5.105.3",
     "@tanstack/react-router": "1.170.46",
     "antd": "6.6.8",
+    "country-flag-emoji-polyfill": "0.1.10",
     "dayjs": "1.11.23",
     "echarts": "6.1.0",
     "i18next": "26.7.1",

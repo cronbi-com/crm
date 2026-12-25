@@ -8,7 +8,7 @@
  * - `type`: string, number, integer, boolean, array, object.
  *   `["string", "null"]` gibi bir dizi gelirse `null` dışındaki ilk tür kullanılır.
  * - `enum`, `const`, `title`, `description`, `default`, `required`.
- * - Metin: `minLength`, `maxLength`, `pattern`, `format` (`date`, `email`, `uri`, `password`, `cok-satir`).
+ * - Metin: `minLength`, `maxLength`, `pattern`, `format` (`date`, `email`, `uri`, `password`, `cok-satir`, `telefon`).
  * - Sayı: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`.
  * - Liste: `items`, `minItems`, `maxItems`.
  * - Nesne: `properties`, `required`.

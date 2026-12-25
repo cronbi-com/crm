@@ -18,6 +18,7 @@ import {
 import stiller from './SemaForm.module.css';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { secenekSayisiniSay, useAcilirYerlesimi } from '@/katalog/MarkaliSecim/acilirYerlesimi';
+import { TelefonGirisi } from '@/katalog/TelefonGirisi';
 import { sayiyiOku } from '@/uygulama/bicim';
 import { tanim } from './tanim';
 
@@ -238,6 +239,8 @@ function kontrolKur(sema: JsonSema, t: Ceviri): ReactElement {
       return <EvetHayirAlani />;
     case 'parola':
       return <Input.Password autoComplete="off" className={stiller.kontrol} />;
+    case 'telefon':
+      return <TelefonGirisi />;
     case 'cokSatir':
       return <Input.TextArea autoSize={{ minRows: 3, maxRows: 10 }} className={stiller.kontrol} />;
     default:
@@ -343,6 +346,7 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
 function Alan(ozellikler: AlanOzellikleri) {
   const { ad, sema, yol, zorunlu, t } = ozellikler;
   const tur = alanTuruBelirle(sema);
+  const form = Form.useFormInstance();
 
   if (sema['x-gizli'] === true || sema.const !== undefined) {
     return (
@@ -376,12 +380,15 @@ function Alan(ozellikler: AlanOzellikleri) {
   }
 
   const tarihMi = tur === 'tarih';
+  // Eski kayıttaki numara eksik olabilir. Kullanıcı numaraya dokunmadıysa öteki alanları kaydedebilir.
+  const kuralSemasi = () =>
+    tur === 'telefon' && !form.isFieldTouched(yol) ? { ...sema, format: undefined } : sema;
   return (
     <Form.Item
       name={yol}
       label={sema.title ?? ad}
       extra={yardimMetni(sema)}
-      rules={antdKurallari(sema, zorunlu, t)}
+      rules={antdKurallari(sema, zorunlu, t, kuralSemasi)}
       valuePropName={tur === 'evetHayir' ? 'checked' : 'value'}
       getValueProps={tarihMi ? tarihDegeri : undefined}
       normalize={tarihMi ? tarihiYaz : undefined}

@@ -1,8 +1,8 @@
-import { Input } from 'antd';
 import { useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
+import { TelefonGirisi } from '@/katalog/TelefonGirisi';
 import {
   CheckCircleIcon,
   CreditCardIcon,
@@ -89,13 +89,10 @@ function Sorular({ model, aday }: { model: DurumSeciciModeli; aday: Aday }) {
             <label htmlFor={telefonKimligi} className={stiller.aciklama}>
               {t('crm:durumGrubu.soru.telefon')}
             </label>
-            <Input
+            <TelefonGirisi
               id={telefonKimligi}
-              type="tel"
-              className={stiller.kutu}
-              placeholder={t('crm:durumGrubu.soru.telefonOrnegi')}
-              value={model.cevaplar.telefon ?? ''}
-              onChange={(olay) => model.cevapla({ telefon: olay.target.value })}
+              value={model.cevaplar.telefon}
+              onChange={(telefon) => model.cevapla({ telefon })}
             />
           </div>
         ) : null}

@@ -100,12 +100,6 @@
   grid-column: 1 / -1;
 }
 
-.kutu.kutu {
-  inline-size: 100%;
-  min-block-size: var(--sp-dokunma-alani);
-  font-size: var(--sp-yazi-govde);
-}
-
 .secim {
   display: flex;
   flex-direction: column;
