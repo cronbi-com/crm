@@ -19,8 +19,8 @@ import type {
 
 export type SayfaDurumu = 'yukleniyor' | 'yasak' | 'bulunamadi' | 'hata' | 'hazir';
 
-/** Kayıt kodu: üç büyük harf, tire ve dört rakam. Örnek: `ADY-0001`. */
-const KOD_BICIMI = /^[A-Z]{3}-\d{4}$/;
+/** Kayıt kodu: üç büyük harf, tire ve en az dört rakam. Örnek: `ADY-0001` ve `ADY-10000`. */
+const KOD_BICIMI = /^[A-Z]{3}-\d{4,}$/;
 
 export function gecerliKodMu(kod: string): boolean {
   // Frappe CRM kayıtları kendi adıyla durur. Örnek: `CRM-LEAD-2026-00001`.

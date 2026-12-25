@@ -28,6 +28,13 @@ describe('CRM ortak modeli', () => {
     expect(gecerliKodMu('../etc')).toBe(false);
   });
 
+  it('dokuz bin dokuz yüz doksan dokuzuncu kayıttan sonraki kodu da kabul eder', () => {
+    expect(gecerliKodMu('ADY-10000')).toBe(true);
+    expect(gecerliKodMu('ADY-46419')).toBe(true);
+    expect(gecerliKodMu('ADY-001')).toBe(false);
+    expect(gecerliKodMu('ADY-46419/eposta')).toBe(false);
+  });
+
   it('sayfa durumunu sorgudan çıkarır', () => {
     expect(sayfaDurumu(false, bekleyen)).toBe('bulunamadi');
     expect(sayfaDurumu(true, bekleyen)).toBe('yukleniyor');
