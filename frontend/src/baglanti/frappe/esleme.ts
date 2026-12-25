@@ -304,7 +304,13 @@ export function notuCoz(s: Satir, kisiAdi: (kullanici: string) => string): Cozul
   const metin = yalnizHarf(icerik).startsWith(yalnizHarf(baslik)) ? icerik : `${baslik}\n${icerik}`;
   return {
     tur: 'not',
-    not: { ...ortak, metin: metin.trim(), yazan_kodu: sahipKodu(yazan) },
+    not: {
+      ...ortak,
+      metin: metin.trim(),
+      yazan_kodu: sahipKodu(yazan),
+      // Frappe zamanı `2026-11-18 09:30:00.000000` biçiminde yazar.
+      saat: /^\d{4}-\d\d-\d\d[ T](\d\d:\d\d)/.exec(String(s.creation ?? ''))?.[1] ?? '00:00',
+    },
   };
 }
 

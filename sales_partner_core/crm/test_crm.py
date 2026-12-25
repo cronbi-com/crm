@@ -500,6 +500,27 @@ class TestKisilerKurumlarGorevler(CrmTesti):
         self.assertEqual(veri["yazan_adi"], "Seda Özdemir")
         self.assertEqual(kayitlar.aday_getir(self.b, "ADY-0001")["notlar"][-1]["kod"], veri["kod"])
 
+    def test_not_yazanin_resmini_ve_saatini_gosterir(self):
+        govde = {"kayit_turu": "aday", "kayit_kodu": "ADY-0001", "metin": "Dükkân sahibi cuma günü müsait."}
+        # Resmi olmayan kişide alan boştur. Ekran o zaman adın baş harflerini çizer.
+        frappe.db.set_value("User", ORTAK, "user_image", None, update_modified=False)
+        ilk = kayitlar.not_ekle(self.b, govde)
+        self.assertIsNone(ilk["yazan_resmi"])
+        # Saat dilimi yazar. Ekran notun saatini bu alandan okur.
+        self.assertRegex(ilk["zaman"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+\d{2}:\d{2}$")
+        self.assertEqual(ilk["zaman"][:10], ilk["tarih"])
+        frappe.db.set_value("User", ORTAK, "user_image", "/files/seda.jpg", update_modified=False)
+        self.assertEqual(kayitlar.not_ekle(self.b, govde)["yazan_resmi"], "/files/seda.jpg")
+
+    def test_not_yalniz_sitenin_acik_resmini_verir(self):
+        """Başka sitedeki resim okuyanı o siteye bildirir. Gizli dosyayı da başka kişi açamaz."""
+        govde = {"kayit_turu": "aday", "kayit_kodu": "ADY-0001", "metin": "Deneme notu."}
+        for adres in ("https://baska.ornek.test/a.jpg", "//baska.ornek.test/a.jpg", "/private/files/a.jpg", "javascript:alert(1)",
+                      "/files/../api/method/x", "/files/%2e%2E/api/method/x", "/files/..\\api"):
+            frappe.db.set_value("User", ORTAK, "user_image", adres, update_modified=False)
+            self.ol(ORTAK)
+            self.assertIsNone(kayitlar.not_ekle(self.b, govde)["yazan_resmi"], adres)
+
     def test_bos_not_uzun_not_ve_gorulemeyen_kaydin_notu_reddedilir(self):
         self.assertEqual(
             self.hata(400, kayitlar.not_ekle, {"kayit_turu": "aday", "kayit_kodu": "ADY-0001", "metin": "   "}).kod,
@@ -2345,9 +2366,15 @@ class TestProfilsizKullanici(CrmTesti):
         self.assertIn(govde["proje"], ("istoc", "segika"))
         self.assertEqual(govde["proje_adi"], frappe.db.get_value("SP Proje", govde["proje"], "ad"))
         self.assertIsNone(govde["ortak_kodu"])
-        self.assertEqual(set(govde["kullanici"]), {"ad", "eposta"})
+        self.assertEqual(set(govde["kullanici"]), {"ad", "eposta", "resim"})
+        self.assertIsNone(govde["kullanici"]["resim"])
         self.assertEqual(govde["kullanici"]["eposta"], ORTAK)
         self.assertEqual(govde["csrf_belirteci"], "deneme-belirteci")
+        # Not yazarken kişi kendi resmini görür. Başka sitedeki resim yayımlanmaz.
+        for adres, beklenen in (("/files/seda.jpg", "/files/seda.jpg"), ("https://baska.ornek.test/a.jpg", None)):
+            frappe.db.set_value("User", ORTAK, "user_image", adres, update_modified=False)
+            govde = rest.oturum_govdesi(self.baglam("CRM Network Leader"), "deneme-belirteci")
+            self.assertEqual(govde["kullanici"]["resim"], beklenen)
 
 
 class TestKurulumEksigi(CrmTesti):

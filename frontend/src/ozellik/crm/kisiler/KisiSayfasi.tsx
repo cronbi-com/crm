@@ -71,6 +71,11 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
           />
         </section>
 
+        {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
+        <Bolum baslik={t('crm:notlar.baslik')}>
+          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+        </Bolum>
+
         <KayitIslemleri
           kayitTuru="kisi"
           kayitKodu={kisi.kod}
@@ -103,10 +108,6 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
               ))}
             </ul>
           )}
-        </Bolum>
-
-        <Bolum baslik={t('crm:notlar.baslik')}>
-          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
         </Bolum>
       </IkiSutun>
       <Gecmis hareketler={model.hareketler} kayitGoster />

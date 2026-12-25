@@ -1,45 +1,47 @@
 import { Input } from 'antd';
-import { useId, type KeyboardEvent } from 'react';
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { CaretDownIcon } from '@/tasarim/simge';
 import { tarih } from '@/uygulama/bicim';
 import type { Not } from '../sorgular';
 import { IslemDurumu } from './GorevListesi';
+import { KisiResmi } from './KisiResmi';
 import stiller from './NotGunlugu.module.css';
 import type { NotIslemi } from './useGorevIslemi';
 
 /** Not en çok bu kadar karakter olur. Sunucu da aynı sınırı denetler. */
 const NOT_EN_UZUN = 1000;
 
-/** Adın baş harfleri: ilk ve son kelimenin ilk harfi. Örnek: "Seda Özdemir" için "SÖ". */
-export function basHarfler(ad: string): string {
-  const kelimeler = ad.trim().split(/\s+/).filter(Boolean);
-  if (kelimeler.length === 0) return '';
-  const ilk = kelimeler[0];
-  const son = kelimeler.length > 1 ? kelimeler[kelimeler.length - 1] : '';
-  return [ilk, son]
-    .map((kelime) => Array.from(kelime)[0] ?? '')
-    .join('')
-    .toLocaleUpperCase('tr');
-}
+/** Önce bu kadar not görünür. Bu kadar kısa not, yazı alanıyla birlikte telefon ekranına sığar. */
+const ILK_NOT_SAYISI = 5;
 
 export interface NotGunluguOzellikleri {
+  /** Backend notları eskiden yeniye verir. */
   notlar: readonly Not[];
   islem: NotIslemi;
 }
 
-/**
- * Kaydın not günlüğü. Bir kayda istenen kadar kısa not eklenir, yorum ekler gibi.
- * Her not ayrı bir liste öğesidir ve notu yazan kişinin adı her notta açıkça yazar.
- * Burası bir sohbet değildir ve yapay zekâ kullanmaz. Notu insan yazar, sunucu saklar.
- * Not düz yazı olarak basılır.
- */
-export function NotGunlugu({ notlar, islem }: NotGunluguOzellikleri) {
+/** Notun yazıldığı gün. Panel yeni, backend eskiyse `zaman` gelmez. O zaman `tarih` okunur. */
+function notunGunu(not: Not): string {
+  return ((not.zaman as string | undefined) ?? not.tarih).slice(0, 10);
+}
+
+/** Bu cihazın takvimine göre gün, `YYYY-AA-GG`. `geri` kadar gün geriye gider. */
+function takvimGunu(geri: number): string {
+  const an = new Date();
+  an.setDate(an.getDate() - geri);
+  const iki = (sayi: number) => String(sayi).padStart(2, '0');
+  return `${an.getFullYear()}-${iki(an.getMonth() + 1)}-${iki(an.getDate())}`;
+}
+
+/** Yeni not satırı. Solda yazan kişinin resmi, ortada yazı alanı, sağda düğme durur. */
+function YeniNot({ islem }: { islem: NotIslemi }) {
   const { t } = useTranslation();
   const alanKimligi = useId();
   const ipucuKimligi = useId();
 
-  /** Enter notu ekler. Shift ile Enter alt satıra geçer. Böylece art arda not yazmak kolaydır. */
+  /** Enter notu kaydeder. Shift ile Enter alt satıra geçer. Böylece art arda not yazmak kolaydır. */
   function tusaBasildi(olay: KeyboardEvent<HTMLTextAreaElement>) {
     if (olay.shiftKey || olay.nativeEvent.isComposing) return;
     olay.preventDefault();
@@ -47,67 +49,186 @@ export function NotGunlugu({ notlar, islem }: NotGunluguOzellikleri) {
   }
 
   return (
-    <div className={stiller.kok}>
-      {notlar.length === 0 ? (
-        <p className={stiller.sayi}>{t('crm:notlar.bos')}</p>
-      ) : (
-        <>
-          <p className={stiller.sayi}>{t('crm:notlar.sayi', { sayi: notlar.length })}</p>
-          {/* Günlük canlı bölgedir: yeni not eklenince ekran okuyucu notu duyar. */}
-          <div role="log" aria-label={t('crm:notlar.gunluk')}>
-            <ol className={stiller.liste} aria-label={t('crm:notlar.baslik')}>
-              {notlar.map((not) => (
-                <li key={not.kod} className={stiller.not}>
-                  <span className={stiller.harfler} aria-hidden="true">
-                    {basHarfler(not.yazan_adi)}
-                  </span>
-                  <div className={stiller.govde}>
-                    <p className={stiller.yazan}>
-                      <span className={stiller.ad}>{not.yazan_adi}</span>
-                      {not.siz ? (
-                        <span className={stiller.sizin}>{t('crm:notlar.sizin')}</span>
-                      ) : null}
-                    </p>
-                    <p className={stiller.metin}>{not.metin}</p>
-                    <p className={stiller.tarih}>
-                      {t('crm:notlar.tarih', { tarih: tarih(not.tarih) })}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+    <div className={`${stiller.satir} ${stiller.yeniSatir}`}>
+      <span className={stiller.kisi}>
+        <KisiResmi ad={islem.ben.ad} resim={islem.ben.resim} />
+      </span>
+      <div className={stiller.yeni}>
+        <label htmlFor={alanKimligi} className={stiller.gizli}>
+          {t('crm:notlar.yazEtiketi')}
+        </label>
+        <Input.TextArea
+          id={alanKimligi}
+          className={stiller.alan}
+          value={islem.taslak}
+          onChange={(olay) => islem.taslakDegistir(olay.target.value)}
+          onPressEnter={tusaBasildi}
+          placeholder={t('crm:notlar.yerTutucu')}
+          autoSize={{ minRows: 1, maxRows: 6 }}
+          maxLength={NOT_EN_UZUN}
+          enterKeyHint="send"
+          aria-describedby={ipucuKimligi}
+        />
+        <p id={ipucuKimligi} className={stiller.gizli}>
+          {t('crm:notlar.ipucu')}
+        </p>
+        <IkincilDugme
+          className={stiller.kaydet}
+          aria-label={t('crm:notlar.ekle')}
+          // Odak yazı alanında kalır. Telefonda klavye kapanmaz ve sıradaki not hemen yazılır.
+          onMouseDown={(olay) => olay.preventDefault()}
+          onClick={islem.kaydet}
+        >
+          {t('crm:notlar.kaydet')}
+        </IkincilDugme>
+        {/* Kaydedilen not hemen altta görünür. Sonuç cümlesini yalnız ekran okuyucu okur. */}
+        <p role="status" className={stiller.gizli}>
+          {islem.sonuc ?? ''}
+        </p>
+        {islem.hata ? (
+          <div className={stiller.hata}>
+            <IslemDurumu sonuc={null} hata={islem.hata} />
           </div>
-        </>
-      )}
-      {/* Yazamayan kullanıcı notları yalnız okur. Yazma alanı çizilmez. */}
-      {islem.yazabilir ? (
-        <div className={stiller.yeni}>
-          <label htmlFor={alanKimligi} className={stiller.etiket}>
-            {t('crm:notlar.yazEtiketi')}
-          </label>
-          <Input.TextArea
-            id={alanKimligi}
-            className={stiller.alan}
-            value={islem.taslak}
-            onChange={(olay) => islem.taslakDegistir(olay.target.value)}
-            onPressEnter={tusaBasildi}
-            readOnly={islem.kaydediyor}
-            placeholder={t('crm:notlar.yerTutucu')}
-            autoSize={{ minRows: 2, maxRows: 6 }}
-            maxLength={NOT_EN_UZUN}
-            enterKeyHint="send"
-            aria-describedby={ipucuKimligi}
-          />
-          <p id={ipucuKimligi} className={stiller.ipucu}>
-            {t('crm:notlar.ipucu')}
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+interface NotSatiriOzellikleri {
+  ad: string;
+  resim: string | null;
+  metin: string;
+  /** Adın yanındaki kısa yazı: notun saati ya da "Kaydediliyor". */
+  yan: string | null;
+  an?: string;
+  /** Günün ilk notunda günün adı. Öteki notlarda boştur. */
+  gun: string | null;
+  /** Kaydedilemeyen notun nedeni ve düğmeleri. */
+  children?: ReactNode;
+}
+
+/** Tek not. Solda resim, sağda ad ile saat aynı satırda, altında metin durur. */
+function NotSatiri({ ad, resim, metin, yan, an, gun, children }: NotSatiriOzellikleri) {
+  return (
+    <li className={stiller.not}>
+      {gun ? <p className={stiller.gun}>{gun}</p> : null}
+      <div className={stiller.satir}>
+        <span className={stiller.kisi}>
+          <KisiResmi ad={ad} resim={resim} />
+        </span>
+        <div className={stiller.govde}>
+          <p className={stiller.yazan}>
+            <span className={stiller.ad}>{ad}</span>
+            {yan && an ? (
+              <time dateTime={an} className={stiller.saat}>
+                {yan}
+              </time>
+            ) : null}
+            {yan && !an ? <span className={stiller.saat}>{yan}</span> : null}
           </p>
-          <div className={stiller.eylem}>
-            <IkincilDugme loading={islem.kaydediyor} onClick={islem.kaydet}>
-              {t('crm:notlar.ekle')}
-            </IkincilDugme>
-          </div>
-          <IslemDurumu sonuc={islem.sonuc} hata={islem.hata} />
+          <p className={stiller.metin}>{metin}</p>
+          {children}
         </div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Kaydın notları. Bir kayda istenen kadar kısa not eklenir, yorum ekler gibi.
+ * Akış yukarıdan aşağıya iner. Yazı alanı en üsttedir, en yeni not hemen altındadır.
+ * Resimleri birleştiren çizgi ve gün adları, aşağıya indikçe eskiye gidildiğini gösterir.
+ * Satırlar sıkıdır: gün bir kez yazar, saat adın yanındadır. Böylece ekrana çok not sığar.
+ * Burası bir sohbet değildir ve yapay zekâ kullanmaz. Notu insan yazar, sunucu saklar.
+ * Not düz yazı olarak basılır.
+ */
+export function NotGunlugu({ notlar, islem }: NotGunluguOzellikleri) {
+  const { t } = useTranslation();
+  const listeKimligi = useId();
+  const [hepsi, setHepsi] = useState(false);
+  const yeniden = [...notlar].reverse();
+  const gorunen = hepsi ? yeniden : yeniden.slice(0, ILK_NOT_SAYISI);
+  // Gönderilen notlar beklemeden listeye iner. Sunucu saklayınca saatleri yazar.
+  const bekleyenler = [...islem.bekleyenler].reverse();
+  const kalan = notlar.length - ILK_NOT_SAYISI;
+  const bugun = takvimGunu(0);
+  const dun = takvimGunu(1);
+
+  function gunAdi(gun: string): string {
+    if (gun === bugun) return t('crm:notlar.bugun');
+    if (gun === dun) return t('crm:notlar.dun');
+    return tarih(gun);
+  }
+
+  return (
+    <div className={stiller.kok}>
+      {/* Yazamayan kullanıcı notları yalnız okur. Yazma alanı çizilmez. */}
+      {islem.yazabilir ? <YeniNot islem={islem} /> : null}
+      {notlar.length === 0 && bekleyenler.length === 0 ? (
+        <p className={stiller.bos}>{t('crm:notlar.bos')}</p>
+      ) : (
+        <ol
+          id={listeKimligi}
+          className={stiller.liste}
+          aria-label={t('crm:notlar.baslik')}
+          data-devami={(kalan > 0 && !hepsi) || undefined}
+        >
+          {bekleyenler.map((not, sira) => (
+            <NotSatiri
+              key={not.kimlik}
+              ad={islem.ben.ad}
+              resim={islem.ben.resim}
+              metin={not.metin}
+              yan={t(not.hata ? 'crm:notlar.kaydedilemedi' : 'crm:notlar.suruyor')}
+              gun={sira === 0 ? t('crm:notlar.bugun') : null}
+            >
+              {not.hata ? (
+                <>
+                  <p role="alert" className={stiller.neden}>
+                    {not.hata}
+                  </p>
+                  <div className={stiller.eylemler}>
+                    <IkincilDugme onClick={() => islem.yenidenGonder(not.kimlik)}>
+                      {t('crm:notlar.yenidenGonder')}
+                    </IkincilDugme>
+                    <IkincilDugme onClick={() => islem.sil(not.kimlik)}>
+                      {t('crm:notlar.sil')}
+                    </IkincilDugme>
+                  </div>
+                </>
+              ) : null}
+            </NotSatiri>
+          ))}
+          {gorunen.map((not, sira) => {
+            const gun = notunGunu(not);
+            const onceki = gorunen[sira - 1];
+            // Bekleyen notlar bugünün adını yazar. Aynı ad ikinci kez yazılmaz.
+            const ustGun = onceki ? notunGunu(onceki) : bekleyenler.length > 0 ? bugun : null;
+            return (
+              <NotSatiri
+                key={not.kod}
+                ad={not.yazan_adi}
+                resim={not.yazan_resmi}
+                metin={not.metin}
+                yan={(not.zaman as string | undefined)?.slice(11, 16) ?? null}
+                an={not.zaman}
+                gun={ustGun === gun ? null : gunAdi(gun)}
+              />
+            );
+          })}
+        </ol>
+      )}
+      {kalan > 0 ? (
+        <IkincilDugme
+          className={stiller.devami}
+          aria-expanded={hepsi}
+          aria-controls={listeKimligi}
+          icon={<CaretDownIcon aria-hidden="true" data-acik={hepsi || undefined} />}
+          onClick={() => setHepsi(!hepsi)}
+        >
+          {hepsi ? t('crm:notlar.azalt') : t('crm:notlar.hepsi', { sayi: kalan })}
+        </IkincilDugme>
       ) : null}
     </div>
   );

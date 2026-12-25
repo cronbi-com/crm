@@ -1,0 +1,21 @@
+/* Resim ve baş harfler aynı yeri kaplar. Resim açılmazsa satır yerinden oynamaz. */
+.resim,
+.harfler {
+  inline-size: var(--sp-bosluk-b6);
+  block-size: var(--sp-bosluk-b6);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.resim {
+  display: block;
+  object-fit: cover;
+}
+
+.harfler {
+  display: grid;
+  place-items: center;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}

@@ -14,6 +14,7 @@ from sales_partner_core.asistan import araclar as model_araclari
 from sales_partner_core.asistan import calisma, canli, gercek
 from sales_partner_core.asistan import gercek_araclar as araclar
 from sales_partner_core.baglam import baglam_al
+from sales_partner_core.crm import kayitlar
 from sales_partner_core.crm.test_crm import OPERASYON, ORTAK, SAHIP
 from sales_partner_core.crm.test_gercek_site import GercekSiteTesti
 from sales_partner_core.yapay_zeka import cagri
@@ -87,6 +88,15 @@ class TestAraclar(AsistanTesti):
         firsat = araclar.firsat_ara(b)["veri"]["firsatlar"][0]
         for satir in (aday, firsat, araclar.kayit_oku(b, "aday", aday["kod"])["veri"]["kayit"]):
             self.assertFalse({"telefon", "eposta", "cep", "adres"} & set(satir))
+
+    def test_kayit_okuma_en_yeni_notlari_verir(self):
+        frappe.set_user(SAHIP)
+        b = baglam_al()
+        kod = araclar.aday_ara(b)["veri"]["adaylar"][0]["kod"]
+        for no in range(1, 8):
+            kayitlar.not_ekle(b, {"kayit_turu": "aday", "kayit_kodu": kod, "metin": f"Not {no}."})
+        notlar = araclar.kayit_oku(b, "aday", kod)["veri"]["son_notlar"]
+        self.assertEqual([n["metin"] for n in notlar], ["Not 3.", "Not 4.", "Not 5.", "Not 6.", "Not 7."])
 
     def test_ortak_yalniz_kendi_kayitlarini_ve_kendi_hakedisini_gorur(self):
         frappe.set_user(SAHIP)

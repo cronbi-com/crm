@@ -388,8 +388,10 @@ CrmNot:
     - kod
     - metin
     - yazan_adi
+    - yazan_resmi
     - siz
     - tarih
+    - zaman
   properties:
     kod:
       type: string
@@ -402,11 +404,24 @@ CrmNot:
     yazan_adi:
       type: string
       description: Notu yazan kişinin adı.
+    yazan_resmi:
+      type:
+        - string
+        - 'null'
+      description: >-
+        Notu yazan kişinin profil resminin adresi. Yalnız sitenin herkese açık dosyasıdır. Resim
+        yoksa boştur. Ekran o zaman adın baş harflerini çizer.
+      examples:
+        - /files/profil.jpg
     siz:
       type: boolean
       description: Notu oturumdaki kullanıcı yazdıysa doğrudur.
     tarih:
       $ref: ../openapi.yaml#/components/schemas/Tarih
+    zaman:
+      type: string
+      format: date-time
+      description: Notun yazıldığı an. Aynı gün yazılan notlar saatiyle ayrılır.
 CrmYeniNot:
   type: object
   description: Bir kayda eklenecek not.

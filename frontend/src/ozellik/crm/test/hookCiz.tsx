@@ -45,7 +45,14 @@ export interface HookKaydi<T> {
  * Bir görünüm modeli kancasını yönlendirici, sorgu istemcisi ve sahte oturumla çizer.
  * Örnek API aynı rolle cevap verir. `rota` adres tablosundaki yoldur.
  */
-export function hookCiz<T>(kanca: () => T, rol: Rol, rota: string, yol: string): HookKaydi<T> {
+export function hookCiz<T>(
+  kanca: () => T,
+  rol: Rol,
+  rota: string,
+  yol: string,
+  /** Sayfadan çıkıp dönmeyi deneyen test aynı istemciyi yeniden verir. */
+  istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+): HookKaydi<T> {
   ornekRolSec(rol);
   const kayit: HookKaydi<T> = { son: null, yol: () => '' };
   function Yakala() {
@@ -57,7 +64,6 @@ export function hookCiz<T>(kanca: () => T, rol: Rol, rota: string, yol: string):
   const sayfa = createRoute({ getParentRoute: () => kok, path: rota, component: Yakala });
   const yonlendirici = createRouter({ routeTree: kok.addChildren([sayfa]), history: gecmis });
   kayit.yol = () => `${gecmis.location.pathname}${gecmis.location.search}`;
-  const istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={istemci}>
       <OturumPortuSaglayici port={sahtePort(oturumOlustur(rol))}>

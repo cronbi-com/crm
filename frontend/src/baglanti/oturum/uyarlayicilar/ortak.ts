@@ -54,7 +54,7 @@ export type OkunanOturum = { oturum: Oturum; csrf: string | null };
 /** Sunucunun snake_case biçimini denetler ve bağlantı noktası modeline çevirir. */
 export function oturumaCevir(govde: unknown): OkunanOturum {
   if (!nesneMi(govde) || !nesneMi(govde.kullanici)) throw gecersizYanit();
-  const { ad, eposta } = govde.kullanici;
+  const { ad, eposta, resim } = govde.kullanici;
   const roller: unknown = govde.roller;
   const aktifRol: unknown = govde.aktif_rol;
   const ortakKodu: unknown = govde.ortak_kodu;
@@ -71,7 +71,8 @@ export function oturumaCevir(govde: unknown): OkunanOturum {
   const okunanAd = typeof projeAdi === 'string' && projeAdi.trim() !== '' ? projeAdi.trim() : null;
   return {
     oturum: {
-      kullanici: { ad, eposta },
+      // Resim seçmelidir. Gelmezse ekran adın baş harflerini çizer.
+      kullanici: { ad, eposta, ...(typeof resim === 'string' && resim ? { resim } : {}) },
       roller: [...roller],
       aktifRol,
       ortakKodu,

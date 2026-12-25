@@ -58,6 +58,11 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
           ) : null}
         </section>
 
+        {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
+        <Bolum baslik={t('crm:notlar.baslik')}>
+          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+        </Bolum>
+
         <KayitIslemleri
           kayitTuru="kurum"
           kayitKodu={kart.kod}
@@ -136,10 +141,6 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
               ))}
             </ul>
           )}
-        </Bolum>
-
-        <Bolum baslik={t('crm:notlar.baslik')}>
-          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
         </Bolum>
       </IkiSutun>
       <Gecmis hareketler={model.hareketler} kayitGoster />

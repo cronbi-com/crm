@@ -3315,6 +3315,11 @@ export interface components {
        * @description Kişinin e-posta adresi.
        */
       eposta: string;
+      /**
+       * @description Profil resminin adresi. Yalnız sitenin herkese açık dosyasıdır. Seçmelidir. Resim yoksa boştur. Ekran o zaman adın baş harflerini çizer.
+       * @example /files/profil.jpg
+       */
+      resim?: string | null;
     };
     /** @description Açık oturumun bilgisi. */
     Oturum: {
@@ -6149,9 +6154,19 @@ export interface components {
       metin: string;
       /** @description Notu yazan kişinin adı. */
       yazan_adi: string;
+      /**
+       * @description Notu yazan kişinin profil resminin adresi. Yalnız sitenin herkese açık dosyasıdır. Resim yoksa boştur. Ekran o zaman adın baş harflerini çizer.
+       * @example /files/profil.jpg
+       */
+      yazan_resmi: string | null;
       /** @description Notu oturumdaki kullanıcı yazdıysa doğrudur. */
       siz: boolean;
       tarih: components['schemas']['Tarih'];
+      /**
+       * Format: date-time
+       * @description Notun yazıldığı an. Aynı gün yazılan notlar saatiyle ayrılır.
+       */
+      zaman: string;
     };
     /** @description Bir kayda eklenecek not. */
     CrmYeniNot: {

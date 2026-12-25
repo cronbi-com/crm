@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useOturum } from '@/baglanti/oturum';
 import {
   useGorevDurumuDegistir,
   useNotEkle,
@@ -65,48 +66,67 @@ export type GorevIslemi = ReturnType<typeof useGorevIslemi>;
 
 /**
  * Kayda not ekleme eylemi. Taslak metin burada durur.
- * Not kaydedilince taslak temizlenir. Hata olursa taslak korunur.
+ * Not gönderilince alan hemen boşalır ve not sıraya girer. Bağlantı yavaşken de sıradaki not yazılır.
+ * Kaydedilemeyen not listede kalır. Kişi onu yeniden gönderir ya da siler.
  */
 export function useNotIslemi(kayitTuru: KayitTuru, kayitKodu: string) {
   const { t } = useTranslation();
-  const ekleme = useNotEkle();
+  const ekleme = useNotEkle(kayitTuru, kayitKodu);
   const { yazabilir } = useIzinler();
+  const { oturum } = useOturum();
   const [taslak, setTaslak] = useState('');
   const [sonuc, setSonuc] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
+  const kaydediyor = ekleme.bekleyenler.some((not) => not.hata === null);
+
+  function gonder(metin: string) {
+    setSonuc(null);
+    ekleme.ekle(
+      { kayit_turu: kayitTuru, kayit_kodu: kayitKodu, metin },
+      { onSuccess: () => setSonuc(t('crm:notlar.kaydedildi')) },
+    );
+  }
 
   function kaydet() {
+    if (!yazabilir) return;
     const metin = taslak.trim();
-    if (ekleme.isPending || !yazabilir) return;
-    setSonuc(null);
     if (metin.length === 0) {
       setHata(t('crm:notlar.once'));
       return;
     }
     setHata(null);
-    ekleme.mutate(
-      { kayit_turu: kayitTuru, kayit_kodu: kayitKodu, metin },
-      {
-        onSuccess: () => {
-          setTaslak('');
-          setSonuc(t('crm:notlar.kaydedildi'));
-        },
-        onError: (h) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
-      },
-    );
+    setTaslak('');
+    gonder(metin);
   }
 
   return {
     /** Kullanıcı not yazabiliyorsa doğrudur. İzni sunucu verir. */
     yazabilir,
+    /** Notu yazacak kişi. Yazı alanının solunda resmi durur. */
+    ben: { ad: oturum?.kullanici.ad ?? '', resim: oturum?.kullanici.resim ?? null },
     taslak,
     taslakDegistir: (metin: string) => {
       setTaslak(metin);
       setHata(null);
+      // Yeni not yazılırken eski notun sonucu durmaz. Kişi yeni notu kaydedildi sanmaz.
+      setSonuc(null);
     },
     kaydet,
-    kaydediyor: ekleme.isPending,
-    sonuc: ekleme.isPending ? t('crm:notlar.kaydediliyor') : sonuc,
+    kaydediyor,
+    /** Kaydı süren ve kaydedilemeyen notlar, eskiden yeniye. Liste bunları beklemeden gösterir. */
+    bekleyenler: ekleme.bekleyenler.map(({ kimlik, metin, hata: neden }) => ({
+      kimlik,
+      metin,
+      hata: neden === null ? null : (hataMesaji(neden) ?? t('crm:durum.islemHatasi')),
+    })),
+    yenidenGonder: (kimlik: number) => {
+      const not = ekleme.bekleyenler.find((b) => b.kimlik === kimlik);
+      if (!not?.hata) return;
+      ekleme.sil(kimlik);
+      gonder(not.metin);
+    },
+    sil: ekleme.sil,
+    sonuc: kaydediyor ? t('crm:notlar.kaydediliyor') : sonuc,
     hata,
   };
 }

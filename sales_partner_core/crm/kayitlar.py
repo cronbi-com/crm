@@ -339,8 +339,10 @@ def not_satiri(d: Depo, n: dict) -> dict:
         "kod": n["kod"],
         "metin": n["metin"],
         "yazan_adi": d.kisi_rehberi.ad(n["yazan"]),
+        "yazan_resmi": d.kisi_rehberi.resim(n["yazan"]),
         "siz": n["yazan"] == d.b.kullanici,
         "tarih": n["tarih"],
+        "zaman": n["zaman"],
     }
 
 

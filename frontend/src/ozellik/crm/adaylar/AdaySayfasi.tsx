@@ -155,6 +155,11 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
 
         {model.donustu ? <BilgiKutusu>{t('crm:aday.donustu')}</BilgiKutusu> : null}
 
+        {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
+        <Bolum baslik={t('crm:notlar.baslik')}>
+          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+        </Bolum>
+
         {CRM_KIPI || !model.izin.yazabilir ? null : (
           <DurumSecici aday={aday} personel={model.personel} />
         )}
@@ -213,10 +218,6 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
             </>
           )}
           <IslemDurumu sonuc={model.gorevIslemi.sonuc} hata={model.gorevIslemi.hata} />
-        </Bolum>
-
-        <Bolum baslik={t('crm:notlar.baslik')}>
-          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
         </Bolum>
       </IkiSutun>
       <Gecmis hareketler={model.hareketler} />

@@ -25,7 +25,11 @@ export function modulOturumPortu(kaynak?: OturumKaynagi): ModulOturumPortu {
       if (!data) return null;
       if (!kapali) csrf = data.csrf_belirteci || null;
       return {
-        kullanici: { ad: data.kullanici.ad, eposta: data.kullanici.eposta },
+        kullanici: {
+          ad: data.kullanici.ad,
+          eposta: data.kullanici.eposta,
+          resim: data.kullanici.resim ?? null,
+        },
         roller: [...data.roller],
         aktifRol: data.aktif_rol,
         ortakKodu: data.ortak_kodu,

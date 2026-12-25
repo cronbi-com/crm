@@ -933,13 +933,22 @@ function kayitGorevleri(b: Baglam, tur: KayitTuru, kod: string): Sema<'CrmGorev'
     .map((g) => gorevSatiri(b, g));
 }
 
+/** Yeni notun saati. Örnek sunucuda saat ilerlemez. Her yeni not bir dakika sonraya yazılır. */
+function yeniNotSaati(): string {
+  const dakika = 10 * 60 + Math.max(0, depo.notlar.length - NOTLAR.length) + 1;
+  return `${String(Math.floor(dakika / 60)).padStart(2, '0')}:${String(dakika % 60).padStart(2, '0')}`;
+}
+
 function notSatiri(b: Baglam, n: NotKaydi): Sema<'CrmNot'> {
   return {
     kod: n.kod,
     metin: n.metin,
     yazan_adi: n.personel_adi ?? ortakAdi(n.yazan_kodu),
+    // Örnek kişilerin profil resmi yoktur. Ekran adın baş harflerini çizer.
+    yazan_resmi: null,
     siz: sizMi(b, { yapan: n.yazan_kodu, personel_eposta: n.personel_eposta }),
     tarih: n.tarih,
+    zaman: `${n.tarih}T${n.saat}:00+03:00`,
   };
 }
 
@@ -2441,6 +2450,7 @@ export const crmIsleyicileri: HttpHandler[] = [
       yazan_kodu: b.ortakKodu ?? kayit.sahip,
       ...yazanBilgisi(b),
       tarih: BUGUN,
+      saat: yeniNotSaati(),
     };
     depo.notlar.push(yeni);
     denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydına not yazdı.`, { kod, ad: kayit.ad });

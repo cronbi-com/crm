@@ -85,6 +85,8 @@ export type NotKaydi = {
   personel_adi?: string;
   personel_eposta?: string;
   tarih: string;
+  /** Notun saati. Örnek: `14:05`. */
+  saat: string;
 };
 export type HareketKaydi = {
   kod: string;
@@ -479,6 +481,7 @@ function not(
   metin: string,
   yazan_kodu: string,
   tarih: string,
+  saat: string,
 ): NotKaydi {
   return {
     kod: `NOT-00${String(no).padStart(2, '0')}`,
@@ -487,18 +490,35 @@ function not(
     metin,
     yazan_kodu,
     tarih,
+    saat,
   };
 }
 
 export const NOTLAR: readonly NotKaydi[] = [
-  not(1, 'aday', 'ADY-0002', 'İlk görüşmede fiyat listesi istedi.', A, '2026-11-12'),
-  not(2, 'aday', 'ADY-0002', 'Karar için ortağına danışacak.', A, '2026-11-13'),
-  not(3, 'aday', 'ADY-0003', 'Fuarda standımıza geldi. Ürünü beğendi.', A, '2026-10-28'),
-  not(4, 'firsat', 'FRS-0001', 'Teklifi e-postayla gönderdim.', A, '2026-11-10'),
-  not(5, 'firsat', 'FRS-0003', 'İndirim istedi. Yıllık ödemede indirim önerdim.', A, '2026-11-15'),
-  not(6, 'kurum', 'KRM-0001', 'İki mağazası var. Üçüncü mağaza açılacak.', A, '2026-11-01'),
-  not(7, 'kisi', 'KSI-0001', 'Sabah saatlerinde aranmak istiyor.', A, '2026-11-03'),
-  not(8, 'firsat', 'FRS-0007', 'Teklif için ürün listesi bekliyor.', B, '2026-11-12'),
+  not(1, 'aday', 'ADY-0002', 'İlk görüşmede fiyat listesi istedi.', A, '2026-11-12', '11:20'),
+  not(2, 'aday', 'ADY-0002', 'Karar için ortağına danışacak.', A, '2026-11-13', '15:40'),
+  not(3, 'aday', 'ADY-0003', 'Fuarda standımıza geldi. Ürünü beğendi.', A, '2026-10-28', '13:05'),
+  not(4, 'firsat', 'FRS-0001', 'Teklifi e-postayla gönderdim.', A, '2026-11-10', '09:30'),
+  not(
+    5,
+    'firsat',
+    'FRS-0003',
+    'İndirim istedi. Yıllık ödemede indirim önerdim.',
+    A,
+    '2026-11-15',
+    '16:10',
+  ),
+  not(
+    6,
+    'kurum',
+    'KRM-0001',
+    'İki mağazası var. Üçüncü mağaza açılacak.',
+    A,
+    '2026-11-01',
+    '14:25',
+  ),
+  not(7, 'kisi', 'KSI-0001', 'Sabah saatlerinde aranmak istiyor.', A, '2026-11-03', '09:15'),
+  not(8, 'firsat', 'FRS-0007', 'Teklif için ürün listesi bekliyor.', B, '2026-11-12', '10:50'),
 ];
 
 function hareket(

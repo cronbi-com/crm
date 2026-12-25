@@ -2,7 +2,8 @@
  * Kabul cümlesi: Ortak bir adayın sıradaki adımlarını, görevlerini, notlarını ve geçmişini görür.
  * Durumu değiştirir, görevi tamamlar ve not ekler. Eski sürümle yazma kaydı bozmaz.
  */
-import { act } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, cleanup } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
@@ -13,8 +14,8 @@ import { bekle, hookCiz } from '../test/hookCiz';
 
 import { useAday } from './useAday';
 
-const ciz = (kod: string, rol: Parameters<typeof hookCiz>[1] = 'ortak') =>
-  hookCiz(() => useAday(kod), rol, '/crm/adaylar/$adayKodu', `/crm/adaylar/${kod}`);
+const ciz = (kod: string, rol: Parameters<typeof hookCiz>[1] = 'ortak', istemci?: QueryClient) =>
+  hookCiz(() => useAday(kod), rol, '/crm/adaylar/$adayKodu', `/crm/adaylar/${kod}`, istemci);
 
 beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
@@ -115,7 +116,123 @@ describe('useAday', () => {
     expect(sonra.notlar[0]?.metin).toBe('Yarın sabah arayacağım.');
     expect(sonra.notlar[0]?.siz).toBe(true);
     expect(sonra.notIslemi.taslak).toBe('');
-    expect(sonra.notIslemi.sonuc).toBe('Notunuz eklendi. Başka bir not ekleyebilirsiniz.');
+    expect(sonra.notIslemi.sonuc).toBe('Notunuz kaydedildi.');
+  });
+
+  it('kaydedilen not hemen görünür, sayfanın yeniden okunmasını beklemez', async () => {
+    const kayit = ciz('ADY-0001');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.notIslemi.ben.ad.length).toBeGreaterThan(0);
+    // Zayıf bağlantı: kayıttan sonraki okuma hiç bitmez.
+    sunucu.use(http.get('*/api/v1/crm/adaylar/:kod', () => new Promise<never>(() => {})));
+    act(() => m.notIslemi.taslakDegistir('Dükkân cuma açık.'));
+    const yazili = await bekle(kayit, (x) => x.notIslemi.taslak.length > 0);
+    act(() => yazili.notIslemi.kaydet());
+    const sonra = await bekle(kayit, (x) => x.notlar.length === 1 && !x.notIslemi.kaydediyor);
+    expect(sonra.notlar[0]?.metin).toBe('Dükkân cuma açık.');
+    expect(sonra.notIslemi.taslak).toBe('');
+  });
+
+  it('kayıt sürerken yazılan ikinci not silinmez', async () => {
+    let birak = () => {};
+    const bekleme = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    sunucu.use(
+      http.post('*/api/v1/crm/notlar', async () => {
+        await bekleme;
+        return undefined;
+      }),
+    );
+    const kayit = ciz('ADY-0001');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    act(() => m.notIslemi.taslakDegistir('Birinci not.'));
+    const yazili = await bekle(kayit, (x) => x.notIslemi.taslak.length > 0);
+    act(() => yazili.notIslemi.kaydet());
+    // Alan hemen boşalır. Kişi sıradaki nota beklemeden başlar.
+    const suren = await bekle(kayit, (x) => x.notIslemi.kaydediyor);
+    expect(suren.notIslemi.taslak).toBe('');
+    act(() => suren.notIslemi.taslakDegistir('İkinci not.'));
+    birak();
+    const sonra = await bekle(kayit, (x) => x.notlar.length === 1 && !x.notIslemi.kaydediyor);
+    expect(sonra.notlar[0]?.metin).toBe('Birinci not.');
+    expect(sonra.notIslemi.taslak).toBe('İkinci not.');
+  });
+
+  it('art arda gönderilen notları bekletmeden alır ve sırayla kaydeder', async () => {
+    let birak = () => {};
+    const bekleme = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    sunucu.use(
+      http.post('*/api/v1/crm/notlar', async () => {
+        await bekleme;
+        return undefined;
+      }),
+    );
+    const kayit = ciz('ADY-0001');
+    let m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    for (const [sira, metin] of ['Birinci not.', 'İkinci not.', 'Üçüncü not.'].entries()) {
+      act(() => m.notIslemi.taslakDegistir(metin));
+      m = await bekle(kayit, (x) => x.notIslemi.taslak === metin);
+      act(() => m.notIslemi.kaydet());
+      m = await bekle(kayit, (x) => x.notIslemi.bekleyenler.length === sira + 1);
+      expect(m.notIslemi.taslak).toBe('');
+    }
+    birak();
+    const sonra = await bekle(kayit, (x) => x.notlar.length === 3 && !x.notIslemi.kaydediyor);
+    expect(sonra.notlar.map((n) => n.metin)).toEqual([
+      'Birinci not.',
+      'İkinci not.',
+      'Üçüncü not.',
+    ]);
+    expect(sonra.notIslemi.bekleyenler).toEqual([]);
+  });
+
+  it('kaydedilemeyen not listede kalır ve yeniden gönderilir', async () => {
+    sunucu.use(http.post('*/api/v1/crm/notlar', () => HttpResponse.error(), { once: true }));
+    const kayit = ciz('ADY-0001');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    act(() => m.notIslemi.taslakDegistir('Rafta stok yok.'));
+    const yazili = await bekle(kayit, (x) => x.notIslemi.taslak.length > 0);
+    act(() => yazili.notIslemi.kaydet());
+    const kalan = await bekle(kayit, (x) => Boolean(x.notIslemi.bekleyenler[0]?.hata));
+    expect(kalan.notIslemi.bekleyenler[0]?.metin).toBe('Rafta stok yok.');
+    expect(kalan.notIslemi.sonuc).toBeNull();
+    act(() => kalan.notIslemi.yenidenGonder(kalan.notIslemi.bekleyenler[0].kimlik));
+    const sonra = await bekle(kayit, (x) => x.notlar.length === 1 && !x.notIslemi.kaydediyor);
+    expect(sonra.notlar[0]?.metin).toBe('Rafta stok yok.');
+    expect(sonra.notIslemi.bekleyenler).toEqual([]);
+  });
+
+  it('kaydedilemeyen not, kişi sayfadan çıkıp dönünce de durur ve silinebilir', async () => {
+    let birak = () => {};
+    const bekleme = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    sunucu.use(
+      http.post('*/api/v1/crm/notlar', async () => {
+        await bekleme;
+        return HttpResponse.json({ kod: 'hata', mesaj: 'Sunucu yanıt vermedi.' }, { status: 500 });
+      }),
+    );
+    const istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const kayit = ciz('ADY-0001', 'ortak', istemci);
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    act(() => m.notIslemi.taslakDegistir('Sahibi cuma geliyor.'));
+    const yazili = await bekle(kayit, (x) => x.notIslemi.taslak.length > 0);
+    act(() => yazili.notIslemi.kaydet());
+    await bekle(kayit, (x) => x.notIslemi.kaydediyor);
+    cleanup();
+    birak();
+    const donus = ciz('ADY-0001', 'ortak', istemci);
+    const sonra = await bekle(donus, (x) => Boolean(x.notIslemi?.bekleyenler[0]?.hata));
+    expect(sonra.notIslemi.bekleyenler[0]).toMatchObject({
+      metin: 'Sahibi cuma geliyor.',
+      hata: 'Sunucu yanıt vermedi.',
+    });
+    act(() => sonra.notIslemi.sil(sonra.notIslemi.bekleyenler[0].kimlik));
+    await bekle(donus, (x) => x.notIslemi.bekleyenler.length === 0);
   });
 
   it('boş notu göndermez', async () => {

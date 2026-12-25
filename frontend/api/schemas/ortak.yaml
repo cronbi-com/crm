@@ -76,3 +76,10 @@ Kullanici:
       type: string
       format: email
       description: Kişinin e-posta adresi.
+    resim:
+      type: [string, 'null']
+      description: >-
+        Profil resminin adresi. Yalnız sitenin herkese açık dosyasıdır. Seçmelidir. Resim yoksa
+        boştur. Ekran o zaman adın baş harflerini çizer.
+      examples:
+        - /files/profil.jpg

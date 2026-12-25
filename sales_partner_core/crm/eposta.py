@@ -32,7 +32,6 @@ import hashlib
 import hmac
 import json
 import time
-from zoneinfo import ZoneInfo
 
 import frappe
 import requests
@@ -44,7 +43,7 @@ from sales_partner_core.bicim import _tr_bicim, _yuvarla, gun_metni, kurussuz_tu
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm import teklif_belgesi as belge_sablonu
 from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari
-from sales_partner_core.crm.depo import Depo
+from sales_partner_core.crm.depo import Depo, zaman_metni
 from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
@@ -734,12 +733,6 @@ def teklif_belgesi_html(b: Baglam, d: Depo, teklif: dict) -> str:
 
 
 # --- Gönderim ------------------------------------------------------------------------
-
-
-def zaman_metni(zaman) -> str:
-    """Zamanı saat dilimiyle yazar: 2026-11-18T09:00:00+03:00."""
-    zaman = frappe.utils.get_datetime(zaman)
-    return zaman.replace(tzinfo=ZoneInfo(frappe.utils.get_system_timezone())).isoformat(timespec="seconds")
 
 
 def gonderim_yaniti(kayit) -> dict:

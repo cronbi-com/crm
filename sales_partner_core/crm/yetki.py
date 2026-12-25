@@ -20,6 +20,7 @@ Her yazma ucu işe başlamadan önce `yazma_izni` işlevini çağırır.
 """
 
 from functools import cached_property
+from urllib.parse import unquote
 
 import frappe
 
@@ -195,6 +196,19 @@ def kullanicinin_projesi(kullanici: str | None) -> str | None:
     return proje or varsayilan_proje()
 
 
+def acik_resim(adres: str | None) -> str | None:
+    """Profil resminin yayımlanabilen adresi. Yalnız sitenin herkese açık dosyası döner.
+
+    Başka sitedeki resim, ekranı açan kişiyi o siteye bildirir. Gizli dosyayı da başka kullanıcı açamaz.
+    """
+    adres = (adres or "").strip()
+    # Tarayıcı `..` parçasını çözer. O zaman adres resmi değil, sitenin başka bir ucunu açar.
+    cozulen = unquote(adres)
+    if not adres.startswith("/files/") or ".." in cozulen.split("/") or "\\" in cozulen:
+        return None
+    return adres
+
+
 def crm_baglami() -> Baglam:
     """Oturum yoksa 401 verir. Profil de CRM rolü de yoksa 403 verir.
 
@@ -243,6 +257,7 @@ class Kisiler:
         # Ortak kodu tabloda tekil değildir. Aynı kod iki projede varsa çağıranın projesindeki kullanıcı geçerlidir.
         self._kullanici.update({s.ortak_kodu: s.kullanici for s in satirlar if s.ortak_kodu and s.proje == b.proje})
         self._adlar: dict[str, str] = {}
+        self._resimler: dict[str, str | None] = {}
 
     def kod(self, kullanici: str | None) -> str:
         if not kullanici:
@@ -277,9 +292,11 @@ class Kisiler:
         if not eksik:
             return
         # Sistem işi: satış kullanıcısı başka kullanıcının `User` kaydını okuyamaz.
-        # Yanıta yalnız ad ve soyad çıkar.
-        for s in frappe.get_all("User", filters={"name": ("in", list(eksik))}, fields=["name", "full_name"]):
+        # Yanıta yalnız ad, soyad ve profil resminin adresi çıkar.
+        alanlar = ["name", "full_name", "user_image"]
+        for s in frappe.get_all("User", filters={"name": ("in", list(eksik))}, fields=alanlar):
             self._adlar[s.name] = s.full_name or s.name
+            self._resimler[s.name] = acik_resim(s.user_image)
         for k in eksik:
             self._adlar.setdefault(k, "Çözüm ortağı")
 
@@ -288,6 +305,13 @@ class Kisiler:
             return "Çözüm ortağı"
         self.adlari_yukle([kullanici])
         return self._adlar[kullanici]
+
+    def resim(self, kullanici: str | None) -> str | None:
+        """Kişinin profil resminin adresi. Resmi yoksa `None` döner. Ekran o zaman adın baş harflerini çizer."""
+        if not kullanici:
+            return None
+        self.adlari_yukle([kullanici])
+        return self._resimler.get(kullanici)
 
     @cached_property
     def ekip(self) -> set[str]:

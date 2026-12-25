@@ -9,6 +9,7 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useMutation,
+  useMutationState,
   useQuery,
   useQueryClient,
   type QueryClient,
@@ -594,15 +595,76 @@ export function useGorusmeEkle() {
   });
 }
 
-export function useNotEkle() {
+/** Notu gösteren kayıt sayfalarının sorgusu. Destek talebinin sayfasında bu not listesi yoktur. */
+const NOTLU_SAYFA: Partial<Record<KayitTuru, (kod: string) => readonly unknown[]>> = {
+  aday: sorguAnahtari.crmAday,
+  firsat: sorguAnahtari.crmFirsat,
+  kisi: sorguAnahtari.crmKisi,
+  kurum: sorguAnahtari.crmKurum,
+};
+
+/** Kaydedilmesi süren ya da kaydedilemeyen not. */
+export interface BekleyenNot {
+  kimlik: number;
+  metin: string;
+  /** Kaydedilemediyse sunucunun hatası. Kayıt sürüyorsa `null`. */
+  hata: Error | null;
+}
+
+const notAnahtari = (tur: KayitTuru, kod: string) => ['crm-not-ekle', tur, kod] as const;
+
+/**
+ * Kayda not ekler. Notlar sıraya girer ve tek tek gönderilir. Kişi beklemeden yeni not yazar.
+ * Kaydedilemeyen not kişi sayfadan çıkınca da kaybolmaz. Kişi onu yeniden gönderir ya da siler.
+ */
+export function useNotEkle(tur: KayitTuru, kod: string) {
   const istemci = useQueryClient();
-  return useMutation({
+  const anahtar = notAnahtari(tur, kod);
+  const ekleme = useMutation({
+    mutationKey: anahtar,
+    scope: { id: anahtar.join('/') },
+    // Kaydedilemeyen not bellekten kendiliğinden silinmez.
+    gcTime: Infinity,
+    // Bağlantı yokken istek sessizce beklemez. Hata hemen görünür.
+    networkMode: 'always',
     mutationFn: async (istek: Sema<'CrmYeniNot'>): Promise<Not> => {
       const { data } = await api.POST('/crm/notlar', { body: istek });
       return dolu(data);
     },
-    onSettled: () => crmYenile(istemci),
+    // Kaydedilen not açık sayfaya hemen yazılır. Zayıf bağlantıda kişi yeniden okumayı beklemez.
+    onSuccess: (yeni, istek) => {
+      const anahtar = NOTLU_SAYFA[istek.kayit_turu]?.(istek.kayit_kodu);
+      if (!anahtar) return;
+      istemci.setQueryData<{ notlar: Not[] }>(
+        anahtar,
+        (eski) =>
+          eski && { ...eski, notlar: [...eski.notlar.filter((n) => n.kod !== yeni.kod), yeni] },
+      );
+    },
+    onSettled: () => {
+      void crmYenile(istemci);
+    },
   });
+
+  const bekleyenler = useMutationState<BekleyenNot | null>({
+    filters: { mutationKey: anahtar, exact: true },
+    select: ({ mutationId, state }) =>
+      state.status === 'pending' || state.status === 'error'
+        ? {
+            kimlik: mutationId,
+            metin: (state.variables as Sema<'CrmYeniNot'>).metin,
+            hata: state.error,
+          }
+        : null,
+  }).filter((not) => not !== null);
+
+  function sil(kimlik: number) {
+    const depo = istemci.getMutationCache();
+    const kayit = depo.getAll().find((k) => k.mutationId === kimlik);
+    if (kayit?.state.status === 'error') depo.remove(kayit);
+  }
+
+  return { ekle: ekleme.mutate, bekleyenler, sil };
 }
 
 export function useBirlestir() {

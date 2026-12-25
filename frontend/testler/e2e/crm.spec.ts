@@ -114,6 +114,66 @@ test.describe('CRM 320 piksel: adaylar', () => {
     expect(await anaDugmeSayisi(page)).toBe(1);
   });
 
+  test('mağazada görüşürken art arda kısa notlar yazılır', async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0002', { rol: 'ortak' });
+    // Not alanı kaydın hemen altındadır. Durum ve işlemlerden önce gelir.
+    const not = page.getByRole('textbox', { name: 'Yeni not' });
+    const durum = page.getByRole('heading', { name: 'Adayın durumu' });
+    const yer = async (oge: typeof not) => (await oge.boundingBox())?.y ?? Number.NaN;
+    expect(await yer(not)).toBeLessThan(await yer(durum));
+
+    const notlar = page.getByRole('list', { name: 'Notlar' }).getByRole('listitem');
+    await not.click();
+    await page.keyboard.type('Rafta stok yok.');
+    await page.getByRole('button', { name: 'Notu kaydedin' }).click();
+    await expect(notlar.first()).toContainText('Rafta stok yok.');
+    // Odak alanda kalır. Kişi alana yeniden dokunmadan ikinci notu yazar.
+    await expect(not).toBeFocused();
+    await page.keyboard.type('Cuma yeniden uğrayacağım.');
+    await expect(page.getByText('Notunuz kaydedildi.')).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(notlar.first()).toContainText('Cuma yeniden uğrayacağım.');
+    await expect(notlar.first()).toContainText('Seda Özdemir');
+    await expect(notlar.first()).toContainText('10:02');
+    await expect(notlar.nth(1)).toContainText('Rafta stok yok.');
+
+    // Gün bir kez yazar. Üçüncü nottan sonra da her şey ekrana sığar.
+    for (const metin of ['Sahibi öğleden sonra geliyor.', 'Kasa programı eski.']) {
+      await page.keyboard.type(metin);
+      await page.keyboard.press('Enter');
+      await expect(notlar.first()).toContainText(metin);
+    }
+    await expect(notlar).toHaveCount(5);
+    await expect(page.getByText('18 Kasım 2026 Çarşamba')).toHaveCount(1);
+    const ust = (await not.boundingBox())?.y ?? Number.NaN;
+    const son = await notlar.last().boundingBox();
+    if (!son) throw new Error('Son not yok');
+    // Yazı alanı ve beş kısa not 320 × 568 ekranda çubukların arasına sığar.
+    expect(son.y + son.height - ust).toBeLessThan(430);
+
+    // Kalan not düğmenin altında değil, akışın devamında açılır.
+    await page.getByRole('button', { name: '1 eski not daha' }).click();
+    await expect(notlar).toHaveCount(6);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  for (const yol of [
+    '/crm/firsatlar/FRS-0001',
+    '/crm/kisiler/KSI-0001',
+    '/crm/kurumlar/KRM-0001',
+  ]) {
+    test(`not kayıt sayfasında yazılır: ${yol}`, async ({ page }) => {
+      await ac(page, yol, { rol: 'ortak' });
+      await page.getByRole('textbox', { name: 'Yeni not' }).fill('Kısa bir not.');
+      await page.getByRole('button', { name: 'Notu kaydedin' }).click();
+      const ilk = page.getByRole('list', { name: 'Notlar' }).getByRole('listitem').first();
+      await expect(ilk).toContainText('Kısa bir not.');
+      await expect(ilk).toContainText('Seda Özdemir');
+      await yerlesimiDenetle(page);
+    });
+  }
+
   test('görev tamamlanır, not yazılır ve durum değişir', async ({ page }) => {
     await ac(page, '/crm/adaylar/ADY-0002', { rol: 'ortak' });
     const gorev = page.getByRole('checkbox', { name: /Fiyat listesini gönderin\./ });
@@ -126,10 +186,10 @@ test.describe('CRM 320 piksel: adaylar', () => {
 
     const not = page.getByRole('textbox', { name: 'Yeni not' });
     await not.fill('Cuma günü yeniden arayacağım.');
-    await page.getByRole('button', { name: 'Notu ekleyin' }).click();
-    await expect(page.getByText('Notunuz eklendi. Başka bir not ekleyebilirsiniz.')).toBeVisible();
+    await page.getByRole('button', { name: 'Notu kaydedin' }).click();
+    await expect(page.getByText('Notunuz kaydedildi.')).toHaveCount(1);
     await expect(
-      page.getByRole('log', { name: 'Not günlüğü' }).getByText('Cuma günü yeniden arayacağım.'),
+      page.getByRole('list', { name: 'Notlar' }).getByText('Cuma günü yeniden arayacağım.'),
     ).toBeVisible();
     await expect(not).toHaveValue('');
 
@@ -159,6 +219,8 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await expect(dugme('Kurulum')).toHaveAttribute('aria-current', 'step');
     await dugme('Planlandı').click();
     await yerlesimiDenetle(page);
+    // Sabit üst çubuk not düğmesinin yarısını örtebilir. Denetim sayfanın başında yapılır.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await axeDenetle(page);
     // Gün seçilmeden kayıt olmaz.
     await dugme('“Planlandı” yapın').click();
@@ -270,7 +332,7 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
     await expect(kartlar(page, 'Bu kurumdaki kişiler')).toHaveCount(2);
     await expect(kartlar(page, 'Bu kurumun fırsatları')).toHaveCount(2);
     await expect(
-      page.getByRole('log', { name: 'Not günlüğü' }).getByText('İki mağazası var.'),
+      page.getByRole('list', { name: 'Notlar' }).getByText('İki mağazası var.'),
     ).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);

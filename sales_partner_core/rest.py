@@ -19,7 +19,7 @@ from sales_partner_core.asistan import calisma, canli, gercek, geri_bildirim, ku
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al
 from sales_partner_core.crm import ozet_yollari
 from sales_partner_core.crm import yollar as crm_yollari
-from sales_partner_core.crm.yetki import crm_baglami
+from sales_partner_core.crm.yetki import acik_resim, crm_baglami
 from sales_partner_core.hakedis import yollar as hakedis_yollari
 from sales_partner_core.sohbet import kod_ucu as sohbet_kod_ucu
 from sales_partner_core.sohbet import urun_ucu as sohbet_urun_ucu
@@ -109,9 +109,9 @@ def oturum_govdesi(b: Baglam, csrf: str) -> dict:
     `proje_adi` projenin adıdır. Frontend adı proje kodundan türetmez ve kod listesi tutmaz.
     Profili olmayan yöneticide ad, varsayılan projenin adıdır. Proje belirlenemiyorsa bu gövde hiç dönmez.
     """
-    eposta = frappe.db.get_value("User", b.kullanici, "email") or b.kullanici
+    eposta, resim = frappe.db.get_value("User", b.kullanici, ["email", "user_image"]) or (None, None)
     return {
-        "kullanici": {"ad": b.ad, "eposta": eposta},
+        "kullanici": {"ad": b.ad, "eposta": eposta or b.kullanici, "resim": acik_resim(resim)},
         "roller": [b.rol],
         "aktif_rol": b.rol,
         "ortak_kodu": b.ortak_kodu,

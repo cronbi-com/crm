@@ -12,6 +12,7 @@ import datetime
 import html
 import re
 from functools import cached_property
+from zoneinfo import ZoneInfo
 
 import frappe
 from pypika import Order
@@ -79,6 +80,12 @@ def duz_metin(icerik) -> str:
 def eski_destek(s) -> bool:
     """Eski sürüm destek olayını "not" türüyle ve `destek-` önekli işaretle yazdı. O satırlar "destek" okunur."""
     return s.tur == "not" and (s.ek or "").startswith("destek-")
+
+
+def zaman_metni(zaman) -> str:
+    """Zamanı saat dilimiyle yazar: 2026-11-18T09:00:00+03:00."""
+    zaman = frappe.utils.get_datetime(zaman)
+    return zaman.replace(tzinfo=ZoneInfo(frappe.utils.get_system_timezone())).isoformat(timespec="seconds")
 
 
 class Depo:
@@ -552,6 +559,7 @@ class Depo:
                 "metin": duz_metin(s.content) or s.title or "",
                 "yazan": s.owner,
                 "tarih": gun(s.creation),
+                "zaman": zaman_metni(s.creation),
             }
             for sira, (s, kayit) in enumerate(self._bagli(satirlar, "reference_doctype", "reference_docname"))
         ]

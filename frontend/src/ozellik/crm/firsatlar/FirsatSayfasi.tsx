@@ -181,6 +181,11 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           </UyariKutusu>
         ) : null}
 
+        {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
+        <Bolum baslik={t('crm:notlar.baslik')}>
+          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+        </Bolum>
+
         <Bolum baslik={t('crm:firsat.asamaBasligi')}>
           <NumaraliAdimlar adimlar={model.adimlar} />
           {/* Yazamayan kullanıcı aşamaları okur. Aşama düğmesi ve seçim kutusu çizilmez. */}
@@ -267,10 +272,6 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
             </>
           )}
           <IslemDurumu sonuc={model.gorevIslemi.sonuc} hata={model.gorevIslemi.hata} />
-        </Bolum>
-
-        <Bolum baslik={t('crm:notlar.baslik')}>
-          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
         </Bolum>
       </IkiSutun>
       <Gecmis hareketler={model.hareketler} />

@@ -199,7 +199,7 @@ def kayit_oku(b: Baglam, tur: str, kod: str) -> dict:
         "acik_gorevler": [
             {"baslik": g["baslik"], "bitis_tarihi": g["bitis_tarihi"]} for g in ayrinti["gorevler"] if g["durum"] == "acik"
         ][:5],
-        "son_notlar": [{"tarih": n.get("tarih"), "metin": str(n.get("metin") or "")[:500]} for n in ayrinti["notlar"][:5]],
+        "son_notlar": [{"tarih": n.get("tarih"), "metin": str(n.get("metin") or "")[:500]} for n in ayrinti["notlar"][-5:]],
         "son_hareketler": [
             {"tarih": h.get("tarih"), "cumle": str(h.get("cumle") or "")[:200]} for h in ayrinti["hareketler"][:8]
         ],

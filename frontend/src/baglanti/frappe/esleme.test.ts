@@ -76,7 +76,7 @@ describe('Frappe CRM eşlemesi', () => {
       hareket: { tur: 'ziyaret', ozet: 'Gittik' },
     });
     expect(notuCoz(not('Bir iki x üç', htmlYap('Bir & iki <x>\nüç')), kisi)).toMatchObject({
-      not: { metin: 'Bir & iki <x>\nüç' },
+      not: { metin: 'Bir & iki <x>\nüç', saat: '10:00' },
     });
     expect(notuCoz(not('Başlık', '<p>Gövde</p>'), kisi)).toMatchObject({
       not: { metin: 'Başlık\nGövde' },

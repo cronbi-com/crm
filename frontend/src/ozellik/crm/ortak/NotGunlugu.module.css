@@ -1,62 +1,86 @@
 /*
- * Not günlüğü. Notlar alt alta durur, her not ayrı bir öğedir.
- * Ayrım boşlukla yapılır. Notun çevresinde kutu ya da çerçeve yoktur.
+ * Kaydın notları. Yazı alanı üstte, en yeni not hemen altındadır. Eski notlar aşağıya iner.
+ * Resimleri birleştiren çizgi akışın yönünü gösterir. Notun çevresinde kutu yoktur.
  */
 
 .kok {
+  --not-resim: var(--sp-bosluk-b6);
+  --not-ara: var(--sp-bosluk-b3);
+
   display: flex;
   flex-direction: column;
-  gap: var(--sp-bosluk-b4);
+  max-inline-size: 40rem;
   min-inline-size: 0;
 }
 
-.sayi {
-  margin: 0;
-  color: var(--sp-renk-metin-ikincil);
-}
-
 .liste {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b5);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Solda yazanın baş harfleri, sağda adı, notu ve günü durur. */
-.not {
+/* Solda kişinin resmi, sağda yazı durur. Yazı alanı ve notlar aynı hizadadır. */
+.satir {
+  position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--sp-bosluk-b3);
+  grid-template-columns: var(--not-resim) minmax(0, 1fr);
+  gap: var(--not-ara);
   align-items: start;
+  padding-block-end: var(--sp-bosluk-b3);
 }
 
-.harfler {
-  display: grid;
-  place-items: center;
-  inline-size: calc(var(--sp-bosluk-b6) + var(--sp-bosluk-b2));
-  block-size: calc(var(--sp-bosluk-b6) + var(--sp-bosluk-b2));
-  border-radius: var(--sp-yaricap-tam);
-  background: var(--sp-renk-yuzey-ikincil);
-  color: var(--sp-renk-metin);
+.kisi {
+  position: relative;
+  display: block;
+}
+
+/* Akış çizgisi. Resmin ortasından aşağıya, sıradaki resme kadar iner. Resim çizginin üstündedir. */
+.satir::before,
+.gun::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--not-resim) / 2 - 1px);
+  inline-size: 2px;
+  background: var(--sp-renk-ayirici);
+}
+
+.yeniSatir::before {
+  inset-block-start: calc(var(--sp-kontrol-yuksekligi) / 2);
+}
+
+/* Altta not kalmadıysa çizgi son resimde biter. */
+.yeniSatir:last-child::before,
+.yeniSatir:has(+ .bos)::before,
+.liste:not([data-devami]) .not:last-child .satir::before {
+  display: none;
+}
+
+.yeniSatir .kisi {
+  margin-block-start: calc((var(--sp-kontrol-yuksekligi) - var(--not-resim)) / 2);
+}
+
+.gun {
+  position: relative;
+  margin: 0;
+  padding-block-end: var(--sp-bosluk-b2);
+  padding-inline-start: calc(var(--not-resim) + var(--not-ara));
+  color: var(--sp-renk-metin-ikincil);
   font-size: var(--sp-yazi-taban);
   font-weight: var(--sp-agirlik-orta);
 }
 
 .govde {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b1);
   min-inline-size: 0;
 }
 
 .yazan {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  column-gap: var(--sp-bosluk-b2);
   align-items: baseline;
   margin: 0;
+  font-size: var(--sp-yazi-taban);
 }
 
 .ad {
@@ -65,36 +89,62 @@
   overflow-wrap: break-word;
 }
 
-.sizin,
-.tarih {
+.saat,
+.bos {
   color: var(--sp-renk-metin-ikincil);
   font-size: var(--sp-yazi-taban);
-  font-weight: var(--sp-agirlik-normal);
+}
+
+.bos {
+  margin: 0;
+  padding-inline-start: calc(var(--not-resim) + var(--not-ara));
 }
 
 .metin {
-  max-inline-size: 70ch;
   margin: 0;
   color: var(--sp-renk-metin);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.tarih {
+/* Kaydedilemeyen not. Neden ve düğmeler notun altında durur. */
+.neden {
   margin: 0;
+  color: var(--sp-durum-hata-metin);
 }
 
-/* Yeni not alanı okunur bir genişlikte kalır. Geniş ekranda bütün satıra yayılmaz. */
-.yeni {
+.eylemler {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: var(--sp-bosluk-b2);
-  max-inline-size: 40rem;
+  padding-block-start: var(--sp-bosluk-b2);
 }
 
-.etiket {
-  color: var(--sp-renk-baslik);
-  font-weight: var(--sp-agirlik-orta);
+/* Yazı alanı ve düğme aynı satırdadır. Yazı uzarsa alan büyür, düğme altta kalır. */
+.yeni {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-bosluk-b2);
+  align-items: end;
+}
+
+.hata {
+  grid-column: 1 / -1;
+}
+
+.kaydet.kaydet,
+.eylemler > button {
+  padding-inline: var(--sp-bosluk-b3);
+}
+
+.devami.devami {
+  align-self: flex-start;
+  margin-inline-start: calc(var(--not-resim) + var(--not-ara));
+}
+
+.devami [data-acik] {
+  transform: rotate(180deg);
 }
 
 /*
@@ -107,12 +157,13 @@
   transition-timing-function: var(--sp-egri);
 }
 
-.ipucu {
-  margin: 0;
-  color: var(--sp-renk-metin-ikincil);
-  font-size: var(--sp-yazi-taban);
-}
-
-.eylem {
-  display: flex;
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

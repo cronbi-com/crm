@@ -22,7 +22,8 @@ export function projeKoduMu(deger: unknown): deger is Proje {
 }
 
 export type Oturum = {
-  kullanici: { ad: string; eposta: string };
+  /** `resim` profil resminin adresidir. Backend verir. Resim yoksa boştur. */
+  kullanici: { ad: string; eposta: string; resim?: string | null };
   roller: Rol[];
   aktifRol: Rol;
   ortakKodu: string | null;
