@@ -68,7 +68,11 @@
   flex-direction: column;
   gap: var(--sp-oge-arasi);
   min-inline-size: 0;
-  padding: var(--sp-sayfa-kenari);
+  /* Yatay telefonda çentik yan kenardadır. İçerik çentiğin payı kadar içeriden başlar. */
+  --kenar-bas: max(var(--sp-sayfa-kenari), env(safe-area-inset-left));
+  --kenar-son: max(var(--sp-sayfa-kenari), env(safe-area-inset-right));
+  padding-block-start: var(--sp-sayfa-kenari);
+  padding-inline: var(--kenar-bas) var(--kenar-son);
   padding-block-end: calc(
     var(--kabuk-alt-sekme) + env(safe-area-inset-bottom) + var(--sp-sayfa-kenari)
   );
@@ -246,8 +250,8 @@
 .surenIsler {
   min-inline-size: 0;
   margin-block-start: calc(var(--sp-bosluk-b7) - var(--sp-oge-arasi));
-  margin-inline: calc(-1 * var(--sp-sayfa-kenari));
-  padding: var(--sp-bosluk-b5) var(--sp-sayfa-kenari);
+  margin-inline: calc(-1 * var(--kenar-bas)) calc(-1 * var(--kenar-son));
+  padding: var(--sp-bosluk-b5) var(--kenar-son) var(--sp-bosluk-b5) var(--kenar-bas);
   background: var(--sp-renk-yuzey-ikincil);
 }
 

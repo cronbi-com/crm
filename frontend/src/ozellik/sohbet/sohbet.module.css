@@ -48,6 +48,9 @@
   inset-block-end: calc(var(--kabuk-alt-sekme, 0px) + env(safe-area-inset-bottom, 0px));
   inset-inline: 0;
   block-size: auto;
+  /* Yatay telefonda çentik kanal adlarını örtmez. */
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  background: var(--sp-renk-yuzey);
   border-radius: 0;
 }
 
