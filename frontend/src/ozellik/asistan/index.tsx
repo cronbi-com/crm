@@ -26,6 +26,12 @@ export default function AsistanSayfasi({ adresKimligi }: { adresKimligi: string 
     return () => window.clearTimeout(zamanlayici);
   }, []);
   /*
+   * Süren işler öneriler çizilince görünür. Öneriler sonradan gelirse şerit aşağı kayar
+   * ve kullanıcı yanlış yere basar.
+   */
+  const [panelYerlesti, panelYerlestiAyarla] = useState(false);
+  const yerlesti = useCallback(() => panelYerlestiAyarla(true), []);
+  /*
    * Telefonda bir ekrandaki öneri bu sayfayı `?soru=` ile açar. Soru bir kez gönderilir.
    * Sonra adres temizlenir. Böylece yenileyince soru yeniden gitmez.
    */
@@ -47,12 +53,12 @@ export default function AsistanSayfasi({ adresKimligi }: { adresKimligi: string 
       />
       {panelHazir ? (
         <Suspense fallback={<YukleniyorDurumu />}>
-          <TembelPanel girdiRef={girdi} bekleyenSoru={bekleyenSoru} />
+          <TembelPanel girdiRef={girdi} bekleyenSoru={bekleyenSoru} yerlesti={yerlesti} />
         </Suspense>
       ) : (
         <YukleniyorDurumu />
       )}
-      <CalismaSeridi />
+      {panelYerlesti ? <CalismaSeridi /> : null}
     </div>
   );
 }

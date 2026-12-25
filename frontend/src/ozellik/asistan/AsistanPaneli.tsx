@@ -36,6 +36,7 @@ export function AsistanPaneli({
   aramaSecildi,
   otomatikOdak = false,
   bekleyenSoru,
+  yerlesti,
 }: {
   girdiRef?: RefObject<SenderRef | null>;
   aramaSecildi?: () => void;
@@ -46,6 +47,8 @@ export function AsistanPaneli({
   bekleyenSoru?: { kimlik: number; metin: string; nesne?: { tur: string; kimlik: string } } | null;
   /** Doğruysa panel açılınca soru kutusu odak alır. Çekmece bunu kullanır. */
   otomatikOdak?: boolean;
+  /** Öneriler çizilince bir kez çağrılır. Panelin altındaki içerik o zaman gösterilir. */
+  yerlesti?: () => void;
 }) {
   const { t } = useTranslation();
   const yerelRef = useRef<SenderRef>(null);
@@ -54,6 +57,10 @@ export function AsistanPaneli({
     if (otomatikOdak) ref.current?.focus();
   }, [otomatikOdak, ref]);
   const vm = useNiyetYuzeyi();
+  const { onerilerYerlesti } = vm;
+  useEffect(() => {
+    if (onerilerYerlesti) yerlesti?.();
+  }, [onerilerYerlesti, yerlesti]);
   const gonderilenSoru = useRef<number | null>(null);
   const { gonder } = vm;
   useEffect(() => {

@@ -76,6 +76,8 @@ export interface NiyetYuzeyiModeli {
   /** Geri bildirimi gönderir. Bağlantı noktası desteklemiyorsa `null` olur. */
   geriBildirim: ((bildirim: AsistanGeriBildirimi) => Promise<void>) | null;
   oneriler: KipliOneri[];
+  /** Öneri yanıtı geldiyse ya da gelemediyse doğrudur. Panelin boyu bundan sonra kendiliğinden uzamaz. */
+  onerilerYerlesti: boolean;
   oneriSec: (oneri: KipliOneri) => Promise<void>;
   konusmalar: KonusmaOgesi[];
   aktifKonusma: string;
@@ -358,6 +360,7 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
     kayitAramasiVar: !!kayitAra,
     geriBildirim: port.geriBildirim ? (b) => port.geriBildirim?.(b) ?? Promise.resolve() : null,
     oneriler,
+    onerilerYerlesti: !onerilerSorgusu.isPending || onerilerSorgusu.failureCount > 0,
     oneriSec,
     konusmalar: (depoBuOturumun ? konusmaYonetimi.konusmalar : []).map((k) => ({
       kimlik: k.kimlik,
