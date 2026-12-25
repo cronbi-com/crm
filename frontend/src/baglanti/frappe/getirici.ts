@@ -1,6 +1,6 @@
 import { getResponse, type HttpHandler } from 'msw';
 import { API_KOKU, ApiHatasi } from '../api/istemci';
-import { crmIsleyicileri } from '../api/mock/crm';
+import { crmDeposu, crmIsleyicileri } from '../api/mock/crm';
 import { crmAktarimIsleyicileri } from '../api/mock/crmAktarim';
 import { crmAramaIsleyicileri } from '../api/mock/crmArama';
 import { crmEpostaIsleyicileri } from '../api/mock/crmEposta';
@@ -9,7 +9,7 @@ import { crmIsCizelgesiIsleyicileri } from '../api/mock/crmIsCizelgesi';
 import { crmIzinIsleyicileri } from '../api/mock/crmIzin';
 import { crmListeHunisiIsleyicileri } from '../api/mock/crmListeHunisi';
 import type { Sema } from '../api/mock/tipler';
-import { epostaGonder, oncekiGonderim } from './eposta';
+import { epostaGonder, oncekiGonderim, taslaklariYaz } from './eposta';
 import { depoyuKur, esitle } from './esitleme';
 import { frappeOturumu } from './oturumBilgisi';
 import { yaziciBul, type Sonuc } from './yazma';
@@ -135,7 +135,10 @@ async function epostaYaz(istek: Request): Promise<Response> {
           body: metin,
         }),
       );
-      return onizleme.ok ? { onizleme, izin: await yerelYanit(istek) } : { yanit: onizleme };
+      if (!onizleme.ok) return { yanit: onizleme };
+      const izin = await yerelYanit(istek);
+      // Yerel motor bu e-postanın taslağını listesinden çıkardı.
+      return { onizleme, izin, taslaklar: crmDeposu().eposta.taslaklar };
     } finally {
       depoyuKur();
     }
@@ -156,9 +159,24 @@ async function epostaYaz(istek: Request): Promise<Response> {
     JSON.parse(guncel) as Sema<'CrmEpostaOnizleme'>,
     anahtar,
   );
-  // E-posta gitti. Ekran yenilenemese de sonuç başarılıdır.
+  // E-posta gitti. Taslak silinemese ya da ekran yenilenemese de sonuç başarılıdır.
+  try {
+    taslaklariYaz(denetim.taslaklar);
+  } catch {
+    // Eski taslak kalır. Kullanıcı onu bir sonraki e-postada görür.
+  }
   await tazele(true).catch(() => undefined);
   return json(sonuc, 202);
+}
+
+/** Taslağı yerel motor denetler. Taslak bu tarayıcıda saklanır. */
+async function taslakYanitla(istek: Request): Promise<Response> {
+  await tazele();
+  return yerelSira(async () => {
+    const yanit = await yerelYanit(istek);
+    if (istek.method === 'PUT' && yanit.ok) taslaklariYaz(crmDeposu().eposta.taslaklar);
+    return yanit;
+  });
 }
 
 export async function frappeGetirici(istek: Request): Promise<Response> {
@@ -171,6 +189,9 @@ export async function frappeGetirici(istek: Request): Promise<Response> {
     // Benzer kayıt denetimi ve e-posta önizlemesi hiçbir şey yazmaz.
     const denetim =
       istek.method === 'POST' && /^\/crm\/(mukerrer-denetimi|eposta\/onizle)$/.test(adres);
+    if (adres === '/crm/eposta/taslak' && ['GET', 'PUT'].includes(istek.method)) {
+      return await taslakYanitla(istek);
+    }
     if (okuma || denetim) {
       await tazele();
       return adres === '/crm/eposta/onizle'

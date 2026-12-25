@@ -37,7 +37,18 @@ RENK = {
 }
 YAZI = "font-family:Roboto,Arial,Helvetica,sans-serif"
 ANA_DUGME = "Ücretsiz deneyin"
-LOGO_OLCUSU = (150, 45)
+# Şablonun üstünde değiştirilebilen metinlerin en uzun hâli. Anahtarın son parçası metnin adıdır.
+# Paragraflı metinlerde satır sonu yeni paragraftır. Öteki metinler tek satırdır.
+METIN_SINIRLARI = {"konu": 120, "giris": 1200, "kapanis": 1200}
+METIN_SINIRI = 400
+PARAGRAFLI_METINLER = ("giris", "kapanis")
+# İmzanın alanları ve boş satırda düzenleme sırasında görünen ipucu.
+IMZA_IPUCLARI = {
+    "ad": "Adınızı yazın",
+    "unvan": "Unvanınızı yazın",
+    "telefon": "Telefonunuzu yazın",
+    "eposta": "E-posta adresinizi yazın",
+}
 AYLAR = ("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
 GUNLER = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
 
@@ -132,12 +143,6 @@ def firma_cumlesi(firma: str) -> str:
     return f"Bu notu {t(firma)} için hazırladık." if t(firma) else "Bu notu sizin için hazırladık."
 
 
-def imza(gonderen: dict, kurum: str) -> list[str]:
-    ad = t(gonderen.get("ad"))
-    satirlar = [ad, t(gonderen.get("unvan"))] if ad else []
-    return [x for x in (*satirlar, t(gonderen.get("telefon")), t(kurum)) if x]
-
-
 def secilen_kartlar(g: dict) -> list[dict]:
     v = girdinin_verisi(g)
     kartlar = [k for kod in g["kartlar"] for k in v["kartlar"] if k["kod"] == kod]
@@ -148,23 +153,93 @@ def secilen_urunler(g: dict) -> list[dict]:
     return [u for kod in g["urunler"] for u in girdinin_verisi(g)["urunler"] if u["kod"] == kod]
 
 
+def metin_adi(anahtar: str) -> str:
+    return anahtar.rsplit(":", 1)[-1]
+
+
+def metin_siniri(anahtar: str) -> int:
+    return METIN_SINIRLARI.get(metin_adi(anahtar), METIN_SINIRI)
+
+
+def hazir_metinler(g: dict) -> dict[str, str]:
+    """Bu e-postada değiştirilebilen metinlerin hazır hâli. Anahtar metnin yerini söyler.
+
+    Kitleye ait metnin anahtarı kitlenin kodunu taşır. Kullanıcı kitleyi değiştirince o kitlenin metni görünür.
+    Alıcının bilgisi, teklifin tutarları, kurumun adresi ve abonelik satırı burada yoktur. Bunlar değiştirilemez.
+    """
+    v, bicim, teklif = girdinin_verisi(g), tasarim(g), g.get("teklif")
+    on_ek = "teklif:" if teklif else f"kitle:{g['kitle']}:" if g.get("kitle") else ""
+    metinler = {f"{on_ek}konu": g["konu"]}
+    if bicim.get("slogan") and not teklif:
+        metinler["slogan"] = bicim["slogan"]["metin"]
+    metinler["selam"] = selamlama(g)
+    if g.get("talep"):
+        metinler["talep-tesekkuru"] = v["talep_tesekkuru"]
+    metinler[f"{on_ek}giris"] = "\n".join(paragraflar(g["giris"]))
+    if not teklif:
+        metinler["firma-cumlesi"] = firma_cumlesi(g["alici"].get("firma"))
+    for k in secilen_kartlar(g):
+        metinler |= {f"kart:{k['kod']}:baslik": k["baslik"], f"kart:{k['kod']}:metin": k["metin"]}
+        if k.get("sayi_cumlesi"):
+            metinler[f"kart:{k['kod']}:sayi"] = k["sayi_cumlesi"]
+    urunler = secilen_urunler(g)
+    if urunler:
+        metinler["urun-basligi"] = v.get("urun_basligi", "Segika ile yapabilecekleriniz")
+    for u in urunler:
+        metinler |= {f"urun:{u['kod']}:ad": u["ad"], f"urun:{u['kod']}:ozet": u["ozet"]}
+    if not teklif:
+        metinler[f"{on_ek}dugme"] = dugme(g)[0]
+        if bicim.get("ikinci_baglanti"):
+            metinler["ikinci-baglanti"] = bicim["ikinci_baglanti"]["ad"]
+    metinler[f"{on_ek}kapanis"] = "\n".join(paragraflar(g["kapanis"]))
+    return metinler
+
+
+def yazilar(g: dict) -> dict[str, str]:
+    """E-postaya yazılan metinler. Kullanıcının boş bıraktığı metnin yerine hazır metin yazılır."""
+    degisen = g.get("metinler") or {}
+
+    def sade(anahtar: str) -> str:
+        deger = degisen.get(anahtar)
+        return "\n".join(paragraflar(deger)) if metin_adi(anahtar) in PARAGRAFLI_METINLER else t(deger)
+
+    return {anahtar: sade(anahtar) or hazir for anahtar, hazir in hazir_metinler(g).items()}
+
+
+def yazi_bul(y: dict[str, str], ad: str) -> tuple[str, str]:
+    """Kitleye ya da teklife ait metnin anahtarı ve yazısı. Anahtarın ön eki e-postanın türüne göre değişir."""
+    return next((anahtar, deger) for anahtar, deger in y.items() if metin_adi(anahtar) == ad)
+
+
+METIN_ISARETI = re.compile(r' data-metin="[^"]*"')
+
+
+def isaret(anahtar: str) -> str:
+    """Metnin yerini gösteren öznitelik. Düzenleme ekranı metni bununla bulur."""
+    return f' data-metin="{kacis(anahtar)}"'
+
+
 def satir(r: dict, ic: str, stil: str, ek: str = "") -> str:
-    return f'<tr><td{ek} style="{r["yazi"]};{stil}">{ic}</td></tr>'
+    # Uzun bir adres telefonda tabloyu genişletmesin diye satır gerekirse kelimenin içinden kırılır.
+    return f'<tr><td{ek} style="{r["yazi"]};word-break:break-word;{stil}">{ic}</td></tr>'
 
 
 def bag(adres: str, yazi: str, renk: str) -> str:
     return f'<a href="{kacis(adres)}" style="color:{renk};text-decoration:underline">{yazi}</a>'
 
 
-def kutu(r: dict, satirlar: list[tuple[str, str]], renk: str, bolum: str, alt: int) -> str:
-    """Renkli kutu: art arda gelen satırlar. Son satır alttaki beyaz boşluğu taşır."""
+def kutu(r: dict, satirlar: list[tuple], renk: str, bolum: str, alt: int) -> str:
+    """Renkli kutu: art arda gelen satırlar. Son satır alttaki beyaz boşluğu taşır.
+
+    Satır `(yazı, stil)` ya da değiştirilebilen metinde `(yazı, stil, anahtar)` biçimindedir.
+    """
     yan_bosluk = f"border-left:24px solid {r['yuzey']};border-right:24px solid {r['yuzey']}"
     parcalar = []
-    for sira, (ic, stil) in enumerate(satirlar):
+    for sira, (ic, stil, *anahtar) in enumerate(satirlar):
         alt_bosluk = f";border-bottom:{alt}px solid {r['yuzey']}" if sira == len(satirlar) - 1 else ""
         bolum_eki = f' data-bolum="{bolum}"' if sira == 0 else ""
         parcalar.append(
-            satir(r, ic, f"{stil};background-color:{renk};{yan_bosluk}{alt_bosluk}", f' bgcolor="{renk}"{bolum_eki}')
+            satir(r, ic, f"{stil};background-color:{renk};{yan_bosluk}{alt_bosluk}", f' bgcolor="{renk}"{bolum_eki}' + "".join(map(isaret, anahtar)))
         )
     return "".join(parcalar)
 
@@ -220,39 +295,48 @@ def randevu_html(g: dict) -> str:
 
 
 def kart_html(g: dict) -> str:
-    parcalar, r = [], renkler(g)
+    parcalar, r, y = [], renkler(g), yazilar(g)
     for k in secilen_kartlar(g):
+        baslik, metin, sayi = (f"kart:{k['kod']}:{ad}" for ad in ("baslik", "metin", "sayi"))
         satirlar = [
             (
-                kacis(k["baslik"]),
+                kacis(y[baslik]),
                 f"font-size:18px;line-height:26px;font-weight:bold;color:{r['murekkep']};padding:16px 20px 4px",
+                baslik,
             ),
             (
-                kacis(k["metin"]),
+                kacis(y[metin]),
                 f"font-size:16px;line-height:25px;color:{r['murekkep']};"
-                f"padding:0 20px {'8px' if k.get('sayi_cumlesi') else '16px'}",
+                f"padding:0 20px {'8px' if sayi in y else '16px'}",
+                metin,
             ),
         ]
-        if k.get("sayi_cumlesi"):
-            satirlar.append((kacis(k["sayi_cumlesi"]), f"font-size:16px;line-height:25px;font-weight:bold;color:{r['yesil']};padding:0 20px 16px"))
+        if sayi in y:
+            stil = f"font-size:16px;line-height:25px;font-weight:bold;color:{r['yesil']};padding:0 20px 16px"
+            satirlar.append((kacis(y[sayi]), stil, sayi))
         parcalar.append(kutu(r, satirlar, r["kart"], "kart", 12))
     return "".join(parcalar)
-
-
-def urun_basligi(g: dict) -> str:
-    return girdinin_verisi(g).get("urun_basligi", "Segika ile yapabilecekleriniz")
 
 
 def urun_html(g: dict) -> str:
     secilen = secilen_urunler(g)
     if not secilen:
         return ""
-    r = renkler(g)
-    baslik = satir(r, kacis(urun_basligi(g)), f"font-size:18px;line-height:26px;font-weight:bold;color:{r['murekkep']};padding:16px 24px 8px")
+    r, y = renkler(g), yazilar(g)
+    baslik = satir(
+        r,
+        kacis(y["urun-basligi"]),
+        f"font-size:18px;line-height:26px;font-weight:bold;color:{r['murekkep']};padding:16px 24px 8px",
+        isaret("urun-basligi"),
+    )
+
+    def yazi(etiket: str, anahtar: str) -> str:
+        return f"<{etiket}{isaret(anahtar)}>{kacis(y[anahtar])}</{etiket}>"
+
     return baslik + "".join(
         satir(
             r,
-            bag(u["adres"], "<strong>" + kacis(u["ad"]) + "</strong>", r["bag"]) + "<br>" + kacis(u["ozet"]),
+            bag(u["adres"], yazi("strong", f"urun:{u['kod']}:ad"), r["bag"]) + "<br>" + yazi("span", f"urun:{u['kod']}:ozet"),
             f"{govde(r)};padding:0 24px 12px",
             ' data-bolum="urun"',
         )
@@ -269,12 +353,13 @@ def dugme(g: dict) -> tuple[str, str]:
 
 def dugme_html(g: dict) -> str:
     r, bicim = renkler(g), tasarim(g)
-    yazi, adres = dugme(g)
+    y, adres = yazilar(g), dugme(g)[1]
+    anahtar, yazi = yazi_bul(y, "dugme")
     kose = bicim.get("dugme_kosesi", 5)
     ikinci = bicim.get("ikinci_baglanti")
     ana = satir(
         r,
-        f'<a href="{adres}" style="display:inline-block;{r["yazi"]};background-color:{r["yesil"]};'
+        f'<a href="{adres}"{isaret(anahtar)} style="display:inline-block;{r["yazi"]};background-color:{r["yesil"]};'
         f"color:#ffffff;{f'border-radius:{kose}px;' if kose else ''}padding:13px 26px;font-size:16px;line-height:22px;font-weight:bold;"
         f'text-decoration:none">{kacis(yazi)}</a>',
         f"font-size:16px;line-height:22px;padding:12px 24px {'12px' if ikinci else '20px'}",
@@ -282,7 +367,9 @@ def dugme_html(g: dict) -> str:
     if not ikinci:
         return ana
     return ana + satir(
-        r, bag(ikinci["adres"], kacis(ikinci["ad"]), r["bag"]), f"{govde(r)};font-weight:bold;padding:0 24px 20px"
+        r,
+        bag(ikinci["adres"], f'<span{isaret("ikinci-baglanti")}>{kacis(y["ikinci-baglanti"])}</span>', r["bag"]),
+        f"{govde(r)};font-weight:bold;padding:0 24px 20px",
     )
 
 
@@ -291,25 +378,67 @@ def baslik_bilgisi(g: dict) -> dict:
     v, bicim = girdinin_verisi(g), tasarim(g)
     ortak = {
         "marka": v.get("marka", "Segika"),
-        "logo_adresi": v["logo_adresi"],
-        "logo_olcusu": v.get("logo_olcusu", LOGO_OLCUSU),
+        "logo": v["logo"],
         "site_adresi": v["site_adresi"],
     }
     return ortak if g.get("teklif") else {**ortak, **bicim.get("tanitim_basligi", {})}
 
 
-def imza_satirlari(g: dict) -> list[str]:
-    satirlar = imza(g["gonderen"], baslik_bilgisi(g)["marka"])
-    eposta = t(g["gonderen"].get("eposta"))
-    if tasarim(g).get("imzada_eposta") and eposta:
-        # Adres kurum adından önce yazılır.
-        satirlar.insert(len(satirlar) - 1, eposta)
-    return satirlar
+def logo_html(g: dict) -> str:
+    """Logo. SVG çizimi e-postanın içindedir, dışarıdan resim istenmez.
+
+    Gmail, Outlook ve Yahoo gömülü SVG'yi siler. O zaman altındaki yazı logonun yerine geçer.
+    SVG çizilince yazı kutunun dışında kalır ve görünmez. Kutunun yüksekliği logonun yüksekliğidir.
+    """
+    r, baslik = renkler(g), baslik_bilgisi(g)
+    logo = baslik["logo"]
+    en, boy = logo["en"], logo["boy"]
+    yazi = "".join(f'<span style="color:{renk}">{kacis(parca)}</span>' for parca, renk in logo["yazi"])
+    ek = f";{logo['yazi_stili']}" if logo["yazi_stili"] else ""
+    return (
+        f'<div data-bolum="logo" style="height:{boy}px;overflow:hidden">'
+        f'<a href="{baslik["site_adresi"]}/" style="display:block;text-decoration:none">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{en}" height="{boy}" viewBox="{logo["kutu"]}" aria-hidden="true" '
+        f'style="display:block">{logo["cizim"]}</svg>'
+        f'<span style="display:block;{r["yazi"]};font-size:28px;line-height:{boy}px;font-weight:bold;white-space:nowrap{ek}">'
+        f"{yazi}</span></a></div>"
+    )
+
+
+def imza_satirlari(gonderen: dict, kurum: str) -> list[tuple[str, str]]:
+    """İmzanın satırları: `(alan, yazı)`. Kurum adının alanı boştur, çünkü kullanıcı onu değiştiremez."""
+    ad = t(gonderen.get("ad"))
+    satirlar = [
+        ("ad", ad),
+        ("unvan", t(gonderen.get("unvan")) if ad else ""),
+        ("telefon", t(gonderen.get("telefon"))),
+        ("eposta", t(gonderen.get("eposta"))),
+        ("", t(kurum)),
+    ]
+    return [(alan, yazi) for alan, yazi in satirlar if yazi]
+
+
+def imza(gonderen: dict, kurum: str) -> list[str]:
+    """Destek yanıtının imzası. E-posta adresi yazılmaz, çünkü müşteri yanıtı talebe döner."""
+    return [yazi for alan, yazi in imza_satirlari(gonderen, kurum) if alan != "eposta"]
 
 
 def imza_html(g: dict) -> str:
-    r, eposta = renkler(g), t(g["gonderen"].get("eposta"))
-    return "<br>".join(bag(f"mailto:{s}", kacis(s), r["bag"]) if s == eposta else kacis(s) for s in imza_satirlari(g))
+    """İmza. Düzenleme sırasında boş satırlar da çizilir. Böylece kullanıcı eksik bilgiyi yazabilir."""
+    r, duzenleme = renkler(g), g.get("duzenleme") is True
+
+    def yaz(alan: str, yazi: str) -> str:
+        if not alan:
+            return kacis(yazi)
+        ipucu = f' data-ipucu="{IMZA_IPUCLARI[alan]}"' if duzenleme else ""
+        ic = f"<span{isaret(f'imza:{alan}')}{ipucu}>{kacis(yazi)}</span>"
+        return bag(f"mailto:{yazi}", ic, r["bag"]) if alan == "eposta" and yazi else ic
+
+    if duzenleme:
+        satirlar = [*((alan, t(g["gonderen"].get(alan))) for alan in IMZA_IPUCLARI), ("", t(baslik_bilgisi(g)["marka"]))]
+    else:
+        satirlar = imza_satirlari(g["gonderen"], baslik_bilgisi(g)["marka"])
+    return "<br>".join(yaz(*satir_) for satir_ in satirlar)
 
 
 def slogan_html(g: dict) -> str:
@@ -319,17 +448,22 @@ def slogan_html(g: dict) -> str:
         return ""
     return satir(
         r,
-        f'<a href="{kacis(slogan["adres"])}" style="color:{r["bag"]};text-decoration:none">{kacis(slogan["metin"])}</a>',
+        f'<a href="{kacis(slogan["adres"])}"{isaret("slogan")} style="color:{r["bag"]};text-decoration:none">'
+        f"{kacis(yazilar(g)['slogan'])}</a>",
         f"font-size:16px;line-height:24px;font-weight:bold;color:{r['bag']};padding:0 24px 16px;"
         f"border-bottom:{tasarim(g)['ust_cizgi']}",
         ' data-bolum="slogan"',
     )
 
 
+def paragraf_satirlari(g: dict, anahtar: str, yazi: str) -> str:
+    r = renkler(g)
+    return "".join(satir(r, kacis(p), f"{govde(r)};padding:0 24px 12px", isaret(anahtar)) for p in paragraflar(yazi))
+
+
 def kapanis_ve_dugme(g: dict) -> str:
     """Kapanış metni ve düğme. Sırayı projenin tasarımı seçer. Teklif e-postasında düğme yoktur."""
-    r = renkler(g)
-    kapanis = "".join(satir(r, kacis(p), f"{govde(r)};padding:0 24px 12px") for p in paragraflar(g["kapanis"]))
+    kapanis = paragraf_satirlari(g, *yazi_bul(yazilar(g), "kapanis"))
     dugmeler = "" if g.get("teklif") else dugme_html(g)
     return kapanis + dugmeler if tasarim(g).get("kapanis_dugmeden_once") else dugmeler + kapanis
 
@@ -361,22 +495,17 @@ def alt_html(g: dict) -> str:
 
 def eposta_tablosu(g: dict) -> str:
     """E-postanın gövdesi: tek tablo. Frappe e-postayı gönderirken bu tabloyu kendi kabına koyar."""
-    v, r, bicim, baslik = girdinin_verisi(g), renkler(g), tasarim(g), baslik_bilgisi(g)
-    en, boy = baslik["logo_olcusu"]
+    r, bicim, y = renkler(g), tasarim(g), yazilar(g)
     ust = alici_satirlari(g["alici"])
     girisler = [
-        *([v["talep_tesekkuru"]] if g.get("talep") else []),
-        *paragraflar(g["giris"]),
-        *([] if g.get("teklif") else [firma_cumlesi(g["alici"].get("firma"))]),
+        (anahtar, y[anahtar]) for anahtar in ("talep-tesekkuru", yazi_bul(y, "giris")[0], "firma-cumlesi") if anahtar in y
     ]
     slogan = slogan_html(g)
     ust_cizgi = f"16px;border-bottom:{bicim.get('ust_cizgi') or '1px solid ' + r['cizgi']}"
     ic = (
         satir(
             r,
-            f'<a href="{baslik["site_adresi"]}/" style="text-decoration:none"><img src="{baslik["logo_adresi"]}" width="{en}" '
-            f'height="{boy}" alt="{kacis(baslik["marka"])}" style="display:block;border:0;width:{en}px;height:auto;{r["yazi"]};font-size:22px;'
-            f'font-weight:bold;color:{r["murekkep"]}"></a>',
+            logo_html(g),
             f"padding:24px 24px {'8px' if slogan else ust_cizgi}",
         )
         + slogan
@@ -389,8 +518,8 @@ def eposta_tablosu(g: dict) -> str:
             if ust
             else ""
         )
-        + satir(r, kacis(selamlama(g)), f"{govde(r)};font-weight:bold;padding:20px 24px 8px")
-        + "".join(satir(r, kacis(p), f"{govde(r)};padding:0 24px 12px") for p in girisler)
+        + satir(r, kacis(y["selam"]), f"{govde(r)};font-weight:bold;padding:20px 24px 8px", isaret("selam"))
+        + "".join(paragraf_satirlari(g, *giris) for giris in girisler)
         + randevu_html(g)
         + teklif_html(g)
         + kart_html(g)
@@ -399,6 +528,9 @@ def eposta_tablosu(g: dict) -> str:
         + satir(r, imza_html(g), f"{govde(r)};padding:4px 24px 24px")
         + alt_html(g)
     )
+    if g.get("duzenleme") is not True:
+        # İşaretleri yalnız düzenleme ekranı kullanır. Müşteriye giden e-postada kalmaz.
+        ic = METIN_ISARETI.sub("", ic)
     return (
         f'<table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0" '
         f'bgcolor="{r["yuzey"]}" style="width:100%;max-width:600px;margin:0 auto;border-collapse:separate;'
@@ -406,24 +538,39 @@ def eposta_tablosu(g: dict) -> str:
     )
 
 
+def konu(g: dict) -> tuple[str, str]:
+    """Konu satırının anahtarı ve yazısı."""
+    anahtar, yazi = yazi_bul(yazilar(g), "konu")
+    return anahtar, t(yazi)
+
+
 def eposta_html(g: dict) -> str:
     """E-postanın tam HTML belgesi."""
     return (
         '<!doctype html>\n<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" '
-        f'content="width=device-width, initial-scale=1"><title>{kacis(t(g["konu"]))}</title></head>'
+        f'content="width=device-width, initial-scale=1"><title>{kacis(konu(g)[1])}</title></head>'
         f'<body style="margin:0;padding:0;background-color:{renkler(g)["zemin"]}">{eposta_tablosu(g)}</body></html>'
     )
 
 
 def eposta_metni(g: dict) -> str:
     """E-postanın düz metin sürümü."""
-    v = girdinin_verisi(g)
+    v, y = girdinin_verisi(g), yazilar(g)
     bicim, iletisim = tasarim(g), v["iletisim"]
     teklif = g.get("teklif")
-    slogan, ikinci = bicim.get("slogan"), bicim.get("ikinci_baglanti")
-    kapanis = paragraflar(g["kapanis"])
-    dugmeler = [] if teklif else ["\n".join(dugme(g)), f"{ikinci['ad']}\n{ikinci['adres']}" if ikinci else ""]
-    urunler = [f"{u['ad']}\n{u['ozet']}\n{u['adres']}" for u in secilen_urunler(g)]
+    ikinci = bicim.get("ikinci_baglanti")
+    kapanis = paragraflar(yazi_bul(y, "kapanis")[1])
+    dugmeler = (
+        []
+        if teklif
+        else [
+            f"{yazi_bul(y, 'dugme')[1]}\n{dugme(g)[1]}",
+            f"{y['ikinci-baglanti']}\n{ikinci['adres']}" if ikinci else "",
+        ]
+    )
+    urunler = [
+        "\n".join((y[f"urun:{u['kod']}:ad"], y[f"urun:{u['kod']}:ozet"], u["adres"])) for u in secilen_urunler(g)
+    ]
     if teklif:
         ozet = "\n".join(
             x
@@ -437,20 +584,23 @@ def eposta_metni(g: dict) -> str:
             if x
         )
     else:
-        ozet = firma_cumlesi(g["alici"].get("firma"))
+        ozet = y["firma-cumlesi"]
     randevu = [x for x in randevu_satirlari(g) if x]
     bloklar = [
-        slogan["metin"] if slogan and not teklif else "",
+        y.get("slogan", ""),
         "\n".join(alici_satirlari(g["alici"])),
-        selamlama(g),
-        v["talep_tesekkuru"] if g.get("talep") else "",
-        *paragraflar(g["giris"]),
+        y["selam"],
+        y.get("talep-tesekkuru", ""),
+        *paragraflar(yazi_bul(y, "giris")[1]),
         ozet,
         "\n".join(["Görüşme zamanı", *randevu]) if randevu else "",
-        *("\n".join(x for x in (k["baslik"], k["metin"], k.get("sayi_cumlesi")) if x) for k in secilen_kartlar(g)),
-        *([urun_basligi(g), *urunler] if urunler else []),
+        *(
+            "\n".join(y[a] for a in (f"kart:{k['kod']}:{ad}" for ad in ("baslik", "metin", "sayi")) if a in y)
+            for k in secilen_kartlar(g)
+        ),
+        *([y["urun-basligi"], *urunler] if urunler else []),
         *([*kapanis, *dugmeler] if bicim.get("kapanis_dugmeden_once") else [*dugmeler, *kapanis]),
-        "\n".join(imza_satirlari(g)),
+        "\n".join(yazi for _, yazi in imza_satirlari(g["gonderen"], baslik_bilgisi(g)["marka"])),
         "\n".join(x for x in ("--", f"{v['site_adresi']}/", kunye(v), iletisim.get("telefon"), iletisim["eposta"]) if x),
         f"Bu e-postaları almak istemiyorsanız bize yazın: {iletisim['eposta']}",
     ]

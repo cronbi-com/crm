@@ -785,18 +785,57 @@ export function useEpostaSecenekleriSorgusu() {
  * Gönderilecek e-postanın önizlemesi. Alıcıyı, metni ve eki sunucu hazırlar.
  * İstek değişince yeni önizleme istenir. Yenisi gelene kadar eskisi görünür.
  */
-export function useEpostaOnizlemeSorgusu(istek: EpostaIstegi | null) {
-  return useQuery({
+export const epostaOnizlemeSorgusu = (istek: EpostaIstegi | null) =>
+  queryOptions({
     queryKey: sorguAnahtari.crmEpostaOnizleme(JSON.stringify(istek)),
     queryFn: async ({ signal }): Promise<EpostaOnizleme> => {
       if (!istek) throw new Error('İstek yok.');
       const { data } = await api.POST('/crm/eposta/onizle', { body: istek, signal });
       return dolu(data);
     },
-    enabled: istek !== null,
-    placeholderData: keepPreviousData,
     retry: false,
   });
+
+export function useEpostaOnizlemeSorgusu(istek: EpostaIstegi | null) {
+  return useQuery({
+    ...epostaOnizlemeSorgusu(istek),
+    enabled: istek !== null,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export type EpostaTaslagi = Sema<'CrmEpostaTaslagi'>;
+type TaslakHedefi = Pick<EpostaIstegi, 'tur' | 'kayit_turu' | 'kayit_kodu' | 'teklif_kodu'>;
+
+/**
+ * Kullanıcının bu kayda yazdığı taslak. Yalnız sayfa açılırken okunur, bellekte tutulmaz.
+ * Sonraki her değişiklik önce ekranda durur, sonra kaydedilir.
+ */
+export function useEpostaTaslagiSorgusu(hedef: TaslakHedefi | null) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmEpostaTaslagi(JSON.stringify(hedef)),
+    queryFn: async ({ signal }): Promise<EpostaTaslagi> => {
+      if (!hedef) throw new Error('Hedef yok.');
+      // Kullanıcı sayfadan çıkıp hemen döndüyse son yazdığı metin hâlâ kaydediliyor olabilir.
+      await surenTaslakKaydi;
+      const { data } = await api.GET('/crm/eposta/taslak', { params: { query: hedef }, signal });
+      return dolu(data);
+    },
+    enabled: hedef !== null,
+    retry: false,
+    gcTime: 0,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+}
+
+let surenTaslakKaydi: Promise<unknown> = Promise.resolve();
+
+export async function epostaTaslagiKaydet(istek: EpostaIstegi): Promise<EpostaTaslagi> {
+  // Sekme kapansa da istek yarıda kesilmez. Tarayıcı isteği tamamlar.
+  const kayit = api.PUT('/crm/eposta/taslak', { body: istek, keepalive: true });
+  surenTaslakKaydi = kayit.catch(() => undefined);
+  return dolu((await kayit).data);
 }
 
 /** E-postayı gönderir. Aynı anahtarla gelen ikinci istek yeni e-posta göndermez. */
@@ -1479,17 +1518,7 @@ export function useDestekRaporuSorgusu() {
   });
 }
 
-/** Oturumdaki kullanıcının imzası. E-postanın ve teklif belgesinin altına bu imza yazılır. */
-export function useEpostaImzaSorgusu() {
-  return useQuery({
-    queryKey: sorguAnahtari.crmEpostaImzasi(),
-    queryFn: async ({ signal }) => {
-      const { data } = await api.GET('/crm/eposta/imza', { signal });
-      return dolu(data);
-    },
-  });
-}
-
+/** Oturumdaki kullanıcının imzasını kaydeder. Yalnız gönderilen alanlar değişir. */
 export function useEpostaImzaKaydet() {
   const istemci = useQueryClient();
   return useMutation({
@@ -1497,9 +1526,8 @@ export function useEpostaImzaKaydet() {
       const { data } = await api.PUT('/crm/eposta/imza', { body: { alanlar } });
       return dolu(data);
     },
-    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmEpostaImzasi(), yeni),
-    // Önizleme de yenilenir. Çünkü imza e-postanın ve belgenin içindedir.
-    onSettled: () => crmYenile(istemci),
+    // Önizleme yenilenir. Çünkü imza e-postanın ve belgenin içindedir.
+    onSuccess: () => istemci.invalidateQueries({ queryKey: ['crm', 'eposta-onizleme'] }),
   });
 }
 

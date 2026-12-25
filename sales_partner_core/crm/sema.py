@@ -454,6 +454,7 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
             "type": "object",
             "required": [],
             "properties": {
+                "ad": {"type": "string", "title": "Adınız ve soyadınız", "maxLength": 80, "x-sira": 0},
                 "unvan": {
                     "type": "string",
                     "title": "Unvanınız",
@@ -467,6 +468,13 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                     "maxLength": 40,
                     "x-yardim": "Örneğin: 0 (532) 000 00 00",
                     "x-sira": 2,
+                },
+                "eposta": {
+                    "type": "string",
+                    "format": "email",
+                    "title": "İmzada görünen e-posta adresiniz",
+                    "maxLength": 120,
+                    "x-sira": 3,
                 },
             },
         }
@@ -672,7 +680,6 @@ def _eposta_semasi(proje: str) -> dict:
                 "default": veri["kitleler"][0]["kod"],
             },
             "talep": {"type": "boolean", "title": "Alıcı önce bilgi istedi mi?", "default": False, "x-sira": 2},
-            **_eposta_metin_alanlari(3),
             "kartlar": _coklu_secim(
                 "Değer kartları",
                 [{"kod": k["kod"], "ad": k["baslik"]} for k in veri["kartlar"]],

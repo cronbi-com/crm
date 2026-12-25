@@ -1230,7 +1230,8 @@ class TestEpostaOnizleme(EpostaTesti):
         self.assertTrue(veri["gonderim_hazir"])
         self.assertEqual(set(veri["kartlar"][0]), {"kod", "baslik", "metin"})
         alanlar = kayitlar.sema_getir(self.b, "eposta")["sema"]["properties"]
-        self.assertEqual([alanlar["giris"]["type"], alanlar["giris"]["format"]], ["string", "cok-satir"])
+        # Metin formda değildir. Kullanıcı metni şablonun üstünde değiştirir.
+        self.assertFalse({"konu", "giris", "kapanis"} & set(alanlar))
         self.assertEqual([alanlar["kartlar"]["type"], alanlar["kartlar"]["maxItems"]], ["array", 3])
         for form in ("eposta-teklif", "eposta-ayarlari", "ice-aktar", "kurum-ust"):
             self.assertEqual(kayitlar.sema_getir(self.b, form)["tur"], form)
@@ -1351,7 +1352,7 @@ class TestEpostaOnizleme(EpostaTesti):
         def ozet(metin: str) -> str:
             return hashlib.sha256(metin.encode("utf-8")).hexdigest()
 
-        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2"])
+        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2", "duzenlenen", "duzenleme"])
         for ad in eslik["epostalar"]:
             self.assertEqual(eposta_sablonu.eposta_html(girdi[ad]), beklenen[f"{ad}.html"], ad)
             self.assertEqual(eposta_sablonu.eposta_metni(girdi[ad]), beklenen[f"{ad}.metin"], ad)
@@ -1604,7 +1605,7 @@ class TestKullaniciImzasi(EpostaTesti):
         # Belgedeki e-posta kullanıcının kendi adresidir. Ayardaki yanıt adresi belgeye yazılmaz.
         self.assertNotIn("satis@ornek.test", veri["belge_html"])
         self.assertIn("Kıdemli satış danışmanı", veri["html"])
-        self.assertIn("Seda Özdemir\nKıdemli satış danışmanı\n0 (532) 000 00 00\nSegika", veri["duz_metin"])
+        self.assertIn("Seda Özdemir\nKıdemli satış danışmanı\n0 (532) 000 00 00\n" + ORTAK + "\nSegika", veri["duz_metin"])
         # Tanıtım e-postası ve PDF ucu da aynı imzayı kullanır.
         self.assertIn("Kıdemli satış danışmanı", eposta.onizle(self.b, tanitim("ADY-0001"))["html"])
 
@@ -1637,17 +1638,43 @@ class TestKullaniciImzasi(EpostaTesti):
         self.ayar_yaz(imza_unvani="Danışman", imza_telefonu="(0212) 111 11 11")
         simdi = eposta.imza_getir(self.b)
         self.assertEqual([simdi["unvan"], simdi["telefon"]], ["Bölge sorumlusu", "(0212) 111 11 11"])
-        # Kullanıcı alanı boşaltınca ortak değere döner. Gövdesi boş istek de aynı işi yapar.
-        for govde in ({"alanlar": {"unvan": "", "telefon": ""}}, {"alanlar": {}}, {}, None):
-            eposta.imza_yaz(self.b, {"alanlar": {"unvan": "Geçici"}})
-            bos = eposta.imza_yaz(self.b, govde)
-            self.assertEqual([bos["unvan"], bos["telefon"]], ["Danışman", "(0212) 111 11 11"])
+        # Kullanıcı alanı boşaltınca ortak değere döner.
+        bos = eposta.imza_yaz(self.b, {"alanlar": {"unvan": "", "telefon": ""}})
+        self.assertEqual([bos["unvan"], bos["telefon"]], ["Danışman", "(0212) 111 11 11"])
+        # İstekte olmayan alan değişmez.
+        eposta.imza_yaz(self.b, {"alanlar": {"unvan": "Kalıcı", "telefon": "0 500"}})
+        for govde in ({"alanlar": {"telefon": ""}}, {"alanlar": {}}, {}, None):
+            self.assertEqual(eposta.imza_yaz(self.b, govde)["unvan"], "Kalıcı")
+
+    def test_kullanici_imzadaki_adini_ve_epostasini_degistirir_yanit_adresi_hesapta_kalir(self):
+        eposta.imza_yaz(self.b, {"alanlar": {"ad": "Seda Yeni", "eposta": "seda@ornek.test"}})
+        # Yeni bir istekte de son kaydedilen bilgi kullanılır.
+        self.ol(ORTAK)
+        veri = eposta.onizle(self.b, tanitim("ADY-0001"))
+        self.assertIn(">Seda Yeni</span>", veri["html"])
+        self.assertIn('href="mailto:seda@ornek.test"', veri["html"])
+        self.assertNotIn("Seda Özdemir", veri["html"] + veri["duz_metin"])
+        self.assertEqual(veri["yanit_adresi"], ORTAK)
+        # Boş gönderilen ad ve e-posta hesaptaki değere döner.
+        bos = eposta.imza_yaz(self.b, {"alanlar": {"ad": "", "eposta": ""}})
+        self.assertEqual([bos["ad"], bos["eposta"]], ["Seda Özdemir", ORTAK])
+
+    def test_gonderen_satirindaki_ad_imzadan_gelir_ve_satiri_bozamaz(self):
+        self.ayar_yaz(gonderen_adresi="satis@" + ORTAK.split("@")[1])
+        eposta.imza_yaz(self.b, {"alanlar": {"ad": 'Seda",\r\nBcc: z@y.test'}})
+        gonderen = eposta.onizle(self.b, tanitim("ADY-0001"))["gonderen"]
+        self.assertEqual(gonderen, f"Seda Bcc z y.test <{ORTAK}>")
+        self.assertEqual(frappe.utils.parse_addr(gonderen)[1], ORTAK)
+
+    def test_gecersiz_eposta_ve_cok_uzun_ad_reddedilir(self):
+        for alanlar in ({"eposta": "adres-degil"}, {"eposta": f"{'x' * 120}@ornek.test"}, {"ad": "x" * 81}):
+            self.assertEqual(self.hata(400, eposta.imza_yaz, {"alanlar": alanlar}).kod, "alan-gecersiz")
 
     def test_imza_kullaniciya_ozel_tek_kayitta_durur_ve_formda_olmayan_alan_atilir(self):
-        eposta.imza_yaz(self.b, {"alanlar": {"unvan": "Bir", "ad": "Başka Ad", "eposta": "baska@ornek.test"}})
+        eposta.imza_yaz(self.b, {"alanlar": {"unvan": "Bir"}})
         sonuc = eposta.imza_yaz(self.b, {"alanlar": {"unvan": "İki", "kullanici": SAHIP}})
-        # Ad ve e-posta kullanıcı hesabından gelir. İstek bunları ve imzanın sahibini değiştiremez.
-        self.assertEqual([sonuc["ad"], sonuc["eposta"], sonuc["unvan"]], ["Seda Özdemir", ORTAK, "İki"])
+        # İstek imzanın sahibini değiştiremez.
+        self.assertEqual([sonuc["eposta"], sonuc["unvan"]], [ORTAK, "İki"])
         frappe.set_user("Administrator")
         # Başka kullanıcının imzası sitede durabilir. Test yalnız bu kullanıcının kaydına bakar.
         kayitlar_ = frappe.get_all(
@@ -1671,13 +1698,145 @@ class TestKullaniciImzasi(EpostaTesti):
         veri = kayitlar.sema_getir(self.b, "eposta-imza")
         self.assertEqual([veri["tur"], veri["sema"]["required"]], ["eposta-imza", []])
         alanlar = veri["sema"]["properties"]
-        self.assertEqual(list(alanlar), ["unvan", "telefon"])
+        self.assertEqual(list(alanlar), ["ad", "unvan", "telefon", "eposta"])
         self.assertEqual([alanlar["unvan"]["maxLength"], alanlar["telefon"]["maxLength"]], [80, 40])
         self.assertEqual([alanlar["unvan"]["title"], alanlar["telefon"]["title"]], ["Unvanınız", "Telefonunuz"])
 
     def test_imza_uclari_yol_tablosundadir(self):
         uclar = {(yontem, yol) for yontem, yol, _ in yollar.YOLLAR}
         self.assertLessEqual({("GET", "crm/eposta/imza"), ("PUT", "crm/eposta/imza")}, uclar)
+
+
+class TestEpostaMetniVeTaslagi(EpostaTesti):
+    """Kullanıcı metni şablonun üstünde değiştirir. Değişiklik kullanıcıya ve kayda özel taslakta durur."""
+
+    HEDEF = {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": "ADY-0001"}
+
+    def taslak(self, **degisen) -> dict:
+        h = {**self.HEDEF, **degisen}
+        return eposta.taslak_getir(self.b, h["tur"], h["kayit_turu"], h["kayit_kodu"], h.get("teklif_kodu"))
+
+    def test_degisen_metin_epostaya_yazilir_ve_kacislanir(self):
+        metinler = {
+            "kitle:mali-musavir:konu": "Yeni konu",
+            "selam": "Merhaba <b>Ayşe</b>,",
+            "kitle:mali-musavir:giris": "Birinci\nİkinci",
+            "firma-cumlesi": "  ",
+        }
+        veri = eposta.onizle(self.b, {**tanitim("ADY-0001"), "metinler": metinler})
+        self.assertEqual([veri["konu"], veri["konu_anahtari"]], ["Yeni konu", "kitle:mali-musavir:konu"])
+        self.assertIn("Merhaba &lt;b&gt;Ayşe&lt;/b&gt;,", veri["html"])
+        self.assertEqual(veri["duzenleme_html"].count('data-metin="kitle:mali-musavir:giris"'), 2)
+        # Müşteriye giden e-postada iç işaret bulunmaz. İşaret müşterinin hangi kitlede olduğunu söyler.
+        self.assertNotIn("data-metin", veri["html"])
+        self.assertIn("Birinci\n\nİkinci", veri["duz_metin"])
+        # Boş bırakılan metnin yerine hazır metin yazılır.
+        self.assertIn("Bu notu Korkmaz Züccaciye için hazırladık.", veri["html"])
+        # Başka kitlenin metni bu kitlenin e-postasına yazılmaz.
+        diger = {**tanitim("ADY-0001", kitle="ik-calisan"), "metinler": metinler}
+        self.assertNotEqual(eposta.onizle(self.b, diger)["konu"], "Yeni konu")
+
+    def test_teklifin_tutari_ve_alicisi_degistirilemez(self):
+        metinler = {"teklif:giris": "Teklifiniz hazır.", "toplam": "0 ₺", "imza:ad": "Başkası"}
+        veri = eposta.onizle(self.b, {**teklif_postasi("TKL-0001"), "metinler": metinler})
+        self.assertIn("Teklifiniz hazır.", veri["html"])
+        self.assertIn("Genel toplam: 115.200 ₺", veri["html"])
+        self.assertNotIn("Başkası", veri["html"])
+
+    def test_bozuk_ve_cok_uzun_metin_reddedilir(self):
+        for metinler in ([], "x", {"selam": 5}, {"Büyük Harf": "x"}, {f"k{i}": "x" for i in range(201)}):
+            self.hata(400, eposta.onizle, {**tanitim("ADY-0001"), "metinler": metinler})
+            self.hata(400, eposta.taslak_yaz, {**self.HEDEF, "metinler": metinler})
+        uzun = self.hata(400, eposta.onizle, {**tanitim("ADY-0001"), "metinler": {"selam": "x" * 401}})
+        self.assertIn("en çok 400 karakter", uzun.mesaj)
+        self.hata(400, eposta.onizle, {**tanitim("ADY-0001"), "metinler": {"kitle:mali-musavir:konu": "x" * 121}})
+        # Eski ekranın form alanları da aynı sınırı taşır.
+        self.hata(400, eposta.onizle, tanitim("ADY-0001", konu="x" * 121))
+
+    def test_logo_epostanin_icindedir_disaridan_resim_istenmez(self):
+        html = eposta.onizle(self.b, tanitim("ADY-0001"))["html"]
+        self.assertNotIn("<img", html)
+        self.assertEqual(html.count("<svg "), 1)
+
+    def test_imzanin_bos_satiri_yalniz_duzenleme_ekraninda_gorunur(self):
+        self.ayar_yaz(imza_telefonu="")
+        veri = eposta.onizle(self.b, tanitim("ADY-0001"))
+        self.assertNotIn("Telefonunuzu yazın", veri["html"])
+        self.assertIn('data-metin="imza:telefon" data-ipucu="Telefonunuzu yazın"></span>', veri["duzenleme_html"])
+
+    def test_taslak_kaydedilir_okunur_ve_bosaltilinca_silinir(self):
+        self.assertEqual(self.taslak(), {"alanlar": {}, "metinler": {}})
+        icerik = {"alanlar": {"kitle": "ik-calisan", "kartlar": ["iskur"]}, "metinler": {"selam": "Merhaba,"}}
+        self.assertEqual(eposta.taslak_yaz(self.b, {**self.HEDEF, **icerik}), icerik)
+        self.assertEqual(self.taslak(), icerik)
+        ikinci = {**icerik, "metinler": {"selam": "Yeniden merhaba,"}}
+        eposta.taslak_yaz(self.b, {**self.HEDEF, **ikinci})
+        self.assertEqual(self.taslak(), ikinci)
+        self.assertEqual(frappe.db.count("SP Eposta Taslagi", {"kullanici": ORTAK}), 1)
+        eposta.taslak_yaz(self.b, {**self.HEDEF, "alanlar": {}, "metinler": {}})
+        self.assertEqual(frappe.db.count("SP Eposta Taslagi", {"kullanici": ORTAK}), 0)
+
+    def test_taslak_kullaniciya_ve_kayda_ozeldir(self):
+        eposta.taslak_yaz(self.b, {**self.HEDEF, "metinler": {"selam": "Gizli not"}})
+        self.assertEqual(self.taslak(kayit_kodu="ADY-0002")["metinler"], {})
+        self.ol(SAHIP)
+        self.assertEqual(self.taslak()["metinler"], {})
+
+    def test_gorulmeyen_kaydin_taslagi_404_verir(self):
+        for kod in ("ADY-0008", "ADY-9999", None, 5):
+            self.hata(404, eposta.taslak_yaz, {**self.HEDEF, "kayit_kodu": kod, "metinler": {"selam": "x"}})
+            self.assertEqual(self.hata(404, lambda b, _k=kod: eposta.taslak_getir(b, "tanitim", "aday", _k)).kod, "kayit-yok")
+        # Başka fırsatın teklifiyle de taslak açılmaz.
+        yanlis = {"tur": "teklif", "kayit_turu": "firsat", "kayit_kodu": "FRS-0001", "teklif_kodu": "TKL-9999"}
+        self.hata(404, eposta.taslak_yaz, {**yanlis, "metinler": {"teklif:giris": "x"}})
+
+    def test_kayda_yazamayan_kullanici_taslak_yazamaz(self):
+        self.ol(MUHASEBE)
+        self.hata(403, eposta.taslak_yaz, {**self.HEDEF, "metinler": {"selam": "x"}})
+
+    def test_listeden_kalkan_secim_taslagi_kilitlemez(self):
+        eposta.taslak_yaz(self.b, {**self.HEDEF, "alanlar": {"kitle": "ik-calisan"}, "metinler": {"selam": "x"}})
+        frappe.db.sql("update `tabSP Eposta Taslagi` set icerik=replace(icerik, 'ik-calisan', 'kalkmis-kitle')")
+        self.assertEqual(self.taslak(), {"alanlar": {}, "metinler": {"selam": "x"}})
+
+    def test_ayni_anahtarla_degisen_metin_gonderilmis_sayilmaz(self):
+        govde = tanitim("ADY-0001")
+        ilk = eposta.gonder(self.b, govde, "yanit-kayboldu-1")
+        # Yanıt yolda kaybolursa aynı istek yeniden gelir. Aynı e-posta ikinci kez gitmez.
+        self.assertEqual(eposta.gonder(self.b, govde, "yanit-kayboldu-1")["kod"], ilk["kod"])
+        degisen = {**govde, "metinler": {"selam": "Merhaba,"}}
+        red = self.hata(409, lambda b, g: eposta.gonder(b, g, "yanit-kayboldu-1"), degisen)
+        self.assertEqual(red.kod, "onceki-gonderildi")
+        self.assertEqual(frappe.db.count("SP Eposta Gonderimi"), 1)
+
+    def test_kullanicinin_gormedigi_alici_ve_fiyatla_gonderilmez(self):
+        govde = tanitim("ADY-0001")
+        govde["kaynak_izi"] = eposta.onizle(self.b, govde)["kaynak_izi"]
+        # Kullanıcının kendi yazdığı metin izi değiştirmez.
+        metinli = {**govde, "metinler": {"selam": "Merhaba,"}}
+        self.assertEqual(eposta.onizle(self.b, metinli)["kaynak_izi"], govde["kaynak_izi"])
+        self.assertEqual(self.hata(409, eposta.gonder, {**govde, "kaynak_izi": "eski"}).kod, "onizleme-eski")
+        teklif_govdesi = teklif_postasi("TKL-0001")
+        teklif_izi = eposta.onizle(self.b, teklif_govdesi)["kaynak_izi"]
+        frappe.db.sql("update `tabSP CRM Teklif` set modified=now(6) where name='TKL-0001'")
+        self.assertEqual(self.hata(409, eposta.gonder, {**teklif_govdesi, "kaynak_izi": teklif_izi}).kod, "onizleme-eski")
+        self.assertEqual(frappe.db.count("SP Eposta Gonderimi"), 0)
+        self.assertEqual(eposta.gonder(self.b, govde)["durum"], "kuyrukta")
+
+    def test_ayni_anda_acilan_taslakta_son_yazilan_kalir(self):
+        eposta.taslak_yaz(self.b, {**self.HEDEF, "metinler": {"selam": "Bir"}})
+        # Öteki sekmenin satırı bu işlemde görünmez. Ekleme "kayıt var" hatası verir.
+        with patch.object(eposta, "_taslagi_guncelle", return_value=False):
+            eposta.taslak_yaz(self.b, {**self.HEDEF, "metinler": {"selam": "İki"}})
+        self.assertEqual(self.taslak()["metinler"], {"selam": "İki"})
+
+    def test_eposta_gidince_taslak_silinir(self):
+        metinler = {"selam": "Merhaba Ayşe,"}
+        eposta.taslak_yaz(self.b, {**self.HEDEF, "metinler": metinler})
+        sonuc = eposta.gonder(self.b, {**tanitim("ADY-0001"), "metinler": metinler})
+        self.assertEqual(self.taslak()["metinler"], {})
+        frappe.set_user("Administrator")
+        self.assertIn("Merhaba Ayşe,", frappe.db.get_value("SP Eposta Gonderimi", sonuc["kod"], "html"))
 
 
 class TestEpostaAyarlari(EpostaTesti):

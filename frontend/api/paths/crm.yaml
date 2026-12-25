@@ -1589,7 +1589,8 @@ eposta_gonder:
     description: >-
       Sunucu e-postayı gönderim kuyruğuna alır ve kaydın geçmişine yazar. Tür teklifse teklif
       belgesi PDF olarak eklenir ve taslak teklif gönderildi olur. Aynı Idempotency-Key ile gelen
-      ikinci istek yeni e-posta göndermez.
+      ikinci istek yeni e-posta göndermez. İkinci isteğin içeriği farklıysa 409 `onceki-gonderildi`
+      döner. Alıcı ya da teklif önizlemeden sonra değiştiyse 409 `onizleme-eski` döner.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -3016,6 +3017,91 @@ abonelik_odeme:
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
       '409':
         $ref: ../openapi.yaml#/components/responses/Cakisma
+eposta_taslak:
+  get:
+    operationId: crmEpostaTaslagiGetir
+    tags:
+      - crm
+    summary: Kullanıcının e-posta taslağını getirir.
+    description: Taslak kullanıcıya ve kayda özeldir. Taslak yoksa iki alan da boş gelir.
+    parameters:
+      - name: tur
+        in: query
+        required: true
+        description: E-postanın türü.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmEpostaTuru
+      - name: kayit_turu
+        in: query
+        required: true
+        description: E-postanın bağlı olduğu kaydın türü.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmKayitTuru
+      - name: kayit_kodu
+        in: query
+        required: true
+        description: E-postanın bağlı olduğu kaydın kodu.
+        schema:
+          type: string
+      - name: teklif_kodu
+        in: query
+        required: false
+        description: Tür teklifse teklifin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaTaslagi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  put:
+    operationId: crmEpostaTaslagiKaydet
+    tags:
+      - crm
+    summary: Kullanıcının e-posta taslağını kaydeder.
+    description: >-
+      Ekran her değişiklikten sonra taslağı kaydeder. İki alan da boşsa taslak silinir. E-posta
+      gönderilince sunucu taslağı siler.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmEpostaIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaTaslagi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 eposta_imza:
   get:
     operationId: crmEpostaImzasiGetir
@@ -3047,8 +3133,8 @@ eposta_imza:
       - crm
     summary: Kullanıcının imzasını kaydeder.
     description: >-
-      Kullanıcı yalnız kendi unvanını ve telefonunu değiştirir. Alanları `eposta-imza` formunun
-      şeması belirler.
+      Kullanıcı yalnız kendi imzasını değiştirir: adını, unvanını, telefonunu ve görünen e-posta
+      adresini. İstekte olmayan alan değişmez. Boş gönderilen alan hazır değere döner.
     security:
       - frappeOturumu: []
         csrfBelirteci: []

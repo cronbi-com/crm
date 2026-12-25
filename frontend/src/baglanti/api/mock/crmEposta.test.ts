@@ -62,7 +62,9 @@ describe('CRM örnek API: e-posta seçenekleri ve önizleme', () => {
     const sema = await api.GET('/crm/sema/{form}', { params: { path: { form: 'eposta' } } });
     const alanlar = (sema.data?.sema as { properties: Record<string, Record<string, unknown>> })
       .properties;
-    expect(alanlar.giris).toMatchObject({ type: 'string', format: 'cok-satir' });
+    // Metinler formda yazılmaz. Kullanıcı onları e-postanın üstünde değiştirir.
+    expect(alanlar).not.toHaveProperty('konu');
+    expect(alanlar).not.toHaveProperty('giris');
     expect(alanlar.kartlar).toMatchObject({ type: 'array', maxItems: 3 });
   });
 
@@ -372,6 +374,33 @@ describe('CRM örnek API: kullanıcının imzası', () => {
     expect(data?.html).toContain('Kıdemli satış danışmanı');
   });
 
+  it('adı ve görünen e-postayı tek tek kaydeder, boş alan hazır değere döner', async () => {
+    ornekRolSec('ortak');
+    const hesap = (await api.GET('/oturum')).data?.kullanici;
+    const kaydet = async (alanlar: Record<string, string>) =>
+      (await api.PUT('/crm/eposta/imza', { body: { alanlar } })).data;
+    await kaydet({ unvan: 'Kıdemli satış danışmanı' });
+    expect(await kaydet({ ad: 'Seda Akın', eposta: 'seda@ornek.test' })).toMatchObject({
+      ad: 'Seda Akın',
+      eposta: 'seda@ornek.test',
+      unvan: 'Kıdemli satış danışmanı',
+    });
+    const { data } = await api.POST('/crm/eposta/onizle', { body: tanitim('ADY-0001') });
+    expect(data?.html).toContain('mailto:seda@ornek.test');
+    // Yalnız görünen adres değişir. Gönderen ve yanıt adresi hesabın adresidir.
+    expect(`${data?.gonderen} ${data?.yanit_adresi}`).not.toContain('seda@ornek.test');
+    expect(await kaydet({ ad: '', eposta: '' })).toMatchObject({
+      ad: hesap?.ad,
+      eposta: hesap?.eposta,
+      unvan: 'Kıdemli satış danışmanı',
+    });
+    expect(
+      await hataDurumu(
+        api.PUT('/crm/eposta/imza', { body: { alanlar: { eposta: 'adres değil' } } }),
+      ),
+    ).toBe(400);
+  });
+
   it('bir kullanıcının imzası başka kullanıcının belgesine yazılmaz', async () => {
     ornekRolSec('ortak');
     await api.PUT('/crm/eposta/imza', {
@@ -390,5 +419,84 @@ describe('CRM örnek API: kullanıcının imzası', () => {
         api.PUT('/crm/eposta/imza', { body: { alanlar: { unvan: 'x'.repeat(200) } } }),
       ),
     ).toBe(400);
+  });
+});
+
+describe('CRM örnek API: şablonun üstünde değişen metin ve taslak', () => {
+  const metinler = { selam: 'Merhaba <b>Ayşe</b>,', 'kart:tesvik:baslik': 'Yeni başlık' };
+  const hedef = { tur: 'tanitim', kayit_turu: 'aday', kayit_kodu: 'ADY-0001' } as const;
+  const taslakOku = async () =>
+    (await api.GET('/crm/eposta/taslak', { params: { query: hedef } })).data;
+
+  it('değişen metni kaçışlayarak yazar, konunun anahtarını ve düzenleme belgesini verir', async () => {
+    ornekRolSec('ortak');
+    const ilk = (await api.POST('/crm/eposta/onizle', { body: tanitim('ADY-0001') })).data;
+    expect(ilk?.konu_anahtari).toBe('kitle:mali-musavir:konu');
+    const { data } = await api.POST('/crm/eposta/onizle', {
+      body: {
+        ...tanitim('ADY-0001', { kartlar: ['tesvik'] }),
+        metinler: { ...metinler, [ilk?.konu_anahtari ?? '']: 'Yeni konu' },
+      },
+    });
+    expect(data?.konu).toBe('Yeni konu');
+    for (const belge of [data?.html, data?.duzenleme_html]) {
+      expect(belge).toContain('Merhaba &lt;b&gt;Ayşe&lt;/b&gt;,');
+      expect(belge).toContain('Yeni başlık');
+    }
+    // İşaretler yalnız düzenleme belgesindedir. Müşteriye giden e-postada iç anahtar kalmaz.
+    expect(data?.duzenleme_html).toContain('data-metin="selam"');
+    expect(data?.html).not.toContain('data-metin');
+  });
+
+  it('aynı anahtarla değişen metni ve eski önizlemeyi göndermez', async () => {
+    ornekRolSec('ortak');
+    const govde = tanitim('ADY-0001');
+    const gonder = (degisen: object) =>
+      api.POST('/crm/eposta/gonder', {
+        params: { header: { 'Idempotency-Key': 'icerik-1' } },
+        body: { ...govde, ...degisen },
+      });
+    const izi = (await api.POST('/crm/eposta/onizle', { body: govde })).data?.kaynak_izi;
+    await expect(gonder({ kaynak_izi: 'eski' })).rejects.toMatchObject({ kod: 'onizleme-eski' });
+    expect((await gonder({ kaynak_izi: izi })).data?.kod).toBe('EPG-0001');
+    await expect(gonder({ metinler: { selam: 'Merhaba,' } })).rejects.toMatchObject({
+      kod: 'onceki-gonderildi',
+    });
+  });
+
+  it('uzun ve bozuk metni reddeder', async () => {
+    ornekRolSec('ortak');
+    const bozuklar: Record<string, string>[] = [
+      { selam: 'x'.repeat(401) },
+      { 'Kötü anahtar': 'x' },
+    ];
+    for (const bozuk of bozuklar) {
+      const govde = { ...tanitim('ADY-0001'), metinler: bozuk };
+      expect(await hataDurumu(api.POST('/crm/eposta/onizle', { body: govde }))).toBe(400);
+      expect(await hataDurumu(api.PUT('/crm/eposta/taslak', { body: govde }))).toBe(400);
+    }
+  });
+
+  it('taslak kullanıcıya ve kayda özeldir, e-posta gidince silinir', async () => {
+    ornekRolSec('ortak');
+    const govde = { ...tanitim('ADY-0001', { talep: true }), metinler };
+    await api.PUT('/crm/eposta/taslak', { body: govde });
+    expect(await taslakOku()).toEqual({
+      alanlar: { kitle: 'mali-musavir', talep: true },
+      metinler,
+    });
+    ornekRolSec('sahip');
+    expect(await taslakOku()).toEqual({ alanlar: {}, metinler: {} });
+    ornekRolSec('ortak');
+    expect(
+      await hataDurumu(
+        api.GET('/crm/eposta/taslak', { params: { query: { ...hedef, kayit_kodu: 'ADY-0008' } } }),
+      ),
+    ).toBe(404);
+    await api.POST('/crm/eposta/gonder', {
+      params: { header: { 'Idempotency-Key': 'taslak-1' } },
+      body: { ...tanitim('ADY-0001', { kitle: 'mali-musavir' }), metinler },
+    });
+    expect(await taslakOku()).toEqual({ alanlar: {}, metinler: {} });
   });
 });

@@ -306,6 +306,8 @@ paths:
     $ref: ./paths/crm.yaml#/destek_rapor
   /crm/eposta/imza:
     $ref: ./paths/crm.yaml#/eposta_imza
+  /crm/eposta/taslak:
+    $ref: ./paths/crm.yaml#/eposta_taslak
   /crm/eposta/secenekler:
     $ref: ./paths/crm.yaml#/eposta_secenekler
   /crm/eposta/onizle:
@@ -1065,6 +1067,10 @@ components:
       $ref: ./schemas/crm.yaml#/CrmEpostaIstegi
     CrmEpostaEki:
       $ref: ./schemas/crm.yaml#/CrmEpostaEki
+    CrmEpostaMetinleri:
+      $ref: ./schemas/crm.yaml#/CrmEpostaMetinleri
+    CrmEpostaTaslagi:
+      $ref: ./schemas/crm.yaml#/CrmEpostaTaslagi
     CrmEpostaOnizleme:
       $ref: ./schemas/crm.yaml#/CrmEpostaOnizleme
     CrmEpostaGonderimi:

@@ -337,6 +337,9 @@ YOLLAR = [
     ("GET", r"crm/eposta/secenekler", uc(eposta.secenekler)),
     ("POST", r"crm/eposta/onizle", uc(eposta.onizle, govdeli=True)),
     ("POST", r"crm/eposta/gonder", eposta_gonder),
+    # Taslak kullanıcıya ve kayda özeldir. Ekran her değişiklikten sonra kaydeder.
+    ("GET", r"crm/eposta/taslak", uc(eposta.taslak_getir, sorgu=("tur", "kayit_turu", "kayit_kodu", "teklif_kodu"))),
+    ("PUT", r"crm/eposta/taslak", uc(eposta.taslak_yaz, govdeli=True)),
     # Kullanıcı yalnız kendi imzasını okur ve değiştirir.
     ("GET", r"crm/eposta/imza", uc(eposta.imza_getir)),
     ("PUT", r"crm/eposta/imza", uc(eposta.imza_yaz, govdeli=True)),

@@ -512,6 +512,7 @@ Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 | `SP CRM Kur` | Bir dövizin Türk lirası karşılığı. Her projenin kendi kuru vardır. Bu tabloyu yönetici doldurur. |
 | `SP Eposta Ayarlari` | E-posta gönderim ayarları. Her projenin bir kaydı vardır. Gizli anahtarlar şifreli durur. |
 | `SP Eposta Gonderimi` | Her e-posta gönderiminin durumu, projesi ve tekrar önleme anahtarı. |
+| `SP Eposta Taslagi` | Kullanıcının bir kayda yazdığı e-postanın taslağı. Taslağı yalnız yazan kullanıcı görür. |
 | `SP Destek SLA` | Projenin önceliğe göre çözüm süresi. Her proje yalnız kendi kuralını okur. |
 | `SP CRM Bildirim` | Uygulama içi bildirim ve görev hatırlatması. |
 | `SP CRM Denetim` | CRM denetim kaydı: kim, ne zaman, ne yaptı. Yalnız eklenir. |
@@ -638,6 +639,7 @@ Ayarlar da projeye aittir. Proje oturumdan gelir. Kullanıcı istekte proje gön
 | Gönderim hesabı | `Email Account`, `sp_proje` alanı | Bir proje başka projenin hesabıyla e-posta gönderemez. |
 | Posta kutusu ve takvim istemcisi | `SP Eposta Ayarlari` kaydındaki dört `Connected App` bağı | Kullanıcının bağlantısı kendi projesinin istemcisiyle kurulur. |
 | E-posta gönderimi | `SP Eposta Gonderimi`, `proje` alanı | Mailgun bildirimi yalnız imzasını doğrulayan projenin gönderimini değiştirir. |
+| E-posta taslağı | `SP Eposta Taslagi`, `proje` alanı | Taslak kullanıcının, projesinin ve kaydınındır. |
 | Hazır yanıt | `HD Saved Reply` ya da `Helpdesk Canned Response`, `sp_proje` alanı | Her proje yalnız kendi hazır yanıtlarını görür, değiştirir ve siler. |
 | Çözüm süresi kuralı | `SP Destek SLA`, `proje` alanı | Her proje yalnız kendi kuralını okur. |
 | Abonelik | `SP CRM Abonelik`, proje başına bir kayıt | Plan, kullanıcı sınırı, dönem ve bitiş günü projenindir. |
@@ -1236,6 +1238,26 @@ E-posta ayarları projeye aittir. Her projenin bir kaydı vardır. Kaydın adı 
 - "Email Account" kaydındaki imza ve alt yazı bu e-postalara eklenmez. İmzayı CRM yazar.
 - Kurum adının sonundaki sorumlu kodu müşteriye yazılmaz. Kural `musteriye_kurum_adi` işlevindedir.
 
+Kullanıcı metni e-postanın üstünde değiştirir. Kuralı şudur:
+
+- Değişebilen her metin HTML gövdede `data-metin` özniteliği taşır. Özniteliğin değeri metnin anahtarıdır.
+- İstek değişen metinleri `metinler` alanında taşır. Anahtarı olmayan metin hazır metindir.
+- Boş metnin yerine hazır metin yazılır. HTML etiketleri düz yazı olur.
+- Konu en çok 120, giriş ve kapanış en çok 1.200, öteki metinler en çok 400 karakterdir.
+- `duzenleme_html` düzenleme ekranının belgesidir. Yalnız bu belgede imzanın boş satırları da çizilir.
+- Değiştirilebilen metinleri `data-metin` özniteliği işaretler. Müşteriye giden `html` bu işareti taşımaz.
+- Ekran taslağı `GET` ve `PUT /crm/eposta/taslak` uçlarıyla okur ve kaydeder. E-posta gidince sunucu taslağı siler.
+- Önizleme `kaynak_izi` değerini verir. Alıcı, yanıt adresi ya da teklif değişince bu değer de değişir.
+- Ekran gönderirken gördüğü `kaynak_izi` değerini yollar. Değer eskiyse sunucu göndermez ve 409 `onizleme-eski` döner.
+- Aynı `Idempotency-Key` değişen bir metinle gelirse sunucu göndermez. Yanıt 409 `onceki-gonderildi` olur.
+- İki şablon aynı çıktıyı verir: `crm/eposta_sablonu.py` ve örnek API'nin şablonu. Beklenen çıktı `crm/veri/sablon_eslik.json` dosyasındadır.
+- Şablonu değiştirince `node sales_partner_core/crm/veri/eslik_uret.mjs frontend` komutunu çalıştırın.
+
+Logo e-postanın içine SVG olarak gömülür. Dışarıdan resim yüklenmez.
+
+- SVG göstermeyen posta programında logo renkli yazı olarak görünür. Gmail ve Outlook böyledir.
+- Çizim ve yazı projenin `eposta.json` dosyasındaki `logo` alanındadır.
+
 Projenin tasarımı projenin `eposta.json` dosyasındadır. `renk` ve `tasarim` alanları bu dosyada durur.
 
 | Proje | Tanıtım e-postasının tasarımı |
@@ -1296,12 +1318,13 @@ PDF'i `crm/eposta.py` dosyasındaki `pdf_uret` işlevi üretir:
 İmzanın kuralı şudur:
 
 - E-postanın ve teklif belgesinin imzası oturumdaki kullanıcınındır. Destek yanıtının imzası da aynıdır.
-- Ad ve e-posta adresi kullanıcının Frappe hesabından gelir.
-- Unvan ve telefon kullanıcının kendi imza kaydından gelir. Tablo `SP Kullanici Imzasi` tablosudur.
+- Ad, unvan, telefon ve görünen e-posta adresi kullanıcının kendi imza kaydından gelir. Tablo `SP Kullanici Imzasi` tablosudur.
+- Kullanıcı adını ya da e-posta adresini yazmadıysa Frappe hesabındaki değer kullanılır.
 - Kullanıcı unvanını ya da telefonunu yazmadıysa ayarlardaki ortak değer kullanılır. Ayar alanları `imza_unvani` ve `imza_telefonu` alanlarıdır.
-- Belgedeki e-posta adresi kullanıcının kendi adresidir. Ayardaki yanıt adresi belgeye yazılmaz.
+- İmzadaki e-posta adresi yalnız görünen adrestir. Gönderen ve yanıt adresi bundan etkilenmez.
+- Gönderen satırındaki ad imzadaki addır. Ayardaki yanıt adresi belgeye yazılmaz.
 - Uçlar `GET` ve `PUT /crm/eposta/imza` uçlarıdır. Formun şemasını `GET /crm/sema/eposta-imza` verir.
-- Unvan en çok 80, telefon en çok 40 karakterdir. Boş bırakılan alan ortak değere döner.
+- Ad ve unvan en çok 80, telefon en çok 40 karakterdir. İstekte olmayan alan değişmez. Boş gönderilen alan hazır değere döner.
 - Kullanıcı yalnız kendi imzasını okur ve değiştirir. Kaydın sahibi istekten değil oturumdan gelir.
 - Her rol kendi imzasını yazar. Muhasebe CRM kaydına yazamaz ama kendi imzasını yazar.
 - İmza `SP Kullanici Profili` kaydına yazılmaz. Profili olmayan kullanıcı da böylece imzasını yazar ve rolü değişmez.

@@ -16,6 +16,28 @@ import { frappeOturumu } from './oturumBilgisi';
 /** Frappe'deki e-posta hesabının adı. */
 const HESAP = 'Segika';
 
+/**
+ * E-posta taslakları bu tarayıcıda durur. Hazır Frappe CRM sitesinde taslak tablosu yoktur.
+ * Anahtar kullanıcının adresini taşır. Aynı tarayıcıdaki başka kullanıcı bu taslağı görmez.
+ */
+const TASLAK_ANAHTARI = 'sp-eposta-taslaklari';
+type Taslaklar = ReturnType<typeof crmDeposu>['eposta']['taslaklar'];
+function taslaklariOku(): Taslaklar {
+  try {
+    const deger: unknown = JSON.parse(localStorage.getItem(TASLAK_ANAHTARI) ?? '{}');
+    return typeof deger === 'object' && deger !== null ? (deger as Taslaklar) : {};
+  } catch {
+    return {};
+  }
+}
+export function taslaklariYaz(taslaklar: Taslaklar): void {
+  try {
+    localStorage.setItem(TASLAK_ANAHTARI, JSON.stringify(taslaklar));
+  } catch {
+    throw new ApiHatasi('taslak-yazilamadi', 'Bu tarayıcı yazdıklarınızı saklayamıyor.', 409);
+  }
+}
+
 /** Yerel motorun gönderen bilgisi. Örnek ayarların yerini alır. */
 export function epostaAyarla(): void {
   const { gonderenAdresi } = frappeAyari();
@@ -35,6 +57,7 @@ export function epostaAyarla(): void {
     surum: '1',
     gonderimler: [],
     imzalar: {},
+    taslaklar: taslaklariOku(),
   };
 }
 
