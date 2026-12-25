@@ -512,7 +512,10 @@ test.describe('Tema: canlı değişim', () => {
       const adet = await grafikler.count();
       for (let i = 0; i < adet; i += 1) {
         await grafikler.nth(i).evaluate((oge) => oge.scrollIntoView({ block: 'center' }));
-        await expect(grafikler.nth(i).locator('svg').first()).toBeAttached({ timeout: 20_000 });
+        // Kartın simgesi de svg'dir. Bu yüzden grafiğin kendi yazısı beklenir.
+        await expect(grafikler.nth(i).locator('svg text').first()).toBeAttached({
+          timeout: 20_000,
+        });
       }
       await durulmayiBekle(page);
       expect(await page.evaluate(() => document.fonts.check('16px Roboto')), 'Roboto yüklü').toBe(
