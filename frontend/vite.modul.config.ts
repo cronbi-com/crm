@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { girisKaynagi, statikParcalar } from './src/modul/derleme/girisKaynagi.ts';
 import { sohbetDosyalari } from './src/modul/derleme/sohbetDosyalari.ts';
 import { stilKapsamiEklentisi } from './src/modul/derleme/stilKapsami.ts';
 
@@ -46,14 +47,11 @@ function modulGirisi(): Plugin {
        * Giriş dosyasının adı değişmez. Gövdenin ve stilin adında içerik özeti vardır.
        * Tembel parçalar gövdeyi kendi özetli adıyla içe aktarır. Böylece gövde bir kez yüklenir.
        */
-      const giris = [
-        `import { crmModulunuBagla as bagla } from './${govde.fileName}';`,
-        `const stilAdresi = new URL('./${stil.fileName}', import.meta.url).href;`,
-        'export function crmModulunuBagla(oge, secenekler) {',
-        '  return bagla(oge, { ...secenekler, stilAdresi });',
-        '}',
-        '',
-      ].join('\n');
+      const giris = girisKaynagi(
+        govde.fileName,
+        stil.fileName,
+        statikParcalar(paket, govde.fileName),
+      );
       this.emitFile({ type: 'asset', fileName: `${GIRIS_ADI}.js`, source: giris });
       for (const dosya of sohbet.dosyalar) this.emitFile({ type: 'asset', ...dosya });
       // Sürüm giriş dosyasının özetidir. Gövde ya da stil değişince sürüm de değişir.

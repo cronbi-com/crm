@@ -84,6 +84,7 @@ export const sorguAnahtari = {
   crmEpostaSecenekleri: () => ['crm', 'eposta-secenekleri'] as const,
   /** E-posta önizlemesi. Anahtar isteğin kendisini taşır. Böylece eski önizleme yenisini ezmez. */
   crmEpostaOnizleme: (istek: string) => ['crm', 'eposta-onizleme', istek] as const,
+  crmEpostaTaslagi: (hedef: string) => ['crm', 'eposta-taslagi', hedef] as const,
   crmEpostaAyarlari: () => ['crm', 'eposta-ayarlari'] as const,
   crmArama: (q: string) => ['crm', 'arama', q] as const,
   crmEkler: (tur: string, kod: string) => ['crm', 'ekler', tur, kod] as const,
@@ -104,7 +105,6 @@ export const sorguAnahtari = {
   crmDestekRaporu: () => ['crm', 'destek', 'rapor'] as const,
   crmDenetimKaydi: (eylem: string | null, kullanici: string | null, sayfa: number) =>
     ['crm', 'denetim-kaydi', eylem, kullanici, sayfa] as const,
-  crmEpostaImzasi: () => ['crm', 'eposta-imzasi'] as const,
   /** Kullanıcının e-posta ve takvim bağlantıları. */
   crmBaglantilar: () => ['crm', 'baglantilar'] as const,
   crmTelefonTakvimi: () => ['crm', 'telefon-takvimi'] as const,

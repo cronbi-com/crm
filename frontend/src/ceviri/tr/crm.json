@@ -328,7 +328,17 @@
     "sorumluYardimi": "Müşteri satın alırsa hakediş bu kişiye yazılır.",
     "sorumluDegisti": "Satış temsilcisini değiştirdiniz.",
     "ihtiyac": "Adayın ihtiyacı şu: {{ihtiyac}}",
-    "aramayin": "Müşteri aranmak istemiyor. Bu müşteriyi aramayın."
+    "aramayin": "Müşteri aranmak istemiyor. Bu müşteriyi aramayın.",
+    "bilgi": {
+      "kaynak": "Nereden geldi",
+      "eksikler": "Adayın {{liste}} henüz yazılmadı.",
+      "eksik": {
+        "telefon": "telefonu",
+        "eposta": "e-postası",
+        "kurum": "çalıştığı kurum",
+        "ihtiyac": "ihtiyacı"
+      }
+    }
   },
   "alan": {
     "kurum": "Kurum",
@@ -347,7 +357,7 @@
   },
   "oneriler": {
     "baslik": "Sıradaki adımlar",
-    "kaynak": "Bu adımları kural önerir. Yapay zekâ kullanılmaz."
+    "kaynak": "Sistem bu adımları kaydın durumuna bakarak önerir."
   },
   "gorevler": {
     "baslik": "Görevler",
@@ -1004,7 +1014,6 @@
     "alici": "E-posta {{ad}} adlı kişiye gidecek. Adresi {{adres}}.",
     "gonderen": "Gönderen {{gonderen}} olacak.",
     "yanit": "Alıcının yanıtı {{adres}} adresine gelecek.",
-    "onizlemeBasligi": "Önizleme",
     "konu": "Konu: {{konu}}",
     "onizlemeCercevesi": "E-postanın önizlemesi",
     "onizlemeIpucu": "Devamını görmek için kutunun içini kaydırın.",
@@ -1012,8 +1021,6 @@
     "belgeBasligi": "Ekteki teklif belgesi",
     "belgeCercevesi": "Teklif belgesinin önizlemesi",
     "belgeAciklama": "Sunucu bu belgeyi PDF yapar ve e-postaya ekler.",
-    "metinBasligi": "Metni değiştirin ve gönderin",
-    "metinAciklama": "Metni değiştirmek zorunda değilsiniz. Hazır metin önizlemede yazıyor.",
     "gonder": "E-postayı gönderin",
     "gonderildi": "Bu e-postayı gönderdiniz. Yeniden göndermek için sayfayı yeniden açın.",
     "hazirDegil": "E-posta gönderimi hazır değil",
@@ -1047,13 +1054,64 @@
         "diger": "Diğer ayarlar"
       }
     },
-    "imza": {
-      "duzenle": "İmzanızı düzenleyin",
-      "baslik": "İmzanız",
-      "aciklama": "İmzanız e-postanın ve teklif belgesinin altında yazar. Adınız ve e-posta adresiniz hesabınızdan gelir.",
-      "kaydet": "İmzayı kaydedin",
-      "kaydedildi": "İmzanızı kaydettiniz."
-    }
+    "sablonBasligi": "E-posta",
+    "konuEtiketi": "Konu",
+    "duzenlemeCercevesi": "E-postanın metni. Yazıları buradan değiştirebilirsiniz.",
+    "kip": {
+      "etiket": "Görünüm",
+      "duzenleme": "Düzenleme",
+      "onizleme": "Önizleme",
+      "yardim": "Değiştirmek istediğiniz yazıya dokunun ve yazın. İmzanızı da böyle değiştirebilirsiniz.",
+      "imzaYardimi": "Burada yalnız imzanızı değiştirebilirsiniz. İmzanızdaki satıra dokunun ve yazın."
+    },
+    "kayit": {
+      "bos": "Yazdıklarınız kendiliğinden kaydedilir.",
+      "kaydediliyor": "Kaydediliyor…",
+      "kaydedildi": "Yazdıklarınız kaydedildi.",
+      "hata": "Son değişikliğiniz kaydedilmedi",
+      "baglanti": "Sunucuya ulaşamadık. Bağlantınızı kontrol edin.",
+      "yenidenDene": "Yeniden kaydedin",
+      "gonderilmedi": "Son değişikliğiniz kaydedilmedi. Bu yüzden e-postayı göndermedik."
+    },
+    "tamEkran": {
+      "ac": "Tam ekran önizleyin",
+      "baslik": "Tam ekran önizleme",
+      "cihaz": "Cihaz",
+      "telefon": "Telefon",
+      "tablet": "Tablet",
+      "dizustu": "Dizüstü",
+      "yon": "Ekranın yönü",
+      "dikey": "Dikey",
+      "yatay": "Yatay",
+      "sahne": "Seçilen cihazda e-posta",
+      "dizustuYonu": "Dizüstü bilgisayarın ekranı hep yataydır.",
+      "kaydirin": "Bu ekran telefonunuza sığmıyor. Sağını görmek için kaydırın."
+    },
+    "secenekler": {
+      "ac": "İçeriği seçin",
+      "baslik": "E-postanın içeriği",
+      "aciklama": "Kime yazdığınızı ve e-postada hangi bölümlerin olacağını seçin.",
+      "uygula": "Seçimleri uygulayın"
+    },
+    "metin": {
+      "slogan": "Slogan",
+      "selam": "Selamlama",
+      "giris": "Giriş metni",
+      "kapanis": "Kapanış metni",
+      "baslik": "Kartın başlığı",
+      "metin": "Metin",
+      "dugme": "Düğmenin yazısı",
+      "baglanti": "Bağlantının yazısı",
+      "ad": "Ürünün adı",
+      "imzaAd": "İmzanızdaki ad",
+      "imzaUnvan": "İmzanızdaki unvan",
+      "imzaTelefon": "İmzanızdaki telefon",
+      "imzaEposta": "İmzanızdaki e-posta adresi"
+    },
+    "hazirMetneDon": "Hazır metne dönün",
+    "metniGeriGetir": "Yazdıklarımı geri getirin",
+    "gonderimBasligi": "Gönderim",
+    "hazirDegilAciklama": "Metni şimdiden düzenleyebilirsiniz. Yazdıklarınız kaydedilir."
   },
   "aktarim": {
     "disaAktar": "Listeyi dışa aktarın",

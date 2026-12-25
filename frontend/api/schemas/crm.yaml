@@ -2242,6 +2242,33 @@ CrmEpostaIstegi:
       description: Tür teklifse gönderilecek teklifin kodu.
     alanlar:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+    metinler:
+      $ref: ../openapi.yaml#/components/schemas/CrmEpostaMetinleri
+    kaynak_izi:
+      type: string
+      description: >-
+        Kullanıcının gördüğü önizlemenin `kaynak_izi` değeri. Yalnız gönderimde kullanılır. Alıcı ya da
+        teklif bu arada değiştiyse sunucu e-postayı göndermez ve 409 döner.
+CrmEpostaMetinleri:
+  type: object
+  description: >-
+    Kullanıcının şablonun üstünde değiştirdiği metinler. Anahtar, `duzenleme_html` içindeki
+    `data-metin` özniteliğinin değeridir. Boş metnin yerine hazır metin yazılır. Tanınmayan anahtar yok sayılır.
+  additionalProperties:
+    type: string
+CrmEpostaTaslagi:
+  type: object
+  description: >-
+    Kullanıcının bir kayda yazdığı e-postanın taslağı. Taslak kullanıcıya ve kayda özeldir. Taslak
+    yoksa iki alan da boştur.
+  required:
+    - alanlar
+    - metinler
+  properties:
+    alanlar:
+      $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+    metinler:
+      $ref: ../openapi.yaml#/components/schemas/CrmEpostaMetinleri
 CrmEpostaEki:
   type: object
   description: E-postanın eki.
@@ -2264,18 +2291,24 @@ CrmEpostaOnizleme:
   description: Gönderilecek e-postanın önizlemesi. Metni ve HTML gövdeyi sunucu hazırlar.
   required:
     - konu
+    - konu_anahtari
     - alici_adi
     - alici_adresi
     - gonderen
     - yanit_adresi
     - html
+    - duzenleme_html
     - duz_metin
     - ekler
     - belge_html
+    - kaynak_izi
   properties:
     konu:
       type: string
       description: Konu satırı.
+    konu_anahtari:
+      type: string
+      description: Konu satırının `metinler` içindeki anahtarı.
     alici_adi:
       type: string
       description: Alıcının adı.
@@ -2291,6 +2324,11 @@ CrmEpostaOnizleme:
     html:
       type: string
       description: E-postanın HTML gövdesi. Ekran bu gövdeyi yalıtılmış çerçevede gösterir.
+    duzenleme_html:
+      type: string
+      description: >-
+        Düzenleme ekranının HTML gövdesi. Aynı e-postadır. Değiştirilebilen metinler `data-metin` ile
+        işaretlenir ve imzanın boş satırları da çizilir.
     duz_metin:
       type: string
       description: E-postanın düz metin sürümü.
@@ -2304,6 +2342,11 @@ CrmEpostaOnizleme:
         - type: string
         - type: 'null'
       description: Ekteki teklif belgesinin HTML önizlemesi. Ek yoksa boştur.
+    kaynak_izi:
+      type: string
+      description: >-
+        Alıcının, yanıt adresinin ve teklifin özeti. Kullanıcının yazdığı metinler bu değeri
+        değiştirmez.
 CrmEpostaGonderimi:
   type: object
   description: Bir e-posta gönderiminin kaydı.
@@ -3761,7 +3804,9 @@ CrmOdemeKarari:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmEpostaImzasi:
   type: object
-  description: Oturumdaki kullanıcının e-posta ve teklif imzası. Ad ve e-posta kullanıcı hesabından gelir.
+  description: >-
+    Oturumdaki kullanıcının e-posta ve teklif imzası. Kullanıcı adını ya da e-postasını yazmadıysa
+    hesabındaki değer gelir.
   required:
     - ad
     - eposta
@@ -3770,10 +3815,10 @@ CrmEpostaImzasi:
   properties:
     ad:
       type: string
-      description: Kullanıcının adı.
+      description: İmzadaki ad ve soyad.
     eposta:
       type: string
-      description: Kullanıcının e-posta adresi.
+      description: İmzada görünen e-posta adresi. Gönderen ve yanıt adresi bundan etkilenmez.
     unvan:
       type: string
       description: İmzadaki unvan. Örneğin satış danışmanı.
@@ -3782,7 +3827,7 @@ CrmEpostaImzasi:
       description: İmzadaki telefon.
 CrmEpostaImzaGuncelleme:
   type: object
-  description: İmzanın değişebilen alanları.
+  description: İmzanın değişen alanları. İstekte olmayan alan değişmez. Boş alan hazır değere döner.
   required:
     - alanlar
   properties:

@@ -113,10 +113,21 @@ export function crmModulunuBagla(
       ? kopruGecmisiOlustur(secenekler.gezinme, { yoluKapat })
       : createBrowserHistory();
     temizlikler.push(() => gecmis.destroy());
+    const sorguIstemcisi = sorguIstemcisiOlustur();
+    temizlikler.push(() => sorguIstemcisi.clear());
     const yonlendirici = modulYonlendiricisiOlustur({
       tabanYol: secenekler.tabanYol,
       ortaklikYolu: secenekler.ortaklikYolu,
       gecmis,
+      crmSayfasiAcilirken: (adresKimligi, parametreler) => {
+        // Hata burada yutulur. Ekran aynı dosyayı kendisi de ister ve hatayı gösterir.
+        void import('@/ozellik/crm').catch(() => undefined);
+        void import('@/ozellik/crm/onYukle')
+          .then(({ crmOnYukle }) => {
+            if (!kaldirildi) crmOnYukle(sorguIstemcisi, adresKimligi, parametreler);
+          })
+          .catch(() => undefined);
+      },
     });
     // Düz bağlantılar da yönlendiriciden geçer. Tarayıcı sayfayı yeniden yüklemez.
     temizlikler.push(
@@ -135,9 +146,6 @@ export function crmModulunuBagla(
       const pencere = belge.defaultView as (Window & { __TSR_ROUTER__?: unknown }) | null;
       if (pencere?.__TSR_ROUTER__ === yonlendirici) delete pencere.__TSR_ROUTER__;
     });
-
-    const sorguIstemcisi = sorguIstemcisiOlustur();
-    temizlikler.push(() => sorguIstemcisi.clear());
 
     const baglam: ModulBaglami = {
       ornekVeri: secenekler.ornekVeri === true,

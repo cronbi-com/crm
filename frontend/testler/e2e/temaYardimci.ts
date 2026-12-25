@@ -64,7 +64,8 @@ export async function yuzeyleriOrnekle(
 }
 
 /** Belge önizlemeleri. Teklif belgesi ve e-posta önizlemesi kâğıttır, her temada açık kalır. */
-export const BELGE_ONIZLEMELERI = '[class*="epostaKutusu"], [class*="belgeKutusu"]';
+export const BELGE_ONIZLEMELERI =
+  '[class*="kagit"], [class*="epostaKutusu"], [class*="belgeKutusu"]';
 
 /** Karanlık temada bir yüzeyin en büyük parlaklığı. Karanlık temanın en açık yüzeyi bunun altındadır. */
 export const KARANLIK_YUZEY_SINIRI = 0.12;

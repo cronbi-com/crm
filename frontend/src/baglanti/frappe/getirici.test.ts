@@ -99,6 +99,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   sessionStorage.clear();
+  localStorage.clear();
 });
 
 describe('Frappe getiricisi', () => {
@@ -348,6 +349,21 @@ describe('Frappe getiricisi', () => {
       expect(iletiler).toEqual([]);
       expect((await kurVeGonder()).durum).toBe(202);
       expect(iletiler[0]).toMatchObject({ recipients: 'baska@ornek.test' });
+    });
+
+    it('taslağı bu tarayıcıda saklar, e-posta gidince siler', async () => {
+      const iletiler = postaSunucusu({ name: 'ileti-1', emails_not_sent_to: '' });
+      const iste = await kur();
+      const { tur, kayit_turu, kayit_kodu } = istek;
+      const adres = `/crm/eposta/taslak?${new URLSearchParams({ tur, kayit_turu, kayit_kodu }).toString()}`;
+      expect((await iste('GET', adres)).govde).toEqual({ alanlar: {}, metinler: {} });
+      const metinler = { selam: 'Merhaba,' };
+      expect((await iste('PUT', '/crm/eposta/taslak', { ...istek, metinler })).durum).toBe(200);
+      expect((await iste('GET', adres)).govde).toMatchObject({ metinler });
+      expect(yazilan).toEqual([]);
+      expect((await kurVeGonder()).durum).toBe(202);
+      expect(iletiler).toHaveLength(1);
+      expect((await iste('GET', adres)).govde).toEqual({ alanlar: {}, metinler: {} });
     });
 
     it('gönderen adresi tanımlı değilse göndermez', async () => {

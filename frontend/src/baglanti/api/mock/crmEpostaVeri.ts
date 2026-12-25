@@ -14,9 +14,26 @@ export interface EpostaKarti {
   sayiCumlesi?: string;
 }
 
+export type ImzaAlani = 'ad' | 'unvan' | 'telefon' | 'eposta';
+export interface EpostaTaslagi {
+  alanlar: Record<string, unknown>;
+  metinler: Record<string, string>;
+}
+
 export const EN_COK_KART = 3;
 export const SITE_ADRESI = 'https://www.segika.com';
-export const LOGO_ADRESI = `${SITE_ADRESI}/gorsel/eposta/segika-logo.png`;
+/** Segika logosu. Çizim koda gömülüdür. SVG göstermeyen e-posta programında `yazi` görünür. */
+export const LOGO = {
+  en: 140,
+  boy: 40,
+  kutu: '0 0 291 83',
+  cizim:
+    '<path fill="#000000" d="M154.6 0.6C155.6 0.8 157 0.8 157.9 1.2C163.5 3.9 163.2 11.1 157.9 13.8C157 14.3 155.4 14.3 154.5 14.5C153.4 14.3 152.1 14.3 151.1 13.9C145.3 11.5 145.5 4.1 150.9 1.3C151.9 0.7 153.6 0.8 154.6 0.6ZM170.5 5.2L183.3 5.2L183.3 35.6C186.1 33.8 193.9 22.4 196.4 19L212 19.4L194.6 40.5L212.3 61.6L196.5 61.4C193.6 57.8 186.3 46.4 183.3 44.4L183.2 61.5L170.6 61.5L170.5 5.2ZM40.4 23L26.2 23.1C24.9 15.6 13.8 16.3 14.9 23.1C15.1 24.3 15.3 25 16.2 25.9C18.2 27.8 20.9 28.3 23.4 29.2C31.6 32.2 41.1 35.4 41 45.9C40.9 68.2 0.5 67.2 1 45.4L14.8 45.8C16.6 56.7 32.3 50.2 26.1 43.4C24.3 41.4 21.3 40.6 18.9 39.8C10 37 1 34.1 1 23.1C0.9 6.6 23.3 3.4 34.4 11.3C36.2 12.6 37.6 14.5 38.8 16.4C40 18.2 40 20.9 40.4 23ZM88.8 43.6L59.7 43.5C59.8 44.5 59.8 45.8 60.2 46.6C61.8 50.6 67.1 52.7 71.1 50.8C72.6 50.2 73.6 48.8 74.5 47.5L88.1 47.4C87.8 49.8 86.5 51.6 85.2 53.6C80.8 60.5 71.1 63.5 63.1 61.9C62.5 61.8 62 61.4 61.4 61.1C56.2 59.4 52.2 56.6 49.2 51.9C48.5 50.8 48.3 49 47.9 47.8C46.6 43.7 46.1 38.4 47.2 34.1C50.1 22.6 59.6 17.9 70.9 18.9C73.6 19.2 77 19.7 79.4 21.2C83.7 23.9 86.5 28 88.1 32.8C89.2 36 89.6 40.2 88.8 43.6ZM125.1 24.1L125.2 19.2L138.6 19.1C137.7 29.2 138.4 40.7 138.4 50.9C138.4 56.2 138.8 61.8 137.9 67.1C137.8 67.8 137.3 68.4 137.1 69C134.9 76.8 128.2 81.8 120.1 82.5C118.1 82.7 116.1 82.3 114.1 82.2C107.8 81.8 99.9 78.9 97.1 72.7C96.1 70.5 95.7 68.3 94.8 66.1L107.8 65.9C108.7 67.4 109.6 69 111.1 69.8C115.9 72.6 122.4 71.2 124.8 66.1C125.8 64 125.5 59 125.3 56.6C123 56.8 118.7 64.1 108.1 61.9C107 61.7 105.6 60.8 104.6 60.3C85.4 50 92.2 14 116.9 19.1C121.4 20 122.7 23.2 125.1 24.1ZM246.9 25.1L246.8 19L260 19L259.8 61.5L247 61.6L246.7 56.1C245.9 56.5 245.5 57.2 244.8 57.9C242.5 60 239.6 61.2 236.6 61.8C232.9 62.6 229.4 62.1 226.1 60.3C225.7 60 225.1 60.1 224.6 59.8C223.1 58.8 221.4 57.3 220.2 55.9C214.5 49.2 213.8 38.9 216.8 30.9C217 30.3 217 29.7 217.2 29.1C217.9 27.8 218.9 26.6 219.8 25.4C220.8 23.8 222.4 22.1 224.1 21.1C226.5 19.8 229 19.2 231.7 18.9C238.5 18 242.4 20.1 246.9 25.1ZM161 19L160.9 61.6L148.2 61.6L147.9 19L161 19ZM59.7 36.2L76.1 36.2C75.8 35 75.5 33.5 74.9 32.4C71.7 26.5 61.3 27.7 59.7 36.2ZM237.5 29.8C226.2 31.3 225.4 44.6 233.4 49.8C234.4 50.4 236.3 50.5 237.5 50.9C238.6 50.5 240.6 50.4 241.6 49.8C243.3 48.8 245 47.2 245.9 45.4C247.6 42 246.8 35 243.9 32.3C242 30.7 239.9 30.2 237.5 29.8ZM114 30.1C104.4 32.8 104.3 48.1 113.9 50.2C115.3 50.6 116.2 50.9 117.7 50.4C128 48.2 127.4 32.8 119.1 30.3C117.4 29.8 115.7 29.9 114 30.1Z"/><path fill="#2cbc63" d="M279.8 43C290.1 42.9 294.4 55.9 285.4 61.1C285 61.3 284.8 61.8 284.4 61.9C283.6 62.2 282.5 62.2 281.6 62.3C273.4 63.6 268.1 54.3 272.8 47.1C273.3 46.4 273.7 45.7 274.4 45.2C276 44.1 277.9 43.5 279.8 43Z"/>',
+  yazi: [
+    { metin: 'Segika', renk: '#000000' },
+    { metin: '.', renk: '#2cbc63' },
+  ],
+};
 export const KAYIT_ADRESI = 'https://app.segika.com/register';
 export const TALEP_TESEKKURU = 'Segika hakkında bilgi istediğiniz için teşekkür ederiz.';
 export const OLCEK_KAYNAGI =
@@ -212,6 +229,8 @@ export interface EpostaGonderimKaydi {
   cumle: string;
   zaman: string;
   anahtar: string | null;
+  /** Alıcı, konu ve metin. Aynı anahtarla gelen isteğin aynı e-posta olduğu bununla anlaşılır. */
+  icerik?: string;
 }
 
 export interface EpostaDurumu {
@@ -222,7 +241,9 @@ export interface EpostaDurumu {
   surum: string;
   gonderimler: EpostaGonderimKaydi[];
   /** Kullanıcıların kendi imzaları. Anahtar kullanıcının e-posta adresidir. */
-  imzalar: Record<string, { unvan: string; telefon: string }>;
+  imzalar: Record<string, Partial<Record<ImzaAlani, string>>>;
+  /** E-posta taslakları. Anahtar kullanıcıyı, kaydı ve teklifi taşır. */
+  taslaklar: Record<string, EpostaTaslagi>;
 }
 
 /** İstoç'un örnek kurulumu: gönderim Frappe'nin "Mailgun" adlı e-posta hesabıyla yapılır. */
@@ -258,6 +279,7 @@ function istocBaslangici(): EpostaDurumu {
     surum: '1',
     gonderimler: [],
     imzalar: {},
+    taslaklar: {},
   };
 }
 
@@ -302,6 +324,7 @@ function segikaBaslangici(): EpostaDurumu {
       },
     ],
     imzalar: {},
+    taslaklar: {},
   };
 }
 
@@ -317,6 +340,7 @@ function bosBaslangic(): EpostaDurumu {
     surum: '1',
     gonderimler: [],
     imzalar: {},
+    taslaklar: {},
   };
 }
 

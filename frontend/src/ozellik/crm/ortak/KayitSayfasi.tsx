@@ -85,7 +85,7 @@ export function KayitSayfasi({
 }
 
 /**
- * Sıradaki adımlar. Adımları sunucudaki kural önerir. Yapay zekâ kullanılmaz ve bu açıkça yazar.
+ * Sıradaki adımlar. Adımları sunucudaki kural önerir, yapay zekâ kullanılmaz. Ekran öneriyi sistemin yaptığını yazar.
  * Adım bir işlem yapmaz. Yalnız yol gösterir.
  */
 export function Oneriler({ oneriler }: { oneriler: readonly Oneri[] }) {

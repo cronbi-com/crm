@@ -547,7 +547,7 @@ test.describe('Tema: canlı değişim', () => {
   }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak', genislik: MASAUSTU });
-    const kutu = page.locator('[class*="epostaKutusu"]').first();
+    const kutu = page.locator('[class*="kagit"]').first();
     await expect(kutu).toBeVisible({ timeout: 15_000 });
     const stil = await kutu.evaluate((oge) => {
       const s = getComputedStyle(oge);

@@ -1,5 +1,4 @@
 import { useNavigate, useParams } from '@tanstack/react-router';
-import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
@@ -8,7 +7,6 @@ import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
-import { TarihMetni } from '@/katalog/TarihMetni';
 import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
@@ -24,26 +22,12 @@ import {
   SECILEBILIR_ADAY_DURUMLARI,
 } from '../ortak/model';
 import { NotGunlugu } from '../ortak/NotGunlugu';
-import { Bilgiler, Bolum, Iletisim, IsBilgisi } from '../ortak/parcalar';
+import { Bolum, Iletisim, IsBilgisi } from '../ortak/parcalar';
 import type { Aday } from '../sorgular';
+import { AdayBilgileri } from './AdayBilgileri';
 import { DurumSecici } from './DurumSecici';
 import { useAday, type AdayModeli } from './useAday';
 import { useRandevuBaglantisi, type RandevuBaglantisiModeli } from './useRandevuBaglantisi';
-
-function kaynakAdi(t: TFunction, kaynak: Aday['kaynak']): string {
-  switch (kaynak) {
-    case 'web-formu':
-      return t('crm:kaynak.webFormu');
-    case 'tavsiye':
-      return t('crm:kaynak.tavsiye');
-    case 'fuar':
-      return t('crm:kaynak.fuar');
-    case 'telefon':
-      return t('crm:kaynak.telefon');
-    case 'diger':
-      return t('crm:kaynak.diger');
-  }
-}
 
 /** Randevu bağlantısının adresi ve sonucu. Bağlantı kopyalanmadan önce bölüm boştur. */
 function RandevuBaglantisi({ model }: { model: RandevuBaglantisiModeli }) {
@@ -77,6 +61,8 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
   const gezin = useNavigate();
   const [donusumAcik, setDonusumAcik] = useState(false);
   const randevu = useRandevuBaglantisi(aday.kod);
+  const temsilciSecilir =
+    !model.donustu && model.izin.sorumluAtayabilir && model.sorumlular.length > 0;
 
   return (
     <>
@@ -101,51 +87,34 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
                 <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
               </Bolum>
             )}
-            {model.donustu ||
-            !model.izin.sorumluAtayabilir ||
-            model.sorumlular.length === 0 ? null : (
+            {/* Sıradaki adım en üstte durur. Kullanıcı önce ne yapacağını okur. */}
+            <Oneriler oneriler={model.oneriler} />
+
+            <AdayBilgileri
+              aday={aday}
+              telefon={model.aramayin ? null : model.telefon}
+              eposta={model.aramayin ? null : model.eposta}
+              temsilciGoster={!temsilciSecilir}
+            />
+
+            {temsilciSecilir ? (
               <Bolum baslik={t('crm:alan.sorumlu')}>
                 <MarkaliSecim
                   etiket={t('crm:aday.sorumluEtiketi')}
+                  gizliEtiket
                   value={aday.sahip_kodu}
                   disabled={model.durumBekliyor}
                   onChange={(deger) => model.sorumluDegistir(deger)}
                   options={model.sorumlular.map((s) => ({ value: s.kod, label: s.ad }))}
                 />
-                {!CRM_KIPI ? (
-                  <p className={stiller.ikincilCumle}>{t('crm:aday.sorumluYardimi')}</p>
-                ) : null}
                 {CRM_KIPI ? null : (
-                  <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
+                  <>
+                    <p className={stiller.ikincilCumle}>{t('crm:aday.sorumluYardimi')}</p>
+                    <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
+                  </>
                 )}
               </Bolum>
-            )}
-
-            <Bolum baslik={t('crm:aday.bilgilerBasligi')}>
-              <Bilgiler
-                bilgiler={[
-                  { etiket: t('crm:alan.kurum'), deger: aday.kurum_adi || t('crm:alan.yok') },
-                  { etiket: t('crm:alan.sorumlu'), deger: aday.sahip_adi },
-                  { etiket: t('crm:alan.telefon'), deger: aday.telefon ?? t('crm:alan.yok') },
-                  { etiket: t('crm:alan.eposta'), deger: aday.eposta ?? t('crm:alan.yok') },
-                  { etiket: t('crm:alan.kaynak'), deger: kaynakAdi(t, aday.kaynak) },
-                  { etiket: t('crm:alan.ihtiyac'), deger: aday.ihtiyac ?? t('crm:alan.yok') },
-                  { etiket: t('crm:alan.kayit'), deger: <TarihMetni deger={aday.kayit_tarihi} /> },
-                  {
-                    etiket: t('crm:alan.sonTemas'),
-                    deger: aday.son_temas_tarihi ? (
-                      <TarihMetni deger={aday.son_temas_tarihi} />
-                    ) : (
-                      t('crm:alan.sonTemasYok')
-                    ),
-                  },
-                  // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.
-                  ...aday.ozel_alanlar.map((alan) => ({ etiket: alan.etiket, deger: alan.deger })),
-                ]}
-              />
-            </Bolum>
-
-            <Oneriler oneriler={model.oneriler} />
+            ) : null}
 
             <DestekTalepleri
               talepler={model.destekTalepleri}

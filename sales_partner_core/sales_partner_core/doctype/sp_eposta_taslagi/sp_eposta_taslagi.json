@@ -1,0 +1,97 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:anahtar",
+ "creation": "2026-12-25 16:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "anahtar",
+  "kullanici",
+  "proje",
+  "tur",
+  "belge_turu",
+  "belge_adi",
+  "teklif",
+  "icerik"
+ ],
+ "fields": [
+  {
+   "fieldname": "anahtar",
+   "fieldtype": "Data",
+   "label": "Anahtar",
+   "length": 64,
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "label": "Kullanıcı",
+   "options": "User",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Proje",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "tur",
+   "fieldtype": "Data",
+   "label": "E-postanın türü",
+   "length": 20,
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "belge_turu",
+   "fieldtype": "Data",
+   "label": "Bağlı tablo",
+   "reqd": 1
+  },
+  {
+   "fieldname": "belge_adi",
+   "fieldtype": "Data",
+   "label": "Bağlı kayıt",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "teklif",
+   "fieldtype": "Data",
+   "label": "Teklif"
+  },
+  {
+   "fieldname": "icerik",
+   "fieldtype": "Long Text",
+   "label": "Taslağın içeriği (JSON)"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-25 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP Eposta Taslagi",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

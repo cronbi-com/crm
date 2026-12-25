@@ -139,7 +139,7 @@ class TestIstocTanitimTasarimi(GercekSiteTesti):
         html, metin = yanit["html"], yanit["duz_metin"]
         # Sıra: logo, slogan, giriş, kartlar, iki platform, kapanış, düğme, ikinci bağlantı, imza.
         sira = [
-            'src="https://thoptan.com/images/thoptan-logo.png"',
+            '<svg xmlns="http://www.w3.org/2000/svg" width="159" height="39"',
             ">connect to istoc.com</a>",
             "Size iki platformumuzu kısaca tanıtmak istiyoruz.",
             "Toptan alıcıyla doğrudan buluşun.",
@@ -149,7 +149,7 @@ class TestIstocTanitimTasarimi(GercekSiteTesti):
             "Küresel platformumuzdur.",
             "İki siteye aşağıdaki bağlantılardan bakabilirsiniz.",
             ">thoptan.com adresini açın</a>",
-            ">istoc.com adresini açın</a>",
+            ">istoc.com adresini açın</span></a>",
             "Bu e-postaları almak istemiyorsanız",
         ]
         yerler = [html.find(p) for p in sira]

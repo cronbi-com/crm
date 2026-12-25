@@ -2321,9 +2321,33 @@ export interface paths {
     get: operations['crmEpostaImzasiGetir'];
     /**
      * Kullanıcının imzasını kaydeder.
-     * @description Kullanıcı yalnız kendi unvanını ve telefonunu değiştirir. Alanları `eposta-imza` formunun şeması belirler.
+     * @description Kullanıcı yalnız kendi imzasını değiştirir: adını, unvanını, telefonunu ve görünen e-posta adresini. İstekte olmayan alan değişmez. Boş gönderilen alan hazır değere döner.
      */
     put: operations['crmEpostaImzasiKaydet'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/eposta/taslak': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının e-posta taslağını getirir.
+     * @description Taslak kullanıcıya ve kayda özeldir. Taslak yoksa iki alan da boş gelir.
+     */
+    get: operations['crmEpostaTaslagiGetir'];
+    /**
+     * Kullanıcının e-posta taslağını kaydeder.
+     * @description Ekran her değişiklikten sonra taslağı kaydeder. İki alan da boşsa taslak silinir. E-posta gönderilince sunucu taslağı siler.
+     */
+    put: operations['crmEpostaTaslagiKaydet'];
     post?: never;
     delete?: never;
     options?: never;
@@ -2382,7 +2406,7 @@ export interface paths {
     put?: never;
     /**
      * E-postayı gönderir.
-     * @description Sunucu e-postayı gönderim kuyruğuna alır ve kaydın geçmişine yazar. Tür teklifse teklif belgesi PDF olarak eklenir ve taslak teklif gönderildi olur. Aynı Idempotency-Key ile gelen ikinci istek yeni e-posta göndermez.
+     * @description Sunucu e-postayı gönderim kuyruğuna alır ve kaydın geçmişine yazar. Tür teklifse teklif belgesi PDF olarak eklenir ve taslak teklif gönderildi olur. Aynı Idempotency-Key ile gelen ikinci istek yeni e-posta göndermez. İkinci isteğin içeriği farklıysa 409 `onceki-gonderildi` döner. Alıcı ya da teklif önizlemeden sonra değiştiyse 409 `onizleme-eski` döner.
      */
     post: operations['crmEpostaGonder'];
     delete?: never;
@@ -7030,6 +7054,9 @@ export interface components {
       /** @description Tür teklifse gönderilecek teklifin kodu. */
       teklif_kodu?: string;
       alanlar: components['schemas']['CrmFormVerisi'];
+      metinler?: components['schemas']['CrmEpostaMetinleri'];
+      /** @description Kullanıcının gördüğü önizlemenin `kaynak_izi` değeri. Yalnız gönderimde kullanılır. Alıcı ya da teklif bu arada değiştiyse sunucu e-postayı göndermez ve 409 döner. */
+      kaynak_izi?: string;
     };
     /** @description E-postanın eki. */
     CrmEpostaEki: {
@@ -7040,10 +7067,21 @@ export interface components {
       /** @description Ekin ne olduğunu söyleyen cümle. */
       aciklama: string;
     };
+    /** @description Kullanıcının şablonun üstünde değiştirdiği metinler. Anahtar, `duzenleme_html` içindeki `data-metin` özniteliğinin değeridir. Boş metnin yerine hazır metin yazılır. Tanınmayan anahtar yok sayılır. */
+    CrmEpostaMetinleri: {
+      [key: string]: string;
+    };
+    /** @description Kullanıcının bir kayda yazdığı e-postanın taslağı. Taslak kullanıcıya ve kayda özeldir. Taslak yoksa iki alan da boştur. */
+    CrmEpostaTaslagi: {
+      alanlar: components['schemas']['CrmFormVerisi'];
+      metinler: components['schemas']['CrmEpostaMetinleri'];
+    };
     /** @description Gönderilecek e-postanın önizlemesi. Metni ve HTML gövdeyi sunucu hazırlar. */
     CrmEpostaOnizleme: {
       /** @description Konu satırı. */
       konu: string;
+      /** @description Konu satırının `metinler` içindeki anahtarı. */
+      konu_anahtari: string;
       /** @description Alıcının adı. */
       alici_adi: string;
       /** @description Alıcının e-posta adresi. */
@@ -7054,12 +7092,16 @@ export interface components {
       yanit_adresi: string;
       /** @description E-postanın HTML gövdesi. Ekran bu gövdeyi yalıtılmış çerçevede gösterir. */
       html: string;
+      /** @description Düzenleme ekranının HTML gövdesi. Aynı e-postadır. Değiştirilebilen metinler `data-metin` ile işaretlenir ve imzanın boş satırları da çizilir. */
+      duzenleme_html: string;
       /** @description E-postanın düz metin sürümü. */
       duz_metin: string;
       /** @description E-postanın ekleri. */
       ekler: components['schemas']['CrmEpostaEki'][];
       /** @description Ekteki teklif belgesinin HTML önizlemesi. Ek yoksa boştur. */
       belge_html: string | null;
+      /** @description Alıcının, yanıt adresinin ve teklifin özeti. Kullanıcının yazdığı metinler bu değeri değiştirmez. */
+      kaynak_izi: string;
     };
     /** @description Bir e-posta gönderiminin kaydı. */
     CrmEpostaGonderimi: {
@@ -7889,18 +7931,18 @@ export interface components {
       karar: 'onayla' | 'reddet';
       surum: components['schemas']['CrmSurum'];
     };
-    /** @description Oturumdaki kullanıcının e-posta ve teklif imzası. Ad ve e-posta kullanıcı hesabından gelir. */
+    /** @description Oturumdaki kullanıcının e-posta ve teklif imzası. Kullanıcı adını ya da e-postasını yazmadıysa hesabındaki değer gelir. */
     CrmEpostaImzasi: {
-      /** @description Kullanıcının adı. */
+      /** @description İmzadaki ad ve soyad. */
       ad: string;
-      /** @description Kullanıcının e-posta adresi. */
+      /** @description İmzada görünen e-posta adresi. Gönderen ve yanıt adresi bundan etkilenmez. */
       eposta: string;
       /** @description İmzadaki unvan. Örneğin satış danışmanı. */
       unvan: string;
       /** @description İmzadaki telefon. */
       telefon: string;
     };
-    /** @description İmzanın değişebilen alanları. */
+    /** @description İmzanın değişen alanları. İstekte olmayan alan değişmez. Boş alan hazır değere döner. */
     CrmEpostaImzaGuncelleme: {
       alanlar: components['schemas']['CrmFormVerisi'];
     };
@@ -12954,6 +12996,69 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmEpostaImzasi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmEpostaTaslagiGetir: {
+    parameters: {
+      query: {
+        /** @description E-postanın türü. */
+        tur: components['schemas']['CrmEpostaTuru'];
+        /** @description E-postanın bağlı olduğu kaydın türü. */
+        kayit_turu: components['schemas']['CrmKayitTuru'];
+        /** @description E-postanın bağlı olduğu kaydın kodu. */
+        kayit_kodu: string;
+        /** @description Tür teklifse teklifin kodu. */
+        teklif_kodu?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmEpostaTaslagi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmEpostaTaslagiKaydet: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmEpostaIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmEpostaTaslagi'];
         };
       };
       400: components['responses']['GecersizIstek'];

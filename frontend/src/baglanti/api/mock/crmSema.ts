@@ -784,7 +784,6 @@ function temelSema(
             default: false,
             'x-sira': 2,
           },
-          ...epostaMetinAlanlari(3),
           kartlar: cokluSecim(
             'Değer kartları',
             KARTLAR.map((k) => ({ kod: k.kod, ad: k.baslik })),
@@ -807,6 +806,7 @@ function temelSema(
         type: 'object',
         required: [],
         properties: {
+          ad: { type: 'string', title: 'Adınız ve soyadınız', maxLength: 80, 'x-sira': 0 },
           unvan: {
             type: 'string',
             title: 'Unvanınız',
@@ -820,6 +820,13 @@ function temelSema(
             maxLength: 40,
             'x-yardim': 'Örneğin: 0 (532) 000 00 00',
             'x-sira': 2,
+          },
+          eposta: {
+            type: 'string',
+            format: 'email',
+            title: 'İmzada görünen e-posta adresiniz',
+            maxLength: 120,
+            'x-sira': 3,
           },
         },
       };

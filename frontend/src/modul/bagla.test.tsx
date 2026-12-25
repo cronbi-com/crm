@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { istemciOlustur } from '@/baglanti/api/istemci';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
+import type { Oturum } from '@/baglanti/oturum';
+import { ornekOturum } from '@/test/sahteOturum';
 import { KLAVYE_OZNITELIGI } from '@/tasarim/odak';
 import { KAPSAM_AYLARI } from '@/uygulama/hooks/useKapsam';
 import { crmModulunuBagla } from './bagla';
@@ -11,6 +13,7 @@ import type { CrmModuluBaglantisi } from './secenekler';
 import { sahteKopru } from './test/sahteKopru';
 
 const BEKLEME = { timeout: 15_000 };
+const KISI_ADI = 'Selin Akın';
 const SUREN_ISLER = 'Süren işler';
 const baglantilar: CrmModuluBaglantisi[] = [];
 
@@ -64,6 +67,32 @@ describe('crmModulunuBagla', () => {
     expect(kap.querySelector('main')).toBeNull();
     expect(kap).toHaveClass('sp-crm-modulu');
     expect(document.querySelector('body > .sp-crm-modulu-katman')).not.toBeNull();
+  });
+
+  it('kişi sayfası açılırken izinleri ve kişiyi oturum yanıtını beklemeden bir kez ister', async () => {
+    const istekler: string[] = [];
+    vi.stubGlobal('fetch', async (istek: Request) => {
+      const yol = new URL(istek.url).pathname.replace(/^.*\/api\/v1/, '');
+      istekler.push(yol);
+      const { ornekYanit } = await import('./crmMock');
+      return (await ornekYanit(istek)) ?? new Response(null, { status: 404 });
+    });
+    let oturumuAc: (oturum: Oturum) => void = () => undefined;
+    const s = sahteKopru('/panel/crm/kisiler/KSI-0001', { kendiliginden: true });
+    await bagla(oge(), {
+      tabanYol: '/panel/crm',
+      gezinme: s.kopru,
+      oturum: () => new Promise<Oturum>((coz) => (oturumuAc = coz)),
+    });
+    await vi.waitFor(
+      () =>
+        expect(istekler).toEqual(expect.arrayContaining(['/crm/izinler', '/crm/kisiler/KSI-0001'])),
+      BEKLEME,
+    );
+    act(() => oturumuAc(ornekOturum('sahip')));
+    await screen.findByRole('heading', { level: 2, name: KISI_ADI }, BEKLEME);
+    expect(istekler.filter((yol) => yol === '/crm/kisiler/KSI-0001')).toHaveLength(1);
+    expect(istekler.filter((yol) => yol === '/crm/izinler')).toHaveLength(1);
   });
 
   it('modülün kökünde aday listesine gider ve adresi ev sahibinden ister', async () => {

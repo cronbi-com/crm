@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, type ComponentType, type LazyExoticComponent } from 'react';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useIzinler } from './ortak/useIzinler';
+import { SAYFA_YUKLEYICILERI } from './sayfalar';
 
 type Sayfa = LazyExoticComponent<ComponentType<{ adresKimligi: string }>>;
 
@@ -15,46 +16,9 @@ type Sayfa = LazyExoticComponent<ComponentType<{ adresKimligi: string }>>;
  * Sorumlu: CRM özelliğini sürdüren geliştirici. Kapanma koşulu: `/aciklama` ve `/rapor` uçları
  * `crm-aday`, `crm-firsat`, `crm-kisi` ve `crm-kurum` nesnelerini destekler.
  */
-const SAYFALAR: Record<string, Sayfa> = {
-  'crm-adaylar': lazy(() => import('./adaylar/AdayListesi')),
-  'crm-aday-yeni': lazy(() => import('./adaylar/YeniAdaySayfasi')),
-  'crm-aday': lazy(() => import('./adaylar/AdaySayfasi')),
-  'crm-firsatlar': lazy(() => import('./firsatlar/FirsatlarSayfasi')),
-  'crm-firsat-yeni': lazy(() => import('./firsatlar/YeniFirsatSayfasi')),
-  'crm-firsat': lazy(() => import('./firsatlar/FirsatSayfasi')),
-  'crm-kisiler': lazy(() => import('./kisiler/KisiListesi')),
-  'crm-kisi': lazy(() => import('./kisiler/KisiSayfasi')),
-  'crm-kurumlar': lazy(() => import('./kurumlar/KurumListesi')),
-  'crm-kurum': lazy(() => import('./kurumlar/KurumSayfasi')),
-  'crm-mukerrerler': lazy(() => import('./mukerrerler/MukerrerlerSayfasi')),
-  'crm-teklif-yeni': lazy(() => import('./teklifler/YeniTeklifSayfasi')),
-  'crm-teklif': lazy(() => import('./teklifler/TeklifSayfasi')),
-  'crm-eposta-aday': lazy(() => import('./eposta/EpostaSayfasi')),
-  'crm-eposta-firsat': lazy(() => import('./eposta/EpostaSayfasi')),
-  'crm-eposta-teklif': lazy(() => import('./eposta/EpostaSayfasi')),
-  'crm-eposta-ayarlari': lazy(() => import('./eposta/EpostaAyarSayfasi')),
-  'crm-ozel-alanlar': lazy(() => import('./ayarlar/OzelAlanlarSayfasi')),
-  'crm-urunler': lazy(() => import('./ayarlar/UrunlerSayfasi')),
-  'crm-kullanicilar': lazy(() => import('./ayarlar/KullanicilarSayfasi')),
-  'crm-denetim-kaydi': lazy(() => import('./ayarlar/DenetimKaydiSayfasi')),
-  'crm-abonelik': lazy(() => import('./ayarlar/AbonelikSayfasi')),
-  'crm-baglantilar': lazy(() => import('./ayarlar/BaglantilarSayfasi')),
-  'crm-baglanti-ornek-onay': lazy(() => import('./ayarlar/OrnekBaglantiOnaySayfasi')),
-  'crm-yapay-zeka': lazy(() => import('./yapay-zeka/YapayZekaSayfasi')),
-  'crm-aday-ice-aktar': lazy(() => import('./adaylar/IceAktarSayfasi')),
-  // Kişi ve kurum içe aktarma aynı sayfayı kullanır. Kayıt türünü adres belirler.
-  'crm-kisi-ice-aktar': lazy(() => import('./adaylar/IceAktarSayfasi')),
-  'crm-kurum-ice-aktar': lazy(() => import('./adaylar/IceAktarSayfasi')),
-  'crm-ara': lazy(() => import('./arama/AramaSayfasi')),
-  'crm-raporlar': lazy(() => import('./raporlar/RaporSayfasi')),
-  'crm-gorevler': lazy(() => import('./gorevler/GorevlerSayfasi')),
-  'crm-bildirimler': lazy(() => import('./bildirimler/BildirimlerSayfasi')),
-  'crm-destek': lazy(() => import('./destek/TaleplerSayfasi')),
-  'crm-destek-yeni': lazy(() => import('./destek/YeniTalepSayfasi')),
-  'crm-destek-talep': lazy(() => import('./destek/TalepSayfasi')),
-  'crm-destek-rapor': lazy(() => import('./destek/DestekRaporSayfasi')),
-  'crm-destek-hazir-yanitlar': lazy(() => import('./destek/HazirYanitlarSayfasi')),
-};
+const SAYFALAR: Record<string, Sayfa> = Object.fromEntries(
+  Object.entries(SAYFA_YUKLEYICILERI).map(([kimlik, yukle]) => [kimlik, lazy(yukle)]),
+);
 
 /**
  * Oturum istemeyen sayfalar. Bu sayfalar izin sormaz, çünkü ziyaretçinin oturumu yoktur.

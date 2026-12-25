@@ -254,10 +254,14 @@ def _adres(deger) -> str | None:
 
 
 class Talepler:
-    """Bir isteğin gördüğü destek talepleri. Her liste ilk istendiğinde bir kez okunur."""
+    """Bir isteğin gördüğü destek talepleri. Her liste ilk istendiğinde bir kez okunur.
 
-    def __init__(self, d: Depo):
+    `adlar` verilirse yalnız o talepler okunur. Görme kuralı değişmez: talep yine `_gorunur` denetiminden geçer.
+    """
+
+    def __init__(self, d: Depo, adlar: list | None = None):
         self.d = d
+        self.adlar = adlar
         self.b = d.b
         self.simdi = simdi()
         self._adres_projeleri: dict[str, set] = {}
@@ -384,6 +388,8 @@ class Talepler:
 
     @cached_property
     def satirlar(self) -> list[dict]:
+        if self.adlar is not None and not self.adlar:
+            return []
         alanlar = [
             "name", "sp_kod", "subject", "status", "priority", "ticket_type", "raised_by", "contact",
             "agent_group", "_assign", "creation", "modified", "first_responded_on", "resolution_date",
@@ -394,14 +400,7 @@ class Talepler:
         # Sistem işi: Helpdesk talebi yalnız "Agent" rolüne ve talebi açan müşteriye gösterir.
         # Sözleşmenin kapsamı farklıdır: rol, atama ve bağlı CRM kaydı. Kapsamı aşağıdaki `_gorunur` kurar.
         # Hedef küme kullanıcıdan gelmez. Görülemeyen talep bu listeden çıkmaz.
-        ham = frappe.get_all(
-            TALEP,
-            fields=alanlar,
-            filters={"sp_kod": ("is", "set"), "is_merged": 0},
-            # Sınır aşılırsa en yeni talepler okunur. Böylece yeni açılan talep her zaman görünür.
-            order_by="creation desc, name desc",
-            limit=OKUMA_SINIRI,
-        )
+        ham = _talepleri_oku(alanlar, {"name": ("in", self.adlar)} if self.adlar is not None else {})
         self._secilen_adaylar = self.d.aday_sec(
             {s.sp_aday for s in ham if s.sp_aday}, {eposta_anahtari(s.raised_by) for s in ham if s.raised_by and s.raised_by.strip()}
         )
@@ -581,6 +580,21 @@ class Talepler:
         return sorted(secenekler, key=lambda s: (tr_anahtar(s["ad"]), s["kod"]))
 
 
+def _talepleri_oku(alanlar: list[str], suzgec: dict | None = None) -> list:
+    """Kodu olan ve birleştirilmemiş taleplerin satırları. Görme kuralını çağıran uygular.
+
+    Sınır aşılırsa en yeni talepler okunur. Böylece yeni açılan talep her zaman görünür.
+    """
+    # Sistem işi: gerekçe `Talepler.satirlar` içindedir.
+    return frappe.get_all(
+        TALEP,
+        fields=alanlar,
+        filters={"sp_kod": ("is", "set"), "is_merged": 0, **(suzgec or {})},
+        order_by="creation desc, name desc",
+        limit=OKUMA_SINIRI,
+    )
+
+
 def _denetim_kaydi(satir: dict) -> dict:
     """Denetim kaydında talebin kodu ve adı. Talebin adı konusudur."""
     return {"kod": satir["kod"], "ad": satir["konu"]}
@@ -593,13 +607,36 @@ def talep_deposu(d: Depo) -> Talepler:
     return d._talepler
 
 
+def _bagli_olabilecekler(d: Depo, tur: str, kayit: dict) -> list:
+    """Kayda bağlı olabilecek taleplerin adları. Bağ alanına ve müşterinin adresine bakar.
+
+    Yalnız ad, adres ve bağ alanları okunur. Talebin görünüp görünmediğine burada karar verilmez.
+    Liste gerekenden geniş olabilir, dar olamaz. Son seçimi `bagli_talepler` yapar.
+    """
+    kisiler = [k for k in d.kisiler if k["kurum_kodu"] == kayit["kod"]] if tur == "kurum" else []
+    musteriler = kisiler if tur == "kurum" else [kayit] if tur in ("kisi", "aday") else []
+    adresler = {eposta_anahtari(m["eposta"]) for m in musteriler if m.get("eposta")}
+    kisi_adlari = {k["_ad"] for k in kisiler}
+    alan = {"kisi": "sp_kisi", "aday": "sp_aday", "firsat": "sp_firsat", "kurum": "sp_kurum"}[tur]
+    return [
+        s.name
+        for s in _talepleri_oku(["name", "raised_by", *{alan, "sp_kisi"}])
+        if s[alan] == kayit["_ad"]
+        or s.sp_kisi in kisi_adlari
+        or (s.raised_by and eposta_anahtari(s.raised_by) in adresler)
+    ]
+
+
 def bagli_talepler(d: Depo, tur: str, kayit: dict) -> list[dict]:
     """Bir kayda bağlı görünen talepler. Yeni talep önce gelir.
 
     Bağ, talepteki bağ alanıdır ya da müşterinin e-posta adresidir.
     Kurumun talepleri kurumun kişilerinin taleplerini de kapsar.
+
+    Kayıt sayfası bütün talepleri denetlemez. Bağı olmayan her talebin görme denetimi ayrı sorgu yapar.
+    Bu yüzden önce bağlı olabilecek talepler bulunur, sonra yalnız onlar okunur.
     """
-    t = talep_deposu(d)
+    t = getattr(d, "_talepler", None) or Talepler(d, _bagli_olabilecekler(d, tur, kayit))
     ad = kayit["_ad"]
     if tur == "firsat":
         secilen = [s for s in t.satirlar if s["_firsat"] == ad]

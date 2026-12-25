@@ -99,7 +99,9 @@ test.describe('CRM 320 piksel: adaylar', () => {
     );
     expect(await anaDugmeSayisi(page)).toBe(1);
     await expect(page.getByText('Geciken görevi bugün tamamlayın.')).toBeVisible();
-    await expect(page.getByText('Bu adımları kural önerir. Yapay zekâ kullanılmaz.')).toBeVisible();
+    await expect(
+      page.getByText('Sistem bu adımları kaydın durumuna bakarak önerir.'),
+    ).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await page.getByRole('link', { name: 'Adaylara dönün' }).click();
@@ -959,7 +961,19 @@ test.describe('CRM 320 piksel: e-posta', () => {
     await page.route('https://www.segika.com/**', (rota) => rota.abort());
   });
 
-  test('ortak adayına tanıtım e-postasını önizler ve gönderir', async ({ page }) => {
+  /** Düzenlenen e-posta. Metinler işaretiyle bulunur. */
+  const sablon = (page: Page) =>
+    page.frameLocator('iframe[title="E-postanın metni. Yazıları buradan değiştirebilirsiniz."]');
+  const metin = (page: Page, anahtar: string) =>
+    sablon(page).locator(`[data-metin="${anahtar}"]`).first();
+  const sonYaz = async (page: Page, anahtar: string, yazi: string) => {
+    await metin(page, anahtar).click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type(yazi);
+  };
+  const kaydedildi = (page: Page) => page.getByText('Yazdıklarınız kaydedildi.');
+
+  test('ortak e-postayı şablonun üstünde değiştirir, önizler ve gönderir', async ({ page }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak' });
     await page.getByRole('button', { name: 'Tanıtım e-postası hazırlayın' }).click();
@@ -968,31 +982,195 @@ test.describe('CRM 320 piksel: e-posta', () => {
     await expect(
       page.getByText('E-posta Ayşe Korkmaz adlı kişiye gidecek. Adresi aday01@ornek.test.'),
     ).toBeVisible();
-    await expect(page.getByText('Konu: Müşterilerinizin SGK teşvikleri tek panelde')).toBeVisible();
-    const cerceve = page.frameLocator('iframe[title="E-postanın önizlemesi"]');
-    await expect(cerceve.getByText('Sayın Ayşe Korkmaz,')).toBeVisible();
-    await expect(cerceve.getByText('Bu notu Korkmaz Züccaciye için hazırladık.')).toBeVisible();
+    const konu = page.getByRole('textbox', { name: 'Konu' });
+    await expect(konu).toHaveValue('Müşterilerinizin SGK teşvikleri tek panelde');
+    await expect(
+      sablon(page).getByText('Bu notu Korkmaz Züccaciye için hazırladık.'),
+    ).toBeVisible();
     await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
     await yerlesimiDenetle(page);
     await axeDenetle(page, 'iframe');
 
+    // İçerik seçimi e-postayı değiştirir.
+    await page.getByRole('button', { name: 'İçeriği seçin' }).click();
     await page.getByRole('combobox', { name: 'Kime yazıyorsunuz?' }).click();
     await secenek(page, 'İK çalışanı').click();
-    await expect(
-      page.getByText('Konu: Sağlık raporu ve İŞKUR işleri için kısa bir not'),
-    ).toBeVisible();
-    await page.getByRole('textbox', { name: 'Konu satırı' }).fill('Kısa bir tanışma notu');
-    await expect(page.getByText('Konu: Kısa bir tanışma notu')).toBeVisible();
+    await page.getByRole('button', { name: 'Uygulayın' }).click();
+    await expect(konu).toHaveValue('Sağlık raporu ve İŞKUR işleri için kısa bir not');
+    await konu.fill('Kısa bir tanışma notu');
 
+    // Kullanıcı metne ve imzasına şablonun üstünde yazar. Yazdığı kendiliğinden kaydedilir.
+    await sonYaz(page, 'selam', 'Merhaba Ayşe Hanım,');
+    await expect(kaydedildi(page)).toBeVisible();
+    await sonYaz(page, 'imza:unvan', 'Bölge sorumlusu');
+    await page.getByText('Önizleme', { exact: true }).click();
+    const onizleme = page.frameLocator('iframe[title="E-postanın önizlemesi"]');
+    await expect(onizleme.getByText('Merhaba Ayşe Hanım,')).toBeVisible();
+    await expect(onizleme.getByText('Bölge sorumlusu')).toBeVisible();
+    await expect(onizleme.locator('[data-metin], [contenteditable]')).toHaveCount(0);
+    await expect(page.getByText('Konu: Kısa bir tanışma notu')).toBeVisible();
+    await page.getByText('Düzenleme', { exact: true }).click();
+
+    // Son harf yazılır yazılmaz gönderilir. Giden istek ekrandaki metni taşır.
+    await sonYaz(page, 'selam', 'Son hâli budur,');
+    const istek = page.waitForRequest((i) => i.url().endsWith('/crm/eposta/gonder'));
     await page.getByRole('button', { name: 'E-postayı gönderin' }).click();
+    expect((await istek).postDataJSON()).toMatchObject({
+      metinler: { selam: 'Son hâli budur,' },
+      alanlar: { kitle: 'ik-calisan' },
+    });
     await expect(
       page.getByText(
         'E-postayı gönderim kuyruğuna aldık. Örnek sunucu e-postayı gerçekten göndermez.',
       ),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'E-postayı gönderin' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'E-postayı gönderin' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Adaya dönün' }).click();
     await expect(page.getByText('E-posta gönderdiniz.')).toBeVisible();
+  });
+
+  test('ekranda görünen metin ile giden metin ayrılmaz', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    const selam = metin(page, 'selam');
+    await expect(selam).toHaveText('Sayın Ayşe Korkmaz,');
+
+    // Boş bırakılan metin hazır metne döner. Öteki metinde yazılan kaybolmaz.
+    await sonYaz(page, 'kart:tesvik:baslik', 'Yeni başlık');
+    await selam.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Delete');
+    await metin(page, 'urun-basligi').click();
+    await page.getByRole('heading', { name: 'Alıcı ve gönderen' }).click();
+    await expect(selam).toHaveText('Sayın Ayşe Korkmaz,');
+    await expect(metin(page, 'kart:tesvik:baslik')).toHaveText('Yeni başlık');
+
+    // Sunucunun reddettiği uzun metin ekranda kalır ve e-posta gitmez.
+    const uzun = 'Uzun metin '.repeat(40).trim();
+    await selam.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText(uzun);
+    await page.getByRole('heading', { name: 'Alıcı ve gönderen' }).click();
+    await expect(page.getByText('Son değişikliğiniz kaydedilmedi', { exact: true })).toBeVisible();
+    await expect(selam).toHaveText(uzun);
+    await page.getByRole('button', { name: 'E-postayı gönderin' }).click();
+    await expect(page.getByText(/Bu yüzden e-postayı göndermedik\./)).toBeVisible();
+
+    // Hazır metne dönünce ekrandaki uzun metin de kalkar.
+    await page.getByRole('button', { name: 'Hazır metne dönün' }).click();
+    await expect(selam).toHaveText('Sayın Ayşe Korkmaz,');
+    await expect(metin(page, 'kart:tesvik:baslik')).not.toHaveText('Yeni başlık');
+  });
+
+  test('e-posta giderken metin değişmez, gönderim başarısız olursa yazılanlar durur', async ({
+    page,
+  }) => {
+    // Gönderme isteği test bırakana kadar bekler, sonra hata verir.
+    await page.addInitScript(() => {
+      const asil = window.fetch;
+      window.fetch = async (girdi, secenek) => {
+        const adres = girdi instanceof Request ? girdi.url : String(girdi);
+        if (!adres.endsWith('/crm/eposta/gonder')) return asil(girdi, secenek);
+        await new Promise((bitti) => window.addEventListener('birak', bitti, { once: true }));
+        return Response.json({ kod: 'hata', mesaj: 'E-posta gönderilemedi.' }, { status: 500 });
+      };
+    });
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    await sonYaz(page, 'selam', 'Merhaba,');
+    await page.getByRole('button', { name: 'E-postayı gönderin' }).click();
+    const selam = metin(page, 'selam');
+    await expect(selam).toHaveAttribute('contenteditable', 'false');
+    await selam.click();
+    await page.keyboard.type('EK');
+    await page.evaluate(() => window.dispatchEvent(new Event('birak')));
+    await expect(selam).not.toHaveAttribute('contenteditable', 'false');
+    await expect(selam).toHaveText('Merhaba,');
+    await expect(page.getByRole('button', { name: 'E-postayı gönderin' })).toBeEnabled();
+  });
+
+  test('klavye yalnız yazılabilir metinleri gezer, odakta çevre halkası olmaz', async ({
+    page,
+  }) => {
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    await expect(sablon(page).locator('a[href]')).toHaveCount(0);
+    const metinler = sablon(page).locator('[data-metin]');
+    await expect(metinler.first()).toHaveAttribute('role', 'textbox');
+    for (const oge of await metinler.all()) await expect(oge).toHaveAttribute('aria-label', /\S/);
+    await metin(page, 'selam').click();
+    await page.keyboard.press('Tab');
+    const odak = await sablon(page)
+      .locator('[data-metin]:focus')
+      .evaluate((oge) => {
+        const stil = getComputedStyle(oge);
+        return { cerceve: stil.outlineStyle, golge: stil.boxShadow, sira: oge.dataset.metin };
+      });
+    expect(odak.sira).not.toBe('selam');
+    expect(odak.cerceve).toBe('none');
+    expect(odak.golge).toContain('inset');
+  });
+
+  test('düzenlenen e-postada betik ve ağ isteği çalışmaz', async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    await expect(metin(page, 'selam')).toBeVisible();
+    const kural = await page.evaluate(async () => {
+      const asil = document.querySelector<HTMLIFrameElement>('iframe[sandbox*="allow-scripts"]');
+      const deneme = document.createElement('iframe');
+      deneme.setAttribute('sandbox', asil?.getAttribute('sandbox') ?? '');
+      // Sunucunun belgesine zararlı kod girdiği varsayılır. Kural bu kodu yine de durdurur.
+      deneme.srcdoc = (asil?.srcdoc ?? '').replace(
+        /<body[^>]*>/,
+        `$&<script>parent.sizdi = 1</script><img src="x" onerror="parent.sizdi = 2">`,
+      );
+      await new Promise((bitti) => {
+        deneme.onload = bitti;
+        document.body.append(deneme);
+      });
+      await new Promise((bitti) => setTimeout(bitti, 300));
+      const resim = deneme.contentDocument?.querySelectorAll('img').length;
+      const bicim = deneme.contentDocument?.compatMode;
+      deneme.remove();
+      return { resim, bicim, sizdi: (window as { sizdi?: number }).sizdi ?? null };
+    });
+    expect(kural).toEqual({ resim: 1, bicim: 'CSS1Compat', sizdi: null });
+  });
+
+  test('uzun adres telefonda e-postayı yana taşırmaz', async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    await sonYaz(page, 'imza:eposta', `${'uzunadres'.repeat(6)}@ornek.test`);
+    await expect(kaydedildi(page)).toBeVisible();
+    const tasma = await sablon(page)
+      .locator('html')
+      .evaluate((kok) => kok.scrollWidth - kok.clientWidth);
+    expect(tasma).toBe(0);
+  });
+
+  test('muhasebe yalnız kendi imzasını değiştirir', async ({ page }) => {
+    await ac(page, '/crm/teklifler/TKL-0001/eposta', { rol: 'muhasebe' });
+    await page.getByText('Düzenleme', { exact: true }).click();
+    await expect(page.getByText(/Burada yalnız imzanızı değiştirebilirsiniz\./)).toBeVisible();
+    await expect(sablon(page).locator('[contenteditable]')).toHaveCount(4);
+    await sonYaz(page, 'imza:unvan', 'Muhasebe uzmanı');
+    await expect(kaydedildi(page)).toBeVisible();
+    const belge = page.frameLocator('iframe[title="Teklif belgesinin önizlemesi"]');
+    await expect(belge.getByText('Muhasebe uzmanı').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'E-postayı gönderin' })).toHaveCount(0);
+  });
+
+  test('tam ekran önizlemede cihaz ve yön seçilir', async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    await page.getByRole('button', { name: 'Tam ekran önizleyin' }).click();
+    const pencere = page.getByRole('dialog', { name: 'Tam ekran önizleme' });
+    const en = () =>
+      pencere.locator('iframe').evaluate((oge) => (oge as HTMLIFrameElement).clientWidth);
+    await expect.poll(en).toBe(390);
+    await pencere.getByTitle('Yatay').click();
+    await expect.poll(en).toBe(844);
+    await pencere.getByTitle('Tablet').click();
+    await expect.poll(en).toBe(1180);
+    await pencere.getByTitle('Dizüstü').click();
+    await expect.poll(en).toBe(1366);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page, 'iframe');
   });
 
   test('taslak teklif e-postayla gönderilir ve teklif gönderildi olur', async ({ page }) => {
@@ -1005,7 +1183,9 @@ test.describe('CRM 320 piksel: e-posta', () => {
     await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-0003$/);
     await page.getByRole('button', { name: 'Teklifi e-postayla gönderin' }).click();
     await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-0003\/eposta$/);
-    await expect(page.getByText('Konu: Fiyat teklifiniz (TKL-0003)')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Konu' })).toHaveValue(
+      'Fiyat teklifiniz (TKL-0003)',
+    );
     await expect(page.getByText('Teklif-TKL-0003.pdf')).toBeVisible();
     const belge = page.frameLocator('iframe[title="Teklif belgesinin önizlemesi"]');
     await expect(belge.getByText('Sayın Selin Akın,')).toBeVisible();
@@ -1076,14 +1256,20 @@ test.describe('CRM 320 piksel: imza ve teklif belgesi', () => {
     const belge = page.frameLocator('iframe[title="Teklif belgesinin önizlemesi"]');
     await expect(belge.getByText('Fiyat Teklifi', { exact: true })).toBeVisible();
     await expect(belge.getByText('Akın Mobilya için hazırlandı.')).toBeVisible();
-    await page.getByRole('button', { name: 'İmzanızı düzenleyin' }).click();
-    await page.getByRole('textbox', { name: 'Unvanınız' }).fill('Kıdemli satış danışmanı');
-    await page.getByRole('textbox', { name: 'Telefonunuz' }).fill('0 (532) 000 00 00');
-    await page.getByRole('button', { name: 'İmzayı kaydedin' }).click();
-    await expect(page.getByText('İmzanızı kaydettiniz.')).toBeVisible();
+    const sablon = page.frameLocator(
+      'iframe[title="E-postanın metni. Yazıları buradan değiştirebilirsiniz."]',
+    );
+    for (const [alan, yazi] of [
+      ['unvan', 'Kıdemli satış danışmanı'],
+      ['telefon', '0 (532) 000 00 00'],
+    ] as const) {
+      await sablon.locator(`[data-metin="imza:${alan}"]`).click();
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.type(yazi);
+    }
+    await expect(page.getByText('Yazdıklarınız kaydedildi.')).toBeVisible();
     await expect(belge.getByText('Kıdemli satış danışmanı')).toBeVisible();
     await expect(belge.getByText('0 (532) 000 00 00')).toBeVisible();
-    await expect(page.locator('.ant-drawer-content-wrapper:visible')).toHaveCount(0);
     await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
     await yerlesimiDenetle(page);
     await axeDenetle(page, 'iframe');
