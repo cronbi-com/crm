@@ -97,6 +97,43 @@
   list-style: none;
 }
 
+/* Yazabilen kullanıcıda ortada "+" düğmesi vardır. Dört sekme kalan yeri eşit paylaşır. */
+.sekmeListesi[data-eklemeli] {
+  grid-template-columns:
+    repeat(2, minmax(min-content, 1fr)) calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1))
+    repeat(2, minmax(min-content, 1fr));
+}
+
+.sekmeListesi[data-eklemeli] .sekme {
+  padding-inline: 0;
+}
+
+.eklemeOgesi {
+  display: flex;
+  grid-row: 1;
+  grid-column: 3;
+}
+
+.ekleme {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-block-size: max(var(--kabuk-alt-sekme), var(--sp-dokunma-alani));
+}
+
+.eklemeSimgesi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+  font-size: var(--sp-yazi-buyuk);
+}
+
 .sekmeOgesi {
   display: flex;
   min-inline-size: 0;
@@ -350,4 +387,10 @@
     min-inline-size: 0;
     padding-inline: var(--sp-bosluk-b2);
   }
+}
+
+/* Hızlı kayıt telefonda bütün ekranı kullanır. Kendi başlığı ve ana düğmesi vardır. */
+:global(body):has([data-tam-ekran]) .ustCubuk,
+:global(body):has([data-tam-ekran]) .altSekmeler {
+  display: none;
 }

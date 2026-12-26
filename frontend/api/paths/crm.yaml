@@ -166,6 +166,8 @@ adaylar:
     description: >-
       Adayı formun şemasıyla doğrular ve ekler. Benzer kayıt varsa ve kullanıcı onay vermediyse 409
       döner.
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -864,6 +866,8 @@ notlar:
       - crm
     summary: Bir kayda not ekler.
     description: Aday, fırsat, kişi ya da kuruma not ekler. Kullanıcı kaydı göremiyorsa sunucu 404 döner.
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -2998,6 +3002,8 @@ ekler:
     description: >-
       Dosya en çok 10 MB olur. Dosya PDF, PNG, JPG, WEBP, DOCX, XLSX, CSV ya da TXT olur. Sunucu
       dosya adını temizler ve kaydın geçmişine yazar.
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -4599,6 +4605,52 @@ aday_randevusu:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmRandevuVer
+    tags:
+      - crm
+    summary: Adaya arama, ziyaret, demo ya da kurulum randevusu verir.
+    description: >-
+      Adayın sorumlusunun o saati doluysa sunucu 409 `saat-dolu` döner. Demo, kurulum ve arama adayın
+      durumunu da değiştirir. Yeni ziyaret, saati gelmemiş eski ziyaretin yerine geçer. ERPNext kuruluysa
+      `Appointment` kaydı da açılır.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniRandevu
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmVerilenRandevu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 aday_bos_saatleri:
   get:
     operationId: crmAdayBosSaatleri
@@ -5416,6 +5468,151 @@ baglanti_kur:
               $ref: ../openapi.yaml#/components/schemas/CrmBaglantiListesi
       '400':
         $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+posta_kutulari:
+  get:
+    operationId: crmPostaKutulariniGetir
+    tags:
+      - crm
+    summary: Kullanıcının şirket posta kutusunun durumunu getirir.
+    description: >-
+      Oturumu açık her kullanıcı yalnız kendi kutusunu görür. Ayarları yönetebilen kullanıcı projenin
+      ortak kutusunu da görür. Yanıt parola ve posta sunucusunun adını taşımaz.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmPostaKutulari
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+posta_kutusu:
+  post:
+    operationId: crmPostaKutusuBagla
+    tags:
+      - crm
+    summary: Şirket posta kutusunu adres ve parolayla bağlar.
+    description: >-
+      Sunucu önce kutuya giriş yapar. Giriş başarısızsa hiçbir şey yazmaz ve 400 döner. Parola yalnız
+      sunucunun şifreli alanında durur, hiçbir yanıtta dönmez. Posta sunucusu istekten gelmez. Sunucu
+      adresin alan adından ve yöneticinin listesinden bulunur. Ortak kutuyu yalnız ayarları
+      yönetebilen kullanıcı bağlar. Kullanıcı 10 dakikada en çok 5 kez deneyebilir.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Kutunun türü.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmPostaKutusuTuru
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmPostaKutusuIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmPostaKutusu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+      '429':
+        $ref: ../openapi.yaml#/components/responses/CokDeneme
+  delete:
+    operationId: crmPostaKutusuKaldir
+    tags:
+      - crm
+    summary: Şirket posta kutusunun bağlantısını kaldırır.
+    description: >-
+      Sunucu kutuyu okumayı bırakır ve parolayı siler. Eski e-postalar kayıtların geçmişinde kalır.
+      Kutu bağlı değilse uç yine başarılı döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Kutunun türü.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmPostaKutusuTuru
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmPostaKutusu
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+posta_kutusu_esitle:
+  post:
+    operationId: crmPostaKutusuEsitle
+    tags:
+      - crm
+    summary: Şirket posta kutusunu şimdi denetler.
+    description: >-
+      Sunucu işi sıraya koyar ve hemen döner. Bu yüzden yanıt 202 olur. Yeni yanıtlar iş bitince
+      kaydın geçmişinde görünür. Kutu bağlı değilse ya da hata durumundaysa 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Kutunun türü.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmPostaKutusuTuru
+    responses:
+      '202':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmPostaKutusu
       '401':
         $ref: ../openapi.yaml#/components/responses/Yetkisiz
       '403':

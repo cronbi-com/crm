@@ -40,6 +40,7 @@ Masaüstü kabuğu ve panel modülü ad vermez. Orada sayfa başlığı değişm
 ## Alt menü
 
 Alt menüde dört yer vardır. Hazır sıra "Bugün, Adaylar, Fırsatlar, Daha fazla" olur.
+Ortadaki artı düğmesi hızlı kaydı açar. Düğme 48 pikseldir ve yalnız aday ekleyebilen kullanıcıda görünür.
 
 - "Bugün" ilk yerde, "Daha fazla" son yerde kalır.
 - 2. ve 3. yeri kullanıcı seçer. Ayar "Daha fazla" sayfasının sonundadır.
@@ -135,6 +136,17 @@ Uzun formda ve kayıt sayfasında geri bağlantısı ve ana düğme telefonda al
 5. Yükseklik 421 ile 500 piksel arasındaysa alt sekmeler yerini çubuğa bırakır.
    Böylece çubuklar ekranın yüzde 30'unu geçmez.
 6. Masaüstünde çubuk yoktur. Geri bağlantısı başlığın üstündedir.
+
+## Hızlı kayıt ekranı
+
+Ekran `ozellik/crm/saha/` klasöründedir. Telefonda bütün ekranı kaplar, alt menü görünmez.
+
+- Bir ekranda tek soru ve altta tek ana düğme vardır.
+- Kutu görünen alana oturur. Klavye açılınca ana düğme klavyenin üstünde kalır.
+- Dokunma alanı en az 48 piksel, yazı en az 16 pikseldir.
+- Klavye açıkken alan kısaysa üst satır gizlenir. Soru ve yazılan alan kalır.
+- Yazılan her şey cihazda saklanır. Geri dönmek ve sayfayı yenilemek yazılanı silmez.
+- Karttan dolan alanın altında "Karttan okundu." yazar. Kişinin yazdığı alan değişmez.
 
 ## Telefondaki araç düğmeleri
 

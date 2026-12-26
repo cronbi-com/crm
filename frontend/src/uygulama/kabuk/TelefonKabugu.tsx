@@ -4,15 +4,17 @@ import {
   CreditCardOutlined,
   CarryOutOutlined,
   DashboardOutlined,
+  PlusOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { Drawer } from 'antd';
 import { ASISTAN_ACIK } from '@/baglanti/kip';
+import { useHizliKayitIzni } from '@/baglanti/saha';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { yerlesim } from '@/tasarim/tokenlar';
 import { KabukBasligiSaglayici } from '@/uygulama/hooks/useKabukBasligi';
@@ -94,6 +96,8 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
   /** Ayardan listeye dönülünce odak ayarı açan düğmeye gelir. */
   const ayardanDonuldu = useRef(false);
   const kapat = () => cekmeceyiAc(false);
+  // Sahadaki kişi müşteriyi her ekrandan tek dokunuşla kaydeder. Yazma izni olmayan düğmeyi görmez.
+  const hizliKayit = useHizliKayitIzni(gezinme.satis.length > 0);
   const { altMenu } = gezinme;
   const okunmamis = sayaclar[BILDIRIM_KIMLIGI];
   const yonetimKimlikleri = new Set(gezinme.yonetim.map((o) => o.kimlik));
@@ -141,46 +145,62 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         className={stiller.altSekmeler}
         data-kabuk-cubugu="alt"
       >
-        <ul className={stiller.sekmeListesi}>
-          {gezinme.telefonSekmeleri.map((sekme) => (
-            <li key={sekme.kimlik} className={stiller.sekmeOgesi}>
-              {sekme.yol === null ? (
-                <button
-                  type="button"
-                  className={stiller.sekme}
-                  aria-haspopup="dialog"
-                  aria-expanded={cekmeceAcik}
-                  aria-label={
-                    okunmamis
-                      ? t('ortak:kabuk.okunmamisSekme', {
-                          etiket: sekme.etiket,
-                          sayi: okunmamis.sayi,
-                        })
-                      : undefined
-                  }
-                  onClick={() => cekmeceyiAc(true)}
-                >
-                  <span className={stiller.ikon}>
-                    <AppstoreOutlined aria-hidden />
-                    <MenuSayaciRozeti sayac={okunmamis} kosede />
-                  </span>
-                  <span>{sekme.etiket}</span>
-                </button>
-              ) : (
-                <Link
-                  to={sekme.yol}
-                  className={stiller.sekme}
-                  activeOptions={{ exact: sekme.yol === '/' }}
-                  aria-label={sayaclar[sekme.kimlik]?.erisilebilirAd}
-                >
-                  <span className={stiller.ikon}>
-                    {IKONLAR[sekme.kimlik] ?? MENU_IKONLARI[sekme.kimlik]}
-                    <MenuSayaciRozeti sayac={sayaclar[sekme.kimlik]} kosede />
-                  </span>
-                  <span>{sekme.etiket}</span>
-                </Link>
-              )}
-            </li>
+        <ul className={stiller.sekmeListesi} data-eklemeli={hizliKayit || undefined}>
+          {gezinme.telefonSekmeleri.map((sekme, sira) => (
+            <Fragment key={sekme.kimlik}>
+              {hizliKayit && sira === 2 ? (
+                <li className={stiller.eklemeOgesi}>
+                  <Link
+                    to="/crm/hizli-kayit"
+                    className={stiller.ekleme}
+                    aria-label={t('saha:giris.ekle')}
+                    title={t('saha:giris.ekle')}
+                  >
+                    <span className={stiller.eklemeSimgesi}>
+                      <PlusOutlined aria-hidden />
+                    </span>
+                  </Link>
+                </li>
+              ) : null}
+              <li className={stiller.sekmeOgesi}>
+                {sekme.yol === null ? (
+                  <button
+                    type="button"
+                    className={stiller.sekme}
+                    aria-haspopup="dialog"
+                    aria-expanded={cekmeceAcik}
+                    aria-label={
+                      okunmamis
+                        ? t('ortak:kabuk.okunmamisSekme', {
+                            etiket: sekme.etiket,
+                            sayi: okunmamis.sayi,
+                          })
+                        : undefined
+                    }
+                    onClick={() => cekmeceyiAc(true)}
+                  >
+                    <span className={stiller.ikon}>
+                      <AppstoreOutlined aria-hidden />
+                      <MenuSayaciRozeti sayac={okunmamis} kosede />
+                    </span>
+                    <span>{sekme.etiket}</span>
+                  </button>
+                ) : (
+                  <Link
+                    to={sekme.yol}
+                    className={stiller.sekme}
+                    activeOptions={{ exact: sekme.yol === '/' }}
+                    aria-label={sayaclar[sekme.kimlik]?.erisilebilirAd}
+                  >
+                    <span className={stiller.ikon}>
+                      {IKONLAR[sekme.kimlik] ?? MENU_IKONLARI[sekme.kimlik]}
+                      <MenuSayaciRozeti sayac={sayaclar[sekme.kimlik]} kosede />
+                    </span>
+                    <span>{sekme.etiket}</span>
+                  </Link>
+                )}
+              </li>
+            </Fragment>
           ))}
         </ul>
       </nav>

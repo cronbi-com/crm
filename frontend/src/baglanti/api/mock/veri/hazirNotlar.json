@@ -1,0 +1,12 @@
+{
+  "ortak": [
+    { "kod": "fiyat-sordu", "metin": "Fiyat sordu." },
+    { "kod": "brosur-verdim", "metin": "Broşür verdim." },
+    { "kod": "yetkili-yoktu", "metin": "Yetkili yerinde yoktu." },
+    { "kod": "yeniden-aranacak", "metin": "Yeniden aranmak istiyor." },
+    { "kod": "ilgilendi", "metin": "Ürünle ilgilendi." }
+  ],
+  "istoc": [{ "kod": "kurulum-istiyor", "metin": "Kurulum istiyor." }],
+  "segika": [{ "kod": "demo-istiyor", "metin": "Demo istiyor." }],
+  "son": [{ "kod": "simdilik-istemiyor", "metin": "Şimdilik istemiyor." }]
+}

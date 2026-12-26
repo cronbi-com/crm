@@ -13,6 +13,7 @@ import type { BaglantiTuru } from '../sorgular';
 import { AyarSayfasi } from './AyarSayfasi';
 import baglantiStilleri from './Baglantilar.module.css';
 import { RehberPenceresi } from './RehberPenceresi';
+import { SirketEpostasiBolumu } from './SirketEpostasiBolumu';
 import { TelefonBolumu } from './TelefonBolumu';
 import { TelefonTakvimiBolumu } from './TelefonTakvimiBolumu';
 import { useBaglantilar, type BaglantiKarti, type BaglantilarModeli } from './useBaglantilar';
@@ -169,6 +170,8 @@ function Icerik({ model }: { model: BaglantilarModeli }) {
           <p className={stiller.cumle}>{model.donusSorunu}</p>
         </UyariKutusu>
       ) : null}
+      <SirketEpostasiBolumu />
+
       <div className={stiller.cumleler}>
         <p className={stiller.cumle}>{model.cumle}</p>
         <p className={stiller.ikincilCumle}>{t('crm:baglanti.guvenlik')}</p>
@@ -250,9 +253,10 @@ function Icerik({ model }: { model: BaglantilarModeli }) {
 }
 
 /**
- * "Hesap bağlantıları" sayfası. Kullanıcı kendi Google ve Microsoft hesabını buradan bağlar.
- * Her hesabın altında e-posta, takvim ve kişi satırı durur. Ardından telefon adımları gelir.
- * Bağlantıyı sunucu yürütür. İzin sağlayıcının kendi sayfasında verilir. Bu ekran şifre istemez.
+ * "Hesap bağlantıları" sayfası. İlk sırada şirket e-postası durur.
+ * Kullanıcı Google ve Microsoft hesabını da buradan bağlar. Ardından telefon adımları gelir.
+ * Bağlantıyı sunucu yürütür. Google ve Microsoft izni sağlayıcının kendi sayfasında verilir.
+ * Parolayı yalnız şirket e-postası bölümü ister. CRM parolası hiç istenmez.
  */
 export default function BaglantilarSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();

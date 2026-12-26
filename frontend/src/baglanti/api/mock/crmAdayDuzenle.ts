@@ -36,6 +36,8 @@ const ALAN_ADLARI = {
   eposta: 'e-posta',
   kaynak: 'kaynak',
   ihtiyac: 'ihtiyaç',
+  unvan: 'görev',
+  sehir: 'şehir',
 } as const;
 const ALANLAR = Object.keys(ALAN_ADLARI) as (keyof typeof ALAN_ADLARI)[];
 
@@ -95,6 +97,8 @@ export function adayDuzenle(b: Baglam, a: AdayKaydi, govde: Alanlar): OrnekYanit
   a.eposta = metin(alanlar.eposta);
   a.kaynak = alanlar.kaynak as AdayKaydi['kaynak'];
   a.ihtiyac = metin(alanlar.ihtiyac);
+  a.unvan = metin(alanlar.unvan);
+  a.sehir = metin(alanlar.sehir);
   a.ozel = ozel;
   a.surum = sonrakiSurum(a.surum);
   const adlar = [

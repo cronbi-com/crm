@@ -29,6 +29,7 @@ const GONDERIM_ALANLARI = [
   'yanit_adresi',
 ];
 const BAGLANTI_ALANLARI = ['api_tabani', 'alan_adi', 'api_anahtari', 'webhook_anahtari'];
+const POSTA_KUTUSU_ALANLARI = ['posta_sunuculari'];
 const FIRMA_ALANLARI = [
   'imza_unvani',
   'imza_telefonu',
@@ -59,6 +60,7 @@ function AyarFormu({ model }: { model: EpostaAyarModeli }) {
           { baslik: t('crm:eposta.ayar.grup.gonderim'), alanlar: GONDERIM_ALANLARI },
           { baslik: t('crm:eposta.ayar.grup.baglanti'), alanlar: BAGLANTI_ALANLARI },
           { baslik: t('crm:eposta.ayar.grup.firma'), alanlar: FIRMA_ALANLARI },
+          { baslik: t('crm:eposta.ayar.grup.postaKutusu'), alanlar: POSTA_KUTUSU_ALANLARI },
         ]}
         digerBasligi={t('crm:eposta.ayar.grup.diger')}
         baslangic={model.baslangic}

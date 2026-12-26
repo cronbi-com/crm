@@ -9,6 +9,7 @@ export type SayfaYukleyici = () => Promise<{ default: ComponentType<{ adresKimli
 export const SAYFA_YUKLEYICILERI: Readonly<Record<string, SayfaYukleyici>> = {
   'crm-adaylar': () => import('./adaylar/AdayListesi'),
   'crm-aday-yeni': () => import('./adaylar/YeniAdaySayfasi'),
+  'crm-hizli-kayit': () => import('./saha/HizliKayitSayfasi'),
   'crm-aday': () => import('./adaylar/AdaySayfasi'),
   'crm-firsatlar': () => import('./firsatlar/FirsatlarSayfasi'),
   'crm-firsat-yeni': () => import('./firsatlar/YeniFirsatSayfasi'),

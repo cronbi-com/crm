@@ -1,6 +1,6 @@
 """Müşteri randevusunun ERPNext'teki kaydı: `Appointment`.
 
-Demo ve kurulum randevusu ERPNext'in `Appointment` tablosunda durur. CRM ekranı aynı randevuyu görev olarak gösterir.
+Demo, kurulum, ziyaret ve saatli arama randevusu ERPNext'in `Appointment` tablosunda durur. CRM ekranı aynı randevuyu görev olarak gösterir.
 - Randevuyu temsilci CRM'de ya da müşteri kendi bağlantısında verir. `CRM Task` kancası `Appointment` kaydını yazar.
 - ERPNext'te saati değişen randevunun CRM görevi de değişir. Kapanan randevunun görevi de kapanır.
 - Google ya da Microsoft takviminde değişen saat önce göreve, oradan `Appointment` kaydına geçer.
@@ -39,10 +39,13 @@ def saatli(zaman) -> bool:
 
 
 def randevu_mu(gorev) -> bool:
-    """Görev müşteriyle yapılacak demo ya da kurulum randevusu mu?"""
+    """Görev müşteriyle yapılacak saatli bir randevu mu?
+
+    Hızlı kayıtta verilen randevunun türü görevdedir. Demo ve kurulum türsüz de randevudur.
+    """
+    tanisma = gorev.get("sp_durum_gorevi") and gorev.get("sp_durum_grubu") == "tanisma"
     return bool(
-        gorev.get("sp_durum_gorevi")
-        and gorev.get("sp_durum_grubu") == "tanisma"
+        (tanisma or gorev.get("sp_randevu_turu"))
         and gorev.get("reference_doctype") == ADAY
         and gorev.get("reference_docname")
         and saatli(gorev.get("due_date"))
@@ -214,12 +217,11 @@ def eksikleri_ac() -> int:
     adlar = frappe.get_all(
         GOREV,
         filters={
-            "sp_durum_gorevi": 1,
-            "sp_durum_grubu": "tanisma",
             "status": ("not in", ("Done", "Canceled")),
             "due_date": (">=", simdi()),
             ALAN: ("is", "not set"),
         },
+        or_filters={"sp_durum_grubu": "tanisma", "sp_randevu_turu": ("is", "set")},
         pluck="name",
         limit=OKUMA_SINIRI,
     )

@@ -145,6 +145,16 @@ CrmAday:
         - string
         - 'null'
       description: Adayın ihtiyacı. Bilinmiyorsa boştur.
+    unvan:
+      type:
+        - string
+        - 'null'
+      description: Adayın kurumdaki görevi. Bilinmiyorsa boştur.
+    sehir:
+      type:
+        - string
+        - 'null'
+      description: Adayın şehri. Bilinmiyorsa boştur.
     ozel_alanlar:
       type: array
       description: Şirketin kendi alanları.
@@ -6288,6 +6298,99 @@ CrmBaglantiBaslatmaIstegi:
         başlar. Verilmezse sunucu bağlantılar ekranını açar.
       examples:
         - /crm/ayarlar/baglantilar
+CrmPostaKutusuTuru:
+  type: string
+  description: >-
+    Şirket posta kutusunun türü. `kisisel` kullanıcının kendi kutusudur. `ortak` projenin ortak
+    kutusudur, örneğin destek adresi.
+  enum:
+    - kisisel
+    - ortak
+CrmPostaKutusu:
+  type: object
+  description: Bir şirket posta kutusunun durumu. Parola hiçbir zaman dönmez.
+  required:
+    - tur
+    - durum
+    - cumle
+    - adres
+    - onerilen_adres
+    - son_esitleme
+    - esitleme_cumlesi
+  properties:
+    tur:
+      $ref: ../openapi.yaml#/components/schemas/CrmPostaKutusuTuru
+    durum:
+      $ref: ../openapi.yaml#/components/schemas/CrmBaglantiDurumu
+    cumle:
+      type: string
+      description: Durumu söyleyen yalın cümle. Sunucu yazar.
+      examples:
+        - Müşteri yanıtları kaydın geçmişine yazılır.
+    adres:
+      type:
+        - string
+        - 'null'
+      description: Bağlı kutunun adresi. Kutu bağlı değilse boştur.
+      examples:
+        - ayse@ornek.test
+    onerilen_adres:
+      type:
+        - string
+        - 'null'
+      description: >-
+        Formda hazır gelen adres. Kullanıcının adresi yöneticinin izin verdiği alan adındaysa doludur.
+      examples:
+        - ayse@ornek.test
+    son_esitleme:
+      type:
+        - string
+        - 'null'
+      format: date-time
+      description: Kutunun son okunduğu zaman.
+    esitleme_cumlesi:
+      type:
+        - string
+        - 'null'
+      description: Son okuma zamanını yazan cümle. Sunucu yazar.
+CrmPostaKutulari:
+  type: object
+  description: Kullanıcının görebildiği şirket posta kutuları.
+  required:
+    - kutular
+    - alan_adlari
+  properties:
+    kutular:
+      type: array
+      description: İlk sıra kullanıcının kendi kutusudur. Ortak kutu yalnız ayarları yönetebilen kullanıcıya gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmPostaKutusu
+    alan_adlari:
+      type: array
+      description: Yöneticinin izin verdiği alan adları. Adres bu adlardan biriyle biter.
+      items:
+        type: string
+      examples:
+        - - ornek.test
+CrmPostaKutusuIstegi:
+  type: object
+  description: Posta kutusunu bağlama isteği.
+  required:
+    - adres
+    - parola
+  properties:
+    adres:
+      type: string
+      format: email
+      description: Kutunun adresi.
+      examples:
+        - ayse@ornek.test
+    parola:
+      type: string
+      format: password
+      writeOnly: true
+      maxLength: 256
+      description: Kutunun parolası. Yalnız bu istekte taşınır.
 CrmBaglantiBaslatma:
   type: object
   description: Başlatılan bağlantı. Tarayıcı `adres` alanındaki sayfayı aynı sekmede açar.

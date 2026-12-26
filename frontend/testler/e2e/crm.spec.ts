@@ -713,6 +713,8 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
   test('yeni aday şemadan çizilen formla eklenir ve benzer kayıt yakalanır', async ({ page }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
     await page.getByRole('button', { name: 'Yeni aday ekleyin' }).click();
+    // Düğme hızlı kaydı açar. Ayrıntılı form oradaki bağlantıdadır.
+    await page.getByRole('link', { name: 'Ayrıntılı formu açın' }).click();
     await expect(page.locator('h1')).toHaveText('Yeni aday');
     await page.getByRole('textbox', { name: /Ad ve soyad/ }).fill('Deniz Aktaş');
     await page.getByRole('combobox', { name: /^Kurum/ }).fill('Aktaş Züccaciye');
@@ -1901,6 +1903,7 @@ test.describe('CRM 320 piksel: özel alanlar', () => {
       .getByRole('link', { name: 'Adaylar', exact: true })
       .click();
     await page.getByRole('button', { name: 'Yeni aday ekleyin' }).click();
+    await page.getByRole('link', { name: 'Ayrıntılı formu açın' }).click();
     await expect(page.getByRole('combobox', { name: 'Bölge' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Bölge' }).click();
     await expect(secenek(page, 'Ege')).toBeVisible();
@@ -4249,9 +4252,10 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     for (const ad of ['Google hesapları', 'Microsoft hesapları'])
       await expect(page.getByRole('list', { name: ad }).locator('> li')).toHaveCount(3);
     await expect(kart(page, 'gmail').getByText('Bağlı değil', { exact: true })).toBeVisible();
-    // Ekran şifre ya da belirteç istemez.
-    await expect(page.locator('main input')).toHaveCount(0);
-    expect(await anaDugmeSayisi(page)).toBe(0);
+    // Google ve Microsoft hesabı şifre ya da belirteç istemez. Parolayı yalnız şirket e-postası ister.
+    for (const ad of ['Google', 'Microsoft'])
+      await expect(page.getByRole('region', { name: ad }).locator('input')).toHaveCount(0);
+    expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
@@ -4406,7 +4410,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
       kurulum.filter({ hasText: 'Microsoft Takvim' }).getByText('Kurulmadı'),
     ).toBeVisible();
     await expect(kurulum.filter({ hasText: 'Gmail' }).getByText('Kuruldu')).toBeVisible();
-    await expect(page.locator('main input')).toHaveCount(0);
+    await expect(kurulum.locator('input')).toHaveCount(0);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });

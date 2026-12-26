@@ -26,6 +26,8 @@ ALAN_ADLARI = {
     "eposta": "e-posta",
     "kaynak": "kaynak",
     "ihtiyac": "ihtiyaç",
+    "unvan": "görev",
+    "sehir": "şehir",
 }
 
 
@@ -98,6 +100,10 @@ def duzenle(b: Baglam, kod: str, govde: dict) -> dict:
             raise kayitlar.eslesme_yok()
     if "ihtiyac" in degisenler:
         belge.sp_ihtiyac = alanlar.get("ihtiyac")
+    if "unvan" in degisenler:
+        belge.job_title = alanlar.get("unvan")
+    if "sehir" in degisenler:
+        belge.sp_sehir = alanlar.get("sehir")
     belge.sp_ozel = ozel
     belge.save()
     adlar = [ALAN_ADLARI[ad] for ad in degisenler] + (["ek alanlar"] if ozel_degisti else [])
