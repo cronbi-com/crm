@@ -99,7 +99,8 @@ export interface SahaIsi {
 export type Adim = 'telefon' | 'kartvizit' | 'not' | 'randevu' | 'ozet';
 
 /** Kontrol adımının ekranı. Yazılmadıysa ekranı kartların durumu belirler. */
-export type KontrolEkrani = { tur: 'kisi'; kimlik: string } | { tur: 'kim' } | { tur: 'iletisim'; kimlik: string };
+export type KontrolEkrani =
+  { tur: 'kisi'; kimlik: string } | { tur: 'kim' } | { tur: 'iletisim'; kimlik: string };
 
 export interface SiradakiFirma {
   kurum: string;

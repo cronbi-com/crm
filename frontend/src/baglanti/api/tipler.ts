@@ -1938,7 +1938,7 @@ export interface paths {
     put?: never;
     /**
      * Aday, fırsat ya da kurum kaydına kişi ekler.
-     * @description Eklenen kişinin sorumlusu kaydın sorumlusudur. Aynı sorumluda aynı kişi varsa ikinci kişi açılmaz, var olan kişi bağlanır. Bilgiler adayın kendisine aitse ana kişi döner.
+     * @description Eklenen kişinin sorumlusu kaydın sorumlusudur. Aynı sorumluda aynı kişi varsa ikinci kişi açılmaz, var olan kişi bağlanır. Bilgiler adayın kendisine aitse ana kişi döner. Kuruma eklenen kişi başka bir kurumdaysa sunucu 409 `kisi-baska-kurumda` döner. Müşteri desteği rolü fırsata kişi ekleyemez.
      */
     post: operations['crmKayitKisisiEkle'];
     delete?: never;

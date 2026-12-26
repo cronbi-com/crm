@@ -96,7 +96,9 @@ function KisiSatiri({
  */
 export function KayitKisileri({ tur, kod, ad, kisiler, kartlar = [], kapali = false }: Ozellikler) {
   const { t } = useTranslation();
-  const { yazabilir } = useIzinler();
+  const izin = useIzinler();
+  // Müşteri desteği fırsatı yalnız okur, öteki kayıtlara kişi ekler.
+  const yazabilir = tur === 'firsat' ? izin.firsatYazabilir : izin.yazabilir;
   const [acik, setAcik] = useState<'kisi' | 'ana' | null>(null);
   // Pencere kapanınca yazılanlar durur. Kişi kaydedilince ya da kart değişince form yenilenir.
   const [form, setForm] = useState<{ anahtar: string; kart: Sema<'CrmKartvizit'> | null }>();

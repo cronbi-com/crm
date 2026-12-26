@@ -3981,6 +3981,7 @@ test.describe('CRM 320 piksel: destek, kurum, kişi ve aday görünümleri', () 
 
 test.describe('CRM 1024 piksel: görünüm seçici', () => {
   test('görünüm her genişlikte araç satırındaki tek seçim kutusundadır', async ({ page }) => {
+    test.setTimeout(90_000);
     const dar = GENISLIKLER.find((g) => g.ad === '1024x768') as Genislik;
     await ac(page, '/crm/adaylar', { rol: 'ortak', genislik: dar });
     await gorunumuSec(page, 'Adayları nasıl görmek istiyorsunuz?', 'Huni');

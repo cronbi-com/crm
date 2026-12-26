@@ -229,6 +229,46 @@ describe('cihazda saklama', () => {
     await vi.waitFor(() => expect(notlar()).toHaveLength(1));
   });
 
+  it('depo geçici olarak açılmazsa fotoğraf işi sırada kalır, depo açılınca gider', async () => {
+    // Depo ilk açılışta hata verir. İkinci denemede fotoğraf oradadır.
+    let bozuk = true;
+    const kayit = { kimlik: 'f1', tur: 'image/jpeg', veri: JPEG.buffer };
+    const olay = (oge: Record<string, unknown>, ad: string) =>
+      queueMicrotask(() => (oge[ad] as (() => void) | undefined)?.());
+    vi.stubGlobal('indexedDB', {
+      open: () => {
+        const istek: Record<string, unknown> = {
+          result: {
+            transaction: () => {
+              const islem: Record<string, unknown> = {
+                objectStore: () => ({
+                  get: () => ({ result: kayit }),
+                  delete: () => ({}),
+                  getAll: () => ({ result: [] }),
+                  clear: () => ({}),
+                }),
+              };
+              setTimeout(() => olay(islem, 'oncomplete'));
+              return islem;
+            },
+          },
+        };
+        setTimeout(() => olay(istek, bozuk ? 'onerror' : 'onsuccess'));
+        return istek;
+      },
+    });
+    try {
+      mevcut();
+      const kimlik = isEkle('m1', { tur: 'foto', foto: 'f1' });
+      await isleriGonder();
+      expect(sahaDurumu().isler.find((i) => i.kimlik === kimlik)?.durum).toBe('bekliyor');
+      bozuk = false;
+      expect(await isSonucu(kimlik, 5_000)).toMatchObject({ durum: 'bitti' });
+    } finally {
+      vi.stubGlobal('indexedDB', undefined);
+    }
+  });
+
   it('oturumun süresi dolunca çekilen kart aynı kişiyi bekler, çıkışta silinir', async () => {
     const foto = await fotoEkle(new Blob([JPEG]));
     const on = { foto, okuma: 'bekliyor' as const, deneme: 1 };

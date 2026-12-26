@@ -236,6 +236,9 @@ class TestYazma(DestekTesti):
         self.olmaz("PATCH", f"crm/firsatlar/{firsat['kod']}", {"surum": firsat["surum"], "alanlar": {"tutar": 9}}, kod="salt-okur")
         self.olmaz("POST", f"crm/adaylar/{aday['kod']}/donustur", {"surum": aday["surum"], "alanlar": {"firsat_adi": "X"}}, kod="salt-okur")
         self.olmaz("POST", "crm/toplu-islemler", self.toplu("firsat", "asama", {"asama": "teklif"}), kod="salt-okur")
+        kisi = {"kayit_turu": "firsat", "kayit_kodu": firsat["kod"], "alanlar": {"ad": "Ela Kartlı", "telefon": "+90 555 010 77 01"}}
+        self.olmaz("POST", "crm/kayit-kisileri", kisi, kod="salt-okur")
+        self.assertEqual(self.istek(self.destek2, "POST", "crm/kayit-kisileri", {**kisi, "kayit_turu": "aday", "kayit_kodu": aday["kod"]})[0], 201)
         self.assertEqual(self.ayrinti(f"crm/firsatlar/{firsat['kod']}", "firsat", self.destek2)["surum"], firsat["surum"])
 
     def test_teklif_yalniz_okunur_ama_kayit_epostasi_gider(self):

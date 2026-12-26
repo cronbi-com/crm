@@ -40,9 +40,11 @@ export function useSahaFotosu(kimlik: string | undefined): Blob | null | undefin
   useEffect(() => {
     if (!kimlik) return undefined;
     let gecerli = true;
-    void fotoOku(kimlik).then((foto) => {
-      if (gecerli) setOkunan({ kimlik, foto });
-    });
+    void fotoOku(kimlik)
+      .catch(() => null)
+      .then((foto) => {
+        if (gecerli) setOkunan({ kimlik, foto });
+      });
     return () => {
       gecerli = false;
     };

@@ -210,9 +210,10 @@ def _sonuc(b: Baglam, tur: str, kod: str, kisi: str, yeni: bool) -> dict:
 
 def kisi_ekle(b: Baglam, anahtar: str | None, govde) -> dict:
     """Kayda kişi ekler. `kart_kimligi` verilirse o kart kişinin kartı olur."""
-    yazma_izni(b, "kayit")
     govde = kayitlar.nesne(govde)
     tur, kod = govde.get("kayit_turu"), govde.get("kayit_kodu")
+    # Müşteri desteği fırsatı yalnız okur. Fırsata kişi eklemek fırsatı değiştirmektir.
+    yazma_izni(b, "firsat" if tur == "firsat" else "kayit")
     kart = govde.get("kart_kimligi")
     if tur not in ("aday", "firsat", "kurum") or not (kart is None or isinstance(kart, str)):
         raise ApiHatasi(400, "alan-gecersiz", "Kişinin ekleneceği kaydı gönderin.")

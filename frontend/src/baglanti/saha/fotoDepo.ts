@@ -24,7 +24,8 @@ const bellek = new Map<string, Blob>();
 let acilan: Promise<IDBDatabase | null> | null = null;
 
 function ac(): Promise<IDBDatabase | null> {
-  acilan ??= new Promise((coz) => {
+  if (acilan) return acilan;
+  const deneme = new Promise<IDBDatabase | null>((coz) => {
     if (typeof indexedDB === 'undefined') return coz(null);
     try {
       const istek = indexedDB.open(VERITABANI, 1);
@@ -47,8 +48,13 @@ function ac(): Promise<IDBDatabase | null> {
     } catch {
       coz(null);
     }
+  }).then((vt) => {
+    // Hata geçici olabilir. Sıradaki iş depoyu yeniden açmayı dener.
+    if (!vt) acilan = null;
+    return vt;
   });
-  return acilan;
+  acilan = deneme;
+  return deneme;
 }
 
 /** Tabloda tek iş yapar. İş kesinleşince sonucu döner. Yer yoksa ya da depo kapalıysa hata verir. */
@@ -81,12 +87,13 @@ export async function fotoYaz(sahip: string, kimlik: string, foto: Blob): Promis
   }
 }
 
+/** Fotoğrafı okur. Fotoğraf yoksa `null` döner. Depo o an okunamıyorsa hata verir, fotoğraf duruyor olabilir. */
 export async function fotoOku(kimlik: string): Promise<Blob | null> {
   const hazir = bellek.get(kimlik);
   if (hazir) return hazir;
-  const kayit = await tabloda<Kayit | undefined>('readonly', (tablo) => tablo.get(kimlik)).catch(
-    () => undefined,
-  );
+  // Depo bu tarayıcıda hiç yoksa fotoğraf yalnız bellekteydi.
+  if (typeof indexedDB === 'undefined') return null;
+  const kayit = await tabloda<Kayit | undefined>('readonly', (tablo) => tablo.get(kimlik));
   if (!kayit) return null;
   const foto = new Blob([kayit.veri], { type: kayit.tur });
   bellek.set(kimlik, foto);

@@ -71,13 +71,12 @@ test.describe('CRM: kısa e-posta ve gönderme çubuğu', () => {
     const gonder = page.getByRole('button', { name: 'E-postayı gönderin' });
     const metin = page.getByRole('textbox', { name: 'E-postanın metni' });
     await expect(metin).toBeVisible();
-    // Çubuk alt sekmelerin hemen üstünde durur. Sayfa kaymadan görünür.
+    // Alt sekmeler yerini gönderme çubuğuna bırakır. Çubuk en altta durur, sayfa kaymadan görünür.
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(gonder).toBeInViewport({ ratio: 1 });
-    const kutu = async (secici: string) => page.locator(secici).last().boundingBox();
-    const cubuk = await kutu('main [data-kabuk-cubugu="alt"]');
-    const sekmeler = await kutu('nav[data-kabuk-cubugu="alt"]');
-    expect(Math.round((cubuk?.y ?? 0) + (cubuk?.height ?? 0))).toBe(Math.round(sekmeler?.y ?? 0));
+    await expect(page.locator('nav[data-kabuk-cubugu="alt"]')).toBeHidden();
+    const cubuk = await page.locator('main [data-kabuk-cubugu="alt"]').last().boundingBox();
+    expect(Math.round((cubuk?.y ?? 0) + (cubuk?.height ?? 0))).toBe(640);
     expect(await anaDugmeSayisi(page)).toBe(1);
 
     await page.getByRole('textbox', { name: 'Konu' }).fill('Yarınki arama');

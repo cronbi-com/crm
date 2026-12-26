@@ -8,6 +8,7 @@ import {
   aramaTelefonu,
   crmDeposu,
   denetimYaz,
+  firsatYazanBaglami,
   formuDogrula,
   govdeOku,
   kayitBul,
@@ -98,9 +99,9 @@ export const crmKayitKisisiIsleyicileri: HttpHandler[] = [
   http.post(
     `${API}/crm/kayit-kisileri`,
     birKez('kisi', async ({ request }) => {
-      const b = yazanBaglami();
-      if (b instanceof HttpResponse) return b;
       const govde = (await govdeOku(request)) ?? {};
+      const b = govde.kayit_turu === 'firsat' ? firsatYazanBaglami() : yazanBaglami();
+      if (b instanceof HttpResponse) return b;
       const tur = TURLER.find((t) => t === govde.kayit_turu);
       if (!tur) return hata(400, 'alan-gecersiz', 'Kişinin ekleneceği kaydı gönderin.');
       const kod = String(govde.kayit_kodu);
@@ -129,6 +130,13 @@ export const crmKayitKisisiIsleyicileri: HttpHandler[] = [
         return yanit({ kisi: ana, yeni: false } satisfies Sema<'CrmEklenenKayitKisisi'>, 201);
       }
       const { kisi, yeni } = bulYaDaAc(b, alanlar, kayit.sahip, tur === 'kurum' ? kod : null);
+      if (tur === 'kurum' && kisi.kurum_kodu && kisi.kurum_kodu !== kod) {
+        return hata(
+          409,
+          'kisi-baska-kurumda',
+          'Bu kişi başka bir kurumda kayıtlı. Kişinin sayfasını açıp kurumunu değiştirin.',
+        );
+      }
       bagla(tur, kod, kisi);
       if (kart && kartBurada) depo.ekler = kartiVer(depo.ekler, kart, kisi.kod);
       denetimYaz(b, 'kayit-ekleme', `“${kayit.ad}” kaydına “${kisi.ad}” adlı kişiyi ekledi.`, {

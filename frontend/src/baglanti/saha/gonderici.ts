@@ -82,7 +82,10 @@ async function anaKisiYap(is: SahaIsi, govde: Extract<SahaIsi['govde'], { tur: '
 
 async function fotoDosyasi({ foto, veri }: SahaFotosu): Promise<File> {
   if (veri) return dosyaYap(veri, FOTO_ADI);
-  const kayitli = await fotoOku(foto);
+  const kayitli = await fotoOku(foto).catch(() => {
+    // Geçici hatadır. İş sırada kalır ve yeniden denenir.
+    throw new ApiHatasi('foto-okunamadi', 'Fotoğraf şu an okunamadı.', 503);
+  });
   if (!kayitli)
     throw new ApiHatasi('foto-yok', 'Fotoğraf bu telefonda bulunamadı. Yeniden çekin.', 410);
   return new File([kayitli], FOTO_ADI, { type: kayitli.type });

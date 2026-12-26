@@ -101,9 +101,9 @@ export function useKisiYazma(kayit: KisiKaydi, ilkKart: Sema<'CrmKartvizit'> | n
     for (const yuz of YUZLER) {
       const foto = kisi.yuzler[yuz]?.foto;
       if (!foto || fotolar.current.has(foto)) continue;
-      const veri = await fotoOku(foto);
-      if (!veri) continue;
       try {
+        const veri = await fotoOku(foto);
+        if (!veri) continue;
         await fotograf.mutateAsync({ veri, kimlik: kisi.kimlik, yuz, kisi: sahip });
         fotolar.current.add(foto);
       } catch {
