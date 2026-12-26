@@ -57,8 +57,11 @@
     "durdurun": "Cevabı durdurun",
     "durduruldu": "Cevap durduruldu.",
     "kayitlarBasligi": "Bulunan kayıtlar",
+    "sonBakilanlar": "Son açtığınız kayıtlar",
     "kayitlarBos": "Bu adla görebildiğiniz bir kayıt bulunamadı.",
     "kayitIpucu": "Yazarken kayıtlar alanın altında çıkar. Ok tuşlarıyla seçin. Enter kaydı açar.",
+    "turEtiketi": "Hangi kaydı aradığınızı seçin",
+    "turHepsi": "Hepsi",
     "kayitTur": {
       "ortak": "Ortak",
       "musteri": "Müşteri",
