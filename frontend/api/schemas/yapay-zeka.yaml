@@ -645,6 +645,7 @@ YzKartvizit:
     - site
     - adres
     - kontrol
+    - cok_kart
   additionalProperties: false
   properties:
     okundu:
@@ -654,6 +655,10 @@ YzKartvizit:
       type: string
       description: Kartı model okuduysa `model`, okuma olmadıysa `kural` olur.
       enum: [kural, model]
+    cok_kart:
+      type: boolean
+      description: >-
+        Fotoğrafta birden çok kart varsa doğrudur. O zaman bütün alanlar boştur ve kartlar tek tek çekilir.
     uretim_nedeni:
       description: Kart okunmadıysa nedeni. Okunduysa boştur.
       oneOf:

@@ -15,6 +15,7 @@ import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
+import { KayitKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { KayitGecisi } from '../ortak/KayitGecisi';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
@@ -185,6 +186,11 @@ export function AdayIcerigi({
           {sonucAlani && model.suruyor ? (
             <KayitEylemleri kayit={{ tur: 'aday', kod: aday.kod, ad: aday.ad }} />
           ) : null}
+          <KayitKartDugmesi
+            kayit={{ tur: 'aday', kod: aday.kod }}
+            ad={aday.ad}
+            kartlar={aday.kartvizitler}
+          />
           {model.suruyor ? (
             <IsBilgisi
               is={aday.siradaki_is}

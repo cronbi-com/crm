@@ -1,7 +1,9 @@
 import { PhoneOutlined } from '@ant-design/icons';
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { SatirKartDugmesi } from '../kartvizit/KartDugmesi';
 import { telefonBaglantisi } from '../model';
 import stiller from './kart.module.css';
 
@@ -19,6 +21,8 @@ export interface KartEylemleriOzellikleri {
   /** Aranacak numara. Kuralı sunucu uygular: müşteri "Aramayın" dediyse numara boştur. */
   telefon: string | null;
   degistir?: KartDegisimi | undefined;
+  /** Kaydın kartvizitleri. Satırla gelir, ayrı istek atılmaz. */
+  kartvizitler?: Pick<ComponentProps<typeof SatirKartDugmesi>, 'kod' | 'kartlar'>;
 }
 
 /** Karttan arama bağlantısı. Yalnız telefonda ve aranabilir numara varken çizilir. */
@@ -60,13 +64,14 @@ export function KartDegistirDugmesi({ ad, degistir }: { ad: string; degistir: Ka
  * Kartın altındaki eylemler. Arama düğmesi telefonda sağda, başparmağın altında durur.
  * Eylemler kart bağlantısının kardeşidir. Kartın geri kalanı yine kaydı açar.
  */
-export function KartEylemleri({ ad, telefon, degistir }: KartEylemleriOzellikleri) {
+export function KartEylemleri({ ad, telefon, degistir, kartvizitler }: KartEylemleriOzellikleri) {
   const telefonda = useYerlesim() === 'telefon';
   const aranir = telefonda && telefonBaglantisi(telefon) !== null;
-  if (!aranir && !degistir) return null;
+  if (!aranir && !degistir && !kartvizitler?.kartlar?.length) return null;
   return (
     <div className={stiller.eylemler}>
       {degistir ? <KartDegistirDugmesi ad={ad} degistir={degistir} /> : null}
+      {kartvizitler ? <SatirKartDugmesi ad={ad} {...kartvizitler} /> : null}
       <KartAraDugmesi ad={ad} telefon={telefon} />
     </div>
   );

@@ -1,4 +1,5 @@
 export * from './tipler';
+export { dosyaYap } from './dosyaYap';
 export {
   gitmeyenler,
   isDegistir,

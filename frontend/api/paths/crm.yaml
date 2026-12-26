@@ -3027,6 +3027,27 @@ ekler:
                 type: string
                 contentMediaType: application/octet-stream
                 description: Eklenen dosya.
+              kartvizit:
+                type: boolean
+                description: >-
+                  Dosya kartvizit fotoğrafıysa doğru gönderilir. Fotoğraf JPG, PNG ya da WEBP olmalıdır.
+                  Fotoğraf olmayan dosya 400 `kart-gecersiz` döner.
+              kart_kimligi:
+                type: string
+                pattern: '^[A-Za-z0-9-]{8,64}$'
+                description: >-
+                  Kartın kimliği. Cihaz üretir ve kartın iki yüzünde aynı değeri gönderir. Boşsa yeni kart açılır.
+                  Başka kaydın kartı 409 `kart-baska-kayitta` döner.
+              kart_yuzu:
+                description: Boşsa ön yüz sayılır. Dolu yüze gelen fotoğraf eskisinin yerine geçer.
+                allOf:
+                  - $ref: ../openapi.yaml#/components/schemas/CrmKartYuzu
+              kart_kisisi:
+                type: string
+                maxLength: 140
+                description: >-
+                  Kartın sahibi. Ana kişi için `ana`, öteki kişi için kişinin kodu yazılır. Boşsa kişi daha
+                  bilinmez. Yeni gelen yüz, kartın bilinen kişisini alır.
     responses:
       '201':
         description: Başarılı yanıt.
@@ -3045,6 +3066,8 @@ ekler:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 ek:
   get:
     operationId: crmEkIndir
@@ -4639,6 +4662,92 @@ aday_randevusu:
           application/json:
             schema:
               $ref: ../openapi.yaml#/components/schemas/CrmVerilenRandevu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+aday_ana_kisi:
+  post:
+    operationId: crmAnaKisiYap
+    tags:
+      - crm
+    summary: Adayın ana kişisini değiştirir.
+    description: >-
+      Eski ana kişi adayın öteki kişisi olur. Not, randevu ve kayıt adayda kalır, kartlar kişileriyle gider.
+      Telefonu ve e-postası olmayan kişi 400 `iletisim-eksik` döner. Fırsata dönüşen adayda 409 döner.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmAnaKisiSecimi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKayitKisileri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+kayit_kisileri:
+  post:
+    operationId: crmKayitKisisiEkle
+    tags:
+      - crm
+    summary: Aday, fırsat ya da kurum kaydına kişi ekler.
+    description: >-
+      Eklenen kişinin sorumlusu kaydın sorumlusudur. Aynı sorumluda aynı kişi varsa ikinci kişi açılmaz,
+      var olan kişi bağlanır. Bilgiler adayın kendisine aitse ana kişi döner.
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayitKisisi
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEklenenKayitKisisi
       '400':
         $ref: ../openapi.yaml#/components/responses/GecersizIstek
       '401':

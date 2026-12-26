@@ -28,6 +28,7 @@ export type AdayKaydi = Omit<
   | 'sahip_adi'
   | 'arama_telefonu'
   | 'ozel_alanlar'
+  | 'kartvizitler'
   | keyof GrupBilgisi
 > & {
   /** Kayda yazılan durum grupları. Yazılmamışsa gruplar genel durumdan bulunur. */
@@ -58,6 +59,7 @@ export type KisiKaydi = Omit<
   | 'ozel_alanlar'
   | 'form_degerleri'
   | 'arama_telefonu'
+  | 'kartvizitler'
 > & {
   sahip_kodu: string;
   surum?: string;

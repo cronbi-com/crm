@@ -258,4 +258,24 @@ describe('kartvizit okuma', () => {
     expect(screen.getByRole('img', { name: 'Kartvizitin fotoğrafı' })).toBeInTheDocument();
     expect(istekler).toEqual([]);
   });
+
+  it('kayıtlı müşteri seçilince çekilen kart o kayda gider', async () => {
+    const kayitli = crmDeposu().adaylar.find((a) => a.sahip_kodu === 'istoc-cozum-05');
+    if (kayitli) kayitli.eposta = 'tek-kayit@ornek.test';
+    if (!kayitli?.eposta) throw new Error('e-postalı örnek aday yok');
+    const k = await karttaDur({ kapali: true });
+    await k.type(await alan('Ad ve soyad'), 'Başka Ad');
+    await k.click(await dugme('Diğer bilgileri yazın'));
+    await k.type(await alan('E-posta'), kayitli.eposta);
+    await fotografSec(k);
+    await screen.findByRole('img', { name: 'Kartvizitin fotoğrafı' });
+    await k.click(await dugme('Müşteriyi kaydedin'));
+    await k.click(await dugme('Bu kayda devam edin'));
+    await screen.findByText('Ne konuştunuz?');
+    const { isler, musteriler } = sahaDurumu();
+    const foto = isler.find((i) => i.govde.tur === 'foto');
+    expect(musteriler[foto?.musteri ?? '']?.kod).toBe(kayitli.kod);
+    // Reddedilen ikinci kayıt sıradan çıkar, "kaydedilemedi" uyarısı kalmaz.
+    expect(isler.some((i) => i.govde.tur === 'aday')).toBe(false);
+  });
 });

@@ -7,6 +7,7 @@ import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
+import { KayitKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
@@ -67,6 +68,11 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
         <section className={stiller.yuzey} aria-label={kisi.ad}>
           <h2 className={stiller.kayitAdi}>{kisi.ad}</h2>
           <p className={stiller.cumle}>{model.gorevCumlesi}</p>
+          <KayitKartDugmesi
+            kayit={{ tur: 'kisi', kod: kisi.kod }}
+            ad={kisi.ad}
+            kartlar={kisi.kartvizitler}
+          />
           <Iletisim
             telefon={model.telefon}
             eposta={model.eposta}

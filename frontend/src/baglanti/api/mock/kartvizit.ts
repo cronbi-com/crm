@@ -31,6 +31,7 @@ export const KART_OKUNMADI: Kartvizit = {
   site: '',
   adres: '',
   kontrol: [],
+  cok_kart: false,
 };
 
 let cevap: Kartvizit = KART_OKUNMADI;

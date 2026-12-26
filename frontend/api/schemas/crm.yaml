@@ -71,7 +71,14 @@ CrmAday:
     - adim
     - grup_adi
     - durum_adi
+    - kartvizitler
   properties:
+    kartvizitler:
+      type: array
+      description: >-
+        Kayıttaki kartvizitler. Bir kayıtta birden çok kişinin kartı olabilir. İlk eklenen kart önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKartvizit
     arama_telefonu:
       type:
         - string
@@ -582,6 +589,7 @@ CrmAdayAyrintisi:
   type: object
   description: Bir adayın bilgisi, görevleri, notları, geçmişi ve önerileri.
   required:
+    - kisiler
     - aday
     - form_degerleri
     - duzenleme
@@ -592,6 +600,11 @@ CrmAdayAyrintisi:
     - takip_onerileri
     - donusen_firsat
   properties:
+    kisiler:
+      type: array
+      description: Kayıttaki kişiler. Ana kişi en üsttedir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKayitKisisi
     aday:
       $ref: ../openapi.yaml#/components/schemas/CrmAday
     form_degerleri:
@@ -797,7 +810,14 @@ CrmFirsat:
     - acik
     - ozel_alanlar
     - form_degerleri
+    - kartvizitler
   properties:
+    kartvizitler:
+      type: array
+      description: >-
+        Kayıttaki kartvizitler. Bir kayıtta birden çok kişinin kartı olabilir. İlk eklenen kart önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKartvizit
     arama_telefonu:
       type:
         - string
@@ -967,6 +987,7 @@ CrmFirsatAyrintisi:
   type: object
   description: Bir fırsatın bilgisi, aşamaları, görevleri, notları, geçmişi ve önerileri.
   required:
+    - kisiler
     - firsat
     - asamalar
     - gorevler
@@ -977,6 +998,11 @@ CrmFirsatAyrintisi:
     - sonraki_asama
     - ilgili_kisi
   properties:
+    kisiler:
+      type: array
+      description: Kayıttaki kişiler. Ana kişi en üsttedir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKayitKisisi
     firsat:
       $ref: ../openapi.yaml#/components/schemas/CrmFirsat
     ilgili_kisi:
@@ -1081,7 +1107,14 @@ CrmKisi:
     - surum
     - ozel_alanlar
     - form_degerleri
+    - kartvizitler
   properties:
+    kartvizitler:
+      type: array
+      description: >-
+        Kayıttaki kartvizitler. Bir kayıtta birden çok kişinin kartı olabilir. İlk eklenen kart önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKartvizit
     arama_telefonu:
       type:
         - string
@@ -1200,7 +1233,14 @@ CrmKurum:
     - surum
     - ozel_alanlar
     - form_degerleri
+    - kartvizitler
   properties:
+    kartvizitler:
+      type: array
+      description: >-
+        Kayıttaki kartvizitler. Bir kayıtta birden çok kişinin kartı olabilir. İlk eklenen kart önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKartvizit
     ozel_alanlar:
       type: array
       description: >-
@@ -3926,6 +3966,196 @@ CrmIceAktarmaSonucu:
     cumle:
       type: string
       description: Sonucu söyleyen cümle.
+CrmKartYuzu:
+  type: string
+  description: Kartın yüzü.
+  enum:
+    - 'on'
+    - arka
+CrmKarttakiKisi:
+  type: object
+  description: Kartın sahibi.
+  required:
+    - kod
+    - ad
+    - ana
+  properties:
+    kod:
+      type:
+        - string
+        - 'null'
+      description: Kişinin kodu. Adayın ana kişisinde ve kullanıcının göremediği kişide boştur.
+    ad:
+      type: string
+      description: Kişinin adı.
+    ana:
+      type: boolean
+      description: Kart adayın kendi kartıysa doğrudur.
+CrmKayitKisisi:
+  type: object
+  description: Aday ya da fırsat kaydındaki bir kişi.
+  required:
+    - kod
+    - ad
+    - unvan
+    - telefon
+    - eposta
+    - arama_telefonu
+    - ana
+  properties:
+    kod:
+      type:
+        - string
+        - 'null'
+      description: Kişinin kodu. Adayın ana kişisi adayın kendisidir, onun kodu boştur.
+    ad:
+      type: string
+      description: Kişinin adı ve soyadı.
+    unvan:
+      type:
+        - string
+        - 'null'
+      description: Kişinin görevi.
+    telefon:
+      type:
+        - string
+        - 'null'
+      description: Kişinin telefonu.
+    eposta:
+      type:
+        - string
+        - 'null'
+      description: Kişinin e-postası.
+    arama_telefonu:
+      type:
+        - string
+        - 'null'
+      description: Aranacak numara. Numara yoksa ya da müşteri aranmak istemiyorsa boştur.
+    ana:
+      type: boolean
+      description: Not ve randevu bu kişi için yazılıyorsa doğrudur. Kayıtta en çok bir ana kişi vardır.
+CrmKayitKisileri:
+  type: object
+  description: Kayıttaki kişiler. Ana kişi en üsttedir.
+  required:
+    - kisiler
+  properties:
+    kisiler:
+      type: array
+      description: Kayıttaki kişiler.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKayitKisisi
+CrmYeniKayitKisisi:
+  type: object
+  description: Kayda eklenecek kişi.
+  required:
+    - kayit_turu
+    - kayit_kodu
+    - alanlar
+  properties:
+    kayit_turu:
+      type: string
+      description: Kişinin ekleneceği kaydın türü.
+      enum:
+        - aday
+        - firsat
+        - kurum
+    kayit_kodu:
+      type: string
+      description: Kişinin ekleneceği kaydın kodu.
+    alanlar:
+      type: object
+      description: Kişinin bilgileri. Ad zorunludur, öteki alanlar boş kalabilir.
+      required:
+        - ad
+      properties:
+        ad:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Kişinin adı ve soyadı.
+        unvan:
+          type: string
+          maxLength: 100
+          description: Kişinin görevi.
+        telefon:
+          type: string
+          maxLength: 20
+          description: Ülke koduyla yazılan telefon numarası.
+        eposta:
+          type: string
+          format: email
+          maxLength: 120
+          description: Kişinin e-postası.
+    kart_kimligi:
+      type: string
+      pattern: '^[A-Za-z0-9-]{8,64}$'
+      description: Kişinin kartı. Kart bu kayıttaysa kişiye bağlanır, değilse yok sayılır.
+CrmEklenenKayitKisisi:
+  type: object
+  description: Eklenen ya da bulunan kişi.
+  required:
+    - kisi
+    - yeni
+  properties:
+    kisi:
+      $ref: ../openapi.yaml#/components/schemas/CrmKayitKisisi
+    yeni:
+      type: boolean
+      description: Yeni kişi kaydı açıldıysa doğrudur. Aynı kişi zaten kayıtlıysa yanlıştır.
+CrmAnaKisiSecimi:
+  type: object
+  description: Ana kişi olacak kişi. Kişi koduyla ya da kartının kimliğiyle seçilir.
+  properties:
+    kisi_kodu:
+      type: string
+      description: Kişinin kodu.
+    kart_kimligi:
+      type: string
+      description: Kişinin kartı. Telefon kişinin kodunu bilmiyorsa bunu gönderir.
+    telefon:
+      type: string
+      maxLength: 20
+      description: Kişinin telefonu yoksa yazılan numara.
+    eposta:
+      type: string
+      maxLength: 120
+      description: Kişinin e-postası yoksa yazılan adres.
+    surum:
+      type: string
+      description: Adayın okunan sürümü. Gönderilmezse son sürüm kullanılır.
+CrmKartvizit:
+  type: object
+  description: >-
+    Bir kişinin kartviziti. Kartın bir ön, bir de arka yüzü olabilir. Kişi kaydında yalnız o kişinin kartı durur.
+    Aday fırsata dönüşünce kartlar fırsata ve kuruma da bağlanır. Kişinin kendi kartı kişiye de bağlanır.
+  required:
+    - kimlik
+    - kisi
+    - yuzler
+  properties:
+    kimlik:
+      type: string
+      description: Kartın kimliği. Karta yüz eklerken geri gönderilir.
+    kisi:
+      description: Karttaki kişi. Kart daha okunmadıysa ve kişi yazılmadıysa `null` olur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmKarttakiKisi
+        - type: 'null'
+    yuzler:
+      type: array
+      description: Kartın fotoğrafları. Ön yüz önce gelir. Yalnız bir yüz de olabilir.
+      items:
+        type: object
+        required:
+          - kod
+          - yuz
+        properties:
+          kod:
+            type: string
+            description: Fotoğrafın `CrmEk` kodu. Fotoğrafı `GET /crm/ekler/{kod}` verir.
+          yuz:
+            $ref: ../openapi.yaml#/components/schemas/CrmKartYuzu
 CrmEk:
   type: object
   description: Bir kayda eklenen dosya.
@@ -3939,7 +4169,23 @@ CrmEk:
     - siz
     - tarih
     - silinebilir
+    - kart
   properties:
+    kart:
+      type:
+        - object
+        - 'null'
+      description: >-
+        Dosya kartvizit fotoğrafıysa kartın bilgisidir. Değilse `null` olur. Dosyanın adına bakılmaz.
+      required:
+        - kimlik
+        - yuz
+      properties:
+        kimlik:
+          type: string
+          description: Kartın kimliği. Aynı kartın iki yüzünde aynıdır.
+        yuz:
+          $ref: ../openapi.yaml#/components/schemas/CrmKartYuzu
     kod:
       type: string
       description: Dosyanın kodu.

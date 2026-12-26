@@ -27,10 +27,13 @@ export function KayitliMusteri({
   liste,
   cumle,
   sec,
+  dugmeAltta = false,
 }: {
   liste: readonly MukerrerKaydi[];
   cumle: (ad: string) => string;
   sec: (kayit: MukerrerKaydi) => void;
+  /** Tek kayıt bulununca "Bu kayda devam edin" ekranın altındaki ana düğmedir. */
+  dugmeAltta?: boolean;
 }) {
   const { t } = useTranslation();
   const [ilk] = liste;
@@ -39,7 +42,14 @@ export function KayitliMusteri({
     <div className={stiller.kayitli} data-parca="kayitli-musteri">
       <p className={stiller.vurgu}>{liste.length === 1 ? cumle(ilk.ad) : t('saha:kayitli.cok')}</p>
       {liste.length === 1 ? (
-        <p className={stiller.yardim}>{ilk.aciklama}</p>
+        <>
+          <p className={stiller.yardim}>{ilk.aciklama}</p>
+          {dugmeAltta ? null : (
+            <IkincilDugme block className={stiller.dugme} onClick={() => sec(ilk)}>
+              {t('saha:kayitli.devam')}
+            </IkincilDugme>
+          )}
+        </>
       ) : (
         <ul className={stiller.dikey}>
           {liste.map((k) => (
@@ -179,6 +189,7 @@ export function TelefonAdimi({ model }: { model: HizliKayitModeli }) {
             liste={kayitlilar.liste}
             cumle={(ad) => t(telefonla ? 'saha:kayitli.telefon' : 'saha:kayitli.eposta', { ad })}
             sec={model.kayitlaSurdur}
+            dugmeAltta
           />
         </div>
         {kayitlilar.liste.length > 0 ? (

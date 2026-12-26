@@ -25,7 +25,21 @@ export type EkKaydi = {
   personel_adi?: string;
   personel_eposta?: string;
   tarih: string;
+  /** Dosya kartvizit fotoğrafıysa dolu olur. */
+  kart?: KartBilgisi;
 };
+
+export interface KartBilgisi {
+  /** Aynı kartın iki yüzünde aynıdır. */
+  kimlik: string;
+  yuz: Sema<'CrmKartYuzu'>;
+  /** Aynı fotoğrafı gösteren bağlı satırlarda aynıdır. */
+  foto: string;
+  /** Kart adayın kendi kartıdır. */
+  ana: boolean;
+  /** Karttaki öteki kişinin kodu. */
+  kisi?: string | undefined;
+}
 
 const metinDosyasi = (metin: string) => new TextEncoder().encode(metin);
 

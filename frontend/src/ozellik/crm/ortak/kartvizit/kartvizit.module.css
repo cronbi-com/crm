@@ -1,0 +1,118 @@
+/* Kartvizit düğmesi ve fotoğrafın tam ekran penceresi. Dokunma alanı en az 48 pikseldir. */
+
+.kayit,
+.govde,
+.simge {
+  --kart-dokunma: max(var(--sp-dokunma-alani), 3rem);
+}
+
+.kayit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  align-items: start;
+}
+
+.kayit > p:empty,
+.govde > p:empty {
+  display: none;
+}
+
+.dugme.dugme {
+  min-block-size: var(--kart-dokunma, var(--sp-dokunma-alani));
+  padding-inline: var(--sp-bosluk-b3);
+  font-size: var(--sp-yazi-govde);
+}
+
+/* Listedeki düğme, kartın görünmez bağlantısının üstünde durur. */
+.simge.simge {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  inline-size: var(--kart-dokunma);
+  min-block-size: var(--kart-dokunma);
+  padding: 0;
+  font-size: var(--sp-yazi-govde);
+}
+
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding-block-end: max(var(--sp-bosluk-b4), env(safe-area-inset-bottom));
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/*
+ * Fotoğraf bu alana sığar. Büyüyünce alanın içinde kayar, sayfa kaymaz.
+ * Tek parmak kaydırır. İki parmağı `useYakinlastirma` yönetir.
+ */
+.sahne {
+  --kart-olcek: 1;
+
+  flex: 1 1 auto;
+  min-block-size: 12rem;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-zemin);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+.resim {
+  display: block;
+  inline-size: calc(100% * var(--kart-olcek));
+  max-inline-size: none;
+  block-size: calc(100% * var(--kart-olcek));
+  object-fit: contain;
+  user-select: none;
+}
+
+.satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+}
+
+.satir > :global(.ant-btn) {
+  flex: 1 1 auto;
+}
+
+.cumle {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+}
+
+.onay {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.pencereAdi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+}
+
+.pencereKisi {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-normal);
+}
+
+.yuzBasligi {
+  margin: 0;
+}
+
+.alt.alt {
+  padding-block-end: max(var(--sp-bosluk-b3), env(safe-area-inset-bottom));
+}
+
+.bosYuz {
+  align-self: center;
+  inline-size: min(100%, 24rem);
+}

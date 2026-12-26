@@ -9,6 +9,7 @@ import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
+import { KayitKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
@@ -54,6 +55,11 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
         <section className={stiller.yuzey} aria-label={kart.ad}>
           <h2 className={stiller.kayitAdi}>{kart.ad}</h2>
           <KurumOzeti kart={kart} />
+          <KayitKartDugmesi
+            kayit={{ tur: 'kurum', kod: kart.kod }}
+            ad={kart.ad}
+            kartlar={model.kurum?.kartvizitler}
+          />
           {CRM_KIPI ? null : <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>}
           {model.ustKurum ? (
             <Link to={`/crm/kurumlar/${model.ustKurum.kod}`} className={stiller.kayitBaglantisi}>

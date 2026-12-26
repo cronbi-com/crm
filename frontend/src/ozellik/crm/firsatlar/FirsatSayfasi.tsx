@@ -14,6 +14,7 @@ import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
+import { KayitKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { KayitGecisi } from '../ortak/KayitGecisi';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
@@ -134,6 +135,11 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           <div className={stiller.etiketler}>
             <DurumEtiketi durum={model.asamaEtiketi} metin={firsat.asama_adi} />
           </div>
+          <KayitKartDugmesi
+            kayit={{ tur: 'firsat', kod: firsat.kod }}
+            ad={firsat.ad}
+            kartlar={firsat.kartvizitler}
+          />
           {teklifAsamasi ? <FirsatinTeklifi firsatKodu={firsat.kod} /> : null}
           <FirsatKarari model={model} firsat={firsat} kayipSor={() => setAcik('kayip')} />
           <div className={stiller.cumleler}>

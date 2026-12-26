@@ -1907,6 +1907,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/adaylar/{kod}/ana-kisi': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Adayın ana kişisini değiştirir.
+     * @description Eski ana kişi adayın öteki kişisi olur. Not, randevu ve kayıt adayda kalır, kartlar kişileriyle gider. Telefonu ve e-postası olmayan kişi 400 `iletisim-eksik` döner. Fırsata dönüşen adayda 409 döner.
+     */
+    post: operations['crmAnaKisiYap'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/kayit-kisileri': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Aday, fırsat ya da kurum kaydına kişi ekler.
+     * @description Eklenen kişinin sorumlusu kaydın sorumlusudur. Aynı sorumluda aynı kişi varsa ikinci kişi açılmaz, var olan kişi bağlanır. Bilgiler adayın kendisine aitse ana kişi döner.
+     */
+    post: operations['crmKayitKisisiEkle'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/adaylar/{kod}/bos-saatler': {
     parameters: {
       query?: never;
@@ -6986,6 +7026,8 @@ export interface components {
     };
     /** @description Bir aday. Aday, henüz müşteri olmamış ve satış görüşmesi yapılacak kişidir. */
     CrmAday: {
+      /** @description Kayıttaki kartvizitler. Bir kayıtta birden çok kişinin kartı olabilir. İlk eklenen kart önce gelir. */
+      kartvizitler: components['schemas']['CrmKartvizit'][];
       /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
       arama_telefonu: string | null;
       /**
@@ -7271,6 +7313,8 @@ export interface components {
     };
     /** @description Bir adayın bilgisi, görevleri, notları, geçmişi ve önerileri. */
     CrmAdayAyrintisi: {
+      /** @description Kayıttaki kişiler. Ana kişi en üsttedir. */
+      kisiler: components['schemas']['CrmKayitKisisi'][];
       aday: components['schemas']['CrmAday'];
       /** @description `aday-duzenle` formunun ilk değerleri. Yalnız değeri olan alanlar gelir. Açık özel alanların ham değerleri de buradadır. */
       form_degerleri: {
@@ -7334,6 +7378,8 @@ export interface components {
     };
     /** @description Bir fırsat. Fırsat, tutarı belli olan satış görüşmesidir. */
     CrmFirsat: {
+      /** @description Kayıttaki kartvizitler. Bir kayıtta birden çok kişinin kartı olabilir. İlk eklenen kart önce gelir. */
+      kartvizitler: components['schemas']['CrmKartvizit'][];
       /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
       arama_telefonu: string | null;
       /** @description Şirketin bu kayıt türü için tanımladığı açık alanların değerleri. Etiketi ve yazılışı sunucu verir. Değeri olmayan alan listede yer almaz. */
@@ -7412,6 +7458,8 @@ export interface components {
     };
     /** @description Bir fırsatın bilgisi, aşamaları, görevleri, notları, geçmişi ve önerileri. */
     CrmFirsatAyrintisi: {
+      /** @description Kayıttaki kişiler. Ana kişi en üsttedir. */
+      kisiler: components['schemas']['CrmKayitKisisi'][];
       firsat: components['schemas']['CrmFirsat'];
       /** @description Fırsatın ilgili kişisi ve telefonu. Kişi seçilmediyse ya da görülemiyorsa boştur. */
       ilgili_kisi: components['schemas']['CrmIlgiliKisi'] | null;
@@ -7452,6 +7500,8 @@ export interface components {
     };
     /** @description Bir kişi. Kişi, bir kurumda görüşülen insandır. */
     CrmKisi: {
+      /** @description Kayıttaki kartvizitler. Bir kayıtta birden çok kişinin kartı olabilir. İlk eklenen kart önce gelir. */
+      kartvizitler: components['schemas']['CrmKartvizit'][];
       /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
       arama_telefonu: string | null;
       surum: components['schemas']['CrmSurum'];
@@ -7499,6 +7549,8 @@ export interface components {
     };
     /** @description Bir kurum. Kurum, satış yapılan şirkettir. */
     CrmKurum: {
+      /** @description Kayıttaki kartvizitler. Bir kayıtta birden çok kişinin kartı olabilir. İlk eklenen kart önce gelir. */
+      kartvizitler: components['schemas']['CrmKartvizit'][];
       /** @description Şirketin bu kayıt türü için tanımladığı açık alanların değerleri. Etiketi ve yazılışı sunucu verir. Değeri olmayan alan listede yer almaz. */
       ozel_alanlar: components['schemas']['CrmOzelAlan'][];
       /** @description Düzenleme formunun ilk değerleri. Sunucu hazırlar. Temel alanları ve açık özel alanların ham değerlerini taşır. Değeri olmayan alanın anahtarı yoktur. */
@@ -8949,8 +9001,108 @@ export interface components {
       /** @description Aktarımlar. Yeni aktarım önce gelir. */
       isler: components['schemas']['CrmIceAktarmaIsi'][];
     };
+    /**
+     * @description Kartın yüzü.
+     * @enum {string}
+     */
+    CrmKartYuzu: 'on' | 'arka';
+    /** @description Bir kişinin kartviziti. Kartın bir ön, bir de arka yüzü olabilir. Kişi kaydında yalnız o kişinin kartı durur. Aday fırsata dönüşünce kartlar fırsata ve kuruma da bağlanır. Kişinin kendi kartı kişiye de bağlanır. */
+    CrmKartvizit: {
+      /** @description Kartın kimliği. Karta yüz eklerken geri gönderilir. */
+      kimlik: string;
+      /** @description Karttaki kişi. Kart daha okunmadıysa ve kişi yazılmadıysa `null` olur. */
+      kisi: components['schemas']['CrmKarttakiKisi'] | null;
+      /** @description Kartın fotoğrafları. Ön yüz önce gelir. Yalnız bir yüz de olabilir. */
+      yuzler: {
+        /** @description Fotoğrafın `CrmEk` kodu. Fotoğrafı `GET /crm/ekler/{kod}` verir. */
+        kod: string;
+        yuz: components['schemas']['CrmKartYuzu'];
+      }[];
+    };
+    /** @description Kartın sahibi. */
+    CrmKarttakiKisi: {
+      /** @description Kişinin kodu. Adayın ana kişisinde ve kullanıcının göremediği kişide boştur. */
+      kod: string | null;
+      /** @description Kişinin adı. */
+      ad: string;
+      /** @description Kart adayın kendi kartıysa doğrudur. */
+      ana: boolean;
+    };
+    /** @description Aday ya da fırsat kaydındaki bir kişi. */
+    CrmKayitKisisi: {
+      /** @description Kişinin kodu. Adayın ana kişisi adayın kendisidir, onun kodu boştur. */
+      kod: string | null;
+      /** @description Kişinin adı ve soyadı. */
+      ad: string;
+      /** @description Kişinin görevi. */
+      unvan: string | null;
+      /** @description Kişinin telefonu. */
+      telefon: string | null;
+      /** @description Kişinin e-postası. */
+      eposta: string | null;
+      /** @description Aranacak numara. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
+      arama_telefonu: string | null;
+      /** @description Not ve randevu bu kişi için yazılıyorsa doğrudur. Kayıtta en çok bir ana kişi vardır. */
+      ana: boolean;
+    };
+    /** @description Kayıttaki kişiler. Ana kişi en üsttedir. */
+    CrmKayitKisileri: {
+      /** @description Kayıttaki kişiler. */
+      kisiler: components['schemas']['CrmKayitKisisi'][];
+    };
+    /** @description Kayda eklenecek kişi. */
+    CrmYeniKayitKisisi: {
+      /**
+       * @description Kişinin ekleneceği kaydın türü.
+       * @enum {string}
+       */
+      kayit_turu: 'aday' | 'firsat' | 'kurum';
+      /** @description Kişinin ekleneceği kaydın kodu. */
+      kayit_kodu: string;
+      /** @description Kişinin bilgileri. Ad zorunludur, öteki alanlar boş kalabilir. */
+      alanlar: {
+        /** @description Kişinin adı ve soyadı. */
+        ad: string;
+        /** @description Kişinin görevi. */
+        unvan?: string;
+        /** @description Ülke koduyla yazılan telefon numarası. */
+        telefon?: string;
+        /**
+         * Format: email
+         * @description Kişinin e-postası.
+         */
+        eposta?: string;
+      };
+      /** @description Kişinin kartı. Kart bu kayıttaysa kişiye bağlanır, değilse yok sayılır. */
+      kart_kimligi?: string;
+    };
+    /** @description Eklenen ya da bulunan kişi. */
+    CrmEklenenKayitKisisi: {
+      kisi: components['schemas']['CrmKayitKisisi'];
+      /** @description Yeni kişi kaydı açıldıysa doğrudur. Aynı kişi zaten kayıtlıysa yanlıştır. */
+      yeni: boolean;
+    };
+    /** @description Ana kişi olacak kişi. Kişi koduyla ya da kartının kimliğiyle seçilir. */
+    CrmAnaKisiSecimi: {
+      /** @description Kişinin kodu. */
+      kisi_kodu?: string;
+      /** @description Kişinin kartı. Telefon kişinin kodunu bilmiyorsa bunu gönderir. */
+      kart_kimligi?: string;
+      /** @description Kişinin telefonu yoksa yazılan numara. */
+      telefon?: string;
+      /** @description Kişinin e-postası yoksa yazılan adres. */
+      eposta?: string;
+      /** @description Adayın okunan sürümü. Gönderilmezse son sürüm kullanılır. */
+      surum?: string;
+    };
     /** @description Bir kayda eklenen dosya. */
     CrmEk: {
+      /** @description Dosya kartvizit fotoğrafıysa kartın bilgisidir. Değilse `null` olur. Dosyanın adına bakılmaz. */
+      kart: {
+        /** @description Kartın kimliği. Aynı kartın iki yüzünde aynıdır. */
+        kimlik: string;
+        yuz: components['schemas']['CrmKartYuzu'];
+      } | null;
       /** @description Dosyanın kodu. */
       kod: string;
       /** @description Dosyanın temizlenmiş adı. */
@@ -10651,6 +10803,8 @@ export interface components {
        * @enum {string}
        */
       uretim: 'kural' | 'model';
+      /** @description Fotoğrafta birden çok kart varsa doğrudur. O zaman bütün alanlar boştur ve kartlar tek tek çekilir. */
+      cok_kart: boolean;
       /** @description Kart okunmadıysa nedeni. Okunduysa boştur. */
       uretim_nedeni: components['schemas']['YzKartvizitNedeni'] | null;
       /** @description Kişinin adı. */
@@ -14320,6 +14474,75 @@ export interface operations {
       409: components['responses']['Cakisma'];
     };
   };
+  crmAnaKisiYap: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Aynı isteğin ikinci kayıt açmasını önleyen anahtar. Yanıt gelmezse istemci aynı anahtarla yeniden gönderir. Sunucu o zaman ilk kaydı döner. */
+        'Idempotency-Key'?: components['parameters']['IstekAnahtari'];
+      };
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmAnaKisiSecimi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKayitKisileri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmKayitKisisiEkle: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Aynı isteğin ikinci kayıt açmasını önleyen anahtar. Yanıt gelmezse istemci aynı anahtarla yeniden gönderir. Sunucu o zaman ilk kaydı döner. */
+        'Idempotency-Key'?: components['parameters']['IstekAnahtari'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmYeniKayitKisisi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmEklenenKayitKisisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
   crmAdayBosSaatleri: {
     parameters: {
       query: {
@@ -16572,6 +16795,14 @@ export interface operations {
           kayit_kodu: string;
           /** @description Eklenen dosya. */
           dosya: string;
+          /** @description Dosya kartvizit fotoğrafıysa doğru gönderilir. Fotoğraf JPG, PNG ya da WEBP olmalıdır. Fotoğraf olmayan dosya 400 `kart-gecersiz` döner. */
+          kartvizit?: boolean;
+          /** @description Kartın kimliği. Cihaz üretir ve kartın iki yüzünde aynı değeri gönderir. Boşsa yeni kart açılır. Başka kaydın kartı 409 `kart-baska-kayitta` döner. */
+          kart_kimligi?: string;
+          /** @description Boşsa ön yüz sayılır. Dolu yüze gelen fotoğraf eskisinin yerine geçer. */
+          kart_yuzu?: components['schemas']['CrmKartYuzu'];
+          /** @description Kartın sahibi. Ana kişi için `ana`, öteki kişi için kişinin kodu yazılır. Boşsa kişi daha bilinmez. Yeni gelen yüz, kartın bilinen kişisini alır. */
+          kart_kisisi?: string;
         };
       };
     };
@@ -16590,6 +16821,7 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmEkIndir: {

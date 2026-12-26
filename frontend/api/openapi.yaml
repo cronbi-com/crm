@@ -268,6 +268,10 @@ paths:
     $ref: ./paths/crm.yaml#/aday_gorusme_sonucu
   /crm/adaylar/{kod}/randevu:
     $ref: ./paths/crm.yaml#/aday_randevusu
+  /crm/adaylar/{kod}/ana-kisi:
+    $ref: ./paths/crm.yaml#/aday_ana_kisi
+  /crm/kayit-kisileri:
+    $ref: ./paths/crm.yaml#/kayit_kisileri
   /crm/adaylar/{kod}/bos-saatler:
     $ref: ./paths/crm.yaml#/aday_bos_saatleri
   /crm/adaylar/{kod}/randevu-baglantisi:
@@ -1303,6 +1307,22 @@ components:
       $ref: ./schemas/crm.yaml#/CrmIceAktarmaIsi
     CrmIceAktarmaIsleri:
       $ref: ./schemas/crm.yaml#/CrmIceAktarmaIsleri
+    CrmKartYuzu:
+      $ref: ./schemas/crm.yaml#/CrmKartYuzu
+    CrmKartvizit:
+      $ref: ./schemas/crm.yaml#/CrmKartvizit
+    CrmKarttakiKisi:
+      $ref: ./schemas/crm.yaml#/CrmKarttakiKisi
+    CrmKayitKisisi:
+      $ref: ./schemas/crm.yaml#/CrmKayitKisisi
+    CrmKayitKisileri:
+      $ref: ./schemas/crm.yaml#/CrmKayitKisileri
+    CrmYeniKayitKisisi:
+      $ref: ./schemas/crm.yaml#/CrmYeniKayitKisisi
+    CrmEklenenKayitKisisi:
+      $ref: ./schemas/crm.yaml#/CrmEklenenKayitKisisi
+    CrmAnaKisiSecimi:
+      $ref: ./schemas/crm.yaml#/CrmAnaKisiSecimi
     CrmEk:
       $ref: ./schemas/crm.yaml#/CrmEk
     CrmEkListesi:

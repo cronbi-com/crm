@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AlanTuru, ListeAlani } from '@/baglanti/api/crmListeIslemleri';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
-import type { SutunTuru, VeriModeli, VeriSecimi } from '@/katalog/VeriGorunumu/model';
+import type { SutunTuru, VeriModeli, VeriSecimi, VeriSutunu } from '@/katalog/VeriGorunumu/model';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { sayi, tarih, tutar } from '@/uygulama/bicim';
 import { epostaBaglantisi, telefonBaglantisi } from '../model';
@@ -63,6 +63,7 @@ export function KayitTablosu<K extends object>({
   hucreler,
   bekliyor = false,
   secim,
+  ekSutun,
 }: {
   denetim: ListeDenetimi;
   baslik: string;
@@ -72,6 +73,8 @@ export function KayitTablosu<K extends object>({
   bekliyor?: boolean;
   /** Verilirse satırlar seçilir. Toplu işlem bu seçimi kullanır. */
   secim?: VeriSecimi<TabloSatiri<K>>;
+  /** Kullanıcının seçmediği son sütun. Örneğin satırın düğmesi. */
+  ekSutun?: VeriSutunu<TabloSatiri<K>> | undefined;
 }) {
   const { t } = useTranslation();
   const bos = t('crm:sutunlar.bosDeger');
@@ -94,7 +97,7 @@ export function KayitTablosu<K extends object>({
     return alan.secenekler.find((s) => s.kod === deger)?.ad ?? String(deger);
   };
   const model: VeriModeli<TabloSatiri<K>> = {
-    sutunlar: denetim.sutunlar.map((alan) => {
+    sutunlar: denetim.sutunlar.map((alan): VeriSutunu<TabloSatiri<K>> => {
       const sira = denetim.siralar.find((s) => s.alan === alan.alan);
       const [sonraki] = siradakiSiralama(denetim.siralar, alan.alan);
       return {
@@ -123,6 +126,8 @@ export function KayitTablosu<K extends object>({
     satirBaglantisi: (s) => s.adres,
     secim,
   };
+
+  if (ekSutun) model.sutunlar.push(ekSutun);
 
   if (denetim.sutunlar.length === 0) return <AlanlarYok denetim={denetim} />;
   // Eski liste boştu ve yenisi yolda. Boş tablo yerine yüklendiği yazar.

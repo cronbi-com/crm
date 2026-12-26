@@ -1,0 +1,39 @@
+{
+  "sutun": "Kartvizit",
+  "ac": "Kartviziti açın",
+  "acAdi": "{{ad}} kartvizitini açın",
+  "ekle": "Kartvizit ekleyin",
+  "baslik": "Kart fotoğrafı",
+  "kapat": "Pencereyi kapatın",
+  "sahne": "Kartvizitin fotoğrafı",
+  "aciliyor": "Fotoğraf açılıyor.",
+  "acilamadi": "Fotoğraf açılamadı.",
+  "yakin": "Yakınlaştırın",
+  "uzak": "Uzaklaştırın",
+  "sil": "Fotoğrafı silin",
+  "silSorusu": "Bu fotoğraf silinsin mi?",
+  "silAciklama": "Fotoğraf bağlı kayıtlardan da silinir. Geri gelmez.",
+  "silOnay": "Evet, silin",
+  "vazgec": "Vazgeçin",
+  "eklendi": "Fotoğraf eklendi.",
+  "silindi": "Fotoğraf silindi.",
+  "islemHatasi": "İşlem tamamlanamadı. İnternetinizi denetleyin ve yeniden deneyin.",
+  "saklama": "Fotoğraf kayıtla saklanır. Kaydı görebilen ekip arkadaşlarınız açabilir.",
+  "yuz": {
+    "on": "Ön yüz",
+    "arka": "Arka yüz"
+  },
+  "resimAdi": {
+    "on": "{{ad}} kartının ön yüzü",
+    "arka": "{{ad}} kartının arka yüzü"
+  },
+  "yuzeBakin": {
+    "on": "Ön yüze bakın",
+    "arka": "Arka yüze bakın"
+  },
+  "adsizAc": "Adı yazılmamış kartı açın",
+  "kaydaDonun": "Kayda dönün",
+  "listeyeDonun": "Listeye dönün",
+  "cek": "Çekin",
+  "yenidenCek": "Yeniden çekin"
+}

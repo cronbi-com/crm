@@ -474,6 +474,13 @@ function tasiVeSil(tur: Tur, eski: string, yeni: string): void {
       if (oge.kayit_turu === tur && oge.kayit_kodu === eski) oge.kayit_kodu = yeni;
     }
   }
+  for (const bag of depo.kisiBaglari) {
+    if (tur === bag.tur && bag.kayit === eski) bag.kayit = yeni;
+    if (tur === 'kisi' && bag.kisi === eski) bag.kisi = yeni;
+  }
+  if (tur === 'kisi') {
+    for (const e of depo.ekler) if (e.kart?.kisi === eski) e.kart = { ...e.kart, kisi: yeni };
+  }
   for (const t of depo.talepler) if (t[`${tur}_kodu`] === eski) t[`${tur}_kodu`] = yeni;
   if (tur === 'aday') {
     for (const r of depo.randevuBaglantilari) if (r.aday_kodu === eski) r.aday_kodu = yeni;

@@ -36,6 +36,8 @@ import {
   type GrupBilgisi,
 } from './durumGruplari';
 import { formSemasi, semaylaDogrula, type FormAdi } from './crmSema';
+import { kartlariBagla, kartvizitler, kartYeri } from './crmKart';
+import { kisiSatirlari } from './crmKayitKisileri';
 import { birKez, istekleriSifirla } from './crmTekrar';
 import {
   ADAY_DURUM_ADLARI,
@@ -202,6 +204,8 @@ interface OrtakDepo {
   aktarimlar: AktarimKaydi[];
   randevuBaglantilari: { belirtec: string; aday_kodu: string; bitis_tarihi: string }[];
   ekler: EkKaydi[];
+  /** Aday ve fırsat kaydına bağlı öteki kişiler. Kurumdaki kişiyi `kurum_kodu` bağlar. */
+  kisiBaglari: { tur: 'aday' | 'firsat'; kayit: string; kisi: string }[];
   /**
    * Yöneticinin sunucuda kurduğu bağlantı türleri. Bu ayar sunucunun kurulumudur.
    * Uygulamadan değişmez ve bütün projeler için aynıdır.
@@ -338,6 +342,7 @@ function depoKur(): { depo: Depo; projeler: Record<Proje, ProjeDeposu> } {
       ),
     })),
     ekler: EKLER.map((e) => ({ ...e })),
+    kisiBaglari: [],
   };
   const alanlar = Object.keys(projeler.istoc) as (keyof ProjeDeposu)[];
   const depo = Object.defineProperties(
@@ -715,6 +720,15 @@ export function aramaTelefonu(b: Baglam | null, tur: KayitTuru, kod: string): st
   return kapali ? null : numara;
 }
 
+/** Karttaki kişinin adı ve kodu. Kullanıcı kişiyi göremiyorsa kod gelmez. */
+function kartlar(b: Baglam | null, tur: KayitTuru, kod: string, anaAdi = '') {
+  return kartvizitler(depo.ekler, kartYeri(tur, kod), anaAdi, (kisi) => {
+    const k = kisiBul(kisi);
+    if (!k) return null;
+    return { kod: b === null || gorebilir(b, k.sahip_kodu) ? k.kod : null, ad: k.ad, ana: false };
+  });
+}
+
 function adaySatiri(a: AdayKaydi): Sema<'CrmAday'> {
   const { ozel, ...alanlar } = a;
   delete alanlar.gruplar;
@@ -724,6 +738,7 @@ function adaySatiri(a: AdayKaydi): Sema<'CrmAday'> {
     sahip_adi: ortakAdi(a.sahip_kodu),
     arama_telefonu: aramaTelefonu(null, 'aday', a.kod),
     ozel_alanlar: ozelAlanlar('aday', ozel),
+    kartvizitler: kartlar(null, 'aday', a.kod, a.ad),
     ...siradakiIs('aday', a.kod),
   };
 }
@@ -861,6 +876,7 @@ function firsatSatiri(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsat'> {
   return {
     ...temel,
     ozel_alanlar: ozelAlanlar('firsat', ozel),
+    kartvizitler: kartlar(b, 'firsat', f.kod),
     form_degerleri: {
       ...doluAlanlar({
         tutar: f.tutar,
@@ -906,6 +922,7 @@ function kisiSatiri(
     acik_firsat_sayisi: acikFirsatlar.filter((f) => f.kisi_kodu === k.kod).length,
     surum: k.surum ?? '1',
     ozel_alanlar: ozelAlanlar('kisi', k.ozel),
+    kartvizitler: kartlar(b, 'kisi', k.kod),
     form_degerleri: {
       ...doluAlanlar({
         ad: k.ad,
@@ -934,6 +951,7 @@ function kurumSatiri(b: Baglam, k: KurumKaydi): Sema<'CrmKurum'> {
     ...ustKurum(b, k),
     surum: k.surum ?? '1',
     ozel_alanlar: ozelAlanlar('kurum', k.ozel),
+    kartvizitler: kartlar(b, 'kurum', k.kod),
     form_degerleri: {
       ...doluAlanlar({ ad: k.ad, sektor: k.sektor, sehir: k.sehir }),
       ...ozelHamDegerler('kurum', k.ozel),
@@ -1452,6 +1470,7 @@ export function adayAyrintisi(b: Baglam, a: AdayKaydi): Sema<'CrmAdayAyrintisi'>
     oneriler: adayOnerileri(a),
     takip_onerileri: takipOnerileri(a),
     donusen_firsat: donusenFirsat(b, a),
+    kisiler: kisiSatirlari(b, 'aday', a.kod),
   };
 }
 
@@ -1485,6 +1504,7 @@ function ilgiliKisi(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsatAyrintisi'>['ilgi
 function firsatAyrintisi(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsatAyrintisi'> {
   return {
     firsat: firsatSatiri(b, f),
+    kisiler: kisiSatirlari(b, 'firsat', f.kod),
     ilgili_kisi: ilgiliKisi(b, f),
     destek_talepleri: talepBulucu(b, 'firsat', f.kod),
     asamalar: asamalar(gorunenFirsatlar(b)),
@@ -2178,6 +2198,11 @@ export const crmIsleyicileri: HttpHandler[] = [
       degisti = true;
     }
     if (typeof sahip === 'string' && sahip !== a.sahip_kodu) {
+      // Adayın kişileri de yeni sorumluya geçer.
+      for (const bag of depo.kisiBaglari.filter((x) => x.tur === 'aday' && x.kayit === a.kod)) {
+        const kisi = kisiBul(bag.kisi);
+        if (kisi?.sahip_kodu === a.sahip_kodu) kisi.sahip_kodu = sahip;
+      }
       a.sahip_kodu = sahip;
       hareketEkle(b, 'aday', a.kod, a.sahip_kodu, { tur: 'atama', ek: ortakAdi(sahip) });
       denetimYaz(
@@ -2282,6 +2307,17 @@ export const crmIsleyicileri: HttpHandler[] = [
       aday_kodu: a.kod,
     };
     depo.firsatlar.push(firsat);
+    // Kartvizitin fotoğrafı yeni kayıtlarda da açılır.
+    kartlariBagla(depo.ekler, a.kod, {
+      firsat: firsat.kod,
+      kurum: kurum.kod,
+      ana: kisi.kod,
+    });
+    for (const bag of depo.kisiBaglari.filter((x) => x.tur === 'aday' && x.kayit === a.kod)) {
+      depo.kisiBaglari.push({ tur: 'firsat', kayit: firsat.kod, kisi: bag.kisi });
+      const baglanan = kisiBul(bag.kisi);
+      if (baglanan) baglanan.kurum_kodu ??= kurum.kod;
+    }
     a.durum = 'donustu';
     a.surum = sonrakiSurum(a.surum);
     hareketEkle(b, 'aday', a.kod, a.sahip_kodu, { tur: 'donusum' });

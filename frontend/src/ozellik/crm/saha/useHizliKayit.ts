@@ -5,6 +5,7 @@ import {
   isDegistir,
   isEkle,
   isleriGonder,
+  isSil,
   isSonucu,
   musteriYaz,
   sahaDurumu,
@@ -113,6 +114,22 @@ export function useHizliKayit() {
     taslakYaz(null);
   }
 
+  /** Çekilen kartvizit kişinin seçtiği kayda gider. Reddedilen yeni kayıt sıradan çıkar. */
+  function kartiTasi(eski: Taslak, musteri: string) {
+    const eskiIsler = sahaDurumu().isler.filter((i) => i.musteri === eski.musteri);
+    const reddedilen = eskiIsler.find((i) => i.govde.tur === 'aday' && i.durum === 'hata');
+    if (reddedilen) {
+      isSil(reddedilen.kimlik);
+      for (const i of eskiIsler)
+        if (i.govde.tur === 'foto') isDegistir(i.kimlik, { musteri, durum: 'bekliyor' });
+    }
+    if (eski.foto) {
+      isEkle(musteri, { tur: 'foto', ...eski.foto });
+      degistir({ foto: null, fotoEklendi: true });
+    }
+    void isleriGonder();
+  }
+
   /** Var olan müşteriye not ve randevu yazılır. Kartvizit sorulmaz. */
   function kayitlaSurdur(k: MukerrerKaydi) {
     const ayni = kayit?.kod === k.kayit_kodu;
@@ -120,6 +137,7 @@ export function useHizliKayit() {
     const eski = sahaDurumu().taslak ?? ilk;
     taslakYaz({ ...eski, musteri, mevcut: true, adim: 'not', yarim: false });
     musteriYaz(musteri, { tur: k.kayit_turu, kod: k.kayit_kodu, ad: k.ad });
+    if (!ayni) kartiTasi(eski, musteri);
     setBenzerler([]);
   }
 

@@ -82,3 +82,6 @@ export { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 export { UserPlusIcon } from '@phosphor-icons/react/dist/csr/UserPlus';
 export { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 export { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
+export { MagnifyingGlassMinusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassMinus';
+export { MagnifyingGlassPlusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassPlus';
+export { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';

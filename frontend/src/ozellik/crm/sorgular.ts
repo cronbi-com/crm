@@ -17,6 +17,7 @@ import {
 } from '@tanstack/react-query';
 import { api, sorguAnahtari, type Sema } from '@/baglanti/api';
 import type { paths } from '@/baglanti/api/tipler';
+import { dosyaYap } from '@/baglanti/saha';
 
 export type Aday = Sema<'CrmAday'>;
 export type AdayDurumu = Sema<'CrmAdayDurumu'>;
@@ -1253,23 +1254,49 @@ export function useEklerSorgusu(tur: KayitTuru, kod: string) {
   });
 }
 
+/** Kartvizit fotoğrafı. Aynı `kimlik` ve `yuz` yeniden gelirse eski fotoğraf değişir. */
+export interface YeniKart {
+  veri: string;
+  kimlik: string;
+  yuz: Sema<'CrmKartYuzu'>;
+  /** Karttaki kişinin kodu ya da "ana". */
+  kisi?: string | undefined;
+}
+
+async function ekGonder(tur: KayitTuru, kod: string, dosya: File, kart?: YeniKart): Promise<Ek> {
+  const { data } = await api.POST('/crm/ekler', {
+    body: { kayit_turu: tur, kayit_kodu: kod, dosya: '' },
+    bodySerializer: () => {
+      const form = new FormData();
+      form.append('kayit_turu', tur);
+      form.append('kayit_kodu', kod);
+      if (kart) {
+        form.append('kartvizit', 'true');
+        form.append('kart_kimligi', kart.kimlik);
+        form.append('kart_yuzu', kart.yuz);
+        if (kart.kisi) form.append('kart_kisisi', kart.kisi);
+      }
+      form.append('dosya', dosya);
+      return form;
+    },
+  });
+  return dolu(data);
+}
+
 /** Kayda dosya ekler. Boyutu ve türü sunucu denetler. */
 export function useEkEkle(tur: KayitTuru, kod: string) {
   const istemci = useQueryClient();
   return useMutation({
-    mutationFn: async (dosya: File): Promise<Ek> => {
-      const { data } = await api.POST('/crm/ekler', {
-        body: { kayit_turu: tur, kayit_kodu: kod, dosya: '' },
-        bodySerializer: () => {
-          const form = new FormData();
-          form.append('kayit_turu', tur);
-          form.append('kayit_kodu', kod);
-          form.append('dosya', dosya);
-          return form;
-        },
-      });
-      return dolu(data);
-    },
+    mutationFn: (dosya: File) => ekGonder(tur, kod, dosya),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Kaydın kartvizit fotoğrafını ekler. Fotoğraf cihazda küçültülmüş data URL olarak gelir. */
+export function useKartEkle(tur: KayitTuru, kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: (kart: YeniKart) => ekGonder(tur, kod, dosyaYap(kart.veri, 'kartvizit.jpg'), kart),
     onSettled: () => crmYenile(istemci),
   });
 }

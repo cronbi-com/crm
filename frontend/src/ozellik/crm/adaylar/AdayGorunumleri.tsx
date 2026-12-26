@@ -17,6 +17,7 @@ import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { ADAY_ETIKETI, adayDurumAdi, adayDurumMetni, ADIM_ETIKETI } from '../ortak/model';
 import { KartEylemleri, type KartDegisimi } from '../ortak/kart/KartEylemleri';
 import { useKartCekmecesi } from '../ortak/kart/useKartCekmecesi';
+import { SatirKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { Pano } from '../ortak/Pano';
 import { cokSorumluMu, PanoSuzgeci } from '../ortak/PanoSuzgeci';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
@@ -85,7 +86,14 @@ export function AdayKartiGorunumu({
       baslik={kart.ad}
       seviye={seviye}
       suruklenir={suruklenir}
-      eylemler={<KartEylemleri ad={kart.ad} telefon={kart.aramaTelefonu} degistir={degistir} />}
+      eylemler={
+        <KartEylemleri
+          ad={kart.ad}
+          telefon={kart.aramaTelefonu}
+          degistir={degistir}
+          kartvizitler={{ kod: kart.kod, kartlar: kart.kayit.kartvizitler }}
+        />
+      }
     >
       {kart.kurumAdi ? <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p> : null}
       <div className={stiller.etiketler}>
@@ -107,6 +115,7 @@ function Tablo({
   secim: TopluSecim;
 }) {
   const { t } = useTranslation();
+  const telefonda = useYerlesim() === 'telefon';
   const hucreler: Hucreler<Aday> = {
     adim: (aday) => (
       <DurumEtiketi durum={ADIM_ETIKETI[aday.adim]} metin={adayDurumMetni(t, aday)} />
@@ -124,6 +133,19 @@ function Tablo({
       hucreler={hucreler}
       bekliyor={model.yenileniyor}
       secim={secim.tabloSecimi(kartlar)}
+      // Telefonda satırın tamamı bağlantıdır. Kartvizit orada "Liste" görünümünden açılır.
+      ekSutun={
+        !telefonda && kartlar.some((k) => k.kayit.kartvizitler?.length)
+          ? {
+              anahtar: 'kartvizit',
+              baslik: t('kartvizit:sutun'),
+              enAzGenislik: 6,
+              deger: ({ kod, kayit }) => (
+                <SatirKartDugmesi kod={kod} ad={kayit.ad} kartlar={kayit.kartvizitler} />
+              ),
+            }
+          : undefined
+      }
     />
   );
 }

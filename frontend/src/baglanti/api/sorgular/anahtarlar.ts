@@ -105,6 +105,8 @@ export const sorguAnahtari = {
   crmArama: (q: string, tur?: string) => ['crm', 'arama', q, ...(tur ? [tur] : [])] as const,
   crmSonBakilanlar: () => ['crm', 'son-bakilanlar'] as const,
   crmEkler: (tur: string, kod: string) => ['crm', 'ekler', tur, kod] as const,
+  /** `crm` ile başlamaz: fotoğraf değişmez, kayıt yenilenince yeniden inmez. */
+  crmKartFotografi: (kod: string) => ['crm-kart-fotografi', kod] as const,
   crmOzelAlanlar: () => ['crm', 'ozel-alanlar'] as const,
   crmUrunler: () => ['crm', 'urunler'] as const,
   /** Oturumsuz açılan teklif. CRM önekini taşımaz, çünkü oturumdaki yazma işlemleriyle yenilenmez. */

@@ -15,6 +15,7 @@ import {
   abone,
   sahaBaglantisi,
 } from './depo';
+import { dosyaYap } from './dosyaYap';
 import type { SahaIsi } from './tipler';
 
 const ZAMAN_ASIMI_MS = 30_000;
@@ -35,12 +36,6 @@ function kodu(is: SahaIsi): string {
 function dolu<T>(deger: T | undefined): T {
   if (deger === undefined) throw new ApiHatasi('bos-yanit', 'Sunucu boş yanıt verdi.', 502);
   return deger;
-}
-
-function dosyaYap(veri: string, ad: string): File {
-  const [bas = '', govde = ''] = veri.split(',');
-  const tur = /^data:([^;]+)/.exec(bas)?.[1] ?? 'image/jpeg';
-  return new File([Uint8Array.from(atob(govde), (h) => h.charCodeAt(0))], ad, { type: tur });
 }
 
 /** İşi gönderir ve sunucunun verdiği kodu döner. */
@@ -98,10 +93,17 @@ async function calistir(is: SahaIsi): Promise<string> {
     case 'foto': {
       const { data } = await api.POST('/crm/ekler', {
         params: baslik(is),
-        body: { kayit_turu, kayit_kodu: kod, dosya: dosyaYap(govde.veri, govde.ad) as never },
+        body: {
+          kayit_turu,
+          kayit_kodu: kod,
+          dosya: dosyaYap(govde.veri, govde.ad) as never,
+          // Sunucu kartı dosyanın adından değil bu işaretten tanır.
+          kartvizit: true,
+        },
         bodySerializer: (veri) => {
           const form = new FormData();
-          for (const [ad, deger] of Object.entries(veri)) form.append(ad, deger as string | Blob);
+          for (const [ad, deger] of Object.entries<unknown>(veri))
+            form.append(ad, deger instanceof Blob ? deger : String(deger));
           return form;
         },
         ...sinyal(),

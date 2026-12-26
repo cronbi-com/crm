@@ -9,6 +9,7 @@ import {
   KartDegistirDugmesi,
   type KartDegisimi,
 } from '../ortak/kart/KartEylemleri';
+import { SatirKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { ADIM_ETIKETI } from '../ortak/model';
 import stiller from './adayTelefonKarti.module.css';
 import type { AdayKarti } from './useAdayListesi';
@@ -79,6 +80,7 @@ export function AdayTelefonKarti({
           <div className={stiller.durum}>
             <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />
           </div>
+          <SatirKartDugmesi kod={kart.kod} ad={kart.ad} kartlar={kart.kayit.kartvizitler} />
           {degistir ? <KartDegistirDugmesi ad={kart.ad} degistir={degistir} /> : null}
         </div>
       </div>
