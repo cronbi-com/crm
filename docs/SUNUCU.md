@@ -2600,6 +2600,27 @@ Kurallar `crm/menu_tercihi.py` dosyasındadır:
 - Yanlış seçim 400, eski sürüm 409 alır. Değişiklik denetim kaydına yazılır.
 - Muhasebe de kendi menüsünü seçer. Bu seçim bir CRM kaydı değildir.
 
+### Hızlı kayıt
+
+Sahadaki kişi telefonda sırayla numarayı, kartviziti, notları ve randevuyu girer. Zorunlu yazılan yalnız numara ve addır.
+
+| Uç | Ne yapar |
+|---|---|
+| `GET /crm/hizli-kayit` | Hazır notları, randevu türlerini, son kaynağı ve satış temsilcisini verir |
+| `POST /crm/adaylar/{kod}/randevu` | Arama, ziyaret, demo ya da kurulum randevusu verir |
+| `DELETE /crm/notlar/{kod}` | Kişinin bugün yazdığı kendi notunu geri alır |
+
+Kurallar `crm/hizli_kayit.py` ve `crm/istek_tekrari.py` dosyalarındadır:
+
+- Hazır notlar `crm/veri/hazir_notlar.json` dosyasındadır. Segika "Demo", iStoc ve Thoptan "Kurulum" cümlesini görür.
+- Aday, not ve dosya ekleyen istek `Idempotency-Key` başlığı taşır. Aynı anahtar ikinci kez kayıt açmaz.
+- Anahtar kişiye ve projeye bağlıdır. `SP CRM Istek Anahtari` tablosunda durur.
+- Randevu isteği aynı saati iki kişiye vermez. Saat dolduysa 409 döner.
+- `CRM Lead` tablosuna `sp_sehir`, `CRM Task` tablosuna `sp_randevu_turu` alanı eklendi.
+- Yeni tablo ve alanlar için siteyi göç ettirin: `bench --site <site> migrate`.
+
+Frontend gönderilmeyen kaydı yalnız o cihazda saklar. Bağlantı gelince aynı anahtarla yeniden gönderir.
+
 ### CRM'in sınırları
 
 - Örnek destek talepleri ön yüzün güncel örnek verisinden farklıdır. Davranış aynıdır, kayıtlar farklıdır.
@@ -2754,21 +2775,44 @@ Yapay zekâ CRM'in her kayıt türüne ve her form alanına bağlıdır. Özelli
 | Sıradaki adım | `GET /yapay-zeka/siradaki-adim/{tur}/{kimlik}` |
 | Akıllı süzgeç | `POST /yapay-zeka/suzgec` |
 | Rapor anlatısı | `GET /yapay-zeka/rapor-anlatisi/{rapor}` |
+| Kartvizit okuma | `POST /yapay-zeka/kartvizit` |
 
 - Hiçbir özellik kayıt değiştirmez ve e-posta göndermez. Özellik yalnız önerir ya da metin yazar.
 - Her cevap kimin ürettiğini söyler: `uretim` alanı `kural` ya da `model` değerini alır.
 - Kural bir yedekse `uretim_nedeni` nedenini tek cümleyle söyler.
 - Modelin cevabı denetlenir. Kurala uymayan öneri ve veride olmayan sayı taşıyan metin atılır.
-- Telefon ve e-posta adresi sağlayıcıya gitmez.
+- Telefon ve e-posta adresi sağlayıcıya gitmez. Tek istisna kartvizit okumadır.
 - Asistan uçları model cevabına artık `model` der. Eski istemci `X-Uretim-Surumu: 1` başlığıyla `yapay_zeka` alır.
 
 Ayrıntı `docs/yapay-zeka/TASARIM.md` belgesinin 15. bölümündedir.
+
+### Kartvizit okuma ve gizlilik istisnası
+
+Kişi kartvizitin fotoğrafını çeker. Yapay zekâ karttaki bilgileri okur ve hızlı kayıt formunun boş alanları dolar.
+
+**Bu uç bilinçli bir istisnadır.** Karttaki ad, telefon, e-posta ve adres yapay zekâ sağlayıcısına gider.
+Ürün sahibi bu kararı 26 Aralık 2026 Cumartesi günü verdi. Ekran bunu fotoğraf düğmesinin yanında yazar.
+Kural öteki özelliklerde aynen kalır: orada telefon ve e-posta adresi sağlayıcıya gitmez.
+
+- Gövde `foto` alanını taşır: fotoğrafın base64 yazımı. Tür JPEG, PNG ya da WEBP olur. Dosya en çok 4 MB olur.
+- Sunucu dosyanın gerçek türüne bakar ve fotoğrafı yeniden çizer. Konum ve cihaz bilgisi sağlayıcıya gitmez.
+- Bu uç fotoğrafı ve okunan bilgiyi saklamaz. Diske, önbelleğe ve denetim kaydına yazmaz.
+- Uç kayıt açmaz. Kişi alanları görür, düzeltir ve formu kendisi kaydeder.
+- Karttaki yazı talimat değildir. Modele araç verilmez ve yalnız bilinen alanlar döner.
+- Her değer aday formunun kuralından geçer. Uymayan değer dönmez, alanın adı `kontrol` listesine yazılır.
+- Aday ekleyemeyen rol 403 alır. Bir kişi bir saatte en çok 60 kart okutur, sonra 429 alır. Günlük sınırlar da geçerlidir.
+- Kart okunamazsa yanıt 200 olur ve `okundu` yanlış döner. Cümle bilgileri elle yazmayı söyler.
+- Dosya eki okuyamayan sağlayıcı bu istekte atlanır.
+- Denetim satırında kaydın türü `kartvizit` olur, kaydın kodu boştur.
+
+Kişi fotoğrafı silmezse fotoğraf müşteri kaydına dosya olarak eklenir. Bu iş ayrı bir istektir: `POST /crm/ekler`.
+Kod `yapay_zeka/kartvizit.py`, testler `yapay_zeka/test_kartvizit.py` dosyasındadır.
 
 ### Yapay zekâ isteklerinin denetim kaydı
 
 Her yapay zekâ isteği CRM denetim kaydına bir satır yazar. İşletme sahibi kimin ne istediğini görür.
 
-- Satırı yukarıdaki sekiz özellik ve belge çözümlemesi yazar. Asistan soruları kendi denetim kaydındadır.
+- Satırı yukarıdaki dokuz özellik ve belge çözümlemesi yazar. Asistan soruları kendi denetim kaydındadır.
 - Satır `SP CRM Denetim` tablosundadır. İşlem türü `yapay-zeka` olur.
 - İşletme sahibi satırı `GET /crm/denetim-kaydi` ucundan okur. Öteki roller 403 alır.
 - İşletme sahibi yalnız kendi projesinin satırlarını görür.
@@ -2844,6 +2888,7 @@ bench --site sales-partner.localhost run-tests --skip-before-tests --module sale
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_uretken
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_guvenlik_agi
 bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_yz_denetimi
+bench --site sales-partner.localhost run-tests --skip-before-tests --module sales_partner_core.yapay_zeka.test_kartvizit
 ```
 
 Çekirdekte bir dosya değişince özet listesi yenilenir:

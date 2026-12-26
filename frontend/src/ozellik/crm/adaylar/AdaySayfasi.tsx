@@ -1,3 +1,4 @@
+import { KayitEylemleri } from '../saha/KayitEylemleri';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -178,6 +179,10 @@ export function AdayIcerigi({
           <div className={stiller.etiketler}>
             <DurumEtiketi durum={ADIM_ETIKETI[aday.adim]} metin={model.durumMetni} />
           </div>
+          {/* Not ve randevu tek dokunuştadır. Parçalar hızlı kayıtla aynıdır. */}
+          {sonucAlani && model.suruyor ? (
+            <KayitEylemleri kayit={{ tur: 'aday', kod: aday.kod, ad: aday.ad }} />
+          ) : null}
           {model.suruyor ? (
             <IsBilgisi
               is={aday.siradaki_is}

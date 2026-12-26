@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCihazEsitleme } from '@/baglanti/anlikBildirim';
 import { useOturum } from '@/baglanti/oturum';
+import { useSahaEsitleme } from '@/baglanti/saha';
 import { ortakKaydiGerekirMi, yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
 import { adresBul } from '@/uygulama/adresler';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
@@ -14,6 +15,7 @@ import { IcerigeGecis } from './IcerigeGecis';
 import { Kabuk } from './Kabuk';
 import { KabukIskeleti } from './KabukIskeleti';
 import { OrnekVeriSeridi } from './OrnekVeriSeridi';
+import { SahaSeridi } from './SahaSeridi';
 
 const GIRIS_YOLU = adresBul('giris')?.yol ?? '/giris';
 const SATIS_YOLU = adresBul('crm-adaylar')?.yol ?? '/crm/adaylar';
@@ -31,6 +33,8 @@ function OturumKorumasi({ children }: { children: ReactNode }) {
   const { kimlik } = useAktifAdres();
   const yol = useRouterState({ select: (s) => s.location.pathname });
   const adres = useRouterState({ select: (s) => s.location.href });
+  // Hızlı kayıtta yazılanlar bu cihazda bekleyebilir. Bağlantı gelince buradan gider.
+  useSahaEsitleme();
   // Yönlendirme sürerken konum yeni sayfayı gösterir. Bu sırada yeniden yönlendirme yapılmaz.
   // Yoksa dönüş adresi kendi içine eklenir ve döngü olur.
   if (yukleniyor || (hata && yol === SORUN_YOLU)) {
@@ -85,6 +89,7 @@ export function KokDuzen() {
           <CihazEsitleyici />
           <CekinceYenile />
           <Kabuk>
+            <SahaSeridi />
             <Outlet />
           </Kabuk>
         </OturumKorumasi>

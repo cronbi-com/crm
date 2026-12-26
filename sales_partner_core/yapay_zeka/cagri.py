@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 import frappe
 
 from sales_partner_core.baglam import Baglam
-from sales_partner_core.yapay_zeka.cekirdek import guvenlik, hatalar, havuz, sozler
+from sales_partner_core.yapay_zeka.cekirdek import guvenlik, hatalar, havuz, sozler, uyarlayici
 from sales_partner_core.yapay_zeka.cekirdek.hatalar import IstekReddedildi, YapayZekaKullanilamaz
 from sales_partner_core.yapay_zeka.cekirdek.turler import CagriBaglami, Istek, Yanit
 from sales_partner_core.yapay_zeka.depo import FrappeDeposu
@@ -39,6 +39,13 @@ def tasiyici():
     return None
 
 
+class EkOkuyanDepo(FrappeDeposu):
+    """Yalnız dosya eki okuyabilen sağlayıcıları verir. Ekli istek okuyamayan sağlayıcıya giderse iş orada biterdi."""
+
+    def saglayicilar(self):
+        return [ayar for ayar in super().saglayicilar() if uyarlayici.ek_destekler(ayar.api)]
+
+
 def kullanici_izi(kullanici: str | None) -> str | None:
     """Sağlayıcıya giden kullanıcı izi. E-posta sağlayıcıya gitmez. Tuz sitenin şifreleme anahtarından türer."""
     secret_kaynak = str(frappe.conf.get("encryption_key") or frappe.local.site)
@@ -51,8 +58,9 @@ def calistir(b: Baglam, ozellik: str, kademe: str, istek: Istek, ayar: havuz.Hav
     """İsteği modele gönderir. Model yanıt veremezse nedenini döner, hata vermez."""
     baglam = CagriBaglami(proje=b.proje, kullanici=b.kullanici, ozellik=ozellik)
     istek = replace(istek, kullanici_izi=kullanici_izi(b.kullanici))
+    depo = EkOkuyanDepo() if any(m.ekler for m in istek.mesajlar) else FrappeDeposu()
     try:
-        return Sonuc(yanit=havuz.calistir(FrappeDeposu(), istek, kademe, baglam, tasiyici=tasiyici(), ayar=ayar))
+        return Sonuc(yanit=havuz.calistir(depo, istek, kademe, baglam, tasiyici=tasiyici(), ayar=ayar))
     except YapayZekaKullanilamaz as kullanilamaz:
         return Sonuc(yanit=None, kod=kullanilamaz.kod, cumle=kullanilamaz.cumle)
     except IstekReddedildi as reddedildi:

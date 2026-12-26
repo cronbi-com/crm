@@ -1,11 +1,14 @@
+import { useNavigate } from '@tanstack/react-router';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useHizliKayitIzni } from '@/baglanti/saha';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { BolumHatasi, BolumYukleniyor } from '../ortak/BolumDurumu';
 import { IsSatirlari } from '../ortak/IsSatirlari';
 import { SayfaBasi } from '../ortak/SayfaBasi';
@@ -115,7 +118,11 @@ export default function BugunSayfasi({ adresKimligi }: { adresKimligi: string })
   const islem = useGunIslemi();
   const model = useBugun(islem.tutulanBolumler);
   const git = useSayfayaGit();
+  const gezin = useNavigate();
   const gecikti = useGecikme(model.durum === 'yukleniyor');
+  // Telefonda ekleme düğmesi alt menüdedir. Masaüstünde sayfanın başında durur.
+  const masaustu = useYerlesim() === 'masaustu';
+  const hizliKayit = useHizliKayitIzni(masaustu);
   const anaEylem = model.durum === 'hazir' ? model.anaEylem : null;
   return (
     <div className={stiller.kok} data-sayfa="bugun">
@@ -133,6 +140,14 @@ export default function BugunSayfasi({ adresKimligi }: { adresKimligi: string })
               </AnaDugme>
             ) : null}
           </div>
+        ) : null}
+        {masaustu && hizliKayit ? (
+          <IkincilDugme
+            className={stiller.anaEylem}
+            onClick={() => void gezin({ to: '/crm/hizli-kayit' })}
+          >
+            {t('saha:giris.ekle')}
+          </IkincilDugme>
         ) : null}
       </SayfaBasi>
       {gecikti ? <YukleniyorDurumu metin={t('bugun:yukleniyor')} /> : null}

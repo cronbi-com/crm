@@ -145,6 +145,16 @@ CrmAday:
         - string
         - 'null'
       description: Adayın ihtiyacı. Bilinmiyorsa boştur.
+    unvan:
+      type:
+        - string
+        - 'null'
+      description: Adayın kurumdaki görevi. Bilinmiyorsa boştur.
+    sehir:
+      type:
+        - string
+        - 'null'
+      description: Adayın şehri. Bilinmiyorsa boştur.
     ozel_alanlar:
       type: array
       description: Şirketin kendi alanları.

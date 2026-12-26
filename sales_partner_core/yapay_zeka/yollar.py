@@ -22,6 +22,7 @@ from sales_partner_core.yapay_zeka import (
     belge_isi,
     cagri,
     hakedis_ozeti,
+    kartvizit,
     uretken,
 )
 from sales_partner_core.yapay_zeka import denetim as yz_denetim
@@ -218,6 +219,12 @@ def suzgec_coz() -> Response:
     return _json(_denetimli(b, "akilli-suzgec", lambda: akilli_suzgec.coz(b, _secret_govde()), lambda govde: (yz_denetim.TUR_LISTE, govde["ekran"])))
 
 
+def kartvizit_oku() -> Response:
+    """Kartvizitin fotoğrafını okur. Kayıt açmaz. Denetim satırı karttaki hiçbir değeri taşımaz."""
+    b = crm_baglami()
+    return _json(_denetimli(b, "kartvizit", lambda: kartvizit.oku(b, _secret_govde()), lambda govde: (yz_denetim.TUR_KARTVIZIT, None)))
+
+
 def suzgec_ekranlari() -> Response:
     return _json(akilli_suzgec.ekranlar(crm_baglami()))
 
@@ -262,6 +269,7 @@ OZELLIK_YOLLARI = [
     ("GET", rf"yapay-zeka/siradaki-adim/{TUR}/{KIMLIK}", siradaki_adim),
     ("GET", rf"yapay-zeka/rapor-anlatisi/{TUR}", rapor_anlatisi),
     ("POST", r"yapay-zeka/suzgec", suzgec_coz),
+    ("POST", r"yapay-zeka/kartvizit", kartvizit_oku),
     ("GET", r"yapay-zeka/suzgec/ekranlar", suzgec_ekranlari),
     ("GET", rf"yapay-zeka/ozet/{NESNE}/{KIMLIK}", ozet_getir),
     # Bu yol hakediş açıklama yolundan önce denenir ve yalnız `crm-` ile başlayan türü alır.

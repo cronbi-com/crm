@@ -505,13 +505,14 @@ Bütün özellikler `yapay_zeka/ozellik.py` dosyasındaki `uret` işlevinden ge�
 | `siradaki-adim` | `hizli` | 500 |
 | `akilli-suzgec` | `hizli` | 400 |
 | `rapor-anlatisi` | `dengeli` | 800 |
+| `kartvizit` | `dengeli` | 500 |
 
 Özelliğin adı kullanım kaydına yazılır. Sistem yöneticisi kullanımı özelliğe göre görür.
 Web isteği en çok üç deneme yapar ve toplam 45 saniye bekler.
 
 Saklanan cevap Redis'te durur, veritabanına yazılmaz. Anahtar projeyi, kullanıcıyı ve isteğin tamamını taşır.
 Bu yüzden bir kullanıcının cevabı başka kullanıcıya dönmez. Kayıt değişirse istek de değişir ve modele yeniden sorulur.
-Denetimden geçemeyen cevap saklanmaz.
+Denetimden geçemeyen cevap saklanmaz. Dosya ekli isteğin cevabı da saklanmaz.
 
 ### 15.3 Alan asistanı
 

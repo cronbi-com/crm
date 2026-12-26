@@ -290,12 +290,22 @@ def randevuyu_koru(b: Baglam, kod: str, govde, is_):
     if not planlaniyor or not aday_durumu.gun_gecerli_mi(tarih) or not aday_durumu.SAAT.fullmatch(saat):
         return is_()
     yazma_izni(b, "kayit")
+    return saati_koru(b, kod, datetime.datetime.fromisoformat(f"{tarih} {saat}"), is_)
+
+
+def saati_koru(b: Baglam, kod: str, an: datetime.datetime, is_, onceki=None):
+    """Adayın sorumlusunun saatini kilitler. Saat boşsa `is_` işini çalıştırır, doluysa 409 verir.
+
+    `onceki` aynı istek daha önce tamamlandıysa eski sonucu döner. Kilit beklenirken ilk istek tamamlanmış olabilir.
+    """
     sahip = kayitlar.bul_ya_da_404(Depo(b), "aday", kod)["_sahip"]
-    an = datetime.datetime.fromisoformat(f"{tarih} {saat}")
     if an < simdi():
         raise aday_durumu.alan_hatasi("Bu saat geçti. Daha sonraki bir saati seçin.")
     temsilciyi_kilitle(sahip)
     try:
+        eski = onceki() if onceki else None
+        if eski is not None:
+            return eski
         # Kilit beklenirken aday başka temsilciye geçmiş olabilir. Aday bu yüzden yeniden okunur.
         a = kayitlar.bul_ya_da_404(Depo(b), "aday", kod)
         if _cakisir(an, _sorumlunun_dolu_saatleri(a, an.date())):

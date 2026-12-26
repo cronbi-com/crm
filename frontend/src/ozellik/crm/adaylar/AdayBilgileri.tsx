@@ -58,7 +58,9 @@ export function AdayBilgileri({
     ...(aday.telefon
       ? [{ etiket: t('crm:alan.telefon'), deger: bagla(telefon, aday.telefon) }]
       : []),
+    ...(aday.unvan ? [{ etiket: t('saha:kart.unvan'), deger: aday.unvan }] : []),
     ...(aday.eposta ? [{ etiket: t('crm:alan.eposta'), deger: bagla(eposta, aday.eposta) }] : []),
+    ...(aday.sehir ? [{ etiket: t('saha:kart.sehir'), deger: aday.sehir }] : []),
     ...(temsilciGoster ? [{ etiket: t('crm:alan.sorumlu'), deger: aday.sahip_adi }] : []),
     { etiket: t('crm:aday.bilgi.kaynak'), deger: kaynakAdi(t, aday.kaynak) },
     { etiket: t('crm:alan.kayit'), deger: <TarihMetni deger={aday.kayit_tarihi} /> },
