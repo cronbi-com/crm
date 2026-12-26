@@ -309,6 +309,21 @@
 }
 
 /*
+ * Alçak dik ekran, örneğin 320 × 480. Üç çubuk birlikte ekranın yüzde 41'ini alırdı.
+ * Alt eylem çubuğu açıkken alt sekmeler yerini ona bırakır. "Dönün" bağlantısı listeye
+ * götürür, sekmeler orada yeniden görünür. Yüksek ekranda ikisi birlikte durur.
+ */
+@media (min-height: 421px) and (max-height: 500px) {
+  .kok:has([data-parca='alt-eylem-cubugu']) {
+    --kabuk-alt-sekme: 0px;
+  }
+
+  .kok:has([data-parca='alt-eylem-cubugu']) .altSekmeler {
+    display: none;
+  }
+}
+
+/*
  * Kısa ekran: yatay tutulan telefon. Yükseklik azdır, çubuklar incelir.
  * Üst satırın dolgusu kalkar. Alt sekmelerde ikon ve ad yan yana durur.
  * Eşik 420 pikseldir: 320 × 480 dik telefon bu kuralın dışındadır, 480 × 320 ve 844 × 390 içindedir.

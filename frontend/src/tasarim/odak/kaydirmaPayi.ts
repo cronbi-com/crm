@@ -39,7 +39,10 @@ export function cubukPaylari(belge: Document, ekranYuksekligi: number): CubukPay
     const kutu = cubuk.getBoundingClientRect();
     if (kutu.height === 0) continue;
     if (cubuk.getAttribute('data-kabuk-cubugu') === 'alt') {
-      alt = Math.max(alt, Math.min(kutu.height, ekranYuksekligi - kutu.top));
+      // Alt eylem çubuğu sekmelerin üstüne yapışır. Pay en üstteki çubuğun başına kadardır.
+      const altiGorunur = kutu.bottom <= ekranYuksekligi;
+      const kaplanan = ekranYuksekligi - kutu.top;
+      alt = Math.max(alt, altiGorunur ? kaplanan : Math.min(kutu.height, kaplanan));
     } else {
       ust = Math.max(ust, kutu.height);
     }

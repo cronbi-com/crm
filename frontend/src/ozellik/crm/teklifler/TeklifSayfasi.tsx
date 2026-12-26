@@ -6,6 +6,7 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { tarih } from '@/uygulama/bicim';
+import { SabitAnaEylem } from '../ortak/altCubuk/AltEylemCubugu';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { KayitSayfasi } from '../ortak/KayitSayfasi';
@@ -77,13 +78,11 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
             {/* Taslak teklifte ana iş e-postayla göndermektir. Sonra ana iş müşterinin cevabıdır. */}
             {model.sonrakiDurumlar.map((durum, sira) =>
               sira === 0 && teklif.durum !== 'taslak' ? (
-                <AnaDugme
-                  key={durum}
-                  loading={model.bekliyor}
-                  onClick={() => model.durumDegistir(durum)}
-                >
-                  {eylemAdi(t, durum)}
-                </AnaDugme>
+                <SabitAnaEylem key={durum}>
+                  <AnaDugme loading={model.bekliyor} onClick={() => model.durumDegistir(durum)}>
+                    {eylemAdi(t, durum)}
+                  </AnaDugme>
+                </SabitAnaEylem>
               ) : (
                 <IkincilDugme
                   key={durum}
@@ -105,9 +104,11 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
           <div className={stiller.eylemler}>
             {/* E-posta göndermek kayda yazmaktır. Yazamayan kullanıcı bu düğmeyi görmez. */}
             {!model.izin.yazabilir ? null : teklif.durum === 'taslak' ? (
-              <AnaDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
-                {t('crm:eposta.teklifiGonder')}
-              </AnaDugme>
+              <SabitAnaEylem>
+                <AnaDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
+                  {t('crm:eposta.teklifiGonder')}
+                </AnaDugme>
+              </SabitAnaEylem>
             ) : (
               <IkincilDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
                 {t('crm:eposta.teklifiGonder')}

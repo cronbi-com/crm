@@ -64,7 +64,10 @@ const gorulenMi = (b: Baglam, kod: string) =>
   ortakHaritasi.has(kod) && (CRM_KIPI || kod.startsWith(`${b.proje}-`)) && gorebilir(b, kod);
 
 /** İstekteki dönemi ve temsilciyi okur. Geçersizse hata yanıtını döner. */
-export function raporSuzgeciOku(b: Baglam, sorgu: URLSearchParams): RaporSuzgeci | ReturnType<typeof hata> {
+export function raporSuzgeciOku(
+  b: Baglam,
+  sorgu: URLSearchParams,
+): RaporSuzgeci | ReturnType<typeof hata> {
   const [donem, baslangic, bitis] = ['donem', 'baslangic', 'bitis'].map((ad) => sorgu.get(ad));
   let aralik: Aralik = null;
   if (donem) {

@@ -10,6 +10,7 @@ import { TarihMetni } from '@/katalog/TarihMetni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { tarih, tutar, yuzde } from '@/uygulama/bicim';
+import { SabitAnaEylem } from '../ortak/altCubuk/AltEylemCubugu';
 import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
@@ -192,12 +193,14 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           {model.izin.yazabilir ? (
             <div className={stiller.asamaSatiri}>
               {sonrakiAsama ? (
-                <AnaDugme
-                  loading={model.asamaBekliyor}
-                  onClick={() => model.asamaDegistir(sonrakiAsama.kod as AsamaKodu)}
-                >
-                  {t('crm:firsat.sonraki', { asama: sonrakiAsama.ad })}
-                </AnaDugme>
+                <SabitAnaEylem>
+                  <AnaDugme
+                    loading={model.asamaBekliyor}
+                    onClick={() => model.asamaDegistir(sonrakiAsama.kod as AsamaKodu)}
+                  >
+                    {t('crm:firsat.sonraki', { asama: sonrakiAsama.ad })}
+                  </AnaDugme>
+                </SabitAnaEylem>
               ) : null}
               <div className={stiller.asamaSecimi}>
                 <MarkaliSecim

@@ -9,6 +9,7 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import type { IsZamani } from '../sorgular';
+import { SabitAnaEylem } from './altCubuk/AltEylemCubugu';
 import stiller from './crm.module.css';
 import kartStilleri from './kart/kart.module.css';
 import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from './model';
@@ -151,6 +152,7 @@ export interface IletisimOzellikleri {
 /**
  * Kayıt sayfasının ana eylemi: telefonla arama. Sayfada tek ana düğme budur.
  * Telefon yoksa bunu bir cümle söyler ve e-posta ana düğme olur.
+ * Telefon ekranında ana düğme alt çubuktadır.
  */
 export function Iletisim({
   telefon,
@@ -164,9 +166,11 @@ export function Iletisim({
       {telefon === null ? <p className={stiller.ikincilCumle}>{telefonYokMetni}</p> : null}
       <div className={stiller.eylemler}>
         {telefon !== null ? (
-          <AnaDugme href={telefon} icon={<PhoneOutlined aria-hidden="true" />}>
-            {araMetni}
-          </AnaDugme>
+          <SabitAnaEylem>
+            <AnaDugme href={telefon} icon={<PhoneOutlined aria-hidden="true" />}>
+              {araMetni}
+            </AnaDugme>
+          </SabitAnaEylem>
         ) : null}
         {eposta !== null && telefon !== null ? (
           <IkincilDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
@@ -174,9 +178,11 @@ export function Iletisim({
           </IkincilDugme>
         ) : null}
         {eposta !== null && telefon === null ? (
-          <AnaDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
-            {epostaMetni}
-          </AnaDugme>
+          <SabitAnaEylem>
+            <AnaDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
+              {epostaMetni}
+            </AnaDugme>
+          </SabitAnaEylem>
         ) : null}
       </div>
     </div>

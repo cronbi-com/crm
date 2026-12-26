@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { DONEMLER } from '@/baglanti/api/crmListeIslemleri';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { donemAdi } from './liste/cumleler';
 import { sutunDurumu, sutunKuraliniYaz } from './liste/kosul';
 import type { ListeDenetimi } from './liste/useListeDenetimi';
@@ -26,6 +27,7 @@ export function PanoSuzgeci({
   tarihAlani: 'kayit_tarihi' | 'beklenen_kapanis';
 }) {
   const { t } = useTranslation();
+  const telefonda = useYerlesim() === 'telefon';
   const temsilci = denetim.alanlar.find((a) => a.alan === 'sahip_adi');
   const tarih = denetim.alanlar.find((a) => a.alan === tarihAlani);
   if (!tarih) return null;
@@ -78,7 +80,13 @@ export function PanoSuzgeci({
       <MarkaliSecim
         etiket={t('crm:panoSuzgeci.donem', { alan: tarih.ad })}
         gizliEtiket
-        placeholder={donemDegeri.ayrintili ? t('crm:panoSuzgeci.ayrintili') : tarih.ad}
+        placeholder={
+          donemDegeri.ayrintili
+            ? t('crm:panoSuzgeci.ayrintili')
+            : telefonda
+              ? t('crm:panoSuzgeci.donemKisa')
+              : tarih.ad
+        }
         value={donemDegeri.secili}
         options={[
           { value: HEPSI, label: t('crm:panoSuzgeci.butunTarihler') },

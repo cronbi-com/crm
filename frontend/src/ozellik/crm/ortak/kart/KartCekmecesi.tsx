@@ -18,10 +18,14 @@ export interface KartSecenegi {
  * O zaman odak kartın yeni yerindeki düğmeye gider.
  */
 function odagiKartaVer(kod: string) {
-  if (document.activeElement && document.activeElement !== document.body) return;
-  document
-    .querySelector<HTMLElement>(`li[data-kod="${CSS.escape(kod)}"] [data-eylem="degistir"]`)
-    ?.focus();
+  // Çekmece odağı kendi geri verir. Karar bundan sonra alınır.
+  requestAnimationFrame(() => {
+    const odak = document.activeElement;
+    if (odak && odak !== document.body && !odak.closest('.ant-drawer')) return;
+    document
+      .querySelector<HTMLElement>(`li[data-kod="${CSS.escape(kod)}"] [data-eylem="degistir"]`)
+      ?.focus();
+  });
 }
 
 /** Karttan açılan pencere. Telefonda alttan, masaüstünde sağdan açılır. */

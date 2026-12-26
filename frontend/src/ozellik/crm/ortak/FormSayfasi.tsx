@@ -1,14 +1,16 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AnaDugme } from '@/katalog/AnaDugme';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { useFormSemasiSorgusu, type FormAdi, type FormVerisi } from '../sorgular';
 import stiller from './crm.module.css';
 import { IzinBilgisi } from './IzinBilgisi';
 import { hataMesaji } from './model';
-import { GeriBaglantisi } from './parcalar';
+import { AltCubukluSayfa, SabitAnaEylem } from './altCubuk/AltEylemCubugu';
 import { useIzinler } from './useIzinler';
 
 export interface FormSayfasiOzellikleri {
@@ -63,6 +65,15 @@ export function FormSayfasi({
     }
   }
 
+  // Telefonda gönder düğmesi alt çubuktadır. Form uzun olsa da düğme ve hata cümlesi görünür.
+  const cubukta = useYerlesim() === 'telefon' && izin.yazabilir && sema !== null;
+  const formKimligi = `crm-${form}`;
+  const hataSatiri = (
+    <p className={stiller.hataSatiri} role="alert">
+      {hata}
+    </p>
+  );
+
   let govde: ReactNode;
   if (izin.saltOkur || izin.okunamadi) govde = <IzinBilgisi izin={izin} tur="form" />;
   else if (sorgu.isPending) govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
@@ -80,28 +91,34 @@ export function FormSayfasi({
           onGonder={(alanlar) => void kaydet(alanlar)}
           gonderEtiketi={gonderEtiketi}
           devreDisi={bekliyor}
-          formKimligi={`crm-${form}`}
+          formKimligi={formKimligi}
+          gonderYeri={cubukta ? 'disari' : 'form'}
         />
       </section>
     );
   }
 
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={baslik}
-        aciklama={soru}
-        ust={<GeriBaglantisi adres={geri.adres} metin={geri.metin} />}
-      />
-      <div className={stiller.kayit}>
-        {govde}
-        {hata ? (
-          <p className={stiller.hataSatiri} role="alert">
-            {hata}
-          </p>
-        ) : null}
-        {izin.yazabilir ? children : null}
-      </div>
-    </div>
+    <AltCubukluSayfa geri={geri} className={stiller.sayfa}>
+      {(ust) => (
+        <>
+          <SayfaBasligi baslik={baslik} aciklama={soru} ust={ust} />
+          <div className={stiller.kayit}>
+            {govde}
+            {hata && !cubukta ? hataSatiri : null}
+            {izin.yazabilir ? children : null}
+          </div>
+          {cubukta ? (
+            <SabitAnaEylem>
+              {hata ? hataSatiri : null}
+              {/* Düğme formun dışındadır. `form` özniteliği onu forma bağlar. */}
+              <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor}>
+                {gonderEtiketi}
+              </AnaDugme>
+            </SabitAnaEylem>
+          ) : null}
+        </>
+      )}
+    </AltCubukluSayfa>
   );
 }

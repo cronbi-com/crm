@@ -25,7 +25,17 @@ CrmTemsilciOlcutu:
 CrmTemsilciSatiri:
   type: object
   description: Bir temsilcinin iş sayıları.
-  required: [kod, ad, arama_sayisi, eposta_sayisi, gorusme_sayisi, biten_gorev_sayisi, geciken_gorev_sayisi, aranmamis_aday_sayisi]
+  required:
+    [
+      kod,
+      ad,
+      arama_sayisi,
+      eposta_sayisi,
+      gorusme_sayisi,
+      biten_gorev_sayisi,
+      geciken_gorev_sayisi,
+      aranmamis_aday_sayisi,
+    ]
   properties:
     kod:
       type: string

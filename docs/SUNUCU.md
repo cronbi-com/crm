@@ -2101,6 +2101,18 @@ Eşleşme kuralı `crm/musteri_eslesme.py` dosyasındadır:
 
 Kullanıcı görmediği kurum ya da müşteri için 404 alır. Eşleşen öteki kaydı görmüyorsa yanıtta bağ yazmaz.
 
+### Karttaki arama numarası
+
+Aday, kişi, fırsat ve görev satırları `arama_telefonu` alanını taşır. Kuralı `crm/arama_numarasi.py` uygular.
+
+- Aday ve kişi kendi numarasını verir.
+- Fırsat, ilgili kişisinin numarasını verir.
+- Görev, bağlı olduğu kaydın numarasını verir.
+- Müşteri "Aramayın" dediyse alan boştur. Bu kural adayın fırsatlarını ve aynı numarayı da kapsar.
+- Kullanıcının göremediği kişinin numarası verilmez.
+
+Ekran bu alan boşsa arama düğmesi çizmez.
+
 ### Satış raporunun aralığı ve temsilci sayıları
 
 | Uç | Sorgu | Yanıt |
