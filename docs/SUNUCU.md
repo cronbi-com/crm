@@ -65,6 +65,7 @@ Kurulumun ayrıntıları şunlardır:
 | `murat@ornek.test` | Sahip |
 | `muhasebe@ornek.test` | Muhasebe |
 | `operasyon@ornek.test` | Operasyon |
+| `destek@ornek.test` | Müşteri desteği |
 | `seda.ozdemir.istoc@localhost.test` | Ortak (`istoc-cozum-05`) |
 
 Hepsinin projesi `istoc` olur. Yönetici hesabı `Administrator` olur. Bu hesabın parolası `.env` dosyasındaki `ADMIN_PASSWORD` değeridir.
@@ -299,14 +300,14 @@ Her parça ayrı istektir ve tek başına çalışır. Bir bölüm hata verirse 
 
 ### Kim neyi görür
 
-| Parça | Sahip | Muhasebe | Operasyon | Ağ lideri ve ortak |
-|---|---|---|---|---|
-| Geciken ve bugünkü işler | Projenin işleri | Yalnız para işleri | Projenin işleri | Kendi işleri |
-| Bekleyen kararlar | Görür | Yalnız ay kapanışı | Görmez | Görmez |
-| "Bugün para" bölümü | Tahsilat ve ödenecek tutar | Yapılacak ödemeler | Görmez | Kazancı ve ödemesi |
-| Satış rakamları ve grafikler | Projenin | Görmez | Projenin | Kendi kayıtlarının |
-| "Temsilciye göre satış" grafiği | Görür | Görmez | Görür | Görmez |
-| Hakediş bölümü | Hepsini görür | Kararlar hariç görür | Görmez | Kendi hakedişini görür |
+| Parça | Sahip | Muhasebe | Operasyon | Müşteri desteği | Ağ lideri ve ortak |
+|---|---|---|---|---|---|
+| Geciken ve bugünkü işler | Projenin işleri | Yalnız para işleri | Projenin işleri | Kendi talepleri, sorumlusu olmayan talepler ve kendi görevleri | Kendi işleri |
+| Bekleyen kararlar | Görür | Yalnız ay kapanışı | Görmez | Görmez | Görmez |
+| "Bugün para" bölümü | Tahsilat ve ödenecek tutar | Yapılacak ödemeler | Görmez | Görmez | Kazancı ve ödemesi |
+| Satış rakamları ve grafikler | Projenin | Görmez | Projenin | Yalnız destek rakamları ve talep grafiği | Kendi kayıtlarının |
+| "Temsilciye göre satış" grafiği | Görür | Görmez | Görür | Görmez | Görmez |
+| Hakediş bölümü | Hepsini görür | Kararlar hariç görür | Görmez | Görmez | Kendi hakedişini görür |
 
 - Rolün görmediği bölüm ve grafik 404 döner.
 - Ortak yalnız sorumlusu olduğu kaydı görür. Ağ lideri ekibinin kayıtlarını da görür.
@@ -1100,6 +1101,7 @@ Yazma izni role göre değişir. Kural tek yerdedir: `crm/yetki.py` dosyasındak
 |---|---|
 | Sahip | Bütün kayıtlara yazar ve kayıt birleştirir. |
 | Operasyon | Bütün kayıtlara yazar ve ürün kataloğunu yönetir. Kayıt birleştiremez ve dosya silemez. |
+| Müşteri desteği | Talebi, hazır yanıtı, kişiyi, kurumu, adayı, görevi ve notu yazar. Fırsatı ve teklifi yalnız okur. |
 | Muhasebe | Kayıtları okur. Teklifin durumunu değiştirir ve abonelik ödemesine karar verir. Başka yazma yapamaz. |
 | Ağ lideri | Kendi kayıtlarına ve ekibindeki üyelerin kayıtlarına yazar. Bu kayıtları birleştirir. |
 | Ortak | Yalnız kendi kayıtlarına yazar. Kendi kayıtlarını birleştirir. |
@@ -1109,11 +1111,39 @@ Yazma izni role göre değişir. Kural tek yerdedir: `crm/yetki.py` dosyasındak
 - Muhasebe arama, dışa aktarma ve önizleme uçlarını kullanır.
 - Muhasebenin kayıt yazması 403 `salt-okur` döner. Cümle şudur: "Muhasebe rolü bu kaydı değiştiremez. Kaydı yalnız okuyabilir."
 - Operasyonun birleştirmesi ve dosya silmesi 403 `silemez` döner.
+- Müşteri desteğinin fırsat ve teklif yazması 403 `salt-okur` döner. Birleştirmesi ve dosya silmesi 403 `silemez` döner.
 - Öteki yasak yazmalar 403 `yetki-yok` döner. Örneğin muhasebe e-posta gönderemez.
 - Ön yüzün örnek API'si muhasebenin e-posta göndermesini engellemez. Sunucu engeller. Bu fark bilerek bırakıldı.
 - `GET /crm/izinler` oturumdaki kullanıcının izinlerini verir. Ekran düğmeyi bu yanıta göre gösterir.
 - Ağ lideri ekibindeki üyenin kurumunu değiştirir ve adayını fırsata dönüştürür.
 - Frappe CRM lidere üyenin kaydında izin vermeyebilir. Sunucu bu kayıtlarda Frappe'nin izin denetimini atlar. Kapsamı `Sales Team` kaydı belirler.
+
+#### Müşteri desteği rolü
+
+Rolün kodu `destek`, adı "Müşteri desteği" olur. Bu rol satıştan sonra müşteriyle ilgilenen kişi içindir. Frappe rolü `Sales Manager` olur.
+
+| İş | İzin |
+|---|---|
+| Destek talebi açmak, yanıtlamak, üstlenmek ve başkasına atamak | Var |
+| Hazır yanıtları yönetmek | Var |
+| Aday, kişi, kurum, görev, not, görüşme ve randevu yazmak | Var |
+| Kayda dosya eklemek ve kayıttan e-posta göndermek | Var |
+| Fırsatı ve teklifi okumak | Var |
+| Fırsatı ve teklifi yazmak ya da adayı fırsata dönüştürmek | Yok |
+| Kaydın sorumlusunu değiştirmek ve kayıtları topluca devretmek | Yok |
+| Silmek, birleştirmek ve dosyadan kayıt eklemek | Yok |
+| Ürünleri, ayarları, kullanıcıları ve denetim kaydını yönetmek | Yok |
+| Destek raporunu görmek | Var |
+| Satış raporunu, huniyi ve satış toplamlarını görmek | Yok |
+| Hakediş ve ödeme bilgisini görmek | Yok |
+
+- Hakediş uçlarının hepsi bu role 403 `yetki-yok` döner. Kapı tek yerdedir: `baglam.py` dosyasındaki `hakedis_kapisi` işlevi.
+- Kapı izin listesiyle çalışır. Listede olmayan yeni bir rol hakediş bilgisini göremez.
+- Tek fırsatın tutarı görünür. Toplam alanları bu rolde `null` olur. Örneğin `toplam_tutar` ve `acik_tutar` boş gelir.
+- Asistan bu role yalnız CRM kayıtlarından cevap verir. Hakediş ve satış toplamı söylemez.
+- Sorumlusu olmayan yeni talep gelince sistem bu role hemen bildirim yazar. Kod `crm/talep_haberi.py` dosyasındadır.
+- Sabah işi `talep-bekliyor` ve `sorumlu-yok` kurallarını bu role de yazar. Yalnız destek talepleri yazılır.
+- Yetki testleri `crm/test_destek_rolu.py` dosyasındadır. Test yol tablosundaki bütün uçları gezer.
 
 ### Örnek veri ve bugünün günü
 
@@ -1531,12 +1561,12 @@ Durumlar Helpdesk durumlarına şöyle bağlanır: açık `Open`, yanıtlandı `
 
 Görme kuralı şudur:
 
-- Sahip, operasyon ve muhasebe bütün talepleri görür. Muhasebe destek talebine yazamaz.
+- Sahip, operasyon, müşteri desteği ve muhasebe bütün talepleri görür. Muhasebe destek talebine yazamaz.
 - Ortak kendisine atanan talebi görür. Kendi kişisine, kurumuna, fırsatına ya da adayına bağlı talebi de görür.
 - Ortak, müşterisinin e-posta adresinden açılmış talebi de görür. Adres ortağın kişisinin ya da adayının adresidir.
 - E-posta eşleşmesi yalnız bağı olmayan talepte geçerlidir. Bağı olan talebi bağlı kaydın sahibi görür.
 - Ağ lideri ayrıca ekibindeki üyelere atanan ve onların kayıtlarına bağlı talepleri görür.
-- Görülemeyen talep 404 döner. Sorumluyu yalnız sahip, operasyon ve ağ lideri değiştirir.
+- Görülemeyen talep 404 döner. Sorumluyu yalnız sahip, operasyon, müşteri desteği ve ağ lideri değiştirir.
 
 `POST /crm/destek/talepler/{kod}/ustlen` ucu sorumlusu olmayan talebi kullanıcıya verir:
 
@@ -2436,9 +2466,9 @@ Müşteriye hiçbir ileti gitmez.
 | `gorev-gunu` | Görevin günü gelince ya da geçince | Sorumluya hatırlatır | Yok |
 | `gorev-gecikti` | Görev gecikince | Yöneticiye haber verir | 3 gün |
 | `aday-aranmadi` | Yeni aday aranmayınca | Sorumluya haber verir | 1 iş günü |
-| `sorumlu-yok` | Sorumlu yoksa ya da hesabı kapalıysa | Yöneticiye haber verir | Yok |
+| `sorumlu-yok` | Sorumlu yoksa ya da hesabı kapalıysa | Yöneticiye haber verir. Kayıt destek talebiyse müşteri desteğine de haber verir | Yok |
 | `teklif-karari` | Teklife karar gelmeyince | Sorumluya arama görevi açar | 3 gün |
-| `talep-bekliyor` | Destek talebi yanıt bekleyince | Sorumluya, sorumlu yoksa yöneticiye haber verir | 1 iş günü |
+| `talep-bekliyor` | Destek talebi yanıt bekleyince | Sorumluya haber verir. Sorumlu yoksa yöneticiye ve müşteri desteğine haber verir | 1 iş günü |
 | `eposta-gitmedi` | E-posta gönderilemeyince | Sorumluya o anda haber verir | Yok |
 
 Dosyalar:
@@ -2507,6 +2537,20 @@ def sabah_isi() -> None:
 ```
 
 İşlevin adını değiştirmeyin. `bench migrate` işi `.sabah_isi` adıyla bulur.
+
+Yeni talep haberini de elle ekleyin. `tradehub_core/hooks.py` dosyasındaki kanca listesine:
+
+```python
+	("HD Ticket", "after_insert", "talep_haberi_ver"),
+```
+
+`tradehub_core/sales_partner_core/kanca.py` dosyasına:
+
+```python
+def talep_haberi_ver(doc, method=None) -> None:
+	_calistir("crm.talep_haberi.talep_haberi_ver", doc, method)
+```
+
 `deploy/dagit.py` ilk satırı denetler. Satır yoksa yayın durur.
 
 ### Telefonun alt menüsü
