@@ -162,24 +162,6 @@
   min-block-size: var(--sp-dokunma-alani);
 }
 
-/* Satırdaki düğmeler satırı uzatmasın diye yatay dolguları dardır. */
-.bolum .satirDugmesi {
-  padding-inline: var(--sp-bosluk-b3);
-}
-
-.bolum .araDugmesi {
-  margin-inline-start: auto;
-}
-
-/* Dar ekranda düğmeler satırı eşit paylaşır. */
-@container (max-width: 29.99rem) {
-  .bolum .satirDugmesi {
-    flex: 1 1 0;
-    min-inline-size: max-content;
-    margin-inline-start: 0;
-  }
-}
-
 .islemHatasi {
   margin: 0;
   color: var(--sp-durum-hata-metin);

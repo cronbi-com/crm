@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -62,14 +63,14 @@ function Soru({ model }: { model: TelefonTakvimiModeli }) {
       baslik={metin.baslik}
       yuzey="yok"
       eylem={
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <IkincilDugme loading={model.bekliyor} onClick={model.onayla}>
             {metin.onayla}
           </IkincilDugme>
           <IkincilDugme disabled={model.bekliyor} onClick={model.vazgec}>
             {t('crm:telefonTakvimi.vazgec')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       }
     >
       <p className={stiller.cumle}>{metin.aciklama}</p>
@@ -95,11 +96,11 @@ function AcikTakvim({ model }: { model: TelefonTakvimiModeli }) {
             t('crm:telefonTakvimi.iphone.adim3'),
           ]}
         >
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme href={model.iphoneAdresi}>
               {t('crm:telefonTakvimi.iphone.dugme')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         </Uygulama>
         {/* Google ve Outlook adresi kendi sunucusundan okur. İnternette olmayan adres eklenemez. */}
         {model.ulasilir ? (
@@ -113,11 +114,11 @@ function AcikTakvim({ model }: { model: TelefonTakvimiModeli }) {
               ]}
               sonuc={t('crm:telefonTakvimi.google.sonuc')}
             >
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme href={model.googleAdresi} target="_blank" rel="noreferrer noopener">
                   {t('crm:telefonTakvimi.google.dugme')}
                 </IkincilDugme>
-              </div>
+              </EylemSatiri>
             </Uygulama>
             <Uygulama
               ad={t('crm:telefonTakvimi.outlook.ad')}
@@ -126,11 +127,11 @@ function AcikTakvim({ model }: { model: TelefonTakvimiModeli }) {
                 t('crm:telefonTakvimi.outlook.adim2'),
               ]}
             >
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme href={model.outlookAdresi} target="_blank" rel="noreferrer noopener">
                   {t('crm:telefonTakvimi.outlook.dugme')}
                 </IkincilDugme>
-              </div>
+              </EylemSatiri>
             </Uygulama>
           </>
         ) : null}
@@ -140,22 +141,22 @@ function AcikTakvim({ model }: { model: TelefonTakvimiModeli }) {
         >
           <p className={stiller.ikincilCumle}>{t('crm:telefonTakvimi.baska.adres')}</p>
           <p className={stiller.ucAdresi}>{model.adres}</p>
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme onClick={model.kopyala}>
               {t('crm:telefonTakvimi.baska.kopyala')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         </Uygulama>
       </ul>
       <BilgiKutusu>{t('crm:telefonTakvimi.gizli')}</BilgiKutusu>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme disabled={model.bekliyor} onClick={() => model.sor('yenile')}>
           {t('crm:telefonTakvimi.yenile')}
         </IkincilDugme>
         <IkincilDugme disabled={model.bekliyor} onClick={() => model.sor('kapat')}>
           {t('crm:telefonTakvimi.kapat')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       <Soru model={model} />
     </>
   );
@@ -192,11 +193,11 @@ export function TelefonTakvimiBolumu() {
         {model.acik ? (
           <AcikTakvim model={model} />
         ) : (
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme loading={model.bekliyor} onClick={model.ac}>
               {t('crm:telefonTakvimi.ac')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         )}
         <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
       </>

@@ -191,10 +191,6 @@
 
 .acKapa {
   max-inline-size: 100%;
-  block-size: auto;
-  min-block-size: var(--sp-dokunma-alani);
-  font-size: var(--sp-yazi-govde);
-  white-space: normal;
   text-align: start;
 }
 

@@ -33,19 +33,11 @@
   margin-block-start: var(--sp-bosluk-b1);
 }
 
-/* Düğmeler eşit genişliktedir ve kartın görünmez bağlantısının üstünde durur. */
+/* Eylem satırı kartın görünmez bağlantısının üstünde durur. */
 .eylemler {
   position: relative;
   z-index: 1;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
-  gap: var(--sp-bosluk-b2);
   margin-block-start: var(--sp-bosluk-b2);
-}
-
-.eylemler.eylemler > :is(a, button) {
-  inline-size: 100%;
-  margin-inline: 0;
 }
 
 .eylemler:empty {

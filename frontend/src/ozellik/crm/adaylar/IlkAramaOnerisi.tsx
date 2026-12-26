@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
@@ -34,14 +35,14 @@ export function IlkAramaOnerisi({
         <>
           <p className={stiller.cumle}>{t('crm:ilkArama.aciklama')}</p>
           <GunKutusu etiket={t('crm:ilkArama.gun')} deger={gun} onDegis={setSecilen} />
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme
               loading={kaydetme.isPending}
               onClick={() => kaydetme.mutate({ kod, takip_tarihi: gun })}
             >
               {t('crm:ilkArama.kaydet')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         </>
       )}
       <IslemDurumu

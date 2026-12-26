@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -47,7 +48,7 @@ export function Gecisler({ model }: { model: YapayZekaModeli }) {
                   toplam: gecisler.sayfaSayisi,
                 })}
               </p>
-              <div className={ortak.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme disabled={gecisler.sayfa <= 1} onClick={gecisler.oncekiSayfa}>
                   {t('yapay-zeka:gecisler.onceki')}
                 </IkincilDugme>
@@ -57,7 +58,7 @@ export function Gecisler({ model }: { model: YapayZekaModeli }) {
                 >
                   {t('yapay-zeka:gecisler.sonraki')}
                 </IkincilDugme>
-              </div>
+              </EylemSatiri>
             </div>
           ) : null}
         </>

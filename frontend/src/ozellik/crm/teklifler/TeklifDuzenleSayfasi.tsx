@@ -1,6 +1,7 @@
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import stiller from '../ortak/crm.module.css';
 import { KayitSayfasi } from '../ortak/KayitSayfasi';
@@ -32,9 +33,9 @@ function Govde({ kod, kip, adresKimligi }: { kod: string; kip: TeklifKipi; adres
           {model.firsatKapali ? t('crm:teklif.firsatKapali') : t('crm:teklif.duzenlenemez')}
         </BilgiKutusu>
         {model.firsatKapali ? null : (
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme onClick={model.kopyalamayaGit}>{t('crm:teklif.kopyala')}</IkincilDugme>
-          </div>
+          </EylemSatiri>
         )}
       </KayitSayfasi>
     );

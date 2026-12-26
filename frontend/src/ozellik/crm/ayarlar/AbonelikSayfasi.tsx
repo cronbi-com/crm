@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
@@ -28,7 +29,7 @@ function Odemeler({ model }: { model: AbonelikModeli }) {
           {odeme.aciklama ? <p className={stiller.ikincilCumle}>{odeme.aciklama}</p> : null}
           {odeme.kararCumlesi ? <p className={stiller.ikincilCumle}>{odeme.kararCumlesi}</p> : null}
           {odeme.kararVerilebilir ? (
-            <div className={stiller.eylemler}>
+            <EylemSatiri>
               <IkincilDugme
                 loading={model.bekleyen?.kod === odeme.kod && model.bekleyen.karar === 'onayla'}
                 disabled={model.bekleyen !== null}
@@ -43,7 +44,7 @@ function Odemeler({ model }: { model: AbonelikModeli }) {
               >
                 {t('crm:abonelik.reddet')}
               </IkincilDugme>
-            </div>
+            </EylemSatiri>
           ) : null}
         </li>
       ))}
@@ -80,11 +81,11 @@ function Icerik({ model }: { model: AbonelikModeli }) {
             <>
               <p className={stiller.cumle}>{t('crm:abonelik.bildirimAciklama')}</p>
               <p className={stiller.ikincilCumle}>{t('crm:abonelik.kartYok')}</p>
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <AnaDugme onClick={() => setBildirimAcik(true)}>
                   {t('crm:abonelik.bildir')}
                 </AnaDugme>
-              </div>
+              </EylemSatiri>
             </>
           ) : (
             <p className={stiller.cumle}>{t('crm:abonelik.bildirimYetkisi')}</p>

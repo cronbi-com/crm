@@ -334,17 +334,13 @@ test.describe('CRM 320 piksel: fırsatlar', () => {
     await expect(
       page.getByRole('heading', { name: 'Demirtaş Lojistik başlangıç paketi', level: 2 }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Fırsatı “Teklif” aşamasına taşıyın' }),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: '“Teklif” aşamasına geçin' })).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
-    await page.getByRole('button', { name: 'Fırsatı “Teklif” aşamasına taşıyın' }).click();
+    await page.getByRole('button', { name: '“Teklif” aşamasına geçin' }).click();
     const kart = page.getByRole('region', { name: 'Demirtaş Lojistik başlangıç paketi' });
     await expect(kart.getByRole('list', { name: 'Satış aşaması' })).toBeVisible();
     await expect(kart.getByRole('status')).toHaveText('Fırsatı “Teklif” aşamasına taşıdınız.');
-    await expect(
-      page.getByRole('button', { name: 'Fırsatı “Pazarlık” aşamasına taşıyın' }),
-    ).toBeVisible();
+    await expect(page.getByRole('button', { name: '“Pazarlık” aşamasına geçin' })).toBeVisible();
     await yerlesimiDenetle(page);
     // Alt çubuk kaydırılan içeriğin bir bölümünü örter. Denetim sayfanın sonunda yapılır.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -2920,7 +2916,7 @@ test.describe('CRM 320 piksel: izinler', () => {
     await ac(page, '/crm/firsatlar/FRS-0001', { rol: 'muhasebe' });
     await expect(page.getByText('Bu kaydı yalnız görebilirsiniz.')).toHaveCount(1);
     await expect(page.getByRole('combobox', { name: 'Fırsatın aşamasını seçin' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /aşamasına taşıyın$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /aşamasına geçin$/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Teklif hazırlayın' })).toHaveCount(0);
     // Dosya görünür ve iner ama silinemez.
     const dosyalar = page.getByRole('region', { name: 'Dosyalar' });

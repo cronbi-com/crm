@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { sayi } from '@/uygulama/bicim';
 import { kayitAdresi } from '../GorevListesi';
@@ -53,7 +54,7 @@ export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
         </ul>
       ) : null}
       {!suruyor ? (
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           {is.degismeyenler.length > 0 ? (
             <button
               type="button"
@@ -68,7 +69,7 @@ export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
           <IkincilDugme loading={kapat.isPending} onClick={() => kapat.mutate(is.kod)}>
             {t('crm:topluIslem.sonuc.kapat')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       ) : null}
       {acik ? (
         <div id={listeKimligi} className={stiller.cumleler}>

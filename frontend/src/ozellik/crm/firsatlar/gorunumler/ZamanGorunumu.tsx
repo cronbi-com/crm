@@ -3,6 +3,7 @@ import { Link, useSearch } from '@tanstack/react-router';
 import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import stiller from '../../ortak/crm.module.css';
 import { DahaFazla } from '../../ortak/Sayfali';
 import { SAYFA_BOYUTU, useAdresAnahtari, useSayfalama } from '../../ortak/useSayfalama';
@@ -28,7 +29,7 @@ function Icerik({ cizelge, adres }: { cizelge: ZamanCizelgesi; adres: string }) 
     <div ref={kap} className={stiller.bolum}>
       <div className={stiller.gezinti}>
         <h3 className={stiller.bolumBasligi}>{tablo.baslik}</h3>
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <Link
             to={adres}
             search={{ gorunum: 'zaman', hafta: tablo.onceki }}
@@ -45,7 +46,7 @@ function Icerik({ cizelge, adres }: { cizelge: ZamanCizelgesi; adres: string }) 
             {t('crm:gorunum.zaman.sonraki')}
             <RightOutlined aria-hidden="true" />
           </Link>
-        </div>
+        </EylemSatiri>
       </div>
       <p className={stiller.cumle}>{tablo.ozet}</p>
       {tablo.bos ? null : (

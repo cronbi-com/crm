@@ -1,4 +1,4 @@
-import { Button, DatePicker, Form, Input, InputNumber, Select, Switch } from 'antd';
+import { DatePicker, Form, Input, InputNumber, Select, Switch } from 'antd';
 import type { SelectProps, SwitchProps } from 'antd';
 import trTR from 'antd/es/date-picker/locale/tr_TR';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -6,7 +6,7 @@ import 'dayjs/locale/tr';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { alanHatasi, antdKurallari, bosMu, type Ceviri } from './dogrulama';
-import { alanTuruBelirle } from './eslestirme';
+import { alanTuruBelirle, type AlanTuru } from './eslestirme';
 import { OneriBaglami, OneriliMetin, type SemaFormOnerileri } from './OneriliMetin';
 import {
   nesneMi,
@@ -21,8 +21,18 @@ import { IKINCI_GONDER_OZNITELIGI } from './ikinciGonder';
 import stiller from './SemaForm.module.css';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { secenekSayisiniSay, useAcilirYerlesimi } from '@/katalog/MarkaliSecim/acilirYerlesimi';
+import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TelefonGirisi } from '@/katalog/TelefonGirisi';
+import {
+  ALAN_KURALLARI,
+  kararVer,
+  SECIM_KURALLARI,
+  type AlanDurumu,
+} from '@/tasarim/sistem/kurallar';
 import { sayiyiOku } from '@/uygulama/bicim';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { tanim } from './tanim';
 import { useListeAdi } from './useListeAdi';
 
@@ -172,15 +182,14 @@ function SecimAlani({ baslik, onOpenChange, ...ozellikler }: SelectProps & { bas
   const [acik, setAcik] = useState(false);
   const kimlik = ozellikler.id;
   // Liste açılmadan önce boş yer ölçülür. Liste ekrandan taşmaz ve kendi kutusunu örtmez.
-  const { yerlesim, olc } = useAcilirYerlesimi(
-    kimlik,
-    acik,
-    secenekSayisiniSay(ozellikler.options),
-  );
+  const secenekSayisi = secenekSayisiniSay(ozellikler.options);
+  const { yerlesim, olc } = useAcilirYerlesimi(kimlik, acik, secenekSayisi);
+  const aramali = kararVer(SECIM_KURALLARI, { secenekSayisi }) === 'aramali';
   useListeAdi(kimlik, baslik, acik);
   return (
     <Select
       {...ozellikler}
+      {...(aramali ? { showSearch: true, optionFilterProp: 'label' } : {})}
       placement={yerlesim.placement}
       listHeight={yerlesim.listHeight}
       onOpenChange={(durum) => {
@@ -326,26 +335,24 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
                           t={t}
                         />
                       )}
-                      <Button
+                      <IkincilDugme
                         onClick={() => remove(satir.name)}
                         aria-label={t('form:liste.satiriSilinErisim', { sira: sira + 1 })}
-                        className={stiller.dugme}
                       >
                         {t('form:liste.satiriSilin')}
-                      </Button>
+                      </IkincilDugme>
                     </fieldset>
                   </li>
                 ))}
               </ol>
             )}
             <Form.ErrorList errors={errors} />
-            <Button
+            <IkincilDugme
               onClick={() => add(ilkDegerleriKur(satirSemasi, undefined))}
               disabled={satirlar.length >= enCok}
-              className={stiller.dugme}
             >
               {t('form:liste.satirEkleyin')}
-            </Button>
+            </IkincilDugme>
           </>
         )}
       </Form.List>
@@ -353,10 +360,18 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
   );
 }
 
+/** Genişlik kuralının gördüğü alan türü. */
+function alanBoyu(tur: AlanTuru): AlanDurumu['tur'] {
+  if (tur === 'sayi' || tur === 'tamSayi') return 'sayi';
+  if (tur === 'tarih') return 'tarih';
+  return tur === 'cokSatir' ? 'uzun' : 'metin';
+}
+
 function Alan(ozellikler: AlanOzellikleri) {
   const { ad, sema, yol, zorunlu, t, enAzBiri } = ozellikler;
   const tur = alanTuruBelirle(sema);
   const form = Form.useFormInstance();
+  const telefonda = useYerlesim() === 'telefon';
 
   if (sema['x-gizli'] === true || sema.const !== undefined) {
     return (
@@ -414,6 +429,7 @@ function Alan(ozellikler: AlanOzellikleri) {
             ]
           : []),
       ]}
+      className={stiller[kararVer(ALAN_KURALLARI, { telefonda, tur: alanBoyu(tur) })]}
       valuePropName={tur === 'evetHayir' ? 'checked' : 'value'}
       getValueProps={tarihMi ? tarihDegeri : undefined}
       normalize={tarihMi ? tarihiYaz : undefined}
@@ -587,23 +603,21 @@ export function SemaForm({
         {gruplar ? (
           <GrupluAlanlar sema={sema} gruplar={gruplar} digerBasligi={digerBasligi ?? ''} t={t} />
         ) : (
-          <NesneAlanlari sema={sema} yol={[]} t={t} />
+          <div className={stiller.grupIzgarasi}>
+            <NesneAlanlari sema={sema} yol={[]} t={t} />
+          </div>
         )}
       </OneriBaglami.Provider>
       {gonderYeri === 'form' ? (
         <Form.Item className={stiller.gonderAlani}>
-          <Button type="primary" htmlType="submit" className={stiller.gonder}>
-            {gonderEtiketi}
-          </Button>
-          {ikinciGonder ? (
-            <Button
-              htmlType="submit"
-              className={stiller.ikinciGonder}
-              {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}
-            >
-              {ikinciGonder.etiket}
-            </Button>
-          ) : null}
+          <EylemSatiri>
+            <AnaDugme htmlType="submit">{gonderEtiketi}</AnaDugme>
+            {ikinciGonder ? (
+              <IkincilDugme htmlType="submit" {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}>
+                {ikinciGonder.etiket}
+              </IkincilDugme>
+            ) : null}
+          </EylemSatiri>
         </Form.Item>
       ) : null}
     </Form>

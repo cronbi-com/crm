@@ -93,6 +93,10 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
 
 test('asistanın kapsam düğmesinde ortağın adı yazar', async ({ page }) => {
   await ac(page, '/asistan', { rol: 'ortak', genislik: ILK_GENISLIK });
+  await page
+    .locator('main')
+    .getByRole('button', { name: /^Kapsam/ })
+    .click();
   await expect(page.getByText(/^Ortak: Seda Özdemir$/).first()).toBeVisible();
   await expect(page.getByText(/istoc-cozum-05/)).toHaveCount(0);
 });

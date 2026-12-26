@@ -49,17 +49,6 @@
   transition-duration: var(--sp-sure-kisa-acilis);
 }
 
-.eylemler {
-  display: flex;
-  flex: none;
-  gap: var(--sp-bosluk-b2);
-}
-
-.simge.simge {
-  inline-size: var(--sp-dokunma-alani);
-  padding-inline: 0;
-}
-
 .hata {
   flex: 1 1 100%;
   margin: 0;

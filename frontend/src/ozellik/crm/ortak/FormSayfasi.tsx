@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { IKINCI_GONDER_OZNITELIGI, jsonSemaMi, SemaForm } from '@/katalog/semaForm';
@@ -168,7 +169,7 @@ export function FormSayfasi({
               <div className={stiller.cumleler}>
                 {hata ? hataSatiri : null}
                 {gonderOncesi}
-                <div className={stiller.eylemler}>{disDugme}</div>
+                <EylemSatiri>{disDugme}</EylemSatiri>
               </div>
             ) : null}
           </div>

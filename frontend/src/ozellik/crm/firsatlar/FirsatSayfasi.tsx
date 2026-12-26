@@ -14,6 +14,7 @@ import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
+import { KayitBasi } from '../ortak/KayitBasi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { KayitGecisi } from '../ortak/KayitGecisi';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
@@ -23,7 +24,7 @@ import { SorumluSecimi } from '../ortak/SorumluSecimi';
 import type { Firsat } from '../sorgular';
 import { FirsatinTeklifi } from '../teklifler/FirsatinTeklifi';
 import { Teklifler } from '../teklifler/Teklifler';
-import { FirsatKarari } from './FirsatKarari';
+import { FirsatKarari, useFirsatEylemleri } from './FirsatKarari';
 import { TUTAR } from './FirsatPanosu';
 import { useFirsat, type FirsatModeli } from './useFirsat';
 import { useFirsatGecisi } from './useFirsatGecisi';
@@ -115,6 +116,14 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
   // Bu aşamanın işi tekliftir. Teklif bu yüzden üst karttadır.
   const temsilciSecilir = model.izin.sorumluAtayabilir && model.sorumlular.length > 0;
   const teklifAsamasi = firsat.asama === 'teklif' && adresEtkinMi('crm-teklif');
+  const eylem = useFirsatEylemleri({
+    model,
+    firsat,
+    kayipSor: () => setAcik('kayip'),
+    teklifHazirla: teklifAsamasi
+      ? () => void gezin({ to: `/crm/firsatlar/${firsat.kod}/teklif` })
+      : null,
+  });
   return (
     <>
       <IkiSutun
@@ -157,13 +166,12 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           </>
         }
       >
-        <section className={stiller.yuzey} aria-label={firsat.ad}>
-          <h2 className={stiller.kayitAdi}>{firsat.ad}</h2>
-          <div className={stiller.etiketler}>
-            <DurumEtiketi durum={model.asamaEtiketi} metin={firsat.asama_adi} />
-          </div>
-          {teklifAsamasi ? <FirsatinTeklifi firsatKodu={firsat.kod} /> : null}
-          <FirsatKarari model={model} firsat={firsat} kayipSor={() => setAcik('kayip')} />
+        <KayitBasi
+          ad={firsat.ad}
+          durum={<DurumEtiketi durum={model.asamaEtiketi} metin={firsat.asama_adi} />}
+          ana={eylem.ana}
+          eylemler={eylem.eylemler}
+        >
           <div className={stiller.cumleler}>
             <p className={stiller.cumle}>
               <TutarCumlesi
@@ -197,6 +205,8 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
               <p className={stiller.cumle}>{t('crm:firsat.kaybedildi')}</p>
             ) : null}
           </div>
+          <FirsatKarari model={model} firsat={firsat} kayipSor={() => setAcik('kayip')} />
+          {teklifAsamasi ? <FirsatinTeklifi firsatKodu={firsat.kod} /> : null}
           {firsat.acik ? (
             <IsBilgisi
               is={firsat.siradaki_is}
@@ -204,7 +214,7 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
               gun={firsat.siradaki_is_tarihi}
             />
           ) : null}
-        </section>
+        </KayitBasi>
 
         {model.eksikler.length > 0 ? (
           <UyariKutusu baslik={t('crm:firsat.eksik.baslik')}>

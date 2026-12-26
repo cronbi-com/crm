@@ -182,6 +182,6 @@ describe('telefondaki kısa aday kartı', () => {
     ciz('adaylar', 'ortak', '?gorunum=liste');
     const li = await kart('Mehmet Öztürk');
     expect(li).not.toHaveAttribute('data-kart');
-    expect(within(li).getByText('Gecikti')).toBeInTheDocument();
+    expect(within(li).getByText(/gecikti/)).toBeInTheDocument();
   });
 });

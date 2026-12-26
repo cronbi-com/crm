@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi, type EtiketDurumu } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SabitAnaEylem } from '../altCubuk/AltEylemCubugu';
 import stiller from '../crm.module.css';
@@ -58,18 +59,16 @@ export function GonderimSonucu({
         </p>
       ) : null}
       {gonderim.yeniden_gonderilebilir && yazabilir ? (
-        <div className={stiller.eylemler}>
-          {anaDugme ? <SabitAnaEylem>{yeniden}</SabitAnaEylem> : yeniden}
-        </div>
+        <EylemSatiri>{anaDugme ? <SabitAnaEylem>{yeniden}</SabitAnaEylem> : yeniden}</EylemSatiri>
       ) : null}
       {model.elleYenilenir ? (
         <div className={stiller.cumleler}>
           <p className={stiller.cumle}>{t('crm:eposta.sonuc.gelmedi')}</p>
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme loading={model.yenileniyor} onClick={model.yenile}>
               {t('crm:eposta.sonuc.yenile')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         </div>
       ) : null}
     </div>

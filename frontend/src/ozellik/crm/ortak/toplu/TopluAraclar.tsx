@@ -2,6 +2,7 @@ import { Checkbox } from 'antd';
 import type { TFunction } from 'i18next';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import type { ListeIsi } from '@/katalog/ListeDuzeni';
 import { CheckSquareIcon, XIcon } from '@/tasarim/simge';
@@ -88,13 +89,13 @@ export function TopluAraclar({
             {secim.sinirda ? ` ${t('crm:topluIslem.sinir', { sayi: SECIM_SINIRI })}` : ''}
           </p>
           {secim.sayi > 0 ? (
-            <div className={stiller.eylemler}>
+            <EylemSatiri>
               {secim.islemler.map((ad) => (
                 <IkincilDugme key={ad} aria-haspopup="dialog" onClick={() => ac(ad)}>
                   {islemAdi(t, secim.tur, ad)}
                 </IkincilDugme>
               ))}
-            </div>
+            </EylemSatiri>
           ) : null}
           {secim.sayi > 0 ? (
             <button

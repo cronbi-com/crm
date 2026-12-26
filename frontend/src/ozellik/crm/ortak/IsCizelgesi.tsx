@@ -3,6 +3,7 @@ import { Link, useSearch } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { tarih } from '@/uygulama/bicim';
 import { haftaGunuAdi } from '../firsatlar/gorunumler/model';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
@@ -56,7 +57,7 @@ function Icerik({
         <h3 className={stiller.bolumBasligi}>
           {t('crm:gorunum.zaman.baslik', { gun: tarih(cizelge.hafta_baslangici) })}
         </h3>
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <Link
             to={adres}
             search={(onceki: Record<string, unknown>) => ({
@@ -81,7 +82,7 @@ function Icerik({
             {t('crm:gorunum.zaman.sonraki')}
             <RightOutlined aria-hidden="true" />
           </Link>
-        </div>
+        </EylemSatiri>
       </div>
       {/* Haftayı özetleyen cümleyi sunucu yazar. */}
       <p className={stiller.cumle}>{cizelge.cumle}</p>

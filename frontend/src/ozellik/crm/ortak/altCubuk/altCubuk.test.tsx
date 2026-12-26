@@ -17,7 +17,7 @@ import { ornekOturum } from '@/test/sahteOturum';
 import YeniAdaySayfasi from '../../adaylar/YeniAdaySayfasi';
 import type { TeklifOnizleme } from '../../sorgular';
 import { TeklifHesabi } from '../../teklifler/TeklifHesabi';
-import { Iletisim } from '../parcalar';
+import { AraDugmesi } from '../parcalar';
 import { AltCubukluSayfa } from './AltEylemCubugu';
 
 const KALEMLER = 'Kalemler';
@@ -42,13 +42,7 @@ const sayfa = (
       <>
         {ust}
         <main>
-          <Iletisim
-            telefon="tel:+905550000000"
-            eposta={null}
-            araMetni="Telefonla arayın"
-            epostaMetni="E-posta yazın"
-            telefonYokMetni="Telefon yok."
-          />
+          <AraDugmesi adres="tel:+905550000000" etiket="Telefonla arayın" />
         </main>
       </>
     )}
@@ -63,6 +57,17 @@ it('telefonda ana düğme ve geri bağlantısı yalnız alt çubuktadır', async
   const geri = screen.getByRole('link', { name: 'Adaylara dönün' });
   expect(cubuk()).toContainElement(geri);
   expect(geri).toHaveTextContent('Dönün');
+});
+
+it('ana düğmesi olmayan sayfada çubuk çizilmez, dönüş bağlantısı üsttedir', async () => {
+  yonlendiriciIleCiz(
+    <AltCubukluSayfa geri={{ adres: '/crm/adaylar', metin: 'Adaylara dönün' }}>
+      {(ust) => <main>{ust}</main>}
+    </AltCubukluSayfa>,
+    { oturum: ornekOturum('ortak'), yol: '/crm/adaylar/A-1' },
+  );
+  expect(await screen.findByRole('link', { name: 'Adaylara dönün' })).toBeVisible();
+  expect(cubuk()).toBeNull();
 });
 
 it('masaüstünde çubuk çizilmez, düğme sayfadaki yerinde kalır', async () => {
@@ -84,8 +89,10 @@ it('uzun formda gönder düğmesi alt çubuktan formu gönderir', async () => {
   const cubukta = within(cubuk() as HTMLElement);
   const gonder = cubukta.getByRole('button', { name: 'Adayı kaydedin' });
   expect(gonder).toHaveAttribute('type', 'submit');
-  // İkinci düğme de çubuktadır. Fuarda arka arkaya aday telefondan eklenir.
-  expect(cubukta.getByRole('button', { name: 'Kaydedin ve yeni aday ekleyin' })).toBeVisible();
+  // Çubukta tek düğme vardır. İkinci düğme formun sonundadır.
+  const ikinci = screen.getByRole('button', { name: 'Kaydedin ve yeni aday ekleyin' });
+  expect(ikinci).toBeVisible();
+  expect(cubuk()).not.toContainElement(ikinci);
   await kullanici.click(gonder);
   // Boş form gönderilmez. Zorunlu alanın uyarısı formun içinde yazar.
   expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);

@@ -7,6 +7,7 @@ import { antdParcaRenkleri, antdRenkTokenlari } from './antdRenkleri';
 import { odakTemaAyarlari } from './odak';
 import {
   bolgeAdi,
+  bosluk,
   dokunma,
   durumRenkleri,
   golgeler,
@@ -141,6 +142,11 @@ function temaKur(
       },
       // Renk okuyan parça tokenları: seçim listesi, onay kutusu, anahtar ve ipucu.
       ...antdParcaRenkleri(renkler, durumlar),
+      // Form: iki alan arası tek ölçüdür. Etiket kendi alanına yakın durur.
+      Form: {
+        itemMarginBottom: bosluk.b4,
+        verticalLabelPadding: `0 0 ${bosluk.b1}px`,
+      },
       // Sekme başparmağı orta sürede kayar. antd varsayılanı yavaş süredir.
       Tabs: { motionDurationSlow: ms(hareket.sure.ortaAcilis) },
     },

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
@@ -59,14 +60,14 @@ function YanitDosyalari({ model }: { model: YanitModeli }) {
           olay.target.value = '';
         }}
       />
-      <div className={ortak.eylemler}>
+      <EylemSatiri>
         <IkincilDugme
           disabled={model.gidiyor || model.dosyaSiniri}
           onClick={() => girdi.current?.click()}
         >
           {t('crm:destek.talep.dosyaEkle')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       <p className={ortak.ikincilCumle}>{t('crm:destek.talep.dosyaAciklama')}</p>
     </div>
   );
@@ -89,7 +90,7 @@ function HazirYanitSorusu({ model }: { model: YanitModeli }) {
       yuzey="yok"
       aiDugmesi={false}
       eylem={
-        <div className={ortak.eylemler}>
+        <EylemSatiri>
           <IkincilDugme onClick={model.hazirSonunaEkle}>
             {t('crm:destek.talep.hazirSoru.ekle')}
           </IkincilDugme>
@@ -99,7 +100,7 @@ function HazirYanitSorusu({ model }: { model: YanitModeli }) {
           <IkincilDugme onClick={model.hazirVazgec}>
             {t('crm:destek.talep.hazirSoru.vazgec')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       }
     >
       <p className={ortak.cumle}>{t('crm:destek.talep.hazirSoru.aciklama')}</p>
@@ -144,7 +145,7 @@ function MusteriyeYanit({ model, sema }: { model: YanitModeli; sema: JsonSema })
         formKimligi={YANIT_FORMU}
       />
       <YanitDosyalari model={model} />
-      <div className={ortak.eylemler}>
+      <EylemSatiri>
         <AnaDugme
           htmlType="submit"
           form={YANIT_FORMU}
@@ -168,7 +169,7 @@ function MusteriyeYanit({ model, sema }: { model: YanitModeli; sema: JsonSema })
             {t('crm:destek.talep.yanitVeCoz')}
           </IkincilDugme>
         ) : null}
-      </div>
+      </EylemSatiri>
     </div>
   );
 }
@@ -189,11 +190,11 @@ function IcNot({ model, sema }: { model: YanitModeli; sema: JsonSema }) {
         devreDisi={model.gidiyor}
         formKimligi={NOT_FORMU}
       />
-      <div className={ortak.eylemler}>
+      <EylemSatiri>
         <AnaDugme htmlType="submit" form={NOT_FORMU} loading={model.gidiyor}>
           {t('crm:destek.talep.notKaydet')}
         </AnaDugme>
-      </div>
+      </EylemSatiri>
     </div>
   );
 }

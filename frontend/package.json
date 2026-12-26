@@ -29,7 +29,8 @@
     "denetim:odak": "node scripts/odak-denetim.mjs",
     "denetim:hareket": "node scripts/hareket-denetim.mjs",
     "denetim:katalog": "node scripts/katalog-denetim.mjs",
-    "kalite": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run denetim:ceviri && npm run denetim:metin && npm run denetim:kontrast && npm run denetim:odak && npm run denetim:hareket && npm run denetim:katalog && npm run api:denetim && npm run build"
+    "denetim:sistem": "node scripts/sistem-denetim.mjs",
+    "kalite": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run denetim:ceviri && npm run denetim:metin && npm run denetim:kontrast && npm run denetim:odak && npm run denetim:hareket && npm run denetim:katalog && npm run denetim:sistem && npm run api:denetim && npm run build"
   },
   "dependencies": {
     "@ant-design/icons": "6.3.4",

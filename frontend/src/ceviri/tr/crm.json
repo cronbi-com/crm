@@ -644,7 +644,7 @@
     "asamaBasligi": "Satış aşaması",
     "asamaEtiketi": "Fırsatın aşamasını seçin",
     "asamaDegisti": "Fırsatı “{{asama}}” aşamasına taşıdınız.",
-    "sonraki": "Fırsatı “{{asama}}” aşamasına taşıyın",
+    "sonraki": "“{{asama}}” aşamasına geçin",
     "kazanildi": "Bu fırsatı kazandınız.",
     "kaybedildi": "Bu fırsatı kaybettiniz.",
     "ozetBasligi": "Fırsatın özeti",
@@ -2689,5 +2689,15 @@
     "bosDeger": "Yazılmamış",
     "sifirla": "Sıfırlayın",
     "tasindi": "{{ad}} artık {{sira}}. sırada."
+  },
+  "kayit": {
+    "telefonlaArayin": "Telefonla arayın",
+    "eposta": "E-posta",
+    "not": "Not",
+    "randevu": "Randevu",
+    "kaydedin": "Kaydedin",
+    "teklif": "Teklif",
+    "kazanildi": "Kazanıldı",
+    "kaybedildi": "Kaybedildi"
   }
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import stiller from '../ortak/crm.module.css';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
@@ -35,7 +36,7 @@ export function AdayDuzenle({ model, aday }: { model: AdayModeli; aday: Aday }) 
 
   return (
     <>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme
           onClick={() => {
             setSonuc(null);
@@ -44,7 +45,7 @@ export function AdayDuzenle({ model, aday }: { model: AdayModeli; aday: Aday }) 
         >
           {t('crm:aday.duzenle')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       <IslemDurumu sonuc={sonuc} hata={null} />
       <FormCekmecesi
         acik={acik}

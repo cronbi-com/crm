@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import stiller from '../ortak/crm.module.css';
@@ -88,11 +89,11 @@ export function TalepIcerigi({ model, talep }: { model: TalepModeli; talep: Tale
         <p className={stiller.cumle}>{talep.slaCumlesi}</p>
         <p className={stiller.ikincilCumle}>{talep.sorumluCumlesi}</p>
         {model.ustlenilebilir ? (
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme loading={model.ustleniliyor} onClick={() => void model.ustlen()}>
               {t('crm:destek.talep.ustlen')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         ) : null}
         <IslemDurumu sonuc={model.ustlenmeSonucu} hata={model.ustlenmeHatasi} />
       </section>
@@ -114,7 +115,7 @@ export function TalepIcerigi({ model, talep }: { model: TalepModeli; talep: Tale
         <Bolum baslik={t('crm:destek.talep.islemBasligi')}>
           <p className={stiller.cumle}>{model.durumAciklamasi}</p>
           {model.gecisler.length > 0 ? (
-            <div className={stiller.eylemler}>
+            <EylemSatiri>
               {model.gecisler.map((gecis) => (
                 <IkincilDugme
                   key={gecis.kod}
@@ -124,7 +125,7 @@ export function TalepIcerigi({ model, talep }: { model: TalepModeli; talep: Tale
                   {gecis.etiket}
                 </IkincilDugme>
               ))}
-            </div>
+            </EylemSatiri>
           ) : null}
           <MarkaliSecim
             etiket={t('crm:destek.talep.oncelikEtiketi')}

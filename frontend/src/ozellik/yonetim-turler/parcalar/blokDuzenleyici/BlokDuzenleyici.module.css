@@ -164,8 +164,6 @@
 .dugme {
   align-self: flex-start;
   max-width: 100%;
-  white-space: normal;
-  height: auto;
 }
 
 /* Çekmecenin ve onay penceresinin kapatma düğmesi de 44 piksellik dokunma alanı taşır. */
