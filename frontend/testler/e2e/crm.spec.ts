@@ -4324,6 +4324,8 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
       gelen.getByText('Bu e-postayı Selin Akın (kisi01@ornek.test) gönderdi.'),
     ).toBeVisible();
     await yerlesimiDenetle(page);
+    // Kayıt sayfasında alt sekmelerin yerinde kaydın düğmesi durur. Sekmeler listeye dönünce görünür.
+    await page.goBack();
     await menudenAc(page, 'Kurumlar');
     await page.getByRole('link', { name: 'Akın Mobilya', exact: true }).click();
     await expect(page.locator('[data-posta="gelen"]')).toHaveCount(1);
