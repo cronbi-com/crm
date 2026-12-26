@@ -6457,6 +6457,8 @@ export interface components {
     /** @description Bir fırsatın bilgisi, aşamaları, görevleri, notları, geçmişi ve önerileri. */
     CrmFirsatAyrintisi: {
       firsat: components['schemas']['CrmFirsat'];
+      /** @description Fırsatın ilgili kişisi ve telefonu. Kişi seçilmediyse ya da görülemiyorsa boştur. */
+      ilgili_kisi: components['schemas']['CrmIlgiliKisi'] | null;
       /** @description Satış aşamaları. Sırayla gelir. */
       asamalar: components['schemas']['CrmAsama'][];
       /** @description Fırsata bağlı görevler. */
@@ -6473,6 +6475,17 @@ export interface components {
       sonraki_asama: components['schemas']['CrmSecenek'] | null;
       /** @description Bu kayda bağlı destek talepleri. Yalnız kullanıcının görebildiği talepler gelir. Destek kurulu değilse alan gelmez. */
       destek_talepleri?: components['schemas']['CrmTalep'][];
+    };
+    /** @description Fırsat sayfasının başındaki kişi. Kullanıcı bu kişiyi sayfadan telefonla arar. */
+    CrmIlgiliKisi: {
+      /** @description Kişinin kodu. */
+      kod: string;
+      /** @description Kişinin adı. */
+      ad: string;
+      /** @description Kişinin telefonu. Kayıtlı değilse boştur. */
+      telefon: string | null;
+      /** @description Müşteri aranmak istemediyse doğrudur. Ekran o zaman arama düğmesini çizmez. */
+      aranmasin: boolean;
     };
     /** @description Fırsatta değişecek bilgiler. Yalnız gönderilen alan değişir. Aşama `kaybedildi` olacaksa kayıp nedeni zorunludur. */
     CrmFirsatGuncelleme: {

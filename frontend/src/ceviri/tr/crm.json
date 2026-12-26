@@ -552,7 +552,17 @@
       "siradakiIs": "Sıradaki işi görev olarak ekleyin.",
       "kapanis": "Beklenen kapanış gününü seçin."
     },
-    "kayipAciklama": "Fırsatı kaybedildi yapmak için nedenini seçin."
+    "kayipAciklama": "Fırsatı kaybedildi yapmak için nedenini seçin.",
+    "kazanildiYapin": "Kazanıldı yapın",
+    "kaybedildiYapin": "Kaybedildi yapın",
+    "asamaGecildi": "Geçildi",
+    "asamaSimdi": "Şimdi",
+    "kisi": {
+      "telefon": "İlgili kişi {{ad}}. Telefonu {{telefon}}.",
+      "telefonYok": "İlgili kişi {{ad}}. Telefonu kayıtlı değil.",
+      "aranmasin": "Müşteri aranmak istemiyor. Müşteriyi aramayın.",
+      "arayin": "Telefonla arayın"
+    }
   },
   "kisiler": {
     "suzgec": {

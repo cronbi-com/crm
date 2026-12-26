@@ -358,6 +358,18 @@ class TestFirsatlar(CrmTesti):
         self.assertIn("fiyat", [n["kod"] for n in veri["kayip_nedenleri"]])
         self.assertEqual(veri["oneriler"][0]["kimlik"], "sozlesme")
 
+    def test_ilgili_kisinin_telefonu_gelir_ve_aramayin_diyen_musteri_isaretlenir(self):
+        veri = kayitlar.firsat_getir(self.b, "FRS-0001")
+        kisi = kayitlar.kisi_getir(self.b, veri["firsat"]["kisi_kodu"])["kisi"]
+        self.assertEqual(
+            veri["ilgili_kisi"], {"kod": kisi["kod"], "ad": kisi["ad"], "telefon": kisi["telefon"], "aranmasin": False}
+        )
+        self.assertTrue(kisi["telefon"])
+        aday = frappe.db.get_value("CRM Lead", {"sp_kod": "ADY-0001"})
+        frappe.db.set_value("CRM Deal", {"sp_kod": "FRS-0001"}, "lead", aday)
+        frappe.db.set_value("CRM Lead", aday, "sp_arama", "aramayin")
+        self.assertTrue(kayitlar.firsat_getir(self.b, "FRS-0001")["ilgili_kisi"]["aranmasin"])
+
     def test_eksik_temel_bilgiyi_sunucu_soyler(self):
         self.assertEqual(kayitlar.firsat_getir(self.b, "FRS-0002")["firsat"]["eksikler"], ["ihtiyac", "son-gorusme"])
         kapali = kayitlar.firsat_getir(self.b, "FRS-0005")

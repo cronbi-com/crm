@@ -1273,9 +1273,18 @@ function sonrakiAsama(f: FirsatKaydi): Sema<'CrmSecenek'> | null {
   return sonraki ? { kod: sonraki.kod, ad: sonraki.ad } : null;
 }
 
+/** Fırsatın ilgili kişisi ve telefonu. Kişi görülemiyorsa boştur. */
+function ilgiliKisi(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsatAyrintisi'>['ilgili_kisi'] {
+  const kisi = depo.kisiler.find((k) => k.kod === f.kisi_kodu);
+  if (!kisi || !gorebilir(b, kisi.sahip_kodu)) return null;
+  // Örnek veride fırsat adayını tutmaz. "Aramayın" kuralını fırsatta yalnız backend uygular.
+  return { kod: kisi.kod, ad: kisi.ad, telefon: kisi.telefon, aranmasin: false };
+}
+
 function firsatAyrintisi(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsatAyrintisi'> {
   return {
     firsat: firsatSatiri(b, f),
+    ilgili_kisi: ilgiliKisi(b, f),
     destek_talepleri: talepBulucu(b, 'firsat', f.kod),
     asamalar: asamalar(gorunenFirsatlar(b)),
     sonraki_asama: sonrakiAsama(f),

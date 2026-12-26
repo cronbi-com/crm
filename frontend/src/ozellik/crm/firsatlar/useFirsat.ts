@@ -10,7 +10,13 @@ import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Adim } from '@/katalog/NumaraliAdimlar';
-import { asamaEtiketi, gecerliKodMu, hataMesaji, sayfaDurumu } from '../ortak/model';
+import {
+  asamaEtiketi,
+  gecerliKodMu,
+  hataMesaji,
+  sayfaDurumu,
+  telefonBaglantisi,
+} from '../ortak/model';
 import { useGorevIslemi, useNotIslemi } from '../ortak/useGorevIslemi';
 import { useIzinler } from '../ortak/useIzinler';
 import {
@@ -103,6 +109,8 @@ export function useFirsat(kod: string) {
     setAsamaSonucu(t('crm:islem.bilgilerKaydedildi'));
   }
 
+  const kisi = ayrinti?.ilgili_kisi ?? null;
+
   let kapali: 'kazanildi' | 'kaybedildi' | null = null;
   if (firsat?.asama === 'kazanildi' || firsat?.asama === 'kaybedildi') kapali = firsat.asama;
 
@@ -121,6 +129,10 @@ export function useFirsat(kod: string) {
     /** Sıradaki aşamayı sunucu verir. Kapalı fırsatta yoktur. */
     sonrakiAsama: ayrinti?.sonraki_asama ?? null,
     kapali,
+    /** İlgili kişi. `arama` alanı `tel:` bağlantısıdır. Müşteri aranmak istemiyorsa `null` olur. */
+    ilgiliKisi: kisi
+      ? { ...kisi, arama: kisi.aranmasin ? null : telefonBaglantisi(kisi.telefon) }
+      : null,
     eksikler: (firsat?.eksikler ?? []).map((eksik) => eksikCumlesi(t, eksik)),
     gorevler: ayrinti?.gorevler ?? [],
     notlar: ayrinti?.notlar ?? [],

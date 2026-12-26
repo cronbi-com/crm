@@ -546,9 +546,25 @@ def sonraki_asama(d: Depo, f: dict) -> dict | None:
     return {"kod": sonraki["kod"], "ad": sonraki["ad"]} if sonraki else None
 
 
+def ilgili_kisi(d: Depo, f: dict) -> dict | None:
+    """Fırsatın ilgili kişisi ve telefonu. Müşteri "Aramayın" dediyse ekran arama düğmesini çizmez."""
+    from sales_partner_core.crm.aday_durumu import tanitim_kapali_mi
+
+    kisi = d.bul("kisi", f["kisi_kodu"])
+    if not kisi:
+        return None
+    return {
+        "kod": kisi["kod"],
+        "ad": kisi["ad"],
+        "telefon": kisi["telefon"],
+        "aranmasin": tanitim_kapali_mi("firsat", f),
+    }
+
+
 def firsat_ayrintisi(d: Depo, f: dict) -> dict:
     return {
         "firsat": firsat_satiri(d, f),
+        "ilgili_kisi": ilgili_kisi(d, f),
         "asamalar": asama_ozeti(d, d.firsatlar),
         "sonraki_asama": sonraki_asama(d, f),
         "gorevler": kayit_gorevleri(d, "firsat", f["kod"]),

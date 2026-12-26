@@ -813,9 +813,15 @@ CrmFirsatAyrintisi:
     - oneriler
     - kayip_nedenleri
     - sonraki_asama
+    - ilgili_kisi
   properties:
     firsat:
       $ref: ../openapi.yaml#/components/schemas/CrmFirsat
+    ilgili_kisi:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmIlgiliKisi
+        - type: 'null'
+      description: Fırsatın ilgili kişisi ve telefonu. Kişi seçilmediyse ya da görülemiyorsa boştur.
     asamalar:
       type: array
       description: Satış aşamaları. Sırayla gelir.
@@ -858,6 +864,29 @@ CrmFirsatAyrintisi:
         kurulu değilse alan gelmez.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmTalep
+CrmIlgiliKisi:
+  type: object
+  description: Fırsat sayfasının başındaki kişi. Kullanıcı bu kişiyi sayfadan telefonla arar.
+  required:
+    - kod
+    - ad
+    - telefon
+    - aranmasin
+  properties:
+    kod:
+      type: string
+      description: Kişinin kodu.
+    ad:
+      type: string
+      description: Kişinin adı.
+    telefon:
+      type:
+        - string
+        - 'null'
+      description: Kişinin telefonu. Kayıtlı değilse boştur.
+    aranmasin:
+      type: boolean
+      description: Müşteri aranmak istemediyse doğrudur. Ekran o zaman arama düğmesini çizmez.
 CrmFirsatGuncelleme:
   type: object
   description: >-

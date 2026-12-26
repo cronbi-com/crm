@@ -949,6 +949,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmFirsatPanosu
     CrmFirsatAyrintisi:
       $ref: ./schemas/crm.yaml#/CrmFirsatAyrintisi
+    CrmIlgiliKisi:
+      $ref: ./schemas/crm.yaml#/CrmIlgiliKisi
     CrmFirsatGuncelleme:
       $ref: ./schemas/crm.yaml#/CrmFirsatGuncelleme
     CrmKisi:
