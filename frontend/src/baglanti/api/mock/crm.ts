@@ -29,6 +29,7 @@ import {
   kol,
   konuBul,
   nedenBul,
+  ilkAramaMetni,
   ilkIsGunu,
   sonrakiIsGunu,
   type ElleGrup,
@@ -1279,9 +1280,13 @@ function adayOnerileri(a: AdayKaydi): Sema<'CrmOneri'>[] {
   if (a.durum === 'kayip' || a.durum === 'donustu') return [];
   const oneriler = [...gecikenOnerisi('aday', a.kod), ...durumOnerileri(a)];
   if (a.durum === 'yeni' && a.son_temas_tarihi === null) {
+    // Kullanıcı arama gününü kaydettiyse cümle o günü yazar.
+    const kayitli = acikGorevler('aday', a.kod).find(
+      (g) => g.baslik === ILK_ARAMA_BASLIGI && g.bitis_tarihi >= BUGUN,
+    );
     oneriler.push({
       kimlik: 'ilk-arama',
-      metin: 'Adayı bugün arayın.',
+      metin: ilkAramaMetni(kayitli?.bitis_tarihi ?? ilkIsGunu(BUGUN), BUGUN),
       neden: 'Bu adayla henüz görüşmediniz.',
     });
   }
@@ -1912,8 +1917,10 @@ export function suzulenAdaylar(sorgu: URLSearchParams, gorunen: Sema<'CrmAday'>[
 
 /** Hiç aranmamış müşteri "yeniden" aranmaz. */
 export const takipBasligi = (a: AdayKaydi) =>
-  adayGruplari(a).arama === 'aranacak' ? 'Müşteriyi arayın.' : TAKIP_BASLIGI;
+  adayGruplari(a).arama === 'aranacak' ? ILK_ARAMA_BASLIGI : TAKIP_BASLIGI;
 const TAKIP_BASLIGI = 'Müşteriyi yeniden arayın.';
+/** Yeni adayın ilk aramasını hatırlatan görevin başlığı. */
+const ILK_ARAMA_BASLIGI = 'Müşteriyi arayın.';
 export const takipCumlesi = (gun: string | null | undefined) =>
   gun ? `Sonraki takip günü ${haftaGunluTarih(gun)}.` : null;
 

@@ -509,12 +509,14 @@ def durum_onerileri(d: Depo, a: dict) -> list[dict]:
 
 def aday_onerileri(d: Depo, a: dict, satir: dict) -> list[dict]:
     """Öneriyi kural üretir. Yapay zekâ kullanılmaz."""
+    from sales_partner_core.crm import aday_durumu
+
     if a["durum"] in ("kayip", "donustu"):
         return []
     oneriler = [*geciken_onerisi(d, "aday", a["kod"]), *durum_onerileri(d, a)]
     if a["durum"] == "yeni" and satir["son_temas_tarihi"] is None:
         oneriler.append(
-            {"kimlik": "ilk-arama", "metin": "Adayı bugün arayın.", "neden": "Bu adayla henüz görüşmediniz."}
+            {"kimlik": "ilk-arama", "metin": aday_durumu.ilk_arama_metni(d, a), "neden": "Bu adayla henüz görüşmediniz."}
         )
     if a["durum"] == "uygun":
         oneriler.append(

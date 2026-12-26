@@ -66,6 +66,24 @@ describe('görüşme sonucu', () => {
     expect(acikTakipler()).toEqual([['Müşteriyi yeniden arayın.', '2026-11-25']]);
   });
 
+  it('ilk arama cümlesi kullanıcının kaydettiği günü yazar', async () => {
+    ornekRolSec('ortak');
+    const { data } = await api.POST('/crm/adaylar', {
+      body: {
+        alanlar: { ad: 'Öneri Adayı', telefon: '+90 555 333 44 55', kaynak: 'fuar' },
+        mukerrer_onayi: true,
+      },
+    });
+    const cumle = (yanit: typeof data) =>
+      yanit?.oneriler.find((o) => o.kimlik === 'ilk-arama')?.metin;
+    expect(cumle(data)).toBe('Adayı bugün arayın.');
+    const sonra = await api.POST('/crm/adaylar/{kod}/gorusme-sonucu', {
+      params: { path: { kod: data?.aday.kod ?? '' } },
+      body: { takip_tarihi: '2026-11-20' },
+    });
+    expect(cumle(sonra.data)).toBe('Adayı 20 Kasım 2026 Cuma günü arayın.');
+  });
+
   it('eksik bilgiyi, bitmiş adayı ve yetkisiz rolü reddeder', async () => {
     ornekRolSec('ortak');
     expect(await reddi(kaydet({}))).toEqual([400, 'alan-gecersiz']);
