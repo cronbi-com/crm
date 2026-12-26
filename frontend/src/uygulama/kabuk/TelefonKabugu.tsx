@@ -10,8 +10,9 @@ import { Link } from '@tanstack/react-router';
 import { Drawer } from 'antd';
 import { ASISTAN_ACIK } from '@/baglanti/kip';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { yerlesim } from '@/tasarim/tokenlar';
 import { KabukBasligiSaglayici } from '@/uygulama/hooks/useKabukBasligi';
@@ -19,6 +20,7 @@ import { BILDIRIM_KIMLIGI, type GezinmeOgesi, type MenuSayaci } from './gezinme'
 import { MENU_IKONLARI, tamEslesmeMi } from './menuIkonlari';
 import { MenuSayaciRozeti } from './MenuSayaciRozeti';
 import stiller from './TelefonKabugu.module.css';
+import { AltMenuAyari } from './AltMenuAyari';
 import { AiKatmani } from './AiKatmani';
 import { useKabukModeli } from './useKabukModeli';
 import { IntentSurfaceSlot, RunStripSlot } from './Yuvalar';
@@ -86,7 +88,11 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const { gezinme, sayaclar, bildirimler, ekranAdi, rolAdi } = useKabukModeli();
   const [cekmeceAcik, cekmeceyiAc] = useState(false);
+  const [ayarAcik, ayariAc] = useState(false);
+  /** Ayardan listeye dönülünce odak ayarı açan düğmeye gelir. */
+  const ayardanDonuldu = useRef(false);
   const kapat = () => cekmeceyiAc(false);
+  const { altMenu } = gezinme;
   const okunmamis = sayaclar[BILDIRIM_KIMLIGI];
   const yonetimKimlikleri = new Set(gezinme.yonetim.map((o) => o.kimlik));
   const genelKimlikleri = new Set(gezinme.genel.map((o) => o.kimlik));
@@ -162,9 +168,11 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                   to={sekme.yol}
                   className={stiller.sekme}
                   activeOptions={{ exact: sekme.yol === '/' }}
+                  aria-label={sayaclar[sekme.kimlik]?.erisilebilirAd}
                 >
                   <span className={stiller.ikon}>
                     {IKONLAR[sekme.kimlik] ?? MENU_IKONLARI[sekme.kimlik]}
+                    <MenuSayaciRozeti sayac={sayaclar[sekme.kimlik]} kosede />
                   </span>
                   <span>{sekme.etiket}</span>
                 </Link>
@@ -179,76 +187,105 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         onClose={kapat}
         placement="bottom"
         size="auto"
-        title={t('ortak:kabuk.dahaFazlaBaslik')}
+        afterOpenChange={(acildi) => {
+          // Çekmece her açılışta sayfa listesiyle başlar.
+          if (acildi) return;
+          ayardanDonuldu.current = false;
+          ayariAc(false);
+        }}
+        title={ayarAcik ? t('ortak:altMenu.baslik') : t('ortak:kabuk.dahaFazlaBaslik')}
         styles={altSayfaStilleri('icerik')}
         destroyOnHidden
       >
-        <nav aria-label={t('ortak:kabuk.dahaFazlaBaslik')} className={stiller.cekmece}>
-          {rolAdi ? (
-            <p className={stiller.cekmeceRolu}>
-              <span className={stiller.cekmeceRolEtiketi}>{t('ortak:kabuk.rol')}:</span> {rolAdi}
-            </p>
-          ) : null}
-          {ortakOgeler.length > 0 ? (
-            <section aria-labelledby="cekmece-ana" className={stiller.cekmeceGrubu}>
-              <h2 id="cekmece-ana" className={stiller.grupBasligi}>
-                {t('ortak:kabuk.anaGrup')}
-              </h2>
-              <BaglantiListesi
-                ogeler={ortakOgeler}
-                kapat={kapat}
-                tumYollar={tumYollar}
-                sayaclar={sayaclar}
-              />
-            </section>
-          ) : null}
-          {gezinme.satisGruplari.map((grup) => (
-            <section
-              key={grup.kimlik}
-              aria-labelledby={`cekmece-${grup.kimlik}`}
-              className={stiller.cekmeceGrubu}
-            >
-              <h2 id={`cekmece-${grup.kimlik}`} className={stiller.grupBasligi}>
-                {grup.baslik}
-              </h2>
-              <BaglantiListesi
-                ogeler={grup.ogeler}
-                kapat={kapat}
-                tumYollar={tumYollar}
-                sayaclar={sayaclar}
-              />
-            </section>
-          ))}
-          {gezinme.yonetim.length > 0 ? (
-            <section aria-labelledby="cekmece-yonetim" className={stiller.cekmeceGrubu}>
-              <h2 id="cekmece-yonetim" className={stiller.grupBasligi}>
-                {t('ortak:kabuk.yonetimGrubu')}
-              </h2>
-              <BaglantiListesi
-                ogeler={gezinme.yonetim}
-                kapat={kapat}
-                tumYollar={tumYollar}
-                sayaclar={sayaclar}
-              />
-            </section>
-          ) : null}
-          {genelOgeler.length > 0 ? (
-            <section aria-labelledby="cekmece-genel" className={stiller.cekmeceGrubu}>
-              <h2 id="cekmece-genel" className={stiller.grupBasligi}>
-                {t('ortak:kabuk.genelGrup')}
-              </h2>
-              <BaglantiListesi
-                ogeler={genelOgeler}
-                kapat={kapat}
-                tumYollar={tumYollar}
-                sayaclar={sayaclar}
-              />
-            </section>
-          ) : null}
-          <div className={stiller.cikis}>
-            <CikisDugmesi block />
-          </div>
-        </nav>
+        {ayarAcik && altMenu ? (
+          <AltMenuAyari
+            altMenu={altMenu}
+            geri={() => {
+              ayardanDonuldu.current = true;
+              ayariAc(false);
+            }}
+          />
+        ) : (
+          <nav aria-label={t('ortak:kabuk.dahaFazlaBaslik')} className={stiller.cekmece}>
+            {rolAdi ? (
+              <p className={stiller.cekmeceRolu}>
+                <span className={stiller.cekmeceRolEtiketi}>{t('ortak:kabuk.rol')}:</span> {rolAdi}
+              </p>
+            ) : null}
+            {ortakOgeler.length > 0 ? (
+              <section aria-labelledby="cekmece-ana" className={stiller.cekmeceGrubu}>
+                <h2 id="cekmece-ana" className={stiller.grupBasligi}>
+                  {t('ortak:kabuk.anaGrup')}
+                </h2>
+                <BaglantiListesi
+                  ogeler={ortakOgeler}
+                  kapat={kapat}
+                  tumYollar={tumYollar}
+                  sayaclar={sayaclar}
+                />
+              </section>
+            ) : null}
+            {gezinme.satisGruplari.map((grup) => (
+              <section
+                key={grup.kimlik}
+                aria-labelledby={`cekmece-${grup.kimlik}`}
+                className={stiller.cekmeceGrubu}
+              >
+                <h2 id={`cekmece-${grup.kimlik}`} className={stiller.grupBasligi}>
+                  {grup.baslik}
+                </h2>
+                <BaglantiListesi
+                  ogeler={grup.ogeler}
+                  kapat={kapat}
+                  tumYollar={tumYollar}
+                  sayaclar={sayaclar}
+                />
+              </section>
+            ))}
+            {gezinme.yonetim.length > 0 ? (
+              <section aria-labelledby="cekmece-yonetim" className={stiller.cekmeceGrubu}>
+                <h2 id="cekmece-yonetim" className={stiller.grupBasligi}>
+                  {t('ortak:kabuk.yonetimGrubu')}
+                </h2>
+                <BaglantiListesi
+                  ogeler={gezinme.yonetim}
+                  kapat={kapat}
+                  tumYollar={tumYollar}
+                  sayaclar={sayaclar}
+                />
+              </section>
+            ) : null}
+            {genelOgeler.length > 0 ? (
+              <section aria-labelledby="cekmece-genel" className={stiller.cekmeceGrubu}>
+                <h2 id="cekmece-genel" className={stiller.grupBasligi}>
+                  {t('ortak:kabuk.genelGrup')}
+                </h2>
+                <BaglantiListesi
+                  ogeler={genelOgeler}
+                  kapat={kapat}
+                  tumYollar={tumYollar}
+                  sayaclar={sayaclar}
+                />
+              </section>
+            ) : null}
+            <div className={stiller.cikis}>
+              {altMenu ? (
+                <div
+                  ref={(kap) => {
+                    if (!kap || !ayardanDonuldu.current) return;
+                    ayardanDonuldu.current = false;
+                    kap.querySelector('button')?.focus();
+                  }}
+                >
+                  <IkincilDugme block onClick={() => ayariAc(true)}>
+                    {t('ortak:altMenu.acin')}
+                  </IkincilDugme>
+                </div>
+              ) : null}
+              <CikisDugmesi block />
+            </div>
+          </nav>
+        )}
       </Drawer>
       {/* AI katmanı: bütün katalog parçaları AI eylemlerini buradan kalıtır. */}
       {ASISTAN_ACIK ? <AiKatmani /> : null}

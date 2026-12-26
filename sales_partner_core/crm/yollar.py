@@ -28,6 +28,7 @@ from sales_partner_core.crm import (
     is_cizelgesi,
     kayitlar,
     liste_sayfalari,
+    menu_tercihi,
     mukerrer,
     musteri_eslesme,
     ozel_alan,
@@ -508,6 +509,9 @@ YOLLAR = [
     # Kullanıcı yalnız kendi imzasını okur ve değiştirir.
     ("GET", r"crm/eposta/imza", uc(eposta.imza_getir)),
     ("PUT", r"crm/eposta/imza", uc(eposta.imza_yaz, govdeli=True)),
+    # Telefonun alt menüsü. Kullanıcı yalnız kendi seçimini okur ve değiştirir.
+    ("GET", r"crm/menu-tercihi", uc(menu_tercihi.menu_getir)),
+    ("PUT", r"crm/menu-tercihi", uc(menu_tercihi.menu_yaz, govdeli=True)),
     ("GET", r"crm/eposta/ayarlar", uc(eposta.ayarlari_getir)),
     ("PUT", r"crm/eposta/ayarlar", uc(eposta.ayarlari_yaz, govdeli=True)),
     ("POST", r"crm/eposta/ayarlar/sina", uc(eposta.sina)),

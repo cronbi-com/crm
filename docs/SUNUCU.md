@@ -558,6 +558,7 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | `SP CRM Takvim Aboneligi` | Eklendi | Frappe'nin takvim çıktısı oturum ister. Telefonun takvim uygulaması oturum açamaz. |
 | `SP CRM Anlik Cihaz` ve `SP CRM Anlik Anahtar` | Eklendi | Frappe'nin anlık bildirimi dış bir aktarma sunucusu ister. Bu iki tablo bildirimi doğrudan tarayıcının servisine gönderir. |
 | `SP Rehber Kaydi` | Eklendi | CRM kişisi ile rehberdeki kaydı eşler. Frappe'nin kişi kaydı kullanıcı başına ayrı kimlik tutamaz. |
+| `SP CRM Menu Tercihi` | Eklendi | Frappe'de telefonun alt menüsünü kullanıcı ve proje başına tutan hazır tablo yoktur. |
 | Posta kutusu ve takvim tablosu | Açılmadı | Bağlantı Frappe'nin `Connected App`, `Token Cache`, `Email Account`, `Google Calendar` ve `Event` kayıtlarıyla kurulur. |
 | Müşteri yanıtı tablosu | Açılmadı | Gelen e-posta Frappe'nin `Communication` kaydıdır. Olay `SP CRM Hareket`, bildirim `SP CRM Bildirim` tablosuna yazılır. |
 | Ürün özelliği tablosu | Açılmadı | Özellikler `CRM Product` kaydının `sp_ozellikler` alanındadır. Her satır bir özelliktir. |
@@ -2181,6 +2182,25 @@ Kurallar `crm/temsilci_raporu.py` dosyasındadır:
 - Aralık geciken görevi ve hiç aranmamış adayı değiştirmez. Bu iki sayı bugünkü durumdur.
 - Aralık açık fırsatları ve satış tahminini de değiştirmez. Kapanan fırsatı kapandığı güne göre süzer.
 - Ortak kendini, ağ lideri ekibini, yönetim ekibi projesini görür. Görülmeyen temsilci 404 döner.
+- `olcut` üç fırsat sayısını da alır: `acik-firsat`, `kazanilan-firsat`, `kaybedilen-firsat`. Liste, rapordaki sayıyla aynı sorgudan gelir.
+
+### Telefonun alt menüsü
+
+Alt menüde dört yer vardır. "Bugün" ilk yerde, "Daha fazla" son yerde kalır. 2. ve 3. yeri kullanıcı seçer.
+
+| Uç | Gövde | Yanıt |
+|---|---|---|
+| `GET /crm/menu-tercihi` | Yok | Açılabilen ekranlar, iki sekme ve sürüm |
+| `PUT /crm/menu-tercihi` | `sekmeler` (iki ekran) ve `surum` | Aynı yanıt |
+
+Kurallar `crm/menu_tercihi.py` dosyasındadır:
+
+- Hazır seçim "Adaylar" ve "Fırsatlar" ekranlarıdır. Kaydı olmayan kullanıcının sürümü "0" olur.
+- Seçim kullanıcıya ve projeye özeldir. `SP CRM Menu Tercihi` tablosunda durur.
+- Yanıt yalnız kullanıcının Frappe'de okuyabildiği ekranları listeler.
+- Kullanıcının yetkisi kalkarsa ekranın yerine hazır ekran gelir. Kayıt silinmez.
+- Yanlış seçim 400, eski sürüm 409 alır. Değişiklik denetim kaydına yazılır.
+- Muhasebe de kendi menüsünü seçer. Bu seçim bir CRM kaydı değildir.
 
 ### CRM'in sınırları
 

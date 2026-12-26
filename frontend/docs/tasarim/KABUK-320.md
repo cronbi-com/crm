@@ -36,6 +36,17 @@ Kabuğun üstünde tek satır vardır. Satır yapışıktır.
 Bu işi `useKabukBasligi` kancası yapar. Kabuk adı verir, `SayfaBasligi` parçası okur.
 Masaüstü kabuğu ve panel modülü ad vermez. Orada sayfa başlığı değişmez.
 
+## Alt menü
+
+Alt menüde dört yer vardır. Hazır sıra "Bugün, Adaylar, Fırsatlar, Daha fazla" olur.
+
+- "Bugün" ilk yerde, "Daha fazla" son yerde kalır.
+- 2. ve 3. yeri kullanıcı seçer. Ayar "Daha fazla" sayfasının sonundadır.
+- Ayar yalnız kullanıcının açabildiği ekranları listeler. Seçim kullanıcının hesabında durur.
+- Kullanıcı öteki yerdeki ekranı seçerse iki ekran yer değiştirir.
+- Panele gömülü modülde ve masaüstünde alt menü yoktur. Orada ayar da görünmez.
+- Hazır Frappe CRM sitesinde seçimi saklayacak yer yoktur. O kurulumda ayar görünmez.
+
 ## Sayfa başlığı
 
 Telefon kabuğunda sayfa başlığı yoğun biçimdedir.

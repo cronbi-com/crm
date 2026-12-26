@@ -2411,6 +2411,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/menu-tercihi': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının telefon alt menüsünü getirir.
+     * @description Alt menünün ilk yeri "Bugün", son yeri "Daha fazla" olur. Kullanıcı ikinci ve üçüncü yeri seçer. Seçimi olmayan kullanıcı "Adaylar" ve "Fırsatlar" ekranlarını görür. Yetkisi kalkan ekranın yerine hazır ekran gelir.
+     */
+    get: operations['crmMenuTercihiGetir'];
+    /**
+     * Kullanıcının telefon alt menüsünü kaydeder.
+     * @description Kullanıcı yalnız kendi seçimini değiştirir. İki yer için ayrı ekranlar gönderilir. Seçilen ekran "secenekler" listesinde olmalıdır.
+     */
+    put: operations['crmMenuTercihiKaydet'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/eposta/imza': {
     parameters: {
       query?: never;
@@ -7252,6 +7276,37 @@ export interface components {
       /** @description Sayının kendisi. Listedeki satır sayısından büyük olabilir. */
       toplam: number;
       kayitlar: components['schemas']['CrmTemsilciKaydi'][];
+    };
+    /**
+     * @description Alt menüye konabilen ekranın adres tablosundaki kimliği.
+     * @enum {string}
+     */
+    CrmMenuEkrani:
+      | 'crm-adaylar'
+      | 'crm-firsatlar'
+      | 'crm-gorevler'
+      | 'crm-kisiler'
+      | 'crm-kurumlar'
+      | 'crm-ara'
+      | 'crm-bildirimler'
+      | 'crm-destek'
+      | 'crm-raporlar'
+      | 'dashboard'
+      | 'musteriler'
+      | 'hakedis-aylar';
+    /** @description Kullanıcının telefon alt menüsü. */
+    CrmMenuTercihi: {
+      /** @description Kullanıcının açabildiği ekranlar. Sıra seçim listesindeki sıradır. */
+      secenekler: components['schemas']['CrmMenuEkrani'][];
+      /** @description Alt menünün ikinci ve üçüncü yerindeki ekranlar. */
+      sekmeler: components['schemas']['CrmMenuEkrani'][];
+      /** @description Kaydın sürümü. Kullanıcının kaydı yoksa "0" olur. */
+      surum: string;
+    };
+    CrmMenuTercihiGuncelleme: {
+      sekmeler: components['schemas']['CrmMenuEkrani'][];
+      /** @description Ekranın okuduğu sürüm. Eski sürüm 409 alır. */
+      surum: string;
     };
     /** @description Satış raporu. Bütün sayıları, toplamları ve oranları sunucu hesaplar. */
     CrmRapor: {
@@ -13723,6 +13778,60 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmMenuTercihiGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmMenuTercihi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmMenuTercihiKaydet: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmMenuTercihiGuncelleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmMenuTercihi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmEpostaImzasiGetir: {
