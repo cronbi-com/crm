@@ -27,13 +27,15 @@ function sayfaSatiri(kok: HTMLElement | null, kod: string): HTMLElement | null {
  * Satırın odak alacak öğesi. Satırın kendisi bağlantıysa odak ona gider.
  * Değilse satırın içindeki ilk bağlantıya ya da denetime gider.
  * Çoklu seçimin kutusu satırın başındadır ama odağı almaz.
+ * İçinde denetim olmayan satır `tabindex="-1"` taşıyorsa odağı kendisi alır. Geçmişteki olay böyledir.
  */
 export function sayfaOdagi(kok: HTMLElement | null, kod: string): HTMLElement | null {
   const satir = sayfaSatiri(kok, kod);
   if (!satir) return null;
   if (satir.matches(ODAKLANIR)) return satir;
   const ogeler = [...satir.querySelectorAll<HTMLElement>(ODAKLANIR)];
-  return ogeler.find((oge) => !oge.closest('[data-coklu-secim]')) ?? null;
+  const ilk = ogeler.find((oge) => !oge.closest('[data-coklu-secim]'));
+  return ilk ?? (satir.hasAttribute('tabindex') ? satir : null);
 }
 
 /** Öğeyi ya da atalarından birini ekrana sabitleyen öğe. Üst çubuk ve alt gezinme böyledir. */
@@ -148,6 +150,8 @@ export interface SayfaliOzellikleri<T extends object> {
   /** Satırın kodu. Verilmezse satırın `kod` alanı kullanılır. */
   kodu?: (satir: T) => string;
   boyut: number;
+  /** İlk açılıştaki satır sayısı. Verilmezse `boyut` kadardır. */
+  ilk?: number;
   tur: SayfalamaTuru;
   /** Kayıtların geri kalanı sunucudaysa verilir. */
   uzak?: UzakListe;
@@ -163,13 +167,14 @@ export function Sayfali<T extends object>({
   satirlar,
   kodu = kodAlani,
   boyut,
+  ilk,
   tur,
   uzak,
   children,
 }: SayfaliOzellikleri<T>) {
   const kap = useRef<HTMLDivElement>(null);
   const anahtar = useAdresAnahtari();
-  const sayfalama = useSayfalama({ satirlar, kodu, boyut, tur, anahtar, uzak });
+  const sayfalama = useSayfalama({ satirlar, kodu, boyut, ilk, tur, anahtar, uzak });
   return (
     <div ref={kap} className={stiller.sayfali}>
       {children(sayfalama.gorunen)}
