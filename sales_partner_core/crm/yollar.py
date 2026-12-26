@@ -524,6 +524,7 @@ YOLLAR = [
     ("POST", r"crm/ice-aktar/isler", uc(aktarim_isi.baslat, 202, govdeli=True)),
     ("GET", rf"crm/ice-aktar/isler/{KOD}", uc(aktarim_isi.is_durumu)),
     ("POST", rf"crm/ice-aktar/isler/{KOD}/devam", uc(aktarim_isi.devam, 202)),
+    ("POST", rf"crm/ice-aktar/isler/{KOD}/birak", uc(aktarim_isi.birak)),
     ("GET", r"crm/eposta/secenekler", uc(eposta.secenekler)),
     ("POST", r"crm/eposta/onizle", uc(eposta.onizle, govdeli=True)),
     ("POST", r"crm/eposta/gonder", eposta_gonder),

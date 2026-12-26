@@ -2303,6 +2303,43 @@ ice_aktar_devam:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ice_aktar_birak:
+  post:
+    operationId: crmIceAktarBirak
+    tags:
+      - crm
+    summary: Bitmemiş aktarımı bırakır.
+    description: >-
+      Dosyanın satırları hemen silinir. Eklenen kayıtlar kalır. Aktarım sürüyorsa sıradaki satırlar
+      eklenmez. Bırakılan aktarım yeniden başlamaz. Biten aktarımda 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Aktarımın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIsi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 ekler:
   get:
     operationId: crmEkleriGetir

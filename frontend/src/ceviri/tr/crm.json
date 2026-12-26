@@ -1357,11 +1357,17 @@
       "sorunlar": "Eklenmeyen satırlar",
       "fazlaSorun": "Eklenmeyen ilk {{sayi}} satır görünüyor.",
       "devam": "Aktarıma devam edin",
+      "birak": "Aktarımı bırakın",
+      "birakBaslik": "Aktarımı bırakmak istiyor musunuz?",
+      "birakAciklama": "Dosyanın satırları hemen silinir. Eklenen kayıtlar kalır. Bu aktarımı sonra sürdüremezsiniz.",
+      "birakOnayla": "Evet, aktarımı bırakın",
+      "birakVazgec": "Vazgeçin",
       "durum": {
         "bekliyor": "Sırada bekliyor",
         "suruyor": "Sürüyor",
         "bitti": "Bitti",
-        "durdu": "Yarıda kaldı"
+        "durdu": "Yarıda kaldı",
+        "birakildi": "Bırakıldı"
       }
     },
     "okunamadi": "Dosya okunamadı. Lütfen başka bir dosya seçin.",

@@ -6,9 +6,10 @@
 2. `calistir`: arka plan işi satırları `PARCA` satırlık parçalarla ekler. Parçanın kayıtları ve ilerleme sayısı
    aynı işlemde kesinleşir. Bu yüzden yarıda kalan iş kaldığı satırdan sürer ve çift kayıt açmaz.
 3. İş biter ya da durur. Duran işi kullanıcı `devam` ile sürdürür. İş kendiliğinden uyanmaz, zamanlanmış iş yoktur.
+4. Kullanıcı bitmemiş işi `birak` ile bırakır. Dosyanın satırları o anda silinir. Eklenen kayıtlar kalır.
 
 İş, başlatan kullanıcının adıyla ve onun projesinde çalışır. İşi yalnız başlatan kullanıcı görür.
-İş bitince dosyanın satırları silinir. Kayıtta yalnız sayılar ve eklenmeyen ilk satırların nedeni kalır.
+İş bitince dosyanın satırları silinir. Biten işte yalnız sayılar ve eklenmeyen ilk satırların nedeni kalır.
 """
 
 import base64
@@ -38,6 +39,8 @@ SURE_SINIRI = 4 * 3600
 # Çalışan iş her parçada saatini yazar. Bu kadar dakika yazmayan iş durmuş sayılır.
 SESSIZLIK_DAKIKASI = 10
 SUREN = ("bekliyor", "suruyor")
+# Bu işlerin satırları silinmiştir. İş yeniden başlamaz.
+KAPANAN = ("bitti", "birakildi")
 ALANLAR = [
     "name", "proje", "kullanici", "liste", "dosya_adi", "durum", "toplam", "islenen", "eklenen", "mukerrer", "hatali", "deneme",
     "sorunlar", "cumle", "son_adim", "creation",
@@ -92,6 +95,9 @@ def _gorunum(satir, yeni: bool = False) -> dict:
         cumle = satir.cumle or DURDU_CUMLESI
     elif durum == "bitti":
         cumle = f"{cint(satir.eklenen)} {kural['adi']} eklediniz. {toplam - cint(satir.eklenen)} satır eklenmedi."
+    elif durum == "birakildi":
+        eklenen = f"Eklediğiniz {cint(satir.eklenen)} {kural['ad']} duruyor." if cint(satir.eklenen) else "Hiç kayıt eklenmedi."
+        cumle = f"Aktarımı bıraktınız. {eklenen} Dosyanın satırları silindi."
     elif durum == "suruyor":
         cumle = f"{toplam} satırın {islenen} satırı bitti. Bu sayfadan çıkabilirsiniz."
     else:
@@ -206,15 +212,33 @@ def is_durumu(b: Baglam, kod: str) -> dict:
 
 
 def devam(b: Baglam, kod: str) -> dict:
-    """Duran işi kaldığı satırdan sürdürür. Çalışan ve biten iş yeniden başlamaz."""
+    """Duran işi kaldığı satırdan sürdürür. Çalışan, biten ve bırakılan iş yeniden başlamaz."""
     yazma_izni(b, "ice-aktar")
     satir = _al(b, kod, kilitle=True)
-    if satir.durum == "bitti" or (satir.durum in SUREN and _isci_var(satir)):
+    if satir.durum in KAPANAN or (satir.durum in SUREN and _isci_var(satir)):
         return _gorunum(satir)
     deneme = cint(satir.deneme) + 1
     frappe.db.set_value(TABLO, kod, {"durum": "bekliyor", "deneme": deneme, "cumle": None, "son_adim": None})
     _siraya_koy(kod, deneme)
     return _gorunum(_al(b, kod), yeni=True)
+
+
+def birak(b: Baglam, kod: str) -> dict:
+    """Bitmemiş işi bırakır ve dosyanın satırlarını hemen siler. Eklenen kayıtlara dokunmaz.
+
+    İş o anda çalışıyorsa işçi sıradaki parçayı eklemeden durur.
+    """
+    yazma_izni(b, "ice-aktar")
+    satir = _al(b, kod, kilitle=True)
+    if satir.durum == "birakildi":
+        return _gorunum(satir)
+    if satir.durum == "bitti":
+        raise ApiHatasi(409, "aktarim-bitti", "Bu aktarım zaten bitti. Dosyanın satırları silindi.")
+    # Eklenmeyen satırların listesi dosyadaki adları taşır. Bu yüzden o liste de silinir.
+    frappe.db.set_value(TABLO, kod, {"durum": "birakildi", "veri": None, "tekil_anahtar": None, "sorunlar": None, "cumle": None})
+    kural = aktarim.LISTE_KURALLARI[satir.liste]
+    denetim_yaz(b, "ice-aktarma", f"{kural['ad']} dosyasının aktarımını bıraktı. Aktarım {cint(satir.eklenen)} {kural['ad']} eklemişti.")
+    return _gorunum(_al(b, kod))
 
 
 # --- Arka plan işi -----------------------------------------------------------------
@@ -235,7 +259,7 @@ def calistir(kod: str, deneme: int) -> None:
         frappe.db.commit()
         if frappe.session.user != satir.kullanici:
             frappe.set_user(satir.kullanici)
-        _yurut(kod, satir.proje)
+        _yurut(kod, satir.proje, cint(deneme))
     except ApiHatasi as hata:
         # Örneğin kullanıcının yazma izni kaldırıldı ya da satış temsilcisi ayrıldı. Neden ekranda yazar.
         frappe.db.rollback()
@@ -250,16 +274,26 @@ def calistir(kod: str, deneme: int) -> None:
 
 
 def _durdur(kod: str, neden: str | None) -> None:
-    frappe.db.set_value(TABLO, kod, {"durum": "durdu", "cumle": f"{neden} {DURDU_CUMLESI}" if neden else DURDU_CUMLESI})
+    # Kullanıcının bıraktığı iş durmuş sayılmaz. Satırları silinmiştir ve iş sürdürülemez.
+    frappe.db.set_value(TABLO, {"name": kod, "durum": ("in", SUREN)}, {"durum": "durdu", "cumle": f"{neden} {DURDU_CUMLESI}" if neden else DURDU_CUMLESI})
     frappe.db.commit()
 
 
-def _yurut(kod: str, proje: str) -> None:
+def _is_benim(kod: str, deneme: int) -> bool:
+    """İş hâlâ bu denemenin mi? Satır kilitlenir. Kullanıcı işi bu sırada bırakamaz."""
+    satir = frappe.db.get_value(TABLO, kod, ["durum", "deneme"], as_dict=True, for_update=True)
+    return bool(satir) and satir.durum == "suruyor" and cint(satir.deneme) == deneme
+
+
+def _yurut(kod: str, proje: str, deneme: int) -> None:
     b = crm_baglami()
     if b.proje != proje:
         raise ApiHatasi(403, "proje-degisti", "Projeniz değişti. Bu aktarım eski projenizde kaldı.")
     yazma_izni(b, "ice-aktar")
     kayit = frappe.db.get_value(TABLO, kod, ["istek", "veri", "islenen", "eklenen", "mukerrer", "hatali", "sorunlar"], as_dict=True)
+    if not kayit.veri:
+        # Kullanıcı işi, işçi satırları okumadan bıraktı.
+        return
     istek, satirlar = json.loads(kayit.istek), _ac(kayit.veri)
     d = Depo(b)
     liste, kural, baglam = aktarim.istek_baglami(d, istek)
@@ -276,6 +310,10 @@ def _yurut(kod: str, proje: str) -> None:
             son_kayit = sonuc["kod"] or son_kayit
             if sonuc["sayac"] != "eklenen" and len(sorunlar) < SORUN_SINIRI:
                 sorunlar.append({alan: sonuc[alan] for alan in ("sira", "ozet", "durum", "cumle")})
+        if not _is_benim(kod, deneme):
+            # Kullanıcı işi bıraktı. Bu parça eklenmez.
+            frappe.db.rollback()
+            return
         degisen = {**sayilar, "islenen": bas + len(parca), "son_adim": now_datetime()}
         if len(sorunlar) > eski_sorun:
             degisen["sorunlar"] = json.dumps(sorunlar, ensure_ascii=False)
@@ -283,6 +321,9 @@ def _yurut(kod: str, proje: str) -> None:
         frappe.db.set_value(TABLO, kod, degisen)
         frappe.db.commit()
         frappe.clear_messages()
+    if not _is_benim(kod, deneme):
+        frappe.db.rollback()
+        return
     # Satırlar silinir. Tekil anahtar boşalır, kullanıcı aynı dosyayı yeniden yollayabilir.
     frappe.db.set_value(TABLO, kod, {"durum": "bitti", "veri": None, "tekil_anahtar": None, "cumle": None})
     denetim_yaz(b, "ice-aktarma", f"dosyadan {sayilar['eklenen']} {kural['ad']} ekledi.")

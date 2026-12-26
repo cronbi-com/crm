@@ -2419,6 +2419,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/ice-aktar/isler/{kod}/birak': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Bitmemiş aktarımı bırakır.
+     * @description Dosyanın satırları hemen silinir. Eklenen kayıtlar kalır. Aktarım sürüyorsa sıradaki satırlar eklenmez. Bırakılan aktarım yeniden başlamaz. Biten aktarımda 409 döner.
+     */
+    post: operations['crmIceAktarBirak'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/disa-aktar': {
     parameters: {
       query?: never;
@@ -7962,10 +7982,10 @@ export interface components {
       /** @description Dosyanın adı. Bilinmiyorsa boş metindir. */
       dosya_adi: string;
       /**
-       * @description Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür. Aktarım kendiliğinden yeniden başlamaz.
+       * @description Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür ya da bırakır. Aktarım kendiliğinden yeniden başlamaz. `birakildi` durumundaki aktarımın satırları silinmiştir.
        * @enum {string}
        */
-      durum: 'bekliyor' | 'suruyor' | 'bitti' | 'durdu';
+      durum: 'bekliyor' | 'suruyor' | 'bitti' | 'durdu' | 'birakildi';
       /** @description Dosyadaki veri satırı sayısı. */
       toplam: number;
       /** @description Biten satır sayısı. */
@@ -7978,7 +7998,7 @@ export interface components {
       mukerrer_sayisi: number;
       /** @description Eksik ya da hatalı olduğu için eklenmeyen satır sayısı. */
       hatali_sayisi: number;
-      /** @description Eklenmeyen ilk 200 satır ve nedeni. */
+      /** @description Eklenmeyen ilk 200 satır ve nedeni. Bırakılan aktarımda boştur. */
       sorunlar: {
         /** @description Satırın dosyadaki sırası. Başlık satırı sayılmaz. */
         sira: number;
@@ -14019,6 +14039,34 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarBirak: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Aktarımın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmDisaAktar: {

@@ -318,6 +318,8 @@ paths:
     $ref: ./paths/crm.yaml#/ice_aktar_isi
   /crm/ice-aktar/isler/{kod}/devam:
     $ref: ./paths/crm.yaml#/ice_aktar_devam
+  /crm/ice-aktar/isler/{kod}/birak:
+    $ref: ./paths/crm.yaml#/ice_aktar_birak
   /crm/disa-aktar:
     $ref: ./paths/crm.yaml#/disa_aktar
   /crm/destek/talepler:

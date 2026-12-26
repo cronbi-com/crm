@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import ortak from '../ortak/crm.module.css';
 import { Bilgiler, Bolum } from '../ortak/parcalar';
@@ -22,15 +23,18 @@ export function AktarimDurumu({
   const { t } = useTranslation();
   const kutu = useRef<HTMLDivElement>(null);
   const { is, yeniBasladi } = model;
-  // Aktarım başlayınca form kaybolur. Odak ilerlemenin olduğu bölüme geçer.
+  const birakildi = is?.birakildi === true;
+  // Aktarım başlayınca form, bırakılınca düğmeler kaybolur. Odak bu bölüme geçer.
   useEffect(() => {
     if (yeniBasladi) kutu.current?.focus();
-  }, [yeniBasladi]);
+  }, [yeniBasladi, birakildi]);
 
   if (!is) return null;
   return (
     <div ref={kutu} tabIndex={-1} className={stiller.kutu}>
-      <Bolum baslik={is.bitti ? t('crm:aktarim.is.sonuc') : t('crm:aktarim.is.baslik')}>
+      <Bolum
+        baslik={is.bitti || is.birakildi ? t('crm:aktarim.is.sonuc') : t('crm:aktarim.is.baslik')}
+      >
         <p className={ortak.cumle}>{is.baslik}</p>
         <p className={ortak.ikincilCumle}>{is.baslangic}</p>
         <div role="status" className={ortak.etiketler}>
@@ -49,15 +53,45 @@ export function AktarimDurumu({
         </div>
         <p className={ortak.cumle}>{is.cumle}</p>
         <Bilgiler bilgiler={is.sayilar} />
-        {is.durdu ? (
+        {is.bitti || is.birakildi ? null : (
           <div className={ortak.eylemler}>
-            <AnaDugme loading={model.devamBekliyor} onClick={model.devamEt}>
-              {t('crm:aktarim.is.devam')}
-            </AnaDugme>
+            {is.durdu ? (
+              <AnaDugme
+                loading={model.devamBekliyor}
+                disabled={model.birakmaBekliyor}
+                onClick={model.devamEt}
+              >
+                {t('crm:aktarim.is.devam')}
+              </AnaDugme>
+            ) : null}
+            <IkincilDugme
+              disabled={model.devamBekliyor || model.birakmaBekliyor}
+              onClick={model.birakmayiSor}
+            >
+              {t('crm:aktarim.is.birak')}
+            </IkincilDugme>
           </div>
+        )}
+        {model.birakmaSorusu ? (
+          <UyariKutusu
+            baslik={t('crm:aktarim.is.birakBaslik')}
+            yuzey="yok"
+            eylem={
+              <div className={ortak.eylemler}>
+                <IkincilDugme loading={model.birakmaBekliyor} onClick={() => void model.birak()}>
+                  {t('crm:aktarim.is.birakOnayla')}
+                </IkincilDugme>
+                <IkincilDugme disabled={model.birakmaBekliyor} onClick={model.vazgec}>
+                  {t('crm:aktarim.is.birakVazgec')}
+                </IkincilDugme>
+              </div>
+            }
+          >
+            <p className={ortak.cumle}>{t('crm:aktarim.is.birakAciklama')}</p>
+          </UyariKutusu>
         ) : null}
         {model.hata ? <UyariKutusu>{model.hata}</UyariKutusu> : null}
-        {is.bitti ? (
+        {is.bitti || is.birakildi ? (
           <Link to={listeAdresi} className={ortak.kayitBaglantisi}>
             {listeyeDon}
           </Link>

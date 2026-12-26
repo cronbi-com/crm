@@ -1208,7 +1208,9 @@ Kullanıcı sütunları kendi eşleyebilir:
 - Sürdürülen iş kaldığı satırdan başlar. Eklenen kayıt yeniden eklenmez.
 - Aynı dosyanın bitmemiş işi varsa yeni iş açılmaz, o iş döner. Başka iş sürüyorsa sunucu 409 döner.
 - İş bitince dosyanın satırları silinir. Eklenmeyen ilk 200 satır ve nedeni kalır.
-- Yarıda kalan işin satırları iş bitene kadar durur. Bu satırlar kişisel bilgi taşıyabilir.
+- Yarıda kalan işin satırları iş bitene ya da kullanıcı işi bırakana kadar durur. Bu satırlar kişisel bilgi taşıyabilir.
+- Kullanıcı `POST /crm/ice-aktar/isler/{kod}/birak` ile bitmemiş işi bırakır. Sunucu satırları ve eklenmeyen satır listesini o anda siler.
+- Bırakılan işin eklediği kayıtlar kalır. İşçi çalışıyorsa sıradaki parçayı eklemeden durur. Biten iş bırakılamaz, sunucu 409 döner.
 - Aktarımın çalışması için sitede `long` kuyruğunu dinleyen bir işçi gerekir.
 
 İçe aktarma özel alan sütunlarını da okur. Kural üç listede de aynıdır:
@@ -1537,7 +1539,7 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `GET /crm/adaylar/{kod}/randevu` | `crm/randevu.py` | Adayın bekleyen randevusunu ve çalışan bağlantısını döner. |
 | `GET /crm/adaylar/{kod}/bos-saatler` | `crm/randevu.py` | Adayın sorumlusunun bir gündeki boş saatlerini döner. |
 | `GET /crm/ice-aktar/sablon` ve `POST /crm/ice-aktar/sutunlar` | `crm/aktarim_esleme.py` | Örnek dosyayı verir ve dosyanın sütunlarını alanlarla eşler. |
-| `GET`, `POST /crm/ice-aktar/isler`, `GET /crm/ice-aktar/isler/{kod}` ve `POST /crm/ice-aktar/isler/{kod}/devam` | `crm/aktarim_isi.py` | Büyük dosyayı arka planda aktarır, ilerlemeyi döner ve yarıda kalan işi sürdürür. |
+| `GET`, `POST /crm/ice-aktar/isler`, `GET /crm/ice-aktar/isler/{kod}` ve `POST /crm/ice-aktar/isler/{kod}/devam`, `/birak` | `crm/aktarim_isi.py` | Büyük dosyayı arka planda aktarır ve ilerlemeyi döner. Yarıda kalan işi sürdürür ya da bırakır. |
 | `GET`, `POST /randevu/{belirtec}` | `crm/randevu.py` | Müşteri boş saatleri oturum açmadan görür ve bir saat seçer. |
 | `GET /randevu/{belirtec}.ics` | `crm/randevu.py` | Müşterinin takvimine ekleyeceği dosya. |
 | `GET`, `POST`, `DELETE /crm/telefon-takvimi` | `crm/takvim_aboneligi.py` | Kullanıcının kendi takvim adresini okur, açar ve kapatır. |

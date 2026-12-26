@@ -2977,13 +2977,14 @@ CrmIceAktarmaIsi:
     durum:
       type: string
       description: >-
-        Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür. Aktarım kendiliğinden
-        yeniden başlamaz.
+        Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür ya da bırakır. Aktarım
+        kendiliğinden yeniden başlamaz. `birakildi` durumundaki aktarımın satırları silinmiştir.
       enum:
         - bekliyor
         - suruyor
         - bitti
         - durdu
+        - birakildi
     toplam:
       type: integer
       description: Dosyadaki veri satırı sayısı.
@@ -3006,7 +3007,7 @@ CrmIceAktarmaIsi:
       description: Eksik ya da hatalı olduğu için eklenmeyen satır sayısı.
     sorunlar:
       type: array
-      description: Eklenmeyen ilk 200 satır ve nedeni.
+      description: Eklenmeyen ilk 200 satır ve nedeni. Bırakılan aktarımda boştur.
       items:
         type: object
         required:

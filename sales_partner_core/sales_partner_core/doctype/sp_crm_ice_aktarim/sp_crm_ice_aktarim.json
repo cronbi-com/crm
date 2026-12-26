@@ -59,7 +59,7 @@
    "fieldname": "durum",
    "fieldtype": "Select",
    "label": "Durum",
-   "options": "bekliyor\nsuruyor\nbitti\ndurdu",
+   "options": "bekliyor\nsuruyor\nbitti\ndurdu\nbirakildi",
    "default": "bekliyor",
    "reqd": 1
   },
@@ -131,12 +131,12 @@
    "label": "Satırlar (sıkıştırılmış)",
    "hidden": 1,
    "read_only": 1,
-   "description": "Dosyanın eşlenen sütunları. İş bitince silinir."
+   "description": "Dosyanın eşlenen sütunları. İş bitince ya da bırakılınca silinir."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 13:00:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Ice Aktarim",
