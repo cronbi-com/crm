@@ -73,6 +73,7 @@ import {
   type TalepKaydi,
   type TalepMesajiKaydi,
 } from './crmDestekVeri';
+import { saatDoluMu, saatGectiMi, type RandevuKaydi } from './crmRandevuSaatleri';
 import { epostaBaslangici, type EpostaDurumu } from './crmEpostaVeri';
 import {
   EKLER,
@@ -187,6 +188,8 @@ interface OrtakDepo {
   teklifler: TeklifKaydi[];
   teklifBaglantilari: TeklifBaglantisiKaydi[];
   /** Adayların randevu bağlantıları. Örnek API müşterinin sayfasını çizmez. */
+  /** Durum seçilirken verilen saatli randevular. Adayın son randevusu durur. */
+  randevular: RandevuKaydi[];
   randevuBaglantilari: { belirtec: string; aday_kodu: string; bitis_tarihi: string }[];
   ekler: EkKaydi[];
   /**
@@ -303,6 +306,7 @@ function depoKur(): { depo: Depo; projeler: Record<Proje, ProjeDeposu> } {
     notlar: NOTLAR.map((n) => ({ ...n })),
     hareketler: [...HAREKETLER, ...KISI_GORUSMELERI].map((h) => ({ ...h })),
     teklifBaglantilari: [],
+    randevular: [],
     randevuBaglantilari: [],
     teklifler: TEKLIFLER.map((t) => ({
       ...t,
@@ -1803,9 +1807,25 @@ function durumYaz(b: Baglam, a: AdayKaydi, govde: Record<string, unknown> | null
       'Bu aday fırsata dönüştü. Yalnız Abonelik durumunu değiştirebilirsiniz.',
     );
   }
+  const planlandi = grup.kod === 'tanisma' && durum.kod === 'planlandi';
+  const { tarih, saat } = cevap;
+  if (planlandi && tarih && saat) {
+    if (saatGectiMi(tarih, saat)) {
+      return hata(400, 'alan-gecersiz', 'Bu saat geçti. Daha sonraki bir saati seçin.');
+    }
+    if (saatDoluMu(depo.randevular, a, tarih, saat)) {
+      return hata(409, 'saat-dolu', 'Bu saat az önce doldu. Başka bir saat seçin.');
+    }
+  }
   if (govde?.surum !== a.surum) return SURUM_ESKI();
 
   const elle = grup.kod as ElleGrup;
+  if (elle === 'tanisma') {
+    depo.randevular = depo.randevular.filter((r) => r.aday_kodu !== a.kod);
+    if (planlandi && tarih && saat) {
+      depo.randevular.push({ aday_kodu: a.kod, sahip_kodu: a.sahip_kodu, tarih, saat });
+    }
+  }
   a.gruplar = degistir(b.proje, eski, elle, durum.kod, cevap);
   if (cevap.telefon) a.telefon = cevap.telefon;
   if (elle !== 'arama' || ['gorusuldu', 'aramayin', 'tekrar-aranacak'].includes(durum.kod)) {

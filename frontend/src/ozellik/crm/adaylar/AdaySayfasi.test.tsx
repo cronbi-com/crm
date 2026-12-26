@@ -129,9 +129,22 @@ describe('AdaySayfasi', () => {
     expect(await dugme('Kurulum')).toHaveAttribute('aria-current', 'step');
 
     await userEvent.click(await dugme('Planlandı'));
-    expect(screen.getByRole('combobox', { name: 'Saat' })).toBeInTheDocument();
+    // Gün seçilmeden saat seçilmez. Saatler, sorumlunun takviminden gelir.
+    expect(screen.getByRole('combobox', { name: 'Saat' })).toBeDisabled();
+    expect(screen.getByText('Önce günü seçin. Sonra boş saatler görünür.')).toBeInTheDocument();
     await userEvent.click(await dugme('“Planlandı” yapın'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Günü seçin.');
+
+    await userEvent.type(screen.getByLabelText('Gün'), '19.11.2026');
+    await userEvent.click(await screen.findByTitle('2026-11-19'));
+    expect(await screen.findByText('Bu saatlerde takviminiz boş.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Saat' }));
+    await userEvent.click(await screen.findByTitle('09:00'));
+    // jsdom hareketi bitirmez. Bekleme simgesinin adı düğmede kalır.
+    await userEvent.click(await dugme(/“Planlandı” yapın$/));
+    expect(
+      await screen.findByText('Randevu 19 Kasım 2026 Perşembe günü saat 09:00 için alındı.'),
+    ).toBeInTheDocument();
   }, 40_000);
 
   it('aramayın diyen müşteride arama düğmesi görünmez, ortak durumu değiştiremez', async () => {

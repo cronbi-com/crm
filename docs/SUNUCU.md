@@ -1476,6 +1476,8 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `GET /teklif-baglantisi/{belirtec}` | `crm/teklif_baglantisi.py` | Uygulamanın kendi önizleme sayfası teklif belgesini okur. |
 | `GET /teklif/{belirtec}` | `crm/teklif_baglantisi.py` | Müşteri teklif belgesini oturum açmadan sayfa olarak görür. |
 | `POST`, `DELETE /crm/adaylar/{kod}/randevu-baglantisi` | `crm/randevu.py` | Adayın randevu bağlantısını oluşturur ve iptal eder. |
+| `GET /crm/adaylar/{kod}/randevu` | `crm/randevu.py` | Adayın bekleyen randevusunu ve çalışan bağlantısını döner. |
+| `GET /crm/adaylar/{kod}/bos-saatler` | `crm/randevu.py` | Adayın sorumlusunun bir gündeki boş saatlerini döner. |
 | `GET`, `POST /randevu/{belirtec}` | `crm/randevu.py` | Müşteri boş saatleri oturum açmadan görür ve bir saat seçer. |
 | `GET /randevu/{belirtec}.ics` | `crm/randevu.py` | Müşterinin takvimine ekleyeceği dosya. |
 | `GET`, `POST`, `DELETE /crm/telefon-takvimi` | `crm/takvim_aboneligi.py` | Kullanıcının kendi takvim adresini okur, açar ve kapatır. |
@@ -1554,6 +1556,13 @@ Boş saatler şöyle hesaplanır:
 - Temsilcinin saatli görevi ve kendi takvim etkinliği o saati kapatır.
 - Saati olmayan görev ve bütün gün süren etkinlik saati kapatmaz.
 - Temsilcinin yalnız Microsoft takvimine yazdığı etkinlik backend'e gelmez. O saat boş görünür.
+
+Temsilci de telefonda randevu verebilir. Bunun için “Planlandı” durumunu ve günü seçer.
+
+- Backend adayın sorumlusunun takvimine bakar. Başka biri randevu verse de bu kural değişmez.
+- Temsilci 08:00 ile 20:00 arasındaki boş saatleri görür. Hafta sonu da seçilebilir.
+- Yanıtta yalnız saatler vardır. Takvimdeki işin adı yazılmaz.
+- Kayıt sırasında takvim yeniden okunur. Saat dolduysa uç 409 ve `saat-dolu` kodunu döner.
 
 Adayın durumu değişince randevu görevine şu olur:
 

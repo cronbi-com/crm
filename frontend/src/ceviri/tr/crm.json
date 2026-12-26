@@ -203,6 +203,8 @@
     "kaydet": "“{{durum}}” yapın",
     "eposta": "Tanıtım e-postası: {{durum}}",
     "soyleyin": "Müşteriye şunu söyleyin: “{{cumle}}”",
+    "onceGun": "Önce günü seçin. Sonra boş saatler görünür.",
+    "saatlerYukleniyor": "Boş saatler yükleniyor.",
     "adim": {
       "arama": "Arama",
       "ilgi": "İlgi",

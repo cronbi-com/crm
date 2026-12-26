@@ -3301,6 +3301,82 @@ izinler:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+aday_randevusu:
+  get:
+    operationId: crmAdayRandevusu
+    tags:
+      - crm
+    summary: Adayın randevusunu ve çalışan bağlantısını döner.
+    description: >-
+      Aday sayfası açılınca okunur. Çalışan bağlantıyı yalnız kayda yazabilen kullanıcı alır.
+      Uç bağlantı oluşturmaz.
+    security:
+      - frappeOturumu: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmRandevuBilgisi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+aday_bos_saatleri:
+  get:
+    operationId: crmAdayBosSaatleri
+    tags:
+      - crm
+    summary: Adayın sorumlusunun bir gündeki boş saatlerini döner.
+    description: >-
+      Uç, kullanıcının değil adayın sorumlusunun takvimine bakar. Geçmiş ve dolu saatler
+      listede yoktur. Yanıt takvimdeki işlerin adını taşımaz.
+    security:
+      - frappeOturumu: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+      - name: tarih
+        in: query
+        required: true
+        description: Saatleri istenen gün.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/Tarih
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBosSaatler
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 randevu_baglantisi:
   post:
     operationId: crmRandevuBaglantisiOlustur
@@ -4030,7 +4106,8 @@ aday_durumu:
     description: >-
       Kişi yalnız durumu seçer. Görevi, genel durumu, geçmişi ve yönetime haberi sunucu yazar. Sürüm
       eskiyse sunucu 409 döner ve kayıt değişmez. "Aramayın" diyen müşterinin kaydını yalnız yönetim
-      yeniden açar.
+      yeniden açar. Saatli randevuda sunucu adayın sorumlusunun takvimini yeniden okur. Saat doluysa
+      409 ve `saat-dolu` kodu döner.
     security:
       - frappeOturumu: []
         csrfBelirteci: []

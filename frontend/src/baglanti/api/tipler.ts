@@ -1766,9 +1766,49 @@ export interface paths {
     put?: never;
     /**
      * Adayın bir grubunda yeni durum seçer.
-     * @description Kişi yalnız durumu seçer. Görevi, genel durumu, geçmişi ve yönetime haberi sunucu yazar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez. "Aramayın" diyen müşterinin kaydını yalnız yönetim yeniden açar.
+     * @description Kişi yalnız durumu seçer. Görevi, genel durumu, geçmişi ve yönetime haberi sunucu yazar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez. "Aramayın" diyen müşterinin kaydını yalnız yönetim yeniden açar. Saatli randevuda sunucu adayın sorumlusunun takvimini yeniden okur. Saat doluysa 409 ve `saat-dolu` kodu döner.
      */
     post: operations['crmAdayDurumuSec'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/adaylar/{kod}/randevu': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Adayın randevusunu ve çalışan bağlantısını döner.
+     * @description Aday sayfası açılınca okunur. Çalışan bağlantıyı yalnız kayda yazabilen kullanıcı alır. Uç bağlantı oluşturmaz.
+     */
+    get: operations['crmAdayRandevusu'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/adaylar/{kod}/bos-saatler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Adayın sorumlusunun bir gündeki boş saatlerini döner.
+     * @description Uç, kullanıcının değil adayın sorumlusunun takvimine bakar. Geçmiş ve dolu saatler listede yoktur. Yanıt takvimdeki işlerin adını taşımaz.
+     */
+    get: operations['crmAdayBosSaatleri'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -7752,6 +7792,32 @@ export interface components {
     CrmKullaniciDaveti: {
       alanlar: components['schemas']['CrmFormVerisi'];
     };
+    /** @description Adayın bekleyen randevusu ve müşterinin kullanabildiği randevu bağlantısı. */
+    CrmRandevuBilgisi: {
+      /** @description Bu adaya randevu verilebilir mi. Kapanan ve fırsata dönüşen adayda yanlıştır. */
+      verilebilir: boolean;
+      /** @description Çalışan bağlantı. Bağlantı yoksa ya da kullanıcı kayda yazamıyorsa boştur. */
+      baglanti: components['schemas']['CrmRandevuBaglantisi'] | null;
+      /** @description Bekleyen randevu. Randevu yoksa boştur. */
+      randevu: {
+        tarih: components['schemas']['Tarih'];
+        /**
+         * @description Randevunun saati.
+         * @example 14:30
+         */
+        saat: string;
+        /** @description Randevunun gününü ve saatini söyleyen cümle. Sunucu yazar. */
+        cumle: string;
+      } | null;
+    };
+    /** @description Adayın sorumlusunun bir gündeki boş saatleri. */
+    CrmBosSaatler: {
+      tarih: components['schemas']['Tarih'];
+      /** @description Boş saatler, erken saatten geç saate doğru. */
+      saatler: string[];
+      /** @description Saatlerin kimin takvimine göre boş olduğunu söyleyen cümle. Sunucu yazar. */
+      cumle: string;
+    };
     /** @description Müşterinin randevu saatini seçtiği sayfanın bağlantısı. Bağlantı oturum istemez. Adreste yalnız tahmin edilemeyen bir belirteç vardır. */
     CrmRandevuBaglantisi: {
       /**
@@ -12123,6 +12189,64 @@ export interface operations {
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
       409: components['responses']['Cakisma'];
+    };
+  };
+  crmAdayRandevusu: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmRandevuBilgisi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmAdayBosSaatleri: {
+    parameters: {
+      query: {
+        /** @description Saatleri istenen gün. */
+        tarih: components['schemas']['Tarih'];
+      };
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBosSaatler'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
     };
   };
   crmRandevuBaglantisiOlustur: {

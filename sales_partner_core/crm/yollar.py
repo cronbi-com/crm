@@ -387,7 +387,9 @@ YOLLAR = [
     ("PATCH", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_guncelle, govdeli=True)),
     # Durum grupları: arama, e-posta, ilgi, demo ya da kurulum, abonelik. Kurallar `durum_gruplari.py` dosyasındadır.
     ("GET", r"crm/durum-gruplari", uc(aday_durumu.katalog)),
-    ("POST", rf"crm/adaylar/{KOD}/durum", uc(aday_durumu.durum_yaz, govdeli=True)),
+    ("POST", rf"crm/adaylar/{KOD}/durum", uc(randevu.durum_sec, govdeli=True)),
+    ("GET", rf"crm/adaylar/{KOD}/randevu", uc(randevu.bilgi)),
+    ("GET", rf"crm/adaylar/{KOD}/bos-saatler", uc(randevu.gunun_bos_saatleri, sorgu=("tarih",))),
     # Müşterinin randevu bağlantısı. Açık uçlar oturum istemez.
     ("POST", rf"crm/adaylar/{KOD}/randevu-baglantisi", uc(randevu.baglanti_olustur)),
     ("DELETE", rf"crm/adaylar/{KOD}/randevu-baglantisi", randevu_baglantisi_iptal),

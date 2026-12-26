@@ -52,6 +52,9 @@ export const sorguAnahtari = {
   crm: () => ['crm'] as const,
   crmAdaylar: (durum?: string) => ['crm', 'adaylar', durum ?? null] as const,
   crmAday: (kod: string) => ['crm', 'aday', kod] as const,
+  crmAdayRandevusu: (kod: string) => ['crm', 'aday', kod, 'randevu'] as const,
+  crmBosSaatler: (kod: string, tarih: string) =>
+    ['crm', 'aday', kod, 'bos-saatler', tarih] as const,
   crmFirsatlar: () => ['crm', 'firsatlar'] as const,
   crmFirsat: (kod: string) => ['crm', 'firsat', kod] as const,
   crmKisiler: () => ['crm', 'kisiler'] as const,

@@ -4060,6 +4060,62 @@ CrmRandevuBaglantisi:
     cumle:
       type: string
       description: Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar.
+CrmRandevuBilgisi:
+  type: object
+  description: Adayın bekleyen randevusu ve müşterinin kullanabildiği randevu bağlantısı.
+  required:
+    - verilebilir
+    - baglanti
+    - randevu
+  properties:
+    verilebilir:
+      type: boolean
+      description: Bu adaya randevu verilebilir mi. Kapanan ve fırsata dönüşen adayda yanlıştır.
+    baglanti:
+      description: Çalışan bağlantı. Bağlantı yoksa ya da kullanıcı kayda yazamıyorsa boştur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmRandevuBaglantisi
+        - type: 'null'
+    randevu:
+      description: Bekleyen randevu. Randevu yoksa boştur.
+      oneOf:
+        - type: object
+          required:
+            - tarih
+            - saat
+            - cumle
+          properties:
+            tarih:
+              $ref: ../openapi.yaml#/components/schemas/Tarih
+            saat:
+              type: string
+              description: Randevunun saati.
+              examples:
+                - '14:30'
+            cumle:
+              type: string
+              description: Randevunun gününü ve saatini söyleyen cümle. Sunucu yazar.
+        - type: 'null'
+CrmBosSaatler:
+  type: object
+  description: Adayın sorumlusunun bir gündeki boş saatleri.
+  required:
+    - tarih
+    - saatler
+    - cumle
+  properties:
+    tarih:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    saatler:
+      type: array
+      description: Boş saatler, erken saatten geç saate doğru.
+      items:
+        type: string
+        examples:
+          - '14:30'
+    cumle:
+      type: string
+      description: Saatlerin kimin takvimine göre boş olduğunu söyleyen cümle. Sunucu yazar.
 CrmTeklifBaglantisi:
   type: object
   description: >-

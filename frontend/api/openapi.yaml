@@ -256,6 +256,10 @@ paths:
     $ref: ./paths/crm.yaml#/durum_gruplari
   /crm/adaylar/{kod}/durum:
     $ref: ./paths/crm.yaml#/aday_durumu
+  /crm/adaylar/{kod}/randevu:
+    $ref: ./paths/crm.yaml#/aday_randevusu
+  /crm/adaylar/{kod}/bos-saatler:
+    $ref: ./paths/crm.yaml#/aday_bos_saatleri
   /crm/adaylar/{kod}/randevu-baglantisi:
     $ref: ./paths/crm.yaml#/randevu_baglantisi
   /crm/adaylar/{kod}/donustur:
@@ -1177,6 +1181,10 @@ components:
       $ref: ./schemas/crm.yaml#/CrmKullaniciGuncelleme
     CrmKullaniciDaveti:
       $ref: ./schemas/crm.yaml#/CrmKullaniciDaveti
+    CrmRandevuBilgisi:
+      $ref: ./schemas/crm.yaml#/CrmRandevuBilgisi
+    CrmBosSaatler:
+      $ref: ./schemas/crm.yaml#/CrmBosSaatler
     CrmRandevuBaglantisi:
       $ref: ./schemas/crm.yaml#/CrmRandevuBaglantisi
     CrmTeklifBaglantisi:

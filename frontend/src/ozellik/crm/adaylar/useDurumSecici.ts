@@ -7,9 +7,11 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiHatasi } from '@/baglanti/api';
 import { adayDurumMetni, hataMesaji } from '../ortak/model';
 import {
   useAdayDurumSec,
+  useBosSaatler,
   useDurumKatalogu,
   type Aday,
   type DurumCevaplari,
@@ -29,6 +31,18 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
   const [secilen, setSecilen] = useState<string | null>(null);
   const [cevaplar, setCevaplar] = useState<DurumCevaplari>({});
   const [sonuc, setSonuc] = useState<string | null>(null);
+
+  // Randevunun saati, adayın sorumlusunun boş saatlerinden seçilir.
+  const randevuVeriliyor = secilen === 'planlandi';
+  const saatler = useBosSaatler(aday.kod, randevuVeriliyor ? cevaplar.tarih : undefined);
+
+  function bosSaatler() {
+    if (!randevuVeriliyor) return null;
+    let cumle = saatler.data?.cumle ?? t('crm:durumGrubu.saatlerYukleniyor');
+    if (!cevaplar.tarih) cumle = t('crm:durumGrubu.onceGun');
+    else if (saatler.error) cumle = hataMesaji(saatler.error) ?? t('crm:durum.islemHatasi');
+    return { saatler: saatler.data?.saatler ?? [], yukleniyor: saatler.isFetching, cumle };
+  }
 
   const gruplar = (katalog.data?.gruplar ?? []).filter((g): g is DurumGrubu & { kod: YolGrubu } =>
     yolGrubuMu(g.kod),
@@ -78,6 +92,12 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
           setSonuc(t('crm:aday.durumDegisti', { durum: adayDurumMetni(t, yeni.aday) }));
           bitince();
         },
+        onError: (h) => {
+          // Seçilen saat bu sırada doldu. Kullanıcı yenilenen listeden başka saat seçer.
+          if (h instanceof ApiHatasi && h.kod === 'saat-dolu') {
+            setCevaplar((eski) => ({ ...eski, saat: undefined }));
+          }
+        },
       },
     );
   }
@@ -105,7 +125,14 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
     konular: katalog.data?.konular ?? [],
     nedenler: katalog.data?.nedenler ?? [],
     cevaplar,
-    cevapla: (yeni: DurumCevaplari) => setCevaplar((eski) => ({ ...eski, ...yeni })),
+    bosSaatler: bosSaatler(),
+    /** Gün değişince seçilen saat silinir. Yeni günün boş saatleri başkadır. */
+    cevapla: (yeni: DurumCevaplari) =>
+      setCevaplar((eski) => ({
+        ...eski,
+        ...(randevuVeriliyor && 'tarih' in yeni ? { saat: undefined } : {}),
+        ...yeni,
+      })),
     grupAc: (kod: YolGrubu) => {
       birak();
       setSonuc(null);

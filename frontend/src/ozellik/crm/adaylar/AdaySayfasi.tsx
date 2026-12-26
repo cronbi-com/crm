@@ -30,11 +30,12 @@ import { DurumSecici } from './DurumSecici';
 import { useAday, type AdayModeli } from './useAday';
 import { useRandevuBaglantisi, type RandevuBaglantisiModeli } from './useRandevuBaglantisi';
 
-/** Randevu bağlantısının adresi ve sonucu. Bağlantı kopyalanmadan önce bölüm boştur. */
+/** Bekleyen randevu, çalışan bağlantı ve son işlemin sonucu. İkisi de yoksa bölüm boştur. */
 function RandevuBaglantisi({ model }: { model: RandevuBaglantisiModeli }) {
   const { t } = useTranslation();
   return (
     <>
+      {model.randevuCumlesi ? <p className={stiller.cumle}>{model.randevuCumlesi}</p> : null}
       <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
       {model.baglanti ? (
         <div className={stiller.cumleler} data-bolum="randevu-baglantisi">

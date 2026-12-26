@@ -26,7 +26,7 @@ const SIMGELER: Record<YolGrubu, Simge> = {
   tanisma: PresentationChartIcon,
   abonelik: CreditCardIcon,
 };
-/** Seçilebilen saatler: 08.00 ile 20.00 arası, yarım saatte bir. */
+/** Yeniden arama saatleri: 08.00 ile 20.00 arası, yarım saatte bir. */
 const SAATLER = Array.from({ length: 25 }, (_, i) => {
   const saat = `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`;
   return { value: saat, label: saat };
@@ -56,7 +56,14 @@ function Sorular({ model, aday }: { model: DurumSeciciModeli; aday: Aday }) {
             gizliEtiket
             placeholder={t('crm:durumGrubu.soru.saat')}
             value={model.cevaplar.saat}
-            options={SAATLER}
+            // Randevuda yalnız sorumlunun boş saatleri seçilir. Saatleri sunucu verir.
+            options={
+              model.bosSaatler
+                ? model.bosSaatler.saatler.map((saat) => ({ value: saat, label: saat }))
+                : SAATLER
+            }
+            loading={model.bosSaatler?.yukleniyor ?? false}
+            disabled={model.bosSaatler?.saatler.length === 0}
             onChange={(saat) => model.cevapla({ saat })}
           />
         ) : null}
@@ -97,6 +104,11 @@ function Sorular({ model, aday }: { model: DurumSeciciModeli; aday: Aday }) {
           </div>
         ) : null}
       </div>
+      {model.bosSaatler ? (
+        <p className={stiller.aciklama} role="status">
+          {model.bosSaatler.cumle}
+        </p>
+      ) : null}
       {sorulur.has('konu') && konu ? (
         <p className={stiller.aciklama}>{t('crm:durumGrubu.soyleyin', { cumle: konu.cumle })}</p>
       ) : null}

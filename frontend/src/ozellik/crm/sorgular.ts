@@ -1111,8 +1111,44 @@ export type AcikTeklif = Sema<'CrmAcikTeklif'>;
 
 export type RandevuBaglantisi = Sema<'CrmRandevuBaglantisi'>;
 
+export type RandevuBilgisi = Sema<'CrmRandevuBilgisi'>;
+
+/** Adayın bekleyen randevusu ve çalışan bağlantısı. Sayfa açılınca okunur. */
+export function useAdayRandevusu(kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAdayRandevusu(kod),
+    queryFn: async (): Promise<RandevuBilgisi> => {
+      const { data } = await api.GET('/crm/adaylar/{kod}/randevu', { params: { path: { kod } } });
+      return dolu(data);
+    },
+  });
+}
+
+/** Adayın sorumlusunun bir gündeki boş saatleri. Gün seçilmeden istek gitmez. */
+export function useBosSaatler(kod: string, tarih: string | undefined) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmBosSaatler(kod, tarih ?? ''),
+    queryFn: async (): Promise<Sema<'CrmBosSaatler'>> => {
+      const { data } = await api.GET('/crm/adaylar/{kod}/bos-saatler', {
+        params: { path: { kod }, query: { tarih: tarih ?? '' } },
+      });
+      return dolu(data);
+    },
+    enabled: Boolean(tarih),
+    // Takvim başka yerden de dolar. Eski saat listesi gösterilmez.
+    staleTime: 0,
+  });
+}
+
+const baglantiYaz = (istemci: QueryClient, kod: string, baglanti: RandevuBaglantisi | null) =>
+  istemci.setQueryData<RandevuBilgisi>(
+    sorguAnahtari.crmAdayRandevusu(kod),
+    (eski) => eski && { ...eski, baglanti },
+  );
+
 /** Adayın randevu bağlantısını oluşturur. Geçerli bağlantı varsa sunucu onu döner. */
 export function useRandevuBaglantisiOlustur(kod: string) {
+  const istemci = useQueryClient();
   return useMutation({
     mutationFn: async (): Promise<RandevuBaglantisi> => {
       const { data } = await api.POST('/crm/adaylar/{kod}/randevu-baglantisi', {
@@ -1120,14 +1156,18 @@ export function useRandevuBaglantisiOlustur(kod: string) {
       });
       return dolu(data);
     },
+    onSuccess: (baglanti) => baglantiYaz(istemci, kod, baglanti),
   });
 }
 
+/** Bağlantıyı iptal eder. Eski bağlantı bir daha açılmaz. */
 export function useRandevuBaglantisiIptal(kod: string) {
+  const istemci = useQueryClient();
   return useMutation({
     mutationFn: async (): Promise<void> => {
       await api.DELETE('/crm/adaylar/{kod}/randevu-baglantisi', { params: { path: { kod } } });
     },
+    onSuccess: () => baglantiYaz(istemci, kod, null),
   });
 }
 
