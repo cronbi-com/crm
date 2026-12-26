@@ -312,6 +312,17 @@ class TestGeriDoldurma(CanliTesti):
         # Ölçülen değer 60 sorgunun altındadır. Sınır, kayıt başına sorgu yapan bir değişikliği yakalar.
         self.assertLess(sayac[0], 120)
 
+    def test_helpdesk_sonradan_kurulunca_destek_alanlari_goc_beklemeden_acilir(self):
+        kancalar = frappe.get_hooks("after_app_install", app_name="sales_partner_core")
+        self.assertEqual(kancalar, ["sales_partner_core.crm.kurulum.uygulama_kurulunca"])
+        with patch.object(kurulum, "calistir") as is_:
+            for ad in ("helpdesk", "crm"):
+                frappe.get_attr(kancalar[0])(ad)
+            self.assertEqual(is_.call_count, 2)
+            # Alan tanımı değişmeyen uygulama kurulunca hiçbir iş yapılmaz.
+            frappe.get_attr(kancalar[0])("baska_uygulama")
+            self.assertEqual(is_.call_count, 2)
+
     def test_kurulum_kancasi_goc_sonrasi_isiyle_ayni_isi_yapar(self):
         from sales_partner_core import hooks
 
