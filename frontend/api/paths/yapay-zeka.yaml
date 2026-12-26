@@ -477,3 +477,48 @@ gecisler:
         $ref: '../openapi.yaml#/components/responses/Yasak'
       '404':
         $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+kartvizit:
+  post:
+    operationId: yapayZekaKartvizitOku
+    tags:
+      - yapay-zeka
+    summary: Kartvizit fotoğrafını okur.
+    description: >-
+      Aday kaydedebilen her rol çağırır. Muhasebe 403 ve `salt-okur` alır.
+      Uç kayıt açmaz ve fotoğrafı saklamaz. Fotoğraf ve kartta yazanlar yapay zekâ hizmetine gider.
+      Kart okunamazsa yanıt yine 200 olur, `okundu` yanlış döner ve cümle elle yazmayı söyler.
+      Hata kodları: `foto-gecersiz` ve `foto-buyuk`. Bir kişi bir saatte en çok 60 kart okutur.
+      Sınır dolunca 429 ve `cok-istek` döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/YzKartvizitIstegi'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/YzKartvizit'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '429':
+        description: Kişi bu saatteki okuma sınırına ulaştı.
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Hata'

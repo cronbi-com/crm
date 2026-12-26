@@ -3905,6 +3905,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/yapay-zeka/kartvizit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Kartvizit fotoğrafını okur.
+     * @description Aday kaydedebilen her rol çağırır. Muhasebe 403 ve `salt-okur` alır. Uç kayıt açmaz ve fotoğrafı saklamaz. Fotoğraf ve kartta yazanlar yapay zekâ hizmetine gider. Kart okunamazsa yanıt yine 200 olur, `okundu` yanlış döner ve cümle elle yazmayı söyler. Hata kodları: `foto-gecersiz` ve `foto-buyuk`. Bir kişi bir saatte en çok 60 kart okutur. Sınır dolunca 429 ve `cok-istek` döner.
+     */
+    post: operations['yapayZekaKartvizitOku'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9916,6 +9936,63 @@ export interface components {
       sayfa_boyutu: number;
       /** @description Bu sayfanın geçişleri. */
       gecisler: components['schemas']['YzGecis'][];
+    };
+    /** @description Okunacak kartvizit fotoğrafı. */
+    YzKartvizitIstegi: {
+      /** @description Fotoğrafın base64 yazımı. Tür JPEG, PNG ya da WEBP olur. Dosya en çok 4 MB olur. */
+      foto: string;
+    };
+    /**
+     * @description Kartvizitten okunan bir alanın adı.
+     * @enum {string}
+     */
+    YzKartvizitAlani:
+      'ad' | 'soyad' | 'unvan' | 'kurum' | 'telefonlar' | 'eposta' | 'site' | 'adres';
+    /** @description Kartın neden okunamadığı. Cümleyi sunucu yazar. */
+    YzKartvizitNedeni: {
+      /**
+       * @description Nedenin kodu.
+       * @enum {string}
+       */
+      kod:
+        | 'anahtar-yok'
+        | 'kapali'
+        | 'sinir-doldu'
+        | 'dogrulama'
+        | 'kullanilamiyor'
+        | 'istek-reddedildi';
+      /** @description Nedeni ve yapılacak işi söyleyen cümle. */
+      cumle: string;
+    };
+    /** @description Kartvizitten okunan bilgiler. Okunamayan alan boştur. Bilgiler öneridir, kayıt değildir. */
+    YzKartvizit: {
+      /** @description Kart okunduysa doğrudur. Yanlışsa bütün alanlar boştur. */
+      okundu: boolean;
+      /**
+       * @description Kartı model okuduysa `model`, okuma olmadıysa `kural` olur.
+       * @enum {string}
+       */
+      uretim: 'kural' | 'model';
+      /** @description Kart okunmadıysa nedeni. Okunduysa boştur. */
+      uretim_nedeni: components['schemas']['YzKartvizitNedeni'] | null;
+      /** @description Kişinin adı. */
+      ad: string;
+      /** @description Kişinin soyadı. */
+      soyad: string;
+      /** @description Kişinin görevi. */
+      unvan: string;
+      /** @description Firmanın adı. */
+      kurum: string;
+      /** @description Telefon numaraları. Cep numarası önce gelir. Türkiye numarası `+90` ile başlar. */
+      telefonlar: string[];
+      /** @description E-posta adresi. */
+      eposta: string;
+      /** @description İnternet adresi. */
+      site: string;
+      /** @description Posta adresi. */
+      adres: string;
+      /** @description Kartta okunan ama kurala uymayan alanlar. Bu alanların değeri dönmez, kişi elle yazar. */
+      kontrol: components['schemas']['YzKartvizitAlani'][];
     };
     /**
      * @description Satırın türü. `hakedis` normal kazançtır. `duzeltme` eski bir satırı düzeltir. `geri_alma` eski bir satırı ters kayıtla geri alır. Defter silinmez.
@@ -16971,6 +17048,44 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  yapayZekaKartvizitOku: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['YzKartvizitIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['YzKartvizit'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      /** @description Kişi bu saatteki okuma sınırına ulaştı. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Hata'];
+        };
+      };
     };
   };
 }

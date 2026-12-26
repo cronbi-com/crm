@@ -1,4 +1,3 @@
-import { CameraOutlined } from '@ant-design/icons';
 import { Input } from 'antd';
 import {
   useId,
@@ -17,9 +16,10 @@ import { jsonSemaMi, secenekEtiketi, SemaForm, type JsonSema } from '@/katalog/s
 import { CEP_BICIMI, TelefonGirisi } from '@/katalog/TelefonGirisi';
 import { useFormSemasiSorgusu } from '../sorgular';
 import { AltAlan, BaglantiDurumu, Govde } from './Cerceve';
-import { fotografiKucult } from './fotograf';
+import { KartEki, KartFotografi, KartIsareti } from './KartFotografi';
 import { KayitliMusteri } from './TelefonAdimi';
 import type { HizliKayitModeli } from './useHizliKayit';
+import { useKartvizitOkuma } from './useKartvizitOkuma';
 import stiller from './saha.module.css';
 
 /** Bu ekranın kendi çizdiği alanlar. Kalan alanlar şirketin kendi alanlarıdır. */
@@ -35,6 +35,8 @@ const TEMEL = new Set([
   'ihtiyac',
 ]);
 const OZEL_FORM = 'saha-ozel';
+/** "Diğer bilgiler" kapalıyken görünmeyen ama karttan dolabilen alanlar. */
+const GIZLI = ['unvan', 'eposta', 'telefon'];
 
 const metin = (d: unknown): string => (typeof d === 'string' ? d : '');
 
@@ -60,66 +62,28 @@ function ozelSema(sema: JsonSema | null, zorunlu: boolean): JsonSema | null {
   };
 }
 
-function Fotograf({ model }: { model: HizliKayitModeli }) {
+/** Şirketin kendi alanları. Form her açılışta taslaktaki son değerlerle başlar. */
+function OzelForm({
+  model,
+  sema,
+  onGonder,
+}: {
+  model: HizliKayitModeli;
+  sema: JsonSema;
+  onGonder: () => void;
+}) {
   const { t } = useTranslation();
-  const girdi = useRef<HTMLInputElement>(null);
-  const [bekliyor, setBekliyor] = useState(false);
-  const [hata, setHata] = useState(false);
-  const { foto, fotoEklendi } = model.taslak;
-
-  async function secildi(olay: ChangeEvent<HTMLInputElement>) {
-    const dosya = olay.target.files?.[0];
-    olay.target.value = '';
-    if (!dosya) return;
-    setBekliyor(true);
-    setHata(false);
-    try {
-      model.degistir({ foto: { ad: 'kartvizit.jpg', veri: await fotografiKucult(dosya) } });
-    } catch {
-      setHata(true);
-    } finally {
-      setBekliyor(false);
-    }
-  }
-
+  const [baslangic] = useState(() => model.guncel().kart);
   return (
-    <div className={stiller.fotograf}>
-      {/* Telefonda arka kamera açılır. Bilgisayarda dosya seçilir. */}
-      <input
-        ref={girdi}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        hidden
-        data-alan="fotograf"
-        onChange={(olay) => void secildi(olay)}
-      />
-      {foto ? (
-        <img src={foto.veri} alt={t('saha:kart.fotografAdi')} className={stiller.onizleme} />
-      ) : null}
-      <IkincilDugme
-        block
-        className={stiller.dugme}
-        icon={<CameraOutlined aria-hidden />}
-        loading={bekliyor}
-        onClick={() => girdi.current?.click()}
-      >
-        {t(foto ? 'saha:kart.fotografYenile' : 'saha:kart.fotografCekin')}
-      </IkincilDugme>
-      {foto ? (
-        <IkincilDugme
-          block
-          className={stiller.dugme}
-          onClick={() => model.degistir({ foto: null })}
-        >
-          {t('saha:kart.fotografSil')}
-        </IkincilDugme>
-      ) : null}
-      <p role="status" className={hata ? stiller.hata : stiller.yardim}>
-        {hata ? t('saha:kart.fotografHatasi') : null}
-        {!hata && !foto && fotoEklendi ? t('saha:kart.fotografEklendi') : null}
-      </p>
-    </div>
+    <SemaForm
+      sema={sema}
+      baslangic={baslangic}
+      onDegis={(veri) => model.degistir({ kart: { ...model.guncel().kart, ...veri } })}
+      onGonder={onGonder}
+      gonderEtiketi={t('saha:kart.kaydet')}
+      formKimligi={OZEL_FORM}
+      gonderYeri="disari"
+    />
   );
 }
 
@@ -130,11 +94,14 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
   const form = useRef<HTMLFormElement>(null);
   const sorgu = useFormSemasiSorgusu('aday');
   const sema = jsonSemaMi(sorgu.data) ? sorgu.data : null;
-  const [acik, setAcik] = useState(false);
+  const okuma = useKartvizitOkuma(model);
+  const [secim, setSecim] = useState<boolean | null>(null);
   const [denetlendi, setDenetlendi] = useState(false);
-  const [ilkKart] = useState(model.taslak.kart);
   const { taslak, kartHatasi, secenek } = model;
   const { kart } = taslak;
+  // Karttan dolan alan gizli kalmaz. Kişi görmediği bilgiyi kaydetmez.
+  const gizliDoldu = GIZLI.some((ad) => taslak.okunan?.[ad] || taslak.kontrol?.includes(ad));
+  const acik = secim ?? gizliDoldu;
   const telefonla = taslak.iletisim === 'telefon';
   const zorunluOzel = useMemo(() => ozelSema(sema, true), [sema]);
   const istegeBagliOzel = useMemo(() => ozelSema(sema, false), [sema]);
@@ -145,11 +112,11 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
   const adBos = metin(kart.ad).trim() === '';
 
   const yaz = (ad: string, deger: unknown) => {
-    const son = { ...model.taslak.kart, [ad]: deger };
-    model.degistir({ kart: son });
+    model.degistir({ kart: { ...model.guncel().kart, [ad]: deger } });
   };
 
   function kaydet() {
+    okuma.birak();
     void model.kartiKaydet();
   }
 
@@ -160,6 +127,7 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
       if (adBos) document.getElementById(`${kimlik}-ad`)?.focus();
       return;
     }
+    if (okuma.yeniDoldu()) return;
     const ozel = document.getElementById(OZEL_FORM);
     if (ozel instanceof HTMLFormElement) ozel.requestSubmit();
     else kaydet();
@@ -183,9 +151,13 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
     className: stiller.alan,
     value: metin(kart[ad]),
     'data-sirali': true,
+    'aria-describedby': okuma.isaret(ad) ? `${kimlik}-${ad}-isaret` : undefined,
     autoComplete: 'off',
     onChange: (olay: ChangeEvent<HTMLInputElement>) => yaz(ad, olay.target.value),
   });
+  const isareti = (ad: string) => (
+    <KartIsareti kimlik={`${kimlik}-${ad}-isaret`} isaret={okuma.isaret(ad)} />
+  );
   const kelime = { autoCapitalize: 'words', autoCorrect: 'off', spellCheck: false } as const;
   const sonAlan = (ad: string) => ({
     enterKeyHint: (acik ? ad === 'sehir' : ad === 'kurum_adi')
@@ -193,17 +165,6 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
       : ('next' as const),
   });
 
-  const ozelForm = (s: JsonSema) => (
-    <SemaForm
-      sema={s}
-      baslangic={ilkKart}
-      onDegis={(veri) => model.degistir({ kart: { ...model.taslak.kart, ...veri } })}
-      onGonder={kaydet}
-      gonderEtiketi={t('saha:kart.kaydet')}
-      formKimligi={OZEL_FORM}
-      gonderYeri="disari"
-    />
-  );
   // Zorunlu ve isteğe bağlı özel alanlar tek formda durur. Sayfada tek özel form olur.
   const gorunenOzel: JsonSema | null =
     acik && istegeBagliOzel
@@ -237,8 +198,16 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
   return (
     <div className={stiller.adim}>
       <Govde baslik={t('saha:kart.baslik')}>
-        <form ref={form} className={stiller.alanlar} onSubmit={gonder} onKeyDown={tus} noValidate>
-          <div className={stiller.alanGrubu}>
+        <KartFotografi model={model} okuma={okuma} onSecildi={() => setSecim(null)} />
+        <form
+          ref={form}
+          className={stiller.alanlar}
+          onSubmit={gonder}
+          onKeyDown={tus}
+          onBlur={okuma.odakDegisti}
+          noValidate
+        >
+          <div className={stiller.alanGrubu} data-kart-alani="ad">
             <label htmlFor={`${kimlik}-ad`} className={stiller.etiket}>
               {t('saha:kart.ad')}
             </label>
@@ -250,33 +219,37 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
               maxLength={100}
               aria-required
               aria-invalid={(denetlendi && adBos) || undefined}
-              aria-describedby={denetlendi && adBos ? `${kimlik}-ad-hata` : undefined}
+              {...(denetlendi && adBos ? { 'aria-describedby': `${kimlik}-ad-hata` } : {})}
               status={denetlendi && adBos ? 'error' : undefined}
             />
             {denetlendi && adBos ? (
               <p id={`${kimlik}-ad-hata`} role="alert" className={stiller.hata}>
                 {t('saha:kart.adBos')}
               </p>
-            ) : null}
+            ) : (
+              isareti('ad')
+            )}
           </div>
-          <div className={stiller.alanGrubu}>
+          <div className={stiller.alanGrubu} data-kart-alani="kurum_adi">
             <label htmlFor={`${kimlik}-kurum_adi`} className={stiller.etiket}>
               {t('saha:kart.firma')}{' '}
               <span className={stiller.istege}>{t('saha:kart.istegeBagli')}</span>
             </label>
             <Input {...alan('kurum_adi')} {...kelime} {...sonAlan('kurum_adi')} maxLength={100} />
+            {isareti('kurum_adi')}
           </div>
           {temsilciSorulur ? temsilciAlani : null}
           {acik ? (
             <div id={`${kimlik}-diger`} className={stiller.alanlar}>
-              <div className={stiller.alanGrubu}>
+              <div className={stiller.alanGrubu} data-kart-alani="unvan">
                 <label htmlFor={`${kimlik}-unvan`} className={stiller.etiket}>
                   {t('saha:kart.unvan')}
                 </label>
                 <Input {...alan('unvan')} {...kelime} enterKeyHint="next" maxLength={100} />
+                {isareti('unvan')}
               </div>
               {telefonla ? (
-                <div className={stiller.alanGrubu}>
+                <div className={stiller.alanGrubu} data-kart-alani="eposta">
                   <label htmlFor={`${kimlik}-eposta`} className={stiller.etiket}>
                     {t('saha:kart.eposta')}
                   </label>
@@ -290,9 +263,10 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
                     enterKeyHint="next"
                     maxLength={120}
                   />
+                  {isareti('eposta')}
                 </div>
               ) : (
-                <div className={stiller.alanGrubu}>
+                <div className={stiller.alanGrubu} data-kart-alani="telefon">
                   <label htmlFor={`${kimlik}-telefon`} className={stiller.etiket}>
                     {t('saha:kart.telefon')}
                   </label>
@@ -306,9 +280,10 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
                     value={metin(kart.telefon)}
                     onChange={(deger) => yaz('telefon', deger)}
                   />
+                  {isareti('telefon')}
                 </div>
               )}
-              <div className={stiller.alanGrubu}>
+              <div className={stiller.alanGrubu} data-kart-alani="sehir">
                 <label htmlFor={`${kimlik}-sehir`} className={stiller.etiket}>
                   {t('saha:kart.sehir')}
                 </label>
@@ -330,18 +305,18 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
         </form>
         {gorunenOzel ? (
           <div key={String(acik)} className={stiller.ozelForm}>
-            {ozelForm(gorunenOzel)}
+            <OzelForm model={model} sema={gorunenOzel} onGonder={kaydet} />
           </div>
         ) : null}
         <IkincilDugme
           block
           className={stiller.dugme}
           aria-expanded={acik}
-          onClick={() => setAcik((a) => !a)}
+          onClick={() => setSecim(!acik)}
         >
           {t(acik ? 'saha:kart.digerKapat' : 'saha:kart.diger')}
         </IkincilDugme>
-        <Fotograf model={model} />
+        <KartEki model={model} />
         <KayitliMusteri
           liste={model.benzerler}
           cumle={(ad) => t('saha:kayitli.bilgi', { ad })}

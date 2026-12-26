@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import frappe
 
@@ -59,6 +59,7 @@ OZELLIKLER = {
         Tanim("siradaki-adim", "hizli", 500, 20.0),
         Tanim("akilli-suzgec", "hizli", 400, 20.0),
         Tanim("rapor-anlatisi", "dengeli", 800),
+        Tanim("kartvizit", "dengeli", 500, 25.0),
     )
 }
 
@@ -98,11 +99,12 @@ def _adlar(b: Baglam, saglayici: str, model: str) -> dict:
     return {"saglayici": saglayici, "model": model} if canli.adlari_gorur(b.kullanici) else {}
 
 
-def uret(b: Baglam, ad: str, gorev: str, veri: str, dogrula, yapi: dict | None = None, sistem_eki: str = SISTEM_EKI) -> Uretilen:
+def uret(b: Baglam, ad: str, gorev: str, veri: str, dogrula, yapi: dict | None = None, sistem_eki: str = SISTEM_EKI, ekler: tuple = ()) -> Uretilen:
     """Özelliğin isteğini modele gönderir ve cevabı denetler.
 
     `gorev` uygulamanın yazdığı talimattır. `veri` yalnız `istem.veri_blogu` çıktısıdır: kayıt metni talimat olamaz.
     `dogrula` modelin cevabını alır. Cevap uygunsa değeri döner, değilse `CevapGecersiz` verir.
+    `ekler` isteğe eklenen dosyalardır. Ekli isteğin cevabı saklanmaz: ek kişisel bilgi taşıyabilir ve metin hep aynıdır.
     Çağıran, bekleyen yazısı olmayan bir işlemde çağırmalıdır: önce okur, sonra modeli çağırır.
     """
     tanim = OZELLIKLER[ad]
@@ -113,9 +115,11 @@ def uret(b: Baglam, ad: str, gorev: str, veri: str, dogrula, yapi: dict | None =
         yapi=yapi,
         secenekler={"en_cok_belirtec": tanim.cikti_siniri, "sure_siniri": tanim.sure_siniri},
     )
+    if ekler:
+        istek = replace(istek, mesajlar=tuple(replace(m, ekler=ekler) for m in istek.mesajlar))
     anahtar = _anahtar(b, tanim, istek)
     # `expires=True`: değer isteğin yerel belleğinde tutulmaz, süresi Redis'te sayılır.
-    sakli = _kasa().get_value(anahtar, expires=True)
+    sakli = None if ekler else _kasa().get_value(anahtar, expires=True)
     if isinstance(sakli, dict) and "deger" in sakli:
         # Saklanan cevap döndü: sağlayıcıya gidilmedi ve belirteç harcanmadı. Denetim kaydı adları yine yazar.
         denetim.cevabi_kaydet(sakli.get("saglayici"), sakli.get("model"))
@@ -132,7 +136,8 @@ def uret(b: Baglam, ad: str, gorev: str, veri: str, dogrula, yapi: dict | None =
         deger = dogrula(sonuc.yanit.yapi if yapi is not None else sonuc.yanit.metin)
     except (CevapGecersiz, OneriGecersiz, MetinGecersiz):
         return Uretilen(model=False, deger=None, etiket={**uretim.kural_etiketi(uretim.NEDEN_DOGRULAMA), "yeniden_kullanildi": False})
-    _kasa().set_value(anahtar, {"deger": deger, "saglayici": sonuc.yanit.saglayici, "model": sonuc.yanit.model}, expires_in_sec=SAKLAMA_SANIYE)
+    if not ekler:
+        _kasa().set_value(anahtar, {"deger": deger, "saglayici": sonuc.yanit.saglayici, "model": sonuc.yanit.model}, expires_in_sec=SAKLAMA_SANIYE)
     etiket = {**uretim.model_etiketi(), "yeniden_kullanildi": False, **_adlar(b, sonuc.yanit.saglayici, sonuc.yanit.model)}
     return Uretilen(model=True, deger=deger, etiket=etiket)
 

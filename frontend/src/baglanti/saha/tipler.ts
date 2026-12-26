@@ -63,6 +63,12 @@ export interface Taslak {
   /** Kartvizitteki alanlar. Telefon ve e-posta burada değildir. */
   kart: Alanlar;
   foto: { ad: string; veri: string } | null;
+  /** Karttan okunup alana yazılan değerler. Kişi alanı değiştirirse değer ayrılır ve işaret kalkar. */
+  okunan?: Record<string, string>;
+  /** Kartta okunan ama kurala uymayan alanlar. Kişi bu alanları elle yazar. */
+  kontrol?: string[];
+  /** Formda yeri olmayan kart bilgisi: adres ve internet adresi. */
+  kartEki?: string;
   /** Kişi benzer kaydı gördü ve yeni kayıt istedi. */
   mukerrerOnayi: boolean;
   /** Not alanında yazılı duran, daha eklenmemiş metin. */

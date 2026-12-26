@@ -458,6 +458,8 @@ paths:
     $ref: ./paths/yapay-zeka.yaml#/kullanim
   /yapay-zeka/gecisler:
     $ref: ./paths/yapay-zeka.yaml#/gecisler
+  /yapay-zeka/kartvizit:
+    $ref: ./paths/yapay-zeka.yaml#/kartvizit
 components:
   securitySchemes:
     frappeOturumu:
@@ -1495,3 +1497,11 @@ components:
       $ref: ./schemas/yapay-zeka.yaml#/YzGecis
     YzGecisler:
       $ref: ./schemas/yapay-zeka.yaml#/YzGecisler
+    YzKartvizitIstegi:
+      $ref: ./schemas/yapay-zeka.yaml#/YzKartvizitIstegi
+    YzKartvizitAlani:
+      $ref: ./schemas/yapay-zeka.yaml#/YzKartvizitAlani
+    YzKartvizitNedeni:
+      $ref: ./schemas/yapay-zeka.yaml#/YzKartvizitNedeni
+    YzKartvizit:
+      $ref: ./schemas/yapay-zeka.yaml#/YzKartvizit

@@ -301,12 +301,42 @@
   display: none;
 }
 
+/* Küçük resim ve iki düğme tek satırda durur. Alanlar aşağı kaymaz. */
+.fotografSatiri {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+}
+
+.fotografSatiri > :global(.ant-btn) {
+  flex: 1 1 auto;
+  padding-inline: var(--sp-bosluk-b2);
+}
+
 .onizleme {
-  inline-size: 100%;
-  max-block-size: 12rem;
+  flex: none;
+  inline-size: calc(var(--saha-dokunma) * 1.6);
+  block-size: var(--saha-dokunma);
   border-radius: var(--sp-yaricap-orta);
-  object-fit: contain;
+  object-fit: cover;
   background: var(--sp-renk-yuzey-ikincil);
+}
+
+.isaret {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: baseline;
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.isaret[data-isaret='kontrol'] {
+  color: var(--sp-durum-uyari-metin);
+}
+
+.dikey .kartEki {
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
 }
 
 /* --- Notlar --- */

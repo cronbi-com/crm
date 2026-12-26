@@ -32,3 +32,36 @@ export function useKayitliMusteriler(alan: 'telefon' | 'eposta', deger: string |
     retry: 1,
   });
 }
+
+/** Kart okuma bu sürede bitmezse bırakılır. Kişi bu sırada elle yazar. */
+const OKUMA_SURESI_MS = 30_000;
+
+/** Yapay zekâ bu sitede açık mı? Cevap gelene kadar kapalı sayılır. */
+export function useYapayZekaDurumu() {
+  return useQuery({
+    queryKey: ['yapay-zeka', 'durum'],
+    queryFn: async ({ signal }): Promise<Sema<'YzDurum'>> =>
+      dolu((await api.GET('/yapay-zeka/durum', { signal })).data),
+    retry: 1,
+    staleTime: 60_000,
+  });
+}
+
+/** Küçültülmüş fotoğrafı (data URL) okutur. Fotoğraf sorgu önbelleğinde saklanmaz. */
+export async function kartviziOku(veri: string, sinyal: AbortSignal): Promise<Sema<'YzKartvizit'>> {
+  // `AbortSignal.any` eski iPhone'larda yoktur. İki neden tek denetleyicide birleşir.
+  const istek = new AbortController();
+  const kes = () => istek.abort();
+  const zaman = setTimeout(kes, OKUMA_SURESI_MS);
+  sinyal.addEventListener('abort', kes);
+  try {
+    const { data } = await api.POST('/yapay-zeka/kartvizit', {
+      body: { foto: veri.slice(veri.indexOf(',') + 1) },
+      signal: istek.signal,
+    });
+    return dolu(data);
+  } finally {
+    clearTimeout(zaman);
+    sinyal.removeEventListener('abort', kes);
+  }
+}

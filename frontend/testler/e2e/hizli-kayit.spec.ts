@@ -252,6 +252,108 @@ test('büyük fotoğraf küçülür ve kayda eklenir', async ({ page }) => {
   await expect(page.getByText('kartvizit.jpg').first()).toBeVisible();
 });
 
+const KART = {
+  ad: 'Ege',
+  soyad: 'Kartlı',
+  unvan: 'Satın Alma Müdürü',
+  kurum: 'Kart Firması',
+  telefonlar: ['+90 555 999 88 77'],
+  eposta: 'ege@ornek.test',
+  adres: 'İstoç 5. Ada No 12, İstanbul',
+  site: 'kart.ornek.test',
+};
+
+/** Örnek API kartı okumaz. Test kendi cevabını aynı modüle yazar. */
+async function kartCevabi(page: Page, cevap: Partial<typeof KART> & { kontrol?: string[] }) {
+  await page.evaluate(async (c) => {
+    const yol = '/src/baglanti/api/mock/kartvizit.ts';
+    const modul = (await import(yol)) as { kartvizitCevabiSec: (c: unknown) => void };
+    modul.kartvizitCevabiSec(c);
+  }, cevap);
+}
+
+/** Konum bilgisi taşıyan bir JPEG. Bilgi EXIF bölümündedir. */
+async function konumluFotograf(page: Page): Promise<Buffer> {
+  const jpeg = await page.evaluate(() => {
+    const tuval = document.createElement('canvas');
+    tuval.width = 900;
+    tuval.height = 520;
+    const kalem = tuval.getContext('2d');
+    if (kalem) {
+      kalem.fillStyle = '#ffffff';
+      kalem.fillRect(0, 0, 900, 520);
+      kalem.fillStyle = '#222222';
+      kalem.font = '48px sans-serif';
+      kalem.fillText('Ege Kartlı', 60, 120);
+      kalem.fillText('Kart Firması', 60, 200);
+    }
+    return tuval.toDataURL('image/jpeg').split(',')[1] ?? '';
+  });
+  const ham = Buffer.from(jpeg, 'base64');
+  const exif = Buffer.from('Exif\0\0II*\0\x08\0\0\0\0\0\0\0\0\0GizliKonum', 'latin1');
+  const boy = Buffer.alloc(2);
+  boy.writeUInt16BE(exif.length + 2);
+  return Buffer.concat([ham.subarray(0, 2), Buffer.from([0xff, 0xe1]), boy, exif, ham.subarray(2)]);
+}
+
+test('320 × 480: kart okunur, boş alanlar dolar ve kişi görüp kaydeder', async ({ page }) => {
+  await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+  await kartCevabi(page, KART);
+  await numara(page).pressSequentially('5550102030');
+  await dugme(page, 'Devam edin').click();
+  await expect(page.getByText(/yapay zekâ hizmetine gider/)).toBeVisible();
+  await page.getByRole('textbox', { name: /Firma/ }).fill('Benim Yazdığım');
+  const buffer = await konumluFotograf(page);
+  expect(buffer.toString('latin1')).toContain('GizliKonum');
+  const secim = page.waitForEvent('filechooser');
+  await dugme(page, /Kartvizitin fotoğrafını çekin/).click();
+  await (await secim).setFiles({ name: 'kart.jpg', mimeType: 'image/jpeg', buffer });
+
+  const ad = page.getByRole('textbox', { name: 'Ad ve soyad' });
+  await expect(ad).toHaveValue('Ege Kartlı');
+  await expect(page.getByRole('textbox', { name: 'Görevi' })).toHaveValue('Satın Alma Müdürü');
+  await expect(page.getByRole('textbox', { name: 'E-posta' })).toHaveValue('ege@ornek.test');
+  await expect(page.getByRole('textbox', { name: /Firma/ })).toHaveValue('Benim Yazdığım');
+  await expect(page.getByText('Kart okundu. Dolan alanları kontrol edin.')).toBeVisible();
+  await expect(page.getByText('Karttan okundu.')).toHaveCount(3);
+  // Giden fotoğraf yeniden çizilir. Konum bilgisi cihazdan çıkmaz.
+  const saklanan = await page.evaluate(() => {
+    const taslak = Object.entries(window.localStorage).find(([a]) => a.startsWith('sp:saha:'));
+    return (JSON.parse(taslak?.[1] ?? '{}') as { taslak: { foto: { veri: string } } }).taslak.foto
+      .veri;
+  });
+  const giden = Buffer.from(saklanan.split(',')[1] ?? '', 'base64').toString('latin1');
+  expect(giden).not.toContain('GizliKonum');
+  await yerlesimiDenetle(page);
+  await sahaOlculeri(page);
+  await axeDenetle(page);
+  expect(await anaDugmeSayisi(page)).toBe(1);
+  await goruntude(page, 'Müşteriyi kaydedin');
+
+  await dugme(page, 'Bunları nota ekleyin').click();
+  await dugme(page, 'Müşteriyi kaydedin').click();
+  await soru(page, 'Ne konuştunuz?');
+  await expect(page.getByRole('textbox', { name: 'Notunuz' })).toHaveValue(
+    'İstoç 5. Ada No 12, İstanbul, kart.ornek.test',
+  );
+});
+
+test('örnek veride kart okunmuş gibi görünmez, elle giriş sürer', async ({ page }) => {
+  await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+  await numara(page).pressSequentially('5550102030');
+  await dugme(page, 'Devam edin').click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'kart.jpg',
+    mimeType: 'image/jpeg',
+    buffer: await konumluFotograf(page),
+  });
+  await expect(page.getByText('Örnek veride kart okunmaz. Bilgileri elle yazın.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Ad ve soyad' })).toHaveValue('');
+  await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Deniz Örnek');
+  await dugme(page, 'Müşteriyi kaydedin').click();
+  await soru(page, 'Ne konuştunuz?');
+});
+
 test('masaüstünde akış yalnız klavyeyle biter', async ({ page, browserName }) => {
   // Safari düğmelere Tab ile gitmez. Alt (Option) ile Tab bütün öğeleri gezer.
   const ileri = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
