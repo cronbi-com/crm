@@ -743,12 +743,17 @@ export function useTeklifOnizlemeSorgusu(firsatKodu: string, alanlar: FormVerisi
   });
 }
 
-export function useTeklifEkle(firsatKodu: string) {
+/** Yeni teklif kaydeder. Teklif kopyaysa `kaynakTeklif` kaynağının kodudur. */
+export function useTeklifEkle(firsatKodu: string, kaynakTeklif?: string) {
   const istemci = useQueryClient();
   return useMutation({
     mutationFn: async (alanlar: FormVerisi): Promise<Teklif> => {
       const { data } = await api.POST('/crm/teklifler', {
-        body: { firsat_kodu: firsatKodu, alanlar },
+        body: {
+          firsat_kodu: firsatKodu,
+          alanlar,
+          ...(kaynakTeklif ? { kaynak_teklif: kaynakTeklif } : {}),
+        },
       });
       return dolu(data);
     },
@@ -761,6 +766,38 @@ export function useTeklifGuncelle(kod: string) {
   return useMutation({
     mutationFn: async (istek: Sema<'CrmTeklifGuncelleme'>): Promise<Teklif> => {
       const { data } = await api.PATCH('/crm/teklifler/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTeklif(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Taslak teklifin kalemlerini değiştirir. Tutarları sunucu yeniden hesaplar. */
+export function useTeklifDuzenle(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmTeklifDuzenleme'>): Promise<Teklif> => {
+      const { data } = await api.PUT('/crm/teklifler/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTeklif(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Kabul edilen teklifle fırsatın tutarını ve aşamasını tek istekte değiştirir. */
+export function useTeklifFirsataIsle(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmTeklifFirsataIsleme'>): Promise<Teklif> => {
+      const { data } = await api.POST('/crm/teklifler/{kod}/firsata-isle', {
         params: { path: { kod } },
         body: istek,
       });
@@ -1171,6 +1208,23 @@ export function useAcikTeklifSorgusu(belirtec: string) {
     // Belge önbellekte bekletilmez. Sayfa her açılışta sunucuya sorar.
     staleTime: 0,
     gcTime: 0,
+  });
+}
+
+/** Müşterinin onayı. Oturum istemez. Yanıt açık teklifin yeni hâlidir. */
+export function useAcikTeklifOnayi(belirtec: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (belgeSurumu: string): Promise<AcikTeklif> => {
+      const { data } = await api.POST('/teklif-baglantisi/{belirtec}/onay', {
+        params: { path: { belirtec } },
+        body: { belge_surumu: belgeSurumu },
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.acikTeklif(belirtec), yeni),
+    // Belge o arada değiştiyse müşteri yeni belgeyi görür.
+    onError: () => istemci.invalidateQueries({ queryKey: sorguAnahtari.acikTeklif(belirtec) }),
   });
 }
 

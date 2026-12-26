@@ -1473,8 +1473,11 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `/crm/destek/huni` | `crm/destek.py` | Destek taleplerinin durum hunisi. |
 | `GET`, `POST /crm/urunler` ve `PATCH /crm/urunler/{kod}` | `crm/urun.py` | Projenin ürün kataloğu. Projedeki herkes okur. Sahip ve operasyon ekler, düzenler, kapatır ve açar. |
 | `POST`, `DELETE /crm/teklifler/{kod}/baglanti` | `crm/teklif_baglantisi.py` | Teklifin web bağlantısını oluşturur ve iptal eder. |
-| `GET /teklif-baglantisi/{belirtec}` | `crm/teklif_baglantisi.py` | Uygulamanın kendi önizleme sayfası teklif belgesini okur. |
-| `GET /teklif/{belirtec}` | `crm/teklif_baglantisi.py` | Müşteri teklif belgesini oturum açmadan sayfa olarak görür. |
+| `PUT /crm/teklifler/{kod}` | `crm/teklif_islemleri.py` | Taslak teklifi düzenler. |
+| `POST /crm/teklifler/{kod}/firsata-isle` | `crm/teklif_islemleri.py` | Kabul edilen teklifle fırsatın tutarını ve aşamasını birlikte yazar. |
+| `GET /teklif-baglantisi/{belirtec}` ve `POST /teklif-baglantisi/{belirtec}/onay` | `crm/teklif_onayi.py` | Uygulamanın kendi önizleme sayfası teklif belgesini okur ve onay adımını dener. |
+| `GET /teklif/{belirtec}` | `crm/teklif_onayi.py` | Müşteri teklif belgesini oturum açmadan sayfa olarak görür. |
+| `GET`, `POST /teklif/{belirtec}/onay` | `crm/teklif_onayi.py` | Müşteri toplamı görür ve teklifi onaylar. |
 | `POST`, `DELETE /crm/adaylar/{kod}/randevu-baglantisi` | `crm/randevu.py` | Adayın randevu bağlantısını oluşturur ve iptal eder. |
 | `GET`, `POST /randevu/{belirtec}` | `crm/randevu.py` | Müşteri boş saatleri oturum açmadan görür ve bir saat seçer. |
 | `GET /randevu/{belirtec}.ics` | `crm/randevu.py` | Müşterinin takvimine ekleyeceği dosya. |
@@ -1517,7 +1520,8 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 - Gerekçe şudur: sözleşme bağlantıyı teklif kaydında yeniden gösterir. Yalnız özet saklansaydı bağlantı yeniden gösterilemezdi.
 - Bağlantının son günü teklifin geçerlilik günüdür. Bu gün yoksa bağlantı 30 gün çalışır. Son gün dahildir.
 - Bilinmeyen, süresi dolan ve iptal edilen bağlantı aynı 404 `baglanti-gecersiz` yanıtını alır.
-- Açık yanıt yalnız `belge_html` ve `cumle` alanlarını taşır. Belge, bağlantı oluşturulurken saklanan belgedir.
+- Açık yanıt yalnız `belge_html`, `cumle` ve `onay` alanlarını taşır. Belge, bağlantı oluşturulurken saklanan belgedir.
+- Kullanıcı paylaşılan taslağı düzenlerse saklanan belge ve son gün de yenilenir. Adres aynı kalır.
 - Açık ucu Frappe'nin istek sınırlayıcısı korur: bir adres bir dakikada en çok 30 istek gönderir. Fazlası 429 `cok-istek` alır.
 - Sözleşmede 429 yanıtı yazmaz. Bu yanıt sunucunun ekidir.
 - Müşterinin sayfasını backend çizer. Adres şöyledir: `https://<alan adı>/api/method/sales_partner_core.rest.yonlendir?yol=teklif/<belirtec>`.
@@ -1534,6 +1538,21 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 docker compose exec -T backend bench --site sales-partner.localhost \
   set-config sp_on_yuz_adresi https://ornek-on-yuz.test
 ```
+
+#### Müşterinin teklif onayı
+
+Kod `crm/teklif_onayi.py` dosyasındadır.
+
+- Müşteri önce belgeyi görür. Belgenin altındaki düğme onay sayfasını açar. Onay sayfasındaki düğme teklifi onaylar.
+- Yalnız `POST` isteği onay sayılır. E-posta önizleme robotunun `GET` isteği teklifi değiştirmez.
+- Onay isteği müşterinin okuduğu belgenin özetini taşır. Belge o arada değiştiyse yanıt 409 `teklif-degisti` olur.
+- Onay önce teklifi, sonra bağlantıyı kilitler. Aynı anda gelen ikinci istek yeni kayıt yazmaz.
+- İptal edilen ve süresi dolan bağlantı 404 alır. Okuma ve onay aynı istek sınırına girer.
+- CRM ekibinden biri müşterinin yerine onaylayamaz ve 403 `ekip-onaylayamaz` alır.
+- Sayfanın ilk açılması ve onay fırsatın sorumlusuna bildirilir. Ekibin ve bilinen robotların isteği açılma sayılmaz.
+- Açılmanın yalnız zamanı saklanır. Müşterinin adresi ve cihazı saklanmaz.
+- Onay fırsatı değiştirmez. Sorumlu, teklif sayfasındaki düğmeyle fırsatı kazanıldı yapar.
+- Fırsatın tutarına teklifin KDV hariç lira tutarı yazılır. Hakediş de fırsatın tutarından hesaplanır.
 
 ### Müşterinin randevu bağlantısı
 

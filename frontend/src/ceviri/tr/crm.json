@@ -60,6 +60,14 @@
       "baslik": "Teklif",
       "soru": "Bu teklifte ne var, durumu ne?"
     },
+    "crm-teklif-duzenle": {
+      "baslik": "Teklifi düzenle",
+      "soru": "Taslak teklifte neyi değiştireceğim?"
+    },
+    "crm-teklif-kopyala": {
+      "baslik": "Teklifi kopyala",
+      "soru": "Yeni teklif eskisinden nasıl farklı olacak?"
+    },
     "crm-eposta-aday": {
       "baslik": "Tanıtım e-postası",
       "soru": "Bu adaya ne yazıyorum?"
@@ -1014,7 +1022,26 @@
     "baglantiKopyalandi": "Bağlantıyı kopyaladınız. Bağlantıyı müşteriye gönderebilirsiniz.",
     "baglantiKopyalanamadi": "Bağlantı kopyalanamadı. Adresi aşağıdan elle kopyalayın.",
     "baglantiIptalEdildi": "Bağlantıyı iptal ettiniz. Eski bağlantı artık açılmaz.",
-    "baglantiOrnekVeri": "Örnek veri: Bu bağlantı yalnız bu sekmede çalışır. Sayfa yenilenince bağlantı silinir."
+    "baglantiOrnekVeri": "Örnek veri: Bu bağlantı yalnız bu sekmede çalışır. Sayfa yenilenince bağlantı silinir.",
+    "baglantiAcilmadi": "Müşteri bu sayfayı henüz açmadı.",
+    "duzenle": "Teklifi düzenleyin",
+    "kopyala": "Kopyalayın ve değiştirin",
+    "degisiklikleriKaydet": "Değişiklikleri kaydedin",
+    "kopyayiKaydet": "Yeni teklifi kaydedin",
+    "duzenlenemez": "Yalnız taslak teklif düzenlenir. Bu teklifi kopyalayın ve kopyayı değiştirin.",
+    "kopyaBilgisi": "Bu form {{kod}} numaralı teklifin kopyasıdır. Kaydedince eski teklif değişmez.",
+    "guncelFiyat": "Fiyatlar ürün listesinden bugünkü hâliyle gelir.",
+    "kapananUrun": "Kapanan ürün bu teklife eklenemez. Boş satırda yeni ürün seçin.",
+    "kaynak": "Kaynak teklifi açın: {{kod}}",
+    "oneri": {
+      "baslik": "Bu fırsatı kazandınız mı?",
+      "fark": "Müşteri teklifi kabul etti. Fırsatın tutarı {{eski}}. Teklifin KDV hariç tutarı {{yeni}}.",
+      "ayni": "Müşteri teklifi kabul etti. Fırsatın tutarı teklifle aynı: {{yeni}}.",
+      "aciklama": "Düğmeye basmazsanız fırsat değişmez.",
+      "guncelle": "Tutarı güncelleyin ve fırsatı kazanıldı yapın",
+      "kazan": "Fırsatı kazanıldı yapın",
+      "oldu": "Fırsatı kazanıldı yaptınız. Fırsatın tutarı {{tutar}} oldu."
+    }
   },
   "eposta": {
     "hazirla": "Tanıtım e-postası hazırlayın",
@@ -1568,7 +1595,12 @@
     "buyut": "Belgeyi büyütmek için ekranı iki parmağınızla açın.",
     "gecersizBaslik": "Bu bağlantı çalışmıyor.",
     "gecersizAciklama": "Teklifi gönderen kişiden yeni bağlantı isteyin.",
-    "hataBaslik": "Teklifi şu an gösteremiyoruz."
+    "hataBaslik": "Teklifi şu an gösteremiyoruz.",
+    "onayBolumu": "Teklifin onayı",
+    "onayla": "Teklifi onaylayın",
+    "onaySorusu": "Bu teklifi onaylıyor musunuz?",
+    "onayliyorum": "Evet, teklifi onaylıyorum",
+    "vazgec": "Vazgeçin"
   },
   "baglanti": {
     "ornekVeri": "Bu ekran örnek veriyle çalışır. Gerçek hesabınıza bağlanmaz.",

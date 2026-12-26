@@ -61,9 +61,8 @@ describe('Fırsat sayfasının üst kartı', () => {
 
   it('sıradaki aşama kazanma ise düğmeyi bir kez çizer ve tek dokunuşla kazanır', async () => {
     ac('FRS-0003');
-    const dugmeler = await screen.findAllByRole('button', { name: 'Kazanıldı yapın' });
-    expect(dugmeler).toHaveLength(1);
-    await userEvent.click(dugmeler[0]!);
+    // Aynı adda ikinci bir düğme olsaydı bu sorgu hata verirdi.
+    await userEvent.click(await screen.findByRole('button', { name: 'Kazanıldı yapın' }));
     expect(await screen.findByText('Bu fırsatı kazandınız.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kaybedildi yapın' })).toBeNull();
   });

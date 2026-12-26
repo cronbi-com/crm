@@ -279,10 +279,9 @@ test.describe('CRM 320 piksel: fırsatlar', () => {
     ).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
     await page.getByRole('button', { name: 'Fırsatı “Teklif” aşamasına taşıyın' }).click();
-    const asamaBolumu = page.getByRole('region', { name: 'Satış aşaması' });
-    await expect(asamaBolumu.getByRole('status')).toHaveText(
-      'Fırsatı “Teklif” aşamasına taşıdınız.',
-    );
+    const kart = page.getByRole('region', { name: 'Demirtaş Lojistik başlangıç paketi' });
+    await expect(kart.getByRole('list', { name: 'Satış aşaması' })).toBeVisible();
+    await expect(kart.getByRole('status')).toHaveText('Fırsatı “Teklif” aşamasına taşıdınız.');
     await expect(
       page.getByRole('button', { name: 'Fırsatı “Pazarlık” aşamasına taşıyın' }),
     ).toBeVisible();
@@ -850,7 +849,7 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
     await expect(page.locator('h1')).toHaveText('Yeni teklif');
     await expect(page.getByText('Ürün seçince hesap burada görünür.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Satır ekleyin' }).click();
+    // İlk kalem satırı hazır gelir.
     await page.getByRole('combobox', { name: 'Ürün' }).click();
     await secenek(page, 'Mağaza paketi \\(yıllık\\)').click();
     await page.getByRole('spinbutton', { name: 'Miktar' }).fill('2');
@@ -906,7 +905,6 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
 
   test('kalem silinince eski hesap ekranda kalmaz', async ({ page }) => {
     await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
-    await page.getByRole('button', { name: 'Satır ekleyin' }).click();
     await page.getByRole('combobox', { name: 'Ürün' }).click();
     await secenek(page, 'Başlangıç paketi \\(yıllık\\)').click();
     await expect(page.getByRole('status').filter({ hasText: 'Teklifin genel toplamı' })).toHaveText(
@@ -1176,7 +1174,6 @@ test.describe('CRM 320 piksel: e-posta', () => {
   test('taslak teklif e-postayla gönderilir ve teklif gönderildi olur', async ({ page }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
-    await page.getByRole('button', { name: 'Satır ekleyin' }).click();
     await page.getByRole('combobox', { name: 'Ürün' }).click();
     await secenek(page, 'Başlangıç paketi \\(yıllık\\)').click();
     await page.getByRole('button', { name: 'Teklifi kaydedin' }).click();
@@ -3207,8 +3204,9 @@ test.describe('CRM 320 piksel: ürünler', () => {
     // Segika'nın örnek fırsatı FRS-5001 kodludur. Segika'nın örnek kodları 5001'den başlar.
     await ac(page, segika('/crm/firsatlar/FRS-5001/teklif'), { rol: 'ortak' });
     // Üç kalem de on özellikli pakettir. Böylece belgenin hesap sayfası uzar.
+    // İlk satır hazır gelir.
     for (let sira = 0; sira < 3; sira += 1) {
-      await page.getByRole('button', { name: 'Satır ekleyin' }).click();
+      if (sira > 0) await page.getByRole('button', { name: 'Satır ekleyin' }).click();
       await page.getByRole('combobox', { name: 'Ürün' }).nth(sira).click();
       // Segika'nın kataloğunda üç ürün vardır. Üçü de açılan listede çizilir. Paket doğrudan seçilir.
       // Ok tuşuyla inmek yük altında yanlış ürünü seçebiliyordu. Tıklama bu yarışı kaldırır.

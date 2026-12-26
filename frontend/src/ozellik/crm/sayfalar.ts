@@ -20,6 +20,9 @@ export const SAYFA_YUKLEYICILERI: Readonly<Record<string, SayfaYukleyici>> = {
   'crm-mukerrerler': () => import('./mukerrerler/MukerrerlerSayfasi'),
   'crm-teklif-yeni': () => import('./teklifler/YeniTeklifSayfasi'),
   'crm-teklif': () => import('./teklifler/TeklifSayfasi'),
+  // Düzenleme ve kopyalama aynı formu kullanır. Hangi işin yapılacağını adres belirler.
+  'crm-teklif-duzenle': () => import('./teklifler/TeklifDuzenleSayfasi'),
+  'crm-teklif-kopyala': () => import('./teklifler/TeklifDuzenleSayfasi'),
   'crm-eposta-aday': () => import('./eposta/EpostaSayfasi'),
   'crm-eposta-firsat': () => import('./eposta/EpostaSayfasi'),
   'crm-eposta-teklif': () => import('./eposta/EpostaSayfasi'),

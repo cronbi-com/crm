@@ -243,6 +243,20 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ornekYol: '/crm/teklifler/TKL-0001',
   },
   {
+    kimlik: 'crm-teklif-duzenle',
+    yol: '/crm/teklifler/$teklifKodu/duzenle',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/teklifler/TKL-0001/duzenle',
+  },
+  {
+    kimlik: 'crm-teklif-kopyala',
+    yol: '/crm/teklifler/$teklifKodu/kopyala',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/teklifler/TKL-0001/kopyala',
+  },
+  {
     kimlik: 'crm-raporlar',
     yol: '/crm/raporlar',
     ozellik: 'crm',

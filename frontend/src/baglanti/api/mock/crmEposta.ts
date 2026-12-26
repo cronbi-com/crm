@@ -62,7 +62,7 @@ const DOVIZ = {
   USD: new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'USD' }),
   EUR: new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'EUR' }),
 };
-const para = (deger: number, birim: Sema<'CrmParaBirimi'>) =>
+export const para = (deger: number, birim: Sema<'CrmParaBirimi'>) =>
   birim === 'TRY' ? kurussuzTutarMetni(deger) : DOVIZ[birim].format(deger);
 const yuzde = (oran: number) => `%${String(Math.round(oran * 10_000) / 100).replace('.', ',')}`;
 

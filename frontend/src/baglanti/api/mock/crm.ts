@@ -673,6 +673,9 @@ function hareketSirasi(
   return y.h.tarih.localeCompare(x.h.tarih) || y.sira - x.sira;
 }
 
+/** Müşterinin açık teklif sayfasında verdiği onayın işareti. */
+export const MUSTERI_TEKLIF_ONAYI = 'musteri-onayi';
+
 /** Olayın cümlesi. Olayı oturumdaki kişi yaptıysa cümle "siz" ile kurulur. */
 function hareketCumlesi(b: Baglam, h: HareketKaydi): string {
   const siz = sizMi(b, { yapan: h.yapan_kodu, personel_eposta: h.personel_eposta });
@@ -703,6 +706,7 @@ function hareketCumlesi(b: Baglam, h: HareketKaydi): string {
     case 'donusum':
       return siz ? 'Adayı fırsata dönüştürdünüz.' : `${ad} adayı fırsata dönüştürdü.`;
     case 'teklif':
+      if (ek === MUSTERI_TEKLIF_ONAYI) return 'Müşteri teklifi web sayfasından onayladı.';
       return siz ? 'Teklif hazırladınız.' : `${ad} teklif hazırladı.`;
     case 'dosya':
       return siz ? 'Dosya eklediniz.' : `${ad} dosya ekledi.`;
@@ -1060,6 +1064,16 @@ export function denetimYaz(
   ne: string,
   kayit?: { kod: string; ad: string },
 ): void {
+  denetimSatiriYaz({ kimlik: kullaniciKimligi(b), ad: b.oturum.kullanici.ad }, eylem, ne, kayit);
+}
+
+/** Oturumu olmayan müşterinin işini de yazar. Örneğin müşteri teklifi açık sayfada onayladı. */
+export function denetimSatiriYaz(
+  yapan: { kimlik: string; ad: string },
+  eylem: DenetimEylemi,
+  ne: string,
+  kayit?: { kod: string; ad: string },
+): void {
   const bugunku = depo.denetim.filter((d) => d.zaman.startsWith(BUGUN)).length;
   depo.denetim.push({
     kod: sonrakiKod(
@@ -1067,10 +1081,10 @@ export function denetimYaz(
       depo.denetim.map((d) => d.kod),
     ),
     zaman: `${BUGUN}T${ikiHane(Math.min(23, 9 + Math.floor(bugunku / 60)))}:${ikiHane(bugunku % 60)}:00+03:00`,
-    yapan: kullaniciKimligi(b),
-    yapan_adi: b.oturum.kullanici.ad,
+    yapan: yapan.kimlik,
+    yapan_adi: yapan.ad,
     eylem,
-    cumle: `${b.oturum.kullanici.ad} ${ne}`,
+    cumle: `${yapan.ad} ${ne}`,
     kayit_kodu: kayit?.kod ?? null,
     kayit_adi: kayit?.ad ?? null,
   });

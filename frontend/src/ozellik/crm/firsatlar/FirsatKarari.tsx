@@ -116,20 +116,23 @@ export function FirsatKarari({
               </IkincilDugme>
             </div>
           ) : null}
-          <div className={ortak.asamaSecimi}>
-            <MarkaliSecim
-              etiket={t('crm:firsat.asamaEtiketi')}
-              value={firsat.asama}
-              disabled={model.asamaBekliyor}
-              onChange={(deger) => {
-                const secilen = model.asamaSecenekleri.find((s) => s.value === deger);
-                if (!secilen) return;
-                // Kaybedilen fırsatın nedeni sorulur. Neden seçilmeden aşama değişmez.
-                if (secilen.value === 'kaybedildi') kayipSor();
-                else model.asamaDegistir(secilen.value);
-              }}
-              options={model.asamaSecenekleri}
-            />
+          {/* Satır kutuyu içeriği kadar geniş tutar. Kutu masaüstünde bütün kartı kaplamaz. */}
+          <div className={ortak.eylemler}>
+            <div className={ortak.asamaSecimi}>
+              <MarkaliSecim
+                etiket={t('crm:firsat.asamaEtiketi')}
+                value={firsat.asama}
+                disabled={model.asamaBekliyor}
+                onChange={(deger) => {
+                  const secilen = model.asamaSecenekleri.find((s) => s.value === deger);
+                  if (!secilen) return;
+                  // Kaybedilen fırsatın nedeni sorulur. Neden seçilmeden aşama değişmez.
+                  if (secilen.value === 'kaybedildi') kayipSor();
+                  else model.asamaDegistir(secilen.value);
+                }}
+                options={model.asamaSecenekleri}
+              />
+            </div>
           </div>
         </>
       ) : null}

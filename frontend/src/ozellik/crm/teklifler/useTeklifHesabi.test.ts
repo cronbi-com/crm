@@ -3,7 +3,7 @@
  * Ürünü ve miktarı yazılmış kalemler hesap için gider. Tutar hesabı ön yüzde yapılmaz.
  */
 import { describe, expect, it } from 'vitest';
-import { hesaplanacakAlanlar } from './useYeniTeklif';
+import { hesaplanacakAlanlar } from './useTeklifHesabi';
 
 describe('hesaplanacakAlanlar', () => {
   it('form boşken ya da kalem yokken hesap istemez', () => {

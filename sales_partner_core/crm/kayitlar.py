@@ -136,6 +136,8 @@ def acik_mi(d: Depo, f: dict) -> bool:
 
 # Müşterinin yaptığı durum olayının işareti. İşaretten sonra randevunun günü ve saati yazar.
 MUSTERI_EKI = "musteri:"
+# Müşterinin açık teklif sayfasında verdiği onayın işareti. Olayı `teklif_onayi.py` yazar.
+MUSTERI_TEKLIF_ONAYI = "musteri-onayi"
 
 
 def hareket_cumlesi(d: Depo, h: dict) -> str:
@@ -155,6 +157,8 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
     if tur == "destek":
         cumle = DESTEK_CUMLELERI["cozuldu" if ek == "cozuldu" else "acildi"]
         return cumle[0] if siz else f"{ad} {cumle[1]}"
+    if tur == "teklif" and ek == MUSTERI_TEKLIF_ONAYI:
+        return "Müşteri teklifi web sayfasından onayladı."
     if tur == "durum" and ek.startswith(MUSTERI_EKI):
         # Müşterinin kendi bağlantısından aldığı randevu. Olayı `randevu.py` yazar. `yapan` kaydın satış temsilcisidir.
         return f"Müşteri {ek[len(MUSTERI_EKI):]} için randevu aldı."
