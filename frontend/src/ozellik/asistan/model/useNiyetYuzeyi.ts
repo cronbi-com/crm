@@ -99,6 +99,8 @@ export interface NiyetYuzeyiModeli {
   oneriler: KipliOneri[];
   /** Öneri yanıtı geldiyse ya da gelemediyse doğrudur. Panelin boyu bundan sonra kendiliğinden uzamaz. */
   onerilerYerlesti: boolean;
+  /** Öneriler ve son açılan kayıtlar yerleştiyse doğrudur. Altlarındaki içerik artık aşağı kaymaz. */
+  icerikYerlesti: boolean;
   oneriSec: (oneri: KipliOneri) => Promise<void>;
   konusmalar: KonusmaOgesi[];
   aktifKonusma: string;
@@ -284,7 +286,9 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
         : (gonderilenKayitlar.data ?? null)
       : null;
 
-  const bakilanlar = useSonBakilanKayitlar(oturum !== null && portArar);
+  const bakilanlarSorulur = oturum !== null && portArar;
+  const bakilanlar = useSonBakilanKayitlar(bakilanlarSorulur);
+  const onerilerYerlesti = !onerilerSorgusu.isPending || onerilerSorgusu.failureCount > 0;
   // Kutu boşken son açılan kayıtlar görünür. Süren konuşmanın önüne geçmez.
   const bakilanGorunur =
     metin.trim() === '' && (araKipi ? aramaSorgusu === null : mesajlar.length === 0);
@@ -425,7 +429,10 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
     aramaSorgusu,
     geriBildirim: port.geriBildirim ? (b) => port.geriBildirim?.(b) ?? Promise.resolve() : null,
     oneriler,
-    onerilerYerlesti: !onerilerSorgusu.isPending || onerilerSorgusu.failureCount > 0,
+    onerilerYerlesti,
+    icerikYerlesti:
+      onerilerYerlesti &&
+      (!bakilanlarSorulur || !bakilanlar.isPending || bakilanlar.failureCount > 0),
     oneriSec,
     konusmalar: (depoBuOturumun ? konusmaYonetimi.konusmalar : []).map((k) => ({
       kimlik: k.kimlik,

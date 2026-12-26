@@ -3,23 +3,16 @@ import { useTranslation } from 'react-i18next';
 import stiller from './parcalar.module.css';
 
 /**
- * "Örnek asistan" etiketi. Örnek veri açıkken her asistan yüzeyinde görünür.
- * Asistanın canlı yapay zekâ olmadığını söyler.
+ * "Örnek asistan" satırı. Örnek veri açıkken her asistan yüzeyinde görünür.
+ * Asistanın canlı yapay zekâ olmadığını kullanıcı sormadan önce söyler.
  */
-export function OrnekAsistanEtiketi({ ornekVeri }: { ornekVeri: boolean }) {
+export function OrnekAsistanEtiketi() {
   const { t } = useTranslation();
   return (
-    <div className={stiller.etiketKutusu}>
-      {ornekVeri ? (
-        <>
-          <p className={stiller.etiket}>
-            <ExperimentOutlined aria-hidden />
-            <span>{t('asistan:etiket.ornek')}</span>
-          </p>
-          <p className={stiller.etiketAciklama}>{t('asistan:etiket.ornekAciklama')}</p>
-        </>
-      ) : null}
-      <p className={stiller.etiketAciklama}>{t('asistan:etiket.yalnizTaslak')}</p>
-    </div>
+    <p className={stiller.etiket}>
+      <ExperimentOutlined aria-hidden />
+      <span className={stiller.etiketAdi}>{t('asistan:etiket.ornek')}</span>
+      <span>{t('asistan:etiket.kisa')}</span>
+    </p>
   );
 }
