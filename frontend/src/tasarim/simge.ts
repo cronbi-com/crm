@@ -18,6 +18,7 @@ export { CalendarPlusIcon } from '@phosphor-icons/react/dist/csr/CalendarPlus';
 export { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 export { ChatCircleIcon } from '@phosphor-icons/react/dist/csr/ChatCircle';
 export { ChatTextIcon } from '@phosphor-icons/react/dist/csr/ChatText';
+export { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 export { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 export { CheckSquareIcon } from '@phosphor-icons/react/dist/csr/CheckSquare';
 export { CircleIcon } from '@phosphor-icons/react/dist/csr/Circle';
