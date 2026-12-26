@@ -48,6 +48,8 @@ CRM_OKUMA_UCLARI = (
     ("crm/sayim", {"liste": "aday"}),
     ("crm/sayim", {"liste": "kurum"}),
     ("crm/rapor", None),
+    ("crm/rapor", {"donem": "bu-ay"}),
+    ("crm/rapor/temsilciler", None),
     ("crm/zaman-cizelgesi", None),
     ("crm/mukerrerler", None),
     ("crm/teklifler", None),

@@ -913,7 +913,55 @@
     "gor": "Mükerrer kayıtları görün"
   },
   "rapor": {
+    "suzgec": {
+      "baslik": "Raporu süzün",
+      "donem": "Dönem",
+      "donemler": {
+        "hepsi": "Bütün tarihler",
+        "bugun": "Bugün",
+        "bu-hafta": "Bu hafta",
+        "gecen-hafta": "Geçen hafta",
+        "bu-ay": "Bu ay",
+        "gecen-ay": "Geçen ay",
+        "aralik": "Kendi tarihlerim"
+      },
+      "baslangic": "İlk gün",
+      "bitis": "Son gün",
+      "gunSecin": "İlk günü ve son günü seçin. Rapor sonra değişir.",
+      "siraYanlis": "Son gün ilk günden önce olamaz. Son günü yeniden seçin.",
+      "temsilci": "Satış temsilcisi",
+      "butunTemsilciler": "Bütün temsilciler",
+      "aralik": "Rapor {{baslangic}} gününden {{bitis}} gününe kadardır.",
+      "acikAciklama": "Açık fırsatlar ve satış tahmini her zaman bugünkü durumu gösterir."
+    },
+    "temsilci": {
+      "baslik": "Temsilcilerin işleri",
+      "aciklama": "Sayıya basınca o sayıyı oluşturan kayıtlar açılır.",
+      "bugunAciklama": "Geciken görev ve hiç aranmamış aday sayısı bugünkü durumdur.",
+      "ad": "Temsilci",
+      "olcut": {
+        "arama": "Arama",
+        "eposta": "E-posta",
+        "gorusme": "Görüşme ve not",
+        "biten-gorev": "Biten görev",
+        "geciken-gorev": "Geciken görev",
+        "aranmamis-aday": "Hiç aranmamış aday"
+      },
+      "sayiAdi": "{{ad}}, {{olcut}}: {{sayi}}. Kayıtları açın",
+      "issizler": "{{sayi}} temsilcinin bu dönemde işi yok.",
+      "issizleriAcin": "Bu temsilcileri de gösterin",
+      "bos": "Bu dönemde temsilcilerin işi yok.",
+      "pencere": "{{ad}}: {{olcut}}",
+      "toplam": "Bu sayıda {{sayi}} kayıt var.",
+      "sinir": "Listede ilk {{sayi}} kayıt durur. Daha azını görmek için dönemi kısaltın.",
+      "kayitYok": "Bu sayıda kayıt yok."
+    },
     "ozet": {
+      "temsilciBaslik": "Seçtiğiniz temsilcinin satış hattı",
+      "temsilciAcik": "Temsilcinin {{sayi}} açık fırsatı var.",
+      "temsilciAcikYok": "Temsilcinin açık fırsatı yok.",
+      "temsilciKazanma": "Temsilci kapanan fırsatların {{oran}} kadarını kazandı.",
+      "temsilciKapananYok": "Temsilcinin kapanan fırsatı yok.",
       "baslik": "Satış hattınızın özeti",
       "projeBaslik": "Projenin satış hattı",
       "acik": "{{sayi}} açık fırsatınız var.",

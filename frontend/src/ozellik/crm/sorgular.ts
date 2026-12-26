@@ -702,14 +702,61 @@ export function useBirlestir() {
   });
 }
 
-export function useRaporSorgusu(etkin = true) {
+/** Raporun tarih aralığı ve temsilcisi. Dönemi güne sunucu çevirir. */
+export interface RaporSuzgeci {
+  donem?: RaporDonemi;
+  baslangic?: string;
+  bitis?: string;
+  sorumlu?: string;
+}
+export type RaporDonemi = 'bugun' | 'bu-hafta' | 'gecen-hafta' | 'bu-ay' | 'gecen-ay';
+export type TemsilciOlcutu = Sema<'CrmTemsilciOlcutu'>;
+export type TemsilciSatiri = Sema<'CrmTemsilciSatiri'>;
+
+/** Süzgeç değişince eski rapor ekranda kalır. Ekran boşalıp yeniden dolmaz. */
+export function useRaporSorgusu(etkin = true, suzgec: RaporSuzgeci = {}) {
   return useQuery({
-    queryKey: sorguAnahtari.crmRapor(),
+    queryKey: sorguAnahtari.crmRapor(suzgec),
     queryFn: async ({ signal }): Promise<Rapor> => {
-      const { data } = await api.GET('/crm/rapor', { signal });
+      const { data } = await api.GET('/crm/rapor', { params: { query: suzgec }, signal });
       return dolu(data);
     },
     enabled: etkin,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useRaporTemsilcileriSorgusu(suzgec: RaporSuzgeci, etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmRaporTemsilcileri(suzgec),
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/crm/rapor/temsilciler', {
+        params: { query: suzgec },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: etkin,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Bir sayının arkasındaki kayıtlar. Pencere açılınca istenir. */
+export function useTemsilciKayitlariSorgusu(
+  olcut: TemsilciOlcutu | null,
+  sorumlu: string,
+  suzgec: RaporSuzgeci,
+) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmRaporTemsilciKayitlari({ ...suzgec, olcut, sorumlu }),
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/crm/rapor/temsilci-kayitlari', {
+        params: { query: { ...suzgec, olcut: olcut ?? 'arama', sorumlu } },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: olcut !== null && sorumlu.length > 0,
   });
 }
 

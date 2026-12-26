@@ -1208,7 +1208,37 @@ rapor:
     tags:
       - crm
     summary: Satış raporunu getirir.
-    description: Hat değerini, satış tahminini, sorumlu performansını ve kayıp nedenlerini döner.
+    description: >-
+      Hat değerini, satış tahminini, sorumlu performansını ve kayıp nedenlerini döner.
+      Tarih aralığı kapanan fırsatları ve aday konularını süzer. Açık fırsatlar ve tahmin bugünkü durumdur.
+    parameters:
+      - name: donem
+        in: query
+        required: false
+        description: Hazır dönem. Baslangic ve bitis ile birlikte gönderilmez.
+        schema:
+          type: string
+          enum: [bugun, bu-hafta, gecen-hafta, bu-ay, gecen-ay]
+      - name: baslangic
+        in: query
+        required: false
+        description: Aralığın ilk günü. Bitis ile birlikte gönderilir.
+        schema:
+          type: string
+          format: date
+      - name: bitis
+        in: query
+        required: false
+        description: Aralığın son günü. Baslangic ile birlikte gönderilir.
+        schema:
+          type: string
+          format: date
+      - name: sorumlu
+        in: query
+        required: false
+        description: Satış temsilcisinin kodu. Kullanıcı temsilciyi göremiyorsa 404 döner.
+        schema:
+          type: string
     responses:
       '200':
         description: Başarılı yanıt.

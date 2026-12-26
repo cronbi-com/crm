@@ -1988,9 +1988,49 @@ export interface paths {
     };
     /**
      * Satış raporunu getirir.
-     * @description Hat değerini, satış tahminini, sorumlu performansını ve kayıp nedenlerini döner.
+     * @description Hat değerini, satış tahminini, sorumlu performansını ve kayıp nedenlerini döner. Tarih aralığı kapanan fırsatları ve aday konularını süzer. Açık fırsatlar ve tahmin bugünkü durumdur.
      */
     get: operations['crmRaporGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/rapor/temsilciler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Temsilci başına iş sayılarını getirir.
+     * @description Aramayı, e-postayı, görüşmeyi ve notu işi yapan kişi alır. Görevi ve adayı kaydın sorumlusu alır. Tarih aralığı geciken görevi ve hiç aranmamış adayı değiştirmez. Bu iki sayı bugünkü durumdur. Ortak yalnız kendini, ağ lideri ekibini, yönetim ekibi projesini görür.
+     */
+    get: operations['crmRaporTemsilcileriGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/rapor/temsilci-kayitlari': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bir temsilci sayısının arkasındaki kayıtları getirir.
+     * @description Sayı ile liste aynı kurala uyar. En çok 200 kayıt gelir. Toplam ayrıca yazar.
+     */
+    get: operations['crmRaporTemsilciKayitlariGetir'];
     put?: never;
     post?: never;
     delete?: never;
@@ -6979,8 +7019,81 @@ export interface components {
       firsat_sayisi: number;
       toplam_tutar: components['schemas']['Tutar'];
     };
+    /** @description Raporun ilk ve son günü. */
+    CrmRaporAraligi: {
+      baslangic: components['schemas']['Tarih'];
+      bitis: components['schemas']['Tarih'];
+    };
+    /** @description Bir satış temsilcisi. */
+    CrmTemsilci: {
+      /** @description Temsilcinin kodu. */
+      kod: string;
+      /** @description Temsilcinin adı. */
+      ad: string;
+    };
+    /**
+     * @description Temsilci raporundaki sayı.
+     * @enum {string}
+     */
+    CrmTemsilciOlcutu:
+      'arama' | 'eposta' | 'gorusme' | 'biten-gorev' | 'geciken-gorev' | 'aranmamis-aday';
+    /** @description Bir temsilcinin iş sayıları. */
+    CrmTemsilciSatiri: {
+      /** @description Temsilcinin kodu. */
+      kod: string;
+      /** @description Temsilcinin adı. */
+      ad: string;
+      /** @description Yaptığı telefon araması. */
+      arama_sayisi: number;
+      /** @description Gönderdiği e-posta. Gelen e-posta sayılmaz. */
+      eposta_sayisi: number;
+      /** @description Yaptığı toplantı ve ziyaret ile yazdığı not. */
+      gorusme_sayisi: number;
+      /** @description Kayıtlarında biten görev. */
+      biten_gorev_sayisi: number;
+      /** @description Kayıtlarında bugün geciken açık görev. */
+      geciken_gorev_sayisi: number;
+      /** @description Hiç arama kaydı olmayan açık aday. */
+      aranmamis_aday_sayisi: number;
+    };
+    /** @description Temsilcilerin iş sayıları. İşi olmayan temsilci de sıfırlarla gelir. */
+    CrmTemsilciRaporu: {
+      /** @description Seçilen aralık. Aralık seçilmediyse boştur. */
+      donem: components['schemas']['CrmRaporAraligi'] | null;
+      /** @description Raporda seçilebilen temsilciler. Alfabe sırasıyla gelir. */
+      secenekler: components['schemas']['CrmTemsilci'][];
+      temsilciler: components['schemas']['CrmTemsilciSatiri'][];
+    };
+    /** @description Bir sayının arkasındaki kayıt. */
+    CrmTemsilciKaydi: {
+      /**
+       * @description Kaydın türü.
+       * @enum {string}
+       */
+      kayit_turu: 'aday' | 'firsat' | 'kisi' | 'kurum';
+      /** @description Kaydın kodu. */
+      kayit_kodu: string;
+      /** @description Kaydın adı. */
+      kayit_adi: string;
+      /** @description Yapılan işin özeti, görevin adı ya da adayın kurumu. Boş olabilir. */
+      metin: string;
+      /** @description İşin, görevin ya da kaydın günü. */
+      tarih: components['schemas']['Tarih'] | null;
+    };
+    /** @description Bir temsilcinin bir sayısının arkasındaki kayıtlar. */
+    CrmTemsilciKayitlari: {
+      /** @description Seçilen aralık. Aralık seçilmediyse boştur. */
+      donem: components['schemas']['CrmRaporAraligi'] | null;
+      olcut: components['schemas']['CrmTemsilciOlcutu'];
+      sorumlu: components['schemas']['CrmTemsilci'];
+      /** @description Sayının kendisi. Listedeki satır sayısından büyük olabilir. */
+      toplam: number;
+      kayitlar: components['schemas']['CrmTemsilciKaydi'][];
+    };
     /** @description Satış raporu. Bütün sayıları, toplamları ve oranları sunucu hesaplar. */
     CrmRapor: {
+      /** @description Seçilen aralık. Aralık seçilmediyse boştur. */
+      donem: components['schemas']['CrmRaporAraligi'] | null;
       hat: components['schemas']['CrmRaporHatti'];
       /** @description Satış tahmini. Aylar sırayla gelir. */
       tahmin: components['schemas']['CrmTahminAyi'][];
@@ -12479,7 +12592,16 @@ export interface operations {
   };
   crmRaporGetir: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Hazır dönem. Baslangic ve bitis ile birlikte gönderilmez. */
+        donem?: 'bugun' | 'bu-hafta' | 'gecen-hafta' | 'bu-ay' | 'gecen-ay';
+        /** @description Aralığın ilk günü. Bitis ile birlikte gönderilir. */
+        baslangic?: string;
+        /** @description Aralığın son günü. Baslangic ile birlikte gönderilir. */
+        bitis?: string;
+        /** @description Satış temsilcisinin kodu. Kullanıcı temsilciyi göremiyorsa 404 döner. */
+        sorumlu?: string;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -12494,6 +12616,76 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmRapor'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmRaporTemsilcileriGetir: {
+    parameters: {
+      query?: {
+        /** @description Hazır dönem. Baslangic ve bitis ile birlikte gönderilmez. */
+        donem?: 'bugun' | 'bu-hafta' | 'gecen-hafta' | 'bu-ay' | 'gecen-ay';
+        /** @description Aralığın ilk günü. Bitis ile birlikte gönderilir. */
+        baslangic?: string;
+        /** @description Aralığın son günü. Baslangic ile birlikte gönderilir. */
+        bitis?: string;
+        /** @description Satış temsilcisinin kodu. Kullanıcı temsilciyi göremiyorsa 404 döner. */
+        sorumlu?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTemsilciRaporu'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmRaporTemsilciKayitlariGetir: {
+    parameters: {
+      query: {
+        /** @description Hangi sayının kayıtları isteniyor? */
+        olcut: components['schemas']['CrmTemsilciOlcutu'];
+        /** @description Satış temsilcisinin kodu. Kullanıcı temsilciyi göremiyorsa 404 döner. */
+        sorumlu: string;
+        /** @description Hazır dönem. Baslangic ve bitis ile birlikte gönderilmez. */
+        donem?: 'bugun' | 'bu-hafta' | 'gecen-hafta' | 'bu-ay' | 'gecen-ay';
+        /** @description Aralığın ilk günü. Bitis ile birlikte gönderilir. */
+        baslangic?: string;
+        /** @description Aralığın son günü. Baslangic ile birlikte gönderilir. */
+        bitis?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTemsilciKayitlari'];
         };
       };
       400: components['responses']['GecersizIstek'];

@@ -77,7 +77,9 @@ export const sorguAnahtari = {
   crmSema: (form: string) => ['crm', 'sema', form] as const,
   crmSorumlular: () => ['crm', 'sorumlular'] as const,
   crmMukerrerler: () => ['crm', 'mukerrerler'] as const,
-  crmRapor: () => ['crm', 'rapor'] as const,
+  crmRapor: (suzgec: object = {}) => ['crm', 'rapor', suzgec] as const,
+  crmRaporTemsilcileri: (suzgec: object = {}) => ['crm', 'rapor', 'temsilciler', suzgec] as const,
+  crmRaporTemsilciKayitlari: (suzgec: object) => ['crm', 'rapor', 'kayitlar', suzgec] as const,
   crmTeklifler: (firsat: string) => ['crm', 'teklifler', firsat] as const,
   crmTeklif: (kod: string) => ['crm', 'teklif', kod] as const,
   /** Teklif hesabı. Anahtar formun değerlerini taşır. Böylece eski hesap yeni değeri ezmez. */

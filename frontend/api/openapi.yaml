@@ -278,6 +278,10 @@ paths:
     $ref: ./paths/crm.yaml#/birlestir
   /crm/rapor:
     $ref: ./paths/crm.yaml#/rapor
+  /crm/rapor/temsilciler:
+    $ref: ./paths/crmRapor.yaml#/rapor_temsilciler
+  /crm/rapor/temsilci-kayitlari:
+    $ref: ./paths/crmRapor.yaml#/rapor_temsilci_kayitlari
   /crm/urunler:
     $ref: ./paths/crm.yaml#/urunler
   /crm/urunler/{kod}:
@@ -1047,6 +1051,20 @@ components:
       $ref: ./schemas/crm.yaml#/CrmSorumluPerformansi
     CrmKayipNedeniSatiri:
       $ref: ./schemas/crm.yaml#/CrmKayipNedeniSatiri
+    CrmRaporAraligi:
+      $ref: ./schemas/crmRapor.yaml#/CrmRaporAraligi
+    CrmTemsilci:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilci
+    CrmTemsilciOlcutu:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciOlcutu
+    CrmTemsilciSatiri:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciSatiri
+    CrmTemsilciRaporu:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciRaporu
+    CrmTemsilciKaydi:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKaydi
+    CrmTemsilciKayitlari:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKayitlari
     CrmRapor:
       $ref: ./schemas/crm.yaml#/CrmRapor
     CrmParaBirimi:

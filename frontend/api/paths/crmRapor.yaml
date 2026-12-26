@@ -1,0 +1,115 @@
+rapor_temsilciler:
+  get:
+    operationId: crmRaporTemsilcileriGetir
+    tags:
+      - crm
+    summary: Temsilci başına iş sayılarını getirir.
+    description: >-
+      Aramayı, e-postayı, görüşmeyi ve notu işi yapan kişi alır. Görevi ve adayı kaydın sorumlusu alır.
+      Tarih aralığı geciken görevi ve hiç aranmamış adayı değiştirmez. Bu iki sayı bugünkü durumdur.
+      Ortak yalnız kendini, ağ lideri ekibini, yönetim ekibi projesini görür.
+    parameters:
+      - name: donem
+        in: query
+        required: false
+        description: Hazır dönem. Baslangic ve bitis ile birlikte gönderilmez.
+        schema:
+          type: string
+          enum: [bugun, bu-hafta, gecen-hafta, bu-ay, gecen-ay]
+      - name: baslangic
+        in: query
+        required: false
+        description: Aralığın ilk günü. Bitis ile birlikte gönderilir.
+        schema:
+          type: string
+          format: date
+      - name: bitis
+        in: query
+        required: false
+        description: Aralığın son günü. Baslangic ile birlikte gönderilir.
+        schema:
+          type: string
+          format: date
+      - name: sorumlu
+        in: query
+        required: false
+        description: Satış temsilcisinin kodu. Kullanıcı temsilciyi göremiyorsa 404 döner.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTemsilciRaporu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+rapor_temsilci_kayitlari:
+  get:
+    operationId: crmRaporTemsilciKayitlariGetir
+    tags:
+      - crm
+    summary: Bir temsilci sayısının arkasındaki kayıtları getirir.
+    description: Sayı ile liste aynı kurala uyar. En çok 200 kayıt gelir. Toplam ayrıca yazar.
+    parameters:
+      - name: olcut
+        in: query
+        required: true
+        description: Hangi sayının kayıtları isteniyor?
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmTemsilciOlcutu
+      - name: sorumlu
+        in: query
+        required: true
+        description: Satış temsilcisinin kodu. Kullanıcı temsilciyi göremiyorsa 404 döner.
+        schema:
+          type: string
+      - name: donem
+        in: query
+        required: false
+        description: Hazır dönem. Baslangic ve bitis ile birlikte gönderilmez.
+        schema:
+          type: string
+          enum: [bugun, bu-hafta, gecen-hafta, bu-ay, gecen-ay]
+      - name: baslangic
+        in: query
+        required: false
+        description: Aralığın ilk günü. Bitis ile birlikte gönderilir.
+        schema:
+          type: string
+          format: date
+      - name: bitis
+        in: query
+        required: false
+        description: Aralığın son günü. Baslangic ile birlikte gönderilir.
+        schema:
+          type: string
+          format: date
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTemsilciKayitlari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi

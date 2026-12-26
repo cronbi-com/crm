@@ -9,7 +9,7 @@ import type { PostaIletisi } from './crmBaglantiVeri';
 import type { GrupBilgisi, Gruplar } from './durumGruplari';
 import type { Proje, Sema } from './tipler';
 
-type KayitTuru = Sema<'CrmKayitTuru'>;
+export type KayitTuru = Sema<'CrmKayitTuru'>;
 
 /** Örnek veride adayların ve fırsatların sahibi olan ortaklar. */
 const A = 'istoc-cozum-05';

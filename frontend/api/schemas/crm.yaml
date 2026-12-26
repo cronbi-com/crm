@@ -1791,12 +1791,18 @@ CrmRapor:
   type: object
   description: Satış raporu. Bütün sayıları, toplamları ve oranları sunucu hesaplar.
   required:
+    - donem
     - hat
     - tahmin
     - sorumlular
     - kayip_nedenleri
     - aday_konulari
   properties:
+    donem:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmRaporAraligi
+        - type: 'null'
+      description: Seçilen aralık. Aralık seçilmediyse boştur.
     hat:
       $ref: ../openapi.yaml#/components/schemas/CrmRaporHatti
     tahmin:

@@ -37,6 +37,7 @@ from sales_partner_core.crm import (
     takvim_bildirimi,
     teklif,
     teklif_baglantisi,
+    temsilci_raporu,
     urun,
     yonetim,
 )
@@ -422,7 +423,13 @@ YOLLAR = [
     ("GET", r"crm/aday-hunisi", uc(gorunum.aday_hunisi)),
     ("GET", r"crm/sayim", uc(gorunum.sayim, sorgu=("liste",))),
     ("GET", r"crm/liste-hunisi", uc(gorunum.liste_hunisi, sorgu=("liste",))),
-    ("GET", r"crm/rapor", uc(gorunum.rapor)),
+    ("GET", r"crm/rapor", uc(gorunum.rapor, sorgu=("donem", "baslangic", "bitis", "sorumlu"))),
+    ("GET", r"crm/rapor/temsilciler", uc(temsilci_raporu.temsilciler, sorgu=("donem", "baslangic", "bitis", "sorumlu"))),
+    (
+        "GET",
+        r"crm/rapor/temsilci-kayitlari",
+        uc(temsilci_raporu.temsilci_kayitlari, sorgu=("olcut", "sorumlu", "donem", "baslangic", "bitis")),
+    ),
     # Müşteri ile kurumun eşleşmesi. Bağ iki yönde de okunur.
     ("GET", rf"crm/kurumlar/{KOD}/musteriler", uc(musteri_eslesme.kurumun_musterileri)),
     ("GET", rf"musteriler/{KOD}/kurum", uc(musteri_eslesme.musterinin_kurumu)),

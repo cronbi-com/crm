@@ -2101,6 +2101,23 @@ Eşleşme kuralı `crm/musteri_eslesme.py` dosyasındadır:
 
 Kullanıcı görmediği kurum ya da müşteri için 404 alır. Eşleşen öteki kaydı görmüyorsa yanıtta bağ yazmaz.
 
+### Satış raporunun aralığı ve temsilci sayıları
+
+| Uç | Sorgu | Yanıt |
+|---|---|---|
+| `GET /crm/rapor` | `donem` ya da `baslangic` ile `bitis`, `sorumlu` | Satış raporu ve okunan aralık |
+| `GET /crm/rapor/temsilciler` | Aynı sorgu | Temsilci başına altı sayı ve seçilebilen temsilciler |
+| `GET /crm/rapor/temsilci-kayitlari` | Aynı sorgu ve `olcut`, `sorumlu` zorunlu | Sayının arkasındaki kayıtlar, en çok 200 satır |
+
+Kurallar `crm/temsilci_raporu.py` dosyasındadır:
+
+- `donem` şu değerleri alır: `bugun`, `bu-hafta`, `gecen-hafta`, `bu-ay`, `gecen-ay`.
+- Aramayı, giden e-postayı, görüşmeyi ve notu işi yapan kişi alır. Gelen e-posta sayılmaz.
+- Görevi ve adayı kaydın satış temsilcisi alır.
+- Aralık geciken görevi ve hiç aranmamış adayı değiştirmez. Bu iki sayı bugünkü durumdur.
+- Aralık açık fırsatları ve satış tahminini de değiştirmez. Kapanan fırsatı kapandığı güne göre süzer.
+- Ortak kendini, ağ lideri ekibini, yönetim ekibi projesini görür. Görülmeyen temsilci 404 döner.
+
 ### CRM'in sınırları
 
 - Örnek destek talepleri ön yüzün güncel örnek verisinden farklıdır. Davranış aynıdır, kayıtlar farklıdır.
