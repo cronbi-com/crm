@@ -1,0 +1,55 @@
+/* Adayın telefondaki kısa kartı. Boşluk kısalır. Yazı ve dokunma alanı küçülmez. */
+
+.kart {
+  padding: var(--sp-bosluk-b3);
+}
+
+.govde {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+/* Solda bilgi, sağda düğme. Satır sığmazsa düğme alta iner ve sağda kalır. */
+.satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+
+/* Düğmeler, kartın görünmez bağlantısının üstünde durur. */
+.satir > :is(a, button) {
+  position: relative;
+  z-index: 1;
+  margin-inline-start: auto;
+}
+
+.kimlik {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+
+/* Gecikme kalın yazar. Bilgi yalnız renge dayanmaz: cümle de gecikmeyi söyler. */
+.gecikti {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/*
+ * Durum ile "Durum seçin" düğmesi 320 pikselde aynı satıra sığar. Bunun için etiketin simgesi çizilmez.
+ * Durumu etiketin yazısı söyler. Simge yalnız süstür.
+ */
+.durum {
+  flex: 1 1 7.5rem;
+  min-inline-size: 0;
+}
+
+.durum :global(.anticon) {
+  display: none;
+}

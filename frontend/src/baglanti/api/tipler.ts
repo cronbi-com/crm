@@ -6367,6 +6367,8 @@ export interface components {
       siradaki_is_tarihi: components['schemas']['Tarih'] | null;
       /** @description Sıradaki işin bugüne göre yeri. İş yoksa boştur. */
       siradaki_is_zamani: components['schemas']['CrmIsZamani'] | null;
+      /** @description Sıradaki iş kaç gün gecikti? İş yoksa ya da gecikmediyse boştur. */
+      siradaki_is_gecikme_gunu?: number | null;
       surum: components['schemas']['CrmSurum'];
       /** @description Adayla ilgilenen sorumlunun adı. */
       sahip_adi: string;
@@ -6660,6 +6662,8 @@ export interface components {
       siradaki_is_tarihi: components['schemas']['Tarih'] | null;
       /** @description Sıradaki işin bugüne göre yeri. İş yoksa boştur. */
       siradaki_is_zamani: components['schemas']['CrmIsZamani'] | null;
+      /** @description Sıradaki iş kaç gün gecikti? İş yoksa ya da gecikmediyse boştur. */
+      siradaki_is_gecikme_gunu?: number | null;
       surum: components['schemas']['CrmSurum'];
       /** @description Müşterinin ihtiyacı. Bilinmiyorsa boştur. */
       ihtiyac: string | null;

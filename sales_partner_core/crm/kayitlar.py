@@ -12,6 +12,7 @@ Sunucunun kuralları şunlardır:
 İşlevler işlemi kesinleştirmez. İsteği Frappe kesinleştirir. Hata olursa yönlendirici geri alır.
 """
 
+import datetime
 import html
 import re
 
@@ -67,6 +68,12 @@ def zaman(d: Depo, tarih: str) -> str:
     return "bugun" if tarih == d.bugun else "sonra"
 
 
+def gecikme_gunu(d: Depo, tarih: str) -> int | None:
+    """İşin günü kaç gün önce geçti? Gecikmeyen işte `None` döner."""
+    gun_sayisi = (datetime.date.fromisoformat(d.bugun) - datetime.date.fromisoformat(tarih)).days
+    return gun_sayisi if gun_sayisi > 0 else None
+
+
 # --- Okuma: satırlar -----------------------------------------------------------
 
 
@@ -83,6 +90,7 @@ def siradaki_is(d: Depo, tur: str, kod: str) -> dict:
         "siradaki_is": ilk["baslik"] if ilk else None,
         "siradaki_is_tarihi": ilk["bitis_tarihi"] if ilk else None,
         "siradaki_is_zamani": zaman(d, ilk["bitis_tarihi"]) if ilk else None,
+        "siradaki_is_gecikme_gunu": gecikme_gunu(d, ilk["bitis_tarihi"]) if ilk else None,
     }
 
 

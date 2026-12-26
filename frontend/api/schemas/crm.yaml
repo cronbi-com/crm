@@ -129,6 +129,12 @@ CrmAday:
         - $ref: ../openapi.yaml#/components/schemas/CrmIsZamani
         - type: 'null'
       description: Sıradaki işin bugüne göre yeri. İş yoksa boştur.
+    siradaki_is_gecikme_gunu:
+      type:
+        - integer
+        - 'null'
+      minimum: 1
+      description: Sıradaki iş kaç gün gecikti? İş yoksa ya da gecikmediyse boştur.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
     sahip_adi:
@@ -734,6 +740,12 @@ CrmFirsat:
         - $ref: ../openapi.yaml#/components/schemas/CrmIsZamani
         - type: 'null'
       description: Sıradaki işin bugüne göre yeri. İş yoksa boştur.
+    siradaki_is_gecikme_gunu:
+      type:
+        - integer
+        - 'null'
+      minimum: 1
+      description: Sıradaki iş kaç gün gecikti? İş yoksa ya da gecikmediyse boştur.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
     ihtiyac:

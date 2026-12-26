@@ -37,6 +37,8 @@ export interface AdayKarti {
   is: string | null;
   isZamani: IsZamani | null;
   isGunu: string | null;
+  /** İş kaç gün gecikti? Sayıyı sunucu verir. Gecikme yoksa `null`. */
+  gecikmeGunu: number | null;
   adres: string;
   /** Karttaki arama düğmesinin numarası. Kuralı sunucu uygular. */
   aramaTelefonu: string | null;
@@ -63,6 +65,7 @@ function kart(t: TFunction, aday: Aday): AdayKarti {
     is: aday.siradaki_is,
     isZamani: aday.siradaki_is_zamani,
     isGunu: aday.siradaki_is_tarihi,
+    gecikmeGunu: aday.siradaki_is_gecikme_gunu ?? null,
     adres: `${LISTE_ADRESI}/${aday.kod}`,
     aramaTelefonu: aday.arama_telefonu,
     surum: aday.surum,

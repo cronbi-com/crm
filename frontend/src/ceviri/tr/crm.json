@@ -183,6 +183,7 @@
     "yok": "Bu kayıtta açık görev yok.",
     "bugun": "Bu işin günü bugün.",
     "gecikti": "Bu iş gecikti. Günü {{tarih}} idi.",
+    "gecikmeGunu": "Bu iş {{gun}} gün gecikti.",
     "sonra": "Bu işin günü {{tarih}}."
   },
   "zaman": {
