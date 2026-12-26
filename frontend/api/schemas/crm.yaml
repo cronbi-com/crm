@@ -4328,6 +4328,69 @@ CrmIzinler:
       description: >-
         Kullanıcı ürün kataloğuna ürün ekleyebiliyor, ürünü değiştirebiliyor ve kapatabiliyorsa
         doğrudur. İşletme sahibi ve operasyon rolü için doğrudur.
+CrmAnlikBildirim:
+  type: object
+  description: Kullanıcının anlık bildirim durumu.
+  required: [hazir, acik_anahtar, cihazlar, cumle]
+  properties:
+    hazir:
+      type: boolean
+      description: Sitenin imza anahtarı kurulu mu? Kurulum anahtarı kendisi üretir.
+    acik_anahtar:
+      type: [string, 'null']
+      description: Tarayıcının abonelik için istediği açık anahtar. Gizli değildir.
+    cihazlar:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmAnlikCihaz
+    cumle:
+      type: string
+      description: Durumu söyleyen cümle.
+CrmAnlikCihaz:
+  type: object
+  description: Kullanıcının anlık bildirim açtığı bir telefon ya da bilgisayar.
+  required: [kod, ad, eklendi]
+  properties:
+    kod:
+      type: string
+      description: Bildirim adresinin SHA-256 özeti. Tarayıcı kendi cihazını bununla tanır.
+    ad:
+      type: string
+      description: Cihazın adı. Örneğin “iPhone, Safari”.
+    eklendi:
+      type: string
+      format: date
+      description: Cihazın eklendiği gün.
+CrmAnlikCihazEkleme:
+  type: object
+  description: Tarayıcının verdiği abonelik bilgisi.
+  required: [adres, acik_anahtar, gizli, cihaz_adi]
+  properties:
+    adres:
+      type: string
+      maxLength: 1000
+      description: Bildirim servisinin bu tarayıcı için verdiği gizli adres.
+    acik_anahtar:
+      type: string
+      description: Tarayıcının `p256dh` anahtarı.
+    gizli:
+      type: string
+      description: Tarayıcının `auth` değeri.
+    cihaz_adi:
+      type: string
+      maxLength: 80
+      description: Listede yazan ad.
+CrmAnlikDeneme:
+  type: object
+  description: Deneme bildiriminin sonucu.
+  required: [gonderildi, cumle]
+  properties:
+    gonderildi:
+      type: boolean
+      description: Bildirim servisi iletiyi aldı mı?
+    cumle:
+      type: string
+      description: Sonucu söyleyen cümle.
 CrmTelefonTakvimi:
   type: object
   description: Kullanıcının telefon takvimi. Adres yalnız sahibine döner.

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, type ReactNode } from 'react';
+import { cihaziBirak } from '../anlikBildirim/esitleme';
 import type { GirisBilgisi, Oturum, OturumPortu } from './port';
 import { oturumPortu } from './secim';
 
@@ -64,7 +65,11 @@ export function useCikisYap() {
   const port = useOturumPortu();
   const istemci = useQueryClient();
   return useMutation({
-    mutationFn: () => port.cikisYap(),
+    mutationFn: async () => {
+      // Oturum kapanınca bu istek gidemez. Bu yüzden cihaz çıkıştan önce bırakılır.
+      await cihaziBirak();
+      await port.cikisYap();
+    },
     onSuccess: () => {
       istemci.removeQueries({
         predicate: (sorgu) => sorgu.queryKey[0] !== OTURUM_SORGU_ANAHTARI[0],

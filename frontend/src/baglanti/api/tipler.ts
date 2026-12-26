@@ -2571,6 +2571,92 @@ export interface paths {
     patch: operations['crmOzelAlanGuncelle'];
     trace?: never;
   };
+  '/crm/anlik-bildirim': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının anlık bildirim açtığı cihazları getirir.
+     * @description Oturumu açık her kullanıcı yalnız kendi cihazlarını görür. Cihazın gizli adresi dönmez.
+     */
+    get: operations['crmAnlikBildirimGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/anlik-bildirim/cihazlar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Bu cihazda anlık bildirimi açar.
+     * @description Tarayıcının verdiği adresi ve anahtarı kaydeder. Aynı cihaz yeniden gelirse kayıt yenilenir. Cihaz başka kullanıcının üzerindeyse oturumdaki kullanıcıya geçer. Yalnız Apple, Google, Microsoft ve Mozilla bildirim servislerinin adresi kabul edilir. Kullanıcının en çok 10 cihazı olur.
+     */
+    post: operations['crmAnlikBildirimCihazAc'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/anlik-bildirim/cihazlar/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Cihazın kodu. Bildirim adresinin SHA-256 özetidir. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Cihazda anlık bildirimi kapatır.
+     * @description Cihaz zaten kayıtlı değilse uç yine başarılı döner. Başka kullanıcının cihazı silinmez.
+     */
+    delete: operations['crmAnlikBildirimCihazKapat'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/anlik-bildirim/cihazlar/{kod}/dene': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Cihazın kodu. Bildirim adresinin SHA-256 özetidir. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cihaza bir deneme bildirimi gönderir.
+     * @description Kullanıcı yalnız kendi cihazını dener. Yanıt, bildirim servisinin iletiyi alıp almadığını söyler.
+     */
+    post: operations['crmAnlikBildirimDene'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/bildirimler': {
     parameters: {
       query?: never;
@@ -8213,6 +8299,46 @@ export interface components {
       alanlar: components['schemas']['CrmFormVerisi'];
       surum: components['schemas']['CrmSurum'];
     };
+    /** @description Kullanıcının anlık bildirim durumu. */
+    CrmAnlikBildirim: {
+      /** @description Sitenin imza anahtarı kurulu mu? Kurulum anahtarı kendisi üretir. */
+      hazir: boolean;
+      /** @description Tarayıcının abonelik için istediği açık anahtar. Gizli değildir. */
+      acik_anahtar: string | null;
+      cihazlar: components['schemas']['CrmAnlikCihaz'][];
+      /** @description Durumu söyleyen cümle. */
+      cumle: string;
+    };
+    /** @description Kullanıcının anlık bildirim açtığı bir telefon ya da bilgisayar. */
+    CrmAnlikCihaz: {
+      /** @description Bildirim adresinin SHA-256 özeti. Tarayıcı kendi cihazını bununla tanır. */
+      kod: string;
+      /** @description Cihazın adı. Örneğin “iPhone, Safari”. */
+      ad: string;
+      /**
+       * Format: date
+       * @description Cihazın eklendiği gün.
+       */
+      eklendi: string;
+    };
+    /** @description Tarayıcının verdiği abonelik bilgisi. */
+    CrmAnlikCihazEkleme: {
+      /** @description Bildirim servisinin bu tarayıcı için verdiği gizli adres. */
+      adres: string;
+      /** @description Tarayıcının `p256dh` anahtarı. */
+      acik_anahtar: string;
+      /** @description Tarayıcının `auth` değeri. */
+      gizli: string;
+      /** @description Listede yazan ad. */
+      cihaz_adi: string;
+    };
+    /** @description Deneme bildiriminin sonucu. */
+    CrmAnlikDeneme: {
+      /** @description Bildirim servisi iletiyi aldı mı? */
+      gonderildi: boolean;
+      /** @description Sonucu söyleyen cümle. */
+      cumle: string;
+    };
     /** @description Kullanıcının telefon takvimi. Adres yalnız sahibine döner. */
     CrmTelefonTakvimi: {
       /** @description Takvim açık mı? */
@@ -13601,6 +13727,114 @@ export interface operations {
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
       409: components['responses']['Cakisma'];
+    };
+  };
+  crmAnlikBildirimGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAnlikBildirim'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmAnlikBildirimCihazAc: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmAnlikCihazEkleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAnlikBildirim'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmAnlikBildirimCihazKapat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Cihazın kodu. Bildirim adresinin SHA-256 özetidir. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAnlikBildirim'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmAnlikBildirimDene: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Cihazın kodu. Bildirim adresinin SHA-256 özetidir. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAnlikDeneme'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
     };
   };
   crmBildirimleriGetir: {

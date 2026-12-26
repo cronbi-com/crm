@@ -17,7 +17,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.model.naming import make_autoname
 
-from sales_partner_core.crm import erpnext_randevu
+from sales_partner_core.crm import anlik_bildirim, erpnext_randevu
 from sales_partner_core.crm.sabitler import ACILABILEN_TABLOLAR, KOD_ONEKLERI, VARSAYILAN_ESLEME
 
 MODUL = "Sales Partner Core"
@@ -382,6 +382,7 @@ def calistir() -> None:
     eposta_durumlarini_yaz()
     randevu_gruplarini_yaz()
     erpnext_randevu.eksikleri_ac()
+    anlik_bildirim.anahtari_kur()
 
 
 def randevu_gruplarini_yaz() -> None:

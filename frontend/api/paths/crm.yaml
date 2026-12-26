@@ -3605,6 +3605,139 @@ destek_huni:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+anlik_bildirim:
+  get:
+    operationId: crmAnlikBildirimGetir
+    tags:
+      - crm
+    summary: Kullanıcının anlık bildirim açtığı cihazları getirir.
+    description: >-
+      Oturumu açık her kullanıcı yalnız kendi cihazlarını görür. Cihazın gizli adresi dönmez.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAnlikBildirim
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+anlik_bildirim_cihazlari:
+  post:
+    operationId: crmAnlikBildirimCihazAc
+    tags:
+      - crm
+    summary: Bu cihazda anlık bildirimi açar.
+    description: >-
+      Tarayıcının verdiği adresi ve anahtarı kaydeder. Aynı cihaz yeniden gelirse kayıt yenilenir.
+      Cihaz başka kullanıcının üzerindeyse oturumdaki kullanıcıya geçer. Yalnız Apple, Google,
+      Microsoft ve Mozilla bildirim servislerinin adresi kabul edilir. Kullanıcının en çok 10 cihazı olur.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmAnlikCihazEkleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAnlikBildirim
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+anlik_bildirim_cihazi:
+  parameters:
+    - name: kod
+      in: path
+      required: true
+      description: Cihazın kodu. Bildirim adresinin SHA-256 özetidir.
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{64}$'
+  delete:
+    operationId: crmAnlikBildirimCihazKapat
+    tags:
+      - crm
+    summary: Cihazda anlık bildirimi kapatır.
+    description: >-
+      Cihaz zaten kayıtlı değilse uç yine başarılı döner. Başka kullanıcının cihazı silinmez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAnlikBildirim
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+anlik_bildirim_denemesi:
+  parameters:
+    - name: kod
+      in: path
+      required: true
+      description: Cihazın kodu. Bildirim adresinin SHA-256 özetidir.
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{64}$'
+  post:
+    operationId: crmAnlikBildirimDene
+    tags:
+      - crm
+    summary: Cihaza bir deneme bildirimi gönderir.
+    description: >-
+      Kullanıcı yalnız kendi cihazını dener. Yanıt, bildirim servisinin iletiyi alıp almadığını söyler.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAnlikDeneme
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 telefon_takvimi:
   get:
     operationId: crmTelefonTakvimiGetir

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Outlet } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCihazEsitleme } from '@/baglanti/anlikBildirim';
 import { OTURUM_SORGU_ANAHTARI, useOturum } from '@/baglanti/oturum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -94,6 +95,12 @@ function OturumKapisi({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Bu tarayıcının bildirimini oturumdaki kullanıcıya bağlar. Ekranda bir şey çizmez. */
+function CihazEsitleyici() {
+  useCihazEsitleme();
+  return null;
+}
+
 /**
  * Modülün kök düzeni. Uygulamanın kabuğu burada yoktur: yan menü, telefonun alt sekmeleri,
  * üst çubuk, asistan çubuğu ve çıkış düğmesi çizilmez. Kabuğu ev sahibi verir.
@@ -119,6 +126,7 @@ export function ModulKoku() {
       {ornekVeri ? <OrnekVeriSeridi /> : null}
       <div className={stiller.icerik}>
         <OturumKapisi>
+          <CihazEsitleyici />
           <Outlet />
           {/* Modülün üst çubuğu yoktur. Bağlantı sayfanın altında durur, kayıtları aşağı itmez. */}
           {seritler && masaustu ? (

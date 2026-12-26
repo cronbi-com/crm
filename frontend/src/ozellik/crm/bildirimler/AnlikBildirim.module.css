@@ -1,0 +1,20 @@
+/* Sıralı adımlar. Numara metnin solunda durur. */
+.adimlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b6);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Öteki cihaz satırı. Yer yetmezse düğme alt satıra iner. */
+.cihaz {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+}

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCihazEsitleme } from '@/baglanti/anlikBildirim';
 import { useOturum } from '@/baglanti/oturum';
 import { ortakKaydiGerekirMi, yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
 import { adresBul } from '@/uygulama/adresler';
@@ -50,6 +51,12 @@ function OturumKorumasi({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Bu tarayıcının bildirimini oturumdaki kullanıcıya bağlar. Ekranda bir şey çizmez. */
+function CihazEsitleyici() {
+  useCihazEsitleme();
+  return null;
+}
+
 /** Belge başlığını "Ekran adı | Satış Ortaklığı" biçiminde yazar. */
 function useBelgeBasligi(kimlik: string | null) {
   const { t } = useTranslation();
@@ -74,6 +81,7 @@ export function KokDuzen() {
         </AcikDuzen>
       ) : (
         <OturumKorumasi>
+          <CihazEsitleyici />
           <Kabuk>
             <Outlet />
           </Kabuk>

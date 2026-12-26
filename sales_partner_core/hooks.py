@@ -19,6 +19,9 @@ after_migrate = ["sales_partner_core.crm.kurulum.calistir"]
 # Aynı iş kurulumda da yapılır. Böylece alanlar ve kodlar ilk göç beklenmeden hazır olur.
 after_install = ["sales_partner_core.crm.kurulum.calistir"]
 
+# Kullanıcı çıkınca o tarayıcıya anlık bildirim gitmez.
+on_logout = ["sales_partner_core.crm.anlik_bildirim.oturum_kapandi"]
+
 # Test çalıştırıcısı testlerden önce ağ kilidini kurar: hiçbir test gerçek yapay zekâ sağlayıcısına gidemez.
 # Frappe bu kancayı yalnız `bench run-tests` komutunda okur. Web isteği ve arka plan işi bu kancayı çalıştırmaz.
 before_tests = ["sales_partner_core.yapay_zeka.cekirdek.sinama.ag_kilidini_kur"]

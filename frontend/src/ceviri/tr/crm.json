@@ -1232,6 +1232,33 @@
       "kisi": "kişi"
     }
   },
+  "anlik": {
+    "baslik": "Anlık bildirim",
+    "ne": "CRM kapalıyken de bildirim bu cihaza gelir.",
+    "kapali": "Anlık bildirim bu cihazda kapalı. Düğmeye basınca tarayıcı sizden izin ister.",
+    "acik": "Anlık bildirim bu cihazda açık.",
+    "ac": "Bu cihazda açın",
+    "kapat": "Bu cihazda kapatın",
+    "dene": "Deneme bildirimi gönderin",
+    "acildi": "Bu cihazda anlık bildirimi açtınız.",
+    "kaldirildi": "Cihazda anlık bildirimi kapattınız.",
+    "izinVerilmedi": "Tarayıcıda izin vermediniz. Bildirim açılmadı.",
+    "acilamadi": "Bildirim açılamadı. İnternet bağlantınızı denetleyin. Sonra yeniden deneyin.",
+    "engelli": "Bu tarayıcıda bildirim izni kapalı. Tarayıcının site ayarlarını açın. Bu siteye bildirim izni verin. Sonra sayfayı yenileyin.",
+    "destekYok": "Bu tarayıcı anlık bildirimi desteklemiyor. Sayfayı Chrome, Edge ya da Safari ile açın.",
+    "hazirDegil": "Anlık bildirim bu sitede henüz hazır değil. Yöneticinize haber verin.",
+    "otekiler": "Bildirim gelen öteki cihazlarınız",
+    "eklendi": "Bu cihazı {{gun}} günü eklediniz.",
+    "kaldir": "Kaldırın",
+    "kaldirAdi": "{{ad}} cihazını kaldırın",
+    "iphone": {
+      "baslik": "iPhone ve iPad önce bu sitenin ana ekrana eklenmesini ister.",
+      "adim1": "Safari’de paylaş düğmesine dokunun.",
+      "adim2": "“Ana Ekrana Ekle” seçeneğine dokunun.",
+      "adim3": "CRM’i ana ekrandaki simgeden açın.",
+      "adim4": "Bu sayfaya yeniden gelin ve bildirimi açın."
+    }
+  },
   "bildirim": {
     "aciklama": "Bildirimler yalnız bu ekranda görünür. E-posta ya da telefon bildirimi gitmez.",
     "okunmamisBasligi": "Okunmamış bildirimler",

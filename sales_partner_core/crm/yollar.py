@@ -16,6 +16,7 @@ from sales_partner_core.crm import (
     abonelik,
     aday_durumu,
     aktarim,
+    anlik_bildirim,
     arama,
     baglanti,
     bildirim,
@@ -475,6 +476,11 @@ YOLLAR = [
     ("GET", r"crm/bildirimler/sayi", uc(bildirim.bildirim_sayisi)),
     ("GET", r"crm/bildirimler", uc(bildirim.bildirim_listesi)),
     ("POST", r"crm/bildirimler/okundu", uc(bildirim.hepsini_okundu_yap)),
+    # Anlık bildirim. Kullanıcı yalnız kendi cihazlarını görür, açar ve kapatır.
+    ("GET", r"crm/anlik-bildirim", uc(anlik_bildirim.durum)),
+    ("POST", r"crm/anlik-bildirim/cihazlar", uc(anlik_bildirim.cihaz_ac, govdeli=True)),
+    ("DELETE", r"crm/anlik-bildirim/cihazlar/(?P<kod>[0-9a-f]{64})", uc(anlik_bildirim.cihaz_kapat)),
+    ("POST", r"crm/anlik-bildirim/cihazlar/(?P<kod>[0-9a-f]{64})/dene", uc(anlik_bildirim.dene)),
     ("PATCH", rf"crm/bildirimler/{KOD}", uc(bildirim.bildirim_guncelle, govdeli=True)),
     # Hesap bağlantıları: Gmail, Outlook, Google Takvim ve Microsoft Takvim. Kullanıcı yalnız kendi bağlantısını görür.
     ("GET", r"crm/telefon-takvimi", uc(takvim_aboneligi.durum)),

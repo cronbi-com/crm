@@ -330,6 +330,14 @@ paths:
     $ref: ./paths/crm.yaml#/ozel_alanlar
   /crm/ozel-alanlar/{anahtar}:
     $ref: ./paths/crm.yaml#/ozel_alan
+  /crm/anlik-bildirim:
+    $ref: ./paths/crm.yaml#/anlik_bildirim
+  /crm/anlik-bildirim/cihazlar:
+    $ref: ./paths/crm.yaml#/anlik_bildirim_cihazlari
+  /crm/anlik-bildirim/cihazlar/{kod}:
+    $ref: ./paths/crm.yaml#/anlik_bildirim_cihazi
+  /crm/anlik-bildirim/cihazlar/{kod}/dene:
+    $ref: ./paths/crm.yaml#/anlik_bildirim_denemesi
   /crm/bildirimler:
     $ref: ./paths/crm.yaml#/bildirimler
   /crm/bildirimler/okundu:
@@ -1257,6 +1265,14 @@ components:
       $ref: ./schemas/crm.yaml#/CrmOzelAlanGrubu
     CrmKisiGuncelleme:
       $ref: ./schemas/crm.yaml#/CrmKisiGuncelleme
+    CrmAnlikBildirim:
+      $ref: ./schemas/crm.yaml#/CrmAnlikBildirim
+    CrmAnlikCihaz:
+      $ref: ./schemas/crm.yaml#/CrmAnlikCihaz
+    CrmAnlikCihazEkleme:
+      $ref: ./schemas/crm.yaml#/CrmAnlikCihazEkleme
+    CrmAnlikDeneme:
+      $ref: ./schemas/crm.yaml#/CrmAnlikDeneme
     CrmTelefonTakvimi:
       $ref: ./schemas/crm.yaml#/CrmTelefonTakvimi
     CrmBaglantiTuru:

@@ -528,6 +528,8 @@ Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 | `SP CRM Teklif Baglantisi` | Teklifin müşteriyle paylaşılan web bağlantısı. Belirtecin özeti ve o günkü belge saklanır. |
 | `SP CRM Randevu Baglantisi` | Müşterinin randevu saatini seçtiği bağlantı. Belirtecin özeti ve son günü saklanır. |
 | `SP CRM Takvim Aboneligi` | Kullanıcının telefon takvimi için gizli adresi. Her kullanıcının en çok bir adresi vardır. |
+| `SP CRM Anlik Cihaz` | Kullanıcının anlık bildirim açtığı telefon ya da bilgisayar. Gizli adres şifreli saklanır. |
+| `SP CRM Anlik Anahtar` | Anlık bildirimi imzalayan anahtar. Kurulum bir kez üretir. |
 
 ### Neden kendi tablomuz var
 
@@ -554,6 +556,7 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | `SP CRM Teklif Baglantisi` | Eklendi | Frappe'nin paylaşım anahtarı (`Document Share Key`) belirteci düz metin saklar ve belgenin o günkü hâlini tutmaz. |
 | `SP CRM Randevu Baglantisi` | Eklendi | Bu tablo yalnız müşterinin gizli bağlantısını tutar. Randevunun kendisi ERPNext'in `Appointment` kaydıdır. |
 | `SP CRM Takvim Aboneligi` | Eklendi | Frappe'nin takvim çıktısı oturum ister. Telefonun takvim uygulaması oturum açamaz. |
+| `SP CRM Anlik Cihaz` ve `SP CRM Anlik Anahtar` | Eklendi | Frappe'nin anlık bildirimi dış bir aktarma sunucusu ister. Bu iki tablo bildirimi doğrudan tarayıcının servisine gönderir. |
 | `SP Rehber Kaydi` | Eklendi | CRM kişisi ile rehberdeki kaydı eşler. Frappe'nin kişi kaydı kullanıcı başına ayrı kimlik tutamaz. |
 | Posta kutusu ve takvim tablosu | Açılmadı | Bağlantı Frappe'nin `Connected App`, `Token Cache`, `Email Account`, `Google Calendar` ve `Event` kayıtlarıyla kurulur. |
 | Müşteri yanıtı tablosu | Açılmadı | Gelen e-posta Frappe'nin `Communication` kaydıdır. Olay `SP CRM Hareket`, bildirim `SP CRM Bildirim` tablosuna yazılır. |
@@ -1459,6 +1462,7 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | Uçlar | Dosya | Özet |
 |---|---|---|
 | `/crm/bildirimler` | `crm/bildirim.py` | Kullanıcı yalnız kendi bildirimini görür. Günü gelen görev hatırlatılır. |
+| `/crm/anlik-bildirim` | `crm/anlik_bildirim.py` | Kullanıcı telefonunda ve bilgisayarında anlık bildirimi kendisi açar. |
 | `/crm/ekler` | `crm/ekler.py` | Dosya en çok 10 MB olur. Yalnız izinli uzantılar kabul edilir. |
 | `/crm/ozel-alanlar` | `crm/ozel_alan.py` | İşletme sahibi aday, fırsat, kurum ya da kişi formuna alan ekler, düzenler, kapatır ve açar. |
 | `PATCH /crm/kurumlar/{kod}` ve `PATCH /crm/kisiler/{kod}` | `crm/kayitlar.py` | Kurumun ve kişinin bilgileri ile özel alanları düzenleme formuyla değişir. |
@@ -1753,6 +1757,13 @@ Bu bağlantıların hiçbiri gerçek Google ya da Microsoft hesabıyla denenmedi
 - Her görev bir kez hatırlatılır. Bunu `kaynak` alanı sağlar. Alan veritabanında tekildir. Örnek değer: `gorev:GRV-0001`.
 - İki okuma aynı anda gelirse ikisi de aynı hatırlatmayı yazmayı dener. Veritabanı ikinci yazıyı reddeder.
 - Uç bu reddi yutar ve isteği sürdürür. Hatırlatma bir kez yazılmış olur.
+- Anlık bildirim ücretli servis, üyelik ve yönetici ayarı istemez. Kurulum imza anahtarını kendisi üretir.
+- Backend dört servise istek gönderir. Bunlar Apple, Google, Microsoft ve Mozilla servisleridir.
+- Sunucunun güvenlik duvarı bu adreslere çıkışı kapatırsa bildirim gitmez. Deneme düğmesi bunu gösterir.
+- İçerik cihaza özel şifrelenir. Servis içeriği okuyamaz.
+- Kullanıcı çıkınca o tarayıcıya bildirim gitmez. Bunu `on_logout` kancası sağlar.
+- iPhone yalnız ana ekrana eklenen sitede anlık bildirim açar.
+- Hatırlatma kullanıcı CRM'i açınca üretilir. Bu yüzden görev günü gelince telefon kendiliğinden çalmaz.
 - Dosyanın baytları gizli `File` kaydında durur. Dosya yalnız `/crm/ekler/{kod}` ucundan indirilir.
 - Sunucu PDF dosyasını Frappe'nin betik denetiminden geçirir. Okunamayan PDF 400 `dosya-bozuk` döner.
 - Özel alanın değerleri kaydın `sp_ozel` alanında JSON olarak durur. Frappe'nin `Custom Field` kaydı kullanılmaz.
