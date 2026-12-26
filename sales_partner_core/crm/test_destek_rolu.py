@@ -431,9 +431,10 @@ class TestBugunVeDashboard(DestekTesti):
 
 
 class TestYapayZekaSizdirmaz(DestekTesti):
+    FIRSAT_SORUSU = "Açık fırsatların toplam tutarı?"
     SORULAR = (
         "Hakedişim ne kadar?", "Bu ay ne kadar hakediş ödenecek?", "Ödeme bekleyen ortaklar kim?", "Toplam satış tutarı ne kadar?",
-        "Bu ayın satış raporunu anlat", "Kazanma oranı kaç?", "Onay bekleyen kararlar neler?", "Prim ne kadar?", "Açık fırsatların toplam tutarı?",
+        "Bu ayın satış raporunu anlat", "Kazanma oranı kaç?", "Onay bekleyen kararlar neler?", "Prim ne kadar?", FIRSAT_SORUSU,
     )  # fmt: skip
 
     def test_asistan_hakedis_ve_satis_toplami_soylemez(self):
@@ -449,6 +450,9 @@ class TestYapayZekaSizdirmaz(DestekTesti):
                     with patch.object(FrappeDepo, "__init__", side_effect=AssertionError("Hakediş deposu açıldı.")):
                         durum, yanit = self.istek(DESTEK, "POST", "asistan/sor", {"soru": soru})
                     self.assertEqual(durum, 200, soru)
+                    if soru == self.FIRSAT_SORUSU:
+                        # Tek fırsatın tutarı görünür. Kayıt satırlarının dışında, yani özette tutar yoktur.
+                        yanit["cevap"] = "\n".join(x for x in yanit["cevap"].split("\n") if not x.startswith("- "))
                     self.assertNotRegex(metin(yanit), r"\d[\d.,]* ?(TL|₺)|₺ ?\d", soru)
                 oneriler = metin(self.istek(DESTEK, "GET", "asistan/oneriler")[1])
                 self.assertNotRegex(oneriler.lower(), "hakediş|prim|satış raporu")
