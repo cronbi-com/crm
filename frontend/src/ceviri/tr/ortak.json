@@ -105,5 +105,11 @@
       "yapay-zeka": "Yapay zekâ yazdı",
       "ornek": "Örnek veri"
     }
+  },
+  "yenileme": {
+    "cek": "Yenilemek için biraz daha çekin",
+    "birak": "Parmağınızı kaldırın, sayfa yenilensin",
+    "suruyor": "Sayfa yenileniyor",
+    "olmadi": "Sayfa yenilenemedi. İnternet bağlantınıza bakın ve yeniden çekin."
   }
 }
