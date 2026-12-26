@@ -29,16 +29,18 @@ from sales_partner_core.crm.kayitlar import (
     ad_bol,
     aday_alanlarini_dogrula,
     aday_olustur,
-    benzer_kayitlar,
     eposta_anahtari,
     gorunen_ad,
     hareket_yaz,
     kayit_alanlarini_dogrula,
     nesne,
+    sade,
+    secenekler,
     sorumlu_ekli_ad,
     temsilciler,
 )
 from sales_partner_core.crm.sabitler import ASAMA_ADLARI, KAYNAK_ADLARI
+from sales_partner_core.crm.sema import form_semasi
 from sales_partner_core.crm.yetki import yazma_izni
 
 # Dosyanın sınırları. Sınırlar CSV metninde de Excel'den gelen satır listesinde de aynıdır.
@@ -379,26 +381,58 @@ def tabloyu_oku(govde: dict) -> list[list[str]]:
 
 
 # --- Liste kuralları: aday, kişi ve kurum ---------------------------------------------
-# Her kural satırı denetler ve üç değer döner: `(durum, iz, sonuc)`.
+# Her kural satırı denetler ve üç değer döner: `(hata cümlesi, iz, alanlar)`.
 # Kural satırın temel alanlarını (`ham`) ve özel alan sütunlarından okunan değerleri (`ozel`) alır.
 # Form ikisini birlikte doğrular. Böylece zorunlu özel alan ve geçersiz değer formdaki cümleyle reddedilir.
-# `durum` "hatali", "mukerrer" ya da "yeni" olur. `iz` aynı kaydı dosyada ikinci kez yakalar.
-# `sonuc` hatalı satırda hata cümlesi, yeni satırda eklenecek alanlardır.
+# `iz` satırın karşılaştırma anahtarlarıdır. Aynı anahtar dosyada ya da kayıtlarda varsa satır eklenmez.
+# `ekle` açılan kaydın kodunu döner. Kayıt açılmadıysa `None` döner.
 
 
-def _aday_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str, list[str], object]:
+class KayitDizini:
+    """Kayıtlı müşterilerin karşılaştırma anahtarları. Her satır bütün kayıtları gezmez, anahtara bakar.
+
+    Dizin bir kez kurulur. `e:` e-postanın, `t:` telefonun, `a:` ad ile kurumun anahtarıdır.
+    Kural tek kayıt eklemedeki `benzer_kayitlar` kuralıdır. Kurumu yazılmamış iki adaş benzer sayılmaz.
+    """
+
+    def __init__(self, d: Depo, liste: str, sahip: str):
+        self.anahtarlar: set[str] = set()
+        self.kurumlar: dict[str, dict] = {}
+        if liste == "aday":
+            for a in d.adaylar:
+                self.anahtarlar.update(aday_anahtarlari(a))
+            for k in d.kisiler:
+                self.anahtarlar.update(aday_anahtarlari({"eposta": k["eposta"], "telefon": k["telefon"]}))
+        elif liste == "kisi":
+            for k in d.kisiler:
+                self.anahtarlar.update(kisi_anahtarlari(k["ad"], k["kurum_kodu"], k["eposta"]))
+            for k in d.kurumlar:
+                if k["_sahip"] == sahip:
+                    self.kurumlar.setdefault(sade_ad(k["ad"]), k)
+        else:
+            self.anahtarlar.update(sade_ad(k["ad"]) for k in d.kurumlar)
+
+
+def aday_anahtarlari(kayit: dict) -> list[str]:
+    eposta, telefon = eposta_anahtari(kayit.get("eposta")), sade(kayit.get("telefon"))
+    ad, kurum = sade(kayit.get("ad")), sade(kayit.get("kurum_adi"))
+    return [*([f"e:{eposta}"] if eposta else []), *([f"t:{telefon}"] if telefon else []), *([f"a:{ad}|{kurum}"] if kurum else [])]
+
+
+def kisi_anahtarlari(ad, kurum_kodu, eposta) -> list[str]:
+    # E-posta adresi Türkçe kurala göre küçültülmez. Türkçe kural "I" harfini "ı" yapar ve adres eşleşmez.
+    eposta = eposta_anahtari(eposta)
+    return [*([f"e:{eposta}"] if eposta else []), f"a:{sade_ad(ad)}|{kurum_kodu or ''}"]
+
+
+def _aday_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str | None, list[str], dict]:
     temsilci = {"sahip_kodu": baglam["temsilci"]} if baglam["temsilci"] else {}
-    alanlar, mesaj = aday_alanlarini_dogrula(d, {**ham, "kaynak": baglam["kaynak"], **temsilci, **ozel})
-    if mesaj:
-        return "hatali", [], mesaj
-    # Dosya içi tekrar e-postaya, e-posta yoksa ad ve kuruma bakar.
-    iz = [eposta_anahtari(ham["eposta"]) if ham.get("eposta") else sade_ad(f"{ham.get('ad', '')}|{ham.get('kurum_adi', '')}")]
-    return ("mukerrer" if benzer_kayitlar(d, alanlar) else "yeni"), iz, alanlar
+    alanlar, mesaj = aday_alanlarini_dogrula(d, {**ham, "kaynak": baglam["kaynak"], **temsilci, **ozel}, baglam["sema"])
+    return (mesaj, [], {}) if mesaj else (None, aday_anahtarlari(alanlar), alanlar)
 
 
-def _aday_ekle(d: Depo, alanlar: dict, baglam: dict) -> bool:
-    aday_olustur(d, alanlar)
-    return True
+def _aday_ekle(d: Depo, alanlar: dict, baglam: dict) -> str:
+    return aday_olustur(d, alanlar, bildir=not baglam.get("toplu")).sp_kod
 
 
 def _kurum_adlari(d: Depo, ad, baglam: dict) -> set[str]:
@@ -409,31 +443,23 @@ def _kurum_adlari(d: Depo, ad, baglam: dict) -> set[str]:
     return {sade_ad(ad), sade_ad(sorumlu_ekli_ad(ad or "", d.kisi_rehberi.kod(baglam["sahip"])))}
 
 
-def _kisi_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str, list[str], object]:
+def _kisi_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str | None, list[str], dict]:
     kurum_adi = ham.get("kurum_adi", "")
     temel = {a: v for a, v in ham.items() if a != "kurum_adi"}
-    alanlar, mesaj = kayit_alanlarini_dogrula(d, "kisi-duzenle", {**temel, **ozel})
+    alanlar, mesaj = kayit_alanlarini_dogrula(d, "kisi-duzenle", {**temel, **ozel}, baglam["sema"])
     if mesaj:
-        return "hatali", [], mesaj
+        return mesaj, [], {}
     # Kurum, kişinin satış temsilcisinin kurumlarında adıyla aranır.
-    adlar = _kurum_adlari(d, kurum_adi, baglam)
-    kurum = next((k for k in d.kurumlar if k["_sahip"] == baglam["sahip"] and sade_ad(k["ad"]) in adlar), None)
+    kurumlar = baglam["dizin"].kurumlar
+    kurum = next((kurumlar[ad] for ad in _kurum_adlari(d, kurum_adi, baglam) if ad in kurumlar), None) if kurum_adi else None
     if kurum_adi and not kurum:
-        return "hatali", [], f"“{kurum_adi}” adlı kurum kayıtlı değil. Önce kurumu ekleyin."
-    # E-posta adresi Türkçe kurala göre küçültülmez. Türkçe kural "I" harfini "ı" yapar ve adres eşleşmez.
-    eposta = eposta_anahtari(ham.get("eposta"))
-    ad_ve_kurum = f"{sade_ad(ham.get('ad'))}|{kurum['kod'] if kurum else ''}"
-    benzer = any(
-        (eposta and eposta_anahtari(k["eposta"]) == eposta) or f"{sade_ad(k['ad'])}|{k['kurum_kodu'] or ''}" == ad_ve_kurum
-        for k in d.kisiler
-    )
-    iz = [*([f"e:{eposta}"] if eposta else []), f"a:{ad_ve_kurum}"]
-    return ("mukerrer" if benzer else "yeni"), iz, {**alanlar, "_kurum": kurum["_ad"] if kurum else None}
+        return f"“{kurum_adi}” adlı kurum kayıtlı değil. Önce kurumu ekleyin.", [], {}
+    iz = kisi_anahtarlari(ham.get("ad"), kurum["kod"] if kurum else None, ham.get("eposta"))
+    return None, iz, {**alanlar, "_kurum": kurum["_ad"] if kurum else None}
 
 
-def _kisi_ekle(d: Depo, alanlar: dict, baglam: dict) -> bool:
-    kisi_ac(d, alanlar, baglam["sahip"])
-    return True
+def _kisi_ekle(d: Depo, alanlar: dict, baglam: dict) -> str:
+    return kisi_ac(d, alanlar, baglam["sahip"]).sp_kod
 
 
 def kisi_ac(d: Depo, alanlar: dict, sahip: str):
@@ -457,25 +483,20 @@ def kisi_ac(d: Depo, alanlar: dict, sahip: str):
     return belge
 
 
-def _kurum_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str, list[str], object]:
-    alanlar, mesaj = kayit_alanlarini_dogrula(d, "kurum-duzenle", {**ham, **ozel})
-    if mesaj:
-        return "hatali", [], mesaj
-    ad = sade_ad(ham.get("ad"))
-    adlar = _kurum_adlari(d, ham.get("ad"), baglam)
-    benzer = any(sade_ad(k["ad"]) in adlar for k in d.kurumlar)
-    return ("mukerrer" if benzer else "yeni"), [ad], alanlar
+def _kurum_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str | None, list[str], dict]:
+    alanlar, mesaj = kayit_alanlarini_dogrula(d, "kurum-duzenle", {**ham, **ozel}, baglam["sema"])
+    return (mesaj, [], {}) if mesaj else (None, sorted(_kurum_adlari(d, ham.get("ad"), baglam)), alanlar)
 
 
-def _kurum_ekle(d: Depo, alanlar: dict, baglam: dict) -> bool:
-    """Yeni kurumu açar. Var olan kurumu hiçbir zaman değiştirmez. Kurum açıldıysa `True` döner."""
+def _kurum_ekle(d: Depo, alanlar: dict, baglam: dict) -> str | None:
+    """Yeni kurumu açar ve kodunu döner. Var olan kurumu hiçbir zaman değiştirmez. O zaman `None` döner."""
     # Frappe CRM'de kurum adı tekildir. Ad başka sorumlunun kurumunda varsa ada sorumlunun kodu eklenir.
     ad = alanlar["ad"]
     if frappe.db.exists("CRM Organization", ad):
         ad = sorumlu_ekli_ad(ad, d.kisi_rehberi.kod(baglam["sahip"]))
     if frappe.db.exists("CRM Organization", ad):
         # Veritabanı adı büyük harf ve aksan ayırmadan karşılaştırır. Bu ad sorumlunun kendi kurumundadır.
-        return False
+        return None
     if not frappe.db.exists("CRM Industry", alanlar["sektor"]):
         # Sistem işi: kullanıcının sektör tablosunda ekleme izni olmayabilir. Ad şemadan geçti.
         frappe.get_doc({"doctype": "CRM Industry", "industry": alanlar["sektor"]}).insert(ignore_permissions=True)
@@ -491,7 +512,7 @@ def _kurum_ekle(d: Depo, alanlar: dict, baglam: dict) -> bool:
     )
     belge.insert()
     hareket_yaz(d, "kurum", {"_ad": belge.name}, {"tur": "kayit"})
-    return True
+    return belge.sp_kod
 
 
 KISI_BASLIKLARI = {
@@ -508,9 +529,12 @@ LISTE_KURALLARI = {
         "ad": "aday",
         "adi": "adayı",
         "basliklar": KISI_BASLIKLARI,
-        "zorunlu": ("ad", "kurum_adi"),
-        "baslik_cumlesi": 'Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.',
+        "form": "aday",
+        "alanlar": (("ad", "Ad"), ("kurum_adi", "Kurum"), ("telefon", "Telefon"), ("eposta", "E-posta")),
+        "zorunlu": ("ad",),
+        "baslik_cumlesi": 'Dosyanın ilk satırında "Ad" başlığı olmalı.',
         "ozet": ("ad", "kurum_adi"),
+        "ornek": {"ad": "Örnek Kişi", "kurum_adi": "Örnek Kurum", "telefon": "+90 555 000 00 00", "eposta": "ornek@ornek.test"},
         "denetle": _aday_denetle,
         "ekle": _aday_ekle,
     },
@@ -518,9 +542,18 @@ LISTE_KURALLARI = {
         "ad": "kişi",
         "adi": "kişiyi",
         "basliklar": {**KISI_BASLIKLARI, "unvan": "unvan", "görevi": "unvan", "görev": "unvan"},
+        "form": "kisi-duzenle",
+        "alanlar": (("ad", "Ad"), ("kurum_adi", "Kurum"), ("unvan", "Görevi"), ("telefon", "Telefon"), ("eposta", "E-posta")),
         "zorunlu": ("ad",),
         "baslik_cumlesi": 'Dosyanın ilk satırında "Ad" başlığı olmalı.',
         "ozet": ("ad", "kurum_adi"),
+        "ornek": {
+            "ad": "Örnek Kişi",
+            "kurum_adi": "Örnek Kurum",
+            "unvan": "Satın alma uzmanı",
+            "telefon": "+90 555 000 00 00",
+            "eposta": "ornek@ornek.test",
+        },
         "denetle": _kisi_denetle,
         "ekle": _kisi_ekle,
     },
@@ -536,26 +569,30 @@ LISTE_KURALLARI = {
             "şehir": "sehir",
             "sehir": "sehir",
         },
+        "form": "kurum-duzenle",
+        "alanlar": (("ad", "Ad"), ("sektor", "Sektör"), ("sehir", "Şehir")),
         "zorunlu": ("ad", "sektor", "sehir"),
         "baslik_cumlesi": 'Dosyanın ilk satırında "Ad", "Sektör" ve "Şehir" başlıkları olmalı.',
         "ozet": ("ad", "sektor", "sehir"),
+        "ornek": {"ad": "Örnek Kurum", "sektor": "Züccaciye", "sehir": "İstanbul"},
         "denetle": _kurum_denetle,
         "ekle": _kurum_ekle,
     },
 }
 
 
-def dosyayi_denetle(d: Depo, govde, onizleme: bool = False) -> tuple[str, dict, list[dict]]:
-    """Dosyayı okur ve her satırın sonucunu belirler. Önizleme ve içe aktarma aynı sonucu kullanır.
-
-    `(liste, istek bağlamı, satırlar)` döner. Satırın durumu `yeni`, `mukerrer` ya da `hatali` olur.
-    Yalnız `yeni` satır `_alanlar` taşır. Liste verilmezse `aday` sayılır.
-    """
-    govde = nesne(govde)
+def listeyi_oku(govde: dict) -> tuple[str, dict]:
+    """İstekteki liste ve listenin kuralı. Liste verilmezse `aday` sayılır."""
     liste = govde.get("liste", "aday")
     kural = LISTE_KURALLARI.get(liste) if isinstance(liste, str) else None
     if not kural:
         raise ApiHatasi(400, "liste-gecersiz", "Liste aday, kisi ya da kurum olmalı.")
+    return liste, kural
+
+
+def istek_baglami(d: Depo, govde: dict, onizleme: bool = False) -> tuple[str, dict, dict]:
+    """İsteğin satırlardan bağımsız bilgisini okur ve denetler. `(liste, kural, bağlam)` döner."""
+    liste, kural = listeyi_oku(govde)
     kaynak = govde.get("kaynak")
     if liste == "aday" and (not isinstance(kaynak, str) or kaynak not in KAYNAK_ADLARI):
         raise dosya_hatasi("Adayların nereden geldiğini seçin.")
@@ -572,47 +609,68 @@ def dosyayi_denetle(d: Depo, govde, onizleme: bool = False) -> tuple[str, dict, 
             temsilci = kodlar[0]
         if not temsilci:
             raise dosya_hatasi("Satış temsilcisini seçin.")
-    tablo = tabloyu_oku(govde)
-    ilk_satir = tablo[0] if tablo else []
-    basliklar = [kural["basliklar"].get(kucuk(h.strip())) for h in ilk_satir]
-    if any(alan not in basliklar for alan in kural["zorunlu"]):
-        raise dosya_hatasi(kural["baslik_cumlesi"])
-    # Temel başlık değilse sütun, bu kayıt türünün açık özel alanlarında adıyla aranır.
-    # Liste yalnız çağıranın projesinin açık alanlarını taşır. Kapalı alan, başka kayıt türünün alanı
-    # ve başka projenin alanı burada yoktur. O sütun tanınmayan sütun gibi atlanır.
-    ozel_tanimlar = d.ozel_gruplari[liste]
-    ada_gore = {kucuk(t["etiket"].strip()): t for t in ozel_tanimlar}
-    ozel_sutunlar = [None if basliklar[i] else ada_gore.get(kucuk(h.strip())) for i, h in enumerate(ilk_satir)]
-    veri = tablo[1:]
-    if not veri:
-        raise dosya_hatasi(f"Dosyada {kural['ad']} satırı yok.")
-    if len(veri) > EN_COK_SATIR:
-        raise dosya_hatasi(f"Dosya en çok {EN_COK_SATIR} satır olabilir.")
     baglam = {
         "kaynak": kaynak if isinstance(kaynak, str) else None,
         "temsilci": temsilci,
         # Kayıtların sahibi: ortağın kendisi ya da seçilen temsilci.
         "sahip": d.kisi_rehberi.kullanici(temsilci) if temsilci else d.b.kullanici,
     }
-    gorulen: set[str] = set()
-    satirlar = []
-    for sira, hucreler in enumerate(veri):
-        ham = {}
-        for i, alan in enumerate(basliklar):
-            if alan:
-                ham[alan] = hucre_oku(hucreler[i] if i < len(hucreler) else "")
-        # Boş hücre değer yazmaz. Aynı alan iki sütunda varsa son sütun geçerlidir.
-        ozel = {}
-        for i, tanim in enumerate(ozel_sutunlar):
-            if not tanim:
+    return liste, kural, baglam
+
+
+def sutun_alanlari(d: Depo, liste: str, ilk_satir: list[str], esleme=None) -> list[str | None]:
+    """Her sütunun yazıldığı alanın kodu. Atlanan sütun `None` olur.
+
+    `esleme` kullanıcının seçtiği eşlemedir. Verilmezse başlık listenin kendi başlıklarında aranır.
+    Temel başlık değilse sütun, bu kayıt türünün açık özel alanlarında adıyla aranır.
+    Liste yalnız çağıranın projesinin açık alanlarını taşır. Kapalı alan, başka kayıt türünün alanı
+    ve başka projenin alanı burada yoktur. O sütun tanınmayan sütun gibi atlanır.
+    """
+    kural = LISTE_KURALLARI[liste]
+    if esleme is not None:
+        from sales_partner_core.crm import aktarim_esleme
+
+        return aktarim_esleme.eslemeyi_dogrula(d, liste, ilk_satir, esleme)
+    ada_gore = {kucuk(t["etiket"].strip()): t["anahtar"] for t in d.ozel_gruplari[liste]}
+    alanlar = [kural["basliklar"].get(kucuk(h.strip())) or ada_gore.get(kucuk(h.strip())) for h in ilk_satir]
+    if any(alan not in alanlar for alan in kural["zorunlu"]):
+        raise dosya_hatasi(kural["baslik_cumlesi"])
+    return alanlar
+
+
+class SatirDenetcisi:
+    """Dosyanın satırlarını sırayla denetler. Önizleme, içe aktarma ve arka plan işi aynı denetimi kullanır.
+
+    Kayıt dizini ve formun şeması bir kez kurulur. Böylece satır sayısı artınca satır başına iş artmaz.
+    """
+
+    def __init__(self, d: Depo, liste: str, baglam: dict, sutunlar: list[str | None]):
+        self.d, self.liste, self.kural, self.sutunlar = d, liste, LISTE_KURALLARI[liste], sutunlar
+        sema = form_semasi(self.kural["form"], secenekler(d), d.ozel_gruplari)
+        self.baglam = {**baglam, "sema": sema, "dizin": KayitDizini(d, liste, baglam["sahip"])}
+        self.ozel_tanimlar = d.ozel_gruplari[liste]
+        self._ozel = {t["anahtar"]: t for t in self.ozel_tanimlar}
+        self.gorulen: set[str] = set()
+
+    def satir(self, sira: int, hucreler: list[str]) -> dict:
+        """Satırın sonucu. Durumu `yeni`, `mukerrer` ya da `hatali` olur. Yalnız `yeni` satır `_alanlar` taşır."""
+        kural = self.kural
+        ham: dict = {}
+        # Boş hücre özel alana değer yazmaz. Aynı alan iki sütunda varsa son sütun geçerlidir.
+        ozel: dict = {}
+        for i, alan in enumerate(self.sutunlar):
+            if not alan:
                 continue
             metin_ = hucre_oku(hucreler[i] if i < len(hucreler) else "")
-            if metin_ == "":
-                ozel.pop(tanim["anahtar"], None)
+            tanim = self._ozel.get(alan)
+            if not tanim:
+                ham[alan] = metin_
+            elif metin_ == "":
+                ozel.pop(alan, None)
             else:
-                ozel[tanim["anahtar"]] = ozel_deger_oku(tanim, metin_)
+                ozel[alan] = ozel_deger_oku(tanim, metin_)
         satir = {
-            "sira": sira + 1,
+            "sira": sira,
             "ozet": ", ".join(ham[alan] for alan in kural["ozet"] if ham.get(alan)),
             "ad": ham.get("ad", ""),
             "kurum_adi": ham.get("kurum_adi", ""),
@@ -621,22 +679,41 @@ def dosyayi_denetle(d: Depo, govde, onizleme: bool = False) -> tuple[str, dict, 
             # Yalnız eklenecek satırda dolar: satırdan okunan özel alan değerleri, kayıt sayfasındaki yazımla.
             "ozel_alanlar": [],
             "_alanlar": None,
+            "_iz": [],
         }
-        durum, iz, sonuc = kural["denetle"](d, ham, baglam, ozel)
-        if durum == "hatali":
-            satir.update(durum="hatali", cumle=sonuc)
-        elif any(x in gorulen for x in iz):
+        if ham.get("ad") and all(ham[alan] == deger for alan, deger in kural["ornek"].items() if alan in ham):
+            # Kullanıcı şablondaki örnek satırı silmeyi unutmuştur.
+            return {**satir, "durum": "hatali", "cumle": "Bu satır şablondaki örnek satırdır. Eklenmeyecek."}
+        hata, iz, alanlar = kural["denetle"](self.d, ham, self.baglam, ozel)
+        if hata:
+            return {**satir, "durum": "hatali", "cumle": hata}
+        if any(x in self.gorulen for x in iz):
             # Önce dosyanın kendi içindeki tekrar aranır, sonra kayıtlı benzer kayıt.
-            satir.update(durum="mukerrer", cumle="Bu satır dosyada iki kez var.")
-        else:
-            gorulen.update(iz)
-            if durum == "mukerrer":
-                satir.update(durum="mukerrer", cumle="Benzer bir kayıt zaten var.")
-            else:
-                okunan = ozel_alan.gorunen_degerler(ozel_tanimlar, sonuc)
-                satir.update(durum="yeni", cumle=f"Bu {kural['ad']} eklenecek.", ozel_alanlar=okunan, _alanlar=sonuc)
-        satirlar.append(satir)
-    return liste, baglam, satirlar
+            return {**satir, "durum": "mukerrer", "cumle": "Bu satır dosyada iki kez var."}
+        satir["_iz"] = [x for x in iz if x not in self.gorulen]
+        self.gorulen.update(iz)
+        if any(x in self.baglam["dizin"].anahtarlar for x in iz):
+            return {**satir, "durum": "mukerrer", "cumle": "Benzer bir kayıt zaten var."}
+        okunan = ozel_alan.gorunen_degerler(self.ozel_tanimlar, alanlar)
+        return {**satir, "durum": "yeni", "cumle": f"Bu {kural['ad']} eklenecek.", "ozel_alanlar": okunan, "_alanlar": alanlar}
+
+
+def dosyayi_denetle(d: Depo, govde, onizleme: bool = False) -> tuple[str, dict, list[dict]]:
+    """Dosyayı okur ve her satırın sonucunu belirler. Önizleme ve içe aktarma aynı sonucu kullanır.
+
+    `(liste, istek bağlamı, satırlar)` döner. 500 satırdan büyük dosya `aktarim_isi` ile arka planda eklenir.
+    """
+    govde = nesne(govde)
+    liste, kural, baglam = istek_baglami(d, govde, onizleme)
+    tablo = tabloyu_oku(govde)
+    sutunlar = sutun_alanlari(d, liste, tablo[0] if tablo else [], govde.get("esleme"))
+    veri = tablo[1:]
+    if not veri:
+        raise dosya_hatasi(f"Dosyada {kural['ad']} satırı yok.")
+    if len(veri) > EN_COK_SATIR:
+        raise dosya_hatasi(f"Dosya en çok {EN_COK_SATIR} satır olabilir.")
+    denetci = SatirDenetcisi(d, liste, baglam, sutunlar)
+    return liste, denetci.baglam, [denetci.satir(sira, hucreler) for sira, hucreler in enumerate(veri, start=1)]
 
 
 def ice_aktarma_onizle(b: Baglam, govde) -> dict:
@@ -660,10 +737,7 @@ def ice_aktar(b: Baglam, govde) -> dict:
     """Yalnız yeni satırları ekler. Ortağın eklediği kaydın sorumlusu kendisidir.
 
     Yönetim ekibi satış temsilcisini seçer. Eklenen kayıtların sorumlusu o kişidir.
-
-    BORC(scale): Kayıtlar istek içinde tek tek eklenir. 500 satır isteği uzatabilir.
-    Etkisi: büyük dosyada kullanıcı bekler. Sorumlu: proje sahibi.
-    Kapanma koşulu: içe aktarma arka plan işine taşınır ve sözleşmeye iş kimliği eklenir.
+    Bu uç en çok 500 satır ekler. Daha büyük dosyayı `aktarim_isi` arka planda ekler.
     """
     yazma_izni(b, "ice-aktar")
     d = Depo(b)

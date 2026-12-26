@@ -196,6 +196,12 @@ export function huniAdimi(proje: string, g: Gruplar): Sema<'CrmAdayHuniAdimi'>['
 export const randevuVarMi = (g: Gruplar) =>
   Boolean(g.abonelik) || (g.tanisma !== null && g.tanisma !== 'planlanacak');
 
+/** Verilen gün iş günüyse aynı gün, değilse sonraki ilk iş günü. */
+export function ilkIsGunu(tarih: string): string {
+  const gun = new Date(`${tarih}T00:00:00Z`).getUTCDay();
+  return gun === 0 || gun === 6 ? sonrakiIsGunu(tarih) : tarih;
+}
+
 /** Verilen günden sonraki ilk iş günü. Cumartesi ve pazar atlanır. */
 export function sonrakiIsGunu(tarih: string): string {
   const gun = new Date(`${tarih}T00:00:00Z`);

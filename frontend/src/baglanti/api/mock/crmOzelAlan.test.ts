@@ -87,6 +87,7 @@ describe('CRM örnek API: özel alan tanımları', () => {
         alanlar: {
           ad: 'Zeki Demir',
           kurum_adi: 'Demir Nalbur',
+          eposta: 'zeki@demir.test',
           kaynak: 'fuar',
           sahip_kodu: 'istoc-cozum-05',
           karar_gunu: '2026-12-01',
@@ -140,6 +141,7 @@ describe('CRM örnek API: özel alan tanımları', () => {
           alanlar: {
             ad: 'Zeki Demir',
             kurum_adi: 'Demir Nalbur',
+            eposta: 'zeki@demir.test',
             kaynak: 'fuar',
             sahip_kodu: 'istoc-cozum-05',
           },

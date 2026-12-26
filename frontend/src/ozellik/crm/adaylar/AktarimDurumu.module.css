@@ -1,0 +1,27 @@
+/* Aktarımın ilerlemesi. Çubuğun dolu kısmı biten satırların oranıdır. */
+.kutu {
+  min-inline-size: 0;
+}
+
+.cubuk {
+  inline-size: 100%;
+  block-size: var(--sp-bosluk-b2);
+  overflow: hidden;
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-yuzey-ikincil);
+  box-shadow: inset 0 0 0 1px var(--sp-renk-kenar);
+}
+
+.dolu {
+  block-size: 100%;
+  background: var(--sp-renk-birincil);
+}
+
+.sorunBasligi {
+  display: list-item;
+  align-content: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  cursor: pointer;
+}

@@ -234,6 +234,11 @@ def sonraki_is_gunu(tarih: str) -> str:
     return gun.isoformat()
 
 
+def ilk_is_gunu(tarih: str) -> str:
+    """Verilen gün iş günüyse aynı gün, değilse sonraki ilk iş günü."""
+    return tarih if datetime.date.fromisoformat(tarih).weekday() < 5 else sonraki_is_gunu(tarih)
+
+
 def satir(proje: str | None, eski_durum: str, ham: dict) -> dict:
     """Sözleşmedeki `CrmAdayDurumGruplari`."""
     return dict(_satir(proje, eski_durum, tuple(ham.items())))

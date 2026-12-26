@@ -293,14 +293,26 @@ def _aday_sayfasi(d: Depo, s: Sorgular, istek: tuple[int, int]) -> dict | None:
     }
 
 
-def aday_listesi(
-    b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None, adim: str | None = None
-) -> dict:
-    """`GET /crm/adaylar`. Özet görünen bütün açık adayları sayar. Süzgece, aramaya ve sayfaya bağlı değildir."""
+def _aday_durumu_denetle(b: Baglam, durum: str | None, adim: str | None) -> None:
     if durum is not None and durum not in ADAY_DURUM_ADLARI:
         raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
     if adim is not None and adim not in durum_gruplari.adlar(b.proje, "adim"):
         raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
+
+
+def _bulunan_adaylar(d: Depo, s: Sorgular, durum, adim, aranan: str, suzgec) -> tuple[list[dict], list[dict]]:
+    """`(bütün dizin, süzülen ve sıralanan dizin)` döner. Liste ve önceki/sıradaki aday aynı sırayı kullanır."""
+    dizin = aday_suzgec_dizini(d, s) if suzgec else aday_dizini(d, s)
+    secili = [a for a in dizin if (durum is None or a["durum"] == durum) and (adim is None or a["adim"] == adim)]
+    bulunan = _ara(secili, aranan, ("ad", "kurum_adi"), _is_sirasi)
+    return dizin, suzgec.uygula(bulunan) if suzgec else bulunan
+
+
+def aday_listesi(
+    b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None, adim: str | None = None
+) -> dict:
+    """`GET /crm/adaylar`. Özet görünen bütün açık adayları sayar. Süzgece, aramaya ve sayfaya bağlı değildir."""
+    _aday_durumu_denetle(b, durum, adim)
     istek, aranan = _hazirla(b, sayfa, sayfa_boyutu, ara)
     if istek is None and not kosul and not sirala and adim is None:
         govde = kayitlar.aday_listesi(b, durum)
@@ -312,10 +324,8 @@ def aday_listesi(
         hazir = _aday_sayfasi(d, s, istek)
         if hazir:
             return hazir
-    dizin = aday_suzgec_dizini(d, s) if suzgec else aday_dizini(d, s)
-    secili = [a for a in dizin if (durum is None or a["durum"] == durum) and (adim is None or a["adim"] == adim)]
-    bulunan = _ara(secili, aranan, ("ad", "kurum_adi"), _is_sirasi)
-    secilen, ek = _kes("aday", suzgec.uygula(bulunan) if suzgec else bulunan, istek)
+    dizin, bulunan = _bulunan_adaylar(d, s, durum, adim, aranan, suzgec)
+    secilen, ek = _kes("aday", bulunan, istek)
     d.sec({"CRM Lead": {a["_ad"] for a in secilen}})
     acik = [a for a in dizin if a["durum"] not in ("kayip", "donustu")]
     return {
