@@ -7,7 +7,7 @@ Model veride olmayan sayı yazarsa cevabı atılır ve özet kuralların cümlel
 
 from __future__ import annotations
 
-from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.baglam import ApiHatasi, Baglam, hakedis_kapisi
 from sales_partner_core.hakedis import uclar_aciklama
 from sales_partner_core.hakedis.frappe_depo import FrappeDepo
 from sales_partner_core.hakedis.hata import Hata
@@ -25,6 +25,7 @@ def _maskeli(deger):
 
 def ozetle(b: Baglam, nesne: str, kimlik: str, ortak: str | None = None) -> dict:
     """`GET /yapay-zeka/ozet/{nesne}/{kimlik}`. Görülemeyen kayıt ve açıklaması olmayan tür 404 döner."""
+    hakedis_kapisi(b)
     try:
         _, govde = uclar_aciklama.aciklama_getir(FrappeDepo(), b, nesne, kimlik, ortak=ortak or None)
     except Hata as hata:

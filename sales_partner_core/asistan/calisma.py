@@ -163,7 +163,7 @@ def baslat(govde, idempotency_anahtari: str | None) -> dict:
         if onceki:
             return {"kod": onceki, "akis_adresi": f"/asistan/calismalar/{onceki}/olaylar"}
 
-    ornek = kararlar.ornek_veri_mi()
+    ornek = kurallar.ornekten_mi(b)
     kapsam = kurallar.soru_kapsami(b, govde) if ornek else gercek.soru_kapsami(govde)
     kod = f"calisma-{frappe.generate_hash(length=12)}"
     frappe.get_doc(
@@ -329,7 +329,7 @@ def _site_anahtariyla(c, b: Baglam, kapsam: dict, saat: dict) -> dict:
 
 def _cevap_hazirla(c, b: Baglam, saat: dict) -> dict:
     """Cevabı hazırlar. Sıra şudur: ayar ekranındaki yapay zekâ, site anahtarı, sabit kurallar."""
-    ornek = kararlar.ornek_veri_mi()
+    ornek = kurallar.ornekten_mi(b)
     kip = c.kip or "sor"
     kapsam = {"ay": c.kapsam_ay, "ortak_kodu": c.kapsam_ortak_kodu or None, "acik_kayit": c.acik_kayit or None}
     if not ornek:

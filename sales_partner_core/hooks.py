@@ -151,7 +151,11 @@ doc_events = {
     # Talebin olayları ekip sohbetine bildirilir. Sohbet ayarı boşsa kancalar iş yapmaz.
     "HD Ticket": {
         **_KOD_VER,
-        "after_insert": "sales_partner_core.sohbet.gonderici.talep_eklendi",
+        "after_insert": [
+            "sales_partner_core.sohbet.gonderici.talep_eklendi",
+            # Sorumlusu olmayan yeni talebi müşteri desteği hemen öğrenir.
+            "sales_partner_core.crm.talep_haberi.talep_haberi_ver",
+        ],
         "on_update": "sales_partner_core.sohbet.gonderici.talep_degisti",
         "on_trash": "sales_partner_core.sohbet.gonderici.talep_silindi",
     },

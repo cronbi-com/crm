@@ -1,7 +1,7 @@
 """Telefonun alt menüsü: 2. ve 3. sekmeyi kullanıcı seçer.
 
 - 1. sekme her zaman "Bugün", son sekme her zaman "Daha fazla" olur. Bu iki yer seçilmez.
-- Hazır seçim "Adaylar" ve "Fırsatlar" ekranlarıdır. Kaydı olmayan kullanıcı hazır seçimi görür.
+- Hazır seçim "Adaylar" ve "Fırsatlar" ekranlarıdır. Müşteri desteğinde "Destek talepleri" ve "Görevler" olur. Kaydı olmayan kullanıcı hazır seçimi görür.
 - Yalnız kullanıcının açabildiği ekranlar seçilir. Yetkisi kalkan ekranın yerine hazır ekran gelir.
   Kayıt silinmez: yetki geri gelirse kullanıcının seçimi de geri gelir.
 - Kullanıcı yalnız kendi seçimini görür ve değiştirir. Kullanıcı ve proje oturumdan gelir.
@@ -15,6 +15,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.crm import denetim
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
 from sales_partner_core.crm.kurulum import tablo_var
+from sales_partner_core.crm.yetki import satis_toplami_gorur
 from sales_partner_core.sales_partner_core.doctype.sp_crm_menu_tercihi.sp_crm_menu_tercihi import kayit_adi
 
 TABLO = "SP CRM Menu Tercihi"
@@ -37,11 +38,21 @@ EKRANLAR: dict[str, tuple[str, ...]] = {
 }
 # Bu ekranları yönetim ekibi ve hakediş ortağı görür. Yalnız satış yapan kullanıcı görmez.
 HAKEDIS_EKRANLARI = ("musteriler", "hakedis-aylar")
+# Satış raporu ekranını satış toplamını gören roller açar.
+RAPOR_EKRANI = "crm-raporlar"
+# Müşteri desteği seçim yapmadıysa alt menüde bu iki ekran durur.
+DESTEK_HAZIR = ("crm-destek", "crm-gorevler")
 
 
 def _acilir(b: Baglam, ekran: str) -> bool:
-    if ekran in HAKEDIS_EKRANLARI and not (b.personel or b.ortak_kodu):
+    if ekran in HAKEDIS_EKRANLARI and not (b.hakedis_gorur and (b.personel or b.ortak_kodu)):
         return False
+    if ekran == RAPOR_EKRANI and not satis_toplami_gorur(b):
+        return False
+    if ekran == "crm-destek" and b.rol == "destek":
+        # Helpdesk talebi yalnız "Agent" rolüne açar. CRM'in talep uçları bu izne bakmaz, kendi kuralını uygular.
+        # Frappe izni aranırsa bu rolün asıl ekranı kendi menüsünden düşer.
+        return tablo_var("HD Ticket")
     return all(tablo_var(tablo) and frappe.has_permission(tablo, "read") for tablo in EKRANLAR[ekran])
 
 
@@ -50,12 +61,16 @@ def secenekler(b: Baglam) -> list[str]:
     return [ekran for ekran in EKRANLAR if _acilir(b, ekran)]
 
 
-def gecerli_sekmeler(secili: list[str], acik: list[str]) -> list[str]:
+def hazir_sekmeler(b: Baglam) -> tuple[str, str]:
+    return DESTEK_HAZIR if b.rol == "destek" else HAZIR
+
+
+def gecerli_sekmeler(secili: list[str], acik: list[str], hazir: tuple[str, str] = HAZIR) -> list[str]:
     """Ekranda çizilecek iki sekme. Açılamayan seçimin yerine kullanılmayan ilk hazır ekran gelir."""
     sonuc = [ekran if ekran in acik else None for ekran in secili]
     for sira, ekran in enumerate(sonuc):
         if ekran is None:
-            sonuc[sira] = next((aday for aday in (*HAZIR[sira:], *HAZIR, *acik) if aday in acik and aday not in sonuc), None)
+            sonuc[sira] = next((aday for aday in (*hazir[sira:], *hazir, *acik) if aday in acik and aday not in sonuc), None)
     return [ekran for ekran in sonuc if ekran]
 
 
@@ -66,10 +81,11 @@ def _belge(b: Baglam, kilitle: bool = False):
 
 def _yanit(b: Baglam, belge) -> dict:
     acik = secenekler(b)
-    secili = [belge.ikinci, belge.ucuncu] if belge else list(HAZIR)
+    hazir = hazir_sekmeler(b)
+    secili = [belge.ikinci, belge.ucuncu] if belge else list(hazir)
     return {
         "secenekler": acik,
-        "sekmeler": gecerli_sekmeler(secili, acik),
+        "sekmeler": gecerli_sekmeler(secili, acik, hazir),
         "surum": str(belge.modified) if belge else "0",
     }
 

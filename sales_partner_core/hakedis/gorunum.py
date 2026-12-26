@@ -15,6 +15,7 @@ from functools import cached_property
 from . import motor, ozetler, sayi
 from .depo import Depo
 
+# Hakedişi gören yönetim ekibi. Müşteri desteği bu listede yoktur: hakediş uçlarına hiç giremez.
 PERSONEL = ("sahip", "muhasebe", "operasyon")
 
 

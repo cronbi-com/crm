@@ -40,6 +40,8 @@ from sales_partner_core.hakedis.gorunum import Gorunum
 
 # Satış ve destek işlerini gören roller. Muhasebe bu işleri görmez.
 SATIS_ROLLERI = ("sahip", "operasyon", "ag-lideri", "ortak")
+# Satış sonrası destek ekibi. Aynı CRM kayıtlarını okur ama günü yalnız kendi işlerinden kurulur.
+DESTEK_ROLU = "destek"
 SATIS_TABLOLARI = ("CRM Lead", "CRM Deal", "CRM Task")
 KAYIT_BAGLANTILARI = {
     "aday": ("Adayı açın", "crm-aday", "adayKodu"),
@@ -132,6 +134,7 @@ def hakedis_baglami() -> Baglam | None:
     """Hakediş uçlarının bağlamı. O uçların 403 verdiği hesapta `None` döner.
 
     Hakediş uçları profili olmayan hesaba ve ortak kodu olmayan ortak hesabına kapalıdır. Kural burada da aynıdır.
+    Müşteri desteğine hakediş kapısı kapalıdır.
     """
     try:
         b = baglam_al()
@@ -139,7 +142,7 @@ def hakedis_baglami() -> Baglam | None:
         if hata.durum == 403:
             return None
         raise
-    return b if b.personel or b.ortak_kodu else None
+    return b if b.hakedis_gorur and (b.personel or b.ortak_kodu) else None
 
 
 def talepleri_bolustur(talepler: list[dict], an: datetime.datetime, sinir: str) -> dict[str, list[dict]]:
@@ -175,7 +178,9 @@ class Gun:
         self.an = (an or simdi()).replace(microsecond=0)
         self.gun = self.an.date().isoformat()
         self.sinir = c.onceki_is_gunu(self.gun)
-        self.satis = b.rol in SATIS_ROLLERI
+        self.destek = b.rol == DESTEK_ROLU
+        # CRM kayıtlarından iş satırı çıkar mı? Muhasebenin günü yalnız para işidir.
+        self.satis = b.rol in SATIS_ROLLERI or self.destek
 
     # --- Kaynaklar ---------------------------------------------------------------------
 
@@ -198,8 +203,13 @@ class Gun:
 
     @cached_property
     def talepler(self) -> dict[str, list[dict]]:
-        """Görünen açık destek talepleri, bölümlere dağıtılmış. Satış rolü olmayan rolde boştur."""
+        """Görünen açık destek talepleri, bölümlere dağıtılmış. Satış rolü olmayan rolde boştur.
+
+        Müşteri desteğine yalnız kendi talepleri ve sorumlusu olmayan talepler gelir.
+        """
         ham = ozet_talepleri.gorunen_talepler(self.s, self.an) if self.satis else []
+        if self.destek:
+            ham = [t for t in ham if t["sorumlu"] in (None, self.b.kullanici)]
         self.rehber.adlari_yukle({t["sorumlu"] for t in ham if t["sorumlu"]})
         return talepleri_bolustur(ham, self.an, self.sinir)
 
@@ -289,7 +299,7 @@ class Gun:
         """Açık görevler: günü geçenler ya da günü bugün olanlar. `(satırlar, toplam)` döner."""
         if not self.satis:
             return [], 0
-        ham, toplam = self.s.gorevler(zaman, c.SATIR_SINIRI)
+        ham, toplam = self.s.gorevler(zaman, c.SATIR_SINIRI, kendi=self.destek)
         kayitlar = [(g, Sorgular.gorev_kaydi(g)) for g in ham]
         yazabilir = izinler(self.b)["kayit_yazabilir"]
         self.rehber.adlari_yukle({k["sahip"] for _, k in kayitlar if k["sahip"]})
@@ -315,7 +325,8 @@ class Gun:
         return satirlar, toplam
 
     def geciken_firsatlar(self) -> tuple[list[dict], int]:
-        if not self.satis:
+        # Müşteri desteği fırsatın kapanış gününü değiştiremez. Bu iş ona yazılmaz.
+        if not self.satis or self.destek:
             return [], 0
         ham, toplam = self.s.geciken_firsatlar(c.SATIR_SINIRI)
         self.rehber.adlari_yukle({f.deal_owner for f in ham if f.deal_owner})
@@ -528,14 +539,21 @@ class Gun:
             firsatlar, firsat_sayisi = self.geciken_firsatlar()
             kararlar, odemeler = self.karar_satirlari(True), self.odeme_talebi_satirlari(True)
             # En çok geciken iş öncedir. Gecikme süreye göre ölçülür. Eşit gecikmede kaynak sırası korunur.
-            satirlar = sorted([*talepler, *gorevler, *firsatlar, *kararlar, *odemeler], key=lambda s: -s["_oncelik"])
+            # Müşteri desteğinde talepler her zaman görevlerden önce gelir.
+            satirlar = sorted(
+                [*talepler, *gorevler, *firsatlar, *kararlar, *odemeler],
+                key=lambda s: (self.destek and s["tur"] != "talep", -s["_oncelik"]),
+            )
             return satirlar, len(talepler) + gorev_sayisi + firsat_sayisi + len(kararlar) + len(odemeler)
         if kimlik == "isler":
             talepler = [self.talep_satiri(t, c.TALEP_BUGUN_DOLUYOR, "bugun", saat=f"{t['bitis']:%H:%M}") for t in self.talepler["isler"]]
             takvim = self.takvim_satirlari()
             gorevler, gorev_sayisi = self.gorev_satirlari("bugun")
             # Saatli işler saat sırasıyla önce gelir. Saatsiz görevler sonra gelir.
-            saatli = sorted([*takvim, *talepler, *(g for g in gorevler if g["saat"])], key=lambda s: s["saat"])
+            saatli = sorted(
+                [*takvim, *talepler, *(g for g in gorevler if g["saat"])],
+                key=lambda s: (self.destek and s["tur"] != "talep", s["saat"]),
+            )
             return [*saatli, *(g for g in gorevler if not g["saat"])], len(takvim) + len(talepler) + gorev_sayisi
         if kimlik == "bekleyenler":
             talepler = [
@@ -580,6 +598,8 @@ class Gun:
     def tumu(self, kimlik: str) -> dict | None:
         """Bölümün ana listesine giden bağlantı. Liste süzülmüş açılır."""
         muhasebe = self.b.rol == "muhasebe"
+        if self.destek and kimlik in ("once", "bekleyenler"):
+            return bag("Açık destek taleplerini açın", "crm-destek", {}, {"durum": "acik"})
         if kimlik == "once":
             return self.muhasebe_listesi("Ödeme taleplerini açın", {}) if muhasebe else bag("Bütün görevleri açın", "crm-gorevler")
         if kimlik == "isler":
@@ -601,12 +621,12 @@ class Gun:
         if not self.satis:
             return None
         adaylar = []
-        gorev = self.s.siradaki_gorev()
+        gorev = self.s.siradaki_gorev(kendi=self.destek)
         if gorev:
             kayit = Sorgular.gorev_kaydi(gorev)
             gunu = frappe.utils.get_datetime(gorev.gunu).date().isoformat()
             adaylar.append((gunu, 0, c.siradaki_cumle(gunu, "gorev", gorev.title or ""), kayit_baglantisi(kayit["tur"], kayit["kod"])))
-        firsat = self.s.siradaki_firsat()
+        firsat = None if self.destek else self.s.siradaki_firsat()
         if firsat:
             gunu = str(firsat.expected_closure_date)[:10]
             ad = kayit_adi("CRM Deal", firsat) or firsat.sp_kod
@@ -655,7 +675,9 @@ def bugun_getir(b: Baglam) -> dict:
             },
         }
     ana_eylem = None
-    for kimlik, metin in c.ANA_EYLEM_METINLERI.items():
+    # Müşteri desteğinde bölümlerin sırası farklıdır. Ana eylem ekrandaki ilk dolu bölümün işidir.
+    for kimlik in kimlikler if gun.destek else c.ANA_EYLEM_METINLERI:
+        metin = c.ANA_EYLEM_METINLERI[kimlik]
         if okunan.get(kimlik) and okunan[kimlik][0]:
             ana_eylem = {**okunan[kimlik][0][0]["baglanti"], "metin": metin}
             break

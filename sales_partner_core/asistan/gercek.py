@@ -9,10 +9,11 @@ import re
 
 from sales_partner_core import kararlar
 from sales_partner_core.asistan import gercek_araclar as araclar
-from sales_partner_core.asistan.kurallar import AY_BICIMI, ODEME_SORULARI, YASAK_EMIRLER, acik_kayit
+from sales_partner_core.asistan.kurallar import AY_BICIMI, HAKEDIS_KAPALI, ODEME_SORULARI, YASAK_EMIRLER, acik_kayit
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import gun_metni, kucuk
 from sales_partner_core.crm import kayitlar, liste_sayfalari
+from sales_partner_core.crm.yetki import satis_toplami_gorur
 from sales_partner_core.hakedis.uclar_aciklama import ACIKLAMA_NESNELERI
 
 CRM_NESNELERI = ("aday", "firsat")
@@ -79,14 +80,16 @@ def oneriler(b: Baglam) -> list[dict]:
     gorevler = kayitlar.gorev_listesi(b, "acik")["ozet"]
     gorusulmemis = liste_sayfalari.gorusulmemis_aday_sayisi(b)
     issiz = sum(1 for f in firsatlar if not f["siradaki_is"])
-    bekleyen = kararlar.bekleyen_karar_sayisi(b.proje) if b.personel else 0
+    bekleyen = kararlar.bekleyen_karar_sayisi(b.proje) if b.personel and b.hakedis_gorur else 0
+    # Fırsatı yazamayan destek ekibine fırsat işi ve satış özeti önerilmez.
+    satis = satis_toplami_gorur(b)
     adimlar = [
         ("geciken-gorevler", gorevler["gecikti"], "Günü geçen görevler hangileri?", "{} görevin günü geçti."),
         ("bugunku-gorevler", gorevler["bugun"], "Bugün yapılacak görevler hangileri?", "{} görevin günü bugün."),
         ("bekleyen-kararlar", bekleyen, "Hangi kararlar beni bekliyor?", "{} karar onayınızı bekliyor."),
-        ("issiz-firsatlar", issiz, "Açık fırsatların durumu nedir?", "{} açık fırsatta sıradaki iş yok."),
+        ("issiz-firsatlar", issiz if satis else 0, "Açık fırsatların durumu nedir?", "{} açık fırsatta sıradaki iş yok."),
         ("gorusulmemis-adaylar", gorusulmemis, "Henüz görüşülmemiş adaylar hangileri?", "{} yeni adayla henüz görüşülmedi."),
-        ("satis-ozeti", len(firsatlar), "Satış özetini anlatın.", "{} açık fırsat var."),
+        ("satis-ozeti", len(firsatlar) if satis else 0, "Satış özetini anlatın.", "{} açık fırsat var."),
         ("hakedis-ozeti", 1 if b.ortak_kodu else 0, "Bu ay ne kadar kazandım?", "Bu ayın hakedişini görebilirsiniz."),
     ]
     return [
@@ -197,6 +200,8 @@ def cevapla(b: Baglam, soru: str, kip: str, kapsam: dict) -> dict:
         return _cevap(REDDEDILEN_EMIR)
     if kip == "taslak":
         return _cevap(TASLAK_YOK, model_yazar=True)
+    if not b.hakedis_gorur and _gecer(s, "karar", "hakediş", "kazandım", "kazancım", "prim", "seviye", "ödeyeceğim", "ödendi"):
+        return _cevap(HAKEDIS_KAPALI, bilinmeyen=True)
     # Hakediş kaydının AI düğmesi "... neden böyle?" diye sorar. Soruda geçen kayıt adı başka araca yönlendirmesin.
     hesap_kaydi = kapsam.get("nesne_turu") in ACIKLAMA_NESNELERI
     if hesap_kaydi and _gecer(s, "neden", "açıkla"):
@@ -206,7 +211,7 @@ def cevapla(b: Baglam, soru: str, kip: str, kapsam: dict) -> dict:
     if _gecer(s, "görev", "yapılacak", "gecik", "günü geçen", "bugün ne"):
         gecen = _gecer(s, "gecik", "günü geçen")
         return _calistir(b, "gorev_listele", zaman="gecikti" if gecen else "bugun" if "bugün" in s else None)
-    if _gecer(s, "hakediş", "kazandım", "kazancım", "prim", "seviye", *ODEME_SORULARI):
+    if b.hakedis_gorur and _gecer(s, "hakediş", "kazandım", "kazancım", "prim", "seviye", *ODEME_SORULARI):
         return _calistir(b, "hakedis_ozeti")
     if _gecer(s, "satış özet", "rapor", "performans", "tahmin", "kayıp neden", "kazanma"):
         return _calistir(b, "satis_raporu")

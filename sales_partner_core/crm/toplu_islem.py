@@ -41,6 +41,8 @@ GOSTERILEN_DEGISMEYEN = 100
 ISLEMLER = {"aday": ("devret", "durum"), "firsat": ("asama",)}
 SUZGEC_ALANLARI = ("durum", "adim", "ara", "kosul")
 SIRADA, SURUYOR, BITTI, YARIM = "sirada", "suruyor", "bitti", "yarim"
+# Toplu işlemin istediği yazma işi. Kaydı tek tek değiştiren uçlar aynı işi ister.
+YAZMA_ISI = {"aday": "kayit", "firsat": "firsat"}
 KAYIT_ADLARI = {"aday": "aday", "firsat": "fırsat"}
 BELGE_ADI = {"aday": ("lead_name",), "firsat": ("sp_ad", "organization", "lead_name")}
 
@@ -55,6 +57,7 @@ def _gecersiz(mesaj: str) -> ApiHatasi:
 def _devret(b: Baglam, degerler: dict) -> tuple[dict, str]:
     if not b.personel:
         raise yetki_yok()
+    yazma_izni(b, "sorumlu")
     d = Depo(b)
     kod = degerler.get("sahip_kodu")
     yeni = d.kisi_rehberi.kullanici(kod) if isinstance(kod, str) else None
@@ -132,6 +135,7 @@ def baslat(b: Baglam, govde) -> dict:
     tur, islem = govde.get("kayit_turu"), govde.get("islem")
     if tur not in ISLEMLER or islem not in ISLEMLER[tur]:
         raise ApiHatasi(400, "islem-gecersiz", "Bu kayıtlarda bu işlem yapılamaz.")
+    yazma_izni(b, YAZMA_ISI[tur])
     if ("kayitlar" in govde) == ("suzgec" in govde):
         raise _gecersiz("Kayıtları ya da listenin süzgecini gönderin.")
     degerler, hedef = HAZIRLAYANLAR[islem](b, kayitlar.nesne(govde.get("degerler")))

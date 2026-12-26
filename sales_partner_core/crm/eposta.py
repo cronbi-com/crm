@@ -1097,6 +1097,9 @@ def mailgun_isini_ac(gonderim: str) -> None:
 
 def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     yazma_izni(b, "eposta")
+    if nesne(govde).get("tur") == "teklif":
+        # Teklifi göndermek teklifin durumunu değiştirir. Teklifi yazamayan rol gönderemez.
+        yazma_izni(b, "teklif-ekle")
     hazir = hazirla(b, govde)
     if hazir["tur"] == "kisa":
         yazilar = sablon.yazilar(hazir["girdi"])

@@ -34,7 +34,7 @@ from sales_partner_core.crm.sabitler import (
 )
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
 from sales_partner_core.crm.telefon import numara_anahtari
-from sales_partner_core.crm.yetki import yazma_izni
+from sales_partner_core.crm.yetki import satis_toplami_gorur, yazma_izni
 
 GOREV_DURUMLARI = ("acik", "tamamlandi")
 # Müşteri bu kadar ayrı gün telefonu açmazsa CRM başka bir yol önerir.
@@ -616,6 +616,11 @@ def aday_ayrintisi(d: Depo, a: dict) -> dict:
     }
 
 
+def tutar_toplami(d: Depo, firsatlar: list[dict]) -> float | None:
+    """Fırsatların toplam tutarı. Satış toplamını göremeyen rolde boştur. Örnek: müşteri desteği."""
+    return kurus(sum(f["tutar"] for f in firsatlar)) if satis_toplami_gorur(d.b) else None
+
+
 def asama_ozeti(d: Depo, firsatlar: list[dict]) -> list[dict]:
     sonuc = []
     for a in d.asamalar:
@@ -624,7 +629,7 @@ def asama_ozeti(d: Depo, firsatlar: list[dict]) -> list[dict]:
             {
                 **acik_alanlar(a),
                 "firsat_sayisi": len(icindekiler),
-                "toplam_tutar": kurus(sum(f["tutar"] for f in icindekiler)),
+                "toplam_tutar": tutar_toplami(d, icindekiler),
             }
         )
     return sonuc
@@ -775,9 +780,9 @@ def firsat_panosu(b: Baglam) -> dict:
         "firsatlar": sorted((firsat_satiri(d, f) for f in d.firsatlar), key=is_sirasi),
         "ozet": {
             "acik_sayisi": len(acik),
-            "acik_tutar": kurus(sum(f["tutar"] for f in acik)),
+            "acik_tutar": tutar_toplami(d, acik),
             "kazanilan_sayisi": len(kazanilan),
-            "kazanilan_tutar": kurus(sum(f["tutar"] for f in kazanilan)),
+            "kazanilan_tutar": tutar_toplami(d, kazanilan),
         },
     }
 
@@ -1120,6 +1125,7 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
     if sahip_kodu is not None:
         if not b.personel:
             raise yetki_yok()
+        yazma_izni(b, "sorumlu")
         yeni_sahip = d.kisi_rehberi.kullanici(sahip_kodu)
         if not yeni_sahip or not d.kisi_rehberi.gorebilir(yeni_sahip):
             raise ApiHatasi(400, "sorumlu-gecersiz", "Sorumlu listedeki kişilerden biri olmalı.")
@@ -1167,7 +1173,7 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
     """
     from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
 
-    yazma_izni(b, "kayit")
+    yazma_izni(b, "firsat")
     govde = nesne(govde)
     d = Depo(b)
     a = bul_ya_da_404(d, "aday", kod)
@@ -1452,7 +1458,7 @@ def _birincil_satiri_yaz(belge, tablo: str, alan: str, isaretler: tuple[str, ...
 def firsat_ekle(b: Baglam, govde) -> dict:
     from sales_partner_core.crm import ozel_alan
 
-    yazma_izni(b, "kayit")
+    yazma_izni(b, "firsat")
     govde = nesne(govde)
     d = Depo(b)
     alanlar = formu_dogrula(d, "firsat", govde.get("alanlar"))
@@ -1489,7 +1495,7 @@ def firsat_ekle(b: Baglam, govde) -> dict:
 
 
 def firsat_guncelle(b: Baglam, kod: str, govde) -> dict:
-    yazma_izni(b, "kayit")
+    yazma_izni(b, "firsat")
     govde = nesne(govde)
     d = Depo(b)
     f = bul_ya_da_404(d, "firsat", kod)

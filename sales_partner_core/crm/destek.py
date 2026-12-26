@@ -7,7 +7,7 @@ Talep resmî Frappe Helpdesk kaydıdır (`HD Ticket`). Bu modül o kayda bağda�
 - Sorumlu, Frappe'nin atama kaydıdır (`ToDo`).
 
 Görme kuralı sözleşmenin kuralıdır ve bu modülde kurulur:
-- Sahip, operasyon ve muhasebe kendi projesinin bütün taleplerini görür. Muhasebe yazamaz.
+- Sahip, operasyon, müşteri desteği ve muhasebe kendi projesinin bütün taleplerini görür. Muhasebe yazamaz.
   Talebin projesi `Talepler._projede` işlevindeki sırayla bulunur. Öteki projenin talebi 404 döner.
 - Ortak kendisine atanan talebi ve kendi kişisine, kurumuna, fırsatına ya da adayına bağlı talebi görür.
 - Ağ lideri ayrıca ekibindeki üyelere atanan ve onların kayıtlarına bağlı talepleri görür.
@@ -66,7 +66,7 @@ SISTEM = "Administrator"
 KAPSAMLAR = ("hepsi", "benim", "atanmamis")
 EN_UZUN_ARAMA = 80
 # Sorumluyu yalnız bu roller değiştirir.
-ATAYAN_ROLLER = ("sahip", "operasyon", "ag-lideri")
+ATAYAN_ROLLER = ("sahip", "operasyon", "destek", "ag-lideri")
 # Bu uçların yazdığı olay satırı `Comment` kaydının "subject" alanında bu işareti taşır.
 OLAY_ISARETI = "sp-destek-olayi"
 # Yanıt e-posta kuyruğuna girince akışa yazılan olay. Olayı kişi değil sistem yazar.
@@ -556,9 +556,9 @@ class Talepler:
     def atanabilenler(self) -> list[str]:
         """Oturumdaki kullanıcının talep atayabildiği kişiler. Atama yetkisi yoksa liste boştur."""
         rehber = self.d.kisi_rehberi
-        if self.b.rol in ("sahip", "operasyon"):
+        if self.b.rol in ("sahip", "operasyon", "destek"):
             # Muhasebe talebe yazamaz. Bu yüzden muhasebeye talep atanmaz.
-            roller = ("sahip", "operasyon", "ag-lideri", "ortak")
+            roller = ("sahip", "operasyon", "destek", "ag-lideri", "ortak")
             adaylar = [
                 p.kullanici
                 for p in rehber.profiller.values()
@@ -1091,6 +1091,9 @@ def talep_ekle(b: Baglam, govde) -> dict:
                 "sp_proje": b.proje,
             }
         )
+        # Haber işi talebi açan kişiye bildirim yazmaz. Oturum burada sistem kimliğindedir.
+        belge.flags.sp_acan = b.kullanici
+        belge.flags.sp_sorumlu_gelecek = b.rol in ("ortak", "ag-lideri")
         belge.insert()
         ad = str(belge.name)
         ilk_mesaji_musteriye_yaz(ad, adres, musteri_adi)
@@ -1125,7 +1128,7 @@ def talep_guncelle(b: Baglam, kod: str, govde) -> dict:
     eski_sorumlu = satir["_atananlar"][0] if satir["_atananlar"] else None
     yeni_sorumlu = eski_sorumlu
     if sorumlu_var:
-        # Sorumluyu yalnız işletme sahibi, operasyon ve ağ lideri değiştirir.
+        # Sorumluyu yalnız işletme sahibi, operasyon, müşteri desteği ve ağ lideri değiştirir.
         if b.rol not in ATAYAN_ROLLER:
             raise yetki_yok()
         sorumlu_kodu = govde["sorumlu_kodu"]

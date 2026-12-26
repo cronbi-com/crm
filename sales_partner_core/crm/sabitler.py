@@ -194,11 +194,12 @@ ROL_ADLARI = {
     "sahip": "Sahip",
     "muhasebe": "Muhasebe",
     "operasyon": "Operasyon",
+    "destek": "Müşteri desteği",
     "ag-lideri": "Ağ lideri",
     "ortak": "Ortak",
 }
 # Davetle verilebilen roller. Ortak hesabı ortak kaydından açılır, davetle açılmaz.
-DAVET_ROLLERI = ("sahip", "muhasebe", "operasyon")
+DAVET_ROLLERI = ("sahip", "muhasebe", "operasyon", "destek")
 # Destek formlarının uzunluk sınırları. Değerler ön yüzün örnek API'sindeki şemalarla aynıdır.
 TALEP_ACIKLAMASI_EN_UZUN = 4000
 HAZIR_YANIT_EN_UZUN = 2000

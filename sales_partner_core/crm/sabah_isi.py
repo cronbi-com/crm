@@ -32,6 +32,8 @@ CRON = f"0 {SAAT} * * *"
 EN_COK_SATIR = 50
 SURE = 3600
 YONETIM_ROLLERI = ("sahip", "operasyon")
+# Bu rol yalnız destek talebinin haberini alır. Adayın ve görevin haberini almaz.
+DESTEK_ROLU = "destek"
 KISI_NOKTASI = "sp_kural_kisi"
 # Büyük tablolarda kuralların kullandığı dizinler.
 DIZINLER = (
@@ -119,7 +121,8 @@ def proje_isi(proje: str) -> dict:
     _kesinlestir()
     sayac = {"bildirim": 0, "gorev": 0, "hata": 0}
     kisiler = proje_kisileri(proje)
-    isler = _isleri_topla(proje, ayarlar, yoneticiler(proje, kisiler), sayac)
+    destek = [ad for ad, rol in kisiler.items() if rol == DESTEK_ROLU]
+    isler = _isleri_topla(proje, ayarlar, yoneticiler(proje, kisiler), destek, sayac)
     for kisi in sorted({*kisiler, *isler}):
         _kisiye_yaz(kisi, isler.get(kisi, []), sayac)
         _kesinlestir()
@@ -154,7 +157,9 @@ def yoneticiler(proje: str, kisiler: dict[str, str]) -> list[str]:
     return [ad for ad in yonetim if ad in profilli] or yonetim
 
 
-def _alicilar(k: Kural, kayit: Kayit, yonetim: list[str]) -> list[str]:
+def _alicilar(k: Kural, kayit: Kayit, yonetim: list[str], destek: list[str]) -> list[str]:
+    if kayit.tur == "talep":
+        yonetim = [*yonetim, *destek]
     if k.alici == "yonetim":
         # Yönetici kendi kaydından sorumluysa haberi görev hatırlatmasıyla zaten alır.
         return [ad for ad in yonetim if ad != kayit.sorumlu]
@@ -163,7 +168,7 @@ def _alicilar(k: Kural, kayit: Kayit, yonetim: list[str]) -> list[str]:
     return yonetim if k.alici == "sorumlu-ya-da-yonetim" else []
 
 
-def _isleri_topla(proje: str, ayarlar: dict, yonetim: list[str], sayac: dict) -> dict[str, list]:
+def _isleri_topla(proje: str, ayarlar: dict, yonetim: list[str], destek: list[str], sayac: dict) -> dict[str, list]:
     """Kuralları sırayla çalıştırır. `alıcı -> [(kural, kayıt, ortam, kaynak)]` döner. Burada hiçbir şey yazılmaz."""
     d = Depo(Baglam(kullanici="Administrator", ad="CRM", rol="sahip", proje=proje, ortak_kodu=None))
     isler: dict[str, list] = defaultdict(list)
@@ -173,7 +178,7 @@ def _isleri_topla(proje: str, ayarlar: dict, yonetim: list[str], sayac: dict) ->
             continue
         ortam = Ortam(bugun=bugun(), baslangic=str(ayar.baslangic), gun=int(ayar.gun or k.gun or 0), is_gunu=k.is_gunu)
         try:
-            for kisi, satirlar in _kuralin_isleri(k, d, ortam, yonetim).items():
+            for kisi, satirlar in _kuralin_isleri(k, d, ortam, yonetim, destek).items():
                 isler[kisi] += satirlar
         except Exception:  # noqa: BLE001 - bir kuralın hatası öteki kuralları durdurmamalıdır
             sayac["hata"] += 1
@@ -181,7 +186,7 @@ def _isleri_topla(proje: str, ayarlar: dict, yonetim: list[str], sayac: dict) ->
     return isler
 
 
-def _kuralin_isleri(k: Kural, d: Depo, ortam: Ortam, yonetim: list[str]) -> dict[str, list]:
+def _kuralin_isleri(k: Kural, d: Depo, ortam: Ortam, yonetim: list[str], destek: list[str]) -> dict[str, list]:
     isler: dict[str, list] = defaultdict(list)
     # Bugün yazılmış satırlar da sınıra sayılır. Böylece iş aynı gün ikinci kez çalışınca yeni satır eklenmez.
     bugunku = _bugun_yazilanlar(k)
@@ -196,7 +201,7 @@ def _kuralin_isleri(k: Kural, d: Depo, ortam: Ortam, yonetim: list[str]) -> dict
             (kisi, kayit, f"{k.kod}:{kayit.iz}:{kisa_iz(kisi)}")
             for kayit in parca
             if uyar(k, kayit, ortam)
-            for kisi in _alicilar(k, kayit, yonetim)
+            for kisi in _alicilar(k, kayit, yonetim, destek)
             if yer_var(kisi)
         ]
         if not adaylar:

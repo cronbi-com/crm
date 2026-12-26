@@ -264,6 +264,8 @@ def yeniden_gonder(b: Baglam, kod: str) -> dict:
     d, hedef, tur = _bul(b, kod)
     # İkinci istek bu satırda bekler. Sonra durumu "kuyrukta" görür ve hiçbir şey yapmaz.
     kayit = frappe.get_doc(TABLO, kod, for_update=True)
+    if kayit.tur == "teklif":
+        yazma_izni(b, "teklif-ekle")
     if kayit.durum != "hata":
         return yanit(kayit)
     if not yanit(kayit)["yeniden_gonderilebilir"]:

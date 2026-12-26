@@ -180,9 +180,10 @@ def sar(yontem: str, is_, kuralli: bool = False):
     def uc(**yol_girdileri):
         import frappe
 
-        from sales_partner_core.baglam import ApiHatasi, baglam_al
+        from sales_partner_core.baglam import ApiHatasi, baglam_al, hakedis_kapisi
 
-        b = baglam_al()
+        # Bütün hakediş uçlarının tek kapısı. Hakedişi göremeyen rol burada 403 alır.
+        b = hakedis_kapisi(baglam_al())
         adli = dict(yol_girdileri)
         for ad in sorgu_adlari(is_, yol_girdileri):
             adli[ad] = frappe.request.args.get(ad)

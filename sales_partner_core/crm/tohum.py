@@ -421,6 +421,8 @@ def calistir() -> None:
     if eksik:
         frappe.throw("Önce genel örnek kurulumu çalıştırın: sales_partner_core.tohum.calistir")
     kurulum.calistir()
+    # Eski örnek kurulumda müşteri desteği kullanıcısı yoktur. Eksikse burada açılır.
+    genel_tohum.kisiyi_ekle(genel_tohum.DESTEK)
     kullanicilar = _kullanicilari_hazirla()
     _ozel_alanlari_hazirla()
     _eslesmeleri_hazirla()
@@ -491,7 +493,7 @@ def _kullanicilari_hazirla() -> dict[str, str]:
         # Ortak Frappe CRM'de yalnız kendi kaydını okur. Bu, `Sales User` rolünün kuralıdır.
         _rol_ver(eposta, "Sales User")
     _kapali_ortagi_hazirla(ortaklar[KAPALI_ORTAK])
-    for eposta in YONETIM:
+    for eposta in (*YONETIM, genel_tohum.DESTEK["eposta"]):
         # Yönetim ekibi Frappe CRM'de bütün kayıtları okur. Bu, `Sales Manager` rolünün kuralıdır.
         # Bu rol olmadan yönetim ekibi kayıtları okuyamaz. `test_crm.py` içindeki rol testi bunu gösterir.
         _rol_ver(eposta, "Sales Manager")

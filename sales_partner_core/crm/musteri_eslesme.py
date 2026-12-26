@@ -15,7 +15,7 @@ Görmediği kaydın varlığı yanıttan anlaşılmaz.
 
 import frappe
 
-from sales_partner_core.baglam import Baglam, kayit_yok
+from sales_partner_core.baglam import Baglam, hakedis_kapisi, kayit_yok
 from sales_partner_core.crm.depo import Depo, sade
 from sales_partner_core.crm.sabitler import KAYIT_SINIRI
 from sales_partner_core.hakedis.uclar_kisiler import musteri_gorebilir
@@ -25,8 +25,11 @@ ALANLAR = ["anahtar as kod", "ad", "proje", "durum", "firsat", "kapatan_kodu", "
 
 
 def _musteriler(b: Baglam, **olcut) -> list[dict]:
-    """Kullanıcının görebildiği müşteriler. Ortak kaydı olmayan satışçının müşterisi yoktur."""
-    if not b.personel and not b.ortak_kodu:
+    """Kullanıcının görebildiği müşteriler. Ortak kaydı olmayan satışçının müşterisi yoktur.
+
+    Müşteri desteği hakediş müşterisini görmez. Kurum sayfasında bu bölüm onun için boştur.
+    """
+    if not b.hakedis_gorur or (not b.personel and not b.ortak_kodu):
         return []
     # `SP HK Musteri` iç tablodur. Kullanıcıların tabloda izni yoktur. Kapsamı aşağıdaki kural kurar.
     satirlar = frappe.get_all(MUSTERI, filters={"proje": b.proje, **olcut}, fields=ALANLAR, order_by="anahtar", limit=KAYIT_SINIRI)
@@ -77,6 +80,7 @@ def kurumun_musterileri(b: Baglam, kod: str) -> dict:
 
 def musterinin_kurumu(b: Baglam, kod: str) -> dict:
     """`GET /musteriler/{kod}/kurum`. Müşterinin CRM'deki kurumu. Eşleşme yoksa `null` döner."""
+    hakedis_kapisi(b)
     musteriler = [m for m in _musteriler(b, anahtar=kod) if m["kod"] == kod]
     if not musteriler:
         raise kayit_yok()

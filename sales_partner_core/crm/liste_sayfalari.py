@@ -36,7 +36,6 @@ from frappe.query_builder.functions import Cast, Count, Date, IfNull, Max, Min, 
 from pypika import Case, Order
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
-from sales_partner_core.bicim import kurus
 from sales_partner_core.crm import destek, durum_gruplari, kayitlar, liste_alanlari, liste_ozeti, sayfalama
 from sales_partner_core.crm.depo import BELIRTILMEDI, VARSAYILAN_KAYNAK, Depo, gun, tr_anahtar
 from sales_partner_core.crm.ozel_alan import degerleri_oku
@@ -456,9 +455,9 @@ def firsat_panosu(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None
         "firsatlar": _satirlar(d.firsatlar, secilen, lambda f: kayitlar.firsat_satiri(d, f)),
         "ozet": {
             "acik_sayisi": len(acik),
-            "acik_tutar": kurus(sum(f["tutar"] for f in acik)),
+            "acik_tutar": kayitlar.tutar_toplami(d, acik),
             "kazanilan_sayisi": len(kazanilan),
-            "kazanilan_tutar": kurus(sum(f["tutar"] for f in kazanilan)),
+            "kazanilan_tutar": kayitlar.tutar_toplami(d, kazanilan),
         },
         "sayfalama": bilgi,
     }
