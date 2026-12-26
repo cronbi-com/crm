@@ -7,7 +7,7 @@ Kural bütün kayıtlarda aynıdır:
 - Değişiklik geçmişe ve denetim kaydına yazılır. Yeni temsilci bildirim alır.
 
 Aday kişinin adını ve telefonunu kendi taşır. Fırsat taşımaz: kişi ve kurum ayrı kayıtlardır.
-Kişi ve kurum eski temsilcide kalsaydı yeni temsilci müşteriyi arayamazdı. Bu yüzden ikisi de fırsatla geçer.
+Kişi ve kurum eski temsilcide kalsaydı yeni temsilci müşteriyi arayamazdı. Bu yüzden kurum ve bütün kişiler fırsatla geçer.
 Eski temsilcinin başka açık fırsatı aynı kişiyi ya da kurumu kullanıyorsa o kayıt yerinde kalır.
 """
 
@@ -52,14 +52,21 @@ def _sahibi_yaz(d: Depo, tur: str, kayit: dict, belge, yeni: str) -> None:
 
 
 def _baglilari_devret(d: Depo, f: dict, yeni: str) -> None:
-    """Fırsatın kişisini ve kurumunu da yeni temsilciye geçirir."""
+    """Fırsatın bütün kişilerini ve kurumunu da yeni temsilciye geçirir."""
+    from sales_partner_core.crm.kayit_kisileri import bagli_adlar
     from sales_partner_core.crm.kayitlar import acik_mi
 
-    for tur, alan in (("kisi", "kisi_kodu"), ("kurum", "kurum_kodu")):
-        kayit = d.bul(tur, f[alan]) if f[alan] else None
-        if not kayit or kayit["_sahip"] != f["_sahip"]:
-            continue
-        if any(x["kod"] != f["kod"] and x[alan] == f[alan] and x["_sahip"] == f["_sahip"] and acik_mi(d, x) for x in d.firsatlar):
+    # Eski temsilcinin öteki açık fırsatları. Onların kişileri ve kurumları yerinde kalır.
+    otekiler = [x for x in d.firsatlar if x["kod"] != f["kod"] and x["_sahip"] == f["_sahip"] and acik_mi(d, x)]
+    kosul = {"parenttype": TABLOLAR["firsat"], "parent": ("in", [x["_ad"] for x in otekiler])}
+    kalan = set(frappe.get_all("CRM Contacts", filters=kosul, pluck="contact", limit=0)) if otekiler else set()
+    adlar = set(bagli_adlar("firsat", f["_ad"])) - kalan
+    baglilar = [("kisi", k) for k in d.kisiler if k["_ad"] in adlar]
+    kurum = d.bul("kurum", f["kurum_kodu"]) if f["kurum_kodu"] else None
+    if kurum and not any(x["kurum_kodu"] == f["kurum_kodu"] for x in otekiler):
+        baglilar.append(("kurum", kurum))
+    for tur, kayit in baglilar:
+        if kayit["_sahip"] != f["_sahip"]:
             continue
         belge = frappe.get_doc(TABLOLAR[tur], kayit["_ad"], for_update=True)
         belge.check_permission("write")

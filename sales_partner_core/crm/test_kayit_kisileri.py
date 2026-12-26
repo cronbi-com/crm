@@ -125,6 +125,16 @@ class TestKayitKisileri(KartTesti):
         self.assertEqual(len(self.adlar("firsatlar", firsat[2])), 3)
         self.assertEqual(len(self.ayrinti("kurumlar", kurum[2])["kisiler"]), 4)
 
+    def test_baska_kurumdaki_kisi_eklendi_denmez(self):
+        kurum = self.donusmus()[2][2]
+        kod = self.ekle(tur="kurum", kod=kurum)["kisi"]["kod"]
+        baska = frappe.get_doc({"doctype": "CRM Organization", "organization_name": "Öteki Kurum", "sp_sahip": ORTAK}).insert(ignore_permissions=True)
+        satir = frappe.db.count("SP CRM Denetim")
+        yanit = self.ekle(tur="kurum", kod=baska.sp_kod, beklenen=409)
+        self.assertEqual(yanit["kod"], "kisi-baska-kurumda")
+        self.assertEqual(frappe.db.count("SP CRM Denetim"), satir)
+        self.assertEqual([k["kod"] for k in self.ayrinti("kurumlar", kurum)["kisiler"] if k["ad"] == ELA["ad"]], [kod])
+
     def test_birlesen_adayin_kisileri_ve_kartlari_kalan_kayda_gecer(self):
         self.kart(fotograf("black"), kart_kimligi="kart-ela-01")
         self.ekle(kart_kimligi="kart-ela-01")

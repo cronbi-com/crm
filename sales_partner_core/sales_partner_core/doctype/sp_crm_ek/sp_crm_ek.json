@@ -20,7 +20,8 @@
   "kartvizit",
   "kart_kimligi",
   "kart_yuzu",
-  "kart_kisi_adi"
+  "kart_ana",
+  "kart_kisi"
  ],
  "fields": [
   {

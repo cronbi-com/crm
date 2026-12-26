@@ -13,6 +13,7 @@ Sitenin saat dilimi İstanbul değilse `saati_ayarla` işin saatini İstanbul'un
 
 import datetime
 from collections import defaultdict
+from contextlib import contextmanager
 from zoneinfo import ZoneInfo
 
 import frappe
@@ -33,6 +34,7 @@ EN_COK_SATIR = 50
 SURE = 3600
 YONETIM_ROLLERI = ("sahip", "operasyon")
 KISI_NOKTASI = "sp_kural_kisi"
+IS_NOKTASI = "sp_kural_is"
 # Büyük tablolarda kuralların kullandığı dizinler.
 DIZINLER = (
     ("CRM Lead", ["status", "creation"]),
@@ -88,7 +90,7 @@ def sabah_isi() -> None:
                 proje=proje,
             )
         except Exception:  # noqa: BLE001 - bir projenin hatası öteki projeleri durdurmamalıdır
-            frappe.log_error(title=f"Otomatik kurallar başlatılamadı: {proje}")
+            frappe.log_error(title=f"Otomatik kurallar başlatılamadı: {proje}", message=frappe.get_traceback(with_context=False))
 
 
 def _kesinlestir() -> None:
@@ -177,7 +179,7 @@ def _isleri_topla(proje: str, ayarlar: dict, yonetim: list[str], sayac: dict) ->
                 isler[kisi] += satirlar
         except Exception:  # noqa: BLE001 - bir kuralın hatası öteki kuralları durdurmamalıdır
             sayac["hata"] += 1
-            frappe.log_error(title=f"Otomatik kural çalışmadı: {k.kod}")
+            frappe.log_error(title=f"Otomatik kural çalışmadı: {k.kod}", message=frappe.get_traceback(with_context=False))
     return isler
 
 
@@ -218,6 +220,22 @@ def _bugun_yazilanlar(k: Kural) -> dict[str, int]:
     return dict(satirlar)
 
 
+@contextmanager
+def _ayri_is(k: Kural, sayac: dict):
+    """Tek görevi ya da tek bildirimi yazar. Hata olursa yalnız o iş geri alınır, kişinin öteki işleri sürer.
+
+    Veritabanı kilitlenmesi kayıt noktasını da siler. O zaman geri alma da hata verir ve hata `_kisiye_yaz` işlevine çıkar.
+    """
+    frappe.db.savepoint(IS_NOKTASI)
+    try:
+        yield
+    except Exception:  # noqa: BLE001 - bir işin hatası kişinin öteki işlerini durdurmamalıdır
+        frappe.db.rollback(save_point=IS_NOKTASI)
+        frappe.clear_messages()
+        sayac["hata"] += 1
+        frappe.log_error(title=f"Otomatik kuralın işi yazılamadı: {k.kod}", message=frappe.get_traceback(with_context=False))
+
+
 def _kisiye_yaz(kisi: str, isler: list, sayac: dict) -> None:
     """Kişinin görevlerini ve bildirimlerini yazar. Hata olursa yalnız bu kişinin yazısı geri alınır."""
     frappe.db.savepoint(KISI_NOKTASI)
@@ -228,17 +246,19 @@ def _kisiye_yaz(kisi: str, isler: list, sayac: dict) -> None:
             eposta.kuyrugu_isle(kisi)
             for k, kayit, ortam, _ in isler:
                 if k.eylem == "gorev-ac":
-                    gorev += _gorev_ac(kayit, k.metin(kayit, ortam))
+                    with _ayri_is(k, sayac):
+                        gorev += _gorev_ac(kayit, k.metin(kayit, ortam))
             # Az önce açılan görev de burada hatırlatılır. Görev için ikinci bir bildirim yazılmaz.
             bildirim.hatirlatmalari_uret(kisi)
             for k, kayit, ortam, kaynak in isler:
                 if k.eylem == "bildir":
-                    bildirim._ekle(kisi, k.tur, k.metin(kayit, ortam), kayit.tur, kayit.kod, kaynak=kaynak)
+                    with _ayri_is(k, sayac):
+                        bildirim._ekle(kisi, k.tur, k.metin(kayit, ortam), kayit.tur, kayit.kod, kaynak=kaynak)
     except Exception:  # noqa: BLE001 - bir kişinin hatası ötekileri durdurmamalıdır
         _geri_al()
         frappe.clear_messages()
         sayac["hata"] += 1
-        frappe.log_error(title="Otomatik kurallar bir kişiye yazılamadı")
+        frappe.log_error(title="Otomatik kurallar bir kişiye yazılamadı", message=frappe.get_traceback(with_context=False))
         return
     sayac["bildirim"] += ozet["satir"]
     sayac["gorev"] += gorev

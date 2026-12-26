@@ -157,6 +157,28 @@ class TestKartvizitFotografi(KartTesti):
         self.kart(kod=firsat[2], tur="firsat", kart_kisisi="ana")
         self.assertEqual(len(self.kartlar(*kisi)), 2)
 
+    def test_gorunmeyen_kurumun_karti_degismez(self):
+        firsat, _, kurum = self.donusmus()
+        on = self.kart(kod=firsat[2], tur="firsat", kart_kimligi="kart-ortak-01")
+        # Kurum başka temsilcide kaldı. Ortak onu artık görmez.
+        frappe.db.set_value("CRM Organization", {"sp_kod": kurum[2]}, "sp_sahip", SAHIP)
+        frappe.db.set_value("CRM Organization", {"sp_kod": kurum[2]}, "owner", SAHIP)
+        self.oku(f"crm/kurumlar/{kurum[2]}", beklenen=404)
+
+        def kurumda():
+            return [y["yuz"] for y in self.oku(f"crm/kurumlar/{kurum[2]}", SAHIP)["kurum"]["kartvizitler"][0]["yuzler"]]
+
+        self.assertEqual(kurumda(), ["on"])
+        self.kart(fotograf("black"), kod=firsat[2], tur="firsat", kart_kimligi="kart-ortak-01", kart_yuzu="arka")
+        self.assertEqual([len(k["yuzler"]) for k in self.kartlar(*firsat)], [2])
+        self.assertEqual(kurumda(), ["on"])
+        # Ortak kendi kaydından siler. Kurumdaki fotoğraf ve dosyası durur.
+        self.gonder(f"crm/ekler/{on['kod']}", yontem="DELETE", anahtar=None, beklenen=204)
+        self.assertEqual([[y["yuz"] for y in k["yuzler"]] for k in self.kartlar(*firsat)], [["arka"]])
+        self.assertEqual(kurumda(), ["on"])
+        kod = self.oku(f"crm/kurumlar/{kurum[2]}", SAHIP)["kurum"]["kartvizitler"][0]["yuzler"][0]["kod"]
+        self.assertEqual(self.ac(kod, SAHIP)[0], 200)
+
     def test_birlesen_adayin_karti_kalan_kayda_gecer(self):
         self.kart()
         kalan = self.yeni_aday()

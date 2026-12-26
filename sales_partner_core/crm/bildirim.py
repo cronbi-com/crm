@@ -192,7 +192,7 @@ def _kanallara_dagit(belge) -> None:
             sirala(belge)
         except Exception:  # noqa: BLE001 - kanalın hatası bildirimi yazan işi durdurmamalıdır
             frappe.db.rollback(save_point=DAGITIM_NOKTASI)
-            frappe.log_error(title=f"Bildirim gönderilemedi: {kanal}")
+            frappe.log_error(title=f"Bildirim gönderilemedi: {kanal}", message=frappe.get_traceback(with_context=False))
 
 
 def _epostaya_ver(belge) -> None:
@@ -240,7 +240,7 @@ def tek_ozet():
             else:
                 anlik_bildirim.ozet_sirala(alici, ozet_cumlesi(belgeler))
         except Exception:  # noqa: BLE001 - telefonun hatası bildirimi yazan işi durdurmamalıdır
-            frappe.log_error(title="Bildirim gönderilemedi: anlik")
+            frappe.log_error(title="Bildirim gönderilemedi: anlik", message=frappe.get_traceback(with_context=False))
 
 
 def ozet_cumlesi(belgeler: list) -> str:

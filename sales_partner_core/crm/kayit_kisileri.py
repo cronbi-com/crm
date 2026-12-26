@@ -32,6 +32,7 @@ ADAY, FIRSAT, KISI, KURUM = (TABLOLAR[tur] for tur in ("aday", "firsat", "kisi",
 ALANLAR = ("ad", "unvan", "telefon", "eposta")
 CEP_BASI = "+905"
 ILETISIM_EKSIK = "Not ve randevu yazılacak kişinin telefonunu ya da e-postasını yazın."
+BASKA_KURUMDA = "Bu kişi başka bir kurumda kayıtlı. Kişinin sayfasını açıp kurumunu değiştirin."
 
 
 # --- Okuma -----------------------------------------------------------------------------------
@@ -147,6 +148,9 @@ def _bagla(tur: str, kayit: dict, kisi: str) -> bool:
     else:
         kurum = kayit["_ad"] if tur == "kurum" else None
     belge = frappe.get_doc(KISI, kisi)
+    if tur == "kurum" and belge.company_name:
+        # Kişinin tek kurumu vardır. Kişi sessizce taşınmaz, kullanıcı kurumu kişinin sayfasında değiştirir.
+        raise ApiHatasi(409, "kisi-baska-kurumda", BASKA_KURUMDA)
     if tur == "aday":
         belge.append("links", {"link_doctype": ADAY, "link_name": kayit["_ad"]})
     if kurum and not belge.company_name:

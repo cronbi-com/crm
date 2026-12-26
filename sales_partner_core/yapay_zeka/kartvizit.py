@@ -102,10 +102,9 @@ def sayaci_sifirla(kullanici: str) -> None:
 def _siniri_denetle(kullanici: str) -> None:
     """Kişinin bu saatteki isteğini sayar. Sayaç Redis'te durur ve süresi dolunca kendiliğinden silinir."""
     anahtar = _sayac(kullanici)
-    sayi = frappe.cache.incrby(anahtar, 1)
-    if sayi == 1:
-        frappe.cache.expire(anahtar, SAAT)
-    if sayi > SAATLIK_SINIR:
+    # Süre sayaçla birlikte yazılır. İş arada kesilse de sayaç süresiz kalmaz.
+    frappe.cache.set(anahtar, 0, ex=SAAT, nx=True)
+    if frappe.cache.incrby(anahtar, 1) > SAATLIK_SINIR:
         raise ApiHatasi(429, "cok-istek", COK_ISTEK)
 
 

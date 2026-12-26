@@ -413,7 +413,7 @@ def yurut(kod: str) -> None:
         return
     except Exception:
         frappe.db.rollback()
-        frappe.log_error(title=f"Asistan çalışması hata verdi: {kod}")
+        frappe.log_error(title=f"Asistan çalışması hata verdi: {kod}", message=frappe.get_traceback(with_context=False))
         try:
             olay_ekle(
                 kod,

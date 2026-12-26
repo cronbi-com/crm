@@ -350,7 +350,8 @@ def _kart_hazirla(d: Depo, kayit: dict, kart: dict, icerik: bytes) -> tuple[dict
         if not (ana or kisi):
             ana = any(s.kart_ana for s in satirlar)
             kisi = next((s.kart_kisi for s in satirlar if s.kart_kisi), "")
-        hedefler = sorted({tuple(s[a] for a in BAG) for s in satirlar} - {kendi})
+        # Kullanıcının görmediği kayda yeni fotoğraf yazılmaz.
+        hedefler = sorted({tuple(s[a] for a in BAG) for s in satirlar if _gorulen(d, s)} - {kendi})
     elif satirlar:
         # Kimliği cihaz verir. Başka bir kaydın kartı bu yolla değişmez.
         raise ApiHatasi(409, "kart-baska-kayitta", "Bu kart başka bir kayda ait. Yeni bir kart ekleyin.")
@@ -368,12 +369,32 @@ def _kart_hazirla(d: Depo, kayit: dict, kart: dict, icerik: bytes) -> tuple[dict
     return {"kartvizit": 1, **alanlar}, hedefler, eski
 
 
-def _dosyayi_sil(dosya: str) -> None:
-    """Dosyayı, onu gösteren bütün satırlarla birlikte siler. Kartvizit birden çok kayda bağlı olabilir."""
-    for ad in frappe.get_all(TABLO, filters={"dosya": dosya}, pluck="name", limit=0):
-        # Sistem işi: silme yetkisini çağıran uç denetledi.
-        frappe.delete_doc(TABLO, ad, ignore_permissions=True)
-    if frappe.db.exists("File", dosya):
+def _gorulen(d: Depo, s) -> dict | None:
+    """Satırın bağlı olduğu kayıt. Kullanıcı kaydı göremiyorsa `None` döner."""
+    if s.kayit_turu not in TABLOLAR:
+        return None
+    return next((k for k in d.liste(s.kayit_turu) if k["_ad"] == s.belge_adi), None)
+
+
+def _dosyayi_sil(d: Depo, dosya: str, kayit: dict) -> None:
+    """Dosyayı kayıttan siler. Kartvizit birden çok kayda bağlı olabilir.
+
+    Kullanıcının yetkili olduğu öteki kayıtlardan da silinir. Yetkisi olmayan kayıtta fotoğraf kalır.
+    `File` kaydı son satırla birlikte silinir.
+    """
+    kalan = None
+    for s in frappe.get_all(TABLO, filters={"dosya": dosya}, fields=["name", *BAG], order_by="creation asc, name asc", limit=0):
+        if (s.belge_turu, s.belge_adi) != (kayit["_tablo"], kayit["_ad"]):
+            oteki = _gorulen(d, s)
+            if not oteki or not silebilir(d.b, oteki["_sahip"]):
+                kalan = kalan or s
+                continue
+        # Sistem işi: silme yetkisini çağıran uç ve yukarıdaki satır denetledi.
+        frappe.delete_doc(TABLO, s.name, ignore_permissions=True)
+    if kalan:
+        # Frappe, bağlı kayıt silinince dosyayı da siler. Bu yüzden dosya kalan kayda bağlanır.
+        frappe.db.set_value("File", dosya, {"attached_to_doctype": kalan.belge_turu, "attached_to_name": kalan.belge_adi})
+    elif frappe.db.exists("File", dosya):
         frappe.delete_doc("File", dosya, ignore_permissions=True)
 
 
@@ -442,7 +463,7 @@ def ek_ekle(b: Baglam, kayit_turu, kayit_kodu, dosya_adi: str | None, icerik: by
     s = frappe.get_all(TABLO, filters={"name": satir}, fields=ALANLAR)[0]
     _bagla(s, hedefler)
     for dosya_adi in {e.dosya for e in eskiler}:
-        _dosyayi_sil(dosya_adi)
+        _dosyayi_sil(d, dosya_adi, kayit)
     # Talebin kayıt geçmişi yoktur. Talebin kendi yazışma akışı vardır.
     if kayit["tur"] != "talep" and kayit["sahip"]:
         hareket_yaz(d, kayit["tur"], kayit, {"tur": "dosya", "ozet": ad})
@@ -476,7 +497,7 @@ def ek_sil(b: Baglam, kod: str) -> None:
     if not silebilir(b, kayit["sahip"]):
         raise yetki_yok()
     # Sistem işi: silme iznini yukarıdaki rol ve sorumlu denetimi verdi.
-    _dosyayi_sil(s.dosya)
+    _dosyayi_sil(d, s.dosya, kayit)
     yer = "talebinden" if kayit["tur"] == "talep" else "kaydından"
     denetim.denetim_yaz(b, "dosya", f"“{kayit['ad']}” {yer} “{s.ad}” dosyasını sildi.", kayit)
 

@@ -69,6 +69,27 @@ class TestFirsatDevri(DevirTesti):
         self.assertIn(f["kisi_kodu"], [k["kod"] for k in self.liste(ORTAK, "kisi")])
         self.assertIn(f["kurum_kodu"], [k["kod"] for k in self.liste(ORTAK, "kurum")])
 
+    def oteki_kisi(self, f: dict, ad: str) -> str:
+        """Fırsata ikinci bir kişi ekler. Kişi eski temsilcinindir."""
+        kisi = frappe.get_doc({"doctype": "Contact", "first_name": ad, "sp_sahip": ORTAK}).insert(ignore_permissions=True).name
+        belge = frappe.get_doc("CRM Deal", {"sp_kod": f["kod"]})
+        belge.append("contacts", {"contact": kisi, "is_primary": 0})
+        belge.save(ignore_permissions=True)
+        return kisi
+
+    def test_firsatin_oteki_kisileri_de_gecer(self):
+        f = self.kisili()
+        gecen, kalan = self.oteki_kisi(f, "Ela"), self.oteki_kisi(f, "Efe")
+        # Efe eski temsilcinin başka açık fırsatında da var. Bu yüzden onda kalır.
+        kardes = next(x for x in self.liste(ORTAK, "firsat") if x["kod"] != f["kod"] and x["acik"])
+        belge = frappe.get_doc("CRM Deal", {"sp_kod": kardes["kod"]})
+        belge.append("contacts", {"contact": kalan, "is_primary": 0 if belge.contacts else 1})
+        belge.save(ignore_permissions=True)
+        guncel = next(x for x in self.liste(ORTAK, "firsat") if x["kod"] == f["kod"])
+        self.assertEqual(self.devret(SAHIP, guncel, LIDER_KODU)[0], 200)
+        sahipler = {k: frappe.db.get_value("Contact", k, "sp_sahip") for k in (gecen, kalan)}
+        self.assertEqual(sahipler, {gecen: LIDER, kalan: ORTAK})
+
     def test_izin_ve_yalitim(self):
         f = self.kisili()
         for kullanici, durum in ((ORTAK, 403), (MUHASEBE, 403), ("Guest", 401)):

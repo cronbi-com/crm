@@ -278,7 +278,7 @@ def eposta_gitmedi(gonderim) -> None:
         )
     except Exception:  # noqa: BLE001 - bildirimin hatası gönderimin durumunu geri almamalıdır
         frappe.db.rollback(save_point="sp_eposta_kurali")
-        frappe.log_error(title="Otomatik kural çalışmadı: eposta-gitmedi")
+        frappe.log_error(title="Otomatik kural çalışmadı: eposta-gitmedi", message=frappe.get_traceback(with_context=False))
 
 
 def _gonderimin_projesi(gonderim) -> str | None:

@@ -308,14 +308,17 @@ def saati_koru(b: Baglam, kod: str, an: datetime.datetime, is_, onceki=None):
             return eski
         # Kilit beklenirken aday başka temsilciye geçmiş olabilir. Aday bu yüzden yeniden okunur.
         a = kayitlar.bul_ya_da_404(Depo(b), "aday", kod)
-        if _cakisir(an, _sorumlunun_dolu_saatleri(a, an.date())):
-            raise dolu()
-        sonuc = is_()
-        # Kilit, kayıt kesinleştikten sonra açılır. Sıradaki kişi bu randevuyu görür.
-        frappe.db.commit()
-        return sonuc
+        if a["_sahip"] == sahip:
+            if _cakisir(an, _sorumlunun_dolu_saatleri(a, an.date())):
+                raise dolu()
+            sonuc = is_()
+            # Kilit, kayıt kesinleştikten sonra açılır. Sıradaki kişi bu randevuyu görür.
+            frappe.db.commit()
+            return sonuc
     finally:
         temsilciyi_birak(sahip)
+    # Yeni temsilcinin saati kendi kilidiyle korunur.
+    return saati_koru(b, kod, an, is_, onceki)
 
 
 def durum_sec(b: Baglam, kod: str, govde) -> dict:
@@ -468,7 +471,8 @@ def _kilit_adi(kullanici: str) -> str:
 def temsilciyi_kilitle(kullanici: str) -> None:
     """Aynı temsilcinin iki müşterisi sırayla işlenir. Kilitten sonra güncel kayıtlar okunur."""
     if not frappe.db.sql("select get_lock(%s, %s)", (_kilit_adi(kullanici), KILIT_BEKLEME_SANIYESI))[0][0]:
-        raise dolu()
+        # Saat boş olabilir. 503 geçicidir: telefon aynı isteği kendisi yeniden gönderir.
+        raise ApiHatasi(503, "takvim-mesgul", "Takvim şu an meşgul. Biraz sonra yeniden deneyin.")
     # Veritabanı bir işlemde hep ilk okumadaki görüntüyü verir. Geri alma yeni görüntüyü açar. Henüz hiçbir şey yazılmadı.
     frappe.db.rollback()
 

@@ -619,6 +619,16 @@ class TestSabahIsi(KuralTesti):
         self.assertEqual(self.calistir()["bildirim"], 1)
         self.assertEqual({s[0] for s in self.bildirimler()}, {ORTAK, SAHIP, OPERASYON})
 
+    def test_acilamayan_gorev_oteki_isleri_geri_almaz(self):
+        self.gorev("ADY-0001", gun="2026-11-10")
+        self.teklif()
+        with patch.object(sabah_isi, "_gorev_ac", side_effect=RuntimeError("deneme")):
+            sonuc = self.calistir()
+        self.assertEqual([sonuc["gorev"], sonuc["hata"]], [0, 1])
+        self.assertIn(ORTAK, {s[0] for s in self.bildirimler()})
+        # Hata geçince görev açılır.
+        self.assertEqual(self.calistir()["gorev"], 1)
+
     def test_canlida_kilitlenme_kayit_noktasini_silse_de_is_surer(self):
         with patch.object(frappe.db, "rollback") as geri:
             frappe.flags.in_test = False

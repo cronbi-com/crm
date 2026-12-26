@@ -201,6 +201,29 @@ class TestRandevu(HizliKayitTesti):
         saatler = self.gonder(f"crm/adaylar/{ADAY}/bos-saatler", yontem="GET", sorgu={"tarih": YARIN}, beklenen=200)["saatler"]
         self.assertNotIn("14:30", saatler)
 
+    def test_takvim_kilidi_beklerken_istek_gecici_hata_alir(self):
+        gercek = frappe.db.sql
+
+        def mesgul(sorgu, *a, **k):
+            return ((0,),) if "get_lock" in str(sorgu) else gercek(sorgu, *a, **k)
+
+        with patch.object(frappe.db, "sql", mesgul):
+            self.assertEqual(self.randevu_ver(beklenen=503)["kod"], "takvim-mesgul")
+        self.assertEqual(self.isler(), [])
+
+    def test_kilit_beklenirken_sorumlu_degisirse_yeni_sorumlunun_takvimi_kilitlenir(self):
+        gercek, kilitler = randevu.temsilciyi_kilitle, []
+
+        def once_devredilir(kullanici):
+            gercek(kullanici)
+            kilitler.append(kullanici)
+            frappe.db.set_value("CRM Lead", {"sp_kod": ADAY}, "lead_owner", SAHIP)
+
+        with patch.object(randevu, "temsilciyi_kilitle", once_devredilir):
+            self.randevu_ver(kullanici=SAHIP)
+        self.assertEqual(kilitler, [ORTAK, SAHIP])
+        self.assertEqual(len(self.isler()), 1)
+
     def test_yeni_ziyaret_eskisinin_yerine_gecer_kapanan_kayitta_iptal_olur(self):
         self.randevu_ver()
         self.randevu_ver(saat="16:00", anahtar=ANAHTAR + "-iki")
