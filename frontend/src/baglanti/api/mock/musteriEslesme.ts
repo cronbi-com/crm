@@ -26,6 +26,8 @@ export const musteriEslesmeIsleyicileri: HttpHandler[] = [
     if (b instanceof HttpResponse) return b;
     const kurum = kurumBul(String(params.kod));
     if (!kurum || !gorebilir(b, kurum.sahip_kodu)) return HATALAR.kayitYok();
+    // Müşteri kartı hakediş modülündedir. Hakedişi göremeyen rol eşleşen müşteriyi de görmez.
+    if (!b.hakedisGorur) return yanit({ musteriler: [] } satisfies Sema<'CrmKurumMusterileri'>);
     return yanit({
       musteriler: musteriler
         .filter((m) => musteriGorebilir(b, m) && eslesenKurum(b, m.ad)?.kod === kurum.kod)

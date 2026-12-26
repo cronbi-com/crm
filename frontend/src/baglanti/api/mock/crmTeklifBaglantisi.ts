@@ -21,7 +21,7 @@ import {
   MUSTERI_TEKLIF_ONAYI,
   sonrakiKod,
   sonrakiSurum,
-  yazanBaglami,
+  firsatYazanBaglami,
 } from './crm';
 import { para, teklifBelgesiniKur } from './crmEposta';
 import {
@@ -129,7 +129,7 @@ function sorumluyaBildir(teklif: TeklifKaydi, cumle: string): void {
 
 export const crmTeklifBaglantisiIsleyicileri: HttpHandler[] = [
   http.post(`${API}/crm/teklifler/:kod/baglanti`, ({ params }) => {
-    const b = yazanBaglami();
+    const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
     const depo = crmDeposu();
     const teklif = depo.teklifler.find((t) => t.kod === String(params.kod));
@@ -166,7 +166,7 @@ export const crmTeklifBaglantisiIsleyicileri: HttpHandler[] = [
   }),
 
   http.delete(`${API}/crm/teklifler/:kod/baglanti`, ({ params }) => {
-    const b = yazanBaglami();
+    const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
     const teklif = crmDeposu().teklifler.find((t) => t.kod === String(params.kod));
     const firsat = teklif ? gorunenFirsat(b, teklif.firsat_kodu) : null;

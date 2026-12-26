@@ -60,7 +60,7 @@ def teklif_duzenle(b: Baglam, kod: str, govde) -> dict:
 
 def firsata_isle(b: Baglam, kod: str, govde) -> dict:
     """Fırsatın tutarını teklifin KDV hariç lira tutarı yapar ve fırsatı kazanır. İki değer tek yazıda değişir."""
-    yazma_izni(b, "kayit")
+    yazma_izni(b, "firsat")
     govde = nesne(govde)
     d = Depo(b)
     teklif = _teklif(d, kod)

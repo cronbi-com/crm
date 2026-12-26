@@ -17,11 +17,11 @@ Zaman `bugun.simdi` işlevinden okunur. Bu uçlar yalnız okur ve hiçbir satır
 
 import frappe
 
-from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, profil_yok
+from sales_partner_core.baglam import ApiHatasi, Baglam, hakedis_kapisi, kayit_yok, profil_yok
 from sales_partner_core.bicim import ay_metni, tutar_metni
 from sales_partner_core.crm import bugun_cumleleri as c
 from sales_partner_core.crm import ozet_talepleri
-from sales_partner_core.crm.bugun import SATIS_ROLLERI, Gun, bag
+from sales_partner_core.crm.bugun import DESTEK_ROLU, SATIS_ROLLERI, Gun, bag
 from sales_partner_core.crm.depo import tr_anahtar
 from sales_partner_core.crm.sabitler import ASAMALAR, KAYIP_NEDENLERI, TALEP_DURUM_ADLARI
 from sales_partner_core.hakedis import uclar_hakedis
@@ -41,6 +41,9 @@ def donem_oku(gun: Gun, donem: str | None) -> dict:
 
 
 def rolun_grafikleri(b: Baglam) -> list[str]:
+    if b.rol == DESTEK_ROLU:
+        # Öteki grafikler satış tutarı ve satış sayısı taşır.
+        return ["talepler"]
     if b.rol not in SATIS_ROLLERI:
         return []
     return [g for g in c.GRAFIK_KIMLIKLERI if g != "temsilciler" or b.rol in EKIP_GOREN_ROLLER]
@@ -200,6 +203,23 @@ def destek_gostergeleri(gun: Gun, d: dict) -> list[dict]:
             "ilk-yanit", "İlk yanıt süresi", c.VERI_YOK if yanit is None else c.ayrintili_sure(yanit), c.ilk_yanit_cumlesi(d["ad"], yanit),
             c.degisim(yanit, yanit_once, "sure", "azaldi", c.onceki_yanit_cumlesi(d["onceki_ad"], yanit_once)),
             bag("Destek raporunu açın", "crm-destek-rapor"),
+        ),  # fmt: skip
+    ]
+
+
+def kendi_is_gostergeleri(gun: Gun) -> list[dict]:
+    """Müşteri desteğinin kendi işleri: üzerindeki açık talepler ve günü gelen görevleri."""
+    acik = [t for t in ozet_talepleri.gorunen_talepler(gun.s, gun.an) if t["acik"]]
+    kendi = sum(1 for t in acik if t["sorumlu"] == gun.b.kullanici)
+    geciken, bugunku = (gun.s.gorevler(zaman, 1, kendi=True)[1] for zaman in ("gecikti", "bugun"))
+    return [
+        gosterge(
+            "kendi-talep", "Üzerinizdeki talepler", str(kendi), c.kendi_talep_cumlesi(kendi, sum(1 for t in acik if not t["sorumlu"])), None,
+            bag("Taleplerinizi açın", "crm-destek", {}, {"kapsam": "benim"}),
+        ),  # fmt: skip
+        gosterge(
+            "kendi-gorev", "Günü gelen görevleriniz", str(geciken + bugunku), c.kendi_gorev_cumlesi(geciken, bugunku), None,
+            bag("Görevleri açın", "crm-gorevler"),
         ),  # fmt: skip
     ]
 
@@ -487,7 +507,14 @@ def dashboard_getir(b: Baglam, donem: str | None) -> dict:
     gun = Gun(b)
     d = donem_oku(gun, donem)
     para_izni(gun)
-    if gun.satis:
+    if gun.destek:
+        gun.satis_izni()
+        talepler = ozet_talepleri.gorunen_talepler(gun.s, gun.an, d["bas"])
+        acilan = [t for t in talepler if icinde(t["acilis"].date().isoformat(), d["bas"], d["bit"])]
+        ozet_cumlesi = (
+            c.talep_ozeti(d["ad"], len(acilan), sum(1 for t in acilan if t["acik"])) if acilan else f"{d['ad']} açılan destek talebi yok."
+        )
+    elif gun.satis:
         gun.satis_izni()
         yeni = sum(gun.s.aday_gunleri(d["bas"], d["bit"]).values())
         kazanilan = ozetle(kapananlar(gun, d["bas"], d["bit"]), "kazanildi", d["bas"], d["bit"])[0]
@@ -515,8 +542,11 @@ def gostergeleri_getir(b: Baglam, donem: str | None) -> dict:
     liste = []
     if gun.satis:
         gun.satis_izni()
-        liste += _guvenli("satış rakamları", lambda: satis_gostergeleri(gun, d), [])
+        if not gun.destek:
+            liste += _guvenli("satış rakamları", lambda: satis_gostergeleri(gun, d), [])
         liste += _guvenli("destek rakamları", lambda: destek_gostergeleri(gun, d), [])
+    if gun.destek:
+        liste += _guvenli("kendi işleri", lambda: kendi_is_gostergeleri(gun), [])
     liste += _guvenli("para rakamları", lambda: para_gostergeleri(gun, d), [])
     return {"donem": d["kod"], "gostergeler": liste}
 
@@ -540,7 +570,11 @@ def grafigi_getir(b: Baglam, grafik: str, donem: str | None) -> dict:
 
 
 def hakedisi_getir(b: Baglam, donem: str | None) -> dict:
-    """`GET /dashboard/hakedis`. Dönemin bittiği ayın hakediş özetini döner. Bölümü görmeyen rol 404 alır."""
+    """`GET /dashboard/hakedis`. Dönemin bittiği ayın hakediş özetini döner. Bölümü görmeyen rol 404 alır.
+
+    Hakediş bilgisi kapalı olan rol bütün hakediş uçlarındaki gibi 403 alır.
+    """
+    hakedis_kapisi(b)
     gun = Gun(b)
     donem_oku(gun, donem)
     if not hakedis_gorur(gun):

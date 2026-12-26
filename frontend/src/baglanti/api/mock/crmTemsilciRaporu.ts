@@ -7,13 +7,20 @@
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { CRM_KIPI } from '../../kip';
-import { adayGruplari, crmDeposu, gorunenGorevler, kayitBul, gitmeyenEposta } from './crm';
+import {
+  adayGruplari,
+  crmDeposu,
+  gorunenGorevler,
+  kayitBul,
+  gitmeyenEposta,
+  satisRaporuBaglami,
+} from './crm';
 import { donemAraligi } from './crmListeSuzgeci';
 import type { FirsatKaydi, KayitTuru } from './crmVeri';
 import { tutarMetni } from './bicim';
 import type { Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
-import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
+import { API, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
 
 const BUGUN = meta.bugun;
 const EN_COK_KAYIT = 200;
@@ -232,7 +239,7 @@ const temsilciAdi = (kod: string) => ortakHaritasi.get(kod)?.ad ?? 'Çözüm ort
 
 export const crmTemsilciRaporuIsleyicileri: HttpHandler[] = [
   http.get(`${API}/crm/rapor/temsilciler`, ({ request }) => {
-    const b = baglamAl();
+    const b = satisRaporuBaglami();
     if (b instanceof HttpResponse) return b;
     const suzgec = raporSuzgeciOku(b, new URL(request.url).searchParams);
     if (suzgec instanceof HttpResponse) return suzgec;
@@ -263,7 +270,7 @@ export const crmTemsilciRaporuIsleyicileri: HttpHandler[] = [
   }),
 
   http.get(`${API}/crm/rapor/temsilci-kayitlari`, ({ request }) => {
-    const b = baglamAl();
+    const b = satisRaporuBaglami();
     if (b instanceof HttpResponse) return b;
     const sorgu = new URL(request.url).searchParams;
     const olcut = OLCUT_ADLARI.find((o) => o === sorgu.get('olcut'));

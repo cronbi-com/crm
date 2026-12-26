@@ -4,6 +4,7 @@ import { ADRESLER } from '@/uygulama/adresler';
 import type * as RolGezinmesi from '@/ozellik/giris/rolGezinmesi';
 import type { MenuTercihi } from '@/baglanti/api/menuTercihi';
 import type { Rol } from '@/baglanti/oturum';
+import { gorunenAyarGruplari } from '@/uygulama/hooks/ayarGruplari';
 import { adresGorunurMu, yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
 import { DAHA_FAZLA_KIMLIGI, gezinmeModeli, personelMi } from './gezinme';
 
@@ -19,7 +20,7 @@ beforeEach(() => {
   vi.mocked(adresGorunurMu).mockImplementation(gercekAdresGorunurMu);
 });
 
-const ROLLER: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'];
+const ROLLER: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'destek', 'ag-lideri', 'ortak'];
 
 const t = i18n.getFixedT('tr');
 
@@ -148,6 +149,43 @@ describe('gezinme modeli', () => {
     const model = gezinmeModeli('sahip', t, '2026-10');
     const kapanis = model.yonetim.find((o) => o.kimlik === 'yonetim-ay-kapanisi');
     expect(kapanis?.yol).toBe('/yonetim/ay-kapanisi/2026-10');
+  });
+
+  it('müşteri desteğinde destek ekranları satış ekranlarından önce gelir', () => {
+    const model = gezinmeModeli('destek', t, '2026-11');
+    expect(model.telefonSekmeleri.map((s) => s.etiket)).toEqual([
+      'Bugün',
+      'Destek talepleri',
+      'Görevler',
+      'Daha fazla',
+    ]);
+    expect(model.satisGruplari.map((g) => g.kimlik)).toEqual(['destek', 'satis']);
+    // Tek ayarı hazır yanıtlardır. Ona "Ayarlar" sayfasından girer.
+    expect(model.genel.map((o) => o.kimlik)).toContain('crm-ayarlar');
+    expect(gorunenAyarGruplari('destek', false).flatMap((g) => g.ogeler)).toEqual([
+      'crm-destek-hazir-yanitlar',
+    ]);
+    expect(model.satis[0]?.kimlik).toBe('crm-destek');
+    const hepsi = [...model.masaustuAna, ...model.satis, ...model.yonetim, ...model.genel].map(
+      (o) => o.kimlik,
+    );
+    // Göremediği ekran menüde yer almaz.
+    for (const kimlik of [
+      'hakedis-aylar',
+      'ag',
+      'musteriler',
+      'odemeler',
+      'belgeler',
+      'profil',
+      'crm-raporlar',
+      'crm-kullanicilar',
+      'crm-urunler',
+      'crm-denetim-kaydi',
+      'crm-abonelik',
+    ]) {
+      expect(hepsi, kimlik).not.toContain(kimlik);
+    }
+    expect(model.yonetim).toEqual([]);
   });
 
   it.each(['sahip', 'muhasebe', 'operasyon'] as const)('%s yönetim grubunu görür', (rol) => {

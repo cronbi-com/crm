@@ -49,6 +49,7 @@ import { crmUrunIsleyicileri } from './crmUrun';
 import { crmYonetimIsleyicileri } from './crmYonetim';
 import { belgelerIsleyicileri } from './belgeler';
 import { hakedisIsleyicileri } from './hakedis';
+import { hakedisKapisiIsleyicileri } from './hakedisKapisi';
 import { hareketlerIsleyicileri } from './hareketler';
 import { karlilikIsleyicileri } from './karlilik';
 import { kurallarIsleyicileri } from './kurallar';
@@ -75,6 +76,8 @@ import { yonetimIsleyicileri } from './yonetim';
 
 /** Kurallar dosyası `/turler/:tur/kurallar/:surum` yolunu tutar. Türlerden önce gelmesi gerekmez. */
 export const isleyiciler: HttpHandler[] = [
+  // Kapı en başta durur. Hakedişi göremeyen rolün isteği asıl işleyiciye hiç ulaşmaz.
+  ...hakedisKapisiIsleyicileri,
   ...oturumIsleyicileri,
   ...ozetIsleyicileri,
   ...bugunIsleyicileri,

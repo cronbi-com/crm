@@ -53,8 +53,8 @@ export interface AsamaSutunu {
   acik: boolean;
   etiket: EtiketDurumu;
   firsatSayisi: number;
-  /** Sunucunun verdiği toplam. */
-  toplamTutar: number;
+  /** Sunucunun verdiği toplam. Satış toplamını göremeyen kullanıcıda `null` gelir. */
+  toplamTutar: number | null;
   sayiCumlesi: string;
   kartlar: FirsatKarti[];
 }

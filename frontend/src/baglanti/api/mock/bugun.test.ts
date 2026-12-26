@@ -64,6 +64,7 @@ describe('Bugün örnek API: çerçeve', () => {
       sahip: ['once', 'isler', 'bekleyenler', 'yeniler', 'para'],
       muhasebe: ['once', 'bekleyenler', 'para'],
       operasyon: ['once', 'isler', 'bekleyenler', 'yeniler'],
+      destek: ['once', 'bekleyenler', 'isler'],
       'ag-lideri': ['once', 'isler', 'bekleyenler', 'yeniler', 'para'],
       ortak: ['once', 'isler', 'bekleyenler', 'yeniler', 'para'],
     };

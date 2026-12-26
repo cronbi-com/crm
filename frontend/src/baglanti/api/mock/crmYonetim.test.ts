@@ -38,8 +38,9 @@ afterAll(() => sunucu.close());
 describe('CRM örnek API: kullanıcılar', () => {
   it('işletme sahibine kullanıcıları rolüyle ve durumuyla verir, başkasına vermez', async () => {
     const veri = await kullanicilar();
-    expect(veri?.cumle).toBe('Projede 7 kullanıcı var. 1 kullanıcının hesabı kapalı.');
+    expect(veri?.cumle).toBe('Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı.');
     expect(veri?.kullanicilar.map((k) => [k.ad, k.rol_adi, k.durum_adi, k.siz])).toEqual([
+      ['Derya Acar', 'Müşteri desteği', 'Etkin', false],
       ['Elif Aksoy', 'Muhasebe', 'Etkin', false],
       ['Kerem Polat', 'Operasyon', 'Etkin', false],
       ['Murat Bey', 'Sahip', 'Etkin', true],
@@ -52,8 +53,9 @@ describe('CRM örnek API: kullanıcılar', () => {
       'sahip',
       'muhasebe',
       'operasyon',
+      'destek',
     ]);
-    expect(veri?.kullanicilar[3]?.rol_secenekleri.map((s) => s.kod)).toEqual([
+    expect(veri?.kullanicilar[4]?.rol_secenekleri.map((s) => s.kod)).toEqual([
       'ortak',
       'ag-lideri',
     ]);
@@ -365,19 +367,19 @@ describe('CRM örnek API: kullanıcı daveti', () => {
     expect(sema.required).toEqual(['ad', 'eposta', 'rol']);
     expect(Object.keys(sema.properties ?? {})).toEqual(['ad', 'eposta', 'rol']);
     expect(sema.properties?.eposta?.format).toBe('email');
-    expect(sema.properties?.rol?.enum).toEqual(['sahip', 'muhasebe', 'operasyon']);
+    expect(sema.properties?.rol?.enum).toEqual(['sahip', 'muhasebe', 'operasyon', 'destek']);
   });
 
   it('sahip kullanıcıyı davet eder, kullanıcı bekliyor durumuyla açılır ve denetime yazılır', async () => {
     const once = await kullanicilar();
     expect(once?.davet_edilebilir).toBe(true);
     expect(once?.sinir_cumlesi).toBe(
-      'Planınız 10 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz.',
+      'Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.',
     );
     const yanit = await davet({ ad: 'Deniz Yurt', eposta: 'Deniz@Ornek.test', rol: 'operasyon' });
     expect(yanit.response.status).toBe(201);
     expect(yanit.data).toMatchObject({
-      kod: 'KLN-0008',
+      kod: 'KLN-0009',
       ad: 'Deniz Yurt',
       eposta: 'deniz@ornek.test',
       rol: 'operasyon',
@@ -388,10 +390,10 @@ describe('CRM örnek API: kullanıcı daveti', () => {
     });
     const sonra = await kullanicilar();
     expect(sonra?.cumle).toBe(
-      'Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı. 1 kullanıcı daveti bekliyor.',
+      'Projede 9 kullanıcı var. 1 kullanıcının hesabı kapalı. 1 kullanıcı daveti bekliyor.',
     );
     expect(sonra?.sinir_cumlesi).toBe(
-      'Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.',
+      'Planınız 10 kullanıcıya izin verir. 2 kullanıcı daha davet edebilirsiniz.',
     );
     const kayit = (await denetim({ eylem: 'kullanici' }))?.kayitlar[0];
     expect(kayit?.cumle).toBe(
@@ -418,7 +420,7 @@ describe('CRM örnek API: kullanıcı daveti', () => {
   });
 
   it('planın kullanıcı sınırı dolunca daveti yalın cümleyle reddeder', async () => {
-    for (const no of [1, 2, 3, 4]) {
+    for (const no of [1, 2, 3]) {
       await davet({ ad: `Kullanıcı ${no}`, eposta: `yeni${no}@ornek.test`, rol: 'operasyon' });
     }
     const dolu = await kullanicilar();

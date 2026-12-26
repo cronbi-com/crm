@@ -146,7 +146,7 @@ def oturum_getir() -> Response:
 
 def oneriler_getir() -> Response:
     b = baglam_al()
-    return json_yaniti({"oneriler": kurallar.oneriler(b) if kararlar.ornek_veri_mi() else gercek.oneriler(b)})
+    return json_yaniti({"oneriler": kurallar.oneriler(b) if kurallar.ornekten_mi(b) else gercek.oneriler(b)})
 
 
 def sor() -> Response:
@@ -158,7 +158,7 @@ def sor() -> Response:
     if not soru:
         raise ApiHatasi(400, "soru-bos", "Lütfen bir soru yazın.")
     kip = kurallar.kip_al(govde)
-    ornek = kararlar.ornek_veri_mi()
+    ornek = kurallar.ornekten_mi(b)
     kapsam = kurallar.soru_kapsami(b, govde) if ornek else gercek.soru_kapsami(govde)
     c = (kurallar if ornek else gercek).cevapla(b, soru, kip, kapsam)
     # Hazır anahtar varsa soruyu model cevaplar. Yoksa cevap kurallıdır ve gövde bugünküyle aynıdır.

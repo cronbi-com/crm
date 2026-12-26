@@ -8,6 +8,7 @@ import { CheckCircleIcon, FileTextIcon, PhoneIcon, XCircleIcon } from '@/tasarim
 import { SabitAnaEylem } from '../ortak/altCubuk/AltEylemCubugu';
 import ortak from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
+import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import type { AsamaKodu, Firsat } from '../sorgular';
 import stiller from './FirsatKarari.module.css';
 import type { FirsatModeli } from './useFirsat';
@@ -167,6 +168,10 @@ export function FirsatKarari({
             options={model.asamaSecenekleri}
           />
         </div>
+      ) : null}
+      {/* Not ve görev yazabilen kullanıcı fırsatı neden değiştiremediğini burada okur. */}
+      {model.izin.saltOkur && model.gorevIslemi.yazabilir ? (
+        <IzinBilgisi izin={model.izin} tur="firsat" />
       ) : null}
       <IslemDurumu sonuc={model.asamaSonucu} hata={model.asamaHatasi} />
     </div>

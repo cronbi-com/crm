@@ -14,10 +14,11 @@ Satırlara telefon ve e-posta alanı konmaz. Serbest metindeki telefon ve e-post
 import re
 
 from sales_partner_core import kararlar
-from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.baglam import ApiHatasi, Baglam, hakedis_kapisi
 from sales_partner_core.bicim import ay_metni, gun_metni, tutar_metni
 from sales_partner_core.crm import gorunum, kayitlar
 from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI, KAYNAK_ADLARI
+from sales_partner_core.crm.yetki import satis_toplami_gorur
 from sales_partner_core.hakedis.uclar_asistan import sadelestir
 
 EN_COK_SATIR = 20
@@ -156,9 +157,11 @@ def firsat_ara(b: Baglam, ara=None, yalniz_acik=True, adet=VARSAYILAN_SATIR) -> 
     toplam = tutar_metni(gorunum.toplam(bulunan))
     satirlar = [_firsat(f) for f in bulunan[: _adet(adet)]]
     sifat = "açık fırsat" if yalniz_acik else "fırsat"
+    tutarli = satis_toplami_gorur(b)
+    cumle = f"{len(bulunan)} {sifat} bulundu." + (f" Toplam tutar {toplam}." if tutarli else "")
     return _sonuc(
-        f"{len(bulunan)} {sifat} bulundu. Toplam tutar {toplam}." if bulunan else f"Bu ölçülere uyan {sifat} yok.",
-        {"sayi": len(bulunan), "toplam_tutar": toplam, "asama_dagilimi": asamalar, "firsatlar": satirlar},
+        cumle if bulunan else f"Bu ölçülere uyan {sifat} yok.",
+        {"sayi": len(bulunan), **({"toplam_tutar": toplam} if tutarli else {}), "asama_dagilimi": asamalar, "firsatlar": satirlar},
         [kaynak("liste", "Fırsatlar", "/crm/firsatlar"), *_kayit_kaynaklari("firsat", satirlar)],
     )
 
@@ -210,6 +213,8 @@ def kayit_oku(b: Baglam, tur: str, kod: str) -> dict:
 
 def satis_raporu(b: Baglam) -> dict:
     """Satış özeti: açık ve kazanılan fırsatlar, aylık tahmin, sorumlular ve kayıp nedenleri."""
+    if not satis_toplami_gorur(b):
+        return _sonuc("Satış raporunu görme izniniz yok.", {}, [])
     r = gorunum.rapor(b)
     hat = r["hat"]
 
@@ -239,6 +244,8 @@ def hakedis_ozeti(b: Baglam) -> dict:
     from sales_partner_core.hakedis.uclar_hakedis import ozet_getir
     from sales_partner_core.yetkiler import BUGUN_IZINLERI
 
+    if not b.hakedis_gorur:
+        return _sonuc("Hakediş ve ödeme bilgisini görme izniniz yok.", {}, [])
     if not b.personel and not b.ortak_kodu:
         return _sonuc("Bu hesaba bağlı ortak kaydı yok. Bu yüzden hakediş bilgisi yok.", {}, [])
     _, o = ozet_getir(FrappeDepo(), b, BUGUN_IZINLERI.get(b.rol, []))
@@ -267,6 +274,7 @@ def hesap_acikla(b: Baglam, tur: str, kod: str) -> dict:
     from sales_partner_core.hakedis.hata import Hata
     from sales_partner_core.hakedis.uclar_aciklama import aciklama_getir
 
+    hakedis_kapisi(b)
     # Yetkiyi açıklama ucu denetler. Görülemeyen ve bilinmeyen kayıtta onun iletisi döner.
     try:
         _, a = aciklama_getir(FrappeDepo(), b, tur, kod)
@@ -280,7 +288,7 @@ def hesap_acikla(b: Baglam, tur: str, kod: str) -> dict:
 
 def karar_listele(b: Baglam) -> dict:
     """Onay bekleyen kararlar. Yalnız yönetim ekibi görür."""
-    if not b.personel:
+    if not b.personel or not b.hakedis_gorur:
         return _sonuc("Karar listesini yalnız yönetim ekibi görür.", {}, [])
     bekleyen = [k for k in kararlar.proje_kararlari(b.proje) if k["durum"] == "bekliyor"]
     satirlar = [

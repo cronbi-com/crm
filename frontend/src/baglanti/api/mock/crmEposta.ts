@@ -11,7 +11,9 @@ import {
   adayGruplari,
   crmDeposu,
   denetimYaz,
+  FIRSATI_OKUR,
   hareketEkle,
+  izinler,
   kayitBul,
   kurumBul,
   sonrakiKod,
@@ -678,6 +680,8 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
+    // Teklifi göndermek teklifin durumunu değiştirir. Fırsatı yazamayan rol teklifi gönderemez.
+    if (govde?.tur === 'teklif' && !izinler(b).firsat_yazabilir) return FIRSATI_OKUR();
     const sonuc = hazirla(b, govde);
     if (!sonuc.tamam) return sonuc.yanit;
     if (govde?.tur === 'kisa') {

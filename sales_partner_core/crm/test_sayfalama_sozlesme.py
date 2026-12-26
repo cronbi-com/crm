@@ -99,6 +99,10 @@ class TestSayfaSozlesmesi(SayfaSozlesmeTesti):
 
     def test_odemeler_yanitlari_semaya_uyar(self):
         segika = sinama.ikinci_proje_ekibini_kur()
+        # Müşteri desteği ödemeleri göremez.
+        durum, govde = self.al(segika.pop("destek"), "odemeler")
+        self.assertEqual(durum, 403)
+        self.uyar("Hata", govde, "segika-destek")
         sayac = 0
         for etiket, kullanici in {**ROLLER, **{f"segika-{rol}": k for rol, k in segika.items()}}.items():
             for sorgu in ({}, {"durum": "bekleyen"}, {"durum": "bekleyen", "sayfa": "3"}, {"durum": "yapilan"}, {"durum": "yapilan", "sayfa": "2"}, {"durum": "yapilan", "sayfa": "999"}):

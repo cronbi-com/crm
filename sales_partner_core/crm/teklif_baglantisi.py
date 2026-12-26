@@ -153,7 +153,7 @@ def baglanti_olustur(b: Baglam, kod: str) -> dict:
     """Teklif için web bağlantısı oluşturur. Geçerli bağlantı varsa aynı bağlantıyı döner."""
     from sales_partner_core.crm import eposta
 
-    yazma_izni(b, "kayit")
+    yazma_izni(b, "teklif-ekle")
     d = Depo(b)
     teklif = _gorunen_teklif(d, kod)
     if teklif["baglanti"]:
@@ -184,7 +184,7 @@ def baglanti_olustur(b: Baglam, kod: str) -> dict:
 
 def baglanti_iptal(b: Baglam, kod: str) -> None:
     """Teklifin geçerli bağlantısını iptal eder. Geçerli bağlantı yoksa 404 verir."""
-    yazma_izni(b, "kayit")
+    yazma_izni(b, "teklif-ekle")
     teklif = _gorunen_teklif(Depo(b), kod)
     if not teklif["baglanti"]:
         raise kayit_yok()

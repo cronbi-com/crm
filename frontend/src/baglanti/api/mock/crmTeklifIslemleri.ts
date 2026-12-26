@@ -12,7 +12,7 @@ import {
   hareketEkle,
   sonrakiSurum,
   SURUM_ESKI,
-  yazanBaglami,
+  firsatYazanBaglami,
 } from './crm';
 import { gonderimSuruyor } from './crmEpostaGonderimleri';
 import {
@@ -33,7 +33,7 @@ async function govdeOku(request: Request): Promise<Record<string, unknown>> {
 
 export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
   http.put(`${API}/crm/teklifler/:kod`, async ({ params, request }) => {
-    const b = yazanBaglami();
+    const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
     const teklif = crmDeposu().teklifler.find((t) => t.kod === String(params.kod));
     const firsat = teklif ? gorunenFirsat(b, teklif.firsat_kodu) : null;
@@ -70,7 +70,7 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
   }),
 
   http.post(`${API}/crm/teklifler/:kod/firsata-isle`, async ({ params, request }) => {
-    const b = yazanBaglami();
+    const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
     const teklif = crmDeposu().teklifler.find((t) => t.kod === String(params.kod));
     const firsat = teklif ? gorunenFirsat(b, teklif.firsat_kodu) : null;

@@ -8,7 +8,7 @@ export type TopluIslemAdi = TopluIslem['islem'];
 /** Kullanıcının bu listede yapabildiği işlemler. `durum` listenin durum seçimidir. İzni sunucu verir. */
 export function topluIslemler(
   tur: TopluTur,
-  izin: Pick<IzinModeli, 'yazabilir' | 'sorumluAtayabilir'>,
+  izin: Pick<IzinModeli, 'yazabilir' | 'firsatYazabilir' | 'sorumluAtayabilir'>,
   durum?: string,
 ): TopluIslemAdi[] {
   if (!izin.yazabilir) return [];
@@ -17,7 +17,7 @@ export function topluIslemler(
     case 'aday':
       return [...devret, 'durum'];
     case 'firsat':
-      return [...devret, 'asama'];
+      return izin.firsatYazabilir ? [...devret, 'asama'] : [];
     case 'gorev':
       // Biten görevin günü değişmez ve görev ikinci kez bitmez.
       return durum === 'tamamlandi' ? devret : ['tamamla', 'gun', ...devret];

@@ -33,8 +33,10 @@ Oran:
   examples: [0.2]
 Rol:
   type: string
-  description: Kullanıcının rolü.
-  enum: [sahip, muhasebe, operasyon, ag-lideri, ortak]
+  description: >-
+    Kullanıcının rolü. `destek` satış sonrası müşteri desteğidir. Bu rol hakediş ve ödeme bilgisini
+    görmez.
+  enum: [sahip, muhasebe, operasyon, destek, ag-lideri, ortak]
 Proje:
   type: string
   description: >-

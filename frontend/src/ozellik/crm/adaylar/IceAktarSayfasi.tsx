@@ -180,10 +180,13 @@ export default function IceAktarSayfasi({ adresKimligi }: { adresKimligi: string
         aciklama={t(`crm:rotalar.${adresKimligi}.soru`)}
       />
       {/* Yazamayan kullanıcı dosya seçemez. Formun yerine tek cümle okur. İzni sunucu verir. */}
-      {izin.yazabilir ? (
+      {izin.iceAktarabilir ? (
         <AktarmaAdimlari liste={liste} />
       ) : izin.hazir || izin.okunamadi ? (
-        <IzinBilgisi izin={izin} tur="form" />
+        <IzinBilgisi
+          izin={{ ...izin, saltOkur: izin.hazir }}
+          tur={izin.yazabilir ? 'aktarma' : 'form'}
+        />
       ) : (
         <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />
       )}

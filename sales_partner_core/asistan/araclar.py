@@ -30,6 +30,11 @@ ORTAK_EN_COK = 15
 KAYNAK_EN_COK = 6
 # Yönetim ekibinde para bilgisini ve karar kuyruğunu gören roller. “Bugün” ekranı da aynı ayrımı yapar.
 PARA_GOREN_ROLLER = ("sahip", "muhasebe")
+# Müşteri desteğinin “Genel özet” ekranında yalnız destek rakamları vardır. Araç tarifi de bunu söyler.
+DESTEK_TARIFLERI = {
+    "donem_rakamlari": "Dönemin destek rakamları: açık, yeni ve çözülen talepler, kullanıcının kendi işleri. Genel “nasıl gidiyoruz” sorularında ilk bakılacak yer.",
+    "grafik_oku": "Genel özet grafiğinin verisi: talepler grafiği destek taleplerini gösterir.",
+}
 TURLER = tuple(crm_veri.ALANLAR)
 TUR_ADLARI = {"aday": "aday", "firsat": "fırsat", "kisi": "kişi", "kurum": "kurum", "gorev": "görev", "teklif": "teklif", "destek": "destek talebi"}
 # Kaydın ekrandaki yeri. Görevin kendi ekranı yoktur, görev listesi açılır.
@@ -312,6 +317,9 @@ class Okuyucu:
              "En son hakediş satırının adım adım hesabı. “Bu tutar ya da oran neden böyle” sorularında kullanın.",
              _nesne({"ay": ay}), lambda g: self._kuraldan(k._hakedis_acikla(self.b, self._ay_kapsami(g)))),
         ]  # fmt: skip
+        if not self.b.hakedis_gorur:
+            # Araç listesinde ve tarifinde para bilgisi yoktur. Model olmayan aracı çağıramaz.
+            tanimlar = [(ad, aciklama, DESTEK_TARIFLERI.get(ad, tarif), sema, is_) for ad, aciklama, tarif, sema, is_ in tanimlar]
         if self.b.personel and self.b.rol not in PARA_GOREN_ROLLER:
             tanimlar = [t for t in tanimlar if t[0] not in ("hakedis_ozeti", "hakedis_acikla")]
         if self.b.rol in PARA_GOREN_ROLLER:

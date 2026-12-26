@@ -35,7 +35,7 @@ EKSIK_CUMLELERI = {
 }
 # Yeni adayın ilk aramasını hatırlatan görevin başlığı.
 ILK_ARAMA_BASLIGI = "Müşteriyi arayın."
-# Planlanan demoyu ve kurulumu bu roller öğrenir.
+# Planlanan demoyu ve kurulumu bu roller öğrenir. Müşteri desteği satış öncesi görüşmeden haber almaz.
 HABER_ROLLERI = ("sahip", "operasyon")
 
 

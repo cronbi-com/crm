@@ -9,11 +9,11 @@
  * Yetki kuralı CRM'in diğer uçlarıyla aynıdır: ortak yalnız kendi kayıtlarını görür.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { crmDeposu, gorunenFirsatlar, gorunenGorevler } from './crm';
+import { crmDeposu, gorunenFirsatlar, gorunenGorevler, izinler } from './crm';
 import type { FirsatKaydi } from './crmVeri';
 import type { Sema } from './tipler';
 import { meta } from './veri';
-import { API, baglamAl, gorebilir, hata, yanit, type Baglam } from './yardimci';
+import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
 
 type Huni = Sema<'CrmListeHunisi'>;
 type Adim = Sema<'CrmListeHuniAdimi'>;
@@ -202,6 +202,8 @@ export const crmListeHunisiIsleyicileri: HttpHandler[] = [
     if (!listeMi(liste)) {
       return hata(400, 'liste-gecersiz', 'Liste listedeki değerlerden biri olmalı.');
     }
+    // Kişi ve kurum hunisi satışın kazanma oranını gösterir. Görev hunisi herkese açıktır.
+    if (liste !== 'gorev' && !izinler(b).satis_raporu_gorebilir) return HATALAR.yetkiYok();
     return yanit(HUNILER[liste](b));
   }),
 ];

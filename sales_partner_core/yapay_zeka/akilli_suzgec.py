@@ -11,7 +11,7 @@ Hakediş ekranlarında kurallar bugünkü süzgeç motorudur: `hakedis/uclar_suz
 
 from __future__ import annotations
 
-from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.baglam import ApiHatasi, Baglam, hakedis_kapisi
 from sales_partner_core.crm.sabitler import (
     ADAY_DURUM_ADLARI,
     TALEP_DURUM_ADLARI,
@@ -83,6 +83,7 @@ def sema(b: Baglam, ekran) -> dict:
         raise _ekran_hatasi()
     if ekran in CRM_EKRANLARI:
         return CRM_EKRANLARI[ekran]
+    hakedis_kapisi(b)
     try:
         uclar_suzgec._ekran_sart(b, ekran)
     except Hata as hata:

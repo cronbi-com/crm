@@ -8,6 +8,7 @@ import { OTURUM_SORGU_ANAHTARI, useOturum } from '@/baglanti/oturum';
 import { useSahaEsitleme } from '@/baglanti/saha';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { hakedisEkraniKapaliMi } from '@/ozellik/giris/rolGezinmesi';
 import { adresBul, surenIslerGorunurMu } from '@/uygulama/adresler';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
@@ -100,6 +101,21 @@ function OturumKapisi({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+/** Rolün göremediği hakediş ekranında sayfa yerine izin cümlesi çizilir. */
+function RolKapisi({ kimlik, children }: { kimlik: string | null; children: ReactNode }) {
+  const { t } = useTranslation();
+  const { oturum } = useOturum();
+  if (oturum && kimlik !== null && hakedisEkraniKapaliMi(oturum.aktifRol, kimlik)) {
+    return (
+      <HataDurumu
+        baslik={t('hata:aciklama.yetkiYok')}
+        aciklama={t('hata:aciklama.yetkiYokNeYapmali')}
+      />
+    );
+  }
+  return <>{children}</>;
+}
+
 /** Bu tarayıcının bildirimini oturumdaki kullanıcıya bağlar. Ekranda bir şey çizmez. */
 function CihazEsitleyici() {
   useCihazEsitleme();
@@ -134,7 +150,9 @@ export function ModulKoku() {
           <CihazEsitleyici />
           <SahaSeridi />
           <CekinceYenile />
-          <Outlet />
+          <RolKapisi kimlik={kimlik}>
+            <Outlet />
+          </RolKapisi>
           {/* Modülün üst çubuğu yoktur. Bağlantı sayfanın altında durur, kayıtları aşağı itmez. */}
           {kararVar && masaustu ? (
             <Suspense fallback={null}>

@@ -521,10 +521,14 @@ class TestKullanicilar(YonetimTesti):
 
     def test_isletme_sahibine_kullanicilari_roluyle_ve_durumuyla_verir_baskasina_vermez(self):
         veri = yonetim.kullanici_listesi(self.b)
-        self.assertEqual(veri["cumle"], "Projede 7 kullanıcı var. 1 kullanıcının hesabı kapalı.")
+        self.assertEqual(veri["cumle"], "Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı.")
+        # Bu kullanıcı eski sitelere sonradan eklenir. Kodu sitedeki son sayıya bağlıdır.
+        destek_kodu = next(k["kod"] for k in veri["kullanicilar"] if k["eposta"] == "destek@ornek.test")
+        self.assertRegex(destek_kodu, r"^KLN-\d{4}$")
         self.assertEqual(
             [[k["kod"], k["ad"], k["rol_adi"], k["durum_adi"], k["siz"]] for k in veri["kullanicilar"]],
             [
+                [destek_kodu, "Derya Acar", "Müşteri desteği", "Etkin", False],
                 ["KLN-0002", "Elif Aksoy", "Muhasebe", "Etkin", False],
                 ["KLN-0003", "Kerem Polat", "Operasyon", "Etkin", False],
                 ["KLN-0001", "Murat Bey", "Sahip", "Etkin", True],
@@ -535,13 +539,13 @@ class TestKullanicilar(YonetimTesti):
             ],
         )
         self.assertEqual(
-            [s["kod"] for s in veri["kullanicilar"][0]["rol_secenekleri"]], ["sahip", "muhasebe", "operasyon"]
+            [s["kod"] for s in veri["kullanicilar"][1]["rol_secenekleri"]], ["sahip", "muhasebe", "operasyon", "destek"]
         )
-        self.assertEqual([s["kod"] for s in veri["kullanicilar"][3]["rol_secenekleri"]], ["ortak", "ag-lideri"])
-        self.assertEqual(veri["kullanicilar"][0]["eposta"], MUHASEBE)
+        self.assertEqual([s["kod"] for s in veri["kullanicilar"][4]["rol_secenekleri"]], ["ortak", "ag-lideri"])
+        self.assertEqual(veri["kullanicilar"][1]["eposta"], MUHASEBE)
         self.assertTrue(veri["davet_edilebilir"])
         self.assertEqual(
-            veri["sinir_cumlesi"], "Planınız 10 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz."
+            veri["sinir_cumlesi"], "Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz."
         )
         for kullanici in (MUHASEBE, OPERASYON, ORTAK):
             self.ol(kullanici)
@@ -607,10 +611,10 @@ class TestKullanicilar(YonetimTesti):
         sema = kayitlar.sema_getir(self.b, "kullanici-davet")["sema"]
         self.assertEqual(sema["required"], ["ad", "eposta", "rol"])
         self.assertEqual(list(sema["properties"]), ["ad", "eposta", "rol"])
-        self.assertEqual(sema["properties"]["rol"]["enum"], ["sahip", "muhasebe", "operasyon"])
+        self.assertEqual(sema["properties"]["rol"]["enum"], ["sahip", "muhasebe", "operasyon", "destek"])
         self.assertEqual(
             sema["properties"]["rol"]["x-etiketler"],
-            {"sahip": "Sahip", "muhasebe": "Muhasebe", "operasyon": "Operasyon"},
+            {"sahip": "Sahip", "muhasebe": "Muhasebe", "operasyon": "Operasyon", "destek": "Müşteri desteği"},
         )
         self.assertEqual(sema["properties"]["eposta"]["x-yardim"], "Davet bu adrese gider.")
 
@@ -631,10 +635,10 @@ class TestKullanicilar(YonetimTesti):
         self.assertRegex(yanit["kod"], r"^KLN-\d{4}$")
         veri = yonetim.kullanici_listesi(self.b)
         self.assertEqual(
-            veri["cumle"], "Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı. 1 kullanıcı daveti bekliyor."
+            veri["cumle"], "Projede 9 kullanıcı var. 1 kullanıcının hesabı kapalı. 1 kullanıcı daveti bekliyor."
         )
         self.assertEqual(
-            veri["sinir_cumlesi"], "Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz."
+            veri["sinir_cumlesi"], "Planınız 10 kullanıcıya izin verir. 2 kullanıcı daha davet edebilirsiniz."
         )
         self.assertEqual(
             denetim.denetim_listesi(self.b, "kullanici", None, None)["kayitlar"][0]["cumle"],
@@ -660,10 +664,10 @@ class TestKullanicilar(YonetimTesti):
         self.assertEqual(rol.mesaj, "Rolü alanını düzeltin.")
         ayni = self.davet_reddi(409, ad="Başka Elif", eposta="MUHASEBE@ornek.test", rol="muhasebe")
         self.assertEqual([ayni.kod, ayni.mesaj], ["eposta-var", "Bu e-posta adresiyle bir kullanıcı zaten var."])
-        self.assertEqual(len(yonetim.kullanici_listesi(self.b)["kullanicilar"]), 7)
+        self.assertEqual(len(yonetim.kullanici_listesi(self.b)["kullanicilar"]), 8)
 
     def test_planin_kullanici_siniri_dolunca_daveti_yalin_cumleyle_reddeder(self):
-        for no in range(1, 5):
+        for no in range(1, 4):
             self.davet(ad=f"Kullanıcı {no}", eposta=f"yeni{no}@ornek.test", rol="operasyon")
         dolu = yonetim.kullanici_listesi(self.b)
         self.assertFalse(dolu["davet_edilebilir"])
@@ -893,7 +897,7 @@ class TestAbonelik(YonetimTesti):
             veri["cumleler"],
             [
                 "Planınız Ekip planıdır. Bu plan en çok 10 kullanıcıya izin verir.",
-                "Şu an 6 etkin kullanıcınız var.",
+                "Şu an 7 etkin kullanıcınız var.",
                 "Aboneliğiniz etkin. Abonelik 30 Kasım 2026 Pazartesi günü biter.",
                 "Ödeme aylık yapılır. Bir dönemin tutarı 4.500 ₺ olur.",
             ],
@@ -1015,6 +1019,10 @@ class TestAbonelik(YonetimTesti):
 class TestIzinler(YonetimTesti):
     HEPSI = {
         "kayit_yazabilir": True,
+        "firsat_yazabilir": True,
+        "satis_raporu_gorebilir": True,
+        "hakedis_gorebilir": True,
+        "ice_aktarabilir": True,
         "kayit_silebilir": True,
         "kayit_birlestirebilir": True,
         "teklif_durumu_degistirebilir": True,
@@ -1038,6 +1046,10 @@ class TestIzinler(YonetimTesti):
         SAHIP: HEPSI,
         MUHASEBE: {
             "kayit_yazabilir": False,
+            "firsat_yazabilir": False,
+            "satis_raporu_gorebilir": True,
+            "hakedis_gorebilir": True,
+            "ice_aktarabilir": False,
             "kayit_silebilir": False,
             "kayit_birlestirebilir": False,
             "teklif_durumu_degistirebilir": True,
@@ -1055,6 +1067,11 @@ class TestIzinler(YonetimTesti):
             "odeme_onaylayabilir": False,
             "ayar_yonetebilir": False,
         },
+        "destek@ornek.test": {
+            **dict.fromkeys(HEPSI, False),
+            "kayit_yazabilir": True,
+            "hazir_yanit_yonetebilir": True,
+        },
         LIDER: ORTAK_IZINLERI,
         ORTAK: ORTAK_IZINLERI,
     }
@@ -1071,7 +1088,9 @@ class TestIzinler(YonetimTesti):
     def test_izin_yazma_ucunun_karariyla_aynidir(self):
         # Ekranın gösterdiği düğme ile sunucunun kararı birbirini tutar.
         esler = {
-            "kayit_yazabilir": ("kayit", "ice-aktar", "ek", "teklif-ekle", "destek"),
+            "kayit_yazabilir": ("kayit", "ek", "destek"),
+            "firsat_yazabilir": ("teklif-ekle",),
+            "ice_aktarabilir": ("ice-aktar",),
             "kayit_silebilir": ("ek-sil",),
             "kayit_birlestirebilir": ("birlestir",),
             "teklif_durumu_degistirebilir": ("teklif-durumu",),

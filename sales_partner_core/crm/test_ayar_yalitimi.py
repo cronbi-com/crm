@@ -889,7 +889,7 @@ class TestAbonelikYalitimi(AyarYalitimTesti):
         once = self.al(SAHIP, "crm/kullanicilar")["sinir_cumlesi"]
         ikinci_once = self.al(self.sahip2, "crm/kullanicilar")
         self.assertEqual(ikinci_once["sinir_cumlesi"], "Planınız 6 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz.")
-        self.assertEqual(once, "Planınız 10 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz.")
+        self.assertEqual(once, "Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.")
         # İkinci proje sınırına kadar davet eder. Birinci projenin sayısı değişmez.
         for no in range(1, 5):
             self.ekle(self.sahip2, "crm/kullanicilar", {"alanlar": {"ad": f"Davetli {no}", "eposta": f"davetli{no}.segika@ornek.test", "rol": "operasyon"}})

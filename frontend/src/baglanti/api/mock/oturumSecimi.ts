@@ -13,6 +13,7 @@ export const ORNEK_ROLLER: readonly Rol[] = [
   'sahip',
   'muhasebe',
   'operasyon',
+  'destek',
   'ag-lideri',
   'ortak',
 ];

@@ -120,7 +120,7 @@ def _durum_bilgisi(b: Baglam, kapsam: dict, adres: str | None) -> dict:
     """Soruyla giden durum. E-posta ve kullanıcı kodu gitmez."""
     return {
         "bugun": kararlar.bugun(),
-        "rol": "yönetim ekibi" if b.personel else "satış ortağı",
+        "rol": "müşteri desteği" if b.rol == "destek" else "yönetim ekibi" if b.personel else "satış ortağı",
         "secili_ay": kapsam.get("ay"),
         "acik_ekran": (adres or "").split("?")[0][:200] or None,
         "acik_kayit": kapsam.get("acik_kayit"),

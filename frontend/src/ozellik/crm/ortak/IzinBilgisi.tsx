@@ -5,14 +5,14 @@ import type { IzinModeli } from './useIzinler';
 /**
  * Yazma düğmelerinin yerine gelen tek cümle. Kullanıcı kayda yazamıyorsa nedenini okur.
  * İzinler gelene kadar hiçbir şey çizilmez. Böylece cümle bir an görünüp kaybolmaz.
- * `tur` cümleyi seçer: kayıt sayfası, liste ya da yeni kayıt formu.
+ * `tur` cümleyi seçer: kayıt sayfası, liste, yeni kayıt formu, fırsat ya da dosyadan ekleme.
  */
 export function IzinBilgisi({
   izin,
   tur = 'kayit',
 }: {
   izin: IzinModeli;
-  tur?: 'kayit' | 'liste' | 'form';
+  tur?: 'kayit' | 'liste' | 'form' | 'firsat' | 'aktarma';
 }) {
   const { t } = useTranslation();
   if (izin.okunamadi) return <BilgiKutusu>{t('crm:izin.okunamadi')}</BilgiKutusu>;
@@ -24,5 +24,9 @@ export function IzinBilgisi({
       return <BilgiKutusu>{t('crm:izin.saltOkurListe')}</BilgiKutusu>;
     case 'form':
       return <BilgiKutusu>{t('crm:izin.saltOkurForm')}</BilgiKutusu>;
+    case 'firsat':
+      return <BilgiKutusu>{t('crm:izin.saltOkurFirsat')}</BilgiKutusu>;
+    case 'aktarma':
+      return <BilgiKutusu>{t('crm:izin.iceAktaramaz')}</BilgiKutusu>;
   }
 }

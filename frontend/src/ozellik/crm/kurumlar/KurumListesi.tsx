@@ -13,6 +13,7 @@ import { KartListesi } from '../ortak/Sayfali';
 import { SecimKutusu } from '../ortak/toplu/TopluAraclar';
 import { useTopluSecim } from '../ortak/toplu/useTopluSecim';
 import { useGorunum } from '../ortak/useGorunum';
+import { useIzinler } from '../ortak/useIzinler';
 import { MusteriFarki } from './KurumunMusterileri';
 import { KURUM_GORUNUMLERI } from './gorunumler';
 import { useKurumListesi, type KurumKarti } from './useKurumlar';
@@ -54,6 +55,7 @@ const KurumGorunumleri = lazy(() => import('./KurumGorunumleri'));
 export default function KurumListesi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const model = useKurumListesi();
+  const izin = useIzinler();
   const gorunum = useGorunum('/crm/kurumlar', KURUM_GORUNUMLERI);
   const kayitlar = useMemo(() => model.kartlar.map((kart) => kart.kayit), [model.kartlar]);
   const secim = useTopluSecim({
@@ -107,7 +109,10 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
             ad: t('crm:gorunum.ad.zaman'),
             aciklama: t('crm:kurumlar.gorunum.aciklama.zaman'),
           },
-        ],
+        ].filter(
+          // Huni satışa dönüşme oranını gösterir. Satış raporunu göremeyen kullanıcı bu görünümü görmez.
+          (secenek) => secenek.kod !== 'huni' || izin.satisRaporuGorebilir,
+        ),
         secili: gorunum.secili,
         varsayilan: gorunum.varsayilan,
         sec: gorunum.sec,

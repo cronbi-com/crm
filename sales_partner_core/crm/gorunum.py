@@ -23,6 +23,7 @@ from sales_partner_core.crm.sabitler import (
     TALEP_KATEGORI_ADLARI,
     TALEP_ONCELIK_ADLARI,
 )
+from sales_partner_core.crm.yetki import satis_raporu_izni
 
 BELIRSIZ = "belirsiz"
 KURUMSUZ = "kurumsuz"
@@ -65,6 +66,7 @@ def toplam(firsatlar: list[dict]) -> float:
 
 
 def huni(b: Baglam) -> dict:
+    satis_raporu_izni(b)
     d = Depo(b)
     firsatlar = d.firsatlar
     sira = {a["kod"]: a["sira"] for a in d.asamalar}
@@ -104,6 +106,7 @@ def hucreler(d: Depo, firsatlar: list[dict]) -> list[dict]:
 
 
 def pivot(b: Baglam, boyut: str | None) -> dict:
+    satis_raporu_izni(b)
     boyut = boyut or "kurum"
     if boyut not in ("kurum", "ay"):
         raise ApiHatasi(400, "satir-gecersiz", "Satır boyutu kurum ya da ay olmalı.")
@@ -335,6 +338,7 @@ def rapor(b: Baglam, donem=None, baslangic=None, bitis=None, sorumlu=None) -> di
     Fırsat, "Kazanıldı" ya da "Kaybedildi" aşamasına geçtiği gün kapanır. O gün yazılmamışsa beklenen
     kapanış günü, o da yoksa kayıt günü kullanılır. Kural “Genel özet” ile aynıdır.
     """
+    satis_raporu_izni(b)
     d = Depo(b)
     aralik = temsilci_raporu.aralik_oku(donem, baslangic, bitis, d.bugun)
     secili = temsilci_raporu.sorumlu_kullanicisi(d, sorumlu)
@@ -606,6 +610,9 @@ def _gorev_hunisi(d: Depo) -> dict:
 
 def liste_hunisi(b: Baglam, liste: str | None) -> dict:
     """`GET /crm/liste-hunisi`. Kişi, kurum ya da görev listesinin hunisi. Yalnız görünen kayıtlar sayılır."""
+    if liste in ("kisi", "kurum"):
+        # Bu iki huni satışa dönüşme oranını gösterir. Görev hunisi satış bilgisi taşımaz.
+        satis_raporu_izni(b)
     d = Depo(b)
     if liste == "kisi":
         return _iliski_hunisi("kisi", d.kisiler, d.firsatlar, "kisi_kodu")

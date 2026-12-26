@@ -6,7 +6,7 @@
  * ilk soruda satırların yarısı biter, ikinci soruda aktarım biter ve kayıtlar eklenir.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { crmDeposu, denetimYaz, etkinOzelAlanlar, yazanBaglami } from './crm';
+import { crmDeposu, denetimYaz, etkinOzelAlanlar, iceAktaranBaglami } from './crm';
 import {
   csv,
   dosyaAlanlari,
@@ -191,7 +191,7 @@ const bulunamadi = () => hata(404, 'aktarim-yok', 'Bu aktarım bulunamadı.');
 
 export const crmAktarimIsiIsleyicileri: HttpHandler[] = [
   http.get(`${API}/crm/ice-aktar/sablon`, async ({ request }) => {
-    const b = yazanBaglami();
+    const b = iceAktaranBaglami();
     if (b instanceof HttpResponse) return b;
     const sorgu = new URL(request.url).searchParams;
     const liste = sorgu.get('liste') ?? 'aday';
@@ -222,7 +222,7 @@ export const crmAktarimIsiIsleyicileri: HttpHandler[] = [
   }),
 
   http.post(`${API}/crm/ice-aktar/sutunlar`, async ({ request }) => {
-    const b = yazanBaglami();
+    const b = iceAktaranBaglami();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
     const liste = govde?.liste ?? 'aday';
@@ -236,7 +236,7 @@ export const crmAktarimIsiIsleyicileri: HttpHandler[] = [
   }),
 
   http.get(`${API}/crm/ice-aktar/isler`, ({ request }) => {
-    const b = yazanBaglami();
+    const b = iceAktaranBaglami();
     if (b instanceof HttpResponse) return b;
     const liste = new URL(request.url).searchParams.get('liste') ?? 'aday';
     if (!listeMi(liste)) return listeHatasi();
@@ -248,7 +248,7 @@ export const crmAktarimIsiIsleyicileri: HttpHandler[] = [
   }),
 
   http.post(`${API}/crm/ice-aktar/isler`, async ({ request }) => {
-    const b = yazanBaglami();
+    const b = iceAktaranBaglami();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
     const okuma = dosyayiDenetle(b, govde, false, EN_COK_IS_SATIRI);
@@ -290,7 +290,7 @@ export const crmAktarimIsiIsleyicileri: HttpHandler[] = [
   }),
 
   http.get(`${API}/crm/ice-aktar/isler/:kod`, ({ params }) => {
-    const b = yazanBaglami();
+    const b = iceAktaranBaglami();
     if (b instanceof HttpResponse) return b;
     const kayit = bul(b, params.kod);
     if (!kayit) return bulunamadi();
@@ -299,7 +299,7 @@ export const crmAktarimIsiIsleyicileri: HttpHandler[] = [
   }),
 
   http.post(`${API}/crm/ice-aktar/isler/:kod/devam`, ({ params }) => {
-    const b = yazanBaglami();
+    const b = iceAktaranBaglami();
     if (b instanceof HttpResponse) return b;
     const kayit = bul(b, params.kod);
     if (!kayit) return bulunamadi();
@@ -308,7 +308,7 @@ export const crmAktarimIsiIsleyicileri: HttpHandler[] = [
   }),
 
   http.post(`${API}/crm/ice-aktar/isler/:kod/birak`, ({ params }) => {
-    const b = yazanBaglami();
+    const b = iceAktaranBaglami();
     if (b instanceof HttpResponse) return b;
     const kayit = bul(b, params.kod);
     if (!kayit) return bulunamadi();

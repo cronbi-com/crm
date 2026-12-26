@@ -12,6 +12,7 @@ import {
   bildirimEkle,
   crmDeposu,
   denetimYaz,
+  FIRSATI_OKUR,
   gorunenAd,
   hareketEkle,
   izinliBaglam,
@@ -19,7 +20,7 @@ import {
   sonrakiKod,
   sonrakiSurum,
   SURUM_ESKI,
-  yazanBaglami,
+  firsatYazanBaglami,
 } from './crm';
 import { gonderimSuruyor } from './crmEpostaGonderimleri';
 import { gonderimYaniti } from './crmEpostaSonucu';
@@ -292,7 +293,7 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
   }),
 
   http.post(`${API}/crm/teklifler`, async ({ request }) => {
-    const b = yazanBaglami();
+    const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
     const firsat = gorunenFirsat(b, govde?.firsat_kodu);
@@ -347,7 +348,7 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
   }),
 
   http.patch(`${API}/crm/teklifler/:kod`, async ({ params, request }) => {
-    const b = izinliBaglam('teklif_durumu_degistirebilir');
+    const b = izinliBaglam('teklif_durumu_degistirebilir', FIRSATI_OKUR);
     if (b instanceof HttpResponse) return b;
     const teklif = crmDeposu().teklifler.find((t) => t.kod === String(params.kod));
     const firsat = teklif ? gorunenFirsat(b, teklif.firsat_kodu) : null;

@@ -25,6 +25,8 @@ BOLUMLER = {
     "sahip": ("once", "isler", "bekleyenler", "yeniler", "para"),
     "muhasebe": ("once", "bekleyenler", "para"),
     "operasyon": ("once", "isler", "bekleyenler", "yeniler"),
+    # Müşteri desteğinin günü taleple başlar. Yanıt bekleyen talep, günün görevlerinden önce gelir.
+    "destek": ("once", "bekleyenler", "isler"),
     "ag-lideri": ("once", "isler", "bekleyenler", "yeniler", "para"),
     "ortak": ("once", "isler", "bekleyenler", "yeniler", "para"),
 }
@@ -40,9 +42,11 @@ BEKLENEN = {
     "sahip": "yanıtınızı ya da onayınızı",
     "muhasebe": "onayınızı ya da ödemenizi",
     "operasyon": "yanıtınızı",
+    "destek": "yanıtınızı",
     "ag-lideri": "yanıtınızı",
     "ortak": "yanıtınızı",
 }
+# Bu roller projenin bütün işlerini görür. Müşteri desteği yalnız kendi işini gördüğü için listede yoktur.
 YONETIM_EKIBI = ("sahip", "muhasebe", "operasyon")
 # Bir bölümün en çok satırı. Fazlası süzülmüş listede durur.
 SATIR_SINIRI = 7
@@ -489,6 +493,18 @@ def temsilci_ozeti(donem_adi: str, ad: str, tutar: float) -> str:
 
 def talep_ozeti(donem_adi: str, acilan: int, suren: int) -> str:
     return f"{donem_adi} {acilan} destek talebi açıldı. {suren} talep hâlâ sürüyor."
+
+
+def kendi_talep_cumlesi(adet: int, sorumlusuz: int) -> str:
+    """Müşteri desteğinin kendi talepleri. Sorumlusu olmayan talep ayrı cümledir."""
+    ilk = f"Üzerinizde {adet} açık talep var." if adet > 0 else "Üzerinizde açık talep yok."
+    return f"{ilk} Sorumlusu olmayan {sorumlusuz} talep var." if sorumlusuz > 0 else ilk
+
+
+def kendi_gorev_cumlesi(geciken: int, bugunku: int) -> str:
+    if geciken + bugunku == 0:
+        return "Bugün yapılacak göreviniz yok."
+    return " ".join(p for p in (f"{geciken} görev gecikti." if geciken else "", f"{bugunku} görev bugün." if bugunku else "") if p)
 
 
 def kayip_ozeti(donem_adi: str, adet: int, neden: str) -> str:

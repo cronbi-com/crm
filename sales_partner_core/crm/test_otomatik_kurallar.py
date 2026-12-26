@@ -21,6 +21,7 @@ from sales_partner_core.crm.kural_kaynaklari import Kayit
 from sales_partner_core.crm.test_crm import BUGUN, LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP
 from sales_partner_core.crm.test_proje_yalitimi import GIZLI, YalitimTesti
 
+DESTEK = "destek@ornek.test"
 DUN = "2026-11-17"
 CUMARTESI = "2026-11-21"
 TABLO = "SP CRM Bildirim"
@@ -443,7 +444,7 @@ class TestDestekKurali(KuralTesti):
     def test_sorumlusuz_talep_yonetime_bildirilir(self):
         self.talebi_kur(gun=BUGUN, atanan=())
         self.calistir()
-        self.assertEqual({(s[0], s[1], s[2]) for s in self.bildirimler()}, {(SAHIP, "atama", "TLP-0001"), (OPERASYON, "atama", "TLP-0001")})
+        self.assertEqual({(s[0], s[1], s[2]) for s in self.bildirimler()}, {(k, "atama", "TLP-0001") for k in (SAHIP, OPERASYON, DESTEK)})
         # Süresi dolunca yanıt bekleyen talebi de yönetim duyar.
         self.calistir("2026-11-19")
         self.assertEqual(sorted(s[1] for s in self.bildirimler(SAHIP)), ["atama", "talep"])
@@ -452,7 +453,7 @@ class TestDestekKurali(KuralTesti):
         self.talebi_kur(gun="2026-01-01", atanan=(LIDER,))
         frappe.db.set_value("User", LIDER, "enabled", 0)
         self.calistir()
-        self.assertEqual({s[0] for s in self.bildirimler() if s[2] == "TLP-0001"}, {SAHIP, OPERASYON})
+        self.assertEqual({s[0] for s in self.bildirimler() if s[2] == "TLP-0001"}, {SAHIP, OPERASYON, DESTEK})
 
     def test_kapanan_talep_bildirilmez(self):
         for durum in ("Resolved", "Closed"):

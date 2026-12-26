@@ -156,7 +156,7 @@ describe('useGirisModeli', () => {
   it('lists the sample people in development and logs in as one of them', async () => {
     const port = sahtePort(null);
     giristeCiz(<Kosum />, { port });
-    await waitFor(() => expect(m().ornekKisiler).toHaveLength(8), { timeout: 10000 });
+    await waitFor(() => expect(m().ornekKisiler).toHaveLength(9), { timeout: 10000 });
     const elci = m().ornekKisiler?.find((k) => k.kimlik === 'ortak-marka-elcisi');
     expect(elci?.etiket).toBe('Marka elçisi olarak girin');
     expect(m().ornekKisiler?.[0]?.etiket).toBe('Sahip olarak girin');

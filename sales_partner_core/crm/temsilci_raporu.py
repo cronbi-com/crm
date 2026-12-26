@@ -43,6 +43,7 @@ from sales_partner_core.crm.ozet_sorgulari import (
     okuma_izni,
 )
 from sales_partner_core.crm.sabitler import KAYIT_TURLERI
+from sales_partner_core.crm.yetki import satis_raporu_izni
 
 NOT = "FCRM Note"
 # Raporda seçilebilen hazır dönemler.
@@ -344,6 +345,7 @@ class _Isler:
 
 
 def _izin(b: Baglam) -> Depo:
+    satis_raporu_izni(b)
     okuma_izni(*KAYIT_TURLERI, "CRM Task", NOT)
     return Depo(b)
 

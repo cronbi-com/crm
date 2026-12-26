@@ -89,6 +89,8 @@ export const BUGUN_IZINLERI: Readonly<Record<Rol, readonly string[]>> = {
   sahip: SAHIP_IZINLERI,
   muhasebe: MUHASEBE_IZINLERI,
   operasyon: OPERASYON_IZINLERI,
+  // Bu anahtarlar hakediş özetinin bloklarıdır. Müşteri desteği hiçbirini görmez.
+  destek: [],
   'ag-lideri': [...ORTAK_IZINLERI, ...AG],
   ortak: ORTAK_IZINLERI,
 };

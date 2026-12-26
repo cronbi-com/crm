@@ -157,7 +157,8 @@ def _turun(tablo: dict, tur: str, islem: str):
 
 
 def _yazma_isi(tur) -> str:
-    return "destek" if tur == "talep" else "kayit"
+    """Kaydı tek tek değiştiren uçlar da aynı işi ister."""
+    return {"talep": "destek", "firsat": "firsat"}.get(tur if isinstance(tur, str) else "", "kayit")
 
 
 def _isaretlenenler(govde: dict) -> list[dict]:

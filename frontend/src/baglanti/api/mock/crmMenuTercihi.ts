@@ -5,7 +5,7 @@
  * Seçim kullanıcıya ve projeye özeldir. Örnek veri başa dönünce seçimler de silinir.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { crmDeposu } from './crm';
+import { crmDeposu, izinler } from './crm';
 import type { Sema } from './tipler';
 import { API, baglamAl, hata, yanit, type Baglam } from './yardimci';
 
@@ -16,6 +16,8 @@ interface Tercih {
 }
 
 const HAZIR: readonly Ekran[] = ['crm-adaylar', 'crm-firsatlar'];
+/** Müşteri desteğinin günü taleple başlar. */
+const DESTEK_HAZIR: readonly Ekran[] = ['crm-destek', 'crm-gorevler'];
 const EKRANLAR: readonly Ekran[] = [
   'crm-adaylar',
   'crm-firsatlar',
@@ -45,14 +47,18 @@ function depoKayitlari(): Map<string, Tercih> {
 const anahtar = (b: Baglam) => `${b.proje}\n${b.oturum.kullanici.eposta}`;
 
 function secenekler(b: Baglam): Ekran[] {
-  return EKRANLAR.filter((e) => !HAKEDIS_EKRANLARI.has(e) || b.personel || b.ortakKodu !== null);
+  const hakedis = b.hakedisGorur && (b.personel || b.ortakKodu !== null);
+  const rapor = izinler(b).satis_raporu_gorebilir;
+  return EKRANLAR.filter(
+    (e) => (hakedis || !HAKEDIS_EKRANLARI.has(e)) && (rapor || e !== 'crm-raporlar'),
+  );
 }
 
 function menuYaniti(b: Baglam) {
   const kayit = depoKayitlari().get(anahtar(b));
   return yanit({
     secenekler: secenekler(b),
-    sekmeler: kayit?.sekmeler ?? [...HAZIR],
+    sekmeler: kayit?.sekmeler ?? [...(b.rol === 'destek' ? DESTEK_HAZIR : HAZIR)],
     surum: kayit?.surum ?? '0',
   } satisfies Sema<'CrmMenuTercihi'>);
 }

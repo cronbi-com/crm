@@ -5,7 +5,7 @@ import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import stiller from '../ortak/crm.module.css';
 import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum, KayitKarti } from '../ortak/parcalar';
-import { useIzinler } from '../ortak/useIzinler';
+import { useFirsatIzinleri } from '../ortak/useIzinler';
 import { useTekliflerSorgusu } from '../sorgular';
 
 /**
@@ -25,7 +25,7 @@ export function Teklifler({
 }) {
   const { t } = useTranslation();
   const sorgu = useTekliflerSorgusu(firsatKodu);
-  const izin = useIzinler();
+  const izin = useFirsatIzinleri();
   // Üst kart yüklenmeyi ve hatayı zaten gösterir.
   if (sonTeklifUstte && (sorgu.data?.length ?? 0) < 2) return null;
   const baslik = sonTeklifUstte ? t('crm:teklif.eskiTeklifler') : t('crm:teklif.listeBasligi');

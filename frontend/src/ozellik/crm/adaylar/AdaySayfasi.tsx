@@ -267,11 +267,16 @@ export function AdayIcerigi({
                         },
                       ]
                     : []),
-                  {
-                    kimlik: 'donustur',
-                    etiket: t('crm:islem.donustur'),
-                    ac: () => setDonusumAcik(true),
-                  },
+                  // Dönüştürmek fırsat açmaktır. Fırsat yazamayan kullanıcı düğmeyi görmez.
+                  ...(model.izin.firsatYazabilir
+                    ? [
+                        {
+                          kimlik: 'donustur',
+                          etiket: t('crm:islem.donustur'),
+                          ac: () => setDonusumAcik(true),
+                        },
+                      ]
+                    : []),
                 ]
               : []
           }

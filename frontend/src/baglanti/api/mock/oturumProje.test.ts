@@ -84,6 +84,7 @@ describe('örnek API: üçüncü projenin verisi', () => {
     expect((await api.GET('/crm/destek/talepler')).data?.talepler).toEqual([]);
     expect((await api.GET('/crm/ozel-alanlar')).data?.alanlar).toEqual([]);
     expect((await api.GET('/crm/kullanicilar')).data?.kullanicilar.map((k) => k.kod)).toEqual([
+      'KLN-8004',
       'KLN-8002',
       'KLN-8003',
       'KLN-8001',

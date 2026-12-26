@@ -403,6 +403,10 @@ type Izinler = Sema<'CrmIzinler'>;
 
 const BUTUN_IZINLER: Izinler = {
   kayit_yazabilir: true,
+  firsat_yazabilir: true,
+  satis_raporu_gorebilir: true,
+  hakedis_gorebilir: true,
+  ice_aktarabilir: true,
   kayit_silebilir: true,
   kayit_birlestirebilir: true,
   teklif_durumu_degistirebilir: true,
@@ -432,6 +436,10 @@ const ROL_IZINLERI: Readonly<Record<Rol, Izinler>> = {
   sahip: BUTUN_IZINLER,
   muhasebe: {
     kayit_yazabilir: false,
+    firsat_yazabilir: false,
+    satis_raporu_gorebilir: true,
+    hakedis_gorebilir: true,
+    ice_aktarabilir: false,
     kayit_silebilir: false,
     kayit_birlestirebilir: false,
     teklif_durumu_degistirebilir: true,
@@ -448,6 +456,23 @@ const ROL_IZINLERI: Readonly<Record<Rol, Izinler>> = {
     kayit_birlestirebilir: false,
     odeme_onaylayabilir: false,
     ayar_yonetebilir: false,
+  },
+  // Satış sonrası destek ekibi. Talebi ve hazır yanıtı yönetir, fırsatı ve teklifi yalnız okur.
+  destek: {
+    kayit_yazabilir: true,
+    firsat_yazabilir: false,
+    satis_raporu_gorebilir: false,
+    hakedis_gorebilir: false,
+    ice_aktarabilir: false,
+    kayit_silebilir: false,
+    kayit_birlestirebilir: false,
+    teklif_durumu_degistirebilir: false,
+    odeme_onaylayabilir: false,
+    ayar_yonetebilir: false,
+    hazir_yanit_yonetebilir: true,
+    sorumlu_atayabilir: false,
+    urun_yonetebilir: false,
+    kural_yonetebilir: false,
   },
   'ag-lideri': ORTAK_IZINLERI,
   ortak: ORTAK_IZINLERI,
@@ -483,6 +508,11 @@ export function izinliBaglam(
   return izinler(b)[izin] ? b : ret();
 }
 
+/** Satış raporunu, huniyi ve özet tabloyu veren uçların bağlamı. */
+export function satisRaporuBaglami(): Baglam | ReturnType<typeof hata> {
+  return izinliBaglam('satis_raporu_gorebilir');
+}
+
 /** Ayar ekranlarını yalnız işletme sahibi görür ve değiştirir. Başka rol 403 alır. */
 export function sahipBaglami(): Baglam | ReturnType<typeof hata> {
   return izinliBaglam('ayar_yonetebilir');
@@ -496,20 +526,49 @@ export function yazanBaglami(): Baglam | ReturnType<typeof hata> {
   return izinliBaglam('kayit_yazabilir', SALT_OKUR);
 }
 
-const SILEMEZ = () => hata(403, 'silemez', 'Operasyon rolü kayıt silemez ve kayıt birleştiremez.');
+/** Müşteri desteği fırsatı ve teklifi yalnız okur. */
+export const FIRSATI_OKUR = () =>
+  hata(
+    403,
+    'salt-okur',
+    'Müşteri desteği rolü fırsatı ve teklifi değiştiremez. Yalnız okuyabilir.',
+  );
+
+/** Fırsatı ve teklifi yazan uçların bağlamı. */
+export function firsatYazanBaglami(): Baglam | ReturnType<typeof hata> {
+  const b = yazanBaglami();
+  if (b instanceof HttpResponse) return b;
+  return izinler(b).firsat_yazabilir ? b : FIRSATI_OKUR();
+}
+
+/** Dosyadan toplu kayıt ekleyen uçların bağlamı. */
+export function iceAktaranBaglami(): Baglam | ReturnType<typeof hata> {
+  const b = yazanBaglami();
+  if (b instanceof HttpResponse) return b;
+  return izinler(b).ice_aktarabilir
+    ? b
+    : hata(403, 'yetki-yok', 'Müşteri desteği rolü içe aktarma yapamaz.');
+}
+
+const SILEMEZ = (b: Baglam) =>
+  hata(
+    403,
+    'silemez',
+    `${b.rol === 'destek' ? 'Müşteri desteği' : 'Operasyon'} rolü kayıt silemez ve kayıt birleştiremez.`,
+  );
 
 /** Dosya silen uçların bağlamı. Muhasebe ve operasyon bu işi yapamaz. */
 export function silenBaglami(): Baglam | ReturnType<typeof hata> {
   const b = yazanBaglami();
   if (b instanceof HttpResponse) return b;
-  return izinler(b).kayit_silebilir ? b : SILEMEZ();
+  return izinler(b).kayit_silebilir ? b : SILEMEZ(b);
 }
 
 /** Kayıt birleştiren uçların bağlamı. Muhasebe ve operasyon bu işi yapamaz. */
 export function birlestirenBaglami(): Baglam | ReturnType<typeof hata> {
   const b = yazanBaglami();
   if (b instanceof HttpResponse) return b;
-  return izinler(b).kayit_birlestirebilir ? b : SILEMEZ();
+  return izinler(b).kayit_birlestirebilir ? b : SILEMEZ(b);
 }
 
 /** Muhasebe rolü CRM kayıtlarını yalnız okur. Yazma isteği 403 alır. */
@@ -1484,13 +1543,22 @@ export function adayAyrintisi(b: Baglam, a: AdayKaydi): Sema<'CrmAdayAyrintisi'>
   };
 }
 
-function asamalar(firsatlar: readonly Pick<FirsatKaydi, 'asama' | 'tutar'>[]): Sema<'CrmAsama'>[] {
+/** Fırsatların toplam tutarı. Satış toplamını göremeyen rolde boştur. */
+function tutarToplami(b: Baglam, firsatlar: readonly Pick<FirsatKaydi, 'tutar'>[]): number | null {
+  if (!izinler(b).satis_raporu_gorebilir) return null;
+  return kurus(firsatlar.reduce((toplam, f) => toplam + f.tutar, 0));
+}
+
+function asamalar(
+  b: Baglam,
+  firsatlar: readonly Pick<FirsatKaydi, 'asama' | 'tutar'>[],
+): Sema<'CrmAsama'>[] {
   return ASAMALAR.map((a) => {
     const icindekiler = firsatlar.filter((f) => f.asama === a.kod);
     return {
       ...a,
       firsat_sayisi: icindekiler.length,
-      toplam_tutar: kurus(icindekiler.reduce((toplam, f) => toplam + f.tutar, 0)),
+      toplam_tutar: tutarToplami(b, icindekiler),
     };
   });
 }
@@ -1517,7 +1585,7 @@ function firsatAyrintisi(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsatAyrintisi'> 
     kisiler: kisiSatirlari(b, 'firsat', f.kod),
     ilgili_kisi: ilgiliKisi(b, f),
     destek_talepleri: talepBulucu(b, 'firsat', f.kod),
-    asamalar: asamalar(gorunenFirsatlar(b)),
+    asamalar: asamalar(b, gorunenFirsatlar(b)),
     sonraki_asama: sonrakiAsama(f),
     gorevler: kayitGorevleri(b, 'firsat', f.kod),
     notlar: kayitNotlari(b, 'firsat', f.kod),
@@ -2253,7 +2321,7 @@ export const crmIsleyicileri: HttpHandler[] = [
   }),
 
   http.post(`${API}/crm/adaylar/:kod/donustur`, async ({ params, request }) => {
-    const b = yazanBaglami();
+    const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
     const a = depo.adaylar.find((x) => x.kod === String(params.kod));
     if (!a || !gorebilir(b, a.sahip_kodu)) return HATALAR.kayitYok();
@@ -2358,20 +2426,20 @@ export const crmIsleyicileri: HttpHandler[] = [
     if (suzulen instanceof HttpResponse) return suzulen;
     const sayfa = sayfala('firsat', suzulen, istek);
     return yanit({
-      asamalar: asamalar(suzulen),
+      asamalar: asamalar(b, suzulen),
       firsatlar: sayfa.kayitlar,
       ozet: {
         acik_sayisi: acik.length,
-        acik_tutar: kurus(acik.reduce((toplam, f) => toplam + f.tutar, 0)),
+        acik_tutar: tutarToplami(b, acik),
         kazanilan_sayisi: kazanilan.length,
-        kazanilan_tutar: kurus(kazanilan.reduce((toplam, f) => toplam + f.tutar, 0)),
+        kazanilan_tutar: tutarToplami(b, kazanilan),
       },
       ...(sayfa.sayfalama ? { sayfalama: sayfa.sayfalama } : {}),
     } satisfies Sema<'CrmFirsatPanosu'>);
   }),
 
   http.post(`${API}/crm/firsatlar`, async ({ request }) => {
-    const b = yazanBaglami();
+    const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
     const sonuc = formuDogrula(b, 'firsat', govde?.alanlar);
@@ -2411,7 +2479,7 @@ export const crmIsleyicileri: HttpHandler[] = [
   }),
 
   http.patch(`${API}/crm/firsatlar/:kod`, async ({ params, request }) => {
-    const b = yazanBaglami();
+    const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
     const f = depo.firsatlar.find((x) => x.kod === String(params.kod));
     if (!f || !gorebilir(b, f.sahip_kodu)) return HATALAR.kayitYok();
@@ -2638,6 +2706,7 @@ export const crmIsleyicileri: HttpHandler[] = [
       kayit_kodu: kayit.kod,
       hatirlatma: sonuc.alanlar.hatirlatma !== false,
       surum: '1',
+      ekleyen: kullaniciKimligi(b),
     };
     depo.gorevler.push(yeni);
     denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydına görev ekledi.`, kayit);

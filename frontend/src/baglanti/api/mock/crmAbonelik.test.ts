@@ -53,7 +53,7 @@ describe('CRM örnek API: abonelik', () => {
     });
     expect(veri?.cumleler).toEqual([
       'Planınız Ekip planıdır. Bu plan en çok 10 kullanıcıya izin verir.',
-      'Şu an 6 etkin kullanıcınız var.',
+      'Şu an 7 etkin kullanıcınız var.',
       'Aboneliğiniz etkin. Abonelik 30 Kasım 2026 Pazartesi günü biter.',
       'Ödeme aylık yapılır. Bir dönemin tutarı 4.500 ₺ olur.',
     ]);

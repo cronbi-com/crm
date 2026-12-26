@@ -38,7 +38,7 @@ const KURALLAR: readonly Kural[] = [
   kural(
     'sorumlu-yok',
     'Adayın ya da destek talebinin sorumlusu yoksa CRM yöneticiye haber verir.',
-    'Hesabı kapalı olan kişi de sorumlu sayılmaz.',
+    'Hesabı kapalı olan kişi de sorumlu sayılmaz. Destek talebinde müşteri desteği ekibi de haber alır.',
     null,
   ),
   kural(
@@ -50,7 +50,7 @@ const KURALLAR: readonly Kural[] = [
   kural(
     'talep-bekliyor',
     'Destek talebi {gun} iş günü yanıt beklerse CRM sorumluya haber verir.',
-    'Talebin sorumlusu yoksa CRM yöneticiye haber verir.',
+    'Talebin sorumlusu yoksa CRM yöneticiye ve müşteri desteği ekibine haber verir.',
     1,
   ),
   kural(

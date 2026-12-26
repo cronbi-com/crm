@@ -460,16 +460,16 @@ describe('proje yalıtımı: abonelik ve ödeme bildirimleri', () => {
       10,
       '2026-11-30',
     ]);
-    expect(istoc?.cumleler[1]).toBe('Şu an 6 etkin kullanıcınız var.');
+    expect(istoc?.cumleler[1]).toBe('Şu an 7 etkin kullanıcınız var.');
     expect(istoc?.odemeler.map((o) => o.kod)).toEqual(['ODM-0001']);
     segikaOl();
     const segika = await abonelik();
     expect([segika?.plan_adi, segika?.kullanici_siniri, segika?.bitis_tarihi]).toEqual([
       'Başlangıç',
-      6,
+      7,
       '2026-12-15',
     ]);
-    expect(segika?.cumleler[1]).toBe('Şu an 5 etkin kullanıcınız var.');
+    expect(segika?.cumleler[1]).toBe('Şu an 6 etkin kullanıcınız var.');
     expect(segika?.odemeler.map((o) => o.kod)).toEqual(['ODM-5001']);
   });
 
@@ -501,51 +501,52 @@ describe('proje yalıtımı: kullanıcılar ve kullanıcı sınırı', () => {
   it('her proje yalnız kendi kullanıcılarını listeler', async () => {
     istocOl();
     const istoc = await kullanicilar();
-    expect(istoc?.cumle).toBe('Projede 7 kullanıcı var. 1 kullanıcının hesabı kapalı.');
+    expect(istoc?.cumle).toBe('Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı.');
     expect(istoc?.sinir_cumlesi).toBe(
-      'Planınız 10 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz.',
+      'Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.',
     );
     segikaOl();
     const segika = await kullanicilar();
-    expect(segika?.cumle).toBe('Projede 5 kullanıcı var. Bütün hesaplar etkin.');
+    expect(segika?.cumle).toBe('Projede 6 kullanıcı var. Bütün hesaplar etkin.');
     expect(segika?.kullanicilar.map((k) => [k.kod, k.ad, k.rol_adi, k.siz])).toEqual([
       ['KLN-5004', 'Burak Kurt', 'Ağ lideri', false],
+      ['KLN-5006', 'Derya Acar', 'Müşteri desteği', false],
       ['KLN-5002', 'Elif Aksoy', 'Muhasebe', false],
       ['KLN-5005', 'Kerem Çetin', 'Ortak', false],
       ['KLN-5003', 'Kerem Polat', 'Operasyon', false],
       ['KLN-5001', 'Murat Bey', 'Sahip', true],
     ]);
     expect(segika?.sinir_cumlesi).toBe(
-      'Planınız 6 kullanıcıya izin verir. 1 kullanıcı daha davet edebilirsiniz.',
+      'Planınız 7 kullanıcıya izin verir. 1 kullanıcı daha davet edebilirsiniz.',
     );
   });
 
   it('davet yalnız kendi projesinin sayısını ve sınırını değiştirir', async () => {
     istocOl();
-    expect((await davet('Deniz Yurt', 'deniz@ornek.test')).data?.kod).toBe('KLN-0008');
+    expect((await davet('Deniz Yurt', 'deniz@ornek.test')).data?.kod).toBe('KLN-0009');
     segikaOl();
     const once = await kullanicilar();
-    expect(once?.kullanicilar).toHaveLength(5);
+    expect(once?.kullanicilar).toHaveLength(6);
     expect(once?.davet_edilebilir).toBe(true);
     const segikaDaveti = await davet('Derya Yurt', 'derya@ornek.test');
     expect(segikaDaveti.response.status).toBe(201);
-    expect(segikaDaveti.data?.kod).toBe('KLN-5006');
-    // Segika'nın 6 kullanıcılık planı doldu. İstoç'un planı dolmadı.
+    expect(segikaDaveti.data?.kod).toBe('KLN-5007');
+    // Segika'nın 7 kullanıcılık planı doldu. İstoç'un planı dolmadı.
     const dolu = await kullanicilar();
     expect(dolu?.davet_edilebilir).toBe(false);
     expect(dolu?.sinir_cumlesi).toBe(
-      'Planınız 6 kullanıcıya izin verir. Sınır doldu. Yeni kullanıcı davet edemezsiniz.',
+      'Planınız 7 kullanıcıya izin verir. Sınır doldu. Yeni kullanıcı davet edemezsiniz.',
     );
     expect((await hataAl(davet('Ece Tan', 'ece@ornek.test'))).kod).toBe('plan-siniri');
-    expect((await abonelik())?.cumleler[1]).toBe('Şu an 5 etkin kullanıcınız var.');
+    expect((await abonelik())?.cumleler[1]).toBe('Şu an 6 etkin kullanıcınız var.');
     istocOl();
     const istoc = await kullanicilar();
-    expect(istoc?.kullanicilar).toHaveLength(8);
+    expect(istoc?.kullanicilar).toHaveLength(9);
     expect(istoc?.sinir_cumlesi).toBe(
-      'Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.',
+      'Planınız 10 kullanıcıya izin verir. 2 kullanıcı daha davet edebilirsiniz.',
     );
     expect((await davet('Ece Tan', 'ece@ornek.test')).response.status).toBe(201);
-    expect((await abonelik())?.cumleler[1]).toBe('Şu an 6 etkin kullanıcınız var.');
+    expect((await abonelik())?.cumleler[1]).toBe('Şu an 7 etkin kullanıcınız var.');
   });
 
   it('başka projenin kullanıcısı değişmez. Aynı kişinin rolü her projede ayrıdır', async () => {
@@ -623,12 +624,12 @@ describe('proje yalıtımı: davet e-postası sitede tektir', () => {
     // Girişte tek hesap vardır. Aynı e-posta Segika'da da reddedilir.
     segikaOl();
     expect(ozet(await hataAl(davet('Deniz Yurt', 'DENIZ@ornek.test')))).toEqual(EPOSTA_VAR);
-    expect((await kullanicilar())?.kullanicilar).toHaveLength(5);
+    expect((await kullanicilar())?.kullanicilar).toHaveLength(6);
     // Öteki yön: Segika'nın davet ettiği e-posta İstoç'ta reddedilir.
     expect((await davet('Ece Tan', 'ece@ornek.test')).response.status).toBe(201);
     istocOl();
     expect(ozet(await hataAl(davet('Ece Tan', 'ece@ornek.test')))).toEqual(EPOSTA_VAR);
-    expect((await kullanicilar())?.kullanicilar).toHaveLength(8);
+    expect((await kullanicilar())?.kullanicilar).toHaveLength(9);
   });
 });
 

@@ -7,7 +7,7 @@ import {
   type CalismaIsiTuru,
 } from '@/baglanti/asistan';
 import { sorguAnahtari } from '@/baglanti/api';
-import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
+import { hakedisGorurMu, useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import type { AiBaglami } from '@/katalog/ai';
 import { tarihGunu } from '@/uygulama/bicim';
 import { kayitAi, veriZamani } from '@/uygulama/hooks/useAsistanBaglami';
@@ -62,7 +62,10 @@ const CALISIRKEN_YENILEME = 15_000;
 export function useCalismaSeridi(): CalismaSeridiModeli {
   const { t } = useTranslation();
   const { oturum } = useOturum();
-  const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
+  // Süren işler ay kapanışı ve prim senaryosudur. Hakedişi göremeyen rol bu işleri de görmez.
+  const personel = oturum
+    ? yonetimRoluMu(oturum.aktifRol) && hakedisGorurMu(oturum.aktifRol)
+    : false;
   const sorgu = useQuery({
     queryKey: sorguAnahtari.asistanIsleri(oturum?.aktifRol),
     queryFn: () => calismaIsleriniGetir(),

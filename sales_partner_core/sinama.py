@@ -124,12 +124,13 @@ IKINCI_PROJE_KULLANICILARI = {
 IKINCI_PROJE_EK_KULLANICILARI = {
     "muhasebe": ("muhasebe.segika@ornek.test", "Sales Manager", None),
     "operasyon": ("operasyon.segika@ornek.test", "Sales Manager", None),
+    "destek": ("destek.segika@ornek.test", "Sales Manager", None),
     "ag-lideri": ("lider.segika@ornek.test", "Sales User", "segika-cozum-03"),
 }
 
 
 def ikinci_proje_ekibini_kur() -> dict[str, str]:
-    """İkinci projenin beş rolünü de hazırlar: sahip, ortak, muhasebe, operasyon ve ağ lideri. `rol -> kullanıcı` döner.
+    """İkinci projenin altı rolünü de hazırlar: sahip, ortak, muhasebe, operasyon, destek ve ağ lideri. `rol -> kullanıcı` döner.
 
     İşlev testin geri alma noktası içinde çağrılır. Test bitince eklenen kullanıcılar geri alınır.
     """

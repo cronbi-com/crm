@@ -778,7 +778,11 @@ CrmAsama:
       type: integer
       description: Bu aşamadaki fırsat sayısı.
     toplam_tutar:
-      $ref: ../openapi.yaml#/components/schemas/Tutar
+      description: >-
+        Toplamı satış raporunu görebilen rol alır. Müşteri desteğinde boştur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/Tutar
+        - type: 'null'
     olasilik:
       $ref: ../openapi.yaml#/components/schemas/Oran
 CrmFirsat:
@@ -957,12 +961,20 @@ CrmFirsatOzeti:
       type: integer
       description: Süren fırsat sayısı.
     acik_tutar:
-      $ref: ../openapi.yaml#/components/schemas/Tutar
+      description: >-
+        Toplamı satış raporunu görebilen rol alır. Müşteri desteğinde boştur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/Tutar
+        - type: 'null'
     kazanilan_sayisi:
       type: integer
       description: Kazanılan fırsat sayısı.
     kazanilan_tutar:
-      $ref: ../openapi.yaml#/components/schemas/Tutar
+      description: >-
+        Toplamı satış raporunu görebilen rol alır. Müşteri desteğinde boştur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/Tutar
+        - type: 'null'
 CrmFirsatPanosu:
   type: object
   description: Aşamalar, fırsatlar ve toplamlar.
@@ -6150,8 +6162,12 @@ CrmIzinler:
     yazma isteğinde izni yine denetler.
   required:
     - kayit_yazabilir
+    - firsat_yazabilir
+    - satis_raporu_gorebilir
+    - hakedis_gorebilir
     - kayit_silebilir
     - kayit_birlestirebilir
+    - ice_aktarabilir
     - teklif_durumu_degistirebilir
     - odeme_onaylayabilir
     - ayar_yonetebilir
@@ -6163,15 +6179,33 @@ CrmIzinler:
     kayit_yazabilir:
       type: boolean
       description: >-
-        Kullanıcı görebildiği kayda yazabiliyorsa doğrudur. Aday, fırsat, kişi, kurum, görev, not,
-        görüşme, teklif, destek talebi, dosya ekleme, içe aktarma ve e-posta gönderimi bu izne
-        bağlıdır.
+        Kullanıcı görebildiği kayda yazabiliyorsa doğrudur. Aday, kişi, kurum, görev, not, görüşme,
+        destek talebi, dosya ekleme ve e-posta gönderimi bu izne bağlıdır.
+    firsat_yazabilir:
+      type: boolean
+      description: >-
+        Kullanıcı fırsatı ve teklifi yazabiliyorsa doğrudur. Fırsat açma, aşama seçme, adayı fırsata
+        dönüştürme, teklif hazırlama ve teklifi gönderme bu izne bağlıdır. Müşteri desteği bu
+        kayıtları yalnız okur.
+    satis_raporu_gorebilir:
+      type: boolean
+      description: >-
+        Kullanıcı satış raporunu, huniyi, tutar toplamlarını ve kazanma oranını görebiliyorsa
+        doğrudur. Müşteri desteği göremez.
+    hakedis_gorebilir:
+      type: boolean
+      description: >-
+        Kullanıcının rolü hakediş ve ödeme bilgisini görebiliyorsa doğrudur. Müşteri desteği
+        göremez. Bütün hakediş uçları bu role 403 döner.
     kayit_silebilir:
       type: boolean
       description: Kullanıcı kayda eklenen dosyayı silebiliyorsa doğrudur.
     kayit_birlestirebilir:
       type: boolean
       description: Kullanıcı mükerrer kişi ve kurum kayıtlarını birleştirebiliyorsa doğrudur.
+    ice_aktarabilir:
+      type: boolean
+      description: Kullanıcı dosyadan toplu kayıt ekleyebiliyorsa doğrudur.
     teklif_durumu_degistirebilir:
       type: boolean
       description: Kullanıcı teklifin durumunu değiştirebiliyorsa doğrudur.

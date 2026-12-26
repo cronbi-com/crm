@@ -2048,10 +2048,10 @@ test.describe('CRM 320 piksel: kullanıcılar', () => {
     await ac(page, '/crm/ayarlar/kullanicilar', { rol: 'sahip' });
     await expect(page.locator('h1')).toHaveText('Kullanıcılar');
     await expect(
-      page.getByText('Projede 7 kullanıcı var. 1 kullanıcının hesabı kapalı.'),
+      page.getByText('Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı.'),
     ).toBeVisible();
     const satirlar = page.getByRole('list', { name: 'Kullanıcılar' }).locator('> li');
-    await expect(satirlar).toHaveCount(7);
+    await expect(satirlar).toHaveCount(8);
     await expect(page.getByText('Bu hesap sizin hesabınız.')).toHaveCount(1);
     // Ekranın tek ana düğmesi "Kullanıcı davet edin" düğmesidir.
     expect(await anaDugmeSayisi(page)).toBe(1);
@@ -2085,7 +2085,7 @@ test.describe('CRM 320 piksel: kullanıcılar', () => {
     await expect(page.getByText('Elif Aksoy adlı kullanıcının hesabını kapattınız.')).toBeVisible();
     await expect(elif.getByText('Kapalı', { exact: true })).toBeVisible();
     await expect(
-      page.getByText('Projede 7 kullanıcı var. 2 kullanıcının hesabı kapalı.'),
+      page.getByText('Projede 8 kullanıcı var. 2 kullanıcının hesabı kapalı.'),
     ).toBeVisible();
     await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, {
       timeout: 15_000,
@@ -2170,7 +2170,7 @@ test.describe('CRM masaüstü: yönetim ekranları', () => {
       'aria-current',
       'page',
     );
-    await expect(page.getByRole('list', { name: 'Kullanıcılar' }).locator('> li')).toHaveCount(7);
+    await expect(page.getByRole('list', { name: 'Kullanıcılar' }).locator('> li')).toHaveCount(8);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await ac(page, '/crm/ayarlar/denetim-kaydi?sayfa=3', { rol: 'sahip', genislik: MASAUSTU });
@@ -3111,7 +3111,7 @@ test.describe('CRM 320 piksel: kullanıcı daveti', () => {
     test.setTimeout(120_000);
     await ac(page, '/crm/ayarlar/kullanicilar', { rol: 'sahip' });
     await expect(
-      page.getByText('Planınız 10 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz.'),
+      page.getByText('Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.'),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Kullanıcı davet edin' }).click();
     const cekmece = page.getByRole('dialog', { name: 'Kullanıcı davet edin' });
@@ -3131,7 +3131,7 @@ test.describe('CRM 320 piksel: kullanıcı daveti', () => {
     await expect(page.getByText('Deniz Yurt adlı kullanıcıyı davet ettiniz.')).toBeVisible();
     await expect(cekmece).toBeHidden();
     const satirlar = page.getByRole('list', { name: 'Kullanıcılar' }).locator('> li');
-    await expect(satirlar).toHaveCount(8);
+    await expect(satirlar).toHaveCount(9);
     const deniz = satirlar.filter({ hasText: 'Deniz Yurt' });
     await expect(deniz.getByText('Davet bekliyor', { exact: true })).toBeVisible();
     // Davet e-postasını sunucu gönderir. Ekran bunu ve şifre adımını tek satırda söyler.
@@ -3148,17 +3148,15 @@ test.describe('CRM 320 piksel: kullanıcı daveti', () => {
     await expect(deniz.getByText('Bu kullanıcı daveti henüz kabul etmedi.')).toBeVisible();
     await expect(deniz.getByRole('button', { name: 'Daveti iptal edin' })).toBeVisible();
     await expect(
-      page.getByText('Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.'),
+      page.getByText('Planınız 10 kullanıcıya izin verir. 2 kullanıcı daha davet edebilirsiniz.'),
     ).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
-    await page
-      .getByRole('navigation', { name: 'Diğer sayfalar' })
-      .getByRole('link', { name: 'Denetim kaydı', exact: true })
-      .click();
+    // Denetim kaydı “Ayarlar” sayfasından açılır.
+    await page.getByRole('main').getByRole('link', { name: 'Ayarlar', exact: true }).click();
+    await page.getByRole('link', { name: /^Denetim kaydı/ }).click();
     await expect(page.locator('h1')).toHaveText('Denetim kaydı');
     await expect(
       page
@@ -3172,7 +3170,7 @@ test.describe('CRM 320 piksel: kullanıcı daveti', () => {
   test('planın sınırı dolunca davet düğmesi kalkar ve cümle nedenini söyler', async ({ page }) => {
     test.setTimeout(180_000);
     await ac(page, '/crm/ayarlar/kullanicilar', { rol: 'sahip' });
-    for (const no of [1, 2, 3, 4]) {
+    for (const no of [1, 2, 3]) {
       const cekmece = await davetEt(page, `Yeni Kişi ${no}`, `yeni${no}@ornek.test`);
       await expect(page.getByText(`Yeni Kişi ${no} adlı kullanıcıyı davet ettiniz.`)).toBeVisible();
       await expect(cekmece).toBeHidden();
@@ -4623,6 +4621,7 @@ test.describe('CRM 320 piksel: özel alanların formu', () => {
     await expect(bilgiler.getByText('Takma ad', { exact: true })).toBeVisible();
     await expect(bilgiler.getByText('Selo', { exact: true })).toBeVisible();
     await yerlesimiDenetle(page);
+    await sonaIn(page);
     await axeDenetle(page);
   });
 

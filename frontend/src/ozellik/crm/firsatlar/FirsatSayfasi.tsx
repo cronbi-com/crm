@@ -250,7 +250,15 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           kayitKodu={firsat.kod}
           kapali={!firsat.acik}
           ekIslemler={[
-            { kimlik: 'duzenle', etiket: t('crm:islem.duzenle'), ac: () => setAcik('duzenle') },
+            ...(model.izin.yazabilir
+              ? [
+                  {
+                    kimlik: 'duzenle',
+                    etiket: t('crm:islem.duzenle'),
+                    ac: () => setAcik('duzenle'),
+                  },
+                ]
+              : []),
             ...(adresEtkinMi('crm-eposta-firsat')
               ? [
                   {

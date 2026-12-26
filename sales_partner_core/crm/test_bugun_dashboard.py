@@ -608,7 +608,8 @@ class TestKayitKurali(OzetTesti):
         frappe.set_user("Administrator")
         sahipsiz = self.aday_ekle(ORTAK, "Sahipsiz Aday", BUGUN)
         frappe.db.set_value("CRM Lead", {"sp_kod": sahipsiz}, "lead_owner", None, update_modified=False)
-        kullanicilar = (*ROLLER.values(), DIGER_ORTAK, *segika.values())
+        # Müşteri desteği satış raporunu göremez. Karşılaştırma o raporla yapılır.
+        kullanicilar = (*ROLLER.values(), DIGER_ORTAK, *(k for rol, k in segika.items() if rol != "destek"))
         sonuclar = {}
         for varsayilan in (None, "istoc", "segika"):
             with patch.dict(frappe.conf, {"sp_varsayilan_proje": varsayilan}):
@@ -963,7 +964,9 @@ class TestOzetYalitimi(YalitimTesti):
         yanitlar = {}
         for yol, sorgu in ALTI_UC:
             durum, govde = self.istek(kullanici, "GET", yol, sorgu=sorgu)
-            self.assertIn(durum, (200, 404), f"{kullanici} {yol}: {govde}")
+            # Müşteri desteği hakediş ucunda 403 alır. Öteki roller görmediği parçada 404 alır.
+            kapali = 403 if kullanici.startswith("destek") and yol == "dashboard/hakedis" else 404
+            self.assertIn(durum, (200, kapali), f"{kullanici} {yol}: {govde}")
             yanitlar[f"{yol}?{sorgu}"] = govde
         return yanitlar
 

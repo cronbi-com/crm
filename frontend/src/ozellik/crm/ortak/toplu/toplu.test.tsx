@@ -18,6 +18,7 @@ import FirsatlarSayfasi from '../../firsatlar/FirsatlarSayfasi';
 import GorevlerSayfasi from '../../gorevler/GorevlerSayfasi';
 import KisiListesi from '../../kisiler/KisiListesi';
 import KurumListesi from '../../kurumlar/KurumListesi';
+import { topluIslemler } from './islemler';
 
 beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
@@ -224,6 +225,16 @@ describe('toplu işlem', () => {
     expect(await screen.findByRole('region', { name: 'Toplu işlemin sonucu' })).toHaveTextContent(
       '2 görevi tamamladınız.',
     );
+  });
+
+  it('müşteri desteği adayın durumunu ve görevi değiştirir, devredemez ve fırsata dokunamaz', () => {
+    const destek = { yazabilir: true, firsatYazabilir: false, sorumluAtayabilir: false };
+    expect(topluIslemler('aday', destek)).toEqual(['durum']);
+    expect(topluIslemler('gorev', destek)).toEqual(['tamamla', 'gun']);
+    // Talebi atamak bu rolün işidir.
+    expect(topluIslemler('talep', destek)).toEqual(['devret']);
+    for (const tur of ['firsat', 'kisi', 'kurum'] as const)
+      expect(topluIslemler(tur, destek)).toEqual([]);
   });
 
   it('satış temsilcisi kişi listesinde seçim kutusu görmez', async () => {

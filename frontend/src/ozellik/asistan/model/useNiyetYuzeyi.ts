@@ -17,7 +17,7 @@ import {
   type KipliOneri,
   type KipliSoru,
 } from '@/baglanti/asistan';
-import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
+import { hakedisGorurMu, useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { gecerliAyMi } from '@/uygulama/bicim';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
@@ -230,6 +230,8 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
   // Kayıt araması (sözleşme C12). Yazma durunca gider. Eski istek iptal edilir.
   // Müşteri kayıtları önce gelir. Asistanın kendi araması onları bulmaz.
   const portArar = port.kayitAra !== undefined;
+  // Asistanın kendi araması ortakları ve kararları bulur. Hakedişi göremeyen rol yalnız CRM'de arar.
+  const portAcik = oturum !== null && hakedisGorurMu(oturum.aktifRol);
   const araKipi = depo.kip === 'ara';
   const kayitTuru = araKipi ? secilenTur : null;
   const kayitAra = async (sorgu: string, sinyal: AbortSignal): Promise<AsistanKayitSonucu[]> => {
@@ -237,7 +239,7 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
     if (kayitTuru) return crmKayitlariBul(sorgu, sinyal, kayitTuru);
     const [musteriKayitlari, otekiler] = await Promise.all([
       crmKayitlariBul(sorgu, sinyal),
-      port.kayitAra?.(sorgu, { sinyal }) ?? [],
+      (portAcik ? port.kayitAra?.(sorgu, { sinyal }) : undefined) ?? [],
     ]);
     return [...musteriKayitlari, ...otekiler];
   };

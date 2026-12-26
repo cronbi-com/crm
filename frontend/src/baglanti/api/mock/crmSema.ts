@@ -62,7 +62,7 @@ export function ayarBolumuMu(deger: unknown): deger is AyarBolumu {
 }
 
 /** Davetle verilebilen roller. Ortak hesabı ortak kaydından açılır, davetle açılmaz. */
-export const DAVET_ROLLERI = ['sahip', 'muhasebe', 'operasyon'] as const;
+export const DAVET_ROLLERI = ['sahip', 'muhasebe', 'operasyon', 'destek'] as const;
 
 type Alan = Record<string, unknown>;
 type Secenek = { kod: string; ad: string };

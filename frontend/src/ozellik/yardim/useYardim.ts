@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, ApiHatasi, sorguAnahtari, type Sema } from '@/baglanti/api';
-import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
+import { hakedisGorurMu, useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 
 /** Ekranın gösterdiği üç konu, sırayla. Kişiyi ve adresi backend verir. Burada adres yoktur. */
 const KONULAR = ['muhasebe', 'operasyon', 'sahip'] as const;
@@ -144,6 +144,12 @@ export function useYardim(): YardimModeli {
     },
   ];
 
+  // Öteki sorular kazanç ve ödeme sayfalarını anlatır. Hakedişi göremeyen rolde bu sayfalar yoktur.
+  const gorunenSorular =
+    oturum && !hakedisGorurMu(oturum.aktifRol)
+      ? sorular.filter((soru) => soru.kimlik === 'ornekVeri')
+      : sorular;
+
   return {
     cevap: { ana: t('yardim:cevap.ana'), ek: t('yardim:cevap.ek') },
     kisilerBasligi: t('yardim:kisiler.baslik'),
@@ -152,7 +158,7 @@ export function useYardim(): YardimModeli {
     kisileriYenidenIste: () => void sorgu.refetch(),
     kisiler,
     sorularBasligi: t('yardim:sss.baslik'),
-    sorular: sorular
+    sorular: gorunenSorular
       .filter((soru) => !personel || !ORTAK_SORULARI.has(soru.kimlik))
       .map((soru, sira) => ({ ...soru, numara: `${sira + 1}.` })),
   };

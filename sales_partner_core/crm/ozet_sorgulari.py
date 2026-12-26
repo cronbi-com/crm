@@ -278,12 +278,22 @@ class Sorgular:
                 return {"tur": tur, "kod": s[f"{tur}_kod"], "ad": ad, "sahip": s.get(f"{tur}_sahip")}
         return {"tur": None, "kod": None, "ad": "", "sahip": None}
 
-    def gorevler(self, zaman: str, adet: int) -> tuple[list, int]:
+    def _kendi_gorevi(self, g):
+        """Görev kullanıcının kendi işi mi? Kaydın sorumlusu, görevi açan ya da görevin atandığı kişi oysa evet."""
+        olcut = (g.assigned_to == self.b.kullanici) | (g.owner == self.b.kullanici)
+        for tablo, tur in KAYIT_TURLERI.items():
+            olcut = olcut | (sahip_ifadesi(tablo, frappe.qb.DocType(tablo).as_(tur)) == self.b.kullanici)
+        return olcut
+
+    def gorevler(self, zaman: str, adet: int, kendi: bool = False) -> tuple[list, int]:
         """Açık görevler. `zaman`: "gecikti" günü bugünden önce, "bugun" günü bugün. En çok geciken öncedir.
 
         Günü olmayan görev açıldığı günün görevi sayılır. Kural `depo.Depo` ile aynıdır.
+        `kendi` doğruysa yalnız kullanıcının kendi görevleri gelir.
         """
         g, sorgu, gunu, alanlar = self._gorev_sorgusu()
+        if kendi:
+            sorgu = sorgu.where(self._kendi_gorevi(g))
         acik = IfNull(g.status, "") != "Done"
         if zaman == "gecikti":
             aralik = gunu < gun_basi(self.gun)
@@ -299,9 +309,11 @@ class Sorgular:
         satirlar = sorgu.orderby(g.sp_kod).limit(adet).run(as_dict=True)
         return satirlar, int(satirlar[0].toplam) if satirlar else 0
 
-    def siradaki_gorev(self):
-        """Günü bugünden sonra olan en yakın açık görev."""
+    def siradaki_gorev(self, kendi: bool = False):
+        """Günü bugünden sonra olan en yakın açık görev. `kendi` doğruysa yalnız kullanıcının kendi görevine bakılır."""
         g, sorgu, gunu, alanlar = self._gorev_sorgusu()
+        if kendi:
+            sorgu = sorgu.where(self._kendi_gorevi(g))
         satirlar = (
             sorgu.select(g.sp_kod, g.title, gunu.as_("gunu"), *alanlar)
             .where((IfNull(g.status, "") != "Done") & (gunu >= gun_basi(ertesi_gun(self.gun))))
