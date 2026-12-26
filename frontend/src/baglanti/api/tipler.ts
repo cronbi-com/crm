@@ -17802,6 +17802,7 @@ export interface operations {
       };
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
     };
   };
   crmPostaKutusuBagla: {
