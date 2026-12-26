@@ -6,12 +6,14 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { tarih } from '@/uygulama/bicim';
+import { SabitAnaEylem } from '../ortak/altCubuk/AltEylemCubugu';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { KayitSayfasi } from '../ortak/KayitSayfasi';
 import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum } from '../ortak/parcalar';
 import type { Teklif, TeklifDurumu } from '../sorgular';
+import { FirsatOnerisi } from './FirsatOnerisi';
 import { hesapAciklamalari } from './hesapAciklamasi';
 import { TeklifHesabi } from './TeklifHesabi';
 import { useTeklif, type TeklifModeli } from './useTeklif';
@@ -60,7 +62,27 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
         >
           {t('crm:teklif.firsatiAcin', { ad: teklif.firsat_adi })}
         </Link>
+        {teklif.kaynak_teklif ? (
+          <Link
+            to={`/crm/teklifler/${teklif.kaynak_teklif}`}
+            className={`${stiller.kayitBaglantisi} ${stiller.yazdirmaz}`}
+          >
+            {t('crm:teklif.kaynak', { kod: teklif.kaynak_teklif })}
+          </Link>
+        ) : null}
+        {model.kopyalanabilir ? (
+          <div className={stiller.eylemler}>
+            {model.duzenlenebilir ? (
+              <IkincilDugme onClick={model.duzenlemeyeGit}>{t('crm:teklif.duzenle')}</IkincilDugme>
+            ) : null}
+            <IkincilDugme onClick={model.kopyalamayaGit}>{t('crm:teklif.kopyala')}</IkincilDugme>
+          </div>
+        ) : null}
       </section>
+
+      <div className={stiller.yazdirmaz}>
+        <FirsatOnerisi model={model} />
+      </div>
 
       <Bolum baslik={t('crm:teklif.kalemlerBasligi')}>
         <TeklifHesabi hesap={teklif} />
@@ -77,13 +99,11 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
             {/* Taslak teklifte ana iş e-postayla göndermektir. Sonra ana iş müşterinin cevabıdır. */}
             {model.sonrakiDurumlar.map((durum, sira) =>
               sira === 0 && teklif.durum !== 'taslak' ? (
-                <AnaDugme
-                  key={durum}
-                  loading={model.bekliyor}
-                  onClick={() => model.durumDegistir(durum)}
-                >
-                  {eylemAdi(t, durum)}
-                </AnaDugme>
+                <SabitAnaEylem key={durum}>
+                  <AnaDugme loading={model.bekliyor} onClick={() => model.durumDegistir(durum)}>
+                    {eylemAdi(t, durum)}
+                  </AnaDugme>
+                </SabitAnaEylem>
               ) : (
                 <IkincilDugme
                   key={durum}
@@ -105,9 +125,11 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
           <div className={stiller.eylemler}>
             {/* E-posta göndermek kayda yazmaktır. Yazamayan kullanıcı bu düğmeyi görmez. */}
             {!model.izin.yazabilir ? null : teklif.durum === 'taslak' ? (
-              <AnaDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
-                {t('crm:eposta.teklifiGonder')}
-              </AnaDugme>
+              <SabitAnaEylem>
+                <AnaDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
+                  {t('crm:eposta.teklifiGonder')}
+                </AnaDugme>
+              </SabitAnaEylem>
             ) : (
               <IkincilDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
                 {t('crm:eposta.teklifiGonder')}
@@ -132,6 +154,9 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
             <div className={stiller.cumleler} data-bolum="teklif-baglantisi">
               {/* Bağlantının hangi güne kadar çalıştığını sunucu söyler. */}
               <p className={stiller.cumle}>{model.baglanti.cumle}</p>
+              <p className={stiller.cumle}>
+                {model.baglanti.acilma_cumlesi ?? t('crm:teklif.baglantiAcilmadi')}
+              </p>
               <p className={stiller.ikincilCumle}>{t('crm:teklif.baglantiAdresi')}</p>
               <p className={stiller.ucAdresi}>{model.baglanti.adres}</p>
               {ORNEK_VERI_ETKIN ? (

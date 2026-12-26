@@ -9,6 +9,7 @@ type Kaydet = (alanlar: FormVerisi, onay: boolean) => Promise<unknown>;
 /**
  * Kayıttan önce benzer kayıt arar. Benzer kayıt varsa form kaydedilmez ve kayıtlar gösterilir.
  * Kullanıcı kayıtlara bakar. İsterse aynı bilgilerle yine de kaydeder. Yazdıkları kaybolmaz.
+ * Form değişirse eski onay kalkar: `formDegisti`. Son bilgiler sonraki kayıtta yeniden denetlenir.
  * `adayKodu` verilirse yalnız o adayda değişen telefon ve e-posta aranır.
  */
 export function useBenzerOnayi(adayKodu?: string) {
@@ -52,7 +53,12 @@ export function useBenzerOnayi(adayKodu?: string) {
       .finally(() => setBekliyor(false));
   }
 
-  return { benzerler, bekliyor, hata, denetleyipKaydet, yineDeKaydet, temizle };
+  /** Onay yalnız gösterilen bilgiler içindir. Kayıt sürerken form zaten kapalıdır. */
+  function formDegisti() {
+    if (bekleyen && !bekliyor) temizle();
+  }
+
+  return { benzerler, bekliyor, hata, denetleyipKaydet, yineDeKaydet, formDegisti, temizle };
 }
 
 export type BenzerOnayi = ReturnType<typeof useBenzerOnayi>;

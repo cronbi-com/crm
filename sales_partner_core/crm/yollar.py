@@ -19,6 +19,7 @@ from sales_partner_core.crm import (
     aktarim,
     aktarim_esleme,
     aktarim_isi,
+    anlik_bildirim,
     arama,
     baglanti,
     bildirim,
@@ -32,6 +33,7 @@ from sales_partner_core.crm import (
     kayitlar,
     liste_sayfalari,
     mukerrer,
+    musteri_eslesme,
     ozel_alan,
     pano_gruplari,
     randevu,
@@ -40,6 +42,9 @@ from sales_partner_core.crm import (
     takvim_bildirimi,
     teklif,
     teklif_baglantisi,
+    teklif_islemleri,
+    teklif_onayi,
+    temsilci_raporu,
     urun,
     yonetim,
 )
@@ -243,21 +248,26 @@ def teklif_baglantisi_iptal(kod: str) -> Response:
     return yanit
 
 
-def acik_teklif(belirtec: str) -> Response:
-    """Web bağlantısıyla teklif belgesini döner. Bu uç oturum istemez.
-
-    Oturumsuz çalışan öteki tek uç `acik_takvim` ucudur.
-
-    Yanıt önbelleğe alınmaz, arama motoruna girmez ve adresi başka siteye sızdırmaz.
-    """
+def _acik_json(is_) -> Response:
+    """Müşterinin açık ucunun JSON yanıtı. Yanıt önbelleğe alınmaz ve adresi başka siteye sızdırmaz."""
     try:
-        yanit = _json(teklif_baglantisi.acik_teklif(belirtec))
+        yanit = _json(_calistir(is_))
     except ApiHatasi as hata:
         # Hata yanıtı da aynı başlıkları taşır. Yönlendiricinin genel hata yanıtı bu başlıkları yazmaz.
         frappe.db.rollback()
         yanit = _json({"kod": hata.kod, "mesaj": hata.mesaj}, hata.durum)
     acik_basliklari_ekle(yanit)
     return yanit
+
+
+def acik_teklif(belirtec: str) -> Response:
+    """Web bağlantısıyla teklif belgesini döner. Bu uç oturum istemez."""
+    return _acik_json(lambda: teklif_onayi.acik_teklif(belirtec))
+
+
+def acik_teklif_onayi(belirtec: str) -> Response:
+    """Müşterinin onayını yazar. Bu uç oturum istemez."""
+    return _acik_json(lambda: teklif_onayi.onayla(belirtec, kayitlar.nesne(_govde()).get("belge_surumu")))
 
 
 def acik_takvim(belirtec: str) -> Response:
@@ -301,12 +311,41 @@ TEKLIF_SAYFASI_IZNI = "sandbox allow-popups; default-src 'none'; style-src 'unsa
 def acik_teklif_sayfasi(belirtec: str) -> Response:
     """Teklif belgesini müşteriye sayfa olarak gösterir. Oturum istemez."""
     try:
-        belge = teklif_baglantisi.acik_teklif(belirtec)["belge_html"]
+        return _html(_calistir(lambda: teklif_onayi.belge_sayfasi(belirtec)), izin=TEKLIF_SAYFASI_IZNI)
     except ApiHatasi as hata:
         frappe.db.rollback()
         return _html(randevu.hata_sayfasi(hata), hata.durum)
-    # Belge A4 genişliğinde çizilir. Telefon bu değerle sayfanın tamamını ekrana sığdırır.
-    return _html(belge.replace('content="width=device-width, initial-scale=1"', 'content="width=794"', 1), izin=TEKLIF_SAYFASI_IZNI)
+
+
+def teklif_onay_sayfasi(belirtec: str) -> Response:
+    """Müşterinin onay adımı. Oturum istemez. Sayfayı açmak teklifi onaylamaz."""
+    csrf = _csrf()
+    try:
+        return _html(_calistir(lambda: teklif_onayi.onay_sayfasi(belirtec, csrf=csrf)))
+    except ApiHatasi as hata:
+        frappe.db.rollback()
+        return _html(randevu.hata_sayfasi(hata), hata.durum)
+
+
+def teklif_onayla(belirtec: str) -> Response:
+    """Müşterinin onayını yazar ve sayfaya geri döndürür. Sayfayı yenilemek formu yeniden göndermez."""
+    csrf, surum = _csrf(), frappe.request.form.get("belge_surumu")
+    try:
+        try:
+            _calistir(lambda: teklif_onayi.onayla(belirtec, surum))
+        except ApiHatasi as hata:
+            if hata.durum != 409:
+                raise
+            frappe.db.rollback()
+            uyari = hata.mesaj
+            return _html(_calistir(lambda: teklif_onayi.onay_sayfasi(belirtec, uyari=uyari, csrf=csrf)), 409)
+    except ApiHatasi as hata:
+        frappe.db.rollback()
+        return _html(randevu.hata_sayfasi(hata), hata.durum)
+    yanit = Response(status=303)
+    yanit.headers["Location"] = f"?yol=teklif/{belirtec}/onay"
+    acik_basliklari_ekle(yanit)
+    return yanit
 
 
 def _csrf() -> str | None:
@@ -440,7 +479,16 @@ YOLLAR = [
     ("GET", r"crm/aday-hunisi", uc(gorunum.aday_hunisi)),
     ("GET", r"crm/sayim", uc(gorunum.sayim, sorgu=("liste",))),
     ("GET", r"crm/liste-hunisi", uc(gorunum.liste_hunisi, sorgu=("liste",))),
-    ("GET", r"crm/rapor", uc(gorunum.rapor)),
+    ("GET", r"crm/rapor", uc(gorunum.rapor, sorgu=("donem", "baslangic", "bitis", "sorumlu"))),
+    ("GET", r"crm/rapor/temsilciler", uc(temsilci_raporu.temsilciler, sorgu=("donem", "baslangic", "bitis", "sorumlu"))),
+    (
+        "GET",
+        r"crm/rapor/temsilci-kayitlari",
+        uc(temsilci_raporu.temsilci_kayitlari, sorgu=("olcut", "sorumlu", "donem", "baslangic", "bitis")),
+    ),
+    # Müşteri ile kurumun eşleşmesi. Bağ iki yönde de okunur.
+    ("GET", rf"crm/kurumlar/{KOD}/musteriler", uc(musteri_eslesme.kurumun_musterileri)),
+    ("GET", rf"musteriler/{KOD}/kurum", uc(musteri_eslesme.musterinin_kurumu)),
     ("GET", r"crm/zaman-cizelgesi", uc(gorunum.zaman_cizelgesi, sorgu=("hafta", "kayit_turu"))),
     ("GET", r"crm/is-cizelgesi", uc(is_cizelgesi.is_cizelgesi, sorgu=("liste", "hafta"))),
     ("POST", r"crm/mukerrer-denetimi", uc(mukerrer.mukerrer_denetimi, govdeli=True)),
@@ -455,12 +503,17 @@ YOLLAR = [
     ("POST", r"crm/teklifler", uc(teklif.teklif_ekle, 201, govdeli=True)),
     ("GET", rf"crm/teklifler/{KOD}", uc(teklif.teklif_getir)),
     ("PATCH", rf"crm/teklifler/{KOD}", uc(teklif.teklif_guncelle, govdeli=True)),
+    ("PUT", rf"crm/teklifler/{KOD}", uc(teklif_islemleri.teklif_duzenle, govdeli=True)),
+    ("POST", rf"crm/teklifler/{KOD}/firsata-isle", uc(teklif_islemleri.firsata_isle, govdeli=True)),
     ("GET", rf"crm/teklifler/{KOD}/pdf", teklif_pdf),
     # Teklifin web bağlantısı. Açık uç oturum istemez. Müşteri bağlantıyı tarayıcısında açar.
     ("POST", rf"crm/teklifler/{KOD}/baglanti", uc(teklif_baglantisi.baglanti_olustur)),
     ("DELETE", rf"crm/teklifler/{KOD}/baglanti", teklif_baglantisi_iptal),
     ("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", acik_teklif),
+    ("POST", r"teklif-baglantisi/(?P<belirtec>[^/]+)/onay", acik_teklif_onayi),
     ("GET", r"teklif/(?P<belirtec>[^/]+)", acik_teklif_sayfasi),
+    ("GET", r"teklif/(?P<belirtec>[^/]+)/onay", teklif_onay_sayfasi),
+    ("POST", r"teklif/(?P<belirtec>[^/]+)/onay", teklif_onayla),
     ("GET", r"crm/ara", uc(arama.ara, sorgu=("q",))),
     ("GET", r"crm/disa-aktar", disa_aktar),
     ("POST", r"crm/ice-aktar/onizle", uc(aktarim.ice_aktarma_onizle, govdeli=True)),
@@ -500,6 +553,11 @@ YOLLAR = [
     ("GET", r"crm/bildirimler/sayi", uc(bildirim.bildirim_sayisi)),
     ("GET", r"crm/bildirimler", uc(bildirim.bildirim_listesi)),
     ("POST", r"crm/bildirimler/okundu", uc(bildirim.hepsini_okundu_yap)),
+    # Anlık bildirim. Kullanıcı yalnız kendi cihazlarını görür, açar ve kapatır.
+    ("GET", r"crm/anlik-bildirim", uc(anlik_bildirim.durum)),
+    ("POST", r"crm/anlik-bildirim/cihazlar", uc(anlik_bildirim.cihaz_ac, govdeli=True)),
+    ("DELETE", r"crm/anlik-bildirim/cihazlar/(?P<kod>[0-9a-f]{64})", uc(anlik_bildirim.cihaz_kapat)),
+    ("POST", r"crm/anlik-bildirim/cihazlar/(?P<kod>[0-9a-f]{64})/dene", uc(anlik_bildirim.dene)),
     ("PATCH", rf"crm/bildirimler/{KOD}", uc(bildirim.bildirim_guncelle, govdeli=True)),
     # Hesap bağlantıları: Gmail, Outlook, Google Takvim ve Microsoft Takvim. Kullanıcı yalnız kendi bağlantısını görür.
     ("GET", r"crm/telefon-takvimi", uc(takvim_aboneligi.durum)),

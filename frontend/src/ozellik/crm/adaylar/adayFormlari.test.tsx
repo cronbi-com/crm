@@ -2,7 +2,7 @@
  * Kabul cümlesi: Kullanıcı kurumu yazmadan aday ekler ve arka arkaya yeni aday yazar.
  * Kaydettiği adayın bilgilerini sonradan değiştirir. Benzer kayıt varsa önce onu görür.
  */
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
@@ -21,6 +21,8 @@ class GozlemciYerine {
 }
 
 const BEKLE = { timeout: 15_000 };
+/** jsdom bekleme hareketini bitirmez. Bekleme simgesinin adı düğmede kalabilir. */
+const ADAYI_KAYDET = /Adayı kaydedin$/;
 const dugme = (name: string | RegExp) => screen.findByRole('button', { name }, BEKLE);
 const alan = (name: string | RegExp) => screen.findByRole('textbox', { name }, BEKLE);
 
@@ -75,6 +77,133 @@ describe('yeni aday', () => {
     await userEvent.type(kurum, ad.slice(0, 4));
     await userEvent.click(await screen.findByTitle(ad, {}, BEKLE));
     expect(kurum).toHaveValue(ad);
+  }, 60_000);
+});
+
+describe('kayıttan sonraki öneri ve benzer kayıt onayı', () => {
+  async function formuDoldur(eposta: string) {
+    await userEvent.type(await alan(/^Ad ve soyad/), 'Öneri Adayı');
+    await userEvent.click(await screen.findByRole('combobox', { name: /Aday nereden geldi/ }));
+    await userEvent.click(await screen.findByTitle('Fuar'));
+    await userEvent.type(await alan('E-posta'), eposta);
+  }
+
+  it('form değişince eski onay kalkar, son bilgiler yeniden denetlenir ve kaydolur', async () => {
+    adaySayfaCiz('/crm/adaylar/yeni');
+    const once = crmDeposu().adaylar.length;
+    await formuDoldur('aday02@ornek.test');
+    await userEvent.click(await dugme(ADAYI_KAYDET));
+    await dugme('Yine de yeni aday ekleyin');
+    expect(screen.getByText('Mehmet Öztürk')).toBeInTheDocument();
+
+    // Hâlâ benzeyen yeni değer: eski onay kalkar, kayıt başka bir kaydı gösterir.
+    const eposta = await alan('E-posta');
+    await userEvent.clear(eposta);
+    await userEvent.type(eposta, 'aday01@ornek.test');
+    expect(screen.queryByRole('button', { name: 'Yine de yeni aday ekleyin' })).toBeNull();
+    await userEvent.click(await dugme(ADAYI_KAYDET));
+    await dugme('Yine de yeni aday ekleyin');
+    expect(screen.queryByText('Mehmet Öztürk')).toBeNull();
+    expect(crmDeposu().adaylar).toHaveLength(once);
+
+    // Benzemeyen değer: onay istenmez, son değer kaydolur.
+    await userEvent.clear(eposta);
+    await userEvent.type(eposta, 'yepyeni@ornek.test');
+    await userEvent.click(await dugme(ADAYI_KAYDET));
+    await screen.findByRole('heading', { name: 'Öneri Adayı' }, BEKLE);
+    expect(crmDeposu().adaylar).toHaveLength(once + 1);
+    expect(crmDeposu().adaylar.at(-1)?.eposta).toBe('yepyeni@ornek.test');
+  }, 60_000);
+
+  it('kayıttan sonra ilk arama gününü önerir ve kullanıcı kaydedince görev açar', async () => {
+    adaySayfaCiz('/crm/adaylar/yeni');
+    await formuDoldur('oneri@ornek.test');
+    await userEvent.click(await dugme(ADAYI_KAYDET));
+    const bolum = await screen.findByRole('region', { name: 'İlk arama günü' }, BEKLE);
+    expect(within(bolum).getByLabelText('İlk arama gününü seçin')).toHaveValue(
+      '18 Kasım 2026 Çarşamba',
+    );
+    const kod = crmDeposu().adaylar.at(-1)?.kod;
+    expect(crmDeposu().gorevler.filter((g) => g.kayit_kodu === kod)).toHaveLength(0);
+    await userEvent.click(within(bolum).getByRole('button', { name: 'İlk arama gününü kaydedin' }));
+    expect(await screen.findByText('İlk arama gününü kaydettiniz.', {}, BEKLE)).toBeInTheDocument();
+    expect(crmDeposu().gorevler.filter((g) => g.kayit_kodu === kod)).toMatchObject([
+      { baslik: 'Müşteriyi arayın.', bitis_tarihi: '2026-11-18' },
+    ]);
+  }, 60_000);
+
+  it('arka arkaya kayıtta da ilk arama gününü önerir', async () => {
+    adaySayfaCiz('/crm/adaylar/yeni');
+    await formuDoldur('oneri2@ornek.test');
+    await userEvent.click(await dugme('Kaydedin ve yeni aday ekleyin'));
+    await userEvent.click(await dugme('İlk arama gününü kaydedin'));
+    await screen.findByText('İlk arama gününü kaydettiniz.', {}, BEKLE);
+    const kod = crmDeposu().adaylar.at(-1)?.kod;
+    expect(crmDeposu().gorevler.filter((g) => g.kayit_kodu === kod)).toHaveLength(1);
+  }, 60_000);
+});
+
+describe('arama akışı ve dönüşen aday', () => {
+  it('sonuç, not, takip günü ve kaydetme sırayla durur, “Açmadı” sonraki iş gününü hazırlar', async () => {
+    adaySayfaCiz('/crm/adaylar/ADY-0001');
+    const acmadi = await dugme('Açmadı');
+    const not = await alan('Not');
+    const takip = screen.getByLabelText('Sonraki takip günü');
+    const kaydet = await dugme('Sonucu kaydedin');
+    [acmadi, not, takip, kaydet].reduce((once, sonra) => {
+      expect(once.compareDocumentPosition(sonra) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      return sonra;
+    });
+    expect(takip).toHaveValue('');
+    await userEvent.click(acmadi);
+    // 18 Kasım 2026 Çarşamba gününden sonraki iş günü.
+    expect(screen.getByLabelText('Sonraki takip günü')).toHaveValue('19 Kasım 2026 Perşembe');
+    await userEvent.click(kaydet);
+    await waitFor(
+      () =>
+        expect(crmDeposu().gorevler.at(-1)).toMatchObject({
+          kayit_kodu: 'ADY-0001',
+          bitis_tarihi: '2026-11-19',
+          durum: 'acik',
+        }),
+      BEKLE,
+    );
+  }, 60_000);
+
+  it('dönüşen adayın uyarısı fırsatı açar, görülmeyen fırsatta nedeni yazar', async () => {
+    const depo = crmDeposu();
+    const aday = depo.adaylar.find((a) => a.kod === 'ADY-0003');
+    const firsat = depo.firsatlar.find((f) => f.kod === 'FRS-0001');
+    if (!aday || !firsat) throw new Error('Örnek kayıt yok.');
+    aday.durum = 'donustu';
+    firsat.aday_kodu = aday.kod;
+    const yonlendirici = adaySayfaCiz('/crm/adaylar/ADY-0003');
+    expect(
+      await screen.findByRole('link', { name: `“${firsat.ad}” fırsatını açın` }, BEKLE),
+    ).toHaveAttribute('href', '/crm/firsatlar/FRS-0001');
+
+    firsat.sahip_kodu = 'istoc-cozum-99';
+    await act(() => yonlendirici.navigate({ to: '/crm/adaylar/yeni' }));
+    await dugme(ADAYI_KAYDET);
+    await act(() => yonlendirici.navigate({ to: '/crm/adaylar/ADY-0003' }));
+    expect(
+      await screen.findByText(
+        'Bu fırsatı görme izniniz yok. Fırsatın satış temsilcisine sorun.',
+        {},
+        BEKLE,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /fırsatını açın/ })).toBeNull();
+  }, 60_000);
+
+  it('telefonu ya da e-postası olan adayda ötekini eksik saymaz', async () => {
+    const aday = crmDeposu().adaylar.find((a) => a.kod === 'ADY-0001');
+    if (!aday) throw new Error('Örnek kayıt yok.');
+    aday.eposta = null;
+    adaySayfaCiz('/crm/adaylar/ADY-0001');
+    await screen.findByRole('heading', { name: aday.ad }, BEKLE);
+    expect(screen.queryByText('Telefon ya da e-posta yazın. Biri yeterli.')).toBeNull();
+    expect(screen.queryByText(/e-postası/)).toBeNull();
   }, 60_000);
 });
 

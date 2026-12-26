@@ -53,6 +53,8 @@ export function AdayDuzenle({ model, aday }: { model: AdayModeli; aday: Aday }) 
         form="aday-duzenle"
         baslangic={model.duzenlemeDegerleri}
         gonderEtiketi={t('crm:islem.duzenleKaydet')}
+        onDegis={onay.formDegisti}
+        mesgul={onay.bekliyor}
         gonder={(alanlar) => onay.denetleyipKaydet(alanlar, kaydet)}
       >
         <BenzerKayitlar

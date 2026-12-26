@@ -93,3 +93,53 @@ class TestReddedilenler(SonucTesti):
         self.kaydet(kullanici=MUHASEBE, beklenen=403, **{"not": "x"})
         self.kaydet(kullanici=SEGIKA_ORTAK, beklenen=404, **{"not": "x"})
         self.assertEqual(self.kaydet(grup="arama", durum="gorusuldu", surum="eski", beklenen=409)["kod"], "surum-eski")
+
+
+class TestSistemOnerileri(SonucTesti):
+    """Sistem takip gününü önerir. Dönüşen adayın fırsatı yalnız görebilen kişiye gelir."""
+
+    def yeni_aday(self):
+        alanlar = {"ad": "Öneri Adayı", "telefon": "+90 555 333 44 55", "kaynak": "fuar"}
+        durum, yanit = self.istek(ORTAK, "POST", "crm/adaylar", {"alanlar": alanlar, "mukerrer_onayi": True})
+        self.assertEqual(durum, 201, yanit)
+        return yanit
+
+    def test_kayittan_sonra_ilk_arama_gunu_onerilir(self):
+        yeni = self.yeni_aday()
+        kod = yeni["aday"]["kod"]
+        self.assertEqual(yeni["takip_onerileri"]["ilk_arama"], BUGUN)
+        self.assertEqual(yeni["gorevler"], [])
+        sonra = self.kaydet(kod=kod, takip_tarihi=BUGUN)
+        self.assertEqual(self.durum_gorevleri(kod), [("Müşteriyi arayın.", BUGUN, "Todo")])
+        self.assertIsNone(sonra["takip_onerileri"]["ilk_arama"])
+
+    def test_aranmis_ya_da_gorevi_olan_adaya_ilk_arama_onerilmez(self):
+        self.assertIsNone(self.aday()["takip_onerileri"]["ilk_arama"])
+        kod = self.yeni_aday()["aday"]["kod"]
+        self.assertIsNone(self.kaydet(kod=kod, grup="arama", durum="gorusuldu")["takip_onerileri"]["ilk_arama"])
+
+    def test_acmadi_icin_onerilen_gun_acilan_gorevin_gunudur(self):
+        oneri = {x["durum"]: x["tarih"] for x in self.aday()["takip_onerileri"]["durumlar"]}
+        self.assertEqual(oneri, {"acmadi": YARIN, "gelmedi": BUGUN})
+        self.kaydet(grup="arama", durum="acmadi")
+        self.assertEqual(self.durum_gorevleri(), [("Müşteriyi yeniden arayın.", oneri["acmadi"], "Todo")])
+
+    def test_donusen_aday_firsatini_yalniz_gorebilene_verir(self):
+        self.assertIsNone(self.aday()["donusen_firsat"])
+        kod = self.yeni_aday()["aday"]["kod"]
+        durum, yanit = self.istek(ORTAK, "POST", f"crm/adaylar/{kod}/donustur", {
+            "surum": self.aday(kod)["aday"]["surum"],
+            "alanlar": {"firsat_adi": "Öneri Fırsatı", "kurum_adi": "Öneri Kurumu", "tutar": 1000},
+        })
+        self.assertEqual(durum, 201, yanit)
+        self.assertEqual(self.aday(kod)["donusen_firsat"], {"kod": yanit["firsat_kodu"], "ad": "Öneri Fırsatı", "cumle": None})
+        # Fırsat başka temsilciye geçti. Adayın sahibi fırsatın kodunu ve adını görmez.
+        firsat = frappe.db.get_value("CRM Deal", {"sp_kod": yanit["firsat_kodu"]})
+        frappe.db.set_value("CRM Deal", firsat, "deal_owner", SAHIP)
+        self.assertEqual(
+            self.aday(kod)["donusen_firsat"],
+            {"kod": None, "ad": None, "cumle": "Bu fırsatı görme izniniz yok. Fırsatın satış temsilcisine sorun."},
+        )
+        self.assertEqual(self.aday(kod, SAHIP)["donusen_firsat"]["kod"], yanit["firsat_kodu"])
+        frappe.db.set_value("CRM Deal", firsat, "lead", None)
+        self.assertEqual(self.aday(kod)["donusen_firsat"]["cumle"], "Fırsat kaydı bulunamadı. Kayıt silinmiş olabilir.")

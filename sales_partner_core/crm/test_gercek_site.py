@@ -279,6 +279,6 @@ class TestKurulum(GercekSiteTesti):
 
     def test_her_kaynakla_aday_acilir(self):
         for sira, kod in enumerate(("web-formu", "tavsiye", "fuar", "telefon", "diger")):
-            alanlar = {"ad": f"Deneme Kaynak{sira}", "kurum_adi": f"Kaynak Deneme {sira}", "kaynak": kod}
+            alanlar = {"ad": f"Deneme Kaynak{sira}", "kurum_adi": f"Kaynak Deneme {sira}", "kaynak": kod, "eposta": f"kaynak{sira}@ornek.test"}
             durum, yanit, _ = self.istek(ORTAK, "POST", "crm/adaylar", {"alanlar": alanlar})
             self.assertEqual((durum, yanit["aday"]["kaynak"]), (201, kod), yanit)

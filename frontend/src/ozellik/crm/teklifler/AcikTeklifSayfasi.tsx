@@ -7,11 +7,12 @@ import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { BelgeOnizleme } from '../ortak/BelgeOnizleme';
 import stiller from '../ortak/crm.module.css';
+import { AcikTeklifOnayi } from './AcikTeklifOnayi';
 import { useAcikTeklif } from './useAcikTeklif';
 
 /**
- * Müşterinin oturum açmadan gördüğü teklif sayfası. Menü ve işlem düğmesi yoktur.
- * Sayfa yalnız teklif belgesini ve bağlantının geçerlilik cümlesini gösterir.
+ * Müşterinin oturum açmadan gördüğü teklif sayfası. Menü yoktur. Tek işlem teklifi onaylamaktır.
+ * Sayfa toplamı, onay bölümünü, bağlantının geçerlilik cümlesini ve teklif belgesini gösterir.
  * Belge betik çalıştırmayan yalıtılmış çerçevede durur.
  */
 export default function AcikTeklifSayfasi({ adresKimligi }: { adresKimligi: string }) {
@@ -40,6 +41,7 @@ export default function AcikTeklifSayfasi({ adresKimligi }: { adresKimligi: stri
   } else {
     govde = (
       <>
+        <AcikTeklifOnayi model={model} />
         <p className={stiller.cumle}>{model.cumle}</p>
         <p className={stiller.ikincilCumle}>{t('crm:acikTeklif.buyut')}</p>
         <BelgeOnizleme html={model.belge} etiket={t('crm:acikTeklif.belge')} tamBoy />

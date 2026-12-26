@@ -72,13 +72,13 @@ describe('CRM örnek API: teklifin web bağlantısı', () => {
     });
   });
 
-  it('açık uç oturum istemez ve yalnız belgeyi ve cümleyi döner', async () => {
+  it('açık uç oturum istemez ve yalnız belgeyi, cümleyi ve onay bilgisini döner', async () => {
     ornekRolSec('ortak');
     const belirtec = (await olustur('TKL-0001')).data?.belirtec ?? '';
     oturumuKapat();
     expect((await hataAl(teklif('TKL-0001'))).durum).toBe(401);
     const { data } = await ac(belirtec);
-    expect(Object.keys(data ?? {}).sort()).toEqual(['belge_html', 'cumle']);
+    expect(Object.keys(data ?? {}).sort()).toEqual(['belge_html', 'cumle', 'onay']);
     expect(data?.cumle).toBe(
       'Bu bağlantı 30 Kasım 2026 Pazartesi gününe kadar çalışır. O gün de çalışır.',
     );

@@ -1,0 +1,89 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "field:ozet",
+ "creation": "2026-12-26 12:00:00.000000",
+ "description": "Kullanıcının anlık bildirim açtığı telefon ya da bilgisayar. Kaydı kullanıcı kendi açar ve kapatır.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "ozet",
+  "kullanici",
+  "cihaz_adi",
+  "adres",
+  "acik_anahtar",
+  "gizli",
+  "oturum_ozeti"
+ ],
+ "fields": [
+  {
+   "fieldname": "ozet",
+   "fieldtype": "Data",
+   "label": "Adresin özeti (SHA-256)",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1,
+   "length": 64
+  },
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Kullanıcı",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "cihaz_adi",
+   "fieldtype": "Data",
+   "label": "Cihazın adı",
+   "reqd": 1
+  },
+  {
+   "fieldname": "adres",
+   "fieldtype": "Password",
+   "label": "Bildirim adresi (şifreli)",
+   "length": 1000,
+   "description": "Tarayıcının verdiği gizli adres. Adresi bilen kişi bu cihaza istek gönderebilir."
+  },
+  {
+   "fieldname": "acik_anahtar",
+   "fieldtype": "Data",
+   "label": "Cihazın açık anahtarı",
+   "length": 200,
+   "read_only": 1
+  },
+  {
+   "fieldname": "gizli",
+   "fieldtype": "Password",
+   "label": "Cihazın gizli değeri (şifreli)",
+   "length": 200
+  },
+  {
+   "fieldname": "oturum_ozeti",
+   "fieldtype": "Data",
+   "label": "Oturumun özeti",
+   "length": 64,
+   "read_only": 1,
+   "description": "Kullanıcı bu oturumu kapatınca cihaz silinir."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Anlik Cihaz",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

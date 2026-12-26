@@ -358,6 +358,18 @@ class TestFirsatlar(CrmTesti):
         self.assertIn("fiyat", [n["kod"] for n in veri["kayip_nedenleri"]])
         self.assertEqual(veri["oneriler"][0]["kimlik"], "sozlesme")
 
+    def test_ilgili_kisinin_telefonu_gelir_ve_aramayin_diyen_musteri_isaretlenir(self):
+        veri = kayitlar.firsat_getir(self.b, "FRS-0001")
+        kisi = kayitlar.kisi_getir(self.b, veri["firsat"]["kisi_kodu"])["kisi"]
+        self.assertEqual(
+            veri["ilgili_kisi"], {"kod": kisi["kod"], "ad": kisi["ad"], "telefon": kisi["telefon"], "aranmasin": False}
+        )
+        self.assertTrue(kisi["telefon"])
+        aday = frappe.db.get_value("CRM Lead", {"sp_kod": "ADY-0001"})
+        frappe.db.set_value("CRM Deal", {"sp_kod": "FRS-0001"}, "lead", aday)
+        frappe.db.set_value("CRM Lead", aday, "sp_arama", "aramayin")
+        self.assertTrue(kayitlar.firsat_getir(self.b, "FRS-0001")["ilgili_kisi"]["aranmasin"])
+
     def test_eksik_temel_bilgiyi_sunucu_soyler(self):
         self.assertEqual(kayitlar.firsat_getir(self.b, "FRS-0002")["firsat"]["eksikler"], ["ihtiyac", "son-gorusme"])
         kapali = kayitlar.firsat_getir(self.b, "FRS-0005")
@@ -1352,7 +1364,7 @@ class TestEpostaOnizleme(EpostaTesti):
         def ozet(metin: str) -> str:
             return hashlib.sha256(metin.encode("utf-8")).hexdigest()
 
-        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2", "duzenlenen", "duzenleme"])
+        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2", "duzenlenen", "duzenleme", "kisa"])
         for ad in eslik["epostalar"]:
             self.assertEqual(eposta_sablonu.eposta_html(girdi[ad]), beklenen[f"{ad}.html"], ad)
             self.assertEqual(eposta_sablonu.eposta_metni(girdi[ad]), beklenen[f"{ad}.metin"], ad)
@@ -1361,7 +1373,7 @@ class TestEpostaOnizleme(EpostaTesti):
         self.assertEqual(ozet(teklif_belgesi.logo_verisi()), ozetler["logo_verisi"])
         self.assertEqual(
             eslik["belgeler"],
-            ["belge", "belge_gunsuz", "belge_ozellikli", "belge_kacis", "belge_sablonlu", "belge_iskontosuz"],
+            ["belge", "belge_gunsuz", "belge_ozellikli", "belge_kacis", "belge_sablonlu", "belge_iskontosuz", "belge_thoptan"],
         )
         isaretler = eslik["isaretler"]
         for ad in eslik["belgeler"]:
@@ -1373,6 +1385,9 @@ class TestEpostaOnizleme(EpostaTesti):
             self.assertEqual(kisa, beklenen[ad], ad)
             # Tam çıktının özeti de aynıdır. Böylece belge örnek API'nin belgesiyle bayt bayt aynıdır.
             self.assertEqual(ozet(belge), ozetler[ad], ad)
+        # Eşlik girdisi Thoptan'ın güncel metnidir. Metin değişince eşlik dosyası yeniden üretilir.
+        thoptan = {ad: teklif_belgesi.sablon("thoptan")[ad] for ad in girdi["belge_thoptan"]["sablon"]}
+        self.assertEqual(girdi["belge_thoptan"]["sablon"], thoptan)
         gunsuz = teklif_belgesi.teklif_belgesi(girdi["belge_gunsuz"])
         self.assertEqual(gunsuz.count('<div class="d">Belirtilmedi</div>'), 3)
         ozellikli = teklif_belgesi.teklif_belgesi(girdi["belge_ozellikli"])

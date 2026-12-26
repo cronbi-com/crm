@@ -37,7 +37,7 @@ const ZamanGorunumu = lazy(() => import('./gorunumler/ZamanGorunumu'));
 function Gorunumun({ gorunum, model }: { gorunum: Gorunum; model: FirsatPanosuModeli }) {
   switch (gorunum) {
     case 'pano':
-      return <PanoGorunumu asamalar={model.asamalar} />;
+      return <PanoGorunumu asamalar={model.asamalar} denetim={model.denetim} />;
     case 'tablo':
       return <TabloGorunumu model={model} />;
     case 'bolunmus':

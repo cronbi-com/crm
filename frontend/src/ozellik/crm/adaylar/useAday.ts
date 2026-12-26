@@ -115,6 +115,10 @@ export function useAday(kod: string) {
     destekTalepleri: ayrinti?.destek_talepleri,
     hareketler: ayrinti?.hareketler ?? [],
     oneriler: ayrinti?.oneriler ?? [],
+    /** Sistemin önerdiği takip günleri. */
+    takipOnerileri: ayrinti?.takip_onerileri ?? null,
+    /** Adayın dönüştüğü fırsat. Kullanıcı göremiyorsa yalnız nedeni gelir. */
+    donusenFirsat: ayrinti?.donusen_firsat ?? null,
     sorumlular: sorumlular.data ?? [],
     /** Bilgiler değiştirilebilir mi? Kararı ve cümleyi sunucu verir. */
     duzenleme: ayrinti?.duzenleme ?? null,

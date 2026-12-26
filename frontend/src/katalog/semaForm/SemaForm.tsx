@@ -16,6 +16,7 @@ import {
   type FormVerisi,
   type JsonSema,
 } from './sema';
+import { IKINCI_GONDER_OZNITELIGI } from './ikinciGonder';
 import stiller from './SemaForm.module.css';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { secenekSayisiniSay, useAcilirYerlesimi } from '@/katalog/MarkaliSecim/acilirYerlesimi';
@@ -70,6 +71,7 @@ export interface SemaFormOzellikleri {
   /**
    * İkinci gönder düğmesi. Aynı formu gönderir, ama başka bir işi başlatır.
    * Örneğin "Kaydedin ve yeni aday ekleyin". Enter tuşu her zaman ana düğmeyi çalıştırır.
+   * `gonderYeri` "disari" ise bu düğmeyi de saran katman çizer ve ona `IKINCI_GONDER_OZNITELIGI` verir.
    */
   ikinciGonder?: { etiket: string; onGonder: (veri: FormVerisi) => void };
   /** Gruplara girmeyen alanların başlığı. `gruplar` verilirse kullanılır. */
@@ -514,7 +516,7 @@ export function SemaForm({
     return nesneMi(deger) ? deger : {};
   }, [sema, baslangic]);
 
-  // Formu hangi düğme gönderdi? antd bunu söylemez. İkinci düğme basılınca kendini yazar.
+  // Formu hangi düğme gönderdi? Tarayıcı söyler. İkinci düğme formun dışında da durabilir.
   const ikinciMi = useRef(false);
   const gonder = (degerler: FormVerisi) => {
     const temiz = bosDegerleriAt(degerler);
@@ -547,6 +549,10 @@ export function SemaForm({
       layout="vertical"
       className={stiller.form}
       initialValues={ilkDegerler}
+      onSubmitCapture={(olay) => {
+        const { submitter } = olay.nativeEvent as SubmitEvent;
+        ikinciMi.current = submitter?.hasAttribute(IKINCI_GONDER_OZNITELIGI) ?? false;
+      }}
       onFinish={(degerler: FormVerisi) => {
         setHataOzeti('');
         gonder(degerler);
@@ -591,9 +597,7 @@ export function SemaForm({
             <Button
               htmlType="submit"
               className={stiller.ikinciGonder}
-              onClick={() => {
-                ikinciMi.current = true;
-              }}
+              {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}
             >
               {ikinciGonder.etiket}
             </Button>

@@ -106,6 +106,12 @@ describe('ListeDuzeni', () => {
     const tikla = vi.fn();
     ciz(320, { anaEylem: { etiket: 'Yeni aday ekleyin', tikla } });
     const dugme = screen.getByRole('button', { name: 'Yeni aday ekleyin' });
+    // Telefondaki düğmeler ne yaptığını yazıyla da söyler.
+    expect(dugme).toHaveTextContent('Ekleyin');
+    expect(screen.getByRole('button', { name: 'Bulun' })).toHaveTextContent('Bulun');
+    expect(screen.getByRole('button', { name: 'Listeyi ayarlayın' })).toHaveTextContent(
+      'Ayarlayın',
+    );
     expect(dugme.closest('[data-parca="liste-araclari"]')).not.toBeNull();
     await userEvent.click(dugme);
     expect(tikla).toHaveBeenCalledTimes(1);

@@ -284,8 +284,8 @@ describe('crmModulunuBagla: ortaklık kökü', () => {
     expect(menu.closest('.sp-crm-modulu-katman')).not.toBeNull();
   });
 
-  it('süren işler şeridini ortaklık ekranında çizer, satış takibi ekranında çizmez', async () => {
-    const s = sahteKopru('/panel/ortaklik/hakedis', { kendiliginden: true });
+  it('süren işler şeridini yönetim ekranında çizer, satış takibi ekranında çizmez', async () => {
+    const s = sahteKopru('/panel/ortaklik/yonetim/kararlar', { kendiliginden: true });
     await bagla(oge(), { ...IKI_KOK, gezinme: s.kopru });
     expect(
       await screen.findByRole('heading', { level: 2, name: SUREN_ISLER }, BEKLEME),

@@ -1,19 +1,29 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import stiller from '../ortak/crm.module.css';
 import { FormSayfasi } from '../ortak/FormSayfasi';
 import { useAdayEkle, type FormVerisi } from '../sorgular';
 import { BenzerKayitlar } from './BenzerKayitlar';
+import { IlkAramaOnerisi } from './IlkAramaOnerisi';
 import { useBenzerOnayi } from './useBenzerOnayi';
 
 /** Arka arkaya kayıtta aynı kalan alanlar. Örneğin fuarda bütün adayların kaynağı aynıdır. */
 const KALAN_ALANLAR = ['kaynak', 'sahip_kodu'] as const;
 
+/** Az önce eklenen aday ve sistemin önerdiği ilk arama günü. */
+interface Eklenen {
+  kod: string;
+  ad: string;
+  ilkArama: string | null;
+}
+
 /**
  * Yeni aday sayfası. Form sunucunun şemasından çizilir. Şirketin kendi alanları da formdadır.
  * Kayıttan önce sistem benzer kayıt arar. Benzer kayıt varsa aday eklenmez ve kayıtlar listelenir.
+ * Benzer kayıttan sonra form değişirse onay kalkar ve son bilgiler yeniden denetlenir.
  * İkinci düğme adayı kaydeder ve boş form açar. Fuarda arka arkaya aday böyle eklenir.
  */
 export default function YeniAdaySayfasi({ adresKimligi }: { adresKimligi: string }) {
@@ -21,7 +31,7 @@ export default function YeniAdaySayfasi({ adresKimligi }: { adresKimligi: string
   const gezin = useNavigate();
   const ekleme = useAdayEkle();
   const onay = useBenzerOnayi();
-  const [eklenen, setEklenen] = useState<{ kod: string; ad: string } | null>(null);
+  const [eklenen, setEklenen] = useState<Eklenen | null>(null);
   const [sira, setSira] = useState(0);
   const [kalan, setKalan] = useState<FormVerisi>({});
 
@@ -36,8 +46,12 @@ export default function YeniAdaySayfasi({ adresKimligi }: { adresKimligi: string
   }
 
   async function ekleVeSurdur(alanlar: FormVerisi, mukerrer_onayi: boolean) {
-    const { aday } = await ekleme.mutateAsync({ alanlar, mukerrer_onayi });
-    setEklenen({ kod: aday.kod, ad: aday.ad });
+    const yeni = await ekleme.mutateAsync({ alanlar, mukerrer_onayi });
+    setEklenen({
+      kod: yeni.aday.kod,
+      ad: yeni.aday.ad,
+      ilkArama: yeni.takip_onerileri.ilk_arama,
+    });
     setKalan(
       Object.fromEntries(
         KALAN_ALANLAR.filter((ad) => alanlar[ad] !== undefined).map((ad) => [ad, alanlar[ad]]),
@@ -58,19 +72,31 @@ export default function YeniAdaySayfasi({ adresKimligi }: { adresKimligi: string
         etiket: t('crm:yeniAday.kaydetVeSurdur'),
         gonder: (alanlar) => onay.denetleyipKaydet(alanlar, ekleVeSurdur),
       }}
+      onDegis={onay.formDegisti}
+      mesgul={onay.bekliyor}
       baslangic={kalan}
       formSirasi={sira}
       sonuc={
-        <div role="status">
+        <>
+          <div role="status">
+            {eklenen ? (
+              <BilgiKutusu>
+                <p className={stiller.cumle}>{t('crm:yeniAday.eklendi', { ad: eklenen.ad })}</p>
+                <Link to={`/crm/adaylar/${eklenen.kod}`} className={stiller.kayitBaglantisi}>
+                  {t('crm:yeniAday.kaydiAcin', { ad: eklenen.ad })}
+                </Link>
+              </BilgiKutusu>
+            ) : null}
+          </div>
           {eklenen ? (
-            <BilgiKutusu>
-              <p className={stiller.cumle}>{t('crm:yeniAday.eklendi', { ad: eklenen.ad })}</p>
-              <Link to={`/crm/adaylar/${eklenen.kod}`} className={stiller.kayitBaglantisi}>
-                {t('crm:yeniAday.kaydiAcin', { ad: eklenen.ad })}
-              </Link>
-            </BilgiKutusu>
+            <IlkAramaOnerisi
+              key={eklenen.kod}
+              kod={eklenen.kod}
+              onerilen={eklenen.ilkArama}
+              yazabilir={!CRM_KIPI}
+            />
           ) : null}
-        </div>
+        </>
       }
     >
       <BenzerKayitlar

@@ -55,7 +55,7 @@ const TUR_HATASI =
 
 const ondalik = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 
-function boyutCumlesi(bayt: number): string {
+export function boyutCumlesi(bayt: number): string {
   if (bayt < 1024) return `Dosya ${bayt} bayt boyutunda.`;
   if (bayt < 1024 * 1024) return `Dosya ${ondalik.format(bayt / 1024)} KB boyutunda.`;
   return `Dosya ${ondalik.format(bayt / (1024 * 1024))} MB boyutunda.`;
@@ -124,7 +124,7 @@ function ekSatiri(b: Baglam, e: EkKaydi, sahip: string | null): Sema<'CrmEk'> {
 }
 
 /** Dosyayı ve bağlı kaydını bulur. Kullanıcı kaydı göremiyorsa `null` döner. */
-function gorunenEk(b: Baglam, kod: string) {
+export function gorunenEk(b: Baglam, kod: string) {
   const ek = crmDeposu().ekler.find((e) => e.kod === kod);
   const kayit = ek ? gorunenKayit(b, ek.kayit_turu, ek.kayit_kodu) : null;
   return ek && kayit ? { ek, kayit } : null;

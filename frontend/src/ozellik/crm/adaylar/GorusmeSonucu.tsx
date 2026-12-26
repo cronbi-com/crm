@@ -7,7 +7,7 @@ import { IslemDurumu } from '../ortak/GorevListesi';
 import { GunKutusu } from '../ortak/liste/KuralDegeri';
 import { Bolum } from '../ortak/parcalar';
 import type { NotIslemi } from '../ortak/useGorevIslemi';
-import type { Aday, Gorev } from '../sorgular';
+import type { Aday, Gorev, TakipOnerileri } from '../sorgular';
 import { DurumSecici } from './DurumSecici';
 import durumStilleri from './DurumSecici.module.css';
 import stiller from './GorusmeSonucu.module.css';
@@ -18,13 +18,15 @@ const NOT_EN_UZUN = 1000;
 
 /**
  * Görüşmenin sonucu, notu ve sonraki takip günü. Üçü tek düğmeyle kaydedilir.
- * Hiçbiri tek başına zorunlu değildir. Not en üsttedir: temsilci görüşürken yalnız not da yazar.
+ * Sıra işin sırasıdır: önce sonuç, sonra not, sonra takip günü, en son sıradaki aday.
+ * Hiçbiri tek başına zorunlu değildir. Temsilci görüşürken yalnız not da yazar.
  */
 export function GorusmeSonucu({
   aday,
   personel,
   gorevler,
   notIslemi,
+  takipOnerileri,
   siradakineGec,
   children,
 }: {
@@ -32,13 +34,15 @@ export function GorusmeSonucu({
   personel: boolean;
   gorevler: readonly Gorev[];
   notIslemi: NotIslemi;
+  /** Durum seçilince hazır gelen günler. */
+  takipOnerileri: TakipOnerileri | null;
   /** Listede sıradaki aday varsa kayıttan sonra oraya gider. */
   siradakineGec: (() => void) | null;
   /** Yazılmış notlar. Yazı alanının hemen altında durur. Yeni not orada görünür. */
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const model = useGorusmeSonucu(aday, personel, gorevler, notIslemi);
+  const model = useGorusmeSonucu(aday, personel, gorevler, notIslemi, takipOnerileri);
   const kap = useRef<HTMLDivElement>(null);
   const notKimligi = useId();
   const ipucuKimligi = useId();
@@ -68,6 +72,10 @@ export function GorusmeSonucu({
   return (
     <Bolum baslik={t('crm:gorusmeSonucu.baslik')}>
       <div ref={kap} className={durumStilleri.secici}>
+        {/* Durum listesi gelmese de not yazılır. */}
+        {model.durum.hazir ? (
+          <DurumSecici aday={aday} model={model.durum} bekliyor={model.bekliyor} />
+        ) : null}
         <div className={stiller.alan}>
           <label htmlFor={notKimligi} className={stiller.etiket}>
             {t('crm:gorusmeSonucu.not')}
@@ -88,20 +96,7 @@ export function GorusmeSonucu({
           </p>
         </div>
         {children}
-        {/* Durum listesi gelmese de not yazılır. */}
-        {model.durum.hazir ? (
-          <DurumSecici aday={aday} model={model.durum} bekliyor={model.bekliyor} />
-        ) : null}
         <div className={stiller.ikili}>
-          <MarkaliSecim
-            etiket={t('crm:gorusmeSonucu.turEtiketi')}
-            value={model.tur}
-            options={GORUSME_SECIMLERI.map((tur) => ({ value: tur, label: turAdlari[tur] }))}
-            onChange={(deger) => {
-              const tur = GORUSME_SECIMLERI.find((x) => x === deger);
-              if (tur) model.turSec(tur);
-            }}
-          />
           {model.takipAcik ? (
             <div className={stiller.alan}>
               <span aria-hidden="true" className={stiller.etiket}>
@@ -114,6 +109,15 @@ export function GorusmeSonucu({
               />
             </div>
           ) : null}
+          <MarkaliSecim
+            etiket={t('crm:gorusmeSonucu.turEtiketi')}
+            value={model.tur}
+            options={GORUSME_SECIMLERI.map((tur) => ({ value: tur, label: turAdlari[tur] }))}
+            onChange={(deger) => {
+              const tur = GORUSME_SECIMLERI.find((x) => x === deger);
+              if (tur) model.turSec(tur);
+            }}
+          />
         </div>
         {model.gorev ? (
           <Checkbox

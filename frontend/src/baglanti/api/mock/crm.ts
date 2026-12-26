@@ -29,6 +29,7 @@ import {
   kol,
   konuBul,
   nedenBul,
+  ilkIsGunu,
   sonrakiIsGunu,
   type ElleGrup,
   type GrupBilgisi,
@@ -173,6 +174,8 @@ export interface ProjeDeposu {
   baglantilar: BaglantiKaydi[];
   /** Telefon takvimi açık olan kullanıcı -> adresin sıra numarası. Yenileme numarayı artırır. */
   telefonTakvimleri: Map<string, number>;
+  /** Anlık bildirim açılan cihazlar: cihaz kodu -> sahibi ve adı. */
+  anlikCihazlar: Map<string, { kullanici: string; ad: string }>;
   /** Başlatılan ama henüz onaylanmayan bağlantılar: `kullanıcı|tür`. */
   bekleyenBaglantilar: Set<string>;
 }
@@ -274,6 +277,7 @@ function projeDeposuKur(proje: Proje): ProjeDeposu {
     bildirimler: PROJE_BILDIRIMLERI[proje].map((x) => ({ ...x })),
     baglantilar: PROJE_BAGLANTILARI[proje].map((x) => ({ ...x })),
     telefonTakvimleri: new Map(),
+    anlikCihazlar: new Map(),
     bekleyenBaglantilar: new Set(),
   };
 }
@@ -664,6 +668,30 @@ export function adayGruplari(a: AdayKaydi): GrupBilgisi {
   return grupBilgisi(ornekProje(), a.durum, a.gruplar);
 }
 
+/** Numaranın son on rakamı. "+90 532 ..." ile "0532 ..." aynı numaradır. */
+const yalinNumara = (numara: string) => numara.replace(/\D/g, '').slice(-10);
+
+/**
+ * Karttaki arama düğmesinin numarası. Kural backend'deki `arama_numarasi.py` ile aynıdır.
+ * Müşteri "Aramayın" dediyse aynı numarayı taşıyan bütün kartlarda numara boştur.
+ * `b` verilmezse kaydın kendisi zaten görünür kayıttır.
+ */
+export function aramaTelefonu(b: Baglam | null, tur: KayitTuru, kod: string): string | null {
+  let numara: string | null = null;
+  if (tur === 'aday') numara = depo.adaylar.find((a) => a.kod === kod)?.telefon ?? null;
+  else if (tur === 'kisi') numara = kisiBul(kod)?.telefon ?? null;
+  else if (tur === 'firsat') {
+    const kisi = kisiBul(depo.firsatlar.find((f) => f.kod === kod)?.kisi_kodu ?? null);
+    numara = kisi && (b === null || gorebilir(b, kisi.sahip_kodu)) ? kisi.telefon : null;
+  }
+  if (!numara) return null;
+  const aranan = yalinNumara(numara);
+  const kapali = depo.adaylar.some(
+    (a) => a.gruplar?.arama === 'aramayin' && a.telefon && yalinNumara(a.telefon) === aranan,
+  );
+  return kapali ? null : numara;
+}
+
 function adaySatiri(a: AdayKaydi): Sema<'CrmAday'> {
   const { ozel, ...alanlar } = a;
   delete alanlar.gruplar;
@@ -671,6 +699,7 @@ function adaySatiri(a: AdayKaydi): Sema<'CrmAday'> {
     ...alanlar,
     ...adayGruplari(a),
     sahip_adi: ortakAdi(a.sahip_kodu),
+    arama_telefonu: aramaTelefonu(null, 'aday', a.kod),
     ozel_alanlar: ozelAlanlar('aday', ozel),
     ...siradakiIs('aday', a.kod),
   };
@@ -686,6 +715,9 @@ function hareketSirasi(
 ): number {
   return y.h.tarih.localeCompare(x.h.tarih) || y.sira - x.sira;
 }
+
+/** Müşterinin açık teklif sayfasında verdiği onayın işareti. */
+export const MUSTERI_TEKLIF_ONAYI = 'musteri-onayi';
 
 /** Olayın cümlesi. Olayı oturumdaki kişi yaptıysa cümle "siz" ile kurulur. */
 function hareketCumlesi(b: Baglam, h: HareketKaydi): string {
@@ -722,6 +754,7 @@ function hareketCumlesi(b: Baglam, h: HareketKaydi): string {
     case 'donusum':
       return siz ? 'Adayı fırsata dönüştürdünüz.' : `${ad} adayı fırsata dönüştürdü.`;
     case 'teklif':
+      if (ek === MUSTERI_TEKLIF_ONAYI) return 'Müşteri teklifi web sayfasından onayladı.';
       return siz ? 'Teklif hazırladınız.' : `${ad} teklif hazırladı.`;
     case 'dosya':
       return siz ? 'Dosya eklediniz.' : `${ad} dosya ekledi.`;
@@ -774,6 +807,7 @@ function firsatSatiri(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsat'> {
     if (f.beklenen_kapanis === null) eksikler.push('kapanis');
   }
   const { ozel, ...temel } = f;
+  delete temel.aday_kodu;
   return {
     ...temel,
     ozel_alanlar: ozelAlanlar('firsat', ozel),
@@ -787,6 +821,7 @@ function firsatSatiri(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsat'> {
     },
     kurum_adi: gorunenAd(b, kurumBul(f.kurum_kodu)) ?? '',
     kisi_adi: gorunenAd(b, kisiBul(f.kisi_kodu)),
+    arama_telefonu: aramaTelefonu(b, 'firsat', f.kod),
     asama_adi: asama?.ad ?? '',
     acik,
     sahip_adi: ortakAdi(f.sahip_kodu),
@@ -817,6 +852,7 @@ function kisiSatiri(
     telefon: k.telefon,
     eposta: k.eposta,
     kurum_adi: gorunenAd(b, kurumBul(k.kurum_kodu)),
+    arama_telefonu: aramaTelefonu(b, 'kisi', k.kod),
     acik_firsat_sayisi: acikFirsatlar.filter((f) => f.kisi_kodu === k.kod).length,
     surum: k.surum ?? '1',
     ozel_alanlar: ozelAlanlar('kisi', k.ozel),
@@ -929,6 +965,7 @@ function gorevSatiri(b: Baglam, g: GorevKaydi): Sema<'CrmGorev'> {
     ...alanlar,
     zaman: zaman(g.bitis_tarihi),
     kayit_adi: kayit?.ad ?? '',
+    arama_telefonu: aramaTelefonu(b, g.kayit_turu, g.kayit_kodu),
     // Görevin sorumlusu, bağlı olduğu kaydın satış temsilcisidir.
     sorumlu_adi: kayit ? ortakAdi(kayit.sahip) : '',
     takvimde: takvim !== null,
@@ -1091,6 +1128,16 @@ export function denetimYaz(
   ne: string,
   kayit?: { kod: string; ad: string },
 ): void {
+  denetimSatiriYaz({ kimlik: kullaniciKimligi(b), ad: b.oturum.kullanici.ad }, eylem, ne, kayit);
+}
+
+/** Oturumu olmayan müşterinin işini de yazar. Örneğin müşteri teklifi açık sayfada onayladı. */
+export function denetimSatiriYaz(
+  yapan: { kimlik: string; ad: string },
+  eylem: DenetimEylemi,
+  ne: string,
+  kayit?: { kod: string; ad: string },
+): void {
   const bugunku = depo.denetim.filter((d) => d.zaman.startsWith(BUGUN)).length;
   depo.denetim.push({
     kod: sonrakiKod(
@@ -1098,10 +1145,10 @@ export function denetimYaz(
       depo.denetim.map((d) => d.kod),
     ),
     zaman: `${BUGUN}T${ikiHane(Math.min(23, 9 + Math.floor(bugunku / 60)))}:${ikiHane(bugunku % 60)}:00+03:00`,
-    yapan: kullaniciKimligi(b),
-    yapan_adi: b.oturum.kullanici.ad,
+    yapan: yapan.kimlik,
+    yapan_adi: yapan.ad,
     eylem,
-    cumle: `${b.oturum.kullanici.ad} ${ne}`,
+    cumle: `${yapan.ad} ${ne}`,
     kayit_kodu: kayit?.kod ?? null,
     kayit_adi: kayit?.ad ?? null,
   });
@@ -1274,6 +1321,34 @@ function firsatOnerileri(f: FirsatKaydi): Sema<'CrmOneri'>[] {
   return oneriler;
 }
 
+/** Bu durumlar günü sormaz, günü sistem bulur. Ekran aynı günü hazır gösterir. */
+const onerilenGunler = () => ({ acmadi: sonrakiIsGunu(BUGUN), gelmedi: BUGUN });
+
+/** Hiç aranmamış ve açık görevi olmayan adayda ilk arama günü önerilir. */
+function takipOnerileri(a: AdayKaydi): Sema<'CrmTakipOnerileri'> {
+  const ilk =
+    a.durum === 'yeni' &&
+    adayGruplari(a).arama === 'aranacak' &&
+    acikGorevler('aday', a.kod).length === 0;
+  return {
+    ilk_arama: ilk ? ilkIsGunu(BUGUN) : null,
+    durumlar: Object.entries(onerilenGunler()).map(([durum, tarih]) => ({ durum, tarih })),
+  };
+}
+
+/** Fırsata dönüşen adayın fırsatı. Kullanıcı fırsatı göremiyorsa nedeni yazar. */
+function donusenFirsat(b: Baglam, a: AdayKaydi): Sema<'CrmDonusenFirsat'> | null {
+  if (a.durum !== 'donustu') return null;
+  const firsat = depo.firsatlar.find((f) => f.aday_kodu === a.kod);
+  if (firsat && gorebilir(b, firsat.sahip_kodu)) {
+    return { kod: firsat.kod, ad: firsat.ad, cumle: null };
+  }
+  const cumle = firsat
+    ? 'Bu fırsatı görme izniniz yok. Fırsatın satış temsilcisine sorun.'
+    : 'Fırsat kaydı bulunamadı. Kayıt silinmiş olabilir.';
+  return { kod: null, ad: null, cumle };
+}
+
 export function adayAyrintisi(b: Baglam, a: AdayKaydi): Sema<'CrmAdayAyrintisi'> {
   return {
     aday: adaySatiri(a),
@@ -1284,6 +1359,8 @@ export function adayAyrintisi(b: Baglam, a: AdayKaydi): Sema<'CrmAdayAyrintisi'>
     notlar: kayitNotlari(b, 'aday', a.kod),
     hareketler: kayitHareketleri(b, 'aday', a.kod),
     oneriler: adayOnerileri(a),
+    takip_onerileri: takipOnerileri(a),
+    donusen_firsat: donusenFirsat(b, a),
   };
 }
 
@@ -1306,9 +1383,18 @@ function sonrakiAsama(f: FirsatKaydi): Sema<'CrmSecenek'> | null {
   return sonraki ? { kod: sonraki.kod, ad: sonraki.ad } : null;
 }
 
+/** Fırsatın ilgili kişisi ve telefonu. Kişi görülemiyorsa boştur. */
+function ilgiliKisi(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsatAyrintisi'>['ilgili_kisi'] {
+  const kisi = depo.kisiler.find((k) => k.kod === f.kisi_kodu);
+  if (!kisi || !gorebilir(b, kisi.sahip_kodu)) return null;
+  // Örnek veride fırsat adayını tutmaz. "Aramayın" kuralını fırsatta yalnız backend uygular.
+  return { kod: kisi.kod, ad: kisi.ad, telefon: kisi.telefon, aranmasin: false };
+}
+
 function firsatAyrintisi(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsatAyrintisi'> {
   return {
     firsat: firsatSatiri(b, f),
+    ilgili_kisi: ilgiliKisi(b, f),
     destek_talepleri: talepBulucu(b, 'firsat', f.kod),
     asamalar: asamalar(gorunenFirsatlar(b)),
     sonraki_asama: sonrakiAsama(f),
@@ -1762,7 +1848,7 @@ function durumGorevi(
   cevap: Cevaplar,
 ): { baslik: string; bitis_tarihi: string } | null {
   if (durum === 'acmadi') {
-    return { baslik: 'Müşteriyi yeniden arayın.', bitis_tarihi: sonrakiIsGunu(BUGUN) };
+    return { baslik: 'Müşteriyi yeniden arayın.', bitis_tarihi: onerilenGunler().acmadi };
   }
   if (durum === 'gelmedi') return { baslik: 'Müşteriden yeni gün isteyin.', bitis_tarihi: BUGUN };
   if (!cevap.tarih) return null;
@@ -1823,7 +1909,10 @@ export function suzulenAdaylar(sorgu: URLSearchParams, gorunen: Sema<'CrmAday'>[
   );
 }
 
-export const TAKIP_BASLIGI = 'Müşteriyi yeniden arayın.';
+/** Hiç aranmamış müşteri "yeniden" aranmaz. */
+export const takipBasligi = (a: AdayKaydi) =>
+  adayGruplari(a).arama === 'aranacak' ? 'Müşteriyi arayın.' : TAKIP_BASLIGI;
+const TAKIP_BASLIGI = 'Müşteriyi yeniden arayın.';
 export const takipCumlesi = (gun: string | null | undefined) =>
   gun ? `Sonraki takip günü ${haftaGunluTarih(gun)}.` : null;
 
@@ -2145,6 +2234,7 @@ export const crmIsleyicileri: HttpHandler[] = [
       ihtiyac: a.ihtiyac,
       kayip_nedeni: null,
       surum: '1',
+      aday_kodu: a.kod,
     };
     depo.firsatlar.push(firsat);
     a.durum = 'donustu';

@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiHatasi } from '@/baglanti/api';
 import { adayDurumMetni, hataMesaji } from '../ortak/model';
-import { useGorusmeSonucuYaz, type Aday, type Gorev } from '../sorgular';
+import { useGorusmeSonucuYaz, type Aday, type Gorev, type TakipOnerileri } from '../sorgular';
 import type { NotIslemi } from '../ortak/useGorevIslemi';
 import { useDurumSecici } from './useDurumSecici';
 
@@ -32,6 +32,7 @@ export function useGorusmeSonucu(
   personel: boolean,
   gorevler: readonly Gorev[],
   notIslemi: NotIslemi,
+  takipOnerileri: TakipOnerileri | null,
 ) {
   const { t } = useTranslation();
   const durum = useDurumSecici(aday, personel);
@@ -47,6 +48,9 @@ export function useGorusmeSonucu(
     !sorular.some((s) => s.alan === 'tarih') &&
     !durum.secilen?.kapatir &&
     (suruyor || durum.secim !== null);
+  // "Açmadı" seçilince sonraki iş günü hazır gelir. Temsilcinin seçtiği gün önce gelir.
+  const onerilen = takipOnerileri?.durumlar.find((x) => x.durum === durum.secilen?.kod)?.tarih;
+  const takipGunu = takipAcik ? (taslak.takip ?? onerilen) : undefined;
   const konusuldu =
     durum.secim !== null &&
     (durum.secim.grup === 'ilgi' || KONUSULAN_DURUMLAR.has(durum.secim.durum));
@@ -66,7 +70,7 @@ export function useGorusmeSonucu(
     if (kaydetme.isPending) return;
     setSonuc(null);
     const not = notIslemi.taslak.trim();
-    const takip = takipAcik ? taslak.takip : undefined;
+    const takip = takipGunu;
     const { secim } = durum;
     if (!secim && !not && !takip && tur === 'yok') {
       kaydetme.reset();
@@ -130,7 +134,7 @@ export function useGorusmeSonucu(
       notIslemi.taslakDegistir(not);
     },
     takipAcik,
-    takip: taslak.takip,
+    takip: takipGunu,
     takipYaz: (takip: string | undefined) => degistir({ takip }),
     tur: tur as GorusmeSecimi,
     turSec: (secilen: GorusmeSecimi) => degistir({ tur: secilen }),

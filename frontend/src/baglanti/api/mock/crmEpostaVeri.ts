@@ -18,6 +18,9 @@ export type ImzaAlani = 'ad' | 'unvan' | 'telefon' | 'eposta';
 export interface EpostaTaslagi {
   alanlar: Record<string, unknown>;
   metinler: Record<string, string>;
+  cc?: string[];
+  bcc?: string[];
+  ekler?: string[];
 }
 
 export const EN_COK_KART = 3;

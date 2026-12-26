@@ -19,6 +19,7 @@ from sales_partner_core.crm.sabitler import GORUSME_TURLERI, NOT_EN_UZUN
 from sales_partner_core.crm.yetki import yazma_izni
 
 TAKIP_BASLIGI = "Müşteriyi yeniden arayın."
+ILK_ARAMA_BASLIGI = "Müşteriyi arayın."
 
 
 def _oku(b: Baglam, govde: dict, bugun: str) -> dict:
@@ -65,7 +66,9 @@ def _kaydet(b: Baglam, kod: str, govde: dict) -> dict:
         if a["durum"] in ("kayip", "donustu") or a["arama"] == "aramayin":
             raise ApiHatasi(409, "aday-kapali", "Kapanan adaya takip günü yazılmaz. Önce adayın durumunu değiştirin.")
         aday_durumu.eski_gorevleri_kapat(d, a, kapandi=False, grup="arama")
-        aday_durumu._gorev_ac(a, TAKIP_BASLIGI, bilgi["takip_tarihi"], grup="arama")
+        # Hiç aranmamış müşteri "yeniden" aranmaz.
+        baslik = ILK_ARAMA_BASLIGI if a["arama"] == "aranacak" else TAKIP_BASLIGI
+        aday_durumu._gorev_ac(a, baslik, bilgi["takip_tarihi"], grup="arama")
     if bilgi["not"] and not bilgi["takip_tarihi"] and not bilgi["gorusme_turu"]:
         kayitlar.not_ekle(b, {"kayit_turu": "aday", "kayit_kodu": kod, "metin": bilgi["not"]})
     else:

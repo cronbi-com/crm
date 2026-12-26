@@ -64,11 +64,11 @@ test.describe('CRM listeleri sayfa sayfa açılır: adaylar', () => {
       await page.keyboard.press('Enter');
       await expect(kartlar(page, 'Adaylar')).toHaveCount(48);
       await expect(page.getByText('612 adayın 48 tanesi görünüyor.')).toBeVisible();
-      await expect(kartlar(page, 'Adaylar').nth(24).getByRole('link')).toBeFocused();
+      await expect(kartlar(page, 'Adaylar').nth(24).getByRole('link').first()).toBeFocused();
       // Düğme yerinde kalır. Kullanıcı bir sayfa daha açar.
       await dahaFazla(page).click();
       await expect(kartlar(page, 'Adaylar')).toHaveCount(72);
-      await expect(kartlar(page, 'Adaylar').nth(48).getByRole('link')).toBeFocused();
+      await expect(kartlar(page, 'Adaylar').nth(48).getByRole('link').first()).toBeFocused();
       await yerlesimiDenetle(page);
     });
   }
@@ -234,13 +234,13 @@ test.describe('CRM listeleri sayfa sayfa açılır: kişiler, kurumlar ve görev
     await expect(page.getByText('263 kişinin 24 tanesi görünüyor.')).toBeVisible();
     await dahaFazla(page).click();
     await expect(kartlar(page, 'Kişiler')).toHaveCount(48);
-    await expect(kartlar(page, 'Kişiler').nth(24).getByRole('link')).toBeFocused();
+    await expect(kartlar(page, 'Kişiler').nth(24).getByRole('link').first()).toBeFocused();
     // Ada göre sıralı listede "Zeynep Kara" sondadır. İlk sayfalarda yoktur.
-    await expect(page.getByRole('link', { name: 'Zeynep Kara' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Zeynep Kara', exact: true })).toHaveCount(0);
     await page.getByRole('searchbox', { name: 'Ad ya da kurum yazın' }).fill('zeynep kara');
     await page.getByRole('button', { name: 'Bulun' }).click();
     await expect(kartlar(page, 'Kişiler')).toHaveCount(1);
-    await expect(page.getByRole('link', { name: 'Zeynep Kara' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Zeynep Kara', exact: true })).toBeVisible();
     await yerlesimiDenetle(page);
   });
 

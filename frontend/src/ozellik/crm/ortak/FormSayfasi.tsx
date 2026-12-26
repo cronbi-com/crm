@@ -1,14 +1,17 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AnaDugme } from '@/katalog/AnaDugme';
 import { HataDurumu } from '@/katalog/HataDurumu';
-import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { IKINCI_GONDER_OZNITELIGI, jsonSemaMi, SemaForm } from '@/katalog/semaForm';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { useFormSemasiSorgusu, type FormAdi, type FormVerisi } from '../sorgular';
 import stiller from './crm.module.css';
 import { IzinBilgisi } from './IzinBilgisi';
 import { hataMesaji } from './model';
-import { GeriBaglantisi } from './parcalar';
+import { AltCubukluSayfa, SabitAnaEylem } from './altCubuk/AltEylemCubugu';
 import { useFormOnerileri } from './useFormOnerileri';
 import { useIzinler } from './useIzinler';
 
@@ -28,8 +31,12 @@ export interface FormSayfasiOzellikleri {
   formSirasi?: number;
   /** Formun üstündeki sonuç. Örneğin az önce eklenen kayıt. */
   sonuc?: ReactNode;
+  /** Sayfanın kendi işi sürüyor. O sırada form değişmez ve gönderilmez. */
+  mesgul?: boolean;
   /** Her değişiklikte formun canlı değeri. Değer doğrulanmamıştır. */
   onDegis?: (alanlar: FormVerisi) => void;
+  /** Formun üstünde duran bilgi. Örneğin kopyalanan teklifin numarası. */
+  bilgi?: ReactNode;
   /** Formun altındaki ek içerik. Örneğin benzer kayıt uyarısı. */
   children?: ReactNode;
 }
@@ -49,7 +56,9 @@ export function FormSayfasi({
   baslangic,
   formSirasi = 0,
   sonuc,
+  mesgul = false,
   onDegis,
+  bilgi,
   children,
 }: FormSayfasiOzellikleri) {
   const { t } = useTranslation();
@@ -73,6 +82,15 @@ export function FormSayfasi({
       setBekliyor(false);
     }
   }
+
+  // Telefonda gönder düğmesi alt çubuktadır. Form uzun olsa da düğme ve hata cümlesi görünür.
+  const cubukta = useYerlesim() === 'telefon' && izin.yazabilir && sema !== null;
+  const formKimligi = `crm-${form}`;
+  const hataSatiri = (
+    <p className={stiller.hataSatiri} role="alert">
+      {hata}
+    </p>
+  );
 
   let govde: ReactNode;
   if (izin.saltOkur || izin.okunamadi) govde = <IzinBilgisi izin={izin} tur="form" />;
@@ -100,30 +118,47 @@ export function FormSayfasi({
                 }
               : undefined
           }
-          devreDisi={bekliyor}
-          formKimligi={`crm-${form}`}
+          devreDisi={bekliyor || mesgul}
+          formKimligi={formKimligi}
+          gonderYeri={cubukta ? 'disari' : 'form'}
         />
       </section>
     );
   }
 
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={baslik}
-        aciklama={soru}
-        ust={<GeriBaglantisi adres={geri.adres} metin={geri.metin} />}
-      />
-      <div className={stiller.kayit}>
-        {sonuc}
-        {govde}
-        {hata ? (
-          <p className={stiller.hataSatiri} role="alert">
-            {hata}
-          </p>
-        ) : null}
-        {izin.yazabilir ? children : null}
-      </div>
-    </div>
+    <AltCubukluSayfa geri={geri} className={stiller.sayfa}>
+      {(ust) => (
+        <>
+          <SayfaBasligi baslik={baslik} aciklama={soru} ust={ust} />
+          <div className={stiller.kayit}>
+            {sonuc}
+            {izin.yazabilir ? bilgi : null}
+            {govde}
+            {hata && !cubukta ? hataSatiri : null}
+            {izin.yazabilir ? children : null}
+          </div>
+          {cubukta ? (
+            <SabitAnaEylem>
+              {hata ? hataSatiri : null}
+              {/* Düğmeler formun dışındadır. `form` özniteliği onları forma bağlar. */}
+              <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor} disabled={mesgul}>
+                {gonderEtiketi}
+              </AnaDugme>
+              {ikinciGonder ? (
+                <IkincilDugme
+                  htmlType="submit"
+                  form={formKimligi}
+                  disabled={bekliyor || mesgul}
+                  {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}
+                >
+                  {ikinciGonder.etiket}
+                </IkincilDugme>
+              ) : null}
+            </SabitAnaEylem>
+          ) : null}
+        </>
+      )}
+    </AltCubukluSayfa>
   );
 }

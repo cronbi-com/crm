@@ -1,0 +1,72 @@
+/*
+ * Telefonda altta sabit duran çubuk: geri bağlantısı ve sayfanın ana düğmesi.
+ * Çubuk alt sekmelerin üstüne yapışır. Panele gömülü modülde alt sekme yoktur, çubuk en alta iner.
+ * Kenar payları kabuktan gelir. Çubuk ekranın iki kenarına uzanır.
+ */
+.cubuk {
+  --cubuk-alt-payi: calc(var(--kabuk-alt-sekme, 0px) + env(safe-area-inset-bottom, 0px));
+
+  position: sticky;
+  inset-block-end: max(var(--cubuk-alt-payi), var(--klavye-payi, 0px));
+  z-index: 2;
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+  margin-inline: calc(-1 * var(--kenar-bas, 0px)) calc(-1 * var(--kenar-son, 0px));
+  padding: var(--sp-bosluk-b2) var(--kenar-son, var(--sp-bosluk-b3)) var(--sp-bosluk-b2)
+    var(--kenar-bas, var(--sp-bosluk-b3));
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-acilir);
+}
+
+.geri {
+  display: inline-flex;
+  flex: none;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: none;
+}
+
+/* Ana düğme sağdadır, başparmağın altında durur. Uzun adı satıra böler, dışarı taşmaz. */
+.eylem {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  justify-content: flex-end;
+  min-inline-size: 0;
+}
+
+.eylem > * {
+  max-inline-size: 100%;
+  block-size: auto;
+  white-space: normal;
+}
+
+/* Hata cümlesi düğmenin üstünde kendi satırındadır. */
+.eylem > p {
+  flex: 1 0 100%;
+}
+
+/* Yatay telefonda yükseklik azdır. Çubuk içeriği örtmez, sayfanın sonunda durur. */
+@media (max-height: 420px) {
+  .cubuk {
+    position: static;
+  }
+}
+
+/* Klavyenin üstünde az yer kalırsa çubuk yapışmaz. */
+.cubuk[data-gorunen-alan='kisa'] {
+  position: static;
+}
+
+@media print {
+  .cubuk {
+    display: none;
+  }
+}

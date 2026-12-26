@@ -17,7 +17,7 @@ import {
   suzulenAdaylar,
   takipCumlesi,
   takipGoreviAc,
-  TAKIP_BASLIGI,
+  takipBasligi,
   yazanBaglami,
   yazanBilgisi,
   yeniNotSaati,
@@ -132,7 +132,7 @@ export const crmGorusmeSonucuIsleyicileri: HttpHandler[] = [
     gorevBitir();
     if (bilgi.takip) {
       durumGorevleriniKapat(a.kod, false);
-      takipGoreviAc(a, TAKIP_BASLIGI, bilgi.takip);
+      takipGoreviAc(a, takipBasligi(a), bilgi.takip);
     }
     if (bilgi.not && !bilgi.takip && !bilgi.tur) {
       depo.notlar.push({

@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
@@ -28,6 +28,7 @@ import type { Aday } from '../sorgular';
 import { AdayBilgileri } from './AdayBilgileri';
 import { AdayDuzenle } from './AdayDuzenle';
 import { GorusmeSonucu } from './GorusmeSonucu';
+import { IlkAramaOnerisi } from './IlkAramaOnerisi';
 import { useAday, type AdayModeli } from './useAday';
 import { useAdayGecisi } from './useAdayGecisi';
 import { useRandevuBaglantisi, type RandevuBaglantisiModeli } from './useRandevuBaglantisi';
@@ -57,6 +58,24 @@ function RandevuBaglantisi({ model }: { model: RandevuBaglantisiModeli }) {
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Fırsata dönüşen adayın uyarısı. Fırsatı doğrudan açar. Kullanıcı göremiyorsa nedenini yazar. */
+function DonusenFirsat({ firsat }: { firsat: AdayModeli['donusenFirsat'] }) {
+  const { t } = useTranslation();
+  return (
+    <BilgiKutusu>
+      <p className={stiller.cumle}>
+        {firsat?.kod ? t('crm:aday.donustu') : t('crm:aday.donustuKapali')}
+      </p>
+      {firsat?.kod ? (
+        <Link to={`/crm/firsatlar/${firsat.kod}`} className={stiller.kayitBaglantisi}>
+          {t('crm:aday.firsatiAcin', { ad: firsat.ad ?? firsat.kod })}
+        </Link>
+      ) : null}
+      {firsat?.cumle ? <p className={stiller.cumle}>{firsat.cumle}</p> : null}
+    </BilgiKutusu>
   );
 }
 
@@ -176,15 +195,22 @@ export function AdayIcerigi({
           />
         </section>
 
-        {model.donustu ? <BilgiKutusu>{t('crm:aday.donustu')}</BilgiKutusu> : null}
+        {model.donustu ? <DonusenFirsat firsat={model.donusenFirsat} /> : null}
 
-        {/* Sonuç ve not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
+        <IlkAramaOnerisi
+          kod={aday.kod}
+          onerilen={model.takipOnerileri?.ilk_arama ?? null}
+          yazabilir={sonucAlani}
+        />
+
+        {/* Arama, sonuç, not, takip günü ve sıradaki aday aynı yerde ve sırayla durur. */}
         {sonucAlani ? (
           <GorusmeSonucu
             aday={aday}
             personel={model.personel}
             gorevler={model.gorevler}
             notIslemi={model.notIslemi}
+            takipOnerileri={model.takipOnerileri}
             siradakineGec={siradakineGec}
           >
             <NotGunlugu notlar={model.notlar} islem={model.notIslemi} yazmaAlani={false} />

@@ -39,6 +39,8 @@ export interface AdayKarti {
   isZamani: IsZamani | null;
   isGunu: string | null;
   adres: string;
+  /** Karttaki arama düğmesinin numarası. Kuralı sunucu uygular. */
+  aramaTelefonu: string | null;
   /** Kaydın sürümü. Panoda durum değişirken sunucuya geri gönderilir. */
   surum: string;
   /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
@@ -69,6 +71,7 @@ function kart(
     isGunu: aday.siradaki_is_tarihi,
     // Listenin süzgeci adreste taşınır. "Sıradaki aday" aynı listede ilerler.
     adres: adayAdresi(aday.kod, arama, sutun),
+    aramaTelefonu: aday.arama_telefonu,
     surum: aday.surum,
     kayit: aday,
   };

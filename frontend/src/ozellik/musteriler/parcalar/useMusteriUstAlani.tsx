@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { ListeDuzeniOzellikleri } from '@/katalog/ListeDuzeni';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { ozetAi } from '../ai';
 import type { SecimDegeri } from '../useMusteriler';
 import type { MusteriListesiModeli } from '../useMusteriListesi';
@@ -13,6 +14,7 @@ export function useMusteriUstAlani(
   model: MusteriListesiModeli,
 ): Pick<ListeDuzeniOzellikleri, 'ozet' | 'suzgec' | 'acilanlar'> {
   const { t } = useTranslation();
+  const genis = useYerlesim() === 'masaustu';
   const ozet = {
     baslik: model.ozetBasligi,
     cumleler: model.ozet,
@@ -28,7 +30,8 @@ export function useMusteriUstAlani(
   ];
   const seciliDurum = durumlar.find((d) => d.value === model.secimDegeri);
   return {
-    ozet,
+    // Telefonda yer dardır. Aynı bilgi orada listenin sonunda yazar.
+    ozet: genis ? { ...ozet, cumleler: [...ozet.cumleler, t('musteriler:kurum.farkKisa')] } : ozet,
     suzgec: {
       baslik: t('musteriler:telefon.suzgecBasligi'),
       araEtiketi: t('musteriler:telefon.araEtiketi'),

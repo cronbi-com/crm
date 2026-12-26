@@ -20,6 +20,7 @@ import frappe
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
 from sales_partner_core.crm import baglanti, durum_gruplari
+from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
 from sales_partner_core.crm.sabitler import (
@@ -129,6 +130,7 @@ def aday_satiri(d: Depo, a: dict) -> dict:
         **alanlar,
         "son_temas_tarihi": son_temas,
         "sahip_adi": d.kisi_rehberi.ad(a["_sahip"]),
+        "arama_telefonu": arama_telefonu(d, "aday", a),
         "ozel_alanlar": ozel_alanlar(d, ozel),
         **siradaki_is(d, "aday", a["kod"]),
     }
@@ -140,6 +142,8 @@ def acik_mi(d: Depo, f: dict) -> bool:
 
 # Müşterinin yaptığı durum olayının işareti. İşaretten sonra randevunun günü ve saati yazar.
 MUSTERI_EKI = "musteri:"
+# Müşterinin açık teklif sayfasında verdiği onayın işareti. Olayı `teklif_onayi.py` yazar.
+MUSTERI_TEKLIF_ONAYI = "musteri-onayi"
 
 
 GORUSME_CUMLELERI = {
@@ -177,6 +181,8 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
     if tur == "destek":
         cumle = DESTEK_CUMLELERI["cozuldu" if ek == "cozuldu" else "acildi"]
         return cumle[0] if siz else f"{ad} {cumle[1]}"
+    if tur == "teklif" and ek == MUSTERI_TEKLIF_ONAYI:
+        return "Müşteri teklifi web sayfasından onayladı."
     if tur == "durum" and ek.startswith(MUSTERI_EKI):
         # Müşterinin kendi bağlantısından aldığı randevu. Olayı `randevu.py` yazar. `yapan` kaydın satış temsilcisidir.
         return f"Müşteri {ek[len(MUSTERI_EKI):]} için randevu aldı."
@@ -252,6 +258,7 @@ def firsat_satiri(d: Depo, f: dict) -> dict:
         **ozel_bolum(d, "firsat", f, temel),
         "kurum_adi": gorunen_ad(d, "kurum", f["kurum_kodu"]) or "",
         "kisi_adi": gorunen_ad(d, "kisi", f["kisi_kodu"]),
+        "arama_telefonu": arama_telefonu(d, "firsat", f),
         "asama_adi": asama["ad"],
         "acik": acik,
         "sahip_adi": d.kisi_rehberi.ad(f["_sahip"]),
@@ -270,6 +277,7 @@ def kisi_satiri(d: Depo, k: dict) -> dict:
         **acik_alanlar(k),
         **ozel_bolum(d, "kisi", k, temel),
         "kurum_adi": gorunen_ad(d, "kurum", k["kurum_kodu"]),
+        "arama_telefonu": arama_telefonu(d, "kisi", k),
         "acik_firsat_sayisi": len([f for f in d.firsatlar if f["kisi_kodu"] == k["kod"] and acik_mi(d, f)]),
     }
 
@@ -326,6 +334,7 @@ def gorev_satiri(d: Depo, g: dict) -> dict:
         **acik_alanlar(g),
         "zaman": zaman(d, g["bitis_tarihi"]),
         "kayit_adi": kayit["ad"] if kayit else "",
+        "arama_telefonu": arama_telefonu(d, g["kayit_turu"], kayit),
         # Görevin sorumlusu, bağlı olduğu kaydın satış temsilcisidir.
         "sorumlu_adi": d.kisi_rehberi.ad(kayit["_sahip"]) if kayit else "",
         "takvimde": takvim is not None,
@@ -539,8 +548,26 @@ def destek_alani(d: Depo, tur: str, kayit: dict) -> dict:
     return {"destek_talepleri": destek.bagli_talepler(d, tur, kayit)} if destek.kurulu() else {}
 
 
+FIRSAT_GORULMEZ = "Bu fırsatı görme izniniz yok. Fırsatın satış temsilcisine sorun."
+FIRSAT_YOK = "Fırsat kaydı bulunamadı. Kayıt silinmiş olabilir."
+
+
+def donusen_firsat(d: Depo, a: dict) -> dict | None:
+    """Fırsata dönüşen adayın fırsatı. Kullanıcı fırsatı göremiyorsa kod ve ad gelmez, nedeni yazar."""
+    if a["durum"] != "donustu":
+        return None
+    # Sistem işi: aday görme kuralından geçti. Fırsatın kodu yalnız `bul` kaydı bulursa yanıta girer.
+    kodlar = frappe.get_all(
+        "CRM Deal", filters={"lead": a["_ad"], "sp_kod": ("is", "set")}, pluck="sp_kod", order_by="creation desc"
+    )
+    f = next(filter(None, (d.bul("firsat", kod) for kod in kodlar)), None)
+    if f:
+        return {"kod": f["kod"], "ad": f["ad"], "cumle": None}
+    return {"kod": None, "ad": None, "cumle": FIRSAT_GORULMEZ if kodlar else FIRSAT_YOK}
+
+
 def aday_ayrintisi(d: Depo, a: dict) -> dict:
-    from sales_partner_core.crm import aday_duzenle
+    from sales_partner_core.crm import aday_durumu, aday_duzenle
 
     satir = aday_satiri(d, a)
     return {
@@ -551,6 +578,8 @@ def aday_ayrintisi(d: Depo, a: dict) -> dict:
         "notlar": kayit_notlari(d, "aday", a["kod"]),
         "hareketler": kayit_hareketleri(d, "aday", a["kod"]),
         "oneriler": aday_onerileri(d, a, satir),
+        "takip_onerileri": aday_durumu.takip_onerileri(d, a),
+        "donusen_firsat": donusen_firsat(d, a),
         **destek_alani(d, "aday", a),
     }
 
@@ -578,9 +607,25 @@ def sonraki_asama(d: Depo, f: dict) -> dict | None:
     return {"kod": sonraki["kod"], "ad": sonraki["ad"]} if sonraki else None
 
 
+def ilgili_kisi(d: Depo, f: dict) -> dict | None:
+    """Fırsatın ilgili kişisi ve telefonu. Müşteri "Aramayın" dediyse ekran arama düğmesini çizmez."""
+    from sales_partner_core.crm.aday_durumu import tanitim_kapali_mi
+
+    kisi = d.bul("kisi", f["kisi_kodu"])
+    if not kisi:
+        return None
+    return {
+        "kod": kisi["kod"],
+        "ad": kisi["ad"],
+        "telefon": kisi["telefon"],
+        "aranmasin": tanitim_kapali_mi("firsat", f),
+    }
+
+
 def firsat_ayrintisi(d: Depo, f: dict) -> dict:
     return {
         "firsat": firsat_satiri(d, f),
+        "ilgili_kisi": ilgili_kisi(d, f),
         "asamalar": asama_ozeti(d, d.firsatlar),
         "sonraki_asama": sonraki_asama(d, f),
         "gorevler": kayit_gorevleri(d, "firsat", f["kod"]),

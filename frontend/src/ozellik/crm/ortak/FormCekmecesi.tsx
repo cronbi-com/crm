@@ -28,6 +28,10 @@ export interface FormCekmecesiOzellikleri {
    * `false` dönerse de açık kalır. Örneğin kullanıcının önce benzer kayıtlara bakması gerekir.
    */
   gonder: (alanlar: FormVerisi) => Promise<unknown>;
+  /** Her değişiklikte formun canlı değeri. Değer doğrulanmamıştır. */
+  onDegis?: (alanlar: FormVerisi) => void;
+  /** Çekmecenin kendi işi sürüyor. O sırada form değişmez ve gönderilmez. */
+  mesgul?: boolean;
   /** Formun altındaki ek içerik. Örneğin benzer kayıt uyarısı. */
   children?: ReactNode;
 }
@@ -48,6 +52,8 @@ export function FormCekmecesi({
   baslangic,
   gonderEtiketi,
   gonder,
+  onDegis,
+  mesgul = false,
   children,
 }: FormCekmecesiOzellikleri) {
   const { t } = useTranslation();
@@ -87,10 +93,11 @@ export function FormCekmecesi({
       <SemaForm
         sema={sema}
         baslangic={baslangic}
+        onDegis={onDegis}
         onGonder={(alanlar) => void kaydet(alanlar)}
         gonderEtiketi={gonderEtiketi}
         oneriler={oneriler}
-        devreDisi={bekliyor}
+        devreDisi={bekliyor || mesgul}
         formKimligi={formKimligi}
         gonderYeri="disari"
       />
@@ -122,7 +129,7 @@ export function FormCekmecesi({
               </p>
             ) : null}
             {/* Düğme formun dışındadır. `form` özniteliği onu forma bağlar. */}
-            <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor}>
+            <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor} disabled={mesgul}>
               {gonderEtiketi}
             </AnaDugme>
           </div>

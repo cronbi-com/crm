@@ -91,12 +91,26 @@ def cevaplari_oku(b: Baglam, durum: dict, gelen: dict, bugun: str) -> dict:
     return {ad: cevap.get(ad) for ad in CEVAPLAR}
 
 
+def onerilen_gunler(bugun: str) -> dict[str, str]:
+    """Bu durumlar günü sormaz, günü CRM bulur. Ekran aynı günü hazır gösterir. Temsilci günü değiştirebilir."""
+    return {"acmadi": durum_gruplari.sonraki_is_gunu(bugun), "gelmedi": bugun}
+
+
+def takip_onerileri(d: Depo, a: dict) -> dict:
+    """Sözleşmedeki `CrmTakipOnerileri`. İlk arama günü yalnız hiç aranmamış ve açık görevi olmayan adayda önerilir."""
+    ilk_arama = a["durum"] == "yeni" and a["arama"] == "aranacak" and not kayitlar.acik_gorevler(d, "aday", a["kod"])
+    return {
+        "ilk_arama": durum_gruplari.ilk_is_gunu(d.bugun) if ilk_arama else None,
+        "durumlar": [{"durum": durum, "tarih": gun} for durum, gun in onerilen_gunler(d.bugun).items()],
+    }
+
+
 def gorev_bilgisi(b: Baglam, grup: str, durum: str, cevap: dict, bugun: str) -> tuple | None:
     """Durumun açtığı görev: `(başlık, gün)` ya da `(başlık, gün, saat)`. Durum görev açmıyorsa `None` döner."""
     if durum == "acmadi":
-        return "Müşteriyi yeniden arayın.", durum_gruplari.sonraki_is_gunu(bugun)
+        return "Müşteriyi yeniden arayın.", onerilen_gunler(bugun)[durum]
     if durum == "gelmedi":
-        return "Müşteriden yeni gün isteyin.", bugun
+        return "Müşteriden yeni gün isteyin.", onerilen_gunler(bugun)[durum]
     if not cevap["tarih"]:
         return None
     if grup == "tanisma":

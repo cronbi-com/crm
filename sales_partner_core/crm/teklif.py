@@ -21,7 +21,7 @@ from sales_partner_core.crm.depo import Depo, gun
 from sales_partner_core.crm.kayitlar import acik_mi, gorunen_ad, hareket_yaz, nesne, surum_eski
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI, PARA_BIRIMLERI, TEKLIF_DURUM_ADLARI, TEKLIF_GECISLERI
 from sales_partner_core.crm.teklif_baglantisi import _disari, gecerli_baglantilar
-from sales_partner_core.crm.urun import acik_urunler, ozellik_listesi
+from sales_partner_core.crm.urun import _sayi, acik_urunler, ozellik_listesi
 from sales_partner_core.crm.yetki import yazma_izni
 
 TARIH = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -145,26 +145,12 @@ def dogrula(proje: str | None, alanlar) -> dict:
     return {"para_birimi": para_birimi, "gecerlilik": gecerlilik if gecerlilik_var else None, "kalemler": kalemler}
 
 
-def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
-    """Görülebilen fırsatların teklifleri."""
-    firsatlar = {f["_ad"]: f for f in d.firsatlar}
-    if not firsatlar:
-        return []
-    # `SP CRM Teklif` iç tablodur. Kullanıcıların bu tabloda izni yoktur.
-    # Yetki teklifin fırsatından gelir. Süzgeç yalnız kullanıcının görebildiği fırsatları taşır.
-    satirlar = frappe.get_all(
-        "SP CRM Teklif",
-        filters={"firsat": ("in", list(firsatlar)), **(suzgec or {})},
-        fields=["name", "firsat", "durum", "para_birimi", "kur", "olusturma_tarihi", "gecerlilik_tarihi", "modified"],
-        order_by="olusturma_tarihi desc, name desc",
-        limit=OKUMA_SINIRI,
-    )
-    if not satirlar:
-        return []
+def kalemleri_oku(teklifler: list[str]) -> dict[str, list[dict]]:
+    """Tekliflerin kalemleri. `teklif adı -> kalemler` döner. Çağıran, teklifleri görme kuralından geçirmiştir."""
     kalemler: dict[str, list[dict]] = {}
     for k in frappe.get_all(
         "SP CRM Teklif Kalemi",
-        filters={"parenttype": "SP CRM Teklif", "parent": ("in", [s.name for s in satirlar])},
+        filters={"parenttype": "SP CRM Teklif", "parent": ("in", teklifler)},
         fields=["parent", "urun", "urun_adi", "miktar", "birim_fiyat", "iskonto_yuzdesi", "kdv_yuzdesi", "ozellikler"],
         order_by="parent asc, idx asc",
         limit=OKUMA_SINIRI * 5,
@@ -180,10 +166,70 @@ def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
                 "ozellikler": ozellik_listesi(k.ozellikler),
             }
         )
+    return kalemler
+
+
+def form_degerleri(s, kalemler: list[dict], acik: set[str], bugun: str) -> dict:
+    """Teklifi düzenleme ve kopyalama formunun ilk değerleri.
+
+    Kapanan ürün yeni teklifte seçilemez. O kalemin ürünü boş gelir, miktarı ve iskontosu kalır.
+    Geçmiş bir geçerlilik günü de boş gelir.
+    """
+    gecerlilik = gun(s.gecerlilik_tarihi)
+    return {
+        "para_birimi": s.para_birimi,
+        "gecerlilik_tarihi": gecerlilik if gecerlilik and gecerlilik >= bugun else None,
+        "kalemler": [
+            {
+                **({"urun_kodu": k["urun_kodu"]} if k["urun_kodu"] in acik else {}),
+                "miktar": k["miktar"],
+                "iskonto_yuzdesi": _sayi(on_binde(k["iskonto_orani"]) / 100),
+            }
+            for k in kalemler
+        ],
+    }
+
+
+def firsat_onerisi(s, firsat: dict, acik: bool, hesap: dict) -> dict | None:
+    """Kabul edilen teklifin fırsata önerdiği tutar. Fırsatı kullanıcı onay verince `teklif_islemleri` değiştirir.
+
+    Fırsatın tutarı KDV hariç liradır. Hakediş de bu tutardan hesaplanır. Bu yüzden teklifin KDV'si eklenmez.
+    """
+    if s.durum != "kabul" or not acik:
+        return None
+    haric = hesap["ara_toplam"] - hesap["iskonto_tutari"]
+    return {
+        "firsat_surumu": firsat["surum"],
+        "firsat_tutari": firsat["tutar"],
+        "yeni_tutar": yuvarla(haric * float(s.kur or 1) * 100) / 100,
+    }
+
+
+def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
+    """Görülebilen fırsatların teklifleri."""
+    firsatlar = {f["_ad"]: f for f in d.firsatlar}
+    if not firsatlar:
+        return []
+    # `SP CRM Teklif` iç tablodur. Kullanıcıların bu tabloda izni yoktur.
+    # Yetki teklifin fırsatından gelir. Süzgeç yalnız kullanıcının görebildiği fırsatları taşır.
+    satirlar = frappe.get_all(
+        "SP CRM Teklif",
+        filters={"firsat": ("in", list(firsatlar)), **(suzgec or {})},
+        fields=["name", "firsat", "durum", "para_birimi", "kur", "olusturma_tarihi", "gecerlilik_tarihi", "kaynak_teklif", "modified"],
+        order_by="olusturma_tarihi desc, name desc",
+        limit=OKUMA_SINIRI,
+    )
+    if not satirlar:
+        return []
+    kalemler = kalemleri_oku([s.name for s in satirlar])
     baglantilar = gecerli_baglantilar([s.name for s in satirlar], d.b.proje)
+    acik_urun_kodlari = {u["kod"] for u in acik_urunler(d.b.proje)}
     sonuc = []
     for s in satirlar:
         firsat = firsatlar[s.firsat]
+        firsat_acik = acik_mi(d, firsat)
+        satir_kalemleri = kalemler.get(s.name, [])
+        hesap = hesapla(satir_kalemleri, s.para_birimi, float(s.kur or 1))
         baglanti = baglantilar.get(s.name)
         sonuc.append(
             {
@@ -196,7 +242,11 @@ def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
                 "sonraki_durumlar": list(TEKLIF_GECISLERI[s.durum]),
                 "olusturma_tarihi": gun(s.olusturma_tarihi),
                 "gecerlilik_tarihi": gun(s.gecerlilik_tarihi),
-                **hesapla(kalemler.get(s.name, []), s.para_birimi, float(s.kur or 1)),
+                **hesap,
+                "firsat_acik": firsat_acik,
+                "kaynak_teklif": s.kaynak_teklif or None,
+                "form_degerleri": form_degerleri(s, satir_kalemleri, acik_urun_kodlari, d.bugun),
+                "firsat_onerisi": firsat_onerisi(s, firsat, firsat_acik, hesap),
                 # Teklifin geçerli web bağlantısı. İptal edilen ve süresi dolan bağlantıda boştur.
                 "baglanti": _disari(baglanti) if baglanti else None,
                 "surum": str(s.modified),
@@ -263,11 +313,38 @@ def teklif_onizle(b: Baglam, govde) -> dict:
     return hesapla(sonuc["kalemler"], sonuc["para_birimi"], kur_bul(b.proje, sonuc["para_birimi"]))
 
 
+def kalem_satirlari(kalemler: list[dict]) -> list[dict]:
+    """Doğrulanan kalemlerin `SP CRM Teklif Kalemi` satırları. Ürünün o günkü adı, fiyatı ve özellikleri yazılır."""
+    return [
+        {
+            "urun": k["urun_kodu"],
+            "urun_adi": k["urun_adi"],
+            "miktar": k["miktar"],
+            "birim_fiyat": k["birim_fiyat"],
+            "iskonto_yuzdesi": k["iskonto_yuzdesi"],
+            "kdv_yuzdesi": k["kdv_orani"] * 100,
+            "ozellikler": "\n".join(k["ozellikler"]) or None,
+        }
+        for k in kalemler
+    ]
+
+
+def _kaynak_teklif(d: Depo, firsat: dict, kod) -> str | None:
+    """Kopyalanan teklifin numarası. Kaynak görülebilen ve aynı fırsata bağlı bir teklif olmalıdır."""
+    if kod is None:
+        return None
+    kaynak = teklif_bul(d, kod)
+    if not kaynak or kaynak["firsat_kodu"] != firsat["kod"]:
+        raise kayit_yok()
+    return kaynak["kod"]
+
+
 def teklif_ekle(b: Baglam, govde) -> dict:
     yazma_izni(b, "teklif-ekle")
     govde = nesne(govde)
     d = Depo(b)
     firsat = _acik_firsat(d, govde)
+    kaynak = _kaynak_teklif(d, firsat, govde.get("kaynak_teklif"))
     sonuc = dogrula(b.proje, govde.get("alanlar"))
     belge = frappe.get_doc(
         {
@@ -278,18 +355,8 @@ def teklif_ekle(b: Baglam, govde) -> dict:
             "kur": kur_bul(b.proje, sonuc["para_birimi"]),
             "olusturma_tarihi": d.bugun,
             "gecerlilik_tarihi": sonuc["gecerlilik"],
-            "kalemler": [
-                {
-                    "urun": k["urun_kodu"],
-                    "urun_adi": k["urun_adi"],
-                    "miktar": k["miktar"],
-                    "birim_fiyat": k["birim_fiyat"],
-                    "iskonto_yuzdesi": k["iskonto_yuzdesi"],
-                    "kdv_yuzdesi": k["kdv_orani"] * 100,
-                    "ozellikler": "\n".join(k["ozellikler"]) or None,
-                }
-                for k in sonuc["kalemler"]
-            ],
+            "kaynak_teklif": kaynak,
+            "kalemler": kalem_satirlari(sonuc["kalemler"]),
         }
     )
     # `SP CRM Teklif` iç tablodur. Kullanıcıların bu tabloda izni yoktur.
@@ -299,7 +366,9 @@ def teklif_ekle(b: Baglam, govde) -> dict:
     denetim.denetim_yaz(
         b,
         "kayit-ekleme",
-        f"{belge.name} numaralı teklifi hazırladı.",
+        f"{belge.name} numaralı teklifi {kaynak} numaralı tekliften hazırladı."
+        if kaynak
+        else f"{belge.name} numaralı teklifi hazırladı.",
         {"kod": belge.name, "ad": f"{belge.name} numaralı teklif"},
     )
     return _teklif(Depo(b), belge.name)

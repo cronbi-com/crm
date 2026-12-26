@@ -10,28 +10,55 @@ import { ApiHatasi } from '@/baglanti/api';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi, yuzde } from '@/uygulama/bicim';
 import { hataMesaji } from '../ortak/model';
-import { useRaporSorgusu } from '../sorgular';
+import { useRaporSorgusu, type RaporSuzgeci } from '../sorgular';
 
-export function useRapor() {
+const SUZGEC_YOK: RaporSuzgeci = {};
+
+/**
+ * `suzgec` tarih aralığı ve temsilcidir. Başka bir temsilci seçiliyse özet onun adına konuşur.
+ */
+export function useRapor(suzgec: RaporSuzgeci = SUZGEC_YOK) {
   const { t } = useTranslation();
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
   const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
-  const sorgu = useRaporSorgusu(oturum !== null);
+  const sorgu = useRaporSorgusu(oturum !== null, suzgec);
+  const baskasi = suzgec.sorumlu !== undefined && suzgec.sorumlu !== oturum?.ortakKodu;
   const rapor = sorgu.data;
   const hat = rapor?.hat;
 
-  let acikCumlesi = t('crm:rapor.ozet.acikYok');
-  if (hat && hat.acik_sayisi > 0) {
-    acikCumlesi = personel
-      ? t('crm:rapor.ozet.projeAcik', { sayi: sayi(hat.acik_sayisi) })
-      : t('crm:rapor.ozet.acik', { sayi: sayi(hat.acik_sayisi) });
+  function ozetCumlesi(): { acik: string; kazanma: string; baslik: string } {
+    const acik = hat && hat.acik_sayisi > 0 ? sayi(hat.acik_sayisi) : null;
+    const oran = hat && hat.kazanma_orani !== null ? yuzde(hat.kazanma_orani) : null;
+    if (baskasi) {
+      return {
+        baslik: t('crm:rapor.ozet.temsilciBaslik'),
+        acik: acik
+          ? t('crm:rapor.ozet.temsilciAcik', { sayi: acik })
+          : t('crm:rapor.ozet.temsilciAcikYok'),
+        kazanma: oran
+          ? t('crm:rapor.ozet.temsilciKazanma', { oran })
+          : t('crm:rapor.ozet.temsilciKapananYok'),
+      };
+    }
+    let acikCumlesi = t('crm:rapor.ozet.acikYok');
+    if (acik) {
+      acikCumlesi = personel
+        ? t('crm:rapor.ozet.projeAcik', { sayi: acik })
+        : t('crm:rapor.ozet.acik', { sayi: acik });
+    }
+    let kazanmaCumlesi = t('crm:rapor.ozet.kapananYok');
+    if (oran) {
+      kazanmaCumlesi = personel
+        ? t('crm:rapor.ozet.projeKazanma', { oran })
+        : t('crm:rapor.ozet.kazanma', { oran });
+    }
+    return {
+      baslik: personel ? t('crm:rapor.ozet.projeBaslik') : t('crm:rapor.ozet.baslik'),
+      acik: acikCumlesi,
+      kazanma: kazanmaCumlesi,
+    };
   }
-  let kazanmaCumlesi = t('crm:rapor.ozet.kapananYok');
-  if (hat && hat.kazanma_orani !== null) {
-    kazanmaCumlesi = personel
-      ? t('crm:rapor.ozet.projeKazanma', { oran: yuzde(hat.kazanma_orani) })
-      : t('crm:rapor.ozet.kazanma', { oran: yuzde(hat.kazanma_orani) });
-  }
+  const cumleler = ozetCumlesi();
 
   const hata = sorgu.error;
   const yetkiYok = hata instanceof ApiHatasi && hata.durum === 403;
@@ -43,13 +70,15 @@ export function useRapor() {
     hataMesaji: hataMesaji(hata),
     tekrarDene: () => void sorgu.refetch(),
     personel,
-    ozetBasligi: personel ? t('crm:rapor.ozet.projeBaslik') : t('crm:rapor.ozet.baslik'),
+    /** Sunucunun okuduğu aralık. Aralık seçilmediyse `null`. */
+    aralik: rapor?.donem ?? null,
+    ozetBasligi: cumleler.baslik,
     ozet: {
-      acikCumlesi,
+      acikCumlesi: cumleler.acik,
       /** Açık fırsatların sunucudan gelen toplamı. Açık fırsat yoksa `null`. */
       acikTutar: hat && hat.acik_sayisi > 0 ? hat.acik_tutar : null,
       beklenenTutar: hat && hat.acik_sayisi > 0 ? hat.beklenen_tutar : null,
-      kazanmaCumlesi,
+      kazanmaCumlesi: cumleler.kazanma,
     },
     tahmin: useMemo(
       () =>

@@ -1,0 +1,15 @@
+.kok {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+}
+
+.etiket {
+  font-size: var(--sp-yazi-taban);
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.secim {
+  min-inline-size: calc(var(--sp-dokunma-alani) * 4);
+}

@@ -3,6 +3,7 @@
  * Sayı sunucudan gelir. Ekran okuyucu bağlantıyı "Bildirimler, 5 okunmamış" diye okur.
  */
 import { fireEvent, screen, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
@@ -21,6 +22,7 @@ afterEach(() => {
   crmSifirla();
   ornekRolSec('sahip');
   yuvalariSifirla();
+  window.localStorage.clear();
 });
 afterAll(() => sunucu.close());
 
@@ -51,12 +53,47 @@ describe('menüdeki okunmamış bildirim sayısı', () => {
   it('telefon çekmecesi sayıyı gösterir ve bağlantıyı sayıyla adlandırır', async () => {
     ciz(320, 'ortak');
     const sekmeler = await screen.findByRole('navigation', { name: 'Ana sekmeler' });
-    fireEvent.click(within(sekmeler).getByRole('button', { name: 'Daha fazla' }));
+    fireEvent.click(
+      await within(sekmeler).findByRole('button', { name: 'Daha fazla, 5 okunmamış bildirim' }),
+    );
     const cekmece = await screen.findByRole('navigation', { name: 'Diğer sayfalar' });
     const baglanti = await within(cekmece).findByRole('link', {
       name: 'Bildirimler, 5 okunmamış',
     });
     expect(baglanti.querySelector('[data-menu-sayaci]')).toHaveAttribute('data-menu-sayaci', '5');
+  });
+
+  it('telefonun üst satırı sayıyı gösterir ve bildirimleri açar', async () => {
+    ciz(320, 'ortak');
+    const ustSatir = await screen.findByRole('banner');
+    const baglanti = await within(ustSatir).findByRole('link', {
+      name: 'Bildirimler, 5 okunmamış',
+    });
+    expect(baglanti).toHaveAttribute('href', '/crm/bildirimler');
+    expect(baglanti.querySelector('[data-menu-sayaci]')).toHaveAttribute('data-menu-sayaci', '5');
+  });
+
+  it("99'dan büyük sayı rozette kısalır, ekran okuyucu tam sayıyı okur", async () => {
+    sunucu.use(
+      http.get('*/crm/bildirimler/sayi', () => HttpResponse.json({ okunmamis_sayisi: 1240 })),
+    );
+    ciz(320, 'ortak');
+    const sekme = await screen.findByRole('button', {
+      name: 'Daha fazla, 1.240 okunmamış bildirim',
+    });
+    expect(sekme.querySelector('[data-menu-sayaci]')).toHaveAttribute('data-menu-sayaci', '99+');
+    expect(within(sekme).getByText('Daha fazla')).toBeInTheDocument();
+  });
+
+  it('kapalı menü grubunun başlığı içindeki okunmamış sayısını söyler', async () => {
+    ciz(1440, 'ortak');
+    const menu = await screen.findByRole('navigation', { name: 'Ana menü' });
+    await within(menu).findByRole('link', { name: 'Bildirimler, 5 okunmamış' });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Satış takibi' }));
+    expect(
+      within(menu).getByRole('button', { name: 'Satış takibi, 5 okunmamış bildirim' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(within(menu).queryByRole('link', { name: /Bildirimler/ })).not.toBeInTheDocument();
   });
 
   it('okunmamış bildirim yoksa sayı çizilmez ve bağlantının adı yalındır', async () => {

@@ -40,14 +40,17 @@ export function useDosyalar(kayitTuru: KayitTuru, kayitKodu: string) {
     setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
   }
 
-  async function ekle(dosya: File | null) {
-    if (!dosya || ekleme.isPending || !izin.yazabilir) return;
+  /** Dosyayı ekler ve kodunu döner. Eklenemezse `null` döner. */
+  async function ekle(dosya: File | null): Promise<string | null> {
+    if (!dosya || ekleme.isPending || !izin.yazabilir) return null;
     basla();
     try {
       const eklenen = await ekleme.mutateAsync(dosya);
       setSonuc(t('crm:dosyalar.eklendi', { ad: eklenen.ad }));
+      return eklenen.kod;
     } catch (h) {
       basarisiz(h);
+      return null;
     }
   }
 

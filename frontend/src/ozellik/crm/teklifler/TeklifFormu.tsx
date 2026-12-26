@@ -1,0 +1,63 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
+import { UyariKutusu } from '@/katalog/UyariKutusu';
+import stiller from '../ortak/crm.module.css';
+import { FormSayfasi } from '../ortak/FormSayfasi';
+import { Bolum } from '../ortak/parcalar';
+import type { FormVerisi } from '../sorgular';
+import { hesapAciklamalari } from './hesapAciklamasi';
+import { TeklifHesabi } from './TeklifHesabi';
+import type { TeklifHesabiModeli } from './useTeklifHesabi';
+
+export interface TeklifFormuOzellikleri {
+  baslik: string;
+  soru: string;
+  geri: { adres: string; metin: string };
+  model: TeklifHesabiModeli & {
+    baslangic?: FormVerisi;
+    kaydet: (alanlar: FormVerisi) => Promise<void>;
+  };
+  gonderEtiketi: string;
+  /** Formun üstünde duran bilgi. */
+  bilgi?: ReactNode;
+}
+
+/** Teklif formu ve altındaki canlı hesap. Yeni teklif, düzenleme ve kopyalama bu formu kullanır. */
+export function TeklifFormu({
+  baslik,
+  soru,
+  geri,
+  model,
+  gonderEtiketi,
+  bilgi,
+}: TeklifFormuOzellikleri) {
+  const { t } = useTranslation();
+  return (
+    <FormSayfasi
+      baslik={baslik}
+      soru={soru}
+      geri={geri}
+      form="teklif"
+      baslangic={model.baslangic}
+      gonderEtiketi={gonderEtiketi}
+      gonder={model.kaydet}
+      onDegis={model.degis}
+      bilgi={bilgi}
+    >
+      <Bolum baslik={t('crm:teklif.onizlemeBasligi')}>
+        {/* Ekran okuyucu yalnız toplam cümlesini duyar. Tablo her tuşta yeniden okunmaz. */}
+        <p role="status" className={stiller.cumle}>
+          {model.toplamCumlesi ?? (model.hesapHatasi ? '' : t('crm:teklif.onizlemeBos'))}
+        </p>
+        {model.hesapHatasi ? <UyariKutusu>{model.hesapHatasi}</UyariKutusu> : null}
+        {model.hesap ? <TeklifHesabi hesap={model.hesap} /> : null}
+        {hesapAciklamalari(t, ORNEK_VERI_ETKIN).map((cumle) => (
+          <p key={cumle} className={stiller.ikincilCumle}>
+            {cumle}
+          </p>
+        ))}
+      </Bolum>
+    </FormSayfasi>
+  );
+}

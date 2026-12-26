@@ -160,6 +160,11 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
+    // Anlık bildirimin servis çalışanı. Derlenmez, tarayıcı dosyayı olduğu gibi çalıştırır.
+    files: ['public/anlik-servis.js'],
+    languageOptions: { globals: { ...globals.serviceworker } },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {
       globals: { ...globals.browser },
