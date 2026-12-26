@@ -36,7 +36,7 @@ SECENEK_EN_UZUN = 60
 HEDEF_ADLARI = OZEL_ALAN_HEDEF_ADLARI
 # Formların temel alanları. Özel alan kendi formunda bu adları alamaz.
 TEMEL_ALANLAR = {
-    "aday": {"ad", "kurum_adi", "telefon", "eposta", "kaynak", "ihtiyac", "sahip_kodu"},
+    "aday": {"ad", "kurum_adi", "telefon", "eposta", "kaynak", "ihtiyac", "sahip_kodu", "unvan", "sehir"},
     "firsat": {"ad", "kurum_kodu", "kisi_kodu", "tutar", "beklenen_kapanis", "ihtiyac", "sahip_kodu"},
     "kurum": {"ad", "sektor", "sehir", "ust_kurum_kodu"},
     "kisi": {"ad", "unvan", "telefon", "eposta", "kurum_kodu"},

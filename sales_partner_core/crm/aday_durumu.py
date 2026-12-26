@@ -141,6 +141,11 @@ def eski_gorevleri_kapat(d: Depo, a: dict, kapandi: bool, grup: str | None = Non
     - `grup` boşsa durumu eski uç ya da Frappe ekranı değiştirmiştir.
     - Randevudan önceki grubun durumu değiştiyse randevu yerinde kalır. Örneğin müşteri randevudan önce yeniden arandı.
     """
+    if kapandi:
+        from sales_partner_core.crm.hizli_kayit import gelecek_randevulari_iptal_et
+
+        # Kapanan kaydın ziyareti ve saatli araması da yapılmaz.
+        gelecek_randevulari_iptal_et(a["_ad"])
     randevu_suruyor = not kapandi and a["tanisma"] == "planlandi" and grup in RANDEVUDAN_ONCEKI_GRUPLAR
     # Sistem işi: aday yukarıda yazma izninden geçti. Görevleri durum seçimi açmıştı.
     for g in frappe.get_all(
@@ -166,7 +171,16 @@ def eski_gorevleri_kapat(d: Depo, a: dict, kapandi: bool, grup: str | None = Non
         bildirim.gorev_hatirlatmasini_kapat(g.sp_kod)
 
 
-def _gorev_ac(a: dict, baslik: str, gun: str, saat: str | None = None, grup: str | None = None) -> None:
+def _gorev_ac(
+    a: dict,
+    baslik: str,
+    gun: str,
+    saat: str | None = None,
+    grup: str | None = None,
+    randevu_turu: str | None = None,
+    durum_gorevi: bool = True,
+) -> None:
+    """Adaya görev açar. `durum_gorevi` yanlışsa görevi durum seçimi açmamıştır ve sonraki durum onu kapatmaz."""
     frappe.get_doc(
         {
             "doctype": "CRM Task",
@@ -176,8 +190,9 @@ def _gorev_ac(a: dict, baslik: str, gun: str, saat: str | None = None, grup: str
             "reference_doctype": "CRM Lead",
             "reference_docname": a["_ad"],
             "sp_hatirlatma": 1,
-            "sp_durum_gorevi": 1,
+            "sp_durum_gorevi": int(durum_gorevi),
             "sp_durum_grubu": grup,
+            "sp_randevu_turu": randevu_turu,
         }
     ).insert(ignore_permissions=True)
 
@@ -224,12 +239,13 @@ def _denetle(b: Baglam, a: dict, grup: str, durum: str) -> None:
         raise ApiHatasi(409, "durum-uygun-degil", "Bu aday fırsata dönüştü. Yalnız Abonelik durumunu değiştirebilirsiniz.")
 
 
-def durum_yaz(b: Baglam, kod: str, govde, musteri_randevusu: str | None = None, ek_bilgi: dict | None = None) -> dict:
+def durum_yaz(b: Baglam, kod: str, govde, musteri_randevusu: str | None = None, ek_bilgi: dict | None = None, randevu_turu: str | None = None) -> dict:
     """Adayın bir grubunda yeni durum seçer. Yanıt adayın güncel ayrıntısıdır.
 
     `musteri_randevusu` doluysa saati müşteri kendi bağlantısından seçmiştir: `randevu.py`. Değer, günün ve saatin
     yazısıdır. Geçmiş ve denetim kaydı o zaman işi temsilciye değil müşteriye yazar.
     `ek_bilgi` görüşmenin türünü, notunu ve takip gününü taşır: `gorusme_sonucu.py`. Hepsi aynı olaya yazılır.
+    `randevu_turu` doluysa açılan görev bir randevudur: `hizli_kayit.py`.
     """
     yazma_izni(b, "kayit")
     govde = kayitlar.nesne(govde)
@@ -272,7 +288,7 @@ def durum_yaz(b: Baglam, kod: str, govde, musteri_randevusu: str | None = None, 
         # Temsilcinin seçtiği gün, kendiliğinden bulunan günün yerine geçer.
         gorev = (gorev[0] if gorev else "Müşteriyi yeniden arayın.", takip)
     if gorev:
-        _gorev_ac(a, *gorev, grup=grup_kodu)
+        _gorev_ac(a, *gorev, grup=grup_kodu, randevu_turu=randevu_turu)
     if (grup_kodu, durum_kodu) == ("tanisma", "planlandi"):
         _yonetime_haber_ver(b, a, cevap)
     if musteri_randevusu:

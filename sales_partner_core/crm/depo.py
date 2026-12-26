@@ -262,6 +262,7 @@ class Depo:
             fields=[
                 "name", "sp_kod", "lead_name", "organization", "mobile_no", "email", "source", "status",
                 "converted", "lead_owner", "creation", "modified", "sp_son_temas", "sp_ihtiyac", "sp_ozel",
+                "job_title", "sp_sehir",
                 *(f"sp_{ad}" for ad in durum_gruplari.SAKLANANLAR),
             ],
             filters={"sp_kod": ("is", "set"), **suzgec},
@@ -287,6 +288,8 @@ class Depo:
                     "kayit_tarihi": gun(s.creation),
                     "son_temas_tarihi": gun(s.sp_son_temas),
                     "ihtiyac": s.sp_ihtiyac or None,
+                    "unvan": s.job_title or None,
+                    "sehir": s.sp_sehir or None,
                     "ozel": degerleri_oku(s.sp_ozel),
                     "surum": str(s.modified),
                 }
