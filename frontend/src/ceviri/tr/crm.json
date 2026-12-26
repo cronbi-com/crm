@@ -329,6 +329,10 @@
     "sorumluDegisti": "Satış temsilcisini değiştirdiniz.",
     "ihtiyac": "Adayın ihtiyacı şu: {{ihtiyac}}",
     "aramayin": "Müşteri aranmak istemiyor. Bu müşteriyi aramayın.",
+    "duzenle": "Adayı düzenleyin",
+    "duzenlendi": "Adayın bilgilerini değiştirdiniz.",
+    "benzerAciklama": "Yazdığınız telefon ya da e-posta bu kayıtlarda da var. Önce bu kayıtlara bakın.",
+    "yineDeKaydet": "Yine de kaydedin",
     "bilgi": {
       "kaynak": "Nereden geldi",
       "eksikler": "Adayın {{liste}} henüz yazılmadı.",
@@ -883,6 +887,8 @@
     "benzerBaslik": "Benzer kayıt var",
     "benzerAciklama": "Bu kayıtlar yeni adaya benziyor. Önce bu kayıtlara bakın.",
     "yineDeEkle": "Yine de yeni aday ekleyin",
+    "kaydetVeSurdur": "Kaydedin ve yeni aday ekleyin",
+    "eklendi": "“{{ad}}” adlı adayı eklediniz. Sıradaki adayı yazabilirsiniz.",
     "kaydiAcin": "{{ad}} kaydını açın"
   },
   "yeniFirsat": {

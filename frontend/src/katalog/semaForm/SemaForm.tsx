@@ -3,10 +3,11 @@ import type { SelectProps, SwitchProps } from 'antd';
 import trTR from 'antd/es/date-picker/locale/tr_TR';
 import dayjs, { type Dayjs } from 'dayjs';
 import 'dayjs/locale/tr';
-import { useCallback, useEffect, useId, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { alanHatasi, antdKurallari, type Ceviri } from './dogrulama';
+import { alanHatasi, antdKurallari, bosMu, type Ceviri } from './dogrulama';
 import { alanTuruBelirle } from './eslestirme';
+import { OneriBaglami, OneriliMetin, type SemaFormOnerileri } from './OneriliMetin';
 import {
   nesneMi,
   secenekEtiketi,
@@ -21,6 +22,11 @@ import { secenekSayisiniSay, useAcilirYerlesimi } from '@/katalog/MarkaliSecim/a
 import { TelefonGirisi } from '@/katalog/TelefonGirisi';
 import { sayiyiOku } from '@/uygulama/bicim';
 import { tanim } from './tanim';
+import { useListeAdi } from './useListeAdi';
+
+type EnAzBiri = NonNullable<JsonSema['x-en-az-biri']>;
+
+const ONERI_YOK: SemaFormOnerileri = {};
 
 /** Türkçede nokta binleri ayırır. `50.000` yazan kullanıcı elli bin demek ister. */
 const TURKCE_SAYI = { decimalSeparator: ',', parser: sayiyiOku };
@@ -59,6 +65,13 @@ export interface SemaFormOzellikleri {
    * Şemada olmayan alan adı atlanır. Hiçbir grupta olmayan alan `digerBasligi` altında çizilir.
    */
   gruplar?: readonly SemaFormGrubu[];
+  /** `x-oneri` taşıyan alanların önerileri. Verilmezse alan düz metin kutusu gibi çalışır. */
+  oneriler?: SemaFormOnerileri;
+  /**
+   * İkinci gönder düğmesi. Aynı formu gönderir, ama başka bir işi başlatır.
+   * Örneğin "Kaydedin ve yeni aday ekleyin". Enter tuşu her zaman ana düğmeyi çalıştırır.
+   */
+  ikinciGonder?: { etiket: string; onGonder: (veri: FormVerisi) => void };
   /** Gruplara girmeyen alanların başlığı. `gruplar` verilirse kullanılır. */
   digerBasligi?: string;
   /** Parçanın AI bağlamı: kayıt, konu, üretim ve izin verilen eylemler. */
@@ -145,11 +158,12 @@ interface AlanOzellikleri {
   yol: AlanYolu;
   zorunlu: boolean;
   t: Ceviri;
+  /** Bu alan ya da `alanlar` içindeki bir alan dolu olmalı. Hata bu alanın altında görünür. */
+  enAzBiri?: EnAzBiri;
 }
 
 /**
- * Seçim kutusu. antd açılan listeye ad vermez. Liste alanın başlığıyla adlandırılır.
- * Böylece ekran okuyucu listeyi adıyla okur. Form.Item kimliği ve değeri bu bileşene verir.
+ * Seçim kutusu. Açılan liste alanın başlığıyla adlandırılır. Form.Item kimliği ve değeri bu bileşene verir.
  */
 function SecimAlani({ baslik, onOpenChange, ...ozellikler }: SelectProps & { baslik?: string }) {
   const [acik, setAcik] = useState(false);
@@ -160,16 +174,7 @@ function SecimAlani({ baslik, onOpenChange, ...ozellikler }: SelectProps & { bas
     acik,
     secenekSayisiniSay(ozellikler.options),
   );
-  useEffect(() => {
-    if (!acik || !kimlik || !baslik) return undefined;
-    const adVer = () => {
-      const liste = document.getElementById(`${kimlik}_list`);
-      if (liste?.getAttribute('role') === 'listbox') liste.setAttribute('aria-label', baslik);
-    };
-    adVer();
-    const zamanlayici = window.setTimeout(adVer, 0);
-    return () => window.clearTimeout(zamanlayici);
-  }, [acik, kimlik, baslik]);
+  useListeAdi(kimlik, baslik, acik);
   return (
     <Select
       {...ozellikler}
@@ -244,6 +249,7 @@ function kontrolKur(sema: JsonSema, t: Ceviri): ReactElement {
     case 'cokSatir':
       return <Input.TextArea autoSize={{ minRows: 3, maxRows: 10 }} className={stiller.kontrol} />;
     default:
+      if (sema['x-oneri']) return <OneriliMetin kaynak={sema['x-oneri']} baslik={sema.title} />;
       return <Input className={stiller.kontrol} />;
   }
 }
@@ -344,7 +350,7 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
 }
 
 function Alan(ozellikler: AlanOzellikleri) {
-  const { ad, sema, yol, zorunlu, t } = ozellikler;
+  const { ad, sema, yol, zorunlu, t, enAzBiri } = ozellikler;
   const tur = alanTuruBelirle(sema);
   const form = Form.useFormInstance();
 
@@ -388,7 +394,22 @@ function Alan(ozellikler: AlanOzellikleri) {
       name={yol}
       label={sema.title ?? ad}
       extra={yardimMetni(sema)}
-      rules={antdKurallari(sema, zorunlu, t, kuralSemasi)}
+      dependencies={enAzBiri?.alanlar.map((kardes) => [...yol.slice(0, -1), kardes])}
+      rules={[
+        ...antdKurallari(sema, zorunlu, t, kuralSemasi),
+        ...(enAzBiri
+          ? [
+              {
+                validator: () =>
+                  enAzBiri.alanlar.every((kardes) =>
+                    bosMu(form.getFieldValue([...yol.slice(0, -1), kardes])),
+                  )
+                    ? Promise.reject(new Error(enAzBiri.mesaj))
+                    : Promise.resolve(),
+              },
+            ]
+          : []),
+      ]}
       valuePropName={tur === 'evetHayir' ? 'checked' : 'value'}
       getValueProps={tarihMi ? tarihDegeri : undefined}
       normalize={tarihMi ? tarihiYaz : undefined}
@@ -411,6 +432,7 @@ function NesneAlanlari({
   yalniz?: readonly string[];
 }) {
   const zorunlular = sema.required ?? [];
+  const enAzBiri = sema['x-en-az-biri'];
   const alanlar = siraliAlanlar(sema).filter(([ad]) => !yalniz || yalniz.includes(ad));
   return (
     <>
@@ -422,6 +444,7 @@ function NesneAlanlari({
           yol={[...yol, ad]}
           zorunlu={zorunlular.includes(ad)}
           t={t}
+          enAzBiri={enAzBiri?.alanlar[0] === ad ? enAzBiri : undefined}
         />
       ))}
     </>
@@ -478,6 +501,8 @@ export function SemaForm({
   gonderYeri = 'form',
   gruplar,
   digerBasligi,
+  oneriler = ONERI_YOK,
+  ikinciGonder,
   ai,
 }: SemaFormOzellikleri) {
   const { t: cevir } = useTranslation();
@@ -489,13 +514,14 @@ export function SemaForm({
     return nesneMi(deger) ? deger : {};
   }, [sema, baslangic]);
 
-  const gonder = useCallback(
-    (degerler: FormVerisi) => {
-      const temiz = bosDegerleriAt(degerler);
-      onGonder(nesneMi(temiz) ? temiz : {});
-    },
-    [onGonder],
-  );
+  // Formu hangi düğme gönderdi? antd bunu söylemez. İkinci düğme basılınca kendini yazar.
+  const ikinciMi = useRef(false);
+  const gonder = (degerler: FormVerisi) => {
+    const temiz = bosDegerleriAt(degerler);
+    const alici = ikinciMi.current && ikinciGonder ? ikinciGonder.onGonder : onGonder;
+    ikinciMi.current = false;
+    alici(nesneMi(temiz) ? temiz : {});
+  };
 
   /*
    * Gönderilmeyen formun özeti. Yalnız ekran okuyucu duyar: hatalar alanların altında zaten yazar.
@@ -525,9 +551,10 @@ export function SemaForm({
         setHataOzeti('');
         gonder(degerler);
       }}
-      onFinishFailed={({ errorFields }) =>
-        setHataOzeti(t('form:dogrulama.ozet', { sayi: errorFields.length }))
-      }
+      onFinishFailed={({ errorFields }) => {
+        ikinciMi.current = false;
+        setHataOzeti(t('form:dogrulama.ozet', { sayi: errorFields.length }));
+      }}
       scrollToFirstError={{ focus: true, block: 'center' }}
       onValuesChange={degisti}
       disabled={devreDisi}
@@ -548,16 +575,29 @@ export function SemaForm({
           {hataOzeti}
         </p>
       ) : null}
-      {gruplar ? (
-        <GrupluAlanlar sema={sema} gruplar={gruplar} digerBasligi={digerBasligi ?? ''} t={t} />
-      ) : (
-        <NesneAlanlari sema={sema} yol={[]} t={t} />
-      )}
+      <OneriBaglami.Provider value={oneriler}>
+        {gruplar ? (
+          <GrupluAlanlar sema={sema} gruplar={gruplar} digerBasligi={digerBasligi ?? ''} t={t} />
+        ) : (
+          <NesneAlanlari sema={sema} yol={[]} t={t} />
+        )}
+      </OneriBaglami.Provider>
       {gonderYeri === 'form' ? (
         <Form.Item className={stiller.gonderAlani}>
           <Button type="primary" htmlType="submit" className={stiller.gonder}>
             {gonderEtiketi}
           </Button>
+          {ikinciGonder ? (
+            <Button
+              htmlType="submit"
+              className={stiller.ikinciGonder}
+              onClick={() => {
+                ikinciMi.current = true;
+              }}
+            >
+              {ikinciGonder.etiket}
+            </Button>
+          ) : null}
         </Form.Item>
       ) : null}
     </Form>

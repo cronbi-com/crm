@@ -10,6 +10,7 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { useFormSemasiSorgusu, type FormAdi, type FormVerisi } from '../sorgular';
 import stiller from './crm.module.css';
 import { hataMesaji } from './model';
+import { useFormOnerileri } from './useFormOnerileri';
 
 export interface FormCekmecesiOzellikleri {
   acik: boolean;
@@ -22,8 +23,12 @@ export interface FormCekmecesiOzellikleri {
   baslangic?: FormVerisi;
   /** Gönder düğmesinin metni. Fiille biter. */
   gonderEtiketi: string;
-  /** Formu gönderir. Başarılı olursa çekmece kapanır. Hata olursa çekmece açık kalır. */
+  /**
+   * Formu gönderir. Başarılı olursa çekmece kapanır. Hata olursa çekmece açık kalır.
+   * `false` dönerse de açık kalır. Örneğin kullanıcının önce benzer kayıtlara bakması gerekir.
+   */
   gonder: (alanlar: FormVerisi) => Promise<unknown>;
+  /** Formun altındaki ek içerik. Örneğin benzer kayıt uyarısı. */
   children?: ReactNode;
 }
 
@@ -43,12 +48,14 @@ export function FormCekmecesi({
   baslangic,
   gonderEtiketi,
   gonder,
+  children,
 }: FormCekmecesiOzellikleri) {
   const { t } = useTranslation();
   const genis = useYerlesim() === 'masaustu';
   const sorgu = useFormSemasiSorgusu(form, acik);
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  const oneriler = useFormOnerileri(sorgu.data);
   const sema = jsonSemaMi(sorgu.data) ? sorgu.data : null;
   const formKimligi = `crm-${form}`;
 
@@ -57,8 +64,7 @@ export function FormCekmecesi({
     setBekliyor(true);
     setHata(null);
     try {
-      await gonder(alanlar);
-      kapat();
+      if ((await gonder(alanlar)) !== false) kapat();
     } catch (h) {
       setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
     } finally {
@@ -83,6 +89,7 @@ export function FormCekmecesi({
         baslangic={baslangic}
         onGonder={(alanlar) => void kaydet(alanlar)}
         gonderEtiketi={gonderEtiketi}
+        oneriler={oneriler}
         devreDisi={bekliyor}
         formKimligi={formKimligi}
         gonderYeri="disari"
@@ -125,6 +132,7 @@ export function FormCekmecesi({
       <div className={stiller.bolum}>
         {aciklama ? <p className={stiller.cumle}>{aciklama}</p> : null}
         {govde}
+        {children}
       </div>
     </Drawer>
   );

@@ -1429,8 +1429,8 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * Adayın durumunu ya da sorumlusunu değiştirir.
-     * @description Yalnız gönderilen alan değişir. Sorumluyu yalnız yönetim ekibi değiştirir. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
+     * Adayın bilgilerini, durumunu ya da sorumlusunu değiştirir.
+     * @description Sorumluyu yalnız yönetim ekibi değiştirir. Aranmak istemeyen adayın bilgilerini de yalnız yönetim ekibi değiştirir. Fırsata dönüşen aday düzenlenmez. Değişen telefon ya da e-posta başka kayıtta varsa sunucu onay ister. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
      */
     patch: operations['crmAdayGuncelle'];
     trace?: never;
@@ -1889,8 +1889,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Yeni kayda benzeyen kayıtları arar.
-     * @description E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez.
+     * Yeni ya da düzenlenen kayda benzeyen kayıtları arar.
+     * @description E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez ve değiştirmez.
      */
     post: operations['crmMukerrerDenetle'];
     delete?: never;
@@ -6105,7 +6105,7 @@ export interface components {
       kod: string;
       /** @description Adayın adı ve soyadı. */
       ad: string;
-      /** @description Adayın çalıştığı kurumun adı. */
+      /** @description Adayın çalıştığı kurumun adı. Kurum yazılmadıysa boş metindir. */
       kurum_adi: string;
       /** @description Adayın telefonu. Bilinmiyorsa boştur. */
       telefon: string | null;
@@ -6340,6 +6340,17 @@ export interface components {
     /** @description Bir adayın bilgisi, görevleri, notları, geçmişi ve önerileri. */
     CrmAdayAyrintisi: {
       aday: components['schemas']['CrmAday'];
+      /** @description `aday-duzenle` formunun ilk değerleri. Yalnız değeri olan alanlar gelir. Açık özel alanların ham değerleri de buradadır. */
+      form_degerleri: {
+        [key: string]: unknown;
+      };
+      /** @description Adayın bilgileri şu an değiştirilebilir mi? Kararı sunucu verir. */
+      duzenleme: {
+        /** @description Bilgiler değiştirilebiliyorsa doğrudur. */
+        acik: boolean;
+        /** @description Bilgiler değiştirilemiyorsa nedenini söyleyen cümle. */
+        cumle: string | null;
+      };
       /** @description Adaya bağlı görevler. */
       gorevler: components['schemas']['CrmGorev'][];
       /** @description Adaya yazılan notlar. Eski not önce gelir. */
@@ -6351,8 +6362,14 @@ export interface components {
       /** @description Bu kayda bağlı destek talepleri. Yalnız kullanıcının görebildiği talepler gelir. Destek kurulu değilse alan gelmez. */
       destek_talepleri?: components['schemas']['CrmTalep'][];
     };
-    /** @description Adayda değişecek bilgiler. Yalnız gönderilen alan değişir. */
+    /** @description Adayda değişecek bilgiler. Bir istek yalnız bir işi yapar: bilgileri, durumu ya da satış temsilcisini değiştirir. */
     CrmAdayGuncelleme: {
+      /** @description `aday-duzenle` formunun değerleri. Form bütün alanlarıyla gelir. Gelmeyen isteğe bağlı alan boşalır. */
+      alanlar?: {
+        [key: string]: unknown;
+      };
+      /** @description Kullanıcı benzer kaydı gördü ve değişikliği yine de kaydetmek istedi. */
+      mukerrer_onayi?: boolean;
       durum?: components['schemas']['CrmAdayDurumu'];
       /** @description Yeni sorumlunun kodu. Yalnız yönetim ekibi değiştirir. */
       sahip_kodu?: string;
@@ -6747,6 +6764,12 @@ export interface components {
       /** @description Kullanıcı benzer kaydı gördü ve yine de eklemek istedi. */
       mukerrer_onayi?: boolean;
     };
+    /** @description Benzer kayıt arama isteği. */
+    CrmMukerrerIstegi: {
+      alanlar: components['schemas']['CrmFormVerisi'];
+      /** @description Düzenlenen adayın kodu. Verilirse yalnız değişen telefon ve e-posta aranır. Aday kendisine benzer sayılmaz. */
+      aday_kodu?: string;
+    };
     /** @description Bir kayda görüşme ya da görev ekleme isteği. Alanlar formun şemasına uyar. */
     CrmKayitIstegi: {
       kayit_turu: components['schemas']['CrmKayitTuru'];
@@ -6795,7 +6818,9 @@ export interface components {
       | 'urun'
       | 'kurum-duzenle'
       | 'kisi-duzenle'
-      | 'ice-aktar-kayit';
+      | 'ice-aktar-kayit'
+      | 'aday-duzenle'
+      | 'donusum-kurumsuz';
     /** @description Adayı fırsata dönüştürme isteği. */
     CrmDonusumIstegi: {
       surum: components['schemas']['CrmSurum'];
@@ -12279,7 +12304,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['CrmYeniKayit'];
+        'application/json': components['schemas']['CrmMukerrerIstegi'];
       };
     };
     responses: {

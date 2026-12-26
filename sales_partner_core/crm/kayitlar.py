@@ -48,6 +48,10 @@ def surum_eski() -> ApiHatasi:
     return ApiHatasi(409, "surum-eski", "Bu kayıt siz bakarken değişti. Yeni hâline bakın ve yeniden deneyin.")
 
 
+def mukerrer_var() -> ApiHatasi:
+    return ApiHatasi(409, "mukerrer", "Benzer bir kayıt var. Önce o kaydı inceleyin.")
+
+
 def eslesme_yok() -> ApiHatasi:
     return ApiHatasi(409, "eslesme-yok", "Bu seçim Frappe CRM kayıtlarına bağlanmamış. Yöneticinize haber verin.")
 
@@ -512,9 +516,13 @@ def destek_alani(d: Depo, tur: str, kayit: dict) -> dict:
 
 
 def aday_ayrintisi(d: Depo, a: dict) -> dict:
+    from sales_partner_core.crm import aday_duzenle
+
     satir = aday_satiri(d, a)
     return {
         "aday": satir,
+        "form_degerleri": aday_duzenle.form_degerleri(d, a),
+        "duzenleme": aday_duzenle.duzenleme(d, a),
         "gorevler": kayit_gorevleri(d, "aday", a["kod"]),
         "notlar": kayit_notlari(d, "aday", a["kod"]),
         "hareketler": kayit_hareketleri(d, "aday", a["kod"]),
@@ -821,11 +829,18 @@ def kayit_alanlarini_dogrula(d: Depo, form: str, alanlar: dict) -> tuple[dict | 
     return semayla_dogrula(form_semasi(form, secenekler(d), d.ozel_gruplari), nesne(alanlar))
 
 
-def benzer_kayitlar(d: Depo, alanlar: dict) -> list[dict]:
-    """Yeni adaya benzeyen aday ve kişiler. Yalnız kullanıcının görebildiği kayıtlar döner."""
+def benzer_kayitlar(d: Depo, alanlar: dict, haric: str | None = None) -> list[dict]:
+    """Yeni adaya benzeyen aday ve kişiler. Yalnız kullanıcının görebildiği kayıtlar döner.
+
+    Ad, yalnız kurumla birlikte eşleşir. Kurumu yazılmamış iki adaşın aynı kişi olduğu bilinmez.
+    `haric` düzenlenen adayın kodudur. Aday kendisine benzemez.
+    """
     eposta = eposta_anahtari(metin(alanlar.get("eposta")))
     telefon = sade(metin(alanlar.get("telefon")))
-    ad_ve_kurum = f"{sade(metin(alanlar.get('ad')))}|{sade(metin(alanlar.get('kurum_adi')))}"
+    kurum = sade(metin(alanlar.get("kurum_adi")))
+    ad_ve_kurum = f"{sade(metin(alanlar.get('ad')))}|{kurum}" if kurum else None
+    if not (eposta or telefon or ad_ve_kurum):
+        return []
 
     def uyar(k: dict) -> bool:
         return bool((eposta and eposta_anahtari(k["eposta"]) == eposta) or (telefon and sade(k["telefon"]) == telefon))
@@ -835,10 +850,10 @@ def benzer_kayitlar(d: Depo, alanlar: dict) -> list[dict]:
             "kayit_turu": "aday",
             "kayit_kodu": a["kod"],
             "ad": a["ad"],
-            "aciklama": f"{a['kurum_adi']} adlı kurumdan bir aday.",
+            "aciklama": f"{a['kurum_adi']} adlı kurumdan bir aday." if a["kurum_adi"] else "Kurumu yazılmamış bir aday.",
         }
         for a in d.adaylar
-        if uyar(a) or f"{sade(a['ad'])}|{sade(a['kurum_adi'])}" == ad_ve_kurum
+        if a["kod"] != haric and (uyar(a) or (ad_ve_kurum and f"{sade(a['ad'])}|{sade(a['kurum_adi'])}" == ad_ve_kurum))
     ]
     kisiler = [
         {"kayit_turu": "kisi", "kayit_kodu": k["kod"], "ad": k["ad"], "aciklama": "Kişiler listesinde kayıtlı."}
@@ -846,6 +861,18 @@ def benzer_kayitlar(d: Depo, alanlar: dict) -> list[dict]:
         if uyar(k)
     ]
     return [*adaylar, *kisiler]
+
+
+def telefonu_dogrula(telefon: str | None) -> None:
+    """Frappe'nin telefon denetimi. Frappe ülke kodu olmayan numarayı kabul etmez."""
+    if not telefon:
+        return
+    try:
+        frappe.utils.validate_phone_number_with_country_code(telefon, "mobile_no")
+    except frappe.ValidationError:
+        # Frappe hatayı ileti kutusuna da yazar. Yanıt bu uygulamanın cümlesidir.
+        frappe.clear_messages()
+        raise ApiHatasi(400, "alan-gecersiz", "Telefon alanını düzeltin.") from None
 
 
 def aday_alanlarini_dogrula(d: Depo, gelen) -> tuple[dict | None, str | None]:
@@ -857,13 +884,10 @@ def aday_alanlarini_dogrula(d: Depo, gelen) -> tuple[dict | None, str | None]:
     alanlar, mesaj = semayla_dogrula(form_semasi("aday", secenekler(d), d.ozel_gruplari), nesne(gelen))
     if mesaj:
         return None, mesaj
-    if alanlar.get("telefon"):
-        try:
-            frappe.utils.validate_phone_number_with_country_code(alanlar["telefon"], "mobile_no")
-        except frappe.ValidationError:
-            # Frappe hatayı ileti kutusuna da yazar. Yanıt bu uygulamanın cümlesidir.
-            frappe.clear_messages()
-            return None, "Telefon alanını düzeltin."
+    try:
+        telefonu_dogrula(alanlar.get("telefon"))
+    except ApiHatasi as hata:
+        return None, hata.mesaj
     return alanlar, None
 
 
@@ -876,14 +900,14 @@ def aday_kurumu_bag_mi() -> bool:
     return bool(alan) and alan.fieldtype == "Link"
 
 
-def aday_kurumu(d: Depo, ad: str, sahip: str) -> str:
-    """Adayın kurum alanına yazılacak değer.
+def aday_kurumu(d: Depo, ad: str | None, sahip: str) -> str | None:
+    """Adayın kurum alanına yazılacak değer. Kurum yazılmadıysa alan boş kalır.
 
     Alan düz metinse ad olduğu gibi yazılır. Alan bağsa kurum kaydı gerekir:
     önce sorumlunun kurumu, sonra kullanıcının görebildiği aynı adlı kurum aranır. İkisi de yoksa kurum açılır.
     """
-    if not aday_kurumu_bag_mi():
-        return ad
+    if not ad or not aday_kurumu_bag_mi():
+        return ad or None
     ayni = [k for k in d.kurumlar if sade(k["ad"]) == sade(ad)]
     ayni.sort(key=lambda k: k["_sahip"] != sahip)
     return ayni[0]["_ad"] if ayni else yeni_kurum(ad, sahip, d.kisi_rehberi.kod(sahip))
@@ -908,7 +932,7 @@ def aday_olustur(d: Depo, alanlar: dict):
             "doctype": "CRM Lead",
             "first_name": ilk_ad,
             "last_name": soyad,
-            "organization": aday_kurumu(d, alanlar["kurum_adi"], sahip),
+            "organization": aday_kurumu(d, alanlar.get("kurum_adi"), sahip),
             "mobile_no": alanlar.get("telefon"),
             "email": alanlar.get("eposta"),
             "source": kaynak,
@@ -935,7 +959,7 @@ def aday_ekle(b: Baglam, govde) -> dict:
     if mesaj:
         raise ApiHatasi(400, "alan-gecersiz", mesaj)
     if govde.get("mukerrer_onayi") is not True and benzer_kayitlar(d, alanlar):
-        raise ApiHatasi(409, "mukerrer", "Benzer bir kayıt var. Önce o kaydı inceleyin.")
+        raise mukerrer_var()
     belge = aday_olustur(d, alanlar)
     denetim_yaz(
         b, "kayit-ekleme", f"“{alanlar['ad']}” adlı aday kaydını ekledi.", {"kod": belge.sp_kod, "ad": alanlar["ad"]}
@@ -960,8 +984,11 @@ def genel_durumu_yaz(d: Depo, belge, durum: str, not_: str) -> None:
 def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
     yazma_izni(b, "kayit")
     govde = nesne(govde)
+    from sales_partner_core.crm import aday_durumu, aday_duzenle
+
+    if govde.get("alanlar") is not None:
+        return aday_duzenle.duzenle(b, kod, govde)
     d = Depo(b)
-    from sales_partner_core.crm import aday_durumu
 
     a = bul_ya_da_404(d, "aday", kod)
     durum = govde.get("durum")
@@ -1013,7 +1040,10 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
 
 
 def aday_donustur(b: Baglam, kod: str, govde) -> dict:
-    """Adayı fırsata dönüştürür. İşi Frappe CRM'in kendi dönüştürme işlevi yapar."""
+    """Adayı fırsata dönüştürür. İşi Frappe CRM'in kendi dönüştürme işlevi yapar.
+
+    Fırsat bir kuruma bağlıdır. Adayın kurumu yoksa form kurumu sorar ve kurum adaya da yazılır.
+    """
     from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
 
     yazma_izni(b, "kayit")
@@ -1022,8 +1052,12 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
     a = bul_ya_da_404(d, "aday", kod)
     if a["durum"] in ("donustu", "kayip") or a["arama"] == "aramayin":
         raise ApiHatasi(409, "durum-uygun-degil", "Bu aday fırsata dönüştürülemez.")
-    alanlar = formu_dogrula(d, "donusum", govde.get("alanlar"))
+    alanlar = formu_dogrula(d, "donusum" if a["kurum_adi"] else "donusum-kurumsuz", govde.get("alanlar"))
     belge = kilitli_belge("CRM Lead", a["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(a["_sahip"]))
+    if not a["kurum_adi"]:
+        a = {**a, "kurum_adi": aday_kurumu(d, alanlar["kurum_adi"], a["_sahip"])}
+        belge.organization = a["kurum_adi"]
+        belge.save()
     ilk_asama = d.asama_haritasi["gorusme"]["_ad"]
     if not ilk_asama:
         raise eslesme_yok()

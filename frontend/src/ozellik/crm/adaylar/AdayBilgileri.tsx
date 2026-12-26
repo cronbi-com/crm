@@ -32,6 +32,7 @@ export function AdayBilgileri({
   telefon,
   eposta,
   temsilciGoster,
+  children,
 }: {
   aday: Aday;
   /** `tel:` ve `mailto:` bağlantıları. `null` ise değer düz yazı kalır. */
@@ -39,6 +40,8 @@ export function AdayBilgileri({
   eposta: string | null;
   /** Satış temsilcisi ayrı bir seçim kutusunda duruyorsa yanlıştır. */
   temsilciGoster: boolean;
+  /** Bilgilerin altındaki işlem. Örneğin "Adayı düzenleyin" düğmesi. */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const bagla = (adres: string | null, yazi: string): ReactNode =>
@@ -97,6 +100,7 @@ export function AdayBilgileri({
           </p>
         ) : null}
       </div>
+      {children}
     </Bolum>
   );
 }

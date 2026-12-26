@@ -9,6 +9,7 @@ import stiller from './crm.module.css';
 import { IzinBilgisi } from './IzinBilgisi';
 import { hataMesaji } from './model';
 import { GeriBaglantisi } from './parcalar';
+import { useFormOnerileri } from './useFormOnerileri';
 import { useIzinler } from './useIzinler';
 
 export interface FormSayfasiOzellikleri {
@@ -19,8 +20,14 @@ export interface FormSayfasiOzellikleri {
   gonderEtiketi: string;
   /** Formu gönderir. Sayfa başarıdan sonra kendi yönlendirmesini yapar. */
   gonder: (alanlar: FormVerisi) => Promise<unknown>;
+  /** İkinci düğme aynı formu başka bir iş için gönderir. Örneğin "Kaydedin ve yeni aday ekleyin". */
+  ikinciGonder?: { etiket: string; gonder: (alanlar: FormVerisi) => Promise<unknown> };
   /** Formun ilk değerleri. */
   baslangic?: FormVerisi;
+  /** Değer değişince form baştan kurulur. Sayfa arka arkaya kayıt ekliyorsa kullanılır. */
+  formSirasi?: number;
+  /** Formun üstündeki sonuç. Örneğin az önce eklenen kayıt. */
+  sonuc?: ReactNode;
   /** Her değişiklikte formun canlı değeri. Değer doğrulanmamıştır. */
   onDegis?: (alanlar: FormVerisi) => void;
   /** Formun altındaki ek içerik. Örneğin benzer kayıt uyarısı. */
@@ -38,7 +45,10 @@ export function FormSayfasi({
   form,
   gonderEtiketi,
   gonder,
+  ikinciGonder,
   baslangic,
+  formSirasi = 0,
+  sonuc,
   onDegis,
   children,
 }: FormSayfasiOzellikleri) {
@@ -48,14 +58,15 @@ export function FormSayfasi({
   const sorgu = useFormSemasiSorgusu(form, izin.yazabilir);
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  const oneriler = useFormOnerileri(sorgu.data);
   const sema = jsonSemaMi(sorgu.data) ? sorgu.data : null;
 
-  async function kaydet(alanlar: FormVerisi) {
+  async function kaydet(alanlar: FormVerisi, isle = gonder) {
     if (bekliyor) return;
     setBekliyor(true);
     setHata(null);
     try {
-      await gonder(alanlar);
+      await isle(alanlar);
     } catch (h) {
       setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
     } finally {
@@ -74,11 +85,21 @@ export function FormSayfasi({
     govde = (
       <section className={stiller.yuzey} aria-label={baslik}>
         <SemaForm
+          key={formSirasi}
           sema={sema}
           baslangic={baslangic}
           onDegis={onDegis}
           onGonder={(alanlar) => void kaydet(alanlar)}
           gonderEtiketi={gonderEtiketi}
+          oneriler={oneriler}
+          ikinciGonder={
+            ikinciGonder
+              ? {
+                  etiket: ikinciGonder.etiket,
+                  onGonder: (alanlar) => void kaydet(alanlar, ikinciGonder.gonder),
+                }
+              : undefined
+          }
           devreDisi={bekliyor}
           formKimligi={`crm-${form}`}
         />
@@ -94,6 +115,7 @@ export function FormSayfasi({
         ust={<GeriBaglantisi adres={geri.adres} metin={geri.metin} />}
       />
       <div className={stiller.kayit}>
+        {sonuc}
         {govde}
         {hata ? (
           <p className={stiller.hataSatiri} role="alert">

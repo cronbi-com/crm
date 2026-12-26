@@ -104,6 +104,12 @@ import { ornekProje } from './oturumDurumu';
 import type { Proje, Rol, Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import type { ListeAdi } from '../crmListeIslemleri';
+import {
+  adayDuzenle,
+  adayDuzenlemesi,
+  adayFormDegerleri,
+  degisenBenzerler,
+} from './crmAdayDuzenle';
 import { listeninOzeti, listeyiSuz, ozelAlanHedefi } from './crmListeAlanlari';
 import { aramaOku, aramayaUyar, sayfala, sayfaOku } from './crmSayfalama';
 import {
@@ -595,7 +601,7 @@ function ozelAlanlar(hedef: OzelAlanHedefi, ozel: OzelDegerler = {}): Sema<'CrmO
 }
 
 /** Açık özel alanların ham değerleri. Düzenleme formu bu değerlerle açılır. */
-function ozelHamDegerler(hedef: OzelAlanHedefi, ozel: OzelDegerler = {}): OzelDegerler {
+export function ozelHamDegerler(hedef: OzelAlanHedefi, ozel: OzelDegerler = {}): OzelDegerler {
   const ham: OzelDegerler = {};
   for (const { anahtar } of etkinOzelAlanlar(hedef)) {
     const deger = ozel[anahtar];
@@ -1246,6 +1252,8 @@ function firsatOnerileri(f: FirsatKaydi): Sema<'CrmOneri'>[] {
 function adayAyrintisi(b: Baglam, a: AdayKaydi): Sema<'CrmAdayAyrintisi'> {
   return {
     aday: adaySatiri(a),
+    form_degerleri: adayFormDegerleri(a),
+    duzenleme: adayDuzenlemesi(b, a),
     destek_talepleri: talepBulucu(b, 'aday', a.kod),
     gorevler: kayitGorevleri(b, 'aday', a.kod),
     notlar: kayitNotlari(b, 'aday', a.kod),
@@ -1311,13 +1319,13 @@ async function govdeOku(request: Request): Promise<Alanlar | null> {
   return typeof govde === 'object' && govde !== null ? (govde as Alanlar) : null;
 }
 
-function nesne(deger: unknown): Alanlar {
+export function nesne(deger: unknown): Alanlar {
   return typeof deger === 'object' && deger !== null && !Array.isArray(deger)
     ? (deger as Alanlar)
     : {};
 }
 
-function metin(deger: unknown): string | null {
+export function metin(deger: unknown): string | null {
   return typeof deger === 'string' && deger.trim().length > 0 ? deger.trim() : null;
 }
 
@@ -1349,34 +1357,45 @@ export function secenekler(b: Baglam) {
 }
 
 /** Formun şemasını kurar ve gelen alanları doğrular. */
-function formuDogrula(b: Baglam, form: FormAdi, alanlar: unknown) {
+export function formuDogrula(b: Baglam, form: FormAdi, alanlar: unknown) {
   return semaylaDogrula(formSemasi(form, secenekler(b)), nesne(alanlar));
 }
 
 /** Karşılaştırma için sadeleştirir: küçük harf, boşluksuz, şirket eki ve noktalama olmadan. */
-function sade(deger: string | null | undefined): string {
+export function sade(deger: string | null | undefined): string {
   return (deger ?? '')
     .toLocaleLowerCase('tr')
     .replace(/(^|\s)(a\.?\s?ş\.?|ltd\.?\s?şti\.?)(?=\s|$)/g, ' ')
     .replace(/[^\p{L}\p{N}@+]/gu, '');
 }
 
-/** Yeni adaya benzeyen aday ve kişiler. Yalnız kullanıcının görebildiği kayıtlar döner. */
-export function benzerKayitlar(b: Baglam, alanlar: Alanlar): Sema<'CrmMukerrerKaydi'>[] {
+/**
+ * Yeni adaya benzeyen aday ve kişiler. Yalnız kullanıcının görebildiği kayıtlar döner.
+ * Ad, yalnız kurumla birlikte eşleşir. `haric` düzenlenen adayın kodudur.
+ */
+export function benzerKayitlar(
+  b: Baglam,
+  alanlar: Alanlar,
+  haric?: string,
+): Sema<'CrmMukerrerKaydi'>[] {
   const eposta = sade(metin(alanlar.eposta));
   const telefon = sade(metin(alanlar.telefon));
-  const adVeKurum = `${sade(metin(alanlar.ad))}|${sade(metin(alanlar.kurum_adi))}`;
+  const kurum = sade(metin(alanlar.kurum_adi));
+  const adVeKurum = `${sade(metin(alanlar.ad))}|${kurum}`;
   const uyar = (k: { eposta: string | null; telefon: string | null }) =>
     (eposta.length > 0 && sade(k.eposta) === eposta) ||
     (telefon.length > 0 && sade(k.telefon) === telefon);
   const adaylar = depo.adaylar
     .filter((a) => gorebilir(b, a.sahip_kodu))
-    .filter((a) => uyar(a) || `${sade(a.ad)}|${sade(a.kurum_adi)}` === adVeKurum)
+    .filter((a) => a.kod !== haric)
+    .filter((a) => uyar(a) || (kurum && `${sade(a.ad)}|${sade(a.kurum_adi)}` === adVeKurum))
     .map((a) => ({
       kayit_turu: 'aday' as const,
       kayit_kodu: a.kod,
       ad: a.ad,
-      aciklama: `${a.kurum_adi} adlı kurumdan bir aday.`,
+      aciklama: a.kurum_adi
+        ? `${a.kurum_adi} adlı kurumdan bir aday.`
+        : 'Kurumu yazılmamış bir aday.',
     }));
   const kisiler = depo.kisiler
     .filter((k) => gorebilir(b, k.sahip_kodu))
@@ -1542,7 +1561,7 @@ export function adayOlustur(b: Baglam, alanlar: Alanlar): AdayKaydi {
       depo.adaylar.map((a) => a.kod),
     ),
     ad: String(alanlar.ad),
-    kurum_adi: String(alanlar.kurum_adi),
+    kurum_adi: metin(alanlar.kurum_adi) ?? '',
     telefon: metin(alanlar.telefon),
     eposta: metin(alanlar.eposta),
     kaynak: alanlar.kaynak as AdayKaydi['kaynak'],
@@ -1917,6 +1936,9 @@ export const crmIsleyicileri: HttpHandler[] = [
     const a = depo.adaylar.find((x) => x.kod === String(params.kod));
     if (!a || !gorebilir(b, a.sahip_kodu)) return HATALAR.kayitYok();
     const govde = await govdeOku(request);
+    if (govde?.alanlar !== undefined) {
+      return adayDuzenle(b, a, govde) ?? yanit(adayAyrintisi(b, a));
+    }
     const durum = govde?.durum;
     const sahip = govde?.sahip_kodu;
     if (durum === undefined && sahip === undefined) {
@@ -2002,9 +2024,12 @@ export const crmIsleyicileri: HttpHandler[] = [
       return hata(409, 'durum-uygun-degil', 'Bu aday fırsata dönüştürülemez.');
     }
     const govde = await govdeOku(request);
-    const sonuc = formuDogrula(b, 'donusum', govde?.alanlar);
+    // Fırsat bir kuruma bağlıdır. Adayın kurumu yoksa form kurumu sorar.
+    const form = a.kurum_adi ? 'donusum' : 'donusum-kurumsuz';
+    const sonuc = formuDogrula(b, form, govde?.alanlar);
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
     if (govde?.surum !== a.surum) return SURUM_ESKI();
+    a.kurum_adi ||= String(sonuc.alanlar.kurum_adi);
 
     // Aynı adlı kurum varsa o kurum kullanılır. Yoksa yeni kurum açılır.
     let kurum = depo.kurumlar.find(
@@ -2464,8 +2489,13 @@ export const crmIsleyicileri: HttpHandler[] = [
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
+    const alanlar = nesne(govde?.alanlar);
+    const kod = govde?.aday_kodu;
+    const aday = kod === undefined ? null : depo.adaylar.find((a) => a.kod === kod);
+    // Düzenlenen adayda yalnız değişen telefon ve e-posta aranır.
+    if (kod !== undefined && (!aday || !gorebilir(b, aday.sahip_kodu))) return HATALAR.kayitYok();
     return yanit({
-      eslesmeler: benzerKayitlar(b, nesne(govde?.alanlar)),
+      eslesmeler: aday ? degisenBenzerler(b, aday, alanlar) : benzerKayitlar(b, alanlar),
     } satisfies Sema<'CrmMukerrerYaniti'>);
   }),
 

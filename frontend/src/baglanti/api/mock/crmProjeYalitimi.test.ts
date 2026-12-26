@@ -561,7 +561,15 @@ describe('proje yalıtımı: kullanıcılar ve kullanıcı sınırı', () => {
   it('yönetim ekibi adayı yalnız kendi projesinin ortağına yazar', async () => {
     const adayEkle = (ad: string, sahip_kodu: string) =>
       api.POST('/crm/adaylar', {
-        body: { alanlar: { ad, kurum_adi: `${ad} Ltd.`, kaynak: 'fuar', sahip_kodu } },
+        body: {
+          alanlar: {
+            ad,
+            kurum_adi: `${ad} Ltd.`,
+            kaynak: 'fuar',
+            eposta: 'yeni@ornek.test',
+            sahip_kodu,
+          },
+        },
       });
     const adaylar = async () =>
       ((await api.GET('/crm/adaylar')).data?.adaylar ?? []).map((a) => a.ad);

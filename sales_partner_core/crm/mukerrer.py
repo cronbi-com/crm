@@ -10,15 +10,20 @@ import frappe
 from frappe.model.rename_doc import rename_doc
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
-from sales_partner_core.crm import denetim
+from sales_partner_core.crm import aday_duzenle, denetim
 from sales_partner_core.crm.depo import Depo, sade
-from sales_partner_core.crm.kayitlar import benzer_kayitlar, gorunen_ad, nesne
+from sales_partner_core.crm.kayitlar import benzer_kayitlar, bul_ya_da_404, gorunen_ad, nesne
 from sales_partner_core.crm.sabitler import TABLOLAR
 from sales_partner_core.crm.yetki import yazma_izni
 
 
 def mukerrer_denetimi(b: Baglam, govde) -> dict:
-    return {"eslesmeler": benzer_kayitlar(Depo(b), nesne(nesne(govde).get("alanlar")))}
+    """Forma benzeyen kayıtlar. `aday_kodu` düzenlenen adaydır. O zaman yalnız değişen telefon ve e-posta aranır."""
+    govde = nesne(govde)
+    d, alanlar = Depo(b), nesne(govde.get("alanlar"))
+    if govde.get("aday_kodu") is not None:
+        return {"eslesmeler": aday_duzenle.benzerler(d, bul_ya_da_404(d, "aday", govde["aday_kodu"]), alanlar)}
+    return {"eslesmeler": benzer_kayitlar(d, alanlar)}
 
 
 def ayni_olanlar(kayitlar: list[dict], anahtar) -> list[list[dict]]:

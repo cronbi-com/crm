@@ -231,10 +231,11 @@ aday:
     operationId: crmAdayGuncelle
     tags:
       - crm
-    summary: Adayın durumunu ya da sorumlusunu değiştirir.
+    summary: Adayın bilgilerini, durumunu ya da sorumlusunu değiştirir.
     description: >-
-      Yalnız gönderilen alan değişir. Sorumluyu yalnız yönetim ekibi değiştirir. Sürüm eskiyse
-      sunucu 409 döner ve kayıt değişmez.
+      Sorumluyu yalnız yönetim ekibi değiştirir. Aranmak istemeyen adayın bilgilerini de yalnız
+      yönetim ekibi değiştirir. Fırsata dönüşen aday düzenlenmez. Değişen telefon ya da e-posta
+      başka kayıtta varsa sunucu onay ister. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -1112,8 +1113,8 @@ mukerrer_denetimi:
     operationId: crmMukerrerDenetle
     tags:
       - crm
-    summary: Yeni kayda benzeyen kayıtları arar.
-    description: E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez.
+    summary: Yeni ya da düzenlenen kayda benzeyen kayıtları arar.
+    description: E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez ve değiştirmez.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -1122,7 +1123,7 @@ mukerrer_denetimi:
       content:
         application/json:
           schema:
-            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayit
+            $ref: ../openapi.yaml#/components/schemas/CrmMukerrerIstegi
     responses:
       '200':
         description: Başarılı yanıt.

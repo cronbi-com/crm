@@ -25,6 +25,7 @@ import { NotGunlugu } from '../ortak/NotGunlugu';
 import { Bolum, Iletisim, IsBilgisi } from '../ortak/parcalar';
 import type { Aday } from '../sorgular';
 import { AdayBilgileri } from './AdayBilgileri';
+import { AdayDuzenle } from './AdayDuzenle';
 import { DurumSecici } from './DurumSecici';
 import { useAday, type AdayModeli } from './useAday';
 import { useRandevuBaglantisi, type RandevuBaglantisiModeli } from './useRandevuBaglantisi';
@@ -95,7 +96,9 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
               telefon={model.aramayin ? null : model.telefon}
               eposta={model.aramayin ? null : model.eposta}
               temsilciGoster={!temsilciSecilir}
-            />
+            >
+              <AdayDuzenle model={model} aday={aday} />
+            </AdayBilgileri>
 
             {temsilciSecilir ? (
               <Bolum baslik={t('crm:alan.sorumlu')}>
@@ -205,7 +208,8 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
           acik={donusumAcik}
           kapat={() => setDonusumAcik(false)}
           baslik={t('crm:islem.donusturBasligi')}
-          form="donusum"
+          // Fırsat bir kuruma bağlıdır. Kurumu yazılmamış adayda form kurumu da sorar.
+          form={aday.kurum_adi ? 'donusum' : 'donusum-kurumsuz'}
           baslangic={{ firsat_adi: aday.kurum_adi || aday.ad }}
           gonderEtiketi={t('crm:islem.donusturKaydet')}
           gonder={async (alanlar) => {

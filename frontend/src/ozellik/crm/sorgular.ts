@@ -67,7 +67,7 @@ export type EpostaOnizleme = Sema<'CrmEpostaOnizleme'>;
 export type EpostaAyarlari = Sema<'CrmEpostaAyarlari'>;
 export type EpostaSinama = Sema<'CrmEpostaSinama'>;
 
-function dolu<T>(veri: T | undefined): T {
+export function dolu<T>(veri: T | undefined): T {
   if (veri === undefined) throw new Error('Sunucu boş yanıt döndü.');
   return veri;
 }
@@ -414,7 +414,7 @@ export function useGorevGrubaTasi() {
 }
 
 /** Yazma bitince bütün CRM sorgularını yeniler. Hata olsa da yeniler. Böylece eski sürüm kalmaz. */
-function crmYenile(istemci: QueryClient) {
+export function crmYenile(istemci: QueryClient) {
   return istemci.invalidateQueries({ queryKey: sorguAnahtari.crm() });
 }
 
@@ -513,8 +513,8 @@ export function useAdayEkle() {
 /** Yeni kayda benzeyen kayıtları sorar. Kayıt eklemez. */
 export function useMukerrerDenetimi() {
   return useMutation({
-    mutationFn: async (alanlar: FormVerisi): Promise<MukerrerKaydi[]> => {
-      const { data } = await api.POST('/crm/mukerrer-denetimi', { body: { alanlar } });
+    mutationFn: async (istek: Sema<'CrmMukerrerIstegi'>): Promise<MukerrerKaydi[]> => {
+      const { data } = await api.POST('/crm/mukerrer-denetimi', { body: istek });
       return dolu(data).eslesmeler;
     },
   });

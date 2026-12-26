@@ -16,3 +16,4 @@ export {
   type SemaBicimi,
   type SemaTuru,
 } from './sema';
+export type { SemaFormOnerileri } from './OneriliMetin';

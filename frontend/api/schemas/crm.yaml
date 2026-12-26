@@ -81,7 +81,7 @@ CrmAday:
       description: Adayın adı ve soyadı.
     kurum_adi:
       type: string
-      description: Adayın çalıştığı kurumun adı.
+      description: Adayın çalıştığı kurumun adı. Kurum yazılmadıysa boş metindir.
     telefon:
       type:
         - string
@@ -526,6 +526,8 @@ CrmAdayAyrintisi:
   description: Bir adayın bilgisi, görevleri, notları, geçmişi ve önerileri.
   required:
     - aday
+    - form_degerleri
+    - duzenleme
     - gorevler
     - notlar
     - hareketler
@@ -533,6 +535,27 @@ CrmAdayAyrintisi:
   properties:
     aday:
       $ref: ../openapi.yaml#/components/schemas/CrmAday
+    form_degerleri:
+      type: object
+      description: >-
+        `aday-duzenle` formunun ilk değerleri. Yalnız değeri olan alanlar gelir. Açık özel alanların
+        ham değerleri de buradadır.
+      additionalProperties: true
+    duzenleme:
+      type: object
+      description: Adayın bilgileri şu an değiştirilebilir mi? Kararı sunucu verir.
+      required:
+        - acik
+        - cumle
+      properties:
+        acik:
+          type: boolean
+          description: Bilgiler değiştirilebiliyorsa doğrudur.
+        cumle:
+          type:
+            - string
+            - 'null'
+          description: Bilgiler değiştirilemiyorsa nedenini söyleyen cümle.
     gorevler:
       type: array
       description: Adaya bağlı görevler.
@@ -562,10 +585,21 @@ CrmAdayAyrintisi:
         $ref: ../openapi.yaml#/components/schemas/CrmTalep
 CrmAdayGuncelleme:
   type: object
-  description: Adayda değişecek bilgiler. Yalnız gönderilen alan değişir.
+  description: >-
+    Adayda değişecek bilgiler. Bir istek yalnız bir işi yapar: bilgileri, durumu ya da satış
+    temsilcisini değiştirir.
   required:
     - surum
   properties:
+    alanlar:
+      type: object
+      description: >-
+        `aday-duzenle` formunun değerleri. Form bütün alanlarıyla gelir. Gelmeyen isteğe bağlı alan
+        boşalır.
+      additionalProperties: true
+    mukerrer_onayi:
+      type: boolean
+      description: Kullanıcı benzer kaydı gördü ve değişikliği yine de kaydetmek istedi.
     durum:
       $ref: ../openapi.yaml#/components/schemas/CrmAdayDurumu
     sahip_kodu:
@@ -1479,6 +1513,19 @@ CrmYeniKayit:
     mukerrer_onayi:
       type: boolean
       description: Kullanıcı benzer kaydı gördü ve yine de eklemek istedi.
+CrmMukerrerIstegi:
+  type: object
+  description: Benzer kayıt arama isteği.
+  required:
+    - alanlar
+  properties:
+    alanlar:
+      $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+    aday_kodu:
+      type: string
+      description: >-
+        Düzenlenen adayın kodu. Verilirse yalnız değişen telefon ve e-posta aranır. Aday kendisine
+        benzer sayılmaz.
 CrmKayitIstegi:
   type: object
   description: Bir kayda görüşme ya da görev ekleme isteği. Alanlar formun şemasına uyar.
@@ -1547,6 +1594,8 @@ CrmFormAdi:
     - kurum-duzenle
     - kisi-duzenle
     - ice-aktar-kayit
+    - aday-duzenle
+    - donusum-kurumsuz
 CrmDonusumIstegi:
   type: object
   description: Adayı fırsata dönüştürme isteği.

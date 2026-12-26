@@ -76,6 +76,12 @@ export function useAday(kod: string) {
     );
   }
 
+  /** Adayın bilgilerini değiştirir. Hata olursa form açık kalır ve cümle orada görünür. */
+  async function duzenle(alanlar: FormVerisi, onay: boolean): Promise<void> {
+    if (!aday) throw new Error('Aday yok.');
+    await guncelle.mutateAsync({ alanlar, mukerrer_onayi: onay, surum: aday.surum });
+  }
+
   /** Adayı fırsata dönüştürür. Açılan fırsatın kodunu döner. */
   async function donustur(alanlar: FormVerisi): Promise<string> {
     if (!aday) throw new Error('Aday yok.');
@@ -110,8 +116,12 @@ export function useAday(kod: string) {
     hareketler: ayrinti?.hareketler ?? [],
     oneriler: ayrinti?.oneriler ?? [],
     sorumlular: sorumlular.data ?? [],
+    /** Bilgiler değiştirilebilir mi? Kararı ve cümleyi sunucu verir. */
+    duzenleme: ayrinti?.duzenleme ?? null,
+    duzenlemeDegerleri: ayrinti?.form_degerleri,
     durumDegistir,
     sorumluDegistir,
+    duzenle,
     donustur,
     durumBekliyor: guncelle.isPending,
     durumSonucu,

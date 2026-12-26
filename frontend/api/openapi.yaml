@@ -1001,6 +1001,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmFormVerisi
     CrmYeniKayit:
       $ref: ./schemas/crm.yaml#/CrmYeniKayit
+    CrmMukerrerIstegi:
+      $ref: ./schemas/crm.yaml#/CrmMukerrerIstegi
     CrmKayitIstegi:
       $ref: ./schemas/crm.yaml#/CrmKayitIstegi
     CrmSecenek:

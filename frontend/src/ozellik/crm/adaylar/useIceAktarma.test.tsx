@@ -63,7 +63,7 @@ describe('useIceAktarma', () => {
     await act(() =>
       ilk.dosyaSec(
         dosya(
-          'Ad;Kurum;Çalışan sayısı;İlgilendiği paket\r\nDeniz Aktaş;Aktaş Züccaciye;12,5;mağaza\r\nMurat Kaya;Kaya Hırdavat;on iki;\r\nEce Tan;Tan Bordro;;',
+          'Ad;Kurum;E-posta;Çalışan sayısı;İlgilendiği paket\r\nDeniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;12,5;mağaza\r\nMurat Kaya;Kaya Hırdavat;murat@kaya.test;on iki;\r\nEce Tan;Tan Bordro;ece@tan.test;;',
         ),
       ),
     );
