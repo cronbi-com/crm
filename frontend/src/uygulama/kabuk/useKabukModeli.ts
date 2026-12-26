@@ -49,8 +49,7 @@ export function useKabukModeli(): KabukModeli {
   const telefonda = useYerlesim() === 'telefon';
   const rol: Rol = oturum?.aktifRol ?? 'ortak';
   const cevir = useMemo(() => (anahtar: string) => t(anahtar), [t]);
-  // Oturum yanıtında "sistem yöneticisi" alanı yoktur. Cevabı ayar ucu verir: 403 gelirse öğe gizlenir.
-  const yapayZekaAyari = useYapayZekaYonetimi(oturum !== null);
+  const yapayZekaAyari = useYapayZekaYonetimi(oturum);
   const yalnizSatis = oturum !== null && yalnizSatisMi(rol, oturum.ortakKodu);
   // Alt menü yalnız telefon kabuğundadır. Masaüstünde istek gitmez.
   const tercih = useMenuTercihi(oturum !== null && telefonda);

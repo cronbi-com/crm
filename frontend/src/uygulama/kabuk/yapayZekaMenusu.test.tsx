@@ -1,6 +1,7 @@
 /**
  * Kabul cümlesi: Yapay zekâ ayarı "Ayarlar" sayfasının içindedir. Menüde ayrı öğesi yoktur.
- * Ayarı yalnız sistem yöneticisi görür. Oturum yanıtı bu bilgiyi taşımaz. Menü cevabı sunucudan alır: ayar ucu 403 dönerse öğe çizilmez.
+ * Ayarı yalnız sistem yöneticisi görür. Bilgi oturum yanıtındadır. Menü bunun için ayrı istek göndermez.
+ * Eski backend bu bilgiyi göndermez. O zaman menü cevabı ayar ucundan alır.
  * İşletme sahibi sistem yöneticisi değildir. Rol adından izin çıkarılmaz.
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -41,7 +42,7 @@ afterEach(() => {
 });
 afterAll(() => sunucu.close());
 
-function ciz(genislik: number, rol: Rol, yonetici: boolean) {
+function ciz(genislik: number, rol: Rol, yonetici: boolean, oturumda = false) {
   matchMediaKur(genislik);
   ornekRolSec(rol);
   ornekSistemYoneticisiSec(yonetici);
@@ -49,7 +50,7 @@ function ciz(genislik: number, rol: Rol, yonetici: boolean) {
     <Kabuk>
       <p>Sayfa içeriği</p>
     </Kabuk>,
-    { oturum: ornekOturum(rol) },
+    { oturum: { ...ornekOturum(rol), ...(oturumda ? { sistemYoneticisi: yonetici } : {}) } },
   );
 }
 
@@ -85,6 +86,16 @@ describe('menüdeki "Ayarlar" öğesi', () => {
     await waitFor(() => expect(ayarIstegiGitti()).toBe(true));
     await within(menu).findByRole('link', { name: 'Hesap bağlantıları' });
     expect(within(menu).queryByRole('link', { name: 'Ayarlar' })).toBeNull();
+  });
+});
+
+describe('oturum yanıtındaki yetki', () => {
+  it('menü yetkiyi oturumdan okur, ayar ucuna istek göndermez', async () => {
+    ciz(1440, 'ortak', true, true);
+    const menu = await screen.findByRole('navigation', { name: 'Ana menü' });
+    expect(await within(menu).findByRole('link', { name: 'Ayarlar' })).toBeInTheDocument();
+    await waitFor(() => expect(istekler).not.toHaveLength(0));
+    expect(ayarIstegiGitti()).toBe(false);
   });
 });
 

@@ -51,6 +51,6 @@ describe('özellik yer tutucuları', () => {
         { timeout: SAYFA_YUKLEME_BEKLEMESI },
       ),
     ).toBeInTheDocument();
-    if (!SORUSUZ.includes(kimlik)) expect(screen.getByText(soru)).toBeInTheDocument();
+    if (!SORUSUZ.includes(kimlik)) expect(await screen.findByText(soru)).toBeInTheDocument();
   });
 });

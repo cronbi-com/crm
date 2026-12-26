@@ -282,7 +282,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await butunSayfayiDenetle(page);
     // Gün seçilmeden kayıt olmaz.
     await dugme('Sonucu kaydedin').click();
-    await expect(page.getByText('Günü seçin.')).toBeVisible();
+    await expect(page.getByText('Günü seçin.', { exact: true })).toBeVisible();
     // Açılan takvim farenin altına gelirse, üstünde durulan günü yazar. Fare önce çekilir.
     await page.mouse.move(0, 0);
     await page.getByRole('textbox', { name: 'Gün' }).fill('25.11.2026');
@@ -2424,7 +2424,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
 
   test('destek raporu cümlelerle okunur, muhasebe talebi yalnız okur', async ({ page }) => {
     await ac(page, '/crm/destek/rapor', { rol: 'ortak' });
-    await expect(page.getByText('İlk yanıt ortalama 165 dakikada yazıldı.')).toBeVisible();
+    await expect(page.getByText('İlk yanıtın ortalama süresi 2 saat 45 dakika.')).toBeVisible();
     await expect(page.getByText('Çözülen taleplerin %50 kadarı süresinde çözüldü.')).toBeVisible();
     await expect(page.getByText('Satış öncesi soru konusunda 3 talep var.')).toBeVisible();
     await yerlesimiDenetle(page);
@@ -3130,7 +3130,7 @@ test.describe('CRM 320 piksel: kullanıcı daveti', () => {
     await expect(page.getByText('Deniz Yurt adlı kullanıcıyı davet ettiniz.')).toBeVisible();
     await expect(cekmece).toBeHidden();
     const satirlar = page.getByRole('list', { name: 'Kullanıcılar' }).locator('> li');
-    await expect(satirlar).toHaveCount(8);
+    await expect(satirlar).toHaveCount(9);
     const deniz = satirlar.filter({ hasText: 'Deniz Yurt' });
     await expect(deniz.getByText('Davet bekliyor', { exact: true })).toBeVisible();
     // Davet e-postasını sunucu gönderir. Ekran bunu ve şifre adımını tek satırda söyler.
@@ -3153,11 +3153,9 @@ test.describe('CRM 320 piksel: kullanıcı daveti', () => {
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
-    await page
-      .getByRole('navigation', { name: 'Diğer sayfalar' })
-      .getByRole('link', { name: 'Denetim kaydı', exact: true })
-      .click();
+    // Denetim kaydı “Ayarlar” sayfasından açılır.
+    await page.getByRole('main').getByRole('link', { name: 'Ayarlar', exact: true }).click();
+    await page.getByRole('link', { name: /^Denetim kaydı/ }).click();
     await expect(page.locator('h1')).toHaveText('Denetim kaydı');
     await expect(
       page

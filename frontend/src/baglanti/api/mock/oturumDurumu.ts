@@ -9,6 +9,7 @@ import { frappeOturumu } from '../../frappe/oturumBilgisi';
 import { CRM_KIPI } from '../../kip';
 import { seciliOrnekOrtak } from './oturumOrtakSecimi';
 import { ornekRolSec, seciliOrnekRol } from './oturumSecimi';
+import { ornekSistemYoneticisiMi } from './oturumYoneticiSecimi';
 import { PROJE_ADLARI } from './tipler';
 import type { Proje, Rol, Sema } from './tipler';
 import { ortakHaritasi } from './veri';
@@ -147,5 +148,6 @@ export function ornekOturum(): Sema<'Oturum'> {
     proje,
     // Projenin ekranda yazan adını sunucu verir. Ön yüz adı proje kodundan türetmez.
     proje_adi: PROJE_ADLARI[proje],
+    sistem_yoneticisi: ornekSistemYoneticisiMi(),
   };
 }

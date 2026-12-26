@@ -26,6 +26,11 @@ Oturum:
       description: >-
         Projenin ekranda yazan adı. Örnek "Segika". Seçmelidir. Gelmezse ya da boşsa ön yüz
         projenin kodunu yazar.
+    sistem_yoneticisi:
+      type: boolean
+      description: >-
+        Kullanıcı yapay zekâ ayarını açabilir mi? Seçmelidir. Gelmezse frontend ayar ucuna sorar.
+        Menü bu alana göre çizilir. Yetkiyi yine ayar uçları denetler.
     csrf_belirteci:
       type: string
       description: |

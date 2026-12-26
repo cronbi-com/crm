@@ -7,16 +7,15 @@
   },
   "etiket": {
     "ornek": "Örnek asistan",
-    "ornekAciklama": "Bu asistan yapay zekâ kullanmaz. Cevaplar örnek veriden sabit kurallarla gelir.",
     "kural": "Kurallı cevap",
     "kuralAciklama": "Bu cevap sabit kurallarla üretildi. Yapay zekâ kullanılmadı.",
     "yapayZeka": "Yapay zekâ cevabı",
     "yapayZekaAciklama": "Bu cevabı yapay zekâ yazdı. Kaynakları kontrol edin.",
-    "yalnizTaslak": "Asistan yalnız taslak hazırlar. Ödeme yapamaz ve kural yayınlayamaz.",
-    "kisa": "Bu bir örnektir. Asistan yapay zekâ kullanmaz."
+    "yalnizTaslak": "Asistan yalnız taslak hazırlar.",
+    "kisa": "Yapay zekâ kullanmaz.",
+    "yasakIsler": "Ödeme yapamaz ve kural yayınlayamaz."
   },
   "niyet": {
-    "baslik": "Ne yapmak istiyorsunuz?",
     "kipEtiketi": "Ne yapacağınızı seçin",
     "kip": {
       "ara": "Ara",
@@ -25,10 +24,10 @@
       "islem": "İşlem yap"
     },
     "yerTutucu": {
-      "ara": "Müşteri, telefon ya da sayfa adı yazın.",
-      "sor": "Sorunuzu yazın. Örneğin bu ay ne kadar kazandım?",
+      "ara": "Ad ya da telefon yazın.",
+      "sor": "Sorunuzu yazın.",
       "taslak": "Taslağın konusunu yazın.",
-      "islem": "Başlatmak istediğiniz işi yazın."
+      "islem": "Yapılacak işi yazın."
     },
     "kipAciklamasi": {
       "ara": "Sayfaları ve görebildiğiniz kayıtları bulur. Asistana soru gitmez.",
@@ -47,7 +46,6 @@
     },
     "gonder": "Gönderin",
     "girdiEtiketi": "Sorunuz",
-    "kisayol": "Kısayol: Ctrl ve K tuşları",
     "acDugmesi": "Asistana sorun",
     "kisaDugme": "Asistan",
     "cekmeceBasligi": "Asistan",
@@ -59,7 +57,7 @@
     "kayitlarBasligi": "Bulunan kayıtlar",
     "sonBakilanlar": "Son açtığınız kayıtlar",
     "kayitlarBos": "Bu adla görebildiğiniz bir kayıt bulunamadı.",
-    "kayitIpucu": "Yazarken kayıtlar alanın altında çıkar. Ok tuşlarıyla seçin. Enter kaydı açar.",
+    "kayitIpucu": "Yazarken bulunan kayıtlar çıkar. Ok tuşlarıyla seçin. Enter kaydı açar.",
     "turEtiketi": "Hangi kaydı aradığınızı seçin",
     "turHepsi": "Hepsi",
     "kayitTur": {
@@ -74,7 +72,8 @@
       "karar": "Karar",
       "diger": "Kayıt"
     },
-    "butunKayitlar": "Bütün müşteri kayıtlarında arayın"
+    "butunKayitlar": "Bütün müşteri kayıtlarında arayın",
+    "kutuEtiketi": "Soru kutusu"
   },
   "panel": {
     "onerilerBasligi": "Sonraki adımlar",
@@ -83,14 +82,11 @@
     "konusmaAdi": "Konuşma {{no}}",
     "konusmaIslemleri": "Konuşma işlemleri",
     "konusmaSil": "Konuşmayı silin",
-    "bosAciklama": "Önerilen adımlardan birini seçin ya da kendi sorunuzu yazın.",
     "siz": "Siz",
     "asistan": "Asistan",
     "hata": "Cevap alınamadı. Lütfen yeniden deneyin.",
     "cevapBasligi": "Asistanın cevabı",
-    "kaynaklarBasligi": "Kaynaklar",
     "zaman": "Veri günü: {{tarih}}",
-    "kisayolIpucu": "Bu sayfada Ctrl ve K tuşları soru kutusunu açar.",
     "mesajlarEtiketi": "Asistanın cevapları",
     "durum": {
       "kuyrukta": "Sorunuz sırada bekliyor.",
@@ -180,7 +176,6 @@
     },
     "baslangic": "Başladı: {{tarih}}",
     "bitis": "Bitti: {{tarih}}",
-    "ac": "İşi açın",
     "hata": "Süren işler alınamadı."
   },
   "xYerel": {

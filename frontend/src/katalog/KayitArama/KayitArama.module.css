@@ -15,11 +15,16 @@
   height: auto;
   max-height: calc(var(--sp-dokunma-alani) * 7);
   min-width: 0;
+  /* Liste alanın bütün enini kullanır. Uzun satır kenardan taşmaz, alt satıra geçer. */
+  flex: 1 1 100%;
+  max-inline-size: 100%;
   padding: var(--sp-bosluk-b1);
 }
 
-.acilir :global(.ant-cascader-menu-item) {
+.acilir :global(.ant-cascader-menu .ant-cascader-menu-item) {
   display: flex;
+  /* antd satırı 400 pikselde keser. Satır listenin sonuna kadar uzanır. */
+  max-width: none;
   align-items: center;
   min-height: var(--sp-dokunma-alani);
   padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
@@ -38,6 +43,7 @@
 .acilir :global(.ant-suggestion-item) {
   gap: var(--sp-bosluk-b3);
   align-items: center;
+  inline-size: 100%;
   min-inline-size: 0;
 }
 
@@ -72,7 +78,10 @@
 .metin {
   display: flex;
   flex-direction: column;
+  flex: 1 1 0;
   min-inline-size: 0;
+  /* antd satırı tek satırda tutar. Uzun açıklama burada alt satıra geçer. */
+  white-space: normal;
 }
 
 .baslik {

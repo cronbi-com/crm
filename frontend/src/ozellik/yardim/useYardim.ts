@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, ApiHatasi, sorguAnahtari, type Sema } from '@/baglanti/api';
-import { hakedisGorurMu, useOturum } from '@/baglanti/oturum';
+import { hakedisGorurMu, useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 
 /** Ekranın gösterdiği üç konu, sırayla. Kişiyi ve adresi backend verir. Burada adres yoktur. */
 const KONULAR = ['muhasebe', 'operasyon', 'sahip'] as const;
 type Konu = (typeof KONULAR)[number];
+
+/** Cevabı "Ödemelerim", "Belgelerim" ya da "Profilim" sayfasında olan sorular. */
+const ORTAK_SORULARI: ReadonlySet<string> = new Set(['odeme', 'fatura', 'bilgi']);
 
 export interface YardimKisisi {
   kimlik: Konu;
@@ -47,12 +50,14 @@ export interface YardimModeli {
 
 /**
  * Yardım ekranının görünüm modeli.
- * Sorular sabit metindir ve her rol için aynıdır. İletişim kişileri backend'den gelir:
+ * Sorular sabit metindir. Ortağın kendi sayfalarını anlatan sorular yönetim ekibine gösterilmez,
+ * çünkü ekip o sayfaları açamaz. İletişim kişileri backend'den gelir:
  * `GET /yardim/kisiler`. Kişiler projeye özeldir. Bu dosyada adres ve kişi adı yoktur.
  */
 export function useYardim(): YardimModeli {
   const { t } = useTranslation();
   const { oturum } = useOturum();
+  const personel = oturum !== null && yonetimRoluMu(oturum.aktifRol);
   const sorgu = useQuery({
     queryKey: sorguAnahtari.yardimKisileri(),
     queryFn: async ({ signal }): Promise<Sema<'YardimKisileri'>> => {
@@ -153,6 +158,8 @@ export function useYardim(): YardimModeli {
     kisileriYenidenIste: () => void sorgu.refetch(),
     kisiler,
     sorularBasligi: t('yardim:sss.baslik'),
-    sorular: gorunenSorular.map((soru, sira) => ({ ...soru, numara: `${sira + 1}.` })),
+    sorular: gorunenSorular
+      .filter((soru) => !personel || !ORTAK_SORULARI.has(soru.kimlik))
+      .map((soru, sira) => ({ ...soru, numara: `${sira + 1}.` })),
   };
 }

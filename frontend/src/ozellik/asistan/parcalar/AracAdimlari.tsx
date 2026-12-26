@@ -11,10 +11,10 @@ const DURUM: Record<AracGorunumu['durum'], ThoughtChainItemType['status']> = {
 
 /**
  * Asistanın baktığı gerçek veriler. Ant Design X ThoughtChain ile çizilir. Özel düşünce gösterilmez.
- * Cevap hazırlanırken liste açıktır: kullanıcı o anda neye bakıldığını görür.
- * Cevap gelince liste cevabın altında kapalı durur. Kullanıcı isterse açar.
+ * Cevap hazırlanırken liste görünür: kullanıcı o anda neye bakıldığını görür.
+ * Cevap gelince liste cevabın altındaki kapalı parçadadır. Kullanıcı isterse açar.
  */
-export function AracAdimlari({ adimlar, surer }: { adimlar: AracGorunumu[]; surer: boolean }) {
+export function AracAdimlari({ adimlar }: { adimlar: AracGorunumu[] }) {
   const { t } = useTranslation();
   const adlar: Record<string, string> = {
     ozet_getir: t('asistan:arac.ad.ozet_getir'),
@@ -54,20 +54,9 @@ export function AracAdimlari({ adimlar, surer }: { adimlar: AracGorunumu[]; sure
     status: DURUM[a.durum],
     collapsible: false,
   }));
-  const zincir = <ThoughtChain items={ogeler} className={stiller.zincir} />;
-  if (surer) {
-    return (
-      <section aria-label={t('asistan:arac.baslik')} className={stiller.araclar}>
-        {zincir}
-      </section>
-    );
-  }
   return (
-    <details className={stiller.araclar}>
-      <summary className={stiller.aracOzeti}>
-        {t('asistan:arac.ozet', { sayi: adimlar.length })}
-      </summary>
-      {zincir}
-    </details>
+    <section aria-label={t('asistan:arac.baslik')} className={stiller.araclar}>
+      <ThoughtChain items={ogeler} className={stiller.zincir} />
+    </section>
   );
 }

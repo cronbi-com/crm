@@ -28,6 +28,19 @@ export const KAPSAM_AYLARI: readonly string[] = ayListesi(
   ORNEK_VERI_ETKIN ? new Date('2026-11-18T09:00:00Z') : new Date(),
 );
 
+/** Ay bitti mi? İçinde bulunulan ay bitmemiştir. */
+export function ayBittiMi(ay: string): boolean {
+  return ay < KAPSAM_AYLARI[0];
+}
+
+/**
+ * "Ay kapanışı" menüsünün açtığı ay. Süren ay kapatılamaz, sırada biten son ay vardır.
+ * Kullanıcı kapsamda eski bir ay seçtiyse o ay açılır.
+ */
+export function kapanacakAy(ay: string): string {
+  return ayBittiMi(ay) ? ay : KAPSAM_AYLARI[1];
+}
+
 export interface Kapsam {
   /** Seçili ay, `2026-11` biçiminde. */
   ay: string;

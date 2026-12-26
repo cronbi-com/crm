@@ -13,7 +13,7 @@ const TembelPanel = lazy(() =>
   import('./AsistanPaneli').then((modul) => ({ default: modul.AsistanPaneli })),
 );
 
-/** Asistan sayfası: niyet yüzeyi, konuşma ve süren işler. Ctrl+K soru kutusuna gider. */
+/** Asistan sayfası: konuşmalar, mesajlar ve altta sabit soru kutusu. Ctrl+K soru kutusuna gider. */
 export default function AsistanSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const girdi = useRef<SenderRef>(null);
@@ -25,12 +25,6 @@ export default function AsistanSayfasi({ adresKimligi }: { adresKimligi: string 
     const zamanlayici = window.setTimeout(() => panelHazirAyarla(true), 0);
     return () => window.clearTimeout(zamanlayici);
   }, []);
-  /*
-   * Süren işler öneriler çizilince görünür. Öneriler sonradan gelirse şerit aşağı kayar
-   * ve kullanıcı yanlış yere basar.
-   */
-  const [panelYerlesti, panelYerlestiAyarla] = useState(false);
-  const yerlesti = useCallback(() => panelYerlestiAyarla(true), []);
   /*
    * Telefonda bir ekrandaki öneri bu sayfayı `?soru=` ile açar. Soru bir kez gönderilir.
    * Sonra adres temizlenir. Böylece yenileyince soru yeniden gitmez.
@@ -47,18 +41,20 @@ export default function AsistanSayfasi({ adresKimligi }: { adresKimligi: string 
   }, [gelenSoru, navigate]);
   return (
     <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={t(`asistan:rotalar.${adresKimligi}.baslik`)}
-        aciklama={t(`asistan:rotalar.${adresKimligi}.soru`)}
-      />
+      {/* Ekranın sorusunu boş konuşmadaki karşılama sorar. Başlık onu yinelemez. */}
+      <SayfaBasligi baslik={t(`asistan:rotalar.${adresKimligi}.baslik`)} />
       {panelHazir ? (
         <Suspense fallback={<YukleniyorDurumu />}>
-          <TembelPanel girdiRef={girdi} bekleyenSoru={bekleyenSoru} yerlesti={yerlesti} />
+          <TembelPanel
+            yer="sayfa"
+            girdiRef={girdi}
+            bekleyenSoru={bekleyenSoru}
+            surenIsler={<CalismaSeridi />}
+          />
         </Suspense>
       ) : (
         <YukleniyorDurumu />
       )}
-      {panelYerlesti ? <CalismaSeridi /> : null}
     </div>
   );
 }

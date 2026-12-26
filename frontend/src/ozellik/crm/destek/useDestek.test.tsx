@@ -231,8 +231,8 @@ describe('useDestekRaporu ve useHazirYanitlar', () => {
     expect(m.cumleler).toEqual([
       '5 açık talep var.',
       '2 talep çözüldü ya da kapandı.',
-      'İlk yanıt ortalama 165 dakikada yazıldı.',
-      'Talepler ortalama 42,5 saatte çözüldü.',
+      'İlk yanıtın ortalama süresi 2 saat 45 dakika.',
+      'Çözümün ortalama süresi 42 saat 30 dakika.',
       'Çözülen taleplerin %50 kadarı süresinde çözüldü.',
     ]);
     expect(m.kategoriler).toEqual([
