@@ -1,3 +1,4 @@
+import type { MenuEkrani, MenuTercihi } from '@/baglanti/api/menuTercihi';
 import { CRM_KIPI } from '@/baglanti/kip';
 import { yonetimRoluMu, type Rol } from '@/baglanti/oturum';
 import { adresGorunurMu } from '@/ozellik/giris/rolGezinmesi';
@@ -55,6 +56,13 @@ export interface SatisGrubu {
   ogeler: GezinmeOgesi[];
 }
 
+/** Kullanıcının alt menüsü: seçebildiği ekranlar ve 2. ile 3. yerdeki ekranlar. */
+export interface AltMenu {
+  secenekler: (GezinmeOgesi & { kimlik: MenuEkrani })[];
+  secili: readonly [MenuEkrani, MenuEkrani];
+  surum: string;
+}
+
 /** Telefonda "Daha fazla" sekmesinden önce bu kadar sekme sığar. */
 const TELEFON_SEKME_SAYISI = 3;
 /**
@@ -87,6 +95,8 @@ export interface EkIzinler {
 
 export interface GezinmeModeli {
   telefonSekmeleri: TelefonSekmesi[];
+  /** Alt menü ayarı. Seçilecek ekran yoksa ya da seçim okunamadıysa `null` olur ve ayar görünmez. */
+  altMenu: AltMenu | null;
   dahaFazla: GezinmeOgesi[];
   masaustuAna: GezinmeOgesi[];
   /** Satış takibi (CRM) sayfaları: adaylar, fırsatlar, kişiler, kurumlar ve görevler. */
@@ -136,14 +146,41 @@ function oge(kimlik: string, etiket: string, ay: string): GezinmeOgesi {
   return { kimlik, yol: yolBul(kimlik, ay), etiket };
 }
 
+/**
+ * Sunucunun verdiği seçimi menünün gösterebildiği ekranlarla birleştirir.
+ * Menüde olmayan ekran listede yer almaz. Örneğin destek bu kurulumda kapalı olabilir.
+ * Seçilen ekran artık yoksa yerine kullanılmayan ilk hazır ekran gelir.
+ */
+function altMenuKur(tercih: MenuTercihi | null, menu: readonly GezinmeOgesi[]): AltMenu | null {
+  if (!tercih) return null;
+  const secenekler = tercih.secenekler.flatMap((kimlik) => {
+    const bulunan = menu.find((o) => o.kimlik === kimlik);
+    return bulunan ? [{ ...bulunan, kimlik }] : [];
+  });
+  const acik = secenekler.map((o) => o.kimlik);
+  const hazir = [
+    ...TELEFON_SATIS_SEKMELERI.filter((k) => acik.includes(k)),
+    ...acik.filter((k) => k !== 'dashboard'),
+  ];
+  const bosYereGelen = (kullanilan: readonly (MenuEkrani | undefined)[]) =>
+    hazir.find((k) => !kullanilan.includes(k));
+  const [ilk, son] = tercih.sekmeler.map((k) => (acik.includes(k) ? k : undefined));
+  const ikinci = ilk ?? bosYereGelen([son]);
+  const ucuncu = son ?? bosYereGelen([ikinci]);
+  // İki ekrandan başka seçenek yoksa seçilecek bir şey de yoktur.
+  if (!ikinci || !ucuncu || secenekler.length < 3) return null;
+  return { secenekler, secili: [ikinci, ucuncu], surum: tercih.surum };
+}
+
 export function gezinmeModeli(
   rol: Rol,
   t: Cevirmen,
   ay: string,
   ekIzinler: EkIzinler = {},
+  tercih: MenuTercihi | null = null,
 ): GezinmeModeli {
   const yalnizSatis = ekIzinler.yalnizSatis ?? false;
-  // Menünün ilk öğesi "Dashboard", ikinci öğesi "Bugün" olur. Sıra her kabukta aynıdır.
+  // Menünün ilk öğesi "Genel özet", ikinci öğesi "Bugün" olur. Sıra her kabukta aynıdır.
   const dashboard = oge('dashboard', t('ortak:gezinme.dashboard'), ay);
   const bugun = oge('bugun', t('ortak:gezinme.bugun'), ay);
   const hakedis = oge('hakedis-aylar', t('ortak:gezinme.hakedis'), ay);
@@ -219,13 +256,18 @@ export function gezinmeModeli(
   const isler = gorunur([musteriler, baglantilar, odemeler, belgeler]);
 
   // Satış ekranlarını gören rol telefonda işine "Bugün", "Adaylar" ve "Fırsatlar" ile başlar.
-  // Bu ekranları görmeyen rolde sekmeler Dashboard, Bugün ve Hakediş olarak kalır.
+  // Bu ekranları görmeyen rolde sekmeler Genel özet, Bugün ve Hakediş olarak kalır.
   const anaSayfalar = gorunur([dashboard, bugun, hakedis]);
   const satisSekmeleri = TELEFON_SATIS_SEKMELERI.flatMap((kimlik) =>
     satis.filter((o) => o.kimlik === kimlik),
   );
+  const altMenu =
+    satisSekmeleri.length > 0 ? altMenuKur(tercih, [...anaSayfalar, ...isler, ...satis]) : null;
+  const secilenler = altMenu
+    ? altMenu.secili.flatMap((kimlik) => altMenu.secenekler.filter((o) => o.kimlik === kimlik))
+    : satisSekmeleri;
   const altSekmeler = (
-    satisSekmeleri.length > 0 ? [...gorunur([bugun]), ...satisSekmeleri] : anaSayfalar
+    satisSekmeleri.length > 0 ? [...gorunur([bugun]), ...secilenler] : anaSayfalar
   ).slice(0, TELEFON_SEKME_SAYISI);
   const sekmedekiler = new Set(altSekmeler.map((o) => o.kimlik));
 
@@ -235,10 +277,11 @@ export function gezinmeModeli(
       ...altSekmeler,
       { kimlik: DAHA_FAZLA_KIMLIGI, yol: null, etiket: t('ortak:kabuk.dahaFazla') },
     ],
+    altMenu,
     dahaFazla: [
       ...anaSayfalar.filter((o) => !sekmedekiler.has(o.kimlik)),
       ...ag.map((o) => ({ ...o, etiket: t('ortak:gezinme.agim') })),
-      ...isler,
+      ...isler.filter((o) => !sekmedekiler.has(o.kimlik)),
       ...satis.filter((o) => !sekmedekiler.has(o.kimlik)),
       ...yonetim,
       ...genel,

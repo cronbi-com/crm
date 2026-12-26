@@ -25,6 +25,13 @@ describe('sayfalariAra', () => {
     expect(sonuc.some((s) => s.yol.startsWith('/yonetim'))).toBe(false);
   });
 
+  it('eski adıyla aranan "Genel özet" sayfasını bulur', () => {
+    for (const aranan of ['dashboard', 'genel özet']) {
+      const sonuc = sayfalariAra(aranan, { personel: false, ay: '2026-11', cevir });
+      expect(sonuc.map((s) => [s.baslik, s.yol])).toContainEqual(['Genel özet', '/dashboard']);
+    }
+  });
+
   it('başka parametre isteyen ve giriş gerektirmeyen sayfaları vermez', () => {
     const sonuc = sayfalariAra('a', { personel: true, ay: '2026-11', cevir });
     expect(sonuc.every((s) => !s.yol.includes('$'))).toBe(true);

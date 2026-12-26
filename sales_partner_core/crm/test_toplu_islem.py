@@ -125,7 +125,7 @@ class TestTopluDevir(TopluTesti):
         self.assertEqual(self.yap(OPERASYON, self.govde(secilen, sahip_kodu=self.baskasi()))["yapilan"], 1)
 
     def test_oteki_projenin_adayi_ve_temsilcisi_secilemez(self):
-        gizli = self.ekle(self.ortak2, "crm/adaylar", {"alanlar": {"ad": "Segikagizli Kişi", "kurum_adi": "Segikagizli", "kaynak": "fuar"}})["aday"]
+        gizli = self.ekle(self.ortak2, "crm/adaylar", {"alanlar": {"ad": "Segikagizli Kişi", "kurum_adi": "Segikagizli", "telefon": "+90 555 777 88 99", "kaynak": "fuar"}})["aday"]
         sonuc = self.yap(SAHIP, self.govde([gizli], sahip_kodu=ORTAK_KODU))
         self.assertEqual([sonuc["yapilan"], sonuc["degismeyenler"][0]["ad"]], [0, None])
         baska = self.al(self.sahip2, "crm/sorumlular")["sorumlular"][0]["kod"]

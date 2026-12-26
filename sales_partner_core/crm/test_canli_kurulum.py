@@ -427,7 +427,7 @@ class TestEskiVeri(CanliTesti):
             en_yeni = frappe.db.sql("select sp_kod from `tabCRM Lead` where sp_kod is not null order by creation desc, name desc limit 5", pluck=True)
             self.assertEqual(kodlar, sorted(k for k in en_yeni if k in once))
             self.assertGreater(len(kodlar), 0)
-            durum, yeni = self.istek(SAHIP, "POST", "crm/adaylar", {"alanlar": {"ad": "Sınır Üstü Aday", "kurum_adi": "Sınır Ltd", "kaynak": "fuar", "sahip_kodu": "istoc-cozum-05"}})
+            durum, yeni = self.istek(SAHIP, "POST", "crm/adaylar", {"alanlar": {"ad": "Sınır Üstü Aday", "kurum_adi": "Sınır Ltd", "kaynak": "fuar", "eposta": "sinir@ornek.test", "sahip_kodu": "istoc-cozum-05"}})
             self.assertEqual(durum, 201, yeni)
             kod = yeni["aday"]["kod"]
             durum, ayrinti = self.istek(SAHIP, "GET", f"crm/adaylar/{kod}")

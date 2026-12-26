@@ -159,3 +159,29 @@ describe('pano süzgeci', () => {
     expect(screen.queryByText(/^Satış temsilcisi: /)).toBeNull();
   });
 });
+
+describe('telefondaki kısa aday kartı', () => {
+  it('ad, kurum, sıradaki iş, gecikme, durum ve arama düğmesi yazar, başka bilgi yazmaz', async () => {
+    ciz('adaylar');
+    const li = await kart('Mehmet Öztürk');
+    expect(li).toHaveAttribute('data-kart', 'kisa');
+    for (const metin of ['Öztürk Hırdavat', 'Fiyat listesini gönderin.', 'Bu iş 2 gün gecikti.']) {
+      expect(within(li).getByText(metin)).toBeInTheDocument();
+    }
+    expect(within(li).getByText('İlgi: Anlatılmadı')).toBeInTheDocument();
+    expect(within(li).getByRole('link', { name: 'Arayın: Mehmet Öztürk' })).toBeInTheDocument();
+    expect(within(li).queryByText('Gecikti')).toBeNull();
+    expect(li.querySelectorAll('p')).toHaveLength(3);
+  });
+
+  it('panodaki kart da kısadır, masaüstünde kart eski hâlindedir', async () => {
+    const { unmount } = ciz('adaylar', 'ortak', '?gorunum=pano');
+    expect(await kart('Mehmet Öztürk')).toHaveAttribute('data-kart', 'kisa');
+    unmount();
+    matchMediaKur(1280);
+    ciz('adaylar', 'ortak', '?gorunum=liste');
+    const li = await kart('Mehmet Öztürk');
+    expect(li).not.toHaveAttribute('data-kart');
+    expect(within(li).getByText('Gecikti')).toBeInTheDocument();
+  });
+});

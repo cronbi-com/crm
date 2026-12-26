@@ -3,13 +3,13 @@
  *
  * Ekranda bir grup açıktır: sırası gelen grup. Kullanıcı önceki gruplara dönebilir.
  * Sırası gelmeyen grup açılmaz. Durumların adını, açıklamasını ve sorularını sunucu verir.
- * Kullanıcı durumu seçer ve kaydeder. Görevi, geçmişi ve haberi sunucu yazar.
+ * Seçimi `useGorusmeSonucu` notla birlikte kaydeder. Görevi, geçmişi ve haberi sunucu yazar.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { adayDurumMetni, hataMesaji } from '../ortak/model';
+import { hataMesaji } from '../ortak/model';
 import {
-  useAdayDurumSec,
+  useBosSaatler,
   useDurumKatalogu,
   type Aday,
   type DurumCevaplari,
@@ -24,11 +24,21 @@ export const yolGrubuMu = (kod: string): kod is YolGrubu => YOL.some((g) => g ==
 export function useDurumSecici(aday: Aday, personel: boolean) {
   const { t } = useTranslation();
   const katalog = useDurumKatalogu();
-  const kaydetme = useAdayDurumSec();
   const [acik, setAcik] = useState<YolGrubu | null>(null);
   const [secilen, setSecilen] = useState<string | null>(null);
   const [cevaplar, setCevaplar] = useState<DurumCevaplari>({});
-  const [sonuc, setSonuc] = useState<string | null>(null);
+
+  // Randevunun saati, adayın sorumlusunun boş saatlerinden seçilir.
+  const randevuVeriliyor = secilen === 'planlandi';
+  const saatler = useBosSaatler(aday.kod, randevuVeriliyor ? cevaplar.tarih : undefined);
+
+  function bosSaatler() {
+    if (!randevuVeriliyor) return null;
+    let cumle = saatler.data?.cumle ?? t('crm:durumGrubu.saatlerYukleniyor');
+    if (!cevaplar.tarih) cumle = t('crm:durumGrubu.onceGun');
+    else if (saatler.error) cumle = hataMesaji(saatler.error) ?? t('crm:durum.islemHatasi');
+    return { saatler: saatler.data?.saatler ?? [], yukleniyor: saatler.isFetching, cumle };
+  }
 
   const gruplar = (katalog.data?.gruplar ?? []).filter((g): g is DurumGrubu & { kod: YolGrubu } =>
     yolGrubuMu(g.kod),
@@ -62,24 +72,6 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
   function birak() {
     setSecilen(null);
     setCevaplar({});
-    kaydetme.reset();
-  }
-
-  function kaydet(bitince: () => void) {
-    if (!acikGrup || !secilen || kaydetme.isPending) return;
-    setSonuc(null);
-    kaydetme.mutate(
-      { kod: aday.kod, grup: acikGrup.kod, durum: secilen, cevaplar, surum: aday.surum },
-      {
-        onSuccess: (yeni) => {
-          setAcik(null);
-          setSecilen(null);
-          setCevaplar({});
-          setSonuc(t('crm:aday.durumDegisti', { durum: adayDurumMetni(t, yeni.aday) }));
-          bitince();
-        },
-      },
-    );
   }
 
   return {
@@ -105,21 +97,29 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
     konular: katalog.data?.konular ?? [],
     nedenler: katalog.data?.nedenler ?? [],
     cevaplar,
-    cevapla: (yeni: DurumCevaplari) => setCevaplar((eski) => ({ ...eski, ...yeni })),
+    bosSaatler: bosSaatler(),
+    /** Gün değişince seçilen saat silinir. Yeni günün boş saatleri başkadır. */
+    cevapla: (yeni: DurumCevaplari) =>
+      setCevaplar((eski) => ({
+        ...eski,
+        ...(randevuVeriliyor && 'tarih' in yeni ? { saat: undefined } : {}),
+        ...yeni,
+      })),
     grupAc: (kod: YolGrubu) => {
       birak();
-      setSonuc(null);
       setAcik(kod);
     },
     durumSec: (kod: string) => {
       birak();
-      setSonuc(null);
       if (kod !== secilen) setSecilen(kod);
     },
-    kaydet,
-    bekliyor: kaydetme.isPending,
-    sonuc,
-    hata: kaydetme.error ? (hataMesaji(kaydetme.error) ?? t('crm:durum.islemHatasi')) : null,
+    /** Kaydedilecek seçim. Durum seçilmediyse boştur. */
+    secim: acikGrup && secilen ? { grup: acikGrup.kod, durum: secilen, cevaplar } : null,
+    /** Kayıttan sonra seçim silinir ve sırası gelen grup açılır. */
+    sifirla: () => {
+      birak();
+      setAcik(null);
+    },
   };
 }
 

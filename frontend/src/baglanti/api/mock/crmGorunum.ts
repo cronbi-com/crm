@@ -33,7 +33,7 @@ import {
   type AdayKaydi,
   type FirsatKaydi,
 } from './crmVeri';
-import { aralikta, kapanisGunu, raporSuzgeciOku, type RaporSuzgeci } from './crmTemsilciRaporu';
+import { aralikta, raporFirsatlari, raporSuzgeciOku, type RaporSuzgeci } from './crmTemsilciRaporu';
 import { adimlar, grupBul, huniAdimi, katalog, kol, randevuVarMi } from './durumGruplari';
 import type { Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
@@ -321,12 +321,10 @@ function performans(firsatlar: readonly FirsatKaydi[]) {
  * Satış raporu. Tarih aralığı kapanan fırsatları ve aday konularını süzer.
  * Açık fırsatlar ve tahmin bugünkü durumdur. Aralık bu ikisini değiştirmez.
  */
-function rapor(b: Baglam, { aralik, sorumlu }: RaporSuzgeci): Sema<'CrmRapor'> {
-  const firsatlar = gorunenFirsatlar(b).filter(
-    (f) =>
-      (sorumlu === null || f.sahip_kodu === sorumlu) &&
-      (acikMi(f) || aralikta(kapanisGunu(f), aralik)),
-  );
+function rapor(b: Baglam, suzgec: RaporSuzgeci): Sema<'CrmRapor'> {
+  const { aralik, sorumlu } = suzgec;
+  // Sorumlunun sayısına basınca açılan liste de aynı işlevden çıkar.
+  const firsatlar = raporFirsatlari(b, suzgec);
   const acik = firsatlar.filter(acikMi);
   const aylar = new Map<string, FirsatKaydi[]>();
   for (const f of acik) {

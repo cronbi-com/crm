@@ -1449,8 +1449,8 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * Adayın durumunu ya da sorumlusunu değiştirir.
-     * @description Yalnız gönderilen alan değişir. Sorumluyu yalnız yönetim ekibi değiştirir. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
+     * Adayın bilgilerini, durumunu ya da sorumlusunu değiştirir.
+     * @description Sorumluyu yalnız yönetim ekibi değiştirir. Aranmak istemeyen adayın bilgilerini de yalnız yönetim ekibi değiştirir. Fırsata dönüşen aday düzenlenmez. Değişen telefon ya da e-posta başka kayıtta varsa sunucu onay ister. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
      */
     patch: operations['crmAdayGuncelle'];
     trace?: never;
@@ -1814,9 +1814,89 @@ export interface paths {
     put?: never;
     /**
      * Adayın bir grubunda yeni durum seçer.
-     * @description Kişi yalnız durumu seçer. Görevi, genel durumu, geçmişi ve yönetime haberi sunucu yazar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez. "Aramayın" diyen müşterinin kaydını yalnız yönetim yeniden açar.
+     * @description Kişi yalnız durumu seçer. Görevi, genel durumu, geçmişi ve yönetime haberi sunucu yazar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez. "Aramayın" diyen müşterinin kaydını yalnız yönetim yeniden açar. Saatli randevuda sunucu adayın sorumlusunun takvimini yeniden okur. Saat doluysa 409 ve `saat-dolu` kodu döner.
      */
     post: operations['crmAdayDurumuSec'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/adaylar/{kod}/komsular': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Listedeki önceki ve sıradaki adayı döner.
+     * @description Uç aday listesinin süzgeç, arama ve sıralama değerlerini alır. Sıra listenin sırasıyla aynıdır. Aday bu listede yoksa `sira` boştur ve sıradaki aday listenin ilk adayıdır.
+     */
+    get: operations['crmAdayKomsulari'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/adaylar/{kod}/gorusme-sonucu': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Görüşmenin sonucunu, notunu ve takip gününü tek istekte kaydeder.
+     * @description Durum, not, görüşme türü ve takip gününden en az biri gelir. Hepsi geçmişe tek olay olarak yazılır. Takip gününe görev açılır ve önceki takip görevi kapanır. Yalnız not gelirse kaydın notlarına eklenir. Saatli randevuda saat doluysa 409 ve `saat-dolu` kodu döner.
+     */
+    post: operations['crmGorusmeSonucuYaz'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/adaylar/{kod}/randevu': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Adayın randevusunu ve çalışan bağlantısını döner.
+     * @description Aday sayfası açılınca okunur. Çalışan bağlantıyı yalnız kayda yazabilen kullanıcı alır. Uç bağlantı oluşturmaz.
+     */
+    get: operations['crmAdayRandevusu'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/adaylar/{kod}/bos-saatler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Adayın sorumlusunun bir gündeki boş saatlerini döner.
+     * @description Uç, kullanıcının değil adayın sorumlusunun takvimine bakar. Geçmiş ve dolu saatler listede yoktur. Yanıt takvimdeki işlerin adını taşımaz.
+     */
+    get: operations['crmAdayBosSaatleri'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1937,8 +2017,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Yeni kayda benzeyen kayıtları arar.
-     * @description E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez. `kayit_turu` verilmezse adaya benzeyen kayıtlar aranır.
+     * Yeni ya da düzenlenen kayda benzeyen kayıtları arar.
+     * @description E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez ve değiştirmez. `kayit_turu` verilmezse adaya benzeyen kayıtlar aranır.
      */
     post: operations['crmMukerrerDenetle'];
     delete?: never;
@@ -2399,6 +2479,110 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/ice-aktar/sablon': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * İçe aktarmanın örnek dosyasını indirir.
+     * @description Dosyada başlıklar ve bir örnek satır vardır. Başlıklar listenin temel alanları ve şirketin açık özel alanlarıdır. Örnek satır içe aktarılmaz.
+     */
+    get: operations['crmIceAktarSablonu'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/ice-aktar/sutunlar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Dosyanın sütunlarını alanlarla eşler.
+     * @description Ön yüz dosyanın başlık satırını ve ilk satırlarını yollar. Sunucu tanıdığı sütunu eşler, yaygın yazımlar için alan önerir ve tanımadığı sütunu söyler. Kayıt eklemez.
+     */
+    post: operations['crmIceAktarSutunlari'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/ice-aktar/isler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının son aktarımlarını getirir.
+     * @description Yalnız kullanıcının başlattığı aktarımlar döner. En yeni beş aktarım gelir. Yeni aktarım önce gelir.
+     */
+    get: operations['crmIceAktarIsleri'];
+    put?: never;
+    /**
+     * Büyük dosyayı arka planda içe aktarır.
+     * @description Dosya en çok 50.000 satır olabilir. Satırlar arka planda parça parça eklenir. Aynı dosyanın bitmemiş aktarımı varsa yeni aktarım açılmaz, o aktarım döner. Başka bir aktarım sürüyorsa 409 döner.
+     */
+    post: operations['crmIceAktarIsiBaslat'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/ice-aktar/isler/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bir aktarımın ilerlemesini getirir.
+     * @description Aktarımı yalnız başlatan kullanıcı görür. Başkasının aktarımında 404 döner.
+     */
+    get: operations['crmIceAktarIsi'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/ice-aktar/isler/{kod}/devam': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Yarıda kalan aktarımı sürdürür.
+     * @description Aktarım kaldığı satırdan sürer. Eklenen kayıtlar yeniden eklenmez. Süren ve biten aktarım yeniden başlamaz.
+     */
+    post: operations['crmIceAktarDevam'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/disa-aktar': {
     parameters: {
       query?: never;
@@ -2568,6 +2752,30 @@ export interface paths {
      */
     get: operations['crmDestekRaporuGetir'];
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/menu-tercihi': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının telefon alt menüsünü getirir.
+     * @description Alt menünün ilk yeri "Bugün", son yeri "Daha fazla" olur. Kullanıcı ikinci ve üçüncü yeri seçer. Seçimi olmayan kullanıcı "Adaylar" ve "Fırsatlar" ekranlarını görür. Yetkisi kalkan ekranın yerine hazır ekran gelir.
+     */
+    get: operations['crmMenuTercihiGetir'];
+    /**
+     * Kullanıcının telefon alt menüsünü kaydeder.
+     * @description Kullanıcı yalnız kendi seçimini değiştirir. İki yer için ayrı ekranlar gönderilir. Seçilen ekran "secenekler" listesinde olmalıdır.
+     */
+    put: operations['crmMenuTercihiKaydet'];
     post?: never;
     delete?: never;
     options?: never;
@@ -6509,7 +6717,7 @@ export interface components {
       kod: string;
       /** @description Adayın adı ve soyadı. */
       ad: string;
-      /** @description Adayın çalıştığı kurumun adı. */
+      /** @description Adayın çalıştığı kurumun adı. Kurum yazılmadıysa boş metindir. */
       kurum_adi: string;
       /** @description Adayın telefonu. Bilinmiyorsa boştur. */
       telefon: string | null;
@@ -6531,6 +6739,8 @@ export interface components {
       siradaki_is_tarihi: components['schemas']['Tarih'] | null;
       /** @description Sıradaki işin bugüne göre yeri. İş yoksa boştur. */
       siradaki_is_zamani: components['schemas']['CrmIsZamani'] | null;
+      /** @description Sıradaki iş kaç gün gecikti? İş yoksa ya da gecikmediyse boştur. */
+      siradaki_is_gecikme_gunu?: number | null;
       surum: components['schemas']['CrmSurum'];
       /** @description Adayla ilgilenen sorumlunun adı. */
       sahip_adi: string;
@@ -6743,9 +6953,40 @@ export interface components {
       /** @description Önerinin neden gösterildiğini anlatan tek cümle. */
       neden: string;
     };
+    /** @description Sistemin önerdiği takip günleri. Kullanıcı günü değiştirebilir. */
+    CrmTakipOnerileri: {
+      /** @description İlk arama için önerilen iş günü. Aday daha önce arandıysa ya da açık görevi varsa boştur. */
+      ilk_arama: components['schemas']['Tarih'] | null;
+      /** @description Durum seçilince hazır gelen takip günleri. */
+      durumlar: {
+        /** @description Durumun kodu. */
+        durum: string;
+        tarih: components['schemas']['Tarih'];
+      }[];
+    };
+    /** @description Adayın dönüştüğü fırsat. */
+    CrmDonusenFirsat: {
+      /** @description Fırsatın kodu. Kullanıcı fırsatı göremiyorsa boştur. */
+      kod: string | null;
+      /** @description Fırsatın adı. Kullanıcı fırsatı göremiyorsa boştur. */
+      ad: string | null;
+      /** @description Fırsat açılamıyorsa nedenini söyleyen cümle. */
+      cumle: string | null;
+    };
     /** @description Bir adayın bilgisi, görevleri, notları, geçmişi ve önerileri. */
     CrmAdayAyrintisi: {
       aday: components['schemas']['CrmAday'];
+      /** @description `aday-duzenle` formunun ilk değerleri. Yalnız değeri olan alanlar gelir. Açık özel alanların ham değerleri de buradadır. */
+      form_degerleri: {
+        [key: string]: unknown;
+      };
+      /** @description Adayın bilgileri şu an değiştirilebilir mi? Kararı sunucu verir. */
+      duzenleme: {
+        /** @description Bilgiler değiştirilebiliyorsa doğrudur. */
+        acik: boolean;
+        /** @description Bilgiler değiştirilemiyorsa nedenini söyleyen cümle. */
+        cumle: string | null;
+      };
       /** @description Adaya bağlı görevler. */
       gorevler: components['schemas']['CrmGorev'][];
       /** @description Adaya yazılan notlar. Eski not önce gelir. */
@@ -6754,11 +6995,20 @@ export interface components {
       hareketler: components['schemas']['CrmHareket'][];
       /** @description Kuralın ürettiği sıradaki adım önerileri. */
       oneriler: components['schemas']['CrmOneri'][];
+      takip_onerileri: components['schemas']['CrmTakipOnerileri'];
+      /** @description Adayın dönüştüğü fırsat. Aday fırsata dönüşmediyse boştur. */
+      donusen_firsat: components['schemas']['CrmDonusenFirsat'] | null;
       /** @description Bu kayda bağlı destek talepleri. Yalnız kullanıcının görebildiği talepler gelir. Destek kurulu değilse alan gelmez. */
       destek_talepleri?: components['schemas']['CrmTalep'][];
     };
-    /** @description Adayda değişecek bilgiler. Yalnız gönderilen alan değişir. */
+    /** @description Adayda değişecek bilgiler. Bir istek yalnız bir işi yapar: bilgileri, durumu ya da satış temsilcisini değiştirir. */
     CrmAdayGuncelleme: {
+      /** @description `aday-duzenle` formunun değerleri. Form bütün alanlarıyla gelir. Gelmeyen isteğe bağlı alan boşalır. */
+      alanlar?: {
+        [key: string]: unknown;
+      };
+      /** @description Kullanıcı benzer kaydı gördü ve değişikliği yine de kaydetmek istedi. */
+      mukerrer_onayi?: boolean;
       durum?: components['schemas']['CrmAdayDurumu'];
       /** @description Yeni sorumlunun kodu. Yalnız yönetim ekibi değiştirir. */
       sahip_kodu?: string;
@@ -6824,6 +7074,8 @@ export interface components {
       siradaki_is_tarihi: components['schemas']['Tarih'] | null;
       /** @description Sıradaki işin bugüne göre yeri. İş yoksa boştur. */
       siradaki_is_zamani: components['schemas']['CrmIsZamani'] | null;
+      /** @description Sıradaki iş kaç gün gecikti? İş yoksa ya da gecikmediyse boştur. */
+      siradaki_is_gecikme_gunu?: number | null;
       surum: components['schemas']['CrmSurum'];
       /** @description Müşterinin ihtiyacı. Bilinmiyorsa boştur. */
       ihtiyac: string | null;
@@ -7170,6 +7422,17 @@ export interface components {
       /** @description Kullanıcı benzer kaydı gördü ve yine de eklemek istedi. */
       mukerrer_onayi?: boolean;
     };
+    /** @description Benzer kayıt arama isteği. */
+    CrmMukerrerIstegi: {
+      /**
+       * @description Eklenecek kaydın türü. Verilmezse adaydır.
+       * @enum {string}
+       */
+      kayit_turu?: 'aday' | 'kisi' | 'kurum';
+      alanlar: components['schemas']['CrmFormVerisi'];
+      /** @description Düzenlenen adayın kodu. Verilirse yalnız değişen telefon ve e-posta aranır. Aday kendisine benzer sayılmaz. */
+      aday_kodu?: string;
+    };
     /** @description Bir kayda görüşme ya da görev ekleme isteği. Alanlar formun şemasına uyar. */
     CrmKayitIstegi: {
       kayit_turu: components['schemas']['CrmKayitTuru'];
@@ -7220,7 +7483,9 @@ export interface components {
       | 'kisi-duzenle'
       | 'kurum'
       | 'kisi'
-      | 'ice-aktar-kayit';
+      | 'ice-aktar-kayit'
+      | 'aday-duzenle'
+      | 'donusum-kurumsuz';
     /** @description Adayı fırsata dönüştürme isteği. */
     CrmDonusumIstegi: {
       surum: components['schemas']['CrmSurum'];
@@ -7244,15 +7509,6 @@ export interface components {
       ad: string;
       /** @description Kaydı tanıtan kısa cümle. */
       aciklama: string;
-    };
-    /** @description Kaydedilmek istenen bilgiler. Kayıt eklenmeden benzerleri aranır. */
-    CrmMukerrerDenetimi: {
-      /**
-       * @description Eklenecek kaydın türü. Verilmezse adaydır.
-       * @enum {string}
-       */
-      kayit_turu?: 'aday' | 'kisi' | 'kurum';
-      alanlar: components['schemas']['CrmFormVerisi'];
     };
     /** @description Yeni kayda benzeyen kayıtlar. Benzer kayıt yoksa liste boştur. */
     CrmMukerrerYaniti: {
@@ -7456,11 +7712,19 @@ export interface components {
       ad: string;
     };
     /**
-     * @description Temsilci raporundaki sayı.
+     * @description Rapordaki bir temsilci sayısı. Sonu `-firsat` olan üç değer "Sorumlu performansı" bölümündeki fırsat sayılarıdır.
      * @enum {string}
      */
     CrmTemsilciOlcutu:
-      'arama' | 'eposta' | 'gorusme' | 'biten-gorev' | 'geciken-gorev' | 'aranmamis-aday';
+      | 'arama'
+      | 'eposta'
+      | 'gorusme'
+      | 'biten-gorev'
+      | 'geciken-gorev'
+      | 'aranmamis-aday'
+      | 'acik-firsat'
+      | 'kazanilan-firsat'
+      | 'kaybedilen-firsat';
     /** @description Bir temsilcinin iş sayıları. */
     CrmTemsilciSatiri: {
       /** @description Temsilcinin kodu. */
@@ -7499,9 +7763,9 @@ export interface components {
       kayit_kodu: string;
       /** @description Kaydın adı. */
       kayit_adi: string;
-      /** @description Yapılan işin özeti, görevin adı ya da adayın kurumu. Boş olabilir. */
+      /** @description Yapılan işin özeti, görevin adı, adayın kurumu ya da fırsatın tutarı. Boş olabilir. */
       metin: string;
-      /** @description İşin, görevin ya da kaydın günü. */
+      /** @description İşin, görevin ya da kaydın günü. Açık fırsatta beklenen kapanış günü, kapanan fırsatta kapandığı gün. */
       tarih: components['schemas']['Tarih'] | null;
     };
     /** @description Bir temsilcinin bir sayısının arkasındaki kayıtlar. */
@@ -7513,6 +7777,37 @@ export interface components {
       /** @description Sayının kendisi. Listedeki satır sayısından büyük olabilir. */
       toplam: number;
       kayitlar: components['schemas']['CrmTemsilciKaydi'][];
+    };
+    /**
+     * @description Alt menüye konabilen ekranın adres tablosundaki kimliği.
+     * @enum {string}
+     */
+    CrmMenuEkrani:
+      | 'crm-adaylar'
+      | 'crm-firsatlar'
+      | 'crm-gorevler'
+      | 'crm-kisiler'
+      | 'crm-kurumlar'
+      | 'crm-ara'
+      | 'crm-bildirimler'
+      | 'crm-destek'
+      | 'crm-raporlar'
+      | 'dashboard'
+      | 'musteriler'
+      | 'hakedis-aylar';
+    /** @description Kullanıcının telefon alt menüsü. */
+    CrmMenuTercihi: {
+      /** @description Kullanıcının açabildiği ekranlar. Sıra seçim listesindeki sıradır. */
+      secenekler: components['schemas']['CrmMenuEkrani'][];
+      /** @description Alt menünün ikinci ve üçüncü yerindeki ekranlar. */
+      sekmeler: components['schemas']['CrmMenuEkrani'][];
+      /** @description Kaydın sürümü. Kullanıcının kaydı yoksa "0" olur. */
+      surum: string;
+    };
+    CrmMenuTercihiGuncelleme: {
+      sekmeler: components['schemas']['CrmMenuEkrani'][];
+      /** @description Ekranın okuduğu sürüm. Eski sürüm 409 alır. */
+      surum: string;
     };
     /** @description Satış raporu. Bütün sayıları, toplamları ve oranları sunucu hesaplar. */
     CrmRapor: {
@@ -8068,12 +8363,16 @@ export interface components {
       liste?: components['schemas']['CrmIceAktarmaListesi'];
       /** @description CSV dosyasının metni. İlk satır başlıktır. Aday başlıkları Ad, Kurum, Telefon ve E-posta. Kişi başlıkları Ad, Kurum, Görevi, Telefon ve E-posta. Kurum başlıkları Ad, Sektör ve Şehir. Başlık, o kayıt türünün açık bir özel alanının adıysa sütun o alana okunur. Karşılaştırmada baştaki ve sondaki boşluk atılır, büyük küçük harf Türkçe kurala göre yok sayılır. Sayı alanı `12` ya da `12,5` biçiminde, tarih alanı `2026-11-13` biçiminde yazılır. Seçim alanında seçeneğin adı, evet ya da hayır alanında `Evet` ya da `Hayır` yazılır. Tanınmayan başlığın ve kapalı özel alanın sütunu atlanır. */
       csv?: string;
-      /** @description Dosyanın ilk sayfasının satırları. İlk satır başlıktır. Her hücre metindir. Boş hücre boş metindir. Başlıklar `csv` alanındaki başlıklarla aynıdır. Ön yüz bütün satırları olduğu gibi yollar. Sınırları sunucu denetler ve cümleyle söyler. En çok 500 veri satırı, 50 sütun ve hücre başına 500 harf olabilir. */
+      /** @description Dosyanın ilk sayfasının satırları. İlk satır başlıktır. Her hücre metindir. Boş hücre boş metindir. Başlıklar `csv` alanındaki başlıklarla aynıdır. Ön yüz bütün satırları olduğu gibi yollar. Sınırları sunucu denetler ve cümleyle söyler. En çok 500 veri satırı, 50 sütun ve hücre başına 500 harf olabilir. Arka plan aktarımında sınır 50.000 veri satırıdır. */
       satirlar?: string[][];
       /** @description Adayların nereden geldiği. Yalnız `aday` listesinde zorunludur. */
       kaynak?: components['schemas']['CrmAdayKaynagi'];
       /** @description Kayıtların satış temsilcisi. Personel için üç listede de zorunludur. Müşteri satın alırsa hakediş bu kişiye yazılır. Ortak kendi adına ekler ve bu alanı göndermez. */
       sahip_kodu?: string;
+      /** @description Kullanıcının seçtiği sütun eşlemesi. Her öğe dosyadaki bir sütunun alan kodudur. Atlanan sütun boştur. Bir alan yalnız bir sütun için seçilir. Verilmezse sunucu yalnız listenin kendi başlıklarını ve özel alan adlarını tanır. */
+      esleme?: (string | null)[];
+      /** @description Dosyanın adı. Yalnız arka plan aktarımında ekranda yazar. */
+      dosya_adi?: string;
     };
     /** @description Dosyanın bir satırı ve o satırın sonucu. */
     CrmIceAktarmaSatiri: {
@@ -8123,6 +8422,87 @@ export interface components {
       atlanan_sayisi: number;
       /** @description Sonucu söyleyen cümle. */
       cumle: string;
+    };
+    /** @description Dosyanın bir sütunu ve sunucunun o sütun için bulduğu alan. */
+    CrmIceAktarmaSutunu: {
+      /** @description Sütunun dosyadaki sırası. */
+      sira: number;
+      /** @description Sütunun dosyadaki başlığı. */
+      baslik: string;
+      /** @description Sütundaki ilk dolu değer. İlk satırlarda değer yoksa boş metindir. */
+      ornek: string;
+      /** @description Sütunun yazılacağı alanın kodu. Alan bulunmadıysa boştur. */
+      alan: string | null;
+      /**
+       * @description `taninan` sütunun başlığı alanın kendi adıdır. `onerilen` sütunda sunucu alanı başlığın yaygın yazımından bulur. `taninmayan` sütunu kullanıcı eşlemezse sunucu atlar.
+       * @enum {string}
+       */
+      durum: 'taninan' | 'onerilen' | 'taninmayan';
+    };
+    /** @description Dosyadan doldurulabilen bir alan. */
+    CrmIceAktarmaAlani: {
+      /** @description Alanın kodu. */
+      kod: string;
+      /** @description Alanın ekranda yazan adı. */
+      ad: string;
+      /** @description Alan için bir sütun seçmek zorunluysa doğrudur. */
+      zorunlu: boolean;
+    };
+    /** @description Dosyanın sütunları ve seçilebilecek alanlar. */
+    CrmIceAktarmaSutunlari: {
+      /** @description Dosyanın sütunları, dosyadaki sırayla. */
+      sutunlar: components['schemas']['CrmIceAktarmaSutunu'][];
+      /** @description Listenin temel alanları ve şirketin açık özel alanları. */
+      alanlar: components['schemas']['CrmIceAktarmaAlani'][];
+      /** @description Kaç sütun bulunduğunu ve hangilerinin tanınmadığını söyleyen cümle. */
+      cumle: string;
+    };
+    /** @description Arka planda süren bir dosya aktarımı. */
+    CrmIceAktarmaIsi: {
+      /** @description Aktarımın kodu. */
+      kod: string;
+      liste: components['schemas']['CrmIceAktarmaListesi'];
+      /** @description Dosyanın adı. Bilinmiyorsa boş metindir. */
+      dosya_adi: string;
+      /**
+       * @description Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür. Aktarım kendiliğinden yeniden başlamaz.
+       * @enum {string}
+       */
+      durum: 'bekliyor' | 'suruyor' | 'bitti' | 'durdu';
+      /** @description Dosyadaki veri satırı sayısı. */
+      toplam: number;
+      /** @description Biten satır sayısı. */
+      islenen: number;
+      /** @description Biten satırların yüzdesi. Sunucu hesaplar. */
+      yuzde: number;
+      /** @description Eklenen kayıt sayısı. */
+      eklenen_sayisi: number;
+      /** @description Benzeri bulunduğu için eklenmeyen satır sayısı. */
+      mukerrer_sayisi: number;
+      /** @description Eksik ya da hatalı olduğu için eklenmeyen satır sayısı. */
+      hatali_sayisi: number;
+      /** @description Eklenmeyen ilk 200 satır ve nedeni. */
+      sorunlar: {
+        /** @description Satırın dosyadaki sırası. Başlık satırı sayılmaz. */
+        sira: number;
+        /** @description Satırın kime ait olduğunu söyleyen kısa metin. */
+        ozet: string;
+        /**
+         * @description Satırın sonucu.
+         * @enum {string}
+         */
+        durum: 'mukerrer' | 'hatali';
+        /** @description Satırın neden eklenmediğini söyleyen cümle. */
+        cumle: string;
+      }[];
+      baslangic: components['schemas']['Tarih'];
+      /** @description Durumu ya da sonucu söyleyen cümle. */
+      cumle: string;
+    };
+    /** @description Kullanıcının son aktarımları. */
+    CrmIceAktarmaIsleri: {
+      /** @description Aktarımlar. Yeni aktarım önce gelir. */
+      isler: components['schemas']['CrmIceAktarmaIsi'][];
     };
     /** @description Bir kayda eklenen dosya. */
     CrmEk: {
@@ -8522,6 +8902,61 @@ export interface components {
     /** @description Yeni kullanıcı daveti. Alanlar "kullanici-davet" formunun şemasına uyar. */
     CrmKullaniciDaveti: {
       alanlar: components['schemas']['CrmFormVerisi'];
+    };
+    /** @description Adayın listedeki yeri, önceki ve sıradaki aday. */
+    CrmAdayKomsulari: {
+      /** @description Listede bir önceki aday. Yoksa boştur. */
+      onceki: components['schemas']['CrmAdayKomsusu'] | null;
+      /** @description Listede bir sonraki aday. Yoksa boştur. */
+      sonraki: components['schemas']['CrmAdayKomsusu'] | null;
+      /** @description Adayın listedeki sırası, 1'den başlar. Aday süzgeçten çıktıysa boştur. */
+      sira: number | null;
+      /** @description Listedeki aday sayısı. */
+      toplam: number;
+    };
+    /** @description Tek alandan kaydedilen görüşme sonucu. Durum seçildiyse `grup`, `durum` ve `surum` birlikte gelir. */
+    CrmGorusmeSonucu: {
+      grup?: components['schemas']['CrmDurumGrubuKodu'];
+      /** @description Seçilen durumun kodu. */
+      durum?: string;
+      cevaplar?: components['schemas']['CrmDurumCevaplari'];
+      surum?: components['schemas']['CrmSurum'];
+      /** @description Görüşmenin notu. */
+      not?: string;
+      takip_tarihi?: components['schemas']['Tarih'];
+      /**
+       * @description Müşteriyle nasıl görüşüldüğü. Görüşme olmadıysa gönderilmez.
+       * @enum {string}
+       */
+      gorusme_turu?: 'arama' | 'eposta' | 'toplanti' | 'ziyaret';
+      /** @description Bu görüşmeyle biten görevin kodu. */
+      tamamlanan_gorev?: string;
+    };
+    /** @description Adayın bekleyen randevusu ve müşterinin kullanabildiği randevu bağlantısı. */
+    CrmRandevuBilgisi: {
+      /** @description Bu adaya randevu verilebilir mi. Kapanan ve fırsata dönüşen adayda yanlıştır. */
+      verilebilir: boolean;
+      /** @description Çalışan bağlantı. Bağlantı yoksa ya da kullanıcı kayda yazamıyorsa boştur. */
+      baglanti: components['schemas']['CrmRandevuBaglantisi'] | null;
+      /** @description Bekleyen randevu. Randevu yoksa boştur. */
+      randevu: {
+        tarih: components['schemas']['Tarih'];
+        /**
+         * @description Randevunun saati.
+         * @example 14:30
+         */
+        saat: string;
+        /** @description Randevunun gününü ve saatini söyleyen cümle. Sunucu yazar. */
+        cumle: string;
+      } | null;
+    };
+    /** @description Adayın sorumlusunun bir gündeki boş saatleri. */
+    CrmBosSaatler: {
+      tarih: components['schemas']['Tarih'];
+      /** @description Boş saatler, erken saatten geç saate doğru. */
+      saatler: string[];
+      /** @description Saatlerin kimin takvimine göre boş olduğunu söyleyen cümle. Sunucu yazar. */
+      cumle: string;
     };
     /** @description Müşterinin randevu saatini seçtiği sayfanın bağlantısı. Bağlantı oturum istemez. Adreste yalnız tahmin edilemeyen bir belirteç vardır. */
     CrmRandevuBaglantisi: {
@@ -9921,6 +10356,12 @@ export interface components {
     /** @description Kaynak kartının verisi. */
     KaynakKartVerisi: {
       kaynaklar: components['schemas']['AsistanKaynagi'][];
+    };
+    CrmAdayKomsusu: {
+      /** @description Adayın kodu. */
+      kod: string;
+      /** @description Adayın adı. */
+      ad: string;
     };
   };
   responses: {
@@ -13092,6 +13533,136 @@ export interface operations {
       409: components['responses']['Cakisma'];
     };
   };
+  crmAdayKomsulari: {
+    parameters: {
+      query?: {
+        /** @description Aday durumu süzgeci. */
+        durum?: components['schemas']['CrmAdayDurumu'];
+        /** @description Sıranın olduğu durum grubu. */
+        adim?: components['schemas']['CrmAdayAdimi'];
+        /** @description Adayın adında ve kurum adında aranan metin. */
+        ara?: string;
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
+      };
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAdayKomsulari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmGorusmeSonucuYaz: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmGorusmeSonucu'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAdayAyrintisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmAdayRandevusu: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmRandevuBilgisi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmAdayBosSaatleri: {
+    parameters: {
+      query: {
+        /** @description Saatleri istenen gün. */
+        tarih: components['schemas']['Tarih'];
+      };
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBosSaatler'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
   crmRandevuBaglantisiOlustur: {
     parameters: {
       query?: never;
@@ -13271,7 +13842,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['CrmMukerrerDenetimi'];
+        'application/json': components['schemas']['CrmMukerrerIstegi'];
       };
     };
     responses: {
@@ -14165,6 +14736,178 @@ export interface operations {
       404: components['responses']['Bulunamadi'];
     };
   };
+  crmIceAktarSablonu: {
+    parameters: {
+      query?: {
+        /** @description İçe aktarılan kayıt türü. Verilmezse `aday` sayılır. */
+        liste?: components['schemas']['CrmIceAktarmaListesi'];
+        /** @description Dosyanın biçimi. Verilmezse `xlsx` sayılır. */
+        bicim?: 'xlsx' | 'csv';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'text/csv': string;
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string;
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarSutunlari: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmIceAktarmaIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaSutunlari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarIsleri: {
+    parameters: {
+      query?: {
+        /** @description İçe aktarılan kayıt türü. Verilmezse `aday` sayılır. */
+        liste?: components['schemas']['CrmIceAktarmaListesi'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsleri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarIsiBaslat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmIceAktarmaIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      202: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmIceAktarIsi: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Aktarımın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarDevam: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Aktarımın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      202: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
   crmDisaAktar: {
     parameters: {
       query: {
@@ -14537,6 +15280,60 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmMenuTercihiGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmMenuTercihi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmMenuTercihiKaydet: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmMenuTercihiGuncelleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmMenuTercihi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmEpostaImzasiGetir: {

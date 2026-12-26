@@ -49,7 +49,13 @@ for (const yol of ['/crm/adaylar/yeni', '/crm/firsatlar/yeni']) {
   test(`${yol}: gönder düğmesi ve geri bağlantısı kaydırmadan görünür`, async ({ page }) => {
     await ac(page, yol, { rol: 'ortak', genislik: UZUN_TELEFON });
     const cubuk = page.locator(CUBUK);
-    await expect(cubuk.locator('button[type="submit"]')).toBeInViewport({ ratio: 1 });
+    // Yeni adayda ikinci düğme de çubuktadır: "Kaydedin ve yeni aday ekleyin".
+    const dugmeler = cubuk.locator('button[type="submit"]');
+    const hepsiGorunur = async () => {
+      for (const dugme of await dugmeler.all()) await expect(dugme).toBeInViewport({ ratio: 1 });
+    };
+    await expect(dugmeler).toHaveCount(yol.includes('adaylar') ? 2 : 1);
+    await hepsiGorunur();
     await expect(cubuk.getByRole('link')).toBeInViewport({ ratio: 1 });
     // Çubuk alt sekmelerin üstüne biter, onları örtmez.
     const alt = await cubuk.boundingBox();
@@ -62,7 +68,7 @@ for (const yol of ['/crm/adaylar/yeni', '/crm/firsatlar/yeni']) {
     // Alçak ekranda sekmeler yerini çubuğa bırakır. Çubuk en altta durur.
     await page.setViewportSize(TELEFON);
     await expect(page.locator('nav[data-kabuk-cubugu="alt"]')).toBeHidden();
-    await expect(cubuk.locator('button[type="submit"]')).toBeInViewport({ ratio: 1 });
+    await hepsiGorunur();
   });
 }
 
@@ -93,3 +99,37 @@ test('masaüstü panosu sağda kalan sütunları sayar ve klavyeyle kaydırır',
   await yerlesimiDenetle(page);
   await axeDenetle(page);
 });
+
+for (const width of [1024, 1280, 1440]) {
+  test(`${width} pikselde pano sütunları yan yana durur ve sayfa taşmaz`, async ({ page }) => {
+    await ac(page, '/crm/firsatlar', { rol: 'sahip', genislik: { width, height: 800 } });
+    const pano = page.locator('[data-yon="yan"]');
+    await expect(pano.locator('[data-asama]').nth(2)).toBeAttached({ timeout: 20_000 });
+    const ustler = await pano
+      .locator('[data-asama]')
+      .evaluateAll((sutunlar) => sutunlar.map((s) => Math.round(s.getBoundingClientRect().top)));
+    expect(new Set(ustler).size, 'bütün sütunlar aynı yükseklikte başlar').toBe(1);
+    await expect(page.getByRole('button', { name: /^Sağda \d+ sütun daha var$/ })).toBeVisible();
+    await yerlesimiDenetle(page);
+  });
+}
+
+for (const [width, enCok] of [
+  [320, 200],
+  [390, 180],
+] as const) {
+  test(`${width} pikselde aday kartı kısadır ve iki düğme de görünür`, async ({ page }) => {
+    await ac(page, '/crm/adaylar', { rol: 'sahip', genislik: { width, height: 640 } });
+    const kartlar = page.locator('li[data-kart="kisa"]');
+    await expect(kartlar.first()).toBeVisible({ timeout: 20_000 });
+    const boylar = await kartlar.evaluateAll((liste) =>
+      liste.map((k) => k.getBoundingClientRect().height),
+    );
+    expect(Math.max(...boylar)).toBeLessThanOrEqual(enCok);
+    const ilk = kartlar.first();
+    await expect(ilk.getByRole('link', { name: /^Arayın: / })).toBeVisible();
+    await expect(ilk.getByRole('button', { name: /^Durum seçin: / })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+}

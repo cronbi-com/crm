@@ -30,7 +30,13 @@ class BirlestirmeTesti(AyarYalitimTesti):
         telefon = alanlar.get("telefon")
         if telefon and not telefon.startswith("+"):
             govde["alanlar"].pop("telefon")
+        # Form iletişim bilgisi ister. Bilgisi olmayan eski kayıt, bilgi silinerek kurulur.
+        bos = not {"telefon", "eposta"} & set(govde["alanlar"])
+        if bos:
+            govde["alanlar"]["telefon"] = "+90 555 999 88 77"
         a = self.ekle(kullanici, "crm/adaylar", govde)["aday"]
+        if bos:
+            frappe.db.set_value("CRM Lead", self.ad(a["kod"]), "mobile_no", None, update_modified=False)
         if telefon and not telefon.startswith("+"):
             frappe.db.set_value("CRM Lead", self.ad(a["kod"]), "mobile_no", telefon, update_modified=False)
         return a

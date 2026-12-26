@@ -260,6 +260,14 @@ paths:
     $ref: ./paths/crm.yaml#/durum_gruplari
   /crm/adaylar/{kod}/durum:
     $ref: ./paths/crm.yaml#/aday_durumu
+  /crm/adaylar/{kod}/komsular:
+    $ref: ./paths/crm.yaml#/aday_komsulari
+  /crm/adaylar/{kod}/gorusme-sonucu:
+    $ref: ./paths/crm.yaml#/aday_gorusme_sonucu
+  /crm/adaylar/{kod}/randevu:
+    $ref: ./paths/crm.yaml#/aday_randevusu
+  /crm/adaylar/{kod}/bos-saatler:
+    $ref: ./paths/crm.yaml#/aday_bos_saatleri
   /crm/adaylar/{kod}/randevu-baglantisi:
     $ref: ./paths/crm.yaml#/randevu_baglantisi
   /crm/adaylar/{kod}/donustur:
@@ -314,6 +322,16 @@ paths:
     $ref: ./paths/crm.yaml#/ice_aktar
   /crm/ice-aktar/onizle:
     $ref: ./paths/crm.yaml#/ice_aktar_onizle
+  /crm/ice-aktar/sablon:
+    $ref: ./paths/crm.yaml#/ice_aktar_sablon
+  /crm/ice-aktar/sutunlar:
+    $ref: ./paths/crm.yaml#/ice_aktar_sutunlar
+  /crm/ice-aktar/isler:
+    $ref: ./paths/crm.yaml#/ice_aktar_isler
+  /crm/ice-aktar/isler/{kod}:
+    $ref: ./paths/crm.yaml#/ice_aktar_isi
+  /crm/ice-aktar/isler/{kod}/devam:
+    $ref: ./paths/crm.yaml#/ice_aktar_devam
   /crm/disa-aktar:
     $ref: ./paths/crm.yaml#/disa_aktar
   /crm/destek/talepler:
@@ -330,6 +348,8 @@ paths:
     $ref: ./paths/crm.yaml#/destek_hazir_yanit_doldur
   /crm/destek/rapor:
     $ref: ./paths/crm.yaml#/destek_rapor
+  /crm/menu-tercihi:
+    $ref: ./paths/crmMenu.yaml#/menu_tercihi
   /crm/eposta/imza:
     $ref: ./paths/crm.yaml#/eposta_imza
   /crm/eposta/taslak:
@@ -975,6 +995,10 @@ components:
       $ref: ./schemas/crm.yaml#/CrmHareket
     CrmOneri:
       $ref: ./schemas/crm.yaml#/CrmOneri
+    CrmTakipOnerileri:
+      $ref: ./schemas/crm.yaml#/CrmTakipOnerileri
+    CrmDonusenFirsat:
+      $ref: ./schemas/crm.yaml#/CrmDonusenFirsat
     CrmAdayAyrintisi:
       $ref: ./schemas/crm.yaml#/CrmAdayAyrintisi
     CrmAdayGuncelleme:
@@ -1045,6 +1069,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmFormVerisi
     CrmYeniKayit:
       $ref: ./schemas/crm.yaml#/CrmYeniKayit
+    CrmMukerrerIstegi:
+      $ref: ./schemas/crm.yaml#/CrmMukerrerIstegi
     CrmKayitIstegi:
       $ref: ./schemas/crm.yaml#/CrmKayitIstegi
     CrmSecenek:
@@ -1059,8 +1085,6 @@ components:
       $ref: ./schemas/crm.yaml#/CrmDonusumSonucu
     CrmMukerrerKaydi:
       $ref: ./schemas/crm.yaml#/CrmMukerrerKaydi
-    CrmMukerrerDenetimi:
-      $ref: ./schemas/crm.yaml#/CrmMukerrerDenetimi
     CrmMukerrerYaniti:
       $ref: ./schemas/crm.yaml#/CrmMukerrerYaniti
     CrmMukerrerGrubu:
@@ -1105,6 +1129,12 @@ components:
       $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKaydi
     CrmTemsilciKayitlari:
       $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKayitlari
+    CrmMenuEkrani:
+      $ref: ./schemas/crmMenu.yaml#/CrmMenuEkrani
+    CrmMenuTercihi:
+      $ref: ./schemas/crmMenu.yaml#/CrmMenuTercihi
+    CrmMenuTercihiGuncelleme:
+      $ref: ./schemas/crmMenu.yaml#/CrmMenuTercihiGuncelleme
     CrmRapor:
       $ref: ./schemas/crm.yaml#/CrmRapor
     CrmParaBirimi:
@@ -1203,6 +1233,16 @@ components:
       $ref: ./schemas/crm.yaml#/CrmIceAktarmaOnizleme
     CrmIceAktarmaSonucu:
       $ref: ./schemas/crm.yaml#/CrmIceAktarmaSonucu
+    CrmIceAktarmaSutunu:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaSutunu
+    CrmIceAktarmaAlani:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaAlani
+    CrmIceAktarmaSutunlari:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaSutunlari
+    CrmIceAktarmaIsi:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaIsi
+    CrmIceAktarmaIsleri:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaIsleri
     CrmEk:
       $ref: ./schemas/crm.yaml#/CrmEk
     CrmEkListesi:
@@ -1271,6 +1311,14 @@ components:
       $ref: ./schemas/crm.yaml#/CrmKullaniciGuncelleme
     CrmKullaniciDaveti:
       $ref: ./schemas/crm.yaml#/CrmKullaniciDaveti
+    CrmAdayKomsulari:
+      $ref: ./schemas/crm.yaml#/CrmAdayKomsulari
+    CrmGorusmeSonucu:
+      $ref: ./schemas/crm.yaml#/CrmGorusmeSonucu
+    CrmRandevuBilgisi:
+      $ref: ./schemas/crm.yaml#/CrmRandevuBilgisi
+    CrmBosSaatler:
+      $ref: ./schemas/crm.yaml#/CrmBosSaatler
     CrmRandevuBaglantisi:
       $ref: ./schemas/crm.yaml#/CrmRandevuBaglantisi
     CrmTeklifBaglantisi:

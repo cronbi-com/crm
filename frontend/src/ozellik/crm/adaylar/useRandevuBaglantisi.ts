@@ -1,6 +1,7 @@
 /**
  * Adayın randevu bağlantısının ViewModel kancası.
  *
+ * Çalışan bağlantı ve bekleyen randevu sayfa açılınca okunur.
  * Bağlantıyı sunucu oluşturur. Kanca adresi panoya kopyalar.
  * Pano kapalıysa adres ekranda kalır ve kullanıcı adresi elle kopyalar.
  */
@@ -9,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { hataMesaji } from '../ortak/model';
 import { tarayiciPanosu, type PanoyaYaz } from '../ortak/panoyaYaz';
 import {
+  useAdayRandevusu,
   useRandevuBaglantisiIptal,
   useRandevuBaglantisiOlustur,
   type RandevuBaglantisi,
@@ -21,7 +23,9 @@ export function useRandevuBaglantisi(
   const { t } = useTranslation();
   const olustur = useRandevuBaglantisiOlustur(kod);
   const iptal = useRandevuBaglantisiIptal(kod);
-  const [baglanti, setBaglanti] = useState<RandevuBaglantisi | null>(null);
+  const kayitli = useAdayRandevusu(kod);
+  // Kayıtlı bilgi henüz okunmadıysa yeni oluşan bağlantı buradan gösterilir.
+  const [yeni, setYeni] = useState<RandevuBaglantisi | null>(null);
   const [sonuc, setSonuc] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const bekliyor = olustur.isPending || iptal.isPending;
@@ -39,9 +43,9 @@ export function useRandevuBaglantisi(
       () => false,
     );
     try {
-      setBaglanti(await istek);
+      setYeni(await istek);
     } catch (h) {
-      setBaglanti(null);
+      setYeni(null);
       setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
       return;
     }
@@ -55,14 +59,23 @@ export function useRandevuBaglantisi(
     setHata(null);
     iptal.mutate(undefined, {
       onSuccess: () => {
-        setBaglanti(null);
+        setYeni(null);
         setSonuc(t('crm:randevu.iptalEdildi'));
       },
       onError: (h) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
     });
   }
 
-  return { baglanti, bekliyor, sonuc, hata, kopyala, iptalEt };
+  return {
+    baglanti: kayitli.data ? kayitli.data.baglanti : yeni,
+    /** Bekleyen randevunun cümlesi. Randevu yoksa boştur. */
+    randevuCumlesi: kayitli.data?.randevu?.cumle ?? null,
+    bekliyor,
+    sonuc,
+    hata,
+    kopyala,
+    iptalEt,
+  };
 }
 
 export type RandevuBaglantisiModeli = ReturnType<typeof useRandevuBaglantisi>;

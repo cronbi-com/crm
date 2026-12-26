@@ -8,7 +8,7 @@ import { sayi, tarih } from '@/uygulama/bicim';
 import { kayitAdresi } from '../ortak/GorevListesi';
 import { hataMesaji } from '../ortak/model';
 import { useTemsilciKayitlariSorgusu, type TemsilciOlcutu, type TemsilciSatiri } from '../sorgular';
-import { olcutAdi } from './adlar';
+import { olcutAdi, sayilarinDonemi } from './adlar';
 import type { RaporSuzgeciModeli } from './useRaporSuzgeci';
 
 /** Sütunların sırası ve sayının yanıttaki alanı. */
@@ -21,6 +21,17 @@ export const OLCUTLER = [
   ['aranmamis-aday', 'aranmamis_aday_sayisi'],
 ] as const satisfies readonly (readonly [TemsilciOlcutu, keyof TemsilciSatiri])[];
 
+/** "Sorumlu performansı" bölümündeki fırsat sayıları. Kayıtları aynı pencerede açılır. */
+const FIRSAT_OLCUTLERI = [
+  'acik-firsat',
+  'kazanilan-firsat',
+  'kaybedilen-firsat',
+] as const satisfies readonly TemsilciOlcutu[];
+const BUTUN_OLCUTLER: readonly TemsilciOlcutu[] = [
+  ...OLCUTLER.map(([olcut]) => olcut),
+  ...FIRSAT_OLCUTLERI,
+];
+
 const issizMi = (satir: TemsilciSatiri) => OLCUTLER.every(([, alan]) => satir[alan] === 0);
 
 export function useTemsilciIsleri(suzgec: RaporSuzgeciModeli) {
@@ -32,13 +43,25 @@ export function useTemsilciIsleri(suzgec: RaporSuzgeciModeli) {
   const isliler = satirlar.length === 1 ? satirlar : satirlar.filter((s) => !issizMi(s));
   const issizSayisi = satirlar.length - isliler.length;
 
-  const olcut = OLCUTLER.find(([kod]) => kod === suzgec.acikOlcut)?.[0] ?? null;
+  const olcut = BUTUN_OLCUTLER.find((kod) => kod === suzgec.acikOlcut) ?? null;
   const kisi = suzgec.acikKisi ?? '';
   const acik = olcut !== null && kisi.length > 0;
   const kayitSorgusu = useTemsilciKayitlariSorgusu(acik ? olcut : null, kisi, suzgec.suzgec);
   const yanit = kayitSorgusu.data;
 
+  /** Fırsatta gün iki ayrı şey anlatır. Bu yüzden gün cümleyle yazar. */
+  function gunMetni(gun: string | null): string | null {
+    if (gun === null) return null;
+    if (olcut === 'acik-firsat') return t('crm:rapor.temsilci.kapanabilir', { tarih: tarih(gun) });
+    if (olcut === 'kazanilan-firsat' || olcut === 'kaybedilen-firsat') {
+      return t('crm:rapor.temsilci.kapandi', { tarih: tarih(gun) });
+    }
+    return tarih(gun);
+  }
+
   return {
+    /** Ekrandaki sayıların dönemi. */
+    donem: sayilarinDonemi(suzgec.suzgec, sorgu.data?.donem ?? null, sorgu.isPlaceholderData),
     yukleniyor: sorgu.isPending,
     hata: sorgu.isError && sorgu.data === undefined ? (hataMesaji(sorgu.error) ?? '') : null,
     tekrarDene: () => void sorgu.refetch(),
@@ -71,7 +94,7 @@ export function useTemsilciIsleri(suzgec: RaporSuzgeciModeli) {
         ad: k.kayit_adi,
         adres: kayitAdresi(k.kayit_turu, k.kayit_kodu),
         metin: k.metin,
-        gun: k.tarih ? tarih(k.tarih) : null,
+        gun: gunMetni(k.tarih),
       })),
     },
   };

@@ -61,6 +61,7 @@ describe('CRM örnek API: adaylar', () => {
     expect(geciken?.siradaki_is).toBe('Fiyat listesini gönderin.');
     expect(geciken?.siradaki_is_tarihi).toBe('2026-11-16');
     expect(geciken?.siradaki_is_zamani).toBe('gecikti');
+    expect(geciken?.siradaki_is_gecikme_gunu).toBe(2);
     const issiz = data?.adaylar.find((a) => a.kod === 'ADY-0007');
     expect(issiz?.siradaki_is).toBeNull();
     expect(issiz?.siradaki_is_zamani).toBeNull();
@@ -486,7 +487,7 @@ describe('CRM örnek API: görüşme, görev ve şema', () => {
     ornekRolSec('ortak');
     const { data } = await api.GET('/crm/sema/{form}', { params: { path: { form: 'aday' } } });
     const sema = data?.sema as { required?: string[]; properties?: Record<string, unknown> };
-    expect(sema.required).toEqual(['ad', 'kurum_adi', 'kaynak']);
+    expect(sema.required).toEqual(['ad', 'kaynak']);
     expect(Object.keys(sema.properties ?? {})).toEqual(
       expect.arrayContaining(['ad', 'eposta', 'ihtiyac', 'calisan_sayisi', 'ilgilendigi_paket']),
     );
@@ -549,6 +550,7 @@ describe('CRM örnek API: aday ekleme, atama ve dönüştürme', () => {
   const yeni = {
     ad: 'Deniz Aktaş',
     kurum_adi: 'Aktaş Züccaciye',
+    eposta: 'deniz@aktas.test',
     kaynak: 'fuar',
     calisan_sayisi: 8,
   };
@@ -916,7 +918,12 @@ describe('CRM örnek API: satış temsilcisi', () => {
     };
     return { alan: sema.properties?.sahip_kodu, zorunlu: sema.required?.includes('sahip_kodu') };
   }
-  const alanlar = { ad: 'Kartvizit Müşterisi', kurum_adi: 'Kartvizit Ltd', kaynak: 'fuar' };
+  const alanlar = {
+    ad: 'Kartvizit Müşterisi',
+    kurum_adi: 'Kartvizit Ltd',
+    kaynak: 'fuar',
+    eposta: 'kart@ornek.test',
+  };
 
   it('personel aday formunda satış temsilcisini arayarak seçer ve alan zorunludur', async () => {
     const { alan, zorunlu } = await temsilciAlani();

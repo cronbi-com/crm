@@ -1,0 +1,17 @@
+/* Dosyanın sütunları. Dar ekranda alt alta, geniş alanda yan yana durur. */
+.sutunlar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--sp-bosluk-b4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sutun {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}

@@ -18,6 +18,8 @@
  * - `x-yardim`: Alanın altında görünen yardım metni. `description` yerine kullanılır.
  * - `x-arama`: Seçim alanında yazarak arama açılır. Kullanıcı adın bir parçasını yazar.
  * - `x-gizli`: `true` ise alan çizilmez. Değeri gönderimde korunur.
+ * - `x-oneri`: Metin alanında önerilecek adların kaynağı. Kullanıcı listede olmayan adı da yazabilir.
+ * - `x-en-az-biri`: Nesnenin iki alanından en az biri dolu olmalı. Kuralın cümlesi de şemadadır.
  * - `x-etiketler`: Seçenek değerinin ekranda görünen adı.
  *   Örnek: `{ "butun_tahsilat": "Bütün tahsilat" }`.
  *   Seçenek adları için yalnız bu uzantı kullanılır. `oneOf` ile `const` ve `title` desteklenmez.
@@ -58,6 +60,10 @@ export interface JsonSema {
   'x-arama'?: boolean;
   'x-gizli'?: boolean;
   'x-etiketler'?: Readonly<Record<string, string>>;
+  /** Serbest metin alanında önerilecek adların kaynağı. Örneğin "kurum". */
+  'x-oneri'?: string;
+  /** Nesnede bu alanlardan en az biri dolu olmalı. Hiçbiri dolu değilse `mesaj` gösterilir. */
+  'x-en-az-biri'?: { readonly alanlar: readonly string[]; readonly mesaj: string };
 }
 
 /** Form verisi. Anahtar alan adıdır. */
@@ -109,7 +115,7 @@ export function jsonSemaMi(deger: unknown): deger is JsonSema {
   if (!turGecerli) {
     return false;
   }
-  const metinler = ['title', 'description', 'pattern', 'format', 'x-yardim'];
+  const metinler = ['title', 'description', 'pattern', 'format', 'x-yardim', 'x-oneri'];
   if (!metinler.every((anahtar) => istegeBagliMetin(deger[anahtar]))) {
     return false;
   }
@@ -139,6 +145,13 @@ export function jsonSemaMi(deger: unknown): deger is JsonSema {
   if (
     zorunlu !== undefined &&
     !(Array.isArray(zorunlu) && zorunlu.every((z) => typeof z === 'string'))
+  ) {
+    return false;
+  }
+  const biri = deger['x-en-az-biri'];
+  if (
+    biri !== undefined &&
+    !(nesneMi(biri) && Array.isArray(biri.alanlar) && typeof biri.mesaj === 'string')
   ) {
     return false;
   }

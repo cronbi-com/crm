@@ -15,6 +15,8 @@ export const tanim: KatalogTanimi = {
       'Alan kimliklerinin ön eki ve form öğesinin kimliği. Sayfada birden çok form varsa verilir.',
     gonderYeri:
       'Gönder düğmesinin yeri. "disari" verilirse düğmeyi formu saran katman sabit alt alanında çizer.',
+    oneriler: 'Metin alanında önerilen adlar. Kaynağın adı şemadaki x-oneri değeridir.',
+    ikinciGonder: 'İkinci gönder düğmesinin metni ve işi. İsteğe bağlıdır.',
     ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
   },
   telefon:

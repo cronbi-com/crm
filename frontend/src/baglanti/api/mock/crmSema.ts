@@ -43,7 +43,9 @@ export type FormAdi =
   | 'kisi-duzenle'
   | 'kurum'
   | 'kisi'
-  | 'ice-aktar-kayit';
+  | 'ice-aktar-kayit'
+  | 'aday-duzenle'
+  | 'donusum-kurumsuz';
 
 /** Davetle verilebilen roller. Ortak hesabı ortak kaydından açılır, davetle açılmaz. */
 export const DAVET_ROLLERI = ['sahip', 'muhasebe', 'operasyon'] as const;
@@ -55,6 +57,8 @@ export type FormSemasi = {
   type: 'object';
   required: string[];
   properties: Record<string, Alan>;
+  /** Bu alanlardan en az biri dolu olmalı. Kural sağlanmazsa `mesaj` gösterilir. */
+  'x-en-az-biri'?: { alanlar: string[]; mesaj: string };
 };
 
 /** Satış temsilcisi alanı. Yalnız yönetim ekibinin formunda vardır. */
@@ -72,6 +76,7 @@ function temsilciAlani(
     },
   };
 }
+export const ILETISIM_EKSIK = 'Telefon ya da e-posta yazın. Biri yeterli.';
 
 function secim(baslik: string, secenekler: readonly Secenek[], sira: number): Alan {
   return {
@@ -270,6 +275,47 @@ export function formSemasi(
   const sema = temelSema(form, secenekler);
   return sema && semaUyarlayicisi ? semaUyarlayicisi(form, sema) : sema;
 }
+
+/** Kurumun adı. Alan serbest metindir. `x-oneri` ekrana var olan kurumları önermesini söyler. */
+const KURUM_ADI: Alan = {
+  type: 'string',
+  title: 'Kurum',
+  minLength: 1,
+  maxLength: 100,
+  'x-oneri': 'kurum',
+};
+
+/** Aday ekleme ve düzenleme formunun ortak alanları. */
+const ADAY_ALANLARI: Record<string, Alan> = {
+  ad: { type: 'string', title: 'Ad ve soyad', minLength: 1, maxLength: 100, 'x-sira': 1 },
+  kurum_adi: {
+    ...KURUM_ADI,
+    'x-yardim': 'Kurumu bilmiyorsanız boş bırakabilirsiniz.',
+    'x-sira': 2,
+  },
+  telefon: {
+    type: 'string',
+    format: 'telefon',
+    title: 'Telefon',
+    maxLength: 20,
+    pattern: '^[+0-9 ()-]{7,20}$',
+    'x-yardim': 'Ülkeyi seçin. Numarayı 555 000 00 00 gibi yazın.',
+    'x-sira': 3,
+  },
+  eposta: { type: 'string', format: 'email', title: 'E-posta', maxLength: 120, 'x-sira': 4 },
+  kaynak: secim(
+    'Aday nereden geldi?',
+    [
+      { kod: 'web-formu', ad: 'Web formu' },
+      { kod: 'tavsiye', ad: 'Tavsiye' },
+      { kod: 'fuar', ad: 'Fuar' },
+      { kod: 'telefon', ad: 'Telefon' },
+      { kod: 'diger', ad: 'Diğer' },
+    ],
+    5,
+  ),
+  ihtiyac: { ...IHTIYAC, title: 'Adayın ihtiyacı', 'x-sira': 7 },
+};
 
 function temelSema(
   form: string,
@@ -487,41 +533,13 @@ function temelSema(
         type: 'object',
         required: [
           'ad',
-          'kurum_adi',
           'kaynak',
           ...(temsilciler.length > 0 ? ['sahip_kodu'] : []),
           ...ozel.required,
         ],
+        'x-en-az-biri': { alanlar: ['telefon', 'eposta'], mesaj: ILETISIM_EKSIK },
         properties: {
-          ad: { type: 'string', title: 'Ad ve soyad', minLength: 1, maxLength: 100, 'x-sira': 1 },
-          kurum_adi: { type: 'string', title: 'Kurum', minLength: 1, maxLength: 100, 'x-sira': 2 },
-          telefon: {
-            type: 'string',
-            format: 'telefon',
-            title: 'Telefon',
-            maxLength: 20,
-            pattern: '^[+0-9 ()-]{7,20}$',
-            'x-yardim': 'Ülkeyi seçin. Numarayı 555 000 00 00 gibi yazın.',
-            'x-sira': 3,
-          },
-          eposta: {
-            type: 'string',
-            format: 'email',
-            title: 'E-posta',
-            maxLength: 120,
-            'x-sira': 4,
-          },
-          kaynak: secim(
-            'Aday nereden geldi?',
-            [
-              { kod: 'web-formu', ad: 'Web formu' },
-              { kod: 'tavsiye', ad: 'Tavsiye' },
-              { kod: 'fuar', ad: 'Fuar' },
-              { kod: 'telefon', ad: 'Telefon' },
-              { kod: 'diger', ad: 'Diğer' },
-            ],
-            5,
-          ),
+          ...ADAY_ALANLARI,
           // Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş bu alana göre yazılır.
           ...(temsilciler.length > 0
             ? {
@@ -533,9 +551,15 @@ function temelSema(
                 },
               }
             : {}),
-          ihtiyac: { ...IHTIYAC, title: 'Adayın ihtiyacı', 'x-sira': 7 },
           ...ozel.properties,
         },
+      };
+    case 'aday-duzenle':
+      // Satış temsilcisi ve durum kendi yoluyla değişir. Bu yüzden formda yoktur.
+      return {
+        type: 'object',
+        required: ['ad', 'kaynak', ...ozel.required],
+        properties: { ...ADAY_ALANLARI, ...ozel.properties },
       };
     case 'firsat':
       return {
@@ -676,9 +700,10 @@ function temelSema(
         },
       };
     case 'donusum':
+    case 'donusum-kurumsuz':
       return {
         type: 'object',
-        required: ['firsat_adi', 'tutar'],
+        required: ['firsat_adi', ...(form === 'donusum' ? [] : ['kurum_adi']), 'tutar'],
         properties: {
           firsat_adi: {
             type: 'string',
@@ -687,6 +712,15 @@ function temelSema(
             maxLength: 120,
             'x-sira': 1,
           },
+          ...(form === 'donusum'
+            ? {}
+            : {
+                kurum_adi: {
+                  ...KURUM_ADI,
+                  'x-yardim': 'Fırsat bu kuruma bağlanır.',
+                  'x-sira': 1.5,
+                },
+              }),
           tutar: { ...TUTAR, 'x-sira': 2 },
           beklenen_kapanis: { ...KAPANIS, 'x-sira': 3 },
         },
@@ -1059,6 +1093,10 @@ export function semaylaDogrula(
       return hatali;
     }
     alanlar[ad] = deger;
+  }
+  const biri = sema['x-en-az-biri'];
+  if (biri && !biri.alanlar.some((ad) => ad in alanlar)) {
+    return { gecerli: false, mesaj: biri.mesaj };
   }
   return { gecerli: true, alanlar };
 }

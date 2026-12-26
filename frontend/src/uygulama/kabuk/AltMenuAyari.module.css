@@ -1,0 +1,46 @@
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+}
+
+.aciklama {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+}
+
+/* Odak buraya programla gelir. Paragraf tıklanan bir öğe değildir. */
+.aciklama:focus {
+  outline: none;
+}
+
+.durum {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.durum:empty {
+  position: absolute;
+}
+
+.hata {
+  margin: 0;
+  color: var(--sp-durum-hata-metin);
+}
+
+/* Çekmecenin gövdesi kayar. Bu alan gövdenin alt kenarına yapışır. */
+/* Değer `tasarim/katman.css` içindeki alt sayfa gövdesinin alt dolgusudur. */
+.altAlan {
+  --govde-alti: max(var(--sp-bosluk-b4), env(safe-area-inset-bottom));
+
+  position: sticky;
+  inset-block-end: calc(-1 * var(--govde-alti));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin-block-end: calc(-1 * var(--govde-alti));
+  padding-block: var(--sp-bosluk-b2) var(--govde-alti);
+  background: var(--sp-renk-yuzey);
+}

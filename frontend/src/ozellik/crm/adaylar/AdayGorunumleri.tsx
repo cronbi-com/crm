@@ -5,6 +5,7 @@ import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { Grafik, type GrafikSecenegi } from '@/katalog/Grafik';
 import { sayi, yuzde } from '@/uygulama/bicim';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import ZamanGorunumu from '../firsatlar/gorunumler/ZamanGorunumu';
@@ -32,6 +33,7 @@ import {
   type ListeSuzgeciSorgusu,
 } from '../sorgular';
 import { AdayIcerigi } from './AdaySayfasi';
+import { AdayTelefonKarti } from './AdayTelefonKarti';
 import { DurumCekmecesi } from './DurumCekmecesi';
 import type { AdayGorunumu } from './gorunumler';
 import { useAday } from './useAday';
@@ -61,6 +63,21 @@ export function AdayKartiGorunumu({
   sorumlu?: boolean;
 }) {
   const { t } = useTranslation();
+  const telefonda = useYerlesim() === 'telefon';
+  const temsilci = sorumlu ? (
+    <p className={stiller.ikincilCumle}>{t('crm:kart.sorumlu', { ad: kart.kayit.sahip_adi })}</p>
+  ) : null;
+  if (telefonda) {
+    return (
+      <AdayTelefonKarti
+        kart={kart}
+        seviye={seviye}
+        suruklenir={suruklenir}
+        degistir={degistir}
+        ek={temsilci}
+      />
+    );
+  }
   return (
     <KayitKarti
       kod={kart.kod}
@@ -75,11 +92,7 @@ export function AdayKartiGorunumu({
         <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />
       </div>
       <IsBilgisi is={kart.is} zaman={kart.isZamani} gun={kart.isGunu} />
-      {sorumlu ? (
-        <p className={stiller.ikincilCumle}>
-          {t('crm:kart.sorumlu', { ad: kart.kayit.sahip_adi })}
-        </p>
-      ) : null}
+      {temsilci}
     </KayitKarti>
   );
 }

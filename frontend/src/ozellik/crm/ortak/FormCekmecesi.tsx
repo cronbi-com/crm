@@ -10,6 +10,7 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { useFormSemasiSorgusu, type FormAdi, type FormVerisi } from '../sorgular';
 import stiller from './crm.module.css';
 import { hataMesaji } from './model';
+import { useFormOnerileri } from './useFormOnerileri';
 
 export interface FormCekmecesiOzellikleri {
   acik: boolean;
@@ -22,8 +23,16 @@ export interface FormCekmecesiOzellikleri {
   baslangic?: FormVerisi;
   /** Gönder düğmesinin metni. Fiille biter. */
   gonderEtiketi: string;
-  /** Formu gönderir. Başarılı olursa çekmece kapanır. Hata olursa çekmece açık kalır. */
+  /**
+   * Formu gönderir. Başarılı olursa çekmece kapanır. Hata olursa çekmece açık kalır.
+   * `false` dönerse de açık kalır. Örneğin kullanıcının önce benzer kayıtlara bakması gerekir.
+   */
   gonder: (alanlar: FormVerisi) => Promise<unknown>;
+  /** Her değişiklikte formun canlı değeri. Değer doğrulanmamıştır. */
+  onDegis?: (alanlar: FormVerisi) => void;
+  /** Çekmecenin kendi işi sürüyor. O sırada form değişmez ve gönderilmez. */
+  mesgul?: boolean;
+  /** Formun altındaki ek içerik. Örneğin benzer kayıt uyarısı. */
   children?: ReactNode;
 }
 
@@ -43,12 +52,16 @@ export function FormCekmecesi({
   baslangic,
   gonderEtiketi,
   gonder,
+  onDegis,
+  mesgul = false,
+  children,
 }: FormCekmecesiOzellikleri) {
   const { t } = useTranslation();
   const genis = useYerlesim() === 'masaustu';
   const sorgu = useFormSemasiSorgusu(form, acik);
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  const oneriler = useFormOnerileri(sorgu.data);
   const sema = jsonSemaMi(sorgu.data) ? sorgu.data : null;
   const formKimligi = `crm-${form}`;
 
@@ -57,8 +70,7 @@ export function FormCekmecesi({
     setBekliyor(true);
     setHata(null);
     try {
-      await gonder(alanlar);
-      kapat();
+      if ((await gonder(alanlar)) !== false) kapat();
     } catch (h) {
       setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
     } finally {
@@ -81,9 +93,11 @@ export function FormCekmecesi({
       <SemaForm
         sema={sema}
         baslangic={baslangic}
+        onDegis={onDegis}
         onGonder={(alanlar) => void kaydet(alanlar)}
         gonderEtiketi={gonderEtiketi}
-        devreDisi={bekliyor}
+        oneriler={oneriler}
+        devreDisi={bekliyor || mesgul}
         formKimligi={formKimligi}
         gonderYeri="disari"
       />
@@ -115,7 +129,7 @@ export function FormCekmecesi({
               </p>
             ) : null}
             {/* Düğme formun dışındadır. `form` özniteliği onu forma bağlar. */}
-            <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor}>
+            <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor} disabled={mesgul}>
               {gonderEtiketi}
             </AnaDugme>
           </div>
@@ -125,6 +139,7 @@ export function FormCekmecesi({
       <div className={stiller.bolum}>
         {aciklama ? <p className={stiller.cumle}>{aciklama}</p> : null}
         {govde}
+        {children}
       </div>
     </Drawer>
   );

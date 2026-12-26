@@ -140,6 +140,42 @@ def _ozel_alan_formu(tur_ile: bool) -> dict:
     }
 
 
+ILETISIM_EKSIK = "Telefon ya da e-posta yazın. Biri yeterli."
+
+
+def _kurum_adi(sira: float) -> dict:
+    """Kurumun adı. Alan serbest metindir. `x-oneri` ekrana var olan kurumları önermesini söyler."""
+    return {
+        "type": "string",
+        "title": "Kurum",
+        "minLength": 1,
+        "maxLength": 100,
+        "x-oneri": "kurum",
+        "x-sira": sira,
+    }
+
+
+def _aday_alanlari(temsilci: dict | None = None) -> dict:
+    """Aday ekleme ve düzenleme formunun ortak alanları. `temsilci` yalnız ekleme formunda vardır."""
+    return {
+        "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
+        "kurum_adi": {**_kurum_adi(2), "x-yardim": "Kurumu bilmiyorsanız boş bırakabilirsiniz."},
+        "telefon": {
+            "type": "string",
+            "format": "telefon",
+            "title": "Telefon",
+            "maxLength": 20,
+            "pattern": "^[+0-9 ()-]{7,20}$",
+            "x-yardim": "Ülkeyi seçin. Numarayı 555 000 00 00 gibi yazın.",
+            "x-sira": 3,
+        },
+        "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
+        "kaynak": secim("Aday nereden geldi?", [{"kod": k, "ad": ad} for k, ad in KAYNAK_ADLARI.items()], 5),
+        **(temsilci or {}),
+        "ihtiyac": {**_ihtiyac(), "title": "Adayın ihtiyacı", "x-sira": 7},
+    }
+
+
 def temsilci_alani(temsilciler: list[dict], sira: float, yardim: str) -> dict:
     """Satış temsilcisi alanı. Yalnız yönetim ekibinin formunda vardır.
 
@@ -229,31 +265,27 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
         ozel_zorunlu, ozel_alanlari = hedefin_alanlari(ozel_alanlar, "aday")
         return {
             "type": "object",
-            "required": ["ad", "kurum_adi", "kaynak", *(["sahip_kodu"] if temsilciler else []), *ozel_zorunlu],
+            "required": ["ad", "kaynak", *(["sahip_kodu"] if temsilciler else []), *ozel_zorunlu],
+            # Kurum isteğe bağlıdır. Adaya ulaşmak için telefon ya da e-posta gerekir.
+            "x-en-az-biri": {"alanlar": ["telefon", "eposta"], "mesaj": ILETISIM_EKSIK},
             "properties": {
-                "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
-                "kurum_adi": {"type": "string", "title": "Kurum", "minLength": 1, "maxLength": 100, "x-sira": 2},
-                "telefon": {
-                    "type": "string",
-                    "format": "telefon",
-                    "title": "Telefon",
-                    "maxLength": 20,
-                    "pattern": "^[+0-9 ()-]{7,20}$",
-                    "x-yardim": "Ülkeyi seçin. Numarayı 555 000 00 00 gibi yazın.",
-                    "x-sira": 3,
-                },
-                "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
-                "kaynak": secim(
-                    "Aday nereden geldi?", [{"kod": k, "ad": ad} for k, ad in KAYNAK_ADLARI.items()], 5
+                **_aday_alanlari(
+                    temsilci_alani(
+                        temsilciler,
+                        6,
+                        "Adayı getiren kişiyi seçin. Müşteri satın alırsa hakediş bu kişiye yazılır.",
+                    )
                 ),
-                **temsilci_alani(
-                    temsilciler,
-                    6,
-                    "Adayı getiren kişiyi seçin. Müşteri satın alırsa hakediş bu kişiye yazılır.",
-                ),
-                "ihtiyac": {**_ihtiyac(), "title": "Adayın ihtiyacı", "x-sira": 7},
                 **ozel_alanlari,
             },
+        }
+    if form == "aday-duzenle":
+        # Satış temsilcisi ve durum kendi yoluyla değişir. Bu yüzden formda yoktur.
+        ozel_zorunlu, ozel_alanlari = hedefin_alanlari(ozel_alanlar, "aday")
+        return {
+            "type": "object",
+            "required": ["ad", "kaynak", *ozel_zorunlu],
+            "properties": {**_aday_alanlari(), **ozel_alanlari},
         }
     if form == "firsat":
         firsat_zorunlu, firsat_alanlari = hedefin_alanlari(ozel_alanlar, "firsat")
@@ -411,10 +443,12 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                 },
             },
         }
-    if form == "donusum":
+    if form in ("donusum", "donusum-kurumsuz"):
+        # Fırsat bir kuruma bağlıdır. Adayın kurumu yoksa form kurumu burada sorar.
+        kurumsuz = form == "donusum-kurumsuz"
         return {
             "type": "object",
-            "required": ["firsat_adi", "tutar"],
+            "required": ["firsat_adi", *(["kurum_adi"] if kurumsuz else []), "tutar"],
             "properties": {
                 "firsat_adi": {
                     "type": "string",
@@ -423,6 +457,7 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                     "maxLength": 120,
                     "x-sira": 1,
                 },
+                **({"kurum_adi": {**_kurum_adi(1.5), "x-yardim": "Fırsat bu kuruma bağlanır."}} if kurumsuz else {}),
                 "tutar": {**_tutar(), "x-sira": 2},
                 "beklenen_kapanis": {**_kapanis(), "x-sira": 3},
             },
@@ -931,4 +966,7 @@ def semayla_dogrula(sema: dict | None, gelen: dict) -> tuple[dict | None, str | 
         elif tur == "boolean" and not isinstance(deger, bool):
             return hatali
         alanlar[ad] = deger
+    biri = sema.get("x-en-az-biri")
+    if biri and not any(ad in alanlar for ad in biri["alanlar"]):
+        return None, biri["mesaj"]
     return alanlar, None

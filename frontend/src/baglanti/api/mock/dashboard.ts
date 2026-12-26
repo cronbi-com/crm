@@ -289,7 +289,7 @@ function satisGostergeleri(b: Baglam, d: DonemBilgisi): Gosterge[] {
     },
     {
       anahtar: 'donusum',
-      baslik: 'Dönüşüm oranı',
+      baslik: 'Kapanan fırsatları kazanma oranı',
       deger_metni: oran === null ? 'Veri yok' : `%${oran}`,
       cumle:
         oran === null

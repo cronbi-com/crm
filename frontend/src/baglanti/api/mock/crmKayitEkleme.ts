@@ -21,9 +21,10 @@ import {
   varsayilanSahip,
   yazanBaglami,
 } from './crm';
+import { degisenBenzerler } from './crmAdayDuzenle';
 import type { KisiKaydi, KurumKaydi } from './crmVeri';
 import type { Sema } from './tipler';
-import { API, baglamAl, gorebilir, hata, yanit, type Baglam } from './yardimci';
+import { API, baglamAl, gorebilir, HATALAR, hata, yanit, type Baglam } from './yardimci';
 
 type Alanlar = Record<string, unknown>;
 type Benzer = Sema<'CrmMukerrerKaydi'>;
@@ -155,8 +156,13 @@ export const crmKayitEklemeIsleyicileri: HttpHandler[] = [
     if (tur !== 'aday' && tur !== 'kisi' && tur !== 'kurum') {
       return hata(400, 'tur-gecersiz', 'Kayıt türü aday, kisi ya da kurum olmalı.');
     }
+    const alanlar = nesne(govde?.alanlar);
+    const kod = govde?.aday_kodu;
+    const aday = kod === undefined ? null : crmDeposu().adaylar.find((a) => a.kod === kod);
+    // Düzenlenen adayda yalnız değişen telefon ve e-posta aranır.
+    if (kod !== undefined && (!aday || !gorebilir(b, aday.sahip_kodu))) return HATALAR.kayitYok();
     return yanit({
-      eslesmeler: BENZERLER[tur](b, nesne(govde?.alanlar)),
+      eslesmeler: aday ? degisenBenzerler(b, aday, alanlar) : BENZERLER[tur](b, alanlar),
     } satisfies Sema<'CrmMukerrerYaniti'>);
   }),
 ];

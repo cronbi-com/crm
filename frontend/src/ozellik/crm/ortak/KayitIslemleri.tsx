@@ -27,6 +27,8 @@ export interface KayitIslemleriOzellikleri {
   ekSonuc?: string | null;
   /** Kayıt kapalıysa görüşme ve görev eklenmez. */
   kapali?: boolean;
+  /** Görüşme başka bir alanda kaydediliyorsa yanlıştır. O zaman ikinci bir görüşme düğmesi çizilmez. */
+  gorusmeDugmesi?: boolean;
   /** Ek işlemin düğmelerin altında duran ayrıntısı. Örneğin randevu bağlantısının adresi. */
   children?: ReactNode;
 }
@@ -44,6 +46,7 @@ export function KayitIslemleri({
   ekIslemler = [],
   ekSonuc = null,
   kapali = false,
+  gorusmeDugmesi = true,
   children,
 }: KayitIslemleriOzellikleri) {
   const { t } = useTranslation();
@@ -72,7 +75,11 @@ export function KayitIslemleri({
       <div className={stiller.eylemler}>
         {kapali ? null : (
           <>
-            <IkincilDugme onClick={() => setAcik('gorusme')}>{t('crm:islem.gorusme')}</IkincilDugme>
+            {gorusmeDugmesi ? (
+              <IkincilDugme onClick={() => setAcik('gorusme')}>
+                {t('crm:islem.gorusme')}
+              </IkincilDugme>
+            ) : null}
             <IkincilDugme onClick={() => setAcik('gorev')}>{t('crm:islem.gorev')}</IkincilDugme>
           </>
         )}

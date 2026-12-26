@@ -157,7 +157,7 @@ class TestSonBakilanlar(AramaTesti):
         self.assertEqual(self.son(SAHIP), ["ADY-0001"])
 
     def test_liste_projenindir(self):
-        kod = self.ekle(self.ortak2, "crm/adaylar", {"alanlar": {"ad": "Segikagizli Kişi", "kurum_adi": "Segikagizli", "kaynak": "fuar"}})["aday"]["kod"]
+        kod = self.ekle(self.ortak2, "crm/adaylar", {"alanlar": {"ad": "Segikagizli Kişi", "kurum_adi": "Segikagizli", "telefon": "+90 555 777 88 99", "kaynak": "fuar"}})["aday"]["kod"]
         self.assertEqual(self.bak(self.sahip2, "aday", kod)[0], 200)
         self.assertEqual(self.bak(SAHIP, "aday", kod)[0], 404)
         self.assertEqual(self.bak(self.sahip2, "aday", "ADY-0001")[0], 404)

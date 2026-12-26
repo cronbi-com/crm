@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { HataDurumu } from '@/katalog/HataDurumu';
-import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { IKINCI_GONDER_OZNITELIGI, jsonSemaMi, SemaForm } from '@/katalog/semaForm';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
@@ -11,6 +12,7 @@ import stiller from './crm.module.css';
 import { IzinBilgisi } from './IzinBilgisi';
 import { hataMesaji } from './model';
 import { AltCubukluSayfa, SabitAnaEylem } from './altCubuk/AltEylemCubugu';
+import { useFormOnerileri } from './useFormOnerileri';
 import { useIzinler } from './useIzinler';
 
 export interface FormSayfasiOzellikleri {
@@ -21,8 +23,16 @@ export interface FormSayfasiOzellikleri {
   gonderEtiketi: string;
   /** Formu gönderir. Sayfa başarıdan sonra kendi yönlendirmesini yapar. */
   gonder: (alanlar: FormVerisi) => Promise<unknown>;
+  /** İkinci düğme aynı formu başka bir iş için gönderir. Örneğin "Kaydedin ve yeni aday ekleyin". */
+  ikinciGonder?: { etiket: string; gonder: (alanlar: FormVerisi) => Promise<unknown> };
   /** Formun ilk değerleri. */
   baslangic?: FormVerisi;
+  /** Değer değişince form baştan kurulur. Sayfa arka arkaya kayıt ekliyorsa kullanılır. */
+  formSirasi?: number;
+  /** Formun üstündeki sonuç. Örneğin az önce eklenen kayıt. */
+  sonuc?: ReactNode;
+  /** Sayfanın kendi işi sürüyor. O sırada form değişmez ve gönderilmez. */
+  mesgul?: boolean;
   /** Her değişiklikte formun canlı değeri. Değer doğrulanmamıştır. */
   onDegis?: (alanlar: FormVerisi) => void;
   /** Formun üstünde duran bilgi. Örneğin kopyalanan teklifin numarası. */
@@ -42,7 +52,11 @@ export function FormSayfasi({
   form,
   gonderEtiketi,
   gonder,
+  ikinciGonder,
   baslangic,
+  formSirasi = 0,
+  sonuc,
+  mesgul = false,
   onDegis,
   bilgi,
   children,
@@ -53,14 +67,15 @@ export function FormSayfasi({
   const sorgu = useFormSemasiSorgusu(form, izin.yazabilir);
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  const oneriler = useFormOnerileri(sorgu.data);
   const sema = jsonSemaMi(sorgu.data) ? sorgu.data : null;
 
-  async function kaydet(alanlar: FormVerisi) {
+  async function kaydet(alanlar: FormVerisi, isle = gonder) {
     if (bekliyor) return;
     setBekliyor(true);
     setHata(null);
     try {
-      await gonder(alanlar);
+      await isle(alanlar);
     } catch (h) {
       setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
     } finally {
@@ -88,12 +103,22 @@ export function FormSayfasi({
     govde = (
       <section className={stiller.yuzey} aria-label={baslik}>
         <SemaForm
+          key={formSirasi}
           sema={sema}
           baslangic={baslangic}
           onDegis={onDegis}
           onGonder={(alanlar) => void kaydet(alanlar)}
           gonderEtiketi={gonderEtiketi}
-          devreDisi={bekliyor}
+          oneriler={oneriler}
+          ikinciGonder={
+            ikinciGonder
+              ? {
+                  etiket: ikinciGonder.etiket,
+                  onGonder: (alanlar) => void kaydet(alanlar, ikinciGonder.gonder),
+                }
+              : undefined
+          }
+          devreDisi={bekliyor || mesgul}
           formKimligi={formKimligi}
           gonderYeri={cubukta ? 'disari' : 'form'}
         />
@@ -107,6 +132,7 @@ export function FormSayfasi({
         <>
           <SayfaBasligi baslik={baslik} aciklama={soru} ust={ust} />
           <div className={stiller.kayit}>
+            {sonuc}
             {izin.yazabilir ? bilgi : null}
             {govde}
             {hata && !cubukta ? hataSatiri : null}
@@ -115,10 +141,20 @@ export function FormSayfasi({
           {cubukta ? (
             <SabitAnaEylem>
               {hata ? hataSatiri : null}
-              {/* Düğme formun dışındadır. `form` özniteliği onu forma bağlar. */}
-              <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor}>
+              {/* Düğmeler formun dışındadır. `form` özniteliği onları forma bağlar. */}
+              <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor} disabled={mesgul}>
                 {gonderEtiketi}
               </AnaDugme>
+              {ikinciGonder ? (
+                <IkincilDugme
+                  htmlType="submit"
+                  form={formKimligi}
+                  disabled={bekliyor || mesgul}
+                  {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}
+                >
+                  {ikinciGonder.etiket}
+                </IkincilDugme>
+              ) : null}
             </SabitAnaEylem>
           ) : null}
         </>

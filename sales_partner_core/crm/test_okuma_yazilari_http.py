@@ -52,7 +52,7 @@ class OkumaHttpTesti(HttpTesti):
 
     def gorevli_aday_ekle(self, o: Oturum, gunler=GECMIS_GUNLER) -> list[str]:
         """Geçici kullanıcı bir aday ve günü geçmiş görevler ekler. Görev kodlarını döner."""
-        aday = self.uc(o, "POST", "crm/adaylar", {"alanlar": {"ad": "Geçici Aday", "kurum_adi": "Geçici Kurum", "kaynak": "fuar"}})
+        aday = self.uc(o, "POST", "crm/adaylar", {"alanlar": {"ad": "Geçici Aday", "kurum_adi": "Geçici Kurum", "kaynak": "fuar", "eposta": "gecici@ornek.test"}})
         self.assertEqual(aday.status_code, 201, aday.text[:200])
         kod = aday.json()["aday"]["kod"]
         gorevler = []

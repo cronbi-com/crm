@@ -6,11 +6,13 @@ Kaydı açan işlevler dosyadan içe aktarmayla ortaktır.
 """
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.crm import aday_duzenle
 from sales_partner_core.crm.bildirim import bildirim_ekle
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade
 from sales_partner_core.crm.kayitlar import (
     benzer_kayitlar,
+    bul_ya_da_404,
     formu_dogrula,
     kisi_getir,
     kurum_getir,
@@ -48,12 +50,18 @@ BENZERLER = {"aday": benzer_kayitlar, "kisi": benzer_kisiler, "kurum": benzer_ku
 
 
 def mukerrer_denetimi(b: Baglam, govde) -> dict:
-    """Yeni kayda benzeyen kayıtlar. `kayit_turu` verilmezse adaya benzeyenler aranır."""
+    """Yeni kayda benzeyen kayıtlar. `kayit_turu` verilmezse adaya benzeyenler aranır.
+
+    `aday_kodu` düzenlenen adaydır. O zaman yalnız değişen telefon ve e-posta aranır.
+    """
     govde = nesne(govde)
     tur = govde.get("kayit_turu", "aday")
     if not isinstance(tur, str) or tur not in BENZERLER:
         raise ApiHatasi(400, "tur-gecersiz", "Kayıt türü aday, kisi ya da kurum olmalı.")
-    return {"eslesmeler": BENZERLER[tur](Depo(b), nesne(govde.get("alanlar")))}
+    d, alanlar = Depo(b), nesne(govde.get("alanlar"))
+    if govde.get("aday_kodu") is not None:
+        return {"eslesmeler": aday_duzenle.benzerler(d, bul_ya_da_404(d, "aday", govde["aday_kodu"]), alanlar)}
+    return {"eslesmeler": BENZERLER[tur](d, alanlar)}
 
 
 def _hazirla(b: Baglam, tur: str, govde) -> tuple[Depo, dict, str]:

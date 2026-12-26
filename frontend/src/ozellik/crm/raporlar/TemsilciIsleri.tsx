@@ -12,11 +12,15 @@ import { sayi } from '@/uygulama/bicim';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import ortak from '../ortak/crm.module.css';
 import { Bolum } from '../ortak/parcalar';
-import type { TemsilciSatiri } from '../sorgular';
-import { olcutAdi } from './adlar';
+import type { TemsilciOlcutu, TemsilciSatiri } from '../sorgular';
+import { donemliBaslik, olcutAdi } from './adlar';
 import stiller from './rapor.module.css';
+import { SayiDugmesi } from './SayiDugmesi';
 import type { RaporSuzgeciModeli } from './useRaporSuzgeci';
 import { OLCUTLER, useTemsilciIsleri, type TemsilciPenceresiModeli } from './useTemsilciIsleri';
+
+/** Dönem bu iki sayıyı değiştirmez. İkisi de bugünkü durumdur. */
+const BUGUNKU: ReadonlySet<TemsilciOlcutu> = new Set(['geciken-gorev', 'aranmamis-aday']);
 
 /** Sayının arkasındaki kayıtlar. Telefonda alttan, masaüstünde sağdan açılır. */
 function KayitPenceresi({ model }: { model: TemsilciPenceresiModeli }) {
@@ -70,7 +74,7 @@ function KayitPenceresi({ model }: { model: TemsilciPenceresiModeli }) {
 export function TemsilciIsleri({ suzgec }: { suzgec: RaporSuzgeciModeli }) {
   const { t } = useTranslation();
   const model = useTemsilciIsleri(suzgec);
-  const { satirlar, kayitlariAc } = model;
+  const { satirlar, donem, kayitlariAc } = model;
   const veri = useMemo<VeriModeli<TemsilciSatiri>>(
     () => ({
       sutunlar: [
@@ -82,31 +86,22 @@ export function TemsilciIsleri({ suzgec }: { suzgec: RaporSuzgeciModeli }) {
         },
         ...OLCUTLER.map(([olcut, alan]) => ({
           anahtar: olcut,
-          baslik: olcutAdi(t, olcut),
+          baslik: donemliBaslik(t, olcutAdi(t, olcut), BUGUNKU.has(olcut) ? 'bugun' : donem),
           tur: 'tutar' as const,
-          deger: (s: TemsilciSatiri) =>
-            s[alan] === 0 ? (
-              sayi(0)
-            ) : (
-              <button
-                type="button"
-                className={stiller.sayi}
-                aria-label={t('crm:rapor.temsilci.sayiAdi', {
-                  ad: s.ad,
-                  olcut: olcutAdi(t, olcut),
-                  sayi: sayi(s[alan]),
-                })}
-                onClick={() => kayitlariAc(olcut, s.kod)}
-              >
-                {sayi(s[alan])}
-              </button>
-            ),
+          deger: (s: TemsilciSatiri) => (
+            <SayiDugmesi
+              deger={s[alan]}
+              ad={s.ad}
+              olcut={olcutAdi(t, olcut)}
+              ac={() => kayitlariAc(olcut, s.kod)}
+            />
+          ),
         })),
       ],
       satirlar,
       satirAnahtari: (s) => s.kod,
     }),
-    [satirlar, kayitlariAc, t],
+    [satirlar, donem, kayitlariAc, t],
   );
 
   return (

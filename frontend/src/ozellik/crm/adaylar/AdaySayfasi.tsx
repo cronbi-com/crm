@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
@@ -15,6 +15,7 @@ import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
+import { KayitGecisi } from '../ortak/KayitGecisi';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
 import {
   ADIM_ETIKETI,
@@ -26,15 +27,19 @@ import { NotGunlugu } from '../ortak/NotGunlugu';
 import { Bolum, Iletisim, IsBilgisi } from '../ortak/parcalar';
 import type { Aday } from '../sorgular';
 import { AdayBilgileri } from './AdayBilgileri';
-import { DurumSecici } from './DurumSecici';
+import { AdayDuzenle } from './AdayDuzenle';
+import { GorusmeSonucu } from './GorusmeSonucu';
+import { IlkAramaOnerisi } from './IlkAramaOnerisi';
 import { useAday, type AdayModeli } from './useAday';
+import { useAdayGecisi } from './useAdayGecisi';
 import { useRandevuBaglantisi, type RandevuBaglantisiModeli } from './useRandevuBaglantisi';
 
-/** Randevu bağlantısının adresi ve sonucu. Bağlantı kopyalanmadan önce bölüm boştur. */
+/** Bekleyen randevu, çalışan bağlantı ve son işlemin sonucu. İkisi de yoksa bölüm boştur. */
 function RandevuBaglantisi({ model }: { model: RandevuBaglantisiModeli }) {
   const { t } = useTranslation();
   return (
     <>
+      {model.randevuCumlesi ? <p className={stiller.cumle}>{model.randevuCumlesi}</p> : null}
       <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
       {model.baglanti ? (
         <div className={stiller.cumleler} data-bolum="randevu-baglantisi">
@@ -57,11 +62,46 @@ function RandevuBaglantisi({ model }: { model: RandevuBaglantisiModeli }) {
   );
 }
 
-export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) {
+/** Fırsata dönüşen adayın uyarısı. Fırsatı doğrudan açar. Kullanıcı göremiyorsa nedenini yazar. */
+function DonusenFirsat({ firsat }: { firsat: AdayModeli['donusenFirsat'] }) {
+  const { t } = useTranslation();
+  return (
+    <BilgiKutusu>
+      <p className={stiller.cumle}>
+        {firsat?.kod ? t('crm:aday.donustu') : t('crm:aday.donustuKapali')}
+      </p>
+      {firsat?.kod ? (
+        <Link to={`/crm/firsatlar/${firsat.kod}`} className={stiller.kayitBaglantisi}>
+          {t('crm:aday.firsatiAcin', { ad: firsat.ad ?? firsat.kod })}
+        </Link>
+      ) : null}
+      {firsat?.cumle ? <p className={stiller.cumle}>{firsat.cumle}</p> : null}
+    </BilgiKutusu>
+  );
+}
+
+export function AdayIcerigi({
+  model,
+  aday,
+  siradakineGec = null,
+}: {
+  model: AdayModeli;
+  aday: Aday;
+  /** Listede sıradaki aday varsa oraya gider. */
+  siradakineGec?: (() => void) | null;
+}) {
   const { t } = useTranslation();
   const gezin = useNavigate();
   const [donusumAcik, setDonusumAcik] = useState(false);
   const randevu = useRandevuBaglantisi(aday.kod);
+  // Sonuç alanı not da yazar. Bu alan yoksa not kendi kutusunda yazılır.
+  const sonucAlani = !CRM_KIPI && model.izin.yazabilir;
+  // CRM kendi e-postasını gönderebiliyorsa tek giriş odur. Gönderilen e-posta kayıtta izlenir.
+  const epostaSayfasi = adresEtkinMi('crm-eposta-aday') && model.izin.yazabilir;
+  let eposta: string | (() => void) | null = model.aramayin ? null : model.eposta;
+  if (eposta && epostaSayfasi) {
+    eposta = model.suruyor ? () => void gezin({ to: `/crm/adaylar/${aday.kod}/eposta` }) : null;
+  }
   const temsilciSecilir =
     !model.donustu && model.izin.sorumluAtayabilir && model.sorumlular.length > 0;
 
@@ -94,9 +134,11 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
             <AdayBilgileri
               aday={aday}
               telefon={model.aramayin ? null : model.telefon}
-              eposta={model.aramayin ? null : model.eposta}
+              eposta={model.aramayin || epostaSayfasi ? null : model.eposta}
               temsilciGoster={!temsilciSecilir}
-            />
+            >
+              <AdayDuzenle model={model} aday={aday} />
+            </AdayBilgileri>
 
             {temsilciSecilir ? (
               <Bolum baslik={t('crm:alan.sorumlu')}>
@@ -147,28 +189,44 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
           ) : null}
           <Iletisim
             telefon={model.aramayin ? null : model.telefon}
-            eposta={model.aramayin ? null : model.eposta}
+            eposta={eposta}
             araMetni={t('crm:aday.ara')}
-            epostaMetni={t('crm:aday.eposta')}
+            epostaMetni={epostaSayfasi ? t('crm:aday.epostaHazirla') : t('crm:aday.eposta')}
             telefonYokMetni={model.aramayin ? t('crm:aday.aramayin') : t('crm:aday.telefonYok')}
           />
         </section>
 
-        {model.donustu ? <BilgiKutusu>{t('crm:aday.donustu')}</BilgiKutusu> : null}
+        {model.donustu ? <DonusenFirsat firsat={model.donusenFirsat} /> : null}
 
-        {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
-        <Bolum baslik={t('crm:notlar.baslik')}>
-          <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
-        </Bolum>
+        <IlkAramaOnerisi
+          kod={aday.kod}
+          onerilen={model.takipOnerileri?.ilk_arama ?? null}
+          yazabilir={sonucAlani}
+        />
 
-        {CRM_KIPI || !model.izin.yazabilir ? null : (
-          <DurumSecici aday={aday} personel={model.personel} />
+        {/* Arama, sonuç, not, takip günü ve sıradaki aday aynı yerde ve sırayla durur. */}
+        {sonucAlani ? (
+          <GorusmeSonucu
+            aday={aday}
+            personel={model.personel}
+            gorevler={model.gorevler}
+            notIslemi={model.notIslemi}
+            takipOnerileri={model.takipOnerileri}
+            siradakineGec={siradakineGec}
+          >
+            <NotGunlugu notlar={model.notlar} islem={model.notIslemi} yazmaAlani={false} />
+          </GorusmeSonucu>
+        ) : (
+          <Bolum baslik={t('crm:notlar.baslik')}>
+            <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
+          </Bolum>
         )}
 
         <KayitIslemleri
           kayitTuru="aday"
           kayitKodu={aday.kod}
           kapali={!model.suruyor}
+          gorusmeDugmesi={!sonucAlani}
           ekIslemler={
             model.suruyor
               ? [
@@ -179,15 +237,6 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
                           etiket: t('crm:randevu.kopyala'),
                           ac: () => void randevu.kopyala(),
                           bekliyor: randevu.bekliyor,
-                        },
-                      ]
-                    : []),
-                  ...(adresEtkinMi('crm-eposta-aday')
-                    ? [
-                        {
-                          kimlik: 'eposta',
-                          etiket: t('crm:eposta.hazirla'),
-                          ac: () => void gezin({ to: `/crm/adaylar/${aday.kod}/eposta` }),
                         },
                       ]
                     : []),
@@ -206,7 +255,8 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
           acik={donusumAcik}
           kapat={() => setDonusumAcik(false)}
           baslik={t('crm:islem.donusturBasligi')}
-          form="donusum"
+          // Fırsat bir kuruma bağlıdır. Kurumu yazılmamış adayda form kurumu da sorar.
+          form={aday.kurum_adi ? 'donusum' : 'donusum-kurumsuz'}
           baslangic={{ firsat_adi: aday.kurum_adi || aday.ad }}
           gonderEtiketi={t('crm:islem.donusturKaydet')}
           gonder={async (alanlar) => {
@@ -242,16 +292,20 @@ export function AdayIcerigi({ model, aday }: { model: AdayModeli; aday: Aday }) 
 function AdayGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: string }) {
   const { t } = useTranslation();
   const model = useAday(kod);
+  const gecis = useAdayGecisi(kod, model.aday !== null);
   return (
     <KayitSayfasi
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
       soru={t(`crm:rotalar.${adresKimligi}.soru`)}
-      geri={{ adres: '/crm/adaylar', metin: t('crm:geri.adaylar') }}
+      geri={{ adres: gecis.listeAdresi, metin: t('crm:geri.adaylar') }}
+      gezinti={<KayitGecisi gecis={gecis} />}
       durum={model.durum}
       hataMesaji={model.hataMesaji}
       tekrarDene={model.tekrarDene}
     >
-      {model.aday ? <AdayIcerigi model={model} aday={model.aday} /> : null}
+      {model.aday ? (
+        <AdayIcerigi model={model} aday={model.aday} siradakineGec={gecis.sonrakineGec} />
+      ) : null}
     </KayitSayfasi>
   );
 }
