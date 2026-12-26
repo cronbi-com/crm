@@ -21,10 +21,11 @@ const GOREV = 'Fiyat listesini gönderin.';
 async function gunSec(page: Page, pencere: Locator) {
   const alan = pencere.getByRole('textbox', { name: /Görevin günü/ });
   await alan.click();
-  await page
-    .locator('.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-cell-in-view')
-    .last()
-    .click();
+  const takvim = page.locator('.ant-picker-dropdown:not(.ant-picker-dropdown-hidden)');
+  // Dar telefonda da ilk gün sütunu ve ay değiştirme düğmesi ekranın içindedir.
+  await expect(takvim.locator('.ant-picker-cell').first()).toBeInViewport({ ratio: 1 });
+  await expect(takvim.locator('.ant-picker-header-prev-btn')).toBeInViewport({ ratio: 1 });
+  await takvim.locator('.ant-picker-cell-in-view').last().click();
   await expect(alan).not.toHaveValue('');
 }
 
