@@ -160,6 +160,8 @@ export function useTalep(kod: string) {
               adlar: mesaj.ekler.join(', '),
             })
           : null,
+      /** Yanıtın e-postasının gerçek sonucu. Öteki satırlarda boştur. */
+      gonderim: mesaj.gonderim,
     })),
     gecisler: (veri?.sonraki_durumlar ?? []).map((durum) => ({
       kod: durum,

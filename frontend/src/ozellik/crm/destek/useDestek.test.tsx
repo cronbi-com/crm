@@ -140,7 +140,9 @@ describe('useTalep', () => {
     expect(doldu.yanit.formlar.yanit.baslangic.metin).toContain('Merhaba Selin Akın,');
     await act(() => doldu.yanit.gonder('yanit', { metin: 'Sorunu çözdük.' }));
     const gitti = await bekle(kayit, (x) => x.talep?.durumAdi === 'Yanıtlandı');
-    expect(gitti.sonuc).toBe('Yanıtı gönderdiniz. Talep yanıtlandı oldu.');
+    expect(gitti.sonuc).toBe(
+      'Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Yanıtlandı” oldu.',
+    );
     expect(gitti.akis.at(-1)?.metin).toBe(
       'Yanıt e-posta kuyruğuna alındı. Örnek sunucu e-postayı gerçekten göndermez.',
     );

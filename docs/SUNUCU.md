@@ -1172,7 +1172,7 @@ Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/tes
 
 #### Toplu işlem
 
-- `POST /crm/toplu-islemler` seçilen kayıtlarda aynı işi yapar. Adayda iş `devret` ya da `durum` olur. Fırsatta iş `asama` olur.
+- `POST /crm/toplu-islemler` seçilen kayıtlarda aynı işi yapar. Adayda iş `devret` ya da `durum` olur. Fırsatta iş `asama`, destek talebinde iş `devret` olur.
 - Backend her kaydı tekil işlemin koduyla değiştirir. Yetki, sürüm denetimi, geçmiş ve denetim kaydı aynıdır.
 - `kayitlar` en çok 100 kayıt taşır. Bu iş istek içinde biter.
 - `suzgec` listeye uyan bütün kayıtları seçer. `beklenen_sayi` listedeki sayıdan farklıysa yanıt 409 `secim-degisti` olur.
@@ -1180,7 +1180,9 @@ Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/tes
 - `GET /crm/toplu-islemler/<kod>` ilerlemeyi, değişen sayıyı ve değişmeyen kayıtların nedenini verir.
 - İş 10 dakika ilerlemezse durumu `yarim` olur. O ana kadar değişen kayıtlar değişmiş kalır.
 - Randevu günü ve yeni telefon numarası topluca yazılmaz. Bu bilgiler her müşteride ayrıdır.
-- Yeni temsilci bütün iş için tek bildirim alır. Kayıt başına bildirim ve e-posta gitmez.
+- Destek talebinde iş `devret` olur. Talebin yeni sorumlusu `degerler.sahip_kodu` alanındadır. İzin tekil atamayla aynıdır.
+- Kod, talep listesinin `sorumlular` alanındaki kodlardan biridir. Atama izni olmayan kullanıcıda bu liste boştur.
+- Yeni temsilci ya da yeni sorumlu bütün iş için tek bildirim alır. Kayıt başına bildirim ve e-posta gitmez.
 - 50.000 adaylı denemede 100 adayın devri 9,3 saniye sürdü. 100 adayın durumu 4,4 saniyede değişti. Ölçüm 26 Aralık 2026 Cumartesi günü yapıldı.
 
 #### Kayıtlı görünümler
@@ -1567,6 +1569,10 @@ Yanıt şöyle gönderilir:
 4. E-postanın konusu `Re: <konu> (<kod>)` olur. Gönderen satırının kuralı CRM e-postasındaki kuraldır.
 5. Talep "yanıtlandı" olur. Her yanıt için bir `SP Eposta Gonderimi` kaydı açılır.
 
+- Akıştaki her yanıt `gonderim` alanında kendi e-postasının gerçek sonucunu taşır. Yanıt önce gönderim sırasındadır.
+- Talep okununca sıradaki yanıtın sonucu tazelenir. Gitmeyen yanıtı `POST /crm/eposta/gonderimler/{kod}/yeniden-gonder` yeniden sıraya alır.
+- Yeniden gönderim aynı yanıtı ve dosyaları kullanır. İkinci basış ikinci e-postayı üretmez. Kapalı talepte sunucu 409 `talep-kapali` döner.
+- Yanıtın sonucunu talebi gören herkes okur. Yanıtı yalnız destek yazma izni olan kullanıcı yeniden gönderir.
 - Kapalı talebe yanıt yazılmaz. Sunucu 409 `talep-kapali` döner. İç not her durumda yazılır ve müşteriye gitmez.
 - Yanıt `ekler` alanında en çok 5 dosya kodu taşır. Dosya önce `POST /crm/ekler` ile talebe eklenir. Toplam sınır 15 MB'tır.
 - Dosya başka talebin dosyasıysa backend 400 `ek-bulunamadi` döner. İç not dosya taşımaz.
@@ -2156,7 +2162,7 @@ Altı liste sayfa sayfa istenebilir. Listeler aday, fırsat, kişi, kurum, göre
 | `GET /crm/kisiler` | `kisiler` | `ad`, `kurum_adi`, `eposta`, `telefon`, `kod` |
 | `GET /crm/kurumlar` | `kurumlar` | `ad`, `sehir`, `kod` |
 | `GET /crm/gorevler` | `gorevler` | `baslik`, `kayit_adi`, `kod`, `kayit_kodu` ve bağlı kaydın e-postası, telefonu |
-| `GET /crm/destek/talepler` | `talepler` | `konu`, `musteri_adi`, `kod` |
+| `GET /crm/destek/talepler` | `talepler` | `konu`, `musteri_adi`, `musteri_eposta`, `kod` ve müşterinin telefonu |
 
 Üç sorgu değeri vardır. Üçü de isteğe bağlıdır.
 

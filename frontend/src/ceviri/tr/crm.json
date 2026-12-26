@@ -1950,7 +1950,7 @@
       "sekmeNot": "İç not",
       "notKaydet": "İç notu kaydedin",
       "yanitVeCoz": "Gönderin ve çözüldü yapın",
-      "yanitVeCozum": "Yanıtı gönderdiniz. Talep çözüldü oldu.",
+      "yanitVeCozum": "Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Çözüldü” oldu.",
       "yanitDosyalari": "Yanıtla gidecek dosyalar",
       "dosyaGirdisi": "Yanıta eklenecek dosya",
       "dosyaEkle": "Yanıta dosya ekleyin",
@@ -1978,7 +1978,7 @@
         "cozuldu": "Talep çözüldü ama daha kapanmadı. Müşteriye hâlâ yanıt yazabilirsiniz. Müşteri sorunun bittiğini söyleyince “Talebi kapatın” düğmesine basın.",
         "kapali": "Talep kapandı. Kapalı talebe yanıt yazılmaz. Yanıt yazacaksanız önce “Talebi yeniden açın” düğmesine basın."
       },
-      "yanitGitti": "Yanıtı gönderdiniz. Talep yanıtlandı oldu.",
+      "yanitGitti": "Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Yanıtlandı” oldu.",
       "notEklendi": "İç notu eklediniz.",
       "islemBasligi": "İşlemler",
       "oncelikEtiketi": "Talebin önceliği",
@@ -2362,19 +2362,23 @@
     "cubuk": "Seçilen kayıtlar",
     "secildi": {
       "aday": "{{sayi}} aday seçtiniz.",
-      "firsat": "{{sayi}} fırsat seçtiniz."
+      "firsat": "{{sayi}} fırsat seçtiniz.",
+      "talep": "{{sayi}} talep seçtiniz."
     },
     "secinCumlesi": "Kayıtların yanındaki kutuları işaretleyin.",
     "sinir": "Tek tek en çok {{sayi}} kayıt seçebilirsiniz.",
     "hepsiniSec": {
       "aday": "Listedeki {{sayi}} adayın hepsini seçin",
-      "firsat": "Listedeki {{sayi}} fırsatın hepsini seçin"
+      "firsat": "Listedeki {{sayi}} fırsatın hepsini seçin",
+      "talep": "Listedeki {{sayi}} talebin hepsini seçin"
     },
     "birak": "Seçimi bırakın",
     "devret": "Devredin",
     "durum": "Durum seçin",
     "asama": "Aşama seçin",
+    "sorumlu": "Sorumlu seçin",
     "temsilci": "Yeni temsilci",
+    "yeniSorumlu": "Yeni sorumlu",
     "grup": "Durum grubu",
     "yeniDurum": "Yeni durum",
     "yeniAsama": "Yeni aşama",
@@ -2382,17 +2386,20 @@
     "devretBaslik": "Adayları devredin",
     "durumBaslik": "Adayların durumunu değiştirin",
     "asamaBaslik": "Fırsatların aşamasını değiştirin",
+    "sorumluBaslik": "Taleplerin sorumlusunu değiştirin",
     "vazgec": "Vazgeçin",
     "onay": {
       "aday": "Bu işlem {{sayi}} adayı değiştirir. İşlem tek düğmeyle geri alınmaz.",
-      "firsat": "Bu işlem {{sayi}} fırsatı değiştirir. İşlem tek düğmeyle geri alınmaz."
+      "firsat": "Bu işlem {{sayi}} fırsatı değiştirir. İşlem tek düğmeyle geri alınmaz.",
+      "talep": "Bu işlem {{sayi}} talebi değiştirir. İşlem tek düğmeyle geri alınmaz."
     },
     "arkaPlan": "İş arka planda sürer. Bu sayfadan ayrılabilirsiniz.",
     "randevu": "Randevuyu her müşteriye ayrı verin. O durum bu listede yoktur.",
     "uygula": {
       "devret": "{{sayi}} adayı devredin",
       "durum": "{{sayi}} adayın durumunu değiştirin",
-      "asama": "{{sayi}} fırsatın aşamasını değiştirin"
+      "asama": "{{sayi}} fırsatın aşamasını değiştirin",
+      "sorumlu": "{{sayi}} talebin sorumlusunu değiştirin"
     },
     "sonuc": {
       "bolge": "Toplu işlemin sonucu",
@@ -2402,6 +2409,7 @@
       "devret": "{{sayi}} adayı devrettiniz. Yeni temsilci: {{hedef}}.",
       "durum": "{{sayi}} adayın durumunu değiştirdiniz. Yeni durum: {{hedef}}.",
       "asama": "{{sayi}} fırsatın aşamasını değiştirdiniz. Yeni aşama: {{hedef}}.",
+      "sorumlu": "{{sayi}} talebin sorumlusunu değiştirdiniz. Yeni sorumlu: {{hedef}}.",
       "degismedi": "{{sayi}} kayıt değişmedi.",
       "neden": "{{sayi}} kayıt: {{neden}}",
       "goster": "Değişmeyen kayıtları gösterin",

@@ -1977,7 +1977,8 @@ eposta_yeniden_gonder:
     description: >-
       Aynı e-postayı yeniden gönderim sırasına koyar. E-posta zaten sıradaysa ya da gittiyse yeni e-posta
       üretmez, son durumu döner. Gitmiş olabilecek e-posta 409 `yeniden-gonderilemez` alır. Teklif bu arada
-      değiştiyse 409 `teklif-degisti` döner.
+      değiştiyse 409 `teklif-degisti` döner. Destek yanıtında dosyalar da yeniden gider. Kapalı talebin yanıtı
+      409 `talep-kapali` alır.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -3250,7 +3251,8 @@ destek_talepler:
         in: query
         required: false
         description: >-
-          Konuda, müşteri adında ve kodda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+          Konuda, müşterinin adında, e-postasında ve telefonunda, bir de kodda aranan metin. Telefonda boşluk,
+          ayraç, baştaki sıfır ve ülke kodu farkı önemsizdir. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
         schema:
           type: string
           maxLength: 80

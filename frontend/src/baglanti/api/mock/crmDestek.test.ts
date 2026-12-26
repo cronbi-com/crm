@@ -125,6 +125,32 @@ describe('CRM örnek API: destek talepleri, görünürlük ve liste', () => {
     expect((await liste({ ara: 'tlp-0004' }))?.talepler.map((t) => t.kod)).toEqual(['TLP-0004']);
     expect((await hataAl(liste({ durum: 'yok' as Sorgu['durum'] }))).durum).toBe(400);
   });
+
+  it('müşterinin e-postasıyla ve telefonuyla bulur, göremediği kişinin telefonuyla bulmaz', async () => {
+    const kodlar = async (ara: string) => (await liste({ ara }))?.talepler.map((t) => t.kod) ?? [];
+    const kayit = crmDeposu().talepler.find((t) => t.kod === 'TLP-0001');
+    const kisi = crmDeposu().kisiler.find((k) => k.kod === kayit?.kisi_kodu);
+    if (!kayit?.musteri_eposta || !kisi) throw new Error('örnek talep yok');
+    kisi.telefon = '+90 532 765 43 21';
+    ornekRolSec('ortak');
+    expect(await kodlar(kayit.musteri_eposta.toLocaleUpperCase('tr'))).toContain('TLP-0001');
+    // Telefonun yazımı önemsizdir. Kural öteki listelerdeki kuraldır.
+    for (const ara of ['0532 765 43 21', '(532) 765-4321', '905327654321', '765 43 21']) {
+      expect(await kodlar(ara)).toContain('TLP-0001');
+    }
+    expect(await kodlar('0532 765 43 22')).toEqual([]);
+    kisi.sahip_kodu = 'istoc-cozum-03';
+    expect(await kodlar('0532 765 43 21')).toEqual([]);
+  });
+
+  it('listede toplu atama için kişileri yalnız atayabilen kullanıcıya verir', async () => {
+    ornekRolSec('sahip');
+    expect((await liste())?.sorumlular.map((s) => s.ad)).toContain('Seda Özdemir');
+    for (const rol of ['ortak', 'muhasebe'] as const) {
+      ornekRolSec(rol);
+      expect((await liste())?.sorumlular).toEqual([]);
+    }
+  });
 });
 
 describe('CRM örnek API: destek talebi, ayrıntı ve değişiklik', () => {

@@ -7,6 +7,12 @@ import { hataMesaji } from '../model';
 import { suruyorMu, useTopluIslemIzle, useTopluKapat, type TopluIslem } from './sorgular';
 import stiller from './toplu.module.css';
 
+const ADRESLER: Record<TopluIslem['kayit_turu'], string> = {
+  aday: '/crm/adaylar',
+  firsat: '/crm/firsatlar',
+  talep: '/crm/destek',
+};
+
 /**
  * Toplu işlemin ilerlemesi ve sonucu. Kaç kayıt değişti, kaçı değişmedi ve neden değişmedi yazar.
  * Kullanıcı kapatana kadar durur. Sayfadan ayrılıp dönen kullanıcı da sonucu görür.
@@ -20,7 +26,8 @@ export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
   const suruyor = suruyorMu(is);
   const ilerleme = { toplam: sayi(is.toplam), islenen: sayi(is.islenen) };
   const yapilan = { sayi: sayi(is.yapilan), hedef: is.hedef };
-  const adres = is.kayit_turu === 'aday' ? '/crm/adaylar' : '/crm/firsatlar';
+  const adres = ADRESLER[is.kayit_turu];
+  const talep = is.kayit_turu === 'talep';
 
   return (
     <section className={stiller.sonuc} aria-label={t('crm:topluIslem.sonuc.bolge')}>
@@ -40,7 +47,9 @@ export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
         {!suruyor && is.yapilan > 0 ? (
           <p className={stiller.sayi}>
             {is.islem === 'devret'
-              ? t('crm:topluIslem.sonuc.devret', yapilan)
+              ? talep
+                ? t('crm:topluIslem.sonuc.sorumlu', yapilan)
+                : t('crm:topluIslem.sonuc.devret', yapilan)
               : is.islem === 'durum'
                 ? t('crm:topluIslem.sonuc.durum', yapilan)
                 : t('crm:topluIslem.sonuc.asama', yapilan)}

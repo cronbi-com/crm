@@ -46,7 +46,16 @@ export function SecimKutusu({ secim, kayit }: { secim: TopluSecim; kayit: Secile
 }
 
 /** Toplu işlem çubuğu, penceresi ve son işlemin sonucu. */
-export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: ListeDenetimi }) {
+export function TopluAraclar({
+  secim,
+  denetim,
+  sorumlular = [],
+}: {
+  secim: TopluSecim;
+  denetim: ListeDenetimi;
+  /** Destek taleplerinin atanabildiği kişiler. Liste boşsa kullanıcı talep atayamaz. */
+  sorumlular?: readonly { kod: string; ad: string }[];
+}) {
   const { t } = useTranslation();
   const izin = useIzinler();
   const [islem, setIslem] = useState<TopluIslem['islem'] | null>(null);
@@ -55,6 +64,17 @@ export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: L
   const son = isler.data?.find((i) => i.kayit_turu === secim.tur);
   const aday = secim.tur === 'aday';
   const adet = sayi(secim.sayi);
+  const toplam = sayi(secim.toplam ?? 0);
+  const hepsiniSec = {
+    aday: t('crm:topluIslem.hepsiniSec.aday', { sayi: toplam }),
+    firsat: t('crm:topluIslem.hepsiniSec.firsat', { sayi: toplam }),
+    talep: t('crm:topluIslem.hepsiniSec.talep', { sayi: toplam }),
+  };
+  const secildi = {
+    aday: t('crm:topluIslem.secildi.aday', { sayi: adet }),
+    firsat: t('crm:topluIslem.secildi.firsat', { sayi: adet }),
+    talep: t('crm:topluIslem.secildi.talep', { sayi: adet }),
+  };
   const cubukVar = secim.acik && (secim.sayi > 0 || secim.kip);
 
   function ac(yeni: TopluIslem['islem']) {
@@ -67,19 +87,13 @@ export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: L
       {son ? <TopluSonuc key={son.kod} is={son} /> : null}
       {cubukVar && secim.hepsiSecilir ? (
         <button type="button" className={stiller.metinDugme} onClick={secim.hepsiniSec}>
-          {aday
-            ? t('crm:topluIslem.hepsiniSec.aday', { sayi: sayi(secim.toplam ?? 0) })
-            : t('crm:topluIslem.hepsiniSec.firsat', { sayi: sayi(secim.toplam ?? 0) })}
+          {hepsiniSec[secim.tur]}
         </button>
       ) : null}
       {cubukVar ? (
         <section className={stiller.cubuk} aria-label={t('crm:topluIslem.cubuk')}>
           <p className={stiller.sayi} role="status">
-            {secim.sayi === 0
-              ? t('crm:topluIslem.secinCumlesi')
-              : aday
-                ? t('crm:topluIslem.secildi.aday', { sayi: adet })
-                : t('crm:topluIslem.secildi.firsat', { sayi: adet })}
+            {secim.sayi === 0 ? t('crm:topluIslem.secinCumlesi') : secildi[secim.tur]}
             {secim.sinirda ? ` ${t('crm:topluIslem.sinir', { sayi: SECIM_SINIRI })}` : ''}
           </p>
           {secim.sayi > 0 ? (
@@ -93,11 +107,17 @@ export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: L
                 <IkincilDugme aria-haspopup="dialog" onClick={() => ac('durum')}>
                   {t('crm:topluIslem.durum')}
                 </IkincilDugme>
-              ) : (
+              ) : null}
+              {secim.tur === 'firsat' ? (
                 <IkincilDugme aria-haspopup="dialog" onClick={() => ac('asama')}>
                   {t('crm:topluIslem.asama')}
                 </IkincilDugme>
-              )}
+              ) : null}
+              {secim.tur === 'talep' && sorumlular.length > 0 ? (
+                <IkincilDugme aria-haspopup="dialog" onClick={() => ac('devret')}>
+                  {t('crm:topluIslem.sorumlu')}
+                </IkincilDugme>
+              ) : null}
             </div>
           ) : null}
           {secim.sayi > 0 ? (
@@ -120,6 +140,7 @@ export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: L
             kapat={() => setIslem(null)}
             secim={secim}
             denetim={denetim}
+            talepSorumlulari={sorumlular}
           />
         </Suspense>
       ) : null}

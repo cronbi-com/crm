@@ -104,7 +104,7 @@ export function aramayaUyar(aranan: string, ...alanlar: (string | null | undefin
   return alanlar.some((alan) => (alan ?? '').toLocaleLowerCase('tr').includes(aranan));
 }
 
-type AranilanListe = Exclude<SayfaliListe, 'talep' | 'grup'>;
+type AranilanListe = Exclude<SayfaliListe, 'grup'>;
 
 /** Metin olarak aranan alanlar. Kod ve telefonun kendi eşleme kuralı vardır. */
 const ARANAN_ALANLAR: Record<AranilanListe, readonly string[]> = {
@@ -113,6 +113,8 @@ const ARANAN_ALANLAR: Record<AranilanListe, readonly string[]> = {
   kisi: ['ad', 'kurum_adi', 'eposta'],
   kurum: ['ad', 'sehir'],
   gorev: ['baslik', 'kayit_adi', 'iletisim_epostasi'],
+  // Talebin kodu harfle de aranır. Telefon satırda yoktur, talep listesi ekler.
+  talep: ['konu', 'musteri_adi', 'musteri_eposta', 'kod'],
 };
 /** Daha kısa metin kodda ve telefonda aranmaz. Yoksa "a" araması bütün `ADY` kodlarını bulurdu. */
 const EN_KISA_KOD = 3;

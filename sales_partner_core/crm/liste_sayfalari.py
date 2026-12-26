@@ -703,11 +703,14 @@ def liste_ozeti_getir(
     return {"liste": liste, **ozet}
 
 
-def secilen_kodlar(b: Baglam, liste: str, durum=None, adim=None, ara=None, kosul=None) -> list[str]:
+def secilen_kodlar(b: Baglam, liste: str, durum=None, adim=None, ara=None, kosul=None, kapsam=None, oncelik=None) -> list[str]:
     """Listede görünen bütün kayıtların kodları. Toplu işlem "filtreye uyan hepsi" seçiminde bunu kullanır.
 
     Aday listesinde yalnız dizin okunur. Böylece on binlerce adayda da bir liste isteği kadar sürer.
     """
+    if liste == "talep":
+        # Talebin görme kuralı ve süzgeçleri liste ucundadır.
+        return [t["kod"] for t in talep_listesi(b, durum, kapsam, oncelik, ara, kosul=kosul)["talepler"]]
     if liste == "firsat":
         return [f["kod"] for f in _suzulmus(b, liste, _listedeki_satirlar(b, Depo(b), liste, None, ara, None, None), kosul, None)]
     if (durum is not None and durum not in ADAY_DURUM_ADLARI) or (adim is not None and adim not in durum_gruplari.adlar(b.proje, "adim")):

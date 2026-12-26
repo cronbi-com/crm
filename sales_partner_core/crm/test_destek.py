@@ -17,7 +17,7 @@ from unittest.mock import patch
 import frappe
 from frappe.model.naming import NamingSeries
 
-from sales_partner_core.crm import bildirim, denetim, depo, destek, ekler, gorunum, kayitlar, tohum
+from sales_partner_core.crm import bildirim, denetim, depo, destek, ekler, gorunum, kayitlar, sayfalama, tohum
 from sales_partner_core.crm.test_crm import (
     LIDER,
     MUHASEBE,
@@ -321,6 +321,14 @@ class TestTalepListesi(DestekTesti):
         self.assertEqual(self.kodlar(ara="DEMİRTAŞ"), ["TLP-0002", "TLP-0006"])
         self.assertEqual(self.kodlar(ara="tlp-0004"), ["TLP-0004"])
         self.assertEqual(self.kodlar(ara="olmayan metin"), [])
+        # Müşterinin e-postası ve telefonu da aranır. Telefonun yazımı önemsizdir.
+        self.assertEqual(self.kodlar(ara="kisi01@ORNEK"), ["TLP-0001"])
+        telefon = frappe.db.get_value("Contact", {"sp_kod": self.talep("TLP-0001")["kisi_kodu"]}, "mobile_no")
+        self.assertTrue(telefon)
+        rakamlar = sayfalama.telefon_rakamlari(telefon)
+        for yazim in (telefon, rakamlar, f"0{rakamlar}", f"90{rakamlar}", f"0 ({rakamlar[:3]}) {rakamlar[3:6]} {rakamlar[6:]}"):
+            self.assertIn("TLP-0001", self.kodlar(ara=yazim), yazim)
+        self.assertNotIn("telefon", " ".join(destek.talep_listesi(self.b, None, None, None, rakamlar)["talepler"][0]))
         # Durum sayıları diğer süzgeçlerden sonra hesaplanır.
         veri = destek.talep_listesi(self.b, None, "atanmamis", None, None)
         self.assertEqual([d["sayi"] for d in veri["durumlar"]], [1, 0, 0, 0, 0])
@@ -736,7 +744,7 @@ class TestTalepYaniti(EpostaTesti, DestekTesti):
         self.assertEqual(veri["aciklama"], akis[0]["metin"])
         self.assertEqual([akis[1]["yazan_adi"], akis[1]["siz"], akis[1]["zaman"]], ["Seda Özdemir", True, "2026-11-18T08:30:00+03:00"])
         self.assertEqual(akis[3]["metin"], "Seda Özdemir durumu “Beklemede” yaptı.")
-        self.assertEqual(set(akis[0]), {"kod", "tur", "yazan_adi", "siz", "zaman", "metin", "ekler"})
+        self.assertEqual(set(akis[0]), {"kod", "tur", "yazan_adi", "siz", "zaman", "metin", "ekler", "gonderim"})
         # Başka kullanıcı aynı satırları "siz" olmadan görür.
         self.ol(SAHIP)
         self.assertEqual([s["siz"] for s in destek.talep_getir(self.b, "TLP-0002")["akis"]], [False, False, False, False])
@@ -1293,7 +1301,7 @@ class TestOrnekApiDavranislari(EpostaTesti, DestekTesti):
         self.assertEqual(
             cumleler,
             [
-                ["eposta", "Seda Özdemir “Stok ekranı açılmıyor” adlı destek talebini yanıtladı."],
+                ["eposta", "Seda Özdemir “Stok ekranı açılmıyor” adlı destek talebine yazdığı yanıtı gönderim sırasına aldı."],
                 ["kayit-degisikligi", "Seda Özdemir “Stok ekranı açılmıyor” adlı destek talebine iç not yazdı."],
             ],
         )

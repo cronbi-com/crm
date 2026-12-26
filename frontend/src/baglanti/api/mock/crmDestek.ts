@@ -61,7 +61,8 @@ import {
   type Baglam,
   type OrnekYanit,
 } from './yardimci';
-import { sayfala, sayfaOku } from './crmSayfalama';
+import { gonderimSonucu } from './crmEpostaGonderimleri';
+import { aramaOku, satirUyar, sayfala, sayfaOku } from './crmSayfalama';
 
 type Durum = Sema<'CrmTalepDurumu'>;
 type Oncelik = Sema<'CrmTalepOnceligi'>;
@@ -287,6 +288,11 @@ function ayrinti(b: Baglam, t: TalepKaydi): Sema<'CrmTalepAyrintisi'> {
   const ben = kullaniciKimligi(b);
   const akis = mesajlar(t.kod);
   const yazabilir = izinler(b).kayit_yazabilir;
+  // Yanıtın e-postasının gerçek sonucu. Örnek verinin eski yanıtlarında gönderim yoktur.
+  const gonderimi = (mesaj: string) => {
+    const g = crmDeposu().eposta.gonderimler.find((x) => x.mesaj === mesaj);
+    return g ? gonderimSonucu(g) : null;
+  };
   return {
     talep: talepSatiri(t),
     aciklama: akis.find((m) => m.tur === 'musteri')?.metin ?? '',
@@ -298,6 +304,7 @@ function ayrinti(b: Baglam, t: TalepKaydi): Sema<'CrmTalepAyrintisi'> {
       zaman: m.zaman,
       metin: m.metin,
       ekler: [...(m.ekler ?? [])],
+      gonderim: gonderimi(m.kod),
     })),
     sonraki_durumlar: yazabilir ? [...GECISLER[t.durum]] : [],
     yanitlanabilir: yazabilir,
@@ -312,13 +319,14 @@ function mesajEkle(
   yazan: [ad: string, kimlik: string | null],
   metin: string,
   ekler: string[] = [],
-): void {
+): string {
   const depo = crmDeposu();
+  const kod = sonrakiKod(
+    'MSJ',
+    depo.talepMesajlari.map((m) => m.kod),
+  );
   depo.talepMesajlari.push({
-    kod: sonrakiKod(
-      'MSJ',
-      depo.talepMesajlari.map((m) => m.kod),
-    ),
+    kod,
     talep_kodu: talepKodu,
     tur,
     yazan_adi: yazan[0],
@@ -327,6 +335,26 @@ function mesajEkle(
     metin,
     ekler,
   });
+  return kod;
+}
+
+/** Aranan metin müşterinin telefonunda geçiyor mu? Kullanıcının göremediği kişinin telefonu aranmaz. */
+function telefonlari(b: Baglam, t: Sema<'CrmTalep'>) {
+  const depo = crmDeposu();
+  const eposta = kucuk(t.musteri_eposta);
+  const bul = <K extends { kod: string; eposta: string | null; sahip_kodu: string }>(
+    liste: readonly K[],
+    kod: string | null,
+  ) =>
+    liste.find(
+      (k) =>
+        gorebilir(b, k.sahip_kodu) &&
+        (kod ? k.kod === kod : eposta !== '' && kucuk(k.eposta) === eposta),
+    );
+  return {
+    telefon: bul(depo.kisiler, t.kisi_kodu)?.telefon ?? null,
+    iletisim_telefonu: bul(depo.adaylar, t.aday_kodu)?.telefon ?? null,
+  };
 }
 
 /** Yanıtla giden dosyaların adları. Dosya bu talebin dosyası değilse istek reddedilir. */
@@ -583,7 +611,7 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     }
     const istek = sayfaOku(sorgu);
     if (istek instanceof HttpResponse) return istek;
-    const ara = kucuk(sorgu.get('ara')).trim();
+    const ara = aramaOku(sorgu);
     const ben = kullaniciKimligi(b);
     const gorunen = crmDeposu()
       .talepler.filter((t) => gorunur(b, t))
@@ -593,7 +621,8 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
         (kapsam === 'hepsi' ||
           (kapsam === 'benim' ? t.sorumlu_kodu === ben : t.sorumlu_kodu === null)) &&
         (oncelik === null || t.oncelik === oncelik) &&
-        (ara === '' || [t.konu, t.musteri_adi, t.kod].some((alan) => kucuk(alan).includes(ara))),
+        // Kural öteki listelerdeki kuraldır: konu, müşteri adı, e-posta, kod ve telefon.
+        satirUyar(ara, 'talep', { ...t, ...telefonlari(b, t) }),
     );
     const suzulen = suz('talep', sorgu, aranan.sort(sirala));
     if (suzulen instanceof HttpResponse) return suzulen;
@@ -615,6 +644,7 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
         ad: TALEP_DURUM_ADLARI[kod],
         sayi: suzulen.filter((t) => t.durum === kod).length,
       })),
+      sorumlular: atayabilir(b) ? atanabilenler() : [],
       ...(sayfa.sayfalama ? { sayfalama: sayfa.sayfalama } : {}),
     } satisfies Sema<'CrmTalepListesi'>);
   }),
@@ -837,7 +867,23 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     if (!hazirMi(crmDeposu().eposta)) return HAZIR_DEGIL();
     // Müşteri bu arada yeni mesaj yazmış olabilir. O mesaj okunmadan talep çözüldü yapılmaz.
     if (coz && govde.surum !== t.surum) return SURUM_ESKI();
-    mesajEkle(t.kod, 'yanit', oturumdaki(b), metin, ekler);
+    const mesaj = mesajEkle(t.kod, 'yanit', oturumdaki(b), metin, ekler);
+    const { gonderimler } = crmDeposu().eposta;
+    gonderimler.push({
+      kod: sonrakiKod(
+        'EPG',
+        gonderimler.map((g) => g.kod),
+      ),
+      durum: 'kuyrukta',
+      an: Date.now(),
+      tur: 'destek',
+      kayit_turu: 'talep',
+      kayit_kodu: t.kod,
+      mesaj,
+      alici_adresi: t.musteri_eposta,
+      zaman: yeniZaman(),
+      anahtar: null,
+    });
     mesajEkle(
       t.kod,
       'olay',
@@ -854,7 +900,12 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
       gecmiseYaz(b, t, 'cozuldu');
     }
     t.surum = sonrakiSurum(t.surum);
-    denetimYaz(b, 'eposta', `“${t.konu}” adlı destek talebini yanıtladı.`, kayit);
+    denetimYaz(
+      b,
+      'eposta',
+      `“${t.konu}” adlı destek talebine yazdığı yanıtı gönderim sırasına aldı.`,
+      kayit,
+    );
     return yanit(ayrinti(b, t), 201);
   }),
 

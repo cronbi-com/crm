@@ -234,9 +234,11 @@ export interface EpostaGonderimKaydi {
   zaman: string;
   /** Gönderimin sıraya girdiği an (ms). Sonuç bu andan kısa süre sonra yazılır. */
   an?: number;
-  tur?: 'tanitim' | 'teklif' | 'kisa';
-  kayit_turu?: 'aday' | 'firsat';
+  tur?: 'tanitim' | 'teklif' | 'kisa' | 'destek';
+  kayit_turu?: 'aday' | 'firsat' | 'talep';
   kayit_kodu?: string;
+  /** Destek yanıtının akıştaki kodu. */
+  mesaj?: string;
   alici_adresi?: string;
   teklif?: string | null;
   teklif_izi?: string;

@@ -69,6 +69,8 @@ export function talepKarti(t: TFunction, talep: Talep) {
     kod: talep.kod,
     adres: `/crm/destek/${talep.kod}`,
     konu: talep.konu,
+    /** Seçim kutusunda okunan ad. Talebin adı konusudur. */
+    ad: talep.konu,
     musteriAdi: talep.musteri_adi,
     musteriCumlesi: t('crm:destek.kart.musteri', { ad: talep.musteri_adi }),
     kurumAdi: talep.kurum_adi,

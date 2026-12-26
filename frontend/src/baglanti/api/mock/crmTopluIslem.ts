@@ -11,12 +11,14 @@ import {
   crmDeposu,
   crmIsleyicileri,
   denetimYaz,
+  gorunenTalep,
   govdeOku,
   izinler,
   nesne,
   ortakAdi,
   yazanBaglami,
 } from './crm';
+import { crmDestekIsleyicileri } from './crmDestek';
 import { ASAMALAR, KAYIP_NEDENLERI } from './crmVeri';
 import { durumBul, grupBul } from './durumGruplari';
 import type { Sema } from './tipler';
@@ -49,8 +51,18 @@ interface Is extends Omit<Islem, 'nedenler'> {
 const ISTEK_SINIRI = 100;
 /** Büyük işin bir okumada ilerlediği kayıt sayısı. */
 const OBEK = 200;
-const ISLEMLER: Record<Tur, readonly string[]> = { aday: ['devret', 'durum'], firsat: ['asama'] };
+const ISLEMLER: Record<Tur, readonly string[]> = {
+  aday: ['devret', 'durum'],
+  firsat: ['asama'],
+  talep: ['devret'],
+};
 const SUZGEC_ALANLARI = ['durum', 'adim', 'ara', 'kosul'];
+const TALEP_SUZGECI = ['durum', 'kapsam', 'oncelik', 'ara', 'kosul'];
+const LISTELER: Record<Tur, [yol: string, alan: string]> = {
+  aday: ['adaylar', 'adaylar'],
+  firsat: ['firsatlar', 'firsatlar'],
+  talep: ['destek/talepler', 'talepler'],
+};
 
 /** İşler örnek kayıtlarla birlikte durur. Kayıtlar sıfırlanınca işler de silinir. */
 const bellek = new WeakMap<object, Is[]>();
@@ -62,7 +74,32 @@ const isler = () => {
 const islerim = (b: Baglam) => isler().filter((i) => i.sahip === anahtar(b));
 const anahtar = (b: Baglam) => `${b.oturum.kullanici.eposta}|${b.proje}`;
 const suruyorMu = (i: Is) => i.durum === 'sirada' || i.durum === 'suruyor';
-const kayitlari = (tur: Tur) => (tur === 'aday' ? crmDeposu().adaylar : crmDeposu().firsatlar);
+/** İşin kaydı: sürümü, sorumlusu ve kullanıcı görebiliyorsa adı. */
+function kaydi(b: Baglam, tur: Tur, kod: string) {
+  if (tur === 'talep') {
+    const t = crmDeposu().talepler.find((x) => x.kod === kod);
+    return t && { surum: t.surum, sorumlu: t.sorumlu_kodu, ad: gorunenTalep(b, kod)?.ad ?? null };
+  }
+  const liste = tur === 'aday' ? crmDeposu().adaylar : crmDeposu().firsatlar;
+  const k = liste.find((x) => x.kod === kod);
+  return (
+    k && { surum: k.surum, sorumlu: k.sahip_kodu, ad: gorebilir(b, k.sahip_kodu) ? k.ad : null }
+  );
+}
+
+/** Talebin yeni sorumlusu. İzin ve kişiler tekil atamadakiyle aynıdır. Kişileri talep listesi verir. */
+async function talepSorumlusu(
+  d: Alanlar,
+): Promise<{ degerler: Alanlar; hedef: string } | OrnekYanit> {
+  const cevap = await yerel('GET', 'destek/talepler?sayfa=1&sayfa_boyutu=1');
+  if (!cevap.ok) return cevap as OrnekYanit;
+  const { sorumlular } = (await cevap.json()) as Sema<'CrmTalepListesi'>;
+  if (sorumlular.length === 0) return HATALAR.yetkiYok();
+  const kisi = sorumlular.find((s) => s.kod === d.sahip_kodu);
+  return kisi
+    ? { degerler: { sahip_kodu: kisi.kod }, hedef: kisi.ad }
+    : hata(400, 'sorumlu-gecersiz', 'Sorumlu listedeki kişilerden biri olmalı.');
+}
 
 /** İşin değerlerini denetler. Geçersizse yanıtı döner. */
 function hazirla(
@@ -130,13 +167,14 @@ async function suzulenler(tur: Tur, govde: Alanlar): Promise<Secilen[] | OrnekYa
   const suzgec = nesne(govde.suzgec);
   const sorgu = new URLSearchParams();
   for (const [ad, deger] of Object.entries(suzgec)) {
-    if (!SUZGEC_ALANLARI.includes(ad) || typeof deger !== 'string') {
+    const izinli = tur === 'talep' ? TALEP_SUZGECI : SUZGEC_ALANLARI;
+    if (!izinli.includes(ad) || typeof deger !== 'string') {
       return gecersiz('Listenin süzgecini düzeltin.');
     }
     sorgu.set(ad, deger);
   }
-  const liste = tur === 'aday' ? 'adaylar' : 'firsatlar';
-  const cevap = await yerel('GET', `${liste}?${sorgu.toString()}`);
+  const [yol, liste] = LISTELER[tur];
+  const cevap = await yerel('GET', `${yol}?${sorgu.toString()}`);
   if (!cevap.ok) return cevap as OrnekYanit;
   const satirlar = ((await cevap.json()) as Record<string, { kod: string }[]>)[liste] ?? [];
   if (satirlar.length !== govde.beklenen_sayi) {
@@ -154,7 +192,8 @@ async function yerel(yontem: string, yol: string, govde?: Alanlar): Promise<Resp
       ? { body: JSON.stringify(govde), headers: { 'Content-Type': 'application/json' } }
       : {}),
   });
-  return (await getResponse(crmIsleyicileri, istek)) ?? HATALAR.kayitYok();
+  const isleyiciler = [...crmIsleyicileri, ...crmDestekIsleyicileri];
+  return (await getResponse(isleyiciler, istek)) ?? HATALAR.kayitYok();
 }
 
 const YOLLAR: Record<Islem['islem'], (kod: string) => [string, string]> = {
@@ -165,13 +204,17 @@ const YOLLAR: Record<Islem['islem'], (kod: string) => [string, string]> = {
 
 /** Bir kaydı tekil ucun kuralıyla değiştirir. Değişmezse nedeni döner. */
 async function birKayit(b: Baglam, is: Is, secilen: Secilen): Promise<string | null> {
-  const kayit = kayitlari(is.kayit_turu).find((k) => k.kod === secilen.kod);
-  if (is.islem === 'devret' && kayit?.sahip_kodu === is.degerler.sahip_kodu) {
-    if (gorebilir(b, kayit?.sahip_kodu ?? '')) return 'Aday zaten bu temsilcide.';
+  const kayit = kaydi(b, is.kayit_turu, secilen.kod);
+  const talep = is.kayit_turu === 'talep';
+  if (is.islem === 'devret' && kayit?.ad && kayit.sorumlu === is.degerler.sahip_kodu) {
+    return talep ? 'Talep zaten bu kişide.' : 'Aday zaten bu temsilcide.';
   }
-  const [yontem, yol] = YOLLAR[is.islem](secilen.kod);
+  const [yontem, yol] = talep
+    ? ['PATCH', `destek/talepler/${secilen.kod}`]
+    : YOLLAR[is.islem](secilen.kod);
+  const degerler = talep ? { sorumlu_kodu: is.degerler.sahip_kodu } : is.degerler;
   const surum = secilen.surum ?? kayit?.surum ?? '';
-  const cevap = await yerel(yontem, yol, { ...is.degerler, surum });
+  const cevap = await yerel(yontem, yol, { ...degerler, surum });
   if (cevap.ok) return null;
   if (cevap.status === 404) return 'Kayıt bulunamadı ya da bu kaydı göremiyorsunuz.';
   return ((await cevap.json()) as { mesaj: string }).mesaj;
@@ -182,8 +225,7 @@ async function ilerlet(b: Baglam, is: Is, adet: number): Promise<void> {
   const bildirimler = [...depo.bildirimler];
   for (const secilen of is.secim.slice(is.islenen, is.islenen + adet)) {
     const neden = await birKayit(b, is, secilen);
-    const kayit = kayitlari(is.kayit_turu).find((k) => k.kod === secilen.kod);
-    const ad = kayit && gorebilir(b, kayit.sahip_kodu) ? kayit.ad : null;
+    const ad = kaydi(b, is.kayit_turu, secilen.kod)?.ad ?? null;
     if (neden) is.butunDegismeyenler.push({ kod: secilen.kod, ad, neden });
     else is.degisenler.push(secilen.kod);
     is.islenen += 1;
@@ -196,17 +238,18 @@ async function ilerlet(b: Baglam, is: Is, adet: number): Promise<void> {
 
 function sonucuBildir(b: Baglam, is: Is): void {
   const sayi = is.degisenler.length;
+  const talep = is.kayit_turu === 'talep';
   const cumleler = {
-    devret: `${sayi} adayı topluca ${is.hedef} adlı sorumluya atadı.`,
+    devret: `${sayi} ${talep ? 'destek talebini' : 'adayı'} topluca ${is.hedef} adlı sorumluya atadı.`,
     durum: `${sayi} adayın durumunu topluca “${is.hedef}” yaptı.`,
     asama: `${sayi} fırsatı topluca “${is.hedef}” aşamasına taşıdı.`,
   };
   denetimYaz(b, 'kayit-degisikligi', cumleler[is.islem]);
   if (is.islem !== 'devret') return;
   bildirimEkle(b, String(is.degerler.sahip_kodu), {
-    tur: 'atama',
-    cumle: `${b.oturum.kullanici.ad} size ${sayi} aday atadı.`,
-    kayit_turu: 'aday',
+    tur: talep ? 'talep' : 'atama',
+    cumle: `${b.oturum.kullanici.ad} size ${sayi} ${talep ? 'destek talebi' : 'aday'} atadı.`,
+    kayit_turu: is.kayit_turu,
     kayit_kodu: is.degisenler[0] ?? '',
   });
 }
@@ -243,8 +286,7 @@ export const crmTopluIslemIsleyicileri: HttpHandler[] = [
     const b = yazanBaglami();
     if (b instanceof HttpResponse) return b;
     const govde = (await govdeOku(request)) ?? {};
-    const tur =
-      govde.kayit_turu === 'aday' || govde.kayit_turu === 'firsat' ? govde.kayit_turu : null;
+    const tur = (Object.keys(ISLEMLER) as Tur[]).find((t) => t === govde.kayit_turu);
     const islem = String(govde.islem);
     if (!tur || !ISLEMLER[tur].includes(islem)) {
       return hata(400, 'islem-gecersiz', 'Bu kayıtlarda bu işlem yapılamaz.');
@@ -252,7 +294,8 @@ export const crmTopluIslemIsleyicileri: HttpHandler[] = [
     if ('kayitlar' in govde === 'suzgec' in govde) {
       return gecersiz('Kayıtları ya da listenin süzgecini gönderin.');
     }
-    const hazir = hazirla(b, islem, nesne(govde.degerler));
+    const degerler = nesne(govde.degerler);
+    const hazir = tur === 'talep' ? await talepSorumlusu(degerler) : hazirla(b, islem, degerler);
     if (hazir instanceof HttpResponse) return hazir;
     const secim =
       'kayitlar' in govde ? isaretlenenler(govde.kayitlar) : await suzulenler(tur, govde);
