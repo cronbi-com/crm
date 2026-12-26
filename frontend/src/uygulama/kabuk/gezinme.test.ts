@@ -4,6 +4,7 @@ import { ADRESLER } from '@/uygulama/adresler';
 import type * as RolGezinmesi from '@/ozellik/giris/rolGezinmesi';
 import type { MenuTercihi } from '@/baglanti/api/menuTercihi';
 import type { Rol } from '@/baglanti/oturum';
+import { gorunenAyarGruplari } from '@/uygulama/hooks/ayarGruplari';
 import { adresGorunurMu, yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
 import { DAHA_FAZLA_KIMLIGI, gezinmeModeli, personelMi } from './gezinme';
 
@@ -158,7 +159,12 @@ describe('gezinme modeli', () => {
       'Görevler',
       'Daha fazla',
     ]);
-    expect(model.satisGruplari.map((g) => g.kimlik)).toEqual(['destek', 'satis', 'satis-ayarlari']);
+    expect(model.satisGruplari.map((g) => g.kimlik)).toEqual(['destek', 'satis']);
+    // Tek ayarı hazır yanıtlardır. Ona "Ayarlar" sayfasından girer.
+    expect(model.genel.map((o) => o.kimlik)).toContain('crm-ayarlar');
+    expect(gorunenAyarGruplari('destek', false).flatMap((g) => g.ogeler)).toEqual([
+      'crm-destek-hazir-yanitlar',
+    ]);
     expect(model.satis[0]?.kimlik).toBe('crm-destek');
     const hepsi = [...model.masaustuAna, ...model.satis, ...model.yonetim, ...model.genel].map(
       (o) => o.kimlik,

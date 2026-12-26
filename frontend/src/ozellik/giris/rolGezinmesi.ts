@@ -156,6 +156,8 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
     'dashboard',
     'bugun',
     ...CRM.filter((kimlik) => !DESTEGE_KAPALI.has(kimlik)),
+    // Bu rol "Ayarlar" sayfasında yalnız "Hazır yanıtlar" satırını görür.
+    'crm-ayarlar',
     'crm-destek-hazir-yanitlar',
     ...GENEL,
   ],
