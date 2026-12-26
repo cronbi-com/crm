@@ -121,6 +121,7 @@ OZEL_ALANLAR = {
     "CRM Lead": [
         _kod_alani(),
         _ihtiyac_alani(),
+        {"fieldname": "sp_sehir", "fieldtype": "Data", "label": "Şehir", "module": MODUL},
         {"fieldname": "sp_son_temas", "fieldtype": "Date", "label": "Son görüşme günü", "module": MODUL},
         *_durum_alanlari(),
         _ozel_deger_alani(),
@@ -168,6 +169,16 @@ OZEL_ALANLAR = {
             "fieldname": "sp_durum_grubu",
             "fieldtype": "Data",
             "label": "Görevi açan durum grubu",
+            "hidden": 1,
+            "read_only": 1,
+            "no_copy": 1,
+            "module": MODUL,
+        },
+        {
+            # Hızlı kayıtta verilen randevunun türü: arama, ziyaret ya da tanisma. Öteki görevlerde boştur.
+            "fieldname": "sp_randevu_turu",
+            "fieldtype": "Data",
+            "label": "Randevunun türü",
             "hidden": 1,
             "read_only": 1,
             "no_copy": 1,

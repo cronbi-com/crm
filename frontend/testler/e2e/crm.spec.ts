@@ -713,6 +713,8 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
   test('yeni aday şemadan çizilen formla eklenir ve benzer kayıt yakalanır', async ({ page }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
     await page.getByRole('button', { name: 'Yeni aday ekleyin' }).click();
+    // Düğme hızlı kaydı açar. Ayrıntılı form oradaki bağlantıdadır.
+    await page.getByRole('link', { name: 'Ayrıntılı formu açın' }).click();
     await expect(page.locator('h1')).toHaveText('Yeni aday');
     await page.getByRole('textbox', { name: /Ad ve soyad/ }).fill('Deniz Aktaş');
     await page.getByRole('combobox', { name: /^Kurum/ }).fill('Aktaş Züccaciye');
@@ -1901,6 +1903,7 @@ test.describe('CRM 320 piksel: özel alanlar', () => {
       .getByRole('link', { name: 'Adaylar', exact: true })
       .click();
     await page.getByRole('button', { name: 'Yeni aday ekleyin' }).click();
+    await page.getByRole('link', { name: 'Ayrıntılı formu açın' }).click();
     await expect(page.getByRole('combobox', { name: 'Bölge' })).toBeVisible();
     await page.getByRole('combobox', { name: 'Bölge' }).click();
     await expect(secenek(page, 'Ege')).toBeVisible();

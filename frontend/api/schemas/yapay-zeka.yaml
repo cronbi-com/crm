@@ -598,3 +598,97 @@ YzGecisler:
       description: Bu sayfanın geçişleri.
       items:
         $ref: '../openapi.yaml#/components/schemas/YzGecis'
+YzKartvizitIstegi:
+  type: object
+  description: Okunacak kartvizit fotoğrafı.
+  required: [foto]
+  additionalProperties: false
+  properties:
+    foto:
+      type: string
+      minLength: 1
+      maxLength: 5592410
+      contentEncoding: base64
+      description: >-
+        Fotoğrafın base64 yazımı. Tür JPEG, PNG ya da WEBP olur. Dosya en çok 4 MB olur.
+YzKartvizitAlani:
+  type: string
+  description: Kartvizitten okunan bir alanın adı.
+  enum: [ad, soyad, unvan, kurum, telefonlar, eposta, site, adres]
+YzKartvizitNedeni:
+  type: object
+  description: Kartın neden okunamadığı. Cümleyi sunucu yazar.
+  required: [kod, cumle]
+  additionalProperties: false
+  properties:
+    kod:
+      type: string
+      description: Nedenin kodu.
+      enum: [anahtar-yok, kapali, sinir-doldu, dogrulama, kullanilamiyor, istek-reddedildi]
+    cumle:
+      type: string
+      description: Nedeni ve yapılacak işi söyleyen cümle.
+YzKartvizit:
+  type: object
+  description: >-
+    Kartvizitten okunan bilgiler. Okunamayan alan boştur. Bilgiler öneridir, kayıt değildir.
+  required:
+    - okundu
+    - uretim
+    - uretim_nedeni
+    - ad
+    - soyad
+    - unvan
+    - kurum
+    - telefonlar
+    - eposta
+    - site
+    - adres
+    - kontrol
+  additionalProperties: false
+  properties:
+    okundu:
+      type: boolean
+      description: Kart okunduysa doğrudur. Yanlışsa bütün alanlar boştur.
+    uretim:
+      type: string
+      description: Kartı model okuduysa `model`, okuma olmadıysa `kural` olur.
+      enum: [kural, model]
+    uretim_nedeni:
+      description: Kart okunmadıysa nedeni. Okunduysa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/YzKartvizitNedeni'
+        - type: 'null'
+    ad:
+      type: string
+      description: Kişinin adı.
+    soyad:
+      type: string
+      description: Kişinin soyadı.
+    unvan:
+      type: string
+      description: Kişinin görevi.
+    kurum:
+      type: string
+      description: Firmanın adı.
+    telefonlar:
+      type: array
+      maxItems: 4
+      description: Telefon numaraları. Cep numarası önce gelir. Türkiye numarası `+90` ile başlar.
+      items:
+        type: string
+    eposta:
+      type: string
+      description: E-posta adresi.
+    site:
+      type: string
+      description: İnternet adresi.
+    adres:
+      type: string
+      description: Posta adresi.
+    kontrol:
+      type: array
+      description: >-
+        Kartta okunan ama kurala uymayan alanlar. Bu alanların değeri dönmez, kişi elle yazar.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/YzKartvizitAlani'

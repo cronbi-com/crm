@@ -152,6 +152,8 @@ def acik_mi(d: Depo, f: dict) -> bool:
 
 # Müşterinin yaptığı durum olayının işareti. İşaretten sonra randevunun günü ve saati yazar.
 MUSTERI_EKI = "musteri:"
+# Hızlı kayıtta verilen ziyaret ve arama randevusunun eki: `hizli_kayit.py`.
+RANDEVU_EKI = "randevu:"
 # Müşterinin açık teklif sayfasında verdiği onayın işareti. Olayı `teklif_onayi.py` yazar.
 MUSTERI_TEKLIF_ONAYI = "musteri-onayi"
 
@@ -200,6 +202,8 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
     if tur == "durum" and ek.startswith(MUSTERI_EKI):
         # Müşterinin kendi bağlantısından aldığı randevu. Olayı `randevu.py` yazar. `yapan` kaydın satış temsilcisidir.
         return f"Müşteri {ek[len(MUSTERI_EKI):]} için randevu aldı."
+    if tur == "durum" and ek.startswith(RANDEVU_EKI):
+        return f"{ek[len(RANDEVU_EKI):]} planladınız." if siz else f"{ad} {ek[len(RANDEVU_EKI):]} planladı."
     if tur == "durum":
         if h["asama"]:
             return f"Fırsatı “{ek}” aşamasına taşıdınız." if siz else f"{ad} fırsatı “{ek}” aşamasına taşıdı."
@@ -1058,6 +1062,8 @@ def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True):
             # Sorumlu satış temsilcisidir. `PATCH sahip_kodu` aynı alanı değiştirir.
             "lead_owner": sahip,
             "sp_ihtiyac": alanlar.get("ihtiyac"),
+            "job_title": alanlar.get("unvan"),
+            "sp_sehir": alanlar.get("sehir"),
             "sp_ozel": ozel_alan.degerleri_sec(d.ozel_alanlar, alanlar),
         }
     )

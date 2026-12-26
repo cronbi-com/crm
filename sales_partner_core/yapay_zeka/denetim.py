@@ -44,13 +44,16 @@ OZELLIKLER = {
     "siradaki-adim": ("Sıradaki adım önerisi", "sıradaki adım önerisi"),
     "akilli-suzgec": ("Akıllı süzgeç", "akıllı süzgeç"),
     "rapor-anlatisi": ("Rapor anlatısı", "rapor anlatısı"),
+    "kartvizit": ("Kartvizit okuma", "kartvizit okuması"),
     "belge-cozumleme": ("Belge çözümlemesi", "belge çözümlemesi"),
 }
 OZELLIK_BASLIKLARI = {kod: baslik for kod, (baslik, _) in OZELLIKLER.items()}
 OZELLIK_ADLARI = {kod: ad for kod, (_, ad) in OZELLIKLER.items()}
 KAYNAK_CUMLELERI = {uretim.URETIM_MODEL: "Cevabı model yazdı.", uretim.URETIM_KURAL: "Cevabı kurallar hazırladı."}
-# Kayıt olmayan isteklerin türü: süzgecin ekranı, raporun kodu ve belge işinin kodu.
-TUR_LISTE, TUR_RAPOR, TUR_BELGE_ISI = "liste", "rapor", "belge-isi"
+# Bu özelliklerin kurallı cevabı yoktur. Model okuyamazsa satır bunu söyler.
+KURALSIZ_CUMLELER = {"kartvizit": "Kartvizit okunamadı."}
+# Kayıt olmayan isteklerin türü: süzgecin ekranı, raporun kodu, belge işinin kodu ve kodu olmayan kartvizit.
+TUR_LISTE, TUR_RAPOR, TUR_BELGE_ISI, TUR_KARTVIZIT = "liste", "rapor", "belge-isi", "kartvizit"
 KAYIT_ON_EKI = "crm-"
 # Hakediş kaydının kimliği kod biçimindedir. Örnek: `2026-10`, `ODM-0001`. Başka biçim satıra yazılmaz.
 KOD_DESENI = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")
@@ -110,7 +113,7 @@ def kayit_kimligi(nesne: str, kimlik: str | None) -> tuple[str, str | None]:
 
 
 def _yaz(b: Baglam, ozellik_adi: str, kayit_turu: str | None, kayit_kodu: str | None, kaynak: str, neden_kodu: str | None, iz: Iz) -> None:
-    son_cumle = uretim.NEDEN_CUMLELERI[neden_kodu] if neden_kodu else KAYNAK_CUMLELERI[kaynak]
+    son_cumle = KURALSIZ_CUMLELER.get(ozellik_adi, uretim.NEDEN_CUMLELERI[neden_kodu]) if neden_kodu else KAYNAK_CUMLELERI[kaynak]
     crm_denetim.denetim_yaz(
         b,
         EYLEM,

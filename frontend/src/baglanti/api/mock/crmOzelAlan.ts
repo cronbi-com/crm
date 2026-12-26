@@ -27,7 +27,17 @@ const EN_COK_SECENEK = 20;
 const SECENEK_EN_UZUN = 60;
 /** Formların temel alanları. Özel alan kendi formunda bu adları alamaz. */
 const TEMEL_ALANLAR: Readonly<Record<OzelAlanHedefi, ReadonlySet<string>>> = {
-  aday: new Set(['ad', 'kurum_adi', 'telefon', 'eposta', 'kaynak', 'ihtiyac', 'sahip_kodu']),
+  aday: new Set([
+    'ad',
+    'kurum_adi',
+    'telefon',
+    'eposta',
+    'kaynak',
+    'ihtiyac',
+    'sahip_kodu',
+    'unvan',
+    'sehir',
+  ]),
   firsat: new Set([
     'ad',
     'kurum_kodu',

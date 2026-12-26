@@ -32,7 +32,9 @@ from sales_partner_core.crm import (
     firsat_sirasi,
     gorunum,
     gorusme_sonucu,
+    hizli_kayit,
     is_cizelgesi,
+    istek_tekrari,
     kayit_ekleme,
     kayitlar,
     kayitli_gorunum,
@@ -154,12 +156,17 @@ def _calistir(is_):
         raise kurulum_eksik(hata) from hata
 
 
-def uc(is_, durum: int = 200, govdeli: bool = False, sorgu: tuple[str, ...] = ()):
-    """İşi uç işlevine çevirir. İş `(b, [yol değişkeni], [sorgu değerleri], [gövde])` alır."""
+def uc(is_, durum: int = 200, govdeli: bool = False, sorgu: tuple[str, ...] = (), anahtarli: bool = False):
+    """İşi uç işlevine çevirir. İş `(b, [yol değişkeni], [sorgu değerleri], [istek anahtarı], [gövde])` alır.
+
+    `anahtarli` uç `Idempotency-Key` başlığını da okur. Aynı anahtar ikinci kaydı açmaz: `istek_tekrari.py`.
+    """
 
     def calis(**yol) -> Response:
         b = crm_baglami()
         girdiler = [*yol.values(), *(_sorgu(ad) for ad in sorgu)]
+        if anahtarli:
+            girdiler.append(frappe.get_request_header(istek_tekrari.BASLIK))
         if govdeli:
             girdiler.append(_govde())
         return _calistir(lambda: _json(is_(b, *girdiler), durum))
@@ -225,7 +232,8 @@ def ek_ekle(**_) -> Response:
     b = crm_baglami()
     form = frappe.request.form
     ad, icerik = _yuklenen_dosya()
-    sonuc = _calistir(lambda: ekler.ek_ekle(b, form.get("kayit_turu"), form.get("kayit_kodu"), ad, icerik))
+    anahtar = frappe.get_request_header(istek_tekrari.BASLIK)
+    sonuc = _calistir(lambda: hizli_kayit.ek_ekle(b, anahtar, form.get("kayit_turu"), form.get("kayit_kodu"), ad, icerik))
     return _json(sonuc, 201)
 
 
@@ -297,6 +305,15 @@ def randevu_baglantisi_iptal(kod: str) -> Response:
     """Adayın randevu bağlantısını iptal eder. Yanıtın gövdesi yoktur."""
     b = crm_baglami()
     _calistir(lambda: randevu.baglanti_iptal(b, kod))
+    yanit = Response(status=204)
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
+
+
+def not_geri_al(kod: str) -> Response:
+    """Kişinin bugün yazdığı kendi notunu siler. Yanıtın gövdesi yoktur."""
+    b = crm_baglami()
+    _calistir(lambda: hizli_kayit.not_geri_al(b, kod))
     yanit = Response(status=204)
     yanit.headers["Cache-Control"] = "no-store"
     return yanit
@@ -446,7 +463,7 @@ YOLLAR = [
     ("GET", r"crm/liste-alanlari", uc(liste_sayfalari.liste_alanlari_getir, sorgu=("liste",))),
     ("GET", r"crm/liste-ozeti", uc(liste_sayfalari.liste_ozeti_getir, sorgu=("liste", "kosul", "durum", "ara", "kapsam", "oncelik", "adim"))),
     ("GET", r"crm/adaylar", uc(liste_sayfalari.aday_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara", "kosul", "sirala", "adim"))),
-    ("POST", r"crm/adaylar", uc(kayitlar.aday_ekle, 201, govdeli=True)),
+    ("POST", r"crm/adaylar", uc(hizli_kayit.aday_ekle, 201, govdeli=True, anahtarli=True)),
     ("GET", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_getir)),
     ("PATCH", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_guncelle, govdeli=True)),
     # Durum grupları: arama, e-posta, ilgi, demo ya da kurulum, abonelik. Kurallar `durum_gruplari.py` dosyasındadır.
@@ -455,6 +472,7 @@ YOLLAR = [
     ("GET", rf"crm/adaylar/{KOD}/komsular", uc(aday_sirasi.komsular, sorgu=("durum", "ara", "kosul", "sirala", "adim"))),
     ("POST", rf"crm/adaylar/{KOD}/gorusme-sonucu", uc(gorusme_sonucu.kaydet, govdeli=True)),
     ("GET", rf"crm/adaylar/{KOD}/randevu", uc(randevu.bilgi)),
+    ("POST", rf"crm/adaylar/{KOD}/randevu", uc(hizli_kayit.randevu_ver, 201, govdeli=True, anahtarli=True)),
     ("GET", rf"crm/adaylar/{KOD}/bos-saatler", uc(randevu.gunun_bos_saatleri, sorgu=("tarih",))),
     # Müşterinin randevu bağlantısı. Açık uçlar oturum istemez.
     ("POST", rf"crm/adaylar/{KOD}/randevu-baglantisi", uc(randevu.baglanti_olustur)),
@@ -483,7 +501,9 @@ YOLLAR = [
     ("POST", r"crm/gorevler", uc(kayitlar.gorev_ekle, 201, govdeli=True)),
     ("PATCH", rf"crm/gorevler/{KOD}", uc(kayitlar.gorev_guncelle, govdeli=True)),
     ("POST", r"crm/hareketler", uc(kayitlar.gorusme_ekle, 201, govdeli=True)),
-    ("POST", r"crm/notlar", uc(kayitlar.not_ekle, 201, govdeli=True)),
+    ("POST", r"crm/notlar", uc(hizli_kayit.not_ekle, 201, govdeli=True, anahtarli=True)),
+    ("DELETE", rf"crm/notlar/{KOD}", not_geri_al),
+    ("GET", r"crm/hizli-kayit", uc(hizli_kayit.secenekler)),
     ("GET", r"crm/huni", uc(gorunum.huni)),
     ("GET", r"crm/pivot", uc(gorunum.pivot, sorgu=("satir",))),
     ("GET", r"crm/takvim", uc(gorunum.takvim, sorgu=("ay", "kayit_turu", "kapsam", "olay"))),

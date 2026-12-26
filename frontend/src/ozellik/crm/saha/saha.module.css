@@ -1,0 +1,512 @@
+/*
+ * Hızlı kayıt. Bir ekranda tek iş vardır: üstte ilerleme, ortada soru, altta tek ana düğme.
+ * Önce 320 × 480 piksel için kurulur. Bütün değerler merkezi tokenlardan gelir.
+ * Dokunma alanı 48 pikseldir. Yazı en az 16 pikseldir: iPhone küçük yazılı alanı yakınlaştırır.
+ */
+.tamEkran,
+.sutun,
+.eylemler,
+.hizliParca {
+  --saha-dokunma: calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1));
+}
+
+.tamEkran,
+.sutun,
+.hizliParca {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Telefonda kutu, klavyenin üstünde kalan alana oturur. Boyu `useGorunenKutu` verir. */
+.tamEkran {
+  position: fixed;
+  z-index: 900;
+  inset-inline: 0;
+  inset-block-start: var(--gorunen-ust, 0px);
+  block-size: var(--gorunen-boy, 100dvh);
+  padding-block-start: env(safe-area-inset-top);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  background: var(--sp-renk-yuzey);
+  overflow: hidden;
+}
+
+.sutun {
+  inline-size: 100%;
+  max-inline-size: 36rem;
+  margin-inline: auto;
+  gap: var(--sp-bosluk-b4);
+}
+
+.ust {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--saha-dokunma);
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+}
+
+.ust > .ad:first-child {
+  padding-inline-start: var(--sp-bosluk-b2);
+}
+
+.sutun .ust {
+  padding-inline: 0;
+}
+
+/* Klavye açıkken ve telefon yatayken yer azdır. Başlık satırı gider, soru ve ana düğme kalır. */
+.tamEkran[data-kisa]:has(input:focus, textarea:focus) .ust {
+  display: none;
+}
+
+.ad {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.baslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+}
+
+.sutun .baslik {
+  font-size: var(--sp-yazi-baslik2);
+}
+
+.ilerleme {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.ornek {
+  margin-inline-start: var(--sp-bosluk-b2);
+  color: var(--sp-durum-uyari-metin);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.simge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--saha-dokunma);
+  block-size: var(--saha-dokunma);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sp-yaricap-tam);
+  background: transparent;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-buyuk);
+  cursor: pointer;
+}
+
+.adim {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.govde {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.tamEkran .govde {
+  padding: var(--sp-bosluk-b2) var(--sp-sayfa-kenari) var(--sp-bosluk-b4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.soru {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  text-wrap: balance;
+}
+
+.altAlan {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.tamEkran .altAlan {
+  padding: var(--sp-bosluk-b2) var(--sp-sayfa-kenari);
+  padding-block-end: max(var(--sp-bosluk-b2), env(safe-area-inset-bottom));
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-acilir);
+}
+
+.sutun .altAlan {
+  margin-block-start: var(--sp-bosluk-b5);
+}
+
+/* Yatay telefonda iki düğme yan yana durur. Böylece içeriğe yer kalır. */
+@media (max-height: 420px) and (orientation: landscape) {
+  .tamEkran .altAlan {
+    flex-flow: row wrap;
+  }
+
+  .tamEkran .altAlan > * {
+    flex: 1 1 12rem;
+  }
+}
+
+/* antd düğme ve alan boyunu kendi sınıfıyla verir. Ölçü burada bir kez büyütülür. */
+.dugme:global(.ant-btn) {
+  min-block-size: var(--saha-dokunma);
+  block-size: auto;
+  font-size: var(--sp-yazi-govde);
+  white-space: normal;
+}
+
+.alan {
+  min-block-size: var(--saha-dokunma);
+}
+
+.alan.alan :global(.ant-input-affix-wrapper),
+.alan.alan :global(.ant-select) {
+  min-block-size: var(--saha-dokunma);
+}
+
+.alan,
+.alan input {
+  font-size: var(--sp-yazi-govde);
+}
+
+/*
+ * Canlı bölge boşken yer tutmaz ama ağaçta kalır. Söz gelince ekran okuyucu onu okur.
+ */
+.govde > :empty,
+.alanlar > :empty,
+.hizliParca > :empty,
+.altAlan > :empty {
+  position: absolute;
+}
+
+.alanlar,
+.dikey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dikey {
+  gap: var(--sp-bosluk-b2);
+}
+
+.dikey p {
+  margin: 0;
+}
+
+.alanGrubu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.etiket {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+}
+
+.istege {
+  color: var(--sp-renk-metin-ikincil);
+  font-weight: var(--sp-agirlik-normal);
+}
+
+.yardim {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/* Cümlenin yeri hep durur. Cümle gelince altındaki düğmeler kaymaz. */
+.alanGrubu > .yardim,
+.alanGrubu > [data-alan='durum'] {
+  min-block-size: calc(var(--sp-satir-govde) * 1em);
+}
+
+.hata {
+  margin: 0;
+  color: var(--sp-durum-hata-metin);
+}
+
+.vurgu {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.kayitli:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Başka sayfaya götüren düğme. Görünümü kenarlı düğmedir. */
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  min-block-size: var(--saha-dokunma);
+  border: 1px solid var(--sp-renk-kenar);
+  border-radius: var(--sp-yaricap-orta);
+  color: var(--sp-renk-metin);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: none;
+}
+
+/* Şirketin kendi alanları ortak form parçasından gelir. Boyları bu ekranın boyuna uyar. */
+.ozelForm :global(.ant-input),
+.ozelForm :global(.ant-input-number),
+.ozelForm :global(.ant-input-number-input),
+.ozelForm :global(.ant-picker),
+.ozelForm :global(.ant-select) {
+  min-block-size: var(--saha-dokunma);
+}
+
+.eylemler .dugme:global(.ant-btn) {
+  padding-inline: var(--sp-bosluk-b2);
+}
+
+.fotograf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.fotograf > p:empty {
+  display: none;
+}
+
+/* Küçük resim ve iki düğme tek satırda durur. Alanlar aşağı kaymaz. */
+.fotografSatiri {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+}
+
+.fotografSatiri > :global(.ant-btn) {
+  flex: 1 1 auto;
+  padding-inline: var(--sp-bosluk-b2);
+}
+
+.onizleme {
+  flex: none;
+  inline-size: calc(var(--saha-dokunma) * 1.6);
+  block-size: var(--saha-dokunma);
+  border-radius: var(--sp-yaricap-orta);
+  object-fit: cover;
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.isaret {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: baseline;
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.isaret[data-isaret='kontrol'] {
+  color: var(--sp-durum-uyari-metin);
+}
+
+.dikey .kartEki {
+  color: var(--sp-renk-baslik);
+  overflow-wrap: break-word;
+}
+
+/* --- Notlar --- */
+
+.notFormu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+}
+
+.notSatiri {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+}
+
+.notSatiri > :first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.notListesi:empty {
+  display: none;
+}
+
+.notListesi,
+.ozet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notKaydi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--saha-dokunma);
+  min-inline-size: 0;
+}
+
+.notMetni {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.ekranDisi {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Randevu --- */
+
+.saatler,
+.secilenler {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  margin-block-start: var(--sp-bosluk-b2);
+  padding: 0;
+  list-style: none;
+}
+
+.saatler .dugme:global(.ant-btn) {
+  padding-inline: var(--sp-bosluk-b2);
+  font-variant-numeric: tabular-nums;
+}
+
+.secilenler {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block-start: 0;
+}
+
+.simgeli {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+}
+
+.onayCumlesi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-govde);
+}
+
+/* --- Durumlar --- */
+
+.bekleyen {
+  margin: 0;
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.bekleyenler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+/* Telefon adımının üstünde durur. Uzun liste kendi içinde kayar, numara alanı görünür kalır. */
+.tamEkran > .bekleyenler {
+  flex: none;
+  max-block-size: 35%;
+  padding: var(--sp-bosluk-b2) var(--sp-sayfa-kenari);
+  overflow-y: auto;
+}
+
+.ikili {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.yarim {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--sp-bosluk-b2);
+  padding-inline: var(--sp-sayfa-kenari);
+}
+
+.sutun .yarim {
+  padding-inline: 0;
+}
+
+/* --- Aday sayfasındaki iki düğme ve hızlı kayıt girişleri --- */
+
+.eylemler {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  gap: var(--sp-bosluk-b2);
+}
+
+.hizliParca {
+  gap: var(--sp-bosluk-b4);
+}
+
+.parcaAlt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+}
+
+.parcaAlt > * {
+  flex: 1;
+}
