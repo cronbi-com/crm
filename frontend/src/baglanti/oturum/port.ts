@@ -32,6 +32,8 @@ export type Oturum = {
   proje: Proje;
   /** Projenin ekranda yazan adı. Backend verir. Backend göndermediyse boştur. */
   projeAdi?: string | null;
+  /** Kullanıcı yapay zekâ ayarını açabilir mi? Eski backend bu alanı göndermez. O zaman boştur. */
+  sistemYoneticisi?: boolean;
 };
 
 /** Projenin ekranda yazan adı. Backend ad göndermediyse projenin kodu yazar. Etiket boş kalmaz. */

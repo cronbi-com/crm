@@ -2,6 +2,7 @@ import type { MenuEkrani, MenuTercihi } from '@/baglanti/api/menuTercihi';
 import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { yonetimRoluMu, type Rol } from '@/baglanti/oturum';
 import { gorunenAyarGruplari } from '@/uygulama/hooks/ayarGruplari';
+import { kapanacakAy } from '@/uygulama/hooks/useKapsam';
 import { adresGorunurMu } from '@/ozellik/giris/rolGezinmesi';
 import { adresBul } from '@/uygulama/adresler';
 
@@ -187,7 +188,7 @@ export function gezinmeModeli(
   const yonetim = personelMi(rol)
     ? gorunur([
         oge('yonetim-kararlar', t('ortak:gezinme.yonetimKararlar'), ay),
-        oge('yonetim-ay-kapanisi', t('ortak:gezinme.yonetimAyKapanisi'), ay),
+        oge('yonetim-ay-kapanisi', t('ortak:gezinme.yonetimAyKapanisi'), kapanacakAy(ay)),
         oge('yonetim-odemeler', t('ortak:gezinme.yonetimOdemeler'), ay),
         oge('yonetim-vergi', t('ortak:gezinme.yonetimVergi'), ay),
         oge('yonetim-ortaklar', t('ortak:gezinme.yonetimOrtaklar'), ay),

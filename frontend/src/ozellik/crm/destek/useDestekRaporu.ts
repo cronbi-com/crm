@@ -4,10 +4,9 @@
  */
 import { useTranslation } from 'react-i18next';
 import { sayi, yuzde } from '@/uygulama/bicim';
+import { sureMetni } from '../firsatlar/gorunumler/model';
 import { hataMesaji, sayfaDurumu } from '../ortak/model';
 import { useDestekRaporuSorgusu } from '../sorgular';
-
-const ondalik = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 
 /** Sorumlusu olmayan açık taleplerin listesi. Listedeki talep sayısı satırın "Açık" sayısıdır. */
 const SORUMLUSU_OLMAYANLAR = `/crm/destek?${new URLSearchParams({
@@ -32,10 +31,14 @@ export function useDestekRaporu() {
           t('crm:destek.rapor.cozulen', { sayi: sayi(rapor.cozulen_sayisi) }),
           rapor.ilk_yanit_dakika === null
             ? t('crm:destek.rapor.ilkYanitYok')
-            : t('crm:destek.rapor.ilkYanit', { dakika: ondalik.format(rapor.ilk_yanit_dakika) }),
+            : t('crm:destek.rapor.ilkYanit', {
+                sure: sureMetni(t, Math.round(rapor.ilk_yanit_dakika), 'uzun'),
+              }),
           rapor.cozum_saat === null
             ? t('crm:destek.rapor.cozumYok')
-            : t('crm:destek.rapor.cozum', { saat: ondalik.format(rapor.cozum_saat) }),
+            : t('crm:destek.rapor.cozum', {
+                sure: sureMetni(t, Math.round(rapor.cozum_saat * 60), 'uzun'),
+              }),
           ...(rapor.sla_uyum_orani === null
             ? []
             : [t('crm:destek.rapor.uyum', { oran: yuzde(rapor.sla_uyum_orani) })]),

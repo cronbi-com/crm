@@ -2424,7 +2424,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
 
   test('destek raporu cümlelerle okunur, muhasebe talebi yalnız okur', async ({ page }) => {
     await ac(page, '/crm/destek/rapor', { rol: 'ortak' });
-    await expect(page.getByText('İlk yanıt ortalama 165 dakikada yazıldı.')).toBeVisible();
+    await expect(page.getByText('İlk yanıtın ortalama süresi 2 saat 45 dakika.')).toBeVisible();
     await expect(page.getByText('Çözülen taleplerin %50 kadarı süresinde çözüldü.')).toBeVisible();
     await expect(page.getByText('Satış öncesi soru konusunda 3 talep var.')).toBeVisible();
     await yerlesimiDenetle(page);

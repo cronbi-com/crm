@@ -25,6 +25,7 @@
     },
     "durumCumlesi": {
       "acik": "Bu ay sürüyor. Kazancınız ay sonuna kadar değişebilir.",
+      "bitti": "Bu ay bitti. Kapanışı bekliyor.",
       "onKapanis": "Ay kapanıyor. Ekibimiz tutarları denetliyor.",
       "onayli": "Ekibimiz tutarı onayladı. Ödeme gününü bekliyoruz.",
       "odendi": "Bu ayın ödemesini yaptık.",

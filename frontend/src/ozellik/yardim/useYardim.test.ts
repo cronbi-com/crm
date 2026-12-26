@@ -59,6 +59,25 @@ describe('useYardim', () => {
     expect(result.current.sorular.length).toBeGreaterThanOrEqual(5);
   });
 
+  it('ortağın sayfalarını anlatan sorular yalnız ortağa gösterilir', async () => {
+    const kimlikler = async (rol: 'sahip' | 'ortak') => {
+      ornekRolSec(rol);
+      const kanca = ciz();
+      await waitFor(() => expect(kanca.result.current.kisiDurumu).toBe('hazir'));
+      return kanca.result.current.sorular.map((s) => s.kimlik);
+    };
+    expect(await kimlikler('sahip')).toEqual(['tutar', 'stopaj', 'kdv', 'ornekVeri']);
+    expect(await kimlikler('ortak')).toEqual([
+      'odeme',
+      'fatura',
+      'tutar',
+      'bilgi',
+      'stopaj',
+      'kdv',
+      'ornekVeri',
+    ]);
+  });
+
   it('üç konu kişisini backendden alır ve yalnız biri ana eylemdir', async () => {
     ornekRolSec('ortak');
     const { kisiler } = await hazir();
@@ -149,7 +168,8 @@ describe('useYardim', () => {
     await waitFor(() => expect(kanca.result.current.kisiDurumu).toBe('hata'));
     expect(kanca.result.current.kisiHatasi).toBe('Kişiler şu an okunamıyor.');
     expect(kanca.result.current.kisiler).toEqual([]);
-    expect(kanca.result.current.sorular.length).toBeGreaterThanOrEqual(5);
+    // Kişiler gelmese de sorular görünür.
+    expect(kanca.result.current.sorular).not.toHaveLength(0);
   });
 
   it('beş ile yedi arasında soruyu sırayla numaralar', () => {

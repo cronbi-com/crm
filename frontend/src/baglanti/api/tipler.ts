@@ -4344,6 +4344,8 @@ export interface components {
       proje: components['schemas']['Proje'];
       /** @description Projenin ekranda yazan adı. Örnek "Segika". Seçmelidir. Gelmezse ya da boşsa ön yüz projenin kodunu yazar. */
       proje_adi?: string;
+      /** @description Kullanıcı yapay zekâ ayarını açabilir mi? Seçmelidir. Gelmezse frontend ayar ucuna sorar. Menü bu alana göre çizilir. Yetkiyi yine ayar uçları denetler. */
+      sistem_yoneticisi?: boolean;
       /**
        * @description Frappe CSRF belirteci. Ön yüz bunu yalnız bellekte tutar.
        *     Veri değiştiren isteklerde `X-Frappe-CSRF-Token` başlığıyla gönderir.

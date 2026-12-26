@@ -17,7 +17,7 @@ import stiller from './AyarlarSayfasi.module.css';
 export default function AyarlarSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const { oturum } = useOturum();
-  const yapayZekaAyari = useYapayZekaYonetimi(oturum !== null);
+  const yapayZekaAyari = useYapayZekaYonetimi(oturum);
   const adlar: Record<AyarGrubuKimligi, string> = {
     genel: t('crm:ayarlar.grup.genel'),
     iletisim: t('crm:ayarlar.grup.iletisim'),
