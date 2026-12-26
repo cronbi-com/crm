@@ -18,7 +18,7 @@ import {
   telefonBaglantisi,
 } from '../ortak/model';
 import { useGorevIslemi, useNotIslemi } from '../ortak/useGorevIslemi';
-import { useIzinler } from '../ortak/useIzinler';
+import { useFirsatIzinleri } from '../ortak/useIzinler';
 import {
   useFirsatGuncelle,
   useFirsatSorgusu,
@@ -64,7 +64,7 @@ export function useFirsat(kod: string) {
   const guncelle = useFirsatGuncelle(kod);
   const gorevIslemi = useGorevIslemi();
   const notIslemi = useNotIslemi('firsat', kod);
-  const izin = useIzinler();
+  const izin = useFirsatIzinleri();
   const [asamaSonucu, setAsamaSonucu] = useState<string | null>(null);
   const [asamaHatasi, setAsamaHatasi] = useState<string | null>(null);
 

@@ -4,6 +4,7 @@ import { ADRESLER } from '@/uygulama/adresler';
 import {
   adresGorunurMu,
   gorunurAdresler,
+  hakedisEkraniKapaliMi,
   ROL_ADRESLERI,
   SISTEM_YONETICISI_ADRESLERI,
 } from './rolGezinmesi';
@@ -90,5 +91,22 @@ describe('rolGezinmesi', () => {
     expect(gorunen).toEqual([...gorunen].sort((a, b) => sira.indexOf(a) - sira.indexOf(b)));
     // Menünün ilk öğesi Dashboard, ikinci öğesi "Bugün" olur.
     expect(gorunen.slice(0, 2)).toEqual(['dashboard', 'bugun']);
+  });
+
+  it('hakediş ve yönetim ekranları yalnız müşteri desteğine kapalıdır', () => {
+    for (const kimlik of [
+      'hakedis-ay',
+      'odemeler',
+      'ag',
+      'musteri',
+      'profil',
+      'yonetim-odemeler',
+    ]) {
+      expect(hakedisEkraniKapaliMi('destek', kimlik)).toBe(true);
+      expect(hakedisEkraniKapaliMi('operasyon', kimlik)).toBe(false);
+    }
+    for (const kimlik of ['bugun', 'dashboard', 'yonetim-ozet', 'crm-destek']) {
+      expect(hakedisEkraniKapaliMi('destek', kimlik)).toBe(false);
+    }
   });
 });

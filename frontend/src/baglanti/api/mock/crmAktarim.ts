@@ -25,7 +25,7 @@ import {
   ozelDegerMetni,
   ozelHucre,
   suz,
-  yazanBaglami,
+  iceAktaranBaglami,
 } from './crm';
 import { kisiOlustur, kurumOlustur } from './crmKayitEkleme';
 import { aramaOku } from './crmSayfalama';
@@ -768,7 +768,7 @@ export const crmAktarimIsleyicileri: HttpHandler[] = [
   }),
 
   http.post(`${API}/crm/ice-aktar`, async ({ request }) => {
-    const b = yazanBaglami();
+    const b = iceAktaranBaglami();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
     const okuma = dosyayiDenetle(b, govde);

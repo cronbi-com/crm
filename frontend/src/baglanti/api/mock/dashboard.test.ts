@@ -115,6 +115,7 @@ describe('Dashboard örnek API: çerçeve ve dönem', () => {
       sahip: [yonetim, true],
       muhasebe: [[], true],
       operasyon: [yonetim, false],
+      destek: [['talepler'], false],
       'ag-lideri': [satis, true],
       ortak: [satis, true],
     };
@@ -144,6 +145,7 @@ describe('Dashboard örnek API: rakamlar', () => {
       sahip: [...satis, 'tahsilat', 'hakedis'],
       muhasebe: ['tahsilat', 'hakedis', 'bekleyen-odeme'],
       operasyon: satis,
+      destek: ['acik-talep', 'ilk-yanit', 'kendi-talep', 'kendi-gorev'],
       'ag-lideri': [...satis, 'kazanc'],
       ortak: [...satis, 'kazanc'],
     };

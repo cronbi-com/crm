@@ -44,6 +44,12 @@ const ORNEK_KULLANICILAR: Record<Rol, OrnekKullanici> = {
     roller: ['operasyon'],
     ortakKodu: { istoc: null, segika: null, canli: null },
   },
+  destek: {
+    ad: 'Derya Acar',
+    eposta: 'destek@ornek.test',
+    roller: ['destek'],
+    ortakKodu: { istoc: null, segika: null, canli: null },
+  },
   'ag-lideri': {
     ad: '',
     eposta: '',

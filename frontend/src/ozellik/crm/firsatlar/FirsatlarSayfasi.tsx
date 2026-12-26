@@ -17,7 +17,7 @@ import { listeyiKoru } from '../ortak/useGorunum';
 import { TopluAraclar, topluIsi } from '../ortak/toplu/TopluAraclar';
 import { useTopluSecim, type TopluSecim } from '../ortak/toplu/useTopluSecim';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
-import { useIzinler } from '../ortak/useIzinler';
+import { useFirsatIzinleri } from '../ortak/useIzinler';
 import { TUTAR } from './FirsatPanosu';
 import {
   gorunumAciklamasi,
@@ -85,7 +85,7 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
     toplam: model.toplam,
   });
   const yerlesim = useYerlesim();
-  const izin = useIzinler();
+  const izin = useFirsatIzinleri();
 
   /** Görünüm değişince öteki görünümün seçimleri adresten silinir. Filtre ve sıralama kalır. */
   function gorunumSec(secilen: string) {
@@ -208,7 +208,10 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
         hazir
           ? {
               etiket: t('crm:gorunum.secim.etiket'),
-              secenekler: GORUNUMLER.map((secenek) => ({
+              secenekler: GORUNUMLER.filter(
+                // Huni ve özet tablo satış toplamlarını gösterir.
+                (g) => izin.satisRaporuGorebilir || (g !== 'huni' && g !== 'pivot'),
+              ).map((secenek) => ({
                 kod: secenek,
                 ad: gorunumAdi(t, secenek),
                 aciklama: gorunumAciklamasi(t, secenek),

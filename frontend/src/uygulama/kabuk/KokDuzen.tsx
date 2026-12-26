@@ -3,7 +3,11 @@ import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCihazEsitleme } from '@/baglanti/anlikBildirim';
 import { useOturum } from '@/baglanti/oturum';
-import { ortakKaydiGerekirMi, yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
+import {
+  hakedisEkraniKapaliMi,
+  ortakKaydiGerekirMi,
+  yalnizSatisMi,
+} from '@/ozellik/giris/rolGezinmesi';
 import { adresBul } from '@/uygulama/adresler';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
@@ -17,6 +21,7 @@ import { OrnekVeriSeridi } from './OrnekVeriSeridi';
 
 const GIRIS_YOLU = adresBul('giris')?.yol ?? '/giris';
 const SATIS_YOLU = adresBul('crm-adaylar')?.yol ?? '/crm/adaylar';
+const YETKI_YOK_YOLU = adresBul('hata-403')?.yol ?? '/yetki-yok';
 const SORUN_YOLU = adresBul('hata-500')?.yol ?? '/sorun';
 
 /**
@@ -24,6 +29,7 @@ const SORUN_YOLU = adresBul('hata-500')?.yol ?? '/sorun';
  * Oturum okunamazsa (ağ ya da sunucu hatası) sorun sayfasına gider.
  * Sorun sayfası "Yeniden deneyin" ile aynı adrese döner.
  * Hakediş ortağı kaydı olmayan satışçıda kazanç ekranı yoktur. O adresler aday listesini açar.
+ * Hakediş ekranı müşteri desteğine kapalıdır. O adresler izin ekranını açar.
  * Başka rol denetimi yapılmaz. Sunucu her role yalnız kendi verisini verir.
  */
 function OturumKorumasi({ children }: { children: ReactNode }) {
@@ -48,6 +54,9 @@ function OturumKorumasi({ children }: { children: ReactNode }) {
     yalnizSatisMi(oturum.aktifRol, oturum.ortakKodu)
   ) {
     return <Navigate to={SATIS_YOLU} replace />;
+  }
+  if (kimlik !== null && hakedisEkraniKapaliMi(oturum.aktifRol, kimlik)) {
+    return <Navigate to={YETKI_YOK_YOLU} replace />;
   }
   return <>{children}</>;
 }

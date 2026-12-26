@@ -18,6 +18,7 @@ import {
   kullaniciKimligi,
   listeOzeti,
   listeSatirlari,
+  satisRaporuBaglami,
   suz,
 } from './crm';
 import type { ListeAdi } from '../crmListeIslemleri';
@@ -709,7 +710,7 @@ export const crmGorunumIsleyicileri: HttpHandler[] = [
   }),
 
   http.get(`${API}/crm/rapor`, ({ request }) => {
-    const b = baglamAl();
+    const b = satisRaporuBaglami();
     if (b instanceof HttpResponse) return b;
     const suzgec = raporSuzgeciOku(b, new URL(request.url).searchParams);
     if (suzgec instanceof HttpResponse) return suzgec;
@@ -717,13 +718,13 @@ export const crmGorunumIsleyicileri: HttpHandler[] = [
   }),
 
   http.get(`${API}/crm/huni`, () => {
-    const b = baglamAl();
+    const b = satisRaporuBaglami();
     if (b instanceof HttpResponse) return b;
     return yanit(huni(b));
   }),
 
   http.get(`${API}/crm/pivot`, ({ request }) => {
-    const b = baglamAl();
+    const b = satisRaporuBaglami();
     if (b instanceof HttpResponse) return b;
     const satir = new URL(request.url).searchParams.get('satir') ?? 'kurum';
     if (satir !== 'kurum' && satir !== 'ay') {

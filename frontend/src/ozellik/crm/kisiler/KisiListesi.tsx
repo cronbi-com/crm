@@ -8,6 +8,7 @@ import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
 import { useGorunum } from '../ortak/useGorunum';
+import { useIzinler } from '../ortak/useIzinler';
 import { useRehberTazele } from '../ayarlar/useRehberTazele';
 import { KISI_GORUNUMLERI } from './gorunumler';
 import { useKisiListesi, type KisiKarti } from './useKisiler';
@@ -38,6 +39,7 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
   useRehberTazele();
   const { t } = useTranslation();
   const model = useKisiListesi();
+  const izin = useIzinler();
   const gorunum = useGorunum('/crm/kisiler', KISI_GORUNUMLERI);
   return (
     <ListeSayfasi
@@ -83,7 +85,10 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
             ad: t('crm:gorunum.ad.zaman'),
             aciklama: t('crm:kisiler.gorunum.aciklama.zaman'),
           },
-        ],
+        ].filter(
+          // Huni satışa dönüşme oranını gösterir. Satış raporunu göremeyen kullanıcı bu görünümü görmez.
+          (secenek) => secenek.kod !== 'huni' || izin.satisRaporuGorebilir,
+        ),
         secili: gorunum.secili,
         varsayilan: gorunum.varsayilan,
         sec: gorunum.sec,

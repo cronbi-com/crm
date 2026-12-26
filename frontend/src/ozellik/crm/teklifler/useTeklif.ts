@@ -19,7 +19,7 @@ import {
   type TeklifDurumu,
 } from '../sorgular';
 import { tarayiciPanosu, type PanoyaYaz } from '../ortak/panoyaYaz';
-import { useIzinler } from '../ortak/useIzinler';
+import { useFirsatIzinleri } from '../ortak/useIzinler';
 
 export function useTeklif(
   kod: string,
@@ -27,7 +27,7 @@ export function useTeklif(
 ) {
   const { t } = useTranslation();
   const gezin = useNavigate();
-  const izin = useIzinler();
+  const izin = useFirsatIzinleri();
   const firsataIsleme = useTeklifFirsataIsle(kod);
   const [simdiKabulEdildi, setSimdiKabulEdildi] = useState(false);
   const [firsatSonucu, setFirsatSonucu] = useState<string | null>(null);

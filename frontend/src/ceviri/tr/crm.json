@@ -2082,6 +2082,8 @@
     "saltOkurKayit": "Bu kaydı yalnız görebilirsiniz.",
     "saltOkurListe": "Kayıtları yalnız görebilirsiniz. Yeni kayıt ekleyemezsiniz.",
     "saltOkurForm": "Kayıtları yalnız görebilirsiniz. Bu yüzden yeni kayıt ekleyemezsiniz.",
+    "saltOkurFirsat": "Fırsatı değiştiremezsiniz. Not, görev ve dosya ekleyebilirsiniz.",
+    "iceAktaramaz": "Dosyadan kayıt ekleyemezsiniz. Kayıtları tek tek ekleyebilirsiniz.",
     "okunamadi": "İzinleriniz okunamadı. İşlem düğmeleri bu yüzden gizli. Lütfen sayfayı yenileyin.",
     "birlestiremez": "Benzer kayıtları yalnız görebilirsiniz. Kayıtları birleştiremezsiniz.",
     "saltOkurGorev": "Görevleri yalnız görebilirsiniz. Görevi tamamlayamazsınız.",

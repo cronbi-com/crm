@@ -101,7 +101,7 @@ export function ListeSayfasi({
   const yerlesim = useYerlesim();
   // Yazamayan kullanıcı içe aktarma düğmesini görmez. İzni sunucu verir.
   const iceAktarDugmesi =
-    iceAktar && izin.yazabilir && !CRM_KIPI ? (
+    iceAktar && izin.iceAktarabilir && !CRM_KIPI ? (
       <IkincilDugme onClick={() => void gezin({ to: iceAktar.adres })}>
         {iceAktar.etiket}
       </IkincilDugme>

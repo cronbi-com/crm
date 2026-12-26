@@ -5,7 +5,16 @@
  * Adresi `ulasmayan` ile başlayan müşterinin e-postası geri döner. Böylece hata ekranı da denenir.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { adayGruplari, crmDeposu, denetimYaz, kayitBul, sonrakiSurum, yazanBaglami } from './crm';
+import {
+  adayGruplari,
+  crmDeposu,
+  denetimYaz,
+  FIRSATI_OKUR,
+  izinler,
+  kayitBul,
+  sonrakiSurum,
+  yazanBaglami,
+} from './crm';
 import { aliciBul, HAZIR_DEGIL, hazirMi } from './crmEposta';
 import { gittiMi, gonderimYaniti } from './crmEpostaSonucu';
 import type { EpostaGonderimKaydi } from './crmEpostaVeri';
@@ -86,6 +95,7 @@ export const crmEpostaGonderimIsleyicileri: HttpHandler[] = [
     if (b instanceof HttpResponse) return b;
     const g = gorunenGonderim(b, String(params.kod));
     if (!g?.kayit_turu || !g.kayit_kodu) return HATALAR.kayitYok();
+    if (g.tur === 'teklif' && !izinler(b).firsat_yazabilir) return FIRSATI_OKUR();
     const depo = crmDeposu();
     // Sıradaki ya da giden e-posta için ikinci e-posta üretilmez.
     if (g.durum !== 'hata') return yanit(gonderimYaniti(g, depo.eposta));

@@ -3,7 +3,7 @@ import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { Bolunmus } from '../../ortak/Bolunmus';
 import { KayitSayfasiGovdesi } from '../../ortak/KayitSayfasi';
 import { useKartCekmecesi } from '../../ortak/kart/useKartCekmecesi';
-import { useIzinler } from '../../ortak/useIzinler';
+import { useFirsatIzinleri } from '../../ortak/useIzinler';
 import { AsamaCekmecesi } from '../AsamaCekmecesi';
 import { KartListesi } from '../../ortak/Sayfali';
 import { FirsatKartiGorunumu } from '../FirsatPanosu';
@@ -27,7 +27,7 @@ function Ayrinti({ kod }: { kod: string }) {
 /** Fırsatların "Liste ve ayrıntı" görünümü. Ortak bölünmüş görünüm parçası çizer. */
 export default function BolunmusGorunum({ kartlar }: { kartlar: readonly FirsatKarti[] }) {
   const { t } = useTranslation();
-  const izin = useIzinler();
+  const izin = useFirsatIzinleri();
   const cekmece = useKartCekmecesi();
   return (
     <>

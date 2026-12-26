@@ -8,7 +8,7 @@ import type { ListeDenetimi } from '../ortak/liste/useListeDenetimi';
 import { Pano } from '../ortak/Pano';
 import { cokSorumluMu, PanoSuzgeci } from '../ortak/PanoSuzgeci';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
-import { useIzinler } from '../ortak/useIzinler';
+import { useFirsatIzinleri } from '../ortak/useIzinler';
 import type { AsamaKodu } from '../sorgular';
 import { AsamaCekmecesi } from './AsamaCekmecesi';
 import type { AsamaSutunu, FirsatKarti } from './useFirsatPanosu';
@@ -80,7 +80,7 @@ export default function PanoGorunumu({
 }) {
   const { t } = useTranslation();
   const tasima = useFirsatTasima();
-  const izin = useIzinler();
+  const izin = useFirsatIzinleri();
   const cekmece = useKartCekmecesi();
   const cokSorumlu = cokSorumluMu(denetim);
   return (
@@ -97,7 +97,7 @@ export default function PanoGorunumu({
           cumleler: (
             <>
               <p className={stiller.cumle}>{asama.sayiCumlesi}</p>
-              {asama.firsatSayisi > 0 ? (
+              {asama.firsatSayisi > 0 && asama.toplamTutar !== null ? (
                 <p className={stiller.ikincilCumle}>
                   <TutarCumlesi
                     deger={asama.toplamTutar}

@@ -42,7 +42,9 @@ export const HATALAR = {
   ayGecersiz: () => hata(400, 'ay-gecersiz', 'Ayı 2026-11 biçiminde yazın.'),
 };
 
-const PERSONEL: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon'];
+const PERSONEL: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'destek'];
+/** Hakediş ve ödeme bilgisini görebilen roller. Listede olmayan rol göremez. */
+const HAKEDIS_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'];
 
 export type Baglam = {
   oturum: Sema<'Oturum'>;
@@ -50,8 +52,10 @@ export type Baglam = {
   proje: Proje;
   /** Ortak ya da ağ lideriyse kendi kodu. */
   ortakKodu: string | null;
-  /** Sahip, muhasebe ya da operasyon ise doğrudur. */
+  /** Sahip, muhasebe, operasyon ya da müşteri desteği ise doğrudur. */
   personel: boolean;
+  /** Rol hakediş ve ödeme bilgisini görebiliyorsa doğrudur. */
+  hakedisGorur: boolean;
 };
 
 /** Oturum yoksa 401 yanıtı döner. */
@@ -65,6 +69,7 @@ export function baglamAl(): Baglam | OrnekYanit {
     proje: ornekProje(),
     ortakKodu: oturum.ortak_kodu,
     personel: PERSONEL.includes(oturum.aktif_rol),
+    hakedisGorur: HAKEDIS_ROLLERI.includes(oturum.aktif_rol),
   };
 }
 

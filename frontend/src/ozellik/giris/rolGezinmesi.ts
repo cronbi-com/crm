@@ -1,6 +1,6 @@
 import { adresEtkinMi } from '@/baglanti/kip';
-import type { Rol } from '@/baglanti/oturum';
-import { ADRESLER, type AdresTanimi } from '@/uygulama/adresler';
+import { hakedisGorurMu, type Rol } from '@/baglanti/oturum';
+import { ADRESLER, adresBul, type AdresTanimi } from '@/uygulama/adresler';
 
 /**
  * Rolüne göre gezinme verisi: hangi rol hangi ekranı menüde görür?
@@ -88,6 +88,22 @@ const ESKI_OZET = 'yonetim-ozet';
 
 const YONETIM_ORTAKLAR = ['yonetim-ortaklar', 'yonetim-ortak'] as const;
 
+/**
+ * Müşteri desteğinin açmadığı CRM ekranları. Bu rol fırsat ve teklif yazamaz, dosyadan kayıt
+ * ekleyemez ve satış raporunu göremez.
+ */
+const DESTEGE_KAPALI: ReadonlySet<string> = new Set([
+  'crm-aday-ice-aktar',
+  'crm-kisi-ice-aktar',
+  'crm-kurum-ice-aktar',
+  'crm-firsat-yeni',
+  'crm-teklif-yeni',
+  'crm-teklif-duzenle',
+  'crm-teklif-kopyala',
+  'crm-eposta-teklif',
+  'crm-raporlar',
+]);
+
 export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
   sahip: [
     ...PERSONEL_EKRANLARI,
@@ -131,6 +147,14 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
     'yonetim-senaryolar',
     'yonetim-senaryo',
   ],
+  /** Müşteri desteği: talepler, müşteriler ve görevler. Hakediş ekranlarının hiçbiri yoktur. */
+  destek: [
+    'dashboard',
+    'bugun',
+    ...CRM.filter((kimlik) => !DESTEGE_KAPALI.has(kimlik)),
+    'crm-destek-hazir-yanitlar',
+    ...GENEL,
+  ],
   /** Ağ lideri ortaktır. Ayrıca altındaki ortakları görür. */
   'ag-lideri': [...ORTAK_EKRANLARI, ...AG],
   /** Ortağın altında ortak yoktur. Bu yüzden "Ağım" ekranı görünmez. */
@@ -166,6 +190,16 @@ export function yalnizSatisMi(rol: Rol, ortakKodu: string | null): boolean {
 
 export function ortakKaydiGerekirMi(kimlik: string): boolean {
   return ORTAK_KAYDI_ISTEYENLER.has(kimlik);
+}
+
+/**
+ * Bu rol açık ekranı göremiyor mu? Hakediş ve ödeme ekranları müşteri desteğine kapalıdır.
+ * Adresi elle yazan kullanıcı bağlantı hatası değil, izin cümlesi okur.
+ */
+export function hakedisEkraniKapaliMi(rol: Rol, kimlik: string): boolean {
+  // Eski "Özet" adresi Dashboard sayfasına yönlenir.
+  if (hakedisGorurMu(rol) || kimlik === ESKI_OZET) return false;
+  return ortakKaydiGerekirMi(kimlik) || adresBul(kimlik)?.bolum === 'yonetim';
 }
 
 export function adresGorunurMu(rol: Rol, kimlik: string, yalnizSatis = false): boolean {

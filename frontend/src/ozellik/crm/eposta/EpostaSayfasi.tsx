@@ -14,7 +14,7 @@ import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { KayitSayfasi, KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { Bolum } from '../ortak/parcalar';
-import { useIzinler } from '../ortak/useIzinler';
+import { useFirsatIzinleri, useIzinler, type IzinModeli } from '../ortak/useIzinler';
 import eposta from './eposta.module.css';
 import { CcVeBcc, DosyaSecimi } from './EpostaKopyalari';
 import { EpostaCercevesi } from './EpostaCercevesi';
@@ -357,8 +357,15 @@ function Ekler({
 }
 
 /** Bir e-postanın bütün bölümleri. Üç e-posta türü de aynı bölümleri kullanır. */
-function Icerik({ model, yeniEposta }: { model: Model; yeniEposta: () => void }) {
-  const izin = useIzinler();
+function Icerik({
+  model,
+  izin,
+  yeniEposta,
+}: {
+  model: Model;
+  izin: IzinModeli;
+  yeniEposta: () => void;
+}) {
   if (!model.onizleme) {
     return model.onizlemeHatasi ? <UyariKutusu>{model.onizlemeHatasi}</UyariKutusu> : null;
   }
@@ -389,7 +396,10 @@ function Govde({
     adresKimligi,
     kod,
   );
-  const izin = useIzinler();
+  const kayitIzni = useIzinler();
+  const firsatIzni = useFirsatIzinleri();
+  // Teklifi göndermek teklifin durumunu değiştirir. Bu yüzden teklif izni gerekir.
+  const izin = adresKimligi === 'crm-eposta-teklif' ? firsatIzni : kayitIzni;
   const [tur, setTur] = useState<'sablon' | 'kisa'>('sablon');
   return (
     <KayitSayfasi
@@ -424,10 +434,10 @@ function Govde({
           hataMesaji={kisa.hataMesaji}
           tekrarDene={kisa.tekrarDene}
         >
-          <Icerik model={kisa} yeniEposta={yeniEposta} />
+          <Icerik model={kisa} izin={izin} yeniEposta={yeniEposta} />
         </KayitSayfasiGovdesi>
       ) : (
-        <Icerik key="sablon" model={model} yeniEposta={yeniEposta} />
+        <Icerik key="sablon" model={model} izin={izin} yeniEposta={yeniEposta} />
       )}
     </KayitSayfasi>
   );

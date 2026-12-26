@@ -7,6 +7,7 @@
  * - Rakamlar öteki örnek uçlarla aynı depodan okunur. Böylece sayılar listelerle aynıdır.
  * - Ortak ve ağ lideri yalnız kendi kayıtlarından hesaplanan rakamları görür.
  * - Sahip ve operasyon projenin rakamlarını görür. Muhasebe yalnız para rakamlarını görür.
+ * - Müşteri desteği yalnız destek rakamlarını ve kendi işlerini görür. Satış tutarı görmez.
  * - Proje oturumdan gelir. Başka projenin kaydı hiçbir rakamda yer almaz.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
@@ -19,7 +20,14 @@ import {
   kazancCumlesi,
   sozlesmeSatiri,
 } from './bugun';
-import { acikMi, crmDeposu, gorunenFirsatlar, ortakAdi } from './crm';
+import {
+  acikMi,
+  crmDeposu,
+  gorunenFirsatlar,
+  gorunenGorevler,
+  kullaniciKimligi,
+  ortakAdi,
+} from './crm';
 import { cozumBitisi, gorunenTalepler as gorunenDestekTalepleri } from './crmDestek';
 import { SIMDI } from './crmDestekVeri';
 import { ASAMALAR, KAYIP_NEDENLERI, type FirsatKaydi } from './crmVeri';
@@ -54,6 +62,7 @@ const SATIS_ROLLERI: readonly Rol[] = ['sahip', 'operasyon', 'ag-lideri', 'ortak
 const EKIP_GOREN_ROLLER: readonly Rol[] = ['sahip', 'operasyon'];
 const PARA_GOREN_PERSONEL: readonly Rol[] = ['sahip', 'muhasebe'];
 const satisRoluMu = (b: Baglam) => SATIS_ROLLERI.includes(b.rol);
+const destekMi = (b: Baglam) => b.rol === 'destek';
 const ortakMi = (b: Baglam) => !b.personel;
 
 const GRAFIK_BASLIKLARI: Record<GrafikKimligi, string> = {
@@ -65,6 +74,8 @@ const GRAFIK_BASLIKLARI: Record<GrafikKimligi, string> = {
 };
 
 function rolunGrafikleri(b: Baglam): GrafikKimligi[] {
+  // Öteki grafikler satış tutarı ve satış sayısı taşır.
+  if (destekMi(b)) return ['talepler'];
   if (!satisRoluMu(b)) return [];
   const hepsi: GrafikKimligi[] = ['huni', 'zaman', 'temsilciler', 'talepler', 'kayip-nedenleri'];
   return hepsi.filter((g) => g !== 'temsilciler' || EKIP_GOREN_ROLLER.includes(b.rol));
@@ -147,7 +158,7 @@ const DONEM_GECERSIZ = () =>
 const adaylar = (b: Baglam) =>
   satisRoluMu(b) ? crmDeposu().adaylar.filter((a) => gorebilir(b, a.sahip_kodu)) : [];
 const firsatlar = (b: Baglam) => (satisRoluMu(b) ? gorunenFirsatlar(b) : []);
-const talepler = (b: Baglam) => (satisRoluMu(b) ? gorunenDestekTalepleri(b) : []);
+const talepler = (b: Baglam) => (satisRoluMu(b) || destekMi(b) ? gorunenDestekTalepleri(b) : []);
 
 const toplam = (liste: readonly FirsatKaydi[]) =>
   Math.round(liste.reduce((t, f) => t + f.tutar, 0) * 100) / 100;
@@ -265,13 +276,6 @@ function satisGostergeleri(b: Baglam, d: DonemBilgisi): Gosterge[] {
   const kabul = teklifler.filter((t) => t.durum === 'kabul').length;
   const teklifOnce = gonderilenTeklifler(b, d.onceki).length;
 
-  const acikTalepler = talepler(b).filter((t) => cozumBitisi(t) !== null);
-  const suresinde = acikTalepler.filter((t) => (cozumBitisi(t) ?? 0) >= SIMDI_MS).length;
-  const uyum = acikTalepler.length > 0 ? Math.round((suresinde / acikTalepler.length) * 100) : null;
-
-  const yanit = ilkYanitDakikasi(b, d.simdi);
-  const yanitOnce = ilkYanitDakikasi(b, d.onceki);
-
   return [
     {
       anahtar: 'yeni-aday',
@@ -355,6 +359,19 @@ function satisGostergeleri(b: Baglam, d: DonemBilgisi): Gosterge[] {
       ),
       baglanti: bag('Fırsatları açın', 'crm-firsatlar'),
     },
+  ];
+}
+
+function destekGostergeleri(b: Baglam, d: DonemBilgisi): Gosterge[] {
+  const once = `${d.oncekiAd}nde`;
+  const acikTalepler = talepler(b).filter((t) => cozumBitisi(t) !== null);
+  const suresinde = acikTalepler.filter((t) => (cozumBitisi(t) ?? 0) >= SIMDI_MS).length;
+  const uyum = acikTalepler.length > 0 ? Math.round((suresinde / acikTalepler.length) * 100) : null;
+
+  const yanit = ilkYanitDakikasi(b, d.simdi);
+  const yanitOnce = ilkYanitDakikasi(b, d.onceki);
+
+  return [
     {
       anahtar: 'acik-talep',
       baslik: 'Açık destek talebi',
@@ -384,6 +401,46 @@ function satisGostergeleri(b: Baglam, d: DonemBilgisi): Gosterge[] {
           : `${once} ortalama ${sureMetni(yanitOnce)} idi.`,
       ),
       baglanti: bag('Destek raporunu açın', 'crm-destek-rapor'),
+    },
+  ];
+}
+
+/** Müşteri desteğinin kendi işleri: üzerindeki açık talepler ve günü gelen görevleri. */
+function kendiIsGostergeleri(b: Baglam): Gosterge[] {
+  const ben = kullaniciKimligi(b);
+  const acik = talepler(b).filter((t) => cozumBitisi(t) !== null);
+  const kendi = acik.filter((t) => t.sorumlu_kodu === ben).length;
+  const sorumlusuz = acik.filter((t) => t.sorumlu_kodu === null).length;
+  const gorevler = gorunenGorevler(b).filter((g) => g.durum === 'acik' && g.ekleyen === ben);
+  const geciken = gorevler.filter((g) => g.bitis_tarihi < BUGUN).length;
+  const bugunku = gorevler.filter((g) => g.bitis_tarihi === BUGUN).length;
+  return [
+    {
+      anahtar: 'kendi-talep',
+      baslik: 'Üzerinizdeki talepler',
+      deger_metni: String(kendi),
+      cumle: [
+        kendi > 0 ? `Üzerinizde ${kendi} açık talep var.` : 'Üzerinizde açık talep yok.',
+        sorumlusuz > 0 ? `Sorumlusu olmayan ${sorumlusuz} talep var.` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      degisim: null,
+      baglanti: bag('Taleplerinizi açın', 'crm-destek', {}, { kapsam: 'benim' }),
+    },
+    {
+      anahtar: 'kendi-gorev',
+      baslik: 'Günü gelen görevleriniz',
+      deger_metni: String(geciken + bugunku),
+      cumle:
+        [
+          geciken > 0 ? `${geciken} görev gecikti.` : '',
+          bugunku > 0 ? `${bugunku} görev bugün.` : '',
+        ]
+          .filter(Boolean)
+          .join(' ') || 'Bugün yapılacak göreviniz yok.',
+      degisim: null,
+      baglanti: bag('Görevleri açın', 'crm-gorevler'),
     },
   ];
 }
@@ -457,7 +514,10 @@ function kazancGostergesi(ortakKodu: string): Gosterge {
 }
 
 function gostergeler(b: Baglam, d: DonemBilgisi): Gosterge[] {
-  const liste: Gosterge[] = satisRoluMu(b) ? satisGostergeleri(b, d) : [];
+  if (destekMi(b)) return [...destekGostergeleri(b, d), ...kendiIsGostergeleri(b)];
+  const liste: Gosterge[] = satisRoluMu(b)
+    ? [...satisGostergeleri(b, d), ...destekGostergeleri(b, d)]
+    : [];
   if (PARA_GOREN_PERSONEL.includes(b.rol)) {
     liste.push(tahsilatGostergesi(b, d), odenecekGostergesi(b));
   }
@@ -909,9 +969,22 @@ function yonetimHakedisi(b: Baglam): Sema<'DashboardHakedisi'> {
 // İşleyiciler
 // ---------------------------------------------------------------------------
 
-function cerceveYaniti(b: Baglam, d: DonemBilgisi): Sema<'Dashboard'> {
+function ozetCumlesi(b: Baglam, d: DonemBilgisi): string {
+  if (destekMi(b)) {
+    const acilan = talepler(b).filter((t) => icinde(t.acilis_zamani.slice(0, 10), d.simdi));
+    const suren = acilan.filter((t) => cozumBitisi(t) !== null).length;
+    return acilan.length > 0
+      ? `${d.ad} ${acilan.length} destek talebi açıldı. ${suren} talep hâlâ sürüyor.`
+      : `${d.ad} açılan destek talebi yok.`;
+  }
+  if (!satisRoluMu(b)) {
+    return `${d.ad} müşterilerden ${tutarMetni(tahsilat(b, d.simdi))} tahsil edildi.`;
+  }
   const yeni = adaylar(b).filter((a) => icinde(a.kayit_tarihi, d.simdi)).length;
-  const kazanilan = kapananlar(b, 'kazanildi', d.simdi).length;
+  return donemCumlesi(d, yeni, kapananlar(b, 'kazanildi', d.simdi).length);
+}
+
+function cerceveYaniti(b: Baglam, d: DonemBilgisi): Sema<'Dashboard'> {
   return {
     donem: d.kod,
     donem_adi: d.ad,
@@ -919,9 +992,7 @@ function cerceveYaniti(b: Baglam, d: DonemBilgisi): Sema<'Dashboard'> {
     onceki_donem_adi: d.oncekiAd,
     karsilastirma_cumlesi: `Rakamlar şu dönemle karşılaştırılır: ${d.oncekiAd}.`,
     donemler: [...DONEMLER],
-    ozet_cumlesi: satisRoluMu(b)
-      ? donemCumlesi(d, yeni, kazanilan)
-      : `${d.ad} müşterilerden ${tutarMetni(tahsilat(b, d.simdi))} tahsil edildi.`,
+    ozet_cumlesi: ozetCumlesi(b, d),
     grafikler: rolunGrafikleri(b).map((kimlik) => ({ kimlik, baslik: GRAFIK_BASLIKLARI[kimlik] })),
     hakedis_var: hakedisGorur(b),
   };

@@ -87,6 +87,8 @@ export type GorevKaydi = Omit<
   tamamlanma_tarihi?: string | null;
   /** Görevi durum seçimi açtıysa doğrudur. Yeni durum seçilince bu görev kapanır. Yanıtta dönmez. */
   durum_gorevi?: boolean;
+  /** Görevi açan kullanıcı. Müşteri desteği “Bugün” sayfasında kendi görevini böyle bulur. Yanıtta dönmez. */
+  ekleyen?: string;
 };
 export type NotKaydi = {
   kod: string;

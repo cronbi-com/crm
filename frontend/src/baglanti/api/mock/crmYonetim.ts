@@ -2,7 +2,7 @@
  * CRM yönetim uçları: projenin kullanıcıları ve denetim kaydı. İkisini de yalnız işletme sahibi görür.
  *
  * Örnek API sunucu gibi davranır:
- * - Yönetim ekibindeki kişi sahip, muhasebe ya da operasyon olur. Ortak yalnız ortak ya da ağ lideri olur.
+ * - Yönetim ekibindeki kişi sahip, muhasebe, operasyon ya da müşteri desteği olur. Ortak yalnız ortak ya da ağ lideri olur.
  * - Projede en az bir etkin sahip kalır. Son sahibin rolü değişmez ve hesabı kapanmaz.
  * - Denetim kaydını sunucu süzer ve sayfalar. Yeni satır önce gelir.
  * - Rol ve hesap değişikliği de denetim kaydına yazılır.
@@ -31,7 +31,7 @@ import { ornekProje } from './oturumDurumu';
 import type { Rol, Sema } from './tipler';
 import { API, hata, HATALAR, yanit, type Baglam } from './yardimci';
 
-const PERSONEL_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon'];
+const PERSONEL_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'destek'];
 const ORTAK_ROLLERI: readonly Rol[] = ['ortak', 'ag-lideri'];
 const DURUM_ADLARI: Record<KullaniciKaydi['durum'], string> = {
   etkin: 'Etkin',

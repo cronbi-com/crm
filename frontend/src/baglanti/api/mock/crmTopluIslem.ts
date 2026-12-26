@@ -11,6 +11,7 @@ import {
   crmDeposu,
   crmIsleyicileri,
   denetimYaz,
+  FIRSATI_OKUR,
   govdeOku,
   izinler,
   nesne,
@@ -249,6 +250,7 @@ export const crmTopluIslemIsleyicileri: HttpHandler[] = [
     if (!tur || !ISLEMLER[tur].includes(islem)) {
       return hata(400, 'islem-gecersiz', 'Bu kayıtlarda bu işlem yapılamaz.');
     }
+    if (tur === 'firsat' && !izinler(b).firsat_yazabilir) return FIRSATI_OKUR();
     if ('kayitlar' in govde === 'suzgec' in govde) {
       return gecersiz('Kayıtları ya da listenin süzgecini gönderin.');
     }

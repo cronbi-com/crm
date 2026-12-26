@@ -56,6 +56,7 @@ const PERSONEL: ReadonlyArray<Pick<OrnekKisi, 'kimlik' | 'rol' | 'ad' | 'eposta'
   { kimlik: 'sahip', rol: 'sahip', ad: 'Murat Bey', eposta: 'murat@ornek.test' },
   { kimlik: 'muhasebe', rol: 'muhasebe', ad: 'Elif Aksoy', eposta: 'muhasebe@ornek.test' },
   { kimlik: 'operasyon', rol: 'operasyon', ad: 'Kerem Polat', eposta: 'operasyon@ornek.test' },
+  { kimlik: 'destek', rol: 'destek', ad: 'Derya Acar', eposta: 'destek@ornek.test' },
 ];
 
 /** Örnek API'nin her projedeki varsayılan çözüm ortağı ve ağ lideri. */

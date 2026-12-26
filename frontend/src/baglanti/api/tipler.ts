@@ -4152,10 +4152,10 @@ export interface components {
      */
     Oran: number;
     /**
-     * @description Kullanıcının rolü.
+     * @description Kullanıcının rolü. `destek` satış sonrası müşteri desteğidir. Bu rol hakediş ve ödeme bilgisini görmez.
      * @enum {string}
      */
-    Rol: 'sahip' | 'muhasebe' | 'operasyon' | 'ag-lideri' | 'ortak';
+    Rol: 'sahip' | 'muhasebe' | 'operasyon' | 'destek' | 'ag-lideri' | 'ortak';
     /**
      * @description Projenin kodu. Kodu sunucu verir. Kod küçük harf, rakam ve tire taşır. Ön yüz kodu bir listeyle sınırlamaz. Biçimi doğru her kodu kabul eder. Örnek sunucuda proje alan adından seçilir.
      * @example istoc
@@ -7261,7 +7261,8 @@ export interface components {
       acik: boolean;
       /** @description Bu aşamadaki fırsat sayısı. */
       firsat_sayisi: number;
-      toplam_tutar: components['schemas']['Tutar'];
+      /** @description Toplamı satış raporunu görebilen rol alır. Müşteri desteğinde boştur. */
+      toplam_tutar: components['schemas']['Tutar'] | null;
       olasilik: components['schemas']['Oran'];
     };
     /** @description Bir fırsat. Fırsat, tutarı belli olan satış görüşmesidir. */
@@ -7328,10 +7329,12 @@ export interface components {
     CrmFirsatOzeti: {
       /** @description Süren fırsat sayısı. */
       acik_sayisi: number;
-      acik_tutar: components['schemas']['Tutar'];
+      /** @description Toplamı satış raporunu görebilen rol alır. Müşteri desteğinde boştur. */
+      acik_tutar: components['schemas']['Tutar'] | null;
       /** @description Kazanılan fırsat sayısı. */
       kazanilan_sayisi: number;
-      kazanilan_tutar: components['schemas']['Tutar'];
+      /** @description Toplamı satış raporunu görebilen rol alır. Müşteri desteğinde boştur. */
+      kazanilan_tutar: components['schemas']['Tutar'] | null;
     };
     /** @description Aşamalar, fırsatlar ve toplamlar. */
     CrmFirsatPanosu: {
@@ -9520,12 +9523,20 @@ export interface components {
     };
     /** @description Oturumdaki kullanıcının CRM'de yapabildiği işler. Sunucu rolden ve kapsamdan hesaplar. Ön yüz rol adından izin türetmez. Ekran yalnız izin verilen düğmeyi ve formu gösterir. Sunucu her yazma isteğinde izni yine denetler. */
     CrmIzinler: {
-      /** @description Kullanıcı görebildiği kayda yazabiliyorsa doğrudur. Aday, fırsat, kişi, kurum, görev, not, görüşme, teklif, destek talebi, dosya ekleme, içe aktarma ve e-posta gönderimi bu izne bağlıdır. */
+      /** @description Kullanıcı görebildiği kayda yazabiliyorsa doğrudur. Aday, kişi, kurum, görev, not, görüşme, destek talebi, dosya ekleme ve e-posta gönderimi bu izne bağlıdır. */
       kayit_yazabilir: boolean;
+      /** @description Kullanıcı fırsatı ve teklifi yazabiliyorsa doğrudur. Fırsat açma, aşama seçme, adayı fırsata dönüştürme, teklif hazırlama ve teklifi gönderme bu izne bağlıdır. Müşteri desteği bu kayıtları yalnız okur. */
+      firsat_yazabilir: boolean;
+      /** @description Kullanıcı satış raporunu, huniyi, tutar toplamlarını ve kazanma oranını görebiliyorsa doğrudur. Müşteri desteği göremez. */
+      satis_raporu_gorebilir: boolean;
+      /** @description Kullanıcının rolü hakediş ve ödeme bilgisini görebiliyorsa doğrudur. Müşteri desteği göremez. Bütün hakediş uçları bu role 403 döner. */
+      hakedis_gorebilir: boolean;
       /** @description Kullanıcı kayda eklenen dosyayı silebiliyorsa doğrudur. */
       kayit_silebilir: boolean;
       /** @description Kullanıcı mükerrer kişi ve kurum kayıtlarını birleştirebiliyorsa doğrudur. */
       kayit_birlestirebilir: boolean;
+      /** @description Kullanıcı dosyadan toplu kayıt ekleyebiliyorsa doğrudur. */
+      ice_aktarabilir: boolean;
       /** @description Kullanıcı teklifin durumunu değiştirebiliyorsa doğrudur. */
       teklif_durumu_degistirebilir: boolean;
       /** @description Kullanıcı abonelik ödeme bildirimini onaylayıp reddedebiliyorsa doğrudur. */

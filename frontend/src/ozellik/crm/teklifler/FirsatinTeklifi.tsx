@@ -5,7 +5,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import stiller from '../ortak/crm.module.css';
 import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
-import { useIzinler } from '../ortak/useIzinler';
+import { useFirsatIzinleri } from '../ortak/useIzinler';
 import { useTekliflerSorgusu } from '../sorgular';
 
 /**
@@ -16,7 +16,7 @@ export function FirsatinTeklifi({ firsatKodu }: { firsatKodu: string }) {
   const { t } = useTranslation();
   const gezin = useNavigate();
   const sorgu = useTekliflerSorgusu(firsatKodu);
-  const izin = useIzinler();
+  const izin = useFirsatIzinleri();
   return (
     <div className={stiller.cumleler} data-bolum="firsatin-teklifi">
       <h3 className={stiller.kartAdi}>{t('crm:teklif.sonTeklif')}</h3>

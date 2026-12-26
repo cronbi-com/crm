@@ -5,6 +5,7 @@ export {
   PROJE_KODU_DESENI,
   ROLLER,
   YONETIM_ROLLERI,
+  hakedisGorurMu,
   projeAdi,
   projeKoduMu,
   rolMu,

@@ -2,7 +2,7 @@
  * Destek talepleri: satış öncesi soru ve satış sonrası teknik destek.
  *
  * Örnek API sunucu gibi davranır. Gerçek sunucu aynı kuralları Frappe Helpdesk kayıtlarıyla uygular:
- * - Sahip ve operasyon bütün talepleri görür ve değiştirir. Muhasebe görür ama değiştiremez.
+ * - Sahip, operasyon ve müşteri desteği bütün talepleri görür ve değiştirir. Muhasebe görür ama değiştiremez.
  * - Ortak ve ağ lideri üç tür talebi görür: kendisine atanan, kendi kaydına bağlı olan ve kendi
  *   kişisinin ya da adayının e-postasıyla açılan. Görülemeyen talep 404 döner.
  * - Sırayı, kimin beklediğini, çözüm süresini ve izin verilen durum geçişini burası belirler.
@@ -207,8 +207,7 @@ function atanabilenler(): Sema<'CrmSecenek'>[] {
     .sort((x, y) => x.ad.localeCompare(y.ad, 'tr'));
 }
 
-const atayabilir = (b: Baglam) =>
-  b.rol === 'sahip' || b.rol === 'operasyon' || b.rol === 'ag-lideri';
+const atayabilir = (b: Baglam) => ['sahip', 'operasyon', 'destek', 'ag-lideri'].includes(b.rol);
 
 /** Talebin bağlı olduğu kayıtlar. */
 function baglar(t: TalepKaydi): [KayitTuru, string][] {
@@ -483,7 +482,6 @@ function rapor(b: Baglam): Sema<'CrmDestekRaporu'> {
   };
 }
 
-/** Hazır yanıtı sahip ve operasyon yönetir. */
 /** Durumların huni sırası. Beklemedeki talep yanıtlanmış sayılır. */
 const HUNI_SIRASI: Record<TalepKaydi['durum'], number> = {
   acik: 0,
@@ -527,6 +525,20 @@ function talepHunisi(b: Baglam): Sema<'CrmTalepHunisi'> {
   };
 }
 
+/** Sorumlusu olmayan yeni talebi müşteri desteği hemen öğrenir. Talebi açan kişi haber almaz. */
+function yeniTalebiHaberVer(b: Baglam, t: TalepKaydi): void {
+  for (const k of crmDeposu().kullanicilar) {
+    if (k.rol !== 'destek' || k.durum !== 'etkin') continue;
+    bildirimEkle(b, kullaniciKodu(k), {
+      tur: 'talep',
+      cumle: `Yeni destek talebi geldi: “${t.konu}”. Talebin sorumlusu yok.`,
+      kayit_turu: 'talep',
+      kayit_kodu: t.kod,
+    });
+  }
+}
+
+/** Hazır yanıtı sahip, operasyon ve müşteri desteği yönetir. */
 function yoneticiBaglami(): Baglam | OrnekYanit {
   return izinliBaglam('hazir_yanit_yonetebilir');
 }
@@ -667,6 +679,7 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     depo.talepler.push(yeni);
     mesajEkle(yeni.kod, 'musteri', [yeni.musteri_adi, null], duzMetin(a.aciklama));
     gecmiseYaz(b, yeni, 'acildi');
+    if (yeni.sorumlu_kodu === null) yeniTalebiHaberVer(b, yeni);
     denetimYaz(b, 'kayit-ekleme', `“${yeni.konu}” adlı destek talebini açtı.`, {
       kod: yeni.kod,
       ad: yeni.konu,

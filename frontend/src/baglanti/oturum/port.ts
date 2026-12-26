@@ -5,7 +5,7 @@
  * oturumudur. Keycloak'a geçişte yalnız uyarlayıcı değişir, ekranlar değişmez.
  */
 
-export const ROLLER = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'] as const;
+export const ROLLER = ['sahip', 'muhasebe', 'operasyon', 'destek', 'ag-lideri', 'ortak'] as const;
 export type Rol = (typeof ROLLER)[number];
 
 /**
@@ -78,7 +78,14 @@ export class OturumHatasi extends Error {
   }
 }
 
-export const YONETIM_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon'];
+export const YONETIM_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'destek'];
+
+/** Hakediş ve ödeme bilgisini görebilen roller. Yetkiyi sunucu denetler. */
+const HAKEDIS_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'];
+
+export function hakedisGorurMu(rol: Rol): boolean {
+  return HAKEDIS_ROLLERI.includes(rol);
+}
 
 export function yonetimRoluMu(rol: Rol): boolean {
   return YONETIM_ROLLERI.includes(rol);

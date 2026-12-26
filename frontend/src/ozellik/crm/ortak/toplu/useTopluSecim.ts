@@ -60,7 +60,9 @@ export function useTopluSecim<K extends SecilenKayit>({
 
   // Frappe CRM kipinde toplu işlemin karşılığı yoktur. Orada kutu çizilmez.
   const acilir =
-    izin.yazabilir && !CRM_KIPI && (gorunum === 'tablo' || (gorunum === 'liste' && tur === 'aday'));
+    (tur === 'firsat' ? izin.firsatYazabilir : izin.yazabilir) &&
+    !CRM_KIPI &&
+    (gorunum === 'tablo' || (gorunum === 'liste' && tur === 'aday'));
   const hepGorunur = genis && gorunum === 'tablo';
   const acik = acilir && (kip || hepGorunur);
 

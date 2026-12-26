@@ -13,7 +13,7 @@ import { IzinBilgisi } from './IzinBilgisi';
 import { hataMesaji } from './model';
 import { AltCubukluSayfa, CubukSatiri, SabitAnaEylem } from './altCubuk/AltEylemCubugu';
 import { useFormOnerileri } from './useFormOnerileri';
-import { useIzinler } from './useIzinler';
+import { useFirsatIzinleri, useIzinler } from './useIzinler';
 
 export interface FormSayfasiOzellikleri {
   baslik: string;
@@ -68,7 +68,10 @@ export function FormSayfasi({
   children,
 }: FormSayfasiOzellikleri) {
   const { t } = useTranslation();
-  const izin = useIzinler();
+  const kayitIzni = useIzinler();
+  const firsatIzni = useFirsatIzinleri();
+  // Fırsatı ve teklifi yazma izni öteki kayıtlardan ayrıdır.
+  const izin = form === 'firsat' || form === 'teklif' ? firsatIzni : kayitIzni;
   // Yazamayan kullanıcı için şema istenmez. Form yerine tek cümle çizilir.
   const sorgu = useFormSemasiSorgusu(form, izin.yazabilir);
   const [bekliyor, setBekliyor] = useState(false);

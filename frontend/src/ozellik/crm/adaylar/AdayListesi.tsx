@@ -283,7 +283,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
                 etiket: t('crm:duzen.dosyaAktar'),
                 icerik: (
                   <div className={stiller.dosyaIsleri}>
-                    {izin.yazabilir && adresEtkinMi('crm-aday-ice-aktar') ? (
+                    {izin.iceAktarabilir && adresEtkinMi('crm-aday-ice-aktar') ? (
                       <IkincilDugme onClick={() => void gezin({ to: '/crm/adaylar/ice-aktar' })}>
                         {t('crm:aktarim.iceAktar')}
                       </IkincilDugme>
