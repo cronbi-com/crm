@@ -110,7 +110,8 @@ describe('Talep sayfası: yanıt ve iç not', () => {
     await kisi.click(screen.getByRole('button', { name: 'Müşteriye gönderin' }));
     await screen.findByText('E-posta gönderilmedi.');
     expect(screen.getByRole('textbox', { name: /Metin/ })).toHaveValue('Merhaba.');
-    await kisi.click(await screen.findByRole('button', { name: 'Müşteriye gönderin' }));
+    // jsdom geçiş olayı üretmez. Bekleme simgesi bu yüzden düğmenin adında kalır.
+    await kisi.click(await screen.findByRole('button', { name: /Müşteriye gönderin$/ }));
     await screen.findByText('Yanıtı gönderdiniz. Talep yanıtlandı oldu.');
     expect(crmDeposu().ekler.filter((e) => e.kayit_kodu === 'TLP-0001')).toHaveLength(1);
   });
