@@ -72,6 +72,13 @@ Bileşen biçimini kendisi seçmez. Durumunu kural listesine verir. İlk uyan ku
 | `secim-1` | Ondan çok seçenek varsa | Kullanıcı listede yazarak arar. |
 | `secim-2` | On ya da daha az seçenek varsa | Liste doğrudan açılır. |
 
+### Liste araçları çizilirken
+
+| Kural | Koşul | Karar |
+| --- | --- | --- |
+| `arac-1` | Telefonda ikiden çok araç varsa | Simge üstte, kısa ad altta durur. |
+| `arac-2` | Öteki durumlarda | Simge ve ad yan yanadır. |
+
 ### Form alanı çizilirken
 
 | Kural | Koşul | Karar |

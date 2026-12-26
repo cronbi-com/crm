@@ -17,6 +17,8 @@ import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { Pano } from '../ortak/Pano';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
+import { TopluAraclar, topluIsi } from '../ortak/toplu/TopluAraclar';
+import { useTopluSecim, type TopluSecim } from '../ortak/toplu/useTopluSecim';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import type { Talep } from '../sorgular';
 import { oncelikAdi, ONCELIKLER, TALEP_ETIKETI, type TalepKarti } from './model';
@@ -29,7 +31,15 @@ import { useTalepler, type TaleplerModeli } from './useTalepler';
 
 const HEPSI = 'hepsi';
 
-function Tablo({ model, kartlar }: { model: TaleplerModeli; kartlar: readonly TalepKarti[] }) {
+function Tablo({
+  model,
+  kartlar,
+  secim,
+}: {
+  model: TaleplerModeli;
+  kartlar: readonly TalepKarti[];
+  secim: TopluSecim;
+}) {
   const { t } = useTranslation();
   const hucreler: Hucreler<Talep> = {
     durum: (talep) => <DurumEtiketi durum={TALEP_ETIKETI[talep.durum]} metin={talep.durum_adi} />,
@@ -43,6 +53,7 @@ function Tablo({ model, kartlar }: { model: TaleplerModeli; kartlar: readonly Ta
       satirlar={kartlar}
       hucreler={hucreler}
       bekliyor={model.yenileniyor}
+      secim={secim.tabloSecimi(kartlar)}
     />
   );
 }
@@ -60,7 +71,7 @@ function Ayrinti({ kod }: { kod: string }) {
   );
 }
 
-function Gorunum({ model }: { model: TaleplerModeli }) {
+function Gorunum({ model, secim }: { model: TaleplerModeli; secim: TopluSecim }) {
   const { t } = useTranslation();
   // Huni, özet tablo ve zaman çizelgesi görebildiğiniz bütün talepleri kapsar. Sayıları sunucu verir.
   if (model.gorunum === 'huni') return <TalepHunisi />;
@@ -155,7 +166,7 @@ function Gorunum({ model }: { model: TaleplerModeli }) {
   }
   return (
     <Sayfali satirlar={model.kartlar} boyut={SAYFA_BOYUTU.tablo} tur="talep">
-      {(gorunen) => <Tablo model={model} kartlar={gorunen} />}
+      {(gorunen) => <Tablo model={model} kartlar={gorunen} secim={secim} />}
     </Sayfali>
   );
 }
@@ -194,6 +205,14 @@ export default function TaleplerSayfasi({ adresKimligi }: { adresKimligi: string
   const model = useTalepler();
   const gezin = useNavigate();
   const yerlesim = useYerlesim();
+  const secim = useTopluSecim({
+    tur: 'talep',
+    denetim: model.denetim,
+    gorunum: model.gorunum,
+    kartlar: model.kartlar,
+    toplam: model.toplam,
+    etkin: model.sorumlular.length > 0,
+  });
   const baslik = t(`crm:rotalar.${adresKimligi}.baslik`);
   const soru = t(`crm:rotalar.${adresKimligi}.soru`);
   if (model.filtreHatasi && model.durum !== 'hazir') {
@@ -285,9 +304,12 @@ export default function TaleplerSayfasi({ adresKimligi }: { adresKimligi: string
           {model.sonucCumlesi}
         </p>
       }
-      isler={listeIsleri(t, model.denetim, model.gorunum)}
+      isler={[...listeIsleri(t, model.denetim, model.gorunum), ...topluIsi(t, secim)]}
       etkinFiltre={
-        <ListeEkleri denetim={model.denetim} gorunum={model.gorunum} toplam={model.toplam} />
+        <>
+          <ListeEkleri denetim={model.denetim} gorunum={model.gorunum} toplam={model.toplam} />
+          <TopluAraclar secim={secim} denetim={model.denetim} sorumlular={model.sorumlular} />
+        </>
       }
       gorunum={{
         etiket: t('crm:destek.gorunum.etiket'),
@@ -312,7 +334,7 @@ export default function TaleplerSayfasi({ adresKimligi }: { adresKimligi: string
         sec: model.gorunumSec,
       }}
     >
-      <Gorunum model={model} />
+      <Gorunum model={model} secim={secim} />
     </ListeDuzeni>
   );
 }

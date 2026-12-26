@@ -341,6 +341,14 @@ export const ADRESLER: readonly AdresTanimi[] = [
     bolum: 'ortak',
     ornekYol: '/crm/ayarlar/yardim-kisileri',
   },
+  // Bütün CRM ayarlarının tek kapısı. Menüde yalnız bu ayar adresi yer alır.
+  {
+    kimlik: 'crm-ayarlar',
+    yol: '/crm/ayarlar',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar',
+  },
   {
     kimlik: 'crm-ozel-alanlar',
     yol: '/crm/ayarlar/ozel-alanlar',

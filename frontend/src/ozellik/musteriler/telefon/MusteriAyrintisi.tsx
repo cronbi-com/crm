@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -355,13 +356,13 @@ function Odemeler({
           ))}
         </ul>
         {model.dahaFazlaOdemeVar ? (
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme onClick={degistir}>
               {model.butunOdemeler
                 ? t('musteriler:telefon.sonOdemeleriGorun')
                 : t('musteriler:telefon.butunOdemeleriGorun')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         ) : null}
       </>
     );

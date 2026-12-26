@@ -34,21 +34,12 @@
   align-content: center;
 }
 
-.cubuk > .eylemler {
+.cubuk > [data-katalog='eylem-satiri'] {
   grid-area: eylemler;
 }
 
 .birak {
-  display: grid;
   grid-area: birak;
-  place-items: center;
-  inline-size: var(--sp-dokunma-alani);
-  block-size: var(--sp-dokunma-alani);
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--sp-renk-metin);
-  cursor: pointer;
 }
 
 @media (min-width: 48em) {
@@ -108,30 +99,6 @@
 
 .hata {
   color: var(--sp-durum-hata-metin);
-}
-
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-  align-items: center;
-  min-inline-size: 0;
-}
-
-.metinDugme {
-  justify-self: start;
-  align-self: flex-start;
-  min-block-size: var(--sp-dokunma-alani);
-  padding: 0 var(--sp-bosluk-b2);
-  border: none;
-  background: transparent;
-  color: var(--sp-renk-baglanti);
-  font: inherit;
-  font-size: var(--sp-yazi-govde);
-  text-align: start;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-  cursor: pointer;
 }
 
 .nedenler,

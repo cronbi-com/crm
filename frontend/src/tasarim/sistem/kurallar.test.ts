@@ -3,13 +3,20 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   ALAN_KURALLARI,
+  ARAC_KURALLARI,
   CUBUK_KURALLARI,
   EYLEM_KURALLARI,
   kararVer,
   SECIM_KURALLARI,
 } from './kurallar';
 
-const HEPSI = [...EYLEM_KURALLARI, ...CUBUK_KURALLARI, ...SECIM_KURALLARI, ...ALAN_KURALLARI];
+const HEPSI = [
+  ...EYLEM_KURALLARI,
+  ...CUBUK_KURALLARI,
+  ...SECIM_KURALLARI,
+  ...ARAC_KURALLARI,
+  ...ALAN_KURALLARI,
+];
 
 describe('karar kuralları', () => {
   it.each([
@@ -37,6 +44,12 @@ describe('karar kuralları', () => {
     expect(kararVer(SECIM_KURALLARI, { secenekSayisi: 11 })).toBe('aramali');
   });
 
+  it('liste araçları yalnız telefonda ve ikiden çoksa karo olur', () => {
+    expect(kararVer(ARAC_KURALLARI, { telefonda: true, sayi: 3 })).toBe('karo');
+    expect(kararVer(ARAC_KURALLARI, { telefonda: true, sayi: 1 })).toBe('dogal');
+    expect(kararVer(ARAC_KURALLARI, { telefonda: false, sayi: 5 })).toBe('dogal');
+  });
+
   it('alanın genişliği beklenen yazıya uyar, telefonda alan tam genişliktedir', () => {
     expect(kararVer(ALAN_KURALLARI, { telefonda: false, tur: 'tarih' })).toBe('dar');
     expect(kararVer(ALAN_KURALLARI, { telefonda: false, tur: 'metin' })).toBe('orta');
@@ -50,7 +63,7 @@ describe('karar kuralları', () => {
 
   it('belgedeki kurallar ile koddaki kurallar aynıdır', () => {
     const belge = readFileSync(path.join(process.cwd(), 'docs/tasarim/SISTEM.md'), 'utf8');
-    const belgedekiler = [...belge.matchAll(/^\| `((?:eylem|cubuk|secim|alan)-\d+)`/gm)].map(
+    const belgedekiler = [...belge.matchAll(/^\| `((?:eylem|cubuk|secim|arac|alan)-\d+)`/gm)].map(
       (m) => m[1],
     );
     expect(belgedekiler).toEqual(HEPSI.map((kural) => kural.kimlik));

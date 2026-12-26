@@ -48,7 +48,16 @@ export function SecimKutusu({ secim, kayit }: { secim: TopluSecim; kayit: Secile
 }
 
 /** Toplu işlem çubuğu, penceresi ve son işlemin sonucu. */
-export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: ListeDenetimi }) {
+export function TopluAraclar({
+  secim,
+  denetim,
+  sorumlular = [],
+}: {
+  secim: TopluSecim;
+  denetim: ListeDenetimi;
+  /** Destek taleplerinin atanabildiği kişiler. Öteki listelerde kişileri pencere kendisi okur. */
+  sorumlular?: readonly { kod: string; ad: string }[];
+}) {
   const { t } = useTranslation();
   const izin = useIzinler();
   const [islem, setIslem] = useState<TopluIslemAdi | null>(null);
@@ -67,9 +76,11 @@ export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: L
     <>
       {son ? <TopluSonuc key={son.kod} is={son} /> : null}
       {cubukVar && secim.hepsiSecilir ? (
-        <button type="button" className={stiller.metinDugme} onClick={secim.hepsiniSec}>
-          {hepsiniSecMetni(t, secim.tur, sayi(secim.toplam ?? 0))}
-        </button>
+        <EylemSatiri>
+          <IkincilDugme onClick={secim.hepsiniSec}>
+            {hepsiniSecMetni(t, secim.tur, sayi(secim.toplam ?? 0))}
+          </IkincilDugme>
+        </EylemSatiri>
       ) : null}
       {cubukVar ? (
         <section className={stiller.cubuk} aria-label={t('crm:topluIslem.cubuk')}>
@@ -83,21 +94,20 @@ export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: L
             <EylemSatiri>
               {secim.islemler.map((ad) => (
                 <IkincilDugme key={ad} aria-haspopup="dialog" onClick={() => ac(ad)}>
-                  {islemAdi(t, ad)}
+                  {islemAdi(t, secim.tur, ad)}
                 </IkincilDugme>
               ))}
             </EylemSatiri>
           ) : null}
           {secim.sayi > 0 ? (
-            <button
-              type="button"
+            <IkincilDugme
+              yalnizSimge
               className={stiller.birak}
               aria-label={t('crm:topluIslem.birak')}
               title={t('crm:topluIslem.birak')}
               onClick={secim.birak}
-            >
-              <XIcon aria-hidden size="1.25em" />
-            </button>
+              icon={<XIcon aria-hidden size="1.25em" />}
+            />
           ) : null}
         </section>
       ) : null}
@@ -108,6 +118,7 @@ export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: L
             kapat={() => setIslem(null)}
             secim={secim}
             denetim={denetim}
+            talepSorumlulari={sorumlular}
           />
         </Suspense>
       ) : null}

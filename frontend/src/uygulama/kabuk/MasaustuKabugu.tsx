@@ -9,7 +9,7 @@ import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { useYuva } from '@/uygulama/yuvalar';
 import type { GezinmeOgesi, MenuSayaci } from './gezinme';
 import { AySecimi } from './AySecimi';
-import { etkinMenuYolu, MENU_IKONLARI, tamEslesmeMi } from './menuIkonlari';
+import { etkinMenuYolu, MENU_IKONLARI } from './menuIkonlari';
 import { MenuGrubu } from './MenuGrubu';
 import { MenuSayaciRozeti } from './MenuSayaciRozeti';
 import stiller from './MasaustuKabugu.module.css';
@@ -27,11 +27,12 @@ const olcuDegiskenleri = {
 
 function MenuListesi({
   ogeler,
-  tumYollar,
+  etkinYol,
   sayaclar,
 }: {
   ogeler: GezinmeOgesi[];
-  tumYollar: string[];
+  /** Açık sayfanın menüdeki yolu. Yalnız bu öğe seçili görünür. */
+  etkinYol: string | null;
   sayaclar: Readonly<Record<string, MenuSayaci>>;
 }) {
   return (
@@ -44,7 +45,7 @@ function MenuListesi({
             <Link
               to={oge.yol}
               className={stiller.menuBaglantisi}
-              activeOptions={{ exact: tamEslesmeMi(oge.yol, tumYollar) }}
+              activeOptions={{ exact: oge.yol !== etkinYol }}
               aria-label={sayac?.erisilebilirAd}
             >
               <span className={stiller.menuIkonu}>{MENU_IKONLARI[oge.kimlik]}</span>
@@ -100,7 +101,7 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
             degistir={() => degistir(grup.kimlik)}
             sayac={grup.ogeler.map((o) => sayaclar[o.kimlik]).find(Boolean)}
           >
-            <MenuListesi ogeler={grup.ogeler} tumYollar={tumYollar} sayaclar={sayaclar} />
+            <MenuListesi ogeler={grup.ogeler} etkinYol={etkinYol} sayaclar={sayaclar} />
           </MenuGrubu>
         ))}
         <div className={stiller.cikis}>

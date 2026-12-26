@@ -1,6 +1,7 @@
 import type { MenuEkrani, MenuTercihi } from '@/baglanti/api/menuTercihi';
-import { CRM_KIPI } from '@/baglanti/kip';
+import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { yonetimRoluMu, type Rol } from '@/baglanti/oturum';
+import { gorunenAyarGruplari } from '@/uygulama/hooks/ayarGruplari';
 import { adresGorunurMu } from '@/ozellik/giris/rolGezinmesi';
 import { adresBul } from '@/uygulama/adresler';
 
@@ -51,7 +52,7 @@ export interface TelefonSekmesi {
 }
 
 export interface SatisGrubu {
-  kimlik: 'satis' | 'destek' | 'satis-ayarlari';
+  kimlik: 'satis' | 'destek';
   baslik: string;
   ogeler: GezinmeOgesi[];
 }
@@ -77,23 +78,10 @@ function telefonSekmeKimlikleri(rol: Rol): readonly MenuEkrani[] {
   return rol === 'destek' ? TELEFON_DESTEK_SEKMELERI : TELEFON_SATIS_SEKMELERI;
 }
 
-const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor', 'crm-destek-hazir-yanitlar']);
-const SATIS_AYAR_KIMLIKLERI = new Set([
-  'crm-eposta-ayarlari',
-  'crm-teklif-kosullari',
-  'crm-otomatik-kurallar',
-  'crm-yardim-kisileri',
-  'crm-ozel-alanlar',
-  'crm-urunler',
-  'crm-kullanicilar',
-  'crm-denetim-kaydi',
-  'crm-abonelik',
-  'crm-baglantilar',
-  'crm-yapay-zeka',
-]);
+const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor']);
 
-/** "Yapay zekâ" ayar sayfası. Menüde yalnız sistem yöneticisine görünür. */
-export const YAPAY_ZEKA_KIMLIGI = 'crm-yapay-zeka';
+/** Bütün CRM ayarlarının tek menü öğesi. Ayar ekranları bu sayfadan açılır. */
+export const AYARLAR_KIMLIGI = 'crm-ayarlar';
 
 /** Rolden bağımsız, sunucunun ayrıca verdiği izinler. */
 export interface EkIzinler {
@@ -112,7 +100,7 @@ export interface GezinmeModeli {
   /** Satış takibi (CRM) sayfaları: adaylar, fırsatlar, kişiler, kurumlar ve görevler. */
   satis: GezinmeOgesi[];
   /**
-   * Satış sayfalarının menüdeki grupları: satış takibi, müşteri desteği ve satış ayarları.
+   * Satış sayfalarının menüdeki grupları: satış takibi ve müşteri desteği.
    * Boş grup listede yer almaz. Uzun menü böylece okunur parçalara ayrılır.
    */
   satisGruplari: SatisGrubu[];
@@ -231,38 +219,15 @@ export function gezinmeModeli(
     oge(BILDIRIM_KIMLIGI, t('ortak:gezinme.crmBildirimler'), ay),
     oge('crm-destek', t('ortak:gezinme.crmDestek'), ay),
     oge('crm-destek-rapor', t('ortak:gezinme.crmDestekRapor'), ay),
-    oge('crm-destek-hazir-yanitlar', t('ortak:gezinme.crmHazirYanitlar'), ay),
     oge('crm-raporlar', t('ortak:gezinme.crmRaporlar'), ay),
     oge('crm-ara', t('ortak:gezinme.crmAra'), ay),
-    oge('crm-eposta-ayarlari', t('ortak:gezinme.crmEpostaAyarlari'), ay),
-    oge('crm-teklif-kosullari', t('ortak:gezinme.crmTeklifKosullari'), ay),
-    oge('crm-otomatik-kurallar', t('ortak:gezinme.crmOtomatikKurallar'), ay),
-    oge('crm-yardim-kisileri', t('ortak:gezinme.crmYardimKisileri'), ay),
-    oge('crm-ozel-alanlar', t('ortak:gezinme.crmOzelAlanlar'), ay),
-    oge('crm-urunler', t('ortak:gezinme.crmUrunler'), ay),
-    oge('crm-kullanicilar', t('ortak:gezinme.crmKullanicilar'), ay),
-    oge('crm-denetim-kaydi', t('ortak:gezinme.crmDenetimKaydi'), ay),
-    oge('crm-abonelik', t('ortak:gezinme.crmAbonelik'), ay),
-    oge('crm-baglantilar', t('ortak:gezinme.crmBaglantilar'), ay),
   ]);
-  // Bu öğe rol listesinden gelmez. Sunucu kullanıcıyı sistem yöneticisi saydıysa eklenir.
-  const butunSatis = ekIzinler.yapayZekaAyari
-    ? [...rolunSatisOgeleri, oge(YAPAY_ZEKA_KIMLIGI, t('ortak:gezinme.crmYapayZeka'), ay)]
-    : rolunSatisOgeleri;
+
   // Müşteri desteğinin menüsünde destek ekranları satış ekranlarından önce gelir.
   const destekOnce = rol === 'destek';
-  const satis = destekOnce
-    ? [
-        ...butunSatis.filter((o) => DESTEK_KIMLIKLERI.has(o.kimlik)),
-        ...butunSatis.filter((o) => !DESTEK_KIMLIKLERI.has(o.kimlik)),
-      ]
-    : butunSatis;
-
-  const destekOgeleri = satis.filter((o) => DESTEK_KIMLIKLERI.has(o.kimlik));
-  const ayarOgeleri = satis.filter((o) => SATIS_AYAR_KIMLIKLERI.has(o.kimlik));
-  const takipOgeleri = satis.filter(
-    (o) => !DESTEK_KIMLIKLERI.has(o.kimlik) && !SATIS_AYAR_KIMLIKLERI.has(o.kimlik),
-  );
+  const destekOgeleri = rolunSatisOgeleri.filter((o) => DESTEK_KIMLIKLERI.has(o.kimlik));
+  const takipOgeleri = rolunSatisOgeleri.filter((o) => !DESTEK_KIMLIKLERI.has(o.kimlik));
+  const satis = destekOnce ? [...destekOgeleri, ...takipOgeleri] : rolunSatisOgeleri;
   const takipGrubu: SatisGrubu = {
     kimlik: 'satis',
     baslik: t('ortak:kabuk.satisGrubu'),
@@ -275,19 +240,24 @@ export function gezinmeModeli(
   };
   const satisGruplari: SatisGrubu[] = [
     ...(destekOnce ? [destekGrubu, takipGrubu] : [takipGrubu, destekGrubu]),
-    {
-      kimlik: 'satis-ayarlari' as const,
-      baslik: t('ortak:kabuk.satisAyarGrubu'),
-      ogeler: ayarOgeleri,
-    },
   ].filter((grup) => grup.ogeler.length > 0);
 
-  const genel = gorunur([
-    oge('asistan', t('ortak:gezinme.asistan'), ay),
-    oge('sohbet', t('ortak:gezinme.sohbet'), ay),
-    oge('yardim', t('ortak:gezinme.yardim'), ay),
-    oge('profil', t('ortak:gezinme.profil'), ay),
-  ]);
+  // Açabileceği ayar olmayan kullanıcı "Ayarlar" öğesini görmez. Yapay zekâ izni sunucudan gelir.
+  const ayarVar =
+    adresEtkinMi(AYARLAR_KIMLIGI) &&
+    gorunenAyarGruplari(rol, ekIzinler.yapayZekaAyari ?? false).length > 0;
+  const genel = [
+    ...gorunur([
+      oge('asistan', t('ortak:gezinme.asistan'), ay),
+      oge('sohbet', t('ortak:gezinme.sohbet'), ay),
+    ]),
+    ...(ayarVar ? [oge(AYARLAR_KIMLIGI, t('ortak:gezinme.crmAyarlar'), ay)] : []),
+    ...gorunur([
+      oge('crm-baglantilar', t('ortak:gezinme.crmBaglantilar'), ay),
+      oge('yardim', t('ortak:gezinme.yardim'), ay),
+      oge('profil', t('ortak:gezinme.profil'), ay),
+    ]),
+  ];
 
   const isler = gorunur([musteriler, baglantilar, odemeler, belgeler]);
 

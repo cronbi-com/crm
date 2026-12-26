@@ -74,6 +74,14 @@ NEDENLER = {
     ),
     "istemiyor": (CUMLELER["hata"], "Müşteri e-posta almak istemiyor.", "Müşteriyi telefonla arayın.", False),
 }  # fmt: skip
+# Destek yanıtında sonraki adım farklıdır: kullanıcı yeni e-posta hazırlamaz, talebe yeni yanıt yazar.
+DESTEK_ADIMLARI = {
+    "kuyrukta": "Bu sayfadan çıkabilirsiniz. Sonuç, bu yanıtın altında da yazar.",
+    "adres": "Müşteriyi arayın ve e-posta adresini doğrulayın. Adres doğruysa yeniden gönderin.",
+    "belirsiz": "Müşteriye yanıtın gelip gelmediğini sorun. Gelmediyse yeni bir yanıt yazın.",
+    "ek": "Dosyayı yeniden yükleyin. Sonra yeni bir yanıt yazın.",
+}
+TALEP_KAPALI = "Önce talebi yeniden açın. Sonra yanıtı yeniden gönderin."
 
 
 # --- Yanıt -------------------------------------------------------------------------
@@ -94,13 +102,20 @@ def _teslim_bildirimi_var(proje: str | None, bilinen: dict) -> bool:
     return bilinen[proje]
 
 
-def yanit(kayit, bilinen: dict | None = None) -> dict:
-    """Sözleşmedeki `CrmEpostaGonderimi`. Durumun anlamını backend yazar, ekran yalnız gösterir."""
+def yanit(kayit, bilinen: dict | None = None, talep_kapali: bool = False) -> dict:
+    """Sözleşmedeki `CrmEpostaGonderimi`. Durumun anlamını backend yazar, ekran yalnız gösterir.
+
+    `talep_kapali` yalnız destek yanıtı içindir. Kapalı talebin yanıtı yeniden gönderilmez.
+    """
     durum = kayit.durum
     cumle, neden, adim, gonderilebilir = CUMLELER[durum], None, SONRAKI_ADIMLAR.get(durum), False
     if durum == "hata":
         # Nedeni yazılmamış eski kayıt Frappe kuyruğundan gelmiştir.
         cumle, neden, adim, gonderilebilir = NEDENLER.get(kayit.neden) or NEDENLER["kuyruk"]
+    if kayit.tur == "destek":
+        adim = DESTEK_ADIMLARI.get(kayit.neden if durum == "hata" else durum, adim)
+        if talep_kapali and gonderilebilir:
+            adim, gonderilebilir = TALEP_KAPALI, False
     bekliyor = durum == "kuyrukta"
     if durum == "gonderildi" and _teslim_bildirimi_var(kayit.proje, {} if bilinen is None else bilinen):
         bekliyor, adim = True, TESLIM_BEKLENIR
@@ -111,7 +126,7 @@ def yanit(kayit, bilinen: dict | None = None) -> dict:
         "cumle": cumle,
         "neden": neden,
         "sonraki_adim": adim,
-        "yeniden_gonderilebilir": gonderilebilir and kayit.tur != "destek",
+        "yeniden_gonderilebilir": gonderilebilir,
         # Doğruysa sonuç değişebilir. Ekran sonucu bir süre kendisi yeniler.
         "bekliyor": bekliyor,
         "alici_adresi": kayit.alici_adresi or "",
@@ -135,6 +150,20 @@ def tekliflerin_gonderimleri(firsatlar: list[str], teklifler: list[str]) -> dict
     bilinen: dict = {}
     son = {s.teklif: s for s in satirlar}
     return {kod: yanit(s, bilinen) for kod, s in son.items()}
+
+
+def talebin_gonderimleri(talep_adi: str, talep_kapali: bool) -> dict[str, dict]:
+    """Talepteki her yanıtın e-postası: yanıtın kaydı -> gönderimin sonucu. Çağıran, talebi görme kuralından geçirmiştir."""
+    # İç tablo. `belge_adi` dizinlidir. Süzgeç yalnız görülen talebi taşır.
+    satirlar = frappe.get_all(
+        TABLO,
+        filters={"belge_adi": talep_adi, "belge_turu": "HD Ticket", "tur": "destek"},
+        fields=[*YANIT_ALANLARI, "iletisim_kaydi"],
+        order_by="creation asc, name asc",
+        limit=OKUMA_SINIRI,
+    )
+    bilinen: dict = {}
+    return {s.iletisim_kaydi: yanit(s, bilinen, talep_kapali) for s in satirlar if s.iletisim_kaydi}
 
 
 # --- Geçmiş ------------------------------------------------------------------------
@@ -229,10 +258,15 @@ def teklif_izi(teklif: dict | None) -> str | None:
 
 
 def _bul(b: Baglam, kod: str) -> tuple[Depo, dict, str]:
-    """Görülebilen kaydın gönderimi. Kayıt görülemiyorsa ya da gönderim başka projeninse 404 verir."""
+    """Görülebilen kaydın gönderimi. Kayıt görülemiyorsa ya da gönderim başka projeninse 404 verir.
+
+    Destek yanıtında kayıt taleptir. Talebin görme kuralı `destek.Talepler` içindedir.
+    """
     from sales_partner_core.crm.eposta import TURLER
 
     s = frappe.db.get_value(TABLO, kod, ["belge_turu", "belge_adi", "proje", "tur"], as_dict=True)
+    if s and s.tur == "destek" and projesinde(s.proje, b.proje):
+        return _talebi_bul(b, s.belge_adi)
     tur = {"CRM Lead": "aday", "CRM Deal": "firsat"}.get(s.belge_turu) if s else None
     if not tur or s.tur not in TURLER or not projesinde(s.proje, b.proje):
         raise kayit_yok()
@@ -244,6 +278,20 @@ def _bul(b: Baglam, kod: str) -> tuple[Depo, dict, str]:
     return d, kayit, tur
 
 
+def _talebi_bul(b: Baglam, belge_adi: str) -> tuple[Depo, dict, str]:
+    from sales_partner_core.crm import destek
+
+    d = Depo(b)
+    satirlar = destek.Talepler(d, [belge_adi]).satirlar if destek.kurulu() else []
+    if not satirlar:
+        raise kayit_yok()
+    return d, satirlar[0], "talep"
+
+
+def _kapali_mi(tur: str, kayit: dict) -> bool:
+    return tur == "talep" and kayit["durum"] == "kapali"
+
+
 def gonderim_getir(b: Baglam, kod: str) -> dict:
     """Gönderimin son durumu. Bekleyen sonucu Frappe kuyruğundan alır."""
     from sales_partner_core.crm import eposta
@@ -252,25 +300,28 @@ def gonderim_getir(b: Baglam, kod: str) -> dict:
     if eposta.bekleyenleri_isle(tur, kayit["_ad"]):
         # Frappe `GET` isteğinin yazdıklarını bu bayrak olmadan geri alır.
         frappe.local.flags.commit = True
-    return yanit(frappe.get_doc(TABLO, kod))
+    return yanit(frappe.get_doc(TABLO, kod), talep_kapali=_kapali_mi(tur, kayit))
 
 
 def yeniden_gonder(b: Baglam, kod: str) -> dict:
     """Gitmeyen e-postayı aynı metinle yeniden sıraya koyar. Yanıt gönderimin yeni durumudur."""
-    from sales_partner_core.crm import aday_durumu, eposta, eposta_ekleri
+    from sales_partner_core.crm import aday_durumu, destek_ekleri, eposta, eposta_ekleri
     from sales_partner_core.crm.teklif import teklif_bul
 
-    yazma_izni(b, "eposta")
+    # Destek yanıtını, talebe yanıt yazabilen rol yeniden gönderir.
+    yazma_izni(b, "destek" if frappe.db.get_value(TABLO, kod, "tur") == "destek" else "eposta")
     d, hedef, tur = _bul(b, kod)
     # İkinci istek bu satırda bekler. Sonra durumu "kuyrukta" görür ve hiçbir şey yapmaz.
     kayit = frappe.get_doc(TABLO, kod, for_update=True)
     if kayit.tur == "teklif":
         yazma_izni(b, "teklif-ekle")
     if kayit.durum != "hata":
-        return yanit(kayit)
+        return yanit(kayit, talep_kapali=_kapali_mi(tur, hedef))
+    if _kapali_mi(tur, hedef):
+        raise ApiHatasi(409, "talep-kapali", f"Bu talep kapalı. {TALEP_KAPALI}")
     if not yanit(kayit)["yeniden_gonderilebilir"]:
         raise ApiHatasi(409, "yeniden-gonderilemez", f"Bu e-posta yeniden gönderilmez. {yanit(kayit)['sonraki_adim']}")
-    if kayit.tur != "teklif" and aday_durumu.tanitim_kapali_mi(tur, hedef):
+    if tur != "talep" and kayit.tur != "teklif" and aday_durumu.tanitim_kapali_mi(tur, hedef):
         raise ApiHatasi(409, "aramayin", "Bu müşteri aranmak istemiyor. E-posta gönderilmez.")
     teklif = teklif_bul(d, kayit.teklif) if kayit.tur == "teklif" else None
     if kayit.tur == "teklif" and (not teklif or (kayit.teklif_izi and kayit.teklif_izi != teklif_izi(teklif))):
@@ -280,14 +331,16 @@ def yeniden_gonder(b: Baglam, kod: str) -> dict:
     hesap = None if api_yolu else eposta.eposta_hesabi(ayar.eposta_hesabi, b.proje)
     if not eposta.hazir_mi(ayar) or not (api_yolu or hesap):
         raise eposta.hazir_degil()
-    _, alici = eposta.alici_bul(d, tur, hedef["kod"])
-    ayni_adres = (kayit.alici_adresi or "").lower() == alici["adres"].lower()
-    _kopyalari_ayikla(kayit, alici["adres"])
+    adres = hedef["musteri_eposta"] if tur == "talep" else eposta.alici_bul(d, tur, hedef["kod"])[1]["adres"]
+    if not adres:
+        raise eposta.adres_yok()
+    ayni_adres = (kayit.alici_adresi or "").lower() == adres.lower()
+    _kopyalari_ayikla(kayit, adres)
     eski_kuyruk, onceki_neden = kayit.kuyruk_kaydi, kayit.neden
     kayit.update(
         {
             "durum": "kuyrukta", "cumle": CUMLELER["kuyrukta"], "neden": None, "hata": None,
-            "deneme": (kayit.deneme or 1) + 1, "gonderim_yolu": ayar.gonderim_yolu, "alici_adresi": alici["adres"],
+            "deneme": (kayit.deneme or 1) + 1, "gonderim_yolu": ayar.gonderim_yolu, "alici_adresi": adres,
             "saglayici_kimligi": None, "kuyruk_kaydi": None, "mesaj_kimligi": None,
             "zaman": frappe.utils.now_datetime().replace(microsecond=0),
         }
@@ -301,10 +354,18 @@ def yeniden_gonder(b: Baglam, kod: str) -> dict:
         kayit.mesaj_kimligi = frappe.db.get_value("Email Queue", eski_kuyruk, "message_id")
         kayit.save(ignore_permissions=True)
     else:
-        eposta._frappe_kuyruguna_al(kayit, _hazir(kayit), hesap, kayit.iletisim_kaydi)
+        dosyalar = destek_ekleri.yanitin_dosyalari(kayit.iletisim_kaydi) if tur == "talep" else None
+        eposta._frappe_kuyruguna_al(kayit, _hazir(kayit), hesap, kayit.iletisim_kaydi, dosyalar=dosyalar)
         if kayit.durum == "hata":
             raise ApiHatasi(409, "eposta-gonderilmedi", eposta_ekleri.ISTEMIYOR)
     yan_etkiler(kayit, "hata")
+    if tur == "talep":
+        if kayit.mesaj_kimligi:
+            # Müşterinin yanıtı bu kimlikle aynı talebe bağlanır. Yeni kuyruk satırının kimliği yenidir.
+            frappe.db.set_value("Communication", kayit.iletisim_kaydi, "message_id", kayit.mesaj_kimligi, update_modified=False)
+        ne = f"“{hedef['konu']}” adlı destek talebine yazdığı yanıtı yeniden gönderim sırasına aldı."
+        denetim.denetim_yaz(b, "eposta", ne, {"kod": hedef["kod"], "ad": hedef["konu"]})
+        return yanit(kayit)
     denetim.denetim_yaz(b, "eposta", f"“{hedef['ad']}” kaydına giden e-postayı yeniden gönderim sırasına aldı.", hedef)
     return yanit(kayit)
 

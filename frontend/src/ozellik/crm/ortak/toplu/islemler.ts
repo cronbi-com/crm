@@ -21,6 +21,9 @@ export function topluIslemler(
     case 'gorev':
       // Biten görevin günü değişmez ve görev ikinci kez bitmez.
       return durum === 'tamamlandi' ? devret : ['tamamla', 'gun', ...devret];
+    case 'talep':
+      // Talebi atayabilen kullanıcıyı talep listesinin `sorumlular` alanı söyler.
+      return ['devret'];
     default:
       return devret;
   }
@@ -39,6 +42,8 @@ export function secildiCumlesi(t: TFunction, tur: TopluTur, sayi: string): strin
       return t('crm:topluIslem.secildi.kurum', { sayi });
     case 'gorev':
       return t('crm:topluIslem.secildi.gorev', { sayi });
+    case 'talep':
+      return t('crm:topluIslem.secildi.talep', { sayi });
   }
 }
 
@@ -54,6 +59,8 @@ export function hepsiniSecMetni(t: TFunction, tur: TopluTur, sayi: string): stri
       return t('crm:topluIslem.hepsiniSec.kurum', { sayi });
     case 'gorev':
       return t('crm:topluIslem.hepsiniSec.gorev', { sayi });
+    case 'talep':
+      return t('crm:topluIslem.hepsiniSec.talep', { sayi });
   }
 }
 
@@ -70,14 +77,16 @@ export function onayCumlesi(t: TFunction, tur: TopluTur, sayi: string): string {
       return t('crm:topluIslem.onay.kurum', { sayi });
     case 'gorev':
       return t('crm:topluIslem.onay.gorev', { sayi });
+    case 'talep':
+      return t('crm:topluIslem.onay.talep', { sayi });
   }
 }
 
 /** Çubuktaki düğmenin adı. */
-export function islemAdi(t: TFunction, islem: TopluIslemAdi): string {
+export function islemAdi(t: TFunction, tur: TopluTur, islem: TopluIslemAdi): string {
   switch (islem) {
     case 'devret':
-      return t('crm:topluIslem.devret');
+      return tur === 'talep' ? t('crm:topluIslem.sorumlu') : t('crm:topluIslem.devret');
     case 'durum':
       return t('crm:topluIslem.durum');
     case 'asama':
@@ -111,6 +120,8 @@ export function pencereBasligi(t: TFunction, tur: TopluTur, islem: TopluIslemAdi
           return t('crm:topluIslem.devretBaslik.kurum');
         case 'gorev':
           return t('crm:topluIslem.devretBaslik.gorev');
+        case 'talep':
+          return t('crm:topluIslem.devretBaslik.talep');
       }
   }
 }
@@ -143,6 +154,8 @@ export function uygulaMetni(
           return t('crm:topluIslem.uygula.devret.kurum', { sayi });
         case 'gorev':
           return t('crm:topluIslem.uygula.devret.gorev', { sayi });
+        case 'talep':
+          return t('crm:topluIslem.uygula.devret.talep', { sayi });
       }
   }
 }
@@ -189,6 +202,8 @@ export function sonucCumlesi(
           return t('crm:topluIslem.sonuc.devret.kurum', deger);
         case 'gorev':
           return t('crm:topluIslem.sonuc.devret.gorev', deger);
+        case 'talep':
+          return t('crm:topluIslem.sonuc.devret.talep', deger);
       }
   }
 }

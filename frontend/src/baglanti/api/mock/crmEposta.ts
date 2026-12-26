@@ -61,7 +61,7 @@ const GIZLI_ALANLAR = ['api_anahtari', 'webhook_anahtari'] as const;
 const TEKLIF_GIRISI =
   'Görüşmemizde konuştuğumuz fiyat teklifini hazırladık.\nTeklifin ayrıntısı ekteki PDF dosyasındadır.';
 const TEKLIF_KAPANISI = 'Sorunuz olursa bu e-postayı yanıtlayabilirsiniz.';
-const ADRES_YOK = () =>
+export const ADRES_YOK = () =>
   hata(409, 'eposta-yok', 'Bu kaydın e-posta adresi yok. Önce e-posta adresini yazın.');
 export const HAZIR_DEGIL = () =>
   hata(409, 'eposta-hazir-degil', 'E-posta ayarları eksik. İşletme sahibi ayarları tamamlamalı.');

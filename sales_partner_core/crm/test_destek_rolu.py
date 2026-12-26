@@ -290,6 +290,11 @@ class TestYazma(DestekTesti):
         self.assertEqual(degistir(durum="cozuldu")["durum"], "cozuldu")
         hazir = self.olur("POST", "crm/destek/hazir-yanitlar", {"alanlar": {"baslik": "Selam", "icerik": "Merhaba {musteri_adi}"}})
         self.assertTrue(hazir)
+        # Talebi topluca atamak bu rolün işidir. Yasak olan devir, adayın ve öteki kayıtların devridir.
+        secim = [{"kod": yeni["kod"], "surum": self.olur("GET", f"crm/destek/talepler/{yeni['kod']}")["talep"]["surum"]}]
+        baskasi = next(k["kod"] for k in self.olur("GET", yol)["sorumlular"] if k["kod"] != ben)
+        toplu = {"kayit_turu": "talep", "islem": "devret", "degerler": {"sahip_kodu": baskasi}, "kayitlar": secim}
+        self.assertEqual(self.olur("POST", "crm/toplu-islemler", toplu)["yapilan"], 1)
         # Öteki yönetim rolleri de talebi müşteri desteğine atayabilir.
         durum, yanit = self.istek(self.ikinci["sahip"], "GET", yol)
         self.assertEqual(durum, 200)

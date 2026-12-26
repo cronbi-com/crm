@@ -24,16 +24,6 @@
   padding: var(--sp-bosluk-b3) var(--sp-sayfa-kenari);
 }
 
-.dugmeler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
-.dugmeler :global(.ant-btn) {
-  flex: 1 1 10rem;
-}
-
 .form {
   display: flex;
   flex-direction: column;

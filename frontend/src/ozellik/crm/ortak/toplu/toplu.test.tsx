@@ -13,6 +13,7 @@ import { yonlendiriciIleCiz } from '@/test/cizim';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { ornekOturum } from '@/test/sahteOturum';
 import AdayListesi from '../../adaylar/AdayListesi';
+import TaleplerSayfasi from '../../destek/TaleplerSayfasi';
 import FirsatlarSayfasi from '../../firsatlar/FirsatlarSayfasi';
 import GorevlerSayfasi from '../../gorevler/GorevlerSayfasi';
 import KisiListesi from '../../kisiler/KisiListesi';
@@ -141,6 +142,41 @@ describe('toplu işlem', () => {
     );
   });
 
+  const talepleriAc = (rol: 'sahip' | 'ortak') => {
+    matchMediaKur(1440);
+    ornekRolSec(rol);
+    return yonlendiriciIleCiz(<TaleplerSayfasi adresKimligi="crm-destek" />, {
+      oturum: ornekOturum(rol),
+      yol: '/crm/destek?gorunum=tablo',
+    });
+  };
+
+  it('taleplerin sorumlusunu birlikte değiştirir', async () => {
+    talepleriAc('sahip');
+    await kayitSec(2);
+    expect(screen.getByText('2 talep seçtiniz.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sorumlu seçin' }));
+    const pencere = await screen.findByRole('dialog', {
+      name: 'Taleplerin sorumlusunu değiştirin',
+    });
+    expect(within(pencere).getByText(/Bu işlem 2 talebi değiştirir/)).toBeInTheDocument();
+    const uygula = within(pencere).getByRole('button', {
+      name: '2 talebin sorumlusunu değiştirin',
+    });
+    expect(uygula).toBeDisabled();
+    await secenekSec('Yeni sorumlu', 'Seda Özdemir');
+    await userEvent.click(uygula);
+    expect(await screen.findByRole('region', { name: 'Toplu işlemin sonucu' })).toHaveTextContent(
+      /talebin sorumlusunu değiştirdiniz\. Yeni sorumlu: Seda Özdemir\./,
+    );
+  });
+
+  it('talep atayamayan kullanıcı seçim kutusu görmez', async () => {
+    talepleriAc('ortak');
+    await screen.findByRole('table');
+    expect(screen.queryByRole('checkbox', { name: /^Seçin: / })).toBeNull();
+  });
+
   it.each([
     ['fırsat', <FirsatlarSayfasi key="f" adresKimligi="crm-firsatlar" />, '/crm/firsatlar'],
     ['kişi', <KisiListesi key="k" adresKimligi="crm-kisiler" />, '/crm/kisiler'],
@@ -195,6 +231,8 @@ describe('toplu işlem', () => {
     const destek = { yazabilir: true, firsatYazabilir: false, sorumluAtayabilir: false };
     expect(topluIslemler('aday', destek)).toEqual(['durum']);
     expect(topluIslemler('gorev', destek)).toEqual(['tamamla', 'gun']);
+    // Talebi atamak bu rolün işidir.
+    expect(topluIslemler('talep', destek)).toEqual(['devret']);
     for (const tur of ['firsat', 'kisi', 'kurum'] as const)
       expect(topluIslemler(tur, destek)).toEqual([]);
   });

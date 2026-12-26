@@ -42,3 +42,18 @@ it('uzun adlı düğme bütün satırı alır, eylem yoksa satır çizilmez', ()
   rerender(<EylemSatiri>{null}</EylemSatiri>);
   expect(container).toBeEmptyDOMElement();
 });
+
+it('parça içinde gelen düğmeler tek tek sayılır, birbirine yapışmaz', () => {
+  const { container } = render(
+    <EylemSatiri>
+      <>
+        <IkincilDugme>Ürünü düzenleyin</IkincilDugme>
+        <>
+          <IkincilDugme>Ürünü kapatın</IkincilDugme>
+        </>
+      </>
+    </EylemSatiri>,
+  );
+  const satir = container.querySelector('[data-katalog="eylem-satiri"]');
+  expect(satir?.children).toHaveLength(2);
+});

@@ -68,7 +68,7 @@ function Liste({ model, secim }: { model: AdayListesiModeli; secim: TopluSecim }
                 key={kart.kod}
                 kart={kart}
                 secim={kutu}
-                degistir={cekmece.degisim(kart.kod, t('crm:kart.durumSecin'), izin.yazabilir)}
+                degistir={cekmece.degisim(kart.kod, t('crm:kart.durum'), izin.yazabilir)}
               />
             );
           }

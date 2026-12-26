@@ -2,6 +2,7 @@ import { Drawer } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -55,14 +56,7 @@ export function KararCekmecesi({
       }}
       classNames={{ body: stiller.govde, footer: stiller.alt }}
       footer={
-        <div className={stiller.dugmeler}>
-          <IkincilDugme
-            onClick={() => sec('reddet')}
-            loading={gonderilen === 'reddet'}
-            disabled={suruyor}
-          >
-            {t('yonetim-kararlar:kart.reddet')}
-          </IkincilDugme>
+        <EylemSatiri>
           <AnaDugme
             onClick={() => sec('onayla')}
             loading={gonderilen === 'onayla'}
@@ -70,7 +64,14 @@ export function KararCekmecesi({
           >
             {t('yonetim-kararlar:kart.onayla')}
           </AnaDugme>
-        </div>
+          <IkincilDugme
+            onClick={() => sec('reddet')}
+            loading={gonderilen === 'reddet'}
+            disabled={suruyor}
+          >
+            {t('yonetim-kararlar:kart.reddet')}
+          </IkincilDugme>
+        </EylemSatiri>
       }
     >
       {gosterilen ? (

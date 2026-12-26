@@ -11,11 +11,3 @@
   color: var(--sp-renk-metin);
   overflow-wrap: break-word;
 }
-
-/* Telefonda düğmeler alt alta, yer varsa yan yana durur. */
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--sp-bosluk-b2);
-}

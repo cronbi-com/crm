@@ -183,7 +183,10 @@ export default function IceAktarSayfasi({ adresKimligi }: { adresKimligi: string
       {izin.iceAktarabilir ? (
         <AktarmaAdimlari liste={liste} />
       ) : izin.hazir || izin.okunamadi ? (
-        <IzinBilgisi izin={{ ...izin, saltOkur: izin.hazir }} tur="aktarma" />
+        <IzinBilgisi
+          izin={{ ...izin, saltOkur: izin.hazir }}
+          tur={izin.yazabilir ? 'aktarma' : 'form'}
+        />
       ) : (
         <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />
       )}

@@ -109,6 +109,7 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
   sahip: [
     ...PERSONEL_EKRANLARI,
     // CRM ayar ekranlarını yalnız işletme sahibi görür.
+    'crm-ayarlar',
     'crm-eposta-ayarlari',
     'crm-teklif-kosullari',
     'crm-otomatik-kurallar',
@@ -124,6 +125,7 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
   /** Muhasebe: ödeme, vergi, ay kapanışı ve karlılık. Kural tasarımı Sahip'tedir. */
   muhasebe: [
     ...PERSONEL_EKRANLARI,
+    'crm-ayarlar',
     // Muhasebe ödeme bildirimini onaylar ya da reddeder.
     'crm-abonelik',
     'yonetim-kararlar',
@@ -138,6 +140,7 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
     ...PERSONEL_EKRANLARI,
     // Hazır yanıtları, ürün kataloğunu ve otomatik kuralları işletme sahibi ve operasyon yönetir.
     'crm-destek-hazir-yanitlar',
+    'crm-ayarlar',
     'crm-otomatik-kurallar',
     'crm-urunler',
     'yonetim-kararlar',

@@ -117,6 +117,23 @@ describe('ListeDuzeni', () => {
     expect(tikla).toHaveBeenCalledTimes(1);
   });
 
+  it('telefonda araçların biçimini sayıları seçer', () => {
+    const bicim = (kap: HTMLElement) =>
+      kap.querySelector('[data-parca="liste-araclari"] > [data-bicim]')?.getAttribute('data-bicim');
+    const { container, unmount } = ciz(320, { gorunum: null, anaEylem: null });
+    expect(bicim(container)).toBe('dogal');
+    unmount();
+    const is = {
+      kod: 'f',
+      etiket: 'Filtre',
+      simge: null,
+      sayi: 0,
+      sayiEtiketi: '',
+      tikla: vi.fn(),
+    };
+    expect(bicim(ciz(320, { gorunum: null, isler: [is] }).container)).toBe('karo');
+  });
+
   it('pencere açan araçlar telefonda ayar bölümündedir, etkin koşul sayısını düğmenin adı söyler', async () => {
     const tikla = vi.fn();
     const isler = [

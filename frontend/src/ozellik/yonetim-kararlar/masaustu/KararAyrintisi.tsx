@@ -17,6 +17,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { aiOznitelikleri, UCLU_EYLEMLER } from '@/katalog/ai';
 import { AiBaslikSatiri } from '@/katalog/AiDugmesi';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { tarih, tarihGunu } from '@/uygulama/bicim';
@@ -156,7 +157,7 @@ export function KararAyrintisi({ karar, secimiAc, taslakAc }: KararAyrintisiOzel
         {karar.eylem === 'sec' ? (
           <>
             <p className={stiller.metin}>{t('yonetim-kararlar:masaustu.secimNotu')}</p>
-            <div className={stiller.dugmeler}>
+            <EylemSatiri>
               <AnaDugme
                 aria-describedby={baslikKimligi}
                 onClick={(olay) => secimiAc(karar, 'onayla', olay.currentTarget)}
@@ -178,7 +179,7 @@ export function KararAyrintisi({ karar, secimiAc, taslakAc }: KararAyrintisiOzel
                   {t('yonetim-kararlar:taslak.hazirlayin')}
                 </IkincilDugme>
               ) : null}
-            </div>
+            </EylemSatiri>
           </>
         ) : (
           <Link

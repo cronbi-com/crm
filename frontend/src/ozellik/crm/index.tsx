@@ -1,5 +1,8 @@
 import { lazy, Suspense, useState, type ComponentType, type LazyExoticComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { ayarSayfasiMi } from '@/uygulama/hooks/ayarGruplari';
+import { GeriBaglantisi } from './ortak/parcalar';
 import { useIzinler } from './ortak/useIzinler';
 import { SAYFA_YUKLEYICILERI } from './sayfalar';
 
@@ -42,6 +45,7 @@ export default function CrmSayfasi({ adresKimligi }: { adresKimligi: string }) {
 
 function OturumluSayfa({ adresKimligi }: { adresKimligi: string }) {
   const Sayfa = SAYFALAR[adresKimligi];
+  const { t } = useTranslation();
   const izin = useIzinler();
   const [acildi, setAcildi] = useState(false);
   if (!Sayfa) throw new Error(`CRM özelliğinde "${adresKimligi}" adresi yok.`);
@@ -53,6 +57,10 @@ function OturumluSayfa({ adresKimligi }: { adresKimligi: string }) {
   if (!cevapGeldi && !acildi) return <YukleniyorDurumu />;
   return (
     <Suspense fallback={<YukleniyorDurumu bicim="sayfa" />}>
+      {/* Ayar ekranları "Ayarlar" sayfasından açılır. Dönüş yolu hepsinde aynı yerdedir. */}
+      {ayarSayfasiMi(adresKimligi) ? (
+        <GeriBaglantisi adres="/crm/ayarlar" metin={t('crm:ayarlar.geri')} />
+      ) : null}
       <Sayfa adresKimligi={adresKimligi} />
     </Suspense>
   );

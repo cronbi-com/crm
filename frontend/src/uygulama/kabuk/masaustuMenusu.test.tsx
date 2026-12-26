@@ -78,6 +78,27 @@ describe('sol menünün grupları', () => {
   });
 });
 
+describe('"Ayarlar" sayfası', () => {
+  it('bir ayar ekranında menüde yalnız "Ayarlar" seçilidir ve dönüş bağlantısı vardır', async () => {
+    const yonlendirici = ac('/crm/ayarlar/urunler');
+    const menu = await screen.findByRole('navigation', { name: 'Ana menü' });
+    const ayarlar = await within(menu).findByRole('link', { name: 'Ayarlar' });
+    await waitFor(() => expect(ayarlar).toHaveAttribute('aria-current', 'page'));
+    expect(within(menu).getByRole('link', { name: 'Hesap bağlantıları' })).not.toHaveAttribute(
+      'aria-current',
+    );
+
+    const sayfa = screen.getByRole('main');
+    fireEvent.click(await within(sayfa).findByRole('link', { name: 'Ayarlar' }));
+    await waitFor(() => expect(yonlendirici.state.location.pathname).toBe('/crm/ayarlar'));
+    const genel = await within(sayfa).findByRole('region', { name: 'Genel ayarlar' });
+    expect(within(genel).getByRole('link', { name: /^Ürünler/ })).toHaveAttribute(
+      'href',
+      '/crm/ayarlar/urunler',
+    );
+  }, 20_000);
+});
+
 describe('üst çubuktaki ay seçimi', () => {
   it('satış takibi ekranında yoktur', async () => {
     ac('/crm/raporlar');
