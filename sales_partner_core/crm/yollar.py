@@ -581,6 +581,7 @@ YOLLAR = [
     ("GET", r"crm/baglantilar", uc(baglanti.durumlar)),
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/baslat", uc(baglanti.baslat, govdeli=True)),
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/esitle", uc(baglanti.esitle, 202)),
+    ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/kur", uc(baglanti.kisi_baglantisini_kur, 201)),
     ("DELETE", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}", uc(baglanti.kaldir)),
     # Kişi rehberi. Rehberdeki yeni kişi CRM'e yalnız kullanıcı seçince girer.
     ("GET", r"crm/rehber/kart", uc(rehber.kisi_kartlari)),

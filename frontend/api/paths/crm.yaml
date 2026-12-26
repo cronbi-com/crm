@@ -4772,6 +4772,46 @@ baglanti_esitle:
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
       '409':
         $ref: ../openapi.yaml#/components/responses/Cakisma
+baglanti_kur:
+  post:
+    operationId: crmBaglantiKur
+    tags:
+      - crm
+    summary: Kişi bağlantısını takvim bağlantısının ayarıyla kurar.
+    description: >-
+      Yalnız sistem yöneticisi çağırabilir. Sunucu takvim bağlantısının istemcisini kişi bağlantısı
+      için de kullanır. Gizli anahtar sunucudan çıkmaz. Bağlantı zaten kuruluysa hiçbir şey değişmez.
+      Takvim bağlantısı kurulmadıysa 409 döner. Kişi bağlantısı olmayan tür 404 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: tur
+        in: path
+        required: true
+        description: Bağlantının türü.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmBaglantiTuru
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBaglantiListesi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 rehber_kartlari:
   get:
     operationId: crmRehberKartlari

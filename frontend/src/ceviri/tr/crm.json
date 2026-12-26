@@ -1951,7 +1951,14 @@
     "kurulum": {
       "baslik": "Yönetici kurulumu",
       "aciklama": "Bu bölümü yalnız işletme sahibi görür.",
-      "yer": "Kurulum sunucunun kendi ayar sayfasında yapılır. Bu ekran yalnız durumu gösterir.",
+      "yer": "Kişi bağlantısı takvimin ayarıyla buradan kurulur. Öteki kurulumları sistem yöneticisi sunucuda yapar.",
+      "kur": "Kurun",
+      "kurEtiketi": "{{ad}} bağlantısını kurun",
+      "kurulduSonucu": "{{ad}} bağlantısı kuruldu. Şimdi dönüş adresini kaydedin.",
+      "donusAdresi": "Bu dönüş adresini Google ya da Microsoft uygulamanıza kaydedin.",
+      "kopyala": "Adresi kopyalayın",
+      "kopyalandi": "Adres kopyalandı.",
+      "kopyalanamadi": "Adres kopyalanamadı. Adresi seçip kendiniz kopyalayın.",
       "liste": "Kurulum durumu",
       "kuruldu": "Kuruldu",
       "kurulmadi": "Kurulmadı"

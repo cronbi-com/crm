@@ -34,6 +34,11 @@ const DONUS_DESENI = /^\/(?![/\\])[^\\]*$/;
 const DONUS_EN_UZUN = 200;
 
 const KURULMADI = 'Yöneticiniz bu bağlantıyı henüz kurmadı.';
+/** Kişi bağlantısı takvim bağlantısının ayarıyla kurulur. */
+const KISI_KAYNAGI: Partial<Record<BaglantiTuru, BaglantiTuru>> = {
+  'google-kisiler': 'google-takvim',
+  'microsoft-kisiler': 'microsoft-takvim',
+};
 const calismiyor = (ad: string) => `${ad} bağlantısı çalışmıyor. Hesabınızı yeniden bağlayın.`;
 const bagliDegil = (ad: string) => `${ad} hesabınız bağlı değil.`;
 
@@ -90,13 +95,20 @@ function listeYaniti(b: Baglam): Sema<'CrmBaglantiListesi'> {
     kurulum: izinler(b).ayar_yonetebilir
       ? BAGLANTI_SIRASI.map((tur) => {
           const { ad } = BAGLANTI_TURLERI[tur];
+          const kaynak = KISI_KAYNAGI[tur];
+          // Örnek API'de sahip aynı zamanda sistem yöneticisidir.
+          const takvimleKurulur = !kurulum[tur] && kaynak !== undefined && kurulum[kaynak];
           return {
             tur,
             ad,
             kuruldu: kurulum[tur],
             cumle: kurulum[tur]
               ? `${ad} bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir.`
-              : `${ad} bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın.`,
+              : takvimleKurulur
+                ? `${ad} bağlantısı kurulmadı. Takvimin ayarıyla tek düğmeyle kurabilirsiniz.`
+                : `${ad} bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın.`,
+            takvimle_kurulur: takvimleKurulur,
+            donus_adresi: kurulum[tur] ? `https://crm.ornek.test/donus/crm-${tur}` : null,
           };
         })
       : [],
@@ -334,5 +346,24 @@ export const crmBaglantiIsleyicileri: HttpHandler[] = [
     if (is === 'posta') postayiCek(b, kayit, false);
     kayit.son_esitleme = simdi();
     return yanit(satir(b, tur), 202);
+  }),
+
+  http.post(`${API}/crm/baglantilar/:tur/kur`, ({ params }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const tur = turOku(params.tur);
+    const kaynak = tur ? KISI_KAYNAGI[tur] : undefined;
+    if (tur === null || kaynak === undefined) return HATALAR.kayitYok();
+    if (!izinler(b).ayar_yonetebilir)
+      return hata(403, 'yetki-yok', 'Bu kurulumu yalnız sistem yöneticisi yapabilir.');
+    const kurulum = crmDeposu().baglantiKurulumu;
+    if (!kurulum[tur] && !kurulum[kaynak])
+      return hata(
+        409,
+        'baglanti-kurulmadi',
+        `Önce ${BAGLANTI_TURLERI[kaynak].ad} bağlantısını kurun.`,
+      );
+    kurulum[tur] = true;
+    return yanit(listeYaniti(b), 201);
   }),
 ];

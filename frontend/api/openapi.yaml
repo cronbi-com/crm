@@ -434,6 +434,8 @@ paths:
     $ref: ./paths/crm.yaml#/baglanti_baslat
   /crm/baglantilar/{tur}/esitle:
     $ref: ./paths/crm.yaml#/baglanti_esitle
+  /crm/baglantilar/{tur}/kur:
+    $ref: ./paths/crm.yaml#/baglanti_kur
   /yapay-zeka/durum:
     $ref: ./paths/yapay-zeka.yaml#/durum
   /yapay-zeka/ayarlar:

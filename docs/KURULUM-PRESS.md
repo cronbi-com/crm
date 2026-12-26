@@ -426,16 +426,20 @@ Yönetici bu adresi Google ya da Microsoft hesabına ekler.
 
 ### Kişi eşitlemesi
 
-Kullanıcı CRM kişilerini Google ya da Microsoft rehberiyle eşitler. Yönetici önce iki kayıt açar.
+Kullanıcı CRM kişilerini Google ya da Microsoft rehberiyle eşitler. Yönetici bağlantıyı önce kurar.
+Kişi bağlantısı takvim bağlantısının ayarını kullanır. Gizli anahtarı yeniden yazmanız gerekmez.
 
-1. Google ya da Microsoft hesabında takvim için açtığınız uygulamayı kullanın.
-2. Uygulamaya aşağıdaki kişi iznini ekleyin.
-3. Sitede yeni bir `Connected App` kaydı açın. Takvim kaydını değiştirmeyin.
-4. Kayda aynı istemci kimliğini, gizli anahtarı ve adresleri yazın. “Scopes” tablosuna aşağıdaki izinleri yazın.
-5. “SP Eposta Ayarlari” kaydını açın. Kaydı “Google Kişiler bağlantısı” ya da “Microsoft Kişiler bağlantısı” alanında seçin ve kaydedin.
-6. Backend dönüş adresini `Connected App` kaydının “Redirect URI” alanına yazar. Bu adresi Google ya da Microsoft hesabına ekleyin.
+1. Önce aynı sağlayıcının takvim bağlantısını kurun.
+2. Google ya da Microsoft'taki uygulamaya aşağıdaki kişi iznini ekleyin.
+3. CRM'i sistem yöneticisi hesabıyla açın. “Ayarlar” bölümünde “Hesap bağlantıları” ekranına gidin.
+4. “Google Kişiler” ya da “Microsoft Kişiler” satırındaki “Kurun” düğmesine basın.
+5. Aynı satırda dönüş adresini açın. “Adresi kopyalayın” düğmesine basın.
+6. Adresi Google ya da Microsoft uygulamanızın dönüş adreslerine ekleyin.
 
-| Sağlayıcı | “Scopes” tablosundaki izinler | Ek ayar |
+Takvimin gizli anahtarı yenilenirse kişi kaydını da yenileyin. Yeni anahtarı `Connected App` kaydına yazın.
+Kaydın adı `crm-google-kisiler-<proje>` ya da `crm-microsoft-kisiler-<proje>` biçimindedir.
+
+| Sağlayıcı | “Kurun” düğmesinin yazdığı izinler | Ek ayar |
 |---|---|---|
 | Google | `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/contacts` | Google Cloud'da “People API” açık olmalıdır. |
 | Microsoft | `offline_access`, `User.Read`, `Contacts.ReadWrite` | İzinler “Delegated” türünde olmalıdır. |

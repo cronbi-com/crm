@@ -3649,6 +3649,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/baglantilar/{tur}/kur': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Kişi bağlantısını takvim bağlantısının ayarıyla kurar.
+     * @description Yalnız sistem yöneticisi çağırabilir. Sunucu takvim bağlantısının istemcisini kişi bağlantısı için de kullanır. Gizli anahtar sunucudan çıkmaz. Bağlantı zaten kuruluysa hiçbir şey değişmez. Takvim bağlantısı kurulmadıysa 409 döner. Kişi bağlantısı olmayan tür 404 döner.
+     */
+    post: operations['crmBaglantiKur'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/yapay-zeka/durum': {
     parameters: {
       query?: never;
@@ -9328,7 +9348,7 @@ export interface components {
        */
       esitleme_cumlesi: string | null;
     };
-    /** @description Yöneticinin bir bağlantıyı sunucuda kurup kurmadığı. Kurulum sunucunun kendi ayar sayfasında yapılır. Ön yüz istemci kimliği ya da gizli anahtar göstermez ve göndermez. */
+    /** @description Yöneticinin bir bağlantıyı sunucuda kurup kurmadığı. Kişi bağlantısı takvimin ayarıyla kurulabilir. Öteki kurulum sunucunun kendi ayar sayfasında yapılır. Frontend istemci kimliği ya da gizli anahtar göstermez ve göndermez. */
     CrmBaglantiKurulumu: {
       tur: components['schemas']['CrmBaglantiTuru'];
       /** @description Bağlantının ekranda yazan adı. */
@@ -9340,6 +9360,10 @@ export interface components {
        * @example Gmail bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir.
        */
       cumle: string;
+      /** @description Bu kullanıcı bağlantıyı takvimin ayarıyla şimdi kurabiliyorsa doğrudur. */
+      takvimle_kurulur: boolean;
+      /** @description Google ya da Microsoft uygulamasına kaydedilecek dönüş adresi. Yalnız sistem yöneticisine ve kurulan bağlantıda gelir. */
+      donus_adresi: string | null;
     };
     /** @description Oturumdaki kullanıcının hesap bağlantıları. Başka kullanıcının bağlantısı görünmez. */
     CrmBaglantiListesi: {
@@ -16390,6 +16414,35 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmBaglanti'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmBaglantiKur: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Bağlantının türü. */
+        tur: components['schemas']['CrmBaglantiTuru'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBaglantiListesi'];
         };
       };
       400: components['responses']['GecersizIstek'];

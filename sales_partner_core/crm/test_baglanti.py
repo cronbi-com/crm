@@ -211,6 +211,64 @@ class TestDurumVeBaslatma(BaglantiTesti):
         self.assertNotIn(gizli, json.dumps(yanit))
 
 
+class TestKisiKurulumu(BaglantiTesti):
+    """Kişi bağlantısı takvimin istemcisini kullanır. Yönetici gizli anahtarı ikinci kez girmez."""
+
+    def test_sistem_yoneticisi_kisi_baglantisini_takvimin_ayariyla_kurar(self):
+        takvim = frappe.get_doc("Connected App", self.uygulama_kur("microsoft-takvim", userinfo_uri="https://saglayici.ornek.test/ben"))
+        b = self.sahip()
+        onceki = next(k for k in baglanti.durumlar(b)["kurulum"] if k["tur"] == "microsoft-kisiler")
+        self.assertEqual([onceki["kuruldu"], onceki["takvimle_kurulur"], onceki["donus_adresi"]], [False, True, None])
+        yanit = baglanti.kisi_baglantisini_kur(b, "microsoft-kisiler")
+        satir = next(k for k in yanit["kurulum"] if k["tur"] == "microsoft-kisiler")
+        self.assertEqual([satir["kuruldu"], satir["takvimle_kurulur"]], [True, False])
+        self.assertTrue(satir["donus_adresi"].endswith(f"connected_app.callback/crm-microsoft-kisiler-{PROJE}"), satir["donus_adresi"])
+        kisi = frappe.get_doc("Connected App", f"crm-microsoft-kisiler-{PROJE}")
+        self.assertEqual([kisi.client_id, kisi.token_uri, kisi.userinfo_uri], [takvim.client_id, takvim.token_uri, takvim.userinfo_uri])
+        self.assertEqual(kisi.get_password("client_secret"), takvim.get_password("client_secret"))
+        self.assertEqual([s.scope for s in kisi.scopes], ["offline_access", "User.Read", "Contacts.ReadWrite"])
+        # Takvimin kaydı ve izinleri değişmez.
+        self.assertEqual([s.scope for s in frappe.get_doc("Connected App", takvim.name).scopes], ["ornek.okuma"])
+        # Gizli anahtar yanıtta ve denetim kaydında yoktur.
+        gizli = takvim.get_password("client_secret")
+        self.assertNotIn(gizli, json.dumps(yanit))
+        self.assertNotIn(gizli, json.dumps(frappe.get_all("SP CRM Denetim", fields=["*"], limit=5), default=str))
+        # İkinci basış yeni kayıt açmaz.
+        baglanti.kisi_baglantisini_kur(b, "microsoft-kisiler")
+        self.assertEqual(frappe.db.count("Connected App", {"client_id": takvim.client_id}), 2)
+
+    def test_sistem_yoneticisi_olmayan_kuramaz_ve_adresi_gormez(self):
+        self.uygulama_kur("microsoft-takvim")
+        self.ol(ORTAK)
+        self.assertEqual(self.hata(403, baglanti.kisi_baglantisini_kur, "microsoft-kisiler").kod, "yetki-yok")
+        self.assertEqual(self.sahip_hatasi(403, "microsoft-kisiler", yonetici=False).kod, "yetki-yok")
+        satirlar = baglanti.durumlar(self.b)["kurulum"]
+        self.assertFalse(any(s["takvimle_kurulur"] or s["donus_adresi"] for s in satirlar))
+        self.assertFalse(frappe.db.exists("Connected App", f"crm-microsoft-kisiler-{PROJE}"))
+
+    def test_kurulum_takvim_yoksa_ve_kisi_turu_degilse_baslamaz(self):
+        self.assertEqual(self.sahip_hatasi(409, "google-kisiler").mesaj, "Önce Google Takvim bağlantısını kurun.")
+        self.assertEqual(self.sahip_hatasi(404, "gmail").kod, "kayit-yok")
+
+    def sahip(self, yonetici: bool = True):
+        """İşletme sahibi. `yonetici` ise ona gerçek `System Manager` rolü verilir. Yetki denetimi taklit edilmez."""
+        if yonetici:
+            self.sistem_yoneticisi_yap(True)
+            # Frappe testleri sınıf bitince geri alır. Rol sonraki teste kalmasın.
+            self.addCleanup(self.sistem_yoneticisi_yap, False)
+        self.ol(SAHIP)
+        return self.b
+
+    def sistem_yoneticisi_yap(self, olsun: bool):
+        frappe.set_user("Administrator")
+        kullanici = frappe.get_doc("User", SAHIP)
+        (kullanici.add_roles if olsun else kullanici.remove_roles)("System Manager")
+
+    def sahip_hatasi(self, durum: int, tur: str, yonetici: bool = True):
+        self.sahip(yonetici)
+        return self.hata(durum, baglanti.kisi_baglantisini_kur, tur)
+
+
 class TestDonusAdresi(BaglantiTesti):
     """Sağlayıcı kullanıcıyı oturumunun açık olduğu adrese geri gönderir."""
 

@@ -5348,13 +5348,16 @@ CrmBaglanti:
 CrmBaglantiKurulumu:
   type: object
   description: >-
-    Yöneticinin bir bağlantıyı sunucuda kurup kurmadığı. Kurulum sunucunun kendi ayar sayfasında
-    yapılır. Ön yüz istemci kimliği ya da gizli anahtar göstermez ve göndermez.
+    Yöneticinin bir bağlantıyı sunucuda kurup kurmadığı. Kişi bağlantısı takvimin ayarıyla kurulabilir.
+    Öteki kurulum sunucunun kendi ayar sayfasında yapılır. Frontend istemci kimliği ya da gizli anahtar
+    göstermez ve göndermez.
   required:
     - tur
     - ad
     - kuruldu
     - cumle
+    - takvimle_kurulur
+    - donus_adresi
   properties:
     tur:
       $ref: ../openapi.yaml#/components/schemas/CrmBaglantiTuru
@@ -5369,6 +5372,16 @@ CrmBaglantiKurulumu:
       description: Kurulum durumunu söyleyen cümle. Sunucu yazar.
       examples:
         - Gmail bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir.
+    takvimle_kurulur:
+      type: boolean
+      description: Bu kullanıcı bağlantıyı takvimin ayarıyla şimdi kurabiliyorsa doğrudur.
+    donus_adresi:
+      type:
+        - string
+        - 'null'
+      description: >-
+        Google ya da Microsoft uygulamasına kaydedilecek dönüş adresi. Yalnız sistem yöneticisine ve
+        kurulan bağlantıda gelir.
 CrmBaglantiListesi:
   type: object
   description: Oturumdaki kullanıcının hesap bağlantıları. Başka kullanıcının bağlantısı görünmez.

@@ -12,7 +12,7 @@ Hazır özellikler:
 - Google Takvim: `Google Calendar` ve `Event`. Her CRM görevi için bir `Event` kaydı tutulur.
   Frappe `Event` kaydını Google'a kendisi yazar. Google'daki değişikliği de Frappe'nin kendi eşitlemesi getirir.
 - Microsoft Takvim: Frappe'de hazır bağ yoktur. Bu modül Microsoft Graph adresini çağırır.
-  Erişim belirteci yine `Connected App` kaydından gelir. Bu yol gerçek bir Microsoft hesabıyla hiç denenmedi.
+  Erişim belirteci yine `Connected App` kaydından gelir. Bu yol 26 Aralık 2026 günü gerçek bir hesapla denendi.
   Microsoft değişen etkinliği backend'e kendisi haber verir: `takvim_bildirimi.py`.
 
 Hangi `Connected App` kaydının hangi bağlantıya ait olduğu projenin `SP Eposta Ayarlari` kaydında yazar.
@@ -50,6 +50,7 @@ from sales_partner_core.crm.bildirim import (
     bildirim_yaz,
     gorev_hatirlatmasini_kapat,
 )
+from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import bugun, simdi
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI, SAATLI_GOREV_DAKIKASI
 from sales_partner_core.crm.yetki import izinler, kullanicinin_projesi
@@ -77,6 +78,12 @@ TURLER = {
     # Kişi eşitlemesinin kuralı `rehber.py` dosyasındadır.
     "google-kisiler": {"ad": "Google Kişiler", "is": "kisi", "alan": "google_kisiler_uygulamasi"},
     "microsoft-kisiler": {"ad": "Microsoft Kişiler", "is": "kisi", "alan": "microsoft_kisiler_uygulamasi"},
+}
+# Kişi bağlantısı takvim bağlantısının istemcisini kullanır. Sağlayıcıda ikinci bir uygulama açılmaz.
+KISI_KAYNAGI = {"google-kisiler": "google-takvim", "microsoft-kisiler": "microsoft-takvim"}
+KISI_IZINLERI = {
+    "google-kisiler": ("openid", "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/contacts"),
+    "microsoft-kisiler": ("offline_access", "User.Read", "Contacts.ReadWrite"),
 }
 KURULMADI = "Yöneticiniz bu bağlantıyı henüz kurmadı."
 # Sağlayıcıdan dönüşte kullanıcının gönderileceği yol. Tek eğik çizgiyle başlar ve ters eğik çizgi taşımaz.
@@ -355,19 +362,86 @@ def durumlar(b: Baglam) -> dict:
     bagli = len([s for s in baglantilar if s["durum"] == "bagli"])
     kurulum = []
     if izinler(b)["ayar_yonetebilir"]:
+        kurabilir = sistem_yoneticisi_mi(b.kullanici)
         for tur, tanim in TURLER.items():
-            kuruldu = bool(proje_uygulamasi(tur, b.proje))
-            cumle = (
-                f"{tanim['ad']} bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir."
-                if kuruldu
-                else f"{tanim['ad']} bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın."
+            kayit = proje_uygulamasi(tur, b.proje)
+            kaynak = KISI_KAYNAGI.get(tur)
+            takvimle_kurulur = bool(kaynak and not kayit and kurabilir and proje_uygulamasi(kaynak, b.proje))
+            if kayit:
+                cumle = f"{tanim['ad']} bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir."
+            elif takvimle_kurulur:
+                cumle = f"{tanim['ad']} bağlantısı kurulmadı. Takvimin ayarıyla tek düğmeyle kurabilirsiniz."
+            else:
+                cumle = f"{tanim['ad']} bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın."
+            kurulum.append(
+                {
+                    "tur": tur,
+                    "ad": tanim["ad"],
+                    "kuruldu": bool(kayit),
+                    "cumle": cumle,
+                    "takvimle_kurulur": takvimle_kurulur,
+                    # Sağlayıcı izin verdikten sonra yalnız kayıtlı adrese döner. Adres gizli değildir.
+                    "donus_adresi": donus_adresi(kayit.name, b.proje) if kayit and kurabilir else None,
+                }
             )
-            kurulum.append({"tur": tur, "ad": tanim["ad"], "kuruldu": kuruldu, "cumle": cumle})
     return {
         "baglantilar": baglantilar,
         "cumle": "Henüz bağlı hesabınız yok." if bagli == 0 else f"{bagli} hesabınız bağlı.",
         "kurulum": kurulum,
     }
+
+
+def sistem_yoneticisi_mi(kullanici: str) -> bool:
+    return kullanici == "Administrator" or "System Manager" in frappe.get_roles(kullanici)
+
+
+def donus_adresi(uygulama_kaydi: str, proje: str | None) -> str:
+    """Sağlayıcının izin sayfasından döneceği adres. Yönetici bu adresi Google ya da Microsoft'a kaydeder."""
+    return f"{backend_adresi(proje)}{DONUS_UCU}{uygulama_kaydi}"
+
+
+def kisi_baglantisini_kur(b: Baglam, tur: str) -> dict:
+    """Kişi bağlantısını takvim bağlantısının istemcisiyle kurar. Bağlantı zaten kuruluysa hiçbir şey değişmez.
+
+    Gizli anahtar sunucunun içinde bir kayıttan ötekine geçer. Yanıta, denetim kaydına ve günlüğe yazılmaz.
+    `Connected App` kaydını Frappe'de yalnız sistem yöneticisi açabilir. Kural burada da aynıdır.
+    """
+    tanim = _tanim(tur)
+    if tur not in KISI_KAYNAGI:
+        raise tur_gecersiz()
+    if not izinler(b)["ayar_yonetebilir"] or not sistem_yoneticisi_mi(b.kullanici):
+        raise ApiHatasi(403, "yetki-yok", "Bu kurulumu yalnız sistem yöneticisi yapabilir.")
+    if proje_uygulamasi(tur, b.proje):
+        return durumlar(b)
+    kaynak = proje_uygulamasi(KISI_KAYNAGI[tur], b.proje)
+    if not kaynak:
+        ad = TURLER[KISI_KAYNAGI[tur]]["ad"]
+        raise ApiHatasi(409, "baglanti-kurulmadi", f"Önce {ad} bağlantısını kurun.")
+    # Ad sabittir. Böylece sağlayıcıya kaydedilecek dönüş adresi önceden bilinir.
+    kayit_adi = f"crm-{tur}-{b.proje}"
+    kayit = frappe.get_doc("Connected App", kayit_adi) if frappe.db.exists("Connected App", kayit_adi) else frappe.new_doc("Connected App")
+    kayit.update(
+        {
+            "provider_name": f"{tanim['ad']} ({b.proje})",
+            "client_id": kaynak.client_id,
+            "client_secret": kaynak.get_password("client_secret"),
+            "openid_configuration": kaynak.openid_configuration,
+            "authorization_uri": kaynak.authorization_uri,
+            "token_uri": kaynak.token_uri,
+            "userinfo_uri": kaynak.userinfo_uri,
+            "scopes": [{"scope": izin} for izin in KISI_IZINLERI[tur]],
+            "query_parameters": [{"key": p.key, "value": p.value} for p in kaynak.query_parameters],
+        }
+    )
+    if kayit.is_new():
+        kayit.insert(set_name=kayit_adi)
+    else:
+        kayit.save()
+    ayar = frappe.get_doc(AYAR_TABLOSU, b.proje)
+    ayar.set(tanim["alan"], kayit.name)
+    ayar.save(ignore_permissions=True)
+    denetim_yaz(b, "ayar", f"{tanim['ad']} bağlantısını kurdu.")
+    return durumlar(b)
 
 
 def donus_yolunu_denetle(donus_yolu) -> str | None:

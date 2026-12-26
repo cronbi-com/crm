@@ -2072,6 +2072,18 @@ export function useBaglantiEsitle() {
   });
 }
 
+/** Kişi bağlantısını takvimin ayarıyla kurar. Gizli anahtar sunucudan çıkmaz. */
+export function useBaglantiKur() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (tur: BaglantiTuru): Promise<BaglantiListesi> => {
+      const { data } = await api.POST('/crm/baglantilar/{tur}/kur', { params: { path: { tur } } });
+      return dolu(data);
+    },
+    onSuccess: (liste) => istemci.setQueryData(sorguAnahtari.crmBaglantilar(), liste),
+  });
+}
+
 export type RehberKisisi = Sema<'CrmRehberKisisi'>;
 
 /** Rehberde olup CRM'de olmayan kişiler. Sunucu rehberi o anda okur. Bu yüzden yalnız istenince çalışır. */
