@@ -1503,6 +1503,26 @@ export interface paths {
     patch: operations['crmFirsatGuncelle'];
     trace?: never;
   };
+  '/crm/firsatlar/{kod}/komsular': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Listedeki önceki ve sıradaki fırsatı döner.
+     * @description Uç fırsat listesinin arama, filtre ve sıralama değerlerini alır. Sıralama seçilmediyse fırsatlar aşama sırasıyla dizilir. `asama` gelirse geçiş panodaki o sütunda kalır. Fırsat bu listede yoksa `sira` boştur ve sıradaki fırsat listenin ilk fırsatıdır.
+     */
+    get: operations['crmFirsatKomsulari'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/kisiler': {
     parameters: {
       query?: never;
@@ -2413,6 +2433,26 @@ export interface paths {
      * @description Aktarım kaldığı satırdan sürer. Eklenen kayıtlar yeniden eklenmez. Süren ve biten aktarım yeniden başlamaz.
      */
     post: operations['crmIceAktarDevam'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/ice-aktar/isler/{kod}/birak': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Bitmemiş aktarımı bırakır.
+     * @description Dosyanın satırları hemen silinir. Eklenen kayıtlar kalır. Aktarım sürüyorsa sıradaki satırlar eklenmez. Bırakılan aktarım yeniden başlamaz. Biten aktarımda 409 döner.
+     */
+    post: operations['crmIceAktarBirak'];
     delete?: never;
     options?: never;
     head?: never;
@@ -7951,7 +7991,7 @@ export interface components {
       kurum_adi: string;
       /** @description Adayın ya da kişinin e-posta adresi. */
       eposta: string | null;
-      /** @description Adayın ya da kişinin telefonu. */
+      /** @description Adayın ya da kişinin telefonu. Ülke kodu yazılmamış Türkiye numarası "+90" ile tamamlanmış hâliyle gelir. Belirsiz numara dosyadaki yazımıyla gelir. */
       telefon: string | null;
       /**
        * @description Satırın sonucu.
@@ -7973,6 +8013,8 @@ export interface components {
       mukerrer_sayisi: number;
       /** @description Eksik ya da hatalı olduğu için eklenmeyecek satır sayısı. */
       hatali_sayisi: number;
+      /** @description "+90" ile tamamlanan telefon numarası sayısı. Dosyada "0532 …" ya da "532 …" diye yazılan numara tamamlanır. Hatalı satırın numarası sayılmaz. */
+      tamamlanan_telefon_sayisi: number;
       /** @description Sonucu söyleyen cümle. */
       cumle: string;
     };
@@ -8027,10 +8069,10 @@ export interface components {
       /** @description Dosyanın adı. Bilinmiyorsa boş metindir. */
       dosya_adi: string;
       /**
-       * @description Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür. Aktarım kendiliğinden yeniden başlamaz.
+       * @description Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür ya da bırakır. Aktarım kendiliğinden yeniden başlamaz. `birakildi` durumundaki aktarımın satırları silinmiştir.
        * @enum {string}
        */
-      durum: 'bekliyor' | 'suruyor' | 'bitti' | 'durdu';
+      durum: 'bekliyor' | 'suruyor' | 'bitti' | 'durdu' | 'birakildi';
       /** @description Dosyadaki veri satırı sayısı. */
       toplam: number;
       /** @description Biten satır sayısı. */
@@ -8043,7 +8085,7 @@ export interface components {
       mukerrer_sayisi: number;
       /** @description Eksik ya da hatalı olduğu için eklenmeyen satır sayısı. */
       hatali_sayisi: number;
-      /** @description Eklenmeyen ilk 200 satır ve nedeni. */
+      /** @description Eklenmeyen ilk 200 satır ve nedeni. Bırakılan aktarımda boştur. */
       sorunlar: {
         /** @description Satırın dosyadaki sırası. Başlık satırı sayılmaz. */
         sira: number;
@@ -8474,6 +8516,17 @@ export interface components {
       /** @description Adayın listedeki sırası, 1'den başlar. Aday süzgeçten çıktıysa boştur. */
       sira: number | null;
       /** @description Listedeki aday sayısı. */
+      toplam: number;
+    };
+    /** @description Fırsatın listedeki yeri, önceki ve sıradaki fırsat. */
+    CrmFirsatKomsulari: {
+      /** @description Listede bir önceki fırsat. Yoksa boştur. */
+      onceki: components['schemas']['CrmFirsatKomsusu'] | null;
+      /** @description Listede bir sonraki fırsat. Yoksa boştur. */
+      sonraki: components['schemas']['CrmFirsatKomsusu'] | null;
+      /** @description Fırsatın listedeki sırası, 1'den başlar. Fırsat süzgeçten çıktıysa boştur. */
+      sira: number | null;
+      /** @description Listedeki fırsat sayısı. */
       toplam: number;
     };
     /** @description Tek alandan kaydedilen görüşme sonucu. Durum seçildiyse `grup`, `durum` ve `surum` birlikte gelir. */
@@ -9918,6 +9971,12 @@ export interface components {
     /** @description Kaynak kartının verisi. */
     KaynakKartVerisi: {
       kaynaklar: components['schemas']['AsistanKaynagi'][];
+    };
+    CrmFirsatKomsusu: {
+      /** @description Fırsatın kodu. */
+      kod: string;
+      /** @description Fırsatın adı. */
+      ad: string;
     };
     CrmAdayKomsusu: {
       /** @description Adayın kodu. */
@@ -12483,6 +12542,43 @@ export interface operations {
       409: components['responses']['Cakisma'];
     };
   };
+  crmFirsatKomsulari: {
+    parameters: {
+      query?: {
+        /** @description Fırsatın durduğu pano sütunu. */
+        asama?: components['schemas']['CrmAsamaKodu'];
+        /** @description Fırsatın adında ve kurum adında aranan metin. */
+        ara?: string;
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
+      };
+      header?: never;
+      path: {
+        /** @description Fırsatın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmFirsatKomsulari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
   crmKisileriGetir: {
     parameters: {
       query?: {
@@ -14084,6 +14180,34 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarBirak: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Aktarımın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmDisaAktar: {

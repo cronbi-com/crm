@@ -237,6 +237,15 @@
     "yer": "Listede {{sira}}. aday. Toplam {{toplam}} aday var.",
     "listedeDegil": "Bu aday seçtiğiniz listede yok."
   },
+  "firsatGecisi": {
+    "etiket": "Fırsatlar arasında geçiş",
+    "onceki": "Önceki fırsat",
+    "sonraki": "Sıradaki fırsat",
+    "oncekiAdi": "Önceki fırsat: {{ad}}",
+    "sonrakiAdi": "Sıradaki fırsat: {{ad}}",
+    "yer": "Listede {{sira}}. fırsat. Toplam {{toplam}} fırsat var.",
+    "listedeDegil": "Bu fırsat seçtiğiniz listede yok."
+  },
   "durumGrubu": {
     "etiket": "{{grup}}: {{durum}}",
     "yol": "Müşterinin yolu",
@@ -1385,11 +1394,17 @@
       "sorunlar": "Eklenmeyen satırlar",
       "fazlaSorun": "Eklenmeyen ilk {{sayi}} satır görünüyor.",
       "devam": "Aktarıma devam edin",
+      "birak": "Aktarımı bırakın",
+      "birakBaslik": "Aktarımı bırakmak istiyor musunuz?",
+      "birakAciklama": "Dosyanın satırları hemen silinir. Eklenen kayıtlar kalır. Bu aktarımı sonra sürdüremezsiniz.",
+      "birakOnayla": "Evet, aktarımı bırakın",
+      "birakVazgec": "Vazgeçin",
       "durum": {
         "bekliyor": "Sırada bekliyor",
         "suruyor": "Sürüyor",
         "bitti": "Bitti",
-        "durdu": "Yarıda kaldı"
+        "durdu": "Yarıda kaldı",
+        "birakildi": "Bırakıldı"
       }
     },
     "okunamadi": "Dosya okunamadı. Lütfen başka bir dosya seçin.",
@@ -1397,6 +1412,7 @@
     "yeni": "{{sayi}} aday eklenecek.",
     "mukerrer": "{{sayi}} satırın benzeri var. Bu satırlar eklenmeyecek.",
     "hatali": "{{sayi}} satır eksik ya da hatalı. Bu satırlar eklenmeyecek.",
+    "tamamlananTelefon": "{{sayi}} telefon numarasını +90 ile tamamladık.",
     "satirlar": "Dosyanın satırları",
     "kalanlar": "Kalan {{sayi}} satırı gösterin",
     "satir": "{{sira}}. satır",

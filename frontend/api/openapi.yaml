@@ -230,6 +230,8 @@ paths:
     $ref: ./paths/crm.yaml#/firsatlar
   /crm/firsatlar/{kod}:
     $ref: ./paths/crm.yaml#/firsat
+  /crm/firsatlar/{kod}/komsular:
+    $ref: ./paths/crm.yaml#/firsat_komsulari
   /crm/kisiler:
     $ref: ./paths/crm.yaml#/kisiler
   /crm/kisiler/{kod}:
@@ -318,6 +320,8 @@ paths:
     $ref: ./paths/crm.yaml#/ice_aktar_isi
   /crm/ice-aktar/isler/{kod}/devam:
     $ref: ./paths/crm.yaml#/ice_aktar_devam
+  /crm/ice-aktar/isler/{kod}/birak:
+    $ref: ./paths/crm.yaml#/ice_aktar_birak
   /crm/disa-aktar:
     $ref: ./paths/crm.yaml#/disa_aktar
   /crm/destek/talepler:
@@ -1263,6 +1267,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmKullaniciDaveti
     CrmAdayKomsulari:
       $ref: ./schemas/crm.yaml#/CrmAdayKomsulari
+    CrmFirsatKomsulari:
+      $ref: ./schemas/crm.yaml#/CrmFirsatKomsulari
     CrmGorusmeSonucu:
       $ref: ./schemas/crm.yaml#/CrmGorusmeSonucu
     CrmRandevuBilgisi:

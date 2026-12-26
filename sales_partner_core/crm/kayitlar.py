@@ -33,6 +33,7 @@ from sales_partner_core.crm.sabitler import (
     TABLOLAR,
 )
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
+from sales_partner_core.crm.telefon import numara_anahtari
 from sales_partner_core.crm.yetki import yazma_izni
 
 GOREV_DURUMLARI = ("acik", "tamamlandi")
@@ -516,12 +517,14 @@ def durum_onerileri(d: Depo, a: dict) -> list[dict]:
 
 def aday_onerileri(d: Depo, a: dict, satir: dict) -> list[dict]:
     """Öneriyi kural üretir. Yapay zekâ kullanılmaz."""
+    from sales_partner_core.crm import aday_durumu
+
     if a["durum"] in ("kayip", "donustu"):
         return []
     oneriler = [*geciken_onerisi(d, "aday", a["kod"]), *durum_onerileri(d, a)]
     if a["durum"] == "yeni" and satir["son_temas_tarihi"] is None:
         oneriler.append(
-            {"kimlik": "ilk-arama", "metin": "Adayı bugün arayın.", "neden": "Bu adayla henüz görüşmediniz."}
+            {"kimlik": "ilk-arama", "metin": aday_durumu.ilk_arama_metni(d, a), "neden": "Bu adayla henüz görüşmediniz."}
         )
     if a["durum"] == "uygun":
         oneriler.append(
@@ -916,14 +919,14 @@ def benzer_kayitlar(d: Depo, alanlar: dict, haric: str | None = None) -> list[di
     `haric` düzenlenen adayın kodudur. Aday kendisine benzemez.
     """
     eposta = eposta_anahtari(metin(alanlar.get("eposta")))
-    telefon = sade(metin(alanlar.get("telefon")))
+    telefon = numara_anahtari(metin(alanlar.get("telefon")))
     kurum = sade(metin(alanlar.get("kurum_adi")))
     ad_ve_kurum = f"{sade(metin(alanlar.get('ad')))}|{kurum}" if kurum else None
     if not (eposta or telefon or ad_ve_kurum):
         return []
 
     def uyar(k: dict) -> bool:
-        return bool((eposta and eposta_anahtari(k["eposta"]) == eposta) or (telefon and sade(k["telefon"]) == telefon))
+        return bool((eposta and eposta_anahtari(k["eposta"]) == eposta) or (telefon and numara_anahtari(k["telefon"]) == telefon))
 
     adaylar = [
         {

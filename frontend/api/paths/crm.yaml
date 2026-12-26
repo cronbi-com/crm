@@ -2303,6 +2303,43 @@ ice_aktar_devam:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ice_aktar_birak:
+  post:
+    operationId: crmIceAktarBirak
+    tags:
+      - crm
+    summary: Bitmemiş aktarımı bırakır.
+    description: >-
+      Dosyanın satırları hemen silinir. Eklenen kayıtlar kalır. Aktarım sürüyorsa sıradaki satırlar
+      eklenmez. Bırakılan aktarım yeniden başlamaz. Biten aktarımda 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Aktarımın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIsi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 ekler:
   get:
     operationId: crmEkleriGetir
@@ -3693,6 +3730,56 @@ aday_komsulari:
           application/json:
             schema:
               $ref: ../openapi.yaml#/components/schemas/CrmAdayKomsulari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+firsat_komsulari:
+  get:
+    operationId: crmFirsatKomsulari
+    tags:
+      - crm
+    summary: Listedeki önceki ve sıradaki fırsatı döner.
+    description: >-
+      Uç fırsat listesinin arama, filtre ve sıralama değerlerini alır. Sıralama seçilmediyse
+      fırsatlar aşama sırasıyla dizilir. `asama` gelirse geçiş panodaki o sütunda kalır. Fırsat bu
+      listede yoksa `sira` boştur ve sıradaki fırsat listenin ilk fırsatıdır.
+    security:
+      - frappeOturumu: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Fırsatın kodu.
+        schema:
+          type: string
+      - name: asama
+        in: query
+        description: Fırsatın durduğu pano sütunu.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmAsamaKodu
+      - name: ara
+        in: query
+        description: Fırsatın adında ve kurum adında aranan metin.
+        schema:
+          type: string
+          maxLength: 80
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - $ref: ../openapi.yaml#/components/parameters/CrmSirala
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmFirsatKomsulari
       '400':
         $ref: ../openapi.yaml#/components/responses/GecersizIstek
       '401':

@@ -2,6 +2,7 @@
  * Adayın durum gruplarının kuralları. Sunucudaki `crm/durum_gruplari.py` dosyasıyla aynıdır.
  * Grupların içeriği `veri/durumGruplari.json` dosyasındadır. O dosya sunucudaki dosyanın kopyasıdır.
  */
+import { haftaGunluTarih } from './bicim';
 import type { Sema } from './tipler';
 import dosya from './veri/durumGruplari.json';
 
@@ -201,6 +202,10 @@ export function ilkIsGunu(tarih: string): string {
   const gun = new Date(`${tarih}T00:00:00Z`).getUTCDay();
   return gun === 0 || gun === 6 ? sonrakiIsGunu(tarih) : tarih;
 }
+
+/** İlk arama önerisinin cümlesi. Cümle önerilen günü yazar. */
+export const ilkAramaMetni = (gun: string, bugun: string) =>
+  gun === bugun ? 'Adayı bugün arayın.' : `Adayı ${haftaGunluTarih(gun)} günü arayın.`;
 
 /** Verilen günden sonraki ilk iş günü. Cumartesi ve pazar atlanır. */
 export function sonrakiIsGunu(tarih: string): string {

@@ -4,6 +4,8 @@ Kabul cümlesi: Temsilci aramanın sonucunu, notunu ve sonraki takip gününü t
 Geçmişe tek olay yazılır. Eski takip görevi kapanır. Yanlış bilgi gelirse hiçbir şey yazılmaz.
 """
 
+from unittest.mock import patch
+
 import frappe
 
 from sales_partner_core import sinama
@@ -112,6 +114,20 @@ class TestSistemOnerileri(SonucTesti):
         sonra = self.kaydet(kod=kod, takip_tarihi=BUGUN)
         self.assertEqual(self.durum_gorevleri(kod), [("Müşteriyi arayın.", BUGUN, "Todo")])
         self.assertIsNone(sonra["takip_onerileri"]["ilk_arama"])
+
+    def test_ilk_arama_cumlesi_onerilen_gunle_aynidir(self):
+        def cumle(yanit):
+            return next(o["metin"] for o in yanit["oneriler"] if o["kimlik"] == "ilk-arama")
+
+        kod = self.yeni_aday()["aday"]["kod"]
+        self.assertEqual(cumle(self.aday(kod)), "Adayı bugün arayın.")
+        # 21 Kasım 2026 cumartesidir. Önerilen gün pazartesidir ve cümle aynı günü yazar.
+        with patch("sales_partner_core.crm.depo.bugun", lambda: "2026-11-21"):
+            hafta_sonu = self.aday(kod)
+            self.assertEqual(hafta_sonu["takip_onerileri"]["ilk_arama"], "2026-11-23")
+            self.assertEqual(cumle(hafta_sonu), "Adayı 23 Kasım 2026 Pazartesi günü arayın.")
+        # Kullanıcı başka gün seçerse cümle seçilen günü yazar.
+        self.assertEqual(cumle(self.kaydet(kod=kod, takip_tarihi="2026-11-20")), "Adayı 20 Kasım 2026 Cuma günü arayın.")
 
     def test_aranmis_ya_da_gorevi_olan_adaya_ilk_arama_onerilmez(self):
         self.assertIsNone(self.aday()["takip_onerileri"]["ilk_arama"])

@@ -2989,13 +2989,14 @@ CrmIceAktarmaIsi:
     durum:
       type: string
       description: >-
-        Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür. Aktarım kendiliğinden
-        yeniden başlamaz.
+        Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür ya da bırakır. Aktarım
+        kendiliğinden yeniden başlamaz. `birakildi` durumundaki aktarımın satırları silinmiştir.
       enum:
         - bekliyor
         - suruyor
         - bitti
         - durdu
+        - birakildi
     toplam:
       type: integer
       description: Dosyadaki veri satırı sayısı.
@@ -3018,7 +3019,7 @@ CrmIceAktarmaIsi:
       description: Eksik ya da hatalı olduğu için eklenmeyen satır sayısı.
     sorunlar:
       type: array
-      description: Eklenmeyen ilk 200 satır ve nedeni.
+      description: Eklenmeyen ilk 200 satır ve nedeni. Bırakılan aktarımda boştur.
       items:
         type: object
         required:
@@ -3096,7 +3097,9 @@ CrmIceAktarmaSatiri:
       oneOf:
         - type: string
         - type: 'null'
-      description: Adayın ya da kişinin telefonu.
+      description: >-
+        Adayın ya da kişinin telefonu. Ülke kodu yazılmamış Türkiye numarası "+90" ile tamamlanmış
+        hâliyle gelir. Belirsiz numara dosyadaki yazımıyla gelir.
     durum:
       type: string
       description: Satırın sonucu.
@@ -3122,6 +3125,7 @@ CrmIceAktarmaOnizleme:
     - yeni_sayisi
     - mukerrer_sayisi
     - hatali_sayisi
+    - tamamlanan_telefon_sayisi
     - cumle
   properties:
     satirlar:
@@ -3138,6 +3142,11 @@ CrmIceAktarmaOnizleme:
     hatali_sayisi:
       type: integer
       description: Eksik ya da hatalı olduğu için eklenmeyecek satır sayısı.
+    tamamlanan_telefon_sayisi:
+      type: integer
+      description: >-
+        "+90" ile tamamlanan telefon numarası sayısı. Dosyada "0532 …" ya da "532 …" diye yazılan
+        numara tamamlanır. Hatalı satırın numarası sayılmaz.
     cumle:
       type: string
       description: Sonucu söyleyen cümle.
@@ -4514,6 +4523,45 @@ CrmAdayKomsulari:
     toplam:
       type: integer
       description: Listedeki aday sayısı.
+CrmFirsatKomsusu:
+  type: object
+  required:
+    - kod
+    - ad
+  properties:
+    kod:
+      type: string
+      description: Fırsatın kodu.
+    ad:
+      type: string
+      description: Fırsatın adı.
+CrmFirsatKomsulari:
+  type: object
+  description: Fırsatın listedeki yeri, önceki ve sıradaki fırsat.
+  required:
+    - onceki
+    - sonraki
+    - sira
+    - toplam
+  properties:
+    onceki:
+      description: Listede bir önceki fırsat. Yoksa boştur.
+      oneOf:
+        - $ref: '#/CrmFirsatKomsusu'
+        - type: 'null'
+    sonraki:
+      description: Listede bir sonraki fırsat. Yoksa boştur.
+      oneOf:
+        - $ref: '#/CrmFirsatKomsusu'
+        - type: 'null'
+    sira:
+      type:
+        - integer
+        - 'null'
+      description: Fırsatın listedeki sırası, 1'den başlar. Fırsat süzgeçten çıktıysa boştur.
+    toplam:
+      type: integer
+      description: Listedeki fırsat sayısı.
 CrmGorusmeSonucu:
   type: object
   description: >-

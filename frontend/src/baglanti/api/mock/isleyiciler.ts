@@ -28,6 +28,7 @@ import { crmEkIsleyicileri } from './crmEkler';
 import { crmOzelAlanIsleyicileri } from './crmOzelAlan';
 import { crmEpostaIsleyicileri } from './crmEposta';
 import { crmTeklifIsleyicileri } from './crmTeklif';
+import { crmFirsatSirasiIsleyicileri } from './crmFirsatSirasi';
 import { crmGorusmeSonucuIsleyicileri } from './crmGorusmeSonucu';
 import { crmRandevuBaglantisiIsleyicileri } from './crmRandevuBaglantisi';
 import { crmTeklifBaglantisiIsleyicileri } from './crmTeklifBaglantisi';
@@ -101,6 +102,7 @@ export const isleyiciler: HttpHandler[] = [
   ...crmTeklifIsleyicileri,
   ...crmUrunIsleyicileri,
   ...crmTeklifBaglantisiIsleyicileri,
+  ...crmFirsatSirasiIsleyicileri,
   ...crmGorusmeSonucuIsleyicileri,
   ...crmTeklifIslemiIsleyicileri,
   ...crmRandevuBaglantisiIsleyicileri,

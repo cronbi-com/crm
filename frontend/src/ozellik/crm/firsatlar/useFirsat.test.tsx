@@ -50,7 +50,7 @@ describe('useFirsatPanosu', () => {
     expect(gorusme?.sayiCumlesi).toBe('Bu aşamada 2 fırsat var.');
     expect(gorusme?.kartlar.map((k) => k.kod)).toEqual(['FRS-0002', 'FRS-0006']);
     expect(gorusme?.kartlar[0]?.kurumAdi).toBe('Demirtaş Lojistik');
-    expect(gorusme?.kartlar[0]?.adres).toBe('/crm/firsatlar/FRS-0002');
+    expect(gorusme?.kartlar[0]?.adres).toBe('/crm/firsatlar/FRS-0002?sutun=gorusme');
   });
 
   it('yönetim ekibine projenin fırsatlarını söyler', async () => {

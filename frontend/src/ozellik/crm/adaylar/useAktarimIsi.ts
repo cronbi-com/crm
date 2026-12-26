@@ -13,6 +13,7 @@ import { hataMesaji } from '../ortak/model';
 import {
   crmYenile,
   useAktarimBaslat,
+  useAktarimBirak,
   useAktarimDevam,
   useAktarimIsiSorgusu,
   useAktarimIsleri,
@@ -26,6 +27,7 @@ const ETIKET: Record<AktarimIsi['durum'], EtiketDurumu> = {
   suruyor: 'bekliyor',
   bitti: 'onayli',
   durdu: 'iptal',
+  birakildi: 'iptal',
 };
 
 export function useAktarimIsi(liste: IceAktarmaListesi) {
@@ -34,11 +36,15 @@ export function useAktarimIsi(liste: IceAktarmaListesi) {
   const isler = useAktarimIsleri(liste);
   const baslat = useAktarimBaslat();
   const devam = useAktarimDevam();
+  const birak = useAktarimBirak();
+  const [birakmaSorusu, setBirakmaSorusu] = useState(false);
   const [baslatilan, setBaslatilan] = useState<string | null>(null);
   const son = isler.data?.[0] ?? null;
-  const kod = baslatilan ?? (son && son.durum !== 'bitti' ? son.kod : null);
+  const kod =
+    baslatilan ?? (son && son.durum !== 'bitti' && son.durum !== 'birakildi' ? son.kod : null);
   const izlenen = useAktarimIsiSorgusu(kod);
   const is = (kod ? izlenen.data : null) ?? son;
+  const bitmemis = is !== null && is.durum !== 'bitti' && is.durum !== 'birakildi';
   const bitti = Boolean(kod) && izlenen.data?.durum === 'bitti';
 
   // Aktarım bitince listeler yeni kayıtları gösterir.
@@ -57,6 +63,8 @@ export function useAktarimIsi(liste: IceAktarmaListesi) {
         return t('crm:aktarim.is.durum.bitti');
       case 'durdu':
         return t('crm:aktarim.is.durum.durdu');
+      case 'birakildi':
+        return t('crm:aktarim.is.durum.birakildi');
     }
   }
 
@@ -103,6 +111,7 @@ export function useAktarimIsi(liste: IceAktarmaListesi) {
               : null,
           durdu: is.durum === 'durdu',
           bitti: is.durum === 'bitti',
+          birakildi: is.durum === 'birakildi',
         }
       : null,
     /** Kullanıcı bu ziyarette yeni bir aktarım başlattıysa doğrudur. */
@@ -112,10 +121,29 @@ export function useAktarimIsi(liste: IceAktarmaListesi) {
     },
     baslatiliyor: baslat.isPending,
     devamEt: () => {
-      if (is && !devam.isPending) devam.mutate(is.kod);
+      if (is && !devam.isPending && !birak.isPending) devam.mutate(is.kod);
     },
     devamBekliyor: devam.isPending,
-    hata: devam.isError ? (hataMesaji(devam.error) ?? t('crm:durum.islemHatasi')) : null,
+    /** Kullanıcı bırakmadan önce ne olacağını okur ve onaylar. */
+    birakmaSorusu: birakmaSorusu && bitmemis,
+    birakmayiSor: () => setBirakmaSorusu(true),
+    vazgec: () => setBirakmaSorusu(false),
+    birak: async () => {
+      if (!is || birak.isPending) return;
+      try {
+        const birakilan = await birak.mutateAsync(is.kod);
+        // Sonuç sayfanın başında kalır. Kullanıcı yeni dosyayı altında seçer.
+        setBaslatilan(birakilan.kod);
+      } catch {
+        // Hata cümlesi ekranda yazar.
+      }
+      setBirakmaSorusu(false);
+    },
+    birakmaBekliyor: birak.isPending,
+    hata:
+      devam.isError || birak.isError
+        ? (hataMesaji(birak.error ?? devam.error) ?? t('crm:durum.islemHatasi'))
+        : null,
   };
 }
 

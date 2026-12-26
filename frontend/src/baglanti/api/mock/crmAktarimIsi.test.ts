@@ -4,7 +4,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { api } from '@/baglanti/api';
-import { crmSifirla } from './crm';
+import { crmDeposu, crmSifirla } from './crm';
 import { oturumDurumunuSifirla } from './oturumDurumu';
 import { ornekRolSec } from './oturumSecimi';
 import { sunucu } from './sunucu';
@@ -69,6 +69,44 @@ describe('içe aktarma sütunları ve işleri', () => {
     ornekRolSec('muhasebe');
     await expect(oku()).rejects.toMatchObject({ durum: 403 });
   }, 20_000);
+
+  it('bırakılan aktarımın satırlarını siler, eklenen kayıtları bırakır', async () => {
+    ornekRolSec('ortak');
+    const { data } = await api.POST('/crm/ice-aktar/isler', { body: govde(3) });
+    const params = { path: { kod: data?.kod ?? '' } };
+    const birak = () => api.POST('/crm/ice-aktar/isler/{kod}/birak', { params });
+    ornekRolSec('sahip');
+    await expect(birak()).rejects.toMatchObject({ kod: 'aktarim-yok' });
+    ornekRolSec('muhasebe');
+    await expect(birak()).rejects.toMatchObject({ durum: 403 });
+    ornekRolSec('ortak');
+    const [kaydi] = crmDeposu().aktarimlar;
+    if (!kaydi) throw new Error('Aktarım başlamadı.');
+    kaydi.eklenen = 2;
+    expect((await birak()).data).toMatchObject({
+      durum: 'birakildi',
+      cumle: 'Aktarımı bıraktınız. Eklediğiniz 2 aday duruyor. Dosyanın satırları silindi.',
+      sorunlar: [],
+    });
+    expect(kaydi.govde).toEqual({});
+    // Bırakılan aktarım sürmez. Kullanıcı aynı dosyayı yeniden yollayabilir.
+    const devam = await api.POST('/crm/ice-aktar/isler/{kod}/devam', { params });
+    expect(devam.data?.durum).toBe('birakildi');
+    const yeni = await api.POST('/crm/ice-aktar/isler', { body: govde(3) });
+    expect(yeni.data?.kod).not.toBe(data?.kod);
+  });
+
+  it('biten aktarım bırakılmaz', async () => {
+    ornekRolSec('ortak');
+    const { data } = await api.POST('/crm/ice-aktar/isler', { body: govde(1) });
+    const params = { path: { kod: data?.kod ?? '' } };
+    await api.GET('/crm/ice-aktar/isler/{kod}', { params });
+    await api.GET('/crm/ice-aktar/isler/{kod}', { params });
+    await expect(api.POST('/crm/ice-aktar/isler/{kod}/birak', { params })).rejects.toMatchObject({
+      durum: 409,
+      kod: 'aktarim-bitti',
+    });
+  });
 
   it('yanlış eşlemeyi reddeder', async () => {
     ornekRolSec('ortak');
