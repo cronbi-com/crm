@@ -1445,13 +1445,13 @@ class TestEpostaGonderimi(EpostaTesti):
     def test_tanitim_kuyruga_alinir_gecmise_yazilir_ve_ayni_anahtarla_iki_kez_gitmez(self):
         ilk = eposta.gonder(self.b, tanitim("ADY-0001"), "deneme-1")
         self.assertTrue(ilk["kod"].startswith("EPG-"))
-        self.assertEqual([ilk["durum"], ilk["cumle"]], ["kuyrukta", "E-postayı gönderim kuyruğuna aldık."])
+        self.assertEqual([ilk["durum"], ilk["cumle"]], ["kuyrukta", "E-posta gönderim sırasında bekliyor."])
         self.assertRegex(ilk["zaman"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$")
         ikinci = eposta.gonder(self.b, tanitim("ADY-0001"), "deneme-1")
         self.assertEqual(ikinci["kod"], ilk["kod"])
         aday = kayitlar.aday_getir(self.b, "ADY-0001")
         epostalar = [h for h in aday["hareketler"] if h["tur"] == "eposta"]
-        self.assertEqual([h["cumle"] for h in epostalar], ["E-posta gönderdiniz."])
+        self.assertEqual([h["cumle"] for h in epostalar], ["E-postanız gönderim sırasında bekliyor."])
         self.assertEqual(epostalar[0]["ozet"], "Müşterilerinizin SGK teşvikleri tek panelde")
         # E-posta Frappe'nin kuyruğundadır. Gerçek e-posta gönderilmez.
         frappe.set_user("Administrator")
@@ -1479,15 +1479,19 @@ class TestEpostaGonderimi(EpostaTesti):
         self.assertEqual(kayit.iletisim_kaydi, iletisim.name)
         self.assertIn("Sayın Ayşe Korkmaz,", iletisim.content)
 
-    def test_taslak_teklif_gonderilince_gonderildi_olur_ve_pdf_eklenir(self):
+    def test_teklif_epostasina_pdf_eklenir_ve_teklif_gidince_gonderildi_olur(self):
         alanlar = {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0001", "miktar": 1}]}
         yeni = teklif.teklif_ekle(self.b, {"firsat_kodu": "FRS-0001", "alanlar": alanlar})
         self.assertEqual(yeni["durum"], "taslak")
         sonuc = eposta.gonder(self.b, teklif_postasi(yeni["kod"]))
         self.assertEqual(sonuc["durum"], "kuyrukta")
-        self.assertEqual(teklif.teklif_getir(self.b, yeni["kod"])["durum"], "gonderildi")
+        self.assertEqual(teklif.teklif_getir(self.b, yeni["kod"])["durum"], "taslak")
         frappe.set_user("Administrator")
         kayit = frappe.get_doc("SP Eposta Gonderimi", sonuc["kod"])
+        frappe.db.set_value("Email Queue", kayit.kuyruk_kaydi, "status", "Sent")
+        self.ol(ORTAK)
+        self.assertEqual(teklif.teklif_getir(self.b, yeni["kod"])["durum"], "gonderildi")
+        frappe.set_user("Administrator")
         # Frappe eki e-postanın MIME gövdesine koyar. PDF base64 olarak yazılır ve "JVBERi0" ile başlar.
         mesaj = frappe.db.get_value("Email Queue", kayit.kuyruk_kaydi, "message")
         self.assertIn(f'filename="Teklif-{yeni["kod"]}.pdf"', mesaj)
@@ -1567,7 +1571,7 @@ class TestEpostaGonderimi(EpostaTesti):
         self.assertEqual(ek["sayfa"], 4)
         self.assertIn("/Roboto-Regular", ek["gomulu"])
         kayit = frappe.get_doc("SP Eposta Gonderimi", sonuc["kod"])
-        self.assertEqual([kayit.durum, kayit.saglayici_kimligi], ["kuyrukta", "20261118.1@mg.ornek.test"])
+        self.assertEqual([kayit.durum, kayit.saglayici_kimligi], ["gonderildi", "20261118.1@mg.ornek.test"])
         self.assertEqual(frappe.db.count("Email Queue", {"reference_name": kayit.belge_adi}), 0)
 
     def test_mailgun_istegi_reddedilirse_gonderim_hata_olur(self):
@@ -1968,7 +1972,7 @@ class TestMailgunBildirimi(EpostaTesti):
         kalici = imzali_bildirim(hata_olayi, frappe.generate_hash(length=20))
         self.assertEqual(eposta.mailgun_olayini_isle(kalici), (200, {"durum": "tamam"}))
         frappe.set_user("Administrator")
-        self.assertEqual(frappe.db.get_value("SP Eposta Gonderimi", ilk["kod"], "durum"), "gonderildi")
+        self.assertEqual(frappe.db.get_value("SP Eposta Gonderimi", ilk["kod"], "durum"), "teslim")
         self.assertEqual(
             frappe.db.get_value("SP Eposta Gonderimi", ikinci["kod"], ["durum", "hata"]), ("hata", "bounce")
         )

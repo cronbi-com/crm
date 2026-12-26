@@ -1305,7 +1305,31 @@ Projenin tasarımı projenin `eposta.json` dosyasındadır. `renk` ve `tasarim` 
 E-postanın öteki kuralları şunlardır:
 
 - Teklif e-postasına `Teklif-<kod>.pdf` dosyası eklenir. Aynı dosyayı `GET /crm/teklifler/{kod}/pdf` de verir.
-- Taslak teklif e-postası kuyruğa girince teklifin durumu "gonderildi" olur.
+- Taslak teklifin durumu e-posta gerçekten gidince "gonderildi" olur. E-posta sırada beklerken teklif taslak kalır.
+
+Gönderimin sonucunu `crm/eposta_sonucu.py` dosyası yazar:
+
+| Durum | Ekrandaki ad | Ne zaman yazılır? |
+|---|---|---|
+| `kuyrukta` | Gönderim sırasında | E-posta sıraya girince. |
+| `gonderildi` | Gönderildi | E-posta hizmeti e-postayı alınca. |
+| `teslim` | Teslim edildi | Mailgun'ın imzalı teslim bildirimi gelince. |
+| `hata` | Gönderilemedi | E-posta gitmeyince ya da ulaşmayınca. Neden ve sonraki adım da yazar. |
+
+- Zamanlanmış iş yoktur. Sunucu sonucu, kayıt ya da gönderim okunurken Frappe kuyruğundan alır.
+- Frappe kuyruğu teslim bilgisi vermez. Bu yolda "Teslim edildi" hiç yazmaz.
+- Geçmişteki "eposta" olayı ve adayın e-posta durumu e-posta gidince yazılır.
+- Yeniden gönderme aynı gönderim kaydını kullanır. Yalnız `hata` durumundaki gönderim yeniden gider.
+- E-postanın gittiği belli değilse sunucu yeniden göndermez. Kullanıcı önce müşteriye sorar.
+- Önizleme `marka` alanında markanın adını verir. Ekran bu adı göndermeden önceki özette yazar.
+- `metinler` alanındaki `imza:ad`, `imza:unvan`, `imza:telefon` ve `imza:eposta` anahtarları yalnız o e-postanın imzasını değiştirir. Kayıtlı imza aynı kalır.
+
+Teklif kararının düzeltmesi `crm/teklif_karari.py` dosyasındadır:
+
+- Kararı sahip, operasyon ve muhasebe düzeltir. Gerekçe zorunludur.
+- Müşterinin web sayfasından verdiği onay düzeltilmez. Fırsatı kapanan teklifin kararı da düzeltilmez.
+- Eski karar ve gerekçe fırsatın geçmişinde ve denetim kaydında kalır.
+- Düzeltme fırsatın tutarını ve aşamasını değiştirmez.
 
 Teklif belgesini `crm/teklif_belgesi.py` dosyası üretir. Belge dikey A4 sayfalardan oluşur. Dört bölümü vardır:
 
@@ -1500,6 +1524,9 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `GET`, `POST /crm/urunler` ve `PATCH /crm/urunler/{kod}` | `crm/urun.py` | Projenin ürün kataloğu. Projedeki herkes okur. Sahip ve operasyon ekler, düzenler, kapatır ve açar. |
 | `POST`, `DELETE /crm/teklifler/{kod}/baglanti` | `crm/teklif_baglantisi.py` | Teklifin web bağlantısını oluşturur ve iptal eder. |
 | `PUT /crm/teklifler/{kod}` | `crm/teklif_islemleri.py` | Taslak teklifi düzenler. |
+| `GET /crm/eposta/gonderimler/{kod}` | `crm/eposta_sonucu.py` | Gönderimin son durumunu okur. |
+| `POST /crm/eposta/gonderimler/{kod}/yeniden-gonder` | `crm/eposta_sonucu.py` | Gitmeyen e-postayı aynı kayıtla yeniden gönderir. |
+| `POST /crm/teklifler/{kod}/karar-duzelt` | `crm/teklif_karari.py` | Kabul ya da ret kararını gerekçeyle düzeltir. |
 | `POST /crm/teklifler/{kod}/firsata-isle` | `crm/teklif_islemleri.py` | Kabul edilen teklifle fırsatın tutarını ve aşamasını birlikte yazar. |
 | `GET /teklif-baglantisi/{belirtec}` ve `POST /teklif-baglantisi/{belirtec}/onay` | `crm/teklif_onayi.py` | Uygulamanın kendi önizleme sayfası teklif belgesini okur ve onay adımını dener. |
 | `GET /teklif/{belirtec}` | `crm/teklif_onayi.py` | Müşteri teklif belgesini oturum açmadan sayfa olarak görür. |

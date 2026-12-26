@@ -24,6 +24,7 @@ from sales_partner_core.crm import (
     destek,
     ekler,
     eposta,
+    eposta_sonucu,
     gorunum,
     is_cizelgesi,
     kayitlar,
@@ -39,6 +40,7 @@ from sales_partner_core.crm import (
     teklif,
     teklif_baglantisi,
     teklif_islemleri,
+    teklif_karari,
     teklif_onayi,
     temsilci_raporu,
     urun,
@@ -486,6 +488,7 @@ YOLLAR = [
     ("PATCH", rf"crm/teklifler/{KOD}", uc(teklif.teklif_guncelle, govdeli=True)),
     ("PUT", rf"crm/teklifler/{KOD}", uc(teklif_islemleri.teklif_duzenle, govdeli=True)),
     ("POST", rf"crm/teklifler/{KOD}/firsata-isle", uc(teklif_islemleri.firsata_isle, govdeli=True)),
+    ("POST", rf"crm/teklifler/{KOD}/karar-duzelt", uc(teklif_karari.karari_duzelt, govdeli=True)),
     ("GET", rf"crm/teklifler/{KOD}/pdf", teklif_pdf),
     # Teklifin web bağlantısı. Açık uç oturum istemez. Müşteri bağlantıyı tarayıcısında açar.
     ("POST", rf"crm/teklifler/{KOD}/baglanti", uc(teklif_baglantisi.baglanti_olustur)),
@@ -502,6 +505,9 @@ YOLLAR = [
     ("GET", r"crm/eposta/secenekler", uc(eposta.secenekler)),
     ("POST", r"crm/eposta/onizle", uc(eposta.onizle, govdeli=True)),
     ("POST", r"crm/eposta/gonder", eposta_gonder),
+    # Gönderimin gerçek sonucu ve gitmeyen e-postayı yeniden gönderme.
+    ("GET", rf"crm/eposta/gonderimler/{KOD}", uc(eposta_sonucu.gonderim_getir)),
+    ("POST", rf"crm/eposta/gonderimler/{KOD}/yeniden-gonder", uc(eposta_sonucu.yeniden_gonder)),
     # Taslak kullanıcıya ve kayda özeldir. Ekran her değişiklikten sonra kaydeder.
     ("GET", r"crm/eposta/taslak", uc(eposta.taslak_getir, sorgu=("tur", "kayit_turu", "kayit_kodu", "teklif_kodu"))),
     ("PUT", r"crm/eposta/taslak", uc(eposta.taslak_yaz, govdeli=True)),

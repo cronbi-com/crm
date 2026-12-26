@@ -16,7 +16,7 @@ import re
 import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
-from sales_partner_core.crm import bildirim, denetim
+from sales_partner_core.crm import bildirim, denetim, eposta_sonucu, teklif_karari
 from sales_partner_core.crm.depo import Depo, gun
 from sales_partner_core.crm.kayitlar import acik_mi, gorunen_ad, hareket_yaz, nesne, surum_eski
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI, PARA_BIRIMLERI, TEKLIF_DURUM_ADLARI, TEKLIF_GECISLERI
@@ -223,6 +223,8 @@ def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
         return []
     kalemler = kalemleri_oku([s.name for s in satirlar])
     baglantilar = gecerli_baglantilar([s.name for s in satirlar], d.b.proje)
+    kararlar = teklif_karari.karar_bilgileri(d, satirlar, {ad for ad, f in firsatlar.items() if not acik_mi(d, f)})
+    gonderimler = eposta_sonucu.tekliflerin_gonderimleri(list({s.firsat for s in satirlar}), [s.name for s in satirlar])
     acik_urun_kodlari = {u["kod"] for u in acik_urunler(d.b.proje)}
     sonuc = []
     for s in satirlar:
@@ -249,6 +251,10 @@ def _teklifler(d: Depo, suzgec: dict | None = None) -> list[dict]:
                 "firsat_onerisi": firsat_onerisi(s, firsat, firsat_acik, hesap),
                 # Teklifin geçerli web bağlantısı. İptal edilen ve süresi dolan bağlantıda boştur.
                 "baglanti": _disari(baglanti) if baglanti else None,
+                # Teklifin son e-postasının gerçek sonucu. E-posta hiç hazırlanmadıysa boştur.
+                "eposta_gonderimi": gonderimler.get(s.name),
+                # Yanlış kararın kim tarafından, hangi koşulda düzeltileceği ve kararların geçmişi.
+                **kararlar[s.name],
                 "surum": str(s.modified),
             }
         )
@@ -293,7 +299,15 @@ def teklif_bul(d: Depo, kod) -> dict | None:
 
 
 def teklif_getir(b: Baglam, kod: str) -> dict:
-    return _teklif(Depo(b), kod)
+    from sales_partner_core.crm import eposta
+
+    d = Depo(b)
+    teklif = _teklif(d, kod)
+    if eposta.bekleyenleri_isle("firsat", d.bul("firsat", teklif["firsat_kodu"])["_ad"]):
+        # Frappe `GET` isteğinin yazdıklarını bu bayrak olmadan geri alır.
+        frappe.local.flags.commit = True
+        teklif = _teklif(Depo(b), kod)
+    return teklif
 
 
 def _acik_firsat(d: Depo, govde: dict) -> dict:
@@ -375,6 +389,8 @@ def teklif_ekle(b: Baglam, govde) -> dict:
 
 
 def teklif_guncelle(b: Baglam, kod: str, govde) -> dict:
+    from sales_partner_core.crm import eposta
+
     # Teklifin durumunu muhasebe de değiştirir. Bu iş hiçbir role yasak değildir.
     yazma_izni(b, "teklif-durumu")
     govde = nesne(govde)
@@ -390,6 +406,8 @@ def teklif_guncelle(b: Baglam, kod: str, govde) -> dict:
     if durum != belge.durum:
         if durum not in TEKLIF_GECISLERI[belge.durum]:
             raise ApiHatasi(409, "gecis-yok", "Teklif bu duruma geçemez.")
+        if belge.durum == "taslak":
+            eposta.gonderim_surerken_durdur(belge.firsat, kod)
         belge.durum = durum
         # İç tablo. Teklifin fırsatı yukarıda `_teklif` içinde yetki denetiminden geçti.
         belge.save(ignore_permissions=True)
@@ -399,9 +417,11 @@ def teklif_guncelle(b: Baglam, kod: str, govde) -> dict:
             f"{kod} numaralı teklifin durumunu “{TEKLIF_DURUM_ADLARI[durum]}” yaptı.",
             {"kod": kod, "ad": f"{kod} numaralı teklif"},
         )
-        if durum in ("kabul", "red"):
-            # Teklifin sonucu fırsatın sorumlusuna bildirilir.
+        if durum in teklif_karari.KARARLAR:
             firsat = d.bul("firsat", onceki["firsat_kodu"])
+            # Karar fırsatın geçmişinde ve teklif sayfasında görünür.
+            hareket_yaz(d, "firsat", firsat, teklif_karari.olay(kod, durum))
+            # Teklifin sonucu fırsatın sorumlusuna bildirilir.
             sonuc = "kabul edildi" if durum == "kabul" else "reddedildi"
             bildirim.bildirim_ekle(
                 b, firsat["_sahip"] if firsat else None, "teklif", f"{kod} numaralı teklif {sonuc}.", "teklif", kod

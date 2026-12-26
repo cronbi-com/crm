@@ -59,7 +59,7 @@
    "fieldname": "tur",
    "fieldtype": "Select",
    "label": "Olay türü",
-   "options": "kayit\narama\neposta\ntoplanti\nziyaret\nnot\ndonusum\nteklif\natama\ndurum\ndosya\ndestek",
+   "options": "kayit\narama\neposta\ntoplanti\nziyaret\nnot\ndonusum\nteklif\natama\ndurum\ndosya\ndestek\neposta-sirada\neposta-gitmedi\nteklif-karari",
    "reqd": 1,
    "in_list_view": 1
   },
@@ -133,7 +133,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-25 12:00:00.000000",
+ "modified": "2026-12-26 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Hareket",

@@ -19,7 +19,7 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import baglanti, durum_gruplari
+from sales_partner_core.crm import baglanti, durum_gruplari, eposta_sonucu, teklif_karari
 from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
@@ -156,9 +156,13 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
     if tur == "eposta" and ek.startswith("giden"):
         # Bağlı posta kutusundan gönderilen e-posta. `yapan` kutunun sahibidir.
         return "Posta kutunuzdan e-posta gönderdiniz." if siz else f"{ad} posta kutusundan e-posta gönderdi."
+    if tur.startswith("eposta"):
+        return eposta_sonucu.olay_cumlesi(d, h, siz, ad)
     if tur == "destek":
         cumle = DESTEK_CUMLELERI["cozuldu" if ek == "cozuldu" else "acildi"]
         return cumle[0] if siz else f"{ad} {cumle[1]}"
+    if tur == teklif_karari.OLAY:
+        return teklif_karari.karar_cumlesi(ek, siz, ad)
     if tur == "teklif" and ek == MUSTERI_TEKLIF_ONAYI:
         return "Müşteri teklifi web sayfasından onayladı."
     if tur == "durum" and ek.startswith(MUSTERI_EKI):
@@ -171,7 +175,6 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
     cumleler = {
         "kayit": ("Bu kaydı siz açtınız.", f"{ad} bu kaydı açtı."),
         "arama": ("Telefonla görüştünüz.", f"{ad} telefonla görüştü."),
-        "eposta": ("E-posta gönderdiniz.", f"{ad} e-posta gönderdi."),
         "toplanti": ("Toplantı yaptınız.", f"{ad} toplantı yaptı."),
         "ziyaret": ("Müşteriyi ziyaret ettiniz.", f"{ad} müşteriyi ziyaret etti."),
         "not": ("Not yazdınız.", f"{ad} not yazdı."),
@@ -367,10 +370,14 @@ def kayit_notlari(d: Depo, tur: str, kod: str) -> list[dict]:
     return [not_satiri(d, n) for n in sorted(secilen, key=lambda n: (n["tarih"], n["_sira"]))]
 
 
+# Kayıttaki iç tür -> sözleşmedeki tür. İç tür sayesinde raporlar gitmeyen e-postayı saymaz.
+GORUNEN_TURLER = {"eposta-sirada": "eposta", "eposta-gitmedi": "eposta", "teklif-karari": "teklif"}
+
+
 def hareket_satiri(d: Depo, h: dict) -> dict:
     return {
         "kod": h["kod"],
-        "tur": h["tur"],
+        "tur": GORUNEN_TURLER.get(h["tur"], h["tur"]),
         "cumle": hareket_cumlesi(d, h),
         "ozet": h["ozet"],
         "tarih": h["tarih"],
@@ -378,6 +385,8 @@ def hareket_satiri(d: Depo, h: dict) -> dict:
         "kayit_kodu": h["kayit_kodu"],
         "kayit_adi": kayit_adi(d, h["kayit_turu"], h["kayit_kodu"]),
         "eposta": posta_alani(h),
+        # CRM'den gönderilen e-postanın gerçek sonucu. Ekran hatada nedeni ve sonraki adımı gösterir.
+        "gonderim": eposta_sonucu.olayin_gonderimi(d, h),
     }
 
 
@@ -664,9 +673,22 @@ def aday_listesi(b: Baglam, durum: str | None) -> dict:
     }
 
 
-def aday_getir(b: Baglam, kod: str) -> dict:
+def _guncel_kayit(b: Baglam, tur: str, kod: str) -> tuple[Depo, dict]:
+    """Kaydı okur. Kaydın bekleyen e-postası varsa önce onun sonucunu işler."""
+    from sales_partner_core.crm import eposta
+
     d = Depo(b)
-    return aday_ayrintisi(d, bul_ya_da_404(d, "aday", kod))
+    kayit = bul_ya_da_404(d, tur, kod)
+    if eposta.bekleyenleri_isle(tur, kayit["_ad"]):
+        # Frappe `GET` isteğinin yazdıklarını bu bayrak olmadan geri alır.
+        frappe.local.flags.commit = True
+        d = Depo(b)
+        kayit = bul_ya_da_404(d, tur, kod)
+    return d, kayit
+
+
+def aday_getir(b: Baglam, kod: str) -> dict:
+    return aday_ayrintisi(*_guncel_kayit(b, "aday", kod))
 
 
 def firsat_panosu(b: Baglam) -> dict:
@@ -686,8 +708,7 @@ def firsat_panosu(b: Baglam) -> dict:
 
 
 def firsat_getir(b: Baglam, kod: str) -> dict:
-    d = Depo(b)
-    return firsat_ayrintisi(d, bul_ya_da_404(d, "firsat", kod))
+    return firsat_ayrintisi(*_guncel_kayit(b, "firsat", kod))
 
 
 def kisi_listesi(b: Baglam) -> dict:

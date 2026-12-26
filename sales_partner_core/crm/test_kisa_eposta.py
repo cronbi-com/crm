@@ -70,6 +70,24 @@ class TestKisaEposta(KisaTesti):
         self.assertEqual(frappe.db.get_value("CRM Lead", aday_adi, "sp_eposta_durumu"), onceki)
         self.assertEqual(self.gonderim(sonuc["kod"]).tur, "kisa")
 
+    def test_yalniz_bu_epostaya_ozel_imza_kayitli_imzayi_degistirmez(self):
+        onceki = eposta.imza_getir(self.b)
+        ozel = {"imza:unvan": "Proje sorumlusu", "imza:eposta": "ozel@ornek.test"}
+        for istek in (kisa(), tanitim("ADY-0001"), teklif_postasi("TKL-0001")):
+            istek = {**istek, "metinler": {**istek.get("metinler", {}), **ozel}}
+            y = eposta.onizle(self.b, istek)
+            for parca in ozel.values():
+                self.assertIn(parca, y["html"])
+                self.assertIn(parca, y["duz_metin"])
+            self.assertTrue(y["marka"])
+        self.assertIn("Proje sorumlusu", y["belge_html"])
+        eposta.taslak_yaz(self.b, kisa(metinler=ozel))
+        self.assertEqual(eposta.imza_getir(self.b), onceki)
+        self.assertNotIn("Proje sorumlusu", eposta.onizle(self.b, kisa())["html"])
+        # Yanıt adresi imzadan değil hesaptan gelir.
+        self.assertNotEqual(y["yanit_adresi"], "ozel@ornek.test")
+        self.hata(400, eposta.onizle, kisa(metinler={"imza:eposta": "bozuk"}))
+
     def test_bos_konu_ve_bos_metin_gonderilmez_ama_onizlenir(self):
         bos = kisa(metinler={})
         self.assertIn("Seda Özdemir", eposta.onizle(self.b, bos)["html"])
@@ -151,7 +169,7 @@ class TestCcVeBcc(KisaTesti):
     def test_alici_abonelikten_ciktiysa_cc_adresine_de_gitmez(self):
         self.abonelikten_cikar("aday01@ornek.test")
         sonuc = eposta.gonder(self.b, kisa(cc=["cc@ornek.test"]))
-        self.assertEqual([sonuc["durum"], sonuc["cumle"]], ["hata", "Alıcı e-posta almak istemiyor. E-posta gönderilmedi."])
+        self.assertEqual([sonuc["durum"], sonuc["neden"]], ["hata", "Müşteri e-posta almak istemiyor."])
         frappe.set_user("Administrator")
         self.assertFalse(self.gonderim(sonuc["kod"]).kuyruk_kaydi)
 
@@ -224,14 +242,14 @@ class TestMailgunYolu(KisaTesti):
     def test_cc_adresinin_teslim_hatasi_musterinin_sonucunu_degistirmez(self):
         kayit, _ = self.gonder(kisa(cc=["cc@ornek.test"]))
         olay = {"event": "failed", "severity": "permanent", "user-variables": {"sp_gonderim": kayit.name}}
-        for alici, durum in (("cc@ornek.test", "kuyrukta"), ("aday01@ornek.test", "hata")):
+        for alici, durum in (("cc@ornek.test", "gonderildi"), ("aday01@ornek.test", "hata")):
             eposta._bildirimi_uygula({**olay, "recipient": alici}, {eposta.gonderimin_projesi(kayit)})
             self.assertEqual(self.gonderim(kayit.name).durum, durum)
 
     def test_alici_abonelikten_ciktiysa_istek_gitmez(self):
         self.abonelikten_cikar("aday01@ornek.test")
         kayit, istek = self.gonder(kisa(cc=["cc@ornek.test"]))
-        self.assertEqual([kayit.durum, kayit.cumle], ["hata", "Alıcı e-posta almak istemiyor. E-posta gönderilmedi."])
+        self.assertEqual([kayit.durum, kayit.cumle], ["hata", "E-posta gönderilemedi. Müşteri e-posta almak istemiyor."])
         istek.assert_not_called()
 
     def test_kuyrukta_beklerken_abonelikten_cikan_cc_adresi_dusulur(self):
@@ -241,5 +259,5 @@ class TestMailgunYolu(KisaTesti):
     def test_dosya_gonderimden_once_silinirse_eposta_eksik_gitmez(self):
         ek = self.ekle("aday", "ADY-0001", "Liste.txt", b"icerik")["kod"]
         kayit, istek = self.gonder(kisa(ekler=[ek]), lambda: frappe.db.delete("SP CRM Ek", {"name": ek}))
-        self.assertEqual([kayit.durum, kayit.cumle], ["hata", "Ekteki dosya silinmiş. E-posta gönderilmedi."])
+        self.assertEqual([kayit.durum, kayit.cumle], ["hata", "E-posta gönderilemedi. Ekteki dosya silinmiş."])
         istek.assert_not_called()
