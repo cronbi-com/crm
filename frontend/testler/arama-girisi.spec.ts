@@ -51,6 +51,8 @@ test('Ctrl+K asistanı açar ve müşteri adı kaydı bulur', async ({ page }) =
 
 for (const genislik of [320, 360, 375, 390]) {
   test(`${String(genislik)} genişlikte ekran adı kelime ortasından bölünmez`, async ({ page }) => {
+    // Altı sayfa baştan açılır. WebKit'te bu 30 saniyeyi aşabilir.
+    test.slow();
     await ac(page, genislik, 640);
     for (const yol of ['adaylar', 'firsatlar', 'kisiler', 'kurumlar', 'gorevler', 'mukerrerler']) {
       await page.goto(`/crm/${yol}`);
