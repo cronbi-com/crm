@@ -88,7 +88,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
 
   test('aday sayfasında arama düğmesi tek ana düğmedir ve telefonu arar', async ({ page }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
-    await page.getByRole('link', { name: 'Mehmet Öztürk' }).click();
+    await page.getByRole('link', { name: 'Mehmet Öztürk', exact: true }).click();
     await expect(page.locator('h1')).toHaveText('Aday');
     await expect(page.getByRole('heading', { name: 'Mehmet Öztürk' })).toBeVisible();
     const ara = page.getByRole('link', { name: 'Adayı telefonla arayın' });
@@ -156,6 +156,8 @@ test.describe('CRM 320 piksel: adaylar', () => {
     // Kalan not düğmenin altında değil, akışın devamında açılır.
     await page.getByRole('button', { name: '1 eski not daha' }).click();
     await expect(notlar).toHaveCount(6);
+    // Alt çubuk kaydırılan sayfada bir düğmeyi yarım örtebilir. Denetim sayfanın başında yapılır.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -268,7 +270,9 @@ test.describe('CRM 320 piksel: fırsatlar', () => {
 
   test('fırsat sonraki aşamaya taşınır ve pano bunu gösterir', async ({ page }) => {
     await ac(page, '/crm/firsatlar', { rol: 'ortak' });
-    await page.getByRole('link', { name: 'Demirtaş Lojistik başlangıç paketi' }).click();
+    await page
+      .getByRole('link', { name: 'Demirtaş Lojistik başlangıç paketi', exact: true })
+      .click();
     await expect(page.locator('h1')).toHaveText('Fırsat');
     // "Fırsatlar" başlığı da "Fırsat" metnini taşır. Sayım fırsat sayfası çizilince yapılır.
     await expect(
@@ -279,10 +283,9 @@ test.describe('CRM 320 piksel: fırsatlar', () => {
     ).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
     await page.getByRole('button', { name: 'Fırsatı “Teklif” aşamasına taşıyın' }).click();
-    const asamaBolumu = page.getByRole('region', { name: 'Satış aşaması' });
-    await expect(asamaBolumu.getByRole('status')).toHaveText(
-      'Fırsatı “Teklif” aşamasına taşıdınız.',
-    );
+    const kart = page.getByRole('region', { name: 'Demirtaş Lojistik başlangıç paketi' });
+    await expect(kart.getByRole('list', { name: 'Satış aşaması' })).toBeVisible();
+    await expect(kart.getByRole('status')).toHaveText('Fırsatı “Teklif” aşamasına taşıdınız.');
     await expect(
       page.getByRole('button', { name: 'Fırsatı “Pazarlık” aşamasına taşıyın' }),
     ).toBeVisible();
@@ -310,7 +313,7 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
     ).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
-    await page.getByRole('link', { name: 'Burak Poyraz' }).click();
+    await page.getByRole('link', { name: 'Burak Poyraz', exact: true }).click();
     await expect(page.locator('h1')).toHaveText('Kişi');
     await expect(page.getByRole('link', { name: 'Kişiyi telefonla arayın' })).toHaveAttribute(
       'href',
@@ -482,7 +485,7 @@ test.describe('CRM 320 piksel: fırsat görünümleri', () => {
     await expect(kartlar(page, 'Fırsat listesi')).toHaveCount(6);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
-    await page.getByRole('link', { name: 'Yıldız Tekstil mağaza paketi' }).click();
+    await page.getByRole('link', { name: 'Yıldız Tekstil mağaza paketi', exact: true }).click();
     await expect(page.locator('h1')).toHaveText('Fırsat');
   });
 
@@ -666,7 +669,8 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     await expect(page.getByRole('spinbutton', { name: /Çalışan sayısı/ })).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
-    expect(await anaDugmeSayisi(page)).toBe(0);
+    // Gönder düğmesi telefonda alt çubuktadır ve sayfanın tek ana düğmesidir.
+    expect(await anaDugmeSayisi(page)).toBe(1);
     await page.getByRole('button', { name: 'Adayı kaydedin' }).click();
     await expect(page.getByText('Benzer kayıt var')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Mehmet Öztürk kaydını açın' })).toBeVisible();
@@ -852,16 +856,20 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
     await expect(page.locator('h1')).toHaveText('Yeni teklif');
     await expect(page.getByText('Ürün seçince hesap burada görünür.')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Satır ekleyin' }).click();
+    // İlk kalem satırı hazır gelir.
     await page.getByRole('combobox', { name: 'Ürün' }).click();
     await secenek(page, 'Mağaza paketi \\(yıllık\\)').click();
     await page.getByRole('spinbutton', { name: 'Miktar' }).fill('2');
     await page.getByRole('spinbutton', { name: 'İskonto yüzdesi' }).fill('10');
 
-    const hesap = page.getByRole('region', { name: 'Teklif kalemleri, yatay kayar' });
-    await expect(hesap.getByRole('row', { name: /Mağaza paketi/ })).toContainText('103.680 ₺');
+    // Telefonda her kalem kendi satırlarında yazar. Birim fiyat, KDV ve toplam görünür.
+    const kalem = page.locator('main li[data-urun]').filter({ hasText: 'Mağaza paketi' });
+    await expect(kalem).toContainText('103.680 ₺');
+    for (const ad of ['Birim fiyat', 'KDV', 'Toplam']) {
+      await expect(kalem.getByText(ad, { exact: true })).toBeVisible();
+    }
     await expect(page.getByText('Genel toplam', { exact: true })).toBeVisible();
-    await expect(page.locator('dd', { hasText: '103.680 ₺' })).toBeVisible();
+    await expect(page.locator('dd[data-toplam="genel"]')).toHaveText('103.680 ₺');
     // Açılır liste kapanırken yarı saydamdır. Denetim liste kapandıktan sonra yapılır.
     await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, {
       timeout: 15_000,
@@ -908,7 +916,6 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
 
   test('kalem silinince eski hesap ekranda kalmaz', async ({ page }) => {
     await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
-    await page.getByRole('button', { name: 'Satır ekleyin' }).click();
     await page.getByRole('combobox', { name: 'Ürün' }).click();
     await secenek(page, 'Başlangıç paketi \\(yıllık\\)').click();
     await expect(page.getByRole('status').filter({ hasText: 'Teklifin genel toplamı' })).toHaveText(
@@ -916,9 +923,7 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
     );
     await page.getByRole('button', { name: '1. satırı silin' }).click();
     await expect(page.getByText('Ürün seçince hesap burada görünür.')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Teklif kalemleri, yatay kayar' })).toHaveCount(
-      0,
-    );
+    await expect(page.locator('main li[data-urun]')).toHaveCount(0);
   });
 
   test('kapalı fırsata teklif hazırlanmaz', async ({ page }) => {
@@ -941,7 +946,8 @@ test.describe('CRM masaüstü: rapor ve teklif', () => {
   test('rapor masaüstünde tabloyla açılır ve erişilebilir', async ({ page }) => {
     await ac(page, '/crm/raporlar', { rol: 'sahip', genislik: MASAUSTU });
     await expect(page.getByRole('columnheader', { name: 'Kazanma oranı' })).toBeVisible();
-    await expect(page.getByRole('row')).toHaveCount(4);
+    const kazanma = page.getByRole('table').filter({ hasText: 'Kazanma oranı' });
+    await expect(kazanma.getByRole('row')).toHaveCount(4);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -980,7 +986,7 @@ test.describe('CRM 320 piksel: e-posta', () => {
     await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak' });
     await page.getByRole('button', { name: 'Tanıtım e-postası hazırlayın' }).click();
     await expect(page).toHaveURL(/\/crm\/adaylar\/ADY-0001\/eposta$/);
-    await expect(page.locator('h1')).toHaveText('Tanıtım e-postası');
+    await expect(page.locator('h1')).toHaveText('Müşteriye e-posta');
     await expect(
       page.getByText('E-posta Ayşe Korkmaz adlı kişiye gidecek. Adresi aday01@ornek.test.'),
     ).toBeVisible();
@@ -991,6 +997,8 @@ test.describe('CRM 320 piksel: e-posta', () => {
     ).toBeVisible();
     await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
     await yerlesimiDenetle(page);
+    // Sayfanın sonunda gönderme çubuğu kendi yerindedir. Taranan hiçbir düğmenin üstüne gelmez.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await axeDenetle(page, 'iframe');
 
     // İçerik seçimi e-postayı değiştirir.
@@ -1178,7 +1186,6 @@ test.describe('CRM 320 piksel: e-posta', () => {
   test('taslak teklif e-postayla gönderilir ve teklif gönderildi olur', async ({ page }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
-    await page.getByRole('button', { name: 'Satır ekleyin' }).click();
     await page.getByRole('combobox', { name: 'Ürün' }).click();
     await secenek(page, 'Başlangıç paketi \\(yıllık\\)').click();
     await page.getByRole('button', { name: 'Teklifi kaydedin' }).click();
@@ -2470,7 +2477,7 @@ test.describe('CRM masaüstü: liste görünümleri', () => {
 
 test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
   for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
-    test(`arama sonuçları kendi başlığı altında, süren işler ayrı bölümde durur: ${genislik.ad}`, async ({
+    test(`arama sonuçları kendi başlığı altındadır, süren işler yönetim sayfasında ayrı durur: ${genislik.ad}`, async ({
       page,
     }) => {
       await ac(page, '/crm/ara?ara=ay%C5%9Fe', { rol: 'sahip', genislik });
@@ -2480,11 +2487,17 @@ test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
         sonuclar.getByRole('list', { name: 'Arama sonuçları' }).locator('> li'),
       ).toHaveCount(1);
       await expect(page.getByRole('button', { name: 'Aramayı temizleyin' })).toBeVisible();
+      // Süren işler yönetim ekibinin işidir. Satış takibi ekranında görünmez.
       const serit = page.locator('[data-yuva="calisma-seridi"]');
+      await expect(serit.getByRole('region', { name: 'Süren işler' })).toHaveCount(0);
+      await yerlesimiDenetle(page);
+      await axeDenetle(page);
+
+      await page.goto('/yonetim/vergi');
       await expect(serit.getByRole('region', { name: 'Süren işler' })).toBeVisible();
       const olcu = await page.evaluate(() => {
         const bolge = document.querySelector('[data-yuva="calisma-seridi"]') as HTMLElement;
-        const liste = document.querySelector('ul[aria-label="Arama sonuçları"]') as HTMLElement;
+        const sayfa = bolge.previousElementSibling as HTMLElement;
         const zemin = (oge: Element | null): string => {
           for (let e = oge; e; e = e.parentElement) {
             const renk = getComputedStyle(e).backgroundColor;
@@ -2493,13 +2506,13 @@ test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
           return 'yok';
         };
         return {
-          bosluk: bolge.getBoundingClientRect().top - liste.getBoundingClientRect().bottom,
+          bosluk: bolge.getBoundingClientRect().top - sayfa.getBoundingClientRect().bottom,
           seritZemini: zemin(bolge),
           sayfaZemini: zemin(bolge.parentElement),
         };
       });
       // Ortak bölüm sayfanın sonucuna yapışmaz ve farklı bir yüzeyde durur.
-      expect(olcu.bosluk, 'sonuç ile süren işler arasındaki boşluk').toBeGreaterThanOrEqual(40);
+      expect(olcu.bosluk, 'sayfa ile süren işler arasındaki boşluk').toBeGreaterThanOrEqual(40);
       expect(olcu.seritZemini, 'süren işler bölümünün yüzeyi').not.toBe(olcu.sayfaZemini);
       await yerlesimiDenetle(page);
       await axeDenetle(page);
@@ -3212,8 +3225,9 @@ test.describe('CRM 320 piksel: ürünler', () => {
     // Segika'nın örnek fırsatı FRS-5001 kodludur. Segika'nın örnek kodları 5001'den başlar.
     await ac(page, segika('/crm/firsatlar/FRS-5001/teklif'), { rol: 'ortak' });
     // Üç kalem de on özellikli pakettir. Böylece belgenin hesap sayfası uzar.
+    // İlk satır hazır gelir.
     for (let sira = 0; sira < 3; sira += 1) {
-      await page.getByRole('button', { name: 'Satır ekleyin' }).click();
+      if (sira > 0) await page.getByRole('button', { name: 'Satır ekleyin' }).click();
       await page.getByRole('combobox', { name: 'Ürün' }).nth(sira).click();
       // Segika'nın kataloğunda üç ürün vardır. Üçü de açılan listede çizilir. Paket doğrudan seçilir.
       // Ok tuşuyla inmek yük altında yanlış ürünü seçebiliyordu. Tıklama bu yarışı kaldırır.
@@ -3368,7 +3382,7 @@ test.describe('CRM: teklifin web bağlantısı', () => {
     await page.getByRole('button', { name: 'Bağlantıyı kopyalayın' }).click();
     const bolum = page.locator('[data-bolum="teklif-baglantisi"]');
     await expect(bolum.getByText(KUMLE)).toBeVisible();
-    const adres = (await bolum.locator('p').nth(2).textContent()) ?? '';
+    const adres = (await bolum.locator('p').nth(3).textContent()) ?? '';
     // Adreste yalnız opak belirteç vardır. Kişi, kurum ve teklif kodu yoktur.
     expect(adres).toMatch(/\/teklif\/[A-Za-z0-9_-]{32,}$/);
     expect(adres).not.toMatch(/TKL|Selin|Ak[ıi]n/i);
@@ -3396,10 +3410,10 @@ test.describe('CRM: teklifin web bağlantısı', () => {
     await expect(page).toHaveURL(/\/teklif\/[A-Za-z0-9_-]{32,}$/);
     await expect(page.locator('h1')).toHaveText('Fiyat teklifi');
     await expect(page.getByText(KUMLE)).toBeVisible();
-    // Açık sayfada menü, sekme çubuğu ve işlem düğmesi yoktur.
+    // Açık sayfada menü ve sekme çubuğu yoktur. Tek ana düğme müşterinin onay düğmesidir.
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Daha fazla' })).toHaveCount(0);
-    expect(await anaDugmeSayisi(page)).toBe(0);
+    expect(await anaDugmeSayisi(page)).toBe(1);
     const cerceve = page.locator('iframe[title="Teklif belgesi"]');
     await expect(cerceve).toHaveAttribute('sandbox', 'allow-same-origin');
     const belge = page.frameLocator('iframe[title="Teklif belgesi"]');
@@ -4063,7 +4077,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await axeDenetle(page);
 
     await menudenAc(page, 'Adaylar');
-    await page.getByRole('link', { name: 'Ayşe Korkmaz' }).click();
+    await page.getByRole('link', { name: 'Ayşe Korkmaz', exact: true }).click();
     const gelen = page.locator('[data-posta="gelen"]');
     await expect(gelen).toHaveCount(1);
     await expect(gelen.getByText('Gelen e-posta', { exact: true })).toBeVisible();
@@ -4088,7 +4102,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await ac(page, '/crm/ayarlar/baglantilar', { rol: 'ortak' });
     await bagla(page, 'Outlook');
     await menudenAc(page, 'Kişiler');
-    await page.getByRole('link', { name: 'Selin Akın' }).click();
+    await page.getByRole('link', { name: 'Selin Akın', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Selin Akın' })).toBeVisible();
     const gelen = page.locator('[data-posta="gelen"]');
     await expect(gelen).toHaveCount(1);
@@ -4118,7 +4132,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await axeDenetle(page);
     // Görevin bağlı olduğu kayıt sayfası da aynı cümleyi yazar.
     await menudenAc(page, 'Adaylar');
-    await page.getByRole('link', { name: 'Ayşe Korkmaz' }).click();
+    await page.getByRole('link', { name: 'Ayşe Korkmaz', exact: true }).click();
     await expect(page.getByText('Bu görev Google Takvim hesabınıza yazıldı.')).toBeVisible();
   });
 
@@ -4217,7 +4231,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await expect(pencere).toBeHidden();
     await expect(rehberDugmesi).toBeFocused();
     await menudenAc(page, 'Kişiler');
-    await expect(page.getByRole('link', { name: 'Çiğdem Örnek' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Çiğdem Örnek', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Kemal Örnek' })).toHaveCount(0);
   });
 
@@ -4386,7 +4400,7 @@ test.describe('CRM 320 piksel: özel alanların formu', () => {
       page.getByText('Alanı eklediniz. Alan artık kişi formunda görünür.'),
     ).toBeVisible();
     await menudenAc(page, 'Kişiler');
-    await page.getByRole('link', { name: 'Selin Akın' }).click();
+    await page.getByRole('link', { name: 'Selin Akın', exact: true }).click();
     await page.getByRole('button', { name: 'Kişiyi düzenleyin' }).click();
     await expect(page.getByRole('textbox', { name: 'Ad ve soyad' })).toHaveValue('Selin Akın');
     await page.getByRole('textbox', { name: 'Kurumdaki görevi' }).fill('Genel müdür');

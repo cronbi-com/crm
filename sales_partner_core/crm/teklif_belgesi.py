@@ -7,7 +7,7 @@ Tasarım kuralları:
 - Her yazı en az 16 pikseldir.
 - Yerleşim tabloyla ve mutlak konumla kurulur. PDF aracı eskidir: flex ve grid tanımaz.
 - Renkler ve yazı tipi burada sabittir. PDF aracı CSS değişkeni tanımaz.
-- Belgenin metinleri, logosu ve renkleri projeye aittir. Segika'nınkiler `veri`, iStoc'unkiler `veri/istoc` klasöründedir.
+- Belgenin metinleri, logosu ve renkleri projeye aittir. Segika'nınkiler `veri`, öteki projelerinki kendi adlarındaki klasördedir.
 - Yazı tipi ve logo belgeye gömülür. PDF üretilirken ağdan dosya istenmez.
 - Kullanıcının yazdığı her metin HTML'e kaçışlanarak girer.
 

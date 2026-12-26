@@ -35,9 +35,13 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
     await expect(anlik).toBeFocused();
     await page.keyboard.press('Space');
     await expect(anlik).toBeChecked();
+    // Bu örnekte hiçbir cihaz açık değildir. Ekran sıradaki adımı söyler.
+    await expect(page.getByText('Anlık bildirim hiçbir cihazınızda açık değil.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Anlık bildirim' })).toBeVisible();
     await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
+    await page.screenshot({ path: bilgi.outputPath(`sayfa-${genislik.ad}.png`), fullPage: true });
     await liste.screenshot({ path: bilgi.outputPath(`tercih-${genislik.ad}.png`) });
 
     await kaydet.click();

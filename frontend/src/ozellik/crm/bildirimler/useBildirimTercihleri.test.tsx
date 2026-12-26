@@ -5,6 +5,7 @@
 import { act } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { api } from '@/baglanti/api';
 import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
@@ -64,6 +65,29 @@ describe('useBildirimTercihleri', () => {
     act(() => kayit.son?.kaydet());
     const kapali = await bekle(kayit, (x) => acik(x).length === 1 && !x.degisti);
     expect(acik(kapali)).toEqual(['teklif:anlik']);
+  });
+
+  it('anlık bildirim seçilince açık cihaz yoksa bunu söyler, cihaz açılınca susar', async () => {
+    const kayit = ciz();
+    const ilk = await bekle(kayit, (x) => x.durum === 'hazir');
+    expect(ilk.cihazGerekli).toBe(false);
+    act(() => ilk.sec('atama', 'eposta', true));
+    expect(kayit.son?.cihazGerekli).toBe(false);
+    act(() => kayit.son?.sec('atama', 'anlik', true));
+    await bekle(kayit, (x) => x.cihazGerekli);
+    await api.POST('/crm/anlik-bildirim/cihazlar', {
+      body: {
+        adres: 'https://web.push.apple.com/x',
+        acik_anahtar: 'a',
+        gizli: 'b',
+        cihaz_adi: 'iPhone',
+      },
+    });
+    const yeni = ciz();
+    const m = await bekle(yeni, (x) => x.durum === 'hazir');
+    act(() => m.sec('atama', 'anlik', true));
+    await bekle(yeni, (x) => x.degisti);
+    expect(yeni.son?.cihazGerekli).toBe(false);
   });
 
   it('kayıt reddedilirse nedenini söyler, işaret kalır ve ikinci deneme geçer', async () => {

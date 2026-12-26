@@ -14,6 +14,7 @@ import { ayMetni, haftaGunluTarih, tutarMetni } from './bicim';
 import { GUNDEM } from './bugunGundemVeri';
 import {
   acikMi,
+  aramaTelefonu,
   crmDeposu,
   gorunenFirsatlar,
   gorunenGorevler,
@@ -763,7 +764,10 @@ export function sozlesmeSatiri(s: SiraliSatir): Satir {
   return geri;
 }
 
-/** Satırdaki kaydın telefonu. Fırsatta ve talepte bağlı kişinin numarasıdır. Kurumun numarası yoktur. */
+/**
+ * Satırdaki kaydın telefonu. Fırsatta ve talepte bağlı kişinin numarasıdır. Kurumun numarası yoktur.
+ * Müşteri "Aramayın" dediyse numara boştur. Bu kural `aramaTelefonu` işlevindedir.
+ */
 function satirTelefonu(b: Baglam, s: Satir): string | null {
   if (!satisRoluMu(b)) return null;
   const { adayKodu, firsatKodu, kisiKodu, talepKodu } = s.baglanti.parametreler;
@@ -772,8 +776,8 @@ function satirTelefonu(b: Baglam, s: Satir): string | null {
   const firsat = firsatKodu ? d.firsatlar.find((f) => f.kod === firsatKodu) : undefined;
   const kisi = d.kisiler.find((k) => k.kod === (kisiKodu ?? firsat?.kisi_kodu ?? talep?.kisi_kodu));
   const aday = d.adaylar.find((a) => a.kod === (adayKodu ?? talep?.aday_kodu));
-  if (kisi?.telefon && gorebilir(b, kisi.sahip_kodu)) return kisi.telefon;
-  return aday?.telefon && gorebilir(b, aday.sahip_kodu) ? aday.telefon : null;
+  if (kisi?.telefon && gorebilir(b, kisi.sahip_kodu)) return aramaTelefonu(b, 'kisi', kisi.kod);
+  return aday?.telefon && gorebilir(b, aday.sahip_kodu) ? aramaTelefonu(b, 'aday', aday.kod) : null;
 }
 
 /** Dönen satırdan fazla kayıt varsa bunu söyleyen cümle. Örnek: "8 işin ilk 7 tanesi görünüyor." */

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -15,6 +16,7 @@ import { stilKapsamiEklentisi } from './src/modul/derleme/stilKapsami.ts';
  * - `<ad>-<özet>.js`: sayfaların tembel parçaları.
  * - `crm-modulu-<özet>.css`: bütün stiller. Giriş dosyası bu adresi modüle verir.
  * - `sohbet-modul-<özet>/`: sohbetin durağan dosyaları. Sohbet ekranı bunları çalışma anında yükler.
+ * - `anlik-servis.js`: anlık bildirimin servis çalışanı. Adı değişmez, tarayıcı yeni sürümü kendisi denetler.
  * - `surum.json`: sürüm bilgisi. Ev sahibi önbelleği bununla aşar.
  *
  * İki derleme vardır:
@@ -53,6 +55,11 @@ function modulGirisi(): Plugin {
         statikParcalar(paket, govde.fileName),
       );
       this.emitFile({ type: 'asset', fileName: `${GIRIS_ADI}.js`, source: giris });
+      this.emitFile({
+        type: 'asset',
+        fileName: 'anlik-servis.js',
+        source: readFileSync(new URL('./public/anlik-servis.js', import.meta.url)),
+      });
       for (const dosya of sohbet.dosyalar) this.emitFile({ type: 'asset', ...dosya });
       // Sürüm giriş dosyasının özetidir. Gövde ya da stil değişince sürüm de değişir.
       const surum = createHash('sha256').update(giris).digest('hex').slice(0, 12);

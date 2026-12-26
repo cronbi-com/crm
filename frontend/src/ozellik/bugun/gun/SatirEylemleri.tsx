@@ -77,16 +77,6 @@ export function SatirEylemleri({
   }
   return (
     <>
-      {satir.ara ? (
-        <IkincilDugme
-          className={stiller.satirDugmesi}
-          href={satir.ara}
-          icon={<PhoneIcon aria-hidden size="1.25em" />}
-          aria-label={t('bugun:satir.araAdi', { ad: satir.kayit ?? ad })}
-        >
-          {t('bugun:satir.ara')}
-        </IkincilDugme>
-      ) : null}
       {satir.gorev?.ertelenebilir ? (
         <>
           <IkincilDugme
@@ -104,6 +94,17 @@ export function SatirEylemleri({
             {t('bugun:satir.haftaya')}
           </IkincilDugme>
         </>
+      ) : null}
+      {/* Arama düğmesi son sıradadır ve sağda durur. Bütün iş listelerinde yeri aynıdır. */}
+      {satir.ara ? (
+        <IkincilDugme
+          className={`${stiller.satirDugmesi} ${stiller.araDugmesi}`}
+          href={satir.ara}
+          icon={<PhoneIcon aria-hidden size="1.25em" />}
+          aria-label={t('bugun:satir.araAdi', { ad: satir.kayit ?? ad })}
+        >
+          {t('bugun:satir.ara')}
+        </IkincilDugme>
       ) : null}
     </>
   );

@@ -97,3 +97,12 @@ export function tamEslesmeMi(yol: string, tumYollar: readonly string[]): boolean
   if (yol === '/') return true;
   return tumYollar.some((diger) => diger !== yol && diger.startsWith(`${yol}/`));
 }
+
+/**
+ * Açık sayfanın bağlı olduğu menü yolu. Ayrıntı sayfasında listenin yoludur.
+ * Örneğin "/crm/adaylar/ADY-0001" sayfasında "/crm/adaylar" döner. Karşılığı yoksa `null` döner.
+ */
+export function etkinMenuYolu(yol: string, menuYollari: readonly string[]): string | null {
+  const uyanlar = menuYollari.filter((m) => yol === m || (m !== '/' && yol.startsWith(`${m}/`)));
+  return uyanlar.sort((a, b) => b.length - a.length)[0] ?? null;
+}

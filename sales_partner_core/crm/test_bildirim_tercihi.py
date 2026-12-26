@@ -4,7 +4,8 @@ Kabul cümlesi: Kullanıcı hangi bildirimi hangi yoldan da alacağını kendisi
 Açık yoldan her bildirim bir kez gider. Yolun hatası kullanıcının işini durdurmaz.
 
 Testler gerçek e-posta göndermez. E-posta Frappe'nin kuyruğuna yazılır ve test sonunda geri alınır.
-Anlık bildirimin gönderim modülü (`anlik_bildirim.py`) bu testlerde taklit edilir.
+Anlık bildirim servisine istek gitmez. Dağıtım testleri `anlik_bildirim.sirala` işlevini taklit eder. Bir test gerçek
+işlevle kuyruğa girişi sayar.
 """
 
 import sys
@@ -172,6 +173,30 @@ class TestDagitim(TercihTesti):
         # Bir istekte aynı kişiye yazılan bildirimler tek işte gider. İş ikinci kez başlamaz.
         self.assertEqual(self.isler(), [[atama, talep]])
         self.assertEqual(self.isler(), [])
+
+    def test_anlik_bildirim_yalniz_yol_aciksa_ve_bir_kez_kuyruga_girer(self):
+        """Gerçek `anlik_bildirim.sirala` çalışır. Kuyruk taklittir."""
+        from sales_partner_core.crm import anlik_bildirim
+
+        frappe.get_doc(
+            {"doctype": anlik_bildirim.TABLO, "kullanici": ORTAK, "ozet": "a" * 64, "cihaz_adi": "Deneme", "adres": "https://web.push.apple.com/x", "acik_anahtar": "x", "gizli": "x"}
+        ).insert(ignore_permissions=True, ignore_mandatory=True)
+
+        def anlik_isler() -> list[str]:
+            return [c.kwargs["bildirim_adi"] for c in kuyruk.call_args_list if c.args[0].endswith("anlik_bildirim.gonder")]
+
+        with patch.object(frappe, "enqueue") as kuyruk:
+            self.assertTrue(self.yaz())
+            self.ac(ORTAK, atama=("eposta",))
+            self.assertTrue(self.yaz())
+            self.assertEqual(anlik_isler(), [])
+            self.ac(ORTAK, atama=("anlik",))
+            ad = self.yaz(kaynak="atama:deneme")
+            self.assertIsNone(self.yaz(kaynak="atama:deneme"))
+            self.assertEqual(anlik_isler(), [ad])
+            self.ac(ORTAK, atama=())
+            self.assertTrue(self.yaz())
+            self.assertEqual(anlik_isler(), [ad])
 
     def test_ayni_kaynak_ikinci_kez_dagitilmaz(self):
         self.ac(ORTAK, hatirlatma=("eposta",))

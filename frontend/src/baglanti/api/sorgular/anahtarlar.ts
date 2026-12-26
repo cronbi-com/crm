@@ -20,6 +20,7 @@ export const sorguAnahtari = {
   musteriler: (durum?: string) => ['musteriler', durum ?? null] as const,
   musteri: (kod: string) => ['musteriler', 'kayit', kod] as const,
   musteriOdemeleri: (kod: string) => ['musteriler', kod, 'odemeler'] as const,
+  musteriKurumu: (kod: string) => ['musteriler', kod, 'kurum'] as const,
   baglantilar: () => ['baglantilar'] as const,
   odemeler: () => ['odemeler'] as const,
   belgeler: () => ['belgeler'] as const,
@@ -58,6 +59,7 @@ export const sorguAnahtari = {
   crmKisi: (kod: string) => ['crm', 'kisi', kod] as const,
   crmKurumlar: () => ['crm', 'kurumlar'] as const,
   crmKurum: (kod: string) => ['crm', 'kurum', kod] as const,
+  crmKurumMusterileri: (kod: string) => ['crm', 'kurum', kod, 'musteriler'] as const,
   crmGorevler: (durum?: string) => ['crm', 'gorevler', durum ?? null] as const,
   crmHuni: () => ['crm', 'huni'] as const,
   crmPivot: (satir: string) => ['crm', 'pivot', satir] as const,
@@ -75,7 +77,9 @@ export const sorguAnahtari = {
   crmSema: (form: string) => ['crm', 'sema', form] as const,
   crmSorumlular: () => ['crm', 'sorumlular'] as const,
   crmMukerrerler: () => ['crm', 'mukerrerler'] as const,
-  crmRapor: () => ['crm', 'rapor'] as const,
+  crmRapor: (suzgec: object = {}) => ['crm', 'rapor', suzgec] as const,
+  crmRaporTemsilcileri: (suzgec: object = {}) => ['crm', 'rapor', 'temsilciler', suzgec] as const,
+  crmRaporTemsilciKayitlari: (suzgec: object) => ['crm', 'rapor', 'kayitlar', suzgec] as const,
   crmTeklifler: (firsat: string) => ['crm', 'teklifler', firsat] as const,
   crmTeklif: (kod: string) => ['crm', 'teklif', kod] as const,
   /** Teklif hesabı. Anahtar formun değerlerini taşır. Böylece eski hesap yeni değeri ezmez. */
@@ -108,6 +112,8 @@ export const sorguAnahtari = {
   /** Kullanıcının e-posta ve takvim bağlantıları. */
   crmBaglantilar: () => ['crm', 'baglantilar'] as const,
   crmRehber: (tur: string) => ['crm', 'rehber', tur] as const,
+  crmAnlikBildirim: () => ['crm', 'anlik-bildirim'] as const,
+  crmAnlikBuCihaz: () => ['crm', 'anlik-bu-cihaz'] as const,
   crmTelefonTakvimi: () => ['crm', 'telefon-takvimi'] as const,
   /** Yapay zekâ ayar ekranının bütün anahtarları bu önekle başlar. Yazma sonrası bu önek yenilenir. */
   yapayZeka: () => ['yapay-zeka'] as const,

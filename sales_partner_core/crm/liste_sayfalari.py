@@ -37,7 +37,7 @@ from pypika import Case, Order
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import destek, durum_gruplari, gorev_islemleri, kayitlar, liste_alanlari, liste_ozeti, sayfalama
+from sales_partner_core.crm import destek, durum_gruplari, kayitlar, liste_alanlari, liste_ozeti, sayfalama
 from sales_partner_core.crm.depo import BELIRTILMEDI, VARSAYILAN_KAYNAK, Depo, gun, tr_anahtar
 from sales_partner_core.crm.ozel_alan import degerleri_oku
 from sales_partner_core.crm.ozet_sorgulari import GOREV, Sorgular, dolu, kayit_adi, okuma_izni
@@ -528,7 +528,7 @@ def gorev_listesi(b: Baglam, durum: str | None, sayfa=None, sayfa_boyutu=None, a
     d.sec({tablo: {g["_kayit"] for g in secilen if g["_tablo"] == tablo} for tablo in KAYIT_TURLERI}, [g["_ad"] for g in secilen])
     acik = [g["gun"] for g in dizin if g["durum"] == "acik"]
     return {
-        "gorevler": gorev_islemleri.telefonlu(d, _satirlar(d.gorevler, secilen, lambda g: kayitlar.gorev_satiri(d, g))),
+        "gorevler": _satirlar(d.gorevler, secilen, lambda g: kayitlar.gorev_satiri(d, g)),
         "ozet": {
             "gecikti": len([gun for gun in acik if gun < d.bugun]),
             "bugun": len([gun for gun in acik if gun == d.bugun]),

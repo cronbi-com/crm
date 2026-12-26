@@ -109,12 +109,13 @@ function Gorunum({ model }: { model: TaleplerModeli }) {
           kartlar: sutun.kartlar,
           cumleler: <p className={stiller.cumle}>{sutun.sayiCumlesi}</p>,
         }))}
-        kartCiz={(kart, suruklenir) => (
+        kartCiz={(kart, suruklenir, degistir) => (
           <TalepKartiGorunumu
             key={kart.kod}
             kart={kart}
             seviye={4}
             suruklenir={suruklenir}
+            degistir={degistir}
             durum={false}
           />
         )}

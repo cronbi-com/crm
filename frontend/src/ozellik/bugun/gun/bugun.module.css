@@ -160,6 +160,10 @@
   padding-inline: var(--sp-bosluk-b3);
 }
 
+.bolum .araDugmesi {
+  margin-inline-start: auto;
+}
+
 .islemHatasi {
   margin: 0;
   color: var(--sp-durum-hata-metin);

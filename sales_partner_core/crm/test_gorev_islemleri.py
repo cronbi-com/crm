@@ -19,7 +19,7 @@ import datetime
 import frappe
 
 from sales_partner_core import sinama
-from sales_partner_core.crm import bildirim
+from sales_partner_core.crm import bildirim, bugun
 from sales_partner_core.crm.test_bugun_dashboard import DIGER_ORTAK, OzetTesti
 from sales_partner_core.crm.test_crm import MUHASEBE, ORTAK, SAHIP
 from sales_partner_core.crm.test_proje_yalitimi import YalitimTesti
@@ -55,9 +55,9 @@ class TestGorevGunu(GorevYardimcisi, OzetTesti):
         for yol, sorgu in (("crm/gorevler", {}), ("crm/gorevler", {"sayfa": "1", "sayfa_boyutu": "50"})):
             _, govde, _ = sinama.cagir("GET", yol, sorgu=sorgu)
             satir = next(g for g in govde["gorevler"] if g["kod"] == GECIKEN)
-            self.assertEqual([satir["telefon"], satir["ertelenebilir"]], [telefon, True])
+            self.assertEqual([satir["arama_telefonu"], satir["ertelenebilir"]], [telefon, True])
         _, yeni = self.degistir(ORTAK, GECIKEN, ertele="yarin")
-        self.assertEqual(yeni["telefon"], telefon)
+        self.assertEqual(yeni["arama_telefonu"], telefon)
 
     def test_erteleme_saati_korur(self):
         frappe.db.set_value("CRM Task", {"sp_kod": GECIKEN}, "due_date", "2026-11-18 14:30:00")
@@ -179,6 +179,32 @@ class TestBugunSatiri(GorevYardimcisi, OzetTesti):
     def test_telefonu_olmayan_kayitta_telefon_bostur(self):
         frappe.db.set_value("CRM Lead", {"sp_kod": "ADY-0002"}, "mobile_no", None)
         self.assertIsNone(self.satir(ORTAK, "once", f"gorev-{GECIKEN}")["telefon"])
+
+    def test_aramayin_diyen_musteride_numara_bostur_kural_listeyle_aynidir(self):
+        listeler = {"aday": ("crm/adaylar", "adaylar"), "firsat": ("crm/firsatlar", "firsatlar"), "kisi": ("crm/kisiler", "kisiler")}
+
+        def karsilastir() -> dict:
+            kartlar = {tur: {k["kod"]: k["arama_telefonu"] for k in self.govde(SAHIP, yol)[alan]} for tur, (yol, alan) in listeler.items()}
+            gorulen = {}
+            for bolum in ("once", "isler", "bekleyenler", "yeniler"):
+                for satir in self.bolum(SAHIP, bolum)["satirlar"]:
+                    kayit = bugun.baglantidaki_kayit(satir["baglanti"])
+                    if kayit and kayit[0] in listeler:
+                        self.assertEqual(satir["telefon"], kartlar[kayit[0]][kayit[1]], kayit)
+                        gorulen[kayit] = satir["telefon"]
+            return gorulen
+
+        once = karsilastir()
+        firsatlar = [kod for (tur, kod), no in once.items() if tur == "firsat" and no]
+        self.assertTrue(once[("aday", "ADY-0002")])
+        self.assertTrue(firsatlar)
+        # Aday "Aramayın" dedi. Adayın fırsatı başka numara taşısa da aranmaz.
+        aday = frappe.db.get_value("CRM Lead", {"sp_kod": "ADY-0002"})
+        frappe.db.set_value("CRM Lead", aday, "sp_arama", "aramayin")
+        frappe.db.set_value("CRM Deal", {"sp_kod": firsatlar[0]}, "lead", aday)
+        sonra = karsilastir()
+        self.assertIsNone(sonra[("aday", "ADY-0002")])
+        self.assertIsNone(sonra[("firsat", firsatlar[0])])
 
     def test_gorev_olmayan_satirda_gorev_bilgisi_bostur(self):
         for bolum in ("once", "isler", "bekleyenler", "yeniler"):

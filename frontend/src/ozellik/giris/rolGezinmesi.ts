@@ -35,6 +35,8 @@ const CRM = [
   'crm-mukerrerler',
   'crm-teklif-yeni',
   'crm-teklif',
+  'crm-teklif-duzenle',
+  'crm-teklif-kopyala',
   'crm-raporlar',
   'crm-ara',
   'crm-eposta-aday',

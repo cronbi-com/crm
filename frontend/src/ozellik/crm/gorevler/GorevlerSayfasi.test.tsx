@@ -16,7 +16,14 @@ const YOL = '/crm/gorevler';
 const gorev = (kod: string) => crmDeposu().gorevler.find((g) => g.kod === kod);
 
 async function ac(rol: Parameters<typeof hookCiz>[1] = 'ortak') {
-  hookCiz(() => null, rol, YOL, YOL, undefined, <GorevlerSayfasi adresKimligi="crm-gorevler" />);
+  hookCiz(
+    () => null,
+    rol,
+    YOL,
+    YOL,
+    undefined,
+    () => <GorevlerSayfasi adresKimligi="crm-gorevler" />,
+  );
   return screen.findByRole('list', { name: 'Gecikenler' }, { timeout: 5000 });
 }
 

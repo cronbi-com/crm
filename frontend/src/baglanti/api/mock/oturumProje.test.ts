@@ -148,6 +148,7 @@ describe('örnek API: üçüncü projenin verisi', () => {
     '/crm/sorumlular',
     '/crm/mukerrerler',
     '/crm/rapor',
+    '/crm/rapor/temsilciler',
     '/crm/destek/hazir-yanitlar',
     '/crm/destek/rapor',
     '/crm/destek/huni',

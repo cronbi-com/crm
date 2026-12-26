@@ -2,7 +2,7 @@
 /** Kabul cümlesi: Görev yerinde bitirilir, ertelenir ve düzenlenir. Son görev bitince takip önerilir. */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ApiHatasi, istemciOlustur } from '../istemci';
-import { crmSifirla } from './crm';
+import { crmDeposu, crmSifirla } from './crm';
 import { oturumDurumunuSifirla } from './oturumDurumu';
 import { ornekRolSec } from './oturumSecimi';
 import { sunucu } from './sunucu';
@@ -92,5 +92,13 @@ describe('görev değişikliği', () => {
       ertelenebilir: true,
     });
     expect(satir?.telefon).toMatch(/^\+90/);
+    // Müşteri "Aramayın" derse numara boşalır. Kural liste kartlarındaki kuralla aynıdır.
+    const aday = crmDeposu().adaylar.find((x) => x.telefon === satir?.telefon);
+    if (!aday) throw new Error('Aday bekleniyordu');
+    aday.gruplar = { ...aday.gruplar, arama: 'aramayin' };
+    const { data: sonra } = await api.GET('/bugun/bolumler/{bolum}', {
+      params: { path: { bolum: 'once' } },
+    });
+    expect(sonra?.satirlar.find((x) => x.anahtar === satir?.anahtar)?.telefon).toBeNull();
   });
 });

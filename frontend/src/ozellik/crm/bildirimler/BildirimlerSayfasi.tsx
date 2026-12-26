@@ -13,6 +13,7 @@ import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bolum } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
+import { AnlikBildirimBolumu } from './AnlikBildirimBolumu';
 import { BildirimTercihleri } from './BildirimTercihleri';
 import { useBildirimler, type BildirimlerModeli } from './useBildirimler';
 
@@ -101,6 +102,7 @@ function Icerik({ model }: { model: BildirimlerModeli }) {
       ) : null}
 
       <BildirimTercihleri />
+      <AnlikBildirimBolumu />
     </>
   );
 }

@@ -174,9 +174,12 @@ test.describe('masaüstü niyet yüzeyi', () => {
     expect(istekler.some(agir), 'çekmece açılınca parça inmeli').toBe(true);
   });
 
-  test('süren işler şeridi yönetim sayfasında görünür', async ({ page }) => {
+  test('süren işler şeridi yalnız yönetim sayfasında görünür', async ({ page }) => {
     await rolSec(page, 'sahip');
-    await page.goto('/yonetim');
+    await page.goto('/crm/adaylar');
+    await expect(page.locator('[data-yuva="niyet-yuzeyi"]')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Süren işler' })).toHaveCount(0);
+    await page.goto('/yonetim/kararlar');
     const yuva = page.locator('[data-yuva="calisma-seridi"]');
     await expect(yuva.getByRole('region', { name: 'Süren işler' })).toBeVisible();
     await expect(yuva.getByRole('listitem')).toHaveCount(4);

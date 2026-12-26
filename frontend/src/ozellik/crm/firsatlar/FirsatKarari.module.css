@@ -1,0 +1,58 @@
+/* Fırsatın üst kartındaki arama satırı, aşama çubuğu ve sonuç düğmeleri. */
+.karar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.kisi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  align-items: center;
+}
+
+.kisi p {
+  flex: 1 1 12rem;
+}
+
+/* Aşamalar yan yana durur. Sığmayan aşama alt satıra geçer. Yazı küçülmez. */
+.cubuk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.asama {
+  display: flex;
+  flex: 1 1 5rem;
+  flex-direction: column;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-kucuk);
+  background: var(--sp-renk-zemin);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  text-align: center;
+}
+
+.asama[data-durum='yapildi'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.asama[data-durum='siradaki'] {
+  background: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+.asamaAdi {
+  font-weight: var(--sp-agirlik-orta);
+}

@@ -17,6 +17,9 @@
   "teklif",
   "gonderim_yolu",
   "alici_adresi",
+  "cc",
+  "bcc",
+  "ekler",
   "gonderen",
   "yanit_adresi",
   "konu",
@@ -77,7 +80,7 @@
    "fieldname": "tur",
    "fieldtype": "Select",
    "label": "E-postanın türü",
-   "options": "tanitim\nteklif\ndestek\nbildirim",
+   "options": "tanitim\nteklif\ndestek\nbildirim\nkisa",
    "reqd": 1,
    "in_list_view": 1
   },
@@ -112,6 +115,22 @@
    "fieldtype": "Data",
    "label": "Alıcı adresi",
    "in_list_view": 1
+  },
+  {
+   "fieldname": "cc",
+   "fieldtype": "Small Text",
+   "label": "CC adresleri"
+  },
+  {
+   "fieldname": "bcc",
+   "fieldtype": "Small Text",
+   "label": "BCC adresleri"
+  },
+  {
+   "fieldname": "ekler",
+   "fieldtype": "Small Text",
+   "label": "Eklenen dosyalar",
+   "description": "SP CRM Ek kodlarının listesi. Dosya kaydın dosyalarında durur."
   },
   {
    "fieldname": "gonderen",
@@ -190,7 +209,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 15:00:00.000000",
+ "modified": "2026-12-26 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP Eposta Gonderimi",

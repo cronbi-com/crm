@@ -12,7 +12,7 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import ay_ekle, ay_metni, kurus
-from sales_partner_core.crm import durum_gruplari
+from sales_partner_core.crm import durum_gruplari, temsilci_raporu
 from sales_partner_core.crm.depo import Depo, tr_anahtar
 from sales_partner_core.crm.kayitlar import acik_mi, gorev_grubu, gorev_sirasi
 from sales_partner_core.crm.sabitler import (
@@ -328,9 +328,27 @@ def performans(d: Depo, firsatlar: list[dict]) -> dict:
     }
 
 
-def rapor(b: Baglam) -> dict:
+def rapor(b: Baglam, donem=None, baslangic=None, bitis=None, sorumlu=None) -> dict:
+    """Satış raporu. Tarih aralığı kapanan fırsatları ve aday konularını süzer.
+
+    Açık fırsatlar ve tahmin bugünkü durumdur. Aralık bu ikisini değiştirmez.
+    Fırsat, "Kazanıldı" ya da "Kaybedildi" aşamasına geçtiği gün kapanır. O gün yazılmamışsa beklenen
+    kapanış günü, o da yoksa kayıt günü kullanılır. Kural Dashboard ile aynıdır.
+    """
     d = Depo(b)
-    firsatlar = d.firsatlar
+    aralik = temsilci_raporu.aralik_oku(donem, baslangic, bitis, d.bugun)
+    secili = temsilci_raporu.sorumlu_kullanicisi(d, sorumlu)
+    firsatlar = [f for f in d.firsatlar if secili is None or f["_sahip"] == secili]
+    adaylar = [a for a in d.adaylar if secili is None or a["_sahip"] == secili]
+    if aralik:
+        gunler = temsilci_raporu.kapanis_gunleri(d)
+        firsatlar = [
+            f
+            for f in firsatlar
+            if acik_mi(d, f)
+            or temsilci_raporu.aralikta(gunler.get(f["_ad"]) or f["beklenen_kapanis"] or f["kayit_tarihi"], aralik)
+        ]
+        adaylar = [a for a in adaylar if temsilci_raporu.aralikta(a["kayit_tarihi"], aralik)]
     acik = [f for f in firsatlar if acik_mi(d, f)]
     aylar: dict[str, list[dict]] = {}
     for f in acik:
@@ -351,6 +369,7 @@ def rapor(b: Baglam) -> dict:
                 {"kod": neden["kod"], "ad": neden["ad"], "firsat_sayisi": len(grup), "toplam_tutar": toplam(grup)}
             )
     return {
+        "donem": temsilci_raporu.aralik_yaniti(aralik),
         "hat": {**performans(d, firsatlar), "beklenen_tutar": beklenen(d, acik)},
         "tahmin": [
             {
@@ -364,7 +383,7 @@ def rapor(b: Baglam) -> dict:
         ],
         "sorumlular": sorted(sorumlular, key=lambda s: (-s["kazanilan_tutar"], tr_anahtar(s["ad"]))),
         "kayip_nedenleri": sorted(nedenler, key=lambda s: (-s["firsat_sayisi"], -s["toplam_tutar"])),
-        "aday_konulari": aday_konulari(b, d),
+        "aday_konulari": aday_konulari(b, adaylar),
     }
 
 
@@ -452,11 +471,11 @@ def aday_hunisi(b: Baglam) -> dict:
     }
 
 
-def aday_konulari(b: Baglam, d: Depo) -> list[dict]:
+def aday_konulari(b: Baglam, adaylar: list[dict]) -> list[dict]:
     """Müşterinin ilgisini çeken konular: hangi konu daha çok randevu getiriyor?"""
     sonuc = []
     for kod, ad in durum_gruplari.adlar(b.proje, "konu").items():
-        grup = [a for a in d.adaylar if a["konu"] == kod]
+        grup = [a for a in adaylar if a["konu"] == kod]
         if grup:
             sonuc.append(
                 {

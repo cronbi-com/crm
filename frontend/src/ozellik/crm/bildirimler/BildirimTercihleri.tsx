@@ -67,6 +67,10 @@ export function BildirimTercihleri() {
             </li>
           ))}
         </ul>
+        {/* Ekran okuyucu cümleyi kutu işaretlenince okur. Bu yüzden kutusu hep yerindedir. */}
+        <p role="status" className={ortak.cumle}>
+          {model.cihazGerekli ? t('crm:bildirim.tercih.cihazGerekli') : ''}
+        </p>
         <div className={ortak.eylemler}>
           <IkincilDugme disabled={!model.degisti} loading={model.bekliyor} onClick={model.kaydet}>
             {t('crm:bildirim.tercih.kaydet')}

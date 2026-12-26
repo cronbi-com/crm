@@ -43,7 +43,7 @@ function GorevEylemleri({
 }) {
   const { t } = useTranslation();
   const ad = gorev.baslik;
-  const ara = telefonBaglantisi(gorev.telefon);
+  const ara = telefonBaglantisi(gorev.arama_telefonu);
   if (islem.tamamMi(gorev)) {
     if (!islem.geriAlinabilir(gorev)) return null;
     return (
@@ -73,16 +73,6 @@ function GorevEylemleri({
   if (!ara && !islem.yazabilir) return null;
   return (
     <div className={stiller.gorevEylemleri}>
-      {ara ? (
-        <IkincilDugme
-          className={stiller.satirDugmesi}
-          href={ara}
-          icon={<PhoneIcon aria-hidden size="1.25em" />}
-          aria-label={t('crm:gorevler.araAdi', { ad: gorev.kayit_adi })}
-        >
-          {t('crm:gorevler.ara')}
-        </IkincilDugme>
-      ) : null}
       {islem.yazabilir && gorev.ertelenebilir ? (
         <>
           <IkincilDugme
@@ -108,6 +98,17 @@ function GorevEylemleri({
           onClick={() => ac({ tur: 'duzenle', gorev })}
         >
           {t('crm:gorevler.duzenleyin')}
+        </IkincilDugme>
+      ) : null}
+      {/* Arama düğmesi son sıradadır ve sağda durur. Telefonda başparmağın altındadır. */}
+      {ara ? (
+        <IkincilDugme
+          className={`${stiller.satirDugmesi} ${stiller.araDugmesi}`}
+          href={ara}
+          icon={<PhoneIcon aria-hidden size="1.25em" />}
+          aria-label={t('crm:gorevler.araAdi', { ad: gorev.kayit_adi })}
+        >
+          {t('crm:gorevler.ara')}
         </IkincilDugme>
       ) : null}
     </div>

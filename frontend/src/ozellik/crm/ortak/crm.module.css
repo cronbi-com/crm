@@ -407,6 +407,10 @@
   padding-inline: var(--sp-bosluk-b3);
 }
 
+.gorevEylemleri .araDugmesi {
+  margin-inline-start: auto;
+}
+
 /* Boş durum satırı yer tutmaz. Ağaçta kalır: ekran okuyucu ilk sonucu böyle duyar. */
 .durumSatiri:empty {
   position: absolute;

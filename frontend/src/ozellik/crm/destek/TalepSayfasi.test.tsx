@@ -21,7 +21,7 @@ const sayfa = (kod: string, rol: Parameters<typeof hookCiz>[1] = 'ortak') =>
     '/crm/destek/$talepKodu',
     `/crm/destek/${kod}`,
     undefined,
-    <TalepSayfasi adresKimligi="crm-talep" />,
+    () => <TalepSayfasi adresKimligi="crm-talep" />,
   );
 
 // jsdom IntersectionObserver sağlamaz. Ant Design X balon listesi bunu kullanır.

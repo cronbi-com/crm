@@ -12,7 +12,9 @@ import {
   BILDIRIM_KIMLIGI,
   gezinmeModeli,
   rolAdi,
+  sayacMetni,
   type GezinmeModeli,
+  type GezinmeOgesi,
   type MenuSayaci,
 } from './gezinme';
 
@@ -23,6 +25,8 @@ export interface KabukModeli {
    * Şimdilik yalnız "Bildirimler" öğesinin sayacı vardır. Sayıyı sunucu verir.
    */
   sayaclar: Readonly<Record<string, MenuSayaci>>;
+  /** Telefonun üst satırındaki "Bildirimler" bağlantısı. Rol bu sayfayı görmüyorsa `null` olur. */
+  bildirimler: GezinmeOgesi | null;
   ekranAdi: string;
   rol: Rol;
   rolAdi: string;
@@ -56,7 +60,8 @@ export function useKabukModeli(): KabukModeli {
     if (!bildirimOgesi || okunmamis === null || okunmamis <= 0) return {};
     return {
       [BILDIRIM_KIMLIGI]: {
-        metin: sayi(okunmamis),
+        metin: sayacMetni(okunmamis, sayi),
+        sayi: sayi(okunmamis),
         erisilebilirAd: t('ortak:kabuk.okunmamisBildirim', {
           etiket: bildirimOgesi.etiket,
           sayi: sayi(okunmamis),
@@ -67,6 +72,7 @@ export function useKabukModeli(): KabukModeli {
   return {
     gezinme,
     sayaclar,
+    bildirimler: bildirimOgesi ?? null,
     ekranAdi: baslik,
     rol,
     rolAdi: oturum ? rolAdi(oturum.aktifRol, cevir) : '',

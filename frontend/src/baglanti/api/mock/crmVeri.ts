@@ -9,7 +9,7 @@ import type { PostaIletisi } from './crmBaglantiVeri';
 import type { GrupBilgisi, Gruplar } from './durumGruplari';
 import type { Proje, Sema } from './tipler';
 
-type KayitTuru = Sema<'CrmKayitTuru'>;
+export type KayitTuru = Sema<'CrmKayitTuru'>;
 
 /** Örnek veride adayların ve fırsatların sahibi olan ortaklar. */
 const A = 'istoc-cozum-05';
@@ -25,6 +25,7 @@ export type AdayKaydi = Omit<
   | 'siradaki_is_tarihi'
   | 'siradaki_is_zamani'
   | 'sahip_adi'
+  | 'arama_telefonu'
   | 'ozel_alanlar'
   | keyof GrupBilgisi
 > & {
@@ -50,7 +51,12 @@ export type FirsatKaydi = Pick<
 > & { ozel?: OzelDegerler };
 export type KisiKaydi = Omit<
   Sema<'CrmKisi'>,
-  'kurum_adi' | 'acik_firsat_sayisi' | 'surum' | 'ozel_alanlar' | 'form_degerleri'
+  | 'kurum_adi'
+  | 'acik_firsat_sayisi'
+  | 'surum'
+  | 'ozel_alanlar'
+  | 'form_degerleri'
+  | 'arama_telefonu'
 > & {
   sahip_kodu: string;
   surum?: string;
@@ -71,7 +77,7 @@ export type GorevKaydi = Omit<
   | 'takvimde'
   | 'takvim_cumlesi'
   | 'ertelenebilir'
-  | 'telefon'
+  | 'arama_telefonu'
 > & {
   /**
    * Görevin tamamlandığı gün. Açık görevde boştur. Sözleşmede yoktur, yanıtta dönmez.
@@ -718,7 +724,11 @@ export type TeklifKaydi = Pick<
   | 'olusturma_tarihi'
   | 'gecerlilik_tarihi'
   | 'surum'
-> & { kalemler: TeklifKalemiKaydi[] };
+> & {
+  kalemler: TeklifKalemiKaydi[];
+  /** Teklif kopyaysa kaynağının kodu. */
+  kaynak_teklif?: string | null;
+};
 
 export const TEKLIFLER: readonly TeklifKaydi[] = [
   {
@@ -755,4 +765,8 @@ export type TeklifBaglantisiKaydi = {
   bitis_tarihi: string;
   iptal: boolean;
   belge_html: string;
+  /** Müşterinin sayfayı ilk açtığı gün. */
+  ilk_acilma?: string;
+  /** Müşterinin onay günü. */
+  onay_gunu?: string;
 };

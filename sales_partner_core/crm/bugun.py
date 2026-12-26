@@ -273,7 +273,7 @@ class Gun:
         kayitlar = {id(s): kayit for s in satirlar if (kayit := baglantidaki_kayit(s["baglanti"]))}
         if not self.satis or not kayitlar:
             return
-        numaralar = bugun_telefon.telefonlar(self.s.kapsam, list(kayitlar.values()))
+        numaralar = bugun_telefon.telefonlar(self.s.d, list(kayitlar.values()))
         for s in satirlar:
             s["telefon"] = numaralar.get(kayitlar.get(id(s)))
 

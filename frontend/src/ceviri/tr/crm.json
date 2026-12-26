@@ -60,12 +60,20 @@
       "baslik": "Teklif",
       "soru": "Bu teklifte ne var, durumu ne?"
     },
+    "crm-teklif-duzenle": {
+      "baslik": "Teklifi düzenle",
+      "soru": "Taslak teklifte neyi değiştireceğim?"
+    },
+    "crm-teklif-kopyala": {
+      "baslik": "Teklifi kopyala",
+      "soru": "Yeni teklif eskisinden nasıl farklı olacak?"
+    },
     "crm-eposta-aday": {
-      "baslik": "Tanıtım e-postası",
+      "baslik": "Müşteriye e-posta",
       "soru": "Bu adaya ne yazıyorum?"
     },
     "crm-eposta-firsat": {
-      "baslik": "Tanıtım e-postası",
+      "baslik": "Müşteriye e-posta",
       "soru": "Bu müşteriye ne yazıyorum?"
     },
     "crm-eposta-teklif": {
@@ -587,7 +595,17 @@
       "siradakiIs": "Sıradaki işi görev olarak ekleyin.",
       "kapanis": "Beklenen kapanış gününü seçin."
     },
-    "kayipAciklama": "Fırsatı kaybedildi yapmak için nedenini seçin."
+    "kayipAciklama": "Fırsatı kaybedildi yapmak için nedenini seçin.",
+    "kazanildiYapin": "Kazanıldı yapın",
+    "kaybedildiYapin": "Kaybedildi yapın",
+    "asamaGecildi": "Geçildi",
+    "asamaSimdi": "Şimdi",
+    "kisi": {
+      "telefon": "İlgili kişi {{ad}}. Telefonu {{telefon}}.",
+      "telefonYok": "İlgili kişi {{ad}}. Telefonu kayıtlı değil.",
+      "aranmasin": "Müşteri aranmak istemiyor. Müşteriyi aramayın.",
+      "arayin": "Telefonla arayın"
+    }
   },
   "kisiler": {
     "suzgec": {
@@ -759,7 +777,15 @@
     "duzenleBasligi": "Kurum bilgileri",
     "duzenleAciklama": "Boş bıraktığınız ek alanın eski değeri silinir.",
     "duzenleKaydet": "Kurumu kaydedin",
-    "duzenlendi": "Kurumun bilgilerini kaydettiniz."
+    "duzenlendi": "Kurumun bilgilerini kaydettiniz.",
+    "musteri": {
+      "farkKisa": "Bu şirketler henüz satın almamış olabilir.",
+      "fark": "Burada satış yaptığınız şirketler durur. Şirket henüz satın almamış olabilir.",
+      "musterilereGidin": "Satın alan müşterileri görün",
+      "baslik": "Müşteri kaydı",
+      "eslesme": "Bu kurum satın aldı. Ödemeler ve hakediş müşteri kaydında yazar.",
+      "acin": "{{ad}} müşterisini açın, {{kod}}"
+    }
   },
   "gorunum": {
     "secim": {
@@ -940,8 +966,86 @@
     "birlesti": "Kayıtları birleştirdiniz.",
     "gor": "Mükerrer kayıtları görün"
   },
+  "kart": {
+    "arayin": "Arayın",
+    "eylemAdi": "{{eylem}}: {{ad}}",
+    "durumSecin": "Durum seçin",
+    "asamaSecin": "Aşama seçin",
+    "tasiyin": "Taşıyın",
+    "durumBasligi": "{{ad}}: durumu değiştirin",
+    "asamaBasligi": "{{ad}}: aşamayı değiştirin",
+    "tasimaBasligi": "{{ad}}: kartı taşıyın",
+    "simdiki": "Şimdi burada",
+    "tamam": "Kartlara dönün",
+    "sorumlu": "Satış temsilcisi: {{ad}}"
+  },
+  "panoKaydirma": {
+    "etiket": "Panonun sütunlarında ilerleyin",
+    "sol": "Solda {{sayi}} sütun daha var",
+    "solYok": "Solda başka sütun yok",
+    "sag": "Sağda {{sayi}} sütun daha var",
+    "sagYok": "Sağda başka sütun yok"
+  },
+  "panoSuzgeci": {
+    "etiket": "Panoyu süzün",
+    "temsilci": "Satış temsilcisi",
+    "temsilciKisa": "Temsilci",
+    "butunTemsilciler": "Bütün temsilciler",
+    "donem": "Dönem: {{alan}}",
+    "donemKisa": "Dönem",
+    "butunTarihler": "Bütün tarihler",
+    "ayrintili": "Filtrede ayarlı"
+  },
   "rapor": {
+    "suzgec": {
+      "baslik": "Raporu süzün",
+      "donem": "Dönem",
+      "donemler": {
+        "hepsi": "Bütün tarihler",
+        "bugun": "Bugün",
+        "bu-hafta": "Bu hafta",
+        "gecen-hafta": "Geçen hafta",
+        "bu-ay": "Bu ay",
+        "gecen-ay": "Geçen ay",
+        "aralik": "Kendi tarihlerim"
+      },
+      "baslangic": "İlk gün",
+      "bitis": "Son gün",
+      "gunSecin": "İlk günü ve son günü seçin. Rapor sonra değişir.",
+      "siraYanlis": "Son gün ilk günden önce olamaz. Son günü yeniden seçin.",
+      "temsilci": "Satış temsilcisi",
+      "butunTemsilciler": "Bütün temsilciler",
+      "aralik": "Rapor {{baslangic}} gününden {{bitis}} gününe kadardır.",
+      "acikAciklama": "Açık fırsatlar ve satış tahmini her zaman bugünkü durumu gösterir."
+    },
+    "temsilci": {
+      "baslik": "Temsilcilerin işleri",
+      "aciklama": "Sayıya basınca o sayıyı oluşturan kayıtlar açılır.",
+      "bugunAciklama": "Geciken görev ve hiç aranmamış aday sayısı bugünkü durumdur.",
+      "ad": "Temsilci",
+      "olcut": {
+        "arama": "Arama",
+        "eposta": "E-posta",
+        "gorusme": "Görüşme ve not",
+        "biten-gorev": "Biten görev",
+        "geciken-gorev": "Geciken görev",
+        "aranmamis-aday": "Hiç aranmamış aday"
+      },
+      "sayiAdi": "{{ad}}, {{olcut}}: {{sayi}}. Kayıtları açın",
+      "issizler": "{{sayi}} temsilcinin bu dönemde işi yok.",
+      "issizleriAcin": "Bu temsilcileri de gösterin",
+      "bos": "Bu dönemde temsilcilerin işi yok.",
+      "pencere": "{{ad}}: {{olcut}}",
+      "toplam": "Bu sayıda {{sayi}} kayıt var.",
+      "sinir": "Listede ilk {{sayi}} kayıt durur. Daha azını görmek için dönemi kısaltın.",
+      "kayitYok": "Bu sayıda kayıt yok."
+    },
     "ozet": {
+      "temsilciBaslik": "Seçtiğiniz temsilcinin satış hattı",
+      "temsilciAcik": "Temsilcinin {{sayi}} açık fırsatı var.",
+      "temsilciAcikYok": "Temsilcinin açık fırsatı yok.",
+      "temsilciKazanma": "Temsilci kapanan fırsatların {{oran}} kadarını kazandı.",
+      "temsilciKapananYok": "Temsilcinin kapanan fırsatı yok.",
       "baslik": "Satış hattınızın özeti",
       "projeBaslik": "Projenin satış hattı",
       "acik": "{{sayi}} açık fırsatınız var.",
@@ -1039,7 +1143,26 @@
     "baglantiKopyalandi": "Bağlantıyı kopyaladınız. Bağlantıyı müşteriye gönderebilirsiniz.",
     "baglantiKopyalanamadi": "Bağlantı kopyalanamadı. Adresi aşağıdan elle kopyalayın.",
     "baglantiIptalEdildi": "Bağlantıyı iptal ettiniz. Eski bağlantı artık açılmaz.",
-    "baglantiOrnekVeri": "Örnek veri: Bu bağlantı yalnız bu sekmede çalışır. Sayfa yenilenince bağlantı silinir."
+    "baglantiOrnekVeri": "Örnek veri: Bu bağlantı yalnız bu sekmede çalışır. Sayfa yenilenince bağlantı silinir.",
+    "baglantiAcilmadi": "Müşteri bu sayfayı henüz açmadı.",
+    "duzenle": "Teklifi düzenleyin",
+    "kopyala": "Kopyalayın ve değiştirin",
+    "degisiklikleriKaydet": "Değişiklikleri kaydedin",
+    "kopyayiKaydet": "Yeni teklifi kaydedin",
+    "duzenlenemez": "Yalnız taslak teklif düzenlenir. Bu teklifi kopyalayın ve kopyayı değiştirin.",
+    "kopyaBilgisi": "Bu form {{kod}} numaralı teklifin kopyasıdır. Kaydedince eski teklif değişmez.",
+    "guncelFiyat": "Fiyatlar ürün listesinden bugünkü hâliyle gelir.",
+    "kapananUrun": "Kapanan ürün bu teklife eklenemez. Boş satırda yeni ürün seçin.",
+    "kaynak": "Kaynak teklifi açın: {{kod}}",
+    "oneri": {
+      "baslik": "Bu fırsatı kazandınız mı?",
+      "fark": "Müşteri teklifi kabul etti. Fırsatın tutarı {{eski}}. Teklifin KDV hariç tutarı {{yeni}}.",
+      "ayni": "Müşteri teklifi kabul etti. Fırsatın tutarı teklifle aynı: {{yeni}}.",
+      "aciklama": "Düğmeye basmazsanız fırsat değişmez.",
+      "guncelle": "Tutarı güncelleyin ve fırsatı kazanıldı yapın",
+      "kazan": "Fırsatı kazanıldı yapın",
+      "oldu": "Fırsatı kazanıldı yaptınız. Fırsatın tutarı {{tutar}} oldu."
+    }
   },
   "eposta": {
     "hazirla": "Tanıtım e-postası hazırlayın",
@@ -1148,6 +1271,28 @@
     "hazirMetneDon": "Hazır metne dönün",
     "metniGeriGetir": "Yazdıklarımı geri getirin",
     "gonderimBasligi": "Gönderim",
+    "tur": {
+      "etiket": "E-postanın türü",
+      "sablon": "Tanıtım şablonu",
+      "kisa": "Kısa e-posta"
+    },
+    "kisa": {
+      "metinEtiketi": "E-postanın metni",
+      "yardim": "Konuyu ve metni yazın. İmzanızı biz ekleriz. E-postanın son hâlini “Önizleme” bölümünde görürsünüz."
+    },
+    "kopya": {
+      "ac": "CC ya da BCC ekleyin",
+      "ayir": "Birden çok adresi virgülle ayırın.",
+      "cc": "CC",
+      "ccAciklama": "CC adresleri e-postanın kopyasını alır. Müşteri bu adresleri görür.",
+      "bcc": "BCC",
+      "bccAciklama": "BCC adresleri de e-postanın kopyasını alır. Müşteri bu adresleri görmez."
+    },
+    "dosya": {
+      "aciklama": "E-postaya eklemek istediğiniz dosyaları seçin. En çok 5 dosya seçebilirsiniz. Dosyaların toplamı en çok 10 MB olabilir.",
+      "liste": "Bu kaydın dosyaları",
+      "yeni": "Yeni dosya ekleyin"
+    },
     "hazirDegilAciklama": "Metni şimdiden düzenleyebilirsiniz. Yazdıklarınız kaydedilir."
   },
   "aktarim": {
@@ -1268,6 +1413,34 @@
       "kisi": "kişi"
     }
   },
+  "anlik": {
+    "baslik": "Anlık bildirim",
+    "ne": "CRM kapalıyken de bildirim bu cihaza gelir. Hangi bildirimlerin geleceğini yukarıdaki listeden seçin.",
+    "kapali": "Anlık bildirim bu cihazda kapalı. Düğmeye basınca tarayıcı sizden izin ister.",
+    "acik": "Anlık bildirim bu cihazda açık.",
+    "turSecilmedi": "Henüz hiçbir bildirim türünü seçmediniz. Yukarıdaki listede “Anlık bildirim” kutularını işaretleyin. Sonra tercihleri kaydedin.",
+    "ac": "Bu cihazda açın",
+    "kapat": "Bu cihazda kapatın",
+    "dene": "Deneme bildirimi gönderin",
+    "acildi": "Bu cihazda anlık bildirimi açtınız.",
+    "kaldirildi": "Cihazda anlık bildirimi kapattınız.",
+    "izinVerilmedi": "Tarayıcıda izin vermediniz. Bildirim açılmadı.",
+    "acilamadi": "Bildirim açılamadı. İnternet bağlantınızı denetleyin. Sonra yeniden deneyin.",
+    "engelli": "Bu tarayıcıda bildirim izni kapalı. Tarayıcının site ayarlarını açın. Bu siteye bildirim izni verin. Sonra sayfayı yenileyin.",
+    "destekYok": "Bu tarayıcı anlık bildirimi desteklemiyor. Sayfayı Chrome, Edge ya da Safari ile açın.",
+    "hazirDegil": "Anlık bildirim bu sitede henüz hazır değil. Yöneticinize haber verin.",
+    "otekiler": "Bildirim gelen öteki cihazlarınız",
+    "eklendi": "Bu cihazı {{gun}} günü eklediniz.",
+    "kaldir": "Kaldırın",
+    "kaldirAdi": "{{ad}} cihazını kaldırın",
+    "iphone": {
+      "baslik": "iPhone ve iPad önce bu sitenin ana ekrana eklenmesini ister.",
+      "adim1": "Safari’de paylaş düğmesine dokunun.",
+      "adim2": "“Ana Ekrana Ekle” seçeneğine dokunun.",
+      "adim3": "CRM’i ana ekrandaki simgeden açın.",
+      "adim4": "Bu sayfaya yeniden gelin ve bildirimi açın."
+    }
+  },
   "bildirim": {
     "okunmamisBasligi": "Okunmamış bildirimler",
     "okunmusBasligi": "Okunmuş bildirimler",
@@ -1292,6 +1465,7 @@
       "aciklama": "Her bildirim bu sayfada görünür. Aynı bildirimi e-postayla ya da anlık bildirimle de alabilirsiniz.",
       "eposta": "E-posta",
       "anlik": "Anlık bildirim",
+      "cihazGerekli": "Anlık bildirim hiçbir cihazınızda açık değil. Aşağıdaki “Anlık bildirim” bölümünden bu cihazı açın.",
       "kaydet": "Tercihleri kaydedin",
       "kaydedildi": "Bildirim tercihlerinizi kaydettiniz.",
       "ne": {
@@ -1648,7 +1822,12 @@
     "buyut": "Belgeyi büyütmek için ekranı iki parmağınızla açın.",
     "gecersizBaslik": "Bu bağlantı çalışmıyor.",
     "gecersizAciklama": "Teklifi gönderen kişiden yeni bağlantı isteyin.",
-    "hataBaslik": "Teklifi şu an gösteremiyoruz."
+    "hataBaslik": "Teklifi şu an gösteremiyoruz.",
+    "onayBolumu": "Teklifin onayı",
+    "onayla": "Teklifi onaylayın",
+    "onaySorusu": "Bu teklifi onaylıyor musunuz?",
+    "onayliyorum": "Evet, teklifi onaylıyorum",
+    "vazgec": "Vazgeçin"
   },
   "baglanti": {
     "ornekVeri": "Bu ekran örnek veriyle çalışır. Gerçek hesabınıza bağlanmaz.",

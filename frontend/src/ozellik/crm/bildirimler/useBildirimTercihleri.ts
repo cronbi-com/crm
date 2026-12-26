@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hataMesaji, sayfaDurumu } from '../ortak/model';
+import { useAnlikCihazlarSorgusu } from './useAnlikBildirim';
 import {
   useBildirimTercihleriKaydet,
   useBildirimTercihleriSorgusu,
@@ -19,6 +20,7 @@ type Isaretler = Partial<Record<`${BildirimTercihi['tur']}:${BildirimKanali}`, b
 export function useBildirimTercihleri() {
   const { t } = useTranslation();
   const sorgu = useBildirimTercihleriSorgusu();
+  const cihazlar = useAnlikCihazlarSorgusu();
   const kaydetme = useBildirimTercihleriKaydet();
   /** Kullanıcının değiştirdiği ama henüz kaydetmediği kutular. */
   const [isaretler, setIsaretler] = useState<Isaretler>({});
@@ -68,6 +70,8 @@ export function useBildirimTercihleri() {
     turler,
     /** E-postanın gideceği adres ya da neden gitmediği. Cümle sunucudan gelir. */
     epostaCumlesi: veri?.eposta_cumlesi ?? '',
+    /** Doğruysa anlık bildirim seçilidir ama açık cihaz yoktur. Bildirim hiçbir yere gelmez. */
+    cihazGerekli: turler.some((x) => x.anlik) && cihazlar.data?.cihazlar.length === 0,
     sec: (tur: BildirimTercihi['tur'], kanal: BildirimKanali, acik: boolean) => {
       setSonuc(null);
       setIsaretler((onceki) => ({ ...onceki, [`${tur}:${kanal}`]: acik }));

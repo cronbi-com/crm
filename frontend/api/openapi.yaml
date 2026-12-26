@@ -136,6 +136,8 @@ paths:
     $ref: ./paths/musteriler.yaml#/musteri
   /musteriler/{kod}/odemeler:
     $ref: ./paths/musteriler.yaml#/musteri_odemeleri
+  /musteriler/{kod}/kurum:
+    $ref: ./paths/eslesme.yaml#/musteri_kurumu
   /baglantilar:
     $ref: ./paths/baglantilar.yaml#/baglantilar
   /baglantilar/huni:
@@ -238,6 +240,8 @@ paths:
     $ref: ./paths/crm.yaml#/kurumlar
   /crm/kurumlar/{kod}:
     $ref: ./paths/crm.yaml#/kurum
+  /crm/kurumlar/{kod}/musteriler:
+    $ref: ./paths/eslesme.yaml#/kurum_musterileri
   /crm/gorevler:
     $ref: ./paths/crm.yaml#/gorevler
   /crm/gorevler/{kod}:
@@ -274,6 +278,10 @@ paths:
     $ref: ./paths/crm.yaml#/birlestir
   /crm/rapor:
     $ref: ./paths/crm.yaml#/rapor
+  /crm/rapor/temsilciler:
+    $ref: ./paths/crmRapor.yaml#/rapor_temsilciler
+  /crm/rapor/temsilci-kayitlari:
+    $ref: ./paths/crmRapor.yaml#/rapor_temsilci_kayitlari
   /crm/urunler:
     $ref: ./paths/crm.yaml#/urunler
   /crm/urunler/{kod}:
@@ -332,6 +340,14 @@ paths:
     $ref: ./paths/crm.yaml#/ozel_alanlar
   /crm/ozel-alanlar/{anahtar}:
     $ref: ./paths/crm.yaml#/ozel_alan
+  /crm/anlik-bildirim:
+    $ref: ./paths/crm.yaml#/anlik_bildirim
+  /crm/anlik-bildirim/cihazlar:
+    $ref: ./paths/crm.yaml#/anlik_bildirim_cihazlari
+  /crm/anlik-bildirim/cihazlar/{kod}:
+    $ref: ./paths/crm.yaml#/anlik_bildirim_cihazi
+  /crm/anlik-bildirim/cihazlar/{kod}/dene:
+    $ref: ./paths/crm.yaml#/anlik_bildirim_denemesi
   /crm/bildirimler:
     $ref: ./paths/crm.yaml#/bildirimler
   /crm/bildirimler/okundu:
@@ -364,6 +380,10 @@ paths:
     $ref: ./paths/crm.yaml#/teklif_baglantisi
   /teklif-baglantisi/{belirtec}:
     $ref: ./paths/crm.yaml#/teklif_baglantisi_acik
+  /teklif-baglantisi/{belirtec}/onay:
+    $ref: ./paths/crm.yaml#/teklif_baglantisi_onay
+  /crm/teklifler/{kod}/firsata-isle:
+    $ref: ./paths/crm.yaml#/teklif_firsata_isle
   /crm/is-cizelgesi:
     $ref: ./paths/crm.yaml#/is_cizelgesi
   /crm/liste-hunisi:
@@ -695,6 +715,14 @@ components:
       $ref: ./schemas/musteriler.yaml#/MusteriOrtagi
     MusteriAyrintisi:
       $ref: ./schemas/musteriler.yaml#/MusteriAyrintisi
+    CrmKurumMusterileri:
+      $ref: ./schemas/eslesme.yaml#/CrmKurumMusterileri
+    EslesenMusteri:
+      $ref: ./schemas/eslesme.yaml#/EslesenMusteri
+    MusteriKurumu:
+      $ref: ./schemas/eslesme.yaml#/MusteriKurumu
+    EslesenKurum:
+      $ref: ./schemas/eslesme.yaml#/EslesenKurum
     Baglanti:
       $ref: ./schemas/baglantilar.yaml#/Baglanti
     BaglantiListesi:
@@ -955,6 +983,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmFirsatPanosu
     CrmFirsatAyrintisi:
       $ref: ./schemas/crm.yaml#/CrmFirsatAyrintisi
+    CrmIlgiliKisi:
+      $ref: ./schemas/crm.yaml#/CrmIlgiliKisi
     CrmFirsatGuncelleme:
       $ref: ./schemas/crm.yaml#/CrmFirsatGuncelleme
     CrmKisi:
@@ -1041,6 +1071,20 @@ components:
       $ref: ./schemas/crm.yaml#/CrmSorumluPerformansi
     CrmKayipNedeniSatiri:
       $ref: ./schemas/crm.yaml#/CrmKayipNedeniSatiri
+    CrmRaporAraligi:
+      $ref: ./schemas/crmRapor.yaml#/CrmRaporAraligi
+    CrmTemsilci:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilci
+    CrmTemsilciOlcutu:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciOlcutu
+    CrmTemsilciSatiri:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciSatiri
+    CrmTemsilciRaporu:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciRaporu
+    CrmTemsilciKaydi:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKaydi
+    CrmTemsilciKayitlari:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKayitlari
     CrmRapor:
       $ref: ./schemas/crm.yaml#/CrmRapor
     CrmParaBirimi:
@@ -1195,6 +1239,16 @@ components:
       $ref: ./schemas/crm.yaml#/CrmTeklifBaglantisi
     CrmAcikTeklif:
       $ref: ./schemas/crm.yaml#/CrmAcikTeklif
+    CrmAcikTeklifOnayi:
+      $ref: ./schemas/crm.yaml#/CrmAcikTeklifOnayi
+    CrmTeklifOnayIstegi:
+      $ref: ./schemas/crm.yaml#/CrmTeklifOnayIstegi
+    CrmTeklifFirsatOnerisi:
+      $ref: ./schemas/crm.yaml#/CrmTeklifFirsatOnerisi
+    CrmTeklifDuzenleme:
+      $ref: ./schemas/crm.yaml#/CrmTeklifDuzenleme
+    CrmTeklifFirsataIsleme:
+      $ref: ./schemas/crm.yaml#/CrmTeklifFirsataIsleme
     CrmIsCizelgesiHucresi:
       $ref: ./schemas/crm.yaml#/CrmIsCizelgesiHucresi
     CrmIsCizelgesiSatiri:
@@ -1273,6 +1327,14 @@ components:
       $ref: ./schemas/crm.yaml#/CrmOzelAlanGrubu
     CrmKisiGuncelleme:
       $ref: ./schemas/crm.yaml#/CrmKisiGuncelleme
+    CrmAnlikBildirim:
+      $ref: ./schemas/crm.yaml#/CrmAnlikBildirim
+    CrmAnlikCihaz:
+      $ref: ./schemas/crm.yaml#/CrmAnlikCihaz
+    CrmAnlikCihazEkleme:
+      $ref: ./schemas/crm.yaml#/CrmAnlikCihazEkleme
+    CrmAnlikDeneme:
+      $ref: ./schemas/crm.yaml#/CrmAnlikDeneme
     CrmTelefonTakvimi:
       $ref: ./schemas/crm.yaml#/CrmTelefonTakvimi
     CrmBaglantiTuru:

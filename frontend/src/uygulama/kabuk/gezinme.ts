@@ -26,8 +26,17 @@ export interface GezinmeOgesi {
 export interface MenuSayaci {
   /** Görünen sayı. Ekran okuyucuya okunmaz. */
   metin: string;
+  /** Kısaltılmamış sayı. Cümle içinde okunur. Örnek: "1.240". */
+  sayi: string;
   /** Bağlantının erişilebilir adı. Örnek: "Bildirimler, 3 okunmamış". */
   erisilebilirAd: string;
+}
+
+/** Menü sayacında yazan en büyük sayı. Daha büyüğü "99+" yazar. Rozet böylece taşmaz. */
+const SAYAC_SINIRI = 99;
+
+export function sayacMetni(deger: number, bicimle: (deger: number) => string): string {
+  return deger > SAYAC_SINIRI ? `${bicimle(SAYAC_SINIRI)}+` : bicimle(deger);
 }
 
 /** Sayacı olan menü öğesi: "Bildirimler". */
@@ -46,10 +55,13 @@ export interface SatisGrubu {
   ogeler: GezinmeOgesi[];
 }
 
-/** Yalnız satış yapan kullanıcıda telefonun alt sekmeleri. En çok kullanılan üç liste. */
 /** Telefonda "Daha fazla" sekmesinden önce bu kadar sekme sığar. */
 const TELEFON_SEKME_SAYISI = 3;
-const TELEFON_SATIS_SEKMELERI = new Set(['crm-adaylar', 'crm-firsatlar', 'crm-gorevler']);
+/**
+ * Satış ekranlarını gören rolün telefon sekmeleri, önem sırasıyla. "Bugün" ilk sekmedir.
+ * "Bugün" bu kurulumda yoksa boş kalan sekmeyi "Görevler" doldurur.
+ */
+const TELEFON_SATIS_SEKMELERI = ['crm-adaylar', 'crm-firsatlar', 'crm-gorevler'] as const;
 const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor', 'crm-destek-hazir-yanitlar']);
 const SATIS_AYAR_KIMLIKLERI = new Set([
   'crm-eposta-ayarlari',
@@ -210,28 +222,32 @@ export function gezinmeModeli(
 
   const isler = gorunur([musteriler, baglantilar, odemeler, belgeler]);
 
-  // Görünmeyen sekmenin yerini satış ekranı doldurur. Örneğin hakedişi olmayan satışçı "Adaylar"ı görür.
-  const altSekmeler = [
-    ...gorunur([dashboard, bugun, hakedis]),
-    ...satis.filter((o) => TELEFON_SATIS_SEKMELERI.has(o.kimlik)),
-  ].slice(0, TELEFON_SEKME_SAYISI);
+  // Satış ekranlarını gören rol telefonda işine "Bugün", "Adaylar" ve "Fırsatlar" ile başlar.
+  // Bu ekranları görmeyen rolde sekmeler Dashboard, Bugün ve Hakediş olarak kalır.
+  const anaSayfalar = gorunur([dashboard, bugun, hakedis]);
+  const satisSekmeleri = TELEFON_SATIS_SEKMELERI.flatMap((kimlik) =>
+    satis.filter((o) => o.kimlik === kimlik),
+  );
+  const altSekmeler = (
+    satisSekmeleri.length > 0 ? [...gorunur([bugun]), ...satisSekmeleri] : anaSayfalar
+  ).slice(0, TELEFON_SEKME_SAYISI);
   const sekmedekiler = new Set(altSekmeler.map((o) => o.kimlik));
 
   return {
-    // Telefonda dört sekme sığar: iki ana sayfa, hakediş ve "Daha fazla".
-    // Ağ ve ödemeler "Daha fazla" listesindedir.
+    // Telefonda dört sekme sığar. Sekmeye sığmayan ana sayfalar "Daha fazla" listesinin başındadır.
     telefonSekmeleri: [
       ...altSekmeler,
       { kimlik: DAHA_FAZLA_KIMLIGI, yol: null, etiket: t('ortak:kabuk.dahaFazla') },
     ],
     dahaFazla: [
+      ...anaSayfalar.filter((o) => !sekmedekiler.has(o.kimlik)),
       ...ag.map((o) => ({ ...o, etiket: t('ortak:gezinme.agim') })),
       ...isler,
       ...satis.filter((o) => !sekmedekiler.has(o.kimlik)),
       ...yonetim,
       ...genel,
     ],
-    masaustuAna: [...gorunur([dashboard, bugun, hakedis]), ...ag, ...isler],
+    masaustuAna: [...anaSayfalar, ...ag, ...isler],
     satis,
     satisGruplari,
     yonetim,
