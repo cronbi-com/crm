@@ -9,7 +9,7 @@ import type { PostaIletisi } from './crmBaglantiVeri';
 import type { GrupBilgisi, Gruplar } from './durumGruplari';
 import type { Proje, Sema } from './tipler';
 
-type KayitTuru = Sema<'CrmKayitTuru'>;
+export type KayitTuru = Sema<'CrmKayitTuru'>;
 
 /** Örnek veride adayların ve fırsatların sahibi olan ortaklar. */
 const A = 'istoc-cozum-05';
@@ -25,6 +25,7 @@ export type AdayKaydi = Omit<
   | 'siradaki_is_tarihi'
   | 'siradaki_is_zamani'
   | 'sahip_adi'
+  | 'arama_telefonu'
   | 'ozel_alanlar'
   | keyof GrupBilgisi
 > & {
@@ -50,7 +51,12 @@ export type FirsatKaydi = Pick<
 > & { ozel?: OzelDegerler };
 export type KisiKaydi = Omit<
   Sema<'CrmKisi'>,
-  'kurum_adi' | 'acik_firsat_sayisi' | 'surum' | 'ozel_alanlar' | 'form_degerleri'
+  | 'kurum_adi'
+  | 'acik_firsat_sayisi'
+  | 'surum'
+  | 'ozel_alanlar'
+  | 'form_degerleri'
+  | 'arama_telefonu'
 > & {
   sahip_kodu: string;
   surum?: string;
@@ -65,7 +71,7 @@ export type KurumKaydi = Pick<Sema<'CrmKurum'>, 'kod' | 'ad' | 'sektor' | 'sehir
 };
 export type GorevKaydi = Omit<
   Sema<'CrmGorev'>,
-  'zaman' | 'kayit_adi' | 'sorumlu_adi' | 'takvimde' | 'takvim_cumlesi'
+  'zaman' | 'kayit_adi' | 'sorumlu_adi' | 'takvimde' | 'takvim_cumlesi' | 'arama_telefonu'
 > & {
   /**
    * Görevin tamamlandığı gün. Açık görevde boştur. Sözleşmede yoktur, yanıtta dönmez.

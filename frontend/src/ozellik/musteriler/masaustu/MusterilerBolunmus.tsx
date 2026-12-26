@@ -14,6 +14,7 @@ import { aiOznitelikleri } from '@/katalog/ai';
 import { Gecis } from '@/katalog/Gecis';
 import { yalnizBaglam } from '../ai';
 import { tutar } from '@/uygulama/bicim';
+import { KurumFarki } from '../parcalar/MusterininKurumu';
 import { useMusteriUstAlani } from '../parcalar/useMusteriUstAlani';
 import {
   musteriSuzgeciOku,
@@ -230,12 +231,15 @@ export default function MusterilerBolunmus() {
       soru={t('musteriler:rotalar.musteriler.soru')}
       {...ustAlan}
       altBilgi={
-        model.kartlar.length > 0 ? (
-          <BilgiKutusu baslik={t('musteriler:bilgi.baslik')}>
-            <p className={stiller.cumle}>{t('musteriler:bilgi.kapatan')}</p>
-            <p className={stiller.cumle}>{t('musteriler:bilgi.tanistirma')}</p>
-          </BilgiKutusu>
-        ) : null
+        <>
+          {model.kartlar.length > 0 ? (
+            <BilgiKutusu baslik={t('musteriler:bilgi.baslik')}>
+              <p className={stiller.cumle}>{t('musteriler:bilgi.kapatan')}</p>
+              <p className={stiller.cumle}>{t('musteriler:bilgi.tanistirma')}</p>
+            </BilgiKutusu>
+          ) : null}
+          {model.yetkiYok || model.hata ? null : <KurumFarki />}
+        </>
       }
     >
       {model.yetkiYok ? (

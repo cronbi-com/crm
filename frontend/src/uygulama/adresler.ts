@@ -51,6 +51,13 @@ export interface AdresTanimi {
   ornekYol: string;
   /** Giriş gerektirmeyen adres mi? */
   acik?: boolean;
+  /**
+   * Masaüstünün üst çubuğundaki ay seçimi bu ekranda neyi değiştirir?
+   * - `sayfa`: Adresin kendi ayı vardır. Seçim o ayın sayfasını açar.
+   * - `kapsam`: Ekran seçili ayı kendisi okur. Asistan soruları o aya göre cevaplar.
+   * Değer yoksa ekran seçili ayı kullanmaz ve üst çubuk ay seçimini çizmez.
+   */
+  aySecimi?: 'sayfa' | 'kapsam';
 }
 
 export const ADRESLER: readonly AdresTanimi[] = [
@@ -78,6 +85,7 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'hakedis',
     bolum: 'ortak',
     ornekYol: '/hakedis/2026-11',
+    aySecimi: 'sayfa',
   },
   {
     kimlik: 'hakedis-satir',
@@ -415,6 +423,7 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'asistan',
     bolum: 'genel',
     ornekYol: '/asistan',
+    aySecimi: 'kapsam',
   },
   { kimlik: 'sohbet', yol: '/sohbet', ozellik: 'sohbet', bolum: 'genel', ornekYol: '/sohbet' },
 
@@ -439,6 +448,7 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'yonetim-ay-kapanisi',
     bolum: 'yonetim',
     ornekYol: '/yonetim/ay-kapanisi/2026-11',
+    aySecimi: 'sayfa',
   },
   {
     kimlik: 'yonetim-ortaklar',
@@ -564,4 +574,12 @@ export const AY_BICIMI = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function adresBul(kimlik: string): AdresTanimi | undefined {
   return ADRESLER.find((adres) => adres.kimlik === kimlik);
+}
+
+/**
+ * "Süren işler" şeridi bu ekranda görünür mü? Şerit ay kapanışı, senaryo ve aktarım işlerini gösterir.
+ * Bu işler yönetim ve muhasebe sayfalarının işidir. Satış takibi ve ortak sayfalarında şerit yoktur.
+ */
+export function surenIslerGorunurMu(kimlik: string | null): boolean {
+  return kimlik !== null && adresBul(kimlik)?.bolum === 'yonetim';
 }

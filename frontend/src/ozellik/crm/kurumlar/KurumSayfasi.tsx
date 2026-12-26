@@ -13,6 +13,7 @@ import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { Bilgiler, Bolum, KayitKarti } from '../ortak/parcalar';
+import { KurumunMusterileri } from './KurumunMusterileri';
 import { KurumOzeti } from './KurumListesi';
 import { useKurum, type KurumModeli } from './useKurumlar';
 import type { KurumKarti } from './useKurumlar';
@@ -36,6 +37,8 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
                 ]}
               />
             </Bolum>
+
+            <KurumunMusterileri kod={kart.kod} />
 
             <DestekTalepleri
               talepler={model.destekTalepleri}

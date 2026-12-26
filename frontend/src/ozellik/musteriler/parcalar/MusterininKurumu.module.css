@@ -1,0 +1,46 @@
+/* Müşterinin CRM kurumu ve iki ekranın farkını söyleyen cümle. */
+.kok {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+
+.baslik {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+}
+
+.cumle {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+/* Cümlenin içindeki bağlantı. Dokunma alanı sözde öğeyle büyür, satır aralığı oynamaz. */
+.satirIci {
+  position: relative;
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.satirIci::after {
+  position: absolute;
+  inset-block: calc((100% - var(--sp-dokunma-alani)) / 2);
+  inset-inline: 0;
+  content: '';
+}

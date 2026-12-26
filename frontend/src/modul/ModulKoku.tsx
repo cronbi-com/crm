@@ -7,7 +7,7 @@ import { useCihazEsitleme } from '@/baglanti/anlikBildirim';
 import { OTURUM_SORGU_ANAHTARI, useOturum } from '@/baglanti/oturum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
-import { adresBul } from '@/uygulama/adresler';
+import { adresBul, surenIslerGorunurMu } from '@/uygulama/adresler';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { KapsamSaglayici } from '@/uygulama/hooks/useKapsam';
@@ -106,7 +106,7 @@ function CihazEsitleyici() {
  * üst çubuk, asistan çubuğu ve çıkış düğmesi çizilmez. Kabuğu ev sahibi verir.
  * AI düğmesinin menüsü ve asistan çekmecesi modülün içindedir.
  * Düzen örnek veri şeridini, oturum kapısını ve açık sayfayı çizer.
- * Satış ortaklığı ekranlarında iki genel şerit de çizilir: karar kuyruğu ve süren işler.
+ * Karar kuyruğu satış ortaklığı ekranlarında, süren işler yönetim ekranlarında çizilir.
  * Karar kuyruğu uygulamadaki gibi yalnız masaüstü yerleşiminde görünür.
  * Açık ekranın adını ev sahibine bildirir. Ev sahibi sekme başlığını yazar.
  */
@@ -115,7 +115,7 @@ export function ModulKoku() {
   const { baslik } = useAdresBasligi(kimlik);
   const { ornekVeri, baslikDegisince } = useModulBaglami();
   const masaustu = useYerlesim() === 'masaustu';
-  const seritler = ortaklikEkraniMi(kimlik);
+  const kararVar = ortaklikEkraniMi(kimlik);
 
   useEffect(() => {
     if (kimlik) baslikDegisince?.(baslik);
@@ -129,14 +129,14 @@ export function ModulKoku() {
           <CihazEsitleyici />
           <Outlet />
           {/* Modülün üst çubuğu yoktur. Bağlantı sayfanın altında durur, kayıtları aşağı itmez. */}
-          {seritler && masaustu ? (
+          {kararVar && masaustu ? (
             <Suspense fallback={null}>
               <div data-yuva="karar-kuyrugu">
                 <KararKuyrugu />
               </div>
             </Suspense>
           ) : null}
-          {seritler ? (
+          {surenIslerGorunurMu(kimlik) ? (
             <Suspense fallback={null}>
               {/* Şerit boş dönerse kutu `temel.css` kuralıyla gizlenir. */}
               <div data-yuva="calisma-seridi" className={stiller.surenIsler}>

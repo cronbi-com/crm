@@ -2135,6 +2135,53 @@ Her istek on kez ölçüldü. Süre ortanca değerdir. İlk açılış isteği 1
 Sözleşme parçası [docs/crm/openapi-crm-gruplar.yaml](docs/crm/openapi-crm-gruplar.yaml) dosyasındadır.
 Testler `crm/test_pano_gruplari.py` ve `crm/test_sayfalama_http.py` dosyalarındadır.
 
+### Müşteri ile kurumun eşleşmesi
+
+"Müşteriler" ekranı satın alan müşteriyi, "Kurumlar" ekranı satış yapılan şirketi gösterir.
+Aynı şirket iki ekranda da olabilir. İki uç bu kayıtları birbirine bağlar. Uçlar hiçbir şey yazmaz.
+
+| Uç | Yanıt |
+|---|---|
+| `GET /crm/kurumlar/{kod}/musteriler` | Kurumla eşleşen müşterilerin kodu, adı ve durumu |
+| `GET /musteriler/{kod}/kurum` | Müşterinin kurumu, eşleşme yoksa `null` |
+
+Eşleşme kuralı `crm/musteri_eslesme.py` dosyasındadır:
+
+1. Müşteri bir fırsattan doğduysa kurumu o fırsatın kurumudur.
+2. Fırsatın kurumu yoksa adlar karşılaştırılır. Şirket eki, noktalama ve harf büyüklüğü sayılmaz.
+3. Aynı adda iki kurum varsa eşleşme kurulmaz.
+
+Kullanıcı görmediği kurum ya da müşteri için 404 alır. Eşleşen öteki kaydı görmüyorsa yanıtta bağ yazmaz.
+
+### Karttaki arama numarası
+
+Aday, kişi, fırsat ve görev satırları `arama_telefonu` alanını taşır. Kuralı `crm/arama_numarasi.py` uygular.
+
+- Aday ve kişi kendi numarasını verir.
+- Fırsat, ilgili kişisinin numarasını verir.
+- Görev, bağlı olduğu kaydın numarasını verir.
+- Müşteri "Aramayın" dediyse alan boştur. Bu kural adayın fırsatlarını ve aynı numarayı da kapsar.
+- Kullanıcının göremediği kişinin numarası verilmez.
+
+Ekran bu alan boşsa arama düğmesi çizmez.
+
+### Satış raporunun aralığı ve temsilci sayıları
+
+| Uç | Sorgu | Yanıt |
+|---|---|---|
+| `GET /crm/rapor` | `donem` ya da `baslangic` ile `bitis`, `sorumlu` | Satış raporu ve okunan aralık |
+| `GET /crm/rapor/temsilciler` | Aynı sorgu | Temsilci başına altı sayı ve seçilebilen temsilciler |
+| `GET /crm/rapor/temsilci-kayitlari` | Aynı sorgu ve `olcut`, `sorumlu` zorunlu | Sayının arkasındaki kayıtlar, en çok 200 satır |
+
+Kurallar `crm/temsilci_raporu.py` dosyasındadır:
+
+- `donem` şu değerleri alır: `bugun`, `bu-hafta`, `gecen-hafta`, `bu-ay`, `gecen-ay`.
+- Aramayı, giden e-postayı, görüşmeyi ve notu işi yapan kişi alır. Gelen e-posta sayılmaz.
+- Görevi ve adayı kaydın satış temsilcisi alır.
+- Aralık geciken görevi ve hiç aranmamış adayı değiştirmez. Bu iki sayı bugünkü durumdur.
+- Aralık açık fırsatları ve satış tahminini de değiştirmez. Kapanan fırsatı kapandığı güne göre süzer.
+- Ortak kendini, ağ lideri ekibini, yönetim ekibi projesini görür. Görülmeyen temsilci 404 döner.
+
 ### CRM'in sınırları
 
 - Örnek destek talepleri ön yüzün güncel örnek verisinden farklıdır. Davranış aynıdır, kayıtlar farklıdır.

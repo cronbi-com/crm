@@ -43,6 +43,7 @@ CrmAday:
   type: object
   description: Bir aday. Aday, henüz müşteri olmamış ve satış görüşmesi yapılacak kişidir.
   required:
+    - arama_telefonu
     - kod
     - ad
     - kurum_adi
@@ -71,6 +72,11 @@ CrmAday:
     - grup_adi
     - durum_adi
   properties:
+    arama_telefonu:
+      type:
+        - string
+        - 'null'
+      description: Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur.
     kod:
       type: string
       description: Adayın kodu.
@@ -257,6 +263,7 @@ CrmGorev:
   type: object
   description: Bir kayda bağlı görev.
   required:
+    - arama_telefonu
     - kod
     - baslik
     - bitis_tarihi
@@ -271,6 +278,11 @@ CrmGorev:
     - takvimde
     - takvim_cumlesi
   properties:
+    arama_telefonu:
+      type:
+        - string
+        - 'null'
+      description: Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur.
     sorumlu_adi:
       type: string
       description: Görevin sorumlusunun adı. Sorumlu, görevin bağlı olduğu kaydın satış temsilcisidir.
@@ -618,6 +630,7 @@ CrmFirsat:
   type: object
   description: Bir fırsat. Fırsat, tutarı belli olan satış görüşmesidir.
   required:
+    - arama_telefonu
     - kod
     - ad
     - kurum_kodu
@@ -647,6 +660,11 @@ CrmFirsat:
     - ozel_alanlar
     - form_degerleri
   properties:
+    arama_telefonu:
+      type:
+        - string
+        - 'null'
+      description: Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur.
     ozel_alanlar:
       type: array
       description: >-
@@ -907,6 +925,7 @@ CrmKisi:
   type: object
   description: Bir kişi. Kişi, bir kurumda görüşülen insandır.
   required:
+    - arama_telefonu
     - kod
     - ad
     - unvan
@@ -919,6 +938,11 @@ CrmKisi:
     - ozel_alanlar
     - form_degerleri
   properties:
+    arama_telefonu:
+      type:
+        - string
+        - 'null'
+      description: Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
     ozel_alanlar:
@@ -1820,12 +1844,18 @@ CrmRapor:
   type: object
   description: Satış raporu. Bütün sayıları, toplamları ve oranları sunucu hesaplar.
   required:
+    - donem
     - hat
     - tahmin
     - sorumlular
     - kayip_nedenleri
     - aday_konulari
   properties:
+    donem:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmRaporAraligi
+        - type: 'null'
+      description: Seçilen aralık. Aralık seçilmediyse boştur.
     hat:
       $ref: ../openapi.yaml#/components/schemas/CrmRaporHatti
     tahmin:

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
+import { SabitAnaEylem } from '../ortak/altCubuk/AltEylemCubugu';
 import ortak from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import type { AsamaKodu, Firsat } from '../sorgular';
@@ -88,15 +89,17 @@ export function FirsatKarari({
           {firsat.acik ? (
             <div className={ortak.eylemler}>
               {sonrakiAsama ? (
-                <AnaDugme
-                  loading={model.asamaBekliyor}
-                  icon={kazanmaSirada ? <CheckCircleOutlined aria-hidden="true" /> : undefined}
-                  onClick={() => model.asamaDegistir(sonrakiAsama.kod as AsamaKodu)}
-                >
-                  {kazanmaSirada
-                    ? t('crm:firsat.kazanildiYapin')
-                    : t('crm:firsat.sonraki', { asama: sonrakiAsama.ad })}
-                </AnaDugme>
+                <SabitAnaEylem>
+                  <AnaDugme
+                    loading={model.asamaBekliyor}
+                    icon={kazanmaSirada ? <CheckCircleOutlined aria-hidden="true" /> : undefined}
+                    onClick={() => model.asamaDegistir(sonrakiAsama.kod as AsamaKodu)}
+                  >
+                    {kazanmaSirada
+                      ? t('crm:firsat.kazanildiYapin')
+                      : t('crm:firsat.sonraki', { asama: sonrakiAsama.ad })}
+                  </AnaDugme>
+                </SabitAnaEylem>
               ) : null}
               {kazanmaSirada ? null : (
                 <IkincilDugme

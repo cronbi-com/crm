@@ -20,6 +20,7 @@ import frappe
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
 from sales_partner_core.crm import baglanti, durum_gruplari
+from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
 from sales_partner_core.crm.sabitler import (
@@ -125,6 +126,7 @@ def aday_satiri(d: Depo, a: dict) -> dict:
         **alanlar,
         "son_temas_tarihi": son_temas,
         "sahip_adi": d.kisi_rehberi.ad(a["_sahip"]),
+        "arama_telefonu": arama_telefonu(d, "aday", a),
         "ozel_alanlar": ozel_alanlar(d, ozel),
         **siradaki_is(d, "aday", a["kod"]),
     }
@@ -237,6 +239,7 @@ def firsat_satiri(d: Depo, f: dict) -> dict:
         **ozel_bolum(d, "firsat", f, temel),
         "kurum_adi": gorunen_ad(d, "kurum", f["kurum_kodu"]) or "",
         "kisi_adi": gorunen_ad(d, "kisi", f["kisi_kodu"]),
+        "arama_telefonu": arama_telefonu(d, "firsat", f),
         "asama_adi": asama["ad"],
         "acik": acik,
         "sahip_adi": d.kisi_rehberi.ad(f["_sahip"]),
@@ -255,6 +258,7 @@ def kisi_satiri(d: Depo, k: dict) -> dict:
         **acik_alanlar(k),
         **ozel_bolum(d, "kisi", k, temel),
         "kurum_adi": gorunen_ad(d, "kurum", k["kurum_kodu"]),
+        "arama_telefonu": arama_telefonu(d, "kisi", k),
         "acik_firsat_sayisi": len([f for f in d.firsatlar if f["kisi_kodu"] == k["kod"] and acik_mi(d, f)]),
     }
 
@@ -311,6 +315,7 @@ def gorev_satiri(d: Depo, g: dict) -> dict:
         **acik_alanlar(g),
         "zaman": zaman(d, g["bitis_tarihi"]),
         "kayit_adi": kayit["ad"] if kayit else "",
+        "arama_telefonu": arama_telefonu(d, g["kayit_turu"], kayit),
         # Görevin sorumlusu, bağlı olduğu kaydın satış temsilcisidir.
         "sorumlu_adi": d.kisi_rehberi.ad(kayit["_sahip"]) if kayit else "",
         "takvimde": takvim is not None,

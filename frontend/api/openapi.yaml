@@ -136,6 +136,8 @@ paths:
     $ref: ./paths/musteriler.yaml#/musteri
   /musteriler/{kod}/odemeler:
     $ref: ./paths/musteriler.yaml#/musteri_odemeleri
+  /musteriler/{kod}/kurum:
+    $ref: ./paths/eslesme.yaml#/musteri_kurumu
   /baglantilar:
     $ref: ./paths/baglantilar.yaml#/baglantilar
   /baglantilar/huni:
@@ -238,6 +240,8 @@ paths:
     $ref: ./paths/crm.yaml#/kurumlar
   /crm/kurumlar/{kod}:
     $ref: ./paths/crm.yaml#/kurum
+  /crm/kurumlar/{kod}/musteriler:
+    $ref: ./paths/eslesme.yaml#/kurum_musterileri
   /crm/gorevler:
     $ref: ./paths/crm.yaml#/gorevler
   /crm/gorevler/{kod}:
@@ -274,6 +278,10 @@ paths:
     $ref: ./paths/crm.yaml#/birlestir
   /crm/rapor:
     $ref: ./paths/crm.yaml#/rapor
+  /crm/rapor/temsilciler:
+    $ref: ./paths/crmRapor.yaml#/rapor_temsilciler
+  /crm/rapor/temsilci-kayitlari:
+    $ref: ./paths/crmRapor.yaml#/rapor_temsilci_kayitlari
   /crm/urunler:
     $ref: ./paths/crm.yaml#/urunler
   /crm/urunler/{kod}:
@@ -701,6 +709,14 @@ components:
       $ref: ./schemas/musteriler.yaml#/MusteriOrtagi
     MusteriAyrintisi:
       $ref: ./schemas/musteriler.yaml#/MusteriAyrintisi
+    CrmKurumMusterileri:
+      $ref: ./schemas/eslesme.yaml#/CrmKurumMusterileri
+    EslesenMusteri:
+      $ref: ./schemas/eslesme.yaml#/EslesenMusteri
+    MusteriKurumu:
+      $ref: ./schemas/eslesme.yaml#/MusteriKurumu
+    EslesenKurum:
+      $ref: ./schemas/eslesme.yaml#/EslesenKurum
     Baglanti:
       $ref: ./schemas/baglantilar.yaml#/Baglanti
     BaglantiListesi:
@@ -1049,6 +1065,20 @@ components:
       $ref: ./schemas/crm.yaml#/CrmSorumluPerformansi
     CrmKayipNedeniSatiri:
       $ref: ./schemas/crm.yaml#/CrmKayipNedeniSatiri
+    CrmRaporAraligi:
+      $ref: ./schemas/crmRapor.yaml#/CrmRaporAraligi
+    CrmTemsilci:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilci
+    CrmTemsilciOlcutu:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciOlcutu
+    CrmTemsilciSatiri:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciSatiri
+    CrmTemsilciRaporu:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciRaporu
+    CrmTemsilciKaydi:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKaydi
+    CrmTemsilciKayitlari:
+      $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKayitlari
     CrmRapor:
       $ref: ./schemas/crm.yaml#/CrmRapor
     CrmParaBirimi:

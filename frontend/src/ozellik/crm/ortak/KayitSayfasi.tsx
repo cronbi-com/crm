@@ -11,7 +11,8 @@ import { tarih } from '@/uygulama/bicim';
 import type { Hareket, Oneri } from '../sorgular';
 import stiller from './crm.module.css';
 import type { SayfaDurumu } from './model';
-import { Bolum, GeriBaglantisi } from './parcalar';
+import { AltCubukluSayfa } from './altCubuk/AltEylemCubugu';
+import { Bolum } from './parcalar';
 
 export interface KayitSayfasiOzellikleri {
   /** Ekranın adı. Tek `<h1>` budur. */
@@ -60,7 +61,10 @@ export function KayitSayfasiGovdesi({
   return <div className={stiller.kayit}>{children}</div>;
 }
 
-/** Bir kaydın sayfa iskeleti: geri bağlantısı, başlık ve kaydın gövdesi. */
+/**
+ * Bir kaydın sayfa iskeleti: geri bağlantısı, başlık ve kaydın gövdesi.
+ * Telefonda geri bağlantısı altta sabittir. Sayfa ana düğmesini oraya `SabitAnaEylem` ile koyar.
+ */
 export function KayitSayfasi({
   baslik,
   soru,
@@ -71,16 +75,16 @@ export function KayitSayfasi({
   children,
 }: KayitSayfasiOzellikleri) {
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={baslik}
-        aciklama={soru}
-        ust={<GeriBaglantisi adres={geri.adres} metin={geri.metin} />}
-      />
-      <KayitSayfasiGovdesi durum={durum} hataMesaji={hataMesaji} tekrarDene={tekrarDene}>
-        {children}
-      </KayitSayfasiGovdesi>
-    </div>
+    <AltCubukluSayfa geri={geri} className={stiller.sayfa}>
+      {(ust) => (
+        <>
+          <SayfaBasligi baslik={baslik} aciklama={soru} ust={ust} />
+          <KayitSayfasiGovdesi durum={durum} hataMesaji={hataMesaji} tekrarDene={tekrarDene}>
+            {children}
+          </KayitSayfasiGovdesi>
+        </>
+      )}
+    </AltCubukluSayfa>
   );
 }
 
