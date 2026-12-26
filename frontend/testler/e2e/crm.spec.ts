@@ -847,6 +847,7 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
   test('kurum sayfası bağlı kayıtların geçmişini tek akışta gösterir', async ({ page }) => {
     await ac(page, '/crm/kurumlar/KRM-0001', { rol: 'ortak' });
     const gecmis = page.getByRole('region', { name: 'Geçmiş' });
+    await gecmis.getByRole('button', { name: 'Daha fazla gösterin' }).click();
     await expect(gecmis.getByText('Akın Mobilya yıllık paket kaydı').first()).toBeVisible();
     await expect(gecmis.getByText('Selin Akın kaydı').first()).toBeVisible();
     await expect(gecmis.getByText('Sabah saatlerinde aranmak istiyor.')).toBeVisible();
@@ -4227,7 +4228,8 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
 
   /** Telefon menüsünden sayfa açar. Sayfa yenilenmez. Böylece örnek veri bellekte kalır. */
   async function menudenAc(page: Page, ad: string) {
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
+    // Geçmişteki "Daha fazla gösterin" düğmesiyle karışmaz.
+    await page.getByRole('button', { name: /^Daha fazla(,|$)/ }).click();
     await page
       .getByRole('navigation', { name: 'Diğer sayfalar' })
       .getByRole('link', { name: ad, exact: true })
