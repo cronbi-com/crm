@@ -282,7 +282,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await butunSayfayiDenetle(page);
     // Gün seçilmeden kayıt olmaz.
     await dugme('Sonucu kaydedin').click();
-    await expect(page.getByText('Günü seçin.')).toBeVisible();
+    await expect(page.getByText('Günü seçin.', { exact: true })).toBeVisible();
     // Açılan takvim farenin altına gelirse, üstünde durulan günü yazar. Fare önce çekilir.
     await page.mouse.move(0, 0);
     await page.getByRole('textbox', { name: 'Gün' }).fill('25.11.2026');
