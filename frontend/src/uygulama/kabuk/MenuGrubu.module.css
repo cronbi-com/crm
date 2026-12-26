@@ -1,0 +1,65 @@
+/*
+ * Her menü kümesi kendi yüzeyindedir. Kümeler arasında geniş boşluk vardır.
+ * Böylece "Sayfalarım", "Yönetim" ve "Diğer" ilk bakışta ayrılır.
+ */
+.kok {
+  padding: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-zemin);
+}
+
+.baslik {
+  margin: 0;
+}
+
+/* Küme başlığı: koyu ve kalın yazı, önünde sarı kare, sonunda ok. Başlık bir düğmedir. */
+.dugme {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  border: 0;
+  border-radius: var(--sp-yaricap-orta);
+  background: transparent;
+  color: var(--sp-renk-baslik);
+  font-family: inherit;
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
+  letter-spacing: 0.02em;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.dugme:hover {
+  background-color: var(--sp-renk-yuzey);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.dugme::before {
+  content: '';
+  flex-shrink: 0;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 2px;
+  background: var(--sp-renk-vurgu-dolgu);
+}
+
+.ad {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Ok grup kapalıyken yana, açıkken aşağı bakar. */
+.ok {
+  color: var(--sp-renk-metin-ikincil);
+  transform: rotate(-90deg);
+  transition: transform var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.dugme[aria-expanded='true'] .ok {
+  transform: rotate(0deg);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}

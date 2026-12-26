@@ -2465,7 +2465,7 @@ test.describe('CRM masaüstü: liste görünümleri', () => {
 
 test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
   for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
-    test(`arama sonuçları kendi başlığı altında, süren işler ayrı bölümde durur: ${genislik.ad}`, async ({
+    test(`arama sonuçları kendi başlığı altındadır, süren işler yönetim sayfasında ayrı durur: ${genislik.ad}`, async ({
       page,
     }) => {
       await ac(page, '/crm/ara?ara=ay%C5%9Fe', { rol: 'sahip', genislik });
@@ -2475,11 +2475,17 @@ test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
         sonuclar.getByRole('list', { name: 'Arama sonuçları' }).locator('> li'),
       ).toHaveCount(1);
       await expect(page.getByRole('button', { name: 'Aramayı temizleyin' })).toBeVisible();
+      // Süren işler yönetim ekibinin işidir. Satış takibi ekranında görünmez.
       const serit = page.locator('[data-yuva="calisma-seridi"]');
+      await expect(serit.getByRole('region', { name: 'Süren işler' })).toHaveCount(0);
+      await yerlesimiDenetle(page);
+      await axeDenetle(page);
+
+      await page.goto('/yonetim/vergi');
       await expect(serit.getByRole('region', { name: 'Süren işler' })).toBeVisible();
       const olcu = await page.evaluate(() => {
         const bolge = document.querySelector('[data-yuva="calisma-seridi"]') as HTMLElement;
-        const liste = document.querySelector('ul[aria-label="Arama sonuçları"]') as HTMLElement;
+        const sayfa = bolge.previousElementSibling as HTMLElement;
         const zemin = (oge: Element | null): string => {
           for (let e = oge; e; e = e.parentElement) {
             const renk = getComputedStyle(e).backgroundColor;
@@ -2488,13 +2494,13 @@ test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
           return 'yok';
         };
         return {
-          bosluk: bolge.getBoundingClientRect().top - liste.getBoundingClientRect().bottom,
+          bosluk: bolge.getBoundingClientRect().top - sayfa.getBoundingClientRect().bottom,
           seritZemini: zemin(bolge),
           sayfaZemini: zemin(bolge.parentElement),
         };
       });
       // Ortak bölüm sayfanın sonucuna yapışmaz ve farklı bir yüzeyde durur.
-      expect(olcu.bosluk, 'sonuç ile süren işler arasındaki boşluk').toBeGreaterThanOrEqual(40);
+      expect(olcu.bosluk, 'sayfa ile süren işler arasındaki boşluk').toBeGreaterThanOrEqual(40);
       expect(olcu.seritZemini, 'süren işler bölümünün yüzeyi').not.toBe(olcu.sayfaZemini);
       await yerlesimiDenetle(page);
       await axeDenetle(page);

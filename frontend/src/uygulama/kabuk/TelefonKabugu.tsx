@@ -15,8 +15,9 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { yerlesim } from '@/tasarim/tokenlar';
 import { KabukBasligiSaglayici } from '@/uygulama/hooks/useKabukBasligi';
-import type { GezinmeOgesi, MenuSayaci } from './gezinme';
+import { BILDIRIM_KIMLIGI, type GezinmeOgesi, type MenuSayaci } from './gezinme';
 import { MENU_IKONLARI, tamEslesmeMi } from './menuIkonlari';
+import { MenuSayaciRozeti } from './MenuSayaciRozeti';
 import stiller from './TelefonKabugu.module.css';
 import { AiKatmani } from './AiKatmani';
 import { useKabukModeli } from './useKabukModeli';
@@ -63,14 +64,7 @@ function BaglantiListesi({
             >
               <span className={stiller.cekmeceIkonu}>{MENU_IKONLARI[oge.kimlik]}</span>
               <span className={stiller.cekmeceEtiketi}>{oge.etiket}</span>
-              {/* Sayı CSS ile çizilir. Böylece bağlantının görünen yazısı adının içinde kalır. */}
-              {sayac ? (
-                <span
-                  className={stiller.menuSayaci}
-                  data-menu-sayaci={sayac.metin}
-                  aria-hidden="true"
-                />
-              ) : null}
+              <MenuSayaciRozeti sayac={sayac} />
             </Link>
           </li>
         );
@@ -80,18 +74,20 @@ function BaglantiListesi({
 }
 
 /**
- * Telefon kabuğu. Üstte tek satır vardır: ekran adı ve asistan girişi. Altta dört sekme vardır.
+ * Telefon kabuğu. Üstte tek satır vardır: ekran adı, bildirimler ve asistan girişi. Altta dört sekme vardır.
  *
  * İlk kabul ekranı 320 × 480 pikseldir. Bu ekranda her piksel sayfanın içeriğine ayrılır:
  * - Ekran adı yalnız bu satırda yazar. Sayfanın `h1` başlığı aynı adı ikinci kez çizmez.
  * - Asistan her ekranda bu satırdadır ve tek dokunuşla açılır.
+ * - Okunmamış bildirim sayısı üst satırda ve "Daha fazla" sekmesinde yazar.
  * - Rol dar ekranda "Daha fazla" sayfasında yazar. Satır genişse rol satırda da yazar.
  */
 export function TelefonKabugu({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const { gezinme, sayaclar, ekranAdi, rolAdi } = useKabukModeli();
+  const { gezinme, sayaclar, bildirimler, ekranAdi, rolAdi } = useKabukModeli();
   const [cekmeceAcik, cekmeceyiAc] = useState(false);
   const kapat = () => cekmeceyiAc(false);
+  const okunmamis = sayaclar[BILDIRIM_KIMLIGI];
   const yonetimKimlikleri = new Set(gezinme.yonetim.map((o) => o.kimlik));
   const genelKimlikleri = new Set(gezinme.genel.map((o) => o.kimlik));
   const satisKimlikleri = new Set(gezinme.satis.map((o) => o.kimlik));
@@ -109,6 +105,18 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
       <header className={stiller.ustCubuk} data-kabuk-cubugu="ust">
         <p className={stiller.ekranAdi}>{ekranAdi}</p>
         {rolAdi ? <p className={stiller.rol}>{rolAdi}</p> : null}
+        {/* Okunmamış bildirim her ekranda görünür. Adın içindeki sayıyı ekran okuyucu okur. */}
+        {bildirimler ? (
+          <Link
+            to={bildirimler.yol}
+            className={stiller.bildirimler}
+            aria-label={okunmamis?.erisilebilirAd ?? bildirimler.etiket}
+            title={bildirimler.etiket}
+          >
+            {MENU_IKONLARI[bildirimler.kimlik]}
+            <MenuSayaciRozeti sayac={okunmamis} kosede />
+          </Link>
+        ) : null}
         {/* Asistan girişi yapışık başlıktadır. Her ekranda görünür ve tek dokunuşla açılır. */}
         {ASISTAN_ACIK ? <IntentSurfaceSlot className={stiller.basliktakiAsistan} /> : null}
       </header>
@@ -133,9 +141,20 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                   className={stiller.sekme}
                   aria-haspopup="dialog"
                   aria-expanded={cekmeceAcik}
+                  aria-label={
+                    okunmamis
+                      ? t('ortak:kabuk.okunmamisSekme', {
+                          etiket: sekme.etiket,
+                          sayi: okunmamis.sayi,
+                        })
+                      : undefined
+                  }
                   onClick={() => cekmeceyiAc(true)}
                 >
-                  <AppstoreOutlined aria-hidden className={stiller.ikon} />
+                  <span className={stiller.ikon}>
+                    <AppstoreOutlined aria-hidden />
+                    <MenuSayaciRozeti sayac={okunmamis} kosede />
+                  </span>
                   <span>{sekme.etiket}</span>
                 </button>
               ) : (
