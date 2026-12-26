@@ -15,7 +15,10 @@ from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.crm import (
     abonelik,
     aday_durumu,
+    aday_sirasi,
     aktarim,
+    aktarim_esleme,
+    aktarim_isi,
     anlik_bildirim,
     arama,
     baglanti,
@@ -26,6 +29,7 @@ from sales_partner_core.crm import (
     eposta,
     eposta_sonucu,
     gorunum,
+    gorusme_sonucu,
     is_cizelgesi,
     kayitlar,
     liste_sayfalari,
@@ -162,6 +166,17 @@ def disa_aktar(**_) -> Response:
     # Dışa aktarma denetim kaydına bir satır yazar. Frappe `GET` isteğinin yazdıklarını geri alır.
     # Bu bayrak Frappe'ye bu isteğin yazısını kesinleştirmesini söyler. Bayrak yalnız dosya hazırlandıysa kalkar.
     frappe.local.flags.commit = True
+    return _tablo_dosyasi(dosya, icerik)
+
+
+def ice_aktarma_sablonu(**_) -> Response:
+    """İçe aktarmanın örnek dosyası. `bicim` sorgusu dosyanın türünü seçer."""
+    b = crm_baglami()
+    return _tablo_dosyasi(*_calistir(lambda: aktarim_esleme.sablon(b, _sorgu("liste"), _sorgu("bicim"))))
+
+
+def _tablo_dosyasi(dosya: str, icerik: str | bytes) -> Response:
+    """CSV ya da Excel dosyasının yanıtı. Excel içeriği bayttır."""
     if isinstance(icerik, bytes):
         yanit = Response(icerik, status=200, content_type=aktarim.XLSX_TURU)
     else:
@@ -428,7 +443,11 @@ YOLLAR = [
     ("PATCH", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_guncelle, govdeli=True)),
     # Durum grupları: arama, e-posta, ilgi, demo ya da kurulum, abonelik. Kurallar `durum_gruplari.py` dosyasındadır.
     ("GET", r"crm/durum-gruplari", uc(aday_durumu.katalog)),
-    ("POST", rf"crm/adaylar/{KOD}/durum", uc(aday_durumu.durum_yaz, govdeli=True)),
+    ("POST", rf"crm/adaylar/{KOD}/durum", uc(randevu.durum_sec, govdeli=True)),
+    ("GET", rf"crm/adaylar/{KOD}/komsular", uc(aday_sirasi.komsular, sorgu=("durum", "ara", "kosul", "sirala", "adim"))),
+    ("POST", rf"crm/adaylar/{KOD}/gorusme-sonucu", uc(gorusme_sonucu.kaydet, govdeli=True)),
+    ("GET", rf"crm/adaylar/{KOD}/randevu", uc(randevu.bilgi)),
+    ("GET", rf"crm/adaylar/{KOD}/bos-saatler", uc(randevu.gunun_bos_saatleri, sorgu=("tarih",))),
     # Müşterinin randevu bağlantısı. Açık uçlar oturum istemez.
     ("POST", rf"crm/adaylar/{KOD}/randevu-baglantisi", uc(randevu.baglanti_olustur)),
     ("DELETE", rf"crm/adaylar/{KOD}/randevu-baglantisi", randevu_baglantisi_iptal),
@@ -502,6 +521,12 @@ YOLLAR = [
     ("GET", r"crm/disa-aktar", disa_aktar),
     ("POST", r"crm/ice-aktar/onizle", uc(aktarim.ice_aktarma_onizle, govdeli=True)),
     ("POST", r"crm/ice-aktar", uc(aktarim.ice_aktar, 201, govdeli=True)),
+    ("GET", r"crm/ice-aktar/sablon", ice_aktarma_sablonu),
+    ("POST", r"crm/ice-aktar/sutunlar", uc(aktarim_esleme.sutunlar, govdeli=True)),
+    ("GET", r"crm/ice-aktar/isler", uc(aktarim_isi.isler, sorgu=("liste",))),
+    ("POST", r"crm/ice-aktar/isler", uc(aktarim_isi.baslat, 202, govdeli=True)),
+    ("GET", rf"crm/ice-aktar/isler/{KOD}", uc(aktarim_isi.is_durumu)),
+    ("POST", rf"crm/ice-aktar/isler/{KOD}/devam", uc(aktarim_isi.devam, 202)),
     ("GET", r"crm/eposta/secenekler", uc(eposta.secenekler)),
     ("POST", r"crm/eposta/onizle", uc(eposta.onizle, govdeli=True)),
     ("POST", r"crm/eposta/gonder", eposta_gonder),

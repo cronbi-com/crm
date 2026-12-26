@@ -1,0 +1,47 @@
+/* Önceki ve sıradaki kayıt. 320 pikselde iki bağlantı yan yana sığar. */
+.gecis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+}
+
+.yer {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.baglantilar {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b3);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  text-decoration: none;
+}
+
+/* Önceki kayıt yoksa sıradaki kayıt yine sağda durur. */
+.baglanti[data-yon='sonraki'] {
+  margin-inline-start: auto;
+}
+
+.baglanti:hover {
+  text-decoration: underline;
+}
+
+@container (min-inline-size: 36rem) {
+  .baglantilar {
+    flex: 0 0 auto;
+  }
+}

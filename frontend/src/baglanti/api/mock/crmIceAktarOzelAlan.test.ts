@@ -95,7 +95,8 @@ async function adayAlanlariniKur() {
   await ozelAlanEkle({ etiket: 'Sözleşme günü', tur: 'tarih' });
   await ozelAlanEkle({ etiket: 'Bülten istiyor', tur: 'evet-hayir' });
 }
-const ADAY_BASLIGI = 'Ad;Kurum;Çalışan sayısı;İlgilendiği paket;Bölge;Sözleşme günü;Bülten istiyor';
+const ADAY_BASLIGI =
+  'Ad;Kurum;E-posta;Çalışan sayısı;İlgilendiği paket;Bölge;Sözleşme günü;Bülten istiyor';
 
 beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
@@ -114,7 +115,7 @@ describe('CRM içe aktarma: aday özel alanları', () => {
     const dosya = [
       'Ad;Kurum;E-posta;çalışan sayısı;İLGİLENDİĞİ PAKET; Bölge ;Sözleşme Günü;Bülten istiyor;Bilinmeyen',
       'Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;12,5;mağaza; Ege ;2026-12-01;evet;atlanır',
-      'Murat Kaya;Kaya Hırdavat;;;;;;;',
+      'Murat Kaya;Kaya Hırdavat;murat@kaya.test;;;;;;',
     ];
     const onizleme = await onizle('aday', dosya);
     expect(onizleme?.satirlar.map((s) => [s.durum, s.cumle])).toEqual([
@@ -160,7 +161,7 @@ describe('CRM içe aktarma: aday özel alanları', () => {
     ['Excel yanlış hücresi okunur', ';;;;false', 'Bülten istiyor=Hayır'],
   ])('geçerli değer: %s', async (_ad, hucreler, beklenen) => {
     await adayAlanlariniKur();
-    const dosya = [ADAY_BASLIGI, `Deniz Aktaş;Aktaş Züccaciye;${hucreler}`];
+    const dosya = [ADAY_BASLIGI, `Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;${hucreler}`];
     expect(await sonuclar('aday', dosya)).toEqual([['yeni', 'Bu aday eklenecek.']]);
     await aktar('aday', dosya);
     expect(degerler(await aday('Deniz Aktaş')).map((d) => d.join('='))).toEqual([beklenen]);
@@ -178,8 +179,8 @@ describe('CRM içe aktarma: aday özel alanları', () => {
     await adayAlanlariniKur();
     const dosya = [
       ADAY_BASLIGI,
-      `Deniz Aktaş;Aktaş Züccaciye;${hucreler}`,
-      'Murat Kaya;Kaya Hırdavat;4;;;;',
+      `Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;${hucreler}`,
+      'Murat Kaya;Kaya Hırdavat;murat@kaya.test;4;;;;',
     ];
     const onizleme = await onizle('aday', dosya);
     expect(onizleme?.satirlar.map((s) => [s.durum, s.cumle, s.ozel_alanlar?.length])).toEqual([
@@ -200,9 +201,9 @@ describe('CRM içe aktarma: aday özel alanları', () => {
     // Sütun var, hücre boş.
     expect(
       await sonuclar('aday', [
-        'Ad;Kurum;Bölge',
-        'Deniz Aktaş;Aktaş Züccaciye;',
-        'Murat Kaya;Kaya Hırdavat;Ege',
+        'Ad;Kurum;E-posta;Bölge',
+        'Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;',
+        'Murat Kaya;Kaya Hırdavat;murat@kaya.test;Ege',
       ]),
     ).toEqual([
       ['hatali', 'Bölge alanını doldurun.'],
@@ -220,9 +221,9 @@ describe('CRM içe aktarma: aday özel alanları', () => {
     await adayAlanlariniKur();
     // Dışa aktarma "+" ile başlayan telefonun ve "=" ile başlayan metnin başına kesme işareti koyar.
     const dosya = [
-      'Ad;Kurum;Telefon;Bölge;Çalışan sayısı;Çalışan sayısı',
-      `Deniz Aktaş;Aktaş Züccaciye;"'+90 555 111 22 33";'=Ege;5;9`,
-      `Murat Kaya;Kaya Hırdavat;;'Ege;5;`,
+      'Ad;Kurum;Telefon;E-posta;Bölge;Çalışan sayısı;Çalışan sayısı',
+      `Deniz Aktaş;Aktaş Züccaciye;"'+90 555 111 22 33";;'=Ege;5;9`,
+      `Murat Kaya;Kaya Hırdavat;;murat@kaya.test;'Ege;5;`,
     ];
     expect(await sonuclar('aday', dosya)).toEqual([
       ['yeni', 'Bu aday eklenecek.'],
@@ -244,7 +245,10 @@ describe('CRM içe aktarma: aday özel alanları', () => {
     await ozelAlanEkle({ etiket: 'Bölge', tur: 'metin', zorunlu: true });
     await ozelAlanDegistir('bolge', { etkin: false });
     await ozelAlanDegistir('calisan_sayisi', { etkin: false });
-    const dosya = ['Ad;Kurum;Bölge;Çalışan sayısı', 'Deniz Aktaş;Aktaş Züccaciye;Ege;sayı değil'];
+    const dosya = [
+      'Ad;Kurum;E-posta;Bölge;Çalışan sayısı',
+      'Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;Ege;sayı değil',
+    ];
     const onizleme = await onizle('aday', dosya);
     expect(onizleme?.satirlar.map((s) => [s.durum, s.ozel_alanlar])).toEqual([['yeni', []]]);
     await aktar('aday', dosya);
@@ -255,8 +259,8 @@ describe('CRM içe aktarma: aday özel alanları', () => {
     // "SGK işyeri sayısı" Segika'nın alanıdır. İstoç'ta sütun tanınmaz ve değer denetlenmez.
     istocOl('ortak');
     const istocDosyasi = [
-      'Ad;Kurum;SGK işyeri sayısı;Çalışan sayısı',
-      'Deniz Aktaş;Aktaş Züccaciye;sayı değil;7',
+      'Ad;Kurum;E-posta;SGK işyeri sayısı;Çalışan sayısı',
+      'Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;sayı değil;7',
     ];
     expect((await onizle('aday', istocDosyasi))?.satirlar[0]).toMatchObject({
       durum: 'yeni',
@@ -269,8 +273,8 @@ describe('CRM içe aktarma: aday özel alanları', () => {
     // Öteki yön: "Çalışan sayısı" İstoç'un alanıdır. Segika yalnız kendi alanını okur.
     segikaOl('ortak');
     const segikaDosyasi = [
-      'Ad;Kurum;SGK işyeri sayısı;Çalışan sayısı',
-      'Ece Tan;Tan Bordro;3;sayı değil',
+      'Ad;Kurum;E-posta;SGK işyeri sayısı;Çalışan sayısı',
+      'Ece Tan;Tan Bordro;ece@tan.test;3;sayı değil',
     ];
     expect((await onizle('aday', segikaDosyasi))?.satirlar[0]).toMatchObject({
       durum: 'yeni',

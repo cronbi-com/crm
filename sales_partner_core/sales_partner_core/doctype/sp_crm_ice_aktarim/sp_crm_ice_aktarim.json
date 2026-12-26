@@ -1,0 +1,155 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-26 13:00:00.000000",
+ "description": "Arka planda süren dosyadan içe aktarma. İlerlemeyi ve sonucu tutar.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "proje",
+  "kullanici",
+  "liste",
+  "dosya_adi",
+  "durum",
+  "tekil_anahtar",
+  "toplam",
+  "islenen",
+  "eklenen",
+  "mukerrer",
+  "hatali",
+  "deneme",
+  "son_adim",
+  "cumle",
+  "sorunlar",
+  "istek",
+  "veri"
+ ],
+ "fields": [
+  {
+   "fieldname": "proje",
+   "fieldtype": "Link",
+   "label": "Proje",
+   "options": "SP Proje",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "label": "Başlatan kullanıcı",
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1,
+   "description": "İşi yalnız bu kullanıcı görür."
+  },
+  {
+   "fieldname": "liste",
+   "fieldtype": "Select",
+   "label": "Liste",
+   "options": "aday\nkisi\nkurum",
+   "reqd": 1
+  },
+  {
+   "fieldname": "dosya_adi",
+   "fieldtype": "Data",
+   "label": "Dosyanın adı"
+  },
+  {
+   "fieldname": "durum",
+   "fieldtype": "Select",
+   "label": "Durum",
+   "options": "bekliyor\nsuruyor\nbitti\ndurdu",
+   "default": "bekliyor",
+   "reqd": 1
+  },
+  {
+   "fieldname": "tekil_anahtar",
+   "fieldtype": "Data",
+   "label": "Dosyanın özeti (SHA-256)",
+   "unique": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Bitmemiş aynı dosya için ikinci iş açılmaz. İş bitince boşalır."
+  },
+  {
+   "fieldname": "toplam",
+   "fieldtype": "Int",
+   "label": "Toplam satır"
+  },
+  {
+   "fieldname": "islenen",
+   "fieldtype": "Int",
+   "label": "Biten satır"
+  },
+  {
+   "fieldname": "eklenen",
+   "fieldtype": "Int",
+   "label": "Eklenen kayıt"
+  },
+  {
+   "fieldname": "mukerrer",
+   "fieldtype": "Int",
+   "label": "Benzeri olan satır"
+  },
+  {
+   "fieldname": "hatali",
+   "fieldtype": "Int",
+   "label": "Hatalı satır"
+  },
+  {
+   "fieldname": "deneme",
+   "fieldtype": "Int",
+   "label": "Deneme sayısı"
+  },
+  {
+   "fieldname": "son_adim",
+   "fieldtype": "Datetime",
+   "label": "Son ilerleme"
+  },
+  {
+   "fieldname": "cumle",
+   "fieldtype": "Small Text",
+   "label": "Durma nedeni"
+  },
+  {
+   "fieldname": "sorunlar",
+   "fieldtype": "Long Text",
+   "label": "Eklenmeyen ilk satırlar (JSON)",
+   "read_only": 1
+  },
+  {
+   "fieldname": "istek",
+   "fieldtype": "Long Text",
+   "label": "İstek (JSON)",
+   "hidden": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "veri",
+   "fieldtype": "Long Text",
+   "label": "Satırlar (sıkıştırılmış)",
+   "hidden": 1,
+   "read_only": 1,
+   "description": "Dosyanın eşlenen sütunları. İş bitince silinir."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 13:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Ice Aktarim",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

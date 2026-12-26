@@ -81,8 +81,11 @@ it('uzun formda gönder düğmesi alt çubuktan formu gönderir', async () => {
     yol: '/crm/adaylar/yeni',
   });
   const [ad] = await screen.findAllByRole('textbox');
-  const gonder = within(cubuk() as HTMLElement).getByRole('button');
+  const cubukta = within(cubuk() as HTMLElement);
+  const gonder = cubukta.getByRole('button', { name: 'Adayı kaydedin' });
   expect(gonder).toHaveAttribute('type', 'submit');
+  // İkinci düğme de çubuktadır. Fuarda arka arkaya aday telefondan eklenir.
+  expect(cubukta.getByRole('button', { name: 'Kaydedin ve yeni aday ekleyin' })).toBeVisible();
   await kullanici.click(gonder);
   // Boş form gönderilmez. Zorunlu alanın uyarısı formun içinde yazar.
   expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0);

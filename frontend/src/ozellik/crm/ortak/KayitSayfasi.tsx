@@ -24,6 +24,8 @@ export interface KayitSayfasiOzellikleri {
   durum: SayfaDurumu;
   hataMesaji?: string;
   tekrarDene: () => void;
+  /** Geri bağlantısının yanındaki geçişler. Örneğin önceki ve sıradaki aday. */
+  gezinti?: ReactNode;
   /** Kayıt hazırken çizilen içerik. */
   children: ReactNode;
 }
@@ -73,13 +75,27 @@ export function KayitSayfasi({
   durum,
   hataMesaji,
   tekrarDene,
+  gezinti,
   children,
 }: KayitSayfasiOzellikleri) {
   return (
     <AltCubukluSayfa geri={geri} className={stiller.sayfa}>
       {(ust) => (
         <>
-          <SayfaBasligi baslik={baslik} aciklama={soru} ust={ust} />
+          <SayfaBasligi
+            baslik={baslik}
+            aciklama={soru}
+            ust={
+              gezinti ? (
+                <>
+                  {ust}
+                  {gezinti}
+                </>
+              ) : (
+                ust
+              )
+            }
+          />
           <KayitSayfasiGovdesi durum={durum} hataMesaji={hataMesaji} tekrarDene={tekrarDene}>
             {children}
           </KayitSayfasiGovdesi>

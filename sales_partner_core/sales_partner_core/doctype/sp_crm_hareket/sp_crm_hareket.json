@@ -11,6 +11,7 @@
   "belge_adi",
   "tur",
   "ozet",
+  "not_metni",
   "ek",
   "asama",
   "grup",
@@ -67,6 +68,12 @@
    "fieldname": "ozet",
    "fieldtype": "Small Text",
    "label": "Özet"
+  },
+  {
+   "fieldname": "not_metni",
+   "fieldtype": "Small Text",
+   "label": "Görüşme notu",
+   "description": "Görüşme sonucuyla birlikte yazılan nottur."
   },
   {
    "fieldname": "ek",

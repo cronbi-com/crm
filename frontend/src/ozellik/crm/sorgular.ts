@@ -67,7 +67,7 @@ export type EpostaOnizleme = Sema<'CrmEpostaOnizleme'>;
 export type EpostaAyarlari = Sema<'CrmEpostaAyarlari'>;
 export type EpostaSinama = Sema<'CrmEpostaSinama'>;
 
-function dolu<T>(veri: T | undefined): T {
+export function dolu<T>(veri: T | undefined): T {
   if (veri === undefined) throw new Error('Sunucu boş yanıt döndü.');
   return veri;
 }
@@ -514,6 +514,43 @@ export function useAdayDurumSec() {
   });
 }
 
+/** Görüşmenin sonucunu, notunu ve takip gününü tek istekte kaydeder. */
+export function useGorusmeSonucuYaz() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      kod,
+      ...istek
+    }: Sema<'CrmGorusmeSonucu'> & { kod: string }): Promise<AdayAyrintisi> => {
+      const { data } = await api.POST('/crm/adaylar/{kod}/gorusme-sonucu', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAday(yeni.aday.kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type TakipOnerileri = Sema<'CrmTakipOnerileri'>;
+export type AdayKomsulari = Sema<'CrmAdayKomsulari'>;
+/** Aday sayfasının geldiği liste: durum, arama, koşullu filtre ve sıralama. */
+export type AdayListesiSorgusu = NonNullable<
+  paths['/crm/adaylar/{kod}/komsular']['get']['parameters']['query']
+>;
+
+/** Listedeki önceki ve sıradaki aday. Sırayı sunucu bulur. */
+export async function adayKomsulariGetir(
+  kod: string,
+  sorgu: AdayListesiSorgusu,
+): Promise<AdayKomsulari> {
+  const { data } = await api.GET('/crm/adaylar/{kod}/komsular', {
+    params: { path: { kod }, query: sorgu },
+  });
+  return dolu(data);
+}
+
 export function useAdayEkle() {
   const istemci = useQueryClient();
   return useMutation({
@@ -528,8 +565,8 @@ export function useAdayEkle() {
 /** Yeni kayda benzeyen kayıtları sorar. Kayıt eklemez. */
 export function useMukerrerDenetimi() {
   return useMutation({
-    mutationFn: async (alanlar: FormVerisi): Promise<MukerrerKaydi[]> => {
-      const { data } = await api.POST('/crm/mukerrer-denetimi', { body: { alanlar } });
+    mutationFn: async (istek: Sema<'CrmMukerrerIstegi'>): Promise<MukerrerKaydi[]> => {
+      const { data } = await api.POST('/crm/mukerrer-denetimi', { body: istek });
       return dolu(data).eslesmeler;
     },
   });
@@ -1090,6 +1127,95 @@ export function useIceAktarOnizle() {
   });
 }
 
+export type IceAktarmaSutunlari = Sema<'CrmIceAktarmaSutunlari'>;
+export type AktarimIsi = Sema<'CrmIceAktarmaIsi'>;
+
+/** Dosyanın sütunlarını sunucuya tanıtır. Sunucu alan önerir ve tanımadığı sütunu söyler. */
+export function useIceAktarSutunlari() {
+  return useMutation({
+    mutationFn: async (istek: IceAktarmaIstegi): Promise<IceAktarmaSutunlari> => {
+      const { data } = await api.POST('/crm/ice-aktar/sutunlar', { body: istek });
+      return dolu(data);
+    },
+  });
+}
+
+/** Örnek dosyayı sunucudan alır. Başlıkları ve örnek satırı sunucu yazar. */
+export async function ornekDosyaGetir(
+  liste: IceAktarmaListesi,
+  bicim: DisaAktarmaBicimi,
+): Promise<Blob> {
+  const { data } = await api.GET('/crm/ice-aktar/sablon', {
+    params: { query: { liste, bicim } },
+    parseAs: 'blob',
+  });
+  return dolu(data);
+}
+
+/** Kullanıcının son aktarımları. Sayfa açılınca bir kez okunur. */
+export function useAktarimIsleri(liste: IceAktarmaListesi) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAktarimIsleri(liste),
+    queryFn: async ({ signal }): Promise<AktarimIsi[]> => {
+      const { data } = await api.GET('/crm/ice-aktar/isler', {
+        params: { query: { liste } },
+        signal,
+      });
+      return dolu(data).isler;
+    },
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Süren aktarım bu aralıkla yeniden sorulur (milisaniye). */
+export const AKTARIM_YENILEME_ARALIGI = 2000;
+
+/** Bir aktarımın ilerlemesi. Aktarım bitene ya da durana kadar sayfa kendiliğinden yenilenir. */
+export function useAktarimIsiSorgusu(kod: string | null) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAktarimIsi(kod ?? ''),
+    queryFn: async ({ signal }): Promise<AktarimIsi> => {
+      const { data } = await api.GET('/crm/ice-aktar/isler/{kod}', {
+        params: { path: { kod: kod ?? '' } },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: kod !== null,
+    refetchInterval: (sorgu) => {
+      const durum = sorgu.state.data?.durum;
+      return durum === 'bitti' || durum === 'durdu' ? false : AKTARIM_YENILEME_ARALIGI;
+    },
+  });
+}
+
+/** Büyük dosyanın aktarımını başlatır. Sunucu satırları arka planda ekler. */
+export function useAktarimBaslat() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: IceAktarmaIstegi): Promise<AktarimIsi> => {
+      const { data } = await api.POST('/crm/ice-aktar/isler', { body: istek });
+      return dolu(data);
+    },
+    onSuccess: (is) => istemci.setQueryData(sorguAnahtari.crmAktarimIsi(is.kod), is),
+  });
+}
+
+/** Yarıda kalan aktarımı sürdürür. Sunucu eklenen kayıtları yeniden eklemez. */
+export function useAktarimDevam() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (kod: string): Promise<AktarimIsi> => {
+      const { data } = await api.POST('/crm/ice-aktar/isler/{kod}/devam', {
+        params: { path: { kod } },
+      });
+      return dolu(data);
+    },
+    onSuccess: (is) => istemci.setQueryData(sorguAnahtari.crmAktarimIsi(is.kod), is),
+  });
+}
+
 /** CSV dosyasındaki yeni adayları ekler. Hangi satırın ekleneceğine sunucu karar verir. */
 export function useIceAktar() {
   const istemci = useQueryClient();
@@ -1226,8 +1352,44 @@ export type AcikTeklif = Sema<'CrmAcikTeklif'>;
 
 export type RandevuBaglantisi = Sema<'CrmRandevuBaglantisi'>;
 
+export type RandevuBilgisi = Sema<'CrmRandevuBilgisi'>;
+
+/** Adayın bekleyen randevusu ve çalışan bağlantısı. Sayfa açılınca okunur. */
+export function useAdayRandevusu(kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAdayRandevusu(kod),
+    queryFn: async (): Promise<RandevuBilgisi> => {
+      const { data } = await api.GET('/crm/adaylar/{kod}/randevu', { params: { path: { kod } } });
+      return dolu(data);
+    },
+  });
+}
+
+/** Adayın sorumlusunun bir gündeki boş saatleri. Gün seçilmeden istek gitmez. */
+export function useBosSaatler(kod: string, tarih: string | undefined) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmBosSaatler(kod, tarih ?? ''),
+    queryFn: async (): Promise<Sema<'CrmBosSaatler'>> => {
+      const { data } = await api.GET('/crm/adaylar/{kod}/bos-saatler', {
+        params: { path: { kod }, query: { tarih: tarih ?? '' } },
+      });
+      return dolu(data);
+    },
+    enabled: Boolean(tarih),
+    // Takvim başka yerden de dolar. Eski saat listesi gösterilmez.
+    staleTime: 0,
+  });
+}
+
+const baglantiYaz = (istemci: QueryClient, kod: string, baglanti: RandevuBaglantisi | null) =>
+  istemci.setQueryData<RandevuBilgisi>(
+    sorguAnahtari.crmAdayRandevusu(kod),
+    (eski) => eski && { ...eski, baglanti },
+  );
+
 /** Adayın randevu bağlantısını oluşturur. Geçerli bağlantı varsa sunucu onu döner. */
 export function useRandevuBaglantisiOlustur(kod: string) {
+  const istemci = useQueryClient();
   return useMutation({
     mutationFn: async (): Promise<RandevuBaglantisi> => {
       const { data } = await api.POST('/crm/adaylar/{kod}/randevu-baglantisi', {
@@ -1235,14 +1397,18 @@ export function useRandevuBaglantisiOlustur(kod: string) {
       });
       return dolu(data);
     },
+    onSuccess: (baglanti) => baglantiYaz(istemci, kod, baglanti),
   });
 }
 
+/** Bağlantıyı iptal eder. Eski bağlantı bir daha açılmaz. */
 export function useRandevuBaglantisiIptal(kod: string) {
+  const istemci = useQueryClient();
   return useMutation({
     mutationFn: async (): Promise<void> => {
       await api.DELETE('/crm/adaylar/{kod}/randevu-baglantisi', { params: { path: { kod } } });
     },
+    onSuccess: () => baglantiYaz(istemci, kod, null),
   });
 }
 

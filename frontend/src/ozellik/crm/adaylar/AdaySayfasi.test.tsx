@@ -84,6 +84,9 @@ function sayfayiCiz(kod: string) {
   return yonlendirici;
 }
 
+/** jsdom bekleme hareketini bitirmez. Bekleme simgesinin adı düğmede kalabilir. */
+const KAYDET = /Sonucu kaydedin$/;
+
 describe('AdaySayfasi', () => {
   it('bir adaya yazılan not taslağı başka adayın sayfasına taşınmaz', async () => {
     ornekRolSec('ortak');
@@ -92,7 +95,7 @@ describe('AdaySayfasi', () => {
     expect(
       await screen.findByRole('heading', { name: 'Ayşe Korkmaz' }, { timeout: 15_000 }),
     ).toBeInTheDocument();
-    const not = screen.getByRole('textbox', { name: 'Yeni not' });
+    const not = screen.getByRole('textbox', { name: 'Not' });
     await userEvent.type(not, 'Yalnız Ayşe Hanım için taslak.');
     expect(not).toHaveValue('Yalnız Ayşe Hanım için taslak.');
 
@@ -102,7 +105,7 @@ describe('AdaySayfasi', () => {
     expect(
       await screen.findByRole('heading', { name: 'Mehmet Öztürk' }, { timeout: 15_000 }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Yeni not' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Not' })).toHaveValue('');
   }, 40_000);
 
   it('durum seçilince sıra sonraki gruba geçer ve randevu günü sorulur', async () => {
@@ -118,20 +121,32 @@ describe('AdaySayfasi', () => {
 
     await userEvent.click(await dugme('Görüşüldü'));
     expect(screen.getByText('Sıra İlgi grubuna geçer.')).toBeInTheDocument();
-    await userEvent.click(await dugme('“Görüşüldü” yapın'));
+    await userEvent.click(await dugme('Sonucu kaydedin'));
     expect(
       await screen.findByText('Adayın durumunu “İlgi: Anlatılmadı” yaptınız.'),
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'İlgi' })).toHaveFocus());
 
     await userEvent.click(await dugme('İlgileniyor'));
-    await userEvent.click(await dugme('“İlgileniyor” yapın'));
+    await userEvent.click(await dugme(KAYDET));
     expect(await dugme('Kurulum')).toHaveAttribute('aria-current', 'step');
 
     await userEvent.click(await dugme('Planlandı'));
-    expect(screen.getByRole('combobox', { name: 'Saat' })).toBeInTheDocument();
-    await userEvent.click(await dugme('“Planlandı” yapın'));
+    // Gün seçilmeden saat seçilmez. Saatler, sorumlunun takviminden gelir.
+    expect(screen.getByRole('combobox', { name: 'Saat' })).toBeDisabled();
+    expect(screen.getByText('Önce günü seçin. Sonra boş saatler görünür.')).toBeInTheDocument();
+    await userEvent.click(await dugme(KAYDET));
     expect(await screen.findByRole('alert')).toHaveTextContent('Günü seçin.');
+
+    await userEvent.type(screen.getByLabelText('Gün'), '19.11.2026');
+    await userEvent.click(await screen.findByTitle('2026-11-19'));
+    expect(await screen.findByText('Bu saatlerde takviminiz boş.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Saat' }));
+    await userEvent.click(await screen.findByTitle('09:00'));
+    await userEvent.click(await dugme(KAYDET));
+    expect(
+      await screen.findByText('Randevu 19 Kasım 2026 Perşembe günü saat 09:00 için alındı.'),
+    ).toBeInTheDocument();
   }, 40_000);
 
   it('aramayın diyen müşteride arama düğmesi görünmez, ortak durumu değiştiremez', async () => {
@@ -142,7 +157,7 @@ describe('AdaySayfasi', () => {
       await screen.findByRole('link', { name: 'Adayı telefonla arayın' }, { timeout: 15_000 }),
     ).toBeInTheDocument();
     await userEvent.click(await dugme('Aramayın'));
-    await userEvent.click(await dugme('“Aramayın” yapın'));
+    await userEvent.click(await dugme('Sonucu kaydedin'));
     expect(
       await screen.findByText('Müşteri aranmak istemiyor. Bu müşteriyi aramayın.'),
     ).toBeInTheDocument();
@@ -152,7 +167,71 @@ describe('AdaySayfasi', () => {
     await waitFor(() => expect(screen.getByText(/yalnız yönetim yeniden açar/)).toHaveFocus());
   }, 40_000);
 
-  it('bilgiyi tekrarlamaz, telefon ve e-posta dokununca açılır, eksikler tek cümledir', async () => {
+  it('sonuç, not ve takip günü tek düğmeyle kaydedilir, geçmişe tek olay yazılır', async () => {
+    ornekRolSec('ortak');
+    sayfayiCiz('ADY-0001');
+    const dugme = (name: string | RegExp) =>
+      screen.findByRole('button', { name }, { timeout: 15_000 });
+    const bolum = within(await screen.findByRole('region', { name: 'Görüşme sonucu ve not' }));
+    expect(screen.queryByRole('button', { name: 'Görüşme kaydedin' })).not.toBeInTheDocument();
+
+    await userEvent.click(await dugme(KAYDET));
+    expect(await bolum.findByRole('alert')).toHaveTextContent(
+      'Görüşmenin sonucunu seçin ya da not yazın.',
+    );
+    await userEvent.type(bolum.getByRole('textbox', { name: 'Not' }), 'Fiyat listesini istedi.');
+    await userEvent.click(await dugme('Görüşüldü'));
+    await userEvent.type(bolum.getByLabelText('Sonraki takip günü'), '24.11.2026');
+    await userEvent.click(await screen.findByTitle('2026-11-24'));
+    await userEvent.click(await dugme(KAYDET));
+
+    expect(
+      await screen.findByText('Telefonla görüştünüz. Durumu “Görüşüldü” yaptınız.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Sonraki takip günü 24 Kasım 2026 Salı. Not: Fiyat listesini istedi.'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Notlar' })).getByText('Fiyat listesini istedi.'),
+    ).toBeInTheDocument();
+    expect(bolum.getByRole('textbox', { name: 'Not' })).toHaveValue('');
+  }, 40_000);
+
+  it('sıradaki aday, gelinen listenin süzgecini izler', async () => {
+    ornekRolSec('ortak');
+    const yonlendirici = sayfayiCiz('ADY-0002?sirala=ad&ara=e&gorunum=liste');
+    const gecis = within(
+      await screen.findByRole(
+        'navigation',
+        { name: 'Adaylar arasında geçiş' },
+        { timeout: 15_000 },
+      ),
+    );
+    expect(gecis.getByText(/^Listede \d+\. aday\. Toplam \d+ aday var\.$/)).toBeInTheDocument();
+    const sonraki = gecis.getByRole('link', { name: /^Sıradaki aday: / });
+    const ad = sonraki.getAttribute('aria-label')?.replace('Sıradaki aday: ', '') ?? '';
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Kaydedin ve sıradaki adaya geçin' }),
+    );
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Not' }), 'Kısa not.');
+    await userEvent.click(screen.getByRole('button', { name: /sıradaki adaya geçin$/ }));
+    expect(
+      await screen.findByRole('heading', { name: ad }, { timeout: 15_000 }),
+    ).toBeInTheDocument();
+    expect(yonlendirici.state.location.search).toEqual({
+      sirala: 'ad',
+      ara: 'e',
+      gorunum: 'liste',
+    });
+    expect(screen.getByRole('link', { name: 'Adaylara dönün' })).toHaveAttribute(
+      'href',
+      '/crm/adaylar?ara=e&gorunum=liste&sirala=ad',
+    );
+  }, 40_000);
+
+  it('bilgiyi tekrarlamaz, telefon dokununca açılır, eksikler tek cümledir', async () => {
     ornekRolSec('sahip');
     sayfayiCiz('ADY-0001');
     const bolum = within(
@@ -162,10 +241,10 @@ describe('AdaySayfasi', () => {
       'href',
       expect.stringMatching(/^tel:/),
     );
-    expect(bolum.getByRole('link', { name: 'aday01@ornek.test' })).toHaveAttribute(
-      'href',
-      expect.stringMatching(/^mailto:/),
-    );
+    // E-postanın tek girişi vardır: CRM'in kendi e-posta sayfası. Adres düz yazıdır.
+    expect(bolum.getByText('aday01@ornek.test')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'E-posta hazırlayın' })).toHaveLength(1);
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(bolum.queryByText('Kayıtlı değil')).not.toBeInTheDocument();
     expect(bolum.queryByText('Korkmaz Züccaciye')).not.toBeInTheDocument();
     // Satış temsilcisi seçim kutusunda yazar. Listede ikinci kez yazmaz.

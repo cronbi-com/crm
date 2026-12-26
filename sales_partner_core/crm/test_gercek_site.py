@@ -83,6 +83,8 @@ class TestHazirMetinProjeyeAittir(GercekSiteTesti):
             for metin in (yanit["html"], yanit["duz_metin"]):
                 self.assertNotIn("segika", metin.lower())
                 self.assertIn("iStoc Private Company Limited", metin)
+                self.assertIn("support@istoc.com", metin)
+                self.assertNotIn("info@istoc.com", metin)
         frappe.set_user(SAHIP)
         b = crm_baglami()
         d = Depo(b)
@@ -279,6 +281,6 @@ class TestKurulum(GercekSiteTesti):
 
     def test_her_kaynakla_aday_acilir(self):
         for sira, kod in enumerate(("web-formu", "tavsiye", "fuar", "telefon", "diger")):
-            alanlar = {"ad": f"Deneme Kaynak{sira}", "kurum_adi": f"Kaynak Deneme {sira}", "kaynak": kod}
+            alanlar = {"ad": f"Deneme Kaynak{sira}", "kurum_adi": f"Kaynak Deneme {sira}", "kaynak": kod, "eposta": f"kaynak{sira}@ornek.test"}
             durum, yanit, _ = self.istek(ORTAK, "POST", "crm/adaylar", {"alanlar": alanlar})
             self.assertEqual((durum, yanit["aday"]["kaynak"]), (201, kod), yanit)

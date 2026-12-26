@@ -4,7 +4,7 @@ import { KartCekmecesi, KartSecenekleri } from '../ortak/kart/KartCekmecesi';
 import type { KartCekmecesiModeli } from '../ortak/kart/useKartCekmecesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import type { Aday } from '../sorgular';
-import { DurumSecici } from './DurumSecici';
+import { GorusmeSonucu } from './GorusmeSonucu';
 import { useAday } from './useAday';
 import { useAdayTasima } from './useAdayTasima';
 import { useAdimlar } from './useAdimlar';
@@ -46,14 +46,21 @@ function Icerik({ kod, ad, cekmece }: { kod: string; ad: string; cekmece: KartCe
         {!model.aday ? null : CRM_KIPI ? (
           <GenelDurum aday={model.aday} />
         ) : (
-          <DurumSecici aday={model.aday} personel={model.personel} />
+          <GorusmeSonucu
+            aday={model.aday}
+            personel={model.personel}
+            gorevler={model.gorevler}
+            notIslemi={model.notIslemi}
+            takipOnerileri={model.takipOnerileri}
+            siradakineGec={null}
+          />
         )}
       </KayitSayfasiGovdesi>
     </KartCekmecesi>
   );
 }
 
-/** Adayın durumunu karttan değiştiren pencere. Aday sayfasındaki durum seçimiyle aynıdır. */
+/** Adayın durumunu karttan değiştiren pencere. Aday sayfasındaki sonuç alanıyla aynıdır. */
 export function DurumCekmecesi({ cekmece }: { cekmece: KartCekmecesiModeli }) {
   const { secili } = cekmece;
   return secili ? (

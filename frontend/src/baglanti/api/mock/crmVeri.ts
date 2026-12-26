@@ -48,7 +48,7 @@ export type FirsatKaydi = Pick<
   | 'ihtiyac'
   | 'kayip_nedeni'
   | 'surum'
-> & { ozel?: OzelDegerler };
+> & { ozel?: OzelDegerler; /** Fırsata dönüşen aday. */ aday_kodu?: string };
 export type KisiKaydi = Omit<
   Sema<'CrmKisi'>,
   | 'kurum_adi'
@@ -101,6 +101,10 @@ export type HareketKaydi = {
   tur: Sema<'CrmHareket'>['tur'];
   /** Görüşmede ne olduğu. */
   ozet?: string;
+  /** Görüşme sonucuyla birlikte yazılan not. */
+  not_metni?: string;
+  /** Notun yazıldığı saat. Yalnız not taşıyan olayda vardır. */
+  saat?: string;
   /** Olayı yapan ortağın kodu. */
   yapan_kodu: string;
   /** Olayı yönetim ekibinden biri yaptıysa o kişinin adı ve e-postası. */
@@ -768,3 +772,21 @@ export type TeklifBaglantisiKaydi = {
   /** Müşterinin onay günü. */
   onay_gunu?: string;
 };
+
+/** Arka planda süren dosya aktarımı. İş bitince `govde` boşalır. */
+export interface AktarimKaydi {
+  kod: string;
+  /** İşi başlatan kullanıcı. İşi yalnız o görür. */
+  sahibi: string;
+  liste: Sema<'CrmIceAktarmaListesi'>;
+  dosya_adi: string;
+  durum: Sema<'CrmIceAktarmaIsi'>['durum'];
+  toplam: number;
+  islenen: number;
+  eklenen: number;
+  mukerrer: number;
+  hatali: number;
+  sorunlar: Sema<'CrmIceAktarmaIsi'>['sorunlar'];
+  baslangic: string;
+  govde: Record<string, unknown>;
+}

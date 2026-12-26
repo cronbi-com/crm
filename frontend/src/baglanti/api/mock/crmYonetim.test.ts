@@ -169,7 +169,14 @@ describe('CRM örnek API: denetim kaydı', () => {
   it('her yazma işlemini kim yaptıysa onun adıyla kaydeder', async () => {
     ornekRolSec('ortak');
     await api.POST('/crm/adaylar', {
-      body: { alanlar: { ad: 'Zeki Demir', kurum_adi: 'Demir Nalbur', kaynak: 'fuar' } },
+      body: {
+        alanlar: {
+          ad: 'Zeki Demir',
+          kurum_adi: 'Demir Nalbur',
+          kaynak: 'fuar',
+          eposta: 'zeki@demir.test',
+        },
+      },
     });
     await api.PATCH('/crm/adaylar/{kod}', {
       params: { path: { kod: 'ADY-0001' } },
@@ -200,7 +207,10 @@ describe('CRM örnek API: denetim kaydı', () => {
     await api.DELETE('/crm/ekler/{kod}', { params: { path: { kod: ek.data?.kod ?? '' } } });
     await api.GET('/crm/disa-aktar', { params: { query: { tur: 'kisi' } }, parseAs: 'text' });
     await api.POST('/crm/ice-aktar', {
-      body: { csv: 'Ad;Kurum\r\nDeniz Aktaş;Aktaş Züccaciye\r\n', kaynak: 'fuar' },
+      body: {
+        csv: 'Ad;Kurum;E-posta\r\nDeniz Aktaş;Aktaş Züccaciye;deniz@aktas.test\r\n',
+        kaynak: 'fuar',
+      },
     });
     await api.POST('/crm/eposta/gonder', {
       body: {
@@ -263,7 +273,14 @@ describe('CRM örnek API: rol tablosu', () => {
     expect(okuma.data?.aday.kod).toBe('ADY-0001');
     const yazmalar = [
       api.POST('/crm/adaylar', {
-        body: { alanlar: { ad: 'Zeki Demir', kurum_adi: 'Demir Nalbur', kaynak: 'fuar' } },
+        body: {
+          alanlar: {
+            ad: 'Zeki Demir',
+            kurum_adi: 'Demir Nalbur',
+            kaynak: 'fuar',
+            eposta: 'zeki@demir.test',
+          },
+        },
       }),
       api.PATCH('/crm/adaylar/{kod}', {
         params: { path: { kod: 'ADY-0001' } },

@@ -91,12 +91,26 @@ def cevaplari_oku(b: Baglam, durum: dict, gelen: dict, bugun: str) -> dict:
     return {ad: cevap.get(ad) for ad in CEVAPLAR}
 
 
+def onerilen_gunler(bugun: str) -> dict[str, str]:
+    """Bu durumlar günü sormaz, günü CRM bulur. Ekran aynı günü hazır gösterir. Temsilci günü değiştirebilir."""
+    return {"acmadi": durum_gruplari.sonraki_is_gunu(bugun), "gelmedi": bugun}
+
+
+def takip_onerileri(d: Depo, a: dict) -> dict:
+    """Sözleşmedeki `CrmTakipOnerileri`. İlk arama günü yalnız hiç aranmamış ve açık görevi olmayan adayda önerilir."""
+    ilk_arama = a["durum"] == "yeni" and a["arama"] == "aranacak" and not kayitlar.acik_gorevler(d, "aday", a["kod"])
+    return {
+        "ilk_arama": durum_gruplari.ilk_is_gunu(d.bugun) if ilk_arama else None,
+        "durumlar": [{"durum": durum, "tarih": gun} for durum, gun in onerilen_gunler(d.bugun).items()],
+    }
+
+
 def gorev_bilgisi(b: Baglam, grup: str, durum: str, cevap: dict, bugun: str) -> tuple | None:
     """Durumun açtığı görev: `(başlık, gün)` ya da `(başlık, gün, saat)`. Durum görev açmıyorsa `None` döner."""
     if durum == "acmadi":
-        return "Müşteriyi yeniden arayın.", durum_gruplari.sonraki_is_gunu(bugun)
+        return "Müşteriyi yeniden arayın.", onerilen_gunler(bugun)[durum]
     if durum == "gelmedi":
-        return "Müşteriden yeni gün isteyin.", bugun
+        return "Müşteriden yeni gün isteyin.", onerilen_gunler(bugun)[durum]
     if not cevap["tarih"]:
         return None
     if grup == "tanisma":
@@ -200,11 +214,12 @@ def _denetle(b: Baglam, a: dict, grup: str, durum: str) -> None:
         raise ApiHatasi(409, "durum-uygun-degil", "Bu aday fırsata dönüştü. Yalnız Abonelik durumunu değiştirebilirsiniz.")
 
 
-def durum_yaz(b: Baglam, kod: str, govde, musteri_randevusu: str | None = None) -> dict:
+def durum_yaz(b: Baglam, kod: str, govde, musteri_randevusu: str | None = None, ek_bilgi: dict | None = None) -> dict:
     """Adayın bir grubunda yeni durum seçer. Yanıt adayın güncel ayrıntısıdır.
 
     `musteri_randevusu` doluysa saati müşteri kendi bağlantısından seçmiştir: `randevu.py`. Değer, günün ve saatin
     yazısıdır. Geçmiş ve denetim kaydı o zaman işi temsilciye değil müşteriye yazar.
+    `ek_bilgi` görüşmenin türünü, notunu ve takip gününü taşır: `gorusme_sonucu.py`. Hepsi aynı olaya yazılır.
     """
     yazma_izni(b, "kayit")
     govde = kayitlar.nesne(govde)
@@ -242,6 +257,10 @@ def durum_yaz(b: Baglam, kod: str, govde, musteri_randevusu: str | None = None) 
     kapandi = durum["kapatir"]
     eski_gorevleri_kapat(d, a, kapandi, grup_kodu, durum_kodu)
     gorev = None if kapandi else gorev_bilgisi(b, grup_kodu, durum_kodu, cevap, d.bugun)
+    takip = (ek_bilgi or {}).get("takip_tarihi")
+    if takip:
+        # Temsilcinin seçtiği gün, kendiliğinden bulunan günün yerine geçer.
+        gorev = (gorev[0] if gorev else "Müşteriyi yeniden arayın.", takip)
     if gorev:
         _gorev_ac(a, *gorev, grup=grup_kodu)
     if (grup_kodu, durum_kodu) == ("tanisma", "planlandi"):
@@ -250,7 +269,13 @@ def durum_yaz(b: Baglam, kod: str, govde, musteri_randevusu: str | None = None) 
         ek, ozet = f"{kayitlar.MUSTERI_EKI}{musteri_randevusu}", None
     else:
         ek, ozet = durum["ad"], _ozet(b, cevap)
-    kayitlar.hareket_yaz(d, "aday", a, {"tur": "durum", "ek": ek, "grup": grup_kodu, "sonuc": durum_kodu, "ozet": ozet})
+    olay = {"tur": "durum", "ek": ek, "grup": grup_kodu, "sonuc": durum_kodu, "ozet": ozet}
+    if ek_bilgi:
+        takip_cumlesi = f"Sonraki takip günü {gun_metni(takip)}." if takip else None
+        olay["tur"] = ek_bilgi.get("gorusme_turu") or "durum"
+        olay["ozet"] = " ".join(c for c in (ozet, takip_cumlesi) if c) or None
+        olay["not_metni"] = ek_bilgi.get("not")
+    kayitlar.hareket_yaz(d, "aday", a, olay)
     if musteri_randevusu:
         denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı aday kendi bağlantısından randevu aldı.", a)
     else:

@@ -414,6 +414,7 @@ class TestOzelAlanlar(YonetimTesti):
             "ad": "Zeki Demir",
             "kurum_adi": "Demir Nalbur",
             "kaynak": "fuar",
+            "eposta": "zeki@demir.test",
             "sahip_kodu": "istoc-cozum-05",
             "karar_gunu": "2026-12-01",
             "bayi_mi": True,
@@ -767,7 +768,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
 
     def test_her_yazma_islemini_kim_yaptiysa_onun_adiyla_kaydeder(self):
         self.ol(ORTAK)
-        kayitlar.aday_ekle(self.b, {"alanlar": {"ad": "Zeki Demir", "kurum_adi": "Demir Nalbur", "kaynak": "fuar"}})
+        kayitlar.aday_ekle(self.b, {"alanlar": {"ad": "Zeki Demir", "kurum_adi": "Demir Nalbur", "kaynak": "fuar", "eposta": "zeki@demir.test"}})
         kayitlar.aday_guncelle(self.b, "ADY-0001", {"durum": "gorusuluyor", "surum": self.surum("ADY-0001")})
         firsat = kayitlar.firsat_getir(self.b, "FRS-0002")["firsat"]
         kayitlar.firsat_guncelle(self.b, "FRS-0002", {"asama": "teklif", "surum": firsat["surum"]})
@@ -778,7 +779,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
         ek = self.ekle("aday", "ADY-0002", "liste.pdf")
         ekler.ek_sil(self.b, ek["kod"])
         aktarim.disa_aktar(self.b, "kisi")
-        aktarim.ice_aktar(self.b, {"csv": "Ad;Kurum\r\nDeniz Aktaş;Aktaş Züccaciye\r\n", "kaynak": "fuar"})
+        aktarim.ice_aktar(self.b, {"csv": "Ad;Kurum;E-posta\r\nDeniz Aktaş;Aktaş Züccaciye;deniz@aktas.test\r\n", "kaynak": "fuar"})
         eposta.gonder(self.b, tanitim("ADY-0001"), "denetim-1")
         self.ol(SAHIP)
         ozel_alan.ozel_alan_ekle(self.b, {"alanlar": {"etiket": "Bölge", "tur": "metin"}})
