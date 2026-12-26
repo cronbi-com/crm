@@ -2042,7 +2042,7 @@ test.describe('CRM 320 piksel: kullanıcılar', () => {
     await ac(page, '/crm/ayarlar/kullanicilar', { rol: 'sahip' });
     await expect(page.locator('h1')).toHaveText('Kullanıcılar');
     await expect(
-      page.getByText('Projede 7 kullanıcı var. 1 kullanıcının hesabı kapalı.'),
+      page.getByText('Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı.'),
     ).toBeVisible();
     const satirlar = page.getByRole('list', { name: 'Kullanıcılar' }).locator('> li');
     await expect(satirlar).toHaveCount(7);
@@ -2079,7 +2079,7 @@ test.describe('CRM 320 piksel: kullanıcılar', () => {
     await expect(page.getByText('Elif Aksoy adlı kullanıcının hesabını kapattınız.')).toBeVisible();
     await expect(elif.getByText('Kapalı', { exact: true })).toBeVisible();
     await expect(
-      page.getByText('Projede 7 kullanıcı var. 2 kullanıcının hesabı kapalı.'),
+      page.getByText('Projede 8 kullanıcı var. 2 kullanıcının hesabı kapalı.'),
     ).toBeVisible();
     await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, {
       timeout: 15_000,
