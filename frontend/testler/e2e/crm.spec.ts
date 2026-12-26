@@ -1218,21 +1218,25 @@ test.describe('CRM 320 piksel: e-posta', () => {
     await ac(page, '/crm/ayarlar/eposta', { rol: 'sahip' });
     await expect(page.locator('h1')).toHaveText('E-posta ayarları');
     await expect(page.getByText('E-posta gönderimi hazır.')).toBeVisible();
-    await expect(page.getByText('Mailgun API anahtarı kayıtlı değil.')).toBeVisible();
-    await expect(
-      page.getByText('POST https://api.mailgun.net/v3/mg.ornek.test/messages'),
-    ).toBeVisible();
+    await expect(page.getByText('Mailgun gönderim anahtarı kayıtlı değil.')).toBeVisible();
+    // Bağlantı adresleri kapalı "Teknik bilgi" bölümündedir.
+    const adres = page.getByText('POST https://api.mailgun.net/v3/mg.ornek.test/messages');
+    await expect(adres).toBeHidden();
+    await page.getByRole('button', { name: 'Teknik bilgi' }).click();
+    await expect(adres).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
-    const anahtar = page.getByLabel('Mailgun API anahtarı', { exact: true });
+    const anahtar = page.getByLabel('Mailgun gönderim anahtarı', { exact: true });
     await expect(anahtar).toHaveAttribute('type', 'password');
     await anahtar.fill('key-ornek-gizli-deger');
     await page.getByRole('textbox', { name: 'Mailgun alan adı' }).fill('mg.segika.test');
     await page.getByRole('button', { name: 'Ayarları kaydedin' }).click();
     await expect(page.getByText('Ayarları kaydettiniz.')).toBeVisible();
-    await expect(page.getByText('Mailgun API anahtarı kayıtlı.', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Mailgun API anahtarı', { exact: true })).toHaveValue('');
+    await expect(
+      page.getByText('Mailgun gönderim anahtarı kayıtlı.', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Mailgun gönderim anahtarı', { exact: true })).toHaveValue('');
     await expect(
       page.getByText('POST https://api.mailgun.net/v3/mg.segika.test/messages'),
     ).toBeVisible();

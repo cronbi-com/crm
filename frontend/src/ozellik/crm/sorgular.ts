@@ -814,6 +814,9 @@ export function useEpostaAyarlariSorgusu(etkin = true) {
   });
 }
 
+/** Ayar kaydının kendi ekranı olan bölümü. Bölümün formu da aynı adı taşır. */
+export type AyarBolumu = Sema<'CrmAyarBolumu'>;
+
 export function useEpostaAyarKaydet() {
   const istemci = useQueryClient();
   return useMutation({
@@ -1249,6 +1252,9 @@ export function useKullaniciGuncelle() {
 export interface DenetimSuzgeci {
   eylem: DenetimEylemi | null;
   kullanici: string | null;
+  /** Seçilen günler. Örnek: `2026-11-18`. İkisi de süzgece dahildir. */
+  ilkGun: string | null;
+  sonGun: string | null;
   sayfa: number;
 }
 
@@ -1258,13 +1264,15 @@ export interface DenetimSuzgeci {
  */
 export function useDenetimKaydiSorgusu(suzgec: DenetimSuzgeci) {
   return useQuery({
-    queryKey: sorguAnahtari.crmDenetimKaydi(suzgec.eylem, suzgec.kullanici, suzgec.sayfa),
+    queryKey: sorguAnahtari.crmDenetimKaydi(suzgec),
     queryFn: async ({ signal }): Promise<DenetimListesi> => {
       const { data } = await api.GET('/crm/denetim-kaydi', {
         params: {
           query: {
             ...(suzgec.eylem ? { eylem: suzgec.eylem } : {}),
             ...(suzgec.kullanici ? { kullanici: suzgec.kullanici } : {}),
+            ...(suzgec.ilkGun ? { ilk_gun: suzgec.ilkGun } : {}),
+            ...(suzgec.sonGun ? { son_gun: suzgec.sonGun } : {}),
             sayfa: suzgec.sayfa,
           },
         },

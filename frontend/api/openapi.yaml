@@ -1091,6 +1091,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmEpostaUcNoktasi
     CrmEpostaAyarlari:
       $ref: ./schemas/crm.yaml#/CrmEpostaAyarlari
+    CrmAyarBolumu:
+      $ref: ./schemas/crm.yaml#/CrmAyarBolumu
     CrmEpostaAyarGuncelleme:
       $ref: ./schemas/crm.yaml#/CrmEpostaAyarGuncelleme
     CrmEpostaSinamaAdimi:
@@ -1203,6 +1205,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmDenetimEylemi
     CrmDenetimKaydi:
       $ref: ./schemas/crm.yaml#/CrmDenetimKaydi
+    CrmDenetimBaglantisi:
+      $ref: ./schemas/crm.yaml#/CrmDenetimBaglantisi
     CrmDenetimListesi:
       $ref: ./schemas/crm.yaml#/CrmDenetimListesi
     CrmAbonelikDurumu:

@@ -103,8 +103,7 @@ export const sorguAnahtari = {
   crmTalep: (kod: string) => ['crm', 'destek', 'talep', kod] as const,
   crmHazirYanitlar: () => ['crm', 'destek', 'hazir-yanitlar'] as const,
   crmDestekRaporu: () => ['crm', 'destek', 'rapor'] as const,
-  crmDenetimKaydi: (eylem: string | null, kullanici: string | null, sayfa: number) =>
-    ['crm', 'denetim-kaydi', eylem, kullanici, sayfa] as const,
+  crmDenetimKaydi: (suzgec: object) => ['crm', 'denetim-kaydi', suzgec] as const,
   /** Kullanıcının e-posta ve takvim bağlantıları. */
   crmBaglantilar: () => ['crm', 'baglantilar'] as const,
   crmRehber: (tur: string) => ['crm', 'rehber', tur] as const,

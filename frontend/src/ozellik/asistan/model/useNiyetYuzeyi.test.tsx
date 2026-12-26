@@ -52,7 +52,7 @@ describe('useNiyetYuzeyi', () => {
     asistanIleCiz(<Sonda no={testNo} />);
     await waitFor(() => expect(vm.cipler.map((c) => c.tur)).toEqual(['sayfa', 'ay', 'ortak']));
     expect(vm.cipler[1]?.etiket).toBe('Ay: Kasım 2026');
-    expect(vm.cipler[2]?.etiket).toBe('Ortak: istoc-cozum-05');
+    expect(vm.cipler[2]?.etiket).toBe('Ortak: Seda Özdemir');
     expect(vm.cipler.every((c) => c.acik)).toBe(true);
   });
 

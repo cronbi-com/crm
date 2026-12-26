@@ -76,6 +76,14 @@
       "baslik": "E-posta ayarları",
       "soru": "E-postalar hangi hesaptan gidiyor?"
     },
+    "crm-teklif-kosullari": {
+      "baslik": "Teklif koşulları",
+      "soru": "Teklif belgesinde hangi koşullar yazıyor?"
+    },
+    "crm-yardim-kisileri": {
+      "baslik": "Yardım ekranındaki kişiler",
+      "soru": "Ortaklar yardım için kime yazıyor?"
+    },
     "crm-ara": {
       "baslik": "Arama",
       "soru": "Aradığım kayıt nerede?"
@@ -1055,10 +1063,12 @@
     "onizlemeHatasi": "Önizleme hazırlanamadı.",
     "ayar": {
       "durumBasligi": "Gönderimin durumu",
-      "apiVar": "Mailgun API anahtarı kayıtlı.",
-      "apiYok": "Mailgun API anahtarı kayıtlı değil.",
-      "webhookVar": "Mailgun bildirim imza anahtarı kayıtlı.",
-      "webhookYok": "Mailgun bildirim imza anahtarı kayıtlı değil.",
+      "apiVar": "Mailgun gönderim anahtarı kayıtlı.",
+      "apiYok": "Mailgun gönderim anahtarı kayıtlı değil.",
+      "webhookVar": "Mailgun bildirim anahtarı kayıtlı.",
+      "webhookYok": "Mailgun bildirim anahtarı kayıtlı değil.",
+      "tasindi": "Teklif koşulları ve yardım ekranındaki kişiler artık kendi sayfalarındadır.",
+      "tasinanlar": "Kendi sayfası olan ayarlar",
       "formBasligi": "Gönderim ayarları",
       "kaydet": "Ayarları kaydedin",
       "kaydedildi": "Ayarları kaydettiniz.",
@@ -1071,14 +1081,13 @@
         "kaldi": "Kaldı",
         "atlandi": "Atlandı"
       },
-      "ucBasligi": "Uç noktaları",
-      "ucAciklama": "Sunucu bu adresleri ayarlardan türetir. Adresleri Mailgun panelinde de kullanırsınız.",
-      "uclar": "Uç noktaları",
+      "ucBasligi": "Teknik bilgi",
+      "ucAciklama": "Bu adresler Mailgun hesabını kuran kişi içindir. Günlük kullanımda size gerekmez.",
+      "uclar": "Bağlantı adresleri",
       "grup": {
         "gonderim": "Gönderen bilgileri",
         "baglanti": "Mailgun bağlantısı",
         "firma": "İmza ve firma bilgileri",
-        "yardim": "Yardım ekranındaki kişiler",
         "diger": "Diğer ayarlar"
       }
     },
@@ -1300,6 +1309,12 @@
     "davetiIptalEt": "Daveti iptal edin",
     "davetEpostasi": "Sunucu bu kişiye davet e-postası gönderir. Kişi şifresini o e-postadan belirler."
   },
+  "ayarBolumu": {
+    "teklifAciklama": "Yazdığınız koşullar bundan sonra hazırlanan teklif belgelerinde görünür.",
+    "yardimAciklama": "Ortaklar bu kişileri Yardım ekranında görür ve onlara e-posta yazar.",
+    "kaydet": "Değişiklikleri kaydedin",
+    "kaydedildi": "Değişiklikleri kaydettiniz."
+  },
   "denetim": {
     "aciklama": "Sistem her değişikliği kendiliğinden kaydeder. Kayıtlar silinmez ve değiştirilmez.",
     "suzgecBasligi": "Kayıtları süzün",
@@ -1316,7 +1331,11 @@
     "sonraki": "Sonraki sayfa",
     "sayfalar": "Sayfalar",
     "eylemKisa": "İşlem",
-    "kullaniciKisa": "Kişi"
+    "kullaniciKisa": "Kişi",
+    "ilkGun": "İlk gün",
+    "sonGun": "Son gün",
+    "gunSecin": "Gün seçin",
+    "kaydiAcin": "“{{ad}}” kaydını açın"
   },
   "abonelik": {
     "planBasligi": "Planınız",
@@ -1629,7 +1648,7 @@
     "kurulum": {
       "baslik": "Yönetici kurulumu",
       "aciklama": "Bu bölümü yalnız işletme sahibi görür.",
-      "yer": "Kurulum sunucunun kendi ayar sayfasında yapılır. Bu ekran yalnız durumu gösterir.",
+      "yer": "Kurulumu sistem yöneticisi yapar. Bu ekran yalnız durumu gösterir.",
       "liste": "Kurulum durumu",
       "kuruldu": "Kuruldu",
       "kurulmadi": "Kurulmadı"

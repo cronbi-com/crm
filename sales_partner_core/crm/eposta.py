@@ -51,7 +51,7 @@ from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari
 from sales_partner_core.crm.depo import Depo, zaman_metni
 from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
-from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
+from sales_partner_core.crm.sema import AYAR_BOLUMLERI, form_semasi, semayla_dogrula
 from sales_partner_core.crm.teklif import teklif_bul
 from sales_partner_core.crm.yetki import kullanicinin_projesi, projesinde, yazma_izni
 
@@ -268,22 +268,22 @@ def uc_noktalari(belge) -> list[dict]:
     alan = belge.alan_adi or ""
     return [
         {
-            "ad": "Frappe e-posta hesabı",
+            "ad": "Kayıtlı e-posta hesabı",
             "yontem": "SMTP",
             "adres": belge.eposta_hesabi or "",
-            "aciklama": "Frappe e-postayı bu hesabın SMTP bilgisiyle Mailgun üzerinden gönderir.",
+            "aciklama": "Sistem e-postayı bu hesapla gönderir.",
         },
         {
             "ad": "Mailgun: e-posta gönderimi",
             "yontem": "POST",
             "adres": f"{taban}/v3/{alan}/messages",
-            "aciklama": "Gönderim yolu Mailgun API ise sunucu e-postayı bu adrese yollar.",
+            "aciklama": "Gönderim yolu “Doğrudan Mailgun ile” ise sistem e-postayı bu adrese yollar.",
         },
         {
             "ad": "Mailgun: teslim olayları",
             "yontem": "GET",
             "adres": f"{taban}/v3/{alan}/events",
-            "aciklama": "Sunucu e-postanın teslim edilip edilmediğini bu adresten okur.",
+            "aciklama": "Sistem e-postanın teslim edilip edilmediğini bu adresten okur.",
         },
         {
             "ad": "Mailgun: alan adı durumu",
@@ -330,18 +330,33 @@ def ayarlari_getir(b: Baglam) -> dict:
     return ayar_yaniti(ayar_belgesi(b.proje))
 
 
+# Bölümün denetim kaydındaki cümlesi. Bölüm yazılmadıysa bütün form gelir.
+BOLUM_CUMLELERI = {
+    None: "e-posta ayarlarını değiştirdi.",
+    "eposta-gonderimi": "e-posta ayarlarını değiştirdi.",
+    "teklif-kosullari": "teklif koşullarını değiştirdi.",
+    "yardim-kisileri": "yardım ekranındaki kişileri değiştirdi.",
+}
+
+
 def ayarlari_yaz(b: Baglam, govde) -> dict:
+    """Ayarları kaydeder. `bolum` gelirse yalnız o bölümün alanları doğrulanır ve yazılır. Öteki alanlar değişmez."""
     sahip_olmali(b)
     govde = nesne(govde)
-    gelen, mesaj = semayla_dogrula(form_semasi("eposta-ayarlari", {}), nesne(govde.get("alanlar")))
+    bolum = govde.get("bolum")
+    if bolum is not None and (not isinstance(bolum, str) or bolum not in AYAR_BOLUMLERI):
+        raise ApiHatasi(400, "bolum-gecersiz", "Bu ayar bölümü tanınmıyor.")
+    sema = form_semasi(bolum or "eposta-ayarlari", {})
+    gelen, mesaj = semayla_dogrula(sema, nesne(govde.get("alanlar")))
     if mesaj:
         raise alan_hatasi(mesaj)
     # Kayıt çağıranın projesinin kaydıdır. Proje oturumdan gelir, istekten gelmez.
     belge = ayar_belgesi(b.proje, kilitle=True)
     if govde.get("surum") != surum(belge):
         raise surum_eski()
-    for ad in acik_alan_adlari():
-        belge.set(ad, gelen.get(ad))
+    for ad in sema["properties"]:
+        if ad not in GIZLI_ALANLAR:
+            belge.set(ad, gelen.get(ad))
     # Boş gelen anahtar kayıtlı anahtarı değiştirmez.
     for ad in GIZLI_ALANLAR:
         if metin(gelen.get(ad)):
@@ -349,7 +364,7 @@ def ayarlari_yaz(b: Baglam, govde) -> dict:
     # Yetkiyi yukarıdaki rol denetimi verir. İşletme sahibinin bu kayıtta Frappe izni olmayabilir.
     # Projenin ilk yazmasında kayıt açılır. Sonraki yazmalar aynı kaydı değiştirir.
     belge.save(ignore_permissions=True)
-    denetim.denetim_yaz(b, "ayar", "e-posta ayarlarını değiştirdi.")
+    denetim.denetim_yaz(b, "ayar", BOLUM_CUMLELERI[bolum])
     return ayar_yaniti(ayar_belgesi(b.proje))
 
 
@@ -378,6 +393,9 @@ def mailgun_adresi(belge, yol: str) -> str:
     return f"{belge.api_tabani}{yol.format(alan=belge.alan_adi)}"
 
 
+MAILGUN_ADIMI = "Mailgun bağlantısı"
+
+
 def sina(b: Baglam) -> dict:
     """Bağlantıyı sınar. E-posta göndermez."""
     sahip_olmali(b)
@@ -393,12 +411,12 @@ def sina(b: Baglam) -> dict:
     else:
         adim("gonderen", "Gönderen adresi", "kaldi", "Gönderen adresini yazın.")
 
-    hesap_adi = "Frappe e-posta hesabı"
+    hesap_adi = "Kayıtlı e-posta hesabı"
     if not belge.eposta_hesabi:
-        adim("hesap", hesap_adi, "atlandi" if api_yolu else "kaldi", "Frappe e-posta hesabının adını yazın.")
+        adim("hesap", hesap_adi, "atlandi" if api_yolu else "kaldi", "Kayıtlı e-posta hesabının adını yazın.")
     elif not hesap_bu_projenin(belge.eposta_hesabi, b.proje):
         # Başka projenin hesabı da "yok" yanıtını alır. Böylece yanıt öteki projenin hesabını ele vermez.
-        adim("hesap", hesap_adi, "kaldi", f'"{belge.eposta_hesabi}" adlı e-posta hesabı Frappe’de yok.')
+        adim("hesap", hesap_adi, "kaldi", f'"{belge.eposta_hesabi}" adlı kayıtlı e-posta hesabı yok.')
     elif not eposta_hesabi(belge.eposta_hesabi, b.proje):
         adim("hesap", hesap_adi, "kaldi", f'"{belge.eposta_hesabi}" hesabı gönderime açık değil.')
     else:
@@ -409,15 +427,15 @@ def sina(b: Baglam) -> dict:
     if not api_key:
         adim(
             "mailgun-api",
-            "Mailgun API",
+            MAILGUN_ADIMI,
             "kaldi" if api_yolu else "atlandi",
-            "API anahtarı yazılmadı. Gönderim Frappe e-posta hesabıyla yapılır.",
+            "Gönderim anahtarı yazılmadı. Gönderim kayıtlı e-posta hesabıyla yapılır.",
         )
     elif not api_yolu:
-        adim("mailgun-api", "Mailgun API", "gecti", "API anahtarı kayıtlı. Gönderim Frappe e-posta hesabıyla yapılır.")
+        adim("mailgun-api", MAILGUN_ADIMI, "gecti", "Gönderim anahtarı kayıtlı. Gönderim kayıtlı e-posta hesabıyla yapılır.")
     else:
         durum, cumle = _mailgun_alanini_dene(belge, api_key)
-        adim("mailgun-api", "Mailgun API", durum, cumle)
+        adim("mailgun-api", MAILGUN_ADIMI, durum, cumle)
 
     basarili = all(a["durum"] != "kaldi" for a in adimlar)
     return {
@@ -447,7 +465,7 @@ def _mailgun_alanini_dene(belge, api_key: str) -> tuple[str, str]:
     try:
         yanit = _mailgun_cagir("get", mailgun_adresi(belge, "/v4/domains/{alan}"), api_key, timeout=MAILGUN_SURESI)
     except ApiHatasi:
-        return "kaldi", "Mailgun API adresini ve alan adını yazın."
+        return "kaldi", "Mailgun bölgesini ve alan adını yazın."
     except requests.RequestException:
         return "kaldi", "Mailgun’a bağlanılamadı. Biraz sonra yeniden deneyin."
     if yanit.status_code == 200:

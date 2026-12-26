@@ -6,14 +6,25 @@
  */
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import type { Sema } from '@/baglanti/api';
 import { tarih } from '@/uygulama/bicim';
+import { kayitAdresi } from '../ortak/GorevListesi';
 import { aramaMetni, hataMesaji, sayfaDurumu } from '../ortak/model';
 import { useDenetimKaydiSorgusu, type DenetimEylemi } from '../sorgular';
 
 const ADRES = '/crm/ayarlar/denetim-kaydi';
 const HEPSI = 'hepsi';
 
-type Arama = { eylem?: string; kullanici?: string; sayfa?: number };
+/** Adreste duran süzgeç. Seçilmeyen alan `null` olur. */
+interface Suzgec {
+  eylem: string | null;
+  kullanici: string | null;
+  ilkGun: string | null;
+  sonGun: string | null;
+}
+const BOS_SUZGEC: Suzgec = { eylem: null, kullanici: null, ilkGun: null, sonGun: null };
+
+type Arama = { eylem?: string; kullanici?: string; ilk?: string; son?: string; sayfa?: number };
 
 function sayfaNo(deger: unknown): number {
   const sayi = Number(deger);
@@ -21,27 +32,42 @@ function sayfaNo(deger: unknown): number {
 }
 
 /** Adres sorgusunu kurar. Boş süzgeç ve ilk sayfa adrese yazılmaz. */
-function aramaKur(eylem: string | null, kullanici: string | null, sayfa: number): Arama {
+function aramaKur({ eylem, kullanici, ilkGun, sonGun }: Suzgec, sayfa: number): Arama {
   return {
     ...(eylem ? { eylem } : {}),
     ...(kullanici ? { kullanici } : {}),
+    ...(ilkGun ? { ilk: ilkGun } : {}),
+    ...(sonGun ? { son: sonGun } : {}),
     ...(sayfa > 1 ? { sayfa } : {}),
   };
+}
+
+/** Satırın kaydını açan adres. Teklifin görevi yoktur, bu yüzden adresi burada kurulur. */
+function satirAdresi({ tur, kod }: Sema<'CrmDenetimBaglantisi'>): string {
+  return tur === 'teklif' ? `/crm/teklifler/${kod}` : kayitAdresi(tur, kod);
 }
 
 export function useDenetimKaydi() {
   const { t } = useTranslation();
   const arama: Record<string, unknown> = useSearch({ strict: false });
   const gezin = useNavigate();
-  const eylem = aramaMetni(arama.eylem) ?? null;
-  const kullanici = aramaMetni(arama.kullanici) ?? null;
+  const suzgec: Suzgec = {
+    eylem: aramaMetni(arama.eylem) ?? null,
+    kullanici: aramaMetni(arama.kullanici) ?? null,
+    ilkGun: aramaMetni(arama.ilk) ?? null,
+    sonGun: aramaMetni(arama.son) ?? null,
+  };
   const sayfa = sayfaNo(arama.sayfa);
-  // Geçersiz işlem türünü sunucu reddeder. Burada denetlenmez.
-  const sorgu = useDenetimKaydiSorgusu({ eylem: eylem as DenetimEylemi | null, kullanici, sayfa });
+  // Geçersiz işlem türünü ve bozuk günü sunucu reddeder. Burada denetlenmez.
+  const sorgu = useDenetimKaydiSorgusu({
+    ...suzgec,
+    eylem: suzgec.eylem as DenetimEylemi | null,
+    sayfa,
+  });
   const veri = sorgu.data;
 
-  const git = (yeniEylem: string | null, yeniKullanici: string | null) =>
-    void gezin({ to: ADRES, search: aramaKur(yeniEylem, yeniKullanici, 1) });
+  const git = (degisen: Partial<Suzgec>) =>
+    void gezin({ to: ADRES, search: aramaKur({ ...suzgec, ...degisen }, 1) });
 
   return {
     durum: sayfaDurumu(true, sorgu),
@@ -61,6 +87,14 @@ export function useDenetimKaydi() {
         kayit.kayit_kodu && kayit.kayit_adi
           ? t('crm:denetim.kayit', { ad: kayit.kayit_adi, kod: kayit.kayit_kodu })
           : null,
+      /** Kaydı açan bağlantı. Kayıt silindiyse ya da görülemiyorsa `null` olur. */
+      kayitBaglantisi:
+        kayit.kayit_baglantisi && kayit.kayit_adi
+          ? {
+              adres: satirAdresi(kayit.kayit_baglantisi),
+              metin: t('crm:denetim.kaydiAcin', { ad: kayit.kayit_adi }),
+            }
+          : null,
     })),
     eylemSecenekleri: [
       { value: HEPSI, label: t('crm:denetim.butunEylemler') },
@@ -70,16 +104,27 @@ export function useDenetimKaydi() {
       { value: HEPSI, label: t('crm:denetim.butunKullanicilar') },
       ...(veri?.kullanicilar ?? []).map((s) => ({ value: s.kod, label: s.ad })),
     ],
-    secili: { eylem: eylem ?? HEPSI, kullanici: kullanici ?? HEPSI },
-    eylemSec: (deger: string) => git(deger === HEPSI ? null : deger, kullanici),
-    kullaniciSec: (deger: string) => git(eylem, deger === HEPSI ? null : deger),
-    suzgecVar: eylem !== null || kullanici !== null,
-    temizle: () => git(null, null),
+    secili: {
+      eylem: suzgec.eylem ?? HEPSI,
+      kullanici: suzgec.kullanici ?? HEPSI,
+      ilkGun: suzgec.ilkGun,
+      sonGun: suzgec.sonGun,
+    },
+    eylemSec: (deger: string) => git({ eylem: deger === HEPSI ? null : deger }),
+    kullaniciSec: (deger: string) => git({ kullanici: deger === HEPSI ? null : deger }),
+    /**
+     * İlk gün son günden sonraysa öteki uç da o güne taşınır. Böylece ters aralık seçilemez.
+     */
+    ilkGunSec: (gun: string | null) =>
+      git({ ilkGun: gun, ...(gun && suzgec.sonGun && gun > suzgec.sonGun ? { sonGun: gun } : {}) }),
+    sonGunSec: (gun: string | null) =>
+      git({ sonGun: gun, ...(gun && suzgec.ilkGun && gun < suzgec.ilkGun ? { ilkGun: gun } : {}) }),
+    suzgecVar: Object.values(suzgec).some((deger) => deger !== null),
+    temizle: () => git(BOS_SUZGEC),
     adres: ADRES,
     /** Önceki ve sonraki sayfanın adres sorgusu. Sayfa yoksa `null`. */
-    oncekiSayfa: veri && veri.sayfa > 1 ? aramaKur(eylem, kullanici, veri.sayfa - 1) : null,
-    sonrakiSayfa:
-      veri && veri.sayfa < veri.sayfa_sayisi ? aramaKur(eylem, kullanici, veri.sayfa + 1) : null,
+    oncekiSayfa: veri && veri.sayfa > 1 ? aramaKur(suzgec, veri.sayfa - 1) : null,
+    sonrakiSayfa: veri && veri.sayfa < veri.sayfa_sayisi ? aramaKur(suzgec, veri.sayfa + 1) : null,
   };
 }
 

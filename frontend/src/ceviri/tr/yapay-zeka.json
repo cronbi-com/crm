@@ -46,7 +46,7 @@
     "asagi": "Aşağı taşıyın",
     "yukariErisim": "{{ad}} sağlayıcısını yukarı taşıyın",
     "asagiErisim": "{{ad}} sağlayıcısını aşağı taşıyın",
-    "frappeDe": "Bu sağlayıcı Frappe ekranında da bağlı.",
+    "frappeDe": "Bu sağlayıcı sistem yönetimi ekranında da bağlı.",
     "anahtarlar": "{{ad}} anahtarları",
     "ayrintiGoster": "Anahtarları ve modelleri gösterin",
     "ayrintiGizle": "Anahtarları ve modelleri gizleyin",
@@ -92,8 +92,8 @@
     "sil": "Silin",
     "silErisim": "“{{etiket}}” anahtarını silin",
     "saltOkunur": "Salt okunur",
-    "frappeBaslik": "Bu anahtar Frappe ekranında yönetilir.",
-    "frappeAciklama": "Anahtarı bu ekrandan değiştiremez ve silemezsiniz. Değişikliği Frappe'nin sağlayıcı ekranında yapın.",
+    "frappeBaslik": "Bu anahtar sistem yönetimi ekranında durur.",
+    "frappeAciklama": "Anahtarı bu ekrandan değiştiremez ve silemezsiniz. Değişikliği sistem yönetimi ekranında yapın.",
     "silOnayBaslik": "“{{etiket}}” anahtarını silmek istiyor musunuz?",
     "silOnayAciklama": "Sistem bu anahtarı bir daha kullanamaz. Silinen anahtar geri gelmez.",
     "silOnayla": "Anahtarı silin",
@@ -206,7 +206,7 @@
     "okunamadi": "Geçişler okunamadı."
   },
   "frappe": {
-    "baslik": "Frappe ekranındaki bazı sağlayıcılar alınamadı.",
+    "baslik": "Sistem yönetimi ekranındaki bazı sağlayıcılar alınamadı.",
     "satir": "{{kod}} sağlayıcısı alınamadı. {{neden}}"
   },
   "sonuc": {

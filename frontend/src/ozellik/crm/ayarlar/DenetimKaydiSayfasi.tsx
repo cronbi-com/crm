@@ -8,6 +8,7 @@ import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import stiller from '../ortak/crm.module.css';
 import { Bolum } from '../ortak/parcalar';
 import { AyarSayfasi } from './AyarSayfasi';
+import { GunSecimi } from './GunSecimi';
 import { useDenetimKaydi, type DenetimKaydiModeli } from './useDenetimKaydi';
 
 function Icerik({ model }: { model: DenetimKaydiModeli }) {
@@ -32,6 +33,16 @@ function Icerik({ model }: { model: DenetimKaydiModeli }) {
           options={model.kullaniciSecenekleri}
           virtual={false}
         />
+        <GunSecimi
+          etiket={t('crm:denetim.ilkGun')}
+          gun={model.secili.ilkGun}
+          onSec={model.ilkGunSec}
+        />
+        <GunSecimi
+          etiket={t('crm:denetim.sonGun')}
+          gun={model.secili.sonGun}
+          onSec={model.sonGunSec}
+        />
         {model.suzgecVar ? (
           <IkincilDugme onClick={model.temizle}>{t('crm:denetim.temizle')}</IkincilDugme>
         ) : null}
@@ -52,6 +63,11 @@ function Icerik({ model }: { model: DenetimKaydiModeli }) {
                   <p className={stiller.cumle}>{satir.cumle}</p>
                   {satir.kayitCumlesi ? (
                     <p className={stiller.ikincilCumle}>{satir.kayitCumlesi}</p>
+                  ) : null}
+                  {satir.kayitBaglantisi ? (
+                    <Link to={satir.kayitBaglantisi.adres} className={stiller.kayitBaglantisi}>
+                      {satir.kayitBaglantisi.metin}
+                    </Link>
                   ) : null}
                 </div>
                 <p className={stiller.ikincilCumle}>{satir.zamanCumlesi}</p>

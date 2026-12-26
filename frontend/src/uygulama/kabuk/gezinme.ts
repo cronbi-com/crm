@@ -53,6 +53,8 @@ const TELEFON_SATIS_SEKMELERI = new Set(['crm-adaylar', 'crm-firsatlar', 'crm-go
 const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor', 'crm-destek-hazir-yanitlar']);
 const SATIS_AYAR_KIMLIKLERI = new Set([
   'crm-eposta-ayarlari',
+  'crm-teklif-kosullari',
+  'crm-yardim-kisileri',
   'crm-ozel-alanlar',
   'crm-urunler',
   'crm-kullanicilar',
@@ -170,6 +172,8 @@ export function gezinmeModeli(
     oge('crm-raporlar', t('ortak:gezinme.crmRaporlar'), ay),
     oge('crm-ara', t('ortak:gezinme.crmAra'), ay),
     oge('crm-eposta-ayarlari', t('ortak:gezinme.crmEpostaAyarlari'), ay),
+    oge('crm-teklif-kosullari', t('ortak:gezinme.crmTeklifKosullari'), ay),
+    oge('crm-yardim-kisileri', t('ortak:gezinme.crmYardimKisileri'), ay),
     oge('crm-ozel-alanlar', t('ortak:gezinme.crmOzelAlanlar'), ay),
     oge('crm-urunler', t('ortak:gezinme.crmUrunler'), ay),
     oge('crm-kullanicilar', t('ortak:gezinme.crmKullanicilar'), ay),

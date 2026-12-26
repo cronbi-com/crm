@@ -1560,6 +1560,9 @@ CrmFormAdi:
     - eposta
     - eposta-teklif
     - eposta-ayarlari
+    - eposta-gonderimi
+    - teklif-kosullari
+    - yardim-kisileri
     - kurum-ust
     - ice-aktar
     - ozel-alan
@@ -2437,7 +2440,7 @@ CrmEpostaAyarlari:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     api_anahtari_var:
       type: boolean
-      description: Mailgun API anahtarı kayıtlıysa doğrudur.
+      description: Mailgun gönderim anahtarı kayıtlıysa doğrudur.
     webhook_anahtari_var:
       type: boolean
       description: Mailgun bildirim imza anahtarı kayıtlıysa doğrudur.
@@ -2454,6 +2457,15 @@ CrmEpostaAyarlari:
         $ref: ../openapi.yaml#/components/schemas/CrmEpostaUcNoktasi
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmAyarBolumu:
+  type: string
+  description: >-
+    Ayar kaydının bir bölümü. Bölümün adı formunun da adıdır. Bölüm yazılırsa yalnız o bölümün
+    alanları değişir. Yazılmazsa bütün alanlar değişir.
+  enum:
+    - eposta-gonderimi
+    - teklif-kosullari
+    - yardim-kisileri
 CrmEpostaAyarGuncelleme:
   type: object
   description: E-posta ayarlarının yeni değerleri. Boş bırakılan gizli anahtar değişmez.
@@ -2461,6 +2473,8 @@ CrmEpostaAyarGuncelleme:
     - alanlar
     - surum
   properties:
+    bolum:
+      $ref: ../openapi.yaml#/components/schemas/CrmAyarBolumu
     alanlar:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     surum:
@@ -3637,6 +3651,7 @@ CrmDenetimKaydi:
     - cumle
     - kayit_kodu
     - kayit_adi
+    - kayit_baglantisi
   properties:
     kod:
       type: string
@@ -3666,6 +3681,32 @@ CrmDenetimKaydi:
         - type: string
         - type: 'null'
       description: İşlemin yapıldığı kaydın adı. Kayıt yoksa boştur.
+    kayit_baglantisi:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmDenetimBaglantisi
+        - type: 'null'
+      description: >-
+        Satırın açtığı kayıt. Kayıt silindiyse, birleştirildiyse ya da görülemiyorsa boştur.
+CrmDenetimBaglantisi:
+  type: object
+  description: Denetim satırının açtığı kaydın türü ve kodu.
+  required:
+    - tur
+    - kod
+  properties:
+    tur:
+      type: string
+      description: Kaydın türü.
+      enum:
+        - aday
+        - firsat
+        - kisi
+        - kurum
+        - talep
+        - teklif
+    kod:
+      type: string
+      description: Kaydın kodu.
 CrmDenetimListesi:
   type: object
   description: Denetim kaydının bir sayfası ve süzgeç seçenekleri.

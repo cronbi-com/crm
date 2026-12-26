@@ -1350,6 +1350,11 @@ Gönderen satırının kuralı şudur:
 Ayarları yalnız işletme sahibi görür ve değiştirir. İşletme sahibi yalnız kendi projesinin ayarını görür. Uçlar `GET` ve `PUT /crm/eposta/ayarlar` ile `POST /crm/eposta/ayarlar/sina` uçlarıdır. API anahtarı ve bildirim imza anahtarı yanıtta yer almaz.
 
 - Projenin ayar kaydı yoksa uç boş ayar döner. Kayıt projenin ilk yazmasında açılır.
+- Ayar kaydının üç bölümü vardır. Bölümler `eposta-gonderimi`, `teklif-kosullari` ve `yardim-kisileri` adını taşır.
+- Her bölümün formunu `GET /crm/sema/{bolum}` verir. Her bölümün frontend'de kendi ekranı vardır.
+- `PUT` gövdesinde `bolum` varsa yalnız o bölümün alanları doğrulanır ve yazılır. Öteki alanlar değişmez.
+- `bolum` yoksa bütün form yazılır. Tanınmayan bölüm 400 `bolum-gecersiz` alır.
+- Ayar ekranında "Frappe", "API" ve "SMTP" yazmaz. Bağlantı adresleri kapalı "Teknik bilgi" bölümündedir.
 - Ayardaki "Email Account" kaydı da projeye aittir. Kaydın "Sales Partner projesi" alanı projeyi gösterir.
 - Başka projenin hesabı yok sayılır. Sınama o hesap için "Frappe’de yok" der ve gönderim 409 `eposta-hazir-degil` döner.
 - Her gönderim kaydı projesini taşır. Mailgun arka plan işi ayarı gönderimin projesinden okur.
@@ -1478,7 +1483,7 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `PATCH /crm/kurumlar/{kod}` ve `PATCH /crm/kisiler/{kod}` | `crm/kayitlar.py` | Kurumun ve kişinin bilgileri ile özel alanları düzenleme formuyla değişir. |
 | `/crm/baglantilar` | `crm/baglanti.py` | Kullanıcı posta kutusunu ve takvimini bağlar, kaldırır ve eşitler. |
 | `/crm/kullanicilar` | `crm/yonetim.py` | İşletme sahibi rol değiştirir, hesap kapatır ve kullanıcı davet eder. |
-| `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. |
+| `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. `ilk_gun` ve `son_gun` satırları güne göre süzer. |
 | `/crm/abonelik` | `crm/abonelik.py` | Projenin aboneliği. Sahip ödemeyi bildirir. Aynı projenin sahibi ya da muhasebesi onaylar ya da reddeder. |
 | `/crm/gruplar`, `/crm/aday-hunisi`, `/crm/sayim` | `crm/gorunum.py` | Liste görünümlerinin grupları ve sayıları. Görev, talep ve kişi listeleri de sayılır. |
 | `/crm/gruplar` (sınırlı cevap) | `crm/pano_gruplari.py` | Sütun ve kart sınırı, sütun sayfası ve sayaç cümleleri. Ayrıntı "Pano sütunları" bölümündedir. |
@@ -1496,6 +1501,14 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `POST /crm/telefon-takvimi/yenile` | `crm/takvim_aboneligi.py` | Yeni takvim adresi verir. Eski adres hemen çalışmaz olur. |
 | `GET /takvim-aboneligi/{belirtec}.ics` | `crm/takvim_aboneligi.py` | Takvim uygulaması görevleri oturum açmadan okur. Oturumsuz çalışan öteki uçlar teklif bağlantısı, randevu bağlantısı ve Microsoft bildirimidir. |
 | `POST /takvim/microsoft-bildirimi` | `crm/takvim_bildirimi.py` | Microsoft Takvim değişen etkinliği bu uca haber verir. Uç oturum istemez ve haberin sırrını denetler. |
+
+#### Denetim kaydının gün süzgeci ve kayıt bağlantısı
+
+- `ilk_gun` ve `son_gun` `YYYY-AA-GG` biçimindedir. İki gün de aralığa girer.
+- Bozuk gün 400 `tarih-gecersiz` alır. Ters aralık 400 `tarih-araligi` alır.
+- Her satır `kayit_baglantisi` taşır: kaydın türü ve kodu. Kaynak `crm/denetim_baglantisi.py` dosyasıdır.
+- Kayıt silindiyse, birleştirildiyse ya da kullanıcı kaydı göremiyorsa bağlantı boştur. Satırın cümlesi yine görünür.
+- Bir sayfanın bağlantıları tür başına tek sorguyla okunur.
 
 #### Liste görünümleri
 
@@ -1862,7 +1875,7 @@ Kural frontend'in örnek API'sindeki kuraldır. Kaynak: `src/baglanti/api/mock/y
 - Adres girildiyse cümle konuya kimin baktığını söyler. Örneğin: "Bu konuya Elif Aksoy bakar."
 - Ad girilmediyse cümle ekibin adını yazar. Örneğin: "Bu konuya muhasebe ekibi bakar."
 - Adres girilmediyse `eposta` boştur ve `ayarli` yanlıştır. Cümle adresi kimin gireceğini söyler.
-- İşletme sahibi bu durumda ekranın adını okur: “E-posta ayarları”.
+- İşletme sahibi bu durumda ekranın adını okur: “Yardım ekranındaki kişiler”.
 - Baştaki ve sondaki boşluk atılır. Yalnız boşluk olan değer girilmemiş sayılır.
 - Ayar kaydı olmayan proje üç kişiyi de "girilmedi" diye döner. Canlı site örnek adres göstermez.
 - Örnek adresler yalnız örnek veridedir: `crm/tohum.py`. Kodda başka adres yoktur.
@@ -2475,8 +2488,10 @@ curl -s -c cj -X POST $B/api/method/login -H 'Content-Type: application/json' \
   -d '{"usr":"murat@ornek.test","pwd":"<SP_ORNEK_PAROLA>"}'
 curl -s -b cj $B/api/v1/oturum
 # {"kullanici": {"ad": "Murat Bey", "eposta": "murat@ornek.test"}, "roller": ["sahip"],
-#  "aktif_rol": "sahip", "ortak_kodu": null, "proje": "istoc", "csrf_belirteci": "..."}
+#  "aktif_rol": "sahip", "ortak_kodu": null, "ortak_adi": null, "proje": "istoc", "csrf_belirteci": "..."}
 ```
+
+`ortak_adi` ortak rolündeki kullanıcının kendi ortak kaydının adıdır. Asistan ortağın kodu yerine bu adı gösterir.
 
 ### Çalışma ve sayfa yenileme
 

@@ -89,6 +89,8 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
     ...PERSONEL_EKRANLARI,
     // CRM ayar ekranlarını yalnız işletme sahibi görür.
     'crm-eposta-ayarlari',
+    'crm-teklif-kosullari',
+    'crm-yardim-kisileri',
     'crm-ozel-alanlar',
     'crm-urunler',
     'crm-kullanicilar',

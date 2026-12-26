@@ -7,7 +7,9 @@ Satır değiştirilemez ve silinemez. Denetim kaydını yalnız işletme sahibi 
 Satır, işle aynı işlemde yazılır. İş geri alınırsa satır da geri alınır.
 """
 
+import datetime
 import math
+import re
 
 import frappe
 
@@ -20,6 +22,7 @@ TABLO = "SP CRM Denetim"
 SAYFA_BOYUTU = 10
 # Sözleşmedeki zaman İstanbul saatiyle yazılır. Örnek: 2026-11-18T09:00:00+03:00.
 SAAT_FARKI = "+03:00"
+GUN_DESENI = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 # Yapay zekâ isteğinin satırındaki ek alanlar. Öteki satırlarda boştur.
 YAPAY_ZEKA_ALANLARI = ("kayit_turu", "yz_ozellik", "yz_kaynak", "yz_neden", "yz_saglayici", "yz_model", "yz_girdi_belirtec", "yz_cikti_belirtec")
 
@@ -54,8 +57,11 @@ def zaman_metni(zaman) -> str:
     return f"{frappe.utils.get_datetime(zaman).replace(microsecond=0).isoformat()}{SAAT_FARKI}"
 
 
-def denetim_satiri(s, yapay_zeka: dict | None = None) -> dict:
-    """Satırın yanıttaki hâli. `yapay_zeka` yalnız yapay zekâ isteğinin satırında doludur."""
+def denetim_satiri(s, yapay_zeka: dict | None = None, baglanti: dict | None = None) -> dict:
+    """Satırın yanıttaki hâli. `yapay_zeka` yalnız yapay zekâ isteğinin satırında doludur.
+
+    `kayit_baglantisi` bugün açılabilen kaydı gösterir. Kayıt silindiyse ya da görülemiyorsa boştur.
+    """
     return {
         "kod": s.name,
         "zaman": zaman_metni(s.zaman),
@@ -65,15 +71,50 @@ def denetim_satiri(s, yapay_zeka: dict | None = None) -> dict:
         "cumle": s.cumle,
         "kayit_kodu": s.kayit_kodu or None,
         "kayit_adi": s.kayit_adi or None,
+        "kayit_baglantisi": baglanti,
         "yapay_zeka": yapay_zeka,
     }
 
 
-def denetim_listesi(b: Baglam, eylem: str | None, kullanici: str | None, sayfa: str | None) -> dict:
+def _gun_oku(deger: str | None) -> datetime.date | None:
+    """Süzgecin günü: `2026-11-18`. Boş değer süzgeç yok demektir. Başka biçim 400 verir."""
+    if not deger:
+        return None
+    try:
+        gun = datetime.date.fromisoformat(deger) if GUN_DESENI.fullmatch(deger) else None
+    except ValueError:
+        gun = None
+    if gun is None:
+        raise ApiHatasi(400, "tarih-gecersiz", "Tarihi takvimden yeniden seçin.")
+    return gun
+
+
+def _gun_suzgeci(ilk_gun: str | None, son_gun: str | None) -> list:
+    """Seçilen günlerin zaman koşulları. İki uç da süzgece dahildir. Gün seçilmediyse liste boştur.
+
+    Bitiş, son günün gece yarısıdır. Böylece son günün bütün saatleri gelir ve `zaman` dizini kullanılır.
+    """
+    ilk, son = _gun_oku(ilk_gun), _gun_oku(son_gun)
+    if ilk and son and ilk > son:
+        raise ApiHatasi(400, "tarih-araligi", "İlk gün, son günden sonra olamaz. Günleri yeniden seçin.")
+    kosullar = []
+    if ilk:
+        kosullar.append([TABLO, "zaman", ">=", f"{ilk} 00:00:00"])
+    if son:
+        # 9999 yılının son gününden sonrası yoktur. O durumda bitiş koşulu gerekmez.
+        if son < datetime.date.max:
+            kosullar.append([TABLO, "zaman", "<", f"{son + datetime.timedelta(days=1)} 00:00:00"])
+    return kosullar
+
+
+def denetim_listesi(
+    b: Baglam, eylem: str | None, kullanici: str | None, sayfa: str | None, ilk_gun: str | None = None, son_gun: str | None = None
+) -> dict:
     """Denetim kaydını süzer ve sayfalar. Yeni satır önce gelir. Yalnız işletme sahibi görür."""
     sahip_baglami(b)
     if eylem is not None and eylem not in DENETIM_EYLEM_ADLARI:
         raise ApiHatasi(400, "eylem-gecersiz", "İşlem türü listedeki türlerden biri olmalı.")
+    gunler = _gun_suzgeci(ilk_gun, son_gun)
     kisiler = Kisiler(b)
     suzgec: dict = {"proje": b.proje}
     # Sistem işi: `SP CRM Denetim` iç tablodur. Kapsamı proje alanı ve sahip rolü kurar.
@@ -86,23 +127,31 @@ def denetim_listesi(b: Baglam, eylem: str | None, kullanici: str | None, sayfa: 
     if kullanici:
         # Tanınmayan kişi hiçbir satırla eşleşmez.
         suzgec["kullanici"] = kimlikler[kullanici].kullanici if kullanici in kimlikler else ""
-    toplam = frappe.db.count(TABLO, suzgec)
+    # Aynı alana iki koşul gerektiği için süzgeç listeye çevrilir.
+    kosullar = [*([TABLO, alan, "=", deger] for alan, deger in suzgec.items()), *gunler]
+    toplam = frappe.db.count(TABLO, kosullar)
     sayfa_sayisi = max(1, math.ceil(toplam / SAYFA_BOYUTU))
     istenen = int(sayfa) if isinstance(sayfa, str) and sayfa.isdigit() and int(sayfa) > 0 else 1
     simdiki = min(sayfa_sayisi, istenen)
     satirlar = frappe.get_all(
         TABLO,
-        filters=suzgec,
+        filters=kosullar,
         fields=["name", "zaman", "yapan_adi", "eylem", "cumle", "kayit_kodu", "kayit_adi", *YAPAY_ZEKA_ALANLARI],
         order_by="zaman desc, creation desc, name desc",
         limit_start=(simdiki - 1) * SAYFA_BOYUTU,
         limit=SAYFA_BOYUTU,
     )
     # Yapay zekâ isteğinin alanlarını o katman kurar. İçe aktarma burada yapılır: o katman bu dosyayı içe aktarır.
+    from sales_partner_core.crm.denetim_baglantisi import kayit_baglantilari
     from sales_partner_core.yapay_zeka.denetim import satir_gorunumleri
 
     return {
-        "kayitlar": [denetim_satiri(s, yapay_zeka) for s, yapay_zeka in zip(satirlar, satir_gorunumleri(satirlar, b.kullanici))],
+        "kayitlar": [
+            denetim_satiri(*parca)
+            for parca in zip(
+                satirlar, satir_gorunumleri(satirlar, b.kullanici), kayit_baglantilari(b, [s.kayit_kodu for s in satirlar])
+            )
+        ],
         "toplam": toplam,
         "sayfa": simdiki,
         "sayfa_sayisi": sayfa_sayisi,

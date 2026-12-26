@@ -2469,7 +2469,7 @@ export interface paths {
     get: operations['crmEpostaAyarlariGetir'];
     /**
      * E-posta ayarlarını kaydeder.
-     * @description Yalnız işletme sahibi kaydeder. Sürüm eskiyse sunucu 409 döner.
+     * @description Yalnız işletme sahibi kaydeder. Sürüm eskiyse sunucu 409 döner. `bolum` yazılırsa yalnız o bölümün alanları değişir. Tanınmayan bölüm 400 `bolum-gecersiz` verir.
      */
     put: operations['crmEpostaAyarlariKaydet'];
     post?: never;
@@ -2724,7 +2724,7 @@ export interface paths {
     };
     /**
      * Denetim kaydını getirir.
-     * @description Yalnız işletme sahibi görür. Sunucu her yazma işlemini kaydeder: kim, ne zaman, ne yaptı ve hangi kayıtta. Yeni kayıt önce gelir. Sunucu kayıtları sayfalar.
+     * @description Yalnız işletme sahibi görür. Sunucu her yazma işlemini kaydeder: kim, ne zaman, ne yaptı ve hangi kayıtta. Yeni kayıt önce gelir. Sunucu kayıtları sayfalar. Günler İstanbul saatine göredir. Bozuk gün 400 `tarih-gecersiz`, ters aralık 400 `tarih-araligi` verir.
      */
     get: operations['crmDenetimKaydiniGetir'];
     put?: never;
@@ -3461,6 +3461,8 @@ export interface components {
       aktif_rol: components['schemas']['Rol'];
       /** @description Kullanıcı bir ortaksa ortağın kodu. Yönetim ekibinde boştur. */
       ortak_kodu: string | null;
+      /** @description Ortağın ekranda yazan adı. Seçmelidir. Kullanıcı ortak değilse ya da ortak kaydı yoksa boştur. */
+      ortak_adi?: string | null;
       proje: components['schemas']['Proje'];
       /** @description Projenin ekranda yazan adı. Örnek "Segika". Seçmelidir. Gelmezse ya da boşsa ön yüz projenin kodunu yazar. */
       proje_adi?: string;
@@ -6839,6 +6841,9 @@ export interface components {
       | 'eposta'
       | 'eposta-teklif'
       | 'eposta-ayarlari'
+      | 'eposta-gonderimi'
+      | 'teklif-kosullari'
+      | 'yardim-kisileri'
       | 'kurum-ust'
       | 'ice-aktar'
       | 'ozel-alan'
@@ -7255,7 +7260,7 @@ export interface components {
     /** @description E-posta gönderim ayarları. Gizli anahtarlar yanıtta yer almaz. */
     CrmEpostaAyarlari: {
       alanlar: components['schemas']['CrmFormVerisi'];
-      /** @description Mailgun API anahtarı kayıtlıysa doğrudur. */
+      /** @description Mailgun gönderim anahtarı kayıtlıysa doğrudur. */
       api_anahtari_var: boolean;
       /** @description Mailgun bildirim imza anahtarı kayıtlıysa doğrudur. */
       webhook_anahtari_var: boolean;
@@ -7267,8 +7272,14 @@ export interface components {
       uc_noktalari: components['schemas']['CrmEpostaUcNoktasi'][];
       surum: components['schemas']['CrmSurum'];
     };
+    /**
+     * @description Ayar kaydının bir bölümü. Bölümün adı formunun da adıdır. Bölüm yazılırsa yalnız o bölümün alanları değişir. Yazılmazsa bütün alanlar değişir.
+     * @enum {string}
+     */
+    CrmAyarBolumu: 'eposta-gonderimi' | 'teklif-kosullari' | 'yardim-kisileri';
     /** @description E-posta ayarlarının yeni değerleri. Boş bırakılan gizli anahtar değişmez. */
     CrmEpostaAyarGuncelleme: {
+      bolum?: components['schemas']['CrmAyarBolumu'];
       alanlar: components['schemas']['CrmFormVerisi'];
       surum: components['schemas']['CrmSurum'];
     };
@@ -7972,6 +7983,18 @@ export interface components {
       kayit_kodu: string | null;
       /** @description İşlemin yapıldığı kaydın adı. Kayıt yoksa boştur. */
       kayit_adi: string | null;
+      /** @description Satırın açtığı kayıt. Kayıt silindiyse, birleştirildiyse ya da görülemiyorsa boştur. */
+      kayit_baglantisi: components['schemas']['CrmDenetimBaglantisi'] | null;
+    };
+    /** @description Denetim satırının açtığı kaydın türü ve kodu. */
+    CrmDenetimBaglantisi: {
+      /**
+       * @description Kaydın türü.
+       * @enum {string}
+       */
+      tur: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'talep' | 'teklif';
+      /** @description Kaydın kodu. */
+      kod: string;
     };
     /** @description Denetim kaydının bir sayfası ve süzgeç seçenekleri. */
     CrmDenetimListesi: {
@@ -13898,6 +13921,10 @@ export interface operations {
         eylem?: components['schemas']['CrmDenetimEylemi'];
         /** @description Yalnız bu kullanıcının işlemleri gelir. */
         kullanici?: string;
+        /** @description Bu günün ve sonraki günlerin işlemleri gelir. */
+        ilk_gun?: string;
+        /** @description Bu günün ve önceki günlerin işlemleri gelir. */
+        son_gun?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. */
         sayfa?: number;
       };

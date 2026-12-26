@@ -41,7 +41,9 @@
     "kapsam": {
       "sayfa": "Sayfa: {{ad}}",
       "ay": "Ay: {{ad}}",
-      "ortak": "Ortak: {{ad}}"
+      "ortak": "Ortak: {{ad}}",
+      "seciliOrtak": "seçili ortak",
+      "kendiOrtak": "sizin kaydınız"
     },
     "gonder": "Gönderin",
     "girdiEtiketi": "Sorunuz",

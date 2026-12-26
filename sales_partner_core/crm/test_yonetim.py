@@ -712,6 +712,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
                 "cumle": "Kerem Polat “Gül Aydın” adlı adayı Seda Özdemir adlı sorumluya atadı.",
                 "kayit_kodu": "ADY-0005",
                 "kayit_adi": "Gül Aydın",
+                "kayit_baglantisi": {"tur": "aday", "kod": "ADY-0005"},
                 # Yalnız yapay zekâ isteğinin satırında doludur.
                 "yapay_zeka": None,
             },

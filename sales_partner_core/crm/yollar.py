@@ -503,7 +503,7 @@ YOLLAR = [
     ("GET", r"crm/kullanicilar", uc(yonetim.kullanici_listesi)),
     ("POST", r"crm/kullanicilar", uc(yonetim.kullanici_davet_et, 201, govdeli=True)),
     ("PATCH", rf"crm/kullanicilar/{KOD}", uc(yonetim.kullanici_guncelle, govdeli=True)),
-    ("GET", r"crm/denetim-kaydi", uc(denetim.denetim_listesi, sorgu=("eylem", "kullanici", "sayfa"))),
+    ("GET", r"crm/denetim-kaydi", uc(denetim.denetim_listesi, sorgu=("eylem", "kullanici", "sayfa", "ilk_gun", "son_gun"))),
     # Abonelik. Ekranı işletme sahibi ve muhasebe görür.
     ("GET", r"crm/abonelik", uc(abonelik.abonelik_getir)),
     ("POST", r"crm/abonelik/odemeler", uc(abonelik.odeme_bildir, 201, govdeli=True)),

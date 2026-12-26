@@ -1664,7 +1664,9 @@ eposta_ayarlar:
     tags:
       - crm
     summary: E-posta ayarlarını kaydeder.
-    description: Yalnız işletme sahibi kaydeder. Sürüm eskiyse sunucu 409 döner.
+    description: >-
+      Yalnız işletme sahibi kaydeder. Sürüm eskiyse sunucu 409 döner. `bolum` yazılırsa yalnız o
+      bölümün alanları değişir. Tanınmayan bölüm 400 `bolum-gecersiz` verir.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -2908,7 +2910,8 @@ denetim_kaydi:
     summary: Denetim kaydını getirir.
     description: >-
       Yalnız işletme sahibi görür. Sunucu her yazma işlemini kaydeder: kim, ne zaman, ne yaptı ve
-      hangi kayıtta. Yeni kayıt önce gelir. Sunucu kayıtları sayfalar.
+      hangi kayıtta. Yeni kayıt önce gelir. Sunucu kayıtları sayfalar. Günler İstanbul saatine
+      göredir. Bozuk gün 400 `tarih-gecersiz`, ters aralık 400 `tarih-araligi` verir.
     parameters:
       - name: eylem
         in: query
@@ -2922,6 +2925,20 @@ denetim_kaydi:
         description: Yalnız bu kullanıcının işlemleri gelir.
         schema:
           type: string
+      - name: ilk_gun
+        in: query
+        required: false
+        description: Bu günün ve sonraki günlerin işlemleri gelir.
+        schema:
+          type: string
+          format: date
+      - name: son_gun
+        in: query
+        required: false
+        description: Bu günün ve önceki günlerin işlemleri gelir.
+        schema:
+          type: string
+          format: date
       - name: sayfa
         in: query
         required: false
