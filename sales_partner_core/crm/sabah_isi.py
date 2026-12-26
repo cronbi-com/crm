@@ -96,6 +96,18 @@ def _kesinlestir() -> None:
         frappe.db.commit()
 
 
+def _geri_al() -> None:
+    """Yalnız sıradaki kişinin yazısını geri alır. Önceki kişilerin yazısı zaten kesinleşmiştir.
+
+    Bütün işlem geri alınır, çünkü veritabanı kilitlenmesi kayıt noktasını da siler.
+    Test hiçbir şeyi kesinleştirmez. Bu yüzden testte kayıt noktasına dönülür.
+    """
+    if frappe.flags.in_test:
+        frappe.db.rollback(save_point=KISI_NOKTASI)
+    else:
+        frappe.db.rollback()
+
+
 def proje_isi(proje: str) -> dict:
     """Bir projenin sabah işi. `{"bildirim", "gorev", "hata"}` sayılarını döner."""
     ayni_anda_yazmaya_izin_ver()
@@ -223,7 +235,7 @@ def _kisiye_yaz(kisi: str, isler: list, sayac: dict) -> None:
                 if k.eylem == "bildir":
                     bildirim._ekle(kisi, k.tur, k.metin(kayit, ortam), kayit.tur, kayit.kod, kaynak=kaynak)
     except Exception:  # noqa: BLE001 - bir kişinin hatası ötekileri durdurmamalıdır
-        frappe.db.rollback(save_point=KISI_NOKTASI)
+        _geri_al()
         frappe.clear_messages()
         sayac["hata"] += 1
         frappe.log_error(title="Otomatik kurallar bir kişiye yazılamadı")
