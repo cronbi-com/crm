@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
-import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -25,12 +25,13 @@ import {
 } from '../ortak/model';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { Bolum, Iletisim, IsBilgisi } from '../ortak/parcalar';
+import { SorumluSecimi } from '../ortak/SorumluSecimi';
 import type { Aday } from '../sorgular';
 import { AdayBilgileri } from './AdayBilgileri';
 import { AdayDuzenle } from './AdayDuzenle';
 import { GorusmeSonucu } from './GorusmeSonucu';
 import { IlkAramaOnerisi } from './IlkAramaOnerisi';
-import { useAday, type AdayModeli } from './useAday';
+import { izlenenEpostaAdresi, useAday, type AdayModeli } from './useAday';
 import { useAdayGecisi } from './useAdayGecisi';
 import { useRandevuBaglantisi, type RandevuBaglantisiModeli } from './useRandevuBaglantisi';
 
@@ -97,11 +98,10 @@ export function AdayIcerigi({
   // Sonuç alanı not da yazar. Bu alan yoksa not kendi kutusunda yazılır.
   const sonucAlani = !CRM_KIPI && model.izin.yazabilir;
   // CRM kendi e-postasını gönderebiliyorsa tek giriş odur. Gönderilen e-posta kayıtta izlenir.
-  const epostaSayfasi = adresEtkinMi('crm-eposta-aday') && model.izin.yazabilir;
-  let eposta: string | (() => void) | null = model.aramayin ? null : model.eposta;
-  if (eposta && epostaSayfasi) {
-    eposta = model.suruyor ? () => void gezin({ to: `/crm/adaylar/${aday.kod}/eposta` }) : null;
-  }
+  const izlenen = izlenenEpostaAdresi(aday, model.izin.yazabilir);
+  const epostaSayfasi = izlenen !== undefined;
+  const disEposta = model.aramayin ? null : model.eposta;
+  const epostaAdresi = epostaSayfasi ? izlenen : disEposta;
   const temsilciSecilir =
     !model.donustu && model.izin.sorumluAtayabilir && model.sorumlular.length > 0;
 
@@ -134,29 +134,27 @@ export function AdayIcerigi({
             <AdayBilgileri
               aday={aday}
               telefon={model.aramayin ? null : model.telefon}
-              eposta={model.aramayin || epostaSayfasi ? null : model.eposta}
+              eposta={epostaAdresi}
               temsilciGoster={!temsilciSecilir}
             >
               <AdayDuzenle model={model} aday={aday} />
             </AdayBilgileri>
 
             {temsilciSecilir ? (
-              <Bolum baslik={t('crm:alan.sorumlu')}>
-                <MarkaliSecim
-                  etiket={t('crm:aday.sorumluEtiketi')}
-                  gizliEtiket
-                  value={aday.sahip_kodu}
-                  disabled={model.durumBekliyor}
-                  onChange={(deger) => model.sorumluDegistir(deger)}
-                  options={model.sorumlular.map((s) => ({ value: s.kod, label: s.ad }))}
-                />
+              <SorumluSecimi
+                sahipKodu={aday.sahip_kodu}
+                sahipAdi={aday.sahip_adi}
+                sorumlular={model.sorumlular}
+                bekliyor={model.durumBekliyor}
+                degistir={model.sorumluDegistir}
+              >
                 {CRM_KIPI ? null : (
                   <>
                     <p className={stiller.ikincilCumle}>{t('crm:aday.sorumluYardimi')}</p>
                     <IslemDurumu sonuc={model.durumSonucu} hata={model.durumHatasi} />
                   </>
                 )}
-              </Bolum>
+              </SorumluSecimi>
             ) : null}
 
             <DestekTalepleri
@@ -189,7 +187,9 @@ export function AdayIcerigi({
           ) : null}
           <Iletisim
             telefon={model.aramayin ? null : model.telefon}
-            eposta={eposta}
+            eposta={
+              epostaSayfasi && epostaAdresi ? () => void gezin({ to: epostaAdresi }) : epostaAdresi
+            }
             araMetni={t('crm:aday.ara')}
             epostaMetni={epostaSayfasi ? t('crm:aday.epostaHazirla') : t('crm:aday.eposta')}
             telefonYokMetni={model.aramayin ? t('crm:aday.aramayin') : t('crm:aday.telefonYok')}
