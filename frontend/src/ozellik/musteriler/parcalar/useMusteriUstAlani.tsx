@@ -3,6 +3,7 @@ import type { ListeDuzeniOzellikleri } from '@/katalog/ListeDuzeni';
 import { ozetAi } from '../ai';
 import type { SecimDegeri } from '../useMusteriler';
 import type { MusteriListesiModeli } from '../useMusteriListesi';
+import { KurumFarki } from './MusterininKurumu';
 import { MusterilerAkilliSuzgec } from './MusterilerAkilliSuzgec';
 
 /**
@@ -11,7 +12,7 @@ import { MusterilerAkilliSuzgec } from './MusterilerAkilliSuzgec';
  */
 export function useMusteriUstAlani(
   model: MusteriListesiModeli,
-): Pick<ListeDuzeniOzellikleri, 'ozet' | 'suzgec' | 'acilanlar'> {
+): Pick<ListeDuzeniOzellikleri, 'ozet' | 'bilgi' | 'suzgec' | 'acilanlar'> {
   const { t } = useTranslation();
   const ozet = {
     baslik: model.ozetBasligi,
@@ -29,6 +30,7 @@ export function useMusteriUstAlani(
   const seciliDurum = durumlar.find((d) => d.value === model.secimDegeri);
   return {
     ozet,
+    bilgi: <KurumFarki />,
     suzgec: {
       baslik: t('musteriler:telefon.suzgecBasligi'),
       araEtiketi: t('musteriler:telefon.araEtiketi'),

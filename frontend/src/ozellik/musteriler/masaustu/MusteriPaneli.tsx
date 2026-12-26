@@ -17,6 +17,7 @@ import { BasHarf, Bolum, DURUM_ETIKETLERI, TABLO_TEMASI } from './parcalar';
 import { AiBaslikSatiri, AiDugmesi } from '@/katalog/AiDugmesi';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import { aiOznitelikleri, type AiBaglami, UCLU_EYLEMLER } from '@/katalog/ai';
+import { MusterininKurumu } from '../parcalar/MusterininKurumu';
 import { bolumAi, musteriAi, ortakAi, yalnizBaglam } from '../ai';
 import stiller from './masaustu.module.css';
 
@@ -372,7 +373,12 @@ export default function MusteriPaneli({
           {
             key: 'ozet',
             label: t('musteriler:masaustu.sekme.ozet'),
-            children: <OzetSekmesi ayrinti={ayrinti} personel={model.personel} />,
+            children: (
+              <>
+                <OzetSekmesi ayrinti={ayrinti} personel={model.personel} />
+                <MusterininKurumu kod={ayrinti.musteri.kod} />
+              </>
+            ),
           },
           {
             key: 'odemeler',

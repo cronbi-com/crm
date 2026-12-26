@@ -262,6 +262,21 @@ export function useKurumSorgusu(kod: string) {
   });
 }
 
+/** Kurumla eşleşen müşteri kayıtları. Eşleşmeyi ve izni sunucu denetler. */
+export function useKurumMusterileriSorgusu(kod: string, etkin = true) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmKurumMusterileri(kod),
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/crm/kurumlar/{kod}/musteriler', {
+        params: { path: { kod } },
+        signal,
+      });
+      return dolu(data).musteriler;
+    },
+    enabled: etkin && kod.length > 0,
+  });
+}
+
 export function useGorevlerSorgusu(
   durum: GorevDurumu | null,
   etkin = true,

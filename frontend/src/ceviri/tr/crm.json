@@ -724,7 +724,14 @@
     "duzenleBasligi": "Kurum bilgileri",
     "duzenleAciklama": "Boş bıraktığınız ek alanın eski değeri silinir.",
     "duzenleKaydet": "Kurumu kaydedin",
-    "duzenlendi": "Kurumun bilgilerini kaydettiniz."
+    "duzenlendi": "Kurumun bilgilerini kaydettiniz.",
+    "musteri": {
+      "fark": "Burada satış yaptığınız şirketler durur. Şirket henüz satın almamış olabilir.",
+      "musterilereGidin": "Satın alan müşterileri görün",
+      "baslik": "Müşteri kaydı",
+      "eslesme": "Bu kurum satın aldı. Ödemeler ve hakediş müşteri kaydında yazar.",
+      "acin": "{{ad}} müşterisini açın, {{kod}}"
+    }
   },
   "gorunum": {
     "secim": {

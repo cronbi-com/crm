@@ -1,0 +1,13 @@
+/* Cümlenin içindeki bağlantı. Dokunma alanı sözde öğeyle büyür, satır aralığı oynamaz. */
+.satirIci {
+  position: relative;
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.satirIci::after {
+  position: absolute;
+  inset-block: calc((1lh - var(--sp-dokunma-alani)) / 2);
+  inset-inline: 0;
+  content: '';
+}

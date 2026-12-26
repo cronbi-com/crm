@@ -10,6 +10,7 @@ import { ListeSayfasi } from '../ortak/ListeSayfasi';
 import { KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
 import { useGorunum } from '../ortak/useGorunum';
+import { MusteriFarki } from './KurumunMusterileri';
 import { KURUM_GORUNUMLERI } from './gorunumler';
 import { useKurumListesi, type KurumKarti } from './useKurumlar';
 
@@ -111,6 +112,7 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
       disaAktar="kurum"
       iceAktar={{ adres: '/crm/kurumlar/ice-aktar', etiket: t('crm:aktarim.kurum.iceAktar') }}
       model={model}
+      bilgi={<MusteriFarki />}
       eylem={
         <Link to="/crm/mukerrerler" className={stiller.kayitBaglantisi}>
           {t('crm:mukerrer.gor')}

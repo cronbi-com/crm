@@ -67,6 +67,7 @@ export function ListeSayfasi({
   model,
   metinler,
   eylem,
+  bilgi,
   disaAktar,
   iceAktar,
   gorunum,
@@ -76,6 +77,8 @@ export function ListeSayfasi({
   metinler: ListeMetinleri;
   /** Süzgecin altındaki ek eylem. Örneğin mükerrer kayıtlar bağlantısı. */
   eylem?: ReactNode;
+  /** Listede ne durduğunu söyleyen kısa açıklama. Başlığın altında yazar. */
+  bilgi?: ReactNode;
   /** Verilirse liste dışa aktarılabilir. */
   disaAktar?: DisaAktarilanListe;
   /** Verilirse kayda yazabilen kullanıcı listeye dosyadan kayıt ekler. Liste boşken de görünür. */
@@ -137,6 +140,7 @@ export function ListeSayfasi({
     <ListeDuzeni
       baslik={metinler.baslik}
       soru={metinler.soru}
+      bilgi={bilgi}
       suzgec={
         suzgecGorunur
           ? {

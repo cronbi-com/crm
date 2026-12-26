@@ -1354,7 +1354,7 @@ function formuDogrula(b: Baglam, form: FormAdi, alanlar: unknown) {
 }
 
 /** Karşılaştırma için sadeleştirir: küçük harf, boşluksuz, şirket eki ve noktalama olmadan. */
-function sade(deger: string | null | undefined): string {
+export function sade(deger: string | null | undefined): string {
   return (deger ?? '')
     .toLocaleLowerCase('tr')
     .replace(/(^|\s)(a\.?\s?ş\.?|ltd\.?\s?şti\.?)(?=\s|$)/g, ' ')

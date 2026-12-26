@@ -74,6 +74,13 @@
     "takip": "Müşteri takip süresi bitmeden satın alırsa tanıştırma geçerli olur.",
     "odeme": "Ödenen tutara iade edilen ödemeler girmez."
   },
+  "kurum": {
+    "fark": "Burada satın alan müşteriler durur. Hakediş bu müşterilerden doğar.",
+    "kurumlaraGidin": "Satış yaptığınız bütün şirketleri görün",
+    "baslik": "Müşterinin kurumu",
+    "eslesme": "Bu müşteri CRM’de {{ad}} adlı kurumdur. Fırsatlar ve kişiler orada yazar.",
+    "acin": "Kurumu açın"
+  },
   "durum": {
     "yukleniyor": "Müşterileriniz yükleniyor.",
     "hataBaslik": "Müşteriler yüklenemedi.",

@@ -1,0 +1,66 @@
+kurum_musterileri:
+  get:
+    operationId: crmKurumMusterileriGetir
+    tags: [crm]
+    summary: Kurumla eşleşen müşterileri getirir.
+    description: >-
+      Müşteri bir fırsattan doğduysa kurumu o fırsatın kurumudur. Fırsatın kurumu yoksa adlar karşılaştırılır.
+      Aynı adda birden çok kurum varsa eşleşme kurulmaz. Kullanıcı görmediği müşteriyi almaz.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kurumun kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/CrmKurumMusterileri'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+musteri_kurumu:
+  get:
+    operationId: musteriKurumuGetir
+    tags: [musteriler]
+    summary: Müşterinin CRM kurumunu getirir.
+    description: >-
+      Eşleşme kuralı kurumun müşterileri ucuyla aynıdır. Eşleşme yoksa ya da kullanıcı kurumu göremiyorsa
+      `kurum` alanı boştur.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Müşterinin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/MusteriKurumu'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

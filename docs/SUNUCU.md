@@ -2083,6 +2083,24 @@ Her istek on kez ölçüldü. Süre ortanca değerdir. İlk açılış isteği 1
 Sözleşme parçası [docs/crm/openapi-crm-gruplar.yaml](docs/crm/openapi-crm-gruplar.yaml) dosyasındadır.
 Testler `crm/test_pano_gruplari.py` ve `crm/test_sayfalama_http.py` dosyalarındadır.
 
+### Müşteri ile kurumun eşleşmesi
+
+"Müşteriler" ekranı satın alan müşteriyi, "Kurumlar" ekranı satış yapılan şirketi gösterir.
+Aynı şirket iki ekranda da olabilir. İki uç bu kayıtları birbirine bağlar. Uçlar hiçbir şey yazmaz.
+
+| Uç | Yanıt |
+|---|---|
+| `GET /crm/kurumlar/{kod}/musteriler` | Kurumla eşleşen müşterilerin kodu, adı ve durumu |
+| `GET /musteriler/{kod}/kurum` | Müşterinin kurumu, eşleşme yoksa `null` |
+
+Eşleşme kuralı `crm/musteri_eslesme.py` dosyasındadır:
+
+1. Müşteri bir fırsattan doğduysa kurumu o fırsatın kurumudur.
+2. Fırsatın kurumu yoksa adlar karşılaştırılır. Şirket eki, noktalama ve harf büyüklüğü sayılmaz.
+3. Aynı adda iki kurum varsa eşleşme kurulmaz.
+
+Kullanıcı görmediği kurum ya da müşteri için 404 alır. Eşleşen öteki kaydı görmüyorsa yanıtta bağ yazmaz.
+
 ### CRM'in sınırları
 
 - Örnek destek talepleri ön yüzün güncel örnek verisinden farklıdır. Davranış aynıdır, kayıtlar farklıdır.

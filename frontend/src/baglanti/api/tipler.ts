@@ -480,6 +480,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/musteriler/{kod}/kurum': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Müşterinin CRM kurumunu getirir.
+     * @description Eşleşme kuralı kurumun müşterileri ucuyla aynıdır. Eşleşme yoksa ya da kullanıcı kurumu göremiyorsa `kurum` alanı boştur.
+     */
+    get: operations['musteriKurumuGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/baglantilar': {
     parameters: {
       query?: never;
@@ -1589,6 +1609,26 @@ export interface paths {
      * @description `ust_kurum_kodu` üst kurumu değiştirir. Sunucu kurumu kendisine ya da kendi alt kurumuna bağlamaz. `alanlar` kurumun bilgilerini değiştirir ve "kurum-duzenle" formunun şemasına uyar. Form kurumun temel bilgilerini ve şirketin kurum için tanımladığı açık özel alanları taşır. İkisinden en az biri gönderilir. Sürüm eskiyse 409 döner.
      */
     patch: operations['crmKurumGuncelle'];
+    trace?: never;
+  };
+  '/crm/kurumlar/{kod}/musteriler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kurumla eşleşen müşterileri getirir.
+     * @description Müşteri bir fırsattan doğduysa kurumu o fırsatın kurumudur. Fırsatın kurumu yoksa adlar karşılaştırılır. Aynı adda birden çok kurum varsa eşleşme kurulmaz. Kullanıcı görmediği müşteriyi almaz.
+     */
+    get: operations['crmKurumMusterileriGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/crm/gorevler': {
@@ -4528,6 +4568,34 @@ export interface components {
       kapatan: components['schemas']['MusteriOrtagi'];
       /** @description Müşteriyi tanıştıran ortak. Tanıştıran yoksa boştur. */
       tanistiran: components['schemas']['MusteriOrtagi'] | null;
+    };
+    /** @description Kurumla eşleşen müşteri kayıtları. */
+    CrmKurumMusterileri: {
+      musteriler: components['schemas']['EslesenMusteri'][];
+    };
+    /** @description Kurumla eşleşen bir müşteri. */
+    EslesenMusteri: {
+      /** @description Müşterinin kodu. */
+      kod: string;
+      /** @description Müşterinin adı. */
+      ad: string;
+      /**
+       * @description Müşterinin durumu.
+       * @enum {string}
+       */
+      durum: 'aktif' | 'ayrildi' | 'iade';
+    };
+    /** @description Müşterinin CRM'deki kurumu. */
+    MusteriKurumu: {
+      /** @description Eşleşen kurum. Eşleşme yoksa boştur. */
+      kurum: components['schemas']['EslesenKurum'] | null;
+    };
+    /** @description Müşteriyle eşleşen kurum. */
+    EslesenKurum: {
+      /** @description Kurumun kodu. */
+      kod: string;
+      /** @description Kurumun adı. */
+      ad: string;
     };
     /** @description Ortağın paylaştığı takip bağlantısı. */
     Baglanti: {
@@ -9775,6 +9843,34 @@ export interface operations {
       404: components['responses']['Bulunamadi'];
     };
   };
+  musteriKurumuGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Müşterinin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MusteriKurumu'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
   baglantilariGetir: {
     parameters: {
       query?: never;
@@ -11795,6 +11891,34 @@ export interface operations {
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
       409: components['responses']['Cakisma'];
+    };
+  };
+  crmKurumMusterileriGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kurumun kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKurumMusterileri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
     };
   };
   crmGorevleriGetir: {

@@ -136,6 +136,8 @@ paths:
     $ref: ./paths/musteriler.yaml#/musteri
   /musteriler/{kod}/odemeler:
     $ref: ./paths/musteriler.yaml#/musteri_odemeleri
+  /musteriler/{kod}/kurum:
+    $ref: ./paths/eslesme.yaml#/musteri_kurumu
   /baglantilar:
     $ref: ./paths/baglantilar.yaml#/baglantilar
   /baglantilar/huni:
@@ -238,6 +240,8 @@ paths:
     $ref: ./paths/crm.yaml#/kurumlar
   /crm/kurumlar/{kod}:
     $ref: ./paths/crm.yaml#/kurum
+  /crm/kurumlar/{kod}/musteriler:
+    $ref: ./paths/eslesme.yaml#/kurum_musterileri
   /crm/gorevler:
     $ref: ./paths/crm.yaml#/gorevler
   /crm/gorevler/{kod}:
@@ -689,6 +693,14 @@ components:
       $ref: ./schemas/musteriler.yaml#/MusteriOrtagi
     MusteriAyrintisi:
       $ref: ./schemas/musteriler.yaml#/MusteriAyrintisi
+    CrmKurumMusterileri:
+      $ref: ./schemas/eslesme.yaml#/CrmKurumMusterileri
+    EslesenMusteri:
+      $ref: ./schemas/eslesme.yaml#/EslesenMusteri
+    MusteriKurumu:
+      $ref: ./schemas/eslesme.yaml#/MusteriKurumu
+    EslesenKurum:
+      $ref: ./schemas/eslesme.yaml#/EslesenKurum
     Baglanti:
       $ref: ./schemas/baglantilar.yaml#/Baglanti
     BaglantiListesi:

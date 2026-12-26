@@ -28,6 +28,7 @@ from sales_partner_core.crm import (
     kayitlar,
     liste_sayfalari,
     mukerrer,
+    musteri_eslesme,
     ozel_alan,
     pano_gruplari,
     randevu,
@@ -422,6 +423,9 @@ YOLLAR = [
     ("GET", r"crm/sayim", uc(gorunum.sayim, sorgu=("liste",))),
     ("GET", r"crm/liste-hunisi", uc(gorunum.liste_hunisi, sorgu=("liste",))),
     ("GET", r"crm/rapor", uc(gorunum.rapor)),
+    # Müşteri ile kurumun eşleşmesi. Bağ iki yönde de okunur.
+    ("GET", rf"crm/kurumlar/{KOD}/musteriler", uc(musteri_eslesme.kurumun_musterileri)),
+    ("GET", rf"musteriler/{KOD}/kurum", uc(musteri_eslesme.musterinin_kurumu)),
     ("GET", r"crm/zaman-cizelgesi", uc(gorunum.zaman_cizelgesi, sorgu=("hafta", "kayit_turu"))),
     ("GET", r"crm/is-cizelgesi", uc(is_cizelgesi.is_cizelgesi, sorgu=("liste", "hafta"))),
     ("POST", r"crm/mukerrer-denetimi", uc(mukerrer.mukerrer_denetimi, govdeli=True)),

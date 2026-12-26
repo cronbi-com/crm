@@ -1,0 +1,45 @@
+CrmKurumMusterileri:
+  type: object
+  description: Kurumla eşleşen müşteri kayıtları.
+  required: [musteriler]
+  properties:
+    musteriler:
+      type: array
+      items:
+        $ref: '../openapi.yaml#/components/schemas/EslesenMusteri'
+EslesenMusteri:
+  type: object
+  description: Kurumla eşleşen bir müşteri.
+  required: [kod, ad, durum]
+  properties:
+    kod:
+      type: string
+      description: Müşterinin kodu.
+    ad:
+      type: string
+      description: Müşterinin adı.
+    durum:
+      type: string
+      description: Müşterinin durumu.
+      enum: [aktif, ayrildi, iade]
+MusteriKurumu:
+  type: object
+  description: Müşterinin CRM'deki kurumu.
+  required: [kurum]
+  properties:
+    kurum:
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/EslesenKurum'
+        - type: 'null'
+      description: Eşleşen kurum. Eşleşme yoksa boştur.
+EslesenKurum:
+  type: object
+  description: Müşteriyle eşleşen kurum.
+  required: [kod, ad]
+  properties:
+    kod:
+      type: string
+      description: Kurumun kodu.
+    ad:
+      type: string
+      description: Kurumun adı.
