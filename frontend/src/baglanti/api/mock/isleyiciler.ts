@@ -18,6 +18,10 @@ import { crmAbonelikIsleyicileri } from './crmAbonelik';
 import { crmAktarimIsleyicileri } from './crmAktarim';
 import { crmAktarimIsiIsleyicileri } from './crmAktarimIsi';
 import { crmAramaIsleyicileri } from './crmArama';
+import { crmKayitliGorunumIsleyicileri } from './crmKayitliGorunum';
+import { crmBirlestirmeIsleyicileri } from './crmBirlestirme';
+import { crmTopluIslemIsleyicileri } from './crmTopluIslem';
+import { crmKayitEklemeIsleyicileri } from './crmKayitEkleme';
 import { crmAnlikBildirimIsleyicileri } from './crmAnlikBildirim';
 import { crmBaglantiIsleyicileri } from './crmBaglanti';
 import { crmRehberIsleyicileri } from './crmRehber';
@@ -114,6 +118,10 @@ export const isleyiciler: HttpHandler[] = [
   ...crmAktarimIsleyicileri,
   ...crmAktarimIsiIsleyicileri,
   ...crmAramaIsleyicileri,
+  ...crmKayitEklemeIsleyicileri,
+  ...crmKayitliGorunumIsleyicileri,
+  ...crmBirlestirmeIsleyicileri,
+  ...crmTopluIslemIsleyicileri,
   ...crmEkIsleyicileri,
   ...crmDestekIsleyicileri,
   ...crmAbonelikIsleyicileri,

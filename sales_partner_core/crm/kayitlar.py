@@ -285,7 +285,7 @@ def firsat_satiri(d: Depo, f: dict) -> dict:
 
 
 def kisi_satiri(d: Depo, k: dict) -> dict:
-    temel = {"ad": k["ad"], "unvan": k["unvan"], "telefon": k["telefon"], "eposta": k["eposta"]}
+    temel = {"ad": k["ad"], "unvan": k["unvan"], "telefon": k["telefon"], "eposta": k["eposta"], "kurum_kodu": k["kurum_kodu"]}
     return {
         **acik_alanlar(k),
         **ozel_bolum(d, "kisi", k, temel),
@@ -1153,6 +1153,9 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
         from sales_partner_core.crm import bildirim
 
         bildirim.bildirim_ekle(b, yeni_sahip, "atama", f"{b.ad} “{a['ad']}” adlı adayı size atadı.", "aday", a["kod"])
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {}
     d = Depo(b)
     return aday_ayrintisi(d, bul_ya_da_404(d, "aday", kod))
 
@@ -1394,7 +1397,9 @@ def kurum_guncelle(b: Baglam, kod: str, govde) -> dict:
 def kisi_guncelle(b: Baglam, kod: str, govde) -> dict:
     """Kişinin bilgilerini değiştirir. `alanlar` "kisi-duzenle" şemasına uyar ve özel alanları da taşır.
 
-    Form bütün alanlarıyla gelir. Gönderilmeyen unvan, telefon ve e-posta boşalır. Kişinin kurumu bu uçla değişmez.
+    Form bütün alanlarıyla gelir. Gönderilmeyen unvan, telefon ve e-posta boşalır.
+    Kurum yalnız `kurum_kodu` gönderilirse değişir. Boş değer kurumu kaldırır. Böylece kurumu sormayan
+    eski ekran kişinin kurumunu silmez.
     """
     from sales_partner_core.crm import ozel_alan
 
@@ -1407,6 +1412,9 @@ def kisi_guncelle(b: Baglam, kod: str, govde) -> dict:
     alanlar = formu_dogrula(d, "kisi-duzenle", govde["alanlar"])
     belge = kilitli_belge("Contact", k["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(k["_sahip"]))
     kisi_bilgilerini_yaz(belge, {alan: alanlar.get(alan) for alan in ("ad", "unvan", "eposta", "telefon")})
+    kurum_kodu = alanlar.get("kurum_kodu")
+    if "kurum_kodu" in nesne(govde["alanlar"]) and kurum_kodu != (k["kurum_kodu"] or None):
+        belge.company_name = d.bul("kurum", kurum_kodu)["_ad"] if kurum_kodu else None
     belge.sp_ozel = ozel_alan.degerleri_birlestir(d.ozel_gruplari["kisi"], alanlar, k["_ozel"])
     belge.save()
     yeni = {"kod": k["kod"], "ad": alanlar["ad"]}
@@ -1530,6 +1538,9 @@ def firsat_guncelle(b: Baglam, kod: str, govde) -> dict:
         denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatı “{asama['ad']}” aşamasına taşıdı.", f)
     if alanlar:
         denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatın bilgilerini değiştirdi.", f)
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {}
     d = Depo(b)
     return firsat_ayrintisi(d, bul_ya_da_404(d, "firsat", kod))
 

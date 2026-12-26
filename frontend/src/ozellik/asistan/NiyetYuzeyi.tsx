@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { KayitArama, type KayitAramaSonucu, type KayitAramaTusu } from '@/katalog/KayitArama';
 import type { NiyetYuzeyiModeli } from './model/useNiyetYuzeyi';
 import { adresiAyir } from './parcalar/adres';
-import { AramaSonuclari } from './parcalar/AramaSonuclari';
+import { AramaSonuclari, KayitBaglantilari } from './parcalar/AramaSonuclari';
 import { KapsamCipleri } from './parcalar/KapsamCipleri';
 import { KipSecimi } from './parcalar/KipSecimi';
 import { SoruAlani } from './parcalar/SoruAlani';
@@ -88,6 +88,14 @@ export function NiyetYuzeyi({
       ) : (
         soruKutusu()
       )}
+      {vm.yazilanKayitlar.length > 0 ? (
+        <KayitBaglantilari
+          baslik={t('asistan:niyet.kayitlarBasligi')}
+          kayitlar={vm.yazilanKayitlar}
+          turAdi={turAdi}
+          secildi={aramaSecildi}
+        />
+      ) : null}
       <p id={aciklama} className={stiller.aciklama}>
         {vm.kipAciklamasi}
       </p>
@@ -96,6 +104,7 @@ export function NiyetYuzeyi({
         <AramaSonuclari
           sonuclar={vm.aramaSonuclari}
           kayitlar={vm.aramaKayitlari}
+          tumu={vm.aramaSorgusu}
           turAdi={turAdi}
           secildi={aramaSecildi}
         />
@@ -111,6 +120,16 @@ function kayitTurAdi(t: (anahtar: string) => string, tur: string): string {
       return t('asistan:niyet.kayitTur.ortak');
     case 'musteri':
       return t('asistan:niyet.kayitTur.musteri');
+    case 'aday':
+      return t('asistan:niyet.kayitTur.aday');
+    case 'firsat':
+      return t('asistan:niyet.kayitTur.firsat');
+    case 'kisi':
+      return t('asistan:niyet.kayitTur.kisi');
+    case 'kurum':
+      return t('asistan:niyet.kayitTur.kurum');
+    case 'teklif':
+      return t('asistan:niyet.kayitTur.teklif');
     case 'odeme':
       return t('asistan:niyet.kayitTur.odeme');
     case 'karar':

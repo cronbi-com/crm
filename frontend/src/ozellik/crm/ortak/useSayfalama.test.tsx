@@ -269,6 +269,13 @@ describe('sayfaOdagi', () => {
     expect(sayfaOdagi(liste, 'GRV-0001')?.tagName).toBe('INPUT');
   });
 
+  it('çoklu seçimin kutusunu atlar, kaydın bağlantısını bulur', () => {
+    const liste = kok(
+      '<li data-kod="ADY-0002"><label data-coklu-secim=""><input type="checkbox" /></label><a href="/z">Aday</a></li>',
+    );
+    expect(sayfaOdagi(liste, 'ADY-0002')?.getAttribute('href')).toBe('/z');
+  });
+
   it('tablo satırını, satır listesini ve çizelge satırını da bulur', () => {
     const liste = kok(
       '<table><tbody><tr data-row-key="ADY-0001"><td><a href="/a">A</a></td></tr>' +

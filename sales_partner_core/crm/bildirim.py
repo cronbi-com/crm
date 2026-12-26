@@ -219,7 +219,8 @@ def bildirim_yaz(
 
 def bildirim_ekle(b: Baglam, alici: str | None, tur: str, cumle: str, kayit_turu: str, kayit_kodu: str) -> None:
     """Bir kullanıcıya bildirim yazar. Olayı yapan kişi alıcının kendisiyse bildirim yazılmaz."""
-    if alici and alici != b.kullanici:
+    # Toplu işlem kayıt başına bildirim yazmaz. İş bitince tek bildirim yazar: `toplu_islem.py`.
+    if alici and alici != b.kullanici and not frappe.flags.sp_toplu_islem:
         bildirim_yaz(alici, tur, cumle, kayit_turu, kayit_kodu)
 
 

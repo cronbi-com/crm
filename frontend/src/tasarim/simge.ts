@@ -9,6 +9,7 @@ export { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 export { ArrowRightIcon } from '@phosphor-icons/react/dist/csr/ArrowRight';
 export { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
 export { ArrowsDownUpIcon } from '@phosphor-icons/react/dist/csr/ArrowsDownUp';
+export { BookmarkSimpleIcon } from '@phosphor-icons/react/dist/csr/BookmarkSimple';
 export { BroomIcon } from '@phosphor-icons/react/dist/csr/Broom';
 export { BuildingsIcon } from '@phosphor-icons/react/dist/csr/Buildings';
 export { CalendarBlankIcon } from '@phosphor-icons/react/dist/csr/CalendarBlank';
@@ -62,5 +63,6 @@ export { TreeStructureIcon } from '@phosphor-icons/react/dist/csr/TreeStructure'
 export { UserIcon } from '@phosphor-icons/react/dist/csr/User';
 export { UserCircleIcon } from '@phosphor-icons/react/dist/csr/UserCircle';
 export { UsersIcon } from '@phosphor-icons/react/dist/csr/Users';
+export { UsersThreeIcon } from '@phosphor-icons/react/dist/csr/UsersThree';
 export { XIcon } from '@phosphor-icons/react/dist/csr/X';
 export { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';

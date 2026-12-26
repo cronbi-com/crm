@@ -9,7 +9,7 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { ASISTANA_SOR_OLAYI, type AsistanaSorAyrintisi } from '@/uygulama/hooks/asistanaSor';
 import { AiKarakteri } from '@/katalog/AiKarakteri';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
-import { useKisayol } from './model/useKisayol';
+import { useKisayol } from '@/uygulama/hooks/useKisayol';
 import stiller from './parcalar/parcalar.module.css';
 
 /** Panel ağırdır. Ant Design X ve X Cards yalnız çekmece ilk açılınca iner. */

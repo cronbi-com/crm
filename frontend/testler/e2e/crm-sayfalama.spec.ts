@@ -87,7 +87,9 @@ test.describe('CRM listeleri sayfa sayfa açılır: adaylar', () => {
     await expect(kartlar(page, 'Adaylar')).toHaveCount(24);
     // 595. üretilen aday listenin sonlarındadır. İlk sayfada yoktur.
     await expect(page.getByText('Tekstil 595')).toHaveCount(0);
-    await page.getByRole('searchbox', { name: 'Ad ya da kurum yazın' }).fill('tekstil 595');
+    await page
+      .getByRole('searchbox', { name: 'Ad, telefon, e-posta ya da kod yazın' })
+      .fill('tekstil 595');
     await page.getByRole('button', { name: 'Bulun' }).click();
     await expect(page.getByText('“tekstil 595” için 1 aday bulundu.')).toBeVisible();
     await expect(kartlar(page, 'Adaylar')).toHaveCount(1);
@@ -99,7 +101,9 @@ test.describe('CRM listeleri sayfa sayfa açılır: adaylar', () => {
     await buyukAc(page, '/crm/adaylar');
     await dahaFazla(page).click();
     await expect(kartlar(page, 'Adaylar')).toHaveCount(48);
-    await page.getByRole('searchbox', { name: 'Ad ya da kurum yazın' }).fill('tekstil');
+    await page
+      .getByRole('searchbox', { name: 'Ad, telefon, e-posta ya da kod yazın' })
+      .fill('tekstil');
     await page.getByRole('button', { name: 'Bulun' }).click();
     // 600 adayın 55 tanesinde ve örnek adaylardan birinde "tekstil" geçer.
     await expect(page.getByText('“tekstil” için 56 aday bulundu.')).toBeVisible();
@@ -237,7 +241,9 @@ test.describe('CRM listeleri sayfa sayfa açılır: kişiler, kurumlar ve görev
     await expect(kartlar(page, 'Kişiler').nth(24).getByRole('link').first()).toBeFocused();
     // Ada göre sıralı listede "Zeynep Kara" sondadır. İlk sayfalarda yoktur.
     await expect(page.getByRole('link', { name: 'Zeynep Kara', exact: true })).toHaveCount(0);
-    await page.getByRole('searchbox', { name: 'Ad ya da kurum yazın' }).fill('zeynep kara');
+    await page
+      .getByRole('searchbox', { name: 'Ad, telefon, e-posta ya da kod yazın' })
+      .fill('zeynep kara');
     await page.getByRole('button', { name: 'Bulun' }).click();
     await expect(kartlar(page, 'Kişiler')).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Zeynep Kara', exact: true })).toBeVisible();

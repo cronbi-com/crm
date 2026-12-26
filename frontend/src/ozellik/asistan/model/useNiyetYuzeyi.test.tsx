@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiHatasi } from '@/baglanti/api';
 import type { AsistanPortu } from '@/baglanti/asistan';
 import { asistanIleCiz, sahteAsistan, testOturumu } from '../test/ciz';
@@ -135,6 +135,40 @@ describe('useNiyetYuzeyi', () => {
     });
     expect(sor).not.toHaveBeenCalled();
     expect(vm.aramaSonuclari?.map((s) => s.yol)).toContain('/odemeler');
+  });
+
+  it('müşteri adı yazılınca kip ne olursa olsun CRM kayıtlarını bulur', async () => {
+    const istek = vi.spyOn(globalThis, 'fetch').mockImplementation((girdi) => {
+      const adres = new URL(girdi instanceof Request ? girdi.url : String(girdi));
+      const bulundu = adres.pathname.endsWith('/crm/ara') && adres.searchParams.get('q') === 'akın';
+      const sonuclar = bulundu
+        ? [{ tur: 'kurum', kod: 'KRM-0001', ad: 'Akın Mobilya', aciklama: 'Bursa' }]
+        : [];
+      return Promise.resolve(
+        Response.json({ sonuclar, toplam: sonuclar.length, turler: [] }, { status: 200 }),
+      );
+    });
+    try {
+      const { port, sor } = sahteAsistan();
+      const kayitAra = vi.fn(() => Promise.resolve([]));
+      asistanIleCiz(<Sonda no={testNo} />, { port: { ...port, kayitAra } });
+      await waitFor(() => expect(vm.cipler).toHaveLength(3));
+      expect(vm.kip).toBe('sor');
+      act(() => vm.metinDegistir('akın'));
+      await waitFor(() => expect(vm.yazilanKayitlar.map((k) => k.kimlik)).toEqual(['KRM-0001']));
+      expect(vm.yazilanKayitlar[0]?.adres).toBe('/crm/kurumlar/KRM-0001');
+      // Enter yine soruyu gönderir. Liste yalnız bağlantıdır.
+      expect(vm.kayitOnerileri).toEqual([]);
+      act(() => vm.metinDegistir('Bu ay ne kadar kazandım?'));
+      await waitFor(() => expect(vm.yazilanKayitlar).toEqual([]));
+      act(() => vm.kipSec('ara'));
+      act(() => vm.metinDegistir('akın'));
+      await waitFor(() => expect(vm.kayitOnerileri.map((k) => k.kimlik)).toEqual(['KRM-0001']));
+      expect(vm.yazilanKayitlar).toEqual([]);
+      expect(sor).not.toHaveBeenCalled();
+    } finally {
+      istek.mockRestore();
+    }
   });
 
   it('oturum gelmeden önceki konuşma yeni oturumda görünmez', async () => {

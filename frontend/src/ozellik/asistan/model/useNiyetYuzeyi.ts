@@ -24,6 +24,7 @@ import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { useAsistanBaglami } from '@/uygulama/hooks/useAsistanBaglami';
 import { useKapsam } from '@/uygulama/hooks/useKapsam';
 import { baglamKur, ekranBaglami, GENEL_EKRAN, kapsamCipleri, type KapsamTuru } from './kapsam';
+import { crmKayitlariBul, kayitAdiOlabilir } from './crmKayitlari';
 import { konusmaDeposu, useKonusmaDeposu, type Mesaj, type NiyetKipi } from './konusmaDeposu';
 import { sayfalariAra, type SayfaSonucu } from './sayfaArama';
 
@@ -52,6 +53,8 @@ export interface SoruEki {
 const ARAMA_EN_AZ = 2;
 /** Yazma durunca arama bu kadar sonra gider (milisaniye). Hareket süresi değildir. */
 const ARAMA_GECIKMESI = 250;
+/** Soru alanının altındaki kayıt sayısı. Liste konuşmayı aşağı itmesin diye kısadır. */
+const YAZILAN_KAYIT_SAYISI = 4;
 
 export interface NiyetYuzeyiModeli {
   kip: NiyetKipi;
@@ -71,6 +74,10 @@ export interface NiyetYuzeyiModeli {
   kayitOnerileri: AsistanKayitSonucu[];
   kayitListesiAcik: boolean;
   kayitListesiAyarla: (acik: boolean) => void;
+  /** "Ara" dışındaki kiplerde yazılan kısa metne uyan kayıtlar. Alanın altında bağlantı olarak durur. */
+  yazilanKayitlar: AsistanKayitSonucu[];
+  /** "Ara" kipinde gönderilen metin. */
+  aramaSorgusu: string | null;
   /** Kayıt araması bu bağlantıda var mı? */
   kayitAramasiVar: boolean;
   /** Geri bildirimi gönderir. Bağlantı noktası desteklemiyorsa `null` olur. */
@@ -198,28 +205,42 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
   const { baslikVer } = konusmaYonetimi;
 
   // Kayıt araması (sözleşme C12). Yazma durunca gider. Eski istek iptal edilir.
-  const kayitAra = port.kayitAra?.bind(port);
+  // Müşteri kayıtları önce gelir. Asistanın kendi araması onları bulmaz.
+  const portArar = port.kayitAra !== undefined;
+  const kayitAra = async (sorgu: string, sinyal: AbortSignal): Promise<AsistanKayitSonucu[]> => {
+    const [musteriKayitlari, otekiler] = await Promise.all([
+      crmKayitlariBul(sorgu, sinyal),
+      port.kayitAra?.(sorgu, { sinyal }) ?? [],
+    ]);
+    return [...musteriKayitlari, ...otekiler];
+  };
   const [gecikmeliMetin, gecikmeliMetinAyarla] = useState('');
   // Kullanıcı listeyi kapatınca o anki sonuç saklanır. Yeni sonuç gelince liste yeniden açılır.
   const [kapatilanSonuc, kapatilanSonucAyarla] = useState<unknown>(undefined);
   const araKipi = depo.kip === 'ara';
+  // Öteki kiplerde kısa metin kayıt adı olabilir. O zaman kayıtlar alanın altında bağlantı olur.
+  const aranir = portArar && (araKipi || kayitAdiOlabilir(metin));
   useEffect(() => {
-    if (!araKipi) return undefined;
+    if (!aranir) return undefined;
     const zamanlayici = window.setTimeout(
       () => gecikmeliMetinAyarla(metin.trim()),
       ARAMA_GECIKMESI,
     );
     return () => window.clearTimeout(zamanlayici);
-  }, [metin, araKipi]);
+  }, [metin, aranir]);
   const canliKayitlar = useQuery({
     queryKey: ['asistan', 'arama', gecikmeliMetin, oturumAnahtari],
-    queryFn: ({ signal }) => kayitAra?.(gecikmeliMetin, { sinyal: signal }) ?? [],
-    enabled: araKipi && !!kayitAra && gecikmeliMetin.length >= ARAMA_EN_AZ,
+    queryFn: ({ signal }) => kayitAra(gecikmeliMetin, signal),
+    enabled: aranir && gecikmeliMetin.length >= ARAMA_EN_AZ,
     placeholderData: keepPreviousData,
     staleTime: 60 * 1000,
   });
   const yazilanUyuyor = metin.trim().length >= ARAMA_EN_AZ;
   const kayitOnerileri = araKipi && yazilanUyuyor ? (canliKayitlar.data ?? []) : [];
+  const yazilanKayitlar =
+    !araKipi && aranir && yazilanUyuyor && !canliKayitlar.isPlaceholderData
+      ? (canliKayitlar.data ?? []).slice(0, YAZILAN_KAYIT_SAYISI)
+      : [];
   const kayitVerisi = canliKayitlar.data;
   const kayitListesiAcik = kayitVerisi !== undefined && kayitVerisi !== kapatilanSonuc;
   const kayitListesiAyarla = useCallback(
@@ -228,12 +249,12 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
   );
   const gonderilenKayitlar = useQuery({
     queryKey: ['asistan', 'arama', aramaSorgusu ?? '', oturumAnahtari],
-    queryFn: ({ signal }) => kayitAra?.(aramaSorgusu ?? '', { sinyal: signal }) ?? [],
-    enabled: araKipi && !!kayitAra && (aramaSorgusu ?? '').length >= ARAMA_EN_AZ,
+    queryFn: ({ signal }) => kayitAra(aramaSorgusu ?? '', signal),
+    enabled: araKipi && portArar && (aramaSorgusu ?? '').length >= ARAMA_EN_AZ,
     staleTime: 60 * 1000,
   });
   const aramaKayitlari =
-    araKipi && aramaSorgusu !== null && kayitAra
+    araKipi && aramaSorgusu !== null && portArar
       ? aramaSorgusu.length < ARAMA_EN_AZ
         ? []
         : (gonderilenKayitlar.data ?? null)
@@ -361,7 +382,9 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
     kayitOnerileri,
     kayitListesiAcik: kayitListesiAcik && kayitOnerileri.length > 0,
     kayitListesiAyarla,
-    kayitAramasiVar: !!kayitAra,
+    kayitAramasiVar: portArar,
+    yazilanKayitlar,
+    aramaSorgusu,
     geriBildirim: port.geriBildirim ? (b) => port.geriBildirim?.(b) ?? Promise.resolve() : null,
     oneriler,
     onerilerYerlesti: !onerilerSorgusu.isPending || onerilerSorgusu.failureCount > 0,

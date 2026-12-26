@@ -1464,7 +1464,7 @@ export interface paths {
     };
     /**
      * Fırsat panosunu getirir.
-     * @description Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar. `sayfa` verilirse yalnız o sayfanın fırsatları gelir. Aşamalar ve özet sayfaya ve aramaya bağlı değildir.
+     * @description Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar. `sayfa` verilirse yalnız o sayfanın fırsatları gelir. Aşama sayıları aramaya ve filtreye uyan fırsatları sayar. Özet sayfaya ve aramaya bağlı değildir.
      */
     get: operations['crmFirsatlariGetir'];
     put?: never;
@@ -1536,7 +1536,11 @@ export interface paths {
      */
     get: operations['crmKisileriGetir'];
     put?: never;
-    post?: never;
+    /**
+     * Yeni kişi ekler.
+     * @description Alanlar "kisi" formunun şemasına uyar. Benzer kayıt varsa ve kullanıcı onay vermediyse 409 döner. Yönetim ekibi satış temsilcisini formda seçer.
+     */
+    post: operations['crmKisiEkle'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1562,7 +1566,7 @@ export interface paths {
     head?: never;
     /**
      * Kişinin bilgilerini değiştirir.
-     * @description Alanlar "kisi-duzenle" formunun şemasına uyar. Form kişinin temel bilgilerini ve şirketin kişi için tanımladığı açık özel alanları taşır. Kayda yazabilen ve kişiyi görebilen kullanıcı değiştirir. Sürüm eskiyse 409 döner.
+     * @description Alanlar "kisi-duzenle" formunun şemasına uyar. Form kişinin temel bilgilerini ve şirketin kişi için tanımladığı açık özel alanları taşır. Kişinin kurumu yalnız `kurum_kodu` gönderilirse değişir. Boş değer kurumu kaldırır. Kayda yazabilen ve kişiyi görebilen kullanıcı değiştirir. Sürüm eskiyse 409 döner.
      */
     patch: operations['crmKisiGuncelle'];
     trace?: never;
@@ -1600,7 +1604,11 @@ export interface paths {
      */
     get: operations['crmKurumlariGetir'];
     put?: never;
-    post?: never;
+    /**
+     * Yeni kurum ekler.
+     * @description Alanlar "kurum" formunun şemasına uyar. Aynı adlı kurum varsa ve kullanıcı onay vermediyse 409 döner. Ad başka bir sorumlunun kurumunda varsa ada sorumlunun kodu eklenir.
+     */
+    post: operations['crmKurumEkle'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2030,7 +2038,7 @@ export interface paths {
     put?: never;
     /**
      * Yeni ya da düzenlenen kayda benzeyen kayıtları arar.
-     * @description E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez ve değiştirmez.
+     * @description E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez ve değiştirmez. `kayit_turu` verilmezse adaya benzeyen kayıtlar aranır.
      */
     post: operations['crmMukerrerDenetle'];
     delete?: never;
@@ -2048,9 +2056,29 @@ export interface paths {
     };
     /**
      * Mükerrer olabilecek kayıtları getirir.
-     * @description Aynı kişi ya da aynı kurum olabilecek kayıt gruplarını döner.
+     * @description Aynı aday, aynı kişi ya da aynı kurum olabilecek kayıt gruplarını döner. Adayda ve kişide aynı telefon ya da aynı e-posta yeter. Adayda aynı ad ve aynı kurum da yeter. Kurumda aynı ad yeter.
      */
     get: operations['crmMukerrerleriGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/mukerrerler/karsilastir': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Birleştirilecek iki kaydı yan yana verir.
+     * @description İki kaydın alanlarını, bağlı kayıtlarının sayısını ve birleşme kurallarını döner. Kullanıcı hangi kaydın ve hangi bilginin kalacağını bu yanıta göre seçer.
+     */
+    get: operations['crmMukerrerKarsilastir'];
     put?: never;
     post?: never;
     delete?: never;
@@ -2070,7 +2098,7 @@ export interface paths {
     put?: never;
     /**
      * İki kaydı birleştirir.
-     * @description Kaynak kaydın fırsatlarını, kişilerini, notlarını ve geçmişini hedefe taşır. Kaynak kayıt silinir.
+     * @description Kaynak kaydın notlarını, görevlerini, dosyalarını, e-postalarını, randevusunu, fırsatlarını, kişilerini ve geçmişini hedefe taşır. Kaynak kayıt silinir. Fırsata dönüşen aday silinmez. İki aday da fırsata dönüştüyse yanıt 409 `donusmus-aday` olur.
      */
     post: operations['crmKayitlariBirlestir'];
     delete?: never;
@@ -2284,11 +2312,147 @@ export interface paths {
     };
     /**
      * Bütün kayıtlarda arar.
-     * @description Adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama metni en az 2 harf olmalıdır.
+     * @description Adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama metni en az 2 harf olmalıdır. Aranan alanlar listelerin arama kutusuyla aynıdır. Tam eşleşen kayıt en üsttedir. Bir istek en çok 30 kayıt verir. Sonraki kayıtlar `sayfa` ile istenir.
      */
     get: operations['crmAra'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/toplu-islemler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının kapatmadığı toplu işlemler.
+     * @description Yalnız kullanıcının kendi işlemleri gelir. Kullanıcı sayfadan ayrılsa da sonucu burada görür.
+     */
+    get: operations['crmTopluIslemler'];
+    put?: never;
+    /**
+     * Seçilen kayıtlarda aynı işi yapar.
+     * @description Yetki, sürüm denetimi, geçmiş ve denetim kaydı tekil işlemle aynıdır. `kayitlar` en çok 100 kayıt taşır ve iş hemen biter. `suzgec` listeye uyan bütün kayıtları seçer. 100 kayıttan çoksa iş arka planda sürer ve durum `sirada` olur. Listedeki sayı `beklenen_sayi` değerinden farklıysa yanıt 409 `secim-degisti` olur. Kullanıcının süren bir işi varsa yanıt 409 `is-suruyor` olur.
+     */
+    post: operations['crmTopluIslemBaslat'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/toplu-islemler/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bir toplu işlemin ilerlemesi ve sonucu.
+     * @description Ekran iş sürerken bu ucu yeniden okur. Başka kullanıcının işlemi 404 verir.
+     */
+    get: operations['crmTopluIslem'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/toplu-islemler/{kod}/kapat': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Biten işlemin sonucunu ekrandan kaldırır.
+     * @description Kayıtlar değişmez. Süren işlem kapanmaz, yanıt 409 `is-suruyor` olur.
+     */
+    post: operations['crmTopluIslemKapat'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/kayitli-gorunumler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Listenin adıyla saklanan görünümleri.
+     * @description Kullanıcının kendi görünümleri ve projesinin ekibe açık görünümleri gelir.
+     */
+    get: operations['crmKayitliGorunumler'];
+    put?: never;
+    /**
+     * Listenin o anki ayarını adıyla saklar.
+     * @description Görünüm kayıt taşımaz. Yalnız filtre, sıra, sütun ve görünüm seçimini taşır. Ekibe açma izni yalnız işletme sahibinde ve operasyondadır. Bir kullanıcı bir listede en çok 20 görünüm saklar.
+     */
+    post: operations['crmKayitliGorunumEkle'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/kayitli-gorunumler/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Kayıtlı görünümü siler.
+     * @description Yalnız görünüm silinir. CRM kayıtları değişmez.
+     */
+    delete: operations['crmKayitliGorunumSil'];
+    options?: never;
+    head?: never;
+    /**
+     * Kayıtlı görünümün adını, ayarını ya da paylaşımını değiştirir.
+     * @description Kişisel görünümü sahibi, ekibe açık görünümü işletme sahibi ve operasyon değiştirir. Sürüm eskiyse yanıt 409 `surum-eski` olur.
+     */
+    patch: operations['crmKayitliGorunumGuncelle'];
+    trace?: never;
+  };
+  '/crm/son-bakilanlar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının son açtığı kayıtlar.
+     * @description Kullanıcının oturumdaki projede açtığı son 10 kaydı döner. En son açılan kayıt en üsttedir. Silinen kayıt ve kullanıcının artık göremediği kayıt listede yer almaz.
+     */
+    get: operations['crmSonBakilanlar'];
+    put?: never;
+    /**
+     * Açılan kaydı son bakılanlara ekler.
+     * @description Ekran, kayıt sayfası açılınca çağırır. Satır yalnız kullanıcının kendi listesine yazılır. Kayıt değişmez. Kullanıcı kaydı göremiyorsa yanıt 404 olur.
+     */
+    post: operations['crmSonBakilanYaz'];
     delete?: never;
     options?: never;
     head?: never;
@@ -7464,6 +7628,11 @@ export interface components {
     };
     /** @description Benzer kayıt arama isteği. */
     CrmMukerrerIstegi: {
+      /**
+       * @description Eklenecek kaydın türü. Verilmezse adaydır.
+       * @enum {string}
+       */
+      kayit_turu?: 'aday' | 'kisi' | 'kurum';
       alanlar: components['schemas']['CrmFormVerisi'];
       /** @description Düzenlenen adayın kodu. Verilirse yalnız değişen telefon ve e-posta aranır. Aday kendisine benzer sayılmaz. */
       aday_kodu?: string;
@@ -7519,6 +7688,8 @@ export interface components {
       | 'urun'
       | 'kurum-duzenle'
       | 'kisi-duzenle'
+      | 'kurum'
+      | 'kisi'
       | 'ice-aktar-kayit'
       | 'aday-duzenle'
       | 'donusum-kurumsuz';
@@ -7551,32 +7722,130 @@ export interface components {
       /** @description Benzer kayıtlar. */
       eslesmeler: components['schemas']['CrmMukerrerKaydi'][];
     };
-    /** @description Aynı kişi ya da aynı kurum olabilecek kayıtlar. */
+    /** @description Aynı aday, aynı kişi ya da aynı kurum olabilecek kayıtlar. */
     CrmMukerrerGrubu: {
       /** @description Grubun sabit kimliği. */
       kimlik: string;
-      kayit_turu: components['schemas']['CrmKayitTuru'];
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
       /** @description Kayıtların neden benzer bulunduğunu anlatan cümle. */
       neden: string;
-      /** @description Benzer kayıtlar. İlk kayıt en eski kayıttır. */
-      kayitlar: components['schemas']['CrmMukerrerKaydi'][];
+      /** @description Gruptaki bütün kayıtların sayısı. */
+      kayit_sayisi: number;
+      /** @description Benzer kayıtların ilk 10 tanesi. İlk kayıt en eski kayıttır. */
+      kayitlar: components['schemas']['CrmMukerrerGrupKaydi'][];
     };
     /** @description Mükerrer olabilecek kayıt grupları. */
     CrmMukerrerListesi: {
-      /** @description Gruplar. */
+      /** @description Gruplar. Önce aday, sonra kişi, sonra kurum grupları gelir. */
       gruplar: components['schemas']['CrmMukerrerGrubu'][];
+      /** @description Her türün grup sayısı. Sayılar `tur` seçimine bağlı değildir. */
+      turler: {
+        kod: components['schemas']['CrmMukerrerTuru'];
+        /** @description Bu türdeki grupların sayısı. */
+        sayi: number;
+      }[];
+      sayfalama?: components['schemas']['CrmSayfalama'];
+    };
+    /**
+     * @description Mükerrer taramasına giren kayıt türü.
+     * @enum {string}
+     */
+    CrmMukerrerTuru: 'aday' | 'kisi' | 'kurum';
+    /** @description Mükerrer grubundaki bir kayıt. Aynı adlı iki kaydı ayıran bilgileri taşır. */
+    CrmMukerrerGrupKaydi: {
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
+      /** @description Kaydın kodu. */
+      kayit_kodu: string;
+      /** @description Kaydın adı. */
+      ad: string;
+      /** @description Kaydı tanıtan kısa cümle. */
+      aciklama: string;
+      /** @description Kaydın telefonu. Kurumda boştur. */
+      telefon: string | null;
+      /** @description Kaydın e-postası. Kurumda boştur. */
+      eposta: string | null;
+      /** @description Kaydın kurumu. Kullanıcı kurumu göremiyorsa boştur. */
+      kurum_adi: string | null;
+      /** @description Kaydın sorumlusu. */
+      sorumlu_adi: string | null;
+    };
+    /** @description Birleştirilecek iki kayıt yan yana. Hiçbir şey yazılmaz. */
+    CrmKarsilastirma: {
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
+      /** @description İki kayıt birleşemiyorsa nedeni. Örneğin iki aday da fırsata dönüşmüştür. */
+      engel: string | null;
+      /** @description Kalmak zorunda olan kaydın kodu. Fırsata dönüşen aday silinmez. */
+      kalmasi_gereken: string | null;
+      /** @description İki kayıt. Sıra istekteki sıradır. */
+      kayitlar: components['schemas']['CrmKarsilastirilanKayit'][];
+      /** @description Karşılaştırılan alanlar. İki kayıtta da boş olan alan gelmez. */
+      alanlar: components['schemas']['CrmKarsilastirmaAlani'][];
+    };
+    /** @description Karşılaştırılan iki kayıttan biri. */
+    CrmKarsilastirilanKayit: {
+      /** @description Kaydın kodu. */
+      kayit_kodu: string;
+      /** @description Kaydın adı. */
+      ad: string;
+      /**
+       * Format: date
+       * @description Kaydın eklendiği gün.
+       */
+      kayit_tarihi: string | null;
+      surum: components['schemas']['CrmSurum'];
+      /** @description Kayda bağlı kayıtların sayısı. Kayıt silinirse bunlar kalan kayda taşınır. */
+      baglilar: {
+        /**
+         * @description Bağlı kaydın türü.
+         * @enum {string}
+         */
+        ad:
+          | 'not'
+          | 'gorev'
+          | 'randevu'
+          | 'dosya'
+          | 'eposta'
+          | 'gecmis'
+          | 'sure'
+          | 'firsat'
+          | 'kisi'
+          | 'talep';
+        /** @description Bu türdeki kayıtların sayısı. */
+        sayi: number;
+      }[];
+      /** @description Adayın durumunun açtığı işler. Bu kaydın durumu seçilmezse işler iptal edilir. */
+      durum_isleri: string[];
+    };
+    /** @description İki kayıttaki bir alan. Kullanıcı seçmezse kalan kaydın değeri kalır. O değer boşsa silinen kaydın değeri yazılır. */
+    CrmKarsilastirmaAlani: {
+      /** @description Alanın kodu. Birleştirme isteğindeki `alanlar` bu kodu taşır. */
+      kod: string;
+      /** @description Alanın ekranda yazan adı. */
+      ad: string;
+      /** @description İki kaydın değerleri. Sıra `kayitlar` sırasıdır. Boş değer `null` gelir. */
+      degerler: (string | null)[];
+      /** @description Doğruysa kullanıcı bu alanı seçemez. Kalan kaydın değeri kalır. */
+      yalniz_kalan: boolean;
+      /** @description Değeri kalmak zorunda olan kaydın kodu. */
+      zorunlu_kod: string | null;
+      /** @description Değeri önerilen kaydın kodu. Örneğin satışta daha ileride olan adayın durumu önerilir. */
+      onerilen_kod: string | null;
+      /** @description Kullanıcı seçemiyorsa nedeni. */
+      aciklama: string | null;
     };
     /** @description İki kaydı birleştirme isteği. Kaynak kayıt silinir. Bağlı kayıtları hedefe taşınır. */
     CrmBirlestirmeIstegi: {
-      /**
-       * @description Birleştirilen kayıtların türü.
-       * @enum {string}
-       */
-      kayit_turu: 'kisi' | 'kurum';
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
       /** @description Silinecek kaydın kodu. */
       kaynak_kodu: string;
       /** @description Kalacak kaydın kodu. */
       hedef_kodu: string;
+      kaynak_surum?: components['schemas']['CrmSurum'];
+      hedef_surum?: components['schemas']['CrmSurum'];
+      /** @description Alanın kodu ve o alanda değeri kalacak kaydın kodu. Gönderilmeyen alanda önerilen değer kalır. */
+      alanlar?: {
+        [key: string]: string;
+      };
     };
     /** @description Birleştirmeden sonra kalan kayıt. */
     CrmBirlestirmeSonucu: {
@@ -8142,11 +8411,7 @@ export interface components {
     };
     /** @description Bütün kayıtlarda aramanın bir sonucu. */
     CrmAramaSonucu: {
-      /**
-       * @description Kaydın türü.
-       * @enum {string}
-       */
-      tur: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'teklif';
+      tur: components['schemas']['CrmAramaTuru'];
       /** @description Kaydın kodu. */
       kod: string;
       /** @description Kaydın adı. */
@@ -8154,11 +8419,184 @@ export interface components {
       /** @description Kaydı tanıtan kısa cümle. */
       aciklama: string;
     };
+    /**
+     * @description Aramada bulunan kaydın türü.
+     * @enum {string}
+     */
+    CrmAramaTuru: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'teklif';
+    /** @description Bir türde bulunan kayıt sayısı. */
+    CrmAramaTurSayisi: {
+      tur: components['schemas']['CrmAramaTuru'];
+      /** @description Aramaya uyan kayıtların sayısı. */
+      sayi: number;
+    };
+    /** @description Birden çok kayıtta yapılacak iş. İstek ya `kayitlar` ya da `suzgec` taşır. `suzgec` ile `beklenen_sayi` birlikte gelir. */
+    CrmTopluIslemIstegi: {
+      /**
+       * @description Seçilen kayıtların türü.
+       * @enum {string}
+       */
+      kayit_turu: 'aday' | 'firsat';
+      islem: components['schemas']['CrmTopluIslemAdi'];
+      /** @description İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı ister. */
+      degerler: {
+        /** @description Yeni sorumlunun kodu. Yalnız yönetim ekibi gönderir. */
+        sahip_kodu?: string;
+        grup?: components['schemas']['CrmDurumGrubuKodu'];
+        /** @description Gruptaki durumun kodu. Randevu durumu topluca seçilmez. */
+        durum?: string;
+        cevaplar?: components['schemas']['CrmDurumCevaplari'];
+        asama?: components['schemas']['CrmAsamaKodu'];
+        kayip_nedeni?: components['schemas']['CrmKayipNedeniKodu'];
+      };
+      /** @description Kullanıcının işaretlediği kayıtlar. */
+      kayitlar?: {
+        /** @description Kaydın kodu. */
+        kod: string;
+        surum: components['schemas']['CrmSurum'];
+      }[];
+      /** @description Listenin süzgeci. Boş nesne listedeki bütün kayıtları seçer. */
+      suzgec?: {
+        /** @description Adayın genel durumu. */
+        durum?: string;
+        /** @description Adayın yoldaki adımı. */
+        adim?: string;
+        /** @description Arama kutusundaki metin. */
+        ara?: string;
+        /** @description Koşullu filtre. Biçimi liste isteğindeki `kosul` ile aynıdır. */
+        kosul?: string;
+      };
+      /** @description Kullanıcının listede gördüğü kayıt sayısı. */
+      beklenen_sayi?: number;
+    };
+    /**
+     * @description Toplu iş. `devret` adayın sorumlusunu, `durum` adayın durumunu, `asama` fırsatın aşamasını değiştirir.
+     * @enum {string}
+     */
+    CrmTopluIslemAdi: 'devret' | 'durum' | 'asama';
+    /** @description Toplu işlemin ilerlemesi ve kayıt başına sonucu. */
+    CrmTopluIslem: {
+      /** @description İşlemin kodu. */
+      kod: string;
+      /**
+       * @description Kayıtların türü.
+       * @enum {string}
+       */
+      kayit_turu: 'aday' | 'firsat';
+      islem: components['schemas']['CrmTopluIslemAdi'];
+      /** @description Yeni sorumlunun, durumun ya da aşamanın adı. */
+      hedef: string;
+      /**
+       * @description `yarim` işin yarıda kaldığını söyler. O ana kadar değişen kayıtlar değişmiş kalır.
+       * @enum {string}
+       */
+      durum: 'sirada' | 'suruyor' | 'bitti' | 'yarim';
+      /** @description Seçilen kayıt sayısı. */
+      toplam: number;
+      /** @description Şimdiye kadar işlenen kayıt sayısı. */
+      islenen: number;
+      /** @description Değişen kayıt sayısı. */
+      yapilan: number;
+      /** @description Değişmeyen kayıt sayısı. */
+      degismeyen: number;
+      /** @description Kayıtların neden değişmediği ve her nedenin sayısı. */
+      nedenler: {
+        /** @description Nedenin cümlesi. */
+        neden: string;
+        /** @description Bu nedenle değişmeyen kayıt sayısı. */
+        sayi: number;
+      }[];
+      /** @description Değişmeyen kayıtlar. En çok ilk 100 kayıt gelir. */
+      degismeyenler: {
+        /** @description Kaydın kodu. */
+        kod: string;
+        /** @description Kaydın adı. Kullanıcı kaydı göremiyorsa boştur. */
+        ad: string | null;
+        /** @description Kaydın neden değişmediği. */
+        neden: string;
+      }[];
+    };
+    /** @description Kullanıcının kapatmadığı toplu işlemler. */
+    CrmTopluIslemler: {
+      /** @description En yeni işlem en üsttedir. */
+      islemler: components['schemas']['CrmTopluIslem'][];
+    };
+    /** @description Listenin saklanan ayarı. Boş alan listenin varsayılanıdır. */
+    CrmGorunumAyari: {
+      /** @description Arama kutusundaki metin. */
+      ara?: string;
+      /** @description Adayın yoldaki adımı. */
+      adim?: string;
+      /** @description Görev listesinin durum seçimi. */
+      durum?: string;
+      /** @description Koşullu filtre. */
+      kosul?: string;
+      /** @description Sıralama. */
+      sirala?: string;
+      /** @description Seçili görünümün kodu. */
+      gorunum?: string;
+      /** @description Tablodaki sütunların alan kodları, sırasıyla. */
+      sutunlar?: string[];
+    };
+    /** @description Adıyla saklanan liste görünümü. */
+    CrmKayitliGorunum: {
+      /** @description Görünümün kodu. */
+      kod: string;
+      /** @description Görünümün adı. */
+      ad: string;
+      /** @description Görünümü projedeki herkes kullanıyorsa doğrudur. */
+      ekip: boolean;
+      /** @description Kullanıcı görünümü değiştirebiliyor ve silebiliyorsa doğrudur. */
+      degistirebilir: boolean;
+      ayar: components['schemas']['CrmGorunumAyari'];
+      surum: components['schemas']['CrmSurum'];
+    };
+    /** @description Bir listenin kayıtlı görünümleri. */
+    CrmKayitliGorunumler: {
+      liste: components['schemas']['CrmListeAdi'];
+      /** @description Önce ekibin, sonra kullanıcının görünümleri gelir. */
+      gorunumler: components['schemas']['CrmKayitliGorunum'][];
+      /** @description Kullanıcı görünümü ekibe açabiliyorsa doğrudur. */
+      paylasabilir: boolean;
+      /** @description Yazma isteğinden sonra eklenen ya da değişen görünümün kodu. */
+      kod?: string;
+    };
+    /** @description Saklanacak görünüm. */
+    CrmKayitliGorunumIstegi: {
+      liste: components['schemas']['CrmListeAdi'];
+      /** @description Görünümün adı. */
+      ad: string;
+      /** @description Doğruysa görünümü projedeki herkes kullanır. */
+      ekip?: boolean;
+      ayar: components['schemas']['CrmGorunumAyari'];
+    };
+    /** @description Görünümün değişen alanları. En az bir alan gelir. */
+    CrmKayitliGorunumDegisikligi: {
+      /** @description Görünümün yeni adı. */
+      ad?: string;
+      /** @description Görünümün paylaşımı. */
+      ekip?: boolean;
+      ayar?: components['schemas']['CrmGorunumAyari'];
+      surum: components['schemas']['CrmSurum'];
+    };
+    /** @description Kullanıcının son açtığı kayıtlar. */
+    CrmSonBakilanlar: {
+      /** @description En son açılan kayıt en üsttedir. */
+      kayitlar: components['schemas']['CrmAramaSonucu'][];
+    };
+    /** @description Açılan kayıt. */
+    CrmSonBakilanIstegi: {
+      kayit_turu: components['schemas']['CrmAramaTuru'];
+      /** @description Kaydın kodu. */
+      kayit_kodu: string;
+    };
     /** @description Bütün kayıtlarda aramanın sonuçları. Yalnız kullanıcının görebildiği kayıtlar gelir. */
     CrmAramaSonuclari: {
-      /** @description Bulunan kayıtlar. En çok 30 kayıt gelir. */
+      /** @description Her türde kaç kayıt bulunduğu. Sayılar `tur` seçimine bağlı değildir. */
+      turler: components['schemas']['CrmAramaTurSayisi'][];
+      /** @description İstenen sayfanın kayıtları. En çok 30 kayıt gelir. */
       sonuclar: components['schemas']['CrmAramaSonucu'][];
-      /** @description Bulunan kayıtların toplam sayısı. */
+      /** @description Seçilen türde bulunan kayıtların toplam sayısı. */
       toplam: number;
     };
     /** @description Dosyadan aday, kişi ya da kurum ekleme isteği. Dosya iki biçimde gelir. CSV dosyasının metni `csv` alanındadır. Excel dosyasının satırları `satirlar` alanındadır. İkisinden biri gönderilir. İkisi de gelirse sunucu `satirlar` alanını kullanır. Satırları sunucu doğrular. Ön yüz Excel dosyasını yalnız satırlara çevirir. */
@@ -12578,7 +13016,7 @@ export interface operations {
         durum?: components['schemas']['CrmAdayDurumu'];
         /** @description Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir. */
         adim?: components['schemas']['CrmAdayAdimi'];
-        /** @description Adayın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Adayın adında, kurum adında, e-postasında, telefonunda ve kodunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];
@@ -12705,7 +13143,7 @@ export interface operations {
   crmFirsatlariGetir: {
     parameters: {
       query?: {
-        /** @description Fırsatın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Fırsatın adında, kurum adında, kodunda ve kişisinin adında, e-postasında ve telefonunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];
@@ -12868,7 +13306,7 @@ export interface operations {
   crmKisileriGetir: {
     parameters: {
       query?: {
-        /** @description Kişinin adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Kişinin adında, kurum adında, e-postasında, telefonunda ve kodunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];
@@ -12899,6 +13337,36 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmKisiEkle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmYeniKayit'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKisiAyrintisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmKisiGetir: {
@@ -12992,7 +13460,7 @@ export interface operations {
   crmKurumlariGetir: {
     parameters: {
       query?: {
-        /** @description Kurumun adında ve şehrinde aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Kurumun adında, şehrinde ve kodunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];
@@ -13023,6 +13491,36 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmKurumEkle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmYeniKayit'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKurumAyrintisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmKurumGetir: {
@@ -13119,7 +13617,7 @@ export interface operations {
       query?: {
         /** @description Görev durumu süzgeci. */
         durum?: 'acik' | 'tamamlandi';
-        /** @description Görevin başlığında ve bağlı kaydın adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Görevin başlığında, kodunda ve bağlı kaydın adında, kodunda, e-postasında ve telefonunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];
@@ -13748,7 +14246,14 @@ export interface operations {
   };
   crmMukerrerleriGetir: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Yalnız bu türün grupları gelir. Verilmezse bütün gruplar gelir. */
+        tur?: components['schemas']['CrmMukerrerTuru'];
+        /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
+        sayfa?: components['parameters']['CrmSayfa'];
+        /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
+        sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -13763,6 +14268,38 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmMukerrerListesi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmMukerrerKarsilastir: {
+    parameters: {
+      query: {
+        /** @description İki kaydın türü. */
+        kayit_turu: components['schemas']['CrmMukerrerTuru'];
+        /** @description İlk kaydın kodu. */
+        bir: string;
+        /** @description İkinci kaydın kodu. */
+        iki: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKarsilastirma'];
         };
       };
       400: components['responses']['GecersizIstek'];
@@ -13798,6 +14335,7 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmRaporGetir: {
@@ -14215,6 +14753,10 @@ export interface operations {
       query: {
         /** @description Aranan metin. */
         q: string;
+        /** @description Yalnız bu türdeki kayıtlar gelir. Verilmezse bütün türler gelir. */
+        tur?: components['schemas']['CrmAramaTuru'];
+        /** @description İstenen sayfa. Bir sayfada 30 kayıt vardır. Verilmezse ilk sayfa gelir. */
+        sayfa?: number;
       };
       header?: never;
       path?: never;
@@ -14230,6 +14772,286 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmAramaSonuclari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTopluIslemler: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTopluIslemler'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTopluIslemBaslat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmTopluIslemIstegi'];
+      };
+    };
+    responses: {
+      /** @description İşlemin sonucu ya da ilerlemesi. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTopluIslem'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmTopluIslem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description İşlemin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTopluIslem'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTopluIslemKapat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description İşlemin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Kalan işlemler. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTopluIslemler'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmKayitliGorunumler: {
+    parameters: {
+      query: {
+        /** @description Görünümleri istenen liste. */
+        liste: components['schemas']['CrmListeAdi'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKayitliGorunumler'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmKayitliGorunumEkle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmKayitliGorunumIstegi'];
+      };
+    };
+    responses: {
+      /** @description Görünümlerin yeni hâli. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKayitliGorunumler'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmKayitliGorunumSil: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Görünümün kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Görünümlerin yeni hâli. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKayitliGorunumler'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmKayitliGorunumGuncelle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Görünümün kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmKayitliGorunumDegisikligi'];
+      };
+    };
+    responses: {
+      /** @description Görünümlerin yeni hâli. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKayitliGorunumler'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmSonBakilanlar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmSonBakilanlar'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmSonBakilanYaz: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmSonBakilanIstegi'];
+      };
+    };
+    responses: {
+      /** @description Listenin yeni hâli. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmSonBakilanlar'];
         };
       };
       400: components['responses']['GecersizIstek'];

@@ -10,9 +10,10 @@ type Kaydet = (alanlar: FormVerisi, onay: boolean) => Promise<unknown>;
  * Kayıttan önce benzer kayıt arar. Benzer kayıt varsa form kaydedilmez ve kayıtlar gösterilir.
  * Kullanıcı kayıtlara bakar. İsterse aynı bilgilerle yine de kaydeder. Yazdıkları kaybolmaz.
  * Form değişirse eski onay kalkar: `formDegisti`. Son bilgiler sonraki kayıtta yeniden denetlenir.
+ * `tur` eklenen kaydın türüdür.
  * `adayKodu` verilirse yalnız o adayda değişen telefon ve e-posta aranır.
  */
-export function useBenzerOnayi(adayKodu?: string) {
+export function useBenzerOnayi(adayKodu?: string, tur: 'aday' | 'kisi' | 'kurum' = 'aday') {
   const { t } = useTranslation();
   const denetim = useMukerrerDenetimi();
   const [benzerler, setBenzerler] = useState<MukerrerKaydi[]>([]);
@@ -30,6 +31,7 @@ export function useBenzerOnayi(adayKodu?: string) {
   async function denetleyipKaydet(alanlar: FormVerisi, kaydet: Kaydet): Promise<boolean> {
     temizle();
     const eslesmeler = await denetim.mutateAsync({
+      kayit_turu: tur,
       alanlar,
       ...(adayKodu ? { aday_kodu: adayKodu } : {}),
     });

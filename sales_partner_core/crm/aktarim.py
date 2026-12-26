@@ -495,11 +495,17 @@ def _kurum_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str | 
 
 
 def _kurum_ekle(d: Depo, alanlar: dict, baglam: dict) -> str | None:
-    """Yeni kurumu açar ve kodunu döner. Var olan kurumu hiçbir zaman değiştirmez. O zaman `None` döner."""
+    """Yeni kurumun kodunu döner. Ad doluysa kurum açılmaz ve `None` döner."""
+    belge = kurum_ac(d, alanlar, baglam["sahip"])
+    return belge.sp_kod if belge else None
+
+
+def kurum_ac(d: Depo, alanlar: dict, sahip: str):
+    """Yeni kurumu açar. Var olan kurumu hiçbir zaman değiştirmez. Ad doluysa `None` döner."""
     # Frappe CRM'de kurum adı tekildir. Ad başka sorumlunun kurumunda varsa ada sorumlunun kodu eklenir.
     ad = alanlar["ad"]
     if frappe.db.exists("CRM Organization", ad):
-        ad = sorumlu_ekli_ad(ad, d.kisi_rehberi.kod(baglam["sahip"]))
+        ad = sorumlu_ekli_ad(ad, d.kisi_rehberi.kod(sahip))
     if frappe.db.exists("CRM Organization", ad):
         # Veritabanı adı büyük harf ve aksan ayırmadan karşılaştırır. Bu ad sorumlunun kendi kurumundadır.
         return None
@@ -512,13 +518,13 @@ def _kurum_ekle(d: Depo, alanlar: dict, baglam: dict) -> str | None:
             "organization_name": ad,
             "industry": alanlar["sektor"],
             "sp_sehir": alanlar["sehir"],
-            "sp_sahip": baglam["sahip"],
+            "sp_sahip": sahip,
             "sp_ozel": ozel_alan.degerleri_sec(d.ozel_gruplari["kurum"], alanlar),
         }
     )
     belge.insert()
     hareket_yaz(d, "kurum", {"_ad": belge.name}, {"tur": "kayit"})
-    return belge.sp_kod
+    return belge
 
 
 KISI_BASLIKLARI = {

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { CalismaSeridi } from './CalismaSeridi';
-import { useKisayol } from './model/useKisayol';
+import { useKisayol } from '@/uygulama/hooks/useKisayol';
 import stiller from './parcalar/parcalar.module.css';
 
 /** Panel ağırdır. Başlık hemen görünür. Panel ayrı parça olarak iner. */

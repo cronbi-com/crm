@@ -1,0 +1,189 @@
+/*
+ * Toplu işlem: seçim kutusu, çubuk, pencere ve sonuç. 320 piksel önce gelir.
+ * Çubuk uzun listede üst satırın altında durur. Kullanıcı seçtiği sayıyı ve düğmeleri hep görür.
+ */
+.kutu.kutu {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  margin-block: calc(-1 * var(--sp-bosluk-b2));
+  margin-inline-start: calc(-1 * var(--sp-bosluk-b3));
+}
+
+/* Telefonda iki satırdır: üstte sayı ve bırakma, altta işlemler. Geniş ekranda tek satırdır. */
+.cubuk {
+  display: grid;
+  grid-template-areas: 'sayi birak' 'eylemler eylemler';
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--sp-bosluk-b4);
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2) var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.cubuk > .sayi {
+  grid-area: sayi;
+  min-block-size: var(--sp-dokunma-alani);
+  align-content: center;
+}
+
+.cubuk > .eylemler {
+  grid-area: eylemler;
+}
+
+.birak {
+  display: grid;
+  grid-area: birak;
+  place-items: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--sp-renk-metin);
+  cursor: pointer;
+}
+
+@media (min-width: 48em) {
+  .cubuk {
+    grid-template-areas: 'sayi eylemler birak';
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-block: var(--sp-bosluk-b2);
+  }
+}
+
+/* Alçak ekranda çubuk yapışmaz. Yoksa listeye yer kalmaz. */
+@media (min-height: 30em) {
+  .cubuk {
+    position: sticky;
+    inset-block-start: calc(var(--sp-dokunma-alani) + 4 * var(--sp-bosluk-b2));
+    z-index: 2;
+  }
+}
+
+/* Geniş ekranda üst satır daha yüksektir. */
+@media (min-width: 64em) and (min-height: 30em) {
+  .cubuk {
+    inset-block-start: calc(var(--sp-dokunma-alani) + 6 * var(--sp-bosluk-b2));
+  }
+}
+
+.sonuc {
+  display: grid;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.cumleler {
+  display: grid;
+  gap: var(--sp-bosluk-b1);
+}
+
+.cumleler > p,
+.sayi,
+.onay,
+.hata {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.cumleler > .sayi,
+.sayi,
+.onay {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.hata {
+  color: var(--sp-durum-hata-metin);
+}
+
+.eylemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.metinDugme {
+  justify-self: start;
+  align-self: flex-start;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0 var(--sp-bosluk-b2);
+  border: none;
+  background: transparent;
+  color: var(--sp-renk-baglanti);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.nedenler,
+.kayitlar {
+  display: grid;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Uzun liste kendi içinde kayar. Asıl liste ekrandan uzaklaşmaz. */
+.kayitlar {
+  max-block-size: 20rem;
+  overflow-y: auto;
+}
+
+.kayitlar > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b3);
+  align-items: center;
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.form {
+  display: grid;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+/* Ana düğmenin yazısı uzundur. Telefonda düğmeler alt alta durur, ana düğme üsttedir. */
+.pencereAlti {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  grid-column: 1 / -1;
+  gap: var(--sp-bosluk-b2);
+  justify-content: space-between;
+}
+
+.pencereAlti > button {
+  flex: 1 1 10rem;
+}

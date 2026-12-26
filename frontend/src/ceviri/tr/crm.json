@@ -40,13 +40,21 @@
       "baslik": "Yeni aday",
       "soru": "Kimi takip etmek istiyorum?"
     },
+    "crm-kisi-yeni": {
+      "baslik": "Yeni kişi",
+      "soru": "Kimin bilgisini kaydediyorum?"
+    },
+    "crm-kurum-yeni": {
+      "baslik": "Yeni kurum",
+      "soru": "Hangi kurumu kaydediyorum?"
+    },
     "crm-firsat-yeni": {
       "baslik": "Yeni fırsat",
       "soru": "Hangi satışı takip etmek istiyorum?"
     },
     "crm-mukerrerler": {
       "baslik": "Mükerrer kayıtlar",
-      "soru": "Hangi kayıtlar aynı kişi ya da aynı kurum?"
+      "soru": "Hangi kayıtlar aynı müşteri?"
     },
     "crm-raporlar": {
       "baslik": "Satış raporu",
@@ -306,13 +314,13 @@
     "suzgec": {
       "baslik": "Adayları süzün",
       "durumEtiketi": "Adayın durumu",
-      "araEtiketi": "Ad ya da kurum yazın"
+      "araEtiketi": "Ad, telefon, e-posta ya da kod yazın"
     },
     "liste": {
       "baslik": "Adaylar",
       "aramaSonucu": "“{{ara}}” için {{sayi}} aday bulundu.",
       "aramadaYok": "Bu arama için aday yok.",
-      "aramadaYokAciklama": "Başka bir ad ya da kurum yazın."
+      "aramadaYokAciklama": "Başka bir ad, telefon, e-posta ya da kayıt kodu yazın."
     },
     "bos": {
       "baslik": "Henüz adayınız yok.",
@@ -542,6 +550,15 @@
       "kaydet": "Görevi kaydedin",
       "takipBaslik": "Sıradaki takip görevi",
       "takipAciklama": "Bu kayıtta açık görev kalmadı. Yeni görevi yazın ve gününü seçin."
+    },
+    "suzgec": {
+      "baslik": "Görevleri süzün",
+      "araEtiketi": "Görev, ad, telefon ya da kod yazın"
+    },
+    "liste": {
+      "aramaSonucu": "“{{ara}}” için {{sayi}} görev bulundu.",
+      "aramadaYok": "Bu arama için görev yok.",
+      "aramadaYokAciklama": "Başka bir görev, ad, telefon ya da kayıt kodu yazın."
     }
   },
   "notlar": {
@@ -602,6 +619,15 @@
       "baslik": "Fırsat nedir?",
       "tanim": "Fırsat, tutarı belli olan satış görüşmesidir.",
       "asamalar": "Fırsat ilk aşamadan son aşamaya doğru ilerler."
+    },
+    "suzgec": {
+      "baslik": "Fırsatları süzün",
+      "araEtiketi": "Ad, telefon, e-posta ya da kod yazın"
+    },
+    "liste": {
+      "aramaSonucu": "“{{ara}}” için {{sayi}} fırsat bulundu.",
+      "aramadaYok": "Bu arama için fırsat yok.",
+      "aramadaYokAciklama": "Başka bir ad, telefon, e-posta ya da kayıt kodu yazın."
     }
   },
   "firsat": {
@@ -662,13 +688,13 @@
   "kisiler": {
     "suzgec": {
       "baslik": "Kişileri süzün",
-      "araEtiketi": "Ad ya da kurum yazın"
+      "araEtiketi": "Ad, telefon, e-posta ya da kod yazın"
     },
     "liste": {
       "baslik": "Kişiler",
       "aramaSonucu": "“{{ara}}” için {{sayi}} kişi bulundu.",
       "aramadaYok": "Bu arama için kişi yok.",
-      "aramadaYokAciklama": "Başka bir ad ya da kurum yazın."
+      "aramadaYokAciklama": "Başka bir ad, telefon, e-posta ya da kayıt kodu yazın."
     },
     "kart": {
       "gorev": "{{kurum}} adlı kurumda {{unvan}} olarak çalışıyor.",
@@ -744,13 +770,13 @@
   "kurumlar": {
     "suzgec": {
       "baslik": "Kurumları süzün",
-      "araEtiketi": "Kurum adı ya da şehir yazın"
+      "araEtiketi": "Kurum adı, şehir ya da kod yazın"
     },
     "liste": {
       "baslik": "Kurumlar",
       "aramaSonucu": "“{{ara}}” için {{sayi}} kurum bulundu.",
       "aramadaYok": "Bu arama için kurum yok.",
-      "aramadaYokAciklama": "Başka bir kurum adı ya da şehir yazın."
+      "aramadaYokAciklama": "Başka bir kurum adı, şehir ya da kayıt kodu yazın."
     },
     "kart": {
       "kisi": "Bu kurumda {{sayi}} kişi kayıtlı.",
@@ -993,29 +1019,84 @@
   "yeniAday": {
     "ekle": "Yeni aday ekleyin",
     "kaydet": "Adayı kaydedin",
-    "benzerBaslik": "Benzer kayıt var",
     "benzerAciklama": "Bu kayıtlar yeni adaya benziyor. Önce bu kayıtlara bakın.",
     "yineDeEkle": "Yine de yeni aday ekleyin",
     "kaydetVeSurdur": "Kaydedin ve yeni aday ekleyin",
-    "eklendi": "“{{ad}}” adlı adayı eklediniz. Sıradaki adayı yazabilirsiniz.",
+    "eklendi": "“{{ad}}” adlı adayı eklediniz. Sıradaki adayı yazabilirsiniz."
+  },
+  "yeniKayit": {
+    "benzerBaslik": "Benzer kayıt var",
     "kaydiAcin": "{{ad}} kaydını açın"
+  },
+  "yeniKisi": {
+    "ekle": "Yeni kişi ekleyin",
+    "kaydet": "Kişiyi kaydedin",
+    "benzerAciklama": "Bu kayıtlar yeni kişiye benziyor. Önce bu kayıtlara bakın.",
+    "yineDeEkle": "Yine de yeni kişi ekleyin"
+  },
+  "yeniKurum": {
+    "ekle": "Yeni kurum ekleyin",
+    "kaydet": "Kurumu kaydedin",
+    "benzerAciklama": "Bu kurumların adı yeni kurumla aynı. Önce bu kayıtlara bakın.",
+    "yineDeEkle": "Yine de yeni kurum ekleyin"
   },
   "yeniFirsat": {
     "ekle": "Yeni fırsat ekleyin",
     "kaydet": "Fırsatı kaydedin"
   },
   "mukerrer": {
-    "aciklama": "Mükerrer kayıt, aynı kişinin ya da kurumun iki kez kaydedilmesidir.",
+    "aciklama": "Mükerrer kayıt, aynı müşterinin iki kez kaydedilmesidir.",
     "bosBaslik": "Mükerrer kayıt yok.",
-    "bosAciklama": "Aynı kişi ya da aynı kurum iki kez kayıtlı değil.",
+    "bosAciklama": "Aynı aday, aynı kişi ya da aynı kurum iki kez kayıtlı değil.",
     "liste": "Mükerrer kayıt grupları",
+    "aday": "Aday",
     "kisi": "Kişi",
     "kurum": "Kurum",
-    "kalan": "Bu kayıt kalır.",
-    "birlestir": "{{kaynak}} kaydını {{hedef}} kaydıyla birleştirin",
-    "onayBaslik": "Bu işlem geri alınmaz",
-    "onayAciklama": "Sistem {{kaynak}} kaydını siler. Notlarını ve fırsatlarını {{hedef}} kaydına taşır.",
+    "sekme": {
+      "etiket": "Kayıt türü",
+      "hepsi": "Hepsi ({{sayi}})",
+      "aday": "Adaylar ({{sayi}})",
+      "kisi": "Kişiler ({{sayi}})",
+      "kurum": "Kurumlar ({{sayi}})"
+    },
+    "sorumlu": "Sorumlu: {{ad}}",
+    "karsilastir": "{{kod}} ile karşılaştırın",
+    "karsilastirEtiketi": "{{bir}} ile karşılaştırın: {{iki}}",
+    "dahaVar": "Bu grupta {{sayi}} kayıt daha var. Önce yukarıdaki kayıtları birleştirin.",
+    "karsilastirBaslik": "İki kaydı karşılaştırın",
+    "kalacak": "Hangi kayıt kalsın?",
+    "eklendi": "{{gun}} günü eklendi.",
+    "donusenKalir": "Fırsata dönüşen aday silinmez. Bu yüzden bu kayıt kalır.",
+    "birlesmez": "Bu iki kayıt birleşmez",
+    "farklar": "Farklı bilgiler",
+    "farkAciklama": "Kalacak bilgiyi seçin.",
+    "farkli": "Farklı",
+    "bosDeger": "Kayıtlı değil",
+    "aynilar": "Aynı bilgiler",
+    "devam": "Devam edin",
+    "onayBaslik": "Son kez kontrol edin",
+    "onayAciklama": "Sistem “{{kaynak}}” kaydını siler. Bağlı kayıtlarını “{{hedef}}” kaydına taşır.",
+    "silinecek": "Silinecek kayıt",
+    "kaybolacak": "Kaybolacak bilgiler",
+    "kaybolanYok": "Hiçbir bilgi kaybolmaz.",
+    "kaybolan": "{{ad}}: {{deger}} ({{kod}})",
+    "iptalIs": "Sistem “{{baslik}}” görevini iptal eder.",
+    "tasinacak": "Taşınacak kayıtlar",
+    "bagli": {
+      "not": "{{sayi}} not",
+      "gorev": "{{sayi}} görev",
+      "randevu": "{{sayi}} randevu",
+      "dosya": "{{sayi}} dosya",
+      "eposta": "{{sayi}} e-posta",
+      "gecmis": "{{sayi}} geçmiş olayı",
+      "sure": "{{sayi}} süre kaydı",
+      "firsat": "{{sayi}} fırsat",
+      "kisi": "{{sayi}} kişi",
+      "talep": "{{sayi}} destek talebi"
+    },
+    "geriAlinmaz": "Bu işlem geri alınmaz.",
     "onayla": "Kayıtları birleştirin",
+    "geri": "Seçime dönün",
     "vazgec": "Vazgeçin",
     "birlesti": "Kayıtları birleştirdiniz.",
     "gor": "Mükerrer kayıtları görün"
@@ -1540,7 +1621,6 @@
     "baslangic": "Aramak için en az 2 harf yazın.",
     "kisa": "En az 2 harf yazın.",
     "sonucSayisi": "{{sayi}} kayıt bulundu.",
-    "fazla": "{{sayi}} kayıt bulundu. İlk {{gosterilen}} kayıt görünüyor. Aramayı daraltın.",
     "yok": "Bu aramaya uyan kayıt yok.",
     "yokAciklama": "Yazımı kontrol edin ya da daha kısa bir metin deneyin.",
     "liste": "Arama sonuçları",
@@ -1552,7 +1632,17 @@
       "kisi": "Kişi",
       "kurum": "Kurum",
       "teklif": "Teklif"
-    }
+    },
+    "sekme": {
+      "etiket": "Kayıt türü",
+      "hepsi": "Hepsi ({{sayi}})",
+      "aday": "Aday ({{sayi}})",
+      "firsat": "Fırsat ({{sayi}})",
+      "kisi": "Kişi ({{sayi}})",
+      "kurum": "Kurum ({{sayi}})",
+      "teklif": "Teklif ({{sayi}})"
+    },
+    "sonBakilanlar": "Son baktığınız kayıtlar"
   },
   "dosyalar": {
     "baslik": "Dosyalar",
@@ -2227,6 +2317,80 @@
     "vazgec": "Vazgeçin",
     "yenilendi": "Yeni adresiniz hazır. Eski adres artık çalışmaz.",
     "kapandi": "Telefon takvimini kapattınız."
+  },
+  "kayitliGorunum": {
+    "dugme": "Görünümü kaydedin",
+    "serit": "Kayıtlı görünümler",
+    "hepsi": "Tümü",
+    "ekipli": "Ekibe açık",
+    "duzenle": "Görünümü düzenleyin: {{ad}}",
+    "degisikligiKaydet": "Değişikliği kaydedin",
+    "yeniBaslik": "Görünümü kaydedin",
+    "duzenleBaslik": "Görünümü düzenleyin",
+    "aciklama": "Filtre, arama, sıra, sütun ve görünüm bu adla saklanır.",
+    "ad": "Görünümün adı",
+    "ekip": "Ekipteki herkes bu görünümü kullansın",
+    "kaydet": "Kaydedin",
+    "sil": "Görünümü silin",
+    "silOnay": "Evet, görünümü silin",
+    "silAciklama": "Yalnız görünüm silinir. Kayıtlarınız silinmez.",
+    "ekipSilAciklama": "Görünüm ekipteki herkes için silinir. Kayıtlar silinmez."
+  },
+  "topluIslem": {
+    "sec": "Kayıt seçin",
+    "secimiBitir": "Seçimi bitirin",
+    "kutu": "Seçin: {{ad}}",
+    "ekrandakiler": "Ekrandaki kayıtları seçin",
+    "cubuk": "Seçilen kayıtlar",
+    "secildi": {
+      "aday": "{{sayi}} aday seçtiniz.",
+      "firsat": "{{sayi}} fırsat seçtiniz."
+    },
+    "secinCumlesi": "Kayıtların yanındaki kutuları işaretleyin.",
+    "sinir": "Tek tek en çok {{sayi}} kayıt seçebilirsiniz.",
+    "hepsiniSec": {
+      "aday": "Listedeki {{sayi}} adayın hepsini seçin",
+      "firsat": "Listedeki {{sayi}} fırsatın hepsini seçin"
+    },
+    "birak": "Seçimi bırakın",
+    "devret": "Devredin",
+    "durum": "Durum seçin",
+    "asama": "Aşama seçin",
+    "temsilci": "Yeni temsilci",
+    "grup": "Durum grubu",
+    "yeniDurum": "Yeni durum",
+    "yeniAsama": "Yeni aşama",
+    "kayipNedeni": "Kayıp nedeni",
+    "devretBaslik": "Adayları devredin",
+    "durumBaslik": "Adayların durumunu değiştirin",
+    "asamaBaslik": "Fırsatların aşamasını değiştirin",
+    "vazgec": "Vazgeçin",
+    "onay": {
+      "aday": "Bu işlem {{sayi}} adayı değiştirir. İşlem tek düğmeyle geri alınmaz.",
+      "firsat": "Bu işlem {{sayi}} fırsatı değiştirir. İşlem tek düğmeyle geri alınmaz."
+    },
+    "arkaPlan": "İş arka planda sürer. Bu sayfadan ayrılabilirsiniz.",
+    "randevu": "Randevuyu her müşteriye ayrı verin. O durum bu listede yoktur.",
+    "uygula": {
+      "devret": "{{sayi}} adayı devredin",
+      "durum": "{{sayi}} adayın durumunu değiştirin",
+      "asama": "{{sayi}} fırsatın aşamasını değiştirin"
+    },
+    "sonuc": {
+      "bolge": "Toplu işlemin sonucu",
+      "suruyor": "Toplu işlem sürüyor. {{toplam}} kayıttan {{islenen}} tanesi tamam.",
+      "yarim": "Toplu işlem yarıda kaldı. {{toplam}} kayıttan {{islenen}} tanesi tamam.",
+      "yarimSonra": "Kalan kayıtları seçin ve işlemi yeniden başlatın.",
+      "devret": "{{sayi}} adayı devrettiniz. Yeni temsilci: {{hedef}}.",
+      "durum": "{{sayi}} adayın durumunu değiştirdiniz. Yeni durum: {{hedef}}.",
+      "asama": "{{sayi}} fırsatın aşamasını değiştirdiniz. Yeni aşama: {{hedef}}.",
+      "degismedi": "{{sayi}} kayıt değişmedi.",
+      "neden": "{{sayi}} kayıt: {{neden}}",
+      "goster": "Değişmeyen kayıtları gösterin",
+      "gizle": "Değişmeyen kayıtları gizleyin",
+      "ilk": "İlk {{sayi}} kayıt görünür.",
+      "kapat": "Sonucu kapatın"
+    }
   },
   "filtre": {
     "dugme": "Filtre",

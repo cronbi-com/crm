@@ -82,6 +82,9 @@ class AyarYalitimTesti(CrmTesti):
             ("crm/sema/teklif", None),
             ("crm/eposta/secenekler", None),
             ("crm/ara", {"q": GIZLI}),
+            ("crm/son-bakilanlar", None),
+            ("crm/toplu-islemler", None),
+            ("crm/kayitli-gorunumler", {"liste": "aday"}),
             *[("crm/disa-aktar", {"tur": tur}) for tur in DISA_AKTARMALAR],
             *yollar,
         ]

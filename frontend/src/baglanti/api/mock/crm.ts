@@ -111,14 +111,9 @@ import { numaraAnahtari } from './telefon';
 import type { Proje, Rol, Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import type { ListeAdi } from '../crmListeIslemleri';
-import {
-  adayDuzenle,
-  adayDuzenlemesi,
-  adayFormDegerleri,
-  degisenBenzerler,
-} from './crmAdayDuzenle';
+import { adayDuzenle, adayDuzenlemesi, adayFormDegerleri } from './crmAdayDuzenle';
 import { listeninOzeti, listeyiSuz, ozelAlanHedefi } from './crmListeAlanlari';
-import { aramaOku, aramayaUyar, sayfala, sayfaOku } from './crmSayfalama';
+import { aramaOku, satirUyar, sayfala, sayfaOku } from './crmSayfalama';
 import {
   API,
   baglamAl,
@@ -137,7 +132,7 @@ type Alanlar = Record<string, unknown>;
 const BUGUN = meta.bugun;
 const NOT_EN_UZUN = 1000;
 /** Yönetim ekibinin eklediği kaydın ilk sorumlusu. Kendi projesinin ortağıdır. Ekip sonra başkasına atar. */
-const varsayilanSahip = (b: Baglam) => `${b.proje}-cozum-01`;
+export const varsayilanSahip = (b: Baglam) => `${b.proje}-cozum-01`;
 /**
  * Her projenin kod aralığı: tabandan büyük, tavana kadar. Böylece bir kod iki projede birden olmaz.
  * İstoç 0001'den, Segika 5001'den, üçüncü örnek proje 8001'den sayar.
@@ -483,7 +478,7 @@ export function silenBaglami(): Baglam | ReturnType<typeof hata> {
 }
 
 /** Kayıt birleştiren uçların bağlamı. Muhasebe ve operasyon bu işi yapamaz. */
-function birlestirenBaglami(): Baglam | ReturnType<typeof hata> {
+export function birlestirenBaglami(): Baglam | ReturnType<typeof hata> {
   const b = yazanBaglami();
   if (b instanceof HttpResponse) return b;
   return izinler(b).kayit_birlestirebilir ? b : SILEMEZ();
@@ -896,7 +891,13 @@ function kisiSatiri(
     surum: k.surum ?? '1',
     ozel_alanlar: ozelAlanlar('kisi', k.ozel),
     form_degerleri: {
-      ...doluAlanlar({ ad: k.ad, unvan: k.unvan, telefon: k.telefon, eposta: k.eposta }),
+      ...doluAlanlar({
+        ad: k.ad,
+        unvan: k.unvan,
+        telefon: k.telefon,
+        eposta: k.eposta,
+        kurum_kodu: k.kurum_kodu,
+      }),
       ...ozelHamDegerler('kisi', k.ozel),
     },
   };
@@ -1582,84 +1583,6 @@ export function benzerKayitlar(
   return [...adaylar, ...kisiler];
 }
 
-/** Aynı anahtarı taşıyan kayıtları gruplar. Tek kayıtlı grup atılır. */
-function ayniOlanlar<T extends { kod: string }>(
-  kayitlar: readonly T[],
-  anahtar: (kayit: T) => string,
-): T[][] {
-  const harita = new Map<string, T[]>();
-  for (const kayit of kayitlar) {
-    const deger = anahtar(kayit);
-    if (deger.length > 0) harita.set(deger, [...(harita.get(deger) ?? []), kayit]);
-  }
-  return [...harita.values()]
-    .filter((grup) => grup.length > 1)
-    .map((grup) => grup.sort((x, y) => x.kod.localeCompare(y.kod)));
-}
-
-/** Aynı kişi ya da aynı kurum olabilecek kayıt grupları. */
-function mukerrerGruplari(b: Baglam): Sema<'CrmMukerrerGrubu'>[] {
-  const kisiler = ayniOlanlar(
-    depo.kisiler.filter((k) => gorebilir(b, k.sahip_kodu)),
-    (k) => sade(k.eposta) || sade(k.telefon),
-  ).map((ayni): Sema<'CrmMukerrerGrubu'> => ({
-    kimlik: `kisi-${ayni.map((k) => k.kod).join('-')}`,
-    kayit_turu: 'kisi',
-    neden: 'Bu kişilerin e-postası ya da telefonu aynı.',
-    kayitlar: ayni.map((k) => ({
-      kayit_turu: 'kisi',
-      kayit_kodu: k.kod,
-      ad: k.ad,
-      aciklama: gorunenAd(b, kurumBul(k.kurum_kodu)) ?? 'Kurumu kayıtlı değil.',
-    })),
-  }));
-  const kurumlar = ayniOlanlar(
-    depo.kurumlar.filter((k) => gorebilir(b, k.sahip_kodu)),
-    (k) => sade(k.ad),
-  ).map((ayni): Sema<'CrmMukerrerGrubu'> => ({
-    kimlik: `kurum-${ayni.map((k) => k.kod).join('-')}`,
-    kayit_turu: 'kurum',
-    neden: 'Bu kurumların adı aynı.',
-    kayitlar: ayni.map((k) => ({
-      kayit_turu: 'kurum',
-      kayit_kodu: k.kod,
-      ad: k.ad,
-      aciklama: `${k.sehir}, ${k.sektor}`,
-    })),
-  }));
-  return [...kisiler, ...kurumlar];
-}
-
-/** Kaynak kaydın bağlı kayıtlarını hedefe taşır ve kaynağı siler. */
-function birlestir(tur: 'kisi' | 'kurum', kaynak: string, hedef: string): void {
-  const tasi = (liste: Array<{ kayit_turu: KayitTuru; kayit_kodu: string }>) => {
-    for (const oge of liste) {
-      if (oge.kayit_turu === tur && oge.kayit_kodu === kaynak) oge.kayit_kodu = hedef;
-    }
-  };
-  tasi(depo.notlar);
-  tasi(depo.gorevler);
-  tasi(depo.hareketler);
-  tasi(depo.ekler);
-  if (tur === 'kisi') {
-    const eski = kisiBul(kaynak);
-    const yeni = kisiBul(hedef);
-    if (eski && yeni) {
-      // Hedefte boş olan alan kaynaktan doldurulur. Dolu alan değişmez.
-      yeni.unvan ??= eski.unvan;
-      yeni.kurum_kodu ??= eski.kurum_kodu;
-      yeni.telefon ??= eski.telefon;
-      yeni.eposta ??= eski.eposta;
-    }
-    for (const f of depo.firsatlar) if (f.kisi_kodu === kaynak) f.kisi_kodu = hedef;
-    depo.kisiler = depo.kisiler.filter((k) => k.kod !== kaynak);
-  } else {
-    for (const k of depo.kisiler) if (k.kurum_kodu === kaynak) k.kurum_kodu = hedef;
-    for (const f of depo.firsatlar) if (f.kurum_kodu === kaynak) f.kurum_kodu = hedef;
-    depo.kurumlar = depo.kurumlar.filter((k) => k.kod !== kaynak);
-  }
-}
-
 /** İstekteki kaydı bulur ve yetkiyi denetler. Hata varsa yanıtı döner. */
 function istekKaydi(b: Baglam, govde: Alanlar | null) {
   const tur = govde?.kayit_turu;
@@ -1672,7 +1595,7 @@ function istekKaydi(b: Baglam, govde: Alanlar | null) {
   return { tur: tur as KayitTuru, kod, sahip: kayit.sahip, ad: kayit.ad };
 }
 
-function kisiAyrintisi(b: Baglam, k: KisiKaydi): Sema<'CrmKisiAyrintisi'> {
+export function kisiAyrintisi(b: Baglam, k: KisiKaydi): Sema<'CrmKisiAyrintisi'> {
   const firsatlar = gorunenFirsatlar(b).filter((f) => f.kisi_kodu === k.kod);
   return {
     kisi: kisiSatiri(b, k),
@@ -1686,7 +1609,7 @@ function kisiAyrintisi(b: Baglam, k: KisiKaydi): Sema<'CrmKisiAyrintisi'> {
   };
 }
 
-function kurumAyrintisi(b: Baglam, k: KurumKaydi): Sema<'CrmKurumAyrintisi'> {
+export function kurumAyrintisi(b: Baglam, k: KurumKaydi): Sema<'CrmKurumAyrintisi'> {
   const kisiler = depo.kisiler.filter(
     (kisi) => kisi.kurum_kodu === k.kod && gorebilir(b, kisi.sahip_kodu),
   );
@@ -1714,7 +1637,7 @@ function kurumAyrintisi(b: Baglam, k: KurumKaydi): Sema<'CrmKurumAyrintisi'> {
 /** Kişi ve kurum formunun değerlerini şemayla doğrular. İçe aktarma düzenleme formunun kuralını kullanır. */
 export function kayitAlanlariniDogrula(
   b: Baglam,
-  form: 'kisi-duzenle' | 'kurum-duzenle',
+  form: 'kisi' | 'kurum' | 'kisi-duzenle' | 'kurum-duzenle',
   alanlar: unknown,
 ) {
   return formuDogrula(b, form, alanlar);
@@ -1810,39 +1733,45 @@ type ListeSatiri = {
 };
 
 const SATIR_URETICILERI: {
-  [K in KayitListesi]: (b: Baglam, ara: string) => ListeSatiri[K][];
+  [K in KayitListesi]: (b: Baglam) => ListeSatiri[K][];
 } = {
-  aday: (b, ara) =>
+  aday: (b) =>
     depo.adaylar
       .filter((a) => gorebilir(b, a.sahip_kodu))
-      .filter((a) => aramayaUyar(ara, a.ad, a.kurum_adi))
       .map(adaySatiri)
       .sort(isSirasi),
-  firsat: (b, ara) =>
+  firsat: (b) =>
     gorunenFirsatlar(b)
       .map((f) => firsatSatiri(b, f))
-      .filter((f) => aramayaUyar(ara, f.ad, f.kurum_adi))
       .sort(isSirasi),
-  kisi: (b, ara) => {
+  kisi: (b) => {
     const acikFirsatlar = gorunenFirsatlar(b).filter(acikMi);
     return depo.kisiler
       .filter((k) => gorebilir(b, k.sahip_kodu))
       .map((k) => kisiSatiri(b, k, acikFirsatlar))
-      .filter((k) => aramayaUyar(ara, k.ad, k.kurum_adi))
       .sort(adSirasi);
   },
-  kurum: (b, ara) =>
+  kurum: (b) =>
     depo.kurumlar
       .filter((k) => gorebilir(b, k.sahip_kodu))
       .map((k) => kurumSatiri(b, k))
-      .filter((k) => aramayaUyar(ara, k.ad, k.sehir))
       .sort(adSirasi),
-  gorev: (b, ara) =>
+  gorev: (b) =>
     gorunenGorevler(b)
       .sort(gorevSirasi)
-      .map((g) => gorevSatiri(b, g))
-      .filter((g) => aramayaUyar(ara, g.baslik, g.kayit_adi)),
+      .map((g) => gorevSatiri(b, g)),
 };
+
+/** Satırda olmayan aranan alanlar: fırsatın kişisinin ve görevin bağlı kaydının telefonu ile e-postası. */
+function iletisimEki(b: Baglam, liste: KayitListesi, satir: object) {
+  const s = satir as Partial<Sema<'CrmFirsat'> & Sema<'CrmGorev'>>;
+  const kod = liste === 'firsat' ? s.kisi_kodu : liste === 'gorev' ? s.kayit_kodu : null;
+  if (!kod) return {};
+  const kayit = [...depo.kisiler, ...depo.adaylar].find((k) => k.kod === kod);
+  return kayit && gorebilir(b, kayit.sahip_kodu)
+    ? { iletisim_telefonu: kayit.telefon, iletisim_epostasi: kayit.eposta }
+    : {};
+}
 
 /** Kullanıcının gördüğü satırlar, listenin kendi sırasıyla. Arama metni boşsa bütün satırlar döner. */
 export function listeSatirlari<K extends KayitListesi>(
@@ -1850,7 +1779,9 @@ export function listeSatirlari<K extends KayitListesi>(
   liste: K,
   ara = '',
 ): ListeSatiri[K][] {
-  return SATIR_URETICILERI[liste](b, ara);
+  const satirlar = SATIR_URETICILERI[liste](b);
+  if (ara === '') return satirlar;
+  return satirlar.filter((s) => satirUyar(ara, liste, { ...s, ...iletisimEki(b, liste, s) }));
 }
 
 const ARAMAYIN = (durum: 403 | 409) =>
@@ -1870,7 +1801,7 @@ const EKSIK_CUMLELERI: Record<string, string> = {
 };
 
 /** Durumun sorduğu bilgileri okur ve denetler. Yanlış bilgide hata cümlesi döner. */
-function cevaplariOku(
+export function cevaplariOku(
   b: Baglam,
   sorular: readonly Sema<'CrmDurumSorusu'>[],
   gelen: unknown,
@@ -1951,7 +1882,7 @@ export function durumGorevleriniKapat(kod: string, kapandi: boolean) {
 
 /** Adayın bir grubunda yeni durum seçer. Kural sunucudaki `aday_durumu.py` dosyasıyla aynıdır. */
 /** Listenin süzgecine uyan adaylar, listenin sırasıyla. Önceki ve sıradaki aday da bunu kullanır. */
-export function suzulenAdaylar(sorgu: URLSearchParams, gorunen: Sema<'CrmAday'>[]) {
+export function suzulenAdaylar(b: Baglam, sorgu: URLSearchParams) {
   const durum = sorgu.get('durum');
   const adim = sorgu.get('adim');
   if (
@@ -1964,10 +1895,9 @@ export function suzulenAdaylar(sorgu: URLSearchParams, gorunen: Sema<'CrmAday'>[
   return suz(
     'aday',
     sorgu,
-    gorunen
+    listeSatirlari(b, 'aday', ara)
       .filter((a) => durum === null || a.durum === durum)
-      .filter((a) => adim === null || a.adim === adim)
-      .filter((a) => aramayaUyar(ara, a.ad, a.kurum_adi)),
+      .filter((a) => adim === null || a.adim === adim),
   );
 }
 
@@ -2114,7 +2044,7 @@ export const crmIsleyicileri: HttpHandler[] = [
     const gorunen = listeSatirlari(b, 'aday');
     const acik = gorunen.filter((a) => a.durum !== 'kayip' && a.durum !== 'donustu');
     // Önce süzülür ve aranır, sonra sıralanır, en son sayfa kesilir. Özet sayfaya bağlı değildir.
-    const suzulen = suzulenAdaylar(sorgu, gorunen);
+    const suzulen = suzulenAdaylar(b, sorgu);
     if (suzulen instanceof HttpResponse) return suzulen;
     const sayfa = sayfala('aday', suzulen, istek);
     return yanit({
@@ -2326,12 +2256,12 @@ export const crmIsleyicileri: HttpHandler[] = [
     const gorunen = gorunenFirsatlar(b);
     const acik = gorunen.filter(acikMi);
     const kazanilan = gorunen.filter((f) => f.asama === 'kazanildi');
-    // Özet bütün fırsatları sayar. Aşamalar yalnız koşullu filtre varsa süzülen fırsatları sayar.
+    // Özet bütün fırsatları sayar. Aşamalar aramaya ve filtreye uyan fırsatları sayar.
     const suzulen = suz('firsat', sorgu, listeSatirlari(b, 'firsat', ara));
     if (suzulen instanceof HttpResponse) return suzulen;
     const sayfa = sayfala('firsat', suzulen, istek);
     return yanit({
-      asamalar: asamalar(sorgu.get('kosul') ? suzulen : gorunen),
+      asamalar: asamalar(suzulen),
       firsatlar: sayfa.kayitlar,
       ozet: {
         acik_sayisi: acik.length,
@@ -2470,6 +2400,8 @@ export const crmIsleyicileri: HttpHandler[] = [
     k.unvan = metin(sonuc.alanlar.unvan);
     k.telefon = metin(sonuc.alanlar.telefon);
     k.eposta = metin(sonuc.alanlar.eposta);
+    // Kurum yalnız gönderilirse değişir. Boş değer kurumu kaldırır.
+    if ('kurum_kodu' in nesne(govde.alanlar)) k.kurum_kodu = metin(sonuc.alanlar.kurum_kodu);
     k.ozel = ozelDegerleriOku('kisi', sonuc.alanlar, k.ozel);
     k.surum = sonrakiSurum(k.surum ?? '1');
     denetimYaz(b, 'kayit-degisikligi', `“${k.ad}” adlı kişinin bilgilerini değiştirdi.`, k);
@@ -2702,60 +2634,5 @@ export const crmIsleyicileri: HttpHandler[] = [
     depo.notlar.push(yeni);
     denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydına not yazdı.`, { kod, ad: kayit.ad });
     return yanit(notSatiri(b, yeni), 201);
-  }),
-
-  http.post(`${API}/crm/mukerrer-denetimi`, async ({ request }) => {
-    const b = baglamAl();
-    if (b instanceof HttpResponse) return b;
-    const govde = await govdeOku(request);
-    const alanlar = nesne(govde?.alanlar);
-    const kod = govde?.aday_kodu;
-    const aday = kod === undefined ? null : depo.adaylar.find((a) => a.kod === kod);
-    // Düzenlenen adayda yalnız değişen telefon ve e-posta aranır.
-    if (kod !== undefined && (!aday || !gorebilir(b, aday.sahip_kodu))) return HATALAR.kayitYok();
-    return yanit({
-      eslesmeler: aday ? degisenBenzerler(b, aday, alanlar) : benzerKayitlar(b, alanlar),
-    } satisfies Sema<'CrmMukerrerYaniti'>);
-  }),
-
-  http.get(`${API}/crm/mukerrerler`, () => {
-    const b = baglamAl();
-    if (b instanceof HttpResponse) return b;
-    return yanit({ gruplar: mukerrerGruplari(b) } satisfies Sema<'CrmMukerrerListesi'>);
-  }),
-
-  http.post(`${API}/crm/birlestir`, async ({ request }) => {
-    const b = birlestirenBaglami();
-    if (b instanceof HttpResponse) return b;
-    const govde = await govdeOku(request);
-    const tur = govde?.kayit_turu;
-    const kaynak = govde?.kaynak_kodu;
-    const hedef = govde?.hedef_kodu;
-    if (
-      (tur !== 'kisi' && tur !== 'kurum') ||
-      typeof kaynak !== 'string' ||
-      typeof hedef !== 'string' ||
-      kaynak === hedef
-    ) {
-      return hata(400, 'birlestirme-gecersiz', 'Birleştirilecek iki ayrı kaydı gönderin.');
-    }
-    const kaynakKaydi = kayitBul(tur, kaynak);
-    const hedefKaydi = kayitBul(tur, hedef);
-    if (
-      !kaynakKaydi ||
-      !hedefKaydi ||
-      !gorebilir(b, kaynakKaydi.sahip) ||
-      !gorebilir(b, hedefKaydi.sahip)
-    ) {
-      return HATALAR.kayitYok();
-    }
-    birlestir(tur, kaynak, hedef);
-    denetimYaz(
-      b,
-      'birlestirme',
-      `iki ${tur === 'kisi' ? 'kişi' : 'kurum'} kaydını “${hedefKaydi.ad}” adlı kayıtta birleştirdi.`,
-      { kod: hedef, ad: hedefKaydi.ad },
-    );
-    return yanit({ kayit_turu: tur, kayit_kodu: hedef } satisfies Sema<'CrmBirlestirmeSonucu'>);
   }),
 ];

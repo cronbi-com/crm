@@ -91,6 +91,7 @@ function PanoGorunumu({ yazabilir, suzgec }: { yazabilir: boolean; suzgec: Liste
           etiket={t('crm:gorevler.pano.etiket')}
           kartlar={veri.gorevler}
           kosul={suzgec.kosul}
+          ara={suzgec.ara}
           sirali={Boolean(suzgec.sirala)}
           sayiCumlesi={(adet) => t('crm:gorevler.pano.sayi', { sayi: sayi(adet) })}
           kartCiz={(gorev, suruklenir, degistir) => (
@@ -187,7 +188,7 @@ export default function GorevGorunumleri({
         </Sayfali>
       );
     case 'pano':
-      return <PanoGorunumu yazabilir={islem.yazabilir} suzgec={model.denetim.sorgu} />;
+      return <PanoGorunumu yazabilir={islem.yazabilir} suzgec={model.suzgec} />;
     case 'bolunmus':
       return (
         <Bolunmus
