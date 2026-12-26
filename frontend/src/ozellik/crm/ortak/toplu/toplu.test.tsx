@@ -14,6 +14,9 @@ import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { ornekOturum } from '@/test/sahteOturum';
 import AdayListesi from '../../adaylar/AdayListesi';
 import FirsatlarSayfasi from '../../firsatlar/FirsatlarSayfasi';
+import GorevlerSayfasi from '../../gorevler/GorevlerSayfasi';
+import KisiListesi from '../../kisiler/KisiListesi';
+import KurumListesi from '../../kurumlar/KurumListesi';
 
 beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
@@ -135,5 +138,66 @@ describe('toplu işlem', () => {
     expect(await screen.findByRole('region', { name: 'Toplu işlemin sonucu' })).toHaveTextContent(
       '1 fırsatın aşamasını değiştirdiniz.',
     );
+  });
+
+  it.each([
+    ['fırsat', <FirsatlarSayfasi key="f" adresKimligi="crm-firsatlar" />, '/crm/firsatlar'],
+    ['kişi', <KisiListesi key="k" adresKimligi="crm-kisiler" />, '/crm/kisiler'],
+    ['kurum', <KurumListesi key="u" adresKimligi="crm-kurumlar" />, '/crm/kurumlar'],
+    ['görev', <GorevlerSayfasi key="g" adresKimligi="crm-gorevler" />, '/crm/gorevler'],
+  ])('tabloda seçilen %s devredilir', async (ad, sayfa, yol) => {
+    matchMediaKur(1440);
+    yonlendiriciIleCiz(sayfa, { oturum: ornekOturum('sahip'), yol: `${yol}?gorunum=tablo` });
+    await kayitSec(1);
+    expect(screen.getByText(`1 ${ad} seçtiniz.`)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Devredin' }));
+    const pencere = await screen.findByRole('dialog');
+    await userEvent.click(within(pencere).getByRole('combobox', { name: 'Yeni temsilci' }));
+    await waitFor(() =>
+      expect(document.querySelectorAll('.ant-select-item-option').length).toBeGreaterThan(1),
+    );
+    const secenekler = document.querySelectorAll<HTMLElement>('.ant-select-item-option');
+    await userEvent.click(secenekler[1] as HTMLElement);
+    await userEvent.click(within(pencere).getByRole('button', { name: /^1 .+ devredin$/ }));
+    expect(await screen.findByRole('region', { name: 'Toplu işlemin sonucu' })).toHaveTextContent(
+      /devrettiniz|değişmedi/,
+    );
+  });
+
+  it('görevlerin gününü değiştirir ve görevleri bitirir', async () => {
+    matchMediaKur(1440);
+    yonlendiriciIleCiz(<GorevlerSayfasi adresKimligi="crm-gorevler" />, {
+      oturum: ornekOturum('ortak'),
+      yol: '/crm/gorevler?gorunum=tablo',
+    });
+    ornekRolSec('ortak');
+    await kayitSec(2);
+    // Satış temsilcisi görevi bitirir ve gününü değiştirir. Devredemez.
+    expect(screen.queryByRole('button', { name: 'Devredin' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Günü değiştirin' }));
+    const gunPenceresi = await screen.findByRole('dialog', {
+      name: 'Görevlerin gününü değiştirin',
+    });
+    expect(
+      within(gunPenceresi).getByRole('button', { name: '2 görevin gününü değiştirin' }),
+    ).toBeDisabled();
+    expect(within(gunPenceresi).getByLabelText('Yeni gün')).toBeInTheDocument();
+    await userEvent.click(within(gunPenceresi).getByRole('button', { name: 'Vazgeçin' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tamamlayın' }));
+    await userEvent.click(await screen.findByRole('button', { name: '2 görevi tamamlayın' }));
+    expect(await screen.findByRole('region', { name: 'Toplu işlemin sonucu' })).toHaveTextContent(
+      '2 görevi tamamladınız.',
+    );
+  });
+
+  it('satış temsilcisi kişi listesinde seçim kutusu görmez', async () => {
+    matchMediaKur(1440);
+    ornekRolSec('ortak');
+    yonlendiriciIleCiz(<KisiListesi adresKimligi="crm-kisiler" />, {
+      oturum: ornekOturum('ortak'),
+      yol: '/crm/kisiler?gorunum=tablo',
+    });
+    await screen.findByRole('table');
+    expect(screen.queryByRole('checkbox', { name: /^Seçin: / })).toBeNull();
   });
 });

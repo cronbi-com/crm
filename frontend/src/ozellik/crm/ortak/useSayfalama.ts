@@ -31,7 +31,12 @@ export const SAYFA_BOYUTU = {
   panoSutunu: 12,
   /** Haftalık çizelgenin satırı. */
   cizelge: 30,
+  /** Kaydın geçmişindeki olay. İlk açılışta yalnız `ILK_OLAY` kadarı çizilir. */
+  olay: 20,
 } as const;
+
+/** Kayıt sayfası telefonda uzamasın diye geçmişin yalnız bu kadarı baştan görünür. */
+export const ILK_OLAY = 5;
 
 /** Sayaç cümlesindeki kaydın türü. Her türün cümlesi çeviri dosyasında açık anahtarla durur. */
 export type SayfalamaTuru =
@@ -44,7 +49,8 @@ export type SayfalamaTuru =
   | 'sutun'
   | 'kayit'
   | 'bildirim'
-  | 'grup';
+  | 'grup'
+  | 'olay';
 
 /** Kayıtların geri kalanı sunucudaysa verilir. */
 export interface UzakListe {
@@ -62,6 +68,8 @@ export interface SayfalamaSecenekleri<T> {
   /** Satırın kodu. Odak ve seçim bu kodla bulunur. */
   kodu: (satir: T) => string;
   boyut: number;
+  /** İlk açılıştaki satır sayısı. Verilmezse `boyut` kadardır. */
+  ilk?: number;
   tur: SayfalamaTuru;
   /** Süzgeç, arama, sıra ya da görünüm değişince değişen metin. Değişince ilk sayfaya dönülür. */
   anahtar: string;
@@ -111,6 +119,8 @@ function sayfaCumlesi(t: TFunction, tur: SayfalamaTuru, toplam: number, gorunen:
       return hepsi ? t('crm:sayfalama.hepsi.bildirim', d) : t('crm:sayfalama.kismi.bildirim', d);
     case 'grup':
       return hepsi ? t('crm:sayfalama.hepsi.grup', d) : t('crm:sayfalama.kismi.grup', d);
+    case 'olay':
+      return hepsi ? t('crm:sayfalama.hepsi.olay', d) : t('crm:sayfalama.kismi.olay', d);
   }
 }
 
@@ -124,6 +134,7 @@ export function useSayfalama<T>({
   satirlar,
   kodu,
   boyut,
+  ilk = boyut,
   tur,
   anahtar,
   secili,
@@ -135,13 +146,15 @@ export function useSayfalama<T>({
   // Durum çizim sırasında düzeltilir. Böylece süzgeç değişince eski pencere bir an bile çizilmez.
   let durum = kayitli;
   if (durum.anahtar !== anahtar) durum = { anahtar, sayfa: 1, odak: null };
+  /** `sayfa` kadar açılınca çizilen satır sayısı. */
+  const pencere = (sayfa: number) => ilk + (sayfa - 1) * boyut;
   const seciliSira = secili ? satirlar.findIndex((satir) => kodu(satir) === secili) : -1;
-  const gerekli = seciliSira >= 0 ? Math.floor(seciliSira / boyut) + 1 : 1;
+  const gerekli = seciliSira >= ilk ? Math.floor((seciliSira - ilk) / boyut) + 2 : 1;
   if (gerekli > durum.sayfa) durum = { ...durum, sayfa: gerekli };
   if (durum !== kayitli) setKayitli(durum);
 
   const toplam = Math.max(satirlar.length, uzak?.toplam ?? 0);
-  const gorunenSayisi = Math.min(satirlar.length, durum.sayfa * boyut);
+  const gorunenSayisi = Math.min(satirlar.length, pencere(durum.sayfa));
   const dahaVar = gorunenSayisi < toplam;
   const simdiki = durum;
 
@@ -149,16 +162,16 @@ export function useSayfalama<T>({
     gorunen: gorunenSayisi < satirlar.length ? satirlar.slice(0, gorunenSayisi) : satirlar,
     toplam,
     dahaVar,
-    cumle: toplam > boyut ? sayfaCumlesi(t, tur, toplam, gorunenSayisi) : null,
+    cumle: toplam > ilk ? sayfaCumlesi(t, tur, toplam, gorunenSayisi) : null,
     parcaHatasi: dahaVar && uzak?.hata === true,
     dahaFazla: () => {
       if (!dahaVar) return;
       // Sonraki parça, kullanıcı gelen satırların sonuna varmadan istenir. Böylece beklemez.
-      if (satirlar.length < toplam && satirlar.length < (simdiki.sayfa + 2) * boyut) uzak?.getir();
+      if (satirlar.length < toplam && satirlar.length < pencere(simdiki.sayfa + 2)) uzak?.getir();
       const ilkYeni = satirlar[gorunenSayisi];
       if (ilkYeni !== undefined) {
         setKayitli({ anahtar, sayfa: simdiki.sayfa + 1, odak: kodu(ilkYeni) });
-      } else if (satirlar.length >= simdiki.sayfa * boyut) {
+      } else if (satirlar.length >= pencere(simdiki.sayfa)) {
         // Satırlar daha gelmedi. Pencere bir kez büyür ve satırlar gelince dolar. Odak düğmede kalır.
         setKayitli({ anahtar, sayfa: simdiki.sayfa + 1, odak: null });
       }

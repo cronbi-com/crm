@@ -14,7 +14,13 @@ import stiller from '../ortak/crm.module.css';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { IsHucresi } from '../ortak/liste/IsHucresi';
 import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
-import { ADAY_ETIKETI, adayDurumAdi, adayDurumMetni, ADIM_ETIKETI } from '../ortak/model';
+import {
+  ADAY_ETIKETI,
+  adayDurumAdi,
+  adayDurumMetni,
+  ADIM_ETIKETI,
+  epostaBaglantisi,
+} from '../ortak/model';
 import { KartEylemleri, type KartDegisimi } from '../ortak/kart/KartEylemleri';
 import { useKartCekmecesi } from '../ortak/kart/useKartCekmecesi';
 import { Pano } from '../ortak/Pano';
@@ -36,7 +42,7 @@ import { AdayIcerigi } from './AdaySayfasi';
 import { AdayTelefonKarti } from './AdayTelefonKarti';
 import { DurumCekmecesi } from './DurumCekmecesi';
 import type { AdayGorunumu } from './gorunumler';
-import { useAday } from './useAday';
+import { izlenenEpostaAdresi, useAday } from './useAday';
 import {
   useAdayKartlari,
   type AdayKarti,
@@ -107,6 +113,7 @@ function Tablo({
   secim: TopluSecim;
 }) {
   const { t } = useTranslation();
+  const { yazabilir } = useIzinler();
   const hucreler: Hucreler<Aday> = {
     adim: (aday) => (
       <DurumEtiketi durum={ADIM_ETIKETI[aday.adim]} metin={adayDurumMetni(t, aday)} />
@@ -124,6 +131,10 @@ function Tablo({
       hucreler={hucreler}
       bekliyor={model.yenileniyor}
       secim={secim.tabloSecimi(kartlar)}
+      epostaAdresi={(aday) => {
+        const adres = izlenenEpostaAdresi(aday, yazabilir);
+        return adres === undefined ? epostaBaglantisi(aday.eposta) : adres;
+      }}
     />
   );
 }

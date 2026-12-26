@@ -1172,7 +1172,19 @@ Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/tes
 
 #### Toplu işlem
 
-- `POST /crm/toplu-islemler` seçilen kayıtlarda aynı işi yapar. Adayda iş `devret` ya da `durum` olur. Fırsatta iş `asama` olur.
+- `POST /crm/toplu-islemler` seçilen kayıtlarda aynı işi yapar. Kayıt türünün işleri aşağıdaki tablodadır.
+
+| Kayıt türü | İş | Ne olur? |
+|---|---|---|
+| `aday` | `devret`, `durum` | Temsilci ya da durum değişir. |
+| `firsat` | `devret`, `asama` | Temsilci ya da aşama değişir. |
+| `kisi`, `kurum` | `devret` | Temsilci değişir. |
+| `gorev` | `devret` | Görevin bağlı olduğu kayıt yeni temsilciye geçer. |
+| `gorev` | `gun` | Görevin günü `bitis_tarihi` olur. |
+| `gorev` | `tamamla` | Görev biter. |
+
+- Görevin ayrı bir sorumlusu yoktur. Görevin sorumlusu, bağlı olduğu kaydın temsilcisidir.
+- Aynı kayda bağlı iki görev seçildiyse kayıt bir kez geçer.
 - Backend her kaydı tekil işlemin koduyla değiştirir. Yetki, sürüm denetimi, geçmiş ve denetim kaydı aynıdır.
 - `kayitlar` en çok 100 kayıt taşır. Bu iş istek içinde biter.
 - `suzgec` listeye uyan bütün kayıtları seçer. `beklenen_sayi` listedeki sayıdan farklıysa yanıt 409 `secim-degisti` olur.
@@ -1606,6 +1618,12 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 - Dosyadan içe aktarmada alan zorunludur. Önizleme seçim istemez.
 - Ortağın ve ağ liderinin formunda alan yoktur. Ortak her zaman kendi adına kaydeder.
 - Seçilen kişi kaydın sorumlusudur. `PATCH sahip_kodu` aynı alanı değiştirir. Aday fırsata dönüşünce sorumlu korunur.
+- `PATCH sahip_kodu` adayda, fırsatta, kişide ve kurumda çalışır. İstek `surum` taşır ve başka değişiklik taşımaz.
+- Temsilciyi yalnız `sorumlu_atayabilir` izni olan rol değiştirir. Kurallar `crm/devir.py` dosyasındadır.
+- Fırsatın kişisi ve kurumu da yeni temsilciye geçer. Eski temsilcinin başka açık fırsatındaki kayıt yerinde kalır.
+- Kazanılan fırsatın devri yeni hakediş müşterisi açmaz.
+- Hesabı kapalı kişiye kayıt verilmez. Backend 400 `sorumlu-gecersiz` döner.
+- Kişi ve kurum satırı temsilcinin adını `sahip_adi` alanında taşır.
 - Kaydı başkası girdiyse satış temsilcisi bildirim alır.
 
 ### Bildirim, dosya, özel alan, kullanıcı, denetim kaydı ve abonelik
@@ -2328,6 +2346,7 @@ Testler `crm/test_liste_suzgeci.py`, `crm/test_liste_ozeti.py` ve `crm/test_list
 |---|---|
 | `durum` | Görev biter ya da yeniden açılır. |
 | `ertele` | `yarin` görevi yarına, `haftaya` görevi 7 gün sonraya alır. Günü backend hesaplar. |
+| `bitis_tarihi` | Görevin günü bu gün olur. Geçmiş gün için backend 400 `gun-gecmis` döner. |
 | `alanlar` | Görevin adı, günü ve hatırlatması görev formuna göre değişir. |
 | `grup` | Pano kartı bir sütuna bırakılmıştır. |
 

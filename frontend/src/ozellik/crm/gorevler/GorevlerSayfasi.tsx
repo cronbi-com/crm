@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
@@ -14,6 +14,8 @@ import { ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
 import { Bolum } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
+import { TopluAraclar, topluIsi } from '../ortak/toplu/TopluAraclar';
+import { secilenGorev, useTopluSecim } from '../ortak/toplu/useTopluSecim';
 import { useGorunum } from '../ortak/useGorunum';
 import { GOREV_GORUNUMLERI, type GorevGorunumu } from './gorunumler';
 import { useGorevler } from './useGorevler';
@@ -33,6 +35,14 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
   const [formAcik, setFormAcik] = useState(false);
   // Görev listede tamamlanır. Tabloda tamamlama kutusu yoktur.
   const gorunum = useGorunum('/crm/gorevler', GOREV_GORUNUMLERI, false);
+  const secilebilen = useMemo(() => model.gorevler.map(secilenGorev), [model.gorevler]);
+  const toplu = useTopluSecim({
+    tur: 'gorev',
+    denetim: model.denetim,
+    gorunum: gorunum.secili,
+    kartlar: secilebilen,
+    toplam: model.toplam,
+  });
 
   /** Görünümün adı ve cümlesi. Her anahtar açık yazılır. Çeviri denetimi böyle ister. */
   function gorunumAdi(kod: GorevGorunumu): string {
@@ -149,6 +159,7 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
               : model.gruplar.flatMap((grup) => grup.gorevler)
           }
           model={model}
+          secim={toplu}
         />
       </Suspense>
     );
@@ -213,15 +224,22 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
           </p>
         ) : null
       }
-      isler={secimGorunur ? listeIsleri(t, model.denetim, gorunum.secili) : []}
+      isler={
+        secimGorunur
+          ? [...listeIsleri(t, model.denetim, gorunum.secili), ...topluIsi(t, toplu)]
+          : []
+      }
       etkinFiltre={
         secimGorunur ? (
-          <ListeEkleri
-            denetim={model.denetim}
-            gorunum={gorunum.secili}
-            // Pano açık ve tamamlanan görevleri birlikte gösterir. Oradaki sayı bu listeninki değildir.
-            toplam={gorunum.secili === 'pano' ? null : model.toplam}
-          />
+          <>
+            <ListeEkleri
+              denetim={model.denetim}
+              gorunum={gorunum.secili}
+              // Pano açık ve tamamlanan görevleri birlikte gösterir. Oradaki sayı bu listeninki değildir.
+              toplam={gorunum.secili === 'pano' ? null : model.toplam}
+            />
+            <TopluAraclar secim={toplu} denetim={model.denetim} />
+          </>
         ) : null
       }
       gorunum={

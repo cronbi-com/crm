@@ -3,6 +3,7 @@
  * Arama adrese yazılır. Sonuçları sunucu eşler.
  */
 import { act, waitFor } from '@testing-library/react';
+import { http } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { api } from '@/baglanti/api';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
@@ -12,7 +13,7 @@ import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { bekle, hookCiz } from '../test/hookCiz';
 import { useArama } from './useArama';
-import { useSonBakilan } from './useSonBakilan';
+import { useSonBakilan, useSonBakilanlarSorgusu } from './useSonBakilan';
 
 const ciz = (yol = '/crm/ara') => hookCiz(useArama, 'ortak', '/crm/ara', yol);
 
@@ -78,6 +79,46 @@ describe('useArama', () => {
     });
     const m = await bekle(ciz(), (x) => x.sonBakilanlar.length > 0);
     expect(m.sonBakilanlar[0]).toMatchObject({ turAdi: 'Aday', adres: '/crm/adaylar/ADY-0001' });
+  });
+
+  it('kayıt yazılırken okunan eski liste yeni kaydı silmez', async () => {
+    let listeyiGonder = () => {};
+    let okumayiBildir = () => {};
+    const eskiListe = new Promise<void>((coz) => (listeyiGonder = coz));
+    const okumaBasladi = new Promise<void>((coz) => (okumayiBildir = coz));
+    sunucu.use(
+      // Liste kayıt yazılmadan okunur, yanıtı yazmadan sonra gelir.
+      http.get(
+        '*/crm/son-bakilanlar',
+        async () => {
+          okumayiBildir();
+          await eskiListe;
+          return Response.json({ kayitlar: [] });
+        },
+        { once: true },
+      ),
+      http.post('*/crm/son-bakilanlar', async () => {
+        await okumaBasladi;
+        // Yanıt gelmez, istek asıl karşılayıcıya geçer.
+        return undefined;
+      }),
+    );
+    const kayit = hookCiz(
+      () => {
+        useSonBakilan('aday', 'ADY-0001');
+        return useSonBakilanlarSorgusu();
+      },
+      'ortak',
+      '/crm/ara',
+      '/crm/ara',
+    );
+    await bekle(kayit, (s) => (s.data ?? []).length === 1);
+    await act(async () => {
+      listeyiGonder();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    const son = await bekle(kayit, (s) => !s.isFetching);
+    expect(son.data).toHaveLength(1);
   });
 
   it('bulamayınca bunu söyler, tek harfte istek göndermez', async () => {

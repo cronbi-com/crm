@@ -170,3 +170,28 @@ describe('useFirsat: temel sorular, kayıp nedeni ve düzenleme', () => {
     expect(sonra.firsat?.asama).toBe('gorusme');
   });
 });
+
+describe('fırsatın devri', () => {
+  it('yetkili kullanıcı satış temsilcisini değiştirir, sunucunun hatası görünür', async () => {
+    const kayit = firsat('FRS-0002', 'sahip');
+    const m = await bekle(kayit, (x) => x.firsat !== null && x.sorumlular.length > 0);
+    act(() => m.sorumluDegistir('istoc-cozum-03'));
+    const sonra = await bekle(kayit, (x) => x.firsat?.sahip_kodu === 'istoc-cozum-03');
+    expect(sonra.sorumluSonucu).toBe('Satış temsilcisini değiştirdiniz.');
+    sunucu.use(
+      http.patch('*/api/v1/crm/firsatlar/:kod', () =>
+        HttpResponse.json({ kod: 'surum-eski', mesaj: 'Bu kayıt değişti.' }, { status: 409 }),
+      ),
+    );
+    act(() => sonra.sorumluDegistir('istoc-cozum-05'));
+    const hatali = await bekle(kayit, (x) => x.sorumluHatasi !== null);
+    expect(hatali.sorumluHatasi).toBe('Bu kayıt değişti.');
+    expect(hatali.firsat?.sahip_kodu).toBe('istoc-cozum-03');
+  });
+
+  it('satış temsilcisi seçimi görmez', async () => {
+    const m = await bekle(firsat('FRS-0002'), (x) => x.firsat !== null && x.izin.hazir);
+    expect(m.sorumlular).toEqual([]);
+    expect(m.izin.sorumluAtayabilir).toBe(false);
+  });
+});

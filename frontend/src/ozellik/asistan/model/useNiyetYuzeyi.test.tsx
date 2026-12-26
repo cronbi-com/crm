@@ -171,6 +171,63 @@ describe('useNiyetYuzeyi', () => {
     }
   });
 
+  it('kutu boşken son açılan kayıtları gösterir, seçilen türde arar', async () => {
+    const aranan: string[] = [];
+    const istek = vi.spyOn(globalThis, 'fetch').mockImplementation((girdi) => {
+      const adres = new URL(girdi instanceof Request ? girdi.url : String(girdi));
+      const kurum = { tur: 'kurum', kod: 'KRM-0001', ad: 'Akın Mobilya', aciklama: 'Bursa' };
+      const kisi = { tur: 'kisi', kod: 'KSI-0001', ad: 'Ayşe Akın', aciklama: 'Müdür' };
+      if (adres.pathname.endsWith('/crm/son-bakilanlar')) {
+        return Promise.resolve(Response.json({ kayitlar: [kurum, kisi] }));
+      }
+      aranan.push(adres.searchParams.get('tur') ?? 'hepsi');
+      return Promise.resolve(Response.json({ sonuclar: [kisi], toplam: 1, turler: [] }));
+    });
+    try {
+      const { port } = sahteAsistan();
+      const kayitAra = vi.fn(() => Promise.resolve([]));
+      asistanIleCiz(<Sonda no={testNo} />, { port: { ...port, kayitAra } });
+      const kodlar = () => vm.sonBakilanlar.map((k) => k.kimlik);
+      await waitFor(() => expect(kodlar()).toEqual(['KRM-0001', 'KSI-0001']));
+      expect(vm.kayitTuruSecilir).toBe(false);
+      act(() => vm.kipSec('ara'));
+      await waitFor(() => expect(vm.kayitTuruSecilir).toBe(true));
+      act(() => vm.kayitTuruSec('kisi'));
+      await waitFor(() => expect(kodlar()).toEqual(['KSI-0001']));
+      act(() => vm.metinDegistir('akın'));
+      await waitFor(() => expect(vm.kayitOnerileri.map((k) => k.kimlik)).toEqual(['KSI-0001']));
+      expect(kodlar()).toEqual([]);
+      expect(aranan).toEqual(['kisi']);
+      // Tür seçiliyken ortak ve ödeme gibi öteki kayıtlar aranmaz.
+      expect(kayitAra).not.toHaveBeenCalled();
+      act(() => vm.metinDegistir(''));
+      await waitFor(() => expect(kodlar()).toEqual(['KSI-0001']));
+    } finally {
+      istek.mockRestore();
+    }
+  });
+
+  it('müşteri kayıtlarını göremeyen kullanıcı tür seçimi ve son kayıt görmez', async () => {
+    const istek = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() =>
+        Promise.resolve(Response.json({ kod: 'yetki-yok', mesaj: 'Yok.' }, { status: 403 })),
+      );
+    try {
+      const { port } = sahteAsistan();
+      asistanIleCiz(<Sonda no={testNo} />, {
+        port: { ...port, kayitAra: () => Promise.resolve([]) },
+      });
+      await waitFor(() => expect(istek).toHaveBeenCalled());
+      act(() => vm.kipSec('ara'));
+      await waitFor(() => expect(vm.kip).toBe('ara'));
+      expect(vm.kayitTuruSecilir).toBe(false);
+      expect(vm.sonBakilanlar).toEqual([]);
+    } finally {
+      istek.mockRestore();
+    }
+  });
+
   it('oturum gelmeden önceki konuşma yeni oturumda görünmez', async () => {
     konusmaDeposu.oturumAyarla('baska@ornek.com|istoc|sahip');
     konusmaDeposu.kaydet({

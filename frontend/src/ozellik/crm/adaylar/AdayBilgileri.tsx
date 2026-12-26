@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HucreBaglantisi } from '@/katalog/VeriGorunumu/HucreBaglantisi';
 import { TarihMetni } from '@/katalog/TarihMetni';
 import ortak from '../ortak/crm.module.css';
 import { Bolum } from '../ortak/parcalar';
@@ -35,8 +36,9 @@ export function AdayBilgileri({
   children,
 }: {
   aday: Aday;
-  /** `tel:` ve `mailto:` bağlantıları. `null` ise değer düz yazı kalır. */
+  /** `tel:` bağlantısı. `null` ise değer düz yazı kalır. */
   telefon: string | null;
+  /** CRM'in e-posta sayfası ya da `mailto:` bağlantısı. `null` ise değer düz yazı kalır. */
   eposta: string | null;
   /** Satış temsilcisi ayrı bir seçim kutusunda duruyorsa yanlıştır. */
   temsilciGoster: boolean;
@@ -48,9 +50,9 @@ export function AdayBilgileri({
     adres === null ? (
       yazi
     ) : (
-      <a href={adres} className={stiller.baglanti}>
+      <HucreBaglantisi adres={adres} className={stiller.baglanti}>
         {yazi}
-      </a>
+      </HucreBaglantisi>
     );
   const satirlar: { kimlik?: string; etiket: string; deger: ReactNode }[] = [
     ...(aday.telefon

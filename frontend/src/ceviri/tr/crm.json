@@ -691,7 +691,8 @@
       "telefonYok": "İlgili kişi {{ad}}. Telefonu kayıtlı değil.",
       "aranmasin": "Müşteri aranmak istemiyor. Müşteriyi aramayın.",
       "arayin": "Telefonla arayın"
-    }
+    },
+    "sorumluYardimi": "Fırsatın kişisi ve kurumu da yeni temsilciye geçer. Eski temsilcinin başka açık fırsatında kullandığı kayıt yerinde kalır."
   },
   "kisiler": {
     "suzgec": {
@@ -2291,7 +2292,8 @@
       "sutun": "{{toplam}} sütunun {{gorunen}} tanesi görünüyor.",
       "kayit": "{{toplam}} kaydın {{gorunen}} tanesi görünüyor.",
       "bildirim": "{{toplam}} bildirimin {{gorunen}} tanesi görünüyor.",
-      "grup": "{{toplam}} grubun {{gorunen}} tanesi görünüyor."
+      "grup": "{{toplam}} grubun {{gorunen}} tanesi görünüyor.",
+      "olay": "{{toplam}} olayın {{gorunen}} tanesi görünüyor."
     },
     "hepsi": {
       "aday": "{{toplam}} adayın hepsi görünüyor.",
@@ -2303,7 +2305,8 @@
       "sutun": "{{toplam}} sütunun hepsi görünüyor.",
       "kayit": "{{toplam}} kaydın hepsi görünüyor.",
       "bildirim": "{{toplam}} bildirimin hepsi görünüyor.",
-      "grup": "{{toplam}} grubun hepsi görünüyor."
+      "grup": "{{toplam}} grubun hepsi görünüyor.",
+      "olay": "{{toplam}} olayın hepsi görünüyor."
     }
   },
   "duzen": {
@@ -2402,46 +2405,87 @@
     "cubuk": "Seçilen kayıtlar",
     "secildi": {
       "aday": "{{sayi}} aday seçtiniz.",
-      "firsat": "{{sayi}} fırsat seçtiniz."
+      "firsat": "{{sayi}} fırsat seçtiniz.",
+      "kisi": "{{sayi}} kişi seçtiniz.",
+      "kurum": "{{sayi}} kurum seçtiniz.",
+      "gorev": "{{sayi}} görev seçtiniz."
     },
     "secinCumlesi": "Kayıtların yanındaki kutuları işaretleyin.",
     "sinir": "Tek tek en çok {{sayi}} kayıt seçebilirsiniz.",
     "hepsiniSec": {
       "aday": "Listedeki {{sayi}} adayın hepsini seçin",
-      "firsat": "Listedeki {{sayi}} fırsatın hepsini seçin"
+      "firsat": "Listedeki {{sayi}} fırsatın hepsini seçin",
+      "kisi": "Listedeki {{sayi}} kişinin hepsini seçin",
+      "kurum": "Listedeki {{sayi}} kurumun hepsini seçin",
+      "gorev": "Listedeki {{sayi}} görevin hepsini seçin"
     },
     "birak": "Seçimi bırakın",
     "devret": "Devredin",
     "durum": "Durum seçin",
     "asama": "Aşama seçin",
+    "gun": "Günü değiştirin",
+    "tamamla": "Tamamlayın",
     "temsilci": "Yeni temsilci",
     "grup": "Durum grubu",
     "yeniDurum": "Yeni durum",
     "yeniAsama": "Yeni aşama",
+    "yeniGun": "Yeni gün",
     "kayipNedeni": "Kayıp nedeni",
-    "devretBaslik": "Adayları devredin",
+    "devretBaslik": {
+      "aday": "Adayları devredin",
+      "firsat": "Fırsatları devredin",
+      "kisi": "Kişileri devredin",
+      "kurum": "Kurumları devredin",
+      "gorev": "Görevleri devredin"
+    },
     "durumBaslik": "Adayların durumunu değiştirin",
     "asamaBaslik": "Fırsatların aşamasını değiştirin",
+    "gunBaslik": "Görevlerin gününü değiştirin",
+    "tamamlaBaslik": "Görevleri tamamlayın",
     "vazgec": "Vazgeçin",
     "onay": {
       "aday": "Bu işlem {{sayi}} adayı değiştirir. İşlem tek düğmeyle geri alınmaz.",
-      "firsat": "Bu işlem {{sayi}} fırsatı değiştirir. İşlem tek düğmeyle geri alınmaz."
+      "firsat": "Bu işlem {{sayi}} fırsatı değiştirir. İşlem tek düğmeyle geri alınmaz.",
+      "kisi": "Bu işlem {{sayi}} kişiyi değiştirir. İşlem tek düğmeyle geri alınmaz.",
+      "kurum": "Bu işlem {{sayi}} kurumu değiştirir. İşlem tek düğmeyle geri alınmaz.",
+      "gorev": "Bu işlem {{sayi}} görevi değiştirir. İşlem tek düğmeyle geri alınmaz."
+    },
+    "devirNotu": {
+      "firsat": "Fırsatın kişisi ve kurumu da yeni temsilciye geçer. Eski temsilcinin başka açık fırsatında kullandığı kayıt yerinde kalır.",
+      "kurum": "Kurumdaki kişiler eski temsilcide kalır. Kişileri “Kişilerim” sayfasından devredin.",
+      "gorev": "Görevin sorumlusu, bağlı olduğu kaydın temsilcisidir. Bu yüzden o kayıt da yeni temsilciye geçer."
     },
     "arkaPlan": "İş arka planda sürer. Bu sayfadan ayrılabilirsiniz.",
     "randevu": "Randevuyu her müşteriye ayrı verin. O durum bu listede yoktur.",
     "uygula": {
-      "devret": "{{sayi}} adayı devredin",
+      "devret": {
+        "aday": "{{sayi}} adayı devredin",
+        "firsat": "{{sayi}} fırsatı devredin",
+        "kisi": "{{sayi}} kişiyi devredin",
+        "kurum": "{{sayi}} kurumu devredin",
+        "gorev": "{{sayi}} görevi devredin"
+      },
       "durum": "{{sayi}} adayın durumunu değiştirin",
-      "asama": "{{sayi}} fırsatın aşamasını değiştirin"
+      "asama": "{{sayi}} fırsatın aşamasını değiştirin",
+      "gun": "{{sayi}} görevin gününü değiştirin",
+      "tamamla": "{{sayi}} görevi tamamlayın"
     },
     "sonuc": {
       "bolge": "Toplu işlemin sonucu",
       "suruyor": "Toplu işlem sürüyor. {{toplam}} kayıttan {{islenen}} tanesi tamam.",
       "yarim": "Toplu işlem yarıda kaldı. {{toplam}} kayıttan {{islenen}} tanesi tamam.",
       "yarimSonra": "Kalan kayıtları seçin ve işlemi yeniden başlatın.",
-      "devret": "{{sayi}} adayı devrettiniz. Yeni temsilci: {{hedef}}.",
+      "devret": {
+        "aday": "{{sayi}} adayı devrettiniz. Yeni temsilci: {{hedef}}.",
+        "firsat": "{{sayi}} fırsatı devrettiniz. Yeni temsilci: {{hedef}}.",
+        "kisi": "{{sayi}} kişiyi devrettiniz. Yeni temsilci: {{hedef}}.",
+        "kurum": "{{sayi}} kurumu devrettiniz. Yeni temsilci: {{hedef}}.",
+        "gorev": "{{sayi}} görevi devrettiniz. Yeni temsilci: {{hedef}}."
+      },
       "durum": "{{sayi}} adayın durumunu değiştirdiniz. Yeni durum: {{hedef}}.",
       "asama": "{{sayi}} fırsatın aşamasını değiştirdiniz. Yeni aşama: {{hedef}}.",
+      "gun": "{{sayi}} görevin gününü değiştirdiniz. Yeni gün: {{hedef}}.",
+      "tamamla": "{{sayi}} görevi tamamladınız.",
       "degismedi": "{{sayi}} kayıt değişmedi.",
       "neden": "{{sayi}} kayıt: {{neden}}",
       "goster": "Değişmeyen kayıtları gösterin",

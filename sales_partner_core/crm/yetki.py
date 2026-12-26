@@ -52,7 +52,7 @@ ROL_ESLEMESI = (
     (("Saha Pazarlama", "Sales User"), "ortak"),
 )
 
-IZIN_YOK = "Bu işlem için Frappe CRM izniniz yok."
+IZIN_YOK = "Bu işlemi yapma izniniz yok. Gerekirse yöneticinize haber verin."
 
 # Yazma işleri. Her yazma ucu bu adlardan birini `yazma_izni` işlevine verir.
 # "kayit" işi adayı, fırsatı, kurumu, görevi, notu ve görüşmeyi kapsar.
@@ -385,3 +385,11 @@ class Kisiler:
         ]
         self.adlari_yukle([p.kullanici for p in secilen])
         return [{"kod": p.ortak_kodu, "ad": self._adlar[p.kullanici]} for p in secilen]
+
+    def atanabilenler(self) -> list[dict]:
+        """`sorumlular` listesinin hesabı açık olanları. Kapalı hesaba yeni kayıt verilmez. Rapor eski temsilciyi de gösterir."""
+        kisiler = self.sorumlular()
+        kullanicilar = {k["kod"]: self.kullanici(k["kod"]) for k in kisiler}
+        # Sistem işi: yalnız hesabın açık olup olmadığı okunur. Yanıta çıkmaz.
+        acik = set(frappe.get_all("User", filters={"name": ("in", list(kullanicilar.values())), "enabled": 1}, pluck="name", limit=5000)) if kisiler else set()
+        return [k for k in kisiler if kullanicilar[k["kod"]] in acik]

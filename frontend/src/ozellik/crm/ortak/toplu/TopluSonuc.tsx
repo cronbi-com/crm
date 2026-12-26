@@ -3,7 +3,9 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { sayi } from '@/uygulama/bicim';
+import { kayitAdresi } from '../GorevListesi';
 import { hataMesaji } from '../model';
+import { sonucCumlesi } from './islemler';
 import { suruyorMu, useTopluIslemIzle, useTopluKapat, type TopluIslem } from './sorgular';
 import stiller from './toplu.module.css';
 
@@ -19,8 +21,7 @@ export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
   const listeKimligi = useId();
   const suruyor = suruyorMu(is);
   const ilerleme = { toplam: sayi(is.toplam), islenen: sayi(is.islenen) };
-  const yapilan = { sayi: sayi(is.yapilan), hedef: is.hedef };
-  const adres = is.kayit_turu === 'aday' ? '/crm/adaylar' : '/crm/firsatlar';
+  const { kayit_turu: tur } = is;
 
   return (
     <section className={stiller.sonuc} aria-label={t('crm:topluIslem.sonuc.bolge')}>
@@ -38,13 +39,7 @@ export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
           </>
         ) : null}
         {!suruyor && is.yapilan > 0 ? (
-          <p className={stiller.sayi}>
-            {is.islem === 'devret'
-              ? t('crm:topluIslem.sonuc.devret', yapilan)
-              : is.islem === 'durum'
-                ? t('crm:topluIslem.sonuc.durum', yapilan)
-                : t('crm:topluIslem.sonuc.asama', yapilan)}
-          </p>
+          <p className={stiller.sayi}>{sonucCumlesi(t, is, sayi(is.yapilan))}</p>
         ) : null}
         {!suruyor && is.degismeyen > 0 ? (
           <p>{t('crm:topluIslem.sonuc.degismedi', { sayi: sayi(is.degismeyen) })}</p>
@@ -83,10 +78,11 @@ export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
           <ul className={stiller.kayitlar}>
             {is.degismeyenler.map(({ kod, ad, neden }) => (
               <li key={kod}>
-                {ad === null ? (
-                  <span>{kod}</span>
+                {/* Görevin kendi sayfası yoktur. Adı düz yazıdır. */}
+                {ad === null || tur === 'gorev' ? (
+                  <span>{ad ?? kod}</span>
                 ) : (
-                  <Link to={`${adres}/${kod}`} className={stiller.baglanti}>
+                  <Link to={kayitAdresi(tur, kod)} className={stiller.baglanti}>
                     {ad}
                   </Link>
                 )}
