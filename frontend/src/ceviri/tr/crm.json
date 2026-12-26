@@ -4,6 +4,10 @@
       "baslik": "Adaylarım",
       "soru": "Bugün hangi adayla ilgilenmeliyim?"
     },
+    "crm-hizli-kayit": {
+      "baslik": "Hızlı kayıt",
+      "soru": "Müşteriyi hızla nasıl kaydederim?"
+    },
     "crm-aday": {
       "baslik": "Aday",
       "soru": "Bu adayla sıradaki işim ne?"

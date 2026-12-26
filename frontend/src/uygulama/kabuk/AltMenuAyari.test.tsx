@@ -25,9 +25,15 @@ function ciz(genislik: number) {
 
 async function sekmeler() {
   const nav = await screen.findByRole('navigation', { name: 'Ana sekmeler', hidden: true });
-  return within(nav)
-    .getAllByRole('listitem', { hidden: true })
-    .map((o) => o.textContent.replace(/\d+\+?$/, ''));
+  return (
+    within(nav)
+      .getAllByRole('listitem', { hidden: true })
+      // Ortadaki "+" düğmesi sekme değildir. Hızlı kaydı açar.
+      .filter(
+        (o) => !within(o).queryByRole('link', { name: 'Yeni müşteri kaydedin', hidden: true }),
+      )
+      .map((o) => o.textContent.replace(/\d+\+?$/, ''))
+  );
 }
 
 async function ayariAc(kullanici: ReturnType<typeof userEvent.setup>) {

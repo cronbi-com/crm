@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { adresEtkinMi } from '@/baglanti/kip';
 import { DisaAktar } from '../ortak/DisaAktar';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
@@ -191,7 +192,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
         suzgecGorunur && izin.yazabilir
           ? {
               etiket: t('crm:yeniAday.ekle'),
-              tikla: () => void gezin({ to: '/crm/adaylar/yeni' }),
+              tikla: () => void gezin({ to: CRM_KIPI ? '/crm/adaylar/yeni' : '/crm/hizli-kayit' }),
               ikincil: eylemIkincil,
             }
           : null

@@ -1,3 +1,3 @@
 export { TelefonGirisi } from './TelefonGirisi';
 export type { TelefonGirisiOzellikleri } from './TelefonGirisi';
-export { telefonSorunu } from './numara';
+export { ayir, bicimle, birlestir, CEP_BICIMI, rakamlar, telefonSorunu } from './numara';
