@@ -1,13 +1,10 @@
-import {
-  CheckCircleOutlined,
-  CheckOutlined,
-  CloseCircleOutlined,
-  PhoneOutlined,
-} from '@ant-design/icons';
+import { CheckOutlined } from '@ant-design/icons';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
-import { IkincilDugme } from '@/katalog/IkincilDugme';
+import type { Eylem } from '@/katalog/EylemSatiri';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
+import { CheckCircleIcon, FileTextIcon, PhoneIcon, XCircleIcon } from '@/tasarim/simge';
 import { SabitAnaEylem } from '../ortak/altCubuk/AltEylemCubugu';
 import ortak from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
@@ -16,25 +13,18 @@ import type { AsamaKodu, Firsat } from '../sorgular';
 import stiller from './FirsatKarari.module.css';
 import type { FirsatModeli } from './useFirsat';
 
-/** İlgili kişi ve arama düğmesi. Müşteri "Aramayın" dediyse düğme yerine cümle yazar. */
+/** İlgili kişi ve telefonu. Müşteri "Aramayın" dediyse bunu da yazar. */
 function IlgiliKisi({ model }: { model: FirsatModeli }) {
   const { t } = useTranslation();
   const kisi = model.ilgiliKisi;
   if (!kisi) return null;
   return (
-    <div className={stiller.kisi} data-bolum="ilgili-kisi">
-      <p className={ortak.cumle}>
-        {kisi.telefon
-          ? t('crm:firsat.kisi.telefon', { ad: kisi.ad, telefon: kisi.telefon })
-          : t('crm:firsat.kisi.telefonYok', { ad: kisi.ad })}
-        {kisi.aranmasin ? ` ${t('crm:firsat.kisi.aranmasin')}` : null}
-      </p>
-      {kisi.arama ? (
-        <IkincilDugme href={kisi.arama} icon={<PhoneOutlined aria-hidden="true" />}>
-          {t('crm:firsat.kisi.arayin')}
-        </IkincilDugme>
-      ) : null}
-    </div>
+    <p className={ortak.cumle} data-bolum="ilgili-kisi">
+      {kisi.telefon
+        ? t('crm:firsat.kisi.telefon', { ad: kisi.ad, telefon: kisi.telefon })
+        : t('crm:firsat.kisi.telefonYok', { ad: kisi.ad })}
+      {kisi.aranmasin ? ` ${t('crm:firsat.kisi.aranmasin')}` : null}
+    </p>
   );
 }
 
@@ -63,10 +53,90 @@ function AsamaCubugu({ model }: { model: FirsatModeli }) {
   );
 }
 
+/** Sıradaki aşamaya geçiren ana düğme. Telefonda alt çubuktadır. */
+function SonrakiAsama({ model }: { model: FirsatModeli }) {
+  const { t } = useTranslation();
+  const { sonrakiAsama } = model;
+  if (!sonrakiAsama) return null;
+  const kazanma = sonrakiAsama.kod === 'kazanildi';
+  return (
+    <SabitAnaEylem>
+      <AnaDugme
+        loading={model.asamaBekliyor}
+        icon={kazanma ? <CheckCircleIcon aria-hidden size="1.25em" /> : undefined}
+        onClick={() => model.asamaDegistir(sonrakiAsama.kod as AsamaKodu)}
+      >
+        {kazanma
+          ? t('crm:firsat.kazanildiYapin')
+          : t('crm:firsat.sonraki', { asama: sonrakiAsama.ad })}
+      </AnaDugme>
+    </SabitAnaEylem>
+  );
+}
+
 /**
- * Fırsatın üst kartındaki kararlar: ilgili kişiyi arama, aşama ve satışın sonucu.
- * Ekranın tek ana düğmesi sıradaki aşamadır. Sıradaki aşama "Kazanıldı" ise o düğme ikinci kez çizilmez.
+ * Fırsatın üst kartındaki eylemler: arama, teklif ve satışın sonucu.
+ * Ekranın tek ana düğmesi sıradaki aşamadır. Sıradaki aşama "Kazanıldı" ise o eylem ikinci kez çizilmez.
  */
+export function useFirsatEylemleri({
+  model,
+  firsat,
+  kayipSor,
+  teklifHazirla,
+}: {
+  model: FirsatModeli;
+  firsat: Firsat;
+  /** Kayıp nedenini soran çekmeceyi açar. Neden seçilmeden fırsat kaybedilmez. */
+  kayipSor: () => void;
+  /** Teklif aşamasında teklif sayfasını açar. */
+  teklifHazirla: (() => void) | null;
+}): { ana: ReactNode; eylemler: Eylem[] } {
+  const { t } = useTranslation();
+  const yazar = model.izin.yazabilir;
+  const arama = model.ilgiliKisi?.arama ?? null;
+  const eylemler: Eylem[] = [];
+  if (arama) {
+    eylemler.push({
+      kimlik: 'ara',
+      etiket: t('crm:firsat.kisi.arayin'),
+      kisaEtiket: t('crm:kart.arayin'),
+      simge: <PhoneIcon aria-hidden size="1.25em" />,
+      adres: arama,
+    });
+  }
+  if (yazar && teklifHazirla) {
+    eylemler.push({
+      kimlik: 'teklif',
+      etiket: t('crm:teklif.hazirla'),
+      kisaEtiket: t('crm:kayit.teklif'),
+      simge: <FileTextIcon aria-hidden size="1.25em" />,
+      tiklandi: teklifHazirla,
+    });
+  }
+  if (yazar && firsat.acik) {
+    if (model.sonrakiAsama?.kod !== 'kazanildi') {
+      eylemler.push({
+        kimlik: 'kazanildi',
+        etiket: t('crm:firsat.kazanildiYapin'),
+        kisaEtiket: t('crm:kayit.kazanildi'),
+        simge: <CheckCircleIcon aria-hidden size="1.25em" />,
+        tiklandi: () => model.asamaDegistir('kazanildi'),
+        kapali: model.asamaBekliyor,
+      });
+    }
+    eylemler.push({
+      kimlik: 'kaybedildi',
+      etiket: t('crm:firsat.kaybedildiYapin'),
+      kisaEtiket: t('crm:kayit.kaybedildi'),
+      simge: <XCircleIcon aria-hidden size="1.25em" />,
+      tiklandi: kayipSor,
+      kapali: model.asamaBekliyor,
+    });
+  }
+  return { ana: yazar && firsat.acik ? <SonrakiAsama model={model} /> : null, eylemler };
+}
+
+/** Fırsatın üst kartındaki aşama bilgisi: ilgili kişi, aşama çubuğu ve aşama seçimi. */
 export function FirsatKarari({
   model,
   firsat,
@@ -74,71 +144,30 @@ export function FirsatKarari({
 }: {
   model: FirsatModeli;
   firsat: Firsat;
-  /** Kayıp nedenini soran çekmeceyi açar. Neden seçilmeden fırsat kaybedilmez. */
   kayipSor: () => void;
 }) {
   const { t } = useTranslation();
-  const { sonrakiAsama } = model;
-  const kazanmaSirada = sonrakiAsama?.kod === 'kazanildi';
   return (
     <div className={stiller.karar}>
-      <IlgiliKisi model={model} />
       {firsat.acik ? <AsamaCubugu model={model} /> : null}
-      {/* Yazamayan kullanıcı aşamaları okur. Düğmeler ve seçim kutusu çizilmez. */}
+      <IlgiliKisi model={model} />
+      {/* Yazamayan kullanıcı aşamaları okur. Seçim kutusu çizilmez. */}
       {model.izin.yazabilir ? (
-        <>
-          {firsat.acik ? (
-            <div className={ortak.eylemler}>
-              {sonrakiAsama ? (
-                <SabitAnaEylem>
-                  <AnaDugme
-                    loading={model.asamaBekliyor}
-                    icon={kazanmaSirada ? <CheckCircleOutlined aria-hidden="true" /> : undefined}
-                    onClick={() => model.asamaDegistir(sonrakiAsama.kod as AsamaKodu)}
-                  >
-                    {kazanmaSirada
-                      ? t('crm:firsat.kazanildiYapin')
-                      : t('crm:firsat.sonraki', { asama: sonrakiAsama.ad })}
-                  </AnaDugme>
-                </SabitAnaEylem>
-              ) : null}
-              {kazanmaSirada ? null : (
-                <IkincilDugme
-                  disabled={model.asamaBekliyor}
-                  icon={<CheckCircleOutlined aria-hidden="true" />}
-                  onClick={() => model.asamaDegistir('kazanildi')}
-                >
-                  {t('crm:firsat.kazanildiYapin')}
-                </IkincilDugme>
-              )}
-              <IkincilDugme
-                disabled={model.asamaBekliyor}
-                icon={<CloseCircleOutlined aria-hidden="true" />}
-                onClick={kayipSor}
-              >
-                {t('crm:firsat.kaybedildiYapin')}
-              </IkincilDugme>
-            </div>
-          ) : null}
-          {/* Satır kutuyu içeriği kadar geniş tutar. Kutu masaüstünde bütün kartı kaplamaz. */}
-          <div className={ortak.eylemler}>
-            <div className={ortak.asamaSecimi}>
-              <MarkaliSecim
-                etiket={t('crm:firsat.asamaEtiketi')}
-                value={firsat.asama}
-                disabled={model.asamaBekliyor}
-                onChange={(deger) => {
-                  const secilen = model.asamaSecenekleri.find((s) => s.value === deger);
-                  if (!secilen) return;
-                  // Kaybedilen fırsatın nedeni sorulur. Neden seçilmeden aşama değişmez.
-                  if (secilen.value === 'kaybedildi') kayipSor();
-                  else model.asamaDegistir(secilen.value);
-                }}
-                options={model.asamaSecenekleri}
-              />
-            </div>
-          </div>
-        </>
+        <div className={ortak.asamaSecimi}>
+          <MarkaliSecim
+            etiket={t('crm:firsat.asamaEtiketi')}
+            value={firsat.asama}
+            disabled={model.asamaBekliyor}
+            onChange={(deger) => {
+              const secilen = model.asamaSecenekleri.find((s) => s.value === deger);
+              if (!secilen) return;
+              // Kaybedilen fırsatın nedeni sorulur. Neden seçilmeden aşama değişmez.
+              if (secilen.value === 'kaybedildi') kayipSor();
+              else model.asamaDegistir(secilen.value);
+            }}
+            options={model.asamaSecenekleri}
+          />
+        </div>
       ) : null}
       {/* Not ve görev yazabilen kullanıcı fırsatı neden değiştiremediğini burada okur. */}
       {model.izin.saltOkur && model.gorevIslemi.yazabilir ? (

@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCihazEsitleme } from '@/baglanti/anlikBildirim';
 import { OTURUM_SORGU_ANAHTARI, useOturum } from '@/baglanti/oturum';
+import { useSahaEsitleme } from '@/baglanti/saha';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { hakedisEkraniKapaliMi } from '@/ozellik/giris/rolGezinmesi';
@@ -13,6 +14,7 @@ import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { KapsamSaglayici } from '@/uygulama/hooks/useKapsam';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { SahaSeridi } from '@/uygulama/kabuk/SahaSeridi';
 import { CekinceYenile } from '@/uygulama/kabuk/CekinceYenile';
 import { useModulBaglami } from './baglam';
 import stiller from './ModulKoku.module.css';
@@ -73,6 +75,8 @@ function OturumKapisi({ children }: { children: ReactNode }) {
   const { oturum, yukleniyor, hata } = useOturum();
   const { oturumKapaninca } = useModulBaglami();
   const kapali = !yukleniyor && !hata && !oturum;
+  // Hızlı kayıtta yazılanlar bu cihazda bekleyebilir. Bağlantı gelince buradan gider.
+  useSahaEsitleme();
 
   useEffect(() => {
     if (kapali) oturumKapaninca?.();
@@ -144,6 +148,7 @@ export function ModulKoku() {
       <div className={stiller.icerik}>
         <OturumKapisi>
           <CihazEsitleyici />
+          <SahaSeridi />
           <CekinceYenile />
           <RolKapisi kimlik={kimlik}>
             <Outlet />

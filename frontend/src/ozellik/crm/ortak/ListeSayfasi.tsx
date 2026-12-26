@@ -15,6 +15,8 @@ import type { DisaAktarilanListe } from '../sorgular';
 import { FiltreBos, FiltreHatasi } from './liste/FiltreDurumlari';
 import { filtreUygulanirMi, ListeEkleri, listeIsleri } from './liste/ListeEkleri';
 import type { ListeDenetimi } from './liste/useListeDenetimi';
+import { TopluAraclar, topluIsi } from './toplu/TopluAraclar';
+import type { TopluSecim } from './toplu/useTopluSecim';
 import { useIzinler } from './useIzinler';
 
 /** Listenin görünüm seçimi. `icerik` boşsa kart listesi çizilir. */
@@ -74,6 +76,7 @@ export function ListeSayfasi({
   yeniKayit,
   iceAktar,
   gorunum,
+  secim,
   children,
 }: {
   model: ListeModeli;
@@ -92,6 +95,8 @@ export function ListeSayfasi({
   iceAktar?: { adres: string; etiket: string };
   /** Verilirse liste birden çok görünümle açılır. Görünüm adreste durur. */
   gorunum?: ListeGorunumu;
+  /** Çoklu seçim. Seçilen kayıtlar birlikte değişir. */
+  secim: TopluSecim;
   /** Kart listesi. Liste sayfa sayfa açılır: `KartListesi` parçasıdır. */
   children: ReactNode;
 }) {
@@ -172,10 +177,15 @@ export function ListeSayfasi({
             }
           : null
       }
-      isler={suzgecGorunur ? listeIsleri(t, model.denetim, gorunumKodu) : []}
+      isler={
+        suzgecGorunur ? [...listeIsleri(t, model.denetim, gorunumKodu), ...topluIsi(t, secim)] : []
+      }
       etkinFiltre={
         suzgecGorunur ? (
-          <ListeEkleri denetim={model.denetim} gorunum={gorunumKodu} toplam={model.toplam} />
+          <>
+            <ListeEkleri denetim={model.denetim} gorunum={gorunumKodu} toplam={model.toplam} />
+            <TopluAraclar secim={secim} denetim={model.denetim} />
+          </>
         ) : null
       }
       gorunum={suzgecGorunur && !model.aramadaYok ? (gorunum ?? null) : null}

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HucreBaglantisi } from '@/katalog/VeriGorunumu/HucreBaglantisi';
 import { TarihMetni } from '@/katalog/TarihMetni';
 import ortak from '../ortak/crm.module.css';
 import { Bolum } from '../ortak/parcalar';
@@ -35,8 +36,9 @@ export function AdayBilgileri({
   children,
 }: {
   aday: Aday;
-  /** `tel:` ve `mailto:` bağlantıları. `null` ise değer düz yazı kalır. */
+  /** `tel:` bağlantısı. `null` ise değer düz yazı kalır. */
   telefon: string | null;
+  /** CRM'in e-posta sayfası ya da `mailto:` bağlantısı. `null` ise değer düz yazı kalır. */
   eposta: string | null;
   /** Satış temsilcisi ayrı bir seçim kutusunda duruyorsa yanlıştır. */
   temsilciGoster: boolean;
@@ -48,15 +50,17 @@ export function AdayBilgileri({
     adres === null ? (
       yazi
     ) : (
-      <a href={adres} className={stiller.baglanti}>
+      <HucreBaglantisi adres={adres} className={stiller.baglanti}>
         {yazi}
-      </a>
+      </HucreBaglantisi>
     );
   const satirlar: { kimlik?: string; etiket: string; deger: ReactNode }[] = [
     ...(aday.telefon
       ? [{ etiket: t('crm:alan.telefon'), deger: bagla(telefon, aday.telefon) }]
       : []),
+    ...(aday.unvan ? [{ etiket: t('saha:kart.unvan'), deger: aday.unvan }] : []),
     ...(aday.eposta ? [{ etiket: t('crm:alan.eposta'), deger: bagla(eposta, aday.eposta) }] : []),
+    ...(aday.sehir ? [{ etiket: t('saha:kart.sehir'), deger: aday.sehir }] : []),
     ...(temsilciGoster ? [{ etiket: t('crm:alan.sorumlu'), deger: aday.sahip_adi }] : []),
     { etiket: t('crm:aday.bilgi.kaynak'), deger: kaynakAdi(t, aday.kaynak) },
     { etiket: t('crm:alan.kayit'), deger: <TarihMetni deger={aday.kayit_tarihi} /> },

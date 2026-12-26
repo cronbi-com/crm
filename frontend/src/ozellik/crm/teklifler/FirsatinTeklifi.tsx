@@ -1,22 +1,18 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
-import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import stiller from '../ortak/crm.module.css';
 import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
-import { useFirsatIzinleri } from '../ortak/useIzinler';
 import { useTekliflerSorgusu } from '../sorgular';
 
 /**
- * "Teklif" aşamasındaki fırsatın üst kartında duran bölüm: en yeni teklif ve "Teklif hazırlayın" düğmesi.
- * Kartın ana düğmesi sıradaki aşamadır. Bu yüzden buradaki düğme ikincildir.
+ * "Teklif" aşamasındaki fırsatın üst kartında duran bölüm: en yeni teklif.
+ * "Teklif hazırlayın" eylemi kartın eylem satırındadır.
  */
 export function FirsatinTeklifi({ firsatKodu }: { firsatKodu: string }) {
   const { t } = useTranslation();
-  const gezin = useNavigate();
   const sorgu = useTekliflerSorgusu(firsatKodu);
-  const izin = useFirsatIzinleri();
   return (
     <div className={stiller.cumleler} data-bolum="firsatin-teklifi">
       <h3 className={stiller.kartAdi}>{t('crm:teklif.sonTeklif')}</h3>
@@ -41,13 +37,6 @@ export function FirsatinTeklifi({ firsatKodu }: { firsatKodu: string }) {
           )
         }
       </SorguDurumu>
-      {izin.yazabilir ? (
-        <div className={stiller.eylemler}>
-          <IkincilDugme onClick={() => void gezin({ to: `/crm/firsatlar/${firsatKodu}/teklif` })}>
-            {t('crm:teklif.hazirla')}
-          </IkincilDugme>
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -425,6 +425,25 @@ paths:
         "200": {description: Öneriler, content: {application/json: {schema: {$ref: "#/components/schemas/YzSiradakiAdim"}}}}
         "401": {$ref: "#/components/responses/OturumYok"}
         "404": {description: "Kod: kayit-yok"}
+  /yapay-zeka/kartvizit:
+    post:
+      summary: Kartvizit fotoğrafını okur. Kayıt açmaz ve fotoğrafı saklamaz. Tam sözleşme `frontend/api` klasöründedir.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [foto]
+              additionalProperties: false
+              properties:
+                foto: {type: string, contentEncoding: base64, description: "JPEG, PNG ya da WEBP. En çok 4 MB."}
+      responses:
+        "200": {description: "Karttan okunan alanlar. Okunamadıysa `okundu` yanlıştır."}
+        "400": {description: "Kodlar: foto-gecersiz, foto-buyuk"}
+        "401": {$ref: "#/components/responses/OturumYok"}
+        "403": {description: "Kod: salt-okur"}
+        "429": {description: "Kod: cok-istek"}
   /yapay-zeka/suzgec:
     post:
       summary: Düz cümleyi ekranın süzgeç nesnesine çevirir. Sonuç şemayla denetlenir. SQL dönmez.
@@ -686,7 +705,7 @@ components:
       required: [ozellik, ozellik_adi, kayit_turu, kaynak, neden_kodu, girdi_belirtec, cikti_belirtec]
       additionalProperties: false
       properties:
-        ozellik: {type: string, enum: [aciklama, ozet, alan-onerisi, form-onerisi, taslak, siradaki-adim, akilli-suzgec, rapor-anlatisi, belge-cozumleme]}
+        ozellik: {type: string, enum: [aciklama, ozet, alan-onerisi, form-onerisi, taslak, siradaki-adim, akilli-suzgec, rapor-anlatisi, kartvizit, belge-cozumleme]}
         ozellik_adi: {type: string, description: "Özelliğin ekranda yazan adı. Örnek: Açıklama."}
         kayit_turu:
           type: [string, "null"]

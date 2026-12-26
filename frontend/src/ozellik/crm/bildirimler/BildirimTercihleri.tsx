@@ -1,6 +1,7 @@
 import { Checkbox } from 'antd';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -71,11 +72,11 @@ export function BildirimTercihleri() {
         <p role="status" className={ortak.cumle}>
           {model.cihazGerekli ? t('crm:bildirim.tercih.cihazGerekli') : ''}
         </p>
-        <div className={ortak.eylemler}>
+        <EylemSatiri>
           <IkincilDugme disabled={!model.degisti} loading={model.bekliyor} onClick={model.kaydet}>
             {t('crm:bildirim.tercih.kaydet')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
         <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
       </>
     );

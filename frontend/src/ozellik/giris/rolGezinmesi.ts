@@ -21,6 +21,7 @@ const GENEL = ['yardim', 'asistan', 'sohbet'] as const;
 const CRM = [
   'crm-adaylar',
   'crm-aday-yeni',
+  'crm-hizli-kayit',
   'crm-aday-ice-aktar',
   'crm-aday',
   'crm-firsatlar',

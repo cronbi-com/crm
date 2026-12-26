@@ -52,7 +52,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, ayni_anda_yazmaya_izin_
 from sales_partner_core.bicim import _tr_bicim, _yuvarla, gun_metni, kurussuz_tutar_metni
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm import teklif_belgesi as belge_sablonu
-from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari, eposta_ekleri, eposta_sonucu, randevu
+from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari, eposta_ekleri, eposta_sonucu, posta_sunucusu, randevu
 from sales_partner_core.crm.depo import Depo, zaman_metni  # noqa: F401 - `destek.py` zamanı buradan okur
 from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
@@ -362,6 +362,10 @@ def ayarlari_yaz(b: Baglam, govde) -> dict:
     belge = ayar_belgesi(b.proje, kilitle=True)
     if govde.get("surum") != surum(belge):
         raise surum_eski()
+    if "posta_sunuculari" in sema["properties"]:
+        gelen["posta_sunuculari"], mesaj = posta_sunucusu.ayari_denetle(gelen.get("posta_sunuculari"), belge.get("posta_sunuculari"))
+        if mesaj:
+            raise alan_hatasi(mesaj)
     for ad in sema["properties"]:
         if ad not in GIZLI_ALANLAR:
             belge.set(ad, gelen.get(ad))

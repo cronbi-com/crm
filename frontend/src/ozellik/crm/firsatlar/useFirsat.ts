@@ -22,6 +22,7 @@ import { useFirsatIzinleri } from '../ortak/useIzinler';
 import {
   useFirsatGuncelle,
   useFirsatSorgusu,
+  useSorumlularSorgusu,
   type Asama,
   type AsamaKodu,
   type Firsat,
@@ -67,6 +68,10 @@ export function useFirsat(kod: string) {
   const izin = useFirsatIzinleri();
   const [asamaSonucu, setAsamaSonucu] = useState<string | null>(null);
   const [asamaHatasi, setAsamaHatasi] = useState<string | null>(null);
+  // Satış temsilcisini kimin değiştirebildiğini sunucu söyler. Rol adına bakılmaz.
+  const sorumlular = useSorumlularSorgusu(izin.sorumluAtayabilir && gecerli);
+  const [sorumluSonucu, setSorumluSonucu] = useState<string | null>(null);
+  const [sorumluHatasi, setSorumluHatasi] = useState<string | null>(null);
 
   const ayrinti = sorgu.data;
   const firsat = ayrinti?.firsat ?? null;
@@ -99,6 +104,21 @@ export function useFirsat(kod: string) {
     });
     setAsamaHatasi(null);
     setAsamaSonucu(t('crm:firsat.asamaDegisti', { asama: yeni.firsat.asama_adi }));
+  }
+
+  /** Fırsatı başka satış temsilcisine devreder. İzni ve sürümü sunucu yine denetler. */
+  function sorumluDegistir(sahipKodu: string) {
+    if (!firsat || guncelle.isPending || sahipKodu === firsat.sahip_kodu) return;
+    if (!izin.sorumluAtayabilir) return;
+    setSorumluSonucu(null);
+    setSorumluHatasi(null);
+    guncelle.mutate(
+      { sahip_kodu: sahipKodu, surum: firsat.surum },
+      {
+        onSuccess: () => setSorumluSonucu(t('crm:aday.sorumluDegisti')),
+        onError: (hata) => setSorumluHatasi(hataMesaji(hata) ?? t('crm:durum.islemHatasi')),
+      },
+    );
   }
 
   /** Tutarı, beklenen kapanış gününü ve ihtiyacı değiştirir. */
@@ -140,6 +160,10 @@ export function useFirsat(kod: string) {
     hareketler: ayrinti?.hareketler ?? [],
     oneriler: ayrinti?.oneriler ?? [],
     asamaDegistir,
+    sorumlular: sorumlular.data ?? [],
+    sorumluDegistir,
+    sorumluSonucu,
+    sorumluHatasi,
     kaybet,
     duzenle,
     asamaBekliyor: guncelle.isPending,

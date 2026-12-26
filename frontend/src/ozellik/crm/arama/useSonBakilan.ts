@@ -31,8 +31,11 @@ export function useSonBakilan(tur: AramaTuru, kod: string): void {
     if (!gecerliKodMu(kod)) return;
     api
       .POST('/crm/son-bakilanlar', { body: { kayit_turu: tur, kayit_kodu: kod } })
-      .then(({ data }) => {
-        if (data) istemci.setQueryData(sorguAnahtari.crmSonBakilanlar(), data.kayitlar);
+      .then(async ({ data }) => {
+        if (!data) return;
+        // Ctrl+K penceresi listeyi aynı anda okuyabilir. O eski yanıt yeni listeyi ezmesin.
+        await istemci.cancelQueries({ queryKey: sorguAnahtari.crmSonBakilanlar() });
+        istemci.setQueryData(sorguAnahtari.crmSonBakilanlar(), data.kayitlar);
       })
       // Kayıt silinmiş ya da bağlantı kopmuş olabilir. Kayıt sayfası bunu kendisi söyler.
       .catch(() => undefined);

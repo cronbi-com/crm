@@ -204,13 +204,29 @@ class TestYazma(DestekTesti):
         self.assertEqual(self.ayrinti(yol, "aday", self.destek2)["surum"], kayit["surum"])
         # Aynı istek operasyonda çalışır. Red rolden gelir, gövdeden gelmez.
         self.assertEqual(self.istek("operasyon.segika@ornek.test", "PATCH", yol, govde)[0], 200)
-        self.olmaz("POST", "crm/toplu-islemler", self.toplu("aday", "devret", kisi), kod="yetki-yok")
+        for tur in ("aday", "kisi", "kurum"):
+            self.olmaz("POST", "crm/toplu-islemler", self.toplu(tur, "devret", kisi), kod="yetki-yok")
+        self.olmaz("POST", "crm/toplu-islemler", self.toplu("firsat", "devret", kisi), kod="salt-okur")
+        for tur, yol in (("kisi", "crm/kisiler"), ("kurum", "crm/kurumlar")):
+            self.olmaz("PATCH", f"{yol}/{self.kodlar[tur]}", {"sahip_kodu": kisi["sahip_kodu"], "surum": "x"}, kod="yetki-yok")
         # Olumlu satır: adayların durumu topluca değişir. İzin hatası gelmez.
         durum, yanit = self.istek(self.destek2, "POST", "crm/toplu-islemler", self.toplu("aday", "durum", {}))
         self.assertEqual(durum, 400, metin(yanit))
 
     def toplu(self, tur: str, islem: str, degerler: dict) -> dict:
         return {"kayit_turu": tur, "islem": islem, "degerler": degerler, "kayitlar": [{"kod": self.kodlar[tur], "surum": "x"}]}
+
+    def test_hizli_not_yazilir_ve_geri_alinir_ortak_kutu_kapali(self):
+        govde = {"kayit_turu": "aday", "kayit_kodu": self.kodlar["aday"], "metin": "Müşteri aradı."}
+        durum, yeni = self.istek(self.destek2, "POST", "crm/notlar", govde)
+        self.assertEqual(durum, 201, metin(yeni))
+        kod = yeni["kod"] if "kod" in yeni else yeni["not"]["kod"]
+        self.assertEqual(self.istek(self.destek2, "DELETE", f"crm/notlar/{kod}")[0], 204)
+        self.olur("GET", "crm/hizli-kayit")
+        # Kişi kendi posta kutusunu bağlayabilir. Projenin ortak kutusu bir ayardır ve bu role kapalıdır.
+        self.assertEqual([k["tur"] for k in self.olur("GET", "crm/posta-kutusu")["kutular"]], ["kisisel"])
+        self.olmaz("POST", "crm/posta-kutusu/ortak", {"adres": "destek@ornek.test", "parola": "x"}, kod="yetki-yok")
+        self.olmaz("DELETE", "crm/posta-kutusu/ortak", kod="yetki-yok")
 
     def test_firsat_yalniz_okunur(self):
         aday = self.ayrinti(f"crm/adaylar/{self.kodlar['aday']}", "aday", self.destek2)

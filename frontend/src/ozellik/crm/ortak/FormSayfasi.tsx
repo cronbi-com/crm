@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { IKINCI_GONDER_OZNITELIGI, jsonSemaMi, SemaForm } from '@/katalog/semaForm';
@@ -119,7 +120,7 @@ export function FormSayfasi({
     );
   } else {
     govde = (
-      <section className={stiller.yuzey} aria-label={baslik}>
+      <section className={`${stiller.yuzey} ${stiller.formYuzeyi}`} aria-label={baslik}>
         <SemaForm
           key={formSirasi}
           sema={sema}
@@ -140,6 +141,18 @@ export function FormSayfasi({
           formKimligi={formKimligi}
           gonderYeri={cubukta || sonda ? 'disari' : 'form'}
         />
+        {/* Çubukta tek düğme vardır. İkinci düğme telefonda formun sonundadır. */}
+        {cubukta && ikinciGonder ? (
+          <IkincilDugme
+            block
+            htmlType="submit"
+            form={formKimligi}
+            disabled={bekliyor || mesgul}
+            {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}
+          >
+            {ikinciGonder.etiket}
+          </IkincilDugme>
+        ) : null}
       </section>
     );
   }
@@ -159,7 +172,7 @@ export function FormSayfasi({
               <div className={stiller.cumleler}>
                 {hata ? hataSatiri : null}
                 {gonderOncesi}
-                <div className={stiller.eylemler}>{disDugme}</div>
+                <EylemSatiri>{disDugme}</EylemSatiri>
               </div>
             ) : null}
           </div>
@@ -174,16 +187,6 @@ export function FormSayfasi({
                   {disDugme}
                 </CubukSatiri>
               )}
-              {ikinciGonder ? (
-                <IkincilDugme
-                  htmlType="submit"
-                  form={formKimligi}
-                  disabled={bekliyor || mesgul}
-                  {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}
-                >
-                  {ikinciGonder.etiket}
-                </IkincilDugme>
-              ) : null}
             </SabitAnaEylem>
           ) : null}
         </>

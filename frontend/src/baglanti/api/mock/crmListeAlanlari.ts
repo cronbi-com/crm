@@ -83,6 +83,7 @@ const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
     ['telefon', 'Telefon', 'metin', null, true],
     ['eposta', 'E-posta', 'metin', null, true],
     ['acik_firsat_sayisi', 'Açık fırsat sayısı', 'sayi', null, true],
+    ['sahip_adi', 'Sorumlu', 'secim', SATIRDAN, false],
   ],
   kurum: [
     ['ad', 'Kurum', 'metin', null, true],
@@ -92,6 +93,7 @@ const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
     ['acik_firsat_sayisi', 'Açık fırsat sayısı', 'sayi', null, true],
     ['acik_firsat_tutari', 'Açık fırsat tutarı', 'tutar', null, true],
     ['ust_kurum_adi', 'Üst kurum', 'metin', null, false],
+    ['sahip_adi', 'Sorumlu', 'secim', SATIRDAN, false],
   ],
   gorev: [
     ['baslik', 'Görev', 'metin', null, true],

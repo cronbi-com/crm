@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { useGorevEkle } from '@/uygulama/hooks/useGorevYazma';
 import { useGorusmeEkle, type FormVerisi, type KayitTuru } from '../sorgular';
-import stiller from './crm.module.css';
 import { FormCekmecesi } from './FormCekmecesi';
 import { IslemDurumu } from './GorevListesi';
 import { IzinBilgisi } from './IzinBilgisi';
@@ -73,7 +73,7 @@ export function KayitIslemleri({
 
   return (
     <Bolum baslik={t('crm:islem.baslik')}>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         {kapali ? null : (
           <>
             {gorusmeDugmesi ? (
@@ -89,7 +89,7 @@ export function KayitIslemleri({
             {islem.etiket}
           </IkincilDugme>
         ))}
-      </div>
+      </EylemSatiri>
       <IslemDurumu sonuc={ekSonuc ?? sonuc} hata={null} />
       {children}
       <FormCekmecesi

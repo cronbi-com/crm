@@ -43,6 +43,7 @@ import { adresleriCoz, dosyalariBul, ekSatirlari, istemeyeniReddet } from './crm
 import { teklifIzi } from './crmEpostaGonderimleri';
 import { gonderimYaniti } from './crmEpostaSonucu';
 import { teklifBelgesi } from './crmTeklifBelgesi';
+import { postaListesiniCoz } from './crmPostaSunucusu';
 import { ayarBolumuMu, formSemasi, semaylaDogrula, type AyarBolumu } from './crmSema';
 import { calisanBaglanti } from './crmRandevuBaglantisi';
 import { baglantiSatiri, gecerliBaglanti, hesapla } from './crmTeklif';
@@ -858,6 +859,10 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
     const sonuc = semaylaDogrula(sema, gelen);
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
     if (govde?.surum !== e.surum) return SURUM_ESKI();
+    if (sema && 'posta_sunuculari' in (sema.properties ?? {})) {
+      const liste = postaListesiniCoz(metin(sonuc.alanlar.posta_sunuculari));
+      if (liste.hata) return hata(400, 'alan-gecersiz', liste.hata);
+    }
     // Gizli anahtarın değeri saklanmaz. Boş gelen anahtar kayıtlı anahtarı değiştirmez.
     if (metin(sonuc.alanlar.api_anahtari)) e.apiAnahtariVar = true;
     if (metin(sonuc.alanlar.webhook_anahtari)) e.webhookAnahtariVar = true;

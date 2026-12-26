@@ -157,3 +157,15 @@ a {
 .ant-table-measure-row {
   visibility: hidden;
 }
+
+/*
+ * Dolgulu düğmenin zemini yazı renginin seyreltilmiş hâlidir. Beyaz kartta, sayfa zemininde ve
+ * koyu temada aynı kural çalışır. Değişken temanın yazı rengini okur, bu yüzden her tema kökünde yazılır.
+ */
+:root,
+.sp-koyu,
+.sp-crm-modulu {
+  --sp-dugme-zemin: color-mix(in srgb, var(--sp-renk-metin) 8%, transparent);
+  --sp-dugme-zemin-uzeri: color-mix(in srgb, var(--sp-renk-metin) 13%, transparent);
+  --sp-dugme-zemin-basili: color-mix(in srgb, var(--sp-renk-metin) 18%, transparent);
+}

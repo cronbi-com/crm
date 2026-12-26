@@ -3,6 +3,7 @@ import { Checkbox, ConfigProvider, Table } from 'antd';
 import type { TableColumnsType, ThemeConfig } from 'antd';
 import type { HTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HucreBaglantisi } from '@/katalog/VeriGorunumu/HucreBaglantisi';
 import { birincilSutun, enAzGenislik } from '@/katalog/VeriGorunumu/model';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import type { SatirAi, VeriModeli, VeriSutunu } from '@/katalog/VeriGorunumu/model';
@@ -118,7 +119,17 @@ export function VeriTablosu<T extends object>({
       onCell: () => ({ style: { minWidth: genislik }, 'data-tur': tur }) as object,
       render: (_: unknown, satir: T) => {
         const icerik = sutun.deger(satir);
-        const adres = sutun === birincil ? model.satirBaglantisi?.(satir) : sutun.baglanti?.(satir);
+        if (sutun !== birincil) {
+          const hedef = sutun.baglanti?.(satir);
+          return hedef ? (
+            <HucreBaglantisi adres={hedef} className={stiller.baglanti}>
+              {icerik}
+            </HucreBaglantisi>
+          ) : (
+            icerik
+          );
+        }
+        const adres = model.satirBaglantisi?.(satir);
         return adres ? (
           <a href={adres} className={stiller.baglanti}>
             {icerik}

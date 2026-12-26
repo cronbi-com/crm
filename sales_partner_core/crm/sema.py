@@ -160,6 +160,7 @@ def _aday_alanlari(temsilci: dict | None = None) -> dict:
     return {
         "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
         "kurum_adi": {**_kurum_adi(2), "x-yardim": "Kurumu bilmiyorsanız boş bırakabilirsiniz."},
+        "unvan": {"type": "string", "title": "Görevi", "maxLength": 100, "x-sira": 2.5},
         "telefon": {
             "type": "string",
             "format": "telefon",
@@ -170,6 +171,7 @@ def _aday_alanlari(temsilci: dict | None = None) -> dict:
             "x-sira": 3,
         },
         "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
+        "sehir": {"type": "string", "title": "Şehir", "maxLength": 60, "x-sira": 4.5},
         "kaynak": secim("Aday nereden geldi?", [{"kod": k, "ad": ad} for k, ad in KAYNAK_ADLARI.items()], 5),
         **(temsilci or {}),
         "ihtiyac": {**_ihtiyac(), "title": "Adayın ihtiyacı", "x-sira": 7},
@@ -884,6 +886,15 @@ def _eposta_ayar_semasi() -> dict:
             },
             "firma_telefonu": {"type": "string", "title": "Firma telefonu", "x-sira": 14, "maxLength": 40},
             "firma_sitesi": {"type": "string", "title": "Firma sitesi", "x-sira": 15, "format": "uri"},
+            # Kullanıcı şirket kutusunu bağlarken sunucu adı yazmaz. Sunucu bu listeden gelir: `crm/posta_sunucusu.py`.
+            "posta_sunuculari": {
+                "type": "string",
+                "format": "cok-satir",
+                "title": "Şirket posta sunucuları",
+                "maxLength": 2000,
+                "x-yardim": "Her satıra bir alan adı ve posta sunucusu yazın. Örneğin: ornek.com = mail.ornek.com",
+                "x-sira": 15.5,
+            },
             "teklif_kosullari": {
                 "type": "string",
                 "format": "cok-satir",

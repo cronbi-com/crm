@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
@@ -7,18 +7,21 @@ import { ListeSayfasi } from '../ortak/ListeSayfasi';
 import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
+import { SecimKutusu } from '../ortak/toplu/TopluAraclar';
+import { useTopluSecim } from '../ortak/toplu/useTopluSecim';
 import { useGorunum } from '../ortak/useGorunum';
 import { useIzinler } from '../ortak/useIzinler';
 import { useRehberTazele } from '../ayarlar/useRehberTazele';
 import { KISI_GORUNUMLERI } from './gorunumler';
 import { useKisiListesi, type KisiKarti } from './useKisiler';
 
-export function KisiKartiGorunumu({ kart }: { kart: KisiKarti }) {
+export function KisiKartiGorunumu({ kart, secim }: { kart: KisiKarti; secim?: ReactNode }) {
   return (
     <KayitKarti
       kod={kart.kod}
       adres={kart.adres}
       baslik={kart.ad}
+      secim={secim}
       eylemler={<KartEylemleri ad={kart.ad} telefon={kart.kayit.arama_telefonu} />}
     >
       <p className={stiller.cumle}>{kart.gorevCumlesi}</p>
@@ -41,6 +44,14 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
   const model = useKisiListesi();
   const izin = useIzinler();
   const gorunum = useGorunum('/crm/kisiler', KISI_GORUNUMLERI);
+  const kayitlar = useMemo(() => model.kartlar.map((kart) => kart.kayit), [model.kartlar]);
+  const secim = useTopluSecim({
+    tur: 'kisi',
+    denetim: model.denetim,
+    gorunum: gorunum.secili,
+    kartlar: kayitlar,
+    toplam: model.toplam,
+  });
   return (
     <ListeSayfasi
       gorunum={{
@@ -97,7 +108,7 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
             <Suspense
               fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}
             >
-              <KisiGorunumleri gorunum={gorunum.secili} model={model} />
+              <KisiGorunumleri gorunum={gorunum.secili} model={model} secim={secim} />
             </Suspense>
           ),
       }}
@@ -105,6 +116,7 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
       yeniKayit={{ adres: '/crm/kisiler/yeni', etiket: t('crm:yeniKisi.ekle') }}
       iceAktar={{ adres: '/crm/kisiler/ice-aktar', etiket: t('crm:aktarim.kisi.iceAktar') }}
       model={model}
+      secim={secim}
       eylem={
         <Link to="/crm/mukerrerler" className={stiller.kayitBaglantisi}>
           {t('crm:mukerrer.gor')}
@@ -122,7 +134,13 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
       }}
     >
       <KartListesi kartlar={model.kartlar} tur="kisi" etiket={t('crm:kisiler.liste.baslik')}>
-        {(kart) => <KisiKartiGorunumu key={kart.kod} kart={kart} />}
+        {(kart) => (
+          <KisiKartiGorunumu
+            key={kart.kod}
+            kart={kart}
+            secim={secim.acik ? <SecimKutusu secim={secim} kayit={kart.kayit} /> : null}
+          />
+        )}
       </KartListesi>
     </ListeSayfasi>
   );

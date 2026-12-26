@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AnlikTarayici } from '@/baglanti/anlikBildirim';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -33,7 +34,7 @@ function BuCihaz({ model }: { model: AnlikBildirimModeli }) {
     return (
       <>
         <p className={stiller.cumle}>{t('crm:anlik.kapali')}</p>
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <IkincilDugme
             loading={model.suren === 'ac'}
             disabled={model.bekliyor && model.suren !== 'ac'}
@@ -41,7 +42,7 @@ function BuCihaz({ model }: { model: AnlikBildirimModeli }) {
           >
             {t('crm:anlik.ac')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       </>
     );
   }
@@ -49,7 +50,7 @@ function BuCihaz({ model }: { model: AnlikBildirimModeli }) {
     <>
       <p className={stiller.cumle}>{t('crm:anlik.acik')}</p>
       {model.turSecilmedi ? <p className={stiller.cumle}>{t('crm:anlik.turSecilmedi')}</p> : null}
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme
           loading={model.suren === 'dene'}
           disabled={model.bekliyor && model.suren !== 'dene'}
@@ -60,7 +61,7 @@ function BuCihaz({ model }: { model: AnlikBildirimModeli }) {
         <IkincilDugme disabled={model.bekliyor} onClick={model.kapat}>
           {t('crm:anlik.kapat')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
     </>
   );
 }

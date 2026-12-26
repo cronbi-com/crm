@@ -24,6 +24,7 @@ Gerçek Press sunucusunda hiçbir adım denenmedi. Denenmeyenler belgenin sonund
 
 - Uygulama Frappe 15 ve Frappe 16 ile kurulur. `pyproject.toml` dosyası bunu yazar: `frappe >=15.0.0,<17.0.0`.
 - Frappe 16 denemesinde şu sürümler kullanıldı: Frappe 16.56.0, ERPNext 16.55.0, Frappe CRM 1.83.0, Helpdesk 16.3.0.
+- 26 Aralık 2026 Cumartesi günü ikinci bir Frappe 16 denemesi yapıldı. Sürümler şunlardı: Frappe 16.68.0, ERPNext 16.32.1, Frappe CRM 16.10.0, Helpdesk 16.4.0.
 - Tablodaki sürümler Frappe 15 denemesinin sürümleridir.
 - Frappe 15 denemesinde Python 3.11.18 ve MariaDB 10.11.19 kullanıldı.
 - Frappe 16 denemesinde MariaDB 11.8 kullanıldı.
@@ -42,6 +43,20 @@ Adımları bu sırayla yapın.
 
 İkinci adımı atlarsanız kurulum yine tamamlanır. O zaman projeyi masaüstü formundan açarsınız.
 Bu yol 4. bölümdedir.
+
+### Helpdesk'i sonradan ekleme
+
+Site çalışırken Helpdesk eklenebilir. Bu sıra 26 Aralık 2026 Cumartesi günü yerel deneme sitesinde denendi.
+
+1. Bench grubuna Telephony'yi ekleyin. Depo `https://github.com/frappe/telephony`, dal `develop`.
+2. Bench grubuna Helpdesk'i ekleyin. Depo `https://github.com/frappe/helpdesk`. Frappe 16 için dal `version-16` olur.
+3. Sitenin yedeğini alın.
+4. Bench'i yayınlayın ve siteyi yeni bench'e geçirin.
+5. Siteye önce Telephony'yi, sonra Helpdesk'i kurun.
+6. Ekranı ayrı adreste yayınlıyorsanız derlemeye `VITE_DESTEK=acik` değerini verin.
+
+- Destek alanları Helpdesk kurulurken kendiliğinden eklenir. Uygulamanın eski sürümünde bunun için siteyi bir kez göçürün.
+- Helpdesk kurulurken bir örnek kişi (“John Doe”) ve bir karşılama talebi ekler. İkisi CRM ekranında da görünür.
 
 ## 3. Site ayarları
 
@@ -125,6 +140,16 @@ Yardım ekranının üç iletişim adresi de e-posta ayarlarındadır.
 - Yeni kurulan sitede adres yoktur. Yardım ekranı adresin girilmediğini söyler.
 - Ekran örnek bir adres göstermez.
 - Adresleri işletme sahibi panelin “E-posta ayarları” ekranında girer.
+
+Çalışan şirket e-postasını CRM'e kendisi bağlar. İşletme sahibi önce posta sunucusunu yazar.
+
+1. “E-posta ayarları” ekranını açın.
+2. “Şirket posta sunucuları” alanına alan adını ve posta sunucusunu yazın. Örneğin: `ornek.com = mail.ornek.com`
+3. “Ayarları kaydedin” düğmesine basın.
+4. Çalışanlara “Hesap bağlantıları” ekranını açmalarını söyleyin.
+
+- Posta sunucusu IMAP bağlantısını 993 kapısından ve geçerli sertifikayla kabul etmelidir.
+- Kutuların kendiliğinden okunması için sitenin zamanlayıcısı açık olmalıdır.
 
 ## 5. Kurulumdan hemen sonra yönetici ne görür
 

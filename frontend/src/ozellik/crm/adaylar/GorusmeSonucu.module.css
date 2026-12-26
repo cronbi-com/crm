@@ -18,12 +18,6 @@
   gap: var(--sp-bosluk-b3);
 }
 
-.dugmeler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
 @container (min-inline-size: 36rem) {
   .ikili {
     grid-template-columns: repeat(2, minmax(0, 1fr));

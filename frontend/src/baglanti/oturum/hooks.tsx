@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, type ReactNode } from 'react';
+import { sahaSil } from '@/baglanti/saha/depo';
 import { cihaziBirak } from '../anlikBildirim/esitleme';
 import type { GirisBilgisi, Oturum, OturumPortu } from './port';
 import { oturumPortu } from './secim';
@@ -71,6 +72,8 @@ export function useCikisYap() {
       await port.cikisYap();
     },
     onSuccess: () => {
+      // Hızlı kayıtta yazılan müşteri bilgisi ortak cihazda kalmaz.
+      sahaSil();
       istemci.removeQueries({
         predicate: (sorgu) => sorgu.queryKey[0] !== OTURUM_SORGU_ANAHTARI[0],
       });

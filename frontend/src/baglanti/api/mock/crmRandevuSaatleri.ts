@@ -11,6 +11,10 @@ export interface RandevuKaydi {
   sahip_kodu: string;
   tarih: string;
   saat: string;
+  /** Tür yoksa kayıt demo ya da kurulum randevusudur. */
+  tur?: 'arama' | 'ziyaret';
+  /** Ziyaretin açtığı görev. */
+  gorev?: string;
 }
 
 /** Temsilci 08:00 ile 20:00 arasında randevu verir. Saatler yarım saatte birdir. */
@@ -32,7 +36,8 @@ export function saatDoluMu(
   return randevular.some(
     (r) =>
       r.sahip_kodu === aday.sahip_kodu &&
-      r.aday_kodu !== aday.kod &&
+      // Adayın kendi demo ya da kurulum randevusu sayılmaz. Randevu yakın bir saate taşınabilir.
+      (r.aday_kodu !== aday.kod || r.tur !== undefined) &&
       r.tarih === tarih &&
       Math.abs(dakika(r.saat) - dakika(saat)) < YARIM_SAAT,
   );

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import stiller from '../ortak/crm.module.css';
 import { Bolum } from '../ortak/parcalar';
@@ -21,7 +22,7 @@ export function RandevuEki({ adayKodu, model }: { adayKodu: string; model: Epost
         </p>
       ) : null}
       {model.kilitli ? null : (
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <IkincilDugme
             loading={ek.bekliyor}
             disabled={model.bekliyor}
@@ -29,7 +30,7 @@ export function RandevuEki({ adayKodu, model }: { adayKodu: string; model: Epost
           >
             {ek.var ? t('crm:eposta.randevu.cikar') : t('crm:eposta.randevu.ekle')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       )}
     </Bolum>
   );

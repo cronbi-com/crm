@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EN_COK_SIRA } from '@/baglanti/api/crmListeIslemleri';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
@@ -95,7 +96,7 @@ export function SiralamaPenceresi({ denetim }: { denetim: ListeDenetimi }) {
                   onChange={(x) => degistir(i, { ...s, ters: x === 'ters' })}
                 />
                 <IkincilDugme
-                  className={stiller.simge}
+                  yalnizSimge
                   icon={<TrashIcon aria-hidden size="1.25em" />}
                   aria-label={t('crm:filtre.kuraliCikar', { ad })}
                   title={t('crm:filtre.kuraliCikar', { ad })}
@@ -110,7 +111,7 @@ export function SiralamaPenceresi({ denetim }: { denetim: ListeDenetimi }) {
           );
         })}
         {siralar.length < EN_COK_SIRA && bosta[0] ? (
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme
               icon={<PlusIcon aria-hidden />}
               aria-label={t('crm:sirala.ekle')}
@@ -122,7 +123,7 @@ export function SiralamaPenceresi({ denetim }: { denetim: ListeDenetimi }) {
             >
               {t('crm:filtre.alan')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         ) : null}
       </div>
     </ListePenceresi>

@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { adresEtkinMi } from '@/baglanti/kip';
+import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { TarihMetni } from '@/katalog/TarihMetni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
@@ -14,15 +14,17 @@ import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
+import { KayitBasi } from '../ortak/KayitBasi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { KayitGecisi } from '../ortak/KayitGecisi';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { Bilgiler, Bolum, IsBilgisi } from '../ortak/parcalar';
+import { SorumluSecimi } from '../ortak/SorumluSecimi';
 import type { Firsat } from '../sorgular';
 import { FirsatinTeklifi } from '../teklifler/FirsatinTeklifi';
 import { Teklifler } from '../teklifler/Teklifler';
-import { FirsatKarari } from './FirsatKarari';
+import { FirsatKarari, useFirsatEylemleri } from './FirsatKarari';
 import { TUTAR } from './FirsatPanosu';
 import { useFirsat, type FirsatModeli } from './useFirsat';
 import { useFirsatGecisi } from './useFirsatGecisi';
@@ -31,7 +33,16 @@ import { useFirsatGecisi } from './useFirsatGecisi';
  * Fırsatın temel soruları ve cevapları. Her açık fırsat bu soruları cevaplamalıdır.
  * Cevabı olmayan soruda "Henüz yazılmadı" yazar. Eksikleri sunucu ayrıca listeler.
  */
-function Ozet({ model, firsat }: { model: FirsatModeli; firsat: Firsat }) {
+function Ozet({
+  model,
+  firsat,
+  temsilciGoster,
+}: {
+  model: FirsatModeli;
+  firsat: Firsat;
+  /** Temsilci kendi bölümünde seçiliyorsa burada ikinci kez yazmaz. */
+  temsilciGoster: boolean;
+}) {
   const { t } = useTranslation();
   const bilinmiyor = t('crm:firsat.cevap.bilinmiyor');
   let sonuc = t('crm:firsat.cevap.suruyor');
@@ -63,7 +74,9 @@ function Ozet({ model, firsat }: { model: FirsatModeli; firsat: Firsat }) {
               ),
           },
           { etiket: t('crm:firsat.soru.ihtiyac'), deger: firsat.ihtiyac ?? bilinmiyor },
-          { etiket: t('crm:firsat.soru.sorumlu'), deger: firsat.sahip_adi },
+          ...(temsilciGoster
+            ? [{ etiket: t('crm:firsat.soru.sorumlu'), deger: firsat.sahip_adi }]
+            : []),
           { etiket: t('crm:firsat.soru.asama'), deger: firsat.asama_adi },
           { etiket: t('crm:firsat.soru.tutar'), deger: tutar(firsat.tutar) },
           { etiket: t('crm:firsat.soru.olasilik'), deger: yuzde(firsat.olasilik) },
@@ -101,13 +114,37 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
   const gezin = useNavigate();
   const [acik, setAcik] = useState<'duzenle' | 'kayip' | null>(null);
   // Bu aşamanın işi tekliftir. Teklif bu yüzden üst karttadır.
+  const temsilciSecilir = model.izin.sorumluAtayabilir && model.sorumlular.length > 0;
   const teklifAsamasi = firsat.asama === 'teklif' && adresEtkinMi('crm-teklif');
+  const eylem = useFirsatEylemleri({
+    model,
+    firsat,
+    kayipSor: () => setAcik('kayip'),
+    teklifHazirla: teklifAsamasi
+      ? () => void gezin({ to: `/crm/firsatlar/${firsat.kod}/teklif` })
+      : null,
+  });
   return (
     <>
       <IkiSutun
         yan={
           <>
-            <Ozet model={model} firsat={firsat} />
+            <Ozet model={model} firsat={firsat} temsilciGoster={!temsilciSecilir} />
+
+            {temsilciSecilir ? (
+              <SorumluSecimi
+                sahipKodu={firsat.sahip_kodu}
+                sahipAdi={firsat.sahip_adi}
+                sorumlular={model.sorumlular}
+                bekliyor={model.asamaBekliyor}
+                degistir={model.sorumluDegistir}
+              >
+                {CRM_KIPI ? null : (
+                  <p className={stiller.ikincilCumle}>{t('crm:firsat.sorumluYardimi')}</p>
+                )}
+                <IslemDurumu sonuc={model.sorumluSonucu} hata={model.sorumluHatasi} />
+              </SorumluSecimi>
+            ) : null}
 
             <Oneriler oneriler={model.oneriler} />
 
@@ -129,13 +166,12 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           </>
         }
       >
-        <section className={stiller.yuzey} aria-label={firsat.ad}>
-          <h2 className={stiller.kayitAdi}>{firsat.ad}</h2>
-          <div className={stiller.etiketler}>
-            <DurumEtiketi durum={model.asamaEtiketi} metin={firsat.asama_adi} />
-          </div>
-          {teklifAsamasi ? <FirsatinTeklifi firsatKodu={firsat.kod} /> : null}
-          <FirsatKarari model={model} firsat={firsat} kayipSor={() => setAcik('kayip')} />
+        <KayitBasi
+          ad={firsat.ad}
+          durum={<DurumEtiketi durum={model.asamaEtiketi} metin={firsat.asama_adi} />}
+          ana={eylem.ana}
+          eylemler={eylem.eylemler}
+        >
           <div className={stiller.cumleler}>
             <p className={stiller.cumle}>
               <TutarCumlesi
@@ -169,6 +205,8 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
               <p className={stiller.cumle}>{t('crm:firsat.kaybedildi')}</p>
             ) : null}
           </div>
+          <FirsatKarari model={model} firsat={firsat} kayipSor={() => setAcik('kayip')} />
+          {teklifAsamasi ? <FirsatinTeklifi firsatKodu={firsat.kod} /> : null}
           {firsat.acik ? (
             <IsBilgisi
               is={firsat.siradaki_is}
@@ -176,7 +214,7 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
               gun={firsat.siradaki_is_tarihi}
             />
           ) : null}
-        </section>
+        </KayitBasi>
 
         {model.eksikler.length > 0 ? (
           <UyariKutusu baslik={t('crm:firsat.eksik.baslik')}>

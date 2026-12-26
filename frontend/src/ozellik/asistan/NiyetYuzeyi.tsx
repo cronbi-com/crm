@@ -4,18 +4,24 @@ import type { SenderRef } from './parcalar/senderRef';
 import { useCallback, useId, type ReactElement, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KayitArama, type KayitAramaSonucu, type KayitAramaTusu } from '@/katalog/KayitArama';
+import { CRM_KAYIT_TURLERI } from './model/crmKayitlari';
 import type { NiyetYuzeyiModeli } from './model/useNiyetYuzeyi';
 import { adresiAyir } from './parcalar/adres';
 import { AramaSonuclari, KayitBaglantilari } from './parcalar/AramaSonuclari';
 import { KapsamCipleri } from './parcalar/KapsamCipleri';
 import { KipSecimi } from './parcalar/KipSecimi';
+import { RadyoSecimi } from './parcalar/RadyoSecimi';
 import { SoruAlani } from './parcalar/SoruAlani';
 import stiller from './parcalar/parcalar.module.css';
+
+/** Tür seçiminde bütün türler. */
+const HEPSI = 'hepsi';
 
 /**
  * Niyet yüzeyi: kip, kapsam ve soru kutusu.
  * Kipler Ara, Sor, Taslak hazırla ve İşlem yap'tır. Soru kutusu Ant Design X Sender'dır.
  * "Ara" kipinde kutu katalogdaki KayitArama parçasına sarılır. Yazarken gerçek kayıtlar çıkar.
+ * Kutu boşken son açılan kayıtlar görünür. Kullanıcı aradığı kaydın türünü seçebilir.
  * Enter etkin kaydı açar. Liste kapalıyken Enter sayfaları ve kayıtları listeler.
  */
 export function NiyetYuzeyi({
@@ -84,10 +90,29 @@ export function NiyetYuzeyi({
             {({ tusBasildi }) => soruKutusu(tusBasildi)}
           </KayitArama>
           <p className={stiller.aciklama}>{t('asistan:niyet.kayitIpucu')}</p>
+          {vm.kayitTuruSecilir ? (
+            <RadyoSecimi
+              etiket={t('asistan:niyet.turEtiketi')}
+              deger={vm.kayitTuru ?? HEPSI}
+              secenekler={[
+                { deger: HEPSI, etiket: t('asistan:niyet.turHepsi') },
+                ...CRM_KAYIT_TURLERI.map((tur) => ({ deger: tur, etiket: turAdi(tur) })),
+              ]}
+              sec={(tur) => vm.kayitTuruSec(tur === HEPSI ? null : tur)}
+            />
+          ) : null}
         </>
       ) : (
         soruKutusu()
       )}
+      {vm.sonBakilanlar.length > 0 ? (
+        <KayitBaglantilari
+          baslik={t('asistan:niyet.sonBakilanlar')}
+          kayitlar={vm.sonBakilanlar}
+          turAdi={turAdi}
+          secildi={aramaSecildi}
+        />
+      ) : null}
       {vm.yazilanKayitlar.length > 0 ? (
         <KayitBaglantilari
           baslik={t('asistan:niyet.kayitlarBasligi')}
@@ -100,11 +125,12 @@ export function NiyetYuzeyi({
         {vm.kipAciklamasi}
       </p>
       <KapsamCipleri cipler={vm.cipler} cipDegistir={vm.cipDegistir} />
-      {vm.aramaSonuclari ? (
+      {(vm.aramaSonuclari ?? vm.aramaKayitlari) ? (
         <AramaSonuclari
           sonuclar={vm.aramaSonuclari}
           kayitlar={vm.aramaKayitlari}
           tumu={vm.aramaSorgusu}
+          tur={vm.kayitTuru}
           turAdi={turAdi}
           secildi={aramaSecildi}
         />

@@ -271,6 +271,8 @@ const firsatDegistir: Hazirlayici = (kod, govde) => {
         expected_closure_date: f.beklenen_kapanis,
       });
     }
+    // Bu kipte kişinin ve kurumun temsilcisi yoktur. Yalnız fırsat devredilir.
+    if (govde.sahip_kodu !== undefined) alanlar.deal_owner = kullaniciKodu(f.sahip_kodu);
     await guncelle('CRM Deal', kod, { ...alanlar, modified: govde.surum });
     if (govde.alanlar !== undefined) {
       await ekAdim('Fırsat kaydedildi ama ihtiyacı yazılamadı. Yeniden deneyin.', () =>

@@ -38,6 +38,7 @@ export function AramaGirisi({
     <Link
       to={yol}
       className={stiller.giris}
+      data-kisa={kisa || undefined}
       aria-label={t('ortak:kabuk.kayitAra')}
       title={t('ortak:kabuk.kayitAra')}
       aria-keyshortcuts={ASISTAN_ACIK ? undefined : 'Control+K Meta+K'}

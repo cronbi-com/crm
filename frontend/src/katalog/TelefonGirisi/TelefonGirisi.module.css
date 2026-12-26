@@ -23,17 +23,30 @@
 }
 
 .ulke {
-  position: relative;
-  inline-size: 6.75rem;
-  /* Seçim 44 piksel dokunma alanını korur, kutu öteki alanlarla aynı yükseklikte kalır. */
+  display: flex;
+  /* Düğme 44 piksel dokunma alanını korur, kutu öteki alanlarla aynı yükseklikte kalır. */
   margin-block: -1px;
   margin-inline-end: var(--sp-bosluk-b2);
   border-inline-end: 1px solid var(--sp-renk-ayirici);
 }
 
-/* Zemin saydamdır: seçim çerçeve çizgisinin üstüne taşar ama çizgiyi örtmez. */
-.secim.secim {
+.ulkeDugmesi {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: 2.75rem;
+  padding-inline: var(--sp-bosluk-b3) var(--sp-bosluk-b2);
+  border: 0;
   background: transparent;
+  color: var(--sp-renk-metin);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ulkeDugmesi:disabled {
+  color: var(--sp-renk-metin-ikincil);
+  cursor: not-allowed;
 }
 
 .bayrak {
@@ -43,18 +56,75 @@
   line-height: 1;
 }
 
-.secili,
+.pencere {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.uyari {
+  margin: 0;
+}
+
+.liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* Klavye açılınca liste kalan yere sığar ve kendi içinde kayar. */
+  max-block-size: max(7rem, calc(100dvh - var(--klavye-payi, 0px) - 15rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Telefonda listenin boyu sabittir. Arama yazılırken alt sayfa zıplamaz. */
+@media (max-width: 63.99em) {
+  .liste {
+    block-size: max(7rem, calc(88dvh - var(--klavye-payi, 0px) - 12rem));
+    max-block-size: none;
+    /* Satırların yazısı arama kutusuyla aynı hizada başlar. */
+    margin-inline: calc(-1 * var(--sp-bosluk-b2));
+  }
+}
+
+.arama {
+  min-block-size: 3rem;
+  font-size: var(--sp-yazi-govde);
+}
+
+.grup {
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b2) var(--sp-bosluk-b1);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.grup:first-child {
+  padding-block-start: 0;
+}
+
 .satir {
   display: flex;
   align-items: center;
-  gap: var(--sp-bosluk-b2);
-  min-inline-size: 0;
+  gap: var(--sp-bosluk-b3);
+  min-block-size: 3rem;
+  padding: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-kucuk);
+  font-size: var(--sp-yazi-govde);
+  cursor: pointer;
+}
+
+.satir[data-etkin] {
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.satir[aria-selected='true'] {
+  font-weight: 600;
 }
 
 .ad {
   flex: 1 1 auto;
   min-inline-size: 0;
-  white-space: normal;
   overflow-wrap: break-word;
 }
 

@@ -54,12 +54,12 @@ ROL_ESLEMESI = (
     (("Saha Pazarlama", "Sales User"), "ortak"),
 )
 
-IZIN_YOK = "Bu işlem için Frappe CRM izniniz yok."
+IZIN_YOK = "Bu işlemi yapma izniniz yok. Gerekirse yöneticinize haber verin."
 
 # Yazma işleri. Her yazma ucu bu adlardan birini `yazma_izni` işlevine verir.
 # "kayit" işi adayı, kişiyi, kurumu, görevi, notu, randevuyu ve görüşmeyi kapsar.
 # "firsat" işi fırsatı açmayı, değiştirmeyi, aşamasını seçmeyi ve adayı fırsata dönüştürmeyi kapsar.
-# "sorumlu" işi kaydın satış temsilcisini değiştirmeyi kapsar. Destek talebini atama kuralı `destek.py` dosyasındadır.
+# Kaydın satış temsilcisini değiştirme kapısı bu listede değildir. O kapı `devir.yeni_sorumlu` işlevidir ve `sorumlu_atayabilir` iznine bakar.
 # "teklif-ekle" işi teklifi hazırlamayı, düzenlemeyi, müşteriye göndermeyi ve web bağlantısını kapsar.
 # "destek" işi destek talebini açmayı, değiştirmeyi, yanıtlamayı ve iç notu kapsar.
 # "ek" işi kayda dosya eklemeyi, "ek-sil" işi dosyayı silmeyi kapsar.
@@ -68,7 +68,6 @@ IZIN_YOK = "Bu işlem için Frappe CRM izniniz yok."
 YAZMA_ISLERI = (
     "kayit",
     "firsat",
-    "sorumlu",
     "birlestir",
     "ice-aktar",
     "ek",
@@ -97,7 +96,6 @@ YAZMA_YASAKLARI: dict[str, dict[str, tuple[str, str]]] = {
     "muhasebe": {
         "kayit": SALT_OKUR,
         "firsat": SALT_OKUR,
-        "sorumlu": SALT_OKUR,
         "birlestir": SALT_OKUR,
         "ice-aktar": SALT_OKUR,
         "ek": SALT_OKUR,
@@ -114,7 +112,6 @@ YAZMA_YASAKLARI: dict[str, dict[str, tuple[str, str]]] = {
         "teklif-ekle": DESTEK_FIRSATI_OKUR,
         "teklif-durumu": DESTEK_FIRSATI_OKUR,
         "teklif-karari-duzelt": KARAR_DUZELTEMEZ,
-        "sorumlu": ("yetki-yok", "Müşteri desteği rolü kaydın sorumlusunu değiştiremez. Değişikliği yöneticinizden isteyin."),
         "birlestir": DESTEK_SILEMEZ,
         "ek-sil": DESTEK_SILEMEZ,
         "ice-aktar": ("yetki-yok", "Müşteri desteği rolü içe aktarma yapamaz."),
@@ -447,3 +444,11 @@ class Kisiler:
         ]
         self.adlari_yukle([p.kullanici for p in secilen])
         return [{"kod": p.ortak_kodu, "ad": self._adlar[p.kullanici]} for p in secilen]
+
+    def atanabilenler(self) -> list[dict]:
+        """`sorumlular` listesinin hesabı açık olanları. Kapalı hesaba yeni kayıt verilmez. Rapor eski temsilciyi de gösterir."""
+        kisiler = self.sorumlular()
+        kullanicilar = {k["kod"]: self.kullanici(k["kod"]) for k in kisiler}
+        # Sistem işi: yalnız hesabın açık olup olmadığı okunur. Yanıta çıkmaz.
+        acik = set(frappe.get_all("User", filters={"name": ("in", list(kullanicilar.values())), "enabled": 1}, pluck="name", limit=5000)) if kisiler else set()
+        return [k for k in kisiler if kullanicilar[k["kod"]] in acik]

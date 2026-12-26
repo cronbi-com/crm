@@ -133,11 +133,6 @@
   grid-column: 1 / -1;
 }
 
-.kaydet.kaydet,
-.eylemler > button {
-  padding-inline: var(--sp-bosluk-b3);
-}
-
 .devami.devami {
   align-self: flex-start;
   margin-inline-start: calc(var(--not-resim) + var(--not-ara));

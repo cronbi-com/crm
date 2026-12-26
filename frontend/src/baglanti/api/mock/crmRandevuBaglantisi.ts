@@ -56,7 +56,9 @@ export const crmRandevuBaglantisiIsleyicileri: HttpHandler[] = [
     const verilebilir = randevuVerilebilir(a);
     const r =
       verilebilir && adayGruplari(a).tanisma === 'planlandi'
-        ? depo.randevular.find((x) => x.aday_kodu === a.kod && !saatGectiMi(x.tarih, x.saat))
+        ? depo.randevular.find(
+            (x) => x.aday_kodu === a.kod && !x.tur && !saatGectiMi(x.tarih, x.saat),
+          )
         : undefined;
     return yanit({
       verilebilir,

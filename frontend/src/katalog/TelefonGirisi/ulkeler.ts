@@ -22,17 +22,32 @@ TC1649 TD235 TG228 TH66 TJ992 TK690 TL670 TM993 TN216 TO676 TT1868 TV688 TW886 T
 UA380 UG256 UY598 UZ998 VC1784 VE58 VG1284 VI1340 VN84 VU678 WF681 WS685 XK383 YE967 ZA27 ZM260 ZW263
 `;
 
-/** Kullanıcının arayabileceği başka adlar. */
+/** Kullanıcının arayabileceği başka adlar. Virgülle ayrılır. */
 const TAKMA_ADLAR: Readonly<Record<string, string>> = {
-  US: 'ABD USA Amerika',
-  GB: 'İngiltere UK Britanya İskoçya Galler',
-  AE: 'BAE Dubai',
+  // KKTC numaraları da +90 ile başlar.
+  TR: 'Turkey,Turkiye,TL,KKTC,Kuzey Kıbrıs',
+  US: 'ABD,USA,Amerika,Amerikan',
+  GB: 'İngiltere,İngiliz,England,UK,Britanya,İskoçya,Galler',
+  AE: 'BAE,Dubai',
+  FR: 'Fransız',
+  ES: 'İspanyol',
+  RU: 'Rus',
+  SA: 'Arabistan',
   NL: 'Hollanda',
-  CZ: 'Çek Cumhuriyeti',
+  CZ: 'Çek Cumhuriyeti,Çekya',
   KR: 'Kore',
   MK: 'Makedonya',
   DE: 'Almanya',
 };
+
+/** Takma adlar tek tek, sade harfle. Örneğin ABD için "abd", "usa" ve "amerika". */
+export function takmaAdlar(iso: string): readonly string[] {
+  return sadelestir(TAKMA_ADLAR[iso] ?? '')
+    .split(',')
+    .map((ad) => ad.trim())
+    .filter(Boolean);
+}
+
 /** Resmî adı uzun olan yerler kısa adla görünür. */
 const KISA_ADLILAR = new Set(['HK', 'MO', 'PS']);
 
@@ -43,8 +58,6 @@ export interface Ulke {
   /** Artı işareti olmadan arama kodu. Örneğin `90`. */
   kod: string;
   bayrak: string;
-  /** Aramada bakılan sade metin. */
-  aranan: string;
 }
 
 export const VARSAYILAN_ULKE = 'TR';
@@ -79,7 +92,6 @@ const TABLO: readonly Ulke[] = KODLAR.trim()
       ad,
       kod: satir.slice(2),
       bayrak: bayrakYaz(iso),
-      aranan: sadelestir(`${ad} ${TAKMA_ADLAR[iso] ?? ''}`),
     };
   });
 
@@ -105,15 +117,4 @@ export function koddanUlke(rakamlar: string): Ulke | undefined {
     }
   }
   return bulunan;
-}
-
-/** Yazılan söz ülkenin adında, takma adında ya da arama kodunda geçiyor mu? */
-export function ulkeUyarMi(ulke: Ulke, yazilan: string): boolean {
-  const soz = sadelestir(yazilan);
-  if (soz === '') return true;
-  const kod = soz.replace(/^(?:\+|00)\s*/, '');
-  if (/^\d+$/.test(kod)) return ulke.kod.startsWith(kod);
-  return ulke.aranan
-    .split(' ')
-    .some((_, sira, sozler) => sozler.slice(sira).join(' ').startsWith(soz));
 }

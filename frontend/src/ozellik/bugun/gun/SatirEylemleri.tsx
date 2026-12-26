@@ -1,5 +1,6 @@
 import { Checkbox } from 'antd';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { PhoneIcon } from '@/tasarim/simge';
 import type { SatirModeli } from '../ortak/satir';
@@ -55,14 +56,13 @@ export function SatirEylemleri({
   const ad = satir.baslik;
   if (tamam) {
     return (
-      <>
+      <EylemSatiri>
         {siradaki ? (
-          <IkincilDugme className={stiller.satirDugmesi} onClick={() => islem.takip.ac(satir)}>
+          <IkincilDugme onClick={() => islem.takip.ac(satir)}>
             {t('bugun:satir.takip')}
           </IkincilDugme>
         ) : null}
         <IkincilDugme
-          className={stiller.satirDugmesi}
           aria-label={t('bugun:satir.geriAlAdi', { ad })}
           disabled={bekliyor}
           onClick={() => {
@@ -72,33 +72,15 @@ export function SatirEylemleri({
         >
           {t('bugun:satir.geriAl')}
         </IkincilDugme>
-      </>
+      </EylemSatiri>
     );
   }
+  const ertelenir = satir.gorev?.ertelenebilir ?? false;
   return (
-    <>
-      {satir.gorev?.ertelenebilir ? (
-        <>
-          <IkincilDugme
-            className={stiller.satirDugmesi}
-            aria-label={t('bugun:satir.yarinaAdi', { ad })}
-            onClick={() => islem.ertele(satir, bolum, sira, 'yarin')}
-          >
-            {t('bugun:satir.yarina')}
-          </IkincilDugme>
-          <IkincilDugme
-            className={stiller.satirDugmesi}
-            aria-label={t('bugun:satir.haftayaAdi', { ad })}
-            onClick={() => islem.ertele(satir, bolum, sira, 'haftaya')}
-          >
-            {t('bugun:satir.haftaya')}
-          </IkincilDugme>
-        </>
-      ) : null}
-      {/* Arama düğmesi son sıradadır ve sağda durur. Bütün iş listelerinde yeri aynıdır. */}
+    <EylemSatiri>
+      {/* Arama düğmesi ilk sıradadır. Bütün iş listelerinde ve kartlarda yeri aynıdır. */}
       {satir.ara ? (
         <IkincilDugme
-          className={`${stiller.satirDugmesi} ${stiller.araDugmesi}`}
           href={satir.ara}
           icon={<PhoneIcon aria-hidden size="1.25em" />}
           aria-label={t('bugun:satir.araAdi', { ad: satir.kayit ?? ad })}
@@ -106,6 +88,22 @@ export function SatirEylemleri({
           {t('bugun:satir.ara')}
         </IkincilDugme>
       ) : null}
-    </>
+      {ertelenir ? (
+        <IkincilDugme
+          aria-label={t('bugun:satir.yarinaAdi', { ad })}
+          onClick={() => islem.ertele(satir, bolum, sira, 'yarin')}
+        >
+          {t('bugun:satir.yarina')}
+        </IkincilDugme>
+      ) : null}
+      {ertelenir ? (
+        <IkincilDugme
+          aria-label={t('bugun:satir.haftayaAdi', { ad })}
+          onClick={() => islem.ertele(satir, bolum, sira, 'haftaya')}
+        >
+          {t('bugun:satir.haftaya')}
+        </IkincilDugme>
+      ) : null}
+    </EylemSatiri>
   );
 }

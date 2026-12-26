@@ -53,6 +53,7 @@ export type FirsatKaydi = Pick<
 export type KisiKaydi = Omit<
   Sema<'CrmKisi'>,
   | 'kurum_adi'
+  | 'sahip_adi'
   | 'acik_firsat_sayisi'
   | 'surum'
   | 'ozel_alanlar'
@@ -123,6 +124,8 @@ export type HareketKaydi = {
   ek?: string;
   /** Aşama olayı mı? Cümle buna göre kurulur. */
   asama?: boolean;
+  /** Hızlı kayıtta verilen ziyaret ya da arama randevusu mu? */
+  randevu?: boolean;
   /** Durum olayında grubun ve durumun kodu. Yanıtta dönmez. */
   grup?: string;
   sonuc?: string;

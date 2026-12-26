@@ -128,7 +128,7 @@ def _maddeler(ad: str, veri: dict) -> list[str]:
     if ad == "satis_raporu":
         return [
             _madde(s["ad"], f"{s['acik_sayisi']} açık", f"{s['kazanilan_sayisi']} kazanılan", s["kazanilan_tutar"])
-            for s in veri["sorumlular"]
+            for s in veri.get("sorumlular", [])
         ]
     if ad == "kayit_oku":
         k = veri["kayit"]

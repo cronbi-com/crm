@@ -9,6 +9,7 @@ import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
+import { KayitBasi } from '../ortak/KayitBasi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
@@ -51,8 +52,7 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
           </>
         }
       >
-        <section className={stiller.yuzey} aria-label={kart.ad}>
-          <h2 className={stiller.kayitAdi}>{kart.ad}</h2>
+        <KayitBasi ad={kart.ad}>
           <KurumOzeti kart={kart} />
           {CRM_KIPI ? null : <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>}
           {model.ustKurum ? (
@@ -60,7 +60,7 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
               {t('crm:kurum.ustKurumuAcin', { ad: model.ustKurum.ad })}
             </Link>
           ) : null}
-        </section>
+        </KayitBasi>
 
         {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
         <Bolum baslik={t('crm:notlar.baslik')}>
