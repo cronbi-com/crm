@@ -44,7 +44,7 @@ from sales_partner_core.crm.teklif_baglantisi import (
     gun_ekle,
     ozet,
 )
-from sales_partner_core.crm.yetki import crm_baglami, yazma_izni
+from sales_partner_core.crm.yetki import crm_baglami, izinler, yazma_izni
 
 TABLO = "SP CRM Randevu Baglantisi"
 GOREV = "CRM Task"
@@ -54,6 +54,8 @@ GECERLILIK_GUNU = 30
 # Müşteri bugünden başlayarak bu kadar günün iş günlerini görür.
 PENCERE_GUNU = 14
 MESAI = (datetime.time(9), datetime.time(18))
+# Temsilci telefonda konuştuğu müşteriye bu saatlerin arasında randevu verir. Son randevu 20:00'de başlar.
+TEMSILCI_SAATLERI = (datetime.time(8), datetime.time(20, 30))
 # Temsilci hazırlanabilsin diye randevu en erken bu kadar saat sonra başlar.
 EN_ERKEN_SAAT = 2
 SURE = datetime.timedelta(minutes=SAATLI_GOREV_DAKIKASI)
@@ -120,6 +122,33 @@ def baglanti_olustur(b: Baglam, kod: str) -> dict:
             }
         ).insert(ignore_permissions=True)
         denetim.denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı aday için randevu bağlantısı oluşturdu.", a)
+    return _baglanti_yaniti(b, belirtec, bitis)
+
+
+def bilgi(b: Baglam, kod: str) -> dict:
+    """Adayın çalışan bağlantısı ve bekleyen randevusu. Aday sayfası açılınca okunur.
+
+    Bağlantıyı yalnız kayda yazabilen kullanıcı alır. Bağlantıyı bilen kişi randevuyu değiştirebilir.
+    """
+    a = kayitlar.bul_ya_da_404(Depo(b), "aday", kod)
+    verilebilir = _randevu_verilebilir(a)
+    satir = _gecerli_satir(kod) if verilebilir and izinler(b)["kayit_yazabilir"] else None
+    belirtec = get_decrypted_password(TABLO, satir.name, "belirtec", raise_exception=False) if satir else None
+    an = _randevu_ani(a) if verilebilir else None
+    return {
+        "verilebilir": verilebilir,
+        "baglanti": _baglanti_yaniti(b, belirtec, gun(satir.bitis_tarihi)) if belirtec else None,
+        "randevu": {
+            "tarih": an.date().isoformat(),
+            "saat": f"{an:%H:%M}",
+            "cumle": f"Randevu {_an_metni(an)} için alındı.",
+        }
+        if an
+        else None,
+    }
+
+
+def _baglanti_yaniti(b: Baglam, belirtec: str, bitis: str) -> dict:
     return {"adres": sayfa_adresi(belirtec, b.proje), "bitis_tarihi": bitis, "cumle": baglanti_cumlesi(bitis)}
 
 
@@ -185,15 +214,95 @@ def bos_saatler(kullanici: str, aday_adi: str) -> dict[str, list[str]]:
     sonuc: dict[str, list[str]] = {}
     for sira in range(PENCERE_GUNU):
         gunu = ilk_gun + datetime.timedelta(days=sira)
-        for aralik in calisma_saatleri(gunu):
-            an, bitis = (datetime.datetime.combine(gunu, saat) for saat in aralik)
-            while an + SURE <= bitis:
-                saat = f"{an:%H:%M}"
-                bos = an >= en_erken and not any(b < an + SURE and an < s for b, s in araliklar)
-                if bos and saat not in sonuc.get(gunu.isoformat(), []):
-                    sonuc.setdefault(gunu.isoformat(), []).append(saat)
-                an += SURE
+        saatler = _gunun_bos_saatleri(gunu, calisma_saatleri(gunu), araliklar, en_erken)
+        if saatler:
+            sonuc[gunu.isoformat()] = saatler
     return sonuc
+
+
+def _gunun_bos_saatleri(gunu: datetime.date, calisma: list[tuple], dolular: list[tuple], en_erken: datetime.datetime) -> list[str]:
+    saatler: list[str] = []
+    for aralik in calisma:
+        an, bitis = (datetime.datetime.combine(gunu, saat) for saat in aralik)
+        while an + SURE <= bitis:
+            saat = f"{an:%H:%M}"
+            if an >= en_erken and saat not in saatler and not _cakisir(an, dolular):
+                saatler.append(saat)
+            an += SURE
+    return saatler
+
+
+def _cakisir(an: datetime.datetime, dolular: list[tuple]) -> bool:
+    return any(bas < an + SURE and an < son for bas, son in dolular)
+
+
+# --- Temsilcinin verdiği randevu ----------------------------------------------------------
+
+
+def _sorumlunun_dolu_saatleri(a: dict, gunu: datetime.date) -> list[tuple]:
+    """Adayın sorumlusunun o günkü dolu saatleri. Takvim, sahibinin yetkisiyle okunur.
+
+    Frappe başkasının takvimini yalnız sistem yöneticisine okutur. Dışarıya yalnız saat çıkar, işin adı çıkmaz.
+    """
+    bas = datetime.datetime.combine(gunu, datetime.time())
+    with _sahibi_olarak(a["_sahip"]):
+        return _dolu_araliklar(a["_sahip"], a["_ad"], bas, bas + datetime.timedelta(days=1))
+
+
+def gunun_bos_saatleri(b: Baglam, kod: str, tarih: str | None) -> dict:
+    """Temsilcinin “Planlandı” seçerken gördüğü saatler. Adayın sorumlusunun takvimine bakılır."""
+    yazma_izni(b, "kayit")
+    d = Depo(b)
+    a = kayitlar.bul_ya_da_404(d, "aday", kod)
+    if not aday_durumu.gun_gecerli_mi(str(tarih or "")):
+        raise aday_durumu.alan_hatasi("Gün takvimde yok. Günü düzeltin.")
+    if tarih < d.bugun:
+        raise aday_durumu.alan_hatasi("Gün bugünden önce olamaz.")
+    gunu = datetime.date.fromisoformat(tarih)
+    saatler = _gunun_bos_saatleri(gunu, [TEMSILCI_SAATLERI], _sorumlunun_dolu_saatleri(a, gunu), simdi())
+    if not saatler:
+        cumle = "Bu günde boş saat yok. Başka bir gün seçin."
+    elif a["_sahip"] == b.kullanici:
+        cumle = "Bu saatlerde takviminiz boş."
+    else:
+        cumle = f"Bu saatlerde {d.kisi_rehberi.ad(a['_sahip'])} adlı satış temsilcisi boş."
+    return {"tarih": tarih, "saatler": saatler, "cumle": cumle}
+
+
+def randevuyu_koru(b: Baglam, kod: str, govde, is_):
+    """`is_` saatli bir randevu yazıyorsa önce saati denetler. Randevu yoksa `is_` olduğu gibi çalışır.
+
+    Aynı temsilcinin iki randevusu sırayla işlenir. Kilitten sonra takvim yeniden okunur.
+    Eksik ve hatalı bilgiyi `is_` kendi cümlesiyle reddeder.
+    """
+    govde = kayitlar.nesne(govde)
+    cevap = kayitlar.nesne(govde.get("cevaplar"))
+    tarih, saat = str(cevap.get("tarih") or "").strip(), str(cevap.get("saat") or "").strip()
+    planlaniyor = (govde.get("grup"), govde.get("durum")) == ("tanisma", "planlandi")
+    if not planlaniyor or not aday_durumu.gun_gecerli_mi(tarih) or not aday_durumu.SAAT.fullmatch(saat):
+        return is_()
+    yazma_izni(b, "kayit")
+    sahip = kayitlar.bul_ya_da_404(Depo(b), "aday", kod)["_sahip"]
+    an = datetime.datetime.fromisoformat(f"{tarih} {saat}")
+    if an < simdi():
+        raise aday_durumu.alan_hatasi("Bu saat geçti. Daha sonraki bir saati seçin.")
+    temsilciyi_kilitle(sahip)
+    try:
+        # Kilit beklenirken aday başka temsilciye geçmiş olabilir. Aday bu yüzden yeniden okunur.
+        a = kayitlar.bul_ya_da_404(Depo(b), "aday", kod)
+        if _cakisir(an, _sorumlunun_dolu_saatleri(a, an.date())):
+            raise dolu()
+        sonuc = is_()
+        # Kilit, kayıt kesinleştikten sonra açılır. Sıradaki kişi bu randevuyu görür.
+        frappe.db.commit()
+        return sonuc
+    finally:
+        temsilciyi_birak(sahip)
+
+
+def durum_sec(b: Baglam, kod: str, govde) -> dict:
+    """`POST /crm/adaylar/<kod>/durum`. Saatli randevuda önce takvime bakar."""
+    return randevuyu_koru(b, kod, govde, lambda: aday_durumu.durum_yaz(b, kod, govde))
 
 
 # --- Açık sayfa ---------------------------------------------------------------------------

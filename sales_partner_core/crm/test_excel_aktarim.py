@@ -347,7 +347,7 @@ class TestExcelYetkiVeYalitim(ExcelTesti):
 # --- İçe aktarma: özel alan sütunları ----------------------------------------------------
 # Beklenen değerler ön yüzün örnek API testlerinden alındı. Kaynak: `crmIceAktarOzelAlan.test.ts`.
 
-ADAY_BASLIGI = "Ad;Kurum;Çalışan sayısı;İlgilendiği paket;Bölge;Sözleşme günü;Bülten istiyor"
+ADAY_BASLIGI = "Ad;Kurum;E-posta;Çalışan sayısı;İlgilendiği paket;Bölge;Sözleşme günü;Bülten istiyor"
 KISI_BASLIGI = "Ad;Kurum;Lakap;Kıdem yılı;İlgi alanı;Doğum günü;Karar verici"
 EKLENECEK_ADAY = ["yeni", "Bu aday eklenecek."]
 EKLENECEK_KISI = ["yeni", "Bu kişi eklenecek."]
@@ -414,7 +414,7 @@ class TestAdayOzelAlanlari(IceAktarimTesti):
         dosya = [
             "Ad;Kurum;E-posta;çalışan sayısı;İLGİLENDİĞİ PAKET; Bölge ;Sözleşme Günü;Bülten istiyor;Bilinmeyen",
             "Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;12,5;mağaza; Ege ;2026-12-01;evet;atlanır",
-            "Murat Kaya;Kaya Hırdavat;;;;;;;",
+            "Murat Kaya;Kaya Hırdavat;murat@kaya.test;;;;;;",
         ]
         once = len(self.istek("GET", "crm/adaylar")[1]["adaylar"])
         onizleme = self.onizle("aday", dosya)
@@ -465,7 +465,7 @@ class TestAdayOzelAlanlari(IceAktarimTesti):
         for sira, (ad, hucreler, beklenen) in enumerate(ornekler):
             # Her örnek ayrı bir aday ekler. Aynı ad ve kurum benzer kayıt sayılırdı.
             kisi = f"Deniz Aktaş{'a' * sira}"
-            dosya = [ADAY_BASLIGI, f"{kisi};Aktaş Züccaciye {sira};{hucreler}"]
+            dosya = [ADAY_BASLIGI, f"{kisi};Aktaş Züccaciye {sira};deniz{sira}@aktas.test;{hucreler}"]
             self.assertEqual(self.sonuclar("aday", dosya), [EKLENECEK_ADAY], ad)
             self.aktar("aday", dosya)
             self.assertEqual(["=".join(d) for d in self.degerler("aday", kisi)], [beklenen], ad)
@@ -482,7 +482,7 @@ class TestAdayOzelAlanlari(IceAktarimTesti):
         )
         self.aday_alanlarini_kur()
         for sira, (ad, hucreler, cumle) in enumerate(ornekler):
-            dosya = [ADAY_BASLIGI, f"Deniz Aktaş;Aktaş Züccaciye;{hucreler}", f"Murat Kaya{'a' * sira};Kaya Hırdavat {sira};4;;;;"]
+            dosya = [ADAY_BASLIGI, f"Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;{hucreler}", f"Murat Kaya{'a' * sira};Kaya Hırdavat {sira};murat{sira}@kaya.test;4;;;;"]
             onizleme = self.onizle("aday", dosya)
             self.assertEqual(
                 [[s["durum"], s["cumle"], len(s["ozel_alanlar"])] for s in onizleme["satirlar"]],
@@ -499,7 +499,7 @@ class TestAdayOzelAlanlari(IceAktarimTesti):
         self.assertEqual(self.sonuclar("aday", ["Ad;Kurum", "Deniz Aktaş;Aktaş Züccaciye"]), [["hatali", "Bölge alanını doldurun."]])
         # Sütun var, hücre boş.
         self.assertEqual(
-            self.sonuclar("aday", ["Ad;Kurum;Bölge", "Deniz Aktaş;Aktaş Züccaciye;", "Murat Kaya;Kaya Hırdavat;Ege"]),
+            self.sonuclar("aday", ["Ad;Kurum;E-posta;Bölge", "Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;", "Murat Kaya;Kaya Hırdavat;murat@kaya.test;Ege"]),
             [["hatali", "Bölge alanını doldurun."], EKLENECEK_ADAY],
         )
         govde = {"alanlar": {"ad": "Deniz Aktaş", "kurum_adi": "Aktaş Züccaciye", "kaynak": "fuar"}}
@@ -510,9 +510,9 @@ class TestAdayOzelAlanlari(IceAktarimTesti):
         self.aday_alanlarini_kur()
         # Dışa aktarma "+" ile başlayan telefonun ve "=" ile başlayan metnin başına kesme işareti koyar.
         dosya = [
-            "Ad;Kurum;Telefon;Bölge;Çalışan sayısı;Çalışan sayısı",
-            "Deniz Aktaş;Aktaş Züccaciye;\"'+90 555 111 22 33\";'=Ege;5;9",
-            "Murat Kaya;Kaya Hırdavat;;'Ege;5;",
+            "Ad;Kurum;Telefon;E-posta;Bölge;Çalışan sayısı;Çalışan sayısı",
+            "Deniz Aktaş;Aktaş Züccaciye;\"'+90 555 111 22 33\";;'=Ege;5;9",
+            "Murat Kaya;Kaya Hırdavat;;murat@kaya.test;'Ege;5;",
         ]
         self.assertEqual(self.sonuclar("aday", dosya), [EKLENECEK_ADAY, EKLENECEK_ADAY])
         self.aktar("aday", dosya)
@@ -526,7 +526,7 @@ class TestAdayOzelAlanlari(IceAktarimTesti):
         self.ozel_alan(etiket="Bölge", tur="metin", zorunlu=True)
         self.alan_kapat("bolge")
         self.alan_kapat("calisan_sayisi")
-        dosya = ["Ad;Kurum;Bölge;Çalışan sayısı", "Deniz Aktaş;Aktaş Züccaciye;Ege;sayı değil"]
+        dosya = ["Ad;Kurum;E-posta;Bölge;Çalışan sayısı", "Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;Ege;sayı değil"]
         self.assertEqual([[s["durum"], s["ozel_alanlar"]] for s in self.onizle("aday", dosya)["satirlar"]], [["yeni", []]])
         self.aktar("aday", dosya)
         self.assertEqual(self.ham_ozel("CRM Lead", "Deniz Aktaş"), {})
@@ -538,7 +538,7 @@ class TestAdayOzelAlanlari(IceAktarimTesti):
         durum, yanit, _ = self.istek("POST", "crm/ozel-alanlar", {"alanlar": {"etiket": "SGK işyeri sayısı", "tur": "sayi"}})
         self.assertEqual(durum, 201, yanit)
         self.kullanici = ORTAK
-        birinci_dosyasi = ["Ad;Kurum;SGK işyeri sayısı;Çalışan sayısı", "Deniz Aktaş;Aktaş Züccaciye;sayı değil;7"]
+        birinci_dosyasi = ["Ad;Kurum;E-posta;SGK işyeri sayısı;Çalışan sayısı", "Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;sayı değil;7"]
         satir = self.onizle("aday", birinci_dosyasi)["satirlar"][0]
         self.assertEqual(
             [satir["durum"], satir["ozel_alanlar"]],
@@ -548,7 +548,7 @@ class TestAdayOzelAlanlari(IceAktarimTesti):
         self.assertEqual(self.ham_ozel("CRM Lead", "Deniz Aktaş"), {"calisan_sayisi": 7})
         # Öteki yön: "Çalışan sayısı" birinci projenin alanıdır. İkinci proje yalnız kendi alanını okur.
         self.kullanici = ikinci["ortak"]
-        ikinci_dosyasi = ["Ad;Kurum;SGK işyeri sayısı;Çalışan sayısı", "Ece Tan;Tan Bordro;3;sayı değil"]
+        ikinci_dosyasi = ["Ad;Kurum;E-posta;SGK işyeri sayısı;Çalışan sayısı", "Ece Tan;Tan Bordro;ece@tan.test;3;sayı değil"]
         satir = self.onizle("aday", ikinci_dosyasi)["satirlar"][0]
         self.assertEqual(
             [satir["durum"], satir["ozel_alanlar"]],
@@ -572,9 +572,9 @@ class TestAyniAdliOzelAlanlar(IceAktarimTesti):
         self.ozel_alan(etiket="Kıdem", tur="metin")
         self.ozel_alan(etiket="Kıdem", tur="sayi", hedef="kisi")
         self.assertEqual(self.sonuclar("kisi", ["Ad;Kıdem", "Ece Tan;7,5", "Can Er;yedi yıl"]), [EKLENECEK_KISI, ["hatali", "Kıdem alanını düzeltin."]])
-        self.assertEqual(self.sonuclar("aday", ["Ad;Kurum;Kıdem", "Deniz Aktaş;Aktaş Züccaciye;yedi yıl"]), [EKLENECEK_ADAY])
+        self.assertEqual(self.sonuclar("aday", ["Ad;Kurum;E-posta;Kıdem", "Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;yedi yıl"]), [EKLENECEK_ADAY])
         self.aktar("kisi", ["Ad;Kıdem", "Ece Tan;7,5"])
-        self.aktar("aday", ["Ad;Kurum;Kıdem", "Deniz Aktaş;Aktaş Züccaciye;yedi yıl"])
+        self.aktar("aday", ["Ad;Kurum;E-posta;Kıdem", "Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;yedi yıl"])
         self.assertEqual(self.degerler("kisi", "Ece Tan"), [["Kıdem", "7.5"]])
         self.assertEqual(self.degerler("aday", "Deniz Aktaş"), [["Kıdem", "yedi yıl"]])
 
@@ -589,7 +589,7 @@ class TestAyniAdliOzelAlanlar(IceAktarimTesti):
         anahtar = next(a["anahtar"] for a in alanlar if a["etiket"] == "Çalışan sayısı")
         self.assertNotEqual(anahtar, "calisan_sayisi")
         self.kullanici = ikinci["ortak"]
-        dosya = ["Ad;Kurum;Çalışan sayısı", "Ece Tan;Tan Bordro;on kadar"]
+        dosya = ["Ad;Kurum;E-posta;Çalışan sayısı", "Ece Tan;Tan Bordro;ece@tan.test;on kadar"]
         satir = self.onizle("aday", dosya)["satirlar"][0]
         self.assertEqual([satir["durum"], satir["ozel_alanlar"]], ["yeni", [{"anahtar": anahtar, "etiket": "Çalışan sayısı", "deger": "on kadar"}]])
         self.aktar("aday", dosya)
@@ -597,7 +597,7 @@ class TestAyniAdliOzelAlanlar(IceAktarimTesti):
         # Birinci projede aynı metin geçersizdir: orada alan sayıdır.
         self.kullanici = ORTAK
         self.assertEqual(
-            self.sonuclar("aday", ["Ad;Kurum;Çalışan sayısı", "Deniz Aktaş;Aktaş Züccaciye;on kadar"]),
+            self.sonuclar("aday", ["Ad;Kurum;E-posta;Çalışan sayısı", "Deniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;on kadar"]),
             [["hatali", "Çalışan sayısı alanını düzeltin."]],
         )
 

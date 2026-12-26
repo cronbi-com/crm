@@ -49,6 +49,17 @@ function kartlar(page: Page, liste: string) {
   return page.getByRole('list', { name: liste, exact: true }).locator('> li');
 }
 
+/**
+ * Aday sayfasını erişilebilirlik için denetler. Alt çubuk sabittir ve uzun sayfada bir düğmeyi örter.
+ * Kaydırınca düğme açılır. Bu yüzden sayfa denetim sırasında ekrana bütün sığar.
+ */
+async function butunSayfayiDenetle(page: Page) {
+  const ekran = page.viewportSize();
+  await page.setViewportSize({ width: ekran?.width ?? 320, height: 6000 });
+  await axeDenetle(page);
+  if (ekran) await page.setViewportSize(ekran);
+}
+
 test.describe('CRM 320 piksel: adaylar', () => {
   test('ortak adaylarını özetle ve sıradaki işiyle görür', async ({ page }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
@@ -93,10 +104,9 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await expect(page.getByRole('heading', { name: 'Mehmet Öztürk' })).toBeVisible();
     const ara = page.getByRole('link', { name: 'Adayı telefonla arayın' });
     await expect(ara).toHaveAttribute('href', 'tel:+905550000102');
-    await expect(page.getByRole('link', { name: 'Adaya e-posta yazın' })).toHaveAttribute(
-      'href',
-      'mailto:aday02@ornek.test',
-    );
+    // E-postanın tek girişi CRM'in kendi e-posta sayfasıdır. Dış program açılmaz.
+    await expect(page.getByRole('button', { name: 'E-posta hazırlayın' })).toHaveCount(1);
+    await expect(page.locator('main a[href^="mailto:"]')).toHaveCount(0);
     expect(await anaDugmeSayisi(page)).toBe(1);
     await expect(page.getByText('Geciken görevi bugün tamamlayın.')).toBeVisible();
     await expect(
@@ -108,26 +118,54 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await expect(page.locator('h1')).toHaveText('Adaylarım');
   });
 
+  test('sıradaki aday listenin süzgeciyle açılır ve geri bağlantısı aynı listeye döner', async ({
+    page,
+  }) => {
+    await ac(page, '/crm/adaylar?sirala=ad', { rol: 'ortak' });
+    // Kartta arama bağlantısı da vardır. Kaydı başlıktaki bağlantı açar.
+    const adlar = kartlar(page, 'Adaylar').getByRole('heading').getByRole('link');
+    const ikinci = (await adlar.nth(1).textContent()) ?? '';
+    await adlar.first().click();
+    const gecis = page.getByRole('navigation', { name: 'Adaylar arasında geçiş' });
+    await expect(gecis.getByText(/^Listede 1\. aday\./)).toBeVisible();
+    await expect(gecis.getByRole('link', { name: /^Önceki aday/ })).toHaveCount(0);
+    await gecis.getByRole('link', { name: /^Sıradaki aday/ }).click();
+    await expect(page.getByRole('heading', { name: ikinci, exact: true })).toBeVisible();
+    await expect(gecis.getByText(/^Listede 2\. aday\./)).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('link', { name: 'Adaylara dönün' }).click();
+    await expect(page).toHaveURL(/\/crm\/adaylar\?sirala=ad$/);
+  });
+
   test('telefonu olmayan adayda bunu söyler ve e-posta ana düğme olur', async ({ page }) => {
     await ac(page, '/crm/adaylar/ADY-0007', { rol: 'ortak' });
     await expect(page.getByText('Bu adayın telefonu kayıtlı değil.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Adayı telefonla arayın' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Adaya e-posta yazın' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'E-posta hazırlayın' })).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
   });
 
   test('mağazada görüşürken art arda kısa notlar yazılır', async ({ page }) => {
     await ac(page, '/crm/adaylar/ADY-0002', { rol: 'ortak' });
-    // Not alanı kaydın hemen altındadır. Durum ve işlemlerden önce gelir.
-    const not = page.getByRole('textbox', { name: 'Yeni not' });
-    const durum = page.getByRole('heading', { name: 'Adayın durumu' });
+    // Sıra işin sırasıdır: sonuç, not, takip günü ve kaydetme. İşlemler sonra gelir.
+    const not = page.getByRole('textbox', { name: 'Not', exact: true });
     const yer = async (oge: typeof not) => (await oge.boundingBox())?.y ?? Number.NaN;
-    expect(await yer(not)).toBeLessThan(await yer(durum));
+    const sira = await Promise.all(
+      [
+        page.getByRole('list', { name: 'Müşterinin yolu' }),
+        not,
+        page.getByRole('textbox', { name: 'Sonraki takip günü' }),
+        page.getByRole('button', { name: 'Sonucu kaydedin' }),
+        page.getByRole('heading', { name: 'İşlemler' }),
+      ].map(yer),
+    );
+    expect(sira).toEqual([...sira].sort((a, b) => a - b));
 
     const notlar = page.getByRole('list', { name: 'Notlar' }).getByRole('listitem');
     await not.click();
     await page.keyboard.type('Rafta stok yok.');
-    await page.getByRole('button', { name: 'Notu kaydedin' }).click();
+    await page.getByRole('button', { name: 'Sonucu kaydedin' }).click();
     await expect(notlar.first()).toContainText('Rafta stok yok.');
     // Odak alanda kalır. Kişi alana yeniden dokunmadan ikinci notu yazar.
     await expect(not).toBeFocused();
@@ -180,7 +218,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
 
   test('görev tamamlanır, not yazılır ve durum değişir', async ({ page }) => {
     await ac(page, '/crm/adaylar/ADY-0002', { rol: 'ortak' });
-    const gorev = page.getByRole('checkbox', { name: /Fiyat listesini gönderin\./ });
+    const gorev = page.getByRole('checkbox', { name: /^Fiyat listesini gönderin\./ });
     await expect(gorev).not.toBeChecked();
     // Sabit alt çubuk ekranın altındaki öğeyi örter. Kutu önce ekranın ortasına getirilir.
     await gorev.evaluate((oge) => oge.scrollIntoView({ block: 'center' }));
@@ -188,9 +226,9 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await expect(page.getByText('Görevi tamamladınız.')).toBeVisible();
     await expect(gorev).toBeChecked();
 
-    const not = page.getByRole('textbox', { name: 'Yeni not' });
+    const not = page.getByRole('textbox', { name: 'Not', exact: true });
     await not.fill('Cuma günü yeniden arayacağım.');
-    await page.getByRole('button', { name: 'Notu kaydedin' }).click();
+    await page.getByRole('button', { name: 'Sonucu kaydedin' }).click();
     await expect(page.getByText('Notunuz kaydedildi.')).toHaveCount(1);
     await expect(
       page.getByRole('list', { name: 'Notlar' }).getByText('Cuma günü yeniden arayacağım.'),
@@ -199,7 +237,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
 
     // Müşteri ilgilenir. Sıra Kurulum grubuna geçer.
     await page.getByRole('button', { name: 'İlgileniyor', exact: true }).click();
-    await page.getByRole('button', { name: '“İlgileniyor” yapın' }).click();
+    await page.getByRole('button', { name: 'Sonucu kaydedin' }).click();
     await expect(page.getByText('Adayın durumunu “Kurulum: Planlanacak” yaptınız.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Kurulum', exact: true })).toHaveAttribute(
       'aria-current',
@@ -216,24 +254,25 @@ test.describe('CRM 320 piksel: adaylar', () => {
       page.getByRole('button', { name: 'Kurulum Bu adım şimdi açılmaz.' }),
     ).toBeDisabled();
     await dugme('Görüşüldü').click();
-    await dugme('“Görüşüldü” yapın').click();
+    await dugme('Sonucu kaydedin').click();
     await expect(dugme('İlgi')).toBeFocused();
     await dugme('İlgileniyor').click();
-    await dugme('“İlgileniyor” yapın').click();
+    await dugme('Sonucu kaydedin').click();
     await expect(dugme('Kurulum')).toHaveAttribute('aria-current', 'step');
     await dugme('Planlandı').click();
     await yerlesimiDenetle(page);
-    // Sabit üst çubuk not düğmesinin yarısını örtebilir. Denetim sayfanın başında yapılır.
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await axeDenetle(page);
+    await butunSayfayiDenetle(page);
     // Gün seçilmeden kayıt olmaz.
-    await dugme('“Planlandı” yapın').click();
+    await dugme('Sonucu kaydedin').click();
     await expect(page.getByText('Günü seçin.')).toBeVisible();
+    // Açılan takvim farenin altına gelirse, üstünde durulan günü yazar. Fare önce çekilir.
+    await page.mouse.move(0, 0);
     await page.getByRole('textbox', { name: 'Gün' }).fill('25.11.2026');
-    await page.keyboard.press('Enter');
+    // Gün, alandan çıkınca seçilir. Boş saatler o zaman okunur.
+    await page.keyboard.press('Tab');
     await page.getByRole('combobox', { name: 'Saat' }).click();
     await secenek(page, '10:30').click();
-    await dugme('“Planlandı” yapın').click();
+    await dugme('Sonucu kaydedin').click();
     await expect(page.getByText('Adayın durumunu “Kurulum: Planlandı” yaptınız.')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Görevler' })).toContainText('10:30');
     // Kullanıcı önceki gruba dönebilir.
@@ -354,7 +393,7 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
     // Tamamlanan görev açık listeden çıkar. Bu yüzden kutunun son durumu beklenmez, tıklanır.
     await page
       .getByRole('list', { name: 'Gecikenler' })
-      .getByRole('checkbox', { name: /Fiyat listesini gönderin\./ })
+      .getByRole('checkbox', { name: /^Fiyat listesini gönderin\./ })
       .click();
     await expect(page.getByText('Görevi tamamladınız.')).toBeVisible();
     await expect(page.getByText('1 görev gecikti.')).toBeVisible();
@@ -655,7 +694,7 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     await page.getByRole('button', { name: 'Yeni aday ekleyin' }).click();
     await expect(page.locator('h1')).toHaveText('Yeni aday');
     await page.getByRole('textbox', { name: /Ad ve soyad/ }).fill('Deniz Aktaş');
-    await page.getByRole('textbox', { name: /^Kurum/ }).fill('Aktaş Züccaciye');
+    await page.getByRole('combobox', { name: /^Kurum/ }).fill('Aktaş Züccaciye');
     await page.getByRole('textbox', { name: /E-posta/ }).fill('aday02@ornek.test');
     await page.getByRole('combobox', { name: /Aday nereden geldi/ }).click();
     await secenek(page, 'Fuar').click();
@@ -674,23 +713,35 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     await expect(page.getByRole('link', { name: 'Mehmet Öztürk kaydını açın' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: /Ad ve soyad/ })).toHaveValue('Deniz Aktaş');
     await axeDenetle(page);
+    // Form değişince eski onay kalkar. Son bilgiler yeniden denetlenir.
+    await page.getByRole('textbox', { name: /Ad ve soyad/ }).fill('Deniz Aktaş Yılmaz');
+    await expect(page.getByRole('button', { name: 'Yine de yeni aday ekleyin' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Adayı kaydedin' }).click();
     await page.getByRole('button', { name: 'Yine de yeni aday ekleyin' }).click();
     await expect(page.locator('h1')).toHaveText('Aday');
-    await expect(page.getByRole('heading', { name: 'Deniz Aktaş' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Deniz Aktaş Yılmaz' })).toBeVisible();
     await expect(page.getByText('Bu kaydı siz açtınız.')).toBeVisible();
+    // Sistem ilk arama gününü önerir. Görev kullanıcı kaydedince açılır.
+    const ilkArama = page.getByRole('region', { name: 'İlk arama günü' });
+    await expect(ilkArama.getByRole('textbox')).toHaveValue('18 Kasım 2026 Çarşamba');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await ilkArama.getByRole('button', { name: 'İlk arama gününü kaydedin' }).click();
+    await expect(page.getByText('İlk arama gününü kaydettiniz.')).toBeVisible();
+    await expect(page.getByText('Müşteriyi arayın.').first()).toBeVisible();
   });
 
   test('görüşme kaydedilir, görev eklenir ve ikisi de sayfada görünür', async ({ page }) => {
     await ac(page, '/crm/adaylar/ADY-0007', { rol: 'ortak' });
-    await page.getByRole('button', { name: 'Görüşme kaydedin' }).click();
-    const gorusme = page.getByRole('dialog', { name: 'Görüşme kaydı' });
-    await expect(gorusme).toBeVisible();
-    await gorusme.getByRole('textbox', { name: /Görüşmede ne oldu/ }).fill('Katalog istedi.');
+    // Aday sayfasında görüşme, sonuç alanında notla birlikte kaydedilir.
+    await expect(page.getByRole('button', { name: 'Görüşme kaydedin' })).toHaveCount(0);
+    const sonuc = page.getByRole('region', { name: 'Görüşme sonucu ve not' });
+    await sonuc.getByRole('textbox', { name: 'Not', exact: true }).fill('Katalog istedi.');
+    await sonuc.getByRole('combobox', { name: 'Nasıl görüştünüz?' }).click();
+    await secenek(page, 'Telefonla').click();
     await axeDenetle(page);
-    await gorusme.getByRole('button', { name: 'Görüşmeyi kaydedin' }).click();
-    await expect(page.getByText('Görüşmeyi kaydettiniz.')).toBeVisible();
-    await expect(gorusme).toBeHidden();
-    await expect(page.getByText('Katalog istedi.')).toBeVisible();
+    await sonuc.getByRole('button', { name: 'Sonucu kaydedin' }).click();
+    await expect(page.getByText('Yazdıklarınızı kaydettiniz.')).toBeVisible();
     await expect(page.getByText('Telefonla görüştünüz.')).toBeVisible();
 
     await page.getByRole('button', { name: 'Görev ekleyin' }).click();
@@ -992,7 +1043,7 @@ test.describe('CRM 320 piksel: e-posta', () => {
   test('ortak e-postayı şablonun üstünde değiştirir, önizler ve gönderir', async ({ page }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak' });
-    await page.getByRole('button', { name: 'Tanıtım e-postası hazırlayın' }).click();
+    await page.getByRole('button', { name: 'E-posta hazırlayın' }).click();
     await expect(page).toHaveURL(/\/crm\/adaylar\/ADY-0001\/eposta$/);
     await expect(page.locator('h1')).toHaveText('Müşteriye e-posta');
     await expect(
@@ -1504,7 +1555,7 @@ test.describe('CRM 320 piksel: içe aktarma', () => {
       name: 'adaylar.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(
-        '\ufeffAd;Kurum;Çalışan sayısı;İlgilendiği paket\r\nDeniz Aktaş;Aktaş Züccaciye;12,5;mağaza\r\nMurat Kaya;Kaya Hırdavat;on iki;\r\n',
+        '\ufeffAd;Kurum;E-posta;Çalışan sayısı;İlgilendiği paket\r\nDeniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;12,5;mağaza\r\nMurat Kaya;Kaya Hırdavat;murat@kaya.test;on iki;\r\n',
         'utf8',
       ),
     });
@@ -1534,6 +1585,77 @@ test.describe('CRM 320 piksel: içe aktarma', () => {
     await page.getByRole('link', { name: 'Deniz Aktaş' }).click();
     await expect(page.getByText('12.5', { exact: true })).toBeVisible();
     await expect(page.getByText('Mağaza', { exact: true })).toBeVisible();
+  });
+});
+
+/**
+ * Kabul cümlesi: Kullanıcı örnek dosyayı indirir, dosyasını alana bırakır ve sütunları kendi eşler.
+ * Büyük dosya arka planda aktarılır. Kullanıcı ilerlemeyi ve sonucu görür.
+ */
+test.describe('CRM 320 piksel: sütun eşleme ve büyük dosya', () => {
+  test('ortak örnek dosyayı indirir, bıraktığı dosyanın sütununu eşler', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/adaylar/ice-aktar', { rol: 'ortak' });
+    const inen = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Örnek Excel dosyasını indirin' }).click();
+    expect((await inen).suggestedFilename()).toBe('ornek-adaylar.xlsx');
+    await expect(page.getByText(/^Örnek dosyayı indirdiniz\./)).toBeVisible();
+
+    // Dosya fareyle alana bırakılır. Klavye ve dokunma "Dosya seçin" düğmesini kullanır.
+    const veri = await page.evaluateHandle(() => {
+      const aktarim = new DataTransfer();
+      const metin =
+        'Müşteri Adı;Firma;Mail;Mağaza Sorumlusu\r\nDeniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;Ece';
+      aktarim.items.add(new File([metin], 'liste.csv', { type: 'text/csv' }));
+      return aktarim;
+    });
+    const dugme = page.getByRole('button', { name: 'Dosya seçin' });
+    await dugme.dispatchEvent('dragover', { dataTransfer: veri });
+    await dugme.dispatchEvent('drop', { dataTransfer: veri });
+    await expect(
+      page.getByText('Dosyada 4 sütun var. Şu sütunları tanımadık: Mağaza Sorumlusu.'),
+    ).toBeVisible();
+    await expect(page.getByText('1 aday eklenecek.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    // Aynı bilgi iki sütuna seçilince sunucu uyarır. Kullanıcı düzeltince denetim yenilenir.
+    const kutu = page.getByRole('combobox', { name: '“Mağaza Sorumlusu” sütunu' });
+    await kutu.click();
+    await secenek(page, 'Ad').click();
+    await expect(
+      page.getByText('“Ad” alanını iki sütun için seçtiniz. Birini değiştirin.'),
+    ).toBeVisible();
+    await kutu.click();
+    await secenek(page, 'Bu sütunu almayın').click();
+    await expect(page.getByText('1 aday eklenecek.')).toBeVisible();
+    await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
+  });
+
+  test('ortak 500 satırdan büyük dosyayı arka planda aktarır', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ac(page, '/crm/kurumlar/ice-aktar', { rol: 'ortak' });
+    const satirlar = Array.from({ length: 600 }, (_, i) => `Aktarılan Kurum ${i};Ticaret;Adana`);
+    await page.getByLabel('Excel ya da CSV dosyası', { exact: true }).setInputFiles({
+      name: 'buyuk.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(['Firma Adı;Sektör;İl', ...satirlar, 'Eksik;;'].join('\r\n'), 'utf8'),
+    });
+    await expect(
+      page.getByText(/^Dosyada 601 satır var\. İlk 500 satırı denetledik\./),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Kurumları ekleyin' }).click();
+    await expect(page.getByRole('heading', { name: 'Aktarımın ilerlemesi' })).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Aktarımın ilerlemesi' })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await expect(page.getByText('600 kurumu eklediniz. 1 satır eklenmedi.')).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByText('Eklenmeyen satırlar').click();
+    await expect(page.getByRole('heading', { name: '601. satır' })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
   });
 });
 
@@ -2613,7 +2735,8 @@ test.describe('CRM 320 piksel: satış temsilcisi', () => {
   test('personel yeni adayı girerken satış temsilcisini yazarak seçer', async ({ page }) => {
     await ac(page, '/crm/adaylar/yeni', { rol: 'sahip' });
     await page.getByRole('textbox', { name: /Ad ve soyad/ }).fill('Kartvizit Müşterisi');
-    await page.getByRole('textbox', { name: /^Kurum/ }).fill('Kartvizit Ltd');
+    await page.getByRole('combobox', { name: /^Kurum/ }).fill('Kartvizit Ltd');
+    await page.getByRole('textbox', { name: /E-posta/ }).fill('kartvizit@ornek.test');
     await page.getByRole('combobox', { name: /Aday nereden geldi/ }).click();
     await secenek(page, 'Fuar').click();
     await expect(
@@ -2674,10 +2797,10 @@ test.describe('CRM 320 piksel: izinler', () => {
     await expect(page.getByRole('heading', { name: 'Mehmet Öztürk' })).toBeVisible();
     await expect(page.getByText('Bu kaydı yalnız görebilirsiniz.')).toHaveCount(1);
     for (const ad of [
-      'Görüşme kaydedin',
+      'Sonucu kaydedin',
       'Görev ekleyin',
       'Fırsata dönüştürün',
-      'Tanıtım e-postası hazırlayın',
+      'E-posta hazırlayın',
       'Dosya ekleyin',
     ]) {
       await expect(page.getByRole('button', { name: ad })).toHaveCount(0);
@@ -2687,8 +2810,8 @@ test.describe('CRM 320 piksel: izinler', () => {
     await expect(gorevler.getByText('Fiyat listesini gönderin.')).toBeVisible();
     await expect(gorevler.getByRole('checkbox')).toHaveCount(0);
     await expect(page.getByText('Görevi bitirince kutuyu işaretleyin.')).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: 'Yeni not' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Adayın durumu' })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Not', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('list', { name: 'Müşterinin yolu' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Destek talebi açın' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Dosyalar' })).toBeVisible();
     await yerlesimiDenetle(page);
@@ -2709,9 +2832,9 @@ test.describe('CRM 320 piksel: izinler', () => {
 
   test('ortak aynı aday sayfasında yazma düğmelerini görür', async ({ page }) => {
     await ac(page, '/crm/adaylar/ADY-0002', { rol: 'ortak' });
-    await expect(page.getByRole('button', { name: 'Görüşme kaydedin' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sonucu kaydedin' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Dosya ekleyin' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Adayın durumu' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Müşterinin yolu' })).toBeVisible();
     await expect(page.getByText('Bu kaydı yalnız görebilirsiniz.')).toHaveCount(0);
   });
 
@@ -4105,7 +4228,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await expect(giden.getByText('Giden e-posta', { exact: true })).toBeVisible();
     await expect(giden.getByText('Posta kutunuzdan e-posta gönderdiniz.')).toBeVisible();
     await yerlesimiDenetle(page);
-    await axeDenetle(page);
+    await butunSayfayiDenetle(page);
   });
 
   test('fırsatın e-postaları kişinin ve kurumun geçmişinde de görünür', async ({ page }) => {
@@ -4503,7 +4626,7 @@ test.describe('CRM 320 piksel: kişi ve kurum içe aktarma', () => {
     await expect(page.locator('h1')).toHaveText('Kurumları içe aktarın');
     await expect(
       page.getByText(
-        'Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Sektör, Şehir.',
+        'Dosya Excel (.xlsx) ya da CSV olmalı. İlk satırda sütunların başlıkları bulunur. Ad, Sektör ve Şehir sütunları zorunludur.',
       ),
     ).toBeVisible();
     await page
@@ -4557,16 +4680,17 @@ test.describe('CRM 320 piksel: kişi ve kurum içe aktarma', () => {
     await expect(page.getByText('Akın Mobilya adlı kurumda Uzman olarak çalışıyor.')).toBeVisible();
   });
 
-  test('Excel dosyasıyla aday eklenir', async ({ page }) => {
+  test('Excel dosyasındaki eksik aday satırı eklenmez', async ({ page }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/adaylar/ice-aktar', { rol: 'ortak' });
-    // Örnek dosyada "Kurum" başlığı yoktur. Sunucu nedenini söyler.
+    // Örnek dosyada iletişim bilgisi yoktur. Sunucu nedenini satır satır söyler.
     await page
       .getByLabel('Excel ya da CSV dosyası', { exact: true })
       .setInputFiles(excel('adaylar.xlsx'));
     await expect(
-      page.getByText('Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.'),
+      page.getByText('3 satır eksik ya da hatalı. Bu satırlar eklenmeyecek.'),
     ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Adayları ekleyin' })).toBeDisabled();
     await yerlesimiDenetle(page);
   });
 
@@ -4674,7 +4798,7 @@ test.describe('CRM yerleşimi: kayıt ilk ekranlarda başlar', () => {
     expect(listeYeri).toBeGreaterThan(900);
     await hedef.click();
     await expect(page).toHaveURL(/\/crm\/adaylar\/ADY-/);
-    await expect(page.getByRole('heading', { name: 'Notlar' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Görüşme sonucu ve not' })).toBeVisible();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await page.goBack();
     await expect(hedef).toBeVisible();

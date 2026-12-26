@@ -49,7 +49,13 @@ for (const yol of ['/crm/adaylar/yeni', '/crm/firsatlar/yeni']) {
   test(`${yol}: gönder düğmesi ve geri bağlantısı kaydırmadan görünür`, async ({ page }) => {
     await ac(page, yol, { rol: 'ortak', genislik: UZUN_TELEFON });
     const cubuk = page.locator(CUBUK);
-    await expect(cubuk.locator('button[type="submit"]')).toBeInViewport({ ratio: 1 });
+    // Yeni adayda ikinci düğme de çubuktadır: "Kaydedin ve yeni aday ekleyin".
+    const dugmeler = cubuk.locator('button[type="submit"]');
+    const hepsiGorunur = async () => {
+      for (const dugme of await dugmeler.all()) await expect(dugme).toBeInViewport({ ratio: 1 });
+    };
+    await expect(dugmeler).toHaveCount(yol.includes('adaylar') ? 2 : 1);
+    await hepsiGorunur();
     await expect(cubuk.getByRole('link')).toBeInViewport({ ratio: 1 });
     // Çubuk alt sekmelerin üstüne biter, onları örtmez.
     const alt = await cubuk.boundingBox();
@@ -62,7 +68,7 @@ for (const yol of ['/crm/adaylar/yeni', '/crm/firsatlar/yeni']) {
     // Alçak ekranda sekmeler yerini çubuğa bırakır. Çubuk en altta durur.
     await page.setViewportSize(TELEFON);
     await expect(page.locator('nav[data-kabuk-cubugu="alt"]')).toBeHidden();
-    await expect(cubuk.locator('button[type="submit"]')).toBeInViewport({ ratio: 1 });
+    await hepsiGorunur();
   });
 }
 

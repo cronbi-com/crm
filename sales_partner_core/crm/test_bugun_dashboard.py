@@ -112,7 +112,7 @@ class OzetTesti(HakedisTesti):
 
     def aday_ekle(self, kullanici: str, ad: str, gun: str) -> str:
         """Kullanıcı bir aday ekler. Adayın kayıt günü `gun` gününe çekilir: sonuç testin çalıştığı güne bağlı kalmaz."""
-        kod = self.yaz(kullanici, "POST", "crm/adaylar", {"alanlar": {"ad": ad, "kurum_adi": f"{ad} Ltd", "kaynak": "fuar"}})["aday"]["kod"]
+        kod = self.yaz(kullanici, "POST", "crm/adaylar", {"alanlar": {"ad": ad, "kurum_adi": f"{ad} Ltd", "kaynak": "fuar", "eposta": f"aday{len(ad)}@ornek.test"}, "mukerrer_onayi": True})["aday"]["kod"]
         frappe.db.set_value("CRM Lead", {"sp_kod": kod}, "creation", f"{gun} 09:00:00", update_modified=False)
         return kod
 
@@ -127,7 +127,7 @@ class OzetTesti(HakedisTesti):
         `kapanis_gunu` verilirse aşama geçişinin günü o güne çekilir. Fırsatın kodunu döner.
         Adayın ve fırsatın kayıt günü 1 Eylül 2026 Salı gününe çekilir. O gün denenen bütün dönemlerin dışındadır.
         """
-        aday = self.yaz(kullanici, "POST", "crm/adaylar", {"alanlar": {"ad": ad, "kurum_adi": f"{ad} Ltd", "kaynak": "fuar"}})["aday"]
+        aday = self.yaz(kullanici, "POST", "crm/adaylar", {"alanlar": {"ad": ad, "kurum_adi": f"{ad} Ltd", "kaynak": "fuar", "eposta": f"aday{len(ad)}@ornek.test"}, "mukerrer_onayi": True})["aday"]
         govde = {"surum": aday["surum"], "alanlar": {"firsat_adi": ad, "tutar": tutar}}
         kod = self.yaz(kullanici, "POST", f"crm/adaylar/{aday['kod']}/donustur", govde)["firsat_kodu"]
         for tablo, kayit_kodu in (("CRM Lead", aday["kod"]), ("CRM Deal", kod)):

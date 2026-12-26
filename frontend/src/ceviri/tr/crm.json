@@ -202,6 +202,41 @@
     "kayip": "Kayıp",
     "donustu": "Fırsata dönüştü"
   },
+  "gorusmeSonucu": {
+    "baslik": "Görüşme sonucu ve not",
+    "not": "Not",
+    "notYerTutucu": "Müşteri ne söyledi? Kısaca yazın.",
+    "turEtiketi": "Nasıl görüştünüz?",
+    "tur": {
+      "yok": "Görüşme olmadı",
+      "arama": "Telefonla",
+      "eposta": "E-postayla",
+      "toplanti": "Toplantıda",
+      "ziyaret": "Müşteriyi ziyaret ederek"
+    },
+    "takip": "Sonraki takip günü",
+    "gorev": "“{{gorev}}” görevi bitti",
+    "kaydet": "Sonucu kaydedin",
+    "kaydetVeGec": "Kaydedin ve sıradaki adaya geçin",
+    "kaydedildi": "Yazdıklarınızı kaydettiniz.",
+    "eksik": "Görüşmenin sonucunu seçin ya da not yazın."
+  },
+  "ilkArama": {
+    "baslik": "İlk arama günü",
+    "aciklama": "Sistem bu günü öneriyor. Günü değiştirebilirsiniz.",
+    "gun": "İlk arama gününü seçin",
+    "kaydet": "İlk arama gününü kaydedin",
+    "kaydedildi": "İlk arama gününü kaydettiniz."
+  },
+  "adayGecisi": {
+    "etiket": "Adaylar arasında geçiş",
+    "onceki": "Önceki aday",
+    "sonraki": "Sıradaki aday",
+    "oncekiAdi": "Önceki aday: {{ad}}",
+    "sonrakiAdi": "Sıradaki aday: {{ad}}",
+    "yer": "Listede {{sira}}. aday. Toplam {{toplam}} aday var.",
+    "listedeDegil": "Bu aday seçtiğiniz listede yok."
+  },
   "durumGrubu": {
     "etiket": "{{grup}}: {{durum}}",
     "yol": "Müşterinin yolu",
@@ -209,9 +244,10 @@
     "kapali": "Bu adım şimdi açılmaz.",
     "simdiki": "Şimdiki durum",
     "kilitli": "Müşteri aranmak istemiyor. Kaydı yalnız yönetim yeniden açar.",
-    "kaydet": "“{{durum}}” yapın",
     "eposta": "Tanıtım e-postası: {{durum}}",
     "soyleyin": "Müşteriye şunu söyleyin: “{{cumle}}”",
+    "onceGun": "Önce günü seçin. Sonra boş saatler görünür.",
+    "saatlerYukleniyor": "Boş saatler yükleniyor.",
     "adim": {
       "arama": "Arama",
       "ilgi": "İlgi",
@@ -328,22 +364,28 @@
     "telefonYok": "Bu adayın telefonu kayıtlı değil.",
     "ara": "Adayı telefonla arayın",
     "eposta": "Adaya e-posta yazın",
+    "epostaHazirla": "E-posta hazırlayın",
     "durumBasligi": "Adayın durumu",
     "durumEtiketi": "Adayın durumunu seçin",
     "durumDegisti": "Adayın durumunu “{{durum}}” yaptınız.",
     "bilgilerBasligi": "Aday bilgileri",
     "donustu": "Bu aday fırsata dönüştü. Artık fırsat kaydından takip edin.",
+    "donustuKapali": "Bu aday fırsata dönüştü.",
+    "firsatiAcin": "“{{ad}}” fırsatını açın",
     "sorumluEtiketi": "Satış temsilcisini seçin",
     "sorumluYardimi": "Müşteri satın alırsa hakediş bu kişiye yazılır.",
     "sorumluDegisti": "Satış temsilcisini değiştirdiniz.",
     "ihtiyac": "Adayın ihtiyacı şu: {{ihtiyac}}",
     "aramayin": "Müşteri aranmak istemiyor. Bu müşteriyi aramayın.",
+    "duzenle": "Adayı düzenleyin",
+    "duzenlendi": "Adayın bilgilerini değiştirdiniz.",
+    "benzerAciklama": "Yazdığınız telefon ya da e-posta bu kayıtlarda da var. Önce bu kayıtlara bakın.",
+    "yineDeKaydet": "Yine de kaydedin",
     "bilgi": {
       "kaynak": "Nereden geldi",
+      "iletisimEksik": "Telefon ya da e-posta yazın. Biri yeterli.",
       "eksikler": "Adayın {{liste}} henüz yazılmadı.",
       "eksik": {
-        "telefon": "telefonu",
-        "eposta": "e-postası",
         "kurum": "çalıştığı kurum",
         "ihtiyac": "ihtiyacı"
       }
@@ -910,6 +952,8 @@
     "benzerBaslik": "Benzer kayıt var",
     "benzerAciklama": "Bu kayıtlar yeni adaya benziyor. Önce bu kayıtlara bakın.",
     "yineDeEkle": "Yine de yeni aday ekleyin",
+    "kaydetVeSurdur": "Kaydedin ve yeni aday ekleyin",
+    "eklendi": "“{{ad}}” adlı adayı eklediniz. Sıradaki adayı yazabilirsiniz.",
     "kaydiAcin": "{{ad}} kaydını açın"
   },
   "yeniFirsat": {
@@ -1301,18 +1345,60 @@
     },
     "iceAktar": "Adayları içe aktarın",
     "dosyaBasligi": "Dosyayı seçin",
-    "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Kurum, Telefon, E-posta.",
+    "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satırda sütunların başlıkları bulunur. Ad sütunu zorunludur.",
     "dosyaExcel": "Excel dosyasında yalnız ilk sayfa okunur. Satırları sunucu denetler.",
     "dosyaOzelAlan": "Sütunun başlığı bir özel alanın adıysa sunucu o sütunu da okur.",
     "dosyaSec": "Dosya seçin",
     "dosyaEtiketi": "Excel ya da CSV dosyası",
     "secilen": "\"{{ad}}\" dosyasını seçtiniz.",
+    "birak": "Dosyayı buraya bırakın ya da düğmeyle seçin.",
+    "ornek": {
+      "aciklama": "Dosyanız yoksa örnek dosyayı indirin ve doldurun.",
+      "xlsx": "Örnek Excel dosyasını indirin",
+      "csv": "Örnek CSV dosyasını indirin",
+      "indirildi": "Örnek dosyayı indirdiniz. Örnek satırın yerine kendi bilgilerinizi yazın."
+    },
+    "sutun": {
+      "baslik": "Sütunları kontrol edin",
+      "liste": "Dosyanın sütunları",
+      "aciklama": "Her sütunun hangi bilgi olduğunu seçin.",
+      "etiket": "“{{ad}}” sütunu",
+      "adsiz": "{{sira}}. sütun",
+      "ornek": "Dosyadaki örnek: {{deger}}",
+      "alma": "Bu sütunu almayın",
+      "onerilen": "Bu bilgiyi başlığa bakarak seçtik. Yanlışsa değiştirin.",
+      "taninmayan": "Bu sütunu tanımadık. Bilgisini siz seçin."
+    },
+    "denetleniyor": "Satırlar denetleniyor.",
+    "buyuk": "Dosyada {{toplam}} satır var. İlk {{denetlenen}} satırı denetledik. Kalan satırlar aktarım sırasında denetlenir.",
+    "is": {
+      "baslik": "Aktarımın ilerlemesi",
+      "sonuc": "Son aktarımın sonucu",
+      "dosya": "Dosyanın adı “{{ad}}”.",
+      "dosyaBitti": "“{{ad}}” dosyasını aktardınız.",
+      "dosyaAdsiz": "Dosyanın adı kayıtlı değil.",
+      "baslangic": "Aktarımı {{gun}} başlattınız.",
+      "ilerleme": "{{toplam}} satırın {{islenen}} satırı bitti.",
+      "eklenen": "Eklenen",
+      "mukerrer": "Benzeri olan",
+      "hatali": "Hatalı",
+      "sorunlar": "Eklenmeyen satırlar",
+      "fazlaSorun": "Eklenmeyen ilk {{sayi}} satır görünüyor.",
+      "devam": "Aktarıma devam edin",
+      "durum": {
+        "bekliyor": "Sırada bekliyor",
+        "suruyor": "Sürüyor",
+        "bitti": "Bitti",
+        "durdu": "Yarıda kaldı"
+      }
+    },
     "okunamadi": "Dosya okunamadı. Lütfen başka bir dosya seçin.",
     "onizlemeBasligi": "Dosyanın denetimi",
     "yeni": "{{sayi}} aday eklenecek.",
     "mukerrer": "{{sayi}} satırın benzeri var. Bu satırlar eklenmeyecek.",
     "hatali": "{{sayi}} satır eksik ya da hatalı. Bu satırlar eklenmeyecek.",
     "satirlar": "Dosyanın satırları",
+    "kalanlar": "Kalan {{sayi}} satırı gösterin",
     "satir": "{{sira}}. satır",
     "durum": {
       "yeni": "Eklenecek",
@@ -1325,14 +1411,14 @@
     "eskiExcel": "Eski Excel dosyası (.xls) okunamaz. Dosyayı .xlsx ya da CSV olarak kaydedin.",
     "kisi": {
       "iceAktar": "Kişileri içe aktarın",
-      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Kurum, Görevi, Telefon, E-posta.",
+      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satırda sütunların başlıkları bulunur. Ad sütunu zorunludur.",
       "yeni": "{{sayi}} kişi eklenecek.",
       "aktar": "Kişileri ekleyin",
       "listeyeDon": "Kişi listesini açın"
     },
     "kurum": {
       "iceAktar": "Kurumları içe aktarın",
-      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Sektör, Şehir.",
+      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satırda sütunların başlıkları bulunur. Ad, Sektör ve Şehir sütunları zorunludur.",
       "yeni": "{{sayi}} kurum eklenecek.",
       "aktar": "Kurumları ekleyin",
       "listeyeDon": "Kurum listesini açın"

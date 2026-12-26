@@ -12,6 +12,7 @@ Beklenen sonuç sözleşmenin kuralıdır: görülemeyen kayıt 404 döner.
 """
 
 import json
+from unittest.mock import patch
 
 import frappe
 
@@ -471,6 +472,21 @@ class TestBirinciProjeIkinciyiGormez(YalitimTesti):
             "bildirim": frappe.db.get_value("SP CRM Bildirim", k["bildirim"], "okundu"),
             "kisi": frappe.db.count("Contact", {"sp_kod": k["kisi"]}),
         }
+
+    def test_dosya_aktarimi_ikinci_projeden_okunmaz_ve_surdurulmez(self):
+        govde = {"liste": "kurum", "satirlar": [["Ad", "Sektör", "Şehir"], [f"{GIZLI} Aktarım", "Ticaret", "Adana"]]}
+        with patch.object(frappe, "enqueue"):
+            durum, yanit = self.istek(self.ikinci["ortak"], "POST", "crm/ice-aktar/isler", govde)
+        self.assertEqual(durum, 202, metin(yanit))
+        kod = yanit["kod"]
+        self.assertEqual(frappe.db.get_value("SP CRM Ice Aktarim", kod, "proje"), "segika")
+        for kullanici in BIRINCI_PROJE:
+            for yontem, yol in (("GET", f"crm/ice-aktar/isler/{kod}"), ("POST", f"crm/ice-aktar/isler/{kod}/devam")):
+                durum, yanit = self.istek(kullanici, yontem, yol)
+                self.assertIn(durum, (403, 404), f"{kullanici} {yol}")
+            durum, yanit = self.istek(kullanici, "GET", "crm/ice-aktar/isler", sorgu={"liste": "kurum"})
+            self.assertNotIn(kod, metin(yanit), kullanici)
+        self.assertEqual(frappe.db.get_value("SP CRM Ice Aktarim", kod, "durum"), "bekliyor")
 
     def test_hakedis_uclari_ikinci_projeyi_tasimaz(self):
         for kullanici in BIRINCI_PROJE:
