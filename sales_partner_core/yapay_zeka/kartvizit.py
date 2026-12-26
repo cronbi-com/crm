@@ -50,8 +50,11 @@ METINLER = ("ad", "soyad", "unvan", "kurum", "eposta", "site", "adres")
 ALANLAR = ("ad", "soyad", "unvan", "kurum", "telefonlar", "eposta", "site", "adres")
 CIKTI = {
     "type": "object",
-    "properties": {ad: {"type": "array", "items": {"type": "string"}} if ad == "telefonlar" else {"type": "string"} for ad in ALANLAR},
-    "required": list(ALANLAR),
+    "properties": {
+        **{ad: {"type": "array", "items": {"type": "string"}} if ad == "telefonlar" else {"type": "string"} for ad in ALANLAR},
+        "cok_kart": {"type": "boolean"},
+    },
+    "required": [*ALANLAR, "cok_kart"],
     "additionalProperties": False,
 }
 SISTEM_EKI = (
@@ -63,7 +66,8 @@ GOREV = (
     "Ekteki kartvizitte yazan bilgileri alanlara ayırın. Değerleri karttaki yazımla alın. "
     "`ad` kişinin adıdır, `soyad` soyadıdır, `unvan` görevidir, `kurum` firmanın adıdır. "
     "`telefonlar` listesine karttaki bütün telefon numaralarını yazın. Faks numarasını yazmayın. "
-    "`site` internet adresidir, `adres` posta adresidir. Fotoğraf kartvizit değilse bütün alanları boş bırakın."
+    "`site` internet adresidir, `adres` posta adresidir. Fotoğraf kartvizit değilse bütün alanları boş bırakın. "
+    "Fotoğrafta birden çok kartvizit varsa `cok_kart` değerini doğru yapın ve bütün alanları boş bırakın."
 )
 
 FOTO_GECERSIZ = "Fotoğraf açılamadı. Kartın fotoğrafını yeniden çekin."
@@ -167,6 +171,9 @@ def _denetle(alanlar: dict, yapi) -> dict:
         raise ozellik.CevapGecersiz("bicim")
     if not isinstance(yapi.get("telefonlar"), list) or not all(isinstance(t, str) for t in yapi["telefonlar"]):
         raise ozellik.CevapGecersiz("bicim")
+    if yapi.get("cok_kart") is True:
+        # Hangi bilginin hangi karta ait olduğu bilinmez. Ekran kartların tek tek çekilmesini ister.
+        return {**_bos(), "cok_kart": True}
     ham = {ad: " ".join(yapi[ad].split()) for ad in METINLER}
     ham["eposta"] = kayitlar.eposta_anahtari(ham["eposta"])
 
@@ -192,7 +199,11 @@ def _denetle(alanlar: dict, yapi) -> dict:
     kontrol = [ad for ad in ALANLAR if (bool(yazilan) and not numaralar if ad == "telefonlar" else not uyan[ad])]
     if not kontrol and not any(deger.values()):
         raise ozellik.CevapGecersiz("bos")
-    return {**{ad: deger[ad] for ad in ALANLAR}, "kontrol": kontrol}
+    return {**{ad: deger[ad] for ad in ALANLAR}, "kontrol": kontrol, "cok_kart": False}
+
+
+def _bos() -> dict:
+    return {**{ad: [] if ad == "telefonlar" else "" for ad in ALANLAR}, "kontrol": []}
 
 
 def oku(b: Baglam, secret_govde) -> dict:
@@ -214,5 +225,5 @@ def oku(b: Baglam, secret_govde) -> dict:
     if uretilen.model:
         return {"okundu": True, **uretim.model_etiketi(), **uretilen.deger}
     kod = uretilen.etiket["uretim_nedeni"]["kod"]
-    bos = {ad: [] if ad == "telefonlar" else "" for ad in ALANLAR}
-    return {"okundu": False, "uretim": uretim.URETIM_KURAL, "uretim_nedeni": {"kod": kod, "cumle": CUMLELER[kod]}, **bos, "kontrol": []}
+    neden = {"kod": kod, "cumle": CUMLELER[kod]}
+    return {"okundu": False, "uretim": uretim.URETIM_KURAL, "uretim_nedeni": neden, **_bos(), "cok_kart": False}

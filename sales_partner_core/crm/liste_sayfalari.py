@@ -79,8 +79,11 @@ class SayfaDeposu(Depo):
             return {**filters, "name": ("in", self._adlar[tablo])}
         if tablo == GOREV and self._gorevler is not None:
             return {**filters, "name": ("in", self._gorevler)}
+        secilen = ("in", sorted({ad for adlar in self._adlar.values() for ad in adlar}))
         if tablo in BAGLI_TABLOLAR:
-            return {**filters, "reference_docname": ("in", sorted({ad for adlar in self._adlar.values() for ad in adlar}))}
+            return {**filters, "reference_docname": secilen}
+        if tablo == "SP CRM Ek":
+            return {**filters, "belge_adi": secilen}
         return filters
 
 

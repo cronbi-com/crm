@@ -36,6 +36,7 @@ from sales_partner_core.crm import (
     is_cizelgesi,
     istek_tekrari,
     kayit_ekleme,
+    kayit_kisileri,
     kayitlar,
     kayitli_gorunum,
     kural_ayari,
@@ -227,12 +228,19 @@ def _yuklenen_dosya() -> tuple[str | None, bytes | None]:
 
 
 def ek_ekle(**_) -> Response:
-    """Kayda dosya ekler. Gövde çok parçalıdır: `kayit_turu`, `kayit_kodu` ve `dosya`."""
+    """Kayda dosya ekler. Gövde çok parçalıdır: `kayit_turu`, `kayit_kodu` ve `dosya`.
+
+    Kartvizit fotoğrafında `kartvizit`, `kart_kimligi`, `kart_yuzu` ve `kart_kisisi` alanları da gelir.
+    """
     b = crm_baglami()
     form = frappe.request.form
     ad, icerik = _yuklenen_dosya()
     anahtar = frappe.get_request_header(istek_tekrari.BASLIK)
-    sonuc = _calistir(lambda: hizli_kayit.ek_ekle(b, anahtar, form.get("kayit_turu"), form.get("kayit_kodu"), ad, icerik))
+    kayit = (form.get("kayit_turu"), form.get("kayit_kodu"))
+    kart = None
+    if form.get("kartvizit") == "true":
+        kart = {"kimlik": form.get("kart_kimligi"), "yuz": form.get("kart_yuzu"), "kisi": form.get("kart_kisisi")}
+    sonuc = _calistir(lambda: hizli_kayit.ek_ekle(b, anahtar, *kayit, ad, icerik, kart))
     return _json(sonuc, 201)
 
 
@@ -472,6 +480,8 @@ YOLLAR = [
     ("POST", rf"crm/adaylar/{KOD}/gorusme-sonucu", uc(gorusme_sonucu.kaydet, govdeli=True)),
     ("GET", rf"crm/adaylar/{KOD}/randevu", uc(randevu.bilgi)),
     ("POST", rf"crm/adaylar/{KOD}/randevu", uc(hizli_kayit.randevu_ver, 201, govdeli=True, anahtarli=True)),
+    ("POST", rf"crm/adaylar/{KOD}/ana-kisi", uc(kayit_kisileri.ana_kisi_yap, govdeli=True, anahtarli=True)),
+    ("POST", r"crm/kayit-kisileri", uc(kayit_kisileri.kisi_ekle, 201, govdeli=True, anahtarli=True)),
     ("GET", rf"crm/adaylar/{KOD}/bos-saatler", uc(randevu.gunun_bos_saatleri, sorgu=("tarih",))),
     # Müşterinin randevu bağlantısı. Açık uçlar oturum istemez.
     ("POST", rf"crm/adaylar/{KOD}/randevu-baglantisi", uc(randevu.baglanti_olustur)),

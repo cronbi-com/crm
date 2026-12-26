@@ -142,6 +142,7 @@ def aday_satiri(d: Depo, a: dict) -> dict:
         "arama_telefonu": arama_telefonu(d, "aday", a),
         "ozel_alanlar": ozel_alanlar(d, ozel),
         **siradaki_is(d, "aday", a["kod"]),
+        "kartvizitler": d.kartvizitler("CRM Lead", a["_ad"], a["ad"]),
     }
 
 
@@ -271,6 +272,7 @@ def firsat_satiri(d: Depo, f: dict) -> dict:
             eksikler.append("kapanis")
     temel = {"tutar": f["tutar"], "beklenen_kapanis": f["beklenen_kapanis"], "ihtiyac": f["ihtiyac"]}
     return {
+        "kartvizitler": d.kartvizitler("CRM Deal", f["_ad"]),
         **acik_alanlar(f),
         **ozel_bolum(d, "firsat", f, temel),
         "kurum_adi": gorunen_ad(d, "kurum", f["kurum_kodu"]) or "",
@@ -293,6 +295,7 @@ def kisi_satiri(d: Depo, k: dict) -> dict:
     return {
         **acik_alanlar(k),
         **ozel_bolum(d, "kisi", k, temel),
+        "kartvizitler": d.kartvizitler("Contact", k["_ad"]),
         "kurum_adi": gorunen_ad(d, "kurum", k["kurum_kodu"]),
         "arama_telefonu": arama_telefonu(d, "kisi", k),
         "acik_firsat_sayisi": len([f for f in d.firsatlar if f["kisi_kodu"] == k["kod"] and acik_mi(d, f)]),
@@ -324,6 +327,7 @@ def kurum_satiri(d: Depo, k: dict) -> dict:
     return {
         **acik_alanlar(k),
         **ozel_bolum(d, "kurum", k, temel),
+        "kartvizitler": d.kartvizitler("CRM Organization", k["_ad"]),
         **ust_kurum(d, k),
         "kisi_sayisi": len([kisi for kisi in d.kisiler if kisi["kurum_kodu"] == k["kod"]]),
         "acik_firsat_sayisi": len(acik),
@@ -603,7 +607,7 @@ def donusen_firsat(d: Depo, a: dict) -> dict | None:
 
 
 def aday_ayrintisi(d: Depo, a: dict) -> dict:
-    from sales_partner_core.crm import aday_durumu, aday_duzenle
+    from sales_partner_core.crm import aday_durumu, aday_duzenle, kayit_kisileri
 
     satir = aday_satiri(d, a)
     return {
@@ -616,6 +620,7 @@ def aday_ayrintisi(d: Depo, a: dict) -> dict:
         "oneriler": aday_onerileri(d, a, satir),
         "takip_onerileri": aday_durumu.takip_onerileri(d, a),
         "donusen_firsat": donusen_firsat(d, a),
+        "kisiler": kayit_kisileri.kisiler(d, "aday", a),
         **destek_alani(d, "aday", a),
     }
 
@@ -659,8 +664,11 @@ def ilgili_kisi(d: Depo, f: dict) -> dict | None:
 
 
 def firsat_ayrintisi(d: Depo, f: dict) -> dict:
+    from sales_partner_core.crm import kayit_kisileri
+
     return {
         "firsat": firsat_satiri(d, f),
+        "kisiler": kayit_kisileri.kisiler(d, "firsat", f),
         "ilgili_kisi": ilgili_kisi(d, f),
         "asamalar": asama_ozeti(d, d.firsatlar),
         "sonraki_asama": sonraki_asama(d, f),
@@ -1156,8 +1164,9 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
         for cumle in denetimler:
             denetim_yaz(b, "kayit-degisikligi", cumle, a)
     if yeni_sahip and yeni_sahip != a["_sahip"]:
-        from sales_partner_core.crm import bildirim
+        from sales_partner_core.crm import bildirim, kayit_kisileri
 
+        kayit_kisileri.sorumluyu_degistir(a, yeni_sahip)
         bildirim.bildirim_ekle(b, yeni_sahip, "atama", f"{b.ad} “{a['ad']}” adlı adayı size atadı.", "aday", a["kod"])
     if frappe.flags.sp_toplu_islem:
         # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
@@ -1228,6 +1237,11 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
     kisi_adi = firsat.contacts[0].contact if firsat.contacts else None
     if kisi_adi:
         sorumlu_yaz("Contact", kisi_adi, a["_sahip"])
+    from sales_partner_core.crm import ekler, kayit_kisileri
+
+    kayit_kisileri.firsata_tasi(a, firsat, firsat.organization)
+    # Kartvizitin fotoğrafı adayla kalır ve yeni kayıtlarda da açılır.
+    ekler.kartlari_bagla(a, firsat_adi, kisi_adi, firsat.organization)
     d = Depo(b)
     hareket_yaz(d, "aday", bul_ya_da_404(d, "aday", kod), {"tur": "donusum"})
     denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı adayı fırsata dönüştürdü.", a)

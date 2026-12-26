@@ -143,6 +143,56 @@ class Depo:
 
         return degerleri_oku(ham)
 
+    @cached_property
+    def _kart_haritasi(self) -> dict[tuple[str, str], dict[str, dict]]:
+        """(tablo, kayıt adı) -> kartın kimliği -> kart. Bir liste için tek sorgu çalışır.
+
+        Sistem işi: `SP CRM Ek` iç tablodur. Kart yalnız depodan gelen kaydın satırına yazılır.
+        O kaydı görme kuralı depoda uygulanmıştır.
+        """
+        sonuc: dict[tuple[str, str], dict[str, dict]] = {}
+        for s in frappe.get_all(
+            "SP CRM Ek",
+            filters=self._suzgec("SP CRM Ek", {"kartvizit": 1}),
+            fields=["name", "belge_turu", "belge_adi", "kart_kimligi", "kart_yuzu", "kart_ana", "kart_kisi"],
+            order_by="creation asc, name asc",
+            limit=0,
+        ):
+            kartlar = sonuc.setdefault((s.belge_turu, s.belge_adi), {})
+            kart = kartlar.setdefault(s.kart_kimligi, {"ana": bool(s.kart_ana), "kisi": s.kart_kisi, "yuzler": {}})
+            kart["yuzler"].setdefault(s.kart_yuzu, s.name)
+        return sonuc
+
+    @cached_property
+    def _karttaki_kisiler(self) -> dict[str, dict]:
+        """Kartı olan kişilerin adı ve kodu. Göremediği kişinin kodu kullanıcıya gitmez."""
+        adlar = {k["kisi"] for kartlar in self._kart_haritasi.values() for k in kartlar.values() if k["kisi"]}
+        if not adlar:
+            return {}
+        alanlar = ["name", "sp_kod", "full_name", "sp_sahip", "owner"]
+        return {
+            s.name: {
+                "kod": s.sp_kod if self.kisi_rehberi.gorebilir(s.sp_sahip or s.owner) else None,
+                "ad": s.full_name or s.name,
+                "ana": False,
+            }
+            for s in frappe.get_all("Contact", filters={"name": ("in", sorted(adlar))}, fields=alanlar, limit=0)
+        }
+
+    def kartvizitler(self, tablo: str, ad: str, ana_adi: str | None = None) -> list[dict]:
+        """Kaydın kartları. İlk eklenen kart önce gelir. Kartın ön yüzü arka yüzünden önce gelir.
+
+        `ana_adi` adayın adıdır. Kişisi bilinmeyen kartın `kisi` alanı boştur.
+        """
+        return [
+            {
+                "kimlik": kimlik,
+                "kisi": {"kod": None, "ad": ana_adi or "", "ana": True} if kart["ana"] else self._karttaki_kisiler.get(kart["kisi"]),
+                "yuzler": [{"kod": kart["yuzler"][yuz], "yuz": yuz} for yuz in ("on", "arka") if yuz in kart["yuzler"]],
+            }
+            for kimlik, kart in self._kart_haritasi.get((tablo, ad), {}).items()
+        ]
+
     # --- Eşlemeler -----------------------------------------------------------
 
     def _eslesme(self, tablo: str, alanlar: list[str]) -> list:

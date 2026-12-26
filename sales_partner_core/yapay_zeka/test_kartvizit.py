@@ -95,11 +95,17 @@ class TestBasari(KartvizitTesti):
                 "site": "www.aktas.ornek.test",
                 "adres": "İstoç 5. Ada No 12, İstanbul",
                 "kontrol": [],
+                "cok_kart": False,
             },
         )
         (cagri_,) = tasiyici.cagrilar
         gorsel = cagri_["govde"]["messages"][0]["content"][0]
         self.assertEqual((gorsel["type"], gorsel["source"]["media_type"]), ("image", "image/jpeg"))
+
+    def test_bir_fotografta_cok_kart_varsa_bilgiler_karistirilmaz(self):
+        self.anahtar_kur()
+        cevap, _ = self.okut({**KART, "cok_kart": True})
+        self.assertEqual((cevap["okundu"], cevap["cok_kart"], cevap["ad"], cevap["telefonlar"]), (True, True, "", []))
 
     def test_ortak_da_okutur(self):
         self.anahtar_kur()
@@ -188,7 +194,7 @@ class TestKotuNiyetliKart(KartvizitTesti):
         }
         cevap, tasiyici = self.okut(kotu)
         self.assertEqual((cevap["ad"], cevap["kontrol"]), ("", ["ad"]))
-        self.assertEqual(set(cevap), {*KART, "okundu", "uretim", "uretim_nedeni", "kontrol"})
+        self.assertEqual(set(cevap), {*KART, "okundu", "uretim", "uretim_nedeni", "kontrol", "cok_kart"})
         govde = tasiyici.cagrilar[0]["govde"]
         # Modele araç verilmez ve sistem metni kartın veri olduğunu söyler.
         self.assertNotIn("tools", govde)

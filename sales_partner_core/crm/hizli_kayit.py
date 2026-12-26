@@ -100,9 +100,11 @@ def not_ekle(b: Baglam, anahtar: str | None, govde) -> dict:
     return istek_tekrari.bir_kez(b, "not", istek_tekrari.oku(anahtar), yap, oku)
 
 
-def ek_ekle(b: Baglam, anahtar: str | None, kayit_turu, kayit_kodu, dosya_adi: str | None, icerik: bytes | None) -> dict:
+def ek_ekle(
+    b: Baglam, anahtar: str | None, kayit_turu, kayit_kodu, dosya_adi: str | None, icerik: bytes | None, kart: dict | None = None
+) -> dict:
     def yap():
-        sonuc = ekler.ek_ekle(b, kayit_turu, kayit_kodu, dosya_adi, icerik)
+        sonuc = ekler.ek_ekle(b, kayit_turu, kayit_kodu, dosya_adi, icerik, kart)
         return sonuc["kod"], sonuc
 
     def oku(kod: str) -> dict:
