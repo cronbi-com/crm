@@ -1,5 +1,6 @@
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import stiller from '../ortak/crm.module.css';
+import { KartEylemleri, type KartDegisimi } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import type { TalepKarti } from './model';
 
@@ -8,11 +9,14 @@ export function TalepKartiGorunumu({
   kart,
   seviye,
   suruklenir,
+  degistir,
   durum = true,
 }: {
   kart: TalepKarti;
   seviye?: 3 | 4;
   suruklenir?: boolean;
+  /** Talebin durumunu panoda karttan değiştiren düğme. */
+  degistir?: KartDegisimi;
   /** Yanlışsa durum etiketi çizilmez. Panoda durum zaten sütunun adıdır. */
   durum?: boolean;
 }) {
@@ -23,6 +27,7 @@ export function TalepKartiGorunumu({
       baslik={kart.konu}
       seviye={seviye}
       suruklenir={suruklenir}
+      eylemler={<KartEylemleri ad={kart.konu} telefon={null} degistir={degistir} />}
     >
       <p className={stiller.ikincilCumle}>{kart.musteriCumlesi}</p>
       <div className={stiller.etiketler}>

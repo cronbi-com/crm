@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './crm.module.css';
 import { IslemDurumu } from './GorevListesi';
+import { KartCekmecesi, KartSecenekleri } from './kart/KartCekmecesi';
+import type { KartDegisimi } from './kart/KartEylemleri';
+import { useKartCekmecesi } from './kart/useKartCekmecesi';
+import { PanoKaydirma } from './PanoKaydirma';
 import { DahaFazla } from './Sayfali';
 import {
   SAYFA_BOYUTU,
@@ -47,6 +52,13 @@ export interface PanoTasima {
   hata: string | null;
   /** Sürüklemeyi anlatan cümle. Yalnız sürükleme açıkken görünür. */
   ipucu: string;
+  /** Karttaki düğmenin yazısı. Verilmezse "Taşıyın" yazar. */
+  dugme?: string;
+  /**
+   * Karttaki düğme kendi penceresini açar. Örneğin aday panosu durum seçimini açar.
+   * Verilmezse pano, sütunlarını listeleyen ortak pencereyi açar.
+   */
+  ac?: (kartKodu: string, ad: string) => void;
 }
 
 export interface PanoOzellikleri<K extends { kod: string }> {
@@ -55,8 +67,11 @@ export interface PanoOzellikleri<K extends { kod: string }> {
   sutunlar: readonly PanoSutunu<K>[];
   /** Karttaki kaydın türü. Sütunun sayaç cümlesi bu türle kurulur. */
   tur: SayfalamaTuru;
-  /** Kartı `<li data-kod>` olarak çizer. Sürüklenebiliyorsa ikinci değer doğrudur. */
-  kartCiz: (kart: K, suruklenir: boolean) => ReactNode;
+  /**
+   * Kartı `<li data-kod>` olarak çizer. Sürüklenebiliyorsa ikinci değer doğrudur.
+   * Üçüncü değer kartın yerini sürüklemeden değiştiren düğmedir. Kart onu `KartEylemleri` ile çizer.
+   */
+  kartCiz: (kart: K, suruklenir: boolean, degistir?: KartDegisimi) => ReactNode;
   /** Verilmezse kartlar sürüklenmez. */
   tasima?: PanoTasima;
 }
@@ -75,12 +90,15 @@ function Sutun<K extends { kod: string }>({
   kartCiz,
   tur,
   anahtar,
+  degisim,
 }: {
   sutun: PanoSutunu<K>;
   surukleme: Surukleme;
   kartCiz: PanoOzellikleri<K>['kartCiz'];
   tur: SayfalamaTuru;
   anahtar: string;
+  /** Kartın yerini değiştiren düğme. Kart taşınamıyorsa yoktur. */
+  degisim: (kartKodu: string) => KartDegisimi | undefined;
 }) {
   const kimlik = `crm-asama-${sutun.kod}`;
   const [hedef, setHedef] = useState(false);
@@ -142,7 +160,9 @@ function Sutun<K extends { kod: string }>({
       <div className={stiller.cumleler}>{sutun.cumleler}</div>
       {sutun.kartlar.length > 0 ? (
         <ul className={stiller.asamaListesi} aria-label={sutun.ad}>
-          {sayfalama.gorunen.map((kart) => kartCiz(kart, tasinir))}
+          {sayfalama.gorunen.map((kart) =>
+            kartCiz(kart, tasinir, sutun.kartlarTasinir === false ? undefined : degisim(kart.kod)),
+          )}
         </ul>
       ) : null}
       <DahaFazla sayfalama={sayfalama} kapsayici={kap} />
@@ -156,7 +176,8 @@ function Sutun<K extends { kod: string }>({
  * Kaydırılan alan klavyeyle odaklanır. Böylece ok tuşlarıyla da kayar.
  *
  * Fareyle çalışan kullanıcı kartı başka sütuna sürükleyip bırakır. Taşımayı sunucu yapar.
- * Sürükleme tek yol değildir: klavye ve dokunmatik kullanıcı kaydı kendi sayfasından değiştirir.
+ * Sürükleme tek yol değildir: karttaki düğme aynı işi klavyeyle ve dokunarak yapar.
+ * Masaüstünde sütunlar yana taşarsa panonun üstünde kaç sütun kaldığı yazar.
  *
  * Pano önce ilk sütunlarını, her sütun da ilk kartlarını çizer. Gerisi düğmeyle açılır.
  */
@@ -167,6 +188,7 @@ export function Pano<K extends { kod: string }>({
   kartCiz,
   tasima,
 }: PanoOzellikleri<K>) {
+  const { t } = useTranslation();
   const kap = useRef<HTMLDivElement>(null);
   const anahtar = useAdresAnahtari();
   const sutunSayfasi = useSayfalama({
@@ -181,6 +203,26 @@ export function Pano<K extends { kod: string }>({
   const inceIsaretci = useInceIsaretci();
   const [suruklenen, setSuruklenen] = useState<Surukleme['suruklenen']>(null);
   const suruklenebilir = tasima !== undefined && kayar && inceIsaretci;
+  const pencere = useKartCekmecesi();
+  // Pencerede yalnız o açılışta yapılan taşımanın sonucu yazar.
+  const [pencerede, setPencerede] = useState(false);
+  const { secili } = pencere;
+  const seciliSutun = secili
+    ? (sutunlar.find((s) => s.kartlar.some((kart) => kart.kod === secili.kod))?.kod ?? null)
+    : null;
+  function degisim(kartKodu: string): KartDegisimi | undefined {
+    if (!tasima) return undefined;
+    const etiket = tasima.dugme ?? t('crm:kart.tasiyin');
+    const kendi = tasima.ac;
+    if (kendi) return { etiket, ac: (ad) => kendi(kartKodu, ad) };
+    return {
+      etiket,
+      ac: (ad) => {
+        setPencerede(false);
+        pencere.ac(kartKodu, ad);
+      },
+    };
+  }
   const surukleme: Surukleme = {
     acik: suruklenebilir && !tasima.bekliyor,
     suruklenen,
@@ -194,6 +236,7 @@ export function Pano<K extends { kod: string }>({
   return (
     <>
       {suruklenebilir ? <p className={stiller.ikincilCumle}>{tasima.ipucu}</p> : null}
+      {kayar ? <PanoKaydirma kap={kap} sutunSayisi={sutunSayfasi.gorunen.length} /> : null}
       <div
         ref={kap}
         className={stiller.pano}
@@ -209,11 +252,33 @@ export function Pano<K extends { kod: string }>({
             kartCiz={kartCiz}
             tur={tur}
             anahtar={anahtar}
+            degisim={degisim}
           />
         ))}
       </div>
       <DahaFazla sayfalama={sutunSayfasi} kapsayici={kap} />
       {tasima ? <IslemDurumu sonuc={tasima.sonuc} hata={tasima.hata} /> : null}
+      {tasima && secili ? (
+        <KartCekmecesi
+          acik={pencere.acik}
+          kapat={pencere.kapat}
+          kod={secili.kod}
+          baslik={t('crm:kart.tasimaBasligi', { ad: secili.ad })}
+        >
+          <KartSecenekleri
+            etiket={etiket}
+            secenekler={sutunlar}
+            simdiki={seciliSutun}
+            sec={(hedef) => {
+              setPencerede(true);
+              if (seciliSutun) tasima.tasi(secili.kod, seciliSutun, hedef);
+            }}
+            bekliyor={tasima.bekliyor}
+            sonuc={pencerede ? tasima.sonuc : null}
+            hata={pencerede ? tasima.hata : null}
+          />
+        </KartCekmecesi>
+      ) : null}
     </>
   );
 }

@@ -12,6 +12,7 @@ import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { ListeHunisi } from '../ortak/ListeHunisi';
 import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from '../ortak/model';
+import { KartEylemleri, type KartDegisimi } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
@@ -49,10 +50,12 @@ function GorevKarti({
   gorev,
   seviye,
   suruklenir,
+  degistir,
 }: {
   gorev: Gorev;
   seviye?: 3 | 4;
   suruklenir?: boolean;
+  degistir?: KartDegisimi;
 }) {
   const gunCumlesi = useGunCumlesi();
   return (
@@ -62,6 +65,9 @@ function GorevKarti({
       baslik={gorev.baslik}
       seviye={seviye}
       suruklenir={suruklenir}
+      eylemler={
+        <KartEylemleri ad={gorev.baslik} telefon={gorev.arama_telefonu} degistir={degistir} />
+      }
     >
       <p className={stiller.ikincilCumle}>{gorev.kayit_adi}</p>
       <p className={stiller.cumle}>{gunCumlesi(gorev)}</p>
@@ -87,8 +93,14 @@ function PanoGorunumu({ yazabilir, suzgec }: { yazabilir: boolean; suzgec: Liste
           kosul={suzgec.kosul}
           sirali={Boolean(suzgec.sirala)}
           sayiCumlesi={(adet) => t('crm:gorevler.pano.sayi', { sayi: sayi(adet) })}
-          kartCiz={(gorev, suruklenir) => (
-            <GorevKarti key={gorev.kod} gorev={gorev} seviye={4} suruklenir={suruklenir} />
+          kartCiz={(gorev, suruklenir, degistir) => (
+            <GorevKarti
+              key={gorev.kod}
+              gorev={gorev}
+              seviye={4}
+              suruklenir={suruklenir}
+              degistir={degistir}
+            />
           )}
           // Yazamayan kullanıcı kartı sürükleyemez. Pano yalnız okunur.
           tasima={

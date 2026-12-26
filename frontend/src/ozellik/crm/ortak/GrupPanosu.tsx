@@ -1,15 +1,15 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import { useGruplarSorgusu, type GrupluListe } from '../sorgular';
 import stiller from './crm.module.css';
-import { Pano, type PanoTasima } from './Pano';
+import { Pano, type PanoOzellikleri, type PanoTasima } from './Pano';
 
 export interface GrupPanosuOzellikleri<K extends { kod: string }> {
   /** Gruplanan liste. Grupları ve sayıları sunucu verir. */
   liste: GrupluListe;
   etiket: string;
   kartlar: readonly K[];
-  kartCiz: (kart: K, suruklenir: boolean) => ReactNode;
+  kartCiz: PanoOzellikleri<K>['kartCiz'];
   /** Sütundaki kayıt sayısını söyleyen cümle. Sayı sunucudan gelir. */
   sayiCumlesi: (sayi: number) => string;
   tasima?: PanoTasima;

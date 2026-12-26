@@ -650,6 +650,30 @@ export function adayGruplari(a: AdayKaydi): GrupBilgisi {
   return grupBilgisi(ornekProje(), a.durum, a.gruplar);
 }
 
+/** Numaranın son on rakamı. "+90 532 ..." ile "0532 ..." aynı numaradır. */
+const yalinNumara = (numara: string) => numara.replace(/\D/g, '').slice(-10);
+
+/**
+ * Karttaki arama düğmesinin numarası. Kural backend'deki `arama_numarasi.py` ile aynıdır.
+ * Müşteri "Aramayın" dediyse aynı numarayı taşıyan bütün kartlarda numara boştur.
+ * `b` verilmezse kaydın kendisi zaten görünür kayıttır.
+ */
+export function aramaTelefonu(b: Baglam | null, tur: KayitTuru, kod: string): string | null {
+  let numara: string | null = null;
+  if (tur === 'aday') numara = depo.adaylar.find((a) => a.kod === kod)?.telefon ?? null;
+  else if (tur === 'kisi') numara = kisiBul(kod)?.telefon ?? null;
+  else if (tur === 'firsat') {
+    const kisi = kisiBul(depo.firsatlar.find((f) => f.kod === kod)?.kisi_kodu ?? null);
+    numara = kisi && (b === null || gorebilir(b, kisi.sahip_kodu)) ? kisi.telefon : null;
+  }
+  if (!numara) return null;
+  const aranan = yalinNumara(numara);
+  const kapali = depo.adaylar.some(
+    (a) => a.gruplar?.arama === 'aramayin' && a.telefon && yalinNumara(a.telefon) === aranan,
+  );
+  return kapali ? null : numara;
+}
+
 function adaySatiri(a: AdayKaydi): Sema<'CrmAday'> {
   const { ozel, ...alanlar } = a;
   delete alanlar.gruplar;
@@ -657,6 +681,7 @@ function adaySatiri(a: AdayKaydi): Sema<'CrmAday'> {
     ...alanlar,
     ...adayGruplari(a),
     sahip_adi: ortakAdi(a.sahip_kodu),
+    arama_telefonu: aramaTelefonu(null, 'aday', a.kod),
     ozel_alanlar: ozelAlanlar('aday', ozel),
     ...siradakiIs('aday', a.kod),
   };
@@ -763,6 +788,7 @@ function firsatSatiri(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsat'> {
     },
     kurum_adi: gorunenAd(b, kurumBul(f.kurum_kodu)) ?? '',
     kisi_adi: gorunenAd(b, kisiBul(f.kisi_kodu)),
+    arama_telefonu: aramaTelefonu(b, 'firsat', f.kod),
     asama_adi: asama?.ad ?? '',
     acik,
     sahip_adi: ortakAdi(f.sahip_kodu),
@@ -793,6 +819,7 @@ function kisiSatiri(
     telefon: k.telefon,
     eposta: k.eposta,
     kurum_adi: gorunenAd(b, kurumBul(k.kurum_kodu)),
+    arama_telefonu: aramaTelefonu(b, 'kisi', k.kod),
     acik_firsat_sayisi: acikFirsatlar.filter((f) => f.kisi_kodu === k.kod).length,
     surum: k.surum ?? '1',
     ozel_alanlar: ozelAlanlar('kisi', k.ozel),
@@ -905,6 +932,7 @@ function gorevSatiri(b: Baglam, g: GorevKaydi): Sema<'CrmGorev'> {
     ...alanlar,
     zaman: zaman(g.bitis_tarihi),
     kayit_adi: kayit?.ad ?? '',
+    arama_telefonu: aramaTelefonu(b, g.kayit_turu, g.kayit_kodu),
     // Görevin sorumlusu, bağlı olduğu kaydın satış temsilcisidir.
     sorumlu_adi: kayit ? ortakAdi(kayit.sahip) : '',
     takvimde: takvim !== null,

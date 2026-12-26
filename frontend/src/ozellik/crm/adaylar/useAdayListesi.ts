@@ -38,6 +38,8 @@ export interface AdayKarti {
   isZamani: IsZamani | null;
   isGunu: string | null;
   adres: string;
+  /** Karttaki arama düğmesinin numarası. Kuralı sunucu uygular. */
+  aramaTelefonu: string | null;
   /** Kaydın sürümü. Panoda durum değişirken sunucuya geri gönderilir. */
   surum: string;
   /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
@@ -62,6 +64,7 @@ function kart(t: TFunction, aday: Aday): AdayKarti {
     isZamani: aday.siradaki_is_zamani,
     isGunu: aday.siradaki_is_tarihi,
     adres: `${LISTE_ADRESI}/${aday.kod}`,
+    aramaTelefonu: aday.arama_telefonu,
     surum: aday.surum,
     kayit: aday,
   };

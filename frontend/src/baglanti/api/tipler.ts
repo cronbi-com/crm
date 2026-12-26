@@ -6206,6 +6206,8 @@ export interface components {
     };
     /** @description Bir aday. Aday, henüz müşteri olmamış ve satış görüşmesi yapılacak kişidir. */
     CrmAday: {
+      /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
+      arama_telefonu: string | null;
       /**
        * @description Adayın kodu.
        * @example ADY-0001
@@ -6298,6 +6300,8 @@ export interface components {
     };
     /** @description Bir kayda bağlı görev. */
     CrmGorev: {
+      /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
+      arama_telefonu: string | null;
       /** @description Görevin sorumlusunun adı. Sorumlu, görevin bağlı olduğu kaydın satış temsilcisidir. */
       sorumlu_adi: string;
       /** @description Görev sorumlusunun bağlı takvimine yazıldıysa doğrudur. Sunucu görevi sorumlunun Google Takvim ya da Microsoft Takvim hesabına yazar. Sorumlunun bağlı takvimi yoksa yanlıştır. */
@@ -6490,6 +6494,8 @@ export interface components {
     };
     /** @description Bir fırsat. Fırsat, tutarı belli olan satış görüşmesidir. */
     CrmFirsat: {
+      /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
+      arama_telefonu: string | null;
       /** @description Şirketin bu kayıt türü için tanımladığı açık alanların değerleri. Etiketi ve yazılışı sunucu verir. Değeri olmayan alan listede yer almaz. */
       ozel_alanlar: components['schemas']['CrmOzelAlan'][];
       /** @description Düzenleme formunun ilk değerleri. Sunucu hazırlar. Temel alanları ve açık özel alanların ham değerlerini taşır. Değeri olmayan alanın anahtarı yoktur. */
@@ -6591,6 +6597,8 @@ export interface components {
     };
     /** @description Bir kişi. Kişi, bir kurumda görüşülen insandır. */
     CrmKisi: {
+      /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
+      arama_telefonu: string | null;
       surum: components['schemas']['CrmSurum'];
       /** @description Şirketin bu kayıt türü için tanımladığı açık alanların değerleri. Etiketi ve yazılışı sunucu verir. Değeri olmayan alan listede yer almaz. */
       ozel_alanlar: components['schemas']['CrmOzelAlan'][];

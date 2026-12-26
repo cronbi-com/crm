@@ -912,6 +912,35 @@
     "birlesti": "Kayıtları birleştirdiniz.",
     "gor": "Mükerrer kayıtları görün"
   },
+  "kart": {
+    "arayin": "Arayın",
+    "eylemAdi": "{{eylem}}: {{ad}}",
+    "durumSecin": "Durum seçin",
+    "asamaSecin": "Aşama seçin",
+    "tasiyin": "Taşıyın",
+    "durumBasligi": "{{ad}}: durumu değiştirin",
+    "asamaBasligi": "{{ad}}: aşamayı değiştirin",
+    "tasimaBasligi": "{{ad}}: kartı taşıyın",
+    "simdiki": "Şimdi burada",
+    "tamam": "Pencereyi kapatın",
+    "sorumlu": "Satış temsilcisi: {{ad}}"
+  },
+  "panoKaydirma": {
+    "etiket": "Panonun sütunlarında ilerleyin",
+    "sol": "Solda {{sayi}} sütun daha var",
+    "solYok": "Solda başka sütun yok",
+    "sag": "Sağda {{sayi}} sütun daha var",
+    "sagYok": "Sağda başka sütun yok"
+  },
+  "panoSuzgeci": {
+    "etiket": "Panoyu süzün",
+    "temsilci": "Satış temsilcisi",
+    "temsilciKisa": "Temsilci",
+    "butunTemsilciler": "Bütün temsilciler",
+    "donem": "Dönem: {{alan}}",
+    "butunTarihler": "Bütün tarihler",
+    "ayrintili": "Filtrede ayarlı"
+  },
   "rapor": {
     "suzgec": {
       "baslik": "Raporu süzün",
