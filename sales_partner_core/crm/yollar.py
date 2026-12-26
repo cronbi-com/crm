@@ -34,6 +34,7 @@ from sales_partner_core.crm import (
     gorusme_sonucu,
     is_cizelgesi,
     kayitlar,
+    kural_ayari,
     liste_sayfalari,
     menu_tercihi,
     mukerrer,
@@ -604,6 +605,9 @@ YOLLAR = [
     ("POST", r"crm/kullanicilar", uc(yonetim.kullanici_davet_et, 201, govdeli=True)),
     ("PATCH", rf"crm/kullanicilar/{KOD}", uc(yonetim.kullanici_guncelle, govdeli=True)),
     ("GET", r"crm/denetim-kaydi", uc(denetim.denetim_listesi, sorgu=("eylem", "kullanici", "sayfa", "ilk_gun", "son_gun"))),
+    # Otomatik kurallar. Ekranı işletme sahibi ve operasyon görür ve değiştirir.
+    ("GET", r"crm/otomatik-kurallar", uc(kural_ayari.kurallari_getir)),
+    ("PUT", r"crm/otomatik-kurallar", uc(kural_ayari.kurallari_yaz, govdeli=True)),
     # Abonelik. Ekranı işletme sahibi ve muhasebe görür.
     ("GET", r"crm/abonelik", uc(abonelik.abonelik_getir)),
     ("POST", r"crm/abonelik/odemeler", uc(abonelik.odeme_bildir, 201, govdeli=True)),

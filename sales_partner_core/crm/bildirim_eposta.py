@@ -3,7 +3,7 @@
 - E-posta yalnız alıcı o bildirim türünde e-postayı açtıysa gider. Kararı `bildirim_tercihi.kanal_acik` verir.
 - Gönderim, projenin e-posta ayarını ve gönderen adresini kullanır. Yol CRM e-postasının yoludur: `eposta.py`.
 - E-posta isteğin içinde gitmez. İstek kesinleşince arka plan işi e-postayı kuyruğa koyar.
-  İş geri alınırsa e-posta da gitmez. İşi kullanıcının hareketi başlatır, zamanlanmış iş yoktur.
+  İş geri alınırsa e-posta da gitmez. İşi kullanıcının hareketi ya da sabah işi başlatır.
 - Bir istekte aynı kişiye yazılan bildirimler tek e-postada gider. Örneğin on görevin günü birlikte gelmiş olabilir.
 - Aynı bildirim iki kez gitmez. Gönderimin anahtarı ilk bildirimin adıdır: `bildirim:BLD-0001`.
 - E-posta ayarı eksikse ya da alıcının hesabı kapalıysa hiçbir şey gönderilmez ve hata çıkmaz.

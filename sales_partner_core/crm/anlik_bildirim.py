@@ -3,7 +3,7 @@
 - Kullanıcı bildirimi her cihazda kendisi açar ve kapatır. Yönetici kurulum yapmaz.
 - Hangi bildirimlerin geleceğini tercih ekranı belirler (`bildirim_tercihi.py`). Bu dosya yalnız gönderir.
 - Bildirimi tarayıcının kendi servisi taşır: Apple, Google, Microsoft ya da Mozilla. Ücretli servis ve üyelik yoktur.
-- Zamanlanmış iş yoktur. Bildirim, onu doğuran işlemin ardından kuyruğa girer.
+- Bildirim, onu doğuran işlemin ardından kuyruğa girer. Birlikte yazılan bildirimler tek özetle gelir: `ozet_sirala`.
 
 Güvenlik:
 - Backend yalnız bilinen dört servisin adresine istek gönderir. Başka adres kaydedilmez. Yönlendirme izlenmez.
@@ -53,6 +53,7 @@ BASLIKLAR = {
     "dosya": "Yeni dosya",
     "talep": "Destek talebi",
     "musteri-yaniti": "Müşteri yanıt yazdı",
+    "eposta-hatasi": "E-posta gitmedi",
 }
 
 
@@ -211,18 +212,46 @@ def sirala(bildirim_adi: str) -> None:
 def gonder(bildirim_adi: str) -> dict[str, int]:
     """Kuyruktaki iş. Bir cihazın hatası öteki cihazları durdurmaz."""
     s = frappe.db.get_value(BILDIRIM, bildirim_adi, ["alici", "tur", "cumle", "kayit_turu", "kayit_kodu", "okundu"], as_dict=True)
-    sonuclar: dict[str, int] = {}
     # Kullanıcı bildirimi bu arada okuduysa telefon boşuna çalmaz.
     if not s or s.okundu or not frappe.db.get_value("User", s.alici, "enabled"):
-        return sonuclar
+        return {}
     ileti = {
         "baslik": BASLIKLAR.get(s.tur, "CRM bildirimi"),
         "metin": (s.cumle or "")[:CUMLE_SINIRI],
         "yol": YOLLAR[s.kayit_turu] + s.kayit_kodu if s.kayit_turu in YOLLAR and s.kayit_kodu else "/bildirimler",
         "etiket": bildirim_adi,
     }
-    proje = frappe.db.get_value("SP Kullanici Profili", {"kullanici": s.alici}, "proje")
-    for kod in frappe.get_all(TABLO, filters={"kullanici": s.alici}, pluck="name", limit=0):
+    return _cihazlarina_gonder(s.alici, ileti)
+
+
+def ozet_sirala(alici: str, metin: str) -> None:
+    """Birlikte yazılan bildirimlerin tek özetini kuyruğa koyar. Örnek: “Bugün 3 göreviniz var.”
+
+    Tercihi çağıran denetler: özet yalnız kişinin anlık bildirimini açtığı türleri sayar.
+    """
+    if not frappe.db.exists(TABLO, {"kullanici": alici}):
+        return
+    frappe.enqueue(
+        "sales_partner_core.crm.anlik_bildirim.ozet_gonder",
+        queue="short",
+        timeout=EN_COK_CIHAZ * ISTEK_SURESI + 60,
+        enqueue_after_commit=True,
+        alici=alici,
+        metin=metin,
+    )
+
+
+def ozet_gonder(alici: str, metin: str) -> dict[str, int]:
+    """Kuyruktaki iş. Özet bildirimler sayfasını açar."""
+    if not frappe.db.get_value("User", alici, "enabled"):
+        return {}
+    return _cihazlarina_gonder(alici, {"baslik": "Bildirimleriniz", "metin": metin[:CUMLE_SINIRI], "yol": "/bildirimler", "etiket": "ozet"})
+
+
+def _cihazlarina_gonder(alici: str, ileti: dict) -> dict[str, int]:
+    sonuclar: dict[str, int] = {}
+    proje = frappe.db.get_value("SP Kullanici Profili", {"kullanici": alici}, "proje")
+    for kod in frappe.get_all(TABLO, filters={"kullanici": alici}, pluck="name", limit=0):
         sonuc = _cihaza_gonder(kod, ileti, proje)
         sonuclar[sonuc] = sonuclar.get(sonuc, 0) + 1
     return sonuclar

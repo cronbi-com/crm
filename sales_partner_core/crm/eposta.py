@@ -1063,7 +1063,7 @@ def kuyrugu_isle(kullanici: str) -> int:
 
 
 def bekleyenleri_isle(tur: str, belge_adi: str) -> int:
-    """Kaydın sırada bekleyen gönderimlerinin sonucunu işler. Kaydın sayfası açılınca çalışır, zamanlanmış iş yoktur."""
+    """Kaydın sırada bekleyen gönderimlerinin sonucunu işler. Kaydın sayfası açılınca çalışır."""
     # İç tablo. Çağıran, kaydı görme kuralından geçirmiştir.
     adlar = frappe.get_all(
         GONDERIM_TABLOSU,

@@ -7,7 +7,8 @@ Gönderimin dört durumu vardır. Ekran, geçmiş ve teklif aynı durumu göster
 - `hata`: E-posta gitmedi ya da ulaşmadı. Nedeni ve sonraki adım yazar.
 
 Adayın e-posta durumu, teklifin "Gönderildi" durumu ve geçmişteki e-posta olayı e-posta gerçekten gidince yazılır.
-Zamanlanmış iş yoktur. Sonuç, kayıt ya da gönderim okunurken Frappe kuyruğundan alınır.
+Sonuç kayıt, gönderim ya da bildirimler okunurken Frappe kuyruğundan alınır. Sabah işi de bekleyen sonuçları okur.
+E-posta gitmediyse sorumluya bildirim yazılır: `otomatik_kurallar.eposta_gitmedi`.
 
 Yeniden gönderme aynı gönderim kaydını kullanır, yeni kayıt açmaz. Kayıt kilitlenir ve yalnız `hata` durumunda işlenir.
 Bu yüzden iki kez basılan düğme ikinci e-posta üretmez. Gitmiş olabilecek e-posta yeniden gönderilmez.
@@ -185,7 +186,7 @@ def _son_tanitim_mi(kayit) -> bool:
 
 def yan_etkiler(kayit, onceki: str) -> None:
     """Gönderimin yeni durumunu adaya, teklife, geçmişe ve Frappe'nin e-posta kaydına yazar."""
-    from sales_partner_core.crm import aday_durumu
+    from sales_partner_core.crm import aday_durumu, otomatik_kurallar
 
     giden = kayit.durum in GIDEN
     # Eski gönderimin geç gelen sonucu yeni gönderimin durumunu bozmaz.
@@ -212,6 +213,8 @@ def yan_etkiler(kayit, onceki: str) -> None:
         # Frappe CRM'in zaman akışı da aynı sonucu gösterir.
         teslim = {"kuyrukta": "Sending", "gonderildi": "Sent", "teslim": "Sent", "hata": "Error"}[kayit.durum]
         frappe.db.set_value("Communication", kayit.iletisim_kaydi, "delivery_status", teslim, update_modified=False)
+    if kayit.durum == "hata" and onceki != "hata" and kayit.tur != "bildirim":
+        otomatik_kurallar.eposta_gitmedi(kayit)
 
 
 def teklif_izi(teklif: dict | None) -> str | None:

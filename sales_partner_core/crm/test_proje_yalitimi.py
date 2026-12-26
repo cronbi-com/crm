@@ -37,6 +37,7 @@ CRM_OKUMA_UCLARI = (
     ("crm/kurumlar", None),
     ("crm/gorevler", None),
     ("crm/sorumlular", None),
+    ("crm/otomatik-kurallar", None),
     ("crm/huni", None),
     ("crm/pivot", None),
     ("crm/pivot", {"satir": "ay"}),

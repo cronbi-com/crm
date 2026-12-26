@@ -18,7 +18,7 @@ from sales_partner_core.crm.yetki import kullanicinin_projesi
 from sales_partner_core.sales_partner_core.doctype.sp_crm_bildirim_tercihi.sp_crm_bildirim_tercihi import kayit_adi
 
 TABLO = "SP CRM Bildirim Tercihi"
-TURLER = ("hatirlatma", "atama", "teklif", "dosya", "talep", "musteri-yaniti")
+TURLER = ("hatirlatma", "atama", "teklif", "dosya", "talep", "musteri-yaniti", "eposta-hatasi")
 KANALLAR = ("eposta", "anlik")
 
 
