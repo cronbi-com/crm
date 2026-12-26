@@ -126,6 +126,16 @@ Yardım ekranının üç iletişim adresi de e-posta ayarlarındadır.
 - Ekran örnek bir adres göstermez.
 - Adresleri işletme sahibi panelin “E-posta ayarları” ekranında girer.
 
+Çalışan şirket e-postasını CRM'e kendisi bağlar. İşletme sahibi önce posta sunucusunu yazar.
+
+1. “E-posta ayarları” ekranını açın.
+2. “Şirket posta sunucuları” alanına alan adını ve posta sunucusunu yazın. Örneğin: `ornek.com = mail.ornek.com`
+3. “Ayarları kaydedin” düğmesine basın.
+4. Çalışanlara “Hesap bağlantıları” ekranını açmalarını söyleyin.
+
+- Posta sunucusu IMAP bağlantısını 993 kapısından ve geçerli sertifikayla kabul etmelidir.
+- Kutuların kendiliğinden okunması için sitenin zamanlayıcısı açık olmalıdır.
+
 ## 5. Kurulumdan hemen sonra yönetici ne görür
 
 Kurulumdan sonra siteye ilk bakan kişi çoğu zaman profili olmayan bir yöneticidir.
