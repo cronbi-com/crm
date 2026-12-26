@@ -273,12 +273,12 @@ Raporu olan türlerin listesi `hakedis/uclar_rapor.py` dosyasındaki `RAPOR_NESN
 
 Kararların ilk hâli örnek veri dosyasındadır. Kararın şimdiki durumu `SP Karar` tablosundaki son cevaptan okunur.
 
-## Bugün ve Dashboard sayfaları
+## Bugün ve Genel özet sayfaları
 
 Altı uç iki sayfayı besler. Yol tablosu `sales_partner_core/crm/ozet_yollari.py` dosyasındadır.
 
 - Bugün sayfası "Bugün ne yapmalıyım?" sorusunu cevaplar.
-- Dashboard sayfası "İş nasıl gidiyor?" sorusunu cevaplar.
+- Genel özet sayfası (adresi `/dashboard`) "İş nasıl gidiyor?" sorusunu cevaplar.
 - Bütün cümleleri ve bütün sayıları backend yazar. Frontend hesap yapmaz.
 - Backend adres yazmaz. Backend sayfanın kimliğini, yol parametrelerini ve süzgeci verir. Adresi frontend kurar.
 - Rol ve proje oturumdan gelir. İstekteki rol ve proje parametresi okunmaz.
@@ -331,7 +331,7 @@ Profili olmayan kullanıcı için kural CRM uçlarındaki kuraldır. Para bilgis
 
 ### Dönem
 
-Dashboard uçları `donem` parametresini alır. Değerler `bu-hafta`, `bu-ay` ve `bu-ceyrek` olur.
+Genel özet uçları `donem` parametresini alır. Değerler `bu-hafta`, `bu-ay` ve `bu-ceyrek` olur.
 
 - Parametre yoksa backend `bu-ay` dönemini kullanır.
 - Bilinmeyen dönem 400 döner. Hata kodu `donem-gecersiz` olur.
@@ -560,6 +560,7 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | `SP CRM Ice Aktarim` | Eklendi | Frappe'nin `Data Import` kaydı projeyi, benzer kayıt kuralını ve özel alanları bilmez. Kullanıcıya tablo izni de ister. |
 | `SP CRM Anlik Cihaz` ve `SP CRM Anlik Anahtar` | Eklendi | Frappe'nin anlık bildirimi dış bir aktarma sunucusu ister. Bu iki tablo bildirimi doğrudan tarayıcının servisine gönderir. |
 | `SP Rehber Kaydi` | Eklendi | CRM kişisi ile rehberdeki kaydı eşler. Frappe'nin kişi kaydı kullanıcı başına ayrı kimlik tutamaz. |
+| `SP CRM Menu Tercihi` | Eklendi | Frappe'de telefonun alt menüsünü kullanıcı ve proje başına tutan hazır tablo yoktur. |
 | Posta kutusu ve takvim tablosu | Açılmadı | Bağlantı Frappe'nin `Connected App`, `Token Cache`, `Email Account`, `Google Calendar` ve `Event` kayıtlarıyla kurulur. |
 | Müşteri yanıtı tablosu | Açılmadı | Gelen e-posta Frappe'nin `Communication` kaydıdır. Olay `SP CRM Hareket`, bildirim `SP CRM Bildirim` tablosuna yazılır. |
 | Ürün özelliği tablosu | Açılmadı | Özellikler `CRM Product` kaydının `sp_ozellikler` alanındadır. Her satır bir özelliktir. |
@@ -2251,6 +2252,25 @@ Kurallar `crm/temsilci_raporu.py` dosyasındadır:
 - Aralık geciken görevi ve hiç aranmamış adayı değiştirmez. Bu iki sayı bugünkü durumdur.
 - Aralık açık fırsatları ve satış tahminini de değiştirmez. Kapanan fırsatı kapandığı güne göre süzer.
 - Ortak kendini, ağ lideri ekibini, yönetim ekibi projesini görür. Görülmeyen temsilci 404 döner.
+- `olcut` üç fırsat sayısını da alır: `acik-firsat`, `kazanilan-firsat`, `kaybedilen-firsat`. Liste, rapordaki sayıyla aynı sorgudan gelir.
+
+### Telefonun alt menüsü
+
+Alt menüde dört yer vardır. "Bugün" ilk yerde, "Daha fazla" son yerde kalır. 2. ve 3. yeri kullanıcı seçer.
+
+| Uç | Gövde | Yanıt |
+|---|---|---|
+| `GET /crm/menu-tercihi` | Yok | Açılabilen ekranlar, iki sekme ve sürüm |
+| `PUT /crm/menu-tercihi` | `sekmeler` (iki ekran) ve `surum` | Aynı yanıt |
+
+Kurallar `crm/menu_tercihi.py` dosyasındadır:
+
+- Hazır seçim "Adaylar" ve "Fırsatlar" ekranlarıdır. Kaydı olmayan kullanıcının sürümü "0" olur.
+- Seçim kullanıcıya ve projeye özeldir. `SP CRM Menu Tercihi` tablosunda durur.
+- Yanıt yalnız kullanıcının Frappe'de okuyabildiği ekranları listeler.
+- Kullanıcının yetkisi kalkarsa ekranın yerine hazır ekran gelir. Kayıt silinmez.
+- Yanlış seçim 400, eski sürüm 409 alır. Değişiklik denetim kaydına yazılır.
+- Muhasebe de kendi menüsünü seçer. Bu seçim bir CRM kaydı değildir.
 
 ### CRM'in sınırları
 

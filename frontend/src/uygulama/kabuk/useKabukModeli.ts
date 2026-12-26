@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMenuTercihi } from '@/baglanti/api/menuTercihi';
 import { useYapayZekaYonetimi } from '@/baglanti/api/yapayZeka';
 import { projeAdi, useOturum, type Rol } from '@/baglanti/oturum';
 import { yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
@@ -8,6 +9,7 @@ import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { useBildirimSayisi } from '@/uygulama/hooks/useBildirimSayisi';
 import { useKapsam } from '@/uygulama/hooks/useKapsam';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import {
   BILDIRIM_KIMLIGI,
   gezinmeModeli,
@@ -44,14 +46,17 @@ export function useKabukModeli(): KabukModeli {
   const { ay } = useKapsam();
   const { kimlik } = useAktifAdres();
   const { baslik } = useAdresBasligi(kimlik);
+  const telefonda = useYerlesim() === 'telefon';
   const rol: Rol = oturum?.aktifRol ?? 'ortak';
   const cevir = useMemo(() => (anahtar: string) => t(anahtar), [t]);
   // Oturum yanıtında "sistem yöneticisi" alanı yoktur. Cevabı ayar ucu verir: 403 gelirse öğe gizlenir.
   const yapayZekaAyari = useYapayZekaYonetimi(oturum !== null);
   const yalnizSatis = oturum !== null && yalnizSatisMi(rol, oturum.ortakKodu);
+  // Alt menü yalnız telefon kabuğundadır. Masaüstünde istek gitmez.
+  const tercih = useMenuTercihi(oturum !== null && telefonda);
   const gezinme = useMemo(
-    () => gezinmeModeli(rol, cevir, ay, { yapayZekaAyari, yalnizSatis }),
-    [rol, cevir, ay, yapayZekaAyari, yalnizSatis],
+    () => gezinmeModeli(rol, cevir, ay, { yapayZekaAyari, yalnizSatis }, tercih),
+    [rol, cevir, ay, yapayZekaAyari, yalnizSatis, tercih],
   );
   const bildirimOgesi = gezinme.satis.find((o) => o.kimlik === BILDIRIM_KIMLIGI);
   // Sayı yalnız oturum varken ve rol "Bildirimler" sayfasını görüyorken istenir.

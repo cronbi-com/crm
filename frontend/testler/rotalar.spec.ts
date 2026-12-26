@@ -27,7 +27,7 @@ import {
 const OZEL_BASLIKLAR: Record<string, { telefon?: string; masaustu?: string }> = {
   musteri: { telefon: 'Arslan Elektrik', masaustu: 'Müşterilerim' },
   'ag-ortak': { masaustu: 'Ağım' },
-  'yonetim-ozet': { telefon: 'Dashboard', masaustu: 'Dashboard' },
+  'yonetim-ozet': { telefon: 'Genel özet', masaustu: 'Genel özet' },
   'yonetim-ortak': { telefon: 'Zeynep Doğan', masaustu: 'Ortaklar' },
 };
 

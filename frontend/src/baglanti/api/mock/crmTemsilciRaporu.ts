@@ -10,6 +10,7 @@ import { CRM_KIPI } from '../../kip';
 import { adayGruplari, crmDeposu, gorunenGorevler, kayitBul, gitmeyenEposta } from './crm';
 import { donemAraligi } from './crmListeSuzgeci';
 import type { FirsatKaydi, KayitTuru } from './crmVeri';
+import { tutarMetni } from './bicim';
 import type { Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
@@ -28,6 +29,15 @@ export interface RaporSuzgeci {
   sorumlu: string | null;
 }
 
+/** "Sorumlu performansı" sayıları. Sayı ile liste aynı işlevden çıkar: `raporFirsatlari`. */
+const FIRSAT_OLCUTLERI = {
+  'acik-firsat': null,
+  'kazanilan-firsat': 'kazanildi',
+  'kaybedilen-firsat': 'kaybedildi',
+} as const;
+type FirsatOlcutu = keyof typeof FIRSAT_OLCUTLERI;
+type IsOlcutu = Exclude<Olcut, FirsatOlcutu>;
+
 const OLCUTLER = {
   arama: 'arama_sayisi',
   eposta: 'eposta_sayisi',
@@ -35,8 +45,9 @@ const OLCUTLER = {
   'biten-gorev': 'biten_gorev_sayisi',
   'geciken-gorev': 'geciken_gorev_sayisi',
   'aranmamis-aday': 'aranmamis_aday_sayisi',
-} as const satisfies Record<Olcut, keyof Sema<'CrmTemsilciSatiri'>>;
-const OLCUT_ADLARI = Object.keys(OLCUTLER) as Olcut[];
+} as const satisfies Record<IsOlcutu, keyof Sema<'CrmTemsilciSatiri'>>;
+const OLCUT_ADLARI = Object.keys(OLCUTLER) as IsOlcutu[];
+const FIRSAT_OLCUT_ADLARI = Object.keys(FIRSAT_OLCUTLERI) as FirsatOlcutu[];
 
 const HAREKET_ADLARI: Partial<Record<Sema<'CrmHareket'>['tur'], string>> = {
   arama: 'Telefon araması',
@@ -103,8 +114,41 @@ export function kapanisGunu(f: FirsatKaydi): string {
   return gecis ?? f.beklenen_kapanis ?? f.kayit_tarihi;
 }
 
+const firsatAcikMi = (f: FirsatKaydi) => f.asama !== 'kazanildi' && f.asama !== 'kaybedildi';
+
+/** Rapora giren fırsatlar: her açık fırsat ve kapandığı gün aralıkta olan fırsatlar. */
+export function raporFirsatlari(b: Baglam, { aralik, sorumlu }: RaporSuzgeci): FirsatKaydi[] {
+  return crmDeposu().firsatlar.filter(
+    (f) =>
+      gorebilir(b, f.sahip_kodu) &&
+      (sorumlu === null || f.sahip_kodu === sorumlu) &&
+      (firsatAcikMi(f) || aralikta(kapanisGunu(f), aralik)),
+  );
+}
+
+function firsatKayitlari(b: Baglam, suzgec: RaporSuzgeci, olcut: FirsatOlcutu): Kayit[] {
+  const asama = FIRSAT_OLCUTLERI[olcut];
+  // Yakında kapanacak açık fırsat ve en yeni kapanan fırsat öncedir.
+  const yon = asama === null ? 1 : -1;
+  return raporFirsatlari(b, suzgec)
+    .filter((f) => (asama === null ? firsatAcikMi(f) : f.asama === asama))
+    .map((f) => ({
+      kayit_turu: 'firsat' as const,
+      kayit_kodu: f.kod,
+      kayit_adi: f.ad || f.kod,
+      metin: `Fırsatın tutarı ${tutarMetni(f.tutar)}.`,
+      tarih: asama === null ? f.beklenen_kapanis : kapanisGunu(f),
+    }))
+    .sort(
+      (x, y) =>
+        yon *
+        ((x.tarih ?? '9999').localeCompare(y.tarih ?? '9999') ||
+          x.kayit_kodu.localeCompare(y.kayit_kodu)),
+    );
+}
+
 interface Is extends Kayit {
-  olcut: Olcut;
+  olcut: IsOlcutu;
   temsilci: string;
 }
 
@@ -113,7 +157,7 @@ function isler(b: Baglam, aralik: Aralik): Is[] {
   const depo = crmDeposu();
   const sonuc: Is[] = [];
   function ekle(
-    olcut: Olcut,
+    olcut: IsOlcutu,
     temsilci: string,
     tur: KayitTuru,
     kod: string,
@@ -203,7 +247,7 @@ export const crmTemsilciRaporuIsleyicileri: HttpHandler[] = [
       temsilciler: secenekler
         .filter(({ kod }) => suzgec.sorumlu === null || kod === suzgec.sorumlu)
         .map((kisi) => {
-          const say = (olcut: Olcut) =>
+          const say = (olcut: IsOlcutu) =>
             butun.filter((i) => i.temsilci === kisi.kod && i.olcut === olcut).length;
           return {
             ...kisi,
@@ -223,11 +267,24 @@ export const crmTemsilciRaporuIsleyicileri: HttpHandler[] = [
     if (b instanceof HttpResponse) return b;
     const sorgu = new URL(request.url).searchParams;
     const olcut = OLCUT_ADLARI.find((o) => o === sorgu.get('olcut'));
-    if (!olcut) return hata(400, 'olcut-gecersiz', 'Sayıyı listeden seçin.');
+    const firsatOlcutu = FIRSAT_OLCUT_ADLARI.find((o) => o === sorgu.get('olcut'));
+    if (!olcut && !firsatOlcutu) return hata(400, 'olcut-gecersiz', 'Sayıyı listeden seçin.');
     const suzgec = raporSuzgeciOku(b, sorgu);
     if (suzgec instanceof HttpResponse) return suzgec;
     const { sorumlu, aralik } = suzgec;
     if (sorumlu === null) return hata(400, 'sorumlu-gerekli', 'Satış temsilcisini seçin.');
+    const sahibi = { kod: sorumlu, ad: temsilciAdi(sorumlu) };
+    if (firsatOlcutu) {
+      const firsatlar = firsatKayitlari(b, suzgec, firsatOlcutu);
+      return yanit({
+        donem: aralik,
+        olcut: firsatOlcutu,
+        sorumlu: sahibi,
+        toplam: firsatlar.length,
+        kayitlar: firsatlar.slice(0, EN_COK_KAYIT),
+      } satisfies Sema<'CrmTemsilciKayitlari'>);
+    }
+    if (!olcut) return hata(400, 'olcut-gecersiz', 'Sayıyı listeden seçin.');
     // Geciken görevde ve aranmamış adayda en eski iş öncedir. Ötekilerde en yeni iş öncedir.
     const yon = olcut === 'geciken-gorev' || olcut === 'aranmamis-aday' ? 1 : -1;
     const kayitlar = isler(b, aralik)
@@ -236,7 +293,7 @@ export const crmTemsilciRaporuIsleyicileri: HttpHandler[] = [
     return yanit({
       donem: aralik,
       olcut,
-      sorumlu: { kod: sorumlu, ad: temsilciAdi(sorumlu) },
+      sorumlu: sahibi,
       toplam: kayitlar.length,
       kayitlar: kayitlar
         .slice(0, EN_COK_KAYIT)

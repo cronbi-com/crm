@@ -11,6 +11,7 @@ import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi, yuzde } from '@/uygulama/bicim';
 import { hataMesaji } from '../ortak/model';
 import { useRaporSorgusu, type RaporSuzgeci } from '../sorgular';
+import { donemZarfi, sayilarinDonemi } from './adlar';
 
 const SUZGEC_YOK: RaporSuzgeci = {};
 
@@ -25,6 +26,10 @@ export function useRapor(suzgec: RaporSuzgeci = SUZGEC_YOK) {
   const baskasi = suzgec.sorumlu !== undefined && suzgec.sorumlu !== oturum?.ortakKodu;
   const rapor = sorgu.data;
   const hat = rapor?.hat;
+  const aralik = rapor?.donem ?? null;
+  /** Ekrandaki sayıların dönemi. Her toplamın yanında yazar. */
+  const donemKodu = sayilarinDonemi(suzgec, aralik, sorgu.isPlaceholderData);
+  const donem = donemZarfi(t, donemKodu, aralik);
 
   function ozetCumlesi(): { acik: string; kazanma: string; baslik: string } {
     const acik = hat && hat.acik_sayisi > 0 ? sayi(hat.acik_sayisi) : null;
@@ -36,8 +41,8 @@ export function useRapor(suzgec: RaporSuzgeci = SUZGEC_YOK) {
           ? t('crm:rapor.ozet.temsilciAcik', { sayi: acik })
           : t('crm:rapor.ozet.temsilciAcikYok'),
         kazanma: oran
-          ? t('crm:rapor.ozet.temsilciKazanma', { oran })
-          : t('crm:rapor.ozet.temsilciKapananYok'),
+          ? t('crm:rapor.ozet.temsilciKazanma', { donem, oran })
+          : t('crm:rapor.ozet.temsilciKapananYok', { donem }),
       };
     }
     let acikCumlesi = t('crm:rapor.ozet.acikYok');
@@ -46,11 +51,11 @@ export function useRapor(suzgec: RaporSuzgeci = SUZGEC_YOK) {
         ? t('crm:rapor.ozet.projeAcik', { sayi: acik })
         : t('crm:rapor.ozet.acik', { sayi: acik });
     }
-    let kazanmaCumlesi = t('crm:rapor.ozet.kapananYok');
+    let kazanmaCumlesi = t('crm:rapor.ozet.kapananYok', { donem });
     if (oran) {
       kazanmaCumlesi = personel
-        ? t('crm:rapor.ozet.projeKazanma', { oran })
-        : t('crm:rapor.ozet.kazanma', { oran });
+        ? t('crm:rapor.ozet.projeKazanma', { donem, oran })
+        : t('crm:rapor.ozet.kazanma', { donem, oran });
     }
     return {
       baslik: personel ? t('crm:rapor.ozet.projeBaslik') : t('crm:rapor.ozet.baslik'),
@@ -71,7 +76,14 @@ export function useRapor(suzgec: RaporSuzgeci = SUZGEC_YOK) {
     tekrarDene: () => void sorgu.refetch(),
     personel,
     /** Sunucunun okuduğu aralık. Aralık seçilmediyse `null`. */
-    aralik: rapor?.donem ?? null,
+    aralik,
+    /** Ekrandaki sayıların dönemi. Sütun başlıkları bunu kullanır. */
+    donemKodu,
+    /** Kapanan fırsat ya da aday yoksa yazan cümleler. */
+    bosCumleler: {
+      konu: t('crm:rapor.konu.bos', { donem }),
+      kayip: t('crm:rapor.kayip.bos', { donem }),
+    },
     ozetBasligi: cumleler.baslik,
     ozet: {
       acikCumlesi: cumleler.acik,
@@ -90,7 +102,7 @@ export function useRapor(suzgec: RaporSuzgeci = SUZGEC_YOK) {
           sayiCumlesi:
             ay.kod === 'belirsiz'
               ? t('crm:rapor.tahmin.belirsizSayi', { sayi: sayi(ay.firsat_sayisi) })
-              : t('crm:rapor.tahmin.sayi', { sayi: sayi(ay.firsat_sayisi) }),
+              : t('crm:rapor.tahmin.sayi', { sayi: sayi(ay.firsat_sayisi), ay: ay.ad }),
           toplam: ay.toplam_tutar,
           beklenen: ay.beklenen_tutar,
         })),
@@ -116,23 +128,23 @@ export function useRapor(suzgec: RaporSuzgeci = SUZGEC_YOK) {
         (rapor?.aday_konulari ?? []).map((k) => ({
           kod: k.kod,
           ad: k.ad,
-          sayiCumlesi: t('crm:rapor.konu.sayi', { aday: sayi(k.aday_sayisi) }),
+          sayiCumlesi: t('crm:rapor.konu.sayi', { donem, aday: sayi(k.aday_sayisi) }),
           randevuCumlesi: t('crm:rapor.konu.randevu', {
             randevu: sayi(k.randevu_sayisi),
             ucretli: sayi(k.ucretli_sayisi),
           }),
         })),
-      [rapor, t],
+      [rapor, donem, t],
     ),
     kayipNedenleri: useMemo(
       () =>
         (rapor?.kayip_nedenleri ?? []).map((n) => ({
           kod: n.kod,
           ad: n.ad,
-          sayiCumlesi: t('crm:rapor.kayip.sayi', { sayi: sayi(n.firsat_sayisi) }),
+          sayiCumlesi: t('crm:rapor.kayip.sayi', { donem, sayi: sayi(n.firsat_sayisi) }),
           tutar: n.toplam_tutar,
         })),
-      [rapor, t],
+      [rapor, donem, t],
     ),
   };
 }

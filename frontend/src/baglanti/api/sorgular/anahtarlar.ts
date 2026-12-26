@@ -108,6 +108,8 @@ export const sorguAnahtari = {
   crmBildirimler: () => ['crm', 'bildirimler'] as const,
   /** Menüdeki okunmamış bildirim sayısı. CRM yazmaları bu anahtarı da yeniler. */
   crmBildirimSayisi: () => ['crm', 'bildirim-sayisi'] as const,
+  /** Kullanıcının telefon alt menüsü. */
+  crmMenuTercihi: () => ['crm-menu-tercihi'] as const,
   /** Kullanıcının CRM izinleri. Oturum değişince yeniden okunur. */
   crmIzinler: () => ['crm', 'izinler'] as const,
   crmKullanicilar: () => ['crm', 'kullanicilar'] as const,

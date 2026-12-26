@@ -20,8 +20,18 @@ CrmTemsilci:
       description: Temsilcinin adı.
 CrmTemsilciOlcutu:
   type: string
-  description: Temsilci raporundaki sayı.
-  enum: [arama, eposta, gorusme, biten-gorev, geciken-gorev, aranmamis-aday]
+  description: >-
+    Rapordaki bir temsilci sayısı. Sonu `-firsat` olan üç değer "Sorumlu performansı" bölümündeki fırsat sayılarıdır.
+  enum:
+    - arama
+    - eposta
+    - gorusme
+    - biten-gorev
+    - geciken-gorev
+    - aranmamis-aday
+    - acik-firsat
+    - kazanilan-firsat
+    - kaybedilen-firsat
 CrmTemsilciSatiri:
   type: object
   description: Bir temsilcinin iş sayıları.
@@ -97,12 +107,12 @@ CrmTemsilciKaydi:
       description: Kaydın adı.
     metin:
       type: string
-      description: Yapılan işin özeti, görevin adı ya da adayın kurumu. Boş olabilir.
+      description: Yapılan işin özeti, görevin adı, adayın kurumu ya da fırsatın tutarı. Boş olabilir.
     tarih:
       oneOf:
         - $ref: ../openapi.yaml#/components/schemas/Tarih
         - type: 'null'
-      description: İşin, görevin ya da kaydın günü.
+      description: İşin, görevin ya da kaydın günü. Açık fırsatta beklenen kapanış günü, kapanan fırsatta kapandığı gün.
 CrmTemsilciKayitlari:
   type: object
   description: Bir temsilcinin bir sayısının arkasındaki kayıtlar.

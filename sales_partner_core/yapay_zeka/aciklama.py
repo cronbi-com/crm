@@ -8,7 +8,7 @@ O zaman cümleyi ve özeti kurallar yazar ve cevap öyle etiketlenir.
 
 Kaydı ve listeyi uygulamanın kendi okuma işlevi okur. Kullanıcının göremediği kayıt burada da görünmez.
 
-“Bugün” ve “Dashboard” sayıları için giriş `sayi_kaydet` işlevidir. Sayının sahibi bir işlev kaydeder.
+“Bugün” ve “Genel özet” sayıları için giriş `sayi_kaydet` işlevidir. Sayının sahibi bir işlev kaydeder.
 İşlev sayının adını, tanımını, değerini ve arkasındaki satırları döner. Açıklama bu dört bilgiden kurulur.
 """
 
@@ -350,13 +350,13 @@ def _satis_raporu(b: Baglam, t: Taslak) -> None:
     hat = rapor["hat"]
     t.adim(
         "hat",
-        f"{hat['acik_sayisi']} açık fırsat var. Tutarı {para(hat['acik_tutar'])}. Beklenen tutar {para(hat['beklenen_tutar'])}.",
+        f"Bugün {hat['acik_sayisi']} açık fırsat var. Tutarı {para(hat['acik_tutar'])}. Beklenen tutar {para(hat['beklenen_tutar'])}.",
         {"acik_sayisi": hat["acik_sayisi"], "acik_tutar": hat["acik_tutar"]},
         {"beklenen_tutar": hat["beklenen_tutar"]},
     )
     t.adim(
         "kazanma",
-        f"{hat['kazanilan_sayisi']} fırsat kazanıldı. {hat['kaybedilen_sayisi']} fırsat kaybedildi. Kazanma oranı yüzde {yuzde(hat['kazanma_orani'])}.",
+        f"Bütün tarihlerde {hat['kazanilan_sayisi']} fırsat kazanıldı. {hat['kaybedilen_sayisi']} fırsat kaybedildi. Kapanan fırsatları kazanma oranı yüzde {yuzde(hat['kazanma_orani'])}.",
         {"kazanilan_sayisi": hat["kazanilan_sayisi"], "kaybedilen_sayisi": hat["kaybedilen_sayisi"]},
         {"kazanma_orani": hat["kazanma_orani"]},
     )
@@ -388,7 +388,7 @@ _LISTE_KURUCULARI = {
 
 
 def _ekran_sayisi(b: Baglam, kod: str, donem: str | None) -> dict | None:
-    """“Bugün” ve “Dashboard” ekranlarının sayıları. O ekranların kendi okuma işlevleri çağrılır: izin orada uygulanır.
+    """“Bugün” ve “Genel özet” ekranlarının sayıları. O ekranların kendi okuma işlevleri çağrılır: izin orada uygulanır.
 
     Kod üç biçimdedir: `bugun.<bölüm>`, `dashboard.<gösterge anahtarı>` ve `grafik.<grafik kimliği>`.
     Tanım cümlesini o ekranın backend'i yazar. Bu dosya o cümleyi değiştirmez.

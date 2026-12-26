@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/uygulama/i18n';
 import { ADRESLER } from '@/uygulama/adresler';
 import type * as RolGezinmesi from '@/ozellik/giris/rolGezinmesi';
+import type { MenuTercihi } from '@/baglanti/api/menuTercihi';
 import type { Rol } from '@/baglanti/oturum';
 import { adresGorunurMu, yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
 import { DAHA_FAZLA_KIMLIGI, gezinmeModeli, personelMi } from './gezinme';
@@ -39,7 +40,7 @@ describe('gezinme modeli', () => {
     ]);
     // Dashboard, Hakediş ve Ağım "Daha fazla" listesinin başındadır.
     expect(model.dahaFazla.slice(0, 3).map((o) => o.etiket)).toEqual([
-      'Dashboard',
+      'Genel özet',
       'Hakediş',
       'Ağım',
     ]);
@@ -58,6 +59,51 @@ describe('gezinme modeli', () => {
       DAHA_FAZLA_KIMLIGI,
     ]);
     expect(model.dahaFazla[0]?.kimlik).toBe('ag');
+  });
+
+  const TERCIH: MenuTercihi = {
+    secenekler: ['crm-adaylar', 'crm-firsatlar', 'crm-gorevler', 'crm-destek', 'dashboard'],
+    sekmeler: ['crm-gorevler', 'dashboard'],
+    surum: '1',
+  };
+
+  it('kullanıcı telefonun 2. ve 3. sekmesini seçer, "Bugün" ve "Daha fazla" yerinde kalır', () => {
+    const model = gezinmeModeli('ortak', t, '2026-11', {}, TERCIH);
+    expect(model.telefonSekmeleri.map((s) => s.etiket)).toEqual([
+      'Bugün',
+      'Görevler',
+      'Genel özet',
+      'Daha fazla',
+    ]);
+    const listede = model.dahaFazla.map((o) => o.kimlik);
+    expect(listede).toEqual(expect.arrayContaining(['crm-adaylar', 'crm-firsatlar']));
+    expect(listede).not.toContain('crm-gorevler');
+    expect(listede).not.toContain('dashboard');
+  });
+
+  it('görünmeyen ekran listelenmez ve yerine hazır ekran gelir', () => {
+    vi.mocked(adresGorunurMu).mockImplementation(
+      (rol, kimlik, yalnizSatis) =>
+        kimlik !== 'crm-destek' && gercekAdresGorunurMu(rol, kimlik, yalnizSatis),
+    );
+    const model = gezinmeModeli(
+      'ortak',
+      t,
+      '2026-11',
+      {},
+      {
+        ...TERCIH,
+        sekmeler: ['crm-adaylar', 'crm-destek'],
+      },
+    );
+    expect(model.altMenu?.secenekler.map((o) => o.kimlik)).not.toContain('crm-destek');
+    expect(model.altMenu?.secili).toEqual(['crm-adaylar', 'crm-firsatlar']);
+  });
+
+  it('seçim okunamadıysa hazır sıra kalır ve ayar görünmez', () => {
+    const model = gezinmeModeli('ortak', t, '2026-11');
+    expect(model.altMenu).toBeNull();
+    expect(model.telefonSekmeleri[1]?.kimlik).toBe('crm-adaylar');
   });
 
   it('yalnız satış takibi açıksa boş kalan sekmeyi Görevler doldurur', () => {
