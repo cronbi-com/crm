@@ -1373,7 +1373,7 @@ class TestEpostaOnizleme(EpostaTesti):
         self.assertEqual(ozet(teklif_belgesi.logo_verisi()), ozetler["logo_verisi"])
         self.assertEqual(
             eslik["belgeler"],
-            ["belge", "belge_gunsuz", "belge_ozellikli", "belge_kacis", "belge_sablonlu", "belge_iskontosuz"],
+            ["belge", "belge_gunsuz", "belge_ozellikli", "belge_kacis", "belge_sablonlu", "belge_iskontosuz", "belge_thoptan"],
         )
         isaretler = eslik["isaretler"]
         for ad in eslik["belgeler"]:
@@ -1385,6 +1385,9 @@ class TestEpostaOnizleme(EpostaTesti):
             self.assertEqual(kisa, beklenen[ad], ad)
             # Tam çıktının özeti de aynıdır. Böylece belge örnek API'nin belgesiyle bayt bayt aynıdır.
             self.assertEqual(ozet(belge), ozetler[ad], ad)
+        # Eşlik girdisi Thoptan'ın güncel metnidir. Metin değişince eşlik dosyası yeniden üretilir.
+        thoptan = {ad: teklif_belgesi.sablon("thoptan")[ad] for ad in girdi["belge_thoptan"]["sablon"]}
+        self.assertEqual(girdi["belge_thoptan"]["sablon"], thoptan)
         gunsuz = teklif_belgesi.teklif_belgesi(girdi["belge_gunsuz"])
         self.assertEqual(gunsuz.count('<div class="d">Belirtilmedi</div>'), 3)
         ozellikli = teklif_belgesi.teklif_belgesi(girdi["belge_ozellikli"])

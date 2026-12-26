@@ -6,6 +6,7 @@ Kurallar aynıdır: tek tablo, satır içi stil, en az 16 piksel yazı. `<style>
 Kullanıcının yazdığı her metin HTML'e kaçışlanarak girer.
 
 Hazır metinler projeye aittir. Segika'nın metni `veri/eposta.json`, iStoc'un metni `veri/istoc/eposta.json` dosyasındadır.
+Thoptan iStoc ile aynı onaylı metni kullanır. `veri/thoptan/eposta.json` yalnız markasını ve logosunu taşır.
 Hangi projenin metninin kullanılacağını girdideki `proje` alanı söyler.
 
 Projenin tasarımı da aynı dosyadadır: `renk` renkleri, `tasarim` yazı tipini, sloganı, üst çizgiyi, düğmenin köşesini
@@ -61,7 +62,9 @@ def proje_dosyasi(proje: str, ad: str) -> str:
 def veri(proje: str = KOK_PROJE) -> dict:
     """Projenin hazır metinleri: kitleler, kartlar, ürün tanıtımları ve iletişim bilgisi."""
     with open(proje_dosyasi(proje, "eposta.json"), encoding="utf-8") as dosya:
-        return json.load(dosya)
+        icerik = json.load(dosya)
+    # Onaylı metni başka projeyle ortak olan proje yalnız kendi farklarını yazar. Metin iki yerde durmaz.
+    return {**veri(icerik["temel"]), **icerik} if icerik.get("temel") else icerik
 
 
 def girdinin_verisi(g: dict) -> dict:

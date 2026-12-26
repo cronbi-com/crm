@@ -36,6 +36,8 @@ describe('markaSec', () => {
   it('diğer adreslerde istoc seçer', () => {
     expect(markaSec('localhost')).toBe('istoc');
     expect(markaSec('ortak.istoc.com')).toBe('istoc');
+    // Thoptan iStoc ile aynı tasarımı kullanır.
+    expect(markaSec('thoptan.com')).toBe('istoc');
     expect(markaSec('')).toBe('istoc');
   });
 });

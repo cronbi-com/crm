@@ -1273,8 +1273,9 @@ Projenin tasarımı projenin `eposta.json` dosyasındadır. `renk` ve `tasarim` 
 |---|---|
 | `segika` | Segika'nın e-posta hazırlama sayfasındaki tasarımdır. |
 | `istoc` | Thoptan ve iStoc için onaylanan tasarımdır. Üstte Thoptan logosu ve "connect to istoc.com" yazar. |
+| `thoptan` | iStoc ile aynı onaylı tasarımdır. Metin tek dosyada durur. `veri/thoptan/eposta.json` yalnız Thoptan'ın markasını ve logosunu taşır. |
 
-- iStoc'un formunda randevu alanları vardır. Gün, saat, görüşme türü ve bağlantı yazılır.
+- iStoc ve Thoptan formunda randevu alanları vardır. Gün, saat, görüşme türü ve bağlantı yazılır.
 - Günü olmayan randevu 400 döner. `https://` ile başlamayan görüşme bağlantısı da 400 döner.
 - iStoc'un teklif e-postası iStoc logosunu taşır. Çünkü ekteki teklif belgesi iStoc adınadır.
 
@@ -1292,6 +1293,7 @@ Teklif belgesini `crm/teklif_belgesi.py` dosyası üretir. Belge dikey A4 sayfal
 | Özellikler | Segika'nın on özelliği. |
 | Hesap | Kalem tablosu, koşullar, toplamlar, başlangıç adımları, imza ve firma bilgisi. |
 
+- Thoptan'ın teklif belgesindeki bilgiler thoptan.com satıcı sayfasından ve onaylı e-postadan alındı. Fiyat ve firma unvanı hazır metinde yazmaz.
 - Belgenin hazır metinleri `crm/veri/teklif_sablonu.json` dosyasındadır. Başka kurulum bu dosyayı değiştirir, kodu değiştirmez.
 - "Geçerlilik süresi" teklif günü ile son geçerlilik günü arasındaki tam gün sayısıdır. Örneğin "20 gün" yazar.
 - "Son geçerlilik günü" gün adıyla yazılır. Örneğin "30 Kasım 2026 Pazartesi günü" yazar.
