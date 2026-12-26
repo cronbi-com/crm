@@ -76,9 +76,11 @@ export function TopluAraclar({
     <>
       {son ? <TopluSonuc key={son.kod} is={son} /> : null}
       {cubukVar && secim.hepsiSecilir ? (
-        <button type="button" className={stiller.metinDugme} onClick={secim.hepsiniSec}>
-          {hepsiniSecMetni(t, secim.tur, sayi(secim.toplam ?? 0))}
-        </button>
+        <EylemSatiri>
+          <IkincilDugme onClick={secim.hepsiniSec}>
+            {hepsiniSecMetni(t, secim.tur, sayi(secim.toplam ?? 0))}
+          </IkincilDugme>
+        </EylemSatiri>
       ) : null}
       {cubukVar ? (
         <section className={stiller.cubuk} aria-label={t('crm:topluIslem.cubuk')}>
@@ -98,15 +100,14 @@ export function TopluAraclar({
             </EylemSatiri>
           ) : null}
           {secim.sayi > 0 ? (
-            <button
-              type="button"
+            <IkincilDugme
+              yalnizSimge
               className={stiller.birak}
               aria-label={t('crm:topluIslem.birak')}
               title={t('crm:topluIslem.birak')}
               onClick={secim.birak}
-            >
-              <XIcon aria-hidden size="1.25em" />
-            </button>
+              icon={<XIcon aria-hidden size="1.25em" />}
+            />
           ) : null}
         </section>
       ) : null}

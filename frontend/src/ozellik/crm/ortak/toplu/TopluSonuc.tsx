@@ -56,15 +56,13 @@ export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
       {!suruyor ? (
         <EylemSatiri>
           {is.degismeyenler.length > 0 ? (
-            <button
-              type="button"
-              className={stiller.metinDugme}
+            <IkincilDugme
               aria-expanded={acik}
               aria-controls={listeKimligi}
               onClick={() => setAcik(!acik)}
             >
               {acik ? t('crm:topluIslem.sonuc.gizle') : t('crm:topluIslem.sonuc.goster')}
-            </button>
+            </IkincilDugme>
           ) : null}
           <IkincilDugme loading={kapat.isPending} onClick={() => kapat.mutate(is.kod)}>
             {t('crm:topluIslem.sonuc.kapat')}
