@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CRM_KIPI } from '@/baglanti/kip';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -8,7 +8,7 @@ import { FotografSecici } from './FotografSecici';
 import { sunucuKartlari, type Kart } from './kart';
 import { KartPenceresi } from './KartPenceresi';
 import stiller from './kartvizit.module.css';
-import { useAdresCapasi } from './useAdresCapasi';
+import { useKartPenceresi } from './useKartPenceresi';
 import { useKartvizitler, type KartKaydi, type KartvizitModeli } from './useKartvizitler';
 
 interface AcOzellikleri {
@@ -35,33 +35,25 @@ export function KartAcDugmesi({
   acikDegisti,
 }: AcOzellikleri) {
   const { t } = useTranslation();
-  const kendi = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
-  const tetik = dugme ?? kendi;
-  const { acik, ac, kapat } = useAdresCapasi(`kartvizit-${yer}`);
-  // Pencere kapanma hareketi bitene kadar çizilir. Kapalıyken satır başına ek yük yoktur.
-  const [cizilir, setCizilir] = useState(acik);
-  if (acik && !cizilir) setCizilir(true);
-  // Odak, pencere ağaçtan çıkınca döner. Pencere durdukça odağı kendi içinde tutar.
-  const cizildi = useRef(cizilir);
-  useEffect(() => {
-    if (cizildi.current && !cizilir) tetik.current?.focus();
-    cizildi.current = cizilir;
-  }, [cizilir, tetik]);
+  const { cizilir, ac, pencere } = useKartPenceresi(yer, {
+    dugme,
+    kapaninca: () => acikDegisti?.(false),
+  });
 
   if (kartlar.length === 0 && !cizilir) return null;
   return (
     <>
       {kartlar.length > 0 ? (
         <IkincilDugme
-          ref={tetik}
+          ref={dugme}
           className={simge ? stiller.simge : stiller.dugme}
           icon={<IdentificationCardIcon aria-hidden size={simge ? 24 : 20} />}
           aria-label={simge ? t('kartvizit:acAdi', { ad }) : undefined}
           aria-haspopup="dialog"
           data-eylem="kartvizit"
-          onClick={() => {
+          onClick={(olay) => {
             acikDegisti?.(true);
-            ac();
+            ac(olay.currentTarget);
           }}
         >
           {simge ? null : t('kartvizit:ac')}
@@ -69,12 +61,7 @@ export function KartAcDugmesi({
       ) : null}
       {cizilir ? (
         <KartPenceresi
-          acik={acik}
-          kapat={kapat}
-          kapandi={() => {
-            setCizilir(false);
-            acikDegisti?.(false);
-          }}
+          {...pencere}
           ad={ad}
           kartlar={kartlar}
           donus={t(simge ? 'kartvizit:listeyeDonun' : 'kartvizit:kaydaDonun')}

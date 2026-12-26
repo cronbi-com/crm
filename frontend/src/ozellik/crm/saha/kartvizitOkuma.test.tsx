@@ -5,6 +5,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, delay } from 'msw';
+import { Blob as NodeBlobu, File as NodeDosyasi } from 'node:buffer';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { istekleriSifirla } from '@/baglanti/api/mock/crmTekrar';
@@ -41,7 +42,15 @@ function Sayfa() {
   return <HizliKayitSayfasi />;
 }
 
-beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
+const TarayiciDosyasi = File;
+beforeAll(async () => {
+  sunucu.listen({ onUnhandledFrame: 'error' });
+  // jsdom sınıflarını Node fetch çok parçalı gövdeye çeviremez. Node'un kendi sınıfları kullanılır.
+  const yerelFormData = (await new Response(new URLSearchParams('a=b')).formData()).constructor;
+  vi.stubGlobal('FormData', yerelFormData);
+  vi.stubGlobal('File', NodeDosyasi);
+  vi.stubGlobal('Blob', NodeBlobu);
+});
 beforeEach(() => ornekRolSec('ortak'));
 afterEach(() => {
   sunucu.resetHandlers();
@@ -55,31 +64,59 @@ afterEach(() => {
   istekler.length = 0;
   vi.restoreAllMocks();
 });
-afterAll(() => sunucu.close());
+afterAll(() => {
+  sunucu.close();
+  vi.unstubAllGlobals();
+});
 
 const alan = (ad: string) => screen.findByRole('textbox', { name: ad });
 const dugme = (ad: string) => screen.findByRole('button', { name: ad });
 
-async function karttaDur(e: { kapali?: boolean; eposta?: boolean } = {}) {
-  const k = userEvent.setup();
-  if (e.kapali) yapayZekaDeposu().etkin = false;
+type Kullanici = ReturnType<typeof userEvent.setup>;
+
+function ac(kapali = false): Kullanici {
+  if (kapali) yapayZekaDeposu().etkin = false;
   yonlendiriciIleCiz(<Sayfa />, { oturum: ornekOturum('ortak'), yol: '/crm/hizli-kayit' });
-  if (e.eposta) {
-    await k.click(await dugme('Numara yok, e-posta yazın'));
-    await k.type(await alan('E-posta adresi'), 'yeni@ornek.test');
-  } else
-    await k.type(await screen.findByRole('textbox', { name: /Telefon numarası/ }), '5550102030');
-  await k.click(await dugme('Devam edin'));
+  return userEvent.setup();
+}
+
+/** Kişi düğmeye dokunur ve fotoğrafı çeker. */
+async function cek(k: Kullanici, ad: string) {
+  const basilan = await dugme(ad);
+  await waitFor(() => expect(basilan).not.toHaveClass('ant-btn-loading'));
+  await k.click(basilan);
+  const girdi = basilan.previousElementSibling as HTMLInputElement;
+  await k.upload(girdi, new TarayiciDosyasi(['x'], 'kart.jpg', { type: 'image/jpeg' }));
+}
+
+const ILK = 'Kartın ön yüzünü çekin';
+const EKLE = 'Aynı firmadan kart ekleyin';
+
+/** Tek kart çekilir ve bilgileri açılır. */
+async function karttaDur(kapali = false) {
+  const k = ac(kapali);
+  if (!kapali) await screen.findByText(/yapay zekâ hizmetine gider/);
+  await cek(k, ILK);
+  await screen.findByRole('heading', { level: 2, name: 'Kartın arkası dolu mu?' });
+  await k.click(await dugme('Bilgileri kontrol edin'));
   await alan('Ad ve soyad');
-  if (!e.kapali) await screen.findByText(/yapay zekâ hizmetine gider/);
   return k;
 }
 
-async function fotografSec(k: ReturnType<typeof userEvent.setup>) {
-  // Kişi önce düğmeye dokunur. İmleç o an açık alandan çıkar.
-  await k.click(screen.getByRole('button', { name: /fotoğrafını çekin|Yeniden çekin/ }));
-  const girdi = document.querySelector<HTMLInputElement>('input[type="file"]');
-  await k.upload(girdi as HTMLInputElement, new File(['x'], 'kart.jpg', { type: 'image/jpeg' }));
+/** Her okuma sıradaki kartı verir. */
+function sirayla(kartlar: object[]) {
+  let sira = 0;
+  sunucu.use(
+    http.post(UC, () =>
+      HttpResponse.json({
+        ...KART_OKUNMADI,
+        okundu: true,
+        uretim: 'model',
+        uretim_nedeni: null,
+        ...kartlar[Math.min(sira++, kartlar.length - 1)],
+      }),
+    ),
+  );
 }
 
 /** Okuma isteği `birak` çağrılana kadar bekler. */
@@ -101,59 +138,57 @@ function beklet() {
   return () => birak();
 }
 
-describe('kartvizit okuma', () => {
-  it('boş alanlar dolar, işaretlenir ve gizli alanlar açılır', async () => {
-    kartvizitCevabiSec(KART);
+const soru = (ad: string) => screen.findByRole('heading', { level: 2, name: ad });
+const secenek = (ad: string | RegExp) => screen.findByRole('radio', { name: ad });
+
+describe('tek kart', () => {
+  it('alanlar dolar, işaretlenir ve kişi görmeden kayıt açılmaz', async () => {
+    const birak = beklet();
     const k = await karttaDur();
-    await fotografSec(k);
-    await waitFor(async () => expect(await alan('Ad ve soyad')).toHaveValue('Ege Kartlı'));
+    birak();
+    // Alanlar o anda doldu. Aynı anda gelen dokunuş sayılmaz.
+    (await dugme('Müşteriyi kaydedin')).click();
+    expect(sahaDurumu().isler).toEqual([]);
+    expect(await alan('Ad ve soyad')).toHaveValue('Ege Kartlı');
+    expect(await alan('Telefon')).toHaveValue('555 999 88 77');
     expect(await alan('Firma İsteğe bağlı')).toHaveValue('Kart Firması');
     expect(await alan('Görevi')).toHaveValue('Müdür');
     expect(await alan('E-posta')).toHaveValue('ege@ornek.test');
-    expect(screen.getByText('Kart okundu. Dolan alanları kontrol edin.')).toBeInTheDocument();
-    expect(screen.getAllByText('Karttan okundu.')).toHaveLength(4);
+    expect(screen.getAllByText('Karttan okundu.')).toHaveLength(5);
     expect(await alan('Ad ve soyad')).toHaveAccessibleDescription('Karttan okundu.');
-    // İlk adımda yazılan numara karttaki numarayla değişmez. Okuma kayıt açmaz.
-    expect(sahaDurumu().taslak?.telefon).toBe('+90 555 010 20 30');
-    expect(sahaDurumu().isler).toEqual([]);
 
     // Kişi değeri düzeltince işaret kalkar.
     await k.type(await alan('Ad ve soyad'), 'oğlu');
-    expect(screen.getAllByText('Karttan okundu.')).toHaveLength(3);
-    // Alanlar yeni dolduysa ilk dokunuş sayılmaz. Kişi önce dolan alanları görür.
+    expect(screen.getAllByText('Karttan okundu.')).toHaveLength(4);
     await delay(750);
     await k.click(await dugme('Müşteriyi kaydedin'));
-    expect(await screen.findByText('Ne konuştunuz?')).toBeInTheDocument();
-    expect(crmDeposu().adaylar.at(-1)).toMatchObject({
+    await soru('Ne konuştunuz?');
+    const aday = crmDeposu().adaylar.at(-1);
+    expect(aday).toMatchObject({
       ad: 'Ege Kartlıoğlu',
       kurum_adi: 'Kart Firması',
-      telefon: '+90 555 010 20 30',
+      telefon: '+90 555 999 88 77',
     });
+    await waitFor(() =>
+      expect(crmDeposu().ekler.at(-1)).toMatchObject({
+        kayit_kodu: aday?.kod,
+        kart: { yuz: 'on', ana: true },
+      }),
+    );
   });
 
-  it('kapatılan alanlar karttan dolunca yeniden açılır', async () => {
-    kartvizitCevabiSec(KART);
+  it('birden çok numarada cep seçili gelir, öteki numara tek dokunuşla seçilir', async () => {
+    kartvizitCevabiSec({ ...KART, telefonlar: ['+90 212 555 01 02', '+90 555 999 88 77'] });
     const k = await karttaDur();
-    await k.click(await dugme('Diğer bilgileri yazın'));
-    await k.click(await dugme('Diğer bilgileri gizleyin'));
-    await fotografSec(k);
-    await waitFor(async () => expect(await alan('Görevi')).toHaveValue('Müdür'));
-  });
-
-  it('dolan alan görülmeden kayıt açılmaz', async () => {
-    kartvizitCevabiSec(KART);
-    const k = await karttaDur();
-    await fotografSec(k);
-    await waitFor(async () => expect(await alan('Ad ve soyad')).toHaveValue('Ege Kartlı'));
-    (await dugme('Müşteriyi kaydedin')).click();
-    expect(sahaDurumu().isler).toEqual([]);
+    await waitFor(async () => expect(await secenek('+90 555 999 88 77')).toBeChecked());
+    await k.click(await secenek('+90 212 555 01 02'));
+    expect(sahaDurumu().taslak?.kisiler[0]?.alanlar.telefon).toBe('+90 212 555 01 02');
   });
 
   it('okuma sürerken yazılan alan değişmez', async () => {
     const birak = beklet();
     const k = await karttaDur();
-    await fotografSec(k);
-    expect(await screen.findByText(/Kart okunuyor/)).toBeInTheDocument();
+    expect(await screen.findByText('Kart okunuyor. İsterseniz siz yazın.')).toBeInTheDocument();
     await k.type(await alan('Ad ve soyad'), 'Benim Yazdığım');
     birak();
     await waitFor(async () => expect(await alan('Firma İsteğe bağlı')).toHaveValue('Kart Firması'));
@@ -163,7 +198,6 @@ describe('kartvizit okuma', () => {
   it('imlecin durduğu boş alan, imleç çıkınca dolar', async () => {
     const birak = beklet();
     const k = await karttaDur();
-    await fotografSec(k);
     await k.click(await alan('Ad ve soyad'));
     birak();
     await waitFor(async () => expect(await alan('Firma İsteğe bağlı')).toHaveValue('Kart Firması'));
@@ -172,30 +206,9 @@ describe('kartvizit okuma', () => {
     expect(await alan('Ad ve soyad')).toHaveValue('Ege Kartlı');
   });
 
-  it('kaydedilen forma geç gelen cevap yazılmaz', async () => {
-    const birak = beklet();
-    const k = await karttaDur();
-    await fotografSec(k);
-    await k.type(await alan('Ad ve soyad'), 'Benim Yazdığım');
-    await k.click(await dugme('Müşteriyi kaydedin'));
-    expect(await screen.findByText('Ne konuştunuz?')).toBeInTheDocument();
-    birak();
-    await delay(50);
-    expect(sahaDurumu().taslak?.kart).toEqual({ ad: 'Benim Yazdığım' });
-  });
-
-  it('e-postayla başlayan kayıtta karttaki numara dolar', async () => {
-    kartvizitCevabiSec(KART);
-    const k = await karttaDur({ eposta: true });
-    await fotografSec(k);
-    expect(await screen.findByDisplayValue('555 999 88 77')).toBeInTheDocument();
-    expect(sahaDurumu().taslak?.eposta).toBe('yeni@ornek.test');
-  });
-
   it('uymayan alan boş kalır ve kontrol ister', async () => {
     kartvizitCevabiSec({ ...KART, eposta: '', kontrol: ['eposta'] });
     const k = await karttaDur();
-    await fotografSec(k);
     await waitFor(async () => expect(await alan('Ad ve soyad')).toHaveValue('Ege Kartlı'));
     const eposta = await alan('E-posta');
     expect(eposta).toHaveValue('');
@@ -207,17 +220,19 @@ describe('kartvizit okuma', () => {
   it('adres ve internet adresi yalnız kişi isterse nota gider', async () => {
     kartvizitCevabiSec(KART);
     const k = await karttaDur();
-    await fotografSec(k);
     await k.click(await dugme('Bunları nota ekleyin'));
     expect(screen.getByText(/Nota eklendi/)).toBeInTheDocument();
     expect(sahaDurumu().taslak?.notMetni).toBe('İstoç 5. Ada, kart.ornek.test');
   });
 
-  it('örnek API kartı okumuş gibi yapmaz', async () => {
+  it('telefon ve e-posta yoksa kaydetmeden önce sorulur', async () => {
+    kartvizitCevabiSec({ ad: 'Ege', soyad: 'Kartlı' });
     const k = await karttaDur();
-    await fotografSec(k);
-    expect(await screen.findByText(/Örnek veride kart okunmaz/)).toBeInTheDocument();
-    expect(await alan('Ad ve soyad')).toHaveValue('');
+    await waitFor(async () => expect(await alan('Ad ve soyad')).toHaveValue('Ege Kartlı'));
+    await k.click(await dugme('Devam edin'));
+    expect(screen.getByText('Ege Kartlı için telefon ya da e-posta yazın.')).toBeInTheDocument();
+    expect(await alan('Telefon')).toHaveFocus();
+    expect(sahaDurumu().isler).toEqual([]);
   });
 
   it.each([
@@ -226,11 +241,11 @@ describe('kartvizit okuma', () => {
   ])('%s elle girişi durdurmaz', async (_ad, cevap) => {
     sunucu.use(http.post(UC, cevap));
     const k = await karttaDur();
-    await fotografSec(k);
-    expect(await screen.findByText('Kart okunamadı. Bilgileri elle yazın.')).toBeInTheDocument();
+    expect(await screen.findByText('Kart okunamadı. Bilgileri siz yazın.')).toBeInTheDocument();
     await k.type(await alan('Ad ve soyad'), 'Elle Yazılan');
+    await k.type(await alan('Telefon'), '5559998877');
     await k.click(await dugme('Müşteriyi kaydedin'));
-    expect(await screen.findByText('Ne konuştunuz?')).toBeInTheDocument();
+    await soru('Ne konuştunuz?');
   });
 
   it('istek sınırı dolunca sunucunun cümlesi görünür', async () => {
@@ -238,9 +253,27 @@ describe('kartvizit okuma', () => {
     sunucu.use(
       http.post(UC, () => HttpResponse.json({ kod: 'cok-istek', mesaj }, { status: 429 })),
     );
-    const k = await karttaDur();
-    await fotografSec(k);
+    await karttaDur();
     expect(await screen.findByText(mesaj)).toBeInTheDocument();
+  });
+
+  it('bulanık kart bir kez yeniden çekilir, sonra kişi yazar', async () => {
+    kartvizitCevabiSec({});
+    const k = ac();
+    await cek(k, ILK);
+    expect(await screen.findByText('Yazılar okunmuyor.')).toBeInTheDocument();
+    await cek(k, 'Yeniden çekin');
+    expect(await screen.findByText('Yazılar okunmuyor. Bilgileri siz yazın.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Yeniden çekin' })).not.toBeInTheDocument();
+  });
+
+  it('fotoğrafta birden çok kart varsa kartlar tek tek istenir', async () => {
+    kartvizitCevabiSec({ cok_kart: true });
+    const k = ac();
+    await cek(k, ILK);
+    expect(
+      await screen.findByText('Bu fotoğrafta birden çok kart var. Kartları tek tek çekin.'),
+    ).toBeInTheDocument();
   });
 
   it.each(['kapali', 'cevrimdisi'] as const)('%s iken fotoğraf gönderilmez', async (hal) => {
@@ -250,33 +283,149 @@ describe('kartvizit okuma', () => {
         return HttpResponse.json(KART_OKUNMADI);
       }),
     );
-    const k = await karttaDur({ kapali: hal === 'kapali' });
+    const k = ac(hal === 'kapali');
+    await dugme(ILK);
     if (hal === 'cevrimdisi') vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    else expect(screen.queryByText(/yapay zekâ/)).not.toBeInTheDocument();
-    await fotografSec(k);
-    const cumle = hal === 'kapali' ? /Kart okuma açık değil/ : /İnternet yok. Bilgileri elle/;
+    await cek(k, ILK);
+    const cumle =
+      hal === 'kapali'
+        ? 'Kart okuma açık değil. Bilgileri siz yazın.'
+        : 'İnternet yok. Kartlar bu telefonda saklandı.';
     expect(await screen.findByText(cumle)).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Kartvizitin fotoğrafı' })).toBeInTheDocument();
     expect(istekler).toEqual([]);
   });
 
   it('kayıtlı müşteri seçilince çekilen kart o kayda gider', async () => {
     const kayitli = crmDeposu().adaylar.find((a) => a.sahip_kodu === 'istoc-cozum-05');
-    if (kayitli) kayitli.eposta = 'tek-kayit@ornek.test';
-    if (!kayitli?.eposta) throw new Error('e-postalı örnek aday yok');
-    const k = await karttaDur({ kapali: true });
-    await k.type(await alan('Ad ve soyad'), 'Başka Ad');
-    await k.click(await dugme('Diğer bilgileri yazın'));
-    await k.type(await alan('E-posta'), kayitli.eposta);
-    await fotografSec(k);
-    await screen.findByRole('img', { name: 'Kartvizitin fotoğrafı' });
+    if (!kayitli) throw new Error('örnek aday yok');
+    kayitli.eposta = 'tek-kayit@ornek.test';
+    kartvizitCevabiSec({ ad: 'Başka', soyad: 'Ad', eposta: kayitli.eposta });
+    const k = await karttaDur();
+    await waitFor(async () => expect(await alan('Ad ve soyad')).toHaveValue('Başka Ad'));
+    await delay(750);
     await k.click(await dugme('Müşteriyi kaydedin'));
     await k.click(await dugme('Bu kayda devam edin'));
-    await screen.findByText('Ne konuştunuz?');
+    await soru('Ne konuştunuz?');
     const { isler, musteriler } = sahaDurumu();
     const foto = isler.find((i) => i.govde.tur === 'foto');
     expect(musteriler[foto?.musteri ?? '']?.kod).toBe(kayitli.kod);
     // Reddedilen ikinci kayıt sıradan çıkar, "kaydedilemedi" uyarısı kalmaz.
     expect(isler.some((i) => i.govde.tur === 'aday')).toBe(false);
+  });
+});
+
+describe('birden çok kart', () => {
+  const UC_KART = [
+    { ad: 'Ege', soyad: 'Kartlı', kurum: 'Örnek Mobilya', telefonlar: ['+90 555 010 20 31'] },
+    {
+      ad: 'Ece',
+      soyad: 'Örnek',
+      kurum: 'ÖRNEK MOBİLYA LTD. ŞTİ.',
+      telefonlar: ['+90 555 010 20 32'],
+    },
+    { ad: 'Deniz', soyad: 'Örnek', kurum: 'Örnek Mobilya', eposta: 'deniz@ornek.test' },
+  ];
+  async function ucKart(kartlar: object[]) {
+    sirayla(kartlar);
+    const k = ac();
+    await cek(k, ILK);
+    await soru('Kartın arkası dolu mu?');
+    await waitFor(() => expect(sahaDurumu().taslak?.kisiler[0]?.yuzler.on?.islendi).toBe(true));
+    for (const sayi of [2, 3]) {
+      await cek(k, EKLE);
+      await soru(`${sayi} kart çektiniz`);
+      await waitFor(() =>
+        expect(sahaDurumu().taslak?.kisiler[sayi - 1]?.yuzler.on?.okuma).toBe('okundu'),
+      );
+    }
+    await k.click(await dugme('Bilgileri kontrol edin'));
+    return k;
+  }
+
+  it('üç kart tek müşteri ve üç kişi olur, sonra kişi değiştirilir', async () => {
+    const k = await ucKart(UC_KART);
+    await soru('3 kişinin bilgisi doğru mu?');
+    expect(screen.getByText('Telefon yok')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((s) => s.dataset.kisi)).toEqual(
+      sahaDurumu().taslak?.kisiler.map((x) => x.kimlik),
+    );
+    await delay(750);
+    // Öteki kişide eksik telefon engel olmaz.
+    await k.click(await dugme('Devam edin'));
+    await soru('En çok kiminle konuştunuz?');
+    for (const r of screen.getAllByRole('radio')) expect(r).not.toBeChecked();
+    await k.click(await dugme('3 kişiyi kaydedin'));
+    expect(screen.getByText('Bir kişi seçin.')).toBeInTheDocument();
+    await k.click(await secenek('Ece Örnek'));
+    const { adaylar } = crmDeposu();
+    const once = adaylar.length;
+    await k.click(await dugme('3 kişiyi kaydedin'));
+    await soru('Ne konuştunuz?');
+    expect(screen.getByText('3 kişi kaydedildi.')).toBeInTheDocument();
+    expect(screen.getByText('Ece Örnek için')).toBeInTheDocument();
+    await waitFor(() => expect(sahaDurumu().isler.every((i) => i.durum === 'bitti')).toBe(true));
+    expect(adaylar).toHaveLength(once + 1);
+    const kod = adaylar.at(-1)?.kod;
+    expect(adaylar.at(-1)).toMatchObject({ ad: 'Ece Örnek', kurum_adi: 'Örnek Mobilya' });
+    expect(crmDeposu().ekler.filter((e) => e.kayit_kodu === kod)).toHaveLength(3);
+
+    await k.click(await dugme('Kişiyi değiştirin'));
+    expect(await secenek('Ece Örnek')).toBeChecked();
+    await k.click(await secenek('Deniz Örnek'));
+    await k.click(await dugme('Bu kişiyle devam edin'));
+    expect(await screen.findByText('Deniz Örnek için')).toBeInTheDocument();
+    await waitFor(() => expect(adaylar.at(-1)?.ad).toBe('Deniz Örnek'));
+    expect(adaylar).toHaveLength(once + 1);
+  });
+
+  it('ayrı firmalar ayrı müşteri olur, sıradaki firma özette yazar', async () => {
+    const [bir, iki] = UC_KART;
+    const k = await ucKart([bir ?? {}, iki ?? {}, { ...UC_KART[2], kurum: 'Başka Firma' }]);
+    await soru('Kartlar 2 ayrı firmadan.');
+    await k.click(await dugme('Ayrı ayrı kaydedin'));
+    await soru('2 kişinin bilgisi doğru mu?');
+    await delay(750);
+    await k.click(await dugme('Doğru, devam edin'));
+    await k.click(await secenek('Ege Kartlı'));
+    await k.click(await dugme('2 kişiyi kaydedin'));
+    await soru('Ne konuştunuz?');
+    await k.click(await dugme('Randevu yok, bitirin'));
+    expect(await screen.findByText('Sıradaki firma: Başka Firma (1 kaldı)')).toBeInTheDocument();
+    await k.click(await dugme('Sıradaki firmaya geçin'));
+    expect(await alan('Ad ve soyad')).toHaveValue('Deniz Örnek');
+    expect(await alan('Firma İsteğe bağlı')).toHaveValue('Başka Firma');
+  });
+
+  it('aynı kişinin iki kartı tek soruyla birleşir', async () => {
+    const [bir] = UC_KART;
+    const k = await ucKart([bir ?? {}, { ...bir, eposta: 'ege@ornek.test' }, UC_KART[1] ?? {}]);
+    await soru('Bu iki fotoğraf aynı kişinin mi?');
+    await k.click(await dugme('Evet, aynı kişi'));
+    await soru('2 kişinin bilgisi doğru mu?');
+    expect(sahaDurumu().taslak?.kisiler[0]).toMatchObject({
+      alanlar: { ad: 'Ege Kartlı', eposta: 'ege@ornek.test' },
+      yuzler: { arka: { deneme: 1 } },
+    });
+  });
+
+  it('kart okunmadıysa kişi resimden seçilir, yalnız onun bilgisi istenir', async () => {
+    const k = ac(true);
+    await cek(k, ILK);
+    await soru('Kartın arkası dolu mu?');
+    await cek(k, EKLE);
+    await soru('2 kart çektiniz');
+    await k.click(await dugme('Bilgileri kontrol edin'));
+    await soru('En çok kiminle konuştunuz?');
+    await k.click(await secenek('2. kart'));
+    await k.click(await dugme('Devam edin'));
+    await soru('Bu kişinin adını ve numarasını yazın');
+    await k.type(await alan('Ad ve soyad'), 'Ece Örnek');
+    await k.type(await alan('Telefon'), '5550102032');
+    await k.click(await dugme('Devam edin'));
+    await soru('Ne konuştunuz?');
+    const kod = crmDeposu().adaylar.at(-1)?.kod;
+    await waitFor(() =>
+      expect(crmDeposu().ekler.filter((e) => e.kayit_kodu === kod)).toHaveLength(2),
+    );
   });
 });

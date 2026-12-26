@@ -6,17 +6,19 @@
     "4": "{{toplam}} adımın 4.sü",
     "ornekVeri": "Örnek veri"
   },
-  "geri": "Önceki adıma dönün",
+  "geri": "Geri dönün",
   "kapat": "Hızlı kaydı kapatın",
   "devam": "Devam edin",
   "yukleniyor": "Bilgiler yükleniyor.",
   "secenekHatasi": "Bilgiler okunamadı. İnternetinizi denetleyin ve yeniden deneyin.",
   "yarim": {
     "cumle": "Yarım kalan kaydınız açıldı.",
-    "yeni": "Yeni müşteriye başlayın"
+    "yeni": "Yeni müşteriye başlayın",
+    "kartlar": "{{sayi}} kart kaydedilmedi.",
+    "devam": "Bu karta devam edin",
+    "silin": "Kartları silin"
   },
   "telefon": {
-    "baslik": "Müşterinin numarasını yazın",
     "etiket": "Telefon numarası",
     "kalan": "{{sayi}} hane daha yazın.",
     "fazla": "Numara 10 hane olur. {{sayi}} haneyi silin.",
@@ -29,7 +31,6 @@
     "ayrintili": "Ayrıntılı formu açın"
   },
   "eposta": {
-    "baslik": "Müşterinin e-postasını yazın",
     "etiket": "E-posta adresi",
     "yerTutucu": "ad@firma.com",
     "bos": "E-posta adresini yazın.",
@@ -48,7 +49,7 @@
     "yeniAc": "Yine de yeni kayıt açın"
   },
   "kart": {
-    "baslik": "Kartvizit bilgilerini girin",
+    "baslik": "Kart bilgileri doğru mu?",
     "ad": "Ad ve soyad",
     "adBos": "Adı ve soyadı yazın.",
     "firma": "Firma",
@@ -62,25 +63,14 @@
     "kaynak": "Müşteriyi nereden buldunuz?",
     "temsilci": "Satış temsilcisi",
     "temsilciBos": "Satış temsilcisini seçin.",
-    "fotografCekin": "Kartvizitin fotoğrafını çekin",
-    "fotografYenile": "Yeniden çekin",
-    "fotografSil": "Fotoğrafı silin",
-    "fotografAdi": "Kartvizitin fotoğrafı",
-    "fotografEklendi": "Fotoğraf kayda eklendi.",
     "fotografHatasi": "Fotoğraf açılamadı. Yeniden çekin.",
     "kaydet": "Müşteriyi kaydedin",
     "kaydedilemedi": "Müşteri kaydedilemedi.",
     "duzeltin": "Kartviziti düzeltin",
-    "silKisa": "Silin"
+    "kartsizBaslik": "Müşterinin bilgilerini yazın"
   },
   "okuma": {
     "bilgi": "Kart okunur ve alanlar dolar. Fotoğraf bunun için yapay zekâ hizmetine gider.",
-    "okunuyor": "Kart okunuyor. Siz yazmaya devam edebilirsiniz.",
-    "okundu": "Kart okundu. Dolan alanları kontrol edin.",
-    "yeniYok": "Kart okundu. Boş alanlar için bilgi bulunamadı.",
-    "okunmadi": "Kart okunamadı. Bilgileri elle yazın.",
-    "cevrimdisi": "İnternet yok. Bilgileri elle yazın.",
-    "kapali": "Kart okuma açık değil. Bilgileri elle yazın.",
     "alanOkundu": "Karttan okundu.",
     "alanKontrol": "Bu bilgi kartta tam okunamadı. Kontrol edin.",
     "ekBaslik": "Kartta bunlar da yazıyor:",
@@ -101,8 +91,8 @@
     "eklendi": "Not eklendi: {{metin}}",
     "yenidenGonder": "Yeniden gönderin",
     "sil": "Silin",
-    "randevuyaGec": "Randevuya geçin",
-    "bitir": "Bitirin"
+    "bitir": "Bitirin",
+    "randevuVerin": "Randevu verin"
   },
   "randevu": {
     "neBaslik": "Ne yapacaksınız?",
@@ -134,7 +124,9 @@
     "not": "{{sayi}} not yazdınız.",
     "randevuYok": "Randevu vermediniz.",
     "siradaki": "Sıradaki müşteri",
-    "kaydiAcin": "Kaydı açın"
+    "kaydiAcin": "Kaydı açın",
+    "siradakiFirma": "Sıradaki firma: {{firma}} ({{sayi}} kaldı)",
+    "siradakiFirmayaGec": "Sıradaki firmaya geçin"
   },
   "baglanti": {
     "yok": "İnternet yok. Kaydınız bekliyor.",
@@ -153,7 +145,9 @@
       "adayDuzelt": "Kartvizit değişmedi.",
       "not": "Not kaydedilemedi: {{metin}}",
       "randevu": "Randevu kaydedilemedi: {{cumle}}",
-      "foto": "Fotoğraf eklenemedi."
+      "foto": "Fotoğraf eklenemedi.",
+      "kisi": "{{ad}} kaydedilemedi.",
+      "anaKisi": "Kişi değişmedi."
     },
     "serit": "Bir kaydınız gönderilemedi.",
     "bakin": "Kayda bakın"
@@ -170,5 +164,75 @@
     "uyari": "Gönderilmeyen {{sayi}} kaydınız var. Çıkış yaparsanız silinir.",
     "kal": "Çıkış yapmayın",
     "yineDeCik": "Silin ve çıkış yapın"
+  },
+  "kartlar": {
+    "varMi": "Kartvizit var mı?",
+    "varsa": "Kart varsa",
+    "yoksa": "Kart yoksa",
+    "onYuzuCekin": "Kartın ön yüzünü çekin",
+    "telefondanSecin": "Telefondan fotoğraf seçin",
+    "arkaDoluMu": "Kartın arkası dolu mu?",
+    "cektiniz": "{{sayi}} kart çektiniz",
+    "kart": "{{no}}. kart",
+    "kisi": "{{no}}. kişi",
+    "kartAdi": "{{no}}. kart: {{ad}}",
+    "ekleyin": "Aynı firmadan kart ekleyin",
+    "kontrolEdin": "Bilgileri kontrol edin",
+    "ac": "Kartı açın",
+    "cekildi": "Çekildi",
+    "cek": {
+      "on": "{{no}}. kartın ön yüzünü çekin",
+      "arka": "{{no}}. kartın arka yüzünü çekin"
+    },
+    "buyut": {
+      "on": "{{no}}. kartın ön yüzünü büyütün",
+      "arka": "{{no}}. kartın arka yüzünü büyütün"
+    },
+    "okunuyor": "Kart okunuyor. Beklemeniz gerekmez.",
+    "okunuyorForm": "Kart okunuyor. İsterseniz siz yazın.",
+    "cevrimdisi": "İnternet yok. Kartlar bu telefonda saklandı.",
+    "kapali": "Kart okuma açık değil. Bilgileri siz yazın.",
+    "okunmuyor": "Yazılar okunmuyor.",
+    "sizYazin": "Bilgileri siz yazın.",
+    "okunamadi": "Kart okunamadı. Bilgileri siz yazın.",
+    "cokKart": "Bu fotoğrafta birden çok kart var. Kartları tek tek çekin.",
+    "yerYok": "Telefonda yer yok. Sayfayı kapatırsanız fotoğraflar silinir.",
+    "silindi": "Fotoğraf silindi.",
+    "enCok": "En çok 10 kart eklenir.",
+    "numaralar": "Karttaki numaralar"
+  },
+  "kontrol": {
+    "ayniKisiMi": "Bu iki fotoğraf aynı kişinin mi?",
+    "evetAyni": "Evet, aynı kişi",
+    "hayirBaska": "Hayır, başka kişi",
+    "adYok": "Adı yazılmadı.",
+    "telefonYok": "Telefon yok",
+    "telefonEkleyin": "Telefon ekleyin",
+    "telefonEkleyinAd": "{{ad}} için telefon ekleyin",
+    "firmalar": "Kartlar {{sayi}} ayrı firmadan.",
+    "firmaYok": "Firması okunmayan kartlar",
+    "ayriAyri": "Ayrı ayrı kaydedin",
+    "ayniFirma": "Hepsi aynı firma",
+    "dogruMu": "{{sayi}} kişinin bilgisi doğru mu?",
+    "dogruDevam": "Doğru, devam edin",
+    "okunuyor": "Kart okunuyor.",
+    "duzeltin": "Düzeltin",
+    "duzeltinAd": "{{ad}} bilgisini düzeltin",
+    "yazin": "Yazın",
+    "yazinNo": "{{no}}. karttaki kişiyi yazın",
+    "kayitli": "{{ad}} adına kayıtlı. İkinci kayıt açılmaz.",
+    "kaydedildi": "Kaydedildi.",
+    "kisiyiYazin": "Bu karttaki kişiyi yazın",
+    "kiminle": "En çok kiminle konuştunuz?",
+    "kiminleYardim": "Not ve randevu bu kişi için yazılır.",
+    "kisiSecin": "Bir kişi seçin.",
+    "kaydedin": "{{sayi}} kişiyi kaydedin",
+    "buKisiIcin": "Bu kişiyle devam edin",
+    "iletisimYazin": "{{ad}} için telefon ya da e-posta yazın.",
+    "iletisimBos": "Telefon ya da e-posta yazın.",
+    "adVeIletisimYazin": "Bu kişinin adını ve numarasını yazın",
+    "icin": "{{ad}} için",
+    "kisiyiDegistirin": "Kişiyi değiştirin",
+    "kisiKaydedildi": "{{sayi}} kişi kaydedildi."
   }
 }

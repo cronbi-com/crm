@@ -13,6 +13,7 @@ export {
   notuGeriAl,
   sahaDurumu,
   sahaSil,
+  siradakiTaslak,
   taslakYaz,
   yeniTaslak,
 } from './depo';

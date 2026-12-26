@@ -10,6 +10,49 @@ export interface MusteriKaydi {
   tur: Sema<'CrmKayitTuru'>;
   kod: string | null;
   ad: string;
+  /** Adayın ana kişisinin bu cihazdaki kimliği. Kartı "ana" işaretiyle gider. */
+  ana?: string;
+  /** Kişilerin sunucudaki kodları. Kaydın kendi kişisi "ana" yazılır. Anahtar cihazdaki kimliktir. */
+  kisiler?: Record<string, string>;
+}
+
+export type Yuz = Sema<'CrmKartYuzu'>;
+export type KartBilgisi = Sema<'YzKartvizit'>;
+
+/** Kartın çekilen bir yüzü. Fotoğrafın kendisi IndexedDB'dedir. */
+export interface CekilenYuz extends SahaFotosu {
+  /**
+   * Okumanın durumu. `kapali` kart okumanın bu sitede açık olmadığını, `cok-kart` fotoğrafta
+   * birden çok kart olduğunu söyler.
+   */
+  okuma: 'bekliyor' | 'okundu' | 'okunmadi' | 'cok-kart' | 'kapali' | 'cevrimdisi';
+  /** Sunucunun yazdığı neden. */
+  cumle?: string | undefined;
+  /** Fotoğraf okundu ama üstünde yazı bulunamadı. Kart yeniden çekilir. */
+  bulanik?: boolean;
+  sonuc?: KartBilgisi | undefined;
+  /** Okunan bilgi kişinin alanlarına yazıldı. */
+  islendi?: boolean;
+  /** Bu yüzün kaçıncı fotoğrafı olduğu. */
+  deneme: number;
+}
+
+/** Kaydedilecek kişi. Kartı varsa `kimlik` kartın da kimliğidir. */
+export interface SahaKisisi {
+  kimlik: string;
+  yuzler: Partial<Record<Yuz, CekilenYuz>>;
+  /** ad, unvan, kurum_adi, telefon, eposta */
+  alanlar: Alanlar;
+  /** Karttan okunup alana yazılan değerler. Kişi alanı değiştirirse işaret kalkar. */
+  okunan?: Record<string, string>;
+  /** İmlecin durduğu alana yazılmayan değerler. İmleç çıkınca yazılır. */
+  kalan?: Record<string, string>;
+  /** Kartta okunan ama kurala uymayan alanlar. Kişi bu alanları elle yazar. */
+  kontrol?: string[];
+  /** Karttaki bütün numaralar. */
+  telefonlar?: string[];
+  /** Formda yeri olmayan kart bilgisi: adres ve internet adresi. */
+  kartEki?: string;
 }
 
 /** Sunucuya gönderilecek tek iş. */
@@ -18,7 +61,11 @@ export type IsGovdesi =
   | { tur: 'aday-duzelt'; alanlar: Alanlar }
   | { tur: 'not'; metin: string }
   | { tur: 'randevu'; randevu: VerilenRandevu }
-  | ({ tur: 'foto' } & SahaFotosu);
+  | ({ tur: 'foto'; kart?: { kimlik: string; yuz: Yuz } } & SahaFotosu)
+  /** Adayın öteki kişisi. */
+  | { tur: 'kisi'; kisi: string; alanlar: Sema<'CrmYeniKayitKisisi'>['alanlar'] }
+  /** Not ve randevu bundan sonra bu kişi için yazılır. */
+  | { tur: 'ana-kisi'; kisi: string; ad: string; telefon?: string; eposta?: string };
 
 /** Fotoğrafın kendisi IndexedDB'dedir. Burada yalnız kimliği durur. */
 export interface SahaFotosu {
@@ -51,6 +98,14 @@ export interface SahaIsi {
 
 export type Adim = 'telefon' | 'kartvizit' | 'not' | 'randevu' | 'ozet';
 
+/** Kontrol adımının ekranı. Yazılmadıysa ekranı kartların durumu belirler. */
+export type KontrolEkrani = { tur: 'kisi'; kimlik: string } | { tur: 'kim' } | { tur: 'iletisim'; kimlik: string };
+
+export interface SiradakiFirma {
+  kurum: string;
+  kisiler: SahaKisisi[];
+}
+
 /** Ekranda yarım duran kayıt. Yalnız bu cihazda saklanır. */
 export interface Taslak {
   musteri: string;
@@ -61,20 +116,24 @@ export interface Taslak {
   yarim?: boolean;
   /** Sunucuya gönderilen son kartvizit. Aynı bilgi ikinci kez gönderilmez. */
   sonKart?: string;
-  /** Kartvizitin fotoğrafı sıraya kondu. */
-  fotoEklendi?: boolean;
   iletisim: 'telefon' | 'eposta';
   telefon: string;
   eposta: string;
-  /** Kartvizitteki alanlar. Telefon ve e-posta burada değildir. */
+  /** Bütün kişilerin ortak alanları: firma, şehir, kaynak, satış temsilcisi ve şirketin kendi alanları. */
   kart: Alanlar;
-  foto: SahaFotosu | null;
-  /** Karttan okunup alana yazılan değerler. Kişi alanı değiştirirse değer ayrılır ve işaret kalkar. */
-  okunan?: Record<string, string>;
-  /** Kartta okunan ama kurala uymayan alanlar. Kişi bu alanları elle yazar. */
-  kontrol?: string[];
-  /** Formda yeri olmayan kart bilgisi: adres ve internet adresi. */
-  kartEki?: string;
+  /** Çekim sırasıyla kişiler. Sıra hiç değişmez. Kartsız yolda tek kişi vardır. */
+  kisiler: SahaKisisi[];
+  /** En çok konuşulan kişi. Not ve randevu onun için yazılır. */
+  ana?: string | undefined;
+  ekran?: KontrolEkrani | undefined;
+  /** "Bu iki fotoğraf aynı kişinin mi?" sorusunun cevaplanan çiftleri. */
+  cevaplar?: string[];
+  /** Kişi "Hepsi aynı firma" dedi. */
+  tekFirma?: boolean;
+  /** Ayrı kaydedilecek firmalar. Bu müşteri bitince sırayla açılır. */
+  sirada?: SiradakiFirma[];
+  /** Son silinen kart. "Geri alın" bunu geri getirir. */
+  silinen?: { kisiler: SahaKisisi[] } | undefined;
   /** Kişi benzer kaydı gördü ve yeni kayıt istedi. */
   mukerrerOnayi: boolean;
   /** Not alanında yazılı duran, daha eklenmemiş metin. */

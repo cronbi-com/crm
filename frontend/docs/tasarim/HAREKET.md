@@ -171,6 +171,7 @@ Az hareket tercihinde hiçbiri oynamaz.
 | AI karakterinin titreme jesti       | 330 ms, tek sefer       | Üç küçük sallanmadır                     |
 | AI karakterinin baş, bakış ve göz döngüleri | 2,9 ile 6,8 saniye | Yavaş döngüdür, yalnız ilk 5 saniyede oynar |
 | İskelet parıltısı                   | 1,3 saniyelik döngü     | Bekleyişi gösteren sürekli döngüdür      |
+| Okunan kartın parıltısı (`parilti`) | 1,3 saniyelik döngü     | Yalnız kart okunurken geçer              |
 
 Süre tokenı çarpılarak uzatılamaz. Denetim betiği çarpımı reddeder.
 Yeni bir süs hareketi isterseniz önce ürün sahibine sorun, sonra betiğe gerekçesiyle kaydedin.
@@ -199,12 +200,13 @@ antd dolgunun genişliğini de hareket ettirir. `hareket.css` bu hareketi kaldı
   Yalnız `:hover` içinde tanımlı geçişi reddeder. Böyle geçişin dönüş yolu yoktur.
   Betikle yazılan hareketi ve tema dışındaki kütüphane hareket ayarını reddeder.
 - İstisnalar betikte gerekçesiyle kayıtlıdır. Kullanılmayan istisna denetimi durdurur.
-  Bugün beş istisna vardır.
+  Bugün altı istisna vardır.
   1. antd açılır panelinin basamaklı yüksekliği.
   2. Sekme başparmağı.
   3. Odak çizgisinin geçişsiz görünmesi.
   4. Tema değişimi.
   5. AI karakterinin süs döngüsü.
+  6. İskeletin ve okunan kartın parıltısı.
 - `src/katalog/Gecis/Gecis.test.tsx` 1, 6, 7 ve 8. kuralları sınar.
 - `src/katalog/Gecis/Acilir.test.tsx` 15. kuralı sınar.
 - `testler/e2e/hareket.spec.ts` gerçek tarayıcıda kareleri ölçer.

@@ -32,7 +32,7 @@ export const EN_KISA_SURE = 80;
 export const EN_UZUN_SURE = 240;
 
 /** `data-gecis` özniteliğinin bilinen kalıpları. Kalıplar `src/tasarim/hareket.css` içindedir. */
-export const KALIPLAR = ['belir', 'gecikmeli-belir', 'katman', 'acilir'];
+export const KALIPLAR = ['belir', 'gecikmeli-belir', 'katman', 'acilir', 'parilti'];
 
 /** Ortak hareket dosyası. Yerinde değişim, giriş, çıkış ve açılma kalıpları yalnız buradadır. */
 export const ORTAK_DOSYA = 'src/tasarim/hareket.css';
@@ -120,6 +120,13 @@ export const ISTISNALAR = [
     neden:
       'İskelet parıltısının bir turu. Süren bir döngüdür, durum geçişi değildir. ' +
       'Az hareket tercihinde parıltı durur.',
+  },
+  {
+    yol: ORTAK_DOSYA,
+    icerir: 'calc(var(--sp-sure-uzun-acilis) * 6)',
+    neden:
+      'Kartvizit okunurken geçen parıltının bir turu. Ürün sahibi istedi, iskelet parıltısıyla aynı süredir. ' +
+      'Süren bir döngüdür, durum geçişi değildir. Az hareket tercihinde parıltı yoktur.',
   },
   {
     yol: 'src/katalog/AiKarakteri/AiKarakteri.module.css',

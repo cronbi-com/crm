@@ -26,6 +26,8 @@ export interface KartvizitModeli {
   /** Yüzü çeker. Yüz doluysa yeni fotoğraf eskisinin yerine geçer. İş olmazsa `null` döner. */
   cek: (kart: string, yuz: Yuz, dosya: File) => Promise<string | null>;
   sil: (kod: string) => Promise<string | null>;
+  /** Silinen fotoğraf "Geri alın" ile döner. O zaman silmeden önce soru sorulmaz. */
+  geriAlinir?: boolean;
 }
 
 export function useKartvizitler({ tur, kod }: KartKaydi, pencereAcik: boolean) {

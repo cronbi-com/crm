@@ -10,12 +10,15 @@
 import { dosyaYap } from './dosyaYap';
 import { fotolariAyikla, fotolariSil, fotoSil, fotoYaz } from './fotoDepo';
 import type {
+  Alanlar,
+  CekilenYuz,
   IsGovdesi,
   MusteriKaydi,
   SahaBaglantisi,
   SahaDurumu,
   SahaFotosu,
   SahaIsi,
+  SahaKisisi,
   Taslak,
 } from './tipler';
 
@@ -59,7 +62,17 @@ function depoda<T>(is: (depo: Storage) => T): T | null {
   }
 }
 
-const taslakFotolari = (t: Taslak | null): SahaFotosu[] => (t?.foto ? [t.foto] : []);
+const yuzler = (kisiler: readonly SahaKisisi[]): CekilenYuz[] =>
+  kisiler.flatMap((k) => [k.yuzler.on, k.yuzler.arka].filter((y) => y !== undefined));
+
+const taslakFotolari = (t: Taslak | null): SahaFotosu[] =>
+  t
+    ? yuzler([
+        ...t.kisiler,
+        ...(t.silinen?.kisiler ?? []),
+        ...(t.sirada ?? []).flatMap((f) => f.kisiler),
+      ])
+    : [];
 
 /** Taslakta ve işlerde duran fotoğrafların kimlikleri. */
 const fotoKimlikleri = (d: SahaDurumu): Set<string> =>
@@ -82,8 +95,8 @@ export async function fotoEkle(foto: Blob): Promise<string> {
 function sakla(): void {
   const ad = anahtar;
   if (!ad) return;
-  // Özet ekranındaki kayıt tamamlanmıştır. Yeniden açılınca yeni müşteriyle başlanır.
-  const taslak = durum.taslak?.adim === 'ozet' ? null : durum.taslak;
+  // Özet ekranındaki kayıt tamamlanmıştır. Yeniden açılınca sıradaki firmayla ya da boş başlanır.
+  const taslak = durum.taslak?.adim === 'ozet' ? siradakiTaslak(durum.taslak) : durum.taslak;
   const yazilacak = { ...durum, taslak };
   if (!taslak && yazilacak.isler.length === 0) {
     depoda((depo) => depo.removeItem(ad));
@@ -105,10 +118,45 @@ async function eskiFotograflariTasi(): Promise<void> {
       f.veri === veri ? { ...f, foto: kimlik, veri: undefined } : f;
     sahaDegistir((d) => ({
       ...d,
-      taslak: d.taslak && { ...d.taslak, foto: d.taslak.foto && degis(d.taslak.foto) },
+      taslak: d.taslak && {
+        ...d.taslak,
+        kisiler: d.taslak.kisiler.map((k) => ({
+          ...k,
+          yuzler: Object.fromEntries(Object.entries(k.yuzler).map(([yuz, y]) => [yuz, degis(y)])),
+        })),
+      },
       isler: d.isler.map((i) => (i.govde.tur === 'foto' ? { ...i, govde: degis(i.govde) } : i)),
     }));
   }
+}
+
+/** Önceki sürümün taslağında kişi listesi yoktur. Yazılan bilgi ve fotoğraf ilk kişiye geçer. */
+interface EskiTaslak extends Partial<Omit<SahaKisisi, 'kimlik' | 'yuzler' | 'alanlar'>> {
+  foto?: SahaFotosu | null;
+}
+
+function guncelTaslak(eski: Taslak & EskiTaslak): Taslak {
+  if (Array.isArray(eski.kisiler)) return eski;
+  const { foto, okunan, kontrol, kartEki, ...kalan } = eski;
+  const { ad, unvan, telefon, eposta, ...kart } = eski.kart;
+  const alanlar: Alanlar = {
+    ad,
+    unvan,
+    telefon: eski.iletisim === 'telefon' ? eski.telefon : telefon,
+    eposta: eski.iletisim === 'eposta' ? eski.eposta : eposta,
+  };
+  const on: CekilenYuz | null = foto
+    ? { ...foto, foto: foto.foto || kimlikUret(), okuma: 'okundu', islendi: true, deneme: 1 }
+    : null;
+  const kisi: SahaKisisi = {
+    kimlik: kimlikUret(),
+    yuzler: on ? { on } : {},
+    alanlar,
+    ...(okunan ? { okunan } : {}),
+    ...(kontrol ? { kontrol } : {}),
+    ...(kartEki ? { kartEki } : {}),
+  };
+  return { ...kalan, kart, kisiler: eski.adim === 'telefon' && !on ? [] : [kisi] };
 }
 
 function yukle(ad: string): SahaDurumu {
@@ -117,7 +165,7 @@ function yukle(ad: string): SahaDurumu {
   try {
     const okunan = JSON.parse(ham) as Partial<SahaDurumu>;
     return {
-      taslak: okunan.taslak ? { ...okunan.taslak, yarim: true } : null,
+      taslak: okunan.taslak ? { ...guncelTaslak(okunan.taslak), yarim: true } : null,
       musteriler: okunan.musteriler ?? {},
       isler: Array.isArray(okunan.isler) ? okunan.isler : [],
     };
@@ -277,11 +325,18 @@ export function yeniTaslak(): Taslak {
     telefon: '',
     eposta: '',
     kart: {},
-    foto: null,
+    kisiler: [],
     mukerrerOnayi: false,
     notMetni: '',
     randevu: {},
   };
+}
+
+/** Ayrı firmanın kartları bu müşteri bitince yeni bir müşteri olarak hazır açılır. */
+export function siradakiTaslak({ sirada = [] }: Taslak): Taslak | null {
+  const [ilk, ...kalan] = sirada;
+  if (!ilk) return null;
+  return { ...yeniTaslak(), adim: 'kartvizit', kisiler: ilk.kisiler, sirada: kalan };
 }
 
 /** Sunucuya gitmeyi bekleyen ve gidemeyen işler. */

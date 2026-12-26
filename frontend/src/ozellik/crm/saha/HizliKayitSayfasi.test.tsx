@@ -50,17 +50,22 @@ async function musteriyiKaydet(k: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('hızlı kayıt', () => {
-  it('imleç numaradadır, eksik hane sayılır ve +90 hazırdır', async () => {
+  it('klavye kamerayı örtmez, eksik hane sayılır ve +90 hazırdır', async () => {
     const k = userEvent.setup();
     ciz();
     const alan = await numara();
-    await waitFor(() => expect(alan).toHaveFocus());
+    expect(alan).not.toHaveFocus();
+    // Numara yazılana kadar ana düğme kameradır. Sonra "Devam edin" gelir.
+    expect(screen.queryByRole('button', { name: 'Devam edin' })).not.toBeInTheDocument();
+    expect(await dugme('Kartın ön yüzünü çekin')).toHaveClass('ant-btn-primary');
     expect(alan).toHaveAttribute('placeholder', '5xx xxx xx xx');
     expect(alan).toHaveAttribute('type', 'tel');
     expect(screen.getByText('4 adımın 1.si')).toBeInTheDocument();
     await k.type(alan, '555010');
     expect(alan).toHaveValue('555 010');
     expect(screen.getByText('4 hane daha yazın.')).toBeInTheDocument();
+    expect(await dugme('Kartın ön yüzünü çekin')).not.toHaveClass('ant-btn-primary');
+    expect(await dugme('Devam edin')).toHaveClass('ant-btn-primary');
     await k.type(alan, '2030');
     expect(await screen.findByText('Bu numara yeni.')).toBeInTheDocument();
     expect(sahaDurumu().taslak?.telefon).toBe('+90 555 010 20 30');
@@ -87,7 +92,7 @@ describe('hızlı kayıt', () => {
 
     await k.click(await onay('Fiyat sordu.'));
     await k.click(await onay('Broşür verdim.'));
-    await k.click(await dugme('Randevuya geçin'));
+    await k.click(await dugme('Randevu verin'));
 
     await soru('Ne yapacaksınız?');
     await k.click(await secenek('Ziyaret'));
@@ -137,10 +142,11 @@ describe('hızlı kayıt', () => {
     await k.type(await numara(), '5550102030');
     await k.click(await dugme('Devam edin'));
     await k.type(await screen.findByRole('textbox', { name: /Firma/ }), 'Örnek AŞ');
-    await k.click(await dugme('Müşteriyi kaydedin'));
+    // Eksik varken düğme "kaydedin" demez.
+    await k.click(await dugme('Devam edin'));
     expect(screen.getByText('Adı ve soyadı yazın.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Ad ve soyad' })).toHaveFocus();
-    await k.click(await dugme('Önceki adıma dönün'));
+    await k.click(await dugme('Geri dönün'));
     expect(await numara()).toHaveValue('555 010 20 30');
     await k.click(await dugme('Devam edin'));
     expect(await screen.findByRole('textbox', { name: /Firma/ })).toHaveValue('Örnek AŞ');
@@ -151,7 +157,7 @@ describe('hızlı kayıt', () => {
     ciz();
     await musteriyiKaydet(k);
     const sayi = crmDeposu().adaylar.length;
-    await k.click(await dugme('Önceki adıma dönün'));
+    await k.click(await dugme('Geri dönün'));
     await k.type(await screen.findByRole('textbox', { name: 'Ad ve soyad' }), 'er');
     await k.click(await dugme('Müşteriyi kaydedin'));
     await soru('Ne konuştunuz?');
@@ -185,7 +191,7 @@ describe('hızlı kayıt', () => {
     const k = userEvent.setup();
     ciz();
     await musteriyiKaydet(k);
-    await k.click(await dugme('Randevuya geçin'));
+    await k.click(await dugme('Randevu verin'));
     (await secenek('Arama')).focus();
     await k.keyboard('{ArrowDown}');
     expect(await secenek('Ziyaret')).toHaveFocus();
@@ -198,7 +204,7 @@ describe('hızlı kayıt', () => {
     const k = userEvent.setup();
     ciz();
     await musteriyiKaydet(k);
-    await k.click(await dugme('Randevuya geçin'));
+    await k.click(await dugme('Randevu verin'));
     await k.click(await secenek('Ziyaret'));
     await k.click(await secenek(/^Yarın/));
     await k.click(await dugme('10.30'));

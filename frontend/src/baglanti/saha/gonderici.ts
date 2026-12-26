@@ -23,8 +23,16 @@ const ZAMAN_ASIMI_MS = 30_000;
 const FOTO_ADI = 'kartvizit.jpg';
 /** Bu yanıtlar geçicidir. İş aynı anahtarla yeniden gönderilir. */
 const GECICI = new Set([401, 408, 425, 429]);
-/** Fotoğraf büyüktür. Yazılar ondan önce gider. */
-const SIRA = { aday: 0, 'aday-duzelt': 1, not: 2, randevu: 2, foto: 3 } as const;
+/** Fotoğraf büyüktür. Yazılar ondan önce gider. Kartın sahibi olan kişi de karttan önce açılır. */
+const SIRA = {
+  aday: 0,
+  'aday-duzelt': 1,
+  kisi: 2,
+  'ana-kisi': 3,
+  not: 4,
+  randevu: 4,
+  foto: 5,
+} as const;
 
 type Sonuc = 'bitti' | 'gecici' | 'baglanti-yok';
 
@@ -38,6 +46,38 @@ function kodu(is: SahaIsi): string {
 function dolu<T>(deger: T | undefined): T {
   if (deger === undefined) throw new ApiHatasi('bos-yanit', 'Sunucu boş yanıt verdi.', 502);
   return deger;
+}
+
+/** Sunucudaki kişi kodunu müşteriye yazar. Kartın kime ait olduğu bu kodla söylenir. */
+function kisiKodunuYaz(musteri: string, kisi: string, kod: string | null): void {
+  const eski = sahaDurumu().musteriler[musteri];
+  if (!eski || !kod) return;
+  musteriYaz(musteri, { ...eski, kisiler: { ...eski.kisiler, [kisi]: kod } });
+}
+
+async function anaKisiYap(is: SahaIsi, govde: Extract<SahaIsi['govde'], { tur: 'ana-kisi' }>) {
+  const { kisi, ad, telefon, eposta } = govde;
+  const eski = sahaDurumu().musteriler[is.musteri];
+  const kod = eski?.kod ?? '';
+  const kisi_kodu = eski?.kisiler?.[kisi];
+  if (kisi_kodu === 'ana') return kod;
+  const { data } = await api.POST('/crm/adaylar/{kod}/ana-kisi', {
+    params: { path: { kod }, ...baslik(is) },
+    body: {
+      ...(kisi_kodu ? { kisi_kodu } : { kart_kimligi: kisi }),
+      ...(telefon ? { telefon } : {}),
+      ...(eposta ? { eposta } : {}),
+    },
+    ...sinyal(),
+  });
+  const { kisiler } = dolu(data);
+  const eskiKod = kisiler.find((k) => !k.ana && k.ad === eski?.ad)?.kod;
+  if (!eski) return kod;
+  // Yeni ana kişi artık adayın kendisidir. Eski ana kişi kendi koduyla öteki kişilere katılır.
+  const kodlar = { ...eski.kisiler, [kisi]: 'ana' };
+  if (eski.ana && eskiKod) kodlar[eski.ana] = eskiKod;
+  musteriYaz(is.musteri, { ...eski, ad, ana: kisi, kisiler: kodlar });
+  return kod;
 }
 
 async function fotoDosyasi({ foto, veri }: SahaFotosu): Promise<File> {
@@ -63,7 +103,7 @@ async function calistir(is: SahaIsi): Promise<string> {
         ...sinyal(),
       });
       const { aday } = dolu(data);
-      musteriYaz(is.musteri, { tur: 'aday', kod: aday.kod, ad: aday.ad });
+      musteriYaz(is.musteri, { ...musteri, tur: 'aday', kod: aday.kod, ad: aday.ad });
       return aday.kod;
     }
     case 'aday-duzelt': {
@@ -82,9 +122,27 @@ async function calistir(is: SahaIsi): Promise<string> {
         ...sinyal(),
       });
       const yeni = dolu(data).aday;
-      musteriYaz(is.musteri, { tur: 'aday', kod: yeni.kod, ad: yeni.ad });
+      musteriYaz(is.musteri, { ...musteri, tur: 'aday', kod: yeni.kod, ad: yeni.ad });
       return kod;
     }
+    case 'kisi': {
+      if (kayit_turu === 'kisi' || kayit_turu === 'talep') return kod;
+      const { data } = await api.POST('/crm/kayit-kisileri', {
+        params: baslik(is),
+        body: {
+          kayit_turu,
+          kayit_kodu: kod,
+          alanlar: govde.alanlar,
+          kart_kimligi: govde.kisi,
+        },
+        ...sinyal(),
+      });
+      const { kisi } = dolu(data);
+      kisiKodunuYaz(is.musteri, govde.kisi, kisi.ana ? 'ana' : kisi.kod);
+      return kisi.kod ?? kod;
+    }
+    case 'ana-kisi':
+      return anaKisiYap(is, govde);
     case 'not': {
       const { data } = await api.POST('/crm/notlar', {
         params: baslik(is),
@@ -101,6 +159,9 @@ async function calistir(is: SahaIsi): Promise<string> {
       });
       return kod;
     case 'foto': {
+      const { kart } = govde;
+      const sahibi =
+        !kart || kart.kimlik === musteri?.ana ? 'ana' : musteri?.kisiler?.[kart.kimlik];
       const { data } = await api.POST('/crm/ekler', {
         params: baslik(is),
         body: {
@@ -109,6 +170,8 @@ async function calistir(is: SahaIsi): Promise<string> {
           dosya: (await fotoDosyasi(govde)) as never,
           // Sunucu kartı dosyanın adından değil bu işaretten tanır.
           kartvizit: true,
+          ...(kart ? { kart_kimligi: kart.kimlik, kart_yuzu: kart.yuz } : {}),
+          ...(sahibi ? { kart_kisisi: sahibi } : {}),
         },
         bodySerializer: (veri) => {
           const form = new FormData();

@@ -39,6 +39,8 @@ function KartIslemleri({
     if (dosyalar[0]) void model.cek(kart.kimlik, yuz, dosyalar[0]);
   };
 
+  const sil = (kod: string) => void model.sil(kod).then((silinen) => silinen && silindi());
+
   if (foto && silinecek === foto.kod) {
     return (
       <div role="group" aria-label={t('kartvizit:silSorusu')} className={stiller.onay}>
@@ -50,7 +52,7 @@ function KartIslemleri({
             className={stiller.dugme}
             icon={<TrashIcon aria-hidden size={20} />}
             loading={model.bekliyor}
-            onClick={() => void model.sil(foto.kod).then((kod) => kod && silindi())}
+            onClick={() => sil(foto.kod)}
           >
             {t('kartvizit:silOnay')}
           </IkincilDugme>
@@ -84,7 +86,7 @@ function KartIslemleri({
           className={stiller.dugme}
           icon={<TrashIcon aria-hidden size={20} />}
           disabled={model.bekliyor}
-          onClick={() => setSilinecek(foto.kod)}
+          onClick={() => (model.geriAlinir ? sil(foto.kod) : setSilinecek(foto.kod))}
         >
           {t('kartvizit:sil')}
         </IkincilDugme>

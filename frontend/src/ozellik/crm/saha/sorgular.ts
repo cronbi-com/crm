@@ -47,18 +47,17 @@ export function useYapayZekaDurumu() {
   });
 }
 
-/** Küçültülmüş fotoğrafı (data URL) okutur. Fotoğraf sorgu önbelleğinde saklanmaz. */
-/** Fotoğrafın base64 metni. */
+/** Fotoğrafın base64 metni. Uzun fotoğraf parça parça çevrilir, çünkü bir çağrının sınırı vardır. */
 async function base64(foto: Blob): Promise<string> {
-  const okuyucu = new FileReader();
-  const metin = await new Promise<string>((coz, reddet) => {
-    okuyucu.onload = () => coz(String(okuyucu.result));
-    okuyucu.onerror = () => reddet(new Error('Fotoğraf okunamadı.'));
-    okuyucu.readAsDataURL(foto);
-  });
-  return metin.slice(metin.indexOf(',') + 1);
+  const baytlar = new Uint8Array(await foto.arrayBuffer());
+  const PARCA = 0x8000;
+  let metin = '';
+  for (let i = 0; i < baytlar.length; i += PARCA)
+    metin += String.fromCharCode(...baytlar.subarray(i, i + PARCA));
+  return btoa(metin);
 }
 
+/** Küçültülmüş fotoğrafı okutur. Fotoğraf sorgu önbelleğinde saklanmaz. */
 export async function kartviziOku(foto: Blob, sinyal: AbortSignal): Promise<Sema<'YzKartvizit'>> {
   // `AbortSignal.any` eski iPhone'larda yoktur. İki neden tek denetleyicide birleşir.
   const istek = new AbortController();

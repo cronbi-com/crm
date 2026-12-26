@@ -1,12 +1,14 @@
 import { useNavigate, useRouter, useCanGoBack } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   gitmeyenler,
+  siradakiTaslak,
   isDegistir,
   isEkle,
   isleriGonder,
   isSil,
   isSonucu,
+  kimlikUret,
   musteriYaz,
   sahaDurumu,
   taslakYaz,
@@ -15,15 +17,31 @@ import {
   type Adim,
   type Alanlar,
   type IsHatasi,
+  type KontrolEkrani,
   type SahaIsi,
+  type SahaKisisi,
   type Taslak,
 } from '@/baglanti/saha';
 import { ayir, rakamlar, telefonSorunu } from '@/katalog/TelefonGirisi';
 import { useMukerrerDenetimi, type MukerrerKaydi } from '../sorgular';
+import {
+  eksikIletisim,
+  EPOSTA,
+  firmaKumeleri,
+  kartliMi,
+  kartSorusu,
+  kisiAdi,
+  okunuyorMu,
+  ortakFirma,
+  soruyuCevapla,
+  yazi,
+  type KartSorusu,
+} from './kartlar';
+import { alanIsareti } from './okunanKart';
 import { useHizliKayitSecenekleri, useKayitliMusteriler } from './sorgular';
+import { useCekim } from './useCekim';
 
 const YENI_ADIMLARI: readonly Adim[] = ['telefon', 'kartvizit', 'not', 'randevu'];
-const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Yavaş bağlantıda kişi bu kadar bekler. Sonra kayıt arkada sürer, kişi nota geçer. */
 const KAYIT_BEKLEME_MS = 8_000;
 
@@ -51,6 +69,39 @@ export function iletisimDurumu(t: Pick<Taslak, 'iletisim' | 'telefon' | 'eposta'
 
 export const adimlari = (t: Taslak, randevuOlur: boolean): readonly Adim[] =>
   t.mevcut ? ['telefon', 'not', ...(randevuOlur ? (['randevu'] as const) : [])] : YENI_ADIMLARI;
+
+/** Kontrol adımında görünen ekran. Yalnız kişinin açtığı ekran taslakta yazar, ötekileri kartlar belirler. */
+export type GorunenEkran =
+  | { tur: 'soru'; soru: KartSorusu }
+  | { tur: 'firma'; kumeler: ReturnType<typeof firmaKumeleri> }
+  | { tur: 'tek'; kisi: SahaKisisi }
+  | { tur: 'liste' }
+  | { tur: 'kisi'; kisi: SahaKisisi }
+  | { tur: 'kim' }
+  | { tur: 'iletisim'; kisi: SahaKisisi };
+
+export function kontrolEkrani({
+  kisiler,
+  cevaplar,
+  ekran,
+  tekFirma,
+}: Pick<Taslak, 'kisiler' | 'cevaplar' | 'ekran' | 'tekFirma'>): GorunenEkran {
+  const [ilk] = kisiler;
+  if (ekran && ekran.tur !== 'kim') {
+    const kisi = kisiler.find((k) => k.kimlik === ekran.kimlik);
+    if (kisi) return { tur: ekran.tur, kisi };
+  }
+  const soru = kartSorusu(kisiler, cevaplar);
+  if (soru) return { tur: 'soru', soru };
+  if (!tekFirma) {
+    const kumeler = firmaKumeleri(kisiler);
+    if (kumeler.length > 1) return { tur: 'firma', kumeler };
+  }
+  if (kisiler.length === 1 && ilk) return { tur: 'tek', kisi: ilk };
+  // Hiçbir kart okunmadıysa kontrol edecek bilgi yoktur. Kişi kartın resminden seçilir.
+  const okunan = kisiler.some((k) => kisiAdi(k) !== '' || okunuyorMu(k));
+  return ekran?.tur === 'kim' || !okunan ? { tur: 'kim' } : { tur: 'liste' };
+}
 
 /** Boş alanları atar. */
 const doluAlanlar = (alanlar: Alanlar): Alanlar =>
@@ -94,18 +145,35 @@ export function useHizliKayit() {
   useEffect(
     () => () => {
       const son = sahaDurumu().taslak;
-      if (son) taslakYaz(son.adim === 'ozet' ? null : { ...son, yarim: true });
+      if (son) taslakYaz(son.adim === 'ozet' ? siradakiTaslak(son) : { ...son, yarim: true });
     },
     [],
   );
 
+  /** Taslağın son hâlini okuyup değiştirir. Arkada biten iş kişinin o an yazdığını ezmez. */
+  const guncelle = useCallback(
+    (degisim: (t: Taslak) => Partial<Taslak>) => {
+      const son = sahaDurumu().taslak ?? ilk;
+      const yeni = degisim(son);
+      if (Object.keys(yeni).length > 0) taslakYaz({ ...son, ...yeni });
+    },
+    [ilk],
+  );
+  const cekim = useCekim(guncelle);
+
   function degistir(degisim: Partial<Taslak>) {
-    taslakYaz({ ...(sahaDurumu().taslak ?? ilk), ...degisim });
+    guncelle(() => degisim);
+  }
+
+  function kisiyiYaz(kimlik: string, degisim: (k: SahaKisisi) => SahaKisisi) {
+    guncelle(({ kisiler }) => ({
+      kisiler: kisiler.map((k) => (k.kimlik === kimlik ? degisim(k) : k)),
+    }));
   }
 
   function gec(adim: Adim, ek: Partial<Taslak> = {}) {
     setBenzerler([]);
-    degistir({ ...ek, adim, yarim: false });
+    degistir({ ekran: undefined, silinen: undefined, ...ek, adim, yarim: false });
   }
 
   function yeniMusteri() {
@@ -114,53 +182,84 @@ export function useHizliKayit() {
     taslakYaz(null);
   }
 
-  /** Çekilen kartvizit kişinin seçtiği kayda gider. Reddedilen yeni kayıt sıradan çıkar. */
-  function kartiTasi(eski: Taslak, musteri: string) {
-    const eskiIsler = sahaDurumu().isler.filter((i) => i.musteri === eski.musteri);
-    const reddedilen = eskiIsler.find((i) => i.govde.tur === 'aday' && i.durum === 'hata');
-    if (reddedilen) {
-      isSil(reddedilen.kimlik);
-      for (const i of eskiIsler)
-        if (i.govde.tur === 'foto') isDegistir(i.kimlik, { musteri, durum: 'bekliyor' });
+  /** Kişileri ve kartlarını sıraya koyar. Sırada olan ya da giden iş ikinci kez eklenmez. */
+  function kisileriSirayaKoy(musteri: string, ana: string | null) {
+    const { kisiler } = sahaDurumu().taslak ?? ilk;
+    for (const kisi of kisiler) {
+      const { kimlik, yuzler } = kisi;
+      const buIsler = sahaDurumu().isler.filter((i) => i.musteri === musteri);
+      for (const yuz of ['on', 'arka'] as const) {
+        const { foto, veri } = yuzler[yuz] ?? {};
+        if (foto && !buIsler.some((i) => i.govde.tur === 'foto' && i.govde.foto === foto))
+          isEkle(musteri, { tur: 'foto', kart: { kimlik, yuz }, foto, veri });
+      }
+      const ad = kisiAdi(kisi);
+      if (kimlik === ana || !ad) continue;
+      const alanlar = {
+        ...doluAlanlar({
+          unvan: kisi.alanlar.unvan,
+          telefon: kisi.alanlar.telefon,
+          eposta: kisi.alanlar.eposta,
+        }),
+        ad,
+      };
+      const govde = { tur: 'kisi', kisi: kimlik, alanlar } as const;
+      const eski = buIsler.find((i) => i.govde.tur === 'kisi' && i.govde.kisi === kimlik);
+      if (!eski) isEkle(musteri, govde);
+      else if (eski.durum === 'hata' || (eski.durum === 'bekliyor' && !eski.denendi))
+        isDegistir(eski.kimlik, { govde, durum: 'bekliyor', hata: undefined });
     }
-    if (eski.foto) {
-      isEkle(musteri, { tur: 'foto', ...eski.foto });
-      degistir({ foto: null, fotoEklendi: true });
-    }
-    void isleriGonder();
   }
 
-  /** Var olan müşteriye not ve randevu yazılır. Kartvizit sorulmaz. */
+  /**
+   * Var olan müşteriye not ve randevu yazılır. Çekilen kartlar ve kişiler de o kayda gider.
+   * Sunucunun reddettiği yeni kayıt ve ona bağlı işler sıradan çıkar.
+   */
   function kayitlaSurdur(k: MukerrerKaydi) {
     const ayni = kayit?.kod === k.kayit_kodu;
     const musteri = ayni ? taslak.musteri : yeniTaslak().musteri;
     const eski = sahaDurumu().taslak ?? ilk;
-    taslakYaz({ ...eski, musteri, mevcut: true, adim: 'not', yarim: false });
-    musteriYaz(musteri, { tur: k.kayit_turu, kod: k.kayit_kodu, ad: k.ad });
-    if (!ayni) kartiTasi(eski, musteri);
+    taslakYaz({ ...eski, musteri, mevcut: true, adim: 'not', yarim: false, ekran: undefined });
+    musteriYaz(musteri, { ...(ayni ? kayit : {}), tur: k.kayit_turu, kod: k.kayit_kodu, ad: k.ad });
+    if (!ayni) {
+      const eskiIsler = sahaDurumu().isler.filter((i) => i.musteri === eski.musteri);
+      if (eskiIsler.some((i) => i.govde.tur === 'aday' && i.durum === 'hata'))
+        for (const i of eskiIsler) isSil(i.kimlik);
+      if (eski.adim === 'kartvizit') kisileriSirayaKoy(musteri, null);
+      void isleriGonder();
+    }
     setBenzerler([]);
   }
 
+  /** Kartsız yol: numara ya da e-posta yazıldı. Kişinin öteki bilgisi sonraki adımda yazılır. */
   function kartviziteGec(mukerrerOnayi: boolean) {
+    const t = sahaDurumu().taslak ?? ilk;
+    const [kisi = { kimlik: kimlikUret(), yuzler: {}, alanlar: {} }] = t.kisiler;
+    const alan = t.iletisim === 'telefon' ? { telefon: t.telefon } : { eposta: t.eposta.trim() };
     // Kişi önce kayıtlı müşteriyi seçip sonra döndüyse yeni müşteri ayrı bir kayıttır.
     gec('kartvizit', {
+      kisiler: [{ ...kisi, alanlar: { ...kisi.alanlar, ...alan } }],
       mukerrerOnayi: mukerrerOnayi || taslak.mukerrerOnayi,
       ...(taslak.mevcut ? { mevcut: false, musteri: yeniTaslak().musteri } : {}),
     });
   }
 
-  function alanlariKur(): Alanlar {
-    const { iletisim: ana, telefon, eposta, kart } = sahaDurumu().taslak ?? ilk;
+  function alanlariKur(ana: SahaKisisi): Alanlar {
+    const { kart, kisiler } = sahaDurumu().taslak ?? ilk;
     const hazir = {
       kaynak: secenek.data?.kaynak,
       ...(secenek.data?.sahip_kodu ? { sahip_kodu: secenek.data.sahip_kodu } : {}),
     };
-    const anaAlan = ana === 'telefon' ? { telefon } : { eposta };
-    return doluAlanlar({ ...hazir, ...doluAlanlar(kart), ...anaAlan });
+    return doluAlanlar({
+      ...hazir,
+      ...doluAlanlar(kart),
+      ...ana.alanlar,
+      kurum_adi: ortakFirma(kart, kisiler),
+    });
   }
 
   /** Kartviziti sıraya koyar. Aynı müşteri ikinci kez kaydedilmez, bilgisi değişir. */
-  function kartiSirayaKoy(alanlar: Alanlar, mukerrer_onayi: boolean): string | null {
+  function kartiSirayaKoy(alanlar: Alanlar, ana: string, mukerrer_onayi: boolean): string | null {
     const { musteri, sonKart } = sahaDurumu().taslak ?? ilk;
     const metin = JSON.stringify(alanlar);
     const eski = sahaDurumu().isler.find((i) => i.musteri === musteri && i.govde.tur === 'aday');
@@ -188,37 +287,98 @@ export function useHizliKayit() {
     }
     if (eski) {
       isDegistir(eski.kimlik, { govde, durum: 'bekliyor', hata: undefined });
+      musteriYaz(musteri, { tur: 'aday', kod: null, ad, ana });
       return eski.kimlik;
     }
     const kimlik = isEkle(musteri, govde);
-    musteriYaz(musteri, { tur: 'aday', kod: null, ad });
+    musteriYaz(musteri, { tur: 'aday', kod: null, ad, ana });
     return kimlik;
   }
 
-  async function kartiKaydet(yineDe = false) {
+  /** Müşteriyi, öteki kişileri ve kartları kaydeder. `anaKimlik` en çok konuşulan kişidir. */
+  async function kaydet(anaKimlik: string, yineDe = false): Promise<void> {
     if (kaydediliyor) return;
+    const { ana: eskiAna, kisiler } = sahaDurumu().taslak ?? ilk;
+    const baska = kisiler.find(
+      (k) => k.kimlik === anaKimlik && kayit?.kod && eskiAna !== anaKimlik,
+    );
+    if (baska) {
+      // Müşteri zaten kaydedildi. Yeni kayıt açılmaz, iki kişinin yeri değişir.
+      anaKisiyiDegistir(baska);
+      gec('not');
+      return;
+    }
     setBenzerler([]);
     setKaydediliyor(true);
     try {
       const t = sahaDurumu().taslak ?? ilk;
-      const alanlar = alanlariKur();
-      const kimlik = kartiSirayaKoy(alanlar, yineDe || t.mukerrerOnayi);
-      if (yineDe) degistir({ mukerrerOnayi: true });
-      if (t.foto) {
-        isEkle(t.musteri, { tur: 'foto', ...t.foto });
-        degistir({ foto: null, fotoEklendi: true });
+      const ana = t.kisiler.find((k) => k.kimlik === anaKimlik);
+      if (!ana) return;
+      const alanlar = alanlariKur(ana);
+      let onay = yineDe || t.mukerrerOnayi;
+      const kaydetVeBekle = async () => {
+        const kimlik = kartiSirayaKoy(alanlar, anaKimlik, onay);
+        kisileriSirayaKoy(t.musteri, anaKimlik);
+        void isleriGonder();
+        return kimlik ? await isSonucu(kimlik, KAYIT_BEKLEME_MS) : 'bekliyor';
+      };
+      degistir({ ana: anaKimlik, mukerrerOnayi: onay });
+      let sonuc = await kaydetVeBekle();
+      if (sonuc !== 'bekliyor' && sonuc.hata?.kod === 'mukerrer') {
+        const bulunan = await denetim.mutateAsync({ alanlar }).catch(() => []);
+        // Birden çok kişi yalnız bir adayda toplanır. Kişiler listesindeki kayıt buna engel değildir.
+        const uygun =
+          t.kisiler.length > 1 ? bulunan.filter((k) => k.kayit_turu === 'aday') : bulunan;
+        if (uygun.length > 0 || bulunan.length === 0) {
+          setBenzerler(uygun);
+          return;
+        }
+        onay = true;
+        degistir({ mukerrerOnayi: true });
+        sonuc = await kaydetVeBekle();
       }
-      const sonuc = kimlik ? await isSonucu(kimlik, KAYIT_BEKLEME_MS) : 'bekliyor';
-      if (sonuc === 'bekliyor' || sonuc.durum !== 'hata') {
-        gec('not');
-        return;
-      }
-      if (sonuc.hata?.kod === 'mukerrer') {
-        setBenzerler(await denetim.mutateAsync({ alanlar }).catch(() => []));
-      }
+      if (sonuc === 'bekliyor' || sonuc.durum !== 'hata') gec('not');
     } finally {
       setKaydediliyor(false);
     }
+  }
+
+  /** Not ve randevu bundan sonra seçilen kişi için yazılır. Sunucu iki kişinin yerini değiştirir. */
+  function anaKisiyiDegistir(kisi: SahaKisisi) {
+    const { musteri, ana } = sahaDurumu().taslak ?? ilk;
+    if (kisi.kimlik !== ana) {
+      kisileriSirayaKoy(musteri, ana ?? null);
+      const { telefon, eposta } = kisi.alanlar;
+      isEkle(musteri, {
+        tur: 'ana-kisi',
+        kisi: kisi.kimlik,
+        ad: kisiAdi(kisi),
+        ...(yazi(telefon) ? { telefon: yazi(telefon) } : {}),
+        ...(yazi(eposta) ? { eposta: yazi(eposta) } : {}),
+      });
+      void isleriGonder();
+    }
+    degistir({ ana: kisi.kimlik, ekran: undefined });
+  }
+
+  /** "En çok kiminle konuştunuz?" sorusunun cevabı. Eksik bilgi varsa önce o sorulur. */
+  function kisiyiSec(kimlik: string) {
+    const { kisiler, adim } = sahaDurumu().taslak ?? ilk;
+    const kisi = kisiler.find((k) => k.kimlik === kimlik);
+    if (!kisi) return;
+    if (eksikIletisim(kisi, true) || !kisiAdi(kisi))
+      degistir({ ekran: { tur: 'iletisim', kimlik } });
+    else if (adim === 'kartvizit') void kaydet(kimlik);
+    else anaKisiyiDegistir(kisi);
+  }
+
+  /** Farklı firmaların kartları ayrı müşteri olur. İlk firma şimdi, ötekiler sırayla kaydedilir. */
+  function firmalariAyir(ayri: boolean) {
+    guncelle(({ kisiler, sirada = [] }) => {
+      const [ilkFirma, ...oteki] = firmaKumeleri(kisiler);
+      if (!ayri || !ilkFirma) return { tekFirma: true };
+      return { kisiler: ilkFirma.kisiler, sirada: [...oteki, ...sirada] };
+    });
   }
 
   function notEkle(metin: string) {
@@ -229,10 +389,20 @@ export function useHizliKayit() {
   }
 
   /** Not alanında yazılı duran metin de kaydedilir. Kişi "Ekleyin" demeyi unutabilir. */
-  function notlariBitir() {
+  function notlariBitir(sonraki: 'randevu' | 'ozet') {
     const { notMetni } = sahaDurumu().taslak ?? ilk;
     notEkle(notMetni);
-    gec(adimlar.includes('randevu') ? 'randevu' : 'ozet', { notMetni: '' });
+    gec(sonraki, { notMetni: '' });
+  }
+
+  /** Geri oku her adımda vardır. İlk adımda ekranı kapatır, çekilen kartlar durur. */
+  function geri() {
+    const { ekran, kisiler } = taslak;
+    const adsiz = kisiler.every((k) => !kisiAdi(k));
+    if (ekran?.tur === 'iletisim') degistir({ ekran: { tur: 'kim' } });
+    else if (ekran && !(ekran.tur === 'kim' && adsiz)) degistir({ ekran: undefined });
+    else if (adimlar[sira - 1]) gec(adimlar[sira - 1] ?? 'telefon');
+    else kapat();
   }
 
   function kapat() {
@@ -240,6 +410,12 @@ export function useHizliKayit() {
     else void gezin({ to: '/crm/adaylar' });
   }
 
+  const gorunen = kontrolEkrani(taslak);
+  const kartliVar = taslak.adim === 'telefon' && taslak.kisiler.some(kartliMi);
+  const firma = ortakFirma(taslak.kart, taslak.kisiler);
+  const firmaKisisi = taslak.kisiler.find((k) => yazi(k.alanlar.kurum_adi)) ?? taslak.kisiler[0];
+  const kaydedilmeyen =
+    taslak.adim === 'telefon' || taslak.adim === 'kartvizit' ? taslak.kisiler : [];
   const digerleri: SahaIsi[] = gitmeyenler(saha).filter((i) => i.musteri !== taslak.musteri);
 
   return {
@@ -269,16 +445,51 @@ export function useHizliKayit() {
     kaydediliyor,
     adimNo: sira + 1,
     adimSayisi: adimlar.length,
-    oncekiAdim: taslak.adim === 'ozet' ? undefined : adimlar[sira - 1],
-    sonNot: !adimlar.includes('randevu'),
+    geri: taslak.adim === 'ozet' ? null : geri,
+    randevuOlur: adimlar.includes('randevu'),
+    ekran: gorunen,
+    /** Görünen ekranın adı. Ad değişince odak yeni ekranın başlığına gelir. */
+    odakEkrani:
+      taslak.adim === 'kartvizit'
+        ? gorunen.tur
+        : (taslak.ekran?.tur ?? (kartliVar ? 'kartli' : '')),
+    cekim,
+    firma,
+    /** Firma karttan okunduysa alanın altında yazar. Kişi değiştirince işaret kalkar. */
+    firmaIsareti: firmaKisisi
+      ? alanIsareti({ ...firmaKisisi, alanlar: { kurum_adi: firma } }, 'kurum_adi')
+      : null,
+    /** Müşteri sunucuda açıldı. Kart fotoğrafı artık yalnız kaydın kendi sayfasında silinir. */
+    kilitli: Boolean(kayit?.kod),
+    /** Sunucuya giden öteki kişiler. Bilgileri kaydın kendi sayfasında değişir. */
+    kaydedilenler: new Set(Object.keys(kayit?.kisiler ?? {}).filter((k) => k !== taslak.ana)),
+    /** Daha kaydedilmeyen kartların sayısı. Yeni müşteriye başlamadan önce sorulur. */
+    kaydedilmeyenKart:
+      (kayit?.kod ? 0 : kaydedilmeyen.filter(kartliMi).length) +
+      (taslak.sirada ?? []).flatMap((f) => f.kisiler).length,
+    anaAdi: kisiAdi(taslak.kisiler.find((k) => k.kimlik === taslak.ana)) || (kayit?.ad ?? ''),
     /** Taslağın son hâli. Bekleyen bir işin sonunda okunur. */
     guncel: () => sahaDurumu().taslak ?? ilk,
     degistir,
+    guncelle,
+    kisiyiYaz,
+    ekranAc: (ekran?: KontrolEkrani) => degistir({ ekran }),
+    soruyuCevapla: (soru: KartSorusu, ayni: boolean) =>
+      guncelle(({ kisiler, cevaplar = [] }) => {
+        const { cevap, kisiler: yeni } = soruyuCevapla(kisiler, soru, ayni, kimlikUret());
+        return { kisiler: yeni, cevaplar: [...cevaplar, cevap].filter(Boolean) };
+      }),
+    firmalariAyir,
+    kisiyiSec,
     gec,
     yeniMusteri,
+    siradaki: () => {
+      setBenzerler([]);
+      taslakYaz(siradakiTaslak(taslak));
+    },
     kayitlaSurdur,
     kartviziteGec,
-    kartiKaydet,
+    kaydet,
     notEkle,
     notlariBitir,
     kapat,

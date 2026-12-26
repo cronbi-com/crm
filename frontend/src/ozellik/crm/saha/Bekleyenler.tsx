@@ -2,8 +2,24 @@ import { useTranslation } from 'react-i18next';
 import { isSil, musteriSil, yenidenGonder, type MusteriKaydi, type SahaIsi } from '@/baglanti/saha';
 import type { Sema } from '@/baglanti/api';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { ArrowsClockwiseIcon, TrashIcon } from '@/tasarim/simge';
+import { KartAcDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { randevuCumlesi } from './gunler';
 import stiller from './saha.module.css';
+
+/** Gitmeyen fotoğraf da tek dokunuşla açılır. Kişi neyi sildiğini görür. */
+function BekleyenKart({ is, ad }: { is: SahaIsi; ad: string }) {
+  if (is.govde.tur !== 'foto') return null;
+  const { kart, foto } = is.govde;
+  const yuzler = [{ yuz: kart?.yuz ?? 'on', kod: foto, yerel: true }];
+  return (
+    <KartAcDugmesi
+      yer={`bekleyen-${is.kimlik}`}
+      ad={ad}
+      kartlar={[{ kimlik: is.kimlik, ad: '', yuzler }]}
+    />
+  );
+}
 
 /** Sunucuya gitmeyen işler: hangisi, neden ve ne yapılacağı. */
 export function Bekleyenler({
@@ -33,6 +49,10 @@ export function Bekleyenler({
         return t('saha:bekleyen.is.not', { metin: govde.metin });
       case 'foto':
         return t('saha:bekleyen.is.foto');
+      case 'kisi':
+        return t('saha:bekleyen.is.kisi', { ad: govde.alanlar.ad });
+      case 'ana-kisi':
+        return t('saha:bekleyen.is.anaKisi');
       case 'randevu': {
         const { tur, tarih, saat } = govde.randevu;
         const is = turler.find((x) => x.kod === tur)?.is ?? '';
@@ -57,11 +77,17 @@ export function Bekleyenler({
               {cumle(i)} {i.hata?.mesaj}
             </p>
             <div className={stiller.ikili}>
-              <IkincilDugme className={stiller.dugme} onClick={() => yenidenGonder(i.kimlik)}>
+              {i.govde.tur === 'foto' ? <BekleyenKart is={i} ad={adi(i.musteri)} /> : null}
+              <IkincilDugme
+                className={stiller.dugme}
+                icon={<ArrowsClockwiseIcon aria-hidden size={20} />}
+                onClick={() => yenidenGonder(i.kimlik)}
+              >
                 {t('saha:bekleyen.yenidenGonder')}
               </IkincilDugme>
               <IkincilDugme
                 className={stiller.dugme}
+                icon={<TrashIcon aria-hidden size={20} />}
                 onClick={() =>
                   // Müşteri kaydedilmediyse notları ve randevusu da gidemez. Hepsi birlikte silinir.
                   i.govde.tur === 'aday' ? musteriSil(i.musteri) : isSil(i.kimlik)

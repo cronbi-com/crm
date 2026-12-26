@@ -16,6 +16,7 @@ import {
   isleriGonder,
   isSonucu,
   musteriAc,
+  musteriYaz,
   notuGeriAl,
   sahaDurumu,
   sahaSil,
@@ -230,12 +231,78 @@ describe('cihazda saklama', () => {
 
   it('oturumun süresi dolunca çekilen kart aynı kişiyi bekler, çıkışta silinir', async () => {
     const foto = await fotoEkle(new Blob([JPEG]));
-    taslakYaz({ ...yeniTaslak(), foto: { foto } });
+    const on = { foto, okuma: 'bekliyor' as const, deneme: 1 };
+    const kisiler = [{ kimlik: 'kart-bir-01', yuzler: { on }, alanlar: {} }];
+    taslakYaz({ ...yeniTaslak(), kisiler });
     sahaKapat();
     sahaAc(KISI);
-    expect(sahaDurumu().taslak?.foto).toEqual({ foto });
+    expect(sahaDurumu().taslak?.kisiler).toEqual(kisiler);
     expect(await fotoOku(foto)).not.toBeNull();
     sahaSil();
     expect(await fotoOku(foto)).toBeNull();
+  });
+
+  it('önceki sürümün taslağı kaybolmaz: yazılan bilgi ve fotoğraf ilk kişiye geçer', () => {
+    const anahtar = 'sp:saha:istoc:eski@ornek.com';
+    const veri = 'data:image/jpeg;base64,/9j/4AAQ';
+    sahaSil();
+    window.localStorage.setItem(
+      anahtar,
+      JSON.stringify({
+        taslak: {
+          musteri: 'm1',
+          adim: 'kartvizit',
+          iletisim: 'telefon',
+          telefon: '+90 555 010 20 30',
+          eposta: '',
+          kart: { ad: 'Ege Örnek', unvan: 'Müdür', kurum_adi: 'Örnek Mobilya' },
+          foto: { ad: 'kartvizit.jpg', veri },
+        },
+      }),
+    );
+    sahaAc({ proje: 'istoc', eposta: 'eski@ornek.com' });
+    expect(sahaDurumu().taslak).toMatchObject({
+      yarim: true,
+      kart: { kurum_adi: 'Örnek Mobilya' },
+      kisiler: [
+        {
+          alanlar: { ad: 'Ege Örnek', unvan: 'Müdür', telefon: '+90 555 010 20 30' },
+          yuzler: { on: { veri } },
+        },
+      ],
+    });
+  });
+
+  it('üç kart tek aday ve üç kişi açar, kartlar kişilerine bağlanır', async () => {
+    const kartlar = await Promise.all(
+      ['ana', 'iki', 'uc'].map(async (ad) => ({
+        kimlik: `kart-${ad}-01`,
+        foto: await fotoEkle(new Blob([JPEG], { type: 'image/jpeg' })),
+      })),
+    );
+    for (const { kimlik, foto } of kartlar)
+      isEkle('m1', { tur: 'foto', kart: { kimlik, yuz: 'on' }, foto });
+    isEkle('m1', { tur: 'kisi', kisi: 'kart-iki-01', alanlar: { ad: 'Ece Kartlı' } });
+    isEkle('m1', {
+      tur: 'ana-kisi',
+      kisi: 'kart-iki-01',
+      ad: 'Ece Kartlı',
+      eposta: 'e@ornek.test',
+    });
+    isEkle('m1', { tur: 'aday', alanlar: ALANLAR, mukerrer_onayi: true });
+    musteriYaz('m1', { tur: 'aday', kod: null, ad: 'Deniz Örnek', ana: 'kart-ana-01' });
+    const once = crmDeposu().adaylar.length;
+    await isleriGonder();
+    const { adaylar, ekler, kisiler } = crmDeposu();
+    expect(adaylar).toHaveLength(once + 1);
+    const aday = adaylar.at(-1);
+    expect(aday).toMatchObject({ ad: 'Ece Kartlı', eposta: 'e@ornek.test' });
+    const kisi = (kimlik: string) =>
+      ekler.find((e) => e.kart?.kimlik === kimlik && e.kayit_kodu === aday?.kod)?.kart;
+    expect(kisi('kart-iki-01')).toMatchObject({ ana: true });
+    expect(kisi('kart-ana-01')?.kisi).toBe(kisiler.find((k) => k.ad === 'Deniz Örnek')?.kod);
+    // Kişisi yazılmamış kart da saklanır. Aday sayfası o kişiyi sorar.
+    expect(kisi('kart-uc-01')).toMatchObject({ ana: false });
+    expect(kisi('kart-uc-01')?.kisi).toBeUndefined();
   });
 });

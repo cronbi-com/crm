@@ -1,0 +1,296 @@
+import { useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSahaFotosu, type SahaKisisi, type Yuz } from '@/baglanti/saha';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
+import {
+  ArrowCounterClockwiseIcon,
+  CameraIcon,
+  CheckIcon,
+  IdentificationCardIcon,
+  WarningIcon,
+} from '@/tasarim/simge';
+import { FotografSecici } from '../ortak/kartvizit/FotografSecici';
+import type { Kart } from '../ortak/kartvizit/kart';
+import { KartPenceresi } from '../ortak/kartvizit/KartPenceresi';
+import { KartSablonu, YuzAdi } from '../ortak/kartvizit/KartSablonu';
+import { useKartPenceresi } from '../ortak/kartvizit/useKartPenceresi';
+import { kisiAdi, yuzleri } from './kartlar';
+import type { HizliKayitModeli } from './useHizliKayit';
+import stiller from './kartlar.module.css';
+import saha from './saha.module.css';
+
+const YUZLER = ['on', 'arka'] as const;
+/** İkinci çekim de okunmazsa kişi bilgiyi kendisi yazar. Üçüncü çekim istenmez. */
+const EN_COK_DENEME = 2;
+
+/** Cihazdaki kartı büyük fotoğraf penceresinin anladığı biçime çevirir. */
+export const cihazKarti = (kisi: SahaKisisi): Kart => ({
+  kimlik: kisi.kimlik,
+  ad: kisiAdi(kisi),
+  yuzler: YUZLER.flatMap((yuz) => {
+    const foto = kisi.yuzler[yuz]?.foto;
+    return foto ? [{ yuz, kod: foto, yerel: true }] : [];
+  }),
+});
+
+/** Kartın küçük resmi. Fotoğraf çekilmediyse taslak resim, okunurken parıltı görünür. */
+export function KucukKart({ kisi, yuz }: { kisi: SahaKisisi; yuz: Yuz }) {
+  const cekilen = kisi.yuzler[yuz];
+  const blob = useSahaFotosu(cekilen?.foto);
+  const bagla = useCallback(
+    (resim: HTMLImageElement | null) => {
+      if (!resim || !blob) return undefined;
+      const adres = URL.createObjectURL(blob);
+      resim.src = adres;
+      return () => URL.revokeObjectURL(adres);
+    },
+    [blob],
+  );
+  if (!cekilen) return <KartSablonu yuz={yuz} />;
+  return (
+    <span
+      className={stiller.parilti}
+      data-gecis={cekilen.okuma === 'bekliyor' ? 'parilti' : undefined}
+    >
+      {/* Resmin adını saran düğme ya da satır söyler. */}
+      <img ref={bagla} alt="" className={stiller.resim} />
+    </span>
+  );
+}
+
+/** Kişinin kartını tam ekran açan pencere. Son fotoğraf, pencere kapandıktan sonra silinir. */
+export function useKisiKarti(model: HizliKayitModeli, kisi: SahaKisisi, no: number) {
+  const { t } = useTranslation();
+  const silinecek = useRef<string | null>(null);
+  const { pencere: islemler } = model.cekim;
+  const { cizilir, ac, pencere } = useKartPenceresi(`cekim-${kisi.kimlik}`, {
+    kapaninca: () => {
+      if (silinecek.current) void islemler.sil(silinecek.current);
+      silinecek.current = null;
+    },
+  });
+  const kart = cihazKarti(kisi);
+  return {
+    ac,
+    pencere: cizilir ? (
+      <KartPenceresi
+        {...pencere}
+        ad={kart.ad || t('saha:kartlar.kisi', { no })}
+        kartlar={[kart]}
+        donus={t('kartvizit:kaydaDonun')}
+        model={
+          model.kilitli
+            ? undefined
+            : {
+                ...islemler,
+                sil: (foto) => {
+                  if (yuzleri(kisi).length > 1) return islemler.sil(foto);
+                  silinecek.current = foto;
+                  return Promise.resolve(foto);
+                },
+              }
+        }
+      />
+    ) : null,
+  };
+}
+
+/** "Kartı açın" düğmesi. Kart yoksa hiçbir şey çizmez. */
+export function KartiAcin({
+  model,
+  kisi,
+  no,
+}: {
+  model: HizliKayitModeli;
+  kisi: SahaKisisi;
+  no: number;
+}) {
+  const { t } = useTranslation();
+  const { ac, pencere } = useKisiKarti(model, kisi, no);
+  const ilk = kisi.yuzler.on ? 'on' : 'arka';
+  return (
+    <>
+      <IkincilDugme
+        className={saha.dugme}
+        icon={<IdentificationCardIcon aria-hidden size={20} />}
+        aria-haspopup="dialog"
+        onClick={(olay) => ac(olay.currentTarget, ilk)}
+      >
+        {t('saha:kartlar.ac')}
+      </IkincilDugme>
+      {pencere}
+    </>
+  );
+}
+
+/** Okunamayan yüzün nedeni ve ne yapılacağı. */
+export function OkumaSorunu({
+  model,
+  kisi,
+  yuz,
+}: {
+  model: HizliKayitModeli;
+  kisi: SahaKisisi;
+  yuz: Yuz;
+}) {
+  const { t } = useTranslation();
+  const bu = kisi.yuzler[yuz];
+  if (bu?.okuma !== 'okunmadi' && bu?.okuma !== 'cok-kart') return null;
+  const cok = bu.okuma === 'cok-kart';
+  const yenidenCekilir = !model.kilitli && (cok || (bu.bulanik && bu.deneme < EN_COK_DENEME));
+  const neden = cok
+    ? t('saha:kartlar.cokKart')
+    : bu.bulanik
+      ? t('saha:kartlar.okunmuyor')
+      : (bu.cumle ?? t('saha:kartlar.okunamadi'));
+  return (
+    <div className={stiller.bolum} data-parca="okuma-sorunu">
+      <p className={stiller.uyari}>
+        <WarningIcon aria-hidden size={20} />
+        <span>
+          {neden} {bu.bulanik && !yenidenCekilir ? t('saha:kartlar.sizYazin') : null}
+        </span>
+      </p>
+      {yenidenCekilir ? (
+        <FotografSecici
+          kamera
+          className={saha.dugme}
+          icon={<CameraIcon aria-hidden size={20} />}
+          secildi={([dosya]) => dosya && void model.cekim.yuzCek(kisi.kimlik, yuz, dosya)}
+        >
+          {t('kartvizit:yenidenCek')}
+        </FotografSecici>
+      ) : null}
+    </div>
+  );
+}
+
+/** Kartın ön ve arka yüzü yan yana. Çekilmeyen yüzde taslak resim ve "Çekin" düğmesi vardır. */
+export function KartYuzleri({
+  model,
+  kisi,
+  no,
+}: {
+  model: HizliKayitModeli;
+  kisi: SahaKisisi;
+  no: number;
+}) {
+  const { t } = useTranslation();
+  const { ac, pencere } = useKisiKarti(model, kisi, no);
+  return (
+    <>
+      <div className={stiller.yuzler}>
+        {YUZLER.map((yuz) => (
+          <div key={yuz} className={stiller.yuz} data-yuz={yuz}>
+            <YuzAdi yuz={yuz} />
+            {kisi.yuzler[yuz] ? (
+              <>
+                <button
+                  type="button"
+                  className={stiller.fotografDugmesi}
+                  aria-haspopup="dialog"
+                  aria-label={t(
+                    yuz === 'on' ? 'saha:kartlar.buyut.on' : 'saha:kartlar.buyut.arka',
+                    {
+                      no,
+                    },
+                  )}
+                  onClick={(olay) => ac(olay.currentTarget, yuz)}
+                >
+                  <KucukKart kisi={kisi} yuz={yuz} />
+                </button>
+                <p className={stiller.cekildi}>
+                  <CheckIcon aria-hidden size={20} /> {t('saha:kartlar.cekildi')}
+                </p>
+              </>
+            ) : (
+              <>
+                <KartSablonu yuz={yuz} />
+                <FotografSecici
+                  kamera
+                  className={saha.dugme}
+                  icon={<CameraIcon aria-hidden size={20} />}
+                  aria-label={t(yuz === 'on' ? 'saha:kartlar.cek.on' : 'saha:kartlar.cek.arka', {
+                    no,
+                  })}
+                  secildi={([dosya]) => dosya && void model.cekim.yuzCek(kisi.kimlik, yuz, dosya)}
+                >
+                  {t('kartvizit:cek')}
+                </FotografSecici>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+      {YUZLER.map((yuz) => (
+        <OkumaSorunu key={yuz} model={model} kisi={kisi} yuz={yuz} />
+      ))}
+      {pencere}
+    </>
+  );
+}
+
+/**
+ * Kartın ön yüzünü çeken büyük düğme. İçinde ön yüzün taslak resmi durur.
+ * `kisi` verilirse kart o kişinindir, verilmezse her fotoğraf yeni bir kişidir.
+ */
+export function KameraDugmesi({
+  model,
+  ana = false,
+  kisi,
+}: {
+  model: HizliKayitModeli;
+  ana?: boolean;
+  kisi?: SahaKisisi;
+}) {
+  const { t } = useTranslation();
+  return (
+    <FotografSecici
+      kamera
+      ana={ana}
+      className={`${saha.dugme} ${stiller.kamera}`}
+      bekliyor={model.cekim.bekliyor}
+      secildi={(dosyalar) => {
+        const [ilk] = dosyalar;
+        if (!kisi) void model.cekim.kartEkle(dosyalar);
+        else if (ilk) void model.cekim.yuzCek(kisi.kimlik, 'on', ilk);
+      }}
+    >
+      <span className={stiller.kameraIci}>
+        <span className={stiller.kameraKarti}>
+          <KartSablonu yuz="on" />
+        </span>
+        <span>{t('saha:kartlar.onYuzuCekin')}</span>
+        <CameraIcon aria-hidden size={24} />
+      </span>
+    </FotografSecici>
+  );
+}
+
+/** Çekimin iletileri: fotoğraf açılmadı, telefonda yer yok ya da kart silindi. */
+export function CekimIletileri({ model }: { model: HizliKayitModeli }) {
+  const { t } = useTranslation();
+  const { cekim } = model;
+  return (
+    <div aria-live="polite" className={stiller.bolum}>
+      {cekim.hata ? <p className={saha.hata}>{cekim.hata}</p> : null}
+      {cekim.yerYok ? (
+        <p className={stiller.uyari}>
+          <WarningIcon aria-hidden size={20} /> <span>{t('saha:kartlar.yerYok')}</span>
+        </p>
+      ) : null}
+      {model.taslak.silinen ? (
+        <div className={stiller.icin}>
+          <span>{t('saha:kartlar.silindi')}</span>
+          <IkincilDugme
+            className={saha.dugme}
+            icon={<ArrowCounterClockwiseIcon aria-hidden size={20} />}
+            onClick={cekim.geriAl}
+          >
+            {t('saha:not.geriAl')}
+          </IkincilDugme>
+        </div>
+      ) : null}
+    </div>
+  );
+}

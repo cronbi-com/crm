@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sorguAnahtari } from '@/baglanti/api';
+import { useSahaFotosu } from '@/baglanti/saha';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -26,7 +27,8 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
     setYakin(kol);
     return kol.birak;
   }, []);
-  const yerel = foto.veri;
+  const yerel = foto.yerel ?? false;
+  const cihazdaki = useSahaFotosu(yerel ? foto.kod : undefined);
   const sorgu = useQuery({
     queryKey: sorguAnahtari.crmKartFotografi(foto.kod),
     queryFn: () => ekGetir(foto.kod),
@@ -35,7 +37,7 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
     gcTime: 0,
     retry: false,
   });
-  const blob = yerel ?? sorgu.data;
+  const blob = yerel ? cihazdaki : sorgu.data;
   const bagla = useCallback(
     (resim: HTMLImageElement | null) => {
       if (!resim || !blob) return undefined;
@@ -47,12 +49,12 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
     [blob],
   );
 
-  if (!yerel && sorgu.isError) {
+  if (yerel ? cihazdaki === null : sorgu.isError) {
     return (
       <HataDurumu
         baslik={t('kartvizit:acilamadi')}
-        aciklama={hataMesaji(sorgu.error)}
-        tekrarDene={() => void sorgu.refetch()}
+        aciklama={yerel ? t('kartvizit:yeniCekin') : hataMesaji(sorgu.error)}
+        {...(yerel ? {} : { tekrarDene: () => void sorgu.refetch() })}
         yuzey="yok"
       />
     );

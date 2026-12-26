@@ -6,7 +6,8 @@ export type Yuz = Sema<'CrmKartYuzu'>;
 export interface KartFotosu {
   yuz: Yuz;
   kod: string;
-  veri?: Blob | undefined;
+  /** Fotoğraf daha gitmedi, bu cihazda duruyor. */
+  yerel?: boolean;
 }
 
 export interface Kart {

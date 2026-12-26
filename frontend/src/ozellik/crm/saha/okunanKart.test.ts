@@ -18,28 +18,28 @@ const KART = {
   telefonlar: ['+90 555 010 20 30', '+90 212 555 01 02'],
   eposta: 'deniz@ornek.test',
 };
-const TASLAK = { kart: {}, okunan: {}, kontrol: [] };
+const TASLAK = { alanlar: {}, okunan: {}, kontrol: [] };
 
 describe('karttan okunan bilgi', () => {
   it('formun alanlarına çevrilir, boş alan öneri olmaz', () => {
-    expect(karttanOneriler(KART, 'telefon')).toEqual({
-      oneriler: { ad: 'Deniz Aktaş', kurum_adi: 'Aktaş Züccaciye', eposta: 'deniz@ornek.test' },
+    expect(karttanOneriler(KART, '+90 555 010 20 30')).toEqual({
+      oneriler: {
+        ad: 'Deniz Aktaş',
+        kurum_adi: 'Aktaş Züccaciye',
+        eposta: 'deniz@ornek.test',
+        telefon: '+90 555 010 20 30',
+      },
       kontrol: [],
     });
-  });
-
-  it('numara yalnız ilk adımda e-posta yazıldıysa önerilir', () => {
-    const { oneriler } = karttanOneriler(KART, 'eposta');
-    expect(oneriler.telefon).toBe('+90 555 010 20 30');
-    expect(oneriler.eposta).toBeUndefined();
   });
 
   it('uymayan alan kontrol ister, ekranda olmayan alan istemez', () => {
     const kontrol = ['soyad', 'telefonlar', 'eposta', 'site'] as const;
     const kart = { ...KART, soyad: '', kontrol: [...kontrol] };
-    expect(karttanOneriler(kart, 'telefon').kontrol).toEqual(['ad', 'eposta']);
-    expect(karttanOneriler(kart, 'eposta').kontrol).toEqual(['ad', 'telefon']);
-    expect(karttanOneriler({ ...KART, soyad: 'x'.repeat(99) }, 'telefon')).toMatchObject({
+    expect(karttanOneriler(kart, '').kontrol).toEqual(['ad', 'eposta', 'telefon']);
+    // Kartta okunan başka bir numara varsa telefon alanı dolar, kontrol istemez.
+    expect(karttanOneriler(kart, '+90 555 010 20 30').kontrol).toEqual(['ad', 'eposta']);
+    expect(karttanOneriler({ ...KART, soyad: 'x'.repeat(99) }, '')).toMatchObject({
       kontrol: ['ad'],
       oneriler: { kurum_adi: 'Aktaş Züccaciye' },
     });
@@ -61,15 +61,15 @@ describe('karttan okunan bilgi', () => {
   it('yeni kart önceki kartın değerini bırakmaz, kişinin yazdığı kalır', () => {
     const kart = { ad: 'Ege Örnek', kurum_adi: 'Eski Firma', sehir: 'Bursa' };
     const okunan = { ad: 'Eski Ad', kurum_adi: 'Eski Firma' };
-    expect(eskiOkumayiSil({ kart, okunan } as never)).toEqual({ ...kart, kurum_adi: '' });
+    expect(eskiOkumayiSil(kart, okunan)).toEqual({ ...kart, kurum_adi: '' });
   });
 
   it('işaret kişi değeri değiştirince kalkar', () => {
     const okunan = { ad: 'Deniz' };
-    expect(alanIsareti({ ...TASLAK, okunan, kart: { ad: 'Deniz' } }, 'ad')).toBe('okundu');
-    expect(alanIsareti({ ...TASLAK, okunan, kart: { ad: 'Deniz A' } }, 'ad')).toBeNull();
+    expect(alanIsareti({ ...TASLAK, okunan, alanlar: { ad: 'Deniz' } }, 'ad')).toBe('okundu');
+    expect(alanIsareti({ ...TASLAK, okunan, alanlar: { ad: 'Deniz A' } }, 'ad')).toBeNull();
     expect(alanIsareti({ ...TASLAK, kontrol: ['ad'] }, 'ad')).toBe('kontrol');
-    expect(alanIsareti({ ...TASLAK, kontrol: ['ad'], kart: { ad: 'Ege' } }, 'ad')).toBeNull();
+    expect(alanIsareti({ ...TASLAK, kontrol: ['ad'], alanlar: { ad: 'Ege' } }, 'ad')).toBeNull();
   });
 
   it('adres ve internet adresi ayrı durur', () => {
