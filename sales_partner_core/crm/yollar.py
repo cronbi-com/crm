@@ -430,7 +430,8 @@ YOLLAR = [
     ("GET", r"crm/zaman-cizelgesi", uc(gorunum.zaman_cizelgesi, sorgu=("hafta", "kayit_turu"))),
     ("GET", r"crm/is-cizelgesi", uc(is_cizelgesi.is_cizelgesi, sorgu=("liste", "hafta"))),
     ("POST", r"crm/mukerrer-denetimi", uc(kayit_ekleme.mukerrer_denetimi, govdeli=True)),
-    ("GET", r"crm/mukerrerler", uc(mukerrer.mukerrer_listesi)),
+    ("GET", r"crm/mukerrerler", uc(mukerrer.mukerrer_listesi, sorgu=("tur", "sayfa", "sayfa_boyutu"))),
+    ("GET", r"crm/mukerrerler/karsilastir", uc(mukerrer.karsilastir, sorgu=("kayit_turu", "bir", "iki"))),
     ("POST", r"crm/birlestir", uc(mukerrer.birlestir, govdeli=True)),
     # Ürün kataloğu. Herkes okur. Yalnız işletme sahibi ve operasyon değiştirir.
     ("GET", r"crm/urunler", uc(urun.urun_listesi)),

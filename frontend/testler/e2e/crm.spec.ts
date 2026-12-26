@@ -785,19 +785,19 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     await expect(page.locator('h1')).toHaveText('Mükerrer kayıtlar');
     const gruplar = page.getByRole('list', { name: 'Mükerrer kayıt grupları' }).locator('> li');
     await expect(gruplar).toHaveCount(2);
-    await page
-      .getByRole('button', { name: 'Ege Ambalaj A.Ş. kaydını Ege Ambalaj kaydıyla birleştirin' })
-      .click();
-    await expect(page.getByText('Bu işlem geri alınmaz')).toBeVisible();
+    await page.getByRole('button', { name: 'KRM-0005 ile karşılaştırın: KRM-0009' }).click();
+    const pencere = page.getByRole('dialog');
+    await expect(pencere.getByText('Ege Ambalaj A.Ş., KRM-0009')).toBeVisible();
+    await pencere.getByRole('button', { name: 'Devam edin' }).click();
     await expect(
-      page.getByText(
-        'Sistem Ege Ambalaj A.Ş. kaydını siler. Notlarını ve fırsatlarını Ege Ambalaj kaydına taşır.',
+      pencere.getByText(
+        'Sistem “Ege Ambalaj A.Ş., KRM-0009” kaydını siler. Bağlı kayıtlarını “Ege Ambalaj, KRM-0005” kaydına taşır.',
       ),
     ).toBeVisible();
-    expect(await anaDugmeSayisi(page)).toBe(1);
+    await expect(pencere.getByText('Bu işlem geri alınmaz.')).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
-    await page.getByRole('button', { name: 'Kayıtları birleştirin' }).click();
+    await pencere.getByRole('button', { name: 'Kayıtları birleştirin' }).click();
     await expect(page.getByText('Kayıtları birleştirdiniz.')).toBeVisible();
     await expect(gruplar).toHaveCount(1);
   });
@@ -2742,7 +2742,7 @@ test.describe('CRM 320 piksel: izinler', () => {
     await expect(
       page.getByRole('list', { name: 'Mükerrer kayıt grupları' }).locator('> li').first(),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: /kaydıyla birleştirin$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /ile karşılaştırın/ })).toHaveCount(0);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await ac(page, '/crm/firsatlar/FRS-0001', { rol: 'operasyon' });

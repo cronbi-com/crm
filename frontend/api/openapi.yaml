@@ -270,6 +270,8 @@ paths:
     $ref: ./paths/crm.yaml#/mukerrer_denetimi
   /crm/mukerrerler:
     $ref: ./paths/crm.yaml#/mukerrerler
+  /crm/mukerrerler/karsilastir:
+    $ref: ./paths/crm.yaml#/mukerrer_karsilastirma
   /crm/birlestir:
     $ref: ./paths/crm.yaml#/birlestir
   /crm/rapor:
@@ -1035,6 +1037,16 @@ components:
       $ref: ./schemas/crm.yaml#/CrmMukerrerGrubu
     CrmMukerrerListesi:
       $ref: ./schemas/crm.yaml#/CrmMukerrerListesi
+    CrmMukerrerTuru:
+      $ref: ./schemas/crm.yaml#/CrmMukerrerTuru
+    CrmMukerrerGrupKaydi:
+      $ref: ./schemas/crm.yaml#/CrmMukerrerGrupKaydi
+    CrmKarsilastirma:
+      $ref: ./schemas/crm.yaml#/CrmKarsilastirma
+    CrmKarsilastirilanKayit:
+      $ref: ./schemas/crm.yaml#/CrmKarsilastirilanKayit
+    CrmKarsilastirmaAlani:
+      $ref: ./schemas/crm.yaml#/CrmKarsilastirmaAlani
     CrmBirlestirmeIstegi:
       $ref: ./schemas/crm.yaml#/CrmBirlestirmeIstegi
     CrmBirlestirmeSonucu:

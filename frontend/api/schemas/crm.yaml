@@ -1623,39 +1623,252 @@ CrmMukerrerYaniti:
       description: Benzer kayıtlar.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmMukerrerKaydi
+CrmMukerrerTuru:
+  type: string
+  description: Mükerrer taramasına giren kayıt türü.
+  enum:
+    - aday
+    - kisi
+    - kurum
+CrmMukerrerGrupKaydi:
+  type: object
+  description: Mükerrer grubundaki bir kayıt. Aynı adlı iki kaydı ayıran bilgileri taşır.
+  required:
+    - kayit_turu
+    - kayit_kodu
+    - ad
+    - aciklama
+    - telefon
+    - eposta
+    - kurum_adi
+    - sorumlu_adi
+  properties:
+    kayit_turu:
+      $ref: ../openapi.yaml#/components/schemas/CrmMukerrerTuru
+    kayit_kodu:
+      type: string
+      description: Kaydın kodu.
+    ad:
+      type: string
+      description: Kaydın adı.
+    aciklama:
+      type: string
+      description: Kaydı tanıtan kısa cümle.
+    telefon:
+      type:
+        - string
+        - 'null'
+      description: Kaydın telefonu. Kurumda boştur.
+    eposta:
+      type:
+        - string
+        - 'null'
+      description: Kaydın e-postası. Kurumda boştur.
+    kurum_adi:
+      type:
+        - string
+        - 'null'
+      description: Kaydın kurumu. Kullanıcı kurumu göremiyorsa boştur.
+    sorumlu_adi:
+      type:
+        - string
+        - 'null'
+      description: Kaydın sorumlusu.
 CrmMukerrerGrubu:
   type: object
-  description: Aynı kişi ya da aynı kurum olabilecek kayıtlar.
+  description: Aynı aday, aynı kişi ya da aynı kurum olabilecek kayıtlar.
   required:
     - kimlik
     - kayit_turu
     - neden
+    - kayit_sayisi
     - kayitlar
   properties:
     kimlik:
       type: string
       description: Grubun sabit kimliği.
     kayit_turu:
-      $ref: ../openapi.yaml#/components/schemas/CrmKayitTuru
+      $ref: ../openapi.yaml#/components/schemas/CrmMukerrerTuru
     neden:
       type: string
       description: Kayıtların neden benzer bulunduğunu anlatan cümle.
+    kayit_sayisi:
+      type: integer
+      minimum: 2
+      description: Gruptaki bütün kayıtların sayısı.
     kayitlar:
       type: array
-      description: Benzer kayıtlar. İlk kayıt en eski kayıttır.
+      maxItems: 10
+      description: Benzer kayıtların ilk 10 tanesi. İlk kayıt en eski kayıttır.
       items:
-        $ref: ../openapi.yaml#/components/schemas/CrmMukerrerKaydi
+        $ref: ../openapi.yaml#/components/schemas/CrmMukerrerGrupKaydi
 CrmMukerrerListesi:
   type: object
   description: Mükerrer olabilecek kayıt grupları.
   required:
     - gruplar
+    - turler
   properties:
     gruplar:
       type: array
-      description: Gruplar.
+      description: Gruplar. Önce aday, sonra kişi, sonra kurum grupları gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmMukerrerGrubu
+    turler:
+      type: array
+      description: Her türün grup sayısı. Sayılar `tur` seçimine bağlı değildir.
+      items:
+        type: object
+        required:
+          - kod
+          - sayi
+        properties:
+          kod:
+            $ref: ../openapi.yaml#/components/schemas/CrmMukerrerTuru
+          sayi:
+            type: integer
+            minimum: 0
+            description: Bu türdeki grupların sayısı.
+    sayfalama:
+      $ref: ../openapi.yaml#/components/schemas/CrmSayfalama
+CrmKarsilastirma:
+  type: object
+  description: Birleştirilecek iki kayıt yan yana. Hiçbir şey yazılmaz.
+  required:
+    - kayit_turu
+    - engel
+    - kalmasi_gereken
+    - kayitlar
+    - alanlar
+  properties:
+    kayit_turu:
+      $ref: ../openapi.yaml#/components/schemas/CrmMukerrerTuru
+    engel:
+      type:
+        - string
+        - 'null'
+      description: İki kayıt birleşemiyorsa nedeni. Örneğin iki aday da fırsata dönüşmüştür.
+    kalmasi_gereken:
+      type:
+        - string
+        - 'null'
+      description: Kalmak zorunda olan kaydın kodu. Fırsata dönüşen aday silinmez.
+    kayitlar:
+      type: array
+      minItems: 2
+      maxItems: 2
+      description: İki kayıt. Sıra istekteki sıradır.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKarsilastirilanKayit
+    alanlar:
+      type: array
+      description: Karşılaştırılan alanlar. İki kayıtta da boş olan alan gelmez.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKarsilastirmaAlani
+CrmKarsilastirilanKayit:
+  type: object
+  description: Karşılaştırılan iki kayıttan biri.
+  required:
+    - kayit_kodu
+    - ad
+    - kayit_tarihi
+    - surum
+    - baglilar
+    - durum_isleri
+  properties:
+    kayit_kodu:
+      type: string
+      description: Kaydın kodu.
+    ad:
+      type: string
+      description: Kaydın adı.
+    kayit_tarihi:
+      type:
+        - string
+        - 'null'
+      format: date
+      description: Kaydın eklendiği gün.
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    baglilar:
+      type: array
+      description: Kayda bağlı kayıtların sayısı. Kayıt silinirse bunlar kalan kayda taşınır.
+      items:
+        type: object
+        required:
+          - ad
+          - sayi
+        properties:
+          ad:
+            type: string
+            description: Bağlı kaydın türü.
+            enum:
+              - not
+              - gorev
+              - randevu
+              - dosya
+              - eposta
+              - gecmis
+              - sure
+              - firsat
+              - kisi
+              - talep
+          sayi:
+            type: integer
+            minimum: 1
+            description: Bu türdeki kayıtların sayısı.
+    durum_isleri:
+      type: array
+      description: Adayın durumunun açtığı işler. Bu kaydın durumu seçilmezse işler iptal edilir.
+      items:
+        type: string
+CrmKarsilastirmaAlani:
+  type: object
+  description: >-
+    İki kayıttaki bir alan. Kullanıcı seçmezse kalan kaydın değeri kalır. O değer boşsa silinen
+    kaydın değeri yazılır.
+  required:
+    - kod
+    - ad
+    - degerler
+    - yalniz_kalan
+    - zorunlu_kod
+    - onerilen_kod
+    - aciklama
+  properties:
+    kod:
+      type: string
+      description: Alanın kodu. Birleştirme isteğindeki `alanlar` bu kodu taşır.
+    ad:
+      type: string
+      description: Alanın ekranda yazan adı.
+    degerler:
+      type: array
+      minItems: 2
+      maxItems: 2
+      description: İki kaydın değerleri. Sıra `kayitlar` sırasıdır. Boş değer `null` gelir.
+      items:
+        type:
+          - string
+          - 'null'
+    yalniz_kalan:
+      type: boolean
+      description: Doğruysa kullanıcı bu alanı seçemez. Kalan kaydın değeri kalır.
+    zorunlu_kod:
+      type:
+        - string
+        - 'null'
+      description: Değeri kalmak zorunda olan kaydın kodu.
+    onerilen_kod:
+      type:
+        - string
+        - 'null'
+      description: Değeri önerilen kaydın kodu. Örneğin satışta daha ileride olan adayın durumu önerilir.
+    aciklama:
+      type:
+        - string
+        - 'null'
+      description: Kullanıcı seçemiyorsa nedeni.
 CrmBirlestirmeIstegi:
   type: object
   description: İki kaydı birleştirme isteği. Kaynak kayıt silinir. Bağlı kayıtları hedefe taşınır.
@@ -1665,17 +1878,24 @@ CrmBirlestirmeIstegi:
     - hedef_kodu
   properties:
     kayit_turu:
-      type: string
-      description: Birleştirilen kayıtların türü.
-      enum:
-        - kisi
-        - kurum
+      $ref: ../openapi.yaml#/components/schemas/CrmMukerrerTuru
     kaynak_kodu:
       type: string
       description: Silinecek kaydın kodu.
     hedef_kodu:
       type: string
       description: Kalacak kaydın kodu.
+    kaynak_surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    hedef_surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    alanlar:
+      type: object
+      description: >-
+        Alanın kodu ve o alanda değeri kalacak kaydın kodu. Gönderilmeyen alanda önerilen değer
+        kalır.
+      additionalProperties:
+        type: string
 CrmBirlestirmeSonucu:
   type: object
   description: Birleştirmeden sonra kalan kayıt.

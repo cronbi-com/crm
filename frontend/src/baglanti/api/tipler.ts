@@ -1916,9 +1916,29 @@ export interface paths {
     };
     /**
      * Mükerrer olabilecek kayıtları getirir.
-     * @description Aynı kişi ya da aynı kurum olabilecek kayıt gruplarını döner.
+     * @description Aynı aday, aynı kişi ya da aynı kurum olabilecek kayıt gruplarını döner. Adayda ve kişide aynı telefon ya da aynı e-posta yeter. Adayda aynı ad ve aynı kurum da yeter. Kurumda aynı ad yeter.
      */
     get: operations['crmMukerrerleriGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/mukerrerler/karsilastir': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Birleştirilecek iki kaydı yan yana verir.
+     * @description İki kaydın alanlarını, bağlı kayıtlarının sayısını ve birleşme kurallarını döner. Kullanıcı hangi kaydın ve hangi bilginin kalacağını bu yanıta göre seçer.
+     */
+    get: operations['crmMukerrerKarsilastir'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1938,7 +1958,7 @@ export interface paths {
     put?: never;
     /**
      * İki kaydı birleştirir.
-     * @description Kaynak kaydın fırsatlarını, kişilerini, notlarını ve geçmişini hedefe taşır. Kaynak kayıt silinir.
+     * @description Kaynak kaydın notlarını, görevlerini, dosyalarını, e-postalarını, randevusunu, fırsatlarını, kişilerini ve geçmişini hedefe taşır. Kaynak kayıt silinir. Fırsata dönüşen aday silinmez. İki aday da fırsata dönüştüyse yanıt 409 `donusmus-aday` olur.
      */
     post: operations['crmKayitlariBirlestir'];
     delete?: never;
@@ -6980,32 +7000,130 @@ export interface components {
       /** @description Benzer kayıtlar. */
       eslesmeler: components['schemas']['CrmMukerrerKaydi'][];
     };
-    /** @description Aynı kişi ya da aynı kurum olabilecek kayıtlar. */
+    /** @description Aynı aday, aynı kişi ya da aynı kurum olabilecek kayıtlar. */
     CrmMukerrerGrubu: {
       /** @description Grubun sabit kimliği. */
       kimlik: string;
-      kayit_turu: components['schemas']['CrmKayitTuru'];
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
       /** @description Kayıtların neden benzer bulunduğunu anlatan cümle. */
       neden: string;
-      /** @description Benzer kayıtlar. İlk kayıt en eski kayıttır. */
-      kayitlar: components['schemas']['CrmMukerrerKaydi'][];
+      /** @description Gruptaki bütün kayıtların sayısı. */
+      kayit_sayisi: number;
+      /** @description Benzer kayıtların ilk 10 tanesi. İlk kayıt en eski kayıttır. */
+      kayitlar: components['schemas']['CrmMukerrerGrupKaydi'][];
     };
     /** @description Mükerrer olabilecek kayıt grupları. */
     CrmMukerrerListesi: {
-      /** @description Gruplar. */
+      /** @description Gruplar. Önce aday, sonra kişi, sonra kurum grupları gelir. */
       gruplar: components['schemas']['CrmMukerrerGrubu'][];
+      /** @description Her türün grup sayısı. Sayılar `tur` seçimine bağlı değildir. */
+      turler: {
+        kod: components['schemas']['CrmMukerrerTuru'];
+        /** @description Bu türdeki grupların sayısı. */
+        sayi: number;
+      }[];
+      sayfalama?: components['schemas']['CrmSayfalama'];
+    };
+    /**
+     * @description Mükerrer taramasına giren kayıt türü.
+     * @enum {string}
+     */
+    CrmMukerrerTuru: 'aday' | 'kisi' | 'kurum';
+    /** @description Mükerrer grubundaki bir kayıt. Aynı adlı iki kaydı ayıran bilgileri taşır. */
+    CrmMukerrerGrupKaydi: {
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
+      /** @description Kaydın kodu. */
+      kayit_kodu: string;
+      /** @description Kaydın adı. */
+      ad: string;
+      /** @description Kaydı tanıtan kısa cümle. */
+      aciklama: string;
+      /** @description Kaydın telefonu. Kurumda boştur. */
+      telefon: string | null;
+      /** @description Kaydın e-postası. Kurumda boştur. */
+      eposta: string | null;
+      /** @description Kaydın kurumu. Kullanıcı kurumu göremiyorsa boştur. */
+      kurum_adi: string | null;
+      /** @description Kaydın sorumlusu. */
+      sorumlu_adi: string | null;
+    };
+    /** @description Birleştirilecek iki kayıt yan yana. Hiçbir şey yazılmaz. */
+    CrmKarsilastirma: {
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
+      /** @description İki kayıt birleşemiyorsa nedeni. Örneğin iki aday da fırsata dönüşmüştür. */
+      engel: string | null;
+      /** @description Kalmak zorunda olan kaydın kodu. Fırsata dönüşen aday silinmez. */
+      kalmasi_gereken: string | null;
+      /** @description İki kayıt. Sıra istekteki sıradır. */
+      kayitlar: components['schemas']['CrmKarsilastirilanKayit'][];
+      /** @description Karşılaştırılan alanlar. İki kayıtta da boş olan alan gelmez. */
+      alanlar: components['schemas']['CrmKarsilastirmaAlani'][];
+    };
+    /** @description Karşılaştırılan iki kayıttan biri. */
+    CrmKarsilastirilanKayit: {
+      /** @description Kaydın kodu. */
+      kayit_kodu: string;
+      /** @description Kaydın adı. */
+      ad: string;
+      /**
+       * Format: date
+       * @description Kaydın eklendiği gün.
+       */
+      kayit_tarihi: string | null;
+      surum: components['schemas']['CrmSurum'];
+      /** @description Kayda bağlı kayıtların sayısı. Kayıt silinirse bunlar kalan kayda taşınır. */
+      baglilar: {
+        /**
+         * @description Bağlı kaydın türü.
+         * @enum {string}
+         */
+        ad:
+          | 'not'
+          | 'gorev'
+          | 'randevu'
+          | 'dosya'
+          | 'eposta'
+          | 'gecmis'
+          | 'sure'
+          | 'firsat'
+          | 'kisi'
+          | 'talep';
+        /** @description Bu türdeki kayıtların sayısı. */
+        sayi: number;
+      }[];
+      /** @description Adayın durumunun açtığı işler. Bu kaydın durumu seçilmezse işler iptal edilir. */
+      durum_isleri: string[];
+    };
+    /** @description İki kayıttaki bir alan. Kullanıcı seçmezse kalan kaydın değeri kalır. O değer boşsa silinen kaydın değeri yazılır. */
+    CrmKarsilastirmaAlani: {
+      /** @description Alanın kodu. Birleştirme isteğindeki `alanlar` bu kodu taşır. */
+      kod: string;
+      /** @description Alanın ekranda yazan adı. */
+      ad: string;
+      /** @description İki kaydın değerleri. Sıra `kayitlar` sırasıdır. Boş değer `null` gelir. */
+      degerler: (string | null)[];
+      /** @description Doğruysa kullanıcı bu alanı seçemez. Kalan kaydın değeri kalır. */
+      yalniz_kalan: boolean;
+      /** @description Değeri kalmak zorunda olan kaydın kodu. */
+      zorunlu_kod: string | null;
+      /** @description Değeri önerilen kaydın kodu. Örneğin satışta daha ileride olan adayın durumu önerilir. */
+      onerilen_kod: string | null;
+      /** @description Kullanıcı seçemiyorsa nedeni. */
+      aciklama: string | null;
     };
     /** @description İki kaydı birleştirme isteği. Kaynak kayıt silinir. Bağlı kayıtları hedefe taşınır. */
     CrmBirlestirmeIstegi: {
-      /**
-       * @description Birleştirilen kayıtların türü.
-       * @enum {string}
-       */
-      kayit_turu: 'kisi' | 'kurum';
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
       /** @description Silinecek kaydın kodu. */
       kaynak_kodu: string;
       /** @description Kalacak kaydın kodu. */
       hedef_kodu: string;
+      kaynak_surum?: components['schemas']['CrmSurum'];
+      hedef_surum?: components['schemas']['CrmSurum'];
+      /** @description Alanın kodu ve o alanda değeri kalacak kaydın kodu. Gönderilmeyen alanda önerilen değer kalır. */
+      alanlar?: {
+        [key: string]: string;
+      };
     };
     /** @description Birleştirmeden sonra kalan kayıt. */
     CrmBirlestirmeSonucu: {
@@ -12685,7 +12803,14 @@ export interface operations {
   };
   crmMukerrerleriGetir: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Yalnız bu türün grupları gelir. Verilmezse bütün gruplar gelir. */
+        tur?: components['schemas']['CrmMukerrerTuru'];
+        /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
+        sayfa?: components['parameters']['CrmSayfa'];
+        /** @description Bir sayfadaki en çok kayıt sayısı. Yalnız `sayfa` ile birlikte gönderilir. Verilmezse 50 kullanılır. */
+        sayfa_boyutu?: components['parameters']['CrmSayfaBoyutu'];
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -12700,6 +12825,38 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmMukerrerListesi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmMukerrerKarsilastir: {
+    parameters: {
+      query: {
+        /** @description İki kaydın türü. */
+        kayit_turu: components['schemas']['CrmMukerrerTuru'];
+        /** @description İlk kaydın kodu. */
+        bir: string;
+        /** @description İkinci kaydın kodu. */
+        iki: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKarsilastirma'];
         };
       };
       400: components['responses']['GecersizIstek'];
@@ -12735,6 +12892,7 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmRaporGetir: {

@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adresEtkinMi } from '@/baglanti/kip';
@@ -274,6 +274,13 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
               },
             ]
           : []
+      }
+      baglanti={
+        suzgecGorunur && adresEtkinMi('crm-mukerrerler') ? (
+          <Link to="/crm/mukerrerler" className={stiller.kayitBaglantisi}>
+            {t('crm:mukerrer.gor')}
+          </Link>
+        ) : null
       }
       altBilgi={
         model.kartlar.length > 0 ? (

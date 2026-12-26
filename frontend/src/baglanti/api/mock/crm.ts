@@ -459,7 +459,7 @@ export function silenBaglami(): Baglam | ReturnType<typeof hata> {
 }
 
 /** Kayıt birleştiren uçların bağlamı. Muhasebe ve operasyon bu işi yapamaz. */
-function birlestirenBaglami(): Baglam | ReturnType<typeof hata> {
+export function birlestirenBaglami(): Baglam | ReturnType<typeof hata> {
   const b = yazanBaglami();
   if (b instanceof HttpResponse) return b;
   return izinler(b).kayit_birlestirebilir ? b : SILEMEZ();
@@ -1394,84 +1394,6 @@ export function benzerKayitlar(b: Baglam, alanlar: Alanlar): Sema<'CrmMukerrerKa
       aciklama: 'Kişiler listesinde kayıtlı.',
     }));
   return [...adaylar, ...kisiler];
-}
-
-/** Aynı anahtarı taşıyan kayıtları gruplar. Tek kayıtlı grup atılır. */
-function ayniOlanlar<T extends { kod: string }>(
-  kayitlar: readonly T[],
-  anahtar: (kayit: T) => string,
-): T[][] {
-  const harita = new Map<string, T[]>();
-  for (const kayit of kayitlar) {
-    const deger = anahtar(kayit);
-    if (deger.length > 0) harita.set(deger, [...(harita.get(deger) ?? []), kayit]);
-  }
-  return [...harita.values()]
-    .filter((grup) => grup.length > 1)
-    .map((grup) => grup.sort((x, y) => x.kod.localeCompare(y.kod)));
-}
-
-/** Aynı kişi ya da aynı kurum olabilecek kayıt grupları. */
-function mukerrerGruplari(b: Baglam): Sema<'CrmMukerrerGrubu'>[] {
-  const kisiler = ayniOlanlar(
-    depo.kisiler.filter((k) => gorebilir(b, k.sahip_kodu)),
-    (k) => sade(k.eposta) || sade(k.telefon),
-  ).map((ayni): Sema<'CrmMukerrerGrubu'> => ({
-    kimlik: `kisi-${ayni.map((k) => k.kod).join('-')}`,
-    kayit_turu: 'kisi',
-    neden: 'Bu kişilerin e-postası ya da telefonu aynı.',
-    kayitlar: ayni.map((k) => ({
-      kayit_turu: 'kisi',
-      kayit_kodu: k.kod,
-      ad: k.ad,
-      aciklama: gorunenAd(b, kurumBul(k.kurum_kodu)) ?? 'Kurumu kayıtlı değil.',
-    })),
-  }));
-  const kurumlar = ayniOlanlar(
-    depo.kurumlar.filter((k) => gorebilir(b, k.sahip_kodu)),
-    (k) => sade(k.ad),
-  ).map((ayni): Sema<'CrmMukerrerGrubu'> => ({
-    kimlik: `kurum-${ayni.map((k) => k.kod).join('-')}`,
-    kayit_turu: 'kurum',
-    neden: 'Bu kurumların adı aynı.',
-    kayitlar: ayni.map((k) => ({
-      kayit_turu: 'kurum',
-      kayit_kodu: k.kod,
-      ad: k.ad,
-      aciklama: `${k.sehir}, ${k.sektor}`,
-    })),
-  }));
-  return [...kisiler, ...kurumlar];
-}
-
-/** Kaynak kaydın bağlı kayıtlarını hedefe taşır ve kaynağı siler. */
-function birlestir(tur: 'kisi' | 'kurum', kaynak: string, hedef: string): void {
-  const tasi = (liste: Array<{ kayit_turu: KayitTuru; kayit_kodu: string }>) => {
-    for (const oge of liste) {
-      if (oge.kayit_turu === tur && oge.kayit_kodu === kaynak) oge.kayit_kodu = hedef;
-    }
-  };
-  tasi(depo.notlar);
-  tasi(depo.gorevler);
-  tasi(depo.hareketler);
-  tasi(depo.ekler);
-  if (tur === 'kisi') {
-    const eski = kisiBul(kaynak);
-    const yeni = kisiBul(hedef);
-    if (eski && yeni) {
-      // Hedefte boş olan alan kaynaktan doldurulur. Dolu alan değişmez.
-      yeni.unvan ??= eski.unvan;
-      yeni.kurum_kodu ??= eski.kurum_kodu;
-      yeni.telefon ??= eski.telefon;
-      yeni.eposta ??= eski.eposta;
-    }
-    for (const f of depo.firsatlar) if (f.kisi_kodu === kaynak) f.kisi_kodu = hedef;
-    depo.kisiler = depo.kisiler.filter((k) => k.kod !== kaynak);
-  } else {
-    for (const k of depo.kisiler) if (k.kurum_kodu === kaynak) k.kurum_kodu = hedef;
-    for (const f of depo.firsatlar) if (f.kurum_kodu === kaynak) f.kurum_kodu = hedef;
-    depo.kurumlar = depo.kurumlar.filter((k) => k.kod !== kaynak);
-  }
 }
 
 /** İstekteki kaydı bulur ve yetkiyi denetler. Hata varsa yanıtı döner. */
@@ -2474,46 +2396,5 @@ export const crmIsleyicileri: HttpHandler[] = [
     depo.notlar.push(yeni);
     denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydına not yazdı.`, { kod, ad: kayit.ad });
     return yanit(notSatiri(b, yeni), 201);
-  }),
-
-  http.get(`${API}/crm/mukerrerler`, () => {
-    const b = baglamAl();
-    if (b instanceof HttpResponse) return b;
-    return yanit({ gruplar: mukerrerGruplari(b) } satisfies Sema<'CrmMukerrerListesi'>);
-  }),
-
-  http.post(`${API}/crm/birlestir`, async ({ request }) => {
-    const b = birlestirenBaglami();
-    if (b instanceof HttpResponse) return b;
-    const govde = await govdeOku(request);
-    const tur = govde?.kayit_turu;
-    const kaynak = govde?.kaynak_kodu;
-    const hedef = govde?.hedef_kodu;
-    if (
-      (tur !== 'kisi' && tur !== 'kurum') ||
-      typeof kaynak !== 'string' ||
-      typeof hedef !== 'string' ||
-      kaynak === hedef
-    ) {
-      return hata(400, 'birlestirme-gecersiz', 'Birleştirilecek iki ayrı kaydı gönderin.');
-    }
-    const kaynakKaydi = kayitBul(tur, kaynak);
-    const hedefKaydi = kayitBul(tur, hedef);
-    if (
-      !kaynakKaydi ||
-      !hedefKaydi ||
-      !gorebilir(b, kaynakKaydi.sahip) ||
-      !gorebilir(b, hedefKaydi.sahip)
-    ) {
-      return HATALAR.kayitYok();
-    }
-    birlestir(tur, kaynak, hedef);
-    denetimYaz(
-      b,
-      'birlestirme',
-      `iki ${tur === 'kisi' ? 'kişi' : 'kurum'} kaydını “${hedefKaydi.ad}” adlı kayıtta birleştirdi.`,
-      { kod: hedef, ad: hedefKaydi.ad },
-    );
-    return yanit({ kayit_turu: tur, kayit_kodu: hedef } satisfies Sema<'CrmBirlestirmeSonucu'>);
   }),
 ];

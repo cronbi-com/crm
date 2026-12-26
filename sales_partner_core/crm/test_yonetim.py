@@ -809,7 +809,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
                 ["ayar", "Murat Bey “Bölge” adlı özel alanı ekledi."],
                 ["kullanici", "Murat Bey Elif Aksoy adlı kullanıcının rolünü “Operasyon” yaptı."],
                 ["kullanici", "Murat Bey Seda Özdemir adlı kullanıcının hesabını kapattı."],
-                ["birlestirme", "Murat Bey iki kurum kaydını “Ege Ambalaj” adlı kayıtta birleştirdi."],
+                ["birlestirme", "Murat Bey iki kurum kaydını “Ege Ambalaj” adlı kayıtta birleştirdi. Silinen kaydın kodu KRM-0009."],
             ],
         )
         self.assertEqual(veri["kayitlar"][0]["kayit_kodu"], "KRM-0005")

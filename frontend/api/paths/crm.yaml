@@ -1224,7 +1224,18 @@ mukerrerler:
     tags:
       - crm
     summary: Mükerrer olabilecek kayıtları getirir.
-    description: Aynı kişi ya da aynı kurum olabilecek kayıt gruplarını döner.
+    description: >-
+      Aynı aday, aynı kişi ya da aynı kurum olabilecek kayıt gruplarını döner. Adayda ve kişide aynı
+      telefon ya da aynı e-posta yeter. Adayda aynı ad ve aynı kurum da yeter. Kurumda aynı ad yeter.
+    parameters:
+      - name: tur
+        in: query
+        required: false
+        description: Yalnız bu türün grupları gelir. Verilmezse bütün gruplar gelir.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmMukerrerTuru
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfa
+      - $ref: ../openapi.yaml#/components/parameters/CrmSayfaBoyutu
     responses:
       '200':
         description: Başarılı yanıt.
@@ -1243,6 +1254,52 @@ mukerrerler:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+mukerrer_karsilastirma:
+  get:
+    operationId: crmMukerrerKarsilastir
+    tags:
+      - crm
+    summary: Birleştirilecek iki kaydı yan yana verir.
+    description: >-
+      İki kaydın alanlarını, bağlı kayıtlarının sayısını ve birleşme kurallarını döner. Kullanıcı
+      hangi kaydın ve hangi bilginin kalacağını bu yanıta göre seçer.
+    parameters:
+      - name: kayit_turu
+        in: query
+        required: true
+        description: İki kaydın türü.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmMukerrerTuru
+      - name: bir
+        in: query
+        required: true
+        description: İlk kaydın kodu.
+        schema:
+          type: string
+      - name: iki
+        in: query
+        required: true
+        description: İkinci kaydın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKarsilastirma
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 birlestir:
   post:
     operationId: crmKayitlariBirlestir
@@ -1250,8 +1307,9 @@ birlestir:
       - crm
     summary: İki kaydı birleştirir.
     description: >-
-      Kaynak kaydın fırsatlarını, kişilerini, notlarını ve geçmişini hedefe taşır. Kaynak kayıt
-      silinir.
+      Kaynak kaydın notlarını, görevlerini, dosyalarını, e-postalarını, randevusunu, fırsatlarını,
+      kişilerini ve geçmişini hedefe taşır. Kaynak kayıt silinir. Fırsata dönüşen aday silinmez. İki
+      aday da fırsata dönüştüyse yanıt 409 `donusmus-aday` olur.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -1279,6 +1337,8 @@ birlestir:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 rapor:
   get:
     operationId: crmRaporGetir

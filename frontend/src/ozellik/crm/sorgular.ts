@@ -55,7 +55,6 @@ export type FormVerisi = Record<string, unknown>;
 export type Secenek = Sema<'CrmSecenek'>;
 export type KayipNedeni = Sema<'CrmKayipNedeniKodu'>;
 export type MukerrerKaydi = Sema<'CrmMukerrerKaydi'>;
-export type MukerrerGrubu = Sema<'CrmMukerrerGrubu'>;
 export type DonusumSonucu = Sema<'CrmDonusumSonucu'>;
 export type Rapor = Sema<'CrmRapor'>;
 export type Teklif = Sema<'CrmTeklif'>;
@@ -441,16 +440,6 @@ export function useSorumlularSorgusu(etkin: boolean) {
       return dolu(data).sorumlular;
     },
     enabled: etkin,
-  });
-}
-
-export function useMukerrerlerSorgusu() {
-  return useQuery({
-    queryKey: sorguAnahtari.crmMukerrerler(),
-    queryFn: async ({ signal }): Promise<MukerrerGrubu[]> => {
-      const { data } = await api.GET('/crm/mukerrerler', { signal });
-      return dolu(data).gruplar;
-    },
   });
 }
 

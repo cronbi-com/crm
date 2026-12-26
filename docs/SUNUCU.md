@@ -1924,6 +1924,45 @@ Adımlar ve ölçülen süreler [docs/KURULUM-PRESS.md](docs/KURULUM-PRESS.md) d
 - Durum, aşama, kaynak ve kayıp nedeni eşlemesi masaüstünde değişir: kayıttaki `sp_kod` alanı yazılabilir.
 - Testler `crm/test_canli_kurulum.py` dosyasındadır.
 
+### Mükerrer kayıtlar ve birleştirme
+
+`GET crm/mukerrerler` aynı aday, aynı kişi ya da aynı kurum olabilecek kayıtları gruplar.
+
+| Tür | Kayıtları bağlayan bilgi |
+|---|---|
+| Aday | Aynı telefon, aynı e-posta ya da aynı ad ve aynı kurum |
+| Kişi | Aynı telefon ya da aynı e-posta |
+| Kurum | Aynı ad |
+
+- Telefonun yazılışı önemsizdir. `+90`, baştaki sıfır ve boşluk farkı kaydı ayırmaz.
+- 7 rakamdan kısa telefon eşleştirilmez.
+- Bir grupta en çok 10 kayıt gelir. `kayit_sayisi` gruptaki bütün kayıtları sayar.
+- `tur`, `sayfa` ve `sayfa_boyutu` isteğe bağlıdır.
+
+`GET crm/mukerrerler/karsilastir` iki kaydı yan yana verir. Bu uç hiçbir şey yazmaz.
+Yanıt farklı alanları, bağlı kayıtların sayısını ve iptal edilecek işleri taşır.
+
+`POST crm/birlestir` kaynak kaydı siler ve bağlı kayıtlarını hedefe taşır.
+`alanlar` hangi bilginin hangi kayıttan kalacağını söyler. Örnek: `{"telefon": "ADY-0002"}`.
+
+Birleştirme kuralları şunlardır:
+
+- Kullanıcı seçmezse kalan kaydın değeri kalır. O değer boşsa silinen kaydın değeri yazılır.
+- Fırsata dönüşen aday silinmez. İki aday da dönüştüyse istek 409 `donusmus-aday` alır.
+- "Aramayın" diyen müşterinin durumu her zaman kalır. Başka seçim 409 `secim-olmaz` alır.
+- Seçilmeyen durumun açtığı görev iptal edilir. Müşterinin randevusu iptal edilmez, taşınır.
+- Sorumluyu yalnız yönetim ekibi seçer.
+- Kayıt bu arada değiştiyse istek 409 `surum-eski` alır.
+- Denetim kaydı silinen kaydın kodunu yazar.
+- Birleştirme geri alınmaz.
+
+Not, görev, dosya, e-posta, randevu, randevu bağlantısı, taslak, bildirim, süre ve geçmiş taşınır.
+Kullanıcının kalan kayıtta taslağı varsa o taslak kalır. Silinen kaydın taslağı silinir.
+Frappe masasındaki eski atama ve paylaşım satırları da taşınır.
+
+50.012 adaylı ölçümde gruplar 0,3 ile 0,7 saniye arasında geldi. Karşılaştırma en çok 0,5 saniye sürdü.
+Bir birleştirme 0,5 ile 1,5 saniye arasında sürdü.
+
 ### Liste sayfaları ve arama
 
 Altı liste sayfa sayfa istenebilir. Listeler aday, fırsat, kişi, kurum, görev ve destek talebi listeleridir.
@@ -1966,6 +2005,8 @@ Arama kuralı şudur:
 - Backend metnin başındaki ve sonundaki boşluğu atar. Boş metin arama yok demektir.
 - Backend büyük ve küçük harfi Türkçe kurala göre eşler. `KILIÇ` araması "Kılıç" adını bulur. `KİLİÇ` araması bulmaz.
 - Metin alanın içinde geçiyorsa kayıt bulunur.
+- Genel aramada aynı adı taşıyan kayıtların açıklamasında sorumlusu da yazar.
+- 20.012 adaylı ölçümde genel arama 270 ile 300 milisaniyeden 193 ile 224 milisaniyeye indi.
 - Telefon en az 3 rakamla aranır. Boşluk, ayraç, baştaki sıfır ve `+90` farkı sonucu değiştirmez.
 - Kayıt kodu en az 3 harfle aranır ve metinde rakam olmalıdır. Örneğin `frs-0006` fırsatı bulur.
 - Kurumun telefonu ve e-postası yoktur. Kurum bu yüzden telefonla bulunmaz.
@@ -2156,7 +2197,7 @@ Testler `crm/test_pano_gruplari.py` ve `crm/test_sayfalama_http.py` dosyalarınd
 - Başka bir uygulamanın kancası eksik sütun ya da eksik tablo hatası verirse uç 409 `kurulum-eksik` döner. Uç 500 dönmez. Sunucu yazıları geri alır ve ayrıntıyı Frappe'nin "Error Log" kaydına yazar.
 - Ölçülen durum şudur: `tradehub_core` kayıt eklenirken `User.tradehub_tenant` sütununu okur. Bu sütunu yalnız bir yama açar. Yama çalışmadıysa CRM yazması MariaDB 1054 hatası verir.
 - Önerilen düzeltme `tradehub_core` deposundadır. `seller` özel alanları ve `User.tradehub_tenant` alanı yalnız yamada değil, `after_migrate` adımında da açılmalıdır. Bu depo o düzeltmeyi yapmaz.
-- `CRM Partner` ve `CRM Network Leader` rollerinin kurumda silme izni yoktur. Bu rollerdeki kullanıcı kendi iki kurumunu birleştiremez. Ağ lideri ekibindeki üyenin kurumunu birleştirebilir.
+- `CRM Partner` ve `CRM Network Leader` rollerinin kurumda silme izni yoktur. Bu rollerdeki kullanıcı kendi iki kurumunu birleştiremez. Karşılaştırma ekranı bunu seçimden önce yazar. Ağ lideri ekibindeki üyenin kurumunu birleştirebilir.
 
 ## Yapay zekâ
 

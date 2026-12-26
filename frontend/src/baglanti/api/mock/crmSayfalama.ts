@@ -9,7 +9,7 @@
 import type { Sema } from './tipler';
 import { hata, type OrnekYanit } from './yardimci';
 
-export type SayfaliListe = 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev' | 'talep';
+export type SayfaliListe = 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev' | 'talep' | 'grup';
 
 export const VARSAYILAN_SAYFA_BOYUTU = 50;
 export const EN_BUYUK_SAYFA_BOYUTU = 200;
@@ -23,6 +23,7 @@ const ADLAR: Record<SayfaliListe, readonly [yalin: string, ekli: string]> = {
   kurum: ['kurum', 'kurumun'],
   gorev: ['görev', 'görevin'],
   talep: ['talep', 'talebin'],
+  grup: ['grup', 'grubun'],
 };
 
 const tamSayi = (metin: string) => (/^\d+$/.test(metin) ? Number(metin) : Number.NaN);
@@ -103,7 +104,7 @@ export function aramayaUyar(aranan: string, ...alanlar: (string | null | undefin
   return alanlar.some((alan) => (alan ?? '').toLocaleLowerCase('tr').includes(aranan));
 }
 
-type AranilanListe = Exclude<SayfaliListe, 'talep'>;
+type AranilanListe = Exclude<SayfaliListe, 'talep' | 'grup'>;
 
 /** Metin olarak aranan alanlar. Kod ve telefonun kendi eşleme kuralı vardır. */
 const ARANAN_ALANLAR: Record<AranilanListe, readonly string[]> = {

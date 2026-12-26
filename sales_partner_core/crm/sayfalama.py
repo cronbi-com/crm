@@ -24,6 +24,7 @@ ADLAR = {
     "kurum": ("kurum", "kurumun"),
     "gorev": ("görev", "görevin"),
     "talep": ("talep", "talebin"),
+    "grup": ("grup", "grubun"),
 }
 # Pano sütunlarının sayaç cümlesi de aynı kalıbı kullanır: `pano_gruplari.py`.
 SUTUN_ADLARI = ("sütun", "sütunun")

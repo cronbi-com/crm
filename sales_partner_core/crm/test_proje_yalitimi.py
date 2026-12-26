@@ -409,6 +409,7 @@ class TestBirinciProjeIkinciyiGormez(YalitimTesti):
             ("POST", "crm/teklifler/onizle", {"firsat_kodu": k["firsat"], "alanlar": teklif}, None),
             ("PATCH", f"crm/teklifler/{k['teklif']}", {"durum": "gonderildi", "surum": "1"}, None),
             ("POST", "crm/birlestir", {"kayit_turu": "kisi", "hedef_kodu": "KSI-0001", "kaynak_kodu": k["kisi"]}, None),
+            ("POST", "crm/birlestir", {"kayit_turu": "aday", "hedef_kodu": "ADY-0001", "kaynak_kodu": k["aday"]}, None),
             ("POST", "crm/birlestir", {"kayit_turu": "kurum", "hedef_kodu": k["kurum"], "kaynak_kodu": "KRM-0001"}, None),
             ("POST", "crm/eposta/onizle", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),
             ("POST", "crm/eposta/gonder", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),

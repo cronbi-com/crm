@@ -54,7 +54,7 @@
     },
     "crm-mukerrerler": {
       "baslik": "Mükerrer kayıtlar",
-      "soru": "Hangi kayıtlar aynı kişi ya da aynı kurum?"
+      "soru": "Hangi kayıtlar aynı müşteri?"
     },
     "crm-raporlar": {
       "baslik": "Satış raporu",
@@ -930,21 +930,63 @@
     "kaydet": "Fırsatı kaydedin"
   },
   "mukerrer": {
-    "aciklama": "Mükerrer kayıt, aynı kişinin ya da kurumun iki kez kaydedilmesidir.",
+    "aciklama": "Mükerrer kayıt, aynı müşterinin iki kez kaydedilmesidir.",
     "bosBaslik": "Mükerrer kayıt yok.",
-    "bosAciklama": "Aynı kişi ya da aynı kurum iki kez kayıtlı değil.",
+    "bosAciklama": "Aynı aday, aynı kişi ya da aynı kurum iki kez kayıtlı değil.",
     "liste": "Mükerrer kayıt grupları",
+    "aday": "Aday",
     "kisi": "Kişi",
     "kurum": "Kurum",
-    "kalan": "Bu kayıt kalır.",
-    "birlestir": "{{kaynak}} kaydını {{hedef}} kaydıyla birleştirin",
-    "onayBaslik": "Bu işlem geri alınmaz",
-    "onayAciklama": "Sistem {{kaynak}} kaydını siler. Notlarını ve fırsatlarını {{hedef}} kaydına taşır.",
+    "sekme": {
+      "etiket": "Kayıt türü",
+      "hepsi": "Hepsi ({{sayi}})",
+      "aday": "Adaylar ({{sayi}})",
+      "kisi": "Kişiler ({{sayi}})",
+      "kurum": "Kurumlar ({{sayi}})"
+    },
+    "sorumlu": "Sorumlu: {{ad}}",
+    "karsilastir": "{{kod}} ile karşılaştırın",
+    "karsilastirEtiketi": "{{bir}} ile karşılaştırın: {{iki}}",
+    "dahaVar": "Bu grupta {{sayi}} kayıt daha var. Önce yukarıdaki kayıtları birleştirin.",
+    "karsilastirBaslik": "İki kaydı karşılaştırın",
+    "kalacak": "Hangi kayıt kalsın?",
+    "eklendi": "{{gun}} günü eklendi.",
+    "donusenKalir": "Fırsata dönüşen aday silinmez. Bu yüzden bu kayıt kalır.",
+    "birlesmez": "Bu iki kayıt birleşmez",
+    "farklar": "Farklı bilgiler",
+    "farkAciklama": "Kalacak bilgiyi seçin.",
+    "farkli": "Farklı",
+    "bosDeger": "Kayıtlı değil",
+    "aynilar": "Aynı bilgiler",
+    "devam": "Devam edin",
+    "onayBaslik": "Son kez kontrol edin",
+    "onayAciklama": "Sistem “{{kaynak}}” kaydını siler. Bağlı kayıtlarını “{{hedef}}” kaydına taşır.",
+    "silinecek": "Silinecek kayıt",
+    "kaybolacak": "Kaybolacak bilgiler",
+    "kaybolanYok": "Hiçbir bilgi kaybolmaz.",
+    "kaybolan": "{{ad}}: {{deger}} ({{kod}})",
+    "iptalIs": "Sistem “{{baslik}}” görevini iptal eder.",
+    "tasinacak": "Taşınacak kayıtlar",
+    "bagli": {
+      "not": "{{sayi}} not",
+      "gorev": "{{sayi}} görev",
+      "randevu": "{{sayi}} randevu",
+      "dosya": "{{sayi}} dosya",
+      "eposta": "{{sayi}} e-posta",
+      "gecmis": "{{sayi}} geçmiş olayı",
+      "sure": "{{sayi}} süre kaydı",
+      "firsat": "{{sayi}} fırsat",
+      "kisi": "{{sayi}} kişi",
+      "talep": "{{sayi}} destek talebi"
+    },
+    "geriAlinmaz": "Bu işlem geri alınmaz.",
     "onayla": "Kayıtları birleştirin",
+    "geri": "Seçime dönün",
     "vazgec": "Vazgeçin",
     "birlesti": "Kayıtları birleştirdiniz.",
     "gor": "Mükerrer kayıtları görün"
   },
+
   "rapor": {
     "ozet": {
       "baslik": "Satış hattınızın özeti",
