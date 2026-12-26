@@ -66,6 +66,13 @@ def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
     for yol in kancalar_.get("on_logout", []):
         if yol.split(".", 1)[1] not in liste:
             eksik.add(f"on_logout {yol.rsplit('.', 1)[-1]}")
+    # Zamanlanmış iş eklenmezse otomatik kurallar o sitede hiç çalışmaz ve kimse hata görmez.
+    for cron, yollar in kancalar_.get("scheduler_events", {}).get("cron", {}).items():
+        for yol in yollar:
+            ad = yol.rsplit(".", 1)[-1]
+            satir = rf'scheduler_events\["cron"\]\.setdefault\("{re.escape(cron)}", \[\]\)\.append\(f?"[^"]*\.{re.escape(ad)}"\)'
+            if not re.search(rf"^{satir}", liste, re.M):
+                eksik.add(f"scheduler_events {cron} {ad}")
     return sorted(eksik)
 
 
