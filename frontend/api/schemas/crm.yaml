@@ -2206,10 +2206,13 @@ CrmTeklifGuncelleme:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmEpostaTuru:
   type: string
-  description: E-postanın türü. Tanıtım e-postası ya da fiyatlı teklif.
+  description: >-
+    E-postanın türü. Tanıtım e-postası, fiyatlı teklif ya da kısa e-posta. Kısa e-postada şablon yoktur.
+    Konu `kisa:konu`, düz metin `kisa:govde` anahtarıyla `metinler` alanında gelir. İmza eklenir.
   enum:
     - tanitim
     - teklif
+    - kisa
 CrmEpostaKitlesi:
   type: object
   description: Alıcı kitlesi ve o kitle için hazır metin.
@@ -2339,6 +2342,23 @@ CrmEpostaIstegi:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     metinler:
       $ref: ../openapi.yaml#/components/schemas/CrmEpostaMetinleri
+    cc:
+      type: array
+      description: E-postanın kopyasını alacak adresler. En çok 10 adres. Alıcı bu adresleri görür.
+      items:
+        type: string
+    bcc:
+      type: array
+      description: E-postanın gizli kopyasını alacak adresler. En çok 10 adres. Alıcı bu adresleri görmez.
+      items:
+        type: string
+    ekler:
+      type: array
+      description: >-
+        Eklenecek dosyaların `CrmEk` kodları. En çok 5 dosya, toplam 10 MB. Dosya e-postanın bağlı olduğu
+        kaydın dosyası olmalıdır. Kullanıcının göremediği dosya 404 döner.
+      items:
+        type: string
     kaynak_izi:
       type: string
       description: >-
@@ -2364,6 +2384,21 @@ CrmEpostaTaslagi:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     metinler:
       $ref: ../openapi.yaml#/components/schemas/CrmEpostaMetinleri
+    cc:
+      type: array
+      description: CC adresleri. Boşsa alan gelmez.
+      items:
+        type: string
+    bcc:
+      type: array
+      description: BCC adresleri. Boşsa alan gelmez.
+      items:
+        type: string
+    ekler:
+      type: array
+      description: Eklenen dosyaların kodları. Silinen dosya listeden çıkar. Boşsa alan gelmez.
+      items:
+        type: string
 CrmEpostaEki:
   type: object
   description: E-postanın eki.

@@ -976,7 +976,7 @@ test.describe('CRM 320 piksel: e-posta', () => {
     await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak' });
     await page.getByRole('button', { name: 'Tanıtım e-postası hazırlayın' }).click();
     await expect(page).toHaveURL(/\/crm\/adaylar\/ADY-0001\/eposta$/);
-    await expect(page.locator('h1')).toHaveText('Tanıtım e-postası');
+    await expect(page.locator('h1')).toHaveText('Müşteriye e-posta');
     await expect(
       page.getByText('E-posta Ayşe Korkmaz adlı kişiye gidecek. Adresi aday01@ornek.test.'),
     ).toBeVisible();
@@ -987,6 +987,8 @@ test.describe('CRM 320 piksel: e-posta', () => {
     ).toBeVisible();
     await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
     await yerlesimiDenetle(page);
+    // Sayfanın sonunda gönderme çubuğu kendi yerindedir. Taranan hiçbir düğmenin üstüne gelmez.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await axeDenetle(page, 'iframe');
 
     // İçerik seçimi e-postayı değiştirir.
@@ -3361,7 +3363,7 @@ test.describe('CRM: teklifin web bağlantısı', () => {
     await page.getByRole('button', { name: 'Bağlantıyı kopyalayın' }).click();
     const bolum = page.locator('[data-bolum="teklif-baglantisi"]');
     await expect(bolum.getByText(KUMLE)).toBeVisible();
-    const adres = (await bolum.locator('p').nth(2).textContent()) ?? '';
+    const adres = (await bolum.locator('p').nth(3).textContent()) ?? '';
     // Adreste yalnız opak belirteç vardır. Kişi, kurum ve teklif kodu yoktur.
     expect(adres).toMatch(/\/teklif\/[A-Za-z0-9_-]{32,}$/);
     expect(adres).not.toMatch(/TKL|Selin|Ak[ıi]n/i);
@@ -3389,10 +3391,10 @@ test.describe('CRM: teklifin web bağlantısı', () => {
     await expect(page).toHaveURL(/\/teklif\/[A-Za-z0-9_-]{32,}$/);
     await expect(page.locator('h1')).toHaveText('Fiyat teklifi');
     await expect(page.getByText(KUMLE)).toBeVisible();
-    // Açık sayfada menü, sekme çubuğu ve işlem düğmesi yoktur.
+    // Açık sayfada menü ve sekme çubuğu yoktur. Tek ana düğme müşterinin onay düğmesidir.
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Daha fazla' })).toHaveCount(0);
-    expect(await anaDugmeSayisi(page)).toBe(0);
+    expect(await anaDugmeSayisi(page)).toBe(1);
     const cerceve = page.locator('iframe[title="Teklif belgesi"]');
     await expect(cerceve).toHaveAttribute('sandbox', 'allow-same-origin');
     const belge = page.frameLocator('iframe[title="Teklif belgesi"]');

@@ -7122,10 +7122,10 @@ export interface components {
       surum: components['schemas']['CrmSurum'];
     };
     /**
-     * @description E-postanın türü. Tanıtım e-postası ya da fiyatlı teklif.
+     * @description E-postanın türü. Tanıtım e-postası, fiyatlı teklif ya da kısa e-posta. Kısa e-postada şablon yoktur. Konu `kisa:konu`, düz metin `kisa:govde` anahtarıyla `metinler` alanında gelir. İmza eklenir.
      * @enum {string}
      */
-    CrmEpostaTuru: 'tanitim' | 'teklif';
+    CrmEpostaTuru: 'tanitim' | 'teklif' | 'kisa';
     /** @description Alıcı kitlesi ve o kitle için hazır metin. */
     CrmEpostaKitlesi: {
       /** @description Kitlenin kodu. */
@@ -7186,6 +7186,12 @@ export interface components {
       teklif_kodu?: string;
       alanlar: components['schemas']['CrmFormVerisi'];
       metinler?: components['schemas']['CrmEpostaMetinleri'];
+      /** @description E-postanın kopyasını alacak adresler. En çok 10 adres. Alıcı bu adresleri görür. */
+      cc?: string[];
+      /** @description E-postanın gizli kopyasını alacak adresler. En çok 10 adres. Alıcı bu adresleri görmez. */
+      bcc?: string[];
+      /** @description Eklenecek dosyaların `CrmEk` kodları. En çok 5 dosya, toplam 10 MB. Dosya e-postanın bağlı olduğu kaydın dosyası olmalıdır. Kullanıcının göremediği dosya 404 döner. */
+      ekler?: string[];
       /** @description Kullanıcının gördüğü önizlemenin `kaynak_izi` değeri. Yalnız gönderimde kullanılır. Alıcı ya da teklif bu arada değiştiyse sunucu e-postayı göndermez ve 409 döner. */
       kaynak_izi?: string;
     };
@@ -7206,6 +7212,12 @@ export interface components {
     CrmEpostaTaslagi: {
       alanlar: components['schemas']['CrmFormVerisi'];
       metinler: components['schemas']['CrmEpostaMetinleri'];
+      /** @description CC adresleri. Boşsa alan gelmez. */
+      cc?: string[];
+      /** @description BCC adresleri. Boşsa alan gelmez. */
+      bcc?: string[];
+      /** @description Eklenen dosyaların kodları. Silinen dosya listeden çıkar. Boşsa alan gelmez. */
+      ekler?: string[];
     };
     /** @description Gönderilecek e-postanın önizlemesi. Metni ve HTML gövdeyi sunucu hazırlar. */
     CrmEpostaOnizleme: {

@@ -60,3 +60,94 @@ test.describe('CRM 320 piksel: teklifi değiştirme ve onay', () => {
     await expect(page.getByText('Bu fırsatı kazandınız.')).toBeVisible();
   });
 });
+
+test.describe('CRM: kısa e-posta ve gönderme çubuğu', () => {
+  test('ortak telefonda kısa e-posta yazar, dosya ve CC ekler, sayfanın başından gönderir', async ({
+    page,
+  }) => {
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.getByText('Kısa e-posta', { exact: true }).click();
+    const gonder = page.getByRole('button', { name: 'E-postayı gönderin' });
+    const metin = page.getByRole('textbox', { name: 'E-postanın metni' });
+    await expect(metin).toBeVisible();
+    // Çubuk alt sekmelerin hemen üstünde durur. Sayfa kaymadan görünür.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(gonder).toBeInViewport({ ratio: 1 });
+    const kutu = async (secici: string) => page.locator(secici).last().boundingBox();
+    const cubuk = await kutu('main [data-kabuk-cubugu="alt"]');
+    const sekmeler = await kutu('nav[data-kabuk-cubugu="alt"]');
+    expect(Math.round((cubuk?.y ?? 0) + (cubuk?.height ?? 0))).toBe(Math.round(sekmeler?.y ?? 0));
+    expect(await anaDugmeSayisi(page)).toBe(1);
+
+    await page.getByRole('textbox', { name: 'Konu' }).fill('Yarınki arama');
+    await metin.fill('Merhaba,\n\nYarın saat 10 gibi ararım.');
+    await page.getByRole('button', { name: 'CC ya da BCC ekleyin' }).click();
+    await expect(page.getByRole('textbox', { name: 'CC', exact: true })).toBeFocused();
+    await page.getByRole('textbox', { name: 'BCC', exact: true }).fill('ekip@ornek.test');
+    await page.getByLabel('Eklenecek dosya').setInputFiles({
+      name: 'Liste.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('a'),
+    });
+    await expect(page.getByRole('checkbox', { name: /Liste\.txt/ })).toBeChecked();
+    await expect(page.getByText('Yazdıklarınız kaydedildi.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    // Sayfanın sonunda gönderme çubuğu kendi yerindedir. Taranan hiçbir düğmenin üstüne gelmez.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await axeDenetle(page);
+
+    await page.getByText('Önizleme', { exact: true }).click();
+    const cerceve = page.frameLocator('iframe[title="E-postanın önizlemesi"]');
+    await expect(cerceve.getByText('Yarın saat 10 gibi ararım.')).toBeVisible();
+    await expect(cerceve.getByText(/Bu e-postaları almak istemiyorsanız/)).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await gonder.click();
+    // Kullanıcı sayfanın başındadır. Sonuç cümlesi ekrana gelir.
+    await expect(page.getByText(/E-postayı gönderim kuyruğuna aldık/)).toBeInViewport();
+    await expect(gonder).toHaveCount(0);
+  });
+
+  test('klavyeyle gelinen öğe gönderme çubuğunun altında kalmaz', async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.getByText('Kısa e-posta', { exact: true }).click();
+    await page.getByRole('button', { name: 'CC ya da BCC ekleyin' }).click();
+    const cc = page.getByRole('textbox', { name: 'CC', exact: true });
+    await expect(cc).toBeFocused();
+    const gezilen: string[] = [];
+    // WebKit düğmelere Tab ile gitmeyebilir. Bu yüzden durak sayısı değil örtüşme denetlenir.
+    for (let adim = 0; adim < 14; adim += 1) {
+      await page.keyboard.press('Tab');
+      const ortusen = await page.evaluate(() => {
+        const oge = document.activeElement;
+        const cubuk = document.querySelector('main [data-kabuk-cubugu="alt"]');
+        if (!oge || !cubuk || oge === document.body || oge.closest('[data-kabuk-cubugu]')) {
+          return null;
+        }
+        // Gizli girdinin görünen kutusu etiketidir. Ekrandan uzun öğe ölçülmez.
+        const kutu = (oge.closest('label') ?? oge).getBoundingClientRect();
+        if (kutu.height > 300) return null;
+        const cizgi = cubuk.getBoundingClientRect();
+        const ustunde = kutu.top < cizgi.bottom && kutu.bottom > cizgi.top + 1;
+        return ustunde ? oge.outerHTML.slice(0, 120) : null;
+      });
+      if (ortusen) gezilen.push(ortusen);
+    }
+    expect(gezilen, 'odaklanan öğe çubuğun altında kalmamalı').toEqual([]);
+  });
+
+  test('çubuk masaüstünde de altta durur, kısa ekranda sayfanın sonuna iner', async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const gonder = page.getByRole('button', { name: 'E-postayı gönderin' });
+    await expect(gonder).toBeInViewport({ ratio: 1 });
+    await yerlesimiDenetle(page);
+    // 320 × 480 ekranda kalıcı çubuklar en çok yüzde 30 yer alır. Gönderme çubuğu orada yapışmaz.
+    await page.setViewportSize({ width: 320, height: 480 });
+    await expect(gonder).not.toBeInViewport();
+    await gonder.scrollIntoViewIfNeeded();
+    await expect(gonder).toBeInViewport();
+  });
+});

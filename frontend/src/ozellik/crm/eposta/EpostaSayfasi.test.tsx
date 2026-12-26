@@ -14,7 +14,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { crmSifirla } from '@/baglanti/api/mock/crm';
+import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
@@ -108,4 +108,61 @@ describe('E-posta sayfası', () => {
     expect(within(pencere).queryByRole('radio', { name: 'Yatay' })).toBeNull();
     expect(within(pencere).getByText('Dizüstü bilgisayarın ekranı hep yataydır.')).toBeVisible();
   });
+
+  it('kısa e-posta düz metinle, CC, BCC ve dosyayla gider', async () => {
+    const istekler: Record<string, unknown>[] = [];
+    sunucu.events.on('request:start', ({ request }) => {
+      if (!request.url.endsWith('/crm/eposta/gonder')) return;
+      void request
+        .clone()
+        .json()
+        .then((govde) => istekler.push(govde as Record<string, unknown>));
+    });
+    const [ornekEk] = crmDeposu().ekler;
+    if (!ornekEk) throw new Error('Örnek dosya yok.');
+    crmDeposu().ekler.push({
+      ...ornekEk,
+      kod: 'EK-0900',
+      ad: 'Liste.pdf',
+      kayit_turu: 'aday',
+      kayit_kodu: 'ADY-0001',
+    });
+    ciz();
+    await screen.findByRole('textbox', { name: 'Konu' }, { timeout: 10_000 });
+    await userEvent.click(screen.getByText('Kısa e-posta'));
+    const metin = await screen.findByRole('textbox', { name: 'E-postanın metni' });
+    // Boş e-posta gitmez. Neden ekranda yazar.
+    await userEvent.click(screen.getByRole('button', { name: /E-postayı gönderin/ }));
+    expect(await screen.findByText('Konuyu yazın.')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Konu' }), 'Yarınki arama');
+    await userEvent.type(metin, 'Merhaba,{enter}{enter}Yarın ararım.');
+    await userEvent.click(screen.getByRole('button', { name: 'CC ya da BCC ekleyin' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'CC' }), 'bir@ornek.test');
+    await userEvent.type(screen.getByRole('textbox', { name: 'BCC' }), 'iki@ornek.test');
+    // Dosya yükleme gerçek tarayıcıda denenir. jsdom çok parçalı gövdeyi gönderemez.
+    await userEvent.click(screen.getByRole('checkbox', { name: /Liste\.pdf/ }));
+    await userEvent.click(screen.getByRole('button', { name: /E-postayı gönderin/ }));
+    expect(
+      await screen.findByText(/E-postayı gönderim kuyruğuna aldık/, {}, { timeout: 10_000 }),
+    ).toBeInTheDocument();
+    expect(istekler.at(-1)).toMatchObject({
+      tur: 'kisa',
+      metinler: { 'kisa:konu': 'Yarınki arama', 'kisa:govde': 'Merhaba,\n\nYarın ararım.' },
+      cc: ['bir@ornek.test'],
+      bcc: ['iki@ornek.test'],
+      ekler: ['EK-0900'],
+    });
+  }, 30_000);
+
+  it('bölüm değişince yazılan metin kaybolmaz', async () => {
+    ciz();
+    await screen.findByRole('textbox', { name: 'Konu' }, { timeout: 10_000 });
+    await userEvent.click(screen.getByText('Kısa e-posta'));
+    const metin = await screen.findByRole('textbox', { name: 'E-postanın metni' });
+    await userEvent.type(metin, 'Merhaba');
+    await userEvent.click(screen.getByText('Tanıtım şablonu'));
+    expect(screen.queryByRole('textbox', { name: 'E-postanın metni' })).toBeNull();
+    await userEvent.click(screen.getByText('Kısa e-posta'));
+    expect(screen.getByRole('textbox', { name: 'E-postanın metni' })).toHaveValue('Merhaba');
+  }, 30_000);
 });

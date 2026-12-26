@@ -27,7 +27,7 @@ import {
 import { useOtomatikKayit, type KayitDurumu } from './useOtomatikKayit';
 
 export interface EpostaHedefi {
-  tur: 'tanitim' | 'teklif';
+  tur: 'tanitim' | 'teklif' | 'kisa';
   kayitTuru: 'aday' | 'firsat';
   kayitKodu: string;
   teklifKodu?: string;
@@ -35,6 +35,8 @@ export interface EpostaHedefi {
 
 const BOS_TASLAK: EpostaTaslagi = { alanlar: {}, metinler: {} };
 const IMZA = 'imza:';
+/** Kısa e-postanın düz metninin anahtarı. Metin şablonun üstünde değil yazı alanında yazılır. */
+export const KISA_METIN = 'kisa:govde';
 const TAM_ADRES = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Boş metni, boş listeyi ve tanımsız değeri atar. Sunucu boş alanı hazır değerle doldurur. */
@@ -106,7 +108,7 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
       istekHedefi.tur === 'tanitim' && ilkKitle
         ? { kitle: ilkKitle, ...deger.alanlar }
         : deger.alanlar;
-    return { ...istekHedefi, alanlar, metinler: deger.metinler };
+    return { ...istekHedefi, ...deger, alanlar };
   };
   const istek = kararli ? istekKur(kararli) : null;
   const onizlemeSorgusu = useEpostaOnizlemeSorgusu(istek);
@@ -166,6 +168,22 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
   /** Aynı anda gelen iki değişiklik birbirini ezmesin diye son hâl saklanır. */
   function guncelIcerik(): EpostaTaslagi {
     return son.current === BOS_TASLAK ? (icerik ?? BOS_TASLAK) : son.current;
+  }
+
+  /** CC ya da BCC satırı. Kullanıcı adresleri virgül, boşluk ya da yeni satırla ayırır. */
+  function adresYaz(satir: 'cc' | 'bcc', yazi: string) {
+    if (!icerik || gonderiliyor || sonuc !== null) return;
+    const adresler = yazi.split(/[\s,;]+/).filter(Boolean);
+    const onceki = guncelIcerik();
+    if ((onceki[satir] ?? []).join(' ') === adresler.join(' ')) return;
+    icerikYaz({ ...onceki, [satir]: adresler });
+  }
+
+  function dosyaSec(kod: string, secili: boolean) {
+    if (!icerik || gonderiliyor || sonuc !== null) return;
+    const onceki = guncelIcerik();
+    const kalan = (onceki.ekler ?? []).filter((ek) => ek !== kod);
+    icerikYaz({ ...onceki, ekler: secili ? [...kalan, kod] : kalan });
   }
 
   /** Kitle, kart, ürün ve görüşme seçimi. Sunucu seçimi reddederse seçim kaydedilmez. */
@@ -258,6 +276,7 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     !onizlemeSorgusu.isPlaceholderData;
   const konuAnahtari = onizleme?.konu_anahtari ?? '';
   return {
+    hedef,
     durum,
     hataMesaji: hataMesaji(ilkHata),
     tekrarDene,
@@ -275,6 +294,12 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     belgeSurumu,
     konu: icerik?.metinler[konuAnahtari] ?? onizleme?.konu ?? '',
     konuAnahtari,
+    kisaMetin: icerik?.metinler[KISA_METIN] ?? '',
+    cc: icerik?.cc ?? [],
+    bcc: icerik?.bcc ?? [],
+    adresYaz,
+    ekler: icerik?.ekler ?? [],
+    dosyaSec,
     metinYaz,
     metinDegisti: icerik !== null && Object.keys(icerik.metinler).length > 0,
     hazirMetneDon,
@@ -324,6 +349,14 @@ export function useEpostaSayfasi(adresKimligi: string, kod: string) {
       : null;
   }, [gecerli, teklifMi, adayMi, kod, firsatKodu]);
   const model = useEpostaGonderimi(hedef, gecerli && !(teklifMi && teklif.isError));
+  // Kısa e-postanın kendi taslağı vardır. Kullanıcı bölümü ilk açınca okunur ve sonra açık kalır.
+  // Böylece bölüm değiştirince yazılan metin kaybolmaz.
+  const [kisaIstendi, setKisaIstendi] = useState(false);
+  const kisaHedef = useMemo<EpostaHedefi | null>(
+    () => (kisaIstendi && hedef && !teklifMi ? { ...hedef, tur: 'kisa' } : null),
+    [kisaIstendi, hedef, teklifMi],
+  );
+  const kisa = useEpostaGonderimi(kisaHedef, gecerli);
   let geriTuru: 'aday' | 'firsat' | 'teklif' = 'firsat';
   if (teklifMi) geriTuru = 'teklif';
   else if (adayMi) geriTuru = 'aday';
@@ -332,5 +365,13 @@ export function useEpostaSayfasi(adresKimligi: string, kod: string) {
     firsat: `/crm/firsatlar/${kod}`,
     teklif: `/crm/teklifler/${kod}`,
   };
-  return { ...model, geriTuru, geriAdresi: geriAdresleri[geriTuru] };
+  return {
+    model,
+    /** Teklif sayfasında kısa e-posta yoktur. Teklif her zaman belgesiyle gider. */
+    kisaVar: !teklifMi,
+    kisa,
+    kisayiAc: () => setKisaIstendi(true),
+    geriTuru,
+    geriAdresi: geriAdresleri[geriTuru],
+  };
 }

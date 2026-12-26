@@ -1252,7 +1252,7 @@ Kullanıcı metni e-postanın üstünde değiştirir. Kuralı şudur:
 - Değişebilen her metin HTML gövdede `data-metin` özniteliği taşır. Özniteliğin değeri metnin anahtarıdır.
 - İstek değişen metinleri `metinler` alanında taşır. Anahtarı olmayan metin hazır metindir.
 - Boş metnin yerine hazır metin yazılır. HTML etiketleri düz yazı olur.
-- Konu en çok 120, giriş ve kapanış en çok 1.200, öteki metinler en çok 400 karakterdir.
+- Konu en çok 120, giriş ve kapanış en çok 1.200, kısa e-postanın metni en çok 4.000 karakterdir. Öteki metinler en çok 400 karakterdir.
 - `duzenleme_html` düzenleme ekranının belgesidir. Yalnız bu belgede imzanın boş satırları da çizilir.
 - Değiştirilebilen metinleri `data-metin` özniteliği işaretler. Müşteriye giden `html` bu işareti taşımaz.
 - Ekran taslağı `GET` ve `PUT /crm/eposta/taslak` uçlarıyla okur ve kaydeder. E-posta gidince sunucu taslağı siler.
@@ -1261,6 +1261,26 @@ Kullanıcı metni e-postanın üstünde değiştirir. Kuralı şudur:
 - Aynı `Idempotency-Key` değişen bir metinle gelirse sunucu göndermez. Yanıt 409 `onceki-gonderildi` olur.
 - İki şablon aynı çıktıyı verir: `crm/eposta_sablonu.py` ve örnek API'nin şablonu. Beklenen çıktı `crm/veri/sablon_eslik.json` dosyasındadır.
 - Şablonu değiştirince `node sales_partner_core/crm/veri/eslik_uret.mjs frontend` komutunu çalıştırın.
+
+Kısa e-posta (`tur: "kisa"`) şablonsuz e-postadır. Kuralı şudur:
+
+- Kısa e-posta adaya ya da fırsata gider. Kullanıcı konuyu `kisa:konu`, düz metni `kisa:govde` anahtarıyla yollar.
+- Boş satır yeni paragraf açar. Tek satır sonu aynı paragrafta alt satıra geçer.
+- Sunucu metnin altına imzayı, künyeyi ve abonelikten çıkma satırını ekler.
+- Aranmak istemeyen müşteriye kısa e-posta da gitmez. Yanıt 409 `aramayin` olur.
+- Kısa e-posta kuyruktan, geçmişten ve denetim kaydından tanıtım e-postasıyla aynı yoldan geçer.
+- Kısa e-posta adayın "Tanıtım e-postası" durumunu değiştirmez.
+
+CC, BCC ve dosya eki üç e-posta türünde de vardır. Kurallar `crm/eposta_ekleri.py` dosyasındadır:
+
+- İstek adresleri `cc` ve `bcc` listelerinde taşır. Bir listede en çok 10 adres olur.
+- Müşteri CC adreslerini görür. BCC adresi hiçbir iletinin başlığında yazmaz.
+- Abonelikten çıkan adres ve projedeki "Aramayın" kaydının adresi eklenemez. Yanıt 400 olur.
+- Müşteri abonelikten çıktıysa e-posta CC ve BCC adreslerine de gitmez.
+- İstek dosyaları `ekler` listesinde `SP CRM Ek` koduyla taşır. En çok 5 dosya ve toplam 10 MB eklenir.
+- Dosya e-postanın bağlı olduğu kaydın dosyası olmalıdır. Kullanıcının göremediği dosya 404 döner.
+- Mailgun HTTP yolunda dosyayı arka plan işi okur. Dosya bu arada silindiyse e-posta gitmez ve gönderim "hata" olur.
+- CC ya da BCC adresinin teslim hatası müşterinin sonucunu değiştirmez.
 
 Logo e-postanın içine SVG olarak gömülür. Dışarıdan resim yüklenmez.
 
