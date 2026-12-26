@@ -7076,7 +7076,7 @@ export interface components {
       ozet: components['schemas']['CrmGorevOzeti'];
       sayfalama?: components['schemas']['CrmSayfalama'];
     };
-    /** @description Görevde istenen değişiklik. `durum`, `grup`, `ertele` ve `alanlar` alanlarından yalnız biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir. */
+    /** @description Görevde istenen değişiklik. `durum`, `grup`, `ertele`, `bitis_tarihi` ve `alanlar` alanlarından yalnız biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir. */
     CrmGorevGuncelleme: {
       /**
        * @description Görevin yeni durumu.
@@ -7093,6 +7093,11 @@ export interface components {
        * @enum {string}
        */
       ertele?: 'yarin' | 'haftaya';
+      /**
+       * Format: date
+       * @description Görevin yeni günü. Bugün ya da ileri bir gündür. Görevin öteki bilgileri değişmez.
+       */
+      bitis_tarihi?: string;
       /** @description Görev formunun alanları. Görevin adı, günü ve hatırlatması değişir. */
       alanlar?: components['schemas']['CrmFormVerisi'];
       surum: components['schemas']['CrmSurum'];
@@ -7380,12 +7385,16 @@ export interface components {
       asama?: components['schemas']['CrmAsamaKodu'];
       kayip_nedeni?: components['schemas']['CrmKayipNedeniKodu'];
       alanlar?: components['schemas']['CrmFormVerisi'];
+      /** @description Yeni satış temsilcisinin kodu. Yalnız `sorumlu_atayabilir` izni olan rol gönderir. İstek başka değişiklik taşımaz. Fırsatın kişisi ve kurumu da yeni temsilciye geçer. */
+      sahip_kodu?: string;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Bir kişi. Kişi, bir kurumda görüşülen insandır. */
     CrmKisi: {
       /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
       arama_telefonu: string | null;
+      /** @description Satış temsilcisinin adı. */
+      sahip_adi: string;
       surum: components['schemas']['CrmSurum'];
       /** @description Şirketin bu kayıt türü için tanımladığı açık alanların değerleri. Etiketi ve yazılışı sunucu verir. Değeri olmayan alan listede yer almaz. */
       ozel_alanlar: components['schemas']['CrmOzelAlan'][];
@@ -7455,6 +7464,8 @@ export interface components {
       ust_kurum_kodu: string | null;
       /** @description Üst kurumun adı. Kullanıcı üst kurumu göremiyorsa boştur. */
       ust_kurum_adi: string | null;
+      /** @description Satış temsilcisinin adı. */
+      sahip_adi: string;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Kurum listesi. */
@@ -8473,11 +8484,13 @@ export interface components {
       /** @description Sınama adımları. */
       adimlar: components['schemas']['CrmEpostaSinamaAdimi'][];
     };
-    /** @description Kurumda değişecek bilgiler. `ust_kurum_kodu` üst kurumu değiştirir, boş değer bağı kaldırır. `alanlar` kurumun bilgilerini değiştirir ve "kurum-duzenle" formunun şemasına uyar. İkisinden en az biri gönderilir. */
+    /** @description Kurumda değişecek bilgiler. `ust_kurum_kodu` üst kurumu değiştirir, boş değer bağı kaldırır. `alanlar` kurumun bilgilerini değiştirir ve "kurum-duzenle" formunun şemasına uyar. `sahip_kodu` satış temsilcisini değiştirir. Üçünden en az biri gönderilir. */
     CrmKurumGuncelleme: {
       /** @description Yeni üst kurumun kodu. */
       ust_kurum_kodu?: string | null;
       alanlar?: components['schemas']['CrmFormVerisi'];
+      /** @description Yeni satış temsilcisinin kodu. Yalnız `sorumlu_atayabilir` izni olan rol gönderir. İstek başka değişiklik taşımaz. */
+      sahip_kodu?: string;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Bütün kayıtlarda aramanın bir sonucu. */
@@ -8507,9 +8520,9 @@ export interface components {
        * @description Seçilen kayıtların türü.
        * @enum {string}
        */
-      kayit_turu: 'aday' | 'firsat';
+      kayit_turu: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev';
       islem: components['schemas']['CrmTopluIslemAdi'];
-      /** @description İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı ister. */
+      /** @description İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı, `gun` günü ister. `tamamla` değer istemez. */
       degerler: {
         /** @description Yeni sorumlunun kodu. Yalnız yönetim ekibi gönderir. */
         sahip_kodu?: string;
@@ -8519,6 +8532,11 @@ export interface components {
         cevaplar?: components['schemas']['CrmDurumCevaplari'];
         asama?: components['schemas']['CrmAsamaKodu'];
         kayip_nedeni?: components['schemas']['CrmKayipNedeniKodu'];
+        /**
+         * Format: date
+         * @description Görevlerin yeni günü. Bugün ya da ileri bir gündür.
+         */
+        bitis_tarihi?: string;
       };
       /** @description Kullanıcının işaretlediği kayıtlar. */
       kayitlar?: {
@@ -8528,7 +8546,7 @@ export interface components {
       }[];
       /** @description Listenin süzgeci. Boş nesne listedeki bütün kayıtları seçer. */
       suzgec?: {
-        /** @description Adayın genel durumu. */
+        /** @description Adayın genel durumu ya da görevin durumu. */
         durum?: string;
         /** @description Adayın yoldaki adımı. */
         adim?: string;
@@ -8541,10 +8559,10 @@ export interface components {
       beklenen_sayi?: number;
     };
     /**
-     * @description Toplu iş. `devret` adayın sorumlusunu, `durum` adayın durumunu, `asama` fırsatın aşamasını değiştirir.
+     * @description Toplu iş. `devret` kaydın satış temsilcisini, `durum` adayın durumunu, `asama` fırsatın aşamasını, `gun` görevin gününü değiştirir. `tamamla` görevi bitirir. Görevin sorumlusu, bağlı olduğu kaydın temsilcisidir. Bu yüzden görevde `devret` o kaydı yeni temsilciye geçirir.
      * @enum {string}
      */
-    CrmTopluIslemAdi: 'devret' | 'durum' | 'asama';
+    CrmTopluIslemAdi: 'devret' | 'durum' | 'asama' | 'gun' | 'tamamla';
     /** @description Toplu işlemin ilerlemesi ve kayıt başına sonucu. */
     CrmTopluIslem: {
       /** @description İşlemin kodu. */
@@ -8553,9 +8571,9 @@ export interface components {
        * @description Kayıtların türü.
        * @enum {string}
        */
-      kayit_turu: 'aday' | 'firsat';
+      kayit_turu: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev';
       islem: components['schemas']['CrmTopluIslemAdi'];
-      /** @description Yeni sorumlunun, durumun ya da aşamanın adı. */
+      /** @description Yeni sorumlunun, durumun ya da aşamanın adı. Görevde yeni günün metni. */
       hedef: string;
       /**
        * @description `yarim` işin yarıda kaldığını söyler. O ana kadar değişen kayıtlar değişmiş kalır.
@@ -9889,9 +9907,11 @@ export interface components {
       /** @description Bu kayıt türünün özel alanları. Formdaki sırayla gelir. Kapalı alanlar da vardır. */
       alanlar: components['schemas']['CrmOzelAlanTanimi'][];
     };
-    /** @description Kişide değişecek bilgiler. Alanlar "kisi-duzenle" formunun şemasına uyar. Form bütün alanlarıyla gönderilir. Gönderilmeyen seçmeli alan boşalır. */
+    /** @description Kişide değişecek bilgiler. Alanlar "kisi-duzenle" formunun şemasına uyar. Form bütün alanlarıyla gönderilir. Gönderilmeyen seçmeli alan boşalır. İstek ya `alanlar` ya da `sahip_kodu` taşır. */
     CrmKisiGuncelleme: {
-      alanlar: components['schemas']['CrmFormVerisi'];
+      alanlar?: components['schemas']['CrmFormVerisi'];
+      /** @description Yeni satış temsilcisinin kodu. Yalnız `sorumlu_atayabilir` izni olan rol gönderir. İstek başka değişiklik taşımaz. */
+      sahip_kodu?: string;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Kullanıcının anlık bildirim durumu. */

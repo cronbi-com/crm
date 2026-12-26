@@ -12,6 +12,7 @@ import type { VeriSecimi } from '@/katalog/VeriGorunumu/model';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import type { ListeDenetimi } from '../liste/useListeDenetimi';
 import { useIzinler } from '../useIzinler';
+import { topluIslemler } from './islemler';
 import type { TopluTur } from './sorgular';
 
 export const SECIM_SINIRI = 100;
@@ -22,6 +23,13 @@ export interface SecilenKayit {
   ad: string;
   surum: string;
 }
+
+/** Görevin adı `baslik` alanındadır. Seçim öteki kayıtlardaki gibi `ad` bekler. */
+export const secilenGorev = (g: { kod: string; baslik: string; surum: string }): SecilenKayit => ({
+  kod: g.kod,
+  ad: g.baslik,
+  surum: g.surum,
+});
 
 export function useTopluSecim<K extends SecilenKayit>({
   tur,
@@ -59,8 +67,12 @@ export function useTopluSecim<K extends SecilenKayit>({
   }
 
   // Frappe CRM kipinde toplu işlemin karşılığı yoktur. Orada kutu çizilmez.
+  // Kullanıcının yapabileceği işlem yoksa da kutu çizilmez.
+  const islemler = topluIslemler(tur, izin, denetim.baglam.durum);
+  // Görev listesinin kendi kutuları görevi bitirir. İkinci kutu karışırdı, seçim tablodadır.
+  const kartta = tur === 'aday' || tur === 'kisi' || tur === 'kurum';
   const acilir =
-    izin.yazabilir && !CRM_KIPI && (gorunum === 'tablo' || (gorunum === 'liste' && tur === 'aday'));
+    islemler.length > 0 && !CRM_KIPI && (gorunum === 'tablo' || (gorunum === 'liste' && kartta));
   const hepGorunur = genis && gorunum === 'tablo';
   const acik = acilir && (kip || hepGorunur);
 
@@ -81,6 +93,7 @@ export function useTopluSecim<K extends SecilenKayit>({
 
   return {
     tur,
+    islemler,
     acik,
     /** "Kayıt seçin" düğmesi gerekli mi? Kutular hep görünüyorsa gerekmez. */
     dugmeVar: acilir && !hepGorunur,

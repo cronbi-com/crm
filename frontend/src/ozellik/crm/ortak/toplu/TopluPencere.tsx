@@ -13,11 +13,19 @@ import {
   type DurumCevaplari,
   type KayipNedeni,
 } from '../../sorgular';
+import { GunSecimi } from '../../ayarlar/GunSecimi';
 import listeStilleri from '../liste/liste.module.css';
 import { ListePenceresi } from '../liste/ListePenceresi';
 import type { ListeDenetimi } from '../liste/useListeDenetimi';
 import { hataMesaji } from '../model';
-import { useTopluBaslat, type TopluIslem, type TopluIstek } from './sorgular';
+import {
+  devirNotu,
+  onayCumlesi,
+  pencereBasligi,
+  uygulaMetni,
+  type TopluIslemAdi,
+} from './islemler';
+import { useTopluBaslat, type TopluIstek } from './sorgular';
 import stiller from './toplu.module.css';
 import { SECIM_SINIRI, type TopluSecim } from './useTopluSecim';
 
@@ -28,13 +36,14 @@ interface Deger {
   cevaplar: DurumCevaplari;
   asama?: string;
   neden?: string;
+  gun?: string | null;
 }
 const BOS: Deger = { cevaplar: {} };
 /** Randevunun günü ve saati her müşteride ayrıdır. Bu durum topluca seçilmez. */
 const RANDEVU = 'planlandi';
 
 /**
- * Toplu işlemin penceresi. Kullanıcı yeni temsilciyi, durumu ya da aşamayı seçer.
+ * Toplu işlemin penceresi. Kullanıcı yeni temsilciyi, durumu, aşamayı ya da günü seçer.
  * Pencere kaç kaydın değişeceğini ve işlemin geri alınmadığını onaydan önce yazar.
  */
 export default function TopluPencere({
@@ -43,7 +52,7 @@ export default function TopluPencere({
   secim,
   denetim,
 }: {
-  islem: TopluIslem['islem'] | null;
+  islem: TopluIslemAdi | null;
   kapat: () => void;
   secim: TopluSecim;
   denetim: ListeDenetimi;
@@ -80,6 +89,8 @@ export default function TopluPencere({
         ? { grup: grup.kod, durum: secilen.kod, cevaplar: deger.cevaplar }
         : null;
     }
+    if (gosterilen === 'tamamla') return {};
+    if (gosterilen === 'gun') return deger.gun ? { bitis_tarihi: deger.gun } : null;
     const { asama, neden } = deger;
     if (!asama || (asama === 'kaybedildi' && !neden)) return null;
     return {
@@ -88,7 +99,8 @@ export default function TopluPencere({
     };
   }
   const degerler = istekDegerleri();
-  const adet = { sayi: sayi(secim.sayi) };
+  const adet = sayi(secim.sayi);
+  const not = gosterilen === 'devret' ? devirNotu(t, secim.tur) : null;
 
   function uygula() {
     if (!degerler || !gosterilen || baslat.isPending) return;
@@ -108,27 +120,17 @@ export default function TopluPencere({
     kapat();
   }
 
-  const basliklar = {
-    devret: t('crm:topluIslem.devretBaslik'),
-    durum: t('crm:topluIslem.durumBaslik'),
-    asama: t('crm:topluIslem.asamaBaslik'),
-  };
-  const dugmeler = {
-    devret: t('crm:topluIslem.uygula.devret', adet),
-    durum: t('crm:topluIslem.uygula.durum', adet),
-    asama: t('crm:topluIslem.uygula.asama', adet),
-  };
   return (
     <ListePenceresi
       acik={islem !== null}
       kapat={kapatVeSil}
-      baslik={gosterilen ? basliklar[gosterilen] : ''}
+      baslik={gosterilen ? pencereBasligi(t, secim.tur, gosterilen) : ''}
       genislik="30rem"
       alt={
         <div className={stiller.pencereAlti}>
           <IkincilDugme onClick={kapatVeSil}>{t('crm:topluIslem.vazgec')}</IkincilDugme>
           <AnaDugme disabled={!degerler} loading={baslat.isPending} onClick={uygula}>
-            {gosterilen ? dugmeler[gosterilen] : ''}
+            {gosterilen ? uygulaMetni(t, secim.tur, gosterilen, adet) : ''}
           </AnaDugme>
         </div>
       }
@@ -200,11 +202,16 @@ export default function TopluPencere({
             ) : null}
           </>
         ) : null}
-        <p className={stiller.onay}>
-          {secim.tur === 'aday'
-            ? t('crm:topluIslem.onay.aday', adet)
-            : t('crm:topluIslem.onay.firsat', adet)}
-        </p>
+        {gosterilen === 'gun' ? (
+          <GunSecimi
+            etiket={t('crm:topluIslem.yeniGun')}
+            gun={deger.gun ?? null}
+            bugundenSonra
+            onSec={(gun) => setDeger({ ...deger, gun })}
+          />
+        ) : null}
+        {not ? <p className={listeStilleri.not}>{not}</p> : null}
+        <p className={stiller.onay}>{onayCumlesi(t, secim.tur, adet)}</p>
         {secim.sayi > SECIM_SINIRI ? (
           <p className={listeStilleri.not}>{t('crm:topluIslem.arkaPlan')}</p>
         ) : null}

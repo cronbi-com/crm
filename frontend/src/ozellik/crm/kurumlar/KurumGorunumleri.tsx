@@ -12,6 +12,7 @@ import { KartListesi, Sayfali } from '../ortak/Sayfali';
 import type { Kurum } from '../sorgular';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
+import type { TopluSecim } from '../ortak/toplu/useTopluSecim';
 import type { KurumGorunumu } from './gorunumler';
 import { KurumOzeti } from './KurumListesi';
 import { KurumIcerigi } from './KurumSayfasi';
@@ -49,9 +50,11 @@ function Ayrinti({ kod }: { kod: string }) {
 export default function KurumGorunumleri({
   gorunum,
   model,
+  secim,
 }: {
   gorunum: Exclude<KurumGorunumu, 'liste'>;
   model: KurumListesiModeli;
+  secim: TopluSecim;
 }) {
   const { t } = useTranslation();
   const { kartlar, denetim } = model;
@@ -63,6 +66,7 @@ export default function KurumGorunumleri({
             denetim={denetim}
             baslik={t('crm:kurumlar.tablo.baslik')}
             satirlar={gorunen}
+            secim={secim.tabloSecimi(gorunen.map((kart) => kart.kayit))}
             hucreler={HUCRELER}
             bekliyor={model.yenileniyor}
           />

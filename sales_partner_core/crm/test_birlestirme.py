@@ -14,7 +14,7 @@ from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, S
 from sales_partner_core.crm.yetki import crm_baglami
 
 LISTE, KARSILASTIR, BIRLESTIR = "crm/mukerrerler", "crm/mukerrerler/karsilastir", "crm/birlestir"
-LIDER_KODU = "istoc-cozum-02"
+LIDER_KODU = "istoc-cozum-01"
 TELEFON = "+90 555 700 10 20"
 
 

@@ -708,8 +708,9 @@ def secilen_kodlar(b: Baglam, liste: str, durum=None, adim=None, ara=None, kosul
 
     Aday listesinde yalnız dizin okunur. Böylece on binlerce adayda da bir liste isteği kadar sürer.
     """
-    if liste == "firsat":
-        return [f["kod"] for f in _suzulmus(b, liste, _listedeki_satirlar(b, Depo(b), liste, None, ara, None, None), kosul, None)]
+    if liste != "aday":
+        # Görev listesinin durum seçimi vardır: açık ya da tamamlanan. Öteki listelerde durum yok sayılır.
+        return [x["kod"] for x in _suzulmus(b, liste, _listedeki_satirlar(b, Depo(b), liste, durum, ara, None, None), kosul, None)]
     if (durum is not None and durum not in ADAY_DURUM_ADLARI) or (adim is not None and adim not in durum_gruplari.adlar(b.proje, "adim")):
         raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
     d, s = _sorgular(b, "CRM Lead")

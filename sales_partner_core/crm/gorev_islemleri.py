@@ -1,9 +1,10 @@
 """Görevi değiştiren isteğin kuralları: durum, gün, ad ve hatırlatma.
 
-`PATCH /crm/gorevler/{kod}` dört istekten birini alır:
+`PATCH /crm/gorevler/{kod}` beş istekten birini alır:
 - `durum`: görev biter ya da yeniden açılır.
 - `grup`: pano kartı bir sütuna bırakılmıştır. Sütun görevin gününü ya da durumunu değiştirir.
 - `ertele`: görev yarına ya da haftaya alınır. Günü backend hesaplar.
+- `bitis_tarihi`: görevin yalnız günü değişir. Toplu işlem bunu kullanır.
 - `alanlar`: görev formundaki bilgiler değişir.
 
 Pano, erteleme düğmesi ve form aynı gün kuralını kullanır. Görevin saati gün değişince korunur.
@@ -22,7 +23,7 @@ from sales_partner_core.crm.erpnext_randevu import randevu_mu
 
 ERTELEMELER = {"yarin": 1, "haftaya": 7}
 GOREV_GRUPLARI = ("gecikti", "bugun", "sonra", "tamamlandi")
-ISTEK_ALANLARI = ("durum", "grup", "ertele", "alanlar")
+ISTEK_ALANLARI = ("durum", "grup", "ertele", "bitis_tarihi", "alanlar")
 KAPALI_ADAY_DURUMLARI = ("donustu", "kayip")
 
 
@@ -62,6 +63,19 @@ def _grup_istegi(d: Depo, g: dict, grup, simdiki_grup: str) -> Degisim:
     raise ApiHatasi(409, "gun-gecmis", "Görev geçmiş bir güne taşınamaz. Kartı “Bugün” ya da “Sonra” sütununa bırakın.")
 
 
+def gun_oku(d: Depo, gun) -> str:
+    """Görevin yeni günü. Bugün ya da ileri bir gün olmalıdır."""
+    try:
+        okunan = datetime.date.fromisoformat(gun).isoformat() if isinstance(gun, str) else ""
+    except ValueError:
+        okunan = ""
+    if not okunan:
+        raise ApiHatasi(400, "gun-gecersiz", "Görevin gününü seçin.")
+    if okunan < d.bugun:
+        raise ApiHatasi(400, "gun-gecmis", "Bugünü ya da ileri bir günü seçin.")
+    return okunan
+
+
 def istegi_oku(d: Depo, g: dict, govde: dict, simdiki_grup: str) -> Degisim:
     """İstekteki değişikliği okur ve denetler. Bir istekte tek tür değişiklik olur."""
     from sales_partner_core.crm.kayitlar import GOREV_DURUMLARI, formu_dogrula
@@ -76,6 +90,8 @@ def istegi_oku(d: Depo, g: dict, govde: dict, simdiki_grup: str) -> Degisim:
         if not isinstance(ertele, str) or ertele not in ERTELEMELER:
             raise ApiHatasi(400, "erteleme-gecersiz", "Erteleme yarin ya da haftaya olmalı.")
         return Degisim(g["durum"], gun=gun_ekle(d.bugun, ERTELEMELER[ertele]))
+    if gelen == ["bitis_tarihi"]:
+        return Degisim(g["durum"], gun=gun_oku(d, govde["bitis_tarihi"]))
     if gelen == ["alanlar"]:
         alanlar = formu_dogrula(d, "gorev", govde["alanlar"])
         return Degisim(
