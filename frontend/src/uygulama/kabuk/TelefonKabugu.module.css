@@ -100,8 +100,12 @@
 /* Yazabilen kullanıcıda ortada "+" düğmesi vardır. Dört sekme kalan yeri eşit paylaşır. */
 .sekmeListesi[data-eklemeli] {
   grid-template-columns:
-    repeat(2, minmax(0, 1fr)) calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1))
-    repeat(2, minmax(0, 1fr));
+    repeat(2, minmax(min-content, 1fr)) calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1))
+    repeat(2, minmax(min-content, 1fr));
+}
+
+.sekmeListesi[data-eklemeli] .sekme {
+  padding-inline: 0;
 }
 
 .eklemeOgesi {

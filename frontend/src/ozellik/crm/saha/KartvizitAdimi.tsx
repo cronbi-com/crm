@@ -219,6 +219,7 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
       <MarkaliSecim
         etiket={t('saha:kart.temsilci')}
         size="large"
+        className={stiller.alan}
         showSearch={{ optionFilterProp: 'label' }}
         value={metin(kart.sahip_kodu) || secenek?.sahip_kodu || undefined}
         options={secenekleri(temsilci)}
@@ -316,6 +317,7 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
               <MarkaliSecim
                 etiket={t('saha:kart.kaynak')}
                 size="large"
+                className={stiller.alan}
                 value={metin(kart.kaynak) || secenek?.kaynak}
                 options={secenekleri(sema?.properties?.kaynak)}
                 onChange={(deger) => yaz('kaynak', deger)}
@@ -326,7 +328,11 @@ export function KartvizitAdimi({ model }: { model: HizliKayitModeli }) {
           {/* Enter son alanda formu gönderir. Görünen düğme formun dışındadır. */}
           <button type="submit" hidden tabIndex={-1} aria-hidden />
         </form>
-        {gorunenOzel ? <div key={String(acik)}>{ozelForm(gorunenOzel)}</div> : null}
+        {gorunenOzel ? (
+          <div key={String(acik)} className={stiller.ozelForm}>
+            {ozelForm(gorunenOzel)}
+          </div>
+        ) : null}
         <IkincilDugme
           block
           className={stiller.dugme}

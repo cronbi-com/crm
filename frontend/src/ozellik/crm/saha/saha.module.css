@@ -5,9 +5,14 @@
  */
 .tamEkran,
 .sutun,
+.eylemler,
 .hizliParca {
   --saha-dokunma: calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1));
+}
 
+.tamEkran,
+.sutun,
+.hizliParca {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
@@ -42,7 +47,7 @@
   align-items: center;
   gap: var(--sp-bosluk-b2);
   min-block-size: var(--saha-dokunma);
-  padding-inline: var(--sp-bosluk-b2);
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
 }
 
 .ust > .ad:first-child {
@@ -178,9 +183,24 @@
   min-block-size: var(--saha-dokunma);
 }
 
+.alan.alan :global(.ant-input-affix-wrapper),
+.alan.alan :global(.ant-select) {
+  min-block-size: var(--saha-dokunma);
+}
+
 .alan,
 .alan input {
   font-size: var(--sp-yazi-govde);
+}
+
+/*
+ * Canlı bölge boşken yer tutmaz ama ağaçta kalır. Söz gelince ekran okuyucu onu okur.
+ */
+.govde > :empty,
+.alanlar > :empty,
+.hizliParca > :empty,
+.altAlan > :empty {
+  position: absolute;
 }
 
 .alanlar,
@@ -256,6 +276,19 @@
   align-self: center;
   min-block-size: var(--saha-dokunma);
   color: var(--sp-renk-baglanti);
+}
+
+/* Şirketin kendi alanları ortak form parçasından gelir. Boyları bu ekranın boyuna uyar. */
+.ozelForm :global(.ant-input),
+.ozelForm :global(.ant-input-number),
+.ozelForm :global(.ant-input-number-input),
+.ozelForm :global(.ant-picker),
+.ozelForm :global(.ant-select) {
+  min-block-size: var(--saha-dokunma);
+}
+
+.eylemler .dugme:global(.ant-btn) {
+  padding-inline: var(--sp-bosluk-b2);
 }
 
 .fotograf {
@@ -344,7 +377,13 @@
   }
 }
 
-.liste {
+.hazirNot[aria-pressed='true'] {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+}
+
+.sonNot {
+  min-block-size: var(--saha-dokunma);
   min-inline-size: 0;
 }
 
@@ -505,7 +544,7 @@
 
 .eylemler {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
   gap: var(--sp-bosluk-b2);
 }
 

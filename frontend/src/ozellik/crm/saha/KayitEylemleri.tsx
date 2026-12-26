@@ -1,12 +1,20 @@
 import { Drawer } from 'antd';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isEkle, isleriGonder, kimlikUret, musteriAc, type MusteriKaydi } from '@/baglanti/saha';
+import {
+  isEkle,
+  isleriGonder,
+  kimlikUret,
+  musteriAc,
+  useSaha,
+  type MusteriKaydi,
+} from '@/baglanti/saha';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { BaglantiDurumu } from './Cerceve';
 import { Notlar } from './Notlar';
 import { RandevuSorulari, useRandevuSorusu } from './Randevu';
 import { useHizliKayitSecenekleri, type HizliKayitSecenekleri } from './sorgular';
@@ -27,6 +35,7 @@ function NotParcasi({
   bitir: () => void;
 }) {
   const { t } = useTranslation();
+  const bekleyen = useSaha().isler.some((i) => i.musteri === musteri && i.durum === 'bekliyor');
   const ekle = (yazilan: string) => {
     const temiz = yazilan.trim();
     if (!temiz) return;
@@ -42,6 +51,7 @@ function NotParcasi({
         metinYaz={metinYaz}
         ekle={ekle}
       />
+      <BaglantiDurumu bekleyen={bekleyen} not />
       <div className={stiller.parcaAlt}>
         <AnaDugme
           className={stiller.dugme}

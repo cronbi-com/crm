@@ -152,7 +152,7 @@ export function RandevuSorulari({ model, bugun, turler }: Ozellikler) {
         </ul>
       ) : null}
 
-      <div role="alert">
+      <div role="alert" className={stiller.dikey}>
         {model.dolanSaat ? (
           <p className={stiller.hata}>
             {t('saha:randevu.doldu', { saat: saatYaz(model.dolanSaat) })}

@@ -1,11 +1,20 @@
+import { CheckOutlined } from '@ant-design/icons';
 import { Input, type InputRef } from 'antd';
 import { useId, useRef, type FormEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isleriGonder, isSil, notuGeriAl, useSaha, yenidenGonder } from '@/baglanti/saha';
+import {
+  isleriGonder,
+  isSil,
+  notuGeriAl,
+  useSaha,
+  yenidenGonder,
+  type SahaIsi,
+} from '@/baglanti/saha';
 import type { Sema } from '@/baglanti/api';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { BaglantiDurumu } from './Cerceve';
 import stiller from './saha.module.css';
+
+const notYazisi = ({ govde }: SahaIsi): string => (govde.tur === 'not' ? govde.metin : '');
 
 /** Düğmeye basınca odak yazı alanında kalır. Telefonun klavyesi kapanmaz. */
 const odagiKoru = (olay: PointerEvent) => olay.preventDefault();
@@ -34,7 +43,6 @@ export function Notlar({
     (i) => i.musteri === musteri && i.govde.tur === 'not' && !i.silinecek,
   );
   const yeniler = [...isler].reverse();
-  const bekleyen = isler.some((i) => i.durum === 'bekliyor');
 
   function yazilaniEkle(olay: FormEvent) {
     olay.preventDefault();
@@ -48,7 +56,47 @@ export function Notlar({
     notuGeriAl(kimligi);
     void isleriGonder();
     // Dokunulan düğme listeyle birlikte gider. Odak kaybolmasın diye listeye taşınır.
-    document.getElementById(`${kimlik}-liste`)?.focus();
+    document.getElementById(`${kimlik}-son`)?.focus();
+  }
+
+  function satir(i: SahaIsi) {
+    const yazi = notYazisi(i);
+    return (
+      <div className={stiller.notKaydi} data-durum={i.durum}>
+        <span className={stiller.notMetni}>
+          {yazi}
+          {i.durum === 'hata' ? (
+            <span role="alert" className={stiller.hata}>
+              {i.hata?.mesaj}
+            </span>
+          ) : null}
+        </span>
+        {i.durum === 'hata' ? (
+          <>
+            <button
+              type="button"
+              className={stiller.yaziDugme}
+              onClick={() => yenidenGonder(i.kimlik)}
+            >
+              {t('saha:not.yenidenGonder')}
+            </button>
+            <button type="button" className={stiller.yaziDugme} onClick={() => isSil(i.kimlik)}>
+              {t('saha:not.sil')}
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className={stiller.yaziDugme}
+            aria-label={t('saha:not.geriAlAd', { metin: yazi })}
+            onPointerDown={odagiKoru}
+            onClick={() => geriAl(i.kimlik)}
+          >
+            {t('saha:not.geriAl')}
+          </button>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -76,85 +124,51 @@ export function Notlar({
           </IkincilDugme>
         </div>
       </form>
-      <BaglantiDurumu bekleyen={bekleyen} not />
+      {/* Son not alanın hemen altındadır. Yeri hep durur, bu yüzden hazır notlar kaymaz. */}
+      <div id={`${kimlik}-son`} tabIndex={-1} className={stiller.sonNot} data-alan="son-not">
+        <p role="status" className={stiller.ekranDisi}>
+          {yeniler[0] ? t('saha:not.eklendi', { metin: notYazisi(yeniler[0]) }) : null}
+        </p>
+        {yeniler[0] ? satir(yeniler[0]) : null}
+      </div>
       {hazir.length > 0 ? (
         <section aria-labelledby={`${kimlik}-hazir`}>
           <h3 id={`${kimlik}-hazir`} className={stiller.etiket}>
             {t('saha:not.hazir')}
           </h3>
           <ul className={stiller.hazirNotlar}>
-            {hazir.map((h) => (
-              <li key={h.kod}>
-                <button
-                  type="button"
-                  className={stiller.hazirNot}
-                  onPointerDown={odagiKoru}
-                  onClick={() => ekle(h.metin)}
-                >
-                  {h.metin}
-                </button>
-              </li>
+            {hazir.map((h) => {
+              const eklendi = isler.some((i) => notYazisi(i) === h.metin);
+              return (
+                <li key={h.kod}>
+                  <button
+                    type="button"
+                    className={stiller.hazirNot}
+                    aria-pressed={eklendi}
+                    onPointerDown={odagiKoru}
+                    // Çift dokunuş aynı notu ikinci kez eklemez. Yanlış not "Geri alın" ile silinir.
+                    onClick={() => (eklendi ? undefined : ekle(h.metin))}
+                  >
+                    {eklendi ? <CheckOutlined aria-hidden /> : null} {h.metin}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+      {yeniler.length > 1 ? (
+        <section aria-labelledby={`${kimlik}-onceki`}>
+          <h3 id={`${kimlik}-onceki`} className={stiller.etiket}>
+            {t('saha:not.liste')}
+          </h3>
+          <ul className={stiller.notListesi}>
+            {yeniler.slice(1).map((i) => (
+              <li key={i.kimlik}>{satir(i)}</li>
             ))}
           </ul>
         </section>
       ) : null}
-      <section
-        id={`${kimlik}-liste`}
-        tabIndex={-1}
-        className={stiller.liste}
-        aria-label={t('saha:not.liste')}
-      >
-        <p role="status" className={stiller.ekranDisi}>
-          {yeniler[0]?.govde.tur === 'not'
-            ? t('saha:not.eklendi', { metin: yeniler[0].govde.metin })
-            : null}
-        </p>
-        <ul className={stiller.notListesi}>
-          {yeniler.map((i) => {
-            const yazi = i.govde.tur === 'not' ? i.govde.metin : '';
-            return (
-              <li key={i.kimlik} className={stiller.notKaydi} data-durum={i.durum}>
-                <span className={stiller.notMetni}>
-                  {yazi}
-                  {i.durum === 'hata' ? (
-                    <span role="alert" className={stiller.hata}>
-                      {i.hata?.mesaj}
-                    </span>
-                  ) : null}
-                </span>
-                {i.durum === 'hata' ? (
-                  <>
-                    <button
-                      type="button"
-                      className={stiller.yaziDugme}
-                      onClick={() => yenidenGonder(i.kimlik)}
-                    >
-                      {t('saha:not.yenidenGonder')}
-                    </button>
-                    <button
-                      type="button"
-                      className={stiller.yaziDugme}
-                      onClick={() => isSil(i.kimlik)}
-                    >
-                      {t('saha:not.sil')}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className={stiller.yaziDugme}
-                    aria-label={t('saha:not.geriAlAd', { metin: yazi })}
-                    onPointerDown={odagiKoru}
-                    onClick={() => geriAl(i.kimlik)}
-                  >
-                    {t('saha:not.geriAl')}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
     </>
   );
 }

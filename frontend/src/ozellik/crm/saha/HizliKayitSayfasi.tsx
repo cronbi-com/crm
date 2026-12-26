@@ -48,6 +48,10 @@ function NotAdimi({ model }: { model: HizliKayitModeli }) {
         />
       </Govde>
       <AltAlan>
+        <BaglantiDurumu
+          bekleyen={model.isler.some((i) => i.durum === 'bekliyor' && i.govde.tur === 'not')}
+          not
+        />
         <AnaDugme block className={stiller.dugme} onClick={model.notlariBitir}>
           {t(model.sonNot ? 'saha:not.bitir' : 'saha:not.randevuyaGec')}
         </AnaDugme>
