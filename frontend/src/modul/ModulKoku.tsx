@@ -12,6 +12,7 @@ import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { KapsamSaglayici } from '@/uygulama/hooks/useKapsam';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { CekinceYenile } from '@/uygulama/kabuk/CekinceYenile';
 import { useModulBaglami } from './baglam';
 import stiller from './ModulKoku.module.css';
 
@@ -127,6 +128,7 @@ export function ModulKoku() {
       <div className={stiller.icerik}>
         <OturumKapisi>
           <CihazEsitleyici />
+          <CekinceYenile />
           <Outlet />
           {/* Modülün üst çubuğu yoktur. Bağlantı sayfanın altında durur, kayıtları aşağı itmez. */}
           {kararVar && masaustu ? (
