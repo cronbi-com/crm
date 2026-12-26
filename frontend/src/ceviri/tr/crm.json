@@ -726,6 +726,7 @@
     "duzenleKaydet": "Kurumu kaydedin",
     "duzenlendi": "Kurumun bilgilerini kaydettiniz.",
     "musteri": {
+      "farkKisa": "Bu şirketler henüz satın almamış olabilir.",
       "fark": "Burada satış yaptığınız şirketler durur. Şirket henüz satın almamış olabilir.",
       "musterilereGidin": "Satın alan müşterileri görün",
       "baslik": "Müşteri kaydı",
@@ -922,7 +923,7 @@
     "asamaBasligi": "{{ad}}: aşamayı değiştirin",
     "tasimaBasligi": "{{ad}}: kartı taşıyın",
     "simdiki": "Şimdi burada",
-    "tamam": "Pencereyi kapatın",
+    "tamam": "Kartlara dönün",
     "sorumlu": "Satış temsilcisi: {{ad}}"
   },
   "panoKaydirma": {
@@ -938,6 +939,7 @@
     "temsilciKisa": "Temsilci",
     "butunTemsilciler": "Bütün temsilciler",
     "donem": "Dönem: {{alan}}",
+    "donemKisa": "Dönem",
     "butunTarihler": "Bütün tarihler",
     "ayrintili": "Filtrede ayarlı"
   },

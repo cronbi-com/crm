@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useMusteriKurumuSorgusu } from '../sorgular';
 import stiller from './MusterininKurumu.module.css';
 
-/** "Müşteriler" ile "Kurumlar" ekranının farkı. Listenin başlığının altında yazar. */
+/** "Müşteriler" ile "Kurumlar" ekranının farkı. Listenin sonunda yazar. */
 export function KurumFarki() {
   const { t } = useTranslation();
   return (

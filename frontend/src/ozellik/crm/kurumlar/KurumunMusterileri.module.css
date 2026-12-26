@@ -7,7 +7,7 @@
 
 .satirIci::after {
   position: absolute;
-  inset-block: calc((1lh - var(--sp-dokunma-alani)) / 2);
+  inset-block: calc((100% - var(--sp-dokunma-alani)) / 2);
   inset-inline: 0;
   content: '';
 }

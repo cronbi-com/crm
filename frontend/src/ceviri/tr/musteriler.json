@@ -75,6 +75,7 @@
     "odeme": "Ödenen tutara iade edilen ödemeler girmez."
   },
   "kurum": {
+    "farkKisa": "Bu şirketler satın aldı.",
     "fark": "Burada satın alan müşteriler durur. Hakediş bu müşterilerden doğar.",
     "kurumlaraGidin": "Satış yaptığınız bütün şirketleri görün",
     "baslik": "Müşterinin kurumu",
