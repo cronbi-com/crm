@@ -65,6 +65,14 @@ class TestSecenekler(HizliKayitTesti):
         frappe.db.delete("CRM Lead", {"owner": SEGIKA_ORTAK})
         self.assertEqual(self.oku(SEGIKA_ORTAK)["kaynak"], hizli_kayit.HAZIR_KAYNAK)
 
+    def test_yonetimde_satis_temsilcisi_son_secilendir_ortakta_yoktur(self):
+        self.assertIsNone(self.oku()["sahip_kodu"])
+        frappe.db.delete("CRM Lead", {"owner": SAHIP})
+        self.assertIsNone(self.oku(SAHIP)["sahip_kodu"])
+        kod = self.aday()["aday"]["sahip_kodu"]
+        self.gonder("crm/adaylar", {"alanlar": {**YENI, "sahip_kodu": kod}}, SAHIP)
+        self.assertEqual(self.oku(SAHIP)["sahip_kodu"], kod)
+
     def test_oturumsuz_401(self):
         self.assertEqual(self.istek("Guest", "GET", "crm/hizli-kayit")[0], 401)
 

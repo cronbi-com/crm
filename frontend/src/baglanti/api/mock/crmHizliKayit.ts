@@ -98,6 +98,7 @@ export const crmHizliKayitIsleyicileri: HttpHandler[] = [
       hazir_notlar: [...hazirNotlar.ortak, ...hazirNotlar[kol(b.proje)], ...hazirNotlar.son],
       randevu_turleri: randevuTurleri(b.proje),
       kaynak: son?.kaynak ?? 'diger',
+      sahip_kodu: b.personel ? (son?.sahip_kodu ?? null) : null,
     } satisfies Sema<'CrmHizliKayitSecenekleri'>);
   }),
 

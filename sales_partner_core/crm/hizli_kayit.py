@@ -49,14 +49,22 @@ def secenekler(b: Baglam) -> dict:
     notlar = _hazir_not_dosyasi()
     # Kişinin kendi açtığı son adayın kaynağı. Başka kayıt okunmaz.
     son = frappe.get_all(
-        "CRM Lead", filters={"owner": b.kullanici, "sp_kod": ("is", "set")}, pluck="source", order_by="creation desc", limit=1
+        "CRM Lead",
+        filters={"owner": b.kullanici, "sp_kod": ("is", "set")},
+        fields=["source", "lead_owner"],
+        order_by="creation desc",
+        limit=1,
     )
+    kullanicilar = {t["kod"]: d.kisi_rehberi.kullanici(t["kod"]) for t in kayitlar.temsilciler(d)}
+    # Önce kişinin kendisi, sonra en son seçtiği satış temsilcisi. İkisi de yoksa ekran sorar.
+    adaylar = [b.kullanici, *(s.lead_owner for s in son)]
     kaynaklar = {k.name: k.sp_kod for k in d.kaynak_kayitlari if k.sp_kod}
     return {
         "bugun": d.bugun,
         "hazir_notlar": [*notlar["ortak"], *notlar.get(durum_gruplari.kol(b.proje), []), *notlar["son"]],
         "randevu_turleri": randevu_turleri(b.proje),
-        "kaynak": kaynaklar.get(son[0] if son else None, HAZIR_KAYNAK),
+        "kaynak": kaynaklar.get(son[0].source if son else None, HAZIR_KAYNAK),
+        "sahip_kodu": next((kod for aranan in adaylar for kod, k in kullanicilar.items() if k == aranan), None),
     }
 
 

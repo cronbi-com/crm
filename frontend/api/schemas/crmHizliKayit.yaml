@@ -38,7 +38,7 @@ CrmRandevuTuru:
 CrmHizliKayitSecenekleri:
   type: object
   description: Hızlı kayıt ekranının seçenekleri.
-  required: [bugun, hazir_notlar, randevu_turleri, kaynak]
+  required: [bugun, hazir_notlar, randevu_turleri, kaynak, sahip_kodu]
   properties:
     bugun:
       $ref: ../openapi.yaml#/components/schemas/Tarih
@@ -54,6 +54,12 @@ CrmHizliKayitSecenekleri:
         $ref: ../openapi.yaml#/components/schemas/CrmRandevuTuru
     kaynak:
       $ref: ../openapi.yaml#/components/schemas/CrmAdayKaynagi
+    sahip_kodu:
+      type:
+        - string
+        - 'null'
+      description: >-
+        Hazır gelen satış temsilcisi. Yalnız yönetim ekibinde doludur. Boşsa ekran satış temsilcisini sorar.
 CrmYeniRandevu:
   type: object
   additionalProperties: false

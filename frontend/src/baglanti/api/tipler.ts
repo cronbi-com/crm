@@ -7713,6 +7713,8 @@ export interface components {
       /** @description Seçilebilen randevu türleri. */
       randevu_turleri: components['schemas']['CrmRandevuTuru'][];
       kaynak: components['schemas']['CrmAdayKaynagi'];
+      /** @description Hazır gelen satış temsilcisi. Yalnız yönetim ekibinde doludur. Boşsa ekran satış temsilcisini sorar. */
+      sahip_kodu: string | null;
     };
     /** @description Adaya verilecek randevu. */
     CrmYeniRandevu: {
