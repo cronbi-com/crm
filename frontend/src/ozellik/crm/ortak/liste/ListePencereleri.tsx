@@ -1,9 +1,10 @@
 import { FiltrePenceresi } from './FiltrePenceresi';
+import { GorunumPenceresi } from './GorunumPenceresi';
 import { SiralamaPenceresi } from './SiralamaPenceresi';
 import { SutunPenceresi } from './SutunPenceresi';
 import type { ListeDenetimi } from './useListeDenetimi';
 
-/** Üç pencere ayrı bir parçadır (chunk). Kullanıcı ilk düğmeye basınca iner. */
+/** Dört pencere ayrı bir parçadır (chunk). Kullanıcı ilk düğmeye basınca iner. */
 export default function ListePencereleri({
   denetim,
   sayili,
@@ -16,6 +17,7 @@ export default function ListePencereleri({
       <FiltrePenceresi denetim={denetim} sayili={sayili} />
       <SiralamaPenceresi denetim={denetim} />
       <SutunPenceresi denetim={denetim} />
+      <GorunumPenceresi denetim={denetim} />
     </>
   );
 }

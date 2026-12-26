@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AlanTuru, ListeAlani } from '@/baglanti/api/crmListeIslemleri';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
-import type { SutunTuru, VeriModeli } from '@/katalog/VeriGorunumu/model';
+import type { SutunTuru, VeriModeli, VeriSecimi } from '@/katalog/VeriGorunumu/model';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { sayi, tarih, tutar } from '@/uygulama/bicim';
+import { epostaBaglantisi, telefonBaglantisi } from '../model';
 import { yonAdi } from './cumleler';
 import { AlanlarYok } from './FiltreDurumlari';
 import { siradakiSiralama } from './kosul';
@@ -29,6 +30,17 @@ const UZUN_ALANLAR = new Set(['ihtiyac', 'konu', 'baslik']);
  */
 const ALAN_GENISLIGI: Partial<Record<string, number>> = { sla_durumu: 14, oncelik: 8 };
 
+/** Telefon ve e-posta sütunu tıklanınca arama ya da yeni e-posta açılır. */
+function iletisimBaglantisi(alan: string) {
+  const kur =
+    alan === 'telefon' ? telefonBaglantisi : alan === 'eposta' ? epostaBaglantisi : undefined;
+  if (!kur) return undefined;
+  return ({ kayit }: { kayit: object }) => {
+    const deger = (kayit as Record<string, unknown>)[alan];
+    return typeof deger === 'string' ? kur(deger) : null;
+  };
+}
+
 export interface TabloSatiri<K> {
   kod: string;
   adres: string;
@@ -50,6 +62,7 @@ export function KayitTablosu<K extends object>({
   satirlar,
   hucreler,
   bekliyor = false,
+  secim,
 }: {
   denetim: ListeDenetimi;
   baslik: string;
@@ -57,6 +70,8 @@ export function KayitTablosu<K extends object>({
   hucreler: Hucreler<K>;
   /** Yeni liste yoldaysa doğrudur. Eski satırlar ekranda kalır, odak kaybolmaz. */
   bekliyor?: boolean;
+  /** Verilirse satırlar seçilir. Toplu işlem bu seçimi kullanır. */
+  secim?: VeriSecimi<TabloSatiri<K>>;
 }) {
   const { t } = useTranslation();
   const bos = t('crm:sutunlar.bosDeger');
@@ -89,6 +104,7 @@ export function KayitTablosu<K extends object>({
         enAzGenislik: ALAN_GENISLIGI[alan.alan],
         birincil: alan === denetim.alanlar[0],
         deger: (satir) => yaz(alan, satir.kayit),
+        baglanti: iletisimBaglantisi(alan.alan),
         siralama: {
           yon: sira ? (sira.ters ? 'azalan' : 'artan') : null,
           aciklama: sonraki
@@ -105,6 +121,7 @@ export function KayitTablosu<K extends object>({
     satirlar: [...satirlar],
     satirAnahtari: (s) => s.kod,
     satirBaglantisi: (s) => s.adres,
+    secim,
   };
 
   if (denetim.sutunlar.length === 0) return <AlanlarYok denetim={denetim} />;

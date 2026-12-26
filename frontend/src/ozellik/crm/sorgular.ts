@@ -55,7 +55,6 @@ export type FormVerisi = Record<string, unknown>;
 export type Secenek = Sema<'CrmSecenek'>;
 export type KayipNedeni = Sema<'CrmKayipNedeniKodu'>;
 export type MukerrerKaydi = Sema<'CrmMukerrerKaydi'>;
-export type MukerrerGrubu = Sema<'CrmMukerrerGrubu'>;
 export type DonusumSonucu = Sema<'CrmDonusumSonucu'>;
 export type Rapor = Sema<'CrmRapor'>;
 export type Teklif = Sema<'CrmTeklif'>;
@@ -78,11 +77,13 @@ export interface ListeSuzgeciSorgusu {
   kosul?: string;
   /** Alan adları. Başındaki tire büyükten küçüğe demektir. Örnek: `-tutar,ad`. */
   sirala?: string;
+  /** Arama kutusunun metni: ad, telefon, e-posta ya da kayıt kodu. */
+  ara?: string;
 }
 
 /** Filtre yoksa anahtar eskisiyle aynıdır. Filtre değişince liste yeniden istenir. */
-const suzgecAnahtari = ({ kosul, sirala }: ListeSuzgeciSorgusu = {}) =>
-  kosul || sirala ? [{ kosul, sirala }] : [];
+const suzgecAnahtari = ({ kosul, sirala, ara }: ListeSuzgeciSorgusu = {}) =>
+  kosul || sirala || ara ? [{ kosul, sirala, ara }] : [];
 
 /** Listenin süzülen, sıralanan ve sütun olan alanları. Seçenekleri sunucu verir. */
 export function useListeAlanlariSorgusu(liste: Sema<'CrmListeAdi'>) {
@@ -433,16 +434,6 @@ export function useSorumlularSorgusu(etkin: boolean) {
       return dolu(data).sorumlular;
     },
     enabled: etkin,
-  });
-}
-
-export function useMukerrerlerSorgusu() {
-  return useQuery({
-    queryKey: sorguAnahtari.crmMukerrerler(),
-    queryFn: async ({ signal }): Promise<MukerrerGrubu[]> => {
-      const { data } = await api.GET('/crm/mukerrerler', { signal });
-      return dolu(data).gruplar;
-    },
   });
 }
 
@@ -1049,6 +1040,28 @@ export function useKurumGuncelle(kod: string) {
   });
 }
 
+export function useKisiEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmYeniKayit'>): Promise<KisiAyrintisi> => {
+      const { data } = await api.POST('/crm/kisiler', { body: istek });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useKurumEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmYeniKayit'>): Promise<KurumAyrintisi> => {
+      const { data } = await api.POST('/crm/kurumlar', { body: istek });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
 export function useKisiGuncelle(kod: string) {
   const istemci = useQueryClient();
   return useMutation({
@@ -1064,13 +1077,22 @@ export function useKisiGuncelle(kod: string) {
   });
 }
 
-/** Bütün kayıtlarda arama. Eşleşmeyi sunucu yapar. Metin 2 harften kısaysa istek gitmez. */
-export function useAramaSorgusu(q: string) {
-  return useQuery({
-    queryKey: sorguAnahtari.crmArama(q),
-    queryFn: async ({ signal }) => {
-      const { data } = await api.GET('/crm/ara', { params: { query: { q } }, signal });
+/**
+ * Bütün kayıtlarda arama. Eşleşmeyi sunucu yapar. Metin 2 harften kısaysa istek gitmez.
+ * Sonuçlar 30'ar kayıtlık sayfalarla gelir.
+ */
+export function useAramaSorgusu(q: string, tur?: Sema<'CrmAramaTuru'>) {
+  return useInfiniteQuery({
+    queryKey: sorguAnahtari.crmArama(q, tur),
+    queryFn: async ({ signal, pageParam }) => {
+      const query = { q, ...(tur ? { tur } : {}), ...(pageParam > 1 ? { sayfa: pageParam } : {}) };
+      const { data } = await api.GET('/crm/ara', { params: { query }, signal });
       return dolu(data);
+    },
+    initialPageParam: 1,
+    getNextPageParam: (son, sayfalar) => {
+      const gelen = sayfalar.reduce((ara, sayfa) => ara + sayfa.sonuclar.length, 0);
+      return son.sonuclar.length > 0 && gelen < son.toplam ? sayfalar.length + 1 : undefined;
     },
     enabled: q.length >= 2,
   });
@@ -1916,12 +1938,12 @@ export type AdayHunisi = Sema<'CrmAdayHunisi'>;
 export type SayimTablosu = Sema<'CrmSayimTablosu'>;
 
 /** Panonun sütunları. Gruplamayı ve sayıları sunucu yapar. */
-export function useGruplarSorgusu(liste: GrupluListe, kosul?: string) {
+export function useGruplarSorgusu(liste: GrupluListe, kosul?: string, ara?: string) {
   return useQuery({
-    queryKey: [...sorguAnahtari.crmGruplar(liste), ...suzgecAnahtari({ kosul })],
+    queryKey: [...sorguAnahtari.crmGruplar(liste), ...suzgecAnahtari({ kosul, ara })],
     queryFn: async ({ signal }): Promise<GrupListesi> => {
       const { data } = await api.GET('/crm/gruplar', {
-        params: { query: { liste, ...(kosul ? { kosul } : {}) } },
+        params: { query: { liste, ...(kosul ? { kosul } : {}), ...(ara ? { ara } : {}) } },
         signal,
       });
       return dolu(data);
@@ -2094,6 +2116,18 @@ export function useBaglantiEsitle() {
     },
     // Eşitleme arka planda sürer. Kişi ve görev listeleri iş bitince yenilenir, şimdi değil.
     onSettled: () => istemci.invalidateQueries({ queryKey: sorguAnahtari.crmBaglantilar() }),
+  });
+}
+
+/** Kişi bağlantısını takvimin ayarıyla kurar. Gizli anahtar sunucudan çıkmaz. */
+export function useBaglantiKur() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (tur: BaglantiTuru): Promise<BaglantiListesi> => {
+      const { data } = await api.POST('/crm/baglantilar/{tur}/kur', { params: { path: { tur } } });
+      return dolu(data);
+    },
+    onSuccess: (liste) => istemci.setQueryData(sorguAnahtari.crmBaglantilar(), liste),
   });
 }
 

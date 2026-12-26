@@ -81,7 +81,15 @@ test.describe('Liste araçları: masaüstü', () => {
       await expect(th).toHaveAttribute('aria-sort', 'ascending');
       await expect(page).toHaveURL(/sirala=/);
       const adlar = async () =>
-        (await satirlar(page).locator('td:first-child').allInnerTexts()).map((x) => x.trim());
+        // İlk sütun seçim kutusu olabilir. Kaydın adı ilk yazılı sütundadır.
+        satirlar(page).evaluateAll((liste) =>
+          liste.map(
+            (tr) =>
+              [...tr.querySelectorAll('td')]
+                .find((td) => !td.querySelector('[data-coklu-secim]'))
+                ?.innerText.trim() ?? '',
+          ),
+        );
       await expect
         .poll(async () => {
           const gelen = await adlar();

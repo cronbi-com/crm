@@ -75,6 +75,23 @@ describe('useBaglantilar', () => {
     expect(muhasebe.kartlar[0]?.eylem).toBe('bagla');
   });
 
+  it('yönetici kişi bağlantısını takvimin ayarıyla tek düğmeyle kurar', async () => {
+    crmDeposu().baglantiKurulumu['google-kisiler'] = false;
+    const kayit = ciz('sahip');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir');
+    const satir = (x: typeof m) => x.kurulum.find((k) => k.tur === 'google-kisiler');
+    expect(satir(m)).toMatchObject({ kuruldu: false, takvimleKurulur: true, donusAdresi: null });
+    // Takvimi kurulmamış sağlayıcıda düğme yoktur.
+    expect(m.kurulum.filter((k) => k.takvimleKurulur).map((k) => k.tur)).toEqual([
+      'google-kisiler',
+    ]);
+    act(() => m.kur('google-kisiler'));
+    const son = await bekle(kayit, (x) => x.sonuc !== null && x.bekleyen === null);
+    expect(satir(son)).toMatchObject({ kuruldu: true, takvimleKurulur: false });
+    expect(satir(son)?.donusAdresi).toContain('google-kisiler');
+    expect(son.sonuc).toBe('Google Kişiler bağlantısı kuruldu. Şimdi dönüş adresini kaydedin.');
+  });
+
   it('bağlama izin sayfasını aynı sekmede açar', async () => {
     const kayit = ciz();
     const m = await bekle(kayit, (x) => x.durum === 'hazir');

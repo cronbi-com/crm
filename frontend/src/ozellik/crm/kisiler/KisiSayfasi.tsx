@@ -1,6 +1,7 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSonBakilan } from '../arama/useSonBakilan';
 import { FirsatKartiGorunumu } from '../firsatlar/FirsatPanosu';
 import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
@@ -148,5 +149,6 @@ function KisiGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: string 
 export default function KisiSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const parametreler: Record<string, string | undefined> = useParams({ strict: false });
   const kod = parametreler.kisiKodu ?? '';
+  useSonBakilan('kisi', kod);
   return <KisiGovdesi key={kod} kod={kod} adresKimligi={adresKimligi} />;
 }

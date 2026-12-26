@@ -39,7 +39,8 @@ export function YeniGorevCekmecesi({
   const metin = useDeferredValue(aranan.trim());
   const sorgu = useAramaSorgusu(metin);
   // Teklife görev bağlanmaz.
-  const bulunan = (metin.length >= 2 ? (sorgu.data?.sonuclar ?? []) : []).flatMap((s) =>
+  const sonuclar = sorgu.data?.pages.flatMap((sayfa) => sayfa.sonuclar) ?? [];
+  const bulunan = (metin.length >= 2 ? sonuclar : []).flatMap((s) =>
     s.tur === 'teklif' ? [] : [{ tur: s.tur, kod: s.kod, ad: s.ad }],
   );
   const secenekler =

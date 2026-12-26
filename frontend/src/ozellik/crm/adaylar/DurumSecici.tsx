@@ -30,11 +30,20 @@ const SAATLER = Array.from({ length: 25 }, (_, i) => {
 });
 
 /** Seçilen durumun sorduğu bilgiler. Hangi bilginin sorulacağını sunucu söyler. */
-function Sorular({ model, aday }: { model: DurumSeciciModeli; aday: Aday }) {
+export function Sorular({
+  model,
+  aday,
+}: {
+  model: Pick<DurumSeciciModeli, 'secilen' | 'cevaplar' | 'cevapla' | 'konular' | 'nedenler'> &
+    // Toplu seçimde randevu yazılmaz. Boş saat orada sorulmaz.
+    Partial<Pick<DurumSeciciModeli, 'bosSaatler'>>;
+  /** Toplu seçimde tek aday yoktur. O zaman konu boş başlar. */
+  aday?: Aday;
+}) {
   const { t } = useTranslation();
   const telefonKimligi = useId();
   const sorulur = new Set(model.secilen?.sorular.map((s) => s.alan));
-  const konuKodu = model.cevaplar.konu ?? aday.konu ?? undefined;
+  const konuKodu = model.cevaplar.konu ?? aday?.konu ?? undefined;
   const konu = model.konular.find((k) => k.kod === konuKodu);
   if (sorulur.size === 0) return null;
   return (

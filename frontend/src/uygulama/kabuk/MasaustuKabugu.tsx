@@ -14,6 +14,7 @@ import { MenuGrubu } from './MenuGrubu';
 import { MenuSayaciRozeti } from './MenuSayaciRozeti';
 import stiller from './MasaustuKabugu.module.css';
 import { AiKatmani } from './AiKatmani';
+import { AramaGirisi } from './AramaGirisi';
 import { useAcikOgeyiGoster } from './useAcikOgeyiGoster';
 import { useKabukModeli } from './useKabukModeli';
 import { useMenuGruplari } from './useMenuGruplari';
@@ -123,6 +124,7 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
             </div>
           ) : null}
         </dl>
+        <AramaGirisi ogeler={gezinme.satis} />
         {/* Asistan çubuğu başlıkta durur. Başlık yapışıktır, bu yüzden çubuk her sayfada görünür. */}
         {CRM_KIPI ? null : (
           <>

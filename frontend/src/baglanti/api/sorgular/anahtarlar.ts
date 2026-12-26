@@ -86,6 +86,9 @@ export const sorguAnahtari = {
   crmSema: (form: string) => ['crm', 'sema', form] as const,
   crmSorumlular: () => ['crm', 'sorumlular'] as const,
   crmMukerrerler: () => ['crm', 'mukerrerler'] as const,
+  /** CRM önekini taşımaz. Birleştirmeden sonra silinen kayıt yeniden istenmez. */
+  crmKarsilastirma: (tur: string, bir: string, iki: string) =>
+    ['crm-karsilastirma', tur, bir, iki] as const,
   crmRapor: (suzgec: object = {}) => ['crm', 'rapor', suzgec] as const,
   crmRaporTemsilcileri: (suzgec: object = {}) => ['crm', 'rapor', 'temsilciler', suzgec] as const,
   crmRaporTemsilciKayitlari: (suzgec: object) => ['crm', 'rapor', 'kayitlar', suzgec] as const,
@@ -99,7 +102,8 @@ export const sorguAnahtari = {
   crmEpostaOnizleme: (istek: string) => ['crm', 'eposta-onizleme', istek] as const,
   crmEpostaTaslagi: (hedef: string) => ['crm', 'eposta-taslagi', hedef] as const,
   crmEpostaAyarlari: () => ['crm', 'eposta-ayarlari'] as const,
-  crmArama: (q: string) => ['crm', 'arama', q] as const,
+  crmArama: (q: string, tur?: string) => ['crm', 'arama', q, ...(tur ? [tur] : [])] as const,
+  crmSonBakilanlar: () => ['crm', 'son-bakilanlar'] as const,
   crmEkler: (tur: string, kod: string) => ['crm', 'ekler', tur, kod] as const,
   crmOzelAlanlar: () => ['crm', 'ozel-alanlar'] as const,
   crmUrunler: () => ['crm', 'urunler'] as const,

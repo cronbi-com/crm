@@ -126,6 +126,60 @@ describe('Frappe getiricisi', () => {
     expect(ozet).toMatchObject({ durum: 200, govde: { liste: 'aday', toplam: 1 } });
   });
 
+  it('kaydı arar ve son bakılanları yalnız bu tarayıcıda saklar', async () => {
+    const iste = await kur();
+    const bulunan = await iste('GET', '/crm/ara?q=ger%C3%A7ek');
+    expect(bulunan.govde.sonuclar).toMatchObject([{ kod: 'CRM-LEAD-2026-00001', tur: 'aday' }]);
+    const bak = { kayit_turu: 'aday', kayit_kodu: 'CRM-LEAD-2026-00001' };
+    expect((await iste('POST', '/crm/son-bakilanlar', bak)).durum).toBe(200);
+    const yeniden = await kur();
+    expect((await yeniden('GET', '/crm/son-bakilanlar')).govde.kayitlar).toMatchObject([
+      { kod: 'CRM-LEAD-2026-00001', ad: 'Gerçek Aday' },
+    ]);
+    // Tarayıcıda yalnız kod durur. Müşterinin adı saklanmaz.
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Gerçek Aday');
+    expect(yazilan).toEqual([]);
+  });
+
+  it('kayıtlı görünümü yalnız bu tarayıcıda saklar, ekibe açtırmaz', async () => {
+    const iste = await kur();
+    const yol = '/crm/kayitli-gorunumler';
+    const govde = { liste: 'aday', ad: 'Fuar adayları', ayar: { ara: 'fuar' } };
+    expect((await iste('POST', yol, govde)).durum).toBe(201);
+    expect((await iste('POST', yol, { ...govde, ad: 'Ekip', ekip: true })).durum).toBe(403);
+    const yeniden = await kur();
+    expect((await yeniden('GET', `${yol}?liste=aday`)).govde).toMatchObject({
+      paylasabilir: false,
+      gorunumler: [{ ad: 'Fuar adayları', ekip: false }],
+    });
+    // Toplu işlemin Frappe CRM'de karşılığı yoktur. Uç kapalıdır.
+    expect((await iste('POST', '/crm/toplu-islemler', {})).durum).toBe(404);
+    expect(yazilan).toEqual([]);
+  });
+
+  it('yeni kişiyi ve yeni kurumu Frappe CRM kaydı olarak açar', async () => {
+    kayitlar['CRM Industry'] = [{ name: 'Mobilya' }];
+    const iste = await kur();
+    const sema = await iste('GET', '/crm/sema/kurum');
+    expect(Object.keys((sema.govde.sema as { properties: object }).properties)).toEqual([
+      'ad',
+      'sektor',
+    ]);
+    const kurum = await iste('POST', '/crm/kurumlar', {
+      alanlar: { ad: 'Örnek Kurum', sektor: 'Mobilya' },
+    });
+    expect(kurum).toMatchObject({ durum: 201, govde: { kurum: { ad: 'Örnek Kurum' } } });
+    const { kod } = kurum.govde.kurum as { kod: string };
+    const kisi = await iste('POST', '/crm/kisiler', {
+      alanlar: { ad: 'Yeni Kişi', eposta: 'yeni@ornek.test', kurum_kodu: kod },
+    });
+    expect(kisi.durum).toBe(201);
+    expect(yazilan.map((y) => [y.yol, y.govde.organization_name ?? y.govde.company_name])).toEqual([
+      ['CRM Organization/', 'Örnek Kurum'],
+      ['Contact/', 'Örnek Kurum'],
+    ]);
+  });
+
   it('karşılığı olmayan uçları kapatır ve hiçbir şey yazmaz', async () => {
     const iste = await kur();
     expect((await iste('GET', '/crm/teklifler')).durum).toBe(404);

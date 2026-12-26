@@ -517,7 +517,8 @@ class Depo:
             None,
             fields=[
                 "name", "sp_kod", "title", "due_date", "status", "reference_doctype", "reference_docname",
-                "sp_hatirlatma", "sp_tamamlanma", "sp_durum_gorevi", "sp_durum_grubu", "creation", "modified",
+                "sp_hatirlatma", "sp_tamamlanma", "sp_durum_gorevi", "sp_durum_grubu", "sp_ms_etkinlik",
+                "creation", "modified",
             ],
             filters={
                 "sp_kod": ("is", "set"),
@@ -540,6 +541,7 @@ class Depo:
                 "ertelenebilir": not randevu_mu(s),
                 # Görevin tamamlandığı gün. Sözleşmede yoktur. Alt çizgiyle başlayan alan yanıta çıkmaz.
                 "_tamamlanma": gun(s.sp_tamamlanma) if s.status == "Done" else None,
+                "_ms_takvimde": bool(s.sp_ms_etkinlik),
                 "surum": str(s.modified),
             }
             for s, kayit in self._bagli(satirlar, "reference_doctype", "reference_docname")

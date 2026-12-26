@@ -89,7 +89,9 @@ test.describe('CRM 320 piksel: adaylar', () => {
 
   test('arama ada ve kuruma bakar', async ({ page }) => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
-    await page.getByRole('searchbox', { name: 'Ad ya da kurum yazın' }).fill('hırdavat');
+    await page
+      .getByRole('searchbox', { name: 'Ad, telefon, e-posta ya da kod yazın' })
+      .fill('hırdavat');
     await page.getByRole('button', { name: 'Bulun' }).click();
     await expect(page.getByText('“hırdavat” için 1 aday bulundu.')).toBeVisible();
     await expect(kartlar(page, 'Adaylar')).toHaveCount(1);
@@ -859,19 +861,19 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     await expect(page.locator('h1')).toHaveText('Mükerrer kayıtlar');
     const gruplar = page.getByRole('list', { name: 'Mükerrer kayıt grupları' }).locator('> li');
     await expect(gruplar).toHaveCount(2);
-    await page
-      .getByRole('button', { name: 'Ege Ambalaj A.Ş. kaydını Ege Ambalaj kaydıyla birleştirin' })
-      .click();
-    await expect(page.getByText('Bu işlem geri alınmaz')).toBeVisible();
+    await page.getByRole('button', { name: 'KRM-0005 ile karşılaştırın: KRM-0009' }).click();
+    const pencere = page.getByRole('dialog');
+    await expect(pencere.getByText('Ege Ambalaj A.Ş., KRM-0009')).toBeVisible();
+    await pencere.getByRole('button', { name: 'Devam edin' }).click();
     await expect(
-      page.getByText(
-        'Sistem Ege Ambalaj A.Ş. kaydını siler. Notlarını ve fırsatlarını Ege Ambalaj kaydına taşır.',
+      pencere.getByText(
+        'Sistem “Ege Ambalaj A.Ş., KRM-0009” kaydını siler. Bağlı kayıtlarını “Ege Ambalaj, KRM-0005” kaydına taşır.',
       ),
     ).toBeVisible();
-    expect(await anaDugmeSayisi(page)).toBe(1);
+    await expect(pencere.getByText('Bu işlem geri alınmaz.')).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
-    await page.getByRole('button', { name: 'Kayıtları birleştirin' }).click();
+    await pencere.getByRole('button', { name: 'Kayıtları birleştirin' }).click();
     await expect(page.getByText('Kayıtları birleştirdiniz.')).toBeVisible();
     await expect(gruplar).toHaveCount(1);
   });
@@ -1522,15 +1524,15 @@ test.describe('CRM 320 piksel: bütün kayıtlarda arama', () => {
     await kutu.fill('akın');
     await kutu.press('Enter');
     await expect(page).toHaveURL(/\/crm\/ara\?ara=ak/);
-    await expect(page.getByText('4 kayıt bulundu.')).toBeVisible();
+    await expect(page.getByText('5 kayıt bulundu.')).toBeVisible();
     const sonuclar = page.getByRole('list', { name: 'Arama sonuçları' }).locator('> li');
-    await expect(sonuclar).toHaveCount(4);
+    await expect(sonuclar).toHaveCount(5);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await page.getByRole('link', { name: 'Akın Mobilya', exact: true }).click();
     await expect(page).toHaveURL(/\/crm\/kurumlar\/KRM-0001$/);
     await page.goBack();
-    await expect(sonuclar).toHaveCount(4);
+    await expect(sonuclar).toHaveCount(5);
   });
 
   test('bulamayınca bunu söyler', async ({ page }) => {
@@ -2565,7 +2567,9 @@ test.describe('CRM 320 piksel: liste görünümleri', () => {
 
   test('süzgeç değişince seçili görünüm adreste kalır', async ({ page }) => {
     await ac(page, '/crm/adaylar?gorunum=tablo', { rol: 'ortak' });
-    await page.getByRole('searchbox', { name: 'Ad ya da kurum yazın' }).fill('hırdavat');
+    await page
+      .getByRole('searchbox', { name: 'Ad, telefon, e-posta ya da kod yazın' })
+      .fill('hırdavat');
     await page.getByRole('button', { name: 'Bulun' }).click();
     await expect(page).toHaveURL(/\/crm\/adaylar\?ara=h.*&gorunum=tablo$/);
     await expect(page.getByRole('link', { name: 'Mehmet Öztürk' })).toBeVisible();
@@ -2591,6 +2595,8 @@ test.describe('CRM 320 piksel: liste görünümleri', () => {
     await gorunumSec(page, 'Kurumları nasıl görmek istiyorsunuz?', 'Özet tablo');
     await expect(page.getByText('Bu tabloda 4 kurum var.')).toBeVisible();
     await yerlesimiDenetle(page);
+    // Kaydırılan sayfada arama düğmesinin yarısı yapışık üst satırın altındadır. Denetim sayfanın başında yapılır.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await axeDenetle(page);
   });
 });
@@ -2953,7 +2959,7 @@ test.describe('CRM 320 piksel: izinler', () => {
     await expect(
       page.getByRole('list', { name: 'Mükerrer kayıt grupları' }).locator('> li').first(),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: /kaydıyla birleştirin$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /ile karşılaştırın/ })).toHaveCount(0);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await ac(page, '/crm/firsatlar/FRS-0001', { rol: 'operasyon' });

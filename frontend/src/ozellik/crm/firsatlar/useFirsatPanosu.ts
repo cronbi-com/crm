@@ -14,6 +14,7 @@ import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
 import { asamaEtiketi, hataMesaji } from '../ortak/model';
 import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
+import { useListeAramasi } from '../ortak/useListeAramasi';
 import {
   useFirsatPanosuSorgusu,
   type AsamaKodu,
@@ -112,8 +113,9 @@ export function useFirsatPanosu() {
   const arama: Arama = useSearch({ strict: false });
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
   const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
-  const denetim = useListeDenetimi('firsat', '/crm/firsatlar');
-  const sorgu = useFirsatPanosuSorgusu(oturum !== null, denetim.sorgu);
+  const { ara, sorgu: aramaSorgusu, aramaYap, temizle } = useListeAramasi('/crm/firsatlar');
+  const denetim = useListeDenetimi('firsat', '/crm/firsatlar', aramaSorgusu);
+  const sorgu = useFirsatPanosuSorgusu(oturum !== null, { ...denetim.sorgu, ...aramaSorgusu });
   const pano = sorgu.data;
   const sirali = denetim.siralar.length > 0;
 
@@ -145,7 +147,16 @@ export function useFirsatPanosu() {
     yenileniyor: sorgu.isPlaceholderData,
     toplam: pano && !sorgu.isPlaceholderData ? pano.firsatlar.length : null,
     filtreHatasi: denetim.filtreHatasiMi(hata),
-    filtredeYok: !sorgu.isPlaceholderData && pano?.firsatlar.length === 0 && denetim.kosul !== null,
+    filtredeYok:
+      !sorgu.isPlaceholderData && pano?.firsatlar.length === 0 && denetim.kosul !== null && !ara,
+    ara,
+    aramaYap,
+    temizle,
+    aramaSonucu:
+      pano && !sorgu.isPlaceholderData && ara
+        ? t('crm:firsatlar.liste.aramaSonucu', { ara, sayi: sayi(pano.firsatlar.length) })
+        : null,
+    aramadaYok: !sorgu.isPlaceholderData && pano?.firsatlar.length === 0 && Boolean(ara),
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
@@ -163,7 +174,8 @@ export function useFirsatPanosu() {
       sorgu.isSuccess &&
       !sorgu.isPlaceholderData &&
       (pano?.firsatlar.length ?? 0) === 0 &&
-      denetim.kosul === null,
+      denetim.kosul === null &&
+      !ara,
     asamalar,
     /**
      * Bütün fırsatlar. Tablo ve liste görünümü bunu kullanır.

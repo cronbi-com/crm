@@ -23,7 +23,7 @@ export function BenzerKayitlar({
   return (
     <>
       <UyariKutusu
-        baslik={t('crm:yeniAday.benzerBaslik')}
+        baslik={t('crm:yeniKayit.benzerBaslik')}
         eylem={
           <IkincilDugme onClick={onay.yineDeKaydet} loading={onay.bekliyor}>
             {eylem}
@@ -31,7 +31,7 @@ export function BenzerKayitlar({
         }
       >
         <p className={stiller.cumle}>{aciklama}</p>
-        <ul className={stiller.gorevler} aria-label={t('crm:yeniAday.benzerBaslik')}>
+        <ul className={stiller.gorevler} aria-label={t('crm:yeniKayit.benzerBaslik')}>
           {onay.benzerler.map((kayit) => (
             <li key={`${kayit.kayit_turu}:${kayit.kayit_kodu}`} className={stiller.gorev}>
               <span className={stiller.gorevBasligi}>{kayit.ad}</span>
@@ -40,7 +40,7 @@ export function BenzerKayitlar({
                 to={kayitAdresi(kayit.kayit_turu, kayit.kayit_kodu)}
                 className={stiller.kayitBaglantisi}
               >
-                {t('crm:yeniAday.kaydiAcin', { ad: kayit.ad })}
+                {t('crm:yeniKayit.kaydiAcin', { ad: kayit.ad })}
               </Link>
             </li>
           ))}

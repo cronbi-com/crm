@@ -23,8 +23,27 @@ export interface VeriSutunu<T> {
   siralama?: SutunSiralamasi;
   /** Başlığın yanındaki eylem. Örneğin sütunun filtre düğmesi. */
   baslikEylemi?: ReactNode;
+  /**
+   * Hücrenin dış bağlantısı. Örneğin `tel:` ya da `mailto:`. `null` dönerse değer düz yazıdır.
+   * Telefon listesinde bağlantı satırın altında ayrı durur. Satırın kendi bağlantısına karışmaz.
+   */
+  baglanti?: (satir: T) => string | null;
   /** Telefonda satırın başlığı olur. Masaüstünde bağlantı hücresi olur. */
   birincil?: boolean;
+}
+
+/** Satırların seçimi. Seçimi liste sahibi tutar. Tablo ve satır listesi yalnız kutuları çizer. */
+export interface VeriSecimi<T> {
+  seciliMi: (satir: T) => boolean;
+  /** Satırın kutusunun adı. Ekran okuyucu okur. */
+  etiket: (satir: T) => string;
+  degistir: (satir: T, secili: boolean) => void;
+  /** Ekrandaki bütün satırları seçen kutu. Masaüstünde tablonun başlığındadır. */
+  hepsi: {
+    etiket: string;
+    durum: 'yok' | 'bazi' | 'hepsi';
+    degistir: (secili: boolean) => void;
+  };
 }
 
 /** Satır listesi ve tablo aynı modeli kullanır. */
@@ -34,6 +53,8 @@ export interface VeriModeli<T> {
   satirAnahtari: (satir: T) => string;
   /** Satırın açtığı adres. Adresi olmayan satır bağlantı olmaz. */
   satirBaglantisi?: (satir: T) => string | undefined;
+  /** Verilirse her satırın başında bir seçim kutusu durur. */
+  secim?: VeriSecimi<T>;
 }
 
 /** Her satır ayrı bir kayıttır. Satırın varsayılan AI eylemleri üçlü çubuktur. */

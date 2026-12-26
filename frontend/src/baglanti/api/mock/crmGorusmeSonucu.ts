@@ -12,7 +12,6 @@ import {
   durumYaz,
   hareketEkle,
   govdeOku,
-  listeSatirlari,
   sonrakiKod,
   suzulenAdaylar,
   takipCumlesi,
@@ -87,7 +86,7 @@ export const crmGorusmeSonucuIsleyicileri: HttpHandler[] = [
     if (b instanceof HttpResponse) return b;
     const a = gorunenAday(b, params.kod);
     if (!a) return HATALAR.kayitYok();
-    const liste = suzulenAdaylar(new URL(request.url).searchParams, listeSatirlari(b, 'aday'));
+    const liste = suzulenAdaylar(b, new URL(request.url).searchParams);
     if (liste instanceof HttpResponse) return liste;
     const sira = liste.findIndex((x) => x.kod === a.kod);
     return yanit({

@@ -10,7 +10,7 @@ Güvenlik:
 - Uç oturum istemez. Her haber, isteğin sırrını taşımalıdır. Kayıtta yalnız sırrın özeti durur.
 - Haberin içeriğine güvenilmez. Haber yalnız "takvimi yeniden oku" demektir. Veri Microsoft'tan okunur.
 
-Bu yol gerçek bir Microsoft hesabıyla hiç denenmedi. Kaynak: Microsoft Graph "change notifications" belgesi.
+Bu yol 26 Aralık 2026 günü gerçek bir hesapla denendi. Kaynak: Microsoft Graph "change notifications" belgesi.
 """
 
 import datetime

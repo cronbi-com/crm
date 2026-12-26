@@ -42,6 +42,8 @@ export type FormAdi =
   | 'urun'
   | 'kurum-duzenle'
   | 'kisi-duzenle'
+  | 'kurum'
+  | 'kisi'
   | 'ice-aktar-kayit'
   | 'aday-duzenle'
   | 'donusum-kurumsuz';
@@ -73,6 +75,21 @@ export type FormSemasi = {
   'x-en-az-biri'?: { alanlar: string[]; mesaj: string };
 };
 
+/** Satış temsilcisi alanı. Yalnız yönetim ekibinin formunda vardır. */
+function temsilciAlani(
+  temsilciler: readonly Secenek[],
+  sira: number,
+  yardim: string,
+): Record<string, Alan> {
+  if (temsilciler.length === 0) return {};
+  return {
+    sahip_kodu: {
+      ...secim('Satış temsilcisi', temsilciler, sira),
+      'x-arama': true,
+      'x-yardim': yardim,
+    },
+  };
+}
 export const ILETISIM_EKSIK = 'Telefon ya da e-posta yazın. Biri yeterli.';
 
 function secim(baslik: string, secenekler: readonly Secenek[], sira: number): Alan {
@@ -593,21 +610,30 @@ function temelSema(
           ...firsatOzel.properties,
         },
       };
-    case 'kurum-duzenle':
+    case 'kurum':
+    case 'kurum-duzenle': {
+      // Yeni kurumun formunda satış temsilcisi de vardır. Düzenleme formu temsilciyi değiştirmez.
+      const temsilci =
+        form === 'kurum' ? temsilciAlani(temsilciler, 4, 'Kurumla ilgilenecek kişiyi seçin.') : {};
       return {
         type: 'object',
-        required: ['ad', 'sektor', 'sehir', ...kurumOzel.required],
+        required: ['ad', 'sektor', 'sehir', ...Object.keys(temsilci), ...kurumOzel.required],
         properties: {
           ad: { type: 'string', title: 'Kurumun adı', minLength: 1, maxLength: 120, 'x-sira': 1 },
           sektor: { type: 'string', title: 'Sektör', minLength: 1, maxLength: 60, 'x-sira': 2 },
           sehir: { type: 'string', title: 'Şehir', minLength: 1, maxLength: 60, 'x-sira': 3 },
+          ...temsilci,
           ...kurumOzel.properties,
         },
       };
-    case 'kisi-duzenle':
+    }
+    case 'kisi':
+    case 'kisi-duzenle': {
+      const temsilci =
+        form === 'kisi' ? temsilciAlani(temsilciler, 6, 'Kişiyle ilgilenecek kişiyi seçin.') : {};
       return {
         type: 'object',
-        required: ['ad', ...kisiOzel.required],
+        required: ['ad', ...Object.keys(temsilci), ...kisiOzel.required],
         properties: {
           ad: { type: 'string', title: 'Ad ve soyad', minLength: 1, maxLength: 100, 'x-sira': 1 },
           unvan: { type: 'string', title: 'Kurumdaki görevi', maxLength: 100, 'x-sira': 2 },
@@ -627,9 +653,16 @@ function temelSema(
             maxLength: 120,
             'x-sira': 4,
           },
+          kurum_kodu: {
+            ...secim('Kurum', secenekler.kurumlar, 1.5),
+            'x-arama': true,
+            'x-yardim': 'Kişinin çalıştığı kurumu seçin. Kurum yoksa boş bırakın.',
+          },
+          ...temsilci,
           ...kisiOzel.properties,
         },
       };
+    }
     case 'gorev':
       return {
         type: 'object',

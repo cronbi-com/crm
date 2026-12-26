@@ -521,6 +521,9 @@ Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 | `SP Eposta Ayarlari` | E-posta gönderim ayarları. Her projenin bir kaydı vardır. Gizli anahtarlar şifreli durur. |
 | `SP Eposta Gonderimi` | Her e-posta gönderiminin durumu, projesi ve tekrar önleme anahtarı. |
 | `SP Eposta Taslagi` | Kullanıcının bir kayda yazdığı e-postanın taslağı. Taslağı yalnız yazan kullanıcı görür. |
+| `SP CRM Son Bakilan` | Kullanıcının açtığı son kayıtların türü ve kodu. Listeyi yalnız o kullanıcı görür. |
+| `SP CRM Kayitli Gorunum` | Bir listenin adıyla saklanan filtresi, sırası, sütunları ve görünümü. Kayıt bilgisi taşımaz. |
+| `SP CRM Toplu Islem` | Toplu işlemin seçimi, ilerlemesi ve kayıt başına sonucu. İşlemi yalnız başlatan kullanıcı görür. |
 | `SP Destek SLA` | Projenin önceliğe göre çözüm süresi. Her proje yalnız kendi kuralını okur. |
 | `SP CRM Bildirim` | Uygulama içi bildirim ve görev hatırlatması. |
 | `SP CRM Bildirim Tercihi` | Kullanıcının bir projede hangi bildirimi hangi yoldan aldığı. Bütün yollar kapalı başlar. |
@@ -663,6 +666,9 @@ Ayarlar da projeye aittir. Proje oturumdan gelir. Kullanıcı istekte proje gön
 | Posta kutusu, takvim ve kişi istemcisi | `SP Eposta Ayarlari` kaydındaki altı `Connected App` bağı | Kullanıcının bağlantısı kendi projesinin istemcisiyle kurulur. |
 | E-posta gönderimi | `SP Eposta Gonderimi`, `proje` alanı | Mailgun bildirimi yalnız imzasını doğrulayan projenin gönderimini değiştirir. |
 | E-posta taslağı | `SP Eposta Taslagi`, `proje` alanı | Taslak kullanıcının, projesinin ve kaydınındır. |
+| Son bakılan kayıtlar | `SP CRM Son Bakilan`, `proje` alanı | Liste kullanıcının ve oturumdaki projenindir. |
+| Kayıtlı görünümler | `SP CRM Kayitli Gorunum`, `proje` alanı | Kullanıcı kendi görünümlerini ve projesinin ekibe açık görünümlerini görür. |
+| Toplu işlemler | `SP CRM Toplu Islem`, `proje` alanı | İşlem kullanıcının ve oturumdaki projenindir. Arka plandaki iş aynı projede çalışır. |
 | Hazır yanıt | `HD Saved Reply` ya da `Helpdesk Canned Response`, `sp_proje` alanı | Her proje yalnız kendi hazır yanıtlarını görür, değiştirir ve siler. |
 | Çözüm süresi kuralı | `SP Destek SLA`, `proje` alanı | Her proje yalnız kendi kuralını okur. |
 | Abonelik | `SP CRM Abonelik`, proje başına bir kayıt | Plan, kullanıcı sınırı, dönem ve bitiş günü projenindir. |
@@ -1148,6 +1154,42 @@ Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/tes
 ### Arama, dışa aktarma ve içe aktarma
 
 - `GET /crm/ara?q=` adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama en az 2 harf ister.
+- Aranan alanlar listelerin arama kutusuyla aynıdır. Listede bulunan kayıt burada da bulunur. Teklif koduyla aranır.
+- Adı, kodu, e-postası ya da telefonu tam eşleşen kayıt en üsttedir. Sonra tür sırası, sonra ad sırası gelir.
+- `tur` yalnız o türü verir. `turler` alanı her türün sayısını taşır. Bu sayılar `tur` seçimine bağlı değildir.
+- Bir istek 30 kayıt verir. Sonraki kayıtlar `sayfa` ile istenir.
+- Arama önce dizinleri okur. Sonra yalnız istenen sayfanın kayıtlarını okur.
+- 50.000 adaylı denemede bir arama yaklaşık 500 ms sürdü. Ölçüm 26 Aralık 2026 Cumartesi günü yapıldı.
+
+#### Son bakılan kayıtlar
+
+- Ekran, kayıt sayfası açılınca `POST /crm/son-bakilanlar` isteğini gönderir. Gövde `kayit_turu` ve `kayit_kodu` taşır.
+- `GET /crm/son-bakilanlar` kullanıcının oturumdaki projede açtığı son 10 kaydı verir.
+- `SP CRM Son Bakilan` satırı yalnız kaydın türünü ve kodunu taşır. Ad ve açıklama her okumada kayıttan gelir.
+- Silinen kayıt ve kullanıcının artık göremediği kayıt bu yüzden listede yer almaz.
+- Backend kullanıcı başına 30 satır saklar. Eski satırları yeni satır yazılırken siler.
+- Frappe CRM kipinde bu tablo yoktur. O kipte tür ve kod kullanıcının tarayıcısında durur.
+
+#### Toplu işlem
+
+- `POST /crm/toplu-islemler` seçilen kayıtlarda aynı işi yapar. Adayda iş `devret` ya da `durum` olur. Fırsatta iş `asama` olur.
+- Backend her kaydı tekil işlemin koduyla değiştirir. Yetki, sürüm denetimi, geçmiş ve denetim kaydı aynıdır.
+- `kayitlar` en çok 100 kayıt taşır. Bu iş istek içinde biter.
+- `suzgec` listeye uyan bütün kayıtları seçer. `beklenen_sayi` listedeki sayıdan farklıysa yanıt 409 `secim-degisti` olur.
+- 100 kayıttan çok seçim `frappe.enqueue` ile `long` kuyruğunda işlenir. İşi kullanıcının isteği başlatır. Zamanlanmış iş yoktur.
+- `GET /crm/toplu-islemler/<kod>` ilerlemeyi, değişen sayıyı ve değişmeyen kayıtların nedenini verir.
+- İş 10 dakika ilerlemezse durumu `yarim` olur. O ana kadar değişen kayıtlar değişmiş kalır.
+- Randevu günü ve yeni telefon numarası topluca yazılmaz. Bu bilgiler her müşteride ayrıdır.
+- Yeni temsilci bütün iş için tek bildirim alır. Kayıt başına bildirim ve e-posta gitmez.
+- 50.000 adaylı denemede 100 adayın devri 9,3 saniye sürdü. 100 adayın durumu 4,4 saniyede değişti. Ölçüm 26 Aralık 2026 Cumartesi günü yapıldı.
+
+#### Kayıtlı görünümler
+
+- `/crm/kayitli-gorunumler` bir listenin arama, filtre, sıra, sütun ve görünüm seçimini adıyla saklar.
+- Kullanıcı bir listede en çok 20 görünüm saklar. Ad en çok 40 harftir ve listede tektir.
+- İşletme sahibi ve operasyon görünümü ekibe açar. Ekibe açık görünümü yalnız bu roller değiştirir ve siler.
+- Görünüm yetki vermez. Kullanıcı açtığı görünümde yine yalnız görebildiği kayıtları görür.
+- Frappe CRM kipinde görünümler tarayıcıda durur ve ekibe açılmaz. Toplu işlem o kipte yoktur.
 
 #### Dışa aktarma
 
@@ -1577,6 +1619,9 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `/crm/ekler` | `crm/ekler.py` | Dosya en çok 10 MB olur. Yalnız izinli uzantılar kabul edilir. |
 | `/crm/ozel-alanlar` | `crm/ozel_alan.py` | İşletme sahibi aday, fırsat, kurum ya da kişi formuna alan ekler, düzenler, kapatır ve açar. |
 | `PATCH /crm/kurumlar/{kod}` ve `PATCH /crm/kisiler/{kod}` | `crm/kayitlar.py` | Kurumun ve kişinin bilgileri ile özel alanları düzenleme formuyla değişir. |
+| `POST /crm/kisiler` ve `POST /crm/kurumlar` | `crm/kayit_ekleme.py` | Kişi ve kurum formla eklenir. Formların adı `kisi` ve `kurum` olur. Benzer kayıt varsa cevap 409 `mukerrer` olur. Onaylı istek `mukerrer_onayi` taşır. |
+| `POST /crm/mukerrer-denetimi` | `crm/kayit_ekleme.py` | Yeni kaydın benzerlerini arar. `kayit_turu` aday, kişi ya da kurum olur. Boşsa aday aranır. `aday_kodu` düzenlenen adaydır, yalnız değişen telefon ve e-posta aranır. |
+| `PATCH /crm/kisiler/{kod}` içinde `kurum_kodu` | `crm/kayitlar.py` | Kişinin kurumunu değiştirir. Alan gelmezse kurum aynı kalır. Boş gelirse kurum kalkar. |
 | `/crm/baglantilar` | `crm/baglanti.py` | Kullanıcı posta kutusunu ve takvimini bağlar, kaldırır ve eşitler. |
 | `/crm/kullanicilar` | `crm/yonetim.py` | İşletme sahibi rol değiştirir, hesap kapatır ve kullanıcı davet eder. |
 | `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. `ilk_gun` ve `son_gun` satırları güne göre süzer. |
@@ -2061,17 +2106,56 @@ Adımlar ve ölçülen süreler [docs/KURULUM-PRESS.md](docs/KURULUM-PRESS.md) d
 - Durum, aşama, kaynak ve kayıp nedeni eşlemesi masaüstünde değişir: kayıttaki `sp_kod` alanı yazılabilir.
 - Testler `crm/test_canli_kurulum.py` dosyasındadır.
 
+### Mükerrer kayıtlar ve birleştirme
+
+`GET crm/mukerrerler` aynı aday, aynı kişi ya da aynı kurum olabilecek kayıtları gruplar.
+
+| Tür | Kayıtları bağlayan bilgi |
+|---|---|
+| Aday | Aynı telefon, aynı e-posta ya da aynı ad ve aynı kurum |
+| Kişi | Aynı telefon ya da aynı e-posta |
+| Kurum | Aynı ad |
+
+- Telefonun yazılışı önemsizdir. `+90`, baştaki sıfır ve boşluk farkı kaydı ayırmaz.
+- 7 rakamdan kısa telefon eşleştirilmez.
+- Bir grupta en çok 10 kayıt gelir. `kayit_sayisi` gruptaki bütün kayıtları sayar.
+- `tur`, `sayfa` ve `sayfa_boyutu` isteğe bağlıdır.
+
+`GET crm/mukerrerler/karsilastir` iki kaydı yan yana verir. Bu uç hiçbir şey yazmaz.
+Yanıt farklı alanları, bağlı kayıtların sayısını ve iptal edilecek işleri taşır.
+
+`POST crm/birlestir` kaynak kaydı siler ve bağlı kayıtlarını hedefe taşır.
+`alanlar` hangi bilginin hangi kayıttan kalacağını söyler. Örnek: `{"telefon": "ADY-0002"}`.
+
+Birleştirme kuralları şunlardır:
+
+- Kullanıcı seçmezse kalan kaydın değeri kalır. O değer boşsa silinen kaydın değeri yazılır.
+- Fırsata dönüşen aday silinmez. İki aday da dönüştüyse istek 409 `donusmus-aday` alır.
+- "Aramayın" diyen müşterinin durumu her zaman kalır. Başka seçim 409 `secim-olmaz` alır.
+- Seçilmeyen durumun açtığı görev iptal edilir. Müşterinin randevusu iptal edilmez, taşınır.
+- Sorumluyu yalnız yönetim ekibi seçer.
+- Kayıt bu arada değiştiyse istek 409 `surum-eski` alır.
+- Denetim kaydı silinen kaydın kodunu yazar.
+- Birleştirme geri alınmaz.
+
+Not, görev, dosya, e-posta, randevu, randevu bağlantısı, taslak, bildirim, süre ve geçmiş taşınır.
+Kullanıcının kalan kayıtta taslağı varsa o taslak kalır. Silinen kaydın taslağı silinir.
+Frappe masasındaki eski atama ve paylaşım satırları da taşınır.
+
+50.012 adaylı ölçümde gruplar 0,3 ile 0,7 saniye arasında geldi. Karşılaştırma en çok 0,5 saniye sürdü.
+Bir birleştirme 0,5 ile 1,5 saniye arasında sürdü.
+
 ### Liste sayfaları ve arama
 
 Altı liste sayfa sayfa istenebilir. Listeler aday, fırsat, kişi, kurum, görev ve destek talebi listeleridir.
 
 | Uç | Listenin alanı | Aranan alanlar |
 |---|---|---|
-| `GET /crm/adaylar` | `adaylar` | `ad`, `kurum_adi` |
-| `GET /crm/firsatlar` | `firsatlar` | `ad`, `kurum_adi` |
-| `GET /crm/kisiler` | `kisiler` | `ad`, `kurum_adi` |
-| `GET /crm/kurumlar` | `kurumlar` | `ad`, `sehir` |
-| `GET /crm/gorevler` | `gorevler` | `baslik`, `kayit_adi` |
+| `GET /crm/adaylar` | `adaylar` | `ad`, `kurum_adi`, `eposta`, `telefon`, `kod` |
+| `GET /crm/firsatlar` | `firsatlar` | `ad`, `kurum_adi`, `kod` ve kişisinin adı, e-postası, telefonu |
+| `GET /crm/kisiler` | `kisiler` | `ad`, `kurum_adi`, `eposta`, `telefon`, `kod` |
+| `GET /crm/kurumlar` | `kurumlar` | `ad`, `sehir`, `kod` |
+| `GET /crm/gorevler` | `gorevler` | `baslik`, `kayit_adi`, `kod`, `kayit_kodu` ve bağlı kaydın e-postası, telefonu |
 | `GET /crm/destek/talepler` | `talepler` | `konu`, `musteri_adi`, `kod` |
 
 Üç sorgu değeri vardır. Üçü de isteğe bağlıdır.
@@ -2103,6 +2187,13 @@ Arama kuralı şudur:
 - Backend metnin başındaki ve sonundaki boşluğu atar. Boş metin arama yok demektir.
 - Backend büyük ve küçük harfi Türkçe kurala göre eşler. `KILIÇ` araması "Kılıç" adını bulur. `KİLİÇ` araması bulmaz.
 - Metin alanın içinde geçiyorsa kayıt bulunur.
+- Genel aramada aynı adı taşıyan kayıtların açıklamasında sorumlusu da yazar.
+- 20.012 adaylı ölçümde genel arama 270 ile 300 milisaniyeden 193 ile 224 milisaniyeye indi.
+- Telefon en az 3 rakamla aranır. Boşluk, ayraç, baştaki sıfır ve `+90` farkı sonucu değiştirmez.
+- Kayıt kodu en az 3 harfle aranır ve metinde rakam olmalıdır. Örneğin `frs-0006` fırsatı bulur.
+- Kurumun telefonu ve e-postası yoktur. Kurum bu yüzden telefonla bulunmaz.
+- Fırsat aramasında aşama sayıları da aramaya uyar. Özet uymaz.
+- `GET /crm/gruplar` isteği de `ara` alır. Pano sütunlarının sayısı böylece listeyle aynı olur.
 - Kullanıcı bir kurumu göremiyorsa o kurumun adı aramada bulunmaz.
 
 Sıra her istekte aynıdır. Her listede son ayırıcı kayıt kodudur. Böylece bir kayıt iki sayfada birden gelmez.
@@ -2459,7 +2550,7 @@ Kurallar `crm/menu_tercihi.py` dosyasındadır:
 - Başka bir uygulamanın kancası eksik sütun ya da eksik tablo hatası verirse uç 409 `kurulum-eksik` döner. Uç 500 dönmez. Sunucu yazıları geri alır ve ayrıntıyı Frappe'nin "Error Log" kaydına yazar.
 - Ölçülen durum şudur: `tradehub_core` kayıt eklenirken `User.tradehub_tenant` sütununu okur. Bu sütunu yalnız bir yama açar. Yama çalışmadıysa CRM yazması MariaDB 1054 hatası verir.
 - Önerilen düzeltme `tradehub_core` deposundadır. `seller` özel alanları ve `User.tradehub_tenant` alanı yalnız yamada değil, `after_migrate` adımında da açılmalıdır. Bu depo o düzeltmeyi yapmaz.
-- `CRM Partner` ve `CRM Network Leader` rollerinin kurumda silme izni yoktur. Bu rollerdeki kullanıcı kendi iki kurumunu birleştiremez. Ağ lideri ekibindeki üyenin kurumunu birleştirebilir.
+- `CRM Partner` ve `CRM Network Leader` rollerinin kurumda silme izni yoktur. Bu rollerdeki kullanıcı kendi iki kurumunu birleştiremez. Karşılaştırma ekranı bunu seçimden önce yazar. Ağ lideri ekibindeki üyenin kurumunu birleştirebilir.
 
 ## Yapay zekâ
 

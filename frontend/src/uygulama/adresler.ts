@@ -195,6 +195,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ornekYol: '/crm/kisiler',
   },
   {
+    kimlik: 'crm-kisi-yeni',
+    yol: '/crm/kisiler/yeni',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/kisiler/yeni',
+  },
+  {
     kimlik: 'crm-kisi-ice-aktar',
     yol: '/crm/kisiler/ice-aktar',
     ozellik: 'crm',
@@ -214,6 +221,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'crm',
     bolum: 'ortak',
     ornekYol: '/crm/kurumlar',
+  },
+  {
+    kimlik: 'crm-kurum-yeni',
+    yol: '/crm/kurumlar/yeni',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/kurumlar/yeni',
   },
   {
     kimlik: 'crm-kurum-ice-aktar',

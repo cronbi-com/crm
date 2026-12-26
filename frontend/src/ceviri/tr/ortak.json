@@ -21,6 +21,7 @@
     "destekGrubu": "Müşteri desteği",
     "satisAyarGrubu": "Satış ayarları",
     "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış",
+    "kayitAra": "Kayıt arayın",
     "okunmamisSekme": "{{etiket}}, {{sayi}} okunmamış bildirim"
   },
   "altMenu": {

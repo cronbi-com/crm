@@ -303,6 +303,7 @@ describe('CRM örnek API: kişinin düzenleme formu ve özel alanları', () => {
     unvan: 'Satın alma müdürü',
     telefon: '+90 555 000 02 01',
     eposta: 'kisi01@ornek.test',
+    kurum_kodu: 'KRM-0001',
   };
 
   it('kişi formu temel alanları ve kişinin özel alanlarını taşır', async () => {
@@ -310,7 +311,14 @@ describe('CRM örnek API: kişinin düzenleme formu ve özel alanları', () => {
     ornekRolSec('ortak');
     const s = await sema('kisi-duzenle');
     expect(s.required).toEqual(['ad']);
-    expect(Object.keys(s.properties)).toEqual(['ad', 'unvan', 'telefon', 'eposta', 'dogum_gunu']);
+    expect(Object.keys(s.properties)).toEqual([
+      'ad',
+      'unvan',
+      'telefon',
+      'eposta',
+      'kurum_kodu',
+      'dogum_gunu',
+    ]);
     const k = await kisi('KSI-0001');
     expect(k?.form_degerleri).toEqual(KISI);
     expect(k).toMatchObject({ surum: '1', ozel_alanlar: [] });
@@ -332,7 +340,12 @@ describe('CRM örnek API: kişinin düzenleme formu ve özel alanları', () => {
       eposta: null,
       surum: '2',
       ozel_alanlar: [{ anahtar: 'dogum_gunu', etiket: 'Doğum günü', deger: '8 Mayıs 1990 Salı' }],
-      form_degerleri: { ad: 'Selin Akın Yılmaz', unvan: 'Genel müdür', dogum_gunu: '1990-05-08' },
+      form_degerleri: {
+        ad: 'Selin Akın Yılmaz',
+        unvan: 'Genel müdür',
+        kurum_kodu: 'KRM-0001',
+        dogum_gunu: '1990-05-08',
+      },
     });
     const satirlar = await csv('kisi');
     expect(satirlar[0]).toBe('Kod;Ad;Unvan;Kurum;Telefon;E-posta;Doğum günü');
