@@ -1011,6 +1011,15 @@ function temelSema(
           },
           firma_telefonu: { type: 'string', title: 'Firma telefonu', 'x-sira': 14, maxLength: 40 },
           firma_sitesi: { type: 'string', title: 'Firma sitesi', 'x-sira': 15, format: 'uri' },
+          posta_sunuculari: {
+            type: 'string',
+            format: 'cok-satir',
+            title: 'Şirket posta sunucuları',
+            maxLength: 2000,
+            'x-yardim':
+              'Her satıra bir alan adı ve posta sunucusu yazın. Örneğin: ornek.com = mail.ornek.com',
+            'x-sira': 15.5,
+          },
           teklif_kosullari: {
             type: 'string',
             format: 'cok-satir',
