@@ -521,9 +521,10 @@ test.describe('Gezinme sırası', () => {
     }) => {
       await dashboardAc(page, rol);
       const sekmeler = page.locator('nav[data-kabuk-cubugu="alt"]').locator('a, button');
-      await expect(sekmeler).toHaveText(['Bugün', 'Adaylar', '', 'Fırsatlar', 'Daha fazla']);
-      // Ortadaki düğme hızlı kayıttır. Adı simgenin etiketindedir.
-      await sekmeler.nth(4).click();
+      // Ortadaki düğme hızlı kayıttır. Adı simgenin etiketindedir. Yalnız kayıt yazabilen rol görür.
+      const orta = rol === 'muhasebe' ? [] : [''];
+      await expect(sekmeler).toHaveText(['Bugün', 'Adaylar', ...orta, 'Fırsatlar', 'Daha fazla']);
+      await sekmeler.last().click();
       const liste = page.getByRole('dialog').getByRole('link');
       await expect(liste.first()).toHaveText('Genel özet');
       await page.keyboard.press('Escape');
