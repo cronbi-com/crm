@@ -1067,11 +1067,11 @@ def kuyrugu_isle(kullanici: str) -> int:
 
 
 def bekleyenleri_isle(tur: str, belge_adi: str) -> int:
-    """Kaydın sırada bekleyen gönderimlerinin sonucunu işler. Kaydın sayfası açılınca çalışır."""
+    """Kaydın sırada bekleyen gönderimlerinin sonucunu işler. Kaydın ya da destek talebinin sayfası açılınca çalışır."""
     # İç tablo. Çağıran, kaydı görme kuralından geçirmiştir.
     adlar = frappe.get_all(
         GONDERIM_TABLOSU,
-        filters={"belge_adi": belge_adi, "belge_turu": TABLOLAR[tur], "durum": "kuyrukta"},
+        filters={"belge_adi": belge_adi, "belge_turu": "HD Ticket" if tur == "talep" else TABLOLAR[tur], "durum": "kuyrukta"},
         order_by="creation asc",
         pluck="name",
         limit=20,

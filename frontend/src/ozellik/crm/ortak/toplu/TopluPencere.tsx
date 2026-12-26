@@ -43,7 +43,7 @@ const BOS: Deger = { cevaplar: {} };
 const RANDEVU = 'planlandi';
 
 /**
- * Toplu işlemin penceresi. Kullanıcı yeni temsilciyi, durumu, aşamayı ya da günü seçer.
+ * Toplu işlemin penceresi. Kullanıcı yeni temsilciyi, sorumluyu, durumu, aşamayı ya da günü seçer.
  * Pencere kaç kaydın değişeceğini ve işlemin geri alınmadığını onaydan önce yazar.
  */
 export default function TopluPencere({
@@ -51,17 +51,21 @@ export default function TopluPencere({
   kapat,
   secim,
   denetim,
+  talepSorumlulari,
 }: {
   islem: TopluIslemAdi | null;
   kapat: () => void;
   secim: TopluSecim;
   denetim: ListeDenetimi;
+  /** Talebin atanabildiği kişiler. Tekil atamadaki listedir. */
+  talepSorumlulari: readonly { kod: string; ad: string }[];
 }) {
   const { t } = useTranslation();
   const [sonIslem, setSonIslem] = useState(islem);
   const [deger, setDeger] = useState<Deger>(BOS);
   const baslat = useTopluBaslat();
-  const sorumlular = useSorumlularSorgusu(islem === 'devret');
+  const talep = secim.tur === 'talep';
+  const sorumlular = useSorumlularSorgusu(islem === 'devret' && !talep);
   const katalog = useDurumKatalogu(islem === 'durum');
   if (islem !== null && islem !== sonIslem) {
     setSonIslem(islem);
@@ -138,11 +142,11 @@ export default function TopluPencere({
       <div className={stiller.form}>
         {gosterilen === 'devret' ? (
           <MarkaliSecim
-            etiket={t('crm:topluIslem.temsilci')}
+            etiket={talep ? t('crm:topluIslem.yeniSorumlu') : t('crm:topluIslem.temsilci')}
             showSearch
             optionFilterProp="label"
             value={deger.sahip}
-            options={secenek(sorumlular.data ?? [])}
+            options={secenek(talep ? talepSorumlulari : (sorumlular.data ?? []))}
             onChange={(sahip) => setDeger({ ...deger, sahip })}
           />
         ) : null}

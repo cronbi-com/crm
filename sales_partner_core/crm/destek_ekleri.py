@@ -64,20 +64,24 @@ def yanita_bagla(iletisim_adi: str, secilen: list) -> list[str]:
     return adlar
 
 
-def mailgun_dosyalari(iletisim_adi: str | None) -> list[tuple]:
-    """Yanıtın dosyaları, Mailgun isteğinin beklediği biçimde."""
+def yanitin_dosyalari(iletisim_adi: str | None) -> list[str]:
+    """Yanıta bağlı `File` kayıtlarının adları. Yanıt yeniden gönderilirken aynı dosyalar gider."""
     if not iletisim_adi:
         return []
-    # Arka plan işi: gönderim kaydının kendi yanıtına bağlı dosyalar okunur.
-    adlar = frappe.get_all(
+    # Sistem işi: gönderim kaydının kendi yanıtına bağlı dosyalar okunur.
+    return frappe.get_all(
         "File",
         filters={"attached_to_doctype": "Communication", "attached_to_name": iletisim_adi},
         pluck="name",
         order_by="creation asc, name asc",
         limit=EN_COK,
     )
+
+
+def mailgun_dosyalari(iletisim_adi: str | None) -> list[tuple]:
+    """Yanıtın dosyaları, Mailgun isteğinin beklediği biçimde."""
     dosyalar = []
-    for ad in adlar:
+    for ad in yanitin_dosyalari(iletisim_adi):
         belge = frappe.get_doc("File", ad)
         icerik = belge.get_content()
         ham = icerik if isinstance(icerik, bytes) else icerik.encode("utf-8")

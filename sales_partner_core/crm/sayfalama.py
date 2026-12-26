@@ -86,6 +86,8 @@ ARANAN_ALANLAR = {
     "kisi": ("ad", "kurum_adi", "eposta"),
     "kurum": ("ad", "sehir"),
     "gorev": ("baslik", "kayit_adi", "iletisim_epostasi"),
+    # Talebin kodu harfle de aranır. Telefon satırda yoktur, `destek.talep_listesi` ekler.
+    "talep": ("konu", "musteri_adi", "musteri_eposta", "kod"),
 }
 KOD_ALANLARI = ("kod", "kayit_kodu")
 TELEFON_ALANLARI = ("telefon", "iletisim_telefonu")

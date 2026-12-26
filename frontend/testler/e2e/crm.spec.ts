@@ -2353,7 +2353,11 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
       page.getByText('Hazır yanıt kutuya yazıldı. Göndermeden önce okuyun.'),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Müşteriye gönderin' }).click();
-    await expect(page.getByText('Yanıtı gönderdiniz. Talep yanıtlandı oldu.')).toBeVisible();
+    await expect(
+      page.getByText(
+        'Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Yanıtlandı” oldu.',
+      ),
+    ).toBeVisible();
     await expect(page.getByText('Sıra müşteride. Müşterinin yanıtı bekleniyor.')).toBeVisible();
     await expect(
       yazisma.getByText(

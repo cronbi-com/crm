@@ -100,4 +100,58 @@ describe('CRM örnek API: toplu işlem', () => {
     const kapali = await api.POST('/crm/toplu-islemler/{kod}/kapat', { params: { path: { kod } } });
     expect(kapali.data?.islemler).toEqual([]);
   });
+
+  const talebi = (kod: string) => {
+    const t = crmDeposu().talepler.find((x) => x.kod === kod);
+    if (!t) throw new Error('örnek talep yok');
+    return t;
+  };
+  const ata = (kayitlar: { kod: string; surum: string }[], sahip_kodu = HEDEF) =>
+    baslat({ kayit_turu: 'talep', islem: 'devret', degerler: { sahip_kodu }, kayitlar });
+
+  it('talepleri başka sorumluya verir, değişmeyeni nedeniyle söyler ve tek bildirim yazar', async () => {
+    ornekRolSec('sahip');
+    const [a, eski, onda] = [talebi('TLP-0001'), talebi('TLP-0002'), talebi('TLP-0003')];
+    onda.sorumlu_kodu = HEDEF;
+    const bildirimler = () =>
+      crmDeposu().bildirimler.filter((x) => x.alici === HEDEF && x.tur === 'talep').length;
+    const once = bildirimler();
+    const { data } = await ata([
+      { kod: a.kod, surum: a.surum },
+      { kod: eski.kod, surum: 'eski' },
+      { kod: onda.kod, surum: onda.surum },
+      { kod: 'TLP-9999', surum: '1' },
+    ]);
+    expect(data).toMatchObject({ kayit_turu: 'talep', durum: 'bitti', yapilan: 1, degismeyen: 3 });
+    expect(data?.degismeyenler).toEqual([
+      expect.objectContaining({ kod: eski.kod, ad: eski.konu }),
+      { kod: onda.kod, ad: onda.konu, neden: 'Talep zaten bu kişide.' },
+      { kod: 'TLP-9999', ad: null, neden: expect.stringContaining('bulunamadı') as string },
+    ]);
+    expect(talebi('TLP-0001').sorumlu_kodu).toBe(HEDEF);
+    expect(talebi('TLP-0002').sorumlu_kodu).toBe(eski.sorumlu_kodu);
+    expect(bildirimler()).toBe(once + 1);
+  });
+
+  it('talepleri süzgeçle seçer, atayamayan kullanıcıyı ve bilinmeyen kişiyi reddeder', async () => {
+    ornekRolSec('sahip');
+    const suzgecle = (beklenen_sayi: number) =>
+      baslat({
+        kayit_turu: 'talep',
+        islem: 'devret',
+        degerler: { sahip_kodu: HEDEF },
+        suzgec: { kapsam: 'atanmamis' },
+        beklenen_sayi,
+      });
+    await expect(suzgecle(99)).rejects.toMatchObject({ kod: 'secim-degisti' });
+    const sayi = crmDeposu().talepler.filter((t) => t.sorumlu_kodu === null).length;
+    expect((await suzgecle(sayi)).data).toMatchObject({ toplam: sayi, yapilan: sayi });
+    const t = talebi('TLP-0001');
+    await expect(ata([{ kod: t.kod, surum: t.surum }], 'yok')).rejects.toMatchObject({
+      durum: 400,
+    });
+    ornekRolSec('ortak');
+    await expect(ata([{ kod: t.kod, surum: t.surum }])).rejects.toMatchObject({ durum: 403 });
+    expect(talebi('TLP-0001').sorumlu_kodu).not.toBe(HEDEF);
+  });
 });

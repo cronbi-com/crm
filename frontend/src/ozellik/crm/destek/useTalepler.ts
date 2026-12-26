@@ -115,6 +115,8 @@ export function useTalepler() {
         ]
       : [],
     kartlar,
+    /** Taleplerin topluca atanabildiği kişiler. Kullanıcının atama yetkisi yoksa liste boştur. */
+    sorumlular: veri?.sorumlular ?? [],
     sonucCumlesi: t('crm:destek.sonuc', { sayi: sayi(kartlar.length) }),
     bos: veri !== undefined && !sorgu.isPlaceholderData && kartlar.length === 0,
     /** Pano sütunları. Sütunu ve sayıyı sunucu verir. Kart kendi durumunun sütununda durur. */

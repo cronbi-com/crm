@@ -29,7 +29,7 @@ LISTELER = {
     "kisi": ("crm/kisiler", "kisiler", "kişi", "kişinin", ("ad", "kurum_adi", "eposta")),
     "kurum": ("crm/kurumlar", "kurumlar", "kurum", "kurumun", ("ad", "sehir")),
     "gorev": ("crm/gorevler", "gorevler", "görev", "görevin", ("baslik", "kayit_adi")),
-    "talep": ("crm/destek/talepler", "talepler", "talep", "talebin", ("konu", "musteri_adi", "kod")),
+    "talep": ("crm/destek/talepler", "talepler", "talep", "talebin", ("konu", "musteri_adi", "musteri_eposta", "kod")),
 }
 SAYFA_ALANLARI = ["cumle", "gorunen", "sayfa", "sayfa_boyutu", "sayfa_sayisi", "toplam"]
 GECERSIZ_SAYFA = {"kod": "sayfa-gecersiz", "mesaj": "Sayfa 1 ya da daha büyük bir tam sayı olmalı."}
@@ -277,6 +277,11 @@ class TestSayfalar(ListeTesti):
         # Yönetim ekibinin üç rolü aynı sayfayı ve toplamı alır.
         for liste in LISTELER:
             sayfalar = [self.sayfa(k, liste, 2, 4) for k in (SAHIP, MUHASEBE, OPERASYON)]
+            if liste == "talep":
+                # Muhasebe talep atayamaz. Bu yüzden atanabilecek kişilerin listesi ona boş gelir.
+                kisiler = [s.pop("sorumlular") for s in sayfalar]
+                self.assertTrue(kisiler[0])
+                self.assertEqual(kisiler, [kisiler[0], [], kisiler[0]])
             self.assertEqual(sayfalar[0], sayfalar[1], liste)
             self.assertEqual(sayfalar[0], sayfalar[2], liste)
 

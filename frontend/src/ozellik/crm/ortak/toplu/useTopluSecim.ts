@@ -37,6 +37,7 @@ export function useTopluSecim<K extends SecilenKayit>({
   gorunum,
   kartlar,
   toplam,
+  etkin = true,
 }: {
   tur: TopluTur;
   denetim: ListeDenetimi;
@@ -45,6 +46,8 @@ export function useTopluSecim<K extends SecilenKayit>({
   kartlar: readonly K[];
   /** Listeye uyan kayıt sayısı. */
   toplam: number | null;
+  /** Kullanıcının bu listede yapabileceği toplu iş yoksa yanlıştır. O zaman kutu çizilmez. */
+  etkin?: boolean;
 }) {
   const { t } = useTranslation();
   const izin = useIzinler();
@@ -68,7 +71,7 @@ export function useTopluSecim<K extends SecilenKayit>({
 
   // Frappe CRM kipinde toplu işlemin karşılığı yoktur. Orada kutu çizilmez.
   // Kullanıcının yapabileceği işlem yoksa da kutu çizilmez.
-  const islemler = topluIslemler(tur, izin, denetim.baglam.durum);
+  const islemler = etkin ? topluIslemler(tur, izin, denetim.baglam.durum) : [];
   // Görev listesinin kendi kutuları görevi bitirir. İkinci kutu karışırdı, seçim tablodadır.
   const kartta = tur === 'aday' || tur === 'kisi' || tur === 'kurum';
   const acilir =

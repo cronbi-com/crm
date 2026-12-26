@@ -44,11 +44,21 @@ export const NEDENLER = {
   },
 } as const;
 
+/** Destek yanıtında sonraki adım farklıdır: kullanıcı yeni e-posta hazırlamaz, talebe yeni yanıt yazar. */
+const DESTEK_ADIMLARI: Partial<Record<Durum | HataNedeni, string>> = {
+  kuyrukta: 'Bu sayfadan çıkabilirsiniz. Sonuç, bu yanıtın altında da yazar.',
+  adres: 'Müşteriyi arayın ve e-posta adresini doğrulayın. Adres doğruysa yeniden gönderin.',
+  belirsiz: 'Müşteriye yanıtın gelip gelmediğini sorun. Gelmediyse yeni bir yanıt yazın.',
+};
+export const TALEP_KAPALI = 'Önce talebi yeniden açın. Sonra yanıtı yeniden gönderin.';
+
 export const gittiMi = (g: EpostaGonderimKaydi) => g.durum === 'gonderildi' || g.durum === 'teslim';
 
 export function gonderimYaniti(
   g: EpostaGonderimKaydi,
   eposta: EpostaDurumu,
+  /** Yalnız destek yanıtında verilir. Kapalı talebin yanıtı yeniden gönderilmez. */
+  talepKapali = false,
 ): Sema<'CrmEpostaGonderimi'> {
   const hata = g.durum === 'hata' ? NEDENLER[g.neden ?? 'kuyruk'] : null;
   const teslimBeklenir = g.durum === 'gonderildi' && eposta.webhookAnahtariVar;
@@ -61,14 +71,18 @@ export function gonderimYaniti(
       ? TESLIM_BEKLENIR
       : 'E-postanın müşteriye ulaşıp ulaşmadığını bilmiyoruz. Yanıt gelmezse müşteriyi arayın.';
   }
+  if (g.tur === 'destek') {
+    adim = DESTEK_ADIMLARI[g.durum === 'hata' ? (g.neden ?? 'kuyruk') : g.durum] ?? adim;
+  }
+  const kapaliHata = talepKapali && hata?.yeniden === true;
   return {
     kod: g.kod,
     durum: g.durum,
     durum_adi: DURUM_ADLARI[g.durum],
     cumle: hata?.cumle ?? CUMLELER[g.durum],
     neden: hata?.neden ?? null,
-    sonraki_adim: adim,
-    yeniden_gonderilebilir: hata?.yeniden ?? false,
+    sonraki_adim: kapaliHata ? TALEP_KAPALI : adim,
+    yeniden_gonderilebilir: (hata?.yeniden ?? false) && !kapaliHata,
     bekliyor: g.durum === 'kuyrukta' || teslimBeklenir,
     alici_adresi: g.alici_adresi ?? '',
     zaman: g.zaman,

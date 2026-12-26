@@ -193,6 +193,6 @@ class TestTopluOtekiListeler(DevirTesti):
 
     def test_listede_olmayan_islem_reddedilir(self):
         k = self.liste(ORTAK, "kisi")[0]
-        for tur, islem in (("kisi", "durum"), ("kurum", "asama"), ("gorev", "durum"), ("talep", "devret")):
+        for tur, islem in (("kisi", "durum"), ("kurum", "asama"), ("gorev", "durum"), ("talep", "durum"), ("urun", "devret")):
             self.assertEqual(self.hata(self.istek(SAHIP, "POST", YOL, self.toplu(tur, islem, [k])))[:2], [400, "islem-gecersiz"])
         self.assertEqual(set(toplu_islem.ISLEMLER), set(toplu_islem.KAYIT_TABLOLARI))
