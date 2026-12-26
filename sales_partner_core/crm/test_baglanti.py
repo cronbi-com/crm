@@ -1071,6 +1071,15 @@ class TestMicrosoftHaberi(MicrosoftTesti):
             takvim_bildirimi.aboneligi_sagla(ORTAK)
         self.assertEqual(self.istekler, [])
 
+    def test_sinirdan_fazla_haber_429_alir_ve_hicbir_is_acilmaz(self):
+        with (
+            patch.object(frappe.cache, "incrby", return_value=takvim_bildirimi.UC_SINIRI + 1),
+            patch.object(takvim_bildirimi, "haberleri_al") as isle,
+        ):
+            durum, govde, _ = sinama.cagir("POST", takvim_bildirimi.YOL, {"value": []})
+        self.assertEqual((durum, govde["kod"]), (429, "cok-istek"))
+        isle.assert_not_called()
+
     def test_adres_dogrulamasi_degeri_duz_yazi_verir(self):
         frappe.set_user("Guest")
         durum, govde, basliklar = sinama.cagir("POST", takvim_bildirimi.YOL, sorgu={"validationToken": "Validation: <b>1</b>"})
