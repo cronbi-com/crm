@@ -13,7 +13,8 @@
   "adres",
   "acik_anahtar",
   "gizli",
-  "oturum_ozeti"
+  "oturum_ozeti",
+  "parola_izi"
  ],
  "fields": [
   {
@@ -66,11 +67,19 @@
    "length": 64,
    "read_only": 1,
    "description": "Kullanıcı bu oturumu kapatınca cihaz silinir."
+  },
+  {
+   "fieldname": "parola_izi",
+   "fieldtype": "Data",
+   "label": "Parolanın izi",
+   "length": 64,
+   "read_only": 1,
+   "description": "Parola değişince iz tutmaz ve bu cihaza bildirim gitmez."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-26 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Anlik Cihaz",

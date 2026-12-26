@@ -13,7 +13,7 @@ import requests
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils.password import get_decrypted_password
+from frappe.utils.password import get_decrypted_password, update_password
 
 from sales_partner_core import sinama
 from sales_partner_core.crm import anlik_bildirim as anlik
@@ -154,16 +154,49 @@ class TestCihaz(AnlikTesti):
             self.ac(ORTAK, APPLE)
             self.istek(ORTAK, "POST", f"{KOK}/cihazlar", self.govde(GOOGLE), beklenen=409)
 
+    def oturumu_kapat(self, sid: str) -> None:
+        """Kancayı Frappe'nin yaptığı sırayla çalıştırır: önce kanca, sonra oturumun silinmesi, sonra kesinleşen işlem."""
+        eski = frappe.session.sid
+        try:
+            frappe.session.sid = sid
+            with patch.object(frappe.db, "after_commit") as sirala, patch.object(anlik, "_kesinlestir"):
+                anlik.oturum_kapandi()
+                for cagri in sirala.add.call_args_list:
+                    cagri.args[0]()
+        finally:
+            frappe.session.sid = eski
+
+    def test_yonetici_baska_hesabi_kapatinca_kendi_cihazi_kalir(self):
+        kod = self.ac(LIDER)
+        frappe.db.set_value(anlik.TABLO, kod, "oturum_ozeti", anlik._ozet("yonetici-oturumu"))
+        frappe.db.sql("insert into `tabSessions` (user, sid, lastupdate) values (%s, 'yonetici-oturumu', now())", (LIDER,))
+        # Frappe kancayı yöneticinin oturumunda çağırır. Yöneticinin oturumu kapanmaz.
+        self.oturumu_kapat("yonetici-oturumu")
+        self.assertTrue(frappe.db.exists(anlik.TABLO, kod))
+
+    def test_kapatilan_hesabin_cihazlari_silinir(self):
+        kod, oteki = self.ac(ORTAK, APPLE), self.ac(LIDER, GOOGLE)
+        anlik.hesap_kapandi(ORTAK)
+        self.assertEqual(frappe.get_all(anlik.TABLO, pluck="name"), [oteki])
+        self.assertNotEqual(kod, oteki)
+
+    def test_parola_degisince_eski_cihaza_bildirim_gitmez(self):
+        self.ac(ORTAK)
+        update_password(ORTAK, "yalniz-bu-testin-parolasi-1")
+        with patch.object(anlik.requests, "post") as post:
+            self.assertEqual(anlik.gonder(self.bildirim()), {"silindi": 1})
+        post.assert_not_called()
+        self.assertEqual(frappe.db.count(anlik.TABLO), 0)
+        # Kullanıcı yeni parolasıyla CRM'i açınca cihaz yeniden kaydolur.
+        self.ac(ORTAK)
+        with patch.object(anlik.requests, "post", return_value=Yanit(201)):
+            self.assertEqual(anlik.gonder(self.bildirim()), {"gonderildi": 1})
+
     def test_cikis_yalniz_o_oturumun_cihazini_siler(self):
         a, b = self.ac(ORTAK, APPLE), self.ac(ORTAK, GOOGLE)
         frappe.db.set_value(anlik.TABLO, a, "oturum_ozeti", anlik._ozet("oturum-a"))
         frappe.db.set_value(anlik.TABLO, b, "oturum_ozeti", anlik._ozet("oturum-b"))
-        eski = frappe.session.sid
-        try:
-            frappe.session.sid = "oturum-a"
-            anlik.oturum_kapandi()
-        finally:
-            frappe.session.sid = eski
+        self.oturumu_kapat("oturum-a")
         self.assertEqual(frappe.get_all(anlik.TABLO, pluck="name"), [b])
         self.assertIn("sales_partner_core.crm.anlik_bildirim.oturum_kapandi", frappe.get_hooks("on_logout"))
 

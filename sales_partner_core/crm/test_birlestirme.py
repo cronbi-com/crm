@@ -306,6 +306,19 @@ class TestKisiVeKurum(AyarYalitimTesti):
         self.assertEqual([kalan["kurum"]["ad"], kalan["kurum"]["sehir"]], [kaynak["ad"], kaynak["sehir"]])
         self.assertEqual(sorted(k["kod"] for k in kalan["kisiler"]), ["KSI-0006", "KSI-0011"])
 
+    def test_gorunmeyen_kisi_de_kalan_kuruma_tasinir_ve_sayisi_soylenmez(self):
+        eski, yeni = (frappe.db.get_value("CRM Organization", {"sp_kod": k}, "name") for k in ("KRM-0009", "KRM-0005"))
+        gorunen = frappe.db.count("Contact", {"company_name": eski, "sp_kod": ("is", "set")})
+        baska = frappe.get_doc({"doctype": "Contact", "first_name": "Görünmeyen Kişi"}).insert(ignore_permissions=True)
+        # Kişinin sorumlusunun bu projede profili yoktur.
+        frappe.db.set_value("Contact", baska.name, {"company_name": eski, "sp_sahip": "Guest"})
+        iki = {"kayit_turu": "kurum", "bir": "KRM-0009", "iki": "KRM-0005"}
+        baglilar = {x["ad"]: x["sayi"] for x in self.al(LIDER, KARSILASTIR, iki)["kayitlar"][0]["baglilar"]}
+        self.assertEqual(baglilar.get("kisi", 0), gorunen)
+        self.birlestir({"kayit_turu": "kurum", "kaynak_kodu": "KRM-0009", "hedef_kodu": "KRM-0005"})
+        self.assertEqual(frappe.db.get_value("Contact", baska.name, "company_name"), yeni)
+        self.assertFalse(frappe.db.exists("Contact", {"company_name": eski}))
+
     def test_kurum_silme_izni_olmayan_kullanici_nedeni_secimden_once_okur(self):
         iki = {"kayit_turu": "kurum", "bir": "KRM-0005", "iki": "KRM-0009"}
         self.assertIsNone(self.al(SAHIP, KARSILASTIR, iki)["engel"])

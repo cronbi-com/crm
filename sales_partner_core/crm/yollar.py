@@ -413,7 +413,7 @@ def microsoft_bildirimi() -> Response:
         yanit = Response(metin or "", status=200 if metin else 400, content_type="text/plain; charset=utf-8")
         yanit.headers["X-Content-Type-Options"] = "nosniff"
     else:
-        takvim_bildirimi.haberleri_al(_govde())
+        _calistir(lambda: takvim_bildirimi.sayacla(lambda: takvim_bildirimi.haberleri_al(_govde())))
         yanit = Response(status=202)
     acik_basliklari_ekle(yanit)
     return yanit

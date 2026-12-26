@@ -35,6 +35,7 @@ ISTEK_SINIRI = 100
 OBEK = 20
 # Bu süre boyunca ilerlemeyen iş yarıda kalmış sayılır. Örneğin sunucu yeniden başlamıştır.
 SESSIZLIK_DAKIKASI = 10
+ALANLAR = ["kod", "kayit_turu", "islem", "durum", "istek", "toplam", "islenen", "yapilan", "degismeyenler", "modified"]
 IS_SURESI = 6 * 3600
 GOSTERILEN_DEGISMEYEN = 100
 ISLEMLER = {"aday": ("devret", "durum"), "firsat": ("asama",)}
@@ -137,10 +138,13 @@ def baslat(b: Baglam, govde) -> dict:
     secim = _isaretlenenler(govde) if "kayitlar" in govde else _suzulenler(b, tur, govde)
     # Satır kilitlenir: aynı kullanıcı iki sekmeden aynı anda iki iş başlatamaz.
     frappe.db.get_value("User", b.kullanici, "name", for_update=True)
-    if any(is_gorunumu(s)["durum"] in (SIRADA, SURUYOR) for s in _satirlar(b)):
+    # Veritabanı bir istekte hep ilk okumadaki görüntüyü verir. Kilitli okuma öteki sekmenin yeni yazdığı işi de görür.
+    onceki = frappe.db.get_values(TABLO, {"kullanici": b.kullanici}, ALANLAR, as_dict=True, for_update=True)
+    if any(is_gorunumu(s)["durum"] in (SIRADA, SURUYOR) for s in onceki):
         raise ApiHatasi(409, "is-suruyor", "Önceki toplu işlem sürüyor. Bitince yeniden deneyin.")
     # Biten eski işlerin sonucu artık gerekmez. Ne yapıldığı denetim kaydında durur.
-    frappe.db.delete(TABLO, {"kullanici": b.kullanici})
+    if onceki:
+        frappe.db.delete(TABLO, {"name": ("in", [s.kod for s in onceki])})
     belge = frappe.get_doc(
         {
             "doctype": TABLO,
@@ -165,7 +169,7 @@ def baslat(b: Baglam, govde) -> dict:
             timeout=IS_SURESI,
             kod=belge.kod,
             enqueue_after_commit=True,
-            job_id=f"sp-crm-toplu::{belge.kod}",
+            job_id=_kuyruk_kimligi(belge.kod),
             deduplicate=True,
         )
     return ayrinti(b, belge.kod)
@@ -300,15 +304,31 @@ def _satirlar(b: Baglam, **suzgec) -> list:
     return frappe.get_all(
         TABLO,
         filters={"kullanici": b.kullanici, "proje": b.proje or "", **suzgec},
-        fields=["kod", "kayit_turu", "islem", "durum", "istek", "toplam", "islenen", "yapilan", "degismeyenler", "modified"],
+        fields=ALANLAR,
         order_by="creation desc",
         limit=20,
     )
 
 
+def _kuyruk_kimligi(kod: str) -> str:
+    return f"sp-crm-toplu::{kod}"
+
+
+def _kuyrukta(kod: str) -> bool:
+    """İş hâlâ kuyrukta mı? Kuyruk sorulamazsa iş var sayılır. Böylece bekleyen iş "yarım" görünmez."""
+    try:
+        from frappe.utils.background_jobs import is_job_enqueued
+
+        return bool(is_job_enqueued(_kuyruk_kimligi(kod)))
+    except Exception:  # noqa: BLE001 - kuyruk sorulamadı: güvenli taraf işin var olduğunu saymaktır
+        return True
+
+
 def is_gorunumu(s) -> dict:
     durum = s.durum
-    if durum in (SIRADA, SURUYOR) and (now_datetime() - get_datetime(s.modified)).total_seconds() > SESSIZLIK_DAKIKASI * 60:
+    sessiz = (now_datetime() - get_datetime(s.modified)).total_seconds() > SESSIZLIK_DAKIKASI * 60
+    # Kuyruk doluysa iş uzun süre bekleyebilir. Bekleyen iş sonra çalışır, bu yüzden "yarım" değildir.
+    if sessiz and (durum == SURUYOR or (durum == SIRADA and not _kuyrukta(s.kod))):
         durum = YARIM
     degismeyenler = json.loads(s.degismeyenler or "[]")
     return {

@@ -11,6 +11,7 @@ Güvenlik:
 - Cihazın adresi ve gizli değeri şifreli saklanır. Hiçbir uç bu değerleri döndürmez.
 - Tarayıcıya başka biri girince cihaz ona geçer. Önceki kullanıcının bildirimi o cihaza artık gitmez.
 - Kullanıcı oturumunu kapatınca o oturumun cihazı silinir. Hesabı kapatılan kişiye bildirim gitmez.
+- Parola değişince eski cihazlara bildirim gitmez. Kayıp telefon böyle susar. Kullanıcının kendi cihazı CRM'i açınca geri gelir.
 """
 
 import hashlib
@@ -113,6 +114,14 @@ def _oturum_ozeti() -> str | None:
     return None if not sid or sid in ("Guest", frappe.session.user) else _ozet(str(sid))
 
 
+def _parola_izi(kullanici: str) -> str:
+    """Parolanın saklanan özetinin izi. Parola değişince iz de değişir. İzden parolaya dönülemez."""
+    satir = frappe.db.sql(
+        "select password from `__Auth` where doctype='User' and fieldname='password' and encrypted=0 and name=%s", (kullanici,)
+    )
+    return _ozet(satir[0][0]) if satir and satir[0][0] else ""
+
+
 def durum(b: Baglam) -> dict:
     """Oturumdaki kullanıcının cihazları. Başkasının cihazı hiçbir uçtan dönmez."""
     cihazlar = frappe.get_all(TABLO, filters={"kullanici": b.kullanici}, fields=["name", "cihaz_adi", "creation"], order_by="creation asc, name asc", limit=0)
@@ -139,7 +148,7 @@ def cihaz_ac(b: Baglam, govde) -> dict:
     if sahibi != b.kullanici and frappe.db.count(TABLO, {"kullanici": b.kullanici}) >= EN_COK_CIHAZ:
         raise ApiHatasi(409, "cihaz-siniri", f"En çok {EN_COK_CIHAZ} cihazda açabilirsiniz. Önce bir cihazı kaldırın.")
     belge = frappe.get_doc(TABLO, ozet) if sahibi else frappe.new_doc(TABLO)
-    belge.update({"ozet": ozet, "kullanici": b.kullanici, "cihaz_adi": ad, "adres": adres, "acik_anahtar": acik, "gizli": gizli, "oturum_ozeti": _oturum_ozeti()})
+    belge.update({"ozet": ozet, "kullanici": b.kullanici, "cihaz_adi": ad, "adres": adres, "acik_anahtar": acik, "gizli": gizli, "oturum_ozeti": _oturum_ozeti(), "parola_izi": _parola_izi(b.kullanici)})
     # İç tablo. Kullanıcı adı istekten değil oturumdan gelir.
     try:
         belge.save(ignore_permissions=True)
@@ -158,15 +167,40 @@ def cihaz_kapat(b: Baglam, kod: str) -> dict:
 
 
 def oturum_kapandi(login_manager=None) -> None:
-    """Frappe'nin `on_logout` kancası. Kullanıcı çıkınca o oturumun cihazı silinir. Çıkış hiçbir durumda engellenmez."""
+    """Frappe'nin `on_logout` kancası. Kullanıcı çıkınca o oturumun cihazı silinir. Çıkış hiçbir durumda engellenmez.
+
+    Yönetici bir hesabı kapatınca da Frappe bu kancayı yöneticinin oturumunda çağırır ve kimin çıktığını söylemez.
+    Bu yüzden karar oturum silindikten sonra verilir: oturum yerinde duruyorsa çıkan kişi bu kullanıcı değildir.
+    """
     try:
         ozet = _oturum_ozeti()
-        if not ozet:
-            return
-        for kod in frappe.get_all(TABLO, filters={"oturum_ozeti": ozet}, pluck="name", limit=0):
-            _sil(kod)
+        if ozet and frappe.db.exists(TABLO, {"oturum_ozeti": ozet}):
+            sid = str(frappe.session.sid)
+            frappe.db.after_commit.add(lambda: _kapanan_oturumu_sil(sid))
     except Exception:
         frappe.logger("sales_partner_core").exception("Çıkışta anlık bildirim cihazı silinemedi.")
+
+
+def _kapanan_oturumu_sil(sid: str) -> None:
+    try:
+        if frappe.db.sql("select 1 from `tabSessions` where sid=%s limit 1", (sid,)):
+            return
+        for kod in frappe.get_all(TABLO, filters={"oturum_ozeti": _ozet(sid)}, pluck="name", limit=0):
+            _sil(kod)
+        # Frappe oturumu kesinleşen ayrı bir işlemde siler. Cihaz da hemen kesinleşir.
+        _kesinlestir()
+    except Exception:
+        frappe.logger("sales_partner_core").exception("Çıkışta anlık bildirim cihazı silinemedi.")
+
+
+def _kesinlestir() -> None:
+    frappe.db.commit()
+
+
+def hesap_kapandi(kullanici: str) -> None:
+    """Hesabı kapatılan kişinin bütün cihazları silinir. Hesap yeniden açılırsa kişi bildirimi kendisi açar."""
+    for kod in frappe.get_all(TABLO, filters={"kullanici": kullanici}, pluck="name", limit=0):
+        _sil(kod)
 
 
 def _sil(kod: str) -> None:
@@ -222,8 +256,14 @@ def gonder(bildirim_adi: str) -> dict[str, int]:
         "etiket": bildirim_adi,
     }
     proje = frappe.db.get_value("SP Kullanici Profili", {"kullanici": s.alici}, "proje")
-    for kod in frappe.get_all(TABLO, filters={"kullanici": s.alici}, pluck="name", limit=0):
-        sonuc = _cihaza_gonder(kod, ileti, proje)
+    iz = _parola_izi(s.alici)
+    for c in frappe.get_all(TABLO, filters={"kullanici": s.alici}, fields=["name", "parola_izi"], limit=0):
+        if (c.parola_izi or "") != iz:
+            # Parola cihaz açıldıktan sonra değişti. Cihaz artık kullanıcının elinde olmayabilir.
+            _sil(c.name)
+            sonuc = "silindi"
+        else:
+            sonuc = _cihaza_gonder(c.name, ileti, proje)
         sonuclar[sonuc] = sonuclar.get(sonuc, 0) + 1
     return sonuclar
 

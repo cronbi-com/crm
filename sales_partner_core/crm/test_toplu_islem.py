@@ -118,6 +118,17 @@ class TestTopluDevir(TopluTesti):
         frappe.db.sql(f"update `tab{toplu_islem.TABLO}` set durum='suruyor', modified=date_sub(modified, interval 11 minute)")
         self.assertEqual(self.al(SAHIP, f"{YOL}/{isi['kod']}")["durum"], "yarim")
 
+    def test_kuyrukta_uzun_bekleyen_is_yarim_gorunmez(self):
+        with patch.object(toplu_islem, "ISTEK_SINIRI", 1), patch.object(frappe, "enqueue"):
+            toplam = len(self.adaylar(SAHIP))
+            isi = self.yap(SAHIP, {"kayit_turu": "aday", "islem": "devret", "degerler": {"sahip_kodu": ORTAK_KODU}, "suzgec": {}, "beklenen_sayi": toplam})
+        frappe.db.sql(f"update `tab{toplu_islem.TABLO}` set modified=date_sub(modified, interval 11 minute)")
+        with patch.object(toplu_islem, "_kuyrukta", return_value=True):
+            self.assertEqual(self.al(SAHIP, f"{YOL}/{isi['kod']}")["durum"], "sirada")
+            self.assertEqual(self.hata(self.istek(SAHIP, "POST", f"{YOL}/{isi['kod']}/kapat"))[:2], [409, "is-suruyor"])
+        with patch.object(toplu_islem, "_kuyrukta", return_value=False):
+            self.assertEqual(self.al(SAHIP, f"{YOL}/{isi['kod']}")["durum"], "yarim")
+
     def test_yetki_tekil_islemle_aynidir(self):
         secilen = self.adaylar(ORTAK)[:1]
         for kullanici, durum in ((ORTAK, 403), (LIDER, 403), (MUHASEBE, 403), ("Guest", 401)):

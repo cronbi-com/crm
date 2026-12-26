@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 import frappe
 from frappe.model.rename_doc import rename_doc
+from frappe.query_builder.functions import Count
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.crm import birlestirme_alanlari as ba
@@ -198,8 +199,12 @@ def _silme_engeli(d: Depo, tur: str, iki: tuple[ba.Kayit, ba.Kayit]) -> str | No
     return "Kurum silme izniniz yok. Bu iki kurumu yönetim birleştirebilir."
 
 
-def _bagli_sayilari(tur: str, k: ba.Kayit) -> list[dict]:
-    """Kayda bağlı olan ve birleşince taşınan kayıtlar. Sayısı sıfır olan tür gelmez."""
+def _bagli_sayilari(d: Depo, tur: str, k: ba.Kayit) -> list[dict]:
+    """Kayda bağlı olan ve birleşince taşınan kayıtlar. Sayısı sıfır olan tür gelmez.
+
+    Kişi ve fırsatın kendi sorumlusu vardır. Kullanıcının göremediği kişi ve fırsat sayıya girmez.
+    """
+    kapsam = Kapsam(d)
     tablo, ad = TABLOLAR[tur], k.belge.name
     frappe_bagi = {"reference_doctype": tablo, "reference_docname": ad}
     ic_bag = {"belge_turu": tablo, "belge_adi": ad}
@@ -215,18 +220,27 @@ def _bagli_sayilari(tur: str, k: ba.Kayit) -> list[dict]:
         + frappe.db.count("Communication", {"reference_doctype": tablo, "reference_name": ad, "communication_type": "Communication", "sent_or_received": "Received"}),
         "gecmis": frappe.db.count("SP CRM Hareket", ic_bag),
         "sure": frappe.db.count("SP CRM Zaman Kaydi", ic_bag),
-        "firsat": _firsat_sayisi(tur, ad),
-        "kisi": frappe.db.count("Contact", {"company_name": ad, "sp_kod": ("is", "set")}) if tur == "kurum" else 0,
+        "firsat": _firsat_sayisi(kapsam, tur, ad),
+        "kisi": _kisi_sayisi(kapsam, ad) if tur == "kurum" else 0,
     }
     if frappe.db.has_column("HD Ticket", f"sp_{tur}"):
         sayilar["talep"] = frappe.db.count("HD Ticket", {f"sp_{tur}": ad})
     return [{"ad": tur_adi, "sayi": sayi} for tur_adi, sayi in sayilar.items() if sayi]
 
 
-def _firsat_sayisi(tur: str, ad: str) -> int:
+def _kisi_sayisi(kapsam: Kapsam, kurum: str) -> int:
+    t, gorunen = kapsam.kayit("Contact")
+    return frappe.qb.from_(t).select(Count("*")).where(gorunen & (t.company_name == kurum)).run()[0][0]
+
+
+def _firsat_sayisi(kapsam: Kapsam, tur: str, ad: str) -> int:
+    t, gorunen = kapsam.kayit("CRM Deal")
     if tur == "kisi":
-        return frappe.db.count("CRM Contacts", {"parenttype": "CRM Deal", "contact": ad})
-    return frappe.db.count("CRM Deal", {"lead" if tur == "aday" else "organization": ad})
+        bag = frappe.qb.DocType("CRM Contacts")
+        bagli = t.name.isin(frappe.qb.from_(bag).select(bag.parent).where((bag.parenttype == "CRM Deal") & (bag.contact == ad)))
+    else:
+        bagli = t["lead" if tur == "aday" else "organization"] == ad
+    return frappe.qb.from_(t).select(Count("*")).where(gorunen & bagli).run()[0][0]
 
 
 def _durum_isleri(tur: str, k: ba.Kayit) -> list:
@@ -260,7 +274,7 @@ def karsilastir(b: Baglam, tur, bir, iki) -> dict:
                 "ad": k.satir["ad"],
                 "kayit_tarihi": gun(k.belge.creation),
                 "surum": k.satir["surum"],
-                "baglilar": _bagli_sayilari(tur, k),
+                "baglilar": _bagli_sayilari(d, tur, k),
                 "durum_isleri": [g.title for g in _durum_isleri(tur, k)],
             }
             for k in kayitlar
@@ -333,7 +347,9 @@ def _kurumun_kisilerini_tasi(d: Depo, eski: str, yeni: str) -> None:
         kisi.company_name = yeni
         # Ağ lideri ekibindeki üyenin kişisini de taşır. Gerekçe `kilitli_belge` açıklamasındadır.
         kisi.flags.ignore_permissions = d.kisi_rehberi.ekip_kaydi(kisi.get("sp_sahip") or kisi.owner)
-        kisi.save()
+        # Yazılamayan kişi birleştirmeyi durdurmaz. Onu ve görünmeyen kişileri `birlestir` sonunda topluca taşır.
+        if kisi.flags.ignore_permissions or kisi.has_permission("write"):
+            kisi.save()
 
 
 def _kurumu_adlandir(eski: str, yeni: str, izinsiz: bool) -> None:
@@ -383,6 +399,9 @@ def birlestir(b: Baglam, govde) -> dict:
     # Kapsamı depo kurar. Gerekçe `kilitli_belge` açıklamasındadır.
     izinsiz = tablo != "CRM Organization" or _ekipten(d, (kaynak, hedef))
     rename_doc(doctype=tablo, old=kaynak.belge.name, new=hedef.belge.name, merge=True, show_alert=False, ignore_permissions=izinsiz, rebuild_search=False)
+    if tur == "kurum":
+        # Sistem işi: başka sorumlunun kişisi de bu kuruma bağlı olabilir. Silinen kurumun adı hiçbir kişide kalmaz.
+        frappe.db.set_value("Contact", {"company_name": kaynak.belge.name}, "company_name", hedef.belge.name, update_modified=False)
     _kodla_baglilari_tasi(tur, kaynak, hedef)
     _secimi_yaz(b, tur, kaynak, hedef, alanlar, secim, izinsiz)
     if tur == "kurum" and secim["ad"] is kaynak:
