@@ -138,6 +138,21 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await expect(page).toHaveURL(/\/crm\/adaylar\?sirala=ad$/);
   });
 
+  test('sıradaki fırsat panodaki aynı sütunda açılır', async ({ page }) => {
+    await ac(page, '/crm/firsatlar?sirala=-tutar', { rol: 'ortak' });
+    const kart = page.locator('main a[href*="sutun=gorusme"]').first();
+    await expect(kart).toHaveAttribute('href', /sirala=-tutar/);
+    await kart.click();
+    const gecis = page.getByRole('navigation', { name: 'Fırsatlar arasında geçiş' });
+    await expect(gecis.getByText(/^Listede 1\. fırsat\./)).toBeVisible();
+    await expect(gecis.getByRole('link', { name: /^Önceki fırsat/ })).toHaveCount(0);
+    await gecis.getByRole('link', { name: /^Sıradaki fırsat/ }).click();
+    await expect(gecis.getByText(/^Listede 2\. fırsat\./)).toBeVisible();
+    await expect(page).toHaveURL(/sirala=-tutar.*sutun=gorusme/);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
   test('telefonu olmayan adayda bunu söyler ve e-posta ana düğme olur', async ({ page }) => {
     await ac(page, '/crm/adaylar/ADY-0007', { rol: 'ortak' });
     await expect(page.getByText('Bu adayın telefonu kayıtlı değil.')).toBeVisible();
@@ -1644,6 +1659,41 @@ test.describe('CRM 320 piksel: sütun eşleme ve büyük dosya', () => {
     });
     await page.getByText('Eklenmeyen satırlar').click();
     await expect(page.getByRole('heading', { name: '601. satır' })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+  });
+
+  test('eksik yazılan telefonu tamamlar ve süren aktarımı onayla bırakır', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ac(page, '/crm/adaylar/ice-aktar', { rol: 'ortak' });
+    const satirlar = Array.from(
+      { length: 600 },
+      (_, i) => `Aktarılan Aday ${i};Aktarılan Firma ${i};0532 ${String(1_000_000 + i)}`,
+    );
+    await page.getByLabel('Excel ya da CSV dosyası', { exact: true }).setInputFiles({
+      name: 'telefonlar.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(['Ad;Firma;Telefon', ...satirlar].join('\r\n'), 'utf8'),
+    });
+    await expect(page.getByText(/^\d+ telefon numarasını \+90 ile tamamladık\.$/)).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('combobox', { name: 'Bu adaylar nereden geldi?' }).click();
+    await secenek(page, 'Fuar').click();
+    await page.getByRole('button', { name: 'Adayları ekleyin' }).click();
+    await page.getByRole('button', { name: 'Aktarımı bırakın', exact: true }).click();
+    await expect(page.getByText('Aktarımı bırakmak istiyor musunuz?')).toBeVisible();
+    // Örnek API işi her soruşta ilerletir. Arka plandaki sayfa sormaz, iş denetim sırasında bitmez.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    });
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('button', { name: 'Evet, aktarımı bırakın' }).click();
+    await expect(
+      page.getByText(/^Aktarımı bıraktınız\. .*Dosyanın satırları silindi\.$/),
+    ).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
