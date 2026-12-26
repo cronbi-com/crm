@@ -87,6 +87,9 @@ describe('Fırsat sayfasındaki geçiş', () => {
       expect(baglanti).toHaveAccessibleName(/^(Önceki|Sıradaki) fırsat: /);
       expect(adresi(baglanti).searchParams.get('sirala')).toBe('ad');
     }
+    for (const geri of screen.getAllByRole('link', { name: /Fırsatlara dönün/ })) {
+      expect(adresi(geri).searchParams.get('sirala')).toBe('ad');
+    }
   });
 
   it('fırsat o sütunda değilse bunu söyler', async () => {

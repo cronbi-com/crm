@@ -263,7 +263,7 @@ function FirsatGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: strin
     <KayitSayfasi
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
       soru={t(`crm:rotalar.${adresKimligi}.soru`)}
-      geri={{ adres: '/crm/firsatlar', metin: t('crm:geri.firsatlar') }}
+      geri={{ adres: gecis.listeAdresi, metin: t('crm:geri.firsatlar') }}
       gezinti={<KayitGecisi gecis={gecis} />}
       durum={model.durum}
       hataMesaji={model.hataMesaji}
