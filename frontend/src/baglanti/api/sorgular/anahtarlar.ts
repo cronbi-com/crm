@@ -126,6 +126,8 @@ export const sorguAnahtari = {
   crmDenetimKaydi: (suzgec: object) => ['crm', 'denetim-kaydi', suzgec] as const,
   /** Kullanıcının e-posta ve takvim bağlantıları. */
   crmBaglantilar: () => ['crm', 'baglantilar'] as const,
+  /** Şirket posta kutusu: kullanıcının kendi kutusu ve projenin ortak kutusu. */
+  crmPostaKutulari: () => ['crm', 'posta-kutulari'] as const,
   crmRehber: (tur: string) => ['crm', 'rehber', tur] as const,
   crmAnlikBildirim: () => ['crm', 'anlik-bildirim'] as const,
   crmAnlikBuCihaz: () => ['crm', 'anlik-bu-cihaz'] as const,

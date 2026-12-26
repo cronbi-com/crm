@@ -1,6 +1,7 @@
 /**
  * "Hesap bağlantıları" ekranının saf yardımcıları. Burada ağ isteği ve durum yoktur.
  */
+import type { TFunction } from 'i18next';
 import type { EtiketDurumu } from '@/katalog/DurumEtiketi';
 import type { BaglantiDurumu, BaglantiTuru } from '../sorgular';
 
@@ -23,6 +24,19 @@ export const DURUM_ETIKETI: Readonly<Record<BaglantiDurumu, EtiketDurumu>> = {
   bagli: 'onayli',
   hata: 'uyari',
 };
+
+export function durumAdi(t: TFunction, durum: BaglantiDurumu): string {
+  switch (durum) {
+    case 'kurulmadi':
+      return t('crm:baglanti.durum.kurulmadi');
+    case 'bagli-degil':
+      return t('crm:baglanti.durum.bagliDegil');
+    case 'bagli':
+      return t('crm:baglanti.durum.bagli');
+    case 'hata':
+      return t('crm:baglanti.durum.hata');
+  }
+}
 
 /** Bağlantılar ekranda hesabın sahibi olan şirkete göre gruplanır. Kullanıcı kendi hesabını böyle bulur. */
 export const SAGLAYICILAR: ReadonlyArray<{

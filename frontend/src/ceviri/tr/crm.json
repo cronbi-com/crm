@@ -1397,6 +1397,7 @@
         "gonderim": "Gönderen bilgileri",
         "baglanti": "Mailgun bağlantısı",
         "firma": "İmza ve firma bilgileri",
+        "postaKutusu": "Çalışanların posta kutuları",
         "diger": "Diğer ayarlar"
       }
     },
@@ -2106,9 +2107,44 @@
     "onayliyorum": "Evet, teklifi onaylıyorum",
     "vazgec": "Vazgeçin"
   },
+  "sirketEpostasi": {
+    "kisisel": {
+      "baslik": "Şirket e-postanız",
+      "ne": "Müşteri e-postalarınız kaydın geçmişinde görünür.",
+      "gizlilik": "Öteki e-postalarınızı saklamayız."
+    },
+    "ortak": {
+      "baslik": "Ortak e-posta",
+      "ne": "Müşterilerin ortak adrese yazdığı e-postalar da kaydın geçmişine yazılır.",
+      "gizlilik": "Kaydın temsilcisi bildirim alır. Öteki e-postaları saklamayız."
+    },
+    "adres": "E-posta adresi",
+    "parola": "E-posta parolası",
+    "parolaYardimi": "Bu parola posta kutunuzun parolasıdır. Onu şifreli saklarız.",
+    "ortakParolaYardimi": "Bu parola ortak kutunun parolasıdır. Onu şifreli saklarız.",
+    "adresGerekli": "E-posta adresini yazın.",
+    "adresGecersiz": "Geçerli bir e-posta adresi yazın.",
+    "parolaGerekli": "Parolayı yazın.",
+    "alanAdlari": "Şu adresler bağlanabilir: {{adlar}}",
+    "ayarlar": "E-posta ayarlarını açın",
+    "bagla": "E-postanızı bağlayın",
+    "ortakBagla": "Ortak e-postayı bağlayın",
+    "yenidenBagla": "Yeniden bağlayın",
+    "baglandi": "Posta kutusu bağlandı. Bundan sonra gelen e-postalar okunur.",
+    "denetle": "Şimdi denetleyin",
+    "denetleniyor": "Posta kutusu denetleniyor.",
+    "denetlendi": "Posta kutusu denetlendi.",
+    "denetimUzadi": "Denetim henüz bitmedi. Biraz sonra yeniden bakın.",
+    "kaldir": "Bağlantıyı kaldırın",
+    "kaldirSoru": "Bağlantıyı kaldırmak istiyor musunuz?",
+    "kaldirAciklama": "Yeni e-postalar okunmaz. Parolanızı da sileriz. Eski e-postalar kayıtlarda kalır.",
+    "kaldirOnayla": "Evet, bağlantıyı kaldırın",
+    "vazgec": "Vazgeçin",
+    "kaldirildi": "Bağlantıyı kaldırdınız. Parola silindi."
+  },
   "baglanti": {
     "ornekVeri": "Bu ekran örnek veriyle çalışır. Gerçek hesabınıza bağlanmaz.",
-    "guvenlik": "İzni Google ya da Microsoft sayfasında verirsiniz. CRM şifrenizi istemez.",
+    "guvenlik": "Google ya da Microsoft iznini onların sayfasında verirsiniz. Şifrenizi burada istemeyiz.",
     "kutular": "Google izin sayfasında bütün kutuları işaretleyin. Boş kutunun bilgisi eşitlenmez.",
     "is": {
       "posta": "Müşteri e-postaları kaydın geçmişinde görünür.",
