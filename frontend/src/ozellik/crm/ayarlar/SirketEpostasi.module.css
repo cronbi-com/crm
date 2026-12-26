@@ -1,0 +1,39 @@
+/* Şirket e-postası formu. Alanlar alt alta durur, geniş ekranda okunur bir ende kalır. */
+.form {
+  max-inline-size: 28rem;
+  min-inline-size: 0;
+}
+.form :global(.ant-form-item-label > label) {
+  block-size: auto;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  white-space: normal;
+}
+.form :global(.ant-form-item-extra),
+.form :global(.ant-form-item-explain) {
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+.form :global(.ant-form-item-extra) {
+  color: var(--sp-renk-metin-ikincil);
+}
+.kontrol {
+  inline-size: 100%;
+  min-block-size: var(--sp-kontrol-yuksekligi);
+  font-size: var(--sp-yazi-govde);
+}
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+/* Uzun adres dar ekranda alt satıra geçer, sayfayı taşırmaz. */
+.adres {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}

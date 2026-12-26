@@ -105,6 +105,7 @@ import {
   type BaglantiKaydi,
   type BaglantiTuru,
 } from './crmBaglantiVeri';
+import type { PostaKutusuKaydi } from './crmPostaKutusu';
 import { SEGIKA_FIRSATLARI, SEGIKA_KISILERI, SEGIKA_KURUMLARI } from './crmSegikaVeri';
 import { ornekProje } from './oturumDurumu';
 import { numaraAnahtari } from './telefon';
@@ -182,6 +183,10 @@ export interface ProjeDeposu {
   anlikCihazlar: Map<string, { kullanici: string; ad: string }>;
   /** Başlatılan ama henüz onaylanmayan bağlantılar: `kullanıcı|tür`. */
   bekleyenBaglantilar: Set<string>;
+  /** Bağlı şirket posta kutuları. Parola saklanmaz. */
+  postaKutulari: PostaKutusuKaydi[];
+  /** Kullanıcının posta parolası denemesi. Sınır aşılınca uç 429 döner. */
+  postaDenemeleri: Map<string, number>;
 }
 
 /** Tek listede duran veri. Bu kayıtların görünürlüğünü kaydın sahibi olan ortağın projesi belirler. */
@@ -291,6 +296,8 @@ function projeDeposuKur(proje: Proje): ProjeDeposu {
     telefonTakvimleri: new Map(),
     anlikCihazlar: new Map(),
     bekleyenBaglantilar: new Set(),
+    postaKutulari: [],
+    postaDenemeleri: new Map(),
   };
 }
 

@@ -2131,6 +2131,56 @@ export function useBaglantiKur() {
   });
 }
 
+export type PostaKutusu = Sema<'CrmPostaKutusu'>;
+export type PostaKutulari = Sema<'CrmPostaKutulari'>;
+export type PostaKutusuTuru = Sema<'CrmPostaKutusuTuru'>;
+
+/** Kullanıcının şirket posta kutusu. Ortak kutu yalnız ayarları yönetebilen kullanıcıya gelir. */
+export function usePostaKutulariSorgusu(yenileme: number | false = false) {
+  return useQuery({
+    refetchInterval: yenileme,
+    queryKey: sorguAnahtari.crmPostaKutulari(),
+    queryFn: async ({ signal }): Promise<PostaKutulari> => {
+      const { data } = await api.GET('/crm/posta-kutusu', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+/** `bagla` işi parola taşır. Parola yalnız istekte durur, iş bitince bellekten de silinir. */
+export type PostaKutusuIsi =
+  | { is: 'bagla'; tur: PostaKutusuTuru; adres: string; parola: string }
+  | { is: 'esitle' | 'kaldir'; tur: PostaKutusuTuru };
+
+/** Kutuyu bağlar, şimdi denetler ya da kaldırır. Yanıt kutunun yeni durumudur. */
+export function usePostaKutusuIsi() {
+  const istemci = useQueryClient();
+  return useMutation({
+    // Bitmiş işin değişkenleri bellekte kalmaz. Parola böylece ekrandan sonra yaşamaz.
+    gcTime: 0,
+    mutationFn: async (istek: PostaKutusuIsi): Promise<PostaKutusu> => {
+      const params = { path: { tur: istek.tur } };
+      const yanit =
+        istek.is === 'bagla'
+          ? await api.POST('/crm/posta-kutusu/{tur}', {
+              params,
+              body: { adres: istek.adres, parola: istek.parola },
+            })
+          : istek.is === 'esitle'
+            ? await api.POST('/crm/posta-kutusu/{tur}/esitle', { params })
+            : await api.DELETE('/crm/posta-kutusu/{tur}', { params });
+      return dolu(yanit.data);
+    },
+    onSuccess: (kutu) =>
+      istemci.setQueryData<PostaKutulari>(
+        sorguAnahtari.crmPostaKutulari(),
+        (eski) =>
+          eski && { ...eski, kutular: eski.kutular.map((k) => (k.tur === kutu.tur ? kutu : k)) },
+      ),
+    onError: () => istemci.invalidateQueries({ queryKey: sorguAnahtari.crmPostaKutulari() }),
+  });
+}
+
 export type RehberKisisi = Sema<'CrmRehberKisisi'>;
 
 /** Rehberde olup CRM'de olmayan kişiler. Sunucu rehberi o anda okur. Bu yüzden yalnız istenince çalışır. */

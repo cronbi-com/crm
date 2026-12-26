@@ -456,6 +456,12 @@ paths:
     $ref: ./paths/crm.yaml#/baglanti_esitle
   /crm/baglantilar/{tur}/kur:
     $ref: ./paths/crm.yaml#/baglanti_kur
+  /crm/posta-kutusu:
+    $ref: ./paths/crm.yaml#/posta_kutulari
+  /crm/posta-kutusu/{tur}:
+    $ref: ./paths/crm.yaml#/posta_kutusu
+  /crm/posta-kutusu/{tur}/esitle:
+    $ref: ./paths/crm.yaml#/posta_kutusu_esitle
   /yapay-zeka/durum:
     $ref: ./paths/yapay-zeka.yaml#/durum
   /yapay-zeka/ayarlar:
@@ -576,6 +582,12 @@ components:
             $ref: '#/components/schemas/Hata'
     Cakisma:
       description: Kaydın durumu bu işleme uygun değil.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Hata'
+    CokDeneme:
+      description: Kısa sürede çok fazla deneme yapıldı. Kullanıcı bir süre bekler.
       content:
         application/json:
           schema:
@@ -1493,6 +1505,14 @@ components:
       $ref: ./schemas/crm.yaml#/CrmBaglantiBaslatmaIstegi
     CrmBaglantiBaslatma:
       $ref: ./schemas/crm.yaml#/CrmBaglantiBaslatma
+    CrmPostaKutusuTuru:
+      $ref: ./schemas/crm.yaml#/CrmPostaKutusuTuru
+    CrmPostaKutusu:
+      $ref: ./schemas/crm.yaml#/CrmPostaKutusu
+    CrmPostaKutulari:
+      $ref: ./schemas/crm.yaml#/CrmPostaKutulari
+    CrmPostaKutusuIstegi:
+      $ref: ./schemas/crm.yaml#/CrmPostaKutusuIstegi
     CrmHareketEpostasi:
       $ref: ./schemas/crm.yaml#/CrmHareketEpostasi
     YzApiTuru:

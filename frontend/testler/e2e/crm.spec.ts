@@ -4247,9 +4247,10 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     for (const ad of ['Google hesapları', 'Microsoft hesapları'])
       await expect(page.getByRole('list', { name: ad }).locator('> li')).toHaveCount(3);
     await expect(kart(page, 'gmail').getByText('Bağlı değil', { exact: true })).toBeVisible();
-    // Ekran şifre ya da belirteç istemez.
-    await expect(page.locator('main input')).toHaveCount(0);
-    expect(await anaDugmeSayisi(page)).toBe(0);
+    // Google ve Microsoft hesabı şifre ya da belirteç istemez. Parolayı yalnız şirket e-postası ister.
+    for (const ad of ['Google', 'Microsoft'])
+      await expect(page.getByRole('region', { name: ad }).locator('input')).toHaveCount(0);
+    expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
@@ -4404,7 +4405,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
       kurulum.filter({ hasText: 'Microsoft Takvim' }).getByText('Kurulmadı'),
     ).toBeVisible();
     await expect(kurulum.filter({ hasText: 'Gmail' }).getByText('Kuruldu')).toBeVisible();
-    await expect(page.locator('main input')).toHaveCount(0);
+    await expect(kurulum.locator('input')).toHaveCount(0);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });

@@ -43,6 +43,7 @@ from sales_partner_core.crm import (
     musteri_eslesme,
     ozel_alan,
     pano_gruplari,
+    posta_kutusu,
     randevu,
     rehber,
     takvim_aboneligi,
@@ -607,6 +608,11 @@ YOLLAR = [
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/esitle", uc(baglanti.esitle, 202)),
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/kur", uc(baglanti.kisi_baglantisini_kur, 201)),
     ("DELETE", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}", uc(baglanti.kaldir)),
+    # Şirket posta kutusu: kullanıcının kendi kutusu ve projenin ortak kutusu.
+    ("GET", r"crm/posta-kutusu", uc(posta_kutusu.durumlar)),
+    ("POST", r"crm/posta-kutusu/(?P<tur>kisisel|ortak)", uc(posta_kutusu.bagla, govdeli=True)),
+    ("POST", r"crm/posta-kutusu/(?P<tur>kisisel|ortak)/esitle", uc(posta_kutusu.esitle, 202)),
+    ("DELETE", r"crm/posta-kutusu/(?P<tur>kisisel|ortak)", uc(posta_kutusu.kaldir)),
     # Kişi rehberi. Rehberdeki yeni kişi CRM'e yalnız kullanıcı seçince girer.
     ("GET", r"crm/rehber/kart", uc(rehber.kisi_kartlari)),
     ("GET", rf"crm/rehber/{KOD.replace('kod', 'tur')}", uc(rehber.yeni_kisiler)),

@@ -3,7 +3,8 @@
  *
  * Bağlantıyı sunucu kurar ve yürütür. Bu kanca durumu gösterir, bağlantıyı başlatır ve bitirir.
  * Durum cümlesini, bağlı adresi ve eşitleme cümlesini sunucu yazar.
- * Ön yüz parola ya da belirteç istemez ve saklamaz. İzin sağlayıcının kendi sayfasında verilir.
+ * Google ve Microsoft hesabı parola istemez. İzin sağlayıcının kendi sayfasında verilir.
+ * Parola isteyen şirket posta kutusu ayrı kancadadır: `useSirketEpostasi`.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -20,12 +21,12 @@ import {
   useBaglantiKur,
   useBaglantilarSorgusu,
   type Baglanti,
-  type BaglantiDurumu,
   type BaglantiTuru,
 } from '../sorgular';
 import {
   BEKLEME_SINIRI,
   donusuOku,
+  durumAdi,
   DURUM_ETIKETI,
   DURUM_EYLEMI,
   SAGLAYICILAR,
@@ -33,19 +34,6 @@ import {
   yetkiAdresiniCoz,
   type DonusSonucu,
 } from './baglantiModeli';
-
-function durumAdi(t: TFunction, durum: BaglantiDurumu): string {
-  switch (durum) {
-    case 'kurulmadi':
-      return t('crm:baglanti.durum.kurulmadi');
-    case 'bagli-degil':
-      return t('crm:baglanti.durum.bagliDegil');
-    case 'bagli':
-      return t('crm:baglanti.durum.bagli');
-    case 'hata':
-      return t('crm:baglanti.durum.hata');
-  }
-}
 
 /** Bağlanmayan hesabın satırı ne işe yaradığını söyler. */
 function isCumlesi(t: TFunction, is: Baglanti['is']): string {
@@ -283,9 +271,15 @@ export function useBaglantilar() {
     cumle: sorgu.data?.cumle ?? '',
     /** Örnek veri açıksa ekran bunu tek cümleyle söyler. */
     ornekVeri: ORNEK_VERI_ETKIN,
-    /** Google ve Microsoft hesapları. Yönetici hiçbirini kurmadıysa grup tek cümle yazar. */
+    /**
+     * Google ve Microsoft hesapları. Yönetici hiçbirini kurmadıysa grup tek cümle yazar.
+     * Kurulmamış e-posta satırı çizilmez. Çalışan e-postasını "Şirket e-postanız" bölümünden bağlar.
+     * Yönetici kurulum durumunu "Yönetici kurulumu" bölümünde görür.
+     */
     gruplar: SAGLAYICILAR.map(({ kimlik, ad, turler }) => {
-      const satirlar = kartlar.filter((k) => turler.includes(k.tur));
+      const satirlar = kartlar.filter(
+        (k) => turler.includes(k.tur) && !(k.is === 'posta' && k.durum === 'kurulmadi'),
+      );
       return { kimlik, ad, satirlar, kuruldu: satirlar.some((k) => k.durum !== 'kurulmadi') };
     }),
     kartlar,
