@@ -29,6 +29,7 @@ import {
   kol,
   konuBul,
   nedenBul,
+  ilkAramaMetni,
   ilkIsGunu,
   sonrakiIsGunu,
   type ElleGrup,
@@ -65,6 +66,7 @@ import {
   type TeklifKaydi,
   type UrunKaydi,
 } from './crmVeri';
+import { gittiMi, gonderimOlayi, gonderimYaniti } from './crmEpostaSonucu';
 import {
   PROJE_COZUM_SURELERI,
   PROJE_HAZIR_YANITLARI,
@@ -104,6 +106,7 @@ import {
 } from './crmBaglantiVeri';
 import { SEGIKA_FIRSATLARI, SEGIKA_KISILERI, SEGIKA_KURUMLARI } from './crmSegikaVeri';
 import { ornekProje } from './oturumDurumu';
+import { numaraAnahtari } from './telefon';
 import type { Proje, Rol, Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import type { ListeAdi } from '../crmListeIslemleri';
@@ -721,11 +724,31 @@ function hareketSirasi(
 /** Müşterinin açık teklif sayfasında verdiği onayın işareti. */
 export const MUSTERI_TEKLIF_ONAYI = 'musteri-onayi';
 
+const gonderimBul = (h: HareketKaydi) =>
+  h.gonderim ? depo.eposta.gonderimler.find((g) => g.kod === h.gonderim) : undefined;
+
+/** Sırada bekleyen ya da gitmeyen e-posta. Bu olay görüşme sayılmaz. */
+export function gitmeyenEposta(h: HareketKaydi): boolean {
+  const gonderim = gonderimBul(h);
+  return gonderim !== undefined && !gittiMi(gonderim);
+}
+
 /** Olayın cümlesi. Olayı oturumdaki kişi yaptıysa cümle "siz" ile kurulur. */
-function hareketCumlesi(b: Baglam, h: HareketKaydi): string {
+export function hareketCumlesi(b: Baglam, h: HareketKaydi): string {
   const siz = sizMi(b, { yapan: h.yapan_kodu, personel_eposta: h.personel_eposta });
   const ad = h.personel_adi ?? ortakAdi(h.yapan_kodu);
   const ek = h.ek ?? '';
+  const gonderim = gonderimBul(h);
+  if (gonderim) return gonderimOlayi(gonderim, siz, ad);
+  if (h.karar) {
+    const { teklif, durum, duzeltme } = h.karar;
+    if (duzeltme) {
+      return `${teklif} numaralı teklifin kararını ${siz ? 'düzelttiniz' : `${ad} düzeltti`}. Yeni durum “${durum}”.`;
+    }
+    return siz
+      ? `${teklif} numaralı teklifi “${durum}” yaptınız.`
+      : `${ad} ${teklif} numaralı teklifi “${durum}” yaptı.`;
+  }
   /** Görüşme ve durum tek alandan kaydedildiyse cümle ikisini de söyler. */
   function gorusme(sizCumlesi: string, yaptigi: string): string {
     if (siz) return h.grup ? `${sizCumlesi} Durumu “${ek}” yaptınız.` : sizCumlesi;
@@ -786,7 +809,13 @@ function hareketOzeti(h: HareketKaydi): string | null {
 function sonGorusme(b: Baglam, tur: KayitTuru, kod: string) {
   const son = depo.hareketler
     .map((h, sira) => ({ h, sira }))
-    .filter(({ h }) => h.kayit_turu === tur && h.kayit_kodu === kod && GORUSME_TURLERI.has(h.tur))
+    .filter(
+      ({ h }) =>
+        h.kayit_turu === tur &&
+        h.kayit_kodu === kod &&
+        GORUSME_TURLERI.has(h.tur) &&
+        !gitmeyenEposta(h),
+    )
     .sort(hareketSirasi)[0];
   return {
     son_gorusme: son ? (hareketOzeti(son.h) ?? hareketCumlesi(b, son.h)) : null,
@@ -1036,7 +1065,9 @@ function kayitNotlari(b: Baglam, tur: KayitTuru, kod: string): Sema<'CrmNot'>[] 
 }
 
 function hareketSatiri(b: Baglam, h: HareketKaydi): Sema<'CrmHareket'> {
+  const gonderim = gonderimBul(h);
   return {
+    gonderim: gonderim ? gonderimYaniti(gonderim, depo.eposta) : null,
     kod: h.kod,
     tur: h.tur,
     cumle: hareketCumlesi(b, h),
@@ -1101,7 +1132,7 @@ export function hareketEkle(
   sahip: string,
   olay: Pick<
     HareketKaydi,
-    'tur' | 'ek' | 'asama' | 'ozet' | 'grup' | 'sonuc' | 'not_metni' | 'saat'
+    'tur' | 'ek' | 'asama' | 'ozet' | 'grup' | 'sonuc' | 'not_metni' | 'saat' | 'gonderim' | 'karar'
   >,
 ): HareketKaydi {
   const yeni: HareketKaydi = {
@@ -1286,9 +1317,13 @@ function adayOnerileri(a: AdayKaydi): Sema<'CrmOneri'>[] {
   if (a.durum === 'kayip' || a.durum === 'donustu') return [];
   const oneriler = [...gecikenOnerisi('aday', a.kod), ...durumOnerileri(a)];
   if (a.durum === 'yeni' && a.son_temas_tarihi === null) {
+    // Kullanıcı arama gününü kaydettiyse cümle o günü yazar.
+    const kayitli = acikGorevler('aday', a.kod).find(
+      (g) => g.baslik === ILK_ARAMA_BASLIGI && g.bitis_tarihi >= BUGUN,
+    );
     oneriler.push({
       kimlik: 'ilk-arama',
-      metin: 'Adayı bugün arayın.',
+      metin: ilkAramaMetni(kayitli?.bitis_tarihi ?? ilkIsGunu(BUGUN), BUGUN),
       neden: 'Bu adayla henüz görüşmediniz.',
     });
   }
@@ -1498,12 +1533,12 @@ export function benzerKayitlar(
   haric?: string,
 ): Sema<'CrmMukerrerKaydi'>[] {
   const eposta = sade(metin(alanlar.eposta));
-  const telefon = sade(metin(alanlar.telefon));
+  const telefon = numaraAnahtari(metin(alanlar.telefon));
   const kurum = sade(metin(alanlar.kurum_adi));
   const adVeKurum = `${sade(metin(alanlar.ad))}|${kurum}`;
   const uyar = (k: { eposta: string | null; telefon: string | null }) =>
     (eposta.length > 0 && sade(k.eposta) === eposta) ||
-    (telefon.length > 0 && sade(k.telefon) === telefon);
+    (telefon.length > 0 && numaraAnahtari(k.telefon) === telefon);
   const adaylar = depo.adaylar
     .filter((a) => gorebilir(b, a.sahip_kodu))
     .filter((a) => a.kod !== haric)
@@ -1848,8 +1883,10 @@ export function suzulenAdaylar(b: Baglam, sorgu: URLSearchParams) {
 
 /** Hiç aranmamış müşteri "yeniden" aranmaz. */
 export const takipBasligi = (a: AdayKaydi) =>
-  adayGruplari(a).arama === 'aranacak' ? 'Müşteriyi arayın.' : TAKIP_BASLIGI;
+  adayGruplari(a).arama === 'aranacak' ? ILK_ARAMA_BASLIGI : TAKIP_BASLIGI;
 const TAKIP_BASLIGI = 'Müşteriyi yeniden arayın.';
+/** Yeni adayın ilk aramasını hatırlatan görevin başlığı. */
+const ILK_ARAMA_BASLIGI = 'Müşteriyi arayın.';
 export const takipCumlesi = (gun: string | null | undefined) =>
   gun ? `Sonraki takip günü ${haftaGunluTarih(gun)}.` : null;
 

@@ -8,7 +8,7 @@
 import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
-from sales_partner_core.crm import denetim
+from sales_partner_core.crm import denetim, eposta
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.kayitlar import acik_mi, eslesme_yok, hareket_yaz, kilitli_belge, nesne, surum_eski
 from sales_partner_core.crm.teklif import (
@@ -42,6 +42,8 @@ def teklif_duzenle(b: Baglam, kod: str, govde) -> dict:
         raise ApiHatasi(
             409, "teklif-taslak-degil", "Yalnız taslak teklif düzenlenir. Bu teklifi kopyalayın ve kopyayı değiştirin."
         )
+    # Sıradaki e-posta eski belgeyi taşır. Teklif, sonuç gelmeden değişmez.
+    eposta.gonderim_surerken_durdur(belge.firsat, kod)
     sonuc = dogrula(b.proje, govde.get("alanlar"))
     belge.para_birimi = sonuc["para_birimi"]
     belge.kur = kur_bul(b.proje, sonuc["para_birimi"])

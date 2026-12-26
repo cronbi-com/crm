@@ -121,13 +121,16 @@ function sutunlariEsle(liste: Liste, tablo: string[][]): Sema<'CrmIceAktarmaSutu
 }
 
 function gorunum(kayit: AktarimKaydi): Sema<'CrmIceAktarmaIsi'> {
-  const { adi } = LISTE_KURALLARI[kayit.liste];
+  const { ad, adi } = LISTE_KURALLARI[kayit.liste];
   const cumleler = {
     bekliyor: 'Aktarım sırada bekliyor. Bu sayfadan çıkabilirsiniz.',
     suruyor: `${kayit.toplam} satırın ${kayit.islenen} satırı bitti. Bu sayfadan çıkabilirsiniz.`,
     bitti: `${kayit.eklenen} ${adi} eklediniz. ${kayit.toplam - kayit.eklenen} satır eklenmedi.`,
     durdu:
       'Aktarım yarıda kaldı. Devam ederseniz aktarım kaldığı satırdan sürer. Eklenen kayıtlar yeniden eklenmez.',
+    birakildi: `Aktarımı bıraktınız. ${
+      kayit.eklenen > 0 ? `Eklediğiniz ${kayit.eklenen} ${ad} duruyor.` : 'Hiç kayıt eklenmedi.'
+    } Dosyanın satırları silindi.`,
   };
   return {
     kod: kayit.kod,
@@ -254,7 +257,7 @@ export const crmAktarimIsiIsleyicileri: HttpHandler[] = [
     }
     const depo = crmDeposu();
     const bitmeyenler = depo.aktarimlar.filter(
-      (x) => x.sahibi === sahibi(b) && x.durum !== 'bitti',
+      (x) => x.sahibi === sahibi(b) && x.durum !== 'bitti' && x.durum !== 'birakildi',
     );
     const ayni = bitmeyenler.find((x) => JSON.stringify(x.govde) === JSON.stringify(govde));
     if (ayni) return yanit(gorunum(ayni), 202);
@@ -302,5 +305,29 @@ export const crmAktarimIsiIsleyicileri: HttpHandler[] = [
     if (!kayit) return bulunamadi();
     if (kayit.durum === 'durdu') kayit.durum = 'bekliyor';
     return yanit(gorunum(kayit), 202);
+  }),
+
+  http.post(`${API}/crm/ice-aktar/isler/:kod/birak`, ({ params }) => {
+    const b = yazanBaglami();
+    if (b instanceof HttpResponse) return b;
+    const kayit = bul(b, params.kod);
+    if (!kayit) return bulunamadi();
+    if (kayit.durum === 'bitti') {
+      const cumle = 'Bu aktarım zaten bitti. Dosyanın satırları silindi.';
+      return hata(409, 'aktarim-bitti', cumle);
+    }
+    if (kayit.durum !== 'birakildi') {
+      // Satırlar hemen silinir. Eklenen kayıtlar kalır.
+      kayit.durum = 'birakildi';
+      kayit.govde = {};
+      kayit.sorunlar = [];
+      const { ad } = LISTE_KURALLARI[kayit.liste];
+      denetimYaz(
+        b,
+        'ice-aktarma',
+        `${ad} dosyasının aktarımını bıraktı. Aktarım ${kayit.eklenen} ${ad} eklemişti.`,
+      );
+    }
+    return yanit(gorunum(kayit));
   }),
 ];

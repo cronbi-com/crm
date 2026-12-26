@@ -10,6 +10,8 @@
   inset-block-end: max(var(--cubuk-alt-payi), var(--klavye-payi, 0px));
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
   margin-inline: calc(-1 * var(--kenar-bas, 0px)) calc(-1 * var(--kenar-son, 0px));
   padding-block: var(--sp-bosluk-b1);
   padding-inline: max(var(--kenar-bas, 0px), var(--sp-bosluk-b2))
@@ -62,8 +64,23 @@
   );
 }
 
-.bilgi:empty {
-  display: none;
+/* Özetin her satırı kısa bir addan ve altındaki değerden oluşur. Uzun adres satıra bölünür. */
+.ozet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.ozet dt {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.ozet dd {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  overflow-wrap: anywhere;
 }
 
 .adresler {

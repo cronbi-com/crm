@@ -546,10 +546,10 @@ class TestMailgunBildirimiYalitimi(EpostaYalitimTesti):
         # Olumlu satır: her projenin kendi bildirimi kendi gönderimini değiştirir.
         kendi = imzali_bildirim(self.IKINCI_ANAHTAR, {**teslim, "user-variables": {"sp_gonderim": self.gonderim2}})
         self.assertEqual(bildirim_gonder(kendi), (200, {"durum": "tamam"}))
-        self.assertEqual([self.durum(self.gonderim2), self.durum(self.gonderim1)], ["gonderildi", "kuyrukta"])
+        self.assertEqual([self.durum(self.gonderim2), self.durum(self.gonderim1)], ["teslim", "kuyrukta"])
         kendi = imzali_bildirim(self.BIRINCI_ANAHTAR, {**teslim, "user-variables": {"sp_gonderim": self.gonderim1}})
         self.assertEqual(bildirim_gonder(kendi), (200, {"durum": "tamam"}))
-        self.assertEqual(self.durum(self.gonderim1), "gonderildi")
+        self.assertEqual(self.durum(self.gonderim1), "teslim")
 
     def test_mesaj_kimligiyle_gelen_bildirim_de_projeye_bakar(self):
         kimlik = frappe.db.get_value("SP Eposta Gonderimi", self.gonderim2, "mesaj_kimligi")
@@ -576,7 +576,7 @@ class TestMailgunBildirimiYalitimi(EpostaYalitimTesti):
         self.assertEqual(self.durum(self.gonderim2), "kuyrukta")
         # Mailgun aynı bildirimi yeniden gönderir. Bildirim bu kez işlenir.
         self.assertEqual(bildirim_gonder(govde), (200, {"durum": "tamam"}))
-        self.assertEqual(self.durum(self.gonderim2), "gonderildi")
+        self.assertEqual(self.durum(self.gonderim2), "teslim")
         # Olumlu satır: işlenmiş bildirim üçüncü kez gelirse yeniden işlenmez.
         self.assertEqual(bildirim_gonder(govde), (200, {"durum": "tekrar"}))
 
@@ -584,7 +584,7 @@ class TestMailgunBildirimiYalitimi(EpostaYalitimTesti):
         self.ayar_yaz(self.sahip2, webhook_anahtari=self.BIRINCI_ANAHTAR)
         olay = {"event": "delivered", "user-variables": {"sp_gonderim": self.gonderim2}}
         self.assertEqual(bildirim_gonder(imzali_bildirim(self.BIRINCI_ANAHTAR, olay)), (200, {"durum": "tamam"}))
-        self.assertEqual(self.durum(self.gonderim2), "gonderildi")
+        self.assertEqual(self.durum(self.gonderim2), "teslim")
 
 
 class TestBaglantiAyariYalitimi(EpostaYalitimTesti):

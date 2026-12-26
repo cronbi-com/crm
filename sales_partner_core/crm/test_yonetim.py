@@ -806,7 +806,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
                 ["dosya", "Seda Özdemir “Mehmet Öztürk” kaydından “liste.pdf” dosyasını sildi."],
                 ["disa-aktarma", "Seda Özdemir kişi listesini dışa aktardı."],
                 ["ice-aktarma", "Seda Özdemir dosyadan 1 aday ekledi."],
-                ["eposta", "Seda Özdemir “Ayşe Korkmaz” kaydına e-posta gönderdi."],
+                ["eposta", "Seda Özdemir “Ayşe Korkmaz” kaydına gidecek e-postayı gönderim sırasına aldı."],
                 ["ayar", "Murat Bey “Bölge” adlı özel alanı ekledi."],
                 ["kullanici", "Murat Bey Elif Aksoy adlı kullanıcının rolünü “Operasyon” yaptı."],
                 ["kullanici", "Murat Bey Seda Özdemir adlı kullanıcının hesabını kapattı."],

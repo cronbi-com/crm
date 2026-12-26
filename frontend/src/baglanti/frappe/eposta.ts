@@ -127,7 +127,15 @@ export async function epostaGonder(
   const sonuc: Sema<'CrmEpostaGonderimi'> = {
     kod: String(yanit.name),
     durum: 'kuyrukta',
-    cumle: 'E-postayı gönderim kuyruğuna aldık. Birkaç dakika içinde gider.',
+    durum_adi: 'Gönderim sırasında',
+    cumle: 'E-posta gönderim sırasında bekliyor.',
+    neden: null,
+    // Hazır Frappe CRM, kuyruğun sonucunu satış kullanıcısına vermez. Ekran sonucu beklemez.
+    sonraki_adim:
+      'E-posta birkaç dakika içinde gider. Bu ekran sonucu göremez. Yanıt gelmezse müşteriyi arayın.',
+    yeniden_gonderilebilir: false,
+    bekliyor: false,
+    alici_adresi: onizleme.alici_adresi,
     zaman: new Date().toISOString(),
   };
   if (anahtar) gonderilenler.set(anahtar, sonuc);
@@ -140,8 +148,8 @@ export async function epostaGonder(
       reference_docname: baglanti.name,
     });
   } catch {
-    sonuc.cumle =
-      'E-postayı gönderim kuyruğuna aldık ama kaydın geçmişine yazamadık. Yeniden göndermeyin.';
+    sonuc.sonraki_adim =
+      'Bu e-postayı kaydın geçmişine yazamadık. E-posta yine de gidecek. Yeniden göndermeyin.';
   }
   return sonuc;
 }

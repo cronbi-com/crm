@@ -33,6 +33,8 @@ EKSIK_CUMLELERI = {
     "saat": "Saati seçin.",
     "neden": "Nedeni seçin.",
 }
+# Yeni adayın ilk aramasını hatırlatan görevin başlığı.
+ILK_ARAMA_BASLIGI = "Müşteriyi arayın."
 # Planlanan demoyu ve kurulumu bu roller öğrenir.
 HABER_ROLLERI = ("sahip", "operasyon")
 
@@ -94,6 +96,14 @@ def cevaplari_oku(b: Baglam, durum: dict, gelen: dict, bugun: str) -> dict:
 def onerilen_gunler(bugun: str) -> dict[str, str]:
     """Bu durumlar günü sormaz, günü CRM bulur. Ekran aynı günü hazır gösterir. Temsilci günü değiştirebilir."""
     return {"acmadi": durum_gruplari.sonraki_is_gunu(bugun), "gelmedi": bugun}
+
+
+def ilk_arama_metni(d: Depo, a: dict) -> str:
+    """İlk arama önerisinin cümlesi. Kullanıcı gün kaydettiyse o günü, kaydetmediyse önerilen iş gününü yazar."""
+    acik = kayitlar.acik_gorevler(d, "aday", a["kod"])
+    gunler = [g["bitis_tarihi"] for g in acik if g["baslik"] == ILK_ARAMA_BASLIGI and g["bitis_tarihi"] >= d.bugun]
+    gun = gunler[0] if gunler else durum_gruplari.ilk_is_gunu(d.bugun)
+    return "Adayı bugün arayın." if gun == d.bugun else f"Adayı {gun_metni(gun)} günü arayın."
 
 
 def takip_onerileri(d: Depo, a: dict) -> dict:

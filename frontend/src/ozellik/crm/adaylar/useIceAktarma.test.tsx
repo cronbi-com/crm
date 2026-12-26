@@ -4,6 +4,7 @@
  */
 import { act } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { api } from '@/baglanti/api';
 import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
@@ -55,6 +56,16 @@ describe('useIceAktarma', () => {
     const sonra = await bekle(kayit, (m) => m.sonuc !== null);
     expect(sonra.sonuc).toBe('1 adayı eklediniz. 2 satır eklenmedi.');
     expect(sonra.aktarilabilir).toBe(false);
+  });
+
+  it('kaç telefon numarasının +90 ile tamamlandığını söyler', async () => {
+    const kayit = ciz();
+    const ilk = await bekle(kayit, () => true);
+    await act(() =>
+      ilk.dosyaSec(dosya('Ad;Telefon\r\nBir Kişi;0532 123 45 67\r\nİki Kişi;5331234567\r\n')),
+    );
+    const denetim = await bekle(kayit, (m) => m.satirlar.length > 0);
+    expect(denetim.ozet).toEqual(['2 aday eklenecek.', '2 telefon numarasını +90 ile tamamladık.']);
   });
 
   it('eklenecek satırda sunucunun okuduğu özel alanları gösterir', async () => {
@@ -168,6 +179,41 @@ describe('useIceAktarma', () => {
     const biten = await bekle(kayit, (m) => m.is.is?.bitti === true, 10_000);
     expect(biten.is.is?.cumle).toBe('501 adayı eklediniz. 0 satır eklenmedi.');
   }, 30_000);
+
+  it('yarıda kalan aktarımı onayla bırakır, sonra yeni dosya seçilir', async () => {
+    ornekRolSec('ortak');
+    await api.POST('/crm/ice-aktar/isler', {
+      body: {
+        liste: 'aday',
+        kaynak: 'fuar',
+        satirlar: [
+          ['Ad', 'E-posta'],
+          ['Bir Kişi', 'bir@yarim.test'],
+        ],
+      },
+    });
+    const [kaydi] = crmDeposu().aktarimlar;
+    if (!kaydi) throw new Error('Aktarım başlamadı.');
+    kaydi.durum = 'durdu';
+    const kayit = ciz();
+    const duran = await bekle(kayit, (m) => m.is.is?.durdu === true);
+    expect(duran.is.birakmaSorusu).toBe(false);
+    act(() => duran.is.birakmayiSor());
+    const soruldu = await bekle(kayit, (m) => m.is.birakmaSorusu);
+    // Vazgeçen kullanıcının aktarımı yerinde kalır.
+    act(() => soruldu.is.vazgec());
+    const vazgecti = await bekle(kayit, (m) => !m.is.birakmaSorusu);
+    expect(kaydi.durum).toBe('durdu');
+    act(() => vazgecti.is.birakmayiSor());
+    const yeniden = await bekle(kayit, (m) => m.is.birakmaSorusu);
+    await act(() => yeniden.is.birak());
+    const birakti = await bekle(kayit, (m) => m.is.is?.birakildi === true);
+    expect(birakti.is).toMatchObject({ suruyor: false, birakmaSorusu: false, yeniBasladi: true });
+    expect(birakti.is.is).toMatchObject({
+      durumAdi: 'Bırakıldı',
+      cumle: 'Aktarımı bıraktınız. Hiç kayıt eklenmedi. Dosyanın satırları silindi.',
+    });
+  }, 20_000);
 });
 
 /**

@@ -34,6 +34,8 @@ export function useTeklifDuzenleme(kod: string, kip: TeklifKipi) {
     hataMesaji: hataMesaji(sorgu.error),
     tekrarDene: () => void sorgu.refetch(),
     kod,
+    firsatAdi: teklif?.firsat_adi ?? '',
+    kurumAdi: teklif?.kurum_adi ?? null,
     firsatKapali: teklif !== null && !teklif.firsat_acik,
     /** Gönderilen teklif düzenlenmez. Kullanıcı teklifi kopyalar. */
     duzenlenemez: kip === 'duzenle' && teklif !== null && teklif.durum !== 'taslak',

@@ -79,6 +79,7 @@ export function useKayitGecisi<A extends string>(
     sonraki,
     /** Kaydın listedeki yeri. Bilgi gelmeden önce boştur. */
     yer,
+    listedeDegil: data?.sira === null,
     sonrakineGec: sonraki ? () => void gezin({ to: sonraki.adres }) : null,
   };
 }

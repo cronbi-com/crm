@@ -252,6 +252,13 @@ export function useIceAktarma(liste: IceAktarmaListesi = 'aday') {
               ]
             : []),
           metinler.yeni(sayi(onizleme.yeni_sayisi)),
+          ...(onizleme.tamamlanan_telefon_sayisi > 0
+            ? [
+                t('crm:aktarim.tamamlananTelefon', {
+                  sayi: sayi(onizleme.tamamlanan_telefon_sayisi),
+                }),
+              ]
+            : []),
           ...(onizleme.mukerrer_sayisi > 0
             ? [t('crm:aktarim.mukerrer', { sayi: sayi(onizleme.mukerrer_sayisi) })]
             : []),

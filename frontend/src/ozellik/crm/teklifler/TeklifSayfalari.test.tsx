@@ -111,6 +111,77 @@ describe('teklifi düzenleme ve kopyalama', () => {
   });
 });
 
+const onayDugmesi = async (ad: string) =>
+  within(await screen.findByRole('dialog')).getByRole('button', { name: ad });
+
+describe('teklifin kararı', () => {
+  it('kabul ve ret önce müşteriyi, numarayı, toplamı ve sonucu gösterir', async () => {
+    const { kurum_kodu: kurumKodu } = crmDeposu().firsatlar.find((f) => f.kod === 'FRS-0001') ?? {};
+    const kurum = crmDeposu().kurumlar.find((k) => k.kod === kurumKodu)?.ad ?? '-';
+    teklifCiz('TKL-0001');
+    fireEvent.click(await screen.findByRole('button', { name: 'Teklifi reddedildi yapın' }));
+    const pencere = await screen.findByRole('dialog', { name: 'Müşteri bu teklifi reddetti mi?' });
+    expect(pencere).toHaveTextContent(`TKL-0001 numaralı teklif ${kurum} için hazırlandı.`);
+    expect(pencere).toHaveTextContent('Teklifin KDV dahil toplamı 115.200 ₺.');
+    expect(pencere).toHaveTextContent('Onaylarsanız teklifin durumu “Reddedildi” olur.');
+    expect(pencere).toHaveTextContent('Fırsatın tutarı ve aşaması kendiliğinden değişmez.');
+    fireEvent.click(within(pencere).getByRole('button', { name: 'Vazgeçin' }));
+    expect(kayit('TKL-0001').durum).toBe('gonderildi');
+    fireEvent.click(screen.getByRole('button', { name: 'Teklifi reddedildi yapın' }));
+    fireEvent.click(await onayDugmesi('Teklifi reddedildi yapın'));
+    await waitFor(() => expect(kayit('TKL-0001').durum).toBe('red'));
+    // Ortak kararı düzeltemez. Ekran kimin düzelteceğini söyler.
+    expect(await screen.findByText(/Bu kararı yalnız yönetim düzeltir/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Kararı düzeltin' })).toBeNull();
+  });
+
+  it('yönetim kararı gerekçeyle düzeltir ve geçmişi okur', async () => {
+    kayit('TKL-0001').durum = 'red';
+    ornekRolSec('sahip');
+    teklifCiz('TKL-0001', 'sahip');
+    fireEvent.click(await screen.findByRole('button', { name: 'Kararı düzeltin' }));
+    const pencere = await screen.findByRole('dialog', { name: 'Kararı düzeltin' });
+    const duzelt = within(pencere).getByRole('button', { name: 'Kararı düzeltin' });
+    fireEvent.click(duzelt);
+    expect(await within(pencere).findByRole('alert')).toHaveTextContent(
+      'Kararı neden düzelttiğinizi yazın.',
+    );
+    fireEvent.click(within(pencere).getByRole('radio', { name: 'Kabul edildi' }));
+    fireEvent.change(within(pencere).getByRole('textbox'), {
+      target: { value: 'Müşteri telefonda kabul etti.' },
+    });
+    fireEvent.click(duzelt);
+    expect(
+      await screen.findByText('Kararı düzelttiniz. Teklifin yeni durumu “Kabul edildi”.'),
+    ).toBeInTheDocument();
+    expect(kayit('TKL-0001').durum).toBe('kabul');
+    const gecmis = screen.getByRole('list', { name: 'Kararın geçmişi' });
+    expect(gecmis).toHaveTextContent('Gerekçe: Müşteri telefonda kabul etti.');
+  });
+});
+
+describe('teklifin e-postası', () => {
+  it('sonuç gelmeden teklifi taslak gösterir ve ikinci gönderimi kapatır', async () => {
+    kayit('TKL-0001').durum = 'taslak';
+    crmDeposu().eposta.gonderimler.push({
+      kod: 'EPG-9001',
+      anahtar: 'deneme',
+      durum: 'kuyrukta',
+      zaman: '2026-11-18',
+      an: Date.now(),
+      tur: 'teklif',
+      kayit_turu: 'firsat',
+      kayit_kodu: 'FRS-0001',
+      teklif: 'TKL-0001',
+    });
+    teklifCiz('TKL-0001');
+    const bolum = await screen.findByRole('region', { name: 'Teklifin e-postası' });
+    expect(bolum).toHaveTextContent('Gönderim sırasında');
+    expect(screen.getByRole('button', { name: 'Teklifi e-postayla gönderin' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Teklifi düzenleyin' })).toBeDisabled();
+  });
+});
+
 describe('kabul edilen teklif', () => {
   const firsat = () => crmDeposu().firsatlar.find((f) => f.kod === 'FRS-0001');
 
@@ -119,6 +190,7 @@ describe('kabul edilen teklif', () => {
     if (f) f.tutar = 80000;
     teklifCiz('TKL-0001');
     fireEvent.click(await screen.findByRole('button', { name: 'Teklifi kabul edildi yapın' }));
+    fireEvent.click(await onayDugmesi('Teklifi kabul edildi yapın'));
     const bolum = await screen.findByRole('region', { name: 'Bu fırsatı kazandınız mı?' });
     expect(within(bolum).getByText(/80\.000 ₺/)).toBeInTheDocument();
     expect(within(bolum).getByText(/96\.000 ₺/)).toBeInTheDocument();

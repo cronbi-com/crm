@@ -1226,6 +1226,11 @@ Formül koruması iki dosyada da vardır:
 - Aday ve kişi listesi "Ad" başlığını ister. Kurum listesi "Ad", "Sektör" ve "Şehir" başlığını ister.
 - Kişinin kurumu, satış temsilcisinin kendi kurumlarında adıyla aranır. Kurum yoksa satır hatalıdır.
 - Kişide benzer kayıt e-postaya ya da ad ile kuruma bakar. Kurumda benzer kayıt ada bakar.
+- Ülke kodu yazılmamış Türkiye numarası `+90` ile tamamlanır. Kuralı `crm/telefon.py` uygular.
+- 10 haneli, `0` ile 11 haneli, `90` ile 12 haneli ve `0090` ile 14 haneli yazım tamamlanır. `5321234567.0` yazımı da tamamlanır.
+- Öteki numaralar tahmin edilmez. Numara geçersizse satır hatalıdır.
+- Adayda benzer kayıt tamamlanan numarayla da aranır. `tamamlanan_telefon_sayisi` tamamlanan numaraların sayısıdır.
+- Kurumun telefon sütunu yoktur.
 - E-posta adresi Türkçe kurala göre küçültülmez. Türkçe kural "I" harfini "ı" yapar ve adres eşleşmez.
 - Ortağın içe aktardığı kaydın sorumlusu kendisidir. Yönetim ekibi üç listede de satış temsilcisini seçer.
 - Yönetim ekibi yalnız kendi projesindeki temsilciyi seçebilir.
@@ -1246,7 +1251,9 @@ Kullanıcı sütunları kendi eşleyebilir:
 - Sürdürülen iş kaldığı satırdan başlar. Eklenen kayıt yeniden eklenmez.
 - Aynı dosyanın bitmemiş işi varsa yeni iş açılmaz, o iş döner. Başka iş sürüyorsa sunucu 409 döner.
 - İş bitince dosyanın satırları silinir. Eklenmeyen ilk 200 satır ve nedeni kalır.
-- Yarıda kalan işin satırları iş bitene kadar durur. Bu satırlar kişisel bilgi taşıyabilir.
+- Yarıda kalan işin satırları iş bitene ya da kullanıcı işi bırakana kadar durur. Bu satırlar kişisel bilgi taşıyabilir.
+- Kullanıcı `POST /crm/ice-aktar/isler/{kod}/birak` ile bitmemiş işi bırakır. Sunucu satırları ve eklenmeyen satır listesini o anda siler.
+- Bırakılan işin eklediği kayıtlar kalır. İşçi çalışıyorsa sıradaki parçayı eklemeden durur. Biten iş bırakılamaz, sunucu 409 döner.
 - Aktarımın çalışması için sitede `long` kuyruğunu dinleyen bir işçi gerekir.
 
 İçe aktarma özel alan sütunlarını da okur. Kural üç listede de aynıdır:
@@ -1370,7 +1377,39 @@ Projenin tasarımı projenin `eposta.json` dosyasındadır. `renk` ve `tasarim` 
 E-postanın öteki kuralları şunlardır:
 
 - Teklif e-postasına `Teklif-<kod>.pdf` dosyası eklenir. Aynı dosyayı `GET /crm/teklifler/{kod}/pdf` de verir.
-- Taslak teklif e-postası kuyruğa girince teklifin durumu "gonderildi" olur.
+- Taslak teklifin durumu e-posta gerçekten gidince "gonderildi" olur. E-posta sırada beklerken teklif taslak kalır.
+
+Gönderimin sonucunu `crm/eposta_sonucu.py` dosyası yazar:
+
+| Durum | Ekrandaki ad | Ne zaman yazılır? |
+|---|---|---|
+| `kuyrukta` | Gönderim sırasında | E-posta sıraya girince. |
+| `gonderildi` | Gönderildi | E-posta hizmeti e-postayı alınca. |
+| `teslim` | Teslim edildi | Mailgun'ın imzalı teslim bildirimi gelince. |
+| `hata` | Gönderilemedi | E-posta gitmeyince ya da ulaşmayınca. Neden ve sonraki adım da yazar. |
+
+- Zamanlanmış iş yoktur. Sunucu sonucu, kayıt ya da gönderim okunurken Frappe kuyruğundan alır.
+- Frappe kuyruğu teslim bilgisi vermez. Bu yolda "Teslim edildi" hiç yazmaz.
+- Geçmişteki "eposta" olayı ve adayın e-posta durumu e-posta gidince yazılır.
+- Yeniden gönderme aynı gönderim kaydını kullanır. Yalnız `hata` durumundaki gönderim yeniden gider.
+- E-postanın gittiği belli değilse sunucu yeniden göndermez. Kullanıcı önce müşteriye sorar.
+- Önizleme `marka` alanında markanın adını verir. Ekran bu adı göndermeden önceki özette yazar.
+- `metinler` alanındaki `imza:ad`, `imza:unvan`, `imza:telefon` ve `imza:eposta` anahtarları yalnız o e-postanın imzasını değiştirir. Kayıtlı imza aynı kalır. Teklif e-postası bu anahtarları yok sayar.
+
+Adayın randevu bağlantısı e-postaya şöyle eklenir:
+
+- İstek `randevu_baglantisi: true` alanını taşır. Adresi sunucu bulur, istek adres taşımaz.
+- Bağlantı yalnız adayın e-postasına eklenir. Başka kayıtta yanıt 400 olur.
+- Önizleme bağlantı oluşturmaz. Ekran önce `POST /crm/adaylar/{kod}/randevu-baglantisi` ucunu çağırır.
+- Bağlantı çalışmıyorsa önizlemenin `randevu_baglantisi` alanı boştur ve e-postada satır yoktur.
+- Kullanıcı bakarken bağlantı iptal edilirse e-posta gitmez. Yanıt 409 `onizleme-eski` olur.
+
+Teklif kararının düzeltmesi `crm/teklif_karari.py` dosyasındadır:
+
+- Kararı sahip, operasyon ve muhasebe düzeltir. Gerekçe zorunludur.
+- Müşterinin web sayfasından verdiği onay düzeltilmez. Fırsatı kapanan teklifin kararı da düzeltilmez.
+- Eski karar ve gerekçe fırsatın geçmişinde ve denetim kaydında kalır.
+- Düzeltme fırsatın tutarını ve aşamasını değiştirmez.
 
 Teklif belgesini `crm/teklif_belgesi.py` dosyası üretir. Belge dikey A4 sayfalardan oluşur. Dört bölümü vardır:
 
@@ -1568,6 +1607,9 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `GET`, `POST /crm/urunler` ve `PATCH /crm/urunler/{kod}` | `crm/urun.py` | Projenin ürün kataloğu. Projedeki herkes okur. Sahip ve operasyon ekler, düzenler, kapatır ve açar. |
 | `POST`, `DELETE /crm/teklifler/{kod}/baglanti` | `crm/teklif_baglantisi.py` | Teklifin web bağlantısını oluşturur ve iptal eder. |
 | `PUT /crm/teklifler/{kod}` | `crm/teklif_islemleri.py` | Taslak teklifi düzenler. |
+| `GET /crm/eposta/gonderimler/{kod}` | `crm/eposta_sonucu.py` | Gönderimin son durumunu okur. |
+| `POST /crm/eposta/gonderimler/{kod}/yeniden-gonder` | `crm/eposta_sonucu.py` | Gitmeyen e-postayı aynı kayıtla yeniden gönderir. |
+| `POST /crm/teklifler/{kod}/karar-duzelt` | `crm/teklif_karari.py` | Kabul ya da ret kararını gerekçeyle düzeltir. |
 | `POST /crm/teklifler/{kod}/firsata-isle` | `crm/teklif_islemleri.py` | Kabul edilen teklifle fırsatın tutarını ve aşamasını birlikte yazar. |
 | `GET /teklif-baglantisi/{belirtec}` ve `POST /teklif-baglantisi/{belirtec}/onay` | `crm/teklif_onayi.py` | Uygulamanın kendi önizleme sayfası teklif belgesini okur ve onay adımını dener. |
 | `GET /teklif/{belirtec}` | `crm/teklif_onayi.py` | Müşteri teklif belgesini oturum açmadan sayfa olarak görür. |
@@ -1575,10 +1617,11 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `POST`, `DELETE /crm/adaylar/{kod}/randevu-baglantisi` | `crm/randevu.py` | Adayın randevu bağlantısını oluşturur ve iptal eder. |
 | `POST /crm/adaylar/{kod}/gorusme-sonucu` | `crm/gorusme_sonucu.py` | Görüşmenin durumunu, notunu ve takip gününü tek geçmiş kaydına yazar. |
 | `GET /crm/adaylar/{kod}/komsular` | `crm/aday_sirasi.py` | Süzülen listede önceki ve sıradaki adayı döner. |
+| `GET /crm/firsatlar/{kod}/komsular` | `crm/firsat_sirasi.py` | Süzülen listede ya da pano sütununda önceki ve sıradaki fırsatı döner. |
 | `GET /crm/adaylar/{kod}/randevu` | `crm/randevu.py` | Adayın bekleyen randevusunu ve çalışan bağlantısını döner. |
 | `GET /crm/adaylar/{kod}/bos-saatler` | `crm/randevu.py` | Adayın sorumlusunun bir gündeki boş saatlerini döner. |
 | `GET /crm/ice-aktar/sablon` ve `POST /crm/ice-aktar/sutunlar` | `crm/aktarim_esleme.py` | Örnek dosyayı verir ve dosyanın sütunlarını alanlarla eşler. |
-| `GET`, `POST /crm/ice-aktar/isler`, `GET /crm/ice-aktar/isler/{kod}` ve `POST /crm/ice-aktar/isler/{kod}/devam` | `crm/aktarim_isi.py` | Büyük dosyayı arka planda aktarır, ilerlemeyi döner ve yarıda kalan işi sürdürür. |
+| `GET`, `POST /crm/ice-aktar/isler`, `GET /crm/ice-aktar/isler/{kod}` ve `POST /crm/ice-aktar/isler/{kod}/devam`, `/birak` | `crm/aktarim_isi.py` | Büyük dosyayı arka planda aktarır ve ilerlemeyi döner. Yarıda kalan işi sürdürür ya da bırakır. |
 | `GET`, `POST /randevu/{belirtec}` | `crm/randevu.py` | Müşteri boş saatleri oturum açmadan görür ve bir saat seçer. |
 | `GET /randevu/{belirtec}.ics` | `crm/randevu.py` | Müşterinin takvimine ekleyeceği dosya. |
 | `GET`, `POST`, `DELETE /crm/telefon-takvimi` | `crm/takvim_aboneligi.py` | Kullanıcının kendi takvim adresini okur, açar ve kapatır. |

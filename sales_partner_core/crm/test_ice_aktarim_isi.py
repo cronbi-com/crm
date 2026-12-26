@@ -206,6 +206,76 @@ class TestArkaPlanIsi(IsTesti):
         self.assertEqual(self.oku(yanit["kod"])[1]["durum"], "durdu")
         self.assertEqual(self.baslat([satir(2)])[0], 202)
 
+    def birak(self, kod):
+        return self.istek("POST", f"crm/ice-aktar/isler/{kod}/birak")
+
+    def test_birakilan_isin_satirlari_hemen_silinir_eklenen_kayitlar_kalir(self):
+        satirlar = [["", "Gizli Kurum", "", "gizli@ornek.test", ""], *(satir(i) for i in range(60))]
+        _, yanit = self.baslat(satirlar)
+        gercek = aktarim.LISTE_KURALLARI["aday"]["ekle"]
+
+        def bozulan(d, alanlar, baglam):
+            if alanlar["ad"].endswith(" 30"):
+                raise frappe.QueryDeadlockError
+            return gercek(d, alanlar, baglam)
+
+        with patch.dict(aktarim.LISTE_KURALLARI["aday"], {"ekle": bozulan}):
+            self.calistir()
+        self.assertEqual(self.oku(yanit["kod"])[1]["durum"], "durdu")
+        self.assertTrue(frappe.db.get_value(aktarim_isi.TABLO, yanit["kod"], "veri"))
+
+        durum, birakilan = self.birak(yanit["kod"])
+        self.assertEqual([durum, birakilan["durum"], birakilan["eklenen_sayisi"], self.sayi()], [200, "birakildi", 24, 24])
+        self.assertEqual(birakilan["cumle"], "Aktarımı bıraktınız. Eklediğiniz 24 aday duruyor. Dosyanın satırları silindi.")
+        kayit = frappe.db.get_value(aktarim_isi.TABLO, yanit["kod"], ["veri", "tekil_anahtar", "sorunlar"], as_dict=True)
+        # Eklenmeyen satırların adları da dosyanın kişisel bilgisidir.
+        self.assertEqual([kayit.veri, kayit.tekil_anahtar, kayit.sorunlar], [None, None, None])
+        self.assertTrue(frappe.db.exists("SP CRM Denetim", {"cumle": ("like", "%aktarımını bıraktı%")}))
+        # Bırakılan iş sürmez. İkinci basış aynı sonucu verir. Kullanıcı aynı dosyayı yeniden yollayabilir.
+        self.assertEqual(self.istek("POST", f"crm/ice-aktar/isler/{yanit['kod']}/devam")[1]["durum"], "birakildi")
+        self.assertEqual(self.sira, [])
+        self.assertEqual(self.birak(yanit["kod"])[1], birakilan)
+        self.assertNotEqual(self.baslat(satirlar)[1]["kod"], yanit["kod"])
+
+    def test_sirada_bekleyen_is_birakilir_ve_isci_kayit_eklemez(self):
+        _, yanit = self.baslat([satir(1)])
+        self.assertEqual(self.birak(yanit["kod"])[1]["cumle"], "Aktarımı bıraktınız. Hiç kayıt eklenmedi. Dosyanın satırları silindi.")
+        self.calistir()
+        self.assertEqual([self.oku(yanit["kod"])[1]["durum"], self.sayi()], ["birakildi", 0])
+
+    def test_calisan_is_birakilinca_isci_siradaki_parcada_durur(self):
+        _, yanit = self.baslat([satir(i) for i in range(60)])
+        geri_al, kesinlesen = frappe.db.rollback, []
+
+        def kesinlestir():
+            kesinlesen.append(1)
+            if len(kesinlesen) == 2:  # İlk parça bitti. Kullanıcı bu anda bırakır.
+                self.assertEqual(self.birak(yanit["kod"])[0], 200)
+            frappe.db.savepoint(NOKTA)
+
+        is_ = self.sira.pop(0)
+        frappe.db.savepoint(NOKTA)
+        with (
+            patch.object(frappe.db, "commit", kesinlestir),
+            patch.object(frappe.db, "rollback", lambda *, save_point=None, **_: geri_al(save_point=save_point or NOKTA)),
+        ):
+            aktarim_isi.calistir(is_["kod"], is_["deneme"])
+        _, birakilan = self.oku(yanit["kod"])
+        self.assertEqual([birakilan["durum"], birakilan["eklenen_sayisi"], self.sayi()], ["birakildi", 25, 25])
+        self.assertIsNone(frappe.db.get_value(aktarim_isi.TABLO, yanit["kod"], "veri"))
+
+    def test_biten_is_birakilmaz_ve_isi_baskasi_birakamaz(self):
+        _, yanit = self.baslat([satir(1)])
+        for kullanici, beklenen in ((LIDER, 404), (SAHIP, 404), (MUHASEBE, 403)):
+            self.kullanici = kullanici
+            self.assertEqual(self.birak(yanit["kod"])[0], beklenen, kullanici)
+        self.kullanici = ORTAK
+        self.assertEqual(self.birak("olmayan")[0], 404)
+        self.calistir()
+        durum, hata = self.birak(yanit["kod"])
+        self.assertEqual([durum, hata["kod"]], [409, "aktarim-bitti"])
+        self.assertEqual(self.oku(yanit["kod"])[1]["durum"], "bitti")
+
     def test_reddedilen_satir_isi_durdurmaz(self):
         _, yanit = self.baslat([satir(1), satir(2), satir(3)])
         gercek = aktarim.LISTE_KURALLARI["aday"]["ekle"]

@@ -245,6 +245,15 @@
     "yer": "Listede {{sira}}. aday. Toplam {{toplam}} aday var.",
     "listedeDegil": "Bu aday seçtiğiniz listede yok."
   },
+  "firsatGecisi": {
+    "etiket": "Fırsatlar arasında geçiş",
+    "onceki": "Önceki fırsat",
+    "sonraki": "Sıradaki fırsat",
+    "oncekiAdi": "Önceki fırsat: {{ad}}",
+    "sonrakiAdi": "Sıradaki fırsat: {{ad}}",
+    "yer": "Listede {{sira}}. fırsat. Toplam {{toplam}} fırsat var.",
+    "listedeDegil": "Bu fırsat seçtiğiniz listede yok."
+  },
   "durumGrubu": {
     "etiket": "{{grup}}: {{durum}}",
     "yol": "Müşterinin yolu",
@@ -1280,7 +1289,32 @@
       "guncelle": "Tutarı güncelleyin ve fırsatı kazanıldı yapın",
       "kazan": "Fırsatı kazanıldı yapın",
       "oldu": "Fırsatı kazanıldı yaptınız. Fırsatın tutarı {{tutar}} oldu."
-    }
+    },
+    "epostaBasligi": "Teklifin e-postası",
+    "karar": {
+      "kabulSorusu": "Müşteri bu teklifi kabul etti mi?",
+      "redSorusu": "Müşteri bu teklifi reddetti mi?",
+      "teklif": "{{kod}} numaralı teklif {{kurum}} için hazırlandı.",
+      "toplam": "Teklifin KDV dahil toplamı {{tutar}}.",
+      "kabulSonucu": "Onaylarsanız teklifin durumu “Kabul edildi” olur.",
+      "redSonucu": "Onaylarsanız teklifin durumu “Reddedildi” olur.",
+      "firsat": "Fırsatın tutarı ve aşaması kendiliğinden değişmez.",
+      "geriDonus": "Yanlış kararı sonra yalnız yönetim düzeltir. Yönetim düzeltirken gerekçe yazar.",
+      "vazgec": "Vazgeçin",
+      "duzelt": "Kararı düzeltin",
+      "simdiki": "Teklifin durumu şimdi “{{durum}}”.",
+      "dogrusu": "Teklifin doğru durumu",
+      "gerekce": "Kararı neden düzeltiyorsunuz?",
+      "gerekceIpucu": "Gerekçe, teklifin geçmişinde kalır.",
+      "gerekcesi": "Gerekçe: {{gerekce}}",
+      "gecmis": "Kararın geçmişi",
+      "duzeltildi": "Kararı düzelttiniz. Teklifin yeni durumu “{{durum}}”."
+    },
+    "sonTeklif": "Fırsatın teklifi",
+    "eskiTeklifler": "Eski teklifler",
+    "kdvDahil": "KDV dahil",
+    "kime": "Müşteri {{kurum}}. Fırsat {{firsat}}.",
+    "kimeKurumsuz": "Fırsat {{firsat}}."
   },
   "eposta": {
     "hazirla": "Tanıtım e-postası hazırlayın",
@@ -1299,7 +1333,6 @@
     "belgeCercevesi": "Teklif belgesinin önizlemesi",
     "belgeAciklama": "Sunucu bu belgeyi PDF yapar ve e-postaya ekler.",
     "gonder": "E-postayı gönderin",
-    "gonderildi": "Bu e-postayı gönderdiniz. Yeniden göndermek için sayfayı yeniden açın.",
     "hazirDegil": "E-posta gönderimi hazır değil",
     "onizlemeHatasi": "Önizleme hazırlanamadı.",
     "ayar": {
@@ -1410,7 +1443,40 @@
       "liste": "Bu kaydın dosyaları",
       "yeni": "Yeni dosya ekleyin"
     },
-    "hazirDegilAciklama": "Metni şimdiden düzenleyebilirsiniz. Yazdıklarınız kaydedilir."
+    "hazirDegilAciklama": "Metni şimdiden düzenleyebilirsiniz. Yazdıklarınız kaydedilir.",
+    "yeniEposta": "Yeni e-posta hazırlayın",
+    "sonuc": {
+      "yenidenGonder": "Yeniden gönderin",
+      "gelmedi": "Sonuç henüz gelmedi.",
+      "yenile": "Sonucu yenileyin"
+    },
+    "imzaKapsami": {
+      "hepsi": "İmzanızı değiştirirseniz yeni imza sonraki e-postalarda da görünür.",
+      "buEposta": "İmzada yaptığınız değişiklik yalnız bu e-postada görünür.",
+      "sec": "İmza değişikliğini yalnız bu e-postada kullanın"
+    },
+    "ozet": {
+      "ac": "Özeti görün",
+      "baslik": "Göndermeden önce bakın",
+      "kapat": "Özeti kapatın",
+      "kime": "E-posta kime gidecek?",
+      "alici": "{{ad}}, {{adres}}",
+      "cc": "Kopyayı kimler görerek alacak?",
+      "bcc": "Kopyayı kimler gizli alacak?",
+      "marka": "E-posta hangi marka adına gidecek?",
+      "konu": "E-postanın konusu ne?",
+      "konuYok": "Konu yazmadınız.",
+      "dosyalar": "E-postada hangi dosyalar var?",
+      "dosyaYok": "E-postada dosya yok.",
+      "yanit": "Müşterinin yanıtı hangi adrese gelecek?"
+    },
+    "randevu": {
+      "baslik": "Randevu bağlantısı",
+      "aciklama": "Müşteri bağlantıyı açar ve boş bir saat seçer.",
+      "eklendi": "Randevu bağlantısı bu e-postada var.",
+      "ekle": "Randevu bağlantısını ekleyin",
+      "cikar": "Randevu bağlantısını çıkarın"
+    }
   },
   "aktarim": {
     "disaAktar": "Listeyi dışa aktarın",
@@ -1466,11 +1532,17 @@
       "sorunlar": "Eklenmeyen satırlar",
       "fazlaSorun": "Eklenmeyen ilk {{sayi}} satır görünüyor.",
       "devam": "Aktarıma devam edin",
+      "birak": "Aktarımı bırakın",
+      "birakBaslik": "Aktarımı bırakmak istiyor musunuz?",
+      "birakAciklama": "Dosyanın satırları hemen silinir. Eklenen kayıtlar kalır. Bu aktarımı sonra sürdüremezsiniz.",
+      "birakOnayla": "Evet, aktarımı bırakın",
+      "birakVazgec": "Vazgeçin",
       "durum": {
         "bekliyor": "Sırada bekliyor",
         "suruyor": "Sürüyor",
         "bitti": "Bitti",
-        "durdu": "Yarıda kaldı"
+        "durdu": "Yarıda kaldı",
+        "birakildi": "Bırakıldı"
       }
     },
     "okunamadi": "Dosya okunamadı. Lütfen başka bir dosya seçin.",
@@ -1478,6 +1550,7 @@
     "yeni": "{{sayi}} aday eklenecek.",
     "mukerrer": "{{sayi}} satırın benzeri var. Bu satırlar eklenmeyecek.",
     "hatali": "{{sayi}} satır eksik ya da hatalı. Bu satırlar eklenmeyecek.",
+    "tamamlananTelefon": "{{sayi}} telefon numarasını +90 ile tamamladık.",
     "satirlar": "Dosyanın satırları",
     "kalanlar": "Kalan {{sayi}} satırı gösterin",
     "satir": "{{sira}}. satır",

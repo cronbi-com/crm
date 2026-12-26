@@ -37,7 +37,7 @@ function AdresSatiri({ model, satir, etiket, aciklama }: AdresSatiriOzellikleri)
         spellCheck={false}
         value={yazilan ?? model[satir].join(', ')}
         aria-describedby={`${kimlik}-aciklama`}
-        readOnly={model.bekliyor || model.gonderildi}
+        readOnly={model.bekliyor || model.kilitli}
         onChange={(olay) => setYazilan(olay.target.value)}
         onBlur={() => {
           if (yazilan !== null) model.adresYaz(satir, yazilan);
@@ -59,7 +59,7 @@ export function CcVeBcc({ model }: { model: EpostaGonderimModeli }) {
   // Yer değişseydi kullanıcının o anda bastığı düğme parmağının altından kayardı.
   const [acik, setAcik] = useState(dolu);
   const ilkSatir = useRef<HTMLDivElement>(null);
-  if (model.gonderildi && !dolu) return null;
+  if (model.kilitli && !dolu) return null;
   return (
     <div>
       {acik ? null : (

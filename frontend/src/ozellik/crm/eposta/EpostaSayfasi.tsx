@@ -1,5 +1,5 @@
 import { useParams } from '@tanstack/react-router';
-import { Input } from 'antd';
+import { Checkbox, Input } from 'antd';
 import type { TFunction } from 'i18next';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ import eposta from './eposta.module.css';
 import { CcVeBcc, DosyaSecimi } from './EpostaKopyalari';
 import { EpostaCercevesi } from './EpostaCercevesi';
 import { GonderimCubugu } from './GonderimCubugu';
+import { RandevuEki } from './RandevuEki';
 import { metinAdi } from './metinDuzenleme';
 import { TamEkranOnizleme } from './TamEkranOnizleme';
 import { KISA_METIN, useEpostaSayfasi, type EpostaGonderimModeli } from './useEpostaGonderimi';
@@ -146,6 +147,35 @@ function KisaMetin({ model }: { model: Model }) {
   );
 }
 
+/**
+ * İmza değişikliğinin nerede görüneceği. İmza bütün e-postalarda ortaktır.
+ * Kullanıcı isterse değişikliği yalnız bu e-postada tutar. Kayda yazamayan kullanıcının taslağı yoktur.
+ */
+function ImzaKapsami({ model, yazabilir }: { model: Model; yazabilir: boolean }) {
+  const { t } = useTranslation();
+  const cumle = useId();
+  return (
+    <div className={stiller.cumleler} data-parca="imza-kapsami">
+      <p id={cumle} className={stiller.cumle}>
+        {model.imzaBuEpostada
+          ? t('crm:eposta.imzaKapsami.buEposta')
+          : t('crm:eposta.imzaKapsami.hepsi')}
+      </p>
+      {yazabilir && model.ozelImzaOlur ? (
+        <Checkbox
+          className={stiller.gorevKutusu}
+          checked={model.imzaBuEpostada}
+          disabled={model.bekliyor}
+          aria-describedby={cumle}
+          onChange={(olay) => model.imzaKapsamiSec(olay.target.checked)}
+        >
+          {t('crm:eposta.imzaKapsami.sec')}
+        </Checkbox>
+      ) : null}
+    </div>
+  );
+}
+
 /** E-postanın kendisi: düzenleme, önizleme, tam ekran ve seçenekler. */
 function Sablon({ model, yazabilir }: { model: Model; yazabilir: boolean }) {
   const { t } = useTranslation();
@@ -159,7 +189,7 @@ function Sablon({ model, yazabilir }: { model: Model; yazabilir: boolean }) {
   if (kisaMi) yardim = t('crm:eposta.kisa.yardim');
   // İmza kayda değil kullanıcıya aittir. Kayda yazamayan kullanıcı da kendi imzasını değiştirir.
   // Hazır Frappe CRM sitesinde imza tablosu yoktur. O kipte imza değişmez.
-  const degisir = (yazabilir || !CRM_KIPI) && !model.gonderildi;
+  const degisir = (yazabilir || !CRM_KIPI) && !model.kilitli;
   const kip = secilenKip ?? (yazabilir ? 'duzenleme' : 'onizleme');
   const duzenleniyor = degisir && kip === 'duzenleme';
   return (
@@ -194,6 +224,7 @@ function Sablon({ model, yazabilir }: { model: Model; yazabilir: boolean }) {
       {duzenleniyor ? (
         <>
           <p className={stiller.cumle}>{yardim}</p>
+          {kisaMi || CRM_KIPI ? null : <ImzaKapsami model={model} yazabilir={yazabilir} />}
           <KayitBilgisi model={model} />
         </>
       ) : null}
@@ -287,7 +318,7 @@ function Ekler({
   yazabilir: boolean;
 }) {
   const { t } = useTranslation();
-  const secilebilir = yazabilir && !CRM_KIPI && !model.gonderildi;
+  const secilebilir = yazabilir && !CRM_KIPI && !model.kilitli;
   // Dosya seçilirken seçilen dosyalar kutulardan okunur. Listede yalnız teklif belgesi kalır.
   const satirlar = secilebilir
     ? onizleme.ekler.slice(0, onizleme.belge_html ? 1 : 0)
@@ -326,7 +357,7 @@ function Ekler({
 }
 
 /** Bir e-postanın bütün bölümleri. Üç e-posta türü de aynı bölümleri kullanır. */
-function Icerik({ model }: { model: Model }) {
+function Icerik({ model, yeniEposta }: { model: Model; yeniEposta: () => void }) {
   const izin = useIzinler();
   if (!model.onizleme) {
     return model.onizlemeHatasi ? <UyariKutusu>{model.onizlemeHatasi}</UyariKutusu> : null;
@@ -335,13 +366,24 @@ function Icerik({ model }: { model: Model }) {
     <>
       <Alici model={model} yazabilir={izin.yazabilir} />
       <Sablon model={model} yazabilir={izin.yazabilir} />
+      {izin.yazabilir && !CRM_KIPI && model.hedef?.kayitTuru === 'aday' ? (
+        <RandevuEki adayKodu={model.hedef.kayitKodu} model={model} />
+      ) : null}
       <Ekler model={model} onizleme={model.onizleme} yazabilir={izin.yazabilir} />
-      {izin.yazabilir ? <GonderimCubugu model={model} /> : null}
+      {izin.yazabilir ? <GonderimCubugu model={model} yeniEposta={yeniEposta} /> : null}
     </>
   );
 }
 
-function Govde({ adresKimligi, kod }: { adresKimligi: string; kod: string }) {
+function Govde({
+  adresKimligi,
+  kod,
+  yeniEposta,
+}: {
+  adresKimligi: string;
+  kod: string;
+  yeniEposta: () => void;
+}) {
   const { t } = useTranslation();
   const { model, kisa, kisaVar, kisayiAc, geriAdresi, geriTuru } = useEpostaSayfasi(
     adresKimligi,
@@ -382,10 +424,10 @@ function Govde({ adresKimligi, kod }: { adresKimligi: string; kod: string }) {
           hataMesaji={kisa.hataMesaji}
           tekrarDene={kisa.tekrarDene}
         >
-          <Icerik model={kisa} />
+          <Icerik model={kisa} yeniEposta={yeniEposta} />
         </KayitSayfasiGovdesi>
       ) : (
-        <Icerik key="sablon" model={model} />
+        <Icerik key="sablon" model={model} yeniEposta={yeniEposta} />
       )}
     </KayitSayfasi>
   );
@@ -399,5 +441,17 @@ function Govde({ adresKimligi, kod }: { adresKimligi: string; kod: string }) {
 export default function EpostaSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const parametreler: Record<string, string | undefined> = useParams({ strict: false });
   const kod = parametreler.adayKodu ?? parametreler.firsatKodu ?? parametreler.teklifKodu ?? '';
-  return <Govde key={`${adresKimligi}-${kod}`} adresKimligi={adresKimligi} kod={kod} />;
+  // Gönderilen e-postanın ekranı kilitlidir. Yeni e-posta için sayfa baştan kurulur.
+  const [sira, setSira] = useState(0);
+  return (
+    <Govde
+      key={`${adresKimligi}-${kod}-${sira}`}
+      adresKimligi={adresKimligi}
+      kod={kod}
+      yeniEposta={() => {
+        setSira((n) => n + 1);
+        window.scrollTo({ top: 0 });
+      }}
+    />
+  );
 }

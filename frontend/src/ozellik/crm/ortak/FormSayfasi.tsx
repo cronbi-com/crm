@@ -11,7 +11,7 @@ import { useFormSemasiSorgusu, type FormAdi, type FormVerisi } from '../sorgular
 import stiller from './crm.module.css';
 import { IzinBilgisi } from './IzinBilgisi';
 import { hataMesaji } from './model';
-import { AltCubukluSayfa, SabitAnaEylem } from './altCubuk/AltEylemCubugu';
+import { AltCubukluSayfa, CubukSatiri, SabitAnaEylem } from './altCubuk/AltEylemCubugu';
 import { useFormOnerileri } from './useFormOnerileri';
 import { useIzinler } from './useIzinler';
 
@@ -37,6 +37,11 @@ export interface FormSayfasiOzellikleri {
   onDegis?: (alanlar: FormVerisi) => void;
   /** Formun üstünde duran bilgi. Örneğin kopyalanan teklifin numarası. */
   bilgi?: ReactNode;
+  /**
+   * Gönder düğmesinin hemen önünde duran bilgi. Örneğin teklifin toplamı.
+   * Verilirse düğme sayfanın sonuna iner. Kullanıcı `children` içeriğini de düğmeden önce okur.
+   */
+  gonderOncesi?: ReactNode;
   /** Formun altındaki ek içerik. Örneğin benzer kayıt uyarısı. */
   children?: ReactNode;
 }
@@ -59,6 +64,7 @@ export function FormSayfasi({
   mesgul = false,
   onDegis,
   bilgi,
+  gonderOncesi,
   children,
 }: FormSayfasiOzellikleri) {
   const { t } = useTranslation();
@@ -84,12 +90,21 @@ export function FormSayfasi({
   }
 
   // Telefonda gönder düğmesi alt çubuktadır. Form uzun olsa da düğme ve hata cümlesi görünür.
-  const cubukta = useYerlesim() === 'telefon' && izin.yazabilir && sema !== null;
+  const formAcik = izin.yazabilir && sema !== null;
+  const cubukta = useYerlesim() === 'telefon' && formAcik;
+  const sonda = !cubukta && formAcik && gonderOncesi !== undefined;
   const formKimligi = `crm-${form}`;
   const hataSatiri = (
     <p className={stiller.hataSatiri} role="alert">
       {hata}
     </p>
+  );
+
+  /* Düğme formun dışındadır. `form` özniteliği onu forma bağlar. */
+  const disDugme = (
+    <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor} disabled={mesgul}>
+      {gonderEtiketi}
+    </AnaDugme>
   );
 
   let govde: ReactNode;
@@ -120,7 +135,7 @@ export function FormSayfasi({
           }
           devreDisi={bekliyor || mesgul}
           formKimligi={formKimligi}
-          gonderYeri={cubukta ? 'disari' : 'form'}
+          gonderYeri={cubukta || sonda ? 'disari' : 'form'}
         />
       </section>
     );
@@ -135,16 +150,27 @@ export function FormSayfasi({
             {sonuc}
             {izin.yazabilir ? bilgi : null}
             {govde}
-            {hata && !cubukta ? hataSatiri : null}
+            {hata && !cubukta && !sonda ? hataSatiri : null}
             {izin.yazabilir ? children : null}
+            {sonda ? (
+              <div className={stiller.cumleler}>
+                {hata ? hataSatiri : null}
+                {gonderOncesi}
+                <div className={stiller.eylemler}>{disDugme}</div>
+              </div>
+            ) : null}
           </div>
           {cubukta ? (
             <SabitAnaEylem>
               {hata ? hataSatiri : null}
-              {/* Düğmeler formun dışındadır. `form` özniteliği onları forma bağlar. */}
-              <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor} disabled={mesgul}>
-                {gonderEtiketi}
-              </AnaDugme>
+              {gonderOncesi === undefined ? (
+                disDugme
+              ) : (
+                <CubukSatiri>
+                  {gonderOncesi}
+                  {disDugme}
+                </CubukSatiri>
+              )}
               {ikinciGonder ? (
                 <IkincilDugme
                   htmlType="submit"
