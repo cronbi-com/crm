@@ -324,6 +324,15 @@ test('masaüstünde akış yalnız klavyeyle biter', async ({ page, browserName 
     }
     throw new Error(`"${String(ad)}" düğmesine klavyeyle ulaşılamadı.`);
   };
+  /** Gruba Tab, grubun içindeki satıra aşağı ok gider. */
+  const secenegeGit = async (ad: string | RegExp) => {
+    await git('ilk seçenek', page.getByRole('radio').first());
+    for (let i = 0; i < 10; i += 1) {
+      if (await secenek(page, ad).evaluate((o) => o === document.activeElement)) return;
+      await page.keyboard.press('ArrowDown');
+    }
+    throw new Error(`"${String(ad)}" seçeneğine okla ulaşılamadı.`);
+  };
   await ac(page, YOL, { rol: 'ortak', genislik: { width: 1440, height: 900 } });
   await git('Telefon numarası', numara(page));
   await page.keyboard.type('5550102030');
@@ -338,9 +347,10 @@ test('masaüstünde akış yalnız klavyeyle biter', async ({ page, browserName 
   await expect(onay(page, 'Fiyat sordu.')).toBeChecked();
   await git('Randevu verin');
   await page.keyboard.press('Enter');
-  await git('Ziyaret', secenek(page, 'Ziyaret'));
+  await secenegeGit('Ziyaret');
   await page.keyboard.press('Enter');
-  await git('Yarın', secenek(page, /^Yarın/));
+  await soru(page, 'Hangi gün?');
+  await secenegeGit(/^Yarın/);
   await page.keyboard.press('Enter');
   await git('10.30');
   await page.keyboard.press('Enter');
