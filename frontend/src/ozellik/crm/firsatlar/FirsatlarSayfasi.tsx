@@ -48,7 +48,7 @@ function Gorunumun({
 }) {
   switch (gorunum) {
     case 'pano':
-      return <PanoGorunumu asamalar={model.asamalar} />;
+      return <PanoGorunumu asamalar={model.asamalar} denetim={model.denetim} />;
     case 'tablo':
       return <TabloGorunumu model={model} secim={secim} />;
     case 'bolunmus':
@@ -182,6 +182,7 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
               araEtiketi: t('crm:firsatlar.suzgec.araEtiketi'),
               ara: model.ara,
               aramaYap: model.aramaYap,
+              aramaAyarda: true,
               secili: Boolean(model.ara),
               temizle: model.temizle,
             }

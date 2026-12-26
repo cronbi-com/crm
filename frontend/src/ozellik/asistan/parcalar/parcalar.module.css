@@ -764,6 +764,27 @@ html[data-klavye='acik'] .kip:has(input:focus) {
 }
 
 /*
+ * 375 pikselden dar telefonda yalnız karakter görünür. Satırda arama ve bildirim de durur.
+ * Böylece ekran adına yer kalır ve ad kelime ortasından bölünmez. Yazıyı ekran okuyucu okur.
+ */
+@media (max-width: 23.43em) {
+  .cubuk[data-bicim='kisa'] .cubukDugmesi {
+    justify-content: center;
+    min-inline-size: var(--sp-dokunma-alani);
+    padding-inline-end: var(--sp-bosluk-b1);
+  }
+
+  .cubuk[data-bicim='kisa'] .cubukMetni {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/*
  * Kısa ekranda (yatay telefon) üst satır dokunma alanı kadar incedir.
  * Düğme satırın içinde düz durur: kenarı ve gölgesi yoktur. Böylece satıra yapışık görünmez.
  */

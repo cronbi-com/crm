@@ -2,6 +2,7 @@ import { Tag } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { TUTAR } from '../firsatlar/FirsatPanosu';
@@ -10,6 +11,7 @@ import { ListeSayfasi } from '../ortak/ListeSayfasi';
 import { KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
 import { useGorunum } from '../ortak/useGorunum';
+import { MusteriFarki } from './KurumunMusterileri';
 import { KURUM_GORUNUMLERI } from './gorunumler';
 import { useKurumListesi, type KurumKarti } from './useKurumlar';
 
@@ -112,6 +114,10 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
       yeniKayit={{ adres: '/crm/kurumlar/yeni', etiket: t('crm:yeniKurum.ekle') }}
       iceAktar={{ adres: '/crm/kurumlar/ice-aktar', etiket: t('crm:aktarim.kurum.iceAktar') }}
       model={model}
+      bilgi={
+        CRM_KIPI ? null : <p className={stiller.ikincilCumle}>{t('crm:kurum.musteri.farkKisa')}</p>
+      }
+      altBilgi={<MusteriFarki />}
       eylem={
         <Link to="/crm/mukerrerler" className={stiller.kayitBaglantisi}>
           {t('crm:mukerrer.gor')}

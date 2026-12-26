@@ -38,6 +38,8 @@ export interface FirsatKarti {
   isZamani: IsZamani | null;
   isGunu: string | null;
   adres: string;
+  /** Karttaki arama düğmesinin numarası: ilgili kişinin telefonu. Kuralı sunucu uygular. */
+  aramaTelefonu: string | null;
   /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
   kayit: Firsat;
 }
@@ -69,6 +71,7 @@ export function firsatKarti(firsat: Firsat, acik: boolean): FirsatKarti {
     isZamani: firsat.siradaki_is_zamani,
     isGunu: firsat.siradaki_is_tarihi,
     adres: `/crm/firsatlar/${firsat.kod}`,
+    aramaTelefonu: firsat.arama_telefonu,
     kayit: firsat,
   };
 }

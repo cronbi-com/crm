@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "CRM, Satış Ortaklığı",
+  "short_name": "CRM",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f2ec",
+  "theme_color": "#f4f2ec",
+  "icons": [
+    { "src": "simgeler/simge-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "simgeler/simge-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "simgeler/simge-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

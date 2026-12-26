@@ -14,6 +14,9 @@ import { sayi, tutar } from '@/uygulama/bicim';
 import { TUTAR } from '../firsatlar/FirsatPanosu';
 import stiller from '../ortak/crm.module.css';
 import { Bolum } from '../ortak/parcalar';
+import { RaporSuzgecAlani } from './RaporSuzgecAlani';
+import { TemsilciIsleri } from './TemsilciIsleri';
+import { useRaporSuzgeci } from './useRaporSuzgeci';
 import { useRapor, type RaporModeli, type SorumluSatiri } from './useRapor';
 
 /** Eksen yazısı için kısa sayı: 150 B, 1,2 Mn. Tam değer yandaki cümlelerde yazar. */
@@ -155,7 +158,8 @@ function Performans({ satirlar }: { satirlar: readonly SorumluSatiri[] }) {
  */
 export default function RaporSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
-  const model = useRapor();
+  const suzgec = useRaporSuzgeci();
+  const model = useRapor(suzgec.suzgec);
 
   let govde: ReactNode;
   if (model.yukleniyor) {
@@ -194,6 +198,7 @@ export default function RaporSayfasi({ adresKimligi }: { adresKimligi: string })
           <p>{model.ozet.kazanmaCumlesi}</p>
         </CevapBolumu>
         <Tahmin model={model} />
+        <TemsilciIsleri suzgec={suzgec} />
         <Performans satirlar={model.sorumlular} />
         <Bolum baslik={t('crm:rapor.konu.baslik')}>
           {model.konular.length === 0 ? (
@@ -241,6 +246,7 @@ export default function RaporSayfasi({ adresKimligi }: { adresKimligi: string })
         baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
         aciklama={t(`crm:rotalar.${adresKimligi}.soru`)}
       />
+      {model.yetkiYok ? null : <RaporSuzgecAlani model={suzgec} aralik={model.aralik} />}
       {govde}
     </div>
   );

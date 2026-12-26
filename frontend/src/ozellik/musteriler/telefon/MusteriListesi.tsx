@@ -15,6 +15,7 @@ import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import { aiOznitelikleri } from '@/katalog/ai';
 import { AiDugmesi } from '@/katalog/AiDugmesi';
 import { yalnizBaglam } from '../ai';
+import { KurumFarki } from '../parcalar/MusterininKurumu';
 import { useMusteriUstAlani } from '../parcalar/useMusteriUstAlani';
 import {
   useMusteriListesi,
@@ -151,12 +152,15 @@ export default function MusteriListesi({ adresKimligi }: { adresKimligi: string 
       soru={t(`musteriler:rotalar.${adresKimligi}.soru`)}
       {...ustAlan}
       altBilgi={
-        model.kartlar.length > 0 ? (
-          <BilgiKutusu baslik={t('musteriler:bilgi.baslik')}>
-            <p className={stiller.cumle}>{t('musteriler:bilgi.kapatan')}</p>
-            <p className={stiller.cumle}>{t('musteriler:bilgi.tanistirma')}</p>
-          </BilgiKutusu>
-        ) : null
+        <>
+          {model.kartlar.length > 0 ? (
+            <BilgiKutusu baslik={t('musteriler:bilgi.baslik')}>
+              <p className={stiller.cumle}>{t('musteriler:bilgi.kapatan')}</p>
+              <p className={stiller.cumle}>{t('musteriler:bilgi.tanistirma')}</p>
+            </BilgiKutusu>
+          ) : null}
+          {model.yetkiYok || model.hata ? null : <KurumFarki />}
+        </>
       }
     >
       {govde}

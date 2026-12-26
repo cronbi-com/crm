@@ -83,3 +83,7 @@ const duz = (ayar: GorunumAyari) =>
       .sort(([x], [y]) => x.localeCompare(y)),
   );
 export const ayniAyarMi = (x: GorunumAyari, y: GorunumAyari) => duz(x) === duz(y);
+
+/** Listeyi süzen, dizen ya da sütununu değiştiren bir seçim var mı? Görünüm türü tek başına yetmez. */
+export const kaydedilirMi = (ayar: GorunumAyari) =>
+  Object.keys(ayar).some((ad) => ad !== 'gorunum');

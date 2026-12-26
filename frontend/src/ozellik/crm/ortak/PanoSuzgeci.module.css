@@ -1,0 +1,7 @@
+/* Panonun hızlı süzgeci. Telefonda iki kutu yan yana durur, böylece ilk kart aşağı itilmez. */
+.suzgec {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 16rem));
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}

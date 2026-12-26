@@ -4,13 +4,15 @@
  * Teklifi sunucudan okur. Teklifin geçebileceği durumları sunucu söyler.
  * Kanca yalnız o durumlar için işlem verir.
  */
+import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { dosyaIndir, gecerliKodMu, hataMesaji, sayfaDurumu } from '../ortak/model';
+import { dosyaIndir, gecerliKodMu, hataMesaji, paraMetni, sayfaDurumu } from '../ortak/model';
 import {
   teklifPdfGetir,
   useTeklifBaglantisiIptal,
   useTeklifBaglantisiOlustur,
+  useTeklifFirsataIsle,
   useTeklifGuncelle,
   useTeklifSorgusu,
   type TeklifDurumu,
@@ -23,7 +25,12 @@ export function useTeklif(
   { panoyaYaz = tarayiciPanosu }: { panoyaYaz?: PanoyaYaz } = {},
 ) {
   const { t } = useTranslation();
+  const gezin = useNavigate();
   const izin = useIzinler();
+  const firsataIsleme = useTeklifFirsataIsle(kod);
+  const [simdiKabulEdildi, setSimdiKabulEdildi] = useState(false);
+  const [firsatSonucu, setFirsatSonucu] = useState<string | null>(null);
+  const [firsatHatasi, setFirsatHatasi] = useState<string | null>(null);
   const baglantiOlustur = useTeklifBaglantisiOlustur(kod);
   const baglantiIptal = useTeklifBaglantisiIptal(kod);
   const gecerli = gecerliKodMu(kod);
@@ -45,8 +52,29 @@ export function useTeklif(
     guncelle.mutate(
       { durum, surum: teklif.surum },
       {
-        onSuccess: (yeni) => setSonuc(t('crm:teklif.durumDegisti', { durum: yeni.durum_adi })),
+        onSuccess: (yeni) => {
+          setSonuc(t('crm:teklif.durumDegisti', { durum: yeni.durum_adi }));
+          setSimdiKabulEdildi(yeni.durum === 'kabul');
+        },
         onError: (h) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
+      },
+    );
+  }
+
+  // Muhasebe teklifin durumunu değiştirir ama fırsatı değiştiremez. Öneriyi yalnız yazabilen kullanıcı görür.
+  const firsatOnerisi = izin.yazabilir ? (teklif?.firsat_onerisi ?? null) : null;
+
+  /** Kullanıcının tek onayıyla fırsatın tutarını ve aşamasını değiştirir. */
+  function firsataIsle() {
+    if (!teklif || !firsatOnerisi || firsataIsleme.isPending) return;
+    setFirsatHatasi(null);
+    const { firsat_surumu, yeni_tutar } = firsatOnerisi;
+    firsataIsleme.mutate(
+      { surum: teklif.surum, firsat_surumu },
+      {
+        onSuccess: () =>
+          setFirsatSonucu(t('crm:teklif.oneri.oldu', { tutar: paraMetni(yeni_tutar, 'TRY') })),
+        onError: (h) => setFirsatHatasi(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
       },
     );
   }
@@ -124,6 +152,19 @@ export function useTeklif(
     izin,
     /** Durumu değiştiremeyen kullanıcı için liste boştur. Düğme çizilmez. */
     sonrakiDurumlar: izin.teklifDurumuDegistirebilir ? (teklif?.sonraki_durumlar ?? []) : [],
+    /** Taslak teklif düzenlenir. Gönderilen teklif yalnız kopyalanır. */
+    duzenlenebilir: izin.yazabilir && teklif?.durum === 'taslak' && teklif.firsat_acik,
+    kopyalanabilir: izin.yazabilir && teklif?.firsat_acik === true,
+    duzenlemeyeGit: () => void gezin({ to: `/crm/teklifler/${kod}/duzenle` }),
+    kopyalamayaGit: () => void gezin({ to: `/crm/teklifler/${kod}/kopyala` }),
+    /** Kabul edilen teklifin fırsata önerdiği tutar. Fırsat kapalıysa `null`. */
+    firsatOnerisi,
+    firsataIsle,
+    firsatBekliyor: firsataIsleme.isPending,
+    firsatSonucu,
+    firsatHatasi,
+    /** Kullanıcı teklifi bu ekranda kabul edildi yaptı. Soru o zaman odağı alır. */
+    simdiKabulEdildi,
     durumDegistir,
     bekliyor: guncelle.isPending,
     pdfIndir,

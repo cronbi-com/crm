@@ -10,6 +10,13 @@
   container-type: inline-size;
 }
 
+/* Telefonda araçlar iki satırdır. Boşluk azalır, ilk kayıt ilk ekranda kalır. */
+@media (max-width: 480px) {
+  .sayfa {
+    gap: var(--sp-bosluk-b2);
+  }
+}
+
 /* Araçlar ve açılan bölüm tek kümedir. */
 .araclar {
   display: flex;
@@ -18,7 +25,14 @@
   min-inline-size: 0;
 }
 
-/* Açılan bölüm kapalıyken satır boşluğu bırakmaz. */
+/*
+ * Açılan bölüm kapalıyken satır boşluğu bırakmaz.
+ * Bölümün kabı hep yerindedir. Kümenin boşluğu geri alınır, bölümün kendi iç boşluğu ayırır.
+ */
+.bolumKabi {
+  margin-block-start: calc(-1 * var(--sp-bosluk-b2));
+}
+
 .bolumKabi:empty {
   display: none;
 }
@@ -34,8 +48,14 @@
 /* Arama kutusu satırda kalan yeri alır. Bulma düğmesi kutunun içinde, sağdadır. */
 .arama {
   position: relative;
-  flex: 1 1 8rem;
+  flex: 1 1 100%;
   min-inline-size: 0;
+}
+
+@container (min-width: 30rem) {
+  .arama {
+    flex-basis: 8rem;
+  }
 }
 
 .kutu.kutu {
@@ -61,6 +81,16 @@
   color: var(--sp-renk-metin-ikincil);
   font-size: var(--sp-yazi-buyuk);
   cursor: pointer;
+
+  &[data-yazili] {
+    inline-size: auto;
+    padding-inline: var(--sp-bosluk-b3);
+    color: var(--sp-renk-baglanti);
+    font-family: inherit;
+    font-size: var(--sp-yazi-govde);
+    font-weight: var(--sp-agirlik-orta);
+  }
+
   transition: color var(--sp-sure-kisa-kapanis) var(--sp-egri);
 }
 
@@ -83,13 +113,29 @@
   align-items: center;
 }
 
-/* Yalnız simge taşıyan kare düğme. Adını ekran okuyucu okur, fare üstünde bekleyince yazar. */
+/*
+ * Telefondaki araç düğmesi: simge üstte, kısa ad altta. Yükseklik dokunma alanı kadardır.
+ * Böylece görünüm seçimi ve üç düğme 320 pikselde tek satıra sığar.
+ */
 .simge.simge {
-  flex: none;
-  inline-size: var(--sp-dokunma-alani);
-  block-size: var(--sp-dokunma-alani);
-  padding: 0;
-  font-size: var(--sp-yazi-buyuk);
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0;
+  min-inline-size: var(--sp-dokunma-alani);
+  block-size: auto;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0 var(--sp-bosluk-b1);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-baslik);
+}
+
+@container (min-width: 30rem) {
+  .simge.simge {
+    flex: none;
+    flex-direction: row;
+    gap: var(--sp-bosluk-b1);
+    padding-inline: var(--sp-bosluk-b3);
+  }
 }
 
 /* Açılan ayar bölümü. Seçimler dar ekranda alt alta, yer varsa yan yana durur. */

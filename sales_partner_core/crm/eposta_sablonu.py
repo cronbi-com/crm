@@ -6,6 +6,7 @@ Kurallar aynıdır: tek tablo, satır içi stil, en az 16 piksel yazı. `<style>
 Kullanıcının yazdığı her metin HTML'e kaçışlanarak girer.
 
 Hazır metinler projeye aittir. Segika'nın metni `veri/eposta.json`, iStoc'un metni `veri/istoc/eposta.json` dosyasındadır.
+Thoptan iStoc ile aynı onaylı metni kullanır. `veri/thoptan/eposta.json` yalnız markasını, logosunu, firma unvanını ve e-posta adresini taşır.
 Hangi projenin metninin kullanılacağını girdideki `proje` alanı söyler.
 
 Projenin tasarımı da aynı dosyadadır: `renk` renkleri, `tasarim` yazı tipini, sloganı, üst çizgiyi, düğmenin köşesini
@@ -39,7 +40,7 @@ YAZI = "font-family:Roboto,Arial,Helvetica,sans-serif"
 ANA_DUGME = "Ücretsiz deneyin"
 # Şablonun üstünde değiştirilebilen metinlerin en uzun hâli. Anahtarın son parçası metnin adıdır.
 # Paragraflı metinlerde satır sonu yeni paragraftır. Öteki metinler tek satırdır.
-METIN_SINIRLARI = {"konu": 120, "giris": 1200, "kapanis": 1200}
+METIN_SINIRLARI = {"konu": 120, "giris": 1200, "kapanis": 1200, "govde": 4000}
 METIN_SINIRI = 400
 PARAGRAFLI_METINLER = ("giris", "kapanis")
 # İmzanın alanları ve boş satırda düzenleme sırasında görünen ipucu.
@@ -61,7 +62,9 @@ def proje_dosyasi(proje: str, ad: str) -> str:
 def veri(proje: str = KOK_PROJE) -> dict:
     """Projenin hazır metinleri: kitleler, kartlar, ürün tanıtımları ve iletişim bilgisi."""
     with open(proje_dosyasi(proje, "eposta.json"), encoding="utf-8") as dosya:
-        return json.load(dosya)
+        icerik = json.load(dosya)
+    # Onaylı metni başka projeyle ortak olan proje yalnız kendi farklarını yazar. Metin iki yerde durmaz.
+    return {**veri(icerik["temel"]), **icerik} if icerik.get("temel") else icerik
 
 
 def girdinin_verisi(g: dict) -> dict:
@@ -93,6 +96,12 @@ def t(metin) -> str:
 
 def paragraflar(metin: str) -> list[str]:
     return [p for p in (t(parca) for parca in re.split(r"\n+", metin or "")) if p]
+
+
+def satirli(metin: str) -> str:
+    """Kısa e-postanın metni. Kullanıcının satırları korunur. Art arda gelen boş satırlar teke iner."""
+    satirlar = [re.sub(r"\s+", " ", s).strip() for s in re.split(r"\r\n|\r|\n", metin or "")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(satirlar)).strip("\n")
 
 
 def kacis(metin) -> str:
@@ -167,6 +176,8 @@ def hazir_metinler(g: dict) -> dict[str, str]:
     Kitleye ait metnin anahtarı kitlenin kodunu taşır. Kullanıcı kitleyi değiştirince o kitlenin metni görünür.
     Alıcının bilgisi, teklifin tutarları, kurumun adresi ve abonelik satırı burada yoktur. Bunlar değiştirilemez.
     """
+    if g.get("kisa"):
+        return {"kisa:konu": "", "kisa:govde": ""}
     v, bicim, teklif = girdinin_verisi(g), tasarim(g), g.get("teklif")
     on_ek = "teklif:" if teklif else f"kitle:{g['kitle']}:" if g.get("kitle") else ""
     metinler = {f"{on_ek}konu": g["konu"]}
@@ -201,6 +212,8 @@ def yazilar(g: dict) -> dict[str, str]:
 
     def sade(anahtar: str) -> str:
         deger = degisen.get(anahtar)
+        if metin_adi(anahtar) == "govde":
+            return satirli(deger)
         return "\n".join(paragraflar(deger)) if metin_adi(anahtar) in PARAGRAFLI_METINLER else t(deger)
 
     return {anahtar: sade(anahtar) or hazir for anahtar, hazir in hazir_metinler(g).items()}
@@ -374,14 +387,14 @@ def dugme_html(g: dict) -> str:
 
 
 def baslik_bilgisi(g: dict) -> dict:
-    """E-postanın üstündeki logo ve imzadaki marka. Teklif e-postası teklif belgesinin markasını taşır."""
+    """E-postanın üstündeki logo ve imzadaki marka. Teklif ve kısa e-posta projenin kendi markasını taşır."""
     v, bicim = girdinin_verisi(g), tasarim(g)
     ortak = {
         "marka": v.get("marka", "Segika"),
         "logo": v["logo"],
         "site_adresi": v["site_adresi"],
     }
-    return ortak if g.get("teklif") else {**ortak, **bicim.get("tanitim_basligi", {})}
+    return ortak if g.get("teklif") or g.get("kisa") else {**ortak, **bicim.get("tanitim_basligi", {})}
 
 
 def logo_html(g: dict) -> str:
@@ -493,8 +506,40 @@ def alt_html(g: dict) -> str:
     )
 
 
+def kisa_ic(g: dict) -> str:
+    """Kısa e-postanın içi: kullanıcının metni, imza, künye ve abonelik satırı. Logo, kart ve düğme yoktur."""
+    v, r = girdinin_verisi(g), renkler(g)
+    eposta = v["iletisim"]["eposta"]
+    kucuk = f"font-size:16px;line-height:25px;color:{r['soluk']}"
+    bolumler = [b for b in yazilar(g)["kisa:govde"].split("\n\n") if b]
+    return (
+        satir(r, "&nbsp;", "font-size:16px;line-height:12px;padding:0")
+        + "".join(satir(r, "<br>".join(kacis(s) for s in b.split("\n")), f"{govde(r)};padding:0 24px 12px") for b in bolumler)
+        + satir(r, imza_html(g), f"{govde(r)};padding:4px 24px 24px")
+        + satir(r, kacis(kunye(v)), f"{kucuk};padding:16px 24px 8px;border-top:1px solid {r['cizgi']}")
+        + satir(
+            r,
+            f"Bu e-postaları almak istemiyorsanız {bag(f'mailto:{eposta}', 'bize yazın', r['bag'])}.",
+            f"{kucuk};padding:0 24px 24px",
+        )
+    )
+
+
 def eposta_tablosu(g: dict) -> str:
     """E-postanın gövdesi: tek tablo. Frappe e-postayı gönderirken bu tabloyu kendi kabına koyar."""
+    r, ic = renkler(g), kisa_ic(g) if g.get("kisa") else sablon_ici(g)
+    if g.get("duzenleme") is not True:
+        # İşaretleri yalnız düzenleme ekranı kullanır. Müşteriye giden e-postada kalmaz.
+        ic = METIN_ISARETI.sub("", ic)
+    return (
+        f'<table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0" '
+        f'bgcolor="{r["yuzey"]}" style="width:100%;max-width:600px;margin:0 auto;border-collapse:separate;'
+        f'border-spacing:0;background-color:{r["yuzey"]}">{ic}</table>'
+    )
+
+
+def sablon_ici(g: dict) -> str:
+    """Tanıtım ve teklif e-postasının içi: logodan abonelik satırına kadar bütün bölümler."""
     r, bicim, y = renkler(g), tasarim(g), yazilar(g)
     ust = alici_satirlari(g["alici"])
     girisler = [
@@ -502,7 +547,7 @@ def eposta_tablosu(g: dict) -> str:
     ]
     slogan = slogan_html(g)
     ust_cizgi = f"16px;border-bottom:{bicim.get('ust_cizgi') or '1px solid ' + r['cizgi']}"
-    ic = (
+    return (
         satir(
             r,
             logo_html(g),
@@ -528,14 +573,6 @@ def eposta_tablosu(g: dict) -> str:
         + satir(r, imza_html(g), f"{govde(r)};padding:4px 24px 24px")
         + alt_html(g)
     )
-    if g.get("duzenleme") is not True:
-        # İşaretleri yalnız düzenleme ekranı kullanır. Müşteriye giden e-postada kalmaz.
-        ic = METIN_ISARETI.sub("", ic)
-    return (
-        f'<table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0" '
-        f'bgcolor="{r["yuzey"]}" style="width:100%;max-width:600px;margin:0 auto;border-collapse:separate;'
-        f'border-spacing:0;background-color:{r["yuzey"]}">{ic}</table>'
-    )
 
 
 def konu(g: dict) -> tuple[str, str]:
@@ -557,6 +594,13 @@ def eposta_metni(g: dict) -> str:
     """E-postanın düz metin sürümü."""
     v, y = girdinin_verisi(g), yazilar(g)
     bicim, iletisim = tasarim(g), v["iletisim"]
+    son = [
+        "\n".join(yazi for _, yazi in imza_satirlari(g["gonderen"], baslik_bilgisi(g)["marka"])),
+        "\n".join(x for x in ("--", f"{v['site_adresi']}/", kunye(v), iletisim.get("telefon"), iletisim["eposta"]) if x),
+        f"Bu e-postaları almak istemiyorsanız bize yazın: {iletisim['eposta']}",
+    ]
+    if g.get("kisa"):
+        return "\n\n".join(b for b in (y["kisa:govde"], *son) if b) + "\n"
     teklif = g.get("teklif")
     ikinci = bicim.get("ikinci_baglanti")
     kapanis = paragraflar(yazi_bul(y, "kapanis")[1])
@@ -600,9 +644,7 @@ def eposta_metni(g: dict) -> str:
         ),
         *([y["urun-basligi"], *urunler] if urunler else []),
         *([*kapanis, *dugmeler] if bicim.get("kapanis_dugmeden_once") else [*dugmeler, *kapanis]),
-        "\n".join(yazi for _, yazi in imza_satirlari(g["gonderen"], baslik_bilgisi(g)["marka"])),
-        "\n".join(x for x in ("--", f"{v['site_adresi']}/", kunye(v), iletisim.get("telefon"), iletisim["eposta"]) if x),
-        f"Bu e-postaları almak istemiyorsanız bize yazın: {iletisim['eposta']}",
+        *son,
     ]
     return "\n\n".join(b for b in bloklar if b) + "\n"
 

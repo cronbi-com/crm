@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import type { Gorev } from '../sorgular';
 import stiller from './crm.module.css';
+import { KartEylemleri } from './kart/KartEylemleri';
 import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from './model';
 import type { GorevIslemi } from './useGorevIslemi';
 
@@ -94,6 +95,7 @@ export function GorevListesi({
                   {t('crm:gorevler.kaydiAcin', { ad: gorev.kayit_adi })}
                 </Link>
               ) : null}
+              {tamam ? null : <KartEylemleri ad={gorev.baslik} telefon={gorev.arama_telefonu} />}
             </div>
           </li>
         );

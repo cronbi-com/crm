@@ -83,6 +83,8 @@ class TestHazirMetinProjeyeAittir(GercekSiteTesti):
             for metin in (yanit["html"], yanit["duz_metin"]):
                 self.assertNotIn("segika", metin.lower())
                 self.assertIn("iStoc Private Company Limited", metin)
+                self.assertIn("support@istoc.com", metin)
+                self.assertNotIn("info@istoc.com", metin)
         frappe.set_user(SAHIP)
         b = crm_baglami()
         d = Depo(b)

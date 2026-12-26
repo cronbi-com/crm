@@ -68,6 +68,8 @@ export function ListeSayfasi({
   model,
   metinler,
   eylem,
+  bilgi,
+  altBilgi,
   disaAktar,
   yeniKayit,
   iceAktar,
@@ -78,6 +80,10 @@ export function ListeSayfasi({
   metinler: ListeMetinleri;
   /** Süzgecin altındaki ek eylem. Örneğin mükerrer kayıtlar bağlantısı. */
   eylem?: ReactNode;
+  /** Listede ne durduğunu söyleyen kısa açıklama. Başlığın altında yazar. */
+  bilgi?: ReactNode;
+  /** Listenin sonundaki açıklama. */
+  altBilgi?: ReactNode;
   /** Verilirse liste dışa aktarılabilir. */
   disaAktar?: DisaAktarilanListe;
   /** Verilirse kayda yazabilen kullanıcı yeni kayıt ekler. Sayfanın ana düğmesidir. */
@@ -152,6 +158,8 @@ export function ListeSayfasi({
             }
           : null
       }
+      bilgi={bilgi}
+      altBilgi={altBilgi}
       suzgec={
         suzgecGorunur
           ? {

@@ -21,6 +21,7 @@ import { crmKayitliGorunumIsleyicileri } from './crmKayitliGorunum';
 import { crmBirlestirmeIsleyicileri } from './crmBirlestirme';
 import { crmTopluIslemIsleyicileri } from './crmTopluIslem';
 import { crmKayitEklemeIsleyicileri } from './crmKayitEkleme';
+import { crmAnlikBildirimIsleyicileri } from './crmAnlikBildirim';
 import { crmBaglantiIsleyicileri } from './crmBaglanti';
 import { crmRehberIsleyicileri } from './crmRehber';
 import { crmBildirimIsleyicileri } from './crmBildirim';
@@ -32,6 +33,8 @@ import { crmEpostaIsleyicileri } from './crmEposta';
 import { crmTeklifIsleyicileri } from './crmTeklif';
 import { crmRandevuBaglantisiIsleyicileri } from './crmRandevuBaglantisi';
 import { crmTeklifBaglantisiIsleyicileri } from './crmTeklifBaglantisi';
+import { crmTeklifIslemiIsleyicileri } from './crmTeklifIslemleri';
+import { crmTemsilciRaporuIsleyicileri } from './crmTemsilciRaporu';
 import { crmUrunIsleyicileri } from './crmUrun';
 import { crmYonetimIsleyicileri } from './crmYonetim';
 import { belgelerIsleyicileri } from './belgeler';
@@ -39,6 +42,7 @@ import { hakedisIsleyicileri } from './hakedis';
 import { hareketlerIsleyicileri } from './hareketler';
 import { karlilikIsleyicileri } from './karlilik';
 import { kurallarIsleyicileri } from './kurallar';
+import { musteriEslesmeIsleyicileri } from './musteriEslesme';
 import { musterilerIsleyicileri } from './musteriler';
 import { odemelerIsleyicileri } from './odemeler';
 import { ortaklarIsleyicileri } from './ortaklar';
@@ -70,6 +74,7 @@ export const isleyiciler: HttpHandler[] = [
   ...raporIsleyicileri,
   ...agIsleyicileri,
   ...musterilerIsleyicileri,
+  ...musteriEslesmeIsleyicileri,
   ...baglantilarIsleyicileri,
   ...odemelerIsleyicileri,
   ...belgelerIsleyicileri,
@@ -90,11 +95,13 @@ export const isleyiciler: HttpHandler[] = [
   ...taslaklarIsleyicileri,
   ...crmIsleyicileri,
   ...crmGorunumIsleyicileri,
+  ...crmTemsilciRaporuIsleyicileri,
   ...crmIsCizelgesiIsleyicileri,
   ...crmListeHunisiIsleyicileri,
   ...crmTeklifIsleyicileri,
   ...crmUrunIsleyicileri,
   ...crmTeklifBaglantisiIsleyicileri,
+  ...crmTeklifIslemiIsleyicileri,
   ...crmRandevuBaglantisiIsleyicileri,
   ...crmEpostaIsleyicileri,
   ...crmAktarimIsleyicileri,
@@ -110,6 +117,7 @@ export const isleyiciler: HttpHandler[] = [
   ...crmBildirimIsleyicileri,
   ...crmIzinIsleyicileri,
   ...crmOzelAlanIsleyicileri,
+  ...crmAnlikBildirimIsleyicileri,
   ...crmBaglantiIsleyicileri,
   ...crmRehberIsleyicileri,
   ...yapayZekaIsleyicileri,

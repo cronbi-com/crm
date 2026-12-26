@@ -104,6 +104,7 @@ export function SatirListesi<T>({
             {model.secim ? (
               <Checkbox
                 className={stiller.kutu}
+                data-coklu-secim=""
                 aria-label={model.secim.etiket(satir)}
                 checked={model.secim.seciliMi(satir)}
                 onChange={(olay) => model.secim?.degistir(satir, olay.target.checked)}

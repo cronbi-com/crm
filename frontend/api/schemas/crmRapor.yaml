@@ -1,0 +1,127 @@
+CrmRaporAraligi:
+  type: object
+  description: Raporun ilk ve son günü.
+  required: [baslangic, bitis]
+  properties:
+    baslangic:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    bitis:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+CrmTemsilci:
+  type: object
+  description: Bir satış temsilcisi.
+  required: [kod, ad]
+  properties:
+    kod:
+      type: string
+      description: Temsilcinin kodu.
+    ad:
+      type: string
+      description: Temsilcinin adı.
+CrmTemsilciOlcutu:
+  type: string
+  description: Temsilci raporundaki sayı.
+  enum: [arama, eposta, gorusme, biten-gorev, geciken-gorev, aranmamis-aday]
+CrmTemsilciSatiri:
+  type: object
+  description: Bir temsilcinin iş sayıları.
+  required:
+    [
+      kod,
+      ad,
+      arama_sayisi,
+      eposta_sayisi,
+      gorusme_sayisi,
+      biten_gorev_sayisi,
+      geciken_gorev_sayisi,
+      aranmamis_aday_sayisi,
+    ]
+  properties:
+    kod:
+      type: string
+      description: Temsilcinin kodu.
+    ad:
+      type: string
+      description: Temsilcinin adı.
+    arama_sayisi:
+      type: integer
+      description: Yaptığı telefon araması.
+    eposta_sayisi:
+      type: integer
+      description: Gönderdiği e-posta. Gelen e-posta sayılmaz.
+    gorusme_sayisi:
+      type: integer
+      description: Yaptığı toplantı ve ziyaret ile yazdığı not.
+    biten_gorev_sayisi:
+      type: integer
+      description: Kayıtlarında biten görev.
+    geciken_gorev_sayisi:
+      type: integer
+      description: Kayıtlarında bugün geciken açık görev.
+    aranmamis_aday_sayisi:
+      type: integer
+      description: Hiç arama kaydı olmayan açık aday.
+CrmTemsilciRaporu:
+  type: object
+  description: Temsilcilerin iş sayıları. İşi olmayan temsilci de sıfırlarla gelir.
+  required: [donem, secenekler, temsilciler]
+  properties:
+    donem:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmRaporAraligi
+        - type: 'null'
+      description: Seçilen aralık. Aralık seçilmediyse boştur.
+    secenekler:
+      type: array
+      description: Raporda seçilebilen temsilciler. Alfabe sırasıyla gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmTemsilci
+    temsilciler:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmTemsilciSatiri
+CrmTemsilciKaydi:
+  type: object
+  description: Bir sayının arkasındaki kayıt.
+  required: [kayit_turu, kayit_kodu, kayit_adi, metin, tarih]
+  properties:
+    kayit_turu:
+      type: string
+      description: Kaydın türü.
+      enum: [aday, firsat, kisi, kurum]
+    kayit_kodu:
+      type: string
+      description: Kaydın kodu.
+    kayit_adi:
+      type: string
+      description: Kaydın adı.
+    metin:
+      type: string
+      description: Yapılan işin özeti, görevin adı ya da adayın kurumu. Boş olabilir.
+    tarih:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/Tarih
+        - type: 'null'
+      description: İşin, görevin ya da kaydın günü.
+CrmTemsilciKayitlari:
+  type: object
+  description: Bir temsilcinin bir sayısının arkasındaki kayıtlar.
+  required: [donem, olcut, sorumlu, toplam, kayitlar]
+  properties:
+    donem:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmRaporAraligi
+        - type: 'null'
+      description: Seçilen aralık. Aralık seçilmediyse boştur.
+    olcut:
+      $ref: ../openapi.yaml#/components/schemas/CrmTemsilciOlcutu
+    sorumlu:
+      $ref: ../openapi.yaml#/components/schemas/CrmTemsilci
+    toplam:
+      type: integer
+      description: Sayının kendisi. Listedeki satır sayısından büyük olabilir.
+    kayitlar:
+      type: array
+      maxItems: 200
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmTemsilciKaydi

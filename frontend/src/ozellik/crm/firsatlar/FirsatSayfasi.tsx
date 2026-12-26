@@ -2,10 +2,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adresEtkinMi } from '@/baglanti/kip';
-import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
-import { MarkaliSecim } from '@/katalog/MarkaliSecim';
-import { NumaraliAdimlar } from '@/katalog/NumaraliAdimlar';
 import { TarihMetni } from '@/katalog/TarihMetni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -21,8 +18,9 @@ import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { Bilgiler, Bolum, IsBilgisi } from '../ortak/parcalar';
-import type { AsamaKodu, Firsat } from '../sorgular';
+import type { Firsat } from '../sorgular';
 import { Teklifler } from '../teklifler/Teklifler';
+import { FirsatKarari } from './FirsatKarari';
 import { TUTAR } from './FirsatPanosu';
 import { useFirsat, type FirsatModeli } from './useFirsat';
 
@@ -98,7 +96,6 @@ function Ozet({ model, firsat }: { model: FirsatModeli; firsat: Firsat }) {
 export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: Firsat }) {
   const { t } = useTranslation();
   const gezin = useNavigate();
-  const { sonrakiAsama } = model;
   const [acik, setAcik] = useState<'duzenle' | 'kayip' | null>(null);
   return (
     <>
@@ -128,6 +125,7 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           <div className={stiller.etiketler}>
             <DurumEtiketi durum={model.asamaEtiketi} metin={firsat.asama_adi} />
           </div>
+          <FirsatKarari model={model} firsat={firsat} kayipSor={() => setAcik('kayip')} />
           <div className={stiller.cumleler}>
             <p className={stiller.cumle}>
               <TutarCumlesi
@@ -185,39 +183,6 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
         {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
         <Bolum baslik={t('crm:notlar.baslik')}>
           <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
-        </Bolum>
-
-        <Bolum baslik={t('crm:firsat.asamaBasligi')}>
-          <NumaraliAdimlar adimlar={model.adimlar} />
-          {/* Yazamayan kullanıcı aşamaları okur. Aşama düğmesi ve seçim kutusu çizilmez. */}
-          {model.izin.yazabilir ? (
-            <div className={stiller.asamaSatiri}>
-              {sonrakiAsama ? (
-                <AnaDugme
-                  loading={model.asamaBekliyor}
-                  onClick={() => model.asamaDegistir(sonrakiAsama.kod as AsamaKodu)}
-                >
-                  {t('crm:firsat.sonraki', { asama: sonrakiAsama.ad })}
-                </AnaDugme>
-              ) : null}
-              <div className={stiller.asamaSecimi}>
-                <MarkaliSecim
-                  etiket={t('crm:firsat.asamaEtiketi')}
-                  value={firsat.asama}
-                  disabled={model.asamaBekliyor}
-                  onChange={(deger) => {
-                    const secilen = model.asamaSecenekleri.find((s) => s.value === deger);
-                    if (!secilen) return;
-                    // Kaybedilen fırsatın nedeni sorulur. Neden seçilmeden aşama değişmez.
-                    if (secilen.value === 'kaybedildi') setAcik('kayip');
-                    else model.asamaDegistir(secilen.value);
-                  }}
-                  options={model.asamaSecenekleri}
-                />
-              </div>
-            </div>
-          ) : null}
-          <IslemDurumu sonuc={model.asamaSonucu} hata={model.asamaHatasi} />
         </Bolum>
 
         <KayitIslemleri

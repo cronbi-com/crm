@@ -3,7 +3,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { BookmarkSimpleIcon, PencilSimpleIcon, UsersThreeIcon } from '@/tasarim/simge';
 import { hataMesaji } from '../model';
 import stiller from './gorunum.module.css';
-import { useGorunumIslemi } from './kayitliGorunum';
+import { kaydedilirMi, useGorunumIslemi } from './kayitliGorunum';
 import type { ListeDenetimi } from './useListeDenetimi';
 
 /**
@@ -13,7 +13,7 @@ import type { ListeDenetimi } from './useListeDenetimi';
  */
 export function GorunumSeridi({ denetim }: { denetim: ListeDenetimi }) {
   const { gorunumler, ayar } = denetim.kayitli;
-  if (gorunumler.length === 0 && Object.keys(ayar).length === 0) return null;
+  if (gorunumler.length === 0 && !kaydedilirMi(ayar)) return null;
   return <Serit denetim={denetim} />;
 }
 
@@ -52,7 +52,7 @@ function Serit({ denetim }: { denetim: ListeDenetimi }) {
           ))}
         </div>
       ) : null}
-      {acik === null && Object.keys(ayar).length > 0 ? (
+      {acik === null && kaydedilirMi(ayar) ? (
         <IkincilDugme
           icon={<BookmarkSimpleIcon aria-hidden size="1.25em" />}
           aria-haspopup="dialog"

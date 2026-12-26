@@ -53,6 +53,18 @@ class DagitTesti(unittest.TestCase):
             liste.write_text('for _sp_tablo in (\n\t"Appointment",\n):\n\t_sp_kosul = 1\noverride_doctype_class["Appointment"] = "b.a.Sinif"')
             self.assertEqual(dagit.eksik_kancalar(kanca, core), [])
 
+    def test_eklenmemis_cikis_kancasi_yayini_durdurur(self):
+        with tempfile.TemporaryDirectory() as k:
+            core = Path(k)
+            (core / "tradehub_core").mkdir()
+            kanca = core / "kanca.py"
+            kanca.write_text('doc_events = {}\non_logout = ["a.crm.anlik_bildirim.oturum_kapandi"]')
+            liste = core / "tradehub_core" / "hooks.py"
+            liste.write_text("")
+            self.assertEqual(dagit.eksik_kancalar(kanca, core), ["on_logout oturum_kapandi"])
+            liste.write_text('on_logout = ["tradehub_core.satis.crm.anlik_bildirim.oturum_kapandi"]')
+            self.assertEqual(dagit.eksik_kancalar(kanca, core), [])
+
 
 if __name__ == "__main__":
     unittest.main()

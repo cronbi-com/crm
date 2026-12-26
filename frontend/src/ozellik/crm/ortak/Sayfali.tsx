@@ -26,11 +26,14 @@ function sayfaSatiri(kok: HTMLElement | null, kod: string): HTMLElement | null {
 /**
  * Satırın odak alacak öğesi. Satırın kendisi bağlantıysa odak ona gider.
  * Değilse satırın içindeki ilk bağlantıya ya da denetime gider.
+ * Çoklu seçimin kutusu satırın başındadır ama odağı almaz.
  */
 export function sayfaOdagi(kok: HTMLElement | null, kod: string): HTMLElement | null {
   const satir = sayfaSatiri(kok, kod);
   if (!satir) return null;
-  return satir.matches(ODAKLANIR) ? satir : satir.querySelector<HTMLElement>(ODAKLANIR);
+  if (satir.matches(ODAKLANIR)) return satir;
+  const ogeler = [...satir.querySelectorAll<HTMLElement>(ODAKLANIR)];
+  return ogeler.find((oge) => !oge.closest('[data-coklu-secim]')) ?? null;
 }
 
 /** Öğeyi ya da atalarından birini ekrana sabitleyen öğe. Üst çubuk ve alt gezinme böyledir. */

@@ -26,6 +26,7 @@ import { SayfaBasligi, SayfaKapsami } from '@/katalog/SayfaBasligi';
 import { aiOznitelikleri, type AiBaglami, UCLU_EYLEMLER } from '@/katalog/ai';
 import { AiBaslikSatiri, AiDugmesi } from '@/katalog/AiDugmesi';
 import { bolumAi, musteriAi, ortakAi, yalnizBaglam } from '../ai';
+import { MusterininKurumu } from '../parcalar/MusterininKurumu';
 import stiller from './telefon.module.css';
 
 const LISTE_ADRESI = '/musteriler';
@@ -402,6 +403,7 @@ export default function MusteriAyrintisi({ adresKimligi }: { adresKimligi: strin
         <SayfaKapsami />
         <Sayilar ayrinti={ayrinti} personel={model.personel} />
         <Getirenler ayrinti={ayrinti} personel={model.personel} />
+        <MusterininKurumu kod={ayrinti.musteri.kod} />
         <Odemeler
           model={model}
           degistir={odemeleriDegistir}

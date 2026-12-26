@@ -48,3 +48,29 @@ test('Ctrl+K asistanı açar ve müşteri adı kaydı bulur', async ({ page }) =
     .click();
   await expect(page).toHaveURL(/\/crm\/(firsatlar|kurumlar|kisiler|adaylar)\//);
 });
+
+for (const genislik of [320, 360, 375, 390]) {
+  test(`${String(genislik)} genişlikte ekran adı kelime ortasından bölünmez`, async ({ page }) => {
+    await ac(page, genislik, 640);
+    for (const yol of ['adaylar', 'firsatlar', 'kisiler', 'kurumlar', 'gorevler', 'mukerrerler']) {
+      await page.goto(`/crm/${yol}`);
+      const ad = page.locator('[data-kabuk-cubugu="ust"] > p').first();
+      await expect(ad).toBeVisible({ timeout: BASLIK_BEKLEME });
+      await expect(page.locator('h1')).toBeAttached({ timeout: BASLIK_BEKLEME });
+      // Her kelime tek satırda durur. Bölünen kelimenin birden çok kutusu olur.
+      const bolunenler = await ad.evaluate((p) => {
+        const dugum = p.firstChild;
+        const metin = dugum?.textContent ?? '';
+        return [...metin.matchAll(/\S+/g)]
+          .filter((kelime) => {
+            const aralik = document.createRange();
+            aralik.setStart(dugum as Node, kelime.index);
+            aralik.setEnd(dugum as Node, kelime.index + kelime[0].length);
+            return new Set([...aralik.getClientRects()].map((k) => Math.round(k.top))).size > 1;
+          })
+          .map((kelime) => kelime[0]);
+      });
+      expect(bolunenler, `${yol} ekranının adı`).toEqual([]);
+    }
+  });
+}

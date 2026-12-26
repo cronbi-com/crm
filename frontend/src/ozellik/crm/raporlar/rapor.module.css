@@ -1,0 +1,90 @@
+/* Satış raporunun süzgeci, temsilci sayıları ve sayının arkasındaki kayıtlar. */
+.suzgec {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+.kutular {
+  display: grid;
+  gap: var(--sp-bosluk-b3);
+}
+
+@container (min-width: 32rem) {
+  .kutular {
+    grid-template-columns: repeat(2, minmax(0, 20rem));
+  }
+}
+
+.not {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.kutular + .not:not(:empty) {
+  margin-block-start: var(--sp-bosluk-b2);
+}
+
+/* Sayı düğmesi bağlantı gibi görünür. Dokunma alanı satır yüksekliğini büyütmeden korunur. */
+.sayi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0 var(--sp-bosluk-b1);
+  border: 0;
+  background: transparent;
+  color: var(--sp-renk-baglanti);
+  font: inherit;
+  font-weight: var(--sp-agirlik-kalin);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.issizler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  align-items: center;
+}
+
+.kayitlar {
+  display: flex;
+  flex-direction: column;
+  margin: var(--sp-bosluk-b2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kayit {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--sp-bosluk-b2);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.kayit + .kayit {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+
+.kayitBaglantisi {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.kayitMetni {
+  overflow-wrap: break-word;
+}
+
+.kayitGunu {
+  color: var(--sp-renk-metin-ikincil);
+}

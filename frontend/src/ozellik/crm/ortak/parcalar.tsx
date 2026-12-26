@@ -9,7 +9,9 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import type { IsZamani } from '../sorgular';
+import { SabitAnaEylem } from './altCubuk/AltEylemCubugu';
 import stiller from './crm.module.css';
+import kartStilleri from './kart/kart.module.css';
 import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from './model';
 
 /** Başlıklı bölüm. Başlık bölümün erişilebilir adıdır. */
@@ -57,12 +59,14 @@ export interface KayitKartiOzellikleri {
   suruklenir?: boolean;
   /** Kartın başındaki seçim kutusu. Kartın bağlantısının üstünde durur. */
   secim?: ReactNode;
+  /** Kartın altındaki eylemler: `KartEylemleri`. Bağlantının kardeşidir, içinde durmaz. */
+  eylemler?: ReactNode;
   children: ReactNode;
 }
 
 /**
  * Bir kaydın kartı. Kaydın adı bağlantıdır. Bağlantının görünmez alanı bütün kartı kaplar.
- * Kartın içinde ikinci bir eylem yoktur. Böylece karta dokunmak her zaman kaydı açar.
+ * Eylemler o alanın üstünde, kendi satırında durur. Kartın başka yerine dokunmak kaydı açar.
  */
 export function KayitKarti({
   adres,
@@ -71,11 +75,16 @@ export function KayitKarti({
   seviye = 3,
   suruklenir = false,
   secim,
+  eylemler,
   children,
 }: KayitKartiOzellikleri) {
   const Baslik = seviye === 4 ? 'h4' : 'h3';
   return (
-    <li className={stiller.kart} data-kod={kod} draggable={suruklenir || undefined}>
+    <li
+      className={eylemler ? `${stiller.kart} ${kartStilleri.eylemli}` : stiller.kart}
+      data-kod={kod}
+      draggable={suruklenir || undefined}
+    >
       {secim}
       <div className={stiller.kartGovdesi}>
         <Baslik className={stiller.kartAdi}>
@@ -86,6 +95,7 @@ export function KayitKarti({
         {children}
       </div>
       <RightOutlined aria-hidden="true" className={stiller.kartOku} />
+      {eylemler}
     </li>
   );
 }
@@ -146,6 +156,7 @@ export interface IletisimOzellikleri {
 /**
  * Kayıt sayfasının ana eylemi: telefonla arama. Sayfada tek ana düğme budur.
  * Telefon yoksa bunu bir cümle söyler ve e-posta ana düğme olur.
+ * Telefon ekranında ana düğme alt çubuktadır.
  */
 export function Iletisim({
   telefon,
@@ -159,9 +170,11 @@ export function Iletisim({
       {telefon === null ? <p className={stiller.ikincilCumle}>{telefonYokMetni}</p> : null}
       <div className={stiller.eylemler}>
         {telefon !== null ? (
-          <AnaDugme href={telefon} icon={<PhoneOutlined aria-hidden="true" />}>
-            {araMetni}
-          </AnaDugme>
+          <SabitAnaEylem>
+            <AnaDugme href={telefon} icon={<PhoneOutlined aria-hidden="true" />}>
+              {araMetni}
+            </AnaDugme>
+          </SabitAnaEylem>
         ) : null}
         {eposta !== null && telefon !== null ? (
           <IkincilDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
@@ -169,9 +182,11 @@ export function Iletisim({
           </IkincilDugme>
         ) : null}
         {eposta !== null && telefon === null ? (
-          <AnaDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
-            {epostaMetni}
-          </AnaDugme>
+          <SabitAnaEylem>
+            <AnaDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
+              {epostaMetni}
+            </AnaDugme>
+          </SabitAnaEylem>
         ) : null}
       </div>
     </div>

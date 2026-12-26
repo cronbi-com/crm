@@ -190,6 +190,7 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
               araEtiketi: t('crm:gorevler.suzgec.araEtiketi'),
               ara: model.ara,
               aramaYap: model.aramaYap,
+              aramaAyarda: true,
               secili: Boolean(model.ara),
               temizle: model.temizle,
             }

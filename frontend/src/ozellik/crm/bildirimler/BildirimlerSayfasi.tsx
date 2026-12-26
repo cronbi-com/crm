@@ -2,7 +2,6 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
-import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
@@ -14,6 +13,7 @@ import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bolum } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
+import { AnlikBildirimBolumu } from './AnlikBildirimBolumu';
 import { useBildirimler, type BildirimlerModeli } from './useBildirimler';
 
 type Satir = BildirimlerModeli['okunmamis'][number];
@@ -100,7 +100,7 @@ function Icerik({ model }: { model: BildirimlerModeli }) {
         </Bolum>
       ) : null}
 
-      <BilgiKutusu>{t('crm:bildirim.aciklama')}</BilgiKutusu>
+      <AnlikBildirimBolumu />
     </>
   );
 }

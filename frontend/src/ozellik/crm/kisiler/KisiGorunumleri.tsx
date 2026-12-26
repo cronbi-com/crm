@@ -7,6 +7,7 @@ import { GrupPanosu } from '../ortak/GrupPanosu';
 import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { ListeHunisi } from '../ortak/ListeHunisi';
+import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
@@ -19,7 +20,13 @@ import { useKisi, type KisiKarti, type KisiListesiModeli } from './useKisiler';
 
 function Kart({ kart, seviye }: { kart: KisiKarti; seviye?: 3 | 4 }) {
   return (
-    <KayitKarti kod={kart.kod} adres={kart.adres} baslik={kart.ad} seviye={seviye}>
+    <KayitKarti
+      kod={kart.kod}
+      adres={kart.adres}
+      baslik={kart.ad}
+      seviye={seviye}
+      eylemler={<KartEylemleri ad={kart.ad} telefon={kart.kayit.arama_telefonu} />}
+    >
       <p className={stiller.cumle}>{kart.gorevCumlesi}</p>
       <p className={stiller.ikincilCumle}>{kart.firsatCumlesi}</p>
     </KayitKarti>

@@ -16,6 +16,7 @@ import { ornekOturum } from '@/test/sahteOturum';
 import AdayListesi from '../../adaylar/AdayListesi';
 import { useKisiListesi } from '../../kisiler/useKisiler';
 import { bekle, hookCiz } from '../../test/hookCiz';
+import { kaydedilirMi } from './kayitliGorunum';
 
 beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
@@ -78,6 +79,12 @@ describe('kayıtlı görünümler', () => {
     await waitFor(() =>
       expect(screen.queryByRole('group', { name: 'Kayıtlı görünümler' })).toBeNull(),
     );
+  });
+
+  it('yalnız görünüm türü seçiliyse kaydetme düğmesi satır tutmaz', () => {
+    expect(kaydedilirMi({ gorunum: 'tablo' })).toBe(false);
+    expect(kaydedilirMi({})).toBe(false);
+    expect(kaydedilirMi({ gorunum: 'tablo', durum: 'yeni' })).toBe(true);
   });
 
   it('görünüm süzgeci, sırayı ve sütunları birlikte getirir, kendi sütunlarını bozmaz', async () => {

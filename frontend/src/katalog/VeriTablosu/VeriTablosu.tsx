@@ -148,6 +148,7 @@ export function VeriTablosu<T extends object>({
       render: (_: unknown, satir: T) => (
         <Checkbox
           className={stiller.kutu}
+          data-coklu-secim=""
           aria-label={secim.etiket(satir)}
           checked={secim.seciliMi(satir)}
           onChange={(olay) => secim.degistir(satir, olay.target.checked)}

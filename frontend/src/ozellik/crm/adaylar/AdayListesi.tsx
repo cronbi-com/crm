@@ -16,6 +16,8 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from '../ortak/crm.module.css';
 import { ADIM_ETIKETI } from '../ortak/model';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
+import { KartEylemleri } from '../ortak/kart/KartEylemleri';
+import { useKartCekmecesi } from '../ortak/kart/useKartCekmecesi';
 import { KartListesi } from '../ortak/Sayfali';
 import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
 import { filtreUygulanirMi, ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
@@ -23,6 +25,7 @@ import { TopluAraclar, SecimKutusu, topluIsi } from '../ortak/toplu/TopluAraclar
 import { useTopluSecim, type TopluSecim } from '../ortak/toplu/useTopluSecim';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
+import { DurumCekmecesi } from './DurumCekmecesi';
 import { useAdimlar } from './useAdimlar';
 import { useAdayListesi, type AdayListesiModeli } from './useAdayListesi';
 
@@ -31,6 +34,9 @@ const AdayGorunumleri = lazy(() => import('./AdayGorunumleri'));
 
 function Liste({ model, secim }: { model: AdayListesiModeli; secim: TopluSecim }) {
   const { t } = useTranslation();
+  const izin = useIzinler();
+  const telefonda = useYerlesim() === 'telefon';
+  const cekmece = useKartCekmecesi();
   if (model.aramadaYok) {
     return (
       <BosDurum
@@ -60,6 +66,17 @@ function Liste({ model, secim }: { model: AdayListesiModeli; secim: TopluSecim }
             adres={kart.adres}
             baslik={kart.ad}
             secim={secim.acik ? <SecimKutusu secim={secim} kayit={kart} /> : null}
+            eylemler={
+              <KartEylemleri
+                ad={kart.ad}
+                telefon={kart.aramaTelefonu}
+                degistir={cekmece.degisim(
+                  kart.kod,
+                  t('crm:kart.durumSecin'),
+                  telefonda && izin.yazabilir,
+                )}
+              />
+            }
           >
             <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
             <div className={stiller.etiketler}>
@@ -69,6 +86,7 @@ function Liste({ model, secim }: { model: AdayListesiModeli; secim: TopluSecim }
           </KayitKarti>
         )}
       </KartListesi>
+      <DurumCekmecesi cekmece={cekmece} />
     </section>
   );
 }

@@ -37,6 +37,7 @@ export function SecimKutusu({ secim, kayit }: { secim: TopluSecim; kayit: Secile
   return (
     <Checkbox
       className={stiller.kutu}
+      data-coklu-secim=""
       aria-label={secim.etiket(kayit.ad)}
       checked={secim.seciliMi(kayit.kod)}
       onChange={(olay) => secim.degistir([kayit], olay.target.checked)}

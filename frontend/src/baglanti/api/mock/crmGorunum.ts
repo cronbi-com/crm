@@ -33,6 +33,7 @@ import {
   type AdayKaydi,
   type FirsatKaydi,
 } from './crmVeri';
+import { aralikta, kapanisGunu, raporSuzgeciOku, type RaporSuzgeci } from './crmTemsilciRaporu';
 import { adimlar, grupBul, huniAdimi, katalog, kol, randevuVarMi } from './durumGruplari';
 import type { Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
@@ -316,8 +317,16 @@ function performans(firsatlar: readonly FirsatKaydi[]) {
   };
 }
 
-function rapor(b: Baglam): Sema<'CrmRapor'> {
-  const firsatlar = gorunenFirsatlar(b);
+/**
+ * Satış raporu. Tarih aralığı kapanan fırsatları ve aday konularını süzer.
+ * Açık fırsatlar ve tahmin bugünkü durumdur. Aralık bu ikisini değiştirmez.
+ */
+function rapor(b: Baglam, { aralik, sorumlu }: RaporSuzgeci): Sema<'CrmRapor'> {
+  const firsatlar = gorunenFirsatlar(b).filter(
+    (f) =>
+      (sorumlu === null || f.sahip_kodu === sorumlu) &&
+      (acikMi(f) || aralikta(kapanisGunu(f), aralik)),
+  );
   const acik = firsatlar.filter(acikMi);
   const aylar = new Map<string, FirsatKaydi[]>();
   for (const f of acik) {
@@ -328,6 +337,7 @@ function rapor(b: Baglam): Sema<'CrmRapor'> {
   for (const f of firsatlar) sahipler.set(f.sahip_kodu, [...(sahipler.get(f.sahip_kodu) ?? []), f]);
   const kaybedilen = firsatlar.filter((f) => f.asama === 'kaybedildi');
   return {
+    donem: aralik,
     hat: { ...performans(firsatlar), beklenen_tutar: beklenen(acik) },
     tahmin: [...aylar.entries()]
       .sort(([x], [y]) => {
@@ -360,7 +370,12 @@ function rapor(b: Baglam): Sema<'CrmRapor'> {
     })
       .filter((satir) => satir.firsat_sayisi > 0)
       .sort((x, y) => y.firsat_sayisi - x.firsat_sayisi || y.toplam_tutar - x.toplam_tutar),
-    aday_konulari: adayKonulari(b),
+    aday_konulari: adayKonulari(
+      b,
+      gorunenAdaylar(b).filter(
+        (a) => (sorumlu === null || a.sahip_kodu === sorumlu) && aralikta(a.kayit_tarihi, aralik),
+      ),
+    ),
   };
 }
 
@@ -471,8 +486,8 @@ function adayHunisi(b: Baglam): Sema<'CrmAdayHunisi'> {
 }
 
 /** Müşterinin ilgisini çeken konular. En çok randevu getiren konu önce gelir. */
-function adayKonulari(b: Baglam): Sema<'CrmAdayKonusu'>[] {
-  const gruplar = gorunenAdaylar(b).map(adayGruplari);
+function adayKonulari(b: Baglam, adaylar: readonly AdayKaydi[]): Sema<'CrmAdayKonusu'>[] {
+  const gruplar = adaylar.map(adayGruplari);
   return katalog(b.proje)
     .konular.map(({ kod, ad }) => {
       const grup = gruplar.filter((g) => g.konu === kod);
@@ -695,10 +710,12 @@ export const crmGorunumIsleyicileri: HttpHandler[] = [
     return sonuc ? yanit(sonuc) : LISTE_GECERSIZ();
   }),
 
-  http.get(`${API}/crm/rapor`, () => {
+  http.get(`${API}/crm/rapor`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
-    return yanit(rapor(b));
+    const suzgec = raporSuzgeciOku(b, new URL(request.url).searchParams);
+    if (suzgec instanceof HttpResponse) return suzgec;
+    return yanit(rapor(b, suzgec));
   }),
 
   http.get(`${API}/crm/huni`, () => {

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { ListeSayfasi } from '../ortak/ListeSayfasi';
+import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
 import { useGorunum } from '../ortak/useGorunum';
@@ -13,7 +14,12 @@ import { useKisiListesi, type KisiKarti } from './useKisiler';
 
 export function KisiKartiGorunumu({ kart }: { kart: KisiKarti }) {
   return (
-    <KayitKarti kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
+    <KayitKarti
+      kod={kart.kod}
+      adres={kart.adres}
+      baslik={kart.ad}
+      eylemler={<KartEylemleri ad={kart.ad} telefon={kart.kayit.arama_telefonu} />}
+    >
       <p className={stiller.cumle}>{kart.gorevCumlesi}</p>
       <p className={stiller.ikincilCumle}>{kart.firsatCumlesi}</p>
     </KayitKarti>

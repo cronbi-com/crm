@@ -68,7 +68,7 @@ KAYIP_NEDENI_ADLARI = {n["kod"]: n["ad"] for n in KAYIP_NEDENLERI}
 
 # Teklif belgesi, tanıtım e-postası ve logosu hazır olan projeler. Her projenin dosyaları kendisine aittir (`crm/veri`).
 # Listede olmayan proje belge üretemez. Böylece müşteri yanlış firmanın adını ve logosunu görmez.
-HAZIR_METIN_PROJELERI = ("segika", "istoc")
+HAZIR_METIN_PROJELERI = ("segika", "istoc", "thoptan")
 
 GORUSME_TURLERI = ("arama", "eposta", "toplanti", "ziyaret")
 
