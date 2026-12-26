@@ -1591,6 +1591,32 @@ export function useBildirimTercihleriKaydet() {
   });
 }
 
+export type OtomatikKurallar = Sema<'CrmOtomatikKurallar'>;
+
+/** Projenin otomatik kuralları ve son çalışması. */
+export function useOtomatikKurallarSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmOtomatikKurallar(),
+    queryFn: async ({ signal }): Promise<OtomatikKurallar> => {
+      const { data } = await api.GET('/crm/otomatik-kurallar', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export function useOtomatikKurallariKaydet() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (govde: Sema<'CrmOtomatikKurallarGuncelleme'>): Promise<OtomatikKurallar> => {
+      const { data } = await api.PUT('/crm/otomatik-kurallar', { body: govde });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmOtomatikKurallar(), yeni),
+    // Kurallar başka yerde değiştiyse güncel hâli yeniden okunur.
+    onError: () => istemci.invalidateQueries({ queryKey: sorguAnahtari.crmOtomatikKurallar() }),
+  });
+}
+
 export type Kullanici = Sema<'CrmKullanici'>;
 export type KullaniciListesi = Sema<'CrmKullaniciListesi'>;
 export type DenetimEylemi = Sema<'CrmDenetimEylemi'>;

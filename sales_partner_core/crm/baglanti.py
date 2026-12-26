@@ -19,7 +19,7 @@ Hangi `Connected App` kaydının hangi bağlantıya ait olduğu projenin `SP Epo
 Her projenin kendi kaydı vardır. Kullanıcının bağlantısı kendi projesinin kaydından kurulur.
 Yönetici kaydı seçmediyse bağlantı "kurulmadı" sayılır. Kullanıcı bağlantıyı başlatamaz.
 
-Zamanlanmış iş yoktur. Bu uygulama zamanlanmış iş eklemez.
+Bağlantılar için zamanlanmış iş eklenmez.
 Gelen e-postayı ve Google'daki takvim değişikliğini Frappe'nin kendi zamanlayıcısı çeker.
 Zamanlayıcı çalışmıyorsa veri `esitle` işlevi çağrılınca gelir.
 

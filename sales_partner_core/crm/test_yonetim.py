@@ -1023,6 +1023,7 @@ class TestIzinler(YonetimTesti):
         "hazir_yanit_yonetebilir": True,
         "sorumlu_atayabilir": True,
         "urun_yonetebilir": True,
+        "kural_yonetebilir": True,
     }
     ORTAK_IZINLERI = {
         **HEPSI,
@@ -1031,6 +1032,7 @@ class TestIzinler(YonetimTesti):
         "hazir_yanit_yonetebilir": False,
         "sorumlu_atayabilir": False,
         "urun_yonetebilir": False,
+        "kural_yonetebilir": False,
     }
     TABLO = {
         SAHIP: HEPSI,
@@ -1044,6 +1046,7 @@ class TestIzinler(YonetimTesti):
             "hazir_yanit_yonetebilir": False,
             "sorumlu_atayabilir": False,
             "urun_yonetebilir": False,
+            "kural_yonetebilir": False,
         },
         OPERASYON: {
             **HEPSI,

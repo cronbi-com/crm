@@ -171,6 +171,8 @@ export interface ProjeDeposu {
   bildirimler: BildirimKaydi[];
   /** Kullanıcının açtığı bildirim yolları: `atama:eposta`. Kaydı olmayan kullanıcının bütün yolları kapalıdır. */
   bildirimTercihleri: Map<string, { surum: number; acik: Set<string> }>;
+  /** Projenin otomatik kural ayarları. Kaydı olmayan proje hazır ayarla çalışır. */
+  kuralAyarlari: Map<string, { surum: number; ayar: Map<string, KuralAyari> }>;
   /** Kullanıcıların e-posta ve takvim bağlantıları. Aynı kişi her projede ayrıca bağlanır. */
   baglantilar: BaglantiKaydi[];
   /** Telefon takvimi açık olan kullanıcı -> adresin sıra numarası. Yenileme numarayı artırır. */
@@ -210,7 +212,13 @@ interface OrtakDepo {
  * İşleyicilerin okuduğu depo. Projeye özel alanlar oturumdaki kullanıcının projesini gösterir.
  * Örneğin `depo.urunler` İstoç oturumunda İstoç'un, Segika oturumunda Segika'nın kataloğudur.
  */
-export interface Depo extends OrtakDepo, ProjeDeposu {}
+export /** Bir otomatik kuralın projedeki ayarı. */
+interface KuralAyari {
+  acik: boolean;
+  gun: number | null;
+}
+
+interface Depo extends OrtakDepo, ProjeDeposu {}
 
 const ikiHane = (sayi: number) => String(sayi).padStart(2, '0');
 
@@ -277,6 +285,7 @@ function projeDeposuKur(proje: Proje): ProjeDeposu {
     })),
     bildirimler: PROJE_BILDIRIMLERI[proje].map((x) => ({ ...x })),
     bildirimTercihleri: new Map(),
+    kuralAyarlari: new Map(),
     baglantilar: PROJE_BAGLANTILARI[proje].map((x) => ({ ...x })),
     telefonTakvimleri: new Map(),
     anlikCihazlar: new Map(),
@@ -387,6 +396,7 @@ const BUTUN_IZINLER: Izinler = {
   hazir_yanit_yonetebilir: true,
   sorumlu_atayabilir: true,
   urun_yonetebilir: true,
+  kural_yonetebilir: true,
 };
 const ORTAK_IZINLERI: Izinler = {
   ...BUTUN_IZINLER,
@@ -395,6 +405,7 @@ const ORTAK_IZINLERI: Izinler = {
   hazir_yanit_yonetebilir: false,
   sorumlu_atayabilir: false,
   urun_yonetebilir: false,
+  kural_yonetebilir: false,
 };
 
 /**
@@ -414,6 +425,7 @@ const ROL_IZINLERI: Readonly<Record<Rol, Izinler>> = {
     hazir_yanit_yonetebilir: false,
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
+    kural_yonetebilir: false,
   },
   operasyon: {
     ...BUTUN_IZINLER,
@@ -440,6 +452,7 @@ export function izinler(b: Baglam): Izinler {
     ayar_yonetebilir: false,
     hazir_yanit_yonetebilir: false,
     urun_yonetebilir: false,
+    kural_yonetebilir: false,
     // Satış ekibi yalnız kendi kayıtlarını görür. Başkasına atadığı kayıt ondan kaybolur.
     sorumlu_atayabilir: b.rol === 'sahip',
   };
@@ -1215,11 +1228,13 @@ export function denetimSatiriYaz(
 
 /**
  * Günü gelen ve geçen açık görevleri kaydın sorumlusuna hatırlatır.
- * Gerçek sunucu bunu zamanlanmış işle yapar. Örnek API bildirimler okunurken yapar.
- * Her görev bir kez hatırlatılır.
+ * Gerçek sunucu bunu her sabah saat 09.00'da ve bildirimler okunurken yapar.
+ * Örnek API yalnız bildirimler okunurken yapar. Her görev bir kez hatırlatılır.
+ * İşletme sahibi bu kuralı kapattıysa hatırlatma yazılmaz.
  */
 export function hatirlatmalariUret(): void {
   const proje = ornekProje();
+  if (depo.kuralAyarlari.get(proje)?.ayar.get('gorev-gunu')?.acik === false) return;
   for (const g of depo.gorevler) {
     if (g.durum !== 'acik' || !g.hatirlatma || g.bitis_tarihi > BUGUN) continue;
     const kaynak = `gorev:${g.kod}`;

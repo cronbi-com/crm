@@ -73,6 +73,7 @@ const TURLER: readonly Tercih['tur'][] = [
   'dosya',
   'talep',
   'musteri-yaniti',
+  'eposta-hatasi',
 ];
 
 function tercihYaniti(b: Baglam): Sema<'CrmBildirimTercihleri'> {

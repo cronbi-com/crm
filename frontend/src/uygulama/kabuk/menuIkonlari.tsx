@@ -1,4 +1,5 @@
 import {
+  AlertOutlined,
   ApartmentOutlined,
   ApiOutlined,
   AppstoreOutlined,
@@ -66,6 +67,7 @@ export const MENU_IKONLARI: Record<string, ReactNode> = {
   'crm-ara': <SearchOutlined aria-hidden />,
   'crm-eposta-ayarlari': <MailOutlined aria-hidden />,
   'crm-teklif-kosullari': <FileProtectOutlined aria-hidden />,
+  'crm-otomatik-kurallar': <AlertOutlined aria-hidden />,
   'crm-yardim-kisileri': <SolutionOutlined aria-hidden />,
   'crm-ozel-alanlar': <FormOutlined aria-hidden />,
   'crm-urunler': <AppstoreOutlined aria-hidden />,

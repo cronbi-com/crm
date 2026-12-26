@@ -22,6 +22,10 @@ after_install = ["sales_partner_core.crm.kurulum.calistir"]
 # Kullanıcı çıkınca o tarayıcıya anlık bildirim gitmez.
 on_logout = ["sales_partner_core.crm.anlik_bildirim.oturum_kapandi"]
 
+# Bu uygulamanın tek zamanlanmış işi: otomatik kurallar her sabah 09.00'da çalışır.
+# Frappe saati sitenin saat dilimiyle hesaplar. Site İstanbul saatinde değilse `sabah_isi.saati_ayarla` saati çevirir.
+scheduler_events = {"cron": {"0 9 * * *": ["sales_partner_core.crm.sabah_isi.sabah_isi"]}}
+
 # Test çalıştırıcısı testlerden önce ağ kilidini kurar: hiçbir test gerçek yapay zekâ sağlayıcısına gidemez.
 # Frappe bu kancayı yalnız `bench run-tests` komutunda okur. Web isteği ve arka plan işi bu kancayı çalıştırmaz.
 before_tests = ["sales_partner_core.yapay_zeka.cekirdek.sinama.ag_kilidini_kur"]

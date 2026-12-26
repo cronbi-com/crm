@@ -1,0 +1,75 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-26 18:00:00.000000",
+ "description": "Bir projedeki otomatik kuralın açık olup olmadığı ve gün sayısı.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "proje",
+  "kural",
+  "acik",
+  "gun",
+  "baslangic"
+ ],
+ "fields": [
+  {
+   "fieldname": "proje",
+   "fieldtype": "Link",
+   "label": "Proje",
+   "options": "SP Proje",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "kural",
+   "fieldtype": "Data",
+   "label": "Kural",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "acik",
+   "fieldtype": "Check",
+   "label": "Açık",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "gun",
+   "fieldtype": "Int",
+   "label": "Gün sayısı",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "baslangic",
+   "fieldtype": "Date",
+   "label": "Başlangıç günü",
+   "reqd": 1,
+   "description": "Kural bu günden önce dolan süreleri bildirmez."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Kural Ayari",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

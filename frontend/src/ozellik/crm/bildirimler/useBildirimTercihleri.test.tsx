@@ -31,7 +31,7 @@ afterEach(() => {
 afterAll(() => sunucu.close());
 
 describe('useBildirimTercihleri', () => {
-  it('altı türü verir, bütün yollar kapalı başlar', async () => {
+  it('yedi türü verir, bütün yollar kapalı başlar', async () => {
     const m = await bekle(ciz(), (x) => x.durum === 'hazir');
     expect(m.turler.map((x) => x.ad)).toEqual([
       'Hatırlatma',
@@ -40,6 +40,7 @@ describe('useBildirimTercihleri', () => {
       'Dosya',
       'Destek',
       'Müşteri yanıtı',
+      'Gitmeyen e-posta',
     ]);
     expect(acik(m)).toEqual([]);
     expect(m.degisti).toBe(false);

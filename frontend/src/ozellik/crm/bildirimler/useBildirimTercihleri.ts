@@ -48,6 +48,11 @@ export function useBildirimTercihleri() {
           ad: t('crm:bildirim.tur.musteriYaniti'),
           ne: t('crm:bildirim.tercih.ne.musteriYaniti'),
         };
+      case 'eposta-hatasi':
+        return {
+          ad: t('crm:bildirim.tur.epostaHatasi'),
+          ne: t('crm:bildirim.tercih.ne.epostaHatasi'),
+        };
     }
   }
 

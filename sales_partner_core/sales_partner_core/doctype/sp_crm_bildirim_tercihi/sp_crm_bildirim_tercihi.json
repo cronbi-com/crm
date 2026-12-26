@@ -19,7 +19,9 @@
   "talep_eposta",
   "talep_anlik",
   "musteri_yaniti_eposta",
-  "musteri_yaniti_anlik"
+  "musteri_yaniti_anlik",
+  "eposta_hatasi_eposta",
+  "eposta_hatasi_anlik"
  ],
  "fields": [
   {
@@ -111,11 +113,23 @@
    "fieldtype": "Check",
    "label": "Müşteri yanıtı: anlık bildirim",
    "default": "0"
+  },
+  {
+   "fieldname": "eposta_hatasi_eposta",
+   "fieldtype": "Check",
+   "label": "Gitmeyen e-posta: e-posta",
+   "default": "0"
+  },
+  {
+   "fieldname": "eposta_hatasi_anlik",
+   "fieldtype": "Check",
+   "label": "Gitmeyen e-posta: anlık bildirim",
+   "default": "0"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 15:00:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Bildirim Tercihi",

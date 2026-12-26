@@ -4632,7 +4632,8 @@ CrmBildirim:
       type: string
       description: >-
         Bildirimin türü. `musteri-yaniti` müşterinin destek talebine yazdığı yanıttır. `talep`
-        destek talebiyle ilgili öteki olaylardır. Örneğin talep size atanmıştır.
+        destek talebiyle ilgili öteki olaylardır. Örneğin talep size atanmıştır. `eposta-hatasi`
+        gönderilemeyen e-postayı haber verir.
       enum:
         - hatirlatma
         - atama
@@ -4640,6 +4641,7 @@ CrmBildirim:
         - dosya
         - talep
         - musteri-yaniti
+        - eposta-hatasi
     cumle:
       type: string
       description: Ne olduğunu söyleyen cümle.
@@ -4721,6 +4723,7 @@ CrmBildirimTercihi:
         - dosya
         - talep
         - musteri-yaniti
+        - eposta-hatasi
     eposta:
       type: boolean
       description: Bu bildirim e-postayla da gider mi?
@@ -5835,6 +5838,7 @@ CrmIzinler:
     - hazir_yanit_yonetebilir
     - sorumlu_atayabilir
     - urun_yonetebilir
+    - kural_yonetebilir
   properties:
     kayit_yazabilir:
       type: boolean
@@ -5872,6 +5876,11 @@ CrmIzinler:
       description: >-
         Kullanıcı ürün kataloğuna ürün ekleyebiliyor, ürünü değiştirebiliyor ve kapatabiliyorsa
         doğrudur. İşletme sahibi ve operasyon rolü için doğrudur.
+    kural_yonetebilir:
+      type: boolean
+      description: >-
+        Kullanıcı otomatik kuralları görebiliyor ve değiştirebiliyorsa doğrudur. İşletme sahibi ve
+        operasyon rolü için doğrudur.
 CrmAnlikBildirim:
   type: object
   description: Kullanıcının anlık bildirim durumu.

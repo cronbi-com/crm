@@ -111,6 +111,8 @@ export const sorguAnahtari = {
   acikTeklif: (belirtec: string) => ['acik-teklif', belirtec] as const,
   crmBildirimler: () => ['crm', 'bildirimler'] as const,
   crmBildirimTercihleri: () => ['crm', 'bildirim-tercihleri'] as const,
+  /** Projenin otomatik kuralları. */
+  crmOtomatikKurallar: () => ['crm', 'otomatik-kurallar'] as const,
   /** Menüdeki okunmamış bildirim sayısı. CRM yazmaları bu anahtarı da yeniler. */
   crmBildirimSayisi: () => ['crm', 'bildirim-sayisi'] as const,
   /** Kullanıcının telefon alt menüsü. */

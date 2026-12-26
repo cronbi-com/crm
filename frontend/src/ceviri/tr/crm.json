@@ -96,6 +96,10 @@
       "baslik": "Teklif koşulları",
       "soru": "Teklif belgesinde hangi koşullar yazıyor?"
     },
+    "crm-otomatik-kurallar": {
+      "baslik": "Otomatik kurallar",
+      "soru": "CRM ekibe neyi kendiliğinden haber veriyor?"
+    },
     "crm-yardim-kisileri": {
       "baslik": "Yardım ekranındaki kişiler",
       "soru": "Ortaklar yardım için kime yazıyor?"
@@ -1734,7 +1738,8 @@
       "teklif": "Teklif",
       "dosya": "Dosya",
       "talep": "Destek",
-      "musteriYaniti": "Müşteri yanıtı"
+      "musteriYaniti": "Müşteri yanıtı",
+      "epostaHatasi": "Gitmeyen e-posta"
     },
     "tercih": {
       "baslik": "Bildirimler başka nereden gelsin?",
@@ -1746,12 +1751,13 @@
       "kaydet": "Tercihleri kaydedin",
       "kaydedildi": "Bildirim tercihlerinizi kaydettiniz.",
       "ne": {
-        "hatirlatma": "Görevinizin günü gelince. Hatırlatma, siz uygulamayı açınca hazırlanır.",
-        "atama": "Size bir kayıt verilince ya da randevu değişince.",
+        "hatirlatma": "Görevinizin günü gelince. Bir müşteriniz sizden iş bekleyince.",
+        "atama": "Size bir kayıt verilince ya da randevu değişince. Bir kaydın sorumlusu yoksa yöneticiye.",
         "teklif": "Teklifiniz kabul ya da reddedilince.",
         "dosya": "Kaydınıza başkası dosya ekleyince.",
-        "talep": "Size destek talebi verilince.",
-        "musteriYaniti": "Müşteri size yanıt yazınca."
+        "talep": "Size destek talebi verilince ya da talep yanıt bekleyince.",
+        "musteriYaniti": "Müşteri size yanıt yazınca.",
+        "epostaHatasi": "Kaydınızdaki e-posta gönderilemeyince."
       }
     }
   },
@@ -1775,6 +1781,18 @@
     "davetBekliyor": "Bu kullanıcı daveti henüz kabul etmedi.",
     "davetiIptalEt": "Daveti iptal edin",
     "davetEpostasi": "Sunucu bu kişiye davet e-postası gönderir. Kişi şifresini o e-postadan belirler."
+  },
+  "kural": {
+    "aciklama": "CRM bu kuralları her sabah saat 09.00'da uygular. Haber yalnız ekibinize gider. Müşteriye ileti gitmez.",
+    "haftaSonu": "Cumartesi ve pazar günü yalnız görev hatırlatması çalışır.",
+    "sonCalisma": "Son çalışma",
+    "liste": "Otomatik kurallar",
+    "calissin": "Bu kural çalışsın",
+    "gun": "Kaç gün beklensin?",
+    "gunSecenegi": "{{sayi}} gün",
+    "altBilgi": "Açtığınız kural bugünden sonraki olaylara bakar. Eski kayıtlar için bildirim yazmaz.",
+    "kaydet": "Kuralları kaydedin",
+    "kaydedildi": "Otomatik kuralları kaydettiniz."
   },
   "ayarBolumu": {
     "teklifAciklama": "Yazdığınız koşullar bundan sonra hazırlanan teklif belgelerinde görünür.",

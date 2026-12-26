@@ -128,6 +128,8 @@ _BUTUN_IZINLER = {
     "sorumlu_atayabilir": True,
     # Ürün kataloğunu yalnız işletme sahibi ve operasyon yönetir.
     "urun_yonetebilir": True,
+    # Otomatik kuralları yalnız işletme sahibi ve operasyon açar, kapatır ve ayarlar.
+    "kural_yonetebilir": True,
 }
 _ORTAK_IZINLERI = {
     **_BUTUN_IZINLER,
@@ -136,6 +138,7 @@ _ORTAK_IZINLERI = {
     "hazir_yanit_yonetebilir": False,
     "sorumlu_atayabilir": False,
     "urun_yonetebilir": False,
+    "kural_yonetebilir": False,
 }
 ROL_IZINLERI = {
     "sahip": _BUTUN_IZINLER,
@@ -149,6 +152,7 @@ ROL_IZINLERI = {
         "hazir_yanit_yonetebilir": False,
         "sorumlu_atayabilir": False,
         "urun_yonetebilir": False,
+        "kural_yonetebilir": False,
     },
     "operasyon": {
         **_BUTUN_IZINLER,

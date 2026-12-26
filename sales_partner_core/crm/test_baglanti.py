@@ -1120,7 +1120,7 @@ class TestMicrosoftHaberi(MicrosoftTesti):
 
 
 class TestKancalar(BaglantiTesti):
-    def test_kancalar_hooks_dosyasina_baglidir_ve_zamanlanmis_is_yoktur(self):
+    def test_kancalar_hooks_dosyasina_baglidir_ve_tek_zamanlanmis_is_vardir(self):
         olaylar = frappe.get_hooks("doc_events")
         self.assertIn("sales_partner_core.crm.baglanti.gorev_degisti", olaylar["CRM Task"]["on_update"])
         self.assertIn("sales_partner_core.crm.baglanti.gorev_silindi", olaylar["CRM Task"]["on_trash"])
@@ -1131,12 +1131,10 @@ class TestKancalar(BaglantiTesti):
         self.assertIn("sales_partner_core.crm.erpnext_randevu.randevuyu_birak", olaylar["CRM Task"]["on_trash"])
         for tablo in ("CRM Lead", "CRM Deal"):
             self.assertIn("sales_partner_core.crm.baglanti.sahip_degisti", olaylar[tablo]["on_update"])
-        # Bu uygulama zamanlanmış iş eklemez.
+        # Bu uygulamanın tek zamanlanmış işi otomatik kurallardır. Takvim ve posta için iş eklenmez.
         from sales_partner_core import hooks
 
-        self.assertFalse(hasattr(hooks, "scheduler_events"))
-        zamanli = json.dumps(frappe.get_hooks("scheduler_events"))
-        self.assertNotIn("sales_partner_core", zamanli)
+        self.assertEqual(hooks.scheduler_events, {"cron": {"0 9 * * *": ["sales_partner_core.crm.sabah_isi.sabah_isi"]}})
 
 
 # ---------------------------------------------------------------------------

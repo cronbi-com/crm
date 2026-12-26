@@ -12,6 +12,8 @@
   "kur",
   "olusturma_tarihi",
   "gecerlilik_tarihi",
+  "gonderim_tarihi",
+  "takip_gorevi",
   "kaynak_teklif",
   "kalemler"
  ],
@@ -71,6 +73,21 @@
    "label": "Geçerlilik günü"
   },
   {
+   "fieldname": "gonderim_tarihi",
+   "fieldtype": "Date",
+   "label": "Gönderildiği gün",
+   "description": "Teklifin durumu “Gönderildi” olunca yazılır. Otomatik kural bekleme süresini bu günden sayar.",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "takip_gorevi",
+   "fieldtype": "Data",
+   "label": "Takip görevi",
+   "description": "Otomatik kuralın bu teklif için açtığı görevin kodu. Doluysa ikinci görev açılmaz.",
+   "read_only": 1
+  },
+  {
    "fieldname": "kaynak_teklif",
    "fieldtype": "Link",
    "label": "Kaynak teklif",
@@ -88,7 +105,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 12:00:00.000000",
+ "modified": "2026-12-26 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Teklif",
