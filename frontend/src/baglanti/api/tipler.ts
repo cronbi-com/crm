@@ -7884,7 +7884,7 @@ export interface components {
       kurum_adi: string;
       /** @description Adayın ya da kişinin e-posta adresi. */
       eposta: string | null;
-      /** @description Adayın ya da kişinin telefonu. */
+      /** @description Adayın ya da kişinin telefonu. Ülke kodu yazılmamış Türkiye numarası "+90" ile tamamlanmış hâliyle gelir. Belirsiz numara dosyadaki yazımıyla gelir. */
       telefon: string | null;
       /**
        * @description Satırın sonucu.
@@ -7906,6 +7906,8 @@ export interface components {
       mukerrer_sayisi: number;
       /** @description Eksik ya da hatalı olduğu için eklenmeyecek satır sayısı. */
       hatali_sayisi: number;
+      /** @description "+90" ile tamamlanan telefon numarası sayısı. Dosyada "0532 …" ya da "532 …" diye yazılan numara tamamlanır. Hatalı satırın numarası sayılmaz. */
+      tamamlanan_telefon_sayisi: number;
       /** @description Sonucu söyleyen cümle. */
       cumle: string;
     };

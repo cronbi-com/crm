@@ -3084,7 +3084,9 @@ CrmIceAktarmaSatiri:
       oneOf:
         - type: string
         - type: 'null'
-      description: Adayın ya da kişinin telefonu.
+      description: >-
+        Adayın ya da kişinin telefonu. Ülke kodu yazılmamış Türkiye numarası "+90" ile tamamlanmış
+        hâliyle gelir. Belirsiz numara dosyadaki yazımıyla gelir.
     durum:
       type: string
       description: Satırın sonucu.
@@ -3110,6 +3112,7 @@ CrmIceAktarmaOnizleme:
     - yeni_sayisi
     - mukerrer_sayisi
     - hatali_sayisi
+    - tamamlanan_telefon_sayisi
     - cumle
   properties:
     satirlar:
@@ -3126,6 +3129,11 @@ CrmIceAktarmaOnizleme:
     hatali_sayisi:
       type: integer
       description: Eksik ya da hatalı olduğu için eklenmeyecek satır sayısı.
+    tamamlanan_telefon_sayisi:
+      type: integer
+      description: >-
+        "+90" ile tamamlanan telefon numarası sayısı. Dosyada "0532 …" ya da "532 …" diye yazılan
+        numara tamamlanır. Hatalı satırın numarası sayılmaz.
     cumle:
       type: string
       description: Sonucu söyleyen cümle.

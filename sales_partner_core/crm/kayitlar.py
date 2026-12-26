@@ -32,6 +32,7 @@ from sales_partner_core.crm.sabitler import (
     TABLOLAR,
 )
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
+from sales_partner_core.crm.telefon import numara_anahtari
 from sales_partner_core.crm.yetki import yazma_izni
 
 GOREV_DURUMLARI = ("acik", "tamamlandi")
@@ -908,14 +909,14 @@ def benzer_kayitlar(d: Depo, alanlar: dict, haric: str | None = None) -> list[di
     `haric` düzenlenen adayın kodudur. Aday kendisine benzemez.
     """
     eposta = eposta_anahtari(metin(alanlar.get("eposta")))
-    telefon = sade(metin(alanlar.get("telefon")))
+    telefon = numara_anahtari(metin(alanlar.get("telefon")))
     kurum = sade(metin(alanlar.get("kurum_adi")))
     ad_ve_kurum = f"{sade(metin(alanlar.get('ad')))}|{kurum}" if kurum else None
     if not (eposta or telefon or ad_ve_kurum):
         return []
 
     def uyar(k: dict) -> bool:
-        return bool((eposta and eposta_anahtari(k["eposta"]) == eposta) or (telefon and sade(k["telefon"]) == telefon))
+        return bool((eposta and eposta_anahtari(k["eposta"]) == eposta) or (telefon and numara_anahtari(k["telefon"]) == telefon))
 
     adaylar = [
         {

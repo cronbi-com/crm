@@ -57,6 +57,16 @@ describe('useIceAktarma', () => {
     expect(sonra.aktarilabilir).toBe(false);
   });
 
+  it('kaç telefon numarasının +90 ile tamamlandığını söyler', async () => {
+    const kayit = ciz();
+    const ilk = await bekle(kayit, () => true);
+    await act(() =>
+      ilk.dosyaSec(dosya('Ad;Telefon\r\nBir Kişi;0532 123 45 67\r\nİki Kişi;5331234567\r\n')),
+    );
+    const denetim = await bekle(kayit, (m) => m.satirlar.length > 0);
+    expect(denetim.ozet).toEqual(['2 aday eklenecek.', '2 telefon numarasını +90 ile tamamladık.']);
+  });
+
   it('eklenecek satırda sunucunun okuduğu özel alanları gösterir', async () => {
     const kayit = ciz();
     const ilk = await bekle(kayit, () => true);

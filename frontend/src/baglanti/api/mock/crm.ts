@@ -104,6 +104,7 @@ import {
 } from './crmBaglantiVeri';
 import { SEGIKA_FIRSATLARI, SEGIKA_KISILERI, SEGIKA_KURUMLARI } from './crmSegikaVeri';
 import { ornekProje } from './oturumDurumu';
+import { numaraAnahtari } from './telefon';
 import type { Proje, Rol, Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import type { ListeAdi } from '../crmListeIslemleri';
@@ -1490,12 +1491,12 @@ export function benzerKayitlar(
   haric?: string,
 ): Sema<'CrmMukerrerKaydi'>[] {
   const eposta = sade(metin(alanlar.eposta));
-  const telefon = sade(metin(alanlar.telefon));
+  const telefon = numaraAnahtari(metin(alanlar.telefon));
   const kurum = sade(metin(alanlar.kurum_adi));
   const adVeKurum = `${sade(metin(alanlar.ad))}|${kurum}`;
   const uyar = (k: { eposta: string | null; telefon: string | null }) =>
     (eposta.length > 0 && sade(k.eposta) === eposta) ||
-    (telefon.length > 0 && sade(k.telefon) === telefon);
+    (telefon.length > 0 && numaraAnahtari(k.telefon) === telefon);
   const adaylar = depo.adaylar
     .filter((a) => gorebilir(b, a.sahip_kodu))
     .filter((a) => a.kod !== haric)

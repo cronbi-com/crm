@@ -1183,6 +1183,11 @@ Formül koruması iki dosyada da vardır:
 - Aday ve kişi listesi "Ad" başlığını ister. Kurum listesi "Ad", "Sektör" ve "Şehir" başlığını ister.
 - Kişinin kurumu, satış temsilcisinin kendi kurumlarında adıyla aranır. Kurum yoksa satır hatalıdır.
 - Kişide benzer kayıt e-postaya ya da ad ile kuruma bakar. Kurumda benzer kayıt ada bakar.
+- Ülke kodu yazılmamış Türkiye numarası `+90` ile tamamlanır. Kuralı `crm/telefon.py` uygular.
+- 10 haneli, `0` ile 11 haneli, `90` ile 12 haneli ve `0090` ile 14 haneli yazım tamamlanır. `5321234567.0` yazımı da tamamlanır.
+- Öteki numaralar tahmin edilmez. Numara geçersizse satır hatalıdır.
+- Adayda benzer kayıt tamamlanan numarayla da aranır. `tamamlanan_telefon_sayisi` tamamlanan numaraların sayısıdır.
+- Kurumun telefon sütunu yoktur.
 - E-posta adresi Türkçe kurala göre küçültülmez. Türkçe kural "I" harfini "ı" yapar ve adres eşleşmez.
 - Ortağın içe aktardığı kaydın sorumlusu kendisidir. Yönetim ekibi üç listede de satış temsilcisini seçer.
 - Yönetim ekibi yalnız kendi projesindeki temsilciyi seçebilir.
