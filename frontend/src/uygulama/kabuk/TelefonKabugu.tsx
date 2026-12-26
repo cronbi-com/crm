@@ -19,6 +19,7 @@ import type { GezinmeOgesi, MenuSayaci } from './gezinme';
 import { MENU_IKONLARI, tamEslesmeMi } from './menuIkonlari';
 import stiller from './TelefonKabugu.module.css';
 import { AiKatmani } from './AiKatmani';
+import { AramaGirisi } from './AramaGirisi';
 import { useKabukModeli } from './useKabukModeli';
 import { IntentSurfaceSlot, RunStripSlot } from './Yuvalar';
 
@@ -80,7 +81,7 @@ function BaglantiListesi({
 }
 
 /**
- * Telefon kabuğu. Üstte tek satır vardır: ekran adı ve asistan girişi. Altta dört sekme vardır.
+ * Telefon kabuğu. Üstte tek satır vardır: ekran adı, kayıt araması ve asistan girişi. Altta dört sekme vardır.
  *
  * İlk kabul ekranı 320 × 480 pikseldir. Bu ekranda her piksel sayfanın içeriğine ayrılır:
  * - Ekran adı yalnız bu satırda yazar. Sayfanın `h1` başlığı aynı adı ikinci kez çizmez.
@@ -109,6 +110,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
       <header className={stiller.ustCubuk} data-kabuk-cubugu="ust">
         <p className={stiller.ekranAdi}>{ekranAdi}</p>
         {rolAdi ? <p className={stiller.rol}>{rolAdi}</p> : null}
+        <AramaGirisi ogeler={gezinme.satis} kisa />
         {/* Asistan girişi yapışık başlıktadır. Her ekranda görünür ve tek dokunuşla açılır. */}
         {ASISTAN_ACIK ? <IntentSurfaceSlot className={stiller.basliktakiAsistan} /> : null}
       </header>

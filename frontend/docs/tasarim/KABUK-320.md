@@ -23,6 +23,7 @@ Kabuğun üstünde tek satır vardır. Satır yapışıktır.
 | Parça | Yeri | Ne yapar? |
 | --- | --- | --- |
 | Ekran adı | Solda | Kullanıcıya nerede olduğunu söyler. |
+| Kayıt araması | Asistan girişinin solunda | Kayıt aramasını tek dokunuşla açar. Yalnız simge görünür. |
 | Asistan girişi | Sağda | Asistanı tek dokunuşla açar. |
 | Rol | Geniş satırda ortada | Dar ekranda "Daha fazla" sayfasında yazar. |
 

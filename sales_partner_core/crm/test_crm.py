@@ -881,9 +881,9 @@ class TestArama(CrmTesti):
         sonuc = arama.ara(self.b, "akın")
         self.assertEqual(
             [[s["tur"], s["kod"]] for s in sonuc["sonuclar"]],
-            [["firsat", "FRS-0005"], ["firsat", "FRS-0001"], ["kisi", "KSI-0001"], ["kurum", "KRM-0001"]],
+            [["firsat", "FRS-0005"], ["firsat", "FRS-0001"], ["kisi", "KSI-0001"], ["kisi", "KSI-0005"], ["kurum", "KRM-0001"]],
         )
-        self.assertEqual(sonuc["toplam"], 4)
+        self.assertEqual(sonuc["toplam"], 5)
         teklif_sonucu = arama.ara(self.b, "TKL-0001")["sonuclar"][0]
         self.assertEqual([teklif_sonucu["tur"], teklif_sonucu["kod"]], ["teklif", "TKL-0001"])
         aday = arama.ara(self.b, "aday01@")["sonuclar"][0]

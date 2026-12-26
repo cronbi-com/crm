@@ -1850,7 +1850,8 @@ ara:
     summary: Bütün kayıtlarda arar.
     description: >-
       Adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama metni en az 2 harf
-      olmalıdır.
+      olmalıdır. Aranan alanlar listelerin arama kutusuyla aynıdır. Tam eşleşen kayıt en üsttedir.
+      Bir istek en çok 30 kayıt verir. Sonraki kayıtlar `sayfa` ile istenir.
     parameters:
       - name: q
         in: query
@@ -1860,6 +1861,19 @@ ara:
           type: string
           minLength: 2
           maxLength: 80
+      - name: tur
+        in: query
+        required: false
+        description: Yalnız bu türdeki kayıtlar gelir. Verilmezse bütün türler gelir.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmAramaTuru
+      - name: sayfa
+        in: query
+        required: false
+        description: İstenen sayfa. Bir sayfada 30 kayıt vardır. Verilmezse ilk sayfa gelir.
+        schema:
+          type: integer
+          minimum: 1
     responses:
       '200':
         description: Başarılı yanıt.
@@ -1870,6 +1884,66 @@ ara:
           application/json:
             schema:
               $ref: ../openapi.yaml#/components/schemas/CrmAramaSonuclari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+son_bakilanlar:
+  get:
+    operationId: crmSonBakilanlar
+    tags:
+      - crm
+    summary: Kullanıcının son açtığı kayıtlar.
+    description: >-
+      Kullanıcının oturumdaki projede açtığı son 10 kaydı döner. En son açılan kayıt en üsttedir.
+      Silinen kayıt ve kullanıcının artık göremediği kayıt listede yer almaz.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmSonBakilanlar
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmSonBakilanYaz
+    tags:
+      - crm
+    summary: Açılan kaydı son bakılanlara ekler.
+    description: >-
+      Ekran, kayıt sayfası açılınca çağırır. Satır yalnız kullanıcının kendi listesine yazılır.
+      Kayıt değişmez. Kullanıcı kaydı göremiyorsa yanıt 404 olur.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmSonBakilanIstegi
+    responses:
+      '200':
+        description: Listenin yeni hâli.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmSonBakilanlar
       '400':
         $ref: ../openapi.yaml#/components/responses/GecersizIstek
       '401':

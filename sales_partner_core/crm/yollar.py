@@ -442,7 +442,10 @@ YOLLAR = [
     ("DELETE", rf"crm/teklifler/{KOD}/baglanti", teklif_baglantisi_iptal),
     ("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", acik_teklif),
     ("GET", r"teklif/(?P<belirtec>[^/]+)", acik_teklif_sayfasi),
-    ("GET", r"crm/ara", uc(arama.ara, sorgu=("q",))),
+    ("GET", r"crm/ara", uc(arama.ara, sorgu=("q", "tur", "sayfa"))),
+    # Kullanıcının kendi listesi. Kayıt sayfası açılınca ekran yazar.
+    ("GET", r"crm/son-bakilanlar", uc(arama.son_bakilanlar)),
+    ("POST", r"crm/son-bakilanlar", uc(arama.son_bakilan_yaz, govdeli=True)),
     ("GET", r"crm/disa-aktar", disa_aktar),
     ("POST", r"crm/ice-aktar/onizle", uc(aktarim.ice_aktarma_onizle, govdeli=True)),
     ("POST", r"crm/ice-aktar", uc(aktarim.ice_aktar, 201, govdeli=True)),

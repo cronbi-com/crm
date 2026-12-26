@@ -951,13 +951,22 @@ export function useKisiGuncelle(kod: string) {
   });
 }
 
-/** Bütün kayıtlarda arama. Eşleşmeyi sunucu yapar. Metin 2 harften kısaysa istek gitmez. */
-export function useAramaSorgusu(q: string) {
-  return useQuery({
-    queryKey: sorguAnahtari.crmArama(q),
-    queryFn: async ({ signal }) => {
-      const { data } = await api.GET('/crm/ara', { params: { query: { q } }, signal });
+/**
+ * Bütün kayıtlarda arama. Eşleşmeyi sunucu yapar. Metin 2 harften kısaysa istek gitmez.
+ * Sonuçlar 30'ar kayıtlık sayfalarla gelir.
+ */
+export function useAramaSorgusu(q: string, tur?: Sema<'CrmAramaTuru'>) {
+  return useInfiniteQuery({
+    queryKey: sorguAnahtari.crmArama(q, tur),
+    queryFn: async ({ signal, pageParam }) => {
+      const query = { q, ...(tur ? { tur } : {}), ...(pageParam > 1 ? { sayfa: pageParam } : {}) };
+      const { data } = await api.GET('/crm/ara', { params: { query }, signal });
       return dolu(data);
+    },
+    initialPageParam: 1,
+    getNextPageParam: (son, sayfalar) => {
+      const gelen = sayfalar.reduce((ara, sayfa) => ara + sayfa.sonuclar.length, 0);
+      return son.sonuclar.length > 0 && gelen < son.toplam ? sayfalar.length + 1 : undefined;
     },
     enabled: q.length >= 2,
   });

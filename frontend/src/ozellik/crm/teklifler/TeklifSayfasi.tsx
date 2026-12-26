@@ -6,6 +6,7 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { tarih } from '@/uygulama/bicim';
+import { useSonBakilan } from '../arama/useSonBakilan';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { KayitSayfasi } from '../ortak/KayitSayfasi';
@@ -201,5 +202,6 @@ function TeklifGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: strin
 export default function TeklifSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const parametreler: Record<string, string | undefined> = useParams({ strict: false });
   const kod = parametreler.teklifKodu ?? '';
+  useSonBakilan('teklif', kod);
   return <TeklifGovdesi key={kod} kod={kod} adresKimligi={adresKimligi} />;
 }

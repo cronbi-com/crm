@@ -288,6 +288,8 @@ paths:
     $ref: ./paths/crm.yaml#/teklif_pdf
   /crm/ara:
     $ref: ./paths/crm.yaml#/ara
+  /crm/son-bakilanlar:
+    $ref: ./paths/crm.yaml#/son_bakilanlar
   /crm/ice-aktar:
     $ref: ./paths/crm.yaml#/ice_aktar
   /crm/ice-aktar/onizle:
@@ -1097,6 +1099,14 @@ components:
       $ref: ./schemas/crm.yaml#/CrmKurumGuncelleme
     CrmAramaSonucu:
       $ref: ./schemas/crm.yaml#/CrmAramaSonucu
+    CrmAramaTuru:
+      $ref: ./schemas/crm.yaml#/CrmAramaTuru
+    CrmAramaTurSayisi:
+      $ref: ./schemas/crm.yaml#/CrmAramaTurSayisi
+    CrmSonBakilanlar:
+      $ref: ./schemas/crm.yaml#/CrmSonBakilanlar
+    CrmSonBakilanIstegi:
+      $ref: ./schemas/crm.yaml#/CrmSonBakilanIstegi
     CrmAramaSonuclari:
       $ref: ./schemas/crm.yaml#/CrmAramaSonuclari
     CrmIceAktarmaIstegi:

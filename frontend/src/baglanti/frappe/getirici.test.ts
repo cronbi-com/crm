@@ -126,6 +126,21 @@ describe('Frappe getiricisi', () => {
     expect(ozet).toMatchObject({ durum: 200, govde: { liste: 'aday', toplam: 1 } });
   });
 
+  it('kaydı arar ve son bakılanları yalnız bu tarayıcıda saklar', async () => {
+    const iste = await kur();
+    const bulunan = await iste('GET', '/crm/ara?q=ger%C3%A7ek');
+    expect(bulunan.govde.sonuclar).toMatchObject([{ kod: 'CRM-LEAD-2026-00001', tur: 'aday' }]);
+    const bak = { kayit_turu: 'aday', kayit_kodu: 'CRM-LEAD-2026-00001' };
+    expect((await iste('POST', '/crm/son-bakilanlar', bak)).durum).toBe(200);
+    const yeniden = await kur();
+    expect((await yeniden('GET', '/crm/son-bakilanlar')).govde.kayitlar).toMatchObject([
+      { kod: 'CRM-LEAD-2026-00001', ad: 'Gerçek Aday' },
+    ]);
+    // Tarayıcıda yalnız kod durur. Müşterinin adı saklanmaz.
+    expect(JSON.stringify({ ...localStorage })).not.toContain('Gerçek Aday');
+    expect(yazilan).toEqual([]);
+  });
+
   it('karşılığı olmayan uçları kapatır ve hiçbir şey yazmaz', async () => {
     const iste = await kur();
     expect((await iste('GET', '/crm/teklifler')).durum).toBe(404);

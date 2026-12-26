@@ -1,5 +1,5 @@
-import { Input } from 'antd';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Input, type InputRef } from 'antd';
+import { useId, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { AnaDugme } from '@/katalog/AnaDugme';
@@ -108,6 +108,8 @@ export interface ListeDuzeniOzellikleri {
   /** Kullanıcı yazamıyorsa nedenini söyleyen cümle. */
   bilgi?: ReactNode;
   suzgec?: ListeSuzgeci | null;
+  /** Arama kutusunun kendisi. Sayfa kutuya odak vermek isterse kullanır. */
+  aramaKutusu?: Ref<InputRef>;
   /** Araç satırının başındaki seçim. Örnek: "Açık" ve "Tamamlanan" görevler. */
   onSecim?: ReactNode;
   gorunum?: ListeGorunumSecimi | null;
@@ -134,8 +136,10 @@ export interface ListeDuzeniOzellikleri {
 function AramaAlani({
   suzgec,
   aramaYap,
+  kutu,
 }: {
   suzgec: ListeSuzgeci;
+  kutu?: Ref<InputRef>;
   aramaYap: (ara: string) => void;
 }) {
   const { t } = useTranslation();
@@ -158,6 +162,7 @@ function AramaAlani({
         {suzgec.araEtiketi}
       </label>
       <Input
+        ref={kutu}
         id={kimlik}
         type="search"
         enterKeyHint="search"
@@ -195,6 +200,7 @@ export function ListeDuzeni({
   anaEylem,
   bilgi,
   suzgec,
+  aramaKutusu,
   onSecim,
   gorunum,
   isler = [],
@@ -355,7 +361,9 @@ export function ListeDuzeni({
         <div className={stiller.araclar} data-parca="liste-araclari" data-suzgec-secimleri>
           <div className={stiller.satir}>
             {onSecim ? <div className={stiller.onSecim}>{onSecim}</div> : null}
-            {suzgec?.aramaYap ? <AramaAlani suzgec={suzgec} aramaYap={suzgec.aramaYap} /> : null}
+            {suzgec?.aramaYap ? (
+              <AramaAlani suzgec={suzgec} aramaYap={suzgec.aramaYap} kutu={aramaKutusu} />
+            ) : null}
             {satirSecimleri.map((secim) => secimKutusu(secim, true))}
             {gorunumSatirda ? gorunumSecimi(true) : null}
             {satirIsleri.map((is, sira) => isDugmesi(is, !masaustu, masaustu && sira > 0))}

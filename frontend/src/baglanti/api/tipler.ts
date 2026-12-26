@@ -2100,11 +2100,35 @@ export interface paths {
     };
     /**
      * Bütün kayıtlarda arar.
-     * @description Adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama metni en az 2 harf olmalıdır.
+     * @description Adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama metni en az 2 harf olmalıdır. Aranan alanlar listelerin arama kutusuyla aynıdır. Tam eşleşen kayıt en üsttedir. Bir istek en çok 30 kayıt verir. Sonraki kayıtlar `sayfa` ile istenir.
      */
     get: operations['crmAra'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/son-bakilanlar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının son açtığı kayıtlar.
+     * @description Kullanıcının oturumdaki projede açtığı son 10 kaydı döner. En son açılan kayıt en üsttedir. Silinen kayıt ve kullanıcının artık göremediği kayıt listede yer almaz.
+     */
+    get: operations['crmSonBakilanlar'];
+    put?: never;
+    /**
+     * Açılan kaydı son bakılanlara ekler.
+     * @description Ekran, kayıt sayfası açılınca çağırır. Satır yalnız kullanıcının kendi listesine yazılır. Kayıt değişmez. Kullanıcı kaydı göremiyorsa yanıt 404 olur.
+     */
+    post: operations['crmSonBakilanYaz'];
     delete?: never;
     options?: never;
     head?: never;
@@ -7247,11 +7271,7 @@ export interface components {
     };
     /** @description Bütün kayıtlarda aramanın bir sonucu. */
     CrmAramaSonucu: {
-      /**
-       * @description Kaydın türü.
-       * @enum {string}
-       */
-      tur: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'teklif';
+      tur: components['schemas']['CrmAramaTuru'];
       /** @description Kaydın kodu. */
       kod: string;
       /** @description Kaydın adı. */
@@ -7259,11 +7279,35 @@ export interface components {
       /** @description Kaydı tanıtan kısa cümle. */
       aciklama: string;
     };
+    /**
+     * @description Aramada bulunan kaydın türü.
+     * @enum {string}
+     */
+    CrmAramaTuru: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'teklif';
+    /** @description Bir türde bulunan kayıt sayısı. */
+    CrmAramaTurSayisi: {
+      tur: components['schemas']['CrmAramaTuru'];
+      /** @description Aramaya uyan kayıtların sayısı. */
+      sayi: number;
+    };
+    /** @description Kullanıcının son açtığı kayıtlar. */
+    CrmSonBakilanlar: {
+      /** @description En son açılan kayıt en üsttedir. */
+      kayitlar: components['schemas']['CrmAramaSonucu'][];
+    };
+    /** @description Açılan kayıt. */
+    CrmSonBakilanIstegi: {
+      kayit_turu: components['schemas']['CrmAramaTuru'];
+      /** @description Kaydın kodu. */
+      kayit_kodu: string;
+    };
     /** @description Bütün kayıtlarda aramanın sonuçları. Yalnız kullanıcının görebildiği kayıtlar gelir. */
     CrmAramaSonuclari: {
-      /** @description Bulunan kayıtlar. En çok 30 kayıt gelir. */
+      /** @description Her türde kaç kayıt bulunduğu. Sayılar `tur` seçimine bağlı değildir. */
+      turler: components['schemas']['CrmAramaTurSayisi'][];
+      /** @description İstenen sayfanın kayıtları. En çok 30 kayıt gelir. */
       sonuclar: components['schemas']['CrmAramaSonucu'][];
-      /** @description Bulunan kayıtların toplam sayısı. */
+      /** @description Seçilen türde bulunan kayıtların toplam sayısı. */
       toplam: number;
     };
     /** @description Dosyadan aday, kişi ya da kurum ekleme isteği. Dosya iki biçimde gelir. CSV dosyasının metni `csv` alanındadır. Excel dosyasının satırları `satirlar` alanındadır. İkisinden biri gönderilir. İkisi de gelirse sunucu `satirlar` alanını kullanır. Satırları sunucu doğrular. Ön yüz Excel dosyasını yalnız satırlara çevirir. */
@@ -12656,6 +12700,10 @@ export interface operations {
       query: {
         /** @description Aranan metin. */
         q: string;
+        /** @description Yalnız bu türdeki kayıtlar gelir. Verilmezse bütün türler gelir. */
+        tur?: components['schemas']['CrmAramaTuru'];
+        /** @description İstenen sayfa. Bir sayfada 30 kayıt vardır. Verilmezse ilk sayfa gelir. */
+        sayfa?: number;
       };
       header?: never;
       path?: never;
@@ -12671,6 +12719,59 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmAramaSonuclari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmSonBakilanlar: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmSonBakilanlar'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmSonBakilanYaz: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmSonBakilanIstegi'];
+      };
+    };
+    responses: {
+      /** @description Listenin yeni hâli. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmSonBakilanlar'];
         };
       };
       400: components['responses']['GecersizIstek'];

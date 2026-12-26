@@ -10,6 +10,7 @@ import { TarihMetni } from '@/katalog/TarihMetni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { tarih, tutar, yuzde } from '@/uygulama/bicim';
+import { useSonBakilan } from '../arama/useSonBakilan';
 import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
@@ -304,5 +305,6 @@ function FirsatGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: strin
 export default function FirsatSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const parametreler: Record<string, string | undefined> = useParams({ strict: false });
   const kod = parametreler.firsatKodu ?? '';
+  useSonBakilan('firsat', kod);
   return <FirsatGovdesi key={kod} kod={kod} adresKimligi={adresKimligi} />;
 }

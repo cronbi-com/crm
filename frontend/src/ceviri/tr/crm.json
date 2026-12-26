@@ -1190,7 +1190,6 @@
     "baslangic": "Aramak için en az 2 harf yazın.",
     "kisa": "En az 2 harf yazın.",
     "sonucSayisi": "{{sayi}} kayıt bulundu.",
-    "fazla": "{{sayi}} kayıt bulundu. İlk {{gosterilen}} kayıt görünüyor. Aramayı daraltın.",
     "yok": "Bu aramaya uyan kayıt yok.",
     "yokAciklama": "Yazımı kontrol edin ya da daha kısa bir metin deneyin.",
     "liste": "Arama sonuçları",
@@ -1202,7 +1201,17 @@
       "kisi": "Kişi",
       "kurum": "Kurum",
       "teklif": "Teklif"
-    }
+    },
+    "sekme": {
+      "etiket": "Kayıt türü",
+      "hepsi": "Hepsi ({{sayi}})",
+      "aday": "Aday ({{sayi}})",
+      "firsat": "Fırsat ({{sayi}})",
+      "kisi": "Kişi ({{sayi}})",
+      "kurum": "Kurum ({{sayi}})",
+      "teklif": "Teklif ({{sayi}})"
+    },
+    "sonBakilanlar": "Son baktığınız kayıtlar"
   },
   "dosyalar": {
     "baslik": "Dosyalar",

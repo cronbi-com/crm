@@ -518,6 +518,7 @@ Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 | `SP Eposta Ayarlari` | E-posta gönderim ayarları. Her projenin bir kaydı vardır. Gizli anahtarlar şifreli durur. |
 | `SP Eposta Gonderimi` | Her e-posta gönderiminin durumu, projesi ve tekrar önleme anahtarı. |
 | `SP Eposta Taslagi` | Kullanıcının bir kayda yazdığı e-postanın taslağı. Taslağı yalnız yazan kullanıcı görür. |
+| `SP CRM Son Bakilan` | Kullanıcının açtığı son kayıtların türü ve kodu. Listeyi yalnız o kullanıcı görür. |
 | `SP Destek SLA` | Projenin önceliğe göre çözüm süresi. Her proje yalnız kendi kuralını okur. |
 | `SP CRM Bildirim` | Uygulama içi bildirim ve görev hatırlatması. |
 | `SP CRM Denetim` | CRM denetim kaydı: kim, ne zaman, ne yaptı. Yalnız eklenir. |
@@ -649,6 +650,7 @@ Ayarlar da projeye aittir. Proje oturumdan gelir. Kullanıcı istekte proje gön
 | Posta kutusu, takvim ve kişi istemcisi | `SP Eposta Ayarlari` kaydındaki altı `Connected App` bağı | Kullanıcının bağlantısı kendi projesinin istemcisiyle kurulur. |
 | E-posta gönderimi | `SP Eposta Gonderimi`, `proje` alanı | Mailgun bildirimi yalnız imzasını doğrulayan projenin gönderimini değiştirir. |
 | E-posta taslağı | `SP Eposta Taslagi`, `proje` alanı | Taslak kullanıcının, projesinin ve kaydınındır. |
+| Son bakılan kayıtlar | `SP CRM Son Bakilan`, `proje` alanı | Liste kullanıcının ve oturumdaki projenindir. |
 | Hazır yanıt | `HD Saved Reply` ya da `Helpdesk Canned Response`, `sp_proje` alanı | Her proje yalnız kendi hazır yanıtlarını görür, değiştirir ve siler. |
 | Çözüm süresi kuralı | `SP Destek SLA`, `proje` alanı | Her proje yalnız kendi kuralını okur. |
 | Abonelik | `SP CRM Abonelik`, proje başına bir kayıt | Plan, kullanıcı sınırı, dönem ve bitiş günü projenindir. |
@@ -1133,6 +1135,21 @@ Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/tes
 ### Arama, dışa aktarma ve içe aktarma
 
 - `GET /crm/ara?q=` adaylarda, fırsatlarda, kişilerde, kurumlarda ve tekliflerde arar. Arama en az 2 harf ister.
+- Aranan alanlar listelerin arama kutusuyla aynıdır. Listede bulunan kayıt burada da bulunur. Teklif koduyla aranır.
+- Adı, kodu, e-postası ya da telefonu tam eşleşen kayıt en üsttedir. Sonra tür sırası, sonra ad sırası gelir.
+- `tur` yalnız o türü verir. `turler` alanı her türün sayısını taşır. Bu sayılar `tur` seçimine bağlı değildir.
+- Bir istek 30 kayıt verir. Sonraki kayıtlar `sayfa` ile istenir.
+- Arama önce dizinleri okur. Sonra yalnız istenen sayfanın kayıtlarını okur.
+- 50.000 adaylı denemede bir arama yaklaşık 500 ms sürdü. Ölçüm 26 Aralık 2026 Cumartesi günü yapıldı.
+
+#### Son bakılan kayıtlar
+
+- Ekran, kayıt sayfası açılınca `POST /crm/son-bakilanlar` isteğini gönderir. Gövde `kayit_turu` ve `kayit_kodu` taşır.
+- `GET /crm/son-bakilanlar` kullanıcının oturumdaki projede açtığı son 10 kaydı verir.
+- `SP CRM Son Bakilan` satırı yalnız kaydın türünü ve kodunu taşır. Ad ve açıklama her okumada kayıttan gelir.
+- Silinen kayıt ve kullanıcının artık göremediği kayıt bu yüzden listede yer almaz.
+- Backend kullanıcı başına 30 satır saklar. Eski satırları yeni satır yazılırken siler.
+- Frappe CRM kipinde bu tablo yoktur. O kipte tür ve kod kullanıcının tarayıcısında durur.
 
 #### Dışa aktarma
 

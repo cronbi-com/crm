@@ -20,7 +20,8 @@
     "satisGrubu": "Satış takibi",
     "destekGrubu": "Müşteri desteği",
     "satisAyarGrubu": "Satış ayarları",
-    "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış"
+    "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış",
+    "kayitAra": "Kayıt arayın"
   },
   "gezinme": {
     "dashboard": "Dashboard",

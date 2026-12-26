@@ -7,6 +7,7 @@ import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
+import { useSonBakilan } from '../arama/useSonBakilan';
 import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
@@ -263,5 +264,6 @@ function AdayGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: string 
 export default function AdaySayfasi({ adresKimligi }: { adresKimligi: string }) {
   const parametreler: Record<string, string | undefined> = useParams({ strict: false });
   const kod = parametreler.adayKodu ?? '';
+  useSonBakilan('aday', kod);
   return <AdayGovdesi key={kod} kod={kod} adresKimligi={adresKimligi} />;
 }

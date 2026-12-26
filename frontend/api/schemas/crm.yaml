@@ -2510,14 +2510,7 @@ CrmAramaSonucu:
     - aciklama
   properties:
     tur:
-      type: string
-      description: Kaydın türü.
-      enum:
-        - aday
-        - firsat
-        - kisi
-        - kurum
-        - teklif
+      $ref: ../openapi.yaml#/components/schemas/CrmAramaTuru
     kod:
       type: string
       description: Kaydın kodu.
@@ -2527,21 +2520,73 @@ CrmAramaSonucu:
     aciklama:
       type: string
       description: Kaydı tanıtan kısa cümle.
+CrmAramaTuru:
+  type: string
+  description: Aramada bulunan kaydın türü.
+  enum:
+    - aday
+    - firsat
+    - kisi
+    - kurum
+    - teklif
+CrmAramaTurSayisi:
+  type: object
+  description: Bir türde bulunan kayıt sayısı.
+  required:
+    - tur
+    - sayi
+  properties:
+    tur:
+      $ref: ../openapi.yaml#/components/schemas/CrmAramaTuru
+    sayi:
+      type: integer
+      description: Aramaya uyan kayıtların sayısı.
+CrmSonBakilanlar:
+  type: object
+  description: Kullanıcının son açtığı kayıtlar.
+  required:
+    - kayitlar
+  properties:
+    kayitlar:
+      type: array
+      maxItems: 10
+      description: En son açılan kayıt en üsttedir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmAramaSonucu
+CrmSonBakilanIstegi:
+  type: object
+  description: Açılan kayıt.
+  required:
+    - kayit_turu
+    - kayit_kodu
+  properties:
+    kayit_turu:
+      $ref: ../openapi.yaml#/components/schemas/CrmAramaTuru
+    kayit_kodu:
+      type: string
+      maxLength: 140
+      description: Kaydın kodu.
 CrmAramaSonuclari:
   type: object
   description: Bütün kayıtlarda aramanın sonuçları. Yalnız kullanıcının görebildiği kayıtlar gelir.
   required:
     - sonuclar
     - toplam
+    - turler
   properties:
+    turler:
+      type: array
+      description: Her türde kaç kayıt bulunduğu. Sayılar `tur` seçimine bağlı değildir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmAramaTurSayisi
     sonuclar:
       type: array
-      description: Bulunan kayıtlar. En çok 30 kayıt gelir.
+      description: İstenen sayfanın kayıtları. En çok 30 kayıt gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmAramaSonucu
     toplam:
       type: integer
-      description: Bulunan kayıtların toplam sayısı.
+      description: Seçilen türde bulunan kayıtların toplam sayısı.
 CrmIceAktarmaListesi:
   type: string
   description: İçe aktarılan kayıt türü.
