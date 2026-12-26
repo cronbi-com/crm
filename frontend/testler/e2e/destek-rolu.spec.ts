@@ -47,9 +47,9 @@ test.describe('müşteri desteği rolü, 320 piksel', () => {
     await ac(page, '/crm/destek');
     await page.getByRole('button', { name: 'Daha fazla' }).click();
     const menu = page.getByRole('navigation', { name: 'Diğer sayfalar' });
-    await expect(menu.getByRole('link', { name: 'Hazır yanıtlar' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Destek raporu' })).toBeVisible();
     const adlar = await menu.getByRole('link').allTextContents();
-    expect(adlar.findIndex((a) => a.includes('Hazır yanıtlar'))).toBeLessThan(
+    expect(adlar.findIndex((a) => a.includes('Destek raporu'))).toBeLessThan(
       adlar.findIndex((a) => a.includes('Fırsatlar')),
     );
     for (const ad of ['Hakediş', 'Satış raporu', 'Kullanıcılar', 'Denetim kaydı', 'Ödemeler']) {
@@ -57,6 +57,13 @@ test.describe('müşteri desteği rolü, 320 piksel', () => {
     }
     expect(await yatayTasma(page)).toBeNull();
     await resim(page, 'menu');
+    // Bu rolün tek ayarı hazır yanıtlardır.
+    await menu.getByRole('link', { name: 'Ayarlar', exact: true }).click();
+    await expect(page.locator('h1')).toHaveText('Ayarlar');
+    const ayarlar = page.locator('main li').getByRole('link');
+    await expect(ayarlar).toHaveCount(1);
+    await expect(ayarlar).toContainText('Hazır yanıtlar');
+    expect(await yatayTasma(page)).toBeNull();
   });
 
   test('sorumlusu olmayan talebi üstlenir', async ({ page }) => {
