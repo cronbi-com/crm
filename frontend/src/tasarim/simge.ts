@@ -79,7 +79,6 @@ export { CameraIcon } from '@phosphor-icons/react/dist/csr/Camera';
 export { ImagesIcon } from '@phosphor-icons/react/dist/csr/Images';
 export { EnvelopeSimpleIcon } from '@phosphor-icons/react/dist/csr/EnvelopeSimple';
 export { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
-export { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 export { UserPlusIcon } from '@phosphor-icons/react/dist/csr/UserPlus';
 export { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 export { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';

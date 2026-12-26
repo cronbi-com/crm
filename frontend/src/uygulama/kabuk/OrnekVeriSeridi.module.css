@@ -64,8 +64,13 @@
  * 320 × 480 pikselde şerit böylece 110 piksel yerine 60 piksel tutar.
  */
 @media (max-width: 29.99em) {
+  .kok {
+    padding-block: env(safe-area-inset-top) 0;
+  }
+
   .ic {
-    column-gap: var(--sp-bosluk-b3);
+    column-gap: var(--sp-bosluk-b2);
+    min-block-size: var(--sp-dokunma-alani);
   }
 
   .rolSecimi label {
@@ -83,6 +88,9 @@
     inline-size: var(--sp-dokunma-alani);
     min-inline-size: var(--sp-dokunma-alani);
     justify-content: center;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
   }
 
   /* Seçili rolün yazısı ve ok çizilmez. Giriş alanı kutunun tamamını kaplar ve dokunulur kalır. */

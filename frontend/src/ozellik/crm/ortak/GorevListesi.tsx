@@ -2,14 +2,13 @@ import { Link } from '@tanstack/react-router';
 import { Checkbox } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { PhoneIcon } from '@/tasarim/simge';
 import { telefonBaglantisi } from '@/uygulama/bicim';
 import type { Gorev } from '../sorgular';
 import stiller from './crm.module.css';
 import { FormCekmecesi } from './FormCekmecesi';
-import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from './model';
+import { isZamaniCumlesi } from './model';
 import type { GorevIslemi } from './useGorevIslemi';
 
 /** Görevin bağlı olduğu kaydın adresi. */
@@ -150,7 +149,12 @@ export function GorevListesi({
           const metin = (
             <span className={stiller.gorevMetni}>
               <span className={stiller.gorevBasligi}>{gorev.baslik}</span>
-              <span className={stiller.ikincilCumle}>
+              {/* Cümle gecikmeyi söyler. Aynı bilgi ayrıca etiketle yazılmaz. */}
+              <span
+                className={
+                  !tamam && gorev.zaman === 'gecikti' ? stiller.gorevGecikti : stiller.ikincilCumle
+                }
+              >
                 {tamam
                   ? t('crm:gorevler.tamamlandiEtiketi')
                   : isZamaniCumlesi(t, gorev.zaman, gorev.bitis_tarihi)}
@@ -183,12 +187,6 @@ export function GorevListesi({
                 </p>
               ) : null}
               <div className={stiller.gorevAlti}>
-                {tamam ? null : (
-                  <DurumEtiketi
-                    durum={ZAMAN_ETIKETI[gorev.zaman]}
-                    metin={zamanAdi(t, gorev.zaman)}
-                  />
-                )}
                 {kayitBaglantisi ? (
                   <Link
                     to={kayitAdresi(gorev.kayit_turu, gorev.kayit_kodu)}

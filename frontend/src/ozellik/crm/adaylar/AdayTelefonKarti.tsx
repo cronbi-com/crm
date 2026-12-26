@@ -28,7 +28,7 @@ export interface AdayTelefonKartiOzellikleri {
 
 /**
  * Adayın telefondaki kısa kartı. Yalnız sıradaki aramaya yarayan bilgi yazar:
- * ad ve kurum, sıradaki iş, işin günü ya da gecikmesi, durum ve arama düğmesi.
+ * ad ve durum, kurum, sıradaki iş, işin günü ya da gecikmesi. Düğmeler altta yan yanadır.
  * Öteki bilgiler adayın kendi sayfasındadır. Düğmelerin dışında kalan her yer o sayfayı açar.
  */
 export function AdayTelefonKarti({
@@ -62,23 +62,23 @@ export function AdayTelefonKarti({
       {secim}
       <div className={stiller.govde}>
         <div className={stiller.satir}>
-          <div className={stiller.kimlik}>
-            <Baslik className={ortak.kartAdi}>
-              <Link to={kart.adres} className={ortak.kartBaglantisi}>
-                {kart.ad}
-              </Link>
-            </Baslik>
-            {kart.kurumAdi ? <p className={ortak.ikincilCumle}>{kart.kurumAdi}</p> : null}
-          </div>
-          <KartAraDugmesi ad={kart.ad} telefon={kart.aramaTelefonu} />
-        </div>
-        {kart.is !== null ? <p className={ortak.cumle}>{kart.is}</p> : null}
-        <p className={gecikti ? stiller.gecikti : ortak.ikincilCumle}>{gunCumlesi()}</p>
-        {ek}
-        <div className={stiller.satir}>
+          <Baslik className={`${ortak.kartAdi} ${stiller.ad}`}>
+            <Link to={kart.adres} className={ortak.kartBaglantisi}>
+              {kart.ad}
+            </Link>
+          </Baslik>
           <div className={stiller.durum}>
             <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />
           </div>
+        </div>
+        {kart.kurumAdi ? <p className={ortak.ikincilCumle}>{kart.kurumAdi}</p> : null}
+        <div className={stiller.is}>
+          {kart.is !== null ? <p className={ortak.cumle}>{kart.is}</p> : null}
+          <p className={gecikti ? stiller.gecikti : ortak.ikincilCumle}>{gunCumlesi()}</p>
+          {ek}
+        </div>
+        <div className={stiller.eylemler}>
+          <KartAraDugmesi ad={kart.ad} telefon={kart.aramaTelefonu} />
           {degistir ? <KartDegistirDugmesi ad={kart.ad} degistir={degistir} /> : null}
         </div>
       </div>

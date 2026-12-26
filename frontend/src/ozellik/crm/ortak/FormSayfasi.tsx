@@ -116,7 +116,7 @@ export function FormSayfasi({
     );
   } else {
     govde = (
-      <section className={stiller.yuzey} aria-label={baslik}>
+      <section className={`${stiller.yuzey} ${stiller.formYuzeyi}`} aria-label={baslik}>
         <SemaForm
           key={formSirasi}
           sema={sema}
@@ -137,6 +137,18 @@ export function FormSayfasi({
           formKimligi={formKimligi}
           gonderYeri={cubukta || sonda ? 'disari' : 'form'}
         />
+        {/* Çubukta tek düğme vardır. İkinci düğme telefonda formun sonundadır. */}
+        {cubukta && ikinciGonder ? (
+          <IkincilDugme
+            block
+            htmlType="submit"
+            form={formKimligi}
+            disabled={bekliyor || mesgul}
+            {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}
+          >
+            {ikinciGonder.etiket}
+          </IkincilDugme>
+        ) : null}
       </section>
     );
   }
@@ -171,16 +183,6 @@ export function FormSayfasi({
                   {disDugme}
                 </CubukSatiri>
               )}
-              {ikinciGonder ? (
-                <IkincilDugme
-                  htmlType="submit"
-                  form={formKimligi}
-                  disabled={bekliyor || mesgul}
-                  {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}
-                >
-                  {ikinciGonder.etiket}
-                </IkincilDugme>
-              ) : null}
             </SabitAnaEylem>
           ) : null}
         </>

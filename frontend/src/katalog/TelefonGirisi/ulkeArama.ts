@@ -18,6 +18,8 @@ export interface UlkeAramaSonucu {
   ulkeler: readonly Ulke[];
   /** Yazılan söz hiçbir ülkeye benzemiyorsa yanlıştır. Liste o zaman yalnız öneri taşır. */
   bulundu: boolean;
+  /** Listenin başındaki sık seçilen ülke sayısı. Yalnız arama boşken vardır. */
+  sikSecilen?: number;
 }
 
 interface Dizin {
@@ -183,9 +185,13 @@ function sirala(puan: (ulke: Ulke) => number | null): Ulke[] {
     .map((x) => x.ulke);
 }
 
+/** Arama boşken sık seçilen ülkeler üstte durur. Sonra bütün ülkeler alfabe sırasında gelir. */
+const SIK_SECILEN = ONDEKILER.slice(0, 6).flatMap((iso) => ULKELER.filter((u) => u.iso === iso));
+const HEPSI = [...SIK_SECILEN, ...ULKELER.filter((u) => !SIK_SECILEN.includes(u))];
+
 export function ulkeAra(yazilan: string): UlkeAramaSonucu {
   const ham = yazilan.trim();
-  if (ham === '') return { ulkeler: ULKELER, bulundu: true };
+  if (ham === '') return { ulkeler: HEPSI, bulundu: true, sikSecilen: SIK_SECILEN.length };
 
   const kod = /^(?:\+|00)?\s*(\d+)$/.exec(ham)?.[1];
   if (kod) {

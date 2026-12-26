@@ -1,7 +1,9 @@
-import { Input, Modal } from 'antd';
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Drawer, Input, Modal } from 'antd';
+import { Fragment, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { CaretDownIcon, CheckIcon, MagnifyingGlassIcon } from '@/tasarim/simge';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { ulkeAra } from './ulkeArama';
 import type { Ulke } from './ulkeler';
 import stiller from './TelefonGirisi.module.css';
@@ -25,7 +27,7 @@ function UlkeListesi({ secili, sec }: { secili: Ulke; sec: (ulke: Ulke) => void 
   const kimlik = useId();
   const [yazilan, setYazilan] = useState('');
   const [etkin, setEtkin] = useState(0);
-  const { ulkeler, bulundu } = ulkeAra(yazilan);
+  const { ulkeler, bulundu, sikSecilen } = ulkeAra(yazilan);
   const secenekKimligi = (iso: string) => `${kimlik}-${iso}`;
   const etkinUlke = ulkeler[etkin];
 
@@ -46,7 +48,7 @@ function UlkeListesi({ secili, sec }: { secili: Ulke; sec: (ulke: Ulke) => void 
   return (
     <div className={stiller.pencere}>
       <Input
-        size="large"
+        className={stiller.arama}
         role="combobox"
         aria-label={t('form:telefon.ulkeArayin')}
         aria-expanded
@@ -76,31 +78,38 @@ function UlkeListesi({ secili, sec }: { secili: Ulke; sec: (ulke: Ulke) => void 
         className={stiller.liste}
       >
         {ulkeler.map((ulke, sira) => (
-          <li
-            key={ulke.iso}
-            id={secenekKimligi(ulke.iso)}
-            role="option"
-            aria-selected={ulke.iso === secili.iso}
-            data-etkin={sira === etkin || undefined}
-            className={stiller.satir}
-            // Fare ve ok tuşu aynı satırı boyar. İki satır aynı anda seçili görünmez.
-            onPointerMove={() => setEtkin(sira)}
-            onClick={() => sec(ulke)}
-          >
-            <Bayrak>{ulke.bayrak}</Bayrak>
-            <span className={stiller.ad}>{ulke.ad}</span>
-            <span className={stiller.kod}>{`+${ulke.kod}`}</span>
-            <span className={stiller.isaret}>
-              {ulke.iso === secili.iso ? <CheckIcon aria-hidden size={20} /> : null}
-            </span>
-          </li>
+          <Fragment key={ulke.iso}>
+            {sikSecilen !== undefined && (sira === 0 || sira === sikSecilen) ? (
+              <li role="presentation" className={stiller.grup}>
+                {t(sira === 0 ? 'form:telefon.sikSecilenler' : 'form:telefon.butunUlkeler')}
+              </li>
+            ) : null}
+            <li
+              id={secenekKimligi(ulke.iso)}
+              role="option"
+              aria-selected={ulke.iso === secili.iso}
+              data-etkin={sira === etkin || undefined}
+              className={stiller.satir}
+              // Fare ve ok tuşu aynı satırı boyar. İki satır aynı anda seçili görünmez.
+              onPointerMove={() => setEtkin(sira)}
+              onClick={() => sec(ulke)}
+            >
+              <Bayrak>{ulke.bayrak}</Bayrak>
+              <span className={stiller.ad}>{ulke.ad}</span>
+              {ulke.iso === secili.iso ? <CheckIcon aria-hidden size={20} weight="bold" /> : null}
+              <span className={stiller.kod}>{`+${ulke.kod}`}</span>
+            </li>
+          </Fragment>
         ))}
       </ul>
     </div>
   );
 }
 
-/** Bayrak, kod ve ok gösteren düğme. Dokununca aranabilir ülke penceresi açılır. */
+/**
+ * Bayrak, kod ve ok gösteren düğme. Dokununca aranabilir ülke listesi açılır.
+ * Liste telefonda alttan, masaüstünde ortada açılır.
+ */
 export function UlkeSecici({
   ulke,
   sec,
@@ -112,7 +121,29 @@ export function UlkeSecici({
 }) {
   const { t } = useTranslation();
   const [acik, setAcik] = useState(false);
+  const telefonda = useYerlesim() === 'telefon';
   const icerik = useRef<HTMLDivElement>(null);
+
+  const ortak = {
+    open: acik,
+    title: t('form:telefon.ulkeSecin'),
+    closable: { 'aria-label': t('form:telefon.kapatin') },
+    destroyOnHidden: true,
+    afterOpenChange: (acildi: boolean) => {
+      if (acildi && hemenYazilirMi()) icerik.current?.querySelector('input')?.focus();
+    },
+  };
+  const liste = (
+    <div ref={icerik}>
+      <UlkeListesi
+        secili={ulke}
+        sec={(yeni) => {
+          sec(yeni.iso);
+          setAcik(false);
+        }}
+      />
+    </div>
+  );
 
   return (
     <>
@@ -128,28 +159,21 @@ export function UlkeSecici({
         <span>{`+${ulke.kod}`}</span>
         <CaretDownIcon aria-hidden size={16} />
       </button>
-      <Modal
-        open={acik}
-        onCancel={() => setAcik(false)}
-        title={t('form:telefon.ulkeSecin')}
-        width="min(100vw - 2rem, 26rem)"
-        footer={null}
-        closable={{ 'aria-label': t('form:telefon.kapatin') }}
-        destroyOnHidden
-        afterOpenChange={(acildi) => {
-          if (acildi && hemenYazilirMi()) icerik.current?.querySelector('input')?.focus();
-        }}
-      >
-        <div ref={icerik}>
-          <UlkeListesi
-            secili={ulke}
-            sec={(yeni) => {
-              sec(yeni.iso);
-              setAcik(false);
-            }}
-          />
-        </div>
-      </Modal>
+      {telefonda ? (
+        <Drawer
+          {...ortak}
+          onClose={() => setAcik(false)}
+          placement="bottom"
+          size="auto"
+          styles={altSayfaStilleri('icerik')}
+        >
+          {liste}
+        </Drawer>
+      ) : (
+        <Modal {...ortak} onCancel={() => setAcik(false)} width="26rem" footer={null}>
+          {liste}
+        </Modal>
+      )}
     </>
   );
 }

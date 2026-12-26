@@ -32,6 +32,15 @@
   margin-inline-start: auto;
 }
 
+/* Telefonda düğmeler satırı eşit paylaşır. */
+@media (max-width: 39.99em) {
+  .eylemler > .dugme.dugme {
+    flex: 1 1 0;
+    min-inline-size: max-content;
+    margin-inline: 0;
+  }
+}
+
 /* Seçenekler tek sütundadır. Her seçenek tam genişlikte ve parmakla basılacak kadar yüksektir. */
 .secenekler {
   display: flex;
