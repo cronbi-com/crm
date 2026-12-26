@@ -166,7 +166,7 @@ def satis_gostergeleri(gun: Gun, d: dict) -> list[dict]:
             c.degisim(yeni, yeni_once, "adet", "artti", c.onceki_aday_cumlesi(once, yeni_once)), bag("Adayları açın", "crm-adaylar"),
         ),  # fmt: skip
         gosterge(
-            "donusum", "Dönüşüm oranı", c.VERI_YOK if oran is None else f"%{oran}", c.donusum_cumlesi(ad, kapanan, kazanilan),
+            "donusum", "Kapanan fırsatları kazanma oranı", c.VERI_YOK if oran is None else f"%{oran}", c.donusum_cumlesi(ad, kapanan, kazanilan),
             c.degisim(oran, oran_once, "puan", "artti", c.onceki_oran_cumlesi(once, oran_once)), satis_raporu,
         ),  # fmt: skip
         gosterge("acik-hat", "Açık fırsat değeri", tutar_metni(acik_tutar), c.acik_hat_cumlesi(acik_adet, acik_tutar), None, firsatlar),

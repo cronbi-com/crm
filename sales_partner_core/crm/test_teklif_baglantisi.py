@@ -284,7 +284,7 @@ class TestSayacAnahtari(BaglantiTesti):
 class TestOturumsuzErisim(BaglantiTesti):
     """Oturumsuz çalışan uçlar müşterinin ve takvim uygulamasının uçlarıdır. Yol tablosundaki öteki bütün uçlar 401 döner."""
 
-    ORNEKLER = ("X-0001", "aday", "x1", "2026-10", "bugun", "a" * 64)
+    ORNEKLER = ("X-0001", "aday", "x1", "2026-10", "bugun", "0" * 64)
     # Bu ucu kişi değil sohbet sitesi çağırır. Uç oturum yerine ortak imza ister (`sohbet/urun_ucu.py`).
     IMZALI_UCLAR = (("POST", r"sohbet/urunler"),)
 

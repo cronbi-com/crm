@@ -540,17 +540,19 @@
   list-style: none;
 }
 
-@container (min-width: 60rem) {
-  .pano {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(17rem, 1fr);
-    grid-template-columns: none;
-    gap: var(--sp-bosluk-b5);
-    align-items: start;
-    overflow-x: auto;
-    padding-block-end: var(--sp-bosluk-b3);
-    overscroll-behavior-x: contain;
-  }
+/*
+ * Masaüstü kabuğunda sütunlar her genişlikte yan yana durur: 1024 ve 1280 pikselde de.
+ * Kararı kaydırma düğmeleriyle aynı kural verir: `Pano.tsx` içindeki `kayar`.
+ */
+.pano[data-yon='yan'] {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(17rem, 1fr);
+  grid-template-columns: none;
+  gap: var(--sp-bosluk-b5);
+  align-items: start;
+  overflow-x: auto;
+  padding-block-end: var(--sp-bosluk-b3);
+  overscroll-behavior-x: contain;
 }
 
 /* Görünümlerin ortak parçaları */

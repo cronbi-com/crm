@@ -587,7 +587,7 @@ class Depo:
         # Yetki, olayın bağlı olduğu kayıttan gelir. O kaydı `_bagli` izin denetiminden geçirir.
         alanlar = (
             "name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation",
-            "grup", "sonuc", "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi",
+            "grup", "sonuc", "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi", "not_metni",
         )  # fmt: skip
         sorgu = frappe.qb.from_(h).select(*(h[alan] for alan in alanlar)).where(olcut)
         for alan in ("tarih", "creation", "name"):
@@ -603,6 +603,8 @@ class Depo:
                 "kayit_kodu": kayit["kod"],
                 "tur": "destek" if eski_destek(s) else s.tur,
                 "ozet": s.ozet or None,
+                "not_metni": s.not_metni or None,
+                "zaman": zaman_metni(s.creation),
                 "ek": (s.ek or "").removeprefix("destek-") if eski_destek(s) else (s.ek or ""),
                 "asama": bool(s.asama),
                 "grup": s.grup or None,

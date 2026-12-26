@@ -78,12 +78,16 @@ export function hookCiz<T>(
 }
 
 /** Koşul sağlanana kadar bekler ve son modeli döner. */
-export async function bekle<T>(kayit: HookKaydi<T>, kosul: (model: T) => boolean): Promise<T> {
+export async function bekle<T>(
+  kayit: HookKaydi<T>,
+  kosul: (model: T) => boolean,
+  sure = 5000,
+): Promise<T> {
   await waitFor(
     () => {
       expect(kayit.son !== null && kosul(kayit.son)).toBe(true);
     },
-    { timeout: 5000 },
+    { timeout: sure },
   );
   if (kayit.son === null) throw new Error('Görünüm modeli yok');
   return kayit.son;

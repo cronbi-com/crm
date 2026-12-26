@@ -71,19 +71,20 @@ export function YeniGorevCekmecesi({
       gonderEtiketi={t('crm:gorevler.form.ekle')}
       gonder={ekle}
       hazir={kayit !== null}
-    >
-      <MarkaliSecim
-        etiket={t('crm:gorevler.form.kayit')}
-        placeholder={t('crm:gorevler.form.kayitAra')}
-        showSearch={{ filterOption: false, searchValue: aranan, onSearch: setAranan }}
-        value={kayit?.kod}
-        options={secenekler.map((k) => ({
-          value: k.kod,
-          label: `${k.ad} (${turAdlari[k.tur]})`,
-        }))}
-        notFoundContent={bosMetin}
-        onChange={(kod) => setKayit(secenekler.find((k) => k.kod === kod) ?? null)}
-      />
-    </FormCekmecesi>
+      ustAlan={
+        <MarkaliSecim
+          etiket={t('crm:gorevler.form.kayit')}
+          placeholder={t('crm:gorevler.form.kayitAra')}
+          showSearch={{ filterOption: false, searchValue: aranan, onSearch: setAranan }}
+          value={kayit?.kod}
+          options={secenekler.map((k) => ({
+            value: k.kod,
+            label: `${k.ad} (${turAdlari[k.tur]})`,
+          }))}
+          notFoundContent={bosMetin}
+          onChange={(kod) => setKayit(secenekler.find((k) => k.kod === kod) ?? null)}
+        />
+      }
+    />
   );
 }

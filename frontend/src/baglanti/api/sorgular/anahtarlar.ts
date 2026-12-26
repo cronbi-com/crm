@@ -53,6 +53,15 @@ export const sorguAnahtari = {
   crm: () => ['crm'] as const,
   crmAdaylar: (durum?: string) => ['crm', 'adaylar', durum ?? null] as const,
   crmAday: (kod: string) => ['crm', 'aday', kod] as const,
+  /** `crm` ile başlamaz: kayıt değişince sıradaki aday yeniden aranmaz. */
+  crmKayitKomsulari: (tur: string, kod: string, sorgu: object) =>
+    ['crm-kayit-komsulari', tur, kod, sorgu] as const,
+  /** Dosya aktarımları. Kayıt listeleri yenilenince yeniden okunmaz. */
+  crmAktarimIsleri: (liste: string) => ['crm-aktarim-isleri', liste] as const,
+  crmAktarimIsi: (kod: string) => ['crm-aktarim-isi', kod] as const,
+  crmAdayRandevusu: (kod: string) => ['crm', 'aday', kod, 'randevu'] as const,
+  crmBosSaatler: (kod: string, tarih: string) =>
+    ['crm', 'aday', kod, 'bos-saatler', tarih] as const,
   crmFirsatlar: () => ['crm', 'firsatlar'] as const,
   crmFirsat: (kod: string) => ['crm', 'firsat', kod] as const,
   crmKisiler: () => ['crm', 'kisiler'] as const,
@@ -100,6 +109,8 @@ export const sorguAnahtari = {
   crmBildirimTercihleri: () => ['crm', 'bildirim-tercihleri'] as const,
   /** Menüdeki okunmamış bildirim sayısı. CRM yazmaları bu anahtarı da yeniler. */
   crmBildirimSayisi: () => ['crm', 'bildirim-sayisi'] as const,
+  /** Kullanıcının telefon alt menüsü. */
+  crmMenuTercihi: () => ['crm-menu-tercihi'] as const,
   /** Kullanıcının CRM izinleri. Oturum değişince yeniden okunur. */
   crmIzinler: () => ['crm', 'izinler'] as const,
   crmKullanicilar: () => ['crm', 'kullanicilar'] as const,

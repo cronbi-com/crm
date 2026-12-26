@@ -145,9 +145,11 @@ class TestAdaylar(CrmTesti):
         self.assertEqual(geciken["siradaki_is"], "Fiyat listesini gönderin.")
         self.assertEqual(geciken["siradaki_is_tarihi"], "2026-11-16")
         self.assertEqual(geciken["siradaki_is_zamani"], "gecikti")
+        self.assertEqual(geciken["siradaki_is_gecikme_gunu"], 2)
         issiz = next(a for a in adaylar if a["kod"] == "ADY-0007")
         self.assertIsNone(issiz["siradaki_is"])
         self.assertIsNone(issiz["siradaki_is_zamani"])
+        self.assertIsNone(issiz["siradaki_is_gecikme_gunu"])
         self.assertEqual(adaylar[0]["kod"], "ADY-0002")
 
     def test_baska_ortagin_adayi_404_ile_gizlenir(self):
@@ -185,7 +187,7 @@ class TestAdaylar(CrmTesti):
 
     def test_form_semasi_sirketin_kendi_alanlarini_tasir(self):
         sema = kayitlar.sema_getir(self.b, "aday")["sema"]
-        self.assertEqual(sema["required"], ["ad", "kurum_adi", "kaynak"])
+        self.assertEqual(sema["required"], ["ad", "kaynak"])
         for alan in ("ad", "eposta", "ihtiyac", "calisan_sayisi", "ilgilendigi_paket"):
             self.assertIn(alan, sema["properties"])
         # Ekran bu biçimi görünce ülke kodu listesini çizer.
@@ -194,7 +196,7 @@ class TestAdaylar(CrmTesti):
 
     def test_yeni_aday_semayla_dogrulanir_eklenir_ve_ozel_alani_gorunur(self):
         self.assertEqual(self.hata(400, kayitlar.aday_ekle, {"alanlar": {"ad": "Eksik Kayıt"}}).kod, "alan-gecersiz")
-        yeni = {"ad": "Deniz Aktaş", "kurum_adi": "Aktaş Züccaciye", "kaynak": "fuar", "calisan_sayisi": 8}
+        yeni = {"ad": "Deniz Aktaş", "kurum_adi": "Aktaş Züccaciye", "kaynak": "fuar", "eposta": "deniz@aktas.test", "calisan_sayisi": 8}
         veri = kayitlar.aday_ekle(self.b, {"alanlar": yeni})
         self.assertEqual(veri["aday"]["durum"], "yeni")
         self.assertEqual(veri["aday"]["ad"], "Deniz Aktaş")
@@ -271,7 +273,7 @@ class TestAdayKurumuBag(CrmTesti):
         self.addCleanup(geri_al)
 
     def ekle(self, ad: str, kurum: str) -> str:
-        alanlar = {"ad": ad, "kurum_adi": kurum, "kaynak": "web-formu"}
+        alanlar = {"ad": ad, "kurum_adi": kurum, "kaynak": "web-formu", "eposta": "bag@ornek.test"}
         return kayitlar.aday_ekle(self.b, {"alanlar": alanlar, "mukerrer_onayi": True})["aday"]["kod"]
 
     def test_kurum_bir_kez_acilir_ve_firsat_ayni_kurumu_kullanir(self):
@@ -1018,7 +1020,7 @@ class TestAktarim(CrmTesti):
 
         self.assertEqual(
             kod({"csv": "İsim;Şirket\r\nA;B", "kaynak": "fuar"}),
-            'Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.',
+            'Dosyanın ilk satırında "Ad" başlığı olmalı.',
         )
         self.hata(400, aktarim.ice_aktarma_onizle, {"csv": "", "kaynak": "fuar"})
         self.assertEqual(kod({"csv": "Ad;Kurum\r\n", "kaynak": "fuar"}), "Dosyada aday satırı yok.")
@@ -1045,7 +1047,7 @@ class TestSatisTemsilcisi(CrmTesti):
     "içe aktarma: satış temsilcisi" testleri.
     """
 
-    ALANLAR = {"ad": "Kartvizit Müşterisi", "kurum_adi": "Kartvizit Ltd", "kaynak": "fuar"}
+    ALANLAR = {"ad": "Kartvizit Müşterisi", "kurum_adi": "Kartvizit Ltd", "kaynak": "fuar", "eposta": "kartvizit@ornek.test"}
     CSV = "Ad;Kurum;Telefon;E-posta\nKartvizit Bir;Bir Ltd;;bir@ornek.test\n"
 
     def sema(self, form: str) -> dict:
@@ -1065,7 +1067,7 @@ class TestSatisTemsilcisi(CrmTesti):
             self.assertIn("istoc-cozum-05", alan["enum"])
             self.assertEqual(alan["x-etiketler"]["istoc-cozum-05"], "Seda Özdemir")
             self.assertEqual(set(alan["enum"]), set(alan["x-etiketler"]))
-            self.assertEqual(sema["required"], ["ad", "kurum_adi", "kaynak", "sahip_kodu"])
+            self.assertEqual(sema["required"], ["ad", "kaynak", "sahip_kodu"])
             self.assertEqual(sema["properties"]["ihtiyac"]["x-sira"], 7)
             # Alan formda kaynaktan sonra, ihtiyaçtan önce gelir.
             adlar = list(sema["properties"])

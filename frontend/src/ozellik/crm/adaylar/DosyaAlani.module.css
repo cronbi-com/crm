@@ -1,0 +1,32 @@
+/* Dosya bırakma alanı. Kesik çizgi alanın sınırını gösterir. Bu çizgi süs değildir. */
+.alan {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b4);
+  border: 1px dashed var(--sp-renk-kenar);
+  border-radius: var(--sp-yaricap-orta);
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.alan[data-ustunde='evet'] {
+  background: var(--sp-renk-yuzey-ikincil);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+/* Bırakma cümlesi yalnız fareyle çalışan ekranda görünür. Telefonda düğme yeter. */
+.cumle {
+  display: none;
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cumle {
+    display: block;
+  }
+}

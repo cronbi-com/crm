@@ -16,13 +16,13 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from '../ortak/crm.module.css';
 import { ADIM_ETIKETI } from '../ortak/model';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
-import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { useKartCekmecesi } from '../ortak/kart/useKartCekmecesi';
 import { KartListesi } from '../ortak/Sayfali';
 import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
 import { filtreUygulanirMi, ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
+import { AdayTelefonKarti } from './AdayTelefonKarti';
 import { DurumCekmecesi } from './DurumCekmecesi';
 import { useAdimlar } from './useAdimlar';
 import { useAdayListesi, type AdayListesiModeli } from './useAdayListesi';
@@ -57,31 +57,26 @@ function Liste({ model }: { model: AdayListesiModeli }) {
         etiket={t('crm:adaylar.liste.baslik')}
         uzak={model.uzak}
       >
-        {(kart) => (
-          <KayitKarti
-            key={kart.kod}
-            kod={kart.kod}
-            adres={kart.adres}
-            baslik={kart.ad}
-            eylemler={
-              <KartEylemleri
-                ad={kart.ad}
-                telefon={kart.aramaTelefonu}
-                degistir={cekmece.degisim(
-                  kart.kod,
-                  t('crm:kart.durumSecin'),
-                  telefonda && izin.yazabilir,
-                )}
+        {(kart) => {
+          if (telefonda) {
+            return (
+              <AdayTelefonKarti
+                key={kart.kod}
+                kart={kart}
+                degistir={cekmece.degisim(kart.kod, t('crm:kart.durumSecin'), izin.yazabilir)}
               />
-            }
-          >
-            <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
-            <div className={stiller.etiketler}>
-              <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />
-            </div>
-            <IsBilgisi is={kart.is} zaman={kart.isZamani} gun={kart.isGunu} />
-          </KayitKarti>
-        )}
+            );
+          }
+          return (
+            <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
+              <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
+              <div className={stiller.etiketler}>
+                <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />
+              </div>
+              <IsBilgisi is={kart.is} zaman={kart.isZamani} gun={kart.isGunu} />
+            </KayitKarti>
+          );
+        }}
       </KartListesi>
       <DurumCekmecesi cekmece={cekmece} />
     </section>

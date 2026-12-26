@@ -65,7 +65,51 @@ describe('Satış raporu sayfası', () => {
 
   it('seçilen temsilcinin özeti onun adına konuşur', async () => {
     ciz('sahip', '/crm/raporlar?sorumlu=istoc-cozum-05');
-    expect(await screen.findByText('Temsilcinin 4 açık fırsatı var.')).toBeInTheDocument();
+    expect(await screen.findByText('Temsilcinin bugün 4 açık fırsatı var.')).toBeInTheDocument();
+  });
+
+  it('her toplamın dönemi yanında yazar, açık fırsat ve tahmin bugünü anlatır', async () => {
+    ciz('sahip', '/crm/raporlar?donem=bu-ay');
+    const performans = await screen.findByRole('region', { name: 'Sorumlu performansı' });
+    for (const baslik of [
+      'Açık fırsat (bugün)',
+      'Açık tutar (bugün)',
+      'Kazanılan (bu ay)',
+      'Kazanılan tutar (bu ay)',
+      'Kaybedilen (bu ay)',
+      'Kapanan fırsatları kazanma oranı (bu ay)',
+    ]) {
+      expect(within(performans).getAllByText(baslik).length).toBeGreaterThan(0);
+    }
+    const temsilci = await isler();
+    expect((await within(temsilci).findAllByText('Arama (bu ay)')).length).toBeGreaterThan(0);
+    expect(within(temsilci).getAllByText('Geciken görev (bugün)').length).toBeGreaterThan(0);
+    expect(screen.getByText(/^Bu ay kapanan fırsat/)).toBeInTheDocument();
+    expect(screen.getByText(/beklenen kapanış ayına göre ayırır\./)).toBeInTheDocument();
+  });
+
+  it('kendi tarihlerinde iki gün de sayının cümlesinde yazar', async () => {
+    ciz('sahip', '/crm/raporlar?donem=aralik&baslangic=2026-01-01&bitis=2026-12-31');
+    expect(
+      await screen.findByText(
+        /^1 Ocak 2026 .* ile 31 Aralık 2026 .* arasında kapanan fırsatların /,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('sorumlunun fırsat sayısı o fırsatları açar', async () => {
+    const kullanici = userEvent.setup();
+    ciz('ortak');
+    const performans = await screen.findByRole('region', { name: 'Sorumlu performansı' });
+    await kullanici.click(
+      within(performans).getByRole('button', { name: /, Açık fırsat: 4\. Kayıtları açın$/ }),
+    );
+    const pencere = await screen.findByRole('dialog');
+    await waitFor(() => expect(within(pencere).getAllByRole('listitem')).toHaveLength(4));
+    expect(within(pencere).getAllByText(/^Fırsat .* günü kapanabilir\.$/)).toHaveLength(4);
+    for (const baglanti of within(pencere).getAllByRole('link')) {
+      expect(baglanti.getAttribute('href')).toMatch(/^\/crm\/firsatlar\//);
+    }
   });
 
   it('ortak yalnız kendi satırını görür, temsilci seçimi görmez', async () => {

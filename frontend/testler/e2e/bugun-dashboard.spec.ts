@@ -1,6 +1,6 @@
 /**
  * Kabul cümlesi: Kullanıcı "Bugün" sayfasında o gün ne yapacağını, Dashboard sayfasında işin nasıl
- * gittiğini görür. Menüde ilk öğe "Dashboard", ikinci öğe "Bugün" olur.
+ * gittiğini görür. Menüde ilk öğe "Genel özet", ikinci öğe "Bugün" olur.
  *
  * Sınananlar:
  * - 320 pikselde ve masaüstünde sahip, muhasebe ve ortak kendi içeriğini görür.
@@ -97,7 +97,7 @@ async function dashboardAc(
   arama = '',
 ) {
   await ac(page, `/dashboard${arama}`, { rol, genislik });
-  await expect(page.locator('h1')).toHaveText('Dashboard');
+  await expect(page.locator('h1')).toHaveText('Genel özet');
   await expect(bolum(page, 'Ana rakamlar').getByRole('listitem').first()).toBeVisible(BEKLEME);
   await expect(page.locator('main [data-durum="yukleniyor"]')).toHaveCount(0, BEKLEME);
   // Grafik motoru sonradan iner. Çizim bitince tuval hazır olur.
@@ -504,26 +504,29 @@ test.describe('Yapay zekâ yüzeyi', () => {
 
 test.describe('Gezinme sırası', () => {
   for (const { rol } of ROLLER) {
-    test(`${rol}: masaüstü menüsünde ilk öğe Dashboard, ikinci öğe Bugün olur`, async ({
+    test(`${rol}: masaüstü menüsünde ilk öğe Genel özet, ikinci öğe Bugün olur`, async ({
       page,
     }) => {
       await bugunuAc(page, rol, MASAUSTU);
       const menu = page.getByRole('navigation').first().getByRole('link');
-      await expect(menu.nth(0)).toHaveText('Dashboard');
+      await expect(menu.nth(0)).toHaveText('Genel özet');
       await expect(menu.nth(1)).toHaveText('Bugün');
       await menu.nth(0).click();
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.locator('h1')).toHaveText('Dashboard');
+      await expect(page.locator('h1')).toHaveText('Genel özet');
     });
 
-    test(`${rol}: telefonun alt sekmelerinde ilk öğe Dashboard, ikinci öğe Bugün olur`, async ({
+    test(`${rol}: telefonda ilk sekme Bugün olur, Genel özet "Daha fazla" listesinin başındadır`, async ({
       page,
     }) => {
       await dashboardAc(page, rol);
-      const sekmeler = page.getByRole('navigation').last().locator('a, button');
-      await expect(sekmeler.nth(0)).toContainText('Dashboard');
-      await expect(sekmeler.nth(1)).toContainText('Bugün');
-      await sekmeler.nth(1).click();
+      const sekmeler = page.locator('nav[data-kabuk-cubugu="alt"]').locator('a, button');
+      await expect(sekmeler).toHaveText(['Bugün', 'Adaylar', 'Fırsatlar', 'Daha fazla']);
+      await sekmeler.nth(3).click();
+      const liste = page.getByRole('dialog').getByRole('link');
+      await expect(liste.first()).toHaveText('Genel özet');
+      await page.keyboard.press('Escape');
+      await sekmeler.nth(0).click();
       await expect(page).toHaveURL(/\/$/);
       await expect(page.locator('h1')).toHaveText('Bugün');
     });
@@ -533,7 +536,7 @@ test.describe('Gezinme sırası', () => {
     await ac(page, '/hakedis', { rol: 'sahip' });
     await page.goto('/yonetim');
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.locator('h1')).toHaveText('Dashboard');
+    await expect(page.locator('h1')).toHaveText('Genel özet');
     await page.goBack();
     await expect(page).toHaveURL(/\/hakedis$/);
   });

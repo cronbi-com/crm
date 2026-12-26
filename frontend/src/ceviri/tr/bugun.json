@@ -5,7 +5,7 @@
       "soru": "Bugün ne yapmalıyım?"
     },
     "dashboard": {
-      "baslik": "Dashboard",
+      "baslik": "Genel özet",
       "soru": "İş nasıl gidiyor?"
     }
   },
@@ -41,9 +41,9 @@
     "bolge": "Günün durumu"
   },
   "dashboard": {
-    "yukleniyor": "Dashboard yükleniyor",
+    "yukleniyor": "Genel özet yükleniyor",
     "hata": {
-      "baslik": "Dashboard yüklenemedi.",
+      "baslik": "Genel özet yüklenemedi.",
       "aciklama": "Bağlantınızı kontrol edin ve tekrar deneyin."
     },
     "donem": {

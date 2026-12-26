@@ -87,7 +87,7 @@ CrmAday:
       description: Adayın adı ve soyadı.
     kurum_adi:
       type: string
-      description: Adayın çalıştığı kurumun adı.
+      description: Adayın çalıştığı kurumun adı. Kurum yazılmadıysa boş metindir.
     telefon:
       type:
         - string
@@ -129,6 +129,12 @@ CrmAday:
         - $ref: ../openapi.yaml#/components/schemas/CrmIsZamani
         - type: 'null'
       description: Sıradaki işin bugüne göre yeri. İş yoksa boştur.
+    siradaki_is_gecikme_gunu:
+      type:
+        - integer
+        - 'null'
+      minimum: 1
+      description: Sıradaki iş kaç gün gecikti? İş yoksa ya da gecikmediyse boştur.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
     sahip_adi:
@@ -558,13 +564,38 @@ CrmAdayAyrintisi:
   description: Bir adayın bilgisi, görevleri, notları, geçmişi ve önerileri.
   required:
     - aday
+    - form_degerleri
+    - duzenleme
     - gorevler
     - notlar
     - hareketler
     - oneriler
+    - takip_onerileri
+    - donusen_firsat
   properties:
     aday:
       $ref: ../openapi.yaml#/components/schemas/CrmAday
+    form_degerleri:
+      type: object
+      description: >-
+        `aday-duzenle` formunun ilk değerleri. Yalnız değeri olan alanlar gelir. Açık özel alanların
+        ham değerleri de buradadır.
+      additionalProperties: true
+    duzenleme:
+      type: object
+      description: Adayın bilgileri şu an değiştirilebilir mi? Kararı sunucu verir.
+      required:
+        - acik
+        - cumle
+      properties:
+        acik:
+          type: boolean
+          description: Bilgiler değiştirilebiliyorsa doğrudur.
+        cumle:
+          type:
+            - string
+            - 'null'
+          description: Bilgiler değiştirilemiyorsa nedenini söyleyen cümle.
     gorevler:
       type: array
       description: Adaya bağlı görevler.
@@ -585,6 +616,13 @@ CrmAdayAyrintisi:
       description: Kuralın ürettiği sıradaki adım önerileri.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmOneri
+    takip_onerileri:
+      $ref: ../openapi.yaml#/components/schemas/CrmTakipOnerileri
+    donusen_firsat:
+      description: Adayın dönüştüğü fırsat. Aday fırsata dönüşmediyse boştur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmDonusenFirsat
+        - type: 'null'
     destek_talepleri:
       type: array
       description: >-
@@ -592,12 +630,73 @@ CrmAdayAyrintisi:
         kurulu değilse alan gelmez.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmTalep
+CrmTakipOnerileri:
+  type: object
+  description: Sistemin önerdiği takip günleri. Kullanıcı günü değiştirebilir.
+  required:
+    - ilk_arama
+    - durumlar
+  properties:
+    ilk_arama:
+      description: >-
+        İlk arama için önerilen iş günü. Aday daha önce arandıysa ya da açık görevi varsa boştur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/Tarih
+        - type: 'null'
+    durumlar:
+      type: array
+      description: Durum seçilince hazır gelen takip günleri.
+      items:
+        type: object
+        required:
+          - durum
+          - tarih
+        properties:
+          durum:
+            type: string
+            description: Durumun kodu.
+          tarih:
+            $ref: ../openapi.yaml#/components/schemas/Tarih
+CrmDonusenFirsat:
+  type: object
+  description: Adayın dönüştüğü fırsat.
+  required:
+    - kod
+    - ad
+    - cumle
+  properties:
+    kod:
+      type:
+        - string
+        - 'null'
+      description: Fırsatın kodu. Kullanıcı fırsatı göremiyorsa boştur.
+    ad:
+      type:
+        - string
+        - 'null'
+      description: Fırsatın adı. Kullanıcı fırsatı göremiyorsa boştur.
+    cumle:
+      type:
+        - string
+        - 'null'
+      description: Fırsat açılamıyorsa nedenini söyleyen cümle.
 CrmAdayGuncelleme:
   type: object
-  description: Adayda değişecek bilgiler. Yalnız gönderilen alan değişir.
+  description: >-
+    Adayda değişecek bilgiler. Bir istek yalnız bir işi yapar: bilgileri, durumu ya da satış
+    temsilcisini değiştirir.
   required:
     - surum
   properties:
+    alanlar:
+      type: object
+      description: >-
+        `aday-duzenle` formunun değerleri. Form bütün alanlarıyla gelir. Gelmeyen isteğe bağlı alan
+        boşalır.
+      additionalProperties: true
+    mukerrer_onayi:
+      type: boolean
+      description: Kullanıcı benzer kaydı gördü ve değişikliği yine de kaydetmek istedi.
     durum:
       $ref: ../openapi.yaml#/components/schemas/CrmAdayDurumu
     sahip_kodu:
@@ -754,6 +853,12 @@ CrmFirsat:
         - $ref: ../openapi.yaml#/components/schemas/CrmIsZamani
         - type: 'null'
       description: Sıradaki işin bugüne göre yeri. İş yoksa boştur.
+    siradaki_is_gecikme_gunu:
+      type:
+        - integer
+        - 'null'
+      minimum: 1
+      description: Sıradaki iş kaç gün gecikti? İş yoksa ya da gecikmediyse boştur.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
     ihtiyac:
@@ -1552,6 +1657,19 @@ CrmYeniKayit:
     mukerrer_onayi:
       type: boolean
       description: Kullanıcı benzer kaydı gördü ve yine de eklemek istedi.
+CrmMukerrerIstegi:
+  type: object
+  description: Benzer kayıt arama isteği.
+  required:
+    - alanlar
+  properties:
+    alanlar:
+      $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+    aday_kodu:
+      type: string
+      description: >-
+        Düzenlenen adayın kodu. Verilirse yalnız değişen telefon ve e-posta aranır. Aday kendisine
+        benzer sayılmaz.
 CrmKayitIstegi:
   type: object
   description: Bir kayda görüşme ya da görev ekleme isteği. Alanlar formun şemasına uyar.
@@ -1623,6 +1741,8 @@ CrmFormAdi:
     - kurum-duzenle
     - kisi-duzenle
     - ice-aktar-kayit
+    - aday-duzenle
+    - donusum-kurumsuz
 CrmDonusumIstegi:
   type: object
   description: Adayı fırsata dönüştürme isteği.
@@ -2772,7 +2892,7 @@ CrmIceAktarmaIstegi:
         Dosyanın ilk sayfasının satırları. İlk satır başlıktır. Her hücre metindir. Boş hücre boş
         metindir. Başlıklar `csv` alanındaki başlıklarla aynıdır. Ön yüz bütün satırları olduğu
         gibi yollar. Sınırları sunucu denetler ve cümleyle söyler. En çok 500 veri satırı, 50 sütun
-        ve hücre başına 500 harf olabilir.
+        ve hücre başına 500 harf olabilir. Arka plan aktarımında sınır 50.000 veri satırıdır.
       items:
         type: array
         description: Bir satırın hücreleri.
@@ -2788,6 +2908,190 @@ CrmIceAktarmaIstegi:
       description: >-
         Kayıtların satış temsilcisi. Personel için üç listede de zorunludur. Müşteri satın alırsa
         hakediş bu kişiye yazılır. Ortak kendi adına ekler ve bu alanı göndermez.
+    esleme:
+      type: array
+      maxItems: 50
+      description: >-
+        Kullanıcının seçtiği sütun eşlemesi. Her öğe dosyadaki bir sütunun alan kodudur. Atlanan
+        sütun boştur. Bir alan yalnız bir sütun için seçilir. Verilmezse sunucu yalnız listenin
+        kendi başlıklarını ve özel alan adlarını tanır.
+      items:
+        type:
+          - string
+          - 'null'
+    dosya_adi:
+      type: string
+      maxLength: 140
+      description: Dosyanın adı. Yalnız arka plan aktarımında ekranda yazar.
+CrmIceAktarmaSutunu:
+  type: object
+  description: Dosyanın bir sütunu ve sunucunun o sütun için bulduğu alan.
+  required:
+    - sira
+    - baslik
+    - ornek
+    - alan
+    - durum
+  properties:
+    sira:
+      type: integer
+      description: Sütunun dosyadaki sırası.
+    baslik:
+      type: string
+      description: Sütunun dosyadaki başlığı.
+    ornek:
+      type: string
+      description: Sütundaki ilk dolu değer. İlk satırlarda değer yoksa boş metindir.
+    alan:
+      type:
+        - string
+        - 'null'
+      description: Sütunun yazılacağı alanın kodu. Alan bulunmadıysa boştur.
+    durum:
+      type: string
+      description: >-
+        `taninan` sütunun başlığı alanın kendi adıdır. `onerilen` sütunda sunucu alanı başlığın
+        yaygın yazımından bulur. `taninmayan` sütunu kullanıcı eşlemezse sunucu atlar.
+      enum:
+        - taninan
+        - onerilen
+        - taninmayan
+CrmIceAktarmaAlani:
+  type: object
+  description: Dosyadan doldurulabilen bir alan.
+  required:
+    - kod
+    - ad
+    - zorunlu
+  properties:
+    kod:
+      type: string
+      description: Alanın kodu.
+    ad:
+      type: string
+      description: Alanın ekranda yazan adı.
+    zorunlu:
+      type: boolean
+      description: Alan için bir sütun seçmek zorunluysa doğrudur.
+CrmIceAktarmaSutunlari:
+  type: object
+  description: Dosyanın sütunları ve seçilebilecek alanlar.
+  required:
+    - sutunlar
+    - alanlar
+    - cumle
+  properties:
+    sutunlar:
+      type: array
+      description: Dosyanın sütunları, dosyadaki sırayla.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaSutunu
+    alanlar:
+      type: array
+      description: Listenin temel alanları ve şirketin açık özel alanları.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaAlani
+    cumle:
+      type: string
+      description: Kaç sütun bulunduğunu ve hangilerinin tanınmadığını söyleyen cümle.
+CrmIceAktarmaIsi:
+  type: object
+  description: Arka planda süren bir dosya aktarımı.
+  required:
+    - kod
+    - liste
+    - dosya_adi
+    - durum
+    - toplam
+    - islenen
+    - yuzde
+    - eklenen_sayisi
+    - mukerrer_sayisi
+    - hatali_sayisi
+    - sorunlar
+    - baslangic
+    - cumle
+  properties:
+    kod:
+      type: string
+      description: Aktarımın kodu.
+    liste:
+      $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaListesi
+    dosya_adi:
+      type: string
+      description: Dosyanın adı. Bilinmiyorsa boş metindir.
+    durum:
+      type: string
+      description: >-
+        Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür. Aktarım kendiliğinden
+        yeniden başlamaz.
+      enum:
+        - bekliyor
+        - suruyor
+        - bitti
+        - durdu
+    toplam:
+      type: integer
+      description: Dosyadaki veri satırı sayısı.
+    islenen:
+      type: integer
+      description: Biten satır sayısı.
+    yuzde:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: Biten satırların yüzdesi. Sunucu hesaplar.
+    eklenen_sayisi:
+      type: integer
+      description: Eklenen kayıt sayısı.
+    mukerrer_sayisi:
+      type: integer
+      description: Benzeri bulunduğu için eklenmeyen satır sayısı.
+    hatali_sayisi:
+      type: integer
+      description: Eksik ya da hatalı olduğu için eklenmeyen satır sayısı.
+    sorunlar:
+      type: array
+      description: Eklenmeyen ilk 200 satır ve nedeni.
+      items:
+        type: object
+        required:
+          - sira
+          - ozet
+          - durum
+          - cumle
+        properties:
+          sira:
+            type: integer
+            description: Satırın dosyadaki sırası. Başlık satırı sayılmaz.
+          ozet:
+            type: string
+            description: Satırın kime ait olduğunu söyleyen kısa metin.
+          durum:
+            type: string
+            description: Satırın sonucu.
+            enum:
+              - mukerrer
+              - hatali
+          cumle:
+            type: string
+            description: Satırın neden eklenmediğini söyleyen cümle.
+    baslangic:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    cumle:
+      type: string
+      description: Durumu ya da sonucu söyleyen cümle.
+CrmIceAktarmaIsleri:
+  type: object
+  description: Kullanıcının son aktarımları.
+  required:
+    - isler
+  properties:
+    isler:
+      type: array
+      description: Aktarımlar. Yeni aktarım önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIsi
 CrmIceAktarmaSatiri:
   type: object
   description: Dosyanın bir satırı ve o satırın sonucu.
@@ -4315,6 +4619,132 @@ CrmRandevuBaglantisi:
     cumle:
       type: string
       description: Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar.
+CrmAdayKomsusu:
+  type: object
+  required:
+    - kod
+    - ad
+  properties:
+    kod:
+      type: string
+      description: Adayın kodu.
+    ad:
+      type: string
+      description: Adayın adı.
+CrmAdayKomsulari:
+  type: object
+  description: Adayın listedeki yeri, önceki ve sıradaki aday.
+  required:
+    - onceki
+    - sonraki
+    - sira
+    - toplam
+  properties:
+    onceki:
+      description: Listede bir önceki aday. Yoksa boştur.
+      oneOf:
+        - $ref: '#/CrmAdayKomsusu'
+        - type: 'null'
+    sonraki:
+      description: Listede bir sonraki aday. Yoksa boştur.
+      oneOf:
+        - $ref: '#/CrmAdayKomsusu'
+        - type: 'null'
+    sira:
+      type:
+        - integer
+        - 'null'
+      description: Adayın listedeki sırası, 1'den başlar. Aday süzgeçten çıktıysa boştur.
+    toplam:
+      type: integer
+      description: Listedeki aday sayısı.
+CrmGorusmeSonucu:
+  type: object
+  description: >-
+    Tek alandan kaydedilen görüşme sonucu. Durum seçildiyse `grup`, `durum` ve `surum` birlikte gelir.
+  properties:
+    grup:
+      $ref: ../openapi.yaml#/components/schemas/CrmDurumGrubuKodu
+    durum:
+      type: string
+      description: Seçilen durumun kodu.
+    cevaplar:
+      $ref: ../openapi.yaml#/components/schemas/CrmDurumCevaplari
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    not:
+      type: string
+      maxLength: 1000
+      description: Görüşmenin notu.
+    takip_tarihi:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    gorusme_turu:
+      type: string
+      enum:
+        - arama
+        - eposta
+        - toplanti
+        - ziyaret
+      description: Müşteriyle nasıl görüşüldüğü. Görüşme olmadıysa gönderilmez.
+    tamamlanan_gorev:
+      type: string
+      description: Bu görüşmeyle biten görevin kodu.
+CrmRandevuBilgisi:
+  type: object
+  description: Adayın bekleyen randevusu ve müşterinin kullanabildiği randevu bağlantısı.
+  required:
+    - verilebilir
+    - baglanti
+    - randevu
+  properties:
+    verilebilir:
+      type: boolean
+      description: Bu adaya randevu verilebilir mi. Kapanan ve fırsata dönüşen adayda yanlıştır.
+    baglanti:
+      description: Çalışan bağlantı. Bağlantı yoksa ya da kullanıcı kayda yazamıyorsa boştur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmRandevuBaglantisi
+        - type: 'null'
+    randevu:
+      description: Bekleyen randevu. Randevu yoksa boştur.
+      oneOf:
+        - type: object
+          required:
+            - tarih
+            - saat
+            - cumle
+          properties:
+            tarih:
+              $ref: ../openapi.yaml#/components/schemas/Tarih
+            saat:
+              type: string
+              description: Randevunun saati.
+              examples:
+                - '14:30'
+            cumle:
+              type: string
+              description: Randevunun gününü ve saatini söyleyen cümle. Sunucu yazar.
+        - type: 'null'
+CrmBosSaatler:
+  type: object
+  description: Adayın sorumlusunun bir gündeki boş saatleri.
+  required:
+    - tarih
+    - saatler
+    - cumle
+  properties:
+    tarih:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    saatler:
+      type: array
+      description: Boş saatler, erken saatten geç saate doğru.
+      items:
+        type: string
+        examples:
+          - '14:30'
+    cumle:
+      type: string
+      description: Saatlerin kimin takvimine göre boş olduğunu söyleyen cümle. Sunucu yazar.
 CrmTeklifBaglantisi:
   type: object
   description: >-

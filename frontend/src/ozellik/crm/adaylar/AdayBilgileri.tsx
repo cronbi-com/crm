@@ -32,6 +32,7 @@ export function AdayBilgileri({
   telefon,
   eposta,
   temsilciGoster,
+  children,
 }: {
   aday: Aday;
   /** `tel:` ve `mailto:` bağlantıları. `null` ise değer düz yazı kalır. */
@@ -39,6 +40,8 @@ export function AdayBilgileri({
   eposta: string | null;
   /** Satış temsilcisi ayrı bir seçim kutusunda duruyorsa yanlıştır. */
   temsilciGoster: boolean;
+  /** Bilgilerin altındaki işlem. Örneğin "Adayı düzenleyin" düğmesi. */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const bagla = (adres: string | null, yazi: string): ReactNode =>
@@ -73,8 +76,6 @@ export function AdayBilgileri({
     })),
   ];
   const eksikler = [
-    ...(aday.telefon ? [] : [t('crm:aday.bilgi.eksik.telefon')]),
-    ...(aday.eposta ? [] : [t('crm:aday.bilgi.eksik.eposta')]),
     ...(aday.kurum_adi ? [] : [t('crm:aday.bilgi.eksik.kurum')]),
     ...(aday.ihtiyac ? [] : [t('crm:aday.bilgi.eksik.ihtiyac')]),
   ];
@@ -89,6 +90,10 @@ export function AdayBilgileri({
             </div>
           ))}
         </dl>
+        {/* Telefon ya da e-posta yeterlidir. Biri varsa öteki eksik sayılmaz. */}
+        {aday.telefon || aday.eposta ? null : (
+          <p className={ortak.ikincilCumle}>{t('crm:aday.bilgi.iletisimEksik')}</p>
+        )}
         {eksikler.length > 0 ? (
           <p className={ortak.ikincilCumle}>
             {t('crm:aday.bilgi.eksikler', {
@@ -97,6 +102,7 @@ export function AdayBilgileri({
           </p>
         ) : null}
       </div>
+      {children}
     </Bolum>
   );
 }

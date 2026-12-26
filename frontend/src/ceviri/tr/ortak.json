@@ -23,8 +23,20 @@
     "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış",
     "okunmamisSekme": "{{etiket}}, {{sayi}} okunmamış bildirim"
   },
+  "altMenu": {
+    "baslik": "Alt menünüz",
+    "acin": "Alt menüyü değiştirin",
+    "aciklama": "Alt menüde dört yer vardır. 2. ve 3. yeri siz seçersiniz. “Bugün” ve “Daha fazla” yerinde kalır.",
+    "ikinciYer": "2. yer",
+    "ucuncuYer": "3. yer",
+    "yerDegisir": "Öteki yerdeki ekranı seçerseniz iki ekran yer değiştirir.",
+    "kaydedin": "Alt menüyü kaydedin",
+    "kaydedildi": "Alt menünüz değişti.",
+    "geri": "Sayfa listesine dönün",
+    "hata": "Alt menü kaydedilemedi. Biraz sonra yeniden deneyin."
+  },
   "gezinme": {
-    "dashboard": "Dashboard",
+    "dashboard": "Genel özet",
     "bugun": "Bugün",
     "hakedis": "Hakediş",
     "ag": "Ağ",

@@ -102,6 +102,23 @@ class TestTemsilciSayilari(TemsilciRaporuTesti):
                 self.assertTrue(all(k["kayit_kodu"] and k["kayit_adi"] for k in govde["kayitlar"]), olcut)
 
 
+    def test_sorumlunun_firsat_sayisi_ilgili_firsatlari_acar(self):
+        alanlar = {"acik-firsat": "acik_sayisi", "kazanilan-firsat": "kazanilan_sayisi", "kaybedilen-firsat": "kaybedilen_sayisi"}
+        toplamlar = dict.fromkeys(alanlar, 0)
+        for sorgu in ({}, {"donem": "bu-ay"}, {"baslangic": "2020-01-01", "bitis": "2020-12-31"}):
+            durum, rapor = self.oku(SAHIP, "", **sorgu)
+            self.assertEqual(durum, 200, rapor)
+            for satir in rapor["sorumlular"]:
+                for olcut, alan in alanlar.items():
+                    durum, govde = self.oku(SAHIP, "/temsilci-kayitlari", olcut=olcut, sorumlu=satir["kod"], **sorgu)
+                    self.assertEqual(durum, 200, govde)
+                    self.assertEqual((govde["toplam"], len(govde["kayitlar"])), (satir[alan], satir[alan]), f"{satir['kod']} {olcut} {sorgu}")
+                    self.assertTrue(all(k["kayit_turu"] == "firsat" and k["kayit_adi"] for k in govde["kayitlar"]))
+                    toplamlar[olcut] += satir[alan]
+        # Örnek veri boş değildir. Böylece test sıfırları karşılaştırmaz.
+        self.assertTrue(all(toplamlar.values()), toplamlar)
+
+
 class TestTemsilciYetkisi(TemsilciRaporuTesti):
     def test_ortak_yalniz_kendini_gorur(self):
         durum, govde = self.oku(ORTAK, "/temsilciler")
@@ -127,7 +144,9 @@ class TestTemsilciYetkisi(TemsilciRaporuTesti):
 
     def test_gorulmeyen_ve_oteki_projedeki_temsilci_404_doner(self):
         for kullanici, kod in ((ORTAK, "istoc-cozum-01"), (SAHIP, "segika-cozum-01"), (SAHIP, "yok")):
-            for yol, ek in (("", {}), ("/temsilciler", {}), ("/temsilci-kayitlari", {"olcut": "arama"})):
+            for yol, ek in (
+                ("", {}), ("/temsilciler", {}), ("/temsilci-kayitlari", {"olcut": "arama"}), ("/temsilci-kayitlari", {"olcut": "acik-firsat"}),
+            ):  # fmt: skip
                 durum, govde = self.oku(kullanici, yol, sorumlu=kod, **ek)
                 self.assertEqual((durum, govde["kod"]), (404, "kayit-yok"), f"{kullanici} {yol} {kod}")
 

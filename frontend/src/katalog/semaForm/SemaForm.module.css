@@ -148,14 +148,28 @@
   margin-bottom: 0;
 }
 
-.gonder {
+.gonder,
+.ikinciGonder {
   width: 100%;
   min-height: var(--sp-dokunma-alani);
+  /* Uzun düğme metni dar ekranda satıra bölünür, kesilmez. */
+  height: auto;
+  white-space: normal;
+}
+
+.ikinciGonder {
+  margin-top: var(--sp-bosluk-b3);
 }
 
 @media (min-width: 48em) {
-  .gonder {
+  .gonder,
+  .ikinciGonder {
     width: auto;
+  }
+
+  .ikinciGonder {
+    margin-top: 0;
+    margin-inline-start: var(--sp-bosluk-b3);
   }
 }
 
