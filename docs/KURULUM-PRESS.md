@@ -451,11 +451,16 @@ ERPNext yoksa CRM aynı çalışır. O zaman randevu yalnız CRM görevinde duru
 
 ### ERPNext'i var olan siteye ekleme
 
+Kurulumdan önce şirketin adını, ülkesini ve para birimini hazırlayın. ERPNext bu bilgileri sihirbazda ister.
+
+Sitede şirket kaydı yoksa Frappe siteyi “kurulumu bitmemiş” sayar. O zaman masaüstünü açan herkes sihirbaza gider. Sihirbaz bitince masaüstü eski hâline döner.
+
 1. Press panelinde sitenin yedeğini alın.
 2. Bench grubuna `erpnext` uygulamasını ekleyin. Frappe 16 sitesinde `version-16` dalını seçin. Frappe 15 sitesinde `version-15` dalını seçin.
 3. Bench'i yayınlayın: “Deploy”.
 4. Sitenin “Apps” sekmesinde “Install App” düğmesine basın ve ERPNext'i seçin.
-5. Siteye “Migrate” işlemini uygulayın. Bu işlem açık randevuları ERPNext'e yazar.
+5. Masaüstünü `Administrator` hesabıyla açın. ERPNext'in kurulum sihirbazını şirket bilgisiyle bitirin.
+6. Siteye “Migrate” işlemini uygulayın. Bu işlem açık randevuları ERPNext'e yazar.
 
 ### Sonucu denetleme
 
