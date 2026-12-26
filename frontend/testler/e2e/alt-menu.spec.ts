@@ -40,6 +40,8 @@ for (const boyut of [
     });
     await sec(page, '2. yer', 'Görevler');
     await sec(page, '3. yer', 'Destek talepleri');
+    // Tekerlek arkadaki sayfayı da kaydırır. Sayfa başa alınır, düğmesi yapışkan başlığın altında kalmaz.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await axeDenetle(page);
     await pencere.getByRole('button', { name: 'Alt menüyü kaydedin' }).click();
     await expect(pencere.getByText('Alt menünüz değişti.')).toBeVisible();
