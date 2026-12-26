@@ -17,10 +17,12 @@ export interface GunSecimiOzellikleri {
   /** Seçili gün: `2026-11-18`. Seçilmediyse `null`. */
   gun: string | null;
   onSec: (gun: string | null) => void;
+  /** Doğruysa geçmiş gün seçilemez. */
+  bugundenSonra?: boolean;
 }
 
 /** Süzgeç satırının gün kutusu. Adı kutunun üstünde yazar. Böylece iki kutu birbirine karışmaz. */
-export function GunSecimi({ etiket, gun, onSec }: GunSecimiOzellikleri) {
+export function GunSecimi({ etiket, gun, onSec, bugundenSonra = false }: GunSecimiOzellikleri) {
   const { t } = useTranslation();
   const kimlik = useId();
   const secili = gun ? dayjs(gun, GUN_BICIMI) : null;
@@ -36,6 +38,7 @@ export function GunSecimi({ etiket, gun, onSec }: GunSecimiOzellikleri) {
         placeholder={t('crm:denetim.gunSecin')}
         className={stiller.kutu}
         {...TAKVIM}
+        disabledDate={bugundenSonra ? (x) => x.isBefore(dayjs(), 'day') : undefined}
         value={secili?.isValid() ? secili : null}
         onChange={(yeni) => onSec(yeni ? yeni.format(GUN_BICIMI) : null)}
       />

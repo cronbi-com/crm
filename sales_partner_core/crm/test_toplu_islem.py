@@ -156,7 +156,7 @@ class TestTopluDevir(TopluTesti):
         cok = {**tam, "kayitlar": tam["kayitlar"] * (toplu_islem.ISTEK_SINIRI + 1)}
         for govde, kod in (
             (None, "islem-gecersiz"),
-            ({**tam, "kayit_turu": "kisi"}, "islem-gecersiz"),
+            ({**tam, "kayit_turu": "urun"}, "islem-gecersiz"),
             ({**tam, "islem": "asama"}, "islem-gecersiz"),
             ({**tam, "kayitlar": []}, "alan-gecersiz"),
             ({**tam, "kayitlar": [{"kod": "ADY-0001"}]}, "alan-gecersiz"),

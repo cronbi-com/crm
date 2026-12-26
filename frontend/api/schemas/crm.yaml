@@ -396,8 +396,8 @@ CrmGorevListesi:
 CrmGorevGuncelleme:
   type: object
   description: >-
-    Görevde istenen değişiklik. `durum`, `grup`, `ertele` ve `alanlar` alanlarından yalnız biri
-    gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir.
+    Görevde istenen değişiklik. `durum`, `grup`, `ertele`, `bitis_tarihi` ve `alanlar` alanlarından
+    yalnız biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir.
   required:
     - surum
   properties:
@@ -426,6 +426,10 @@ CrmGorevGuncelleme:
       enum:
         - yarin
         - haftaya
+    bitis_tarihi:
+      type: string
+      format: date
+      description: Görevin yeni günü. Bugün ya da ileri bir gündür. Görevin öteki bilgileri değişmez.
     alanlar:
       description: Görev formunun alanları. Görevin adı, günü ve hatırlatması değişir.
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
@@ -1063,6 +1067,11 @@ CrmFirsatGuncelleme:
       $ref: ../openapi.yaml#/components/schemas/CrmKayipNedeniKodu
     alanlar:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+    sahip_kodu:
+      type: string
+      description: >-
+        Yeni satış temsilcisinin kodu. Yalnız `sorumlu_atayabilir` izni olan rol gönderir. İstek başka
+        değişiklik taşımaz. Fırsatın kişisi ve kurumu da yeni temsilciye geçer.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmKisi:
@@ -1078,6 +1087,7 @@ CrmKisi:
     - telefon
     - eposta
     - acik_firsat_sayisi
+    - sahip_adi
     - surum
     - ozel_alanlar
     - form_degerleri
@@ -1087,6 +1097,9 @@ CrmKisi:
         - string
         - 'null'
       description: Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur.
+    sahip_adi:
+      type: string
+      description: Satış temsilcisinin adı.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
     ozel_alanlar:
@@ -1197,6 +1210,7 @@ CrmKurum:
     - acik_firsat_tutari
     - ust_kurum_kodu
     - ust_kurum_adi
+    - sahip_adi
     - surum
     - ozel_alanlar
     - form_degerleri
@@ -1246,6 +1260,9 @@ CrmKurum:
         - type: string
         - type: 'null'
       description: Üst kurumun adı. Kullanıcı üst kurumu göremiyorsa boştur.
+    sahip_adi:
+      type: string
+      description: Satış temsilcisinin adı.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmKurumListesi:
@@ -3186,8 +3203,8 @@ CrmKurumGuncelleme:
   type: object
   description: >-
     Kurumda değişecek bilgiler. `ust_kurum_kodu` üst kurumu değiştirir, boş değer bağı kaldırır.
-    `alanlar` kurumun bilgilerini değiştirir ve "kurum-duzenle" formunun şemasına uyar. İkisinden
-    en az biri gönderilir.
+    `alanlar` kurumun bilgilerini değiştirir ve "kurum-duzenle" formunun şemasına uyar.
+    `sahip_kodu` satış temsilcisini değiştirir. Üçünden en az biri gönderilir.
   required:
     - surum
   properties:
@@ -3198,6 +3215,11 @@ CrmKurumGuncelleme:
       description: Yeni üst kurumun kodu.
     alanlar:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+    sahip_kodu:
+      type: string
+      description: >-
+        Yeni satış temsilcisinin kodu. Yalnız `sorumlu_atayabilir` izni olan rol gönderir. İstek başka
+        değişiklik taşımaz.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmAramaSonucu:
@@ -3256,13 +3278,18 @@ CrmTopluIslemIstegi:
       enum:
         - aday
         - firsat
+        - kisi
+        - kurum
+        - gorev
         - talep
       description: Seçilen kayıtların türü.
     islem:
       $ref: ../openapi.yaml#/components/schemas/CrmTopluIslemAdi
     degerler:
       type: object
-      description: İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı ister.
+      description: >-
+        İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı, `gun` günü ister.
+        `tamamla` değer istemez.
       properties:
         sahip_kodu:
           type: string
@@ -3280,6 +3307,10 @@ CrmTopluIslemIstegi:
           $ref: ../openapi.yaml#/components/schemas/CrmAsamaKodu
         kayip_nedeni:
           $ref: ../openapi.yaml#/components/schemas/CrmKayipNedeniKodu
+        bitis_tarihi:
+          type: string
+          format: date
+          description: Görevlerin yeni günü. Bugün ya da ileri bir gündür.
     kayitlar:
       type: array
       minItems: 1
@@ -3302,7 +3333,7 @@ CrmTopluIslemIstegi:
       properties:
         durum:
           type: string
-          description: Adayın ya da talebin genel durumu.
+          description: Adayın ya da talebin genel durumu, ya da görevin durumu.
         adim:
           type: string
           description: Adayın yoldaki adımı.
@@ -3323,11 +3354,17 @@ CrmTopluIslemIstegi:
       description: Kullanıcının listede gördüğü kayıt sayısı.
 CrmTopluIslemAdi:
   type: string
-  description: Toplu iş. `devret` adayın ya da talebin sorumlusunu, `durum` adayın durumunu, `asama` fırsatın aşamasını değiştirir.
+  description: >-
+    Toplu iş. `devret` kaydın satış temsilcisini, `durum` adayın durumunu, `asama` fırsatın aşamasını,
+    `gun` görevin gününü değiştirir. `tamamla` görevi bitirir. Görevin sorumlusu, bağlı olduğu kaydın
+    temsilcisidir. Bu yüzden görevde `devret` o kaydı yeni temsilciye geçirir. Destek talebinde `devret`
+    talebin sorumlusunu değiştirir.
   enum:
     - devret
     - durum
     - asama
+    - gun
+    - tamamla
 CrmTopluIslem:
   type: object
   description: Toplu işlemin ilerlemesi ve kayıt başına sonucu.
@@ -3352,13 +3389,16 @@ CrmTopluIslem:
       enum:
         - aday
         - firsat
+        - kisi
+        - kurum
+        - gorev
         - talep
       description: Kayıtların türü.
     islem:
       $ref: ../openapi.yaml#/components/schemas/CrmTopluIslemAdi
     hedef:
       type: string
-      description: Yeni sorumlunun, durumun ya da aşamanın adı.
+      description: Yeni sorumlunun, durumun ya da aşamanın adı. Görevde yeni günün metni.
     durum:
       type: string
       enum:
@@ -6450,13 +6490,18 @@ CrmKisiGuncelleme:
   type: object
   description: >-
     Kişide değişecek bilgiler. Alanlar "kisi-duzenle" formunun şemasına uyar. Form bütün
-    alanlarıyla gönderilir. Gönderilmeyen seçmeli alan boşalır.
+    alanlarıyla gönderilir. Gönderilmeyen seçmeli alan boşalır. İstek ya `alanlar` ya da
+    `sahip_kodu` taşır.
   required:
-    - alanlar
     - surum
   properties:
     alanlar:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+    sahip_kodu:
+      type: string
+      description: >-
+        Yeni satış temsilcisinin kodu. Yalnız `sorumlu_atayabilir` izni olan rol gönderir. İstek başka
+        değişiklik taşımaz.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmListeAdi:

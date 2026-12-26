@@ -53,6 +53,7 @@ export type FirsatKaydi = Pick<
 export type KisiKaydi = Omit<
   Sema<'CrmKisi'>,
   | 'kurum_adi'
+  | 'sahip_adi'
   | 'acik_firsat_sayisi'
   | 'surum'
   | 'ozel_alanlar'

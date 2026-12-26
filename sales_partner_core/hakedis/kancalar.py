@@ -105,7 +105,8 @@ def firsat_degisti(doc, method=None) -> None:
     Satışı kapatan ortak fırsatın sahibidir. Sahibi ortak değilse kanca iş yapmaz.
     `sp_` ile başlayan alanlar yoksa boş sayılır. Aylık fiyat fırsatın `deal_value` alanından okunur.
     """
-    if not _kazanildi_mi(doc):
+    if doc.flags.sp_devir or not _kazanildi_mi(doc):
+        # Fırsat yalnız başka temsilciye geçti. Yeni temsilci bu satışı kapatmadı: `crm/devir.py`.
         return
     kapatan = _ortak_kodu(doc.get("deal_owner"))
     if not kapatan:

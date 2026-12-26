@@ -13,12 +13,14 @@ import {
   denetimYaz,
   gorunenTalep,
   govdeOku,
-  izinler,
   nesne,
   ortakAdi,
   yazanBaglami,
 } from './crm';
 import { crmDestekIsleyicileri } from './crmDestek';
+import { haftaGunluTarih } from './bicim';
+import { BELIRTME, temsilciHatasi } from './crmDevir';
+import { gunOku } from './crmGorevDegisimi';
 import { ASAMALAR, KAYIP_NEDENLERI } from './crmVeri';
 import { durumBul, grupBul } from './durumGruplari';
 import type { Sema } from './tipler';
@@ -45,6 +47,8 @@ interface Is extends Omit<Islem, 'nedenler'> {
   degerler: Alanlar;
   secim: Secilen[];
   degisenler: string[];
+  /** Görev devrinde yeni temsilciye geçen bağlı kayıtlar: `tür:kod`. */
+  tasinan: { tur: Exclude<Tur, 'gorev'>; kod: string }[];
   butunDegismeyenler: Islem['degismeyenler'];
 }
 
@@ -53,16 +57,32 @@ const ISTEK_SINIRI = 100;
 const OBEK = 200;
 const ISLEMLER: Record<Tur, readonly string[]> = {
   aday: ['devret', 'durum'],
-  firsat: ['asama'],
+  firsat: ['devret', 'asama'],
+  kisi: ['devret'],
+  kurum: ['devret'],
+  gorev: ['devret', 'gun', 'tamamla'],
   talep: ['devret'],
+};
+const LISTELER = {
+  aday: 'adaylar',
+  firsat: 'firsatlar',
+  kisi: 'kisiler',
+  kurum: 'kurumlar',
+  gorev: 'gorevler',
+  talep: 'talepler',
+} as const;
+/** Ucun yolu. Destek talepleri kendi bölümündedir. */
+const yolu = (tur: Tur) => (tur === 'talep' ? 'destek/talepler' : LISTELER[tur]);
+const KAYIT_ADLARI = {
+  aday: 'aday',
+  firsat: 'fırsat',
+  kisi: 'kişi',
+  kurum: 'kurum',
+  gorev: 'görev',
+  talep: 'destek talebi',
 };
 const SUZGEC_ALANLARI = ['durum', 'adim', 'ara', 'kosul'];
 const TALEP_SUZGECI = ['durum', 'kapsam', 'oncelik', 'ara', 'kosul'];
-const LISTELER: Record<Tur, [yol: string, alan: string]> = {
-  aday: ['adaylar', 'adaylar'],
-  firsat: ['firsatlar', 'firsatlar'],
-  talep: ['destek/talepler', 'talepler'],
-};
 
 /** İşler örnek kayıtlarla birlikte durur. Kayıtlar sıfırlanınca işler de silinir. */
 const bellek = new WeakMap<object, Is[]>();
@@ -74,19 +94,6 @@ const isler = () => {
 const islerim = (b: Baglam) => isler().filter((i) => i.sahip === anahtar(b));
 const anahtar = (b: Baglam) => `${b.oturum.kullanici.eposta}|${b.proje}`;
 const suruyorMu = (i: Is) => i.durum === 'sirada' || i.durum === 'suruyor';
-/** İşin kaydı: sürümü, sorumlusu ve kullanıcı görebiliyorsa adı. */
-function kaydi(b: Baglam, tur: Tur, kod: string) {
-  if (tur === 'talep') {
-    const t = crmDeposu().talepler.find((x) => x.kod === kod);
-    return t && { surum: t.surum, sorumlu: t.sorumlu_kodu, ad: gorunenTalep(b, kod)?.ad ?? null };
-  }
-  const liste = tur === 'aday' ? crmDeposu().adaylar : crmDeposu().firsatlar;
-  const k = liste.find((x) => x.kod === kod);
-  return (
-    k && { surum: k.surum, sorumlu: k.sahip_kodu, ad: gorebilir(b, k.sahip_kodu) ? k.ad : null }
-  );
-}
-
 /** Talebin yeni sorumlusu. İzin ve kişiler tekil atamadakiyle aynıdır. Kişileri talep listesi verir. */
 async function talepSorumlusu(
   d: Alanlar,
@@ -101,6 +108,34 @@ async function talepSorumlusu(
     : hata(400, 'sorumlu-gecersiz', 'Sorumlu listedeki kişilerden biri olmalı.');
 }
 
+interface Satir {
+  kod: string;
+  ad: string;
+  /** Sorumlusu olmayan talepte boştur. */
+  sahip: string;
+  surum: string;
+}
+/** Kaydın adı, temsilcisi ve sürümü. Görevin temsilcisi bağlı olduğu kayıttadır. */
+function satirBul(tur: Tur, kod: string): Satir | undefined {
+  const depo = crmDeposu();
+  if (tur === 'gorev') {
+    const g = depo.gorevler.find((x) => x.kod === kod);
+    if (!g || g.kayit_turu === 'talep') return undefined;
+    const bagli = satirBul(g.kayit_turu, g.kayit_kodu);
+    return bagli ? { kod, ad: g.baslik, sahip: bagli.sahip, surum: g.surum } : undefined;
+  }
+  if (tur === 'talep') {
+    const t = depo.talepler.find((x) => x.kod === kod);
+    return t && { kod, ad: t.konu, sahip: t.sorumlu_kodu ?? '', surum: t.surum };
+  }
+  const kayit = depo[LISTELER[tur]].find((x) => x.kod === kod);
+  return kayit && { kod, ad: kayit.ad, sahip: kayit.sahip_kodu, surum: kayit.surum ?? '1' };
+}
+
+/** Kullanıcı kaydı görüyor mu? Talebin görme kuralı destek uçlarındadır. */
+const goruyorMu = (b: Baglam, tur: Tur, kayit: Satir) =>
+  tur === 'talep' ? gorunenTalep(b, kayit.kod) !== null : gorebilir(b, kayit.sahip);
+
 /** İşin değerlerini denetler. Geçersizse yanıtı döner. */
 function hazirla(
   b: Baglam,
@@ -108,11 +143,9 @@ function hazirla(
   d: Alanlar,
 ): { degerler: Alanlar; hedef: string } | OrnekYanit {
   if (islem === 'devret') {
-    if (!izinler(b).sorumlu_atayabilir) return HATALAR.yetkiYok();
-    const kod = d.sahip_kodu;
-    if (typeof kod !== 'string' || !gorebilir(b, kod) || ortakAdi(kod) === kod) {
-      return hata(400, 'sorumlu-gecersiz', 'Sorumlu listedeki kişilerden biri olmalı.');
-    }
+    const gecersizTemsilci = temsilciHatasi(b, d.sahip_kodu);
+    if (gecersizTemsilci) return gecersizTemsilci;
+    const kod = String(d.sahip_kodu);
     return { degerler: { sahip_kodu: kod }, hedef: ortakAdi(kod) };
   }
   if (islem === 'durum') {
@@ -136,6 +169,12 @@ function hazirla(
       hedef: `${grup.ad}: ${durum.ad}`,
     };
   }
+  if (islem === 'gun') {
+    const gun = gunOku(d.bitis_tarihi);
+    if (typeof gun !== 'string') return gun;
+    return { degerler: { bitis_tarihi: gun }, hedef: haftaGunluTarih(gun) };
+  }
+  if (islem === 'tamamla') return { degerler: { durum: 'tamamlandi' }, hedef: 'Tamamlandı' };
   const asama = ASAMALAR.find((a) => a.kod === d.asama);
   if (!asama) return hata(400, 'asama-gecersiz', 'Aşama listedeki aşamalardan biri olmalı.');
   if (asama.kod !== 'kaybedildi') return { degerler: { asama: asama.kod }, hedef: asama.ad };
@@ -173,8 +212,8 @@ async function suzulenler(tur: Tur, govde: Alanlar): Promise<Secilen[] | OrnekYa
     }
     sorgu.set(ad, deger);
   }
-  const [yol, liste] = LISTELER[tur];
-  const cevap = await yerel('GET', `${yol}?${sorgu.toString()}`);
+  const liste = LISTELER[tur];
+  const cevap = await yerel('GET', `${yolu(tur)}?${sorgu.toString()}`);
   if (!cevap.ok) return cevap as OrnekYanit;
   const satirlar = ((await cevap.json()) as Record<string, { kod: string }[]>)[liste] ?? [];
   if (satirlar.length !== govde.beklenen_sayi) {
@@ -196,25 +235,51 @@ async function yerel(yontem: string, yol: string, govde?: Alanlar): Promise<Resp
   return (await getResponse(isleyiciler, istek)) ?? HATALAR.kayitYok();
 }
 
-const YOLLAR: Record<Islem['islem'], (kod: string) => [string, string]> = {
-  devret: (kod) => ['PATCH', `adaylar/${kod}`],
-  durum: (kod) => ['POST', `adaylar/${kod}/durum`],
-  asama: (kod) => ['PATCH', `firsatlar/${kod}`],
-};
-
 /** Bir kaydı tekil ucun kuralıyla değiştirir. Değişmezse nedeni döner. */
 async function birKayit(b: Baglam, is: Is, secilen: Secilen): Promise<string | null> {
-  const kayit = kaydi(b, is.kayit_turu, secilen.kod);
-  const talep = is.kayit_turu === 'talep';
-  if (is.islem === 'devret' && kayit?.ad && kayit.sorumlu === is.degerler.sahip_kodu) {
-    return talep ? 'Talep zaten bu kişide.' : 'Aday zaten bu temsilcide.';
+  const kayit = satirBul(is.kayit_turu, secilen.kod);
+  if (!kayit || !goruyorMu(b, is.kayit_turu, kayit)) {
+    return 'Kayıt bulunamadı ya da bu kaydı göremiyorsunuz.';
   }
-  const [yontem, yol] = talep
-    ? ['PATCH', `destek/talepler/${secilen.kod}`]
-    : YOLLAR[is.islem](secilen.kod);
-  const degerler = talep ? { sorumlu_kodu: is.degerler.sahip_kodu } : is.degerler;
-  const surum = secilen.surum ?? kayit?.surum ?? '';
-  const cevap = await yerel(yontem, yol, { ...degerler, surum });
+  const surum = secilen.surum ?? kayit.surum;
+  if (is.islem === 'devret' && is.kayit_turu === 'gorev') {
+    return goreviDevret(is, { ...kayit, surum });
+  }
+  if (is.islem === 'devret' && kayit.sahip === is.degerler.sahip_kodu) {
+    if (is.kayit_turu === 'talep') return 'Talep zaten bu kişide.';
+    const ad = KAYIT_ADLARI[is.kayit_turu];
+    return `${ad.charAt(0).toLocaleUpperCase('tr')}${ad.slice(1)} zaten bu temsilcide.`;
+  }
+  const yol = `${yolu(is.kayit_turu)}/${secilen.kod}`;
+  if (is.kayit_turu === 'talep') {
+    return istegiYap('PATCH', yol, { sorumlu_kodu: is.degerler.sahip_kodu, surum });
+  }
+  const [yontem, adres] = is.islem === 'durum' ? ['POST', `${yol}/durum`] : ['PATCH', yol];
+  const neden = await istegiYap(yontem, adres, { ...is.degerler, surum });
+  if (neden || (is.islem !== 'gun' && is.islem !== 'tamamla')) return neden;
+  if (satirBul('gorev', secilen.kod)?.surum !== kayit.surum) return null;
+  return is.islem === 'gun' ? 'Görevin günü zaten bu.' : 'Görev zaten tamamlanmış.';
+}
+
+/** Görevin bağlı olduğu kaydı devreder. Aynı kayda bağlı ikinci görevde kayıt yeniden geçmez. */
+async function goreviDevret(is: Is, gorev: Satir): Promise<string | null> {
+  const g = crmDeposu().gorevler.find((x) => x.kod === gorev.kod);
+  const tur = g && g.kayit_turu !== 'talep' ? g.kayit_turu : null;
+  const bagli = g && tur ? satirBul(tur, g.kayit_kodu) : undefined;
+  if (!g || !tur || !bagli) return 'Kayıt bulunamadı ya da bu kaydı göremiyorsunuz.';
+  if (g.surum !== gorev.surum) {
+    return 'Bu kayıt siz bakarken değişti. Yeni hâline bakın ve yeniden deneyin.';
+  }
+  if (is.tasinan.some((x) => x.tur === tur && x.kod === g.kayit_kodu)) return null;
+  if (bagli.sahip === is.degerler.sahip_kodu) return 'Görev zaten bu temsilcide.';
+  const adres = `${LISTELER[tur]}/${g.kayit_kodu}`;
+  const neden = await istegiYap('PATCH', adres, { ...is.degerler, surum: bagli.surum });
+  if (!neden) is.tasinan.push({ tur, kod: g.kayit_kodu });
+  return neden;
+}
+
+async function istegiYap(yontem: string, yol: string, govde: Alanlar): Promise<string | null> {
+  const cevap = await yerel(yontem, yol, govde);
   if (cevap.ok) return null;
   if (cevap.status === 404) return 'Kayıt bulunamadı ya da bu kaydı göremiyorsunuz.';
   return ((await cevap.json()) as { mesaj: string }).mesaj;
@@ -225,7 +290,8 @@ async function ilerlet(b: Baglam, is: Is, adet: number): Promise<void> {
   const bildirimler = [...depo.bildirimler];
   for (const secilen of is.secim.slice(is.islenen, is.islenen + adet)) {
     const neden = await birKayit(b, is, secilen);
-    const ad = kaydi(b, is.kayit_turu, secilen.kod)?.ad ?? null;
+    const kayit = satirBul(is.kayit_turu, secilen.kod);
+    const ad = kayit && goruyorMu(b, is.kayit_turu, kayit) ? kayit.ad : null;
     if (neden) is.butunDegismeyenler.push({ kod: secilen.kod, ad, neden });
     else is.degisenler.push(secilen.kod);
     is.islenen += 1;
@@ -238,19 +304,24 @@ async function ilerlet(b: Baglam, is: Is, adet: number): Promise<void> {
 
 function sonucuBildir(b: Baglam, is: Is): void {
   const sayi = is.degisenler.length;
-  const talep = is.kayit_turu === 'talep';
   const cumleler = {
-    devret: `${sayi} ${talep ? 'destek talebini' : 'adayı'} topluca ${is.hedef} adlı sorumluya atadı.`,
+    devret: `${sayi} ${is.kayit_turu === 'talep' ? 'destek talebini' : BELIRTME[is.kayit_turu]} topluca ${is.hedef} adlı sorumluya atadı.`,
     durum: `${sayi} adayın durumunu topluca “${is.hedef}” yaptı.`,
     asama: `${sayi} fırsatı topluca “${is.hedef}” aşamasına taşıdı.`,
+    gun: `${sayi} görevin gününü topluca ${is.hedef} yaptı.`,
+    tamamla: `${sayi} görevi topluca tamamladı.`,
   };
   denetimYaz(b, 'kayit-degisikligi', cumleler[is.islem]);
   if (is.islem !== 'devret') return;
+  // Bildirim ilk kaydı açar. Görevin kendi sayfası yoktur, bağlı kaydı açılır.
+  const ilk =
+    is.kayit_turu === 'gorev' ? is.tasinan[0] : { tur: is.kayit_turu, kod: is.degisenler[0] ?? '' };
+  if (!ilk) return;
   bildirimEkle(b, String(is.degerler.sahip_kodu), {
-    tur: talep ? 'talep' : 'atama',
-    cumle: `${b.oturum.kullanici.ad} size ${sayi} ${talep ? 'destek talebi' : 'aday'} atadı.`,
-    kayit_turu: is.kayit_turu,
-    kayit_kodu: is.degisenler[0] ?? '',
+    tur: is.kayit_turu === 'talep' ? 'talep' : 'atama',
+    cumle: `${b.oturum.kullanici.ad} size ${sayi} ${KAYIT_ADLARI[is.kayit_turu]} atadı.`,
+    kayit_turu: ilk.tur,
+    kayit_kodu: ilk.kod,
   });
 }
 
@@ -286,7 +357,10 @@ export const crmTopluIslemIsleyicileri: HttpHandler[] = [
     const b = yazanBaglami();
     if (b instanceof HttpResponse) return b;
     const govde = (await govdeOku(request)) ?? {};
-    const tur = (Object.keys(ISLEMLER) as Tur[]).find((t) => t === govde.kayit_turu);
+    const tur =
+      typeof govde.kayit_turu === 'string' && govde.kayit_turu in ISLEMLER
+        ? (govde.kayit_turu as Tur)
+        : null;
     const islem = String(govde.islem);
     if (!tur || !ISLEMLER[tur].includes(islem)) {
       return hata(400, 'islem-gecersiz', 'Bu kayıtlarda bu işlem yapılamaz.');
@@ -319,6 +393,7 @@ export const crmTopluIslemIsleyicileri: HttpHandler[] = [
       degismeyenler: [],
       secim,
       degisenler: [],
+      tasinan: [],
       butunDegismeyenler: [],
     };
     const digerleri = isler().filter((i) => i.sahip !== is.sahip);

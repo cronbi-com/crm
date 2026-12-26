@@ -113,6 +113,7 @@ import { numaraAnahtari } from './telefon';
 import type { Proje, Rol, Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import type { ListeAdi } from '../crmListeIslemleri';
+import { devret } from './crmDevir';
 import { adayDuzenle, adayDuzenlemesi, adayFormDegerleri } from './crmAdayDuzenle';
 import { listeninOzeti, listeyiSuz, ozelAlanHedefi } from './crmListeAlanlari';
 import { aramaOku, satirUyar, sayfala, sayfaOku } from './crmSayfalama';
@@ -909,6 +910,7 @@ function kisiSatiri(
     telefon: k.telefon,
     eposta: k.eposta,
     kurum_adi: gorunenAd(b, kurumBul(k.kurum_kodu)),
+    sahip_adi: ortakAdi(k.sahip_kodu),
     arama_telefonu: aramaTelefonu(b, 'kisi', k.kod),
     acik_firsat_sayisi: acikFirsatlar.filter((f) => f.kisi_kodu === k.kod).length,
     surum: k.surum ?? '1',
@@ -939,6 +941,7 @@ function kurumSatiri(b: Baglam, k: KurumKaydi): Sema<'CrmKurum'> {
     acik_firsat_sayisi: acik.length,
     acik_firsat_tutari: kurus(acik.reduce((toplam, f) => toplam + f.tutar, 0)),
     ...ustKurum(b, k),
+    sahip_adi: ortakAdi(k.sahip_kodu),
     surum: k.surum ?? '1',
     ozel_alanlar: ozelAlanlar('kurum', k.ozel),
     form_degerleri: {
@@ -2377,6 +2380,9 @@ export const crmIsleyicileri: HttpHandler[] = [
     const f = depo.firsatlar.find((x) => x.kod === String(params.kod));
     if (!f || !gorebilir(b, f.sahip_kodu)) return HATALAR.kayitYok();
     const govde = await govdeOku(request);
+    if (govde?.sahip_kodu !== undefined) {
+      return devret(b, 'firsat', f, govde) ?? yanit(firsatAyrintisi(b, f));
+    }
     const asama = govde?.asama === undefined ? null : ASAMALAR.find((a) => a.kod === govde.asama);
     if (asama === undefined) {
       return hata(400, 'asama-gecersiz', 'Aşama listedeki aşamalardan biri olmalı.');
@@ -2450,6 +2456,9 @@ export const crmIsleyicileri: HttpHandler[] = [
     const k = kisiBul(String(params.kod));
     if (!k || !gorebilir(b, k.sahip_kodu)) return HATALAR.kayitYok();
     const govde = await govdeOku(request);
+    if (govde?.sahip_kodu !== undefined) {
+      return devret(b, 'kisi', k, govde) ?? yanit(kisiAyrintisi(b, k));
+    }
     if (govde?.alanlar === undefined) return hata(400, 'alan-eksik', 'Değişecek bilgiyi gönderin.');
     const sonuc = formuDogrula(b, 'kisi-duzenle', govde.alanlar);
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
@@ -2496,6 +2505,9 @@ export const crmIsleyicileri: HttpHandler[] = [
     const k = kurumBul(String(params.kod));
     if (!k || !gorebilir(b, k.sahip_kodu)) return HATALAR.kayitYok();
     const govde = nesne(await request.json().catch(() => null));
+    if (govde.sahip_kodu !== undefined) {
+      return devret(b, 'kurum', k, govde) ?? yanit(kurumAyrintisi(b, k));
+    }
     const ustVar = 'ust_kurum_kodu' in govde;
     if (!ustVar && govde.alanlar === undefined) {
       return hata(400, 'alan-eksik', 'Değişecek bilgiyi gönderin.');

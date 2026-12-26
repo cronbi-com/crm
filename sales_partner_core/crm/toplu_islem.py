@@ -1,7 +1,11 @@
-"""Toplu işlem: seçilen adayların temsilcisini ve durumunu, seçilen fırsatların aşamasını tek istekle değiştirir.
-Seçilen destek taleplerinin sorumlusunu da değiştirir.
+"""Toplu işlem: listede seçilen kayıtları tek istekle değiştirir.
 
-Her kayıt tekil ucun işleviyle değişir: `aday_guncelle`, `durum_yaz`, `firsat_guncelle` ve `talebi_ata`.
+- Aday, fırsat, kişi ve kurum başka temsilciye geçer.
+- Adayın durumu, fırsatın aşaması ve görevin günü değişir. Görev biter.
+- Görevin sorumlusu, bağlı olduğu kaydın temsilcisidir. Görevin devri o kaydı yeni temsilciye geçirir.
+- Destek talebinin sorumlusu değişir.
+
+Her kayıt tekil ucun işleviyle değişir: `aday_guncelle`, `durum_yaz`, `firsat_guncelle`, `talebi_ata` ve ötekiler.
 Bu yüzden yetki, sürüm denetimi, geçmiş satırı ve denetim kaydı tekil işlemle aynıdır.
 Bir kayıt değişemezse öteki kayıtlar yine değişir. Değişmeyen kaydın nedeni sonuçta yazar.
 
@@ -24,7 +28,8 @@ import frappe
 from frappe.utils import cint, get_datetime, now_datetime
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
-from sales_partner_core.crm import aday_durumu, destek, durum_gruplari, kayitlar, liste_sayfalari
+from sales_partner_core.bicim import gun_metni
+from sales_partner_core.crm import aday_durumu, destek, devir, durum_gruplari, gorev_islemleri, kayitlar, liste_sayfalari
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.sabitler import KAYIP_NEDENI_ADLARI, KAYIT_SINIRI, TABLOLAR
@@ -39,12 +44,29 @@ SESSIZLIK_DAKIKASI = 10
 ALANLAR = ["kod", "kayit_turu", "islem", "durum", "istek", "toplam", "islenen", "yapilan", "degismeyenler", "modified"]
 IS_SURESI = 6 * 3600
 GOSTERILEN_DEGISMEYEN = 100
-ISLEMLER = {"aday": ("devret", "durum"), "firsat": ("asama",), "talep": ("devret",)}
+ISLEMLER = {
+    "aday": ("devret", "durum"),
+    "firsat": ("devret", "asama"),
+    "kisi": ("devret",),
+    "kurum": ("devret",),
+    "gorev": ("devret", "gun", "tamamla"),
+    "talep": ("devret",),
+}
+KAYIT_TABLOLARI = {**TABLOLAR, "gorev": "CRM Task", "talep": destek.TALEP}
 SUZGEC_ALANLARI = ("durum", "adim", "ara", "kosul")
 TALEP_SUZGECI = ("durum", "kapsam", "oncelik", "ara", "kosul")
 SIRADA, SURUYOR, BITTI, YARIM = "sirada", "suruyor", "bitti", "yarim"
-KAYIT_ADLARI = {"aday": "aday", "firsat": "fırsat", "talep": "destek talebi"}
-BELGE_ADI = {"aday": ("lead_name",), "firsat": ("sp_ad", "organization", "lead_name")}
+KAYIT_ADLARI = {"aday": "aday", "firsat": "fırsat", "kisi": "kişi", "kurum": "kurum", "gorev": "görev", "talep": "destek talebi"}
+BELIRTME = {**devir.BELIRTME, "talep": "destek talebini"}
+BELGE_ADI = {
+    "aday": ("lead_name",),
+    "firsat": ("sp_ad", "organization", "lead_name"),
+    "kisi": ("full_name",),
+    "kurum": ("organization_name",),
+    "gorev": ("title",),
+}
+# Kaydın temsilcisini tutan alanlar. İlk dolu alan geçerlidir. Görevin temsilcisi bağlı kayıttadır.
+SAHIP_ALANLARI = {"aday": ("lead_owner",), "firsat": ("deal_owner",), "kisi": ("sp_sahip", "owner"), "kurum": ("sp_sahip", "owner")}
 
 
 def _gecersiz(mesaj: str) -> ApiHatasi:
@@ -55,14 +77,9 @@ def _gecersiz(mesaj: str) -> ApiHatasi:
 
 
 def _devret(b: Baglam, degerler: dict) -> tuple[dict, str]:
-    if not b.personel:
-        raise yetki_yok()
     d = Depo(b)
     kod = degerler.get("sahip_kodu")
-    yeni = d.kisi_rehberi.kullanici(kod) if isinstance(kod, str) else None
-    if not yeni or not d.kisi_rehberi.gorebilir(yeni):
-        raise ApiHatasi(400, "sorumlu-gecersiz", "Sorumlu listedeki kişilerden biri olmalı.")
-    return {"sahip_kodu": kod}, d.kisi_rehberi.ad(yeni)
+    return {"sahip_kodu": kod}, d.kisi_rehberi.ad(devir.yeni_sorumlu(d, kod))
 
 
 def _talep_devret(b: Baglam, degerler: dict) -> tuple[dict, str]:
@@ -102,12 +119,35 @@ def _asama(b: Baglam, degerler: dict) -> tuple[dict, str]:
     return {"asama": kod, **({"kayip_nedeni": neden} if kod == "kaybedildi" else {})}, asama["ad"]
 
 
-HAZIRLAYANLAR = {"devret": _devret, "durum": _durum, "asama": _asama, ("talep", "devret"): _talep_devret}
+def _gun(b: Baglam, degerler: dict) -> tuple[dict, str]:
+    gun = gorev_islemleri.gun_oku(Depo(b), degerler.get("bitis_tarihi"))
+    return {"bitis_tarihi": gun}, gun_metni(gun)
+
+
+def _tamamla(b: Baglam, degerler: dict) -> tuple[dict, str]:
+    return {"durum": "tamamlandi"}, "Tamamlandı"
+
+
+HAZIRLAYANLAR = {"devret": _devret, "durum": _durum, "asama": _asama, "gun": _gun, "tamamla": _tamamla, ("talep", "devret"): _talep_devret}
+
+
+def _devir_islevi(b: Baglam, tur: str, kod: str, istek: dict, tasinan: dict) -> None:
+    if tur == "gorev":
+        devir.gorevi_devret(b, kod, istek, tasinan)
+    elif tur == "talep":
+        destek.talebi_ata(b, kod, istek["sahip_kodu"], istek["surum"])
+    elif tur == "aday":
+        kayitlar.aday_guncelle(b, kod, istek)
+    else:
+        {"firsat": kayitlar.firsat_guncelle, "kisi": kayitlar.kisi_guncelle, "kurum": kayitlar.kurum_guncelle}[tur](b, kod, istek)
+
+
 ISLEVLER = {
-    "devret": lambda b, kod, istek: kayitlar.aday_guncelle(b, kod, istek),
-    "durum": lambda b, kod, istek: aday_durumu.durum_yaz(b, kod, istek),
-    "asama": lambda b, kod, istek: kayitlar.firsat_guncelle(b, kod, istek),
-    ("talep", "devret"): lambda b, kod, istek: destek.talebi_ata(b, kod, istek["sahip_kodu"], istek["surum"]),
+    "devret": _devir_islevi,
+    "durum": lambda b, tur, kod, istek, _: aday_durumu.durum_yaz(b, kod, istek),
+    "asama": lambda b, tur, kod, istek, _: kayitlar.firsat_guncelle(b, kod, istek),
+    "gun": lambda b, tur, kod, istek, _: kayitlar.gorev_guncelle(b, kod, istek),
+    "tamamla": lambda b, tur, kod, istek, _: kayitlar.gorev_guncelle(b, kod, istek),
 }
 
 
@@ -231,17 +271,24 @@ def _kesinlestir() -> None:
     frappe.db.commit()
 
 
-def _bir_kayit(b: Baglam, tur: str, islem: str, satir: dict, degerler: dict, temsilci: str | None) -> str | None:
+def _temsilcisi(tur: str, kod: str) -> str | None:
+    """Kaydın şimdiki temsilcisi. Yalnız devirden önceki karşılaştırmada kullanılır."""
+    degerler = frappe.db.get_value(TABLOLAR[tur], {"sp_kod": kod}, SAHIP_ALANLARI[tur])
+    degerler = degerler if isinstance(degerler, tuple) else (degerler,)
+    return next((x for x in degerler if x), None)
+
+
+def _bir_kayit(b: Baglam, tur: str, islem: str, satir: dict, degerler: dict, temsilci: str | None, tasinan: dict) -> str | None:
     """Bir kaydı değiştirir. Kayıt değişmezse nedeni döner ve yalnız o kaydın yazıları geri alınır."""
     from sales_partner_core.crm.yollar import frappe_hatasini_cevir
 
     frappe.db.savepoint("sp_toplu")
     try:
         # Filtreyle seçilen kaydın sürümünü kullanıcı görmemiştir. Kayıt o anki hâliyle değişir.
-        surum = satir.get("surum") or str(frappe.db.get_value(destek.TALEP if tur == "talep" else TABLOLAR[tur], {"sp_kod": satir["kod"]}, "modified"))
-        if temsilci and frappe.db.exists("CRM Lead", {"sp_kod": satir["kod"], "lead_owner": temsilci}):
-            return "Aday zaten bu temsilcide."
-        _turun(ISLEVLER, tur, islem)(b, satir["kod"], {**degerler, "surum": surum})
+        surum = satir.get("surum") or str(frappe.db.get_value(KAYIT_TABLOLARI[tur], {"sp_kod": satir["kod"]}, "modified"))
+        if temsilci and tur not in ("gorev", "talep") and _temsilcisi(tur, satir["kod"]) == temsilci:
+            return f"{KAYIT_ADLARI[tur].capitalize()} zaten bu temsilcide."
+        ISLEVLER[islem](b, tur, satir["kod"], {**degerler, "surum": surum}, tasinan)
         return None
     except ApiHatasi as hata:
         neden = "Kayıt bulunamadı ya da bu kaydı göremiyorsunuz." if hata.durum == 404 else hata.mesaj
@@ -264,9 +311,11 @@ def _yurut(b: Baglam, kod: str, kesinlestir: bool) -> None:
     istek = json.loads(satir.istek)
     temsilci = _temsilci(b, satir.kayit_turu, istek["degerler"]["sahip_kodu"]) if satir.islem == "devret" else None
     degismeyenler, degisen = [], []
+    # Görev devrinde yeni temsilciye geçen bağlı kayıtlar.
+    tasinan: dict[tuple[str, str], str] = {}
     with tek_bildirim():
         for sira, secilen in enumerate(istek["secim"], 1):
-            neden = _bir_kayit(b, satir.kayit_turu, satir.islem, secilen, istek["degerler"], temsilci)
+            neden = _bir_kayit(b, satir.kayit_turu, satir.islem, secilen, istek["degerler"], temsilci, tasinan)
             if neden:
                 degismeyenler.append([secilen["kod"], neden])
             else:
@@ -274,7 +323,7 @@ def _yurut(b: Baglam, kod: str, kesinlestir: bool) -> None:
             if kesinlestir and sira % OBEK == 0:
                 _ilerlet(kod, SURUYOR, sira, len(degisen), degismeyenler)
                 _kesinlestir()
-    _sonucu_bildir(b, satir, istek, degisen, temsilci)
+    _sonucu_bildir(b, satir, istek, degisen, temsilci, tasinan)
     _ilerlet(kod, BITTI, satir.toplam, len(degisen), degismeyenler)
     if kesinlestir:
         _kesinlestir()
@@ -288,21 +337,25 @@ def _ilerlet(kod: str, durum: str, islenen: int, yapilan: int, degismeyenler: li
     )
 
 
-def _sonucu_bildir(b: Baglam, satir, istek: dict, degisen: list[str], temsilci: str | None) -> None:
+def _sonucu_bildir(b: Baglam, satir, istek: dict, degisen: list[str], temsilci: str | None, tasinan: dict) -> None:
     """Denetim kaydına bir özet satırı, yeni temsilciye tek bildirim yazar."""
     if not degisen:
         return
     from sales_partner_core.crm import bildirim
 
-    ad, sayi = KAYIT_ADLARI[satir.kayit_turu], len(degisen)
+    tur, sayi = satir.kayit_turu, len(degisen)
     ne = {
-        "devret": f"{sayi} {'destek talebini' if satir.kayit_turu == 'talep' else 'adayı'} topluca {istek['hedef']} adlı sorumluya atadı.",
+        "devret": f"{sayi} {BELIRTME[tur]} topluca {istek['hedef']} adlı sorumluya atadı.",
         "durum": f"{sayi} adayın durumunu topluca “{istek['hedef']}” yaptı.",
-        "asama": f"{sayi} {ad}ı topluca “{istek['hedef']}” aşamasına taşıdı.",
+        "asama": f"{sayi} fırsatı topluca “{istek['hedef']}” aşamasına taşıdı.",
+        "gun": f"{sayi} görevin gününü topluca {istek['hedef']} yaptı.",
+        "tamamla": f"{sayi} görevi topluca tamamladı.",
     }[satir.islem]
     denetim_yaz(b, "kayit-degisikligi", ne)
     if temsilci:
-        bildirim.bildirim_ekle(b, temsilci, "talep" if satir.kayit_turu == "talep" else "atama", f"{b.ad} size {sayi} {ad} atadı.", satir.kayit_turu, degisen[0])
+        # Bildirim ilk kaydı açar. Görevin kendi sayfası yoktur, bağlı kaydı açılır.
+        hedef_kayit = next(iter(tasinan)) if tur == "gorev" else (tur, degisen[0])
+        bildirim.bildirim_ekle(b, temsilci, "talep" if tur == "talep" else "atama", f"{b.ad} size {sayi} {KAYIT_ADLARI[tur]} atadı.", *hedef_kayit)
 
 
 def calistir(kod: str) -> None:
@@ -389,7 +442,7 @@ def _adlarla(b: Baglam, gorunum: dict) -> dict:
             k["ad"] = adlar.get(k["kod"])
         return gorunum
     alanlar = BELGE_ADI[tur]
-    okunan = frappe.get_list(TABLOLAR[tur], filters={"sp_kod": ("in", kodlar)}, fields=["sp_kod", *alanlar], limit=len(kodlar)) if kodlar else []
+    okunan = frappe.get_list(KAYIT_TABLOLARI[tur], filters={"sp_kod": ("in", kodlar)}, fields=["sp_kod", *alanlar], limit=len(kodlar)) if kodlar else []
     adlar = {x.sp_kod: next((x.get(a) for a in alanlar if x.get(a)), None) for x in okunan}
     for k in gorunum["degismeyenler"]:
         k["ad"] = adlar.get(k["kod"])

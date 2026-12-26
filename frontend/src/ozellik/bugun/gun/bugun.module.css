@@ -39,6 +39,13 @@
   max-inline-size: 100%;
 }
 
+/* Dar ekranda ana düğme satırı doldurur. */
+@container (max-width: 29.99rem) {
+  .gunOzeti .anaEylem {
+    inline-size: 100%;
+  }
+}
+
 .duzen {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -162,6 +169,15 @@
 
 .bolum .araDugmesi {
   margin-inline-start: auto;
+}
+
+/* Dar ekranda düğmeler satırı eşit paylaşır. */
+@container (max-width: 29.99rem) {
+  .bolum .satirDugmesi {
+    flex: 1 1 0;
+    min-inline-size: max-content;
+    margin-inline-start: 0;
+  }
 }
 
 .islemHatasi {

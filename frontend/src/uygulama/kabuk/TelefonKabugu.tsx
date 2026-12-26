@@ -85,7 +85,7 @@ function BaglantiListesi({
  * İlk kabul ekranı 320 × 480 pikseldir. Bu ekranda her piksel sayfanın içeriğine ayrılır:
  * - Ekran adı yalnız bu satırda yazar. Sayfanın `h1` başlığı aynı adı ikinci kez çizmez.
  * - Asistan her ekranda bu satırdadır ve tek dokunuşla açılır.
- * - Okunmamış bildirim sayısı üst satırda ve "Daha fazla" sekmesinde yazar.
+ * - Okunmamış bildirim sayısı yalnız üst satırdaki zilde görünür.
  * - Rol dar ekranda "Daha fazla" sayfasında yazar. Satır genişse rol satırda da yazar.
  */
 export function TelefonKabugu({ children }: { children: ReactNode }) {
@@ -181,7 +181,8 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                   >
                     <span className={stiller.ikon}>
                       <AppstoreOutlined aria-hidden />
-                      <MenuSayaciRozeti sayac={okunmamis} kosede />
+                      {/* Sayı üst satırdaki zilde yazar. Zil yoksa bu sekmede yazar. */}
+                      {bildirimler ? null : <MenuSayaciRozeti sayac={okunmamis} kosede />}
                     </span>
                     <span>{sekme.etiket}</span>
                   </button>
