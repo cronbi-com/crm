@@ -1,12 +1,27 @@
 import { CameraOutlined, CheckCircleOutlined, EditOutlined } from '@ant-design/icons';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { fotoEkle, useSahaFotosu } from '@/baglanti/saha';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { fotografiKucult } from './fotograf';
 import type { AlanIsareti } from './okunanKart';
 import type { HizliKayitModeli } from './useHizliKayit';
 import type { KartvizitOkuma } from './useKartvizitOkuma';
 import stiller from './saha.module.css';
+
+function KucukResim({ foto, ad }: { foto: string; ad: string }) {
+  const blob = useSahaFotosu(foto);
+  const bagla = useCallback(
+    (resim: HTMLImageElement | null) => {
+      if (!resim || !blob) return undefined;
+      const adres = URL.createObjectURL(blob);
+      resim.src = adres;
+      return () => URL.revokeObjectURL(adres);
+    },
+    [blob],
+  );
+  return <img ref={bagla} alt={ad} className={stiller.onizleme} />;
+}
 
 /** Kartvizitin fotoğrafı. Telefonda arka kamera açılır, bilgisayarda dosya seçilir. */
 export function KartFotografi({
@@ -34,7 +49,7 @@ export function KartFotografi({
     setHata(false);
     try {
       const veri = await fotografiKucult(dosya);
-      model.degistir({ foto: { ad: 'kartvizit.jpg', veri } });
+      model.degistir({ foto: { foto: await fotoEkle(veri) } });
       onSecildi();
       void okuma.oku(veri);
     } catch {
@@ -86,7 +101,7 @@ export function KartFotografi({
       />
       {foto ? (
         <div className={stiller.fotografSatiri}>
-          <img src={foto.veri} alt={t('saha:kart.fotografAdi')} className={stiller.onizleme} />
+          <KucukResim foto={foto.foto} ad={t('saha:kart.fotografAdi')} />
           <IkincilDugme className={stiller.dugme} loading={bekliyor} onClick={kameraAc}>
             {t('saha:kart.fotografYenile')}
           </IkincilDugme>

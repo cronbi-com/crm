@@ -1,6 +1,7 @@
 export * from './tipler';
-export { dosyaYap } from './dosyaYap';
+export { fotoOku } from './fotoDepo';
 export {
+  fotoEkle,
   gitmeyenler,
   isDegistir,
   isEkle,
@@ -16,4 +17,11 @@ export {
   yeniTaslak,
 } from './depo';
 export { isleriGonder, isSonucu, yenidenGonder } from './gonderici';
-export { useHizliKayitIzni, useSaha, useSahaBaglantisi, useSahaEsitleme } from './hooks';
+export {
+  useHizliKayitIzni,
+  useSaha,
+  useSahaBaglantisi,
+  useSahaEsitleme,
+  useSahaFotosu,
+  useSahaYerYok,
+} from './hooks';

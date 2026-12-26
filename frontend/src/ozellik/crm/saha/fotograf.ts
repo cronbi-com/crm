@@ -29,8 +29,8 @@ export function olcekle(en: number, boy: number): { en: number; boy: number } {
   return { en: Math.max(1, Math.round(en * oran)), boy: Math.max(1, Math.round(boy * oran)) };
 }
 
-/** Küçültülmüş JPEG'i data URL olarak döner. Dosya resim değilse hata verir. */
-export async function fotografiKucult(dosya: File): Promise<string> {
+/** Küçültülmüş JPEG'i döner. Dosya resim değilse hata verir. */
+export async function fotografiKucult(dosya: File): Promise<Blob> {
   const resim = await resmiAc(dosya);
   const { en, boy } = olcekle(resim.width, resim.height);
   const tuval = document.createElement('canvas');
@@ -40,5 +40,11 @@ export async function fotografiKucult(dosya: File): Promise<string> {
   if (!kalem) throw new Error('Tarayıcı fotoğrafı çizemedi.');
   kalem.drawImage(resim, 0, 0, en, boy);
   if ('close' in resim) resim.close();
-  return tuval.toDataURL('image/jpeg', NITELIK);
+  return new Promise((coz, reddet) => {
+    tuval.toBlob(
+      (foto) => (foto ? coz(foto) : reddet(new Error('Tarayıcı fotoğrafı yazamadı.'))),
+      'image/jpeg',
+      NITELIK,
+    );
+  });
 }

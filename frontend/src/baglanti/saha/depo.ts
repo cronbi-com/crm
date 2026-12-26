@@ -3,14 +3,18 @@
  *
  * - Bilgi yalnız bu tarayıcıda, kullanıcıya ve projeye özel bir anahtarda durur.
  * - Tamamlanan kayıt silinir. Çıkışta ve başka biri girince cihazdaki bütün kayıtlar silinir.
- * - Oturumun süresi dolunca yarım kalan taslak silinir. Kişinin kaydettiği ama gitmeyen işler kalır:
- *   aynı kişi yeniden girince gönderilir.
+ * - Oturumun süresi dolunca yarım kalan yazı silinir. Çekilen kartlar ve gitmeyen işler kalır:
+ *   aynı kişi yeniden girince kartlar açılır, işler gönderilir.
+ * - Fotoğraflar `fotoDepo.ts` içindedir. Hiçbir kayıtta kalmayan fotoğraf da silinir.
  */
+import { dosyaYap } from './dosyaYap';
+import { fotolariAyikla, fotolariSil, fotoSil, fotoYaz } from './fotoDepo';
 import type {
   IsGovdesi,
   MusteriKaydi,
   SahaBaglantisi,
   SahaDurumu,
+  SahaFotosu,
   SahaIsi,
   Taslak,
 } from './tipler';
@@ -21,12 +25,15 @@ const BOS: SahaDurumu = { taslak: null, musteriler: {}, isler: [] };
 let anahtar: string | null = null;
 let durum: SahaDurumu = BOS;
 let baglanti: SahaBaglantisi = 'var';
+/** Telefonda yer kalmadı: son fotoğraf yalnız sayfa açık kaldıkça durur. */
+let yerYok = false;
 /** Ekranı açık olan müşteriler. Biten işleri ekran kapanınca silinir. */
 const acikMusteriler = new Set<string>();
 const dinleyiciler = new Set<() => void>();
 
 export const sahaDurumu = (): SahaDurumu => durum;
 export const sahaBaglantisi = (): SahaBaglantisi => baglanti;
+export const sahaYerYok = (): boolean => yerYok;
 
 export function abone(dinleyici: () => void): () => void {
   dinleyiciler.add(dinleyici);
@@ -52,15 +59,24 @@ function depoda<T>(is: (depo: Storage) => T): T | null {
   }
 }
 
-/** Yer kalmadıysa fotoğraflar cihazda saklanmaz. Yazılar saklanır. */
-function fotografsiz(d: SahaDurumu): SahaDurumu {
-  return {
-    ...d,
-    taslak: d.taslak && { ...d.taslak, foto: null },
-    isler: d.isler.map((i) =>
-      i.govde.tur === 'foto' ? { ...i, govde: { ...i.govde, veri: '' } } : i,
-    ),
-  };
+const taslakFotolari = (t: Taslak | null): SahaFotosu[] => (t?.foto ? [t.foto] : []);
+
+/** Taslakta ve işlerde duran fotoğrafların kimlikleri. */
+const fotoKimlikleri = (d: SahaDurumu): Set<string> =>
+  new Set([
+    ...taslakFotolari(d.taslak).map((f) => f.foto),
+    ...d.isler.flatMap((i) => (i.govde.tur === 'foto' ? [i.govde.foto] : [])),
+  ]);
+
+/** Fotoğrafı cihaza yazar ve kimliğini döner. Taslağa ancak yazıldıktan sonra eklenir. */
+export async function fotoEkle(foto: Blob): Promise<string> {
+  const kimlik = kimlikUret();
+  const yazildi = await fotoYaz(anahtar ?? '', kimlik, foto);
+  if (yerYok === yazildi) {
+    yerYok = !yazildi;
+    haberVer();
+  }
+  return kimlik;
 }
 
 function sakla(): void {
@@ -73,11 +89,26 @@ function sakla(): void {
     depoda((depo) => depo.removeItem(ad));
     return;
   }
-  const yazildi = depoda((depo) => {
-    depo.setItem(ad, JSON.stringify(yazilacak));
-    return true;
-  });
-  if (!yazildi) depoda((depo) => depo.setItem(ad, JSON.stringify(fotografsiz(yazilacak))));
+  depoda((depo) => depo.setItem(ad, JSON.stringify(yazilacak)));
+}
+
+/** Önceki sürümün `localStorage` içinde bıraktığı fotoğrafları taşır. Taşınamayan yerinde kalır. */
+async function eskiFotograflariTasi(): Promise<void> {
+  const eskiler = [
+    ...taslakFotolari(durum.taslak),
+    ...durum.isler.flatMap((i) => (i.govde.tur === 'foto' ? [i.govde] : [])),
+  ].filter((f) => f.veri);
+  for (const { veri = '', foto } of eskiler) {
+    const kimlik = foto || kimlikUret();
+    if (!(await fotoYaz(anahtar ?? '', kimlik, dosyaYap(veri, 'kartvizit.jpg')))) return;
+    const degis = <T extends SahaFotosu>(f: T): T =>
+      f.veri === veri ? { ...f, foto: kimlik, veri: undefined } : f;
+    sahaDegistir((d) => ({
+      ...d,
+      taslak: d.taslak && { ...d.taslak, foto: d.taslak.foto && degis(d.taslak.foto) },
+      isler: d.isler.map((i) => (i.govde.tur === 'foto' ? { ...i, govde: degis(i.govde) } : i)),
+    }));
+  }
 }
 
 function yukle(ad: string): SahaDurumu {
@@ -109,8 +140,13 @@ function temizle(d: SahaDurumu): SahaDurumu {
 export function sahaDegistir(degisim: (d: SahaDurumu) => SahaDurumu): void {
   const yeni = degisim(durum);
   if (yeni === durum) return;
+  const onceki = fotoKimlikleri(durum);
   durum = temizle(yeni);
   sakla();
+  const kalan = fotoKimlikleri(durum);
+  const giden = [...onceki].filter((kimlik) => kimlik && !kalan.has(kimlik));
+  if (giden.length > 0) void fotoSil(giden);
+  if (kalan.size === 0) yerYok = false;
   haberVer();
 }
 
@@ -135,26 +171,31 @@ export function sahaAc(kisi: { proje: string; eposta: string }): void {
   anahtarlariSil(yeni);
   durum = temizle(yukle(yeni));
   haberVer();
+  void eskiFotograflariTasi();
+  void fotolariAyikla(yeni, () => (anahtar === yeni ? fotoKimlikleri(durum) : new Set()));
 }
 
 /** Çıkış yapılınca cihazdaki bütün kayıtları siler. */
 export function sahaSil(): void {
   anahtarlariSil(null);
+  void fotolariSil();
   anahtar = null;
+  yerYok = false;
   durum = BOS;
   baglanti = 'var';
   haberVer();
 }
 
-/** Oturum kendiliğinden kapanınca yarım taslağı siler ve depoyu kapatır. */
+/** Oturum kendiliğinden kapanınca yarım yazıyı siler ve depoyu kapatır. Çekilen kartlar kalır. */
 export function sahaKapat(): void {
   anahtar = null;
   depoda((depo) => {
     const adlar = Array.from({ length: depo.length }, (_, i) => depo.key(i));
     for (const ad of adlar) {
       if (!ad?.startsWith(ONEK)) continue;
-      const kalan = { ...yukle(ad), taslak: null };
-      if (kalan.isler.length > 0) depo.setItem(ad, JSON.stringify(kalan));
+      const okunan = yukle(ad);
+      const kalan = taslakFotolari(okunan.taslak).length > 0 ? okunan : { ...okunan, taslak: null };
+      if (kalan.taslak || kalan.isler.length > 0) depo.setItem(ad, JSON.stringify(kalan));
       else depo.removeItem(ad);
     }
   });

@@ -16,9 +16,11 @@ import {
   sahaBaglantisi,
 } from './depo';
 import { dosyaYap } from './dosyaYap';
-import type { SahaIsi } from './tipler';
+import { fotoOku } from './fotoDepo';
+import type { SahaFotosu, SahaIsi } from './tipler';
 
 const ZAMAN_ASIMI_MS = 30_000;
+const FOTO_ADI = 'kartvizit.jpg';
 /** Bu yanıtlar geçicidir. İş aynı anahtarla yeniden gönderilir. */
 const GECICI = new Set([401, 408, 425, 429]);
 /** Fotoğraf büyüktür. Yazılar ondan önce gider. */
@@ -36,6 +38,14 @@ function kodu(is: SahaIsi): string {
 function dolu<T>(deger: T | undefined): T {
   if (deger === undefined) throw new ApiHatasi('bos-yanit', 'Sunucu boş yanıt verdi.', 502);
   return deger;
+}
+
+async function fotoDosyasi({ foto, veri }: SahaFotosu): Promise<File> {
+  if (veri) return dosyaYap(veri, FOTO_ADI);
+  const kayitli = await fotoOku(foto);
+  if (!kayitli)
+    throw new ApiHatasi('foto-yok', 'Fotoğraf bu telefonda bulunamadı. Yeniden çekin.', 410);
+  return new File([kayitli], FOTO_ADI, { type: kayitli.type });
 }
 
 /** İşi gönderir ve sunucunun verdiği kodu döner. */
@@ -96,7 +106,7 @@ async function calistir(is: SahaIsi): Promise<string> {
         body: {
           kayit_turu,
           kayit_kodu: kod,
-          dosya: dosyaYap(govde.veri, govde.ad) as never,
+          dosya: (await fotoDosyasi(govde)) as never,
           // Sunucu kartı dosyanın adından değil bu işaretten tanır.
           kartvizit: true,
         },

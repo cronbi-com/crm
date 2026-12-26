@@ -18,8 +18,14 @@ export type IsGovdesi =
   | { tur: 'aday-duzelt'; alanlar: Alanlar }
   | { tur: 'not'; metin: string }
   | { tur: 'randevu'; randevu: VerilenRandevu }
-  /** `veri` küçültülmüş fotoğraftır (data URL). */
-  | { tur: 'foto'; ad: string; veri: string };
+  | ({ tur: 'foto' } & SahaFotosu);
+
+/** Fotoğrafın kendisi IndexedDB'dedir. Burada yalnız kimliği durur. */
+export interface SahaFotosu {
+  foto: string;
+  /** Önceki sürümün sakladığı fotoğraf (data URL). Depo açılınca IndexedDB'ye taşınır. */
+  veri?: string | undefined;
+}
 
 export interface IsHatasi {
   durum: number;
@@ -62,7 +68,7 @@ export interface Taslak {
   eposta: string;
   /** Kartvizitteki alanlar. Telefon ve e-posta burada değildir. */
   kart: Alanlar;
-  foto: { ad: string; veri: string } | null;
+  foto: SahaFotosu | null;
   /** Karttan okunup alana yazılan değerler. Kişi alanı değiştirirse değer ayrılır ve işaret kalkar. */
   okunan?: Record<string, string>;
   /** Kartta okunan ama kurala uymayan alanlar. Kişi bu alanları elle yazar. */

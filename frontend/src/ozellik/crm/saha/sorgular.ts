@@ -48,7 +48,18 @@ export function useYapayZekaDurumu() {
 }
 
 /** Küçültülmüş fotoğrafı (data URL) okutur. Fotoğraf sorgu önbelleğinde saklanmaz. */
-export async function kartviziOku(veri: string, sinyal: AbortSignal): Promise<Sema<'YzKartvizit'>> {
+/** Fotoğrafın base64 metni. */
+async function base64(foto: Blob): Promise<string> {
+  const okuyucu = new FileReader();
+  const metin = await new Promise<string>((coz, reddet) => {
+    okuyucu.onload = () => coz(String(okuyucu.result));
+    okuyucu.onerror = () => reddet(new Error('Fotoğraf okunamadı.'));
+    okuyucu.readAsDataURL(foto);
+  });
+  return metin.slice(metin.indexOf(',') + 1);
+}
+
+export async function kartviziOku(foto: Blob, sinyal: AbortSignal): Promise<Sema<'YzKartvizit'>> {
   // `AbortSignal.any` eski iPhone'larda yoktur. İki neden tek denetleyicide birleşir.
   const istek = new AbortController();
   const kes = () => istek.abort();
@@ -56,7 +67,7 @@ export async function kartviziOku(veri: string, sinyal: AbortSignal): Promise<Se
   sinyal.addEventListener('abort', kes);
   try {
     const { data } = await api.POST('/yapay-zeka/kartvizit', {
-      body: { foto: veri.slice(veri.indexOf(',') + 1) },
+      body: { foto: await base64(foto) },
       signal: istek.signal,
     });
     return dolu(data);

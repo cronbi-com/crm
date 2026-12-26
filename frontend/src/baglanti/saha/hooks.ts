@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api } from '@/baglanti/api';
 import { sorguAnahtari } from '@/baglanti/api/sorgular/anahtarlar';
 import { CRM_KIPI } from '@/baglanti/kip';
@@ -11,8 +11,10 @@ import {
   sahaBaglantisi,
   sahaDurumu,
   sahaKapat,
+  sahaYerYok,
   sekmeleriEsitle,
 } from './depo';
+import { fotoOku } from './fotoDepo';
 import { isleriGonder } from './gonderici';
 import type { SahaBaglantisi, SahaDurumu } from './tipler';
 
@@ -25,6 +27,27 @@ export function useSaha(): SahaDurumu {
 
 export function useSahaBaglantisi(): SahaBaglantisi {
   return useSyncExternalStore(abone, sahaBaglantisi, sahaBaglantisi);
+}
+
+/** Telefonda yer kalmadıysa doğrudur. Son fotoğraf o zaman yalnız sayfa açıkken durur. */
+export function useSahaYerYok(): boolean {
+  return useSyncExternalStore(abone, sahaYerYok, sahaYerYok);
+}
+
+/** Cihazdaki fotoğraf. Okunana kadar `undefined`, bulunamazsa `null` döner. */
+export function useSahaFotosu(kimlik: string | undefined): Blob | null | undefined {
+  const [okunan, setOkunan] = useState<{ kimlik: string; foto: Blob | null } | null>(null);
+  useEffect(() => {
+    if (!kimlik) return undefined;
+    let gecerli = true;
+    void fotoOku(kimlik).then((foto) => {
+      if (gecerli) setOkunan({ kimlik, foto });
+    });
+    return () => {
+      gecerli = false;
+    };
+  }, [kimlik]);
+  return okunan && okunan.kimlik === kimlik ? okunan.foto : undefined;
 }
 
 /**

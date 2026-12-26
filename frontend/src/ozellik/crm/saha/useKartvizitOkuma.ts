@@ -64,7 +64,7 @@ export function useKartvizitOkuma(model: HizliKayitModeli) {
     setDurum({ tur: 'bos' });
   }
 
-  async function oku(veri: string) {
+  async function oku(veri: Blob) {
     birak();
     if (!navigator.onLine) return setDurum({ tur: 'cevrimdisi' });
     if (!acik) return setDurum({ tur: 'kapali' });

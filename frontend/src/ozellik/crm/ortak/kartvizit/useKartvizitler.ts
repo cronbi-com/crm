@@ -56,7 +56,7 @@ export function useKartvizitler({ tur, kod }: KartKaydi, pencereAcik: boolean) {
   }
 
   async function gonder(dosya: File, kimlik: string, yuz: Yuz, kisi?: string): Promise<string> {
-    let veri: string;
+    let veri: Blob;
     try {
       veri = await fotografiKucult(dosya);
     } catch {

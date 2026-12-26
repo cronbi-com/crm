@@ -19,7 +19,8 @@ import { yonlendiriciIleCiz } from '@/test/cizim';
 import HizliKayitSayfasi from './HizliKayitSayfasi';
 
 vi.mock('./fotograf', () => ({
-  fotografiKucult: () => Promise.resolve('data:image/jpeg;base64,/9j/4AAQ'),
+  fotografiKucult: () =>
+    Promise.resolve(new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' })),
 }));
 
 const UC = '*/api/v1/yapay-zeka/kartvizit';

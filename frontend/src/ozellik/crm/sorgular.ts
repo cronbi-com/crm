@@ -17,7 +17,6 @@ import {
 } from '@tanstack/react-query';
 import { api, sorguAnahtari, type Sema } from '@/baglanti/api';
 import type { paths } from '@/baglanti/api/tipler';
-import { dosyaYap } from '@/baglanti/saha';
 
 export type Aday = Sema<'CrmAday'>;
 export type AdayDurumu = Sema<'CrmAdayDurumu'>;
@@ -1256,7 +1255,7 @@ export function useEklerSorgusu(tur: KayitTuru, kod: string) {
 
 /** Kartvizit fotoğrafı. Aynı `kimlik` ve `yuz` yeniden gelirse eski fotoğraf değişir. */
 export interface YeniKart {
-  veri: string;
+  veri: Blob;
   kimlik: string;
   yuz: Sema<'CrmKartYuzu'>;
   /** Karttaki kişinin kodu ya da "ana". */
@@ -1296,7 +1295,8 @@ export function useEkEkle(tur: KayitTuru, kod: string) {
 export function useKartEkle(tur: KayitTuru, kod: string) {
   const istemci = useQueryClient();
   return useMutation({
-    mutationFn: (kart: YeniKart) => ekGonder(tur, kod, dosyaYap(kart.veri, 'kartvizit.jpg'), kart),
+    mutationFn: (kart: YeniKart) =>
+      ekGonder(tur, kod, new File([kart.veri], 'kartvizit.jpg', { type: kart.veri.type }), kart),
     onSettled: () => crmYenile(istemci),
   });
 }

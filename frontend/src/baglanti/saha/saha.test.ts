@@ -1,14 +1,17 @@
 /**
  * Kabul cümlesi: İnternet kesilince yazılan kaybolmaz. Bağlantı gelince bir kez gider, çift kayıt açılmaz.
  */
+import { Blob as NodeBlobu, File as NodeDosyasi } from 'node:buffer';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
-import { sahaAc, sahaBaglantisi, sahaKapat } from './depo';
+import { sahaAc, sahaBaglantisi, sahaKapat, sahaYerYok } from './depo';
 import {
+  fotoEkle,
+  fotoOku,
   isEkle,
   isleriGonder,
   isSonucu,
@@ -22,9 +25,17 @@ import {
 } from '.';
 
 const KISI = { proje: 'istoc', eposta: 'ortak@ornek.com' };
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
 const ALANLAR = { ad: 'Deniz Örnek', telefon: '+90 555 010 20 30', kaynak: 'fuar' };
 
-beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
+beforeAll(async () => {
+  sunucu.listen({ onUnhandledFrame: 'error' });
+  // jsdom sınıflarını Node fetch çok parçalı gövdeye çeviremez. Node'un kendi sınıfları kullanılır.
+  const yerelFormData = (await new Response(new URLSearchParams('a=b')).formData()).constructor;
+  vi.stubGlobal('FormData', yerelFormData);
+  vi.stubGlobal('File', NodeDosyasi);
+  vi.stubGlobal('Blob', NodeBlobu);
+});
 beforeEach(() => {
   ornekRolSec('ortak');
   sahaAc(KISI);
@@ -183,5 +194,48 @@ describe('cihazda saklama', () => {
     sahaAc(KISI);
     expect(sahaDurumu().taslak).toBeNull();
     expect(sahaDurumu().isler).toHaveLength(1);
+  });
+
+  it('fotoğraf yer olmasa da gider, iş bitip ekran kapanınca cihazdan silinir', async () => {
+    // Test ortamında IndexedDB yoktur. Bu, telefonda yer kalmaması gibidir: fotoğraf bellekte durur.
+    const foto = await fotoEkle(new Blob([JPEG], { type: 'image/jpeg' }));
+    expect(sahaYerYok()).toBe(true);
+    mevcut();
+    const kimlik = isEkle('m1', { tur: 'foto', foto });
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain('data:image');
+    expect(await isSonucu(kimlik, 5_000)).toMatchObject({ durum: 'bitti' });
+    expect(crmDeposu().ekler.at(-1)).toMatchObject({ kayit_kodu: 'ADY-0001', kart: { yuz: 'on' } });
+    expect(await fotoOku(foto)).not.toBeNull();
+    kapat();
+    await vi.waitFor(async () => expect(await fotoOku(foto)).toBeNull());
+    expect(sahaYerYok()).toBe(false);
+  });
+
+  it('önceki sürümün bıraktığı fotoğraf da gider', async () => {
+    mevcut();
+    const kimlik = isEkle('m1', { tur: 'foto', foto: '', veri: 'data:image/jpeg;base64,/9j/4AAQ' });
+    expect(await isSonucu(kimlik, 5_000)).toMatchObject({ durum: 'bitti' });
+  });
+
+  it('cihazda bulunmayan fotoğraf sırayı durdurmaz, ne yapılacağını söyler', async () => {
+    mevcut();
+    const kimlik = isEkle('m1', { tur: 'foto', foto: 'yok' });
+    notYaz();
+    expect(await isSonucu(kimlik, 5_000)).toMatchObject({
+      durum: 'hata',
+      hata: { mesaj: 'Fotoğraf bu telefonda bulunamadı. Yeniden çekin.' },
+    });
+    await vi.waitFor(() => expect(notlar()).toHaveLength(1));
+  });
+
+  it('oturumun süresi dolunca çekilen kart aynı kişiyi bekler, çıkışta silinir', async () => {
+    const foto = await fotoEkle(new Blob([JPEG]));
+    taslakYaz({ ...yeniTaslak(), foto: { foto } });
+    sahaKapat();
+    sahaAc(KISI);
+    expect(sahaDurumu().taslak?.foto).toEqual({ foto });
+    expect(await fotoOku(foto)).not.toBeNull();
+    sahaSil();
+    expect(await fotoOku(foto)).toBeNull();
   });
 });
