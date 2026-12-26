@@ -3341,6 +3341,8 @@ test.describe('CRM: randevu bağlantısı', () => {
       }
       expect(await anaDugmeSayisi(page)).toBeLessThanOrEqual(1);
       await yerlesimiDenetle(page);
+      // Kaydırılmış sayfada üst çubuk bir düğmenin yarısını örter. Tarama sayfanın başında yapılır.
+      await page.evaluate(() => window.scrollTo(0, 0));
       await axeDenetle(page);
       await page.getByRole('button', { name: 'Randevu bağlantısını iptal edin' }).click();
       await expect(page.getByText('Randevu bağlantısını iptal ettiniz.')).toBeVisible();
@@ -4192,9 +4194,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await ac(page, '/crm/ayarlar/baglantilar', { rol: 'sahip' });
     await expect(page.getByRole('heading', { name: 'Yönetici kurulumu' })).toBeVisible();
     await expect(
-      page.getByText(
-        'Kurulum sunucunun kendi ayar sayfasında yapılır. Bu ekran yalnız durumu gösterir.',
-      ),
+      page.getByText('Kurulumu sistem yöneticisi yapar. Bu ekran yalnız durumu gösterir.'),
     ).toBeVisible();
     const kurulum = page.getByRole('list', { name: 'Kurulum durumu' }).locator('> li');
     await expect(kurulum).toHaveCount(6);
