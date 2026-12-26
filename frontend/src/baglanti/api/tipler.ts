@@ -1888,7 +1888,11 @@ export interface paths {
      */
     get: operations['crmAdayRandevusu'];
     put?: never;
-    post?: never;
+    /**
+     * Adaya arama, ziyaret, demo ya da kurulum randevusu verir.
+     * @description Adayın sorumlusunun o saati doluysa sunucu 409 `saat-dolu` döner. Demo, kurulum ve arama adayın durumunu da değiştirir. Yeni ziyaret, saati gelmemiş eski ziyaretin yerine geçer. ERPNext kuruluysa `Appointment` kaydı da açılır.
+     */
+    post: operations['crmRandevuVer'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2627,6 +2631,46 @@ export interface paths {
      * @description Açık ve çözülen talep sayısını, yanıt ve çözüm sürelerini ve sorumlu sayılarını döner.
      */
     get: operations['crmDestekRaporuGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/notlar/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Kullanıcının bugün yazdığı kendi notunu geri alır.
+     * @description Başkasının notu için sunucu 403 döner. Bugünden önce yazılan not için 409 döner.
+     */
+    delete: operations['crmNotGeriAl'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/hizli-kayit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Hızlı kayıt ekranının hazır cümlelerini ve seçeneklerini getirir.
+     * @description Hazır not cümleleri ve randevu türleri ürüne göre değişir. Kaynak, kullanıcının en son eklediği adayın kaynağıdır.
+     */
+    get: operations['crmHizliKayitSecenekleri'];
     put?: never;
     post?: never;
     delete?: never;
@@ -6682,6 +6726,10 @@ export interface components {
       sahip_adi: string;
       /** @description Adayın ihtiyacı. Bilinmiyorsa boştur. */
       ihtiyac: string | null;
+      /** @description Adayın kurumdaki görevi. Bilinmiyorsa boştur. */
+      unvan?: string | null;
+      /** @description Adayın şehri. Bilinmiyorsa boştur. */
+      sehir?: string | null;
       /** @description Şirketin kendi alanları. */
       ozel_alanlar: components['schemas']['CrmOzelAlan'][];
       /** @description Arama grubundaki durumun kodu. */
@@ -7628,6 +7676,66 @@ export interface components {
       | 'dashboard'
       | 'musteriler'
       | 'hakedis-aylar';
+    /** @description Tek dokunuşla not olan hazır cümle. */
+    CrmHazirNot: {
+      /** @description Cümlenin sabit kodu. */
+      kod: string;
+      /**
+       * @description Kayda yazılan cümle.
+       * @example Fiyat sordu.
+       */
+      metin: string;
+    };
+    /**
+     * @description Randevunun türü. "tanisma" Segika'da demo, öteki ürünlerde kurulum görüşmesidir.
+     * @enum {string}
+     */
+    CrmRandevuTurKodu: 'arama' | 'ziyaret' | 'tanisma';
+    /** @description Kullanıcının seçebildiği randevu türü. */
+    CrmRandevuTuru: {
+      kod: components['schemas']['CrmRandevuTurKodu'];
+      /**
+       * @description Düğmede yazan ad.
+       * @example Ziyaret
+       */
+      ad: string;
+      /**
+       * @description Cümlenin sonunda yazan ad.
+       * @example ziyaret
+       */
+      is: string;
+    };
+    /** @description Hızlı kayıt ekranının seçenekleri. */
+    CrmHizliKayitSecenekleri: {
+      bugun: components['schemas']['Tarih'];
+      /** @description Hazır not cümleleri. Sıra ekrandaki sıradır. */
+      hazir_notlar: components['schemas']['CrmHazirNot'][];
+      /** @description Seçilebilen randevu türleri. */
+      randevu_turleri: components['schemas']['CrmRandevuTuru'][];
+      kaynak: components['schemas']['CrmAdayKaynagi'];
+    };
+    /** @description Adaya verilecek randevu. */
+    CrmYeniRandevu: {
+      tur: components['schemas']['CrmRandevuTurKodu'];
+      tarih: components['schemas']['Tarih'];
+      /**
+       * @description Randevunun saati.
+       * @example 10:30
+       */
+      saat: string;
+    };
+    /** @description Kaydedilen randevu. */
+    CrmVerilenRandevu: {
+      /** @description Adayın kodu. */
+      aday_kodu: string;
+      tur: components['schemas']['CrmRandevuTurKodu'];
+      tarih: components['schemas']['Tarih'];
+      /**
+       * @description Randevunun saati.
+       * @example 10:30
+       */
+      saat: string;
+    };
     /** @description Kullanıcının telefon alt menüsü. */
     CrmMenuTercihi: {
       /** @description Kullanıcının açabildiği ekranlar. Sıra seçim listesindeki sıradır. */
@@ -10154,6 +10262,8 @@ export interface components {
     };
   };
   parameters: {
+    /** @description Aynı isteğin ikinci kayıt açmasını önleyen anahtar. Yanıt gelmezse istemci aynı anahtarla yeniden gönderir. Sunucu o zaman ilk kaydı döner. */
+    IstekAnahtari: string;
     /** @description Ay, `2026-11` biçiminde. Verilmezse içinde bulunulan ay kullanılır. */
     AySorgusu: components['schemas']['AyKodu'];
     /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
@@ -12449,7 +12559,10 @@ export interface operations {
   crmAdayEkle: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Aynı isteğin ikinci kayıt açmasını önleyen anahtar. Yanıt gelmezse istemci aynı anahtarla yeniden gönderir. Sunucu o zaman ilk kaydı döner. */
+        'Idempotency-Key'?: components['parameters']['IstekAnahtari'];
+      };
       path?: never;
       cookie?: never;
     };
@@ -13052,7 +13165,10 @@ export interface operations {
   crmNotEkle: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Aynı isteğin ikinci kayıt açmasını önleyen anahtar. Yanıt gelmezse istemci aynı anahtarla yeniden gönderir. Sunucu o zaman ilk kaydı döner. */
+        'Idempotency-Key'?: components['parameters']['IstekAnahtari'];
+      };
       path?: never;
       cookie?: never;
     };
@@ -13349,6 +13465,42 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmRandevuVer: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Aynı isteğin ikinci kayıt açmasını önleyen anahtar. Yanıt gelmezse istemci aynı anahtarla yeniden gönderir. Sunucu o zaman ilk kaydı döner. */
+        'Idempotency-Key'?: components['parameters']['IstekAnahtari'];
+      };
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmYeniRandevu'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmVerilenRandevu'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmAdayBosSaatleri: {
@@ -14705,6 +14857,56 @@ export interface operations {
       404: components['responses']['Bulunamadi'];
     };
   };
+  crmNotGeriAl: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Notun kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Not silindi. Yanıtın gövdesi yoktur. */
+      204: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmHizliKayitSecenekleri: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmHizliKayitSecenekleri'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
   crmMenuTercihiGetir: {
     parameters: {
       query?: never;
@@ -15132,7 +15334,10 @@ export interface operations {
   crmEkEkle: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Aynı isteğin ikinci kayıt açmasını önleyen anahtar. Yanıt gelmezse istemci aynı anahtarla yeniden gönderir. Sunucu o zaman ilk kaydı döner. */
+        'Idempotency-Key'?: components['parameters']['IstekAnahtari'];
+      };
       path?: never;
       cookie?: never;
     };

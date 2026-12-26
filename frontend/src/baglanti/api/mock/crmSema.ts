@@ -276,6 +276,7 @@ const ADAY_ALANLARI: Record<string, Alan> = {
     'x-yardim': 'Kurumu bilmiyorsanız boş bırakabilirsiniz.',
     'x-sira': 2,
   },
+  unvan: { type: 'string', title: 'Görevi', maxLength: 100, 'x-sira': 2.5 },
   telefon: {
     type: 'string',
     format: 'telefon',
@@ -286,6 +287,7 @@ const ADAY_ALANLARI: Record<string, Alan> = {
     'x-sira': 3,
   },
   eposta: { type: 'string', format: 'email', title: 'E-posta', maxLength: 120, 'x-sira': 4 },
+  sehir: { type: 'string', title: 'Şehir', maxLength: 60, 'x-sira': 4.5 },
   kaynak: secim(
     'Aday nereden geldi?',
     [

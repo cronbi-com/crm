@@ -1,0 +1,89 @@
+CrmHazirNot:
+  type: object
+  description: Tek dokunuşla not olan hazır cümle.
+  required: [kod, metin]
+  properties:
+    kod:
+      type: string
+      description: Cümlenin sabit kodu.
+    metin:
+      type: string
+      description: Kayda yazılan cümle.
+      examples:
+        - Fiyat sordu.
+CrmRandevuTurKodu:
+  type: string
+  description: Randevunun türü. "tanisma" Segika'da demo, öteki ürünlerde kurulum görüşmesidir.
+  enum:
+    - arama
+    - ziyaret
+    - tanisma
+CrmRandevuTuru:
+  type: object
+  description: Kullanıcının seçebildiği randevu türü.
+  required: [kod, ad, is]
+  properties:
+    kod:
+      $ref: ../openapi.yaml#/components/schemas/CrmRandevuTurKodu
+    ad:
+      type: string
+      description: Düğmede yazan ad.
+      examples:
+        - Ziyaret
+    is:
+      type: string
+      description: Cümlenin sonunda yazan ad.
+      examples:
+        - ziyaret
+CrmHizliKayitSecenekleri:
+  type: object
+  description: Hızlı kayıt ekranının seçenekleri.
+  required: [bugun, hazir_notlar, randevu_turleri, kaynak]
+  properties:
+    bugun:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    hazir_notlar:
+      type: array
+      description: Hazır not cümleleri. Sıra ekrandaki sıradır.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmHazirNot
+    randevu_turleri:
+      type: array
+      description: Seçilebilen randevu türleri.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmRandevuTuru
+    kaynak:
+      $ref: ../openapi.yaml#/components/schemas/CrmAdayKaynagi
+CrmYeniRandevu:
+  type: object
+  additionalProperties: false
+  description: Adaya verilecek randevu.
+  required: [tur, tarih, saat]
+  properties:
+    tur:
+      $ref: ../openapi.yaml#/components/schemas/CrmRandevuTurKodu
+    tarih:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    saat:
+      type: string
+      pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+      description: Randevunun saati.
+      examples:
+        - '10:30'
+CrmVerilenRandevu:
+  type: object
+  description: Kaydedilen randevu.
+  required: [aday_kodu, tur, tarih, saat]
+  properties:
+    aday_kodu:
+      type: string
+      description: Adayın kodu.
+    tur:
+      $ref: ../openapi.yaml#/components/schemas/CrmRandevuTurKodu
+    tarih:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    saat:
+      type: string
+      description: Randevunun saati.
+      examples:
+        - '10:30'

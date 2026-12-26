@@ -338,6 +338,10 @@ paths:
     $ref: ./paths/crm.yaml#/destek_hazir_yanit_doldur
   /crm/destek/rapor:
     $ref: ./paths/crm.yaml#/destek_rapor
+  /crm/notlar/{kod}:
+    $ref: ./paths/crmHizliKayit.yaml#/not
+  /crm/hizli-kayit:
+    $ref: ./paths/crmHizliKayit.yaml#/hizli_kayit
   /crm/menu-tercihi:
     $ref: ./paths/crmMenu.yaml#/menu_tercihi
   /crm/eposta/imza:
@@ -474,6 +478,16 @@ components:
         type: string
         enum: ['1']
   parameters:
+    IstekAnahtari:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Aynı isteğin ikinci kayıt açmasını önleyen anahtar. Yanıt gelmezse istemci aynı anahtarla yeniden gönderir.
+        Sunucu o zaman ilk kaydı döner.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9-]{8,80}$'
     AySorgusu:
       name: ay
       in: query
@@ -1117,6 +1131,18 @@ components:
       $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKayitlari
     CrmMenuEkrani:
       $ref: ./schemas/crmMenu.yaml#/CrmMenuEkrani
+    CrmHazirNot:
+      $ref: ./schemas/crmHizliKayit.yaml#/CrmHazirNot
+    CrmRandevuTurKodu:
+      $ref: ./schemas/crmHizliKayit.yaml#/CrmRandevuTurKodu
+    CrmRandevuTuru:
+      $ref: ./schemas/crmHizliKayit.yaml#/CrmRandevuTuru
+    CrmHizliKayitSecenekleri:
+      $ref: ./schemas/crmHizliKayit.yaml#/CrmHizliKayitSecenekleri
+    CrmYeniRandevu:
+      $ref: ./schemas/crmHizliKayit.yaml#/CrmYeniRandevu
+    CrmVerilenRandevu:
+      $ref: ./schemas/crmHizliKayit.yaml#/CrmVerilenRandevu
     CrmMenuTercihi:
       $ref: ./schemas/crmMenu.yaml#/CrmMenuTercihi
     CrmMenuTercihiGuncelleme:

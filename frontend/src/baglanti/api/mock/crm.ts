@@ -36,6 +36,7 @@ import {
   type GrupBilgisi,
 } from './durumGruplari';
 import { formSemasi, semaylaDogrula, type FormAdi } from './crmSema';
+import { birKez, istekleriSifirla } from './crmTekrar';
 import {
   ADAY_DURUM_ADLARI,
   ADAYLAR,
@@ -363,6 +364,7 @@ export function butunKullaniciEpostalari(): string[] {
 
 /** Örnek veriyi başa döndürür. İki proje de başa döner. Testler her testten sonra çağırır. */
 export function crmSifirla(): void {
+  istekleriSifirla();
   ({ depo, projeler } = depoKur());
 }
 
@@ -759,6 +761,7 @@ export function hareketCumlesi(b: Baglam, h: HareketKaydi): string {
     if (siz) return h.grup ? `${sizCumlesi} Durumu “${ek}” yaptınız.` : sizCumlesi;
     return h.grup ? `${ad} ${yaptigi} ve durumu “${ek}” yaptı.` : `${ad} ${yaptigi}.`;
   }
+  if (h.randevu) return siz ? `${ek} planladınız.` : `${ad} ${ek} planladı.`;
   switch (h.tur) {
     case 'kayit':
       return siz ? 'Bu kaydı siz açtınız.' : `${ad} bu kaydı açtı.`;
@@ -1131,7 +1134,17 @@ export function hareketEkle(
   sahip: string,
   olay: Pick<
     HareketKaydi,
-    'tur' | 'ek' | 'asama' | 'ozet' | 'grup' | 'sonuc' | 'not_metni' | 'saat' | 'gonderim' | 'karar'
+    | 'tur'
+    | 'ek'
+    | 'asama'
+    | 'ozet'
+    | 'grup'
+    | 'sonuc'
+    | 'not_metni'
+    | 'saat'
+    | 'gonderim'
+    | 'karar'
+    | 'randevu'
   >,
 ): HareketKaydi {
   const yeni: HareketKaydi = {
@@ -1724,6 +1737,8 @@ export function adayOlustur(b: Baglam, alanlar: Alanlar): AdayKaydi {
     kayit_tarihi: BUGUN,
     son_temas_tarihi: null,
     ihtiyac: metin(alanlar.ihtiyac),
+    unvan: metin(alanlar.unvan),
+    sehir: metin(alanlar.sehir),
     ozel,
     surum: '1',
   };
@@ -2029,10 +2044,28 @@ export function durumYaz(
 
   const elle = grup.kod as ElleGrup;
   if (elle === 'tanisma') {
-    depo.randevular = depo.randevular.filter((r) => r.aday_kodu !== a.kod);
+    depo.randevular = depo.randevular.filter((r) => r.aday_kodu !== a.kod || r.tur);
     if (planlandi && tarih && saat) {
       depo.randevular.push({ aday_kodu: a.kod, sahip_kodu: a.sahip_kodu, tarih, saat });
     }
+  }
+  if (elle === 'arama') {
+    depo.randevular = depo.randevular.filter((r) => r.aday_kodu !== a.kod || r.tur !== 'arama');
+    if (tarih && saat) {
+      depo.randevular.push({
+        aday_kodu: a.kod,
+        sahip_kodu: a.sahip_kodu,
+        tarih,
+        saat,
+        tur: 'arama',
+      });
+    }
+  }
+  if (durum.kapatir) {
+    // Kapanan kaydın ziyareti de yapılmaz.
+    const ziyaretler = depo.randevular.filter((r) => r.aday_kodu === a.kod && r.gorev);
+    depo.gorevler = depo.gorevler.filter((g) => !ziyaretler.some((r) => r.gorev === g.kod));
+    depo.randevular = depo.randevular.filter((r) => r.aday_kodu !== a.kod);
   }
   a.gruplar = degistir(b.proje, eski, elle, durum.kod, cevap);
   if (cevap.telefon) a.telefon = cevap.telefon;
@@ -2108,20 +2141,23 @@ export const crmIsleyicileri: HttpHandler[] = [
     } satisfies Sema<'CrmAdayListesi'>);
   }),
 
-  http.post(`${API}/crm/adaylar`, async ({ request }) => {
-    const b = yazanBaglami();
-    if (b instanceof HttpResponse) return b;
-    const govde = await govdeOku(request);
-    const sonuc = formuDogrula(b, 'aday', govde?.alanlar);
-    if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
-    const alanlar = sonuc.alanlar;
-    if (govde?.mukerrer_onayi !== true && benzerKayitlar(b, alanlar).length > 0) {
-      return hata(409, 'mukerrer', 'Benzer bir kayıt var. Önce o kaydı inceleyin.');
-    }
-    const yeni = adayOlustur(b, alanlar);
-    denetimYaz(b, 'kayit-ekleme', `“${yeni.ad}” adlı aday kaydını ekledi.`, yeni);
-    return yanit(adayAyrintisi(b, yeni), 201);
-  }),
+  http.post(
+    `${API}/crm/adaylar`,
+    birKez('aday', async ({ request }) => {
+      const b = yazanBaglami();
+      if (b instanceof HttpResponse) return b;
+      const govde = await govdeOku(request);
+      const sonuc = formuDogrula(b, 'aday', govde?.alanlar);
+      if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
+      const alanlar = sonuc.alanlar;
+      if (govde?.mukerrer_onayi !== true && benzerKayitlar(b, alanlar).length > 0) {
+        return hata(409, 'mukerrer', 'Benzer bir kayıt var. Önce o kaydı inceleyin.');
+      }
+      const yeni = adayOlustur(b, alanlar);
+      denetimYaz(b, 'kayit-ekleme', `“${yeni.ad}” adlı aday kaydını ekledi.`, yeni);
+      return yanit(adayAyrintisi(b, yeni), 201);
+    }),
+  ),
 
   http.get(`${API}/crm/adaylar/:kod`, ({ params }) => {
     const b = baglamAl();
@@ -2653,39 +2689,42 @@ export const crmIsleyicileri: HttpHandler[] = [
     return yanit(hareketSatiri(b, yeni), 201);
   }),
 
-  http.post(`${API}/crm/notlar`, async ({ request }) => {
-    const b = yazanBaglami();
-    if (b instanceof HttpResponse) return b;
-    const govde = await govdeOku(request);
-    const notMetni = typeof govde?.metin === 'string' ? govde.metin.trim() : '';
-    const tur = govde?.kayit_turu;
-    const kod = govde?.kayit_kodu;
-    if (typeof tur !== 'string' || !KAYIT_TURLERI.has(tur) || typeof kod !== 'string') {
-      return hata(400, 'kayit-gecersiz', 'Notun ekleneceği kaydı gönderin.');
-    }
-    if (notMetni.length === 0) return hata(400, 'not-bos', 'Notu yazın.');
-    if (notMetni.length > NOT_EN_UZUN) {
-      return hata(400, 'not-uzun', 'Not en çok 1000 karakter olabilir.');
-    }
-    const kayit = kayitBul(tur as KayitTuru, kod);
-    if (!kayit || !gorebilir(b, kayit.sahip)) return HATALAR.kayitYok();
-    const yeni: NotKaydi = {
-      kod: sonrakiKod(
-        'NOT',
-        depo.notlar.map((n) => n.kod),
-      ),
-      kayit_turu: tur as KayitTuru,
-      kayit_kodu: kod,
-      metin: notMetni,
-      yazan_kodu: b.ortakKodu ?? kayit.sahip,
-      ...yazanBilgisi(b),
-      tarih: BUGUN,
-      saat: yeniNotSaati(),
-    };
-    depo.notlar.push(yeni);
-    denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydına not yazdı.`, { kod, ad: kayit.ad });
-    return yanit(notSatiri(b, yeni), 201);
-  }),
+  http.post(
+    `${API}/crm/notlar`,
+    birKez('not', async ({ request }) => {
+      const b = yazanBaglami();
+      if (b instanceof HttpResponse) return b;
+      const govde = await govdeOku(request);
+      const notMetni = typeof govde?.metin === 'string' ? govde.metin.trim() : '';
+      const tur = govde?.kayit_turu;
+      const kod = govde?.kayit_kodu;
+      if (typeof tur !== 'string' || !KAYIT_TURLERI.has(tur) || typeof kod !== 'string') {
+        return hata(400, 'kayit-gecersiz', 'Notun ekleneceği kaydı gönderin.');
+      }
+      if (notMetni.length === 0) return hata(400, 'not-bos', 'Notu yazın.');
+      if (notMetni.length > NOT_EN_UZUN) {
+        return hata(400, 'not-uzun', 'Not en çok 1000 karakter olabilir.');
+      }
+      const kayit = kayitBul(tur as KayitTuru, kod);
+      if (!kayit || !gorebilir(b, kayit.sahip)) return HATALAR.kayitYok();
+      const yeni: NotKaydi = {
+        kod: sonrakiKod(
+          'NOT',
+          depo.notlar.map((n) => n.kod),
+        ),
+        kayit_turu: tur as KayitTuru,
+        kayit_kodu: kod,
+        metin: notMetni,
+        yazan_kodu: b.ortakKodu ?? kayit.sahip,
+        ...yazanBilgisi(b),
+        tarih: BUGUN,
+        saat: yeniNotSaati(),
+      };
+      depo.notlar.push(yeni);
+      denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydına not yazdı.`, { kod, ad: kayit.ad });
+      return yanit(notSatiri(b, yeni), 201);
+    }),
+  ),
 
   http.post(`${API}/crm/mukerrer-denetimi`, async ({ request }) => {
     const b = baglamAl();

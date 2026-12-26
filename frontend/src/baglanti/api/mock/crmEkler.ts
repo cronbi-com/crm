@@ -27,6 +27,7 @@ import {
   yazanBilgisi,
 } from './crm';
 import type { EkKaydi } from './crmYonetimVeri';
+import { birKez } from './crmTekrar';
 import type { Sema } from './tipler';
 import { meta } from './veri';
 import { API, baglamAl, bosYanit, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
@@ -148,53 +149,56 @@ export const crmEkIsleyicileri: HttpHandler[] = [
     } satisfies Sema<'CrmEkListesi'>);
   }),
 
-  http.post(`${API}/crm/ekler`, async ({ request }) => {
-    const b = yazanBaglami();
-    if (b instanceof HttpResponse) return b;
-    const form = await request.formData().catch(() => null);
-    const kayit = gorunenKayit(b, form?.get('kayit_turu'), form?.get('kayit_kodu'));
-    if (!kayit) return HATALAR.kayitYok();
-    const dosya = form?.get('dosya');
-    if (!(dosya instanceof File)) return hata(400, 'dosya-yok', 'Bir dosya seçin.');
-    if (dosya.size === 0) return hata(400, 'dosya-bos', 'Dosya boş. Başka bir dosya seçin.');
-    if (dosya.size > EN_BUYUK) return hata(400, 'dosya-buyuk', 'Dosya en çok 10 MB olabilir.');
-    const { ad, uzanti } = temizDosyaAdi(dosya.name);
-    const tur = Object.hasOwn(TURLER, uzanti) ? TURLER[uzanti] : undefined;
-    if (!tur) return hata(400, 'dosya-turu', TUR_HATASI);
-    const depo = crmDeposu();
-    const yeni: EkKaydi = {
-      kod: sonrakiKod(
-        'EKL',
-        depo.ekler.map((e) => e.kod),
-      ),
-      kayit_turu: kayit.tur,
-      kayit_kodu: kayit.kod,
-      ad,
-      tur,
-      icerik: new Uint8Array(await dosya.arrayBuffer()),
-      ekleyen_kodu: b.ortakKodu ?? kayit.sahip ?? '',
-      ...yazanBilgisi(b),
-      tarih: meta.bugun,
-    };
-    depo.ekler.push(yeni);
-    // Talebin kayıt geçmişi yoktur. Talebin kendi yazışma akışı vardır.
-    if (kayit.tur !== 'talep' && kayit.sahip !== null) {
-      hareketEkle(b, kayit.tur, kayit.kod, kayit.sahip, { tur: 'dosya', ozet: ad });
-    }
-    denetimYaz(b, 'dosya', `${kayitaYonelik(kayit)} “${ad}” dosyasını ekledi.`, kayit);
-    if (kayit.sahip !== null) {
-      bildirimEkle(b, kayit.sahip, {
-        tur: 'dosya',
-        cumle:
-          kayit.tur === 'talep'
-            ? `${b.oturum.kullanici.ad} ${kayitaYonelik(kayit)} “${ad}” dosyasını ekledi.`
-            : `${b.oturum.kullanici.ad} “${kayit.ad}” kaydınıza “${ad}” dosyasını ekledi.`,
+  http.post(
+    `${API}/crm/ekler`,
+    birKez('ek', async ({ request }) => {
+      const b = yazanBaglami();
+      if (b instanceof HttpResponse) return b;
+      const form = await request.formData().catch(() => null);
+      const kayit = gorunenKayit(b, form?.get('kayit_turu'), form?.get('kayit_kodu'));
+      if (!kayit) return HATALAR.kayitYok();
+      const dosya = form?.get('dosya');
+      if (!(dosya instanceof File)) return hata(400, 'dosya-yok', 'Bir dosya seçin.');
+      if (dosya.size === 0) return hata(400, 'dosya-bos', 'Dosya boş. Başka bir dosya seçin.');
+      if (dosya.size > EN_BUYUK) return hata(400, 'dosya-buyuk', 'Dosya en çok 10 MB olabilir.');
+      const { ad, uzanti } = temizDosyaAdi(dosya.name);
+      const tur = Object.hasOwn(TURLER, uzanti) ? TURLER[uzanti] : undefined;
+      if (!tur) return hata(400, 'dosya-turu', TUR_HATASI);
+      const depo = crmDeposu();
+      const yeni: EkKaydi = {
+        kod: sonrakiKod(
+          'EKL',
+          depo.ekler.map((e) => e.kod),
+        ),
         kayit_turu: kayit.tur,
         kayit_kodu: kayit.kod,
-      });
-    }
-    return yanit(ekSatiri(b, yeni, kayit.sahip), 201);
-  }),
+        ad,
+        tur,
+        icerik: new Uint8Array(await dosya.arrayBuffer()),
+        ekleyen_kodu: b.ortakKodu ?? kayit.sahip ?? '',
+        ...yazanBilgisi(b),
+        tarih: meta.bugun,
+      };
+      depo.ekler.push(yeni);
+      // Talebin kayıt geçmişi yoktur. Talebin kendi yazışma akışı vardır.
+      if (kayit.tur !== 'talep' && kayit.sahip !== null) {
+        hareketEkle(b, kayit.tur, kayit.kod, kayit.sahip, { tur: 'dosya', ozet: ad });
+      }
+      denetimYaz(b, 'dosya', `${kayitaYonelik(kayit)} “${ad}” dosyasını ekledi.`, kayit);
+      if (kayit.sahip !== null) {
+        bildirimEkle(b, kayit.sahip, {
+          tur: 'dosya',
+          cumle:
+            kayit.tur === 'talep'
+              ? `${b.oturum.kullanici.ad} ${kayitaYonelik(kayit)} “${ad}” dosyasını ekledi.`
+              : `${b.oturum.kullanici.ad} “${kayit.ad}” kaydınıza “${ad}” dosyasını ekledi.`,
+          kayit_turu: kayit.tur,
+          kayit_kodu: kayit.kod,
+        });
+      }
+      return yanit(ekSatiri(b, yeni, kayit.sahip), 201);
+    }),
+  ),
 
   http.get(`${API}/crm/ekler/:kod`, ({ params }) => {
     const b = baglamAl();

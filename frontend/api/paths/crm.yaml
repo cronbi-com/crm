@@ -166,6 +166,8 @@ adaylar:
     description: >-
       Adayı formun şemasıyla doğrular ve ekler. Benzer kayıt varsa ve kullanıcı onay vermediyse 409
       döner.
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -787,6 +789,8 @@ notlar:
       - crm
     summary: Bir kayda not ekler.
     description: Aday, fırsat, kişi ya da kuruma not ekler. Kullanıcı kaydı göremiyorsa sunucu 404 döner.
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -2504,6 +2508,8 @@ ekler:
     description: >-
       Dosya en çok 10 MB olur. Dosya PDF, PNG, JPG, WEBP, DOCX, XLSX, CSV ya da TXT olur. Sunucu
       dosya adını temizler ve kaydın geçmişine yazar.
+    parameters:
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -3987,6 +3993,52 @@ aday_randevusu:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmRandevuVer
+    tags:
+      - crm
+    summary: Adaya arama, ziyaret, demo ya da kurulum randevusu verir.
+    description: >-
+      Adayın sorumlusunun o saati doluysa sunucu 409 `saat-dolu` döner. Demo, kurulum ve arama adayın
+      durumunu da değiştirir. Yeni ziyaret, saati gelmemiş eski ziyaretin yerine geçer. ERPNext kuruluysa
+      `Appointment` kaydı da açılır.
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+      - $ref: ../openapi.yaml#/components/parameters/IstekAnahtari
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniRandevu
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmVerilenRandevu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 aday_bos_saatleri:
   get:
     operationId: crmAdayBosSaatleri
