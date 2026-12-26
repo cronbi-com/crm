@@ -32,11 +32,19 @@ class TestThoptan(GercekSiteTesti):
 
     def test_tanitim_metni_onayli_metnin_aynisidir(self):
         thoptan, onayli = eposta_sablonu.veri("thoptan"), eposta_sablonu.veri("istoc")
-        for ad in ("kitleler", "kartlar", "urunler", "renk", "tasarim", "iletisim", "gorusme_turleri", "ana_dugme"):
+        for ad in ("kitleler", "kartlar", "urunler", "renk", "tasarim", "gorusme_turleri", "ana_dugme"):
             self.assertEqual(thoptan[ad], onayli[ad], ad)
         # Logo da onaylı dosyadaki Thoptan logosudur.
         self.assertEqual(thoptan["logo"], onayli["tasarim"]["tanitim_basligi"]["logo"])
         self.assertEqual(self.onizle()["konu"], "Thoptan sizi istoc.com ağına bağlar")
+
+    def test_firma_unvani_ve_adresi_thoptana_aittir(self):
+        yanit = self.onizle()
+        for metin in (yanit["html"], yanit["duz_metin"]):
+            self.assertIn("THOPTAN ELEKTRONİK HİZMETLER VE DIŞ TİCARET LİMİTED ŞİRKETİ", metin)
+            self.assertIn("destek@thoptan.com", metin)
+            for yabanci in ("iStoc Private Company Limited", "info@istoc.com", "İngiltere ve Galler"):
+                self.assertNotIn(yabanci, metin)
 
     def test_teklif_epostasi_ve_belgesi_thoptan_adini_tasir(self):
         yanit = self.onizle(tur="teklif", kayit_turu="firsat", kayit_kodu="FRS-0001", teklif_kodu="TKL-0001", alanlar={})

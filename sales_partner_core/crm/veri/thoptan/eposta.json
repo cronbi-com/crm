@@ -1,7 +1,12 @@
 {
-  "aciklama": "Thoptan'ın tanıtım e-postası. Onaylı metin ve tasarım iStoc ile ortaktır ve `temel` alanındaki projenin dosyasından okunur. Bu dosyada yalnız Thoptan'ın farkları yazar: marka ve logo.",
+  "aciklama": "Thoptan'ın tanıtım e-postası. Onaylı metin ve tasarım iStoc ile ortaktır ve `temel` alanındaki projenin dosyasından okunur. Bu dosyada yalnız Thoptan'ın farkları yazar: marka, logo, firma unvanı ve e-posta adresi. Unvan thoptan.com sitesinin altından alındı (26 Aralık 2026 Cumartesi günü).",
   "temel": "istoc",
   "marka": "Thoptan",
+  "iletisim": {
+    "unvan": "THOPTAN ELEKTRONİK HİZMETLER VE DIŞ TİCARET LİMİTED ŞİRKETİ",
+    "adres": [],
+    "eposta": "destek@thoptan.com"
+  },
   "logo": {
     "en": 159,
     "boy": 39,

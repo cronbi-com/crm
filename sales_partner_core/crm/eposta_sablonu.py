@@ -6,7 +6,7 @@ Kurallar aynıdır: tek tablo, satır içi stil, en az 16 piksel yazı. `<style>
 Kullanıcının yazdığı her metin HTML'e kaçışlanarak girer.
 
 Hazır metinler projeye aittir. Segika'nın metni `veri/eposta.json`, iStoc'un metni `veri/istoc/eposta.json` dosyasındadır.
-Thoptan iStoc ile aynı onaylı metni kullanır. `veri/thoptan/eposta.json` yalnız markasını ve logosunu taşır.
+Thoptan iStoc ile aynı onaylı metni kullanır. `veri/thoptan/eposta.json` yalnız markasını, logosunu, firma unvanını ve e-posta adresini taşır.
 Hangi projenin metninin kullanılacağını girdideki `proje` alanı söyler.
 
 Projenin tasarımı da aynı dosyadadır: `renk` renkleri, `tasarim` yazı tipini, sloganı, üst çizgiyi, düğmenin köşesini

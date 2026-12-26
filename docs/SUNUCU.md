@@ -1296,7 +1296,7 @@ Projenin tasarımı projenin `eposta.json` dosyasındadır. `renk` ve `tasarim` 
 |---|---|
 | `segika` | Segika'nın e-posta hazırlama sayfasındaki tasarımdır. |
 | `istoc` | Thoptan ve iStoc için onaylanan tasarımdır. Üstte Thoptan logosu ve "connect to istoc.com" yazar. |
-| `thoptan` | iStoc ile aynı onaylı tasarımdır. Metin tek dosyada durur. `veri/thoptan/eposta.json` yalnız Thoptan'ın markasını ve logosunu taşır. |
+| `thoptan` | iStoc ile aynı onaylı tasarımdır. Metin tek dosyada durur. `veri/thoptan/eposta.json` yalnız Thoptan'ın markasını, logosunu, firma unvanını ve e-posta adresini taşır. |
 
 - iStoc ve Thoptan formunda randevu alanları vardır. Gün, saat, görüşme türü ve bağlantı yazılır.
 - Günü olmayan randevu 400 döner. `https://` ile başlamayan görüşme bağlantısı da 400 döner.
