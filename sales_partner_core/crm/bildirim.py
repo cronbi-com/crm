@@ -6,7 +6,8 @@ Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmBildirim.ts` ve `crm
 - Öteki bildirimleri olayın ucu yazar: aday atama, teklif sonucu, dosya ekleme ve destek talebi.
 - Müşterinin e-posta yanıtını `gelen_eposta.py` bildirir. Bildirimin türü `musteri-yaniti` olur.
 - Olayı yapan kişi alıcının kendisiyse bildirim yazılmaz.
-- E-posta ve anlık bildirim gönderilmez. Bildirim yalnız bu uçlarda görünür.
+- Her bildirim bu uçlarda görünür. Kullanıcı isterse aynı bildirim e-postayla ve anlık bildirimle de gider.
+  İki yol da kapalı başlar. Tercihi `bildirim_tercihi.py` tutar, dağıtımı yalnız `_kanallara_dagit` yapar.
 
 Hatırlatmayı zamanlanmış iş üretmez. Bu uygulamada zamanlanmış iş yoktur.
 Hatırlatma, alıcının bildirimleri okunurken ya da alıcıya yeni bildirim yazılırken üretilir.
@@ -150,6 +151,7 @@ def _ekle(
     if not kaynak:
         # `SP CRM Bildirim` iç tablodur. Alıcıyı sunucu belirler, istek belirlemez.
         belge.insert(ignore_permissions=True)
+        _kanallara_dagit(belge)
         return True
     frappe.db.savepoint(YAZMA_NOKTASI)
     try:
@@ -160,7 +162,42 @@ def _ekle(
         # Frappe reddi ileti kutusuna da yazar. İstek sürer, kutu boşaltılır.
         frappe.clear_messages()
         return False
+    _kanallara_dagit(belge)
     return True
+
+
+DAGITIM_NOKTASI = "sp_bildirim_dagit"
+
+
+def _kanallara_dagit(belge) -> None:
+    """Yazılan bildirimi alıcının açtığı kanallara verir. Dağıtımın tek yeri burasıdır.
+
+    Kanal hata verirse hata günlüğe yazılır ve iş sürer. Örneğin atama, e-posta gitmese de yapılır.
+    Yarım kalan yazı kayıt noktasına geri alınır.
+    """
+    from sales_partner_core.crm import bildirim_tercihi
+
+    for kanal, sirala in (("eposta", _epostaya_ver), ("anlik", _anliga_ver)):
+        if not bildirim_tercihi.kanal_acik(belge.alici, belge.tur, kanal):
+            continue
+        frappe.db.savepoint(DAGITIM_NOKTASI)
+        try:
+            sirala(belge)
+        except Exception:  # noqa: BLE001 - kanalın hatası bildirimi yazan işi durdurmamalıdır
+            frappe.db.rollback(save_point=DAGITIM_NOKTASI)
+            frappe.log_error(title=f"Bildirim gönderilemedi: {kanal}")
+
+
+def _epostaya_ver(belge) -> None:
+    from sales_partner_core.crm import bildirim_eposta
+
+    bildirim_eposta.sirala(belge.name, belge.alici)
+
+
+def _anliga_ver(belge) -> None:
+    from sales_partner_core.crm import anlik_bildirim
+
+    anlik_bildirim.sirala(belge.name)
 
 
 def bildirim_yaz(
@@ -190,6 +227,15 @@ def gorev_hatirlatmasini_kapat(gorev_kodu: str) -> None:
     """Tamamlanan görevin hatırlatması okundu olur."""
     for ad in frappe.get_all(TABLO, filters={"kaynak": f"gorev:{gorev_kodu}", "okundu": 0}, pluck="name"):
         frappe.db.set_value(TABLO, ad, "okundu", 1)
+
+
+def gorev_hatirlatmasini_yenile(gorev_kodu: str) -> None:
+    """Günü değişen görevin eski hatırlatması okundu olur. Görev yeni gününde yeniden hatırlatılır.
+
+    Hatırlatmanın tekrarını `kaynak` alanı önler. Eski satırın kaynağına kendi kodu eklenir ve kaynak boşalır.
+    """
+    for ad in frappe.get_all(TABLO, filters={"kaynak": f"gorev:{gorev_kodu}"}, pluck="name"):
+        frappe.db.set_value(TABLO, ad, {"okundu": 1, "kaynak": f"gorev:{gorev_kodu}:{ad}"})
 
 
 # --- Okuma -------------------------------------------------------------------------

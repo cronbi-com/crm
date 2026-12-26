@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
@@ -16,6 +16,7 @@ import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { useGorunum } from '../ortak/useGorunum';
 import { GOREV_GORUNUMLERI, type GorevGorunumu } from './gorunumler';
 import { useGorevler } from './useGorevler';
+import { YeniGorevCekmecesi } from './YeniGorevCekmecesi';
 
 const GorevGorunumleri = lazy(() => import('./GorevGorunumleri'));
 
@@ -28,6 +29,7 @@ const GorevGorunumleri = lazy(() => import('./GorevGorunumleri'));
 export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const model = useGorevler();
+  const [formAcik, setFormAcik] = useState(false);
   // Görev listede tamamlanır. Tabloda tamamlama kutusu yoktur.
   const gorunum = useGorunum('/crm/gorevler', GOREV_GORUNUMLERI, false);
 
@@ -150,6 +152,14 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
       soru={t(`crm:rotalar.${adresKimligi}.soru`)}
       ozet={{ baslik: model.ozetBasligi, cumleler: model.ozet }}
+      anaEylem={
+        secimGorunur && model.islem.yazabilir
+          ? {
+              etiket: t('crm:gorevler.form.yeniDugme'),
+              tikla: () => setFormAcik(true),
+            }
+          : null
+      }
       // Yazamayan kullanıcı görevi işaretleyemez. Nedenini tek cümleyle okur.
       bilgi={
         secimGorunur && !model.islem.yazabilir ? (
@@ -203,6 +213,11 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
     >
       <IslemDurumu sonuc={model.islem.sonuc} hata={model.islem.hata} />
       {govde}
+      <YeniGorevCekmecesi
+        acik={formAcik}
+        kapat={() => setFormAcik(false)}
+        eklendi={model.eklendi}
+      />
     </ListeDuzeni>
   );
 }

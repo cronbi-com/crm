@@ -1,62 +1,84 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOturum } from '@/baglanti/oturum';
-import {
-  useGorevDurumuDegistir,
-  useNotEkle,
-  type Gorev,
-  type GorevDurumu,
-  type KayitTuru,
-} from '../sorgular';
+import { tarih } from '@/uygulama/bicim';
+import { useGorevIzleri } from '@/uygulama/hooks/useGorevIzleri';
+import type { GorevDegisikligi } from '@/uygulama/hooks/useGorevYazma';
+import { useNotEkle, type FormVerisi, type Gorev, type KayitTuru } from '../sorgular';
 import { hataMesaji } from './model';
 import { useIzinler } from './useIzinler';
 
 /**
- * Görevi tamamlama ve yeniden açma eylemi.
- * İstek sürerken ikinci istek gönderilmez. Sonuç yalın bir cümleyle döner.
+ * Görevi yerinde tamamlama, geri alma, erteleme, düzenleme ve takip görevi ekleme.
+ * Aynı görevin isteği sürerken ikinci istek gönderilmez. Sonuç yalın bir cümleyle döner.
  * Sürüm eskiyse sunucu 409 döner. O zaman sunucunun cümlesi gösterilir ve liste yenilenir.
  */
 export function useGorevIslemi() {
   const { t } = useTranslation();
-  const degisim = useGorevDurumuDegistir();
+  const { izler, degistir, takipEkle } = useGorevIzleri();
   const { yazabilir } = useIzinler();
-  // Kullanıcının seçtiği değer tıklama anında burada tutulur. Böylece kutu aynı olayda işaretlenir.
-  const [bekleyen, setBekleyen] = useState<{ kod: string; durum: GorevDurumu } | null>(null);
   const [sonuc, setSonuc] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
 
-  function degistir(gorev: Gorev) {
-    if (bekleyen !== null || !yazabilir) return;
-    const durum: GorevDurumu = gorev.durum === 'acik' ? 'tamamlandi' : 'acik';
-    setBekleyen({ kod: gorev.kod, durum });
+  const tamamMi = (gorev: Gorev): boolean => {
+    const iz = izler[gorev.kod];
+    return iz?.bekliyor ? iz.tamam : gorev.durum === 'tamamlandi';
+  };
+
+  async function gonder(gorev: Gorev, degisiklik: GorevDegisikligi) {
+    if (!yazabilir) return null;
     setSonuc(null);
     setHata(null);
-    degisim.mutate(
-      { kod: gorev.kod, durum, surum: gorev.surum },
-      {
-        onSuccess: () =>
-          setSonuc(
-            durum === 'tamamlandi' ? t('crm:gorevler.tamamlandi') : t('crm:gorevler.acildi'),
-          ),
-        onError: (h) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
-        // Liste yenilendikten sonra çağrılır. Böylece kutu arada eski değere dönmez.
-        onSettled: () => setBekleyen(null),
+    return degistir(gorev, degisiklik, tamamMi(gorev));
+  }
+
+  function yap(gorev: Gorev, degisiklik: GorevDegisikligi, cumle: (yeni: Gorev) => string) {
+    gonder(gorev, degisiklik).then(
+      (yeni) => {
+        if (yeni) setSonuc(cumle(yeni));
       },
+      (h: unknown) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
     );
   }
 
   return {
-    degistir,
+    /** Açık görevi tamamlar. Tamamlanan görevi yeniden açar. */
+    degistir: (gorev: Gorev) =>
+      yap(gorev, { durum: tamamMi(gorev) ? 'acik' : 'tamamlandi' }, (yeni) =>
+        yeni.durum === 'tamamlandi' ? t('crm:gorevler.tamamlandi') : t('crm:gorevler.acildi'),
+      ),
+    /** Görevi yarına ya da haftaya alır. Yeni günü sunucu hesaplar. */
+    ertele: (gorev: Gorev, gun: 'yarin' | 'haftaya') =>
+      yap(gorev, { ertele: gun }, (yeni) =>
+        t('crm:gorevler.gunuDegisti', { tarih: tarih(yeni.bitis_tarihi) }),
+      ),
+    /** Formdaki bilgileri yazar. Hata formda gösterilir. */
+    duzenle: async (gorev: Gorev, alanlar: FormVerisi) => {
+      await gonder(gorev, { alanlar });
+      setSonuc(t('crm:gorevler.duzenlendi'));
+    },
+    /** Biten görevin kaydına sıradaki takip görevini ekler. Hata formda gösterilir. */
+    takipEkle: async (gorev: Gorev, alanlar: FormVerisi) => {
+      await takipEkle(gorev, alanlar);
+      setSonuc(t('crm:gorevler.takipEklendi'));
+    },
     /** Kullanıcı görevi tamamlayabiliyorsa doğrudur. İzni sunucu verir. */
     yazabilir,
-    /** İsteği süren görevin kodu. İstek yoksa `null`. */
-    bekleyenKod: bekleyen?.kod ?? null,
+    bekliyorMu: (gorev: Gorev): boolean => izler[gorev.kod]?.bekliyor ?? false,
     /**
      * Görev kutusu işaretli mi? İstek sürerken kullanıcının seçtiği değer hemen görünür.
      * İstek hata verirse kutu sunucudaki değere geri döner.
      */
-    tamamMi: (gorev: Gorev): boolean =>
-      bekleyen?.kod === gorev.kod ? bekleyen.durum === 'tamamlandi' : gorev.durum === 'tamamlandi',
+    tamamMi,
+    /** Görev bu ekranda bittiyse doğrudur. Satır o zaman "Geri alın" düğmesini gösterir. */
+    geriAlinabilir: (gorev: Gorev): boolean => tamamMi(gorev) && izler[gorev.kod] !== undefined,
+    /** Kayıtta açık görev kalmadıysa doğrudur. Satır yeni takip görevi önerir. */
+    siradakiOnerilir: (gorev: Gorev): boolean =>
+      tamamMi(gorev) && (izler[gorev.kod]?.siradaki ?? false),
+    /** Görevin bu ekrandaki son hâli. Görev bu ekranda değişmediyse `null`. */
+    sonHali: (kod: string): Gorev | null => izler[kod]?.gorev ?? null,
+    /** Görevde bu ekranda işlem yapıldıysa doğrudur. */
+    izliMi: (kod: string): boolean => izler[kod] !== undefined,
     sonuc,
     hata,
   };

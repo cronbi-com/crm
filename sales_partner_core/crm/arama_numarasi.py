@@ -65,6 +65,12 @@ def _kisi_numaralari(d: Depo) -> dict[str, str]:
     return d.__dict__["_firsat_numaralari"]
 
 
+def aranmaz(d: Depo, numara: str, firsat: str | None = None, kisi: str | None = None) -> bool:
+    """Müşteri "Aramayın" dedi mi? Numaraya, fırsatın kayıt adına ve kişinin kayıt adına bakar."""
+    kapali = _aranmayanlar(d)
+    return _yalin(numara) in kapali["numaralar"] or firsat in kapali["firsatlar"] or kisi in kapali["kisiler"]
+
+
 def arama_telefonu(d: Depo, tur: str, kayit: dict | None) -> str | None:
     """Kaydın kartında aranacak numara. Numara yoksa ya da müşteri aranmak istemiyorsa `None` döner."""
     if not kayit or tur not in ("aday", "kisi", "firsat"):
@@ -73,7 +79,4 @@ def arama_telefonu(d: Depo, tur: str, kayit: dict | None) -> str | None:
     numara = _kisi_numaralari(d).get(kisi) if tur == "firsat" else kayit["telefon"]
     if not numara or (tur == "aday" and kayit["arama"] == ARAMAYIN):
         return None
-    kapali = _aranmayanlar(d)
-    if _yalin(numara) in kapali["numaralar"] or kisi in kapali["kisiler"]:
-        return None
-    return None if tur == "firsat" and kayit["_ad"] in kapali["firsatlar"] else numara
+    return None if aranmaz(d, numara, kayit["_ad"] if tur == "firsat" else None, kisi) else numara

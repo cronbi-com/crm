@@ -170,16 +170,10 @@ export function alanlardaVarMi(aranan: string | undefined, ...alanlar: (string |
   return alanlar.some((alan) => alan !== null && alan.toLocaleLowerCase('tr').includes(kucuk));
 }
 
-const TELEFON_BICIMI = /^\+?\d{7,15}$/;
 /** Yalnız adres harflerine izin verir. Böylece `?`, `&` ve `%` ile başlık eklenemez. */
 const EPOSTA_BICIMI = /^[\p{L}\p{N}._+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}$/u;
 
-/** Telefondan `tel:` bağlantısı kurar. Biçim uymazsa bağlantı kurulmaz. */
-export function telefonBaglantisi(telefon: string | null): string | null {
-  if (!telefon) return null;
-  const sade = telefon.replace(/[\s().-]/g, '');
-  return TELEFON_BICIMI.test(sade) ? `tel:${sade}` : null;
-}
+export { telefonBaglantisi } from '@/uygulama/bicim';
 
 /** E-postadan `mailto:` bağlantısı kurar. Biçim uymazsa bağlantı kurulmaz. */
 export function epostaBaglantisi(eposta: string | null): string | null {

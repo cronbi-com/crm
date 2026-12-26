@@ -106,6 +106,7 @@ export const sorguAnahtari = {
   /** Oturumsuz açılan teklif. CRM önekini taşımaz, çünkü oturumdaki yazma işlemleriyle yenilenmez. */
   acikTeklif: (belirtec: string) => ['acik-teklif', belirtec] as const,
   crmBildirimler: () => ['crm', 'bildirimler'] as const,
+  crmBildirimTercihleri: () => ['crm', 'bildirim-tercihleri'] as const,
   /** Menüdeki okunmamış bildirim sayısı. CRM yazmaları bu anahtarı da yeniler. */
   crmBildirimSayisi: () => ['crm', 'bildirim-sayisi'] as const,
   /** Kullanıcının telefon alt menüsü. */
@@ -118,8 +119,7 @@ export const sorguAnahtari = {
   crmTalep: (kod: string) => ['crm', 'destek', 'talep', kod] as const,
   crmHazirYanitlar: () => ['crm', 'destek', 'hazir-yanitlar'] as const,
   crmDestekRaporu: () => ['crm', 'destek', 'rapor'] as const,
-  crmDenetimKaydi: (eylem: string | null, kullanici: string | null, sayfa: number) =>
-    ['crm', 'denetim-kaydi', eylem, kullanici, sayfa] as const,
+  crmDenetimKaydi: (suzgec: object) => ['crm', 'denetim-kaydi', suzgec] as const,
   /** Kullanıcının e-posta ve takvim bağlantıları. */
   crmBaglantilar: () => ['crm', 'baglantilar'] as const,
   crmRehber: (tur: string) => ['crm', 'rehber', tur] as const,

@@ -18,6 +18,8 @@ export interface KapsamGirdisi {
   ekranAdi: string;
   ay: string;
   ortakKodu?: string | null;
+  /** Ortağın ekranda yazan adı. Ad henüz bilinmiyorsa çağıran genel bir ad verir. Kod ekrana yazılmaz. */
+  ortakAdi?: string;
 }
 
 /** Sayfa kapsamı kapalıysa soru genel sayılır. */
@@ -28,7 +30,9 @@ export function kapsamCipleri(girdi: KapsamGirdisi): KapsamCipi[] {
     { tur: 'sayfa', deger: girdi.ekranKimligi, ad: girdi.ekranAdi },
     { tur: 'ay', deger: girdi.ay, ad: ayMetni(girdi.ay) },
   ];
-  if (girdi.ortakKodu) cipler.push({ tur: 'ortak', deger: girdi.ortakKodu, ad: girdi.ortakKodu });
+  if (girdi.ortakKodu) {
+    cipler.push({ tur: 'ortak', deger: girdi.ortakKodu, ad: girdi.ortakAdi ?? '' });
+  }
   return cipler;
 }
 

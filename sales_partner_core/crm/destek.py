@@ -38,7 +38,7 @@ from frappe.utils import get_datetime, now_datetime
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import gun_metni, kucuk
-from sales_partner_core.crm import bildirim, denetim, eposta, kurulum
+from sales_partner_core.crm import bildirim, denetim, destek_ekleri, eposta, kurulum
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm.depo import Depo, simdi, tr_anahtar
 from sales_partner_core.crm.kayitlar import acik_alanlar, eslesme_yok, hareket_yaz, nesne, surum_eski
@@ -847,6 +847,8 @@ def _ayrinti(t: Talepler, satir: dict) -> dict:
         "sonraki_durumlar": list(TALEP_GECISLERI[satir["durum"]]) if yazabilir else [],
         # Kapalı talebe yanıt yazılmaz ama iç not yazılır. Bu yüzden form kapalı talepte de açıktır.
         "yanitlanabilir": yazabilir,
+        # Sorumlusu olmayan açık talebi, gören ve yazabilen herkes üzerine alır.
+        "ustlenilebilir": yazabilir and not satir["_atananlar"] and satir["durum"] != "kapali",
         "sorumlular": t.sorumlular(),
     }
 
@@ -1180,6 +1182,37 @@ def talep_guncelle(b: Baglam, kod: str, govde) -> dict:
     return _yeniden_oku(b, kod)
 
 
+def talep_ustlen(b: Baglam, kod: str) -> dict:
+    """Sorumlusu olmayan talebi oturumdaki kullanıcıya verir. Gövde ve sürüm istemez.
+
+    İki kişi aynı anda basarsa talebin kilidini ilk alan kazanır. İkincisi 409 alır.
+    Başkasının talebini almak bu ucun işi değildir. O iş `talep_guncelle` ucundadır ve rol ister.
+    """
+    kurulu_olmali()
+    yazma_izni(b, "destek")
+    t = Talepler(Depo(b))
+    satir = t.bul_ya_da_404(kod)
+    if satir["durum"] == "kapali":
+        raise ApiHatasi(409, "talep-kapali", "Bu talep kapalı. Önce talebi yeniden açın.")
+    with sistem_kimligi():
+        belge = frappe.get_doc(TALEP, satir["_ad"], for_update=True)
+        # Kilitten sonra atama yeniden okunur. Kilitli okuma başka isteğin son yazdığını görür.
+        atananlar = _atananlar(frappe.db.get_value(TALEP, satir["_ad"], "_assign", for_update=True))
+        if atananlar and b.kullanici not in atananlar:
+            ad = t.d.kisi_rehberi.ad(atananlar[0])
+            raise ApiHatasi(409, "talep-ustlenilmis", f"Bu talebi {ad} üzerine aldı. Sayfayı yenileyin.")
+        if not atananlar:
+            # Kayıt yalnız sürümü değişsin diye kaydedilir. Açık başka ekran eski sürümle yazamaz.
+            belge.save()
+            sorumlu_yaz(satir["_ad"], b.kullanici, b.kullanici, f"Destek talebi {satir['kod']}: {satir['konu']}")
+            olay_yaz(satir["_ad"], b.kullanici, f"{b.ad} talebi üzerine aldı.")
+    if atananlar:
+        # Kullanıcı düğmeye iki kez basmıştır. Talep zaten onundur.
+        return _yeniden_oku(b, kod)
+    denetim.denetim_yaz(b, "kayit-degisikligi", f"“{satir['konu']}” adlı destek talebini üzerine aldı.", _denetim_kaydi(satir))
+    return _yeniden_oku(b, kod)
+
+
 # --- Yazma: yanıt ve iç not ---------------------------------------------------------------
 
 
@@ -1197,8 +1230,11 @@ def _yanit_govdesi(alici_adi: str, metin: str, gonderen: dict, kurum: str) -> tu
     return govde_html, duz
 
 
-def _yaniti_gonder(t: Talepler, satir: dict, metin: str) -> None:
-    """Yanıtı müşteriye e-postayla gönderir. Yol, gönderen kuralı ve ayarlar CRM e-postasıyla aynıdır."""
+def _yaniti_gonder(t: Talepler, satir: dict, metin: str, secilen: list, durum: str) -> None:
+    """Yanıtı müşteriye e-postayla gönderir. Yol, gönderen kuralı ve ayarlar CRM e-postasıyla aynıdır.
+
+    `secilen`, yanıta eklenen dosyalardır. `durum`, yanıttan sonra talebin durumudur.
+    """
     b = t.b
     if satir["durum"] == "kapali":
         raise ApiHatasi(409, "talep-kapali", "Kapalı talebe yanıt yazılmaz. Önce talebi yeniden açın.")
@@ -1242,7 +1278,8 @@ def _yaniti_gonder(t: Talepler, satir: dict, metin: str) -> None:
     kayit.insert(ignore_permissions=True)
     with sistem_kimligi():
         iletisim = yanit_kaydi_ekle(satir["_ad"], konu, metin, gonderen_satiri, satir["musteri_eposta"], b.kullanici)
-        durumu_yaz(satir["_ad"], t.helpdesk_durumu("yanitlandi"))
+        dosyalar = destek_ekleri.yanita_bagla(iletisim.name, secilen)
+        durumu_yaz(satir["_ad"], t.helpdesk_durumu(durum))
     kayit.iletisim_kaydi = iletisim.name
     if api_yolu:
         # İç tablo. Kayıt yukarıda bu istekte açıldı.
@@ -1263,7 +1300,7 @@ def _yaniti_gonder(t: Talepler, satir: dict, metin: str) -> None:
         "duz_metin": duz_metin,
         "yanit_adresi": yanit_adresi,
     }
-    eposta._frappe_kuyruguna_al(kayit, {"onizleme": onizleme, "teklif": None}, hesap, iletisim.name, mesaj=govde_html)
+    eposta._frappe_kuyruguna_al(kayit, {"onizleme": onizleme, "teklif": None}, hesap, iletisim.name, govde_html, dosyalar)
     if kayit.durum == "hata":
         # E-posta kuyruğa girmedi. Örneğin alıcı e-posta almak istemiyor.
         # Hata yönlendiriciye çıkar. Yönlendirici yanıt kaydını ve durum değişikliğini geri alır.
@@ -1288,16 +1325,31 @@ def talep_yanitla(b: Baglam, kod: str, govde) -> dict:
         raise ApiHatasi(400, "metin-bos", "Metni yazın.")
     if len(metin) > TALEP_METNI_EN_UZUN:
         raise ApiHatasi(400, "metin-uzun", f"Metin en çok {TALEP_METNI_EN_UZUN} karakter olabilir.")
+    coz = govde.get("coz", False)
+    if not isinstance(coz, bool) or (coz and tur == "ic-not"):
+        raise ApiHatasi(400, "coz-gecersiz", "Talebi yalnız müşteriye yanıt çözüldü yapar.")
+    if govde.get("ekler") and tur == "ic-not":
+        raise ApiHatasi(400, "ek-ic-notta-yok", "Dosya yalnız müşteriye yanıta eklenir.")
     kayit = _denetim_kaydi(satir)
     if tur == "ic-not":
         with sistem_kimligi():
             ic_not_yaz(satir["_ad"], b.kullanici, metin)
         denetim.denetim_yaz(b, "kayit-degisikligi", f"“{satir['konu']}” adlı destek talebine iç not yazdı.", kayit)
     else:
-        _yaniti_gonder(t, satir, metin)
+        secilen = destek_ekleri.yanit_ekleri(TALEP, satir["_ad"], govde.get("ekler"))
+        if coz:
+            # Müşteri bu arada yeni mesaj yazmış olabilir. O mesaj okunmadan talep çözüldü yapılmaz.
+            surum = frappe.db.get_value(TALEP, satir["_ad"], "modified", for_update=True)
+            if govde.get("surum") != str(surum):
+                raise surum_eski()
+        _yaniti_gonder(t, satir, metin, secilen, "cozuldu" if coz else "yanitlandi")
         with sistem_kimligi():
             # Olay satırı yanıtın gerçekten gönderildiğini söylemez. E-posta kuyruğa girmiştir.
             olay_yaz(satir["_ad"], None, KUYRUK_OLAYI)
+            if coz and satir["durum"] != "cozuldu":
+                olay_yaz(satir["_ad"], b.kullanici, f"{b.ad} durumu “{TALEP_DURUM_ADLARI['cozuldu']}” yaptı.")
+        if coz and satir["durum"] != "cozuldu":
+            _hareket(t.d, satir, "cozuldu")
         denetim.denetim_yaz(b, "eposta", f"“{satir['konu']}” adlı destek talebini yanıtladı.", kayit)
     return _yeniden_oku(b, kod)
 
@@ -1521,6 +1573,9 @@ def hazir_yanit_doldur(b: Baglam, kod: str, talep: str | None) -> dict:
 # --- Rapor -----------------------------------------------------------------------------------
 
 
+SORUMLUSU_YOK = "Sorumlusu yok"
+
+
 # Durumların huni sırası. Beklemedeki talep yanıtlanmış sayılır.
 HUNI_SIRASI = {"acik": 0, "yanitlandi": 1, "beklemede": 1, "cozuldu": 2, "kapali": 3}
 HUNI_ADIMLARI = (("acik", "Açılan"), ("yanitlandi", "Yanıtlanan"), ("cozuldu", "Çözülen"), ("kapali", "Kapanan"))
@@ -1553,7 +1608,11 @@ def _ortalama(sayilar: list[float]) -> float | None:
 
 
 def rapor(b: Baglam) -> dict:
-    """Görünen taleplerin sayıları ve süreleri."""
+    """Görünen taleplerin sayıları ve süreleri.
+
+    Her talep tek sorumlu satırında ve tek kategori satırında sayılır. Satırların toplamı özetteki sayılara eşittir.
+    Sorumlusu olmayan talepler son satırdadır. Bu satırın kodu boştur.
+    """
     kurulu_olmali()
     t = Talepler(Depo(b))
     satirlar = t.satirlar
@@ -1565,16 +1624,14 @@ def rapor(b: Baglam) -> dict:
     olculen = [s for s in cozulen if s["_cozum"] and s["_bitis"]]
     zamaninda = [s for s in olculen if s["_cozum"] <= s["_bitis"]]
     rehber = t.d.kisi_rehberi
-    sorumlular: dict[str, dict] = {}
+    sorumlular: dict[str | None, dict] = {}
     for s in satirlar:
-        if not s["_atananlar"]:
-            continue
-        kullanici = s["_atananlar"][0]
+        kullanici = s["_atananlar"][0] if s["_atananlar"] else None
         satir = sorumlular.setdefault(
             kullanici,
             {
-                "kod": rehber.kod(kullanici),
-                "ad": rehber.ad(kullanici),
+                "kod": rehber.kod(kullanici) if kullanici else None,
+                "ad": rehber.ad(kullanici) if kullanici else SORUMLUSU_YOK,
                 "acik_sayisi": 0,
                 "cozulen_sayisi": 0,
                 "sla_gecen_sayisi": 0,
@@ -1593,6 +1650,11 @@ def rapor(b: Baglam) -> dict:
             {"kod": kod, "ad": ad, "sayi": len([s for s in satirlar if s["kategori"] == kod])}
             for kod, ad in TALEP_KATEGORI_ADLARI.items()
         ],
-        "sorumlular": sorted(sorumlular.values(), key=lambda s: (tr_anahtar(s["ad"]), s["kod"])),
+        "sorumlular": [
+            satir
+            for kullanici, satir in sorted(
+                sorumlular.items(), key=lambda oge: (oge[0] is None, tr_anahtar(oge[1]["ad"]), oge[1]["kod"] or "")
+            )
+        ],
     }
 

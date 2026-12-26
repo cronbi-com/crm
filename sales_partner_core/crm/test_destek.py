@@ -985,7 +985,8 @@ class TestDestekRaporu(DestekTesti):
                     {"kod": "satis-sonrasi", "ad": "Satış sonrası destek", "sayi": 3},
                 ],
                 "sorumlular": [
-                    {"kod": "istoc-cozum-05", "ad": "Seda Özdemir", "acik_sayisi": 4, "cozulen_sayisi": 2, "sla_gecen_sayisi": 1}
+                    {"kod": "istoc-cozum-05", "ad": "Seda Özdemir", "acik_sayisi": 4, "cozulen_sayisi": 2, "sla_gecen_sayisi": 1},
+                    {"kod": None, "ad": "Sorumlusu yok", "acik_sayisi": 1, "cozulen_sayisi": 0, "sla_gecen_sayisi": 0},
                 ],
             },
         )
@@ -1000,8 +1001,21 @@ class TestDestekRaporu(DestekTesti):
         self.assertEqual([k["sayi"] for k in veri["kategoriler"]], [5, 4])
         self.assertEqual(
             [(s["kod"], s["acik_sayisi"], s["cozulen_sayisi"], s["sla_gecen_sayisi"]) for s in veri["sorumlular"]],
-            [("istoc-cozum-05", 4, 2, 1), ("istoc-cozum-03", 1, 0, 0), ("istoc-cozum-01", 1, 0, 0)],
+            [("istoc-cozum-05", 4, 2, 1), ("istoc-cozum-03", 1, 0, 0), ("istoc-cozum-01", 1, 0, 0), (None, 1, 0, 0)],
         )
+
+    def test_satirlarin_toplami_ozetle_aynidir_ve_listeyle_aynidir(self):
+        for kullanici in (None, SAHIP):
+            if kullanici:
+                self.ol(kullanici)
+            veri = destek.rapor(self.b)
+            hepsi = veri["acik_sayisi"] + veri["cozulen_sayisi"]
+            self.assertEqual(sum(s["acik_sayisi"] for s in veri["sorumlular"]), veri["acik_sayisi"])
+            self.assertEqual(sum(s["cozulen_sayisi"] for s in veri["sorumlular"]), veri["cozulen_sayisi"])
+            self.assertEqual(sum(k["sayi"] for k in veri["kategoriler"]), hepsi)
+            # Rapordaki satır bu listeyi açar. Listede satırın saydığı talepler vardır.
+            liste = destek.talep_listesi(self.b, None, "atanmamis", None, None)["talepler"]
+            self.assertEqual(len([t for t in liste if t["acik"]]), veri["sorumlular"][-1]["acik_sayisi"])
 
     def test_verisi_olmayan_sureler_bos_doner(self):
         self.ol(DIGER_ORTAK)

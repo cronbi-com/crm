@@ -17,7 +17,7 @@ from sales_partner_core import sinama
 from sales_partner_core.crm.test_crm import MUHASEBE, ORTAK, SAHIP, CrmTesti
 from sales_partner_core.crm.test_destek import ORNEK_KODLAR
 
-GUN_DEGISMEZ = "Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz."
+GUN_GECMIS = "Görev geçmiş bir güne taşınamaz. Kartı “Bugün” ya da “Sonra” sütununa bırakın."
 
 
 class GorunumTesti(CrmTesti):
@@ -84,17 +84,22 @@ class TestGorevGorunumleri(GorunumTesti):
 
     def test_pano_birakmasi_yalniz_sunucunun_izin_verdigi_degisikligi_yapar(self):
         ilk = self.gorev("GRV-0002")["surum"]
-        durum, ret = self.tasi("GRV-0002", {"grup": "sonra", "surum": ilk})
-        self.assertEqual([durum, ret["kod"], ret["mesaj"]], [409, "gun-degismez", GUN_DEGISMEZ])
         durum, tamam = self.tasi("GRV-0002", {"grup": "tamamlandi", "surum": ilk})
         self.assertEqual([durum, tamam["durum"]], [200, "tamamlandi"])
         self.assertNotEqual(tamam["surum"], ilk)
-        # Tamamlanan görev başka sütuna bırakılınca yeniden açılır ve gününe göre yerleşir.
-        durum, acik = self.tasi("GRV-0002", {"grup": "bugun", "surum": tamam["surum"]})
+        # Yanlış tamamlanan görev "Gecikmiş" sütununa bırakılınca eski günüyle yeniden açılır.
+        durum, acik = self.tasi("GRV-0002", {"grup": "gecikti", "surum": tamam["surum"]})
         self.assertEqual([durum, acik["durum"], acik["zaman"]], [200, "acik", "gecikti"])
         # Aynı sütuna bırakmak bir şey değiştirmez ve sürüm artmaz.
         durum, ayni = self.tasi("GRV-0002", {"grup": "gecikti", "surum": acik["surum"]})
         self.assertEqual([durum, ayni["surum"]], [200, acik["surum"]])
+        # Sütun görevin gününü değiştirir. Görev geçmiş bir güne taşınmaz.
+        durum, bugun = self.tasi("GRV-0002", {"grup": "bugun", "surum": acik["surum"]})
+        self.assertEqual([durum, bugun["bitis_tarihi"]], [200, "2026-11-18"])
+        durum, acik = self.tasi("GRV-0002", {"grup": "sonra", "surum": bugun["surum"]})
+        self.assertEqual([durum, acik["bitis_tarihi"]], [200, "2026-11-19"])
+        durum, ret = self.tasi("GRV-0002", {"grup": "gecikti", "surum": acik["surum"]})
+        self.assertEqual([durum, ret["kod"], ret["mesaj"]], [409, "gun-gecmis", GUN_GECMIS])
         durum, gecersiz = self.tasi("GRV-0002", {"grup": "yarin", "surum": acik["surum"]})
         self.assertEqual(
             [durum, gecersiz["kod"], gecersiz["mesaj"]],

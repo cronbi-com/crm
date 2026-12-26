@@ -46,8 +46,7 @@ const SINIR_EN_COK = 1_000_000;
 const GECIS_SAYFA_BOYUTU = 50;
 const KOD_KALIBI = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
-const FRAPPE_YONETIMI =
-  "Bu anahtar Frappe ekranında yönetilir. Değişikliği Frappe'nin sağlayıcı ekranında yapın.";
+const FRAPPE_YONETIMI = 'Bu anahtar sistem yönetimi ekranında durur. Değişikliği o ekranda yapın.';
 const DENEME_TAMAM = 'Anahtar çalışıyor. Sağlayıcı deneme isteğini yanıtladı.';
 
 const KULLANILAMAZ: Record<NonNullable<Sema<'YzKullanilamamaKodu'>>, string> = {

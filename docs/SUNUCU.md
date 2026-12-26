@@ -358,6 +358,9 @@ Satırın `kayit` alanı açıklanabilen kaydı gösterir. Frontend yapay zekâ 
 Backend alanı ancak `GET /aciklama/{nesne}/{kimlik}` ucu o kaydı o kullanıcıya açıklıyorsa doldurur.
 Açıklama sabit kurallarla üretilir. Yapay zekâ modeli kullanılmaz.
 
+Görev satırının `gorev` alanı görevin kodunu ve sürümünü taşır. Kullanıcı görevi satırdan bitirir ve erteler.
+Kullanıcı yazamıyorsa bu alan `null` olur. `telefon` alanı kaydın numarasıdır. Numara yoksa `null` olur.
+
 ### Sorgular
 
 - Sayılar ve toplamlar veritabanında hesaplanır. Sorgular `crm/ozet_sorgulari.py` dosyasındadır.
@@ -520,6 +523,7 @@ Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 | `SP Eposta Taslagi` | Kullanıcının bir kayda yazdığı e-postanın taslağı. Taslağı yalnız yazan kullanıcı görür. |
 | `SP Destek SLA` | Projenin önceliğe göre çözüm süresi. Her proje yalnız kendi kuralını okur. |
 | `SP CRM Bildirim` | Uygulama içi bildirim ve görev hatırlatması. |
+| `SP CRM Bildirim Tercihi` | Kullanıcının bir projede hangi bildirimi hangi yoldan aldığı. Bütün yollar kapalı başlar. |
 | `SP CRM Denetim` | CRM denetim kaydı: kim, ne zaman, ne yaptı. Yalnız eklenir. |
 | `SP CRM Ek` | Kayda eklenen dosyanın adı, türü ve ekleyeni. Baytlar Frappe'nin `File` kaydındadır. |
 | `SP CRM Ozel Alan` | Şirketin aday, fırsat, kurum ya da kişi formuna eklediği alanın tanımı. |
@@ -544,6 +548,7 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | Geri bildirim tablosu | Açılmadı | Geri bildirim `SP Denetim Kaydi` tablosuna eklenir. Bu tablo işi, kişiyi, zamanı ve veriyi zaten tutar. |
 | `SP Destek SLA` | Duruyor | Helpdesk'in süre kuralı bekleme süresini bitiş anına ekler. Sözleşme süreyi açılıştan sayar ve beklemeyi düşmez. `tradehub_core` tablosunda öncelik tektir ve tablo proje başına satır tutamaz. |
 | `SP CRM Bildirim` | Duruyor | Frappe CRM'in bildirim tablosunda türler sabittir ve hatırlatmanın tekrarını önleyen anahtar yoktur. |
+| `SP CRM Bildirim Tercihi` | Eklendi | Frappe'nin bildirim ayarı tür başına iki yolu ve projeyi tutamaz. |
 | `SP CRM Ozel Alan` | Duruyor | Frappe'nin seçim alanı kod ile adı ayırmaz. Sözleşme adı değişen seçeneğin kodunu korur ve aynı adı dört formda ayrı ayrı kullanır. |
 | `SP CRM Hareket` | Duruyor | Frappe CRM yalnız aşama değişikliğini kaydeder. Bu tablo görüşmeyi, notu, dosyayı ve işi yapan kişiyi de kaydeder. Görüşme sonucuyla yazılan not `not_metni` alanındadır. |
 | `SP CRM Denetim` | Duruyor | Frappe'nin sürüm kaydı yalnız alan değişikliğini tutar. Dışa aktarma ve e-posta gönderme gibi işleri tutmaz. |
@@ -642,6 +647,7 @@ Bir sitede birden çok proje olabilir. Örneğin `istoc` ve `segika`. Bir projen
 - Alan boşsa proje sırayla şuradan bulunur: bağlı kayıt, sorumlu, müşterinin adresi ve varsayılan proje.
 - Müşterinin adresi iki projede de kayıtlıysa adres talebin projesini göstermez.
 - Teklif, dosya, görev, not ve geçmiş bağlı kaydın projesindedir. Bildirim yalnız alıcısına görünür.
+- Bildirim tercihi kullanıcıya ve projeye aittir. Kullanıcı başka projeye geçerse yollar kapalı başlar.
 - Hakediş kayıtları `proje` alanıyla ayrılır. Denetim kaydı da `proje` alanıyla ayrılır.
 - Öteki projenin kaydı 404 `kayit-yok` döner. Testler `crm/test_proje_yalitimi.py` dosyasındadır.
 
@@ -1434,6 +1440,11 @@ Gönderen satırının kuralı şudur:
 Ayarları yalnız işletme sahibi görür ve değiştirir. İşletme sahibi yalnız kendi projesinin ayarını görür. Uçlar `GET` ve `PUT /crm/eposta/ayarlar` ile `POST /crm/eposta/ayarlar/sina` uçlarıdır. API anahtarı ve bildirim imza anahtarı yanıtta yer almaz.
 
 - Projenin ayar kaydı yoksa uç boş ayar döner. Kayıt projenin ilk yazmasında açılır.
+- Ayar kaydının üç bölümü vardır. Bölümler `eposta-gonderimi`, `teklif-kosullari` ve `yardim-kisileri` adını taşır.
+- Her bölümün formunu `GET /crm/sema/{bolum}` verir. Her bölümün frontend'de kendi ekranı vardır.
+- `PUT` gövdesinde `bolum` varsa yalnız o bölümün alanları doğrulanır ve yazılır. Öteki alanlar değişmez.
+- `bolum` yoksa bütün form yazılır. Tanınmayan bölüm 400 `bolum-gecersiz` alır.
+- Ayar ekranında "Frappe", "API" ve "SMTP" yazmaz. Bağlantı adresleri kapalı "Teknik bilgi" bölümündedir.
 - Ayardaki "Email Account" kaydı da projeye aittir. Kaydın "Sales Partner projesi" alanı projeyi gösterir.
 - Başka projenin hesabı yok sayılır. Sınama o hesap için "Frappe’de yok" der ve gönderim 409 `eposta-hazir-degil` döner.
 - Her gönderim kaydı projesini taşır. Mailgun arka plan işi ayarı gönderimin projesinden okur.
@@ -1482,6 +1493,14 @@ Görme kuralı şudur:
 - Ağ lideri ayrıca ekibindeki üyelere atanan ve onların kayıtlarına bağlı talepleri görür.
 - Görülemeyen talep 404 döner. Sorumluyu yalnız sahip, operasyon ve ağ lideri değiştirir.
 
+`POST /crm/destek/talepler/{kod}/ustlen` ucu sorumlusu olmayan talebi kullanıcıya verir:
+
+- Talebi gören ve destek yazma izni olan herkes ucu kullanır. Uç gövde istemez.
+- İki kişi aynı anda basarsa talebin kilidini ilk alan kazanır. İkincisi 409 `talep-ustlenilmis` alır.
+- Kullanıcı iki kez basarsa ikinci basış bir şey değiştirmez.
+- Başkasının talebi bu uçla alınmaz. Onu yalnız sorumluyu değiştirebilen roller alır.
+- Ayrıntıdaki `ustlenilebilir` alanı düğmenin çizilip çizilmeyeceğini söyler.
+
 Çözüm süresinin kuralı şudur:
 
 - Süre önceliğe göre dakikadır ve talebin açılışından sayılır. Çalışma saati ve bekleme süresi düşülmez.
@@ -1504,6 +1523,9 @@ Yanıt şöyle gönderilir:
 5. Talep "yanıtlandı" olur. Her yanıt için bir `SP Eposta Gonderimi` kaydı açılır.
 
 - Kapalı talebe yanıt yazılmaz. Sunucu 409 `talep-kapali` döner. İç not her durumda yazılır ve müşteriye gitmez.
+- Yanıt `ekler` alanında en çok 5 dosya kodu taşır. Dosya önce `POST /crm/ekler` ile talebe eklenir. Toplam sınır 15 MB'tır.
+- Dosya başka talebin dosyasıysa backend 400 `ek-bulunamadi` döner. İç not dosya taşımaz.
+- `coz` doğruysa talep yanıttan sonra "çözüldü" olur. Bu istek `surum` ister. Müşteri o sırada yazdıysa backend 409 `surum-eski` döner.
 - Yanıt, kapalı olmayan her durumdaki talebi "yanıtlandı" yapar. Akışa "Yanıt e-posta kuyruğuna alındı." olayı yazılır.
 - İzin verilmeyen durum geçişi 409 `gecis-yok` döner.
 - Müşterinin e-posta adresi yoksa yanıt 409 `eposta-yok` döner. E-posta ayarları eksikse 409 `eposta-hazir-degil` döner.
@@ -1521,7 +1543,7 @@ Destek taleplerinin sınırları şunlardır:
 - Helpdesk'in kendi süre kuralı (`HD Service Level Agreement`) çalışmaya devam eder. Bu uçlar o kuralı okumaz.
 - Olay satırını yalnız bu uçlar yazar. Helpdesk ekranından yapılan durum değişikliği akışa olay olarak girmez.
 - Helpdesk ekranında birleştirilen talep listede görünmez.
-- Atama `ToDo` kaydıyla yapılır. Atanan kişiye e-posta bildirimi gitmez.
+- Atama `ToDo` kaydıyla yapılır. Atanan kişiye e-posta yalnız kendisi istediyse gider.
 - Kullanıcı başka bir rol sayesinde "Agent" olsa da bu uçlar aynı görme kuralını uygular.
 - Ortak, bağı olmayan talebi müşterinin adresiyle görür. Adresi kendi adayına yazan ortak da o talebi görür.
 - Bir istek en çok 5.000 talep okur. Sınır aşılırsa en yeni talepler okunur.
@@ -1546,13 +1568,15 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | Uçlar | Dosya | Özet |
 |---|---|---|
 | `/crm/bildirimler` | `crm/bildirim.py` | Kullanıcı yalnız kendi bildirimini görür. Günü gelen görev hatırlatılır. |
+| `GET`, `PUT /crm/bildirimler/tercihler` | `crm/bildirim_tercihi.py` | Kullanıcı kendi e-posta ve anlık bildirim yollarını açar ve kapatır. |
 | `/crm/anlik-bildirim` | `crm/anlik_bildirim.py` | Kullanıcı telefonunda ve bilgisayarında anlık bildirimi kendisi açar. |
+| `GET /crm/destek/rapor` | `crm/destek.py` | Sorumlu satırlarının toplamı özetteki sayılara eşittir. Sorumlusu olmayan talepler son satırdadır. |
 | `/crm/ekler` | `crm/ekler.py` | Dosya en çok 10 MB olur. Yalnız izinli uzantılar kabul edilir. |
 | `/crm/ozel-alanlar` | `crm/ozel_alan.py` | İşletme sahibi aday, fırsat, kurum ya da kişi formuna alan ekler, düzenler, kapatır ve açar. |
 | `PATCH /crm/kurumlar/{kod}` ve `PATCH /crm/kisiler/{kod}` | `crm/kayitlar.py` | Kurumun ve kişinin bilgileri ile özel alanları düzenleme formuyla değişir. |
 | `/crm/baglantilar` | `crm/baglanti.py` | Kullanıcı posta kutusunu ve takvimini bağlar, kaldırır ve eşitler. |
 | `/crm/kullanicilar` | `crm/yonetim.py` | İşletme sahibi rol değiştirir, hesap kapatır ve kullanıcı davet eder. |
-| `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. |
+| `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. `ilk_gun` ve `son_gun` satırları güne göre süzer. |
 | `/crm/abonelik` | `crm/abonelik.py` | Projenin aboneliği. Sahip ödemeyi bildirir. Aynı projenin sahibi ya da muhasebesi onaylar ya da reddeder. |
 | `/crm/gruplar`, `/crm/aday-hunisi`, `/crm/sayim` | `crm/gorunum.py` | Liste görünümlerinin grupları ve sayıları. Görev, talep ve kişi listeleri de sayılır. |
 | `/crm/gruplar` (sınırlı cevap) | `crm/pano_gruplari.py` | Sütun ve kart sınırı, sütun sayfası ve sayaç cümleleri. Ayrıntı "Pano sütunları" bölümündedir. |
@@ -1584,9 +1608,31 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `GET /takvim-aboneligi/{belirtec}.ics` | `crm/takvim_aboneligi.py` | Takvim uygulaması görevleri oturum açmadan okur. Oturumsuz çalışan öteki uçlar teklif bağlantısı, randevu bağlantısı ve Microsoft bildirimidir. |
 | `POST /takvim/microsoft-bildirimi` | `crm/takvim_bildirimi.py` | Microsoft Takvim değişen etkinliği bu uca haber verir. Uç oturum istemez ve haberin sırrını denetler. |
 
+#### Bildirimin e-posta ve anlık bildirim yolları
+
+- Her bildirim uygulamada görünür. E-posta ve anlık bildirim ek yollardır ve kapalı başlar.
+- Tercihi yalnız `bildirim_tercihi.kanal_acik(kullanici, tur, kanal)` işlevi okur.
+- Dağıtımı yalnız `bildirim._kanallara_dagit` yapar. Bildirim tabloya yazılınca çalışır.
+- E-postayı `crm/bildirim_eposta.py` gönderir. Gönderen, projenin gönderen adresidir.
+- E-posta, istek kesinleşince başlayan arka plan işiyle kuyruğa girer. Zamanlanmış iş yoktur.
+- Bir istekte aynı kişiye yazılan bildirimler tek e-postada gider. E-postada en çok 20 bildirim yazar.
+- Aynı bildirim iki kez gitmez. Gönderim kaydının anahtarı `bildirim:<ilk bildirimin adı>` olur.
+- E-posta ayarı eksikse e-posta gitmez ve hata çıkmaz. Ekran bunu kullanıcıya söyler.
+- Anlık bildirimi `anlik_bildirim.sirala(bildirim_adi)` gönderir. İşlev yalnız yol açıksa çağrılır.
+- Yolun hatası kullanıcının işini durdurmaz. Hata Frappe'nin hata günlüğüne yazılır.
+- Hatırlatma, kullanıcı uygulamayı açınca ya da ona yeni bildirim yazılınca hazırlanır. Hatırlatmanın e-postası da o zaman gider.
+
+#### Denetim kaydının gün süzgeci ve kayıt bağlantısı
+
+- `ilk_gun` ve `son_gun` `YYYY-AA-GG` biçimindedir. İki gün de aralığa girer.
+- Bozuk gün 400 `tarih-gecersiz` alır. Ters aralık 400 `tarih-araligi` alır.
+- Her satır `kayit_baglantisi` taşır: kaydın türü ve kodu. Kaynak `crm/denetim_baglantisi.py` dosyasıdır.
+- Kayıt silindiyse, birleştirildiyse ya da kullanıcı kaydı göremiyorsa bağlantı boştur. Satırın cümlesi yine görünür.
+- Bir sayfanın bağlantıları tür başına tek sorguyla okunur.
+
 #### Liste görünümleri
 
-- `PATCH /crm/gorevler/{kod}` gövdesi `{ grup, surum }` olabilir. Pano kartı bırakılınca ne olacağına sunucu karar verir.
+- `PATCH /crm/gorevler/{kod}` gövdesi `{ grup, surum }` olabilir. Kurallar aşağıdaki “Görevi yerinde değiştirme” bölümündedir.
 - Takvim ucu iki sorgu daha alır. `olay=gorev` yalnız açık görevleri verir. `kapsam=bagli` bağlı kayıtların işlerini de verir.
 - Bağlı takvimde her olay `ilgili_adi` alanında kurumun ya da kişinin adını taşır.
 - Zaman çizelgesi ucu `kayit_turu` sorgusu alır. Değer `aday` ya da `firsat` olur.
@@ -1979,7 +2025,7 @@ Kural frontend'in örnek API'sindeki kuraldır. Kaynak: `src/baglanti/api/mock/y
 - Adres girildiyse cümle konuya kimin baktığını söyler. Örneğin: "Bu konuya Elif Aksoy bakar."
 - Ad girilmediyse cümle ekibin adını yazar. Örneğin: "Bu konuya muhasebe ekibi bakar."
 - Adres girilmediyse `eposta` boştur ve `ayarli` yanlıştır. Cümle adresi kimin gireceğini söyler.
-- İşletme sahibi bu durumda ekranın adını okur: “E-posta ayarları”.
+- İşletme sahibi bu durumda ekranın adını okur: “Yardım ekranındaki kişiler”.
 - Baştaki ve sondaki boşluk atılır. Yalnız boşluk olan değer girilmemiş sayılır.
 - Ayar kaydı olmayan proje üç kişiyi de "girilmedi" diye döner. Canlı site örnek adres göstermez.
 - Örnek adresler yalnız örnek veridedir: `crm/tohum.py`. Kodda başka adres yoktur.
@@ -2123,6 +2169,28 @@ Backend önce kullanıcının görebildiği kayıtları seçer. Filtre yalnız b
 | `crm/liste_ozeti.py` | Filtre penceresinin sayılarını hesaplar. Frappe gerektirmez. |
 
 Testler `crm/test_liste_suzgeci.py`, `crm/test_liste_ozeti.py` ve `crm/test_liste_alanlari.py` dosyalarındadır.
+
+### Görevi yerinde değiştirme
+
+`PATCH /crm/gorevler/{kod}` isteği `surum` ile birlikte tek değişiklik taşır. Kurallar `crm/gorev_islemleri.py` dosyasındadır.
+
+| Alan | Ne olur? |
+|---|---|
+| `durum` | Görev biter ya da yeniden açılır. |
+| `ertele` | `yarin` görevi yarına, `haftaya` görevi 7 gün sonraya alır. Günü backend hesaplar. |
+| `alanlar` | Görevin adı, günü ve hatırlatması görev formuna göre değişir. |
+| `grup` | Pano kartı bir sütuna bırakılmıştır. |
+
+- “Bugün” sütunu görevin gününü bugün yapar. “Sonra” sütunu görevi yarına alır. Günü ileride olan görevin günü değişmez.
+- Açık görev “Gecikti” sütununa taşınmaz. Backend 409 `gun-gecmis` döner.
+- Gün değişince görevin saati korunur. Görev yeni gününde yeniden hatırlatılır.
+- Müşteriyle verilen randevunun günü görevden değişmez. Backend 409 `randevu-gunu` döner.
+- Tamamlanan görevin günü değişmez. Backend 409 `gorev-tamamlandi` döner.
+- Yanıttaki `siradaki_onerilir` alanı kayıtta açık görev kalmadığını söyler. Ekran o zaman takip görevi önerir.
+- Görev satırı `arama_telefonu`, “Bugün” satırı `telefon` alanını taşır. Numara yalnız görünen kayıttan okunur.
+- Müşteri “Aramayın” dediyse iki alan da boştur. Tek kural `arama_numarasi.aranmaz` işlevindedir.
+
+Testler `crm/test_gorev_islemleri.py` dosyasındadır.
 
 ### Pano sütunları
 
@@ -2637,8 +2705,10 @@ curl -s -c cj -X POST $B/api/method/login -H 'Content-Type: application/json' \
   -d '{"usr":"murat@ornek.test","pwd":"<SP_ORNEK_PAROLA>"}'
 curl -s -b cj $B/api/v1/oturum
 # {"kullanici": {"ad": "Murat Bey", "eposta": "murat@ornek.test"}, "roller": ["sahip"],
-#  "aktif_rol": "sahip", "ortak_kodu": null, "proje": "istoc", "csrf_belirteci": "..."}
+#  "aktif_rol": "sahip", "ortak_kodu": null, "ortak_adi": null, "proje": "istoc", "csrf_belirteci": "..."}
 ```
+
+`ortak_adi` ortak rolündeki kullanıcının kendi ortak kaydının adıdır. Asistan ortağın kodu yerine bu adı gösterir.
 
 ### Çalışma ve sayfa yenileme
 

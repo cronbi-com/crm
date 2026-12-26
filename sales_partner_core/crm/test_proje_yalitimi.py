@@ -66,6 +66,7 @@ CRM_OKUMA_UCLARI = (
     ("crm/destek/rapor", None),
     ("crm/bildirimler", None),
     ("crm/bildirimler/sayi", None),
+    ("crm/bildirimler/tercihler", None),
     ("crm/menu-tercihi", None),
     ("crm/denetim-kaydi", None),
     ("crm/kullanicilar", None),

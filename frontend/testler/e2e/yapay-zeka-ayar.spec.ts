@@ -318,7 +318,7 @@ test.describe('Yapay zekâ ayarı: dokunma (320 × 480)', () => {
     await saglayici(page, 'anthropic').locator('button[aria-expanded]').tap();
     const frappe = anahtar(page, 'flow:anthropic');
     await expect(frappe.getByText('Salt okunur')).toBeVisible();
-    await expect(frappe.getByText('Bu anahtar Frappe ekranında yönetilir.')).toBeVisible();
+    await expect(frappe.getByText('Bu anahtar sistem yönetimi ekranında durur.')).toBeVisible();
     await expect(frappe.getByRole('button', { name: /silin/ })).toHaveCount(0);
     await expect(frappe.getByRole('button', { name: /Değeri değiştirin/ })).toHaveCount(0);
     await expect(frappe.getByRole('switch')).toHaveCount(0);

@@ -32,7 +32,8 @@ export interface VeriModeli<T> {
   sutunlar: VeriSutunu<T>[];
   satirlar: T[];
   satirAnahtari: (satir: T) => string;
-  satirBaglantisi?: (satir: T) => string;
+  /** Satırın açtığı adres. Adresi olmayan satır bağlantı olmaz. */
+  satirBaglantisi?: (satir: T) => string | undefined;
 }
 
 /** Her satır ayrı bir kayıttır. Satırın varsayılan AI eylemleri üçlü çubuktur. */

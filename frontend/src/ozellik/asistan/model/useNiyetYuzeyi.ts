@@ -139,9 +139,15 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
   const ortakKodu = personel ? (parametreler.ortakKodu ?? null) : (oturum?.ortakKodu ?? null);
   const ekranKimligi = kimlik ?? 'genel';
 
+  // Ekranın bağlamı (sözleşme C2): rotadaki kayıt, adres süzgeçleri ve ekrandaki kayıtlar.
+  const ekran = useAsistanBaglami();
+  // Düğmede ortağın kodu değil adı yazar. Kod yalnız soruya gider.
+  const ortakAdi =
+    (personel ? ekran.nesneAdi : oturum?.ortakAdi) ??
+    (personel ? t('asistan:niyet.kapsam.seciliOrtak') : t('asistan:niyet.kapsam.kendiOrtak'));
   const ciplerHam = useMemo(
-    () => kapsamCipleri({ ekranKimligi, ekranAdi, ay, ortakKodu }),
-    [ekranKimligi, ekranAdi, ay, ortakKodu],
+    () => kapsamCipleri({ ekranKimligi, ekranAdi, ay, ortakKodu, ortakAdi }),
+    [ekranKimligi, ekranAdi, ay, ortakKodu, ortakAdi],
   );
   const cipler = ciplerHam.map((c): CipGorunumu => {
     const etiketler: Record<KapsamTuru, string> = {
@@ -152,8 +158,6 @@ export function useNiyetYuzeyi(): NiyetYuzeyiModeli {
     return { tur: c.tur, etiket: etiketler[c.tur], acik: !kapali.has(c.tur) };
   });
 
-  // Ekranın bağlamı (sözleşme C2): rotadaki kayıt, adres süzgeçleri ve ekrandaki kayıtlar.
-  const ekran = useAsistanBaglami();
   const rotaNesnesi = useMemo(
     () => ekran.nesne ?? crmNesnesi(parametreler),
     [ekran.nesne, parametreler],

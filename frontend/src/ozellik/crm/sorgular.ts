@@ -407,27 +407,6 @@ export function useListeHunisiSorgusu(liste: HuniliListe) {
   });
 }
 
-export type GorevGrubuKodu = NonNullable<Sema<'CrmGorevGuncelleme'>['grup']>;
-
-/** Pano kartını bir sütuna bırakır. Görevde neyin değişeceğine sunucu karar verir. */
-export function useGorevGrubaTasi() {
-  const istemci = useQueryClient();
-  return useMutation({
-    mutationFn: async (istek: {
-      kod: string;
-      grup: GorevGrubuKodu;
-      surum: string;
-    }): Promise<Gorev> => {
-      const { data } = await api.PATCH('/crm/gorevler/{kod}', {
-        params: { path: { kod: istek.kod } },
-        body: { grup: istek.grup, surum: istek.surum },
-      });
-      return dolu(data);
-    },
-    onSettled: () => crmYenile(istemci),
-  });
-}
-
 /** Yazma bitince bütün CRM sorgularını yeniler. Hata olsa da yeniler. Böylece eski sürüm kalmaz. */
 export function crmYenile(istemci: QueryClient) {
   return istemci.invalidateQueries({ queryKey: sorguAnahtari.crm() });
@@ -619,36 +598,6 @@ export function useFirsatGuncelle(kod: string) {
       return dolu(data);
     },
     onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmFirsat(kod), yeni),
-    onSettled: () => crmYenile(istemci),
-  });
-}
-
-export function useGorevDurumuDegistir() {
-  const istemci = useQueryClient();
-  return useMutation({
-    mutationFn: async (istek: {
-      kod: string;
-      durum: GorevDurumu;
-      surum: string;
-    }): Promise<Gorev> => {
-      const { data } = await api.PATCH('/crm/gorevler/{kod}', {
-        params: { path: { kod: istek.kod } },
-        body: { durum: istek.durum, surum: istek.surum },
-      });
-      return dolu(data);
-    },
-    onSettled: () => crmYenile(istemci),
-  });
-}
-
-/** Kayda görev ekler. Alanlar görev formunun şemasına uyar. */
-export function useGorevEkle() {
-  const istemci = useQueryClient();
-  return useMutation({
-    mutationFn: async (istek: Sema<'CrmKayitIstegi'>): Promise<Gorev> => {
-      const { data } = await api.POST('/crm/gorevler', { body: istek });
-      return dolu(data);
-    },
     onSettled: () => crmYenile(istemci),
   });
 }
@@ -1027,6 +976,9 @@ export function useEpostaAyarlariSorgusu(etkin = true) {
     retry: false,
   });
 }
+
+/** Ayar kaydının kendi ekranı olan bölümü. Bölümün formu da aynı adı taşır. */
+export type AyarBolumu = Sema<'CrmAyarBolumu'>;
 
 export function useEpostaAyarKaydet() {
   const istemci = useQueryClient();
@@ -1590,6 +1542,33 @@ export function useBildirimleriOku() {
   });
 }
 
+export type BildirimTercihi = Sema<'CrmBildirimTercihi'>;
+export type BildirimTercihleri = Sema<'CrmBildirimTercihleri'>;
+
+/** Kullanıcının kendi bildirim tercihleri. Bütün yollar kapalı başlar. */
+export function useBildirimTercihleriSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmBildirimTercihleri(),
+    queryFn: async ({ signal }): Promise<BildirimTercihleri> => {
+      const { data } = await api.GET('/crm/bildirimler/tercihler', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export function useBildirimTercihleriKaydet() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (govde: Sema<'CrmBildirimTercihGuncelleme'>): Promise<BildirimTercihleri> => {
+      const { data } = await api.PUT('/crm/bildirimler/tercihler', { body: govde });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmBildirimTercihleri(), yeni),
+    // Kayıt başka sekmede değiştiyse güncel tercih yeniden okunur.
+    onError: () => istemci.invalidateQueries({ queryKey: sorguAnahtari.crmBildirimTercihleri() }),
+  });
+}
+
 export type Kullanici = Sema<'CrmKullanici'>;
 export type KullaniciListesi = Sema<'CrmKullaniciListesi'>;
 export type DenetimEylemi = Sema<'CrmDenetimEylemi'>;
@@ -1631,6 +1610,9 @@ export function useKullaniciGuncelle() {
 export interface DenetimSuzgeci {
   eylem: DenetimEylemi | null;
   kullanici: string | null;
+  /** Seçilen günler. Örnek: `2026-11-18`. İkisi de süzgece dahildir. */
+  ilkGun: string | null;
+  sonGun: string | null;
   sayfa: number;
 }
 
@@ -1640,13 +1622,15 @@ export interface DenetimSuzgeci {
  */
 export function useDenetimKaydiSorgusu(suzgec: DenetimSuzgeci) {
   return useQuery({
-    queryKey: sorguAnahtari.crmDenetimKaydi(suzgec.eylem, suzgec.kullanici, suzgec.sayfa),
+    queryKey: sorguAnahtari.crmDenetimKaydi(suzgec),
     queryFn: async ({ signal }): Promise<DenetimListesi> => {
       const { data } = await api.GET('/crm/denetim-kaydi', {
         params: {
           query: {
             ...(suzgec.eylem ? { eylem: suzgec.eylem } : {}),
             ...(suzgec.kullanici ? { kullanici: suzgec.kullanici } : {}),
+            ...(suzgec.ilkGun ? { ilk_gun: suzgec.ilkGun } : {}),
+            ...(suzgec.sonGun ? { son_gun: suzgec.sonGun } : {}),
             sayfa: suzgec.sayfa,
           },
         },
@@ -1791,6 +1775,21 @@ export function useTalepGuncelle() {
 }
 
 /** Müşteriye yanıt ya da iç not yazar. Yanıtı sunucu e-postayla gönderir. */
+/** Sorumlusu olmayan talebi kullanıcıya verir. Başkası önce aldıysa sunucu 409 döner. */
+export function useTalepUstlen(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<TalepAyrintisi> => {
+      const { data } = await api.POST('/crm/destek/talepler/{kod}/ustlen', {
+        params: { path: { kod } },
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTalep(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
 export function useTalepYanitla(kod: string) {
   const istemci = useQueryClient();
   return useMutation({

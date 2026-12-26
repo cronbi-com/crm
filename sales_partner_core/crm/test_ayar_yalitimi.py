@@ -417,8 +417,8 @@ class TestEpostaAyarlariYalitimi(EpostaYalitimTesti):
         self.assertEqual(durum, 200)
         self.assertEqual([yabanci["basarili"], yabanci["adimlar"][1]["durum"]], [False, "kaldi"])
         # Yanıt, olmayan hesabın yanıtıyla aynı cümleyi kurar. Hesabın var olduğu anlaşılmaz.
-        self.assertEqual(yabanci["adimlar"][1]["cumle"], '"Mailgun" adlı e-posta hesabı Frappe’de yok.')
-        self.assertEqual(olmayan["adimlar"][1]["cumle"], '"Olmayan Hesap" adlı e-posta hesabı Frappe’de yok.')
+        self.assertEqual(yabanci["adimlar"][1]["cumle"], '"Mailgun" adlı kayıtlı e-posta hesabı yok.')
+        self.assertEqual(olmayan["adimlar"][1]["cumle"], '"Olmayan Hesap" adlı kayıtlı e-posta hesabı yok.')
         # Gönderim de durur. E-posta birinci projenin hesabından çıkmaz.
         self.ayar_yaz(self.sahip2, eposta_hesabi="Mailgun")
         aday = self.aday_ac(self.ortak2, GIZLI)

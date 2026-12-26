@@ -273,7 +273,7 @@ describe('görev kutusunun anında görünen değeri', () => {
     if (!gorev) throw new Error('Görev yok');
     expect(m.gorevIslemi.tamamMi(gorev)).toBe(false);
     act(() => m.gorevIslemi.degistir(gorev));
-    const surerken = await bekle(kayit, (x) => x.gorevIslemi.bekleyenKod === 'GRV-0002');
+    const surerken = await bekle(kayit, (x) => x.gorevIslemi.bekliyorMu(gorev));
     expect(surerken.gorevIslemi.tamamMi(gorev)).toBe(true);
     birak();
     const sonra = await bekle(kayit, (x) => x.gorevIslemi.hata !== null);

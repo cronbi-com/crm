@@ -399,7 +399,7 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
     await axeDenetle(page);
   });
 
-  test('görevler gruplanır ve tamamlanan görev listeden çıkar', async ({ page }) => {
+  test('görevler gruplanır ve tamamlanan görev yerinde kalır', async ({ page }) => {
     await ac(page, '/crm/gorevler', { rol: 'ortak' });
     await expect(page.getByText('Bugün 3 göreviniz var.')).toBeVisible();
     await expect(page.getByText('2 görev gecikti.')).toBeVisible();
@@ -414,7 +414,9 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
       .click();
     await expect(page.getByText('Görevi tamamladınız.')).toBeVisible();
     await expect(page.getByText('1 görev gecikti.')).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Gecikenler' }).locator('> li')).toHaveCount(1);
+    const gecikenler = page.getByRole('list', { name: 'Gecikenler' });
+    await expect(gecikenler.locator('> li')).toHaveCount(2);
+    await expect(gecikenler.getByRole('button', { name: /^Geri alın: / })).toHaveCount(1);
     await page.getByText('Tamamlanan', { exact: true }).click();
     await expect(page).toHaveURL(/durum=tamamlandi/);
     await expect(page.getByRole('list', { name: 'Tamamlananlar' }).locator('> li')).toHaveCount(2);
@@ -1305,21 +1307,25 @@ test.describe('CRM 320 piksel: e-posta', () => {
     await ac(page, '/crm/ayarlar/eposta', { rol: 'sahip' });
     await expect(page.locator('h1')).toHaveText('E-posta ayarları');
     await expect(page.getByText('E-posta gönderimi hazır.')).toBeVisible();
-    await expect(page.getByText('Mailgun API anahtarı kayıtlı değil.')).toBeVisible();
-    await expect(
-      page.getByText('POST https://api.mailgun.net/v3/mg.ornek.test/messages'),
-    ).toBeVisible();
+    await expect(page.getByText('Mailgun gönderim anahtarı kayıtlı değil.')).toBeVisible();
+    // Bağlantı adresleri kapalı "Teknik bilgi" bölümündedir.
+    const adres = page.getByText('POST https://api.mailgun.net/v3/mg.ornek.test/messages');
+    await expect(adres).toBeHidden();
+    await page.getByRole('button', { name: 'Teknik bilgi' }).click();
+    await expect(adres).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
-    const anahtar = page.getByLabel('Mailgun API anahtarı', { exact: true });
+    const anahtar = page.getByLabel('Mailgun gönderim anahtarı', { exact: true });
     await expect(anahtar).toHaveAttribute('type', 'password');
     await anahtar.fill('key-ornek-gizli-deger');
     await page.getByRole('textbox', { name: 'Mailgun alan adı' }).fill('mg.segika.test');
     await page.getByRole('button', { name: 'Ayarları kaydedin' }).click();
     await expect(page.getByText('Ayarları kaydettiniz.')).toBeVisible();
-    await expect(page.getByText('Mailgun API anahtarı kayıtlı.', { exact: true })).toBeVisible();
-    await expect(page.getByLabel('Mailgun API anahtarı', { exact: true })).toHaveValue('');
+    await expect(
+      page.getByText('Mailgun gönderim anahtarı kayıtlı.', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Mailgun gönderim anahtarı', { exact: true })).toHaveValue('');
     await expect(
       page.getByText('POST https://api.mailgun.net/v3/mg.segika.test/messages'),
     ).toBeVisible();
@@ -2340,7 +2346,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     await expect(
       page.getByText('Hazır yanıt kutuya yazıldı. Göndermeden önce okuyun.'),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Gönderin' }).click();
+    await page.getByRole('button', { name: 'Müşteriye gönderin' }).click();
     await expect(page.getByText('Yanıtı gönderdiniz. Talep yanıtlandı oldu.')).toBeVisible();
     await expect(page.getByText('Sıra müşteride. Müşterinin yanıtı bekleniyor.')).toBeVisible();
     await expect(
@@ -2364,14 +2370,13 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     test.setTimeout(90_000);
     await ac(page, '/crm/destek/TLP-0006', { rol: 'ortak' });
     await page.getByRole('textbox', { name: 'Metin' }).fill('Merhaba.');
-    await page.getByRole('button', { name: 'Gönderin' }).click();
+    await page.getByRole('button', { name: 'Müşteriye gönderin' }).click();
     await expect(
       page.getByText('Kapalı talebe yanıt yazılmaz. Önce talebi yeniden açın.'),
     ).toBeVisible();
-    await page.getByRole('combobox', { name: 'Ne yazıyorsunuz?' }).click();
-    await secenek(page, 'İç not').click();
+    await page.getByRole('tab', { name: 'İç not' }).click();
     await page.getByRole('textbox', { name: 'Metin' }).fill('Müşteri telefonla aradı.');
-    await page.getByRole('button', { name: 'Gönderin' }).click();
+    await page.getByRole('button', { name: 'İç notu kaydedin' }).click();
     await expect(page.getByText('İç notu eklediniz.')).toBeVisible();
     const yazisma = page.getByRole('log', { name: 'Talebin yazışması' });
     await expect(yazisma.getByText('Müşteri telefonla aradı.')).toBeVisible();
@@ -2416,7 +2421,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     await axeDenetle(page);
     await ac(page, '/crm/destek/TLP-0001', { rol: 'muhasebe' });
     await expect(page.getByText('Bu talebi yalnız okuyabilirsiniz.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Gönderin' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Müşteriye gönderin' })).toHaveCount(0);
     await ac(page, '/crm/destek/TLP-0007', { rol: 'ortak' });
     await expect(page.getByText('Bu kayıt bulunamadı.')).toBeVisible();
   });
@@ -3529,7 +3534,10 @@ test.describe('CRM: randevu bağlantısı', () => {
       }
       expect(await anaDugmeSayisi(page)).toBeLessThanOrEqual(1);
       await yerlesimiDenetle(page);
+      // Sabit çubuk bir düğmenin yarısını örterse axe düğmeyi küçük sayar. Tarama uzun ekranda yapılır.
+      await page.setViewportSize({ width: genislik.width, height: 4000 });
       await axeDenetle(page);
+      await page.setViewportSize({ width: genislik.width, height: genislik.height });
       await page.getByRole('button', { name: 'Randevu bağlantısını iptal edin' }).click();
       await expect(page.getByText('Randevu bağlantısını iptal ettiniz.')).toBeVisible();
       await expect(bolum).toHaveCount(0);
@@ -3815,28 +3823,22 @@ test.describe('CRM 320 piksel: görev görünümleri', () => {
 });
 
 test.describe('CRM masaüstü: görev görünümleri', () => {
-  test('pano bırakmasında yalnız sunucunun izin verdiği değişiklik olur', async ({ page }) => {
+  test('pano bırakması görevin gününü ya da durumunu değiştirir', async ({ page }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/gorevler?gorunum=pano', { rol: 'ortak', genislik: MASAUSTU });
     await expect(
-      page.getByText(
-        'Görevi tamamlamak için kartı “Tamamlandı” sütununa sürükleyip bırakabilirsiniz.',
-      ),
+      page.getByText('Kartı başka sütuna bırakınca görevin günü ya da durumu değişir.'),
     ).toBeVisible();
     const gecikmis = page.locator('section[data-asama="gecikti"] li[data-kod]');
     await expect(gecikmis).toHaveCount(2);
     // Kart sütunun başlığına bırakılır. Böylece sürükleme sırasında sayfa kaymaz.
     const birak = { targetPosition: { x: 60, y: 24 } };
     await gecikmis.first().dragTo(page.locator('section[data-asama="sonra"]'), birak);
-    await expect(
-      page.getByText(
-        'Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz.',
-      ),
-    ).toBeVisible();
-    await expect(gecikmis).toHaveCount(2);
+    await expect(page.getByText('Görevin yeni günü 19 Kasım 2026 Perşembe.')).toBeVisible();
+    await expect(gecikmis).toHaveCount(1);
     await gecikmis.first().dragTo(page.locator('section[data-asama="tamamlandi"]'), birak);
     await expect(page.getByText('Görevi tamamladınız.')).toBeVisible();
-    await expect(gecikmis).toHaveCount(1);
+    await expect(gecikmis).toHaveCount(0);
     await expect(page.locator('section[data-asama="tamamlandi"] li[data-kod]')).toHaveCount(2);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
@@ -4386,9 +4388,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
     await ac(page, '/crm/ayarlar/baglantilar', { rol: 'sahip' });
     await expect(page.getByRole('heading', { name: 'Yönetici kurulumu' })).toBeVisible();
     await expect(
-      page.getByText(
-        'Kurulum sunucunun kendi ayar sayfasında yapılır. Bu ekran yalnız durumu gösterir.',
-      ),
+      page.getByText('Kurulumu sistem yöneticisi yapar. Bu ekran yalnız durumu gösterir.'),
     ).toBeVisible();
     const kurulum = page.getByRole('list', { name: 'Kurulum durumu' }).locator('> li');
     await expect(kurulum).toHaveCount(6);

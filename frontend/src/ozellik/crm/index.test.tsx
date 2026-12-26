@@ -57,7 +57,11 @@ describe('CRM girişi ve izinler', () => {
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     birak();
     expect(await screen.findByRole('heading', { level: 1, name: 'Görevlerim' })).toBeVisible();
-    expect(await screen.findByText('Görevi bitirince kutuyu işaretleyin.')).toBeVisible();
+    expect(
+      await screen.findByText(
+        'Görevi bitirince kutuyu işaretleyin. Yanlış işaretlediyseniz işareti kaldırın.',
+      ),
+    ).toBeVisible();
   });
 
   it('muhasebe görevleri kutusuz görür ve nedenini okur', async () => {
@@ -66,7 +70,11 @@ describe('CRM girişi ve izinler', () => {
       await screen.findByText('Görevleri yalnız görebilirsiniz. Görevi tamamlayamazsınız.'),
     ).toBeVisible();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(screen.queryByText('Görevi bitirince kutuyu işaretleyin.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        'Görevi bitirince kutuyu işaretleyin. Yanlış işaretlediyseniz işareti kaldırın.',
+      ),
+    ).not.toBeInTheDocument();
   });
 
   it('izinler okunamazsa sayfa yine açılır ve yazma kutuları gizli kalır', async () => {

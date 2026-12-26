@@ -20,7 +20,7 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import baglanti, durum_gruplari, eposta_sonucu, teklif_karari
+from sales_partner_core.crm import baglanti, durum_gruplari, eposta_sonucu, gorev_islemleri, teklif_karari
 from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
@@ -330,9 +330,6 @@ def kurum_satiri(d: Depo, k: dict) -> dict:
 def kayit_adi(d: Depo, tur: str, kod: str) -> str:
     kayit = d.bul(tur, kod)
     return kayit["ad"] if kayit else ""
-
-
-GOREV_GRUPLARI = ("gecikti", "bugun", "sonra", "tamamlandi")
 
 
 def gorev_grubu(d: Depo, g: dict) -> str:
@@ -1554,49 +1551,25 @@ def gorev_guncelle(b: Baglam, kod: str, govde) -> dict:
     g = next((x for x in d.gorevler if x["kod"] == kod), None)
     if not g:
         raise kayit_yok()
-    durum = govde.get("durum")
-    grup = govde.get("grup")
-    if grup is not None:
-        # Pano kartı bırakılınca `grup` gelir. Ne olacağına sunucu karar verir.
-        if not isinstance(grup, str) or grup not in GOREV_GRUPLARI:
-            raise ApiHatasi(400, "grup-gecersiz", "Sütun gecikti, bugun, sonra ya da tamamlandi olmalı.")
-        if grup == "tamamlandi":
-            durum = "tamamlandi"
-        elif g["durum"] == "tamamlandi":
-            durum = "acik"
-        elif grup != gorev_grubu(d, g):
-            raise ApiHatasi(
-                409,
-                "gun-degismez",
-                "Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz.",
-            )
-        else:
-            durum = g["durum"]
-    if not isinstance(durum, str) or durum not in GOREV_DURUMLARI:
-        raise ApiHatasi(400, "durum-gecersiz", "Durum acik ya da tamamlandi olmalı.")
+    istek = gorev_islemleri.istegi_oku(d, g, govde, gorev_grubu(d, g))
     bagli = d.bul(g["kayit_turu"], g["kayit_kodu"])
     belge = kilitli_belge(
         "CRM Task", g["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(bagli["_sahip"] if bagli else None)
     )
-    if durum != g["durum"]:
-        belge.status = "Done" if durum == "tamamlandi" else "Todo"
-        # Sunucu tamamlanma gününü saklar. Yeniden açılan görevde gün silinir.
-        belge.sp_tamamlanma = d.bugun if durum == "tamamlandi" else None
-        belge.save()
-        yapilan = "tamamladı" if durum == "tamamlandi" else "yeniden açtı"
+    for yapilan in gorev_islemleri.uygula(d, g, belge, istek):
         denetim_yaz(
             b,
             "kayit-degisikligi",
-            f"“{g['baslik']}” görevini {yapilan}.",
+            f"“{g['baslik']}” {yapilan}",
             {"kod": g["kayit_kodu"], "ad": bagli["ad"] if bagli else ""},
         )
-        if durum == "tamamlandi":
-            from sales_partner_core.crm import bildirim
-
-            # Tamamlanan görevin hatırlatması okundu olur.
-            bildirim.gorev_hatirlatmasini_kapat(g["kod"])
     d = Depo(b)
-    return gorev_satiri(d, next(x for x in d.gorevler if x["kod"] == kod))
+    yeni = next(x for x in d.gorevler if x["kod"] == kod)
+    return {
+        **gorev_satiri(d, yeni),
+        "siradaki_onerilir": yeni["durum"] == "tamamlandi"
+        and gorev_islemleri.siradaki_onerilir(d, yeni["kayit_turu"], yeni["kayit_kodu"]),
+    }
 
 
 def gorusme_ekle(b: Baglam, govde) -> dict:

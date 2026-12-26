@@ -42,7 +42,7 @@ async function ayarYaz(degisiklik: Record<string, string>) {
 
 const GIRILMEDI = 'Bu e-posta adresi henüz girilmedi. Adresi işletme sahibi girer.';
 const GIRILMEDI_SAHIP =
-  'Bu e-posta adresi henüz girilmedi. Adresi “E-posta ayarları” ekranında girin.';
+  'Bu e-posta adresi henüz girilmedi. Adresi “Yardım ekranındaki kişiler” ekranında girin.';
 const ISTOC = [
   ['muhasebe', 'Elif Aksoy', 'muhasebe@ornek.test', true, 'Bu konuya Elif Aksoy bakar.'],
   ['operasyon', 'Kerem Polat', 'operasyon@ornek.test', true, 'Bu konuya Kerem Polat bakar.'],
