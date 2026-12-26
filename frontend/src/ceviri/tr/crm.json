@@ -244,13 +244,13 @@
     "suzgec": {
       "baslik": "Adayları süzün",
       "durumEtiketi": "Adayın durumu",
-      "araEtiketi": "Ad ya da kurum yazın"
+      "araEtiketi": "Ad, telefon, e-posta ya da kod yazın"
     },
     "liste": {
       "baslik": "Adaylar",
       "aramaSonucu": "“{{ara}}” için {{sayi}} aday bulundu.",
       "aramadaYok": "Bu arama için aday yok.",
-      "aramadaYokAciklama": "Başka bir ad ya da kurum yazın."
+      "aramadaYokAciklama": "Başka bir ad, telefon, e-posta ya da kayıt kodu yazın."
     },
     "bos": {
       "baslik": "Henüz adayınız yok.",
@@ -447,7 +447,16 @@
       "adimlar": "Görev hunisinin adımları",
       "bilgi": "Huni açık ve tamamlanan bütün görevleri sayar. Günü gelmeyen görev yalnız ilk adımda sayılır."
     },
-    "aciklama": "Görevi bitirince kutuyu işaretleyin."
+    "aciklama": "Görevi bitirince kutuyu işaretleyin.",
+    "suzgec": {
+      "baslik": "Görevleri süzün",
+      "araEtiketi": "Görev, ad, telefon ya da kod yazın"
+    },
+    "liste": {
+      "aramaSonucu": "“{{ara}}” için {{sayi}} görev bulundu.",
+      "aramadaYok": "Bu arama için görev yok.",
+      "aramadaYokAciklama": "Başka bir görev, ad, telefon ya da kayıt kodu yazın."
+    }
   },
   "notlar": {
     "baslik": "Notlar",
@@ -507,6 +516,15 @@
       "baslik": "Fırsat nedir?",
       "tanim": "Fırsat, tutarı belli olan satış görüşmesidir.",
       "asamalar": "Fırsat ilk aşamadan son aşamaya doğru ilerler."
+    },
+    "suzgec": {
+      "baslik": "Fırsatları süzün",
+      "araEtiketi": "Ad, telefon, e-posta ya da kod yazın"
+    },
+    "liste": {
+      "aramaSonucu": "“{{ara}}” için {{sayi}} fırsat bulundu.",
+      "aramadaYok": "Bu arama için fırsat yok.",
+      "aramadaYokAciklama": "Başka bir ad, telefon, e-posta ya da kayıt kodu yazın."
     }
   },
   "firsat": {
@@ -557,13 +575,13 @@
   "kisiler": {
     "suzgec": {
       "baslik": "Kişileri süzün",
-      "araEtiketi": "Ad ya da kurum yazın"
+      "araEtiketi": "Ad, telefon, e-posta ya da kod yazın"
     },
     "liste": {
       "baslik": "Kişiler",
       "aramaSonucu": "“{{ara}}” için {{sayi}} kişi bulundu.",
       "aramadaYok": "Bu arama için kişi yok.",
-      "aramadaYokAciklama": "Başka bir ad ya da kurum yazın."
+      "aramadaYokAciklama": "Başka bir ad, telefon, e-posta ya da kayıt kodu yazın."
     },
     "kart": {
       "gorev": "{{kurum}} adlı kurumda {{unvan}} olarak çalışıyor.",
@@ -639,13 +657,13 @@
   "kurumlar": {
     "suzgec": {
       "baslik": "Kurumları süzün",
-      "araEtiketi": "Kurum adı ya da şehir yazın"
+      "araEtiketi": "Kurum adı, şehir ya da kod yazın"
     },
     "liste": {
       "baslik": "Kurumlar",
       "aramaSonucu": "“{{ara}}” için {{sayi}} kurum bulundu.",
       "aramadaYok": "Bu arama için kurum yok.",
-      "aramadaYokAciklama": "Başka bir kurum adı ya da şehir yazın."
+      "aramadaYokAciklama": "Başka bir kurum adı, şehir ya da kayıt kodu yazın."
     },
     "kart": {
       "kisi": "Bu kurumda {{sayi}} kişi kayıtlı.",

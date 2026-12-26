@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
@@ -97,6 +98,14 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
     );
   } else if (model.filtredeYok && !kendiVerisiVar) {
     govde = <FiltreBos denetim={model.denetim} />;
+  } else if (model.aramadaYok && !kendiVerisiVar) {
+    govde = (
+      <BosDurum
+        baslik={t('crm:gorevler.liste.aramadaYok')}
+        aciklama={t('crm:gorevler.liste.aramadaYokAciklama')}
+        eylem={<IkincilDugme onClick={model.temizle}>{t('crm:suzgec.temizle')}</IkincilDugme>}
+      />
+    );
   } else if (model.bos && !kendiVerisiVar) {
     govde =
       model.secim === 'acik' ? (
@@ -172,6 +181,25 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
               { value: 'tamamlandi', label: t('crm:gorevler.secim.tamamlandi') },
             ]}
           />
+        ) : null
+      }
+      suzgec={
+        secimGorunur
+          ? {
+              baslik: t('crm:gorevler.suzgec.baslik'),
+              araEtiketi: t('crm:gorevler.suzgec.araEtiketi'),
+              ara: model.ara,
+              aramaYap: model.aramaYap,
+              secili: Boolean(model.ara),
+              temizle: model.temizle,
+            }
+          : null
+      }
+      sonuc={
+        model.aramaSonucu && !model.aramadaYok && !kendiVerisiVar ? (
+          <p className={stiller.cumle} aria-live="polite">
+            {model.aramaSonucu}
+          </p>
         ) : null
       }
       isler={secimGorunur ? listeIsleri(t, model.denetim, gorunum.secili) : []}

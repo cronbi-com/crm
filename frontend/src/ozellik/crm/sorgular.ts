@@ -78,11 +78,13 @@ export interface ListeSuzgeciSorgusu {
   kosul?: string;
   /** Alan adları. Başındaki tire büyükten küçüğe demektir. Örnek: `-tutar,ad`. */
   sirala?: string;
+  /** Arama kutusunun metni: ad, telefon, e-posta ya da kayıt kodu. */
+  ara?: string;
 }
 
 /** Filtre yoksa anahtar eskisiyle aynıdır. Filtre değişince liste yeniden istenir. */
-const suzgecAnahtari = ({ kosul, sirala }: ListeSuzgeciSorgusu = {}) =>
-  kosul || sirala ? [{ kosul, sirala }] : [];
+const suzgecAnahtari = ({ kosul, sirala, ara }: ListeSuzgeciSorgusu = {}) =>
+  kosul || sirala || ara ? [{ kosul, sirala, ara }] : [];
 
 /** Listenin süzülen, sıralanan ve sütun olan alanları. Seçenekleri sunucu verir. */
 export function useListeAlanlariSorgusu(liste: Sema<'CrmListeAdi'>) {
@@ -1560,12 +1562,12 @@ export type AdayHunisi = Sema<'CrmAdayHunisi'>;
 export type SayimTablosu = Sema<'CrmSayimTablosu'>;
 
 /** Panonun sütunları. Gruplamayı ve sayıları sunucu yapar. */
-export function useGruplarSorgusu(liste: GrupluListe, kosul?: string) {
+export function useGruplarSorgusu(liste: GrupluListe, kosul?: string, ara?: string) {
   return useQuery({
-    queryKey: [...sorguAnahtari.crmGruplar(liste), ...suzgecAnahtari({ kosul })],
+    queryKey: [...sorguAnahtari.crmGruplar(liste), ...suzgecAnahtari({ kosul, ara })],
     queryFn: async ({ signal }): Promise<GrupListesi> => {
       const { data } = await api.GET('/crm/gruplar', {
-        params: { query: { liste, ...(kosul ? { kosul } : {}) } },
+        params: { query: { liste, ...(kosul ? { kosul } : {}), ...(ara ? { ara } : {}) } },
         signal,
       });
       return dolu(data);

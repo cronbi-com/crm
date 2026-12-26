@@ -604,8 +604,8 @@ function sayim(b: Baglam, liste: string): Sema<'CrmSayimTablosu'> | null {
 }
 
 /** Kullanıcının gördüğü bütün satırlar. Talep listesi destek dosyasından gelir. */
-const butunSatirlar = (b: Baglam, liste: ListeAdi): { kod: string }[] =>
-  liste === 'talep' ? talepSatirlari(b) : listeSatirlari(b, liste);
+const butunSatirlar = (b: Baglam, liste: ListeAdi, ara = ''): { kod: string }[] =>
+  liste === 'talep' ? talepSatirlari(b) : listeSatirlari(b, liste, ara);
 
 /** Koşullu filtreden önce ekranda olan satırlar: durum, kapsam, öncelik ve arama uygulanmıştır. */
 function listedekiSatirlar(b: Baglam, liste: ListeAdi, sorgu: URLSearchParams) {
@@ -613,7 +613,7 @@ function listedekiSatirlar(b: Baglam, liste: ListeAdi, sorgu: URLSearchParams) {
   const adim = sorgu.get('adim');
   const ara = aramaOku(sorgu);
   const ben = kullaniciKimligi(b);
-  return butunSatirlar(b, liste).filter((satir) => {
+  return butunSatirlar(b, liste, ara).filter((satir) => {
     const s = satir as Record<string, unknown>;
     const metin = (ad: string) => (typeof s[ad] === 'string' ? s[ad] : null);
     const kapsamda =
@@ -626,19 +626,10 @@ function listedekiSatirlar(b: Baglam, liste: ListeAdi, sorgu: URLSearchParams) {
       (durum === null || !('durum' in s) || s.durum === durum) &&
       (adim === null || !('adim' in s) || s.adim === adim) &&
       (oncelik === null || !('oncelik' in s) || s.oncelik === oncelik) &&
-      aramayaUyar(ara, ...ARANAN_ALANLAR[liste].map(metin))
+      (liste !== 'talep' || aramayaUyar(ara, metin('konu'), metin('musteri_adi'), metin('kod')))
     );
   });
 }
-const ARANAN_ALANLAR: Record<ListeAdi, readonly string[]> = {
-  aday: ['ad', 'kurum_adi'],
-  firsat: ['ad', 'kurum_adi'],
-  kisi: ['ad', 'kurum_adi'],
-  kurum: ['ad', 'sehir'],
-  gorev: ['baslik', 'kayit_adi'],
-  talep: ['konu', 'musteri_adi', 'kod'],
-};
-
 const LISTE_GECERSIZ = () =>
   hata(400, 'liste-gecersiz', 'Liste listedeki değerlerden biri olmalı.');
 
@@ -650,11 +641,12 @@ export const crmGorunumIsleyicileri: HttpHandler[] = [
     const liste = sorgu.get('liste') ?? '';
     const sonuc = gruplar(b, liste);
     if (!sonuc || !listeAdiMi(liste)) return LISTE_GECERSIZ();
-    if (!sorgu.get('kosul')) return yanit(sonuc);
-    const suzulen = suz(liste, sorgu, butunSatirlar(b, liste));
+    const ara = aramaOku(sorgu);
+    if (!sorgu.get('kosul') && !ara) return yanit(sonuc);
+    const suzulen = suz(liste, sorgu, butunSatirlar(b, liste, ara));
     if (suzulen instanceof HttpResponse) return suzulen;
     const uyanlar = new Set(suzulen.map((s) => s.kod));
-    // Filtreyle boşalan kurum ve şehir sütunu panodan çıkar. Durum ve gün sütunları kalır.
+    // Filtreyle ya da aramayla boşalan kurum ve şehir sütunu panodan çıkar. Durum ve gün sütunları kalır.
     const gruplarSuzulu = sonuc.gruplar
       .map((g) => {
         const kodlar = g.kayit_kodlari.filter((kod) => uyanlar.has(kod));

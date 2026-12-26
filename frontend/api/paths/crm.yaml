@@ -132,7 +132,7 @@ adaylar:
         in: query
         required: false
         description: >-
-          Adayın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+          Adayın adında, kurum adında, e-postasında, telefonunda ve kodunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır.
         schema:
           type: string
           maxLength: 80
@@ -280,13 +280,13 @@ firsatlar:
     description: >-
       Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar.
       `sayfa` verilirse yalnız o sayfanın fırsatları gelir.
-      Aşamalar ve özet sayfaya ve aramaya bağlı değildir.
+      Aşama sayıları aramaya ve filtreye uyan fırsatları sayar. Özet sayfaya ve aramaya bağlı değildir.
     parameters:
       - name: ara
         in: query
         required: false
         description: >-
-          Fırsatın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+          Fırsatın adında, kurum adında, kodunda ve kişisinin adında, e-postasında ve telefonunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır.
         schema:
           type: string
           maxLength: 80
@@ -434,7 +434,7 @@ kisiler:
         in: query
         required: false
         description: >-
-          Kişinin adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+          Kişinin adında, kurum adında, e-postasında, telefonunda ve kodunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır.
         schema:
           type: string
           maxLength: 80
@@ -550,7 +550,7 @@ kurumlar:
         in: query
         required: false
         description: >-
-          Kurumun adında ve şehrinde aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+          Kurumun adında, şehrinde ve kodunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır.
         schema:
           type: string
           maxLength: 80
@@ -677,7 +677,7 @@ gorevler:
         in: query
         required: false
         description: >-
-          Görevin başlığında ve bağlı kaydın adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir.
+          Görevin başlığında, kodunda ve bağlı kaydın adında, kodunda, e-postasında ve telefonunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır.
         schema:
           type: string
           maxLength: 80

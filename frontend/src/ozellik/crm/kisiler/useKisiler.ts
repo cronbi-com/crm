@@ -1,8 +1,7 @@
 /**
  * Kişi listesinin ve kişi sayfasının ViewModel kancaları.
- * Arama adreste durur. Ad ve kurum araması yalnız gösterim işidir. Sayılar sunucudan gelir.
+ * Arama adreste durur. Aramayı sunucu yapar. Sayılar sunucudan gelir.
  */
-import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,8 +10,6 @@ import { useOturum } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
 import { firsatKarti } from '../firsatlar/useFirsatPanosu';
 import {
-  alanlardaVarMi,
-  aramaMetni,
   epostaBaglantisi,
   gecerliKodMu,
   hataMesaji,
@@ -20,7 +17,7 @@ import {
   telefonBaglantisi,
 } from '../ortak/model';
 import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
-import { listeyiKoru } from '../ortak/useGorunum';
+import { useListeAramasi } from '../ortak/useListeAramasi';
 import { useNotIslemi } from '../ortak/useGorevIslemi';
 import {
   useKisiGuncelle,
@@ -71,32 +68,12 @@ export function firsatKartlari(firsatlar: readonly Firsat[]) {
 
 export function useKisiListesi() {
   const { t } = useTranslation();
-  const arama: Record<string, unknown> = useSearch({ strict: false });
-  const gezin = useNavigate();
-  const ara = aramaMetni(arama.ara);
+  const { ara, sorgu: aramaSorgusu, aramaYap, temizle } = useListeAramasi(LISTE_ADRESI);
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
-  const denetim = useListeDenetimi('kisi', LISTE_ADRESI, ara ? { ara } : {});
-  const sorgu = useKisilerSorgusu(oturum !== null, denetim.sorgu);
+  const denetim = useListeDenetimi('kisi', LISTE_ADRESI, aramaSorgusu);
+  const sorgu = useKisilerSorgusu(oturum !== null, { ...denetim.sorgu, ...aramaSorgusu });
   const butun = useMemo(() => sorgu.data ?? [], [sorgu.data]);
-  const kartlar = useMemo(
-    () =>
-      butun
-        .filter((kisi) => alanlardaVarMi(ara, kisi.ad, kisi.kurum_adi))
-        .map((kisi) => kisiKarti(t, kisi)),
-    [butun, ara, t],
-  );
-
-  /** Görünüm ve sıralama adreste kalır. Temizleme filtreyi de siler. */
-  function yaz(yeni: string | undefined, filtreyiSil = false) {
-    const metin = aramaMetni(yeni);
-    void gezin({
-      to: LISTE_ADRESI,
-      search: {
-        ...(metin ? { ara: metin } : {}),
-        ...listeyiKoru(filtreyiSil ? { ...arama, filtre: undefined } : arama),
-      },
-    });
-  }
+  const kartlar = useMemo(() => butun.map((kisi) => kisiKarti(t, kisi)), [butun, t]);
 
   const hata = sorgu.error;
   const yetkiYok = hata instanceof ApiHatasi && hata.durum === 403;
@@ -112,21 +89,21 @@ export function useKisiListesi() {
     yenileniyor: sorgu.isPlaceholderData,
     toplam: listeHazir ? kartlar.length : null,
     filtreHatasi: denetim.filtreHatasiMi(hata),
-    filtredeYok: listeHazir && denetim.kosul !== null && butun.length === 0,
+    filtredeYok: listeHazir && denetim.kosul !== null && !ara && butun.length === 0,
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
     tekrarDene: () => void sorgu.refetch(),
     ara,
-    bos: listeHazir && butun.length === 0 && denetim.kosul === null,
+    bos: listeHazir && butun.length === 0 && denetim.kosul === null && !ara,
     aramaSonucu:
       yuklendi && ara
         ? t('crm:kisiler.liste.aramaSonucu', { ara, sayi: sayi(kartlar.length) })
         : null,
-    aramadaYok: listeHazir && butun.length > 0 && kartlar.length === 0,
+    aramadaYok: listeHazir && butun.length === 0 && Boolean(ara),
     kartlar,
-    aramaYap: (metin: string) => yaz(metin),
-    temizle: () => yaz(undefined, true),
+    aramaYap,
+    temizle,
   };
 }
 

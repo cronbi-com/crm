@@ -361,7 +361,7 @@ describe('CRM örnek API: sayfa ve süzgeç birlikte', () => {
     expect(kurumlar?.kurumlar.every((k) => k.sehir === 'Bursa' || /bursa/i.test(k.ad))).toBe(true);
   });
 
-  it('fırsat araması adda ve kurum adında yapılır. Aşamalar ve özet aramaya bağlı değildir', async () => {
+  it('fırsat araması adda ve kurum adında yapılır. Aşama sayıları aramaya uyar, özet uymaz', async () => {
     const hepsi = (await api.GET('/crm/firsatlar')).data;
     const bulunan = (
       await api.GET('/crm/firsatlar', { params: { query: { ara: 'demirtaş', sayfa: 1 } } })
@@ -370,7 +370,12 @@ describe('CRM örnek API: sayfa ve süzgeç birlikte', () => {
     expect(
       bulunan?.firsatlar.every((f) => /demirtaş/i.test(f.ad) || /demirtaş/i.test(f.kurum_adi)),
     ).toBe(true);
-    expect(bulunan?.asamalar).toEqual(hepsi?.asamalar);
+    expect(bulunan?.asamalar.map((a) => [a.kod, a.firsat_sayisi])).toEqual(
+      hepsi?.asamalar.map((a) => [
+        a.kod,
+        bulunan?.firsatlar.filter((f) => f.asama === a.kod).length,
+      ]),
+    );
     expect(bulunan?.ozet).toEqual(hepsi?.ozet);
   });
 

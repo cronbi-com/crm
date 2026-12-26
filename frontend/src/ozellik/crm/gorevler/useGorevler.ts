@@ -15,6 +15,7 @@ import { hataMesaji } from '../ortak/model';
 import { useGorevIslemi } from '../ortak/useGorevIslemi';
 import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
 import { listeyiKoru } from '../ortak/useGorunum';
+import { useListeAramasi } from '../ortak/useListeAramasi';
 import { useGorevlerSorgusu, type Gorev, type GorevDurumu, type IsZamani } from '../sorgular';
 
 const ADRES = '/crm/gorevler';
@@ -81,8 +82,12 @@ export function useGorevler() {
   const secim = secimOku(arama.durum);
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
   const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
-  const denetim = useListeDenetimi('gorev', ADRES, { durum: secim });
-  const sorgu = useGorevlerSorgusu(secim, oturum !== null, denetim.sorgu);
+  const secimSorgusu: { durum?: string } = secim === 'tamamlandi' ? { durum: secim } : {};
+  const aramasi = useListeAramasi(ADRES, secimSorgusu);
+  const { ara } = aramasi;
+  const denetim = useListeDenetimi('gorev', ADRES, { durum: secim, ...aramasi.sorgu });
+  const suzgec = { ...denetim.sorgu, ...aramasi.sorgu };
+  const sorgu = useGorevlerSorgusu(secim, oturum !== null, suzgec);
   const islem = useGorevIslemi();
   const gorevler = useMemo(() => sorgu.data?.gorevler ?? [], [sorgu.data]);
 
@@ -100,7 +105,17 @@ export function useGorevler() {
     yenileniyor: sorgu.isPlaceholderData,
     toplam: listeHazir ? gorevler.length : null,
     filtreHatasi: denetim.filtreHatasiMi(hata),
-    filtredeYok: listeHazir && gorevler.length === 0 && denetim.kosul !== null,
+    filtredeYok: listeHazir && gorevler.length === 0 && denetim.kosul !== null && !ara,
+    ara,
+    /** Panonun kendi isteği de aynı filtreyle ve aramayla gider. */
+    suzgec,
+    aramaYap: aramasi.aramaYap,
+    temizle: aramasi.temizle,
+    aramaSonucu:
+      listeHazir && ara
+        ? t('crm:gorevler.liste.aramaSonucu', { ara, sayi: sayi(gorevler.length) })
+        : null,
+    aramadaYok: listeHazir && gorevler.length === 0 && Boolean(ara),
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
@@ -110,15 +125,16 @@ export function useGorevler() {
     secimDegistir: (deger: string) =>
       void gezin({
         to: ADRES,
-        // Seçim değişirken görünüm, filtre ve sıralama adreste kalır.
+        // Seçim değişirken arama, görünüm, filtre ve sıralama adreste kalır.
         search: {
+          ...aramasi.sorgu,
           ...listeyiKoru(arama),
           ...(deger === 'tamamlandi' ? { durum: 'tamamlandi' } : {}),
         },
       }),
     ozetBasligi: personel ? t('crm:gorevler.ozet.projeBaslik') : t('crm:gorevler.ozet.baslik'),
     ozet: yuklendi && ozet ? gorevOzeti(t, ozet, personel) : [],
-    bos: listeHazir && gorevler.length === 0 && denetim.kosul === null,
+    bos: listeHazir && gorevler.length === 0 && denetim.kosul === null && !ara,
     /** Görevler, sunucunun sırasıyla. */
     gorevler,
     gruplar: useMemo(() => gruplar(t, gorevler, secim), [t, gorevler, secim]),

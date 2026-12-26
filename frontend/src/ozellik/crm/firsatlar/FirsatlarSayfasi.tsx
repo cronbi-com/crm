@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { DisaAktar } from '../ortak/DisaAktar';
 import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
@@ -58,7 +59,7 @@ function Gorunumun({ gorunum, model }: { gorunum: Gorunum; model: FirsatPanosuMo
  * pano, tablo, liste ve ayrıntı, huni, özet tablo, takvim ve zaman çizelgesi.
  * Görünüm adreste durur. Böylece adres paylaşılır ve geri tuşu önceki görünümü getirir.
  *
- * Görünüm araç satırındaki seçim kutusuyla seçilir. Telefonda da kutu aynı satırdadır.
+ * Arama kutusu araç satırındadır. Telefonda görünüm seçimi ayar düğmesinin altında açılır.
  */
 export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
@@ -74,7 +75,10 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
     const yeni = gorunumOku(secilen);
     void gezin({
       to: '/crm/firsatlar',
-      search: listeyiKoru({ ...arama, gorunum: yeni === 'pano' ? undefined : yeni }),
+      search: {
+        ...(model.ara ? { ara: model.ara } : {}),
+        ...listeyiKoru({ ...arama, gorunum: yeni === 'pano' ? undefined : yeni }),
+      },
     });
   }
 
@@ -101,8 +105,17 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
     );
   }
   const hazir = govde === null;
-  if (hazir && model.filtredeYok && filtreUygulanirMi(gorunum)) {
-    govde = <FiltreBos denetim={model.denetim} />;
+  if (hazir && filtreUygulanirMi(gorunum)) {
+    if (model.filtredeYok) govde = <FiltreBos denetim={model.denetim} />;
+    else if (model.aramadaYok) {
+      govde = (
+        <BosDurum
+          baslik={t('crm:firsatlar.liste.aramadaYok')}
+          aciklama={t('crm:firsatlar.liste.aramadaYokAciklama')}
+          eylem={<IkincilDugme onClick={model.temizle}>{t('crm:suzgec.temizle')}</IkincilDugme>}
+        />
+      );
+    }
   }
   const ozetVar = hazir && model.ozet.cumleler.length > 0;
 
@@ -145,6 +158,25 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
           : null
       }
       bilgi={listeAcik ? <IzinBilgisi izin={izin} tur="liste" /> : null}
+      suzgec={
+        hazir
+          ? {
+              baslik: t('crm:firsatlar.suzgec.baslik'),
+              araEtiketi: t('crm:firsatlar.suzgec.araEtiketi'),
+              ara: model.ara,
+              aramaYap: model.aramaYap,
+              secili: Boolean(model.ara),
+              temizle: model.temizle,
+            }
+          : null
+      }
+      sonuc={
+        model.aramaSonucu && !model.aramadaYok && filtreUygulanirMi(gorunum) ? (
+          <p className={stiller.cumle} aria-live="polite">
+            {model.aramaSonucu}
+          </p>
+        ) : null
+      }
       isler={hazir ? listeIsleri(t, model.denetim, gorunum) : []}
       etkinFiltre={
         hazir ? (
@@ -171,7 +203,12 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
               {
                 kod: 'dosya',
                 etiket: t('crm:duzen.dosyaAktar'),
-                icerik: <DisaAktar tur="firsat" ekrandaki={model.denetim.sorgu} />,
+                icerik: (
+                  <DisaAktar
+                    tur="firsat"
+                    ekrandaki={{ ...model.denetim.sorgu, ...(model.ara ? { ara: model.ara } : {}) }}
+                  />
+                ),
               },
             ]
           : []

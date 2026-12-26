@@ -77,6 +77,59 @@ def aramaya_uyar(aranan: str, *alanlar) -> bool:
     return any(aranan in kucuk(alan) for alan in alanlar if alan)
 
 
+# Liste -> aranan alanlar. `kod` ve `telefon` alanlarının kendi eşleme kuralı vardır: `satir_uyar`.
+# Fırsatın kişisi ve görevin bağlı kaydı satırda yoktur. O alanları `liste_sayfalari.arama_ekleri` ekler.
+ARANAN_ALANLAR = {
+    "aday": ("ad", "kurum_adi", "eposta"),
+    "firsat": ("ad", "kurum_adi", "kisi_adi", "iletisim_epostasi"),
+    "kisi": ("ad", "kurum_adi", "eposta"),
+    "kurum": ("ad", "sehir"),
+    "gorev": ("baslik", "kayit_adi", "iletisim_epostasi"),
+}
+KOD_ALANLARI = ("kod", "kayit_kodu")
+TELEFON_ALANLARI = ("telefon", "iletisim_telefonu")
+# Daha kısa metin kodda ve telefonda aranmaz. Yoksa "a" araması bütün `ADY` kodlarını bulurdu.
+EN_KISA_KOD = 3
+_TELEFON_YAZISI = re.compile(r"[0-9\s()+./-]+")
+
+
+def telefon_rakamlari(metin) -> str:
+    """Telefonun ülke kodu ve baştaki sıfır olmadan rakamları. "+90 (532) 111 22 33" ile "05321112233" aynı sonucu verir."""
+    metin = str(metin or "").strip()
+    rakamlar = "".join(harf for harf in metin if "0" <= harf <= "9")
+    ulkeli = metin.startswith("+")
+    if rakamlar.startswith("00"):
+        rakamlar, ulkeli = rakamlar[2:], True
+    if rakamlar.startswith("90") and (ulkeli or len(rakamlar) == 12):
+        return rakamlar[2:]
+    return rakamlar[1:] if rakamlar.startswith("0") else rakamlar
+
+
+def telefon_uyar(aranan: str, telefon) -> bool:
+    """Yazılan rakamlar telefonda geçiyor mu? Boşluk, ayraç, baştaki sıfır ve ülke kodu farkı önemsizdir."""
+    if not telefon or not _TELEFON_YAZISI.fullmatch(aranan):
+        return False
+    rakamlar = telefon_rakamlari(aranan)
+    return len(rakamlar) >= EN_KISA_KOD and rakamlar in telefon_rakamlari(telefon)
+
+
+def kod_uyar(aranan: str, kod) -> bool:
+    """Yazılan metin kayıt kodunun içinde geçiyor mu? Metinde rakam olmalıdır. Örnek: `ady-0003` ya da `0003`."""
+    if not kod or len(aranan) < EN_KISA_KOD or not any("0" <= harf <= "9" for harf in aranan):
+        return False
+    # Kodlar Latin harflidir. `KSI-0001` kodu `ksi-0001` yazınca da bulunur.
+    return aranan.replace("ı", "i") in str(kod).lower()
+
+
+def satir_uyar(aranan: str, liste: str, satir: dict) -> bool:
+    """Liste satırı aranan metne uyuyor mu? Ad ve e-posta metin olarak, kod ve telefon kendi kuralıyla aranır."""
+    if not aranan or aramaya_uyar(aranan, *(satir.get(alan) for alan in ARANAN_ALANLAR[liste])):
+        return True
+    return any(kod_uyar(aranan, satir.get(alan)) for alan in KOD_ALANLARI) or any(
+        telefon_uyar(aranan, satir.get(alan)) for alan in TELEFON_ALANLARI
+    )
+
+
 def sayi_metni(sayi: int) -> str:
     """Tam sayıyı Türkçe biçimle yazar: `5.100`."""
     return f"{sayi:,}".replace(",", ".")

@@ -122,6 +122,7 @@ export default function KisiGorunumleri({
         etiket={t('crm:kisiler.pano.etiket')}
         kartlar={kartlar}
         kosul={denetim.sorgu.kosul}
+        ara={model.ara}
         sirali={denetim.siralar.length > 0}
         sayiCumlesi={(adet) => t('crm:kisiler.pano.sayi', { sayi: sayi(adet) })}
         kartCiz={(kart) => <Kart key={kart.kod} kart={kart} seviye={4} />}

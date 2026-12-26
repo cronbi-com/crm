@@ -105,7 +105,7 @@ import type { Proje, Rol, Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import type { ListeAdi } from '../crmListeIslemleri';
 import { listeninOzeti, listeyiSuz, ozelAlanHedefi } from './crmListeAlanlari';
-import { aramaOku, aramayaUyar, sayfala, sayfaOku } from './crmSayfalama';
+import { aramaOku, satirUyar, sayfala, sayfaOku } from './crmSayfalama';
 import {
   API,
   baglamAl,
@@ -1618,39 +1618,45 @@ type ListeSatiri = {
 };
 
 const SATIR_URETICILERI: {
-  [K in KayitListesi]: (b: Baglam, ara: string) => ListeSatiri[K][];
+  [K in KayitListesi]: (b: Baglam) => ListeSatiri[K][];
 } = {
-  aday: (b, ara) =>
+  aday: (b) =>
     depo.adaylar
       .filter((a) => gorebilir(b, a.sahip_kodu))
-      .filter((a) => aramayaUyar(ara, a.ad, a.kurum_adi))
       .map(adaySatiri)
       .sort(isSirasi),
-  firsat: (b, ara) =>
+  firsat: (b) =>
     gorunenFirsatlar(b)
       .map((f) => firsatSatiri(b, f))
-      .filter((f) => aramayaUyar(ara, f.ad, f.kurum_adi))
       .sort(isSirasi),
-  kisi: (b, ara) => {
+  kisi: (b) => {
     const acikFirsatlar = gorunenFirsatlar(b).filter(acikMi);
     return depo.kisiler
       .filter((k) => gorebilir(b, k.sahip_kodu))
       .map((k) => kisiSatiri(b, k, acikFirsatlar))
-      .filter((k) => aramayaUyar(ara, k.ad, k.kurum_adi))
       .sort(adSirasi);
   },
-  kurum: (b, ara) =>
+  kurum: (b) =>
     depo.kurumlar
       .filter((k) => gorebilir(b, k.sahip_kodu))
       .map((k) => kurumSatiri(b, k))
-      .filter((k) => aramayaUyar(ara, k.ad, k.sehir))
       .sort(adSirasi),
-  gorev: (b, ara) =>
+  gorev: (b) =>
     gorunenGorevler(b)
       .sort(gorevSirasi)
-      .map((g) => gorevSatiri(b, g))
-      .filter((g) => aramayaUyar(ara, g.baslik, g.kayit_adi)),
+      .map((g) => gorevSatiri(b, g)),
 };
+
+/** Satırda olmayan aranan alanlar: fırsatın kişisinin ve görevin bağlı kaydının telefonu ile e-postası. */
+function iletisimEki(b: Baglam, liste: KayitListesi, satir: object) {
+  const s = satir as Partial<Sema<'CrmFirsat'> & Sema<'CrmGorev'>>;
+  const kod = liste === 'firsat' ? s.kisi_kodu : liste === 'gorev' ? s.kayit_kodu : null;
+  if (!kod) return {};
+  const kayit = [...depo.kisiler, ...depo.adaylar].find((k) => k.kod === kod);
+  return kayit && gorebilir(b, kayit.sahip_kodu)
+    ? { iletisim_telefonu: kayit.telefon, iletisim_epostasi: kayit.eposta }
+    : {};
+}
 
 /** Kullanıcının gördüğü satırlar, listenin kendi sırasıyla. Arama metni boşsa bütün satırlar döner. */
 export function listeSatirlari<K extends KayitListesi>(
@@ -1658,7 +1664,9 @@ export function listeSatirlari<K extends KayitListesi>(
   liste: K,
   ara = '',
 ): ListeSatiri[K][] {
-  return SATIR_URETICILERI[liste](b, ara);
+  const satirlar = SATIR_URETICILERI[liste](b);
+  if (ara === '') return satirlar;
+  return satirlar.filter((s) => satirUyar(ara, liste, { ...s, ...iletisimEki(b, liste, s) }));
 }
 
 const ARAMAYIN = (durum: 403 | 409) =>
@@ -1864,16 +1872,16 @@ export const crmIsleyicileri: HttpHandler[] = [
     const istek = sayfaOku(sorgu);
     if (istek instanceof HttpResponse) return istek;
     const ara = aramaOku(sorgu);
-    const gorunen = listeSatirlari(b, 'aday');
-    const acik = gorunen.filter((a) => a.durum !== 'kayip' && a.durum !== 'donustu');
+    const acik = listeSatirlari(b, 'aday').filter(
+      (a) => a.durum !== 'kayip' && a.durum !== 'donustu',
+    );
     // Önce süzülür ve aranır, sonra sıralanır, en son sayfa kesilir. Özet sayfaya bağlı değildir.
     const suzulen = suz(
       'aday',
       sorgu,
-      gorunen
+      listeSatirlari(b, 'aday', ara)
         .filter((a) => durum === null || a.durum === durum)
-        .filter((a) => adim === null || a.adim === adim)
-        .filter((a) => aramayaUyar(ara, a.ad, a.kurum_adi)),
+        .filter((a) => adim === null || a.adim === adim),
     );
     if (suzulen instanceof HttpResponse) return suzulen;
     const sayfa = sayfala('aday', suzulen, istek);
@@ -2079,12 +2087,12 @@ export const crmIsleyicileri: HttpHandler[] = [
     const gorunen = gorunenFirsatlar(b);
     const acik = gorunen.filter(acikMi);
     const kazanilan = gorunen.filter((f) => f.asama === 'kazanildi');
-    // Özet bütün fırsatları sayar. Aşamalar yalnız koşullu filtre varsa süzülen fırsatları sayar.
+    // Özet bütün fırsatları sayar. Aşamalar aramaya ve filtreye uyan fırsatları sayar.
     const suzulen = suz('firsat', sorgu, listeSatirlari(b, 'firsat', ara));
     if (suzulen instanceof HttpResponse) return suzulen;
     const sayfa = sayfala('firsat', suzulen, istek);
     return yanit({
-      asamalar: asamalar(sorgu.get('kosul') ? suzulen : gorunen),
+      asamalar: asamalar(suzulen),
       firsatlar: sayfa.kayitlar,
       ozet: {
         acik_sayisi: acik.length,

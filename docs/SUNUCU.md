@@ -1885,11 +1885,11 @@ Altı liste sayfa sayfa istenebilir. Listeler aday, fırsat, kişi, kurum, göre
 
 | Uç | Listenin alanı | Aranan alanlar |
 |---|---|---|
-| `GET /crm/adaylar` | `adaylar` | `ad`, `kurum_adi` |
-| `GET /crm/firsatlar` | `firsatlar` | `ad`, `kurum_adi` |
-| `GET /crm/kisiler` | `kisiler` | `ad`, `kurum_adi` |
-| `GET /crm/kurumlar` | `kurumlar` | `ad`, `sehir` |
-| `GET /crm/gorevler` | `gorevler` | `baslik`, `kayit_adi` |
+| `GET /crm/adaylar` | `adaylar` | `ad`, `kurum_adi`, `eposta`, `telefon`, `kod` |
+| `GET /crm/firsatlar` | `firsatlar` | `ad`, `kurum_adi`, `kod` ve kişisinin adı, e-postası, telefonu |
+| `GET /crm/kisiler` | `kisiler` | `ad`, `kurum_adi`, `eposta`, `telefon`, `kod` |
+| `GET /crm/kurumlar` | `kurumlar` | `ad`, `sehir`, `kod` |
+| `GET /crm/gorevler` | `gorevler` | `baslik`, `kayit_adi`, `kod`, `kayit_kodu` ve bağlı kaydın e-postası, telefonu |
 | `GET /crm/destek/talepler` | `talepler` | `konu`, `musteri_adi`, `kod` |
 
 Üç sorgu değeri vardır. Üçü de isteğe bağlıdır.
@@ -1921,6 +1921,11 @@ Arama kuralı şudur:
 - Backend metnin başındaki ve sonundaki boşluğu atar. Boş metin arama yok demektir.
 - Backend büyük ve küçük harfi Türkçe kurala göre eşler. `KILIÇ` araması "Kılıç" adını bulur. `KİLİÇ` araması bulmaz.
 - Metin alanın içinde geçiyorsa kayıt bulunur.
+- Telefon en az 3 rakamla aranır. Boşluk, ayraç, baştaki sıfır ve `+90` farkı sonucu değiştirmez.
+- Kayıt kodu en az 3 harfle aranır ve metinde rakam olmalıdır. Örneğin `frs-0006` fırsatı bulur.
+- Kurumun telefonu ve e-postası yoktur. Kurum bu yüzden telefonla bulunmaz.
+- Fırsat aramasında aşama sayıları da aramaya uyar. Özet uymaz.
+- `GET /crm/gruplar` isteği de `ara` alır. Pano sütunlarının sayısı böylece listeyle aynı olur.
 - Kullanıcı bir kurumu göremiyorsa o kurumun adı aramada bulunmaz.
 
 Sıra her istekte aynıdır. Her listede son ayırıcı kayıt kodudur. Böylece bir kayıt iki sayfada birden gelmez.

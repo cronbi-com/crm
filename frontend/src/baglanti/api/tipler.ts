@@ -1444,7 +1444,7 @@ export interface paths {
     };
     /**
      * Fırsat panosunu getirir.
-     * @description Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar. `sayfa` verilirse yalnız o sayfanın fırsatları gelir. Aşamalar ve özet sayfaya ve aramaya bağlı değildir.
+     * @description Aşamaları, fırsatları ve toplamları döner. Toplamları sunucu hesaplar. `sayfa` verilirse yalnız o sayfanın fırsatları gelir. Aşama sayıları aramaya ve filtreye uyan fırsatları sayar. Özet sayfaya ve aramaya bağlı değildir.
      */
     get: operations['crmFirsatlariGetir'];
     put?: never;
@@ -11326,7 +11326,7 @@ export interface operations {
         durum?: components['schemas']['CrmAdayDurumu'];
         /** @description Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir. */
         adim?: components['schemas']['CrmAdayAdimi'];
-        /** @description Adayın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Adayın adında, kurum adında, e-postasında, telefonunda ve kodunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];
@@ -11453,7 +11453,7 @@ export interface operations {
   crmFirsatlariGetir: {
     parameters: {
       query?: {
-        /** @description Fırsatın adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Fırsatın adında, kurum adında, kodunda ve kişisinin adında, e-postasında ve telefonunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];
@@ -11579,7 +11579,7 @@ export interface operations {
   crmKisileriGetir: {
     parameters: {
       query?: {
-        /** @description Kişinin adında ve kurum adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Kişinin adında, kurum adında, e-postasında, telefonunda ve kodunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];
@@ -11703,7 +11703,7 @@ export interface operations {
   crmKurumlariGetir: {
     parameters: {
       query?: {
-        /** @description Kurumun adında ve şehrinde aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Kurumun adında, şehrinde ve kodunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];
@@ -11802,7 +11802,7 @@ export interface operations {
       query?: {
         /** @description Görev durumu süzgeci. */
         durum?: 'acik' | 'tamamlandi';
-        /** @description Görevin başlığında ve bağlı kaydın adında aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Görevin başlığında, kodunda ve bağlı kaydın adında, kodunda, e-postasında ve telefonunda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Telefon boşluk, baştaki sıfır ve ülke kodu farkından etkilenmez. Kod ve telefon en az 3 harfle aranır. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];

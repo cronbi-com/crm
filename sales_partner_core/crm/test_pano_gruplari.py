@@ -367,7 +367,8 @@ class TestSinirliYanit(PanoTesti):
             buyuk_sinir, _ = self.sql_say(SAHIP, liste=liste, **BUYUK)
             aramali, _ = self.sql_say(SAHIP, liste=liste, ara="a", **BUYUK)
             eski, _ = self.sql_say(SAHIP, liste=liste)
-            self.assertEqual([kucuk_sinir, aramali], [buyuk_sinir, buyuk_sinir], liste)
+            # Görev araması bağlı adayın ve kişinin telefonunu da okur. Bu iki sorgu kayıt sayısına bağlı değildir.
+            self.assertEqual([kucuk_sinir, aramali], [buyuk_sinir, buyuk_sinir + (2 if liste == "gorev" else 0)], liste)
             # Sınırlı cevap eski cevaptan daha çok sorgu çalıştırmaz.
             self.assertLessEqual(buyuk_sinir, eski, liste)
 
