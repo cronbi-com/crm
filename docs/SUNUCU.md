@@ -273,12 +273,12 @@ Raporu olan türlerin listesi `hakedis/uclar_rapor.py` dosyasındaki `RAPOR_NESN
 
 Kararların ilk hâli örnek veri dosyasındadır. Kararın şimdiki durumu `SP Karar` tablosundaki son cevaptan okunur.
 
-## Bugün ve Dashboard sayfaları
+## Bugün ve Genel özet sayfaları
 
 Altı uç iki sayfayı besler. Yol tablosu `sales_partner_core/crm/ozet_yollari.py` dosyasındadır.
 
 - Bugün sayfası "Bugün ne yapmalıyım?" sorusunu cevaplar.
-- Dashboard sayfası "İş nasıl gidiyor?" sorusunu cevaplar.
+- Genel özet sayfası (adresi `/dashboard`) "İş nasıl gidiyor?" sorusunu cevaplar.
 - Bütün cümleleri ve bütün sayıları backend yazar. Frontend hesap yapmaz.
 - Backend adres yazmaz. Backend sayfanın kimliğini, yol parametrelerini ve süzgeci verir. Adresi frontend kurar.
 - Rol ve proje oturumdan gelir. İstekteki rol ve proje parametresi okunmaz.
@@ -331,7 +331,7 @@ Profili olmayan kullanıcı için kural CRM uçlarındaki kuraldır. Para bilgis
 
 ### Dönem
 
-Dashboard uçları `donem` parametresini alır. Değerler `bu-hafta`, `bu-ay` ve `bu-ceyrek` olur.
+Genel özet uçları `donem` parametresini alır. Değerler `bu-hafta`, `bu-ay` ve `bu-ceyrek` olur.
 
 - Parametre yoksa backend `bu-ay` dönemini kullanır.
 - Bilinmeyen dönem 400 döner. Hata kodu `donem-gecersiz` olur.

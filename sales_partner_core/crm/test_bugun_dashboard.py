@@ -846,6 +846,7 @@ class TestDashboardRakamlari(OzetTesti):
         self.assertEqual(g["yeni-aday"]["degisim"], {"yon": "artti", "ton": "iyi", "metin": "8 fazla", "cumle": "Geçen ayın ilk 18 gününde 1 aday gelmişti."})
         self.assertEqual([g["donusum"]["deger_metni"], g["donusum"]["cumle"]], ["%67", "Bu ay kapanan 3 fırsatın 2 tanesi kazanıldı."])
         self.assertEqual(g["donusum"]["degisim"]["metin"], "Karşılaştırma yok")
+        self.assertEqual(g["donusum"]["baslik"], "Kapanan fırsatları kazanma oranı")
         self.assertEqual([g["acik-hat"]["deger_metni"], g["acik-hat"]["cumle"], g["acik-hat"]["degisim"]], ["624.500,00 ₺", "7 açık fırsatın toplam değeri 624.500,00 ₺.", None])
         self.assertEqual([g["kazanilan"]["deger_metni"], g["kazanilan"]["cumle"]], ["42.750,50 ₺", "Bu ay 2 fırsat kazanıldı."])
         self.assertEqual([g["teklif"]["deger_metni"], g["teklif"]["cumle"]], ["1", "Bu ay 1 teklif gönderildi. Kabul edilen teklif yok."])

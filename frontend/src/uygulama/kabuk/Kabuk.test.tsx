@@ -54,7 +54,7 @@ describe('Kabuk', () => {
       'page',
     );
     // Yönetim grubu görünür. Eski "Özet" sayfası Dashboard'a taşındı, menüde yoktur.
-    expect(await within(menu).findByRole('link', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await within(menu).findByRole('link', { name: 'Genel özet' })).toBeInTheDocument();
     expect(await within(menu).findByRole('link', { name: 'Ay kapanışı' })).toBeInTheDocument();
     expect(within(menu).queryByRole('link', { name: 'Özet' })).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Ana sekmeler' })).not.toBeInTheDocument();

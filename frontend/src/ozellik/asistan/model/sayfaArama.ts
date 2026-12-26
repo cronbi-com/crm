@@ -21,6 +21,9 @@ export interface AramaSecenegi {
 
 const EN_COK = 8;
 
+/** Adı değişen sayfanın eski adı. Eski adı yazan kişi de sayfayı bulur. Sonuçta yeni ad yazar. */
+const ESKI_ADLAR: Readonly<Record<string, string>> = { dashboard: 'Dashboard' };
+
 /** Küçük harfe çevirir ve Türkçe harfleri sadeleştirir. "Ödeme" ile "odeme" eşleşir. */
 export function sadelestir(metin: string): string {
   return metin
@@ -42,7 +45,7 @@ export function sayfalariAra(sorgu: string, secenek: AramaSecenegi): SayfaSonucu
     if (yol.includes('$')) continue;
     const baslik = secenek.cevir(`${adres.ozellik}:rotalar.${adres.kimlik}.baslik`);
     const soru = secenek.cevir(`${adres.ozellik}:rotalar.${adres.kimlik}.soru`);
-    if (sadelestir(`${baslik} ${soru}`).includes(aranan)) {
+    if (sadelestir(`${baslik} ${soru} ${ESKI_ADLAR[adres.kimlik] ?? ''}`).includes(aranan)) {
       sonuclar.push({ kimlik: adres.kimlik, baslik, soru, yol });
     }
   }

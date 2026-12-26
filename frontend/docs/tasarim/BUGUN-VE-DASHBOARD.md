@@ -1,4 +1,4 @@
-# Bugün ve Dashboard sayfalarının tasarım notu
+# Bugün ve Genel özet sayfalarının tasarım notu
 
 Bu not iki sayfanın tasarım kararlarını anlatır. Karar 23 Aralık 2026 Çarşamba günü yazıldı.
 
@@ -22,10 +22,11 @@ Yeni tasarım bu hataları şöyle önler:
 
 | Sayfa | Soru | İçerik |
 | --- | --- | --- |
-| Dashboard | İş nasıl gidiyor? | Seçilen dönemin rakamları, grafikleri ve hakediş özeti. |
+| Genel özet | İş nasıl gidiyor? | Seçilen dönemin rakamları, grafikleri ve hakediş özeti. |
 | Bugün | Bugün ne yapmalıyım? | Bugünün işleri. Rapor değildir. |
 
-Menüde ilk öğe "Dashboard", ikinci öğe "Bugün" olur. Kullanıcı giriş yapınca "Dashboard" açılır.
+Menüde ilk öğe "Genel özet", ikinci öğe "Bugün" olur. Kullanıcı giriş yapınca "Genel özet" açılır.
+Sayfanın eski adı "Dashboard" idi. Adresi `/dashboard` olarak kaldı. Eski adla yapılan sayfa araması da bu sayfayı bulur.
 
 ## Bilgi sırası
 
@@ -41,7 +42,7 @@ Menüde ilk öğe "Dashboard", ikinci öğe "Bugün" olur. Kullanıcı giriş ya
 
 Hangi bölümün görüneceğine backend karar verir. Her cümleyi ve her sayıyı backend yazar.
 
-### Dashboard
+### Genel özet
 
 1. Başlık, dönem seçimi ve dönemin özet cümlesi.
 2. Ana rakamlar: her rakamın önceki döneme göre değişimi ve bir cümlesi vardır.
@@ -68,7 +69,7 @@ Bütün iş satırları aynı yapıdadır. İki sayfa da aynı satır parçasın
 
 ## Yerleşim
 
-| Genişlik | Bugün | Dashboard |
+| Genişlik | Bugün | Genel özet |
 | --- | --- | --- |
 | 320 px | Tek sütun. Durum cümlesi kaydın altına iner. | Rakamlar tek sütun. Grafikler alt alta. |
 | 390 px | Tek sütun. | Rakamlar tek sütun. Grafikler alt alta. |
@@ -107,7 +108,7 @@ Bütün iş satırları aynı yapıdadır. İki sayfa da aynı satır parçasın
 Sayfanın en önemli içeriği kaydırmadan görünür.
 
 - "Bugün" sayfasında başlık, özet cümlesi ve tek ana düğme ilk ekrandadır.
-- Dashboard sayfasında başlık, özet cümlesi ve dönem seçimi ilk ekrandadır.
+- Genel özet sayfasında başlık, özet cümlesi ve dönem seçimi ilk ekrandadır.
 - Telefonda tarih, soru ve asistanın gördüğü kapsam ana içeriğin altına iner.
 - Telefonda özet cümlesi 16 piksel ve kalındır. Başlık ile özet arası 8 pikseldir.
 - Masaüstünde tarih başlığın üstünde, soru ve kapsam başlığın altında durur.
@@ -122,7 +123,7 @@ Sayfanın en önemli içeriği kaydırmadan görünür.
 | Sabit alt çubuk | 64 px | 0 px |
 | "Bugün": özet cümlesinin alt kenarı | 196 px, sahip | 397 px |
 | "Bugün": ana düğmenin alt kenarı | 248 px, sahip. Sınır 416 px | 394 px |
-| Dashboard: dönem seçiminin alt kenarı | 228 px. Sınır 416 px | 422 px |
+| Genel özet: dönem seçiminin alt kenarı | 228 px. Sınır 416 px | 422 px |
 | En küçük yazı | 14 px | 14 px |
 | 44 pikselden küçük dokunma hedefi | 0 adet | 0 adet |
 | Sayfanın yatay taşması | 0 px | 0 px |
@@ -138,7 +139,7 @@ Gerçek backend ile örnek veri şeridi çıkmaz. O zaman ilk ekranda 60 piksel 
 - Açıklanabilen kayıtlar şunlardır: karar, ay kapanışı, ödeme talebi ve hakediş ayı.
 - Düğme katalogdaki ana düğmedir. Üç eylem açar: "Açıklayın", "Asistana sorun", "Rapor oluşturun".
 - "Bugün" sayfasında düğme satırın sonundadır. Düğme satırın bağlantısının dışındadır.
-- Dashboard sayfasında düğme "Hakediş" başlığının sağındadır. Karar satırlarında da düğme vardır.
+- Genel özet sayfasında düğme "Hakediş" başlığının sağındadır. Karar satırlarında da düğme vardır.
 - Görev, destek talebi, aday ve fırsat satırlarında düğme yoktur. Backend bu kayıtları henüz açıklamaz.
 - Satış rakamlarında da düğme yoktur. Ekran cevap veremeyeceği bir eylem sunmaz.
 - Verinin kaynağı dürüstçe işaretlenir: örnek veri "örnek", backend hesabı "kural" olur.
@@ -148,16 +149,16 @@ Gerçek backend ile örnek veri şeridi çıkmaz. O zaman ilk ekranda 60 piksel 
 
 | Sayfa | Adres kimliği | Uygulamadaki adres | Yönetim panelindeki adres |
 | --- | --- | --- | --- |
-| Dashboard | `dashboard` | `/dashboard` | `<ortaklık kökü>/dashboard` |
+| Genel özet | `dashboard` | `/dashboard` | `<ortaklık kökü>/dashboard` |
 | Bugün | `bugun` | `/` | `<ortaklık kökü>` |
 
 - İki sayfa aynı özellik klasöründedir: `src/ozellik/bugun`.
 - "Bugün" sayfasının adresi değişmedi. Eski bağlantılar çalışır.
-- Kullanıcı giriş yapınca Dashboard açılır. Kullanıcı belli bir sayfa istediyse o sayfa açılır.
-- Eski `/yonetim` adresi Dashboard sayfasına yönlenir.
+- Kullanıcı giriş yapınca Genel özet açılır. Kullanıcı belli bir sayfa istediyse o sayfa açılır.
+- Eski `/yonetim` adresi Genel özet sayfasına yönlenir.
 - Modülde iki sayfa da ortaklık kökünün altındadır. Modül bu kök verilmezse iki sayfayı çizmez.
-- Telefonun alt sekmeleri şunlardır: "Dashboard", "Bugün", "Hakediş" ve "Daha fazla".
-- "Ağım" ve "Ödemeler" telefonda "Daha fazla" listesine taşındı.
+- Satış ekranlarını gören kişinin telefon sekmeleri şunlardır: "Bugün", "Adaylar", "Fırsatlar" ve "Daha fazla".
+- "Genel özet" telefonda "Daha fazla" listesinin ilk öğesidir.
 
 ## Hareket
 

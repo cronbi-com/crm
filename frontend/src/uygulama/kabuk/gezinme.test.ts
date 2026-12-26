@@ -39,7 +39,7 @@ describe('gezinme modeli', () => {
     ]);
     // Dashboard, Hakediş ve Ağım "Daha fazla" listesinin başındadır.
     expect(model.dahaFazla.slice(0, 3).map((o) => o.etiket)).toEqual([
-      'Dashboard',
+      'Genel özet',
       'Hakediş',
       'Ağım',
     ]);

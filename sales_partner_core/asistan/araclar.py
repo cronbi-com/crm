@@ -289,7 +289,7 @@ class Okuyucu:
             ("donem_rakamlari", "Dönemin ana rakamlarını okudu.",
              "Dönemin ana rakamları: yeni aday, kazanılan fırsat ve tutarı, açık fırsatlar, tahsilat, destek. Genel “nasıl gidiyoruz” ve “ne kazandık” sorularında ilk bakılacak yer.",
              _nesne({"donem": donem}), self._donem),
-            ("grafik_oku", "Dashboard grafiğinin verisini okudu.",
+            ("grafik_oku", "Genel özet grafiğinin verisini okudu.",
              "Bir dashboard grafiğinin verisi: huni aşamaları, zaman satışın seyrini, temsilciler kişilere göre satışı, talepler desteği, kayip-nedenleri kaybın nedenini gösterir.",
              _nesne({"grafik": _metin("Grafik.", enum=rolun_grafikleri(self.b)), "donem": donem}, ("grafik",)), self._grafik),
             ("bugunun_isleri", "Bugünün işlerini okudu.",

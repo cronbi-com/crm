@@ -143,7 +143,7 @@ export function gezinmeModeli(
   ekIzinler: EkIzinler = {},
 ): GezinmeModeli {
   const yalnizSatis = ekIzinler.yalnizSatis ?? false;
-  // Menünün ilk öğesi "Dashboard", ikinci öğesi "Bugün" olur. Sıra her kabukta aynıdır.
+  // Menünün ilk öğesi "Genel özet", ikinci öğesi "Bugün" olur. Sıra her kabukta aynıdır.
   const dashboard = oge('dashboard', t('ortak:gezinme.dashboard'), ay);
   const bugun = oge('bugun', t('ortak:gezinme.bugun'), ay);
   const hakedis = oge('hakedis-aylar', t('ortak:gezinme.hakedis'), ay);
@@ -219,7 +219,7 @@ export function gezinmeModeli(
   const isler = gorunur([musteriler, baglantilar, odemeler, belgeler]);
 
   // Satış ekranlarını gören rol telefonda işine "Bugün", "Adaylar" ve "Fırsatlar" ile başlar.
-  // Bu ekranları görmeyen rolde sekmeler Dashboard, Bugün ve Hakediş olarak kalır.
+  // Bu ekranları görmeyen rolde sekmeler Genel özet, Bugün ve Hakediş olarak kalır.
   const anaSayfalar = gorunur([dashboard, bugun, hakedis]);
   const satisSekmeleri = TELEFON_SATIS_SEKMELERI.flatMap((kimlik) =>
     satis.filter((o) => o.kimlik === kimlik),
