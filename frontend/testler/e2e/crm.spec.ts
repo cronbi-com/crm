@@ -136,6 +136,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await expect(page.getByRole('heading', { name: ikinci, exact: true })).toBeVisible();
     await expect(gecis.getByText(/^Listede 2\. aday\./)).toBeVisible();
     await yerlesimiDenetle(page);
+    await sonaIn(page);
     await axeDenetle(page);
     await page.getByRole('link', { name: 'Adaylara dönün' }).click();
     await expect(page).toHaveURL(/\/crm\/adaylar\?sirala=ad$/);
@@ -389,7 +390,7 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
     await axeDenetle(page);
     await page.getByRole('link', { name: 'Akın Mobilya' }).click();
     await expect(page.locator('h1')).toHaveText('Kurum');
-    await expect(kartlar(page, 'Bu kurumdaki kişiler')).toHaveCount(2);
+    await expect(kartlar(page, 'Kişiler')).toHaveCount(2);
     await expect(kartlar(page, 'Bu kurumun fırsatları')).toHaveCount(2);
     await expect(
       page.getByRole('list', { name: 'Notlar' }).getByText('İki mağazası var.'),
