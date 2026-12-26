@@ -6,7 +6,10 @@ Kabul cümlesi: Çalışan şirket kutusunu adresi ve parolasıyla bağlar. Mü�
 Testlerde ağ yoktur. IMAP sunucusu bellekte duran bir sahtedir. Ad çözümleme de sahtedir.
 """
 
+import email
+import email.policy
 import imaplib
+import inspect
 import json
 import re
 import socket
@@ -17,9 +20,10 @@ from unittest.mock import MagicMock, patch
 import frappe
 from frappe.model.base_document import get_controller
 from frappe.utils.password import get_decrypted_password
+from rq.timeouts import JobTimeoutException
 
 from sales_partner_core import sinama
-from sales_partner_core.crm import eposta, gelen_eposta, kayitlar, kurulum, posta_kutusu, posta_sunucusu
+from sales_partner_core.crm import eposta, gelen_eposta, kayitlar, kurulum, posta_kutusu, posta_sunucusu, sabah_isi
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, ORTAK, SAHIP
 from sales_partner_core.crm.test_gelen_eposta import GelenEpostaTesti
 
@@ -61,6 +65,9 @@ class SahteImap:
         self.komutlar: list[str] = []
         self.giris_yaniti = "[AUTHENTICATIONFAILED] Authentication failed."
         self.koptu = False
+        # `FETCH` isteğine sunucunun `NO` dediği numaralar ve yanıtı. Kanca her `FETCH` isteğinden önce çağrılır.
+        self.reddedilen: dict[int, str] = {}
+        self.okununca = None
 
     def ekle(self, ham: bytes) -> int:
         numara = self.siradaki
@@ -97,6 +104,10 @@ class SahteImap:
             # Gerçek sunucu gibi: yeni e-posta yoksa `n:*` son e-postayı döner.
             uyan = [n for n in self.iletiler if n >= bas] or sorted(self.iletiler)[-1:]
             return "OK", [" ".join(map(str, uyan)).encode()]
+        if self.okununca:
+            self.okununca(int(girdiler[0]))
+        if int(girdiler[0]) in self.reddedilen:
+            return "NO", [self.reddedilen[int(girdiler[0])].encode()]
         ham = self.iletiler.get(int(girdiler[0]))
         if ham is None:
             return "OK", [None]
@@ -212,8 +223,7 @@ class KutuTesti(GelenEpostaTesti):
         self.imap = SahteImap(self.parola, iletiler={1: ileti("eski@musteri.test"), 4: ileti("aday01@ornek.test", "Eski yanıt")})
         self.baglananlar: list[str] = []
         self.listeyi_yaz(LISTE)
-        for kullanici in (ORTAK, SAHIP, LIDER, MUHASEBE):
-            self.sayaci_sil(kullanici)
+        self.sayaclari_sil()
 
         def baglan(sunucu):
             self.baglananlar.append(sunucu)
@@ -229,8 +239,8 @@ class KutuTesti(GelenEpostaTesti):
         belge.posta_sunuculari = metin
         belge.save(ignore_permissions=True)
 
-    def sayaci_sil(self, kullanici: str):
-        frappe.cache.delete(frappe.cache.make_key(f"sp_posta_kutusu:deneme:{kullanici}"))
+    def sayaclari_sil(self):
+        frappe.cache.delete_keys("sp_posta_kutusu:deneme")
 
     def istek(self, kullanici: str, yontem: str, yol: str = KUTU, govde=None):
         frappe.set_user(kullanici)
@@ -321,7 +331,7 @@ class TestBaglama(KutuTesti):
         with patch.object(frappe.db, "commit", lambda: None), patch.object(frappe, "logger", lambda *a, **k: MagicMock(warning=lambda *x: gunluk.append(x))):
             yanitlar = [self.bagla()]
             yanitlar.append(self.istek(ORTAK, "GET"))
-            self.sayaci_sil(ORTAK)
+            self.sayaclari_sil()
             yanitlar.append(self.bagla(parola=f"{self.parola}-yanlis"))
             with patch.object(posta_kutusu, "_kaydet", side_effect=RuntimeError(self.parola)):
                 yanitlar.append(self.bagla())
@@ -411,6 +421,16 @@ class TestBaglama(KutuTesti):
         sure = frappe.cache.ttl(frappe.cache.make_key(f"sp_posta_kutusu:deneme:{ORTAK}"))
         self.assertTrue(0 < sure <= 600, sure)
 
+    def test_ayni_adresi_cok_kisi_denerse_adres_de_sinirlanir(self):
+        for kullanici in (ORTAK, LIDER):
+            for _ in range(5):
+                self.assertEqual(self.bagla(kullanici, parola="yanlis")[0], 400)
+        durum, yanit = self.bagla(SAHIP)
+        self.assertEqual([durum, yanit["kod"], len(self.baglananlar)], [429, "cok-deneme", 10])
+        # Adres sayacın adında açık yazılmaz. Öteki adresler etkilenmez.
+        self.assertFalse([k for k in frappe.cache.get_keys("sp_posta_kutusu:deneme") if b"sirket-ornek" in k])
+        self.assertEqual(self.bagla(SAHIP, "murat@sirket-ornek.com")[0], 200)
+
     def test_baska_hesaptaki_adres_baglanamaz(self):
         frappe.db.set_value("Email Account", "Mailgun", "email_id", ADRES)
         once = frappe.db.get_value("Email Account", "Mailgun", ["email_server", "enable_incoming", "sp_kutu"])
@@ -464,7 +484,13 @@ class TestKaldirmaVeEsitleme(KutuTesti):
         self.assertEqual([durum, yanit["durum"]], [202, "bagli"])
         ad = self.hesap().name
         sira.assert_called_once_with(
-            posta_kutusu.CEKME_ISI, queue="short", job_name=f"pull_from_email_account|{ad}", enqueue_after_commit=True, email_account=ad
+            posta_kutusu.CEKME_ISI,
+            queue="short",
+            job_name=f"pull_from_email_account|{ad}",
+            job_id=f"pull_from_email_account|{ad}",
+            deduplicate=True,
+            enqueue_after_commit=True,
+            email_account=ad,
         )
         self.assertTrue(callable(frappe.get_attr(posta_kutusu.CEKME_ISI)))
 
@@ -585,7 +611,7 @@ class TestCekme(KutuTesti):
     def test_yonetici_sunucuyu_degistirirse_parola_yeni_sunucuya_gitmez(self):
         for liste in (None, "sirket-ornek.com = imap.sirket-ornek.com"):
             self.listeyi_yaz(LISTE)
-            self.sayaci_sil(ORTAK)
+            self.sayaclari_sil()
             self.bagla()
             self.listeyi_yaz(liste)
             once = len(self.baglananlar)
@@ -620,6 +646,180 @@ class TestCekme(KutuTesti):
         self.cek()
         self.assertEqual(len(self.saklanan()), 1)
 
+    def test_olay_yazilirken_kilitlenme_olursa_eposta_atlanmaz(self):
+        """Kilitlenme Frappe'nin hatasıdır. Bildirimin içinde yutulsa da son hatanın bağlamında durur."""
+        self.bagla()
+        self.imap.ekle(ileti("aday01@ornek.test"))
+
+        def sarili(*_, **__):
+            try:
+                raise frappe.QueryDeadlockError
+            except Exception:
+                raise RuntimeError("geri alma noktası yok")
+
+        for hata in (frappe.QueryDeadlockError, frappe.QueryTimeoutError, sarili):
+            with (
+                patch.object(gelen_eposta.bildirim, "bildirim_yaz", side_effect=hata),
+                patch.object(frappe.db, "rollback", self.kutuyu_silmeyen_geri_alma()),
+            ):
+                self.cek()
+            self.assertEqual(self.saklanan(), [])
+        self.cek()
+        self.assertEqual(len(self.saklanan()), 1)
+
+    def kutuyu_silmeyen_geri_alma(self):
+        """Testte her şey tek işlemdedir. İşlemin tamamı yerine yalnız e-postanın yazdıkları geri alınır."""
+        gercek = frappe.db.rollback
+        return lambda *, save_point=None: gercek(save_point=save_point or posta_kutusu.GERI_ALMA_NOKTASI)
+
+    def test_sure_sinirina_takilan_is_epostayi_atlamaz(self):
+        self.bagla()
+        self.imap.ekle(ileti("aday01@ornek.test", "gizli-konu"))
+        yerler = ((gelen_eposta, "cozumle"), (gelen_eposta.bildirim, "bildirim_yaz"))
+        for hedef, ad in yerler:
+            with (
+                patch.object(hedef, ad, side_effect=JobTimeoutException("süre doldu")),
+                patch.object(frappe.db, "rollback", self.kutuyu_silmeyen_geri_alma()),
+                self.assertRaises(JobTimeoutException) as tutulan,
+            ):
+                self.cek()
+            # Frappe işin hatasını izle birlikte yazar. İz e-postayı taşıyan çerçeveye uzanmaz.
+            iz = tutulan.exception.__traceback__
+            adlar = []
+            while iz:
+                adlar.append(iz.tb_frame.f_code.co_name)
+                iz = iz.tb_next
+            self.assertNotIn("_birini_isle", adlar)
+            self.assertIsNone(tutulan.exception.__context__)
+        self.assertEqual(self.saklanan(), [])
+        self.cek()
+        self.assertEqual(len(self.saklanan()), 1)
+
+    def test_sunucunun_vermedigi_eposta_atlanir_ve_kaydedilir(self):
+        self.bagla()
+        numara = self.imap.ekle(ileti("aday01@ornek.test", "Bozuk"))
+        self.imap.ekle(ileti("aday01@ornek.test", "Sağlam"))
+        self.imap.reddedilen[numara] = "gizli-yanıt"
+        self.cek()
+        self.assertEqual(self.saklanan(), ["Sağlam"])
+        kayit = frappe.get_all("Error Log", fields=["method", "error"], order_by="creation desc", limit=1)[0]
+        self.assertEqual(kayit.method, "Posta kutusundaki bir e-posta okunamadı")
+        self.assertIn(f"E-posta numarası: {numara}", kayit.error)
+        self.assertNotIn("gizli", kayit.error)
+
+    def test_sunucu_gecici_hata_derse_eposta_atlanmaz(self):
+        self.bagla()
+        numara = self.imap.ekle(ileti("aday01@ornek.test"))
+        self.imap.reddedilen[numara] = "[UNAVAILABLE] Try later"
+        self.cek()
+        self.assertEqual(self.saklanan(), [])
+        self.imap.reddedilen.clear()
+        self.cek()
+        self.assertEqual(len(self.saklanan()), 1)
+
+    def test_yanit_adresi_ve_ozgun_gonderen_kimlik_sayilmaz(self):
+        """`Reply-To` ve `X-Original-From` satırlarını gönderen istediği gibi yazar. Kimlik yalnız `From` satırıdır."""
+        self.bagla()
+        self.imap.ekle(ileti("kimse@baska.test", Reply_To="aday01@ornek.test"))
+        self.imap.ekle(ileti("kimse@baska.test", X_Original_From="aday01@ornek.test"))
+        # Kutunun sahibi gibi görünen e-posta da giden e-posta sayılmaz.
+        self.imap.ekle(ileti("kimse@baska.test", To="aday01@ornek.test", Reply_To=ADRES))
+        self.cek()
+        self.assertEqual(self.saklanan(), [])
+        self.imap.ekle(ileti("Ayşe Korkmaz <aday01@ornek.test>", Reply_To="baska@baska.test"))
+        self.cek()
+        belge = frappe.get_last_doc("Communication", {"email_account": self.hesap().name})
+        self.assertEqual([belge.sender, belge.sender_full_name], ["aday01@ornek.test", "Ayşe Korkmaz"])
+
+    def test_okuma_surerken_kaldirilan_kutunun_kalan_epostalari_okunmaz(self):
+        self.bagla()
+        for sira in range(3):
+            self.imap.ekle(ileti("aday01@ornek.test", f"{sira}. e-posta"))
+        ad = self.hesap().name
+
+        def kaldir(numara):
+            if numara == 6 and frappe.db.get_value("Email Account", ad, "enable_incoming"):
+                posta_kutusu._kapat(ad)
+
+        self.imap.okununca = kaldir
+        self.cek()
+        self.assertEqual(self.saklanan(), ["0. e-posta", "1. e-posta"])
+        self.assertIsNone(self.hesap().sp_son_esitleme)
+
+    def test_eski_okumanin_hatasi_yeni_baglanan_kutuya_yazilmaz(self):
+        self.bagla()
+        eski = self.hesap()
+        yeni_parola = f"{self.parola}-yeni"
+        gercek_kutu = posta_sunucusu.kutu
+
+        def once_yeniden_baglan(sunucu, adres, password):
+            # Okuma eski parolayla başladı. Kullanıcı o sırada kutuyu yeni parolasıyla yeniden bağladı.
+            with patch.object(posta_sunucusu, "kutu", gercek_kutu):
+                self.imap.parola = yeni_parola
+                self.assertEqual(self.bagla(parola=yeni_parola)[0], 200)
+            return gercek_kutu(sunucu, adres, password)
+
+        with patch.object(posta_sunucusu, "kutu", once_yeniden_baglan), patch.object(frappe.db, "commit", lambda: None):
+            posta_kutusu.cek(eski)
+        self.assertEqual([self.hesap().enable_incoming, self.hesap().sp_hata], [1, None])
+        self.assertEqual(self.kutu_satiri()["durum"], "bagli")
+        # Parola gerçekten yanlışsa hata yine yazılır.
+        self.imap.parola = "baska"
+        self.cek()
+        self.assertEqual(self.kutu_satiri()["durum"], "hata")
+
+    def test_dugmeye_basan_kullanici_ekli_epostayi_da_okur(self):
+        """“Şimdi denetleyin” işini kuyruk düğmeye basan kullanıcıyla çalıştırır. Ortağın Frappe izinleri dardır."""
+        self.bagla()
+        m = email.message_from_bytes(ileti("aday01@ornek.test", "Ekli yanıt"), policy=email.policy.default)
+        m.add_attachment(b"deneme eki", maintype="text", subtype="plain", filename="not.txt")
+        self.imap.ekle(m.as_bytes())
+        hesap = self.hesap().name
+        bizim = {"method": ("like", "%posta%")}
+        hata = frappe.db.count("Error Log", bizim)
+        posta_kutusu.cekmeyi_bagla(method="x", kwargs={}, transaction_type="job")
+        frappe.set_user(ORTAK)
+        with patch.object(frappe.db, "commit", lambda: None):
+            frappe.call(posta_kutusu.CEKME_ISI, email_account=hesap)
+        self.assertEqual(frappe.session.user, ORTAK)
+        self.assertEqual(self.saklanan(), ["Ekli yanıt"])
+        self.assertEqual(frappe.db.count("Error Log", bizim), hata)
+        ad = frappe.db.get_value("Communication", {"email_account": hesap})
+        ekler = frappe.get_all("File", filters={"attached_to_doctype": "Communication", "attached_to_name": ad}, fields=["file_name", "is_private"])
+        self.assertEqual([(e.file_name.startswith("not"), e.is_private) for e in ekler], [(True, 1)])
+        self.assertEqual(len(self.yanit_olaylari(ORTAK, kayitlar.aday_getir, "ADY-0001")), 1)
+
+    def talep_ac(self, **alanlar) -> str:
+        """Müşterinin 1 gün önce açtığı talep ve o talebin bir iletisi. İletiye yazılan yanıt talebe bağlanır."""
+        frappe.set_user("Administrator")
+        belge = frappe.get_doc(
+            {"doctype": "HD Ticket", "subject": "Kurulum", "description": "x", "raised_by": "kimse@baska.test", "sp_proje": "istoc", **alanlar}
+        ).insert(ignore_permissions=True)
+        frappe.db.set_value("HD Ticket", belge.name, "creation", "2026-11-17 09:00:00", update_modified=False)
+        frappe.get_doc(
+            {
+                "doctype": "Communication", "communication_type": "Communication", "communication_medium": "Email", "sent_or_received": "Sent",
+                "subject": "Kurulum", "content": "x", "sender": DESTEK, "recipients": "kimse@baska.test", "message_id": "talep@sirket-ornek.com",
+                "reference_doctype": "HD Ticket", "reference_name": belge.name,
+            }
+        ).insert(ignore_permissions=True)
+        return str(belge.name)
+
+    def test_kisisel_kutu_sahibinin_goremedigi_talebe_yazmaz(self):
+        from sales_partner_core.crm import destek
+
+        talep = self.talep_ac()
+        self.bagla()
+        self.imap.ekle(ileti("kimse@baska.test", "Birinci", In_Reply_To="<talep@sirket-ornek.com>"))
+        self.cek()
+        self.assertEqual(self.saklanan(), [])
+        # Talep ortağa atanınca ortak talebi görür. Yeni yanıt o zaman yazılır.
+        destek.sorumlu_yaz(talep, ORTAK, SAHIP, "Destek talebi")
+        self.imap.ekle(ileti("kimse@baska.test", "İkinci", In_Reply_To="<talep@sirket-ornek.com>"))
+        self.cek()
+        self.assertEqual(self.saklanan(), ["İkinci"])
+        self.assertEqual(frappe.db.get_value("Communication", {"subject": "İkinci"}, "reference_name"), talep)
+
     def test_kapali_kullanicinin_kutusu_okunmaz(self):
         self.bagla()
         frappe.db.set_value("User", ORTAK, "enabled", 0)
@@ -649,7 +849,14 @@ class TestCekme(KutuTesti):
         self.assertIn(posta_kutusu.CEKME_KANCASI, frappe.get_hooks("before_job"))
         self.assertIn(posta_kutusu.CEKME_KANCASI, frappe.get_hooks("before_request"))
         self.assertIn(posta_kutusu.SAKLAMA_KANCASI, frappe.get_hooks("doc_events")["Communication"]["before_insert"])
-        self.assertFalse(frappe.get_hooks("scheduler_events", app_name="sales_partner_core"))
+        # Tek zamanlanmış iş sabah işidir. O iş posta kutusunu okumaz.
+        self.assertEqual(
+            frappe.get_hooks("scheduler_events", app_name="sales_partner_core"),
+            {"cron": {"0 9 * * *": ["sales_partner_core.crm.sabah_isi.sabah_isi"]}},
+        )
+        kaynak = inspect.getsource(sabah_isi)
+        for ad in ("posta_kutusu", "posta_sunucusu", "Email Account", "email_account"):
+            self.assertNotIn(ad, kaynak)
 
 
 class TestOrtakKutu(KutuTesti):
@@ -693,12 +900,12 @@ class TestOrtakKutu(KutuTesti):
 class TestOauthKutusununGizliligi(KutuTesti):
     """Gmail ve Outlook kutusunu Frappe'nin işlevi okur. Saklama kancası o kutuda da geçerlidir."""
 
-    def ekle(self, gonderen: str):
+    def ekle(self, gonderen: str, **alanlar):
         belge = frappe.get_doc(
             {
                 "doctype": "Communication", "communication_type": "Communication", "communication_medium": "Email",
                 "sent_or_received": "Received", "subject": "Ynt", "content": "x", "sender": gonderen, "recipients": ORTAK,
-                "email_account": "Mailgun",
+                "email_account": "Mailgun", **alanlar,
             }
         )
         belge.flags.in_receive = True
@@ -712,9 +919,83 @@ class TestOauthKutusununGizliligi(KutuTesti):
         with patch.object(gelen_eposta, "bagli_kutu", return_value=kutu):
             with self.assertRaises(posta_kutusu.SentEmailInInboxError):
                 self.ekle("kimse@baska.test")
+            # Göndereni okunamayan e-posta da ilgisizdir.
+            with self.assertRaises(posta_kutusu.SentEmailInInboxError):
+                self.ekle("")
             self.assertEqual(self.ekle("aday01@ornek.test").reference_name, self.frappe_adi("CRM Lead", "ADY-0001"))
             with patch.object(gelen_eposta, "_gonderenden", side_effect=RuntimeError("x")), self.assertRaises(posta_kutusu.SentEmailInInboxError):
                 self.ekle("aday01@ornek.test")
+
+    def hesap_bagla(self, **alanlar):
+        """Sitedeki "Mailgun" hesabını, projenin Gmail bağlantısında seçili `Connected App` kaydıyla çalışır yapar."""
+        frappe.set_user("Administrator")
+        frappe.db.set_value("Email Account", "Mailgun", {"connected_app": "ornek-uygulama", "connected_user": ORTAK, **alanlar})
+        yama = patch.object(gelen_eposta.baglanti, "_uygulamanin_turu", return_value="gmail")
+        yama.start()
+        self.addCleanup(yama.stop)
+
+    def test_helpdesk_destek_hesabinin_epostasi_elenmez(self):
+        """Helpdesk hesabı CRM'de seçili uygulamayı kullanabilir. Hesap yine kişisel kutu sayılmaz."""
+        self.hesap_bagla(sp_proje="istoc")
+        with self.assertRaises(posta_kutusu.SentEmailInInboxError):
+            self.ekle("kimse@baska.test")
+        frappe.db.set_value("Email Account", "Mailgun", "append_to", "HD Ticket")
+        self.assertTrue(self.ekle("kimse@baska.test").name)
+        frappe.db.set_value("Email Account", "Mailgun", "append_to", None)
+        frappe.get_doc(
+            {
+                "doctype": "IMAP Folder", "parent": "Mailgun", "parenttype": "Email Account", "parentfield": "imap_folder",
+                "folder_name": "INBOX", "append_to": "HD Ticket",
+            }
+        ).db_insert()
+        self.assertTrue(self.ekle("kimse@baska.test").name)
+
+    def test_crmin_kurmadigi_hesapta_talep_epostasi_elenmez(self):
+        talep = frappe.get_doc({"doctype": "HD Ticket", "subject": "Yeni", "description": "x", "raised_by": "kimse@baska.test"}).insert()
+        self.hesap_bagla(sp_proje=None)
+        self.assertEqual(self.ekle("kimse@baska.test", reference_doctype="HD Ticket", reference_name=talep.name).reference_name, str(talep.name))
+
+    def test_sutun_yoksa_kanca_hic_sorgu_yapmaz(self):
+        """`migrate` bitmeden ya da CRM kurulu değilken `sp_kutu` sütunu yoktur. Alım bozulmamalıdır."""
+        gercek = frappe.db.get_value
+
+        def sutunsuz(tablo, *a, **k):
+            if tablo == "Email Account" and "sp_kutu" in str(a):
+                raise frappe.db.OperationalError(1054, "Unknown column 'sp_kutu'")
+            return gercek(tablo, *a, **k)
+
+        hata = frappe.db.count("Error Log")
+        with patch.object(frappe.db, "has_column", return_value=False), patch.object(frappe.db, "get_value", sutunsuz):
+            self.assertTrue(self.ekle("kimse@baska.test").name)
+        self.assertEqual(frappe.db.count("Error Log"), hata)
+
+    def test_kancanin_kendi_hatasi_baska_hesabin_epostasini_engellemez(self):
+        with patch.object(gelen_eposta, "bagli_kutu", side_effect=RuntimeError("x")):
+            self.assertTrue(self.ekle("kimse@baska.test").name)
+            with patch.object(gelen_eposta.frappe, "log_error", side_effect=RuntimeError("y")):
+                self.assertTrue(self.ekle("kimse@baska.test").name)
+
+    def test_gmail_kutusunda_da_kimlik_yalniz_from_satiridir(self):
+        """Kutuyu Frappe okur. Gönderen, e-posta `Communication` kaydına dönüşmeden önce düzeltilir."""
+        ham = ileti("Kimse <kimse@baska.test>", Reply_To="aday01@ornek.test")
+
+        class Hesap:
+            name, get = "Mailgun", staticmethod(lambda alan: None)
+
+            def receive(self):
+                raise AssertionError("bu testte çağrılmaz")
+
+            def get_inbound_mails(self):
+                return [posta_kutusu.InboundMail(ham, frappe.get_doc("Email Account", "Mailgun"))]
+
+        with patch.object(posta_kutusu, "get_controller", return_value=Hesap):
+            posta_kutusu.cekmeyi_bagla()
+            posta_kutusu.cekmeyi_bagla()
+        # Bağlı olmayan hesapta Frappe'nin kuralı değişmez.
+        self.assertEqual(Hesap().get_inbound_mails()[0].from_email, "aday01@ornek.test")
+        self.hesap_bagla(sp_proje="istoc")
+        posta = Hesap().get_inbound_mails()[0]
+        self.assertEqual([posta.from_email, posta.from_real_name], ["kimse@baska.test", "Kimse"])
 
 
 # --- Yönetici ayarı -----------------------------------------------------------------------------
