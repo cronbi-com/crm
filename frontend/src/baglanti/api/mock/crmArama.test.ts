@@ -76,6 +76,22 @@ describe('CRM örnek API: bütün kayıtlarda arama', () => {
     expect(new Set(kodlar).size).toBe(60);
   });
 
+  it('35 Akın adayı varken Akın Mobilya kurumunu bulur, aynı adlıların sorumlusunu yazar', async () => {
+    ornekRolSec('sahip');
+    const depo = crmDeposu();
+    const [ornek] = depo.adaylar;
+    if (!ornek) throw new Error('örnek aday yok');
+    for (let no = 0; no < 35; no += 1) {
+      const kurum_adi = `Dükkân ${String(no)}`;
+      depo.adaylar.push({ ...ornek, kod: `ADY-8${String(no)}`, ad: 'Selin Akın', kurum_adi });
+    }
+    expect((await ara('akın mobilya'))?.sonuclar[0]?.kod).toBe('KRM-0001');
+    const { data } = await api.GET('/crm/ara', { params: { query: { q: 'akın', tur: 'aday' } } });
+    expect(data?.toplam).toBe(35);
+    expect(data?.sonuclar[0]?.aciklama).toMatch(/^Dükkân 0, .*, sorumlusu Seda Özdemir$/);
+    expect((await ara('ADY-0001'))?.sonuclar[0]?.aciklama).not.toContain('sorumlusu');
+  });
+
   it('son bakılanları kullanıcıya göre saklar ve göremediği kaydı yazmaz', async () => {
     const bak = (kayit_kodu: string) =>
       api.POST('/crm/son-bakilanlar', { body: { kayit_turu: 'aday', kayit_kodu } });

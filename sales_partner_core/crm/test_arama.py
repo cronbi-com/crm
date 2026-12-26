@@ -78,6 +78,27 @@ class TestArama(AramaTesti):
         self.assertEqual(self.ara(ORTAK, "zeynepsu", tur="kisi")["toplam"], 0)
         self.assertEqual(self.ara(ORTAK, "zeynepsu", tur="kisi")["turler"][0], {"tur": "aday", "sayi": 65})
 
+    def test_otuz_bes_akin_adayi_varken_akin_mobilya_kurumu_bulunur_ve_ayni_adlilarin_sorumlusu_yazar(self):
+        ilk = frappe.get_doc("CRM Lead", {"sp_kod": self.liste(ORTAK, "aday")[0]["kod"]})
+        frappe.set_user("Administrator")
+        for no in range(35):
+            kopya = frappe.copy_doc(ilk)
+            kopya.update({"sp_kod": f"ADY-8{no:03d}", "first_name": "Selin Akın", "lead_name": "Selin Akın", "organization": f"Dükkân {no}", "email": None, "mobile_no": None})
+            kopya.name = f"AKIN-DENEME-{no:03d}"
+            kopya.db_insert()
+        self.assertEqual(self.ara(ORTAK, "akın mobilya")["sonuclar"][0]["kod"], "KRM-0001")
+        # Kısa aramada kurum ilk sayfada değildir. Kendi sekmesinde ve sonraki sayfada bulunur.
+        self.assertIn("KRM-0001", self.kodlar(ORTAK, "akın", tur="kurum"))
+        self.assertIn("KRM-0001", self.kodlar(ORTAK, "akın", sayfa="2"))
+        satirlar = self.ara(ORTAK, "akın", tur="aday")["sonuclar"]
+        self.assertEqual(len({s["aciklama"] for s in satirlar}), len(satirlar))
+        sorumlu = self.al(ORTAK, f"crm/adaylar/{satirlar[0]['kod']}")["aday"]["sahip_adi"]
+        for satir in satirlar:
+            self.assertIn("Dükkân", satir["aciklama"])
+            self.assertTrue(satir["aciklama"].endswith(f"sorumlusu {sorumlu}"), satir["aciklama"])
+        # Adı tek olan kayıtta sorumlu yazmaz.
+        self.assertNotIn("sorumlusu", self.ara(ORTAK, "KRM-0001")["sonuclar"][0]["aciklama"])
+
     def test_gecersiz_istek_ve_oturumsuz_kullanici(self):
         for sorgu, kod in (({"q": "a"}, "arama-kisa"), ({"q": "akın", "tur": "gorev"}, "tur-gecersiz"), ({"q": "akın", "sayfa": "0"}, "sayfa-gecersiz")):
             durum, govde = self.istek(ORTAK, "GET", "crm/ara", sorgu=sorgu)

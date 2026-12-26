@@ -4,7 +4,7 @@
  * Sonuçlarda yalnız kullanıcının görebildiği kayıtlar olur. Eşleşmeyi burası yapar, ön yüz süzmez.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { adayGruplari, crmDeposu, kurumBul, listeSatirlari } from './crm';
+import { adayGruplari, crmDeposu, kurumBul, listeSatirlari, ortakAdi } from './crm';
 import { kodUyar, telefonRakamlari, telefonUyar } from './crmSayfalama';
 import { durumEtiketi } from './durumGruplari';
 import { ASAMALAR } from './crmVeri';
@@ -17,6 +17,7 @@ type Tur = Sema<'CrmAramaTuru'>;
 interface Bulunan extends Sonuc {
   eposta?: string | null;
   telefon?: string | null;
+  sahip?: string;
 }
 
 const SAYFA_BOYUTU = 30;
@@ -52,6 +53,7 @@ function kayitlar(b: Baglam, aranan = ''): Bulunan[] {
         tur: 'aday',
         kod: a.kod,
         ad: a.ad,
+        sahip: a.sahip_kodu,
         aciklama: aciklama(a.kurum_adi, durumEtiketi(adayGruplari(a))),
         ...iletisim(a),
       })),
@@ -61,6 +63,7 @@ function kayitlar(b: Baglam, aranan = ''): Bulunan[] {
         tur: 'firsat',
         kod: f.kod,
         ad: f.ad,
+        sahip: f.sahip_kodu,
         aciklama: aciklama(kurumBul(f.kurum_kodu)?.ad, asamaAdi.get(f.asama)),
       })),
     ...depo.kisiler
@@ -69,6 +72,7 @@ function kayitlar(b: Baglam, aranan = ''): Bulunan[] {
         tur: 'kisi',
         kod: k.kod,
         ad: k.ad,
+        sahip: k.sahip_kodu,
         aciklama: aciklama(k.unvan, kurumBul(k.kurum_kodu)?.ad),
         ...iletisim(k),
       })),
@@ -78,6 +82,7 @@ function kayitlar(b: Baglam, aranan = ''): Bulunan[] {
         tur: 'kurum',
         kod: k.kod,
         ad: k.ad,
+        sahip: k.sahip_kodu,
         aciklama: aciklama(k.sektor, k.sehir),
       })),
     ...depo.teklifler.flatMap((t): Bulunan[] => {
@@ -114,12 +119,20 @@ function sirala(aranan: string, bulunan: readonly Bulunan[]): Bulunan[] {
   );
 }
 
-const sonuc = ({ tur, kod, ad, aciklama: metin }: Bulunan): Sonuc => ({
-  tur,
-  kod,
-  ad,
-  aciklama: metin,
-});
+/** Sonuç satırları. Aynı adı taşıyan kayıtların açıklamasında sorumlusu da yazar. */
+function sonuclar(secilen: readonly Bulunan[], hepsi: readonly Bulunan[] = secilen): Sonuc[] {
+  const sayilar = new Map<string, number>();
+  for (const { ad } of hepsi) sayilar.set(kucuk(ad), (sayilar.get(kucuk(ad)) ?? 0) + 1);
+  return secilen.map(({ tur, kod, ad, aciklama: metin, sahip }) => ({
+    tur,
+    kod,
+    ad,
+    aciklama:
+      sahip && (sayilar.get(kucuk(ad)) ?? 0) > 1
+        ? aciklama(metin, `sorumlusu ${ortakAdi(sahip)}`)
+        : metin,
+  }));
+}
 
 /** Son bakılan kaydın saklanan hâli. Ad ve açıklama saklanmaz, her okumada kayıttan gelir. */
 export interface Bakilan {
@@ -151,11 +164,12 @@ const turMu = (deger: unknown): deger is Tur => TURLER.some((tur) => tur === deg
 function sonBakilanlar(b: Baglam): Sema<'CrmSonBakilanlar'> {
   const gorunen = new Map(kayitlar(b).map((k) => [`${k.tur}|${k.kod}`, k]));
   return {
-    kayitlar: bakilanDeposu
-      .oku(bakilanAnahtari(b))
-      .flatMap((k) => gorunen.get(`${k.tur}|${k.kod}`) ?? [])
-      .slice(0, SON_BAKILAN_SAYISI)
-      .map(sonuc),
+    kayitlar: sonuclar(
+      bakilanDeposu
+        .oku(bakilanAnahtari(b))
+        .flatMap((k) => gorunen.get(`${k.tur}|${k.kod}`) ?? [])
+        .slice(0, SON_BAKILAN_SAYISI),
+    ),
   };
 }
 
@@ -180,7 +194,7 @@ export const crmAramaIsleyicileri: HttpHandler[] = [
       bulunan.filter((k) => tur === null || k.tur === tur),
     );
     return yanit({
-      sonuclar: secilen.slice((sayfa - 1) * SAYFA_BOYUTU, sayfa * SAYFA_BOYUTU).map(sonuc),
+      sonuclar: sonuclar(secilen.slice((sayfa - 1) * SAYFA_BOYUTU, sayfa * SAYFA_BOYUTU), bulunan),
       toplam: secilen.length,
       turler: TURLER.map((t) => ({ tur: t, sayi: bulunan.filter((k) => k.tur === t).length })),
     } satisfies Sema<'CrmAramaSonuclari'>);
