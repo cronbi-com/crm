@@ -342,7 +342,7 @@ def gorev_grubu(d: Depo, g: dict) -> str:
 
 def gorev_satiri(d: Depo, g: dict) -> dict:
     kayit = d.bul(g["kayit_turu"], g["kayit_kodu"])
-    takvim = takvim_cumlesi(d, kayit["_sahip"] if kayit else None)
+    takvimde, takvim = takvim_durumu(d, g, kayit["_sahip"] if kayit else None)
     return {
         **acik_alanlar(g),
         "zaman": zaman(d, g["bitis_tarihi"]),
@@ -350,27 +350,41 @@ def gorev_satiri(d: Depo, g: dict) -> dict:
         "arama_telefonu": arama_telefonu(d, g["kayit_turu"], kayit),
         # Görevin sorumlusu, bağlı olduğu kaydın satış temsilcisidir.
         "sorumlu_adi": d.kisi_rehberi.ad(kayit["_sahip"]) if kayit else "",
-        "takvimde": takvim is not None,
+        "takvimde": takvimde,
         "takvim_cumlesi": takvim,
     }
 
 
-def takvim_cumlesi(d: Depo, sorumlu: str | None) -> str | None:
-    """Görevin takvim cümlesi. Görev, sorumlusunun bağlı takvimlerine yazılır. Bağlı takvim yoksa `None` döner.
+def takvim_durumu(d: Depo, g: dict, sorumlu: str | None) -> tuple[bool, str | None]:
+    """Görev takvime yazıldı mı ve ekrandaki cümlesi nedir? Bağlı takvim yoksa cümle `None` olur.
 
     Sorumlu, görevin bağlı olduğu kaydın satış temsilcisidir. Posta kutusu bağlantısı görevi takvime yazmaz.
+    Cümle yalnız sağlayıcının kabul ettiği kaydı "yazıldı" sayar.
     """
     if not sorumlu:
-        return None
-    # Bir istekte bütün sorumluların bağlı takvimleri bir kez okunur.
+        return False, None
+    # Bir istekte bütün sorumluların bağlı takvimleri ve yazılan görevler bir kez okunur.
     if "_bagli_takvimler" not in d.__dict__:
         d.__dict__["_bagli_takvimler"] = baglanti.takvim_baglilari(d.b.proje)
     takvimler = d.__dict__["_bagli_takvimler"].get(sorumlu)
     if not takvimler:
-        return None
+        return False, None
+    google = baglanti.TURLER["google-takvim"]["ad"]
+    if google in takvimler and "_googledaki_gorevler" not in d.__dict__:
+        d.__dict__["_googledaki_gorevler"] = baglanti.googlea_yazilan_gorevler()
+    yazilan = [ad for ad in takvimler if (str(g["_ad"]) in d.__dict__["_googledaki_gorevler"] if ad == google else g["_ms_takvimde"])]
+    # Biten görev takvime sonradan yazılmaz. Onun için "yazılmadı" denmez.
+    bekleyen = [ad for ad in takvimler if ad not in yazilan] if g["durum"] == "acik" else []
     if sorumlu != d.b.kullanici:
-        return "Bu görev sorumlusunun takvimine yazıldı."
-    return f"Bu görev {' ve '.join(takvimler)} hesabınıza yazıldı."
+        if bekleyen:
+            return bool(yazilan), "Bu görev henüz sorumlusunun takvimine yazılmadı."
+        return bool(yazilan), "Bu görev sorumlusunun takvimine yazıldı." if yazilan else None
+    cumleler = []
+    if yazilan:
+        cumleler.append(f"Bu görev {' ve '.join(yazilan)} hesabınıza yazıldı.")
+    if bekleyen:
+        cumleler.append(f"Bu görev henüz {' ve '.join(bekleyen)} hesabınıza yazılmadı.")
+    return bool(yazilan), " ".join(cumleler) or None
 
 
 def gorev_sirasi(g: dict):

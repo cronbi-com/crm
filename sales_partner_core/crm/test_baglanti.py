@@ -426,6 +426,78 @@ class TestGoogleTakvim(BaglantiTesti):
             update_event_in_calendar(self.hesap(), {"id": "google-etkinlik-1", "summary": "Kurulum görüşmesini yapın.", **zaman})
         self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-20 16:00:00")
 
+    def test_degismeyen_gorev_google_a_yeniden_yazilmaz(self):
+        """Kişi saati Google'da yeni değiştirmiş olabilir. Boş bir yazma o saati geri alırdı."""
+        servis = self.google()
+        with patch(GOOGLE, side_effect=lambda ad: (servis, self.hesap())):
+            ad = self.randevu_ekle()
+            # Örnek verinin öteki görevleri takvime burada ilk kez girer.
+            baglanti.acik_gorevleri_takvime_yaz(ORTAK, "google-takvim")
+            servis.reset_mock()
+            baglanti.gorevi_esitle(ad)
+            baglanti.acik_gorevleri_takvime_yaz(ORTAK, "google-takvim")
+        self.assertEqual(servis.events.return_value.update.call_count, 0)
+        self.assertEqual(servis.events.return_value.insert.call_count, 0)
+
+    def test_oteki_takvimin_esitlemesi_google_a_yazmaz(self):
+        servis = self.google()
+        with patch(GOOGLE, side_effect=lambda ad: (servis, self.hesap())):
+            ad = self.randevu_ekle()
+            frappe.db.set_value("CRM Task", ad, "due_date", "2026-11-20 16:00:00")
+            servis.reset_mock()
+            baglanti.acik_gorevleri_takvime_yaz(ORTAK, "microsoft-takvim")
+        self.assertEqual(servis.events.return_value.update.call_count, 0)
+
+    def test_baslik_degisince_googledaki_yeni_saat_korunur(self):
+        """CRM'in henüz okumadığı saat, başlık yazılmadan önce okunur."""
+        servis = self.google()
+        with patch(GOOGLE, side_effect=lambda ad: (servis, self.hesap())):
+            ad = self.randevu_ekle()
+            servis.events.return_value.list.return_value.execute.return_value = {
+                "items": [
+                    {
+                        "id": "google-etkinlik-1",
+                        "status": "confirmed",
+                        "summary": "Kurulum görüşmesini yapın.",
+                        "start": {"dateTime": "2026-11-20T17:00:00+03:00", "timeZone": "Europe/Istanbul"},
+                        "end": {"dateTime": "2026-11-20T18:00:00+03:00", "timeZone": "Europe/Istanbul"},
+                    }
+                ]
+            }
+            frappe.set_user("Administrator")
+            gorev = frappe.get_doc("CRM Task", ad)
+            gorev.title = "Demo görüşmesini yapın. Saat 14:30."
+            gorev.save()
+        gorev = frappe.get_doc("CRM Task", ad)
+        self.assertEqual([gorev.title, str(gorev.due_date)], ["Demo görüşmesini yapın. Saat 17:00.", "2026-11-20 17:00:00"])
+        etkinlik = frappe.get_doc("Event", {"reference_doctype": "CRM Task", "reference_docname": ad})
+        # Kişinin Google'da uzattığı süre de korunur.
+        self.assertEqual(
+            [etkinlik.subject, str(etkinlik.starts_on), str(etkinlik.ends_on)],
+            ["Demo görüşmesini yapın.", "2026-11-20 17:00:00", "2026-11-20 18:00:00"],
+        )
+
+    def test_google_takvimi_yoksa_once_takvim_acilir(self):
+        """Bağlantıdan hemen sonra açılan görev kimliksiz takvime yazılmaya çalışılmaz."""
+        frappe.db.set_value("Google Calendar", self.takvim, "google_calendar_id", None)
+        servis = self.google()
+        acilan = []
+
+        def ac(ad):
+            if not frappe.db.get_value("Google Calendar", ad, "google_calendar_id"):
+                acilan.append(ad)
+                frappe.db.set_value("Google Calendar", ad, "google_calendar_id", "yeni-takvim")
+            return servis, self.hesap()
+
+        with patch(GOOGLE, side_effect=ac):
+            self.gorev_ekle()
+        self.assertEqual(acilan, [self.takvim])
+        self.assertEqual(servis.events.return_value.insert.call_args.kwargs["calendarId"], "yeni-takvim")
+
+    def test_takvimin_adi_projeyi_soyler(self):
+        proje = frappe.db.get_value("SP Proje", PROJE, "ad")
+        self.assertEqual(self.hesap().calendar_name, f"{proje} CRM ({ORTAK})")
+
     def test_devredilen_adayin_randevusu_eski_takvimden_cikar(self):
         with patch(GOOGLE, side_effect=lambda ad: (self.google(), self.hesap())):
             ad = self.randevu_ekle()
@@ -594,7 +666,7 @@ class TestGoogleTakvim(BaglantiTesti):
 
 
 class MicrosoftTesti(BaglantiTesti):
-    """Microsoft Graph yolu gerçek hesapla hiç denenmedi. HTTP isteği burada taklit edilir."""
+    """HTTP isteği burada taklit edilir. Gerçek hesapla deneme elle yapılır."""
 
     def setUp(self):
         super().setUp()
@@ -664,6 +736,29 @@ class TestMicrosoftTakvim(MicrosoftTesti):
                 baglanti.microsoft_takviminden_cek(ORTAK)
         kayit = frappe.db.get_value("CRM Task", ad, ["title", "due_date"], as_dict=True)
         self.assertEqual([kayit.title, str(kayit.due_date)], ["Kurulum görüşmesini yapın. Saat 16:00.", "2026-11-21 16:00:00"])
+
+    def test_microsoftta_degisen_saat_google_takvimine_de_gecer(self):
+        self.uygulama_kur("google-takvim")
+        self.google_ayarini_kur()
+        self.izin_ver("google-takvim")
+        takvim = frappe.db.get_value("Google Calendar", {"user": ORTAK}, "name")
+        frappe.db.set_value("Google Calendar", takvim, "google_calendar_id", "ornek-takvim")
+        servis = MagicMock()
+        servis.events.return_value.insert.return_value.execute.return_value = {"id": "google-etkinlik-1"}
+        servis.events.return_value.get.return_value.execute.return_value = {"id": "google-etkinlik-1", "status": "confirmed"}
+        servis.events.return_value.update.return_value.execute.return_value = {"id": "google-etkinlik-1"}
+        with (
+            patch.object(baglanti.requests, "request", side_effect=self.graph),
+            patch(GOOGLE, side_effect=lambda ad: (servis, frappe.get_doc("Google Calendar", takvim))),
+        ):
+            ad = self.randevu_ekle()
+            self.yanitlar["GET"] = self.etkinlik(lastModifiedDateTime="2090-01-01T00:00:00.0000000Z")
+            self.istekler.clear()
+            baglanti.microsoft_takviminden_cek(ORTAK)
+        self.assertEqual(servis.events.return_value.update.call_args.kwargs["body"]["start"]["dateTime"], "2026-11-21T16:00:00")
+        # Değişikliğin geldiği takvime yeniden yazılmaz. Yoksa kişinin uzattığı süre kısalırdı.
+        self.assertEqual([i[0] for i in self.istekler], ["GET"])
+        self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-21 16:00:00")
 
     def test_gorev_degisince_etkinlik_guncellenir_ve_silinince_kaldirilir(self):
         with patch.object(baglanti.requests, "request", side_effect=self.graph):
@@ -1446,6 +1541,24 @@ class TestEpostaGecmisi(UcTesti):
 
 
 class TestGorevTakvimdeMi(UcTesti):
+    def googlea_yazildi(self):
+        """Google'ın bütün görevleri kabul ettiği durumu kurar."""
+        frappe.set_user("Administrator")
+        for ad in frappe.get_all("CRM Task", pluck="name", limit=0):
+            frappe.get_doc(
+                {
+                    "doctype": "Event",
+                    "subject": "Görev",
+                    "starts_on": "2026-11-20 00:00:00",
+                    "all_day": 1,
+                    "event_type": "Private",
+                    "reference_doctype": "CRM Task",
+                    "reference_docname": ad,
+                    baglanti.ETKINLIK_ISARETI: 1,
+                    "google_calendar_event_id": f"google-{ad}",
+                }
+            ).insert(ignore_permissions=True)
+
     def test_takvim_bagli_degilken_gorev_takvimde_degildir(self):
         gorevler = self.gorevler()
         self.assertGreater(len(gorevler), 0)
@@ -1455,6 +1568,11 @@ class TestGorevTakvimdeMi(UcTesti):
     def test_sorumlu_takvimini_baglayinca_gorevleri_takvime_yazilir(self):
         self.bagla("google-takvim")
         for g in self.gorevler():
+            # Google kaydı henüz almadı. Ekran "yazıldı" demez. Biten görev takvime sonradan yazılmaz.
+            beklenen = "Bu görev henüz Google Takvim hesabınıza yazılmadı." if g["durum"] == "acik" else None
+            self.assertEqual([g["takvimde"], g["takvim_cumlesi"]], [False, beklenen])
+        self.googlea_yazildi()
+        for g in self.gorevler():
             self.assertEqual([g["takvimde"], g["takvim_cumlesi"]], [True, "Bu görev Google Takvim hesabınıza yazıldı."])
         aday = self.istek(ORTAK, "GET", "crm/adaylar/ADY-0001")[1]
         self.assertTrue(aday["gorevler"][0]["takvimde"])
@@ -1463,12 +1581,21 @@ class TestGorevTakvimdeMi(UcTesti):
         self.uygulama_kur("microsoft-takvim")
         self.bagla("google-takvim")
         self.bagla("microsoft-takvim")
+        self.googlea_yazildi()
+        self.assertEqual(
+            {g["takvim_cumlesi"] for g in self.gorevler() if g["durum"] == "acik"},
+            {"Bu görev Google Takvim hesabınıza yazıldı. Bu görev henüz Microsoft Takvim hesabınıza yazılmadı."},
+        )
+        frappe.db.sql("update `tabCRM Task` set sp_ms_etkinlik = name")
         self.assertEqual(
             {g["takvim_cumlesi"] for g in self.gorevler()}, {"Bu görev Google Takvim ve Microsoft Takvim hesabınıza yazıldı."}
         )
 
     def test_baska_kullanici_gorevin_sorumlusunun_takviminde_oldugunu_okur(self):
         self.bagla("google-takvim")
+        bekleyen = next(g for g in self.gorevler(SAHIP) if g["kod"] == "GRV-0001")
+        self.assertEqual([bekleyen["takvimde"], bekleyen["takvim_cumlesi"]], [False, "Bu görev henüz sorumlusunun takvimine yazılmadı."])
+        self.googlea_yazildi()
         liste = self.gorevler(SAHIP)
         ortaginki = next(g for g in liste if g["kod"] == "GRV-0001")
         self.assertEqual([ortaginki["takvimde"], ortaginki["takvim_cumlesi"]], [True, "Bu görev sorumlusunun takvimine yazıldı."])
@@ -1484,6 +1611,7 @@ class TestGorevTakvimdeMi(UcTesti):
         baglanti.hatali_yap("google-takvim", ORTAK)
         self.assertTrue(all(not g["takvimde"] for g in self.gorevler()))
         self.bagla("google-takvim")
+        self.googlea_yazildi()
         self.assertTrue(all(g["takvimde"] for g in self.gorevler()))
         self.istek(ORTAK, "DELETE", "crm/baglantilar/google-takvim")
         self.assertTrue(all(not g["takvimde"] for g in self.gorevler()))
