@@ -1573,6 +1573,9 @@ def hazir_yanit_doldur(b: Baglam, kod: str, talep: str | None) -> dict:
 # --- Rapor -----------------------------------------------------------------------------------
 
 
+SORUMLUSU_YOK = "Sorumlusu yok"
+
+
 # Durumların huni sırası. Beklemedeki talep yanıtlanmış sayılır.
 HUNI_SIRASI = {"acik": 0, "yanitlandi": 1, "beklemede": 1, "cozuldu": 2, "kapali": 3}
 HUNI_ADIMLARI = (("acik", "Açılan"), ("yanitlandi", "Yanıtlanan"), ("cozuldu", "Çözülen"), ("kapali", "Kapanan"))
@@ -1605,7 +1608,11 @@ def _ortalama(sayilar: list[float]) -> float | None:
 
 
 def rapor(b: Baglam) -> dict:
-    """Görünen taleplerin sayıları ve süreleri."""
+    """Görünen taleplerin sayıları ve süreleri.
+
+    Her talep tek sorumlu satırında ve tek kategori satırında sayılır. Satırların toplamı özetteki sayılara eşittir.
+    Sorumlusu olmayan talepler son satırdadır. Bu satırın kodu boştur.
+    """
     kurulu_olmali()
     t = Talepler(Depo(b))
     satirlar = t.satirlar
@@ -1617,16 +1624,14 @@ def rapor(b: Baglam) -> dict:
     olculen = [s for s in cozulen if s["_cozum"] and s["_bitis"]]
     zamaninda = [s for s in olculen if s["_cozum"] <= s["_bitis"]]
     rehber = t.d.kisi_rehberi
-    sorumlular: dict[str, dict] = {}
+    sorumlular: dict[str | None, dict] = {}
     for s in satirlar:
-        if not s["_atananlar"]:
-            continue
-        kullanici = s["_atananlar"][0]
+        kullanici = s["_atananlar"][0] if s["_atananlar"] else None
         satir = sorumlular.setdefault(
             kullanici,
             {
-                "kod": rehber.kod(kullanici),
-                "ad": rehber.ad(kullanici),
+                "kod": rehber.kod(kullanici) if kullanici else None,
+                "ad": rehber.ad(kullanici) if kullanici else SORUMLUSU_YOK,
                 "acik_sayisi": 0,
                 "cozulen_sayisi": 0,
                 "sla_gecen_sayisi": 0,
@@ -1645,6 +1650,11 @@ def rapor(b: Baglam) -> dict:
             {"kod": kod, "ad": ad, "sayi": len([s for s in satirlar if s["kategori"] == kod])}
             for kod, ad in TALEP_KATEGORI_ADLARI.items()
         ],
-        "sorumlular": sorted(sorumlular.values(), key=lambda s: (tr_anahtar(s["ad"]), s["kod"])),
+        "sorumlular": [
+            satir
+            for kullanici, satir in sorted(
+                sorumlular.items(), key=lambda oge: (oge[0] is None, tr_anahtar(oge[1]["ad"]), oge[1]["kod"] or "")
+            )
+        ],
     }
 

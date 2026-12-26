@@ -48,15 +48,27 @@ export function useYanit(kod: string, veri: TalepAyrintisi | undefined, bildirim
   >({ yanit: { anahtar: 0, baslangic: {} }, 'ic-not': { anahtar: 0, baslangic: {} } });
   const [dosyalar, setDosyalar] = useState<readonly SecilenDosya[]>([]);
   const [gidiyor, setGidiyor] = useState(false);
+  const [hazirGeliyor, setHazirGeliyor] = useState(false);
+  /** Kutuda yazı varken seçilen hazır yanıt. Kullanıcı karar verene kadar kutuya yazılmaz. */
+  const [bekleyenHazir, setBekleyenHazir] = useState<string | null>(null);
+  // Kutularda o an duran yazı. Hazır yanıt bu yazıyı kullanıcıya sormadan silmez.
+  const yazilan = useRef<Record<YanitTuru, string>>({ yanit: '', 'ic-not': '' });
   const sonAnahtar = useRef(0);
   // Yüklenen dosyanın kodu. Yanıt hata alırsa ikinci denemede dosya yeniden yüklenmez.
   const yuklenen = useRef(new Map<number, string>());
 
   function formuKur(hedef: YanitTuru, baslangic: FormVerisi) {
+    yazilan.current[hedef] = String(baslangic.metin ?? '');
     setFormlar((onceki) => ({
       ...onceki,
       [hedef]: { anahtar: onceki[hedef].anahtar + 1, baslangic },
     }));
+  }
+
+  function hazirYaz(metin: string, cumle: string) {
+    setBekleyenHazir(null);
+    formuKur('yanit', { metin });
+    bildirim.sonuc(cumle);
   }
 
   async function dosyalariYukle(): Promise<string[]> {
@@ -70,7 +82,7 @@ export function useYanit(kod: string, veri: TalepAyrintisi | undefined, bildirim
   }
 
   async function gonder(gonderilen: YanitTuru, alanlar: FormVerisi, coz = false) {
-    if (gidiyor || !veri) return;
+    if (gidiyor || hazirGeliyor || !veri) return;
     bildirim.basla();
     setGidiyor(true);
     const metin = String(alanlar.metin ?? '');
@@ -89,6 +101,7 @@ export function useYanit(kod: string, veri: TalepAyrintisi | undefined, bildirim
         bildirim.sonuc(coz ? t('crm:destek.talep.yanitVeCozum') : t('crm:destek.talep.yanitGitti'));
         setDosyalar([]);
         yuklenen.current.clear();
+        setBekleyenHazir(null);
       }
       formuKur(gonderilen, {});
     } catch (h) {
@@ -104,18 +117,45 @@ export function useYanit(kod: string, veri: TalepAyrintisi | undefined, bildirim
     formlar,
     gonder,
     gidiyor,
+    /** Kutudaki yazı değişti. */
+    yazildi: (hedef: YanitTuru, alanlar: FormVerisi) => {
+      yazilan.current[hedef] = String(alanlar.metin ?? '');
+    },
     /** Talep çözüldü olabiliyorsa doğrudur. Geçişi sunucu belirler. */
     cozulebilir: veri?.sonraki_durumlar.includes('cozuldu') ?? false,
     hazirYanitlar: (hazirSorgusu.data ?? []).map((y) => ({ value: y.kod, label: y.baslik })),
     hazirYanitSec: async (hazirKod: string) => {
+      if (gidiyor || hazirGeliyor) return;
       bildirim.basla();
+      setBekleyenHazir(null);
+      setHazirGeliyor(true);
       try {
-        formuKur('yanit', { metin: await hazirYanitDoldur(hazirKod, kod) });
-        bildirim.sonuc(t('crm:destek.talep.hazirYanitDoldu'));
+        const metin = await hazirYanitDoldur(hazirKod, kod);
+        if (yazilan.current.yanit.trim() === '') {
+          hazirYaz(metin, t('crm:destek.talep.hazirYanitDoldu'));
+        } else {
+          setBekleyenHazir(metin);
+        }
       } catch (h) {
         bildirim.hata(h);
+      } finally {
+        setHazirGeliyor(false);
       }
     },
+    hazirGeliyor,
+    /** Doğruysa ekran, hazır yanıtın kutudaki yazıyla ne olacağını sorar. */
+    hazirSoruluyor: bekleyenHazir !== null,
+    hazirSonunaEkle: () => {
+      if (bekleyenHazir === null) return;
+      hazirYaz(
+        `${yazilan.current.yanit.trimEnd()}\n\n${bekleyenHazir}`,
+        t('crm:destek.talep.hazirSoru.eklendi'),
+      );
+    },
+    hazirDegistir: () => {
+      if (bekleyenHazir !== null) hazirYaz(bekleyenHazir, t('crm:destek.talep.hazirYanitDoldu'));
+    },
+    hazirVazgec: () => setBekleyenHazir(null),
     /** Frappe CRM kipinde dosya bağlantısı yoktur. Sunucu kuralı gelmeden düğme çizilmez. */
     dosyaEklenebilir: !CRM_KIPI && ekler.data !== undefined,
     dosyaSiniri: dosyalar.length >= EN_COK_DOSYA,

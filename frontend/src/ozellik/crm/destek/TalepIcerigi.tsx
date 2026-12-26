@@ -110,6 +110,7 @@ export function TalepIcerigi({ model, talep }: { model: TalepModeli; talep: Tale
 
       {model.yanitlanabilir ? (
         <Bolum baslik={t('crm:destek.talep.islemBasligi')}>
+          <p className={stiller.cumle}>{model.durumAciklamasi}</p>
           {model.gecisler.length > 0 ? (
             <div className={stiller.eylemler}>
               {model.gecisler.map((gecis) => (

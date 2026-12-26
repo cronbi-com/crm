@@ -3356,11 +3356,13 @@ CrmDestekSorumluSatiri:
     - sla_gecen_sayisi
   properties:
     kod:
-      type: string
-      description: Sorumlunun kodu.
+      oneOf:
+        - type: string
+        - type: 'null'
+      description: Sorumlunun kodu. Sorumlusu olmayan taleplerin satırında boştur.
     ad:
       type: string
-      description: Sorumlunun adı.
+      description: Sorumlunun adı. Sorumlusu olmayan taleplerin satırında "Sorumlusu yok" yazar.
     acik_sayisi:
       type: integer
       description: Açık talep sayısı.
@@ -3424,7 +3426,9 @@ CrmDestekRaporu:
             description: Talep sayısı.
     sorumlular:
       type: array
-      description: Sorumlulara göre sayılar.
+      description: >-
+        Sorumlulara göre sayılar. Sorumlusu olmayan talepler son satırdadır. Açık sayıların toplamı
+        `acik_sayisi` değerine, çözülen sayıların toplamı `cozulen_sayisi` değerine eşittir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmDestekSorumluSatiri
 CrmBildirim:

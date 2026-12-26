@@ -7700,9 +7700,9 @@ export interface components {
     };
     /** @description Bir sorumlunun destek sayıları. */
     CrmDestekSorumluSatiri: {
-      /** @description Sorumlunun kodu. */
-      kod: string;
-      /** @description Sorumlunun adı. */
+      /** @description Sorumlunun kodu. Sorumlusu olmayan taleplerin satırında boştur. */
+      kod: string | null;
+      /** @description Sorumlunun adı. Sorumlusu olmayan taleplerin satırında "Sorumlusu yok" yazar. */
       ad: string;
       /** @description Açık talep sayısı. */
       acik_sayisi: number;
@@ -7731,7 +7731,7 @@ export interface components {
         /** @description Talep sayısı. */
         sayi: number;
       }[];
-      /** @description Sorumlulara göre sayılar. */
+      /** @description Sorumlulara göre sayılar. Sorumlusu olmayan talepler son satırdadır. Açık sayıların toplamı `acik_sayisi` değerine, çözülen sayıların toplamı `cozulen_sayisi` değerine eşittir. */
       sorumlular: components['schemas']['CrmDestekSorumluSatiri'][];
     };
     /** @description Kullanıcıya gösterilen bir bildirim. Cümleyi sunucu kurar. */

@@ -70,6 +70,18 @@ export function useTalep(kod: string) {
     }
   }
 
+  /** Çözüldü ile kapandı farkı ve sıradaki adım. Cümle talebin şimdiki durumuna göredir. */
+  function durumAciklamasi(): string {
+    switch (talep?.durum) {
+      case 'cozuldu':
+        return t('crm:destek.talep.fark.cozuldu');
+      case 'kapali':
+        return t('crm:destek.talep.fark.kapali');
+      default:
+        return t('crm:destek.talep.fark.acik');
+    }
+  }
+
   function akisBasligi(mesaj: TalepMesaji): string {
     switch (mesaj.tur) {
       case 'musteri':
@@ -153,6 +165,7 @@ export function useTalep(kod: string) {
       kod: durum,
       etiket: gecisEtiketi(durum),
     })),
+    durumAciklamasi: durumAciklamasi(),
     durumDegistir: (durum: TalepDurumu) =>
       degistir({ durum }, (yeni) => t('crm:destek.talep.durumDegisti', { durum: yeni.durum_adi })),
     oncelikSecenekleri: ONCELIKLER.map((oncelik) => ({

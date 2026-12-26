@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { Sekmeler } from '@/katalog/Sekmeler';
+import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { jsonSemaMi, SemaForm, type JsonSema } from '@/katalog/semaForm';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import ortak from '../ortak/crm.module.css';
@@ -71,6 +72,41 @@ function YanitDosyalari({ model }: { model: YanitModeli }) {
   );
 }
 
+/** Kutuda yazı varken hazır yanıt seçildi. Yazının ne olacağına kullanıcı karar verir. */
+function HazirYanitSorusu({ model }: { model: YanitModeli }) {
+  const { t } = useTranslation();
+  const soruluyor = model.hazirSoruluyor;
+  const soruldu = useRef(false);
+  // Karar verilince soru kaybolur. Odak, kullanıcının işine dönmesi için yazı kutusuna gider.
+  useEffect(() => {
+    if (soruldu.current && !soruluyor) document.getElementById(`${YANIT_FORMU}_metin`)?.focus();
+    soruldu.current = soruluyor;
+  }, [soruluyor]);
+  if (!soruluyor) return null;
+  return (
+    <UyariKutusu
+      baslik={t('crm:destek.talep.hazirSoru.baslik')}
+      yuzey="yok"
+      aiDugmesi={false}
+      eylem={
+        <div className={ortak.eylemler}>
+          <IkincilDugme onClick={model.hazirSonunaEkle}>
+            {t('crm:destek.talep.hazirSoru.ekle')}
+          </IkincilDugme>
+          <IkincilDugme onClick={model.hazirDegistir}>
+            {t('crm:destek.talep.hazirSoru.degistir')}
+          </IkincilDugme>
+          <IkincilDugme onClick={model.hazirVazgec}>
+            {t('crm:destek.talep.hazirSoru.vazgec')}
+          </IkincilDugme>
+        </div>
+      }
+    >
+      <p className={ortak.cumle}>{t('crm:destek.talep.hazirSoru.aciklama')}</p>
+    </UyariKutusu>
+  );
+}
+
 function MusteriyeYanit({ model, sema }: { model: YanitModeli; sema: JsonSema }) {
   const { t } = useTranslation();
   const form = model.formlar.yanit;
@@ -81,10 +117,11 @@ function MusteriyeYanit({ model, sema }: { model: YanitModeli; sema: JsonSema })
       <p className={ortak.cumle}>{t('crm:destek.talep.yanitAciklama')}</p>
       {model.hazirYanitlar.length > 0 ? (
         <MarkaliSecim
-          // Seçim her doldurmadan sonra başa döner. Böylece aynı yanıt yeniden seçilebilir.
-          key={`hazir-${form.anahtar}`}
+          // Seçim hep başa döner. Böylece aynı yanıt yeniden seçilebilir.
           etiket={t('crm:destek.talep.hazirYanit')}
-          defaultValue={HAZIR_YOK}
+          value={HAZIR_YOK}
+          // Hazır yanıt gelirken kutu kapanmaz. Kapanan kutu açılır listeyi açık bırakır.
+          disabled={model.gidiyor}
           onChange={(deger) => {
             if (deger !== HAZIR_YOK) void model.hazirYanitSec(deger);
           }}
@@ -94,10 +131,12 @@ function MusteriyeYanit({ model, sema }: { model: YanitModeli; sema: JsonSema })
           ]}
         />
       ) : null}
+      <HazirYanitSorusu model={model} />
       <SemaForm
         key={form.anahtar}
         sema={sema}
         baslangic={form.baslangic}
+        onDegis={(alanlar) => model.yazildi('yanit', alanlar)}
         onGonder={(alanlar) => void model.gonder('yanit', alanlar, coz.current)}
         gonderEtiketi={t('crm:destek.talep.yanitGonder')}
         gonderYeri="disari"
@@ -110,6 +149,7 @@ function MusteriyeYanit({ model, sema }: { model: YanitModeli; sema: JsonSema })
           htmlType="submit"
           form={YANIT_FORMU}
           loading={model.gidiyor}
+          disabled={model.hazirGeliyor}
           onClick={() => {
             coz.current = false;
           }}
@@ -120,7 +160,7 @@ function MusteriyeYanit({ model, sema }: { model: YanitModeli; sema: JsonSema })
           <IkincilDugme
             htmlType="submit"
             form={YANIT_FORMU}
-            disabled={model.gidiyor}
+            disabled={model.gidiyor || model.hazirGeliyor}
             onClick={() => {
               coz.current = true;
             }}

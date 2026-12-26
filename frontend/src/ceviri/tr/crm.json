@@ -1496,6 +1496,19 @@
       "hazirYanit": "Hazır yanıt kullanmak ister misiniz?",
       "hazirYanitYok": "Hazır yanıt kullanmayın",
       "hazirYanitDoldu": "Hazır yanıt kutuya yazıldı. Göndermeden önce okuyun.",
+      "hazirSoru": {
+        "baslik": "Kutuda yazınız var",
+        "aciklama": "Hazır yanıtı yazınızın sonuna ekleyebilirsiniz. Yazınızı silip yerine hazır yanıtı da koyabilirsiniz.",
+        "ekle": "Sonuna ekleyin",
+        "degistir": "Yazıyı değiştirin",
+        "vazgec": "Vazgeçin",
+        "eklendi": "Hazır yanıt yazınızın sonuna eklendi. Göndermeden önce okuyun."
+      },
+      "fark": {
+        "acik": "Sorun bitince talebi çözüldü yapın. Kapatma sonraki ayrı adımdır.",
+        "cozuldu": "Talep çözüldü ama daha kapanmadı. Müşteriye hâlâ yanıt yazabilirsiniz. Müşteri sorunun bittiğini söyleyince “Talebi kapatın” düğmesine basın.",
+        "kapali": "Talep kapandı. Kapalı talebe yanıt yazılmaz. Yanıt yazacaksanız önce “Talebi yeniden açın” düğmesine basın."
+      },
       "yanitGitti": "Yanıtı gönderdiniz. Talep yanıtlandı oldu.",
       "notEklendi": "İç notu eklediniz.",
       "islemBasligi": "İşlemler",
@@ -1538,7 +1551,7 @@
       "kategoriBasligi": "Konuya göre talepler",
       "kategori": "{{ad}} konusunda {{sayi}} talep var.",
       "sorumluBasligi": "Sorumlulara göre talepler",
-      "sorumluBos": "Sorumlusu olan talep yok.",
+      "sorumluBos": "Henüz destek talebi yok.",
       "tablo": {
         "baslik": "Sorumlulara göre talepler",
         "sorumlu": "Sorumlu",

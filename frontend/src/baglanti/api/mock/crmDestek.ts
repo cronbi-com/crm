@@ -444,12 +444,12 @@ function rapor(b: Baglam): Sema<'CrmDestekRaporu'> {
   const zamaninda = cozulenler.filter(
     (t, sira) => (sureler[sira] ?? 0) <= cozumDakikasi(t.oncelik),
   ).length;
-  const sorumlular = new Map<string, Sema<'CrmDestekSorumluSatiri'>>();
+  // Sorumlusu olmayan talepler boş anahtarda toplanır.
+  const sorumlular = new Map<string | null, Sema<'CrmDestekSorumluSatiri'>>();
   for (const t of satirlar) {
-    if (!t.sorumlu_kodu) continue;
     const satir = sorumlular.get(t.sorumlu_kodu) ?? {
       kod: t.sorumlu_kodu,
-      ad: t.sorumlu_adi ?? t.sorumlu_kodu,
+      ad: t.sorumlu_adi ?? t.sorumlu_kodu ?? 'Sorumlusu yok',
       acik_sayisi: 0,
       cozulen_sayisi: 0,
       sla_gecen_sayisi: 0,
@@ -475,7 +475,10 @@ function rapor(b: Baglam): Sema<'CrmDestekRaporu'> {
       sayi: talepler.filter((t) => t.kategori === k.kod).length,
     })),
     sorumlular: [...sorumlular.values()].sort(
-      (x, y) => y.acik_sayisi - x.acik_sayisi || x.ad.localeCompare(y.ad, 'tr'),
+      (x, y) =>
+        Number(x.kod === null) - Number(y.kod === null) ||
+        y.acik_sayisi - x.acik_sayisi ||
+        x.ad.localeCompare(y.ad, 'tr'),
     ),
   };
 }

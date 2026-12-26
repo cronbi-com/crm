@@ -433,6 +433,19 @@ describe('CRM örnek API: destek talebi açma, hazır yanıt ve rapor', () => {
       cozulen_sayisi: 2,
       sla_gecen_sayisi: 0,
     });
+    // Satırların toplamı özetteki sayılara eşittir. Sorumlusu olmayan talepler son satırdadır.
+    for (const rol of ['ortak', 'sahip'] as const) {
+      ornekRolSec(rol);
+      const veri = (await api.GET('/crm/destek/rapor')).data;
+      const topla = (alan: 'acik_sayisi' | 'cozulen_sayisi') =>
+        veri?.sorumlular.reduce((toplam, s) => toplam + s[alan], 0);
+      expect(topla('acik_sayisi')).toBe(veri?.acik_sayisi);
+      expect(topla('cozulen_sayisi')).toBe(veri?.cozulen_sayisi);
+      expect(veri?.kategoriler.reduce((toplam, k) => toplam + k.sayi, 0)).toBe(
+        (veri?.acik_sayisi ?? 0) + (veri?.cozulen_sayisi ?? 0),
+      );
+      expect(veri?.sorumlular.at(-1)).toMatchObject({ kod: null, ad: 'Sorumlusu yok' });
+    }
     ornekRolSec('ag-lideri');
     const bos = (await api.GET('/crm/destek/rapor')).data;
     expect([bos?.cozum_saat, bos?.sla_uyum_orani]).toEqual([null, null]);

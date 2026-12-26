@@ -9,6 +9,15 @@ import { useDestekRaporuSorgusu } from '../sorgular';
 
 const ondalik = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 
+/** Sorumlusu olmayan açık taleplerin listesi. Listedeki talep sayısı satırın "Açık" sayısıdır. */
+const SORUMLUSU_OLMAYANLAR = `/crm/destek?${new URLSearchParams({
+  kapsam: 'atanmamis',
+  filtre: JSON.stringify({
+    bag: 've',
+    kurallar: [{ alan: 'durum', islem: 'hicbiri', deger: ['cozuldu', 'kapali'] }],
+  }),
+}).toString()}`;
+
 export function useDestekRaporu() {
   const { t } = useTranslation();
   const sorgu = useDestekRaporuSorgusu();
@@ -35,9 +44,11 @@ export function useDestekRaporu() {
     kategoriler: (rapor?.kategoriler ?? []).map((k) =>
       t('crm:destek.rapor.kategori', { ad: k.ad, sayi: sayi(k.sayi) }),
     ),
+    /** Satırların toplamı özetteki sayılara eşittir. Sorumlusu olmayan talepler son satırdadır. */
     sorumlular: (rapor?.sorumlular ?? []).map((s) => ({
-      kod: s.kod,
+      anahtar: s.kod ?? s.ad,
       ad: s.ad,
+      adres: s.kod === null && s.acik_sayisi > 0 ? SORUMLUSU_OLMAYANLAR : undefined,
       acik: s.acik_sayisi,
       cozulen: s.cozulen_sayisi,
       gecen: s.sla_gecen_sayisi,

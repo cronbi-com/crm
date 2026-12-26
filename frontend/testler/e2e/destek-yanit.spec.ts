@@ -71,3 +71,66 @@ test('1440 pikselde "Çözüm süresi" sütunu tam görünür', async ({ page })
     (bolge?.x ?? 0) + (bolge?.width ?? 0) + 1,
   );
 });
+
+for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
+  test(`hazır yanıt yazıyı sormadan silmez, ekran kapatma adımını söyler (${genislik.ad})`, async ({
+    page,
+  }, bilgi) => {
+    await ac(page, '/crm/destek/TLP-0001', { rol: 'ortak', genislik });
+    const metin = page.getByRole('textbox', { name: /Metin/ });
+    const hazirSec = async () => {
+      await page.getByRole('combobox', { name: 'Hazır yanıt kullanmak ister misiniz?' }).click();
+      await page
+        .locator('.ant-select-item-option:visible', { hasText: 'Talebinizi aldık' })
+        .click();
+      // Seçimden sonra liste kapanır.
+      await expect(page.locator('.ant-select-item-option:visible')).toHaveCount(0);
+    };
+    await metin.fill('Elle yazdım.');
+    await hazirSec();
+    const soru = page.getByRole('status').filter({ hasText: 'Kutuda yazınız var' });
+    await expect(soru).toBeVisible();
+    await expect(metin).toHaveValue('Elle yazdım.');
+    await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await soru.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: bilgi.outputPath(`hazir-soru-${genislik.ad}.png`) });
+
+    await page.getByRole('button', { name: 'Vazgeçin' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(soru).toHaveCount(0);
+    await expect(metin).toHaveValue('Elle yazdım.');
+    await expect(metin).toBeFocused();
+
+    await hazirSec();
+    await page.getByRole('button', { name: 'Sonuna ekleyin' }).click();
+    await expect(metin).toHaveValue(/^Elle yazdım\.\n\nMerhaba Selin Akın,/);
+    await expect(metin).toBeFocused();
+
+    await hazirSec();
+    await page.getByRole('button', { name: 'Yazıyı değiştirin' }).click();
+    await expect(metin).toHaveValue(/^Merhaba Selin Akın,/);
+
+    await expect(page.getByText('Kapatma sonraki ayrı adımdır.')).toBeVisible();
+    await page.getByRole('button', { name: 'Gönderin ve çözüldü yapın' }).click();
+    await expect(page.getByText('Talep çözüldü ama daha kapanmadı.')).toBeVisible();
+    await page.getByRole('button', { name: 'Talebi kapatın' }).click();
+    await expect(page.getByText('Talep kapandı. Kapalı talebe yanıt yazılmaz.')).toBeVisible();
+    await yerlesimiDenetle(page);
+  });
+
+  test(`raporun "Sorumlusu yok" satırı o talepleri açar (${genislik.ad})`, async ({
+    page,
+  }, bilgi) => {
+    await ac(page, '/crm/destek/rapor', { rol: 'sahip', genislik });
+    const satir = page.getByRole('link', { name: /Sorumlusu yok/ });
+    await expect(satir).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.screenshot({ path: bilgi.outputPath(`rapor-${genislik.ad}.png`), fullPage: true });
+    await satir.click();
+    await expect(page).toHaveURL(/kapsam=atanmamis/);
+    await expect(page.getByText(/^2 talep/).first()).toBeVisible();
+  });
+}
