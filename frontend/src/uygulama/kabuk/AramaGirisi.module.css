@@ -29,6 +29,15 @@
   color: var(--sp-renk-metin-ikincil);
 }
 
+/*
+ * Telefonun üst satırı: arama, bildirim ve asistan yalnız simgedir. Üçünün de zemini yoktur.
+ */
+.giris[data-kisa] {
+  padding-inline: 0;
+  background: transparent;
+  font-size: var(--sp-yazi-buyuk);
+}
+
 /* Dar masaüstü başlığında yalnız simge kalır. Ad ekran okuyucuda ve ipucunda durur. */
 @container (inline-size < 60rem) {
   .giris > :not(:first-child) {

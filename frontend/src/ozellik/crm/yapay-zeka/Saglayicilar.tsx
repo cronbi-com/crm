@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import ortak from '../ortak/crm.module.css';
@@ -87,7 +88,7 @@ function Anahtar({
             <p className={ortak.ikincilCumle}>{anahtar.sonHataCumlesi}</p>
           ) : null}
         </div>
-        <div className={ortak.eylemler}>
+        <EylemSatiri>
           <IkincilDugme
             loading={buIs === 'dene'}
             disabled={mesgul && buIs !== 'dene'}
@@ -125,7 +126,7 @@ function Anahtar({
               </IkincilDugme>
             </>
           )}
-        </div>
+        </EylemSatiri>
       </div>
       {anahtar.saltOkunur ? (
         <div className={ortak.cumleler}>
@@ -207,7 +208,7 @@ function Saglayici({
             ))}
           </ul>
         )}
-        <div className={ortak.eylemler}>
+        <EylemSatiri>
           <IkincilDugme
             icon={<PlusOutlined aria-hidden="true" />}
             disabled={mesgul}
@@ -226,7 +227,7 @@ function Saglayici({
               {t('yapay-zeka:saglayici.sil')}
             </IkincilDugme>
           ) : null}
-        </div>
+        </EylemSatiri>
         {model.onay?.hedef === hedef && model.onay.tur === 'saglayici-sil' ? (
           <OnayKutusu
             baslik={t('yapay-zeka:saglayici.silOnayBaslik', { ad })}
@@ -240,7 +241,7 @@ function Saglayici({
       <div className={stiller.altBolum}>
         <div className={stiller.altBaslikSatiri}>
           <h4 className={stiller.altBaslik}>{t('yapay-zeka:saglayici.modeller')}</h4>
-          <div className={ortak.eylemler}>
+          <EylemSatiri>
             <IkincilDugme
               disabled={mesgul}
               aria-label={t('yapay-zeka:saglayici.modelleriDegistirErisim', { ad })}
@@ -248,7 +249,7 @@ function Saglayici({
             >
               {t('yapay-zeka:saglayici.modelleriDegistir')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         </div>
         <dl className={stiller.modeller}>
           {saglayici.modeller.map((kademe) => (
@@ -312,7 +313,7 @@ function Saglayici({
       </div>
 
       {tek ? null : (
-        <div className={ortak.eylemler}>
+        <EylemSatiri>
           <IkincilDugme
             id={tasiKimligi(kod, -1)}
             icon={<ArrowUpOutlined aria-hidden="true" />}
@@ -333,7 +334,7 @@ function Saglayici({
           >
             {t('yapay-zeka:saglayici.asagi')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       )}
       {model.onay?.hedef === hedef && model.onay.tur === 'saglayici-kapat' ? (
         <OnayKutusu
@@ -454,7 +455,7 @@ export function Saglayicilar({
       <IslemSatiri sonuc={model.sonuc} hedef="saglayicilar" />
       {/* İlk adım anahtar eklemektir ve ana düğme üsttedir. Sağlayıcı ekleme sonra gerekir. */}
       {model.saglayicilar.length === 0 ? null : (
-        <div className={ortak.eylemler}>
+        <EylemSatiri>
           <IkincilDugme
             icon={<PlusOutlined aria-hidden="true" />}
             disabled={mesgul}
@@ -462,7 +463,7 @@ export function Saglayicilar({
           >
             {t('yapay-zeka:saglayicilar.ekle')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       )}
     </Bolum>
   );

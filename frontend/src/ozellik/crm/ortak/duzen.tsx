@@ -3,6 +3,7 @@
  */
 import type { ReactNode } from 'react';
 import stiller from './duzen.module.css';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 
 export function AyarSatirlari({ etiket, children }: { etiket: string; children: ReactNode }) {
   return (
@@ -51,7 +52,7 @@ export function AyarSatiri({
         {altBilgi}
       </div>
       {children ? <div className={stiller.icerik}>{children}</div> : null}
-      {eylemler ? <div className={stiller.eylemler}>{eylemler}</div> : null}
+      {eylemler ? <EylemSatiri>{eylemler}</EylemSatiri> : null}
       {alt ? <div className={stiller.alt}>{alt}</div> : null}
     </li>
   );

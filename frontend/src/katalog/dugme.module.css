@@ -1,0 +1,28 @@
+/*
+ * Bütün düğmelerin tek ölçüsü. Ana, ikincil ve seçim düğmesi bu sınıftan kalıtılır.
+ * Ekranlar düğme yüksekliği, iç boşluk ya da yazı boyu yazmaz. `denetim:sistem` bunu denetler.
+ */
+.dugme {
+  position: relative;
+  min-height: var(--sp-kontrol-yuksekligi);
+  height: auto;
+  max-width: 100%;
+  padding-block: var(--sp-bosluk-b2);
+  padding-inline: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+  white-space: normal;
+  text-align: center;
+}
+
+/* Görünen boyut 44 pikseldir. Dokunma alanı en az token kadardır. */
+.dugme::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, var(--sp-dokunma-alani));
+  height: max(100%, var(--sp-dokunma-alani));
+  transform: translate(-50%, -50%);
+}

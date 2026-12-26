@@ -77,13 +77,40 @@
   overscroll-behavior: contain;
 }
 
+/* Telefonda listenin boyu sabittir. Arama yazılırken alt sayfa zıplamaz. */
+@media (max-width: 63.99em) {
+  .liste {
+    block-size: max(7rem, calc(88dvh - var(--klavye-payi, 0px) - 12rem));
+    max-block-size: none;
+    /* Satırların yazısı arama kutusuyla aynı hizada başlar. */
+    margin-inline: calc(-1 * var(--sp-bosluk-b2));
+  }
+}
+
+.arama {
+  min-block-size: 3rem;
+  font-size: var(--sp-yazi-govde);
+}
+
+.grup {
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b2) var(--sp-bosluk-b1);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.grup:first-child {
+  padding-block-start: 0;
+}
+
 .satir {
   display: flex;
   align-items: center;
   gap: var(--sp-bosluk-b3);
   min-block-size: 3rem;
-  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  padding: var(--sp-bosluk-b2);
   border-radius: var(--sp-yaricap-kucuk);
+  font-size: var(--sp-yazi-govde);
   cursor: pointer;
 }
 
@@ -104,9 +131,4 @@
 .kod {
   flex: none;
   color: var(--sp-renk-metin-ikincil);
-}
-
-.isaret {
-  flex: none;
-  inline-size: 1.25rem;
 }

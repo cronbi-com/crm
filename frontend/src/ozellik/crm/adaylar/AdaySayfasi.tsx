@@ -1,4 +1,3 @@
-import { KayitEylemleri } from '../saha/KayitEylemleri';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +5,7 @@ import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { CRM_KIPI } from '@/baglanti/kip';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { useSonBakilan } from '../arama/useSonBakilan';
@@ -15,6 +15,7 @@ import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
+import { KayitBasi } from '../ortak/KayitBasi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { KayitGecisi } from '../ortak/KayitGecisi';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
@@ -25,7 +26,8 @@ import {
   SECILEBILIR_ADAY_DURUMLARI,
 } from '../ortak/model';
 import { NotGunlugu } from '../ortak/NotGunlugu';
-import { Bolum, Iletisim, IsBilgisi } from '../ortak/parcalar';
+import { Bolum, IsBilgisi, useIletisim } from '../ortak/parcalar';
+import { useKayitEylemleri } from '../saha/KayitEylemleri';
 import { SorumluSecimi } from '../ortak/SorumluSecimi';
 import type { Aday } from '../sorgular';
 import { AdayBilgileri } from './AdayBilgileri';
@@ -53,11 +55,11 @@ function RandevuBaglantisi({ model }: { model: RandevuBaglantisiModeli }) {
           {ORNEK_VERI_ETKIN ? (
             <p className={stiller.ikincilCumle}>{t('crm:randevu.ornekVeri')}</p>
           ) : null}
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme disabled={model.bekliyor} onClick={model.iptalEt}>
               {t('crm:randevu.iptal')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         </div>
       ) : null}
     </>
@@ -103,6 +105,15 @@ export function AdayIcerigi({
   const epostaSayfasi = izlenen !== undefined;
   const disEposta = model.aramayin ? null : model.eposta;
   const epostaAdresi = epostaSayfasi ? izlenen : disEposta;
+  const hizli = useKayitEylemleri({ tur: 'aday', kod: aday.kod, ad: aday.ad });
+  const hizliAcik = sonucAlani && model.suruyor;
+  const iletisim = useIletisim({
+    telefon: model.aramayin ? null : model.telefon,
+    // CRM'in kendi sayfası uygulama içinde açılır. Tarayıcı sayfayı yeniden yüklemez.
+    eposta: epostaSayfasi && epostaAdresi ? () => void gezin({ to: epostaAdresi }) : epostaAdresi,
+    araMetni: t('crm:aday.ara'),
+    epostaMetni: epostaSayfasi ? t('crm:aday.epostaHazirla') : t('crm:aday.eposta'),
+  });
   const temsilciSecilir =
     !model.donustu && model.izin.sorumluAtayabilir && model.sorumlular.length > 0;
 
@@ -168,20 +179,22 @@ export function AdayIcerigi({
           </>
         }
       >
-        <section className={stiller.yuzey} aria-label={aday.ad}>
-          <h2 className={stiller.kayitAdi}>{aday.ad}</h2>
-          {aday.kurum_adi ? (
-            <p className={stiller.cumle}>{t('crm:aday.kurum', { kurum: aday.kurum_adi })}</p>
-          ) : null}
-          {aday.ihtiyac ? (
-            <p className={stiller.cumle}>{t('crm:aday.ihtiyac', { ihtiyac: aday.ihtiyac })}</p>
-          ) : null}
-          <div className={stiller.etiketler}>
-            <DurumEtiketi durum={ADIM_ETIKETI[aday.adim]} metin={model.durumMetni} />
-          </div>
-          {/* Not ve randevu tek dokunuştadır. Parçalar hızlı kayıtla aynıdır. */}
-          {sonucAlani && model.suruyor ? (
-            <KayitEylemleri kayit={{ tur: 'aday', kod: aday.kod, ad: aday.ad }} />
+        <KayitBasi
+          ad={aday.ad}
+          durum={<DurumEtiketi durum={ADIM_ETIKETI[aday.adim]} metin={model.durumMetni} />}
+          ana={iletisim.ana}
+          // Not ve randevu tek dokunuştadır. Parçalar hızlı kayıtla aynıdır.
+          eylemler={[...(hizliAcik ? hizli.eylemler : []), ...iletisim.eylemler]}
+        >
+          {aday.kurum_adi || aday.ihtiyac ? (
+            <div className={stiller.cumleler}>
+              {aday.kurum_adi ? (
+                <p className={stiller.cumle}>{t('crm:aday.kurum', { kurum: aday.kurum_adi })}</p>
+              ) : null}
+              {aday.ihtiyac ? (
+                <p className={stiller.cumle}>{t('crm:aday.ihtiyac', { ihtiyac: aday.ihtiyac })}</p>
+              ) : null}
+            </div>
           ) : null}
           {model.suruyor ? (
             <IsBilgisi
@@ -190,16 +203,13 @@ export function AdayIcerigi({
               gun={aday.siradaki_is_tarihi}
             />
           ) : null}
-          <Iletisim
-            telefon={model.aramayin ? null : model.telefon}
-            eposta={
-              epostaSayfasi && epostaAdresi ? () => void gezin({ to: epostaAdresi }) : epostaAdresi
-            }
-            araMetni={t('crm:aday.ara')}
-            epostaMetni={epostaSayfasi ? t('crm:aday.epostaHazirla') : t('crm:aday.eposta')}
-            telefonYokMetni={model.aramayin ? t('crm:aday.aramayin') : t('crm:aday.telefonYok')}
-          />
-        </section>
+          {model.aramayin || model.telefon === null ? (
+            <p className={stiller.ikincilCumle}>
+              {model.aramayin ? t('crm:aday.aramayin') : t('crm:aday.telefonYok')}
+            </p>
+          ) : null}
+        </KayitBasi>
+        {hizliAcik ? hizli.pencere : null}
 
         {model.donustu ? <DonusenFirsat firsat={model.donusenFirsat} /> : null}
 

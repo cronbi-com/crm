@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { BookmarkSimpleIcon, PencilSimpleIcon, UsersThreeIcon } from '@/tasarim/simge';
 import { hataMesaji } from '../model';
@@ -62,7 +63,7 @@ function Serit({ denetim }: { denetim: ListeDenetimi }) {
         </IkincilDugme>
       ) : null}
       {acik?.degistirebilir ? (
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           {degisti ? (
             <IkincilDugme
               loading={islem.isPending}
@@ -74,14 +75,14 @@ function Serit({ denetim }: { denetim: ListeDenetimi }) {
             </IkincilDugme>
           ) : null}
           <IkincilDugme
-            className={stiller.simge}
+            yalnizSimge
             icon={<PencilSimpleIcon aria-hidden size="1.25em" />}
             aria-label={t('crm:kayitliGorunum.duzenle', { ad: acik.ad })}
             title={t('crm:kayitliGorunum.duzenle', { ad: acik.ad })}
             aria-haspopup="dialog"
             onClick={() => denetim.pencereAc('gorunum-duzenle')}
           />
-        </div>
+        </EylemSatiri>
       ) : null}
       {islem.error ? (
         <p className={stiller.hata} role="alert">

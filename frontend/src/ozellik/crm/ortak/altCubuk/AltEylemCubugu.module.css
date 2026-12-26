@@ -10,9 +10,11 @@
   inset-block-end: max(var(--cubuk-alt-payi), var(--klavye-payi, 0px));
   z-index: 2;
   display: flex;
-  gap: var(--sp-bosluk-b3);
-  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  align-items: stretch;
   min-inline-size: 0;
+  /* Kısa sayfada da çubuk ekranın altındadır. */
+  margin-block-start: auto;
   margin-inline: calc(-1 * var(--kenar-bas, 0px)) calc(-1 * var(--kenar-son, 0px));
   padding: var(--sp-bosluk-b2) var(--kenar-son, var(--sp-bosluk-b3)) var(--sp-bosluk-b2)
     var(--kenar-bas, var(--sp-bosluk-b3));
@@ -25,27 +27,39 @@
   flex: none;
   gap: var(--sp-bosluk-b2);
   align-items: center;
-  min-block-size: var(--sp-dokunma-alani);
-  color: var(--sp-renk-baglanti);
+  justify-content: center;
+  min-block-size: var(--sp-kontrol-yuksekligi);
+  padding-inline: var(--sp-bosluk-b4);
+  border: 1px solid transparent;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-dugme-zemin);
+  color: var(--sp-renk-metin);
   font-size: var(--sp-yazi-govde);
   font-weight: var(--sp-agirlik-orta);
   text-decoration: none;
 }
 
-/* Ana düğme sağdadır, başparmağın altında durur. Uzun adı satıra böler, dışarı taşmaz. */
+/* En dar telefonda dönüş düğmesi yalnız oktur. Ana düğmenin adı tek satırda kalır. Adı ekran okuyucu okur. */
+@media (max-width: 23.1em) {
+  .geri > span:last-child {
+    display: none;
+  }
+}
+
+/* Ana düğme kalan yerin tamamını kaplar. Uzun adı satıra böler, dışarı taşmaz. */
 .eylem {
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
   gap: var(--sp-bosluk-b2);
-  justify-content: flex-end;
+  align-items: stretch;
   min-inline-size: 0;
 }
 
 .eylem > * {
+  flex: 1 1 auto;
   max-inline-size: 100%;
-  block-size: auto;
-  white-space: normal;
+  min-block-size: var(--sp-kontrol-yuksekligi);
 }
 
 /*
@@ -54,22 +68,16 @@
  */
 .yanYana {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: var(--sp-bosluk-b2);
   align-items: stretch;
   min-inline-size: 0;
 }
 
-.eylem .yanYana button {
-  block-size: auto;
-  min-block-size: var(--sp-dokunma-alani);
-  padding-inline: var(--sp-bosluk-b3);
-  white-space: normal;
-}
-
 /* Hata cümlesi düğmenin üstünde kendi satırındadır. */
 .eylem > p {
   flex: 1 0 100%;
+  min-block-size: 0;
 }
 
 /* Yatay telefonda yükseklik azdır. Çubuk içeriği örtmez, sayfanın sonunda durur. */

@@ -39,6 +39,13 @@
   max-inline-size: 100%;
 }
 
+/* Dar ekranda ana düğme satırı doldurur. */
+@container (max-width: 29.99rem) {
+  .gunOzeti .anaEylem {
+    inline-size: 100%;
+  }
+}
+
 .duzen {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -153,15 +160,6 @@
   justify-content: center;
   min-inline-size: var(--sp-dokunma-alani);
   min-block-size: var(--sp-dokunma-alani);
-}
-
-/* Satırdaki düğmeler satırı uzatmasın diye yatay dolguları dardır. */
-.bolum .satirDugmesi {
-  padding-inline: var(--sp-bosluk-b3);
-}
-
-.bolum .araDugmesi {
-  margin-inline-start: auto;
 }
 
 .islemHatasi {

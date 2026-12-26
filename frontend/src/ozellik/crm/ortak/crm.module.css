@@ -59,6 +59,23 @@
   min-inline-size: 0;
 }
 
+/* Sonuç bekleyen boş kap boşluk saymaz. Kap sayfada kalır, sonucu ekran okuyucu okur. */
+.kayit > :empty {
+  position: absolute;
+}
+
+/* Telefon: sayfa ekranın altına uzanır, öğeler arası boşluk daha azdır. */
+@media (max-width: 63.99em) {
+  .sayfa {
+    flex: 1 0 auto;
+    gap: var(--sp-bosluk-b4);
+  }
+
+  .kayit {
+    gap: var(--sp-bosluk-b4);
+  }
+}
+
 /* Geri bağlantısı. Dokunma alanı tam boydadır. */
 .geri {
   display: inline-flex;
@@ -76,14 +93,35 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b3);
-  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  padding: var(--sp-bosluk-b4);
   border-radius: var(--sp-yaricap-buyuk);
   background: var(--sp-renk-yuzey);
   box-shadow: var(--sp-golge-yuzey);
   min-inline-size: 0;
 }
 
+/* Telefonda form kutu içinde durmaz. Beyaz yüzey ekranın iki kenarına uzanır. */
+@media (max-width: 39.99em) {
+  .formYuzeyi {
+    margin-inline: calc(-1 * var(--kenar-bas, 0px)) calc(-1 * var(--kenar-son, 0px));
+    padding: var(--sp-bosluk-b4) var(--kenar-son, var(--sp-bosluk-b4)) var(--sp-bosluk-b5)
+      var(--kenar-bas, var(--sp-bosluk-b4));
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* Kaydın adı solda, durumu sağdadır. Sığmazsa durum alta iner. */
+.kayitBasligi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  align-items: center;
+  justify-content: space-between;
+}
+
 .kayitAdi {
+  flex: 1 1 9rem;
   margin: 0;
   color: var(--sp-renk-baslik);
   font-size: var(--sp-yazi-baslik2);
@@ -339,6 +377,12 @@
   line-height: var(--sp-satir-govde);
 }
 
+/* Kutu görevin adıyla aynı hizadadır. */
+.gorevKutusu :global(.ant-checkbox) {
+  align-self: flex-start;
+  margin-block-start: 2px;
+}
+
 .gorevMetni {
   display: flex;
   flex-direction: column;
@@ -349,6 +393,15 @@
 .gorevBasligi {
   font-weight: var(--sp-agirlik-orta);
   overflow-wrap: break-word;
+}
+
+.gorevGecikti {
+  color: var(--sp-durum-hata-metin);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.gorevAlti:empty {
+  display: none;
 }
 
 .gorevAlti {
@@ -403,12 +456,14 @@
   }
 }
 
-.gorevEylemleri .satirDugmesi {
-  padding-inline: var(--sp-bosluk-b3);
-}
-
-.gorevEylemleri .araDugmesi {
-  margin-inline-start: auto;
+/* Telefonda görevler beyaz yüzeydedir. */
+@media (max-width: 39.99em) {
+  .gorevler {
+    padding-inline: var(--sp-bosluk-b4);
+    border-radius: var(--sp-yaricap-buyuk);
+    background: var(--sp-renk-yuzey);
+    box-shadow: var(--sp-golge-yuzey);
+  }
 }
 
 /* Boş durum satırı yer tutmaz. Ağaçta kalır: ekran okuyucu ilk sonucu böyle duyar. */
@@ -1053,8 +1108,8 @@ button.takvimGunu {
 }
 
 .asamaSecimi {
-  flex: 0 1 15rem;
-  min-inline-size: min(100%, 13rem);
+  inline-size: 100%;
+  max-inline-size: 32rem;
 }
 
 /* Yalnız ekran okuyucunun okuduğu başlık. */

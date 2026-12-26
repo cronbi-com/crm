@@ -2,19 +2,8 @@
 .karar {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-bosluk-b4);
+  gap: var(--sp-bosluk-b3);
   min-inline-size: 0;
-}
-
-.kisi {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
-  align-items: center;
-}
-
-.kisi p {
-  flex: 1 1 12rem;
 }
 
 /* Aşamalar yan yana durur. Sığmayan aşama alt satıra geçer. Yazı küçülmez. */

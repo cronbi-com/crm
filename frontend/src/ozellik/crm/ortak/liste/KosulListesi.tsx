@@ -8,6 +8,7 @@ import {
   type ListeAdi,
   type ListeAlani,
 } from '@/baglanti/api/crmListeIslemleri';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { ArrowsDownUpIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@/tasarim/simge';
@@ -76,7 +77,7 @@ function KosulSatiri({
   const cikarAdi = t('crm:filtre.kuraliCikar', { ad });
   const cop = (
     <IkincilDugme
-      className={stiller.simge}
+      yalnizSimge
       icon={<TrashIcon aria-hidden size="1.25em" />}
       aria-label={cikarAdi}
       title={cikarAdi}
@@ -259,7 +260,7 @@ export function KosulListesi({
                   )}
                 </Fragment>
               ))}
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme
                   icon={<PlusIcon aria-hidden />}
                   disabled={dolu}
@@ -272,12 +273,12 @@ export function KosulListesi({
                 >
                   {t('crm:filtre.kosul')}
                 </IkincilDugme>
-              </div>
+              </EylemSatiri>
             </fieldset>
           </Fragment>
         );
       })}
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme
           icon={<PlusIcon aria-hidden />}
           disabled={dolu}
@@ -295,7 +296,7 @@ export function KosulListesi({
         >
           {t('crm:filtre.grup')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       {ogeler.some(taslakGrupMu) ? (
         <p className={stiller.not}>{t('crm:filtre.grupNedir')}</p>
       ) : null}

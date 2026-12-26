@@ -105,6 +105,17 @@
   min-inline-size: 0;
 }
 
+/* Sekme grubu telefonda kendi satırını doldurur. Araç düğmeleri altında tek satırda durur. */
+@container (max-width: 29.99rem) {
+  .onSecim:has(:global(.ant-segmented)) {
+    flex-basis: 100%;
+  }
+
+  .onSecim :global(.ant-segmented) {
+    flex: 1 1 auto;
+  }
+}
+
 /* Bağlantı ve seyrek araçlar. Yer varsa satırın sonuna yaslanır. */
 .sagda {
   display: flex;

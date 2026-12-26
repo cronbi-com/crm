@@ -2,6 +2,7 @@ import { Switch } from 'antd';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import ortak from '../ortak/crm.module.css';
@@ -76,11 +77,11 @@ export default function OtomatikKurallarSayfasi({ adresKimligi }: { adresKimligi
             );
           })}
         </ul>
-        <div className={ortak.eylemler}>
+        <EylemSatiri>
           <AnaDugme disabled={!model.degisti} loading={model.bekliyor} onClick={model.kaydet}>
             {t('crm:kural.kaydet')}
           </AnaDugme>
-        </div>
+        </EylemSatiri>
         <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
       </div>
     </AyarSayfasi>

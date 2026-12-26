@@ -78,10 +78,13 @@ describe('menüdeki okunmamış bildirim sayısı', () => {
       http.get('*/crm/bildirimler/sayi', () => HttpResponse.json({ okunmamis_sayisi: 1240 })),
     );
     ciz(320, 'ortak');
-    const sekme = await screen.findByRole('button', {
-      name: 'Daha fazla, 1.240 okunmamış bildirim',
+    // Rozet üst satırdaki zildedir. Alt sekme sayıyı yalnız ekran okuyucuya söyler.
+    const ustSatir = await screen.findByRole('banner');
+    const zil = await within(ustSatir).findByRole('link', {
+      name: 'Bildirimler, 1.240 okunmamış',
     });
-    expect(sekme.querySelector('[data-menu-sayaci]')).toHaveAttribute('data-menu-sayaci', '99+');
+    expect(zil.querySelector('[data-menu-sayaci]')).toHaveAttribute('data-menu-sayaci', '99+');
+    const sekme = screen.getByRole('button', { name: 'Daha fazla, 1.240 okunmamış bildirim' });
     expect(within(sekme).getByText('Daha fazla')).toBeInTheDocument();
   });
 

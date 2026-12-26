@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -97,14 +98,14 @@ function KaldirmaSorusu({ kutu, model }: KutuOzellikleri) {
       baslik={t('crm:sirketEpostasi.kaldirSoru')}
       yuzey="yok"
       eylem={
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <IkincilDugme loading={kutu.kaldiriliyor} onClick={() => void model.kaldir()}>
             {t('crm:sirketEpostasi.kaldirOnayla')}
           </IkincilDugme>
           <IkincilDugme disabled={model.mesgul} onClick={model.vazgec}>
             {t('crm:sirketEpostasi.vazgec')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       }
     >
       <p className={stiller.cumle}>{t('crm:sirketEpostasi.kaldirAciklama')}</p>
@@ -117,7 +118,7 @@ function BagliKutu({ kutu, model }: KutuOzellikleri) {
   const bagli = kutu.durum === 'bagli';
   if (kutu.soruluyor) return <KaldirmaSorusu kutu={kutu} model={model} />;
   return (
-    <div className={stiller.eylemler}>
+    <EylemSatiri>
       {bagli ? (
         <IkincilDugme
           loading={kutu.denetleniyor}
@@ -130,7 +131,7 @@ function BagliKutu({ kutu, model }: KutuOzellikleri) {
       <IkincilDugme disabled={model.mesgul} onClick={() => model.kaldirmayiSor(kutu.tur)}>
         {t('crm:sirketEpostasi.kaldir')}
       </IkincilDugme>
-    </div>
+    </EylemSatiri>
   );
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { AddressBookIcon, CalendarBlankIcon, EnvelopeIcon } from '@/tasarim/simge';
@@ -68,7 +69,7 @@ function Eylemler({ kart, model, kisiSec }: SatirOzellikleri) {
     );
   }
   return (
-    <div className={stiller.eylemler}>
+    <EylemSatiri>
       {kart.is === 'kisi' && kisiSec ? (
         <IkincilDugme
           aria-label={t('crm:baglanti.rehber.kisiSec', { ad: kart.ad })}
@@ -92,7 +93,7 @@ function Eylemler({ kart, model, kisiSec }: SatirOzellikleri) {
       >
         {t('crm:baglanti.dugme.kaldir')}
       </IkincilDugme>
-    </div>
+    </EylemSatiri>
   );
 }
 
@@ -104,14 +105,14 @@ function KaldirmaSorusu({ kart, model }: { kart: BaglantiKarti; model: Baglantil
         baslik={t('crm:baglanti.kaldirOnayBaslik')}
         yuzey="yok"
         eylem={
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme loading={model.bekleyen?.is === 'kaldir'} onClick={model.kaldir}>
               {t('crm:baglanti.kaldirOnayla')}
             </IkincilDugme>
             <IkincilDugme disabled={model.bekleyen !== null} onClick={model.vazgec}>
               {t('crm:baglanti.vazgec')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         }
       >
         <p className={stiller.cumle}>{kart.kaldirmaCumlesi}</p>
