@@ -620,8 +620,12 @@ class TestSabahIsi(KuralTesti):
         self.assertEqual({s[0] for s in self.bildirimler()}, {ORTAK, SAHIP, OPERASYON})
 
     def test_canlida_kilitlenme_kayit_noktasini_silse_de_is_surer(self):
-        with patch.object(frappe.flags, "in_test", False), patch.object(frappe.db, "rollback") as geri:
-            sabah_isi._geri_al()
+        with patch.object(frappe.db, "rollback") as geri:
+            frappe.flags.in_test = False
+            try:
+                sabah_isi._geri_al()
+            finally:
+                frappe.flags.in_test = True
         geri.assert_called_once_with()
 
     def test_profili_olmayan_teknik_yonetici_satis_bildirimi_almaz(self):
