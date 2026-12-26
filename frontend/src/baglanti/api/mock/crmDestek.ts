@@ -338,7 +338,7 @@ function mesajEkle(
   return kod;
 }
 
-/** Aranan metin müşterinin telefonunda geçiyor mu? Kullanıcının göremediği kişinin telefonu aranmaz. */
+/** Müşterinin aranan telefonları. Kullanıcının göremediği kişinin ve adayın telefonu aranmaz. */
 function telefonlari(b: Baglam, t: Sema<'CrmTalep'>) {
   const depo = crmDeposu();
   const eposta = kucuk(t.musteri_eposta);

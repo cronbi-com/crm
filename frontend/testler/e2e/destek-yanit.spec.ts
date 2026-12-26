@@ -3,6 +3,7 @@
  * Ortak sorumlusu olmayan talebi üzerine alır. Masaüstünde "Çözüm süresi" sütunu kesilmez.
  */
 import { expect, test } from '@playwright/test';
+import { BASLIK_BEKLEME } from '../yardimci';
 import { ac, axeDenetle, GENISLIKLER, ILK_GENISLIK, yerlesimiDenetle } from './yonetimYardimci';
 
 const MASAUSTU = GENISLIKLER.find((g) => g.ad === 'masaustu') ?? ILK_GENISLIK;
@@ -213,6 +214,7 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
     await page.screenshot({ path: bilgi.outputPath(`rapor-${genislik.ad}.png`), fullPage: true });
     await satir.click();
     await expect(page).toHaveURL(/kapsam=atanmamis/);
-    await expect(page.getByText(/^2 talep/).first()).toBeVisible();
+    // Bağlantı sayfayı baştan yükler. İlk açılıştaki süre burada da tanınır.
+    await expect(page.getByText(/^2 talep/).first()).toBeVisible({ timeout: BASLIK_BEKLEME });
   });
 }
