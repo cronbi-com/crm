@@ -21,6 +21,9 @@ import {
   SURUM_ESKI,
   yazanBaglami,
 } from './crm';
+import { gonderimSuruyor } from './crmEpostaGonderimleri';
+import { gonderimYaniti } from './crmEpostaSonucu';
+import { kararBilgisi } from './crmTeklifKarari';
 import {
   kalemiSabitle,
   type FirsatKaydi,
@@ -35,7 +38,7 @@ import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './y
 type ParaBirimi = Sema<'CrmParaBirimi'>;
 
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
-const DURUM_ADLARI: Record<Sema<'CrmTeklifDurumu'>, string> = {
+export const DURUM_ADLARI: Record<Sema<'CrmTeklifDurumu'>, string> = {
   taslak: 'Taslak',
   gonderildi: 'Gönderildi',
   kabul: 'Kabul edildi',
@@ -229,6 +232,8 @@ export function firsatOnerisi(
 
 export function teklifSatiri(b: Baglam, t: TeklifKaydi, firsat: FirsatKaydi): Sema<'CrmTeklif'> {
   const baglanti = gecerliBaglanti(t.kod);
+  const { eposta } = crmDeposu();
+  const gonderim = eposta.gonderimler.findLast((g) => g.teklif === t.kod);
   return {
     kod: t.kod,
     firsat_kodu: t.firsat_kodu,
@@ -245,6 +250,8 @@ export function teklifSatiri(b: Baglam, t: TeklifKaydi, firsat: FirsatKaydi): Se
     kaynak_teklif: t.kaynak_teklif ?? null,
     form_degerleri: formDegerleri(t),
     firsat_onerisi: firsatOnerisi(t, firsat),
+    eposta_gonderimi: gonderim ? gonderimYaniti(gonderim, eposta) : null,
+    ...kararBilgisi(b, t, firsat),
     surum: t.surum,
   };
 }
@@ -356,6 +363,8 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
       if (!GECISLER[teklif.durum].includes(yeniDurum)) {
         return hata(409, 'gecis-yok', 'Teklif bu duruma geçemez.');
       }
+      const suren = teklif.durum === 'taslak' ? gonderimSuruyor(teklif.kod) : null;
+      if (suren) return suren;
       teklif.durum = yeniDurum;
       teklif.surum = sonrakiSurum(teklif.surum);
       denetimYaz(
@@ -365,6 +374,10 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
         { kod: teklif.kod, ad: `${teklif.kod} numaralı teklif` },
       );
       if (yeniDurum === 'kabul' || yeniDurum === 'red') {
+        hareketEkle(b, 'firsat', firsat.kod, firsat.sahip_kodu, {
+          tur: 'teklif',
+          karar: { teklif: teklif.kod, durum: DURUM_ADLARI[yeniDurum] },
+        });
         bildirimEkle(b, firsat.sahip_kodu, {
           tur: 'teklif',
           cumle: `${teklif.kod} numaralı teklif ${yeniDurum === 'kabul' ? 'kabul edildi' : 'reddedildi'}.`,

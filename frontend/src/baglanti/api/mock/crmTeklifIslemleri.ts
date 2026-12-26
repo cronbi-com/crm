@@ -14,6 +14,7 @@ import {
   SURUM_ESKI,
   yazanBaglami,
 } from './crm';
+import { gonderimSuruyor } from './crmEpostaGonderimleri';
 import {
   dogrula,
   FIRSAT_KAPALI,
@@ -47,6 +48,8 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
         'Yalnız taslak teklif düzenlenir. Bu teklifi kopyalayın ve kopyayı değiştirin.',
       );
     }
+    const suren = gonderimSuruyor(teklif.kod);
+    if (suren) return suren;
     const sonuc = dogrula(govde.alanlar);
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
     teklif.para_birimi = sonuc.paraBirimi;

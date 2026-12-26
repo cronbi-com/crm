@@ -39,6 +39,13 @@ function randevuVerilebilir(a: AdayKaydi): boolean {
   );
 }
 
+/** Adayın çalışan bağlantısı. Yeni bağlantı oluşturmaz. Kayda yazamayan kullanıcı bağlantıyı almaz. */
+export function calisanBaglanti(a: AdayKaydi): Sema<'CrmRandevuBaglantisi'> | null {
+  if (!randevuVerilebilir(a) || yazanBaglami() instanceof HttpResponse) return null;
+  const kayit = gecerliBaglanti(a.kod);
+  return kayit ? baglantiYaniti(kayit) : null;
+}
+
 export const crmRandevuBaglantisiIsleyicileri: HttpHandler[] = [
   http.get(`${API}/crm/adaylar/:kod/randevu`, ({ params }) => {
     const b = baglamAl();
@@ -47,15 +54,13 @@ export const crmRandevuBaglantisiIsleyicileri: HttpHandler[] = [
     const a = depo.adaylar.find((x) => x.kod === String(params.kod));
     if (!a || !gorebilir(b, a.sahip_kodu)) return HATALAR.kayitYok();
     const verilebilir = randevuVerilebilir(a);
-    const kayit =
-      verilebilir && !(yazanBaglami() instanceof HttpResponse) && gecerliBaglanti(a.kod);
     const r =
       verilebilir && adayGruplari(a).tanisma === 'planlandi'
         ? depo.randevular.find((x) => x.aday_kodu === a.kod && !saatGectiMi(x.tarih, x.saat))
         : undefined;
     return yanit({
       verilebilir,
-      baglanti: kayit ? baglantiYaniti(kayit) : null,
+      baglanti: calisanBaglanti(a),
       randevu: r
         ? {
             tarih: r.tarih,

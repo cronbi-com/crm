@@ -21,6 +21,7 @@ export interface EpostaTaslagi {
   cc?: string[];
   bcc?: string[];
   ekler?: string[];
+  randevu_baglantisi?: boolean;
 }
 
 export const EN_COK_KART = 3;
@@ -228,9 +229,17 @@ export type EpostaAyarAlanlari = Record<string, string>;
 
 export interface EpostaGonderimKaydi {
   kod: string;
-  durum: 'kuyrukta' | 'gonderildi' | 'hata';
-  cumle: string;
+  durum: 'kuyrukta' | 'gonderildi' | 'teslim' | 'hata';
+  neden?: 'kuyruk' | 'adres' | 'belirsiz';
   zaman: string;
+  /** Gönderimin sıraya girdiği an (ms). Sonuç bu andan kısa süre sonra yazılır. */
+  an?: number;
+  tur?: 'tanitim' | 'teklif' | 'kisa';
+  kayit_turu?: 'aday' | 'firsat';
+  kayit_kodu?: string;
+  alici_adresi?: string;
+  teklif?: string | null;
+  teklif_izi?: string;
   anahtar: string | null;
   /** Alıcı, konu ve metin. Aynı anahtarla gelen isteğin aynı e-posta olduğu bununla anlaşılır. */
   icerik?: string;
@@ -321,7 +330,6 @@ function segikaBaslangici(): EpostaDurumu {
       {
         kod: 'EPG-5001',
         durum: 'gonderildi',
-        cumle: 'E-postayı gönderdik. Örnek sunucu e-postayı gerçekten göndermez.',
         zaman: '2026-11-16T14:30:00+03:00',
         anahtar: 'segika-ornek-1',
       },

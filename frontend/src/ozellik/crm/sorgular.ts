@@ -530,6 +530,17 @@ export async function adayKomsulariGetir(
   return dolu(data);
 }
 
+/** Fırsatın açıldığı listedeki önceki ve sıradaki fırsat. Sırayı sunucu bulur. */
+export async function firsatKomsulariGetir(
+  kod: string,
+  sorgu: NonNullable<paths['/crm/firsatlar/{kod}/komsular']['get']['parameters']['query']>,
+): Promise<Sema<'CrmFirsatKomsulari'>> {
+  const { data } = await api.GET('/crm/firsatlar/{kod}/komsular', {
+    params: { path: { kod }, query: sorgu },
+  });
+  return dolu(data);
+}
+
 export function useAdayEkle() {
   const istemci = useQueryClient();
   return useMutation({
@@ -814,6 +825,22 @@ export function useTeklifGuncelle(kod: string) {
   return useMutation({
     mutationFn: async (istek: Sema<'CrmTeklifGuncelleme'>): Promise<Teklif> => {
       const { data } = await api.PATCH('/crm/teklifler/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTeklif(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Yanlış verilen kabul ya da ret kararını gerekçeyle düzeltir. Yetkiyi sunucu denetler. */
+export function useTeklifKarariDuzelt(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmTeklifKararDuzeltmeIstegi'>): Promise<Teklif> => {
+      const { data } = await api.POST('/crm/teklifler/{kod}/karar-duzelt', {
         params: { path: { kod } },
         body: istek,
       });
@@ -1121,7 +1148,9 @@ export function useAktarimIsiSorgusu(kod: string | null) {
     enabled: kod !== null,
     refetchInterval: (sorgu) => {
       const durum = sorgu.state.data?.durum;
-      return durum === 'bitti' || durum === 'durdu' ? false : AKTARIM_YENILEME_ARALIGI;
+      return durum === 'bitti' || durum === 'durdu' || durum === 'birakildi'
+        ? false
+        : AKTARIM_YENILEME_ARALIGI;
     },
   });
 }
@@ -1149,6 +1178,26 @@ export function useAktarimDevam() {
       return dolu(data);
     },
     onSuccess: (is) => istemci.setQueryData(sorguAnahtari.crmAktarimIsi(is.kod), is),
+  });
+}
+
+/** Bitmemiş aktarımı bırakır. Sunucu dosyanın satırlarını hemen siler, eklenen kayıtlar kalır. */
+export function useAktarimBirak() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (kod: string): Promise<AktarimIsi> => {
+      const { data } = await api.POST('/crm/ice-aktar/isler/{kod}/birak', {
+        params: { path: { kod } },
+      });
+      return dolu(data);
+    },
+    onSuccess: async (is) => {
+      const anahtar = sorguAnahtari.crmAktarimIsi(is.kod);
+      // Yoldaki eski ilerleme yanıtı yeni durumun üstüne yazmaz.
+      await istemci.cancelQueries({ queryKey: anahtar });
+      istemci.setQueryData(anahtar, is);
+    },
+    onSettled: () => crmYenile(istemci),
   });
 }
 

@@ -37,10 +37,12 @@ from sales_partner_core.crm.kayitlar import (
     sade,
     secenekler,
     sorumlu_ekli_ad,
+    telefonu_dogrula,
     temsilciler,
 )
 from sales_partner_core.crm.sabitler import ASAMA_ADLARI, KAYNAK_ADLARI
 from sales_partner_core.crm.sema import form_semasi
+from sales_partner_core.crm.telefon import numara_anahtari, turkiye_numarasi
 from sales_partner_core.crm.yetki import yazma_izni
 
 # Dosyanın sınırları. Sınırlar CSV metninde de Excel'den gelen satır listesinde de aynıdır.
@@ -414,7 +416,7 @@ class KayitDizini:
 
 
 def aday_anahtarlari(kayit: dict) -> list[str]:
-    eposta, telefon = eposta_anahtari(kayit.get("eposta")), sade(kayit.get("telefon"))
+    eposta, telefon = eposta_anahtari(kayit.get("eposta")), numara_anahtari(kayit.get("telefon"))
     ad, kurum = sade(kayit.get("ad")), sade(kayit.get("kurum_adi"))
     return [*([f"e:{eposta}"] if eposta else []), *([f"t:{telefon}"] if telefon else []), *([f"a:{ad}|{kurum}"] if kurum else [])]
 
@@ -449,6 +451,10 @@ def _kisi_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str | N
     alanlar, mesaj = kayit_alanlarini_dogrula(d, "kisi-duzenle", {**temel, **ozel}, baglam["sema"])
     if mesaj:
         return mesaj, [], {}
+    try:
+        telefonu_dogrula(alanlar.get("telefon"))
+    except ApiHatasi as hata:
+        return hata.mesaj, [], {}
     # Kurum, kişinin satış temsilcisinin kurumlarında adıyla aranır.
     kurumlar = baglam["dizin"].kurumlar
     kurum = next((kurumlar[ad] for ad in _kurum_adlari(d, kurum_adi, baglam) if ad in kurumlar), None) if kurum_adi else None
@@ -669,6 +675,10 @@ class SatirDenetcisi:
                 ozel.pop(alan, None)
             else:
                 ozel[alan] = ozel_deger_oku(tanim, metin_)
+        # Ülke kodu yazılmamış Türkiye numarası tamamlanır. Belirsiz numara yazıldığı gibi denetlenir.
+        tamamlanan = turkiye_numarasi(ham.get("telefon"))
+        if tamamlanan:
+            ham["telefon"] = tamamlanan
         satir = {
             "sira": sira,
             "ozet": ", ".join(ham[alan] for alan in kural["ozet"] if ham.get(alan)),
@@ -680,6 +690,7 @@ class SatirDenetcisi:
             "ozel_alanlar": [],
             "_alanlar": None,
             "_iz": [],
+            "_tamamlandi": bool(tamamlanan),
         }
         if ham.get("ad") and all(ham[alan] == deger for alan, deger in kural["ornek"].items() if alan in ham):
             # Kullanıcı şablondaki örnek satırı silmeyi unutmuştur.
@@ -729,6 +740,8 @@ def ice_aktarma_onizle(b: Baglam, govde) -> dict:
         "yeni_sayisi": yeni,
         "mukerrer_sayisi": say("mukerrer"),
         "hatali_sayisi": say("hatali"),
+        # Hatalı satırın numarası sayılmaz. O satır başka bir nedenle eklenmeyecek.
+        "tamamlanan_telefon_sayisi": len([s for s in satirlar if s["_tamamlandi"] and s["durum"] != "hatali"]),
         "cumle": f"{yeni} {LISTE_KURALLARI[liste]['ad']} eklenecek. {len(satirlar) - yeni} satır eklenmeyecek.",
     }
 

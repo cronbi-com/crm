@@ -23,6 +23,11 @@ export function SabitAnaEylem({ children }: { children: ReactNode }) {
   return yuva ? createPortal(children, yuva) : children;
 }
 
+/** Ana düğmenin yanındaki kısa parça. Telefondaki çubukta ikisi tek satırda durur. */
+export function CubukSatiri({ children }: { children: ReactNode }) {
+  return <div className={stiller.yanYana}>{children}</div>;
+}
+
 /** Telefondaki alt çubuk. Ekran klavyesi açılınca klavyenin üstüne çıkar. */
 function Cubuk({ geri, yuvaVer }: { geri: GeriYolu; yuvaVer: (oge: HTMLElement | null) => void }) {
   const cubuk = useKlavyePayi<HTMLDivElement>();

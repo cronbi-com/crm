@@ -132,12 +132,10 @@ def bilgi(b: Baglam, kod: str) -> dict:
     """
     a = kayitlar.bul_ya_da_404(Depo(b), "aday", kod)
     verilebilir = _randevu_verilebilir(a)
-    satir = _gecerli_satir(kod) if verilebilir and izinler(b)["kayit_yazabilir"] else None
-    belirtec = get_decrypted_password(TABLO, satir.name, "belirtec", raise_exception=False) if satir else None
     an = _randevu_ani(a) if verilebilir else None
     return {
         "verilebilir": verilebilir,
-        "baglanti": _baglanti_yaniti(b, belirtec, gun(satir.bitis_tarihi)) if belirtec else None,
+        "baglanti": calisan_baglanti(b, a),
         "randevu": {
             "tarih": an.date().isoformat(),
             "saat": f"{an:%H:%M}",
@@ -146,6 +144,16 @@ def bilgi(b: Baglam, kod: str) -> dict:
         if an
         else None,
     }
+
+
+def calisan_baglanti(b: Baglam, a: dict) -> dict | None:
+    """Adayın çalışan bağlantısı. Yeni bağlantı oluşturmaz. Kayda yazamayan kullanıcı bağlantıyı almaz.
+
+    Aday sayfası ve adaya giden e-posta aynı bağlantıyı buradan alır. Çağıran, adayı görme kuralından geçirmiştir.
+    """
+    satir = _gecerli_satir(a["kod"]) if _randevu_verilebilir(a) and izinler(b)["kayit_yazabilir"] else None
+    belirtec = get_decrypted_password(TABLO, satir.name, "belirtec", raise_exception=False) if satir else None
+    return _baglanti_yaniti(b, belirtec, gun(satir.bitis_tarihi)) if belirtec else None
 
 
 def _baglanti_yaniti(b: Baglam, belirtec: str, bitis: str) -> dict:

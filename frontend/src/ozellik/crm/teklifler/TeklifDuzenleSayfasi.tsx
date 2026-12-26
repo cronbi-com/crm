@@ -44,6 +44,8 @@ function Govde({ kod, kip, adresKimligi }: { kod: string; kip: TeklifKipi; adres
     <TeklifFormu
       baslik={baslik}
       soru={soru}
+      kurumAdi={model.kurumAdi}
+      firsatAdi={model.firsatAdi}
       geri={geri}
       model={model}
       gonderEtiketi={

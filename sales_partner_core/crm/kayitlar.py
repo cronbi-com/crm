@@ -20,7 +20,7 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import baglanti, durum_gruplari, gorev_islemleri
+from sales_partner_core.crm import baglanti, durum_gruplari, eposta_sonucu, gorev_islemleri, teklif_karari
 from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
@@ -33,6 +33,7 @@ from sales_partner_core.crm.sabitler import (
     TABLOLAR,
 )
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
+from sales_partner_core.crm.telefon import numara_anahtari
 from sales_partner_core.crm.yetki import yazma_izni
 
 GOREV_DURUMLARI = ("acik", "tamamlandi")
@@ -186,9 +187,13 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
     if tur == "eposta" and ek.startswith("giden"):
         # Bağlı posta kutusundan gönderilen e-posta. `yapan` kutunun sahibidir.
         return "Posta kutunuzdan e-posta gönderdiniz." if siz else f"{ad} posta kutusundan e-posta gönderdi."
+    if tur.startswith("eposta"):
+        return eposta_sonucu.olay_cumlesi(d, h, siz, ad)
     if tur == "destek":
         cumle = DESTEK_CUMLELERI["cozuldu" if ek == "cozuldu" else "acildi"]
         return cumle[0] if siz else f"{ad} {cumle[1]}"
+    if tur == teklif_karari.OLAY:
+        return teklif_karari.karar_cumlesi(ek, siz, ad)
     if tur == "teklif" and ek == MUSTERI_TEKLIF_ONAYI:
         return "Müşteri teklifi web sayfasından onayladı."
     if tur == "durum" and ek.startswith(MUSTERI_EKI):
@@ -400,10 +405,14 @@ def kayit_notlari(d: Depo, tur: str, kod: str) -> list[dict]:
     return [not_satiri(d, n) for n in sirali]
 
 
+# Kayıttaki iç tür -> sözleşmedeki tür. İç tür sayesinde raporlar gitmeyen e-postayı saymaz.
+GORUNEN_TURLER = {"eposta-sirada": "eposta", "eposta-gitmedi": "eposta", "teklif-karari": "teklif"}
+
+
 def hareket_satiri(d: Depo, h: dict) -> dict:
     return {
         "kod": h["kod"],
-        "tur": h["tur"],
+        "tur": GORUNEN_TURLER.get(h["tur"], h["tur"]),
         "cumle": hareket_cumlesi(d, h),
         "ozet": hareket_ozeti(h),
         "tarih": h["tarih"],
@@ -411,6 +420,8 @@ def hareket_satiri(d: Depo, h: dict) -> dict:
         "kayit_kodu": h["kayit_kodu"],
         "kayit_adi": kayit_adi(d, h["kayit_turu"], h["kayit_kodu"]),
         "eposta": posta_alani(h),
+        # CRM'den gönderilen e-postanın gerçek sonucu. Ekran hatada nedeni ve sonraki adımı gösterir.
+        "gonderim": eposta_sonucu.olayin_gonderimi(d, h),
     }
 
 
@@ -513,12 +524,14 @@ def durum_onerileri(d: Depo, a: dict) -> list[dict]:
 
 def aday_onerileri(d: Depo, a: dict, satir: dict) -> list[dict]:
     """Öneriyi kural üretir. Yapay zekâ kullanılmaz."""
+    from sales_partner_core.crm import aday_durumu
+
     if a["durum"] in ("kayip", "donustu"):
         return []
     oneriler = [*geciken_onerisi(d, "aday", a["kod"]), *durum_onerileri(d, a)]
     if a["durum"] == "yeni" and satir["son_temas_tarihi"] is None:
         oneriler.append(
-            {"kimlik": "ilk-arama", "metin": "Adayı bugün arayın.", "neden": "Bu adayla henüz görüşmediniz."}
+            {"kimlik": "ilk-arama", "metin": aday_durumu.ilk_arama_metni(d, a), "neden": "Bu adayla henüz görüşmediniz."}
         )
     if a["durum"] == "uygun":
         oneriler.append(
@@ -721,9 +734,22 @@ def aday_listesi(b: Baglam, durum: str | None) -> dict:
     }
 
 
-def aday_getir(b: Baglam, kod: str) -> dict:
+def _guncel_kayit(b: Baglam, tur: str, kod: str) -> tuple[Depo, dict]:
+    """Kaydı okur. Kaydın bekleyen e-postası varsa önce onun sonucunu işler."""
+    from sales_partner_core.crm import eposta
+
     d = Depo(b)
-    return aday_ayrintisi(d, bul_ya_da_404(d, "aday", kod))
+    kayit = bul_ya_da_404(d, tur, kod)
+    if eposta.bekleyenleri_isle(tur, kayit["_ad"]):
+        # Frappe `GET` isteğinin yazdıklarını bu bayrak olmadan geri alır.
+        frappe.local.flags.commit = True
+        d = Depo(b)
+        kayit = bul_ya_da_404(d, tur, kod)
+    return d, kayit
+
+
+def aday_getir(b: Baglam, kod: str) -> dict:
+    return aday_ayrintisi(*_guncel_kayit(b, "aday", kod))
 
 
 def firsat_panosu(b: Baglam) -> dict:
@@ -743,8 +769,7 @@ def firsat_panosu(b: Baglam) -> dict:
 
 
 def firsat_getir(b: Baglam, kod: str) -> dict:
-    d = Depo(b)
-    return firsat_ayrintisi(d, bul_ya_da_404(d, "firsat", kod))
+    return firsat_ayrintisi(*_guncel_kayit(b, "firsat", kod))
 
 
 def kisi_listesi(b: Baglam) -> dict:
@@ -913,14 +938,14 @@ def benzer_kayitlar(d: Depo, alanlar: dict, haric: str | None = None) -> list[di
     `haric` düzenlenen adayın kodudur. Aday kendisine benzemez.
     """
     eposta = eposta_anahtari(metin(alanlar.get("eposta")))
-    telefon = sade(metin(alanlar.get("telefon")))
+    telefon = numara_anahtari(metin(alanlar.get("telefon")))
     kurum = sade(metin(alanlar.get("kurum_adi")))
     ad_ve_kurum = f"{sade(metin(alanlar.get('ad')))}|{kurum}" if kurum else None
     if not (eposta or telefon or ad_ve_kurum):
         return []
 
     def uyar(k: dict) -> bool:
-        return bool((eposta and eposta_anahtari(k["eposta"]) == eposta) or (telefon and sade(k["telefon"]) == telefon))
+        return bool((eposta and eposta_anahtari(k["eposta"]) == eposta) or (telefon and numara_anahtari(k["telefon"]) == telefon))
 
     adaylar = [
         {

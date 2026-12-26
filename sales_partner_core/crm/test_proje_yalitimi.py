@@ -482,7 +482,7 @@ class TestBirinciProjeIkinciyiGormez(YalitimTesti):
         kod = yanit["kod"]
         self.assertEqual(frappe.db.get_value("SP CRM Ice Aktarim", kod, "proje"), "segika")
         for kullanici in BIRINCI_PROJE:
-            for yontem, yol in (("GET", f"crm/ice-aktar/isler/{kod}"), ("POST", f"crm/ice-aktar/isler/{kod}/devam")):
+            for yontem, yol in (("GET", f"crm/ice-aktar/isler/{kod}"), ("POST", f"crm/ice-aktar/isler/{kod}/devam"), ("POST", f"crm/ice-aktar/isler/{kod}/birak")):
                 durum, yanit = self.istek(kullanici, yontem, yol)
                 self.assertIn(durum, (403, 404), f"{kullanici} {yol}")
             durum, yanit = self.istek(kullanici, "GET", "crm/ice-aktar/isler", sorgu={"liste": "kurum"})

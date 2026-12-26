@@ -126,6 +126,10 @@ export type HareketKaydi = {
   sonuc?: string;
   /** Olay bağlı bir posta kutusundan düştüyse iletinin bilgisi. */
   posta?: PostaIletisi;
+  /** CRM'den gönderilen e-postanın gönderim kodu. Cümle gönderimin sonucuna göre kurulur. */
+  gonderim?: string;
+  /** Teklifin kabul, ret ya da düzeltme kararı. */
+  karar?: { teklif: string; durum: string; duzeltme?: boolean };
   tarih: string;
 };
 

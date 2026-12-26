@@ -35,6 +35,7 @@ import { excelYaz } from './crmExcelYaz';
 import { ADAY_DURUM_ADLARI, ASAMALAR } from './crmVeri';
 import { adimlar, durumEtiketi } from './durumGruplari';
 import type { OzelAlanKaydi } from './crmYonetimVeri';
+import { numaraAnahtari, telefonGecerli, turkiyeNumarasi } from './telefon';
 import { ortakHaritasi } from './veri';
 import type { Sema } from './tipler';
 import { API, baglamAl, gorebilir, hata, yanit, type Baglam, type OrnekYanit } from './yardimci';
@@ -244,7 +245,11 @@ const HUCRE_EN_UZUN = 500;
 const KAYNAKLAR = ['web-formu', 'tavsiye', 'fuar', 'telefon', 'diger'];
 
 export type Liste = Sema<'CrmIceAktarmaListesi'>;
-export type Satir = Sema<'CrmIceAktarmaSatiri'> & { alanlar: Record<string, unknown> | null };
+export type Satir = Sema<'CrmIceAktarmaSatiri'> & {
+  alanlar: Record<string, unknown> | null;
+  /** Telefonu "+90" ile tamamlandıysa doğrudur. */
+  tamamlandi: boolean;
+};
 /** Özel alan sütunlarından okunan değerler. Anahtar alanın sabit adıdır. */
 type OzelGirdi = Record<string, unknown>;
 type Okuma = { tamam: true; liste: Liste; satirlar: Satir[] } | Ret;
@@ -326,7 +331,7 @@ export const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
       });
       if (!dogrulama.gecerli) return { durum: 'hatali', cumle: dogrulama.mesaj };
       const eposta = (ham.eposta ?? '').trim().toLowerCase();
-      const telefon = sadeAd(ham.telefon);
+      const telefon = numaraAnahtari(ham.telefon);
       // Kurumu yazılmamış iki adaşın aynı kişi olduğu bilinmez. Ad yalnız kurumla karşılaştırılır.
       const kurum = sadeAd(ham.kurum_adi);
       const iz = [
@@ -691,6 +696,9 @@ export function dosyayiDenetle(
       else ozelDegerler.set(tanim.anahtar, ozelDegerOku(tanim, metin));
     });
     const ozel: OzelGirdi = Object.fromEntries(ozelDegerler);
+    // Ülke kodu yazılmamış Türkiye numarası tamamlanır. Belirsiz numara yazıldığı gibi denetlenir.
+    const tamamlanan = turkiyeNumarasi(ham.telefon);
+    if (tamamlanan) ham.telefon = tamamlanan;
     const ortak = {
       sira: sira + 1,
       ozet: kural.ozet
@@ -702,13 +710,18 @@ export function dosyayiDenetle(
       eposta: ham.eposta || null,
       telefon: ham.telefon || null,
       ozel_alanlar: [] as Sema<'CrmOzelAlan'>[],
+      tamamlandi: tamamlanan !== null,
     };
     if (ham.ad && Object.entries(kural.ornek).every(([alan, d]) => (ham[alan] ?? d) === d)) {
       // Kullanıcı şablondaki örnek satırı silmeyi unutmuştur.
       const cumle = 'Bu satır şablondaki örnek satırdır. Eklenmeyecek.';
       return { ...ortak, durum: 'hatali', cumle, alanlar: null };
     }
-    const sonuc = kural.denetle(b, ham, baglam, ozel);
+    const denetim = kural.denetle(b, ham, baglam, ozel);
+    const sonuc: SatirSonucu =
+      denetim.durum === 'hatali' || telefonGecerli(ham.telefon)
+        ? denetim
+        : { durum: 'hatali', cumle: 'Telefon alanını düzeltin.' };
     if (sonuc.durum === 'hatali') {
       return { ...ortak, durum: 'hatali', cumle: sonuc.cumle, alanlar: null };
     }
@@ -778,6 +791,9 @@ export const crmAktarimIsleyicileri: HttpHandler[] = [
       yeni_sayisi: yeni,
       mukerrer_sayisi: say('mukerrer'),
       hatali_sayisi: say('hatali'),
+      tamamlanan_telefon_sayisi: okuma.satirlar.filter(
+        (satir) => satir.tamamlandi && satir.durum !== 'hatali',
+      ).length,
       cumle: `${yeni} ${LISTE_KURALLARI[okuma.liste].ad} eklenecek. ${okuma.satirlar.length - yeni} satır eklenmeyecek.`,
     } satisfies Sema<'CrmIceAktarmaOnizleme'>);
   }),
