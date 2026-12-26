@@ -93,7 +93,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b3);
-  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  padding: var(--sp-bosluk-b4);
   border-radius: var(--sp-yaricap-buyuk);
   background: var(--sp-renk-yuzey);
   box-shadow: var(--sp-golge-yuzey);
@@ -111,7 +111,17 @@
   }
 }
 
+/* Kaydın adı solda, durumu sağdadır. Sığmazsa durum alta iner. */
+.kayitBasligi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  align-items: center;
+  justify-content: space-between;
+}
+
 .kayitAdi {
+  flex: 1 1 9rem;
   margin: 0;
   color: var(--sp-renk-baslik);
   font-size: var(--sp-yazi-baslik2);
@@ -446,27 +456,13 @@
   }
 }
 
-.gorevEylemleri .satirDugmesi {
-  padding-inline: var(--sp-bosluk-b3);
-}
-
-.gorevEylemleri .araDugmesi {
-  margin-inline-start: auto;
-}
-
-/* Telefonda görevler beyaz yüzeydedir ve düğmeler satırı eşit paylaşır. */
+/* Telefonda görevler beyaz yüzeydedir. */
 @media (max-width: 39.99em) {
   .gorevler {
     padding-inline: var(--sp-bosluk-b4);
     border-radius: var(--sp-yaricap-buyuk);
     background: var(--sp-renk-yuzey);
     box-shadow: var(--sp-golge-yuzey);
-  }
-
-  .gorevEylemleri .satirDugmesi.satirDugmesi {
-    flex: 1 1 0;
-    min-inline-size: max-content;
-    margin-inline: 0;
   }
 }
 
@@ -1112,8 +1108,8 @@ button.takvimGunu {
 }
 
 .asamaSecimi {
-  flex: 0 1 15rem;
-  min-inline-size: min(100%, 13rem);
+  inline-size: 100%;
+  max-inline-size: 32rem;
 }
 
 /* Yalnız ekran okuyucunun okuduğu başlık. */

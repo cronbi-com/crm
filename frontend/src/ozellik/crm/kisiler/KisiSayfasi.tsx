@@ -7,13 +7,14 @@ import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
+import { KayitBasi } from '../ortak/KayitBasi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
-import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { AddressBookIcon } from '@/tasarim/simge';
 import { IslemDurumu } from '../ortak/GorevListesi';
-import { Bilgiler, Bolum, Iletisim } from '../ortak/parcalar';
+import { Bilgiler, Bolum, useIletisim } from '../ortak/parcalar';
 import type { Kisi } from '../sorgular';
 import { useKisiKarti } from '../ayarlar/useKisiKarti';
 import { useKisi, type KisiModeli } from './useKisiler';
@@ -23,6 +24,12 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
   const kart = useKisiKarti(kisi.kod);
   const [duzenleAcik, setDuzenleAcik] = useState(false);
   const [duzenlemeSonucu, setDuzenlemeSonucu] = useState<string | null>(null);
+  const iletisim = useIletisim({
+    telefon: model.telefon,
+    eposta: model.eposta,
+    araMetni: t('crm:kisi.ara'),
+    epostaMetni: t('crm:kisi.eposta'),
+  });
   return (
     <>
       <IkiSutun
@@ -64,24 +71,28 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
           </>
         }
       >
-        <section className={stiller.yuzey} aria-label={kisi.ad}>
-          <h2 className={stiller.kayitAdi}>{kisi.ad}</h2>
+        <KayitBasi
+          ad={kisi.ad}
+          ana={iletisim.ana}
+          eylemler={[
+            ...iletisim.eylemler,
+            // Kart dosyası telefonun ve bilgisayarın rehberinde açılır. Hesap bağlamak gerekmez.
+            {
+              kimlik: 'rehber',
+              etiket: t('crm:kisi.telefonaKaydet'),
+              kisaEtiket: t('crm:kayit.kaydedin'),
+              simge: <AddressBookIcon aria-hidden size="1.25em" />,
+              tiklandi: () => void kart.indir(),
+              bekliyor: kart.bekliyor,
+            },
+          ]}
+        >
           <p className={stiller.cumle}>{model.gorevCumlesi}</p>
-          <Iletisim
-            telefon={model.telefon}
-            eposta={model.eposta}
-            araMetni={t('crm:kisi.ara')}
-            epostaMetni={t('crm:kisi.eposta')}
-            telefonYokMetni={t('crm:kisi.telefonYok')}
-          />
-          {/* Kart dosyası telefonun ve bilgisayarın rehberinde açılır. Hesap bağlamak gerekmez. */}
-          <div className={stiller.eylemler}>
-            <IkincilDugme loading={kart.bekliyor} onClick={() => void kart.indir()}>
-              {t('crm:kisi.telefonaKaydet')}
-            </IkincilDugme>
-          </div>
+          {model.telefon === null ? (
+            <p className={stiller.ikincilCumle}>{t('crm:kisi.telefonYok')}</p>
+          ) : null}
           <IslemDurumu sonuc={kart.sonuc} hata={kart.hata} />
-        </section>
+        </KayitBasi>
 
         {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
         <Bolum baslik={t('crm:notlar.baslik')}>

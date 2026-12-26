@@ -1,6 +1,7 @@
 import { Input } from 'antd';
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { CaretDownIcon } from '@/tasarim/simge';
 import { tarih } from '@/uygulama/bicim';
@@ -190,14 +191,14 @@ export function NotGunlugu({ notlar, islem, yazmaAlani = true }: NotGunluguOzell
                   <p role="alert" className={stiller.neden}>
                     {not.hata}
                   </p>
-                  <div className={stiller.eylemler}>
+                  <EylemSatiri>
                     <IkincilDugme onClick={() => islem.yenidenGonder(not.kimlik)}>
                       {t('crm:notlar.yenidenGonder')}
                     </IkincilDugme>
                     <IkincilDugme onClick={() => islem.sil(not.kimlik)}>
                       {t('crm:notlar.sil')}
                     </IkincilDugme>
-                  </div>
+                  </EylemSatiri>
                 </>
               ) : null}
             </NotSatiri>

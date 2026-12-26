@@ -137,12 +137,6 @@
   align-self: flex-start;
 }
 
-.kurucu :global(.ant-btn) {
-  min-height: var(--sp-dokunma-alani);
-  white-space: normal;
-  height: auto;
-}
-
 /* Ekran okuyucu duyurusu görünmez. Yer kaplamaz. */
 .duyuru {
   position: absolute;

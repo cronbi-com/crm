@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import ortak from '../ortak/crm.module.css';
@@ -54,7 +55,7 @@ export function AktarimDurumu({
         <p className={ortak.cumle}>{is.cumle}</p>
         <Bilgiler bilgiler={is.sayilar} />
         {is.bitti || is.birakildi ? null : (
-          <div className={ortak.eylemler}>
+          <EylemSatiri>
             {is.durdu ? (
               <AnaDugme
                 loading={model.devamBekliyor}
@@ -70,21 +71,21 @@ export function AktarimDurumu({
             >
               {t('crm:aktarim.is.birak')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         )}
         {model.birakmaSorusu ? (
           <UyariKutusu
             baslik={t('crm:aktarim.is.birakBaslik')}
             yuzey="yok"
             eylem={
-              <div className={ortak.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme loading={model.birakmaBekliyor} onClick={() => void model.birak()}>
                   {t('crm:aktarim.is.birakOnayla')}
                 </IkincilDugme>
                 <IkincilDugme disabled={model.birakmaBekliyor} onClick={model.vazgec}>
                   {t('crm:aktarim.is.birakVazgec')}
                 </IkincilDugme>
-              </div>
+              </EylemSatiri>
             }
           >
             <p className={ortak.cumle}>{t('crm:aktarim.is.birakAciklama')}</p>

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Checkbox } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { PhoneIcon } from '@/tasarim/simge';
 import { telefonBaglantisi } from '@/uygulama/bicim';
@@ -47,69 +48,65 @@ function GorevEylemleri({
     if (!islem.geriAlinabilir(gorev)) return null;
     return (
       <div className={stiller.gorevEylemleri}>
-        {islem.siradakiOnerilir(gorev) ? (
+        <EylemSatiri>
+          {islem.siradakiOnerilir(gorev) ? (
+            <IkincilDugme onClick={() => ac({ tur: 'takip', gorev })}>
+              {t('crm:gorevler.takip')}
+            </IkincilDugme>
+          ) : null}
           <IkincilDugme
-            className={stiller.satirDugmesi}
-            onClick={() => ac({ tur: 'takip', gorev })}
+            aria-label={t('crm:gorevler.geriAlAdi', { ad })}
+            disabled={islem.bekliyorMu(gorev)}
+            onClick={() => {
+              document.getElementById(kutuKimligi(gorev.kod))?.focus();
+              islem.degistir(gorev);
+            }}
           >
-            {t('crm:gorevler.takip')}
+            {t('crm:gorevler.geriAl')}
           </IkincilDugme>
-        ) : null}
-        <IkincilDugme
-          className={stiller.satirDugmesi}
-          aria-label={t('crm:gorevler.geriAlAdi', { ad })}
-          disabled={islem.bekliyorMu(gorev)}
-          onClick={() => {
-            document.getElementById(kutuKimligi(gorev.kod))?.focus();
-            islem.degistir(gorev);
-          }}
-        >
-          {t('crm:gorevler.geriAl')}
-        </IkincilDugme>
+        </EylemSatiri>
       </div>
     );
   }
   if (!ara && !islem.yazabilir) return null;
+  const ertelenir = islem.yazabilir && gorev.ertelenebilir;
   return (
     <div className={stiller.gorevEylemleri}>
-      {islem.yazabilir && gorev.ertelenebilir ? (
-        <>
+      <EylemSatiri>
+        {ara ? (
           <IkincilDugme
-            className={stiller.satirDugmesi}
+            href={ara}
+            icon={<PhoneIcon aria-hidden size="1.25em" />}
+            aria-label={t('crm:gorevler.araAdi', { ad: gorev.kayit_adi })}
+          >
+            {t('crm:gorevler.ara')}
+          </IkincilDugme>
+        ) : null}
+        {ertelenir ? (
+          <IkincilDugme
             aria-label={t('crm:gorevler.yarinaAdi', { ad })}
             onClick={() => islem.ertele(gorev, 'yarin')}
           >
             {t('crm:gorevler.yarina')}
           </IkincilDugme>
+        ) : null}
+        {ertelenir ? (
           <IkincilDugme
-            className={stiller.satirDugmesi}
             aria-label={t('crm:gorevler.haftayaAdi', { ad })}
             onClick={() => islem.ertele(gorev, 'haftaya')}
           >
             {t('crm:gorevler.haftaya')}
           </IkincilDugme>
-        </>
-      ) : null}
-      {islem.yazabilir ? (
-        <IkincilDugme
-          className={stiller.satirDugmesi}
-          aria-label={t('crm:gorevler.duzenleyinAdi', { ad })}
-          onClick={() => ac({ tur: 'duzenle', gorev })}
-        >
-          {t('crm:gorevler.duzenleyin')}
-        </IkincilDugme>
-      ) : null}
-      {/* Arama düğmesi son sıradadır ve sağda durur. Telefonda başparmağın altındadır. */}
-      {ara ? (
-        <IkincilDugme
-          className={`${stiller.satirDugmesi} ${stiller.araDugmesi}`}
-          href={ara}
-          icon={<PhoneIcon aria-hidden size="1.25em" />}
-          aria-label={t('crm:gorevler.araAdi', { ad: gorev.kayit_adi })}
-        >
-          {t('crm:gorevler.ara')}
-        </IkincilDugme>
-      ) : null}
+        ) : null}
+        {islem.yazabilir ? (
+          <IkincilDugme
+            aria-label={t('crm:gorevler.duzenleyinAdi', { ad })}
+            onClick={() => ac({ tur: 'duzenle', gorev })}
+          >
+            {t('crm:gorevler.duzenleyin')}
+          </IkincilDugme>
+        ) : null}
+      </EylemSatiri>
     </div>
   );
 }

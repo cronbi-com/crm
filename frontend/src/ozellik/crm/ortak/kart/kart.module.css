@@ -12,33 +12,8 @@
 .eylemler {
   position: relative;
   z-index: 1;
-  display: flex;
   flex: 1 0 100%;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
   min-inline-size: 0;
-  pointer-events: none;
-}
-
-.eylemler > * {
-  pointer-events: auto;
-}
-
-.dugme.dugme {
-  padding-inline: var(--sp-bosluk-b3);
-}
-
-.ara.ara {
-  margin-inline-start: auto;
-}
-
-/* Telefonda düğmeler satırı eşit paylaşır. */
-@media (max-width: 39.99em) {
-  .eylemler > .dugme.dugme {
-    flex: 1 1 0;
-    min-inline-size: max-content;
-    margin-inline: 0;
-  }
 }
 
 /* Seçenekler tek sütundadır. Her seçenek tam genişlikte ve parmakla basılacak kadar yüksektir. */

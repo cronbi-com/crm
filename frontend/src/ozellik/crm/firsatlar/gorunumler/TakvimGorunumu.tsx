@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi, type EtiketDurumu } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { ay as ayAdi, gecerliAyMi, sayi, tarih } from '@/uygulama/bicim';
 import stiller from '../../ortak/crm.module.css';
 import { kayitAdresi } from '../../ortak/GorevListesi';
@@ -95,7 +96,7 @@ function Icerik({ takvim, adres }: { takvim: Takvim; adres: string }) {
     <div className={stiller.bolum}>
       <div className={stiller.gezinti}>
         <h3 className={stiller.bolumBasligi}>{baslik}</h3>
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <Link
             to={adres}
             search={{ gorunum: 'takvim', ay: takvim.onceki_ay }}
@@ -112,7 +113,7 @@ function Icerik({ takvim, adres }: { takvim: Takvim; adres: string }) {
             {t('crm:gorunum.takvim.sonraki')}
             <RightOutlined aria-hidden="true" />
           </Link>
-        </div>
+        </EylemSatiri>
       </div>
       <p className={stiller.cumle}>
         {takvim.olay_sayisi > 0

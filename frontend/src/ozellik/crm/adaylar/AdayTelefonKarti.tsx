@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { sayi, tarih } from '@/uygulama/bicim';
 import ortak from '../ortak/crm.module.css';
 import {
@@ -78,8 +79,10 @@ export function AdayTelefonKarti({
           {ek}
         </div>
         <div className={stiller.eylemler}>
-          <KartAraDugmesi ad={kart.ad} telefon={kart.aramaTelefonu} />
-          {degistir ? <KartDegistirDugmesi ad={kart.ad} degistir={degistir} /> : null}
+          <EylemSatiri>
+            <KartAraDugmesi ad={kart.ad} telefon={kart.aramaTelefonu} />
+            {degistir ? <KartDegistirDugmesi ad={kart.ad} degistir={degistir} /> : null}
+          </EylemSatiri>
         </div>
       </div>
     </li>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { paraMetni } from '../ortak/model';
@@ -35,11 +36,11 @@ export function FirsatOnerisi({ model }: { model: TeklifModeli }) {
         </p>
         <p className={stiller.ikincilCumle}>{t('crm:teklif.oneri.aciklama')}</p>
       </div>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <AnaDugme loading={model.firsatBekliyor} onClick={model.firsataIsle}>
           {ayni ? t('crm:teklif.oneri.kazan') : t('crm:teklif.oneri.guncelle')}
         </AnaDugme>
-      </div>
+      </EylemSatiri>
       <IslemDurumu sonuc={null} hata={model.firsatHatasi} />
     </section>
   );

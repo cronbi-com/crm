@@ -81,7 +81,12 @@ export function KayitSayfasi({
   children,
 }: KayitSayfasiOzellikleri) {
   return (
-    <AltCubukluSayfa geri={geri} className={stiller.sayfa}>
+    <AltCubukluSayfa
+      geri={geri}
+      className={stiller.sayfa}
+      hazir={durum === 'hazir' || durum === 'yukleniyor'}
+      bekliyor={durum === 'yukleniyor'}
+    >
       {(ust) => (
         <>
           <SayfaBasligi

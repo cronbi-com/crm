@@ -1,13 +1,14 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { use, useCallback, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { CUBUK_KURALLARI, kararVer } from '@/tasarim/sistem/kurallar';
 import { kisaAd } from '@/katalog/kisaAd';
 import { GeriBaglantisi } from '../parcalar';
 import stiller from './AltEylemCubugu.module.css';
 import { useKlavyePayi } from './useKlavyePayi';
-import { AltCubukYuvasi, useAltCubukYuvasi } from './yuva';
+import { AltCubukYuvasi, AnaEylemBildirimi, useAltCubukYuvasi } from './yuva';
 
 export interface GeriYolu {
   adres: string;
@@ -20,6 +21,14 @@ export interface GeriYolu {
  */
 export function SabitAnaEylem({ children }: { children: ReactNode }) {
   const yuva = useAltCubukYuvasi();
+  const bildir = use(AnaEylemBildirimi);
+  const dolu = Boolean(children);
+  // Boyamadan önce bildirilir. Çubuk sonradan belirip sayfayı kaydırmaz.
+  useLayoutEffect(() => {
+    if (!dolu || !bildir) return undefined;
+    bildir(1);
+    return () => bildir(-1);
+  }, [bildir, dolu]);
   return yuva ? createPortal(children, yuva) : children;
 }
 
@@ -40,7 +49,7 @@ function Cubuk({ geri, yuvaVer }: { geri: GeriYolu; yuvaVer: (oge: HTMLElement |
     >
       <Link to={geri.adres} className={stiller.geri} aria-label={geri.metin}>
         <ArrowLeftOutlined aria-hidden="true" />
-        {kisaAd(geri.metin)}
+        <span>{kisaAd(geri.metin)}</span>
       </Link>
       <div ref={yuvaVer} className={stiller.eylem} />
     </div>
@@ -54,20 +63,32 @@ function Cubuk({ geri, yuvaVer }: { geri: GeriYolu; yuvaVer: (oge: HTMLElement |
 export function AltCubukluSayfa({
   geri,
   className,
+  hazir = true,
+  bekliyor = false,
   children,
 }: {
   geri: GeriYolu;
+  /** Kayıt bulunamadıysa ya da açılamadıysa yanlıştır. O zaman dönüş yolu sayfanın içindedir. */
+  hazir?: boolean;
+  /** Veri gelirken ana düğme henüz yoktur. Çubuk yerini korur. */
+  bekliyor?: boolean;
   className?: string;
   children: (ust: ReactNode) => ReactNode;
 }) {
   const telefonda = useYerlesim() === 'telefon';
   const [yuva, setYuva] = useState<HTMLElement | null>(null);
+  const [anaSayisi, setAnaSayisi] = useState(0);
+  const bildir = useCallback((fark: 1 | -1) => setAnaSayisi((sayi) => sayi + fark), []);
+  const anaVar = bekliyor || anaSayisi > 0;
+  const cubuklu = kararVer(CUBUK_KURALLARI, { telefonda, hazir, anaVar }) === 'goster';
   return (
-    <AltCubukYuvasi value={telefonda ? yuva : null}>
-      <div className={className}>
-        {children(telefonda ? undefined : <GeriBaglantisi {...geri} />)}
-        {telefonda ? <Cubuk geri={geri} yuvaVer={setYuva} /> : null}
-      </div>
-    </AltCubukYuvasi>
+    <AnaEylemBildirimi value={bildir}>
+      <AltCubukYuvasi value={cubuklu ? yuva : null}>
+        <div className={className}>
+          {children(cubuklu ? undefined : <GeriBaglantisi {...geri} />)}
+          {cubuklu ? <Cubuk geri={geri} yuvaVer={setYuva} /> : null}
+        </div>
+      </AltCubukYuvasi>
+    </AnaEylemBildirimi>
   );
 }

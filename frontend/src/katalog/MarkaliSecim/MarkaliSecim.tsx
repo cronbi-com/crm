@@ -6,6 +6,7 @@ import stiller from './MarkaliSecim.module.css';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { secenekSayisiniSay, useAcilirYerlesimi } from './acilirYerlesimi';
 import { tanim } from './tanim';
+import { kararVer, SECIM_KURALLARI } from '@/tasarim/sistem/kurallar';
 
 type OrtakOzellikler<D extends string | string[]> = Omit<SelectProps<D>, 'mode'> & {
   /** Görünür etiket. Seçim kutusuna bağlanır. */
@@ -48,6 +49,10 @@ function SecimKutusu<D extends string | string[]>({
   const uretilen = useId();
   const kutuKimligi = id ?? `secim-${uretilen}`;
   const etiketKimligi = `${kutuKimligi}-etiket`;
+  // Uzun listede kullanıcı yazarak arar. Sınırı tasarım kuralı verir.
+  const aramali =
+    kararVer(SECIM_KURALLARI, { secenekSayisi: secenekSayisiniSay(digerleri.options) }) ===
+    'aramali';
   // Liste açılmadan önce boş yer ölçülür. Liste ekrandan taşmaz ve kendi kutusunu örtmez.
   // Liste açıkken gerçek satır boyu ve içerik izlenir: seçenekler sonradan da gelebilir.
   const { yerlesim, olc } = useAcilirYerlesimi(
@@ -103,6 +108,7 @@ function SecimKutusu<D extends string | string[]>({
         {etiket}
       </label>
       <Select<D>
+        {...(aramali ? { showSearch: { optionFilterProp: 'label' } } : {})}
         {...digerleri}
         id={kutuKimligi}
         prefix={

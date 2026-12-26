@@ -107,7 +107,7 @@ export function SutunPenceresi({ denetim }: { denetim: ListeDenetimi }) {
               </Checkbox>
               <span className={stiller.oklar}>
                 <IkincilDugme
-                  className={stiller.simge}
+                  yalnizSimge
                   icon={<ArrowUpIcon aria-hidden size="1.25em" />}
                   aria-label={yukari}
                   title={yukari}
@@ -115,7 +115,7 @@ export function SutunPenceresi({ denetim }: { denetim: ListeDenetimi }) {
                   onClick={(olay) => tasi(i, -1, olay.currentTarget)}
                 />
                 <IkincilDugme
-                  className={stiller.simge}
+                  yalnizSimge
                   icon={<ArrowDownIcon aria-hidden size="1.25em" />}
                   aria-label={asagi}
                   title={asagi}

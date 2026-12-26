@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
@@ -55,11 +56,11 @@ export function TelefonBolumu() {
         <h3 className={stiller.kartAdi}>{t('crm:baglanti.telefon.kart.ad')}</h3>
         <p className={stiller.cumle}>{t('crm:baglanti.telefon.kart.aciklama')}</p>
       </div>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme loading={kart.bekliyor} onClick={() => void kart.indir()}>
           {t('crm:baglanti.telefon.kart.indir')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       <IslemDurumu sonuc={kart.sonuc} hata={kart.hata} />
     </Bolum>
   );

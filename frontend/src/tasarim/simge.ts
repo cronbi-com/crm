@@ -32,6 +32,7 @@ export { DeviceTabletIcon } from '@phosphor-icons/react/dist/csr/DeviceTablet';
 export { EnvelopeIcon } from '@phosphor-icons/react/dist/csr/Envelope';
 export { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 export { FactoryIcon } from '@phosphor-icons/react/dist/csr/Factory';
+export { FileTextIcon } from '@phosphor-icons/react/dist/csr/FileText';
 export { FlagIcon } from '@phosphor-icons/react/dist/csr/Flag';
 export { FlagCheckeredIcon } from '@phosphor-icons/react/dist/csr/FlagCheckered';
 export { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';

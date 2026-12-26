@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { tarih } from '@/uygulama/bicim';
 import { useSonBakilan } from '../arama/useSonBakilan';
@@ -74,14 +75,14 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
           </Link>
         ) : null}
         {model.kopyalanabilir ? (
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             {model.duzenlenebilir ? (
               <IkincilDugme disabled={model.epostaSirada} onClick={model.duzenlemeyeGit}>
                 {t('crm:teklif.duzenle')}
               </IkincilDugme>
             ) : null}
             <IkincilDugme onClick={model.kopyalamayaGit}>{t('crm:teklif.kopyala')}</IkincilDugme>
-          </div>
+          </EylemSatiri>
         ) : null}
       </section>
 
@@ -108,7 +109,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
 
       <div className={`${stiller.yazdirmaz} ${stiller.sayfa}`}>
         <Bolum baslik={t('crm:teklif.durumBasligi')}>
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             {/* Taslak teklifte ana iş e-postayla göndermektir. Sonra ana iş müşterinin cevabıdır. */}
             {model.sonrakiDurumlar.map((durum, sira) =>
               sira === 0 && teklif.durum !== 'taslak' ? (
@@ -127,7 +128,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
                 </IkincilDugme>
               ),
             )}
-          </div>
+          </EylemSatiri>
           {/* Durumu değiştiremeyen kullanıcı düğmelerin yerine tek cümle okur. */}
           {model.izin.hazir && !model.izin.teklifDurumuDegistirebilir ? (
             <p className={stiller.cumle}>{t('crm:izin.teklifDegistiremez')}</p>
@@ -137,7 +138,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
           <KararDuzeltme teklif={teklif} model={model} />
         </Bolum>
         <Bolum baslik={t('crm:teklif.ciktiBasligi')}>
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             {/* E-posta göndermek kayda yazmaktır. Yazamayan kullanıcı bu düğmeyi görmez. */}
             {!model.izin.yazabilir ? null : teklif.durum === 'taslak' ? (
               <SabitAnaEylem>
@@ -169,7 +170,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
                 {t('crm:teklif.baglantiKopyala')}
               </IkincilDugme>
             ) : null}
-          </div>
+          </EylemSatiri>
           <p className={stiller.ikincilCumle}>{t('crm:teklif.yazdirAciklama')}</p>
           {model.baglanti ? (
             <div className={stiller.cumleler} data-bolum="teklif-baglantisi">
@@ -199,11 +200,11 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
                 </a>
               )}
               {model.izin.yazabilir ? (
-                <div className={stiller.eylemler}>
+                <EylemSatiri>
                   <IkincilDugme disabled={model.baglantiBekliyor} onClick={model.baglantiyiIptalEt}>
                     {t('crm:teklif.baglantiIptal')}
                   </IkincilDugme>
-                </div>
+                </EylemSatiri>
               ) : null}
             </div>
           ) : model.izin.yazabilir ? (

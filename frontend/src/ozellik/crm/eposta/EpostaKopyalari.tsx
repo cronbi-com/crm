@@ -2,6 +2,7 @@ import { Checkbox, Input } from 'antd';
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { Acilir } from '@/katalog/Gecis';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -162,7 +163,7 @@ export function DosyaSecimi({ model, kayitTuru, kayitKodu }: DosyaSecimiOzellikl
           olay.target.value = '';
         }}
       />
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme
           loading={dosyalar.ekleniyor}
           disabled={model.bekliyor}
@@ -170,7 +171,7 @@ export function DosyaSecimi({ model, kayitTuru, kayitKodu }: DosyaSecimiOzellikl
         >
           {t('crm:eposta.dosya.yeni')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       <IslemDurumu sonuc={dosyalar.sonuc} hata={dosyalar.hata} />
     </>
   );

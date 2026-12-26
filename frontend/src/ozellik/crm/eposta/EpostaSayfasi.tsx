@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CRM_KIPI } from '@/baglanti/kip';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -261,7 +262,7 @@ function Sablon({ model, yazabilir }: { model: Model; yazabilir: boolean }) {
         )}
       </div>
       {duzenleniyor && !kisaMi && (model.metinDegisti || model.geriGetirilebilir) ? (
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           {model.geriGetirilebilir ? (
             <IkincilDugme disabled={model.bekliyor} onClick={model.metinleriGeriGetir}>
               {t('crm:eposta.metniGeriGetir')}
@@ -271,7 +272,7 @@ function Sablon({ model, yazabilir }: { model: Model; yazabilir: boolean }) {
               {t('crm:eposta.hazirMetneDon')}
             </IkincilDugme>
           )}
-        </div>
+        </EylemSatiri>
       ) : null}
       <TamEkranOnizleme
         acik={tamEkran}
