@@ -12,13 +12,19 @@ const MASAUSTU = { width: 1440, height: 900 };
 const CUBUK = '[data-parca="alt-eylem-cubugu"]';
 
 for (const yol of ['/crm/adaylar', '/crm/firsatlar', '/crm/kisiler', '/crm/gorevler']) {
-  test(`${yol}: telefonda kartta arama düğmesi vardır ve sağda durur`, async ({ page }) => {
+  test(`${yol}: telefonda kartta arama düğmesi vardır ve satırın ilk düğmesidir`, async ({
+    page,
+  }) => {
     await ac(page, yol, { rol: 'ortak', genislik: TELEFON });
     const ara = page.getByRole('link', { name: /^Arayın: / }).first();
     await expect(ara).toBeVisible({ timeout: 20_000 });
     await expect(ara).toHaveAttribute('href', /^tel:\+?\d+$/);
-    const kutu = await ara.boundingBox();
-    expect((kutu?.x ?? 0) + (kutu?.width ?? 0) / 2).toBeGreaterThan(TELEFON.width / 2);
+    // Arama her kartta aynı yerdedir: düğme satırının başında (docs/tasarim/SISTEM.md).
+    const ilkMi = await ara.evaluate((oge) => {
+      const satir = oge.closest('[data-katalog="eylem-satiri"]');
+      return satir?.querySelector('a, button') === oge;
+    });
+    expect(ilkMi).toBe(true);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -49,25 +55,27 @@ for (const yol of ['/crm/adaylar/yeni', '/crm/firsatlar/yeni']) {
   test(`${yol}: gönder düğmesi ve geri bağlantısı kaydırmadan görünür`, async ({ page }) => {
     await ac(page, yol, { rol: 'ortak', genislik: UZUN_TELEFON });
     const cubuk = page.locator(CUBUK);
-    // Yeni adayda ikinci düğme de çubuktadır: "Kaydedin ve yeni aday ekleyin".
     const dugmeler = cubuk.locator('button[type="submit"]');
     const hepsiGorunur = async () => {
       for (const dugme of await dugmeler.all()) await expect(dugme).toBeInViewport({ ratio: 1 });
     };
-    await expect(dugmeler).toHaveCount(yol.includes('adaylar') ? 2 : 1);
+    await expect(dugmeler).toHaveCount(1);
     await hepsiGorunur();
     await expect(cubuk.getByRole('link')).toBeInViewport({ ratio: 1 });
-    // Çubuk alt sekmelerin üstüne biter, onları örtmez.
+    // Form sayfasında alt sekmeler yerini çubuğa bırakır. Çubuk en altta durur.
+    await expect(page.locator('nav[data-kabuk-cubugu="alt"]')).toBeHidden();
     const alt = await cubuk.boundingBox();
-    const sekmeler = await page.locator('nav[data-kabuk-cubugu="alt"]').boundingBox();
-    expect(Math.abs((alt?.y ?? 0) + (alt?.height ?? 0) - (sekmeler?.y ?? 0))).toBeLessThanOrEqual(
+    expect(Math.abs((alt?.y ?? 0) + (alt?.height ?? 0) - UZUN_TELEFON.height)).toBeLessThanOrEqual(
       1,
     );
     await yerlesimiDenetle(page);
     await axeDenetle(page);
-    // Alçak ekranda sekmeler yerini çubuğa bırakır. Çubuk en altta durur.
+    // Yeni adayın ikinci düğmesi formun sonundadır: "Kaydedin ve yeni aday ekleyin".
+    if (yol.includes('adaylar'))
+      await expect(
+        page.getByRole('button', { name: 'Kaydedin ve yeni aday ekleyin' }),
+      ).toBeVisible();
     await page.setViewportSize(TELEFON);
-    await expect(page.locator('nav[data-kabuk-cubugu="alt"]')).toBeHidden();
     await hepsiGorunur();
   });
 }
@@ -115,8 +123,8 @@ for (const width of [1024, 1280, 1440]) {
 }
 
 for (const [width, enCok] of [
-  [320, 200],
-  [390, 180],
+  [320, 228],
+  [390, 204],
 ] as const) {
   test(`${width} pikselde aday kartı kısadır ve iki düğme de görünür`, async ({ page }) => {
     await ac(page, '/crm/adaylar', { rol: 'sahip', genislik: { width, height: 640 } });

@@ -4883,7 +4883,7 @@ test.describe('CRM yerleşimi: kayıt ilk ekranlarda başlar', () => {
       .toBeLessThanOrEqual(2);
   });
 
-  test('aşama kutusu içeriği kadar geniştir, sekmeler sığmayınca kutunun altı boş kalmaz', async ({
+  test('aşama kutusu orta alan genişliğini aşmaz, sekmeler sığmayınca kutunun altı boş kalmaz', async ({
     page,
   }) => {
     await ac(page, '/crm/firsatlar/FRS-0001', { rol: 'sahip', genislik: MASAUSTU });
@@ -4892,7 +4892,8 @@ test.describe('CRM yerleşimi: kayıt ilk ekranlarda başlar', () => {
     const kutu = await asama.evaluate(
       (oge) => oge.closest('.ant-select')?.getBoundingClientRect().width ?? 0,
     );
-    expect(kutu).toBeLessThanOrEqual(260);
+    // Ortak ölçü: orta alan 32rem genişliktedir (docs/tasarim/SISTEM.md, alan-3).
+    expect(kutu).toBeLessThanOrEqual(512);
     await ac(page, '/crm/adaylar?gorunum=liste', {
       rol: 'sahip',
       genislik: { width: 1056, height: 768 },
