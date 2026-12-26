@@ -5,12 +5,19 @@ import { FotografSecici } from '../ortak/kartvizit/FotografSecici';
 import { AltAlan, Govde } from './Cerceve';
 import { EN_COK_KISI, kartliMi, kisiAdi, okunuyorMu, yuzleri } from './kartlar';
 import { CekimIletileri, KartYuzleri } from './KartYuzleri';
+import type { KartAkisi } from './useTekKart';
 import type { HizliKayitModeli } from './useHizliKayit';
 import stiller from './kartlar.module.css';
 import saha from './saha.module.css';
 
 /** Kartların okunma durumu tek cümledir. Kişi beklemez. */
-export function OkumaCumlesi({ model, form = false }: { model: HizliKayitModeli; form?: boolean }) {
+export function OkumaCumlesi({
+  model,
+  form = false,
+}: {
+  model: Pick<KartAkisi, 'taslak'>;
+  form?: boolean;
+}) {
   const { t } = useTranslation();
   const { kisiler } = model.taslak;
   const tumu = kisiler.flatMap(yuzleri);

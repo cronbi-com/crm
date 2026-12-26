@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
-import { isEkle, sahaDurumu, sahaSil } from '@/baglanti/saha';
+import { isEkle, sahaDurumu, sahaSil, taslakYaz, yeniTaslak } from '@/baglanti/saha';
 import { isDegistir, musteriYaz } from '@/baglanti/saha/depo';
 import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
 import { yonlendiriciIleCiz } from '@/test/cizim';
@@ -63,5 +63,22 @@ describe('hızlı kaydın girişleri', () => {
     expect(sahaDurumu().isler).toHaveLength(1);
     await k.click(screen.getByRole('button', { name: 'Silin ve çıkış yapın' }));
     await waitFor(() => expect(sahaDurumu().isler).toHaveLength(0));
+  });
+
+  it('kaydedilmemiş kart varsa çıkış önce sorar', async () => {
+    const k = userEvent.setup();
+    taslakYaz({
+      ...yeniTaslak(),
+      kisiler: ['f1', 'f2'].map((foto) => ({
+        kimlik: foto,
+        alanlar: {},
+        yuzler: { on: { foto, okuma: 'okundu', deneme: 1 } },
+      })),
+    });
+    yonlendiriciIleCiz(<CikisDugmesi />, { oturum: ornekOturum('ortak') });
+    await k.click(await screen.findByRole('button', { name: 'Çıkış yapın' }));
+    expect(screen.getByText('2 kart kaydedilmedi. Çıkış yaparsanız silinir.')).toBeInTheDocument();
+    await k.click(screen.getByRole('button', { name: 'Çıkış yapmayın' }));
+    expect(sahaDurumu().taslak?.kisiler).toHaveLength(2);
   });
 });

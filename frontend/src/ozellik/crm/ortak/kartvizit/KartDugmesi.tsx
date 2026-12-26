@@ -19,6 +19,8 @@ interface AcOzellikleri {
   kartlar: readonly Kart[];
   /** Listede yalnız simge çizilir. Düğmenin adını ekran okuyucu yine okur. */
   simge?: boolean;
+  /** Sayfada birden çok kart düğmesi var. Ekran okuyucu kişinin adını da okur. */
+  adiyla?: boolean;
   model?: KartvizitModeli;
   dugme?: RefObject<HTMLButtonElement | HTMLAnchorElement | null>;
   acikDegisti?: (acik: boolean) => void;
@@ -30,6 +32,7 @@ export function KartAcDugmesi({
   ad,
   kartlar,
   simge = false,
+  adiyla = simge,
   model,
   dugme,
   acikDegisti,
@@ -49,7 +52,7 @@ export function KartAcDugmesi({
           yalnizSimge={simge}
           className={simge ? stiller.satirda : undefined}
           icon={<IdentificationCardIcon aria-hidden size={simge ? 24 : 20} />}
-          aria-label={simge ? t('kartvizit:acAdi', { ad }) : undefined}
+          aria-label={adiyla ? t('kartvizit:acAdi', { ad }) : undefined}
           aria-haspopup="dialog"
           data-eylem="kartvizit"
           onClick={(olay) => {
@@ -90,34 +93,34 @@ export function SatirKartDugmesi({
 }
 
 /** Kayıt sayfasının düğmesi. Kart yoksa ve kişi yazabiliyorsa "Kartvizit ekleyin" çizilir. */
-export function KayitKartDugmesi(ozellikler: {
-  kayit: KartKaydi;
-  ad: string;
-  kartlar: SunucuKartlari;
-}) {
+export function KayitKartDugmesi(ozellikler: KayitKartOzellikleri) {
   return CRM_KIPI ? null : <KayitKarti {...ozellikler} />;
 }
 
-function KayitKarti({
-  kayit,
-  ad,
-  kartlar: gelen,
-}: {
+interface KayitKartOzellikleri {
   kayit: KartKaydi;
   ad: string;
   kartlar: SunucuKartlari;
-}) {
+  /** Kişi satırında verilir: kişinin kodu ya da "ana". `null` ise yeni kart eklenmez. */
+  kisi?: string | null;
+}
+
+function KayitKarti({ kayit, ad, kartlar: gelen, kisi }: KayitKartOzellikleri) {
   const { t } = useTranslation();
   const [acik, setAcik] = useState(false);
   const model = useKartvizitler(kayit, acik);
   const dugme = useRef<HTMLButtonElement | HTMLAnchorElement>(null);
   const kartlar = sunucuKartlari(gelen);
-  const eklenir = kartlar.length === 0 && model.yazabilir;
+  const satirda = kisi !== undefined;
+  // Kişisi yazılmamış kartların yeri ilk kartla ayrılır. Kart silinse de yer değişmez.
+  const [yer] = useState(() => kisi ?? gelen?.[0]?.kimlik ?? 'yeni');
+  const eklenir = kartlar.length === 0 && model.yazabilir && kisi !== null;
   return (
-    <div className={stiller.kayit} data-parca="kartvizit">
+    <div className={stiller.kayit} data-parca="kartvizit" data-satirda={satirda || undefined}>
       <KartAcDugmesi
-        yer={kayit.kod}
+        yer={satirda ? `${kayit.kod}-${yer}` : kayit.kod}
         ad={ad}
+        adiyla={satirda}
         kartlar={kartlar}
         model={model}
         dugme={dugme}
@@ -129,12 +132,13 @@ function KayitKarti({
           kamera
           icon={<CameraIcon aria-hidden size={20} />}
           bekliyor={model.bekliyor}
-          secildi={([dosya]) => dosya && void model.ekle(dosya, 'ana')}
+          secildi={([dosya]) => dosya && void model.ekle(dosya, kisi ?? 'ana')}
+          aria-label={satirda ? t('kartvizit:ekleAdi', { ad }) : undefined}
         >
           {t('kartvizit:ekle')}
         </FotografSecici>
       ) : null}
-      {eklenir ? <p className={stiller.cumle}>{t('kartvizit:saklama')}</p> : null}
+      {eklenir && !satirda ? <p className={stiller.cumle}>{t('kartvizit:saklama')}</p> : null}
       {acik ? null : (
         <p role="status" className={stiller.cumle}>
           {model.hata ?? model.sonuc}

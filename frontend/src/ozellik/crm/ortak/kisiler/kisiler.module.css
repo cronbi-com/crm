@@ -1,0 +1,79 @@
+/* Kaydın kişileri. Telefonda ad üstte, düğmeler altta durur. Geniş ekranda aynı satırdadır. */
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kisi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.yazi {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-inline-size: 0;
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.ad {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.eylemler {
+  flex: 0 1 auto;
+  max-inline-size: 100%;
+}
+
+.yardim,
+.sonuc,
+.hata {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.sonuc:empty {
+  display: none;
+}
+
+.hata {
+  color: var(--sp-durum-hata-metin);
+}
+
+.form,
+.alanlar,
+.alt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Boş canlı bölge ağaçta kalır ama yer tutmaz. */
+.form > :empty {
+  position: absolute;
+}
+
+.alt {
+  gap: var(--sp-bosluk-b2);
+}
+
+@media (max-width: 599px) {
+  .eylemler {
+    flex: 1 1 100%;
+  }
+}

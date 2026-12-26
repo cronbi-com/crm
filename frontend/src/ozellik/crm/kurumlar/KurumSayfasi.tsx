@@ -9,7 +9,7 @@ import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
-import { KayitKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
+import { KayitKisileri } from '../ortak/kisiler/KayitKisileri';
 import { KayitBasi } from '../ortak/KayitBasi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
@@ -55,11 +55,6 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
       >
         <KayitBasi ad={kart.ad}>
           <KurumOzeti kart={kart} />
-          <KayitKartDugmesi
-            kayit={{ tur: 'kurum', kod: kart.kod }}
-            ad={kart.ad}
-            kartlar={model.kurum?.kartvizitler}
-          />
           {CRM_KIPI ? null : <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>}
           {model.ustKurum ? (
             <Link to={`/crm/kurumlar/${model.ustKurum.kod}`} className={stiller.kayitBaglantisi}>
@@ -141,17 +136,36 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
           )}
         </Bolum>
 
-        <Bolum baslik={t('crm:kurum.kisilerBasligi')}>
-          {model.kisiler.length === 0 ? (
-            <p className={stiller.ikincilCumle}>{t('crm:kurum.kisiYok')}</p>
-          ) : (
-            <ul className={stiller.liste} aria-label={t('crm:kurum.kisilerBasligi')}>
-              {model.kisiler.map((kisi) => (
-                <KisiKartiGorunumu key={kisi.kod} kart={kisi} />
-              ))}
-            </ul>
-          )}
-        </Bolum>
+        {CRM_KIPI ? (
+          <Bolum baslik={t('crm:kurum.kisilerBasligi')}>
+            {model.kisiler.length === 0 ? (
+              <p className={stiller.ikincilCumle}>{t('crm:kurum.kisiYok')}</p>
+            ) : (
+              <ul className={stiller.liste} aria-label={t('crm:kurum.kisilerBasligi')}>
+                {model.kisiler.map((kisi) => (
+                  <KisiKartiGorunumu key={kisi.kod} kart={kisi} />
+                ))}
+              </ul>
+            )}
+          </Bolum>
+        ) : (
+          <KayitKisileri
+            tur="kurum"
+            kod={kart.kod}
+            ad={kart.ad}
+            kisiler={model.kisiler.map(({ kayit, firsatCumlesi }) => ({
+              kod: kayit.kod,
+              ad: kayit.ad,
+              unvan: kayit.unvan,
+              telefon: kayit.telefon,
+              eposta: kayit.eposta,
+              arama_telefonu: kayit.arama_telefonu,
+              ana: false,
+              ek: <span className={stiller.ikincilCumle}>{firsatCumlesi}</span>,
+            }))}
+            kartlar={model.kurum?.kartvizitler}
+          />
+        )}
       </IkiSutun>
       <Gecmis hareketler={model.hareketler} kayitGoster />
     </>

@@ -177,6 +177,7 @@
   },
   "cikis": {
     "uyari": "Gönderilmeyen {{sayi}} kaydınız var. Çıkış yaparsanız silinir.",
+    "kartUyarisi": "{{sayi}} kart kaydedilmedi. Çıkış yaparsanız silinir.",
     "kal": "Çıkış yapmayın",
     "yineDeCik": "Silin ve çıkış yapın"
   },

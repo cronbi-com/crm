@@ -1,0 +1,14 @@
+{
+  "baslik": "Kişiler",
+  "bos": "Bu kayıtta kişi yok.",
+  "ekle": "Kişi ekleyin",
+  "kaydet": "Kişiyi kaydedin",
+  "eklendi": "{{ad}} eklendi.",
+  "kayitliydi": "{{ad}} zaten kayıtlıydı. Bu kayda bağlandı.",
+  "fotografGitmedi": "Kişi kaydedildi. Fotoğraf gitmedi. Yeniden kaydedin.",
+  "kontrolEdin": "{{sayi}} kişinin bilgisini kontrol edin.",
+  "kontrolAciklama": "Kartın fotoğrafı kayıtlı. Karttaki kişi daha yazılmadı.",
+  "fotografAcilamadi": "Kartın fotoğrafı açılamadı. Bilgiyi siz yazın.",
+  "ana": "Not ve randevu bu kişi için yazılır.",
+  "degisti": "Artık {{ad}} için yazıyorsunuz."
+}

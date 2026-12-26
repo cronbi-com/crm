@@ -126,6 +126,8 @@ export function useAday(kod: string) {
     telefon: telefonBaglantisi(aday?.telefon ?? null),
     eposta: epostaBaglantisi(aday?.eposta ?? null),
     gorevler: ayrinti?.gorevler ?? [],
+    /** Kayıttaki kişiler. Ana kişi en üsttedir. */
+    kisiler: ayrinti?.kisiler ?? [],
     notlar: ayrinti?.notlar ?? [],
     destekTalepleri: ayrinti?.destek_talepleri,
     hareketler: ayrinti?.hareketler ?? [],

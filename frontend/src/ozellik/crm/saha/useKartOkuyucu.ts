@@ -3,7 +3,7 @@ import { ApiHatasi } from '@/baglanti/api';
 import { fotoOku, type CekilenYuz, type SahaKisisi, type Yuz } from '@/baglanti/saha';
 import { degistir, okunanlariYaz } from './kartlar';
 import { kartviziOku, useYapayZekaDurumu } from './sorgular';
-import type { HizliKayitModeli } from './useHizliKayit';
+import type { KartAkisi } from './useTekKart';
 
 const EN_COK_ISTEK = 2;
 /** Alanlar yeni dolduysa kaydetme dokunuşu bu süre boyunca sayılmaz. Kişi dolan alanı görmeden kayıt olmaz. */
@@ -49,7 +49,7 @@ async function yuzuOku(foto: string, yuz: Yuz, sinyal: AbortSignal): Promise<Par
  * Çekilen kartları arkada okutur, aynı anda en çok iki kart. Kişi beklemez.
  * Sonuç taslağa yazılır. Kart silindiyse ya da yenisi çekildiyse geç gelen cevap atılır.
  */
-export function useKartOkuyucu(model: HizliKayitModeli) {
+export function useKartOkuyucu(model: Pick<KartAkisi, 'taslak' | 'guncelle'>) {
   const yapayZeka = useYapayZekaDurumu();
   const suren = useRef(new Map<string, AbortController>());
   const sonYazma = useRef(-Infinity);

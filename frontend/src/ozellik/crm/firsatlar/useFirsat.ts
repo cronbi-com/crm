@@ -155,6 +155,8 @@ export function useFirsat(kod: string) {
       : null,
     eksikler: (firsat?.eksikler ?? []).map((eksik) => eksikCumlesi(t, eksik)),
     gorevler: ayrinti?.gorevler ?? [],
+    /** Kayıttaki kişiler. Ana kişi en üsttedir. */
+    kisiler: ayrinti?.kisiler ?? [],
     notlar: ayrinti?.notlar ?? [],
     destekTalepleri: ayrinti?.destek_talepleri,
     hareketler: ayrinti?.hareketler ?? [],

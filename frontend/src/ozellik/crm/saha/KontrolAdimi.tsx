@@ -22,8 +22,8 @@ import { YuzAdi } from '../ortak/kartvizit/KartSablonu';
 import { AltAlan, BaglantiDurumu, Govde } from './Cerceve';
 import { OkumaCumlesi } from './CekilenKartlar';
 import { eksikIletisim, kartliMi, kisiAdi, okunuyorMu, yazi, type KartSorusu } from './kartlar';
-import { CekimIletileri, KameraDugmesi, KartiAcin, KucukKart, OkumaSorunu } from './KartYuzleri';
-import { useKisiAlanlari, type KisiHatalari } from './KisiAlanlari';
+import { CekimIletileri, KisininKarti, KucukKart } from './KartYuzleri';
+import { useDenetim, useKisiAlanlari } from './KisiAlanlari';
 import { FirmaAlani, useOrtakAlanlar } from './OrtakAlanlar';
 import { TekSecim } from './SecimSatiri';
 import { useKayitliMusteriler } from './sorgular';
@@ -211,51 +211,6 @@ function KartEki({ model, kisi }: { model: HizliKayitModeli; kisi: SahaKisisi })
       </p>
     </div>
   );
-}
-
-/** Kişinin kartı: küçük resim ve "Kartı açın". Kart yoksa çekme düğmesi durur. */
-function KisininKarti({ model, kisi }: { model: HizliKayitModeli; kisi: SahaKisisi }) {
-  if (!kartliMi(kisi)) return model.kilitli ? null : <KameraDugmesi model={model} kisi={kisi} />;
-  return (
-    <>
-      <div className={stiller.kisi}>
-        <span className={stiller.kucukKart}>
-          <KucukKart kisi={kisi} yuz={kisi.yuzler.on ? 'on' : 'arka'} />
-        </span>
-        <KartiAcin model={model} kisi={kisi} no={kisiNo(model, kisi)} />
-      </div>
-      <OkumaSorunu model={model} kisi={kisi} yuz="on" />
-    </>
-  );
-}
-
-/** Ana kişide ad ve bir iletişim bilgisi zorunludur. Öteki kişide eksik bilgi engel olmaz. */
-function useDenetim(kisi: SahaKisisi, zorunlu: boolean) {
-  const { t } = useTranslation();
-  const kimlik = useId();
-  const [denetlendi, setDenetlendi] = useState(false);
-  const eksik = eksikIletisim(kisi, zorunlu);
-  const hatalar: KisiHatalari = {};
-  if (denetlendi && zorunlu && !kisiAdi(kisi)) hatalar.ad = t('saha:kart.adBos');
-  if (denetlendi && eksik === 'telefonYanlis') hatalar.telefon = t('saha:telefon.yanlis');
-  if (denetlendi && eksik === 'epostaYanlis') hatalar.eposta = t('saha:eposta.yanlis');
-  if (denetlendi && eksik === 'bos')
-    hatalar.telefon = kisiAdi(kisi)
-      ? t('saha:kontrol.iletisimYazin', { ad: kisiAdi(kisi) })
-      : t('saha:kontrol.iletisimBos');
-  return {
-    kimlik,
-    denetlendi,
-    hatalar,
-    tamam: eksik === null && (!zorunlu || kisiAdi(kisi) !== ''),
-    /** Eksik alanı gösterir ve imleci oraya koyar. */
-    goster() {
-      setDenetlendi(true);
-      const alan =
-        !kisiAdi(kisi) && zorunlu ? 'ad' : eksik === 'epostaYanlis' ? 'eposta' : 'telefon';
-      document.getElementById(`${kimlik}-${alan}`)?.focus();
-    },
-  };
 }
 
 /** Tek kişinin formu. Ad, telefon ve firma önce gelir. Adımın sonunda müşteri kaydedilir. */

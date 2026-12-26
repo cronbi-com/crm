@@ -2602,13 +2602,16 @@ Kurallar `crm/menu_tercihi.py` dosyasındadır:
 
 ### Hızlı kayıt
 
-Sahadaki kişi telefonda sırayla numarayı, kartviziti, notları ve randevuyu girer. Zorunlu yazılan yalnız numara ve addır.
+Sahadaki kişi önce kartviziti çeker ya da numarayı yazar. Sonra bilgileri kontrol eder, notları ve randevuyu girer.
+Kart varsa kişi numara yazmaz, numara karttan gelir. Kart yoksa zorunlu yazılan yalnız numara ve addır.
 
 | Uç | Ne yapar |
 |---|---|
 | `GET /crm/hizli-kayit` | Hazır notları, randevu türlerini, son kaynağı ve satış temsilcisini verir |
 | `POST /crm/adaylar/{kod}/randevu` | Arama, ziyaret, demo ya da kurulum randevusu verir |
 | `DELETE /crm/notlar/{kod}` | Kişinin bugün yazdığı kendi notunu geri alır |
+| `POST /crm/kayit-kisileri` | Adaya, fırsata ya da kuruma kişi ekler. Aynı kişi kayıtlıysa onu bağlar |
+| `POST /crm/adaylar/{kod}/ana-kisi` | Not ve randevu yazılacak kişiyi değiştirir |
 
 Kurallar `crm/hizli_kayit.py` ve `crm/istek_tekrari.py` dosyalarındadır:
 
@@ -2620,6 +2623,26 @@ Kurallar `crm/hizli_kayit.py` ve `crm/istek_tekrari.py` dosyalarındadır:
 - Yeni tablo ve alanlar için siteyi göç ettirin: `bench --site <site> migrate`.
 
 Frontend gönderilmeyen kaydı yalnız o cihazda saklar. Bağlantı gelince aynı anahtarla yeniden gönderir.
+
+#### Bir müşteride birden çok kişi
+
+Kurallar `crm/kayit_kisileri.py` dosyasındadır:
+
+- Bir firma tek adaydır. Ana kişi adayın kendisidir. Öteki kişiler `Contact` kaydıdır ve adaya bağlanır.
+- Kişinin sorumlusu kaydın sorumlusudur. Aynı sorumluda aynı kişi varsa ikinci kişi açılmaz.
+- Ortak firma numarası aynı kişi sayılmaz. Cep numarası aynı kişi sayılır.
+- Ana kişi değişince not ve randevu adayda kalır. Eski ana kişi öteki kişilere katılır.
+- Telefonu ve e-postası olmayan kişi ana kişi olamaz. Uç 400 `iletisim-eksik` döner.
+- Aday fırsata dönüşünce bütün kişiler ve kartları fırsata geçer. Aday birleşince kalan kayda geçer.
+
+#### Kartvizit fotoğrafı
+
+- Fotoğraf `SP CRM Ek` tablosunda özel dosya olarak durur. Başka projenin kullanıcısı 404 alır.
+- Kaydı görebilen ekip arkadaşı fotoğrafı açar. Ekran bunu fotoğraf çekilen yerde yazar.
+- Satır kartın kimliğini, yüzünü ve kişisini taşır: `kart_kimligi`, `kart_yuzu`, `kart_ana`, `kart_kisi`.
+- Aynı yüze gelen yeni fotoğraf eskisinin yerine geçer. Silinen fotoğraf bağlı kayıtlarda da kalmaz.
+- Okunamayan kart kişisiz saklanır. Kayıt sayfası "1 kişinin bilgisini kontrol edin." der.
+- Daha gitmeyen fotoğraf cihazın IndexedDB deposunda durur. Kişi çıkış yapınca silinir, çıkış önce sorar.
 
 ### CRM'in sınırları
 
@@ -2805,7 +2828,8 @@ Kural öteki özelliklerde aynen kalır: orada telefon ve e-posta adresi sağlay
 - Dosya eki okuyamayan sağlayıcı bu istekte atlanır.
 - Denetim satırında kaydın türü `kartvizit` olur, kaydın kodu boştur.
 
-Kişi fotoğrafı silmezse fotoğraf müşteri kaydına dosya olarak eklenir. Bu iş ayrı bir istektir: `POST /crm/ekler`.
+Fotoğrafta birden çok kart varsa yanıt `cok_kart` taşır ve alanlar boş döner. Ekran kartları tek tek ister.
+Kişi fotoğrafı silmezse fotoğraf müşteri kaydıyla saklanır. Bu iş ayrı bir istektir: `POST /crm/ekler`.
 Kod `yapay_zeka/kartvizit.py`, testler `yapay_zeka/test_kartvizit.py` dosyasındadır.
 
 ### Yapay zekâ isteklerinin denetim kaydı

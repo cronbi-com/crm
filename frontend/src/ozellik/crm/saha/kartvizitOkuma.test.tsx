@@ -145,7 +145,10 @@ describe('tek kart', () => {
   it('alanlar dolar, işaretlenir ve kişi görmeden kayıt açılmaz', async () => {
     const birak = beklet();
     const k = await karttaDur();
+    // Saat durur. Yavaş makinede de alanlar "yeni dolmuş" sayılır.
+    const saat = vi.spyOn(performance, 'now').mockReturnValue(10_000);
     birak();
+    await waitFor(async () => expect(await alan('Ad ve soyad')).toHaveValue('Ege Kartlı'));
     // Alanlar o anda doldu. Aynı anda gelen dokunuş sayılmaz.
     (await dugme('Müşteriyi kaydedin')).click();
     expect(sahaDurumu().isler).toEqual([]);
@@ -160,7 +163,7 @@ describe('tek kart', () => {
     // Kişi değeri düzeltince işaret kalkar.
     await k.type(await alan('Ad ve soyad'), 'oğlu');
     expect(screen.getAllByText('Karttan okundu.')).toHaveLength(4);
-    await delay(750);
+    saat.mockReturnValue(11_000);
     await k.click(await dugme('Müşteriyi kaydedin'));
     await soru('Ne konuştunuz?');
     const aday = crmDeposu().adaylar.at(-1);

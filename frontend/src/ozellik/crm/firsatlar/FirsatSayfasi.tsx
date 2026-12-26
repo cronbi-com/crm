@@ -14,7 +14,7 @@ import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
-import { KayitKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
+import { KayitKisileri } from '../ortak/kisiler/KayitKisileri';
 import { KayitBasi } from '../ortak/KayitBasi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { KayitGecisi } from '../ortak/KayitGecisi';
@@ -173,11 +173,6 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           ana={eylem.ana}
           eylemler={eylem.eylemler}
         >
-          <KayitKartDugmesi
-            kayit={{ tur: 'firsat', kod: firsat.kod }}
-            ad={firsat.ad}
-            kartlar={firsat.kartvizitler}
-          />
           <div className={stiller.cumleler}>
             <p className={stiller.cumle}>
               <TutarCumlesi
@@ -221,6 +216,17 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
             />
           ) : null}
         </KayitBasi>
+
+        {CRM_KIPI ? null : (
+          <KayitKisileri
+            tur="firsat"
+            kod={firsat.kod}
+            ad={firsat.ad}
+            kisiler={model.kisiler}
+            kartlar={firsat.kartvizitler}
+            kapali={!firsat.acik}
+          />
+        )}
 
         {model.eksikler.length > 0 ? (
           <UyariKutusu baslik={t('crm:firsat.eksik.baslik')}>

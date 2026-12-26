@@ -341,3 +341,12 @@ export function siradakiTaslak({ sirada = [] }: Taslak): Taslak | null {
 
 /** Sunucuya gitmeyi bekleyen ve gidemeyen işler. */
 export const gitmeyenler = (d: SahaDurumu): SahaIsi[] => d.isler.filter((i) => i.durum !== 'bitti');
+
+/** Taslakta duran ve gönderme sırasına daha girmemiş kartların sayısı. Çıkışta bunlar da silinir. */
+export function kaydedilmeyenKartlar({ taslak, isler }: SahaDurumu): number {
+  if (!taslak) return 0;
+  const sirada = new Set(isler.flatMap((i) => (i.govde.tur === 'foto' ? [i.govde.foto] : [])));
+  return [...taslak.kisiler, ...(taslak.sirada ?? []).flatMap((f) => f.kisiler)].filter((k) =>
+    yuzler([k]).some((y) => !sirada.has(y.foto)),
+  ).length;
+}

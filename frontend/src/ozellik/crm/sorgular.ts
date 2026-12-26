@@ -1301,6 +1301,42 @@ export function useKartEkle(tur: KayitTuru, kod: string) {
   });
 }
 
+export type KayitKisisi = Sema<'CrmKayitKisisi'>;
+const istekAnahtari = (kimlik: string) => ({ 'Idempotency-Key': kimlik });
+
+/** Kayda kişi ekler. `istek` aynı kalırsa ikinci gönderme ikinci kişiyi açmaz. */
+export function useKayitKisisiEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      istek,
+      ...body
+    }: Sema<'CrmYeniKayitKisisi'> & { istek: string }): Promise<Sema<'CrmEklenenKayitKisisi'>> => {
+      const { data } = await api.POST('/crm/kayit-kisileri', {
+        params: { header: istekAnahtari(istek) },
+        body,
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Not ve randevunun yazılacağı kişiyi değiştirir. */
+export function useAnaKisiYap(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ istek, ...body }: Sema<'CrmAnaKisiSecimi'> & { istek: string }) => {
+      const { data } = await api.POST('/crm/adaylar/{kod}/ana-kisi', {
+        params: { path: { kod }, header: istekAnahtari(istek) },
+        body,
+      });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
 export function useEkSil() {
   const istemci = useQueryClient();
   return useMutation({

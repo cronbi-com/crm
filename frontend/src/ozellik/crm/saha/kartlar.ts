@@ -11,14 +11,16 @@ export const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const yazi = (d: unknown): string => (typeof d === 'string' ? d.trim() : '');
 export const kisiAdi = (k: SahaKisisi | undefined): string => yazi(k?.alanlar.ad);
+/** Yazılan numara arandığında ulaşmaz: ülke kodu yok ya da hane sayısı uymaz. */
+export const telefonYanlisMi = (telefon: string): boolean =>
+  ayir(telefon).eksikKod || telefonSorunu(telefon) !== null;
 /** Kişinin iletişim bilgisindeki eksik. `zorunlu` ise numara ya da e-postadan biri gerekir. */
 export function eksikIletisim(
   { alanlar }: SahaKisisi,
   zorunlu: boolean,
 ): 'bos' | 'telefonYanlis' | 'epostaYanlis' | null {
   const [telefon, eposta] = [yazi(alanlar.telefon), yazi(alanlar.eposta)];
-  if (telefon && (ayir(telefon).eksikKod || telefonSorunu(telefon) !== null))
-    return 'telefonYanlis';
+  if (telefon && telefonYanlisMi(telefon)) return 'telefonYanlis';
   if (eposta && !EPOSTA.test(eposta)) return 'epostaYanlis';
   return zorunlu && !telefon && !eposta ? 'bos' : null;
 }

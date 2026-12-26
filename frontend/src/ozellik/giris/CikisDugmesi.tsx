@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCikisYap } from '@/baglanti/oturum';
-import { gitmeyenler, useSaha } from '@/baglanti/saha';
+import { gitmeyenler, kaydedilmeyenKartlar, useSaha } from '@/baglanti/saha';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { adresBul } from '@/uygulama/adresler';
@@ -17,7 +17,10 @@ export function CikisDugmesi({ block = false }: { block?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const cikis = useCikisYap();
-  const kalan = gitmeyenler(useSaha()).length;
+  const saha = useSaha();
+  const kalan = gitmeyenler(saha).length;
+  const kartlar = kaydedilmeyenKartlar(saha);
+  const silinecek = kalan + kartlar > 0;
   const [soruyor, setSoruyor] = useState(false);
 
   async function cikisYap(): Promise<void> {
@@ -29,8 +32,8 @@ export function CikisDugmesi({ block = false }: { block?: boolean }) {
     await navigate({ to: adresBul('giris')?.yol ?? '/giris', replace: true });
   }
 
-  // Gönderilmeyen kayıt çıkışta silinir. Kişi bunu bilerek seçer.
-  if (soruyor && kalan > 0) {
+  // Gönderilmeyen kayıt ve kaydedilmeyen kart çıkışta silinir. Kişi bunu bilerek seçer.
+  if (soruyor && silinecek) {
     return (
       <UyariKutusu
         eylem={
@@ -44,7 +47,9 @@ export function CikisDugmesi({ block = false }: { block?: boolean }) {
           </>
         }
       >
-        {t('saha:cikis.uyari', { sayi: kalan })}
+        {kalan > 0 ? t('saha:cikis.uyari', { sayi: kalan }) : null}
+        {kalan > 0 && kartlar > 0 ? ' ' : null}
+        {kartlar > 0 ? t('saha:cikis.kartUyarisi', { sayi: kartlar }) : null}
       </UyariKutusu>
     );
   }
@@ -54,7 +59,7 @@ export function CikisDugmesi({ block = false }: { block?: boolean }) {
       <IkincilDugme
         block={block}
         loading={cikis.isPending}
-        onClick={() => (kalan > 0 ? setSoruyor(true) : void cikisYap())}
+        onClick={() => (silinecek ? setSoruyor(true) : void cikisYap())}
       >
         {t('giris:acikOturum.cikisYapin')}
       </IkincilDugme>

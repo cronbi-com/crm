@@ -1,11 +1,12 @@
 export * from './tipler';
-export { fotoOku } from './fotoDepo';
+export { fotoOku, fotoSil } from './fotoDepo';
 export {
   fotoEkle,
   gitmeyenler,
   isDegistir,
   isEkle,
   isSil,
+  kaydedilmeyenKartlar,
   kimlikUret,
   musteriAc,
   musteriSil,

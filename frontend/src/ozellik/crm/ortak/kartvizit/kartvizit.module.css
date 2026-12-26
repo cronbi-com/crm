@@ -7,6 +7,11 @@
   align-items: start;
 }
 
+/* Kişi satırında düğme, yanındaki düğmeyle aynı genişliktedir. */
+.kayit[data-satirda] {
+  align-items: stretch;
+}
+
 .kayit > p:empty,
 .govde > p:empty {
   display: none;

@@ -15,7 +15,7 @@ import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
-import { KayitKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
+import { KayitKisileri } from '../ortak/kisiler/KayitKisileri';
 import { KayitBasi } from '../ortak/KayitBasi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { KayitGecisi } from '../ortak/KayitGecisi';
@@ -197,11 +197,6 @@ export function AdayIcerigi({
               ) : null}
             </div>
           ) : null}
-          <KayitKartDugmesi
-            kayit={{ tur: 'aday', kod: aday.kod }}
-            ad={aday.ad}
-            kartlar={aday.kartvizitler}
-          />
           {model.suruyor ? (
             <IsBilgisi
               is={aday.siradaki_is}
@@ -216,6 +211,17 @@ export function AdayIcerigi({
           ) : null}
         </KayitBasi>
         {hizliAcik ? hizli.pencere : null}
+
+        {CRM_KIPI ? null : (
+          <KayitKisileri
+            tur="aday"
+            kod={aday.kod}
+            ad={aday.ad}
+            kisiler={model.kisiler}
+            kartlar={aday.kartvizitler}
+            kapali={!model.suruyor}
+          />
+        )}
 
         {model.donustu ? <DonusenFirsat firsat={model.donusenFirsat} /> : null}
 

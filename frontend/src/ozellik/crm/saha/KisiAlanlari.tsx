@@ -1,13 +1,13 @@
 import { Input, type InputProps } from 'antd';
-import type { FocusEvent, KeyboardEvent, ReactNode } from 'react';
+import { useId, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SahaKisisi } from '@/baglanti/saha';
 import { CEP_BICIMI, TelefonGirisi } from '@/katalog/TelefonGirisi';
 import { CheckCircleIcon, PencilSimpleIcon, PhoneIcon } from '@/tasarim/simge';
-import { kalaniYaz, kartliMi, okunuyorMu, yazi } from './kartlar';
+import { eksikIletisim, kalaniYaz, kartliMi, kisiAdi, okunuyorMu, yazi } from './kartlar';
 import { alanIsareti, type AlanIsareti } from './okunanKart';
 import { TekSecim } from './SecimSatiri';
-import type { HizliKayitModeli } from './useHizliKayit';
+import type { KartAkisi } from './useTekKart';
 import stiller from './saha.module.css';
 
 const KELIME = { autoCapitalize: 'words', autoCorrect: 'off', spellCheck: false } as const;
@@ -115,7 +115,7 @@ type KisiAlani = 'ad' | 'telefon' | 'eposta' | 'unvan';
 
 /** Kişinin kendi alanları. Karttan dolan alan işaretlidir, kişi değiştirince işaret kalkar. */
 export function useKisiAlanlari(
-  model: HizliKayitModeli,
+  model: Pick<KartAkisi, 'kisiyiYaz'>,
   kisi: SahaKisisi,
   kimlik: string,
   hatalar: KisiHatalari,
@@ -193,6 +193,38 @@ export function useKisiAlanlari(
           oge instanceof Element ? oge.closest('[data-kart-alani]') : null;
         if (alan(olay.target) !== alan(olay.relatedTarget)) model.kisiyiYaz(kisi.kimlik, kalaniYaz);
       },
+    },
+  };
+}
+
+/**
+ * Ana kişide ad ve bir iletişim bilgisi zorunludur. Öteki kişide eksik bilgi engel olmaz.
+ * `zorunlu` adı, `iletisim` telefon ya da e-postayı ister.
+ */
+export function useDenetim(kisi: SahaKisisi, zorunlu: boolean, iletisim = zorunlu) {
+  const { t } = useTranslation();
+  const kimlik = useId();
+  const [denetlendi, setDenetlendi] = useState(false);
+  const eksik = eksikIletisim(kisi, iletisim);
+  const hatalar: KisiHatalari = {};
+  if (denetlendi && zorunlu && !kisiAdi(kisi)) hatalar.ad = t('saha:kart.adBos');
+  if (denetlendi && eksik === 'telefonYanlis') hatalar.telefon = t('saha:telefon.yanlis');
+  if (denetlendi && eksik === 'epostaYanlis') hatalar.eposta = t('saha:eposta.yanlis');
+  if (denetlendi && eksik === 'bos')
+    hatalar.telefon = kisiAdi(kisi)
+      ? t('saha:kontrol.iletisimYazin', { ad: kisiAdi(kisi) })
+      : t('saha:kontrol.iletisimBos');
+  return {
+    kimlik,
+    denetlendi,
+    hatalar,
+    tamam: eksik === null && (!zorunlu || kisiAdi(kisi) !== ''),
+    /** Eksik alanı gösterir ve imleci oraya koyar. */
+    goster() {
+      setDenetlendi(true);
+      const alan =
+        !kisiAdi(kisi) && zorunlu ? 'ad' : eksik === 'epostaYanlis' ? 'eposta' : 'telefon';
+      document.getElementById(`${kimlik}-${alan}`)?.focus();
     },
   };
 }

@@ -14,8 +14,8 @@ import type { Kart } from '../ortak/kartvizit/kart';
 import { KartPenceresi } from '../ortak/kartvizit/KartPenceresi';
 import { KartSablonu, YuzAdi } from '../ortak/kartvizit/KartSablonu';
 import { useKartPenceresi } from '../ortak/kartvizit/useKartPenceresi';
-import { kisiAdi, yuzleri } from './kartlar';
-import type { HizliKayitModeli } from './useHizliKayit';
+import { kartliMi, kisiAdi, yuzleri } from './kartlar';
+import type { KartAkisi } from './useTekKart';
 import stiller from './kartlar.module.css';
 import saha from './saha.module.css';
 
@@ -59,7 +59,7 @@ export function KucukKart({ kisi, yuz }: { kisi: SahaKisisi; yuz: Yuz }) {
 }
 
 /** Kişinin kartını tam ekran açan pencere. Son fotoğraf, pencere kapandıktan sonra silinir. */
-export function useKisiKarti(model: HizliKayitModeli, kisi: SahaKisisi, no: number) {
+export function useKisiKarti(model: KartAkisi, kisi: SahaKisisi, no: number) {
   const { t } = useTranslation();
   const silinecek = useRef<string | null>(null);
   const { pencere: islemler } = model.cekim;
@@ -96,15 +96,7 @@ export function useKisiKarti(model: HizliKayitModeli, kisi: SahaKisisi, no: numb
 }
 
 /** "Kartı açın" düğmesi. Kart yoksa hiçbir şey çizmez. */
-export function KartiAcin({
-  model,
-  kisi,
-  no,
-}: {
-  model: HizliKayitModeli;
-  kisi: SahaKisisi;
-  no: number;
-}) {
+export function KartiAcin({ model, kisi, no }: { model: KartAkisi; kisi: SahaKisisi; no: number }) {
   const { t } = useTranslation();
   const { ac, pencere } = useKisiKarti(model, kisi, no);
   const ilk = kisi.yuzler.on ? 'on' : 'arka';
@@ -128,7 +120,7 @@ export function OkumaSorunu({
   kisi,
   yuz,
 }: {
-  model: HizliKayitModeli;
+  model: KartAkisi;
   kisi: SahaKisisi;
   yuz: Yuz;
 }) {
@@ -169,7 +161,7 @@ export function KartYuzleri({
   kisi,
   no,
 }: {
-  model: HizliKayitModeli;
+  model: KartAkisi;
   kisi: SahaKisisi;
   no: number;
 }) {
@@ -236,7 +228,7 @@ export function KameraDugmesi({
   ana = false,
   kisi,
 }: {
-  model: HizliKayitModeli;
+  model: KartAkisi;
   ana?: boolean;
   kisi?: SahaKisisi;
 }) {
@@ -265,7 +257,7 @@ export function KameraDugmesi({
 }
 
 /** Çekimin iletileri: fotoğraf açılmadı, telefonda yer yok ya da kart silindi. */
-export function CekimIletileri({ model }: { model: HizliKayitModeli }) {
+export function CekimIletileri({ model }: { model: KartAkisi }) {
   const { t } = useTranslation();
   const { cekim } = model;
   return (
@@ -288,5 +280,21 @@ export function CekimIletileri({ model }: { model: HizliKayitModeli }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Kişinin kartı: küçük resim ve "Kartı açın". Kart yoksa çekme düğmesi durur. */
+export function KisininKarti({ model, kisi }: { model: KartAkisi; kisi: SahaKisisi }) {
+  if (!kartliMi(kisi)) return model.kilitli ? null : <KameraDugmesi model={model} kisi={kisi} />;
+  return (
+    <>
+      <div className={stiller.kisi}>
+        <span className={stiller.kucukKart}>
+          <KucukKart kisi={kisi} yuz={kisi.yuzler.on ? 'on' : 'arka'} />
+        </span>
+        <KartiAcin model={model} kisi={kisi} no={model.taslak.kisiler.indexOf(kisi) + 1} />
+      </div>
+      <OkumaSorunu model={model} kisi={kisi} yuz="on" />
+    </>
   );
 }
