@@ -333,21 +333,15 @@ def rapor(b: Baglam, donem=None, baslangic=None, bitis=None, sorumlu=None) -> di
 
     Açık fırsatlar ve tahmin bugünkü durumdur. Aralık bu ikisini değiştirmez.
     Fırsat, "Kazanıldı" ya da "Kaybedildi" aşamasına geçtiği gün kapanır. O gün yazılmamışsa beklenen
-    kapanış günü, o da yoksa kayıt günü kullanılır. Kural Dashboard ile aynıdır.
+    kapanış günü, o da yoksa kayıt günü kullanılır. Kural “Genel özet” ile aynıdır.
     """
     d = Depo(b)
     aralik = temsilci_raporu.aralik_oku(donem, baslangic, bitis, d.bugun)
     secili = temsilci_raporu.sorumlu_kullanicisi(d, sorumlu)
-    firsatlar = [f for f in d.firsatlar if secili is None or f["_sahip"] == secili]
+    # Sorumlunun sayısına basınca açılan liste de aynı işlevden çıkar.
+    firsatlar = [f for f, _ in temsilci_raporu.rapor_firsatlari(d, aralik, secili)]
     adaylar = [a for a in d.adaylar if secili is None or a["_sahip"] == secili]
     if aralik:
-        gunler = temsilci_raporu.kapanis_gunleri(d)
-        firsatlar = [
-            f
-            for f in firsatlar
-            if acik_mi(d, f)
-            or temsilci_raporu.aralikta(gunler.get(f["_ad"]) or f["beklenen_kapanis"] or f["kayit_tarihi"], aralik)
-        ]
         adaylar = [a for a in adaylar if temsilci_raporu.aralikta(a["kayit_tarihi"], aralik)]
     acik = [f for f in firsatlar if acik_mi(d, f)]
     aylar: dict[str, list[dict]] = {}

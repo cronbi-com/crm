@@ -4,6 +4,7 @@ Uçlar:
 - `GET /crm/rapor/temsilciler`: her temsilcinin arama, e-posta, görüşme ve not, biten görev, geciken görev
   ve hiç aranmamış aday sayısı.
 - `GET /crm/rapor/temsilci-kayitlari`: bir sayının arkasındaki kayıtlar. Sayı ile liste aynı sorgudan çıkar.
+  Açık, kazanılan ve kaybedilen fırsat sayısı `GET /crm/rapor` yanıtındadır. Kayıtlarını yine bu uç verir.
 
 Sayının sahibi:
 - Aramayı, e-postayı, görüşmeyi ve notu işi yapan kişi alır.
@@ -27,7 +28,9 @@ from pypika import Order
 from pypika.functions import Coalesce
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
+from sales_partner_core.bicim import tutar_metni
 from sales_partner_core.crm.depo import Depo, duz_metin, tr_anahtar
+from sales_partner_core.crm.kayitlar import acik_mi
 from sales_partner_core.crm.liste_suzgeci import donem_araligi
 from sales_partner_core.crm.ozet_sorgulari import (
     AD_ALANLARI,
@@ -53,6 +56,8 @@ OLCUTLER = {
     "geciken-gorev": "geciken_gorev_sayisi",
     "aranmamis-aday": "aranmamis_aday_sayisi",
 }
+# "Sorumlu performansı" sayıları. Sayı ile liste `rapor_firsatlari` işlevinden çıkar.
+FIRSAT_OLCUTLERI = {"acik-firsat": None, "kazanilan-firsat": "kazanildi", "kaybedilen-firsat": "kaybedildi"}
 HAREKET_TURLERI = {"arama": ("arama",), "eposta": ("eposta",), "gorusme": ("toplanti", "ziyaret")}
 HAREKET_ADLARI = {"arama": "Telefon araması", "eposta": "E-posta", "toplanti": "Toplantı", "ziyaret": "Ziyaret"}
 # Bir sayının arkasında gösterilen en çok kayıt. Toplam ayrıca yazar.
@@ -125,6 +130,43 @@ def kapanis_gunleri(d: Depo) -> dict[str, str]:
 
 def aralikta(gun: str | None, aralik: Aralik) -> bool:
     return aralik is None or (bool(gun) and aralik[0] <= gun <= aralik[1])
+
+
+def rapor_firsatlari(d: Depo, aralik: Aralik, kullanici: str | None) -> list[tuple[dict, str | None]]:
+    """Rapora giren fırsatlar ve günleri. Açık fırsat her zaman girer, kapanan fırsat kapandığı gün aralıktaysa girer.
+
+    Gün, açık fırsatta beklenen kapanış günüdür. Kapanan fırsatta kapandığı gündür. O gün yazılmamışsa
+    beklenen kapanış günü, o da yoksa kayıt günü kullanılır.
+    """
+    gunler = kapanis_gunleri(d)
+    sonuc = []
+    for f in d.firsatlar:
+        if kullanici is not None and f["_sahip"] != kullanici:
+            continue
+        if acik_mi(d, f):
+            sonuc.append((f, f["beklenen_kapanis"]))
+            continue
+        gun = gunler.get(f["_ad"]) or f["beklenen_kapanis"] or f["kayit_tarihi"]
+        if aralikta(gun, aralik):
+            sonuc.append((f, gun))
+    return sonuc
+
+
+def _firsat_kayitlari(d: Depo, aralik: Aralik, kullanici: str, olcut: str) -> list[dict]:
+    """Bir sorumlunun fırsat sayısının arkasındaki fırsatlar. Yakında kapanacak olan ve en yeni kapanan öncedir."""
+    asama = FIRSAT_OLCUTLERI[olcut]
+    secilen = [(f, gun) for f, gun in rapor_firsatlari(d, aralik, kullanici) if (acik_mi(d, f) if asama is None else f["asama"] == asama)]
+    secilen.sort(key=lambda x: (x[1] or "9999", x[0]["kod"]), reverse=asama is not None)
+    return [
+        {
+            "kayit_turu": "firsat",
+            "kayit_kodu": f["kod"],
+            "kayit_adi": f["ad"] or f["kod"],
+            "metin": f"Fırsatın tutarı {tutar_metni(f['tutar'])}.",
+            "tarih": gun,
+        }
+        for f, gun in secilen
+    ]
 
 
 class _Isler:
@@ -334,19 +376,24 @@ def temsilciler(b: Baglam, donem=None, baslangic=None, bitis=None, sorumlu=None)
 
 def temsilci_kayitlari(b: Baglam, olcut=None, sorumlu=None, donem=None, baslangic=None, bitis=None) -> dict:
     """Bir temsilcinin bir sayısının arkasındaki kayıtlar. En çok 200 satır gelir, toplam ayrıca yazar."""
-    if olcut not in OLCUTLER:
+    if olcut not in OLCUTLER and olcut not in FIRSAT_OLCUTLERI:
         raise ApiHatasi(400, "olcut-gecersiz", "Sayıyı listeden seçin.")
     d = _izin(b)
     aralik = aralik_oku(donem, baslangic, bitis, d.bugun)
     kullanici = sorumlu_kullanicisi(d, sorumlu)
     if not kullanici:
         raise ApiHatasi(400, "sorumlu-gerekli", "Satış temsilcisini seçin.")
-    isler = _Isler(d, aralik, kullanici)
-    toplam = isler.sayilar().get(kullanici, {}).get(OLCUTLER[olcut], 0)
+    if olcut in FIRSAT_OLCUTLERI:
+        kayitlar = _firsat_kayitlari(d, aralik, kullanici, olcut)
+        toplam = len(kayitlar)
+    else:
+        isler = _Isler(d, aralik, kullanici)
+        toplam = isler.sayilar().get(kullanici, {}).get(OLCUTLER[olcut], 0)
+        kayitlar = isler.kayitlar(olcut)
     return {
         "donem": aralik_yaniti(aralik),
         "olcut": olcut,
         "sorumlu": {"kod": d.kisi_rehberi.kod(kullanici), "ad": d.kisi_rehberi.ad(kullanici)},
         "toplam": toplam,
-        "kayitlar": isler.kayitlar(olcut)[:EN_COK_KAYIT],
+        "kayitlar": kayitlar[:EN_COK_KAYIT],
     }

@@ -7187,11 +7187,19 @@ export interface components {
       ad: string;
     };
     /**
-     * @description Temsilci raporundaki sayı.
+     * @description Rapordaki bir temsilci sayısı. Sonu `-firsat` olan üç değer "Sorumlu performansı" bölümündeki fırsat sayılarıdır.
      * @enum {string}
      */
     CrmTemsilciOlcutu:
-      'arama' | 'eposta' | 'gorusme' | 'biten-gorev' | 'geciken-gorev' | 'aranmamis-aday';
+      | 'arama'
+      | 'eposta'
+      | 'gorusme'
+      | 'biten-gorev'
+      | 'geciken-gorev'
+      | 'aranmamis-aday'
+      | 'acik-firsat'
+      | 'kazanilan-firsat'
+      | 'kaybedilen-firsat';
     /** @description Bir temsilcinin iş sayıları. */
     CrmTemsilciSatiri: {
       /** @description Temsilcinin kodu. */
@@ -7230,9 +7238,9 @@ export interface components {
       kayit_kodu: string;
       /** @description Kaydın adı. */
       kayit_adi: string;
-      /** @description Yapılan işin özeti, görevin adı ya da adayın kurumu. Boş olabilir. */
+      /** @description Yapılan işin özeti, görevin adı, adayın kurumu ya da fırsatın tutarı. Boş olabilir. */
       metin: string;
-      /** @description İşin, görevin ya da kaydın günü. */
+      /** @description İşin, görevin ya da kaydın günü. Açık fırsatta beklenen kapanış günü, kapanan fırsatta kapandığı gün. */
       tarih: components['schemas']['Tarih'] | null;
     };
     /** @description Bir temsilcinin bir sayısının arkasındaki kayıtlar. */

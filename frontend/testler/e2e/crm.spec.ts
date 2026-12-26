@@ -60,7 +60,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
     const ilk = kartlar(page, 'Adaylar').first();
     await expect(ilk.getByRole('heading', { name: 'Mehmet Öztürk' })).toBeVisible();
     await expect(ilk.getByText('Fiyat listesini gönderin.')).toBeVisible();
-    await expect(ilk.getByText('Bu iş gecikti. Günü 16 Kasım 2026 Pazartesi idi.')).toBeVisible();
+    await expect(ilk.getByText('Bu iş 2 gün gecikti.')).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -817,26 +817,32 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
   test('ortak satış raporunda hat değerini, tahmini ve kayıp nedenini okur', async ({ page }) => {
     await ac(page, '/crm/raporlar', { rol: 'ortak' });
     await expect(page.locator('h1')).toHaveText('Satış raporu');
-    await expect(page.getByText('4 açık fırsatınız var.')).toBeVisible();
-    await expect(page.getByText('Açık fırsatların toplamı 330.500 ₺.')).toBeVisible();
-    await expect(page.getByText('Bu fırsatların beklenen değeri 172.000 ₺.')).toBeVisible();
-    await expect(page.getByText('Kapanan fırsatların %50 kadarını kazandınız.')).toBeVisible();
+    await expect(page.getByText('Bugün 4 açık fırsatınız var.')).toBeVisible();
+    await expect(page.getByText('Açık fırsatların bugünkü toplamı 330.500 ₺.')).toBeVisible();
+    await expect(page.getByText('Bu fırsatların bugünkü beklenen değeri 172.000 ₺.')).toBeVisible();
+    await expect(
+      page.getByText('Bütün tarihlerde kapanan fırsatların %50 kadarını kazandınız.'),
+    ).toBeVisible();
     const aylar = page.getByRole('list', { name: 'Aylara göre tahmin' }).locator('> li');
     await expect(aylar).toHaveCount(2);
-    await expect(aylar.first().getByText('Bu ayın beklenen değeri 150.800 ₺.')).toBeVisible();
+    await expect(
+      aylar.first().getByText('Kasım 2026 ayının beklenen değeri 150.800 ₺.'),
+    ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sorumlu performansı' })).toBeVisible();
-    await expect(page.getByText('Bu neden 1 fırsat kaybettirdi.')).toBeVisible();
+    await expect(page.getByText('Bütün tarihlerde bu neden 1 fırsat kaybettirdi.')).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
 
   test('yönetim ekibi raporda projenin bütün sorumlularını görür', async ({ page }) => {
     await ac(page, '/crm/raporlar', { rol: 'sahip' });
-    await expect(page.getByText('Projede 7 açık fırsat var.')).toBeVisible();
+    await expect(page.getByText('Projede bugün 7 açık fırsat var.')).toBeVisible();
     await expect(
-      page.getByText('Ortaklar kapanan fırsatların %66,67 kadarını kazandı.'),
+      page.getByText('Bütün tarihlerde kapanan fırsatların %66,67 kadarını ortaklar kazandı.'),
     ).toBeVisible();
-    await expect(page.getByText('Kazanma oranı')).toHaveCount(3);
+    await expect(page.getByText('Kapanan fırsatları kazanma oranı (bütün tarihler)')).toHaveCount(
+      3,
+    );
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -943,8 +949,12 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
 test.describe('CRM masaüstü: rapor ve teklif', () => {
   test('rapor masaüstünde tabloyla açılır ve erişilebilir', async ({ page }) => {
     await ac(page, '/crm/raporlar', { rol: 'sahip', genislik: MASAUSTU });
-    await expect(page.getByRole('columnheader', { name: 'Kazanma oranı' })).toBeVisible();
-    const kazanma = page.getByRole('table').filter({ hasText: 'Kazanma oranı' });
+    await expect(
+      page.getByRole('columnheader', { name: 'Kapanan fırsatları kazanma oranı (bütün tarihler)' }),
+    ).toBeVisible();
+    const kazanma = page
+      .getByRole('table')
+      .filter({ hasText: 'Kapanan fırsatları kazanma oranı (bütün tarihler)' });
     await expect(kazanma.getByRole('row')).toHaveCount(4);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
