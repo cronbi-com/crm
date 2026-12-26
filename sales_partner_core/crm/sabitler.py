@@ -190,6 +190,8 @@ DENETIM_EYLEM_ADLARI = {
     "odeme": "Ödeme ve abonelik",
     "yapay-zeka": "Yapay zekâ isteği",
 }
+# Şirket posta kutusunun türleri ve olayda yazan adları. Değer `Email Account.sp_kutu` alanındadır. Kural `crm/posta_kutusu.py` dosyasındadır.
+SIRKET_KUTULARI = {"kisisel": "Şirket e-postası", "ortak": "Ortak e-posta"}
 ROL_ADLARI = {
     "sahip": "Sahip",
     "muhasebe": "Muhasebe",
