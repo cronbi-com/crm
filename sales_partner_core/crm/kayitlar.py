@@ -30,6 +30,7 @@ from sales_partner_core.crm.sabitler import (
     KAYIP_NEDENI_ADLARI,
     KAYIP_NEDENLERI,
     NOT_EN_UZUN,
+    SIRKET_KUTULARI,
     TABLOLAR,
 )
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
@@ -450,7 +451,7 @@ def posta_alani(h: dict) -> dict | None:
     return {
         "yon": posta["yon"],
         "etiket": POSTA_ETIKETLERI[posta["yon"]],
-        "kutu_adi": baglanti.TURLER.get(posta["kutu"], {}).get("ad", ""),
+        "kutu_adi": SIRKET_KUTULARI.get(posta["kutu"]) or baglanti.TURLER.get(posta["kutu"], {}).get("ad", ""),
         "gonderen": posta["gonderen"],
         "konu": h["ozet"] or "",
         "alinti": posta["alinti"],

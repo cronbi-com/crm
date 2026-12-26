@@ -3901,6 +3901,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/posta-kutusu': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının şirket posta kutusunun durumunu getirir.
+     * @description Oturumu açık her kullanıcı yalnız kendi kutusunu görür. Ayarları yönetebilen kullanıcı projenin ortak kutusunu da görür. Yanıt parola ve posta sunucusunun adını taşımaz.
+     */
+    get: operations['crmPostaKutulariniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/posta-kutusu/{tur}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Şirket posta kutusunu adres ve parolayla bağlar.
+     * @description Sunucu önce kutuya giriş yapar. Giriş başarısızsa hiçbir şey yazmaz ve 400 döner. Parola yalnız sunucunun şifreli alanında durur, hiçbir yanıtta dönmez. Posta sunucusu istekten gelmez. Sunucu adresin alan adından ve yöneticinin listesinden bulunur. Ortak kutuyu yalnız ayarları yönetebilen kullanıcı bağlar. Kullanıcı 10 dakikada en çok 5 kez deneyebilir.
+     */
+    post: operations['crmPostaKutusuBagla'];
+    /**
+     * Şirket posta kutusunun bağlantısını kaldırır.
+     * @description Sunucu kutuyu okumayı bırakır ve parolayı siler. Eski e-postalar kayıtların geçmişinde kalır. Kutu bağlı değilse uç yine başarılı döner.
+     */
+    delete: operations['crmPostaKutusuKaldir'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/posta-kutusu/{tur}/esitle': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Şirket posta kutusunu şimdi denetler.
+     * @description Sunucu işi sıraya koyar ve hemen döner. Bu yüzden yanıt 202 olur. Yeni yanıtlar iş bitince kaydın geçmişinde görünür. Kutu bağlı değilse ya da hata durumundaysa 409 döner.
+     */
+    post: operations['crmPostaKutusuEsitle'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/yapay-zeka/durum': {
     parameters: {
       query?: never;
@@ -10108,6 +10172,64 @@ export interface components {
       /** @description Sağlayıcının yetki sayfasının tam adresi. Sunucu kurar. Kullanıcı bu sayfada izin verir. Örnek veride adres uygulamanın içindeki örnek onay sayfasının yoludur. */
       adres: string;
     };
+    /**
+     * @description Şirket posta kutusunun türü. `kisisel` kullanıcının kendi kutusudur. `ortak` projenin ortak kutusudur, örneğin destek adresi.
+     * @enum {string}
+     */
+    CrmPostaKutusuTuru: 'kisisel' | 'ortak';
+    /** @description Bir şirket posta kutusunun durumu. Parola hiçbir zaman dönmez. */
+    CrmPostaKutusu: {
+      tur: components['schemas']['CrmPostaKutusuTuru'];
+      durum: components['schemas']['CrmBaglantiDurumu'];
+      /**
+       * @description Durumu söyleyen yalın cümle. Sunucu yazar.
+       * @example Müşteri yanıtları kaydın geçmişine yazılır.
+       */
+      cumle: string;
+      /**
+       * @description Bağlı kutunun adresi. Kutu bağlı değilse boştur.
+       * @example ayse@ornek.test
+       */
+      adres: string | null;
+      /**
+       * @description Formda hazır gelen adres. Kullanıcının adresi yöneticinin izin verdiği alan adındaysa doludur.
+       * @example ayse@ornek.test
+       */
+      onerilen_adres: string | null;
+      /**
+       * Format: date-time
+       * @description Kutunun son okunduğu zaman.
+       */
+      son_esitleme: string | null;
+      /** @description Son okuma zamanını yazan cümle. Sunucu yazar. */
+      esitleme_cumlesi: string | null;
+    };
+    /** @description Kullanıcının görebildiği şirket posta kutuları. */
+    CrmPostaKutulari: {
+      /** @description İlk sıra kullanıcının kendi kutusudur. Ortak kutu yalnız ayarları yönetebilen kullanıcıya gelir. */
+      kutular: components['schemas']['CrmPostaKutusu'][];
+      /**
+       * @description Yöneticinin izin verdiği alan adları. Adres bu adlardan biriyle biter.
+       * @example [
+       *       "ornek.test"
+       *     ]
+       */
+      alan_adlari: string[];
+    };
+    /** @description Posta kutusunu bağlama isteği. */
+    CrmPostaKutusuIstegi: {
+      /**
+       * Format: email
+       * @description Kutunun adresi.
+       * @example ayse@ornek.test
+       */
+      adres: string;
+      /**
+       * Format: password
+       * @description Kutunun parolası. Yalnız bu istekte taşınır.
+       */
+      parola: string;
+    };
     /** @description Bağlı bir posta kutusundan gelen ya da giden e-postanın bilgisi. İletinin tam metni taşınmaz. Yalnız kısa bir alıntı taşınır. */
     CrmHareketEpostasi: {
       /**
@@ -10823,6 +10945,15 @@ export interface components {
     };
     /** @description Kaydın durumu bu işleme uygun değil. */
     Cakisma: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Hata'];
+      };
+    };
+    /** @description Kısa sürede çok fazla deneme yapıldı. Kullanıcı bir süre bekler. */
+    CokDeneme: {
       headers: {
         [name: string]: unknown;
       };
@@ -17624,6 +17755,118 @@ export interface operations {
         };
       };
       400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmPostaKutulariniGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPostaKutulari'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+    };
+  };
+  crmPostaKutusuBagla: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kutunun türü. */
+        tur: components['schemas']['CrmPostaKutusuTuru'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmPostaKutusuIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPostaKutusu'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+      429: components['responses']['CokDeneme'];
+    };
+  };
+  crmPostaKutusuKaldir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kutunun türü. */
+        tur: components['schemas']['CrmPostaKutusuTuru'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPostaKutusu'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmPostaKutusuEsitle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kutunun türü. */
+        tur: components['schemas']['CrmPostaKutusuTuru'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      202: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPostaKutusu'];
+        };
+      };
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
