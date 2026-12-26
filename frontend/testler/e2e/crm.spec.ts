@@ -4620,6 +4620,7 @@ test.describe('CRM 320 piksel: özel alanların formu', () => {
     await expect(bilgiler.getByText('Takma ad', { exact: true })).toBeVisible();
     await expect(bilgiler.getByText('Selo', { exact: true })).toBeVisible();
     await yerlesimiDenetle(page);
+    await sonaIn(page);
     await axeDenetle(page);
   });
 
