@@ -1887,6 +1887,7 @@ Dört uç vardır.
 - Backend önce kutuya giriş yapar. Giriş başarısızsa hiçbir kayıt yazmaz ve 400 döner.
 - Parola yalnız `Email Account` kaydının şifreli `Password` alanındadır. Yanıta, günlüğe ve denetim kaydına yazılmaz.
 - Bir kullanıcı 10 dakikada en çok 5 kez deneyebilir. Altıncı deneme 429 `cok-deneme` döner.
+- Bir adres için bütün kullanıcıların toplam sınırı 10 dakikada 10 denemedir. On birinci deneme de 429 `cok-deneme` döner.
 - Kutu parolayı sonradan reddederse durum `hata` olur. Backend aynı parolayı yeniden denemez.
 - Yönetici sunucuyu değiştirirse eski parola yeni sunucuya gönderilmez. Kullanıcı kutusunu yeniden bağlar.
 - İlk bağlanmada eski e-postalar okunmaz. Yalnız bağlandıktan sonra gelenler okunur.
@@ -1894,7 +1895,12 @@ Dört uç vardır.
 - Müşteri kaydıyla ilgisi olmayan e-posta saklanmaz. Bu kural Gmail ve Outlook kutularında da geçerlidir.
 - Saklanan e-posta kaydına bağlanır. E-postanın okuma izni o kaydın iznidir.
 - Ortak kutuya gelen yanıt projedeki kayda yazılır. Kaydın temsilcisi bildirim alır.
-- Kutuyu Frappe'nin var olan `email_account.pull` işi okur. Yeni zamanlanmış iş yoktur.
+- Kutuyu Frappe'nin var olan `email_account.pull` işi okur. Kutu için yeni zamanlanmış iş yoktur.
+- Göndereni yalnız `From` satırı belirler. Backend `Reply-To` ve `X-Original-From` satırlarını kimlik saymaz. Kural Gmail ve Outlook kutularında da geçerlidir.
+- Kişisel kutu, sahibinin göremediği destek talebine yazmaz.
+- Helpdesk'in destek hesabı bağlı kutu sayılmaz. `append_to` alanında `HD Ticket` yazan hesabın e-postası hiç elenmez.
+- Kullanıcı kutuyu okuma sürerken kaldırırsa okuma sıradaki e-postadan önce durur.
+- Sunucu bir e-postayı vermezse backend numarayı hata kaydına yazar ve e-postayı atlar. Bağlantı koparsa hiçbir e-posta atlanmaz.
 
 Bağlantı `hooks.py` dosyasındaki üç satıra bağlıdır. Kendi `hooks.py` dosyasını tutan uygulama bu satırları da taşımalıdır.
 

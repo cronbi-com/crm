@@ -4404,9 +4404,7 @@ test.describe('CRM 320 piksel: hesap bağlantıları', () => {
   test('işletme sahibi her bağlantının kurulum durumunu görür', async ({ page }) => {
     await ac(page, '/crm/ayarlar/baglantilar', { rol: 'sahip' });
     await expect(page.getByRole('heading', { name: 'Yönetici kurulumu' })).toBeVisible();
-    await expect(
-      page.getByText('Kurulumu sistem yöneticisi yapar. Bu ekran yalnız durumu gösterir.'),
-    ).toBeVisible();
+    await expect(page.getByText('Bu bölümü yalnız işletme sahibi görür.')).toBeVisible();
     const kurulum = page.getByRole('list', { name: 'Kurulum durumu' }).locator('> li');
     await expect(kurulum).toHaveCount(6);
     await expect(
