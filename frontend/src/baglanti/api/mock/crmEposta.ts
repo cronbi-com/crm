@@ -42,6 +42,7 @@ import { teklifIzi } from './crmEpostaGonderimleri';
 import { gonderimYaniti } from './crmEpostaSonucu';
 import { teklifBelgesi } from './crmTeklifBelgesi';
 import { formSemasi, semaylaDogrula } from './crmSema';
+import { calisanBaglanti } from './crmRandevuBaglantisi';
 import { baglantiSatiri, gecerliBaglanti, hesapla } from './crmTeklif';
 import type { TeklifKaydi } from './crmVeri';
 import type { Sema } from './tipler';
@@ -355,6 +356,18 @@ function metinleriCoz(gelen: unknown): { metinler: Record<string, string> } | { 
   return Object.keys(metinler).length > 200 ? bozuk : { metinler };
 }
 
+/** Kullanıcı adayın randevu bağlantısını e-postada istedi mi? Hatalı istekte hata cümlesi döner. */
+function randevuIstegi(govde: Record<string, unknown> | null): boolean | { mesaj: string } {
+  const istek = govde?.randevu_baglantisi ?? false;
+  if (typeof istek !== 'boolean') {
+    return { mesaj: 'Randevu bağlantısı seçimi okunamadı. Sayfayı yeniden açın.' };
+  }
+  if (istek && govde?.kayit_turu !== 'aday') {
+    return { mesaj: 'Randevu bağlantısı yalnız adayın e-postasına eklenir.' };
+  }
+  return istek;
+}
+
 /** Konu satırı ve konunun `metinler` içindeki anahtarı. */
 const konuSatiri = (g: EpostaGirdisi) => {
   const { anahtar, yazi } = epostaKonusu(g);
@@ -434,7 +447,11 @@ function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc
   const coz = metinleriCoz(govde?.metinler);
   if ('mesaj' in coz) return red(coz.mesaj);
   const { metinler } = coz;
-  const gonderen = { ...imzaBul(b, e), ...epostayaOzelImza(metinler) };
+  const randevuIstendi = randevuIstegi(govde);
+  if (typeof randevuIstendi === 'object') return red(randevuIstendi.mesaj);
+  const randevu = randevuIstendi && adayKaydi ? (calisanBaglanti(adayKaydi)?.adres ?? null) : null;
+  // Teklif belgesi hesabın imzasını taşır. Teklifte özel imza yok sayılır.
+  const gonderen = { ...imzaBul(b, e), ...(tur === 'teklif' ? {} : epostayaOzelImza(metinler)) };
   const ortak = {
     alici: { ad: alici.deger.ad, unvan: alici.deger.unvan, firma: alici.deger.firma },
     gonderen,
@@ -461,6 +478,7 @@ function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc
       urunler: [],
       gonderen,
       metinler,
+      randevu_secimi: randevu,
     };
     return {
       tamam: true,
@@ -480,7 +498,8 @@ function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc
           duz_metin: epostaMetni(girdi),
           ekler: [],
           belge_html: null,
-          kaynak_izi: JSON.stringify([ortak.alici, alici.deger.adres, ortak.yanitAdresi]),
+          randevu_baglantisi: randevu,
+          kaynak_izi: JSON.stringify([ortak.alici, alici.deger.adres, ortak.yanitAdresi, randevu]),
         },
       },
     };
@@ -512,6 +531,7 @@ function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc
       urunler: urunler.length > 0 ? urunler : kitle.urunler,
       gonderen,
       metinler,
+      randevu_secimi: randevu,
     };
     return {
       tamam: true,
@@ -531,7 +551,8 @@ function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc
           duz_metin: epostaMetni(girdi),
           ekler: [],
           belge_html: null,
-          kaynak_izi: JSON.stringify([ortak.alici, alici.deger.adres, ortak.yanitAdresi]),
+          randevu_baglantisi: randevu,
+          kaynak_izi: JSON.stringify([ortak.alici, alici.deger.adres, ortak.yanitAdresi, randevu]),
         },
       },
     };
@@ -596,6 +617,7 @@ function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc
           },
         ],
         belge_html: belge,
+        randevu_baglantisi: null,
         kaynak_izi: JSON.stringify([
           ortak.alici,
           alici.deger.adres,
@@ -755,6 +777,8 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
       if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
       alanlar = sonuc.alanlar;
     }
+    const randevu = randevuIstegi(govde);
+    if (typeof randevu === 'object') return hata(400, 'alan-gecersiz', randevu.mesaj);
     const adresler = adresleriCoz(govde);
     if ('yanit' in adresler) return adresler.yanit;
     const dosyalar = dosyalariBul(b, govde.kayit_turu, govde.kayit_kodu, govde.ekler);
@@ -765,6 +789,7 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
       ...(adresler.cc.length > 0 ? { cc: adresler.cc } : {}),
       ...(adresler.bcc.length > 0 ? { bcc: adresler.bcc } : {}),
       ...(dosyalar.length > 0 ? { ekler: dosyalar.map((ek) => ek.kod) } : {}),
+      ...(randevu ? { randevu_baglantisi: true } : {}),
     };
     const dolu = Object.keys(alanlar).length + Object.keys(coz.metinler).length > 0;
     taslagiYaz(anahtar, dolu || Object.keys(taslak).length > 2 ? taslak : null);

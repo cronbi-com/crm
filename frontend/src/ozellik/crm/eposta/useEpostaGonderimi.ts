@@ -136,7 +136,9 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
   });
   // Seçim yapılmadıysa taslak söyler. Taslakta özel imza varsa imza yalnız bu e-postadadır.
   const [imzaSecimi, setImzaSecimi] = useState<boolean | null>(null);
-  const imzaBuEpostada = imzaSecimi ?? ozelImzaVar(icerik?.metinler);
+  // Teklif belgesi hesabın imzasını taşır. Bu yüzden teklifte bu seçim yoktur.
+  const ozelImzaOlur = hedef?.tur !== 'teklif';
+  const imzaBuEpostada = ozelImzaOlur && (imzaSecimi ?? ozelImzaVar(icerik?.metinler));
   const yarimAdres = useRef<string | null>(null);
   const kayitDurumu = ortakDurum(taslakKaydi.durum, imzaKaydi.durum);
   const kayitHatasi = taslakKaydi.hata ?? imzaKaydi.hata;
@@ -214,6 +216,20 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     const onceki = guncelIcerik();
     const kalan = (onceki.ekler ?? []).filter((ek) => ek !== kod);
     icerikYaz({ ...onceki, ekler: secili ? [...kalan, kod] : kalan });
+  }
+
+  /** Adayın randevu bağlantısı e-postada olsun mu? Adresi önizlemede sunucu yazar. */
+  function randevuSec(eklensin: boolean) {
+    if (!icerik || gonderiliyor || gonderim !== null) return;
+    const { randevu_baglantisi: onceki, ...kalan } = guncelIcerik();
+    if (onceki === true && eklensin) {
+      // Eski bağlantı iptal edilmişti ve yenisi oluştu. Seçim aynıdır, önizleme yenilenir.
+      void onizlemeSorgusu.refetch();
+      return;
+    }
+    icerikYaz(eklensin ? { ...kalan, randevu_baglantisi: true } : kalan);
+    yenidenCiz();
+    void taslakKaydi.bosalt();
   }
 
   /** Kitle, kart, ürün ve görüşme seçimi. Sunucu seçimi reddederse seçim kaydedilmez. */
@@ -330,7 +346,11 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     adresYaz,
     ekler: icerik?.ekler ?? [],
     dosyaSec,
+    /** Randevu bağlantısı e-postada var mı? İptal edilen bağlantı e-postada yoktur. */
+    randevuVar: icerik?.randevu_baglantisi === true && Boolean(onizleme?.randevu_baglantisi),
+    randevuSec,
     metinYaz,
+    ozelImzaOlur,
     imzaBuEpostada,
     imzaKapsamiSec,
     metinDegisti: icerik !== null && Object.keys(icerik.metinler).length > 0,

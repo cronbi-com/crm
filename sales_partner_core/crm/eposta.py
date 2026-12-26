@@ -52,7 +52,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, ayni_anda_yazmaya_izin_
 from sales_partner_core.bicim import _tr_bicim, _yuvarla, gun_metni, kurussuz_tutar_metni
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm import teklif_belgesi as belge_sablonu
-from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari, eposta_ekleri, eposta_sonucu
+from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari, eposta_ekleri, eposta_sonucu, randevu
 from sales_partner_core.crm.depo import Depo, zaman_metni  # noqa: F401 - `destek.py` zamanı buradan okur
 from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
@@ -630,6 +630,26 @@ def metinleri_coz(gelen) -> dict[str, str]:
     return gelen
 
 
+def randevu_secimi(b: Baglam, govde: dict, kayit: dict) -> str | None:
+    """Adayın randevu bağlantısı. Bağlantıyı kullanıcı `randevu_baglantisi` alanıyla ister. Adresi sunucu bulur.
+
+    Bağlantı iptal edildiyse ya da süresi dolduysa adres boştur. Ekran bağlantının e-postada olmadığını gösterir.
+    """
+    if not randevu_istendi_mi(govde):
+        return None
+    baglanti = randevu.calisan_baglanti(b, kayit)
+    return baglanti["adres"] if baglanti else None
+
+
+def randevu_istendi_mi(govde: dict) -> bool:
+    istek = govde.get("randevu_baglantisi")
+    if istek not in (None, False, True):
+        raise alan_hatasi("Randevu bağlantısı seçimi okunamadı. Sayfayı yeniden açın.")
+    if istek and govde.get("kayit_turu") != "aday":
+        raise alan_hatasi("Randevu bağlantısı yalnız adayın e-postasına eklenir.")
+    return istek is True
+
+
 def epostaya_ozel_imza(metinler: dict[str, str]) -> dict[str, str]:
     """Yalnız bu e-postada kullanılan imza satırları. Kullanıcının kayıtlı imzası değişmez."""
     satirlar = {ad: metin(metinler.get(f"imza:{ad}")) for ad in IMZA_ALANLARI}
@@ -659,7 +679,8 @@ def hazirla(b: Baglam, govde) -> dict:
     metinler = metinleri_coz(govde.get("metinler"))
     # Eski ekran bu üç metni formla gönderir. Yeni ekran metni `metinler` alanında gönderir.
     metinleri_coz({ad: gelen[ad] for ad in ("konu", "giris", "kapanis") if isinstance(gelen.get(ad), str)})
-    gonderen = {**imza_bul(b, ayar), **epostaya_ozel_imza(metinler)}
+    # Teklif belgesi hesabın imzasını taşır. Teklifte özel imza yok sayılır.
+    gonderen = {**imza_bul(b, ayar), **(epostaya_ozel_imza(metinler) if tur != "teklif" else {})}
     gonderen_satiri, yanit_adresi = gonderen_bilgisi(b, ayar)
     sonuc = {"d": d, "tur": tur, "kayit_turu": govde["kayit_turu"], "kayit": kayit, "teklif": None, "belge": None}
     sonuc |= {"cc": cc, "bcc": bcc, "dosyalar": dosyalar}
@@ -740,10 +761,12 @@ def hazirla(b: Baglam, govde) -> dict:
         belge_html = belge_sablonu.teklif_belgesi(sonuc["belge"])
 
     girdi["metinler"] = metinler
+    girdi["randevu_secimi"] = randevu_secimi(b, govde, kayit)
     sonuc["girdi"] = girdi
     konu_anahtari, konu = sablon.konu(girdi)
     # Kullanıcının yazmadığı bilgiler. Biri değişirse kullanıcı yeni önizlemeyi görmeden e-posta gitmez.
     kaynak = [girdi_alici, alici["adres"], yanit_adresi, girdi.get("teklif"), (sonuc["teklif"] or {}).get("surum")]
+    kaynak.append(girdi["randevu_secimi"])
     sonuc["onizleme"] = {
         "konu": konu,
         "konu_anahtari": konu_anahtari,
@@ -758,6 +781,7 @@ def hazirla(b: Baglam, govde) -> dict:
         "duz_metin": sablon.eposta_metni(girdi),
         "ekler": ekler + eposta_ekleri.onizleme_satirlari(dosyalar),
         "belge_html": belge_html,
+        "randevu_baglantisi": girdi["randevu_secimi"],
         "kaynak_izi": hashlib.sha256(json.dumps(kaynak, ensure_ascii=False).encode()).hexdigest(),
     }
     return sonuc
@@ -811,7 +835,7 @@ def _taslak_yaniti(icerik: dict | None) -> dict:
     return {
         "alanlar": nesne(icerik.get("alanlar")),
         "metinler": nesne(icerik.get("metinler")),
-        **{ad: icerik[ad] for ad in ("cc", "bcc", "ekler") if icerik.get(ad)},
+        **{ad: icerik[ad] for ad in ("cc", "bcc", "ekler", "randevu_baglantisi") if icerik.get(ad)},
     }
 
 
@@ -848,6 +872,7 @@ def taslak_yaz(b: Baglam, govde) -> dict:
         "cc": cc,
         "bcc": bcc,
         "ekler": [s.name for s in dosyalar],
+        "randevu_baglantisi": randevu_istendi_mi(govde),
     }
     if not any(icerik.values()):
         _taslagi_sil(hedef)

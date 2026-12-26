@@ -19,6 +19,7 @@ import eposta from './eposta.module.css';
 import { CcVeBcc, DosyaSecimi } from './EpostaKopyalari';
 import { EpostaCercevesi } from './EpostaCercevesi';
 import { GonderimCubugu } from './GonderimCubugu';
+import { RandevuEki } from './RandevuEki';
 import { metinAdi } from './metinDuzenleme';
 import { TamEkranOnizleme } from './TamEkranOnizleme';
 import { KISA_METIN, useEpostaSayfasi, type EpostaGonderimModeli } from './useEpostaGonderimi';
@@ -160,7 +161,7 @@ function ImzaKapsami({ model, yazabilir }: { model: Model; yazabilir: boolean })
           ? t('crm:eposta.imzaKapsami.buEposta')
           : t('crm:eposta.imzaKapsami.hepsi')}
       </p>
-      {yazabilir ? (
+      {yazabilir && model.ozelImzaOlur ? (
         <Checkbox
           className={stiller.gorevKutusu}
           checked={model.imzaBuEpostada}
@@ -365,6 +366,9 @@ function Icerik({ model, yeniEposta }: { model: Model; yeniEposta: () => void })
     <>
       <Alici model={model} yazabilir={izin.yazabilir} />
       <Sablon model={model} yazabilir={izin.yazabilir} />
+      {izin.yazabilir && !CRM_KIPI && model.hedef?.kayitTuru === 'aday' ? (
+        <RandevuEki adayKodu={model.hedef.kayitKodu} model={model} />
+      ) : null}
       <Ekler model={model} onizleme={model.onizleme} yazabilir={izin.yazabilir} />
       {izin.yazabilir ? <GonderimCubugu model={model} yeniEposta={yeniEposta} /> : null}
     </>

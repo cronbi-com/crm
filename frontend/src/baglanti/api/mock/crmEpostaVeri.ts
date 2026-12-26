@@ -21,6 +21,7 @@ export interface EpostaTaslagi {
   cc?: string[];
   bcc?: string[];
   ekler?: string[];
+  randevu_baglantisi?: boolean;
 }
 
 export const EN_COK_KART = 3;

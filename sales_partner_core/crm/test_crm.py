@@ -1364,7 +1364,7 @@ class TestEpostaOnizleme(EpostaTesti):
         def ozet(metin: str) -> str:
             return hashlib.sha256(metin.encode("utf-8")).hexdigest()
 
-        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2", "duzenlenen", "duzenleme", "kisa"])
+        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2", "duzenlenen", "duzenleme", "kisa", "randevulu", "kisa_randevulu"])
         for ad in eslik["epostalar"]:
             self.assertEqual(eposta_sablonu.eposta_html(girdi[ad]), beklenen[f"{ad}.html"], ad)
             self.assertEqual(eposta_sablonu.eposta_metni(girdi[ad]), beklenen[f"{ad}.metin"], ad)

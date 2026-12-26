@@ -15,13 +15,13 @@ test.describe('CRM 320 piksel: gönderimin sonucu', () => {
     test.setTimeout(60_000);
     await ac(page, '/crm/adaylar/yeni', { rol: 'ortak' });
     await page.getByRole('textbox', { name: /Ad ve soyad/ }).fill('Deneme Müşterisi');
-    await page.getByRole('textbox', { name: /^Kurum/ }).fill('Deneme Ltd');
+    await page.getByRole('combobox', { name: /^Kurum/ }).fill('Deneme Ltd');
     await page.getByRole('textbox', { name: /E-posta/ }).fill('ulasmayan@ornek.test');
     await page.getByRole('combobox', { name: /Aday nereden geldi/ }).click();
     await page.locator('.ant-select-item-option:visible').first().click();
     await page.getByRole('button', { name: 'Adayı kaydedin' }).click();
     await expect(page).toHaveURL(/\/crm\/adaylar\/ADY-\d+$/);
-    await page.getByRole('button', { name: 'Tanıtım e-postası hazırlayın' }).first().click();
+    await page.getByRole('button', { name: 'E-posta hazırlayın' }).click();
     await page.getByRole('button', { name: 'E-postayı gönderin' }).click();
     await expect(page.getByText('Gönderim sırasında', { exact: true })).toBeVisible();
     await expect(page.getByText('E-posta müşteriye ulaşmadı.')).toBeVisible({ timeout: 15_000 });
@@ -139,5 +139,26 @@ test.describe('CRM 320 piksel: teklif kararı ve teklif aşaması', () => {
     const dugme = page.getByRole('button', { name: 'Teklifi kaydedin' });
     expect(await y(page.locator('[data-parca="teklif-toplami"]'))).toBeLessThan(await y(dugme));
     await axeDenetle(page);
+  });
+});
+
+test.describe('CRM 320 piksel: randevu bağlantısı e-postada', () => {
+  test('bağlantı tek düğmeyle eklenir, aynı düğmeyle çıkar', async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0001/eposta', { rol: 'ortak' });
+    const ekle = page.getByRole('button', { name: 'Randevu bağlantısını ekleyin' });
+    await ekle.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Randevu bağlantısı bu e-postada var.')).toBeVisible();
+    // Düğme aynı yerde kalır. Klavye kullanan kişi yerini kaybetmez.
+    const cikar = page.getByRole('button', { name: 'Randevu bağlantısını çıkarın' });
+    await expect(cikar).toBeFocused();
+    const eposta = page.frameLocator('iframe').first();
+    await expect(eposta.getByText('Görüşme için size uygun saati seçin')).toHaveCount(1);
+    await yerlesimiDenetle(page);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await axeDenetle(page, 'iframe');
+    await cikar.click();
+    await expect(ekle).toBeVisible();
+    await expect(eposta.getByText('Görüşme için size uygun saati seçin')).toHaveCount(0);
   });
 });

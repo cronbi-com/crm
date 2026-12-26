@@ -1344,7 +1344,15 @@ Gönderimin sonucunu `crm/eposta_sonucu.py` dosyası yazar:
 - Yeniden gönderme aynı gönderim kaydını kullanır. Yalnız `hata` durumundaki gönderim yeniden gider.
 - E-postanın gittiği belli değilse sunucu yeniden göndermez. Kullanıcı önce müşteriye sorar.
 - Önizleme `marka` alanında markanın adını verir. Ekran bu adı göndermeden önceki özette yazar.
-- `metinler` alanındaki `imza:ad`, `imza:unvan`, `imza:telefon` ve `imza:eposta` anahtarları yalnız o e-postanın imzasını değiştirir. Kayıtlı imza aynı kalır.
+- `metinler` alanındaki `imza:ad`, `imza:unvan`, `imza:telefon` ve `imza:eposta` anahtarları yalnız o e-postanın imzasını değiştirir. Kayıtlı imza aynı kalır. Teklif e-postası bu anahtarları yok sayar.
+
+Adayın randevu bağlantısı e-postaya şöyle eklenir:
+
+- İstek `randevu_baglantisi: true` alanını taşır. Adresi sunucu bulur, istek adres taşımaz.
+- Bağlantı yalnız adayın e-postasına eklenir. Başka kayıtta yanıt 400 olur.
+- Önizleme bağlantı oluşturmaz. Ekran önce `POST /crm/adaylar/{kod}/randevu-baglantisi` ucunu çağırır.
+- Bağlantı çalışmıyorsa önizlemenin `randevu_baglantisi` alanı boştur ve e-postada satır yoktur.
+- Kullanıcı bakarken bağlantı iptal edilirse e-posta gitmez. Yanıt 409 `onizleme-eski` olur.
 
 Teklif kararının düzeltmesi `crm/teklif_karari.py` dosyasındadır:
 

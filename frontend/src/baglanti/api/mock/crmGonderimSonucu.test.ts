@@ -121,6 +121,43 @@ describe('CRM örnek API: gönderimin gerçek sonucu', () => {
     expect(await hataKodu(onizle({ 'imza:eposta': 'bozuk' }))).toMatch(/^400 /);
   });
 
+  it('çalışan randevu bağlantısını adayın e-postasına ekler, iptal edileni eklemez', async () => {
+    const onizle = async (tur: 'tanitim' | 'kisa') =>
+      (
+        await api.POST('/crm/eposta/onizle', {
+          body: {
+            tur,
+            kayit_turu: 'aday',
+            kayit_kodu: 'ADY-0001',
+            alanlar: tur === 'kisa' ? {} : { kitle: 'mali-musavir' },
+            randevu_baglantisi: true,
+          },
+        })
+      ).data;
+    const adres = (await api.POST('/crm/adaylar/{kod}/randevu-baglantisi', yol('ADY-0001'))).data
+      ?.adres;
+    for (const tur of ['tanitim', 'kisa'] as const) {
+      const sonuc = await onizle(tur);
+      expect(sonuc?.randevu_baglantisi).toBe(adres);
+      expect(sonuc?.html).toContain(adres);
+      expect(sonuc?.duz_metin).toContain(adres);
+    }
+    await api.DELETE('/crm/adaylar/{kod}/randevu-baglantisi', yol('ADY-0001'));
+    const sonra = await onizle('kisa');
+    expect(sonra?.randevu_baglantisi).toBeNull();
+    expect(sonra?.html).not.toContain('/randevu/');
+    const firsata = api.POST('/crm/eposta/onizle', {
+      body: {
+        tur: 'kisa',
+        kayit_turu: 'firsat',
+        kayit_kodu: 'FRS-0001',
+        alanlar: {},
+        randevu_baglantisi: true,
+      },
+    });
+    expect(await hataKodu(firsata)).toBe('400 alan-gecersiz');
+  });
+
   it('teklifi sonuç gelmeden gönderildi yapmaz ve değiştirmez', async () => {
     ornekRolSec('ortak');
     const alanlar = { para_birimi: 'TRY', kalemler: [{ urun_kodu: 'URN-0001', miktar: 1 }] };

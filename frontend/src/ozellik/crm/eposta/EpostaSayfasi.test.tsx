@@ -164,6 +164,25 @@ describe('E-posta sayfası', () => {
     });
   }, 30_000);
 
+  it('randevu bağlantısı tek düğmeyle eklenir, iptal edilen bağlantı e-postada kalmaz', async () => {
+    crmDeposu().randevuBaglantilari = [];
+    ciz();
+    await screen.findByRole('textbox', { name: 'Konu' }, { timeout: 10_000 });
+    const ekle = await screen.findByRole('button', { name: 'Randevu bağlantısını ekleyin' });
+    // Bağlantı yoktu. Düğme önce bağlantıyı oluşturur, sonra e-postaya ekler.
+    await userEvent.click(ekle);
+    expect(await screen.findByText('Randevu bağlantısı bu e-postada var.')).toBeVisible();
+    const [baglanti] = crmDeposu().randevuBaglantilari;
+    expect(baglanti?.aday_kodu).toBe('ADY-0001');
+    await userEvent.click(screen.getByText('Önizleme'));
+    const cerceve = () => screen.getByTitle<HTMLIFrameElement>('E-postanın önizlemesi').srcdoc;
+    await waitFor(() => expect(cerceve()).toContain(`/randevu/${baglanti?.belirtec ?? 'yok'}`));
+    await userEvent.click(screen.getByRole('button', { name: 'Randevu bağlantısını çıkarın' }));
+    await screen.findByRole('button', { name: 'Randevu bağlantısını ekleyin' });
+    await waitFor(() => expect(cerceve()).not.toContain('/randevu/'));
+    expect(crmDeposu().randevuBaglantilari).toHaveLength(1);
+  }, 30_000);
+
   it('bölüm değişince yazılan metin kaybolmaz', async () => {
     ciz();
     await screen.findByRole('textbox', { name: 'Konu' }, { timeout: 10_000 });

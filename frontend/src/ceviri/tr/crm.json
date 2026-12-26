@@ -1351,6 +1351,13 @@
       "dosyalar": "E-postada hangi dosyalar var?",
       "dosyaYok": "E-postada dosya yok.",
       "yanit": "Müşterinin yanıtı hangi adrese gelecek?"
+    },
+    "randevu": {
+      "baslik": "Randevu bağlantısı",
+      "aciklama": "Müşteri bağlantıyı açar ve boş bir saat seçer.",
+      "eklendi": "Randevu bağlantısı bu e-postada var.",
+      "ekle": "Randevu bağlantısını ekleyin",
+      "cikar": "Randevu bağlantısını çıkarın"
     }
   },
   "aktarim": {

@@ -7767,6 +7767,8 @@ export interface components {
       bcc?: string[];
       /** @description Eklenecek dosyaların `CrmEk` kodları. En çok 5 dosya, toplam 10 MB. Dosya e-postanın bağlı olduğu kaydın dosyası olmalıdır. Kullanıcının göremediği dosya 404 döner. */
       ekler?: string[];
+      /** @description Doğruysa adayın çalışan randevu bağlantısı e-postaya eklenir. Adresi sunucu bulur. Yalnız adayın e-postasında kullanılır. Bağlantı çalışmıyorsa e-posta bağlantısız hazırlanır. */
+      randevu_baglantisi?: boolean;
       /** @description Kullanıcının gördüğü önizlemenin `kaynak_izi` değeri. Yalnız gönderimde kullanılır. Alıcı ya da teklif bu arada değiştiyse sunucu e-postayı göndermez ve 409 döner. */
       kaynak_izi?: string;
     };
@@ -7779,7 +7781,7 @@ export interface components {
       /** @description Ekin ne olduğunu söyleyen cümle. */
       aciklama: string;
     };
-    /** @description Kullanıcının şablonun üstünde değiştirdiği metinler. Anahtar, `duzenleme_html` içindeki `data-metin` özniteliğinin değeridir. Boş metnin yerine hazır metin yazılır. Tanınmayan anahtar yok sayılır. `imza:ad`, `imza:unvan`, `imza:telefon` ve `imza:eposta` anahtarları yalnız bu e-postanın imzasını değiştirir. Kullanıcının kayıtlı imzası aynı kalır. */
+    /** @description Kullanıcının şablonun üstünde değiştirdiği metinler. Anahtar, `duzenleme_html` içindeki `data-metin` özniteliğinin değeridir. Boş metnin yerine hazır metin yazılır. Tanınmayan anahtar yok sayılır. `imza:ad`, `imza:unvan`, `imza:telefon` ve `imza:eposta` anahtarları yalnız bu e-postanın imzasını değiştirir. Kullanıcının kayıtlı imzası aynı kalır. Teklif e-postası hesabın imzasını taşır ve bu anahtarları yok sayar. */
     CrmEpostaMetinleri: {
       [key: string]: string;
     };
@@ -7793,6 +7795,8 @@ export interface components {
       bcc?: string[];
       /** @description Eklenen dosyaların kodları. Silinen dosya listeden çıkar. Boşsa alan gelmez. */
       ekler?: string[];
+      /** @description Kullanıcı randevu bağlantısını e-postaya eklediyse doğrudur. Eklemediyse alan gelmez. */
+      randevu_baglantisi?: boolean;
     };
     /** @description Gönderilecek e-postanın önizlemesi. Metni ve HTML gövdeyi sunucu hazırlar. */
     CrmEpostaOnizleme: {
@@ -7820,6 +7824,8 @@ export interface components {
       ekler: components['schemas']['CrmEpostaEki'][];
       /** @description Ekteki teklif belgesinin HTML önizlemesi. Ek yoksa boştur. */
       belge_html: string | null;
+      /** @description E-postadaki randevu bağlantısının adresi. E-postada bağlantı yoksa boştur. */
+      randevu_baglantisi: string | null;
       /** @description Alıcının, yanıt adresinin ve teklifin özeti. Kullanıcının yazdığı metinler bu değeri değiştirmez. */
       kaynak_izi: string;
     };

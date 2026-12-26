@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 
-from sales_partner_core.crm import eposta, eposta_ekleri
+from sales_partner_core.crm import eposta, eposta_ekleri, randevu
 from sales_partner_core.crm.test_crm import MUHASEBE, ORTAK, SAHIP, EpostaTesti, tanitim, teklif_postasi
 from sales_partner_core.crm.test_yonetim import YonetimTesti
 
@@ -73,20 +73,52 @@ class TestKisaEposta(KisaTesti):
     def test_yalniz_bu_epostaya_ozel_imza_kayitli_imzayi_degistirmez(self):
         onceki = eposta.imza_getir(self.b)
         ozel = {"imza:unvan": "Proje sorumlusu", "imza:eposta": "ozel@ornek.test"}
-        for istek in (kisa(), tanitim("ADY-0001"), teklif_postasi("TKL-0001")):
+        for istek in (kisa(), tanitim("ADY-0001")):
             istek = {**istek, "metinler": {**istek.get("metinler", {}), **ozel}}
             y = eposta.onizle(self.b, istek)
             for parca in ozel.values():
                 self.assertIn(parca, y["html"])
                 self.assertIn(parca, y["duz_metin"])
             self.assertTrue(y["marka"])
-        self.assertIn("Proje sorumlusu", y["belge_html"])
+        # Teklif belgesi resmîdir. Teklifte hesabın imzası kalır.
+        teklif = eposta.onizle(self.b, {**teklif_postasi("TKL-0001"), "metinler": ozel})
+        self.assertNotIn("Proje sorumlusu", teklif["html"] + teklif["belge_html"])
         eposta.taslak_yaz(self.b, kisa(metinler=ozel))
         self.assertEqual(eposta.imza_getir(self.b), onceki)
         self.assertNotIn("Proje sorumlusu", eposta.onizle(self.b, kisa())["html"])
         # Yanıt adresi imzadan değil hesaptan gelir.
         self.assertNotEqual(y["yanit_adresi"], "ozel@ornek.test")
         self.hata(400, eposta.onizle, kisa(metinler={"imza:eposta": "bozuk"}))
+
+    def test_randevu_baglantisi_adayin_epostasina_eklenir(self):
+        istek = kisa(randevu_baglantisi=True)
+        # Bağlantı yoksa e-posta bağlantısız hazırlanır. Önizleme bağlantı oluşturmaz.
+        self.assertIsNone(eposta.onizle(self.b, istek)["randevu_baglantisi"])
+        self.assertIsNone(randevu.bilgi(self.b, "ADY-0001")["baglanti"])
+        adres = randevu.baglanti_olustur(self.b, "ADY-0001")["adres"]
+        for govde in (istek, {**tanitim("ADY-0001"), "randevu_baglantisi": True}):
+            y = eposta.onizle(self.b, govde)
+            self.assertEqual(y["randevu_baglantisi"], adres)
+            self.assertIn(f'href="{adres}"', y["html"])
+            self.assertIn(adres, y["duz_metin"])
+        self.assertIsNone(eposta.onizle(self.b, kisa())["randevu_baglantisi"])
+        self.assertTrue(eposta.taslak_yaz(self.b, istek)["randevu_baglantisi"])
+        self.assertTrue(eposta.taslak_getir(self.b, "kisa", "aday", "ADY-0001")["randevu_baglantisi"])
+        # Kullanıcı bakarken bağlantı iptal edilirse e-posta gitmez.
+        iz = eposta.onizle(self.b, istek)["kaynak_izi"]
+        randevu.baglanti_iptal(self.b, "ADY-0001")
+        self.assertEqual(self.hata(409, eposta.gonder, {**istek, "kaynak_izi": iz}).kod, "onizleme-eski")
+        self.assertIsNone(eposta.onizle(self.b, istek)["randevu_baglantisi"])
+
+    def test_randevu_baglantisini_yazamayan_kullanici_gormez(self):
+        randevu.baglanti_olustur(self.b, "ADY-0001")
+        self.hata(400, eposta.onizle, kisa("firsat", "FRS-0001", randevu_baglantisi=True))
+        self.hata(400, eposta.onizle, kisa(randevu_baglantisi="evet"))
+        self.hata(404, eposta.onizle, kisa(kayit_kodu="ADY-0008", randevu_baglantisi=True))
+        self.ol(MUHASEBE)
+        y = eposta.onizle(self.b, kisa(randevu_baglantisi=True))
+        self.assertIsNone(y["randevu_baglantisi"])
+        self.assertNotIn("/randevu/", y["html"])
 
     def test_bos_konu_ve_bos_metin_gonderilmez_ama_onizlenir(self):
         bos = kisa(metinler={})
