@@ -551,7 +551,7 @@ Denetim kelimeleri kapsamaz: model yanlış bir ad yazarsa bu denetim onu yakala
 
 Sayıların girişi `sayi_kaydet` işlevidir. Sayının sahibi bir işlev kaydeder.
 İşlev sayının adını, tanımını, değerini ve arkasındaki satırları döner.
-“Bugün” ve “Dashboard” sayıları için ayrı bir bağ vardır: `bugun.<bölüm>`, `dashboard.<anahtar>` ve `grafik.<kimlik>`.
+“Bugün” ve “Genel özet” sayıları için ayrı bir bağ vardır: `bugun.<bölüm>`, `dashboard.<anahtar>` ve `grafik.<kimlik>`.
 Bu bağ o ekranların kendi okuma işlevlerini çağırır. O ekranların dosyaları değişmedi.
 
 Hakediş kayıtlarının özeti ayrı bir uçtadır: `GET /yapay-zeka/ozet/{nesne}/{kimlik}`.
@@ -610,7 +610,7 @@ Web isteği büyük dosyada yine iki iş yapar: dosyayı açar ve özetini hesap
 - Açıklama ve öneri isteklerinin kaydı denetim kaydına yazılmıyordu. Bu eksik dördüncü turda kapandı: 16.2 bölümü.
 - Saklanan cevabı aşan bir “yeniden üret” sorgusu yok.
 - Kişi, kurum, görev ve teklif listelerinde akıllı süzgeç yok. Bu listelerin backend'de adres süzgeci yok.
-- Dashboard göstergesinin arkasındaki satırlar açıklamaya girmiyor. Gösterge ucu satırları dışarı vermiyor.
+- Genel özet göstergesinin arkasındaki satırlar açıklamaya girmiyor. Gösterge ucu satırları dışarı vermiyor.
 - Model cevabı akış olarak gelmiyor. Cevap tek parça gelir.
 - Kuralların alan önerisi azdır. Anahtar yokken çoğu alanda “öneri yok” cevabı döner.
 

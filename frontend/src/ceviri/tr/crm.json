@@ -183,6 +183,7 @@
     "yok": "Bu kayıtta açık görev yok.",
     "bugun": "Bu işin günü bugün.",
     "gecikti": "Bu iş gecikti. Günü {{tarih}} idi.",
+    "gecikmeGunu": "Bu iş {{gun}} gün gecikti.",
     "sonra": "Bu işin günü {{tarih}}."
   },
   "zaman": {
@@ -853,7 +854,7 @@
       "projeKazanma": "Ortaklar fırsatların {{oran}} kadarını kazandı.",
       "kaybedilen": "{{sayi}} fırsatı kaybettiniz.",
       "projeKaybedilen": "Ortaklar {{sayi}} fırsat kaybetti.",
-      "kaybedilenYok": "Kaybedilen fırsat yok.",
+      "kaybedilenYok": "{{donem}} kaybedilen fırsat yok.",
       "bilgi": "Kaybedilen fırsat yalnız ilk aşamada sayılır."
     },
     "pivot": {
@@ -1036,6 +1037,27 @@
       "aralik": "Rapor {{baslangic}} gününden {{bitis}} gününe kadardır.",
       "acikAciklama": "Açık fırsatlar ve satış tahmini her zaman bugünkü durumu gösterir."
     },
+    "sayiDonemi": {
+      "zarf": {
+        "hepsi": "Bütün tarihlerde",
+        "bugun": "Bugün",
+        "bu-hafta": "Bu hafta",
+        "gecen-hafta": "Geçen hafta",
+        "bu-ay": "Bu ay",
+        "gecen-ay": "Geçen ay",
+        "aralik": "{{baslangic}} ile {{bitis}} arasında"
+      },
+      "kisa": {
+        "hepsi": "bütün tarihler",
+        "bugun": "bugün",
+        "bu-hafta": "bu hafta",
+        "gecen-hafta": "geçen hafta",
+        "bu-ay": "bu ay",
+        "gecen-ay": "geçen ay",
+        "aralik": "seçtiğiniz tarihler"
+      },
+      "baslik": "{{ad}} ({{donem}})"
+    },
     "temsilci": {
       "baslik": "Temsilcilerin işleri",
       "aciklama": "Sayıya basınca o sayıyı oluşturan kayıtlar açılır.",
@@ -1047,7 +1069,10 @@
         "gorusme": "Görüşme ve not",
         "biten-gorev": "Biten görev",
         "geciken-gorev": "Geciken görev",
-        "aranmamis-aday": "Hiç aranmamış aday"
+        "aranmamis-aday": "Hiç aranmamış aday",
+        "acik-firsat": "Açık fırsat",
+        "kazanilan-firsat": "Kazanılan",
+        "kaybedilen-firsat": "Kaybedilen"
       },
       "sayiAdi": "{{ad}}, {{olcut}}: {{sayi}}. Kayıtları açın",
       "issizler": "{{sayi}} temsilcinin bu dönemde işi yok.",
@@ -1056,62 +1081,65 @@
       "pencere": "{{ad}}: {{olcut}}",
       "toplam": "Bu sayıda {{sayi}} kayıt var.",
       "sinir": "Listede ilk {{sayi}} kayıt durur. Daha azını görmek için dönemi kısaltın.",
-      "kayitYok": "Bu sayıda kayıt yok."
+      "kayitYok": "Bu sayıda kayıt yok.",
+      "kapanabilir": "Fırsat {{tarih}} günü kapanabilir.",
+      "kapandi": "Fırsat {{tarih}} günü kapandı."
     },
     "ozet": {
       "temsilciBaslik": "Seçtiğiniz temsilcinin satış hattı",
-      "temsilciAcik": "Temsilcinin {{sayi}} açık fırsatı var.",
-      "temsilciAcikYok": "Temsilcinin açık fırsatı yok.",
-      "temsilciKazanma": "Temsilci kapanan fırsatların {{oran}} kadarını kazandı.",
-      "temsilciKapananYok": "Temsilcinin kapanan fırsatı yok.",
+      "temsilciAcik": "Temsilcinin bugün {{sayi}} açık fırsatı var.",
+      "temsilciAcikYok": "Temsilcinin bugün açık fırsatı yok.",
+      "temsilciKazanma": "{{donem}} kapanan fırsatların {{oran}} kadarını temsilci kazandı.",
+      "temsilciKapananYok": "{{donem}} temsilcinin kapanan fırsatı yok.",
       "baslik": "Satış hattınızın özeti",
       "projeBaslik": "Projenin satış hattı",
-      "acik": "{{sayi}} açık fırsatınız var.",
-      "projeAcik": "Projede {{sayi}} açık fırsat var.",
-      "acikYok": "Açık fırsat yok.",
-      "acikTutar": "Açık fırsatların toplamı {{tutar}}.",
-      "beklenen": "Bu fırsatların beklenen değeri {{tutar}}.",
-      "kazanma": "Kapanan fırsatların {{oran}} kadarını kazandınız.",
-      "projeKazanma": "Ortaklar kapanan fırsatların {{oran}} kadarını kazandı.",
-      "kapananYok": "Henüz kapanan fırsat yok."
+      "acik": "Bugün {{sayi}} açık fırsatınız var.",
+      "projeAcik": "Projede bugün {{sayi}} açık fırsat var.",
+      "acikYok": "Bugün açık fırsat yok.",
+      "acikTutar": "Açık fırsatların bugünkü toplamı {{tutar}}.",
+      "beklenen": "Bu fırsatların bugünkü beklenen değeri {{tutar}}.",
+      "kazanma": "{{donem}} kapanan fırsatların {{oran}} kadarını kazandınız.",
+      "projeKazanma": "{{donem}} kapanan fırsatların {{oran}} kadarını ortaklar kazandı.",
+      "kapananYok": "{{donem}} kapanan fırsat yok."
     },
     "beklenenAciklama": "Beklenen değer, tutarın kazanma olasılığıyla çarpımıdır. Sunucu hesaplar.",
     "tahmin": {
       "baslik": "Satış tahmini",
-      "aciklama": "Açık fırsatlar beklenen kapanış ayına göre toplanır.",
+      "aciklama": "Bu bölüm bugün açık olan fırsatları beklenen kapanış ayına göre ayırır. Üstte seçtiğiniz dönem bu bölümü değiştirmez.",
       "grafikOzeti": "Grafik her ayın beklenen değerini gösterir.",
       "liste": "Aylara göre tahmin",
-      "sayi": "{{sayi}} fırsat bu ay kapanabilir.",
+      "sayi": "{{sayi}} fırsat {{ay}} ayında kapanabilir.",
       "toplam": "Bu fırsatların toplamı {{tutar}}.",
-      "beklenen": "Bu ayın beklenen değeri {{tutar}}.",
+      "beklenen": "{{ay}} ayının beklenen değeri {{tutar}}.",
       "bos": "Tahmin için açık fırsat yok.",
       "belirsizSayi": "{{sayi}} fırsatın kapanış günü belirsiz.",
       "belirsizBeklenen": "Bu fırsatların beklenen değeri {{tutar}}."
     },
     "performans": {
       "baslik": "Sorumlu performansı",
+      "aciklama": "Sayıya basınca o sorumlunun fırsatları açılır.",
       "sorumlu": "Sorumlu",
       "acik": "Açık fırsat",
       "acikTutar": "Açık tutar",
       "kazanilan": "Kazanılan",
       "kazanilanTutar": "Kazanılan tutar",
       "kaybedilen": "Kaybedilen",
-      "oran": "Kazanma oranı",
+      "oran": "Kapanan fırsatları kazanma oranı",
       "oranYok": "Kapanan yok"
     },
     "kayip": {
       "baslik": "Kayıp nedenleri",
       "liste": "Kayıp nedenleri",
-      "sayi": "Bu neden {{sayi}} fırsat kaybettirdi.",
+      "sayi": "{{donem}} bu neden {{sayi}} fırsat kaybettirdi.",
       "tutar": "Bu fırsatların toplamı {{tutar}}.",
       "bos": "Kaybedilen fırsat yok."
     },
     "konu": {
       "baslik": "Müşterinin ilgisini çeken konular",
-      "bos": "Henüz seçilen konu yok.",
+      "bos": "{{donem}} kaydedilen adaylar bir konu seçmedi.",
       "liste": "Konular",
-      "sayi": "{{aday}} aday bu konuyla ilgilendi.",
-      "randevu": "{{randevu}} aday randevu verdi. {{ucretli}} aday ödeme yaptı."
+      "sayi": "{{donem}} kaydedilen {{aday}} aday bu konuyla ilgilendi.",
+      "randevu": "Bu adaylardan {{randevu}} kişi randevu verdi. {{ucretli}} kişi ödeme yaptı."
     }
   },
   "teklif": {

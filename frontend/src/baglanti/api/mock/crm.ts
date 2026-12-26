@@ -554,6 +554,12 @@ export function zaman(tarih: string): IsZamani {
   return tarih === BUGUN ? 'bugun' : 'sonra';
 }
 
+/** İşin günü kaç gün önce geçti? Gecikmeyen işte `null` döner. */
+function gecikmeGunu(tarih: string): number | null {
+  const gun = Math.round((Date.parse(BUGUN) - Date.parse(tarih)) / 86_400_000);
+  return gun > 0 ? gun : null;
+}
+
 function acikGorevler(tur: KayitTuru, kod: string): GorevKaydi[] {
   return depo.gorevler
     .filter((g) => g.kayit_turu === tur && g.kayit_kodu === kod && g.durum === 'acik')
@@ -567,6 +573,7 @@ function siradakiIs(tur: KayitTuru, kod: string) {
     siradaki_is: ilk?.baslik ?? null,
     siradaki_is_tarihi: ilk?.bitis_tarihi ?? null,
     siradaki_is_zamani: ilk ? zaman(ilk.bitis_tarihi) : null,
+    siradaki_is_gecikme_gunu: ilk ? gecikmeGunu(ilk.bitis_tarihi) : null,
   };
 }
 

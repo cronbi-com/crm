@@ -10,13 +10,15 @@ import { VeriGorunumu } from '@/katalog/VeriGorunumu';
 import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { yazi } from '@/tasarim/tokenlar';
-import { sayi, tutar } from '@/uygulama/bicim';
+import { tutar } from '@/uygulama/bicim';
 import { TUTAR } from '../firsatlar/FirsatPanosu';
 import stiller from '../ortak/crm.module.css';
 import { Bolum } from '../ortak/parcalar';
+import { donemliBaslik, olcutAdi } from './adlar';
 import { RaporSuzgecAlani } from './RaporSuzgecAlani';
+import { SayiDugmesi } from './SayiDugmesi';
 import { TemsilciIsleri } from './TemsilciIsleri';
-import { useRaporSuzgeci } from './useRaporSuzgeci';
+import { useRaporSuzgeci, type RaporSuzgeciModeli } from './useRaporSuzgeci';
 import { useRapor, type RaporModeli, type SorumluSatiri } from './useRapor';
 
 /** Eksen yazısı için kısa sayı: 150 B, 1,2 Mn. Tam değer yandaki cümlelerde yazar. */
@@ -78,7 +80,7 @@ function Tahmin({ model }: { model: RaporModeli }) {
                     kalip={
                       ay.belirsiz
                         ? t('crm:rapor.tahmin.belirsizBeklenen', { tutar: TUTAR })
-                        : t('crm:rapor.tahmin.beklenen', { tutar: TUTAR })
+                        : t('crm:rapor.tahmin.beklenen', { tutar: TUTAR, ay: ay.ad })
                     }
                   />
                 </p>
@@ -92,9 +94,12 @@ function Tahmin({ model }: { model: RaporModeli }) {
   );
 }
 
-function Performans({ satirlar }: { satirlar: readonly SorumluSatiri[] }) {
+/** Sorumluların fırsat sayıları. Sıfırdan büyük her sayı kendi fırsatlarını açar. */
+function Performans({ model, suzgec }: { model: RaporModeli; suzgec: RaporSuzgeciModeli }) {
   const { t } = useTranslation();
-  const model = useMemo<VeriModeli<SorumluSatiri>>(
+  const { sorumlular: satirlar, donemKodu: donem } = model;
+  const { kayitlariAc } = suzgec;
+  const veri = useMemo<VeriModeli<SorumluSatiri>>(
     () => ({
       sutunlar: [
         {
@@ -105,37 +110,58 @@ function Performans({ satirlar }: { satirlar: readonly SorumluSatiri[] }) {
         },
         {
           anahtar: 'acik',
-          baslik: t('crm:rapor.performans.acik'),
-          deger: (s) => sayi(s.acikSayisi),
+          baslik: donemliBaslik(t, t('crm:rapor.performans.acik'), 'bugun'),
+          deger: (s) => (
+            <SayiDugmesi
+              deger={s.acikSayisi}
+              ad={s.ad}
+              olcut={olcutAdi(t, 'acik-firsat')}
+              ac={() => kayitlariAc('acik-firsat', s.kod)}
+            />
+          ),
           tur: 'tutar',
         },
         {
           anahtar: 'acikTutar',
-          baslik: t('crm:rapor.performans.acikTutar'),
+          baslik: donemliBaslik(t, t('crm:rapor.performans.acikTutar'), 'bugun'),
           deger: (s) => tutar(s.acikTutar),
           tur: 'tutar',
         },
         {
           anahtar: 'kazanilan',
-          baslik: t('crm:rapor.performans.kazanilan'),
-          deger: (s) => sayi(s.kazanilanSayisi),
+          baslik: donemliBaslik(t, t('crm:rapor.performans.kazanilan'), donem),
+          deger: (s) => (
+            <SayiDugmesi
+              deger={s.kazanilanSayisi}
+              ad={s.ad}
+              olcut={olcutAdi(t, 'kazanilan-firsat')}
+              ac={() => kayitlariAc('kazanilan-firsat', s.kod)}
+            />
+          ),
           tur: 'tutar',
         },
         {
           anahtar: 'kazanilanTutar',
-          baslik: t('crm:rapor.performans.kazanilanTutar'),
+          baslik: donemliBaslik(t, t('crm:rapor.performans.kazanilanTutar'), donem),
           deger: (s) => tutar(s.kazanilanTutar),
           tur: 'tutar',
         },
         {
           anahtar: 'kaybedilen',
-          baslik: t('crm:rapor.performans.kaybedilen'),
-          deger: (s) => sayi(s.kaybedilenSayisi),
+          baslik: donemliBaslik(t, t('crm:rapor.performans.kaybedilen'), donem),
+          deger: (s) => (
+            <SayiDugmesi
+              deger={s.kaybedilenSayisi}
+              ad={s.ad}
+              olcut={olcutAdi(t, 'kaybedilen-firsat')}
+              ac={() => kayitlariAc('kaybedilen-firsat', s.kod)}
+            />
+          ),
           tur: 'tutar',
         },
         {
           anahtar: 'oran',
-          baslik: t('crm:rapor.performans.oran'),
+          baslik: donemliBaslik(t, t('crm:rapor.performans.oran'), donem),
           deger: (s) => s.kazanmaOrani,
           tur: 'tutar',
         },
@@ -143,11 +169,12 @@ function Performans({ satirlar }: { satirlar: readonly SorumluSatiri[] }) {
       satirlar: [...satirlar],
       satirAnahtari: (s) => s.kod,
     }),
-    [satirlar, t],
+    [satirlar, donem, kayitlariAc, t],
   );
   return (
     <Bolum baslik={t('crm:rapor.performans.baslik')}>
-      <VeriGorunumu model={model} baslik={t('crm:rapor.performans.baslik')} aiDugmesi={false} />
+      <p className={stiller.ikincilCumle}>{t('crm:rapor.performans.aciklama')}</p>
+      <VeriGorunumu model={veri} baslik={t('crm:rapor.performans.baslik')} aiDugmesi={false} />
     </Bolum>
   );
 }
@@ -199,10 +226,10 @@ export default function RaporSayfasi({ adresKimligi }: { adresKimligi: string })
         </CevapBolumu>
         <Tahmin model={model} />
         <TemsilciIsleri suzgec={suzgec} />
-        <Performans satirlar={model.sorumlular} />
+        <Performans model={model} suzgec={suzgec} />
         <Bolum baslik={t('crm:rapor.konu.baslik')}>
           {model.konular.length === 0 ? (
-            <p className={stiller.cumle}>{t('crm:rapor.konu.bos')}</p>
+            <p className={stiller.cumle}>{model.bosCumleler.konu}</p>
           ) : (
             <ul className={stiller.huniAdimlari} aria-label={t('crm:rapor.konu.liste')}>
               {model.konular.map((konu) => (
@@ -217,7 +244,7 @@ export default function RaporSayfasi({ adresKimligi }: { adresKimligi: string })
         </Bolum>
         <Bolum baslik={t('crm:rapor.kayip.baslik')}>
           {model.kayipNedenleri.length === 0 ? (
-            <p className={stiller.cumle}>{t('crm:rapor.kayip.bos')}</p>
+            <p className={stiller.cumle}>{model.bosCumleler.kayip}</p>
           ) : (
             <ul className={stiller.huniAdimlari} aria-label={t('crm:rapor.kayip.liste')}>
               {model.kayipNedenleri.map((neden) => (

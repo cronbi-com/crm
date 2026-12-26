@@ -338,6 +338,8 @@ paths:
     $ref: ./paths/crm.yaml#/destek_hazir_yanit_doldur
   /crm/destek/rapor:
     $ref: ./paths/crm.yaml#/destek_rapor
+  /crm/menu-tercihi:
+    $ref: ./paths/crmMenu.yaml#/menu_tercihi
   /crm/eposta/imza:
     $ref: ./paths/crm.yaml#/eposta_imza
   /crm/eposta/taslak:
@@ -1107,6 +1109,12 @@ components:
       $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKaydi
     CrmTemsilciKayitlari:
       $ref: ./schemas/crmRapor.yaml#/CrmTemsilciKayitlari
+    CrmMenuEkrani:
+      $ref: ./schemas/crmMenu.yaml#/CrmMenuEkrani
+    CrmMenuTercihi:
+      $ref: ./schemas/crmMenu.yaml#/CrmMenuTercihi
+    CrmMenuTercihiGuncelleme:
+      $ref: ./schemas/crmMenu.yaml#/CrmMenuTercihiGuncelleme
     CrmRapor:
       $ref: ./schemas/crm.yaml#/CrmRapor
     CrmParaBirimi:

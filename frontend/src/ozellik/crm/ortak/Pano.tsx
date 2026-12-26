@@ -240,6 +240,7 @@ export function Pano<K extends { kod: string }>({
       <div
         ref={kap}
         className={stiller.pano}
+        data-yon={kayar ? 'yan' : undefined}
         role="region"
         aria-label={etiket}
         tabIndex={kayar ? 0 : undefined}

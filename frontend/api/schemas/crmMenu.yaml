@@ -1,0 +1,50 @@
+CrmMenuEkrani:
+  type: string
+  description: Alt menüye konabilen ekranın adres tablosundaki kimliği.
+  enum:
+    - crm-adaylar
+    - crm-firsatlar
+    - crm-gorevler
+    - crm-kisiler
+    - crm-kurumlar
+    - crm-ara
+    - crm-bildirimler
+    - crm-destek
+    - crm-raporlar
+    - dashboard
+    - musteriler
+    - hakedis-aylar
+CrmMenuTercihi:
+  type: object
+  description: Kullanıcının telefon alt menüsü.
+  required: [secenekler, sekmeler, surum]
+  properties:
+    secenekler:
+      type: array
+      description: Kullanıcının açabildiği ekranlar. Sıra seçim listesindeki sıradır.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmMenuEkrani
+    sekmeler:
+      type: array
+      maxItems: 2
+      description: Alt menünün ikinci ve üçüncü yerindeki ekranlar.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmMenuEkrani
+    surum:
+      type: string
+      description: Kaydın sürümü. Kullanıcının kaydı yoksa "0" olur.
+CrmMenuTercihiGuncelleme:
+  type: object
+  additionalProperties: false
+  required: [sekmeler, surum]
+  properties:
+    sekmeler:
+      type: array
+      minItems: 2
+      maxItems: 2
+      uniqueItems: true
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmMenuEkrani
+    surum:
+      type: string
+      description: Ekranın okuduğu sürüm. Eski sürüm 409 alır.

@@ -24,6 +24,7 @@ export type AdayKaydi = Omit<
   | 'siradaki_is'
   | 'siradaki_is_tarihi'
   | 'siradaki_is_zamani'
+  | 'siradaki_is_gecikme_gunu'
   | 'sahip_adi'
   | 'arama_telefonu'
   | 'ozel_alanlar'

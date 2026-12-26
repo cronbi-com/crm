@@ -61,6 +61,7 @@ describe('CRM örnek API: adaylar', () => {
     expect(geciken?.siradaki_is).toBe('Fiyat listesini gönderin.');
     expect(geciken?.siradaki_is_tarihi).toBe('2026-11-16');
     expect(geciken?.siradaki_is_zamani).toBe('gecikti');
+    expect(geciken?.siradaki_is_gecikme_gunu).toBe(2);
     const issiz = data?.adaylar.find((a) => a.kod === 'ADY-0007');
     expect(issiz?.siradaki_is).toBeNull();
     expect(issiz?.siradaki_is_zamani).toBeNull();

@@ -145,9 +145,11 @@ class TestAdaylar(CrmTesti):
         self.assertEqual(geciken["siradaki_is"], "Fiyat listesini gönderin.")
         self.assertEqual(geciken["siradaki_is_tarihi"], "2026-11-16")
         self.assertEqual(geciken["siradaki_is_zamani"], "gecikti")
+        self.assertEqual(geciken["siradaki_is_gecikme_gunu"], 2)
         issiz = next(a for a in adaylar if a["kod"] == "ADY-0007")
         self.assertIsNone(issiz["siradaki_is"])
         self.assertIsNone(issiz["siradaki_is_zamani"])
+        self.assertIsNone(issiz["siradaki_is_gecikme_gunu"])
         self.assertEqual(adaylar[0]["kod"], "ADY-0002")
 
     def test_baska_ortagin_adayi_404_ile_gizlenir(self):
