@@ -848,9 +848,12 @@ def eposta_anahtari(adres) -> str:
     return (adres or "").strip().lower() if isinstance(adres, str) else ""
 
 
-def kayit_alanlarini_dogrula(d: Depo, form: str, alanlar: dict) -> tuple[dict | None, str | None]:
-    """Kişi ve kurum formunun değerlerini şemayla doğrular. İçe aktarma düzenleme formunun kuralını kullanır."""
-    return semayla_dogrula(form_semasi(form, secenekler(d), d.ozel_gruplari), nesne(alanlar))
+def kayit_alanlarini_dogrula(d: Depo, form: str, alanlar: dict, sema: dict | None = None) -> tuple[dict | None, str | None]:
+    """Kişi ve kurum formunun değerlerini şemayla doğrular. İçe aktarma düzenleme formunun kuralını kullanır.
+
+    `sema` verilirse form yeniden kurulmaz. Binlerce satırlık dosya aynı şemayla doğrulanır.
+    """
+    return semayla_dogrula(sema or form_semasi(form, secenekler(d), d.ozel_gruplari), nesne(alanlar))
 
 
 def benzer_kayitlar(d: Depo, alanlar: dict, haric: str | None = None) -> list[dict]:
@@ -899,13 +902,13 @@ def telefonu_dogrula(telefon: str | None) -> None:
         raise ApiHatasi(400, "alan-gecersiz", "Telefon alanını düzeltin.") from None
 
 
-def aday_alanlarini_dogrula(d: Depo, gelen) -> tuple[dict | None, str | None]:
+def aday_alanlarini_dogrula(d: Depo, gelen, sema: dict | None = None) -> tuple[dict | None, str | None]:
     """Aday formunun değerlerini doğrular. `(alanlar, None)` ya da `(None, hata cümlesi)` döner.
 
     Aday ekleme ve dosyadan içe aktarma aynı doğrulamayı kullanır.
     Telefonu ayrıca Frappe'nin telefon denetimi inceler. Frappe ülke kodu olmayan numarayı kabul etmez.
     """
-    alanlar, mesaj = semayla_dogrula(form_semasi("aday", secenekler(d), d.ozel_gruplari), nesne(gelen))
+    alanlar, mesaj = semayla_dogrula(sema or form_semasi("aday", secenekler(d), d.ozel_gruplari), nesne(gelen))
     if mesaj:
         return None, mesaj
     try:
@@ -937,11 +940,12 @@ def aday_kurumu(d: Depo, ad: str | None, sahip: str) -> str | None:
     return ayni[0]["_ad"] if ayni else yeni_kurum(ad, sahip, d.kisi_rehberi.kod(sahip))
 
 
-def aday_olustur(d: Depo, alanlar: dict):
+def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True):
     """Doğrulanmış alanlardan aday kaydı açar ve geçmişe yazar.
 
     Ortak kendi adına kaydeder. Yönetim ekibi formda satış temsilcisini seçer. Sorumlu o kişidir.
-    Kaydı başkası girdiyse satış temsilcisine bildirim yazılır.
+    Kaydı başkası girdiyse satış temsilcisine bildirim yazılır. Büyük dosya aktarımı `bildir` değerini kapatır
+    ve aktarım bitince tek bildirim yazar.
     """
     from sales_partner_core.crm import bildirim, ozel_alan
 
@@ -969,9 +973,10 @@ def aday_olustur(d: Depo, alanlar: dict):
     )
     belge.insert()
     hareket_yaz(d, "aday", {"_ad": belge.name}, {"tur": "kayit"})
-    bildirim.bildirim_ekle(
-        d.b, sahip, "atama", f"{d.b.ad} “{alanlar['ad']}” adlı adayı sizin adınıza kaydetti.", "aday", belge.sp_kod
-    )
+    if bildir:
+        bildirim.bildirim_ekle(
+            d.b, sahip, "atama", f"{d.b.ad} “{alanlar['ad']}” adlı adayı sizin adınıza kaydetti.", "aday", belge.sp_kod
+        )
     return belge
 
 

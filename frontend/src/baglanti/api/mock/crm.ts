@@ -51,6 +51,7 @@ import {
   TEKLIFLER,
   kalemiSabitle,
   type AdayKaydi,
+  type AktarimKaydi,
   type FirsatKaydi,
   type GorevKaydi,
   type HareketKaydi,
@@ -190,6 +191,8 @@ interface OrtakDepo {
   /** Adayların randevu bağlantıları. Örnek API müşterinin sayfasını çizmez. */
   /** Durum seçilirken verilen saatli randevular. Adayın son randevusu durur. */
   randevular: RandevuKaydi[];
+  /** Arka planda süren dosya aktarımları. Son başlayan en sondadır. */
+  aktarimlar: AktarimKaydi[];
   randevuBaglantilari: { belirtec: string; aday_kodu: string; bitis_tarihi: string }[];
   ekler: EkKaydi[];
   /**
@@ -307,6 +310,7 @@ function depoKur(): { depo: Depo; projeler: Record<Proje, ProjeDeposu> } {
     hareketler: [...HAREKETLER, ...KISI_GORUSMELERI].map((h) => ({ ...h })),
     teklifBaglantilari: [],
     randevular: [],
+    aktarimlar: [],
     randevuBaglantilari: [],
     teklifler: TEKLIFLER.map((t) => ({
       ...t,

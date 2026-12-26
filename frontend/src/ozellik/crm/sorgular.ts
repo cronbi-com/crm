@@ -1011,6 +1011,95 @@ export function useIceAktarOnizle() {
   });
 }
 
+export type IceAktarmaSutunlari = Sema<'CrmIceAktarmaSutunlari'>;
+export type AktarimIsi = Sema<'CrmIceAktarmaIsi'>;
+
+/** Dosyanın sütunlarını sunucuya tanıtır. Sunucu alan önerir ve tanımadığı sütunu söyler. */
+export function useIceAktarSutunlari() {
+  return useMutation({
+    mutationFn: async (istek: IceAktarmaIstegi): Promise<IceAktarmaSutunlari> => {
+      const { data } = await api.POST('/crm/ice-aktar/sutunlar', { body: istek });
+      return dolu(data);
+    },
+  });
+}
+
+/** Örnek dosyayı sunucudan alır. Başlıkları ve örnek satırı sunucu yazar. */
+export async function ornekDosyaGetir(
+  liste: IceAktarmaListesi,
+  bicim: DisaAktarmaBicimi,
+): Promise<Blob> {
+  const { data } = await api.GET('/crm/ice-aktar/sablon', {
+    params: { query: { liste, bicim } },
+    parseAs: 'blob',
+  });
+  return dolu(data);
+}
+
+/** Kullanıcının son aktarımları. Sayfa açılınca bir kez okunur. */
+export function useAktarimIsleri(liste: IceAktarmaListesi) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAktarimIsleri(liste),
+    queryFn: async ({ signal }): Promise<AktarimIsi[]> => {
+      const { data } = await api.GET('/crm/ice-aktar/isler', {
+        params: { query: { liste } },
+        signal,
+      });
+      return dolu(data).isler;
+    },
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Süren aktarım bu aralıkla yeniden sorulur (milisaniye). */
+export const AKTARIM_YENILEME_ARALIGI = 2000;
+
+/** Bir aktarımın ilerlemesi. Aktarım bitene ya da durana kadar sayfa kendiliğinden yenilenir. */
+export function useAktarimIsiSorgusu(kod: string | null) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAktarimIsi(kod ?? ''),
+    queryFn: async ({ signal }): Promise<AktarimIsi> => {
+      const { data } = await api.GET('/crm/ice-aktar/isler/{kod}', {
+        params: { path: { kod: kod ?? '' } },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: kod !== null,
+    refetchInterval: (sorgu) => {
+      const durum = sorgu.state.data?.durum;
+      return durum === 'bitti' || durum === 'durdu' ? false : AKTARIM_YENILEME_ARALIGI;
+    },
+  });
+}
+
+/** Büyük dosyanın aktarımını başlatır. Sunucu satırları arka planda ekler. */
+export function useAktarimBaslat() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: IceAktarmaIstegi): Promise<AktarimIsi> => {
+      const { data } = await api.POST('/crm/ice-aktar/isler', { body: istek });
+      return dolu(data);
+    },
+    onSuccess: (is) => istemci.setQueryData(sorguAnahtari.crmAktarimIsi(is.kod), is),
+  });
+}
+
+/** Yarıda kalan aktarımı sürdürür. Sunucu eklenen kayıtları yeniden eklemez. */
+export function useAktarimDevam() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (kod: string): Promise<AktarimIsi> => {
+      const { data } = await api.POST('/crm/ice-aktar/isler/{kod}/devam', {
+        params: { path: { kod } },
+      });
+      return dolu(data);
+    },
+    onSuccess: (is) => istemci.setQueryData(sorguAnahtari.crmAktarimIsi(is.kod), is),
+  });
+}
+
 /** CSV dosyasındaki yeni adayları ekler. Hangi satırın ekleneceğine sunucu karar verir. */
 export function useIceAktar() {
   const istemci = useQueryClient();

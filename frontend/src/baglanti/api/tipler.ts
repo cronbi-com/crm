@@ -2231,6 +2231,110 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/ice-aktar/sablon': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * İçe aktarmanın örnek dosyasını indirir.
+     * @description Dosyada başlıklar ve bir örnek satır vardır. Başlıklar listenin temel alanları ve şirketin açık özel alanlarıdır. Örnek satır içe aktarılmaz.
+     */
+    get: operations['crmIceAktarSablonu'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/ice-aktar/sutunlar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Dosyanın sütunlarını alanlarla eşler.
+     * @description Ön yüz dosyanın başlık satırını ve ilk satırlarını yollar. Sunucu tanıdığı sütunu eşler, yaygın yazımlar için alan önerir ve tanımadığı sütunu söyler. Kayıt eklemez.
+     */
+    post: operations['crmIceAktarSutunlari'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/ice-aktar/isler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının son aktarımlarını getirir.
+     * @description Yalnız kullanıcının başlattığı aktarımlar döner. En yeni beş aktarım gelir. Yeni aktarım önce gelir.
+     */
+    get: operations['crmIceAktarIsleri'];
+    put?: never;
+    /**
+     * Büyük dosyayı arka planda içe aktarır.
+     * @description Dosya en çok 50.000 satır olabilir. Satırlar arka planda parça parça eklenir. Aynı dosyanın bitmemiş aktarımı varsa yeni aktarım açılmaz, o aktarım döner. Başka bir aktarım sürüyorsa 409 döner.
+     */
+    post: operations['crmIceAktarIsiBaslat'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/ice-aktar/isler/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bir aktarımın ilerlemesini getirir.
+     * @description Aktarımı yalnız başlatan kullanıcı görür. Başkasının aktarımında 404 döner.
+     */
+    get: operations['crmIceAktarIsi'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/ice-aktar/isler/{kod}/devam': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Yarıda kalan aktarımı sürdürür.
+     * @description Aktarım kaldığı satırdan sürer. Eklenen kayıtlar yeniden eklenmez. Süren ve biten aktarım yeniden başlamaz.
+     */
+    post: operations['crmIceAktarDevam'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/disa-aktar': {
     parameters: {
       query?: never;
@@ -7377,12 +7481,16 @@ export interface components {
       liste?: components['schemas']['CrmIceAktarmaListesi'];
       /** @description CSV dosyasının metni. İlk satır başlıktır. Aday başlıkları Ad, Kurum, Telefon ve E-posta. Kişi başlıkları Ad, Kurum, Görevi, Telefon ve E-posta. Kurum başlıkları Ad, Sektör ve Şehir. Başlık, o kayıt türünün açık bir özel alanının adıysa sütun o alana okunur. Karşılaştırmada baştaki ve sondaki boşluk atılır, büyük küçük harf Türkçe kurala göre yok sayılır. Sayı alanı `12` ya da `12,5` biçiminde, tarih alanı `2026-11-13` biçiminde yazılır. Seçim alanında seçeneğin adı, evet ya da hayır alanında `Evet` ya da `Hayır` yazılır. Tanınmayan başlığın ve kapalı özel alanın sütunu atlanır. */
       csv?: string;
-      /** @description Dosyanın ilk sayfasının satırları. İlk satır başlıktır. Her hücre metindir. Boş hücre boş metindir. Başlıklar `csv` alanındaki başlıklarla aynıdır. Ön yüz bütün satırları olduğu gibi yollar. Sınırları sunucu denetler ve cümleyle söyler. En çok 500 veri satırı, 50 sütun ve hücre başına 500 harf olabilir. */
+      /** @description Dosyanın ilk sayfasının satırları. İlk satır başlıktır. Her hücre metindir. Boş hücre boş metindir. Başlıklar `csv` alanındaki başlıklarla aynıdır. Ön yüz bütün satırları olduğu gibi yollar. Sınırları sunucu denetler ve cümleyle söyler. En çok 500 veri satırı, 50 sütun ve hücre başına 500 harf olabilir. Arka plan aktarımında sınır 50.000 veri satırıdır. */
       satirlar?: string[][];
       /** @description Adayların nereden geldiği. Yalnız `aday` listesinde zorunludur. */
       kaynak?: components['schemas']['CrmAdayKaynagi'];
       /** @description Kayıtların satış temsilcisi. Personel için üç listede de zorunludur. Müşteri satın alırsa hakediş bu kişiye yazılır. Ortak kendi adına ekler ve bu alanı göndermez. */
       sahip_kodu?: string;
+      /** @description Kullanıcının seçtiği sütun eşlemesi. Her öğe dosyadaki bir sütunun alan kodudur. Atlanan sütun boştur. Bir alan yalnız bir sütun için seçilir. Verilmezse sunucu yalnız listenin kendi başlıklarını ve özel alan adlarını tanır. */
+      esleme?: (string | null)[];
+      /** @description Dosyanın adı. Yalnız arka plan aktarımında ekranda yazar. */
+      dosya_adi?: string;
     };
     /** @description Dosyanın bir satırı ve o satırın sonucu. */
     CrmIceAktarmaSatiri: {
@@ -7432,6 +7540,87 @@ export interface components {
       atlanan_sayisi: number;
       /** @description Sonucu söyleyen cümle. */
       cumle: string;
+    };
+    /** @description Dosyanın bir sütunu ve sunucunun o sütun için bulduğu alan. */
+    CrmIceAktarmaSutunu: {
+      /** @description Sütunun dosyadaki sırası. */
+      sira: number;
+      /** @description Sütunun dosyadaki başlığı. */
+      baslik: string;
+      /** @description Sütundaki ilk dolu değer. İlk satırlarda değer yoksa boş metindir. */
+      ornek: string;
+      /** @description Sütunun yazılacağı alanın kodu. Alan bulunmadıysa boştur. */
+      alan: string | null;
+      /**
+       * @description `taninan` sütunun başlığı alanın kendi adıdır. `onerilen` sütunda sunucu alanı başlığın yaygın yazımından bulur. `taninmayan` sütunu kullanıcı eşlemezse sunucu atlar.
+       * @enum {string}
+       */
+      durum: 'taninan' | 'onerilen' | 'taninmayan';
+    };
+    /** @description Dosyadan doldurulabilen bir alan. */
+    CrmIceAktarmaAlani: {
+      /** @description Alanın kodu. */
+      kod: string;
+      /** @description Alanın ekranda yazan adı. */
+      ad: string;
+      /** @description Alan için bir sütun seçmek zorunluysa doğrudur. */
+      zorunlu: boolean;
+    };
+    /** @description Dosyanın sütunları ve seçilebilecek alanlar. */
+    CrmIceAktarmaSutunlari: {
+      /** @description Dosyanın sütunları, dosyadaki sırayla. */
+      sutunlar: components['schemas']['CrmIceAktarmaSutunu'][];
+      /** @description Listenin temel alanları ve şirketin açık özel alanları. */
+      alanlar: components['schemas']['CrmIceAktarmaAlani'][];
+      /** @description Kaç sütun bulunduğunu ve hangilerinin tanınmadığını söyleyen cümle. */
+      cumle: string;
+    };
+    /** @description Arka planda süren bir dosya aktarımı. */
+    CrmIceAktarmaIsi: {
+      /** @description Aktarımın kodu. */
+      kod: string;
+      liste: components['schemas']['CrmIceAktarmaListesi'];
+      /** @description Dosyanın adı. Bilinmiyorsa boş metindir. */
+      dosya_adi: string;
+      /**
+       * @description Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür. Aktarım kendiliğinden yeniden başlamaz.
+       * @enum {string}
+       */
+      durum: 'bekliyor' | 'suruyor' | 'bitti' | 'durdu';
+      /** @description Dosyadaki veri satırı sayısı. */
+      toplam: number;
+      /** @description Biten satır sayısı. */
+      islenen: number;
+      /** @description Biten satırların yüzdesi. Sunucu hesaplar. */
+      yuzde: number;
+      /** @description Eklenen kayıt sayısı. */
+      eklenen_sayisi: number;
+      /** @description Benzeri bulunduğu için eklenmeyen satır sayısı. */
+      mukerrer_sayisi: number;
+      /** @description Eksik ya da hatalı olduğu için eklenmeyen satır sayısı. */
+      hatali_sayisi: number;
+      /** @description Eklenmeyen ilk 200 satır ve nedeni. */
+      sorunlar: {
+        /** @description Satırın dosyadaki sırası. Başlık satırı sayılmaz. */
+        sira: number;
+        /** @description Satırın kime ait olduğunu söyleyen kısa metin. */
+        ozet: string;
+        /**
+         * @description Satırın sonucu.
+         * @enum {string}
+         */
+        durum: 'mukerrer' | 'hatali';
+        /** @description Satırın neden eklenmediğini söyleyen cümle. */
+        cumle: string;
+      }[];
+      baslangic: components['schemas']['Tarih'];
+      /** @description Durumu ya da sonucu söyleyen cümle. */
+      cumle: string;
+    };
+    /** @description Kullanıcının son aktarımları. */
+    CrmIceAktarmaIsleri: {
+      /** @description Aktarımlar. Yeni aktarım önce gelir. */
+      isler: components['schemas']['CrmIceAktarmaIsi'][];
     };
     /** @description Bir kayda eklenen dosya. */
     CrmEk: {
@@ -13028,6 +13217,178 @@ export interface operations {
         };
       };
       400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarSablonu: {
+    parameters: {
+      query?: {
+        /** @description İçe aktarılan kayıt türü. Verilmezse `aday` sayılır. */
+        liste?: components['schemas']['CrmIceAktarmaListesi'];
+        /** @description Dosyanın biçimi. Verilmezse `xlsx` sayılır. */
+        bicim?: 'xlsx' | 'csv';
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'text/csv': string;
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string;
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarSutunlari: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmIceAktarmaIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaSutunlari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarIsleri: {
+    parameters: {
+      query?: {
+        /** @description İçe aktarılan kayıt türü. Verilmezse `aday` sayılır. */
+        liste?: components['schemas']['CrmIceAktarmaListesi'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsleri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarIsiBaslat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmIceAktarmaIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      202: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmIceAktarIsi: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Aktarımın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmIceAktarDevam: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Aktarımın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      202: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmIceAktarmaIsi'];
+        };
+      };
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];

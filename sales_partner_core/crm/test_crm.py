@@ -1006,7 +1006,7 @@ class TestAktarim(CrmTesti):
 
         self.assertEqual(
             kod({"csv": "İsim;Şirket\r\nA;B", "kaynak": "fuar"}),
-            'Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.',
+            'Dosyanın ilk satırında "Ad" başlığı olmalı.',
         )
         self.hata(400, aktarim.ice_aktarma_onizle, {"csv": "", "kaynak": "fuar"})
         self.assertEqual(kod({"csv": "Ad;Kurum\r\n", "kaynak": "fuar"}), "Dosyada aday satırı yok.")

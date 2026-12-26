@@ -1957,6 +1957,231 @@ ice_aktar:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ice_aktar_sablon:
+  get:
+    operationId: crmIceAktarSablonu
+    tags:
+      - crm
+    summary: İçe aktarmanın örnek dosyasını indirir.
+    description: >-
+      Dosyada başlıklar ve bir örnek satır vardır. Başlıklar listenin temel alanları ve
+      şirketin açık özel alanlarıdır. Örnek satır içe aktarılmaz.
+    security:
+      - frappeOturumu: []
+    parameters:
+      - name: liste
+        in: query
+        description: İçe aktarılan kayıt türü. Verilmezse `aday` sayılır.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaListesi
+      - name: bicim
+        in: query
+        description: Dosyanın biçimi. Verilmezse `xlsx` sayılır.
+        schema:
+          type: string
+          enum:
+            - xlsx
+            - csv
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          text/csv:
+            schema:
+              type: string
+              format: binary
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema:
+              type: string
+              format: binary
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ice_aktar_sutunlar:
+  post:
+    operationId: crmIceAktarSutunlari
+    tags:
+      - crm
+    summary: Dosyanın sütunlarını alanlarla eşler.
+    description: >-
+      Ön yüz dosyanın başlık satırını ve ilk satırlarını yollar. Sunucu tanıdığı sütunu eşler,
+      yaygın yazımlar için alan önerir ve tanımadığı sütunu söyler. Kayıt eklemez.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaSutunlari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ice_aktar_isler:
+  get:
+    operationId: crmIceAktarIsleri
+    tags:
+      - crm
+    summary: Kullanıcının son aktarımlarını getirir.
+    description: >-
+      Yalnız kullanıcının başlattığı aktarımlar döner. En yeni beş aktarım gelir. Yeni aktarım
+      önce gelir.
+    security:
+      - frappeOturumu: []
+    parameters:
+      - name: liste
+        in: query
+        description: İçe aktarılan kayıt türü. Verilmezse `aday` sayılır.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaListesi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIsleri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmIceAktarIsiBaslat
+    tags:
+      - crm
+    summary: Büyük dosyayı arka planda içe aktarır.
+    description: >-
+      Dosya en çok 50.000 satır olabilir. Satırlar arka planda parça parça eklenir. Aynı
+      dosyanın bitmemiş aktarımı varsa yeni aktarım açılmaz, o aktarım döner. Başka bir
+      aktarım sürüyorsa 409 döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIstegi
+    responses:
+      '202':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIsi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+ice_aktar_isi:
+  get:
+    operationId: crmIceAktarIsi
+    tags:
+      - crm
+    summary: Bir aktarımın ilerlemesini getirir.
+    description: >-
+      Aktarımı yalnız başlatan kullanıcı görür. Başkasının aktarımında 404 döner.
+    security:
+      - frappeOturumu: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Aktarımın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIsi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+ice_aktar_devam:
+  post:
+    operationId: crmIceAktarDevam
+    tags:
+      - crm
+    summary: Yarıda kalan aktarımı sürdürür.
+    description: >-
+      Aktarım kaldığı satırdan sürer. Eklenen kayıtlar yeniden eklenmez. Süren ve biten
+      aktarım yeniden başlamaz.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Aktarımın kodu.
+        schema:
+          type: string
+    responses:
+      '202':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIsi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 ekler:
   get:
     operationId: crmEkleriGetir

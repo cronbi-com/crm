@@ -55,6 +55,9 @@ export const sorguAnahtari = {
   /** `crm` ile başlamaz: kayıt değişince sıradaki aday yeniden aranmaz. */
   crmKayitKomsulari: (tur: string, kod: string, sorgu: object) =>
     ['crm-kayit-komsulari', tur, kod, sorgu] as const,
+  /** Dosya aktarımları. Kayıt listeleri yenilenince yeniden okunmaz. */
+  crmAktarimIsleri: (liste: string) => ['crm-aktarim-isleri', liste] as const,
+  crmAktarimIsi: (kod: string) => ['crm-aktarim-isi', kod] as const,
   crmAdayRandevusu: (kod: string) => ['crm', 'aday', kod, 'randevu'] as const,
   crmBosSaatler: (kod: string, tarih: string) =>
     ['crm', 'aday', kod, 'bos-saatler', tarih] as const,

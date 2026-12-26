@@ -1508,7 +1508,7 @@ test.describe('CRM 320 piksel: içe aktarma', () => {
       name: 'adaylar.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(
-        '\ufeffAd;Kurum;Çalışan sayısı;İlgilendiği paket\r\nDeniz Aktaş;Aktaş Züccaciye;12,5;mağaza\r\nMurat Kaya;Kaya Hırdavat;on iki;\r\n',
+        '\ufeffAd;Kurum;E-posta;Çalışan sayısı;İlgilendiği paket\r\nDeniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;12,5;mağaza\r\nMurat Kaya;Kaya Hırdavat;murat@kaya.test;on iki;\r\n',
         'utf8',
       ),
     });
@@ -1538,6 +1538,77 @@ test.describe('CRM 320 piksel: içe aktarma', () => {
     await page.getByRole('link', { name: 'Deniz Aktaş' }).click();
     await expect(page.getByText('12.5', { exact: true })).toBeVisible();
     await expect(page.getByText('Mağaza', { exact: true })).toBeVisible();
+  });
+});
+
+/**
+ * Kabul cümlesi: Kullanıcı örnek dosyayı indirir, dosyasını alana bırakır ve sütunları kendi eşler.
+ * Büyük dosya arka planda aktarılır. Kullanıcı ilerlemeyi ve sonucu görür.
+ */
+test.describe('CRM 320 piksel: sütun eşleme ve büyük dosya', () => {
+  test('ortak örnek dosyayı indirir, bıraktığı dosyanın sütununu eşler', async ({ page }) => {
+    test.setTimeout(90_000);
+    await ac(page, '/crm/adaylar/ice-aktar', { rol: 'ortak' });
+    const inen = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Örnek Excel dosyasını indirin' }).click();
+    expect((await inen).suggestedFilename()).toBe('ornek-adaylar.xlsx');
+    await expect(page.getByText(/^Örnek dosyayı indirdiniz\./)).toBeVisible();
+
+    // Dosya fareyle alana bırakılır. Klavye ve dokunma "Dosya seçin" düğmesini kullanır.
+    const veri = await page.evaluateHandle(() => {
+      const aktarim = new DataTransfer();
+      const metin =
+        'Müşteri Adı;Firma;Mail;Mağaza Sorumlusu\r\nDeniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;Ece';
+      aktarim.items.add(new File([metin], 'liste.csv', { type: 'text/csv' }));
+      return aktarim;
+    });
+    const dugme = page.getByRole('button', { name: 'Dosya seçin' });
+    await dugme.dispatchEvent('dragover', { dataTransfer: veri });
+    await dugme.dispatchEvent('drop', { dataTransfer: veri });
+    await expect(
+      page.getByText('Dosyada 4 sütun var. Şu sütunları tanımadık: Mağaza Sorumlusu.'),
+    ).toBeVisible();
+    await expect(page.getByText('1 aday eklenecek.')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+
+    // Aynı bilgi iki sütuna seçilince sunucu uyarır. Kullanıcı düzeltince denetim yenilenir.
+    const kutu = page.getByRole('combobox', { name: '“Mağaza Sorumlusu” sütunu' });
+    await kutu.click();
+    await secenek(page, 'Ad').click();
+    await expect(
+      page.getByText('“Ad” alanını iki sütun için seçtiniz. Birini değiştirin.'),
+    ).toBeVisible();
+    await kutu.click();
+    await secenek(page, 'Bu sütunu almayın').click();
+    await expect(page.getByText('1 aday eklenecek.')).toBeVisible();
+    await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
+  });
+
+  test('ortak 500 satırdan büyük dosyayı arka planda aktarır', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ac(page, '/crm/kurumlar/ice-aktar', { rol: 'ortak' });
+    const satirlar = Array.from({ length: 600 }, (_, i) => `Aktarılan Kurum ${i};Ticaret;Adana`);
+    await page.getByLabel('Excel ya da CSV dosyası', { exact: true }).setInputFiles({
+      name: 'buyuk.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(['Firma Adı;Sektör;İl', ...satirlar, 'Eksik;;'].join('\r\n'), 'utf8'),
+    });
+    await expect(
+      page.getByText(/^Dosyada 601 satır var\. İlk 500 satırı denetledik\./),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Kurumları ekleyin' }).click();
+    await expect(page.getByRole('heading', { name: 'Aktarımın ilerlemesi' })).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Aktarımın ilerlemesi' })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await expect(page.getByText('600 kurumu eklediniz. 1 satır eklenmedi.')).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByText('Eklenmeyen satırlar').click();
+    await expect(page.getByRole('heading', { name: '601. satır' })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
   });
 });
 
@@ -4501,7 +4572,7 @@ test.describe('CRM 320 piksel: kişi ve kurum içe aktarma', () => {
     await expect(page.locator('h1')).toHaveText('Kurumları içe aktarın');
     await expect(
       page.getByText(
-        'Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Sektör, Şehir.',
+        'Dosya Excel (.xlsx) ya da CSV olmalı. İlk satırda sütunların başlıkları bulunur. Ad, Sektör ve Şehir sütunları zorunludur.',
       ),
     ).toBeVisible();
     await page
@@ -4555,16 +4626,17 @@ test.describe('CRM 320 piksel: kişi ve kurum içe aktarma', () => {
     await expect(page.getByText('Akın Mobilya adlı kurumda Uzman olarak çalışıyor.')).toBeVisible();
   });
 
-  test('Excel dosyasıyla aday eklenir', async ({ page }) => {
+  test('Excel dosyasındaki eksik aday satırı eklenmez', async ({ page }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/adaylar/ice-aktar', { rol: 'ortak' });
-    // Örnek dosyada "Kurum" başlığı yoktur. Sunucu nedenini söyler.
+    // Örnek dosyada iletişim bilgisi yoktur. Sunucu nedenini satır satır söyler.
     await page
       .getByLabel('Excel ya da CSV dosyası', { exact: true })
       .setInputFiles(excel('adaylar.xlsx'));
     await expect(
-      page.getByText('Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.'),
+      page.getByText('3 satır eksik ya da hatalı. Bu satırlar eklenmeyecek.'),
     ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Adayları ekleyin' })).toBeDisabled();
     await yerlesimiDenetle(page);
   });
 

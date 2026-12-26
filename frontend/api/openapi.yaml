@@ -300,6 +300,16 @@ paths:
     $ref: ./paths/crm.yaml#/ice_aktar
   /crm/ice-aktar/onizle:
     $ref: ./paths/crm.yaml#/ice_aktar_onizle
+  /crm/ice-aktar/sablon:
+    $ref: ./paths/crm.yaml#/ice_aktar_sablon
+  /crm/ice-aktar/sutunlar:
+    $ref: ./paths/crm.yaml#/ice_aktar_sutunlar
+  /crm/ice-aktar/isler:
+    $ref: ./paths/crm.yaml#/ice_aktar_isler
+  /crm/ice-aktar/isler/{kod}:
+    $ref: ./paths/crm.yaml#/ice_aktar_isi
+  /crm/ice-aktar/isler/{kod}/devam:
+    $ref: ./paths/crm.yaml#/ice_aktar_devam
   /crm/disa-aktar:
     $ref: ./paths/crm.yaml#/disa_aktar
   /crm/destek/talepler:
@@ -1117,6 +1127,16 @@ components:
       $ref: ./schemas/crm.yaml#/CrmIceAktarmaOnizleme
     CrmIceAktarmaSonucu:
       $ref: ./schemas/crm.yaml#/CrmIceAktarmaSonucu
+    CrmIceAktarmaSutunu:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaSutunu
+    CrmIceAktarmaAlani:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaAlani
+    CrmIceAktarmaSutunlari:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaSutunlari
+    CrmIceAktarmaIsi:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaIsi
+    CrmIceAktarmaIsleri:
+      $ref: ./schemas/crm.yaml#/CrmIceAktarmaIsleri
     CrmEk:
       $ref: ./schemas/crm.yaml#/CrmEk
     CrmEkListesi:

@@ -4,7 +4,7 @@
  */
 import { act } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { crmSifirla } from '@/baglanti/api/mock/crm';
+import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
@@ -85,11 +85,89 @@ describe('useIceAktarma', () => {
   it('başlığı olmayan dosyada sunucunun cümlesini verir', async () => {
     const kayit = ciz();
     const ilk = await bekle(kayit, () => true);
-    await act(() => ilk.dosyaSec(dosya('İsim;Şirket\r\nA;B')));
-    const hatali = await bekle(kayit, (m) => m.dosyaHatasi !== null);
-    expect(hatali.dosyaHatasi).toBe('Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.');
+    await act(() => ilk.dosyaSec(dosya('Renk;Boy\r\nA;B')));
+    const hatali = await bekle(kayit, (m) => m.eslemeHatasi !== null);
+    expect(hatali.eslemeHatasi).toBe('“Ad” alanı için bir sütun seçin.');
+    expect(hatali.sutunCumlesi).toBe('Dosyada 2 sütun var. Şu sütunları tanımadık: Renk, Boy.');
     expect(hatali.satirlar).toEqual([]);
+    // Kullanıcı sütunu seçince denetim yeniden yapılır.
+    act(() => hatali.sutunSec(1, 'ad'));
+    const duzelen = await bekle(kayit, (m) => m.satirlar.length > 0);
+    expect(duzelen.eslemeHatasi).toBeNull();
+    expect(duzelen.satirlar[0]?.ad).toBe('A');
   });
+
+  it('yaygın başlıkları önerir, seçimi değişen sütunu yeniden denetletir', async () => {
+    const kayit = ciz();
+    const ilk = await bekle(kayit, () => true);
+    await act(() =>
+      ilk.dosyaSec(dosya('İsim;Firma;Mail;Kod\r\nDeniz Aktaş;Aktaş Züccaciye;deniz@aktas.test;X1')),
+    );
+    const denetim = await bekle(kayit, (m) => m.satirlar.length > 0);
+    expect(denetim.sutunlar.map((s) => [s.etiket, s.secilen, s.not !== null])).toEqual([
+      ['“İsim” sütunu', 'ad', true],
+      ['“Firma” sütunu', 'kurum_adi', true],
+      ['“Mail” sütunu', 'eposta', true],
+      ['“Kod” sütunu', '-', true],
+    ]);
+    expect(denetim.sutunCumlesi).toBe('Dosyada 4 sütun var. Şu sütunları tanımadık: Kod.');
+    act(() => denetim.sutunSec(4, 'ad'));
+    const cift = await bekle(kayit, (m) => m.eslemeHatasi !== null);
+    expect(cift.eslemeHatasi).toBe('“Ad” alanını iki sütun için seçtiniz. Birini değiştirin.');
+    expect(cift.aktarilabilir).toBe(false);
+    act(() => cift.sutunSec(4, '-'));
+    await bekle(kayit, (m) => m.aktarilabilir);
+  });
+
+  it('500 satırdan büyük dosyayı arka planda aktarır ve sonucu gösterir', async () => {
+    const satirlar = Array.from({ length: 501 }, (_, i) => `Kişi ${i};Firma ${i};k${i}@buyuk.test`);
+    const kayit = ciz();
+    const ilk = await bekle(kayit, () => true);
+    await act(() => ilk.dosyaSec(dosya(['Ad;Kurum;E-posta', ...satirlar, ';Adsız;'].join('\r\n'))));
+    const denetim = await bekle(kayit, (m) => m.aktarilabilir);
+    expect(denetim.ozet[0]).toBe(
+      'Dosyada 502 satır var. İlk 500 satırı denetledik. Kalan satırlar aktarım sırasında denetlenir.',
+    );
+    // Önce 20 satır görünür. Kullanıcı isterse kalanını açar.
+    expect([denetim.satirlar.length, denetim.kalanSatirlar]).toEqual([
+      20,
+      'Kalan 480 satırı gösterin',
+    ]);
+    act(() => denetim.hepsiniGoster());
+    await bekle(kayit, (m) => m.satirlar.length === 500 && m.kalanSatirlar === null);
+    await act(() => denetim.iceAktar({ kaynak: 'fuar' }));
+    const suren = await bekle(kayit, (m) => m.is.is !== null);
+    expect(suren.is.suruyor).toBe(true);
+    expect(suren.satirlar).toEqual([]);
+    const biten = await bekle(kayit, (m) => m.is.is?.bitti === true, 10_000);
+    expect(biten.is.is).toMatchObject({
+      cumle: '501 adayı eklediniz. 1 satır eklenmedi.',
+      yuzde: 100,
+      baslik: '“adaylar.csv” dosyasını aktardınız.',
+    });
+    expect(biten.is.is?.sorunlar.map((s) => s.baslik)).toEqual(['502. satır']);
+    // Sayfaya yeniden giren kullanıcı son aktarımı görür.
+    const yeniden = ciz();
+    expect((await bekle(yeniden, (m) => m.is.is !== null)).is.is?.bitti).toBe(true);
+  }, 20_000);
+
+  it('yarıda kalan aktarımı kullanıcının isteğiyle sürdürür', async () => {
+    const kayit = ciz();
+    const ilk = await bekle(kayit, () => true);
+    const satirlar = Array.from({ length: 501 }, (_, i) => `Kişi ${i};k${i}@buyuk.test`);
+    await act(() => ilk.dosyaSec(dosya(['Ad;Mail', ...satirlar].join('\n'))));
+    const denetim = await bekle(kayit, (m) => m.aktarilabilir);
+    await act(() => denetim.iceAktar({ kaynak: 'fuar' }));
+    await bekle(kayit, (m) => m.is.suruyor);
+    const [kaydi] = crmDeposu().aktarimlar;
+    if (!kaydi) throw new Error('Aktarım başlamadı.');
+    kaydi.durum = 'durdu';
+    const duran = await bekle(kayit, (m) => m.is.is?.durdu === true, 10_000);
+    expect(duran.is.is?.durumAdi).toBe('Yarıda kaldı');
+    act(() => duran.is.devamEt());
+    const biten = await bekle(kayit, (m) => m.is.is?.bitti === true, 10_000);
+    expect(biten.is.is?.cumle).toBe('501 adayı eklediniz. 0 satır eklenmedi.');
+  }, 30_000);
 });
 
 /**
@@ -101,7 +179,7 @@ describe('useIceAktarma: kişi, kurum ve Excel', () => {
     const kayit = cizKurum();
     const ilk = await bekle(kayit, () => true);
     expect(ilk.metinler.dosyaAciklama).toBe(
-      'Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Sektör, Şehir.',
+      'Dosya Excel (.xlsx) ya da CSV olmalı. İlk satırda sütunların başlıkları bulunur. Ad, Sektör ve Şehir sütunları zorunludur.',
     );
     await act(() => ilk.dosyaSec(excel()));
     const denetim = await bekle(kayit, (m) => m.satirlar.length > 0);
@@ -161,13 +239,14 @@ describe('useIceAktarma: kişi, kurum ve Excel', () => {
     expect(sonra.sonuc).toBe('1 kişiyi eklediniz. 1 satır eklenmedi.');
   });
 
-  it('Excel dosyasıyla aday da eklenir', async () => {
+  it('Excel dosyasıyla aday da denetlenir', async () => {
     const kayit = ciz();
     const ilk = await bekle(kayit, () => true);
     await act(() => ilk.dosyaSec(excel('adaylar.xlsx')));
-    // Bu dosyada "Kurum" başlığı yoktur. Sunucu nedenini söyler.
-    const hatali = await bekle(kayit, (m) => m.dosyaHatasi !== null);
-    expect(hatali.dosyaHatasi).toBe('Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.');
+    // Bu dosyada iletişim bilgisi yoktur. Sütunlar tanınır, eksiği sunucu satır satır söyler.
+    const denetim = await bekle(kayit, (m) => m.satirlar.length > 0);
+    expect(denetim.sutunlar[0]?.etiket).toBe('“Ad” sütunu');
+    expect(denetim.aktarilabilir).toBe(false);
   });
 
   it('okunamayan Excel dosyasını ve eski .xls dosyasını cümleyle reddeder', async () => {

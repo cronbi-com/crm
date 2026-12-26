@@ -1164,18 +1164,60 @@
     },
     "iceAktar": "Adayları içe aktarın",
     "dosyaBasligi": "Dosyayı seçin",
-    "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Kurum, Telefon, E-posta.",
+    "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satırda sütunların başlıkları bulunur. Ad sütunu zorunludur.",
     "dosyaExcel": "Excel dosyasında yalnız ilk sayfa okunur. Satırları sunucu denetler.",
     "dosyaOzelAlan": "Sütunun başlığı bir özel alanın adıysa sunucu o sütunu da okur.",
     "dosyaSec": "Dosya seçin",
     "dosyaEtiketi": "Excel ya da CSV dosyası",
     "secilen": "\"{{ad}}\" dosyasını seçtiniz.",
+    "birak": "Dosyayı buraya bırakın ya da düğmeyle seçin.",
+    "ornek": {
+      "aciklama": "Dosyanız yoksa örnek dosyayı indirin ve doldurun.",
+      "xlsx": "Örnek Excel dosyasını indirin",
+      "csv": "Örnek CSV dosyasını indirin",
+      "indirildi": "Örnek dosyayı indirdiniz. Örnek satırın yerine kendi bilgilerinizi yazın."
+    },
+    "sutun": {
+      "baslik": "Sütunları kontrol edin",
+      "liste": "Dosyanın sütunları",
+      "aciklama": "Her sütunun hangi bilgi olduğunu seçin.",
+      "etiket": "“{{ad}}” sütunu",
+      "adsiz": "{{sira}}. sütun",
+      "ornek": "Dosyadaki örnek: {{deger}}",
+      "alma": "Bu sütunu almayın",
+      "onerilen": "Bu bilgiyi başlığa bakarak seçtik. Yanlışsa değiştirin.",
+      "taninmayan": "Bu sütunu tanımadık. Bilgisini siz seçin."
+    },
+    "denetleniyor": "Satırlar denetleniyor.",
+    "buyuk": "Dosyada {{toplam}} satır var. İlk {{denetlenen}} satırı denetledik. Kalan satırlar aktarım sırasında denetlenir.",
+    "is": {
+      "baslik": "Aktarımın ilerlemesi",
+      "sonuc": "Son aktarımın sonucu",
+      "dosya": "Dosyanın adı “{{ad}}”.",
+      "dosyaBitti": "“{{ad}}” dosyasını aktardınız.",
+      "dosyaAdsiz": "Dosyanın adı kayıtlı değil.",
+      "baslangic": "Aktarımı {{gun}} başlattınız.",
+      "ilerleme": "{{toplam}} satırın {{islenen}} satırı bitti.",
+      "eklenen": "Eklenen",
+      "mukerrer": "Benzeri olan",
+      "hatali": "Hatalı",
+      "sorunlar": "Eklenmeyen satırlar",
+      "fazlaSorun": "Eklenmeyen ilk {{sayi}} satır görünüyor.",
+      "devam": "Aktarıma devam edin",
+      "durum": {
+        "bekliyor": "Sırada bekliyor",
+        "suruyor": "Sürüyor",
+        "bitti": "Bitti",
+        "durdu": "Yarıda kaldı"
+      }
+    },
     "okunamadi": "Dosya okunamadı. Lütfen başka bir dosya seçin.",
     "onizlemeBasligi": "Dosyanın denetimi",
     "yeni": "{{sayi}} aday eklenecek.",
     "mukerrer": "{{sayi}} satırın benzeri var. Bu satırlar eklenmeyecek.",
     "hatali": "{{sayi}} satır eksik ya da hatalı. Bu satırlar eklenmeyecek.",
     "satirlar": "Dosyanın satırları",
+    "kalanlar": "Kalan {{sayi}} satırı gösterin",
     "satir": "{{sira}}. satır",
     "durum": {
       "yeni": "Eklenecek",
@@ -1188,14 +1230,14 @@
     "eskiExcel": "Eski Excel dosyası (.xls) okunamaz. Dosyayı .xlsx ya da CSV olarak kaydedin.",
     "kisi": {
       "iceAktar": "Kişileri içe aktarın",
-      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Kurum, Görevi, Telefon, E-posta.",
+      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satırda sütunların başlıkları bulunur. Ad sütunu zorunludur.",
       "yeni": "{{sayi}} kişi eklenecek.",
       "aktar": "Kişileri ekleyin",
       "listeyeDon": "Kişi listesini açın"
     },
     "kurum": {
       "iceAktar": "Kurumları içe aktarın",
-      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satır başlıktır: Ad, Sektör, Şehir.",
+      "dosyaAciklama": "Dosya Excel (.xlsx) ya da CSV olmalı. İlk satırda sütunların başlıkları bulunur. Ad, Sektör ve Şehir sütunları zorunludur.",
       "yeni": "{{sayi}} kurum eklenecek.",
       "aktar": "Kurumları ekleyin",
       "listeyeDon": "Kurum listesini açın"

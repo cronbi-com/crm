@@ -754,3 +754,21 @@ export type TeklifBaglantisiKaydi = {
   iptal: boolean;
   belge_html: string;
 };
+
+/** Arka planda süren dosya aktarımı. İş bitince `govde` boşalır. */
+export interface AktarimKaydi {
+  kod: string;
+  /** İşi başlatan kullanıcı. İşi yalnız o görür. */
+  sahibi: string;
+  liste: Sema<'CrmIceAktarmaListesi'>;
+  dosya_adi: string;
+  durum: Sema<'CrmIceAktarmaIsi'>['durum'];
+  toplam: number;
+  islenen: number;
+  eklenen: number;
+  mukerrer: number;
+  hatali: number;
+  sorunlar: Sema<'CrmIceAktarmaIsi'>['sorunlar'];
+  baslangic: string;
+  govde: Record<string, unknown>;
+}

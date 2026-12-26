@@ -2627,7 +2627,7 @@ CrmIceAktarmaIstegi:
         Dosyanın ilk sayfasının satırları. İlk satır başlıktır. Her hücre metindir. Boş hücre boş
         metindir. Başlıklar `csv` alanındaki başlıklarla aynıdır. Ön yüz bütün satırları olduğu
         gibi yollar. Sınırları sunucu denetler ve cümleyle söyler. En çok 500 veri satırı, 50 sütun
-        ve hücre başına 500 harf olabilir.
+        ve hücre başına 500 harf olabilir. Arka plan aktarımında sınır 50.000 veri satırıdır.
       items:
         type: array
         description: Bir satırın hücreleri.
@@ -2643,6 +2643,190 @@ CrmIceAktarmaIstegi:
       description: >-
         Kayıtların satış temsilcisi. Personel için üç listede de zorunludur. Müşteri satın alırsa
         hakediş bu kişiye yazılır. Ortak kendi adına ekler ve bu alanı göndermez.
+    esleme:
+      type: array
+      maxItems: 50
+      description: >-
+        Kullanıcının seçtiği sütun eşlemesi. Her öğe dosyadaki bir sütunun alan kodudur. Atlanan
+        sütun boştur. Bir alan yalnız bir sütun için seçilir. Verilmezse sunucu yalnız listenin
+        kendi başlıklarını ve özel alan adlarını tanır.
+      items:
+        type:
+          - string
+          - 'null'
+    dosya_adi:
+      type: string
+      maxLength: 140
+      description: Dosyanın adı. Yalnız arka plan aktarımında ekranda yazar.
+CrmIceAktarmaSutunu:
+  type: object
+  description: Dosyanın bir sütunu ve sunucunun o sütun için bulduğu alan.
+  required:
+    - sira
+    - baslik
+    - ornek
+    - alan
+    - durum
+  properties:
+    sira:
+      type: integer
+      description: Sütunun dosyadaki sırası.
+    baslik:
+      type: string
+      description: Sütunun dosyadaki başlığı.
+    ornek:
+      type: string
+      description: Sütundaki ilk dolu değer. İlk satırlarda değer yoksa boş metindir.
+    alan:
+      type:
+        - string
+        - 'null'
+      description: Sütunun yazılacağı alanın kodu. Alan bulunmadıysa boştur.
+    durum:
+      type: string
+      description: >-
+        `taninan` sütunun başlığı alanın kendi adıdır. `onerilen` sütunda sunucu alanı başlığın
+        yaygın yazımından bulur. `taninmayan` sütunu kullanıcı eşlemezse sunucu atlar.
+      enum:
+        - taninan
+        - onerilen
+        - taninmayan
+CrmIceAktarmaAlani:
+  type: object
+  description: Dosyadan doldurulabilen bir alan.
+  required:
+    - kod
+    - ad
+    - zorunlu
+  properties:
+    kod:
+      type: string
+      description: Alanın kodu.
+    ad:
+      type: string
+      description: Alanın ekranda yazan adı.
+    zorunlu:
+      type: boolean
+      description: Alan için bir sütun seçmek zorunluysa doğrudur.
+CrmIceAktarmaSutunlari:
+  type: object
+  description: Dosyanın sütunları ve seçilebilecek alanlar.
+  required:
+    - sutunlar
+    - alanlar
+    - cumle
+  properties:
+    sutunlar:
+      type: array
+      description: Dosyanın sütunları, dosyadaki sırayla.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaSutunu
+    alanlar:
+      type: array
+      description: Listenin temel alanları ve şirketin açık özel alanları.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaAlani
+    cumle:
+      type: string
+      description: Kaç sütun bulunduğunu ve hangilerinin tanınmadığını söyleyen cümle.
+CrmIceAktarmaIsi:
+  type: object
+  description: Arka planda süren bir dosya aktarımı.
+  required:
+    - kod
+    - liste
+    - dosya_adi
+    - durum
+    - toplam
+    - islenen
+    - yuzde
+    - eklenen_sayisi
+    - mukerrer_sayisi
+    - hatali_sayisi
+    - sorunlar
+    - baslangic
+    - cumle
+  properties:
+    kod:
+      type: string
+      description: Aktarımın kodu.
+    liste:
+      $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaListesi
+    dosya_adi:
+      type: string
+      description: Dosyanın adı. Bilinmiyorsa boş metindir.
+    durum:
+      type: string
+      description: >-
+        Aktarımın durumu. `durdu` durumundaki aktarımı kullanıcı sürdürür. Aktarım kendiliğinden
+        yeniden başlamaz.
+      enum:
+        - bekliyor
+        - suruyor
+        - bitti
+        - durdu
+    toplam:
+      type: integer
+      description: Dosyadaki veri satırı sayısı.
+    islenen:
+      type: integer
+      description: Biten satır sayısı.
+    yuzde:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: Biten satırların yüzdesi. Sunucu hesaplar.
+    eklenen_sayisi:
+      type: integer
+      description: Eklenen kayıt sayısı.
+    mukerrer_sayisi:
+      type: integer
+      description: Benzeri bulunduğu için eklenmeyen satır sayısı.
+    hatali_sayisi:
+      type: integer
+      description: Eksik ya da hatalı olduğu için eklenmeyen satır sayısı.
+    sorunlar:
+      type: array
+      description: Eklenmeyen ilk 200 satır ve nedeni.
+      items:
+        type: object
+        required:
+          - sira
+          - ozet
+          - durum
+          - cumle
+        properties:
+          sira:
+            type: integer
+            description: Satırın dosyadaki sırası. Başlık satırı sayılmaz.
+          ozet:
+            type: string
+            description: Satırın kime ait olduğunu söyleyen kısa metin.
+          durum:
+            type: string
+            description: Satırın sonucu.
+            enum:
+              - mukerrer
+              - hatali
+          cumle:
+            type: string
+            description: Satırın neden eklenmediğini söyleyen cümle.
+    baslangic:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    cumle:
+      type: string
+      description: Durumu ya da sonucu söyleyen cümle.
+CrmIceAktarmaIsleri:
+  type: object
+  description: Kullanıcının son aktarımları.
+  required:
+    - isler
+  properties:
+    isler:
+      type: array
+      description: Aktarımlar. Yeni aktarım önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmIceAktarmaIsi
 CrmIceAktarmaSatiri:
   type: object
   description: Dosyanın bir satırı ve o satırın sonucu.
