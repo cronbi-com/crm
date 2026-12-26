@@ -1479,6 +1479,9 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `/crm/ekler` | `crm/ekler.py` | Dosya en çok 10 MB olur. Yalnız izinli uzantılar kabul edilir. |
 | `/crm/ozel-alanlar` | `crm/ozel_alan.py` | İşletme sahibi aday, fırsat, kurum ya da kişi formuna alan ekler, düzenler, kapatır ve açar. |
 | `PATCH /crm/kurumlar/{kod}` ve `PATCH /crm/kisiler/{kod}` | `crm/kayitlar.py` | Kurumun ve kişinin bilgileri ile özel alanları düzenleme formuyla değişir. |
+| `POST /crm/kisiler` ve `POST /crm/kurumlar` | `crm/kayit_ekleme.py` | Kişi ve kurum formla eklenir. Formların adı `kisi` ve `kurum` olur. Benzer kayıt varsa cevap 409 `mukerrer` olur. Onaylı istek `mukerrer_onayi` taşır. |
+| `POST /crm/mukerrer-denetimi` | `crm/kayit_ekleme.py` | Yeni kaydın benzerlerini arar. `kayit_turu` aday, kişi ya da kurum olur. Boşsa aday aranır. |
+| `PATCH /crm/kisiler/{kod}` içinde `kurum_kodu` | `crm/kayitlar.py` | Kişinin kurumunu değiştirir. Alan gelmezse kurum aynı kalır. Boş gelirse kurum kalkar. |
 | `/crm/baglantilar` | `crm/baglanti.py` | Kullanıcı posta kutusunu ve takvimini bağlar, kaldırır ve eşitler. |
 | `/crm/kullanicilar` | `crm/yonetim.py` | İşletme sahibi rol değiştirir, hesap kapatır ve kullanıcı davet eder. |
 | `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. |

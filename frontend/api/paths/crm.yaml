@@ -460,6 +460,43 @@ kisiler:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmKisiEkle
+    tags:
+      - crm
+    summary: Yeni kişi ekler.
+    description: >-
+      Alanlar "kisi" formunun şemasına uyar. Benzer kayıt varsa ve kullanıcı onay vermediyse 409
+      döner. Yönetim ekibi satış temsilcisini formda seçer.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayit
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKisiAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 kisi:
   get:
     operationId: crmKisiGetir
@@ -499,7 +536,8 @@ kisi:
     summary: Kişinin bilgilerini değiştirir.
     description: >-
       Alanlar "kisi-duzenle" formunun şemasına uyar. Form kişinin temel bilgilerini ve şirketin
-      kişi için tanımladığı açık özel alanları taşır. Kayda yazabilen ve kişiyi görebilen kullanıcı
+      kişi için tanımladığı açık özel alanları taşır. Kişinin kurumu yalnız `kurum_kodu` gönderilirse
+      değişir. Boş değer kurumu kaldırır. Kayda yazabilen ve kişiyi görebilen kullanıcı
       değiştirir. Sürüm eskiyse 409 döner.
     security:
       - frappeOturumu: []
@@ -576,6 +614,43 @@ kurumlar:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  post:
+    operationId: crmKurumEkle
+    tags:
+      - crm
+    summary: Yeni kurum ekler.
+    description: >-
+      Alanlar "kurum" formunun şemasına uyar. Aynı adlı kurum varsa ve kullanıcı onay vermediyse 409
+      döner. Ad başka bir sorumlunun kurumunda varsa ada sorumlunun kodu eklenir.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayit
+    responses:
+      '201':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmKurumAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 kurum:
   get:
     operationId: crmKurumGetir
@@ -1113,7 +1188,9 @@ mukerrer_denetimi:
     tags:
       - crm
     summary: Yeni kayda benzeyen kayıtları arar.
-    description: E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez.
+    description: >-
+      E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez. `kayit_turu` verilmezse adaya
+      benzeyen kayıtlar aranır.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -1122,7 +1199,7 @@ mukerrer_denetimi:
       content:
         application/json:
           schema:
-            $ref: ../openapi.yaml#/components/schemas/CrmYeniKayit
+            $ref: ../openapi.yaml#/components/schemas/CrmMukerrerDenetimi
     responses:
       '200':
         description: Başarılı yanıt.

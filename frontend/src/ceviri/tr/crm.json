@@ -40,6 +40,14 @@
       "baslik": "Yeni aday",
       "soru": "Kimi takip etmek istiyorum?"
     },
+    "crm-kisi-yeni": {
+      "baslik": "Yeni kişi",
+      "soru": "Kimin bilgisini kaydediyorum?"
+    },
+    "crm-kurum-yeni": {
+      "baslik": "Yeni kurum",
+      "soru": "Hangi kurumu kaydediyorum?"
+    },
     "crm-firsat-yeni": {
       "baslik": "Yeni fırsat",
       "soru": "Hangi satışı takip etmek istiyorum?"
@@ -898,10 +906,24 @@
   "yeniAday": {
     "ekle": "Yeni aday ekleyin",
     "kaydet": "Adayı kaydedin",
-    "benzerBaslik": "Benzer kayıt var",
     "benzerAciklama": "Bu kayıtlar yeni adaya benziyor. Önce bu kayıtlara bakın.",
-    "yineDeEkle": "Yine de yeni aday ekleyin",
+    "yineDeEkle": "Yine de yeni aday ekleyin"
+  },
+  "yeniKayit": {
+    "benzerBaslik": "Benzer kayıt var",
     "kaydiAcin": "{{ad}} kaydını açın"
+  },
+  "yeniKisi": {
+    "ekle": "Yeni kişi ekleyin",
+    "kaydet": "Kişiyi kaydedin",
+    "benzerAciklama": "Bu kayıtlar yeni kişiye benziyor. Önce bu kayıtlara bakın.",
+    "yineDeEkle": "Yine de yeni kişi ekleyin"
+  },
+  "yeniKurum": {
+    "ekle": "Yeni kurum ekleyin",
+    "kaydet": "Kurumu kaydedin",
+    "benzerAciklama": "Bu kurumların adı yeni kurumla aynı. Önce bu kayıtlara bakın.",
+    "yineDeEkle": "Yine de yeni kurum ekleyin"
   },
   "yeniFirsat": {
     "ekle": "Yeni fırsat ekleyin",

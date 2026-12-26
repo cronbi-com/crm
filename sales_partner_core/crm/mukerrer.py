@@ -1,4 +1,4 @@
-"""Mükerrer kayıtlar: benzer kayıt denetimi, mükerrer grupları ve birleştirme.
+"""Mükerrer kayıtlar: mükerrer grupları ve birleştirme. Yeni kaydın denetimi `kayit_ekleme` modülündedir.
 
 Birleştirmeyi Frappe'nin kendi kayıt birleştirmesi yapar (`rename_doc(..., merge=True)`).
 Bu işlev kaynağa bağlı bütün kayıtları hedefe taşır ve kaynağı siler.
@@ -12,13 +12,9 @@ from frappe.model.rename_doc import rename_doc
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.crm import denetim
 from sales_partner_core.crm.depo import Depo, sade
-from sales_partner_core.crm.kayitlar import benzer_kayitlar, gorunen_ad, nesne
+from sales_partner_core.crm.kayitlar import gorunen_ad, nesne
 from sales_partner_core.crm.sabitler import TABLOLAR
 from sales_partner_core.crm.yetki import yazma_izni
-
-
-def mukerrer_denetimi(b: Baglam, govde) -> dict:
-    return {"eslesmeler": benzer_kayitlar(Depo(b), nesne(nesne(govde).get("alanlar")))}
 
 
 def ayni_olanlar(kayitlar: list[dict], anahtar) -> list[list[dict]]:

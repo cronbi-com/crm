@@ -33,6 +33,7 @@ from sales_partner_core.crm import (
     eposta_sablonu,
     gorunum,
     kayitlar,
+    kayit_ekleme,
     mukerrer,
     proje_izni,
     teklif,
@@ -208,7 +209,7 @@ class TestAdaylar(CrmTesti):
 
     def test_benzer_kayit_yakalanir_ve_onaysiz_ekleme_409_alir(self):
         benzer = {"ad": "Deniz Aktaş", "kurum_adi": "Aktaş Züccaciye", "kaynak": "fuar", "eposta": "aday02@ornek.test"}
-        denetim = mukerrer.mukerrer_denetimi(self.b, {"alanlar": benzer})
+        denetim = kayit_ekleme.mukerrer_denetimi(self.b, {"alanlar": benzer})
         self.assertEqual([e["kayit_kodu"] for e in denetim["eslesmeler"]], ["ADY-0002"])
         self.assertEqual(self.hata(409, kayitlar.aday_ekle, {"alanlar": benzer}).kod, "mukerrer")
         veri = kayitlar.aday_ekle(self.b, {"alanlar": benzer, "mukerrer_onayi": True})
@@ -2284,7 +2285,7 @@ class TestRolMatrisi(CrmTesti):
         self.assertEqual(kayitlar.kisi_getir(self.b, "KSI-0001")["kisi"]["ad"], "Selin Akın")
         self.assertGreaterEqual(len(kayitlar.gorev_listesi(self.b, None)["gorevler"]), 14)
         self.assertEqual([g["kayit_turu"] for g in mukerrer.mukerrer_listesi(self.b)["gruplar"]], ["kisi", "kurum"])
-        self.assertEqual(len(mukerrer.mukerrer_denetimi(self.b, {"alanlar": {"eposta": "aday02@ornek.test"}})["eslesmeler"]), 1)
+        self.assertEqual(len(kayit_ekleme.mukerrer_denetimi(self.b, {"alanlar": {"eposta": "aday02@ornek.test"}})["eslesmeler"]), 1)
         self.assertIn("ADY-0009", [s["kod"] for s in arama.ara(self.b, "İPEK")["sonuclar"]])
         dosya, icerik = aktarim.disa_aktar(self.b, "aday")
         self.assertEqual([dosya, len(icerik.strip().split("\r\n"))], ["adaylar.csv", 13])

@@ -23,6 +23,11 @@ export interface VeriSutunu<T> {
   siralama?: SutunSiralamasi;
   /** Başlığın yanındaki eylem. Örneğin sütunun filtre düğmesi. */
   baslikEylemi?: ReactNode;
+  /**
+   * Hücrenin dış bağlantısı. Örneğin `tel:` ya da `mailto:`. `null` dönerse değer düz yazıdır.
+   * Telefon listesinde bağlantı satırın altında ayrı durur. Satırın kendi bağlantısına karışmaz.
+   */
+  baglanti?: (satir: T) => string | null;
   /** Telefonda satırın başlığı olur. Masaüstünde bağlantı hücresi olur. */
   birincil?: boolean;
 }

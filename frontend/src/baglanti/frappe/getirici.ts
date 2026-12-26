@@ -7,6 +7,7 @@ import { crmEpostaIsleyicileri } from '../api/mock/crmEposta';
 import { crmGorunumIsleyicileri } from '../api/mock/crmGorunum';
 import { crmIsCizelgesiIsleyicileri } from '../api/mock/crmIsCizelgesi';
 import { crmIzinIsleyicileri } from '../api/mock/crmIzin';
+import { crmKayitEklemeIsleyicileri } from '../api/mock/crmKayitEkleme';
 import { crmListeHunisiIsleyicileri } from '../api/mock/crmListeHunisi';
 import type { Sema } from '../api/mock/tipler';
 import { epostaGonder, oncekiGonderim, taslaklariYaz } from './eposta';
@@ -28,6 +29,7 @@ const ISLEYICILER: HttpHandler[] = [
   ...crmIsCizelgesiIsleyicileri,
   ...crmListeHunisiIsleyicileri,
   ...crmAramaIsleyicileri,
+  ...crmKayitEklemeIsleyicileri,
   ...crmIzinIsleyicileri,
   ...crmAktarimIsleyicileri,
   ...crmEpostaIsleyicileri,
@@ -37,7 +39,7 @@ sonBakilanlariTarayicidaSakla();
 
 /** Yanıtlanan okuma uçları. Listede olmayan uç 404 döner. */
 const OKUMA =
-  /^\/crm\/(sema\/(aday|eposta|firsat|firsat-duzenle|kisi-duzenle|kurum-duzenle|gorev|gorusme|donusum|kayip)|(adaylar|firsatlar|kisiler|kurumlar)(\/[^/]+)?|gorevler|sorumlular|izinler|mukerrerler|gruplar|durum-gruplari|liste-alanlari|liste-ozeti|aday-hunisi|sayim|rapor|huni|pivot|takvim|is-cizelgesi|liste-hunisi|ara|disa-aktar|eposta\/(secenekler|imza))$/;
+  /^\/crm\/(sema\/(aday|eposta|firsat|firsat-duzenle|kisi|kisi-duzenle|kurum|kurum-duzenle|gorev|gorusme|donusum|kayip)|(adaylar|firsatlar|kisiler|kurumlar)(\/[^/]+)?|gorevler|sorumlular|izinler|mukerrerler|gruplar|durum-gruplari|liste-alanlari|liste-ozeti|aday-hunisi|sayim|rapor|huni|pivot|takvim|is-cizelgesi|liste-hunisi|ara|disa-aktar|eposta\/(secenekler|imza))$/;
 
 const json = (govde: unknown, durum: number) =>
   new Response(JSON.stringify(govde), {

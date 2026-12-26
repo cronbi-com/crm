@@ -18,18 +18,16 @@ import {
   crmDeposu,
   denetimYaz,
   etkinOzelAlanlar,
-  hareketEkle,
   kayitAlanlariniDogrula,
   kurumBul,
   adayGruplari,
   listeSatirlari,
-  ozelDegerleriOku,
   ozelDegerMetni,
   ozelHucre,
-  sonrakiKod,
   suz,
   yazanBaglami,
 } from './crm';
+import { kisiOlustur, kurumOlustur } from './crmKayitEkleme';
 import { aramaOku } from './crmSayfalama';
 import { excelYaz } from './crmExcelYaz';
 import { ADAY_DURUM_ADLARI, ASAMALAR } from './crmVeri';
@@ -359,23 +357,7 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
       };
     },
     ekle: (b, alanlar, { sahip }) => {
-      const depo = crmDeposu();
-      const metin = (deger: unknown) => (typeof deger === 'string' && deger ? deger : null);
-      const yeni = {
-        kod: sonrakiKod(
-          'KSI',
-          depo.kisiler.map((k) => k.kod),
-        ),
-        ad: String(alanlar.ad),
-        unvan: metin(alanlar.unvan),
-        kurum_kodu: metin(alanlar.kurum_kodu),
-        telefon: metin(alanlar.telefon),
-        eposta: metin(alanlar.eposta),
-        sahip_kodu: sahip,
-        ozel: ozelDegerleriOku('kisi', alanlar),
-      };
-      depo.kisiler.push(yeni);
-      hareketEkle(b, 'kisi', yeni.kod, sahip, { tur: 'kayit' });
+      kisiOlustur(b, alanlar, sahip);
     },
   },
   kurum: {
@@ -404,20 +386,7 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
       return { durum: 'yeni', iz: [ad], alanlar: dogrulama.alanlar };
     },
     ekle: (b, alanlar, { sahip }) => {
-      const depo = crmDeposu();
-      const yeni = {
-        kod: sonrakiKod(
-          'KRM',
-          depo.kurumlar.map((k) => k.kod),
-        ),
-        ad: String(alanlar.ad),
-        sektor: String(alanlar.sektor),
-        sehir: String(alanlar.sehir),
-        sahip_kodu: sahip,
-        ozel: ozelDegerleriOku('kurum', alanlar),
-      };
-      depo.kurumlar.push(yeni);
-      hareketEkle(b, 'kurum', yeni.kod, sahip, { tur: 'kayit' });
+      kurumOlustur(b, alanlar, sahip);
     },
   },
 };

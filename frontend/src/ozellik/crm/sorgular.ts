@@ -515,8 +515,8 @@ export function useAdayEkle() {
 /** Yeni kayda benzeyen kayıtları sorar. Kayıt eklemez. */
 export function useMukerrerDenetimi() {
   return useMutation({
-    mutationFn: async (alanlar: FormVerisi): Promise<MukerrerKaydi[]> => {
-      const { data } = await api.POST('/crm/mukerrer-denetimi', { body: { alanlar } });
+    mutationFn: async (istek: Sema<'CrmMukerrerDenetimi'>): Promise<MukerrerKaydi[]> => {
+      const { data } = await api.POST('/crm/mukerrer-denetimi', { body: istek });
       return dolu(data).eslesmeler;
     },
   });
@@ -932,6 +932,28 @@ export function useKurumGuncelle(kod: string) {
       return dolu(data);
     },
     onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmKurum(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useKisiEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmYeniKayit'>): Promise<KisiAyrintisi> => {
+      const { data } = await api.POST('/crm/kisiler', { body: istek });
+      return dolu(data);
+    },
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export function useKurumEkle() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmYeniKayit'>): Promise<KurumAyrintisi> => {
+      const { data } = await api.POST('/crm/kurumlar', { body: istek });
+      return dolu(data);
+    },
     onSettled: () => crmYenile(istemci),
   });
 }

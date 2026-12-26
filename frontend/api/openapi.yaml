@@ -1017,6 +1017,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmDonusumSonucu
     CrmMukerrerKaydi:
       $ref: ./schemas/crm.yaml#/CrmMukerrerKaydi
+    CrmMukerrerDenetimi:
+      $ref: ./schemas/crm.yaml#/CrmMukerrerDenetimi
     CrmMukerrerYaniti:
       $ref: ./schemas/crm.yaml#/CrmMukerrerYaniti
     CrmMukerrerGrubu:

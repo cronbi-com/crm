@@ -8,6 +8,7 @@ import {
   belgeAdi,
   DOCTYPE,
   GORUSME_BASLIKLARI,
+  guvenliKod,
   htmlYap,
   IHTIYAC_BASLIGI,
   kaynakAdiBul,
@@ -269,6 +270,28 @@ function anaSatiriYaz(
   return [...liste, { [alan]: deger, [anaAlan]: 1 }];
 }
 
+const kisiEkle: Hazirlayici = () => {
+  const k = son(crmDeposu().kisiler);
+  return async () => {
+    const kayit = await ekle('Contact', {
+      ...adiBol(k.ad),
+      ...(k.unvan ? { designation: k.unvan } : {}),
+      ...(k.kurum_kodu ? { company_name: belgeAdi('kurum', k.kurum_kodu) } : {}),
+      email_ids: anaSatiriYaz([], 'email_id', 'is_primary', k.eposta),
+      phone_nos: anaSatiriYaz([], 'phone', 'is_primary_mobile_no', k.telefon),
+    });
+    return { oku: yol('kisiler', guvenliKod(String(kayit.name))) };
+  };
+};
+
+const kurumEkle: Hazirlayici = () => {
+  const k = son(crmDeposu().kurumlar);
+  return async () => {
+    const kayit = await ekle('CRM Organization', { organization_name: k.ad, industry: k.sektor });
+    return { oku: yol('kurumlar', guvenliKod(String(kayit.name))) };
+  };
+};
+
 const kisiDegistir: Hazirlayici = (kod, govde) => {
   const k = bul(crmDeposu().kisiler, kod);
   return async () => {
@@ -279,6 +302,7 @@ const kisiDegistir: Hazirlayici = (kod, govde) => {
       ...adiBol(k.ad),
       middle_name: '',
       designation: k.unvan ?? '',
+      company_name: k.kurum_kodu ? belgeAdi('kurum', k.kurum_kodu) : '',
       email_ids: anaSatiriYaz(eski.email_ids, 'email_id', 'is_primary', k.eposta),
       phone_nos: anaSatiriYaz(
         eski.phone_nos,
@@ -381,6 +405,8 @@ const YAZICILAR: ReadonlyArray<[yontem: string, desen: RegExp, hazirla: Hazirlay
   ['POST', /^\/crm\/adaylar\/([^/]+)\/donustur$/, adayDonustur],
   ['POST', /^\/crm\/firsatlar$/, firsatEkle],
   ['PATCH', /^\/crm\/firsatlar\/([^/]+)$/, firsatDegistir],
+  ['POST', /^\/crm\/kisiler$/, kisiEkle],
+  ['POST', /^\/crm\/kurumlar$/, kurumEkle],
   ['PATCH', /^\/crm\/kisiler\/([^/]+)$/, kisiDegistir],
   ['PATCH', /^\/crm\/kurumlar\/([^/]+)$/, kurumDegistir],
   ['POST', /^\/crm\/gorevler$/, gorevEkle],

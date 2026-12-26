@@ -124,7 +124,7 @@ type Alanlar = Record<string, unknown>;
 const BUGUN = meta.bugun;
 const NOT_EN_UZUN = 1000;
 /** Yönetim ekibinin eklediği kaydın ilk sorumlusu. Kendi projesinin ortağıdır. Ekip sonra başkasına atar. */
-const varsayilanSahip = (b: Baglam) => `${b.proje}-cozum-01`;
+export const varsayilanSahip = (b: Baglam) => `${b.proje}-cozum-01`;
 /**
  * Her projenin kod aralığı: tabandan büyük, tavana kadar. Böylece bir kod iki projede birden olmaz.
  * İstoç 0001'den, Segika 5001'den, üçüncü örnek proje 8001'den sayar.
@@ -797,7 +797,13 @@ function kisiSatiri(
     surum: k.surum ?? '1',
     ozel_alanlar: ozelAlanlar('kisi', k.ozel),
     form_degerleri: {
-      ...doluAlanlar({ ad: k.ad, unvan: k.unvan, telefon: k.telefon, eposta: k.eposta }),
+      ...doluAlanlar({
+        ad: k.ad,
+        unvan: k.unvan,
+        telefon: k.telefon,
+        eposta: k.eposta,
+        kurum_kodu: k.kurum_kodu,
+      }),
       ...ozelHamDegerler('kisi', k.ozel),
     },
   };
@@ -1306,12 +1312,12 @@ function isSirasi(
   return x.siradaki_is_tarihi.localeCompare(y.siradaki_is_tarihi) || x.kod.localeCompare(y.kod);
 }
 
-async function govdeOku(request: Request): Promise<Alanlar | null> {
+export async function govdeOku(request: Request): Promise<Alanlar | null> {
   const govde: unknown = await request.json().catch(() => null);
   return typeof govde === 'object' && govde !== null ? (govde as Alanlar) : null;
 }
 
-function nesne(deger: unknown): Alanlar {
+export function nesne(deger: unknown): Alanlar {
   return typeof deger === 'object' && deger !== null && !Array.isArray(deger)
     ? (deger as Alanlar)
     : {};
@@ -1354,7 +1360,7 @@ function formuDogrula(b: Baglam, form: FormAdi, alanlar: unknown) {
 }
 
 /** Karşılaştırma için sadeleştirir: küçük harf, boşluksuz, şirket eki ve noktalama olmadan. */
-function sade(deger: string | null | undefined): string {
+export function sade(deger: string | null | undefined): string {
   return (deger ?? '')
     .toLocaleLowerCase('tr')
     .replace(/(^|\s)(a\.?\s?ş\.?|ltd\.?\s?şti\.?)(?=\s|$)/g, ' ')
@@ -1480,7 +1486,7 @@ function istekKaydi(b: Baglam, govde: Alanlar | null) {
   return { tur: tur as KayitTuru, kod, sahip: kayit.sahip, ad: kayit.ad };
 }
 
-function kisiAyrintisi(b: Baglam, k: KisiKaydi): Sema<'CrmKisiAyrintisi'> {
+export function kisiAyrintisi(b: Baglam, k: KisiKaydi): Sema<'CrmKisiAyrintisi'> {
   const firsatlar = gorunenFirsatlar(b).filter((f) => f.kisi_kodu === k.kod);
   return {
     kisi: kisiSatiri(b, k),
@@ -1494,7 +1500,7 @@ function kisiAyrintisi(b: Baglam, k: KisiKaydi): Sema<'CrmKisiAyrintisi'> {
   };
 }
 
-function kurumAyrintisi(b: Baglam, k: KurumKaydi): Sema<'CrmKurumAyrintisi'> {
+export function kurumAyrintisi(b: Baglam, k: KurumKaydi): Sema<'CrmKurumAyrintisi'> {
   const kisiler = depo.kisiler.filter(
     (kisi) => kisi.kurum_kodu === k.kod && gorebilir(b, kisi.sahip_kodu),
   );
@@ -1522,7 +1528,7 @@ function kurumAyrintisi(b: Baglam, k: KurumKaydi): Sema<'CrmKurumAyrintisi'> {
 /** Kişi ve kurum formunun değerlerini şemayla doğrular. İçe aktarma düzenleme formunun kuralını kullanır. */
 export function kayitAlanlariniDogrula(
   b: Baglam,
-  form: 'kisi-duzenle' | 'kurum-duzenle',
+  form: 'kisi' | 'kurum' | 'kisi-duzenle' | 'kurum-duzenle',
   alanlar: unknown,
 ) {
   return formuDogrula(b, form, alanlar);
@@ -2231,6 +2237,8 @@ export const crmIsleyicileri: HttpHandler[] = [
     k.unvan = metin(sonuc.alanlar.unvan);
     k.telefon = metin(sonuc.alanlar.telefon);
     k.eposta = metin(sonuc.alanlar.eposta);
+    // Kurum yalnız gönderilirse değişir. Boş değer kurumu kaldırır.
+    if ('kurum_kodu' in nesne(govde.alanlar)) k.kurum_kodu = metin(sonuc.alanlar.kurum_kodu);
     k.ozel = ozelDegerleriOku('kisi', sonuc.alanlar, k.ozel);
     k.surum = sonrakiSurum(k.surum ?? '1');
     denetimYaz(b, 'kayit-degisikligi', `“${k.ad}” adlı kişinin bilgilerini değiştirdi.`, k);
@@ -2466,15 +2474,6 @@ export const crmIsleyicileri: HttpHandler[] = [
     depo.notlar.push(yeni);
     denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydına not yazdı.`, { kod, ad: kayit.ad });
     return yanit(notSatiri(b, yeni), 201);
-  }),
-
-  http.post(`${API}/crm/mukerrer-denetimi`, async ({ request }) => {
-    const b = baglamAl();
-    if (b instanceof HttpResponse) return b;
-    const govde = await govdeOku(request);
-    return yanit({
-      eslesmeler: benzerKayitlar(b, nesne(govde?.alanlar)),
-    } satisfies Sema<'CrmMukerrerYaniti'>);
   }),
 
   http.get(`${API}/crm/mukerrerler`, () => {

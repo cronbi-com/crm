@@ -1496,7 +1496,11 @@ export interface paths {
      */
     get: operations['crmKisileriGetir'];
     put?: never;
-    post?: never;
+    /**
+     * Yeni kişi ekler.
+     * @description Alanlar "kisi" formunun şemasına uyar. Benzer kayıt varsa ve kullanıcı onay vermediyse 409 döner. Yönetim ekibi satış temsilcisini formda seçer.
+     */
+    post: operations['crmKisiEkle'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1522,7 +1526,7 @@ export interface paths {
     head?: never;
     /**
      * Kişinin bilgilerini değiştirir.
-     * @description Alanlar "kisi-duzenle" formunun şemasına uyar. Form kişinin temel bilgilerini ve şirketin kişi için tanımladığı açık özel alanları taşır. Kayda yazabilen ve kişiyi görebilen kullanıcı değiştirir. Sürüm eskiyse 409 döner.
+     * @description Alanlar "kisi-duzenle" formunun şemasına uyar. Form kişinin temel bilgilerini ve şirketin kişi için tanımladığı açık özel alanları taşır. Kişinin kurumu yalnız `kurum_kodu` gönderilirse değişir. Boş değer kurumu kaldırır. Kayda yazabilen ve kişiyi görebilen kullanıcı değiştirir. Sürüm eskiyse 409 döner.
      */
     patch: operations['crmKisiGuncelle'];
     trace?: never;
@@ -1560,7 +1564,11 @@ export interface paths {
      */
     get: operations['crmKurumlariGetir'];
     put?: never;
-    post?: never;
+    /**
+     * Yeni kurum ekler.
+     * @description Alanlar "kurum" formunun şemasına uyar. Aynı adlı kurum varsa ve kullanıcı onay vermediyse 409 döner. Ad başka bir sorumlunun kurumunda varsa ada sorumlunun kodu eklenir.
+     */
+    post: operations['crmKurumEkle'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1890,7 +1898,7 @@ export interface paths {
     put?: never;
     /**
      * Yeni kayda benzeyen kayıtları arar.
-     * @description E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez.
+     * @description E-posta, telefon ve ad benzerliğine bakar. Kayıt eklemez. `kayit_turu` verilmezse adaya benzeyen kayıtlar aranır.
      */
     post: operations['crmMukerrerDenetle'];
     delete?: never;
@@ -6819,6 +6827,8 @@ export interface components {
       | 'urun'
       | 'kurum-duzenle'
       | 'kisi-duzenle'
+      | 'kurum'
+      | 'kisi'
       | 'ice-aktar-kayit';
     /** @description Adayı fırsata dönüştürme isteği. */
     CrmDonusumIstegi: {
@@ -6843,6 +6853,15 @@ export interface components {
       ad: string;
       /** @description Kaydı tanıtan kısa cümle. */
       aciklama: string;
+    };
+    /** @description Kaydedilmek istenen bilgiler. Kayıt eklenmeden benzerleri aranır. */
+    CrmMukerrerDenetimi: {
+      /**
+       * @description Eklenecek kaydın türü. Verilmezse adaydır.
+       * @enum {string}
+       */
+      kayit_turu?: 'aday' | 'kisi' | 'kurum';
+      alanlar: components['schemas']['CrmFormVerisi'];
     };
     /** @description Yeni kayda benzeyen kayıtlar. Benzer kayıt yoksa liste boştur. */
     CrmMukerrerYaniti: {
@@ -11656,6 +11675,36 @@ export interface operations {
       404: components['responses']['Bulunamadi'];
     };
   };
+  crmKisiEkle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmYeniKayit'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKisiAyrintisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
   crmKisiGetir: {
     parameters: {
       query?: never;
@@ -11778,6 +11827,36 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmKurumEkle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmYeniKayit'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKurumAyrintisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmKurumGetir: {
@@ -12323,7 +12402,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['CrmYeniKayit'];
+        'application/json': components['schemas']['CrmMukerrerDenetimi'];
       };
     };
     responses: {

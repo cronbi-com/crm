@@ -118,7 +118,7 @@ export function VeriTablosu<T extends object>({
       onCell: () => ({ style: { minWidth: genislik }, 'data-tur': tur }) as object,
       render: (_: unknown, satir: T) => {
         const icerik = sutun.deger(satir);
-        const adres = sutun === birincil ? model.satirBaglantisi?.(satir) : undefined;
+        const adres = sutun === birincil ? model.satirBaglantisi?.(satir) : sutun.baglanti?.(satir);
         return adres ? (
           <a href={adres} className={stiller.baglanti}>
             {icerik}

@@ -5,6 +5,7 @@ import { VeriGorunumu } from '@/katalog/VeriGorunumu';
 import type { SutunTuru, VeriModeli } from '@/katalog/VeriGorunumu/model';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { sayi, tarih, tutar } from '@/uygulama/bicim';
+import { epostaBaglantisi, telefonBaglantisi } from '../model';
 import { yonAdi } from './cumleler';
 import { AlanlarYok } from './FiltreDurumlari';
 import { siradakiSiralama } from './kosul';
@@ -25,6 +26,17 @@ const TURLER: Record<AlanTuru, SutunTuru> = {
 const UZUN_ALANLAR = new Set(['ihtiyac', 'konu', 'baslik']);
 /** Tam cümle taşıyan alanlar. Sütun dar kalırsa cümle beş satıra bölünürdü. */
 const CUMLE_GENISLIGI: Partial<Record<string, number>> = { sla_durumu: 18 };
+
+/** Telefon ve e-posta sütunu tıklanınca arama ya da yeni e-posta açılır. */
+function iletisimBaglantisi(alan: string) {
+  const kur =
+    alan === 'telefon' ? telefonBaglantisi : alan === 'eposta' ? epostaBaglantisi : undefined;
+  if (!kur) return undefined;
+  return ({ kayit }: { kayit: object }) => {
+    const deger = (kayit as Record<string, unknown>)[alan];
+    return typeof deger === 'string' ? kur(deger) : null;
+  };
+}
 
 export interface TabloSatiri<K> {
   kod: string;
@@ -86,6 +98,7 @@ export function KayitTablosu<K extends object>({
         enAzGenislik: CUMLE_GENISLIGI[alan.alan],
         birincil: alan === denetim.alanlar[0],
         deger: (satir) => yaz(alan, satir.kayit),
+        baglanti: iletisimBaglantisi(alan.alan),
         siralama: {
           yon: sira ? (sira.ters ? 'azalan' : 'artan') : null,
           aciklama: sonraki

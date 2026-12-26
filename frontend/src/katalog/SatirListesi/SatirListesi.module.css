@@ -192,6 +192,29 @@
   color: var(--sp-renk-metin-ikincil);
 }
 
+/* Satırın altındaki telefon ve e-posta bağlantıları. Her birinin dokunma alanı tamdır. */
+.disBaglantilar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b5);
+  padding-inline: var(--sp-bosluk-b4);
+  padding-block-end: var(--sp-bosluk-b3);
+}
+
+.disBaglanti {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  min-block-size: var(--sp-dokunma-alani);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
 /* Durum yazısı nötr bir rozet olur. Anlamı yazıdan gelir. */
 .rozet {
   display: inline-flex;

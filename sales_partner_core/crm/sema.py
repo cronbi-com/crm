@@ -287,23 +287,27 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                 **firsat_alanlari,
             },
         }
-    if form == "kurum-duzenle":
+    if form in ("kurum", "kurum-duzenle"):
+        # Yeni kurumun formunda satış temsilcisi de vardır. Kurumun temsilcisi sonradan bu formla değişmez.
+        temsilci = temsilci_alani(temsilciler, 4, "Kurumla ilgilenecek kişiyi seçin.") if form == "kurum" else {}
         kurum_zorunlu, kurum_alanlari = hedefin_alanlari(ozel_alanlar, "kurum")
         return {
             "type": "object",
-            "required": ["ad", "sektor", "sehir", *kurum_zorunlu],
+            "required": ["ad", "sektor", "sehir", *temsilci, *kurum_zorunlu],
             "properties": {
                 "ad": {"type": "string", "title": "Kurumun adı", "minLength": 1, "maxLength": 120, "x-sira": 1},
                 "sektor": {"type": "string", "title": "Sektör", "minLength": 1, "maxLength": 60, "x-sira": 2},
                 "sehir": {"type": "string", "title": "Şehir", "minLength": 1, "maxLength": 60, "x-sira": 3},
+                **temsilci,
                 **kurum_alanlari,
             },
         }
-    if form == "kisi-duzenle":
+    if form in ("kisi", "kisi-duzenle"):
+        temsilci = temsilci_alani(temsilciler, 6, "Kişiyle ilgilenecek kişiyi seçin.") if form == "kisi" else {}
         kisi_zorunlu, kisi_alanlari = hedefin_alanlari(ozel_alanlar, "kisi")
         return {
             "type": "object",
-            "required": ["ad", *kisi_zorunlu],
+            "required": ["ad", *temsilci, *kisi_zorunlu],
             "properties": {
                 "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
                 "unvan": {"type": "string", "title": "Kurumdaki görevi", "maxLength": 100, "x-sira": 2},
@@ -317,6 +321,12 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                     "x-sira": 3,
                 },
                 "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
+                "kurum_kodu": {
+                    **secim("Kurum", secenekler.get("kurumlar", []), 1.5),
+                    "x-arama": True,
+                    "x-yardim": "Kişinin çalıştığı kurumu seçin. Kurum yoksa boş bırakın.",
+                },
+                **temsilci,
                 **kisi_alanlari,
             },
         }

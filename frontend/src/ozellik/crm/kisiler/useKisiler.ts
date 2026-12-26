@@ -127,7 +127,9 @@ export function useKisi(kod: string) {
     /** Kişinin bilgilerini değiştirir. Çekmecedeki form çağırır. Hata fırlarsa çekmece açık kalır. */
     duzenle: async (alanlar: FormVerisi) => {
       if (!kisi) return;
-      await guncelle.mutateAsync({ alanlar, surum: kisi.surum });
+      // Boş seçim formda yer almaz. Kurumun kaldırıldığı ayrıca söylenir.
+      const govde = { ...alanlar, kurum_kodu: alanlar.kurum_kodu ?? null };
+      await guncelle.mutateAsync({ alanlar: govde, surum: kisi.surum });
     },
     durum: sayfaDurumu(gecerli, sorgu),
     hataMesaji: hataMesaji(sorgu.error),

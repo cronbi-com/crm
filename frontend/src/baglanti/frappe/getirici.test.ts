@@ -141,6 +141,29 @@ describe('Frappe getiricisi', () => {
     expect(yazilan).toEqual([]);
   });
 
+  it('yeni kişiyi ve yeni kurumu Frappe CRM kaydı olarak açar', async () => {
+    kayitlar['CRM Industry'] = [{ name: 'Mobilya' }];
+    const iste = await kur();
+    const sema = await iste('GET', '/crm/sema/kurum');
+    expect(Object.keys((sema.govde.sema as { properties: object }).properties)).toEqual([
+      'ad',
+      'sektor',
+    ]);
+    const kurum = await iste('POST', '/crm/kurumlar', {
+      alanlar: { ad: 'Örnek Kurum', sektor: 'Mobilya' },
+    });
+    expect(kurum).toMatchObject({ durum: 201, govde: { kurum: { ad: 'Örnek Kurum' } } });
+    const { kod } = kurum.govde.kurum as { kod: string };
+    const kisi = await iste('POST', '/crm/kisiler', {
+      alanlar: { ad: 'Yeni Kişi', eposta: 'yeni@ornek.test', kurum_kodu: kod },
+    });
+    expect(kisi.durum).toBe(201);
+    expect(yazilan.map((y) => [y.yol, y.govde.organization_name ?? y.govde.company_name])).toEqual([
+      ['CRM Organization/', 'Örnek Kurum'],
+      ['Contact/', 'Örnek Kurum'],
+    ]);
+  });
+
   it('karşılığı olmayan uçları kapatır ve hiçbir şey yazmaz', async () => {
     const iste = await kur();
     expect((await iste('GET', '/crm/teklifler')).durum).toBe(404);
