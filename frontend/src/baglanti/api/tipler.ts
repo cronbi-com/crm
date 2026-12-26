@@ -6816,11 +6816,12 @@ export interface components {
       arama_telefonu: string | null;
       /** @description Görevin sorumlusunun adı. Sorumlu, görevin bağlı olduğu kaydın satış temsilcisidir. */
       sorumlu_adi: string;
-      /** @description Görev sorumlusunun bağlı takvimine yazıldıysa doğrudur. Sunucu görevi sorumlunun Google Takvim ya da Microsoft Takvim hesabına yazar. Sorumlunun bağlı takvimi yoksa yanlıştır. */
+      /** @description Görev sorumlusunun bağlı takvimine gerçekten yazıldıysa doğrudur. Sunucu görevi sorumlunun Google Takvim ya da Microsoft Takvim hesabına yazar. Sorumlunun bağlı takvimi yoksa yanlıştır. Yazma birkaç saniye sürer. O sürede değer yanlıştır. */
       takvimde: boolean;
       /**
-       * @description Görevin hangi takvimde olduğunu söyleyen cümle. Sunucu yazar. Görev takvimde değilse `null` olur.
+       * @description Görevin hangi takvimde olduğunu söyleyen cümle. Sunucu yazar. Sorumlunun bağlı takvimi yoksa `null` olur. Bağlı takvime yazılamayan ya da yazılması süren görev için cümle bunu söyler.
        * @example Bu görev Google Takvim hesabınıza yazıldı.
+       * @example Bu görev henüz Google Takvim hesabınıza yazılmadı.
        */
       takvim_cumlesi: string | null;
       /**

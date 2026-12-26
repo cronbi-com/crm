@@ -173,9 +173,12 @@ export function GorevListesi({
                 // Yazamayan kullanıcı görevi yalnız okur. Onay kutusu çizilmez.
                 metin
               )}
-              {/* Görev sorumlusunun takvimindeyse sunucu bunu cümleyle söyler. */}
+              {/* Sorumlunun bağlı takvimi varsa sunucu görevin yazılıp yazılmadığını cümleyle söyler. */}
               {gorev.takvim_cumlesi ? (
-                <p className={stiller.ikincilCumle} data-takvimde="evet">
+                <p
+                  className={stiller.ikincilCumle}
+                  data-takvimde={gorev.takvimde ? 'evet' : 'hayir'}
+                >
                   {gorev.takvim_cumlesi}
                 </p>
               ) : null}

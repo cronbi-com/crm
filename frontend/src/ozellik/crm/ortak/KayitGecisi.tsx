@@ -5,11 +5,13 @@ import type { KayitGecisiModeli } from './useKayitGecisi';
 
 /** Listedeki önceki ve sıradaki kayıt. Kullanıcı listeye dönmeden sıradaki kaydı açar. */
 export function KayitGecisi({ gecis }: { gecis: KayitGecisiModeli }) {
-  const { metinler, onceki, sonraki, yer } = gecis;
+  const { metinler, onceki, sonraki, yer, listedeDegil } = gecis;
   if (yer === null) return null;
   return (
     <nav aria-label={metinler.etiket} className={stiller.gecis}>
-      <p className={stiller.yer}>{yer}</p>
+      <p className={stiller.yer} data-uyari={listedeDegil || undefined}>
+        {yer}
+      </p>
       <div className={stiller.baglantilar}>
         {onceki ? (
           <Link
