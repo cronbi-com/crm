@@ -63,6 +63,7 @@ import {
   type TeklifKaydi,
   type UrunKaydi,
 } from './crmVeri';
+import { degisenler, gorevDegisimiOku } from './crmGorevDegisimi';
 import {
   PROJE_COZUM_SURELERI,
   PROJE_HAZIR_YANITLARI,
@@ -353,7 +354,6 @@ const ADAY_ADIMLARI = new Set<string>(['arama', 'ilgi', 'tanisma', 'abonelik', '
 /** Müşteri bu kadar ayrı gün telefonu açmazsa CRM başka bir yol önerir. */
 const ACILMAYAN_GUN_SINIRI = 3;
 const GOREV_DURUMLARI = new Set<string>(['acik', 'tamamlandi']);
-const GOREV_GRUPLARI = new Set<string>(['gecikti', 'bugun', 'sonra', 'tamamlandi']);
 const KAYIT_TURLERI = new Set<string>(['aday', 'firsat', 'kisi', 'kurum']);
 
 type Izinler = Sema<'CrmIzinler'>;
@@ -918,6 +918,22 @@ export function gorunenGorevler(b: Baglam): GorevKaydi[] {
     const kayit = kayitBul(g.kayit_turu, g.kayit_kodu);
     return kayit !== null && gorebilir(b, kayit.sahip);
   });
+}
+
+/** Kayıtta başka açık görev kalmadıysa ve kayıt açıksa yeni takip görevi önerilir. */
+function siradakiOnerilir(g: GorevKaydi): boolean {
+  const ayniKayit = (x: GorevKaydi) =>
+    x.kayit_turu === g.kayit_turu && x.kayit_kodu === g.kayit_kodu;
+  if (depo.gorevler.some((x) => x.durum === 'acik' && ayniKayit(x))) return false;
+  if (g.kayit_turu === 'aday') {
+    const aday = depo.adaylar.find((a) => a.kod === g.kayit_kodu);
+    return aday !== undefined && aday.durum !== 'donustu' && aday.durum !== 'kayip';
+  }
+  if (g.kayit_turu === 'firsat') {
+    const firsat = depo.firsatlar.find((f) => f.kod === g.kayit_kodu);
+    return firsat !== undefined && acikMi(firsat);
+  }
+  return true;
 }
 
 /** Görevin pano sütunu: tamamlanan görev ayrı sütundadır, açık görev gününe göre dizilir. */
@@ -2366,44 +2382,41 @@ export const crmIsleyicileri: HttpHandler[] = [
     const kayit = g ? kayitBul(g.kayit_turu, g.kayit_kodu) : null;
     if (!g || !kayit || !gorebilir(b, kayit.sahip)) return HATALAR.kayitYok();
     const govde = await govdeOku(request);
-    // Pano kartı bırakılınca `grup` gelir. Ne olacağına sunucu karar verir.
-    const grup = govde?.grup;
-    let durum = govde?.durum;
-    if (grup !== undefined) {
-      if (typeof grup !== 'string' || !GOREV_GRUPLARI.has(grup)) {
-        return hata(400, 'grup-gecersiz', 'Sütun gecikti, bugun, sonra ya da tamamlandi olmalı.');
-      }
-      if (grup === 'tamamlandi') durum = 'tamamlandi';
-      else if (g.durum === 'tamamlandi') durum = 'acik';
-      else if (grup !== gorevGrubu(g)) {
-        return hata(
-          409,
-          'gun-degismez',
-          'Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz.',
-        );
-      } else durum = g.durum;
-    }
-    if (typeof durum !== 'string' || !GOREV_DURUMLARI.has(durum)) {
-      return hata(400, 'durum-gecersiz', 'Durum acik ya da tamamlandi olmalı.');
-    }
+    const istek = gorevDegisimiOku(g, govde, (alanlar) => formuDogrula(b, 'gorev', alanlar));
+    if (istek instanceof HttpResponse) return istek;
     if (govde?.surum !== g.surum) return SURUM_ESKI();
-    if (durum !== g.durum) {
-      g.durum = durum as GorevKaydi['durum'];
+    const degisen = degisenler(g, istek);
+    if (degisen instanceof HttpResponse) return degisen;
+    const yaz = (yapilan: string) =>
+      denetimYaz(b, 'kayit-degisikligi', `“${g.baslik}” ${yapilan}`, {
+        kod: g.kayit_kodu,
+        ad: kayit.ad,
+      });
+    const hatirlatma = depo.bildirimler.find((x) => x.kaynak === `gorev:${g.kod}`);
+    if (degisen.durum) {
+      yaz(istek.durum === 'tamamlandi' ? 'görevini tamamladı.' : 'görevini yeniden açtı.');
+      g.durum = istek.durum;
       // Sunucu tamamlanma gününü saklar. Yeniden açılan görevde gün silinir.
       g.tamamlanma_tarihi = g.durum === 'tamamlandi' ? BUGUN : null;
-      g.surum = sonrakiSurum(g.surum);
-      denetimYaz(
-        b,
-        'kayit-degisikligi',
-        `“${g.baslik}” görevini ${g.durum === 'tamamlandi' ? 'tamamladı' : 'yeniden açtı'}.`,
-        { kod: g.kayit_kodu, ad: kayit.ad },
-      );
       // Tamamlanan görevin hatırlatması okundu olur.
-      if (g.durum === 'tamamlandi') {
-        for (const x of depo.bildirimler) if (x.kaynak === `gorev:${g.kod}`) x.okundu = true;
-      }
+      if (g.durum === 'tamamlandi' && hatirlatma) hatirlatma.okundu = true;
     }
-    return yanit(gorevSatiri(b, g));
+    if (degisen.gun && istek.gun) {
+      yaz(`görevinin gününü ${haftaGunluTarih(istek.gun)} yaptı.`);
+      g.bitis_tarihi = istek.gun;
+      // Eski hatırlatma okundu olur. Görev yeni gününde yeniden hatırlatılır.
+      if (hatirlatma) Object.assign(hatirlatma, { okundu: true, kaynak: null });
+    }
+    if (degisen.bilgi) {
+      yaz('görevinin bilgilerini değiştirdi.');
+      g.baslik = istek.baslik ?? g.baslik;
+      g.hatirlatma = istek.hatirlatma ?? g.hatirlatma;
+    }
+    if (degisen.durum || degisen.gun || degisen.bilgi) g.surum = sonrakiSurum(g.surum);
+    return yanit({
+      ...gorevSatiri(b, g),
+      siradaki_onerilir: g.durum === 'tamamlandi' && siradakiOnerilir(g),
+    } satisfies Sema<'CrmGorev'>);
   }),
 
   http.post(`${API}/crm/hareketler`, async ({ request }) => {

@@ -321,6 +321,11 @@ CrmGorev:
     hatirlatma:
       type: boolean
       description: Görev gününde kullanıcıya hatırlatılır mı?
+    siradaki_onerilir:
+      type: boolean
+      description: >-
+        Yalnız görev güncelleme yanıtında gelir. Görev bitti, kayıtta başka açık görev kalmadı ve
+        kayıt açıksa doğrudur. Ekran o zaman sıradaki takip görevini önerir.
 CrmGorevOzeti:
   type: object
   description: Açık görevlerin sayıları. Sunucu sayar.
@@ -357,8 +362,8 @@ CrmGorevListesi:
 CrmGorevGuncelleme:
   type: object
   description: >-
-    Görevin yeni durumu. `durum` ya da `grup` alanından biri gönderilir. Pano kartı sürüklenince
-    `grup` gönderilir ve sunucu ne olacağına karar verir.
+    Görevde istenen değişiklik. `durum`, `grup`, `ertele` ve `alanlar` alanlarından yalnız biri
+    gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir.
   required:
     - surum
   properties:
@@ -371,14 +376,25 @@ CrmGorevGuncelleme:
     grup:
       type: string
       description: >-
-        Kartın bırakıldığı pano sütunu. `tamamlandi` görevi tamamlar. Tamamlanan görev başka
-        sütuna bırakılırsa yeniden açılır ve gününe göre yerleşir. Açık görev başka bir gün
-        sütununa taşınamaz. Sunucu o zaman 409 döner.
+        Kartın bırakıldığı pano sütunu. `tamamlandi` görevi tamamlar. `bugun` görevin gününü bugün
+        yapar. `sonra` günü gelmiş görevi yarına alır. Tamamlanan görev başka sütuna bırakılırsa
+        yeniden açılır. Açık görev `gecikti` sütununa taşınamaz. Sunucu o zaman 409 döner.
       enum:
         - gecikti
         - bugun
         - sonra
         - tamamlandi
+    ertele:
+      type: string
+      description: >-
+        Görevi erteler. `yarin` görevi yarına, `haftaya` bugünden yedi gün sonraya alır. Günü sunucu
+        hesaplar. Görevin saati değişmez. Müşteriyle verilen randevu ertelenmez, sunucu 409 döner.
+      enum:
+        - yarin
+        - haftaya
+    alanlar:
+      description: Görev formunun alanları. Görevin adı, günü ve hatırlatması değişir.
+      $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmNot:

@@ -292,6 +292,8 @@ class Sorgular:
         # Saati yazılmış görev öncedir. Saatsiz görevin saati gece yarısıdır. Günü olmayan görevin saati yoktur.
         saatsiz = Case().when(g.due_date.isnull() | (g.due_date == gun_basi(self.gun)), 1).else_(0)
         sorgu = sorgu.select(g.sp_kod, g.title, gunu.as_("gunu"), g.due_date, *alanlar, an.Count(g.name).over().as_("toplam"))
+        # Sürüm, satırdaki bitirme ve erteleme düğmeleri içindir. Ötekiler görevin müşteri randevusu olup olmadığını söyler.
+        sorgu = sorgu.select(g.modified, g.sp_durum_gorevi, g.sp_durum_grubu, g.reference_doctype, g.reference_docname)
         sorgu = sorgu.where(acik & aralik)
         sorgu = sorgu.orderby(Date(gunu)) if zaman == "gecikti" else sorgu.orderby(saatsiz).orderby(g.due_date)
         satirlar = sorgu.orderby(g.sp_kod).limit(adet).run(as_dict=True)

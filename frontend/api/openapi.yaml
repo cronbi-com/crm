@@ -551,6 +551,8 @@ components:
       $ref: ./schemas/bugun.yaml#/BugunSatirTuru
     BugunSatirVurgusu:
       $ref: ./schemas/bugun.yaml#/BugunSatirVurgusu
+    BugunSatirGorevi:
+      $ref: ./schemas/bugun.yaml#/BugunSatirGorevi
     BugunSatiri:
       $ref: ./schemas/bugun.yaml#/BugunSatiri
     BugunBolumu:

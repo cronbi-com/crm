@@ -23,6 +23,7 @@ import {
 } from './crm';
 import { cozumBitisi, gorunenTalepler as gorunenDestekTalepleri } from './crmDestek';
 import { SIMDI, type TalepKaydi } from './crmDestekVeri';
+import { randevuGoreviMi } from './crmGorevDegisimi';
 import { gorunenTalepler as gorunenOdemeTalepleri } from './odemeler';
 import { ortakOzeti, yonetimOzeti } from './ozet';
 import type { Rol, Sema } from './tipler';
@@ -163,6 +164,9 @@ function satir(
     sorumlu_cumlesi: null,
     saat: null,
     tutar: null,
+    gorev: null,
+    // Görünen satırların telefonunu `sozlesmeSatiri` doldurur.
+    telefon: null,
     kayit: null,
     oncelik: 0,
     ...alanlar,
@@ -203,6 +207,13 @@ function gorevSatirlari(b: Baglam, zaman: 'gecikti' | 'bugun'): SiraliSatir[] {
         sorumlu_cumlesi: kayit ? sorumlu(b, kayit.sahip) : null,
         durum_cumlesi: zaman === 'gecikti' ? `${gecikme} gün gecikti.` : 'Günü bugün.',
         vurgu: zaman,
+        gorev: {
+          kod: g.kod,
+          surum: g.surum,
+          kayit_turu: g.kayit_turu,
+          kayit_kodu: g.kayit_kodu,
+          ertelenebilir: !randevuGoreviMi(g),
+        },
         baglanti: kayitBaglantisi(g.kayit_turu, g.kayit_kodu),
         oncelik: gecikme * GUN,
       });
@@ -752,6 +763,19 @@ export function sozlesmeSatiri(s: SiraliSatir): Satir {
   return geri;
 }
 
+/** Satırdaki kaydın telefonu. Fırsatta ve talepte bağlı kişinin numarasıdır. Kurumun numarası yoktur. */
+function satirTelefonu(b: Baglam, s: Satir): string | null {
+  if (!satisRoluMu(b)) return null;
+  const { adayKodu, firsatKodu, kisiKodu, talepKodu } = s.baglanti.parametreler;
+  const d = crmDeposu();
+  const talep = talepKodu ? d.talepler.find((t) => t.kod === talepKodu) : undefined;
+  const firsat = firsatKodu ? d.firsatlar.find((f) => f.kod === firsatKodu) : undefined;
+  const kisi = d.kisiler.find((k) => k.kod === (kisiKodu ?? firsat?.kisi_kodu ?? talep?.kisi_kodu));
+  const aday = d.adaylar.find((a) => a.kod === (adayKodu ?? talep?.aday_kodu));
+  if (kisi?.telefon && gorebilir(b, kisi.sahip_kodu)) return kisi.telefon;
+  return aday?.telefon && gorebilir(b, aday.sahip_kodu) ? aday.telefon : null;
+}
+
 /** Dönen satırdan fazla kayıt varsa bunu söyleyen cümle. Örnek: "8 işin ilk 7 tanesi görünüyor." */
 export function fazlasiCumlesi(toplam: number, sinir: number, ne: 'iş' | 'karar'): string | null {
   if (toplam <= sinir) return null;
@@ -765,7 +789,9 @@ function bolumYaniti(b: Baglam, kimlik: BolumKimligi): Sema<'BugunBolumu'> {
     baslik: BASLIKLAR[kimlik],
     cumle: bolumCumlesi(b, kimlik, satirlar.length),
     toplam: satirlar.length,
-    satirlar: satirlar.slice(0, SATIR_SINIRI).map(sozlesmeSatiri),
+    satirlar: satirlar
+      .slice(0, SATIR_SINIRI)
+      .map((s) => ({ ...sozlesmeSatiri(s), telefon: satirTelefonu(b, s) })),
     fazlasi_cumlesi: fazlasiCumlesi(satirlar.length, SATIR_SINIRI, 'iş'),
     tumu: tumBaglantisi(b, kimlik),
   };

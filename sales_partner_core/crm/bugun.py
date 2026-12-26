@@ -27,9 +27,11 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, kayit_yok
 from sales_partner_core.bicim import ay_metni
 from sales_partner_core.crm import bugun_cumleleri as c
 from sales_partner_core.crm import depo as crm_deposu
-from sales_partner_core.crm import ozet_talepleri
+from sales_partner_core.crm import bugun_telefon, ozet_talepleri
 from sales_partner_core.crm.depo import Depo
+from sales_partner_core.crm.erpnext_randevu import randevu_mu
 from sales_partner_core.crm.ozet_sorgulari import Sorgular, kayit_adi, okuma_izni
+from sales_partner_core.crm.yetki import izinler
 from sales_partner_core.hakedis import kapanis
 from sales_partner_core.hakedis import uclar_aciklama as aciklama
 from sales_partner_core.hakedis import uclar_hakedis, uclar_odeme
@@ -69,6 +71,14 @@ def kayit_baglantisi(tur: str, kod: str) -> dict:
     return bag(metin, kimlik, {parametre: kod})
 
 
+def baglantidaki_kayit(baglanti: dict) -> tuple[str, str] | None:
+    """Bağlantının açtığı CRM kaydı: `(tür, kod)`. Bağlantı bir liste sayfasına gidiyorsa `None` döner."""
+    for tur, (_, kimlik, parametre) in KAYIT_BAGLANTILARI.items():
+        if baglanti["adres_kimligi"] == kimlik:
+            return tur, baglanti["parametreler"][parametre]
+    return None
+
+
 def satir(anahtar: str, tur: str, tur_adi: str, baslik: str, durum_cumlesi: str, vurgu: str, baglanti: dict, **ek) -> dict:
     """Tek iş satırı. Alt çizgiyle başlayan alanlar sıralama ve ayıklama içindir, yanıta çıkmaz.
 
@@ -86,6 +96,10 @@ def satir(anahtar: str, tur: str, tur_adi: str, baslik: str, durum_cumlesi: str,
         "vurgu": vurgu,
         "saat": None,
         "tutar": None,
+        # Yalnız görev satırında dolar. Kullanıcı görevi satırdan bitirir ve erteler.
+        "gorev": None,
+        # Kaydın telefonu. `bolum_getir` görünen satırlar için doldurur.
+        "telefon": None,
         "baglanti": baglanti,
         "_oncelik": 0,
         "_talep": None,
@@ -254,6 +268,15 @@ class Gun:
         govde["kayit"] = self.kayit(s["_kayit"])
         return govde
 
+    def telefonlari_yaz(self, satirlar: list[dict]) -> None:
+        """Görünen satırların telefonunu doldurur. Yalnız satış işlerini gören role numara gelir."""
+        kayitlar = {id(s): kayit for s in satirlar if (kayit := baglantidaki_kayit(s["baglanti"]))}
+        if not self.satis or not kayitlar:
+            return
+        numaralar = bugun_telefon.telefonlar(self.s.kapsam, list(kayitlar.values()))
+        for s in satirlar:
+            s["telefon"] = numaralar.get(kayitlar.get(id(s)))
+
     # --- Satır kaynakları: satış işleri ---------------------------------------------------
 
     def talep_satiri(self, t: dict, durum_cumlesi: str, vurgu: str, **ek) -> dict:
@@ -268,6 +291,7 @@ class Gun:
             return [], 0
         ham, toplam = self.s.gorevler(zaman, c.SATIR_SINIRI)
         kayitlar = [(g, Sorgular.gorev_kaydi(g)) for g in ham]
+        yazabilir = izinler(self.b)["kayit_yazabilir"]
         self.rehber.adlari_yukle({k["sahip"] for _, k in kayitlar if k["sahip"]})
         satirlar = []
         for g, kayit in kayitlar:
@@ -281,6 +305,11 @@ class Gun:
                     kayit_baglantisi(kayit["tur"], kayit["kod"]),
                     kayit_adi=kayit["ad"] or None, sorumlu_cumlesi=self.sorumlu(kayit["sahip"]),
                     saat=f"{gunu:%H:%M}" if saatli else None, _oncelik=gecikme * c.GUN,
+                    gorev={
+                        "kod": g.sp_kod, "surum": str(g.modified), "kayit_turu": kayit["tur"], "kayit_kodu": kayit["kod"],
+                        # Müşteriyle verilen randevunun günü görevden değişmez.
+                        "ertelenebilir": not randevu_mu(g),
+                    } if yazabilir else None,
                 )  # fmt: skip
             )
         return satirlar, toplam
@@ -646,12 +675,14 @@ def bolum_getir(b: Baglam, bolum: str) -> dict:
     if bolum not in gun.bolumler():
         raise kayit_yok()
     satirlar, toplam = gun.bolum(bolum)
+    satirlar = satirlar[: c.SATIR_SINIRI]
+    gun.telefonlari_yaz(satirlar)
     return {
         "kimlik": bolum,
         "baslik": c.BOLUM_BASLIKLARI[bolum],
         "cumle": c.bolum_cumlesi(bolum, b.rol, toplam, gun.gun),
         "toplam": toplam,
-        "satirlar": [gun.disari(s) for s in satirlar[: c.SATIR_SINIRI]],
+        "satirlar": [gun.disari(s) for s in satirlar],
         "fazlasi_cumlesi": c.fazlasi_cumlesi(toplam, c.SATIR_SINIRI, "iş"),
         "tumu": gun.tumu(bolum),
     }

@@ -72,23 +72,26 @@ describe('CRM örnek API: görev görünümleri', () => {
     ornekRolSec('ortak');
     const tasi = (kod: string, grup: 'gecikti' | 'bugun' | 'sonra' | 'tamamlandi', surum: string) =>
       api.PATCH('/crm/gorevler/{kod}', { params: { path: { kod } }, body: { grup, surum } });
-    const ret = await hataAl(tasi('GRV-0002', 'sonra', '1'));
-    expect([ret.durum, ret.kod, ret.message]).toEqual([
-      409,
-      'gun-degismez',
-      'Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz.',
-    ]);
     const tamam = await tasi('GRV-0002', 'tamamlandi', '1');
     expect(tamam.data).toMatchObject({ durum: 'tamamlandi', surum: '2' });
-    // Tamamlanan görev başka sütuna bırakılınca yeniden açılır ve gününe göre yerleşir.
-    const acik = await tasi('GRV-0002', 'bugun', '2');
-    expect(acik.data).toMatchObject({ durum: 'acik', zaman: 'gecikti' });
+    // Yanlış tamamlanan görev "Gecikmiş" sütununa bırakılınca eski günüyle yeniden açılır.
+    const acik = await tasi('GRV-0002', 'gecikti', '2');
+    expect(acik.data).toMatchObject({ durum: 'acik', zaman: 'gecikti', surum: '3' });
     // Aynı sütuna bırakmak bir şey değiştirmez.
     expect((await tasi('GRV-0002', 'gecikti', '3')).data?.surum).toBe('3');
+    // Sütun görevin gününü değiştirir. Görev geçmiş bir güne taşınmaz.
+    expect((await tasi('GRV-0002', 'bugun', '3')).data?.bitis_tarihi).toBe('2026-11-18');
+    expect((await tasi('GRV-0002', 'sonra', '4')).data?.bitis_tarihi).toBe('2026-11-19');
+    const ret = await hataAl(tasi('GRV-0002', 'gecikti', '5'));
+    expect([ret.durum, ret.kod, ret.message]).toEqual([
+      409,
+      'gun-gecmis',
+      'Görev geçmiş bir güne taşınamaz. Kartı “Bugün” ya da “Sonra” sütununa bırakın.',
+    ]);
     const gecersiz = await hataAl(
       api.PATCH('/crm/gorevler/{kod}', {
         params: { path: { kod: 'GRV-0002' } },
-        body: { grup: 'yarin' as 'sonra', surum: '3' },
+        body: { grup: 'yarin' as 'sonra', surum: '5' },
       }),
     );
     expect([gecersiz.durum, gecersiz.kod]).toEqual([400, 'grup-gecersiz']);

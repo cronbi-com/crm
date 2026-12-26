@@ -741,8 +741,10 @@ gorev:
     operationId: crmGorevGuncelle
     tags:
       - crm
-    summary: Görevin durumunu değiştirir.
-    description: Görevi tamamlar ya da yeniden açar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
+    summary: Görevi değiştirir.
+    description: >-
+      Görevi tamamlar, yeniden açar, erteler ya da bilgilerini değiştirir. Sürüm eskiyse sunucu 409
+      döner ve kayıt değişmez.
     security:
       - frappeOturumu: []
         csrfBelirteci: []

@@ -30,6 +30,8 @@ const SATIR: Sema<'BugunSatiri'> = {
   vurgu: 'gecikti',
   saat: null,
   tutar: null,
+  gorev: null,
+  telefon: null,
   kayit: null,
   baglanti: { metin: 'Adayı açın', adres_kimligi: 'crm-aday', parametreler: {}, arama: {} },
 };

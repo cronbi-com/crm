@@ -1629,8 +1629,8 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * Görevin durumunu değiştirir.
-     * @description Görevi tamamlar ya da yeniden açar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
+     * Görevi değiştirir.
+     * @description Görevi tamamlar, yeniden açar, erteler ya da bilgilerini değiştirir. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
      */
     patch: operations['crmGorevGuncelle'];
     trace?: never;
@@ -3588,7 +3588,24 @@ export interface components {
      * @enum {string}
      */
     BugunSatirVurgusu: 'gecikti' | 'bugun' | 'bekliyor' | 'yeni' | 'bilgi';
-    /** @description Tek iş satırı. Satır işin ne olduğunu, hangi kayda ait olduğunu ve durumunu söyler. Satırın tek bağlantısı vardır. */
+    /** @description Satırdaki görev. Kullanıcı görevi satırdan bitirir ve erteler. */
+    BugunSatirGorevi: {
+      /**
+       * @description Görevin kodu.
+       * @example GRV-0002
+       */
+      kod: string;
+      surum: components['schemas']['CrmSurum'];
+      kayit_turu: components['schemas']['CrmKayitTuru'];
+      /**
+       * @description Görevin bağlı olduğu kaydın kodu.
+       * @example ADY-0002
+       */
+      kayit_kodu: string;
+      /** @description Müşteriyle verilen randevu ertelenemez. O satırda bu alan yanlıştır. */
+      ertelenebilir: boolean;
+    };
+    /** @description Tek iş satırı. Satır işin ne olduğunu, hangi kayda ait olduğunu ve durumunu söyler. Satırın tek bağlantısı vardır. Görev satırı görevin kodunu, telefonu olan kayıt da numarasını taşır. */
     BugunSatiri: {
       /**
        * @description Satırın bölüm içindeki tek kimliği.
@@ -3629,6 +3646,13 @@ export interface components {
       saat: string | null;
       /** @description Satır bir tutarı anlatıyorsa tutar. Türk lirasıdır. Değilse boştur. */
       tutar: number | null;
+      /** @description Satır bir görevse ve kullanıcı kayda yazabiliyorsa dolar. Değilse boştur. */
+      gorev: components['schemas']['BugunSatirGorevi'] | null;
+      /**
+       * @description Aranacak kişinin telefonu. Kaydın numarası yoksa boştur. Kurum satırında boştur.
+       * @example +90 555 000 00 02
+       */
+      telefon: string | null;
       /** @description Satırın açıklanabilen asıl kaydı. Ekran bu kayıt için yapay zekâ düğmesini çizer: "Açıklayın", "Asistana sorun" ve "Rapor oluşturun". Açıklama ucu bu kaydı tanımıyorsa boştur. Ekran o zaman düğme çizmez. */
       kayit: components['schemas']['AciklamaHedefi'] | null;
       baglanti: components['schemas']['SayfaBaglantisi'];
@@ -6224,6 +6248,8 @@ export interface components {
       surum: components['schemas']['CrmSurum'];
       /** @description Görev gününde kullanıcıya hatırlatılır mı? */
       hatirlatma: boolean;
+      /** @description Yalnız görev güncelleme yanıtında gelir. Görev bitti, kayıtta başka açık görev kalmadı ve kayıt açıksa doğrudur. Ekran o zaman sıradaki takip görevini önerir. */
+      siradaki_onerilir?: boolean;
     };
     /** @description Açık görevlerin sayıları. Sunucu sayar. */
     CrmGorevOzeti: {
@@ -6241,7 +6267,7 @@ export interface components {
       ozet: components['schemas']['CrmGorevOzeti'];
       sayfalama?: components['schemas']['CrmSayfalama'];
     };
-    /** @description Görevin yeni durumu. `durum` ya da `grup` alanından biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir. */
+    /** @description Görevde istenen değişiklik. `durum`, `grup`, `ertele` ve `alanlar` alanlarından yalnız biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir. */
     CrmGorevGuncelleme: {
       /**
        * @description Görevin yeni durumu.
@@ -6249,10 +6275,17 @@ export interface components {
        */
       durum?: 'acik' | 'tamamlandi';
       /**
-       * @description Kartın bırakıldığı pano sütunu. `tamamlandi` görevi tamamlar. Tamamlanan görev başka sütuna bırakılırsa yeniden açılır ve gününe göre yerleşir. Açık görev başka bir gün sütununa taşınamaz. Sunucu o zaman 409 döner.
+       * @description Kartın bırakıldığı pano sütunu. `tamamlandi` görevi tamamlar. `bugun` görevin gününü bugün yapar. `sonra` günü gelmiş görevi yarına alır. Tamamlanan görev başka sütuna bırakılırsa yeniden açılır. Açık görev `gecikti` sütununa taşınamaz. Sunucu o zaman 409 döner.
        * @enum {string}
        */
       grup?: 'gecikti' | 'bugun' | 'sonra' | 'tamamlandi';
+      /**
+       * @description Görevi erteler. `yarin` görevi yarına, `haftaya` bugünden yedi gün sonraya alır. Günü sunucu hesaplar. Görevin saati değişmez. Müşteriyle verilen randevu ertelenmez, sunucu 409 döner.
+       * @enum {string}
+       */
+      ertele?: 'yarin' | 'haftaya';
+      /** @description Görev formunun alanları. Görevin adı, günü ve hatırlatması değişir. */
+      alanlar?: components['schemas']['CrmFormVerisi'];
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Bir kayda yazılmış not. */

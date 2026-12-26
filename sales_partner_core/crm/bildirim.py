@@ -192,6 +192,15 @@ def gorev_hatirlatmasini_kapat(gorev_kodu: str) -> None:
         frappe.db.set_value(TABLO, ad, "okundu", 1)
 
 
+def gorev_hatirlatmasini_yenile(gorev_kodu: str) -> None:
+    """Günü değişen görevin eski hatırlatması okundu olur. Görev yeni gününde yeniden hatırlatılır.
+
+    Hatırlatmanın tekrarını `kaynak` alanı önler. Eski satırın kaynağına kendi kodu eklenir ve kaynak boşalır.
+    """
+    for ad in frappe.get_all(TABLO, filters={"kaynak": f"gorev:{gorev_kodu}"}, pluck="name"):
+        frappe.db.set_value(TABLO, ad, {"okundu": 1, "kaynak": f"gorev:{gorev_kodu}:{ad}"})
+
+
 # --- Okuma -------------------------------------------------------------------------
 
 
