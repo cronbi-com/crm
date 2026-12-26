@@ -205,6 +205,35 @@ describe('Frappe getiricisi', () => {
     ]);
   });
 
+  it('fırsatın temsilcisini Frappe kaydına yazar', async () => {
+    kayitlar['CRM Deal Status'] = [{ name: 'Qualification', type: 'Open', position: 1 }];
+    kayitlar['CRM Deal'] = [
+      {
+        name: 'CRM-DEAL-2026-00001',
+        lead_name: 'Gerçek Fırsat',
+        status: 'Qualification',
+        creation: '2026-12-20 10:00:00',
+        modified: '2026-12-20 10:00:00',
+      },
+    ];
+    const iste = await kur();
+    const yanit = await iste('PATCH', '/crm/firsatlar/CRM-DEAL-2026-00001', {
+      sahip_kodu: 'segika-a@ornek.test',
+      surum: '2026-12-20 10:00:00',
+    });
+    expect(yanit).toMatchObject({
+      durum: 200,
+      govde: { firsat: { sahip_kodu: 'segika-a@ornek.test' } },
+    });
+    expect(yazilan).toEqual([
+      {
+        yontem: 'PUT',
+        yol: 'CRM Deal/CRM-DEAL-2026-00001',
+        govde: { deal_owner: 'a@ornek.test', modified: '2026-12-20 10:00:00' },
+      },
+    ]);
+  });
+
   it('eski sürümü Frappe’ye göndermeden reddeder', async () => {
     const iste = await kur();
     const yanit = await iste('PATCH', '/crm/adaylar/CRM-LEAD-2026-00001', {

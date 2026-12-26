@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
@@ -29,6 +30,7 @@ const GONDERIM_ALANLARI = [
   'yanit_adresi',
 ];
 const BAGLANTI_ALANLARI = ['api_tabani', 'alan_adi', 'api_anahtari', 'webhook_anahtari'];
+const POSTA_KUTUSU_ALANLARI = ['posta_sunuculari'];
 const FIRMA_ALANLARI = [
   'imza_unvani',
   'imza_telefonu',
@@ -59,6 +61,7 @@ function AyarFormu({ model }: { model: EpostaAyarModeli }) {
           { baslik: t('crm:eposta.ayar.grup.gonderim'), alanlar: GONDERIM_ALANLARI },
           { baslik: t('crm:eposta.ayar.grup.baglanti'), alanlar: BAGLANTI_ALANLARI },
           { baslik: t('crm:eposta.ayar.grup.firma'), alanlar: FIRMA_ALANLARI },
+          { baslik: t('crm:eposta.ayar.grup.postaKutusu'), alanlar: POSTA_KUTUSU_ALANLARI },
         ]}
         digerBasligi={t('crm:eposta.ayar.grup.diger')}
         baslangic={model.baslangic}
@@ -91,11 +94,11 @@ function Icerik({ model }: { model: EpostaAyarModeli }) {
 
             <Bolum baslik={t('crm:eposta.ayar.sinaBasligi')}>
               <p className={stiller.ikincilCumle}>{t('crm:eposta.ayar.sinaAciklama')}</p>
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme loading={model.sinaniyor} onClick={model.sina}>
                   {t('crm:eposta.ayar.sina')}
                 </IkincilDugme>
-              </div>
+              </EylemSatiri>
               <IslemDurumu sonuc={model.sinama?.cumle ?? null} hata={model.sinamaHatasi} />
               {model.sinama ? (
                 <ol className={stiller.huniAdimlari} aria-label={t('crm:eposta.ayar.adimlar')}>
@@ -136,14 +139,14 @@ function Icerik({ model }: { model: EpostaAyarModeli }) {
         {/* Bu iki ayar önce bu sayfadaydı. Eski bağlantıyla gelen kullanıcı yeni yerlerini buradan bulur. */}
         <nav className={stiller.cumleler} aria-label={t('crm:eposta.ayar.tasinanlar')}>
           <p className={stiller.ikincilCumle}>{t('crm:eposta.ayar.tasindi')}</p>
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <Link to="/crm/ayarlar/teklif-kosullari" className={stiller.kayitBaglantisi}>
               {t('crm:rotalar.crm-teklif-kosullari.baslik')}
             </Link>
             <Link to="/crm/ayarlar/yardim-kisileri" className={stiller.kayitBaglantisi}>
               {t('crm:rotalar.crm-yardim-kisileri.baslik')}
             </Link>
-          </div>
+          </EylemSatiri>
         </nav>
       </IkiSutun>
     </>

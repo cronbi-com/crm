@@ -2,6 +2,7 @@ import { Drawer } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import {
   ArrowLeftIcon,
@@ -47,9 +48,8 @@ function KartIslemleri({
         <p className={stiller.cumle}>
           <strong>{t('kartvizit:silSorusu')}</strong> {t('kartvizit:silAciklama')}
         </p>
-        <div className={stiller.satir}>
+        <EylemSatiri>
           <IkincilDugme
-            className={stiller.dugme}
             icon={<TrashIcon aria-hidden size={20} />}
             loading={model.bekliyor}
             onClick={() => sil(foto.kod)}
@@ -58,23 +58,21 @@ function KartIslemleri({
           </IkincilDugme>
           <IkincilDugme
             autoFocus
-            className={stiller.dugme}
             icon={<ArrowLeftIcon aria-hidden size={20} />}
             disabled={model.bekliyor}
             onClick={() => setSilinecek(null)}
           >
             {t('kartvizit:vazgec')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       </div>
     );
   }
   if (foto && !model.silinebilir(foto.kod)) return null;
   return (
-    <div className={stiller.satir}>
+    <EylemSatiri>
       <FotografSecici
         kamera
-        className={stiller.dugme}
         icon={<CameraIcon aria-hidden size={20} />}
         bekliyor={model.bekliyor}
         secildi={cek}
@@ -83,7 +81,6 @@ function KartIslemleri({
       </FotografSecici>
       {foto ? (
         <IkincilDugme
-          className={stiller.dugme}
           icon={<TrashIcon aria-hidden size={20} />}
           disabled={model.bekliyor}
           onClick={() => (model.geriAlinir ? sil(foto.kod) : setSilinecek(foto.kod))}
@@ -91,7 +88,7 @@ function KartIslemleri({
           {t('kartvizit:sil')}
         </IkincilDugme>
       ) : null}
-    </div>
+    </EylemSatiri>
   );
 }
 
@@ -151,12 +148,7 @@ export function KartPenceresi({
       destroyOnHidden
       classNames={{ close: cekmece.cekmeceKapat, body: stiller.govde, footer: stiller.alt }}
       footer={
-        <AnaDugme
-          block
-          className={stiller.dugme}
-          icon={<ArrowLeftIcon aria-hidden size={20} />}
-          onClick={kapat}
-        >
+        <AnaDugme block icon={<ArrowLeftIcon aria-hidden size={20} />} onClick={kapat}>
           {donus}
         </AnaDugme>
       }
@@ -178,7 +170,6 @@ export function KartPenceresi({
       {otekiVar ? (
         <IkincilDugme
           block
-          className={stiller.dugme}
           icon={<OtekiSimge aria-hidden size={20} />}
           onClick={() => setIstenen(oteki)}
         >
@@ -204,7 +195,6 @@ export function KartPenceresi({
           <IkincilDugme
             key={k.kimlik}
             block
-            className={stiller.dugme}
             icon={<IdentificationCardIcon aria-hidden size={20} />}
             onClick={() => {
               setSecili(k.kimlik);

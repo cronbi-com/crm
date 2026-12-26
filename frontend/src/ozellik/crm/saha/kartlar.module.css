@@ -27,13 +27,6 @@
   margin-block-start: auto;
 }
 
-/* Kamera düğmesi kartın ön yüzünü gösterir. Kişi neyi çekeceğini okumadan da görür. */
-.kamera.kamera {
-  block-size: auto;
-  min-block-size: var(--saha-dokunma);
-  padding: var(--sp-bosluk-b2);
-}
-
 .kameraIci {
   display: flex;
   flex: 1;
@@ -75,7 +68,7 @@
 .fotografDugmesi {
   display: block;
   inline-size: 100%;
-  min-block-size: var(--saha-dokunma);
+  min-block-size: var(--sp-dokunma-alani);
   padding: 0;
   border: 0;
   border-radius: var(--sp-yaricap-orta);
@@ -101,7 +94,7 @@
   display: flex;
   gap: var(--sp-bosluk-b1);
   align-items: center;
-  min-block-size: var(--saha-dokunma);
+  min-block-size: var(--sp-dokunma-alani);
   margin: 0;
   color: var(--sp-durum-basari-metin);
   font-weight: var(--sp-agirlik-orta);

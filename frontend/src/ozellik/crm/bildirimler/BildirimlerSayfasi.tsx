@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
@@ -44,7 +45,7 @@ function BildirimListesi({
                 <p className={stiller.cumle}>{bildirim.cumle}</p>
                 <p className={stiller.ikincilCumle}>{bildirim.gun}</p>
               </div>
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <Link to={bildirim.adres} className={stiller.kayitBaglantisi}>
                   {t('crm:bildirim.kaydiAc', { ad: bildirim.kayitAdi })}
                 </Link>
@@ -57,7 +58,7 @@ function BildirimListesi({
                     {t('crm:bildirim.okunduYap')}
                   </IkincilDugme>
                 ) : null}
-              </div>
+              </EylemSatiri>
             </li>
           ))}
         </ul>

@@ -1,5 +1,6 @@
 import { RightOutlined } from '@ant-design/icons';
 import { Checkbox, Flex } from 'antd';
+import { HucreBaglantisi } from '@/katalog/VeriGorunumu/HucreBaglantisi';
 import { birincilSutun } from '@/katalog/VeriGorunumu/model';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import type { SatirAi, VeriModeli } from '@/katalog/VeriGorunumu/model';
@@ -120,10 +121,14 @@ export function SatirListesi<T>({
             {disBaglantilar.length > 0 ? (
               <div className={stiller.disBaglantilar}>
                 {disBaglantilar.map(({ sutun, hedef }) => (
-                  <a key={sutun.anahtar} href={hedef} className={stiller.disBaglanti}>
+                  <HucreBaglantisi
+                    key={sutun.anahtar}
+                    adres={hedef}
+                    className={stiller.disBaglanti}
+                  >
                     <span className={stiller.etiket}>{sutun.baslik}</span>
                     <span className={stiller.disDeger}>{sutun.deger(satir)}</span>
-                  </a>
+                  </HucreBaglantisi>
                 ))}
               </div>
             ) : null}

@@ -17,6 +17,7 @@ import { KayitKarti } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
+import { secilenGorev, type TopluSecim } from '../ortak/toplu/useTopluSecim';
 import type { GorevIslemi } from '../ortak/useGorevIslemi';
 import { useGorevlerSorgusu, type Gorev, type ListeSuzgeciSorgusu } from '../sorgular';
 import type { GorevGorunumu } from './gorunumler';
@@ -159,11 +160,13 @@ export default function GorevGorunumleri({
   gorunum,
   gorevler,
   model,
+  secim,
 }: {
   gorunum: Exclude<GorevGorunumu, 'liste'>;
   /** Sayfadaki seçime göre gelen görevler: açık görevler ya da tamamlananlar. */
   gorevler: readonly Gorev[];
   model: GorevlerModeli;
+  secim: TopluSecim;
 }) {
   const { t } = useTranslation();
   const { islem } = model;
@@ -182,6 +185,7 @@ export default function GorevGorunumleri({
                 kayit: gorev,
               }))}
               hucreler={HUCRELER}
+              secim={secim.tabloSecimi(gorunen.map(secilenGorev))}
               bekliyor={model.yenileniyor}
             />
           )}

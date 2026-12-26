@@ -2,6 +2,7 @@ import { Input, Radio } from 'antd';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { tarih } from '@/uygulama/bicim';
 import stiller from '../ortak/crm.module.css';
@@ -171,7 +172,7 @@ export function KararDuzeltme({ teklif, model }: { teklif: Teklif; model: Teklif
         <div className={stiller.cumleler}>
           <p className={stiller.cumle}>{duzeltme.cumle}</p>
           {duzeltme.acik ? (
-            <div className={stiller.eylemler}>
+            <EylemSatiri>
               <IkincilDugme
                 onClick={() => {
                   model.duzeltmeyiBaslat();
@@ -180,7 +181,7 @@ export function KararDuzeltme({ teklif, model }: { teklif: Teklif; model: Teklif
               >
                 {t('crm:teklif.karar.duzelt')}
               </IkincilDugme>
-            </div>
+            </EylemSatiri>
           ) : null}
         </div>
       ) : null}

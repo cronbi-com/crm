@@ -6,7 +6,7 @@
 .etiket:global(.ant-tag) {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-bosluk-b2);
+  gap: var(--sp-bosluk-b1);
   max-width: 100%;
   margin: 0;
   padding: var(--sp-bosluk-b1) var(--sp-bosluk-b3) var(--sp-bosluk-b1) var(--sp-bosluk-b2);
@@ -34,8 +34,10 @@
   color: var(--etiket-ikon);
 }
 
-.icerik {
+.etiket:global(.ant-tag) .icerik {
   min-width: 0;
+  /* Aralığı etiketin kendisi verir. antd ikonun yanına ikinci bir boşluk koyar. */
+  margin: 0;
 }
 
 .etiket[data-ton='uyari'] {

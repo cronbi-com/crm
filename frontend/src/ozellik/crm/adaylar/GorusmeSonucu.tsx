@@ -1,6 +1,7 @@
 import { Checkbox, Input } from 'antd';
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { IslemDurumu } from '../ortak/GorevListesi';
@@ -128,7 +129,7 @@ export function GorusmeSonucu({
             {t('crm:gorusmeSonucu.gorev', { gorev: model.gorev.baslik })}
           </Checkbox>
         ) : null}
-        <div className={stiller.dugmeler}>
+        <EylemSatiri>
           <IkincilDugme
             loading={model.bekliyor}
             // Odak yazı alanında kalır. Telefonda klavye kapanmaz ve sıradaki not hemen yazılır.
@@ -145,7 +146,7 @@ export function GorusmeSonucu({
               {t('crm:gorusmeSonucu.kaydetVeGec')}
             </IkincilDugme>
           ) : null}
-        </div>
+        </EylemSatiri>
         <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
       </div>
     </Bolum>

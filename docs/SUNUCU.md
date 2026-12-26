@@ -1172,7 +1172,19 @@ Testler `crm/test_crm.py`, `crm/test_destek.py`, `crm/test_yonetim.py`, `crm/tes
 
 #### Toplu işlem
 
-- `POST /crm/toplu-islemler` seçilen kayıtlarda aynı işi yapar. Adayda iş `devret` ya da `durum` olur. Fırsatta iş `asama` olur.
+- `POST /crm/toplu-islemler` seçilen kayıtlarda aynı işi yapar. Kayıt türünün işleri aşağıdaki tablodadır.
+
+| Kayıt türü | İş | Ne olur? |
+|---|---|---|
+| `aday` | `devret`, `durum` | Temsilci ya da durum değişir. |
+| `firsat` | `devret`, `asama` | Temsilci ya da aşama değişir. |
+| `kisi`, `kurum` | `devret` | Temsilci değişir. |
+| `gorev` | `devret` | Görevin bağlı olduğu kayıt yeni temsilciye geçer. |
+| `gorev` | `gun` | Görevin günü `bitis_tarihi` olur. |
+| `gorev` | `tamamla` | Görev biter. |
+
+- Görevin ayrı bir sorumlusu yoktur. Görevin sorumlusu, bağlı olduğu kaydın temsilcisidir.
+- Aynı kayda bağlı iki görev seçildiyse kayıt bir kez geçer.
 - Backend her kaydı tekil işlemin koduyla değiştirir. Yetki, sürüm denetimi, geçmiş ve denetim kaydı aynıdır.
 - `kayitlar` en çok 100 kayıt taşır. Bu iş istek içinde biter.
 - `suzgec` listeye uyan bütün kayıtları seçer. `beklenen_sayi` listedeki sayıdan farklıysa yanıt 409 `secim-degisti` olur.
@@ -1606,6 +1618,12 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 - Dosyadan içe aktarmada alan zorunludur. Önizleme seçim istemez.
 - Ortağın ve ağ liderinin formunda alan yoktur. Ortak her zaman kendi adına kaydeder.
 - Seçilen kişi kaydın sorumlusudur. `PATCH sahip_kodu` aynı alanı değiştirir. Aday fırsata dönüşünce sorumlu korunur.
+- `PATCH sahip_kodu` adayda, fırsatta, kişide ve kurumda çalışır. İstek `surum` taşır ve başka değişiklik taşımaz.
+- Temsilciyi yalnız `sorumlu_atayabilir` izni olan rol değiştirir. Kurallar `crm/devir.py` dosyasındadır.
+- Fırsatın kişisi ve kurumu da yeni temsilciye geçer. Eski temsilcinin başka açık fırsatındaki kayıt yerinde kalır.
+- Kazanılan fırsatın devri yeni hakediş müşterisi açmaz.
+- Hesabı kapalı kişiye kayıt verilmez. Backend 400 `sorumlu-gecersiz` döner.
+- Kişi ve kurum satırı temsilcinin adını `sahip_adi` alanında taşır.
 - Kaydı başkası girdiyse satış temsilcisi bildirim alır.
 
 ### Bildirim, dosya, özel alan, kullanıcı, denetim kaydı ve abonelik
@@ -1823,9 +1841,63 @@ Kod `crm/gelen_eposta.py` dosyasındadır. Dosya `Communication` kaydının `aft
 - Bağlı posta kutusundan gelen ve giden e-posta olayın `eposta` alanını doldurur. Alan yönü, kutunun adını, göndereni, konuyu ve alıntıyı taşır.
 - Giden e-posta, göndereni posta kutusunun kendi adresi olan e-postadır. Giden e-posta bildirim üretmez.
 - Alıntı düz metindir ve en çok 200 harftir. HTML etiketleri, betik ve stil blokları atılır. E-postanın tam metni olaya yazılmaz.
-- Bağlı kutu kişiseldir. Gelen ve giden e-posta yalnız kutunun sahibinin görebildiği kayda yazılır.
+- Kişisel kutunun e-postası yalnız kutunun sahibinin görebildiği kayda yazılır. Ortak kutunun e-postası projedeki kayda yazılır.
 - E-posta başka ortağın ya da başka projenin kaydına yazılmaz. Gönderen adresi ve bilgi satırı bu kuralı değiştiremez.
 - Elle yazılan e-posta görüşmesinde `eposta` alanı boştur.
+
+### Şirket posta kutusu
+
+Kod `crm/posta_kutusu.py` ve `crm/posta_sunucusu.py` dosyalarındadır. Çalışan kutusunu adresi ve parolasıyla bağlar. Google ya da Microsoft kurulumu gerekmez.
+
+İki kutu türü vardır.
+
+| Tür | Kutu kimin | Kutuyu kim bağlar |
+|---|---|---|
+| `kisisel` | Kullanıcının kendi kutusu | Oturumu açık her kullanıcı |
+| `ortak` | Projenin ortak kutusu, örneğin destek adresi | Ayarları yönetebilen kullanıcı |
+
+Yönetici önce izin verdiği posta sunucularını yazar. Alan `SP Eposta Ayarlari` kaydındaki `posta_sunuculari` alanıdır. Ekrandaki adı "Şirket posta sunucuları" olur. Her satır bir eşlemedir:
+
+```text
+ornek.com = mail.ornek.com
+```
+
+- Kullanıcı sunucu adı yazmaz. Backend sunucuyu adresin alan adından bulur.
+- Listede olmayan alan adı reddedilir. En çok 10 satır yazılabilir.
+- IP adresi, `localhost`, tek parçalı ad ve özel ağa çözülen ad reddedilir.
+- Backend bağlanırken adresi yeniden çözer ve denetler. Bağlantı denetlenen adrese açılır.
+- Bağlantı yalnız 993 kapısından TLS ile kurulur. Sertifika doğrulanır. Süre sınırı 10 saniyedir.
+
+Dört uç vardır.
+
+| Uç | İş |
+|---|---|
+| `GET /crm/posta-kutusu` | Kutuların durumunu ve izin verilen alan adlarını verir. |
+| `POST /crm/posta-kutusu/{tur}` | Parolayı dener ve kutuyu bağlar. |
+| `POST /crm/posta-kutusu/{tur}/esitle` | Kutuyu okuma işini sıraya koyar ve 202 döner. |
+| `DELETE /crm/posta-kutusu/{tur}` | Okumayı durdurur ve parolayı siler. Uç yinelenebilir. |
+
+- Backend önce kutuya giriş yapar. Giriş başarısızsa hiçbir kayıt yazmaz ve 400 döner.
+- Parola yalnız `Email Account` kaydının şifreli `Password` alanındadır. Yanıta, günlüğe ve denetim kaydına yazılmaz.
+- Bir kullanıcı 10 dakikada en çok 5 kez deneyebilir. Altıncı deneme 429 `cok-deneme` döner.
+- Kutu parolayı sonradan reddederse durum `hata` olur. Backend aynı parolayı yeniden denemez.
+- Yönetici sunucuyu değiştirirse eski parola yeni sunucuya gönderilmez. Kullanıcı kutusunu yeniden bağlar.
+- İlk bağlanmada eski e-postalar okunmaz. Yalnız bağlandıktan sonra gelenler okunur.
+- Okuma kutudaki "okundu" işaretini değiştirmez.
+- Müşteri kaydıyla ilgisi olmayan e-posta saklanmaz. Bu kural Gmail ve Outlook kutularında da geçerlidir.
+- Saklanan e-posta kaydına bağlanır. E-postanın okuma izni o kaydın iznidir.
+- Ortak kutuya gelen yanıt projedeki kayda yazılır. Kaydın temsilcisi bildirim alır.
+- Kutuyu Frappe'nin var olan `email_account.pull` işi okur. Yeni zamanlanmış iş yoktur.
+
+Bağlantı `hooks.py` dosyasındaki üç satıra bağlıdır. Kendi `hooks.py` dosyasını tutan uygulama bu satırları da taşımalıdır.
+
+| Kanca | İşlev |
+|---|---|
+| `before_request` | `sales_partner_core.crm.posta_kutusu.cekmeyi_bagla` |
+| `before_job` | `sales_partner_core.crm.posta_kutusu.cekmeyi_bagla` |
+| `doc_events`, `Communication`, `before_insert` | `sales_partner_core.crm.gelen_eposta.iletisim_eklenecek` |
+
+`before_job` ya da `before_insert` satırı yoksa kutu bağlanmaz. Ekran kutunun kurulmadığını söyler.
 
 ### Posta kutusu, takvim ve kişi bağlantıları
 
@@ -2274,6 +2346,7 @@ Testler `crm/test_liste_suzgeci.py`, `crm/test_liste_ozeti.py` ve `crm/test_list
 |---|---|
 | `durum` | Görev biter ya da yeniden açılır. |
 | `ertele` | `yarin` görevi yarına, `haftaya` görevi 7 gün sonraya alır. Günü backend hesaplar. |
+| `bitis_tarihi` | Görevin günü bu gün olur. Geçmiş gün için backend 400 `gun-gecmis` döner. |
 | `alanlar` | Görevin adı, günü ve hatırlatması görev formuna göre değişir. |
 | `grup` | Pano kartı bir sütuna bırakılmıştır. |
 

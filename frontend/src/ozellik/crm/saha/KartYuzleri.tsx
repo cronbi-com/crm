@@ -111,7 +111,6 @@ export function KartiAcin({
   return (
     <>
       <IkincilDugme
-        className={saha.dugme}
         icon={<IdentificationCardIcon aria-hidden size={20} />}
         aria-haspopup="dialog"
         onClick={(olay) => ac(olay.currentTarget, ilk)}
@@ -154,7 +153,6 @@ export function OkumaSorunu({
       {yenidenCekilir ? (
         <FotografSecici
           kamera
-          className={saha.dugme}
           icon={<CameraIcon aria-hidden size={20} />}
           secildi={([dosya]) => dosya && void model.cekim.yuzCek(kisi.kimlik, yuz, dosya)}
         >
@@ -208,7 +206,6 @@ export function KartYuzleri({
                 <KartSablonu yuz={yuz} />
                 <FotografSecici
                   kamera
-                  className={saha.dugme}
                   icon={<CameraIcon aria-hidden size={20} />}
                   aria-label={t(yuz === 'on' ? 'saha:kartlar.cek.on' : 'saha:kartlar.cek.arka', {
                     no,
@@ -248,7 +245,7 @@ export function KameraDugmesi({
     <FotografSecici
       kamera
       ana={ana}
-      className={`${saha.dugme} ${stiller.kamera}`}
+      block
       bekliyor={model.cekim.bekliyor}
       secildi={(dosyalar) => {
         const [ilk] = dosyalar;
@@ -283,7 +280,6 @@ export function CekimIletileri({ model }: { model: HizliKayitModeli }) {
         <div className={stiller.icin}>
           <span>{t('saha:kartlar.silindi')}</span>
           <IkincilDugme
-            className={saha.dugme}
             icon={<ArrowCounterClockwiseIcon aria-hidden size={20} />}
             onClick={cekim.geriAl}
           >

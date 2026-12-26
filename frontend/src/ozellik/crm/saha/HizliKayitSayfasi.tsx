@@ -4,6 +4,7 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { SecimDugmesi } from '@/katalog/SecimDugmesi';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import {
@@ -51,7 +52,6 @@ function KartUyarisi({ model }: { model: HizliKayitModeli }) {
       </p>
       <IkincilDugme
         block
-        className={stiller.dugme}
         icon={<PencilSimpleIcon aria-hidden size={20} />}
         onClick={() => model.gec('kartvizit')}
       >
@@ -69,13 +69,9 @@ function IcinSatiri({ model }: { model: HizliKayitModeli }) {
     <div className={kart.icin} data-parca="kimin-icin">
       <strong>{t('saha:kontrol.icin', { ad: model.anaAdi })}</strong>
       {model.taslak.kisiler.length > 1 && !model.taslak.mevcut ? (
-        <IkincilDugme
-          className={stiller.dugme}
-          icon={<UsersIcon aria-hidden size={20} />}
-          onClick={() => model.ekranAc({ tur: 'kim' })}
-        >
+        <SecimDugmesi aria-haspopup={false} onClick={() => model.ekranAc({ tur: 'kim' })}>
           {t('saha:kontrol.kisiyiDegistirin')}
-        </IkincilDugme>
+        </SecimDugmesi>
       ) : null}
     </div>
   );
@@ -110,7 +106,6 @@ function NotAdimi({ model }: { model: HizliKayitModeli }) {
           <>
             <IkincilDugme
               block
-              className={stiller.dugme}
               icon={<CheckIcon aria-hidden size={20} />}
               onClick={() => model.notlariBitir('ozet')}
             >
@@ -118,7 +113,6 @@ function NotAdimi({ model }: { model: HizliKayitModeli }) {
             </IkincilDugme>
             <AnaDugme
               block
-              className={stiller.dugme}
               icon={<CalendarPlusIcon aria-hidden size={20} />}
               onClick={() => model.notlariBitir('randevu')}
             >
@@ -128,7 +122,6 @@ function NotAdimi({ model }: { model: HizliKayitModeli }) {
         ) : (
           <AnaDugme
             block
-            className={stiller.dugme}
             icon={<CheckIcon aria-hidden size={20} />}
             onClick={() => model.notlariBitir('ozet')}
           >
@@ -163,7 +156,6 @@ function RandevuAdimi({ model, bugun }: { model: HizliKayitModeli; bugun: string
         {randevu.soru === 'onay' ? (
           <AnaDugme
             block
-            className={stiller.dugme}
             icon={<CalendarCheckIcon aria-hidden size={20} />}
             loading={randevu.kaydediliyor}
             onClick={() => void randevu.kaydet()}
@@ -173,7 +165,6 @@ function RandevuAdimi({ model, bugun }: { model: HizliKayitModeli; bugun: string
         ) : null}
         <IkincilDugme
           block
-          className={stiller.dugme}
           icon={<CheckIcon aria-hidden size={20} />}
           disabled={randevu.kaydediliyor}
           onClick={() => model.gec('ozet', { randevu: {} })}
@@ -249,7 +240,6 @@ function OzetAdimi({ model }: { model: HizliKayitModeli }) {
       <AltAlan>
         <AnaDugme
           block
-          className={stiller.dugme}
           icon={
             sirada ? (
               <BuildingsIcon aria-hidden size={20} />
@@ -264,7 +254,6 @@ function OzetAdimi({ model }: { model: HizliKayitModeli }) {
         {kayit?.kod ? (
           <IkincilDugme
             block
-            className={stiller.dugme}
             icon={<IdentificationCardIcon aria-hidden size={20} />}
             onClick={model.kaydiAc}
           >
@@ -288,17 +277,12 @@ function YarimKayit({ model, kartli }: { model: HizliKayitModeli; kartli: boolea
         <strong>{t('saha:yarim.kartlar', { sayi })}</strong>
         <IkincilDugme
           autoFocus
-          className={stiller.dugme}
           icon={<ArrowRightIcon aria-hidden size={20} />}
           onClick={() => setSoruyor(false)}
         >
           {t('saha:yarim.devam')}
         </IkincilDugme>
-        <IkincilDugme
-          className={stiller.dugme}
-          icon={<TrashIcon aria-hidden size={20} />}
-          onClick={model.yeniMusteri}
-        >
+        <IkincilDugme icon={<TrashIcon aria-hidden size={20} />} onClick={model.yeniMusteri}>
           {t('saha:yarim.silin')}
         </IkincilDugme>
       </div>
@@ -308,7 +292,6 @@ function YarimKayit({ model, kartli }: { model: HizliKayitModeli; kartli: boolea
     <div className={stiller.yarim} role="status">
       <span>{t('saha:yarim.cumle')}</span>
       <IkincilDugme
-        className={stiller.dugme}
         icon={<UserPlusIcon aria-hidden size={20} />}
         onClick={() => (sayi > 0 ? setSoruyor(true) : model.yeniMusteri())}
       >
@@ -394,7 +377,6 @@ function Akis({ baslik }: { baslik: string }) {
               <p className={stiller.hata}>{t('saha:secenekHatasi')}</p>
               <IkincilDugme
                 block
-                className={stiller.dugme}
                 icon={<ArrowsClockwiseIcon aria-hidden size={20} />}
                 onClick={model.secenekHatasi}
               >

@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CRM_KIPI } from '@/baglanti/kip';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -23,7 +24,7 @@ function DosyaListesi({ model }: { model: DosyalarModeli }) {
           <h3 className={stiller.kartAdi}>{dosya.ad}</h3>
           <p className={stiller.cumle}>{dosya.boyutCumlesi}</p>
           <p className={stiller.ikincilCumle}>{dosya.ekleyenCumlesi}</p>
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme loading={dosya.indiriliyor} onClick={() => void model.indir(dosya.kod)}>
               {t('crm:dosyalar.indir')}
             </IkincilDugme>
@@ -32,20 +33,20 @@ function DosyaListesi({ model }: { model: DosyalarModeli }) {
                 {t('crm:dosyalar.sil')}
               </IkincilDugme>
             ) : null}
-          </div>
+          </EylemSatiri>
           {model.silinecek?.kod === dosya.kod ? (
             <UyariKutusu
               baslik={t('crm:dosyalar.onayBaslik')}
               yuzey="yok"
               eylem={
-                <div className={stiller.eylemler}>
+                <EylemSatiri>
                   <IkincilDugme loading={model.siliniyor} onClick={() => void model.sil()}>
                     {t('crm:dosyalar.onayla')}
                   </IkincilDugme>
                   <IkincilDugme disabled={model.siliniyor} onClick={model.vazgec}>
                     {t('crm:dosyalar.vazgec')}
                   </IkincilDugme>
-                </div>
+                </EylemSatiri>
               }
             >
               <p className={stiller.cumle}>{t('crm:dosyalar.onayAciklama', { ad: dosya.ad })}</p>
@@ -108,11 +109,11 @@ function DosyaBolumu({ kayitTuru, kayitKodu }: DosyalarOzellikleri) {
                   olay.target.value = '';
                 }}
               />
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme loading={model.ekleniyor} onClick={() => girdi.current?.click()}>
                   {t('crm:dosyalar.ekle')}
                 </IkincilDugme>
-              </div>
+              </EylemSatiri>
             </>
           ) : null}
           <IslemDurumu sonuc={model.sonuc} hata={model.hata} />

@@ -46,7 +46,8 @@ export function KartAcDugmesi({
       {kartlar.length > 0 ? (
         <IkincilDugme
           ref={dugme}
-          className={simge ? stiller.simge : stiller.dugme}
+          yalnizSimge={simge}
+          className={simge ? stiller.satirda : undefined}
           icon={<IdentificationCardIcon aria-hidden size={simge ? 24 : 20} />}
           aria-label={simge ? t('kartvizit:acAdi', { ad }) : undefined}
           aria-haspopup="dialog"
@@ -125,7 +126,6 @@ function KayitKarti({
       {eklenir ? (
         <FotografSecici
           ref={dugme}
-          className={stiller.dugme}
           kamera
           icon={<CameraIcon aria-hidden size={20} />}
           bekliyor={model.bekliyor}

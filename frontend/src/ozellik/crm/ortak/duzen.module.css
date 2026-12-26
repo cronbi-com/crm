@@ -47,13 +47,6 @@
   overflow-wrap: break-word;
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-  align-items: center;
-}
-
 /* Satırın altında bütün genişliği kaplayan bölüm. Örneğin silme onayı. */
 .alt {
   grid-column: 1 / -1;
@@ -69,10 +62,6 @@
 
   .satir[data-icerik='yok'] {
     grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .eylemler {
-    justify-content: flex-end;
   }
 }
 

@@ -1,18 +1,18 @@
 /**
  * CRM ekranlarının ortak görünüm parçaları. Parçalar yalnız çizer. Veri ve eylem dışarıdan gelir.
  */
-import { ArrowLeftOutlined, MailOutlined, PhoneOutlined, RightOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, RightOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
-import { DurumEtiketi } from '@/katalog/DurumEtiketi';
-import { IkincilDugme } from '@/katalog/IkincilDugme';
+import type { Eylem } from '@/katalog/EylemSatiri';
+import { EnvelopeSimpleIcon, PhoneIcon } from '@/tasarim/simge';
 import type { IsZamani } from '../sorgular';
 import { SabitAnaEylem } from './altCubuk/AltEylemCubugu';
 import stiller from './crm.module.css';
 import kartStilleri from './kart/kart.module.css';
-import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from './model';
+import { isZamaniCumlesi } from './model';
 
 /** Başlıklı bölüm. Başlık bölümün erişilebilir adıdır. */
 export function Bolum({
@@ -125,7 +125,7 @@ export interface IsBilgisiOzellikleri {
   gun: string | null;
 }
 
-/** Sıradaki iş: işin cümlesi, gün etiketi ve günü anlatan cümle. */
+/** Sıradaki iş: işin cümlesi ve günü anlatan cümle. Geciken işin cümlesi kalındır. */
 export function IsBilgisi({ is, zaman, gun }: IsBilgisiOzellikleri) {
   const { t } = useTranslation();
   const gunCumlesi = isZamaniCumlesi(t, zaman, gun);
@@ -135,64 +135,69 @@ export function IsBilgisi({ is, zaman, gun }: IsBilgisiOzellikleri) {
   return (
     <div className={stiller.cumleler}>
       <p className={stiller.cumle}>{is}</p>
-      <div className={stiller.etiketler}>
-        <DurumEtiketi durum={ZAMAN_ETIKETI[zaman]} metin={zamanAdi(t, zaman)} />
-      </div>
-      <p className={stiller.ikincilCumle}>{gunCumlesi}</p>
+      <p className={zaman === 'gecikti' ? stiller.gorevGecikti : stiller.ikincilCumle}>
+        {gunCumlesi}
+      </p>
     </div>
   );
 }
 
-export interface IletisimOzellikleri {
-  /** `tel:` bağlantısı. Telefon yoksa ya da biçimi yanlışsa `null`. */
+/** Sayfanın ana arama düğmesi. Kısa ad görünür, tam adı ekran okuyucu okur. */
+export function AraDugmesi({ adres, etiket }: { adres: string; etiket: string }) {
+  const { t } = useTranslation();
+  return (
+    <SabitAnaEylem>
+      <AnaDugme href={adres} aria-label={etiket} icon={<PhoneIcon aria-hidden size="1.25em" />}>
+        {t('crm:kayit.telefonlaArayin')}
+      </AnaDugme>
+    </SabitAnaEylem>
+  );
+}
+
+export interface IletisimGirdisi {
+  /** `tel:` bağlantısı. Telefon yoksa ya da müşteri aranmak istemiyorsa `null`. */
   telefon: string | null;
-  /**
-   * `mailto:` bağlantısı. E-posta yoksa ya da biçimi yanlışsa `null`.
-   * İşlev verilirse düğme CRM'in kendi e-posta sayfasını açar. Gönderilen e-posta kayıtta izlenir.
-   */
+  /** `mailto:` bağlantısı ya da CRM'in e-posta sayfasını açan işlev. */
   eposta: string | (() => void) | null;
   araMetni: string;
   epostaMetni: string;
-  telefonYokMetni: string;
 }
 
 /**
- * Kayıt sayfasının ana eylemi: telefonla arama. Sayfada tek ana düğme budur.
- * Telefon yoksa bunu bir cümle söyler ve e-posta ana düğme olur.
- * Telefon ekranında ana düğme alt çubuktadır.
+ * Kaydın iletişim eylemleri. Telefon varsa ana düğme aramadır, e-posta karodur.
+ * Telefon yoksa ana düğme e-postadır.
  */
-export function Iletisim({
-  telefon,
-  eposta,
-  araMetni,
-  epostaMetni,
-  telefonYokMetni,
-}: IletisimOzellikleri) {
-  const epostaHedefi = typeof eposta === 'function' ? { onClick: eposta } : { href: eposta ?? '' };
-  return (
-    <div className={stiller.cumleler}>
-      {telefon === null ? <p className={stiller.ikincilCumle}>{telefonYokMetni}</p> : null}
-      <div className={stiller.eylemler}>
-        {telefon !== null ? (
-          <SabitAnaEylem>
-            <AnaDugme href={telefon} icon={<PhoneOutlined aria-hidden="true" />}>
-              {araMetni}
-            </AnaDugme>
-          </SabitAnaEylem>
-        ) : null}
-        {eposta !== null && telefon !== null ? (
-          <IkincilDugme {...epostaHedefi} icon={<MailOutlined aria-hidden="true" />}>
-            {epostaMetni}
-          </IkincilDugme>
-        ) : null}
-        {eposta !== null && telefon === null ? (
-          <SabitAnaEylem>
-            <AnaDugme {...epostaHedefi} icon={<MailOutlined aria-hidden="true" />}>
-              {epostaMetni}
-            </AnaDugme>
-          </SabitAnaEylem>
-        ) : null}
-      </div>
-    </div>
-  );
+export function useIletisim({ telefon, eposta, araMetni, epostaMetni }: IletisimGirdisi): {
+  ana: ReactNode;
+  eylemler: Eylem[];
+} {
+  const { t } = useTranslation();
+  const hedef = typeof eposta === 'function' ? { onClick: eposta } : { href: eposta ?? '' };
+  if (telefon !== null) {
+    return {
+      ana: <AraDugmesi adres={telefon} etiket={araMetni} />,
+      eylemler: eposta
+        ? [
+            {
+              kimlik: 'eposta',
+              etiket: epostaMetni,
+              kisaEtiket: t('crm:kayit.eposta'),
+              simge: <EnvelopeSimpleIcon aria-hidden size="1.25em" />,
+              ...(typeof eposta === 'function' ? { tiklandi: eposta } : { adres: eposta }),
+            },
+          ]
+        : [],
+    };
+  }
+  if (eposta === null) return { ana: null, eylemler: [] };
+  return {
+    ana: (
+      <SabitAnaEylem>
+        <AnaDugme {...hedef} icon={<EnvelopeSimpleIcon aria-hidden size="1.25em" />}>
+          {epostaMetni}
+        </AnaDugme>
+      </SabitAnaEylem>
+    ),
+    eylemler: [],
+  };
 }

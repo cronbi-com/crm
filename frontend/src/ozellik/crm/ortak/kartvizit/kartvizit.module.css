@@ -1,10 +1,4 @@
-/* Kartvizit düğmesi ve fotoğrafın tam ekran penceresi. Dokunma alanı en az 48 pikseldir. */
-
-.kayit,
-.govde,
-.simge {
-  --kart-dokunma: max(var(--sp-dokunma-alani), 3rem);
-}
+/* Kartvizit düğmesi ve fotoğrafın tam ekran penceresi. Düğmelerin ölçüsü ortak düğmeden gelir. */
 
 .kayit {
   display: flex;
@@ -18,21 +12,10 @@
   display: none;
 }
 
-.dugme.dugme {
-  min-block-size: var(--kart-dokunma, var(--sp-dokunma-alani));
-  padding-inline: var(--sp-bosluk-b3);
-  font-size: var(--sp-yazi-govde);
-}
-
 /* Listedeki düğme, kartın görünmez bağlantısının üstünde durur. */
-.simge.simge {
+.satirda.satirda {
   position: relative;
   z-index: 1;
-  flex: none;
-  inline-size: var(--kart-dokunma);
-  min-block-size: var(--kart-dokunma);
-  padding: 0;
-  font-size: var(--sp-yazi-govde);
 }
 
 .govde {
@@ -68,17 +51,6 @@
   block-size: calc(100% * var(--kart-olcek));
   object-fit: contain;
   user-select: none;
-}
-
-.satir {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-  align-items: center;
-}
-
-.satir > :global(.ant-btn) {
-  flex: 1 1 auto;
 }
 
 .cumle {

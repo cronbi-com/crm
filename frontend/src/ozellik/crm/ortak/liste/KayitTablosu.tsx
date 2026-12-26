@@ -30,12 +30,19 @@ const UZUN_ALANLAR = new Set(['ihtiyac', 'konu', 'baslik']);
  */
 const ALAN_GENISLIGI: Partial<Record<string, number>> = { sla_durumu: 14, oncelik: 8 };
 
-/** Telefon ve e-posta sütunu tıklanınca arama ya da yeni e-posta açılır. */
-function iletisimBaglantisi(alan: string) {
+/**
+ * Telefon ve e-posta sütunu tıklanınca arama ya da yeni e-posta açılır.
+ * Liste kendi e-posta adresini verirse o açılır. CRM'den giden e-posta kayıtta izlenir.
+ */
+function iletisimBaglantisi<K extends object>(
+  alan: string,
+  epostaAdresi?: (kayit: K) => string | null,
+) {
   const kur =
     alan === 'telefon' ? telefonBaglantisi : alan === 'eposta' ? epostaBaglantisi : undefined;
   if (!kur) return undefined;
-  return ({ kayit }: { kayit: object }) => {
+  return ({ kayit }: { kayit: K }) => {
+    if (alan === 'eposta' && epostaAdresi) return epostaAdresi(kayit);
     const deger = (kayit as Record<string, unknown>)[alan];
     return typeof deger === 'string' ? kur(deger) : null;
   };
@@ -64,6 +71,7 @@ export function KayitTablosu<K extends object>({
   bekliyor = false,
   secim,
   ekSutun,
+  epostaAdresi,
 }: {
   denetim: ListeDenetimi;
   baslik: string;
@@ -75,6 +83,8 @@ export function KayitTablosu<K extends object>({
   secim?: VeriSecimi<TabloSatiri<K>>;
   /** Kullanıcının seçmediği son sütun. Örneğin satırın düğmesi. */
   ekSutun?: VeriSutunu<TabloSatiri<K>> | undefined;
+  /** Verilirse e-posta hücresi bu adresi açar. `null` dönerse adres düz yazıdır. */
+  epostaAdresi?: (kayit: K) => string | null;
 }) {
   const { t } = useTranslation();
   const bos = t('crm:sutunlar.bosDeger');
@@ -107,7 +117,7 @@ export function KayitTablosu<K extends object>({
         enAzGenislik: ALAN_GENISLIGI[alan.alan],
         birincil: alan === denetim.alanlar[0],
         deger: (satir) => yaz(alan, satir.kayit),
-        baglanti: iletisimBaglantisi(alan.alan),
+        baglanti: iletisimBaglantisi(alan.alan, epostaAdresi),
         siralama: {
           yon: sira ? (sira.ters ? 'azalan' : 'artan') : null,
           aciklama: sonraki

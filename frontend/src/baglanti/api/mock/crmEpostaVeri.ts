@@ -276,6 +276,7 @@ function istocBaslangici(): EpostaDurumu {
       firma_adresi: 'Örnek Mahallesi Örnek Sokak No 1\nŞişli, İstanbul',
       firma_telefonu: '(0212) 000 00 00',
       firma_sitesi: 'https://www.ornek.test',
+      posta_sunuculari: 'ornek.test = mail.ornek.test',
       teklif_kosullari:
         'Fiyatlara KDV dahildir.\nTeknik destek ücretsizdir.\nYıllık alımda 1 yıl boyunca zam uygulanmaz.',
       // Yardım ekranının iletişim kişileri. Adresler örnektir ve `.test` alan adındadır.

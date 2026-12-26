@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { CubukSatiri, SabitAnaEylem } from '../ortak/altCubuk/AltEylemCubugu';
 import { useKlavyePayi } from '../ortak/altCubuk/useKlavyePayi';
 import { useAltCubukYuvasi } from '../ortak/altCubuk/yuva';
-import stiller from '../ortak/crm.module.css';
 import { GonderimSonucu } from '../ortak/gonderim/GonderimSonucu';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bolum } from '../ortak/parcalar';
@@ -56,9 +56,9 @@ export function GonderimCubugu({
           {model.gonderim ? (
             <>
               <GonderimSonucu gonderim={model.gonderim} anaDugme />
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme onClick={yeniEposta}>{t('crm:eposta.yeniEposta')}</IkincilDugme>
-              </div>
+              </EylemSatiri>
             </>
           ) : model.ozet ? (
             <GonderimOzeti ozet={model.ozet} />

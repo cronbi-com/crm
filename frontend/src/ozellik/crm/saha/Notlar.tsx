@@ -10,6 +10,7 @@ import {
   type SahaIsi,
 } from '@/baglanti/saha';
 import type { Sema } from '@/baglanti/api';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import {
   ArrowCounterClockwiseIcon,
@@ -94,25 +95,22 @@ export function Notlar({
           ) : null}
         </span>
         {i.durum === 'hata' ? (
-          <>
+          <EylemSatiri>
             <IkincilDugme
-              className={stiller.dugme}
               icon={<ArrowsClockwiseIcon aria-hidden size={20} />}
               onClick={() => yenidenGonder(i.kimlik)}
             >
               {t('saha:not.yenidenGonder')}
             </IkincilDugme>
             <IkincilDugme
-              className={stiller.dugme}
               icon={<TrashIcon aria-hidden size={20} />}
               onClick={() => isSil(i.kimlik)}
             >
               {t('saha:not.sil')}
             </IkincilDugme>
-          </>
+          </EylemSatiri>
         ) : (
           <IkincilDugme
-            className={stiller.dugme}
             aria-label={t('saha:not.geriAlAd', { metin: yazi })}
             icon={<ArrowCounterClockwiseIcon aria-hidden size={20} />}
             onPointerDown={odagiKoru}
@@ -163,7 +161,6 @@ export function Notlar({
               ref={alan}
               id={`${kimlik}-not`}
               autoFocus={alanIstendi}
-              size="large"
               className={stiller.alan}
               value={metin}
               maxLength={500}
@@ -175,7 +172,6 @@ export function Notlar({
             />
             <IkincilDugme
               htmlType="submit"
-              className={stiller.dugme}
               icon={<PlusIcon aria-hidden size={20} />}
               onPointerDown={odagiKoru}
             >
@@ -186,7 +182,6 @@ export function Notlar({
       ) : (
         <IkincilDugme
           block
-          className={stiller.dugme}
           icon={<PencilSimpleIcon aria-hidden size={20} />}
           onClick={() => setAlanIstendi(true)}
         >

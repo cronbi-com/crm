@@ -1,5 +1,5 @@
 import { Drawer } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   isEkle,
@@ -11,7 +11,15 @@ import {
 } from '@/baglanti/saha';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import type { Eylem } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import {
+  ArrowsClockwiseIcon,
+  CalendarCheckIcon,
+  CalendarPlusIcon,
+  CheckIcon,
+  NoteIcon,
+} from '@/tasarim/simge';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { BaglantiDurumu } from './Cerceve';
@@ -52,9 +60,10 @@ function NotParcasi({
         ekle={ekle}
       />
       <BaglantiDurumu bekleyen={bekleyen} not />
-      <div className={stiller.parcaAlt}>
+      <div>
         <AnaDugme
-          className={stiller.dugme}
+          block
+          icon={<CheckIcon aria-hidden size={20} />}
           onClick={() => {
             // Alanda yazılı duran not da kaydedilir.
             ekle(metin);
@@ -86,9 +95,10 @@ function RandevuParcasi({
       <h3 className={stiller.soru}>{useRandevuSorusu(model.soru)}</h3>
       <RandevuSorulari model={model} bugun={secenek.bugun} turler={secenek.randevu_turleri} />
       {model.soru === 'onay' ? (
-        <div className={stiller.parcaAlt}>
+        <div>
           <AnaDugme
-            className={stiller.dugme}
+            block
+            icon={<CalendarCheckIcon aria-hidden size={20} />}
             loading={model.kaydediliyor}
             onClick={() => void model.kaydet()}
           >
@@ -102,9 +112,12 @@ function RandevuParcasi({
 
 /**
  * Kaydın sayfasında iki tek dokunuşluk iş: "Not ekleyin" ve "Randevu verin".
- * Parçalar hızlı kaydın parçalarıdır. Telefonda alttan, masaüstünde yandan açılır.
+ * Eylemleri üst kart çizer. Pencere hızlı kaydın parçalarını açar: telefonda alttan, masaüstünde yandan.
  */
-export function KayitEylemleri({ kayit }: { kayit: MusteriKaydi & { kod: string } }) {
+export function useKayitEylemleri(kayit: MusteriKaydi & { kod: string }): {
+  eylemler: Eylem[];
+  pencere: ReactNode;
+} {
   const { t } = useTranslation();
   const telefonda = useYerlesim() === 'telefon';
   const [acik, setAcik] = useState<'not' | 'randevu' | null>(null);
@@ -120,16 +133,27 @@ export function KayitEylemleri({ kayit }: { kayit: MusteriKaydi & { kod: string 
   );
 
   const bitir = () => setAcik(null);
-  return (
-    <div className={stiller.eylemler} data-parca="kayit-eylemleri">
-      <IkincilDugme className={stiller.dugme} onClick={() => setAcik('not')}>
-        {t('saha:aday.notEkleyin')}
-      </IkincilDugme>
-      {tur === 'aday' ? (
-        <IkincilDugme className={stiller.dugme} onClick={() => setAcik('randevu')}>
-          {t('saha:aday.randevuVerin')}
-        </IkincilDugme>
-      ) : null}
+  const eylemler: Eylem[] = [
+    {
+      kimlik: 'not',
+      etiket: t('saha:aday.notEkleyin'),
+      kisaEtiket: t('crm:kayit.not'),
+      simge: <NoteIcon aria-hidden size="1.25em" />,
+      tiklandi: () => setAcik('not'),
+    },
+  ];
+  if (tur === 'aday') {
+    eylemler.push({
+      kimlik: 'randevu',
+      etiket: t('saha:aday.randevuVerin'),
+      kisaEtiket: t('crm:kayit.randevu'),
+      simge: <CalendarPlusIcon aria-hidden size="1.25em" />,
+      tiklandi: () => setAcik('randevu'),
+    });
+  }
+  return {
+    eylemler,
+    pencere: (
       <Drawer
         open={acik !== null}
         onClose={bitir}
@@ -143,7 +167,10 @@ export function KayitEylemleri({ kayit }: { kayit: MusteriKaydi & { kod: string 
           secenek.isError ? (
             <div role="alert" className={stiller.dikey}>
               <p className={stiller.hata}>{t('saha:secenekHatasi')}</p>
-              <IkincilDugme className={stiller.dugme} onClick={() => void secenek.refetch()}>
+              <IkincilDugme
+                icon={<ArrowsClockwiseIcon aria-hidden size={20} />}
+                onClick={() => void secenek.refetch()}
+              >
                 {t('saha:randevu.tekrar')}
               </IkincilDugme>
             </div>
@@ -162,6 +189,6 @@ export function KayitEylemleri({ kayit }: { kayit: MusteriKaydi & { kod: string 
           />
         )}
       </Drawer>
-    </div>
-  );
+    ),
+  };
 }

@@ -30,7 +30,11 @@
 /* Simgenin sağ üst köşesi. Kabın konumu göreli olmalıdır. Rozet simgeyi kaydırmaz. */
 .rozet[data-yer='kose'] {
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-start: 50%;
+  inset-block-start: -2px;
+  inset-inline-start: calc(50% + 4px);
+  min-inline-size: 20px;
+  block-size: 20px;
   padding-inline: var(--sp-bosluk-b1);
+  /* Yüzey renginde ince pay sayıyı simgeden ayırır. */
+  box-shadow: 0 0 0 2px var(--sp-renk-yuzey);
 }

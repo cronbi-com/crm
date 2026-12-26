@@ -14,6 +14,7 @@ import { KartListesi, Sayfali } from '../ortak/Sayfali';
 import type { Kisi } from '../sorgular';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
+import type { TopluSecim } from '../ortak/toplu/useTopluSecim';
 import type { KisiGorunumu } from './gorunumler';
 import { KisiIcerigi } from './KisiSayfasi';
 import { useKisi, type KisiKarti, type KisiListesiModeli } from './useKisiler';
@@ -58,9 +59,11 @@ function Ayrinti({ kod }: { kod: string }) {
 export default function KisiGorunumleri({
   gorunum,
   model,
+  secim,
 }: {
   gorunum: Exclude<KisiGorunumu, 'liste'>;
   model: KisiListesiModeli;
+  secim: TopluSecim;
 }) {
   const { t } = useTranslation();
   const { kartlar, denetim } = model;
@@ -72,6 +75,7 @@ export default function KisiGorunumleri({
             denetim={denetim}
             baslik={t('crm:kisiler.tablo.baslik')}
             satirlar={gorunen}
+            secim={secim.tabloSecimi(gorunen.map((kart) => kart.kayit))}
             hucreler={HUCRELER}
             bekliyor={model.yenileniyor}
           />

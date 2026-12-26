@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { sorguAnahtari } from '@/baglanti/api';
 import { useSahaFotosu } from '@/baglanti/saha';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { MagnifyingGlassMinusIcon, MagnifyingGlassPlusIcon } from '@/tasarim/simge';
@@ -74,9 +75,8 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
       >
         <img ref={bagla} alt={ad} className={stiller.resim} draggable={false} />
       </div>
-      <div className={stiller.satir}>
+      <EylemSatiri>
         <IkincilDugme
-          className={stiller.dugme}
           icon={<MagnifyingGlassPlusIcon aria-hidden size={20} />}
           disabled={olcek >= EN_COK_OLCEK}
           onClick={() => yakin?.olcekle(olcek * ADIM)}
@@ -84,14 +84,13 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
           {t('kartvizit:yakin')}
         </IkincilDugme>
         <IkincilDugme
-          className={stiller.dugme}
           icon={<MagnifyingGlassMinusIcon aria-hidden size={20} />}
           disabled={olcek <= EN_AZ_OLCEK}
           onClick={() => yakin?.olcekle(olcek / ADIM)}
         >
           {t('kartvizit:uzak')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
     </>
   );
 }

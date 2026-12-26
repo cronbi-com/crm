@@ -65,7 +65,6 @@ export function CekilenKartlar({ model }: { model: HizliKayitModeli }) {
         ) : (
           <FotografSecici
             coklu
-            className={saha.dugme}
             icon={<ImagesIcon aria-hidden size={20} />}
             bekliyor={cekim.bekliyor}
             secildi={(dosyalar) => void cekim.kartEkle(dosyalar)}
@@ -78,7 +77,6 @@ export function CekilenKartlar({ model }: { model: HizliKayitModeli }) {
         {dolu ? null : (
           <FotografSecici
             kamera
-            className={saha.dugme}
             icon={<UserPlusIcon aria-hidden size={20} />}
             bekliyor={cekim.bekliyor}
             secildi={(dosyalar) => void cekim.kartEkle(dosyalar)}
@@ -88,7 +86,6 @@ export function CekilenKartlar({ model }: { model: HizliKayitModeli }) {
         )}
         <AnaDugme
           block
-          className={saha.dugme}
           icon={<ArrowRightIcon aria-hidden size={20} />}
           onClick={() => model.gec('kartvizit')}
         >

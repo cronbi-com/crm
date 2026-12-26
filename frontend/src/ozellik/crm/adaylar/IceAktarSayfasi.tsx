@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
@@ -58,14 +59,14 @@ function OrnekDosya({ liste }: { liste: IceAktarmaListesi }) {
   return (
     <>
       <p className={stiller.cumle}>{t('crm:aktarim.ornek.aciklama')}</p>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme loading={ornek.inen === 'xlsx'} onClick={() => void ornek.indir('xlsx')}>
           {t('crm:aktarim.ornek.xlsx')}
         </IkincilDugme>
         <IkincilDugme loading={ornek.inen === 'csv'} onClick={() => void ornek.indir('csv')}>
           {t('crm:aktarim.ornek.csv')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       <IslemDurumu sonuc={ornek.sonuc} hata={ornek.hata} />
     </>
   );
@@ -138,9 +139,9 @@ function AktarmaAdimlari({ liste }: { liste: IceAktarmaListesi }) {
               ))}
             </ol>
             {model.kalanSatirlar ? (
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme onClick={model.hepsiniGoster}>{model.kalanSatirlar}</IkincilDugme>
-              </div>
+              </EylemSatiri>
             ) : null}
           </Bolum>
 

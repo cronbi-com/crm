@@ -12,6 +12,7 @@ export function FotografSecici({
   kamera = false,
   coklu = false,
   ana = false,
+  block = false,
   className,
   icon,
   ref,
@@ -24,6 +25,8 @@ export function FotografSecici({
   coklu?: boolean;
   /** Ekranın tek ana düğmesidir. */
   ana?: boolean;
+  /** Düğme satırın tamamını kaplar. */
+  block?: boolean;
   className?: string | undefined;
   icon?: ReactNode;
   ref?: Ref<HTMLButtonElement | HTMLAnchorElement>;
@@ -33,6 +36,7 @@ export function FotografSecici({
   const girdi = useRef<HTMLInputElement>(null);
   const dugme = {
     ...kalan,
+    block,
     className,
     icon,
     loading: bekliyor,

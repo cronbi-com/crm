@@ -351,6 +351,24 @@ HAZIR_YANIT_ALANLARI = {
 EPOSTA_HESABI_ALANLARI = {
     "Email Account": [
         _proje_alani("Hesabı gönderimde kullanabilen proje. Boşsa hesap sitenin varsayılan projesine aittir."),
+        # Şirket posta kutusu. Alanları yalnız `crm/posta_kutusu.py` yazar. Masada değiştirilemezler.
+        *(
+            {
+                "fieldname": ad,
+                "fieldtype": tur,
+                "label": etiket,
+                "description": aciklama,
+                "read_only": 1,
+                "no_copy": 1,
+                "search_index": 1 if ad == "sp_kutu" else 0,
+                "module": MODUL,
+            }
+            for ad, tur, etiket, aciklama in (
+                ("sp_kutu", "Data", "Şirket posta kutusu", "kisisel ya da ortak. Boşsa hesap şirket posta kutusu değildir."),
+                ("sp_hata", "Data", "Kutunun hatası", "parola ya da sunucu. Doluysa kutu yeniden bağlanana kadar okunmaz."),
+                ("sp_son_esitleme", "Datetime", "Son okuma zamanı", "Kutunun son okunduğu zaman."),
+            )
+        ),
     ],
 }
 # Sözleşmedeki "beklemede" durumunun Helpdesk kaydı. Helpdesk 15 bu durumu hazır getirmez.

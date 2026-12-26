@@ -54,7 +54,6 @@ export function Alan({
   okunuyor?: boolean;
   children: (alan: {
     id: string;
-    size: 'large';
     className: string | undefined;
     value: string;
     status: 'error' | undefined;
@@ -80,7 +79,6 @@ export function Alan({
       <div data-gecis={okunuyor && deger === '' ? 'parilti' : undefined}>
         {children({
           id,
-          size: 'large',
           className: stiller.alan,
           value: deger,
           status: hata ? 'error' : undefined,

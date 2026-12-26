@@ -117,7 +117,6 @@ export function useOrtakAlanlar({
     <div className={stiller.alanGrubu}>
       <MarkaliSecim
         etiket={t('saha:kart.temsilci')}
-        size="large"
         className={stiller.alan}
         showSearch={{ optionFilterProp: 'label' }}
         value={yazi(kart.sahip_kodu) || secenek?.sahip_kodu || undefined}
@@ -165,7 +164,6 @@ export function useOrtakAlanlar({
         </Alan>
         <MarkaliSecim
           etiket={t('saha:kart.kaynak')}
-          size="large"
           className={stiller.alan}
           value={yazi(kart.kaynak) || secenek?.kaynak}
           options={secenekleri(sema?.properties?.kaynak)}

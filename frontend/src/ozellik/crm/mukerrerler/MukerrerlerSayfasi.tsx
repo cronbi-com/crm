@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
@@ -61,7 +62,7 @@ function Grup({
               </span>
             ) : null}
             {sira === 0 || !karsilastir ? null : (
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme
                   aria-label={t('crm:mukerrer.karsilastirEtiketi', {
                     bir: ilk,
@@ -73,7 +74,7 @@ function Grup({
                 >
                   {t('crm:mukerrer.karsilastir', { kod: ilk })}
                 </IkincilDugme>
-              </div>
+              </EylemSatiri>
             )}
           </li>
         ))}

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { isSil, musteriSil, yenidenGonder, type MusteriKaydi, type SahaIsi } from '@/baglanti/saha';
 import type { Sema } from '@/baglanti/api';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { ArrowsClockwiseIcon, TrashIcon } from '@/tasarim/simge';
 import { KartAcDugmesi } from '../ortak/kartvizit/KartDugmesi';
@@ -76,17 +77,15 @@ export function Bekleyenler({
             <p className={stiller.hata}>
               {cumle(i)} {i.hata?.mesaj}
             </p>
-            <div className={stiller.ikili}>
+            <EylemSatiri>
               {i.govde.tur === 'foto' ? <BekleyenKart is={i} ad={adi(i.musteri)} /> : null}
               <IkincilDugme
-                className={stiller.dugme}
                 icon={<ArrowsClockwiseIcon aria-hidden size={20} />}
                 onClick={() => yenidenGonder(i.kimlik)}
               >
                 {t('saha:bekleyen.yenidenGonder')}
               </IkincilDugme>
               <IkincilDugme
-                className={stiller.dugme}
                 icon={<TrashIcon aria-hidden size={20} />}
                 onClick={() =>
                   // Müşteri kaydedilmediyse notları ve randevusu da gidemez. Hepsi birlikte silinir.
@@ -95,7 +94,7 @@ export function Bekleyenler({
               >
                 {t('saha:bekleyen.sil')}
               </IkincilDugme>
-            </div>
+            </EylemSatiri>
           </li>
         ))}
       </ul>

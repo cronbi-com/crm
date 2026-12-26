@@ -58,12 +58,7 @@ export function KayitliMusteri({
         <>
           <p className={stiller.yardim}>{ilk.aciklama}</p>
           {dugmeAltta ? null : (
-            <IkincilDugme
-              block
-              className={stiller.dugme}
-              icon={<CheckIcon aria-hidden size={20} />}
-              onClick={() => sec(ilk)}
-            >
+            <IkincilDugme block icon={<CheckIcon aria-hidden size={20} />} onClick={() => sec(ilk)}>
               {t('saha:kayitli.devam')}
             </IkincilDugme>
           )}
@@ -72,12 +67,7 @@ export function KayitliMusteri({
         <ul className={stiller.dikey}>
           {liste.map((k) => (
             <li key={`${k.kayit_turu}:${k.kayit_kodu}`}>
-              <IkincilDugme
-                block
-                className={stiller.dugme}
-                icon={<CheckIcon aria-hidden size={20} />}
-                onClick={() => sec(k)}
-              >
+              <IkincilDugme block icon={<CheckIcon aria-hidden size={20} />} onClick={() => sec(k)}>
                 {t('saha:kayitli.sec', { ad: k.ad })}
               </IkincilDugme>
               <p className={stiller.yardim}>{k.aciklama}</p>
@@ -171,7 +161,6 @@ export function TelefonAdimi({
 
   const alanOzellikleri = {
     id: alanKimligi,
-    size: 'large' as const,
     className: stiller.alan,
     // Ekran açılırken klavye kamera düğmesini örtmesin. Kişi alanı kendisi seçince imleç gelir.
     autoFocus: alanSecildi,
@@ -191,7 +180,6 @@ export function TelefonAdimi({
           <KameraDugmesi model={model} ana={!yaziliyor} />
           <FotografSecici
             coklu
-            className={stiller.dugme}
             icon={<ImagesIcon aria-hidden size={20} />}
             bekliyor={model.cekim.bekliyor}
             secildi={(dosyalar) => void model.cekim.kartEkle(dosyalar)}
@@ -256,7 +244,6 @@ export function TelefonAdimi({
           {kayitlilar.liste.length > 0 ? (
             <IkincilDugme
               block
-              className={stiller.dugme}
               icon={<PlusIcon aria-hidden size={20} />}
               onClick={() => model.kartviziteGec(true)}
             >
@@ -266,7 +253,6 @@ export function TelefonAdimi({
             <div className={stiller.dikey}>
               <IkincilDugme
                 block
-                className={stiller.dugme}
                 icon={
                   telefonla ? (
                     <EnvelopeSimpleIcon aria-hidden size={20} />
@@ -290,7 +276,6 @@ export function TelefonAdimi({
           <AnaDugme
             htmlType="submit"
             block
-            className={stiller.dugme}
             icon={
               tek ? <CheckIcon aria-hidden size={20} /> : <ArrowRightIcon aria-hidden size={20} />
             }

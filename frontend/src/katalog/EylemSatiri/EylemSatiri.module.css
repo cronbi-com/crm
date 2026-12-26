@@ -1,0 +1,73 @@
+/* Düğme satırı. Biçimi kural seçer: `tasarim/sistem/kurallar.ts`. */
+.satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.hucre {
+  min-inline-size: 0;
+}
+
+/* Yetkisi olmayan kullanıcıda düğme çizilmez. Boş hücre yer tutmaz. */
+.hucre:empty {
+  display: none;
+}
+
+/* Telefon: düğmeler satırı eşit paylaşır. Uzun adlı ve tek kalan düğme bütün satırı alır. */
+.satir[data-bicim='esit'] {
+  display: grid;
+  inline-size: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.satir[data-bicim='esit'] > .hucre:only-child,
+.satir[data-bicim='esit'] > .hucre[data-uzun] {
+  grid-column: 1 / -1;
+}
+
+.satir[data-bicim='esit'] > .hucre > * {
+  inline-size: 100%;
+}
+
+.satir[data-bicim='esit'] > .hucre > :global(.ant-btn) {
+  padding-inline: var(--sp-bosluk-b2);
+}
+
+/* Kısa adlı üç düğme tek satırdadır. */
+.satir[data-bicim='uclu'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  inline-size: 100%;
+}
+
+.satir[data-bicim='uclu'] > .hucre > :global(.ant-btn) {
+  gap: var(--sp-bosluk-b1);
+  inline-size: 100%;
+  padding-inline: var(--sp-bosluk-b1);
+}
+
+/* Karo: simge üstte, kısa ad altta. Bütün karolar aynı boydadır. */
+.satir[data-bicim='karo'] {
+  display: grid;
+  inline-size: 100%;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: stretch;
+}
+
+.satir[data-bicim='karo'] > .hucre > :global(.ant-btn) {
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b1);
+  font-size: var(--sp-yazi-taban);
+}
+
+.satir[data-bicim='karo'] :global(.ant-btn-icon) {
+  margin: 0;
+  font-size: var(--sp-yazi-baslik3);
+}

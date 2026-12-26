@@ -3985,6 +3985,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/posta-kutusu': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının şirket posta kutusunun durumunu getirir.
+     * @description Oturumu açık her kullanıcı yalnız kendi kutusunu görür. Ayarları yönetebilen kullanıcı projenin ortak kutusunu da görür. Yanıt parola ve posta sunucusunun adını taşımaz.
+     */
+    get: operations['crmPostaKutulariniGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/posta-kutusu/{tur}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Şirket posta kutusunu adres ve parolayla bağlar.
+     * @description Sunucu önce kutuya giriş yapar. Giriş başarısızsa hiçbir şey yazmaz ve 400 döner. Parola yalnız sunucunun şifreli alanında durur, hiçbir yanıtta dönmez. Posta sunucusu istekten gelmez. Sunucu adresin alan adından ve yöneticinin listesinden bulunur. Ortak kutuyu yalnız ayarları yönetebilen kullanıcı bağlar. Kullanıcı 10 dakikada en çok 5 kez deneyebilir.
+     */
+    post: operations['crmPostaKutusuBagla'];
+    /**
+     * Şirket posta kutusunun bağlantısını kaldırır.
+     * @description Sunucu kutuyu okumayı bırakır ve parolayı siler. Eski e-postalar kayıtların geçmişinde kalır. Kutu bağlı değilse uç yine başarılı döner.
+     */
+    delete: operations['crmPostaKutusuKaldir'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/posta-kutusu/{tur}/esitle': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Şirket posta kutusunu şimdi denetler.
+     * @description Sunucu işi sıraya koyar ve hemen döner. Bu yüzden yanıt 202 olur. Yeni yanıtlar iş bitince kaydın geçmişinde görünür. Kutu bağlı değilse ya da hata durumundaysa 409 döner.
+     */
+    post: operations['crmPostaKutusuEsitle'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/yapay-zeka/durum': {
     parameters: {
       query?: never;
@@ -7186,7 +7250,7 @@ export interface components {
       ozet: components['schemas']['CrmGorevOzeti'];
       sayfalama?: components['schemas']['CrmSayfalama'];
     };
-    /** @description Görevde istenen değişiklik. `durum`, `grup`, `ertele` ve `alanlar` alanlarından yalnız biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir. */
+    /** @description Görevde istenen değişiklik. `durum`, `grup`, `ertele`, `bitis_tarihi` ve `alanlar` alanlarından yalnız biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir. */
     CrmGorevGuncelleme: {
       /**
        * @description Görevin yeni durumu.
@@ -7203,6 +7267,11 @@ export interface components {
        * @enum {string}
        */
       ertele?: 'yarin' | 'haftaya';
+      /**
+       * Format: date
+       * @description Görevin yeni günü. Bugün ya da ileri bir gündür. Görevin öteki bilgileri değişmez.
+       */
+      bitis_tarihi?: string;
       /** @description Görev formunun alanları. Görevin adı, günü ve hatırlatması değişir. */
       alanlar?: components['schemas']['CrmFormVerisi'];
       surum: components['schemas']['CrmSurum'];
@@ -7496,6 +7565,8 @@ export interface components {
       asama?: components['schemas']['CrmAsamaKodu'];
       kayip_nedeni?: components['schemas']['CrmKayipNedeniKodu'];
       alanlar?: components['schemas']['CrmFormVerisi'];
+      /** @description Yeni satış temsilcisinin kodu. Yalnız `sorumlu_atayabilir` izni olan rol gönderir. İstek başka değişiklik taşımaz. Fırsatın kişisi ve kurumu da yeni temsilciye geçer. */
+      sahip_kodu?: string;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Bir kişi. Kişi, bir kurumda görüşülen insandır. */
@@ -7504,6 +7575,8 @@ export interface components {
       kartvizitler: components['schemas']['CrmKartvizit'][];
       /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
       arama_telefonu: string | null;
+      /** @description Satış temsilcisinin adı. */
+      sahip_adi: string;
       surum: components['schemas']['CrmSurum'];
       /** @description Şirketin bu kayıt türü için tanımladığı açık alanların değerleri. Etiketi ve yazılışı sunucu verir. Değeri olmayan alan listede yer almaz. */
       ozel_alanlar: components['schemas']['CrmOzelAlan'][];
@@ -7575,6 +7648,8 @@ export interface components {
       ust_kurum_kodu: string | null;
       /** @description Üst kurumun adı. Kullanıcı üst kurumu göremiyorsa boştur. */
       ust_kurum_adi: string | null;
+      /** @description Satış temsilcisinin adı. */
+      sahip_adi: string;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Kurum listesi. */
@@ -8655,11 +8730,13 @@ export interface components {
       /** @description Sınama adımları. */
       adimlar: components['schemas']['CrmEpostaSinamaAdimi'][];
     };
-    /** @description Kurumda değişecek bilgiler. `ust_kurum_kodu` üst kurumu değiştirir, boş değer bağı kaldırır. `alanlar` kurumun bilgilerini değiştirir ve "kurum-duzenle" formunun şemasına uyar. İkisinden en az biri gönderilir. */
+    /** @description Kurumda değişecek bilgiler. `ust_kurum_kodu` üst kurumu değiştirir, boş değer bağı kaldırır. `alanlar` kurumun bilgilerini değiştirir ve "kurum-duzenle" formunun şemasına uyar. `sahip_kodu` satış temsilcisini değiştirir. Üçünden en az biri gönderilir. */
     CrmKurumGuncelleme: {
       /** @description Yeni üst kurumun kodu. */
       ust_kurum_kodu?: string | null;
       alanlar?: components['schemas']['CrmFormVerisi'];
+      /** @description Yeni satış temsilcisinin kodu. Yalnız `sorumlu_atayabilir` izni olan rol gönderir. İstek başka değişiklik taşımaz. */
+      sahip_kodu?: string;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Bütün kayıtlarda aramanın bir sonucu. */
@@ -8689,9 +8766,9 @@ export interface components {
        * @description Seçilen kayıtların türü.
        * @enum {string}
        */
-      kayit_turu: 'aday' | 'firsat';
+      kayit_turu: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev';
       islem: components['schemas']['CrmTopluIslemAdi'];
-      /** @description İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı ister. */
+      /** @description İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı, `gun` günü ister. `tamamla` değer istemez. */
       degerler: {
         /** @description Yeni sorumlunun kodu. Yalnız yönetim ekibi gönderir. */
         sahip_kodu?: string;
@@ -8701,6 +8778,11 @@ export interface components {
         cevaplar?: components['schemas']['CrmDurumCevaplari'];
         asama?: components['schemas']['CrmAsamaKodu'];
         kayip_nedeni?: components['schemas']['CrmKayipNedeniKodu'];
+        /**
+         * Format: date
+         * @description Görevlerin yeni günü. Bugün ya da ileri bir gündür.
+         */
+        bitis_tarihi?: string;
       };
       /** @description Kullanıcının işaretlediği kayıtlar. */
       kayitlar?: {
@@ -8710,7 +8792,7 @@ export interface components {
       }[];
       /** @description Listenin süzgeci. Boş nesne listedeki bütün kayıtları seçer. */
       suzgec?: {
-        /** @description Adayın genel durumu. */
+        /** @description Adayın genel durumu ya da görevin durumu. */
         durum?: string;
         /** @description Adayın yoldaki adımı. */
         adim?: string;
@@ -8723,10 +8805,10 @@ export interface components {
       beklenen_sayi?: number;
     };
     /**
-     * @description Toplu iş. `devret` adayın sorumlusunu, `durum` adayın durumunu, `asama` fırsatın aşamasını değiştirir.
+     * @description Toplu iş. `devret` kaydın satış temsilcisini, `durum` adayın durumunu, `asama` fırsatın aşamasını, `gun` görevin gününü değiştirir. `tamamla` görevi bitirir. Görevin sorumlusu, bağlı olduğu kaydın temsilcisidir. Bu yüzden görevde `devret` o kaydı yeni temsilciye geçirir.
      * @enum {string}
      */
-    CrmTopluIslemAdi: 'devret' | 'durum' | 'asama';
+    CrmTopluIslemAdi: 'devret' | 'durum' | 'asama' | 'gun' | 'tamamla';
     /** @description Toplu işlemin ilerlemesi ve kayıt başına sonucu. */
     CrmTopluIslem: {
       /** @description İşlemin kodu. */
@@ -8735,9 +8817,9 @@ export interface components {
        * @description Kayıtların türü.
        * @enum {string}
        */
-      kayit_turu: 'aday' | 'firsat';
+      kayit_turu: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev';
       islem: components['schemas']['CrmTopluIslemAdi'];
-      /** @description Yeni sorumlunun, durumun ya da aşamanın adı. */
+      /** @description Yeni sorumlunun, durumun ya da aşamanın adı. Görevde yeni günün metni. */
       hedef: string;
       /**
        * @description `yarim` işin yarıda kaldığını söyler. O ana kadar değişen kayıtlar değişmiş kalır.
@@ -10171,9 +10253,11 @@ export interface components {
       /** @description Bu kayıt türünün özel alanları. Formdaki sırayla gelir. Kapalı alanlar da vardır. */
       alanlar: components['schemas']['CrmOzelAlanTanimi'][];
     };
-    /** @description Kişide değişecek bilgiler. Alanlar "kisi-duzenle" formunun şemasına uyar. Form bütün alanlarıyla gönderilir. Gönderilmeyen seçmeli alan boşalır. */
+    /** @description Kişide değişecek bilgiler. Alanlar "kisi-duzenle" formunun şemasına uyar. Form bütün alanlarıyla gönderilir. Gönderilmeyen seçmeli alan boşalır. İstek ya `alanlar` ya da `sahip_kodu` taşır. */
     CrmKisiGuncelleme: {
-      alanlar: components['schemas']['CrmFormVerisi'];
+      alanlar?: components['schemas']['CrmFormVerisi'];
+      /** @description Yeni satış temsilcisinin kodu. Yalnız `sorumlu_atayabilir` izni olan rol gönderir. İstek başka değişiklik taşımaz. */
+      sahip_kodu?: string;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Kullanıcının anlık bildirim durumu. */
@@ -10389,6 +10473,64 @@ export interface components {
       tur: components['schemas']['CrmBaglantiTuru'];
       /** @description Sağlayıcının yetki sayfasının tam adresi. Sunucu kurar. Kullanıcı bu sayfada izin verir. Örnek veride adres uygulamanın içindeki örnek onay sayfasının yoludur. */
       adres: string;
+    };
+    /**
+     * @description Şirket posta kutusunun türü. `kisisel` kullanıcının kendi kutusudur. `ortak` projenin ortak kutusudur, örneğin destek adresi.
+     * @enum {string}
+     */
+    CrmPostaKutusuTuru: 'kisisel' | 'ortak';
+    /** @description Bir şirket posta kutusunun durumu. Parola hiçbir zaman dönmez. */
+    CrmPostaKutusu: {
+      tur: components['schemas']['CrmPostaKutusuTuru'];
+      durum: components['schemas']['CrmBaglantiDurumu'];
+      /**
+       * @description Durumu söyleyen yalın cümle. Sunucu yazar.
+       * @example Müşteri yanıtları kaydın geçmişine yazılır.
+       */
+      cumle: string;
+      /**
+       * @description Bağlı kutunun adresi. Kutu bağlı değilse boştur.
+       * @example ayse@ornek.test
+       */
+      adres: string | null;
+      /**
+       * @description Formda hazır gelen adres. Kullanıcının adresi yöneticinin izin verdiği alan adındaysa doludur.
+       * @example ayse@ornek.test
+       */
+      onerilen_adres: string | null;
+      /**
+       * Format: date-time
+       * @description Kutunun son okunduğu zaman.
+       */
+      son_esitleme: string | null;
+      /** @description Son okuma zamanını yazan cümle. Sunucu yazar. */
+      esitleme_cumlesi: string | null;
+    };
+    /** @description Kullanıcının görebildiği şirket posta kutuları. */
+    CrmPostaKutulari: {
+      /** @description İlk sıra kullanıcının kendi kutusudur. Ortak kutu yalnız ayarları yönetebilen kullanıcıya gelir. */
+      kutular: components['schemas']['CrmPostaKutusu'][];
+      /**
+       * @description Yöneticinin izin verdiği alan adları. Adres bu adlardan biriyle biter.
+       * @example [
+       *       "ornek.test"
+       *     ]
+       */
+      alan_adlari: string[];
+    };
+    /** @description Posta kutusunu bağlama isteği. */
+    CrmPostaKutusuIstegi: {
+      /**
+       * Format: email
+       * @description Kutunun adresi.
+       * @example ayse@ornek.test
+       */
+      adres: string;
+      /**
+       * Format: password
+       * @description Kutunun parolası. Yalnız bu istekte taşınır.
+       */
+      parola: string;
     };
     /** @description Bağlı bir posta kutusundan gelen ya da giden e-postanın bilgisi. İletinin tam metni taşınmaz. Yalnız kısa bir alıntı taşınır. */
     CrmHareketEpostasi: {
@@ -11164,6 +11306,15 @@ export interface components {
     };
     /** @description Kaydın durumu bu işleme uygun değil. */
     Cakisma: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Hata'];
+      };
+    };
+    /** @description Kısa sürede çok fazla deneme yapıldı. Kullanıcı bir süre bekler. */
+    CokDeneme: {
       headers: {
         [name: string]: unknown;
       };
@@ -18140,6 +18291,119 @@ export interface operations {
         };
       };
       400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmPostaKutulariniGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPostaKutulari'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmPostaKutusuBagla: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kutunun türü. */
+        tur: components['schemas']['CrmPostaKutusuTuru'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmPostaKutusuIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPostaKutusu'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+      429: components['responses']['CokDeneme'];
+    };
+  };
+  crmPostaKutusuKaldir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kutunun türü. */
+        tur: components['schemas']['CrmPostaKutusuTuru'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPostaKutusu'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmPostaKutusuEsitle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kutunun türü. */
+        tur: components['schemas']['CrmPostaKutusuTuru'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      202: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPostaKutusu'];
+        };
+      };
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];

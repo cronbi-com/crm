@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Sema } from '@/baglanti/api';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { SecimDugmesi } from '@/katalog/SecimDugmesi';
 import { BaglantiDurumu } from './Cerceve';
 import {
   EK_GUN_SAYISI,
@@ -16,7 +17,6 @@ import {
   CalendarBlankIcon,
   CalendarPlusIcon,
   ClockIcon,
-  PencilSimpleIcon,
 } from '@/tasarim/simge';
 import { TekSecim } from './SecimSatiri';
 import { randevuSimgesi } from './simgeler';
@@ -61,7 +61,7 @@ function Saatler({
       <ul className={stiller.saatler}>
         {liste.map((s) => (
           <li key={s}>
-            <IkincilDugme block className={stiller.dugme} onClick={() => sec(s)}>
+            <IkincilDugme block onClick={() => sec(s)}>
               {saatYaz(s)}
             </IkincilDugme>
           </li>
@@ -107,7 +107,6 @@ export function RandevuSorulari({ model, bugun, turler }: Ozellikler) {
           <p className={stiller.hata}>{t('saha:randevu.saatHatasi')}</p>
           <IkincilDugme
             block
-            className={stiller.dugme}
             icon={<ArrowsClockwiseIcon aria-hidden size={20} />}
             onClick={model.saatHatasi}
           >
@@ -123,7 +122,6 @@ export function RandevuSorulari({ model, bugun, turler }: Ozellikler) {
           <p className={stiller.vurgu}>{t('saha:randevu.yok')}</p>
           <IkincilDugme
             block
-            className={stiller.dugme}
             icon={<CalendarPlusIcon aria-hidden size={20} />}
             onClick={() => model.sec({ tur: secim.tur })}
           >
@@ -156,14 +154,14 @@ export function RandevuSorulari({ model, bugun, turler }: Ozellikler) {
         <ul className={stiller.secilenler} aria-label={t('saha:randevu.secilenler')}>
           {secilenler.map((s) => (
             <li key={s.ad}>
-              <IkincilDugme
-                className={stiller.dugme}
-                icon={<PencilSimpleIcon aria-hidden size={20} />}
+              <SecimDugmesi
+                block
+                aria-haspopup={false}
                 aria-label={t('saha:randevu.degistir', { secim: s.ad })}
                 onClick={s.don}
               >
                 {s.ad}
-              </IkincilDugme>
+              </SecimDugmesi>
             </li>
           ))}
         </ul>
@@ -205,7 +203,6 @@ export function RandevuSorulari({ model, bugun, turler }: Ozellikler) {
           />
           <IkincilDugme
             block
-            className={stiller.dugme}
             icon={<CalendarPlusIcon aria-hidden size={20} />}
             onClick={() => model.gunEkle(EK_GUN_SAYISI)}
           >

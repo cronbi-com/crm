@@ -1,6 +1,7 @@
 import { InputNumber } from 'antd';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import ortak from '../ortak/crm.module.css';
 import { Bolum } from '../ortak/parcalar';
@@ -89,7 +90,7 @@ export function Sinirlar({ model }: { model: YapayZekaModeli }) {
             {t('yapay-zeka:sinirlar.bos')}
           </p>
         ) : null}
-        <div className={ortak.eylemler}>
+        <EylemSatiri>
           <IkincilDugme
             htmlType="submit"
             loading={kaydediliyor}
@@ -97,7 +98,7 @@ export function Sinirlar({ model }: { model: YapayZekaModeli }) {
           >
             {t('yapay-zeka:sinirlar.kaydet')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
         <IslemSatiri sonuc={model.sonuc} hedef="sinirlar" />
       </form>
     </Bolum>

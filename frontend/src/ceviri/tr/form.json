@@ -7,9 +7,17 @@
   "secimBulunamadi": "Bu ada uyan kişi yok.",
   "tarihYerTutucu": "Bir tarih seçin",
   "telefon": {
-    "ulke": "Ülke kodu",
+    "ulkeDegistirin": "Ülkeyi değiştirin: {{ulke}}, +{{kod}}",
+    "ulkeSecin": "Ülkeyi seçin",
+    "ulkeArayin": "Ülke arayın",
+    "ulkeOrnegi": "Örneğin Türkiye yazın",
+    "ulkeListesi": "Ülkeler",
+    "sikSecilenler": "Sık seçilenler",
+    "butunUlkeler": "Bütün ülkeler",
+    "ulkeBulunamadi": "Bu ada uyan ülke yok. Listeden seçin ya da yeniden yazın.",
+    "kapatin": "Kapatın",
     "numaraOrnegi": "555 000 00 00",
-    "ulkeBulunamadi": "Bu ada uyan ülke yok."
+    "numaraYazin": "Numarayı yazın"
   },
   "dogrulama": {
     "zorunlu": "Bu alanı doldurun.",

@@ -29,7 +29,7 @@
   display: flex;
   align-items: center;
   inline-size: 100%;
-  min-block-size: max(var(--sp-dokunma-alani), 3rem);
+  min-block-size: var(--sp-dokunma-alani);
   margin: 0;
   padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
   border: 1px solid var(--sp-renk-kenar);

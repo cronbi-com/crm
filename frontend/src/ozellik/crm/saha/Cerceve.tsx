@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { useSahaBaglantisi } from '@/baglanti/saha';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { ArrowLeftIcon, XIcon } from '@/tasarim/simge';
 import { useGorunenKutu } from './useGorunenKutu';
@@ -99,15 +100,13 @@ export function Cerceve({
     >
       <header className={stiller.ust}>
         {geri ? (
-          <button
-            type="button"
-            className={stiller.simge}
+          <IkincilDugme
+            yalnizSimge
             aria-label={t('saha:geri')}
             title={t('saha:geri')}
+            icon={<ArrowLeftIcon aria-hidden size={24} />}
             onClick={geri}
-          >
-            <ArrowLeftIcon aria-hidden size={24} />
-          </button>
+          />
         ) : null}
         <div className={stiller.ad}>
           <h1 className={stiller.baslik}>{baslik}</h1>
@@ -118,15 +117,13 @@ export function Cerceve({
             ) : null}
           </p>
         </div>
-        <button
-          type="button"
-          className={stiller.simge}
+        <IkincilDugme
+          yalnizSimge
           aria-label={t('saha:kapat')}
           title={t('saha:kapat')}
+          icon={<XIcon aria-hidden size={24} />}
           onClick={kapat}
-        >
-          <XIcon aria-hidden size={24} />
-        </button>
+        />
       </header>
       {children}
     </div>

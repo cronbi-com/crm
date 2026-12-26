@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
 import type { DisaAktarilanListe, EkrandakiListe } from '../sorgular';
@@ -38,11 +39,11 @@ export function DisaAktar({
       />
       <p className={stiller.ikincilCumle}>{model.aciklama}</p>
       {suzulu ? <p className={stiller.cumle}>{t('crm:aktarim.suzulu')}</p> : null}
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme loading={model.bekliyor} onClick={() => void model.indir()}>
           {t('crm:aktarim.disaAktar')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
     </div>
   );

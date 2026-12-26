@@ -1,6 +1,6 @@
 /**
  * Örnek API'de görevi değiştiren isteğin kuralları. Kural backend'deki `gorev_islemleri.py` ile aynıdır.
- * Bir istek tek değişiklik taşır: `durum`, `grup`, `ertele` ya da `alanlar`.
+ * Bir istek tek değişiklik taşır: `durum`, `grup`, `ertele`, `bitis_tarihi` ya da `alanlar`.
  */
 
 import type { GorevKaydi } from './crmVeri';
@@ -8,7 +8,7 @@ import { meta } from './veri';
 import { hata, type OrnekYanit } from './yardimci';
 
 const BUGUN = meta.bugun;
-const ISTEK_ALANLARI = ['durum', 'grup', 'ertele', 'alanlar'] as const;
+const ISTEK_ALANLARI = ['durum', 'grup', 'ertele', 'bitis_tarihi', 'alanlar'] as const;
 const ERTELEMELER: Record<string, number> = { yarin: 1, haftaya: 7 };
 const DURUMLAR: readonly unknown[] = ['acik', 'tamamlandi'];
 /** Müşteriyle verilen demo ya da kurulum randevusunun görev adı. Backend görevin saatine bakar. */
@@ -51,6 +51,15 @@ function grupDegisimi(g: GorevKaydi, grup: unknown): GorevDegisimi | OrnekYanit 
   }
 }
 
+/** Görevin yeni günü. Bugün ya da ileri bir gün olmalıdır. Geçersizse yanıtı döner. */
+export function gunOku(gun: unknown): string | OrnekYanit {
+  const okunan = typeof gun === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(gun) ? gun : null;
+  if (okunan === null || Number.isNaN(Date.parse(okunan))) {
+    return hata(400, 'gun-gecersiz', 'Görevin gününü seçin.');
+  }
+  return okunan < BUGUN ? hata(400, 'gun-gecmis', 'Bugünü ya da ileri bir günü seçin.') : okunan;
+}
+
 /** İstekteki değişikliği okur. `formuDogrula` görev formunun alanlarını denetler. */
 export function gorevDegisimiOku(
   g: GorevKaydi,
@@ -73,6 +82,10 @@ export function gorevDegisimiOku(
       return gunSayisi === undefined
         ? hata(400, 'erteleme-gecersiz', 'Erteleme yarin ya da haftaya olmalı.')
         : { durum: g.durum, gun: gunEkle(BUGUN, gunSayisi) };
+    }
+    case 'bitis_tarihi': {
+      const gun = gunOku(govde?.bitis_tarihi);
+      return typeof gun === 'string' ? { durum: g.durum, gun } : gun;
     }
     case 'alanlar': {
       const sonuc = formuDogrula(govde?.alanlar);

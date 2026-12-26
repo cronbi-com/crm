@@ -9,6 +9,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { adresEtkinMi } from '@/baglanti/kip';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import {
   adayDurumMetni,
@@ -21,6 +22,7 @@ import {
 import { useGorevIslemi, useNotIslemi } from '../ortak/useGorevIslemi';
 import { useIzinler } from '../ortak/useIzinler';
 import {
+  type Aday,
   useAdayDonustur,
   useAdayGuncelle,
   useAdaySorgusu,
@@ -28,6 +30,19 @@ import {
   type AdayDurumu,
   type FormVerisi,
 } from '../sorgular';
+
+/**
+ * CRM'in kendi e-posta sayfasının adresi. CRM e-postası kapalıysa ya da kullanıcı yazamıyorsa `undefined` döner.
+ * O zaman e-posta kullanıcının kendi programında açılır. Süreci biten ya da aranmak istemeyen adayda `null` döner.
+ */
+export function izlenenEpostaAdresi(
+  aday: Pick<Aday, 'kod' | 'durum' | 'arama' | 'eposta'>,
+  yazabilir: boolean,
+): string | null | undefined {
+  if (!yazabilir || !adresEtkinMi('crm-eposta-aday')) return undefined;
+  const kapali = aday.durum === 'kayip' || aday.durum === 'donustu' || aday.arama === 'aramayin';
+  return kapali || !epostaBaglantisi(aday.eposta) ? null : `/crm/adaylar/${aday.kod}/eposta`;
+}
 
 export function useAday(kod: string) {
   const { t } = useTranslation();

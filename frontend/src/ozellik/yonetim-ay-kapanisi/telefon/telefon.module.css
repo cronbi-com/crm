@@ -131,7 +131,6 @@
 
 .gezintiDugmesi {
   min-inline-size: var(--sp-dokunma-alani);
-  min-block-size: var(--sp-dokunma-alani);
 }
 
 .ayAdi {

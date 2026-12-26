@@ -50,7 +50,8 @@ describe('yönlendirici', () => {
     // Listeden bir müşteri seçmek aynı ekranın bir durumudur. Sayfa yeniden kurulursa
     // içerik bir an boşalır, kaydırma yeri kaybolur ve ekran başa zıplar.
     const yonlendirici = ac('/musteriler', undefined, undefined, 1280);
-    const baslik = await screen.findByRole('heading', { level: 1 });
+    // Ekranın parçası ilk kez burada iner. Yavaş bilgisayarda bu iş uzun sürer.
+    const baslik = await screen.findByRole('heading', { level: 1 }, { timeout: 20_000 });
     const sayfa = baslik.closest('main') ?? baslik.parentElement;
     const ilkCocuk = sayfa?.firstElementChild;
     expect(ilkCocuk).toBeTruthy();
@@ -64,7 +65,7 @@ describe('yönlendirici', () => {
 
     expect(baslik.isConnected).toBe(true);
     expect(ilkCocuk?.isConnected).toBe(true);
-  });
+  }, 40_000);
 
   it('başka bir ekrana geçince sayfa yeniden kurulur', async () => {
     const yonlendirici = ac('/musteriler', undefined, undefined, 1280);

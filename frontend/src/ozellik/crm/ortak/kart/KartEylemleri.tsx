@@ -1,7 +1,9 @@
 import { PhoneOutlined } from '@ant-design/icons';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { SecimDugmesi } from '@/katalog/SecimDugmesi';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { SatirKartDugmesi } from '../kartvizit/KartDugmesi';
 import { telefonBaglantisi } from '../model';
@@ -33,7 +35,6 @@ export function KartAraDugmesi({ ad, telefon }: { ad: string; telefon: string | 
   if (!numara) return null;
   return (
     <IkincilDugme
-      className={`${stiller.dugme} ${stiller.ara}`}
       href={numara}
       icon={<PhoneOutlined aria-hidden="true" />}
       aria-label={t('crm:kart.eylemAdi', { eylem: t('crm:kart.arayin'), ad })}
@@ -48,20 +49,18 @@ export function KartAraDugmesi({ ad, telefon }: { ad: string; telefon: string | 
 export function KartDegistirDugmesi({ ad, degistir }: { ad: string; degistir: KartDegisimi }) {
   const { t } = useTranslation();
   return (
-    <IkincilDugme
-      className={stiller.dugme}
+    <SecimDugmesi
       aria-label={t('crm:kart.eylemAdi', { eylem: degistir.etiket, ad })}
-      aria-haspopup="dialog"
       data-eylem="degistir"
       onClick={() => degistir.ac(ad)}
     >
       {degistir.etiket}
-    </IkincilDugme>
+    </SecimDugmesi>
   );
 }
 
 /**
- * Kartın altındaki eylemler. Arama düğmesi telefonda sağda, başparmağın altında durur.
+ * Kartın altındaki eylemler. Arama solda, seçim sağdadır. Sıra bütün kartlarda aynıdır.
  * Eylemler kart bağlantısının kardeşidir. Kartın geri kalanı yine kaydı açar.
  */
 export function KartEylemleri({ ad, telefon, degistir, kartvizitler }: KartEylemleriOzellikleri) {
@@ -70,9 +69,11 @@ export function KartEylemleri({ ad, telefon, degistir, kartvizitler }: KartEylem
   if (!aranir && !degistir && !kartvizitler?.kartlar?.length) return null;
   return (
     <div className={stiller.eylemler}>
-      {degistir ? <KartDegistirDugmesi ad={ad} degistir={degistir} /> : null}
-      {kartvizitler ? <SatirKartDugmesi ad={ad} {...kartvizitler} /> : null}
-      <KartAraDugmesi ad={ad} telefon={telefon} />
+      <EylemSatiri>
+        {aranir ? <KartAraDugmesi ad={ad} telefon={telefon} /> : null}
+        {degistir ? <KartDegistirDugmesi ad={ad} degistir={degistir} /> : null}
+        {kartvizitler?.kartlar?.length ? <SatirKartDugmesi ad={ad} {...kartvizitler} /> : null}
+      </EylemSatiri>
     </div>
   );
 }

@@ -76,7 +76,6 @@ function CiftSorusu({ model, soru }: { model: HizliKayitModeli; soru: KartSorusu
       <AltAlan>
         <IkincilDugme
           block
-          className={saha.dugme}
           icon={<UserIcon aria-hidden size={20} />}
           onClick={() => model.soruyuCevapla(soru, true)}
         >
@@ -84,7 +83,6 @@ function CiftSorusu({ model, soru }: { model: HizliKayitModeli; soru: KartSorusu
         </IkincilDugme>
         <IkincilDugme
           block
-          className={saha.dugme}
           icon={<UsersIcon aria-hidden size={20} />}
           onClick={() => model.soruyuCevapla(soru, false)}
         >
@@ -125,7 +123,6 @@ function FirmaSorusu({
       <AltAlan>
         <IkincilDugme
           block
-          className={saha.dugme}
           icon={<UsersIcon aria-hidden size={20} />}
           onClick={() => model.firmalariAyir(true)}
         >
@@ -133,7 +130,6 @@ function FirmaSorusu({
         </IkincilDugme>
         <IkincilDugme
           block
-          className={saha.dugme}
           icon={<BuildingsIcon aria-hidden size={20} />}
           onClick={() => model.firmalariAyir(false)}
         >
@@ -157,7 +153,6 @@ function BenzerKayitlar({ model, kimlik }: { model: HizliKayitModeli; kimlik: st
       {model.kartHatasi?.kod === 'mukerrer' ? (
         <IkincilDugme
           block
-          className={saha.dugme}
           icon={<PlusIcon aria-hidden size={20} />}
           onClick={() => void model.kaydet(kimlik, true)}
         >
@@ -206,12 +201,7 @@ function KartEki({ model, kisi }: { model: HizliKayitModeli; kisi: SahaKisisi })
               {satir}
             </p>
           ))}
-          <IkincilDugme
-            block
-            className={saha.dugme}
-            icon={<NoteIcon aria-hidden size={20} />}
-            onClick={ekle}
-          >
+          <IkincilDugme block icon={<NoteIcon aria-hidden size={20} />} onClick={ekle}>
             {t('saha:okuma.notaEkle')}
           </IkincilDugme>
         </>
@@ -321,7 +311,6 @@ function TekKisi({ model, okuyucu, kisi }: Ozellikler & { kisi: SahaKisisi }) {
         {ortak.ozel}
         <IkincilDugme
           block
-          className={saha.dugme}
           icon={acik ? <XIcon aria-hidden size={20} /> : <PlusIcon aria-hidden size={20} />}
           aria-expanded={acik}
           onClick={() => setSecim(!acik)}
@@ -335,7 +324,6 @@ function TekKisi({ model, okuyucu, kisi }: Ozellikler & { kisi: SahaKisisi }) {
         <KayitDurumu model={model} />
         <AnaDugme
           block
-          className={saha.dugme}
           icon={
             denetim.tamam ? (
               <FloppyDiskIcon aria-hidden size={20} />
@@ -379,12 +367,7 @@ function KisiFormu({ model, kisi }: { model: HizliKayitModeli; kisi: SahaKisisi 
         <KartEki model={model} kisi={kisi} />
       </Govde>
       <AltAlan>
-        <AnaDugme
-          block
-          className={saha.dugme}
-          icon={<CheckIcon aria-hidden size={20} />}
-          onClick={() => gonder()}
-        >
+        <AnaDugme block icon={<CheckIcon aria-hidden size={20} />} onClick={() => gonder()}>
           {t('saha:aday.tamam')}
         </AnaDugme>
       </AltAlan>
@@ -430,7 +413,6 @@ function KisiSatiri({ model, kisi }: { model: HizliKayitModeli; kisi: SahaKisisi
       </span>
       {kaydedildi ? null : (
         <IkincilDugme
-          className={saha.dugme}
           icon={
             ad && !telefon ? (
               <PhoneIcon aria-hidden size={20} />
@@ -495,7 +477,6 @@ function KisiListesi({ model, okuyucu }: Ozellikler) {
         {ortak.ozel}
         <IkincilDugme
           block
-          className={saha.dugme}
           icon={acik ? <XIcon aria-hidden size={20} /> : <PlusIcon aria-hidden size={20} />}
           aria-expanded={acik}
           onClick={() => setAcik(!acik)}
@@ -506,7 +487,6 @@ function KisiListesi({ model, okuyucu }: Ozellikler) {
       <AltAlan>
         <AnaDugme
           block
-          className={saha.dugme}
           icon={
             tamam ? (
               <ListChecksIcon aria-hidden size={20} />
@@ -576,7 +556,6 @@ export function KiminleAdimi({ model }: { model: HizliKayitModeli }) {
         ) : null}
         <AnaDugme
           block
-          className={saha.dugme}
           icon={
             eksik || degisiyor ? (
               <ArrowRightIcon aria-hidden size={20} />
@@ -629,7 +608,6 @@ export function IletisimAdimi({ model, kisi }: { model: HizliKayitModeli; kisi: 
         <KayitDurumu model={model} />
         <AnaDugme
           block
-          className={saha.dugme}
           icon={<ArrowRightIcon aria-hidden size={20} />}
           loading={model.kaydediliyor}
           onClick={() => gonder()}

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import stiller from '../ortak/crm.module.css';
 import type { AcikTeklifModeli } from './useAcikTeklif';
@@ -31,18 +32,18 @@ export function AcikTeklifOnayi({ model }: { model: AcikTeklifModeli }) {
         </p>
       )}
       {!model.onaylanabilir ? null : model.soruluyor ? (
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <AnaDugme loading={model.onayBekliyor} onClick={model.onayla}>
             {t('crm:acikTeklif.onayliyorum')}
           </AnaDugme>
           <IkincilDugme disabled={model.onayBekliyor} onClick={model.vazgec}>
             {t('crm:acikTeklif.vazgec')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       ) : (
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <AnaDugme onClick={model.onayIste}>{t('crm:acikTeklif.onayla')}</AnaDugme>
-        </div>
+        </EylemSatiri>
       )}
     </section>
   );

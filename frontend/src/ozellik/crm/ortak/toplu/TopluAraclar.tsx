@@ -2,13 +2,15 @@ import { Checkbox } from 'antd';
 import type { TFunction } from 'i18next';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import type { ListeIsi } from '@/katalog/ListeDuzeni';
 import { CheckSquareIcon, XIcon } from '@/tasarim/simge';
 import { sayi } from '@/uygulama/bicim';
 import type { ListeDenetimi } from '../liste/useListeDenetimi';
 import { useIzinler } from '../useIzinler';
-import { useTopluIslemlerSorgusu, type TopluIslem } from './sorgular';
+import { hepsiniSecMetni, islemAdi, secildiCumlesi, type TopluIslemAdi } from './islemler';
+import { useTopluIslemlerSorgusu } from './sorgular';
 import stiller from './toplu.module.css';
 import { TopluSonuc } from './TopluSonuc';
 import { SECIM_SINIRI, type SecilenKayit, type TopluSecim } from './useTopluSecim';
@@ -49,15 +51,14 @@ export function SecimKutusu({ secim, kayit }: { secim: TopluSecim; kayit: Secile
 export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: ListeDenetimi }) {
   const { t } = useTranslation();
   const izin = useIzinler();
-  const [islem, setIslem] = useState<TopluIslem['islem'] | null>(null);
+  const [islem, setIslem] = useState<TopluIslemAdi | null>(null);
   const [acildi, setAcildi] = useState(false);
   const isler = useTopluIslemlerSorgusu(izin.yazabilir);
   const son = isler.data?.find((i) => i.kayit_turu === secim.tur);
-  const aday = secim.tur === 'aday';
   const adet = sayi(secim.sayi);
   const cubukVar = secim.acik && (secim.sayi > 0 || secim.kip);
 
-  function ac(yeni: TopluIslem['islem']) {
+  function ac(yeni: TopluIslemAdi) {
     setAcildi(true);
     setIslem(yeni);
   }
@@ -67,9 +68,7 @@ export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: L
       {son ? <TopluSonuc key={son.kod} is={son} /> : null}
       {cubukVar && secim.hepsiSecilir ? (
         <button type="button" className={stiller.metinDugme} onClick={secim.hepsiniSec}>
-          {aday
-            ? t('crm:topluIslem.hepsiniSec.aday', { sayi: sayi(secim.toplam ?? 0) })
-            : t('crm:topluIslem.hepsiniSec.firsat', { sayi: sayi(secim.toplam ?? 0) })}
+          {hepsiniSecMetni(t, secim.tur, sayi(secim.toplam ?? 0))}
         </button>
       ) : null}
       {cubukVar ? (
@@ -77,28 +76,17 @@ export function TopluAraclar({ secim, denetim }: { secim: TopluSecim; denetim: L
           <p className={stiller.sayi} role="status">
             {secim.sayi === 0
               ? t('crm:topluIslem.secinCumlesi')
-              : aday
-                ? t('crm:topluIslem.secildi.aday', { sayi: adet })
-                : t('crm:topluIslem.secildi.firsat', { sayi: adet })}
+              : secildiCumlesi(t, secim.tur, adet)}
             {secim.sinirda ? ` ${t('crm:topluIslem.sinir', { sayi: SECIM_SINIRI })}` : ''}
           </p>
           {secim.sayi > 0 ? (
-            <div className={stiller.eylemler}>
-              {aday && izin.sorumluAtayabilir ? (
-                <IkincilDugme aria-haspopup="dialog" onClick={() => ac('devret')}>
-                  {t('crm:topluIslem.devret')}
+            <EylemSatiri>
+              {secim.islemler.map((ad) => (
+                <IkincilDugme key={ad} aria-haspopup="dialog" onClick={() => ac(ad)}>
+                  {islemAdi(t, ad)}
                 </IkincilDugme>
-              ) : null}
-              {aday ? (
-                <IkincilDugme aria-haspopup="dialog" onClick={() => ac('durum')}>
-                  {t('crm:topluIslem.durum')}
-                </IkincilDugme>
-              ) : (
-                <IkincilDugme aria-haspopup="dialog" onClick={() => ac('asama')}>
-                  {t('crm:topluIslem.asama')}
-                </IkincilDugme>
-              )}
-            </div>
+              ))}
+            </EylemSatiri>
           ) : null}
           {secim.sayi > 0 ? (
             <button

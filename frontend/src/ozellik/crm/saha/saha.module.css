@@ -1,15 +1,3 @@
-/*
- * Hızlı kayıt. Bir ekranda tek iş vardır: üstte ilerleme, ortada soru, altta tek ana düğme.
- * Önce 320 × 480 piksel için kurulur. Bütün değerler merkezi tokenlardan gelir.
- * Dokunma alanı 48 pikseldir. Yazı en az 16 pikseldir: iPhone küçük yazılı alanı yakınlaştırır.
- */
-.tamEkran,
-.sutun,
-.eylemler,
-.hizliParca {
-  --saha-dokunma: calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1));
-}
-
 .tamEkran,
 .sutun,
 .hizliParca {
@@ -46,7 +34,7 @@
   flex: none;
   align-items: center;
   gap: var(--sp-bosluk-b2);
-  min-block-size: var(--saha-dokunma);
+  min-block-size: var(--sp-dokunma-alani);
   padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
 }
 
@@ -93,22 +81,6 @@
   margin-inline-start: var(--sp-bosluk-b2);
   color: var(--sp-durum-uyari-metin);
   font-weight: var(--sp-agirlik-orta);
-}
-
-.simge {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--saha-dokunma);
-  block-size: var(--saha-dokunma);
-  padding: 0;
-  border: 0;
-  border-radius: var(--sp-yaricap-tam);
-  background: transparent;
-  color: var(--sp-renk-metin);
-  font-size: var(--sp-yazi-buyuk);
-  cursor: pointer;
 }
 
 .adim {
@@ -169,23 +141,6 @@
   .tamEkran .altAlan > * {
     flex: 1 1 12rem;
   }
-}
-
-/* antd düğme ve alan boyunu kendi sınıfıyla verir. Ölçü burada bir kez büyütülür. */
-.dugme:global(.ant-btn) {
-  min-block-size: var(--saha-dokunma);
-  block-size: auto;
-  font-size: var(--sp-yazi-govde);
-  white-space: normal;
-}
-
-.alan {
-  min-block-size: var(--saha-dokunma);
-}
-
-.alan.alan :global(.ant-input-affix-wrapper),
-.alan.alan :global(.ant-select) {
-  min-block-size: var(--saha-dokunma);
 }
 
 .alan,
@@ -276,56 +231,12 @@
   align-items: center;
   align-self: stretch;
   justify-content: center;
-  min-block-size: var(--saha-dokunma);
+  min-block-size: var(--sp-dokunma-alani);
   border: 1px solid var(--sp-renk-kenar);
   border-radius: var(--sp-yaricap-orta);
   color: var(--sp-renk-metin);
   font-weight: var(--sp-agirlik-orta);
   text-decoration: none;
-}
-
-/* Şirketin kendi alanları ortak form parçasından gelir. Boyları bu ekranın boyuna uyar. */
-.ozelForm :global(.ant-input),
-.ozelForm :global(.ant-input-number),
-.ozelForm :global(.ant-input-number-input),
-.ozelForm :global(.ant-picker),
-.ozelForm :global(.ant-select) {
-  min-block-size: var(--saha-dokunma);
-}
-
-.eylemler .dugme:global(.ant-btn) {
-  padding-inline: var(--sp-bosluk-b2);
-}
-
-.fotograf {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b2);
-}
-
-.fotograf > p:empty {
-  display: none;
-}
-
-/* Küçük resim ve iki düğme tek satırda durur. Alanlar aşağı kaymaz. */
-.fotografSatiri {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-bosluk-b2);
-}
-
-.fotografSatiri > :global(.ant-btn) {
-  flex: 1 1 auto;
-  padding-inline: var(--sp-bosluk-b2);
-}
-
-.onizleme {
-  flex: none;
-  inline-size: calc(var(--saha-dokunma) * 1.6);
-  block-size: var(--saha-dokunma);
-  border-radius: var(--sp-yaricap-orta);
-  object-fit: cover;
-  background: var(--sp-renk-yuzey-ikincil);
 }
 
 .isaret {
@@ -381,7 +292,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-bosluk-b2);
-  min-block-size: var(--saha-dokunma);
+  min-block-size: var(--sp-dokunma-alani);
   min-inline-size: 0;
 }
 
@@ -414,11 +325,6 @@
   margin-block-start: var(--sp-bosluk-b2);
   padding: 0;
   list-style: none;
-}
-
-.saatler .dugme:global(.ant-btn) {
-  padding-inline: var(--sp-bosluk-b2);
-  font-variant-numeric: tabular-nums;
 }
 
 .secilenler {
@@ -469,12 +375,6 @@
   overflow-y: auto;
 }
 
-.ikili {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
 .yarim {
   display: flex;
   flex: none;
@@ -489,24 +389,8 @@
   padding-inline: 0;
 }
 
-/* --- Aday sayfasındaki iki düğme ve hızlı kayıt girişleri --- */
-
-.eylemler {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
-  gap: var(--sp-bosluk-b2);
-}
+/* --- Kaydın sayfasındaki not ve randevu penceresi --- */
 
 .hizliParca {
   gap: var(--sp-bosluk-b4);
-}
-
-.parcaAlt {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
-.parcaAlt > * {
-  flex: 1;
 }
