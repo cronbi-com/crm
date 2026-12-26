@@ -264,7 +264,7 @@ Yayın sorumlusunun Press üzerinde denetleyeceği noktalar şunlardır:
 2. Süreç yöneticisi ayarı ortak ayar dosyasındadır: `flow_server_manager`. Yerel kipte süreç çökerse ya da sunucu yeniden başlarsa kendiliğinden kalkmaz.
 3. Flow sürecinin paketi `frappe-flow` adını taşır ve Python 3.14 ister. Frappe 16.68.0 da Python 3.14 ister.
 4. Yazı tanıma için `libgl1` ve `libglib2.0-0` sistem paketleri gerekir.
-5. Flow iki zamanlanmış iş ekler: her 5 dakikada tetikleyiciler ve günde bir bilgi kaynağı eşitlemesi. Bunlar Frappe'nin kendi işleridir. Bu uygulama zamanlanmış iş eklemez.
+5. Flow iki zamanlanmış iş ekler: her 5 dakikada tetikleyiciler ve günde bir bilgi kaynağı eşitlemesi. Bunlar Frappe'nin kendi işleridir. Bu uygulamanın tek zamanlanmış işi her sabah saat 09.00'da çalışan otomatik kurallardır.
 6. Sağlayıcı ekranındaki anahtarlar (`Flow Provider`) ve model kayıtlarındaki anahtarlar (`Flow Model`) bu uygulamada da kullanılır. Ek bir iş gerekmez.
 7. Bu uygulamanın üç aracı göçten sonra “Flow Tool” listesinde görünür: `sales_partner_core/crm_ara`, `sales_partner_core/hakedis_sor`, `sales_partner_core/crm_not_ekle`. Araçları kullanmak için bir “Flow Agent” kaydına ekleyin.
 8. Yazan aracı (`crm_not_ekle`) kullanan asistan oturumu "Ask" kipinde açılmalıdır. Öteki kiplerde araç yazmaz.
@@ -473,6 +473,21 @@ Sitede şirket kaydı yoksa Frappe siteyi “kurulumu bitmemiş” sayar. O zama
 - ERPNext bu uygulamadan sonra da kurulabilir. Kurulum sırası bu bağı bozmaz.
 - ERPNext siteye çok sayıda tablo ve menü ekler. CRM kullanıcısının ekranı değişmez.
 - ERPNext'i kaldırmak onun kayıtlarını siler. Kaldırmadan önce yedek alın.
+
+## 6e. Otomatik kurallar
+
+CRM her sabah saat 09.00'da kuralları uygular ve ekibe haber verir. Bunun için üç şey gerekir:
+
+1. `bench migrate` komutunu çalıştırın. Göç iki tabloyu, üç dizini ve sabah işini kurar.
+2. Sitenin zamanlayıcısını açın. Denetim: `bench --site <site> scheduler status`.
+3. `long` kuyruğunun işçisi çalışsın. Sabah işi bu kuyrukta ilerler.
+
+- Sitenin saat dilimi İstanbul değilse göç işin saatini kendisi çevirir.
+- Kurallar göç günü başlar. Eski kayıtlar için toplu bildirim gitmez.
+- İşletme sahibi ve operasyon ekibi kuralları “Otomatik kurallar” sayfasından değiştirir.
+- Aynı sayfa son çalışmanın gününü ve saatini yazar. Ertesi sabah buradan denetleyin.
+
+Kuralların ayrıntısı `docs/SUNUCU.md` dosyasının “Otomatik kurallar” bölümündedir.
 
 ## 7. Tarayıcıdan doğrulama
 

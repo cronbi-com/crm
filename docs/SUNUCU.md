@@ -566,6 +566,8 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | `SP CRM Anlik Cihaz` ve `SP CRM Anlik Anahtar` | Eklendi | Frappe'nin anlık bildirimi dış bir aktarma sunucusu ister. Bu iki tablo bildirimi doğrudan tarayıcının servisine gönderir. |
 | `SP Rehber Kaydi` | Eklendi | CRM kişisi ile rehberdeki kaydı eşler. Frappe'nin kişi kaydı kullanıcı başına ayrı kimlik tutamaz. |
 | `SP CRM Menu Tercihi` | Eklendi | Frappe'de telefonun alt menüsünü kullanıcı ve proje başına tutan hazır tablo yoktur. |
+| `SP CRM Kural Ayari` | Eklendi | Otomatik kuralın projedeki ayarını tutar: açık mı, kaç gün bekler, hangi gün başladı. Frappe'nin `Notification` kaydı projeyi ve iş gününü bilmez. |
+| `SP CRM Kural Calismasi` | Eklendi | Her sabah çalışmasının saatini, bildirim sayısını ve hata sayısını tutar. Ekran son çalışmayı buradan yazar. |
 | Posta kutusu ve takvim tablosu | Açılmadı | Bağlantı Frappe'nin `Connected App`, `Token Cache`, `Email Account`, `Google Calendar` ve `Event` kayıtlarıyla kurulur. |
 | Müşteri yanıtı tablosu | Açılmadı | Gelen e-posta Frappe'nin `Communication` kaydıdır. Olay `SP CRM Hareket`, bildirim `SP CRM Bildirim` tablosuna yazılır. |
 | Ürün özelliği tablosu | Açılmadı | Özellikler `CRM Product` kaydının `sp_ozellikler` alanındadır. Her satır bir özelliktir. |
@@ -1352,7 +1354,8 @@ Gönderimin sonucunu `crm/eposta_sonucu.py` dosyası yazar:
 | `teslim` | Teslim edildi | Mailgun'ın imzalı teslim bildirimi gelince. |
 | `hata` | Gönderilemedi | E-posta gitmeyince ya da ulaşmayınca. Neden ve sonraki adım da yazar. |
 
-- Zamanlanmış iş yoktur. Sunucu sonucu, kayıt ya da gönderim okunurken Frappe kuyruğundan alır.
+- Sunucu sonucu üç yerde alır: kayıt okununca, kullanıcı uygulamayı açınca ve sabah işinde.
+- E-posta gitmezse "E-posta gönderilemezse" kuralı kaydın sorumlusuna bildirim yazar.
 - Frappe kuyruğu teslim bilgisi vermez. Bu yolda "Teslim edildi" hiç yazmaz.
 - Geçmişteki "eposta" olayı ve adayın e-posta durumu e-posta gidince yazılır.
 - Yeniden gönderme aynı gönderim kaydını kullanır. Yalnız `hata` durumundaki gönderim yeniden gider.
@@ -1584,6 +1587,7 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `/crm/is-cizelgesi` | `crm/is_cizelgesi.py` | Bir haftanın görevleri, destek talepleri, kurum işleri ya da kişi görüşmeleri. |
 | `/crm/destek/huni` | `crm/destek.py` | Destek taleplerinin durum hunisi. |
 | `GET`, `POST /crm/urunler` ve `PATCH /crm/urunler/{kod}` | `crm/urun.py` | Projenin ürün kataloğu. Projedeki herkes okur. Sahip ve operasyon ekler, düzenler, kapatır ve açar. |
+| `GET`, `PUT /crm/otomatik-kurallar` | `crm/kural_ayari.py` | Projenin otomatik kuralları ve son çalışma. Yalnız sahip ve operasyon okur ve değiştirir. |
 | `POST`, `DELETE /crm/teklifler/{kod}/baglanti` | `crm/teklif_baglantisi.py` | Teklifin web bağlantısını oluşturur ve iptal eder. |
 | `PUT /crm/teklifler/{kod}` | `crm/teklif_islemleri.py` | Taslak teklifi düzenler. |
 | `GET /crm/eposta/gonderimler/{kod}` | `crm/eposta_sonucu.py` | Gönderimin son durumunu okur. |
@@ -1614,13 +1618,14 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 - Tercihi yalnız `bildirim_tercihi.kanal_acik(kullanici, tur, kanal)` işlevi okur.
 - Dağıtımı yalnız `bildirim._kanallara_dagit` yapar. Bildirim tabloya yazılınca çalışır.
 - E-postayı `crm/bildirim_eposta.py` gönderir. Gönderen, projenin gönderen adresidir.
-- E-posta, istek kesinleşince başlayan arka plan işiyle kuyruğa girer. Zamanlanmış iş yoktur.
+- E-posta, istek kesinleşince başlayan arka plan işiyle kuyruğa girer. Bu iş zamanlanmış iş değildir.
 - Bir istekte aynı kişiye yazılan bildirimler tek e-postada gider. E-postada en çok 20 bildirim yazar.
 - Aynı bildirim iki kez gitmez. Gönderim kaydının anahtarı `bildirim:<ilk bildirimin adı>` olur.
 - E-posta ayarı eksikse e-posta gitmez ve hata çıkmaz. Ekran bunu kullanıcıya söyler.
 - Anlık bildirimi `anlik_bildirim.sirala(bildirim_adi)` gönderir. İşlev yalnız yol açıksa çağrılır.
 - Yolun hatası kullanıcının işini durdurmaz. Hata Frappe'nin hata günlüğüne yazılır.
-- Hatırlatma, kullanıcı uygulamayı açınca ya da ona yeni bildirim yazılınca hazırlanır. Hatırlatmanın e-postası da o zaman gider.
+- Hatırlatma her sabah saat 09.00'da hazırlanır. Kullanıcı o saatten önce uygulamayı açarsa o anda hazırlanır.
+- Sabah işi telefona kişi başına tek özet gönderir. Ayrıntı "Otomatik kurallar" bölümündedir.
 
 #### Denetim kaydının gün süzgeci ve kayıt bağlantısı
 
@@ -1873,7 +1878,7 @@ Dört uç vardır. Hepsi oturum ister. Her kullanıcı yalnız kendi bağlantıs
 | `GET /crm/rehber/kart` | Kullanıcının sorumlu olduğu kişileri vCard metni olarak verir. |
 | `GET /crm/kisiler/{kod}/kart` | Bir kişinin vCard metnini verir. |
 
-Bu uygulama zamanlanmış iş eklemez. Otomatik çekme Frappe'nin kendi zamanlayıcısına bağlıdır:
+Bu uygulama takvim, kişi ve posta için zamanlanmış iş eklemez. Otomatik çekme Frappe'nin kendi zamanlayıcısına bağlıdır:
 
 - Gelen e-postayı Frappe'nin `email_account.pull` işi 10 dakikada bir çeker.
 - Google'daki takvim değişikliğini Frappe'nin `google_calendar.sync` işi çeker. Bu iş zamanlayıcının her turunda çalışır.
@@ -1917,7 +1922,7 @@ Kod `crm/takvim_bildirimi.py` dosyasındadır.
 
 Bu bağlantıların hiçbiri gerçek Google ya da Microsoft hesabıyla denenmedi. Testler dış isteği taklit eder.
 
-- Hatırlatmayı zamanlanmış iş üretmez. Hatırlatma, kullanıcının bildirimleri okunurken üretilir.
+- Hatırlatmayı sabah işi üretir. Kullanıcının bildirimleri okunurken de aynı işlev çalışır.
 - Üretilen hatırlatma kaydedilir. Hatırlatma kodunu korur ve okundu yapılınca okunmuş kalır.
 - Görev tamamlanınca hatırlatması okundu olur. Tamamlanan görev yeniden hatırlatılmaz.
 - Her görev bir kez hatırlatılır. Bunu `kaynak` alanı sağlar. Alan veritabanında tekildir. Örnek değer: `gorev:GRV-0001`.
@@ -1929,7 +1934,7 @@ Bu bağlantıların hiçbiri gerçek Google ya da Microsoft hesabıyla denenmedi
 - İçerik cihaza özel şifrelenir. Servis içeriği okuyamaz.
 - Kullanıcı çıkınca o tarayıcıya bildirim gitmez. Bunu `on_logout` kancası sağlar.
 - iPhone yalnız ana ekrana eklenen sitede anlık bildirim açar.
-- Hatırlatma kullanıcı CRM'i açınca üretilir. Bu yüzden görev günü gelince telefon kendiliğinden çalmaz.
+- Hatırlatma her sabah saat 09.00'da üretilir. Telefonunda bildirimi açan kişi uygulamayı açmadan haber alır.
 - Dosyanın baytları gizli `File` kaydında durur. Dosya yalnız `/crm/ekler/{kod}` ucundan indirilir.
 - Sunucu PDF dosyasını Frappe'nin betik denetiminden geçirir. Okunamayan PDF 400 `dosya-bozuk` döner.
 - Özel alanın değerleri kaydın `sp_ozel` alanında JSON olarak durur. Frappe'nin `Custom Field` kaydı kullanılmaz.
@@ -2329,6 +2334,89 @@ Kurallar `crm/temsilci_raporu.py` dosyasındadır:
 - Aralık açık fırsatları ve satış tahminini de değiştirmez. Kapanan fırsatı kapandığı güne göre süzer.
 - Ortak kendini, ağ lideri ekibini, yönetim ekibi projesini görür. Görülmeyen temsilci 404 döner.
 - `olcut` üç fırsat sayısını da alır: `acik-firsat`, `kazanilan-firsat`, `kaybedilen-firsat`. Liste, rapordaki sayıyla aynı sorgudan gelir.
+
+### Otomatik kurallar
+
+CRM bir olaya, koşullara ve bir eyleme bakar. Koşullar tutarsa ekibe haber verir ya da görev açar.
+Müşteriye hiçbir ileti gitmez.
+
+| Kural | Ne zaman çalışır? | Ne yapar? | Hazır süre |
+|---|---|---|---|
+| `gorev-gunu` | Görevin günü gelince ya da geçince | Sorumluya hatırlatır | Yok |
+| `gorev-gecikti` | Görev gecikince | Yöneticiye haber verir | 3 gün |
+| `aday-aranmadi` | Yeni aday aranmayınca | Sorumluya haber verir | 1 iş günü |
+| `sorumlu-yok` | Sorumlu yoksa ya da hesabı kapalıysa | Yöneticiye haber verir | Yok |
+| `teklif-karari` | Teklife karar gelmeyince | Sorumluya arama görevi açar | 3 gün |
+| `talep-bekliyor` | Destek talebi yanıt bekleyince | Sorumluya, sorumlu yoksa yöneticiye haber verir | 1 iş günü |
+| `eposta-gitmedi` | E-posta gönderilemeyince | Sorumluya o anda haber verir | Yok |
+
+Dosyalar:
+
+- `crm/otomatik_kurallar.py` kayıt defteridir. Koşullar da oradadır. Yeni kural tek kayıttır.
+- `crm/kural_kaynaklari.py` kayıtları 500 satırlık parçalarla okur.
+- `crm/kural_ayari.py` projenin ayarını okur ve yazar.
+- `crm/sabah_isi.py` sabah işini çalıştırır.
+
+Yeni kural eklerken `frontend/src/baglanti/api/mock/crmKural.ts` listesine de ekleyin. Test iki listeyi karşılaştırır.
+
+Koşullar:
+
+- Kapanan kayıt, "Aramayın" diyen müşteri ve silinen ya da iptal edilen görev atlanır.
+- "Aramayın" diyen müşteri destek talebi açtıysa talebine yine yanıt yazılır. Bu yüzden talep atlanmaz.
+- Kazanılan fırsatın görevi hatırlatılır. Bu müşteriyle iş sürer.
+- Cumartesi ve pazar günü yalnız `gorev-gunu` çalışır. Resmî tatiller bilinmez.
+- Yönetici, projenin işletme sahibi ve operasyon ekibidir.
+- Bildirim uygulamada her zaman yazılır. Telefona ve e-postaya gitmesini kişinin bildirim tercihi belirler.
+
+Sınırlar:
+
+- Kural yalnız başladığı günden sonra dolan sürelere bakar. İlk kurulumda eski kayıtlar için bildirim yazılmaz.
+- Kural açılınca ya da gün sayısı değişince o gün yeniden başlar.
+- Kural en çok 30 gün geriye bakar.
+- Bir kural bir kişiye bir günde en çok 50 bildirim yazar. Kalanlar sonraki iş gününde yazılır.
+- Kapalı hesabın kayıtları tek satırda sayıyla bildirilir.
+- Bu alan eklenmeden önce gönderilen teklifin gönderim günü bilinmez. O teklif için görev açılmaz.
+- Telefona kişi başına tek özet gider. Örnek: "Bugün 3 göreviniz var. 2 göreviniz gecikti."
+
+Aynı olay ikinci kez bildirilmez. `SP CRM Bildirim` tablosunun tekil `kaynak` alanı olayın adını taşır.
+İş geç ya da iki kez çalışırsa sonuç aynı kalır. Bir kişinin, kuralın ya da projenin hatası ötekileri durdurmaz.
+
+#### Sabah saat 09.00 işi
+
+- İş `hooks.py` dosyasındaki `scheduler_events` kaydıdır: `"0 9 * * *"`. Uygulamanın tek zamanlanmış işidir.
+- Frappe bu saati sunucunun değil sitenin saat dilimiyle hesaplar. Ayar "System Settings" kaydındaki "Time Zone" alanıdır.
+- Sitenin saat dilimi İstanbul değilse `bench migrate` işin saatini çevirir. Örneğin UTC sitesinde `0 6 * * *` yazar.
+- Saat dilimini değiştirirseniz `bench migrate` komutunu yeniden çalıştırın.
+- Yaz saati uygulayan bir saat diliminde iş, sonraki `bench migrate` komutuna kadar bir saat kayabilir.
+- Zamanlayıcı birkaç dakikada bir bakar. İş 09.00 ile 09.05 arasında başlar.
+- Sunucu saat 09.00'da kapalıysa iş, sunucu açılınca bir kez çalışır.
+- İş `long` kuyruğunda her proje için ayrı çalışır.
+- Sitede zamanlayıcı kapalıysa iş hiç çalışmaz. Denetim: `bench --site <site> scheduler status`.
+- Frappe'nin e-posta kuyruğu gitmeyen e-postayı haber vermez. Backend bunu kayıt açılınca ya da sabah işinde öğrenir.
+- Mailgun kullanan projede gitmeyen e-posta hemen bildirilir.
+
+#### tradehub_core için eklenecek satırlar
+
+`scripts/crm_modulu_aktar.py` bu uygulamanın `hooks.py` dosyasını taşımaz. Zamanlanmış işi elle ekleyin.
+
+`tradehub_core/hooks.py` dosyasına:
+
+```python
+scheduler_events["cron"].setdefault("0 9 * * *", []).append(f"{_SP}.sabah_isi")
+```
+
+`tradehub_core/sales_partner_core/kanca.py` dosyasına:
+
+```python
+def sabah_isi() -> None:
+	if acik():
+		from tradehub_core.sales_partner_core.crm import sabah_isi as modul
+
+		modul.sabah_isi()
+```
+
+İşlevin adını değiştirmeyin. `bench migrate` işi `.sabah_isi` adıyla bulur.
+`deploy/dagit.py` ilk satırı denetler. Satır yoksa yayın durur.
 
 ### Telefonun alt menüsü
 
