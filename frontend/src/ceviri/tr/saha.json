@@ -140,6 +140,21 @@
     "bekliyor": "{{ad}} için {{sayi}} kayıt bekliyor.",
     "yenidenGonder": "Yeniden gönderin",
     "sil": "Silin",
+    "silSorusu": "Bu kayıt silinsin mi?",
+    "musteriSilSorusu": "{{ad}} silinsin mi?",
+    "silinecek": "Şunlar bu telefondan silinir. Geri gelmez.",
+    "silmeyin": "Silmeyin",
+    "silOnay": "Evet, silin",
+    "hepsiniSil": "Hepsini silin",
+    "sayi": {
+      "aday": "{{sayi}} müşteri",
+      "duzeltme": "{{sayi}} müşteri düzeltmesi",
+      "not": "{{sayi}} not",
+      "randevu": "{{sayi}} randevu",
+      "foto": "{{sayi}} kart fotoğrafı",
+      "kisi": "{{sayi}} kişi",
+      "anaKisi": "{{sayi}} kişi değişikliği"
+    },
     "is": {
       "aday": "Müşteri kaydedilemedi.",
       "adayDuzelt": "Kartvizit değişmedi.",

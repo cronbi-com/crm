@@ -1,9 +1,18 @@
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isSil, musteriSil, yenidenGonder, type MusteriKaydi, type SahaIsi } from '@/baglanti/saha';
+import {
+  gitmeyenler,
+  isSil,
+  musteriSil,
+  useSaha,
+  yenidenGonder,
+  type MusteriKaydi,
+  type SahaIsi,
+} from '@/baglanti/saha';
 import type { Sema } from '@/baglanti/api';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { ArrowsClockwiseIcon, TrashIcon } from '@/tasarim/simge';
+import { ArrowLeftIcon, ArrowsClockwiseIcon, TrashIcon } from '@/tasarim/simge';
 import { KartAcDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { randevuCumlesi } from './gunler';
 import stiller from './saha.module.css';
@@ -19,6 +28,106 @@ function BekleyenKart({ is, ad }: { is: SahaIsi; ad: string }) {
       ad={ad}
       kartlar={[{ kimlik: is.kimlik, ad: '', yuzler }]}
     />
+  );
+}
+
+/** Silinecek kayıtların sayısı. Müşteri en üsttedir, sonra ona bağlı kayıtlar gelir. */
+function useSayimlar(isler: readonly SahaIsi[]): { tur: string; cumle: string }[] {
+  const { t } = useTranslation();
+  const say = (tur: SahaIsi['govde']['tur']) => isler.filter((i) => i.govde.tur === tur).length;
+  const sayimlar = [
+    { tur: 'aday', sayi: say('aday'), cumle: t('saha:bekleyen.sayi.aday', { sayi: say('aday') }) },
+    {
+      tur: 'duzelt',
+      sayi: say('aday-duzelt'),
+      cumle: t('saha:bekleyen.sayi.duzeltme', { sayi: say('aday-duzelt') }),
+    },
+    { tur: 'kisi', sayi: say('kisi'), cumle: t('saha:bekleyen.sayi.kisi', { sayi: say('kisi') }) },
+    {
+      tur: 'ana',
+      sayi: say('ana-kisi'),
+      cumle: t('saha:bekleyen.sayi.anaKisi', { sayi: say('ana-kisi') }),
+    },
+    { tur: 'not', sayi: say('not'), cumle: t('saha:bekleyen.sayi.not', { sayi: say('not') }) },
+    {
+      tur: 'randevu',
+      sayi: say('randevu'),
+      cumle: t('saha:bekleyen.sayi.randevu', { sayi: say('randevu') }),
+    },
+    { tur: 'foto', sayi: say('foto'), cumle: t('saha:bekleyen.sayi.foto', { sayi: say('foto') }) },
+  ];
+  return sayimlar.filter(({ sayi }) => sayi > 0);
+}
+
+/**
+ * Silmeden önceki soru. Müşteri kaydedilmediyse ona bağlı kayıtlar da gidemez.
+ * Hepsi birlikte silinir. Bu yüzden neyin silineceği tek tek sayılır.
+ */
+function SilmeSorusu({ is, ad, vazgec }: { is: SahaIsi; ad: string; vazgec: () => void }) {
+  const { t } = useTranslation();
+  const kalan = gitmeyenler(useSaha());
+  const musteriyle = is.govde.tur === 'aday';
+  const silinecek = musteriyle ? kalan.filter((i) => i.musteri === is.musteri) : [is];
+  const sayimlar = useSayimlar(silinecek);
+  const soru = musteriyle
+    ? t('saha:bekleyen.musteriSilSorusu', { ad })
+    : t('saha:bekleyen.silSorusu');
+  return (
+    <div role="group" aria-label={soru} className={stiller.dikey}>
+      <p>
+        <strong>{soru}</strong> {t('saha:bekleyen.silinecek')}
+      </p>
+      <ul className={stiller.silinecekler}>
+        {sayimlar.map(({ tur, cumle }) => (
+          <li key={tur}>{cumle}</li>
+        ))}
+      </ul>
+      <EylemSatiri>
+        <IkincilDugme autoFocus icon={<ArrowLeftIcon aria-hidden size={20} />} onClick={vazgec}>
+          {t('saha:bekleyen.silmeyin')}
+        </IkincilDugme>
+        <IkincilDugme
+          data-ton="tehlike"
+          icon={<TrashIcon aria-hidden size={20} />}
+          onClick={() => (musteriyle ? musteriSil(is.musteri) : isSil(is.kimlik))}
+        >
+          {t(silinecek.length > 1 ? 'saha:bekleyen.hepsiniSil' : 'saha:bekleyen.silOnay')}
+        </IkincilDugme>
+      </EylemSatiri>
+    </div>
+  );
+}
+
+/** Gitmeyen kaydın düğmeleri: aç, yeniden gönder, sil. "Silin" önce sorar. */
+function KayitDugmeleri({ is, ad }: { is: SahaIsi; ad: string }) {
+  const { t } = useTranslation();
+  const [soruyor, setSoruyor] = useState(false);
+  const vazgecti = useRef(false);
+  const sil = useRef<HTMLButtonElement>(null);
+  // Kişi vazgeçince klavye odağı bastığı düğmeye döner.
+  useEffect(() => {
+    if (!soruyor && vazgecti.current) sil.current?.focus();
+    vazgecti.current = soruyor;
+  }, [soruyor]);
+
+  if (soruyor) return <SilmeSorusu is={is} ad={ad} vazgec={() => setSoruyor(false)} />;
+  return (
+    <EylemSatiri>
+      {is.govde.tur === 'foto' ? <BekleyenKart is={is} ad={ad} /> : null}
+      <IkincilDugme
+        icon={<ArrowsClockwiseIcon aria-hidden size={20} />}
+        onClick={() => yenidenGonder(is.kimlik)}
+      >
+        {t('saha:bekleyen.yenidenGonder')}
+      </IkincilDugme>
+      <IkincilDugme
+        ref={sil}
+        icon={<TrashIcon aria-hidden size={20} />}
+        onClick={() => setSoruyor(true)}
+      >
+        {t('saha:bekleyen.sil')}
+      </IkincilDugme>
+    </EylemSatiri>
   );
 }
 
@@ -77,24 +186,7 @@ export function Bekleyenler({
             <p className={stiller.hata}>
               {cumle(i)} {i.hata?.mesaj}
             </p>
-            <EylemSatiri>
-              {i.govde.tur === 'foto' ? <BekleyenKart is={i} ad={adi(i.musteri)} /> : null}
-              <IkincilDugme
-                icon={<ArrowsClockwiseIcon aria-hidden size={20} />}
-                onClick={() => yenidenGonder(i.kimlik)}
-              >
-                {t('saha:bekleyen.yenidenGonder')}
-              </IkincilDugme>
-              <IkincilDugme
-                icon={<TrashIcon aria-hidden size={20} />}
-                onClick={() =>
-                  // Müşteri kaydedilmediyse notları ve randevusu da gidemez. Hepsi birlikte silinir.
-                  i.govde.tur === 'aday' ? musteriSil(i.musteri) : isSil(i.kimlik)
-                }
-              >
-                {t('saha:bekleyen.sil')}
-              </IkincilDugme>
-            </EylemSatiri>
+            <KayitDugmeleri is={i} ad={adi(i.musteri)} />
           </li>
         ))}
       </ul>
