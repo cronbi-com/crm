@@ -1775,6 +1775,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/adaylar/{kod}/komsular': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Listedeki önceki ve sıradaki adayı döner.
+     * @description Uç aday listesinin süzgeç, arama ve sıralama değerlerini alır. Sıra listenin sırasıyla aynıdır. Aday bu listede yoksa `sira` boştur ve sıradaki aday listenin ilk adayıdır.
+     */
+    get: operations['crmAdayKomsulari'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/adaylar/{kod}/gorusme-sonucu': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Görüşmenin sonucunu, notunu ve takip gününü tek istekte kaydeder.
+     * @description Durum, not, görüşme türü ve takip gününden en az biri gelir. Hepsi geçmişe tek olay olarak yazılır. Takip gününe görev açılır ve önceki takip görevi kapanır. Yalnız not gelirse kaydın notlarına eklenir. Saatli randevuda saat doluysa 409 ve `saat-dolu` kodu döner.
+     */
+    post: operations['crmGorusmeSonucuYaz'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/adaylar/{kod}/randevu': {
     parameters: {
       query?: never;
@@ -7792,6 +7832,35 @@ export interface components {
     CrmKullaniciDaveti: {
       alanlar: components['schemas']['CrmFormVerisi'];
     };
+    /** @description Adayın listedeki yeri, önceki ve sıradaki aday. */
+    CrmAdayKomsulari: {
+      /** @description Listede bir önceki aday. Yoksa boştur. */
+      onceki: components['schemas']['CrmAdayKomsusu'] | null;
+      /** @description Listede bir sonraki aday. Yoksa boştur. */
+      sonraki: components['schemas']['CrmAdayKomsusu'] | null;
+      /** @description Adayın listedeki sırası, 1'den başlar. Aday süzgeçten çıktıysa boştur. */
+      sira: number | null;
+      /** @description Listedeki aday sayısı. */
+      toplam: number;
+    };
+    /** @description Tek alandan kaydedilen görüşme sonucu. Durum seçildiyse `grup`, `durum` ve `surum` birlikte gelir. */
+    CrmGorusmeSonucu: {
+      grup?: components['schemas']['CrmDurumGrubuKodu'];
+      /** @description Seçilen durumun kodu. */
+      durum?: string;
+      cevaplar?: components['schemas']['CrmDurumCevaplari'];
+      surum?: components['schemas']['CrmSurum'];
+      /** @description Görüşmenin notu. */
+      not?: string;
+      takip_tarihi?: components['schemas']['Tarih'];
+      /**
+       * @description Müşteriyle nasıl görüşüldüğü. Görüşme olmadıysa gönderilmez.
+       * @enum {string}
+       */
+      gorusme_turu?: 'arama' | 'eposta' | 'toplanti' | 'ziyaret';
+      /** @description Bu görüşmeyle biten görevin kodu. */
+      tamamlanan_gorev?: string;
+    };
     /** @description Adayın bekleyen randevusu ve müşterinin kullanabildiği randevu bağlantısı. */
     CrmRandevuBilgisi: {
       /** @description Bu adaya randevu verilebilir mi. Kapanan ve fırsata dönüşen adayda yanlıştır. */
@@ -9136,6 +9205,12 @@ export interface components {
     /** @description Kaynak kartının verisi. */
     KaynakKartVerisi: {
       kaynaklar: components['schemas']['AsistanKaynagi'][];
+    };
+    CrmAdayKomsusu: {
+      /** @description Adayın kodu. */
+      kod: string;
+      /** @description Adayın adı. */
+      ad: string;
     };
   };
   responses: {
@@ -12171,6 +12246,78 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['CrmDurumSecimi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAdayAyrintisi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmAdayKomsulari: {
+    parameters: {
+      query?: {
+        /** @description Aday durumu süzgeci. */
+        durum?: components['schemas']['CrmAdayDurumu'];
+        /** @description Sıranın olduğu durum grubu. */
+        adim?: components['schemas']['CrmAdayAdimi'];
+        /** @description Adayın adında ve kurum adında aranan metin. */
+        ara?: string;
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
+      };
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAdayKomsulari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmGorusmeSonucuYaz: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Adayın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmGorusmeSonucu'];
       };
     };
     responses: {

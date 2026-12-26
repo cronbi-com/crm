@@ -95,6 +95,10 @@ export type HareketKaydi = {
   tur: Sema<'CrmHareket'>['tur'];
   /** Görüşmede ne olduğu. */
   ozet?: string;
+  /** Görüşme sonucuyla birlikte yazılan not. */
+  not_metni?: string;
+  /** Notun yazıldığı saat. Yalnız not taşıyan olayda vardır. */
+  saat?: string;
   /** Olayı yapan ortağın kodu. */
   yapan_kodu: string;
   /** Olayı yönetim ekibinden biri yaptıysa o kişinin adı ve e-postası. */

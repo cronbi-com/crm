@@ -193,6 +193,34 @@
     "kayip": "Kayıp",
     "donustu": "Fırsata dönüştü"
   },
+  "gorusmeSonucu": {
+    "baslik": "Görüşme sonucu ve not",
+    "not": "Not",
+    "notYerTutucu": "Müşteri ne söyledi? Kısaca yazın.",
+    "turEtiketi": "Nasıl görüştünüz?",
+    "tur": {
+      "yok": "Görüşme olmadı",
+      "arama": "Telefonla",
+      "eposta": "E-postayla",
+      "toplanti": "Toplantıda",
+      "ziyaret": "Müşteriyi ziyaret ederek"
+    },
+    "takip": "Sonraki takip günü",
+    "gorev": "“{{gorev}}” görevi bitti",
+    "kaydet": "Sonucu kaydedin",
+    "kaydetVeGec": "Kaydedin ve sıradaki adaya geçin",
+    "kaydedildi": "Yazdıklarınızı kaydettiniz.",
+    "eksik": "Görüşmenin sonucunu seçin ya da not yazın."
+  },
+  "adayGecisi": {
+    "etiket": "Adaylar arasında geçiş",
+    "onceki": "Önceki aday",
+    "sonraki": "Sıradaki aday",
+    "oncekiAdi": "Önceki aday: {{ad}}",
+    "sonrakiAdi": "Sıradaki aday: {{ad}}",
+    "yer": "Listede {{sira}}. aday. Toplam {{toplam}} aday var.",
+    "listedeDegil": "Bu aday seçtiğiniz listede yok."
+  },
   "durumGrubu": {
     "etiket": "{{grup}}: {{durum}}",
     "yol": "Müşterinin yolu",
@@ -200,7 +228,6 @@
     "kapali": "Bu adım şimdi açılmaz.",
     "simdiki": "Şimdiki durum",
     "kilitli": "Müşteri aranmak istemiyor. Kaydı yalnız yönetim yeniden açar.",
-    "kaydet": "“{{durum}}” yapın",
     "eposta": "Tanıtım e-postası: {{durum}}",
     "soyleyin": "Müşteriye şunu söyleyin: “{{cumle}}”",
     "onceGun": "Önce günü seçin. Sonra boş saatler görünür.",
@@ -321,6 +348,7 @@
     "telefonYok": "Bu adayın telefonu kayıtlı değil.",
     "ara": "Adayı telefonla arayın",
     "eposta": "Adaya e-posta yazın",
+    "epostaHazirla": "E-posta hazırlayın",
     "durumBasligi": "Adayın durumu",
     "durumEtiketi": "Adayın durumunu seçin",
     "durumDegisti": "Adayın durumunu “{{durum}}” yaptınız.",

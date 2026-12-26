@@ -499,6 +499,50 @@ export function useAdayDurumSec() {
   });
 }
 
+/** Görüşmenin sonucunu, notunu ve takip gününü tek istekte kaydeder. */
+export function useGorusmeSonucuYaz() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      kod,
+      ...istek
+    }: Sema<'CrmGorusmeSonucu'> & { kod: string }): Promise<AdayAyrintisi> => {
+      const { data } = await api.POST('/crm/adaylar/{kod}/gorusme-sonucu', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAday(yeni.aday.kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+export type AdayKomsulari = Sema<'CrmAdayKomsulari'>;
+/** Aday sayfasının geldiği liste: durum, arama, koşullu filtre ve sıralama. */
+export type AdayListesiSorgusu = NonNullable<
+  paths['/crm/adaylar/{kod}/komsular']['get']['parameters']['query']
+>;
+
+/**
+ * Listedeki önceki ve sıradaki aday. Sayfa açılınca bir kez okunur.
+ * Temsilci durumu değiştirince aday süzgeçten çıkabilir. Sıradaki aday yine de aynı kalır.
+ */
+export function useAdayKomsulari(kod: string, sorgu: AdayListesiSorgusu, etkin: boolean) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAdayKomsulari(kod, sorgu),
+    queryFn: async (): Promise<AdayKomsulari> => {
+      const { data } = await api.GET('/crm/adaylar/{kod}/komsular', {
+        params: { path: { kod }, query: sorgu },
+      });
+      return dolu(data);
+    },
+    enabled: etkin,
+    staleTime: Infinity,
+    refetchOnMount: 'always',
+  });
+}
+
 export function useAdayEkle() {
   const istemci = useQueryClient();
   return useMutation({

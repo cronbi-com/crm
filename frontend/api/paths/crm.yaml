@@ -3301,6 +3301,107 @@ izinler:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+aday_komsulari:
+  get:
+    operationId: crmAdayKomsulari
+    tags:
+      - crm
+    summary: Listedeki önceki ve sıradaki adayı döner.
+    description: >-
+      Uç aday listesinin süzgeç, arama ve sıralama değerlerini alır. Sıra listenin sırasıyla
+      aynıdır. Aday bu listede yoksa `sira` boştur ve sıradaki aday listenin ilk adayıdır.
+    security:
+      - frappeOturumu: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+      - name: durum
+        in: query
+        description: Aday durumu süzgeci.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmAdayDurumu
+      - name: adim
+        in: query
+        description: Sıranın olduğu durum grubu.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmAdayAdimi
+      - name: ara
+        in: query
+        description: Adayın adında ve kurum adında aranan metin.
+        schema:
+          type: string
+          maxLength: 80
+      - $ref: ../openapi.yaml#/components/parameters/CrmKosul
+      - $ref: ../openapi.yaml#/components/parameters/CrmSirala
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAdayKomsulari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+aday_gorusme_sonucu:
+  post:
+    operationId: crmGorusmeSonucuYaz
+    tags:
+      - crm
+    summary: Görüşmenin sonucunu, notunu ve takip gününü tek istekte kaydeder.
+    description: >-
+      Durum, not, görüşme türü ve takip gününden en az biri gelir. Hepsi geçmişe tek olay
+      olarak yazılır. Takip gününe görev açılır ve önceki takip görevi kapanır. Yalnız not
+      gelirse kaydın notlarına eklenir. Saatli randevuda saat doluysa 409 ve `saat-dolu` kodu
+      döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Adayın kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmGorusmeSonucu
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmAdayAyrintisi
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 aday_randevusu:
   get:
     operationId: crmAdayRandevusu

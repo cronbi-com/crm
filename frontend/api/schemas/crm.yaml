@@ -4060,6 +4060,76 @@ CrmRandevuBaglantisi:
     cumle:
       type: string
       description: Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar.
+CrmAdayKomsusu:
+  type: object
+  required:
+    - kod
+    - ad
+  properties:
+    kod:
+      type: string
+      description: Adayın kodu.
+    ad:
+      type: string
+      description: Adayın adı.
+CrmAdayKomsulari:
+  type: object
+  description: Adayın listedeki yeri, önceki ve sıradaki aday.
+  required:
+    - onceki
+    - sonraki
+    - sira
+    - toplam
+  properties:
+    onceki:
+      description: Listede bir önceki aday. Yoksa boştur.
+      oneOf:
+        - $ref: '#/CrmAdayKomsusu'
+        - type: 'null'
+    sonraki:
+      description: Listede bir sonraki aday. Yoksa boştur.
+      oneOf:
+        - $ref: '#/CrmAdayKomsusu'
+        - type: 'null'
+    sira:
+      type:
+        - integer
+        - 'null'
+      description: Adayın listedeki sırası, 1'den başlar. Aday süzgeçten çıktıysa boştur.
+    toplam:
+      type: integer
+      description: Listedeki aday sayısı.
+CrmGorusmeSonucu:
+  type: object
+  description: >-
+    Tek alandan kaydedilen görüşme sonucu. Durum seçildiyse `grup`, `durum` ve `surum` birlikte gelir.
+  properties:
+    grup:
+      $ref: ../openapi.yaml#/components/schemas/CrmDurumGrubuKodu
+    durum:
+      type: string
+      description: Seçilen durumun kodu.
+    cevaplar:
+      $ref: ../openapi.yaml#/components/schemas/CrmDurumCevaplari
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    not:
+      type: string
+      maxLength: 1000
+      description: Görüşmenin notu.
+    takip_tarihi:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    gorusme_turu:
+      type: string
+      enum:
+        - arama
+        - eposta
+        - toplanti
+        - ziyaret
+      description: Müşteriyle nasıl görüşüldüğü. Görüşme olmadıysa gönderilmez.
+    tamamlanan_gorev:
+      type: string
+      description: Bu görüşmeyle biten görevin kodu.
 CrmRandevuBilgisi:
   type: object
   description: Adayın bekleyen randevusu ve müşterinin kullanabildiği randevu bağlantısı.

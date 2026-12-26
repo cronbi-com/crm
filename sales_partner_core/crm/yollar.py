@@ -15,6 +15,7 @@ from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.crm import (
     abonelik,
     aday_durumu,
+    aday_sirasi,
     aktarim,
     arama,
     baglanti,
@@ -24,6 +25,7 @@ from sales_partner_core.crm import (
     ekler,
     eposta,
     gorunum,
+    gorusme_sonucu,
     is_cizelgesi,
     kayitlar,
     liste_sayfalari,
@@ -388,6 +390,8 @@ YOLLAR = [
     # Durum grupları: arama, e-posta, ilgi, demo ya da kurulum, abonelik. Kurallar `durum_gruplari.py` dosyasındadır.
     ("GET", r"crm/durum-gruplari", uc(aday_durumu.katalog)),
     ("POST", rf"crm/adaylar/{KOD}/durum", uc(randevu.durum_sec, govdeli=True)),
+    ("GET", rf"crm/adaylar/{KOD}/komsular", uc(aday_sirasi.komsular, sorgu=("durum", "ara", "kosul", "sirala", "adim"))),
+    ("POST", rf"crm/adaylar/{KOD}/gorusme-sonucu", uc(gorusme_sonucu.kaydet, govdeli=True)),
     ("GET", rf"crm/adaylar/{KOD}/randevu", uc(randevu.bilgi)),
     ("GET", rf"crm/adaylar/{KOD}/bos-saatler", uc(randevu.gunun_bos_saatleri, sorgu=("tarih",))),
     # Müşterinin randevu bağlantısı. Açık uçlar oturum istemez.

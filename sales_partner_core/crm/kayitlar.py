@@ -142,12 +142,30 @@ def acik_mi(d: Depo, f: dict) -> bool:
 MUSTERI_EKI = "musteri:"
 
 
+GORUSME_CUMLELERI = {
+    "arama": ("Telefonla görüştünüz.", "telefonla görüştü"),
+    "eposta": ("E-posta gönderdiniz.", "e-posta gönderdi"),
+    "toplanti": ("Toplantı yaptınız.", "toplantı yaptı"),
+    "ziyaret": ("Müşteriyi ziyaret ettiniz.", "müşteriyi ziyaret etti"),
+}
+
+
+def hareket_ozeti(h: dict) -> str | None:
+    """Olayın altındaki yazı. Olay not taşıyorsa not en sonda durur."""
+    not_ = f"Not: {h['not_metni']}" if h.get("not_metni") else None
+    return " ".join(p for p in (h["ozet"], not_) if p) or None
+
+
 def hareket_cumlesi(d: Depo, h: dict) -> str:
     """Olayın cümlesi. Olayı oturumdaki kişi yaptıysa cümle "siz" ile kurulur."""
     siz = h["yapan"] == d.b.kullanici
     ad = d.kisi_rehberi.ad(h["yapan"])
     ek = h["ek"]
     tur = h["tur"]
+    if tur in GORUSME_TURLERI and h.get("grup"):
+        # Görüşme ve durum tek alandan kaydedildi: `gorusme_sonucu.py`.
+        gorusme = GORUSME_CUMLELERI[tur]
+        return f"{gorusme[0]} Durumu “{ek}” yaptınız." if siz else f"{ad} {gorusme[1]} ve durumu “{ek}” yaptı."
     if tur == "atama":
         return f"Sorumlu {ek} oldu."
     if tur == "eposta" and ek.startswith("yanit"):
@@ -168,10 +186,7 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
         return f"Durumu “{ek}” yaptınız." if siz else f"{ad} durumu “{ek}” yaptı."
     cumleler = {
         "kayit": ("Bu kaydı siz açtınız.", f"{ad} bu kaydı açtı."),
-        "arama": ("Telefonla görüştünüz.", f"{ad} telefonla görüştü."),
-        "eposta": ("E-posta gönderdiniz.", f"{ad} e-posta gönderdi."),
-        "toplanti": ("Toplantı yaptınız.", f"{ad} toplantı yaptı."),
-        "ziyaret": ("Müşteriyi ziyaret ettiniz.", f"{ad} müşteriyi ziyaret etti."),
+        **{t: (cumle[0], f"{ad} {cumle[1]}.") for t, cumle in GORUSME_CUMLELERI.items()},
         "not": ("Not yazdınız.", f"{ad} not yazdı."),
         "donusum": ("Adayı fırsata dönüştürdünüz.", f"{ad} adayı fırsata dönüştürdü."),
         "teklif": ("Teklif hazırladınız.", f"{ad} teklif hazırladı."),
@@ -192,7 +207,7 @@ def son_gorusme(d: Depo, tur: str, kod: str) -> dict:
     ]
     son = max(gorusmeler, key=hareket_sirasi) if gorusmeler else None
     return {
-        "son_gorusme": (son["ozet"] or hareket_cumlesi(d, son)) if son else None,
+        "son_gorusme": (hareket_ozeti(son) or hareket_cumlesi(d, son)) if son else None,
         "son_gorusme_tarihi": son["tarih"] if son else None,
     }
 
@@ -359,7 +374,16 @@ def not_satiri(d: Depo, n: dict) -> dict:
 
 def kayit_notlari(d: Depo, tur: str, kod: str) -> list[dict]:
     secilen = [n for n in d.notlar if n["kayit_turu"] == tur and n["kayit_kodu"] == kod]
-    return [not_satiri(d, n) for n in sorted(secilen, key=lambda n: (n["tarih"], n["_sira"]))]
+    sirali = sorted(secilen, key=lambda n: (n["tarih"], n["_sira"]))
+    # Görüşme sonucuyla yazılan not olayın içindedir. Liste onu da gösterir, ikinci kayıt açılmaz.
+    olay_notlari = [
+        {**h, "metin": h["not_metni"], "yazan": h["yapan"]}
+        for h in d.hareketler
+        if h["not_metni"] and h["kayit_turu"] == tur and h["kayit_kodu"] == kod
+    ]
+    if olay_notlari:
+        sirali = sorted([*sirali, *olay_notlari], key=lambda n: (n["tarih"], n["zaman"]))
+    return [not_satiri(d, n) for n in sirali]
 
 
 def hareket_satiri(d: Depo, h: dict) -> dict:
@@ -367,7 +391,7 @@ def hareket_satiri(d: Depo, h: dict) -> dict:
         "kod": h["kod"],
         "tur": h["tur"],
         "cumle": hareket_cumlesi(d, h),
-        "ozet": h["ozet"],
+        "ozet": hareket_ozeti(h),
         "tarih": h["tarih"],
         "kayit_turu": h["kayit_turu"],
         "kayit_kodu": h["kayit_kodu"],

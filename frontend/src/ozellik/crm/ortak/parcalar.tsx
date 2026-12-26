@@ -132,8 +132,11 @@ export function IsBilgisi({ is, zaman, gun }: IsBilgisiOzellikleri) {
 export interface IletisimOzellikleri {
   /** `tel:` bağlantısı. Telefon yoksa ya da biçimi yanlışsa `null`. */
   telefon: string | null;
-  /** `mailto:` bağlantısı. E-posta yoksa ya da biçimi yanlışsa `null`. */
-  eposta: string | null;
+  /**
+   * `mailto:` bağlantısı. E-posta yoksa ya da biçimi yanlışsa `null`.
+   * İşlev verilirse düğme CRM'in kendi e-posta sayfasını açar. Gönderilen e-posta kayıtta izlenir.
+   */
+  eposta: string | (() => void) | null;
   araMetni: string;
   epostaMetni: string;
   telefonYokMetni: string;
@@ -150,6 +153,7 @@ export function Iletisim({
   epostaMetni,
   telefonYokMetni,
 }: IletisimOzellikleri) {
+  const epostaHedefi = typeof eposta === 'function' ? { onClick: eposta } : { href: eposta ?? '' };
   return (
     <div className={stiller.cumleler}>
       {telefon === null ? <p className={stiller.ikincilCumle}>{telefonYokMetni}</p> : null}
@@ -160,12 +164,12 @@ export function Iletisim({
           </AnaDugme>
         ) : null}
         {eposta !== null && telefon !== null ? (
-          <IkincilDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
+          <IkincilDugme {...epostaHedefi} icon={<MailOutlined aria-hidden="true" />}>
             {epostaMetni}
           </IkincilDugme>
         ) : null}
         {eposta !== null && telefon === null ? (
-          <AnaDugme href={eposta} icon={<MailOutlined aria-hidden="true" />}>
+          <AnaDugme {...epostaHedefi} icon={<MailOutlined aria-hidden="true" />}>
             {epostaMetni}
           </AnaDugme>
         ) : null}

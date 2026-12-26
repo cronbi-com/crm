@@ -3,14 +3,12 @@
  *
  * Ekranda bir grup açıktır: sırası gelen grup. Kullanıcı önceki gruplara dönebilir.
  * Sırası gelmeyen grup açılmaz. Durumların adını, açıklamasını ve sorularını sunucu verir.
- * Kullanıcı durumu seçer ve kaydeder. Görevi, geçmişi ve haberi sunucu yazar.
+ * Seçimi `useGorusmeSonucu` notla birlikte kaydeder. Görevi, geçmişi ve haberi sunucu yazar.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiHatasi } from '@/baglanti/api';
-import { adayDurumMetni, hataMesaji } from '../ortak/model';
+import { hataMesaji } from '../ortak/model';
 import {
-  useAdayDurumSec,
   useBosSaatler,
   useDurumKatalogu,
   type Aday,
@@ -26,11 +24,9 @@ const yolGrubuMu = (kod: string): kod is YolGrubu => YOL.some((g) => g === kod);
 export function useDurumSecici(aday: Aday, personel: boolean) {
   const { t } = useTranslation();
   const katalog = useDurumKatalogu();
-  const kaydetme = useAdayDurumSec();
   const [acik, setAcik] = useState<YolGrubu | null>(null);
   const [secilen, setSecilen] = useState<string | null>(null);
   const [cevaplar, setCevaplar] = useState<DurumCevaplari>({});
-  const [sonuc, setSonuc] = useState<string | null>(null);
 
   // Randevunun saati, adayın sorumlusunun boş saatlerinden seçilir.
   const randevuVeriliyor = secilen === 'planlandi';
@@ -76,30 +72,6 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
   function birak() {
     setSecilen(null);
     setCevaplar({});
-    kaydetme.reset();
-  }
-
-  function kaydet(bitince: () => void) {
-    if (!acikGrup || !secilen || kaydetme.isPending) return;
-    setSonuc(null);
-    kaydetme.mutate(
-      { kod: aday.kod, grup: acikGrup.kod, durum: secilen, cevaplar, surum: aday.surum },
-      {
-        onSuccess: (yeni) => {
-          setAcik(null);
-          setSecilen(null);
-          setCevaplar({});
-          setSonuc(t('crm:aday.durumDegisti', { durum: adayDurumMetni(t, yeni.aday) }));
-          bitince();
-        },
-        onError: (h) => {
-          // Seçilen saat bu sırada doldu. Kullanıcı yenilenen listeden başka saat seçer.
-          if (h instanceof ApiHatasi && h.kod === 'saat-dolu') {
-            setCevaplar((eski) => ({ ...eski, saat: undefined }));
-          }
-        },
-      },
-    );
   }
 
   return {
@@ -135,18 +107,19 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
       })),
     grupAc: (kod: YolGrubu) => {
       birak();
-      setSonuc(null);
       setAcik(kod);
     },
     durumSec: (kod: string) => {
       birak();
-      setSonuc(null);
       if (kod !== secilen) setSecilen(kod);
     },
-    kaydet,
-    bekliyor: kaydetme.isPending,
-    sonuc,
-    hata: kaydetme.error ? (hataMesaji(kaydetme.error) ?? t('crm:durum.islemHatasi')) : null,
+    /** Kaydedilecek seçim. Durum seçilmediyse boştur. */
+    secim: acikGrup && secilen ? { grup: acikGrup.kod, durum: secilen, cevaplar } : null,
+    /** Kayıttan sonra seçim silinir ve sırası gelen grup açılır. */
+    sifirla: () => {
+      birak();
+      setAcik(null);
+    },
   };
 }
 
