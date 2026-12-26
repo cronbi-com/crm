@@ -60,7 +60,10 @@ class TestKuralAyari(YalitimTesti):
     def test_acilan_ve_gunu_degisen_kural_bugun_baslar(self):
         kural_ayari.eksikleri_ac("istoc")
         frappe.db.set_value(kural_ayari.TABLO, {"proje": "istoc"}, "baslangic", "2026-10-01")
-        baslangic = lambda kod: str(frappe.db.get_value(kural_ayari.TABLO, {"proje": "istoc", "kural": kod}, "baslangic"))  # noqa: E731
+
+        def baslangic(kod: str) -> str:
+            return str(frappe.db.get_value(kural_ayari.TABLO, {"proje": "istoc", "kural": kod}, "baslangic"))
+
         # Kapatmak başlangıcı değiştirmez, yeniden açmak değiştirir.
         self.yaz({"kod": "sorumlu-yok", "acik": False, "gun": None}, {"kod": "aday-aranmadi", "acik": True, "gun": 2})
         self.assertEqual([baslangic("sorumlu-yok"), baslangic("aday-aranmadi"), baslangic("teklif-karari")], ["2026-10-01", BUGUN, "2026-10-01"])

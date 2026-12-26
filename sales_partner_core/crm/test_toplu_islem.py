@@ -4,6 +4,7 @@ Kabul cümlesi: Yönetici işten ayrılan temsilcinin adaylarını tek işlemle 
 Değişmeyen kaydın nedenini okur. Yetki ve sürüm denetimi tekil işlemle aynıdır.
 """
 
+import json
 from unittest.mock import patch
 
 import frappe
@@ -80,9 +81,8 @@ class TestTopluDevir(TopluTesti):
     def test_filtreye_uyan_hepsi_arka_planda_degisir(self):
         hedef = self.baskasi()
         toplam = len([a for a in self.adaylar(SAHIP) if a["sahip_kodu"] == ORTAK_KODU])
-        kosul = '{"bag":"ve","kurallar":[{"alan":"sahip_adi","islem":"biri","deger":["%s"]}]}' % next(
-            a["sahip_adi"] for a in self.adaylar(SAHIP) if a["sahip_kodu"] == ORTAK_KODU
-        )
+        sahip_adi = next(a["sahip_adi"] for a in self.adaylar(SAHIP) if a["sahip_kodu"] == ORTAK_KODU)
+        kosul = json.dumps({"bag": "ve", "kurallar": [{"alan": "sahip_adi", "islem": "biri", "deger": [sahip_adi]}]}, ensure_ascii=False)
         govde = {"kayit_turu": "aday", "islem": "devret", "degerler": {"sahip_kodu": hedef}, "suzgec": {"kosul": kosul}, "beklenen_sayi": toplam}
         self.assertEqual(self.hata(self.istek(SAHIP, "POST", YOL, {**govde, "beklenen_sayi": toplam + 1}))[:2], [409, "secim-degisti"])
         with patch.object(toplu_islem, "ISTEK_SINIRI", 1), patch.object(frappe, "enqueue") as sira:
