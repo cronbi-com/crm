@@ -18,6 +18,8 @@ const KLAVYE_ACIK = { width: 320, height: 250 } as const;
 
 const dugme = (page: Page, ad: string | RegExp) =>
   page.getByRole('button', { name: ad, exact: typeof ad === 'string' });
+const onay = (page: Page, ad: string) => page.getByRole('checkbox', { name: ad });
+const secenek = (page: Page, ad: string | RegExp) => page.getByRole('radio', { name: ad });
 const numara = (page: Page) => page.getByRole('textbox', { name: /Telefon numarası/ });
 const soru = (page: Page, ad: string) =>
   expect(page.getByRole('heading', { level: 2, name: ad })).toBeVisible({ timeout: 15_000 });
@@ -36,11 +38,15 @@ async function sahaOlculeri(page: Page) {
     [...kok.querySelectorAll<HTMLElement>('button, a, input')]
       .filter((o) => o.offsetParent !== null && o.getClientRects().length > 0)
       .flatMap((o) => {
+        // Onay kutusunda ve yuvarlak işarette dokunma alanı satırın bütünüdür.
+        const satir = o.closest<HTMLElement>(
+          'label:has(input:is([type="checkbox"], [type="radio"]))',
+        );
         const hedef = o.matches('input')
-          ? (o.closest<HTMLElement>('.ant-select, [class*="alan"]') ?? o)
+          ? (satir ?? o.closest<HTMLElement>('.ant-select, [class*="alan"]') ?? o)
           : o;
         const boy = hedef.getBoundingClientRect().height;
-        const yazi = parseFloat(getComputedStyle(o).fontSize);
+        const yazi = parseFloat(getComputedStyle(satir ?? o).fontSize);
         const ad = o.getAttribute('aria-label') ?? o.textContent ?? '';
         return boy < 47.5 || yazi < 16 ? [`${ad} ${boy.toFixed(0)}px yazı ${yazi}`] : [];
       }),
@@ -74,17 +80,17 @@ test('320 × 480: yeni müşteri, iki hazır not ve randevu', async ({ page }) =
   await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Deniz Örnek');
   await dugme(page, 'Müşteriyi kaydedin').click();
   await soru(page, 'Ne konuştunuz?');
-  await dugme(page, 'Fiyat sordu.').click();
-  await dugme(page, 'Broşür verdim.').click();
-  await expect(dugme(page, /notunu geri alın$/)).toHaveCount(2);
+  await onay(page, 'Fiyat sordu.').click();
+  await onay(page, 'Broşür verdim.').click();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2);
   await denetle();
   await dugme(page, 'Randevuya geçin').click();
   await soru(page, 'Ne yapacaksınız?');
   await denetle();
-  await dugme(page, 'Ziyaret').click();
+  await secenek(page, 'Ziyaret').click();
   await soru(page, 'Hangi gün?');
   await denetle();
-  await dugme(page, /^Yarın/).click();
+  await secenek(page, /^Yarın/).click();
   await soru(page, 'Saat kaçta?');
   await expect(dugme(page, '10.30')).toBeVisible();
   await denetle();
@@ -121,8 +127,9 @@ test('klavye açıkken etkin alan ve ana düğme görünür kalır', async ({ pa
   await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Deniz Örnek');
   await dugme(page, 'Müşteriyi kaydedin').click();
   await soru(page, 'Ne konuştunuz?');
+  await dugme(page, 'Başka not yazın').click();
   const not = page.getByRole('textbox', { name: 'Notunuz' });
-  await not.focus();
+  await expect(not).toBeFocused();
   await page.setViewportSize(KLAVYE_ACIK);
   await not.pressSequentially('Yeni fiyat istedi');
   await not.press('Enter');
@@ -145,7 +152,7 @@ test('var olan numara kaydı bulur, not ve randevu o kayda yazılır', async ({ 
   await dugme(page, 'Bu kayda devam edin').click();
   await soru(page, 'Ne konuştunuz?');
   await expect(page.getByText('3 adımın 2.si')).toBeVisible();
-  await dugme(page, 'Fiyat sordu.').click();
+  await onay(page, 'Fiyat sordu.').click();
   await dugme(page, 'Randevuya geçin').click();
   await dugme(page, 'Randevu yok, bitirin').click();
   await dugme(page, 'Kaydı açın').click();
@@ -164,7 +171,7 @@ test('internet kesilince yazılan bekler, bağlantı gelince bir kez gider', asy
   await context.setOffline(true);
   await dugme(page, 'Müşteriyi kaydedin').click();
   await soru(page, 'Ne konuştunuz?');
-  await dugme(page, 'Fiyat sordu.').click();
+  await onay(page, 'Fiyat sordu.').click();
   await expect(page.getByText('İnternet yok. Notunuz bekliyor.')).toBeVisible();
   await yerlesimiDenetle(page);
   await axeDenetle(page);
@@ -181,8 +188,8 @@ test('saat o sırada dolarsa en yakın boş saatler görünür', async ({ page }
   await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
   await musteriyiKaydet(page);
   await dugme(page, 'Randevuya geçin').click();
-  await dugme(page, 'Ziyaret').click();
-  await dugme(page, /^Yarın/).click();
+  await secenek(page, 'Ziyaret').click();
+  await secenek(page, /^Yarın/).click();
   await dugme(page, '10.30').click();
   await soru(page, 'Randevu doğru mu?');
   // Aynı temsilcinin öteki adayına aynı saat verilir. Saat bu yüzden gerçekten dolar.
@@ -357,14 +364,10 @@ test('örnek veride kart okunmuş gibi görünmez, elle giriş sürer', async ({
 test('masaüstünde akış yalnız klavyeyle biter', async ({ page, browserName }) => {
   // Safari düğmelere Tab ile gitmez. Alt (Option) ile Tab bütün öğeleri gezer.
   const ileri = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  const git = async (ad: string | RegExp) => {
+  const git = async (ad: string | RegExp, oge = dugme(page, ad).first()) => {
+    await oge.waitFor();
     for (let i = 0; i < 40; i += 1) {
-      if (
-        await dugme(page, ad)
-          .first()
-          .evaluate((o) => o === document.activeElement)
-      )
-        return;
+      if (await oge.evaluate((o) => o === document.activeElement)) return;
       await page.keyboard.press(ileri);
     }
     throw new Error(`"${String(ad)}" düğmesine klavyeyle ulaşılamadı.`);
@@ -378,11 +381,17 @@ test('masaüstünde akış yalnız klavyeyle biter', async ({ page, browserName 
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await soru(page, 'Ne konuştunuz?');
-  for (const ad of ['Fiyat sordu.', 'Randevuya geçin', 'Ziyaret', /^Yarın/, '10.30']) {
-    await dugme(page, ad).first().waitFor();
-    await git(ad);
-    await page.keyboard.press('Enter');
-  }
+  await git('Fiyat sordu.', onay(page, 'Fiyat sordu.'));
+  await page.keyboard.press('Space');
+  await expect(onay(page, 'Fiyat sordu.')).toBeChecked();
+  await git('Randevuya geçin');
+  await page.keyboard.press('Enter');
+  await git('Ziyaret', secenek(page, 'Ziyaret'));
+  await page.keyboard.press('Enter');
+  await git('Yarın', secenek(page, /^Yarın/));
+  await page.keyboard.press('Enter');
+  await git('10.30');
+  await page.keyboard.press('Enter');
   await soru(page, 'Randevu doğru mu?');
   await yerlesimiDenetle(page);
   await axeDenetle(page);
@@ -398,14 +407,14 @@ for (const genislik of GENISLIKLER) {
     await yerlesimiDenetle(page);
     await goruntude(page, 'Devam edin');
     await musteriyiKaydet(page);
-    await dugme(page, 'Fiyat sordu.').click();
+    await onay(page, 'Fiyat sordu.').click();
     await yerlesimiDenetle(page);
     await dugme(page, 'Randevuya geçin').click();
-    await dugme(page, 'Ziyaret').click();
+    await secenek(page, 'Ziyaret').click();
     await yerlesimiDenetle(page);
     await dugme(page, 'Başka gün seçin').click();
     await yerlesimiDenetle(page);
-    await dugme(page, /^Yarın/).click();
+    await secenek(page, /^Yarın/).click();
     await expect(dugme(page, '10.30')).toBeVisible();
     await yerlesimiDenetle(page);
     await dugme(page, '10.30').click();

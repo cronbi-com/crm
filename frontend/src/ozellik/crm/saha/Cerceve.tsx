@@ -1,10 +1,10 @@
-import { ArrowLeftOutlined, CloseOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { useSahaBaglantisi } from '@/baglanti/saha';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { ArrowLeftIcon, XIcon } from '@/tasarim/simge';
 import { useGorunenKutu } from './useGorunenKutu';
 import stiller from './saha.module.css';
 
@@ -106,7 +106,7 @@ export function Cerceve({
             title={t('saha:geri')}
             onClick={geri}
           >
-            <ArrowLeftOutlined aria-hidden />
+            <ArrowLeftIcon aria-hidden size={24} />
           </button>
         ) : null}
         <div className={stiller.ad}>
@@ -125,7 +125,7 @@ export function Cerceve({
           title={t('saha:kapat')}
           onClick={kapat}
         >
-          <CloseOutlined aria-hidden />
+          <XIcon aria-hidden size={24} />
         </button>
       </header>
       {children}

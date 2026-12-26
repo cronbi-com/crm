@@ -205,9 +205,9 @@ function Akis({ baslik }: { baslik: string }) {
           {model.taslak.yarim ? (
             <div className={stiller.yarim} role="status">
               <span>{t('saha:yarim.cumle')}</span>
-              <button type="button" className={stiller.yaziDugme} onClick={model.yeniMusteri}>
+              <IkincilDugme className={stiller.dugme} onClick={model.yeniMusteri}>
                 {t('saha:yarim.yeni')}
-              </button>
+              </IkincilDugme>
             </div>
           ) : null}
           {adim === 'kartvizit' ? <KartvizitAdimi model={model} /> : null}

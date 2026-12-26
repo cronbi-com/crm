@@ -11,6 +11,15 @@ import {
   type GunKutusu,
 } from './gunler';
 import type { RandevuSecimiModeli, RandevuSorusu } from './useRandevuSecimi';
+import {
+  ArrowsClockwiseIcon,
+  CalendarBlankIcon,
+  CalendarPlusIcon,
+  ClockIcon,
+  PencilSimpleIcon,
+} from '@/tasarim/simge';
+import { TekSecim } from './SecimSatiri';
+import { randevuSimgesi } from './simgeler';
 import stiller from './saha.module.css';
 
 interface Ozellikler {
@@ -46,13 +55,15 @@ function Saatler({
   if (liste.length === 0) return null;
   return (
     <section>
-      <h3 className={stiller.etiket}>{baslik}</h3>
+      <h3 className={stiller.simgeli}>
+        <ClockIcon aria-hidden size={20} /> {baslik}
+      </h3>
       <ul className={stiller.saatler}>
         {liste.map((s) => (
           <li key={s}>
-            <button type="button" className={stiller.saat} onClick={() => sec(s)}>
+            <IkincilDugme block className={stiller.dugme} onClick={() => sec(s)}>
               {saatYaz(s)}
-            </button>
+            </IkincilDugme>
           </li>
         ))}
       </ul>
@@ -94,7 +105,12 @@ export function RandevuSorulari({ model, bugun, turler }: Ozellikler) {
       return (
         <div role="alert" className={stiller.dikey}>
           <p className={stiller.hata}>{t('saha:randevu.saatHatasi')}</p>
-          <IkincilDugme block className={stiller.dugme} onClick={model.saatHatasi}>
+          <IkincilDugme
+            block
+            className={stiller.dugme}
+            icon={<ArrowsClockwiseIcon aria-hidden size={20} />}
+            onClick={model.saatHatasi}
+          >
             {t('saha:randevu.tekrar')}
           </IkincilDugme>
         </div>
@@ -108,6 +124,7 @@ export function RandevuSorulari({ model, bugun, turler }: Ozellikler) {
           <IkincilDugme
             block
             className={stiller.dugme}
+            icon={<CalendarPlusIcon aria-hidden size={20} />}
             onClick={() => model.sec({ tur: secim.tur })}
           >
             {t('saha:randevu.baskaGun')}
@@ -139,14 +156,14 @@ export function RandevuSorulari({ model, bugun, turler }: Ozellikler) {
         <ul className={stiller.secilenler} aria-label={t('saha:randevu.secilenler')}>
           {secilenler.map((s) => (
             <li key={s.ad}>
-              <button
-                type="button"
-                className={stiller.secilen}
+              <IkincilDugme
+                className={stiller.dugme}
+                icon={<PencilSimpleIcon aria-hidden size={20} />}
                 aria-label={t('saha:randevu.degistir', { secim: s.ad })}
                 onClick={s.don}
               >
                 {s.ad}
-              </button>
+              </IkincilDugme>
             </li>
           ))}
         </ul>
@@ -162,39 +179,34 @@ export function RandevuSorulari({ model, bugun, turler }: Ozellikler) {
       </div>
 
       {soru === 'tur' ? (
-        <ul className={stiller.dikey}>
-          {turler.map((x) => (
-            <li key={x.kod}>
-              <button
-                type="button"
-                className={stiller.buyukSecenek}
-                onClick={() => model.sec({ tur: x.kod })}
-              >
-                {x.ad}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <TekSecim
+          etiket={t('saha:randevu.neBaslik')}
+          secenekler={turler.map((x) => ({ ...x, simge: randevuSimgesi(x) }))}
+          secili={secim.tur}
+          sec={(kod) => model.sec({ tur: kod })}
+        />
       ) : null}
 
       {soru === 'gun' ? (
         <>
-          <ul className={stiller.gunler}>
-            {gunler.map((k) => (
-              <li key={k.tarih}>
-                <button
-                  type="button"
-                  className={stiller.gun}
-                  onClick={() => model.sec({ ...secim, tarih: k.tarih })}
-                >
-                  <strong>{gunYaz(k)}</strong> <span>{k.sira < 2 ? k.gun : k.gunAdi}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <TekSecim
+            etiket={t('saha:randevu.gunBaslik')}
+            secenekler={gunler.map((k) => ({
+              kod: k.tarih,
+              simge: CalendarBlankIcon,
+              ad: (
+                <>
+                  <strong>{gunYaz(k)}</strong> {k.sira < 2 ? k.gun : k.gunAdi}
+                </>
+              ),
+            }))}
+            secili={secim.tarih}
+            sec={(tarih) => model.sec({ ...secim, tarih })}
+          />
           <IkincilDugme
             block
             className={stiller.dugme}
+            icon={<CalendarPlusIcon aria-hidden size={20} />}
             onClick={() => model.gunEkle(EK_GUN_SAYISI)}
           >
             {t('saha:randevu.baskaGun')}

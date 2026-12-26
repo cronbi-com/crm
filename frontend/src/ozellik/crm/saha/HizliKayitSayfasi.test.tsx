@@ -36,6 +36,8 @@ afterEach(() => {
 afterAll(() => sunucu.close());
 
 const dugme = (ad: string | RegExp) => screen.findByRole('button', { name: ad });
+const onay = (ad: string) => screen.findByRole('checkbox', { name: ad });
+const secenek = (ad: string | RegExp) => screen.findByRole('radio', { name: ad });
 const numara = () => screen.findByRole('textbox', { name: /Telefon numarası/ });
 const soru = (ad: string) => screen.findByRole('heading', { level: 2, name: ad });
 
@@ -83,14 +85,14 @@ describe('hızlı kayıt', () => {
     const aday = crmDeposu().adaylar.at(-1);
     expect(aday).toMatchObject({ ad: 'Deniz Örnek', telefon: '+90 555 010 20 30' });
 
-    await k.click(await dugme('Fiyat sordu.'));
-    await k.click(await dugme('Broşür verdim.'));
+    await k.click(await onay('Fiyat sordu.'));
+    await k.click(await onay('Broşür verdim.'));
     await k.click(await dugme('Randevuya geçin'));
 
     await soru('Ne yapacaksınız?');
-    await k.click(await dugme('Ziyaret'));
+    await k.click(await secenek('Ziyaret'));
     await soru('Hangi gün?');
-    await k.click(await dugme(/^Yarın/));
+    await k.click(await secenek(/^Yarın/));
     await soru('Saat kaçta?');
     await k.click(await dugme('10.30'));
     await soru('Randevu doğru mu?');
@@ -117,6 +119,8 @@ describe('hızlı kayıt', () => {
     await k.click(await dugme('Bu kayda devam edin'));
     await soru('Ne konuştunuz?');
     expect(screen.getByText('3 adımın 2.si')).toBeInTheDocument();
+    await k.click(await dugme('Başka not yazın'));
+    expect(screen.getByRole('textbox', { name: 'Notunuz' })).toHaveFocus();
     await k.type(screen.getByRole('textbox', { name: 'Notunuz' }), 'Yeni fiyat istedi{Enter}');
     expect(screen.getByRole('textbox', { name: 'Notunuz' })).toHaveFocus();
     await waitFor(() =>
@@ -155,15 +159,39 @@ describe('hızlı kayıt', () => {
     expect(crmDeposu().adaylar.at(-1)?.ad).toBe('Deniz Örneker');
   });
 
-  it('yanlış dokunulan not geri alınır', async () => {
+  it('hazır notun ikinci dokunuşu notu siler, yazılan not listeden geri alınır', async () => {
     const k = userEvent.setup();
     ciz();
     await musteriyiKaydet(k);
-    await k.click(await dugme('Fiyat sordu.'));
-    const sayi = () => crmDeposu().notlar.filter((n) => n.metin === 'Fiyat sordu.').length;
-    await waitFor(() => expect(sayi()).toBe(1));
-    await k.click(await dugme('“Fiyat sordu.” notunu geri alın'));
-    await waitFor(() => expect(sayi()).toBe(0));
+    const sayi = (metin: string) => crmDeposu().notlar.filter((n) => n.metin === metin).length;
+    const fiyat = await onay('Fiyat sordu.');
+    await k.click(fiyat);
+    expect(fiyat).toBeChecked();
+    await waitFor(() => expect(sayi('Fiyat sordu.')).toBe(1));
+    // İşaretli hazır not listede ikinci kez yazılmaz.
+    expect(screen.getAllByText('Fiyat sordu.')).toHaveLength(1);
+    await k.click(fiyat);
+    expect(fiyat).not.toBeChecked();
+    await waitFor(() => expect(sayi('Fiyat sordu.')).toBe(0));
+
+    await k.click(await dugme('Başka not yazın'));
+    await k.type(screen.getByRole('textbox', { name: 'Notunuz' }), 'Depo büyük{Enter}');
+    await waitFor(() => expect(sayi('Depo büyük')).toBe(1));
+    await k.click(await dugme('“Depo büyük” notunu geri alın'));
+    await waitFor(() => expect(sayi('Depo büyük')).toBe(0));
+  });
+
+  it('randevu seçeneklerinde oklar yalnız gezer, Enter seçer', async () => {
+    const k = userEvent.setup();
+    ciz();
+    await musteriyiKaydet(k);
+    await k.click(await dugme('Randevuya geçin'));
+    (await secenek('Arama')).focus();
+    await k.keyboard('{ArrowDown}');
+    expect(await secenek('Ziyaret')).toHaveFocus();
+    await soru('Ne yapacaksınız?');
+    await k.keyboard('{Enter}');
+    await soru('Hangi gün?');
   });
 
   it('saat o sırada dolarsa söyler ve en yakın boş saatleri gösterir', async () => {
@@ -171,8 +199,8 @@ describe('hızlı kayıt', () => {
     ciz();
     await musteriyiKaydet(k);
     await k.click(await dugme('Randevuya geçin'));
-    await k.click(await dugme('Ziyaret'));
-    await k.click(await dugme(/^Yarın/));
+    await k.click(await secenek('Ziyaret'));
+    await k.click(await secenek(/^Yarın/));
     await k.click(await dugme('10.30'));
     sunucu.use(
       http.post(
@@ -200,7 +228,7 @@ describe('hızlı kayıt', () => {
     const internet = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await k.click(await dugme('Müşteriyi kaydedin'));
     await soru('Ne konuştunuz?');
-    await k.click(await dugme('Fiyat sordu.'));
+    await k.click(await onay('Fiyat sordu.'));
     expect(await screen.findByText('İnternet yok. Notunuz bekliyor.')).toBeInTheDocument();
     expect(crmDeposu().adaylar).toHaveLength(once);
     internet.mockReturnValue(true);
