@@ -14,6 +14,7 @@ import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
+import { KayitGecisi } from '../ortak/KayitGecisi';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { Bilgiler, Bolum, IsBilgisi } from '../ortak/parcalar';
@@ -22,6 +23,7 @@ import { Teklifler } from '../teklifler/Teklifler';
 import { FirsatKarari } from './FirsatKarari';
 import { TUTAR } from './FirsatPanosu';
 import { useFirsat, type FirsatModeli } from './useFirsat';
+import { useFirsatGecisi } from './useFirsatGecisi';
 
 /**
  * Fırsatın temel soruları ve cevapları. Her açık fırsat bu soruları cevaplamalıdır.
@@ -248,11 +250,13 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
 function FirsatGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: string }) {
   const { t } = useTranslation();
   const model = useFirsat(kod);
+  const gecis = useFirsatGecisi(kod, model.firsat !== null);
   return (
     <KayitSayfasi
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
       soru={t(`crm:rotalar.${adresKimligi}.soru`)}
       geri={{ adres: '/crm/firsatlar', metin: t('crm:geri.firsatlar') }}
+      gezinti={<KayitGecisi gecis={gecis} />}
       durum={model.durum}
       hataMesaji={model.hataMesaji}
       tekrarDene={model.tekrarDene}

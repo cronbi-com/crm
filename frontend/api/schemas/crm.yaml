@@ -4511,6 +4511,45 @@ CrmAdayKomsulari:
     toplam:
       type: integer
       description: Listedeki aday sayısı.
+CrmFirsatKomsusu:
+  type: object
+  required:
+    - kod
+    - ad
+  properties:
+    kod:
+      type: string
+      description: Fırsatın kodu.
+    ad:
+      type: string
+      description: Fırsatın adı.
+CrmFirsatKomsulari:
+  type: object
+  description: Fırsatın listedeki yeri, önceki ve sıradaki fırsat.
+  required:
+    - onceki
+    - sonraki
+    - sira
+    - toplam
+  properties:
+    onceki:
+      description: Listede bir önceki fırsat. Yoksa boştur.
+      oneOf:
+        - $ref: '#/CrmFirsatKomsusu'
+        - type: 'null'
+    sonraki:
+      description: Listede bir sonraki fırsat. Yoksa boştur.
+      oneOf:
+        - $ref: '#/CrmFirsatKomsusu'
+        - type: 'null'
+    sira:
+      type:
+        - integer
+        - 'null'
+      description: Fırsatın listedeki sırası, 1'den başlar. Fırsat süzgeçten çıktıysa boştur.
+    toplam:
+      type: integer
+      description: Listedeki fırsat sayısı.
 CrmGorusmeSonucu:
   type: object
   description: >-

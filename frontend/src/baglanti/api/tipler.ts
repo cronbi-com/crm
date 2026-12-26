@@ -1503,6 +1503,26 @@ export interface paths {
     patch: operations['crmFirsatGuncelle'];
     trace?: never;
   };
+  '/crm/firsatlar/{kod}/komsular': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Listedeki önceki ve sıradaki fırsatı döner.
+     * @description Uç fırsat listesinin arama, filtre ve sıralama değerlerini alır. Sıralama seçilmediyse fırsatlar aşama sırasıyla dizilir. `asama` gelirse geçiş panodaki o sütunda kalır. Fırsat bu listede yoksa `sira` boştur ve sıradaki fırsat listenin ilk fırsatıdır.
+     */
+    get: operations['crmFirsatKomsulari'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/kisiler': {
     parameters: {
       query?: never;
@@ -8431,6 +8451,17 @@ export interface components {
       /** @description Listedeki aday sayısı. */
       toplam: number;
     };
+    /** @description Fırsatın listedeki yeri, önceki ve sıradaki fırsat. */
+    CrmFirsatKomsulari: {
+      /** @description Listede bir önceki fırsat. Yoksa boştur. */
+      onceki: components['schemas']['CrmFirsatKomsusu'] | null;
+      /** @description Listede bir sonraki fırsat. Yoksa boştur. */
+      sonraki: components['schemas']['CrmFirsatKomsusu'] | null;
+      /** @description Fırsatın listedeki sırası, 1'den başlar. Fırsat süzgeçten çıktıysa boştur. */
+      sira: number | null;
+      /** @description Listedeki fırsat sayısı. */
+      toplam: number;
+    };
     /** @description Tek alandan kaydedilen görüşme sonucu. Durum seçildiyse `grup`, `durum` ve `surum` birlikte gelir. */
     CrmGorusmeSonucu: {
       grup?: components['schemas']['CrmDurumGrubuKodu'];
@@ -9873,6 +9904,12 @@ export interface components {
     /** @description Kaynak kartının verisi. */
     KaynakKartVerisi: {
       kaynaklar: components['schemas']['AsistanKaynagi'][];
+    };
+    CrmFirsatKomsusu: {
+      /** @description Fırsatın kodu. */
+      kod: string;
+      /** @description Fırsatın adı. */
+      ad: string;
     };
     CrmAdayKomsusu: {
       /** @description Adayın kodu. */
@@ -12436,6 +12473,43 @@ export interface operations {
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
       409: components['responses']['Cakisma'];
+    };
+  };
+  crmFirsatKomsulari: {
+    parameters: {
+      query?: {
+        /** @description Fırsatın durduğu pano sütunu. */
+        asama?: components['schemas']['CrmAsamaKodu'];
+        /** @description Fırsatın adında ve kurum adında aranan metin. */
+        ara?: string;
+        /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
+        kosul?: components['parameters']['CrmKosul'];
+        /** @description Sütun sıralaması. Alan adları virgülle ayrılır. Baştaki eksi işareti büyükten küçüğe demektir. Örnek `-tutar,ad`. En çok 3 alan olur. Boş değer iki yönde de sondadır. Verilmezse listenin kendi sırası kullanılır. */
+        sirala?: components['parameters']['CrmSirala'];
+      };
+      header?: never;
+      path: {
+        /** @description Fırsatın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmFirsatKomsulari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
     };
   };
   crmKisileriGetir: {

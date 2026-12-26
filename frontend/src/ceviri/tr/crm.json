@@ -236,6 +236,15 @@
     "yer": "Listede {{sira}}. aday. Toplam {{toplam}} aday var.",
     "listedeDegil": "Bu aday seçtiğiniz listede yok."
   },
+  "firsatGecisi": {
+    "etiket": "Fırsatlar arasında geçiş",
+    "onceki": "Önceki fırsat",
+    "sonraki": "Sıradaki fırsat",
+    "oncekiAdi": "Önceki fırsat: {{ad}}",
+    "sonrakiAdi": "Sıradaki fırsat: {{ad}}",
+    "yer": "Listede {{sira}}. fırsat. Toplam {{toplam}} fırsat var.",
+    "listedeDegil": "Bu fırsat seçtiğiniz listede yok."
+  },
   "durumGrubu": {
     "etiket": "{{grup}}: {{durum}}",
     "yol": "Müşterinin yolu",

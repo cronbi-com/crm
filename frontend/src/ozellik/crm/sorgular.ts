@@ -551,6 +551,17 @@ export async function adayKomsulariGetir(
   return dolu(data);
 }
 
+/** Fırsatın açıldığı listedeki önceki ve sıradaki fırsat. Sırayı sunucu bulur. */
+export async function firsatKomsulariGetir(
+  kod: string,
+  sorgu: NonNullable<paths['/crm/firsatlar/{kod}/komsular']['get']['parameters']['query']>,
+): Promise<Sema<'CrmFirsatKomsulari'>> {
+  const { data } = await api.GET('/crm/firsatlar/{kod}/komsular', {
+    params: { path: { kod }, query: sorgu },
+  });
+  return dolu(data);
+}
+
 export function useAdayEkle() {
   const istemci = useQueryClient();
   return useMutation({
