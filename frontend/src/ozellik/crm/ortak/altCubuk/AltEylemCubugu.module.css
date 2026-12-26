@@ -48,6 +48,25 @@
   white-space: normal;
 }
 
+/*
+ * Ana düğme ve yanındaki kısa bilgi ya da ikinci düğme. İkisi tek satırda kalır, çubuk uzamaz.
+ * Yer daralınca düğmenin yazısı kelime arasından bölünür.
+ */
+.yanYana {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: var(--sp-bosluk-b2);
+  align-items: stretch;
+  min-inline-size: 0;
+}
+
+.eylem .yanYana button {
+  block-size: auto;
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline: var(--sp-bosluk-b3);
+  white-space: normal;
+}
+
 /* Hata cümlesi düğmenin üstünde kendi satırındadır. */
 .eylem > p {
   flex: 1 0 100%;

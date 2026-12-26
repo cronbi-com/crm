@@ -1027,11 +1027,9 @@ test.describe('CRM 320 piksel: e-posta', () => {
       metinler: { selam: 'Son hâli budur,' },
       alanlar: { kitle: 'ik-calisan' },
     });
-    await expect(
-      page.getByText(
-        'E-postayı gönderim kuyruğuna aldık. Örnek sunucu e-postayı gerçekten göndermez.',
-      ),
-    ).toBeVisible();
+    // Sıradaki e-posta gönderildi diye yazılmaz. Ekran gerçek sonucu kendisi yeniler.
+    await expect(page.getByText('E-posta gönderim sırasında bekliyor.')).toBeVisible();
+    await expect(page.getByText('E-postayı gönderdik.')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'E-postayı gönderin' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Adaya dönün' }).click();
     await expect(page.getByText('E-posta gönderdiniz.')).toBeVisible();
@@ -1201,9 +1199,11 @@ test.describe('CRM 320 piksel: e-posta', () => {
     await yerlesimiDenetle(page);
     await axeDenetle(page, 'iframe');
     await page.getByRole('button', { name: 'E-postayı gönderin' }).click();
-    await expect(page.getByText(/E-postayı gönderim kuyruğuna aldık\./)).toBeVisible();
+    await expect(page.getByText('E-posta gönderim sırasında bekliyor.')).toBeVisible();
     await page.getByRole('link', { name: 'Teklife dönün' }).click();
-    await expect(page.getByText('Gönderildi', { exact: true })).toBeVisible();
+    // Sonuç gelmeden teklif taslak kalır. Sonuç gelince teklifin durumu kendiliğinden yenilenir.
+    const ust = page.getByRole('region', { name: 'TKL-0003 numaralı teklif' });
+    await expect(ust.getByText('Gönderildi', { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Teklifi kabul edildi yapın' })).toBeVisible();
   });
 
@@ -2728,6 +2728,8 @@ test.describe('CRM 320 piksel: izinler', () => {
       ),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Teklifi kabul edildi yapın' }).click();
+    const onay = page.getByRole('dialog', { name: 'Müşteri bu teklifi kabul etti mi?' });
+    await onay.getByRole('button', { name: 'Teklifi kabul edildi yapın' }).click();
     await expect(page.getByText('Teklifin durumunu “Kabul edildi” yaptınız.')).toBeVisible();
   });
 

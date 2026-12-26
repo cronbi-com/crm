@@ -8,11 +8,15 @@ import { Bolum } from '../ortak/parcalar';
 import type { FormVerisi } from '../sorgular';
 import { hesapAciklamalari } from './hesapAciklamasi';
 import { TeklifHesabi } from './TeklifHesabi';
+import { TeklifToplami } from './TeklifToplami';
 import type { TeklifHesabiModeli } from './useTeklifHesabi';
 
 export interface TeklifFormuOzellikleri {
   baslik: string;
   soru: string;
+  /** Teklifin müşterisi ve fırsatı. Başlığın altında yazar. */
+  kurumAdi: string | null;
+  firsatAdi: string;
   geri: { adres: string; metin: string };
   model: TeklifHesabiModeli & {
     baslangic?: FormVerisi;
@@ -23,10 +27,12 @@ export interface TeklifFormuOzellikleri {
   bilgi?: ReactNode;
 }
 
-/** Teklif formu ve altındaki canlı hesap. Yeni teklif, düzenleme ve kopyalama bu formu kullanır. */
+/** Teklif formu, canlı hesap ve en sonda kaydetme düğmesi. Toplam düğmeden önce okunur. Yeni teklif, düzenleme ve kopyalama bu formu kullanır. */
 export function TeklifFormu({
   baslik,
   soru,
+  kurumAdi,
+  firsatAdi,
   geri,
   model,
   gonderEtiketi,
@@ -36,7 +42,11 @@ export function TeklifFormu({
   return (
     <FormSayfasi
       baslik={baslik}
-      soru={soru}
+      soru={`${soru} ${
+        kurumAdi
+          ? t('crm:teklif.kime', { kurum: kurumAdi, firsat: firsatAdi })
+          : t('crm:teklif.kimeKurumsuz', { firsat: firsatAdi })
+      }`}
       geri={geri}
       form="teklif"
       baslangic={model.baslangic}
@@ -44,6 +54,7 @@ export function TeklifFormu({
       gonder={model.kaydet}
       onDegis={model.degis}
       bilgi={bilgi}
+      gonderOncesi={<TeklifToplami hesap={model.hesap} />}
     >
       <Bolum baslik={t('crm:teklif.onizlemeBasligi')}>
         {/* Ekran okuyucu yalnız toplam cümlesini duyar. Tablo her tuşta yeniden okunmaz. */}

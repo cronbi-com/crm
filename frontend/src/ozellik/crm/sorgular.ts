@@ -429,7 +429,7 @@ export function useGorevGrubaTasi() {
 }
 
 /** Yazma bitince bütün CRM sorgularını yeniler. Hata olsa da yeniler. Böylece eski sürüm kalmaz. */
-function crmYenile(istemci: QueryClient) {
+export function crmYenile(istemci: QueryClient) {
   return istemci.invalidateQueries({ queryKey: sorguAnahtari.crm() });
 }
 
@@ -828,6 +828,22 @@ export function useTeklifGuncelle(kod: string) {
   return useMutation({
     mutationFn: async (istek: Sema<'CrmTeklifGuncelleme'>): Promise<Teklif> => {
       const { data } = await api.PATCH('/crm/teklifler/{kod}', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTeklif(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
+/** Yanlış verilen kabul ya da ret kararını gerekçeyle düzeltir. Yetkiyi sunucu denetler. */
+export function useTeklifKarariDuzelt(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmTeklifKararDuzeltmeIstegi'>): Promise<Teklif> => {
+      const { data } = await api.POST('/crm/teklifler/{kod}/karar-duzelt', {
         params: { path: { kod } },
         body: istek,
       });

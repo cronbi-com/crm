@@ -14,7 +14,7 @@ test.describe('CRM 320 piksel: teklifi değiştirme ve onay', () => {
     const miktar = page.getByRole('spinbutton', { name: 'Miktar' });
     await expect(miktar).toHaveValue('2');
     await miktar.fill('3');
-    await expect(page.locator('dd', { hasText: '172.800 ₺' })).toBeVisible();
+    await expect(page.locator('dd[data-toplam="genel"]', { hasText: '172.800 ₺' })).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await page.getByRole('button', { name: 'Yeni teklifi kaydedin' }).click();
@@ -105,7 +105,7 @@ test.describe('CRM: kısa e-posta ve gönderme çubuğu', () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await gonder.click();
     // Kullanıcı sayfanın başındadır. Sonuç cümlesi ekrana gelir.
-    await expect(page.getByText(/E-postayı gönderim kuyruğuna aldık/)).toBeInViewport();
+    await expect(page.getByText('E-posta gönderim sırasında bekliyor.')).toBeInViewport();
     await expect(gonder).toHaveCount(0);
   });
 

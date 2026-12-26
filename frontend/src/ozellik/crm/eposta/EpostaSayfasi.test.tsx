@@ -10,7 +10,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -141,10 +141,20 @@ describe('E-posta sayfası', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'BCC' }), 'iki@ornek.test');
     // Dosya yükleme gerçek tarayıcıda denenir. jsdom çok parçalı gövdeyi gönderemez.
     await userEvent.click(screen.getByRole('checkbox', { name: /Liste\.pdf/ }));
+    // Özet gönder düğmesinin yanındadır. Kullanıcı açmadan da gönderebilir.
+    const ozet = document.querySelector('[data-parca="gonderim-ozeti"]');
+    for (const parca of ['aday01@ornek.test', 'Segika', 'Yarınki arama', 'Liste.pdf']) {
+      await waitFor(() => expect(ozet).toHaveTextContent(parca));
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Özeti görün' }));
+    const pencere = await screen.findByRole('dialog', { name: 'Göndermeden önce bakın' });
+    expect(pencere).toHaveTextContent('bir@ornek.test');
+    await userEvent.click(within(pencere).getByRole('button', { name: 'Özeti kapatın' }));
     await userEvent.click(screen.getByRole('button', { name: /E-postayı gönderin/ }));
     expect(
-      await screen.findByText(/E-postayı gönderim kuyruğuna aldık/, {}, { timeout: 10_000 }),
+      await screen.findByText('E-posta gönderim sırasında bekliyor.', {}, { timeout: 10_000 }),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/gönderdiniz|gönderdik/)).toBeNull();
     expect(istekler.at(-1)).toMatchObject({
       tur: 'kisa',
       metinler: { 'kisa:konu': 'Yarınki arama', 'kisa:govde': 'Merhaba,\n\nYarın ararım.' },

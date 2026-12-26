@@ -76,7 +76,12 @@ describe('useTeklif', () => {
     const ilk = await bekle(kayit, (m) => m.durum === 'hazir' && m.izin.hazir);
     expect(ilk.sonrakiDurumlar).toEqual(['kabul', 'red']);
     act(() => ilk.durumDegistir('kabul'));
+    // Karar önce onay bekler. Onaysız istek gitmez.
+    const onay = await bekle(kayit, (m) => m.karar === 'kabul');
+    expect(onay.teklif?.durum).toBe('gonderildi');
+    act(() => onay.kararOnayla());
     const sonra = await bekle(kayit, (m) => m.sonuc !== null);
+    expect(sonra.karar).toBeNull();
     expect(sonra.sonuc).toBe('Teklifin durumunu “Kabul edildi” yaptınız.');
     expect(sonra.teklif?.durum).toBe('kabul');
     expect(sonra.sonrakiDurumlar).toEqual([]);
@@ -94,6 +99,8 @@ describe('useTeklif', () => {
     expect(ilk.izin).toMatchObject({ yazabilir: false, teklifDurumuDegistirebilir: true });
     expect(ilk.sonrakiDurumlar).toEqual(['kabul', 'red']);
     act(() => ilk.durumDegistir('kabul'));
+    const onay = await bekle(kayit, (m) => m.karar === 'kabul');
+    act(() => onay.kararOnayla());
     const sonra = await bekle(kayit, (m) => m.teklif?.durum === 'kabul');
     expect(sonra.sonuc).toBe('Teklifin durumunu “Kabul edildi” yaptınız.');
   });
