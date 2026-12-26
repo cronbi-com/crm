@@ -14,6 +14,7 @@ import { Dosyalar } from '../ortak/Dosyalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
+import { KayitGecisi } from '../ortak/KayitGecisi';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
 import {
   ADIM_ETIKETI,
@@ -26,7 +27,6 @@ import { Bolum, Iletisim, IsBilgisi } from '../ortak/parcalar';
 import type { Aday } from '../sorgular';
 import { AdayBilgileri } from './AdayBilgileri';
 import { AdayDuzenle } from './AdayDuzenle';
-import { AdayGecisi } from './AdayGecisi';
 import { GorusmeSonucu } from './GorusmeSonucu';
 import { useAday, type AdayModeli } from './useAday';
 import { useAdayGecisi } from './useAdayGecisi';
@@ -271,7 +271,7 @@ function AdayGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: string 
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
       soru={t(`crm:rotalar.${adresKimligi}.soru`)}
       geri={{ adres: gecis.listeAdresi, metin: t('crm:geri.adaylar') }}
-      gezinti={<AdayGecisi gecis={gecis} />}
+      gezinti={<KayitGecisi gecis={gecis} />}
       durum={model.durum}
       hataMesaji={model.hataMesaji}
       tekrarDene={model.tekrarDene}

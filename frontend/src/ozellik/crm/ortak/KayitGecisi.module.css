@@ -1,4 +1,4 @@
-/* Önceki ve sıradaki aday. 320 pikselde iki bağlantı yan yana sığar. */
+/* Önceki ve sıradaki kayıt. 320 pikselde iki bağlantı yan yana sığar. */
 .gecis {
   display: flex;
   flex-wrap: wrap;
@@ -31,7 +31,7 @@
   text-decoration: none;
 }
 
-/* Önceki aday yoksa sıradaki aday yine sağda durur. */
+/* Önceki kayıt yoksa sıradaki kayıt yine sağda durur. */
 .baglanti[data-yon='sonraki'] {
   margin-inline-start: auto;
 }

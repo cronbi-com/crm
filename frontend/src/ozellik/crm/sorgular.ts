@@ -524,23 +524,15 @@ export type AdayListesiSorgusu = NonNullable<
   paths['/crm/adaylar/{kod}/komsular']['get']['parameters']['query']
 >;
 
-/**
- * Listedeki önceki ve sıradaki aday. Sayfa açılınca bir kez okunur.
- * Temsilci durumu değiştirince aday süzgeçten çıkabilir. Sıradaki aday yine de aynı kalır.
- */
-export function useAdayKomsulari(kod: string, sorgu: AdayListesiSorgusu, etkin: boolean) {
-  return useQuery({
-    queryKey: sorguAnahtari.crmAdayKomsulari(kod, sorgu),
-    queryFn: async (): Promise<AdayKomsulari> => {
-      const { data } = await api.GET('/crm/adaylar/{kod}/komsular', {
-        params: { path: { kod }, query: sorgu },
-      });
-      return dolu(data);
-    },
-    enabled: etkin,
-    staleTime: Infinity,
-    refetchOnMount: 'always',
+/** Listedeki önceki ve sıradaki aday. Sırayı sunucu bulur. */
+export async function adayKomsulariGetir(
+  kod: string,
+  sorgu: AdayListesiSorgusu,
+): Promise<AdayKomsulari> {
+  const { data } = await api.GET('/crm/adaylar/{kod}/komsular', {
+    params: { path: { kod }, query: sorgu },
   });
+  return dolu(data);
 }
 
 export function useAdayEkle() {
