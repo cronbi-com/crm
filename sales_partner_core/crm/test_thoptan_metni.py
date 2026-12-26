@@ -43,7 +43,7 @@ class TestThoptan(GercekSiteTesti):
         for metin in (yanit["html"], yanit["duz_metin"]):
             self.assertIn("THOPTAN ELEKTRONİK HİZMETLER VE DIŞ TİCARET LİMİTED ŞİRKETİ", metin)
             self.assertIn("destek@thoptan.com", metin)
-            for yabanci in ("iStoc Private Company Limited", "info@istoc.com", "İngiltere ve Galler"):
+            for yabanci in ("iStoc Private Company Limited", "info@istoc.com", "support@istoc.com", "İngiltere ve Galler"):
                 self.assertNotIn(yabanci, metin)
 
     def test_teklif_epostasi_ve_belgesi_thoptan_adini_tasir(self):
