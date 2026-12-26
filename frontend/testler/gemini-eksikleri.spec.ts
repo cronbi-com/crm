@@ -77,6 +77,10 @@ for (const [genislik, yukseklik] of [
     await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
     await page.keyboard.press('Control+K');
     const pencere = page.getByRole('dialog');
+    // Pencerenin kodu ilk açılışta iner. Sayım içerik gelince başlar.
+    await expect(pencere.getByText('Ara', { exact: true })).toBeVisible({
+      timeout: BASLIK_BEKLEME,
+    });
     const son = pencere.getByRole('region', { name: 'Son açtığınız kayıtlar' });
     await expect(son.getByRole('link').first()).toBeVisible();
     await pencere.getByText('Ara', { exact: true }).click();

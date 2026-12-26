@@ -34,7 +34,9 @@ export function useGonderimSonucu(ilk: Gonderim, yalnizSira = false) {
   );
   const baslangic = yeniden?.temel === ilk.durum ? yeniden.yanit : ilk;
   const yol = { params: { path: { kod: ilk.kod } } };
-  const anahtar = ['crm-gonderim', ilk.kod, baslangic.durum, yeniden?.tur ?? 0];
+  // Talep kapanınca durum aynı kalır, yalnız yeniden gönderme izni kalkar. İzin bu yüzden anahtardadır.
+  const { durum: ilkDurum, yeniden_gonderilebilir: izinli } = baslangic;
+  const anahtar = ['crm-gonderim', ilk.kod, ilkDurum, izinli, yeniden?.tur ?? 0];
   const izlenir = (g: Gonderim) => g.bekliyor && (!yalnizSira || g.durum === 'kuyrukta');
   const sorgu = useQuery({
     queryKey: anahtar,

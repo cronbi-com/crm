@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { UCLU_EYLEMLER } from '@/katalog/ai';
 import { AiBaslikSatiri } from '@/katalog/AiDugmesi';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import type { BaglantiSatiri, KopyaHedefi } from '../useBaglantilar';
 import stiller from './BaglantiOgesi.module.css';
@@ -71,25 +72,25 @@ export function BaglantiOgesi({
           {satir.adres}
         </p>
         <p className={stiller.gecerlilik}>{satir.gecerlilik}</p>
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <KopyalaDugmesi onClick={() => kopyala(satir.kod, 'adres')}>
             {etiketler.adresKopyala}
           </KopyalaDugmesi>
           {paylasilabilir ? (
             <IkincilDugme onClick={() => paylas(satir.kod)}>{etiketler.paylas}</IkincilDugme>
           ) : null}
-        </div>
+        </EylemSatiri>
         <Duyuru satir={satir} hedef="adres" />
       </div>
 
       <div className={stiller.grup}>
         <p className={stiller.etiket}>{etiketler.metin}</p>
         <p className={stiller.metin}>{satir.paylasimMetni}</p>
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <IkincilDugme onClick={() => kopyala(satir.kod, 'metin')}>
             {etiketler.metinKopyala}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
         <Duyuru satir={satir} hedef="metin" />
       </div>
 

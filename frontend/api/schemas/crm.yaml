@@ -3321,6 +3321,7 @@ CrmTopluIslemIstegi:
         - kisi
         - kurum
         - gorev
+        - talep
       description: Seçilen kayıtların türü.
     islem:
       $ref: ../openapi.yaml#/components/schemas/CrmTopluIslemAdi
@@ -3332,7 +3333,9 @@ CrmTopluIslemIstegi:
       properties:
         sahip_kodu:
           type: string
-          description: Yeni sorumlunun kodu. Yalnız yönetim ekibi gönderir.
+          description: >-
+            Yeni sorumlunun kodu. Adayda yalnız yönetim ekibi gönderir. Talepte kod, talep listesinin
+            `sorumlular` alanındaki kodlardan biridir.
         grup:
           $ref: ../openapi.yaml#/components/schemas/CrmDurumGrubuKodu
         durum:
@@ -3370,7 +3373,7 @@ CrmTopluIslemIstegi:
       properties:
         durum:
           type: string
-          description: Adayın genel durumu ya da görevin durumu.
+          description: Adayın ya da talebin genel durumu, ya da görevin durumu.
         adim:
           type: string
           description: Adayın yoldaki adımı.
@@ -3380,6 +3383,12 @@ CrmTopluIslemIstegi:
         kosul:
           type: string
           description: Koşullu filtre. Biçimi liste isteğindeki `kosul` ile aynıdır.
+        kapsam:
+          type: string
+          description: Yalnız talepte. Değerler talep listesinin `kapsam` değerleridir.
+        oncelik:
+          type: string
+          description: Yalnız talepte. Talebin önceliği.
     beklenen_sayi:
       type: integer
       description: Kullanıcının listede gördüğü kayıt sayısı.
@@ -3388,7 +3397,8 @@ CrmTopluIslemAdi:
   description: >-
     Toplu iş. `devret` kaydın satış temsilcisini, `durum` adayın durumunu, `asama` fırsatın aşamasını,
     `gun` görevin gününü değiştirir. `tamamla` görevi bitirir. Görevin sorumlusu, bağlı olduğu kaydın
-    temsilcisidir. Bu yüzden görevde `devret` o kaydı yeni temsilciye geçirir.
+    temsilcisidir. Bu yüzden görevde `devret` o kaydı yeni temsilciye geçirir. Destek talebinde `devret`
+    talebin sorumlusunu değiştirir.
   enum:
     - devret
     - durum
@@ -3422,6 +3432,7 @@ CrmTopluIslem:
         - kisi
         - kurum
         - gorev
+        - talep
       description: Kayıtların türü.
     islem:
       $ref: ../openapi.yaml#/components/schemas/CrmTopluIslemAdi
@@ -4621,6 +4632,7 @@ CrmTalepListesi:
     - talepler
     - ozet
     - durumlar
+    - sorumlular
   properties:
     talepler:
       type: array
@@ -4636,6 +4648,11 @@ CrmTalepListesi:
       description: Durumlar ve sayıları.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmTalepDurumSutunu
+    sorumlular:
+      type: array
+      description: Taleplerin topluca atanabildiği kişiler. Kullanıcının atama yetkisi yoksa liste boştur.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmSecenek
     sayfalama:
       $ref: ../openapi.yaml#/components/schemas/CrmSayfalama
 CrmTalepMesaji:
@@ -4649,7 +4666,15 @@ CrmTalepMesaji:
     - zaman
     - metin
     - ekler
+    - gonderim
   properties:
+    gonderim:
+      description: >-
+        Müşteriye yazılan yanıtın e-postasının gerçek sonucu. Yanıt gönderim sırasındaysa `kuyrukta`
+        yazar. Müşterinin mesajında, iç notta, olayda ve e-postası olmayan eski yanıtta `null` olur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmEpostaGonderimi
+        - type: 'null'
     kod:
       type: string
       description: Satırın kodu.

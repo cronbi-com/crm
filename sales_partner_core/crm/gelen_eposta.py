@@ -32,12 +32,14 @@ Her e-posta bir kez işlenir. Tekrarı olayın `ek` alanı ve bildirimin `kaynak
 Kanca e-posta alımını hiçbir zaman durdurmaz. Hata olursa yazdığını geri alır ve hata kaydı açar.
 """
 
+import contextlib
 import json
 
 import frappe
 from frappe.email.receive import SentEmailInInboxError
+from rq.timeouts import JobTimeoutException
 
-from sales_partner_core.baglam import PERSONEL
+from sales_partner_core.baglam import PERSONEL, ApiHatasi
 from sales_partner_core.crm import aday_durumu, baglanti, bildirim, eposta
 from sales_partner_core.crm.depo import bugun
 from sales_partner_core.crm.sabitler import KAYIT_TURLERI, OKUMA_SINIRI, SIRKET_KUTULARI
@@ -52,6 +54,8 @@ ALINTI_EN_UZUN = 200
 TALEP = "HD Ticket"
 GERI_ALMA_NOKTASI = "sp_gelen_eposta"
 OZET_EN_UZUN = 140
+# Bu hatalar e-postanın kusuru değildir. Şirket kutusunda e-posta atlanmaz, sonraki çekmede yeniden okunur.
+GECICI_HATALAR = (frappe.QueryDeadlockError, frappe.QueryTimeoutError)
 # Talep açıldıktan sonraki bu kadar saniye içinde gelen e-posta, talebi açan ilk e-posta sayılır.
 ILK_EPOSTA_SURESI = 60
 # Kaydın satış temsilcisini ve müşterinin adını taşıyan alanlar.
@@ -66,9 +70,16 @@ def iletisim_eklenecek(doc, method=None) -> None:
     `SentEmailInInboxError` Frappe'nin "bu e-postayı atla" hatasıdır. Frappe o e-postayı geri alır, sıradakine geçer
     ve içeriği hiçbir kayda yazmaz. Frappe 15 ve 16 aynı davranır.
     """
-    if not doc.flags.in_receive or not _musteri_epostasi(doc):
+    if not doc.flags.in_receive or not _gelen_eposta(doc):
         return
-    kutu = bagli_kutu(doc)
+    try:
+        kutu = bagli_kutu(doc)
+    except JobTimeoutException:
+        raise
+    except Exception as hata:
+        # Kutunun bağlı olup olmadığı bilinmiyor. Bu hesap başka bir hesap olabilir, bu yüzden e-postası engellenmez.
+        _hatayi_kaydet("Gelen e-postanın kutusu bulunamadı", doc, hata)
+        return
     if not kutu:
         return
     try:
@@ -78,7 +89,7 @@ def iletisim_eklenecek(doc, method=None) -> None:
             # Bu kutuyu `posta_kutusu.py` okur. Hatayı o karşılar ve e-postayı gerekirse yeniden dener.
             raise
         # Hata Frappe'ye çıkarsa Frappe e-postanın tamamını hata tablosuna yazar. Bu yüzden e-posta atlanır.
-        frappe.log_error(title="Gelen e-postanın kaydı bulunamadı", message=f"Hesap: {doc.email_account}\nHata türü: {type(hata).__name__}")
+        _hatayi_kaydet("Gelen e-postanın kaydı bulunamadı", doc, hata)
         raise SentEmailInInboxError from None
     if not saklanmali(doc, cozum):
         raise SentEmailInInboxError
@@ -90,17 +101,37 @@ def iletisim_eklenecek(doc, method=None) -> None:
     doc.flags.sp_cozum = cozum
 
 
+def _hatayi_kaydet(baslik: str, doc, hata: Exception) -> None:
+    """Hata kaydına e-postanın içeriği ve adresi yazılmaz. Kayıt yazılamazsa da kanca hata vermez."""
+    with contextlib.suppress(Exception):
+        frappe.log_error(title=baslik, message=f"Hesap: {doc.email_account}\nHata türü: {type(hata).__name__}")
+
+
+def gecici_mi(hata: BaseException | None) -> bool:
+    """Hata ya da hatanın çıktığı ilk hata geçici mi? Araya giren kod kilitlenmeyi başka hataya çevirebilir."""
+    while hata is not None:
+        if isinstance(hata, GECICI_HATALAR):
+            return True
+        hata = hata.__context__
+    return False
+
+
 def iletisim_eklendi(doc, method=None) -> None:
     """`Communication` kancası (`after_insert`). Müşterinin gelen e-postasını işler.
 
     Kanca hata vermez. E-posta alımı bu modülün hatası yüzünden durmamalıdır.
+    Şirket kutusunda iki hata yükselir: geçici veritabanı hatası ve işin süre sınırı. O kutuyu `posta_kutusu.py` okur,
+    e-postayı geri alır ve sonra yeniden okur. Hata burada yutulursa yanıt geçmişe hiç yazılmaz.
     """
     if not _musteri_epostasi(doc):
         return
     frappe.db.savepoint(GERI_ALMA_NOKTASI)
     try:
         yaniti_isle(doc)
-    except Exception:
+    except Exception as hata:
+        kutu = (doc.flags.get("sp_cozum") or {}).get("kutu")
+        if kutu and kutu["tur"] in SIRKET_KUTULARI and (isinstance(hata, JobTimeoutException) or gecici_mi(hata)):
+            raise
         # Bilerek geniş yakalama: kanca Frappe'nin e-posta alımının içinde çalışır.
         # Buradaki hata e-postanın kaydını da geri alırdı. Yarım yazı geri alınır, ayrıntı hata kaydına yazılır.
         # Hata kaydına e-postanın içeriği ve adresi yazılmaz. Yalnız kaydın adı yazılır.
@@ -114,13 +145,16 @@ def iletisim_eklendi(doc, method=None) -> None:
             frappe.logger("sales_partner_core").exception("Gelen e-posta işlenemedi. Communication: %s", doc.name)
 
 
-def _musteri_epostasi(doc) -> bool:
+def _gelen_eposta(doc) -> bool:
     return (
         doc.get("communication_type") == "Communication"
         and doc.get("communication_medium") == "Email"
         and doc.get("sent_or_received") == "Received"
-        and bool(doc.get("sender"))
     )
+
+
+def _musteri_epostasi(doc) -> bool:
+    return _gelen_eposta(doc) and bool(doc.get("sender"))
 
 
 def _adres(deger) -> str | None:
@@ -197,7 +231,41 @@ def _kutunun_kapsaminda(hedef: dict, kutu: dict, profil) -> bool:
         return bool(kutu["proje"]) and _kayit_projesi(hedef) == kutu["proje"]
     if hedef["tablo"] != TALEP:
         return _kapsamda(hedef, kutu["kullanici"], profil)
-    return bool(profil) and _kayit_projesi(hedef) == profil.proje
+    # Talebi, kutunun sahibi "Destek talepleri" ekranında görüyorsa e-posta talebe yazılır.
+    return _talebi_gorur(str(hedef["ad"]), kutu["kullanici"])
+
+
+@contextlib.contextmanager
+def _kullanici_olarak(kullanici: str):
+    """İçindeki okumayı bu kullanıcının izniyle yapar. `frappe.set_user` oturum verisini sildiği için kullanılmaz."""
+    onceki = frappe.session.user, frappe.local.user_perms
+    frappe.local.session.user, frappe.local.user_perms = kullanici, None
+    try:
+        yield
+    finally:
+        frappe.local.session.user, frappe.local.user_perms = onceki
+
+
+def _talebi_gorur(talep_adi: str, kullanici: str | None) -> bool:
+    """Kullanıcı destek talebini görebiliyor mu? Kural `destek.py` içindeki görme kuralının kendisidir."""
+    from sales_partner_core.crm import destek
+    from sales_partner_core.crm.depo import Depo
+    from sales_partner_core.crm.yetki import crm_baglami
+
+    if not kullanici:
+        return False
+    with _kullanici_olarak(kullanici):
+        try:
+            b = crm_baglami()
+        except ApiHatasi:
+            return False
+        return bool(destek.Talepler(Depo(b), [talep_adi]).satirlar)
+
+
+def _helpdesk_hesabi(hesap: str, append_to: str | None) -> bool:
+    """Hesap, gelen e-postadan destek talebi açıyor mu? Bağ hesapta ya da hesabın bir IMAP klasöründe durur."""
+    klasor = {"parent": hesap, "parenttype": "Email Account", "append_to": TALEP}
+    return append_to == TALEP or bool(frappe.db.exists("IMAP Folder", klasor))
 
 
 def bagli_kutu(doc) -> dict | None:
@@ -205,18 +273,25 @@ def bagli_kutu(doc) -> dict | None:
 
     Bağlı kutu ya `baglanti.py` dosyasının kurduğu Gmail ve Outlook kutusudur ya da `posta_kutusu.py` dosyasının
     kurduğu şirket kutusudur. Ortak kutunun sahibi yoktur, o kutu projeye aittir.
+
+    Helpdesk'in destek hesabı da aynı `Connected App` kaydını kullanabilir. O hesap bağlı kutu sayılmaz.
+    Sayılsaydı yeni müşterinin e-postası elenir ve e-postadan açılan talep de geri alınırdı.
     """
     hesap = doc.get("email_account")
-    if not hesap:
+    # `migrate` bitmeden ya da CRM kurulu değilken sütun yoktur. O sitede bağlı kutu da yoktur.
+    if not hesap or not frappe.db.has_column("Email Account", "sp_kutu"):
         return None
-    alanlar = ["connected_app", "connected_user", "email_id", "sp_kutu", "sp_proje"]
+    alanlar = ["connected_app", "connected_user", "email_id", "sp_kutu", "sp_proje", "append_to"]
     s = frappe.db.get_value("Email Account", hesap, alanlar, as_dict=True)
     if not s:
         return None
     kutu = {"kullanici": s.connected_user, "proje": s.sp_proje, "adres": (s.email_id or "").strip().lower()}
     if s.sp_kutu in SIRKET_KUTULARI:
         return {"tur": s.sp_kutu, **kutu}
-    if not s.connected_app or not s.connected_user:
+    if not s.connected_app or not s.connected_user or _helpdesk_hesabi(hesap, s.append_to):
+        return None
+    if not s.sp_proje and doc.get("reference_doctype") == TALEP:
+        # CRM kurduğu kutuya projesini yazar. Bu hesabı CRM kurmadı, talep e-postası elenmez.
         return None
     tur = baglanti._uygulamanin_turu(s.connected_app, s.connected_user)
     if not tur or baglanti.TURLER[tur]["is"] != "posta":

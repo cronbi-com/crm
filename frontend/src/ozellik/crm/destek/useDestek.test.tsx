@@ -140,7 +140,9 @@ describe('useTalep', () => {
     expect(doldu.yanit.formlar.yanit.baslangic.metin).toContain('Merhaba Selin Akın,');
     await act(() => doldu.yanit.gonder('yanit', { metin: 'Sorunu çözdük.' }));
     const gitti = await bekle(kayit, (x) => x.talep?.durumAdi === 'Yanıtlandı');
-    expect(gitti.sonuc).toBe('Yanıtı gönderdiniz. Talep yanıtlandı oldu.');
+    expect(gitti.sonuc).toBe(
+      'Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Yanıtlandı” oldu.',
+    );
     expect(gitti.akis.at(-1)?.metin).toBe(
       'Yanıt e-posta kuyruğuna alındı. Örnek sunucu e-postayı gerçekten göndermez.',
     );
@@ -229,8 +231,8 @@ describe('useDestekRaporu ve useHazirYanitlar', () => {
     expect(m.cumleler).toEqual([
       '5 açık talep var.',
       '2 talep çözüldü ya da kapandı.',
-      'İlk yanıt ortalama 165 dakikada yazıldı.',
-      'Talepler ortalama 42,5 saatte çözüldü.',
+      'İlk yanıtın ortalama süresi 2 saat 45 dakika.',
+      'Çözümün ortalama süresi 42 saat 30 dakika.',
       'Çözülen taleplerin %50 kadarı süresinde çözüldü.',
     ]);
     expect(m.kategoriler).toEqual([

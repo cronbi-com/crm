@@ -23,10 +23,12 @@ Sınıf `override_doctype_class` ile değiştirilmez. Helpdesk aynı kancayı ku
 
 import email
 import functools
+import hashlib
 
 import frappe
 from frappe.email.receive import InboundMail, SentEmailInInboxError
 from frappe.model.base_document import get_controller
+from rq.timeouts import JobTimeoutException
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, ayni_anda_yazmaya_izin_ver
 from sales_partner_core.crm import baglanti, denetim, gelen_eposta, posta_sunucusu
@@ -48,10 +50,10 @@ GERI_ALMA_NOKTASI = "sp_posta_kutusu"
 CEKME_SINIRI = 50
 KILIT_SURESI = 600
 DENEME_SINIRI = 5
+# Bir adrese herkesin yapabildiği toplam deneme. Kişi sınırından büyüktür: tek kişi başkasının adresini kilitleyemez.
+ADRES_DENEME_SINIRI = 10
 DENEME_SURESI = 600
 PAROLA_EN_UZUN = 256
-# Frappe'nin veritabanı hataları. Bu hatalarda e-posta atlanmaz, sonraki çekmede yeniden okunur.
-GECICI_HATALAR = (frappe.QueryDeadlockError, frappe.QueryTimeoutError)
 
 HATA_CUMLELERI = {
     "parola": "Posta kutusu parolayı kabul etmiyor. Yeni parolanızı yazın ve kutuyu yeniden bağlayın.",
@@ -157,13 +159,18 @@ def _parolayi_al(govde: dict) -> str:
     return password
 
 
-def _denemeyi_say(kullanici: str) -> None:
-    """Parola denemesini sınırlar. Başarılı deneme de sayılır, sayaç yalnız süreyle sıfırlanır."""
+def _denemeyi_say(kullanici: str, adres: str) -> None:
+    """Parola denemesini kişiye ve adrese göre sınırlar. Başarılı deneme de sayılır, sayaç yalnız süreyle sıfırlanır.
+
+    Adres sayacı, birkaç kişinin aynı adresin parolasını sırayla denemesini durdurur. Adres sayacın adına açık yazılmaz.
+    """
     onbellek = frappe.cache
-    anahtar = onbellek.make_key(f"sp_posta_kutusu:deneme:{kullanici}")
-    onbellek.set(anahtar, 0, ex=DENEME_SURESI, nx=True)
-    if onbellek.incrby(anahtar, 1) > DENEME_SINIRI:
-        raise ApiHatasi(429, "cok-deneme", "Çok fazla deneme yaptınız. 10 dakika sonra yeniden deneyin.")
+    adres_ozeti = hashlib.sha256(adres.encode()).hexdigest()
+    for ad, sinir in ((kullanici, DENEME_SINIRI), (f"adres:{adres_ozeti}", ADRES_DENEME_SINIRI)):
+        anahtar = onbellek.make_key(f"sp_posta_kutusu:deneme:{ad}")
+        onbellek.set(anahtar, 0, ex=DENEME_SURESI, nx=True)
+        if onbellek.incrby(anahtar, 1) > sinir:
+            raise ApiHatasi(429, "cok-deneme", "Çok fazla deneme yaptınız. 10 dakika sonra yeniden deneyin.")
 
 
 def _adresin_kaydi(b: Baglam, tur: str, adres: str) -> str | None:
@@ -200,7 +207,7 @@ def bagla(b: Baglam, tur: str, govde=None) -> dict:
     if alan not in sunucular:
         raise _hatali(f"“{alan}” adresleri bağlanamaz. Yöneticiniz bu alan adına izin vermedi.")
     kayit = _adresin_kaydi(b, tur, adres)
-    _denemeyi_say(b.kullanici)
+    _denemeyi_say(b.kullanici, adres)
     try:
         with posta_sunucusu.kutu(sunucular[alan], adres, password) as kutu:
             gecerlilik, siradaki = kutu.gecerlilik, kutu.siradaki
@@ -312,8 +319,17 @@ def esitle(b: Baglam, tur: str) -> dict:
     if satir["durum"] != "bagli":
         raise ApiHatasi(409, "baglanti-yok", "Bağlı posta kutusu yok. Önce kutunuzu bağlayın.")
     ad = _kayit(b, tur).name
-    # İşin adı Frappe'nin zamanlayıcısındaki adla aynıdır. Zamanlayıcı sıradaki işi görür ve ikincisini eklemez.
-    frappe.enqueue(CEKME_ISI, queue="short", job_name=f"pull_from_email_account|{ad}", enqueue_after_commit=True, email_account=ad)
+    # Aynı kimlikli iş sıradaysa ikinci iş eklenmez. Frappe'nin zamanlayıcısı ise sıradaki işi `job_name` ile arar.
+    kimlik = f"pull_from_email_account|{ad}"
+    frappe.enqueue(
+        CEKME_ISI,
+        queue="short",
+        job_name=kimlik,
+        job_id=kimlik,
+        deduplicate=True,
+        enqueue_after_commit=True,
+        email_account=ad,
+    )
     return satir
 
 
@@ -321,10 +337,13 @@ def esitle(b: Baglam, tur: str) -> dict:
 
 
 def cekmeyi_bagla(**_) -> None:
-    """`before_job` ve `before_request` kancası. `Email Account.receive` işlevini bir kez sarar. Kanca hata vermez."""
+    """`before_job` ve `before_request` kancası. `Email Account` işlevlerini bir kez sarar. Kanca hata vermez.
+
+    `receive` şirket kutusunu bu modüle okutur. `get_inbound_mails` bağlı Gmail ve Outlook kutusunda göndereni düzeltir.
+    """
     try:
         sinif = get_controller(TABLO)
-        frappe_oku = sinif.receive
+        frappe_oku, frappe_getir = sinif.receive, sinif.get_inbound_mails
         if getattr(frappe_oku, SARILDI, False):
             return
 
@@ -332,28 +351,86 @@ def cekmeyi_bagla(**_) -> None:
         def receive(self, *girdiler, **adli):
             return cek(self) if self.get("sp_kutu") else frappe_oku(self, *girdiler, **adli)
 
+        @functools.wraps(frappe_getir)
+        def get_inbound_mails(self, *girdiler, **adli):
+            return _gonderenleri_duzelt(self, frappe_getir(self, *girdiler, **adli))
+
         setattr(receive, SARILDI, True)
-        sinif.receive = receive
+        sinif.receive, sinif.get_inbound_mails = receive, get_inbound_mails
     except Exception:  # noqa: BLE001 - kanca her işte çalışır, işi durdurmamalıdır
         frappe.logger("sales_partner_core").exception("Posta kutusu okuma işlevi bağlanamadı.")
 
 
-def _hata_durumu(kayit: str, neden: str) -> None:
-    """Kutuyu hata durumuna alır. Kullanıcı yeniden bağlayana kadar yeni giriş denenmez, hesap kilitlenmez."""
-    frappe.db.set_value(TABLO, kayit, {"sp_hata": neden, "enable_incoming": 0})
+def _gonderen_from_satirindan(posta) -> None:
+    """Göndereni yalnız `From` satırından yazar.
+
+    Frappe `Reply-To` ve `X-Original-From` satırlarını öne alır. O satırları gönderen istediği gibi doldurur.
+    Aksi hâlde bir yabancı, müşterinin adresini `Reply-To` satırına yazıp kaydın geçmişine yanıt düşürürdü.
+    """
+    gonderen = posta.decode_email(posta.mail["From"]) or ""
+    ad, adres = frappe.utils.parse_addr(gonderen)
+    posta.from_email, posta.from_real_name = (adres or "").lower() or None, ad
+
+
+def _gonderenleri_duzelt(hesap, postalar: list) -> list:
+    """Bağlı Gmail ve Outlook kutusunu Frappe okur. Gönderen, e-posta kayda dönüşmeden önce düzeltilir. Hata vermez."""
+    try:
+        if postalar and gelen_eposta.bagli_kutu(frappe._dict(email_account=hesap.name)):
+            for posta in postalar:
+                _gonderen_from_satirindan(posta)
+    except JobTimeoutException:
+        raise
+    except Exception:  # noqa: BLE001 - bu adım başka hesabın e-postasını engellememelidir
+        frappe.logger("sales_partner_core").exception("E-postaların göndereni düzeltilemedi. Hesap: %s", hesap.name)
+    return postalar
+
+
+def _hala_bagli(kayit: str, klasor: str, kilitle: bool = False) -> bool:
+    """Kutu, okumanın başladığı bağlantıyla hâlâ açık mı?
+
+    `_kaydet` her bağlamada yeni klasör satırı yazar. Satır yoksa kullanıcı kutuyu yeniden bağlamıştır.
+    `kilitle` hesabın satırını kilitler. Sonuç yazılırken kullanılır: aynı anda süren bağlama ile yarış olmaz.
+    """
+    # Yeni işlem başlar. Aksi hâlde veritabanı, okumanın başındaki eski değerleri gösterirdi.
+    frappe.db.commit()
+    s = frappe.db.get_value(TABLO, kayit, ["enable_incoming", "sp_hata"], as_dict=True, for_update=kilitle)
+    return bool(s and s.enable_incoming and not s.sp_hata and frappe.db.exists(KLASOR_TABLOSU, klasor))
+
+
+def _sonucu_yaz(kayit: str, klasor: str, degerler: dict) -> None:
+    """Okumanın sonucunu yazar. Kutu kaldırıldıysa ya da yeniden bağlandıysa eski okuma hiçbir şey yazmaz."""
+    if _hala_bagli(kayit, klasor, kilitle=True):
+        frappe.db.set_value(TABLO, kayit, degerler, update_modified="sp_hata" in degerler)
     frappe.db.commit()
 
 
+def _hata_durumu(kayit: str, klasor: str, neden: str) -> None:
+    """Kutuyu hata durumuna alır. Kullanıcı yeniden bağlayana kadar yeni giriş denenmez, hesap kilitlenmez."""
+    _sonucu_yaz(kayit, klasor, {"sp_hata": neden, "enable_incoming": 0})
+
+
 def cek(hesap) -> None:
-    """Kutuya bağlandıktan sonra gelen e-postaları okur. `Email Account.receive` yerine çalışır ve hata vermez."""
+    """Kutuya bağlandıktan sonra gelen e-postaları okur. `Email Account.receive` yerine çalışır.
+
+    Tek hatası işin süre sınırıdır. Yarım kalan e-posta geri alınır ve sonraki çekmede yeniden okunur.
+    """
     ayni_anda_yazmaya_izin_ver()
     kilit = frappe.cache.make_key(f"sp_posta_kutusu:cekme:{hesap.name}")
     if not frappe.cache.set(kilit, 1, ex=KILIT_SURESI, nx=True):
         return
+    sure_doldu = False
     try:
-        _cek(hesap)
+        # "Şimdi denetleyin" işi düğmeye basan kullanıcıyla çalışır. O kullanıcı e-postayı ve ekini Frappe'de kaydedemez.
+        # Zamanlayıcının işi zaten sistem kimliğiyle çalışır. E-postanın hangi kayda yazılacağını kutunun sahibi belirler.
+        with sistem_kimligi():
+            _cek(hesap)
+    except JobTimeoutException:
+        sure_doldu = True
     finally:
         frappe.cache.delete(kilit)
+    if sure_doldu:
+        # Hata burada yeniden kurulur. İlk hatanın izi e-postanın içeriğini taşıyan değişkenlere uzanır.
+        raise JobTimeoutException("Posta kutusunun okunması süre sınırına takıldı.")
 
 
 def _cek(hesap) -> None:
@@ -365,31 +442,29 @@ def _cek(hesap) -> None:
         return
     if s.connected_user and not frappe.db.get_value("User", s.connected_user, "enabled"):
         return
+    klasor = frappe.db.get_value(KLASOR_TABLOSU, {"parent": hesap.name, "parenttype": TABLO}, ["name", "uidvalidity", "uidnext"], as_dict=True)
+    if not klasor:
+        return
     sunucu = izinli_sunucular(s.sp_proje).get(posta_sunucusu.adresin_alani(s.email_id))
     if not sunucu or sunucu != s.email_server:
         # Yönetici satırı sildi ya da değiştirdi. Saklı parola yeni sunucuya kendiliğinden gönderilmez.
-        return _hata_durumu(hesap.name, "sunucu")
+        return _hata_durumu(hesap.name, klasor.name, "sunucu")
     password = hesap.get_password("password", raise_exception=False)
     if not password:
-        return _hata_durumu(hesap.name, "parola")
+        return _hata_durumu(hesap.name, klasor.name, "parola")
     try:
         with posta_sunucusu.kutu(sunucu, s.email_id, password) as kutu:
-            _yenileri_isle(hesap, kutu)
+            _yenileri_isle(hesap, kutu, klasor)
     except GirisReddedildi:
-        return _hata_durumu(hesap.name, "parola")
+        return _hata_durumu(hesap.name, klasor.name, "parola")
     except SunucuyaUlasilamadi:
         # Kesinti geçicidir. Sonraki çekme kaldığı yerden sürer. Ekrandaki son eşitleme zamanı eski kalır.
         frappe.logger("sales_partner_core").warning("Posta sunucusuna ulaşılamadı. Hesap: %s", hesap.name)
         return
-    frappe.db.set_value(TABLO, hesap.name, "sp_son_esitleme", simdi(), update_modified=False)
-    frappe.db.commit()
+    _sonucu_yaz(hesap.name, klasor.name, {"sp_son_esitleme": simdi()})
 
 
-def _yenileri_isle(hesap, kutu) -> None:
-    klasor = frappe.db.get_value(KLASOR_TABLOSU, {"parent": hesap.name, "parenttype": TABLO}, ["name", "uidvalidity", "uidnext"], as_dict=True)
-    if not klasor:
-        return
-
+def _yenileri_isle(hesap, kutu, klasor) -> None:
     def yeri_yaz(siradaki: int) -> None:
         degerler = {"uidvalidity": str(kutu.gecerlilik), "uidnext": str(siradaki)}
         frappe.db.set_value(KLASOR_TABLOSU, klasor.name, degerler, update_modified=False)
@@ -399,7 +474,8 @@ def _yenileri_isle(hesap, kutu) -> None:
         # Sunucu e-postaları yeniden numaralandırdı. Eski numaralar geçersizdir. Eski e-postalar okunmaz, buradan sürülür.
         return yeri_yaz(kutu.siradaki)
     for numara in kutu.yeniler(int(klasor.uidnext), CEKME_SINIRI):
-        if not _birini_isle(hesap, kutu, numara):
+        # Kullanıcı kutuyu okuma sürerken kaldırabilir. Kaldırılan kutudan bir e-posta daha okunmaz.
+        if not _hala_bagli(hesap.name, klasor.name) or not _birini_isle(hesap, kutu, numara):
             return
         yeri_yaz(numara + 1)
 
@@ -415,7 +491,7 @@ def _birini_isle(hesap, kutu, numara: int) -> bool:
         if baslik and _ilgili(hesap, baslik, numara):
             ham = kutu.ileti(numara)
             if ham:
-                posta = InboundMail(ham, hesap, str(numara))
+                posta = _posta(ham, hesap, numara)
                 if len(ham) >= posta_sunucusu.ILETI_SINIRI:
                     # E-postanın sonu okunmadı. Yarım ek saklanmaz.
                     posta.attachments = []
@@ -425,10 +501,14 @@ def _birini_isle(hesap, kutu, numara: int) -> bool:
         raise
     except SentEmailInInboxError:
         _geri_al()
-    except GECICI_HATALAR:
+    except JobTimeoutException:
+        # E-posta bozuk değildir, işin süresi doldu. Numara ilerlemez.
         frappe.db.rollback()
-        return False
+        raise
     except Exception as hata:  # noqa: BLE001 - bozuk bir e-posta kutuyu durdurmamalıdır
+        if gelen_eposta.gecici_mi(hata):
+            frappe.db.rollback()
+            return False
         _geri_al()
         # E-postanın içeriği, göndereni ve hatanın izi yazılmaz.
         ayrinti = f"Hesap: {hesap.name}\nE-posta numarası: {numara}\nHata türü: {type(hata).__name__}"
@@ -449,14 +529,20 @@ def _makine_epostasi(ileti) -> bool:
     return str(ileti.get("Return-Path") or "").strip() == "<>" or otomatik not in ("no", "auto-replied")
 
 
+def _posta(ham: bytes, hesap, numara: int) -> InboundMail:
+    posta = InboundMail(ham, hesap, str(numara))
+    _gonderen_from_satirindan(posta)
+    return posta
+
+
 def _ilgili(hesap, baslik: bytes, numara: int) -> bool:
     """E-posta kutunun kapsamındaki bir kaydın mı? Kural `Communication` kancasındaki kuralla aynı işlevdir."""
     ileti = email.message_from_bytes(baslik)
-    gonderen, yanit = str(ileti.get("X-Original-From") or ileti.get("From") or ""), ileti.get("Reply-To")
-    # Frappe göndereni okuyamazsa e-postanın tamamını hata kaydına yazar. Bu yüzden önce burada bakılır.
-    if "@" not in gonderen or (yanit and "@" not in str(yanit)) or _makine_epostasi(ileti):
+    # Frappe göndereni okuyamazsa e-postanın tamamını hata kaydına yazar. Frappe üç satıra da bakar.
+    satirlar = [str(ileti.get("From") or ""), *(str(ileti.get(ad) or "@") for ad in ("X-Original-From", "Reply-To"))]
+    if any("@" not in satir for satir in satirlar) or _makine_epostasi(ileti):
         return False
-    posta = InboundMail(baslik, hesap, str(numara))
+    posta = _posta(baslik, hesap, numara)
     kayit = posta.reference_document()
     belge = frappe.get_doc(
         {

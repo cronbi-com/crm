@@ -3090,7 +3090,7 @@ export interface paths {
     put?: never;
     /**
      * Gitmeyen e-postayı yeniden gönderir.
-     * @description Aynı e-postayı yeniden gönderim sırasına koyar. E-posta zaten sıradaysa ya da gittiyse yeni e-posta üretmez, son durumu döner. Gitmiş olabilecek e-posta 409 `yeniden-gonderilemez` alır. Teklif bu arada değiştiyse 409 `teklif-degisti` döner.
+     * @description Aynı e-postayı yeniden gönderim sırasına koyar. E-posta zaten sıradaysa ya da gittiyse yeni e-posta üretmez, son durumu döner. Gitmiş olabilecek e-posta 409 `yeniden-gonderilemez` alır. Teklif bu arada değiştiyse 409 `teklif-degisti` döner. Destek yanıtında dosyalar da yeniden gider. Kapalı talebin yanıtı 409 `talep-kapali` alır.
      */
     post: operations['crmEpostaYenidenGonder'];
     delete?: never;
@@ -4384,6 +4384,8 @@ export interface components {
       proje: components['schemas']['Proje'];
       /** @description Projenin ekranda yazan adı. Örnek "Segika". Seçmelidir. Gelmezse ya da boşsa ön yüz projenin kodunu yazar. */
       proje_adi?: string;
+      /** @description Kullanıcı yapay zekâ ayarını açabilir mi? Seçmelidir. Gelmezse frontend ayar ucuna sorar. Menü bu alana göre çizilir. Yetkiyi yine ayar uçları denetler. */
+      sistem_yoneticisi?: boolean;
       /**
        * @description Frappe CSRF belirteci. Ön yüz bunu yalnız bellekte tutar.
        *     Veri değiştiren isteklerde `X-Frappe-CSRF-Token` başlığıyla gönderir.
@@ -8766,11 +8768,11 @@ export interface components {
        * @description Seçilen kayıtların türü.
        * @enum {string}
        */
-      kayit_turu: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev';
+      kayit_turu: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev' | 'talep';
       islem: components['schemas']['CrmTopluIslemAdi'];
       /** @description İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı, `gun` günü ister. `tamamla` değer istemez. */
       degerler: {
-        /** @description Yeni sorumlunun kodu. Yalnız yönetim ekibi gönderir. */
+        /** @description Yeni sorumlunun kodu. Adayda yalnız yönetim ekibi gönderir. Talepte kod, talep listesinin `sorumlular` alanındaki kodlardan biridir. */
         sahip_kodu?: string;
         grup?: components['schemas']['CrmDurumGrubuKodu'];
         /** @description Gruptaki durumun kodu. Randevu durumu topluca seçilmez. */
@@ -8792,7 +8794,7 @@ export interface components {
       }[];
       /** @description Listenin süzgeci. Boş nesne listedeki bütün kayıtları seçer. */
       suzgec?: {
-        /** @description Adayın genel durumu ya da görevin durumu. */
+        /** @description Adayın ya da talebin genel durumu, ya da görevin durumu. */
         durum?: string;
         /** @description Adayın yoldaki adımı. */
         adim?: string;
@@ -8800,12 +8802,16 @@ export interface components {
         ara?: string;
         /** @description Koşullu filtre. Biçimi liste isteğindeki `kosul` ile aynıdır. */
         kosul?: string;
+        /** @description Yalnız talepte. Değerler talep listesinin `kapsam` değerleridir. */
+        kapsam?: string;
+        /** @description Yalnız talepte. Talebin önceliği. */
+        oncelik?: string;
       };
       /** @description Kullanıcının listede gördüğü kayıt sayısı. */
       beklenen_sayi?: number;
     };
     /**
-     * @description Toplu iş. `devret` kaydın satış temsilcisini, `durum` adayın durumunu, `asama` fırsatın aşamasını, `gun` görevin gününü değiştirir. `tamamla` görevi bitirir. Görevin sorumlusu, bağlı olduğu kaydın temsilcisidir. Bu yüzden görevde `devret` o kaydı yeni temsilciye geçirir.
+     * @description Toplu iş. `devret` kaydın satış temsilcisini, `durum` adayın durumunu, `asama` fırsatın aşamasını, `gun` görevin gününü değiştirir. `tamamla` görevi bitirir. Görevin sorumlusu, bağlı olduğu kaydın temsilcisidir. Bu yüzden görevde `devret` o kaydı yeni temsilciye geçirir. Destek talebinde `devret` talebin sorumlusunu değiştirir.
      * @enum {string}
      */
     CrmTopluIslemAdi: 'devret' | 'durum' | 'asama' | 'gun' | 'tamamla';
@@ -8817,7 +8823,7 @@ export interface components {
        * @description Kayıtların türü.
        * @enum {string}
        */
-      kayit_turu: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev';
+      kayit_turu: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev' | 'talep';
       islem: components['schemas']['CrmTopluIslemAdi'];
       /** @description Yeni sorumlunun, durumun ya da aşamanın adı. Görevde yeni günün metni. */
       hedef: string;
@@ -9369,10 +9375,14 @@ export interface components {
       ozet: components['schemas']['CrmTalepOzeti'];
       /** @description Durumlar ve sayıları. */
       durumlar: components['schemas']['CrmTalepDurumSutunu'][];
+      /** @description Taleplerin topluca atanabildiği kişiler. Kullanıcının atama yetkisi yoksa liste boştur. */
+      sorumlular: components['schemas']['CrmSecenek'][];
       sayfalama?: components['schemas']['CrmSayfalama'];
     };
     /** @description Talebin yazışma akışındaki bir satır. */
     CrmTalepMesaji: {
+      /** @description Müşteriye yazılan yanıtın e-postasının gerçek sonucu. Yanıt gönderim sırasındaysa `kuyrukta` yazar. Müşterinin mesajında, iç notta, olayda ve e-postası olmayan eski yanıtta `null` olur. */
+      gonderim: components['schemas']['CrmEpostaGonderimi'] | null;
       /** @description Satırın kodu. */
       kod: string;
       /**
@@ -16048,7 +16058,7 @@ export interface operations {
         kapsam?: 'hepsi' | 'benim' | 'atanmamis';
         /** @description Yalnız bu öncelikteki talepler. */
         oncelik?: components['schemas']['CrmTalepOnceligi'];
-        /** @description Konuda, müşteri adında ve kodda aranan metin. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
+        /** @description Konuda, müşterinin adında, e-postasında ve telefonunda, bir de kodda aranan metin. Telefonda boşluk, ayraç, baştaki sıfır ve ülke kodu farkı önemsizdir. Büyük ve küçük harf Türkçe kurala göre eşlenir. Metin alanın içinde geçiyorsa kayıt gelir. */
         ara?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. Verilmezse liste sayfalanmaz ve bütün kayıtlar gelir. Verilirse listede yalnız o sayfanın kayıtları gelir ve yanıta `sayfalama` eklenir. Son sayfadan büyük sayfa boş liste döner. */
         sayfa?: components['parameters']['CrmSayfa'];

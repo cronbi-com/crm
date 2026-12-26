@@ -5,9 +5,17 @@
  * Adresi `ulasmayan` ile başlayan müşterinin e-postası geri döner. Böylece hata ekranı da denenir.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { adayGruplari, crmDeposu, denetimYaz, kayitBul, sonrakiSurum, yazanBaglami } from './crm';
-import { aliciBul, HAZIR_DEGIL, hazirMi } from './crmEposta';
-import { gittiMi, gonderimYaniti } from './crmEpostaSonucu';
+import {
+  adayGruplari,
+  crmDeposu,
+  denetimYaz,
+  gorunenTalep,
+  kayitBul,
+  sonrakiSurum,
+  yazanBaglami,
+} from './crm';
+import { ADRES_YOK, aliciBul, HAZIR_DEGIL, hazirMi } from './crmEposta';
+import { gittiMi, gonderimYaniti, TALEP_KAPALI } from './crmEpostaSonucu';
 import type { EpostaGonderimKaydi } from './crmEpostaVeri';
 import { API, baglamAl, hata, HATALAR, yanit, type Baglam } from './yardimci';
 
@@ -57,10 +65,19 @@ export function sonuclariIsle(simdi = Date.now()): void {
 function gorunenGonderim(b: Baglam, kod: string): EpostaGonderimKaydi | null {
   const g = crmDeposu().eposta.gonderimler.find((x) => x.kod === kod);
   if (!g?.kayit_turu) return null;
+  // Destek yanıtında talebin görme kuralı geçerlidir.
+  if (g.kayit_turu === 'talep') return gorunenTalep(b, g.kayit_kodu ?? '') ? g : null;
   const alici = aliciBul(b, g.kayit_turu, g.kayit_kodu);
   // Adresi sonradan silinen müşterinin gönderimi yine okunur.
   return alici.tamam || alici.yanit.status === 409 ? g : null;
 }
+
+const talebi = (g: EpostaGonderimKaydi) =>
+  g.kayit_turu === 'talep' ? crmDeposu().talepler.find((t) => t.kod === g.kayit_kodu) : undefined;
+
+/** Gönderimin yanıtı. Kapalı talebin yanıtı yeniden gönderilmez. */
+export const gonderimSonucu = (g: EpostaGonderimKaydi) =>
+  gonderimYaniti(g, crmDeposu().eposta, talebi(g)?.durum === 'kapali');
 
 /** Teklifin müşteriye yazılan değerleri. Teklif değişirse eski belge yeniden gönderilmez. */
 export function teklifIzi(kod: string | null): string | undefined {
@@ -78,7 +95,7 @@ export const crmEpostaGonderimIsleyicileri: HttpHandler[] = [
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
     const g = gorunenGonderim(b, String(params.kod));
-    return g ? yanit(gonderimYaniti(g, crmDeposu().eposta)) : HATALAR.kayitYok();
+    return g ? yanit(gonderimSonucu(g)) : HATALAR.kayitYok();
   }),
 
   http.post(`${API}/crm/eposta/gonderimler/:kod/yeniden-gonder`, ({ params }) => {
@@ -88,8 +105,12 @@ export const crmEpostaGonderimIsleyicileri: HttpHandler[] = [
     if (!g?.kayit_turu || !g.kayit_kodu) return HATALAR.kayitYok();
     const depo = crmDeposu();
     // Sıradaki ya da giden e-posta için ikinci e-posta üretilmez.
-    if (g.durum !== 'hata') return yanit(gonderimYaniti(g, depo.eposta));
-    const onceki = gonderimYaniti(g, depo.eposta);
+    if (g.durum !== 'hata') return yanit(gonderimSonucu(g));
+    const talep = talebi(g);
+    if (talep?.durum === 'kapali') {
+      return hata(409, 'talep-kapali', `Bu talep kapalı. ${TALEP_KAPALI}`);
+    }
+    const onceki = gonderimSonucu(g);
     if (!onceki.yeniden_gonderilebilir) {
       return hata(
         409,
@@ -105,18 +126,27 @@ export const crmEpostaGonderimIsleyicileri: HttpHandler[] = [
       return hata(409, 'teklif-degisti', 'Teklif değişti. Yeni bir e-posta hazırlayın.');
     }
     if (!hazirMi(depo.eposta)) return HAZIR_DEGIL();
+    const siraya = (adres: string) =>
+      Object.assign(g, {
+        durum: 'kuyrukta',
+        neden: undefined,
+        an: Date.now(),
+        alici_adresi: adres,
+      });
+    if (talep) {
+      if (!talep.musteri_eposta) return ADRES_YOK();
+      siraya(talep.musteri_eposta);
+      const ne = `“${talep.konu}” adlı destek talebine yazdığı yanıtı yeniden gönderim sırasına aldı.`;
+      denetimYaz(b, 'eposta', ne, { kod: talep.kod, ad: talep.konu });
+      return yanit(gonderimSonucu(g));
+    }
     const alici = aliciBul(b, g.kayit_turu, g.kayit_kodu);
     if (!alici.tamam) return alici.yanit;
-    Object.assign(g, {
-      durum: 'kuyrukta',
-      neden: undefined,
-      an: Date.now(),
-      alici_adresi: alici.deger.adres,
-    });
+    siraya(alici.deger.adres);
     const ad = kayitBul(g.kayit_turu, g.kayit_kodu)?.ad ?? g.kayit_kodu;
     const cumle = `“${ad}” kaydına giden e-postayı yeniden gönderim sırasına aldı.`;
     denetimYaz(b, 'eposta', cumle, { kod: g.kayit_kodu, ad });
-    return yanit(gonderimYaniti(g, depo.eposta));
+    return yanit(gonderimSonucu(g));
   }),
 ];
 

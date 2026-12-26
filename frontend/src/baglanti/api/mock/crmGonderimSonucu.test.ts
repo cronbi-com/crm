@@ -103,6 +103,53 @@ describe('CRM örnek API: gönderimin gerçek sonucu', () => {
     expect(await hataKodu(oku(kod))).toMatch(/^404/);
   });
 
+  it('destek yanıtının sonucunu akışta yazar, gitmeyeni bir kez yeniden gönderir', async () => {
+    ornekRolSec('ortak');
+    const talep = crmDeposu().talepler.find((t) => t.kod === 'TLP-0001');
+    if (!talep) throw new Error('örnek talep yok');
+    talep.musteri_eposta = 'ulasmayan@ornek.test';
+    const akis = async () =>
+      (await api.GET('/crm/destek/talepler/{kod}', yol('TLP-0001'))).data?.akis ?? [];
+    const yazilan = (
+      await api.POST('/crm/destek/talepler/{kod}/yanitlar', {
+        ...yol('TLP-0001'),
+        body: { tur: 'yanit', metin: 'Sorunu çözdük.' },
+      })
+    ).data;
+    const satir = yazilan?.akis.find((m) => m.metin === 'Sorunu çözdük.');
+    expect(satir?.gonderim).toMatchObject({ durum: 'kuyrukta', bekliyor: true });
+    expect(yazilan?.akis.filter((m) => m.gonderim)).toHaveLength(1);
+    const kod = satir?.gonderim?.kod ?? '';
+    bekle();
+    const gitmeyen = (await akis()).find((m) => m.gonderim)?.gonderim;
+    expect(gitmeyen).toMatchObject({ durum: 'hata', yeniden_gonderilebilir: true });
+    expect(gitmeyen?.sonraki_adim).toMatch(/^Müşteriyi arayın/);
+
+    // Kapalı talebin yanıtı gitmez. Ekran önce talebi açmayı söyler.
+    talep.durum = 'kapali';
+    expect((await oku(kod))?.yeniden_gonderilebilir).toBe(false);
+    expect(await hataKodu(yeniden(kod))).toBe('409 talep-kapali');
+    talep.durum = 'yanitlandi';
+    ornekRolSec('muhasebe');
+    expect(await hataKodu(yeniden(kod))).toMatch(/^403/);
+    ornekRolSec('ag-lideri');
+    expect(await hataKodu(oku(kod))).toMatch(/^404/);
+    expect(await hataKodu(yeniden(kod))).toMatch(/^404/);
+
+    ornekRolSec('ortak');
+    talep.musteri_eposta = 'yeni@ornek.test';
+    const ikisi = await Promise.all([yeniden(kod), yeniden(kod)]);
+    expect(ikisi.map((x) => x.data?.durum)).toEqual(['kuyrukta', 'kuyrukta']);
+    expect(ikisi[0].data?.alici_adresi).toBe('yeni@ornek.test');
+    const yazilanlar = crmDeposu().denetim.filter((d) =>
+      d.cumle.includes('yeniden gönderim sırasına'),
+    );
+    expect(yazilanlar).toHaveLength(1);
+    expect(crmDeposu().eposta.gonderimler).toHaveLength(1);
+    bekle();
+    expect((await akis()).find((m) => m.gonderim)?.gonderim?.durum).toBe('gonderildi');
+  });
+
   it('yalnız bu e-postaya özel imzayı yazar, kayıtlı imzayı değiştirmez', async () => {
     const onizle = (metinler: Record<string, string>) =>
       api.POST('/crm/eposta/onizle', {

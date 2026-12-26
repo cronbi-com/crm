@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
@@ -232,13 +233,13 @@ function Aylar({ model }: { model: OrtakSayfasiModeli }) {
             ))}
           </ul>
           {model.dahaFazlaAyVar ? (
-            <div className={stiller.eylemler}>
+            <EylemSatiri>
               <IkincilDugme onClick={model.aylariDegistir}>
                 {model.butunAylar
                   ? t('yonetim-ortaklar:ayrinti.sonAylariGorun')
                   : t('yonetim-ortaklar:ayrinti.butunAylariGorun')}
               </IkincilDugme>
-            </div>
+            </EylemSatiri>
           ) : null}
         </>
       )}

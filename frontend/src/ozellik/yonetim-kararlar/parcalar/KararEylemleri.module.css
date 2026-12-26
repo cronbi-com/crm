@@ -16,13 +16,6 @@
   font-weight: var(--sp-agirlik-orta);
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
-}
-
 .baglanti {
   display: inline-flex;
   align-items: center;

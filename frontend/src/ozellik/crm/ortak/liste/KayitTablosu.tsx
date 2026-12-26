@@ -26,9 +26,15 @@ const TURLER: Record<AlanTuru, SutunTuru> = {
 const UZUN_ALANLAR = new Set(['ihtiyac', 'konu', 'baslik']);
 /**
  * Kendi genişliği olan alanlar, `rem` olarak. Çözüm süresi tam cümledir, dar kalırsa beş satıra bölünürdü.
- * Öncelik tek kısa sözdür. İki değer birlikte, 1440 pikselde çözüm süresinin kesilmesini önler.
+ * Öncelik tek kısa sözdür. Kişi adı iki kelimedir ve kelime arasından sarılır.
+ * Değerler birlikte, 1440 pikselde seçim kutusu varken de çözüm süresinin kesilmesini önler.
  */
-const ALAN_GENISLIGI: Partial<Record<string, number>> = { sla_durumu: 14, oncelik: 8 };
+const ALAN_GENISLIGI: Partial<Record<string, number>> = {
+  sla_durumu: 14,
+  oncelik: 8,
+  musteri_adi: 9,
+  sorumlu_adi: 9,
+};
 
 /**
  * Telefon ve e-posta sütunu tıklanınca arama ya da yeni e-posta açılır.

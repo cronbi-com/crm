@@ -4,6 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { AiBaslikSatiri } from '@/katalog/AiDugmesi';
 import { UCLU_EYLEMLER } from '@/katalog/ai';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { tarihGunu } from '@/uygulama/bicim';
@@ -80,7 +81,7 @@ export function TalepKarti({ talep, isleSec }: TalepKartiOzellikleri) {
         </p>
 
         {talep.secenekler.length > 0 ? (
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             {talep.secenekler.includes('onayla') ? (
               <IkincilDugme
                 aria-describedby={baslikKimligi}
@@ -97,7 +98,7 @@ export function TalepKarti({ talep, isleSec }: TalepKartiOzellikleri) {
                 {t('yonetim-odemeler:telefon.kart.bekletin')}
               </IkincilDugme>
             ) : null}
-          </div>
+          </EylemSatiri>
         ) : null}
       </Card>
     </article>

@@ -61,6 +61,7 @@ export function oturumaCevir(govde: unknown): OkunanOturum {
   const ortakAdi: unknown = govde.ortak_adi;
   const proje: unknown = govde.proje;
   const projeAdi: unknown = govde.proje_adi;
+  const sistemYoneticisi: unknown = govde.sistem_yoneticisi;
   const csrf: unknown = govde.csrf_belirteci;
   if (typeof ad !== 'string' || typeof eposta !== 'string') throw gecersizYanit();
   if (!Array.isArray(roller) || roller.length === 0 || !roller.every(rolMu)) throw gecersizYanit();
@@ -81,6 +82,7 @@ export function oturumaCevir(govde: unknown): OkunanOturum {
       ...(typeof ortakAdi === 'string' && ortakAdi.trim() ? { ortakAdi: ortakAdi.trim() } : {}),
       proje,
       ...(okunanAd === null ? {} : { projeAdi: okunanAd }),
+      ...(typeof sistemYoneticisi === 'boolean' ? { sistemYoneticisi } : {}),
     },
     csrf: typeof csrf === 'string' && csrf !== '' ? csrf : null,
   };

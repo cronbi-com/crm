@@ -1,8 +1,6 @@
 import {
-  AlertOutlined,
   ApartmentOutlined,
   ApiOutlined,
-  AppstoreOutlined,
   AuditOutlined,
   BankOutlined,
   BellOutlined,
@@ -14,29 +12,22 @@ import {
   CreditCardOutlined,
   ExperimentOutlined,
   FileDoneOutlined,
-  FileProtectOutlined,
   FundProjectionScreenOutlined,
   FileTextOutlined,
-  FormOutlined,
-  HistoryOutlined,
   CarryOutOutlined,
   DashboardOutlined,
   LineChartOutlined,
-  MailOutlined,
   MessageOutlined,
   SearchOutlined,
   LinkOutlined,
   QuestionCircleOutlined,
   ScheduleOutlined,
+  SettingOutlined,
   ShopOutlined,
-  SolutionOutlined,
   RobotOutlined,
-  SafetyCertificateOutlined,
   TeamOutlined,
-  ThunderboltOutlined,
   UserAddOutlined,
   UserOutlined,
-  UserSwitchOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
 import type { ReactNode } from 'react';
@@ -62,20 +53,10 @@ export const MENU_IKONLARI: Record<string, ReactNode> = {
   'crm-bildirimler': <BellOutlined aria-hidden />,
   'crm-destek': <CustomerServiceOutlined aria-hidden />,
   'crm-destek-rapor': <FileDoneOutlined aria-hidden />,
-  'crm-destek-hazir-yanitlar': <MessageOutlined aria-hidden />,
   'crm-raporlar': <LineChartOutlined aria-hidden />,
   'crm-ara': <SearchOutlined aria-hidden />,
-  'crm-eposta-ayarlari': <MailOutlined aria-hidden />,
-  'crm-teklif-kosullari': <FileProtectOutlined aria-hidden />,
-  'crm-otomatik-kurallar': <AlertOutlined aria-hidden />,
-  'crm-yardim-kisileri': <SolutionOutlined aria-hidden />,
-  'crm-ozel-alanlar': <FormOutlined aria-hidden />,
-  'crm-urunler': <AppstoreOutlined aria-hidden />,
-  'crm-kullanicilar': <UserSwitchOutlined aria-hidden />,
-  'crm-denetim-kaydi': <HistoryOutlined aria-hidden />,
-  'crm-abonelik': <SafetyCertificateOutlined aria-hidden />,
+  'crm-ayarlar': <SettingOutlined aria-hidden />,
   'crm-baglantilar': <ApiOutlined aria-hidden />,
-  'crm-yapay-zeka': <ThunderboltOutlined aria-hidden />,
   'yonetim-kararlar': <CheckSquareOutlined aria-hidden />,
   'yonetim-ay-kapanisi': <CalendarOutlined aria-hidden />,
   'yonetim-odemeler': <BankOutlined aria-hidden />,
@@ -89,16 +70,6 @@ export const MENU_IKONLARI: Record<string, ReactNode> = {
   yardim: <QuestionCircleOutlined aria-hidden />,
   profil: <UserOutlined aria-hidden />,
 };
-
-/**
- * Bir menü bağlantısı yalnız kendi yolunda mı seçili görünür?
- * Başka bir menü yolu bu yolun altındaysa evet. Örneğin "/hakedis" yalnız kendinde seçilir.
- * Böylece "/hakedis/2026-11" sayfasında iki menü öğesi birden seçili görünmez.
- */
-export function tamEslesmeMi(yol: string, tumYollar: readonly string[]): boolean {
-  if (yol === '/') return true;
-  return tumYollar.some((diger) => diger !== yol && diger.startsWith(`${yol}/`));
-}
 
 /**
  * Açık sayfanın bağlı olduğu menü yolu. Ayrıntı sayfasında listenin yoludur.

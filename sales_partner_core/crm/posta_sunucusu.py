@@ -39,6 +39,10 @@ class SunucuyaUlasilamadi(Exception):
     """Sunucu bulunamadı, bağlantı kurulamadı ya da sunucu geçici olarak yanıt vermedi."""
 
 
+class IletiOkunamadi(Exception):
+    """Sunucu çalışıyor ama bu e-postayı vermiyor. Sonraki denemede de vermez, bu yüzden e-posta atlanır."""
+
+
 class GirisReddedildi(Exception):
     """Sunucu adresi ya da parolayı kabul etmedi."""
 
@@ -164,6 +168,11 @@ def baglan(sunucu: str):
         raise SunucuyaUlasilamadi from hata
 
 
+def _gecici(yanit) -> bool:
+    """Sunucu reddin geçici olduğunu söylüyor mu?"""
+    return any(kod in str(yanit).upper() for kod in GECICI_KODLAR)
+
+
 def _gir(imap, adres: str, password: str) -> None:
     """Giriş yapar. Değişkenin adı `password` olmalıdır: Frappe hata kaydında bu adı maskeler."""
     try:
@@ -175,7 +184,7 @@ def _gir(imap, adres: str, password: str) -> None:
     except imaplib.IMAP4.abort:
         raise SunucuyaUlasilamadi from None
     except imaplib.IMAP4.error as hata:
-        if any(kod in str(hata).upper() for kod in GECICI_KODLAR):
+        if _gecici(hata):
             raise SunucuyaUlasilamadi from None
         raise GirisReddedildi from None
     except UnicodeError:
@@ -227,7 +236,16 @@ class Kutu:
         return sorted(n for n in numaralar if n >= baslangic)[:sinir]
 
     def _oku(self, numara: int, bolum: str) -> bytes | None:
-        veri = self._sor(self._imap.uid, "FETCH", str(int(numara)), f"(BODY.PEEK[{bolum}]<0.{ILETI_SINIRI}>)")
+        """E-postanın bir bölümünü okur. Sunucunun reddi kopmadan ayrılır: kopmada kutu durur, retde e-posta atlanır."""
+        try:
+            tur, veri = self._imap.uid("FETCH", str(int(numara)), f"(BODY.PEEK[{bolum}]<0.{ILETI_SINIRI}>)")
+        except (OSError, imaplib.IMAP4.abort) as hata:
+            raise SunucuyaUlasilamadi from hata
+        except imaplib.IMAP4.error as hata:
+            # Sunucu isteği `BAD` yanıtıyla reddetti.
+            raise (SunucuyaUlasilamadi if _gecici(hata) else IletiOkunamadi) from None
+        if tur != "OK":
+            raise SunucuyaUlasilamadi if _gecici(veri) else IletiOkunamadi
         return next((p[1] for p in veri if isinstance(p, tuple) and isinstance(p[1], bytes)), None)
 
     def baslik(self, numara: int) -> bytes | None:

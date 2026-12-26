@@ -348,9 +348,3 @@
   background: transparent;
   border: 0;
 }
-
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}

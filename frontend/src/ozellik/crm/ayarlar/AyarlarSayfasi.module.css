@@ -1,0 +1,66 @@
+/* "Ayarlar" sayfası. Bütün değerler merkezi tokenlardan gelir. */
+.gruplar {
+  display: grid;
+  gap: var(--sp-bolum-arasi);
+  max-inline-size: 48rem;
+}
+
+.baslik {
+  margin: 0 0 var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-govde);
+  font-weight: 600;
+  color: var(--sp-renk-metin);
+}
+
+.liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+.liste > li + li {
+  box-shadow: inset 0 1px 0 var(--sp-renk-ayirici);
+}
+
+.satir {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  text-decoration: none;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+@media (hover: hover) {
+  .satir:hover {
+    background: var(--sp-renk-zemin);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+.metin {
+  display: grid;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.ad {
+  font-weight: 500;
+}
+
+.soru {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.ok {
+  flex: none;
+  color: var(--sp-renk-metin-ikincil);
+}

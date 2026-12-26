@@ -10,6 +10,7 @@ import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import stiller from '../ortak/crm.module.css';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { IslemDurumu } from '../ortak/GorevListesi';
+import { GonderimSonucu } from '../ortak/gonderim/GonderimSonucu';
 import { Bilgiler, Bolum } from '../ortak/parcalar';
 import type { TalepKarti } from './model';
 import type { TalepModeli } from './useTalep';
@@ -40,12 +41,13 @@ function Yazisma({ model }: { model: TalepModeli }) {
           shape: 'corner',
           header: <span className={stiller.balonUstu}>{satir.baslik}</span>,
           footer: (
-            <span className={stiller.balonAlti}>
+            <div className={stiller.balonAlti}>
               {satir.eklerCumlesi ? (
                 <span className={yanitStilleri.balonEkleri}>{satir.eklerCumlesi}</span>
               ) : null}
               {satir.zamanCumlesi}
-            </span>
+              {satir.gonderim ? <GonderimSonucu gonderim={satir.gonderim} gecmiste /> : null}
+            </div>
           ),
           classNames: {
             content:

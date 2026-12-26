@@ -335,12 +335,6 @@
   font-weight: var(--sp-agirlik-orta);
 }
 
-.dugmeler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
 .baglanti {
   display: inline-flex;
   align-items: center;

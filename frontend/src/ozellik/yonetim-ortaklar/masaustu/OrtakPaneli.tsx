@@ -15,6 +15,7 @@ import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi, type EtiketDurumu } from '@/katalog/DurumEtiketi';
 import { Grafik, type GrafikSecenegi } from '@/katalog/Grafik';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -282,13 +283,13 @@ function OzetSekmesi({
               }))}
             />
             {model.dahaFazlaAyVar ? (
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <IkincilDugme onClick={aylariDegistir}>
                   {model.butunAylar
                     ? t('yonetim-ortaklar:ayrinti.sonAylariGorun')
                     : t('yonetim-ortaklar:ayrinti.butunAylariGorun')}
                 </IkincilDugme>
-              </div>
+              </EylemSatiri>
             ) : null}
           </div>
         )}

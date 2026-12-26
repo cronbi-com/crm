@@ -1,6 +1,7 @@
 import { Modal } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import stiller from './TopluOnayPenceresi.module.css';
@@ -40,14 +41,14 @@ export function TopluOnayPenceresi({
       keyboard={!gonderiliyor}
       destroyOnHidden
       footer={
-        <div className={stiller.eylemler}>
-          <IkincilDugme onClick={vazgec} disabled={gonderiliyor}>
-            {t('yonetim-odemeler:onay.vazgec')}
-          </IkincilDugme>
+        <EylemSatiri>
           <AnaDugme onClick={onayla} loading={gonderiliyor} disabled={gonderiliyor}>
             {t('yonetim-odemeler:onay.onayla')}
           </AnaDugme>
-        </div>
+          <IkincilDugme onClick={vazgec} disabled={gonderiliyor}>
+            {t('yonetim-odemeler:onay.vazgec')}
+          </IkincilDugme>
+        </EylemSatiri>
       }
     >
       <div className={stiller.govde}>

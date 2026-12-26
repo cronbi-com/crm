@@ -135,7 +135,7 @@ export default function PanoGorunumu({
                 sonuc: tasima.sonuc,
                 hata: tasima.hata,
                 ipucu: t('crm:firsatlar.pano.surukle'),
-                dugme: t('crm:kart.asamaSecin'),
+                dugme: t('crm:kart.asama'),
                 ac: cekmece.ac,
               }
             : undefined

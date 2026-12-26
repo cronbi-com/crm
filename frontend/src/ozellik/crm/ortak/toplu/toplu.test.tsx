@@ -13,6 +13,7 @@ import { yonlendiriciIleCiz } from '@/test/cizim';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { ornekOturum } from '@/test/sahteOturum';
 import AdayListesi from '../../adaylar/AdayListesi';
+import TaleplerSayfasi from '../../destek/TaleplerSayfasi';
 import FirsatlarSayfasi from '../../firsatlar/FirsatlarSayfasi';
 import GorevlerSayfasi from '../../gorevler/GorevlerSayfasi';
 import KisiListesi from '../../kisiler/KisiListesi';
@@ -138,6 +139,41 @@ describe('toplu işlem', () => {
     expect(await screen.findByRole('region', { name: 'Toplu işlemin sonucu' })).toHaveTextContent(
       '1 fırsatın aşamasını değiştirdiniz.',
     );
+  });
+
+  const talepleriAc = (rol: 'sahip' | 'ortak') => {
+    matchMediaKur(1440);
+    ornekRolSec(rol);
+    return yonlendiriciIleCiz(<TaleplerSayfasi adresKimligi="crm-destek" />, {
+      oturum: ornekOturum(rol),
+      yol: '/crm/destek?gorunum=tablo',
+    });
+  };
+
+  it('taleplerin sorumlusunu birlikte değiştirir', async () => {
+    talepleriAc('sahip');
+    await kayitSec(2);
+    expect(screen.getByText('2 talep seçtiniz.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sorumlu seçin' }));
+    const pencere = await screen.findByRole('dialog', {
+      name: 'Taleplerin sorumlusunu değiştirin',
+    });
+    expect(within(pencere).getByText(/Bu işlem 2 talebi değiştirir/)).toBeInTheDocument();
+    const uygula = within(pencere).getByRole('button', {
+      name: '2 talebin sorumlusunu değiştirin',
+    });
+    expect(uygula).toBeDisabled();
+    await secenekSec('Yeni sorumlu', 'Seda Özdemir');
+    await userEvent.click(uygula);
+    expect(await screen.findByRole('region', { name: 'Toplu işlemin sonucu' })).toHaveTextContent(
+      /talebin sorumlusunu değiştirdiniz\. Yeni sorumlu: Seda Özdemir\./,
+    );
+  });
+
+  it('talep atayamayan kullanıcı seçim kutusu görmez', async () => {
+    talepleriAc('ortak');
+    await screen.findByRole('table');
+    expect(screen.queryByRole('checkbox', { name: /^Seçin: / })).toBeNull();
   });
 
   it.each([

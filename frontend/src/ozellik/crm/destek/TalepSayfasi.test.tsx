@@ -87,12 +87,43 @@ describe('Talep sayfası: yanıt ve iç not', () => {
     dosyaSec('kilavuz.txt', 'yanlis.txt');
     await kisi.click(screen.getByRole('button', { name: '“yanlis.txt” dosyasını çıkarın' }));
     await kisi.click(screen.getByRole('button', { name: 'Gönderin ve çözüldü yapın' }));
-    await screen.findByText('Yanıtı gönderdiniz. Talep çözüldü oldu.');
+    await screen.findByText(
+      'Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Çözüldü” oldu.',
+    );
     expect(olaylar().find((m) => m.metin === 'Kılavuz ektedir.')?.ekler).toEqual(['kilavuz.txt']);
     expect(crmDeposu().talepler.find((x) => x.kod === 'TLP-0001')?.durum).toBe('cozuldu');
     expect(await screen.findByText('Eklenen dosya: kilavuz.txt')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Metin/ })).toHaveValue('');
   });
+
+  it('yanıtın altında gönderimin gerçek sonucunu yazar, gitmeyeni yeniden gönderir', async () => {
+    const kisi = userEvent.setup();
+    const talep = crmDeposu().talepler.find((x) => x.kod === 'TLP-0001');
+    if (talep) talep.musteri_eposta = 'ulasmayan@ornek.test';
+    sayfa('TLP-0001');
+    await kisi.type(await screen.findByRole('textbox', { name: /Metin/ }), 'Merhaba.');
+    await kisi.click(screen.getByRole('button', { name: 'Müşteriye gönderin' }));
+    const yazisma = await screen.findByRole('log', { name: 'Talebin yazışması' });
+    expect(await within(yazisma).findByText('Gönderim sırasında')).toBeInTheDocument();
+    expect(within(yazisma).queryByText('Gönderildi')).toBeNull();
+    // Ekran sonucu kendisi sorar. Örnek sunucu bu adresi geri çevirir.
+    for (const g of crmDeposu().eposta.gonderimler) if (g.an !== undefined) g.an -= 60_000;
+    await within(yazisma).findByRole('button', { name: 'Yeniden gönderin' }, { timeout: 6_000 });
+    expect(within(yazisma).getByText(/^Müşteriyi arayın ve e-posta adresini/)).toBeInTheDocument();
+    if (talep) talep.musteri_eposta = 'yeni@ornek.test';
+    // Talep kapanırsa düğme kalkar, yeniden açılırsa geri gelir.
+    await kisi.click(screen.getByRole('button', { name: 'Talebi çözüldü yapın' }));
+    await kisi.click(await screen.findByRole('button', { name: 'Talebi kapatın' }));
+    expect(await within(yazisma).findByText(/^Önce talebi yeniden açın/)).toBeInTheDocument();
+    expect(within(yazisma).queryByRole('button', { name: 'Yeniden gönderin' })).toBeNull();
+    await kisi.click(screen.getByRole('button', { name: 'Talebi yeniden açın' }));
+    await kisi.dblClick(await within(yazisma).findByRole('button', { name: 'Yeniden gönderin' }));
+    expect(await within(yazisma).findByText('Gönderim sırasında')).toBeInTheDocument();
+    expect(crmDeposu().eposta.gonderimler).toHaveLength(1);
+    expect(
+      crmDeposu().denetim.filter((d) => d.cumle.includes('yeniden gönderim sırasına')),
+    ).toHaveLength(1);
+  }, 15_000);
 
   it('yanıt gitmezse metin ve dosya kalır, ikinci denemede dosya yeniden yüklenmez', async () => {
     const kisi = userEvent.setup();
@@ -112,7 +143,9 @@ describe('Talep sayfası: yanıt ve iç not', () => {
     expect(screen.getByRole('textbox', { name: /Metin/ })).toHaveValue('Merhaba.');
     // jsdom geçiş olayı üretmez. Bekleme simgesi bu yüzden düğmenin adında kalır.
     await kisi.click(await screen.findByRole('button', { name: /Müşteriye gönderin$/ }));
-    await screen.findByText('Yanıtı gönderdiniz. Talep yanıtlandı oldu.');
+    await screen.findByText(
+      'Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Yanıtlandı” oldu.',
+    );
     expect(crmDeposu().ekler.filter((e) => e.kayit_kodu === 'TLP-0001')).toHaveLength(1);
   });
 

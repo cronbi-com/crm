@@ -30,6 +30,7 @@ export const SAYFA_YUKLEYICILERI: Readonly<Record<string, SayfaYukleyici>> = {
   'crm-eposta-firsat': () => import('./eposta/EpostaSayfasi'),
   'crm-eposta-teklif': () => import('./eposta/EpostaSayfasi'),
   'crm-eposta-ayarlari': () => import('./eposta/EpostaAyarSayfasi'),
+  'crm-ayarlar': () => import('./ayarlar/AyarlarSayfasi'),
   'crm-teklif-kosullari': () => import('./ayarlar/TeklifKosullariSayfasi'),
   'crm-otomatik-kurallar': () => import('./ayarlar/OtomatikKurallarSayfasi'),
   'crm-yardim-kisileri': () => import('./ayarlar/YardimKisileriSayfasi'),

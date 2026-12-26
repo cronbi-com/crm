@@ -92,6 +92,10 @@
       "baslik": "Teklif e-postası",
       "soru": "Teklifi kime, nasıl gönderiyorum?"
     },
+    "crm-ayarlar": {
+      "baslik": "Ayarlar",
+      "soru": "Neyi ayarlamak istiyorsunuz?"
+    },
     "crm-eposta-ayarlari": {
       "baslik": "E-posta ayarları",
       "soru": "E-postalar hangi hesaptan gidiyor?"
@@ -1113,8 +1117,9 @@
   "kart": {
     "arayin": "Arayın",
     "eylemAdi": "{{eylem}}: {{ad}}",
-    "durumSecin": "Durum seçin",
-    "asamaSecin": "Aşama seçin",
+    "degistirAdi": "{{eylem}} seçin: {{ad}}",
+    "durum": "Durum",
+    "asama": "Aşama",
     "tasiyin": "Taşıyın",
     "durumBasligi": "{{ad}}: durumu değiştirin",
     "asamaBasligi": "{{ad}}: aşamayı değiştirin",
@@ -1956,7 +1961,7 @@
       "sekmeNot": "İç not",
       "notKaydet": "İç notu kaydedin",
       "yanitVeCoz": "Gönderin ve çözüldü yapın",
-      "yanitVeCozum": "Yanıtı gönderdiniz. Talep çözüldü oldu.",
+      "yanitVeCozum": "Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Çözüldü” oldu.",
       "yanitDosyalari": "Yanıtla gidecek dosyalar",
       "dosyaGirdisi": "Yanıta eklenecek dosya",
       "dosyaEkle": "Yanıta dosya ekleyin",
@@ -1984,7 +1989,7 @@
         "cozuldu": "Talep çözüldü ama daha kapanmadı. Müşteriye hâlâ yanıt yazabilirsiniz. Müşteri sorunun bittiğini söyleyince “Talebi kapatın” düğmesine basın.",
         "kapali": "Talep kapandı. Kapalı talebe yanıt yazılmaz. Yanıt yazacaksanız önce “Talebi yeniden açın” düğmesine basın."
       },
-      "yanitGitti": "Yanıtı gönderdiniz. Talep yanıtlandı oldu.",
+      "yanitGitti": "Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Yanıtlandı” oldu.",
       "notEklendi": "İç notu eklediniz.",
       "islemBasligi": "İşlemler",
       "oncelikEtiketi": "Talebin önceliği",
@@ -2018,9 +2023,9 @@
       "ozetBasligi": "Destek özeti",
       "acik": "{{sayi}} açık talep var.",
       "cozulen": "{{sayi}} talep çözüldü ya da kapandı.",
-      "ilkYanit": "İlk yanıt ortalama {{dakika}} dakikada yazıldı.",
+      "ilkYanit": "İlk yanıtın ortalama süresi {{sure}}.",
       "ilkYanitYok": "Henüz yanıtlanan talep yok.",
-      "cozum": "Talepler ortalama {{saat}} saatte çözüldü.",
+      "cozum": "Çözümün ortalama süresi {{sure}}.",
       "cozumYok": "Henüz çözülen talep yok.",
       "uyum": "Çözülen taleplerin {{oran}} kadarı süresinde çözüldü.",
       "kategoriBasligi": "Konuya göre talepler",
@@ -2408,7 +2413,8 @@
       "firsat": "{{sayi}} fırsat seçtiniz.",
       "kisi": "{{sayi}} kişi seçtiniz.",
       "kurum": "{{sayi}} kurum seçtiniz.",
-      "gorev": "{{sayi}} görev seçtiniz."
+      "gorev": "{{sayi}} görev seçtiniz.",
+      "talep": "{{sayi}} talep seçtiniz."
     },
     "secinCumlesi": "Kayıtların yanındaki kutuları işaretleyin.",
     "sinir": "Tek tek en çok {{sayi}} kayıt seçebilirsiniz.",
@@ -2417,7 +2423,8 @@
       "firsat": "Listedeki {{sayi}} fırsatın hepsini seçin",
       "kisi": "Listedeki {{sayi}} kişinin hepsini seçin",
       "kurum": "Listedeki {{sayi}} kurumun hepsini seçin",
-      "gorev": "Listedeki {{sayi}} görevin hepsini seçin"
+      "gorev": "Listedeki {{sayi}} görevin hepsini seçin",
+      "talep": "Listedeki {{sayi}} talebin hepsini seçin"
     },
     "birak": "Seçimi bırakın",
     "devret": "Devredin",
@@ -2425,7 +2432,9 @@
     "asama": "Aşama seçin",
     "gun": "Günü değiştirin",
     "tamamla": "Tamamlayın",
+    "sorumlu": "Sorumlu seçin",
     "temsilci": "Yeni temsilci",
+    "yeniSorumlu": "Yeni sorumlu",
     "grup": "Durum grubu",
     "yeniDurum": "Yeni durum",
     "yeniAsama": "Yeni aşama",
@@ -2436,7 +2445,8 @@
       "firsat": "Fırsatları devredin",
       "kisi": "Kişileri devredin",
       "kurum": "Kurumları devredin",
-      "gorev": "Görevleri devredin"
+      "gorev": "Görevleri devredin",
+      "talep": "Taleplerin sorumlusunu değiştirin"
     },
     "durumBaslik": "Adayların durumunu değiştirin",
     "asamaBaslik": "Fırsatların aşamasını değiştirin",
@@ -2448,7 +2458,8 @@
       "firsat": "Bu işlem {{sayi}} fırsatı değiştirir. İşlem tek düğmeyle geri alınmaz.",
       "kisi": "Bu işlem {{sayi}} kişiyi değiştirir. İşlem tek düğmeyle geri alınmaz.",
       "kurum": "Bu işlem {{sayi}} kurumu değiştirir. İşlem tek düğmeyle geri alınmaz.",
-      "gorev": "Bu işlem {{sayi}} görevi değiştirir. İşlem tek düğmeyle geri alınmaz."
+      "gorev": "Bu işlem {{sayi}} görevi değiştirir. İşlem tek düğmeyle geri alınmaz.",
+      "talep": "Bu işlem {{sayi}} talebi değiştirir. İşlem tek düğmeyle geri alınmaz."
     },
     "devirNotu": {
       "firsat": "Fırsatın kişisi ve kurumu da yeni temsilciye geçer. Eski temsilcinin başka açık fırsatında kullandığı kayıt yerinde kalır.",
@@ -2463,7 +2474,8 @@
         "firsat": "{{sayi}} fırsatı devredin",
         "kisi": "{{sayi}} kişiyi devredin",
         "kurum": "{{sayi}} kurumu devredin",
-        "gorev": "{{sayi}} görevi devredin"
+        "gorev": "{{sayi}} görevi devredin",
+        "talep": "{{sayi}} talebin sorumlusunu değiştirin"
       },
       "durum": "{{sayi}} adayın durumunu değiştirin",
       "asama": "{{sayi}} fırsatın aşamasını değiştirin",
@@ -2480,7 +2492,8 @@
         "firsat": "{{sayi}} fırsatı devrettiniz. Yeni temsilci: {{hedef}}.",
         "kisi": "{{sayi}} kişiyi devrettiniz. Yeni temsilci: {{hedef}}.",
         "kurum": "{{sayi}} kurumu devrettiniz. Yeni temsilci: {{hedef}}.",
-        "gorev": "{{sayi}} görevi devrettiniz. Yeni temsilci: {{hedef}}."
+        "gorev": "{{sayi}} görevi devrettiniz. Yeni temsilci: {{hedef}}.",
+        "talep": "{{sayi}} talebin sorumlusunu değiştirdiniz. Yeni sorumlu: {{hedef}}."
       },
       "durum": "{{sayi}} adayın durumunu değiştirdiniz. Yeni durum: {{hedef}}.",
       "asama": "{{sayi}} fırsatın aşamasını değiştirdiniz. Yeni aşama: {{hedef}}.",
@@ -2691,5 +2704,13 @@
     "teklif": "Teklif",
     "kazanildi": "Kazanıldı",
     "kaybedildi": "Kaybedildi"
+  },
+  "ayarlar": {
+    "geri": "Ayarlar",
+    "grup": {
+      "genel": "Genel ayarlar",
+      "iletisim": "E-posta ve destek",
+      "kullanicilar": "Kullanıcılar ve abonelik"
+    }
   }
 }

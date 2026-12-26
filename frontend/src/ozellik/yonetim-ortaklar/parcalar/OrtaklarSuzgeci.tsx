@@ -1,6 +1,7 @@
 import { Input } from 'antd';
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { HEPSI, type OrtaklarSayfasiModeli } from '../useOrtaklarSayfasi';
@@ -71,11 +72,11 @@ export function OrtaklarSuzgeci({ model }: { model: OrtaklarSayfasiModeli }) {
         </div>
       </form>
       {model.suzgecVar ? (
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <IkincilDugme onClick={model.suzgecleriTemizle}>
             {t('yonetim-ortaklar:liste.temizle')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       ) : null}
     </section>
   );

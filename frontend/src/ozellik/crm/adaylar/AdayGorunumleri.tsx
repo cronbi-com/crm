@@ -232,7 +232,7 @@ function PanoGorunumu({ model }: { model: AdayListesiModeli }) {
                 sonuc: tasima.sonuc,
                 hata: tasima.hata,
                 ipucu: t('crm:adaylar.pano.surukle'),
-                dugme: t('crm:kart.durumSecin'),
+                dugme: t('crm:kart.durum'),
                 ac: cekmece.ac,
               }
             : undefined
@@ -285,7 +285,7 @@ function BolunmusGorunum({ kartlar, uzak }: { kartlar: readonly AdayKarti[]; uza
               <AdayKartiGorunumu
                 key={kart.kod}
                 kart={kart}
-                degistir={cekmece.degisim(kart.kod, t('crm:kart.durumSecin'), izin.yazabilir)}
+                degistir={cekmece.degisim(kart.kod, t('crm:kart.durum'), izin.yazabilir)}
               />
             )}
           </KartListesi>

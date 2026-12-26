@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import type { BlokGorunumu } from '../../useKuralSurumu';
 import { ayarlariListele } from './ayarlariListele';
@@ -56,7 +57,7 @@ function SaltOkunurAyarlar({ blok }: { blok: BlokGorunumu }) {
   const kimlik = useId();
   return (
     <>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme
           aria-expanded={acik}
           aria-controls={kimlik}
@@ -72,7 +73,7 @@ function SaltOkunurAyarlar({ blok }: { blok: BlokGorunumu }) {
             ? t('yonetim-turler:blok.ayarlariGizleyin')
             : t('yonetim-turler:blok.ayarlariGorun')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       {acik ? (
         <AyarGorunumu
           kimlik={kimlik}
@@ -110,7 +111,7 @@ export function BlokListesi({
               {blok.aciklama}
             </p>
             {duzenlenebilir ? (
-              <div className={stiller.eylemler}>
+              <EylemSatiri>
                 <DuzenlemeDugmesi
                   odak={`${yer}:ayarla`}
                   kapali={islemde}
@@ -143,7 +144,7 @@ export function BlokListesi({
                 >
                   {t('yonetim-turler:blok.cikarin')}
                 </DuzenlemeDugmesi>
-              </div>
+              </EylemSatiri>
             ) : (
               <SaltOkunurAyarlar blok={blok} />
             )}

@@ -2,6 +2,7 @@ import { Drawer } from 'antd';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import stiller from './OnayCekmecesi.module.css';
@@ -52,14 +53,14 @@ export function OnayCekmecesi({
       }}
       classNames={{ body: stiller.govde, footer: stiller.alt }}
       footer={
-        <div className={stiller.dugmeler}>
-          <IkincilDugme onClick={vazgec} disabled={gonderiliyor}>
-            {t('yonetim-odemeler:telefon.cekmece.vazgec')}
-          </IkincilDugme>
+        <EylemSatiri>
           <AnaDugme onClick={onayla} loading={gonderiliyor} disabled={gonderiliyor}>
             {onayMetni}
           </AnaDugme>
-        </div>
+          <IkincilDugme onClick={vazgec} disabled={gonderiliyor}>
+            {t('yonetim-odemeler:telefon.cekmece.vazgec')}
+          </IkincilDugme>
+        </EylemSatiri>
       }
     >
       {children}

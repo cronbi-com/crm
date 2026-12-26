@@ -1,9 +1,8 @@
 /**
  * Yapay zekâ ayarlarının Model katmanı (sözleşme: `api/paths/yapay-zeka.yaml`).
  *
- * Ayar ekranını yalnız sistem yöneticisi açar. Oturum yanıtı bu bilgiyi taşımaz.
- * Bu yüzden menü ve ekran aynı sorguyu kullanır: `GET /yapay-zeka/ayarlar`. Sunucu 403 dönerse
- * menü öğesi görünmez ve ekran sunucunun cümlesini yazar.
+ * Ayar ekranını yalnız sistem yöneticisi açar. Menü bu bilgiyi oturum yanıtından okur.
+ * Ekran `GET /yapay-zeka/ayarlar` ucunu ister. Sunucu 403 dönerse ekran sunucunun cümlesini yazar.
  *
  * Yazma işlemleri düz işlevlerdir, `useMutation` değildir. Neden: TanStack Query yazma işleminin
  * girdisini önbellekte tutar. Anahtarın değeri hiçbir depoda kalmamalıdır. Değer yalnız isteğin
@@ -62,12 +61,16 @@ export function useYapayZekaAyarlari(etkin = true) {
 
 /**
  * Kullanıcı yapay zekâ ayarlarını yönetebiliyor mu? Menü bu bilgiyle öğeyi gösterir ya da gizler.
- * Cevabı sunucu verir: ayar ucu başarıyla dönerse kullanıcı sistem yöneticisidir.
+ * Cevap oturum yanıtındadır. Böylece her sayfada ayrı istek gitmez.
+ * Eski backend bu alanı göndermez. O zaman ayar ucu sorulur: başarıyla dönerse cevap evettir.
  * Cevap gelene kadar sonuç yanlıştır. Böylece menü izinsiz öğe göstermez.
  * Sunucu sonradan yetkiyi reddederse öğe gizlenir. Geçici ağ hatası öğeyi gizlemez.
  */
-export function useYapayZekaYonetimi(etkin: boolean): boolean {
+export function useYapayZekaYonetimi(oturum: { sistemYoneticisi?: boolean } | null): boolean {
+  const oturumdaki = oturum?.sistemYoneticisi;
+  const etkin = oturum !== null && oturumdaki === undefined;
   const sorgu = useYapayZekaAyarlari(etkin);
+  if (oturumdaki !== undefined) return oturumdaki;
   return etkin && sorgu.data !== undefined && !yetkiHatasiMi(sorgu.error);
 }
 

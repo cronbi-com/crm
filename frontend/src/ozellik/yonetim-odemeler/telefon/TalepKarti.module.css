@@ -110,14 +110,3 @@
   flex: none;
   margin-block-start: calc((var(--sp-satir-govde) * 1em - 1em) / 2);
 }
-
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-  padding-block-start: var(--sp-bosluk-b1);
-}
-
-.eylemler > * {
-  flex: 1 1 7rem;
-}
