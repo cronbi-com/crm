@@ -43,7 +43,8 @@ export type BugunModeli =
 
 const ANA_SUTUN: readonly BolumKimligi[] = ['once', 'isler'];
 
-export function useBugun(): BugunModeli {
+/** `ekBolumler`: satırı ekranda tutulan bölümler. Son işi biten bölüm sunucudan gelmese de kalır. */
+export function useBugun(ekBolumler: readonly BolumTanimi[] = []): BugunModeli {
   const sorgu = useBugunSorgusu();
   const veri = sorgu.data;
   // Hata yalnız gösterilecek veri yoksa çizilir. Arka plandaki yenileme hatası eldeki içeriği silmez.
@@ -52,8 +53,14 @@ export function useBugun(): BugunModeli {
       ? { durum: 'hata', tekrarDene: () => void sorgu.refetch() }
       : { durum: 'yukleniyor' };
   }
-  const anaSutun = veri.bolumler.filter((b) => ANA_SUTUN.includes(b.kimlik));
-  const yanSutun = veri.bolumler.filter((b) => !ANA_SUTUN.includes(b.kimlik));
+  const bolumler: BolumTanimi[] = [...veri.bolumler];
+  for (const ek of ekBolumler) {
+    if (!bolumler.some((b) => b.kimlik === ek.kimlik)) bolumler.push(ek);
+  }
+  const anaSutun = bolumler
+    .filter((b) => ANA_SUTUN.includes(b.kimlik))
+    .sort((x, y) => ANA_SUTUN.indexOf(x.kimlik) - ANA_SUTUN.indexOf(y.kimlik));
+  const yanSutun = bolumler.filter((b) => !ANA_SUTUN.includes(b.kimlik));
   return {
     durum: 'hazir',
     tarih: tarih(veri.tarih),

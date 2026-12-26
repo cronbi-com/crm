@@ -6214,6 +6214,10 @@ export interface components {
     };
     /** @description Bir kayda bağlı görev. */
     CrmGorev: {
+      /** @description Müşteriyle verilen randevu ertelenemez. O görevde bu alan yanlıştır. */
+      ertelenebilir: boolean;
+      /** @description Bağlı kaydın telefonu. Görev listesinde ve görev yazma yanıtında gelir. Kaydın numarası yoksa `null` olur. Kayıt sayfasındaki görevlerde bu alan gelmez. */
+      telefon?: string | null;
       /** @description Görevin sorumlusunun adı. Sorumlu, görevin bağlı olduğu kaydın satış temsilcisidir. */
       sorumlu_adi: string;
       /** @description Görev sorumlusunun bağlı takvimine yazıldıysa doğrudur. Sunucu görevi sorumlunun Google Takvim ya da Microsoft Takvim hesabına yazar. Sorumlunun bağlı takvimi yoksa yanlıştır. */

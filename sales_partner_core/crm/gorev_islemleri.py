@@ -137,3 +137,14 @@ def siradaki_onerilir(d: Depo, tur: str, kod: str) -> bool:
     if tur == "firsat":
         return bool(d.asama_haritasi[kayit["asama"]]["acik"])
     return True
+
+
+def telefonlu(d: Depo, satirlar: list[dict]) -> list[dict]:
+    """Görev satırlarına bağlı kaydın telefonunu yazar. Kullanıcı kaydı açmadan arar. Bütün satırlar tek okumayla dolar."""
+    from sales_partner_core.crm import bugun_telefon
+    from sales_partner_core.crm.ozet_sorgulari import Kapsam
+
+    numaralar = bugun_telefon.telefonlar(Kapsam(d), [(s["kayit_turu"], s["kayit_kodu"]) for s in satirlar])
+    for s in satirlar:
+        s["telefon"] = numaralar.get((s["kayit_turu"], s["kayit_kodu"]))
+    return satirlar

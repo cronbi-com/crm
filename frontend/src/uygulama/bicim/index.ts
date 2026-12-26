@@ -127,3 +127,12 @@ export function sayiyiOku(metin: string | undefined): string {
   if (yalin.includes(',')) return yalin.replace(/\./g, '').replace(',', '.');
   return /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(yalin) ? yalin.replace(/\./g, '') : yalin;
 }
+
+const TELEFON_BICIMI = /^\+?\d{7,15}$/;
+
+/** Telefondan `tel:` bağlantısı kurar. Biçim uymazsa bağlantı kurulmaz. */
+export function telefonBaglantisi(telefon: string | null | undefined): string | null {
+  if (!telefon) return null;
+  const sade = telefon.replace(/[\s().-]/g, '');
+  return TELEFON_BICIMI.test(sade) ? `tel:${sade}` : null;
+}

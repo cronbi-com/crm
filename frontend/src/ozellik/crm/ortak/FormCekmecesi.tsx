@@ -24,6 +24,9 @@ export interface FormCekmecesiOzellikleri {
   gonderEtiketi: string;
   /** Formu gönderir. Başarılı olursa çekmece kapanır. Hata olursa çekmece açık kalır. */
   gonder: (alanlar: FormVerisi) => Promise<unknown>;
+  /** Yanlışsa form ve gönder düğmesi çizilmez. Örneğin kullanıcı önce kaydı seçer. */
+  hazir?: boolean;
+  /** Formun üstündeki ek alan. Örneğin kaydı seçme kutusu. */
   children?: ReactNode;
 }
 
@@ -43,6 +46,8 @@ export function FormCekmecesi({
   baslangic,
   gonderEtiketi,
   gonder,
+  hazir = true,
+  children,
 }: FormCekmecesiOzellikleri) {
   const { t } = useTranslation();
   const genis = useYerlesim() === 'masaustu';
@@ -67,7 +72,8 @@ export function FormCekmecesi({
   }
 
   let govde: ReactNode;
-  if (sorgu.isPending) govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+  if (!hazir) govde = null;
+  else if (sorgu.isPending) govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
   else if (!sema) {
     govde = (
       <HataDurumu
@@ -107,7 +113,7 @@ export function FormCekmecesi({
       classNames={{ close: stiller.cekmeceKapat }}
       styles={genis ? undefined : altSayfaStilleri('icerik')}
       footer={
-        sema ? (
+        sema && hazir ? (
           <div className={stiller.cekmeceAlti}>
             {hata ? (
               <p className={stiller.hataSatiri} role="alert">
@@ -124,6 +130,7 @@ export function FormCekmecesi({
     >
       <div className={stiller.bolum}>
         {aciklama ? <p className={stiller.cumle}>{aciklama}</p> : null}
+        {children}
         {govde}
       </div>
     </Drawer>

@@ -20,7 +20,22 @@
     "hataAciklama": "Öteki bölümler çalışıyor. Bu bölümü tekrar deneyin."
   },
   "satir": {
-    "gunIcinde": "Gün içinde"
+    "gunIcinde": "Gün içinde",
+    "bitirin": "Görevi bitirin: {{ad}}",
+    "ara": "Arayın",
+    "araAdi": "Arayın: {{ad}}",
+    "yarina": "Yarına",
+    "yarinaAdi": "Yarına erteleyin: {{ad}}",
+    "haftaya": "Haftaya",
+    "haftayaAdi": "Haftaya erteleyin: {{ad}}",
+    "geriAl": "Geri alın",
+    "geriAlAdi": "Geri alın: {{ad}}",
+    "tamamlandi": "Görevi tamamladınız.",
+    "geriAlindi": "Görevi yeniden açtınız.",
+    "ertelendi": "Görevin yeni günü {{tarih}}.",
+    "takip": "Sıradaki takip görevini ekleyin",
+    "takipEklendi": "Takip görevini eklediniz.",
+    "islemHatasi": "İşlem tamamlanmadı. Bağlantınızı kontrol edin ve tekrar deneyin."
   },
   "bosGun": {
     "bolge": "Günün durumu"
@@ -54,5 +69,13 @@
       "kararlar": "Bekleyen kararlar"
     },
     "bolumHataAciklama": "Öteki bölümler çalışıyor. Bu bölümü tekrar deneyin."
+  },
+  "takip": {
+    "baslik": "Sıradaki takip görevi",
+    "aciklama": "Bu kayıtta açık görev kalmadı. Yeni görevi yazın ve gününü seçin.",
+    "kaydet": "Görevi ekleyin",
+    "kapat": "Kapatın",
+    "yukleniyor": "Form yükleniyor",
+    "hata": "Form yüklenemedi."
   }
 }

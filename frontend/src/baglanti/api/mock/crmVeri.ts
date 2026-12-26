@@ -65,7 +65,13 @@ export type KurumKaydi = Pick<Sema<'CrmKurum'>, 'kod' | 'ad' | 'sektor' | 'sehir
 };
 export type GorevKaydi = Omit<
   Sema<'CrmGorev'>,
-  'zaman' | 'kayit_adi' | 'sorumlu_adi' | 'takvimde' | 'takvim_cumlesi'
+  | 'zaman'
+  | 'kayit_adi'
+  | 'sorumlu_adi'
+  | 'takvimde'
+  | 'takvim_cumlesi'
+  | 'ertelenebilir'
+  | 'telefon'
 > & {
   /**
    * Görevin tamamlandığı gün. Açık görevde boştur. Sözleşmede yoktur, yanıtta dönmez.

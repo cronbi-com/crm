@@ -358,6 +358,9 @@ Satırın `kayit` alanı açıklanabilen kaydı gösterir. Frontend yapay zekâ 
 Backend alanı ancak `GET /aciklama/{nesne}/{kimlik}` ucu o kaydı o kullanıcıya açıklıyorsa doldurur.
 Açıklama sabit kurallarla üretilir. Yapay zekâ modeli kullanılmaz.
 
+Görev satırının `gorev` alanı görevin kodunu ve sürümünü taşır. Kullanıcı görevi satırdan bitirir ve erteler.
+Kullanıcı yazamıyorsa bu alan `null` olur. `telefon` alanı kaydın numarasıdır. Numara yoksa `null` olur.
+
 ### Sorgular
 
 - Sayılar ve toplamlar veritabanında hesaplanır. Sorgular `crm/ozet_sorgulari.py` dosyasındadır.
@@ -1485,7 +1488,7 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 
 #### Liste görünümleri
 
-- `PATCH /crm/gorevler/{kod}` gövdesi `{ grup, surum }` olabilir. Pano kartı bırakılınca ne olacağına sunucu karar verir.
+- `PATCH /crm/gorevler/{kod}` gövdesi `{ grup, surum }` olabilir. Kurallar aşağıdaki “Görevi yerinde değiştirme” bölümündedir.
 - Takvim ucu iki sorgu daha alır. `olay=gorev` yalnız açık görevleri verir. `kapsam=bagli` bağlı kayıtların işlerini de verir.
 - Bağlı takvimde her olay `ilgili_adi` alanında kurumun ya da kişinin adını taşır.
 - Zaman çizelgesi ucu `kayit_turu` sorgusu alır. Değer `aday` ya da `firsat` olur.
@@ -1992,6 +1995,27 @@ Backend önce kullanıcının görebildiği kayıtları seçer. Filtre yalnız b
 | `crm/liste_ozeti.py` | Filtre penceresinin sayılarını hesaplar. Frappe gerektirmez. |
 
 Testler `crm/test_liste_suzgeci.py`, `crm/test_liste_ozeti.py` ve `crm/test_liste_alanlari.py` dosyalarındadır.
+
+### Görevi yerinde değiştirme
+
+`PATCH /crm/gorevler/{kod}` isteği `surum` ile birlikte tek değişiklik taşır. Kurallar `crm/gorev_islemleri.py` dosyasındadır.
+
+| Alan | Ne olur? |
+|---|---|
+| `durum` | Görev biter ya da yeniden açılır. |
+| `ertele` | `yarin` görevi yarına, `haftaya` görevi 7 gün sonraya alır. Günü backend hesaplar. |
+| `alanlar` | Görevin adı, günü ve hatırlatması görev formuna göre değişir. |
+| `grup` | Pano kartı bir sütuna bırakılmıştır. |
+
+- “Bugün” sütunu görevin gününü bugün yapar. “Sonra” sütunu görevi yarına alır. Günü ileride olan görevin günü değişmez.
+- Açık görev “Gecikti” sütununa taşınmaz. Backend 409 `gun-gecmis` döner.
+- Gün değişince görevin saati korunur. Görev yeni gününde yeniden hatırlatılır.
+- Müşteriyle verilen randevunun günü görevden değişmez. Backend 409 `randevu-gunu` döner.
+- Tamamlanan görevin günü değişmez. Backend 409 `gorev-tamamlandi` döner.
+- Yanıttaki `siradaki_onerilir` alanı kayıtta açık görev kalmadığını söyler. Ekran o zaman takip görevi önerir.
+- Görev listesi ve yazma yanıtı kaydın telefonunu taşır. Numara yalnız görünen kayıttan okunur (`crm/bugun_telefon.py`).
+
+Testler `crm/test_gorev_islemleri.py` dosyasındadır.
 
 ### Pano sütunları
 

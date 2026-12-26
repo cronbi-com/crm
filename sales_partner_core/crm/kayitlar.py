@@ -721,7 +721,7 @@ def gorev_listesi(b: Baglam, durum: str | None) -> dict:
     acik = [zaman(d, g["bitis_tarihi"]) for g in d.gorevler if g["durum"] == "acik"]
     secilen = [g for g in d.gorevler if durum is None or g["durum"] == durum]
     return {
-        "gorevler": [gorev_satiri(d, g) for g in sorted(secilen, key=gorev_sirasi)],
+        "gorevler": gorev_islemleri.telefonlu(d, [gorev_satiri(d, g) for g in sorted(secilen, key=gorev_sirasi)]),
         "ozet": {
             "gecikti": acik.count("gecikti"),
             "bugun": acik.count("bugun"),
@@ -1400,7 +1400,7 @@ def gorev_ekle(b: Baglam, govde) -> dict:
     belge.insert(ignore_permissions=d.kisi_rehberi.ekip_kaydi(kayit["_sahip"]))
     denetim_yaz(b, "kayit-degisikligi", f"“{kayit['ad']}” kaydına görev ekledi.", kayit)
     d = Depo(b)
-    return gorev_satiri(d, next(g for g in d.gorevler if g["kod"] == belge.sp_kod))
+    return gorev_islemleri.telefonlu(d, [gorev_satiri(d, next(g for g in d.gorevler if g["kod"] == belge.sp_kod))])[0]
 
 
 def gorev_guncelle(b: Baglam, kod: str, govde) -> dict:
@@ -1425,7 +1425,7 @@ def gorev_guncelle(b: Baglam, kod: str, govde) -> dict:
     d = Depo(b)
     yeni = next(x for x in d.gorevler if x["kod"] == kod)
     return {
-        **gorev_satiri(d, yeni),
+        **gorev_islemleri.telefonlu(d, [gorev_satiri(d, yeni)])[0],
         "siradaki_onerilir": yeni["durum"] == "tamamlandi"
         and gorev_islemleri.siradaki_onerilir(d, yeni["kayit_turu"], yeni["kayit_kodu"]),
     }

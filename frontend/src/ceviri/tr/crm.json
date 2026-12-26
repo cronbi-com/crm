@@ -417,7 +417,7 @@
     "pano": {
       "etiket": "Görev panosu",
       "sayi": "Bu sütunda {{sayi}} görev var.",
-      "surukle": "Görevi tamamlamak için kartı “Tamamlandı” sütununa sürükleyip bırakabilirsiniz."
+      "surukle": "Kartı başka sütuna bırakınca görevin günü ya da durumu değişir."
     },
     "bolunmus": {
       "liste": "Görev listesi",
@@ -447,7 +447,34 @@
       "adimlar": "Görev hunisinin adımları",
       "bilgi": "Huni açık ve tamamlanan bütün görevleri sayar. Günü gelmeyen görev yalnız ilk adımda sayılır."
     },
-    "aciklama": "Görevi bitirince kutuyu işaretleyin."
+    "aciklama": "Görevi bitirince kutuyu işaretleyin. Yanlış işaretlediyseniz işareti kaldırın.",
+    "gunuDegisti": "Görevin yeni günü {{tarih}}.",
+    "duzenlendi": "Görevin bilgilerini kaydettiniz.",
+    "takipEklendi": "Takip görevini eklediniz.",
+    "eklendi": "“{{ad}}” kaydına görev eklediniz.",
+    "ara": "Arayın",
+    "araAdi": "Arayın: {{ad}}",
+    "yarina": "Yarına",
+    "yarinaAdi": "Yarına erteleyin: {{ad}}",
+    "haftaya": "Haftaya",
+    "haftayaAdi": "Haftaya erteleyin: {{ad}}",
+    "duzenleyin": "Düzenleyin",
+    "duzenleyinAdi": "Düzenleyin: {{ad}}",
+    "geriAl": "Geri alın",
+    "geriAlAdi": "Geri alın: {{ad}}",
+    "takip": "Sıradaki takip görevini ekleyin",
+    "form": {
+      "yeniDugme": "Yeni görev ekleyin",
+      "yeniBaslik": "Yeni görev",
+      "yeniAciklama": "Önce kaydı seçin. Sonra görevi yazın.",
+      "kayit": "Görev hangi kayda bağlı?",
+      "kayitAra": "Kaydın adını yazın",
+      "ekle": "Görevi ekleyin",
+      "duzenleBaslik": "Görevi düzenleyin",
+      "kaydet": "Görevi kaydedin",
+      "takipBaslik": "Sıradaki takip görevi",
+      "takipAciklama": "Bu kayıtta açık görev kalmadı. Yeni görevi yazın ve gününü seçin."
+    }
   },
   "notlar": {
     "baslik": "Notlar",

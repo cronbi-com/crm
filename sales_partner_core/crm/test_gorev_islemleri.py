@@ -49,6 +49,16 @@ class TestGorevGunu(GorevYardimcisi, OzetTesti):
         cumle = frappe.get_all("SP CRM Denetim", fields=["cumle"], order_by="creation desc, name desc", limit=1)[0].cumle
         self.assertIn("görevinin gününü 25 Kasım 2026 Çarşamba yaptı.", cumle)
 
+    def test_gorev_listesi_telefonu_tasir(self):
+        telefon = frappe.db.get_value("CRM Lead", {"sp_kod": self.gorev(ORTAK, GECIKEN)["kayit_kodu"]}, "mobile_no")
+        self.assertTrue(telefon)
+        for yol, sorgu in (("crm/gorevler", {}), ("crm/gorevler", {"sayfa": "1", "sayfa_boyutu": "50"})):
+            _, govde, _ = sinama.cagir("GET", yol, sorgu=sorgu)
+            satir = next(g for g in govde["gorevler"] if g["kod"] == GECIKEN)
+            self.assertEqual([satir["telefon"], satir["ertelenebilir"]], [telefon, True])
+        _, yeni = self.degistir(ORTAK, GECIKEN, ertele="yarin")
+        self.assertEqual(yeni["telefon"], telefon)
+
     def test_erteleme_saati_korur(self):
         frappe.db.set_value("CRM Task", {"sp_kod": GECIKEN}, "due_date", "2026-11-18 14:30:00")
         durum, _ = self.degistir(ORTAK, GECIKEN, ertele="yarin")

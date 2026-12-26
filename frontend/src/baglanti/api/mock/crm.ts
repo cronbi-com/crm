@@ -63,7 +63,7 @@ import {
   type TeklifKaydi,
   type UrunKaydi,
 } from './crmVeri';
-import { degisenler, gorevDegisimiOku } from './crmGorevDegisimi';
+import { degisenler, gorevDegisimiOku, randevuGoreviMi } from './crmGorevDegisimi';
 import {
   PROJE_COZUM_SURELERI,
   PROJE_HAZIR_YANITLARI,
@@ -909,8 +909,28 @@ function gorevSatiri(b: Baglam, g: GorevKaydi): Sema<'CrmGorev'> {
     sorumlu_adi: kayit ? ortakAdi(kayit.sahip) : '',
     takvimde: takvim !== null,
     takvim_cumlesi: takvim,
+    ertelenebilir: !randevuGoreviMi(g),
   };
 }
+
+/** Bağlı kaydın telefonu. Fırsatta ve talepte bağlı kişinin numarasıdır. Kurumun numarası yoktur. */
+function gorevTelefonu(b: Baglam, g: GorevKaydi): string | null {
+  const firsat = depo.firsatlar.find((f) => g.kayit_turu === 'firsat' && f.kod === g.kayit_kodu);
+  const talep = depo.talepler.find((t) => g.kayit_turu === 'talep' && t.kod === g.kayit_kodu);
+  const kisiKodu =
+    g.kayit_turu === 'kisi' ? g.kayit_kodu : (firsat?.kisi_kodu ?? talep?.kisi_kodu ?? null);
+  const adayKodu = g.kayit_turu === 'aday' ? g.kayit_kodu : (talep?.aday_kodu ?? null);
+  const kisi = depo.kisiler.find((k) => k.kod === kisiKodu);
+  if (kisi?.telefon && gorebilir(b, kisi.sahip_kodu)) return kisi.telefon;
+  const aday = depo.adaylar.find((a) => a.kod === adayKodu);
+  return aday?.telefon && gorebilir(b, aday.sahip_kodu) ? aday.telefon : null;
+}
+
+/** Listedeki ve yazma yanıtındaki görev. Kaydın telefonunu da taşır. */
+const telefonluGorev = (b: Baglam, g: GorevKaydi): Sema<'CrmGorev'> => ({
+  ...gorevSatiri(b, g),
+  telefon: gorevTelefonu(b, g),
+});
 
 /** Kullanıcının görebildiği görevler. Görevin görünürlüğü bağlı olduğu kayıttan gelir. */
 export function gorunenGorevler(b: Baglam): GorevKaydi[] {
@@ -1664,7 +1684,7 @@ const SATIR_URETICILERI: {
   gorev: (b, ara) =>
     gorunenGorevler(b)
       .sort(gorevSirasi)
-      .map((g) => gorevSatiri(b, g))
+      .map((g) => telefonluGorev(b, g))
       .filter((g) => aramayaUyar(ara, g.baslik, g.kayit_adi)),
 };
 
@@ -2372,7 +2392,7 @@ export const crmIsleyicileri: HttpHandler[] = [
     };
     depo.gorevler.push(yeni);
     denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydına görev ekledi.`, kayit);
-    return yanit(gorevSatiri(b, yeni), 201);
+    return yanit(telefonluGorev(b, yeni), 201);
   }),
 
   http.patch(`${API}/crm/gorevler/:kod`, async ({ params, request }) => {
@@ -2414,7 +2434,7 @@ export const crmIsleyicileri: HttpHandler[] = [
     }
     if (degisen.durum || degisen.gun || degisen.bilgi) g.surum = sonrakiSurum(g.surum);
     return yanit({
-      ...gorevSatiri(b, g),
+      ...telefonluGorev(b, g),
       siradaki_onerilir: g.durum === 'tamamlandi' && siradakiOnerilir(g),
     } satisfies Sema<'CrmGorev'>);
   }),

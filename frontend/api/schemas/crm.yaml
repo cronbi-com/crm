@@ -270,7 +270,18 @@ CrmGorev:
     - hatirlatma
     - takvimde
     - takvim_cumlesi
+    - ertelenebilir
   properties:
+    ertelenebilir:
+      type: boolean
+      description: Müşteriyle verilen randevu ertelenemez. O görevde bu alan yanlıştır.
+    telefon:
+      type:
+        - string
+        - 'null'
+      description: >-
+        Bağlı kaydın telefonu. Görev listesinde ve görev yazma yanıtında gelir. Kaydın numarası
+        yoksa `null` olur. Kayıt sayfasındaki görevlerde bu alan gelmez.
     sorumlu_adi:
       type: string
       description: Görevin sorumlusunun adı. Sorumlu, görevin bağlı olduğu kaydın satış temsilcisidir.

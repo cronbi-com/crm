@@ -392,27 +392,6 @@ export function useListeHunisiSorgusu(liste: HuniliListe) {
   });
 }
 
-export type GorevGrubuKodu = NonNullable<Sema<'CrmGorevGuncelleme'>['grup']>;
-
-/** Pano kartını bir sütuna bırakır. Görevde neyin değişeceğine sunucu karar verir. */
-export function useGorevGrubaTasi() {
-  const istemci = useQueryClient();
-  return useMutation({
-    mutationFn: async (istek: {
-      kod: string;
-      grup: GorevGrubuKodu;
-      surum: string;
-    }): Promise<Gorev> => {
-      const { data } = await api.PATCH('/crm/gorevler/{kod}', {
-        params: { path: { kod: istek.kod } },
-        body: { grup: istek.grup, surum: istek.surum },
-      });
-      return dolu(data);
-    },
-    onSettled: () => crmYenile(istemci),
-  });
-}
-
 /** Yazma bitince bütün CRM sorgularını yeniler. Hata olsa da yeniler. Böylece eski sürüm kalmaz. */
 function crmYenile(istemci: QueryClient) {
   return istemci.invalidateQueries({ queryKey: sorguAnahtari.crm() });
@@ -556,36 +535,6 @@ export function useFirsatGuncelle(kod: string) {
       return dolu(data);
     },
     onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmFirsat(kod), yeni),
-    onSettled: () => crmYenile(istemci),
-  });
-}
-
-export function useGorevDurumuDegistir() {
-  const istemci = useQueryClient();
-  return useMutation({
-    mutationFn: async (istek: {
-      kod: string;
-      durum: GorevDurumu;
-      surum: string;
-    }): Promise<Gorev> => {
-      const { data } = await api.PATCH('/crm/gorevler/{kod}', {
-        params: { path: { kod: istek.kod } },
-        body: { durum: istek.durum, surum: istek.surum },
-      });
-      return dolu(data);
-    },
-    onSettled: () => crmYenile(istemci),
-  });
-}
-
-/** Kayda görev ekler. Alanlar görev formunun şemasına uyar. */
-export function useGorevEkle() {
-  const istemci = useQueryClient();
-  return useMutation({
-    mutationFn: async (istek: Sema<'CrmKayitIstegi'>): Promise<Gorev> => {
-      const { data } = await api.POST('/crm/gorevler', { body: istek });
-      return dolu(data);
-    },
     onSettled: () => crmYenile(istemci),
   });
 }

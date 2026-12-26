@@ -340,7 +340,7 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
     await axeDenetle(page);
   });
 
-  test('görevler gruplanır ve tamamlanan görev listeden çıkar', async ({ page }) => {
+  test('görevler gruplanır ve tamamlanan görev yerinde kalır', async ({ page }) => {
     await ac(page, '/crm/gorevler', { rol: 'ortak' });
     await expect(page.getByText('Bugün 3 göreviniz var.')).toBeVisible();
     await expect(page.getByText('2 görev gecikti.')).toBeVisible();
@@ -355,7 +355,9 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
       .click();
     await expect(page.getByText('Görevi tamamladınız.')).toBeVisible();
     await expect(page.getByText('1 görev gecikti.')).toBeVisible();
-    await expect(page.getByRole('list', { name: 'Gecikenler' }).locator('> li')).toHaveCount(1);
+    const gecikenler = page.getByRole('list', { name: 'Gecikenler' });
+    await expect(gecikenler.locator('> li')).toHaveCount(2);
+    await expect(gecikenler.getByRole('button', { name: /^Geri alın: / })).toHaveCount(1);
     await page.getByText('Tamamlanan', { exact: true }).click();
     await expect(page).toHaveURL(/durum=tamamlandi/);
     await expect(page.getByRole('list', { name: 'Tamamlananlar' }).locator('> li')).toHaveCount(2);
@@ -3608,28 +3610,22 @@ test.describe('CRM 320 piksel: görev görünümleri', () => {
 });
 
 test.describe('CRM masaüstü: görev görünümleri', () => {
-  test('pano bırakmasında yalnız sunucunun izin verdiği değişiklik olur', async ({ page }) => {
+  test('pano bırakması görevin gününü ya da durumunu değiştirir', async ({ page }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/gorevler?gorunum=pano', { rol: 'ortak', genislik: MASAUSTU });
     await expect(
-      page.getByText(
-        'Görevi tamamlamak için kartı “Tamamlandı” sütununa sürükleyip bırakabilirsiniz.',
-      ),
+      page.getByText('Kartı başka sütuna bırakınca görevin günü ya da durumu değişir.'),
     ).toBeVisible();
     const gecikmis = page.locator('section[data-asama="gecikti"] li[data-kod]');
     await expect(gecikmis).toHaveCount(2);
     // Kart sütunun başlığına bırakılır. Böylece sürükleme sırasında sayfa kaymaz.
     const birak = { targetPosition: { x: 60, y: 24 } };
     await gecikmis.first().dragTo(page.locator('section[data-asama="sonra"]'), birak);
-    await expect(
-      page.getByText(
-        'Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz.',
-      ),
-    ).toBeVisible();
-    await expect(gecikmis).toHaveCount(2);
+    await expect(page.getByText('Görevin yeni günü 19 Kasım 2026 Perşembe.')).toBeVisible();
+    await expect(gecikmis).toHaveCount(1);
     await gecikmis.first().dragTo(page.locator('section[data-asama="tamamlandi"]'), birak);
     await expect(page.getByText('Görevi tamamladınız.')).toBeVisible();
-    await expect(gecikmis).toHaveCount(1);
+    await expect(gecikmis).toHaveCount(0);
     await expect(page.locator('section[data-asama="tamamlandi"] li[data-kod]')).toHaveCount(2);
     await yerlesimiDenetle(page);
     await axeDenetle(page);

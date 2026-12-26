@@ -7,6 +7,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { render, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { expect } from 'vitest';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { OturumPortuSaglayici, type Oturum, type OturumPortu, type Rol } from '@/baglanti/oturum';
@@ -52,12 +53,14 @@ export function hookCiz<T>(
   yol: string,
   /** Sayfadan çıkıp dönmeyi deneyen test aynı istemciyi yeniden verir. */
   istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  /** Verilirse sayfa olarak bu çizilir. */
+  icerik: ReactNode = null,
 ): HookKaydi<T> {
   ornekRolSec(rol);
   const kayit: HookKaydi<T> = { son: null, yol: () => '' };
   function Yakala() {
     kayit.son = kanca();
-    return null;
+    return icerik;
   }
   const gecmis = createMemoryHistory({ initialEntries: [yol] });
   const kok = createRootRoute();
