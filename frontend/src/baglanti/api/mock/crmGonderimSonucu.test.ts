@@ -106,7 +106,13 @@ describe('CRM örnek API: gönderimin gerçek sonucu', () => {
   it('yalnız bu e-postaya özel imzayı yazar, kayıtlı imzayı değiştirmez', async () => {
     const onizle = (metinler: Record<string, string>) =>
       api.POST('/crm/eposta/onizle', {
-        body: { tur: 'tanitim', kayit_turu: 'aday', kayit_kodu: 'ADY-0001', metinler },
+        body: {
+          tur: 'tanitim',
+          kayit_turu: 'aday',
+          kayit_kodu: 'ADY-0001',
+          alanlar: { kitle: 'mali-musavir' },
+          metinler,
+        },
       });
     const ozel = (await onizle({ 'imza:unvan': 'Yalnız Bugünkü Unvan' })).data;
     expect(ozel?.html).toContain('Yalnız Bugünkü Unvan');
