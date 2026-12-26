@@ -96,12 +96,6 @@
   min-inline-size: 0;
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
 /* Tablo. Kaydırma yalnız bu bölgede olur. Sayfa yana taşmaz. */
 .tabloBolgesi {
   max-inline-size: 100%;

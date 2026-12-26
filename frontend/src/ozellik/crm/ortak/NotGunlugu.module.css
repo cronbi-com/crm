@@ -113,13 +113,6 @@
   color: var(--sp-durum-hata-metin);
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-  padding-block-start: var(--sp-bosluk-b2);
-}
-
 /* Yazı alanı ve düğme aynı satırdadır. Yazı uzarsa alan büyür, düğme altta kalır. */
 .yeni {
   position: relative;

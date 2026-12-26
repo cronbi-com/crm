@@ -92,6 +92,10 @@
       "baslik": "Teklif e-postası",
       "soru": "Teklifi kime, nasıl gönderiyorum?"
     },
+    "crm-ayarlar": {
+      "baslik": "Ayarlar",
+      "soru": "Neyi ayarlamak istiyorsunuz?"
+    },
     "crm-eposta-ayarlari": {
       "baslik": "E-posta ayarları",
       "soru": "E-postalar hangi hesaptan gidiyor?"
@@ -1113,8 +1117,9 @@
   "kart": {
     "arayin": "Arayın",
     "eylemAdi": "{{eylem}}: {{ad}}",
-    "durumSecin": "Durum seçin",
-    "asamaSecin": "Aşama seçin",
+    "degistirAdi": "{{eylem}} seçin: {{ad}}",
+    "durum": "Durum",
+    "asama": "Aşama",
     "tasiyin": "Taşıyın",
     "durumBasligi": "{{ad}}: durumu değiştirin",
     "asamaBasligi": "{{ad}}: aşamayı değiştirin",
@@ -2691,5 +2696,13 @@
     "teklif": "Teklif",
     "kazanildi": "Kazanıldı",
     "kaybedildi": "Kaybedildi"
+  },
+  "ayarlar": {
+    "geri": "Ayarlar",
+    "grup": {
+      "genel": "Genel ayarlar",
+      "iletisim": "E-posta ve destek",
+      "kullanicilar": "Kullanıcılar ve abonelik"
+    }
   }
 }

@@ -110,14 +110,6 @@
   color: var(--sp-durum-hata-metin);
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-  align-items: center;
-  min-inline-size: 0;
-}
-
 .metinDugme {
   justify-self: start;
   align-self: flex-start;

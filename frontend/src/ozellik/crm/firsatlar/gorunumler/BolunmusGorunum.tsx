@@ -50,7 +50,7 @@ export default function BolunmusGorunum({ kartlar }: { kartlar: readonly FirsatK
                 asama
                 degistir={cekmece.degisim(
                   kart.kod,
-                  t('crm:kart.asamaSecin'),
+                  t('crm:kart.asama'),
                   izin.yazabilir && kart.kayit.acik,
                 )}
               />

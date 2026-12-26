@@ -282,12 +282,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dugmeler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
 /* Onay penceresi. */
 .pencereGovdesi {
   display: flex;

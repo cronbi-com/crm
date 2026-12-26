@@ -1,4 +1,4 @@
-import { Children, isValidElement, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { EYLEM_KURALLARI, kararVer, type EylemDurumu } from '@/tasarim/sistem/kurallar';
@@ -37,6 +37,15 @@ const YARIM_SATIRA_SIGAN = 17;
 /** Bu uzunluğa kadar olan yazı üçte bir satıra sığar. */
 const UCTE_BIRE_SIGAN = 7;
 
+/** Parçanın (`<>`) içindeki düğmeleri açar. Açılmazsa iki düğme tek hücreye düşer ve yapışır. */
+function duzListe(oge: ReactNode): ReactNode[] {
+  return Children.toArray(oge).flatMap((o) =>
+    isValidElement<{ children?: ReactNode }>(o) && o.type === Fragment
+      ? duzListe(o.props.children)
+      : [o],
+  );
+}
+
 /** Hazır düğmenin yazı uzunluğu. Yazısı okunamayan düğme uzun sayılmaz, kısa da sayılmaz. */
 function yaziBoyu(oge: ReactNode): number {
   if (!isValidElement<{ children?: ReactNode }>(oge)) return YARIM_SATIRA_SIGAN;
@@ -50,7 +59,7 @@ function yaziBoyu(oge: ReactNode): number {
  */
 export function EylemSatiri({ eylemler, children, yer = 'satir', ai }: EylemSatiriOzellikleri) {
   const telefonda = useYerlesim() === 'telefon';
-  const hazirlar = Children.toArray(children);
+  const hazirlar = duzListe(children);
   // Ana düğme telefonda alt çubuktadır. Bu yüzden biçimi verideki eylemler belirler.
   const sayi = eylemler?.length ? eylemler.length : hazirlar.length;
   const kisa =

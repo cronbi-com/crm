@@ -11,6 +11,7 @@ import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { kisaAd } from '@/katalog/kisaAd';
 import { MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon } from '@/tasarim/simge';
+import { ARAC_KURALLARI, kararVer } from '@/tasarim/sistem/kurallar';
 import { aracaOdaklan } from './aracaOdaklan';
 import stiller from './ListeDuzeni.module.css';
 import { tanim } from './tanim';
@@ -349,6 +350,13 @@ export function ListeDuzeni({
     );
   // Telefonda ana düğme araç satırındadır ve kısa adını yazar. Araç satırı yoksa yazılı düğme çizilir.
   const kisaEylem = anaEylem && !masaustu && aracVar;
+  const aracBicimi = kararVer(ARAC_KURALLARI, {
+    telefonda: !masaustu,
+    sayi:
+      satirSecimleri.length +
+      satirIsleri.length +
+      [onSecim, gorunumSatirda, ayarVar, kisaEylem].filter(Boolean).length,
+  });
   const etkin = !masaustu && !bolumAcik ? (suzgec?.etkinSecimler ?? []) : [];
 
   const ilkGorunum = gorunum?.secili === (gorunum?.varsayilan ?? gorunum?.secenekler[0]?.kod);
@@ -389,7 +397,7 @@ export function ListeDuzeni({
       {bilgi}
       {aracVar ? (
         <div className={stiller.araclar} data-parca="liste-araclari" data-suzgec-secimleri>
-          <div className={stiller.satir}>
+          <div className={stiller.satir} data-bicim={aracBicimi}>
             {onSecim ? <div className={stiller.onSecim}>{onSecim}</div> : null}
             {aramaBolumde ? null : aramaAlani}
             {satirSecimleri.map((secim) => secimKutusu(secim, true))}

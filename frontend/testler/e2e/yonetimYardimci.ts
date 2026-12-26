@@ -94,6 +94,13 @@ export async function axeDenetle(page: Page, haric?: string): Promise<void> {
   expect(agir, 'ciddi ya da kritik axe ihlali olmamalı').toEqual([]);
 }
 
+/**
+ * Sayfanın sonuna iner. Sabit alt çubuğun yarısını örttüğü düğme böylece bütünüyle görünür.
+ * axe yarısı örtülü düğmeyi küçük hedef sayar.
+ */
+export const sonaIn = (page: Page) =>
+  page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
 /** Ekrandaki ana düğme sayısı. Bir ekranda en çok bir ana düğme olur. */
 export async function anaDugmeSayisi(page: Page): Promise<number> {
   return page.locator('main [data-katalog="ana-dugme"]:visible').count();

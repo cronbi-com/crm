@@ -3,10 +3,7 @@
  * Teklif aşamasında teklif üst karttadır. Yeni teklifte müşteri ve toplam kaydetmeden önce görünür.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { ac, anaDugmeSayisi, axeDenetle, yerlesimiDenetle } from './yonetimYardimci';
-
-const sonaIn = (page: Page) =>
-  page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+import { ac, anaDugmeSayisi, axeDenetle, sonaIn, yerlesimiDenetle } from './yonetimYardimci';
 
 test.describe('CRM 320 piksel: gönderimin sonucu', () => {
   test('ulaşmayan e-postanın nedeni ve sonraki adımı yazar, yeniden gönderilir', async ({
@@ -113,7 +110,7 @@ test.describe('CRM 320 piksel: teklif kararı ve teklif aşaması', () => {
     await expect(kart.getByText('Teklifin genel toplamı 115.200 ₺.')).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
-    await kart.getByRole('button', { name: 'Teklif hazırlayın' }).click();
+    await page.getByRole('button', { name: 'Teklif hazırlayın' }).click();
     await expect(page).toHaveURL(/\/crm\/firsatlar\/FRS-0001\/teklif$/);
   });
 

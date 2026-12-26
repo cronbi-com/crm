@@ -22,6 +22,7 @@ import {
   GENISLIKLER,
   ILK_GENISLIK,
   rolSec,
+  sonaIn,
   yerlesimiDenetle,
   type Genislik,
 } from './yonetimYardimci';
@@ -923,11 +924,12 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
   }) => {
     test.setTimeout(90_000);
     await ac(page, '/crm/firsatlar/FRS-0001', { rol: 'ortak' });
-    // Teklif aşamasında son teklif ve yeni teklif düğmesi üst karttadır.
+    // Teklif aşamasında son teklif üst karttadır.
     const ustteki = page.locator('[data-bolum="firsatin-teklifi"]');
     await expect(ustteki.getByRole('link', { name: 'TKL-0001 numaralı teklif' })).toBeVisible();
     await expect(ustteki.getByText('Gönderildi')).toBeVisible();
-    await ustteki.getByRole('button', { name: 'Teklif hazırlayın' }).click();
+    // Yeni teklif, üst karttaki eylemlerden biridir.
+    await page.getByRole('button', { name: 'Teklif hazırlayın' }).click();
     await expect(page).toHaveURL(/\/crm\/firsatlar\/FRS-0001\/teklif$/);
     await expect(page.locator('h1')).toHaveText('Yeni teklif');
     await expect(page.getByText('Ürün seçince hesap burada görünür.')).toBeVisible();
@@ -962,6 +964,7 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
     await expect(page.getByText('Teklifin genel toplamı 103.680 ₺.')).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
+    await sonaIn(page);
     await axeDenetle(page);
 
     await page.getByRole('button', { name: 'Teklifi gönderildi yapın' }).click();
@@ -1383,7 +1386,9 @@ test.describe('CRM masaüstü: e-posta', () => {
     await yerlesimiDenetle(page);
     await axeDenetle(page, 'iframe');
     await ac(page, '/crm/ayarlar/eposta', { rol: 'sahip', genislik: MASAUSTU });
-    await expect(page.getByRole('link', { name: 'E-posta ayarları' })).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: 'Ana menü' }).getByRole('link', { name: 'Ayarlar' }),
+    ).toHaveAttribute('aria-current', 'page');
     await yerlesimiDenetle(page);
     await axeDenetle(page);
   });
@@ -1947,8 +1952,8 @@ test.describe('CRM masaüstü: özel alanlar', () => {
     await expect(
       page
         .getByRole('navigation', { name: 'Ana menü' })
-        .getByRole('link', { name: 'Özel alanlar', exact: true }),
-    ).toBeVisible();
+        .getByRole('link', { name: 'Ayarlar', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
     await expect(
       page.getByRole('list', { name: 'Aday formunun özel alanları' }).locator('> li'),
     ).toHaveCount(2);
@@ -2087,12 +2092,9 @@ test.describe('CRM 320 piksel: kullanıcılar', () => {
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
-    // Rol ve hesap değişikliği denetim kaydına yazılır. Kayıt menüden, sayfa yenilenmeden açılır.
-    await page.getByRole('button', { name: 'Daha fazla' }).click();
-    await page
-      .getByRole('navigation', { name: 'Diğer sayfalar' })
-      .getByRole('link', { name: 'Denetim kaydı', exact: true })
-      .click();
+    // Rol ve hesap değişikliği denetim kaydına yazılır. Kayıt “Ayarlar” içinden, sayfa yenilenmeden açılır.
+    await page.getByRole('main').getByRole('link', { name: 'Ayarlar', exact: true }).click();
+    await page.getByRole('link', { name: /^Denetim kaydı/ }).click();
     await expect(page.locator('h1')).toHaveText('Denetim kaydı');
     const kayitlar = page.getByRole('list', { name: 'Denetim kaydı' }).locator('> li');
     await expect(
@@ -2163,8 +2165,10 @@ test.describe('CRM masaüstü: yönetim ekranları', () => {
   test('kullanıcılar ve denetim kaydı masaüstünde taşmaz ve erişilebilir', async ({ page }) => {
     await ac(page, '/crm/ayarlar/kullanicilar', { rol: 'sahip', genislik: MASAUSTU });
     const menu = page.getByRole('navigation', { name: 'Ana menü' });
-    await expect(menu.getByRole('link', { name: 'Kullanıcılar', exact: true })).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Denetim kaydı', exact: true })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Ayarlar', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     await expect(page.getByRole('list', { name: 'Kullanıcılar' }).locator('> li')).toHaveCount(7);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
@@ -2268,8 +2272,8 @@ test.describe('CRM masaüstü: abonelik', () => {
     await expect(
       page
         .getByRole('navigation', { name: 'Ana menü' })
-        .getByRole('link', { name: 'Abonelik', exact: true }),
-    ).toBeVisible();
+        .getByRole('link', { name: 'Ayarlar', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
     await expect(
       page.getByText('Ödeme aylık yapılır. Bir dönemin tutarı 4.500 ₺ olur.'),
     ).toBeVisible();
@@ -2728,8 +2732,8 @@ test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
       }),
     ).toHaveCount(1);
     const acik = menu
-      .getByRole('region', { name: 'Satış ayarları' })
-      .getByRole('link', { name: 'Abonelik' });
+      .getByRole('region', { name: 'Diğer' })
+      .getByRole('link', { name: 'Ayarlar', exact: true });
     await expect(acik).toHaveAttribute('aria-current', 'page');
     await expect(acik).toBeInViewport({ ratio: 1 });
   });
@@ -2739,7 +2743,7 @@ test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
     await page.getByRole('button', { name: 'Daha fazla' }).click();
     const cekmece = page.getByRole('dialog');
     await expect(cekmece.getByRole('heading', { name: 'Müşteri desteği' })).toBeVisible();
-    await expect(cekmece.getByRole('heading', { name: 'Satış ayarları' })).toBeVisible();
+    await expect(cekmece.getByRole('link', { name: 'Ayarlar', exact: true })).toBeVisible();
   });
 
   test('teklifte durum düğmeleri ile çıktı düğmeleri ayrı bölümdedir, toplamlar sağa hizalıdır', async ({
@@ -3447,6 +3451,7 @@ test.describe('CRM 320 piksel: ürünler', () => {
       ozellikler.first().getByText('Otomatik Emniyet ve Jandarma kimlik bildirimi'),
     ).toBeVisible();
     await yerlesimiDenetle(page);
+    await sonaIn(page);
     await axeDenetle(page);
 
     await page.getByRole('button', { name: 'Teklifi e-postayla gönderin' }).click();
@@ -3499,8 +3504,8 @@ test.describe('CRM masaüstü: ürünler', () => {
     await expect(
       page
         .getByRole('navigation', { name: 'Ana menü' })
-        .getByRole('link', { name: 'Ürünler', exact: true }),
-    ).toBeVisible();
+        .getByRole('link', { name: 'Ayarlar', exact: true }),
+    ).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('button', { name: 'Yeni ürün ekleyin' })).toBeVisible();
     await expect(
       page.getByRole('list', { name: 'Ürünler', exact: true }).locator('> li'),

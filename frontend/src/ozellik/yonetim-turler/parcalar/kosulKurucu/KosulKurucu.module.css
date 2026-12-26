@@ -129,12 +129,6 @@
   display: none;
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
 .deneme {
   display: flex;
   flex-direction: column;

@@ -69,12 +69,6 @@
   color: var(--sp-renk-metin);
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b3);
-}
-
 .duyuru {
   font-size: var(--sp-yazi-govde);
   color: var(--sp-durum-basari-metin);

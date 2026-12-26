@@ -19,7 +19,6 @@
     "ortamYayin": "Yayın ortamı",
     "satisGrubu": "Satış takibi",
     "destekGrubu": "Müşteri desteği",
-    "satisAyarGrubu": "Satış ayarları",
     "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış",
     "kayitAra": "Kayıt arayın",
     "okunmamisSekme": "{{etiket}}, {{sayi}} okunmamış bildirim"
@@ -66,20 +65,10 @@
     "crmBildirimler": "Bildirimler",
     "crmDestek": "Destek talepleri",
     "crmDestekRapor": "Destek raporu",
-    "crmHazirYanitlar": "Hazır yanıtlar",
     "crmRaporlar": "Raporlar",
-    "crmEpostaAyarlari": "E-posta ayarları",
-    "crmTeklifKosullari": "Teklif koşulları",
-    "crmOtomatikKurallar": "Otomatik kurallar",
-    "crmYardimKisileri": "Yardım ekranındaki kişiler",
-    "crmOzelAlanlar": "Özel alanlar",
-    "crmKullanicilar": "Kullanıcılar",
-    "crmDenetimKaydi": "Denetim kaydı",
-    "crmAbonelik": "Abonelik",
     "crmAra": "Arama",
-    "crmUrunler": "Ürünler",
-    "crmBaglantilar": "Hesap bağlantıları",
-    "crmYapayZeka": "Yapay zekâ"
+    "crmAyarlar": "Ayarlar",
+    "crmBaglantilar": "Hesap bağlantıları"
   },
   "roller": {
     "sahip": "Sahip",

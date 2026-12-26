@@ -140,6 +140,14 @@
   line-height: var(--sp-satir-baslik);
 }
 
+/* Araç azsa simge ve ad yan yana durur. Biçimi `ARAC_KURALLARI` seçer. */
+.satir[data-bicim='dogal'] .simge.simge {
+  flex-direction: row;
+  gap: var(--sp-bosluk-b2);
+  padding-inline: var(--sp-bosluk-b3);
+  font-size: var(--sp-yazi-govde);
+}
+
 @container (min-width: 30rem) {
   .simge.simge {
     flex: none;

@@ -7,7 +7,7 @@ import {
   PlusOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { Drawer } from 'antd';
 import { ASISTAN_ACIK } from '@/baglanti/kip';
 import { useHizliKayitIzni } from '@/baglanti/saha';
@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { yerlesim } from '@/tasarim/tokenlar';
 import { KabukBasligiSaglayici } from '@/uygulama/hooks/useKabukBasligi';
 import { BILDIRIM_KIMLIGI, type GezinmeOgesi, type MenuSayaci } from './gezinme';
-import { MENU_IKONLARI, tamEslesmeMi } from './menuIkonlari';
+import { etkinMenuYolu, MENU_IKONLARI } from './menuIkonlari';
 import { MenuSayaciRozeti } from './MenuSayaciRozeti';
 import stiller from './TelefonKabugu.module.css';
 import { AltMenuAyari } from './AltMenuAyari';
@@ -45,12 +45,13 @@ const olcuDegiskenleri = {
 function BaglantiListesi({
   ogeler,
   kapat,
-  tumYollar,
+  etkinYol,
   sayaclar,
 }: {
   ogeler: GezinmeOgesi[];
   kapat: () => void;
-  tumYollar: string[];
+  /** Açık sayfanın menüdeki yolu. Yalnız bu öğe seçili görünür. */
+  etkinYol: string | null;
   sayaclar: Readonly<Record<string, MenuSayaci>>;
 }) {
   return (
@@ -63,7 +64,7 @@ function BaglantiListesi({
             <Link
               to={oge.yol}
               className={stiller.cekmeceBaglantisi}
-              activeOptions={{ exact: tamEslesmeMi(oge.yol, tumYollar) }}
+              activeOptions={{ exact: oge.yol !== etkinYol }}
               onClick={kapat}
               aria-label={sayac?.erisilebilirAd}
             >
@@ -110,7 +111,11 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
       !satisKimlikleri.has(o.kimlik),
   );
   const genelOgeler = gezinme.dahaFazla.filter((o) => genelKimlikleri.has(o.kimlik));
-  const tumYollar = gezinme.dahaFazla.map((o) => o.yol);
+  const yol = useLocation({ select: (konum) => konum.pathname });
+  const etkinYol = etkinMenuYolu(
+    yol,
+    gezinme.dahaFazla.map((o) => o.yol),
+  );
 
   return (
     <div className={stiller.kok} style={olcuDegiskenleri}>
@@ -244,7 +249,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                 <BaglantiListesi
                   ogeler={ortakOgeler}
                   kapat={kapat}
-                  tumYollar={tumYollar}
+                  etkinYol={etkinYol}
                   sayaclar={sayaclar}
                 />
               </section>
@@ -261,7 +266,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                 <BaglantiListesi
                   ogeler={grup.ogeler}
                   kapat={kapat}
-                  tumYollar={tumYollar}
+                  etkinYol={etkinYol}
                   sayaclar={sayaclar}
                 />
               </section>
@@ -274,7 +279,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                 <BaglantiListesi
                   ogeler={gezinme.yonetim}
                   kapat={kapat}
-                  tumYollar={tumYollar}
+                  etkinYol={etkinYol}
                   sayaclar={sayaclar}
                 />
               </section>
@@ -287,7 +292,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                 <BaglantiListesi
                   ogeler={genelOgeler}
                   kapat={kapat}
-                  tumYollar={tumYollar}
+                  etkinYol={etkinYol}
                   sayaclar={sayaclar}
                 />
               </section>

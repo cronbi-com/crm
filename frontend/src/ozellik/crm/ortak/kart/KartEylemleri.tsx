@@ -9,7 +9,7 @@ import stiller from './kart.module.css';
 
 /** Kartın durumunu, aşamasını ya da sütununu değiştiren düğme. */
 export interface KartDegisimi {
-  /** Düğmenin yazısı. Örneğin "Durum seçin". */
+  /** Düğmenin yazısı. Örneğin "Durum". Liste açılacağını ok söyler. */
   etiket: string;
   /** Seçim penceresini açar. Pencerenin başlığında kaydın adı yazar. */
   ac: (ad: string) => void;
@@ -46,7 +46,7 @@ export function KartDegistirDugmesi({ ad, degistir }: { ad: string; degistir: Ka
   const { t } = useTranslation();
   return (
     <SecimDugmesi
-      aria-label={t('crm:kart.eylemAdi', { eylem: degistir.etiket, ad })}
+      aria-label={t('crm:kart.degistirAdi', { eylem: degistir.etiket, ad })}
       data-eylem="degistir"
       onClick={() => degistir.ac(ad)}
     >

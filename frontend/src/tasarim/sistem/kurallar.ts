@@ -80,6 +80,19 @@ export const SECIM_KURALLARI: readonly Kural<SecimDurumu, 'aramali' | 'liste'>[]
   { kimlik: 'secim-2', kosul: () => true, karar: 'liste' },
 ];
 
+/* Liste araçları: listenin üstündeki seçim ve düğmeler. */
+
+export interface AracDurumu {
+  telefonda: boolean;
+  /** Arama kutusu dışında satırda duran seçim ve düğme sayısı. */
+  sayi: number;
+}
+
+export const ARAC_KURALLARI: readonly Kural<AracDurumu, 'karo' | 'dogal'>[] = [
+  { kimlik: 'arac-1', kosul: (d) => d.telefonda && d.sayi > 2, karar: 'karo' },
+  { kimlik: 'arac-2', kosul: () => true, karar: 'dogal' },
+];
+
 /* Alan: formdaki giriş kutusunun genişliği. Genişlik, beklenen yazının boyunu söyler. */
 
 export interface AlanDurumu {
