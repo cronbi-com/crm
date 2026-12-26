@@ -23,6 +23,8 @@ export interface FormSayfasiOzellikleri {
   baslangic?: FormVerisi;
   /** Her değişiklikte formun canlı değeri. Değer doğrulanmamıştır. */
   onDegis?: (alanlar: FormVerisi) => void;
+  /** Formun üstünde duran bilgi. Örneğin kopyalanan teklifin numarası. */
+  bilgi?: ReactNode;
   /** Formun altındaki ek içerik. Örneğin benzer kayıt uyarısı. */
   children?: ReactNode;
 }
@@ -40,6 +42,7 @@ export function FormSayfasi({
   gonder,
   baslangic,
   onDegis,
+  bilgi,
   children,
 }: FormSayfasiOzellikleri) {
   const { t } = useTranslation();
@@ -94,6 +97,7 @@ export function FormSayfasi({
         ust={<GeriBaglantisi adres={geri.adres} metin={geri.metin} />}
       />
       <div className={stiller.kayit}>
+        {izin.yazabilir ? bilgi : null}
         {govde}
         {hata ? (
           <p className={stiller.hataSatiri} role="alert">

@@ -2059,7 +2059,11 @@ export interface paths {
      * @description Teklifin kalemlerini ve toplamlarını döner.
      */
     get: operations['crmTeklifGetir'];
-    put?: never;
+    /**
+     * Taslak teklifi düzenler.
+     * @description Taslağın para birimini, geçerlilik gününü ve kalemlerini değiştirir. Tutarları sunucu yeniden hesaplar. Teklifin web bağlantısı varsa müşterinin belgesi de yenilenir. Teklif taslak değilse, fırsat kapalıysa ya da sürüm eskiyse sunucu 409 döner.
+     */
+    put: operations['crmTeklifDuzenle'];
     post?: never;
     delete?: never;
     options?: never;
@@ -2959,6 +2963,46 @@ export interface paths {
     get: operations['crmAcikTeklifGetir'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/teklif-baglantisi/{belirtec}/onay': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Müşterinin teklif onayını yazar.
+     * @description Oturum istemez. Teklifi bir kez kabul edildi yapar ve sorumluya bildirir. Aynı istek yeniden gelirse aynı yanıt döner. Belge o arada değiştiyse ya da teklif kapandıysa sunucu 409 döner. Geçersiz bağlantı 404 alır. CRM ekibinden biri müşterinin yerine onaylayamaz ve 403 alır. Uç, okuma ucuyla aynı istek sınırına girer.
+     */
+    post: operations['crmAcikTeklifOnayla'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/teklifler/{kod}/firsata-isle': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Kabul edilen teklifi fırsata işler.
+     * @description Fırsatın tutarını teklifin KDV hariç lira tutarı yapar ve fırsatı “Kazanıldı” aşamasına taşır. İki değer tek işlemde yazılır. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu 409 döner.
+     */
+    post: operations['crmTeklifiFirsataIsle'];
     delete?: never;
     options?: never;
     head?: never;
@@ -6543,6 +6587,8 @@ export interface components {
     /** @description Bir fırsatın bilgisi, aşamaları, görevleri, notları, geçmişi ve önerileri. */
     CrmFirsatAyrintisi: {
       firsat: components['schemas']['CrmFirsat'];
+      /** @description Fırsatın ilgili kişisi ve telefonu. Kişi seçilmediyse ya da görülemiyorsa boştur. */
+      ilgili_kisi: components['schemas']['CrmIlgiliKisi'] | null;
       /** @description Satış aşamaları. Sırayla gelir. */
       asamalar: components['schemas']['CrmAsama'][];
       /** @description Fırsata bağlı görevler. */
@@ -6559,6 +6605,17 @@ export interface components {
       sonraki_asama: components['schemas']['CrmSecenek'] | null;
       /** @description Bu kayda bağlı destek talepleri. Yalnız kullanıcının görebildiği talepler gelir. Destek kurulu değilse alan gelmez. */
       destek_talepleri?: components['schemas']['CrmTalep'][];
+    };
+    /** @description Fırsat sayfasının başındaki kişi. Kullanıcı bu kişiyi sayfadan telefonla arar. */
+    CrmIlgiliKisi: {
+      /** @description Kişinin kodu. */
+      kod: string;
+      /** @description Kişinin adı. */
+      ad: string;
+      /** @description Kişinin telefonu. Kayıtlı değilse boştur. */
+      telefon: string | null;
+      /** @description Müşteri aranmak istemediyse doğrudur. Ekran o zaman arama düğmesini çizmez. */
+      aranmasin: boolean;
     };
     /** @description Fırsatta değişecek bilgiler. Yalnız gönderilen alan değişir. Aşama `kaybedildi` olacaksa kayıp nedeni zorunludur. */
     CrmFirsatGuncelleme: {
@@ -7122,6 +7179,14 @@ export interface components {
       kdv_tutari: number;
       /** @description KDV dahil genel toplam. */
       genel_toplam: number;
+      /** @description Teklifin fırsatı açık mı? Kapalı fırsatın teklifi düzenlenmez ve kopyalanmaz. */
+      firsat_acik: boolean;
+      /** @description Teklif başka bir tekliften kopyalandıysa o teklifin kodu. Kopya değilse `null` olur. */
+      kaynak_teklif: string | null;
+      /** @description Teklifi düzenleme ve kopyalama formunun ilk değerleri. Kapanan ürün yeni teklifte seçilemez. O kalemde `urun_kodu` bulunmaz. Geçmiş geçerlilik günü `null` olur. */
+      form_degerleri: components['schemas']['CrmFormVerisi'];
+      /** @description Kabul edilen teklifin fırsata önerdiği tutar. Teklif kabul edilmediyse ya da fırsat kapalıysa `null` olur. Sunucu fırsatı kendiliğinden değiştirmez. */
+      firsat_onerisi: components['schemas']['CrmTeklifFirsatOnerisi'] | null;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Teklif listesi. */
@@ -7133,6 +7198,8 @@ export interface components {
     CrmTeklifIstegi: {
       /** @description Teklifin bağlanacağı fırsatın kodu. */
       firsat_kodu: string;
+      /** @description Kopyalanan teklifin kodu. Aynı fırsatın teklifi olmalıdır. Hesap önizlemesi bu alanı kullanmaz. */
+      kaynak_teklif?: string;
       alanlar: components['schemas']['CrmFormVerisi'];
     };
     /** @description Teklifin yeni durumu. */
@@ -7141,10 +7208,10 @@ export interface components {
       surum: components['schemas']['CrmSurum'];
     };
     /**
-     * @description E-postanın türü. Tanıtım e-postası ya da fiyatlı teklif.
+     * @description E-postanın türü. Tanıtım e-postası, fiyatlı teklif ya da kısa e-posta. Kısa e-postada şablon yoktur. Konu `kisa:konu`, düz metin `kisa:govde` anahtarıyla `metinler` alanında gelir. İmza eklenir.
      * @enum {string}
      */
-    CrmEpostaTuru: 'tanitim' | 'teklif';
+    CrmEpostaTuru: 'tanitim' | 'teklif' | 'kisa';
     /** @description Alıcı kitlesi ve o kitle için hazır metin. */
     CrmEpostaKitlesi: {
       /** @description Kitlenin kodu. */
@@ -7205,6 +7272,12 @@ export interface components {
       teklif_kodu?: string;
       alanlar: components['schemas']['CrmFormVerisi'];
       metinler?: components['schemas']['CrmEpostaMetinleri'];
+      /** @description E-postanın kopyasını alacak adresler. En çok 10 adres. Alıcı bu adresleri görür. */
+      cc?: string[];
+      /** @description E-postanın gizli kopyasını alacak adresler. En çok 10 adres. Alıcı bu adresleri görmez. */
+      bcc?: string[];
+      /** @description Eklenecek dosyaların `CrmEk` kodları. En çok 5 dosya, toplam 10 MB. Dosya e-postanın bağlı olduğu kaydın dosyası olmalıdır. Kullanıcının göremediği dosya 404 döner. */
+      ekler?: string[];
       /** @description Kullanıcının gördüğü önizlemenin `kaynak_izi` değeri. Yalnız gönderimde kullanılır. Alıcı ya da teklif bu arada değiştiyse sunucu e-postayı göndermez ve 409 döner. */
       kaynak_izi?: string;
     };
@@ -7225,6 +7298,12 @@ export interface components {
     CrmEpostaTaslagi: {
       alanlar: components['schemas']['CrmFormVerisi'];
       metinler: components['schemas']['CrmEpostaMetinleri'];
+      /** @description CC adresleri. Boşsa alan gelmez. */
+      cc?: string[];
+      /** @description BCC adresleri. Boşsa alan gelmez. */
+      bcc?: string[];
+      /** @description Eklenen dosyaların kodları. Silinen dosya listeden çıkar. Boşsa alan gelmez. */
+      ekler?: string[];
     };
     /** @description Gönderilecek e-postanın önizlemesi. Metni ve HTML gövdeyi sunucu hazırlar. */
     CrmEpostaOnizleme: {
@@ -7838,13 +7917,53 @@ export interface components {
       bitis_tarihi: components['schemas']['Tarih'];
       /** @description Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar. */
       cumle: string;
+      /** @description Müşterinin sayfayı ilk açtığı günü söyleyen cümle. Müşteri sayfayı açmadıysa `null` olur. Müşterinin adresi ve cihazı saklanmaz. */
+      acilma_cumlesi: string | null;
     };
-    /** @description Web bağlantısıyla açılan teklif. Yalnız teklif belgesini ve geçerlilik cümlesini taşır. Kayıt kodu, iç not ya da başka CRM verisi taşımaz. */
+    /** @description Web bağlantısıyla açılan teklif. Teklif belgesini, geçerlilik cümlesini ve onay bilgisini taşır. Fırsat kodu, iç not ya da başka CRM verisi taşımaz. */
     CrmAcikTeklif: {
       /** @description Teklif belgesinin tam HTML metni. E-posta önizlemesindeki belgeyle aynıdır. Ön yüz bu metni betik çalıştırmayan yalıtılmış çerçevede gösterir. */
       belge_html: string;
       /** @description Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar. */
       cumle: string;
+      onay: components['schemas']['CrmAcikTeklifOnayi'];
+    };
+    /** @description Müşterinin onay adımı için gereken bilgi. Cümleleri sunucu yazar. */
+    CrmAcikTeklifOnayi: {
+      /**
+       * @description `bekliyor` müşteri teklifi onaylayabilir demektir. `onaylandi` teklif kabul edildi demektir. `kapali` teklif artık onaylanamaz demektir.
+       * @enum {string}
+       */
+      durum: 'bekliyor' | 'onaylandi' | 'kapali';
+      /** @description Onay durumunu müşteriye anlatan cümle. */
+      cumle: string;
+      /** @description Teklifin KDV dahil toplamını söyleyen cümle. */
+      toplam_cumlesi: string;
+      /** @description Müşterinin gördüğü belgenin özeti. Onay isteği bu değeri geri gönderir. */
+      belge_surumu: string;
+    };
+    /** @description Müşterinin onayı. */
+    CrmTeklifOnayIstegi: {
+      /** @description Müşterinin okuduğu belgenin özeti. Belge o arada değiştiyse sunucu 409 döner. */
+      belge_surumu: string;
+    };
+    /** @description Kabul edilen teklifin fırsatta değiştireceği tutar. Tutarlar KDV hariç liradır. */
+    CrmTeklifFirsatOnerisi: {
+      firsat_surumu: components['schemas']['CrmSurum'];
+      /** @description Fırsatın şimdiki tutarı. */
+      firsat_tutari: number;
+      /** @description Teklifin KDV hariç tutarının lira karşılığı. Kur teklifin hazırlandığı günün kurudur. */
+      yeni_tutar: number;
+    };
+    /** @description Taslak teklifin yeni değerleri. Alanlar teklif formunun şemasına uyar. */
+    CrmTeklifDuzenleme: {
+      alanlar: components['schemas']['CrmFormVerisi'];
+      surum: components['schemas']['CrmSurum'];
+    };
+    /** @description Kabul edilen teklifi fırsata işleme isteği. İki kaydın sürümü de denetlenir. */
+    CrmTeklifFirsataIsleme: {
+      surum: components['schemas']['CrmSurum'];
+      firsat_surumu: components['schemas']['CrmSurum'];
     };
     /** @description Zaman çizelgesinde bir satırın bir günü. */
     CrmIsCizelgesiHucresi: {
@@ -12708,6 +12827,39 @@ export interface operations {
       404: components['responses']['Bulunamadi'];
     };
   };
+  crmTeklifDuzenle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Teklifin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmTeklifDuzenleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTeklif'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
   crmTeklifGuncelle: {
     parameters: {
       query?: never;
@@ -14315,6 +14467,72 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmAcikTeklifOnayla: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Bağlantının opak belirteci. */
+        belirtec: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmTeklifOnayIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAcikTeklif'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmTeklifiFirsataIsle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Teklifin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmTeklifFirsataIsleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTeklif'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmIsCizelgesiniGetir: {

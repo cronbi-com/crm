@@ -712,7 +712,11 @@ export type TeklifKaydi = Pick<
   | 'olusturma_tarihi'
   | 'gecerlilik_tarihi'
   | 'surum'
-> & { kalemler: TeklifKalemiKaydi[] };
+> & {
+  kalemler: TeklifKalemiKaydi[];
+  /** Teklif kopyaysa kaynağının kodu. */
+  kaynak_teklif?: string | null;
+};
 
 export const TEKLIFLER: readonly TeklifKaydi[] = [
   {
@@ -749,4 +753,8 @@ export type TeklifBaglantisiKaydi = {
   bitis_tarihi: string;
   iptal: boolean;
   belge_html: string;
+  /** Müşterinin sayfayı ilk açtığı gün. */
+  ilk_acilma?: string;
+  /** Müşterinin onay günü. */
+  onay_gunu?: string;
 };

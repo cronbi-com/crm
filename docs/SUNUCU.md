@@ -1255,7 +1255,7 @@ Kullanıcı metni e-postanın üstünde değiştirir. Kuralı şudur:
 - Değişebilen her metin HTML gövdede `data-metin` özniteliği taşır. Özniteliğin değeri metnin anahtarıdır.
 - İstek değişen metinleri `metinler` alanında taşır. Anahtarı olmayan metin hazır metindir.
 - Boş metnin yerine hazır metin yazılır. HTML etiketleri düz yazı olur.
-- Konu en çok 120, giriş ve kapanış en çok 1.200, öteki metinler en çok 400 karakterdir.
+- Konu en çok 120, giriş ve kapanış en çok 1.200, kısa e-postanın metni en çok 4.000 karakterdir. Öteki metinler en çok 400 karakterdir.
 - `duzenleme_html` düzenleme ekranının belgesidir. Yalnız bu belgede imzanın boş satırları da çizilir.
 - Değiştirilebilen metinleri `data-metin` özniteliği işaretler. Müşteriye giden `html` bu işareti taşımaz.
 - Ekran taslağı `GET` ve `PUT /crm/eposta/taslak` uçlarıyla okur ve kaydeder. E-posta gidince sunucu taslağı siler.
@@ -1264,6 +1264,26 @@ Kullanıcı metni e-postanın üstünde değiştirir. Kuralı şudur:
 - Aynı `Idempotency-Key` değişen bir metinle gelirse sunucu göndermez. Yanıt 409 `onceki-gonderildi` olur.
 - İki şablon aynı çıktıyı verir: `crm/eposta_sablonu.py` ve örnek API'nin şablonu. Beklenen çıktı `crm/veri/sablon_eslik.json` dosyasındadır.
 - Şablonu değiştirince `node sales_partner_core/crm/veri/eslik_uret.mjs frontend` komutunu çalıştırın.
+
+Kısa e-posta (`tur: "kisa"`) şablonsuz e-postadır. Kuralı şudur:
+
+- Kısa e-posta adaya ya da fırsata gider. Kullanıcı konuyu `kisa:konu`, düz metni `kisa:govde` anahtarıyla yollar.
+- Boş satır yeni paragraf açar. Tek satır sonu aynı paragrafta alt satıra geçer.
+- Sunucu metnin altına imzayı, künyeyi ve abonelikten çıkma satırını ekler.
+- Aranmak istemeyen müşteriye kısa e-posta da gitmez. Yanıt 409 `aramayin` olur.
+- Kısa e-posta kuyruktan, geçmişten ve denetim kaydından tanıtım e-postasıyla aynı yoldan geçer.
+- Kısa e-posta adayın "Tanıtım e-postası" durumunu değiştirmez.
+
+CC, BCC ve dosya eki üç e-posta türünde de vardır. Kurallar `crm/eposta_ekleri.py` dosyasındadır:
+
+- İstek adresleri `cc` ve `bcc` listelerinde taşır. Bir listede en çok 10 adres olur.
+- Müşteri CC adreslerini görür. BCC adresi hiçbir iletinin başlığında yazmaz.
+- Abonelikten çıkan adres ve projedeki "Aramayın" kaydının adresi eklenemez. Yanıt 400 olur.
+- Müşteri abonelikten çıktıysa e-posta CC ve BCC adreslerine de gitmez.
+- İstek dosyaları `ekler` listesinde `SP CRM Ek` koduyla taşır. En çok 5 dosya ve toplam 10 MB eklenir.
+- Dosya e-postanın bağlı olduğu kaydın dosyası olmalıdır. Kullanıcının göremediği dosya 404 döner.
+- Mailgun HTTP yolunda dosyayı arka plan işi okur. Dosya bu arada silindiyse e-posta gitmez ve gönderim "hata" olur.
+- CC ya da BCC adresinin teslim hatası müşterinin sonucunu değiştirmez.
 
 Logo e-postanın içine SVG olarak gömülür. Dışarıdan resim yüklenmez.
 
@@ -1276,8 +1296,9 @@ Projenin tasarımı projenin `eposta.json` dosyasındadır. `renk` ve `tasarim` 
 |---|---|
 | `segika` | Segika'nın e-posta hazırlama sayfasındaki tasarımdır. |
 | `istoc` | Thoptan ve iStoc için onaylanan tasarımdır. Üstte Thoptan logosu ve "connect to istoc.com" yazar. |
+| `thoptan` | iStoc ile aynı onaylı tasarımdır. Metin tek dosyada durur. `veri/thoptan/eposta.json` yalnız Thoptan'ın markasını ve logosunu taşır. |
 
-- iStoc'un formunda randevu alanları vardır. Gün, saat, görüşme türü ve bağlantı yazılır.
+- iStoc ve Thoptan formunda randevu alanları vardır. Gün, saat, görüşme türü ve bağlantı yazılır.
 - Günü olmayan randevu 400 döner. `https://` ile başlamayan görüşme bağlantısı da 400 döner.
 - iStoc'un teklif e-postası iStoc logosunu taşır. Çünkü ekteki teklif belgesi iStoc adınadır.
 
@@ -1295,6 +1316,7 @@ Teklif belgesini `crm/teklif_belgesi.py` dosyası üretir. Belge dikey A4 sayfal
 | Özellikler | Segika'nın on özelliği. |
 | Hesap | Kalem tablosu, koşullar, toplamlar, başlangıç adımları, imza ve firma bilgisi. |
 
+- Thoptan'ın teklif belgesindeki bilgiler thoptan.com satıcı sayfasından ve onaylı e-postadan alındı. Fiyat ve firma unvanı hazır metinde yazmaz.
 - Belgenin hazır metinleri `crm/veri/teklif_sablonu.json` dosyasındadır. Başka kurulum bu dosyayı değiştirir, kodu değiştirmez.
 - "Geçerlilik süresi" teklif günü ile son geçerlilik günü arasındaki tam gün sayısıdır. Örneğin "20 gün" yazar.
 - "Son geçerlilik günü" gün adıyla yazılır. Örneğin "30 Kasım 2026 Pazartesi günü" yazar.
@@ -1477,8 +1499,11 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `/crm/destek/huni` | `crm/destek.py` | Destek taleplerinin durum hunisi. |
 | `GET`, `POST /crm/urunler` ve `PATCH /crm/urunler/{kod}` | `crm/urun.py` | Projenin ürün kataloğu. Projedeki herkes okur. Sahip ve operasyon ekler, düzenler, kapatır ve açar. |
 | `POST`, `DELETE /crm/teklifler/{kod}/baglanti` | `crm/teklif_baglantisi.py` | Teklifin web bağlantısını oluşturur ve iptal eder. |
-| `GET /teklif-baglantisi/{belirtec}` | `crm/teklif_baglantisi.py` | Uygulamanın kendi önizleme sayfası teklif belgesini okur. |
-| `GET /teklif/{belirtec}` | `crm/teklif_baglantisi.py` | Müşteri teklif belgesini oturum açmadan sayfa olarak görür. |
+| `PUT /crm/teklifler/{kod}` | `crm/teklif_islemleri.py` | Taslak teklifi düzenler. |
+| `POST /crm/teklifler/{kod}/firsata-isle` | `crm/teklif_islemleri.py` | Kabul edilen teklifle fırsatın tutarını ve aşamasını birlikte yazar. |
+| `GET /teklif-baglantisi/{belirtec}` ve `POST /teklif-baglantisi/{belirtec}/onay` | `crm/teklif_onayi.py` | Uygulamanın kendi önizleme sayfası teklif belgesini okur ve onay adımını dener. |
+| `GET /teklif/{belirtec}` | `crm/teklif_onayi.py` | Müşteri teklif belgesini oturum açmadan sayfa olarak görür. |
+| `GET`, `POST /teklif/{belirtec}/onay` | `crm/teklif_onayi.py` | Müşteri toplamı görür ve teklifi onaylar. |
 | `POST`, `DELETE /crm/adaylar/{kod}/randevu-baglantisi` | `crm/randevu.py` | Adayın randevu bağlantısını oluşturur ve iptal eder. |
 | `GET`, `POST /randevu/{belirtec}` | `crm/randevu.py` | Müşteri boş saatleri oturum açmadan görür ve bir saat seçer. |
 | `GET /randevu/{belirtec}.ics` | `crm/randevu.py` | Müşterinin takvimine ekleyeceği dosya. |
@@ -1521,7 +1546,8 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 - Gerekçe şudur: sözleşme bağlantıyı teklif kaydında yeniden gösterir. Yalnız özet saklansaydı bağlantı yeniden gösterilemezdi.
 - Bağlantının son günü teklifin geçerlilik günüdür. Bu gün yoksa bağlantı 30 gün çalışır. Son gün dahildir.
 - Bilinmeyen, süresi dolan ve iptal edilen bağlantı aynı 404 `baglanti-gecersiz` yanıtını alır.
-- Açık yanıt yalnız `belge_html` ve `cumle` alanlarını taşır. Belge, bağlantı oluşturulurken saklanan belgedir.
+- Açık yanıt yalnız `belge_html`, `cumle` ve `onay` alanlarını taşır. Belge, bağlantı oluşturulurken saklanan belgedir.
+- Kullanıcı paylaşılan taslağı düzenlerse saklanan belge ve son gün de yenilenir. Adres aynı kalır.
 - Açık ucu Frappe'nin istek sınırlayıcısı korur: bir adres bir dakikada en çok 30 istek gönderir. Fazlası 429 `cok-istek` alır.
 - Sözleşmede 429 yanıtı yazmaz. Bu yanıt sunucunun ekidir.
 - Müşterinin sayfasını backend çizer. Adres şöyledir: `https://<alan adı>/api/method/sales_partner_core.rest.yonlendir?yol=teklif/<belirtec>`.
@@ -1538,6 +1564,21 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 docker compose exec -T backend bench --site sales-partner.localhost \
   set-config sp_on_yuz_adresi https://ornek-on-yuz.test
 ```
+
+#### Müşterinin teklif onayı
+
+Kod `crm/teklif_onayi.py` dosyasındadır.
+
+- Müşteri önce belgeyi görür. Belgenin altındaki düğme onay sayfasını açar. Onay sayfasındaki düğme teklifi onaylar.
+- Yalnız `POST` isteği onay sayılır. E-posta önizleme robotunun `GET` isteği teklifi değiştirmez.
+- Onay isteği müşterinin okuduğu belgenin özetini taşır. Belge o arada değiştiyse yanıt 409 `teklif-degisti` olur.
+- Onay önce teklifi, sonra bağlantıyı kilitler. Aynı anda gelen ikinci istek yeni kayıt yazmaz.
+- İptal edilen ve süresi dolan bağlantı 404 alır. Okuma ve onay aynı istek sınırına girer.
+- CRM ekibinden biri müşterinin yerine onaylayamaz ve 403 `ekip-onaylayamaz` alır.
+- Sayfanın ilk açılması ve onay fırsatın sorumlusuna bildirilir. Ekibin ve bilinen robotların isteği açılma sayılmaz.
+- Açılmanın yalnız zamanı saklanır. Müşterinin adresi ve cihazı saklanmaz.
+- Onay fırsatı değiştirmez. Sorumlu, teklif sayfasındaki düğmeyle fırsatı kazanıldı yapar.
+- Fırsatın tutarına teklifin KDV hariç lira tutarı yazılır. Hakediş de fırsatın tutarından hesaplanır.
 
 ### Müşterinin randevu bağlantısı
 

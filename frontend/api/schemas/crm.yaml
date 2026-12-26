@@ -813,9 +813,15 @@ CrmFirsatAyrintisi:
     - oneriler
     - kayip_nedenleri
     - sonraki_asama
+    - ilgili_kisi
   properties:
     firsat:
       $ref: ../openapi.yaml#/components/schemas/CrmFirsat
+    ilgili_kisi:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmIlgiliKisi
+        - type: 'null'
+      description: Fırsatın ilgili kişisi ve telefonu. Kişi seçilmediyse ya da görülemiyorsa boştur.
     asamalar:
       type: array
       description: Satış aşamaları. Sırayla gelir.
@@ -858,6 +864,29 @@ CrmFirsatAyrintisi:
         kurulu değilse alan gelmez.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmTalep
+CrmIlgiliKisi:
+  type: object
+  description: Fırsat sayfasının başındaki kişi. Kullanıcı bu kişiyi sayfadan telefonla arar.
+  required:
+    - kod
+    - ad
+    - telefon
+    - aranmasin
+  properties:
+    kod:
+      type: string
+      description: Kişinin kodu.
+    ad:
+      type: string
+      description: Kişinin adı.
+    telefon:
+      type:
+        - string
+        - 'null'
+      description: Kişinin telefonu. Kayıtlı değilse boştur.
+    aranmasin:
+      type: boolean
+      description: Müşteri aranmak istemediyse doğrudur. Ekran o zaman arama düğmesini çizmez.
 CrmFirsatGuncelleme:
   type: object
   description: >-
@@ -2016,6 +2045,10 @@ CrmTeklif:
     - kdv_tutari
     - genel_toplam
     - baglanti
+    - firsat_acik
+    - kaynak_teklif
+    - form_degerleri
+    - firsat_onerisi
     - surum
   properties:
     kod:
@@ -2073,6 +2106,26 @@ CrmTeklif:
     genel_toplam:
       type: number
       description: KDV dahil genel toplam.
+    firsat_acik:
+      type: boolean
+      description: Teklifin fırsatı açık mı? Kapalı fırsatın teklifi düzenlenmez ve kopyalanmaz.
+    kaynak_teklif:
+      type:
+        - string
+        - 'null'
+      description: Teklif başka bir tekliften kopyalandıysa o teklifin kodu. Kopya değilse `null` olur.
+    form_degerleri:
+      description: >-
+        Teklifi düzenleme ve kopyalama formunun ilk değerleri. Kapanan ürün yeni teklifte seçilemez. O
+        kalemde `urun_kodu` bulunmaz. Geçmiş geçerlilik günü `null` olur.
+      $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+    firsat_onerisi:
+      description: >-
+        Kabul edilen teklifin fırsata önerdiği tutar. Teklif kabul edilmediyse ya da fırsat kapalıysa
+        `null` olur. Sunucu fırsatı kendiliğinden değiştirmez.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmTeklifFirsatOnerisi
+        - type: 'null'
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmTeklifListesi:
@@ -2096,8 +2149,50 @@ CrmTeklifIstegi:
     firsat_kodu:
       type: string
       description: Teklifin bağlanacağı fırsatın kodu.
+    kaynak_teklif:
+      type: string
+      description: >-
+        Kopyalanan teklifin kodu. Aynı fırsatın teklifi olmalıdır. Hesap önizlemesi bu alanı kullanmaz.
     alanlar:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+CrmTeklifFirsatOnerisi:
+  type: object
+  description: Kabul edilen teklifin fırsatta değiştireceği tutar. Tutarlar KDV hariç liradır.
+  required:
+    - firsat_surumu
+    - firsat_tutari
+    - yeni_tutar
+  properties:
+    firsat_surumu:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    firsat_tutari:
+      type: number
+      description: Fırsatın şimdiki tutarı.
+    yeni_tutar:
+      type: number
+      description: Teklifin KDV hariç tutarının lira karşılığı. Kur teklifin hazırlandığı günün kurudur.
+CrmTeklifDuzenleme:
+  type: object
+  description: Taslak teklifin yeni değerleri. Alanlar teklif formunun şemasına uyar.
+  required:
+    - alanlar
+    - surum
+  properties:
+    alanlar:
+      $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmTeklifFirsataIsleme:
+  type: object
+  description: Kabul edilen teklifi fırsata işleme isteği. İki kaydın sürümü de denetlenir.
+  required:
+    - surum
+    - firsat_surumu
+  properties:
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    firsat_surumu:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmTeklifGuncelleme:
   type: object
   description: Teklifin yeni durumu.
@@ -2111,10 +2206,13 @@ CrmTeklifGuncelleme:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmEpostaTuru:
   type: string
-  description: E-postanın türü. Tanıtım e-postası ya da fiyatlı teklif.
+  description: >-
+    E-postanın türü. Tanıtım e-postası, fiyatlı teklif ya da kısa e-posta. Kısa e-postada şablon yoktur.
+    Konu `kisa:konu`, düz metin `kisa:govde` anahtarıyla `metinler` alanında gelir. İmza eklenir.
   enum:
     - tanitim
     - teklif
+    - kisa
 CrmEpostaKitlesi:
   type: object
   description: Alıcı kitlesi ve o kitle için hazır metin.
@@ -2244,6 +2342,23 @@ CrmEpostaIstegi:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     metinler:
       $ref: ../openapi.yaml#/components/schemas/CrmEpostaMetinleri
+    cc:
+      type: array
+      description: E-postanın kopyasını alacak adresler. En çok 10 adres. Alıcı bu adresleri görür.
+      items:
+        type: string
+    bcc:
+      type: array
+      description: E-postanın gizli kopyasını alacak adresler. En çok 10 adres. Alıcı bu adresleri görmez.
+      items:
+        type: string
+    ekler:
+      type: array
+      description: >-
+        Eklenecek dosyaların `CrmEk` kodları. En çok 5 dosya, toplam 10 MB. Dosya e-postanın bağlı olduğu
+        kaydın dosyası olmalıdır. Kullanıcının göremediği dosya 404 döner.
+      items:
+        type: string
     kaynak_izi:
       type: string
       description: >-
@@ -2269,6 +2384,21 @@ CrmEpostaTaslagi:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     metinler:
       $ref: ../openapi.yaml#/components/schemas/CrmEpostaMetinleri
+    cc:
+      type: array
+      description: CC adresleri. Boşsa alan gelmez.
+      items:
+        type: string
+    bcc:
+      type: array
+      description: BCC adresleri. Boşsa alan gelmez.
+      items:
+        type: string
+    ekler:
+      type: array
+      description: Eklenen dosyaların kodları. Silinen dosya listeden çıkar. Boşsa alan gelmez.
+      items:
+        type: string
 CrmEpostaEki:
   type: object
   description: E-postanın eki.
@@ -4022,6 +4152,7 @@ CrmTeklifBaglantisi:
     - yol
     - bitis_tarihi
     - cumle
+    - acilma_cumlesi
   properties:
     belirtec:
       type: string
@@ -4042,14 +4173,22 @@ CrmTeklifBaglantisi:
     cumle:
       type: string
       description: Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar.
+    acilma_cumlesi:
+      type:
+        - string
+        - 'null'
+      description: >-
+        Müşterinin sayfayı ilk açtığı günü söyleyen cümle. Müşteri sayfayı açmadıysa `null` olur.
+        Müşterinin adresi ve cihazı saklanmaz.
 CrmAcikTeklif:
   type: object
   description: >-
-    Web bağlantısıyla açılan teklif. Yalnız teklif belgesini ve geçerlilik cümlesini taşır. Kayıt
-    kodu, iç not ya da başka CRM verisi taşımaz.
+    Web bağlantısıyla açılan teklif. Teklif belgesini, geçerlilik cümlesini ve onay bilgisini
+    taşır. Fırsat kodu, iç not ya da başka CRM verisi taşımaz.
   required:
     - belge_html
     - cumle
+    - onay
   properties:
     belge_html:
       type: string
@@ -4059,6 +4198,44 @@ CrmAcikTeklif:
     cumle:
       type: string
       description: Bağlantının hangi güne kadar çalıştığını söyleyen cümle. Sunucu yazar.
+    onay:
+      $ref: ../openapi.yaml#/components/schemas/CrmAcikTeklifOnayi
+CrmAcikTeklifOnayi:
+  type: object
+  description: Müşterinin onay adımı için gereken bilgi. Cümleleri sunucu yazar.
+  required:
+    - durum
+    - cumle
+    - toplam_cumlesi
+    - belge_surumu
+  properties:
+    durum:
+      type: string
+      enum:
+        - bekliyor
+        - onaylandi
+        - kapali
+      description: >-
+        `bekliyor` müşteri teklifi onaylayabilir demektir. `onaylandi` teklif kabul edildi demektir.
+        `kapali` teklif artık onaylanamaz demektir.
+    cumle:
+      type: string
+      description: Onay durumunu müşteriye anlatan cümle.
+    toplam_cumlesi:
+      type: string
+      description: Teklifin KDV dahil toplamını söyleyen cümle.
+    belge_surumu:
+      type: string
+      description: Müşterinin gördüğü belgenin özeti. Onay isteği bu değeri geri gönderir.
+CrmTeklifOnayIstegi:
+  type: object
+  description: Müşterinin onayı.
+  required:
+    - belge_surumu
+  properties:
+    belge_surumu:
+      type: string
+      description: Müşterinin okuduğu belgenin özeti. Belge o arada değiştiyse sunucu 409 döner.
 CrmIsCizelgesiHucresi:
   type: object
   description: Zaman çizelgesinde bir satırın bir günü.

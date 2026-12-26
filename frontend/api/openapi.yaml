@@ -368,6 +368,10 @@ paths:
     $ref: ./paths/crm.yaml#/teklif_baglantisi
   /teklif-baglantisi/{belirtec}:
     $ref: ./paths/crm.yaml#/teklif_baglantisi_acik
+  /teklif-baglantisi/{belirtec}/onay:
+    $ref: ./paths/crm.yaml#/teklif_baglantisi_onay
+  /crm/teklifler/{kod}/firsata-isle:
+    $ref: ./paths/crm.yaml#/teklif_firsata_isle
   /crm/is-cizelgesi:
     $ref: ./paths/crm.yaml#/is_cizelgesi
   /crm/liste-hunisi:
@@ -957,6 +961,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmFirsatPanosu
     CrmFirsatAyrintisi:
       $ref: ./schemas/crm.yaml#/CrmFirsatAyrintisi
+    CrmIlgiliKisi:
+      $ref: ./schemas/crm.yaml#/CrmIlgiliKisi
     CrmFirsatGuncelleme:
       $ref: ./schemas/crm.yaml#/CrmFirsatGuncelleme
     CrmKisi:
@@ -1189,6 +1195,16 @@ components:
       $ref: ./schemas/crm.yaml#/CrmTeklifBaglantisi
     CrmAcikTeklif:
       $ref: ./schemas/crm.yaml#/CrmAcikTeklif
+    CrmAcikTeklifOnayi:
+      $ref: ./schemas/crm.yaml#/CrmAcikTeklifOnayi
+    CrmTeklifOnayIstegi:
+      $ref: ./schemas/crm.yaml#/CrmTeklifOnayIstegi
+    CrmTeklifFirsatOnerisi:
+      $ref: ./schemas/crm.yaml#/CrmTeklifFirsatOnerisi
+    CrmTeklifDuzenleme:
+      $ref: ./schemas/crm.yaml#/CrmTeklifDuzenleme
+    CrmTeklifFirsataIsleme:
+      $ref: ./schemas/crm.yaml#/CrmTeklifFirsataIsleme
     CrmIsCizelgesiHucresi:
       $ref: ./schemas/crm.yaml#/CrmIsCizelgesiHucresi
     CrmIsCizelgesiSatiri:
