@@ -15,6 +15,10 @@ Oturum:
     ortak_kodu:
       type: [string, 'null']
       description: Kullanıcı bir ortaksa ortağın kodu. Yönetim ekibinde boştur.
+    ortak_adi:
+      type: [string, 'null']
+      description: >-
+        Ortağın ekranda yazan adı. Seçmelidir. Kullanıcı ortak değilse ya da ortak kaydı yoksa boştur.
     proje:
       $ref: '../openapi.yaml#/components/schemas/Proje'
     proje_adi:

@@ -84,6 +84,14 @@
       "baslik": "E-posta ayarları",
       "soru": "E-postalar hangi hesaptan gidiyor?"
     },
+    "crm-teklif-kosullari": {
+      "baslik": "Teklif koşulları",
+      "soru": "Teklif belgesinde hangi koşullar yazıyor?"
+    },
+    "crm-yardim-kisileri": {
+      "baslik": "Yardım ekranındaki kişiler",
+      "soru": "Ortaklar yardım için kime yazıyor?"
+    },
     "crm-ara": {
       "baslik": "Arama",
       "soru": "Aradığım kayıt nerede?"
@@ -477,7 +485,7 @@
     "pano": {
       "etiket": "Görev panosu",
       "sayi": "Bu sütunda {{sayi}} görev var.",
-      "surukle": "Görevi tamamlamak için kartı “Tamamlandı” sütununa sürükleyip bırakabilirsiniz."
+      "surukle": "Kartı başka sütuna bırakınca görevin günü ya da durumu değişir."
     },
     "bolunmus": {
       "liste": "Görev listesi",
@@ -507,7 +515,34 @@
       "adimlar": "Görev hunisinin adımları",
       "bilgi": "Huni açık ve tamamlanan bütün görevleri sayar. Günü gelmeyen görev yalnız ilk adımda sayılır."
     },
-    "aciklama": "Görevi bitirince kutuyu işaretleyin."
+    "aciklama": "Görevi bitirince kutuyu işaretleyin. Yanlış işaretlediyseniz işareti kaldırın.",
+    "gunuDegisti": "Görevin yeni günü {{tarih}}.",
+    "duzenlendi": "Görevin bilgilerini kaydettiniz.",
+    "takipEklendi": "Takip görevini eklediniz.",
+    "eklendi": "“{{ad}}” kaydına görev eklediniz.",
+    "ara": "Arayın",
+    "araAdi": "Arayın: {{ad}}",
+    "yarina": "Yarına",
+    "yarinaAdi": "Yarına erteleyin: {{ad}}",
+    "haftaya": "Haftaya",
+    "haftayaAdi": "Haftaya erteleyin: {{ad}}",
+    "duzenleyin": "Düzenleyin",
+    "duzenleyinAdi": "Düzenleyin: {{ad}}",
+    "geriAl": "Geri alın",
+    "geriAlAdi": "Geri alın: {{ad}}",
+    "takip": "Sıradaki takip görevini ekleyin",
+    "form": {
+      "yeniDugme": "Yeni görev ekleyin",
+      "yeniBaslik": "Yeni görev",
+      "yeniAciklama": "Önce kaydı seçin. Sonra görevi yazın.",
+      "kayit": "Görev hangi kayda bağlı?",
+      "kayitAra": "Kaydın adını yazın",
+      "ekle": "Görevi ekleyin",
+      "duzenleBaslik": "Görevi düzenleyin",
+      "kaydet": "Görevi kaydedin",
+      "takipBaslik": "Sıradaki takip görevi",
+      "takipAciklama": "Bu kayıtta açık görev kalmadı. Yeni görevi yazın ve gününü seçin."
+    }
   },
   "notlar": {
     "baslik": "Notlar",
@@ -1256,10 +1291,12 @@
     "onizlemeHatasi": "Önizleme hazırlanamadı.",
     "ayar": {
       "durumBasligi": "Gönderimin durumu",
-      "apiVar": "Mailgun API anahtarı kayıtlı.",
-      "apiYok": "Mailgun API anahtarı kayıtlı değil.",
-      "webhookVar": "Mailgun bildirim imza anahtarı kayıtlı.",
-      "webhookYok": "Mailgun bildirim imza anahtarı kayıtlı değil.",
+      "apiVar": "Mailgun gönderim anahtarı kayıtlı.",
+      "apiYok": "Mailgun gönderim anahtarı kayıtlı değil.",
+      "webhookVar": "Mailgun bildirim anahtarı kayıtlı.",
+      "webhookYok": "Mailgun bildirim anahtarı kayıtlı değil.",
+      "tasindi": "Teklif koşulları ve yardım ekranındaki kişiler artık kendi sayfalarındadır.",
+      "tasinanlar": "Kendi sayfası olan ayarlar",
       "formBasligi": "Gönderim ayarları",
       "kaydet": "Ayarları kaydedin",
       "kaydedildi": "Ayarları kaydettiniz.",
@@ -1272,14 +1309,13 @@
         "kaldi": "Kaldı",
         "atlandi": "Atlandı"
       },
-      "ucBasligi": "Uç noktaları",
-      "ucAciklama": "Sunucu bu adresleri ayarlardan türetir. Adresleri Mailgun panelinde de kullanırsınız.",
-      "uclar": "Uç noktaları",
+      "ucBasligi": "Teknik bilgi",
+      "ucAciklama": "Bu adresler Mailgun hesabını kuran kişi içindir. Günlük kullanımda size gerekmez.",
+      "uclar": "Bağlantı adresleri",
       "grup": {
         "gonderim": "Gönderen bilgileri",
         "baglanti": "Mailgun bağlantısı",
         "firma": "İmza ve firma bilgileri",
-        "yardim": "Yardım ekranındaki kişiler",
         "diger": "Diğer ayarlar"
       }
     },
@@ -1566,9 +1602,10 @@
   },
   "anlik": {
     "baslik": "Anlık bildirim",
-    "ne": "CRM kapalıyken de bildirim bu cihaza gelir.",
+    "ne": "CRM kapalıyken de bildirim bu cihaza gelir. Hangi bildirimlerin geleceğini yukarıdaki listeden seçin.",
     "kapali": "Anlık bildirim bu cihazda kapalı. Düğmeye basınca tarayıcı sizden izin ister.",
     "acik": "Anlık bildirim bu cihazda açık.",
+    "turSecilmedi": "Henüz hiçbir bildirim türünü seçmediniz. Yukarıdaki listede “Anlık bildirim” kutularını işaretleyin. Sonra tercihleri kaydedin.",
     "ac": "Bu cihazda açın",
     "kapat": "Bu cihazda kapatın",
     "dene": "Deneme bildirimi gönderin",
@@ -1592,7 +1629,6 @@
     }
   },
   "bildirim": {
-    "aciklama": "Bildirimler yalnız bu ekranda görünür. E-posta ya da telefon bildirimi gitmez.",
     "okunmamisBasligi": "Okunmamış bildirimler",
     "okunmusBasligi": "Okunmuş bildirimler",
     "tumunuOku": "Hepsini okundu yapın",
@@ -1609,6 +1645,24 @@
       "dosya": "Dosya",
       "talep": "Destek",
       "musteriYaniti": "Müşteri yanıtı"
+    },
+    "tercih": {
+      "baslik": "Bildirimler başka nereden gelsin?",
+      "liste": "Bildirim türleri",
+      "aciklama": "Her bildirim bu sayfada görünür. Aynı bildirimi e-postayla ya da anlık bildirimle de alabilirsiniz.",
+      "eposta": "E-posta",
+      "anlik": "Anlık bildirim",
+      "cihazGerekli": "Anlık bildirim hiçbir cihazınızda açık değil. Aşağıdaki “Anlık bildirim” bölümünden bu cihazı açın.",
+      "kaydet": "Tercihleri kaydedin",
+      "kaydedildi": "Bildirim tercihlerinizi kaydettiniz.",
+      "ne": {
+        "hatirlatma": "Görevinizin günü gelince. Hatırlatma, siz uygulamayı açınca hazırlanır.",
+        "atama": "Size bir kayıt verilince ya da randevu değişince.",
+        "teklif": "Teklifiniz kabul ya da reddedilince.",
+        "dosya": "Kaydınıza başkası dosya ekleyince.",
+        "talep": "Size destek talebi verilince.",
+        "musteriYaniti": "Müşteri size yanıt yazınca."
+      }
     }
   },
   "kullanici": {
@@ -1632,6 +1686,12 @@
     "davetiIptalEt": "Daveti iptal edin",
     "davetEpostasi": "Sunucu bu kişiye davet e-postası gönderir. Kişi şifresini o e-postadan belirler."
   },
+  "ayarBolumu": {
+    "teklifAciklama": "Yazdığınız koşullar bundan sonra hazırlanan teklif belgelerinde görünür.",
+    "yardimAciklama": "Ortaklar bu kişileri Yardım ekranında görür ve onlara e-posta yazar.",
+    "kaydet": "Değişiklikleri kaydedin",
+    "kaydedildi": "Değişiklikleri kaydettiniz."
+  },
   "denetim": {
     "aciklama": "Sistem her değişikliği kendiliğinden kaydeder. Kayıtlar silinmez ve değiştirilmez.",
     "suzgecBasligi": "Kayıtları süzün",
@@ -1648,7 +1708,11 @@
     "sonraki": "Sonraki sayfa",
     "sayfalar": "Sayfalar",
     "eylemKisa": "İşlem",
-    "kullaniciKisa": "Kişi"
+    "kullaniciKisa": "Kişi",
+    "ilkGun": "İlk gün",
+    "sonGun": "Son gün",
+    "gunSecin": "Gün seçin",
+    "kaydiAcin": "“{{ad}}” kaydını açın"
   },
   "abonelik": {
     "planBasligi": "Planınız",
@@ -1772,12 +1836,40 @@
       "olay": "Olay",
       "zaman": "{{tarih}}, saat {{saat}}",
       "yanitBasligi": "Yanıt yazın",
-      "yanitAciklama": "Yanıt müşteriye e-postayla gider. İç notu yalnız ekip görür.",
-      "yanitGonder": "Gönderin",
+      "yanitAciklama": "Bu metin müşteriye e-postayla gider.",
+      "notAciklama": "Bu notu yalnız ekip görür. Not müşteriye gitmez.",
+      "sekmeYanit": "Müşteriye yanıt",
+      "sekmeNot": "İç not",
+      "notKaydet": "İç notu kaydedin",
+      "yanitVeCoz": "Gönderin ve çözüldü yapın",
+      "yanitVeCozum": "Yanıtı gönderdiniz. Talep çözüldü oldu.",
+      "yanitDosyalari": "Yanıtla gidecek dosyalar",
+      "dosyaGirdisi": "Yanıta eklenecek dosya",
+      "dosyaEkle": "Yanıta dosya ekleyin",
+      "dosyaCikar": "Çıkarın",
+      "dosyaCikarEtiketi": "“{{ad}}” dosyasını çıkarın",
+      "dosyaAciklama": "En çok 5 dosya ekleyebilirsiniz. Dosyalar talebin dosyalarında da görünür.",
+      "ekler": "Eklenen dosya: {{adlar}}",
+      "ustlen": "Üzerime alın",
+      "ustlenildi": "Talebi üzerinize aldınız.",
+      "yanitGonder": "Müşteriye gönderin",
       "saltOkur": "Bu talebi yalnız okuyabilirsiniz.",
       "hazirYanit": "Hazır yanıt kullanmak ister misiniz?",
       "hazirYanitYok": "Hazır yanıt kullanmayın",
       "hazirYanitDoldu": "Hazır yanıt kutuya yazıldı. Göndermeden önce okuyun.",
+      "hazirSoru": {
+        "baslik": "Kutuda yazınız var",
+        "aciklama": "Hazır yanıtı yazınızın sonuna ekleyebilirsiniz. Yazınızı silip yerine hazır yanıtı da koyabilirsiniz.",
+        "ekle": "Sonuna ekleyin",
+        "degistir": "Yazıyı değiştirin",
+        "vazgec": "Vazgeçin",
+        "eklendi": "Hazır yanıt yazınızın sonuna eklendi. Göndermeden önce okuyun."
+      },
+      "fark": {
+        "acik": "Sorun bitince talebi çözüldü yapın. Kapatma sonraki ayrı adımdır.",
+        "cozuldu": "Talep çözüldü ama daha kapanmadı. Müşteriye hâlâ yanıt yazabilirsiniz. Müşteri sorunun bittiğini söyleyince “Talebi kapatın” düğmesine basın.",
+        "kapali": "Talep kapandı. Kapalı talebe yanıt yazılmaz. Yanıt yazacaksanız önce “Talebi yeniden açın” düğmesine basın."
+      },
       "yanitGitti": "Yanıtı gönderdiniz. Talep yanıtlandı oldu.",
       "notEklendi": "İç notu eklediniz.",
       "islemBasligi": "İşlemler",
@@ -1820,7 +1912,7 @@
       "kategoriBasligi": "Konuya göre talepler",
       "kategori": "{{ad}} konusunda {{sayi}} talep var.",
       "sorumluBasligi": "Sorumlulara göre talepler",
-      "sorumluBos": "Sorumlusu olan talep yok.",
+      "sorumluBos": "Henüz destek talebi yok.",
       "tablo": {
         "baslik": "Sorumlulara göre talepler",
         "sorumlu": "Sorumlu",
@@ -1951,7 +2043,7 @@
     "kurulum": {
       "baslik": "Yönetici kurulumu",
       "aciklama": "Bu bölümü yalnız işletme sahibi görür.",
-      "yer": "Kişi bağlantısı takvimin ayarıyla buradan kurulur. Öteki kurulumları sistem yöneticisi sunucuda yapar.",
+      "yer": "Kişi bağlantısı takvimin ayarıyla buradan kurulur. Öteki kurulumları sistem yöneticisi yapar.",
       "kur": "Kurun",
       "kurEtiketi": "{{ad}} bağlantısını kurun",
       "kurulduSonucu": "{{ad}} bağlantısı kuruldu. Şimdi dönüş adresini kaydedin.",

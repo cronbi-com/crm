@@ -3,7 +3,7 @@
 Kural frontend'in örnek API'sindeki kuraldır. Kaynak: `src/baglanti/api/mock/yardim.ts`.
 - Oturumu açık her rol okur. Kişiler oturumdaki projenin kişileridir.
 - Liste her zaman üç kişi taşır. Sıra sabittir: muhasebe, operasyon ve işletme sahibi.
-- Adresleri işletme sahibi e-posta ayarları formunda girer. Değerler projenin e-posta ayarında durur.
+- Adresleri işletme sahibi “Yardım ekranındaki kişiler” ayarında girer. Değerler projenin e-posta ayarı kaydında durur.
 - Adresi girilmemiş kişide `eposta` boştur. Cümle adresin girilmediğini ve adresi kimin gireceğini söyler.
 
 Bu dosyada ad ve adres yoktur. Örnek adresler yalnız örnek veridedir: `crm/tohum.py`.
@@ -25,7 +25,7 @@ ROLLER = (
 ALANLAR = [f"yardim_{rol}_{ek}" for rol, _ in ROLLER for ek in ("adi", "eposta")]
 GIRILMEDI = "Bu e-posta adresi henüz girilmedi. Adresi işletme sahibi girer."
 # İşletme sahibi adresi kendisi girer. Cümle ona ekranın adını söyler.
-GIRILMEDI_SAHIP = "Bu e-posta adresi henüz girilmedi. Adresi “E-posta ayarları” ekranında girin."
+GIRILMEDI_SAHIP = "Bu e-posta adresi henüz girilmedi. Adresi “Yardım ekranındaki kişiler” ekranında girin."
 
 
 def _deger(ayar, alan: str) -> str | None:

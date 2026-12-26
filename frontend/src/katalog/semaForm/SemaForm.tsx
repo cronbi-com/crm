@@ -16,6 +16,7 @@ import {
   type FormVerisi,
   type JsonSema,
 } from './sema';
+import { TAKVIM } from '../takvim';
 import { IKINCI_GONDER_OZNITELIGI } from './ikinciGonder';
 import stiller from './SemaForm.module.css';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
@@ -240,6 +241,7 @@ function kontrolKur(sema: JsonSema, t: Ceviri): ReactElement {
           format={TARIH_GORUNUM_BICIMLERI}
           placeholder={t('form:tarihYerTutucu')}
           className={stiller.kontrol}
+          {...TAKVIM}
         />
       );
     case 'evetHayir':

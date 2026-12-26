@@ -23,6 +23,7 @@ from sales_partner_core.crm import (
     arama,
     baglanti,
     bildirim,
+    bildirim_tercihi,
     denetim,
     destek,
     ekler,
@@ -555,6 +556,7 @@ YOLLAR = [
     ("GET", rf"crm/destek/talepler/{KOD}", uc(destek.talep_getir)),
     ("PATCH", rf"crm/destek/talepler/{KOD}", uc(destek.talep_guncelle, govdeli=True)),
     ("POST", rf"crm/destek/talepler/{KOD}/yanitlar", uc(destek.talep_yanitla, 201, govdeli=True)),
+    ("POST", rf"crm/destek/talepler/{KOD}/ustlen", uc(destek.talep_ustlen)),
     ("GET", r"crm/destek/hazir-yanitlar", uc(destek.hazir_yanit_listesi)),
     ("POST", r"crm/destek/hazir-yanitlar", uc(destek.hazir_yanit_ekle, 201, govdeli=True)),
     ("PATCH", rf"crm/destek/hazir-yanitlar/{KOD}", uc(destek.hazir_yanit_guncelle, govdeli=True)),
@@ -565,6 +567,9 @@ YOLLAR = [
     # Bildirimler. Kullanıcı yalnız kendi bildirimini görür.
     ("GET", r"crm/bildirimler/sayi", uc(bildirim.bildirim_sayisi)),
     ("GET", r"crm/bildirimler", uc(bildirim.bildirim_listesi)),
+    # Kullanıcının kendi bildirim tercihleri. Yol, bildirim kodunun yolundan önce durur.
+    ("GET", r"crm/bildirimler/tercihler", uc(bildirim_tercihi.tercihleri_getir)),
+    ("PUT", r"crm/bildirimler/tercihler", uc(bildirim_tercihi.tercihleri_yaz, govdeli=True)),
     ("POST", r"crm/bildirimler/okundu", uc(bildirim.hepsini_okundu_yap)),
     # Anlık bildirim. Kullanıcı yalnız kendi cihazlarını görür, açar ve kapatır.
     ("GET", r"crm/anlik-bildirim", uc(anlik_bildirim.durum)),
@@ -599,7 +604,7 @@ YOLLAR = [
     ("GET", r"crm/kullanicilar", uc(yonetim.kullanici_listesi)),
     ("POST", r"crm/kullanicilar", uc(yonetim.kullanici_davet_et, 201, govdeli=True)),
     ("PATCH", rf"crm/kullanicilar/{KOD}", uc(yonetim.kullanici_guncelle, govdeli=True)),
-    ("GET", r"crm/denetim-kaydi", uc(denetim.denetim_listesi, sorgu=("eylem", "kullanici", "sayfa"))),
+    ("GET", r"crm/denetim-kaydi", uc(denetim.denetim_listesi, sorgu=("eylem", "kullanici", "sayfa", "ilk_gun", "son_gun"))),
     # Abonelik. Ekranı işletme sahibi ve muhasebe görür.
     ("GET", r"crm/abonelik", uc(abonelik.abonelik_getir)),
     ("POST", r"crm/abonelik/odemeler", uc(abonelik.odeme_bildir, 201, govdeli=True)),

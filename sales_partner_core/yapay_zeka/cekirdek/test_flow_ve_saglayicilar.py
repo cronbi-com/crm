@@ -92,7 +92,7 @@ class FlowEsleme(unittest.TestCase):
 
     def test_flow_anahtari_saglayicinin_ilk_anahtari_olur(self):
         bilgi = flow_esleme.flow_anahtari("anthropic")
-        self.assertEqual((bilgi.kimlik, bilgi.saglayici, bilgi.etiket), ("flow:anthropic", "anthropic", "Frappe ekranındaki anahtar"))
+        self.assertEqual((bilgi.kimlik, bilgi.saglayici, bilgi.etiket), ("flow:anthropic", "anthropic", "Sistem yönetimi ekranındaki anahtar"))
         self.assertLess(bilgi.sira, 0)
 
 
@@ -101,7 +101,7 @@ class FlowModelAnahtarlari(unittest.TestCase):
 
     def test_flow_modelinin_anahtari_saglayicinin_ek_anahtari_olur(self):
         bilgi = flow_esleme.flow_model_anahtari("Claude yedek", "anthropic", sira=2)
-        self.assertEqual((bilgi.kimlik, bilgi.saglayici, bilgi.etiket), ("flowmodel:Claude yedek", "anthropic", "Frappe modeli: Claude yedek"))
+        self.assertEqual((bilgi.kimlik, bilgi.saglayici, bilgi.etiket), ("flowmodel:Claude yedek", "anthropic", "Sistem yönetimi modeli: Claude yedek"))
         # Sağlayıcı kaydındaki anahtardan sonra, kendi eklediğimiz anahtarlardan önce gelir.
         self.assertLess(flow_esleme.flow_anahtari("anthropic").sira, bilgi.sira)
         self.assertLess(bilgi.sira, 0)

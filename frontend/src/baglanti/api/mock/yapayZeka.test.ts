@@ -115,7 +115,7 @@ describe('yapay zekâ ayarları: sistem yöneticisi', () => {
       veri.saglayicilar.flatMap((s) => s.anahtarlar).map((a) => [a.etiket, a.durum_cumlesi]),
     );
     expect(cumleler).toEqual({
-      'Frappe ekranındaki anahtar': 'Bu anahtar kullanıma hazır.',
+      'Sistem yönetimi ekranındaki anahtar': 'Bu anahtar kullanıma hazır.',
       'Ana anahtar': 'Bu anahtar kullanıma hazır.',
       'Yedek anahtar':
         'Bu anahtar kısa süreli sınıra takıldı. Sistem anahtarı 18 Kasım 2026 Çarşamba günü saat 14.05 yeniden dener.',
@@ -235,8 +235,7 @@ describe('yapay zekâ ayarları: sistem yöneticisi', () => {
   it('Frappe ekranındaki anahtarı değiştirmez ve silmez, yalnız yeniden açar', async () => {
     ornekSistemYoneticisiSec(true);
     const yol = { params: { path: { kimlik: 'flow:anthropic' } } };
-    const cumle =
-      "Bu anahtar Frappe ekranında yönetilir. Değişikliği Frappe'nin sağlayıcı ekranında yapın.";
+    const cumle = 'Bu anahtar sistem yönetimi ekranında durur. Değişikliği o ekranda yapın.';
     for (const body of [{ etkin: false }, { api_key: ORNEK_DEGER }, { etiket: 'Başka' }]) {
       const ret = await hataAl(api.PATCH('/yapay-zeka/anahtarlar/{kimlik}', { ...yol, body }));
       expect(ret).toMatchObject({ durum: 409, kod: 'frappe-anahtari', mesaj: cumle });

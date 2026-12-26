@@ -65,7 +65,7 @@ test('üçüncü proje 320: kullanıcı giriş yapar ve yardım ekranı girilmem
   await expect(kisiler).toHaveCount(3);
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
   await expect(kisiler.first()).toContainText(
-    'Bu e-posta adresi henüz girilmedi. Adresi “E-posta ayarları” ekranında girin.',
+    'Bu e-posta adresi henüz girilmedi. Adresi “Yardım ekranındaki kişiler” ekranında girin.',
   );
   expect(await yatayTasma(page)).toBeNull();
 });

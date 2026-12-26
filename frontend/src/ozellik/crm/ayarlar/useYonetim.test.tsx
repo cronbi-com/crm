@@ -139,6 +139,7 @@ describe('useDenetimKaydi', () => {
       eylemAdi: 'Kayıt değişikliği',
       zamanCumlesi: '17 Kasım 2026 Salı, saat 16:40',
       kayitCumlesi: 'İşlem “Gül Aydın” kaydında yapıldı. Kayıt kodu ADY-0005.',
+      kayitBaglantisi: { adres: '/crm/adaylar/ADY-0005', metin: '“Gül Aydın” kaydını açın' },
     });
     expect(m.eylemSecenekleri[0]).toEqual({ value: 'hepsi', label: 'Bütün işlemler' });
     expect(m.eylemSecenekleri).toHaveLength(11);
@@ -162,7 +163,7 @@ describe('useDenetimKaydi', () => {
     act(() => ilk.kullaniciSec('istoc-cozum-03'));
     const suzuldu = await bekle(kayit, (x) => x.satirlar.length === 2);
     expect(kayit.yol()).toBe(`${DENETIM}?kullanici=istoc-cozum-03`);
-    expect(suzuldu.secili).toEqual({ eylem: 'hepsi', kullanici: 'istoc-cozum-03' });
+    expect(suzuldu.secili).toMatchObject({ eylem: 'hepsi', kullanici: 'istoc-cozum-03' });
     expect(suzuldu.sonrakiSayfa).toBeNull();
     act(() => suzuldu.eylemSec('ayar'));
     const bos = await bekle(kayit, (x) => x.satirlar.length === 0);
@@ -171,6 +172,30 @@ describe('useDenetimKaydi', () => {
     act(() => bos.temizle());
     await bekle(kayit, (x) => x.satirlar.length === 10);
     expect(kayit.yol()).toBe(DENETIM);
+  });
+
+  it('gün süzgeci adrese yazılır ve öteki süzgeçlerle birlikte çalışır', async () => {
+    const kayit = denetim(`${DENETIM}?eylem=kayit-degisikligi&sayfa=2`);
+    const ilk = await bekle(kayit, (x) => x.durum === 'hazir');
+    act(() => ilk.ilkGunSec('2026-11-17'));
+    const suzuldu = await bekle(
+      kayit,
+      (x) => x.secili.ilkGun === '2026-11-17' && x.satirlar.length > 0 && x.satirlar.length < 10,
+    );
+    expect(kayit.yol()).toBe(`${DENETIM}?eylem=kayit-degisikligi&ilk=2026-11-17`);
+    expect(suzuldu.satirlar.every((s) => s.zamanCumlesi.startsWith('17 Kasım 2026'))).toBe(true);
+    // Son gün ilk günden önceyse aralık ters kalmaz. İlk gün de o güne taşınır.
+    act(() => suzuldu.sonGunSec('2026-11-10'));
+    const tasindi = await bekle(kayit, (x) => x.secili.sonGun === '2026-11-10');
+    expect(tasindi.secili.ilkGun).toBe('2026-11-10');
+    act(() => tasindi.temizle());
+    await bekle(kayit, (x) => !x.suzgecVar);
+    expect(kayit.yol()).toBe(DENETIM);
+  });
+
+  it('adresteki bozuk günü sunucunun cümlesiyle söyler', async () => {
+    const m = await bekle(denetim(`${DENETIM}?ilk=dun`), (x) => x.durum === 'hata');
+    expect(m.hataMesaji).toBe('Tarihi takvimden yeniden seçin.');
   });
 
   it('ortak denetim kaydını göremez', async () => {

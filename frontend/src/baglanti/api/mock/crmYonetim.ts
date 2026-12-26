@@ -13,6 +13,7 @@ import {
   butunKullaniciEpostalari,
   crmDeposu,
   denetimYaz,
+  kayitBul,
   sahipBaglami,
   sonrakiKod,
   sonrakiSurum,
@@ -26,6 +27,7 @@ import {
   type DenetimKaydi,
   type KullaniciKaydi,
 } from './crmYonetimVeri';
+import { ornekProje } from './oturumDurumu';
 import type { Rol, Sema } from './tipler';
 import { API, hata, HATALAR, yanit, type Baglam } from './yardimci';
 
@@ -84,6 +86,46 @@ function kullaniciSiniri(kullanicilar: readonly KullaniciKaydi[]) {
   };
 }
 
+const KAYIT_TURLERI = {
+  ADY: 'aday',
+  FRS: 'firsat',
+  KSI: 'kisi',
+  KRM: 'kurum',
+} as const;
+
+/** Satırın bugün açabildiği kayıt. Kayıt silindiyse ya da başka projedeyse boştur. */
+function kayitBaglantisi(kod: string | null): Sema<'CrmDenetimBaglantisi'> | null {
+  if (!kod) return null;
+  const depo = crmDeposu();
+  const onek = kod.slice(0, kod.indexOf('-'));
+  if (onek === 'TLP') {
+    return depo.talepler.some((t) => t.kod === kod) ? { tur: 'talep', kod } : null;
+  }
+  if (onek === 'TKL') {
+    // Teklifi görme izni teklifin fırsatından gelir.
+    const teklif = depo.teklifler.find((t) => t.kod === kod);
+    return teklif && kayitBaglantisi(teklif.firsat_kodu) ? { tur: 'teklif', kod } : null;
+  }
+  if (!Object.hasOwn(KAYIT_TURLERI, onek)) return null;
+  const tur = KAYIT_TURLERI[onek as keyof typeof KAYIT_TURLERI];
+  const sahip = kayitBul(tur, kod)?.sahip;
+  const projede = sahip?.startsWith(`${ornekProje()}-`) || sahip?.startsWith('personel:');
+  return projede ? { tur, kod } : null;
+}
+
+const GUN_DESENI = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Süzgecin günü. Boş değer süzgeç yok demektir. Bozuk gün `undefined` döner. */
+function gunOku(deger: string | null): string | null | undefined {
+  if (!deger) return null;
+  const gun = new Date(`${deger}T00:00:00Z`);
+  const gecerli =
+    GUN_DESENI.test(deger) &&
+    !Number.isNaN(gun.getTime()) &&
+    gun.toISOString().slice(0, 10) === deger;
+  return gecerli ? deger : undefined;
+}
+
 function denetimSatiri(d: DenetimKaydi): Sema<'CrmDenetimKaydi'> {
   return {
     kod: d.kod,
@@ -94,6 +136,7 @@ function denetimSatiri(d: DenetimKaydi): Sema<'CrmDenetimKaydi'> {
     cumle: d.cumle,
     kayit_kodu: d.kayit_kodu,
     kayit_adi: d.kayit_adi,
+    kayit_baglantisi: kayitBaglantisi(d.kayit_kodu),
   };
 }
 
@@ -236,10 +279,22 @@ export const crmYonetimIsleyicileri: HttpHandler[] = [
     if (eylem !== null && !Object.hasOwn(DENETIM_EYLEM_ADLARI, eylem)) {
       return hata(400, 'eylem-gecersiz', 'İşlem türü listedeki türlerden biri olmalı.');
     }
+    const ilkGun = gunOku(sorgu.get('ilk_gun'));
+    const sonGun = gunOku(sorgu.get('son_gun'));
+    if (ilkGun === undefined || sonGun === undefined) {
+      return hata(400, 'tarih-gecersiz', 'Tarihi takvimden yeniden seçin.');
+    }
+    if (ilkGun && sonGun && ilkGun > sonGun) {
+      return hata(400, 'tarih-araligi', 'İlk gün, son günden sonra olamaz. Günleri yeniden seçin.');
+    }
     const kullanici = sorgu.get('kullanici');
     const hepsi = crmDeposu().denetim;
     const uyan = hepsi
       .filter((d) => (eylem === null || d.eylem === eylem) && (!kullanici || d.yapan === kullanici))
+      .filter((d) => {
+        const gun = d.zaman.slice(0, 10);
+        return (!ilkGun || gun >= ilkGun) && (!sonGun || gun <= sonGun);
+      })
       .sort((x, y) => y.zaman.localeCompare(x.zaman) || y.kod.localeCompare(x.kod));
     const sayfaSayisi = Math.max(1, Math.ceil(uyan.length / SAYFA_BOYUTU));
     const istenen = Number(sorgu.get('sayfa') ?? '1');

@@ -50,15 +50,45 @@ describe('useGorevler', () => {
     expect(sonra.gruplar.map((g) => [g.baslik, g.gorevler.length])).toEqual([['Tamamlananlar', 1]]);
   });
 
-  it('görev tamamlanınca açık listeden çıkar ve özet değişir', async () => {
+  it('görev tamamlanınca satır yerinde kalır, özet değişir ve işlem geri alınır', async () => {
     const kayit = ciz();
     const m = await bekle(kayit, (x) => !x.yukleniyor && x.islem.yazabilir);
     const gorev = m.gruplar[0]?.gorevler[0];
     if (!gorev) throw new Error('Görev yok');
     act(() => m.islem.degistir(gorev));
     const sonra = await bekle(kayit, (x) => x.ozet[1] === '1 görev gecikti.');
-    expect(sonra.gruplar[0]?.gorevler).toHaveLength(1);
-    expect(sonra.islem.sonuc).toBe('Görevi tamamladınız.');
+    expect(sonra.gruplar[0]?.gorevler.map((g) => [g.kod, g.durum])[0]).toEqual([
+      gorev.kod,
+      'tamamlandi',
+    ]);
+    const biten = await bekle(kayit, (x) => x.islem.sonuc === 'Görevi tamamladınız.');
+    const satir = biten.gruplar[0]?.gorevler[0];
+    if (!satir) throw new Error('Satır yok');
+    expect(biten.islem.geriAlinabilir(satir)).toBe(true);
+    act(() => biten.islem.degistir(satir));
+    const geri = await bekle(kayit, (x) => x.islem.sonuc === 'Görevi yeniden açtınız.');
+    expect(geri.ozet[1]).toBe('2 görev gecikti.');
+    expect(geri.gruplar[0]?.gorevler[0]).toMatchObject({ kod: gorev.kod, durum: 'acik' });
+  });
+
+  it('ertelenen görev yerinde kalır ve yeni gününü söyler', async () => {
+    const kayit = ciz();
+    const m = await bekle(kayit, (x) => !x.yukleniyor && x.islem.yazabilir);
+    const gorev = m.gruplar[0]?.gorevler[0];
+    if (!gorev) throw new Error('Görev yok');
+    act(() => m.islem.ertele(gorev, 'yarin'));
+    const sonra = await bekle(kayit, (x) => x.islem.sonuc !== null);
+    expect(sonra.islem.sonuc).toBe('Görevin yeni günü 19 Kasım 2026 Perşembe.');
+    expect(sonra.gruplar[0]?.gorevler[0]).toMatchObject({
+      kod: gorev.kod,
+      bitis_tarihi: '2026-11-19',
+    });
+    // Seçim değişince liste baştan kurulur. Görev kendi grubuna geçer.
+    act(() => sonra.secimDegistir('tamamlandi'));
+    const biten = await bekle(kayit, (x) => !x.yukleniyor && x.secim === 'tamamlandi');
+    act(() => biten.secimDegistir('acik'));
+    const yeni = await bekle(kayit, (x) => !x.yukleniyor && x.gruplar.length === 3);
+    expect(yeni.gruplar[2]?.gorevler.some((g) => g.kod === gorev.kod)).toBe(true);
   });
 
   it('açık görev yoksa bunu söyler', async () => {

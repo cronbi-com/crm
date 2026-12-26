@@ -283,7 +283,11 @@ CrmGorev:
     - hatirlatma
     - takvimde
     - takvim_cumlesi
+    - ertelenebilir
   properties:
+    ertelenebilir:
+      type: boolean
+      description: Müşteriyle verilen randevu ertelenemez. O görevde bu alan yanlıştır.
     arama_telefonu:
       type:
         - string
@@ -341,6 +345,11 @@ CrmGorev:
     hatirlatma:
       type: boolean
       description: Görev gününde kullanıcıya hatırlatılır mı?
+    siradaki_onerilir:
+      type: boolean
+      description: >-
+        Yalnız görev güncelleme yanıtında gelir. Görev bitti, kayıtta başka açık görev kalmadı ve
+        kayıt açıksa doğrudur. Ekran o zaman sıradaki takip görevini önerir.
 CrmGorevOzeti:
   type: object
   description: Açık görevlerin sayıları. Sunucu sayar.
@@ -377,8 +386,8 @@ CrmGorevListesi:
 CrmGorevGuncelleme:
   type: object
   description: >-
-    Görevin yeni durumu. `durum` ya da `grup` alanından biri gönderilir. Pano kartı sürüklenince
-    `grup` gönderilir ve sunucu ne olacağına karar verir.
+    Görevde istenen değişiklik. `durum`, `grup`, `ertele` ve `alanlar` alanlarından yalnız biri
+    gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir.
   required:
     - surum
   properties:
@@ -391,14 +400,25 @@ CrmGorevGuncelleme:
     grup:
       type: string
       description: >-
-        Kartın bırakıldığı pano sütunu. `tamamlandi` görevi tamamlar. Tamamlanan görev başka
-        sütuna bırakılırsa yeniden açılır ve gününe göre yerleşir. Açık görev başka bir gün
-        sütununa taşınamaz. Sunucu o zaman 409 döner.
+        Kartın bırakıldığı pano sütunu. `tamamlandi` görevi tamamlar. `bugun` görevin gününü bugün
+        yapar. `sonra` günü gelmiş görevi yarına alır. Tamamlanan görev başka sütuna bırakılırsa
+        yeniden açılır. Açık görev `gecikti` sütununa taşınamaz. Sunucu o zaman 409 döner.
       enum:
         - gecikti
         - bugun
         - sonra
         - tamamlandi
+    ertele:
+      type: string
+      description: >-
+        Görevi erteler. `yarin` görevi yarına, `haftaya` bugünden yedi gün sonraya alır. Günü sunucu
+        hesaplar. Görevin saati değişmez. Müşteriyle verilen randevu ertelenmez, sunucu 409 döner.
+      enum:
+        - yarin
+        - haftaya
+    alanlar:
+      description: Görev formunun alanları. Görevin adı, günü ve hatırlatması değişir.
+      $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmNot:
@@ -1713,6 +1733,9 @@ CrmFormAdi:
     - eposta
     - eposta-teklif
     - eposta-ayarlari
+    - eposta-gonderimi
+    - teklif-kosullari
+    - yardim-kisileri
     - kurum-ust
     - ice-aktar
     - ozel-alan
@@ -2837,7 +2860,7 @@ CrmEpostaAyarlari:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     api_anahtari_var:
       type: boolean
-      description: Mailgun API anahtarı kayıtlıysa doğrudur.
+      description: Mailgun gönderim anahtarı kayıtlıysa doğrudur.
     webhook_anahtari_var:
       type: boolean
       description: Mailgun bildirim imza anahtarı kayıtlıysa doğrudur.
@@ -2854,6 +2877,15 @@ CrmEpostaAyarlari:
         $ref: ../openapi.yaml#/components/schemas/CrmEpostaUcNoktasi
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmAyarBolumu:
+  type: string
+  description: >-
+    Ayar kaydının bir bölümü. Bölümün adı formunun da adıdır. Bölüm yazılırsa yalnız o bölümün
+    alanları değişir. Yazılmazsa bütün alanlar değişir.
+  enum:
+    - eposta-gonderimi
+    - teklif-kosullari
+    - yardim-kisileri
 CrmEpostaAyarGuncelleme:
   type: object
   description: E-posta ayarlarının yeni değerleri. Boş bırakılan gizli anahtar değişmez.
@@ -2861,6 +2893,8 @@ CrmEpostaAyarGuncelleme:
     - alanlar
     - surum
   properties:
+    bolum:
+      $ref: ../openapi.yaml#/components/schemas/CrmAyarBolumu
     alanlar:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     surum:
@@ -3848,6 +3882,7 @@ CrmTalepAyrintisi:
     - akis
     - sonraki_durumlar
     - yanitlanabilir
+    - ustlenilebilir
     - sorumlular
   properties:
     talep:
@@ -3868,6 +3903,9 @@ CrmTalepAyrintisi:
     yanitlanabilir:
       type: boolean
       description: Kullanıcı bu talebe yanıt yazabiliyorsa doğrudur.
+    ustlenilebilir:
+      type: boolean
+      description: Talebin sorumlusu yoksa ve kullanıcı onu üzerine alabiliyorsa doğrudur.
     sorumlular:
       type: array
       description: Talebin atanabileceği kişiler. Atama yetkisi yoksa boştur.
@@ -3908,6 +3946,18 @@ CrmTalepYaniti:
       minLength: 1
       maxLength: 5000
       description: Yanıtın metni.
+    ekler:
+      type: array
+      maxItems: 5
+      description: Yanıtla giden dosyaların kodları. Dosyalar bu talebin dosyaları olmalıdır. İç notta kullanılmaz.
+      items:
+        type: string
+    coz:
+      type: boolean
+      description: Doğruysa talep yanıttan sonra çözüldü olur. İç notta kullanılmaz.
+    surum:
+      type: string
+      description: Ekrandaki talebin sürümü. Yalnız `coz` doğruyken gerekir.
 CrmDestekSorumluSatiri:
   type: object
   description: Bir sorumlunun destek sayıları.
@@ -3919,11 +3969,13 @@ CrmDestekSorumluSatiri:
     - sla_gecen_sayisi
   properties:
     kod:
-      type: string
-      description: Sorumlunun kodu.
+      oneOf:
+        - type: string
+        - type: 'null'
+      description: Sorumlunun kodu. Sorumlusu olmayan taleplerin satırında boştur.
     ad:
       type: string
-      description: Sorumlunun adı.
+      description: Sorumlunun adı. Sorumlusu olmayan taleplerin satırında "Sorumlusu yok" yazar.
     acik_sayisi:
       type: integer
       description: Açık talep sayısı.
@@ -3987,7 +4039,9 @@ CrmDestekRaporu:
             description: Talep sayısı.
     sorumlular:
       type: array
-      description: Sorumlulara göre sayılar.
+      description: >-
+        Sorumlulara göre sayılar. Sorumlusu olmayan talepler son satırdadır. Açık sayıların toplamı
+        `acik_sayisi` değerine, çözülen sayıların toplamı `cozulen_sayisi` değerine eşittir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmDestekSorumluSatiri
 CrmBildirim:
@@ -4081,6 +4135,69 @@ CrmBildirimSayisi:
     cumle:
       type: string
       description: Okunmamış bildirim sayısını söyleyen cümle.
+CrmBildirimTercihi:
+  type: object
+  description: Bir bildirim türünün iki yolu. İki yol birbirinden ayrı açılır.
+  required:
+    - tur
+    - eposta
+    - anlik
+  properties:
+    tur:
+      type: string
+      description: Bildirimin türü. Değerler `CrmBildirim` şemasındaki türlerdir.
+      enum:
+        - hatirlatma
+        - atama
+        - teklif
+        - dosya
+        - talep
+        - musteri-yaniti
+    eposta:
+      type: boolean
+      description: Bu bildirim e-postayla da gider mi?
+    anlik:
+      type: boolean
+      description: Bu bildirim anlık bildirimle de gider mi?
+CrmBildirimTercihleri:
+  type: object
+  description: Kullanıcının bildirim tercihleri. Her tür bir kez yer alır.
+  required:
+    - turler
+    - eposta_hazir
+    - eposta_cumlesi
+    - surum
+  properties:
+    turler:
+      type: array
+      description: Bildirim türleri ve açık yolları.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihi
+    eposta_hazir:
+      type: boolean
+      description: Projenin e-posta ayarı gönderime hazır mı?
+    eposta_cumlesi:
+      type: string
+      description: E-postanın gideceği adresi ya da neden gitmediğini söyleyen cümle.
+    surum:
+      type: string
+      description: Tercihin sürümü. Kaydederken bu değeri geri gönderin. Tercih yoksa `0` gelir.
+CrmBildirimTercihGuncelleme:
+  type: object
+  description: Değişen bildirim tercihleri. İstekte olmayan tür değişmez.
+  required:
+    - turler
+    - surum
+  properties:
+    turler:
+      type: array
+      description: Yeni tercihler. Bir tür en çok bir kez yazılır.
+      minItems: 1
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihi
+    surum:
+      type: string
+      description: Okunan tercihin sürümü.
 CrmBildirimGuncelleme:
   type: object
   description: Bildirimin yeni okunma durumu.
@@ -4214,6 +4331,7 @@ CrmDenetimKaydi:
     - cumle
     - kayit_kodu
     - kayit_adi
+    - kayit_baglantisi
   properties:
     kod:
       type: string
@@ -4243,6 +4361,32 @@ CrmDenetimKaydi:
         - type: string
         - type: 'null'
       description: İşlemin yapıldığı kaydın adı. Kayıt yoksa boştur.
+    kayit_baglantisi:
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmDenetimBaglantisi
+        - type: 'null'
+      description: >-
+        Satırın açtığı kayıt. Kayıt silindiyse, birleştirildiyse ya da görülemiyorsa boştur.
+CrmDenetimBaglantisi:
+  type: object
+  description: Denetim satırının açtığı kaydın türü ve kodu.
+  required:
+    - tur
+    - kod
+  properties:
+    tur:
+      type: string
+      description: Kaydın türü.
+      enum:
+        - aday
+        - firsat
+        - kisi
+        - kurum
+        - talep
+        - teklif
+    kod:
+      type: string
+      description: Kaydın kodu.
 CrmDenetimListesi:
   type: object
   description: Denetim kaydının bir sayfası ve süzgeç seçenekleri.

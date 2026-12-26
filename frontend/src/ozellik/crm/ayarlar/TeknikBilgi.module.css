@@ -1,0 +1,18 @@
+/* Başlık dokunma ölçüsündedir. Bölüm kutu içinde kutu olmaz, çerçevesi yoktur. */
+.teknik {
+  font-size: var(--sp-yazi-govde);
+}
+
+.teknik :global(.ant-collapse-item > .ant-collapse-header) {
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  padding-inline: 0;
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.teknik :global(.ant-collapse-panel > .ant-collapse-body) {
+  display: grid;
+  gap: var(--sp-bosluk-b3);
+  padding-inline: 0;
+}

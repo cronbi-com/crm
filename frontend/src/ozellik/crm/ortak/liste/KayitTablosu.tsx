@@ -23,8 +23,11 @@ const TURLER: Record<AlanTuru, SutunTuru> = {
 };
 /** Uzun metin taşıyan alanlar. Bu sütunlar kalan yeri alır ve satır satır sarılır. */
 const UZUN_ALANLAR = new Set(['ihtiyac', 'konu', 'baslik']);
-/** Tam cümle taşıyan alanlar. Sütun dar kalırsa cümle beş satıra bölünürdü. */
-const CUMLE_GENISLIGI: Partial<Record<string, number>> = { sla_durumu: 18 };
+/**
+ * Kendi genişliği olan alanlar, `rem` olarak. Çözüm süresi tam cümledir, dar kalırsa beş satıra bölünürdü.
+ * Öncelik tek kısa sözdür. İki değer birlikte, 1440 pikselde çözüm süresinin kesilmesini önler.
+ */
+const ALAN_GENISLIGI: Partial<Record<string, number>> = { sla_durumu: 14, oncelik: 8 };
 
 export interface TabloSatiri<K> {
   kod: string;
@@ -83,7 +86,7 @@ export function KayitTablosu<K extends object>({
         anahtar: alan.alan,
         baslik: alan.ad,
         tur: UZUN_ALANLAR.has(alan.alan) ? 'aciklama' : TURLER[alan.tur],
-        enAzGenislik: CUMLE_GENISLIGI[alan.alan],
+        enAzGenislik: ALAN_GENISLIGI[alan.alan],
         birincil: alan === denetim.alanlar[0],
         deger: (satir) => yaz(alan, satir.kayit),
         siralama: {

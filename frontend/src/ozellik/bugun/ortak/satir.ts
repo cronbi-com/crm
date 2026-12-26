@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { Sema } from '@/baglanti/api';
 import type { AiBaglami } from '@/katalog/ai';
+import { telefonBaglantisi } from '@/uygulama/bicim';
 import { kayitAi } from './ai';
 import { baglantiCoz, type BaglantiModeli } from './baglanti';
 
@@ -25,6 +26,10 @@ export interface SatirModeli {
   saat: string | null;
   /** Satırın tek bağlantısı. Adres çözülemezse `null`. */
   baglanti: BaglantiModeli | null;
+  /** Satırdaki görev. Kullanıcı görevi satırdan bitirir ve erteler. Yazamayan kullanıcıda `null`. */
+  gorev: Sema<'BugunSatirGorevi'> | null;
+  /** Kaydı arayan `tel:` bağlantısı. Numara yoksa `null`. */
+  ara: string | null;
   /** Satırın yapay zekâ bağlamı. Sunucu açıklanabilir kayıt vermediyse yoktur. */
   ai?: AiBaglami;
 }
@@ -49,6 +54,8 @@ export function satirModeli(
     vurgu: satir.vurgu,
     saat: saatli ? (satir.saat ?? t('bugun:satir.gunIcinde')) : null,
     baglanti: baglantiCoz(satir.baglanti),
+    gorev: satir.gorev,
+    ara: telefonBaglantisi(satir.telefon),
     ai: kayitAi(satir.kayit, satir.baslik),
   };
 }

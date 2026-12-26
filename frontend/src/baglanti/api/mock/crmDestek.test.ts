@@ -331,6 +331,53 @@ describe('CRM örnek API: destek talebi açma, hazır yanıt ve rapor', () => {
     });
   });
 
+  it('sorumlusu olmayan talebi yalnız ilk basan üzerine alır', async () => {
+    const ustlen = (kod: string) =>
+      api.POST('/crm/destek/talepler/{kod}/ustlen', { params: { path: { kod } } });
+    ornekRolSec('ortak');
+    expect((await talep('TLP-0003')).data?.ustlenilebilir).toBe(true);
+    const { data } = await ustlen('TLP-0003');
+    expect(data?.talep.sorumlu_kodu).toBe('istoc-cozum-05');
+    expect(data?.ustlenilebilir).toBe(false);
+    expect(data?.akis.at(-1)?.metin).toBe('Seda Özdemir talebi üzerine aldı.');
+    // İkinci basış bir şey değiştirmez.
+    expect((await ustlen('TLP-0003')).data?.akis.length).toBe(data?.akis.length);
+    ornekRolSec('sahip');
+    expect(await hataAl(ustlen('TLP-0003'))).toMatchObject({
+      durum: 409,
+      kod: 'talep-ustlenilmis',
+    });
+    ornekRolSec('muhasebe');
+    expect((await hataAl(ustlen('TLP-0003'))).durum).toBe(403);
+    ornekRolSec('ortak');
+    expect((await hataAl(ustlen('TLP-0007'))).durum).toBe(404);
+  });
+
+  it('yanıt dosya taşır ve talebi çözüldü yapar', async () => {
+    ornekRolSec('ortak');
+    const form = new FormData();
+    form.append('kayit_turu', 'talep');
+    form.append('kayit_kodu', 'TLP-0001');
+    form.append('dosya', new File(['metin'], 'kilavuz.txt'));
+    const ek = await api.POST('/crm/ekler', {
+      body: { kayit_turu: 'talep', kayit_kodu: 'TLP-0001', dosya: '' },
+      bodySerializer: () => form,
+    });
+    const surum = (await talep('TLP-0001')).data?.talep.surum ?? '';
+    const gonder = (kod: string, body: Sema<'CrmTalepYaniti'>) =>
+      api.POST('/crm/destek/talepler/{kod}/yanitlar', { params: { path: { kod } }, body });
+    const temel = { tur: 'yanit' as const, metin: 'Ektedir.', ekler: [ek.data?.kod ?? ''] };
+    expect((await hataAl(gonder('TLP-0002', temel))).kod).toBe('ek-bulunamadi');
+    expect((await hataAl(gonder('TLP-0001', { ...temel, tur: 'ic-not' }))).kod).toBe(
+      'ek-ic-notta-yok',
+    );
+    expect((await hataAl(gonder('TLP-0001', { ...temel, coz: true }))).kod).toBe('surum-eski');
+    const { data } = await gonder('TLP-0001', { ...temel, coz: true, surum });
+    expect(data?.talep.durum).toBe('cozuldu');
+    expect(data?.akis.at(-3)?.ekler).toEqual(['kilavuz.txt']);
+    expect(data?.akis.at(-1)?.metin).toBe('Seda Özdemir durumu “Çözüldü” yaptı.');
+  });
+
   it('hazır yanıtı sahip ve operasyon yönetir, herkes talebe göre doldurur', async () => {
     ornekRolSec('ortak');
     const yanitlar = (await api.GET('/crm/destek/hazir-yanitlar')).data?.hazir_yanitlar ?? [];
@@ -386,6 +433,19 @@ describe('CRM örnek API: destek talebi açma, hazır yanıt ve rapor', () => {
       cozulen_sayisi: 2,
       sla_gecen_sayisi: 0,
     });
+    // Satırların toplamı özetteki sayılara eşittir. Sorumlusu olmayan talepler son satırdadır.
+    for (const rol of ['ortak', 'sahip'] as const) {
+      ornekRolSec(rol);
+      const veri = (await api.GET('/crm/destek/rapor')).data;
+      const topla = (alan: 'acik_sayisi' | 'cozulen_sayisi') =>
+        veri?.sorumlular.reduce((toplam, s) => toplam + s[alan], 0);
+      expect(topla('acik_sayisi')).toBe(veri?.acik_sayisi);
+      expect(topla('cozulen_sayisi')).toBe(veri?.cozulen_sayisi);
+      expect(veri?.kategoriler.reduce((toplam, k) => toplam + k.sayi, 0)).toBe(
+        (veri?.acik_sayisi ?? 0) + (veri?.cozulen_sayisi ?? 0),
+      );
+      expect(veri?.sorumlular.at(-1)).toMatchObject({ kod: null, ad: 'Sorumlusu yok' });
+    }
     ornekRolSec('ag-lideri');
     const bos = (await api.GET('/crm/destek/rapor')).data;
     expect([bos?.cozum_saat, bos?.sla_uyum_orani]).toEqual([null, null]);

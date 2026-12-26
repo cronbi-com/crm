@@ -129,11 +129,31 @@ BugunSatirVurgusu:
     yeni: yeni geldi.
     bilgi: yalnız bilgi verir.
   enum: [gecikti, bugun, bekliyor, yeni, bilgi]
+BugunSatirGorevi:
+  type: object
+  description: Satırdaki görev. Kullanıcı görevi satırdan bitirir ve erteler.
+  required: [kod, surum, kayit_turu, kayit_kodu, ertelenebilir]
+  properties:
+    kod:
+      type: string
+      description: Görevin kodu.
+      examples: [GRV-0002]
+    surum:
+      $ref: '../openapi.yaml#/components/schemas/CrmSurum'
+    kayit_turu:
+      $ref: '../openapi.yaml#/components/schemas/CrmKayitTuru'
+    kayit_kodu:
+      type: string
+      description: Görevin bağlı olduğu kaydın kodu.
+      examples: [ADY-0002]
+    ertelenebilir:
+      type: boolean
+      description: Müşteriyle verilen randevu ertelenemez. O satırda bu alan yanlıştır.
 BugunSatiri:
   type: object
   description: >-
     Tek iş satırı. Satır işin ne olduğunu, hangi kayda ait olduğunu ve durumunu söyler. Satırın
-    tek bağlantısı vardır.
+    tek bağlantısı vardır. Görev satırı görevin kodunu, telefonu olan kayıt da numarasını taşır.
   required:
     - anahtar
     - tur
@@ -145,6 +165,8 @@ BugunSatiri:
     - vurgu
     - saat
     - tutar
+    - gorev
+    - telefon
     - kayit
     - baglanti
   properties:
@@ -186,6 +208,15 @@ BugunSatiri:
     tutar:
       type: [number, 'null']
       description: Satır bir tutarı anlatıyorsa tutar. Türk lirasıdır. Değilse boştur.
+    gorev:
+      description: Satır bir görevse ve kullanıcı kayda yazabiliyorsa dolar. Değilse boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/BugunSatirGorevi'
+        - type: 'null'
+    telefon:
+      type: [string, 'null']
+      description: Aranacak kişinin telefonu. Kaydın numarası yoksa boştur. Kurum satırında boştur.
+      examples: [+90 555 000 00 02]
     kayit:
       description: >-
         Satırın açıklanabilen asıl kaydı. Ekran bu kayıt için yapay zekâ düğmesini çizer:

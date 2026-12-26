@@ -7,6 +7,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { render, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { expect } from 'vitest';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { OturumPortuSaglayici, type Oturum, type OturumPortu, type Rol } from '@/baglanti/oturum';
@@ -40,12 +41,18 @@ export interface HookKaydi<T> {
  * Bir görünüm modeli kancasını yönlendirici, sorgu istemcisi ve sahte oturumla çizer.
  * Örnek API aynı rolle cevap verir. `yol` açılacak adrestir.
  */
-export function hookCiz<T>(kanca: () => T, rol: Rol, yol = '/'): HookKaydi<T> {
+export function hookCiz<T>(
+  kanca: () => T,
+  rol: Rol,
+  yol = '/',
+  /** Verilirse sayfa olarak bu çizilir. Kanca o zaman yalnız modeli verir. */
+  icerik: ReactNode = null,
+): HookKaydi<T> {
   ornekRolSec(rol);
   const kayit: HookKaydi<T> = { son: null, yol: () => '' };
   function Yakala() {
     kayit.son = kanca();
-    return null;
+    return icerik;
   }
   const gecmis = createMemoryHistory({ initialEntries: [yol] });
   const kok = createRootRoute();

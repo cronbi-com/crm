@@ -1689,8 +1689,8 @@ export interface paths {
     options?: never;
     head?: never;
     /**
-     * Görevin durumunu değiştirir.
-     * @description Görevi tamamlar ya da yeniden açar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
+     * Görevi değiştirir.
+     * @description Görevi tamamlar, yeniden açar, erteler ya da bilgilerini değiştirir. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
      */
     patch: operations['crmGorevGuncelle'];
     trace?: never;
@@ -2527,6 +2527,26 @@ export interface paths {
     patch: operations['crmTalepGuncelle'];
     trace?: never;
   };
+  '/crm/destek/talepler/{kod}/ustlen': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sorumlusu olmayan talebi oturumdaki kullanıcıya verir.
+     * @description Talebi gören ve yazabilen herkes sorumlusu olmayan talebi üzerine alır. İki kişi aynı anda basarsa ilk yazan kazanır, ikincisi 409 alır. Başkasının talebi bu uçla alınmaz.
+     */
+    post: operations['crmTalepUstlen'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/destek/talepler/{kod}/yanitlar': {
     parameters: {
       query?: never;
@@ -2538,7 +2558,7 @@ export interface paths {
     put?: never;
     /**
      * Talebe yanıt ya da iç not yazar.
-     * @description Yanıt müşteriye e-postayla gider ve talep yanıtlandı olur. İç notu yalnız ekip görür. Kapalı talebe yanıt yazılmaz.
+     * @description Yanıt müşteriye e-postayla gider ve talep yanıtlandı olur. İç notu yalnız ekip görür. Kapalı talebe yanıt yazılmaz. `ekler` yanıtla giden dosyaların kodudur, dosya önce `POST /crm/ekler` ile talebe eklenir. `coz` doğruysa talep yanıttan sonra çözüldü olur, o zaman `surum` gerekir.
      */
     post: operations['crmTalepYanitla'];
     delete?: never;
@@ -2821,7 +2841,7 @@ export interface paths {
     get: operations['crmEpostaAyarlariGetir'];
     /**
      * E-posta ayarlarını kaydeder.
-     * @description Yalnız işletme sahibi kaydeder. Sürüm eskiyse sunucu 409 döner.
+     * @description Yalnız işletme sahibi kaydeder. Sürüm eskiyse sunucu 409 döner. `bolum` yazılırsa yalnız o bölümün alanları değişir. Tanınmayan bölüm 400 `bolum-gecersiz` verir.
      */
     put: operations['crmEpostaAyarlariKaydet'];
     post?: never;
@@ -3089,6 +3109,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/bildirimler/tercihler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının bildirim tercihlerini getirir.
+     * @description Her bildirim türünde iki yol vardır: e-posta ve anlık bildirim. Bütün yollar kapalı başlar. Kullanıcı yalnız kendi tercihini görür.
+     */
+    get: operations['crmBildirimTercihleriniGetir'];
+    /**
+     * Kullanıcının bildirim tercihlerini kaydeder.
+     * @description İstekte olmayan tür değişmez. Sürüm eskiyse sunucu 409 döner. Tercih kullanıcının o projedeki tercihidir. Bozuk istek 400 `tercih-gecersiz` alır.
+     */
+    put: operations['crmBildirimTercihleriniKaydet'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/bildirimler/{kod}': {
     parameters: {
       query?: never;
@@ -3162,7 +3206,7 @@ export interface paths {
     };
     /**
      * Denetim kaydını getirir.
-     * @description Yalnız işletme sahibi görür. Sunucu her yazma işlemini kaydeder: kim, ne zaman, ne yaptı ve hangi kayıtta. Yeni kayıt önce gelir. Sunucu kayıtları sayfalar.
+     * @description Yalnız işletme sahibi görür. Sunucu her yazma işlemini kaydeder: kim, ne zaman, ne yaptı ve hangi kayıtta. Yeni kayıt önce gelir. Sunucu kayıtları sayfalar. Günler İstanbul saatine göredir. Bozuk gün 400 `tarih-gecersiz`, ters aralık 400 `tarih-araligi` verir.
      */
     get: operations['crmDenetimKaydiniGetir'];
     put?: never;
@@ -3979,6 +4023,8 @@ export interface components {
       aktif_rol: components['schemas']['Rol'];
       /** @description Kullanıcı bir ortaksa ortağın kodu. Yönetim ekibinde boştur. */
       ortak_kodu: string | null;
+      /** @description Ortağın ekranda yazan adı. Seçmelidir. Kullanıcı ortak değilse ya da ortak kaydı yoksa boştur. */
+      ortak_adi?: string | null;
       proje: components['schemas']['Proje'];
       /** @description Projenin ekranda yazan adı. Örnek "Segika". Seçmelidir. Gelmezse ya da boşsa ön yüz projenin kodunu yazar. */
       proje_adi?: string;
@@ -4126,7 +4172,24 @@ export interface components {
      * @enum {string}
      */
     BugunSatirVurgusu: 'gecikti' | 'bugun' | 'bekliyor' | 'yeni' | 'bilgi';
-    /** @description Tek iş satırı. Satır işin ne olduğunu, hangi kayda ait olduğunu ve durumunu söyler. Satırın tek bağlantısı vardır. */
+    /** @description Satırdaki görev. Kullanıcı görevi satırdan bitirir ve erteler. */
+    BugunSatirGorevi: {
+      /**
+       * @description Görevin kodu.
+       * @example GRV-0002
+       */
+      kod: string;
+      surum: components['schemas']['CrmSurum'];
+      kayit_turu: components['schemas']['CrmKayitTuru'];
+      /**
+       * @description Görevin bağlı olduğu kaydın kodu.
+       * @example ADY-0002
+       */
+      kayit_kodu: string;
+      /** @description Müşteriyle verilen randevu ertelenemez. O satırda bu alan yanlıştır. */
+      ertelenebilir: boolean;
+    };
+    /** @description Tek iş satırı. Satır işin ne olduğunu, hangi kayda ait olduğunu ve durumunu söyler. Satırın tek bağlantısı vardır. Görev satırı görevin kodunu, telefonu olan kayıt da numarasını taşır. */
     BugunSatiri: {
       /**
        * @description Satırın bölüm içindeki tek kimliği.
@@ -4167,6 +4230,13 @@ export interface components {
       saat: string | null;
       /** @description Satır bir tutarı anlatıyorsa tutar. Türk lirasıdır. Değilse boştur. */
       tutar: number | null;
+      /** @description Satır bir görevse ve kullanıcı kayda yazabiliyorsa dolar. Değilse boştur. */
+      gorev: components['schemas']['BugunSatirGorevi'] | null;
+      /**
+       * @description Aranacak kişinin telefonu. Kaydın numarası yoksa boştur. Kurum satırında boştur.
+       * @example +90 555 000 00 02
+       */
+      telefon: string | null;
       /** @description Satırın açıklanabilen asıl kaydı. Ekran bu kayıt için yapay zekâ düğmesini çizer: "Açıklayın", "Asistana sorun" ve "Rapor oluşturun". Açıklama ucu bu kaydı tanımıyorsa boştur. Ekran o zaman düğme çizmez. */
       kayit: components['schemas']['AciklamaHedefi'] | null;
       baglanti: components['schemas']['SayfaBaglantisi'];
@@ -6760,6 +6830,8 @@ export interface components {
     };
     /** @description Bir kayda bağlı görev. */
     CrmGorev: {
+      /** @description Müşteriyle verilen randevu ertelenemez. O görevde bu alan yanlıştır. */
+      ertelenebilir: boolean;
       /** @description Karttaki arama düğmesinin numarası. Numara yoksa ya da müşteri aranmak istemiyorsa boştur. */
       arama_telefonu: string | null;
       /** @description Görevin sorumlusunun adı. Sorumlu, görevin bağlı olduğu kaydın satış temsilcisidir. */
@@ -6797,6 +6869,8 @@ export interface components {
       surum: components['schemas']['CrmSurum'];
       /** @description Görev gününde kullanıcıya hatırlatılır mı? */
       hatirlatma: boolean;
+      /** @description Yalnız görev güncelleme yanıtında gelir. Görev bitti, kayıtta başka açık görev kalmadı ve kayıt açıksa doğrudur. Ekran o zaman sıradaki takip görevini önerir. */
+      siradaki_onerilir?: boolean;
     };
     /** @description Açık görevlerin sayıları. Sunucu sayar. */
     CrmGorevOzeti: {
@@ -6814,7 +6888,7 @@ export interface components {
       ozet: components['schemas']['CrmGorevOzeti'];
       sayfalama?: components['schemas']['CrmSayfalama'];
     };
-    /** @description Görevin yeni durumu. `durum` ya da `grup` alanından biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir. */
+    /** @description Görevde istenen değişiklik. `durum`, `grup`, `ertele` ve `alanlar` alanlarından yalnız biri gönderilir. Pano kartı sürüklenince `grup` gönderilir ve sunucu ne olacağına karar verir. */
     CrmGorevGuncelleme: {
       /**
        * @description Görevin yeni durumu.
@@ -6822,10 +6896,17 @@ export interface components {
        */
       durum?: 'acik' | 'tamamlandi';
       /**
-       * @description Kartın bırakıldığı pano sütunu. `tamamlandi` görevi tamamlar. Tamamlanan görev başka sütuna bırakılırsa yeniden açılır ve gününe göre yerleşir. Açık görev başka bir gün sütununa taşınamaz. Sunucu o zaman 409 döner.
+       * @description Kartın bırakıldığı pano sütunu. `tamamlandi` görevi tamamlar. `bugun` görevin gününü bugün yapar. `sonra` günü gelmiş görevi yarına alır. Tamamlanan görev başka sütuna bırakılırsa yeniden açılır. Açık görev `gecikti` sütununa taşınamaz. Sunucu o zaman 409 döner.
        * @enum {string}
        */
       grup?: 'gecikti' | 'bugun' | 'sonra' | 'tamamlandi';
+      /**
+       * @description Görevi erteler. `yarin` görevi yarına, `haftaya` bugünden yedi gün sonraya alır. Günü sunucu hesaplar. Görevin saati değişmez. Müşteriyle verilen randevu ertelenmez, sunucu 409 döner.
+       * @enum {string}
+       */
+      ertele?: 'yarin' | 'haftaya';
+      /** @description Görev formunun alanları. Görevin adı, günü ve hatırlatması değişir. */
+      alanlar?: components['schemas']['CrmFormVerisi'];
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Bir kayda yazılmış not. */
@@ -7422,6 +7503,9 @@ export interface components {
       | 'eposta'
       | 'eposta-teklif'
       | 'eposta-ayarlari'
+      | 'eposta-gonderimi'
+      | 'teklif-kosullari'
+      | 'yardim-kisileri'
       | 'kurum-ust'
       | 'ice-aktar'
       | 'ozel-alan'
@@ -8003,7 +8087,7 @@ export interface components {
     /** @description E-posta gönderim ayarları. Gizli anahtarlar yanıtta yer almaz. */
     CrmEpostaAyarlari: {
       alanlar: components['schemas']['CrmFormVerisi'];
-      /** @description Mailgun API anahtarı kayıtlıysa doğrudur. */
+      /** @description Mailgun gönderim anahtarı kayıtlıysa doğrudur. */
       api_anahtari_var: boolean;
       /** @description Mailgun bildirim imza anahtarı kayıtlıysa doğrudur. */
       webhook_anahtari_var: boolean;
@@ -8015,8 +8099,14 @@ export interface components {
       uc_noktalari: components['schemas']['CrmEpostaUcNoktasi'][];
       surum: components['schemas']['CrmSurum'];
     };
+    /**
+     * @description Ayar kaydının bir bölümü. Bölümün adı formunun da adıdır. Bölüm yazılırsa yalnız o bölümün alanları değişir. Yazılmazsa bütün alanlar değişir.
+     * @enum {string}
+     */
+    CrmAyarBolumu: 'eposta-gonderimi' | 'teklif-kosullari' | 'yardim-kisileri';
     /** @description E-posta ayarlarının yeni değerleri. Boş bırakılan gizli anahtar değişmez. */
     CrmEpostaAyarGuncelleme: {
+      bolum?: components['schemas']['CrmAyarBolumu'];
       alanlar: components['schemas']['CrmFormVerisi'];
       surum: components['schemas']['CrmSurum'];
     };
@@ -8469,6 +8559,8 @@ export interface components {
       sonraki_durumlar: components['schemas']['CrmTalepDurumu'][];
       /** @description Kullanıcı bu talebe yanıt yazabiliyorsa doğrudur. */
       yanitlanabilir: boolean;
+      /** @description Talebin sorumlusu yoksa ve kullanıcı onu üzerine alabiliyorsa doğrudur. */
+      ustlenilebilir: boolean;
       /** @description Talebin atanabileceği kişiler. Atama yetkisi yoksa boştur. */
       sorumlular: components['schemas']['CrmSecenek'][];
     };
@@ -8489,12 +8581,18 @@ export interface components {
       tur: 'yanit' | 'ic-not';
       /** @description Yanıtın metni. */
       metin: string;
+      /** @description Yanıtla giden dosyaların kodları. Dosyalar bu talebin dosyaları olmalıdır. İç notta kullanılmaz. */
+      ekler?: string[];
+      /** @description Doğruysa talep yanıttan sonra çözüldü olur. İç notta kullanılmaz. */
+      coz?: boolean;
+      /** @description Ekrandaki talebin sürümü. Yalnız `coz` doğruyken gerekir. */
+      surum?: string;
     };
     /** @description Bir sorumlunun destek sayıları. */
     CrmDestekSorumluSatiri: {
-      /** @description Sorumlunun kodu. */
-      kod: string;
-      /** @description Sorumlunun adı. */
+      /** @description Sorumlunun kodu. Sorumlusu olmayan taleplerin satırında boştur. */
+      kod: string | null;
+      /** @description Sorumlunun adı. Sorumlusu olmayan taleplerin satırında "Sorumlusu yok" yazar. */
       ad: string;
       /** @description Açık talep sayısı. */
       acik_sayisi: number;
@@ -8523,7 +8621,7 @@ export interface components {
         /** @description Talep sayısı. */
         sayi: number;
       }[];
-      /** @description Sorumlulara göre sayılar. */
+      /** @description Sorumlulara göre sayılar. Sorumlusu olmayan talepler son satırdadır. Açık sayıların toplamı `acik_sayisi` değerine, çözülen sayıların toplamı `cozulen_sayisi` değerine eşittir. */
       sorumlular: components['schemas']['CrmDestekSorumluSatiri'][];
     };
     /** @description Kullanıcıya gösterilen bir bildirim. Cümleyi sunucu kurar. */
@@ -8567,6 +8665,36 @@ export interface components {
       okunmamis_sayisi: number;
       /** @description Okunmamış bildirim sayısını söyleyen cümle. */
       cumle: string;
+    };
+    /** @description Bir bildirim türünün iki yolu. İki yol birbirinden ayrı açılır. */
+    CrmBildirimTercihi: {
+      /**
+       * @description Bildirimin türü. Değerler `CrmBildirim` şemasındaki türlerdir.
+       * @enum {string}
+       */
+      tur: 'hatirlatma' | 'atama' | 'teklif' | 'dosya' | 'talep' | 'musteri-yaniti';
+      /** @description Bu bildirim e-postayla da gider mi? */
+      eposta: boolean;
+      /** @description Bu bildirim anlık bildirimle de gider mi? */
+      anlik: boolean;
+    };
+    /** @description Kullanıcının bildirim tercihleri. Her tür bir kez yer alır. */
+    CrmBildirimTercihleri: {
+      /** @description Bildirim türleri ve açık yolları. */
+      turler: components['schemas']['CrmBildirimTercihi'][];
+      /** @description Projenin e-posta ayarı gönderime hazır mı? */
+      eposta_hazir: boolean;
+      /** @description E-postanın gideceği adresi ya da neden gitmediğini söyleyen cümle. */
+      eposta_cumlesi: string;
+      /** @description Tercihin sürümü. Kaydederken bu değeri geri gönderin. Tercih yoksa `0` gelir. */
+      surum: string;
+    };
+    /** @description Değişen bildirim tercihleri. İstekte olmayan tür değişmez. */
+    CrmBildirimTercihGuncelleme: {
+      /** @description Yeni tercihler. Bir tür en çok bir kez yazılır. */
+      turler: components['schemas']['CrmBildirimTercihi'][];
+      /** @description Okunan tercihin sürümü. */
+      surum: string;
     };
     /** @description Bildirimin yeni okunma durumu. */
     CrmBildirimGuncelleme: {
@@ -8935,6 +9063,18 @@ export interface components {
       kayit_kodu: string | null;
       /** @description İşlemin yapıldığı kaydın adı. Kayıt yoksa boştur. */
       kayit_adi: string | null;
+      /** @description Satırın açtığı kayıt. Kayıt silindiyse, birleştirildiyse ya da görülemiyorsa boştur. */
+      kayit_baglantisi: components['schemas']['CrmDenetimBaglantisi'] | null;
+    };
+    /** @description Denetim satırının açtığı kaydın türü ve kodu. */
+    CrmDenetimBaglantisi: {
+      /**
+       * @description Kaydın türü.
+       * @enum {string}
+       */
+      tur: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'talep' | 'teklif';
+      /** @description Kaydın kodu. */
+      kod: string;
     };
     /** @description Denetim kaydının bir sayfası ve süzgeç seçenekleri. */
     CrmDenetimListesi: {
@@ -14529,6 +14669,34 @@ export interface operations {
       409: components['responses']['Cakisma'];
     };
   };
+  crmTalepUstlen: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kaydın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTalepAyrintisi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
   crmTalepYanitla: {
     parameters: {
       query?: never;
@@ -15514,6 +15682,61 @@ export interface operations {
       404: components['responses']['Bulunamadi'];
     };
   };
+  crmBildirimTercihleriniGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBildirimTercihleri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmBildirimTercihleriniKaydet: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmBildirimTercihGuncelleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBildirimTercihleri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
   crmBildirimGuncelle: {
     parameters: {
       query?: never;
@@ -15641,6 +15864,10 @@ export interface operations {
         eylem?: components['schemas']['CrmDenetimEylemi'];
         /** @description Yalnız bu kullanıcının işlemleri gelir. */
         kullanici?: string;
+        /** @description Bu günün ve sonraki günlerin işlemleri gelir. */
+        ilk_gun?: string;
+        /** @description Bu günün ve önceki günlerin işlemleri gelir. */
+        son_gun?: string;
         /** @description İstenen sayfa. İlk sayfa 1 sayfasıdır. */
         sayfa?: number;
       };

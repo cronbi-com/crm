@@ -103,6 +103,15 @@ def proje_adi(proje: str | None) -> str | None:
     return (ad.strip() or None) if isinstance(ad, str) else None
 
 
+def ortak_adi(b: Baglam) -> str | None:
+    """Oturumdaki ortağın ekranda yazan adı. Kullanıcı ortak değilse ya da ortak kaydı yoksa `None` döner."""
+    if not b.ortak_kodu:
+        return None
+    # Sistem işi: kod oturumdan gelir. Yanıta yalnız kullanıcının kendi ortak kaydının adı çıkar.
+    ad = frappe.db.get_value("SP HK Ortak", {"name": b.ortak_kodu, "proje": b.proje}, "ad")
+    return (ad.strip() or None) if isinstance(ad, str) else None
+
+
 def oturum_govdesi(b: Baglam, csrf: str) -> dict:
     """Sözleşmedeki `Oturum` gövdesi. `proje` her zaman doludur. `ortak_kodu` yönetim ekibinde boştur.
 
@@ -115,6 +124,7 @@ def oturum_govdesi(b: Baglam, csrf: str) -> dict:
         "roller": [b.rol],
         "aktif_rol": b.rol,
         "ortak_kodu": b.ortak_kodu,
+        "ortak_adi": ortak_adi(b),
         "proje": b.proje,
         "proje_adi": proje_adi(b.proje),
         # Yapay zekâ ayar ekranını açabilir mi? Kural ayar uçlarındaki kuralla aynıdır. Asıl denetim yine o uçlardadır.

@@ -36,7 +36,7 @@ TAVAN_EN_COK = 2_000_000_000
 SAKLAMA_EN_COK = 3650
 OZET_GUN_EN_COK = 90
 GECIS_SAYFA_BOYUTU = 50
-FLOW_YONETIMI = "Bu anahtar Frappe ekranında yönetilir. Değişikliği Frappe'nin sağlayıcı ekranında yapın."
+FLOW_YONETIMI = "Bu anahtar sistem yönetimi ekranında durur. Değişikliği o ekranda yapın."
 
 
 def _hata(durum: int, kod: str, mesaj: str) -> ApiHatasi:
@@ -433,7 +433,7 @@ def anahtar_degistir(kimlik: str, secret_govde) -> dict:
             raise _hata(409, "frappe-anahtari", FLOW_YONETIMI)
         _anahtar_yaniti(kimlik)
         FrappeDeposu().durum_guncelle(kimlik, durum_kurallari.yeniden_ac())
-        _denetim("yz.anahtar-yeniden-ac", ANAHTAR, kimlik, "Frappe ekranındaki anahtar yeniden açıldı.")
+        _denetim("yz.anahtar-yeniden-ac", ANAHTAR, kimlik, "Sistem yönetimi ekranındaki anahtar yeniden açıldı.")
         return _anahtar_yaniti(kimlik)
     kayit = _kendi_anahtari(kimlik)
     degisen: dict = {}

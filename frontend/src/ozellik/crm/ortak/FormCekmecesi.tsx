@@ -28,6 +28,10 @@ export interface FormCekmecesiOzellikleri {
    * `false` dönerse de açık kalır. Örneğin kullanıcının önce benzer kayıtlara bakması gerekir.
    */
   gonder: (alanlar: FormVerisi) => Promise<unknown>;
+  /** Yanlışsa form ve gönder düğmesi çizilmez. Örneğin kullanıcı önce kaydı seçer. */
+  hazir?: boolean;
+  /** Formun üstündeki ek alan. Örneğin kaydı seçme kutusu. */
+  ustAlan?: ReactNode;
   /** Her değişiklikte formun canlı değeri. Değer doğrulanmamıştır. */
   onDegis?: (alanlar: FormVerisi) => void;
   /** Çekmecenin kendi işi sürüyor. O sırada form değişmez ve gönderilmez. */
@@ -52,6 +56,8 @@ export function FormCekmecesi({
   baslangic,
   gonderEtiketi,
   gonder,
+  hazir = true,
+  ustAlan,
   onDegis,
   mesgul = false,
   children,
@@ -79,7 +85,8 @@ export function FormCekmecesi({
   }
 
   let govde: ReactNode;
-  if (sorgu.isPending) govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+  if (!hazir) govde = null;
+  else if (sorgu.isPending) govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
   else if (!sema) {
     govde = (
       <HataDurumu
@@ -121,7 +128,7 @@ export function FormCekmecesi({
       classNames={{ close: stiller.cekmeceKapat }}
       styles={genis ? undefined : altSayfaStilleri('icerik')}
       footer={
-        sema ? (
+        sema && hazir ? (
           <div className={stiller.cekmeceAlti}>
             {hata ? (
               <p className={stiller.hataSatiri} role="alert">
@@ -138,6 +145,7 @@ export function FormCekmecesi({
     >
       <div className={stiller.bolum}>
         {aciklama ? <p className={stiller.cumle}>{aciklama}</p> : null}
+        {ustAlan}
         {govde}
         {children}
       </div>

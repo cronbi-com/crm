@@ -749,8 +749,18 @@ class TestProjeKoduVeAdi(CanliTesti):
         self.assertEqual(durum, 200)
         # Yeni alan seçmelidir. Eski alanların hiçbiri değişmedi.
         # `sistem_yoneticisi` alanı yapay zekâ ayar ekranı için eklendi: frontend menüyü bu alana göre gösterir.
-        self.assertEqual(sorted(govde), ["aktif_rol", "csrf_belirteci", "kullanici", "ortak_kodu", "proje", "proje_adi", "roller", "sistem_yoneticisi"])
+        self.assertEqual(sorted(govde), ["aktif_rol", "csrf_belirteci", "kullanici", "ortak_adi", "ortak_kodu", "proje", "proje_adi", "roller", "sistem_yoneticisi"])
         self.assertIs(govde["sistem_yoneticisi"], False)
+
+    def test_oturum_yalniz_ortagin_kendi_kaydinin_adini_tasir(self):
+        """Asistan kapsam düğmesinde ortağın kodu yerine bu ad yazar."""
+        self.assertIsNone(self.oturum(SAHIP)[1]["ortak_adi"])
+        govde = self.oturum(ORTAK)[1]
+        self.assertEqual(govde["ortak_adi"], frappe.db.get_value("SP HK Ortak", govde["ortak_kodu"], "ad"))
+        self.assertTrue(govde["ortak_adi"])
+        # Ortak kaydı başka projedeyse ad oturuma çıkmaz.
+        frappe.db.set_value("SP HK Ortak", govde["ortak_kodu"], "proje", "segika")
+        self.assertIsNone(self.oturum(ORTAK)[1]["ortak_adi"])
 
     def test_ucuncu_projenin_kullanicisi_kendi_projesinin_kodunu_ve_adini_alir(self):
         from sales_partner_core.crm import ilk_kurulum

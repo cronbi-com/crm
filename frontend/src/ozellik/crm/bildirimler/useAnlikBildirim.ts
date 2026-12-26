@@ -16,12 +16,21 @@ import {
 import { api, sorguAnahtari, type Sema } from '@/baglanti/api';
 import { tarih } from '@/uygulama/bicim';
 import { hataMesaji, sayfaDurumu } from '../ortak/model';
+import { useBildirimTercihleriSorgusu } from '../sorgular';
 
 type Durum = Sema<'CrmAnlikBildirim'>;
 
 function dolu<T>(veri: T | undefined): T {
   if (veri === undefined) throw new Error('Sunucu boş yanıt döndü.');
   return veri;
+}
+
+/** Kullanıcının anlık bildirim açtığı cihazlar. Tercih bölümü de bu listeyi okur. */
+export function useAnlikCihazlarSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmAnlikBildirim(),
+    queryFn: async ({ signal }) => dolu((await api.GET('/crm/anlik-bildirim', { signal })).data),
+  });
 }
 
 export function useAnlikBildirim(tarayici: AnlikTarayici = gercekTarayici) {
@@ -32,10 +41,8 @@ export function useAnlikBildirim(tarayici: AnlikTarayici = gercekTarayici) {
   const [hata, setHata] = useState<string | null>(null);
   const [engelli, setEngelli] = useState(() => tarayici.engelli());
 
-  const liste = useQuery({
-    queryKey: sorguAnahtari.crmAnlikBildirim(),
-    queryFn: async ({ signal }) => dolu((await api.GET('/crm/anlik-bildirim', { signal })).data),
-  });
+  const liste = useAnlikCihazlarSorgusu();
+  const tercihler = useBildirimTercihleriSorgusu();
   const buTarayici = useQuery({
     queryKey: sorguAnahtari.crmAnlikBuCihaz(),
     queryFn: () => tarayici.kod().catch(() => null),
@@ -95,6 +102,8 @@ export function useAnlikBildirim(tarayici: AnlikTarayici = gercekTarayici) {
     engelli,
     /** Bu tarayıcıda bildirim açık mı? */
     acik: buCihaz !== null,
+    /** Doğruysa cihaz açık olsa da bildirim gelmez: hiçbir türde anlık bildirim seçili değildir. */
+    turSecilmedi: tercihler.data ? !tercihler.data.turler.some((x) => x.anlik) : false,
     /** Kullanıcının öteki cihazları. */
     otekiler: cihazlar
       .filter((c) => c !== buCihaz)

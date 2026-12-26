@@ -58,6 +58,59 @@
 }
 
 /*
+ * Görev kutulu liste. Kutu satırın başındadır ve bağlantının dışındadır.
+ * Kutusu olmayan satırda yer boş kalır. Böylece bütün başlıklar aynı hizada başlar.
+ */
+.liste[data-kutulu] > .satir,
+.satir[data-islemli] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.satir[data-islemli] > :is(.satirBaglantisi, .satirGovdesi),
+.liste[data-kutulu] > .satir > :is(.satirBaglantisi, .satirGovdesi) {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.liste[data-kutulu] > .satir > :is(.satirBaglantisi, .satirGovdesi) {
+  padding-inline-start: var(--sp-bosluk-b1);
+}
+
+.kutu {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  align-self: stretch;
+  inline-size: calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1));
+}
+
+/* Satırın işlemleri. Dar alanda satırın altında durur ve bütün genişliği kullanır. */
+.islemler {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  padding: 0 var(--sp-bosluk-b3) var(--sp-bosluk-b3);
+}
+
+/* Yer varsa düğmeler satırın başlığıyla aynı hizada başlar. */
+@container (min-width: 24rem) {
+  .islemler {
+    gap: var(--sp-bosluk-b2);
+    padding-inline-start: var(--sp-bosluk-b4);
+  }
+
+  .liste[data-kutulu] .islemler {
+    padding-inline-start: calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b2));
+  }
+}
+
+/*
  * Sayfanın başı. Telefonda başlık, özet ve ana eylem ilk ekrana sığsın diye aralar dardır.
  * Tarih, soru ve asistanın gördüğü kapsam ana eylemin altında durur.
  */
@@ -264,6 +317,15 @@
 
   .saat {
     font-size: var(--sp-yazi-govde);
+  }
+}
+
+/* Yer varsa işlemler satırın sağına geçer. Satır tek sıra kalır. */
+@container (min-width: 52rem) {
+  .islemler,
+  .liste[data-kutulu] .islemler {
+    flex: none;
+    padding: 0 var(--sp-bosluk-b3);
   }
 }
 

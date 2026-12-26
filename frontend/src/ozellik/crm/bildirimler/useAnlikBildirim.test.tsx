@@ -57,6 +57,8 @@ describe('useAnlikBildirim', () => {
     act(() => once.ac());
     const acik = await bekle(s, (x) => x.acik && !x.bekliyor);
     expect(acik.sonuc).toBe('Bu cihazda anlık bildirimi açtınız.');
+    // Cihaz açıktır ama hiçbir tür seçili değildir. Ekran bunu söyler.
+    await bekle(s, (x) => x.turSecilmedi);
     expect(tarayici.ac).toHaveBeenCalledWith(expect.stringMatching(/^B/), '/crm');
     act(() => {
       acik.dene();

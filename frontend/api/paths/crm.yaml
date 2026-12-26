@@ -742,8 +742,10 @@ gorev:
     operationId: crmGorevGuncelle
     tags:
       - crm
-    summary: Görevin durumunu değiştirir.
-    description: Görevi tamamlar ya da yeniden açar. Sürüm eskiyse sunucu 409 döner ve kayıt değişmez.
+    summary: Görevi değiştirir.
+    description: >-
+      Görevi tamamlar, yeniden açar, erteler ya da bilgilerini değiştirir. Sürüm eskiyse sunucu 409
+      döner ve kayıt değişmez.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -1902,7 +1904,9 @@ eposta_ayarlar:
     tags:
       - crm
     summary: E-posta ayarlarını kaydeder.
-    description: Yalnız işletme sahibi kaydeder. Sürüm eskiyse sunucu 409 döner.
+    description: >-
+      Yalnız işletme sahibi kaydeder. Sürüm eskiyse sunucu 409 döner. `bolum` yazılırsa yalnız o
+      bölümün alanları değişir. Tanınmayan bölüm 400 `bolum-gecersiz` verir.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -2892,6 +2896,43 @@ destek_talep:
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
       '409':
         $ref: ../openapi.yaml#/components/responses/Cakisma
+destek_talep_ustlen:
+  post:
+    operationId: crmTalepUstlen
+    tags:
+      - crm
+    summary: Sorumlusu olmayan talebi oturumdaki kullanıcıya verir.
+    description: >-
+      Talebi gören ve yazabilen herkes sorumlusu olmayan talebi üzerine alır. İki kişi aynı anda
+      basarsa ilk yazan kazanır, ikincisi 409 alır. Başkasının talebi bu uçla alınmaz.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kaydın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTalepAyrintisi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 destek_talep_yanitlar:
   post:
     operationId: crmTalepYanitla
@@ -2900,7 +2941,8 @@ destek_talep_yanitlar:
     summary: Talebe yanıt ya da iç not yazar.
     description: >-
       Yanıt müşteriye e-postayla gider ve talep yanıtlandı olur. İç notu yalnız ekip görür. Kapalı
-      talebe yanıt yazılmaz.
+      talebe yanıt yazılmaz. `ekler` yanıtla giden dosyaların kodudur, dosya önce `POST /crm/ekler`
+      ile talebe eklenir. `coz` doğruysa talep yanıttan sonra çözüldü olur, o zaman `surum` gerekir.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -3184,6 +3226,70 @@ bildirimler_sayi:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+bildirimler_tercihler:
+  get:
+    operationId: crmBildirimTercihleriniGetir
+    tags:
+      - crm
+    summary: Kullanıcının bildirim tercihlerini getirir.
+    description: >-
+      Her bildirim türünde iki yol vardır: e-posta ve anlık bildirim. Bütün yollar kapalı başlar.
+      Kullanıcı yalnız kendi tercihini görür.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihleri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  put:
+    operationId: crmBildirimTercihleriniKaydet
+    tags:
+      - crm
+    summary: Kullanıcının bildirim tercihlerini kaydeder.
+    description: >-
+      İstekte olmayan tür değişmez. Sürüm eskiyse sunucu 409 döner. Tercih kullanıcının o projedeki
+      tercihidir. Bozuk istek 400 `tercih-gecersiz` alır.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihleri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 bildirimler_okundu:
   post:
     operationId: crmBildirimleriOku
@@ -3370,7 +3476,8 @@ denetim_kaydi:
     summary: Denetim kaydını getirir.
     description: >-
       Yalnız işletme sahibi görür. Sunucu her yazma işlemini kaydeder: kim, ne zaman, ne yaptı ve
-      hangi kayıtta. Yeni kayıt önce gelir. Sunucu kayıtları sayfalar.
+      hangi kayıtta. Yeni kayıt önce gelir. Sunucu kayıtları sayfalar. Günler İstanbul saatine
+      göredir. Bozuk gün 400 `tarih-gecersiz`, ters aralık 400 `tarih-araligi` verir.
     parameters:
       - name: eylem
         in: query
@@ -3384,6 +3491,20 @@ denetim_kaydi:
         description: Yalnız bu kullanıcının işlemleri gelir.
         schema:
           type: string
+      - name: ilk_gun
+        in: query
+        required: false
+        description: Bu günün ve sonraki günlerin işlemleri gelir.
+        schema:
+          type: string
+          format: date
+      - name: son_gun
+        in: query
+        required: false
+        description: Bu günün ve önceki günlerin işlemleri gelir.
+        schema:
+          type: string
+          format: date
       - name: sayfa
         in: query
         required: false
