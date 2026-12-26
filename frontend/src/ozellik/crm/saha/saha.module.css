@@ -128,8 +128,13 @@
   box-shadow: var(--sp-golge-acilir);
 }
 
+/* Uzun listede ana düğme ekranın altında kalır. Kişi kaydırıp aramaz. */
 .sutun .altAlan {
+  position: sticky;
+  inset-block-end: 0;
   margin-block-start: var(--sp-bosluk-b5);
+  padding-block: var(--sp-bosluk-b2);
+  background: var(--sp-renk-zemin);
 }
 
 /* Yatay telefonda iki düğme yan yana durur. Böylece içeriğe yer kalır. */
@@ -230,6 +235,7 @@
   display: inline-flex;
   align-items: center;
   align-self: stretch;
+  gap: var(--sp-bosluk-b2);
   justify-content: center;
   min-block-size: var(--sp-dokunma-alani);
   border: 1px solid var(--sp-renk-kenar);
@@ -242,9 +248,15 @@
 .isaret {
   display: flex;
   gap: var(--sp-bosluk-b2);
-  align-items: baseline;
+  align-items: flex-start;
   margin: 0;
   color: var(--sp-renk-metin-ikincil);
+}
+
+/* Uzun cümle yanındaki simgeyi küçültmez. */
+.isaret svg,
+.simgeli svg {
+  flex: none;
 }
 
 .isaret[data-isaret='kontrol'] {

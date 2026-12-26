@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import type { Yuz } from './kart';
 import { useAdresCapasi } from './useAdresCapasi';
 
 type Dugme = HTMLButtonElement | HTMLAnchorElement;
+
+/** Kapanma hareketinden uzun bir süre, milisaniye. */
+const KAPANMA_SINIRI = 700;
 
 /**
  * Büyük fotoğraf penceresinin açılması, kapanması ve odağın geri dönmesi.
@@ -33,6 +36,17 @@ export function useKartPenceresi(
     }
     cizildi.current = cizilir;
   }, [cizilir, dugme]);
+
+  const kapandi = useEffectEvent(() => {
+    setCizilir(false);
+    kapaninca?.();
+  });
+  // Pencere daha açılırken geri hareketi gelirse kapanma hareketi "bitti" demez. Süre dolunca biter.
+  useEffect(() => {
+    if (acik || !cizilir) return undefined;
+    const sure = setTimeout(kapandi, KAPANMA_SINIRI);
+    return () => clearTimeout(sure);
+  }, [acik, cizilir]);
 
   return {
     cizilir,

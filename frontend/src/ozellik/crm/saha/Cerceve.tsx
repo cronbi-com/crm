@@ -6,13 +6,22 @@ import { useSahaBaglantisi } from '@/baglanti/saha';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { ArrowLeftIcon, XIcon } from '@/tasarim/simge';
-import { useGorunenKutu } from './useGorunenKutu';
+import { etkinAlaniGoster, useGorunenKutu } from './useGorunenKutu';
 import stiller from './saha.module.css';
 
 /** Adımın kaydırılan içeriği. Başlık ekranın tek sorusudur. */
 export function Govde({ baslik, children }: { baslik: string; children: ReactNode }) {
+  const govde = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const oge = govde.current;
+    if (!oge) return;
+    // Yazmaya başlayınca alttaki ana düğme gelir ve bu alan kısalır. Yazılan alan örtülmez.
+    const gozcu = new ResizeObserver(() => etkinAlaniGoster(oge));
+    gozcu.observe(oge);
+    return () => gozcu.disconnect();
+  }, []);
   return (
-    <div className={stiller.govde} data-kaydirma>
+    <div ref={govde} className={stiller.govde} data-kaydirma>
       <h2 className={stiller.soru} tabIndex={-1} data-adim-basligi>
         {baslik}
       </h2>

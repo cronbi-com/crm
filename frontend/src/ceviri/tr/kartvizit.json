@@ -1,9 +1,9 @@
 {
   "sutun": "Kartvizit",
   "ac": "Kartviziti açın",
-  "acAdi": "{{ad}} kartvizitini açın",
+  "acAdi": "Kartviziti açın: {{ad}}",
   "ekle": "Kartvizit ekleyin",
-  "ekleAdi": "{{ad}} için kartvizit ekleyin",
+  "ekleAdi": "Kartvizit ekleyin: {{ad}}",
   "baslik": "Kart fotoğrafı",
   "kapat": "Pencereyi kapatın",
   "sahne": "Kartvizitin fotoğrafı",

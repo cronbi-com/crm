@@ -153,6 +153,14 @@ function RandevuAdimi({ model, bugun }: { model: HizliKayitModeli; bugun: string
         />
       </Govde>
       <AltAlan>
+        <IkincilDugme
+          block
+          icon={<CheckIcon aria-hidden size={20} />}
+          disabled={randevu.kaydediliyor}
+          onClick={() => model.gec('ozet', { randevu: {} })}
+        >
+          {t('saha:randevu.istemiyor')}
+        </IkincilDugme>
         {randevu.soru === 'onay' ? (
           <AnaDugme
             block
@@ -163,14 +171,6 @@ function RandevuAdimi({ model, bugun }: { model: HizliKayitModeli; bugun: string
             {t('saha:randevu.kaydet')}
           </AnaDugme>
         ) : null}
-        <IkincilDugme
-          block
-          icon={<CheckIcon aria-hidden size={20} />}
-          disabled={randevu.kaydediliyor}
-          onClick={() => model.gec('ozet', { randevu: {} })}
-        >
-          {t('saha:randevu.istemiyor')}
-        </IkincilDugme>
       </AltAlan>
     </div>
   );
@@ -238,6 +238,15 @@ function OzetAdimi({ model }: { model: HizliKayitModeli }) {
         />
       </Govde>
       <AltAlan>
+        {kayit?.kod ? (
+          <IkincilDugme
+            block
+            icon={<IdentificationCardIcon aria-hidden size={20} />}
+            onClick={model.kaydiAc}
+          >
+            {t('saha:ozet.kaydiAcin')}
+          </IkincilDugme>
+        ) : null}
         <AnaDugme
           block
           icon={
@@ -251,15 +260,6 @@ function OzetAdimi({ model }: { model: HizliKayitModeli }) {
         >
           {t(sirada ? 'saha:ozet.siradakiFirmayaGec' : 'saha:ozet.siradaki')}
         </AnaDugme>
-        {kayit?.kod ? (
-          <IkincilDugme
-            block
-            icon={<IdentificationCardIcon aria-hidden size={20} />}
-            onClick={model.kaydiAc}
-          >
-            {t('saha:ozet.kaydiAcin')}
-          </IkincilDugme>
-        ) : null}
       </AltAlan>
     </div>
   );

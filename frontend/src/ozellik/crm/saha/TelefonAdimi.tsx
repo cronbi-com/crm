@@ -192,7 +192,7 @@ export function TelefonAdimi({
           <h3 className={kart.bolumAdi}>
             <PhoneIcon aria-hidden size={24} /> {t('saha:kartlar.yoksa')}
           </h3>
-          <div className={stiller.alanGrubu}>
+          <div className={stiller.alanGrubu} data-alan-grubu>
             <label htmlFor={alanKimligi} className={stiller.etiket}>
               {t(telefonla ? 'saha:telefon.etiket' : 'saha:eposta.etiket')}
             </label>

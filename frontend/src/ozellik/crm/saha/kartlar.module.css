@@ -80,6 +80,8 @@
   display: block;
   inline-size: 100%;
   aspect-ratio: 8 / 5;
+  /* Beyaz kart beyaz sayfada kaybolmaz. Çizgi fotoğrafın sınırıdır. */
+  border: 1px solid var(--sp-renk-kenar);
   border-radius: var(--sp-yaricap-orta);
   background: var(--sp-renk-yuzey-ikincil);
   object-fit: cover;

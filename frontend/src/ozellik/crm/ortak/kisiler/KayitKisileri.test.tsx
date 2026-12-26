@@ -125,7 +125,7 @@ describe('kayıttaki kişiler', () => {
       'tel:+905559998877',
     );
     expect(
-      await within(ege).findByRole('button', { name: 'Ege Kartlı kartvizitini açın' }),
+      await within(ege).findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' }),
     ).toBeInTheDocument();
   });
 
@@ -194,7 +194,7 @@ describe('kayıttaki kişiler', () => {
     );
     expect(kartlar).toHaveLength(1);
     expect(
-      await within(bolum).findByRole('button', { name: 'Ege Kartlı kartvizitini açın' }),
+      await within(bolum).findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' }),
     ).toBeInTheDocument();
   });
 

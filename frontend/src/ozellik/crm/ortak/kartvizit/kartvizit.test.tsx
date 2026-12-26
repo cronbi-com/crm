@@ -61,7 +61,7 @@ describe('kartvizit penceresi', () => {
   it('fotoğraf yalnız dokununca istenir, kapanınca bellekten silinir', async () => {
     const k = userEvent.setup();
     ciz(kart('bir', 'Ege Kartlı', 'EKL-1'));
-    const dugme = await screen.findByRole('button', { name: 'Ege Kartlı kartvizitini açın' });
+    const dugme = await screen.findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' });
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(istenen).toEqual([]);
 
@@ -80,11 +80,11 @@ describe('kartvizit penceresi', () => {
   it('ön ve arka yüz arasında geçilir, öteki kişinin kartı da açılır', async () => {
     const k = userEvent.setup();
     ciz(kart('bir', 'Ege Kartlı', 'EKL-1', 'EKL-2'), kart('iki', 'Ece Kartlı', 'EKL-3'));
-    await k.click(await screen.findByRole('button', { name: 'Ege Kartlı kartvizitini açın' }));
+    await k.click(await screen.findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' }));
     await screen.findByRole('img', { name: 'Ege Kartlı kartının ön yüzü' });
     await k.click(screen.getByRole('button', { name: 'Arka yüze bakın' }));
     await screen.findByRole('img', { name: 'Ege Kartlı kartının arka yüzü' });
-    await k.click(screen.getByRole('button', { name: 'Ece Kartlı kartvizitini açın' }));
+    await k.click(screen.getByRole('button', { name: 'Kartviziti açın: Ece Kartlı' }));
     await screen.findByRole('img', { name: 'Ece Kartlı kartının ön yüzü' });
     // Yalnız okuyan kişiye olmayan yüz önerilmez.
     expect(screen.queryByRole('button', { name: 'Arka yüze bakın' })).not.toBeInTheDocument();
@@ -100,7 +100,7 @@ describe('kartvizit penceresi', () => {
     );
     const k = userEvent.setup();
     ciz(kart('bir', 'Ege Kartlı', 'EKL-1'));
-    await k.click(await screen.findByRole('button', { name: 'Ege Kartlı kartvizitini açın' }));
+    await k.click(await screen.findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' }));
     expect(await screen.findByText('Fotoğraf açılamadı.')).toBeInTheDocument();
     expect(screen.getByText('Dosya bulunamadı.')).toBeInTheDocument();
   });
