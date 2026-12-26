@@ -3474,9 +3474,10 @@ test.describe('CRM: randevu bağlantısı', () => {
       }
       expect(await anaDugmeSayisi(page)).toBeLessThanOrEqual(1);
       await yerlesimiDenetle(page);
-      // Kaydırılmış sayfada üst çubuk bir düğmenin yarısını örter. Tarama sayfanın başında yapılır.
-      await page.evaluate(() => window.scrollTo(0, 0));
+      // Sabit çubuk bir düğmenin yarısını örterse axe düğmeyi küçük sayar. Tarama uzun ekranda yapılır.
+      await page.setViewportSize({ width: genislik.width, height: 4000 });
       await axeDenetle(page);
+      await page.setViewportSize({ width: genislik.width, height: genislik.height });
       await page.getByRole('button', { name: 'Randevu bağlantısını iptal edin' }).click();
       await expect(page.getByText('Randevu bağlantısını iptal ettiniz.')).toBeVisible();
       await expect(bolum).toHaveCount(0);
