@@ -24,6 +24,7 @@ Gerçek Press sunucusunda hiçbir adım denenmedi. Denenmeyenler belgenin sonund
 
 - Uygulama Frappe 15 ve Frappe 16 ile kurulur. `pyproject.toml` dosyası bunu yazar: `frappe >=15.0.0,<17.0.0`.
 - Frappe 16 denemesinde şu sürümler kullanıldı: Frappe 16.56.0, ERPNext 16.55.0, Frappe CRM 1.83.0, Helpdesk 16.3.0.
+- 26 Aralık 2026 Cumartesi günü ikinci bir Frappe 16 denemesi yapıldı. Sürümler şunlardı: Frappe 16.68.0, ERPNext 16.32.1, Frappe CRM 16.10.0, Helpdesk 16.4.0.
 - Tablodaki sürümler Frappe 15 denemesinin sürümleridir.
 - Frappe 15 denemesinde Python 3.11.18 ve MariaDB 10.11.19 kullanıldı.
 - Frappe 16 denemesinde MariaDB 11.8 kullanıldı.
@@ -42,6 +43,20 @@ Adımları bu sırayla yapın.
 
 İkinci adımı atlarsanız kurulum yine tamamlanır. O zaman projeyi masaüstü formundan açarsınız.
 Bu yol 4. bölümdedir.
+
+### Helpdesk'i sonradan ekleme
+
+Site çalışırken Helpdesk eklenebilir. Bu sıra 26 Aralık 2026 Cumartesi günü yerel deneme sitesinde denendi.
+
+1. Bench grubuna Telephony'yi ekleyin. Depo `https://github.com/frappe/telephony`, dal `develop`.
+2. Bench grubuna Helpdesk'i ekleyin. Depo `https://github.com/frappe/helpdesk`. Frappe 16 için dal `version-16` olur.
+3. Sitenin yedeğini alın.
+4. Bench'i yayınlayın ve siteyi yeni bench'e geçirin.
+5. Siteye önce Telephony'yi, sonra Helpdesk'i kurun.
+6. Ekranı ayrı adreste yayınlıyorsanız derlemeye `VITE_DESTEK=acik` değerini verin.
+
+- Destek alanları Helpdesk kurulurken kendiliğinden eklenir. Uygulamanın eski sürümünde bunun için siteyi bir kez göçürün.
+- Helpdesk kurulurken bir örnek kişi (“John Doe”) ve bir karşılama talebi ekler. İkisi CRM ekranında da görünür.
 
 ## 3. Site ayarları
 
@@ -264,7 +279,7 @@ Yayın sorumlusunun Press üzerinde denetleyeceği noktalar şunlardır:
 2. Süreç yöneticisi ayarı ortak ayar dosyasındadır: `flow_server_manager`. Yerel kipte süreç çökerse ya da sunucu yeniden başlarsa kendiliğinden kalkmaz.
 3. Flow sürecinin paketi `frappe-flow` adını taşır ve Python 3.14 ister. Frappe 16.68.0 da Python 3.14 ister.
 4. Yazı tanıma için `libgl1` ve `libglib2.0-0` sistem paketleri gerekir.
-5. Flow iki zamanlanmış iş ekler: her 5 dakikada tetikleyiciler ve günde bir bilgi kaynağı eşitlemesi. Bunlar Frappe'nin kendi işleridir. Bu uygulama zamanlanmış iş eklemez.
+5. Flow iki zamanlanmış iş ekler: her 5 dakikada tetikleyiciler ve günde bir bilgi kaynağı eşitlemesi. Bunlar Frappe'nin kendi işleridir. Bu uygulamanın tek zamanlanmış işi her sabah saat 09.00'da çalışan otomatik kurallardır.
 6. Sağlayıcı ekranındaki anahtarlar (`Flow Provider`) ve model kayıtlarındaki anahtarlar (`Flow Model`) bu uygulamada da kullanılır. Ek bir iş gerekmez.
 7. Bu uygulamanın üç aracı göçten sonra “Flow Tool” listesinde görünür: `sales_partner_core/crm_ara`, `sales_partner_core/hakedis_sor`, `sales_partner_core/crm_not_ekle`. Araçları kullanmak için bir “Flow Agent” kaydına ekleyin.
 8. Yazan aracı (`crm_not_ekle`) kullanan asistan oturumu "Ask" kipinde açılmalıdır. Öteki kiplerde araç yazmaz.
@@ -426,16 +441,20 @@ Yönetici bu adresi Google ya da Microsoft hesabına ekler.
 
 ### Kişi eşitlemesi
 
-Kullanıcı CRM kişilerini Google ya da Microsoft rehberiyle eşitler. Yönetici önce iki kayıt açar.
+Kullanıcı CRM kişilerini Google ya da Microsoft rehberiyle eşitler. Yönetici bağlantıyı önce kurar.
+Kişi bağlantısı takvim bağlantısının ayarını kullanır. Gizli anahtarı yeniden yazmanız gerekmez.
 
-1. Google ya da Microsoft hesabında takvim için açtığınız uygulamayı kullanın.
-2. Uygulamaya aşağıdaki kişi iznini ekleyin.
-3. Sitede yeni bir `Connected App` kaydı açın. Takvim kaydını değiştirmeyin.
-4. Kayda aynı istemci kimliğini, gizli anahtarı ve adresleri yazın. “Scopes” tablosuna aşağıdaki izinleri yazın.
-5. “SP Eposta Ayarlari” kaydını açın. Kaydı “Google Kişiler bağlantısı” ya da “Microsoft Kişiler bağlantısı” alanında seçin ve kaydedin.
-6. Backend dönüş adresini `Connected App` kaydının “Redirect URI” alanına yazar. Bu adresi Google ya da Microsoft hesabına ekleyin.
+1. Önce aynı sağlayıcının takvim bağlantısını kurun.
+2. Google ya da Microsoft'taki uygulamaya aşağıdaki kişi iznini ekleyin.
+3. CRM'i sistem yöneticisi hesabıyla açın. “Ayarlar” bölümünde “Hesap bağlantıları” ekranına gidin.
+4. “Google Kişiler” ya da “Microsoft Kişiler” satırındaki “Kurun” düğmesine basın.
+5. Aynı satırda dönüş adresini açın. “Adresi kopyalayın” düğmesine basın.
+6. Adresi Google ya da Microsoft uygulamanızın dönüş adreslerine ekleyin.
 
-| Sağlayıcı | “Scopes” tablosundaki izinler | Ek ayar |
+Takvimin gizli anahtarı yenilenirse kişi kaydını da yenileyin. Yeni anahtarı `Connected App` kaydına yazın.
+Kaydın adı `crm-google-kisiler-<proje>` ya da `crm-microsoft-kisiler-<proje>` biçimindedir.
+
+| Sağlayıcı | “Kurun” düğmesinin yazdığı izinler | Ek ayar |
 |---|---|---|
 | Google | `openid`, `https://www.googleapis.com/auth/userinfo.email`, `https://www.googleapis.com/auth/contacts` | Google Cloud'da “People API” açık olmalıdır. |
 | Microsoft | `offline_access`, `User.Read`, `Contacts.ReadWrite` | İzinler “Delegated” türünde olmalıdır. |
@@ -473,6 +492,21 @@ Sitede şirket kaydı yoksa Frappe siteyi “kurulumu bitmemiş” sayar. O zama
 - ERPNext bu uygulamadan sonra da kurulabilir. Kurulum sırası bu bağı bozmaz.
 - ERPNext siteye çok sayıda tablo ve menü ekler. CRM kullanıcısının ekranı değişmez.
 - ERPNext'i kaldırmak onun kayıtlarını siler. Kaldırmadan önce yedek alın.
+
+## 6e. Otomatik kurallar
+
+CRM her sabah saat 09.00'da kuralları uygular ve ekibe haber verir. Bunun için üç şey gerekir:
+
+1. `bench migrate` komutunu çalıştırın. Göç iki tabloyu, üç dizini ve sabah işini kurar.
+2. Sitenin zamanlayıcısını açın. Denetim: `bench --site <site> scheduler status`.
+3. `long` kuyruğunun işçisi çalışsın. Sabah işi bu kuyrukta ilerler.
+
+- Sitenin saat dilimi İstanbul değilse göç işin saatini kendisi çevirir.
+- Kurallar göç günü başlar. Eski kayıtlar için toplu bildirim gitmez.
+- İşletme sahibi ve operasyon ekibi kuralları “Otomatik kurallar” sayfasından değiştirir.
+- Aynı sayfa son çalışmanın gününü ve saatini yazar. Ertesi sabah buradan denetleyin.
+
+Kuralların ayrıntısı `docs/SUNUCU.md` dosyasının “Otomatik kurallar” bölümündedir.
 
 ## 7. Tarayıcıdan doğrulama
 

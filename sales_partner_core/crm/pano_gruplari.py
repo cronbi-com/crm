@@ -40,13 +40,8 @@ EN_BUYUK_KART_BOYUTU = 200
 EN_BUYUK_SUTUN_BOYUTU = 200
 GRUP_EN_UZUN = 140
 KURUMSUZ_ADI = "Kurumu olmayanlar"
-# Liste -> (okuma izni sorulan tablo, aranan alanlar). Aranan alanlar liste ucunun aradığı alanlardır.
-LISTELER = {
-    "aday": ("CRM Lead", ("ad", "kurum_adi")),
-    "kisi": ("Contact", ("ad", "kurum_adi")),
-    "kurum": ("CRM Organization", ("ad", "sehir")),
-    "gorev": (GOREV, ("baslik", "kayit_adi")),
-}
+# Liste -> okuma izni sorulan tablo. Arama liste ucunun aramasıdır: `liste_sayfalari.dizinde_ara`.
+LISTELER = {"aday": "CRM Lead", "kisi": "Contact", "kurum": "CRM Organization", "gorev": GOREV}
 
 
 @dataclass(frozen=True)
@@ -105,18 +100,20 @@ def _kod_sirasi(k: dict) -> tuple:
     return (k["kod"],)
 
 
-def _dizin(b: Baglam, liste: str) -> tuple[Depo, list[dict]]:
+def _dizin(b: Baglam, liste: str, aranan: str) -> tuple[Depo, list[dict]]:
     """Görünen kayıtların dizini. Görme ölçütü sorgunun içindedir. Tablonun okuma izni önce sorulur."""
-    okuma_izni(LISTELER[liste][0])
+    okuma_izni(LISTELER[liste])
     d = Depo(b)
     s = Sorgular(d, d.bugun)
     if liste == "aday":
-        return d, liste_sayfalari.aday_dizini(d, s, is_gunu=False)
-    if liste == "kisi":
-        return d, liste_sayfalari.kisi_dizini(s)
-    if liste == "kurum":
-        return d, liste_sayfalari.kurum_dizini(s)
-    return d, liste_sayfalari.gorev_dizini(s)
+        dizin = liste_sayfalari.aday_dizini(d, s, is_gunu=False)
+    elif liste == "kisi":
+        dizin = liste_sayfalari.kisi_dizini(s)
+    elif liste == "kurum":
+        dizin = liste_sayfalari.kurum_dizini(s)
+    else:
+        dizin = liste_sayfalari.gorev_dizini(s)
+    return d, liste_sayfalari.dizinde_ara(s, liste, dizin, aranan)
 
 
 def _pano(liste: str, d: Depo, kartlar: list[dict]) -> Pano:
@@ -142,11 +139,9 @@ def _pano(liste: str, d: Depo, kartlar: list[dict]) -> Pano:
 
 
 def _sinirli(b: Baglam, liste: str, istek: Istek, kodlar: set[str] | None) -> dict:
-    d, dizin = _dizin(b, liste)
+    d, kartlar = _dizin(b, liste, istek.aranan)
     if kodlar is not None:
-        dizin = [k for k in dizin if k["kod"] in kodlar]
-    alanlar = LISTELER[liste][1]
-    kartlar = [k for k in dizin if sayfalama.aramaya_uyar(istek.aranan, *(k[alan] for alan in alanlar))]
+        kartlar = [k for k in kartlar if k["kod"] in kodlar]
     pano = _pano(liste, d, kartlar)
     kovalar: dict[str, list[dict]] = {kod: [] for kod, _ in pano.sutunlar}
     for kart in kartlar:

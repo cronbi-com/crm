@@ -70,7 +70,11 @@ export function useEpostaAyarlari() {
       setSonuc(null);
       setHata(null);
       try {
-        await kaydetme.mutateAsync({ alanlar, surum: ayarlar.surum });
+        await kaydetme.mutateAsync({
+          bolum: 'eposta-gonderimi',
+          alanlar,
+          surum: ayarlar.surum,
+        });
       } catch (h) {
         setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
         return;

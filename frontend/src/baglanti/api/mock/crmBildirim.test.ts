@@ -165,3 +165,41 @@ describe('CRM örnek API: okunmamış bildirim sayısı', () => {
     expect((await sayi())?.okunmamis_sayisi).toBe(0);
   });
 });
+
+describe('CRM örnek API: bildirim tercihleri', () => {
+  const YOL = '/crm/bildirimler/tercihler';
+  const oku = async () => {
+    const { data } = await api.GET(YOL);
+    if (!data) throw new Error('Tercih bekleniyordu');
+    return data;
+  };
+  const satir = { tur: 'atama', eposta: true, anlik: false } as const;
+
+  it('kapalı başlar, yalnız gönderilen türü ve yalnız o kullanıcıda değiştirir', async () => {
+    ornekRolSec('ortak');
+    const ilk = await oku();
+    expect(ilk.surum).toBe('0');
+    expect(ilk.turler.some((x) => x.eposta || x.anlik)).toBe(false);
+    await api.PUT(YOL, { body: { surum: ilk.surum, turler: [satir] } });
+    const { data } = await api.PUT(YOL, {
+      body: { surum: '1', turler: [{ tur: 'talep', eposta: false, anlik: true }] },
+    });
+    expect(data?.turler.filter((x) => x.eposta || x.anlik)).toEqual([
+      satir,
+      { tur: 'talep', eposta: false, anlik: true },
+    ]);
+    ornekRolSec('ag-lideri');
+    expect((await oku()).surum).toBe('0');
+  });
+
+  it('eski sürümü 409, bozuk isteği 400 ile reddeder', async () => {
+    ornekRolSec('muhasebe');
+    await api.PUT(YOL, { body: { surum: '0', turler: [satir] } });
+    const eski = await hataAl(api.PUT(YOL, { body: { surum: '0', turler: [satir] } }));
+    expect([eski.durum, eski.kod]).toEqual([409, 'surum-eski']);
+    for (const turler of [[], [satir, satir]]) {
+      const bozuk = await hataAl(api.PUT(YOL, { body: { surum: '1', turler } }));
+      expect([bozuk.durum, bozuk.kod]).toEqual([400, 'tercih-gecersiz']);
+    }
+  });
+});

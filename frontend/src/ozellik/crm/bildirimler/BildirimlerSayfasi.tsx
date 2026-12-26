@@ -14,6 +14,7 @@ import { Bolum } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { AnlikBildirimBolumu } from './AnlikBildirimBolumu';
+import { BildirimTercihleri } from './BildirimTercihleri';
 import { useBildirimler, type BildirimlerModeli } from './useBildirimler';
 
 type Satir = BildirimlerModeli['okunmamis'][number];
@@ -100,6 +101,7 @@ function Icerik({ model }: { model: BildirimlerModeli }) {
         </Bolum>
       ) : null}
 
+      <BildirimTercihleri />
       <AnlikBildirimBolumu />
     </>
   );

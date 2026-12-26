@@ -39,6 +39,7 @@ const HEPSI: Sema<'CrmIzinler'> = {
   hazir_yanit_yonetebilir: true,
   sorumlu_atayabilir: true,
   urun_yonetebilir: true,
+  kural_yonetebilir: true,
 };
 
 const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
@@ -53,6 +54,7 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     hazir_yanit_yonetebilir: false,
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
+    kural_yonetebilir: false,
   },
   operasyon: {
     ...HEPSI,
@@ -68,6 +70,7 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     hazir_yanit_yonetebilir: false,
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
+    kural_yonetebilir: false,
   },
   ortak: {
     ...HEPSI,
@@ -76,6 +79,7 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     hazir_yanit_yonetebilir: false,
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
+    kural_yonetebilir: false,
   },
 };
 

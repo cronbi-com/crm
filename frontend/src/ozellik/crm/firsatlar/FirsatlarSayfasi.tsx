@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { DisaAktar } from '../ortak/DisaAktar';
 import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
@@ -13,6 +14,8 @@ import stiller from '../ortak/crm.module.css';
 import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
 import { filtreUygulanirMi, ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
 import { listeyiKoru } from '../ortak/useGorunum';
+import { TopluAraclar, topluIsi } from '../ortak/toplu/TopluAraclar';
+import { useTopluSecim, type TopluSecim } from '../ortak/toplu/useTopluSecim';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
 import { TUTAR } from './FirsatPanosu';
@@ -34,12 +37,20 @@ const PivotGorunumu = lazy(() => import('./gorunumler/PivotGorunumu'));
 const TakvimGorunumu = lazy(() => import('./gorunumler/TakvimGorunumu'));
 const ZamanGorunumu = lazy(() => import('./gorunumler/ZamanGorunumu'));
 
-function Gorunumun({ gorunum, model }: { gorunum: Gorunum; model: FirsatPanosuModeli }) {
+function Gorunumun({
+  gorunum,
+  model,
+  secim,
+}: {
+  gorunum: Gorunum;
+  model: FirsatPanosuModeli;
+  secim: TopluSecim;
+}) {
   switch (gorunum) {
     case 'pano':
       return <PanoGorunumu asamalar={model.asamalar} denetim={model.denetim} />;
     case 'tablo':
-      return <TabloGorunumu model={model} />;
+      return <TabloGorunumu model={model} secim={secim} />;
     case 'bolunmus':
       return <BolunmusGorunum kartlar={model.kartlar} />;
     case 'huni':
@@ -58,7 +69,7 @@ function Gorunumun({ gorunum, model }: { gorunum: Gorunum; model: FirsatPanosuMo
  * pano, tablo, liste ve ayrıntı, huni, özet tablo, takvim ve zaman çizelgesi.
  * Görünüm adreste durur. Böylece adres paylaşılır ve geri tuşu önceki görünümü getirir.
  *
- * Görünüm araç satırındaki seçim kutusuyla seçilir. Telefonda da kutu aynı satırdadır.
+ * Arama kutusu araç satırındadır. Telefonda görünüm seçimi ayar düğmesinin altında açılır.
  */
 export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
@@ -66,6 +77,13 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
   const gezin = useNavigate();
   const gorunum = gorunumOku(arama.gorunum);
   const model = useFirsatPanosu();
+  const secim = useTopluSecim({
+    tur: 'firsat',
+    denetim: model.denetim,
+    gorunum,
+    kartlar: model.kartlar,
+    toplam: model.toplam,
+  });
   const yerlesim = useYerlesim();
   const izin = useIzinler();
 
@@ -74,7 +92,10 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
     const yeni = gorunumOku(secilen);
     void gezin({
       to: '/crm/firsatlar',
-      search: listeyiKoru({ ...arama, gorunum: yeni === 'pano' ? undefined : yeni }),
+      search: {
+        ...(model.ara ? { ara: model.ara } : {}),
+        ...listeyiKoru({ ...arama, gorunum: yeni === 'pano' ? undefined : yeni }),
+      },
     });
   }
 
@@ -101,8 +122,17 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
     );
   }
   const hazir = govde === null;
-  if (hazir && model.filtredeYok && filtreUygulanirMi(gorunum)) {
-    govde = <FiltreBos denetim={model.denetim} />;
+  if (hazir && filtreUygulanirMi(gorunum)) {
+    if (model.filtredeYok) govde = <FiltreBos denetim={model.denetim} />;
+    else if (model.aramadaYok) {
+      govde = (
+        <BosDurum
+          baslik={t('crm:firsatlar.liste.aramadaYok')}
+          aciklama={t('crm:firsatlar.liste.aramadaYokAciklama')}
+          eylem={<IkincilDugme onClick={model.temizle}>{t('crm:suzgec.temizle')}</IkincilDugme>}
+        />
+      );
+    }
   }
   const ozetVar = hazir && model.ozet.cumleler.length > 0;
 
@@ -145,10 +175,33 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
           : null
       }
       bilgi={listeAcik ? <IzinBilgisi izin={izin} tur="liste" /> : null}
-      isler={hazir ? listeIsleri(t, model.denetim, gorunum) : []}
+      suzgec={
+        hazir
+          ? {
+              baslik: t('crm:firsatlar.suzgec.baslik'),
+              araEtiketi: t('crm:firsatlar.suzgec.araEtiketi'),
+              ara: model.ara,
+              aramaYap: model.aramaYap,
+              aramaAyarda: true,
+              secili: Boolean(model.ara),
+              temizle: model.temizle,
+            }
+          : null
+      }
+      sonuc={
+        model.aramaSonucu && !model.aramadaYok && filtreUygulanirMi(gorunum) ? (
+          <p className={stiller.cumle} aria-live="polite">
+            {model.aramaSonucu}
+          </p>
+        ) : null
+      }
+      isler={hazir ? [...listeIsleri(t, model.denetim, gorunum), ...topluIsi(t, secim)] : []}
       etkinFiltre={
         hazir ? (
-          <ListeEkleri denetim={model.denetim} gorunum={gorunum} toplam={model.toplam} />
+          <>
+            <ListeEkleri denetim={model.denetim} gorunum={gorunum} toplam={model.toplam} />
+            <TopluAraclar secim={secim} denetim={model.denetim} />
+          </>
         ) : null
       }
       gorunum={
@@ -171,7 +224,12 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
               {
                 kod: 'dosya',
                 etiket: t('crm:duzen.dosyaAktar'),
-                icerik: <DisaAktar tur="firsat" ekrandaki={model.denetim.sorgu} />,
+                icerik: (
+                  <DisaAktar
+                    tur="firsat"
+                    ekrandaki={{ ...model.denetim.sorgu, ...(model.ara ? { ara: model.ara } : {}) }}
+                  />
+                ),
               },
             ]
           : []
@@ -187,7 +245,7 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
     >
       {govde === null ? (
         <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
-          <Gorunumun gorunum={gorunum} model={model} />
+          <Gorunumun gorunum={gorunum} model={model} secim={secim} />
         </Suspense>
       ) : (
         govde

@@ -21,6 +21,7 @@
     "destekGrubu": "Müşteri desteği",
     "satisAyarGrubu": "Satış ayarları",
     "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış",
+    "kayitAra": "Kayıt arayın",
     "okunmamisSekme": "{{etiket}}, {{sayi}} okunmamış bildirim"
   },
   "altMenu": {
@@ -68,6 +69,9 @@
     "crmHazirYanitlar": "Hazır yanıtlar",
     "crmRaporlar": "Raporlar",
     "crmEpostaAyarlari": "E-posta ayarları",
+    "crmTeklifKosullari": "Teklif koşulları",
+    "crmOtomatikKurallar": "Otomatik kurallar",
+    "crmYardimKisileri": "Yardım ekranındaki kişiler",
     "crmOzelAlanlar": "Özel alanlar",
     "crmKullanicilar": "Kullanıcılar",
     "crmDenetimKaydi": "Denetim kaydı",
@@ -102,5 +106,11 @@
       "yapay-zeka": "Yapay zekâ yazdı",
       "ornek": "Örnek veri"
     }
+  },
+  "yenileme": {
+    "cek": "Yenilemek için biraz daha çekin",
+    "birak": "Parmağınızı kaldırın, sayfa yenilensin",
+    "suruyor": "Sayfa yenileniyor",
+    "olmadi": "Sayfa yenilenemedi. İnternet bağlantınıza bakın ve yeniden çekin."
   }
 }

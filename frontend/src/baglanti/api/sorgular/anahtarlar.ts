@@ -86,6 +86,9 @@ export const sorguAnahtari = {
   crmSema: (form: string) => ['crm', 'sema', form] as const,
   crmSorumlular: () => ['crm', 'sorumlular'] as const,
   crmMukerrerler: () => ['crm', 'mukerrerler'] as const,
+  /** CRM önekini taşımaz. Birleştirmeden sonra silinen kayıt yeniden istenmez. */
+  crmKarsilastirma: (tur: string, bir: string, iki: string) =>
+    ['crm-karsilastirma', tur, bir, iki] as const,
   crmRapor: (suzgec: object = {}) => ['crm', 'rapor', suzgec] as const,
   crmRaporTemsilcileri: (suzgec: object = {}) => ['crm', 'rapor', 'temsilciler', suzgec] as const,
   crmRaporTemsilciKayitlari: (suzgec: object) => ['crm', 'rapor', 'kayitlar', suzgec] as const,
@@ -99,13 +102,17 @@ export const sorguAnahtari = {
   crmEpostaOnizleme: (istek: string) => ['crm', 'eposta-onizleme', istek] as const,
   crmEpostaTaslagi: (hedef: string) => ['crm', 'eposta-taslagi', hedef] as const,
   crmEpostaAyarlari: () => ['crm', 'eposta-ayarlari'] as const,
-  crmArama: (q: string) => ['crm', 'arama', q] as const,
+  crmArama: (q: string, tur?: string) => ['crm', 'arama', q, ...(tur ? [tur] : [])] as const,
+  crmSonBakilanlar: () => ['crm', 'son-bakilanlar'] as const,
   crmEkler: (tur: string, kod: string) => ['crm', 'ekler', tur, kod] as const,
   crmOzelAlanlar: () => ['crm', 'ozel-alanlar'] as const,
   crmUrunler: () => ['crm', 'urunler'] as const,
   /** Oturumsuz açılan teklif. CRM önekini taşımaz, çünkü oturumdaki yazma işlemleriyle yenilenmez. */
   acikTeklif: (belirtec: string) => ['acik-teklif', belirtec] as const,
   crmBildirimler: () => ['crm', 'bildirimler'] as const,
+  crmBildirimTercihleri: () => ['crm', 'bildirim-tercihleri'] as const,
+  /** Projenin otomatik kuralları. */
+  crmOtomatikKurallar: () => ['crm', 'otomatik-kurallar'] as const,
   /** Menüdeki okunmamış bildirim sayısı. CRM yazmaları bu anahtarı da yeniler. */
   crmBildirimSayisi: () => ['crm', 'bildirim-sayisi'] as const,
   /** Kullanıcının telefon alt menüsü. */
@@ -118,8 +125,7 @@ export const sorguAnahtari = {
   crmTalep: (kod: string) => ['crm', 'destek', 'talep', kod] as const,
   crmHazirYanitlar: () => ['crm', 'destek', 'hazir-yanitlar'] as const,
   crmDestekRaporu: () => ['crm', 'destek', 'rapor'] as const,
-  crmDenetimKaydi: (eylem: string | null, kullanici: string | null, sayfa: number) =>
-    ['crm', 'denetim-kaydi', eylem, kullanici, sayfa] as const,
+  crmDenetimKaydi: (suzgec: object) => ['crm', 'denetim-kaydi', suzgec] as const,
   /** Kullanıcının e-posta ve takvim bağlantıları. */
   crmBaglantilar: () => ['crm', 'baglantilar'] as const,
   crmRehber: (tur: string) => ['crm', 'rehber', tur] as const,

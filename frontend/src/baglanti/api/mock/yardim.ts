@@ -35,7 +35,7 @@ function kisi(b: Baglam, rol: Rol, ekip: string): Kisi {
       // İşletme sahibi adresi kendisi girer. Cümle ona ekranın adını söyler.
       cumle:
         b.rol === 'sahip'
-          ? 'Bu e-posta adresi henüz girilmedi. Adresi “E-posta ayarları” ekranında girin.'
+          ? 'Bu e-posta adresi henüz girilmedi. Adresi “Yardım ekranındaki kişiler” ekranında girin.'
           : 'Bu e-posta adresi henüz girilmedi. Adresi işletme sahibi girer.',
     };
   }

@@ -8,13 +8,14 @@ describe('kapsam', () => {
     ekranAdi: 'Ay hakedişi',
     ay: '2026-11',
     ortakKodu: 'istoc-cozum-05',
+    ortakAdi: 'Seda Özdemir',
   });
 
-  it('üç düğme kurar', () => {
+  it('üç düğme kurar ve ortağın kodu yerine adını yazar', () => {
     expect(cipler.map((c) => [c.tur, c.ad])).toEqual([
       ['sayfa', 'Ay hakedişi'],
       ['ay', 'Kasım 2026'],
-      ['ortak', 'istoc-cozum-05'],
+      ['ortak', 'Seda Özdemir'],
     ]);
   });
 

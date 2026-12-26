@@ -25,7 +25,14 @@
   min-inline-size: 0;
 }
 
-/* Açılan bölüm kapalıyken satır boşluğu bırakmaz. */
+/*
+ * Açılan bölüm kapalıyken satır boşluğu bırakmaz.
+ * Bölümün kabı hep yerindedir. Kümenin boşluğu geri alınır, bölümün kendi iç boşluğu ayırır.
+ */
+.bolumKabi {
+  margin-block-start: calc(-1 * var(--sp-bosluk-b2));
+}
+
 .bolumKabi:empty {
   display: none;
 }

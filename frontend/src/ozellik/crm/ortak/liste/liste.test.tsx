@@ -2,11 +2,13 @@
  * Kabul cümlesi: Kullanıcı listenin neden kısa olduğunu cümleyle okur ve her koşulu tek basışla kaldırır.
  * Sütun başlığından sıralar ve süzer. Eksik değerle filtre uygulanmaz.
  */
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ListeAlani, ListeKosulu } from '@/baglanti/api/crmListeIslemleri';
+import { testSorguIstemcisi } from '@/test/cizim';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { EtkinFiltreler, FILTRE_DUGMESI } from './EtkinFiltreler';
 import { FiltrePenceresi } from './FiltrePenceresi';
@@ -95,6 +97,14 @@ function denetimKur(ek: Partial<ListeDenetimi> = {}) {
     siralaYaz: vi.fn(),
     sutunlar: ALANLAR,
     baglam: {},
+    kayitli: {
+      gorunumler: [],
+      paylasabilir: false,
+      acik: null,
+      ayar: {},
+      degisti: false,
+      ac: vi.fn(),
+    },
     pencere: null,
     pencereAc: vi.fn(),
     pencereKapat: vi.fn(),
@@ -434,7 +444,11 @@ describe('ListeEkleri', () => {
     ['liste', { durum: 'acik' }],
   ])('görevlerde %s görünümünün sayıları ekrandaki görevleri sayar', async (gorunum, sorgu) => {
     const denetim = denetimKur({ liste: 'gorev', baglam: { durum: 'acik' }, pencere: 'filtre' });
-    render(<ListeEkleri denetim={denetim} gorunum={gorunum} toplam={null} />);
+    render(
+      <QueryClientProvider client={testSorguIstemcisi()}>
+        <ListeEkleri denetim={denetim} gorunum={gorunum} toplam={null} />
+      </QueryClientProvider>,
+    );
     await screen.findByRole('dialog');
     expect(ozetSorgusu).toHaveBeenLastCalledWith('gorev', sorgu, true);
   });

@@ -73,3 +73,14 @@ describe('oturumaCevir: proje adı', () => {
     expect(projeAdi(oturumaCevir(govde({ proje_adi: '  Thoptan ' })).oturum)).toBe('Thoptan');
   });
 });
+
+describe('oturumaCevir ile ortağın adı', () => {
+  it('adı taşır, ad gelmezse ya da boşsa alanı hiç yazmaz', () => {
+    const ortak = { roller: ['ortak'], aktif_rol: 'ortak', ortak_kodu: 'istoc-cozum-05' };
+    const cevir = (ek: Record<string, unknown>) => oturumaCevir(govde({ ...ortak, ...ek })).oturum;
+    expect(cevir({ ortak_adi: ' Seda Özdemir ' }).ortakAdi).toBe('Seda Özdemir');
+    for (const ad of [undefined, null, '  ', 5]) {
+      expect(cevir({ ortak_adi: ad })).not.toHaveProperty('ortakAdi');
+    }
+  });
+});

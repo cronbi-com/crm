@@ -311,6 +311,7 @@
 /* Açık ve tamamlanan görev seçimi. Geniş ekranda cümle seçimin yanında durur. */
 /* Görevler. Her satır bir onay kutusudur. Satırları ince çizgi ayırır. */
 .gorevler {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -365,6 +366,49 @@
   color: var(--sp-renk-baglanti);
   font-size: var(--sp-yazi-govde);
   font-weight: var(--sp-agirlik-orta);
+}
+
+/* Görev satırının düğmeleri. Dar ekranda alt satıra geçer. Yatay dolguları dardır. */
+.gorevEylemleri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/* Yer varsa düğmeler görevin adıyla aynı hizada başlar. Telefonda bütün genişliği kullanır. */
+@container (min-width: 28rem) {
+  .gorevEylemleri {
+    padding-inline-start: var(--sp-bosluk-b6);
+  }
+}
+
+/* Geniş listede düğmeler satırın sağındadır. Satır kısalır ve daha çok görev görünür. */
+@container (min-width: 48rem) {
+  .gorev {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--sp-bosluk-b4);
+  }
+
+  .gorev > * {
+    grid-column: 1;
+  }
+
+  .gorev > .gorevEylemleri {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    padding-inline-start: 0;
+  }
+}
+
+.gorevEylemleri .satirDugmesi {
+  padding-inline: var(--sp-bosluk-b3);
+}
+
+.gorevEylemleri .araDugmesi {
+  margin-inline-start: auto;
 }
 
 /* Boş durum satırı yer tutmaz. Ağaçta kalır: ekran okuyucu ilk sonucu böyle duyar. */

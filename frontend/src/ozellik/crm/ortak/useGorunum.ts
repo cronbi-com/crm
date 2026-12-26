@@ -14,7 +14,8 @@ export function gorunumuKoru(arama: Record<string, unknown>): { gorunum?: string
 }
 
 /**
- * Arama ya da durum değişirken adreste kalan sorgular: görünüm, koşullu filtre ve sıralama.
+ * Arama ya da durum değişirken adreste kalan sorgular: görünüm, koşullu filtre, sıralama ve açık
+ * kayıtlı görünüm.
  * `filtre` ve `sirala` değerlerini `ortak/liste` okur ve denetler.
  */
 export function listeyiKoru(arama: Record<string, unknown>): Record<string, unknown> {
@@ -22,6 +23,7 @@ export function listeyiKoru(arama: Record<string, unknown>): Record<string, unkn
     ...gorunumuKoru(arama),
     ...(arama.filtre ? { filtre: arama.filtre } : {}),
     ...(arama.sirala ? { sirala: arama.sirala } : {}),
+    ...(arama.kayitli ? { kayitli: arama.kayitli } : {}),
   };
 }
 

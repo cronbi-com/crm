@@ -139,7 +139,7 @@ test('Segika işletme sahibi 320: girilmemiş adresi nerede gireceğini okur', a
   await page.goto(`${SEGIKA}/yardim`);
   await expect(page.locator('h1')).toHaveText('Yardım', { timeout: 30_000 });
   await expect(page.locator('[data-kisi="sahip"]')).toContainText(
-    'Bu e-posta adresi henüz girilmedi. Adresi “E-posta ayarları” ekranında girin.',
+    'Bu e-posta adresi henüz girilmedi. Adresi “Yardım ekranındaki kişiler” ekranında girin.',
   );
   expect(await yatayTasma(page)).toBeNull();
 });

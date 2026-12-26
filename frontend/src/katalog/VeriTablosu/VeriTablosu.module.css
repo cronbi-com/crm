@@ -197,3 +197,28 @@
 .siralaDugmesi[data-yon] {
   color: var(--sp-renk-baglanti);
 }
+
+/* Seçim kutusunun sütunu. Kutu küçük görünür, dokunma alanı tamdır. Tablo yana kayınca kutu solda kalır. */
+.bolge .tablo :global(.ant-table-thead > tr > th).kutuHucresi,
+.bolge .tablo :global(.ant-table-tbody > tr > td).kutuHucresi {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  inline-size: 1%;
+  padding-inline: var(--sp-bosluk-b1) 0;
+  /* Kutu satırın adıyla aynı hizadadır. */
+  vertical-align: top;
+}
+
+.bolge .tablo :global(.ant-table-thead > tr > th).kutuHucresi {
+  z-index: 2;
+  padding-block: 0;
+  vertical-align: middle;
+}
+
+.kutu.kutu {
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+}

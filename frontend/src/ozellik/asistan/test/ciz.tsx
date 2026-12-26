@@ -28,6 +28,7 @@ export function testOturumu(rol: Rol = 'ortak'): Oturum {
     roller: [rol],
     aktifRol: rol,
     ortakKodu: rol === 'ortak' ? 'istoc-cozum-05' : null,
+    ortakAdi: rol === 'ortak' ? 'Seda Özdemir' : null,
     proje: 'istoc',
   };
 }

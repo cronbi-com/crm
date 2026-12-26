@@ -166,7 +166,17 @@ export type AsistanGeriBildirimi = {
 
 /** Kullanıcının görebildiği bir kayıt (sözleşme C12). Tutar taşımaz. */
 export type AsistanKayitSonucu = {
-  tur: 'ortak' | 'musteri' | 'odeme' | 'karar';
+  tur:
+    | 'ortak'
+    | 'musteri'
+    | 'odeme'
+    | 'karar'
+    // Müşteri kayıtları `GET /crm/ara` ucundan gelir.
+    | 'aday'
+    | 'firsat'
+    | 'kisi'
+    | 'kurum'
+    | 'teklif';
   kimlik: string;
   baslik: string;
   aciklama: string;

@@ -27,6 +27,8 @@ export type Oturum = {
   roller: Rol[];
   aktifRol: Rol;
   ortakKodu: string | null;
+  /** Ortağın ekranda yazan adı. Backend verir. Kullanıcı ortak değilse boştur. */
+  ortakAdi?: string | null;
   proje: Proje;
   /** Projenin ekranda yazan adı. Backend verir. Backend göndermediyse boştur. */
   projeAdi?: string | null;

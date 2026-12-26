@@ -347,8 +347,8 @@ describe('useEpostaAyarlari', () => {
     expect(m.durum).toBe('hazir');
     expect(m.durumCumlesi).toBe('E-posta gönderimi hazır.');
     expect(m.anahtarCumleleri).toEqual([
-      'Mailgun API anahtarı kayıtlı değil.',
-      'Mailgun bildirim imza anahtarı kayıtlı değil.',
+      'Mailgun gönderim anahtarı kayıtlı değil.',
+      'Mailgun bildirim anahtarı kayıtlı değil.',
     ]);
     expect(m.ucNoktalari).toHaveLength(5);
     expect(m.baslangic).not.toHaveProperty('api_anahtari');
@@ -376,7 +376,7 @@ describe('useEpostaAyarlari', () => {
     await act(() => ilk.kaydet({ ...ilk.baslangic, api_anahtari: 'key-gizli' }));
     const sonra = await bekle(kayit, (x) => x.sonuc !== null);
     expect(sonra.sonuc).toBe('Ayarları kaydettiniz.');
-    expect(sonra.anahtarCumleleri[0]).toBe('Mailgun API anahtarı kayıtlı.');
+    expect(sonra.anahtarCumleleri[0]).toBe('Mailgun gönderim anahtarı kayıtlı.');
     act(() => sonra.sina());
     const sinanmis = await bekle(kayit, (x) => x.sinama !== null);
     expect(sinanmis.sinama?.cumle).toBe('Bağlantı sınaması geçti.');

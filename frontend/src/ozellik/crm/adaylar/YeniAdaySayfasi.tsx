@@ -83,7 +83,7 @@ export default function YeniAdaySayfasi({ adresKimligi }: { adresKimligi: string
               <BilgiKutusu>
                 <p className={stiller.cumle}>{t('crm:yeniAday.eklendi', { ad: eklenen.ad })}</p>
                 <Link to={`/crm/adaylar/${eklenen.kod}`} className={stiller.kayitBaglantisi}>
-                  {t('crm:yeniAday.kaydiAcin', { ad: eklenen.ad })}
+                  {t('crm:yeniKayit.kaydiAcin', { ad: eklenen.ad })}
                 </Link>
               </BilgiKutusu>
             ) : null}

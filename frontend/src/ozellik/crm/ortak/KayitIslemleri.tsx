@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { useGorevEkle, useGorusmeEkle, type FormVerisi, type KayitTuru } from '../sorgular';
+import { useGorevEkle } from '@/uygulama/hooks/useGorevYazma';
+import { useGorusmeEkle, type FormVerisi, type KayitTuru } from '../sorgular';
 import stiller from './crm.module.css';
 import { FormCekmecesi } from './FormCekmecesi';
 import { IslemDurumu } from './GorevListesi';

@@ -394,6 +394,16 @@ def calistir() -> None:
     randevu_gruplarini_yaz()
     erpnext_randevu.eksikleri_ac()
     anlik_bildirim.anahtari_kur()
+    # İş modülü bu dosyayı kullanan modülleri yükler. Bu yüzden burada yüklenir.
+    from sales_partner_core.crm import sabah_isi
+
+    sabah_isi.kur()
+
+
+def uygulama_kurulunca(ad: str) -> None:
+    """Siteye sonradan kurulan uygulamanın tablolarına alanlarımızı ekler. Göç beklenmez."""
+    if ad in ("crm", "helpdesk"):
+        calistir()
 
 
 def randevu_gruplarini_yaz() -> None:

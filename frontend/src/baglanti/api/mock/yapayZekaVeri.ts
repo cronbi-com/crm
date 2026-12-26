@@ -167,7 +167,7 @@ export interface YapayZekaDeposu {
 
 /** Frappe'nin kendi ekranındaki anahtarın kimlik öneki ve etiketi. Sunucudaki değerlerle aynıdır. */
 export const FRAPPE_ONEKI = 'flow:';
-export const FRAPPE_ETIKETI = 'Frappe ekranındaki anahtar';
+export const FRAPPE_ETIKETI = 'Sistem yönetimi ekranındaki anahtar';
 
 const anahtar = (
   kayit: Pick<AnahtarKaydi, 'kimlik' | 'saglayici' | 'etiket' | 'son_dort' | 'sira'> &

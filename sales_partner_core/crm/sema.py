@@ -321,23 +321,27 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                 **firsat_alanlari,
             },
         }
-    if form == "kurum-duzenle":
+    if form in ("kurum", "kurum-duzenle"):
+        # Yeni kurumun formunda satış temsilcisi de vardır. Kurumun temsilcisi sonradan bu formla değişmez.
+        temsilci = temsilci_alani(temsilciler, 4, "Kurumla ilgilenecek kişiyi seçin.") if form == "kurum" else {}
         kurum_zorunlu, kurum_alanlari = hedefin_alanlari(ozel_alanlar, "kurum")
         return {
             "type": "object",
-            "required": ["ad", "sektor", "sehir", *kurum_zorunlu],
+            "required": ["ad", "sektor", "sehir", *temsilci, *kurum_zorunlu],
             "properties": {
                 "ad": {"type": "string", "title": "Kurumun adı", "minLength": 1, "maxLength": 120, "x-sira": 1},
                 "sektor": {"type": "string", "title": "Sektör", "minLength": 1, "maxLength": 60, "x-sira": 2},
                 "sehir": {"type": "string", "title": "Şehir", "minLength": 1, "maxLength": 60, "x-sira": 3},
+                **temsilci,
                 **kurum_alanlari,
             },
         }
-    if form == "kisi-duzenle":
+    if form in ("kisi", "kisi-duzenle"):
+        temsilci = temsilci_alani(temsilciler, 6, "Kişiyle ilgilenecek kişiyi seçin.") if form == "kisi" else {}
         kisi_zorunlu, kisi_alanlari = hedefin_alanlari(ozel_alanlar, "kisi")
         return {
             "type": "object",
-            "required": ["ad", *kisi_zorunlu],
+            "required": ["ad", *temsilci, *kisi_zorunlu],
             "properties": {
                 "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
                 "unvan": {"type": "string", "title": "Kurumdaki görevi", "maxLength": 100, "x-sira": 2},
@@ -351,6 +355,12 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                     "x-sira": 3,
                 },
                 "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
+                "kurum_kodu": {
+                    **secim("Kurum", secenekler.get("kurumlar", []), 1.5),
+                    "x-arama": True,
+                    "x-yardim": "Kişinin çalıştığı kurumu seçin. Kurum yoksa boş bırakın.",
+                },
+                **temsilci,
                 **kisi_alanlari,
             },
         }
@@ -519,6 +529,8 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
         return {"type": "object", "required": [], "properties": _eposta_metin_alanlari(1)}
     if form == "eposta-ayarlari":
         return _eposta_ayar_semasi()
+    if form in AYAR_BOLUMLERI:
+        return ayar_bolumu_semasi(form)
     if form == "kurum-ust":
         return {
             "type": "object",
@@ -769,6 +781,25 @@ def _randevu_alanlari(turler: list[dict] | None) -> dict:
     }
 
 
+# Ayar kaydının bölümleri. Her bölümün kendi ekranı vardır. Bölüm yalnız kendi alanlarını gösterir ve yazar.
+# Kayıt tektir: `SP Eposta Ayarlari`. "E-posta ayarları" bölümü öteki bölümlerin alanı olmayan her alandır.
+# Böylece sonradan eklenen alan kaybolmaz, e-posta ayarlarında görünür.
+AYAR_BOLUMLERI = {
+    "eposta-gonderimi": None,
+    "teklif-kosullari": ("teklif_kosullari",),
+    "yardim-kisileri": tuple(f"yardim_{rol}_{ek}" for rol in ("muhasebe", "operasyon", "sahip") for ek in ("adi", "eposta")),
+}
+
+
+def ayar_bolumu_semasi(bolum: str) -> dict:
+    """Ayar formunun bir bölümü. Alanların tanımı bütün formdaki tanımın aynısıdır."""
+    sema = _eposta_ayar_semasi()
+    secilen = AYAR_BOLUMLERI[bolum]
+    ayrilan = {ad for alanlar in AYAR_BOLUMLERI.values() if alanlar for ad in alanlar}
+    alanlar = {ad: a for ad, a in sema["properties"].items() if (ad in secilen if secilen else ad not in ayrilan)}
+    return {"type": "object", "required": [ad for ad in sema["required"] if ad in alanlar], "properties": alanlar}
+
+
 def _eposta_ayar_semasi() -> dict:
     return {
         "type": "object",
@@ -778,8 +809,8 @@ def _eposta_ayar_semasi() -> dict:
                 **secim(
                     "E-posta hangi yoldan gönderilsin?",
                     [
-                        {"kod": "frappe-hesabi", "ad": "Frappe e-posta hesabı (Mailgun SMTP)"},
-                        {"kod": "mailgun-api", "ad": "Mailgun API"},
+                        {"kod": "frappe-hesabi", "ad": "Kayıtlı e-posta hesabıyla"},
+                        {"kod": "mailgun-api", "ad": "Doğrudan Mailgun ile"},
                     ],
                     1,
                 ),
@@ -787,9 +818,9 @@ def _eposta_ayar_semasi() -> dict:
             },
             "eposta_hesabi": {
                 "type": "string",
-                "title": "Frappe e-posta hesabının adı",
+                "title": "Kayıtlı e-posta hesabının adı",
                 "maxLength": 140,
-                "x-yardim": "Örneğin: Mailgun. Bu hesap Frappe içindeki e-posta hesabı kaydıdır.",
+                "x-yardim": "Örneğin: Mailgun. Bu hesabı sistem yöneticiniz önceden kaydeder.",
                 "x-sira": 2,
             },
             "gonderen_adi": {"type": "string", "title": "Gönderen adı", "x-sira": 3, "maxLength": 80},
@@ -810,10 +841,10 @@ def _eposta_ayar_semasi() -> dict:
             "yanit_adresi": {"type": "string", "title": "Yanıtların gideceği adres", "x-sira": 5, "format": "email"},
             "api_tabani": {
                 **secim(
-                    "Mailgun API adresi",
+                    "Mailgun hesabınız hangi bölgede?",
                     [
-                        {"kod": "https://api.mailgun.net", "ad": "ABD bölgesi (api.mailgun.net)"},
-                        {"kod": "https://api.eu.mailgun.net", "ad": "AB bölgesi (api.eu.mailgun.net)"},
+                        {"kod": "https://api.mailgun.net", "ad": "ABD bölgesi"},
+                        {"kod": "https://api.eu.mailgun.net", "ad": "Avrupa bölgesi"},
                     ],
                     6,
                 ),
@@ -830,7 +861,7 @@ def _eposta_ayar_semasi() -> dict:
             "api_anahtari": {
                 "type": "string",
                 "format": "password",
-                "title": "Mailgun API anahtarı",
+                "title": "Mailgun gönderim anahtarı",
                 "maxLength": 200,
                 "x-yardim": "Boş bırakırsanız kayıtlı anahtar değişmez. Anahtar bir daha gösterilmez.",
                 "x-sira": 8,
@@ -838,9 +869,9 @@ def _eposta_ayar_semasi() -> dict:
             "webhook_anahtari": {
                 "type": "string",
                 "format": "password",
-                "title": "Mailgun bildirim imza anahtarı",
+                "title": "Mailgun bildirim anahtarı",
                 "maxLength": 200,
-                "x-yardim": "Boş bırakırsanız kayıtlı anahtar değişmez.",
+                "x-yardim": "Mailgun teslim sonucunu bu anahtarla bildirir. Boş bırakırsanız kayıtlı anahtar değişmez.",
                 "x-sira": 9,
             },
             "imza_unvani": {"type": "string", "title": "İmzadaki unvan", "x-sira": 10, "maxLength": 80},

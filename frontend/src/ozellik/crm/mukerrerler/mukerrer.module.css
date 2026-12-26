@@ -1,0 +1,143 @@
+/*
+ * Mükerrer kayıtlar: grup listesi ve karşılaştırma penceresi. 320 piksel önce gelir.
+ * Dar kapta iki değer alt alta, geniş kapta yan yana durur. Değer kelime ortasından bölünmez.
+ */
+.pencere {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.bolumBasligi,
+.alanAdi,
+.kayitAdi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Pencerenin başlığı daha büyüktür. Bölüm başlığı onu geçmez, yalnız kalın yazar. */
+.bolumBasligi {
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.metin,
+.ikincil,
+.uyari,
+.hata {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.ikincil,
+.fark {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.uyari {
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.hata {
+  color: var(--sp-durum-hata-metin);
+}
+
+/* Fark işareti yazıyladır. Yalnız renge güvenilmez. */
+.fark {
+  margin-inline-start: var(--sp-bosluk-b1);
+  padding: 0 var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.secenekler.secenekler {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 var(--sp-bosluk-b4);
+}
+
+.secenek.secenek {
+  align-items: flex-start;
+  min-inline-size: 0;
+  min-block-size: var(--sp-dokunma-alani);
+  margin: 0;
+  padding-block: var(--sp-bosluk-b2);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.secenek > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/* Uzun e-posta adresinde boşluk yoktur. Yalnız böyle bir değer satıra sığmazsa bölünür. */
+.deger,
+.bilgiler dd {
+  color: var(--sp-renk-metin);
+  overflow-wrap: break-word;
+}
+
+.bilgiler {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.bilgiler > div {
+  min-inline-size: 0;
+}
+
+.bilgiler dt {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.bilgiler dd {
+  margin: 0;
+}
+
+.maddeler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.pencereAlti {
+  display: contents;
+}
+
+@container (min-width: 30rem) {
+  .secenekler.secenekler,
+  .bilgiler {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

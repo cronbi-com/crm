@@ -23,6 +23,7 @@ from sales_partner_core.crm import (
     arama,
     baglanti,
     bildirim,
+    bildirim_tercihi,
     denetim,
     destek,
     ekler,
@@ -34,7 +35,10 @@ from sales_partner_core.crm import (
     hizli_kayit,
     is_cizelgesi,
     istek_tekrari,
+    kayit_ekleme,
     kayitlar,
+    kayitli_gorunum,
+    kural_ayari,
     liste_sayfalari,
     menu_tercihi,
     mukerrer,
@@ -51,6 +55,7 @@ from sales_partner_core.crm import (
     teklif_karari,
     teklif_onayi,
     temsilci_raporu,
+    toplu_islem,
     urun,
     yonetim,
 )
@@ -426,7 +431,7 @@ def microsoft_bildirimi() -> Response:
         yanit = Response(metin or "", status=200 if metin else 400, content_type="text/plain; charset=utf-8")
         yanit.headers["X-Content-Type-Options"] = "nosniff"
     else:
-        takvim_bildirimi.haberleri_al(_govde())
+        _calistir(lambda: takvim_bildirimi.sayacla(lambda: takvim_bildirimi.haberleri_al(_govde())))
         yanit = Response(status=202)
     acik_basliklari_ekle(yanit)
     return yanit
@@ -483,10 +488,12 @@ YOLLAR = [
     ("GET", rf"crm/firsatlar/{KOD}/komsular", uc(firsat_sirasi.komsular, sorgu=("ara", "kosul", "sirala", "asama"))),
     ("PATCH", rf"crm/firsatlar/{KOD}", uc(kayitlar.firsat_guncelle, govdeli=True)),
     ("GET", r"crm/kisiler", uc(liste_sayfalari.kisi_listesi, sorgu=("sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
+    ("POST", r"crm/kisiler", uc(kayit_ekleme.kisi_ekle, 201, govdeli=True)),
     ("GET", rf"crm/kisiler/{KOD}", uc(kayitlar.kisi_getir)),
     ("PATCH", rf"crm/kisiler/{KOD}", uc(kayitlar.kisi_guncelle, govdeli=True)),
     ("GET", rf"crm/kisiler/{KOD}/kart", uc(rehber.kisi_karti)),
     ("GET", r"crm/kurumlar", uc(liste_sayfalari.kurum_listesi, sorgu=("sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
+    ("POST", r"crm/kurumlar", uc(kayit_ekleme.kurum_ekle, 201, govdeli=True)),
     ("GET", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_getir)),
     ("PATCH", rf"crm/kurumlar/{KOD}", uc(kayitlar.kurum_guncelle, govdeli=True)),
     ("GET", r"crm/gorevler", uc(liste_sayfalari.gorev_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara", "kosul", "sirala"))),
@@ -516,8 +523,9 @@ YOLLAR = [
     ("GET", rf"musteriler/{KOD}/kurum", uc(musteri_eslesme.musterinin_kurumu)),
     ("GET", r"crm/zaman-cizelgesi", uc(gorunum.zaman_cizelgesi, sorgu=("hafta", "kayit_turu"))),
     ("GET", r"crm/is-cizelgesi", uc(is_cizelgesi.is_cizelgesi, sorgu=("liste", "hafta"))),
-    ("POST", r"crm/mukerrer-denetimi", uc(mukerrer.mukerrer_denetimi, govdeli=True)),
-    ("GET", r"crm/mukerrerler", uc(mukerrer.mukerrer_listesi)),
+    ("POST", r"crm/mukerrer-denetimi", uc(kayit_ekleme.mukerrer_denetimi, govdeli=True)),
+    ("GET", r"crm/mukerrerler", uc(mukerrer.mukerrer_listesi, sorgu=("tur", "sayfa", "sayfa_boyutu"))),
+    ("GET", r"crm/mukerrerler/karsilastir", uc(mukerrer.karsilastir, sorgu=("kayit_turu", "bir", "iki"))),
     ("POST", r"crm/birlestir", uc(mukerrer.birlestir, govdeli=True)),
     # Ürün kataloğu. Herkes okur. Yalnız işletme sahibi ve operasyon değiştirir.
     ("GET", r"crm/urunler", uc(urun.urun_listesi)),
@@ -538,9 +546,21 @@ YOLLAR = [
     ("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", acik_teklif),
     ("POST", r"teklif-baglantisi/(?P<belirtec>[^/]+)/onay", acik_teklif_onayi),
     ("GET", r"teklif/(?P<belirtec>[^/]+)", acik_teklif_sayfasi),
+    ("GET", r"crm/ara", uc(arama.ara, sorgu=("q", "tur", "sayfa"))),
+    # Kullanıcının kendi listesi. Kayıt sayfası açılınca ekran yazar.
+    ("GET", r"crm/son-bakilanlar", uc(arama.son_bakilanlar)),
+    ("POST", r"crm/son-bakilanlar", uc(arama.son_bakilan_yaz, govdeli=True)),
+    # Çoklu seçim ve kayıtlı görünümler. Satırları yalnız sahibi okur. Ekibe açık görünümü proje okur.
+    ("GET", r"crm/toplu-islemler", uc(toplu_islem.liste)),
+    ("POST", r"crm/toplu-islemler", uc(toplu_islem.baslat, 201, govdeli=True)),
+    ("GET", rf"crm/toplu-islemler/{KOD}", uc(toplu_islem.ayrinti)),
+    ("POST", rf"crm/toplu-islemler/{KOD}/kapat", uc(toplu_islem.kapat)),
+    ("GET", r"crm/kayitli-gorunumler", uc(kayitli_gorunum.liste, sorgu=("liste",))),
+    ("POST", r"crm/kayitli-gorunumler", uc(kayitli_gorunum.ekle, 201, govdeli=True)),
+    ("PATCH", rf"crm/kayitli-gorunumler/{KOD}", uc(kayitli_gorunum.guncelle, govdeli=True)),
+    ("DELETE", rf"crm/kayitli-gorunumler/{KOD}", uc(kayitli_gorunum.sil)),
     ("GET", r"teklif/(?P<belirtec>[^/]+)/onay", teklif_onay_sayfasi),
     ("POST", r"teklif/(?P<belirtec>[^/]+)/onay", teklif_onayla),
-    ("GET", r"crm/ara", uc(arama.ara, sorgu=("q",))),
     ("GET", r"crm/disa-aktar", disa_aktar),
     ("POST", r"crm/ice-aktar/onizle", uc(aktarim.ice_aktarma_onizle, govdeli=True)),
     ("POST", r"crm/ice-aktar", uc(aktarim.ice_aktar, 201, govdeli=True)),
@@ -575,6 +595,7 @@ YOLLAR = [
     ("GET", rf"crm/destek/talepler/{KOD}", uc(destek.talep_getir)),
     ("PATCH", rf"crm/destek/talepler/{KOD}", uc(destek.talep_guncelle, govdeli=True)),
     ("POST", rf"crm/destek/talepler/{KOD}/yanitlar", uc(destek.talep_yanitla, 201, govdeli=True)),
+    ("POST", rf"crm/destek/talepler/{KOD}/ustlen", uc(destek.talep_ustlen)),
     ("GET", r"crm/destek/hazir-yanitlar", uc(destek.hazir_yanit_listesi)),
     ("POST", r"crm/destek/hazir-yanitlar", uc(destek.hazir_yanit_ekle, 201, govdeli=True)),
     ("PATCH", rf"crm/destek/hazir-yanitlar/{KOD}", uc(destek.hazir_yanit_guncelle, govdeli=True)),
@@ -585,6 +606,9 @@ YOLLAR = [
     # Bildirimler. Kullanıcı yalnız kendi bildirimini görür.
     ("GET", r"crm/bildirimler/sayi", uc(bildirim.bildirim_sayisi)),
     ("GET", r"crm/bildirimler", uc(bildirim.bildirim_listesi)),
+    # Kullanıcının kendi bildirim tercihleri. Yol, bildirim kodunun yolundan önce durur.
+    ("GET", r"crm/bildirimler/tercihler", uc(bildirim_tercihi.tercihleri_getir)),
+    ("PUT", r"crm/bildirimler/tercihler", uc(bildirim_tercihi.tercihleri_yaz, govdeli=True)),
     ("POST", r"crm/bildirimler/okundu", uc(bildirim.hepsini_okundu_yap)),
     # Anlık bildirim. Kullanıcı yalnız kendi cihazlarını görür, açar ve kapatır.
     ("GET", r"crm/anlik-bildirim", uc(anlik_bildirim.durum)),
@@ -601,6 +625,7 @@ YOLLAR = [
     ("GET", r"crm/baglantilar", uc(baglanti.durumlar)),
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/baslat", uc(baglanti.baslat, govdeli=True)),
     ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/esitle", uc(baglanti.esitle, 202)),
+    ("POST", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}/kur", uc(baglanti.kisi_baglantisini_kur, 201)),
     ("DELETE", rf"crm/baglantilar/{KOD.replace('kod', 'tur')}", uc(baglanti.kaldir)),
     # Kişi rehberi. Rehberdeki yeni kişi CRM'e yalnız kullanıcı seçince girer.
     ("GET", r"crm/rehber/kart", uc(rehber.kisi_kartlari)),
@@ -618,7 +643,10 @@ YOLLAR = [
     ("GET", r"crm/kullanicilar", uc(yonetim.kullanici_listesi)),
     ("POST", r"crm/kullanicilar", uc(yonetim.kullanici_davet_et, 201, govdeli=True)),
     ("PATCH", rf"crm/kullanicilar/{KOD}", uc(yonetim.kullanici_guncelle, govdeli=True)),
-    ("GET", r"crm/denetim-kaydi", uc(denetim.denetim_listesi, sorgu=("eylem", "kullanici", "sayfa"))),
+    ("GET", r"crm/denetim-kaydi", uc(denetim.denetim_listesi, sorgu=("eylem", "kullanici", "sayfa", "ilk_gun", "son_gun"))),
+    # Otomatik kurallar. Ekranı işletme sahibi ve operasyon görür ve değiştirir.
+    ("GET", r"crm/otomatik-kurallar", uc(kural_ayari.kurallari_getir)),
+    ("PUT", r"crm/otomatik-kurallar", uc(kural_ayari.kurallari_yaz, govdeli=True)),
     # Abonelik. Ekranı işletme sahibi ve muhasebe görür.
     ("GET", r"crm/abonelik", uc(abonelik.abonelik_getir)),
     ("POST", r"crm/abonelik/odemeler", uc(abonelik.odeme_bildir, 201, govdeli=True)),

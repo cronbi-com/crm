@@ -10,6 +10,7 @@ import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { KapsamSaglayici } from '@/uygulama/hooks/useKapsam';
 import { AcikDuzen } from './AcikDuzen';
+import { CekinceYenile } from './CekinceYenile';
 import { IcerigeGecis } from './IcerigeGecis';
 import { Kabuk } from './Kabuk';
 import { KabukIskeleti } from './KabukIskeleti';
@@ -86,6 +87,7 @@ export function KokDuzen() {
       ) : (
         <OturumKorumasi>
           <CihazEsitleyici />
+          <CekinceYenile />
           <Kabuk>
             <SahaSeridi />
             <Outlet />

@@ -297,10 +297,11 @@ function ayrinti(b: Baglam, t: TalepKaydi): Sema<'CrmTalepAyrintisi'> {
       siz: m.yazan !== null && m.yazan === ben,
       zaman: m.zaman,
       metin: m.metin,
-      ekler: [],
+      ekler: [...(m.ekler ?? [])],
     })),
     sonraki_durumlar: yazabilir ? [...GECISLER[t.durum]] : [],
     yanitlanabilir: yazabilir,
+    ustlenilebilir: yazabilir && t.sorumlu_kodu === null && t.durum !== 'kapali',
     sorumlular: atayabilir(b) ? atanabilenler() : [],
   };
 }
@@ -310,6 +311,7 @@ function mesajEkle(
   tur: TalepMesajiKaydi['tur'],
   yazan: [ad: string, kimlik: string | null],
   metin: string,
+  ekler: string[] = [],
 ): void {
   const depo = crmDeposu();
   depo.talepMesajlari.push({
@@ -323,7 +325,29 @@ function mesajEkle(
     yazan: yazan[1],
     zaman: yeniZaman(),
     metin,
+    ekler,
   });
+}
+
+/** Yanıtla giden dosyaların adları. Dosya bu talebin dosyası değilse istek reddedilir. */
+function yanitEkleri(talepKodu: string, ham: unknown): string[] | ReturnType<typeof hata> {
+  if (ham === undefined || ham === null) return [];
+  if (!Array.isArray(ham) || ham.length > 5 || !ham.every((k) => typeof k === 'string')) {
+    return hata(400, 'ek-gecersiz', 'Bir yanıta en çok 5 dosya ekleyebilirsiniz.');
+  }
+  const secilen = [...new Set(ham)].map((k) =>
+    crmDeposu().ekler.find(
+      (e) => e.kod === k && e.kayit_turu === 'talep' && e.kayit_kodu === talepKodu,
+    ),
+  );
+  const bulunan = secilen.filter((e) => e !== undefined);
+  if (bulunan.length !== secilen.length) {
+    return hata(400, 'ek-bulunamadi', 'Seçtiğiniz dosya bulunamadı. Dosyayı yeniden ekleyin.');
+  }
+  if (bulunan.reduce((toplam, e) => toplam + e.icerik.byteLength, 0) > 15 * 1024 * 1024) {
+    return hata(400, 'ek-buyuk', 'Dosyalar birlikte en çok 15 MB olabilir.');
+  }
+  return bulunan.map((e) => e.ad);
 }
 
 const oturumdaki = (b: Baglam): [string, string] => [b.oturum.kullanici.ad, kullaniciKimligi(b)];
@@ -420,12 +444,12 @@ function rapor(b: Baglam): Sema<'CrmDestekRaporu'> {
   const zamaninda = cozulenler.filter(
     (t, sira) => (sureler[sira] ?? 0) <= cozumDakikasi(t.oncelik),
   ).length;
-  const sorumlular = new Map<string, Sema<'CrmDestekSorumluSatiri'>>();
+  // Sorumlusu olmayan talepler boş anahtarda toplanır.
+  const sorumlular = new Map<string | null, Sema<'CrmDestekSorumluSatiri'>>();
   for (const t of satirlar) {
-    if (!t.sorumlu_kodu) continue;
     const satir = sorumlular.get(t.sorumlu_kodu) ?? {
       kod: t.sorumlu_kodu,
-      ad: t.sorumlu_adi ?? t.sorumlu_kodu,
+      ad: t.sorumlu_adi ?? t.sorumlu_kodu ?? 'Sorumlusu yok',
       acik_sayisi: 0,
       cozulen_sayisi: 0,
       sla_gecen_sayisi: 0,
@@ -451,7 +475,10 @@ function rapor(b: Baglam): Sema<'CrmDestekRaporu'> {
       sayi: talepler.filter((t) => t.kategori === k.kod).length,
     })),
     sorumlular: [...sorumlular.values()].sort(
-      (x, y) => y.acik_sayisi - x.acik_sayisi || x.ad.localeCompare(y.ad, 'tr'),
+      (x, y) =>
+        Number(x.kod === null) - Number(y.kod === null) ||
+        y.acik_sayisi - x.acik_sayisi ||
+        x.ad.localeCompare(y.ad, 'tr'),
     ),
   };
 }
@@ -737,6 +764,35 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     return yanit(ayrinti(b, t));
   }),
 
+  http.post(`${API}/crm/destek/talepler/:kod/ustlen`, ({ params }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const t = talepBul(b, params.kod);
+    if (t instanceof HttpResponse) return t;
+    if (!izinler(b).kayit_yazabilir) return SALT_OKUR();
+    if (t.durum === 'kapali') {
+      return hata(409, 'talep-kapali', 'Bu talep kapalı. Önce talebi yeniden açın.');
+    }
+    const ben = oturumdaki(b);
+    if (t.sorumlu_kodu !== null && t.sorumlu_kodu !== ben[1]) {
+      return hata(
+        409,
+        'talep-ustlenilmis',
+        `Bu talebi ${sorumluAdi(t.sorumlu_kodu) ?? ''} üzerine aldı. Sayfayı yenileyin.`,
+      );
+    }
+    if (t.sorumlu_kodu === null) {
+      t.sorumlu_kodu = ben[1];
+      t.surum = sonrakiSurum(t.surum);
+      mesajEkle(t.kod, 'olay', ben, `${ben[0]} talebi üzerine aldı.`);
+      denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebini üzerine aldı.`, {
+        kod: t.kod,
+        ad: t.konu,
+      });
+    }
+    return yanit(ayrinti(b, t));
+  }),
+
   http.post(`${API}/crm/destek/talepler/:kod/yanitlar`, async ({ params, request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
@@ -752,6 +808,15 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     if (metin === '') return hata(400, 'metin-bos', 'Metni yazın.');
     if (metin.length > METIN_EN_UZUN) {
       return hata(400, 'metin-uzun', `Metin en çok ${METIN_EN_UZUN} karakter olabilir.`);
+    }
+    const coz = govde.coz ?? false;
+    if (typeof coz !== 'boolean' || (coz && tur === 'ic-not')) {
+      return hata(400, 'coz-gecersiz', 'Talebi yalnız müşteriye yanıt çözüldü yapar.');
+    }
+    const ekler = yanitEkleri(t.kod, govde.ekler);
+    if (ekler instanceof HttpResponse) return ekler;
+    if (ekler.length > 0 && tur === 'ic-not') {
+      return hata(400, 'ek-ic-notta-yok', 'Dosya yalnız müşteriye yanıta eklenir.');
     }
     const kayit = { kod: t.kod, ad: t.konu };
     if (tur === 'ic-not') {
@@ -770,15 +835,24 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
       );
     }
     if (!hazirMi(crmDeposu().eposta)) return HAZIR_DEGIL();
-    mesajEkle(t.kod, 'yanit', oturumdaki(b), metin);
+    // Müşteri bu arada yeni mesaj yazmış olabilir. O mesaj okunmadan talep çözüldü yapılmaz.
+    if (coz && govde.surum !== t.surum) return SURUM_ESKI();
+    mesajEkle(t.kod, 'yanit', oturumdaki(b), metin, ekler);
     mesajEkle(
       t.kod,
       'olay',
       ['Sistem', null],
       'Yanıt e-posta kuyruğuna alındı. Örnek sunucu e-postayı gerçekten göndermez.',
     );
-    t.durum = 'yanitlandi';
-    t.cozum_zamani = null;
+    const onceki = t.durum;
+    t.durum = coz ? 'cozuldu' : 'yanitlandi';
+    if (!coz) t.cozum_zamani = null;
+    else if (onceki !== 'cozuldu') {
+      t.cozum_zamani = yeniZaman();
+      const ben = oturumdaki(b);
+      mesajEkle(t.kod, 'olay', ben, `${ben[0]} durumu “${TALEP_DURUM_ADLARI.cozuldu}” yaptı.`);
+      gecmiseYaz(b, t, 'cozuldu');
+    }
     t.surum = sonrakiSurum(t.surum);
     denetimYaz(b, 'eposta', `“${t.konu}” adlı destek talebini yanıtladı.`, kayit);
     return yanit(ayrinti(b, t), 201);

@@ -77,6 +77,7 @@ export default function KurumGorunumleri({
         etiket={t('crm:kurumlar.pano.etiket')}
         kartlar={kartlar}
         kosul={denetim.sorgu.kosul}
+        ara={model.ara}
         sirali={denetim.siralar.length > 0}
         sayiCumlesi={(adet) => t('crm:kurumlar.pano.sayi', { sayi: sayi(adet) })}
         kartCiz={(kart) => <Kart key={kart.kod} kart={kart} seviye={4} />}

@@ -137,6 +137,7 @@ export function ornekOturum(): Sema<'Oturum'> {
     roller: kullanici.roller,
     aktif_rol: rol,
     ortak_kodu: ortakKodu,
+    ortak_adi: ortak?.ad ?? null,
     proje,
     // Projenin ekranda yazan adını sunucu verir. Ön yüz adı proje kodundan türetmez.
     proje_adi: PROJE_ADLARI[proje],

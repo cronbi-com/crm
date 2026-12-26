@@ -13,8 +13,12 @@ const TUM_GORUNUMLER = ['pano', 'tablo', 'bolunmus', 'huni', 'pivot', 'takvim', 
 export type Gorunum = (typeof TUM_GORUNUMLER)[number];
 export const GORUNUMLER: readonly Gorunum[] = sureGorunumuSuz(TUM_GORUNUMLER);
 
-/** Adresteki görünümü okur. Tanınmayan değer panodur. */
+/**
+ * Adresteki görünümü okur. Tanınmayan değer panodur.
+ * Fırsatların ayrı kart listesi yoktur. Öteki listelerin `liste` adı burada tabloyu açar.
+ */
 export function gorunumOku(deger: unknown): Gorunum {
+  if (deger === 'liste') return 'tablo';
   return GORUNUMLER.find((g) => g === deger) ?? 'pano';
 }
 

@@ -12,14 +12,14 @@ Hazır özellikler:
 - Google Takvim: `Google Calendar` ve `Event`. Her CRM görevi için bir `Event` kaydı tutulur.
   Frappe `Event` kaydını Google'a kendisi yazar. Google'daki değişikliği de Frappe'nin kendi eşitlemesi getirir.
 - Microsoft Takvim: Frappe'de hazır bağ yoktur. Bu modül Microsoft Graph adresini çağırır.
-  Erişim belirteci yine `Connected App` kaydından gelir. Bu yol gerçek bir Microsoft hesabıyla hiç denenmedi.
+  Erişim belirteci yine `Connected App` kaydından gelir. Bu yol 26 Aralık 2026 günü gerçek bir hesapla denendi.
   Microsoft değişen etkinliği backend'e kendisi haber verir: `takvim_bildirimi.py`.
 
 Hangi `Connected App` kaydının hangi bağlantıya ait olduğu projenin `SP Eposta Ayarlari` kaydında yazar.
 Her projenin kendi kaydı vardır. Kullanıcının bağlantısı kendi projesinin kaydından kurulur.
 Yönetici kaydı seçmediyse bağlantı "kurulmadı" sayılır. Kullanıcı bağlantıyı başlatamaz.
 
-Zamanlanmış iş yoktur. Bu uygulama zamanlanmış iş eklemez.
+Bağlantılar için zamanlanmış iş eklenmez.
 Gelen e-postayı ve Google'daki takvim değişikliğini Frappe'nin kendi zamanlayıcısı çeker.
 Zamanlayıcı çalışmıyorsa veri `esitle` işlevi çağrılınca gelir.
 
@@ -50,6 +50,7 @@ from sales_partner_core.crm.bildirim import (
     bildirim_yaz,
     gorev_hatirlatmasini_kapat,
 )
+from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import bugun, simdi
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI, SAATLI_GOREV_DAKIKASI
 from sales_partner_core.crm.yetki import izinler, kullanicinin_projesi
@@ -77,6 +78,12 @@ TURLER = {
     # Kişi eşitlemesinin kuralı `rehber.py` dosyasındadır.
     "google-kisiler": {"ad": "Google Kişiler", "is": "kisi", "alan": "google_kisiler_uygulamasi"},
     "microsoft-kisiler": {"ad": "Microsoft Kişiler", "is": "kisi", "alan": "microsoft_kisiler_uygulamasi"},
+}
+# Kişi bağlantısı takvim bağlantısının istemcisini kullanır. Sağlayıcıda ikinci bir uygulama açılmaz.
+KISI_KAYNAGI = {"google-kisiler": "google-takvim", "microsoft-kisiler": "microsoft-takvim"}
+KISI_IZINLERI = {
+    "google-kisiler": ("openid", "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/contacts"),
+    "microsoft-kisiler": ("offline_access", "User.Read", "Contacts.ReadWrite"),
 }
 KURULMADI = "Yöneticiniz bu bağlantıyı henüz kurmadı."
 # Sağlayıcıdan dönüşte kullanıcının gönderileceği yol. Tek eğik çizgiyle başlar ve ters eğik çizgi taşımaz.
@@ -287,6 +294,13 @@ def takvim_baglilari(proje: str | None) -> dict[str, list[str]]:
     return sonuc
 
 
+def googlea_yazilan_gorevler() -> set[str]:
+    """Google'da gerçekten kaydı olan görevlerin adları. Google kaydın kimliğini verince görev yazılmış sayılır."""
+    suzgec = {"reference_doctype": GOREV, ETKINLIK_ISARETI: 1, "google_calendar_event_id": ("is", "set")}
+    # Sistem işi: yalnız görevin takvimde olup olmadığı okunur.
+    return set(frappe.get_all("Event", filters=suzgec, pluck="reference_docname", limit=0))
+
+
 def _durumu_yaz(tur: str, kullanici: str, alanlar: dict) -> None:
     """Bağlantının durum alanlarını yazar. Yalnız ek alanlar yazılır, Frappe'nin kancaları çalışmaz."""
     ad = _onbellek_adi(tur, kullanici)
@@ -348,19 +362,86 @@ def durumlar(b: Baglam) -> dict:
     bagli = len([s for s in baglantilar if s["durum"] == "bagli"])
     kurulum = []
     if izinler(b)["ayar_yonetebilir"]:
+        kurabilir = sistem_yoneticisi_mi(b.kullanici)
         for tur, tanim in TURLER.items():
-            kuruldu = bool(proje_uygulamasi(tur, b.proje))
-            cumle = (
-                f"{tanim['ad']} bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir."
-                if kuruldu
-                else f"{tanim['ad']} bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın."
+            kayit = proje_uygulamasi(tur, b.proje)
+            kaynak = KISI_KAYNAGI.get(tur)
+            takvimle_kurulur = bool(kaynak and not kayit and kurabilir and proje_uygulamasi(kaynak, b.proje))
+            if kayit:
+                cumle = f"{tanim['ad']} bağlantısı kuruldu. Kullanıcılar hesabını bağlayabilir."
+            elif takvimle_kurulur:
+                cumle = f"{tanim['ad']} bağlantısı kurulmadı. Takvimin ayarıyla tek düğmeyle kurabilirsiniz."
+            else:
+                cumle = f"{tanim['ad']} bağlantısı kurulmadı. Kurulumu sunucunun ayar sayfasında yapın."
+            kurulum.append(
+                {
+                    "tur": tur,
+                    "ad": tanim["ad"],
+                    "kuruldu": bool(kayit),
+                    "cumle": cumle,
+                    "takvimle_kurulur": takvimle_kurulur,
+                    # Sağlayıcı izin verdikten sonra yalnız kayıtlı adrese döner. Adres gizli değildir.
+                    "donus_adresi": donus_adresi(kayit.name, b.proje) if kayit and kurabilir else None,
+                }
             )
-            kurulum.append({"tur": tur, "ad": tanim["ad"], "kuruldu": kuruldu, "cumle": cumle})
     return {
         "baglantilar": baglantilar,
         "cumle": "Henüz bağlı hesabınız yok." if bagli == 0 else f"{bagli} hesabınız bağlı.",
         "kurulum": kurulum,
     }
+
+
+def sistem_yoneticisi_mi(kullanici: str) -> bool:
+    return kullanici == "Administrator" or "System Manager" in frappe.get_roles(kullanici)
+
+
+def donus_adresi(uygulama_kaydi: str, proje: str | None) -> str:
+    """Sağlayıcının izin sayfasından döneceği adres. Yönetici bu adresi Google ya da Microsoft'a kaydeder."""
+    return f"{backend_adresi(proje)}{DONUS_UCU}{uygulama_kaydi}"
+
+
+def kisi_baglantisini_kur(b: Baglam, tur: str) -> dict:
+    """Kişi bağlantısını takvim bağlantısının istemcisiyle kurar. Bağlantı zaten kuruluysa hiçbir şey değişmez.
+
+    Gizli anahtar sunucunun içinde bir kayıttan ötekine geçer. Yanıta, denetim kaydına ve günlüğe yazılmaz.
+    `Connected App` kaydını Frappe'de yalnız sistem yöneticisi açabilir. Kural burada da aynıdır.
+    """
+    tanim = _tanim(tur)
+    if tur not in KISI_KAYNAGI:
+        raise tur_gecersiz()
+    if not izinler(b)["ayar_yonetebilir"] or not sistem_yoneticisi_mi(b.kullanici):
+        raise ApiHatasi(403, "yetki-yok", "Bu kurulumu yalnız sistem yöneticisi yapabilir.")
+    if proje_uygulamasi(tur, b.proje):
+        return durumlar(b)
+    kaynak = proje_uygulamasi(KISI_KAYNAGI[tur], b.proje)
+    if not kaynak:
+        ad = TURLER[KISI_KAYNAGI[tur]]["ad"]
+        raise ApiHatasi(409, "baglanti-kurulmadi", f"Önce {ad} bağlantısını kurun.")
+    # Ad sabittir. Böylece sağlayıcıya kaydedilecek dönüş adresi önceden bilinir.
+    kayit_adi = f"crm-{tur}-{b.proje}"
+    kayit = frappe.get_doc("Connected App", kayit_adi) if frappe.db.exists("Connected App", kayit_adi) else frappe.new_doc("Connected App")
+    kayit.update(
+        {
+            "provider_name": f"{tanim['ad']} ({b.proje})",
+            "client_id": kaynak.client_id,
+            "client_secret": kaynak.get_password("client_secret"),
+            "openid_configuration": kaynak.openid_configuration,
+            "authorization_uri": kaynak.authorization_uri,
+            "token_uri": kaynak.token_uri,
+            "userinfo_uri": kaynak.userinfo_uri,
+            "scopes": [{"scope": izin} for izin in KISI_IZINLERI[tur]],
+            "query_parameters": [{"key": p.key, "value": p.value} for p in kaynak.query_parameters],
+        }
+    )
+    if kayit.is_new():
+        kayit.insert(set_name=kayit_adi)
+    else:
+        kayit.save()
+    ayar = frappe.get_doc(AYAR_TABLOSU, b.proje)
+    ayar.set(tanim["alan"], kayit.name)
+    ayar.save(ignore_permissions=True)
+    denetim_yaz(b, "ayar", f"{tanim['ad']} bağlantısını kurdu.")
+    return durumlar(b)
 
 
 def donus_yolunu_denetle(donus_yolu) -> str | None:
@@ -658,7 +739,8 @@ def google_takvimini_kur(onbellek) -> str:
     ad = frappe.db.get_value("Google Calendar", {"user": onbellek.user}, "name")
     belge = frappe.get_doc("Google Calendar", ad) if ad else frappe.new_doc("Google Calendar")
     if not ad:
-        belge.calendar_name = f"Sales Partner {onbellek.user}"
+        # Bu ad kişinin Google takvim listesinde görünür. Ad sitede tek olmalıdır, bu yüzden hesabı da taşır.
+        belge.calendar_name = f"{_proje_adi(onbellek.user)} CRM ({onbellek.user})"
         belge.user = onbellek.user
     belge.update({"enable": 1, "pull_from_google_calendar": 1, "push_to_google_calendar": 1})
     # Açık belirteç adında `token` geçen değişkende durur. Frappe hata günlüğünde bu adı maskeler.
@@ -675,6 +757,26 @@ def google_takvimini_kur(onbellek) -> str:
         suzgec = {"google_calendar": belge.name, ETKINLIK_ISARETI: 1}
         frappe.db.set_value("Event", suzgec, {"google_calendar_event_id": None, "google_calendar_id": None}, update_modified=False)
     return belge.name
+
+
+def _proje_adi(kullanici: str) -> str:
+    proje = kullanicinin_projesi(kullanici)
+    return (frappe.db.get_value("SP Proje", proje, "ad") if proje else None) or "Sales Partner"
+
+
+def _google_takvimini_ac(takvim: str) -> str | None:
+    """Google'daki takvimin kimliğini döner. Takvim yoksa Frappe'ye bir kez açtırır.
+
+    Bağlantıdan hemen sonra ilk eşitleme ile yeni görevin işi aynı anda çalışabilir.
+    Satır kilidi olmasa iki iş iki ayrı takvim açardı ya da görev kimliksiz takvime yazılamazdı.
+    """
+    from frappe.integrations.doctype.google_calendar import google_calendar
+
+    kimlik = frappe.db.get_value("Google Calendar", takvim, "google_calendar_id", for_update=True)
+    if kimlik:
+        return kimlik
+    google_calendar.get_google_calendar_object(takvim)
+    return frappe.db.get_value("Google Calendar", takvim, "google_calendar_id")
 
 
 def _google_takvimine_ulasiyor(takvim: str) -> bool:
@@ -753,13 +855,14 @@ def gorev_degisti(doc, method=None) -> None:
     _esitlemeyi_siraya_koy(doc.name)
 
 
-def _esitlemeyi_siraya_koy(gorev: str) -> None:
+def _esitlemeyi_siraya_koy(gorev: str, haric: str | None = None) -> None:
     frappe.enqueue(
         "sales_partner_core.crm.baglanti.gorevi_esitle",
         queue="short",
         timeout=120,
         enqueue_after_commit=True,
         gorev=gorev,
+        **({"haric": haric} if haric else {}),
     )
 
 
@@ -783,13 +886,16 @@ def gorev_silindi(doc, method=None) -> None:
     )
 
 
-def gorevi_esitle(gorev: str) -> None:
-    """Arka plan işi. Görevi yeniden okur ve satış temsilcisinin bağlı takvimlerine yazar."""
+def gorevi_esitle(gorev: str, haric: str | None = None) -> None:
+    """Arka plan işi. Görevi yeniden okur ve satış temsilcisinin bağlı takvimlerine yazar.
+
+    Değişiklik bir takvimden geldiyse `haric` o takvimdir. O takvime yeniden yazılmaz.
+    """
     ayni_anda_yazmaya_izin_ver()
     if not frappe.db.exists(GOREV, gorev):
         return
     doc = frappe.get_doc(GOREV, gorev)
-    _guvenli(lambda: _gorevi_takvime_yaz(doc), f"CRM Task: {gorev}")
+    _guvenli(lambda: _gorevi_takvime_yaz(doc, haric=haric), f"CRM Task: {gorev}")
 
 
 def gorevi_takvimden_sil(
@@ -836,7 +942,8 @@ def _takvimde_olmali(doc) -> bool:
     return tam_gun or doc.get("status") != "Done" or an <= simdi()
 
 
-def _gorevi_takvime_yaz(doc) -> None:
+def _gorevi_takvime_yaz(doc, yalniz: str | None = None, haric: str | None = None) -> None:
+    """Görevi satış temsilcisinin takvimlerine yazar. `yalniz` tek takvimi seçer, `haric` bir takvimi atlar."""
     kullanici = gorevin_kullanicisi(doc)
     if _takvimde_olmali(doc):
         _eski_google_takviminden_sil(doc, kullanici)
@@ -847,10 +954,10 @@ def _gorevi_takvime_yaz(doc) -> None:
     if not kullanici:
         return
     # Her takvim ayrı yazılır. Birinin hatası ötekine yazılan kaydın bağını silmez.
-    if bagli_mi("google-takvim", kullanici):
-        _takvim_isi("google-takvim", kullanici, doc.name, lambda: google_etkinligini_yaz(doc, kullanici))
-    if bagli_mi("microsoft-takvim", kullanici):
-        _takvim_isi("microsoft-takvim", kullanici, doc.name, lambda: microsoft_etkinligini_yaz(doc, kullanici))
+    for tur, yaz in (("google-takvim", google_etkinligini_yaz), ("microsoft-takvim", microsoft_etkinligini_yaz)):
+        if yalniz not in (None, tur) or tur == haric or not bagli_mi(tur, kullanici):
+            continue
+        _takvim_isi(tur, kullanici, doc.name, lambda yaz=yaz: yaz(doc, kullanici))
 
 
 def _takvim_isi(tur: str, kullanici: str | None, gorev: str, is_) -> bool:
@@ -966,18 +1073,31 @@ def _takvimden_sil(gorev: str, ms_etkinlik: str | None, hesap: str | None, etkin
         _ms_etkinligini_sil(gorev, ms_etkinlik, hesap)
 
 
+GOOGLE_ALANLARI = ["name", "google_calendar", "google_calendar_event_id", "subject", "starts_on", "ends_on", "all_day", "status"]
+
+
 def google_etkinligini_yaz(doc, kullanici: str) -> str | None:
-    """Görevin `Event` kaydını açar ya da günceller. Google'a yazmayı Frappe'nin `Event` kancası yapar."""
-    mevcut = frappe.db.get_value("Event", _etkinlik_suzgeci(doc.name), ["name", "google_calendar"], as_dict=True)
-    ad = mevcut.name if mevcut else None
-    suzgec, alanlar = {"user": kullanici, "enable": 1}, ["name", "google_calendar_id"]
-    # Kişinin iki takvim kaydı varsa etkinlik açıldığı takvimde kalır. Google kimliği yalnız orada geçerlidir.
-    eski = frappe.db.get_value("Google Calendar", {**suzgec, "name": mevcut.google_calendar}, alanlar, as_dict=True) if ad else None
-    takvim = eski or frappe.db.get_value("Google Calendar", suzgec, alanlar, as_dict=True)
-    if not takvim:
+    """Görevin `Event` kaydını açar ya da günceller. Google'a yazmayı Frappe'nin `Event` kancası yapar.
+
+    Görevde takvimi ilgilendiren bir değişiklik yoksa hiçbir şey yazılmaz. Kişi saati Google'da yeni değiştirmiş
+    olabilir ve CRM bunu henüz okumamıştır. Gereksiz bir yazma o saati geri alırdı.
+    """
+    mevcut = _google_etkinligi(doc.name)
+    takvim = _kisinin_google_takvimi(kullanici, mevcut)
+    if not takvim or not _google_takvimini_ac(takvim):
         return None
-    belge = frappe.get_doc("Event", ad) if ad else frappe.new_doc("Event")
+    if mevcut and mevcut.google_calendar_event_id:
+        if _google_farklari(doc, mevcut) == set():
+            return mevcut.name
+        if "zaman" not in _google_farklari(doc, mevcut) and _googledan_oku(takvim):
+            # Yalnız başlık ya da durum değişti. Google'daki yeni saat önce CRM'e alındı.
+            doc.reload()
+            mevcut = _google_etkinligi(doc.name) or mevcut
+    belge = frappe.get_doc("Event", mevcut.name) if mevcut else frappe.new_doc("Event")
     bas, bitis, tam_gun = _gorevin_zamani(doc)
+    if mevcut and mevcut.ends_on and not mevcut.all_day and not tam_gun:
+        # Kişi görüşmenin süresini takviminde uzatmış olabilir. Süre korunur.
+        bitis = bas + (mevcut.ends_on - mevcut.starts_on)
     belge.update(
         {
             "subject": _takvim_basligi(doc),
@@ -985,13 +1105,13 @@ def google_etkinligini_yaz(doc, kullanici: str) -> str | None:
             "ends_on": None if tam_gun else str(bitis),
             "all_day": int(tam_gun),
             "event_type": "Private",
-            "status": "Completed" if doc.status == "Done" else "Open",
+            "status": _etkinlik_durumu(doc),
             "reference_doctype": GOREV,
             "reference_docname": doc.name,
             ETKINLIK_ISARETI: 1,
             "sync_with_google_calendar": 1,
-            "google_calendar": takvim.name,
-            "google_calendar_id": takvim.google_calendar_id,
+            "google_calendar": takvim,
+            "google_calendar_id": frappe.db.get_value("Google Calendar", takvim, "google_calendar_id"),
         }
     )
     # Sistem işi: etkinlik görevin satış temsilcisinin takvimine yazılır. Temsilci etkinliğin sahibidir.
@@ -1001,14 +1121,60 @@ def google_etkinligini_yaz(doc, kullanici: str) -> str | None:
     return belge.name
 
 
-# --- Microsoft Graph: gerçek hesapla hiç denenmedi --------------------------------------
+def _google_etkinligi(gorev: str):
+    return frappe.db.get_value("Event", _etkinlik_suzgeci(gorev), GOOGLE_ALANLARI, as_dict=True)
+
+
+def _kisinin_google_takvimi(kullanici: str, mevcut) -> str | None:
+    """Kişinin iki takvim kaydı varsa etkinlik açıldığı takvimde kalır. Google kimliği yalnız orada geçerlidir."""
+    suzgec = {"user": kullanici, "enable": 1}
+    eski = frappe.db.get_value("Google Calendar", {**suzgec, "name": mevcut.google_calendar}, "name") if mevcut and mevcut.google_calendar else None
+    return eski or frappe.db.get_value("Google Calendar", suzgec, "name")
+
+
+def _etkinlik_durumu(doc) -> str:
+    return "Completed" if doc.status == "Done" else "Open"
+
+
+def _google_farklari(doc, etkinlik) -> set[str]:
+    """Görev ile sitedeki `Event` kaydı arasındaki farklar: `zaman`, `baslik`, `durum`."""
+    bas, _, tam_gun = _gorevin_zamani(doc)
+    farklar = {
+        "zaman": (frappe.utils.get_datetime(etkinlik.starts_on), bool(etkinlik.all_day)) != (bas, tam_gun),
+        "baslik": (etkinlik.subject or "") != _takvim_basligi(doc),
+        "durum": etkinlik.status != _etkinlik_durumu(doc),
+    }
+    return {ad for ad, var in farklar.items() if var}
+
+
+def _googledan_oku(takvim: str) -> bool:
+    """Google'daki değişiklikleri şimdi CRM'e alır. Okunamazsa `False` döner, görev yine yazılır."""
+    from frappe.integrations.doctype.google_calendar.google_calendar import sync_events_from_google_calendar
+
+    onceki = frappe.flags.get(BAYRAK)
+    # Bayrak açıkken `etkinlik_degisti` çalışmaz ve okunan saat göreve geçmezdi.
+    frappe.flags[BAYRAK] = False
+    try:
+        sync_events_from_google_calendar(takvim)
+    except Exception as hata:
+        # Bilerek geniş yakalama: okuma ek bir önlemdir. Yetki hatası dışında görevin yazılmasını durdurmaz.
+        if yetki_hatasi_mi(hata):
+            raise
+        frappe.clear_messages()
+        return False
+    finally:
+        frappe.flags[BAYRAK] = onceki
+    return True
+
+
+# --- Microsoft Graph --------------------------------------------------------------------
 
 
 def graph_istegi(kullanici: str, yontem: str, yol: str, govde: dict | None = None) -> dict | None:
     """Microsoft Graph adresini kullanıcının belirteciyle çağırır. Yanıtın JSON gövdesini döner.
 
     Hedef her zaman `graph.microsoft.com` adresidir. İstek süre sınırı taşır. 404 yanıtı `None` döner.
-    Bu yol gerçek bir Microsoft hesabıyla hiç denenmedi. Testlerde HTTP isteği taklit edilir.
+    Yol, 25 ve 26 Aralık 2026 günlerinde gerçek bir hesapla denendi. Testlerde HTTP isteği taklit edilir.
     """
     onbellek = belirtec("microsoft-takvim", kullanici)
     if not onbellek:
@@ -1080,21 +1246,25 @@ def etkinlik_degisti(doc, method=None) -> None:
     """
     if frappe.flags.get(BAYRAK) or doc.get("reference_doctype") != GOREV or not doc.get("reference_docname"):
         return
-    if not _etkinligin_zamani_degisti(doc) or not _gorevin_etkinligi(doc):
+    baslik_degisti, zaman_degisti = _etkinlikte_degisen(doc)
+    if not (baslik_degisti or zaman_degisti) or not _gorevin_etkinligi(doc):
         return
-    _guvenli(lambda: goreve_yaz(doc.reference_docname, doc.subject, doc.starts_on, bool(doc.all_day)), f"Event: {doc.name}")
+    # Yalnız değişen bilgi göreve geçer. Google'daki eski başlık, CRM'de yeni yazılan başlığı ezmez.
+    baslik = doc.subject if baslik_degisti else None
+    zaman = doc.starts_on if zaman_degisti else None
+    _guvenli(lambda: goreve_yaz(doc.reference_docname, baslik, zaman, bool(doc.all_day), kaynak="google-takvim"), f"Event: {doc.name}")
 
 
-def _etkinligin_zamani_degisti(doc) -> bool:
-    """Google'dan gelen kayıt gerçekten bir değişiklik taşıyor mu?
+def _etkinlikte_degisen(doc) -> tuple[bool, bool]:
+    """Google'dan gelen kayıtta başlık ve zaman gerçekten değişti mi?
 
     Google, CRM'in kendi yazdığı etkinliği de geri gönderir. O kayıt görevde sonradan değişen saati ezmemelidir.
     """
     onceki = doc.get_doc_before_save()
     if not onceki:
-        return True
+        return True, True
     zaman = frappe.utils.get_datetime
-    return (onceki.subject, zaman(onceki.starts_on), bool(onceki.all_day)) != (doc.subject, zaman(doc.starts_on), bool(doc.all_day))
+    return onceki.subject != doc.subject, (zaman(onceki.starts_on), bool(onceki.all_day)) != (zaman(doc.starts_on), bool(doc.all_day))
 
 
 def _gorevin_etkinligi(doc) -> bool:
@@ -1114,11 +1284,14 @@ def _gorevin_etkinligi(doc) -> bool:
     return bool(kullanici) and takvim_sahibi == kullanici and sahip == kullanici
 
 
-def goreve_yaz(gorev_adi: str, baslik: str | None, zaman, tam_gun: bool = True, takvimden: bool = True) -> bool:
+def goreve_yaz(
+    gorev_adi: str, baslik: str | None, zaman, tam_gun: bool = True, takvimden: bool = True, kaynak: str | None = None
+) -> bool:
     """Takvimdeki başlığı, günü ve saati göreve yazar. Görev değiştiyse `True` döner.
 
     Randevunun CRM'deki başlığı saati de söyler. Saat takvimde değişince başlıktaki saat de değişir.
     `takvimden` yanlışsa değişiklik ERPNext ekranından gelmiştir. O zaman görev takvime de yazılır.
+    `kaynak` değişikliğin geldiği takvimdir. Kişinin öteki takvimi varsa görev yalnız ona yazılır.
     Kaydı oturumdaki kişinin izni korur.
     """
     if not frappe.db.exists(GOREV, gorev_adi):
@@ -1148,6 +1321,8 @@ def goreve_yaz(gorev_adi: str, baslik: str | None, zaman, tam_gun: bool = True, 
             gorev.save(ignore_permissions=takvimden)
         finally:
             frappe.flags[BAYRAK] = onceki
+        if takvimden and len(bagli_takvimler(gorevin_kullanicisi(gorev))) > 1:
+            _esitlemeyi_siraya_koy(gorev.name, haric=kaynak)
     return degisti
 
 
@@ -1225,7 +1400,7 @@ def microsoft_etkinligini_isle(kullanici: str, gorev, kapatabilir: bool = True) 
         # Görev takvimden sonra CRM'de değişti. Eski takvim saati yeni saati ezmez.
         return False
     tam_gun = etkinlik.get("isAllDay") is not False
-    return goreve_yaz(gorev.name, etkinlik.get("subject"), _graph_zamani(etkinlik.get("start"), tam_gun), tam_gun)
+    return goreve_yaz(gorev.name, etkinlik.get("subject"), _graph_zamani(etkinlik.get("start"), tam_gun), tam_gun, kaynak="microsoft-takvim")
 
 
 MICROSOFT_GOREV_ALANLARI = ["name", "modified", "status", "sp_ms_etkinlik", "sp_ms_hesabi", "reference_doctype", "reference_docname", "assigned_to"]
@@ -1322,13 +1497,14 @@ def baglantiyi_esitle(tur: str, kullanici: str) -> None:
                 )
 
                 for takvim in frappe.get_all("Google Calendar", filters={"user": kullanici, "enable": 1}, pluck="name"):
+                    _google_takvimini_ac(takvim)
                     sync_events_from_google_calendar(takvim)
             else:
                 # Belirteç bir kez, işin başında yenilenir. Yoksa her görev aynı ağ hatasını ayrıca bekler.
                 if not belirtec(tur, kullanici):
                     return
                 microsoft_takviminden_cek(kullanici)
-            acik_gorevleri_takvime_yaz(kullanici)
+            acik_gorevleri_takvime_yaz(kullanici, tur)
         if not bagli_mi(tur, kullanici):
             # Sağlayıcı izni yazarken geri çevirdi. Eşitleme bitmiş sayılmaz.
             return
@@ -1346,8 +1522,10 @@ def baglantiyi_esitle(tur: str, kullanici: str) -> None:
         aboneligi_sagla(kullanici)
 
 
-def acik_gorevleri_takvime_yaz(kullanici: str) -> int:
-    """Kullanıcının günü olan açık görevlerini bağlı takvimlerine yazar. Yazılan görev sayısını döner.
+def acik_gorevleri_takvime_yaz(kullanici: str, tur: str) -> int:
+    """Kullanıcının günü olan açık görevlerini `tur` takvimine yazar. Yazılan görev sayısını döner.
+
+    Öteki takvime dokunulmaz. O takvimde CRM'in henüz okumadığı bir değişiklik durabilir.
 
     Takvim bağlanmadan önce açılan görevler ilk eşitlemede takvime bu işlevle girer.
     """
@@ -1365,6 +1543,6 @@ def acik_gorevleri_takvime_yaz(kullanici: str) -> int:
             break
         if gorevin_kullanicisi(g) != kullanici:
             continue
-        _guvenli(lambda ad=g.name: _gorevi_takvime_yaz(frappe.get_doc(GOREV, ad)), f"CRM Task: {g.name}")
+        _guvenli(lambda ad=g.name: _gorevi_takvime_yaz(frappe.get_doc(GOREV, ad), yalniz=tur), f"CRM Task: {g.name}")
         yazilan += 1
     return yazilan

@@ -202,6 +202,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ornekYol: '/crm/kisiler',
   },
   {
+    kimlik: 'crm-kisi-yeni',
+    yol: '/crm/kisiler/yeni',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/kisiler/yeni',
+  },
+  {
     kimlik: 'crm-kisi-ice-aktar',
     yol: '/crm/kisiler/ice-aktar',
     ozellik: 'crm',
@@ -221,6 +228,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'crm',
     bolum: 'ortak',
     ornekYol: '/crm/kurumlar',
+  },
+  {
+    kimlik: 'crm-kurum-yeni',
+    yol: '/crm/kurumlar/yeni',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/kurumlar/yeni',
   },
   {
     kimlik: 'crm-kurum-ice-aktar',
@@ -305,6 +319,27 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'crm',
     bolum: 'ortak',
     ornekYol: '/crm/ayarlar/eposta',
+  },
+  {
+    kimlik: 'crm-teklif-kosullari',
+    yol: '/crm/ayarlar/teklif-kosullari',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/teklif-kosullari',
+  },
+  {
+    kimlik: 'crm-otomatik-kurallar',
+    yol: '/crm/ayarlar/otomatik-kurallar',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/otomatik-kurallar',
+  },
+  {
+    kimlik: 'crm-yardim-kisileri',
+    yol: '/crm/ayarlar/yardim-kisileri',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/yardim-kisileri',
   },
   {
     kimlik: 'crm-ozel-alanlar',

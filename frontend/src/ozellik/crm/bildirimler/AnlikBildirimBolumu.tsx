@@ -48,6 +48,7 @@ function BuCihaz({ model }: { model: AnlikBildirimModeli }) {
   return (
     <>
       <p className={stiller.cumle}>{t('crm:anlik.acik')}</p>
+      {model.turSecilmedi ? <p className={stiller.cumle}>{t('crm:anlik.turSecilmedi')}</p> : null}
       <div className={stiller.eylemler}>
         <IkincilDugme
           loading={model.suren === 'dene'}

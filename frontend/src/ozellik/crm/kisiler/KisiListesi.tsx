@@ -97,6 +97,7 @@ export default function KisiListesi({ adresKimligi }: { adresKimligi: string }) 
           ),
       }}
       disaAktar="kisi"
+      yeniKayit={{ adres: '/crm/kisiler/yeni', etiket: t('crm:yeniKisi.ekle') }}
       iceAktar={{ adres: '/crm/kisiler/ice-aktar', etiket: t('crm:aktarim.kisi.iceAktar') }}
       model={model}
       eylem={

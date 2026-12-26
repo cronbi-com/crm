@@ -14,6 +14,7 @@ import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { KapsamSaglayici } from '@/uygulama/hooks/useKapsam';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { SahaSeridi } from '@/uygulama/kabuk/SahaSeridi';
+import { CekinceYenile } from '@/uygulama/kabuk/CekinceYenile';
 import { useModulBaglami } from './baglam';
 import stiller from './ModulKoku.module.css';
 
@@ -132,6 +133,7 @@ export function ModulKoku() {
         <OturumKapisi>
           <CihazEsitleyici />
           <SahaSeridi />
+          <CekinceYenile />
           <Outlet />
           {/* Modülün üst çubuğu yoktur. Bağlantı sayfanın altında durur, kayıtları aşağı itmez. */}
           {kararVar && masaustu ? (

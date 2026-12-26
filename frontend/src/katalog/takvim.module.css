@@ -1,0 +1,26 @@
+/* Kutuyla takvim arasındaki boşluk. */
+.takvim {
+  padding-block: var(--sp-bosluk-b1);
+}
+
+/* Takvim dar telefonda ekrandan geniştir. O zaman yedi gün ekranın genişliğini paylaşır. Gün yüksekliği aynı kalır. */
+@media (width < 26rem) {
+  .takvim :global(.ant-picker-date-panel) {
+    inline-size: calc(100vw - 2 * var(--sp-bosluk-b4));
+  }
+
+  .takvim :global(.ant-picker-body) {
+    padding-inline: 0;
+  }
+
+  .takvim :global(.ant-picker-content),
+  .takvim :global(.ant-picker-content th),
+  .takvim :global(.ant-picker-cell) {
+    min-inline-size: 0;
+  }
+
+  .takvim :global(.ant-picker-content) {
+    inline-size: 100%;
+    table-layout: fixed;
+  }
+}

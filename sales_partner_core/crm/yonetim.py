@@ -22,7 +22,7 @@ Kapsamı proje kurar: hedef kullanıcı işletme sahibinin projesindeki bir prof
 import frappe
 
 from sales_partner_core.baglam import PERSONEL, ApiHatasi, Baglam, kayit_yok
-from sales_partner_core.crm import denetim
+from sales_partner_core.crm import anlik_bildirim, denetim
 from sales_partner_core.crm.depo import tr_anahtar
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
 from sales_partner_core.crm.sabitler import ROL_ADLARI
@@ -269,6 +269,8 @@ def kullanici_guncelle(b: Baglam, kod: str, govde) -> dict:
         hesap = frappe.get_doc("User", k["_kullanici"])
         hesap.enabled = 0 if yeni_durum == "kapali" else 1
         hesap.save(ignore_permissions=True)
+        if yeni_durum == "kapali":
+            anlik_bildirim.hesap_kapandi(hesap.name)
         yapilan = "kapattı" if yeni_durum == "kapali" else "açtı"
         denetim.denetim_yaz(b, "kullanici", f"{k['ad']} adlı kullanıcının hesabını {yapilan}.")
     # Sürüm her yazmada değişir. Böylece ekran eski sürümle ikinci kez yazamaz.

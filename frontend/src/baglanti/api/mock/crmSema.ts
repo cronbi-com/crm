@@ -31,6 +31,7 @@ export type FormAdi =
   | 'eposta-teklif'
   | 'eposta-imza'
   | 'eposta-ayarlari'
+  | AyarBolumu
   | 'ozel-alan'
   | 'ozel-alan-duzenle'
   | 'odeme-bildirimi'
@@ -41,9 +42,24 @@ export type FormAdi =
   | 'urun'
   | 'kurum-duzenle'
   | 'kisi-duzenle'
+  | 'kurum'
+  | 'kisi'
   | 'ice-aktar-kayit'
   | 'aday-duzenle'
   | 'donusum-kurumsuz';
+
+/** Ayar kaydının bölümleri. Her bölümün kendi ekranı vardır. Bölüm yalnız kendi alanlarını taşır. */
+export type AyarBolumu = 'eposta-gonderimi' | 'teklif-kosullari' | 'yardim-kisileri';
+
+const bolumAlaniMi: Record<AyarBolumu, (ad: string) => boolean> = {
+  'eposta-gonderimi': (ad) => ad !== 'teklif_kosullari' && !ad.startsWith('yardim_'),
+  'teklif-kosullari': (ad) => ad === 'teklif_kosullari',
+  'yardim-kisileri': (ad) => ad.startsWith('yardim_'),
+};
+
+export function ayarBolumuMu(deger: unknown): deger is AyarBolumu {
+  return typeof deger === 'string' && Object.hasOwn(bolumAlaniMi, deger);
+}
 
 /** Davetle verilebilen roller. Ortak hesabı ortak kaydından açılır, davetle açılmaz. */
 export const DAVET_ROLLERI = ['sahip', 'muhasebe', 'operasyon'] as const;
@@ -59,6 +75,21 @@ export type FormSemasi = {
   'x-en-az-biri'?: { alanlar: string[]; mesaj: string };
 };
 
+/** Satış temsilcisi alanı. Yalnız yönetim ekibinin formunda vardır. */
+function temsilciAlani(
+  temsilciler: readonly Secenek[],
+  sira: number,
+  yardim: string,
+): Record<string, Alan> {
+  if (temsilciler.length === 0) return {};
+  return {
+    sahip_kodu: {
+      ...secim('Satış temsilcisi', temsilciler, sira),
+      'x-arama': true,
+      'x-yardim': yardim,
+    },
+  };
+}
 export const ILETISIM_EKSIK = 'Telefon ya da e-posta yazın. Biri yeterli.';
 
 function secim(baslik: string, secenekler: readonly Secenek[], sira: number): Alan {
@@ -581,21 +612,30 @@ function temelSema(
           ...firsatOzel.properties,
         },
       };
-    case 'kurum-duzenle':
+    case 'kurum':
+    case 'kurum-duzenle': {
+      // Yeni kurumun formunda satış temsilcisi de vardır. Düzenleme formu temsilciyi değiştirmez.
+      const temsilci =
+        form === 'kurum' ? temsilciAlani(temsilciler, 4, 'Kurumla ilgilenecek kişiyi seçin.') : {};
       return {
         type: 'object',
-        required: ['ad', 'sektor', 'sehir', ...kurumOzel.required],
+        required: ['ad', 'sektor', 'sehir', ...Object.keys(temsilci), ...kurumOzel.required],
         properties: {
           ad: { type: 'string', title: 'Kurumun adı', minLength: 1, maxLength: 120, 'x-sira': 1 },
           sektor: { type: 'string', title: 'Sektör', minLength: 1, maxLength: 60, 'x-sira': 2 },
           sehir: { type: 'string', title: 'Şehir', minLength: 1, maxLength: 60, 'x-sira': 3 },
+          ...temsilci,
           ...kurumOzel.properties,
         },
       };
-    case 'kisi-duzenle':
+    }
+    case 'kisi':
+    case 'kisi-duzenle': {
+      const temsilci =
+        form === 'kisi' ? temsilciAlani(temsilciler, 6, 'Kişiyle ilgilenecek kişiyi seçin.') : {};
       return {
         type: 'object',
-        required: ['ad', ...kisiOzel.required],
+        required: ['ad', ...Object.keys(temsilci), ...kisiOzel.required],
         properties: {
           ad: { type: 'string', title: 'Ad ve soyad', minLength: 1, maxLength: 100, 'x-sira': 1 },
           unvan: { type: 'string', title: 'Kurumdaki görevi', maxLength: 100, 'x-sira': 2 },
@@ -615,9 +655,16 @@ function temelSema(
             maxLength: 120,
             'x-sira': 4,
           },
+          kurum_kodu: {
+            ...secim('Kurum', secenekler.kurumlar, 1.5),
+            'x-arama': true,
+            'x-yardim': 'Kişinin çalıştığı kurumu seçin. Kurum yoksa boş bırakın.',
+          },
+          ...temsilci,
           ...kisiOzel.properties,
         },
       };
+    }
     case 'gorev':
       return {
         type: 'object',
@@ -878,8 +925,8 @@ function temelSema(
             ...secim(
               'E-posta hangi yoldan gönderilsin?',
               [
-                { kod: 'frappe-hesabi', ad: 'Frappe e-posta hesabı (Mailgun SMTP)' },
-                { kod: 'mailgun-api', ad: 'Mailgun API' },
+                { kod: 'frappe-hesabi', ad: 'Kayıtlı e-posta hesabıyla' },
+                { kod: 'mailgun-api', ad: 'Doğrudan Mailgun ile' },
               ],
               1,
             ),
@@ -887,9 +934,9 @@ function temelSema(
           },
           eposta_hesabi: {
             type: 'string',
-            title: 'Frappe e-posta hesabının adı',
+            title: 'Kayıtlı e-posta hesabının adı',
             maxLength: 140,
-            'x-yardim': 'Örneğin: Mailgun. Bu hesap Frappe içindeki e-posta hesabı kaydıdır.',
+            'x-yardim': 'Örneğin: Mailgun. Bu hesabı sistem yöneticiniz önceden kaydeder.',
             'x-sira': 2,
           },
           gonderen_adi: { type: 'string', title: 'Gönderen adı', 'x-sira': 3, maxLength: 80 },
@@ -920,10 +967,10 @@ function temelSema(
           },
           api_tabani: {
             ...secim(
-              'Mailgun API adresi',
+              'Mailgun hesabınız hangi bölgede?',
               [
-                { kod: 'https://api.mailgun.net', ad: 'ABD bölgesi (api.mailgun.net)' },
-                { kod: 'https://api.eu.mailgun.net', ad: 'AB bölgesi (api.eu.mailgun.net)' },
+                { kod: 'https://api.mailgun.net', ad: 'ABD bölgesi' },
+                { kod: 'https://api.eu.mailgun.net', ad: 'Avrupa bölgesi' },
               ],
               6,
             ),
@@ -940,7 +987,7 @@ function temelSema(
           api_anahtari: {
             type: 'string',
             format: 'password',
-            title: 'Mailgun API anahtarı',
+            title: 'Mailgun gönderim anahtarı',
             maxLength: 200,
             'x-yardim': 'Boş bırakırsanız kayıtlı anahtar değişmez. Anahtar bir daha gösterilmez.',
             'x-sira': 8,
@@ -948,9 +995,10 @@ function temelSema(
           webhook_anahtari: {
             type: 'string',
             format: 'password',
-            title: 'Mailgun bildirim imza anahtarı',
+            title: 'Mailgun bildirim anahtarı',
             maxLength: 200,
-            'x-yardim': 'Boş bırakırsanız kayıtlı anahtar değişmez.',
+            'x-yardim':
+              'Mailgun teslim sonucunu bu anahtarla bildirir. Boş bırakırsanız kayıtlı anahtar değişmez.',
             'x-sira': 9,
           },
           imza_unvani: { type: 'string', title: 'İmzadaki unvan', 'x-sira': 10, maxLength: 80 },
@@ -1014,6 +1062,16 @@ function temelSema(
           },
         },
       };
+    case 'eposta-gonderimi':
+    case 'teklif-kosullari':
+    case 'yardim-kisileri': {
+      const butun = formSemasi('eposta-ayarlari', secenekler);
+      if (!butun) return null;
+      const properties = Object.fromEntries(
+        Object.entries(butun.properties).filter(([ad]) => bolumAlaniMi[form as AyarBolumu](ad)),
+      );
+      return { ...butun, required: butun.required.filter((ad) => ad in properties), properties };
+    }
     default:
       return null;
   }

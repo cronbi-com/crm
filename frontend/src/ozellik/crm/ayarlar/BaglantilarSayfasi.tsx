@@ -19,6 +19,25 @@ import { useBaglantilar, type BaglantiKarti, type BaglantilarModeli } from './us
 
 const SIMGELER = { posta: EnvelopeIcon, takvim: CalendarBlankIcon, kisi: AddressBookIcon };
 
+interface DonusAdresiOzellikleri {
+  adres: string;
+  kopyala: (adres: string) => Promise<void>;
+}
+
+/** Sağlayıcıya kaydedilecek dönüş adresi. Uzun adres yalnız ayraçlarından alt satıra geçer. */
+function DonusAdresi({ adres, kopyala }: DonusAdresiOzellikleri) {
+  const { t } = useTranslation();
+  return (
+    <details className={baglantiStilleri.donus}>
+      <summary>{t('crm:baglanti.kurulum.donusAdresi')}</summary>
+      <code className={baglantiStilleri.adres}>{adres}</code>
+      <IkincilDugme onClick={() => void kopyala(adres)}>
+        {t('crm:baglanti.kurulum.kopyala')}
+      </IkincilDugme>
+    </details>
+  );
+}
+
 interface SatirOzellikleri {
   kart: BaglantiKarti;
   model: BaglantilarModeli;
@@ -192,12 +211,27 @@ function Icerik({ model }: { model: BaglantilarModeli }) {
           </div>
           <ul className={baglantiStilleri.telefonlar} aria-label={t('crm:baglanti.kurulum.liste')}>
             {model.kurulum.map((satir) => (
-              <li key={satir.tur} className={baglantiStilleri.baslik} data-tur={satir.tur}>
-                <h3 className={stiller.kartAdi}>{satir.ad}</h3>
-                <DurumEtiketi
-                  durum={satir.kuruldu ? 'onayli' : 'kurulmadi'}
-                  metin={satir.durumAdi}
-                />
+              <li key={satir.tur} data-tur={satir.tur}>
+                <div className={baglantiStilleri.baslik}>
+                  <h3 className={stiller.kartAdi}>{satir.ad}</h3>
+                  <DurumEtiketi
+                    durum={satir.kuruldu ? 'onayli' : 'kurulmadi'}
+                    metin={satir.durumAdi}
+                  />
+                  {satir.takvimleKurulur ? (
+                    <IkincilDugme
+                      loading={model.bekleyen?.tur === satir.tur && model.bekleyen.is === 'kur'}
+                      disabled={model.bekleyen !== null}
+                      aria-label={t('crm:baglanti.kurulum.kurEtiketi', { ad: satir.ad })}
+                      onClick={() => model.kur(satir.tur)}
+                    >
+                      {t('crm:baglanti.kurulum.kur')}
+                    </IkincilDugme>
+                  ) : null}
+                </div>
+                {satir.donusAdresi ? (
+                  <DonusAdresi adres={satir.donusAdresi} kopyala={model.donusAdresiniKopyala} />
+                ) : null}
               </li>
             ))}
           </ul>

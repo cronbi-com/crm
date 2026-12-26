@@ -41,7 +41,7 @@ import { adresleriCoz, dosyalariBul, ekSatirlari, istemeyeniReddet } from './crm
 import { teklifIzi } from './crmEpostaGonderimleri';
 import { gonderimYaniti } from './crmEpostaSonucu';
 import { teklifBelgesi } from './crmTeklifBelgesi';
-import { formSemasi, semaylaDogrula } from './crmSema';
+import { ayarBolumuMu, formSemasi, semaylaDogrula, type AyarBolumu } from './crmSema';
 import { calisanBaglanti } from './crmRandevuBaglantisi';
 import { baglantiSatiri, gecerliBaglanti, hesapla } from './crmTeklif';
 import type { TeklifKaydi } from './crmVeri';
@@ -142,27 +142,34 @@ function imzaBul(
   };
 }
 
+/** Bölümün denetim kaydındaki cümlesi. */
+const BOLUM_CUMLELERI: Record<AyarBolumu, string> = {
+  'eposta-gonderimi': 'e-posta ayarlarını değiştirdi.',
+  'teklif-kosullari': 'teklif koşullarını değiştirdi.',
+  'yardim-kisileri': 'yardım ekranındaki kişileri değiştirdi.',
+};
+
 function ucNoktalari(e: EpostaDurumu): Sema<'CrmEpostaUcNoktasi'>[] {
   const taban = e.alanlar.api_tabani ?? '';
   const alan = e.alanlar.alan_adi ?? '';
   return [
     {
-      ad: 'Frappe e-posta hesabı',
+      ad: 'Kayıtlı e-posta hesabı',
       yontem: 'SMTP',
       adres: e.alanlar.eposta_hesabi ?? '',
-      aciklama: 'Frappe e-postayı bu hesabın SMTP bilgisiyle Mailgun üzerinden gönderir.',
+      aciklama: 'Sistem e-postayı bu hesapla gönderir.',
     },
     {
       ad: 'Mailgun: e-posta gönderimi',
       yontem: 'POST',
       adres: `${taban}/v3/${alan}/messages`,
-      aciklama: 'Gönderim yolu Mailgun API ise sunucu e-postayı bu adrese yollar.',
+      aciklama: 'Gönderim yolu “Doğrudan Mailgun ile” ise sistem e-postayı bu adrese yollar.',
     },
     {
       ad: 'Mailgun: teslim olayları',
       yontem: 'GET',
       adres: `${taban}/v3/${alan}/events`,
-      aciklama: 'Sunucu e-postanın teslim edilip edilmediğini bu adresten okur.',
+      aciklama: 'Sistem e-postanın teslim edilip edilmediğini bu adresten okur.',
     },
     {
       ad: 'Mailgun: alan adı durumu',
@@ -839,19 +846,27 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
       typeof govde?.alanlar === 'object' && govde.alanlar !== null
         ? (govde.alanlar as Record<string, unknown>)
         : {};
-    const sonuc = semaylaDogrula(formSemasi('eposta-ayarlari', BOS_SECENEK), gelen);
+    const bolum = govde?.bolum;
+    if (bolum !== undefined && !ayarBolumuMu(bolum)) {
+      return hata(400, 'bolum-gecersiz', 'Bu ayar bölümü tanınmıyor.');
+    }
+    const sema = formSemasi(bolum ?? 'eposta-ayarlari', BOS_SECENEK);
+    const sonuc = semaylaDogrula(sema, gelen);
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
     if (govde?.surum !== e.surum) return SURUM_ESKI();
     // Gizli anahtarın değeri saklanmaz. Boş gelen anahtar kayıtlı anahtarı değiştirmez.
     if (metin(sonuc.alanlar.api_anahtari)) e.apiAnahtariVar = true;
     if (metin(sonuc.alanlar.webhook_anahtari)) e.webhookAnahtariVar = true;
-    e.alanlar = Object.fromEntries(
-      Object.entries(sonuc.alanlar)
+    // Yalnız formun alanları değişir. Öteki bölümlerin alanları yerinde kalır.
+    const kalan = Object.entries(e.alanlar).filter(([ad]) => !(ad in (sema?.properties ?? {})));
+    e.alanlar = Object.fromEntries([
+      ...kalan,
+      ...Object.entries(sonuc.alanlar)
         .filter(([ad]) => !(GIZLI_ALANLAR as readonly string[]).includes(ad))
         .map(([ad, deger]) => [ad, String(deger)]),
-    );
+    ]);
     e.surum = sonrakiSurum(e.surum);
-    denetimYaz(b, 'ayar', 'e-posta ayarlarını değiştirdi.');
+    denetimYaz(b, 'ayar', BOLUM_CUMLELERI[bolum ?? 'eposta-gonderimi']);
     return yanit(ayarYaniti(e));
   }),
 
@@ -876,28 +891,28 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
       e.alanlar.eposta_hesabi
         ? {
             kod: 'hesap',
-            ad: 'Frappe e-posta hesabı',
+            ad: 'Kayıtlı e-posta hesabı',
             durum: 'gecti',
             cumle: `"${e.alanlar.eposta_hesabi}" hesabı kayıtlı. Örnek sunucu hesabı gerçekten denemez.`,
           }
         : {
             kod: 'hesap',
-            ad: 'Frappe e-posta hesabı',
+            ad: 'Kayıtlı e-posta hesabı',
             durum: e.alanlar.gonderim_yolu === 'mailgun-api' ? 'atlandi' : 'kaldi',
-            cumle: 'Frappe e-posta hesabının adını yazın.',
+            cumle: 'Kayıtlı e-posta hesabının adını yazın.',
           },
       e.apiAnahtariVar
         ? {
             kod: 'mailgun-api',
-            ad: 'Mailgun API',
+            ad: 'Mailgun bağlantısı',
             durum: 'gecti',
-            cumle: 'API anahtarı kayıtlı. Örnek sunucu Mailgun’a gerçekten bağlanmaz.',
+            cumle: 'Gönderim anahtarı kayıtlı. Örnek sunucu Mailgun’a gerçekten bağlanmaz.',
           }
         : {
             kod: 'mailgun-api',
-            ad: 'Mailgun API',
+            ad: 'Mailgun bağlantısı',
             durum: e.alanlar.gonderim_yolu === 'mailgun-api' ? 'kaldi' : 'atlandi',
-            cumle: 'API anahtarı yazılmadı. Gönderim Frappe e-posta hesabıyla yapılır.',
+            cumle: 'Gönderim anahtarı yazılmadı. Gönderim kayıtlı e-posta hesabıyla yapılır.',
           },
     ];
     const basarili = adimlar.every((adim) => adim.durum !== 'kaldi');

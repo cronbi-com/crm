@@ -77,3 +77,19 @@
   min-block-size: var(--sp-dokunma-alani);
   font-size: var(--sp-yazi-govde);
 }
+/* Sağlayıcıya kaydedilecek adres kapalı başlar. Uzun adres kendi kutusunda kaydırılır. */
+.donus {
+  min-inline-size: 0;
+}
+.donus > summary {
+  min-block-size: var(--sp-dokunma-alani);
+  padding-block: var(--sp-bosluk-b2);
+  cursor: pointer;
+}
+.adres {
+  display: block;
+  margin-block-end: var(--sp-bosluk-b2);
+  overflow-x: auto;
+  font-size: var(--sp-yazi-govde);
+  white-space: nowrap;
+}

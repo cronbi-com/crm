@@ -1143,7 +1143,7 @@ Teknik borç, bilerek bırakılan eksiktir.
 - Şema formundaki tarih alanı klavyeyle yazılan günü kabul etmiyor. Bu, ortak katalog parçasının eski davranışıdır.
 - Tarih penceresinin başlık düğmeleri 44 pikselden dar. Bu da ortak katalog parçasındadır.
 - Menü okunmamış bildirim sayısını göstermez. Menü modeli sayı taşımıyor. Sayı yalnız "Bildirimler" ekranında yazar.
-- Sunucu hatırlatmayı bildirimler okunurken üretir ve kaydeder. Bu iş zamanlanmış iş istemez. E-postayla hatırlatma zamanlanmış iş ister.
+- Sunucu hatırlatmayı her sabah saat 09.00'da ve bildirimler okunurken üretir. Örnek API yalnız bildirimler okunurken üretir.
 - Örnek sunucu eklenen dosyayı bellekte tutar. Sayfa yenilenince dosya gider.
 - İşletme sahibi yeni kullanıcı davet eder. Davet e-postası gönderimi ve daveti kabul ekranı yoktur.
 - Rol değişikliği örnek oturumu değiştirmez.

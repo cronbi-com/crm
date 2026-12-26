@@ -28,9 +28,11 @@ const CRM = [
   'crm-firsat-yeni',
   'crm-firsat',
   'crm-kisiler',
+  'crm-kisi-yeni',
   'crm-kisi-ice-aktar',
   'crm-kisi',
   'crm-kurumlar',
+  'crm-kurum-yeni',
   'crm-kurum-ice-aktar',
   'crm-kurum',
   'crm-mukerrerler',
@@ -92,6 +94,9 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
     ...PERSONEL_EKRANLARI,
     // CRM ayar ekranlarını yalnız işletme sahibi görür.
     'crm-eposta-ayarlari',
+    'crm-teklif-kosullari',
+    'crm-otomatik-kurallar',
+    'crm-yardim-kisileri',
     'crm-ozel-alanlar',
     'crm-urunler',
     'crm-kullanicilar',
@@ -115,8 +120,9 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
   /** Operasyon: ortaklar, ortak türleri ve kural denemeleri. Para işleri muhasebededir. */
   operasyon: [
     ...PERSONEL_EKRANLARI,
-    // Hazır yanıtları ve ürün kataloğunu işletme sahibi ve operasyon yönetir.
+    // Hazır yanıtları, ürün kataloğunu ve otomatik kuralları işletme sahibi ve operasyon yönetir.
     'crm-destek-hazir-yanitlar',
+    'crm-otomatik-kurallar',
     'crm-urunler',
     'yonetim-kararlar',
     ...YONETIM_ORTAKLAR,

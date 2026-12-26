@@ -7,7 +7,11 @@ import { ac, axeDenetle, yerlesimiDenetle } from './yonetimYardimci';
 
 test.describe.configure({ timeout: 90_000 });
 
-const sekmeler = (page: Page) => page.locator('[data-kabuk-cubugu="alt"] li > * > span:last-child');
+/** Ortadaki artı düğmesi sekme değildir. Görünen adı yoktur, bu yüzden sayılmaz. */
+const sekmeler = (page: Page) =>
+  page
+    .locator('[data-kabuk-cubugu="alt"] li > *:not([href$="/crm/hizli-kayit"])')
+    .locator('> span:last-child');
 
 async function sec(page: Page, yer: string, ekran: string): Promise<void> {
   await page.getByRole('combobox', { name: yer }).click();
@@ -40,6 +44,8 @@ for (const boyut of [
     });
     await sec(page, '2. yer', 'Görevler');
     await sec(page, '3. yer', 'Destek talepleri');
+    // Tekerlek arkadaki sayfayı da kaydırır. Sayfa başa alınır, düğmesi yapışkan başlığın altında kalmaz.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await axeDenetle(page);
     await pencere.getByRole('button', { name: 'Alt menüyü kaydedin' }).click();
     await expect(pencere.getByText('Alt menünüz değişti.')).toBeVisible();

@@ -40,19 +40,27 @@ describe('useGorevTasima', () => {
     const ilk = await bekle(kayit, () => true);
     act(() => ilk.tasi({ kod: 'GRV-0006', surum: '1' }, 'tamamlandi', 'bugun'));
     const sonra = await bekle(kayit, (m) => m.sonuc !== null);
-    expect(sonra.sonuc).toBe('Görevi yeniden açtınız.');
+    expect(sonra.sonuc).toBe('Görevin yeni günü 18 Kasım 2026 Çarşamba.');
     expect(gorev('GRV-0006')?.durum).toBe('acik');
   });
 
-  it('sunucu görevin gününü panodan değiştirmez ve nedenini söyler', async () => {
+  it('kart “Sonra” sütununa bırakılınca görev yarına ertelenir', async () => {
     const kayit = ciz();
     const ilk = await bekle(kayit, () => true);
     act(() => ilk.tasi({ kod: 'GRV-0002', surum: '1' }, 'gecikti', 'sonra'));
+    const sonra = await bekle(kayit, (m) => m.sonuc !== null);
+    expect(sonra.sonuc).toBe('Görevin yeni günü 19 Kasım 2026 Perşembe.');
+    expect(gorev('GRV-0002')).toMatchObject({ durum: 'acik', bitis_tarihi: '2026-11-19' });
+  });
+
+  it('sunucu görevi geçmiş güne taşımaz ve nedenini söyler', async () => {
+    const kayit = ciz();
+    const ilk = await bekle(kayit, () => true);
+    act(() => ilk.tasi({ kod: 'GRV-0001', surum: '1' }, 'bugun', 'gecikti'));
     const sonra = await bekle(kayit, (m) => m.hata !== null);
     expect(sonra.hata).toBe(
-      'Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz.',
+      'Görev geçmiş bir güne taşınamaz. Kartı “Bugün” ya da “Sonra” sütununa bırakın.',
     );
-    expect(gorev('GRV-0002')).toMatchObject({ durum: 'acik', bitis_tarihi: '2026-11-16' });
   });
 
   it('aynı sütuna bırakmak ve bilinmeyen sütun istek göndermez', async () => {

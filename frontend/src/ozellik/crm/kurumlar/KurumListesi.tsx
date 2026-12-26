@@ -111,6 +111,7 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
           ),
       }}
       disaAktar="kurum"
+      yeniKayit={{ adres: '/crm/kurumlar/yeni', etiket: t('crm:yeniKurum.ekle') }}
       iceAktar={{ adres: '/crm/kurumlar/ice-aktar', etiket: t('crm:aktarim.kurum.iceAktar') }}
       model={model}
       bilgi={

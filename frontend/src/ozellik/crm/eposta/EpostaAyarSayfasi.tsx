@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
@@ -7,6 +8,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { TeknikBilgi } from '../ayarlar/TeknikBilgi';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { IkiSutun } from '../ortak/duzen';
@@ -34,20 +36,11 @@ const FIRMA_ALANLARI = [
   'firma_adresi',
   'firma_telefonu',
   'firma_sitesi',
-  'teklif_kosullari',
-];
-const YARDIM_ALANLARI = [
-  'yardim_muhasebe_adi',
-  'yardim_muhasebe_eposta',
-  'yardim_operasyon_adi',
-  'yardim_operasyon_eposta',
-  'yardim_sahip_adi',
-  'yardim_sahip_eposta',
 ];
 
 function AyarFormu({ model }: { model: EpostaAyarModeli }) {
   const { t } = useTranslation();
-  const sorgu = useFormSemasiSorgusu('eposta-ayarlari');
+  const sorgu = useFormSemasiSorgusu('eposta-gonderimi');
   const sema = jsonSemaMi(sorgu.data) ? sorgu.data : null;
   if (sorgu.isPending) return <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
   if (!sema) {
@@ -66,7 +59,6 @@ function AyarFormu({ model }: { model: EpostaAyarModeli }) {
           { baslik: t('crm:eposta.ayar.grup.gonderim'), alanlar: GONDERIM_ALANLARI },
           { baslik: t('crm:eposta.ayar.grup.baglanti'), alanlar: BAGLANTI_ALANLARI },
           { baslik: t('crm:eposta.ayar.grup.firma'), alanlar: FIRMA_ALANLARI },
-          { baslik: t('crm:eposta.ayar.grup.yardim'), alanlar: YARDIM_ALANLARI },
         ]}
         digerBasligi={t('crm:eposta.ayar.grup.diger')}
         baslangic={model.baslangic}
@@ -120,7 +112,7 @@ function Icerik({ model }: { model: EpostaAyarModeli }) {
               ) : null}
             </Bolum>
 
-            <Bolum baslik={t('crm:eposta.ayar.ucBasligi')}>
+            <TeknikBilgi>
               <p className={stiller.ikincilCumle}>{t('crm:eposta.ayar.ucAciklama')}</p>
               <ul className={stiller.huniAdimlari} aria-label={t('crm:eposta.ayar.uclar')}>
                 {model.ucNoktalari.map((uc) => (
@@ -133,7 +125,7 @@ function Icerik({ model }: { model: EpostaAyarModeli }) {
                   </li>
                 ))}
               </ul>
-            </Bolum>
+            </TeknikBilgi>
           </>
         }
       >
@@ -141,6 +133,18 @@ function Icerik({ model }: { model: EpostaAyarModeli }) {
           <AyarFormu model={model} />
           <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
         </Bolum>
+        {/* Bu iki ayar önce bu sayfadaydı. Eski bağlantıyla gelen kullanıcı yeni yerlerini buradan bulur. */}
+        <nav className={stiller.cumleler} aria-label={t('crm:eposta.ayar.tasinanlar')}>
+          <p className={stiller.ikincilCumle}>{t('crm:eposta.ayar.tasindi')}</p>
+          <div className={stiller.eylemler}>
+            <Link to="/crm/ayarlar/teklif-kosullari" className={stiller.kayitBaglantisi}>
+              {t('crm:rotalar.crm-teklif-kosullari.baslik')}
+            </Link>
+            <Link to="/crm/ayarlar/yardim-kisileri" className={stiller.kayitBaglantisi}>
+              {t('crm:rotalar.crm-yardim-kisileri.baslik')}
+            </Link>
+          </div>
+        </nav>
       </IkiSutun>
     </>
   );

@@ -713,6 +713,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
                 "cumle": "Kerem Polat “Gül Aydın” adlı adayı Seda Özdemir adlı sorumluya atadı.",
                 "kayit_kodu": "ADY-0005",
                 "kayit_adi": "Gül Aydın",
+                "kayit_baglantisi": {"tur": "aday", "kod": "ADY-0005"},
                 # Yalnız yapay zekâ isteğinin satırında doludur.
                 "yapay_zeka": None,
             },
@@ -810,7 +811,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
                 ["ayar", "Murat Bey “Bölge” adlı özel alanı ekledi."],
                 ["kullanici", "Murat Bey Elif Aksoy adlı kullanıcının rolünü “Operasyon” yaptı."],
                 ["kullanici", "Murat Bey Seda Özdemir adlı kullanıcının hesabını kapattı."],
-                ["birlestirme", "Murat Bey iki kurum kaydını “Ege Ambalaj” adlı kayıtta birleştirdi."],
+                ["birlestirme", "Murat Bey iki kurum kaydını “Ege Ambalaj” adlı kayıtta birleştirdi. Silinen kaydın kodu KRM-0009."],
             ],
         )
         self.assertEqual(veri["kayitlar"][0]["kayit_kodu"], "KRM-0005")
@@ -1022,6 +1023,7 @@ class TestIzinler(YonetimTesti):
         "hazir_yanit_yonetebilir": True,
         "sorumlu_atayabilir": True,
         "urun_yonetebilir": True,
+        "kural_yonetebilir": True,
     }
     ORTAK_IZINLERI = {
         **HEPSI,
@@ -1030,6 +1032,7 @@ class TestIzinler(YonetimTesti):
         "hazir_yanit_yonetebilir": False,
         "sorumlu_atayabilir": False,
         "urun_yonetebilir": False,
+        "kural_yonetebilir": False,
     }
     TABLO = {
         SAHIP: HEPSI,
@@ -1043,6 +1046,7 @@ class TestIzinler(YonetimTesti):
             "hazir_yanit_yonetebilir": False,
             "sorumlu_atayabilir": False,
             "urun_yonetebilir": False,
+            "kural_yonetebilir": False,
         },
         OPERASYON: {
             **HEPSI,

@@ -3,25 +3,23 @@
  *
  * Kullanıcı müşteriye yanıt ya da iç not yazar, durumu, önceliği ve sorumluyu değiştirir.
  * Hangi geçişin yapılabildiğini, kimin atanabildiğini ve yanıt yazılıp yazılamadığını sunucu söyler.
- * Hazır yanıtın yer tutucularını da sunucu doldurur.
+ * Yanıt kutusunun durumu `useYanit` kancasındadır.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { kayitAdresi } from '../ortak/GorevListesi';
 import { gecerliKodMu, hataMesaji, sayfaDurumu } from '../ortak/model';
 import {
-  hazirYanitDoldur,
-  useHazirYanitlarSorgusu,
   useTalepGuncelle,
   useTalepSorgusu,
-  useTalepYanitla,
-  type FormVerisi,
+  useTalepUstlen,
   type KayitTuru,
   type Talep,
   type TalepDurumu,
   type TalepMesaji,
 } from '../sorgular';
 import { oncelikAdi, ONCELIKLER, talepKarti, zamanCumlesi } from './model';
+import { useYanit } from './useYanit';
 
 const SORUMLU_YOK = 'yok';
 
@@ -30,14 +28,9 @@ export function useTalep(kod: string) {
   const gecerli = gecerliKodMu(kod);
   const sorgu = useTalepSorgusu(gecerli ? kod : '');
   const guncelleme = useTalepGuncelle();
-  const yanitlama = useTalepYanitla(kod);
+  const ustlenme = useTalepUstlen(kod);
   const veri = sorgu.data;
-  const hazirSorgusu = useHazirYanitlarSorgusu(veri?.yanitlanabilir === true);
-  const [yanit, setYanit] = useState<{ anahtar: number; baslangic: FormVerisi }>({
-    anahtar: 0,
-    baslangic: {},
-  });
-  const [yanitTuru, setYanitTuru] = useState<unknown>(undefined);
+  const [ustlenmeSonucu, setUstlenmeSonucu] = useState<string | null>(null);
   const [sonuc, setSonuc] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const talep = veri?.talep;
@@ -47,17 +40,7 @@ export function useTalep(kod: string) {
     setHata(null);
   }
   const basarisiz = (h: unknown) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
-
-  /** Formu yeni ilk değerle yeniden kurar. Seçili tür korunur. */
-  function yanitiKur(metin?: string) {
-    setYanit((onceki) => ({
-      anahtar: onceki.anahtar + 1,
-      baslangic: {
-        ...(yanitTuru === undefined ? {} : { tur: yanitTuru }),
-        ...(metin === undefined ? {} : { metin }),
-      },
-    }));
-  }
+  const yanit = useYanit(kod, veri, { basla, sonuc: setSonuc, hata: basarisiz });
 
   function degistir(
     istek: { durum?: TalepDurumu; oncelik?: Talep['oncelik']; sorumlu_kodu?: string | null },
@@ -84,6 +67,18 @@ export function useTalep(kod: string) {
         return t('crm:destek.talep.gecis.kapali');
       case 'yanitlandi':
         return '';
+    }
+  }
+
+  /** Çözüldü ile kapandı farkı ve sıradaki adım. Cümle talebin şimdiki durumuna göredir. */
+  function durumAciklamasi(): string {
+    switch (talep?.durum) {
+      case 'cozuldu':
+        return t('crm:destek.talep.fark.cozuldu');
+      case 'kapali':
+        return t('crm:destek.talep.fark.kapali');
+      default:
+        return t('crm:destek.talep.fark.acik');
     }
   }
 
@@ -158,11 +153,19 @@ export function useTalep(kod: string) {
       baslik: akisBasligi(mesaj),
       zamanCumlesi: zamanCumlesi(t, mesaj.zaman),
       metin: mesaj.metin,
+      eklerCumlesi:
+        mesaj.ekler.length > 0
+          ? t('crm:destek.talep.ekler', {
+              count: mesaj.ekler.length,
+              adlar: mesaj.ekler.join(', '),
+            })
+          : null,
     })),
     gecisler: (veri?.sonraki_durumlar ?? []).map((durum) => ({
       kod: durum,
       etiket: gecisEtiketi(durum),
     })),
+    durumAciklamasi: durumAciklamasi(),
     durumDegistir: (durum: TalepDurumu) =>
       degistir({ durum }, (yeni) => t('crm:destek.talep.durumDegisti', { durum: yeni.durum_adi })),
     oncelikSecenekleri: ONCELIKLER.map((oncelik) => ({
@@ -190,34 +193,22 @@ export function useTalep(kod: string) {
       ),
     degisiyor: guncelleme.isPending,
     yanitlanabilir: veri?.yanitlanabilir ?? false,
-    /** Yanıt formunun anahtarı ve ilk değeri. Anahtar değişince form yeniden kurulur. */
-    yanitAnahtari: yanit.anahtar,
-    yanitBaslangici: yanit.baslangic,
-    yanitDegis: (alanlar: FormVerisi) => setYanitTuru(alanlar.tur),
-    yanitGonder: async (alanlar: FormVerisi) => {
-      if (yanitlama.isPending) return;
-      basla();
+    /** "Yanıt yazın" bölümü: iki sekme, dosyalar ve gönderme. */
+    yanit,
+    ustlenilebilir: veri?.ustlenilebilir ?? false,
+    ustleniliyor: ustlenme.isPending,
+    ustlenmeSonucu,
+    ustlenmeHatasi: ustlenme.isError
+      ? (hataMesaji(ustlenme.error) ?? t('crm:durum.islemHatasi'))
+      : null,
+    ustlen: async () => {
+      if (ustlenme.isPending) return;
+      setUstlenmeSonucu(null);
       try {
-        const tur = alanlar.tur === 'ic-not' ? 'ic-not' : 'yanit';
-        await yanitlama.mutateAsync({ tur, metin: String(alanlar.metin ?? '') });
-        setSonuc(
-          tur === 'yanit' ? t('crm:destek.talep.yanitGitti') : t('crm:destek.talep.notEklendi'),
-        );
-        yanitiKur();
-      } catch (h) {
-        basarisiz(h);
-      }
-    },
-    yanitGidiyor: yanitlama.isPending,
-    hazirYanitlar: (hazirSorgusu.data ?? []).map((y) => ({ value: y.kod, label: y.baslik })),
-    hazirYanitSec: async (hazirKod: string) => {
-      if (!talep) return;
-      basla();
-      try {
-        yanitiKur(await hazirYanitDoldur(hazirKod, talep.kod));
-        setSonuc(t('crm:destek.talep.hazirYanitDoldu'));
-      } catch (h) {
-        basarisiz(h);
+        await ustlenme.mutateAsync();
+        setUstlenmeSonucu(t('crm:destek.talep.ustlenildi'));
+      } catch {
+        // Hata cümlesi `ustlenmeHatasi` alanındadır. Başkası aldıysa talep yeniden okunur.
       }
     },
     baglar: bagKodlari.flatMap(([tur, bagKodu]) =>

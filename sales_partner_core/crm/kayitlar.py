@@ -20,7 +20,7 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import baglanti, durum_gruplari, eposta_sonucu, teklif_karari
+from sales_partner_core.crm import baglanti, durum_gruplari, eposta_sonucu, gorev_islemleri, teklif_karari
 from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
@@ -289,7 +289,7 @@ def firsat_satiri(d: Depo, f: dict) -> dict:
 
 
 def kisi_satiri(d: Depo, k: dict) -> dict:
-    temel = {"ad": k["ad"], "unvan": k["unvan"], "telefon": k["telefon"], "eposta": k["eposta"]}
+    temel = {"ad": k["ad"], "unvan": k["unvan"], "telefon": k["telefon"], "eposta": k["eposta"], "kurum_kodu": k["kurum_kodu"]}
     return {
         **acik_alanlar(k),
         **ozel_bolum(d, "kisi", k, temel),
@@ -336,9 +336,6 @@ def kayit_adi(d: Depo, tur: str, kod: str) -> str:
     return kayit["ad"] if kayit else ""
 
 
-GOREV_GRUPLARI = ("gecikti", "bugun", "sonra", "tamamlandi")
-
-
 def gorev_grubu(d: Depo, g: dict) -> str:
     """Görevin pano sütunu: tamamlanan görev ayrı sütundadır, açık görev gününe göre dizilir."""
     return "tamamlandi" if g["durum"] == "tamamlandi" else zaman(d, g["bitis_tarihi"])
@@ -346,7 +343,7 @@ def gorev_grubu(d: Depo, g: dict) -> str:
 
 def gorev_satiri(d: Depo, g: dict) -> dict:
     kayit = d.bul(g["kayit_turu"], g["kayit_kodu"])
-    takvim = takvim_cumlesi(d, kayit["_sahip"] if kayit else None)
+    takvimde, takvim = takvim_durumu(d, g, kayit["_sahip"] if kayit else None)
     return {
         **acik_alanlar(g),
         "zaman": zaman(d, g["bitis_tarihi"]),
@@ -354,27 +351,41 @@ def gorev_satiri(d: Depo, g: dict) -> dict:
         "arama_telefonu": arama_telefonu(d, g["kayit_turu"], kayit),
         # Görevin sorumlusu, bağlı olduğu kaydın satış temsilcisidir.
         "sorumlu_adi": d.kisi_rehberi.ad(kayit["_sahip"]) if kayit else "",
-        "takvimde": takvim is not None,
+        "takvimde": takvimde,
         "takvim_cumlesi": takvim,
     }
 
 
-def takvim_cumlesi(d: Depo, sorumlu: str | None) -> str | None:
-    """Görevin takvim cümlesi. Görev, sorumlusunun bağlı takvimlerine yazılır. Bağlı takvim yoksa `None` döner.
+def takvim_durumu(d: Depo, g: dict, sorumlu: str | None) -> tuple[bool, str | None]:
+    """Görev takvime yazıldı mı ve ekrandaki cümlesi nedir? Bağlı takvim yoksa cümle `None` olur.
 
     Sorumlu, görevin bağlı olduğu kaydın satış temsilcisidir. Posta kutusu bağlantısı görevi takvime yazmaz.
+    Cümle yalnız sağlayıcının kabul ettiği kaydı "yazıldı" sayar.
     """
     if not sorumlu:
-        return None
-    # Bir istekte bütün sorumluların bağlı takvimleri bir kez okunur.
+        return False, None
+    # Bir istekte bütün sorumluların bağlı takvimleri ve yazılan görevler bir kez okunur.
     if "_bagli_takvimler" not in d.__dict__:
         d.__dict__["_bagli_takvimler"] = baglanti.takvim_baglilari(d.b.proje)
     takvimler = d.__dict__["_bagli_takvimler"].get(sorumlu)
     if not takvimler:
-        return None
+        return False, None
+    google = baglanti.TURLER["google-takvim"]["ad"]
+    if google in takvimler and "_googledaki_gorevler" not in d.__dict__:
+        d.__dict__["_googledaki_gorevler"] = baglanti.googlea_yazilan_gorevler()
+    yazilan = [ad for ad in takvimler if (str(g["_ad"]) in d.__dict__["_googledaki_gorevler"] if ad == google else g["_ms_takvimde"])]
+    # Biten görev takvime sonradan yazılmaz. Onun için "yazılmadı" denmez.
+    bekleyen = [ad for ad in takvimler if ad not in yazilan] if g["durum"] == "acik" else []
     if sorumlu != d.b.kullanici:
-        return "Bu görev sorumlusunun takvimine yazıldı."
-    return f"Bu görev {' ve '.join(takvimler)} hesabınıza yazıldı."
+        if bekleyen:
+            return bool(yazilan), "Bu görev henüz sorumlusunun takvimine yazılmadı."
+        return bool(yazilan), "Bu görev sorumlusunun takvimine yazıldı." if yazilan else None
+    cumleler = []
+    if yazilan:
+        cumleler.append(f"Bu görev {' ve '.join(yazilan)} hesabınıza yazıldı.")
+    if bekleyen:
+        cumleler.append(f"Bu görev henüz {' ve '.join(bekleyen)} hesabınıza yazılmadı.")
+    return bool(yazilan), " ".join(cumleler) or None
 
 
 def gorev_sirasi(g: dict):
@@ -1148,6 +1159,9 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
         from sales_partner_core.crm import bildirim
 
         bildirim.bildirim_ekle(b, yeni_sahip, "atama", f"{b.ad} “{a['ad']}” adlı adayı size atadı.", "aday", a["kod"])
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {}
     d = Depo(b)
     return aday_ayrintisi(d, bul_ya_da_404(d, "aday", kod))
 
@@ -1389,7 +1403,9 @@ def kurum_guncelle(b: Baglam, kod: str, govde) -> dict:
 def kisi_guncelle(b: Baglam, kod: str, govde) -> dict:
     """Kişinin bilgilerini değiştirir. `alanlar` "kisi-duzenle" şemasına uyar ve özel alanları da taşır.
 
-    Form bütün alanlarıyla gelir. Gönderilmeyen unvan, telefon ve e-posta boşalır. Kişinin kurumu bu uçla değişmez.
+    Form bütün alanlarıyla gelir. Gönderilmeyen unvan, telefon ve e-posta boşalır.
+    Kurum yalnız `kurum_kodu` gönderilirse değişir. Boş değer kurumu kaldırır. Böylece kurumu sormayan
+    eski ekran kişinin kurumunu silmez.
     """
     from sales_partner_core.crm import ozel_alan
 
@@ -1402,6 +1418,9 @@ def kisi_guncelle(b: Baglam, kod: str, govde) -> dict:
     alanlar = formu_dogrula(d, "kisi-duzenle", govde["alanlar"])
     belge = kilitli_belge("Contact", k["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(k["_sahip"]))
     kisi_bilgilerini_yaz(belge, {alan: alanlar.get(alan) for alan in ("ad", "unvan", "eposta", "telefon")})
+    kurum_kodu = alanlar.get("kurum_kodu")
+    if "kurum_kodu" in nesne(govde["alanlar"]) and kurum_kodu != (k["kurum_kodu"] or None):
+        belge.company_name = d.bul("kurum", kurum_kodu)["_ad"] if kurum_kodu else None
     belge.sp_ozel = ozel_alan.degerleri_birlestir(d.ozel_gruplari["kisi"], alanlar, k["_ozel"])
     belge.save()
     yeni = {"kod": k["kod"], "ad": alanlar["ad"]}
@@ -1525,6 +1544,9 @@ def firsat_guncelle(b: Baglam, kod: str, govde) -> dict:
         denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatı “{asama['ad']}” aşamasına taşıdı.", f)
     if alanlar:
         denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatın bilgilerini değiştirdi.", f)
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {}
     d = Depo(b)
     return firsat_ayrintisi(d, bul_ya_da_404(d, "firsat", kod))
 
@@ -1560,49 +1582,25 @@ def gorev_guncelle(b: Baglam, kod: str, govde) -> dict:
     g = next((x for x in d.gorevler if x["kod"] == kod), None)
     if not g:
         raise kayit_yok()
-    durum = govde.get("durum")
-    grup = govde.get("grup")
-    if grup is not None:
-        # Pano kartı bırakılınca `grup` gelir. Ne olacağına sunucu karar verir.
-        if not isinstance(grup, str) or grup not in GOREV_GRUPLARI:
-            raise ApiHatasi(400, "grup-gecersiz", "Sütun gecikti, bugun, sonra ya da tamamlandi olmalı.")
-        if grup == "tamamlandi":
-            durum = "tamamlandi"
-        elif g["durum"] == "tamamlandi":
-            durum = "acik"
-        elif grup != gorev_grubu(d, g):
-            raise ApiHatasi(
-                409,
-                "gun-degismez",
-                "Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz.",
-            )
-        else:
-            durum = g["durum"]
-    if not isinstance(durum, str) or durum not in GOREV_DURUMLARI:
-        raise ApiHatasi(400, "durum-gecersiz", "Durum acik ya da tamamlandi olmalı.")
+    istek = gorev_islemleri.istegi_oku(d, g, govde, gorev_grubu(d, g))
     bagli = d.bul(g["kayit_turu"], g["kayit_kodu"])
     belge = kilitli_belge(
         "CRM Task", g["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(bagli["_sahip"] if bagli else None)
     )
-    if durum != g["durum"]:
-        belge.status = "Done" if durum == "tamamlandi" else "Todo"
-        # Sunucu tamamlanma gününü saklar. Yeniden açılan görevde gün silinir.
-        belge.sp_tamamlanma = d.bugun if durum == "tamamlandi" else None
-        belge.save()
-        yapilan = "tamamladı" if durum == "tamamlandi" else "yeniden açtı"
+    for yapilan in gorev_islemleri.uygula(d, g, belge, istek):
         denetim_yaz(
             b,
             "kayit-degisikligi",
-            f"“{g['baslik']}” görevini {yapilan}.",
+            f"“{g['baslik']}” {yapilan}",
             {"kod": g["kayit_kodu"], "ad": bagli["ad"] if bagli else ""},
         )
-        if durum == "tamamlandi":
-            from sales_partner_core.crm import bildirim
-
-            # Tamamlanan görevin hatırlatması okundu olur.
-            bildirim.gorev_hatirlatmasini_kapat(g["kod"])
     d = Depo(b)
-    return gorev_satiri(d, next(x for x in d.gorevler if x["kod"] == kod))
+    yeni = next(x for x in d.gorevler if x["kod"] == kod)
+    return {
+        **gorev_satiri(d, yeni),
+        "siradaki_onerilir": yeni["durum"] == "tamamlandi"
+        and gorev_islemleri.siradaki_onerilir(d, yeni["kayit_turu"], yeni["kayit_kodu"]),
+    }
 
 
 def gorusme_ekle(b: Baglam, govde) -> dict:

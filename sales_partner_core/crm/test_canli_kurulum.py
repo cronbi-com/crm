@@ -312,6 +312,17 @@ class TestGeriDoldurma(CanliTesti):
         # Ölçülen değer 60 sorgunun altındadır. Sınır, kayıt başına sorgu yapan bir değişikliği yakalar.
         self.assertLess(sayac[0], 120)
 
+    def test_helpdesk_sonradan_kurulunca_destek_alanlari_goc_beklemeden_acilir(self):
+        kancalar = frappe.get_hooks("after_app_install", app_name="sales_partner_core")
+        self.assertEqual(kancalar, ["sales_partner_core.crm.kurulum.uygulama_kurulunca"])
+        with patch.object(kurulum, "calistir") as is_:
+            for ad in ("helpdesk", "crm"):
+                frappe.get_attr(kancalar[0])(ad)
+            self.assertEqual(is_.call_count, 2)
+            # Alan tanımı değişmeyen uygulama kurulunca hiçbir iş yapılmaz.
+            frappe.get_attr(kancalar[0])("baska_uygulama")
+            self.assertEqual(is_.call_count, 2)
+
     def test_kurulum_kancasi_goc_sonrasi_isiyle_ayni_isi_yapar(self):
         from sales_partner_core import hooks
 
@@ -749,8 +760,18 @@ class TestProjeKoduVeAdi(CanliTesti):
         self.assertEqual(durum, 200)
         # Yeni alan seçmelidir. Eski alanların hiçbiri değişmedi.
         # `sistem_yoneticisi` alanı yapay zekâ ayar ekranı için eklendi: frontend menüyü bu alana göre gösterir.
-        self.assertEqual(sorted(govde), ["aktif_rol", "csrf_belirteci", "kullanici", "ortak_kodu", "proje", "proje_adi", "roller", "sistem_yoneticisi"])
+        self.assertEqual(sorted(govde), ["aktif_rol", "csrf_belirteci", "kullanici", "ortak_adi", "ortak_kodu", "proje", "proje_adi", "roller", "sistem_yoneticisi"])
         self.assertIs(govde["sistem_yoneticisi"], False)
+
+    def test_oturum_yalniz_ortagin_kendi_kaydinin_adini_tasir(self):
+        """Asistan kapsam düğmesinde ortağın kodu yerine bu ad yazar."""
+        self.assertIsNone(self.oturum(SAHIP)[1]["ortak_adi"])
+        govde = self.oturum(ORTAK)[1]
+        self.assertEqual(govde["ortak_adi"], frappe.db.get_value("SP HK Ortak", govde["ortak_kodu"], "ad"))
+        self.assertTrue(govde["ortak_adi"])
+        # Ortak kaydı başka projedeyse ad oturuma çıkmaz.
+        frappe.db.set_value("SP HK Ortak", govde["ortak_kodu"], "proje", "segika")
+        self.assertIsNone(self.oturum(ORTAK)[1]["ortak_adi"])
 
     def test_ucuncu_projenin_kullanicisi_kendi_projesinin_kodunu_ve_adini_alir(self):
         from sales_partner_core.crm import ilk_kurulum

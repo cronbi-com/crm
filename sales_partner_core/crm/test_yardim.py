@@ -14,7 +14,7 @@ from sales_partner_core import sinama
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP, CrmTesti
 
 GIRILMEDI = "Bu e-posta adresi henüz girilmedi. Adresi işletme sahibi girer."
-GIRILMEDI_SAHIP = "Bu e-posta adresi henüz girilmedi. Adresi “E-posta ayarları” ekranında girin."
+GIRILMEDI_SAHIP = "Bu e-posta adresi henüz girilmedi. Adresi “Yardım ekranındaki kişiler” ekranında girin."
 ISTOC = [
     ["muhasebe", "Elif Aksoy", "muhasebe@ornek.test", True, "Bu konuya Elif Aksoy bakar."],
     ["operasyon", "Kerem Polat", "operasyon@ornek.test", True, "Bu konuya Kerem Polat bakar."],
@@ -138,6 +138,71 @@ class TestYardimKisileri(YardimTesti):
             )
             self.assertEqual(durum, 403, f"{kullanici}: {hata}")
         self.assertEqual(self.ozet(ORTAK), ISTOC)
+
+
+class TestAyarBolumleri(YardimTesti):
+    """Teklif koşulları ve yardım kişileri kendi ekranlarında durur. Bir bölümün kaydı öteki bölümü değiştirmez."""
+
+    def ayarlar(self, kullanici: str = SAHIP) -> dict:
+        durum, govde, _ = self.istek(kullanici, "GET", "crm/eposta/ayarlar")
+        self.assertEqual(durum, 200)
+        return govde
+
+    def bolum_yaz(self, bolum, alanlar: dict, kullanici: str = SAHIP):
+        surum = self.ayarlar(kullanici)["surum"]
+        durum, govde, _ = self.istek(kullanici, "PUT", "crm/eposta/ayarlar", {"bolum": bolum, "alanlar": alanlar, "surum": surum})
+        return durum, govde
+
+    def test_bolumlerin_formu_butun_formu_eksiksiz_ve_tekrarsiz_boler(self):
+        def alanlar(form):
+            durum, govde, _ = self.istek(SAHIP, "GET", f"crm/sema/{form}")
+            self.assertEqual(durum, 200, form)
+            return govde["sema"]
+
+        butun = alanlar("eposta-ayarlari")
+        bolumler = [alanlar(b) for b in ("eposta-gonderimi", "teklif-kosullari", "yardim-kisileri")]
+        self.assertEqual([ad for b in bolumler for ad in b["properties"]], list(butun["properties"]))
+        self.assertEqual(list(bolumler[1]["properties"]), ["teklif_kosullari"])
+        self.assertEqual(sorted(bolumler[2]["properties"]), sorted(ALAN_ADLARI))
+        self.assertEqual([b["required"] for b in bolumler], [butun["required"], [], []])
+        # Ayar ekranında altyapının adı yazmaz.
+        for a in butun["properties"].values():
+            yazilar = [a["title"], a.get("x-yardim", ""), *(s.get("title", "") for s in a.get("oneOf", []))]
+            for terim in ("Frappe", "API", "SMTP", "webhook"):
+                self.assertNotIn(terim, " ".join(yazilar))
+
+    def test_bolum_yalniz_kendi_alanlarini_degistirir(self):
+        once = self.ayarlar()["alanlar"]
+        durum, govde = self.bolum_yaz("teklif-kosullari", {"teklif_kosullari": "Yeni koşul.", "gonderen_adi": "Yok sayılır"})
+        self.assertEqual(durum, 200)
+        self.assertEqual(govde["alanlar"], {**once, "teklif_kosullari": "Yeni koşul."})
+        durum, govde = self.bolum_yaz("yardim-kisileri", {"yardim_sahip_adi": "Deniz"})
+        self.assertEqual(durum, 200)
+        # Boş gönderilen yardım alanları silinir. Öteki bölümler yerinde kalır.
+        self.assertEqual([ad for ad in govde["alanlar"] if ad.startswith("yardim_")], ["yardim_sahip_adi"])
+        self.assertEqual([govde["alanlar"]["teklif_kosullari"], govde["alanlar"]["gonderen_adi"]], ["Yeni koşul.", once["gonderen_adi"]])
+        gonderim = {ad: d for ad, d in once.items() if ad != "teklif_kosullari" and not ad.startswith("yardim_")}
+        durum, govde = self.bolum_yaz("eposta-gonderimi", {**gonderim, "gonderen_adi": "Satış"})
+        self.assertEqual(durum, 200)
+        self.assertEqual(govde["alanlar"], {**gonderim, "gonderen_adi": "Satış", "teklif_kosullari": "Yeni koşul.", "yardim_sahip_adi": "Deniz"})
+        cumleler = [k["cumle"] for k in self.istek(SAHIP, "GET", "crm/denetim-kaydi")[1]["kayitlar"][:3]]
+        self.assertEqual(len(set(cumleler)), 3, cumleler)
+
+    def test_taninmayan_bolum_eski_surum_ve_yetkisiz_kullanici_reddedilir(self):
+        for bolum in ("yok", "eposta-ayarlari", 1, ["teklif-kosullari"]):
+            durum, hata = self.bolum_yaz(bolum, {})
+            self.assertEqual([durum, hata["kod"]], [400, "bolum-gecersiz"], bolum)
+        govde = {"bolum": "teklif-kosullari", "alanlar": {"teklif_kosullari": "x"}, "surum": "eski"}
+        self.assertEqual(self.istek(SAHIP, "PUT", "crm/eposta/ayarlar", govde)[0], 409)
+        for kullanici in (MUHASEBE, OPERASYON, LIDER, ORTAK):
+            self.assertEqual(self.istek(kullanici, "PUT", "crm/eposta/ayarlar", govde)[0], 403)
+
+    def test_bir_projenin_bolumu_oteki_projeyi_degistirmez(self):
+        once = self.ayarlar(SAHIP)["alanlar"]
+        durum, _ = self.bolum_yaz("teklif-kosullari", {"teklif_kosullari": "Yalnız ikinci proje."}, SAHIP2)
+        self.assertEqual(durum, 200)
+        self.assertEqual(self.ayarlar(SAHIP)["alanlar"], once)
+        self.assertEqual(self.ayarlar(SAHIP2)["alanlar"]["teklif_kosullari"], "Yalnız ikinci proje.")
 
 
 class TestYardimFormu(YardimTesti):

@@ -142,11 +142,14 @@ def baslat(b: Baglam, govde) -> dict:
     izi = json.dumps([b.kullanici, b.proje, istek, satirlar], ensure_ascii=False, sort_keys=True)
     anahtar = hashlib.sha256(izi.encode()).hexdigest()
 
-    onceki = frappe.db.get_value(TABLO, {"tekil_anahtar": anahtar}, "name")
+    # Aynı kullanıcının iki isteği sırayla işlenir. Kilitli okuma öteki isteğin yeni açtığı işi de görür.
+    frappe.db.get_value("User", b.kullanici, "name", for_update=True)
+    onceki = frappe.db.get_value(TABLO, {"tekil_anahtar": anahtar}, "name", for_update=True)
     if onceki:
         return _gorunum(_al(b, onceki))
     # İki aktarım aynı anda çalışırsa birbirinin eklediği kaydı görmez. Bu yüzden ikinci dosya bekler.
-    for suren in frappe.get_all(TABLO, filters={"kullanici": b.kullanici, "proje": b.proje, "durum": ("in", SUREN)}, fields=ALANLAR):
+    suzgec = {"kullanici": b.kullanici, "proje": b.proje, "durum": ("in", SUREN)}
+    for suren in frappe.db.get_values(TABLO, suzgec, ALANLAR, as_dict=True, for_update=True):
         if _isci_var(suren):
             raise ApiHatasi(409, "aktarim-suruyor", "Önceki aktarım sürüyor. Bitince yeni dosyayı aktarın.")
     dosya_adi = govde.get("dosya_adi")

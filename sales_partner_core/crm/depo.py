@@ -512,13 +512,16 @@ class Depo:
 
     @cached_property
     def gorevler(self) -> list[dict]:
+        from sales_partner_core.crm.erpnext_randevu import randevu_mu
+
         # Görev ve not bağlı kayıttan süzülür. Aşağıdaki `_bagli` yalnız görülebilen kayıtlarınkini bırakır.
         satirlar = self._kayitlari_oku(
             "CRM Task",
             None,
             fields=[
                 "name", "sp_kod", "title", "due_date", "status", "reference_doctype", "reference_docname",
-                "sp_hatirlatma", "sp_tamamlanma", "creation", "modified",
+                "sp_hatirlatma", "sp_tamamlanma", "sp_durum_gorevi", "sp_durum_grubu", "sp_ms_etkinlik",
+                "creation", "modified",
             ],
             filters={
                 "sp_kod": ("is", "set"),
@@ -537,8 +540,11 @@ class Depo:
                 "kayit_turu": kayit["_tur"],
                 "kayit_kodu": kayit["kod"],
                 "hatirlatma": bool(s.sp_hatirlatma),
+                # Müşteriyle verilen randevunun günü görevden değişmez.
+                "ertelenebilir": not randevu_mu(s),
                 # Görevin tamamlandığı gün. Sözleşmede yoktur. Alt çizgiyle başlayan alan yanıta çıkmaz.
                 "_tamamlanma": gun(s.sp_tamamlanma) if s.status == "Done" else None,
+                "_ms_takvimde": bool(s.sp_ms_etkinlik),
                 "surum": str(s.modified),
             }
             for s, kayit in self._bagli(satirlar, "reference_doctype", "reference_docname")

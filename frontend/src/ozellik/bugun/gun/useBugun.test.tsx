@@ -30,6 +30,8 @@ const SATIR: Sema<'BugunSatiri'> = {
   vurgu: 'gecikti',
   saat: null,
   tutar: null,
+  gorev: null,
+  telefon: null,
   kayit: null,
   baglanti: { metin: 'Adayı açın', adres_kimligi: 'crm-aday', parametreler: {}, arama: {} },
 };
@@ -162,6 +164,14 @@ describe('useBugunBolumu', () => {
         parametreler: { adayKodu: 'ADY-0002' },
         arama: {},
       },
+      gorev: {
+        kod: 'GRV-0002',
+        surum: '1',
+        kayit_turu: 'aday',
+        kayit_kodu: 'ADY-0002',
+        ertelenebilir: true,
+      },
+      ara: 'tel:+905550000102',
       // Görevin açıklama ucu yoktur. Bu yüzden yapay zekâ düğmesi çizilmez.
       ai: undefined,
     });

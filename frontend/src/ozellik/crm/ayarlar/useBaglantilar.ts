@@ -12,10 +12,12 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ORNEK_VERI_ETKIN, sorguAnahtari } from '@/baglanti/api';
 import { hataMesaji, sayfaDurumu } from '../ortak/model';
+import { tarayiciPanosu } from '../ortak/panoyaYaz';
 import {
   useBaglantiBaslat,
   useBaglantiEsitle,
   useBaglantiKaldir,
+  useBaglantiKur,
   useBaglantilarSorgusu,
   type Baglanti,
   type BaglantiDurumu,
@@ -90,7 +92,7 @@ interface Eslesme {
 /** Süren iş: hangi bağlantıda ne yapılıyor? */
 interface Bekleyen {
   tur: BaglantiTuru;
-  is: 'bagla' | 'kaldir' | 'esitle';
+  is: 'bagla' | 'kaldir' | 'esitle' | 'kur';
 }
 
 export function useBaglantilar() {
@@ -107,6 +109,7 @@ export function useBaglantilar() {
   const baslatma = useBaglantiBaslat();
   const kaldirma = useBaglantiKaldir();
   const esitleme = useBaglantiEsitle();
+  const kurma = useBaglantiKur();
   const [bekleyen, setBekleyen] = useState<Bekleyen | null>(null);
   const [kaldirilacak, setKaldirilacak] = useState<BaglantiTuru | null>(null);
   const [sonuc, setSonuc] = useState<string | null>(null);
@@ -207,6 +210,27 @@ export function useBaglantilar() {
     });
   }
 
+  /** Yönetici kişi bağlantısını takvimin ayarıyla kurar. */
+  function kur(tur: BaglantiTuru) {
+    const baglanti = basla(tur, 'kur');
+    if (!baglanti) return;
+    kurma.mutate(tur, {
+      onSuccess: () => setSonuc(t('crm:baglanti.kurulum.kurulduSonucu', { ad: baglanti.ad })),
+      onError: hataYaz,
+      onSettled: () => setBekleyen(null),
+    });
+  }
+
+  async function donusAdresiniKopyala(adres: string) {
+    setHata(null);
+    try {
+      await tarayiciPanosu(Promise.resolve(adres));
+      setSonuc(t('crm:baglanti.kurulum.kopyalandi'));
+    } catch {
+      setHata(t('crm:baglanti.kurulum.kopyalanamadi'));
+    }
+  }
+
   /** Kaldırma iki adımdır. Kullanıcı önce ne olacağını okur, sonra onaylar. */
   function kaldirmayiSor(tur: BaglantiTuru) {
     if (bekleyen !== null) return;
@@ -277,7 +301,11 @@ export function useBaglantilar() {
       kuruldu: k.kuruldu,
       durumAdi: k.kuruldu ? t('crm:baglanti.kurulum.kuruldu') : t('crm:baglanti.kurulum.kurulmadi'),
       cumle: k.cumle,
+      takvimleKurulur: k.takvimle_kurulur,
+      donusAdresi: k.donus_adresi,
     })),
+    kur,
+    donusAdresiniKopyala,
     bagla,
     esitle,
     kaldirmayiSor,
