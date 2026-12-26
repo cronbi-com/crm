@@ -1211,6 +1211,33 @@ export function useBildirimleriOku() {
   });
 }
 
+export type BildirimTercihi = Sema<'CrmBildirimTercihi'>;
+export type BildirimTercihleri = Sema<'CrmBildirimTercihleri'>;
+
+/** Kullanıcının kendi bildirim tercihleri. Bütün yollar kapalı başlar. */
+export function useBildirimTercihleriSorgusu() {
+  return useQuery({
+    queryKey: sorguAnahtari.crmBildirimTercihleri(),
+    queryFn: async ({ signal }): Promise<BildirimTercihleri> => {
+      const { data } = await api.GET('/crm/bildirimler/tercihler', { signal });
+      return dolu(data);
+    },
+  });
+}
+
+export function useBildirimTercihleriKaydet() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (govde: Sema<'CrmBildirimTercihGuncelleme'>): Promise<BildirimTercihleri> => {
+      const { data } = await api.PUT('/crm/bildirimler/tercihler', { body: govde });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmBildirimTercihleri(), yeni),
+    // Kayıt başka sekmede değiştiyse güncel tercih yeniden okunur.
+    onError: () => istemci.invalidateQueries({ queryKey: sorguAnahtari.crmBildirimTercihleri() }),
+  });
+}
+
 export type Kullanici = Sema<'CrmKullanici'>;
 export type KullaniciListesi = Sema<'CrmKullaniciListesi'>;
 export type DenetimEylemi = Sema<'CrmDenetimEylemi'>;

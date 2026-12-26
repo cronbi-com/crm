@@ -1,0 +1,49 @@
+.liste {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Dar alanda tür üstte, iki kutu altta yan yana durur. Geniş alanda tek satırdır. */
+.satir {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b5);
+  padding-block: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+}
+
+.liste > li + li {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+
+.ad {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+/* İki sütun her satırda aynı yerdedir. Göz kutuları yukarıdan aşağı izler. */
+.yollar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-bosluk-b3);
+}
+
+.kutu {
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+@container (min-width: 44rem) {
+  .satir {
+    grid-template-columns: minmax(0, 28rem) 22rem;
+    align-items: center;
+  }
+}

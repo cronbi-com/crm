@@ -523,6 +523,7 @@ Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 | `SP Eposta Taslagi` | Kullanıcının bir kayda yazdığı e-postanın taslağı. Taslağı yalnız yazan kullanıcı görür. |
 | `SP Destek SLA` | Projenin önceliğe göre çözüm süresi. Her proje yalnız kendi kuralını okur. |
 | `SP CRM Bildirim` | Uygulama içi bildirim ve görev hatırlatması. |
+| `SP CRM Bildirim Tercihi` | Kullanıcının bir projede hangi bildirimi hangi yoldan aldığı. Bütün yollar kapalı başlar. |
 | `SP CRM Denetim` | CRM denetim kaydı: kim, ne zaman, ne yaptı. Yalnız eklenir. |
 | `SP CRM Ek` | Kayda eklenen dosyanın adı, türü ve ekleyeni. Baytlar Frappe'nin `File` kaydındadır. |
 | `SP CRM Ozel Alan` | Şirketin aday, fırsat, kurum ya da kişi formuna eklediği alanın tanımı. |
@@ -544,6 +545,7 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | Geri bildirim tablosu | Açılmadı | Geri bildirim `SP Denetim Kaydi` tablosuna eklenir. Bu tablo işi, kişiyi, zamanı ve veriyi zaten tutar. |
 | `SP Destek SLA` | Duruyor | Helpdesk'in süre kuralı bekleme süresini bitiş anına ekler. Sözleşme süreyi açılıştan sayar ve beklemeyi düşmez. `tradehub_core` tablosunda öncelik tektir ve tablo proje başına satır tutamaz. |
 | `SP CRM Bildirim` | Duruyor | Frappe CRM'in bildirim tablosunda türler sabittir ve hatırlatmanın tekrarını önleyen anahtar yoktur. |
+| `SP CRM Bildirim Tercihi` | Eklendi | Frappe'nin bildirim ayarı tür başına iki yolu ve projeyi tutamaz. |
 | `SP CRM Ozel Alan` | Duruyor | Frappe'nin seçim alanı kod ile adı ayırmaz. Sözleşme adı değişen seçeneğin kodunu korur ve aynı adı dört formda ayrı ayrı kullanır. |
 | `SP CRM Hareket` | Duruyor | Frappe CRM yalnız aşama değişikliğini kaydeder. Bu tablo görüşmeyi, notu, dosyayı ve işi yapan kişiyi de kaydeder. |
 | `SP CRM Denetim` | Duruyor | Frappe'nin sürüm kaydı yalnız alan değişikliğini tutar. Dışa aktarma ve e-posta gönderme gibi işleri tutmaz. |
@@ -639,6 +641,7 @@ Bir sitede birden çok proje olabilir. Örneğin `istoc` ve `segika`. Bir projen
 - Alan boşsa proje sırayla şuradan bulunur: bağlı kayıt, sorumlu, müşterinin adresi ve varsayılan proje.
 - Müşterinin adresi iki projede de kayıtlıysa adres talebin projesini göstermez.
 - Teklif, dosya, görev, not ve geçmiş bağlı kaydın projesindedir. Bildirim yalnız alıcısına görünür.
+- Bildirim tercihi kullanıcıya ve projeye aittir. Kullanıcı başka projeye geçerse yollar kapalı başlar.
 - Hakediş kayıtları `proje` alanıyla ayrılır. Denetim kaydı da `proje` alanıyla ayrılır.
 - Öteki projenin kaydı 404 `kayit-yok` döner. Testler `crm/test_proje_yalitimi.py` dosyasındadır.
 
@@ -1453,7 +1456,7 @@ Destek taleplerinin sınırları şunlardır:
 - Helpdesk'in kendi süre kuralı (`HD Service Level Agreement`) çalışmaya devam eder. Bu uçlar o kuralı okumaz.
 - Olay satırını yalnız bu uçlar yazar. Helpdesk ekranından yapılan durum değişikliği akışa olay olarak girmez.
 - Helpdesk ekranında birleştirilen talep listede görünmez.
-- Atama `ToDo` kaydıyla yapılır. Atanan kişiye e-posta bildirimi gitmez.
+- Atama `ToDo` kaydıyla yapılır. Atanan kişiye e-posta yalnız kendisi istediyse gider.
 - Kullanıcı başka bir rol sayesinde "Agent" olsa da bu uçlar aynı görme kuralını uygular.
 - Ortak, bağı olmayan talebi müşterinin adresiyle görür. Adresi kendi adayına yazan ortak da o talebi görür.
 - Bir istek en çok 5.000 talep okur. Sınır aşılırsa en yeni talepler okunur.
@@ -1478,6 +1481,7 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | Uçlar | Dosya | Özet |
 |---|---|---|
 | `/crm/bildirimler` | `crm/bildirim.py` | Kullanıcı yalnız kendi bildirimini görür. Günü gelen görev hatırlatılır. |
+| `GET`, `PUT /crm/bildirimler/tercihler` | `crm/bildirim_tercihi.py` | Kullanıcı kendi e-posta ve anlık bildirim yollarını açar ve kapatır. |
 | `/crm/ekler` | `crm/ekler.py` | Dosya en çok 10 MB olur. Yalnız izinli uzantılar kabul edilir. |
 | `/crm/ozel-alanlar` | `crm/ozel_alan.py` | İşletme sahibi aday, fırsat, kurum ya da kişi formuna alan ekler, düzenler, kapatır ve açar. |
 | `PATCH /crm/kurumlar/{kod}` ve `PATCH /crm/kisiler/{kod}` | `crm/kayitlar.py` | Kurumun ve kişinin bilgileri ile özel alanları düzenleme formuyla değişir. |
@@ -1501,6 +1505,20 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `POST /crm/telefon-takvimi/yenile` | `crm/takvim_aboneligi.py` | Yeni takvim adresi verir. Eski adres hemen çalışmaz olur. |
 | `GET /takvim-aboneligi/{belirtec}.ics` | `crm/takvim_aboneligi.py` | Takvim uygulaması görevleri oturum açmadan okur. Oturumsuz çalışan öteki uçlar teklif bağlantısı, randevu bağlantısı ve Microsoft bildirimidir. |
 | `POST /takvim/microsoft-bildirimi` | `crm/takvim_bildirimi.py` | Microsoft Takvim değişen etkinliği bu uca haber verir. Uç oturum istemez ve haberin sırrını denetler. |
+
+#### Bildirimin e-posta ve anlık bildirim yolları
+
+- Her bildirim uygulamada görünür. E-posta ve anlık bildirim ek yollardır ve kapalı başlar.
+- Tercihi yalnız `bildirim_tercihi.kanal_acik(kullanici, tur, kanal)` işlevi okur.
+- Dağıtımı yalnız `bildirim._kanallara_dagit` yapar. Bildirim tabloya yazılınca çalışır.
+- E-postayı `crm/bildirim_eposta.py` gönderir. Gönderen, projenin gönderen adresidir.
+- E-posta, istek kesinleşince başlayan arka plan işiyle kuyruğa girer. Zamanlanmış iş yoktur.
+- Bir istekte aynı kişiye yazılan bildirimler tek e-postada gider. E-postada en çok 20 bildirim yazar.
+- Aynı bildirim iki kez gitmez. Gönderim kaydının anahtarı `bildirim:<ilk bildirimin adı>` olur.
+- E-posta ayarı eksikse e-posta gitmez ve hata çıkmaz. Ekran bunu kullanıcıya söyler.
+- Anlık bildirimi `anlik_bildirim.sirala(bildirim_adi)` gönderir. İşlev yalnız yol açıksa çağrılır.
+- Yolun hatası kullanıcının işini durdurmaz. Hata Frappe'nin hata günlüğüne yazılır.
+- Hatırlatma, kullanıcı uygulamayı açınca ya da ona yeni bildirim yazılınca hazırlanır. Hatırlatmanın e-postası da o zaman gider.
 
 #### Denetim kaydının gün süzgeci ve kayıt bağlantısı
 

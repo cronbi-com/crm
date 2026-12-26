@@ -2724,6 +2724,70 @@ bildirimler_sayi:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+bildirimler_tercihler:
+  get:
+    operationId: crmBildirimTercihleriniGetir
+    tags:
+      - crm
+    summary: Kullanıcının bildirim tercihlerini getirir.
+    description: >-
+      Her bildirim türünde iki yol vardır: e-posta ve anlık bildirim. Bütün yollar kapalı başlar.
+      Kullanıcı yalnız kendi tercihini görür.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihleri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  put:
+    operationId: crmBildirimTercihleriniKaydet
+    tags:
+      - crm
+    summary: Kullanıcının bildirim tercihlerini kaydeder.
+    description: >-
+      İstekte olmayan tür değişmez. Sürüm eskiyse sunucu 409 döner. Tercih kullanıcının o projedeki
+      tercihidir. Bozuk istek 400 `tercih-gecersiz` alır.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihleri
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 bildirimler_okundu:
   post:
     operationId: crmBildirimleriOku

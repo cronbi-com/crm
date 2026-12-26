@@ -338,6 +338,8 @@ paths:
     $ref: ./paths/crm.yaml#/bildirimler_okundu
   /crm/bildirimler/sayi:
     $ref: ./paths/crm.yaml#/bildirimler_sayi
+  /crm/bildirimler/tercihler:
+    $ref: ./paths/crm.yaml#/bildirimler_tercihler
   /crm/bildirimler/{kod}:
     $ref: ./paths/crm.yaml#/bildirim
   /crm/kullanicilar:
@@ -1169,6 +1171,12 @@ components:
       $ref: ./schemas/crm.yaml#/CrmBildirimListesi
     CrmBildirimSayisi:
       $ref: ./schemas/crm.yaml#/CrmBildirimSayisi
+    CrmBildirimTercihi:
+      $ref: ./schemas/crm.yaml#/CrmBildirimTercihi
+    CrmBildirimTercihleri:
+      $ref: ./schemas/crm.yaml#/CrmBildirimTercihleri
+    CrmBildirimTercihGuncelleme:
+      $ref: ./schemas/crm.yaml#/CrmBildirimTercihGuncelleme
     CrmBildirimGuncelleme:
       $ref: ./schemas/crm.yaml#/CrmBildirimGuncelleme
     CrmKullaniciDurumu:

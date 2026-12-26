@@ -19,6 +19,7 @@ from sales_partner_core.crm import (
     arama,
     baglanti,
     bildirim,
+    bildirim_tercihi,
     denetim,
     destek,
     ekler,
@@ -475,6 +476,9 @@ YOLLAR = [
     # Bildirimler. Kullanıcı yalnız kendi bildirimini görür.
     ("GET", r"crm/bildirimler/sayi", uc(bildirim.bildirim_sayisi)),
     ("GET", r"crm/bildirimler", uc(bildirim.bildirim_listesi)),
+    # Kullanıcının kendi bildirim tercihleri. Yol, bildirim kodunun yolundan önce durur.
+    ("GET", r"crm/bildirimler/tercihler", uc(bildirim_tercihi.tercihleri_getir)),
+    ("PUT", r"crm/bildirimler/tercihler", uc(bildirim_tercihi.tercihleri_yaz, govdeli=True)),
     ("POST", r"crm/bildirimler/okundu", uc(bildirim.hepsini_okundu_yap)),
     ("PATCH", rf"crm/bildirimler/{KOD}", uc(bildirim.bildirim_guncelle, govdeli=True)),
     # Hesap bağlantıları: Gmail, Outlook, Google Takvim ve Microsoft Takvim. Kullanıcı yalnız kendi bağlantısını görür.

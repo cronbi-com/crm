@@ -386,6 +386,11 @@ def eposta_hesabi(ad: str | None, proje: str | None):
     return frappe.get_doc("Email Account", ad)
 
 
+def gonderim_hesabi_hazir(belge, proje: str | None) -> bool:
+    """E-posta gerçekten gönderilebilir mi? Ayarın dolu olması yetmez, kayıtlı hesabın gönderime açık olması da gerekir."""
+    return hazir_mi(belge) and (belge.gonderim_yolu == "mailgun-api" or bool(eposta_hesabi(belge.eposta_hesabi, proje)))
+
+
 def mailgun_adresi(belge, yol: str) -> str:
     """Mailgun adresini ayarlardan kurar. Taban adresi izinli listede değilse hata verir."""
     if belge.api_tabani not in MAILGUN_TABANLARI or not belge.alan_adi:

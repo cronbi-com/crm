@@ -162,6 +162,8 @@ export interface ProjeDeposu {
   ozelAlanlar: OzelAlanKaydi[];
   /** Kullanıcıların bildirimleri. Aynı kişi her projede yalnız o projenin bildirimini görür. */
   bildirimler: BildirimKaydi[];
+  /** Kullanıcının açtığı bildirim yolları: `atama:eposta`. Kaydı olmayan kullanıcının bütün yolları kapalıdır. */
+  bildirimTercihleri: Map<string, { surum: number; acik: Set<string> }>;
   /** Kullanıcıların e-posta ve takvim bağlantıları. Aynı kişi her projede ayrıca bağlanır. */
   baglantilar: BaglantiKaydi[];
   /** Telefon takvimi açık olan kullanıcı -> adresin sıra numarası. Yenileme numarayı artırır. */
@@ -261,6 +263,7 @@ function projeDeposuKur(proje: Proje): ProjeDeposu {
       secenekler: a.secenekler.map((s) => ({ ...s })),
     })),
     bildirimler: PROJE_BILDIRIMLERI[proje].map((x) => ({ ...x })),
+    bildirimTercihleri: new Map(),
     baglantilar: PROJE_BAGLANTILARI[proje].map((x) => ({ ...x })),
     telefonTakvimleri: new Map(),
     bekleyenBaglantilar: new Set(),

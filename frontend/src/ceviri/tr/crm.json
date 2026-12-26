@@ -1269,7 +1269,6 @@
     }
   },
   "bildirim": {
-    "aciklama": "Bildirimler yalnız bu ekranda görünür. E-posta ya da telefon bildirimi gitmez.",
     "okunmamisBasligi": "Okunmamış bildirimler",
     "okunmusBasligi": "Okunmuş bildirimler",
     "tumunuOku": "Hepsini okundu yapın",
@@ -1286,6 +1285,23 @@
       "dosya": "Dosya",
       "talep": "Destek",
       "musteriYaniti": "Müşteri yanıtı"
+    },
+    "tercih": {
+      "baslik": "Bildirimler başka nereden gelsin?",
+      "liste": "Bildirim türleri",
+      "aciklama": "Her bildirim bu sayfada görünür. Aynı bildirimi e-postayla ya da anlık bildirimle de alabilirsiniz.",
+      "eposta": "E-posta",
+      "anlik": "Anlık bildirim",
+      "kaydet": "Tercihleri kaydedin",
+      "kaydedildi": "Bildirim tercihlerinizi kaydettiniz.",
+      "ne": {
+        "hatirlatma": "Görevinizin günü gelince. Hatırlatma, siz uygulamayı açınca hazırlanır.",
+        "atama": "Size bir kayıt verilince ya da randevu değişince.",
+        "teklif": "Teklifiniz kabul ya da reddedilince.",
+        "dosya": "Kaydınıza başkası dosya ekleyince.",
+        "talep": "Size destek talebi verilince.",
+        "musteriYaniti": "Müşteri size yanıt yazınca."
+      }
     }
   },
   "kullanici": {

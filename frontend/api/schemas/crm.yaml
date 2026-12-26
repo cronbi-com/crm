@@ -3518,6 +3518,69 @@ CrmBildirimSayisi:
     cumle:
       type: string
       description: Okunmamış bildirim sayısını söyleyen cümle.
+CrmBildirimTercihi:
+  type: object
+  description: Bir bildirim türünün iki yolu. İki yol birbirinden ayrı açılır.
+  required:
+    - tur
+    - eposta
+    - anlik
+  properties:
+    tur:
+      type: string
+      description: Bildirimin türü. Değerler `CrmBildirim` şemasındaki türlerdir.
+      enum:
+        - hatirlatma
+        - atama
+        - teklif
+        - dosya
+        - talep
+        - musteri-yaniti
+    eposta:
+      type: boolean
+      description: Bu bildirim e-postayla da gider mi?
+    anlik:
+      type: boolean
+      description: Bu bildirim anlık bildirimle de gider mi?
+CrmBildirimTercihleri:
+  type: object
+  description: Kullanıcının bildirim tercihleri. Her tür bir kez yer alır.
+  required:
+    - turler
+    - eposta_hazir
+    - eposta_cumlesi
+    - surum
+  properties:
+    turler:
+      type: array
+      description: Bildirim türleri ve açık yolları.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihi
+    eposta_hazir:
+      type: boolean
+      description: Projenin e-posta ayarı gönderime hazır mı?
+    eposta_cumlesi:
+      type: string
+      description: E-postanın gideceği adresi ya da neden gitmediğini söyleyen cümle.
+    surum:
+      type: string
+      description: Tercihin sürümü. Kaydederken bu değeri geri gönderin. Tercih yoksa `0` gelir.
+CrmBildirimTercihGuncelleme:
+  type: object
+  description: Değişen bildirim tercihleri. İstekte olmayan tür değişmez.
+  required:
+    - turler
+    - surum
+  properties:
+    turler:
+      type: array
+      description: Yeni tercihler. Bir tür en çok bir kez yazılır.
+      minItems: 1
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmBildirimTercihi
+    surum:
+      type: string
+      description: Okunan tercihin sürümü.
 CrmBildirimGuncelleme:
   type: object
   description: Bildirimin yeni okunma durumu.

@@ -93,6 +93,7 @@ export const sorguAnahtari = {
   /** Oturumsuz açılan teklif. CRM önekini taşımaz, çünkü oturumdaki yazma işlemleriyle yenilenmez. */
   acikTeklif: (belirtec: string) => ['acik-teklif', belirtec] as const,
   crmBildirimler: () => ['crm', 'bildirimler'] as const,
+  crmBildirimTercihleri: () => ['crm', 'bildirim-tercihleri'] as const,
   /** Menüdeki okunmamış bildirim sayısı. CRM yazmaları bu anahtarı da yeniler. */
   crmBildirimSayisi: () => ['crm', 'bildirim-sayisi'] as const,
   /** Kullanıcının CRM izinleri. Oturum değişince yeniden okunur. */

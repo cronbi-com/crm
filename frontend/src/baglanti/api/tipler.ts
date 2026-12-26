@@ -2651,6 +2651,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/bildirimler/tercihler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının bildirim tercihlerini getirir.
+     * @description Her bildirim türünde iki yol vardır: e-posta ve anlık bildirim. Bütün yollar kapalı başlar. Kullanıcı yalnız kendi tercihini görür.
+     */
+    get: operations['crmBildirimTercihleriniGetir'];
+    /**
+     * Kullanıcının bildirim tercihlerini kaydeder.
+     * @description İstekte olmayan tür değişmez. Sürüm eskiyse sunucu 409 döner. Tercih kullanıcının o projedeki tercihidir. Bozuk istek 400 `tercih-gecersiz` alır.
+     */
+    put: operations['crmBildirimTercihleriniKaydet'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/bildirimler/{kod}': {
     parameters: {
       query?: never;
@@ -7751,6 +7775,36 @@ export interface components {
       okunmamis_sayisi: number;
       /** @description Okunmamış bildirim sayısını söyleyen cümle. */
       cumle: string;
+    };
+    /** @description Bir bildirim türünün iki yolu. İki yol birbirinden ayrı açılır. */
+    CrmBildirimTercihi: {
+      /**
+       * @description Bildirimin türü. Değerler `CrmBildirim` şemasındaki türlerdir.
+       * @enum {string}
+       */
+      tur: 'hatirlatma' | 'atama' | 'teklif' | 'dosya' | 'talep' | 'musteri-yaniti';
+      /** @description Bu bildirim e-postayla da gider mi? */
+      eposta: boolean;
+      /** @description Bu bildirim anlık bildirimle de gider mi? */
+      anlik: boolean;
+    };
+    /** @description Kullanıcının bildirim tercihleri. Her tür bir kez yer alır. */
+    CrmBildirimTercihleri: {
+      /** @description Bildirim türleri ve açık yolları. */
+      turler: components['schemas']['CrmBildirimTercihi'][];
+      /** @description Projenin e-posta ayarı gönderime hazır mı? */
+      eposta_hazir: boolean;
+      /** @description E-postanın gideceği adresi ya da neden gitmediğini söyleyen cümle. */
+      eposta_cumlesi: string;
+      /** @description Tercihin sürümü. Kaydederken bu değeri geri gönderin. Tercih yoksa `0` gelir. */
+      surum: string;
+    };
+    /** @description Değişen bildirim tercihleri. İstekte olmayan tür değişmez. */
+    CrmBildirimTercihGuncelleme: {
+      /** @description Yeni tercihler. Bir tür en çok bir kez yazılır. */
+      turler: components['schemas']['CrmBildirimTercihi'][];
+      /** @description Okunan tercihin sürümü. */
+      surum: string;
     };
     /** @description Bildirimin yeni okunma durumu. */
     CrmBildirimGuncelleme: {
@@ -13792,6 +13846,61 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmBildirimTercihleriniGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBildirimTercihleri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmBildirimTercihleriniKaydet: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmBildirimTercihGuncelleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBildirimTercihleri'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmBildirimGuncelle: {
