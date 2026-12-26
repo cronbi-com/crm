@@ -693,6 +693,23 @@ def liste_ozeti_getir(
     return {"liste": liste, **ozet}
 
 
+def secilen_kodlar(b: Baglam, liste: str, durum=None, adim=None, ara=None, kosul=None) -> list[str]:
+    """Listede görünen bütün kayıtların kodları. Toplu işlem "filtreye uyan hepsi" seçiminde bunu kullanır.
+
+    Aday listesinde yalnız dizin okunur. Böylece on binlerce adayda da bir liste isteği kadar sürer.
+    """
+    if liste == "firsat":
+        return [f["kod"] for f in _suzulmus(b, liste, _listedeki_satirlar(b, Depo(b), liste, None, ara, None, None), kosul, None)]
+    if (durum is not None and durum not in ADAY_DURUM_ADLARI) or (adim is not None and adim not in durum_gruplari.adlar(b.proje, "adim")):
+        raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
+    d, s = _sorgular(b, "CRM Lead")
+    suzgec = liste_alanlari.suzgec_oku(d, "aday", kosul, None)
+    dizin = aday_suzgec_dizini(d, s) if suzgec else aday_dizini(d, s)
+    secili = [a for a in dizin if (durum is None or a["durum"] == durum) and (adim is None or a["adim"] == adim)]
+    bulunan = dizinde_ara(s, "aday", secili, sayfalama.arama_oku(ara))
+    return [a["kod"] for a in (suzgec.uygula(bulunan) if suzgec else bulunan)]
+
+
 def suzulen_kodlar(b: Baglam, liste: str, kosul, sirala=None) -> list[str] | None:
     """Filtreye uyan kayıtların kodları, istenen sırayla. Filtre ve sıralama yoksa `None` döner."""
     d = Depo(b)

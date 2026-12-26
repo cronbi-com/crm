@@ -255,6 +255,9 @@ def durum_yaz(b: Baglam, kod: str, govde, musteri_randevusu: str | None = None) 
         denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı aday kendi bağlantısından randevu aldı.", a)
     else:
         denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı adayın {grup['ad']} durumunu “{durum['ad']}” yaptı.", a)
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {}
     d = Depo(b)
     return kayitlar.aday_ayrintisi(d, kayitlar.bul_ya_da_404(d, "aday", kod))
 

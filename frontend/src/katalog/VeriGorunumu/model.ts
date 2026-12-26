@@ -32,12 +32,28 @@ export interface VeriSutunu<T> {
   birincil?: boolean;
 }
 
+/** Satırların seçimi. Seçimi liste sahibi tutar. Tablo ve satır listesi yalnız kutuları çizer. */
+export interface VeriSecimi<T> {
+  seciliMi: (satir: T) => boolean;
+  /** Satırın kutusunun adı. Ekran okuyucu okur. */
+  etiket: (satir: T) => string;
+  degistir: (satir: T, secili: boolean) => void;
+  /** Ekrandaki bütün satırları seçen kutu. Masaüstünde tablonun başlığındadır. */
+  hepsi: {
+    etiket: string;
+    durum: 'yok' | 'bazi' | 'hepsi';
+    degistir: (secili: boolean) => void;
+  };
+}
+
 /** Satır listesi ve tablo aynı modeli kullanır. */
 export interface VeriModeli<T> {
   sutunlar: VeriSutunu<T>[];
   satirlar: T[];
   satirAnahtari: (satir: T) => string;
   satirBaglantisi?: (satir: T) => string;
+  /** Verilirse her satırın başında bir seçim kutusu durur. */
+  secim?: VeriSecimi<T>;
 }
 
 /** Her satır ayrı bir kayıttır. Satırın varsayılan AI eylemleri üçlü çubuktur. */

@@ -1814,6 +1814,80 @@
     "yenilendi": "Yeni adresiniz hazır. Eski adres artık çalışmaz.",
     "kapandi": "Telefon takvimini kapattınız."
   },
+  "kayitliGorunum": {
+    "dugme": "Görünümü kaydedin",
+    "serit": "Kayıtlı görünümler",
+    "hepsi": "Tümü",
+    "ekipli": "Ekibe açık",
+    "duzenle": "Görünümü düzenleyin: {{ad}}",
+    "degisikligiKaydet": "Değişikliği kaydedin",
+    "yeniBaslik": "Görünümü kaydedin",
+    "duzenleBaslik": "Görünümü düzenleyin",
+    "aciklama": "Filtre, arama, sıra, sütun ve görünüm bu adla saklanır.",
+    "ad": "Görünümün adı",
+    "ekip": "Ekipteki herkes bu görünümü kullansın",
+    "kaydet": "Kaydedin",
+    "sil": "Görünümü silin",
+    "silOnay": "Evet, görünümü silin",
+    "silAciklama": "Yalnız görünüm silinir. Kayıtlarınız silinmez.",
+    "ekipSilAciklama": "Görünüm ekipteki herkes için silinir. Kayıtlar silinmez."
+  },
+  "topluIslem": {
+    "sec": "Kayıt seçin",
+    "secimiBitir": "Seçimi bitirin",
+    "kutu": "Seçin: {{ad}}",
+    "ekrandakiler": "Ekrandaki kayıtları seçin",
+    "cubuk": "Seçilen kayıtlar",
+    "secildi": {
+      "aday": "{{sayi}} aday seçtiniz.",
+      "firsat": "{{sayi}} fırsat seçtiniz."
+    },
+    "secinCumlesi": "Kayıtların yanındaki kutuları işaretleyin.",
+    "sinir": "Tek tek en çok {{sayi}} kayıt seçebilirsiniz.",
+    "hepsiniSec": {
+      "aday": "Listedeki {{sayi}} adayın hepsini seçin",
+      "firsat": "Listedeki {{sayi}} fırsatın hepsini seçin"
+    },
+    "birak": "Seçimi bırakın",
+    "devret": "Devredin",
+    "durum": "Durum seçin",
+    "asama": "Aşama seçin",
+    "temsilci": "Yeni temsilci",
+    "grup": "Durum grubu",
+    "yeniDurum": "Yeni durum",
+    "yeniAsama": "Yeni aşama",
+    "kayipNedeni": "Kayıp nedeni",
+    "devretBaslik": "Adayları devredin",
+    "durumBaslik": "Adayların durumunu değiştirin",
+    "asamaBaslik": "Fırsatların aşamasını değiştirin",
+    "vazgec": "Vazgeçin",
+    "onay": {
+      "aday": "Bu işlem {{sayi}} adayı değiştirir. İşlem tek düğmeyle geri alınmaz.",
+      "firsat": "Bu işlem {{sayi}} fırsatı değiştirir. İşlem tek düğmeyle geri alınmaz."
+    },
+    "arkaPlan": "İş arka planda sürer. Bu sayfadan ayrılabilirsiniz.",
+    "randevu": "Randevuyu her müşteriye ayrı verin. O durum bu listede yoktur.",
+    "uygula": {
+      "devret": "{{sayi}} adayı devredin",
+      "durum": "{{sayi}} adayın durumunu değiştirin",
+      "asama": "{{sayi}} fırsatın aşamasını değiştirin"
+    },
+    "sonuc": {
+      "bolge": "Toplu işlemin sonucu",
+      "suruyor": "Toplu işlem sürüyor. {{toplam}} kayıttan {{islenen}} tanesi tamam.",
+      "yarim": "Toplu işlem yarıda kaldı. {{toplam}} kayıttan {{islenen}} tanesi tamam.",
+      "yarimSonra": "Kalan kayıtları seçin ve işlemi yeniden başlatın.",
+      "devret": "{{sayi}} adayı devrettiniz. Yeni temsilci: {{hedef}}.",
+      "durum": "{{sayi}} adayın durumunu değiştirdiniz. Yeni durum: {{hedef}}.",
+      "asama": "{{sayi}} fırsatın aşamasını değiştirdiniz. Yeni aşama: {{hedef}}.",
+      "degismedi": "{{sayi}} kayıt değişmedi.",
+      "neden": "{{sayi}} kayıt: {{neden}}",
+      "goster": "Değişmeyen kayıtları gösterin",
+      "gizle": "Değişmeyen kayıtları gizleyin",
+      "ilk": "İlk {{sayi}} kayıt görünür.",
+      "kapat": "Sonucu kapatın"
+    }
+  },
   "filtre": {
     "dugme": "Filtre",
     "dugmeEtkin": "Filtre, {{sayi}} koşul etkin",

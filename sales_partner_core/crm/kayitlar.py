@@ -1008,6 +1008,9 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
         from sales_partner_core.crm import bildirim
 
         bildirim.bildirim_ekle(b, yeni_sahip, "atama", f"{b.ad} “{a['ad']}” adlı adayı size atadı.", "aday", a["kod"])
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {}
     d = Depo(b)
     return aday_ayrintisi(d, bul_ya_da_404(d, "aday", kod))
 
@@ -1383,6 +1386,9 @@ def firsat_guncelle(b: Baglam, kod: str, govde) -> dict:
         denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatı “{asama['ad']}” aşamasına taşıdı.", f)
     if alanlar:
         denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatın bilgilerini değiştirdi.", f)
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {}
     d = Depo(b)
     return firsat_ayrintisi(d, bul_ya_da_404(d, "firsat", kod))
 

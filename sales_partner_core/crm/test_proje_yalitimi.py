@@ -55,6 +55,8 @@ CRM_OKUMA_UCLARI = (
     ("crm/ara", {"q": "segika"}),
     ("crm/ara", {"q": GIZLI, "tur": "kurum", "sayfa": "1"}),
     ("crm/son-bakilanlar", None),
+    ("crm/toplu-islemler", None),
+    ("crm/kayitli-gorunumler", {"liste": "aday"}),
     ("crm/disa-aktar", {"tur": "aday"}),
     ("crm/disa-aktar", {"tur": "firsat"}),
     ("crm/disa-aktar", {"tur": "kisi"}),

@@ -2119,6 +2119,118 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/toplu-islemler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kullanıcının kapatmadığı toplu işlemler.
+     * @description Yalnız kullanıcının kendi işlemleri gelir. Kullanıcı sayfadan ayrılsa da sonucu burada görür.
+     */
+    get: operations['crmTopluIslemler'];
+    put?: never;
+    /**
+     * Seçilen kayıtlarda aynı işi yapar.
+     * @description Yetki, sürüm denetimi, geçmiş ve denetim kaydı tekil işlemle aynıdır. `kayitlar` en çok 100 kayıt taşır ve iş hemen biter. `suzgec` listeye uyan bütün kayıtları seçer. 100 kayıttan çoksa iş arka planda sürer ve durum `sirada` olur. Listedeki sayı `beklenen_sayi` değerinden farklıysa yanıt 409 `secim-degisti` olur. Kullanıcının süren bir işi varsa yanıt 409 `is-suruyor` olur.
+     */
+    post: operations['crmTopluIslemBaslat'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/toplu-islemler/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Bir toplu işlemin ilerlemesi ve sonucu.
+     * @description Ekran iş sürerken bu ucu yeniden okur. Başka kullanıcının işlemi 404 verir.
+     */
+    get: operations['crmTopluIslem'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/toplu-islemler/{kod}/kapat': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Biten işlemin sonucunu ekrandan kaldırır.
+     * @description Kayıtlar değişmez. Süren işlem kapanmaz, yanıt 409 `is-suruyor` olur.
+     */
+    post: operations['crmTopluIslemKapat'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/kayitli-gorunumler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Listenin adıyla saklanan görünümleri.
+     * @description Kullanıcının kendi görünümleri ve projesinin ekibe açık görünümleri gelir.
+     */
+    get: operations['crmKayitliGorunumler'];
+    put?: never;
+    /**
+     * Listenin o anki ayarını adıyla saklar.
+     * @description Görünüm kayıt taşımaz. Yalnız filtre, sıra, sütun ve görünüm seçimini taşır. Ekibe açma izni yalnız işletme sahibinde ve operasyondadır. Bir kullanıcı bir listede en çok 20 görünüm saklar.
+     */
+    post: operations['crmKayitliGorunumEkle'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/kayitli-gorunumler/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Kayıtlı görünümü siler.
+     * @description Yalnız görünüm silinir. CRM kayıtları değişmez.
+     */
+    delete: operations['crmKayitliGorunumSil'];
+    options?: never;
+    head?: never;
+    /**
+     * Kayıtlı görünümün adını, ayarını ya da paylaşımını değiştirir.
+     * @description Kişisel görünümü sahibi, ekibe açık görünümü işletme sahibi ve operasyon değiştirir. Sürüm eskiyse yanıt 409 `surum-eski` olur.
+     */
+    patch: operations['crmKayitliGorunumGuncelle'];
+    trace?: never;
+  };
   '/crm/son-bakilanlar': {
     parameters: {
       query?: never;
@@ -7308,6 +7420,155 @@ export interface components {
       tur: components['schemas']['CrmAramaTuru'];
       /** @description Aramaya uyan kayıtların sayısı. */
       sayi: number;
+    };
+    /** @description Birden çok kayıtta yapılacak iş. İstek ya `kayitlar` ya da `suzgec` taşır. `suzgec` ile `beklenen_sayi` birlikte gelir. */
+    CrmTopluIslemIstegi: {
+      /**
+       * @description Seçilen kayıtların türü.
+       * @enum {string}
+       */
+      kayit_turu: 'aday' | 'firsat';
+      islem: components['schemas']['CrmTopluIslemAdi'];
+      /** @description İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı ister. */
+      degerler: {
+        /** @description Yeni sorumlunun kodu. Yalnız yönetim ekibi gönderir. */
+        sahip_kodu?: string;
+        grup?: components['schemas']['CrmDurumGrubuKodu'];
+        /** @description Gruptaki durumun kodu. Randevu durumu topluca seçilmez. */
+        durum?: string;
+        cevaplar?: components['schemas']['CrmDurumCevaplari'];
+        asama?: components['schemas']['CrmAsamaKodu'];
+        kayip_nedeni?: components['schemas']['CrmKayipNedeniKodu'];
+      };
+      /** @description Kullanıcının işaretlediği kayıtlar. */
+      kayitlar?: {
+        /** @description Kaydın kodu. */
+        kod: string;
+        surum: components['schemas']['CrmSurum'];
+      }[];
+      /** @description Listenin süzgeci. Boş nesne listedeki bütün kayıtları seçer. */
+      suzgec?: {
+        /** @description Adayın genel durumu. */
+        durum?: string;
+        /** @description Adayın yoldaki adımı. */
+        adim?: string;
+        /** @description Arama kutusundaki metin. */
+        ara?: string;
+        /** @description Koşullu filtre. Biçimi liste isteğindeki `kosul` ile aynıdır. */
+        kosul?: string;
+      };
+      /** @description Kullanıcının listede gördüğü kayıt sayısı. */
+      beklenen_sayi?: number;
+    };
+    /**
+     * @description Toplu iş. `devret` adayın sorumlusunu, `durum` adayın durumunu, `asama` fırsatın aşamasını değiştirir.
+     * @enum {string}
+     */
+    CrmTopluIslemAdi: 'devret' | 'durum' | 'asama';
+    /** @description Toplu işlemin ilerlemesi ve kayıt başına sonucu. */
+    CrmTopluIslem: {
+      /** @description İşlemin kodu. */
+      kod: string;
+      /**
+       * @description Kayıtların türü.
+       * @enum {string}
+       */
+      kayit_turu: 'aday' | 'firsat';
+      islem: components['schemas']['CrmTopluIslemAdi'];
+      /** @description Yeni sorumlunun, durumun ya da aşamanın adı. */
+      hedef: string;
+      /**
+       * @description `yarim` işin yarıda kaldığını söyler. O ana kadar değişen kayıtlar değişmiş kalır.
+       * @enum {string}
+       */
+      durum: 'sirada' | 'suruyor' | 'bitti' | 'yarim';
+      /** @description Seçilen kayıt sayısı. */
+      toplam: number;
+      /** @description Şimdiye kadar işlenen kayıt sayısı. */
+      islenen: number;
+      /** @description Değişen kayıt sayısı. */
+      yapilan: number;
+      /** @description Değişmeyen kayıt sayısı. */
+      degismeyen: number;
+      /** @description Kayıtların neden değişmediği ve her nedenin sayısı. */
+      nedenler: {
+        /** @description Nedenin cümlesi. */
+        neden: string;
+        /** @description Bu nedenle değişmeyen kayıt sayısı. */
+        sayi: number;
+      }[];
+      /** @description Değişmeyen kayıtlar. En çok ilk 100 kayıt gelir. */
+      degismeyenler: {
+        /** @description Kaydın kodu. */
+        kod: string;
+        /** @description Kaydın adı. Kullanıcı kaydı göremiyorsa boştur. */
+        ad: string | null;
+        /** @description Kaydın neden değişmediği. */
+        neden: string;
+      }[];
+    };
+    /** @description Kullanıcının kapatmadığı toplu işlemler. */
+    CrmTopluIslemler: {
+      /** @description En yeni işlem en üsttedir. */
+      islemler: components['schemas']['CrmTopluIslem'][];
+    };
+    /** @description Listenin saklanan ayarı. Boş alan listenin varsayılanıdır. */
+    CrmGorunumAyari: {
+      /** @description Arama kutusundaki metin. */
+      ara?: string;
+      /** @description Adayın yoldaki adımı. */
+      adim?: string;
+      /** @description Görev listesinin durum seçimi. */
+      durum?: string;
+      /** @description Koşullu filtre. */
+      kosul?: string;
+      /** @description Sıralama. */
+      sirala?: string;
+      /** @description Seçili görünümün kodu. */
+      gorunum?: string;
+      /** @description Tablodaki sütunların alan kodları, sırasıyla. */
+      sutunlar?: string[];
+    };
+    /** @description Adıyla saklanan liste görünümü. */
+    CrmKayitliGorunum: {
+      /** @description Görünümün kodu. */
+      kod: string;
+      /** @description Görünümün adı. */
+      ad: string;
+      /** @description Görünümü projedeki herkes kullanıyorsa doğrudur. */
+      ekip: boolean;
+      /** @description Kullanıcı görünümü değiştirebiliyor ve silebiliyorsa doğrudur. */
+      degistirebilir: boolean;
+      ayar: components['schemas']['CrmGorunumAyari'];
+      surum: components['schemas']['CrmSurum'];
+    };
+    /** @description Bir listenin kayıtlı görünümleri. */
+    CrmKayitliGorunumler: {
+      liste: components['schemas']['CrmListeAdi'];
+      /** @description Önce ekibin, sonra kullanıcının görünümleri gelir. */
+      gorunumler: components['schemas']['CrmKayitliGorunum'][];
+      /** @description Kullanıcı görünümü ekibe açabiliyorsa doğrudur. */
+      paylasabilir: boolean;
+      /** @description Yazma isteğinden sonra eklenen ya da değişen görünümün kodu. */
+      kod?: string;
+    };
+    /** @description Saklanacak görünüm. */
+    CrmKayitliGorunumIstegi: {
+      liste: components['schemas']['CrmListeAdi'];
+      /** @description Görünümün adı. */
+      ad: string;
+      /** @description Doğruysa görünümü projedeki herkes kullanır. */
+      ekip?: boolean;
+      ayar: components['schemas']['CrmGorunumAyari'];
+    };
+    /** @description Görünümün değişen alanları. En az bir alan gelir. */
+    CrmKayitliGorunumDegisikligi: {
+      /** @description Görünümün yeni adı. */
+      ad?: string;
+      /** @description Görünümün paylaşımı. */
+      ekip?: boolean;
+      ayar?: components['schemas']['CrmGorunumAyari'];
+      surum: components['schemas']['CrmSurum'];
     };
     /** @description Kullanıcının son açtığı kayıtlar. */
     CrmSonBakilanlar: {
@@ -12804,6 +13065,233 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTopluIslemler: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTopluIslemler'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTopluIslemBaslat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmTopluIslemIstegi'];
+      };
+    };
+    responses: {
+      /** @description İşlemin sonucu ya da ilerlemesi. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTopluIslem'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmTopluIslem: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description İşlemin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTopluIslem'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmTopluIslemKapat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description İşlemin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Kalan işlemler. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTopluIslemler'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmKayitliGorunumler: {
+    parameters: {
+      query: {
+        /** @description Görünümleri istenen liste. */
+        liste: components['schemas']['CrmListeAdi'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKayitliGorunumler'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmKayitliGorunumEkle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmKayitliGorunumIstegi'];
+      };
+    };
+    responses: {
+      /** @description Görünümlerin yeni hâli. */
+      201: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKayitliGorunumler'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmKayitliGorunumSil: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Görünümün kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Görünümlerin yeni hâli. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKayitliGorunumler'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmKayitliGorunumGuncelle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Görünümün kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmKayitliGorunumDegisikligi'];
+      };
+    };
+    responses: {
+      /** @description Görünümlerin yeni hâli. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmKayitliGorunumler'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmSonBakilanlar: {

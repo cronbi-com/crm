@@ -210,9 +210,13 @@
   max-inline-size: 100%;
   color: var(--sp-renk-baglanti);
   font-size: var(--sp-yazi-govde);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.disDeger {
   text-decoration: underline;
   text-underline-offset: 0.2em;
-  overflow-wrap: anywhere;
 }
 
 /* Durum yazısı nötr bir rozet olur. Anlamı yazıdan gelir. */
@@ -232,4 +236,29 @@
 .liste[data-yuzey='yok'] .baglanti {
   padding-inline: 0;
   border-radius: 0;
+}
+
+/* Seçim kutusu bağlantının dışında, solundadır. Kutuya basmak satırın sayfasını açmaz. */
+.satir[data-secimli] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.satir[data-secimli] > .baglanti,
+.satir[data-secimli] > .govde {
+  padding-inline-start: 0;
+}
+
+.satir[data-secimli] > .disBaglantilar {
+  grid-column: 2 / -1;
+  padding-inline-start: 0;
+}
+
+.kutu.kutu {
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  margin-block-start: var(--sp-bosluk-b1);
 }

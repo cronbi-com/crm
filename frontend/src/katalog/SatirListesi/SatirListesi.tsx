@@ -1,5 +1,5 @@
 import { RightOutlined } from '@ant-design/icons';
-import { Flex } from 'antd';
+import { Checkbox, Flex } from 'antd';
 import { birincilSutun } from '@/katalog/VeriGorunumu/model';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import type { SatirAi, VeriModeli } from '@/katalog/VeriGorunumu/model';
@@ -97,9 +97,18 @@ export function SatirListesi<T>({
             // Tablo satırındaki `data-row-key` gibi: satır kendi anahtarıyla bulunur.
             data-satir={model.satirAnahtari(satir)}
             data-ai-dugmeli={dugme ? '' : undefined}
+            data-secimli={model.secim ? '' : undefined}
             // Düğme varsa klavye düğmeye gelir. Satırın kendisi ayrıca odak almaz.
             {...aiOznitelikleri('satir-listesi-satiri', baglam, SATIR_AI_EYLEMLERI, !dugme)}
           >
+            {model.secim ? (
+              <Checkbox
+                className={stiller.kutu}
+                aria-label={model.secim.etiket(satir)}
+                checked={model.secim.seciliMi(satir)}
+                onChange={(olay) => model.secim?.degistir(satir, olay.target.checked)}
+              />
+            ) : null}
             {adres ? (
               <a href={adres} className={stiller.baglanti}>
                 {icerik}
@@ -112,7 +121,7 @@ export function SatirListesi<T>({
                 {disBaglantilar.map(({ sutun, hedef }) => (
                   <a key={sutun.anahtar} href={hedef} className={stiller.disBaglanti}>
                     <span className={stiller.etiket}>{sutun.baslik}</span>
-                    {sutun.deger(satir)}
+                    <span className={stiller.disDeger}>{sutun.deger(satir)}</span>
                   </a>
                 ))}
               </div>

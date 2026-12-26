@@ -15,11 +15,19 @@ import {
   type ListeSuzgeciSorgusu,
 } from '../../sorgular';
 import { filtreOku, gorunenSutunlar, kuralSayisi, siralaOku, siralaYaz, type Sira } from './kosul';
+import {
+  ayariOku,
+  ayniAyarMi,
+  useKayitliGorunumlerSorgusu,
+  type KayitliGorunum,
+} from './kayitliGorunum';
 import { sutunSeciminiOku, sutunSeciminiYaz } from './sutunSecimi';
 
-export type ListePencereAdi = 'filtre' | 'sirala' | 'sutunlar';
+export type ListePencereAdi =
+  'filtre' | 'sirala' | 'sutunlar' | 'gorunum-kaydet' | 'gorunum-duzenle';
 
 const BOS_ALANLAR: readonly ListeAlani[] = [];
+const BOS_GORUNUMLER: readonly KayitliGorunum[] = [];
 
 export function useListeDenetimi(
   liste: ListeAdi,
@@ -30,7 +38,17 @@ export function useListeDenetimi(
   const arama: Record<string, unknown> = useSearch({ strict: false });
   const gezin = useNavigate();
   const alanSorgusu = useListeAlanlariSorgusu(liste);
-  const [sutunSecimi, setSutunSecimi] = useState(() => sutunSeciminiOku(liste));
+  const [kendiSutunlarim, setKendiSutunlarim] = useState(() => sutunSeciminiOku(liste));
+  /** Kayıtlı görünüm açıkken değişen sütunlar. Kullanıcı görünümü kaydedene kadar geçicidir. */
+  const [gecici, setGecici] = useState<{ kod: string; secim: readonly string[] | null } | null>(
+    null,
+  );
+  const kayitliSorgu = useKayitliGorunumlerSorgusu(liste);
+  const kayitli = kayitliSorgu.data?.gorunumler ?? BOS_GORUNUMLER;
+  const acikGorunum = kayitli.find((g) => g.kod === arama.kayitli) ?? null;
+  const gorunumunSutunlari =
+    gecici && gecici.kod === acikGorunum?.kod ? gecici.secim : acikGorunum?.ayar.sutunlar;
+  const sutunSecimi = acikGorunum ? (gorunumunSutunlari ?? null) : kendiSutunlarim;
   const [pencere, setPencere] = useState<ListePencereAdi | null>(null);
   const alanlar = alanSorgusu.data?.alanlar ?? BOS_ALANLAR;
   const kosul = filtreOku(arama.filtre);
@@ -49,8 +67,35 @@ export function useListeDenetimi(
     void gezin({ to: adres, search });
   }
 
+  /** Listenin şimdiki hâli. Görünüm kaydedilirken bu ayar saklanır. */
+  const ayar = ayariOku(arama, sorgu, sutunSecimi);
+
   return {
     liste,
+    /** Adıyla saklanan görünümler. Seçili olanın kodu adrestedir. */
+    kayitli: {
+      gorunumler: kayitli,
+      paylasabilir: kayitliSorgu.data?.paylasabilir ?? false,
+      acik: acikGorunum,
+      ayar,
+      /** Açık görünüm açıldıktan sonra liste değişti mi? */
+      degisti: acikGorunum !== null && !ayniAyarMi(ayar, acikGorunum.ayar),
+      /** `null` listeyi ilk hâliyle açar. */
+      ac: (g: Pick<KayitliGorunum, 'kod' | 'ayar'> | null) => {
+        setGecici(null);
+        const { kosul: saklananKosul, ...kalan } = { ...g?.ayar };
+        // Sütunlar adrese yazılmaz. Açık görünümden okunur.
+        delete kalan.sutunlar;
+        void gezin({
+          to: adres,
+          search: {
+            ...kalan,
+            ...(saklananKosul ? { filtre: JSON.parse(saklananKosul) as unknown } : {}),
+            ...(g ? { kayitli: g.kod } : {}),
+          },
+        });
+      },
+    },
     baglam,
     alanlar,
     alanSorgusu,
@@ -70,8 +115,12 @@ export function useListeDenetimi(
     sutunSecildi: sutunSecimi !== null,
     /** `null` ilk sütunlara döner. */
     sutunlariYaz: (yeni: readonly string[] | null) => {
+      if (acikGorunum) {
+        setGecici({ kod: acikGorunum.kod, secim: yeni });
+        return;
+      }
       sutunSeciminiYaz(liste, yeni);
-      setSutunSecimi(yeni);
+      setKendiSutunlarim(yeni);
     },
     pencere,
     pencereAc: setPencere,

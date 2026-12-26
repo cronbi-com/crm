@@ -141,6 +141,22 @@ describe('Frappe getiricisi', () => {
     expect(yazilan).toEqual([]);
   });
 
+  it('kayıtlı görünümü yalnız bu tarayıcıda saklar, ekibe açtırmaz', async () => {
+    const iste = await kur();
+    const yol = '/crm/kayitli-gorunumler';
+    const govde = { liste: 'aday', ad: 'Fuar adayları', ayar: { ara: 'fuar' } };
+    expect((await iste('POST', yol, govde)).durum).toBe(201);
+    expect((await iste('POST', yol, { ...govde, ad: 'Ekip', ekip: true })).durum).toBe(403);
+    const yeniden = await kur();
+    expect((await yeniden('GET', `${yol}?liste=aday`)).govde).toMatchObject({
+      paylasabilir: false,
+      gorunumler: [{ ad: 'Fuar adayları', ekip: false }],
+    });
+    // Toplu işlemin Frappe CRM'de karşılığı yoktur. Uç kapalıdır.
+    expect((await iste('POST', '/crm/toplu-islemler', {})).durum).toBe(404);
+    expect(yazilan).toEqual([]);
+  });
+
   it('yeni kişiyi ve yeni kurumu Frappe CRM kaydı olarak açar', async () => {
     kayitlar['CRM Industry'] = [{ name: 'Mobilya' }];
     const iste = await kur();

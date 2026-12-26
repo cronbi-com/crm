@@ -17,9 +17,9 @@ import {
 } from '../sorgular';
 
 export type YolGrubu = 'arama' | 'ilgi' | 'tanisma' | 'abonelik';
-const YOL: readonly YolGrubu[] = ['arama', 'ilgi', 'tanisma', 'abonelik'];
+export const YOL: readonly YolGrubu[] = ['arama', 'ilgi', 'tanisma', 'abonelik'];
 
-const yolGrubuMu = (kod: string): kod is YolGrubu => YOL.some((g) => g === kod);
+export const yolGrubuMu = (kod: string): kod is YolGrubu => YOL.some((g) => g === kod);
 
 export function useDurumSecici(aday: Aday, personel: boolean) {
   const { t } = useTranslation();

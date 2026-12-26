@@ -55,6 +55,8 @@ export interface KayitKartiOzellikleri {
   seviye?: 3 | 4;
   /** Kart fareyle sürüklenebilir. Sürükleme olayını kartın listesi dinler. */
   suruklenir?: boolean;
+  /** Kartın başındaki seçim kutusu. Kartın bağlantısının üstünde durur. */
+  secim?: ReactNode;
   children: ReactNode;
 }
 
@@ -68,11 +70,13 @@ export function KayitKarti({
   kod,
   seviye = 3,
   suruklenir = false,
+  secim,
   children,
 }: KayitKartiOzellikleri) {
   const Baslik = seviye === 4 ? 'h4' : 'h3';
   return (
     <li className={stiller.kart} data-kod={kod} draggable={suruklenir || undefined}>
+      {secim}
       <div className={stiller.kartGovdesi}>
         <Baslik className={stiller.kartAdi}>
           <Link to={adres} className={stiller.kartBaglantisi}>

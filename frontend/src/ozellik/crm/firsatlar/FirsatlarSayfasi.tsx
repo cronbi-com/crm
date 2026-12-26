@@ -14,6 +14,8 @@ import stiller from '../ortak/crm.module.css';
 import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
 import { filtreUygulanirMi, ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
 import { listeyiKoru } from '../ortak/useGorunum';
+import { TopluAraclar, topluIsi } from '../ortak/toplu/TopluAraclar';
+import { useTopluSecim, type TopluSecim } from '../ortak/toplu/useTopluSecim';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
 import { TUTAR } from './FirsatPanosu';
@@ -35,12 +37,20 @@ const PivotGorunumu = lazy(() => import('./gorunumler/PivotGorunumu'));
 const TakvimGorunumu = lazy(() => import('./gorunumler/TakvimGorunumu'));
 const ZamanGorunumu = lazy(() => import('./gorunumler/ZamanGorunumu'));
 
-function Gorunumun({ gorunum, model }: { gorunum: Gorunum; model: FirsatPanosuModeli }) {
+function Gorunumun({
+  gorunum,
+  model,
+  secim,
+}: {
+  gorunum: Gorunum;
+  model: FirsatPanosuModeli;
+  secim: TopluSecim;
+}) {
   switch (gorunum) {
     case 'pano':
       return <PanoGorunumu asamalar={model.asamalar} />;
     case 'tablo':
-      return <TabloGorunumu model={model} />;
+      return <TabloGorunumu model={model} secim={secim} />;
     case 'bolunmus':
       return <BolunmusGorunum kartlar={model.kartlar} />;
     case 'huni':
@@ -67,6 +77,13 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
   const gezin = useNavigate();
   const gorunum = gorunumOku(arama.gorunum);
   const model = useFirsatPanosu();
+  const secim = useTopluSecim({
+    tur: 'firsat',
+    denetim: model.denetim,
+    gorunum,
+    kartlar: model.kartlar,
+    toplam: model.toplam,
+  });
   const yerlesim = useYerlesim();
   const izin = useIzinler();
 
@@ -177,10 +194,13 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
           </p>
         ) : null
       }
-      isler={hazir ? listeIsleri(t, model.denetim, gorunum) : []}
+      isler={hazir ? [...listeIsleri(t, model.denetim, gorunum), ...topluIsi(t, secim)] : []}
       etkinFiltre={
         hazir ? (
-          <ListeEkleri denetim={model.denetim} gorunum={gorunum} toplam={model.toplam} />
+          <>
+            <ListeEkleri denetim={model.denetim} gorunum={gorunum} toplam={model.toplam} />
+            <TopluAraclar secim={secim} denetim={model.denetim} />
+          </>
         ) : null
       }
       gorunum={
@@ -224,7 +244,7 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
     >
       {govde === null ? (
         <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
-          <Gorunumun gorunum={gorunum} model={model} />
+          <Gorunumun gorunum={gorunum} model={model} secim={secim} />
         </Suspense>
       ) : (
         govde

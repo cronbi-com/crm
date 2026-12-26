@@ -19,6 +19,7 @@ import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
+import type { TopluSecim } from '../ortak/toplu/useTopluSecim';
 import { useIzinler } from '../ortak/useIzinler';
 import {
   useAdayHunisiSorgusu,
@@ -66,7 +67,15 @@ export function AdayKartiGorunumu({
   );
 }
 
-function Tablo({ model, kartlar }: { model: AdayListesiModeli; kartlar: readonly AdayKarti[] }) {
+function Tablo({
+  model,
+  kartlar,
+  secim,
+}: {
+  model: AdayListesiModeli;
+  kartlar: readonly AdayKarti[];
+  secim: TopluSecim;
+}) {
   const { t } = useTranslation();
   const hucreler: Hucreler<Aday> = {
     adim: (aday) => (
@@ -84,6 +93,7 @@ function Tablo({ model, kartlar }: { model: AdayListesiModeli; kartlar: readonly
       satirlar={kartlar}
       hucreler={hucreler}
       bekliyor={model.yenileniyor}
+      secim={secim.tabloSecimi(kartlar)}
     />
   );
 }
@@ -254,9 +264,11 @@ function HuniGorunumu() {
 export default function AdayGorunumleri({
   gorunum,
   model,
+  secim,
 }: {
   gorunum: Exclude<AdayGorunumu, 'liste'>;
   model: AdayListesiModeli;
+  secim: TopluSecim;
 }) {
   const { t } = useTranslation();
   const { kartlar, uzak } = model;
@@ -264,7 +276,7 @@ export default function AdayGorunumleri({
     case 'tablo':
       return (
         <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.tablo} tur="aday" uzak={uzak}>
-          {(gorunen) => <Tablo model={model} kartlar={gorunen} />}
+          {(gorunen) => <Tablo model={model} kartlar={gorunen} secim={secim} />}
         </Sayfali>
       );
     case 'pano':

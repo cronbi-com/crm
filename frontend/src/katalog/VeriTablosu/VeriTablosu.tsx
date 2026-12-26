@@ -1,5 +1,5 @@
 import { ArrowDownIcon, ArrowsDownUpIcon, ArrowUpIcon } from '@/tasarim/simge';
-import { ConfigProvider, Table } from 'antd';
+import { Checkbox, ConfigProvider, Table } from 'antd';
 import type { TableColumnsType, ThemeConfig } from 'antd';
 import type { HTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -129,6 +129,32 @@ export function VeriTablosu<T extends object>({
       },
     };
   });
+
+  const { secim } = model;
+  if (secim) {
+    sutunlar.unshift({
+      key: 'secim',
+      title: (
+        <Checkbox
+          className={stiller.kutu}
+          aria-label={secim.hepsi.etiket}
+          checked={secim.hepsi.durum === 'hepsi'}
+          indeterminate={secim.hepsi.durum === 'bazi'}
+          onChange={(olay) => secim.hepsi.degistir(olay.target.checked)}
+        />
+      ),
+      onHeaderCell: () => ({ className: stiller.kutuHucresi }),
+      onCell: () => ({ className: stiller.kutuHucresi }),
+      render: (_: unknown, satir: T) => (
+        <Checkbox
+          className={stiller.kutu}
+          aria-label={secim.etiket(satir)}
+          checked={secim.seciliMi(satir)}
+          onChange={(olay) => secim.degistir(satir, olay.target.checked)}
+        />
+      ),
+    });
+  }
 
   // AI düğmesi son sütundadır. Sütun başlığı yalnız ekran okuyucu içindir.
   if (dugmeSutunuVar) {

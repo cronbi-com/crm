@@ -2558,6 +2558,300 @@ CrmAramaTurSayisi:
     sayi:
       type: integer
       description: Aramaya uyan kayıtların sayısı.
+CrmTopluIslemIstegi:
+  type: object
+  description: >-
+    Birden çok kayıtta yapılacak iş. İstek ya `kayitlar` ya da `suzgec` taşır. `suzgec` ile
+    `beklenen_sayi` birlikte gelir.
+  required:
+    - kayit_turu
+    - islem
+    - degerler
+  properties:
+    kayit_turu:
+      type: string
+      enum:
+        - aday
+        - firsat
+      description: Seçilen kayıtların türü.
+    islem:
+      $ref: ../openapi.yaml#/components/schemas/CrmTopluIslemAdi
+    degerler:
+      type: object
+      description: İşin değerleri. `devret` sorumluyu, `durum` grubu ve durumu, `asama` aşamayı ister.
+      properties:
+        sahip_kodu:
+          type: string
+          description: Yeni sorumlunun kodu. Yalnız yönetim ekibi gönderir.
+        grup:
+          $ref: ../openapi.yaml#/components/schemas/CrmDurumGrubuKodu
+        durum:
+          type: string
+          description: Gruptaki durumun kodu. Randevu durumu topluca seçilmez.
+        cevaplar:
+          $ref: ../openapi.yaml#/components/schemas/CrmDurumCevaplari
+        asama:
+          $ref: ../openapi.yaml#/components/schemas/CrmAsamaKodu
+        kayip_nedeni:
+          $ref: ../openapi.yaml#/components/schemas/CrmKayipNedeniKodu
+    kayitlar:
+      type: array
+      minItems: 1
+      maxItems: 100
+      description: Kullanıcının işaretlediği kayıtlar.
+      items:
+        type: object
+        required:
+          - kod
+          - surum
+        properties:
+          kod:
+            type: string
+            description: Kaydın kodu.
+          surum:
+            $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    suzgec:
+      type: object
+      description: Listenin süzgeci. Boş nesne listedeki bütün kayıtları seçer.
+      properties:
+        durum:
+          type: string
+          description: Adayın genel durumu.
+        adim:
+          type: string
+          description: Adayın yoldaki adımı.
+        ara:
+          type: string
+          description: Arama kutusundaki metin.
+        kosul:
+          type: string
+          description: Koşullu filtre. Biçimi liste isteğindeki `kosul` ile aynıdır.
+    beklenen_sayi:
+      type: integer
+      description: Kullanıcının listede gördüğü kayıt sayısı.
+CrmTopluIslemAdi:
+  type: string
+  description: Toplu iş. `devret` adayın sorumlusunu, `durum` adayın durumunu, `asama` fırsatın aşamasını değiştirir.
+  enum:
+    - devret
+    - durum
+    - asama
+CrmTopluIslem:
+  type: object
+  description: Toplu işlemin ilerlemesi ve kayıt başına sonucu.
+  required:
+    - kod
+    - kayit_turu
+    - islem
+    - hedef
+    - durum
+    - toplam
+    - islenen
+    - yapilan
+    - degismeyen
+    - nedenler
+    - degismeyenler
+  properties:
+    kod:
+      type: string
+      description: İşlemin kodu.
+    kayit_turu:
+      type: string
+      enum:
+        - aday
+        - firsat
+      description: Kayıtların türü.
+    islem:
+      $ref: ../openapi.yaml#/components/schemas/CrmTopluIslemAdi
+    hedef:
+      type: string
+      description: Yeni sorumlunun, durumun ya da aşamanın adı.
+    durum:
+      type: string
+      enum:
+        - sirada
+        - suruyor
+        - bitti
+        - yarim
+      description: '`yarim` işin yarıda kaldığını söyler. O ana kadar değişen kayıtlar değişmiş kalır.'
+    toplam:
+      type: integer
+      description: Seçilen kayıt sayısı.
+    islenen:
+      type: integer
+      description: Şimdiye kadar işlenen kayıt sayısı.
+    yapilan:
+      type: integer
+      description: Değişen kayıt sayısı.
+    degismeyen:
+      type: integer
+      description: Değişmeyen kayıt sayısı.
+    nedenler:
+      type: array
+      description: Kayıtların neden değişmediği ve her nedenin sayısı.
+      items:
+        type: object
+        required:
+          - neden
+          - sayi
+        properties:
+          neden:
+            type: string
+            description: Nedenin cümlesi.
+          sayi:
+            type: integer
+            description: Bu nedenle değişmeyen kayıt sayısı.
+    degismeyenler:
+      type: array
+      maxItems: 100
+      description: Değişmeyen kayıtlar. En çok ilk 100 kayıt gelir.
+      items:
+        type: object
+        required:
+          - kod
+          - ad
+          - neden
+        properties:
+          kod:
+            type: string
+            description: Kaydın kodu.
+          ad:
+            type:
+              - string
+              - 'null'
+            description: Kaydın adı. Kullanıcı kaydı göremiyorsa boştur.
+          neden:
+            type: string
+            description: Kaydın neden değişmediği.
+CrmTopluIslemler:
+  type: object
+  description: Kullanıcının kapatmadığı toplu işlemler.
+  required:
+    - islemler
+  properties:
+    islemler:
+      type: array
+      description: En yeni işlem en üsttedir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmTopluIslem
+CrmGorunumAyari:
+  type: object
+  description: Listenin saklanan ayarı. Boş alan listenin varsayılanıdır.
+  properties:
+    ara:
+      type: string
+      maxLength: 140
+      description: Arama kutusundaki metin.
+    adim:
+      type: string
+      maxLength: 140
+      description: Adayın yoldaki adımı.
+    durum:
+      type: string
+      maxLength: 140
+      description: Görev listesinin durum seçimi.
+    kosul:
+      type: string
+      description: Koşullu filtre.
+    sirala:
+      type: string
+      description: Sıralama.
+    gorunum:
+      type: string
+      description: Seçili görünümün kodu.
+    sutunlar:
+      type: array
+      minItems: 1
+      maxItems: 60
+      description: Tablodaki sütunların alan kodları, sırasıyla.
+      items:
+        type: string
+CrmKayitliGorunum:
+  type: object
+  description: Adıyla saklanan liste görünümü.
+  required:
+    - kod
+    - ad
+    - ekip
+    - degistirebilir
+    - ayar
+    - surum
+  properties:
+    kod:
+      type: string
+      description: Görünümün kodu.
+    ad:
+      type: string
+      description: Görünümün adı.
+    ekip:
+      type: boolean
+      description: Görünümü projedeki herkes kullanıyorsa doğrudur.
+    degistirebilir:
+      type: boolean
+      description: Kullanıcı görünümü değiştirebiliyor ve silebiliyorsa doğrudur.
+    ayar:
+      $ref: ../openapi.yaml#/components/schemas/CrmGorunumAyari
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmKayitliGorunumler:
+  type: object
+  description: Bir listenin kayıtlı görünümleri.
+  required:
+    - liste
+    - gorunumler
+    - paylasabilir
+  properties:
+    liste:
+      $ref: ../openapi.yaml#/components/schemas/CrmListeAdi
+    gorunumler:
+      type: array
+      description: Önce ekibin, sonra kullanıcının görünümleri gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmKayitliGorunum
+    paylasabilir:
+      type: boolean
+      description: Kullanıcı görünümü ekibe açabiliyorsa doğrudur.
+    kod:
+      type: string
+      description: Yazma isteğinden sonra eklenen ya da değişen görünümün kodu.
+CrmKayitliGorunumIstegi:
+  type: object
+  description: Saklanacak görünüm.
+  required:
+    - liste
+    - ad
+    - ayar
+  properties:
+    liste:
+      $ref: ../openapi.yaml#/components/schemas/CrmListeAdi
+    ad:
+      type: string
+      minLength: 1
+      maxLength: 40
+      description: Görünümün adı.
+    ekip:
+      type: boolean
+      description: Doğruysa görünümü projedeki herkes kullanır.
+    ayar:
+      $ref: ../openapi.yaml#/components/schemas/CrmGorunumAyari
+CrmKayitliGorunumDegisikligi:
+  type: object
+  description: Görünümün değişen alanları. En az bir alan gelir.
+  required:
+    - surum
+  properties:
+    ad:
+      type: string
+      minLength: 1
+      maxLength: 40
+      description: Görünümün yeni adı.
+    ekip:
+      type: boolean
+      description: Görünümün paylaşımı.
+    ayar:
+      $ref: ../openapi.yaml#/components/schemas/CrmGorunumAyari
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmSonBakilanlar:
   type: object
   description: Kullanıcının son açtığı kayıtlar.

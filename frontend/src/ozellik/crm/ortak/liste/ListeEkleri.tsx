@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import type { ListeIsi } from '@/katalog/ListeDuzeni';
 import { ArrowsDownUpIcon, ColumnsIcon, FunnelIcon } from '@/tasarim/simge';
 import { EtkinFiltreler, FILTRE_DUGMESI } from './EtkinFiltreler';
+import { GorunumSeridi } from './GorunumSeridi';
 import type { ListeDenetimi } from './useListeDenetimi';
 
 const ListePencereleri = lazy(() => import('./ListePencereleri'));
@@ -46,7 +47,7 @@ export function listeIsleri(t: TFunction, denetim: ListeDenetimi, gorunum: strin
   return isler;
 }
 
-/** Etkin filtre çubuğu ve pencereler. Pencerelerin kodu ilk açılışta iner. */
+/** Kayıtlı görünümlerin şeridi, etkin filtre çubuğu ve pencereler. Pencerelerin kodu ilk açılışta iner. */
 export function ListeEkleri({
   denetim,
   gorunum,
@@ -63,6 +64,7 @@ export function ListeEkleri({
     denetim.liste === 'gorev' && gorunum === 'pano' ? { ...denetim, baglam: {} } : denetim;
   return (
     <>
+      <GorunumSeridi denetim={denetim} />
       <EtkinFiltreler denetim={denetim} toplam={toplam} uygulanmaz={!filtreUygulanirMi(gorunum)} />
       {acildi ? (
         <Suspense fallback={null}>

@@ -27,6 +27,7 @@ from sales_partner_core.crm import (
     is_cizelgesi,
     kayit_ekleme,
     kayitlar,
+    kayitli_gorunum,
     liste_sayfalari,
     mukerrer,
     ozel_alan,
@@ -37,6 +38,7 @@ from sales_partner_core.crm import (
     takvim_bildirimi,
     teklif,
     teklif_baglantisi,
+    toplu_islem,
     urun,
     yonetim,
 )
@@ -449,6 +451,15 @@ YOLLAR = [
     # Kullanıcının kendi listesi. Kayıt sayfası açılınca ekran yazar.
     ("GET", r"crm/son-bakilanlar", uc(arama.son_bakilanlar)),
     ("POST", r"crm/son-bakilanlar", uc(arama.son_bakilan_yaz, govdeli=True)),
+    # Çoklu seçim ve kayıtlı görünümler. Satırları yalnız sahibi okur. Ekibe açık görünümü proje okur.
+    ("GET", r"crm/toplu-islemler", uc(toplu_islem.liste)),
+    ("POST", r"crm/toplu-islemler", uc(toplu_islem.baslat, 201, govdeli=True)),
+    ("GET", rf"crm/toplu-islemler/{KOD}", uc(toplu_islem.ayrinti)),
+    ("POST", rf"crm/toplu-islemler/{KOD}/kapat", uc(toplu_islem.kapat)),
+    ("GET", r"crm/kayitli-gorunumler", uc(kayitli_gorunum.liste, sorgu=("liste",))),
+    ("POST", r"crm/kayitli-gorunumler", uc(kayitli_gorunum.ekle, 201, govdeli=True)),
+    ("PATCH", rf"crm/kayitli-gorunumler/{KOD}", uc(kayitli_gorunum.guncelle, govdeli=True)),
+    ("DELETE", rf"crm/kayitli-gorunumler/{KOD}", uc(kayitli_gorunum.sil)),
     ("GET", r"crm/disa-aktar", disa_aktar),
     ("POST", r"crm/ice-aktar/onizle", uc(aktarim.ice_aktarma_onizle, govdeli=True)),
     ("POST", r"crm/ice-aktar", uc(aktarim.ice_aktar, 201, govdeli=True)),

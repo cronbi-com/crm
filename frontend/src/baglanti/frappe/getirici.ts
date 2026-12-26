@@ -13,6 +13,8 @@ import type { Sema } from '../api/mock/tipler';
 import { epostaGonder, oncekiGonderim, taslaklariYaz } from './eposta';
 import { depoyuKur, esitle } from './esitleme';
 import { frappeOturumu } from './oturumBilgisi';
+import { crmKayitliGorunumIsleyicileri } from '../api/mock/crmKayitliGorunum';
+import { gorunumleriTarayicidaSakla } from './kayitliGorunumler';
 import { sonBakilanlariTarayicidaSakla } from './sonBakilanlar';
 import { yaziciBul, type Sonuc } from './yazma';
 
@@ -30,12 +32,14 @@ const ISLEYICILER: HttpHandler[] = [
   ...crmListeHunisiIsleyicileri,
   ...crmAramaIsleyicileri,
   ...crmKayitEklemeIsleyicileri,
+  ...crmKayitliGorunumIsleyicileri,
   ...crmIzinIsleyicileri,
   ...crmAktarimIsleyicileri,
   ...crmEpostaIsleyicileri,
 ];
 
 sonBakilanlariTarayicidaSakla();
+gorunumleriTarayicidaSakla();
 
 /** Yanıtlanan okuma uçları. Listede olmayan uç 404 döner. */
 const OKUMA =
@@ -197,8 +201,8 @@ export async function frappeGetirici(istek: Request): Promise<Response> {
     if (adres === '/crm/eposta/taslak' && ['GET', 'PUT'].includes(istek.method)) {
       return await taslakYanitla(istek);
     }
-    if (adres === '/crm/son-bakilanlar') {
-      // Liste bu tarayıcıda durur. Frappe'ye yazılmaz.
+    if (/^\/crm\/(son-bakilanlar|kayitli-gorunumler(\/[^/]+)?)$/.test(adres)) {
+      // Bu iki liste bu tarayıcıda durur. Frappe'ye yazılmaz.
       await tazele();
       return await yerelSira(() => yerelYanit(istek));
     }

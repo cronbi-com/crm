@@ -19,6 +19,8 @@ import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
 import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
 import { filtreUygulanirMi, ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
+import { TopluAraclar, SecimKutusu, topluIsi } from '../ortak/toplu/TopluAraclar';
+import { useTopluSecim, type TopluSecim } from '../ortak/toplu/useTopluSecim';
 import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { useIzinler } from '../ortak/useIzinler';
 import { useAdimlar } from './useAdimlar';
@@ -27,7 +29,7 @@ import { useAdayListesi, type AdayListesiModeli } from './useAdayListesi';
 // Öteki görünümler ayrı parçadır (chunk). Yalnız seçilince indirilir.
 const AdayGorunumleri = lazy(() => import('./AdayGorunumleri'));
 
-function Liste({ model }: { model: AdayListesiModeli }) {
+function Liste({ model, secim }: { model: AdayListesiModeli; secim: TopluSecim }) {
   const { t } = useTranslation();
   if (model.aramadaYok) {
     return (
@@ -52,7 +54,13 @@ function Liste({ model }: { model: AdayListesiModeli }) {
         uzak={model.uzak}
       >
         {(kart) => (
-          <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
+          <KayitKarti
+            key={kart.kod}
+            kod={kart.kod}
+            adres={kart.adres}
+            baslik={kart.ad}
+            secim={secim.acik ? <SecimKutusu secim={secim} kayit={kart} /> : null}
+          >
             <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
             <div className={stiller.etiketler}>
               <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />
@@ -73,6 +81,13 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
   const gorunum = useGorunum('/crm/adaylar', ADAY_GORUNUMLERI);
   const yerlesim = useYerlesim();
   const adimlar = useAdimlar();
+  const secim = useTopluSecim({
+    tur: 'aday',
+    denetim: model.denetim,
+    gorunum: gorunum.secili,
+    kartlar: model.kartlar,
+    toplam: model.toplam,
+  });
 
   /** Görünümün adı ve cümlesi. Her anahtar açık yazılır. Çeviri denetimi böyle ister. */
   function gorunumAdi(kod: AdayGorunumu): string {
@@ -148,11 +163,11 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
       <BosDurum baslik={t('crm:adaylar.bos.baslik')} aciklama={t('crm:adaylar.bos.aciklama')} />
     );
   } else if (gorunum.secili === 'liste') {
-    govde = <Liste model={model} />;
+    govde = <Liste model={model} secim={secim} />;
   } else {
     govde = (
       <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
-        <AdayGorunumleri gorunum={gorunum.secili} model={model} />
+        <AdayGorunumleri gorunum={gorunum.secili} model={model} secim={secim} />
       </Suspense>
     );
   }
@@ -212,10 +227,17 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
             }
           : null
       }
-      isler={suzgecGorunur ? listeIsleri(t, model.denetim, gorunum.secili) : []}
+      isler={
+        suzgecGorunur
+          ? [...listeIsleri(t, model.denetim, gorunum.secili), ...topluIsi(t, secim)]
+          : []
+      }
       etkinFiltre={
         suzgecGorunur ? (
-          <ListeEkleri denetim={model.denetim} gorunum={gorunum.secili} toplam={model.toplam} />
+          <>
+            <ListeEkleri denetim={model.denetim} gorunum={gorunum.secili} toplam={model.toplam} />
+            <TopluAraclar secim={secim} denetim={model.denetim} />
+          </>
         ) : null
       }
       gorunum={

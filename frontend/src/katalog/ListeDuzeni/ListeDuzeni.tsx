@@ -77,6 +77,8 @@ export interface ListeIsi {
   sayi: number;
   /** Sayı varken düğmenin tam adı. Örnek: "Filtre, 2 koşul etkin". */
   sayiEtiketi: string;
+  /** Verilirse düğme pencere açmaz, bir kipi açar ve kapatır. */
+  basili?: boolean;
   tikla: () => void;
 }
 
@@ -284,7 +286,8 @@ export function ListeDuzeni({
       icon={is.simge}
       aria-label={simge ? (is.sayi > 0 ? is.sayiEtiketi : is.etiket) : undefined}
       title={simge || daralan ? is.etiket : undefined}
-      aria-haspopup="dialog"
+      aria-haspopup={is.basili === undefined ? 'dialog' : undefined}
+      aria-pressed={is.basili}
       data-etkin={is.sayi > 0 ? '' : undefined}
       onClick={is.tikla}
     >

@@ -1692,7 +1692,7 @@ const EKSIK_CUMLELERI: Record<string, string> = {
 };
 
 /** Durumun sorduğu bilgileri okur ve denetler. Yanlış bilgide hata cümlesi döner. */
-function cevaplariOku(
+export function cevaplariOku(
   b: Baglam,
   sorular: readonly Sema<'CrmDurumSorusu'>[],
   gelen: unknown,
