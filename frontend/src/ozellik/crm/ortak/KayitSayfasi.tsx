@@ -9,6 +9,7 @@ import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { tarih } from '@/uygulama/bicim';
 import type { Hareket, Oneri } from '../sorgular';
+import { GonderimSonucu } from './gonderim/GonderimSonucu';
 import stiller from './crm.module.css';
 import type { SayfaDurumu } from './model';
 import { AltCubukluSayfa } from './altCubuk/AltEylemCubugu';
@@ -176,6 +177,7 @@ export function Gecmis({
                 {hareket.ozet && !hareket.eposta ? (
                   <span className={stiller.cumle}>{hareket.ozet}</span>
                 ) : null}
+                {hareket.gonderim ? <GonderimSonucu gonderim={hareket.gonderim} gecmiste /> : null}
                 <span className={stiller.gecmisTarihi}>{tarih(hareket.tarih)}</span>
                 {kayitGoster ? (
                   <span className={stiller.gecmisTarihi}>

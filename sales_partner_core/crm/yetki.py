@@ -58,6 +58,7 @@ IZIN_YOK = "Bu işlem için Frappe CRM izniniz yok."
 # "kayit" işi adayı, fırsatı, kurumu, görevi, notu ve görüşmeyi kapsar.
 # "destek" işi destek talebini açmayı, değiştirmeyi, yanıtlamayı ve iç notu kapsar.
 # "ek" işi kayda dosya eklemeyi, "ek-sil" işi dosyayı silmeyi kapsar.
+# "teklif-karari-duzelt" işi yazılmış kabul ya da ret kararını gerekçeyle değiştirmeyi kapsar.
 # "odeme-karari" işi abonelik ödemesini onaylamayı ve reddetmeyi kapsar.
 YAZMA_ISLERI = (
     "kayit",
@@ -67,6 +68,7 @@ YAZMA_ISLERI = (
     "ek-sil",
     "teklif-ekle",
     "teklif-durumu",
+    "teklif-karari-duzelt",
     "odeme-karari",
     "eposta",
     "destek",
@@ -76,6 +78,8 @@ YAZMA_ISLERI = (
 HAZIR_YANIT_YASAGI = "Bu bilgiyi görme izniniz yok."
 # Muhasebe rolü CRM kayıtlarını yalnız okur. Kod ve cümle ön yüzün örnek API'sindekiyle aynıdır.
 SALT_OKUR = ("salt-okur", "Muhasebe rolü bu kaydı değiştiremez. Kaydı yalnız okuyabilir.")
+# Kararı yönetim düzeltir. Ortak ve ağ lideri kararı yazar ama geri alamaz.
+KARAR_DUZELTEMEZ = ("yetki-yok", "Bu kararı yalnız yönetim düzeltir. Karar yanlışsa yöneticinize haber verin.")
 # Operasyon rolü kayıt silemez ve kayıt birleştiremez.
 SILEMEZ = ("silemez", "Operasyon rolü kayıt silemez ve kayıt birleştiremez.")
 # Rolün yapamadığı yazma işleri. Değer hata kodu ve kullanıcıya dönen cümledir. Tabloda olmayan iş serbesttir.
@@ -93,8 +97,8 @@ YAZMA_YASAKLARI: dict[str, dict[str, tuple[str, str]]] = {
         "hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI),
     },
     "operasyon": {"birlestir": SILEMEZ, "ek-sil": SILEMEZ},
-    "ag-lideri": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI)},
-    "ortak": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI)},
+    "ag-lideri": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI), "teklif-karari-duzelt": KARAR_DUZELTEMEZ},
+    "ortak": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI), "teklif-karari-duzelt": KARAR_DUZELTEMEZ},
 }
 
 

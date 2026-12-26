@@ -14,6 +14,7 @@ import {
   useTeklifBaglantisiOlustur,
   useTeklifFirsataIsle,
   useTeklifGuncelle,
+  useTeklifKarariDuzelt,
   useTeklifSorgusu,
   type TeklifDurumu,
 } from '../sorgular';
@@ -38,6 +39,9 @@ export function useTeklif(
   const guncelle = useTeklifGuncelle(kod);
   const [sonuc, setSonuc] = useState<string | null>(null);
   const [hata, setHata] = useState<string | null>(null);
+  /** Onay penceresinde bekleyen karar. */
+  const [karar, setKarar] = useState<'kabul' | 'red' | null>(null);
+  const duzeltme = useTeklifKarariDuzelt(kod);
   const [pdfBekliyor, setPdfBekliyor] = useState(false);
   /** Bağlantı işleminin sonucu. Çıktı bölümünde, bağlantının yanında yazar. */
   const [baglantiSonucu, setBaglantiSonucu] = useState<string | null>(null);
@@ -49,14 +53,36 @@ export function useTeklif(
     if (!izin.teklifDurumuDegistirebilir) return;
     setSonuc(null);
     setHata(null);
+    // Kabul ve ret kolay geri alınmaz. Kullanıcı önce pencerede onaylar.
+    if ((durum === 'kabul' || durum === 'red') && karar !== durum) {
+      setKarar(durum);
+      return;
+    }
     guncelle.mutate(
       { durum, surum: teklif.surum },
       {
         onSuccess: (yeni) => {
           setSonuc(t('crm:teklif.durumDegisti', { durum: yeni.durum_adi }));
           setSimdiKabulEdildi(yeni.durum === 'kabul');
+          setKarar(null);
         },
         onError: (h) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
+      },
+    );
+  }
+
+  /** Yanlış kararı düzeltir. Gerekçeyi ve yetkiyi sunucu denetler. */
+  function karariDuzelt(durum: TeklifDurumu, gerekce: string, bitti: () => void) {
+    if (!teklif || duzeltme.isPending) return;
+    duzeltme.mutate(
+      { durum, gerekce, surum: teklif.surum },
+      {
+        onSuccess: (yeni) => {
+          setHata(null);
+          setSimdiKabulEdildi(false);
+          setSonuc(t('crm:teklif.karar.duzeltildi', { durum: yeni.durum_adi }));
+          bitti();
+        },
       },
     );
   }
@@ -166,6 +192,25 @@ export function useTeklif(
     /** Kullanıcı teklifi bu ekranda kabul edildi yaptı. Soru o zaman odağı alır. */
     simdiKabulEdildi,
     durumDegistir,
+    karar,
+    kararVazgec: () => {
+      setKarar(null);
+      setHata(null);
+    },
+    kararOnayla: () => {
+      if (karar) durumDegistir(karar);
+    },
+    karariDuzelt,
+    duzeltmeyiBaslat: () => {
+      setSonuc(null);
+      duzeltme.reset();
+    },
+    duzeltmeBekliyor: duzeltme.isPending,
+    duzeltmeHatasi: duzeltme.isError
+      ? (hataMesaji(duzeltme.error) ?? t('crm:durum.islemHatasi'))
+      : null,
+    /** Teklifin e-postası sırada bekliyor. Sonuç gelene kadar teklif değişmez ve yeniden gönderilmez. */
+    epostaSirada: teklif?.eposta_gonderimi?.durum === 'kuyrukta',
     bekliyor: guncelle.isPending,
     pdfIndir,
     pdfBekliyor,

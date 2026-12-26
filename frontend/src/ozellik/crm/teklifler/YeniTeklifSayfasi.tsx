@@ -35,6 +35,8 @@ function Govde({ firsatKodu, adresKimligi }: { firsatKodu: string; adresKimligi:
     <TeklifFormu
       baslik={baslik}
       soru={soru}
+      kurumAdi={model.kurumAdi}
+      firsatAdi={model.firsatAdi}
       geri={geri}
       model={model}
       gonderEtiketi={t('crm:teklif.kaydet')}

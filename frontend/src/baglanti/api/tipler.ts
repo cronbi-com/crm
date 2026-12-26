@@ -2758,9 +2758,49 @@ export interface paths {
     put?: never;
     /**
      * E-postayı gönderir.
-     * @description Sunucu e-postayı gönderim kuyruğuna alır ve kaydın geçmişine yazar. Tür teklifse teklif belgesi PDF olarak eklenir ve taslak teklif gönderildi olur. Aynı Idempotency-Key ile gelen ikinci istek yeni e-posta göndermez. İkinci isteğin içeriği farklıysa 409 `onceki-gonderildi` döner. Alıcı ya da teklif önizlemeden sonra değiştiyse 409 `onizleme-eski` döner.
+     * @description Sunucu e-postayı gönderim sırasına alır ve kaydın geçmişine yazar. Tür teklifse teklif belgesi PDF olarak eklenir. Taslak teklif, e-posta gerçekten gidince gönderildi olur. Aynı Idempotency-Key ile gelen ikinci istek yeni e-posta göndermez. İkinci isteğin içeriği farklıysa 409 `onceki-gonderildi` döner. Alıcı ya da teklif önizlemeden sonra değiştiyse 409 `onizleme-eski` döner.
      */
     post: operations['crmEpostaGonder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/eposta/gonderimler/{kod}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Gönderimin son sonucunu getirir.
+     * @description Bekleyen sonucu gönderim kuyruğundan alır ve kayda yazar. Kullanıcı e-postanın kaydını göremiyorsa 404 döner.
+     */
+    get: operations['crmEpostaGonderimiGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/eposta/gonderimler/{kod}/yeniden-gonder': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Gitmeyen e-postayı yeniden gönderir.
+     * @description Aynı e-postayı yeniden gönderim sırasına koyar. E-posta zaten sıradaysa ya da gittiyse yeni e-posta üretmez, son durumu döner. Gitmiş olabilecek e-posta 409 `yeniden-gonderilemez` alır. Teklif bu arada değiştiyse 409 `teklif-degisti` döner.
+     */
+    post: operations['crmEpostaYenidenGonder'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3331,6 +3371,26 @@ export interface paths {
      * @description Fırsatın tutarını teklifin KDV hariç lira tutarı yapar ve fırsatı “Kazanıldı” aşamasına taşır. İki değer tek işlemde yazılır. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu 409 döner.
      */
     post: operations['crmTeklifiFirsataIsle'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/teklifler/{kod}/karar-duzelt': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Yanlış yazılan teklif kararını düzeltir.
+     * @description Yalnız yönetim düzeltir. Gerekçe zorunludur. Gerekçe fırsatın geçmişine ve denetim kaydına yazılır. Müşterinin kendi onayı ve fırsatı kapanan teklifin kararı düzeltilmez. O durumda 409 `karar-duzeltilemez` döner.
+     */
+    post: operations['crmTeklifKararDuzelt'];
     delete?: never;
     options?: never;
     head?: never;
@@ -6782,6 +6842,8 @@ export interface components {
     };
     /** @description Kaydın geçmişindeki bir olay. Cümleyi sunucu kurar. */
     CrmHareket: {
+      /** @description CRM'den gönderilen e-postanın gerçek sonucu. Öteki olaylarda ve eski kayıtlarda `null` olur. */
+      gonderim: components['schemas']['CrmEpostaGonderimi'] | null;
       /** @description Olay bağlı bir posta kutusundan gelen ya da giden e-postaysa iletinin bilgisi. Öteki olaylarda `null` olur. */
       eposta: components['schemas']['CrmHareketEpostasi'] | null;
       /** @description Hareketin kodu. */
@@ -7715,6 +7777,12 @@ export interface components {
       form_degerleri: components['schemas']['CrmFormVerisi'];
       /** @description Kabul edilen teklifin fırsata önerdiği tutar. Teklif kabul edilmediyse ya da fırsat kapalıysa `null` olur. Sunucu fırsatı kendiliğinden değiştirmez. */
       firsat_onerisi: components['schemas']['CrmTeklifFirsatOnerisi'] | null;
+      /** @description Teklifin son e-postasının gerçek sonucu. E-posta hazırlanmadıysa `null` olur. */
+      eposta_gonderimi: components['schemas']['CrmEpostaGonderimi'] | null;
+      /** @description Yanlış yazılan kararın düzeltme bilgisi. Teklif karara bağlanmadıysa `null` olur. */
+      karar_duzeltme: components['schemas']['CrmTeklifKararDuzeltmesi'] | null;
+      /** @description Verilen ve düzeltilen kararlar. Yeni olay önce gelir. */
+      karar_gecmisi: components['schemas']['CrmTeklifKarari'][];
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Teklif listesi. */
@@ -7806,6 +7874,8 @@ export interface components {
       bcc?: string[];
       /** @description Eklenecek dosyaların `CrmEk` kodları. En çok 5 dosya, toplam 10 MB. Dosya e-postanın bağlı olduğu kaydın dosyası olmalıdır. Kullanıcının göremediği dosya 404 döner. */
       ekler?: string[];
+      /** @description Doğruysa adayın çalışan randevu bağlantısı e-postaya eklenir. Adresi sunucu bulur. Yalnız adayın e-postasında kullanılır. Bağlantı çalışmıyorsa e-posta bağlantısız hazırlanır. */
+      randevu_baglantisi?: boolean;
       /** @description Kullanıcının gördüğü önizlemenin `kaynak_izi` değeri. Yalnız gönderimde kullanılır. Alıcı ya da teklif bu arada değiştiyse sunucu e-postayı göndermez ve 409 döner. */
       kaynak_izi?: string;
     };
@@ -7818,7 +7888,7 @@ export interface components {
       /** @description Ekin ne olduğunu söyleyen cümle. */
       aciklama: string;
     };
-    /** @description Kullanıcının şablonun üstünde değiştirdiği metinler. Anahtar, `duzenleme_html` içindeki `data-metin` özniteliğinin değeridir. Boş metnin yerine hazır metin yazılır. Tanınmayan anahtar yok sayılır. */
+    /** @description Kullanıcının şablonun üstünde değiştirdiği metinler. Anahtar, `duzenleme_html` içindeki `data-metin` özniteliğinin değeridir. Boş metnin yerine hazır metin yazılır. Tanınmayan anahtar yok sayılır. `imza:ad`, `imza:unvan`, `imza:telefon` ve `imza:eposta` anahtarları yalnız bu e-postanın imzasını değiştirir. Kullanıcının kayıtlı imzası aynı kalır. Teklif e-postası hesabın imzasını taşır ve bu anahtarları yok sayar. */
     CrmEpostaMetinleri: {
       [key: string]: string;
     };
@@ -7832,6 +7902,8 @@ export interface components {
       bcc?: string[];
       /** @description Eklenen dosyaların kodları. Silinen dosya listeden çıkar. Boşsa alan gelmez. */
       ekler?: string[];
+      /** @description Kullanıcı randevu bağlantısını e-postaya eklediyse doğrudur. Eklemediyse alan gelmez. */
+      randevu_baglantisi?: boolean;
     };
     /** @description Gönderilecek e-postanın önizlemesi. Metni ve HTML gövdeyi sunucu hazırlar. */
     CrmEpostaOnizleme: {
@@ -7843,6 +7915,8 @@ export interface components {
       alici_adi: string;
       /** @description Alıcının e-posta adresi. */
       alici_adresi: string;
+      /** @description E-postanın adına gittiği marka. Logoda ve imzada bu ad yazar. */
+      marka: string;
       /** @description Gönderen adı ve adresi. */
       gonderen: string;
       /** @description Alıcının yanıtının gideceği adres. */
@@ -7857,20 +7931,37 @@ export interface components {
       ekler: components['schemas']['CrmEpostaEki'][];
       /** @description Ekteki teklif belgesinin HTML önizlemesi. Ek yoksa boştur. */
       belge_html: string | null;
+      /** @description E-postadaki randevu bağlantısının adresi. E-postada bağlantı yoksa boştur. */
+      randevu_baglantisi: string | null;
       /** @description Alıcının, yanıt adresinin ve teklifin özeti. Kullanıcının yazdığı metinler bu değeri değiştirmez. */
       kaynak_izi: string;
     };
-    /** @description Bir e-posta gönderiminin kaydı. */
+    /** @description Bir e-posta gönderiminin gerçek sonucu. Durumun anlamını ve sonraki adımı sunucu yazar. */
     CrmEpostaGonderimi: {
       /** @description Gönderimin kodu. */
       kod: string;
       /**
-       * @description Gönderimin durumu.
+       * @description Gönderimin durumu. `kuyrukta` sırada bekler. `gonderildi` e-posta hizmetine verildi demektir. `teslim` yalnız teslim bildirimi gelince yazılır. `hata` e-posta gitmedi ya da ulaşmadı demektir.
        * @enum {string}
        */
-      durum: 'kuyrukta' | 'gonderildi' | 'hata';
+      durum: 'kuyrukta' | 'gonderildi' | 'teslim' | 'hata';
+      /**
+       * @description Durumun ekranda yazan adı.
+       * @example Gönderim sırasında
+       */
+      durum_adi: string;
       /** @description Durumu söyleyen cümle. */
       cumle: string;
+      /** @description E-postanın neden gitmediği. Hata yoksa `null` olur. */
+      neden: string | null;
+      /** @description Kullanıcının ne yapacağı. Yapılacak iş yoksa `null` olur. */
+      sonraki_adim: string | null;
+      /** @description Aynı e-posta yeniden gönderilebilir mi? Gitmiş olabilecek e-posta yeniden gönderilmez. */
+      yeniden_gonderilebilir: boolean;
+      /** @description Sonuç değişebilir mi? Doğruysa ekran sonucu sınırlı sayıda yeniler. */
+      bekliyor: boolean;
+      /** @description E-postanın gittiği adres. */
+      alici_adresi: string;
       /**
        * Format: date-time
        * @description Gönderim isteğinin zamanı.
@@ -8639,6 +8730,36 @@ export interface components {
     /** @description Taslak teklifin yeni değerleri. Alanlar teklif formunun şemasına uyar. */
     CrmTeklifDuzenleme: {
       alanlar: components['schemas']['CrmFormVerisi'];
+      surum: components['schemas']['CrmSurum'];
+    };
+    /** @description Kararı oturumdaki kullanıcının düzeltip düzeltemeyeceği. Koşulları sunucu belirler. */
+    CrmTeklifKararDuzeltmesi: {
+      /** @description Kullanıcı bu kararı şimdi düzeltebilir mi? */
+      acik: boolean;
+      /** @description Düzeltmenin sonucu ya da neden düzeltilemediği ve ne yapılacağı. */
+      cumle: string;
+      /** @description Seçilebilen yeni durumlar. Karar düzeltilemiyorsa boştur. */
+      secenekler: {
+        durum: components['schemas']['CrmTeklifDurumu'];
+        /** @description Durumun adı. */
+        ad: string;
+      }[];
+    };
+    /** @description Teklifin geçmişindeki bir karar ya da düzeltme. */
+    CrmTeklifKarari: {
+      /** @description Olayın kodu. */
+      kod: string;
+      /** @description Kararı kimin verdiğini söyleyen cümle. */
+      cumle: string;
+      /** @description Düzeltmenin gerekçesi. İlk kararda `null` olur. */
+      gerekce: string | null;
+      tarih: components['schemas']['Tarih'];
+    };
+    /** @description Yanlış kararı düzeltme isteği. Gerekçe zorunludur. */
+    CrmTeklifKararDuzeltmeIstegi: {
+      durum: components['schemas']['CrmTeklifDurumu'];
+      /** @description Kararın neden düzeltildiği. */
+      gerekce: string;
       surum: components['schemas']['CrmSurum'];
     };
     /** @description Kabul edilen teklifi fırsata işleme isteği. İki kaydın sürümü de denetlenir. */
@@ -14843,6 +14964,61 @@ export interface operations {
       409: components['responses']['Cakisma'];
     };
   };
+  crmEpostaGonderimiGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Gönderimin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmEpostaGonderimi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmEpostaYenidenGonder: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Gönderimin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmEpostaGonderimi'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
   crmEpostaAyarlariGetir: {
     parameters: {
       query?: never;
@@ -15764,6 +15940,39 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['CrmTeklifFirsataIsleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTeklif'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmTeklifKararDuzelt: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Teklifin kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmTeklifKararDuzeltmeIstegi'];
       };
     };
     responses: {

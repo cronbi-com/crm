@@ -886,6 +886,22 @@ export function useTeklifGuncelle(kod: string) {
   });
 }
 
+/** Yanlış verilen kabul ya da ret kararını gerekçeyle düzeltir. Yetkiyi sunucu denetler. */
+export function useTeklifKarariDuzelt(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (istek: Sema<'CrmTeklifKararDuzeltmeIstegi'>): Promise<Teklif> => {
+      const { data } = await api.POST('/crm/teklifler/{kod}/karar-duzelt', {
+        params: { path: { kod } },
+        body: istek,
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTeklif(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
 /** Taslak teklifin kalemlerini değiştirir. Tutarları sunucu yeniden hesaplar. */
 export function useTeklifDuzenle(kod: string) {
   const istemci = useQueryClient();

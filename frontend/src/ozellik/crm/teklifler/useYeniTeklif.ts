@@ -25,6 +25,7 @@ export function useYeniTeklif(firsatKodu: string) {
     hataMesaji: hataMesaji(firsatSorgusu.error),
     tekrarDene: () => void firsatSorgusu.refetch(),
     firsatAdi: firsat?.ad ?? '',
+    kurumAdi: firsat?.kurum_adi ?? null,
     /** Kapalı fırsata teklif hazırlanmaz. Kuralı sunucu da uygular. */
     firsatKapali: firsat !== null && !firsat.acik,
     baslangic: ILK_DEGERLER,

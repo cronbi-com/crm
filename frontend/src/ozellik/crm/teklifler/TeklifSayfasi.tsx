@@ -9,11 +9,13 @@ import { tarih } from '@/uygulama/bicim';
 import { SabitAnaEylem } from '../ortak/altCubuk/AltEylemCubugu';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
+import { GonderimSonucu } from '../ortak/gonderim/GonderimSonucu';
 import { KayitSayfasi } from '../ortak/KayitSayfasi';
 import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum } from '../ortak/parcalar';
 import type { Teklif, TeklifDurumu } from '../sorgular';
 import { FirsatOnerisi } from './FirsatOnerisi';
+import { KararDuzeltme, KararOnayi } from './TeklifKarari';
 import { hesapAciklamalari } from './hesapAciklamasi';
 import { TeklifHesabi } from './TeklifHesabi';
 import { useTeklif, type TeklifModeli } from './useTeklif';
@@ -73,7 +75,9 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
         {model.kopyalanabilir ? (
           <div className={stiller.eylemler}>
             {model.duzenlenebilir ? (
-              <IkincilDugme onClick={model.duzenlemeyeGit}>{t('crm:teklif.duzenle')}</IkincilDugme>
+              <IkincilDugme disabled={model.epostaSirada} onClick={model.duzenlemeyeGit}>
+                {t('crm:teklif.duzenle')}
+              </IkincilDugme>
             ) : null}
             <IkincilDugme onClick={model.kopyalamayaGit}>{t('crm:teklif.kopyala')}</IkincilDugme>
           </div>
@@ -83,6 +87,14 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
       <div className={stiller.yazdirmaz}>
         <FirsatOnerisi model={model} />
       </div>
+
+      {teklif.eposta_gonderimi ? (
+        <div className={stiller.yazdirmaz}>
+          <Bolum baslik={t('crm:teklif.epostaBasligi')}>
+            <GonderimSonucu gonderim={teklif.eposta_gonderimi} />
+          </Bolum>
+        </div>
+      ) : null}
 
       <Bolum baslik={t('crm:teklif.kalemlerBasligi')}>
         <TeklifHesabi hesap={teklif} />
@@ -107,7 +119,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
               ) : (
                 <IkincilDugme
                   key={durum}
-                  disabled={model.bekliyor}
+                  disabled={model.bekliyor || (model.epostaSirada && durum === 'gonderildi')}
                   onClick={() => model.durumDegistir(durum)}
                 >
                   {eylemAdi(t, durum)}
@@ -119,19 +131,27 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
           {model.izin.hazir && !model.izin.teklifDurumuDegistirebilir ? (
             <p className={stiller.cumle}>{t('crm:izin.teklifDegistiremez')}</p>
           ) : null}
-          <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
+          <IslemDurumu sonuc={model.sonuc} hata={model.karar ? null : model.hata} />
+          <KararOnayi teklif={teklif} model={model} />
+          <KararDuzeltme teklif={teklif} model={model} />
         </Bolum>
         <Bolum baslik={t('crm:teklif.ciktiBasligi')}>
           <div className={stiller.eylemler}>
             {/* E-posta göndermek kayda yazmaktır. Yazamayan kullanıcı bu düğmeyi görmez. */}
             {!model.izin.yazabilir ? null : teklif.durum === 'taslak' ? (
               <SabitAnaEylem>
-                <AnaDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
+                <AnaDugme
+                  disabled={model.epostaSirada}
+                  onClick={() => void gezin({ to: model.epostaAdresi })}
+                >
                   {t('crm:eposta.teklifiGonder')}
                 </AnaDugme>
               </SabitAnaEylem>
             ) : (
-              <IkincilDugme onClick={() => void gezin({ to: model.epostaAdresi })}>
+              <IkincilDugme
+                disabled={model.epostaSirada}
+                onClick={() => void gezin({ to: model.epostaAdresi })}
+              >
                 {t('crm:eposta.teklifiGonder')}
               </IkincilDugme>
             )}

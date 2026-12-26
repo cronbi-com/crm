@@ -350,6 +350,10 @@ paths:
     $ref: ./paths/crm.yaml#/eposta_onizle
   /crm/eposta/gonder:
     $ref: ./paths/crm.yaml#/eposta_gonder
+  /crm/eposta/gonderimler/{kod}:
+    $ref: ./paths/crm.yaml#/eposta_gonderimi
+  /crm/eposta/gonderimler/{kod}/yeniden-gonder:
+    $ref: ./paths/crm.yaml#/eposta_yeniden_gonder
   /crm/eposta/ayarlar:
     $ref: ./paths/crm.yaml#/eposta_ayarlar
   /crm/eposta/ayarlar/sina:
@@ -404,6 +408,8 @@ paths:
     $ref: ./paths/crm.yaml#/teklif_baglantisi_onay
   /crm/teklifler/{kod}/firsata-isle:
     $ref: ./paths/crm.yaml#/teklif_firsata_isle
+  /crm/teklifler/{kod}/karar-duzelt:
+    $ref: ./paths/crm.yaml#/teklif_karar_duzelt
   /crm/is-cizelgesi:
     $ref: ./paths/crm.yaml#/is_cizelgesi
   /crm/liste-hunisi:
@@ -1289,6 +1295,12 @@ components:
       $ref: ./schemas/crm.yaml#/CrmTeklifFirsatOnerisi
     CrmTeklifDuzenleme:
       $ref: ./schemas/crm.yaml#/CrmTeklifDuzenleme
+    CrmTeklifKararDuzeltmesi:
+      $ref: ./schemas/crm.yaml#/CrmTeklifKararDuzeltmesi
+    CrmTeklifKarari:
+      $ref: ./schemas/crm.yaml#/CrmTeklifKarari
+    CrmTeklifKararDuzeltmeIstegi:
+      $ref: ./schemas/crm.yaml#/CrmTeklifKararDuzeltmeIstegi
     CrmTeklifFirsataIsleme:
       $ref: ./schemas/crm.yaml#/CrmTeklifFirsataIsleme
     CrmIsCizelgesiHucresi:

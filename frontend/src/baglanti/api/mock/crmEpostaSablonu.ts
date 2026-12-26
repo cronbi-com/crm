@@ -38,6 +38,8 @@ export interface EpostaGirdisi {
     /** Teklifin web bağlantısı. Bağlantı yoksa satır yazılmaz. */
     baglanti?: string | null;
   };
+  /** Müşterinin saat seçtiği sayfanın adresi. Boşsa satır yazılmaz. */
+  randevu_secimi?: string | null;
   gonderen: { ad: string; unvan: string; telefon: string; eposta?: string };
   /** Kullanıcının şablonun üstünde değiştirdiği metinler. Anahtar metnin yerini söyler. */
   metinler?: Readonly<Record<string, string>>;
@@ -215,6 +217,13 @@ const teklifHtml = (g: EpostaGirdisi) => {
   return kutu(satirlar, RENK.nane, 'teklif', 16);
 };
 
+/** Müşterinin kendi saatini seçtiği sayfanın bağlantısı. */
+const RANDEVU_SECIMI = 'Görüşme için size uygun saati seçin';
+const randevuSecimiHtml = (g: EpostaGirdisi) =>
+  g.randevu_secimi
+    ? satir(bag(g.randevu_secimi, RANDEVU_SECIMI), `${govde};padding:0 24px 12px`)
+    : '';
+
 const kartHtml = (g: EpostaGirdisi, y: Yazilar) =>
   secilenKartlar(g)
     .map((k) => {
@@ -348,6 +357,7 @@ const kisaIc = (g: EpostaGirdisi, y: Yazilar) => {
       .filter(Boolean)
       .map((b) => satir(b.split('\n').map(kacis).join('<br>'), `${govde};padding:0 24px 12px`))
       .join('') +
+    randevuSecimiHtml(g) +
     satir(imzaHtml(g), `${govde};padding:4px 24px 24px`) +
     satir(
       `Segika, ${kacis(adres)}`,
@@ -383,6 +393,7 @@ function sablonIci(g: EpostaGirdisi, y: Yazilar): string {
     urunHtml(g, y) +
     (g.teklif ? '' : dugmeHtml(y)) +
     paragrafSatirlari(y, y.bul('kapanis')) +
+    randevuSecimiHtml(g) +
     satir(imzaHtml(g), `${govde};padding:4px 24px 24px`) +
     altHtml(g)
   );
@@ -402,6 +413,7 @@ export function epostaHtml(g: EpostaGirdisi): string {
 export function epostaMetni(g: EpostaGirdisi): string {
   const y = yazilar(g);
   const son = [
+    ...(g.randevu_secimi ? [`${RANDEVU_SECIMI}: ${g.randevu_secimi}`] : []),
     imzaSatirlari(g)
       .map((s) => s.yazi)
       .join('\n'),

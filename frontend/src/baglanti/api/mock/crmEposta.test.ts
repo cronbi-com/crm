@@ -158,32 +158,14 @@ describe('CRM örnek API: e-posta gönderimi', () => {
     const ilk = await gonder();
     expect(ilk.response.status).toBe(202);
     expect(ilk.data).toMatchObject({ kod: 'EPG-0001', durum: 'kuyrukta' });
-    expect(ilk.data?.cumle).toBe(
-      'E-postayı gönderim kuyruğuna aldık. Örnek sunucu e-postayı gerçekten göndermez.',
-    );
+    expect(ilk.data?.cumle).toBe('E-posta gönderim sırasında bekliyor.');
     const ikinci = await gonder();
     expect(ikinci.data?.kod).toBe('EPG-0001');
     const aday = (await api.GET('/crm/adaylar/{kod}', { params: { path: { kod: 'ADY-0001' } } }))
       .data;
     const epostalar = aday?.hareketler.filter((h) => h.tur === 'eposta') ?? [];
     expect(epostalar).toHaveLength(1);
-    expect(epostalar[0]?.cumle).toBe('E-posta gönderdiniz.');
-  });
-
-  it('taslak teklifi gönderince teklifi gönderildi yapar', async () => {
-    ornekRolSec('ortak');
-    const yeni = await api.POST('/crm/teklifler', {
-      body: {
-        firsat_kodu: 'FRS-0001',
-        alanlar: { para_birimi: 'TRY', kalemler: [{ urun_kodu: 'URN-0001', miktar: 1 }] },
-      },
-    });
-    const kod = yeni.data?.kod ?? '';
-    expect(yeni.data?.durum).toBe('taslak');
-    const sonuc = await api.POST('/crm/eposta/gonder', { body: teklif(kod) });
-    expect(sonuc.data?.durum).toBe('kuyrukta');
-    const guncel = await api.GET('/crm/teklifler/{kod}', { params: { path: { kod } } });
-    expect(guncel.data?.durum).toBe('gonderildi');
+    expect(epostalar[0]?.cumle).toBe('E-postanız gönderim sırasında bekliyor.');
   });
 
   it('ayarlar eksikse göndermez ve bunu seçeneklerde söyler', async () => {

@@ -471,7 +471,14 @@ CrmHareket:
     - kayit_kodu
     - kayit_adi
     - eposta
+    - gonderim
   properties:
+    gonderim:
+      description: >-
+        CRM'den gönderilen e-postanın gerçek sonucu. Öteki olaylarda ve eski kayıtlarda `null` olur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmEpostaGonderimi
+        - type: 'null'
     eposta:
       description: >-
         Olay bağlı bir posta kutusundan gelen ya da giden e-postaysa iletinin bilgisi. Öteki
@@ -2198,6 +2205,9 @@ CrmTeklif:
     - firsat_acik
     - kaynak_teklif
     - form_degerleri
+    - eposta_gonderimi
+    - karar_duzeltme
+    - karar_gecmisi
     - firsat_onerisi
     - surum
   properties:
@@ -2276,6 +2286,21 @@ CrmTeklif:
       oneOf:
         - $ref: ../openapi.yaml#/components/schemas/CrmTeklifFirsatOnerisi
         - type: 'null'
+    eposta_gonderimi:
+      description: Teklifin son e-postasının gerçek sonucu. E-posta hazırlanmadıysa `null` olur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmEpostaGonderimi
+        - type: 'null'
+    karar_duzeltme:
+      description: Yanlış yazılan kararın düzeltme bilgisi. Teklif karara bağlanmadıysa `null` olur.
+      oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmTeklifKararDuzeltmesi
+        - type: 'null'
+    karar_gecmisi:
+      type: array
+      description: Verilen ve düzeltilen kararlar. Yeni olay önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmTeklifKarari
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmTeklifListesi:
@@ -2342,6 +2367,73 @@ CrmTeklifFirsataIsleme:
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
     firsat_surumu:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmTeklifKararDuzeltmesi:
+  type: object
+  description: Kararı oturumdaki kullanıcının düzeltip düzeltemeyeceği. Koşulları sunucu belirler.
+  required:
+    - acik
+    - cumle
+    - secenekler
+  properties:
+    acik:
+      type: boolean
+      description: Kullanıcı bu kararı şimdi düzeltebilir mi?
+    cumle:
+      type: string
+      description: Düzeltmenin sonucu ya da neden düzeltilemediği ve ne yapılacağı.
+    secenekler:
+      type: array
+      description: Seçilebilen yeni durumlar. Karar düzeltilemiyorsa boştur.
+      items:
+        type: object
+        required:
+          - durum
+          - ad
+        properties:
+          durum:
+            $ref: ../openapi.yaml#/components/schemas/CrmTeklifDurumu
+          ad:
+            type: string
+            description: Durumun adı.
+CrmTeklifKarari:
+  type: object
+  description: Teklifin geçmişindeki bir karar ya da düzeltme.
+  required:
+    - kod
+    - cumle
+    - gerekce
+    - tarih
+  properties:
+    kod:
+      type: string
+      description: Olayın kodu.
+    cumle:
+      type: string
+      description: Kararı kimin verdiğini söyleyen cümle.
+    gerekce:
+      type:
+        - string
+        - 'null'
+      description: Düzeltmenin gerekçesi. İlk kararda `null` olur.
+    tarih:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+CrmTeklifKararDuzeltmeIstegi:
+  type: object
+  description: Yanlış kararı düzeltme isteği. Gerekçe zorunludur.
+  required:
+    - durum
+    - gerekce
+    - surum
+  properties:
+    durum:
+      $ref: ../openapi.yaml#/components/schemas/CrmTeklifDurumu
+    gerekce:
+      type: string
+      minLength: 5
+      maxLength: 500
+      description: Kararın neden düzeltildiği.
+    surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmTeklifGuncelleme:
   type: object
@@ -2509,6 +2601,11 @@ CrmEpostaIstegi:
         kaydın dosyası olmalıdır. Kullanıcının göremediği dosya 404 döner.
       items:
         type: string
+    randevu_baglantisi:
+      type: boolean
+      description: >-
+        Doğruysa adayın çalışan randevu bağlantısı e-postaya eklenir. Adresi sunucu bulur. Yalnız adayın
+        e-postasında kullanılır. Bağlantı çalışmıyorsa e-posta bağlantısız hazırlanır.
     kaynak_izi:
       type: string
       description: >-
@@ -2519,6 +2616,8 @@ CrmEpostaMetinleri:
   description: >-
     Kullanıcının şablonun üstünde değiştirdiği metinler. Anahtar, `duzenleme_html` içindeki
     `data-metin` özniteliğinin değeridir. Boş metnin yerine hazır metin yazılır. Tanınmayan anahtar yok sayılır.
+    `imza:ad`, `imza:unvan`, `imza:telefon` ve `imza:eposta` anahtarları yalnız bu e-postanın imzasını değiştirir.
+    Kullanıcının kayıtlı imzası aynı kalır. Teklif e-postası hesabın imzasını taşır ve bu anahtarları yok sayar.
   additionalProperties:
     type: string
 CrmEpostaTaslagi:
@@ -2549,6 +2648,9 @@ CrmEpostaTaslagi:
       description: Eklenen dosyaların kodları. Silinen dosya listeden çıkar. Boşsa alan gelmez.
       items:
         type: string
+    randevu_baglantisi:
+      type: boolean
+      description: Kullanıcı randevu bağlantısını e-postaya eklediyse doğrudur. Eklemediyse alan gelmez.
 CrmEpostaEki:
   type: object
   description: E-postanın eki.
@@ -2574,6 +2676,7 @@ CrmEpostaOnizleme:
     - konu_anahtari
     - alici_adi
     - alici_adresi
+    - marka
     - gonderen
     - yanit_adresi
     - html
@@ -2581,6 +2684,7 @@ CrmEpostaOnizleme:
     - duz_metin
     - ekler
     - belge_html
+    - randevu_baglantisi
     - kaynak_izi
   properties:
     konu:
@@ -2595,6 +2699,9 @@ CrmEpostaOnizleme:
     alici_adresi:
       type: string
       description: Alıcının e-posta adresi.
+    marka:
+      type: string
+      description: E-postanın adına gittiği marka. Logoda ve imzada bu ad yazar.
     gonderen:
       type: string
       description: Gönderen adı ve adresi.
@@ -2622,6 +2729,11 @@ CrmEpostaOnizleme:
         - type: string
         - type: 'null'
       description: Ekteki teklif belgesinin HTML önizlemesi. Ek yoksa boştur.
+    randevu_baglantisi:
+      oneOf:
+        - type: string
+        - type: 'null'
+      description: E-postadaki randevu bağlantısının adresi. E-postada bağlantı yoksa boştur.
     kaynak_izi:
       type: string
       description: >-
@@ -2629,11 +2741,17 @@ CrmEpostaOnizleme:
         değiştirmez.
 CrmEpostaGonderimi:
   type: object
-  description: Bir e-posta gönderiminin kaydı.
+  description: Bir e-posta gönderiminin gerçek sonucu. Durumun anlamını ve sonraki adımı sunucu yazar.
   required:
     - kod
     - durum
+    - durum_adi
     - cumle
+    - neden
+    - sonraki_adim
+    - yeniden_gonderilebilir
+    - bekliyor
+    - alici_adresi
     - zaman
   properties:
     kod:
@@ -2641,14 +2759,41 @@ CrmEpostaGonderimi:
       description: Gönderimin kodu.
     durum:
       type: string
-      description: Gönderimin durumu.
+      description: >-
+        Gönderimin durumu. `kuyrukta` sırada bekler. `gonderildi` e-posta hizmetine verildi demektir.
+        `teslim` yalnız teslim bildirimi gelince yazılır. `hata` e-posta gitmedi ya da ulaşmadı demektir.
       enum:
         - kuyrukta
         - gonderildi
+        - teslim
         - hata
+    durum_adi:
+      type: string
+      description: Durumun ekranda yazan adı.
+      examples:
+        - Gönderim sırasında
     cumle:
       type: string
       description: Durumu söyleyen cümle.
+    neden:
+      type:
+        - string
+        - 'null'
+      description: E-postanın neden gitmediği. Hata yoksa `null` olur.
+    sonraki_adim:
+      type:
+        - string
+        - 'null'
+      description: Kullanıcının ne yapacağı. Yapılacak iş yoksa `null` olur.
+    yeniden_gonderilebilir:
+      type: boolean
+      description: Aynı e-posta yeniden gönderilebilir mi? Gitmiş olabilecek e-posta yeniden gönderilmez.
+    bekliyor:
+      type: boolean
+      description: Sonuç değişebilir mi? Doğruysa ekran sonucu sınırlı sayıda yeniler.
+    alici_adresi:
+      type: string
+      description: E-postanın gittiği adres.
     zaman:
       type: string
       format: date-time

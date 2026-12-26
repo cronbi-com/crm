@@ -44,6 +44,7 @@ METIN_SINIRLARI = {"konu": 120, "giris": 1200, "kapanis": 1200, "govde": 4000}
 METIN_SINIRI = 400
 PARAGRAFLI_METINLER = ("giris", "kapanis")
 # İmzanın alanları ve boş satırda düzenleme sırasında görünen ipucu.
+RANDEVU_SECIMI = "Görüşme için size uygun saati seçin"
 IMZA_IPUCLARI = {
     "ad": "Adınızı yazın",
     "unvan": "Unvanınızı yazın",
@@ -307,6 +308,12 @@ def randevu_html(g: dict) -> str:
     return bosluk + kutu(r, satirlar, r["nane"], "randevu", 16)
 
 
+def randevu_secimi_html(g: dict) -> str:
+    """Müşterinin kendi saatini seçtiği sayfanın bağlantısı. Kullanıcı bağlantıyı eklemediyse satır yoktur."""
+    adres = g.get("randevu_secimi")
+    return satir(renkler(g), bag(adres, RANDEVU_SECIMI, renkler(g)["bag"]), f"{govde(renkler(g))};padding:0 24px 12px") if adres else ""
+
+
 def kart_html(g: dict) -> str:
     parcalar, r, y = [], renkler(g), yazilar(g)
     for k in secilen_kartlar(g):
@@ -515,6 +522,7 @@ def kisa_ic(g: dict) -> str:
     return (
         satir(r, "&nbsp;", "font-size:16px;line-height:12px;padding:0")
         + "".join(satir(r, "<br>".join(kacis(s) for s in b.split("\n")), f"{govde(r)};padding:0 24px 12px") for b in bolumler)
+        + randevu_secimi_html(g)
         + satir(r, imza_html(g), f"{govde(r)};padding:4px 24px 24px")
         + satir(r, kacis(kunye(v)), f"{kucuk};padding:16px 24px 8px;border-top:1px solid {r['cizgi']}")
         + satir(
@@ -570,6 +578,7 @@ def sablon_ici(g: dict) -> str:
         + kart_html(g)
         + urun_html(g)
         + kapanis_ve_dugme(g)
+        + randevu_secimi_html(g)
         + satir(r, imza_html(g), f"{govde(r)};padding:4px 24px 24px")
         + alt_html(g)
     )
@@ -599,6 +608,8 @@ def eposta_metni(g: dict) -> str:
         "\n".join(x for x in ("--", f"{v['site_adresi']}/", kunye(v), iletisim.get("telefon"), iletisim["eposta"]) if x),
         f"Bu e-postaları almak istemiyorsanız bize yazın: {iletisim['eposta']}",
     ]
+    if g.get("randevu_secimi"):
+        son.insert(0, f"{RANDEVU_SECIMI}: {g['randevu_secimi']}")
     if g.get("kisa"):
         return "\n\n".join(b for b in (y["kisa:govde"], *son) if b) + "\n"
     teklif = g.get("teklif")
