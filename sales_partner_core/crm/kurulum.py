@@ -389,6 +389,12 @@ def calistir() -> None:
     sabah_isi.kur()
 
 
+def uygulama_kurulunca(ad: str) -> None:
+    """Siteye sonradan kurulan uygulamanın tablolarına alanlarımızı ekler. Göç beklenmez."""
+    if ad in ("crm", "helpdesk"):
+        calistir()
+
+
 def randevu_gruplarini_yaz() -> None:
     """Görevin grubu yazılmadan önce verilmiş randevuları işaretler. İşaretsiz randevu, ilk aramada kapanırdı."""
     gorevler = frappe.get_all(
