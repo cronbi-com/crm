@@ -1409,6 +1409,21 @@ export function useTalepGuncelle() {
 }
 
 /** Müşteriye yanıt ya da iç not yazar. Yanıtı sunucu e-postayla gönderir. */
+/** Sorumlusu olmayan talebi kullanıcıya verir. Başkası önce aldıysa sunucu 409 döner. */
+export function useTalepUstlen(kod: string) {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<TalepAyrintisi> => {
+      const { data } = await api.POST('/crm/destek/talepler/{kod}/ustlen', {
+        params: { path: { kod } },
+      });
+      return dolu(data);
+    },
+    onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmTalep(kod), yeni),
+    onSettled: () => crmYenile(istemci),
+  });
+}
+
 export function useTalepYanitla(kod: string) {
   const istemci = useQueryClient();
   return useMutation({

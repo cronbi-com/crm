@@ -2145,7 +2145,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     await expect(
       page.getByText('Hazır yanıt kutuya yazıldı. Göndermeden önce okuyun.'),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Gönderin' }).click();
+    await page.getByRole('button', { name: 'Müşteriye gönderin' }).click();
     await expect(page.getByText('Yanıtı gönderdiniz. Talep yanıtlandı oldu.')).toBeVisible();
     await expect(page.getByText('Sıra müşteride. Müşterinin yanıtı bekleniyor.')).toBeVisible();
     await expect(
@@ -2169,14 +2169,13 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     test.setTimeout(90_000);
     await ac(page, '/crm/destek/TLP-0006', { rol: 'ortak' });
     await page.getByRole('textbox', { name: 'Metin' }).fill('Merhaba.');
-    await page.getByRole('button', { name: 'Gönderin' }).click();
+    await page.getByRole('button', { name: 'Müşteriye gönderin' }).click();
     await expect(
       page.getByText('Kapalı talebe yanıt yazılmaz. Önce talebi yeniden açın.'),
     ).toBeVisible();
-    await page.getByRole('combobox', { name: 'Ne yazıyorsunuz?' }).click();
-    await secenek(page, 'İç not').click();
+    await page.getByRole('tab', { name: 'İç not' }).click();
     await page.getByRole('textbox', { name: 'Metin' }).fill('Müşteri telefonla aradı.');
-    await page.getByRole('button', { name: 'Gönderin' }).click();
+    await page.getByRole('button', { name: 'İç notu kaydedin' }).click();
     await expect(page.getByText('İç notu eklediniz.')).toBeVisible();
     const yazisma = page.getByRole('log', { name: 'Talebin yazışması' });
     await expect(yazisma.getByText('Müşteri telefonla aradı.')).toBeVisible();
@@ -2221,7 +2220,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     await axeDenetle(page);
     await ac(page, '/crm/destek/TLP-0001', { rol: 'muhasebe' });
     await expect(page.getByText('Bu talebi yalnız okuyabilirsiniz.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Gönderin' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Müşteriye gönderin' })).toHaveCount(0);
     await ac(page, '/crm/destek/TLP-0007', { rol: 'ortak' });
     await expect(page.getByText('Bu kayıt bulunamadı.')).toBeVisible();
   });

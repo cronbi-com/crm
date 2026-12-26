@@ -2219,6 +2219,26 @@ export interface paths {
     patch: operations['crmTalepGuncelle'];
     trace?: never;
   };
+  '/crm/destek/talepler/{kod}/ustlen': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sorumlusu olmayan talebi oturumdaki kullanıcıya verir.
+     * @description Talebi gören ve yazabilen herkes sorumlusu olmayan talebi üzerine alır. İki kişi aynı anda basarsa ilk yazan kazanır, ikincisi 409 alır. Başkasının talebi bu uçla alınmaz.
+     */
+    post: operations['crmTalepUstlen'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/destek/talepler/{kod}/yanitlar': {
     parameters: {
       query?: never;
@@ -2230,7 +2250,7 @@ export interface paths {
     put?: never;
     /**
      * Talebe yanıt ya da iç not yazar.
-     * @description Yanıt müşteriye e-postayla gider ve talep yanıtlandı olur. İç notu yalnız ekip görür. Kapalı talebe yanıt yazılmaz.
+     * @description Yanıt müşteriye e-postayla gider ve talep yanıtlandı olur. İç notu yalnız ekip görür. Kapalı talebe yanıt yazılmaz. `ekler` yanıtla giden dosyaların kodudur, dosya önce `POST /crm/ekler` ile talebe eklenir. `coz` doğruysa talep yanıttan sonra çözüldü olur, o zaman `surum` gerekir.
      */
     post: operations['crmTalepYanitla'];
     delete?: never;
@@ -7614,6 +7634,8 @@ export interface components {
       sonraki_durumlar: components['schemas']['CrmTalepDurumu'][];
       /** @description Kullanıcı bu talebe yanıt yazabiliyorsa doğrudur. */
       yanitlanabilir: boolean;
+      /** @description Talebin sorumlusu yoksa ve kullanıcı onu üzerine alabiliyorsa doğrudur. */
+      ustlenilebilir: boolean;
       /** @description Talebin atanabileceği kişiler. Atama yetkisi yoksa boştur. */
       sorumlular: components['schemas']['CrmSecenek'][];
     };
@@ -7634,6 +7656,12 @@ export interface components {
       tur: 'yanit' | 'ic-not';
       /** @description Yanıtın metni. */
       metin: string;
+      /** @description Yanıtla giden dosyaların kodları. Dosyalar bu talebin dosyaları olmalıdır. İç notta kullanılmaz. */
+      ekler?: string[];
+      /** @description Doğruysa talep yanıttan sonra çözüldü olur. İç notta kullanılmaz. */
+      coz?: boolean;
+      /** @description Ekrandaki talebin sürümü. Yalnız `coz` doğruyken gerekir. */
+      surum?: string;
     };
     /** @description Bir sorumlunun destek sayıları. */
     CrmDestekSorumluSatiri: {
@@ -12941,6 +12969,34 @@ export interface operations {
         };
       };
       400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmTalepUstlen: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Kaydın kodu. */
+        kod: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTalepAyrintisi'];
+        };
+      };
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];

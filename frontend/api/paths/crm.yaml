@@ -2392,6 +2392,43 @@ destek_talep:
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
       '409':
         $ref: ../openapi.yaml#/components/responses/Cakisma
+destek_talep_ustlen:
+  post:
+    operationId: crmTalepUstlen
+    tags:
+      - crm
+    summary: Sorumlusu olmayan talebi oturumdaki kullanıcıya verir.
+    description: >-
+      Talebi gören ve yazabilen herkes sorumlusu olmayan talebi üzerine alır. İki kişi aynı anda
+      basarsa ilk yazan kazanır, ikincisi 409 alır. Başkasının talebi bu uçla alınmaz.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Kaydın kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTalepAyrintisi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 destek_talep_yanitlar:
   post:
     operationId: crmTalepYanitla
@@ -2400,7 +2437,8 @@ destek_talep_yanitlar:
     summary: Talebe yanıt ya da iç not yazar.
     description: >-
       Yanıt müşteriye e-postayla gider ve talep yanıtlandı olur. İç notu yalnız ekip görür. Kapalı
-      talebe yanıt yazılmaz.
+      talebe yanıt yazılmaz. `ekler` yanıtla giden dosyaların kodudur, dosya önce `POST /crm/ekler`
+      ile talebe eklenir. `coz` doğruysa talep yanıttan sonra çözüldü olur, o zaman `surum` gerekir.
     security:
       - frappeOturumu: []
         csrfBelirteci: []

@@ -3255,6 +3255,7 @@ CrmTalepAyrintisi:
     - akis
     - sonraki_durumlar
     - yanitlanabilir
+    - ustlenilebilir
     - sorumlular
   properties:
     talep:
@@ -3275,6 +3276,9 @@ CrmTalepAyrintisi:
     yanitlanabilir:
       type: boolean
       description: Kullanıcı bu talebe yanıt yazabiliyorsa doğrudur.
+    ustlenilebilir:
+      type: boolean
+      description: Talebin sorumlusu yoksa ve kullanıcı onu üzerine alabiliyorsa doğrudur.
     sorumlular:
       type: array
       description: Talebin atanabileceği kişiler. Atama yetkisi yoksa boştur.
@@ -3315,6 +3319,18 @@ CrmTalepYaniti:
       minLength: 1
       maxLength: 5000
       description: Yanıtın metni.
+    ekler:
+      type: array
+      maxItems: 5
+      description: Yanıtla giden dosyaların kodları. Dosyalar bu talebin dosyaları olmalıdır. İç notta kullanılmaz.
+      items:
+        type: string
+    coz:
+      type: boolean
+      description: Doğruysa talep yanıttan sonra çözüldü olur. İç notta kullanılmaz.
+    surum:
+      type: string
+      description: Ekrandaki talebin sürümü. Yalnız `coz` doğruyken gerekir.
 CrmDestekSorumluSatiri:
   type: object
   description: Bir sorumlunun destek sayıları.

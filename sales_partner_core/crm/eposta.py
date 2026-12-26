@@ -1082,10 +1082,13 @@ def _tam_belge(html: str) -> str:
     )
 
 
-def _frappe_kuyruguna_al(kayit, hazir: dict, hesap, iletisim_adi: str, mesaj: str | None = None) -> None:
+def _frappe_kuyruguna_al(
+    kayit, hazir: dict, hesap, iletisim_adi: str, mesaj: str | None = None, dosyalar: list[str] | None = None
+) -> None:
     """E-postayı Frappe'nin e-posta kuyruğuna koyar. Kuyruk yeniden denemeyi ve durumu yürütür.
 
     `mesaj` verilirse gövde odur. Destek yanıtı bu yolu kullanır. Verilmezse gövde önizlemenin HTML belgesidir.
+    `dosyalar`, e-postaya eklenen `File` kayıtlarının adlarıdır. Frappe dosyayı gönderirken okur.
     """
     from frappe.email.doctype.email_queue.email_queue import QueueBuilder
 
@@ -1100,7 +1103,7 @@ def _frappe_kuyruguna_al(kayit, hazir: dict, hesap, iletisim_adi: str, mesaj: st
             return _tam_belge(self._message)
 
     onizleme = hazir["onizleme"]
-    ekler = []
+    ekler = [{"fid": ad} for ad in dosyalar or []]
     if hazir["teklif"]:
         ekler.append({"fname": onizleme["ekler"][0]["ad"], "fcontent": pdf_uret(onizleme["belge_html"])})
     kurucu = Kurucu(
@@ -1152,6 +1155,10 @@ def mailgun_ile_gonder(gonderim: str) -> None:
     dosyalar = []
     if kayit.belge_html:
         dosyalar.append(("attachment", (f"Teklif-{kayit.teklif}.pdf", pdf_uret(kayit.belge_html), "application/pdf")))
+    if kayit.tur == "destek":
+        from sales_partner_core.crm.destek_ekleri import mailgun_dosyalari
+
+        dosyalar.extend(mailgun_dosyalari(kayit.iletisim_kaydi))
     try:
         yanit = _mailgun_cagir(
             "post",

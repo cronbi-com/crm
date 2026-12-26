@@ -4,20 +4,16 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
-import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
-import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
-import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
 import { Dosyalar } from '../ortak/Dosyalar';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bilgiler, Bolum } from '../ortak/parcalar';
-import { useFormSemasiSorgusu } from '../sorgular';
 import type { TalepKarti } from './model';
 import type { TalepModeli } from './useTalep';
-
-const HAZIR_YOK = 'yok';
+import yanitStilleri from './yanit.module.css';
+import { YanitBolumu } from './YanitBolumu';
 
 /**
  * Talebin yazışması. Ant Design X balonlarıyla çizilir. Burası yapay zekâ sohbeti değildir.
@@ -42,8 +38,20 @@ function Yazisma({ model }: { model: TalepModeli }) {
           variant,
           shape: 'corner',
           header: <span className={stiller.balonUstu}>{satir.baslik}</span>,
-          footer: <span className={stiller.balonAlti}>{satir.zamanCumlesi}</span>,
-          classNames: { content: stiller.balon },
+          footer: (
+            <span className={stiller.balonAlti}>
+              {satir.eklerCumlesi ? (
+                <span className={yanitStilleri.balonEkleri}>{satir.eklerCumlesi}</span>
+              ) : null}
+              {satir.zamanCumlesi}
+            </span>
+          ),
+          classNames: {
+            content:
+              satir.tur === 'ic-not'
+                ? `${stiller.balon} ${yanitStilleri.notBalonu}`
+                : stiller.balon,
+          },
         };
       }),
     [model.akis],
@@ -55,52 +63,6 @@ function Yazisma({ model }: { model: TalepModeli }) {
     <div role="log" aria-label={t('crm:destek.talep.yazisma')} className={stiller.gunluk}>
       <Bubble.List items={ogeler} autoScroll={false} rootClassName={stiller.balonListesi} />
     </div>
-  );
-}
-
-/** Yanıt kutusu. Form sunucunun şemasından çizilir. Gönder düğmesi sayfanın tek ana düğmesidir. */
-function YanitFormu({ model }: { model: TalepModeli }) {
-  const { t } = useTranslation();
-  const sorgu = useFormSemasiSorgusu('destek-yanit');
-  const sema = jsonSemaMi(sorgu.data) ? sorgu.data : null;
-  if (sorgu.isPending) return <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
-  if (!sema) {
-    return (
-      <HataDurumu
-        baslik={t('crm:islem.semaHatasi')}
-        tekrarDene={() => void sorgu.refetch()}
-        yuzey="yok"
-      />
-    );
-  }
-  return (
-    <>
-      {model.hazirYanitlar.length > 0 ? (
-        <MarkaliSecim
-          // Seçim her doldurmadan sonra başa döner. Böylece aynı yanıt yeniden seçilebilir.
-          key={`hazir-${model.yanitAnahtari}`}
-          etiket={t('crm:destek.talep.hazirYanit')}
-          defaultValue={HAZIR_YOK}
-          onChange={(deger) => {
-            if (deger !== HAZIR_YOK) void model.hazirYanitSec(deger);
-          }}
-          options={[
-            { value: HAZIR_YOK, label: t('crm:destek.talep.hazirYanitYok') },
-            ...model.hazirYanitlar,
-          ]}
-        />
-      ) : null}
-      <SemaForm
-        key={model.yanitAnahtari}
-        sema={sema}
-        baslangic={model.yanitBaslangici}
-        onDegis={model.yanitDegis}
-        onGonder={(alanlar) => void model.yanitGonder(alanlar)}
-        gonderEtiketi={t('crm:destek.talep.yanitGonder')}
-        devreDisi={model.yanitGidiyor}
-        formKimligi="crm-destek-yanit"
-      />
-    </>
   );
 }
 
@@ -123,6 +85,14 @@ export function TalepIcerigi({ model, talep }: { model: TalepModeli; talep: Tale
         <p className={stiller.cumle}>{talep.bekleyenCumlesi}</p>
         <p className={stiller.cumle}>{talep.slaCumlesi}</p>
         <p className={stiller.ikincilCumle}>{talep.sorumluCumlesi}</p>
+        {model.ustlenilebilir ? (
+          <div className={stiller.eylemler}>
+            <IkincilDugme loading={model.ustleniliyor} onClick={() => void model.ustlen()}>
+              {t('crm:destek.talep.ustlen')}
+            </IkincilDugme>
+          </div>
+        ) : null}
+        <IslemDurumu sonuc={model.ustlenmeSonucu} hata={model.ustlenmeHatasi} />
       </section>
 
       <Bolum baslik={t('crm:destek.talep.yazismaBasligi')}>
@@ -131,10 +101,7 @@ export function TalepIcerigi({ model, talep }: { model: TalepModeli; talep: Tale
 
       <Bolum baslik={t('crm:destek.talep.yanitBasligi')}>
         {model.yanitlanabilir ? (
-          <>
-            <p className={stiller.ikincilCumle}>{t('crm:destek.talep.yanitAciklama')}</p>
-            <YanitFormu model={model} />
-          </>
+          <YanitBolumu model={model.yanit} />
         ) : (
           <BilgiKutusu>{t('crm:destek.talep.saltOkur')}</BilgiKutusu>
         )}

@@ -1,0 +1,202 @@
+import { useMemo, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AnaDugme } from '@/katalog/AnaDugme';
+import { HataDurumu } from '@/katalog/HataDurumu';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { MarkaliSecim } from '@/katalog/MarkaliSecim';
+import { Sekmeler } from '@/katalog/Sekmeler';
+import { jsonSemaMi, SemaForm, type JsonSema } from '@/katalog/semaForm';
+import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import ortak from '../ortak/crm.module.css';
+import { useFormSemasiSorgusu } from '../sorgular';
+import type { YanitModeli } from './useYanit';
+import stiller from './yanit.module.css';
+
+const HAZIR_YOK = 'yok';
+const YANIT_FORMU = 'crm-destek-yanit';
+const NOT_FORMU = 'crm-destek-ic-not';
+
+/** Metin alanının şeması sunucudan gelir. Türü sekme söyler, bu yüzden tür alanı formda çizilmez. */
+function metinSemasi(sema: JsonSema): JsonSema {
+  const metin = sema.properties?.metin;
+  return { ...sema, required: ['metin'], properties: metin ? { metin } : {} };
+}
+
+/** Yanıtla gidecek dosyalar. Dosya, yanıt gönderilirken yüklenir. */
+function YanitDosyalari({ model }: { model: YanitModeli }) {
+  const { t } = useTranslation();
+  const girdi = useRef<HTMLInputElement>(null);
+  if (!model.dosyaEklenebilir) return null;
+  return (
+    <div className={stiller.dosyalar}>
+      {model.dosyalar.length > 0 ? (
+        <ul className={stiller.dosyaListesi} aria-label={t('crm:destek.talep.yanitDosyalari')}>
+          {model.dosyalar.map((dosya) => (
+            <li key={dosya.anahtar} className={stiller.dosya}>
+              <span className={stiller.dosyaAdi}>{dosya.ad}</span>
+              <IkincilDugme
+                disabled={model.gidiyor}
+                aria-label={t('crm:destek.talep.dosyaCikarEtiketi', { ad: dosya.ad })}
+                onClick={() => model.dosyaCikar(dosya.anahtar)}
+              >
+                {t('crm:destek.talep.dosyaCikar')}
+              </IkincilDugme>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <input
+        ref={girdi}
+        type="file"
+        multiple
+        accept={model.dosyaKabul}
+        aria-label={t('crm:destek.talep.dosyaGirdisi')}
+        tabIndex={-1}
+        className={ortak.gorselGizli}
+        onChange={(olay) => {
+          model.dosyaSec([...(olay.target.files ?? [])]);
+          olay.target.value = '';
+        }}
+      />
+      <div className={ortak.eylemler}>
+        <IkincilDugme
+          disabled={model.gidiyor || model.dosyaSiniri}
+          onClick={() => girdi.current?.click()}
+        >
+          {t('crm:destek.talep.dosyaEkle')}
+        </IkincilDugme>
+      </div>
+      <p className={ortak.ikincilCumle}>{t('crm:destek.talep.dosyaAciklama')}</p>
+    </div>
+  );
+}
+
+function MusteriyeYanit({ model, sema }: { model: YanitModeli; sema: JsonSema }) {
+  const { t } = useTranslation();
+  const form = model.formlar.yanit;
+  // Formun iki gönder düğmesi vardır. Hangisine basıldığı burada tutulur.
+  const coz = useRef(false);
+  return (
+    <div className={stiller.yanitYuzeyi}>
+      <p className={ortak.cumle}>{t('crm:destek.talep.yanitAciklama')}</p>
+      {model.hazirYanitlar.length > 0 ? (
+        <MarkaliSecim
+          // Seçim her doldurmadan sonra başa döner. Böylece aynı yanıt yeniden seçilebilir.
+          key={`hazir-${form.anahtar}`}
+          etiket={t('crm:destek.talep.hazirYanit')}
+          defaultValue={HAZIR_YOK}
+          onChange={(deger) => {
+            if (deger !== HAZIR_YOK) void model.hazirYanitSec(deger);
+          }}
+          options={[
+            { value: HAZIR_YOK, label: t('crm:destek.talep.hazirYanitYok') },
+            ...model.hazirYanitlar,
+          ]}
+        />
+      ) : null}
+      <SemaForm
+        key={form.anahtar}
+        sema={sema}
+        baslangic={form.baslangic}
+        onGonder={(alanlar) => void model.gonder('yanit', alanlar, coz.current)}
+        gonderEtiketi={t('crm:destek.talep.yanitGonder')}
+        gonderYeri="disari"
+        devreDisi={model.gidiyor}
+        formKimligi={YANIT_FORMU}
+      />
+      <YanitDosyalari model={model} />
+      <div className={ortak.eylemler}>
+        <AnaDugme
+          htmlType="submit"
+          form={YANIT_FORMU}
+          loading={model.gidiyor}
+          onClick={() => {
+            coz.current = false;
+          }}
+        >
+          {t('crm:destek.talep.yanitGonder')}
+        </AnaDugme>
+        {model.cozulebilir ? (
+          <IkincilDugme
+            htmlType="submit"
+            form={YANIT_FORMU}
+            disabled={model.gidiyor}
+            onClick={() => {
+              coz.current = true;
+            }}
+          >
+            {t('crm:destek.talep.yanitVeCoz')}
+          </IkincilDugme>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function IcNot({ model, sema }: { model: YanitModeli; sema: JsonSema }) {
+  const { t } = useTranslation();
+  const form = model.formlar['ic-not'];
+  return (
+    <div className={stiller.notYuzeyi}>
+      <p className={stiller.notUyarisi}>{t('crm:destek.talep.notAciklama')}</p>
+      <SemaForm
+        key={form.anahtar}
+        sema={sema}
+        baslangic={form.baslangic}
+        onGonder={(alanlar) => void model.gonder('ic-not', alanlar)}
+        gonderEtiketi={t('crm:destek.talep.notKaydet')}
+        gonderYeri="disari"
+        devreDisi={model.gidiyor}
+        formKimligi={NOT_FORMU}
+      />
+      <div className={ortak.eylemler}>
+        <AnaDugme htmlType="submit" form={NOT_FORMU} loading={model.gidiyor}>
+          {t('crm:destek.talep.notKaydet')}
+        </AnaDugme>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Yanıt kutusu. "Müşteriye yanıt" ve "İç not" iki ayrı sekmedir.
+ * İç notun zemini, uyarısı ve düğmesi farklıdır. Kullanıcı neyi nereye yazdığını görür.
+ * Gizli sekmenin formu yerinde kalır. Bu yüzden yazılan metin kaybolmaz.
+ */
+export function YanitBolumu({ model }: { model: YanitModeli }) {
+  const { t } = useTranslation();
+  const sorgu = useFormSemasiSorgusu('destek-yanit');
+  const sema = useMemo(
+    () => (jsonSemaMi(sorgu.data) ? metinSemasi(sorgu.data) : null),
+    [sorgu.data],
+  );
+  if (sorgu.isPending) return <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+  if (!sema) {
+    return (
+      <HataDurumu
+        baslik={t('crm:islem.semaHatasi')}
+        tekrarDene={() => void sorgu.refetch()}
+        yuzey="yok"
+      />
+    );
+  }
+  return (
+    <Sekmeler
+      activeKey={model.tur}
+      onChange={model.turSec}
+      aria-label={t('crm:destek.talep.yanitBasligi')}
+      items={[
+        {
+          key: 'yanit',
+          label: t('crm:destek.talep.sekmeYanit'),
+          children: <MusteriyeYanit model={model} sema={sema} />,
+        },
+        {
+          key: 'ic-not',
+          label: t('crm:destek.talep.sekmeNot'),
+          children: <IcNot model={model} sema={sema} />,
+        },
+      ]}
+    />
+  );
+}

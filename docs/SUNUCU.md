@@ -1398,6 +1398,14 @@ Görme kuralı şudur:
 - Ağ lideri ayrıca ekibindeki üyelere atanan ve onların kayıtlarına bağlı talepleri görür.
 - Görülemeyen talep 404 döner. Sorumluyu yalnız sahip, operasyon ve ağ lideri değiştirir.
 
+`POST /crm/destek/talepler/{kod}/ustlen` ucu sorumlusu olmayan talebi kullanıcıya verir:
+
+- Talebi gören ve destek yazma izni olan herkes ucu kullanır. Uç gövde istemez.
+- İki kişi aynı anda basarsa talebin kilidini ilk alan kazanır. İkincisi 409 `talep-ustlenilmis` alır.
+- Kullanıcı iki kez basarsa ikinci basış bir şey değiştirmez.
+- Başkasının talebi bu uçla alınmaz. Onu yalnız sorumluyu değiştirebilen roller alır.
+- Ayrıntıdaki `ustlenilebilir` alanı düğmenin çizilip çizilmeyeceğini söyler.
+
 Çözüm süresinin kuralı şudur:
 
 - Süre önceliğe göre dakikadır ve talebin açılışından sayılır. Çalışma saati ve bekleme süresi düşülmez.
@@ -1420,6 +1428,9 @@ Yanıt şöyle gönderilir:
 5. Talep "yanıtlandı" olur. Her yanıt için bir `SP Eposta Gonderimi` kaydı açılır.
 
 - Kapalı talebe yanıt yazılmaz. Sunucu 409 `talep-kapali` döner. İç not her durumda yazılır ve müşteriye gitmez.
+- Yanıt `ekler` alanında en çok 5 dosya kodu taşır. Dosya önce `POST /crm/ekler` ile talebe eklenir. Toplam sınır 15 MB'tır.
+- Dosya başka talebin dosyasıysa backend 400 `ek-bulunamadi` döner. İç not dosya taşımaz.
+- `coz` doğruysa talep yanıttan sonra "çözüldü" olur. Bu istek `surum` ister. Müşteri o sırada yazdıysa backend 409 `surum-eski` döner.
 - Yanıt, kapalı olmayan her durumdaki talebi "yanıtlandı" yapar. Akışa "Yanıt e-posta kuyruğuna alındı." olayı yazılır.
 - İzin verilmeyen durum geçişi 409 `gecis-yok` döner.
 - Müşterinin e-posta adresi yoksa yanıt 409 `eposta-yok` döner. E-posta ayarları eksikse 409 `eposta-hazir-degil` döner.

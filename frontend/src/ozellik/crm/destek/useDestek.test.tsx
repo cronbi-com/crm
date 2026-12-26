@@ -134,11 +134,11 @@ describe('useTalep', () => {
 
   it('hazır yanıtı kutuya yazar, yanıtı gönderir ve durumu değiştirir', async () => {
     const kayit = talep('TLP-0001');
-    const ilk = await bekle(kayit, (x) => x.durum === 'hazir' && x.hazirYanitlar.length > 0);
-    await act(() => ilk.hazirYanitSec('HZY-0001'));
-    const doldu = await bekle(kayit, (x) => x.yanitBaslangici.metin !== undefined);
-    expect(doldu.yanitBaslangici.metin).toContain('Merhaba Selin Akın,');
-    await act(() => doldu.yanitGonder({ tur: 'yanit', metin: 'Sorunu çözdük.' }));
+    const ilk = await bekle(kayit, (x) => x.durum === 'hazir' && x.yanit.hazirYanitlar.length > 0);
+    await act(() => ilk.yanit.hazirYanitSec('HZY-0001'));
+    const doldu = await bekle(kayit, (x) => x.yanit.formlar.yanit.anahtar === 1);
+    expect(doldu.yanit.formlar.yanit.baslangic.metin).toContain('Merhaba Selin Akın,');
+    await act(() => doldu.yanit.gonder('yanit', { metin: 'Sorunu çözdük.' }));
     const gitti = await bekle(kayit, (x) => x.talep?.durumAdi === 'Yanıtlandı');
     expect(gitti.sonuc).toBe('Yanıtı gönderdiniz. Talep yanıtlandı oldu.');
     expect(gitti.akis.at(-1)?.metin).toBe(

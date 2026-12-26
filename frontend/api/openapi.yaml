@@ -298,6 +298,8 @@ paths:
     $ref: ./paths/crm.yaml#/destek_talepler
   /crm/destek/talepler/{kod}:
     $ref: ./paths/crm.yaml#/destek_talep
+  /crm/destek/talepler/{kod}/ustlen:
+    $ref: ./paths/crm.yaml#/destek_talep_ustlen
   /crm/destek/talepler/{kod}/yanitlar:
     $ref: ./paths/crm.yaml#/destek_talep_yanitlar
   /crm/destek/hazir-yanitlar:

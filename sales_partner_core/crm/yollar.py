@@ -464,6 +464,7 @@ YOLLAR = [
     ("GET", rf"crm/destek/talepler/{KOD}", uc(destek.talep_getir)),
     ("PATCH", rf"crm/destek/talepler/{KOD}", uc(destek.talep_guncelle, govdeli=True)),
     ("POST", rf"crm/destek/talepler/{KOD}/yanitlar", uc(destek.talep_yanitla, 201, govdeli=True)),
+    ("POST", rf"crm/destek/talepler/{KOD}/ustlen", uc(destek.talep_ustlen)),
     ("GET", r"crm/destek/hazir-yanitlar", uc(destek.hazir_yanit_listesi)),
     ("POST", r"crm/destek/hazir-yanitlar", uc(destek.hazir_yanit_ekle, 201, govdeli=True)),
     ("PATCH", rf"crm/destek/hazir-yanitlar/{KOD}", uc(destek.hazir_yanit_guncelle, govdeli=True)),
