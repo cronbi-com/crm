@@ -26,10 +26,12 @@ import { crmDestekIsleyicileri } from './crmDestek';
 import { crmEkIsleyicileri } from './crmEkler';
 import { crmOzelAlanIsleyicileri } from './crmOzelAlan';
 import { crmEpostaIsleyicileri } from './crmEposta';
+import { crmEpostaGonderimIsleyicileri } from './crmEpostaGonderimleri';
 import { crmTeklifIsleyicileri } from './crmTeklif';
 import { crmRandevuBaglantisiIsleyicileri } from './crmRandevuBaglantisi';
 import { crmTeklifBaglantisiIsleyicileri } from './crmTeklifBaglantisi';
 import { crmTeklifIslemiIsleyicileri } from './crmTeklifIslemleri';
+import { crmTeklifKarariIsleyicileri } from './crmTeklifKarari';
 import { crmTemsilciRaporuIsleyicileri } from './crmTemsilciRaporu';
 import { crmUrunIsleyicileri } from './crmUrun';
 import { crmYonetimIsleyicileri } from './crmYonetim';
@@ -89,6 +91,7 @@ export const isleyiciler: HttpHandler[] = [
   ...suzgecIsleyicileri,
   ...takvimIsleyicileri,
   ...taslaklarIsleyicileri,
+  ...crmEpostaGonderimIsleyicileri,
   ...crmIsleyicileri,
   ...crmGorunumIsleyicileri,
   ...crmTemsilciRaporuIsleyicileri,
@@ -98,6 +101,7 @@ export const isleyiciler: HttpHandler[] = [
   ...crmUrunIsleyicileri,
   ...crmTeklifBaglantisiIsleyicileri,
   ...crmTeklifIslemiIsleyicileri,
+  ...crmTeklifKarariIsleyicileri,
   ...crmRandevuBaglantisiIsleyicileri,
   ...crmEpostaIsleyicileri,
   ...crmAktarimIsleyicileri,

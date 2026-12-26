@@ -1592,6 +1592,52 @@ teklif:
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
       '409':
         $ref: ../openapi.yaml#/components/responses/Cakisma
+teklif_karar_duzelt:
+  post:
+    operationId: crmTeklifKararDuzelt
+    tags:
+      - crm
+    summary: Yanlış yazılan teklif kararını düzeltir.
+    description: >-
+      Yalnız yönetim düzeltir. Gerekçe zorunludur. Gerekçe fırsatın geçmişine ve denetim kaydına yazılır.
+      Müşterinin kendi onayı ve fırsatı kapanan teklifin kararı düzeltilmez. O durumda 409
+      `karar-duzeltilemez` döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Teklifin kodu.
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmTeklifKararDuzeltmeIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTeklif
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 teklif_firsata_isle:
   post:
     operationId: crmTeklifiFirsataIsle
@@ -1708,8 +1754,8 @@ eposta_gonder:
       - crm
     summary: E-postayı gönderir.
     description: >-
-      Sunucu e-postayı gönderim kuyruğuna alır ve kaydın geçmişine yazar. Tür teklifse teklif
-      belgesi PDF olarak eklenir ve taslak teklif gönderildi olur. Aynı Idempotency-Key ile gelen
+      Sunucu e-postayı gönderim sırasına alır ve kaydın geçmişine yazar. Tür teklifse teklif belgesi
+      PDF olarak eklenir. Taslak teklif, e-posta gerçekten gidince gönderildi olur. Aynı Idempotency-Key ile gelen
       ikinci istek yeni e-posta göndermez. İkinci isteğin içeriği farklıysa 409 `onceki-gonderildi`
       döner. Alıcı ya da teklif önizlemeden sonra değiştiyse 409 `onizleme-eski` döner.
     security:
@@ -1748,6 +1794,78 @@ eposta_gonder:
         description: Aynı gönderimin iki kez yapılmasını önleyen anahtar.
         schema:
           type: string
+eposta_gonderimi:
+  get:
+    operationId: crmEpostaGonderimiGetir
+    tags:
+      - crm
+    summary: Gönderimin son sonucunu getirir.
+    description: >-
+      Bekleyen sonucu gönderim kuyruğundan alır ve kayda yazar. Kullanıcı e-postanın kaydını
+      göremiyorsa 404 döner.
+    security:
+      - frappeOturumu: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Gönderimin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaGonderimi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+eposta_yeniden_gonder:
+  post:
+    operationId: crmEpostaYenidenGonder
+    tags:
+      - crm
+    summary: Gitmeyen e-postayı yeniden gönderir.
+    description: >-
+      Aynı e-postayı yeniden gönderim sırasına koyar. E-posta zaten sıradaysa ya da gittiyse yeni e-posta
+      üretmez, son durumu döner. Gitmiş olabilecek e-posta 409 `yeniden-gonderilemez` alır. Teklif bu arada
+      değiştiyse 409 `teklif-degisti` döner.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Gönderimin kodu.
+        schema:
+          type: string
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmEpostaGonderimi
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 eposta_ayarlar:
   get:
     operationId: crmEpostaAyarlariGetir

@@ -7,7 +7,7 @@
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { CRM_KIPI } from '../../kip';
-import { adayGruplari, crmDeposu, gorunenGorevler, kayitBul } from './crm';
+import { adayGruplari, crmDeposu, gorunenGorevler, kayitBul, gitmeyenEposta } from './crm';
 import { donemAraligi } from './crmListeSuzgeci';
 import type { FirsatKaydi, KayitTuru } from './crmVeri';
 import type { Sema } from './tipler';
@@ -146,6 +146,7 @@ function isler(b: Baglam, aralik: Aralik): Is[] {
     if (!olcut || h.personel_eposta || h.posta?.yon === 'gelen' || !aralikta(h.tarih, aralik)) {
       continue;
     }
+    if (gitmeyenEposta(h)) continue;
     ekle(
       olcut,
       h.yapan_kodu,
