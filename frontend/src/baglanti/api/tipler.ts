@@ -2679,6 +2679,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/otomatik-kurallar': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Projenin otomatik kurallarını getirir.
+     * @description Her kural bir olayı izler ve yalnız ekibe haber verir. Müşteriye ileti gitmez. Kurallar her sabah saat 09.00'da çalışır. Gönderilemeyen e-posta kuralı o anda çalışır. Kuralları işletme sahibi ve operasyon görür. Başka rol 403 alır.
+     */
+    get: operations['crmOtomatikKurallariGetir'];
+    /**
+     * Projenin otomatik kurallarını kaydeder.
+     * @description Kuralları işletme sahibi ve operasyon değiştirir. Yalnız değişen kurallar gönderilebilir. Açılan ya da gün sayısı değişen kural o gün başlar. Eski kayıtlar için bildirim yazmaz.
+     */
+    put: operations['crmOtomatikKurallariKaydet'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/eposta/imza': {
     parameters: {
       query?: never;
@@ -7726,6 +7750,53 @@ export interface components {
       /** @description Ekranın okuduğu sürüm. Eski sürüm 409 alır. */
       surum: string;
     };
+    /** @description Bir otomatik kural ve projedeki ayarı. */
+    CrmOtomatikKural: {
+      /** @description Kuralın değişmeyen kodu. Örneğin `gorev-gecikti`. */
+      kod: string;
+      /** @description Kuralı anlatan tam cümle. Gün sayısının yerinde `{gun}` yazar. Ekran oraya sayıyı koyar. */
+      cumle: string;
+      /** @description Kuralın ek açıklaması. Açıklaması olmayan kuralda boştur. */
+      aciklama: string | null;
+      /** @description Kural bu projede çalışıyorsa doğrudur. */
+      acik: boolean;
+      /** @description Kuralın beklediği gün sayısı. Gün beklemeyen kuralda boştur. */
+      gun: number | null;
+    };
+    /** @description Kuralların son sabah çalışması. Bilgi gerçek çalışma kaydından gelir. */
+    CrmKuralCalismasi: {
+      /** @description Kurallar bu projede en az bir kez çalıştıysa doğrudur. */
+      calisti: boolean;
+      /** @description Son çalışma yarıda kaldıysa ya da bir bölümü tamamlanmadıysa doğrudur. */
+      sorunlu: boolean;
+      /** @description Son çalışmanın gününü, saatini ve bildirim sayısını söyleyen cümle. */
+      cumle: string;
+    };
+    /** @description Projenin otomatik kuralları. */
+    CrmOtomatikKurallar: {
+      kurallar: components['schemas']['CrmOtomatikKural'][];
+      /** @description Seçilebilen en küçük gün sayısı. */
+      gun_en_az: number;
+      /** @description Seçilebilen en büyük gün sayısı. */
+      gun_en_cok: number;
+      son_calisma: components['schemas']['CrmKuralCalismasi'];
+      /** @description Ayarların sürümü. Ayar hiç kaydedilmediyse "0" olur. */
+      surum: string;
+    };
+    CrmOtomatikKuralDegisikligi: {
+      /** @description Kuralın kodu. */
+      kod: string;
+      /** @description Kural çalışsın mı? */
+      acik: boolean;
+      /** @description Beklenecek gün sayısı. Gün beklemeyen kuralda boş gönderilir. */
+      gun: number | null;
+    };
+    CrmOtomatikKurallarGuncelleme: {
+      /** @description Değişen kurallar. Listede olmayan kural değişmez. */
+      kurallar: components['schemas']['CrmOtomatikKuralDegisikligi'][];
+      /** @description Ekranın okuduğu sürüm. Eski sürüm 409 alır. */
+      surum: string;
+    };
     /** @description Satış raporu. Bütün sayıları, toplamları ve oranları sunucu hesaplar. */
     CrmRapor: {
       /** @description Seçilen aralık. Aralık seçilmediyse boştur. */
@@ -8608,10 +8679,11 @@ export interface components {
       /** @description Bildirimin kodu. */
       kod: string;
       /**
-       * @description Bildirimin türü. `musteri-yaniti` müşterinin destek talebine yazdığı yanıttır. `talep` destek talebiyle ilgili öteki olaylardır. Örneğin talep size atanmıştır.
+       * @description Bildirimin türü. `musteri-yaniti` müşterinin destek talebine yazdığı yanıttır. `talep` destek talebiyle ilgili öteki olaylardır. Örneğin talep size atanmıştır. `eposta-hatasi` gönderilemeyen e-postayı haber verir.
        * @enum {string}
        */
-      tur: 'hatirlatma' | 'atama' | 'teklif' | 'dosya' | 'talep' | 'musteri-yaniti';
+      tur:
+        'hatirlatma' | 'atama' | 'teklif' | 'dosya' | 'talep' | 'musteri-yaniti' | 'eposta-hatasi';
       /** @description Ne olduğunu söyleyen cümle. */
       cumle: string;
       /**
@@ -8651,7 +8723,8 @@ export interface components {
        * @description Bildirimin türü. Değerler `CrmBildirim` şemasındaki türlerdir.
        * @enum {string}
        */
-      tur: 'hatirlatma' | 'atama' | 'teklif' | 'dosya' | 'talep' | 'musteri-yaniti';
+      tur:
+        'hatirlatma' | 'atama' | 'teklif' | 'dosya' | 'talep' | 'musteri-yaniti' | 'eposta-hatasi';
       /** @description Bu bildirim e-postayla da gider mi? */
       eposta: boolean;
       /** @description Bu bildirim anlık bildirimle de gider mi? */
@@ -9006,6 +9079,8 @@ export interface components {
       sorumlu_atayabilir: boolean;
       /** @description Kullanıcı ürün kataloğuna ürün ekleyebiliyor, ürünü değiştirebiliyor ve kapatabiliyorsa doğrudur. İşletme sahibi ve operasyon rolü için doğrudur. */
       urun_yonetebilir: boolean;
+      /** @description Kullanıcı otomatik kuralları görebiliyor ve değiştirebiliyorsa doğrudur. İşletme sahibi ve operasyon rolü için doğrudur. */
+      kural_yonetebilir: boolean;
     };
     /**
      * @description Denetim kaydındaki işlemin türü.
@@ -14918,6 +14993,60 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CrmMenuTercihi'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmOtomatikKurallariGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmOtomatikKurallar'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  crmOtomatikKurallariKaydet: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmOtomatikKurallarGuncelleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmOtomatikKurallar'];
         };
       };
       400: components['responses']['GecersizIstek'];

@@ -14,7 +14,7 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
   }, bilgi) => {
     await ac(page, '/crm/bildirimler', { rol: 'ortak', genislik });
     const liste = page.getByRole('list', { name: 'Bildirim türleri' });
-    await expect(liste.getByRole('group')).toHaveCount(6);
+    await expect(liste.getByRole('group')).toHaveCount(7);
     await expect(liste.getByRole('checkbox', { checked: true })).toHaveCount(0);
     const kaydet = page.getByRole('button', { name: 'Tercihleri kaydedin' });
     await expect(kaydet).toBeDisabled();

@@ -1,0 +1,63 @@
+otomatik_kurallar:
+  get:
+    operationId: crmOtomatikKurallariGetir
+    tags:
+      - crm
+    summary: Projenin otomatik kurallarını getirir.
+    description: >-
+      Her kural bir olayı izler ve yalnız ekibe haber verir. Müşteriye ileti gitmez.
+      Kurallar her sabah saat 09.00'da çalışır. Gönderilemeyen e-posta kuralı o anda çalışır.
+      Kuralları işletme sahibi ve operasyon görür. Başka rol 403 alır.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmOtomatikKurallar
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+  put:
+    operationId: crmOtomatikKurallariKaydet
+    tags:
+      - crm
+    summary: Projenin otomatik kurallarını kaydeder.
+    description: >-
+      Kuralları işletme sahibi ve operasyon değiştirir. Yalnız değişen kurallar gönderilebilir.
+      Açılan ya da gün sayısı değişen kural o gün başlar. Eski kayıtlar için bildirim yazmaz.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmOtomatikKurallarGuncelleme
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmOtomatikKurallar
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma

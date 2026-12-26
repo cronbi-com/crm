@@ -74,6 +74,7 @@ const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor', 'crm-destek
 const SATIS_AYAR_KIMLIKLERI = new Set([
   'crm-eposta-ayarlari',
   'crm-teklif-kosullari',
+  'crm-otomatik-kurallar',
   'crm-yardim-kisileri',
   'crm-ozel-alanlar',
   'crm-urunler',
@@ -222,6 +223,7 @@ export function gezinmeModeli(
     oge('crm-ara', t('ortak:gezinme.crmAra'), ay),
     oge('crm-eposta-ayarlari', t('ortak:gezinme.crmEpostaAyarlari'), ay),
     oge('crm-teklif-kosullari', t('ortak:gezinme.crmTeklifKosullari'), ay),
+    oge('crm-otomatik-kurallar', t('ortak:gezinme.crmOtomatikKurallar'), ay),
     oge('crm-yardim-kisileri', t('ortak:gezinme.crmYardimKisileri'), ay),
     oge('crm-ozel-alanlar', t('ortak:gezinme.crmOzelAlanlar'), ay),
     oge('crm-urunler', t('ortak:gezinme.crmUrunler'), ay),

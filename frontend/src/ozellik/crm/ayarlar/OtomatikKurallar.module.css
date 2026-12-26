@@ -1,0 +1,74 @@
+.liste {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Dar alanda cümle üstte, ayarlar altta durur. Geniş alanda tek satırdır. */
+.satir {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b6);
+  padding-block: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.liste > li + li {
+  box-shadow: 0 -1px 0 0 var(--sp-renk-ayirici);
+}
+
+.cumle {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.ayarlar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.anahtar {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.etiket {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  cursor: pointer;
+}
+
+/* Anahtarın görünür boyu küçüktür. Dokunma alanı en az dokunma tokenı kadardır. */
+.dugme {
+  flex: none;
+}
+
+.dugme::after {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  inline-size: max(100%, var(--sp-dokunma-alani));
+  block-size: var(--sp-dokunma-alani);
+  transform: translate(-50%, -50%);
+  content: '';
+}
+
+@container (min-width: 44rem) {
+  .satir {
+    grid-template-columns: minmax(0, 28rem) minmax(0, 18rem);
+    align-items: start;
+  }
+}

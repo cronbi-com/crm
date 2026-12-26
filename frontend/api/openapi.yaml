@@ -342,6 +342,8 @@ paths:
     $ref: ./paths/crm.yaml#/destek_rapor
   /crm/menu-tercihi:
     $ref: ./paths/crmMenu.yaml#/menu_tercihi
+  /crm/otomatik-kurallar:
+    $ref: ./paths/crmKural.yaml#/otomatik_kurallar
   /crm/eposta/imza:
     $ref: ./paths/crm.yaml#/eposta_imza
   /crm/eposta/taslak:
@@ -1127,6 +1129,16 @@ components:
       $ref: ./schemas/crmMenu.yaml#/CrmMenuTercihi
     CrmMenuTercihiGuncelleme:
       $ref: ./schemas/crmMenu.yaml#/CrmMenuTercihiGuncelleme
+    CrmOtomatikKural:
+      $ref: ./schemas/crmKural.yaml#/CrmOtomatikKural
+    CrmKuralCalismasi:
+      $ref: ./schemas/crmKural.yaml#/CrmKuralCalismasi
+    CrmOtomatikKurallar:
+      $ref: ./schemas/crmKural.yaml#/CrmOtomatikKurallar
+    CrmOtomatikKuralDegisikligi:
+      $ref: ./schemas/crmKural.yaml#/CrmOtomatikKuralDegisikligi
+    CrmOtomatikKurallarGuncelleme:
+      $ref: ./schemas/crmKural.yaml#/CrmOtomatikKurallarGuncelleme
     CrmRapor:
       $ref: ./schemas/crm.yaml#/CrmRapor
     CrmParaBirimi:

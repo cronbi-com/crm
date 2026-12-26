@@ -92,6 +92,7 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
     // CRM ayar ekranlarını yalnız işletme sahibi görür.
     'crm-eposta-ayarlari',
     'crm-teklif-kosullari',
+    'crm-otomatik-kurallar',
     'crm-yardim-kisileri',
     'crm-ozel-alanlar',
     'crm-urunler',
@@ -116,8 +117,9 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
   /** Operasyon: ortaklar, ortak türleri ve kural denemeleri. Para işleri muhasebededir. */
   operasyon: [
     ...PERSONEL_EKRANLARI,
-    // Hazır yanıtları ve ürün kataloğunu işletme sahibi ve operasyon yönetir.
+    // Hazır yanıtları, ürün kataloğunu ve otomatik kuralları işletme sahibi ve operasyon yönetir.
     'crm-destek-hazir-yanitlar',
+    'crm-otomatik-kurallar',
     'crm-urunler',
     'yonetim-kararlar',
     ...YONETIM_ORTAKLAR,
