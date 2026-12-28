@@ -42,6 +42,34 @@ async function istekleriSay(page: Page) {
 }
 const istekSayisi = (page: Page) => page.evaluate(() => window.birlestirmeSayisi);
 
+const BIRLESEN = 'İstanbul, Bağcılar, HESKOOP';
+
+/** Karşılaştırma yanıtında iki bölge birbirini tamamlar. Bölgeleri birleştiren kuralı birim testleri dener. */
+async function bolgeleriBirlestir(page: Page) {
+  await page.addInitScript((birlesen) => {
+    const asil = window.fetch.bind(window);
+    window.fetch = async (girdi, secenekler) => {
+      const yanit = await asil(girdi, secenekler);
+      const adres = girdi instanceof Request ? girdi.url : String(girdi);
+      if (!/karsilastir/.test(adres) || !yanit.ok) return yanit;
+      const govde = (await yanit.json()) as { alanlar: { kod: string }[]; cakisanlar?: string[] };
+      const alan = {
+        kod: 'sehir',
+        ad: 'Bölge',
+        degerler: ['İstanbul, Bağcılar', 'İstanbul, HESKOOP'],
+        yalniz_kalan: false,
+        zorunlu_kod: null,
+        onerilen_kod: null,
+        birlesen,
+        aciklama: null,
+      };
+      const alanlar = [...govde.alanlar.filter((a) => a.kod !== 'sehir'), alan];
+      const cakisanlar = govde.cakisanlar?.filter((kod) => kod !== 'sehir');
+      return Response.json({ ...govde, alanlar, ...(cakisanlar ? { cakisanlar } : {}) });
+    };
+  }, BIRLESEN);
+}
+
 /** Hareketler bitince resim alır. */
 async function resimAl(page: Page, ad: string) {
   await page.waitForFunction(() =>
@@ -121,6 +149,44 @@ for (const ekran of [IPHONE4, MASAUSTU]) {
         await expect(page.getByText('Bursa').first()).toBeVisible();
         // Eski şehrin ilçesi ve iş merkezi yeni şehrin yanında kalmaz.
         await expect(page.getByText('Bağcılar')).toHaveCount(0);
+      });
+
+      test('çelişmeyen bölgede soru çıkmaz, uyarı eklenen bilgiyi yazar', async ({ page }) => {
+        await bolgeleriBirlestir(page);
+        await ac(page, '/crm/adaylar/yeni', { rol: 'ortak', genislik: ekran });
+        await yeniAdayYaz(page, 'Mehmet Öztürk', 'İstanbul');
+        const secenek = page.locator('[data-parca="birlestirme"]');
+        await expect(secenek).toContainText('ekler: Bölge (HESKOOP).');
+        await expect(secenek).not.toContainText('iki yerde farklı');
+        await secenek.scrollIntoViewIfNeeded();
+        await resimAl(page, `birlesen-uyari-${ek}`);
+        await yerlesimiDenetle(page);
+      });
+
+      test('mükerrer kayıtlarda çelişmeyen bölge sorulmaz, kaybolacak diye yazmaz', async ({
+        page,
+      }) => {
+        await bolgeleriBirlestir(page);
+        await ac(page, '/crm/mukerrerler', { rol: 'ag-lideri', genislik: ekran });
+        await page.getByRole('button', { name: 'KRM-0005 ile karşılaştırın: KRM-0009' }).click();
+        const pencere = page.getByRole('dialog');
+        const birlesenler = pencere.locator('[data-parca="birlesenler"]');
+        await expect(birlesenler).toContainText(BIRLESEN);
+        await expect(pencere.getByRole('radiogroup', { name: /^Bölge/ })).toHaveCount(0);
+        await birlesenler.scrollIntoViewIfNeeded();
+        await resimAl(page, `birlesen-secim-${ek}`);
+        await yerlesimiDenetle(page);
+        await axeDenetle(page);
+        await pencere.getByRole('button', { name: 'Devam edin' }).click();
+        const kaybolacak = pencere
+          .getByRole('heading', { name: 'Kaybolacak bilgiler' })
+          .locator('xpath=..');
+        await expect(kaybolacak).toBeVisible();
+        await expect(kaybolacak).not.toContainText('Bölge');
+        await kaybolacak.scrollIntoViewIfNeeded();
+        await resimAl(page, `birlesen-onay-${ek}`);
+        await yerlesimiDenetle(page);
+        await axeDenetle(page);
       });
 
       test('çakışan bilgiler klavyeyle seçilir, hata sonrası form kalır', async ({ page }) => {

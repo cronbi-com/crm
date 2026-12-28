@@ -75,6 +75,41 @@ describe('mükerrer kayıtlar', () => {
     });
   });
 
+  it('çelişmeyen bölgeyi sormaz, kaybolacak diye yazmaz, ikisini de saklar', async () => {
+    Object.assign(aday('ADY-0701') ?? {}, { sehir: 'İstanbul', ilce: null, is_merkezi: 'HESKOOP' });
+    Object.assign(aday('ADY-0702') ?? {}, {
+      sehir: 'İstanbul',
+      ilce: 'Bağcılar',
+      is_merkezi: null,
+    });
+    ac();
+    const pencere = await karsilastir();
+    expect(await within(pencere).findByText('İstanbul, Bağcılar, HESKOOP')).toBeInTheDocument();
+    expect(within(pencere).queryByRole('radiogroup', { name: /^Bölge/ })).toBeNull();
+    await devam(pencere);
+    expect(within(pencere).queryByText(/^Bölge: /)).toBeNull();
+    // Son onay kalan kaydın bölgesini de yazar.
+    expect(within(pencere).getByText('İstanbul, Bağcılar, HESKOOP')).toBeInTheDocument();
+    await userEvent.click(within(pencere).getByRole('button', { name: 'Kayıtları birleştirin' }));
+    expect(await screen.findByText('Kayıtları birleştirdiniz.')).toBeInTheDocument();
+    expect(aday('ADY-0701')).toMatchObject({
+      sehir: 'İstanbul',
+      ilce: 'Bağcılar',
+      is_merkezi: 'HESKOOP',
+    });
+  });
+
+  it('şehir aynıysa kaybolacak bilgide yalnız ilçe yazar', async () => {
+    const yer = { sehir: 'İstanbul', is_merkezi: null };
+    Object.assign(aday('ADY-0701') ?? {}, { ...yer, ilce: 'Bağcılar' });
+    Object.assign(aday('ADY-0702') ?? {}, { ...yer, ilce: 'Şişli' });
+    ac();
+    const pencere = await karsilastir();
+    expect(await within(pencere).findByRole('radiogroup', { name: /^Bölge/ })).toBeInTheDocument();
+    await devam(pencere);
+    expect(within(pencere).getByText('Bölge: Şişli (ADY-0702)')).toBeInTheDocument();
+  });
+
   it('kalacak kaydı kullanıcı seçer, seçim öteki bilgileri de değiştirir', async () => {
     ac();
     const pencere = await karsilastir();

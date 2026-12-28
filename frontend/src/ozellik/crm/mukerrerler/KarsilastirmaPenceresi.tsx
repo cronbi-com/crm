@@ -122,6 +122,19 @@ function Bilgiler({ bilgiler }: { bilgiler: readonly { ad: string; deger: string
   );
 }
 
+/** Kullanıcıya sorulmayan bilgilerin kalan kayıttaki son hâli. İki adımda da yazar. */
+function Birlesenler({ model }: { model: Model }) {
+  const { t } = useTranslation();
+  if (model.birlesenler.length === 0) return null;
+  return (
+    <section className={stiller.bolum} data-parca="birlesenler">
+      <h3 className={stiller.bolumBasligi}>{t('crm:mukerrer.birlesenler')}</h3>
+      <p className={stiller.metin}>{t('crm:mukerrer.birlesenAciklama')}</p>
+      <Bilgiler bilgiler={model.birlesenler} />
+    </section>
+  );
+}
+
 /** Birinci adım: iki kayıt yan yana. Kullanıcı kalacak kaydı ve bilgileri seçer. */
 function Secim({ model, vm }: { model: Model; vm: KarsilastirmaModeli }) {
   const { t } = useTranslation();
@@ -142,6 +155,7 @@ function Secim({ model, vm }: { model: Model; vm: KarsilastirmaModeli }) {
           ))}
         </section>
       ) : null}
+      <Birlesenler model={model} />
       {model.aynilar.length > 0 ? (
         <section className={stiller.bolum}>
           <h3 className={stiller.bolumBasligi}>{t('crm:mukerrer.aynilar')}</h3>
@@ -196,6 +210,7 @@ function SonOnay({ model }: { model: Model }) {
           </ul>
         )}
       </section>
+      <Birlesenler model={model} />
       {silinen.baglilar.length > 0 ? (
         <section className={stiller.bolum}>
           <h3 className={stiller.bolumBasligi}>{t('crm:mukerrer.tasinacak')}</h3>

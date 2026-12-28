@@ -5,7 +5,7 @@
  * - Kullanıcı seçmezse kalan kaydın değeri kalır. O değer boşsa silinen kaydın değeri yazılır.
  * - Fırsata dönüşen aday silinmez. İki aday da dönüştüyse adaylar birleşmez.
  */
-import { bolgeOku } from './crmBolge';
+import { bolgeleriBirlestir, bolgeOku, type Bolge } from './crmBolge';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import {
   adayGruplari,
@@ -46,7 +46,12 @@ export type Kayit =
   | { tur: 'kurum'; satir: KurumKaydi };
 type AlanBilgisi = Sema<'CrmKarsilastirmaAlani'>;
 /** Karşılaştırılan alan ve seçilen değeri kalan kayda yazan işlev. */
-export type Alan = AlanBilgisi & { yaz: () => void };
+export type Alan = AlanBilgisi & {
+  yaz: () => void;
+  yazBirlesen?: () => void;
+  /** Kullanıcı bu bilgiyi formda sildi, benzer kayıtta aynısı var. Bir taraf boş olsa da sorulur. */
+  sorulur?: boolean;
+};
 
 const TURLER: readonly Tur[] = ['aday', 'kisi', 'kurum'];
 const TUR_ADLARI: Record<Tur, string> = { aday: 'aday', kisi: 'kişi', kurum: 'kurum' };
@@ -218,7 +223,7 @@ export function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
     satirlar: readonly [silinen: T, kalan: T],
     oku: (satir: T) => string | null,
     yaz: (hedef: T, secilen: T) => void,
-    ek: Partial<AlanBilgisi> = {},
+    ek: Partial<Alan> = {},
   ) {
     const degerler = satirlar.map((satir) => oku(satir) || null);
     if (degerler.every((d) => d === null)) return;
@@ -229,6 +234,7 @@ export function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
       yalniz_kalan: false,
       zorunlu_kod: null,
       onerilen_kod: null,
+      birlesen: null,
       aciklama: null,
       ...ek,
       yaz: () => {
@@ -252,35 +258,29 @@ export function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
       },
     );
   }
-  /** Üç alan birlikte seçilir. Yoksa bir kaydın ilçesi öteki kaydın şehrine yazılabilirdi. */
-  function bolge<
-    K extends {
-      kod: string;
-      sehir?: string | null;
-      ilce?: string | null;
-      is_merkezi?: string | null;
-    },
-  >(iki: readonly [K, K]) {
+  /** Üç alan tek bilgidir. Yoksa bir kaydın ilçesi öteki kaydın şehrine yazılabilirdi. */
+  function bolge<K extends { kod: string; sehir?: string | null }>(iki: readonly [K, K]) {
     // Yazılmamış şehir "Belirtilmedi" görünür. O söz bilgi sayılmaz.
-    const dolu = (k: K) =>
-      Object.entries(bolgeOku(k)).filter(([, deger]) => deger && deger !== 'Belirtilmedi');
-    const kapsar = (x: K, y: K) =>
-      dolu(x).length > dolu(y).length &&
-      dolu(y).every(([ad, deger]) => dolu(x).some((d) => d[0] === ad && d[1] === deger));
-    // Bir kayıt ötekinin bütün bilgisini ve fazlasını taşıyorsa o önerilir.
-    const onerilen = kapsar(iki[0], iki[1]) ? iki[0] : kapsar(iki[1], iki[0]) ? iki[1] : null;
+    const yeri = (k: K) =>
+      bolgeOku({ ...k, sehir: k.sehir === 'Belirtilmedi' ? null : (k.sehir ?? null) });
+    const metni = (yer: Bolge) => Object.values(yer).filter(Boolean).join(', ') || null;
+    const birlesen = bolgeleriBirlestir(yeri(iki[0]), yeri(iki[1]));
+    const metin = birlesen && metni(birlesen);
     ekle(
       'sehir',
       'Bölge',
       iki,
-      (k) =>
-        dolu(k)
-          .map(([, deger]) => deger)
-          .join(', ') || null,
+      (k) => metni(yeri(k)),
       (h, s) => {
-        Object.assign(h, { sehir: s.sehir, ilce: s.ilce, is_merkezi: s.is_merkezi });
+        Object.assign(h, { ...bolgeOku(s), sehir: s.sehir });
       },
-      { onerilen_kod: onerilen?.kod ?? null },
+      {
+        onerilen_kod: iki.find((k) => metin && metni(yeri(k)) === metin)?.kod ?? null,
+        birlesen: metin,
+        yazBirlesen: () => {
+          Object.assign(iki[1], birlesen);
+        },
+      },
     );
   }
   const sorumlu = () => {
@@ -445,6 +445,7 @@ export const alanYaniti = (a: Alan): AlanBilgisi => ({
   yalniz_kalan: a.yalniz_kalan,
   zorunlu_kod: a.zorunlu_kod,
   onerilen_kod: a.onerilen_kod,
+  birlesen: a.birlesen,
   aciklama: a.aciklama,
 });
 
@@ -496,6 +497,23 @@ export function silinendenGelenler(
     if ((zorunlu ?? istenen ?? a.onerilen_kod ?? dolu) === silinen) sonuc.add(a.kod);
   }
   return sonuc;
+}
+
+/** Kullanıcı seçmediyse iki kaydın birleşen değeri yazılır. */
+export const birlesenYazilir = (a: Alan, secimler: unknown) =>
+  a.birlesen !== null &&
+  (secimler as Record<string, unknown> | null | undefined)?.[a.kod] === undefined;
+
+/** Seçilen ve birleşen bilgileri kalan kayda yazar. */
+export function degerleriYaz(
+  liste: readonly Alan[],
+  gelenler: ReadonlySet<string>,
+  secimler: unknown,
+) {
+  for (const a of liste) {
+    if (birlesenYazilir(a, secimler)) a.yazBirlesen?.();
+    else if (gelenler.has(a.kod)) a.yaz();
+  }
 }
 
 /** E-posta taslağının anahtarı kaydın kodunu taşır. Kalan kayıtta taslak varsa o taslak kalır. */
@@ -591,7 +609,7 @@ export function ikisiniBirlestir(
   // Backend işi "Canceled" yapar. İptal edilen iş panelde görünmez.
   const iptal = new Set(durumIsleri(gelenler.has('durum') ? hedef : kaynak));
   crmDeposu().gorevler = crmDeposu().gorevler.filter((g) => !iptal.has(g));
-  for (const a of liste) if (gelenler.has(a.kod)) a.yaz();
+  degerleriYaz(liste, gelenler, secimler);
   tasiVeSil(kaynak.tur, kaynak.satir.kod, kod);
   if (hedef.tur === 'aday') {
     hedef.satir.gruplar = { ...hedef.satir.gruplar, ...kural.gruplar };

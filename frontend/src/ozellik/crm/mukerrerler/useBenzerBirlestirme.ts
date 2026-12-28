@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiHatasi } from '@/baglanti/api';
-import { karsilastirmaModeli, type KarsilastirmaVerisi } from './karsilastirmaModeli';
+import { karsilastirmaModeli, yalnizBunda, type KarsilastirmaVerisi } from './karsilastirmaModeli';
 import {
   benzerKarsilastirmaSecenekleri,
   useBenzerBirlestir,
@@ -47,15 +47,21 @@ type Alan = KarsilastirmaVerisi['farklar'][number];
 
 /** Kullanıcının tıklamadan önce okuyacağı bilgiler. */
 function ozetle(veri: BenzerKarsilastirma, model: KarsilastirmaVerisi) {
-  const { kalan, silinen, farklar } = model;
+  const { kalan, silinen, farklar, birlesenler } = model;
   const degeri = (alan: Alan, kod: string) => alan.degerler.find((d) => d.kod === kod)?.deger;
   return {
     /** Yeni kayıt formunda silinecek kayıt yoktur. */
     silinen: silinen.surum ? silinen : null,
     kalan,
-    eklenenler: farklar
-      .filter((a) => !a.kilitli && a.secili === silinen.kod && !degeri(a, kalan.kod))
-      .map((a) => a.ad),
+    eklenenler: [
+      ...farklar
+        .filter((a) => !a.kilitli && a.secili === silinen.kod && !degeri(a, kalan.kod))
+        .map((a) => a.ad),
+      // Kalan kaydın bölgesi yarım doluydu. Yalnız eklenen parça yazar.
+      ...birlesenler
+        .filter((a) => a.deger !== degeri(a, kalan.kod))
+        .map((a) => `${a.ad} (${yalnizBunda(a.deger, degeri(a, kalan.kod)) || a.deger})`),
+    ],
     /** Kullanıcının seçemediği ama kalan kayıtta değişecek bilgiler. Örneğin “Aramayın” durumu. */
     degisenler: farklar.flatMap((a) => {
       const deger = degeri(a, silinen.kod);

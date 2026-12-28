@@ -51,6 +51,10 @@ class BenzerTesti(BirlestirmeTesti):
     def surum(yanit: dict, kod: str) -> str:
         return next(k["surum"] for k in yanit["kayitlar"] if k["kayit_kodu"] == kod)
 
+    def bolge(self, kod: str, yol: str = "adaylar", tur: str = "aday", kullanici: str = ORTAK) -> list:
+        kayit = self.al(kullanici, f"crm/{yol}/{kod}")[tur]
+        return [kayit[ad] for ad in BOLGE]
+
     def sayi(self, tablo: str = "CRM Lead") -> int:
         return frappe.db.count(tablo)
 
@@ -72,10 +76,6 @@ class TestYeniAday(BenzerTesti):
         self.assertEqual([a["telefon"], a["kurum_adi"]], ["+90 555 701 10 20", "Tan Tekstil"])
         self.assertEqual(self.sayi(), once)
 
-    def bolge(self, kod: str, yol: str = "adaylar", tur: str = "aday", kullanici: str = ORTAK) -> list:
-        kayit = self.al(kullanici, f"crm/{yol}/{kod}")[tur]
-        return [kayit[ad] for ad in BOLGE]
-
     def test_ilce_ve_is_merkezi_de_kayda_gecer(self):
         govde = self.istek_govdesi(**BOLGE)
         yanit = self.karsilastirma(govde)
@@ -95,8 +95,18 @@ class TestYeniAday(BenzerTesti):
 
     def test_formdaki_ilce_ayni_sehirde_de_kaybolmaz(self):
         frappe.db.set_value("CRM Lead", self.ad(self.hedef["kod"]), "sp_sehir", "İstanbul", update_modified=False)
-        yanit = self.karsilastirma(self.istek_govdesi(**BOLGE))
-        self.assertEqual([yanit["cakisanlar"], self.alan(yanit, "sehir")["onerilen_kod"]], [["sehir"], YENI])
+        govde = self.istek_govdesi(**BOLGE)
+        yanit = self.karsilastirma(govde)
+        self.assertEqual([yanit["cakisanlar"], self.alan(yanit, "sehir")["birlesen"]], [[], "İstanbul, Bağcılar, İSTOÇ"])
+        self.isle(govde)
+        self.assertEqual(self.bolge(self.hedef["kod"]), list(BOLGE.values()))
+
+    def test_birbirini_tamamlayan_ilce_ve_is_merkezi_birlikte_kalir(self):
+        frappe.db.set_value("CRM Lead", self.ad(self.hedef["kod"]), {"sp_sehir": "İstanbul", "sp_ilce": "Bağcılar"}, update_modified=False)
+        govde = self.istek_govdesi(sehir="İstanbul", is_merkezi="HESKOOP")
+        self.assertEqual(self.karsilastirma(govde)["cakisanlar"], [])
+        self.isle(govde)
+        self.assertEqual(self.bolge(self.hedef["kod"]), ["İstanbul", "Bağcılar", "HESKOOP"])
 
     def test_kayitta_zaten_olan_bolge_sorulmaz_ve_ilcesi_silinmez(self):
         frappe.db.set_value("CRM Lead", self.ad(self.hedef["kod"]), bolge.frappe_alanlari(BOLGE), update_modified=False)
@@ -316,6 +326,32 @@ class TestDuzenleme(BenzerTesti):
         self.isle(govde, secimler={"sehir": self.hedef["kod"]})
         kalan = self.al(ORTAK, f"crm/adaylar/{self.eski['kod']}")["aday"]
         self.assertEqual([kalan["sehir"], kalan["ilce"]], ["İzmir", "Bornova"])
+
+    def test_duzenlenen_aday_ile_benzer_kaydin_bolgesi_birbirini_tamamlar(self):
+        frappe.db.set_value("CRM Lead", self.ad(self.hedef["kod"]), {"sp_sehir": "İstanbul", "sp_ilce": "Bağcılar"}, update_modified=False)
+        govde = self.duzenleme(sehir="İstanbul", is_merkezi="HESKOOP")
+        yanit = self.karsilastirma(govde)
+        self.assertNotIn("sehir", yanit["cakisanlar"])
+        kalan = self.isle(govde)["kayit_kodu"]
+        self.assertEqual(self.bolge(kalan), ["İstanbul", "Bağcılar", "HESKOOP"])
+
+    def test_silinen_ilce_birlestirince_geri_gelmez(self):
+        for kod in (self.eski["kod"], self.hedef["kod"]):
+            frappe.db.set_value("CRM Lead", self.ad(kod), {"sp_sehir": "İzmir", "sp_ilce": "Konak"}, update_modified=False)
+        govde = self.duzenleme(sehir="İzmir", ilce=None)
+        kalan = self.isle(govde, secimler={"sehir": govde["aday_kodu"]})["kayit_kodu"]
+        self.assertEqual(self.bolge(kalan), ["İzmir", None, None])
+
+    def test_butunu_silinen_bolge_sorusuz_geri_gelmez(self):
+        for kod in (self.eski["kod"], self.hedef["kod"]):
+            frappe.db.set_value("CRM Lead", self.ad(kod), {"sp_sehir": "İzmir", "sp_ilce": "Konak"}, update_modified=False)
+        govde = self.duzenleme(sehir=None, ilce=None)
+        yanit = self.karsilastirma(govde)
+        self.assertIn("sehir", yanit["cakisanlar"])
+        self.assertEqual(self.alan(yanit, "sehir")["onerilen_kod"], govde["aday_kodu"])
+        # Kalan kayıt hangisi olursa olsun kullanıcının seçimi geçerlidir.
+        kalan = self.isle(govde, secimler={"sehir": govde["aday_kodu"]}, kalan_kodu=govde["kayit_kodu"])["kayit_kodu"]
+        self.assertEqual(self.bolge(kalan), [None, None, None])
 
     def test_ilcesi_silinen_adayda_silinen_ilce_onerilmez(self):
         for kod in (self.eski["kod"], self.hedef["kod"]):

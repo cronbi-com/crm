@@ -8327,6 +8327,8 @@ export interface components {
       zorunlu_kod: string | null;
       /** @description Değeri önerilen kaydın kodu. Örneğin satışta daha ileride olan adayın durumu önerilir. */
       onerilen_kod: string | null;
+      /** @description İki kaydın çelişmeyen bilgilerinin birleşimi. Örneğin birinde ilçe, ötekinde iş merkezi yazıyordur. Doluysa kullanıcıya sorulmaz. Alan istekte gönderilmezse kalan kayda bu değer yazılır. */
+      birlesen: string | null;
       /** @description Kullanıcı seçemiyorsa nedeni. */
       aciklama: string | null;
     };

@@ -5,6 +5,32 @@ import unittest
 from sales_partner_core.crm import bolge
 
 
+class BirlestirmeTesti(unittest.TestCase):
+    def birlesen(self, bir: tuple, iki: tuple) -> tuple | None:
+        yerler = [dict(zip(bolge.ALANLAR, yer, strict=True)) for yer in (bir, iki)]
+        sonuclar = [bolge.birlestir(*yerler), bolge.birlestir(*reversed(yerler))]
+        self.assertEqual(sonuclar[0], sonuclar[1])
+        return sonuclar[0] and tuple(sonuclar[0].values())
+
+    def test_celismeyen_bolgeler_birlesir(self):
+        self.assertEqual(self.birlesen(("İstanbul", "Bağcılar", None), ("İstanbul", None, "HESKOOP")), ("İstanbul", "Bağcılar", "HESKOOP"))
+        self.assertEqual(self.birlesen(("İstanbul", None, None), ("İstanbul", "Bağcılar", "İSTOÇ")), ("İstanbul", "Bağcılar", "İSTOÇ"))
+        # Aynı ad iki ayrı alanda yazıyorsa ikisi de kalır.
+        self.assertEqual(self.birlesen(("İstanbul", "Bağcılar", None), ("İstanbul", None, "Bağcılar")), ("İstanbul", "Bağcılar", "Bağcılar"))
+
+    def test_celisen_ya_da_sehri_bilinmeyen_bolge_birlesmez(self):
+        self.assertIsNone(self.birlesen(("İstanbul", "Bağcılar", None), ("Ankara", None, "OSTİM")))
+        self.assertIsNone(self.birlesen(("İstanbul", "Bağcılar", None), ("İstanbul", "Şişli", None)))
+        # Şehri yazılmamış çarşı başka bir şehirde olabilir.
+        self.assertIsNone(self.birlesen(("İstanbul", "Bağcılar", None), (None, None, "Küçük Çarşı")))
+        # PERPA Şişli'dedir.
+        self.assertIsNone(self.birlesen(("İstanbul", "Bağcılar", None), ("İstanbul", None, "PERPA")))
+
+    def test_ayni_ya_da_bos_bolgede_birlesecek_bilgi_yoktur(self):
+        self.assertIsNone(self.birlesen(("İstanbul", "Bağcılar", None), ("İstanbul", "Bağcılar", None)))
+        self.assertIsNone(self.birlesen(("İstanbul", "Bağcılar", None), (None, None, None)))
+
+
 class BasvuruVerisiTesti(unittest.TestCase):
     def test_il_ve_ilce_sayisi_tamdir(self):
         iller = bolge.iller()

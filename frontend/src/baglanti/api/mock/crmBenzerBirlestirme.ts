@@ -30,10 +30,13 @@ import {
   yeniNotSaati,
 } from './crm';
 import { adayDuzenle, adayDuzenlemesi, formuAdayaYaz } from './crmAdayDuzenle';
+import { sadeMetin } from '../sadeMetin';
 import { bolgeOku } from './crmBolge';
 import {
   alanlar as kayitAlanlari,
   alanYaniti,
+  birlesenYazilir,
+  degerleriYaz,
   donustu,
   donusumEngeli,
   ikisiniBirlestir,
@@ -211,7 +214,7 @@ function oner(
     if (a.zorunlu_kod || (a.onerilen_kod && !bolgeDegisti) || a.yalniz_kalan) return a;
     if (yazilan?.alanlar.has(a.kod)) {
       const deger = a.degerler[silinen.satir.kod === yazilan.kod ? 0 : 1];
-      return { ...a, onerilen_kod: deger ? yazilan.kod : null };
+      return { ...a, onerilen_kod: deger || a.sorulur ? yazilan.kod : null };
     }
     if (a.kod !== 'ad' || kalan.tur === 'kurum') return a;
     return { ...a, onerilen_kod: uzunAd(silinen, kalan) };
@@ -225,6 +228,11 @@ function duzenlemeyiHazirla(b: Baglam, hedef: Kayit, aday: AdayKaydi, alanlar: A
   const ortak = { form: 'aday' as const, hedef, gelen, aday, yeriOlmayanlar: [] };
   if (hedef.tur !== 'aday') return { ...ortak, engel: AYRI_TUR, alanlar: () => [] };
   const { degisenler, degisenOzel } = formuAdayaYaz(kopya, alanlar);
+  // Kullanıcının formda sildiği ilçe ya da iş merkezi benzer kayıttan geri gelmez. Ekran sorar.
+  const [eski, yeni, benzer] = [aday, kopya, hedef.satir].map(bolgeOku);
+  const silinenDoner = (['sehir', 'ilce', 'is_merkezi'] as const).some(
+    (ad) => eski?.[ad] && !yeni?.[ad] && sadeMetin(benzer?.[ad] ?? '') === sadeMetin(eski[ad]),
+  );
   const yazilan = {
     kod: aday.kod,
     alanlar: new Set([
@@ -235,7 +243,12 @@ function duzenlemeyiHazirla(b: Baglam, hedef: Kayit, aday: AdayKaydi, alanlar: A
   return {
     ...ortak,
     engel: adayDuzenlemesi(b, aday).cumle ?? donusumEngeli([hedef, gelen]),
-    alanlar: (silinen, kalan) => oner(kayitAlanlari(b, silinen, kalan), silinen, kalan, yazilan),
+    alanlar: (silinen, kalan) => {
+      const liste = kayitAlanlari(b, silinen, kalan).map((a) =>
+        a.kod === 'sehir' && silinenDoner ? { ...a, birlesen: null, sorulur: true } : a,
+      );
+      return oner(liste, silinen, kalan, yazilan);
+    },
   };
 }
 
@@ -272,12 +285,12 @@ function hazirla(b: Baglam, govde: Alanlar | null): Hazirlik | OrnekYanit {
 }
 
 /** İki tarafta da dolu ve farklı olan alanlar. Kullanıcının seçemediği alan bu listede yoktur. */
-const cakisanlar = (liste: readonly Alan[], yeniKayit: boolean) =>
-  liste.flatMap(({ kod, degerler: [bir, iki], yalniz_kalan, zorunlu_kod, onerilen_kod }) => {
-    // Kayıt formdaki bölgeyi zaten taşır, ayrıca ilçesi ya da iş merkezi vardır. Yeni bilgi yoktur.
-    if (kod === 'sehir' && yeniKayit && onerilen_kod && onerilen_kod !== FORM_KODU) return [];
-    return bir && iki && !yalniz_kalan && !zorunlu_kod && !ayni(kod, bir, iki) ? [kod] : [];
-  });
+const cakisanlar = (liste: readonly Alan[]) =>
+  liste.flatMap(({ kod, degerler: [bir, iki], yalniz_kalan, zorunlu_kod, birlesen, sorulur }) =>
+    sorulur || (bir && iki && !birlesen && !yalniz_kalan && !zorunlu_kod && !ayni(kod, bir, iki))
+      ? [kod]
+      : [],
+  );
 
 function karsilastirma(h: Hazirlik): Sema<'CrmBenzerKarsilastirma'> {
   const iki = [h.hedef, h.gelen] as const;
@@ -306,7 +319,7 @@ function karsilastirma(h: Hazirlik): Sema<'CrmBenzerKarsilastirma'> {
           },
     ],
     alanlar: liste.map(alanYaniti),
-    cakisanlar: cakisanlar(liste, !h.aday),
+    cakisanlar: cakisanlar(liste),
     yeri_olmayanlar: h.yeriOlmayanlar,
   };
 }
@@ -315,7 +328,7 @@ function karsilastirma(h: Hazirlik): Sema<'CrmBenzerKarsilastirma'> {
 function secimiCoz(liste: readonly Alan[], secimler: unknown, silinen: string, kalan: string) {
   const gelenler = silinendenGelenler(liste, secimler, silinen, kalan);
   if (gelenler instanceof HttpResponse) return gelenler;
-  return cakisanlar(liste, silinen === FORM_KODU).every((kod) => nesne(secimler)[kod] !== undefined)
+  return cakisanlar(liste).every((kod) => nesne(secimler)[kod] !== undefined)
     ? gelenler
     : hata(409, 'secim-eksik', 'İki kayıtta farklı bilgiler var. Hangisinin kalacağını seçin.');
 }
@@ -350,10 +363,12 @@ function yeniKaydiIsle(b: Baglam, h: Hazirlik, secimler: unknown): OrnekYanit {
   const gelenler = secimiCoz(liste, secimler, FORM_KODU, kod);
   if (gelenler instanceof HttpResponse) return gelenler;
   // Aynı bilginin başka yazılışı kayıttaki değeri değiştirmez.
-  const yazilan = liste.filter(({ kod: alan, degerler: [yeni, eski] }) =>
-    Boolean(gelenler.has(alan) && yeni && !(eski && ayni(alan, eski, yeni))),
-  );
-  for (const a of yazilan) a.yaz();
+  const yazilan = liste.filter((a) => {
+    const [yeni, eski] = a.degerler;
+    if (birlesenYazilir(a, secimler)) return a.birlesen !== eski;
+    return Boolean(gelenler.has(a.kod) && yeni && !(eski && ayni(a.kod, eski, yeni)));
+  });
+  degerleriYaz(yazilan, gelenler, secimler);
   hedef.satir.surum = sonrakiSurum(surumu(hedef));
   const { ad, sahip_kodu: sahip } = hedef.satir;
   const bilgiler = yazilan.map((a) => a.ad).join(', ');
@@ -396,7 +411,10 @@ function duzenlemeyiBirlestir(b: Baglam, h: Hazirlik, aday: AdayKaydi, govde: Al
   if (duzenlemeHatasi) return duzenlemeHatasi;
   const guncel: Kayit = { tur: 'aday', satir: aday };
   const secim = Object.fromEntries(
-    liste.map((a) => [a.kod, gelenler.has(a.kod) ? silinen : kalan]),
+    liste
+      // Birleşen değerin kaydı yoktur. Birleştirme onu yeniden hesaplar.
+      .filter((a) => !birlesenYazilir(a, govde.secimler))
+      .map((a) => [a.kod, gelenler.has(a.kod) ? silinen : kalan]),
   );
   return adayKalir
     ? ikisiniBirlestir(b, hedef, guncel, secim)

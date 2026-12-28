@@ -39,6 +39,15 @@ function bagliMetni(t: TFunction, { ad, sayi: adet }: KarsilastirilanKayit['bagl
   }
 }
 
+/** Bölge metninin öteki metinde olmayan parçaları. Örneğin şehir aynıysa yalnız ilçe kalır. */
+export function yalnizBunda(deger: string, oteki: string | null | undefined): string {
+  const otekiler = oteki?.split(', ') ?? [];
+  return deger
+    .split(', ')
+    .filter((parca) => !otekiler.includes(parca))
+    .join(', ');
+}
+
 /** Alanda değeri kalacak kaydın kodu. */
 function kalanDeger(
   alan: KarsilastirmaAlani,
@@ -83,12 +92,16 @@ export function karsilastirmaModeli(
   };
   const alanlar = veri.alanlar.map((alan) => {
     const secili = kalanDeger(alan, kodlar, kalan, secimler[alan.kod]);
+    // Kayıtlar birleşmiyorsa birleşen değer de yazılmaz.
+    const birlesen = veri.engel ? null : alan.birlesen;
     return {
       kod: alan.kod,
       ad: alan.ad,
       ayni: alan.degerler[0] === alan.degerler[1],
       kilitli: alan.yalniz_kalan || alan.zorunlu_kod !== null,
       aciklama: alan.aciklama,
+      /** Çelişmeyen iki bilginin birleşimi. Doluysa kullanıcı seçmez, hiçbir bilgi kaybolmaz. */
+      birlesen,
       secili,
       degerler: kodlar.map((kod, sira) => ({
         kod,
@@ -98,7 +111,7 @@ export function karsilastirmaModeli(
       })),
     };
   });
-  const farklar = alanlar.filter((a) => !a.ayni);
+  const farklar = alanlar.filter((a) => !a.ayni && !a.birlesen);
   const durum = farklar.find((a) => a.kod === 'durum');
   // Durum iki kayıtta aynıysa kalan kaydın durumu sürer. Öteki kaydın durum işleri iptal edilir.
   const durumuKalan = durum?.secili ?? kalan;
@@ -109,11 +122,16 @@ export function karsilastirmaModeli(
     silinen: kaydi(silinen),
     kalanKilitli: veri.kalmasi_gereken !== null,
     farklar,
-    aynilar: alanlar.filter((a) => a.ayni),
+    birlesenler: alanlar.flatMap((a) => (a.birlesen ? [{ ...a, deger: a.birlesen }] : [])),
+    aynilar: alanlar.filter((a) => a.ayni && !a.birlesen),
     /** Hiçbir kayıtta kalmayacak bilgiler. Kullanıcı onaydan önce okur. */
     kaybolacaklar: farklar.flatMap((a) => {
       const oteki = a.degerler.find((d) => d.kod !== a.secili);
-      return oteki?.deger ? [{ ad: a.ad, deger: oteki.deger, kod: oteki.kod }] : [];
+      if (!oteki?.deger) return [];
+      const kalanMetin = a.degerler.find((d) => d.kod === a.secili)?.deger;
+      // Bölge üç bilgidir. Kalan kayıtta da yazan şehir kaybolmaz.
+      const deger = a.kod === 'sehir' ? yalnizBunda(oteki.deger, kalanMetin) : oteki.deger;
+      return deger ? [{ ad: a.ad, deger, kod: oteki.kod }] : [];
     }),
     iptalIsler: kodlar.filter((kod) => kod !== durumuKalan).flatMap((kod) => kaydi(kod).isler),
   };

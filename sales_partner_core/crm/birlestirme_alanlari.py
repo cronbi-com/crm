@@ -64,6 +64,14 @@ class Kayit:
 
 
 @dataclass(frozen=True)
+class Birlesen:
+    """İki kaydın çelişmeyen bilgilerinin birleşimi. `kayit` yalnız bu alanın değerini taşır."""
+
+    metin: str
+    kayit: Kayit
+
+
+@dataclass(frozen=True)
 class Alan:
     kod: str
     ad: str
@@ -76,6 +84,8 @@ class Alan:
     # Bu kaydın değeri kalmak zorundadır.
     zorunlu_kod: str | None = None
     onerilen_kod: str | None = None
+    # Doluysa kullanıcıya sorulmaz. Seçim gelmezse kalan belgeye bu değer yazılır.
+    birlesen: Birlesen | None = None
     aciklama: str | None = None
 
 
@@ -99,21 +109,23 @@ def alanlar(d: Depo, tur: str, iki: tuple[Kayit, Kayit]) -> list[Alan]:
 
 
 def _bolge(sehir, iki: tuple[Kayit, Kayit]) -> Alan:
-    """Şehir, ilçe ve iş merkezi birlikte seçilir. Ayrı seçilseydi bir kaydın ilçesi öteki kaydın şehrine yazılabilirdi."""
+    """Şehir, ilçe ve iş merkezi tek bilgidir. Ayrı seçilseydi bir kaydın ilçesi öteki kaydın şehrine yazılabilirdi."""
 
-    def dolu(k: Kayit) -> dict:
-        degerler = {"sehir": sehir(k), "ilce": k.satir["ilce"], "is_merkezi": k.satir["is_merkezi"]}
-        return {ad: deger for ad, deger in degerler.items() if deger}
+    def yeri(k: Kayit) -> dict:
+        return {"sehir": sehir(k), "ilce": k.satir["ilce"], "is_merkezi": k.satir["is_merkezi"]}
 
-    # Bir kayıt ötekinin bütün bilgisini ve fazlasını taşıyorsa o önerilir. Böylece ilçe ve iş merkezi kaybolmaz.
-    bir, oteki = (dolu(k) for k in iki)
-    onerilen = iki[0] if bir.items() > oteki.items() else iki[1] if oteki.items() > bir.items() else None
+    def metni(yer: dict) -> str | None:
+        return ", ".join(deger for deger in yer.values() if deger) or None
+
+    birlesen = bolge.birlestir(*(yeri(k) for k in iki))
     return Alan(
         "sehir",
         "Bölge",
-        lambda k: ", ".join(dolu(k).values()) or None,
+        lambda k: metni(yeri(k)),
         _kopya(*bolge.ALANLAR.values()),
-        onerilen_kod=onerilen.kod if onerilen else None,
+        # Eski istemci birleşen değeri bilmez. Bir kayıt ötekinden doluysa ona o kayıt önerilir.
+        onerilen_kod=next((k.kod for k in iki if yeri(k) == birlesen), None),
+        birlesen=birlesen and Birlesen(metni(birlesen), Kayit({"kod": None, **birlesen}, bolge.frappe_alanlari(birlesen))),
     )
 
 
@@ -339,6 +351,9 @@ def secimi_coz(liste: list[Alan], gelen, kalan: Kayit, silinen: Kayit) -> dict[s
         zorunlu = a.zorunlu_kod or (kalan.kod if a.yalniz_kalan else None)
         if zorunlu and gelen.get(a.kod, zorunlu) != zorunlu:
             raise ApiHatasi(409, "secim-olmaz", a.aciklama)
+        if a.birlesen and not zorunlu and a.kod not in gelen:
+            sonuc[a.kod] = a.birlesen.kayit
+            continue
         onerilen = a.onerilen_kod or (kalan if a.oku(kalan) or not a.oku(silinen) else silinen).kod
         sonuc[a.kod] = kayitlar[zorunlu or gelen.get(a.kod) or onerilen]
     return sonuc

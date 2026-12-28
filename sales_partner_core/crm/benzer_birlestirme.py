@@ -173,6 +173,8 @@ class _Hazirlik:
         satir = kayitlar.bul_ya_da_404(d, self.tur, self.kod)
         self.hedef = ba.Kayit(satir, frappe.get_doc(TABLOLAR[self.tur], satir["_ad"]))
         self.degisenler: set[str] = set()
+        # Kullanıcı formda sildiği ilçeyi benzer kayıtta da görür. O bilgi sorulmadan geri gelmez.
+        self.bolge_sorulur = False
         self.yeri_olmayanlar: list[dict] = []
         if self.aday_kodu is None:
             self._yeni_kaydi_hazirla()
@@ -206,7 +208,11 @@ class _Hazirlik:
         self.gelen, self.degisenler = _duzenlenen_kayit(d, a, self._formu_oku(aday_duzenle.FORM))
         iki = (self.hedef, self.gelen)
         self.engel = aday_duzenle.duzenleme(d, a)["cumle"] or mukerrer.birlesme_engeli(d, "aday", iki)
-        self.alanlar = self._oner(ba.alanlar(d, "aday", iki), iki)
+        self.bolge_sorulur = any(
+            a[ad] and not self.gelen.satir[ad] and bolge.sade(a[ad]) == bolge.sade(self.hedef.satir[ad]) for ad in bolge.ALANLAR
+        )
+        alanlar = [replace(x, birlesen=None) if x.kod == "sehir" and self.bolge_sorulur else x for x in ba.alanlar(d, "aday", iki)]
+        self.alanlar = self._oner(alanlar, iki)
 
     def _oner(self, alanlar: list[ba.Alan], iki: tuple[ba.Kayit, ba.Kayit]) -> list[ba.Alan]:
         """Kullanıcının az önce yazdığı değeri ve daha uzun adı önerir. Var olan öneri değişmez."""
@@ -217,7 +223,8 @@ class _Hazirlik:
             if a.zorunlu_kod or a.yalniz_kalan or (a.onerilen_kod and not bolge_degisti):
                 return a.onerilen_kod
             if a.kod in self.degisenler:
-                return self.gelen.kod if a.oku(self.gelen) else None
+                sildi = a.kod == "sehir" and self.bolge_sorulur
+                return self.gelen.kod if a.oku(self.gelen) or sildi else None
             return _uzun_ad(a, iki) if a.kod == "ad" and self.tur != "kurum" else None
 
         return [replace(a, onerilen_kod=onerilen(a)) for a in alanlar]
@@ -226,11 +233,10 @@ class _Hazirlik:
         """İki kayıtta da dolu ve farklı olan alanlar. Kullanıcının seçemediği alan bu listede yoktur."""
         sonuc = []
         for a in self.alanlar:
-            if a.kod == "sehir" and self.aday_kodu is None and a.onerilen_kod == self.hedef.kod:
-                # Kayıt formdaki bölgeyi zaten taşır, ayrıca ilçesi ya da iş merkezi vardır. Yeni bilgi yoktur.
-                continue
             bir, iki = a.oku(self.hedef), a.oku(self.gelen)
-            if bir and iki and not a.yalniz_kalan and not a.zorunlu_kod and not _ayni(a.kod, bir, iki):
+            if a.kod == "sehir" and self.bolge_sorulur:
+                sonuc.append(a.kod)
+            elif bir and iki and not a.birlesen and not a.yalniz_kalan and not a.zorunlu_kod and not _ayni(a.kod, bir, iki):
                 sonuc.append(a.kod)
         return sonuc
 
@@ -299,7 +305,8 @@ def _duzenlemeyi_birlestir(b: Baglam, h: _Hazirlik, surum: str) -> dict:
             "kayit_turu": "aday",
             **{f"{ad}_kodu": kod for ad, kod in kaynak_hedef.items()},
             **{f"{ad}_surum": surum for ad, kod in kaynak_hedef.items() if kod == h.hedef.kod},
-            "alanlar": {kod: k.kod for kod, k in secim.items()},
+            # Birleşen değerin kaydı yoktur. `mukerrer.birlestir` onu yeniden hesaplar.
+            "alanlar": {kod: k.kod for kod, k in secim.items() if k.kod},
         },
     )
 
@@ -312,6 +319,8 @@ def _yeni_kaydi_isle(b: Baglam, h: _Hazirlik, surum: str) -> dict:
 
     def gecer(a: ba.Alan) -> bool:
         """Aynı bilginin başka yazılışı kayıttaki değeri değiştirmez. Kullanıcı o yazılışı seçtiyse değiştirir."""
+        if a.birlesen and secim[a.kod] is a.birlesen.kayit:
+            return a.birlesen.metin != a.oku(hedef)
         eski, yeni = a.oku(hedef), a.oku(gelen)
         return secim[a.kod] is gelen and bool(yeni) and (a.kod in secilenler or not (eski and _ayni(a.kod, eski, yeni)))
 
@@ -320,13 +329,13 @@ def _yeni_kaydi_isle(b: Baglam, h: _Hazirlik, surum: str) -> dict:
         kayitlar.telefonu_dogrula(gelen.satir["telefon"])
     sahip = (gelen if "sorumlu" in gecenler else hedef).satir["_sahip"]
     if tur == "aday" and "kurum" in gecenler:
-        yer = (gelen if "sehir" in gecenler else hedef).satir
+        yer = (secim["sehir"] if "sehir" in gecenler else hedef).satir
         gelen.belge.organization = kayitlar.aday_kurumu(d, gelen.satir["kurum_adi"], sahip, yer)
     if tur == "kurum" and "sektor" in gecenler:
         kayitlar.sektoru_ac(gelen.belge.industry)
     izinsiz = tur != "kurum" or d.kisi_rehberi.ekip_kaydi(hedef.satir["_sahip"])
     # Yazma iznini `kilitle` denetledi. Sorumlu burada değişmez, aşağıda olağan devir kuralıyla değişir.
-    yazilan = {a.kod: gelen if a.kod in gecenler and a.kod != "sorumlu" else hedef for a in h.alanlar}
+    yazilan = {a.kod: secim[a.kod] if a.kod in gecenler and a.kod != "sorumlu" else hedef for a in h.alanlar}
     mukerrer._secimi_yaz(b, tur, gelen, hedef, h.alanlar, yazilan, izinsiz)
     if tur == "kurum" and "ad" in gecenler:
         yeni_ad = kayitlar.tekil_kurum_adi(gelen.satir["ad"], hedef.belge.name, d.kisi_rehberi.kod(sahip))

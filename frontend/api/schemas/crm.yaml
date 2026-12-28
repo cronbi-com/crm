@@ -2160,6 +2160,7 @@ CrmKarsilastirmaAlani:
     - yalniz_kalan
     - zorunlu_kod
     - onerilen_kod
+    - birlesen
     - aciklama
   properties:
     kod:
@@ -2190,6 +2191,13 @@ CrmKarsilastirmaAlani:
         - string
         - 'null'
       description: Değeri önerilen kaydın kodu. Örneğin satışta daha ileride olan adayın durumu önerilir.
+    birlesen:
+      type:
+        - string
+        - 'null'
+      description: >-
+        İki kaydın çelişmeyen bilgilerinin birleşimi. Örneğin birinde ilçe, ötekinde iş merkezi yazıyordur.
+        Doluysa kullanıcıya sorulmaz. Alan istekte gönderilmezse kalan kayda bu değer yazılır.
     aciklama:
       type:
         - string

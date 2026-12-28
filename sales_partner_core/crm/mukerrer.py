@@ -303,6 +303,7 @@ def alan_yaniti(a: ba.Alan, kayitlar: tuple[ba.Kayit, ba.Kayit]) -> dict:
         "yalniz_kalan": a.yalniz_kalan,
         "zorunlu_kod": a.zorunlu_kod,
         "onerilen_kod": a.onerilen_kod,
+        "birlesen": a.birlesen.metin if a.birlesen else None,
         "aciklama": a.aciklama,
     }
 
@@ -455,8 +456,8 @@ def _secimi_yaz(b: Baglam, tur: str, kaynak: ba.Kayit, hedef: ba.Kayit, alanlar:
     # İki kayıtta yazma izni birleştirmeden önce denetlendi. Sorumlu değişince kullanıcı kaydı artık yazamayabilir.
     belge.flags.ignore_permissions = izinsiz
     for a in alanlar:
-        if secim[a.kod] is kaynak:
-            a.yaz(belge, kaynak)
+        if secim[a.kod] is not hedef:
+            a.yaz(belge, secim[a.kod])
         elif a.kod == "durum":
             # Kalan kaydın grupları hiç yazılmamış olabilir. Ekrandaki durum kayda geçer.
             a.yaz(belge, hedef)

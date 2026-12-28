@@ -72,6 +72,28 @@ export function bolgeyiDuzelt(alanlar: object): { yer: Bolge } | { mesaj: string
   return { yer: { sehir, ilce, is_merkezi: merkez } };
 }
 
+/**
+ * Çelişmeyen iki bölgenin birleşimi. Bölgeler çelişiyorsa, aynıysa ya da biri boşsa `null` döner.
+ * Birbirini tamamlayan bölgelerde aynı şehir yazmalıdır. Yoksa bir şehrin ilçesi başka şehrin yanına yazılabilirdi.
+ */
+export function bolgeleriBirlestir(bir: Bolge, iki: Bolge): Bolge | null {
+  const adlar = ['sehir', 'ilce', 'is_merkezi'] as const;
+  const bosMu = (yer: Bolge) => adlar.every((ad) => !yer[ad]);
+  const ayniMi = (x: Bolge, y: Bolge) => adlar.every((ad) => x[ad] === y[ad]);
+  if (bosMu(bir) || bosMu(iki) || ayniMi(bir, iki)) return null;
+  if (adlar.some((ad) => bir[ad] && iki[ad] && bir[ad] !== iki[ad])) return null;
+  const sonuc: Bolge = {
+    sehir: bir.sehir ?? iki.sehir,
+    ilce: bir.ilce ?? iki.ilce,
+    is_merkezi: bir.is_merkezi ?? iki.is_merkezi,
+  };
+  if (ayniMi(sonuc, bir) || ayniMi(sonuc, iki)) return sonuc;
+  if (!bir.sehir || bir.sehir !== iki.sehir) return null;
+  const merkez = sonuc.is_merkezi ? merkezBul(sonuc.is_merkezi, bir.sehir) : null;
+  const baskaIlcede = merkez?.il === bir.sehir && merkez.ilce && merkez.ilce !== sonuc.ilce;
+  return baskaIlcede ? null : sonuc;
+}
+
 /** `GET /crm/bolgeler` yanıtı. */
 export const BOLGELER: Sema<'CrmBolgeler'> = {
   iller: Object.entries(ILLER).map(([ad, ilceler]) => ({ ad, ilceler: [...ilceler] })),

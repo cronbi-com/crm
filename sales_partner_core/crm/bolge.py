@@ -155,6 +155,25 @@ def duzelt(sehir, ilce, merkez) -> tuple[dict | None, str | None]:
     return {"sehir": sehir, "ilce": ilce or None, "is_merkezi": merkez or None}, None
 
 
+def birlestir(bir: dict, iki: dict) -> dict | None:
+    """Çelişmeyen iki bölgenin birleşimi. Bölgeler çelişiyorsa, aynıysa ya da biri boşsa `None` döner.
+
+    Biri ötekinin bütün bilgisini taşıyorsa dolu olan kalır. Birbirini tamamlayan bölgelerde aynı şehir yazmalıdır.
+    Yoksa bir şehrin ilçesi başka şehrin yanına yazılabilirdi.
+    """
+    dolular = [{ad: yer[ad] for ad in ALANLAR if yer[ad]} for yer in (bir, iki)]
+    birlesen = {**dolular[0], **dolular[1]}
+    if not all(dolular) or dolular[0] == dolular[1] or any(birlesen[ad] != deger for ad, deger in dolular[0].items()):
+        return None
+    if birlesen not in dolular:
+        if not bir["sehir"] or bir["sehir"] != iki["sehir"]:
+            return None
+        merkez = merkez_bul(birlesen.get("is_merkezi"), birlesen["sehir"])
+        if merkez and merkez["il"] == birlesen["sehir"] and merkez["ilce"] not in (None, birlesen.get("ilce")):
+            return None
+    return {ad: birlesen.get(ad) for ad in ALANLAR}
+
+
 def oku(kayit) -> dict:
     """Frappe kaydının bölgesi. Tanınan şehir listedeki yazımıyla döner."""
     return {

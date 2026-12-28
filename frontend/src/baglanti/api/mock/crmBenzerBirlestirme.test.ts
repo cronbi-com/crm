@@ -124,6 +124,18 @@ describe('yeni kayıt formu', () => {
     expect(aday(ESKI)).toMatchObject(BOLGE);
   });
 
+  it('yalnız boş ilçe ya da iş merkezi dolacaksa sormaz, ikisini de saklar', async () => {
+    Object.assign(aday(ESKI), { sehir: 'İstanbul', ilce: 'Bağcılar', is_merkezi: null });
+    const istek = govde({ sehir: 'İstanbul', is_merkezi: 'HESKOOP' });
+    const yanit = await karsilastir(istek);
+    expect(yanit.cakisanlar).toEqual([]);
+    expect(yanit.alanlar.find((a) => a.kod === 'sehir')?.birlesen).toBe(
+      'İstanbul, Bağcılar, HESKOOP',
+    );
+    await birlestir(istek);
+    expect(aday(ESKI)).toMatchObject({ ...BOLGE, is_merkezi: 'HESKOOP' });
+  });
+
   it('farklı bölgeyi sorar, üç alanı birlikte değiştirir', async () => {
     Object.assign(aday(ESKI), { sehir: 'İzmir', ilce: 'Konak', is_merkezi: null });
     const yanit = await karsilastir(govde(BOLGE));
@@ -282,7 +294,23 @@ describe('aday düzenleme formu', () => {
     Object.assign(aday(ESKI), yer);
     Object.assign(aday(YENI), yer);
     const yanit = await karsilastir(duzenleme({ sehir: 'İzmir' }));
-    expect(yanit.alanlar.find((a) => a.kod === 'sehir')?.onerilen_kod).toBe(YENI);
+    expect(yanit.cakisanlar).toContain('sehir');
+    expect(yanit.alanlar.find((a) => a.kod === 'sehir')).toMatchObject({
+      birlesen: null,
+      onerilen_kod: YENI,
+    });
+  });
+
+  it('bütünü silinen bölgeyi sorusuz geri getirmez', async () => {
+    const yer = { sehir: 'İzmir', ilce: 'Konak', is_merkezi: null };
+    Object.assign(aday(ESKI), yer);
+    Object.assign(aday(YENI), yer);
+    const yanit = await karsilastir(duzenleme({ sehir: '' }));
+    expect(yanit.cakisanlar).toContain('sehir');
+    expect(yanit.alanlar.find((a) => a.kod === 'sehir')).toMatchObject({
+      degerler: ['İzmir, Konak', null],
+      onerilen_kod: YENI,
+    });
   });
 
   it('kişiyle birleşmez ve nedenini söyler', async () => {

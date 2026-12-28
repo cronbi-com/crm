@@ -111,6 +111,13 @@ class TestBolgeKaydi(BirlestirmeTesti):
         kalan = self.birlestir()["aday"]
         self.assertEqual([kalan["sehir"], kalan["ilce"], kalan["is_merkezi"]], ["İstanbul", "Bağcılar", "İSTOÇ"])
 
+    def test_celismeyen_bolgeler_birlikte_kalir(self):
+        frappe.db.set_value("CRM Lead", self.ad(self.eski["kod"]), {"sp_sehir": "İstanbul", "sp_ilce": "Bağcılar", "sp_is_merkezi": None}, update_modified=False)
+        frappe.db.set_value("CRM Lead", self.ad(self.yeni["kod"]), {"sp_sehir": "İstanbul", "sp_ilce": None, "sp_is_merkezi": "HESKOOP"}, update_modified=False)
+        self.assertEqual(self.alan(self.karsilastir(), "sehir")["birlesen"], "İstanbul, Bağcılar, HESKOOP")
+        kalan = self.birlestir()["aday"]
+        self.assertEqual([kalan["sehir"], kalan["ilce"], kalan["is_merkezi"]], ["İstanbul", "Bağcılar", "HESKOOP"])
+
     def test_aday_firsata_donusunce_yeni_kurum_bolgeyi_alir(self):
         a = self.aday(ad="Dönüşen Kişi", kurum_adi="Bölge Deneme Kurumu", telefon="+90 555 123 45 69", is_merkezi="PERPA")
         surum = self.al(ORTAK, f"crm/adaylar/{a['kod']}")["aday"]["surum"]
