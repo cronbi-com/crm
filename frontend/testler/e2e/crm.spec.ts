@@ -807,7 +807,7 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     const sonuc = page.getByRole('region', { name: 'Görüşme sonucu ve not' });
     await sonuc.getByRole('textbox', { name: 'Not', exact: true }).fill('Katalog istedi.');
     await sonuc.getByRole('combobox', { name: 'Nasıl görüştünüz?' }).click();
-    await secenek(page, 'Telefonla').click();
+    await acilirdanSec(secenek(page, 'Telefonla'));
     // Seçimden sonra düğmenin 1-2 pikseli sabit alt çubuğun üstünden görünür. axe yarısı örtülü
     // düğmeyi küçük hedef sayar. Kullanıcı gibi düğmeye kaydırılır ve sayfa orada taranır.
     const kaydet = sonuc.getByRole('button', { name: 'Sonucu kaydedin' });
