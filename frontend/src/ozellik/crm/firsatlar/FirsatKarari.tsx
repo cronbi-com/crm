@@ -56,7 +56,19 @@ function AsamaCubugu({ model }: { model: FirsatModeli }) {
 /** Sıradaki aşamaya geçiren ana düğme. Telefonda alt çubuktadır. */
 function SonrakiAsama({ model }: { model: FirsatModeli }) {
   const { t } = useTranslation();
-  const { sonrakiAsama } = model;
+  const { sonrakiAsama, kabulTeklifi } = model;
+  if (kabulTeklifi) {
+    return (
+      <SabitAnaEylem>
+        <AnaDugme
+          loading={model.asamaBekliyor}
+          onClick={() => model.tutarSorusunaGit(kabulTeklifi)}
+        >
+          {t('crm:firsat.kabul.tutariSecin')}
+        </AnaDugme>
+      </SabitAnaEylem>
+    );
+  }
   if (!sonrakiAsama) return null;
   const kazanma = sonrakiAsama.kod === 'kazanildi';
   return (
@@ -114,7 +126,7 @@ export function useFirsatEylemleri({
     });
   }
   if (yazar && firsat.acik) {
-    if (model.sonrakiAsama?.kod !== 'kazanildi') {
+    if (model.kabulTeklifi || model.sonrakiAsama?.kod !== 'kazanildi') {
       eylemler.push({
         kimlik: 'kazanildi',
         etiket: t('crm:firsat.kazanildiYapin'),

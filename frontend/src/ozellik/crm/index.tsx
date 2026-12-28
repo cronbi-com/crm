@@ -29,6 +29,7 @@ const SAYFALAR: Record<string, Sayfa> = Object.fromEntries(
  */
 const ACIK_SAYFALAR: Record<string, Sayfa> = {
   'crm-teklif-baglantisi': lazy(() => import('./teklifler/AcikTeklifSayfasi')),
+  'crm-teklif-secimi': lazy(() => import('./teklifler/AcikTeklifSayfasi')),
 };
 
 export default function CrmSayfasi({ adresKimligi }: { adresKimligi: string }) {

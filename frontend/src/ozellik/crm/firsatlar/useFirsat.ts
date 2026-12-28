@@ -6,6 +6,7 @@
  * kaybedildiyse neden. Eksik cevabı sunucu söyler. Sonraki aşamayı da sunucu verir.
  * Yazma isteği okunan sürümü geri gönderir. Sürüm eskiyse sunucunun cümlesi gösterilir.
  */
+import { useNavigate } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,7 +31,9 @@ import {
   type Firsat,
   type FormVerisi,
   type KayipNedeni,
+  type Teklif,
 } from '../sorgular';
+import { FIRSAT_SORUSU } from '../teklifler/firsatSorusu';
 
 /** Süren aşamaların adımları. Geçilen aşama yapıldı, şimdiki aşama sıradaki görünür. */
 function adimlar(asamalar: readonly Asama[], firsat: Firsat): Adim[] {
@@ -71,25 +74,31 @@ function useIlkCizim(
   teklifCizilir: boolean,
 ) {
   const gecerli = gecerliKodMu(kod);
-  const teklifler = useTekliflerSorgusu(
-    gecerli && teklifCizilir && adresEtkinMi('crm-teklif') ? kod : '',
-  );
+  const teklifler = useTekliflerSorgusu(gecerli && adresEtkinMi('crm-teklif') ? kod : '', {
+    kendiliginden: teklifCizilir,
+  });
   // Çizilen sayfa iskelete dönmez. Aşama değişse de teklif yeniden istense de açık form korunur.
   const [cizilenKod, setCizilenKod] = useState<string | null>(null);
   const durum = sayfaDurumu(gecerli, sorgu);
-  if (durum !== 'hazir' || cizilenKod === kod) return durum;
+  if (durum !== 'hazir' || cizilenKod === kod) return { durum, teklifler };
   // `isLoading` yalnız ilk istek yoldayken doğrudur. Kapalı sorguda ve hatada yanlıştır.
-  if (sorgu.data?.firsat.asama === 'teklif' && teklifler.isLoading) return 'yukleniyor';
+  if (sorgu.data?.firsat.asama === 'teklif' && teklifler.isLoading) {
+    return { durum: 'yukleniyor' as const, teklifler };
+  }
   setCizilenKod(kod);
-  return durum;
+  return { durum, teklifler };
 }
 
-/** `teklifCizilir`: Ekran teklifi göstermiyorsa `false` verilir. O zaman teklif istenmez. */
+/**
+ * `teklifCizilir`: Ekran teklifi göstermiyorsa `false` verilir. O zaman teklif açılışta istenmez,
+ * yalnız fırsat kazanıldı yapılırken okunur.
+ */
 export function useFirsat(kod: string, { teklifCizilir = true }: { teklifCizilir?: boolean } = {}) {
   const { t } = useTranslation();
+  const gezin = useNavigate();
   const gecerli = gecerliKodMu(kod);
   const sorgu = useFirsatSorgusu(gecerli ? kod : '');
-  const durum = useIlkCizim(kod, sorgu, teklifCizilir);
+  const { durum, teklifler } = useIlkCizim(kod, sorgu, teklifCizilir);
   const guncelle = useFirsatGuncelle(kod);
   const gorevIslemi = useGorevIslemi();
   const notIslemi = useNotIslemi('firsat', kod);
@@ -106,10 +115,52 @@ export function useFirsat(kod: string, { teklifCizilir = true }: { teklifCizilir
   const asamalar = ayrinti?.asamalar ?? [];
   const simdiki = firsat ? asamalar.find((a) => a.kod === firsat.asama) : undefined;
 
+  // Kabul edilen teklifin tutarı fırsatın tutarından farklı olabilir. Önce tutar sorulur.
+  const teklifSorulur =
+    firsat?.acik === true && izin.yazabilir && adresEtkinMi('crm-teklif') && gecerli;
+  const [teklifOkunuyor, setTeklifOkunuyor] = useState(false);
+  const kabulEdilen = (liste: readonly Teklif[] | undefined) =>
+    liste?.find((teklif) => teklif.firsat_onerisi !== null)?.kod ?? null;
+  const kabulTeklifi = teklifSorulur ? kabulEdilen(teklifler.data) : null;
+
+  const tutarSorusunaGit = (teklif: string) =>
+    void gezin({ to: `/crm/teklifler/${teklif}`, hash: FIRSAT_SORUSU });
+
+  /**
+   * Kabul edilmiş teklif varsa tutar sorusunu açar, yoksa fırsatı kazanıldı yapar.
+   * Müşteri teklifi sayfa açıkken de onaylayabilir. Teklifler bu yüzden yeniden okunur.
+   */
+  async function kazan() {
+    if (teklifOkunuyor) return;
+    setAsamaSonucu(null);
+    setAsamaHatasi(null);
+    if (teklifSorulur) {
+      setTeklifOkunuyor(true);
+      const { data, isError, error } = await teklifler.refetch();
+      setTeklifOkunuyor(false);
+      if (isError) {
+        setAsamaHatasi(hataMesaji(error) ?? t('crm:firsat.teklifOkunamadi'));
+        return;
+      }
+      const kabul = kabulEdilen(data);
+      if (kabul) {
+        tutarSorusunaGit(kabul);
+        return;
+      }
+    }
+    asamayiYaz('kazanildi');
+  }
+
   /** Fırsatı başka aşamaya taşır. "Kaybedildi" aşaması için `kaybet` kullanılır. */
   function asamaDegistir(asama: AsamaKodu) {
     if (!firsat || guncelle.isPending || asama === firsat.asama || asama === 'kaybedildi') return;
     if (!izin.yazabilir) return;
+    if (asama === 'kazanildi') void kazan();
+    else asamayiYaz(asama);
+  }
+
+  function asamayiYaz(asama: AsamaKodu) {
+    if (!firsat) return;
     setAsamaSonucu(null);
     setAsamaHatasi(null);
     guncelle.mutate(
@@ -196,7 +247,10 @@ export function useFirsat(kod: string, { teklifCizilir = true }: { teklifCizilir
     sorumluHatasi,
     kaybet,
     duzenle,
-    asamaBekliyor: guncelle.isPending,
+    asamaBekliyor: guncelle.isPending || teklifOkunuyor,
+    /** Kabul edilmiş teklifin kodu. Doluysa sıradaki iş fırsatın tutarını seçmektir. */
+    kabulTeklifi,
+    tutarSorusunaGit,
     asamaSonucu,
     asamaHatasi,
     gorevIslemi,

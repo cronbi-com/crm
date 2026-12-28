@@ -120,8 +120,12 @@
   justify-content: space-between;
 }
 
-.kayitAdi {
+/* Ad yalnız bu satırda esner. Alt alta dizilen kutuda esneme, adın altında boş yükseklik bırakır. */
+.kayitBasligi > .kayitAdi {
   flex: 1 1 9rem;
+}
+
+.kayitAdi {
   margin: 0;
   color: var(--sp-renk-baslik);
   font-size: var(--sp-yazi-baslik2);
@@ -1024,13 +1028,19 @@ button.takvimGunu {
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b1);
-  min-inline-size: 14rem;
+  min-inline-size: 0;
   margin: var(--sp-bosluk-b1) 0 0;
   padding: 0 0 0 var(--sp-bosluk-b4);
   color: var(--sp-renk-metin);
   font-size: var(--sp-yazi-taban);
   font-weight: 400;
   white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* Tabloda ürün sütunu daralmaz, tablo kendi içinde kayar. Paket ve kart dar ekranda sayfayla birlikte daralır. */
+td .ozellikListesi {
+  min-inline-size: 14rem;
 }
 
 /* Açık teklif sayfasındaki belge kutusu. Belgenin tamamı görünür, sayfa kayar. Kâğıt her temada beyazdır. */

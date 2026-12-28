@@ -461,9 +461,9 @@ class TestEpostaGonderimiYalitimi(EpostaYalitimTesti):
         govde = {"tur": "teklif", "kayit_turu": "firsat", "kayit_kodu": firsat2, "teklif_kodu": teklif2["kod"], "alanlar": {}}
         durum, belge2 = self.istek(self.ortak2, "POST", "crm/eposta/onizle", govde)
         self.assertEqual(durum, 200, metin(belge2)[:200])
-        for iz in ("Segika Örnek A.Ş.", "Kurulum ve eğitim ücretsizdir.", "Bağcılar, İstanbul"):
+        for iz in ("Segika Örnek A.Ş.", "Kurulum ve eğitim ücretsizdir.", "Örnek Ticaret Merkezi Kat 4"):
             self.assertIn(iz, belge2["belge_html"], iz)
-        for iz in ("Örnek Yazılım A.Ş.", "Teknik destek ücretsizdir.", "Şişli, İstanbul"):
+        for iz in ("Örnek Yazılım A.Ş.", "Teknik destek ücretsizdir.", "Örnek Sokak No 1"):
             self.assertNotIn(iz, belge2["belge_html"], iz)
         govde = {"tur": "teklif", "kayit_turu": "firsat", "kayit_kodu": "FRS-0001", "teklif_kodu": "TKL-0001", "alanlar": {}}
         belge1 = self.istek(ORTAK, "POST", "crm/eposta/onizle", govde)[1]["belge_html"]

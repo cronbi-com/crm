@@ -18,6 +18,14 @@ import {
   URUN_TANITIMLARI,
 } from './crmEpostaVeri';
 
+/** Seçenekli teklifin bir paketi. Metinleri sunucu yazar. */
+export interface TeklifPaketi {
+  ad: string;
+  fiyat: string;
+  notlar: readonly string[];
+  ozellikler: readonly string[];
+}
+
 export interface EpostaGirdisi {
   alici: { ad: string; unvan: string; firma: string };
   konu: string;
@@ -33,10 +41,16 @@ export interface EpostaGirdisi {
   /** Fiyatlı teklifin özeti. Tanıtım e-postasında yoktur. */
   teklif?: {
     satirlar: readonly string[];
+    /** Seçenekli teklifin paketleri. Doluysa `toplam` boştur. */
+    paketler?: readonly TeklifPaketi[];
     toplam: string;
     gecerlilik: string | null;
     /** Teklifin web bağlantısı. Bağlantı yoksa satır yazılmaz. */
     baglanti?: string | null;
+    /** Önizlemede doğrudur: bağlantı e-posta giderken oluşur. Yalnız yazısı çizilir. */
+    baglanti_olusacak?: boolean;
+    /** Bağlantının yazısı. Paketli teklifte müşteriye yapacağı işi söyler. */
+    baglanti_yazisi?: string | null;
   };
   /** Müşterinin saat seçtiği sayfanın adresi. Boşsa satır yazılmaz. */
   randevu_secimi?: string | null;
@@ -194,27 +208,68 @@ const kutu = (satirlar: Satir[], renk: string, bolum: string, alt: number) =>
     )
     .join('');
 
+const teklifBasligi = (teklif: NonNullable<EpostaGirdisi['teklif']>) =>
+  teklif.paketler?.length ? 'Paket seçenekleri' : 'Teklifin özeti';
+
+/** Bağlantı müşteriye yapacağı işi söyler. Paketli teklifte iş paket seçmektir. */
+const teklifBaglantiYazisi = (teklif: NonNullable<EpostaGirdisi['teklif']>) =>
+  teklif.baglanti_yazisi ?? 'Teklifi tarayıcınızda açın';
+
+/** Düz metindeki bağlantı satırı. Bağlantı yoksa boştur. */
+const baglantiSatiri = (teklif: NonNullable<EpostaGirdisi['teklif']>) =>
+  teklif.baglanti ? `${teklifBaglantiYazisi(teklif)}: ${teklif.baglanti}` : '';
+
+/** Paketin fiyatının altındaki satırlar: kapsamı ve özellikleri. */
+const paketSatirlari = (p: TeklifPaketi) => [...p.notlar, ...p.ozellikler.map((o) => `✓ ${o}`)];
+
+const DUGME_STILI = `display:inline-block;${YAZI};background-color:${RENK.yesil};color:#ffffff;border-radius:5px;padding:13px 26px;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none`;
+
+/** Paket seçme sayfasını açan düğme. Önizlemede bağlantı henüz yoktur, düğme yalnız yerini gösterir. */
+const secimDugmesi = (teklif: NonNullable<EpostaGirdisi['teklif']>) => {
+  if (!teklif.baglanti_yazisi) return '';
+  const yazi = kacis(teklif.baglanti_yazisi);
+  if (teklif.baglanti)
+    return `<a href="${kacis(teklif.baglanti)}" style="${DUGME_STILI}">${yazi}</a>`;
+  return teklif.baglanti_olusacak ? `<span style="${DUGME_STILI}">${yazi}</span>` : '';
+};
+
 const teklifHtml = (g: EpostaGirdisi) => {
   if (!g.teklif) return '';
+  // Paketli teklifte müşterinin işi paket seçmektir. Düğme paketlerin hem üstünde hem altında durur.
+  const secim = secimDugmesi(g.teklif);
   const satirlar: Satir[] = [
     [
-      'Teklifin özeti',
+      teklifBasligi(g.teklif),
       `font-size:16px;line-height:24px;font-weight:bold;color:${RENK.yesil};padding:16px 20px 4px`,
     ],
+    ...(secim ? [[secim, `${govde};padding:8px 20px 8px`] as Satir] : []),
     ...g.teklif.satirlar.map((s): Satir => [kacis(s), `${govde};padding:0 20px 4px`]),
-    [
-      kacis(g.teklif.toplam),
-      `font-size:18px;line-height:26px;font-weight:bold;color:${RENK.murekkep};padding:4px 20px ${g.teklif.gecerlilik ? '4px' : '16px'}`,
-    ],
   ];
+  const kalin = `font-size:18px;line-height:26px;font-weight:bold;color:${RENK.murekkep}`;
+  for (const p of g.teklif.paketler ?? []) {
+    satirlar.push([kacis(p.ad), `${kalin};padding:12px 20px 0`]);
+    satirlar.push([kacis(p.fiyat), `${kalin};padding:0 20px 4px`]);
+    for (const s of paketSatirlari(p)) satirlar.push([kacis(s), `${govde};padding:0 20px 4px`]);
+  }
+  if (g.teklif.toplam)
+    satirlar.push([
+      kacis(g.teklif.toplam),
+      `${kalin};padding:4px 20px ${g.teklif.gecerlilik ? '4px' : '16px'}`,
+    ]);
   if (g.teklif.gecerlilik)
     satirlar.push([
       kacis(g.teklif.gecerlilik),
-      `${govde};padding:0 20px ${g.teklif.baglanti ? '4px' : '16px'}`,
+      `${govde};padding:0 20px ${g.teklif.baglanti || g.teklif.baglanti_olusacak ? '4px' : '16px'}`,
     ]);
-  if (g.teklif.baglanti)
+  if (secim) satirlar.push([secim, `${govde};padding:12px 20px 16px`]);
+  else if (g.teklif.baglanti)
     satirlar.push([
-      bag(g.teklif.baglanti, 'Teklifi tarayıcınızda açın'),
+      bag(g.teklif.baglanti, teklifBaglantiYazisi(g.teklif)),
+      `${govde};padding:4px 20px 16px`,
+    ]);
+  else if (g.teklif.baglanti_olusacak)
+    satirlar.push([
+      `<span style="color:${RENK.bag};text-decoration:underline">${kacis(teklifBaglantiYazisi(g.teklif))}</span>`,
       `${govde};padding:4px 20px 16px`,
     ]);
   return kutu(satirlar, RENK.nane, 'teklif', 16);
@@ -280,7 +335,7 @@ const urunHtml = (g: EpostaGirdisi, y: Yazilar) => {
 
 const dugmeHtml = (y: Yazilar) =>
   satir(
-    `<a href="${KAYIT_ADRESI}"${isaret(y.bul('dugme'))} style="display:inline-block;${YAZI};background-color:${RENK.yesil};color:#ffffff;border-radius:5px;padding:13px 26px;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none">${kacis(y.oku(y.bul('dugme')))}</a>`,
+    `<a href="${KAYIT_ADRESI}"${isaret(y.bul('dugme'))} style="${DUGME_STILI}">${kacis(y.oku(y.bul('dugme')))}</a>`,
     'font-size:16px;line-height:22px;padding:12px 24px 20px',
   );
 
@@ -437,11 +492,16 @@ export function epostaMetni(g: EpostaGirdisi): string {
     ...paragraflar(y.oku(y.bul('giris'))),
     g.teklif
       ? [
-          'Teklifin özeti',
+          teklifBasligi(g.teklif),
+          g.teklif.baglanti_yazisi ? baglantiSatiri(g.teklif) : '',
           ...g.teklif.satirlar,
+          ...(g.teklif.paketler ?? []).flatMap((p) => [
+            `${p.ad}: ${p.fiyat}`,
+            ...paketSatirlari(p),
+          ]),
           g.teklif.toplam,
           g.teklif.gecerlilik ?? '',
-          g.teklif.baglanti ? `Teklifi tarayıcınızda açın: ${g.teklif.baglanti}` : '',
+          baglantiSatiri(g.teklif),
         ]
           .filter(Boolean)
           .join('\n')

@@ -3,6 +3,7 @@
  * Geçersiz bağlantı yalın bir cümleyle karşılanır.
  */
 import { act } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla, oturumuKapat } from '@/baglanti/api/mock/oturumDurumu';
@@ -24,6 +25,29 @@ afterEach(() => {
   ornekRolSec('sahip');
 });
 afterAll(() => sunucu.close());
+
+describe('useAcikTeklif: eski sunucu', () => {
+  it('paketler ve koşullar gelmezse sayfa boş listeyle çalışır', async () => {
+    sunucu.use(
+      http.get('*/teklif-baglantisi/:belirtec', () =>
+        HttpResponse.json({
+          belge_html: '<p>Belge</p>',
+          cumle: 'Bağlantı çalışır.',
+          onay: {
+            durum: 'bekliyor',
+            toplam_cumlesi: 'Teklifin toplamı.',
+            cumle: 'Okuyun.',
+            belge_surumu: 'a',
+          },
+        }),
+      ),
+    );
+    const model = await bekle(acik('A'.repeat(32)), (m) => m.durum === 'hazir');
+    expect(model.paketler).toEqual([]);
+    expect(model.onay?.kosullar).toEqual([]);
+    act(() => model.onayIste());
+  });
+});
 
 describe('useTeklif: web bağlantısı', () => {
   const ciz = (rol: Parameters<typeof hookCiz>[1], panoyaYaz: PanoyaYaz) =>

@@ -2365,6 +2365,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/teklif-baslangiclari': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Yeni teklife başlangıç olabilecek teklifleri getirir.
+     * @description Kullanıcının görebildiği son 20 teklifi döner. Arama teklifin numarasında, müşterinin adında ve fırsatın adında yapılır. Uç hafiftir. Web bağlantısını, geçmişi ve e-posta sonucunu taşımaz.
+     */
+    get: operations['crmTeklifBaslangiclariGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/teklifler/onizle': {
     parameters: {
       query?: never;
@@ -2422,7 +2442,7 @@ export interface paths {
     };
     /**
      * Teklifin PDF belgesini getirir.
-     * @description Sunucu teklifi resmî teklif biçiminde PDF olarak hazırlar. Örnek sunucu PDF üretmez ve 501 döner.
+     * @description Sunucu teklifi resmî teklif biçiminde PDF olarak hazırlar. Fiyatı yazılmamış paket varsa sunucu 409 döner. Müşterinin web sayfasında onayladığı teklifte PDF, onaylanan belgedir. Örnek sunucu PDF üretmez ve 501 döner.
      */
     get: operations['crmTeklifPdfGetir'];
     put?: never;
@@ -3728,7 +3748,7 @@ export interface paths {
     };
     /**
      * Web bağlantısıyla teklif belgesini getirir.
-     * @description Oturum istemez. Belirteç bilinmiyorsa, bağlantının süresi dolduysa ya da bağlantı iptal edildiyse 404 döner. Üç durumda da aynı yanıt döner. Böylece belirtecin varlığı sızmaz. Sunucu yanıta `Cache-Control: no-store`, `Referrer-Policy: no-referrer` ve `X-Robots-Tag: noindex` başlıklarını ekler. Sunucu bu ucu istek sınırıyla korur. Bu uç 401 ve 403 dönmez. İki yanıt yalnız ortak sözleşme kuralı için tanımlıdır.
+     * @description Oturum istemez. Belirteç bilinmiyorsa, bağlantının süresi dolduysa ya da bağlantı iptal edildiyse 404 döner. Üç durumda da aynı yanıt döner. Böylece belirtecin varlığı sızmaz. Teklifte tutarı 0 olan paket varsa ya da saklanan belge teklifle uyuşmuyorsa 409 döner. Sunucu yanıta `Cache-Control: no-store`, `Referrer-Policy: no-referrer` ve `X-Robots-Tag: noindex` başlıklarını ekler. Sunucu bu ucu istek sınırıyla korur. Bu uç 401 ve 403 dönmez. İki yanıt yalnız ortak sözleşme kuralı için tanımlıdır.
      */
     get: operations['crmAcikTeklifGetir'];
     put?: never;
@@ -3750,7 +3770,7 @@ export interface paths {
     put?: never;
     /**
      * Müşterinin teklif onayını yazar.
-     * @description Oturum istemez. Teklifi bir kez kabul edildi yapar ve sorumluya bildirir. Aynı istek yeniden gelirse aynı yanıt döner. Belge o arada değiştiyse ya da teklif kapandıysa sunucu 409 döner. Geçersiz bağlantı 404 alır. CRM ekibinden biri müşterinin yerine onaylayamaz ve 403 alır. Uç, okuma ucuyla aynı istek sınırına girer.
+     * @description Oturum istemez. Teklifi bir kez kabul edildi yapar ve sorumluya bildirir. Aynı istek yeniden gelirse aynı yanıt döner. Seçenekli teklifte paket seçimi zorunludur. Belge o arada değiştiyse ya da teklif kapandıysa sunucu 409 döner. Geçersiz bağlantı 404 alır. CRM ekibinden biri müşterinin yerine onaylayamaz ve 403 alır. Uç, okuma ucuyla aynı istek sınırına girer.
      */
     post: operations['crmAcikTeklifOnayla'];
     delete?: never;
@@ -3770,7 +3790,7 @@ export interface paths {
     put?: never;
     /**
      * Kabul edilen teklifi fırsata işler.
-     * @description Fırsatın tutarını teklifin KDV hariç lira tutarı yapar ve fırsatı “Kazanıldı” aşamasına taşır. İki değer tek işlemde yazılır. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu 409 döner.
+     * @description Fırsatın tutarını yazar ve fırsatı “Kazanıldı” aşamasına taşır. Tutar gönderilmezse teklifin KDV hariç lira tutarı yazılır. Hakediş fırsatın tutarından hesaplanır. İki değer tek işlemde yazılır. Tutar geçersizse sunucu 400 döner. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu 409 döner.
      */
     post: operations['crmTeklifiFirsataIsle'];
     delete?: never;
@@ -8571,20 +8591,36 @@ export interface components {
       kdv_tutari: number;
       /** @description Kalemin KDV dahil toplamı. */
       toplam: number;
+      /** @description Fiyatın neyi kapsadığını söyleyen kısa metin. Yazılmadıysa alan yoktur. */
+      kapsam?: string;
+      /** @description Paketin 1'den başlayan sırası. Müşterinin seçimi bu değerdir. Yalnız seçenekli teklifte vardır. */
+      sira?: number;
+      /** @description Paketin iskontodan sonraki KDV hariç tutarı. Yalnız seçenekli teklifte vardır. */
+      haric_tutar?: number;
+      /** @description Paketin KDV hariç fiyatı. Sunucu yazar. Yalnız seçenekli teklifte vardır. */
+      fiyat_metni?: string;
+      /** @description Fiyatın altına yazılan kısa satırlar. Yalnız seçenekli teklifte vardır. */
+      notlar?: string[];
     };
+    /**
+     * @description Teklifin fiyatı nasıl gösterilir? `toplam` kalemleri toplar. `secenek` her kalemi ayrı paket yapar ve müşteri paketlerden birini seçer. Seçenekli teklifte toplam yoktur.
+     * @enum {string}
+     */
+    CrmTeklifSunumu: 'toplam' | 'secenek';
     /** @description Kaydedilmemiş teklifin hesabı. Kullanıcı formu doldururken toplamları buradan görür. */
     CrmTeklifOnizleme: {
+      sunum: components['schemas']['CrmTeklifSunumu'];
       para_birimi: components['schemas']['CrmParaBirimi'];
       /** @description Teklifin kalemleri. */
       kalemler: components['schemas']['CrmTeklifKalemi'][];
-      /** @description Kalemlerin iskontosuz toplamı. */
-      ara_toplam: number;
-      /** @description Toplam iskonto. */
-      iskonto_tutari: number;
-      /** @description Toplam KDV. */
-      kdv_tutari: number;
-      /** @description KDV dahil genel toplam. */
-      genel_toplam: number;
+      /** @description Kalemlerin iskontosuz toplamı. Seçenekli teklifte `null` olur. */
+      ara_toplam: number | null;
+      /** @description Toplam iskonto. Seçenekli teklifte `null` olur. */
+      iskonto_tutari: number | null;
+      /** @description Toplam KDV. Seçenekli teklifte `null` olur. */
+      kdv_tutari: number | null;
+      /** @description KDV dahil genel toplam. Seçenekli teklifte `null` olur. */
+      genel_toplam: number | null;
     };
     /** @description Bir teklif. Bütün tutarları sunucu hesaplar. */
     CrmTeklif: {
@@ -8606,24 +8642,31 @@ export interface components {
       olusturma_tarihi: components['schemas']['Tarih'];
       /** @description Teklifin geçerli olduğu son gün. Belirtilmediyse boştur. */
       gecerlilik_tarihi: components['schemas']['Tarih'] | null;
+      sunum: components['schemas']['CrmTeklifSunumu'];
       para_birimi: components['schemas']['CrmParaBirimi'];
       /** @description Teklifin kalemleri. */
       kalemler: components['schemas']['CrmTeklifKalemi'][];
-      /** @description Kalemlerin iskontosuz toplamı. */
-      ara_toplam: number;
-      /** @description Toplam iskonto. */
-      iskonto_tutari: number;
-      /** @description Toplam KDV. */
-      kdv_tutari: number;
-      /** @description KDV dahil genel toplam. */
-      genel_toplam: number;
+      /** @description Kalemlerin iskontosuz toplamı. Seçenekli teklifte `null` olur. */
+      ara_toplam: number | null;
+      /** @description Toplam iskonto. Seçenekli teklifte `null` olur. */
+      iskonto_tutari: number | null;
+      /** @description Toplam KDV. Seçenekli teklifte `null` olur. */
+      kdv_tutari: number | null;
+      /** @description KDV dahil genel toplam. Seçenekli teklifte `null` olur. */
+      genel_toplam: number | null;
+      /** @description Kabul edilen paketin sırası. Tek toplamlı teklifte ve karar yokken `null` olur. */
+      secilen_paket: number | null;
+      /** @description Teklife özel kapak yazısı. `null` ise belge projenin ortak giriş yazısını yazar. */
+      kapak_yazisi: string | null;
+      /** @description Teklife özel koşullar. Her satır bir koşuldur. `null` ise ortak koşullar yazılır. */
+      kosullar: string | null;
       /** @description Teklifin fırsatı açık mı? Kapalı fırsatın teklifi düzenlenmez ve kopyalanmaz. */
       firsat_acik: boolean;
-      /** @description Teklif başka bir tekliften kopyalandıysa o teklifin kodu. Kopya değilse `null` olur. */
+      /** @description Teklif başka bir tekliften hazırlandıysa o teklifin kodu. Kaynak yoksa ya da kullanıcı kaynağı göremiyorsa `null` olur. */
       kaynak_teklif: string | null;
       /** @description Teklifi düzenleme ve kopyalama formunun ilk değerleri. Kapanan ürün yeni teklifte seçilemez. O kalemde `urun_kodu` bulunmaz. Geçmiş geçerlilik günü `null` olur. */
       form_degerleri: components['schemas']['CrmFormVerisi'];
-      /** @description Kabul edilen teklifin fırsata önerdiği tutar. Teklif kabul edilmediyse ya da fırsat kapalıysa `null` olur. Sunucu fırsatı kendiliğinden değiştirmez. */
+      /** @description Kabul edilen teklifin fırsata önerdiği tutar. Teklif kabul edilmediyse ya da fırsat kapalıysa `null` olur. Seçenekli teklifte yalnız seçilen paketin KDV hariç tutarı önerilir. Sunucu fırsatı kendiliğinden değiştirmez. */
       firsat_onerisi: components['schemas']['CrmTeklifFirsatOnerisi'] | null;
       /** @description Teklifin son e-postasının gerçek sonucu. E-posta hazırlanmadıysa `null` olur. */
       eposta_gonderimi: components['schemas']['CrmEpostaGonderimi'] | null;
@@ -8638,11 +8681,34 @@ export interface components {
       /** @description Teklifler. Yeni teklif önce gelir. */
       teklifler: components['schemas']['CrmTeklif'][];
     };
+    /** @description Yeni teklife başlangıç olabilecek teklifler. */
+    CrmTeklifBaslangiclari: {
+      /** @description En çok 20 teklif. Yeni teklif önce gelir. */
+      teklifler: components['schemas']['CrmTeklifBaslangici'][];
+      /** @description Listeye sığmayan başka teklif var mı? Varsa kullanıcı arama yapar. */
+      devami_var: boolean;
+    };
+    /** @description Yeni teklifin formunu dolduran eski teklif. */
+    CrmTeklifBaslangici: {
+      /** @description Teklifin kodu. */
+      kod: string;
+      /** @description Müşteri kurumun adı. */
+      kurum_adi: string;
+      olusturma_tarihi: components['schemas']['Tarih'];
+      sunum: components['schemas']['CrmTeklifSunumu'];
+      para_birimi: components['schemas']['CrmParaBirimi'];
+      /** @description KDV dahil genel toplam. Seçenekli teklifte `null` olur. */
+      genel_toplam: number | null;
+      /** @description Seçenekli teklifin paket sayısı. Tek toplamlı teklifte 0 olur. */
+      paket_sayisi: number;
+      /** @description Yeni teklif formunun ilk değerleri. Kapanan ürünün kaleminde `urun_kodu` bulunmaz. */
+      form_degerleri: components['schemas']['CrmFormVerisi'];
+    };
     /** @description Teklif hazırlama isteği. Alanlar teklif formunun şemasına uyar. */
     CrmTeklifIstegi: {
       /** @description Teklifin bağlanacağı fırsatın kodu. */
       firsat_kodu: string;
-      /** @description Kopyalanan teklifin kodu. Aynı fırsatın teklifi olmalıdır. Hesap önizlemesi bu alanı kullanmaz. */
+      /** @description Başlangıç olarak kullanılan teklifin kodu. Kullanıcının görebildiği bir teklif olmalıdır. Teklif başka bir müşterinin olabilir. Görülemeyen teklifte sunucu 404 döner. Hesap önizlemesi bu alanı kullanmaz. */
       kaynak_teklif?: string;
       alanlar: components['schemas']['CrmFormVerisi'];
     };
@@ -8650,6 +8716,8 @@ export interface components {
     CrmTeklifGuncelleme: {
       durum: components['schemas']['CrmTeklifDurumu'];
       surum: components['schemas']['CrmSurum'];
+      /** @description Müşterinin seçtiği paketin sırası. Seçenekli teklif kabul edilirken zorunludur. Eksikse sunucu 400 döner. Tek toplamlı teklifte yok sayılır. */
+      paket?: number;
     };
     /**
      * @description E-postanın türü. Tanıtım e-postası, fiyatlı teklif ya da kısa e-posta. Kısa e-postada şablon yoktur. Konu `kisa:konu`, düz metin `kisa:govde` anahtarıyla `metinler` alanında gelir. İmza eklenir.
@@ -8781,6 +8849,8 @@ export interface components {
       belge_html: string | null;
       /** @description E-postadaki randevu bağlantısının adresi. E-postada bağlantı yoksa boştur. */
       randevu_baglantisi: string | null;
+      /** @description Teklifin web bağlantısı e-posta giderken oluşacaksa bunu söyleyen cümle. Önizleme bağlantı oluşturmaz. Bağlantı varsa ya da e-posta teklif taşımıyorsa boştur. */
+      baglanti_notu?: string | null;
       /** @description Alıcının, yanıt adresinin ve teklifin özeti. Kullanıcının yazdığı metinler bu değeri değiştirmez. */
       kaynak_izi: string;
     };
@@ -9878,6 +9948,19 @@ export interface components {
       cumle: string;
       onay: components['schemas']['CrmAcikTeklifOnayi'];
     };
+    /** @description Müşterinin seçebileceği bir paket. Metinleri sunucu yazar. */
+    CrmAcikTeklifPaketi: {
+      /** @description Paketin sırası. Onay isteği bu değeri gönderir. */
+      sira: number;
+      /** @description Paketin adı. */
+      ad: string;
+      /** @description Paketin KDV hariç fiyatı. */
+      fiyat_metni: string;
+      /** @description Kapsam, adet ve iskonto satırları. */
+      notlar: string[];
+      /** @description Paketin özellikleri. */
+      ozellikler: string[];
+    };
     /** @description Müşterinin onay adımı için gereken bilgi. Cümleleri sunucu yazar. */
     CrmAcikTeklifOnayi: {
       /**
@@ -9887,8 +9970,14 @@ export interface components {
       durum: 'bekliyor' | 'onaylandi' | 'kapali';
       /** @description Onay durumunu müşteriye anlatan cümle. */
       cumle: string;
-      /** @description Teklifin KDV dahil toplamını söyleyen cümle. */
+      /** @description Teklifin KDV dahil toplamını söyleyen cümle. Seçenekli teklifte paket sayısını ya da seçilen paketi söyler. */
       toplam_cumlesi: string;
+      /** @description Müşterinin seçeceği paketler. Tek toplamlı teklifte boştur. */
+      paketler: components['schemas']['CrmAcikTeklifPaketi'][];
+      /** @description Onaylanan paketin sırası. Onay yoksa `null` olur. */
+      secilen_paket: number | null;
+      /** @description Teklif belgesindeki koşullar. İlk madde teklifin son geçerlilik günüdür. Müşteri bunları onay düğmesinden önce okur. */
+      kosullar: string[];
       /** @description Müşterinin gördüğü belgenin özeti. Onay isteği bu değeri geri gönderir. */
       belge_surumu: string;
     };
@@ -9896,6 +9985,8 @@ export interface components {
     CrmTeklifOnayIstegi: {
       /** @description Müşterinin okuduğu belgenin özeti. Belge o arada değiştiyse sunucu 409 döner. */
       belge_surumu: string;
+      /** @description Müşterinin seçtiği paketin sırası. Seçenekli teklif kabul edilirken zorunludur. Eksikse sunucu 400 döner. Tek toplamlı teklifte yok sayılır. */
+      paket?: number;
     };
     /** @description Kabul edilen teklifin fırsatta değiştireceği tutar. Tutarlar KDV hariç liradır. */
     CrmTeklifFirsatOnerisi: {
@@ -9904,6 +9995,14 @@ export interface components {
       firsat_tutari: number;
       /** @description Teklifin KDV hariç tutarının lira karşılığı. Kur teklifin hazırlandığı günün kurudur. */
       yeni_tutar: number;
+      /** @description Teklifin döviz tutarı ve kuru. Lira teklifinde `null` olur. */
+      doviz: {
+        para_birimi: components['schemas']['CrmParaBirimi'];
+        /** @description KDV hariç döviz tutarı. */
+        tutar: number;
+        /** @description Teklifin hazırlandığı gün bir birim dövizin lira karşılığı. */
+        kur: number;
+      } | null;
     };
     /** @description Taslak teklifin yeni değerleri. Alanlar teklif formunun şemasına uyar. */
     CrmTeklifDuzenleme: {
@@ -9939,11 +10038,15 @@ export interface components {
       /** @description Kararın neden düzeltildiği. */
       gerekce: string;
       surum: components['schemas']['CrmSurum'];
+      /** @description Müşterinin seçtiği paketin sırası. Seçenekli teklif kabul edilirken zorunludur. Eksikse sunucu 400 döner. Tek toplamlı teklifte yok sayılır. */
+      paket?: number;
     };
     /** @description Kabul edilen teklifi fırsata işleme isteği. İki kaydın sürümü de denetlenir. */
     CrmTeklifFirsataIsleme: {
       surum: components['schemas']['CrmSurum'];
       firsat_surumu: components['schemas']['CrmSurum'];
+      /** @description Fırsata yazılacak KDV hariç lira tutarı. Gönderilmezse teklifin önerdiği tutar yazılır. Paketin fiyatı bir ay için olabilir. O zaman satışçı fırsatın kendi tutarını gönderir. */
+      tutar?: number;
     };
     /** @description Zaman çizelgesinde bir satırın bir günü. */
     CrmIsCizelgesiHucresi: {
@@ -15566,6 +15669,34 @@ export interface operations {
       409: components['responses']['Cakisma'];
     };
   };
+  crmTeklifBaslangiclariGetir: {
+    parameters: {
+      query?: {
+        /** @description Aranan metin. Boşsa en yeni teklifler gelir. */
+        ara?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmTeklifBaslangiclari'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
   crmTeklifOnizle: {
     parameters: {
       query?: never;
@@ -15715,6 +15846,7 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
       /** @description Sunucu PDF üretemiyor. */
       501: {
         headers: {
@@ -18060,6 +18192,7 @@ export interface operations {
       401: components['responses']['Yetkisiz'];
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
     };
   };
   crmAcikTeklifOnayla: {

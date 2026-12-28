@@ -16,6 +16,7 @@ Bu yüzden iki kez basılan düğme ikinci e-posta üretmez. Gitmiş olabilecek 
 
 import hashlib
 import json
+import re
 
 import frappe
 from frappe.utils.password import get_decrypted_password
@@ -85,6 +86,9 @@ TALEP_KAPALI = "Önce talebi yeniden açın. Sonra yanıtı yeniden gönderin."
 
 
 # --- Yanıt -------------------------------------------------------------------------
+
+# E-postanın düz metnindeki teklif sayfası adresi.
+TEKLIF_BAGLANTISI = re.compile(r"[/=]teklif/[A-Za-z0-9_-]{22,}")
 
 
 def hata_cumlesi(neden: str) -> str:
@@ -251,6 +255,10 @@ def teklif_izi(teklif: dict | None) -> str | None:
     if not teklif:
         return None
     degerler = [teklif[ad] for ad in ("para_birimi", "gecerlilik_tarihi", "genel_toplam", "kalemler")]
+    # Tek toplamlı teklifin izi değişmez. Eskiden yazılan gönderimlerin izi geçerli kalır.
+    ozel = [teklif[ad] for ad in ("sunum", "kapak_yazisi", "kosullar")]
+    if ozel != ["toplam", None, None]:
+        degerler += ozel
     return hashlib.sha256(json.dumps(degerler, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -306,7 +314,8 @@ def gonderim_getir(b: Baglam, kod: str) -> dict:
 def yeniden_gonder(b: Baglam, kod: str) -> dict:
     """Gitmeyen e-postayı aynı metinle yeniden sıraya koyar. Yanıt gönderimin yeni durumudur."""
     from sales_partner_core.crm import aday_durumu, destek_ekleri, eposta, eposta_ekleri
-    from sales_partner_core.crm.teklif import teklif_bul
+    from sales_partner_core.crm.teklif import fiyatlari_dogrula, teklif_bul
+    from sales_partner_core.crm.teklif_baglantisi import belgeyi_esitle, kilitli_baglanti, teklifi_kilitle
 
     # Destek yanıtını, talebe yanıt yazabilen rol yeniden gönderir.
     yazma_izni(b, "destek" if frappe.db.get_value(TABLO, kod, "tur") == "destek" else "eposta")
@@ -324,8 +333,18 @@ def yeniden_gonder(b: Baglam, kod: str) -> dict:
     if tur != "talep" and kayit.tur != "teklif" and aday_durumu.tanitim_kapali_mi(tur, hedef):
         raise ApiHatasi(409, "aramayin", "Bu müşteri aranmak istemiyor. E-posta gönderilmez.")
     teklif = teklif_bul(d, kayit.teklif) if kayit.tur == "teklif" else None
-    if kayit.tur == "teklif" and (not teklif or (kayit.teklif_izi and kayit.teklif_izi != teklif_izi(teklif))):
+    if teklif:
+        teklifi_kilitle(teklif)
+        teklif["baglanti"] = kilitli_baglanti(teklif, b.proje)
+    # İzi olmayan eski gönderimin belgesi bu teklifin belgesi olmayabilir. O belge canlı bağlantıya yazılmaz.
+    if kayit.tur == "teklif" and (not teklif or kayit.teklif_izi != teklif_izi(teklif)):
         raise ApiHatasi(409, "teklif-degisti", "Teklif değişti. Yeni bir e-posta hazırlayın.")
+    if teklif and TEKLIF_BAGLANTISI.search(kayit.duz_metin or ""):
+        # E-postadaki bağlantı iptal edildiyse müşteri teklifi açamaz.
+        if not teklif["baglanti"] or teklif["baglanti"]["belirtec"] not in kayit.duz_metin:
+            raise ApiHatasi(409, "teklif-degisti", "E-postadaki teklif bağlantısı artık çalışmıyor. Yeni bir e-posta hazırlayın.")
+    if teklif:
+        fiyatlari_dogrula(teklif)
     ayar = eposta.ayar_belgesi(b.proje)
     api_yolu = ayar.gonderim_yolu == "mailgun-api"
     hesap = None if api_yolu else eposta.eposta_hesabi(ayar.eposta_hesabi, b.proje)
@@ -358,6 +377,8 @@ def yeniden_gonder(b: Baglam, kod: str) -> dict:
         eposta._frappe_kuyruguna_al(kayit, _hazir(kayit), hesap, kayit.iletisim_kaydi, dosyalar=dosyalar)
         if kayit.durum == "hata":
             raise ApiHatasi(409, "eposta-gonderilmedi", eposta_ekleri.ISTEMIYOR)
+    if teklif:
+        belgeyi_esitle(teklif, kayit.belge_html)
     yan_etkiler(kayit, "hata")
     if tur == "talep":
         if kayit.mesaj_kimligi:

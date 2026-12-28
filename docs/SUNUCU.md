@@ -1830,6 +1830,7 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `GET`, `PUT /crm/otomatik-kurallar` | `crm/kural_ayari.py` | Projenin otomatik kuralları ve son çalışma. Yalnız sahip ve operasyon okur ve değiştirir. |
 | `POST`, `DELETE /crm/teklifler/{kod}/baglanti` | `crm/teklif_baglantisi.py` | Teklifin web bağlantısını oluşturur ve iptal eder. |
 | `PUT /crm/teklifler/{kod}` | `crm/teklif_islemleri.py` | Taslak teklifi düzenler. |
+| `GET /crm/teklif-baslangiclari` | `crm/teklif.py` | Yeni teklife başlangıç olabilecek son 20 teklifi verir ve arar. |
 | `GET /crm/eposta/gonderimler/{kod}` | `crm/eposta_sonucu.py` | Gönderimin son durumunu okur. |
 | `POST /crm/eposta/gonderimler/{kod}/yeniden-gonder` | `crm/eposta_sonucu.py` | Gitmeyen e-postayı aynı kayıtla yeniden gönderir. |
 | `POST /crm/teklifler/{kod}/karar-duzelt` | `crm/teklif_karari.py` | Kabul ya da ret kararını gerekçeyle düzeltir. |

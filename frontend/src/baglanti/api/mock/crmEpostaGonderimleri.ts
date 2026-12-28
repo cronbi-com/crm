@@ -16,9 +16,11 @@ import {
   sonrakiSurum,
   yazanBaglami,
 } from './crm';
+import { belgeyiEsitle } from './crmBaglantiKaydi';
 import { ADRES_YOK, aliciBul, HAZIR_DEGIL, hazirMi } from './crmEposta';
 import { gittiMi, gonderimYaniti, TALEP_KAPALI } from './crmEpostaSonucu';
 import type { EpostaGonderimKaydi } from './crmEpostaVeri';
+import { fiyatlariDogrula } from './crmTeklif';
 import { API, baglamAl, hata, HATALAR, yanit, type Baglam } from './yardimci';
 
 /** Sıradaki e-postanın gönderilmiş sayılması için geçen süre. */
@@ -84,7 +86,16 @@ export const gonderimSonucu = (g: EpostaGonderimKaydi) =>
 /** Teklifin müşteriye yazılan değerleri. Teklif değişirse eski belge yeniden gönderilmez. */
 export function teklifIzi(kod: string | null): string | undefined {
   const t = crmDeposu().teklifler.find((x) => x.kod === kod);
-  return t ? JSON.stringify([t.para_birimi, t.gecerlilik_tarihi, t.kalemler]) : undefined;
+  return t
+    ? JSON.stringify([
+        t.para_birimi,
+        t.gecerlilik_tarihi,
+        t.kalemler,
+        t.sunum,
+        t.kapak_yazisi,
+        t.kosullar,
+      ])
+    : undefined;
 }
 
 export const crmEpostaGonderimIsleyicileri: HttpHandler[] = [
@@ -125,9 +136,13 @@ export const crmEpostaGonderimIsleyicileri: HttpHandler[] = [
     if (aday && adayGruplari(aday).arama === 'aramayin') {
       return hata(409, 'aramayin', 'Bu müşteri aranmak istemiyor. E-posta gönderilmez.');
     }
+    // İzi olmayan eski gönderim de bu kurala takılır. Eski belge canlı bağlantıya yazılmaz.
     if (g.teklif && g.teklif_izi !== teklifIzi(g.teklif)) {
       return hata(409, 'teklif-degisti', 'Teklif değişti. Yeni bir e-posta hazırlayın.');
     }
+    const teklif = depo.teklifler.find((t) => t.kod === g.teklif);
+    const fiyatHatasi = teklif ? fiyatlariDogrula(teklif) : null;
+    if (fiyatHatasi) return fiyatHatasi;
     if (!hazirMi(depo.eposta)) return HAZIR_DEGIL();
     const siraya = (adres: string) =>
       Object.assign(g, {
@@ -146,6 +161,8 @@ export const crmEpostaGonderimIsleyicileri: HttpHandler[] = [
     const alici = aliciBul(b, g.kayit_turu, g.kayit_kodu);
     if (!alici.tamam) return alici.yanit;
     siraya(alici.deger.adres);
+    // Yeniden giden e-posta aynı eki taşır. Web sayfası da o ekle aynı kalır.
+    if (teklif && g.belge_html) belgeyiEsitle(teklif, g.belge_html);
     const ad = kayitBul(g.kayit_turu, g.kayit_kodu)?.ad ?? g.kayit_kodu;
     const cumle = `“${ad}” kaydına giden e-postayı yeniden gönderim sırasına aldı.`;
     denetimYaz(b, 'eposta', cumle, { kod: g.kayit_kodu, ad });

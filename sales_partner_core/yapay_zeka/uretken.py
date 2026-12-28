@@ -26,7 +26,7 @@ TASLAK_TURLERI = {
 TASLAK_IZNI = {"eposta-yaniti": "eposta", "teklif-notu": "teklif-ekle", "destek-yaniti": "destek", "gorev-notu": "kayit"}
 TASLAK_GOREVI = {
     "eposta-yaniti": "Kayıttaki kişiye gönderilecek kısa bir e-posta taslağı yazın. Selamla başlayın ve iyi dilekle bitirin. İmza yazmayın.",
-    "teklif-notu": "Teklifin altına yazılacak kısa bir not taslağı yazın. Geçerlilik gününü ve genel toplamı veriden aynen alın.",
+    "teklif-notu": "Teklifin altına yazılacak kısa bir not taslağı yazın. Geçerlilik gününü ve genel toplamı veriden aynen alın. Teklif seçenekliyse toplam yazmayın, her paketin fiyatını aynen yazın.",
     "destek-yaniti": "Destek talebine verilecek kısa bir yanıt taslağı yazın. Müşterinin sorusunu yanıtlayın ya da sonraki adımı söyleyin. İmza yazmayın.",
     "gorev-notu": "Görev için kısa bir not taslağı yazın. Not, görevde ne yapılacağını söylesin.",
 }
@@ -107,6 +107,9 @@ def _kural_taslagi(tur: str, kayit: crm_veri.Kayit) -> dict:
         return {"konu": konu, "metin": f"{_selam(kayit)}\n\nİlginiz için teşekkür ederim.{is_} Sorunuz olursa bu e-postayı yanıtlayabilirsiniz.\n\nİyi çalışmalar dilerim."}
     if tur == "teklif-notu":
         gecerlilik = f" Teklif {aciklama.gun_metni(a['gecerlilik_tarihi'])} sonuna kadar geçerlidir." if a.get("gecerlilik_tarihi") else ""
+        if a.get("sunum") == "secenek":
+            paketler = " ".join(f"{k['urun_adi']}: {k['fiyat_metni']}." for k in a["kalemler"])
+            return {"konu": None, "metin": f"Teklifte {len(a['kalemler'])} paket seçeneği var. {paketler}{gecerlilik} Sorunuz olursa bize yazabilirsiniz."}
         toplam = aciklama.para(a.get("genel_toplam")).replace("₺", a.get("para_birimi") or "₺")
         return {"konu": None, "metin": f"Teklifin genel toplamı {toplam}.{gecerlilik} Sorunuz olursa bize yazabilirsiniz."}
     if tur == "destek-yaniti":
