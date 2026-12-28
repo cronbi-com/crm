@@ -138,7 +138,11 @@ test('açık duran sekme kapanınca öteki sekmenin beş kartı durur', async ({
   const { bir, iki } = await ikiSekme(context);
   await bir.getByRole('textbox', { name: /Telefon numarası/ }).pressSequentially('5550102030');
   await iki.reload();
-  await expect(iki.getByRole('textbox', { name: /Telefon numarası/ })).toHaveValue('555 010 20 30');
+  // Yenilenen sayfa bütün dosyaları yeniden ister. Yavaş makinede ilk çizim 5 saniyeyi aşar.
+  await expect(iki.getByRole('textbox', { name: /Telefon numarası/ })).toHaveValue(
+    '555 010 20 30',
+    { timeout: BASLIK_BEKLEME },
+  );
   // 2. İkinci sekmede beş kart çekilir.
   await kartlar(iki, 5);
   await expect.poll(() => cihazdakiKartlar(iki)).toBe(5);
