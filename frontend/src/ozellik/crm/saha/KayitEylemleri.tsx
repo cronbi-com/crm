@@ -13,6 +13,7 @@ import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import type { Eylem } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import {
   ArrowsClockwiseIcon,
   CalendarCheckIcon,
@@ -125,6 +126,7 @@ export function useKayitEylemleri(kayit: MusteriKaydi & { kod: string }): {
   // Çekmece yanlışlıkla kapanırsa yazılan not durur.
   const [metin, setMetin] = useState('');
   const secenek = useHizliKayitSecenekleri(acik !== null);
+  const yasam = useKapanincaKaldir(acik !== null);
   const { tur, kod, ad } = kayit;
 
   useEffect(
@@ -161,7 +163,7 @@ export function useKayitEylemleri(kayit: MusteriKaydi & { kod: string }): {
         size={telefonda ? 'auto' : 'min(100vw, 30rem)'}
         styles={telefonda ? altSayfaStilleri('icerik') : undefined}
         title={t(acik === 'randevu' ? 'saha:aday.randevuVerin' : 'saha:aday.notEkleyin')}
-        destroyOnHidden
+        {...yasam}
       >
         {!secenek.data ? (
           secenek.isError ? (
