@@ -430,7 +430,8 @@ class TestOzelAlanlar(YonetimTesti):
         satirlar = self.aday_csv()
         self.assertEqual(
             satirlar[0],
-            "Kod;Ad;Kurum;Telefon;E-posta;Durum;Sorumlu;Kayıt günü;Çalışan sayısı;İlgilendiği paket;Karar günü;Bayi mi?",
+            "Kod;Ad;Kurum;Telefon;E-posta;Durum;Sorumlu;Kayıt günü;Şehir;İlçe;İş merkezi;"
+            "Çalışan sayısı;İlgilendiği paket;Karar günü;Bayi mi?",
         )
         self.assertRegex(next(s for s in satirlar if s.startswith("ADY-0002;")), r";12;Mağaza;;$")
         self.assertRegex(satirlar[-1], r";;;2026-12-01;Evet$")

@@ -18,6 +18,7 @@ import math
 import re
 
 from sales_partner_core.bicim import kucuk, tr_anahtar
+from sales_partner_core.crm import bolge
 
 EN_COK_KURAL = 20
 EN_COK_SIRA = 3
@@ -101,6 +102,9 @@ def _kural_oku(kural: dict, alanlar: dict[str, dict]) -> dict:
     deger = kural.get("deger")
     if not _deger_uygun(alan["tur"], islem, deger):
         raise SuzgecGecersiz(f"“{alan['ad']}” alanının filtre değerini düzeltin.")
+    if alan["alan"] == "sehir":
+        # Eski kayıtlı görünümde şehir başka yazımla durabilir. Örnek: "istanbul".
+        deger = [bolge.sehir_yaz(x) for x in deger]
     return {**sonuc, "deger": kucuk(deger.strip()) if alan["tur"] == "metin" else deger}
 
 

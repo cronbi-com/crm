@@ -9,7 +9,7 @@ Yeni alan için ön yüz kodu değişmez.
 import math
 import re
 
-from sales_partner_core.crm import eposta_sablonu
+from sales_partner_core.crm import bolge, eposta_sablonu
 from sales_partner_core.crm.sabitler import (
     DAVET_ROLLERI,
     KAYIP_NEDENLERI,
@@ -155,6 +155,21 @@ def _kurum_adi(sira: float) -> dict:
     }
 
 
+def _ilce_ve_merkez(sira: float) -> dict:
+    """Şehir alanını tamamlayan iki isteğe bağlı alan. Öneriler seçilen ile göre değişir: `GET /crm/bolgeler`."""
+    return {
+        "ilce": {"type": "string", "title": "İlçe", "maxLength": 60, "x-oneri": "ilce", "x-sira": sira},
+        "is_merkezi": {
+            "type": "string",
+            "title": "İş merkezi",
+            "maxLength": 80,
+            "x-oneri": "is_merkezi",
+            "x-yardim": "Müşteri bir iş merkezindeyse yazın. Örneğin İSTOÇ ya da PERPA.",
+            "x-sira": sira + 0.1,
+        },
+    }
+
+
 def _aday_alanlari(temsilci: dict | None = None) -> dict:
     """Aday ekleme ve düzenleme formunun ortak alanları. `temsilci` yalnız ekleme formunda vardır."""
     return {
@@ -171,7 +186,8 @@ def _aday_alanlari(temsilci: dict | None = None) -> dict:
             "x-sira": 3,
         },
         "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
-        "sehir": {"type": "string", "title": "Şehir", "maxLength": 60, "x-sira": 4.5},
+        "sehir": {"type": "string", "title": "Şehir", "maxLength": 60, "x-oneri": "sehir", "x-sira": 4.5},
+        **_ilce_ve_merkez(4.6),
         "kaynak": secim("Aday nereden geldi?", [{"kod": k, "ad": ad} for k, ad in KAYNAK_ADLARI.items()], 5),
         **(temsilci or {}),
         "ihtiyac": {**_ihtiyac(), "title": "Adayın ihtiyacı", "x-sira": 7},
@@ -198,6 +214,9 @@ def hedefin_alanlari(ozel_alanlar, hedef: str) -> tuple[list[str], dict]:
         tanimlar = ozel_alanlar.get(hedef) or []
     else:
         tanimlar = (ozel_alanlar or []) if hedef == "aday" else []
+    if hedef in ("aday", "kurum"):
+        # Şirket bu alanları daha önce kendi açmış olabilir. Formda CRM'in kendi alanı kalır.
+        tanimlar = [t for t in tanimlar if t["anahtar"] not in bolge.ALANLAR]
     return ozel_alan_semasi(tanimlar)
 
 
@@ -331,7 +350,8 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
             "properties": {
                 "ad": {"type": "string", "title": "Kurumun adı", "minLength": 1, "maxLength": 120, "x-sira": 1},
                 "sektor": {"type": "string", "title": "Sektör", "minLength": 1, "maxLength": 60, "x-sira": 2},
-                "sehir": {"type": "string", "title": "Şehir", "minLength": 1, "maxLength": 60, "x-sira": 3},
+                "sehir": {"type": "string", "title": "Şehir", "minLength": 1, "maxLength": 60, "x-oneri": "sehir", "x-sira": 3},
+                **_ilce_ve_merkez(3.1),
                 **temsilci,
                 **kurum_alanlari,
             },
@@ -1001,4 +1021,9 @@ def semayla_dogrula(sema: dict | None, gelen: dict) -> tuple[dict | None, str | 
     biri = sema.get("x-en-az-biri")
     if biri and not any(ad in alanlar for ad in biri["alanlar"]):
         return None, biri["mesaj"]
+    if "ilce" in sema["properties"] and "sehir" in sema["properties"]:
+        yer, mesaj = bolge.duzelt(*(alanlar.get(ad) for ad in bolge.ALANLAR))
+        if mesaj:
+            return None, mesaj
+        alanlar.update({ad: deger for ad, deger in yer.items() if deger})
     return alanlar, None

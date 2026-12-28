@@ -937,13 +937,14 @@ class TestAktarim(CrmTesti):
         self.assertTrue(metin.endswith("\r\n"))
         satirlar = metin.removeprefix("\ufeff").strip().split("\r\n")
         self.assertEqual(
-            satirlar[0], "Kod;Ad;Kurum;Telefon;E-posta;Durum;Sorumlu;Kayıt günü;Çalışan sayısı;İlgilendiği paket"
+            satirlar[0], "Kod;Ad;Kurum;Telefon;E-posta;Durum;Sorumlu;Kayıt günü;"
+            "Şehir;İlçe;İş merkezi;Çalışan sayısı;İlgilendiği paket"
         )
         self.assertEqual(len(satirlar), 8)
         self.assertFalse(any(s.startswith("ADY-0008;") for s in satirlar))
         self.assertIn(
             # Telefon "+" ile başlar. Formül kuralı bu hücreyi de etkisiz yapar.
-            "ADY-0001;Ayşe Korkmaz;Korkmaz Züccaciye;\"'+90 555 000 01 01\";aday01@ornek.test;Arama: Aranacak;Seda Özdemir;2026-11-16;;",
+            "ADY-0001;Ayşe Korkmaz;Korkmaz Züccaciye;\"'+90 555 000 01 01\";aday01@ornek.test;Arama: Aranacak;Seda Özdemir;2026-11-16;;;;;",
             satirlar,
         )
 

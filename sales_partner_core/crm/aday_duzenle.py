@@ -10,7 +10,7 @@ Kurallar şunlardır:
 """
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
-from sales_partner_core.crm import kayitlar, ozel_alan
+from sales_partner_core.crm import bolge, kayitlar, ozel_alan
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade
 from sales_partner_core.crm.sema import ILETISIM_EKSIK
@@ -28,6 +28,8 @@ ALAN_ADLARI = {
     "ihtiyac": "ihtiyaç",
     "unvan": "görev",
     "sehir": "şehir",
+    "ilce": "ilçe",
+    "is_merkezi": "iş merkezi",
 }
 
 
@@ -89,7 +91,7 @@ def duzenle(b: Baglam, kod: str, govde: dict) -> dict:
         # Frappe CRM tam adı bu iki alanla da kurar. Eski değer yeni adın önüne eklenmesin.
         belge.salutation = belge.middle_name = None
     if "kurum_adi" in degisenler:
-        belge.organization = kayitlar.aday_kurumu(d, alanlar.get("kurum_adi"), a["_sahip"])
+        belge.organization = kayitlar.aday_kurumu(d, alanlar.get("kurum_adi"), a["_sahip"], alanlar)
     if "telefon" in degisenler:
         belge.mobile_no = alanlar.get("telefon")
     if "eposta" in degisenler:
@@ -102,8 +104,9 @@ def duzenle(b: Baglam, kod: str, govde: dict) -> dict:
         belge.sp_ihtiyac = alanlar.get("ihtiyac")
     if "unvan" in degisenler:
         belge.job_title = alanlar.get("unvan")
-    if "sehir" in degisenler:
-        belge.sp_sehir = alanlar.get("sehir")
+    for ad, alan in bolge.ALANLAR.items():
+        if ad in degisenler:
+            belge.set(alan, alanlar.get(ad))
     belge.sp_ozel = ozel
     belge.save()
     adlar = [ALAN_ADLARI[ad] for ad in degisenler] + (["ek alanlar"] if ozel_degisti else [])

@@ -22,7 +22,7 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import kucuk
-from sales_partner_core.crm import durum_gruplari, ozel_alan
+from sales_partner_core.crm import bolge, durum_gruplari, ozel_alan
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import BELIRTILMEDI, Depo
 from sales_partner_core.crm.kayitlar import (
@@ -145,7 +145,7 @@ def _adaylar(d: Depo) -> tuple[list[str], list[list]]:
     # Şirketin açık özel alanları da sütun olur.
     ozel = d.ozel_alanlar
     return (
-        ["Kod", "Ad", "Kurum", "Telefon", "E-posta", "Durum", "Sorumlu", "Kayıt günü", *(t["etiket"] for t in ozel)],
+        ["Kod", "Ad", "Kurum", "Telefon", "E-posta", "Durum", "Sorumlu", "Kayıt günü", "Şehir", "İlçe", "İş merkezi", *(t["etiket"] for t in ozel)],
         [
             [
                 a["kod"],
@@ -156,6 +156,9 @@ def _adaylar(d: Depo) -> tuple[list[str], list[list]]:
                 durum_gruplari.etiket(a),
                 d.kisi_rehberi.ad(a["_sahip"]),
                 a["kayit_tarihi"],
+                a["sehir"],
+                a["ilce"],
+                a["is_merkezi"],
                 *(_ozel_hucre(t, a["ozel"]) for t in ozel),
             ]
             for a in d.adaylar
@@ -206,9 +209,9 @@ def _kisiler(d: Depo) -> tuple[list[str], list[list]]:
 def _kurumlar(d: Depo) -> tuple[list[str], list[list]]:
     ozel = d.ozel_gruplari["kurum"]
     return (
-        ["Kod", "Ad", "Sektör", "Şehir", *(t["etiket"] for t in ozel)],
+        ["Kod", "Ad", "Sektör", "Şehir", "İlçe", "İş merkezi", *(t["etiket"] for t in ozel)],
         [
-            [k["kod"], k["ad"], _bilinen(k["sektor"]), _bilinen(k["sehir"]), *(_ozel_hucre(t, k["_ozel"]) for t in ozel)]
+            [k["kod"], k["ad"], _bilinen(k["sektor"]), _bilinen(k["sehir"]), k["ilce"], k["is_merkezi"], *(_ozel_hucre(t, k["_ozel"]) for t in ozel)]
             for k in d.kurumlar
         ],
     )
@@ -517,7 +520,7 @@ def kurum_ac(d: Depo, alanlar: dict, sahip: str):
             "doctype": "CRM Organization",
             "organization_name": ad,
             "industry": alanlar["sektor"],
-            "sp_sehir": alanlar["sehir"],
+            **bolge.frappe_alanlari(alanlar),
             "sp_sahip": sahip,
             "sp_ozel": ozel_alan.degerleri_sec(d.ozel_gruplari["kurum"], alanlar),
         }
@@ -535,18 +538,20 @@ KISI_BASLIKLARI = {
     "e-posta": "eposta",
     "eposta": "eposta",
 }
+BOLGE_BASLIKLARI = {"şehir": "sehir", "sehir": "sehir", "ilçe": "ilce", "ilce": "ilce", "iş merkezi": "is_merkezi", "is merkezi": "is_merkezi"}
+BOLGE_ALANLARI = (("sehir", "Şehir"), ("ilce", "İlçe"), ("is_merkezi", "İş merkezi"))
 # Liste -> kural. `ad` kayıt türünün yalın, `adi` belirtme hâlidir. `ozet` satırın kime ait olduğunu söyleyen alanlardır.
 LISTE_KURALLARI = {
     "aday": {
         "ad": "aday",
         "adi": "adayı",
-        "basliklar": KISI_BASLIKLARI,
+        "basliklar": {**KISI_BASLIKLARI, **BOLGE_BASLIKLARI},
         "form": "aday",
-        "alanlar": (("ad", "Ad"), ("kurum_adi", "Kurum"), ("telefon", "Telefon"), ("eposta", "E-posta")),
+        "alanlar": (("ad", "Ad"), ("kurum_adi", "Kurum"), ("telefon", "Telefon"), ("eposta", "E-posta"), *BOLGE_ALANLARI),
         "zorunlu": ("ad",),
         "baslik_cumlesi": 'Dosyanın ilk satırında "Ad" başlığı olmalı.',
         "ozet": ("ad", "kurum_adi"),
-        "ornek": {"ad": "Örnek Kişi", "kurum_adi": "Örnek Kurum", "telefon": "+90 555 000 00 00", "eposta": "ornek@ornek.test"},
+        "ornek": {"ad": "Örnek Kişi", "kurum_adi": "Örnek Kurum", "telefon": "+90 555 000 00 00", "eposta": "ornek@ornek.test", "sehir": "İstanbul", "ilce": "Bağcılar", "is_merkezi": "İSTOÇ"},
         "denetle": _aday_denetle,
         "ekle": _aday_ekle,
     },
@@ -578,15 +583,14 @@ LISTE_KURALLARI = {
             "kurum adı": "ad",
             "sektör": "sektor",
             "sektor": "sektor",
-            "şehir": "sehir",
-            "sehir": "sehir",
+            **BOLGE_BASLIKLARI,
         },
         "form": "kurum-duzenle",
-        "alanlar": (("ad", "Ad"), ("sektor", "Sektör"), ("sehir", "Şehir")),
+        "alanlar": (("ad", "Ad"), ("sektor", "Sektör"), *BOLGE_ALANLARI),
         "zorunlu": ("ad", "sektor", "sehir"),
         "baslik_cumlesi": 'Dosyanın ilk satırında "Ad", "Sektör" ve "Şehir" başlıkları olmalı.',
         "ozet": ("ad", "sektor", "sehir"),
-        "ornek": {"ad": "Örnek Kurum", "sektor": "Züccaciye", "sehir": "İstanbul"},
+        "ornek": {"ad": "Örnek Kurum", "sektor": "Züccaciye", "sehir": "İstanbul", "ilce": "Bağcılar", "is_merkezi": "İSTOÇ"},
         "denetle": _kurum_denetle,
         "ekle": _kurum_ekle,
     },
@@ -661,7 +665,8 @@ class SatirDenetcisi:
         sema = form_semasi(self.kural["form"], secenekler(d), d.ozel_gruplari)
         self.baglam = {**baglam, "sema": sema, "dizin": KayitDizini(d, liste, baglam["sahip"])}
         self.ozel_tanimlar = d.ozel_gruplari[liste]
-        self._ozel = {t["anahtar"]: t for t in self.ozel_tanimlar}
+        # Bölge başlıkları CRM'in kendi alanına gider. Aynı adlı eski özel alan bu sütunu almaz.
+        self._ozel = {t["anahtar"]: t for t in self.ozel_tanimlar if t["anahtar"] not in bolge.ALANLAR}
         self.gorulen: set[str] = set()
 
     def satir(self, sira: int, hucreler: list[str]) -> dict:

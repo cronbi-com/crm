@@ -36,9 +36,9 @@ SECENEK_EN_UZUN = 60
 HEDEF_ADLARI = OZEL_ALAN_HEDEF_ADLARI
 # Formların temel alanları. Özel alan kendi formunda bu adları alamaz.
 TEMEL_ALANLAR = {
-    "aday": {"ad", "kurum_adi", "telefon", "eposta", "kaynak", "ihtiyac", "sahip_kodu", "unvan", "sehir"},
+    "aday": {"ad", "kurum_adi", "telefon", "eposta", "kaynak", "ihtiyac", "sahip_kodu", "unvan", "sehir", "ilce", "is_merkezi"},
     "firsat": {"ad", "kurum_kodu", "kisi_kodu", "tutar", "beklenen_kapanis", "ihtiyac", "sahip_kodu"},
-    "kurum": {"ad", "sektor", "sehir", "ust_kurum_kodu"},
+    "kurum": {"ad", "sektor", "sehir", "ilce", "is_merkezi", "ust_kurum_kodu"},
     "kisi": {"ad", "unvan", "telefon", "eposta", "kurum_kodu"},
 }
 TURKCE_HARFLER = str.maketrans("çğıöşü", "cgiosu")

@@ -28,6 +28,8 @@ from sales_partner_core.crm.sabitler import (
 OZEL = "ozel."
 # Seçenekleri kullanıcının gördüğü satırlardan toplanan alan.
 SATIRDAN = "satirdan"
+# Bu alanların seçeneği, görüldüğü şehirleri de taşır. Ekran seçilen ilin ilçelerini ve iş merkezlerini böyle ayırır.
+SEHRE_BAGLI = ("ilce", "is_merkezi")
 ZAMAN_ADLARI = {"gecikti": "Gecikti", "bugun": "Bugün", "sonra": "Sonra"}
 KAYIT_TURU_ADLARI = {"aday": "Aday", "firsat": "Fırsat", "kisi": "Kişi", "kurum": "Kurum"}
 SLA_ADLARI = {"gecti": "Süresi geçti", "yaklasiyor": "Süresi yaklaşıyor", "zamaninda": "Süresi var", "yok": "Süre sayılmıyor"}
@@ -53,6 +55,9 @@ ALANLAR = {
         ("neden", "Kapanma nedeni", "secim", GRUPTAN, False),
         ("durum", "Genel durum", "secim", ADAY_DURUM_ADLARI, False),
         ("kaynak", "Kaynak", "secim", KAYNAK_ADLARI, False),
+        ("sehir", "Şehir", "secim", SATIRDAN, False),
+        ("ilce", "İlçe", "secim", SATIRDAN, False),
+        ("is_merkezi", "İş merkezi", "secim", SATIRDAN, False),
         ("telefon", "Telefon", "metin", None, False),
         ("eposta", "E-posta", "metin", None, False),
         ("kayit_tarihi", "Kayıt günü", "tarih", None, False),
@@ -68,6 +73,9 @@ ALANLAR = {
         ("siradaki_is_tarihi", "Sıradaki iş", "tarih", None, True),
         ("sahip_adi", "Sorumlu", "secim", SATIRDAN, False),
         ("kisi_adi", "Kişi", "metin", None, False),
+        ("sehir", "Şehir", "secim", SATIRDAN, False),
+        ("ilce", "İlçe", "secim", SATIRDAN, False),
+        ("is_merkezi", "İş merkezi", "secim", SATIRDAN, False),
         ("beklenen_tutar", "Beklenen tutar", "tutar", None, False),
         ("kayit_tarihi", "Kayıt günü", "tarih", None, False),
         ("son_gorusme_tarihi", "Son görüşme günü", "tarih", None, False),
@@ -82,11 +90,16 @@ ALANLAR = {
         ("eposta", "E-posta", "metin", None, True),
         ("acik_firsat_sayisi", "Açık fırsat sayısı", "sayi", None, True),
         ("sahip_adi", "Sorumlu", "secim", SATIRDAN, False),
+        ("sehir", "Şehir", "secim", SATIRDAN, False),
+        ("ilce", "İlçe", "secim", SATIRDAN, False),
+        ("is_merkezi", "İş merkezi", "secim", SATIRDAN, False),
     ),
     "kurum": (
         ("ad", "Kurum", "metin", None, True),
         ("sektor", "Sektör", "secim", SATIRDAN, True),
         ("sehir", "Şehir", "secim", SATIRDAN, True),
+        ("ilce", "İlçe", "secim", SATIRDAN, False),
+        ("is_merkezi", "İş merkezi", "secim", SATIRDAN, False),
         ("kisi_sayisi", "Kişi sayısı", "sayi", None, True),
         ("acik_firsat_sayisi", "Açık fırsat sayısı", "sayi", None, True),
         ("acik_firsat_tutari", "Açık fırsat tutarı", "tutar", None, True),
@@ -175,7 +188,14 @@ def secenekleri_doldur(alanlar: dict[str, dict], satirlar: list[dict]) -> dict[s
     for ad, alan in alanlar.items():
         if alan["_satirdan"]:
             gorulen = {s.get(ad) for s in satirlar} - {None, "", BELIRTILMEDI}
-            alan = {**alan, "secenekler": [{"kod": x, "ad": x} for x in sorted(gorulen, key=lambda x: (tr_anahtar(x), x))]}
+            secenekler = [{"kod": x, "ad": x} for x in sorted(gorulen, key=lambda x: (tr_anahtar(x), x))]
+            if ad in SEHRE_BAGLI:
+                sehirler: dict[str, set] = {}
+                for s in satirlar:
+                    if s.get(ad) and s.get("sehir") not in (None, "", BELIRTILMEDI):
+                        sehirler.setdefault(s[ad], set()).add(s["sehir"])
+                secenekler = [{**x, "sehirler": sorted(sehirler.get(x["kod"], ()), key=tr_anahtar)} for x in secenekler]
+            alan = {**alan, "secenekler": secenekler}
         sonuc[ad] = alan
     return sonuc
 

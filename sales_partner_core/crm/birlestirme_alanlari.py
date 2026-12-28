@@ -17,7 +17,7 @@ from frappe import _
 
 from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi
-from sales_partner_core.crm import durum_gruplari, ozel_alan
+from sales_partner_core.crm import bolge, durum_gruplari, ozel_alan
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.kayitlar import gorunen_ad, kisi_bilgilerini_yaz
 from sales_partner_core.crm.sabitler import KAYNAK_ADLARI
@@ -98,6 +98,25 @@ def alanlar(d: Depo, tur: str, iki: tuple[Kayit, Kayit]) -> list[Alan]:
     return [a for a in hepsi if any(a.oku(k) for k in iki)]
 
 
+def _bolge(sehir, iki: tuple[Kayit, Kayit]) -> Alan:
+    """Şehir, ilçe ve iş merkezi birlikte seçilir. Ayrı seçilseydi bir kaydın ilçesi öteki kaydın şehrine yazılabilirdi."""
+
+    def dolu(k: Kayit) -> dict:
+        degerler = {"sehir": sehir(k), "ilce": k.satir["ilce"], "is_merkezi": k.satir["is_merkezi"]}
+        return {ad: deger for ad, deger in degerler.items() if deger}
+
+    # Bir kayıt ötekinin bütün bilgisini ve fazlasını taşıyorsa o önerilir. Böylece ilçe ve iş merkezi kaybolmaz.
+    bir, oteki = (dolu(k) for k in iki)
+    onerilen = iki[0] if bir.items() > oteki.items() else iki[1] if oteki.items() > bir.items() else None
+    return Alan(
+        "sehir",
+        "Şehir, ilçe ve iş merkezi",
+        lambda k: ", ".join(dolu(k).values()) or None,
+        _kopya(*bolge.ALANLAR.values()),
+        onerilen_kod=onerilen.kod if onerilen else None,
+    )
+
+
 def _sorumlu(d: Depo, alan: str, iki: tuple[Kayit, Kayit]) -> Alan:
     secilir = d.b.personel
     return Alan(
@@ -125,6 +144,7 @@ def _aday(d: Depo, iki: tuple[Kayit, Kayit]) -> list[Alan]:
         Alan("konu", "Müşterinin ilgilendiği konu", lambda k: konular.get(k.satir["konu"]), _kopya("sp_konu")),
         Alan("kaynak", "Kaynak", lambda k: KAYNAK_ADLARI.get(k.satir["kaynak"]) if k.belge.source else None, _kopya("source")),
         Alan("ihtiyac", "İhtiyaç", lambda k: _metin(k.satir["ihtiyac"]), _kopya("sp_ihtiyac")),
+        _bolge(lambda k: k.satir["sehir"], iki),
     ]
 
 
@@ -225,7 +245,7 @@ def _kurum(d: Depo, iki: tuple[Kayit, Kayit]) -> list[Alan]:
         # Kurumun adı Frappe'de kaydın adıdır. Ad birleştirmeden sonra değişir: `mukerrer._kurumu_adlandir`.
         Alan("ad", "Ad", lambda k: _metin(k.satir["ad"]), lambda hedef, secilen: None),
         Alan("sektor", "Sektör", lambda k: k.satir["_sektor"], _kopya("industry")),
-        Alan("sehir", "Şehir", lambda k: k.satir["_sehir"], _kopya("sp_sehir")),
+        _bolge(lambda k: k.satir["_sehir"], iki),
         _sorumlu(d, "sp_sahip", iki),
         Alan("ust_kurum", "Üst kurum", lambda k: _ust_kurum(d, k), _kopya("sp_ust_kurum")),
     ]

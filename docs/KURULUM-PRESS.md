@@ -579,7 +579,7 @@ Uygulama Frappe CRM'in tablolarına `sp_` ile başlayan alanlar ekler. Yalnız C
 |---|---|
 | `CRM Lead` | `sp_kod`, `sp_ihtiyac`, `sp_son_temas`, `sp_ozel` |
 | `CRM Deal` | `sp_kod`, `sp_ad`, `sp_ihtiyac`, `sp_ozel` |
-| `CRM Organization` | `sp_kod`, `sp_sahip`, `sp_sehir`, `sp_ust_kurum`, `sp_ozel` |
+| `CRM Organization` | `sp_kod`, `sp_sahip`, `sp_sehir`, `sp_ilce`, `sp_is_merkezi`, `sp_ust_kurum`, `sp_ozel` |
 | `Contact` | `sp_kod`, `sp_sahip`, `sp_ozel` |
 | `CRM Task` | `sp_kod`, `sp_hatirlatma`, `sp_tamamlanma`, `sp_durum_gorevi`, `sp_durum_grubu`, `sp_randevu`, `sp_ms_etkinlik`, `sp_ms_hesabi` |
 | `FCRM Note` | `sp_kod` |

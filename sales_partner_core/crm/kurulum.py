@@ -122,6 +122,8 @@ OZEL_ALANLAR = {
         _kod_alani(),
         _ihtiyac_alani(),
         {"fieldname": "sp_sehir", "fieldtype": "Data", "label": "Şehir", "module": MODUL},
+        {"fieldname": "sp_ilce", "fieldtype": "Data", "label": "İlçe", "module": MODUL},
+        {"fieldname": "sp_is_merkezi", "fieldtype": "Data", "label": "İş merkezi", "module": MODUL},
         {"fieldname": "sp_son_temas", "fieldtype": "Date", "label": "Son görüşme günü", "module": MODUL},
         *_durum_alanlari(),
         _ozel_deger_alani(),
@@ -136,6 +138,8 @@ OZEL_ALANLAR = {
         _kod_alani(),
         _sahip_alani(),
         {"fieldname": "sp_sehir", "fieldtype": "Data", "label": "Şehir", "module": MODUL},
+        {"fieldname": "sp_ilce", "fieldtype": "Data", "label": "İlçe", "module": MODUL},
+        {"fieldname": "sp_is_merkezi", "fieldtype": "Data", "label": "İş merkezi", "module": MODUL},
         {
             "fieldname": "sp_ust_kurum",
             "fieldtype": "Link",

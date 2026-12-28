@@ -24,6 +24,7 @@ from sales_partner_core.crm import (
     baglanti,
     bildirim,
     bildirim_tercihi,
+    bolge,
     denetim,
     destek,
     ekler,
@@ -468,6 +469,8 @@ YOLLAR = [
     ("GET", r"crm/sorumlular", uc(kayitlar.sorumlu_listesi)),
     # Altı liste `sayfa`, `sayfa_boyutu` ve `ara` değerlerini alır. Değerler yoksa yanıt eskisiyle aynıdır.
     # Filtre penceresinin ve sütun seçiminin alanları: `liste_alanlari.py`.
+    # İl, ilçe ve iş merkezi listesi. Form önerileri buradan gelir. Kayıt bilgisi taşımaz.
+    ("GET", r"crm/bolgeler", uc(lambda b: bolge.bolgeler())),
     ("GET", r"crm/liste-alanlari", uc(liste_sayfalari.liste_alanlari_getir, sorgu=("liste",))),
     ("GET", r"crm/liste-ozeti", uc(liste_sayfalari.liste_ozeti_getir, sorgu=("liste", "kosul", "durum", "ara", "kapsam", "oncelik", "adim"))),
     ("GET", r"crm/adaylar", uc(liste_sayfalari.aday_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara", "kosul", "sirala", "adim"))),

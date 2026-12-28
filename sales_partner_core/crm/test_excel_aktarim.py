@@ -95,7 +95,7 @@ class TestExcelDisaAktarma(ExcelTesti):
         # Başlık hücreleri metindir.
         sayfa, _ = self.excel("kurum")
         self.assertEqual({h.data_type for h in sayfa[1]}, {"s"})
-        self.assertEqual([h.value for h in sayfa[1]], ["Kod", "Ad", "Sektör", "Şehir", "Vergi dairesi", "Çalışan sayısı"])
+        self.assertEqual([h.value for h in sayfa[1]], ["Kod", "Ad", "Sektör", "Şehir", "İlçe", "İş merkezi", "Vergi dairesi", "Çalışan sayısı"])
 
     def test_sayi_sayi_hucresidir_tarih_ve_oteki_degerler_metin_hucresidir(self):
         sayfa, _ = self.excel("firsat")

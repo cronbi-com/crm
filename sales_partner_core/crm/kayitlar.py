@@ -20,7 +20,7 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import baglanti, durum_gruplari, eposta_sonucu, gorev_islemleri, teklif_karari
+from sales_partner_core.crm import baglanti, bolge, durum_gruplari, eposta_sonucu, gorev_islemleri, teklif_karari
 from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
@@ -243,6 +243,14 @@ def gorunen_ad(d: Depo, tur: str, kod) -> str | None:
     return kayit["ad"] if kayit else None
 
 
+def kurum_bilgisi(d: Depo, kod) -> dict:
+    """Bağlı kurumun adı ve bölgesi. Kullanıcı kurumu göremiyorsa hepsi boştur."""
+    kurum = d.bul("kurum", kod) if kod else None
+    if not kurum:
+        return {"kurum_adi": None, **dict.fromkeys(bolge.ALANLAR)}
+    return {"kurum_adi": kurum["ad"], "sehir": kurum["_sehir"], "ilce": kurum["ilce"], "is_merkezi": kurum["is_merkezi"]}
+
+
 def musteriye_kurum_adi(d: Depo, kod) -> str:
     """Kurumun müşteriye yazılan adı. E-posta ve teklif belgesi bu adı kullanır.
 
@@ -256,6 +264,7 @@ def musteriye_kurum_adi(d: Depo, kod) -> str:
 
 def firsat_satiri(d: Depo, f: dict) -> dict:
     asama = d.asama_haritasi[f["asama"]]
+    kurum = kurum_bilgisi(d, f["kurum_kodu"])
     acik = asama["acik"]
     is_ = siradaki_is(d, "firsat", f["kod"])
     gorusme = son_gorusme(d, "firsat", f["kod"])
@@ -276,7 +285,8 @@ def firsat_satiri(d: Depo, f: dict) -> dict:
         "kartvizitler": d.kartvizitler("CRM Deal", f["_ad"]),
         **acik_alanlar(f),
         **ozel_bolum(d, "firsat", f, temel),
-        "kurum_adi": gorunen_ad(d, "kurum", f["kurum_kodu"]) or "",
+        **kurum,
+        "kurum_adi": kurum["kurum_adi"] or "",
         "kisi_adi": gorunen_ad(d, "kisi", f["kisi_kodu"]),
         "arama_telefonu": arama_telefonu(d, "firsat", f),
         "asama_adi": asama["ad"],
@@ -297,7 +307,7 @@ def kisi_satiri(d: Depo, k: dict) -> dict:
         **acik_alanlar(k),
         **ozel_bolum(d, "kisi", k, temel),
         "kartvizitler": d.kartvizitler("Contact", k["_ad"]),
-        "kurum_adi": gorunen_ad(d, "kurum", k["kurum_kodu"]),
+        **kurum_bilgisi(d, k["kurum_kodu"]),
         "sahip_adi": d.kisi_rehberi.ad(k["_sahip"]),
         "arama_telefonu": arama_telefonu(d, "kisi", k),
         "acik_firsat_sayisi": len([f for f in d.firsatlar if f["kisi_kodu"] == k["kod"] and acik_mi(d, f)]),
@@ -325,7 +335,7 @@ def ust_zincirinde_mi(d: Depo, baslangic: str, aranan: str) -> bool:
 def kurum_satiri(d: Depo, k: dict) -> dict:
     acik = [f for f in d.firsatlar if f["kurum_kodu"] == k["kod"] and acik_mi(d, f)]
     # Boş sektör ve şehir listede "Belirtilmedi" yazar. Düzenleme formu bu alanları boş açar.
-    temel = {"ad": k["ad"], "sektor": k["_sektor"], "sehir": k["_sehir"]}
+    temel = {"ad": k["ad"], "sektor": k["_sektor"], "sehir": k["_sehir"], "ilce": k["ilce"], "is_merkezi": k["is_merkezi"]}
     return {
         **acik_alanlar(k),
         **ozel_bolum(d, "kurum", k, temel),
@@ -1036,7 +1046,7 @@ def aday_kurumu_bag_mi() -> bool:
     return bool(alan) and alan.fieldtype == "Link"
 
 
-def aday_kurumu(d: Depo, ad: str | None, sahip: str) -> str | None:
+def aday_kurumu(d: Depo, ad: str | None, sahip: str, yer: dict | None = None) -> str | None:
     """Adayın kurum alanına yazılacak değer. Kurum yazılmadıysa alan boş kalır.
 
     Alan düz metinse ad olduğu gibi yazılır. Alan bağsa kurum kaydı gerekir:
@@ -1046,7 +1056,7 @@ def aday_kurumu(d: Depo, ad: str | None, sahip: str) -> str | None:
         return ad or None
     ayni = [k for k in d.kurumlar if sade(k["ad"]) == sade(ad)]
     ayni.sort(key=lambda k: k["_sahip"] != sahip)
-    return ayni[0]["_ad"] if ayni else yeni_kurum(ad, sahip, d.kisi_rehberi.kod(sahip))
+    return ayni[0]["_ad"] if ayni else yeni_kurum(ad, sahip, d.kisi_rehberi.kod(sahip), yer)
 
 
 def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True):
@@ -1069,7 +1079,7 @@ def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True):
             "doctype": "CRM Lead",
             "first_name": ilk_ad,
             "last_name": soyad,
-            "organization": aday_kurumu(d, alanlar.get("kurum_adi"), sahip),
+            "organization": aday_kurumu(d, alanlar.get("kurum_adi"), sahip, alanlar),
             "mobile_no": alanlar.get("telefon"),
             "email": alanlar.get("eposta"),
             "source": kaynak,
@@ -1078,7 +1088,7 @@ def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True):
             "lead_owner": sahip,
             "sp_ihtiyac": alanlar.get("ihtiyac"),
             "job_title": alanlar.get("unvan"),
-            "sp_sehir": alanlar.get("sehir"),
+            **bolge.frappe_alanlari(alanlar),
             "sp_ozel": ozel_alan.degerleri_sec(d.ozel_alanlar, alanlar),
         }
     )
@@ -1195,7 +1205,7 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
     alanlar = formu_dogrula(d, "donusum" if a["kurum_adi"] else "donusum-kurumsuz", govde.get("alanlar"))
     belge = kilitli_belge("CRM Lead", a["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(a["_sahip"]))
     if not a["kurum_adi"]:
-        a = {**a, "kurum_adi": aday_kurumu(d, alanlar["kurum_adi"], a["_sahip"])}
+        a = {**a, "kurum_adi": aday_kurumu(d, alanlar["kurum_adi"], a["_sahip"], a)}
         belge.organization = a["kurum_adi"]
         belge.save()
     ilk_asama = d.asama_haritasi["gorusme"]["_ad"]
@@ -1211,7 +1221,7 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
         ayni = next(
             (k for k in d.kurumlar if k["_sahip"] == a["_sahip"] and sade(k["ad"]) == sade(a["kurum_adi"])), None
         )
-        kurum_adi = ayni["_ad"] if ayni else yeni_kurum(a["kurum_adi"], a["_sahip"], d.kisi_rehberi.kod(a["_sahip"]))
+        kurum_adi = ayni["_ad"] if ayni else yeni_kurum(a["kurum_adi"], a["_sahip"], d.kisi_rehberi.kod(a["_sahip"]), a)
     firsat_adi = convert_to_deal(
         lead=a["_ad"],
         # Frappe CRM dönüştürmeden önce adaydaki yazma iznine kendisi de bakar.
@@ -1321,8 +1331,10 @@ def tekil_kurum_adi(ad: str, simdiki: str, sahip_kodu: str) -> str | None:
     raise ApiHatasi(400, "alan-gecersiz", "Bu adla bir kurumunuz zaten var. Başka bir ad yazın.")
 
 
-def yeni_kurum(ad: str, sahip: str, sahip_kodu: str) -> str:
+def yeni_kurum(ad: str, sahip: str, sahip_kodu: str, yer: dict | None = None) -> str:
     """Sorumlunun yeni kurumunu açar. Frappe CRM'de kurum adı tekildir.
+
+    `yer` adayın bölgesidir ve yalnız yeni açılan kuruma yazılır. Var olan kurumun bölgesi değişmez.
 
     Aynı ad başka bir sorumlunun kurumunda varsa yeni kurumun adına sorumlunun kodu eklenir.
     """
@@ -1334,7 +1346,7 @@ def yeni_kurum(ad: str, sahip: str, sahip_kodu: str) -> str:
         if (var.sp_sahip or var.owner) != sahip:
             raise ApiHatasi(409, "kurum-adi-dolu", "Bu kurum adı kullanılıyor. Kurum adını değiştirin.")
         return ad
-    belge = frappe.get_doc({"doctype": "CRM Organization", "organization_name": ad, "sp_sahip": sahip})
+    belge = frappe.get_doc({"doctype": "CRM Organization", "organization_name": ad, "sp_sahip": sahip, **bolge.frappe_alanlari(yer or {})})
     belge.insert()
     return belge.name
 
@@ -1395,7 +1407,7 @@ def kurum_guncelle(b: Baglam, kod: str, govde) -> dict:
             frappe.get_doc({"doctype": "CRM Industry", "industry": alanlar["sektor"]}).insert(ignore_permissions=True)
         yeni_ad = tekil_kurum_adi(alanlar["ad"], belge.name, d.kisi_rehberi.kod(k["_sahip"]))
         belge.industry = alanlar["sektor"]
-        belge.sp_sehir = alanlar["sehir"]
+        belge.update(bolge.frappe_alanlari(alanlar))
         belge.sp_ozel = ozel_alan.degerleri_birlestir(d.ozel_gruplari["kurum"], alanlar, k["_ozel"])
         degisti = True
     if degisti:

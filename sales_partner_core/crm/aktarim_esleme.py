@@ -28,14 +28,19 @@ _KURUM = ("kurum", "kurum adi", "firma", "firma adi", "sirket", "sirket adi", "i
 _TELEFON = ("telefon", "telefon no", "telefon numarasi", "tel", "tel no", "cep", "cep tel", "cep telefonu", "cep no", "gsm", "gsm no", "mobil", "phone", "mobile")
 _EPOSTA = ("e posta", "eposta", "e posta adresi", "eposta adresi", "mail", "e mail", "email", "mail adresi")
 _KISI = {"ad": _AD, "kurum_adi": _KURUM, "telefon": _TELEFON, "eposta": _EPOSTA}
+_BOLGE = {
+    "sehir": ("sehir", "sehri", "il", "city"),
+    "ilce": ("ilce", "ilcesi", "district"),
+    "is_merkezi": ("is merkezi", "is merkezi adi", "ticaret merkezi", "sanayi sitesi", "carsi"),
+}
 # Liste -> alan -> başlığın yaygın yazımları. Yazımlar `sade_baslik` ile sadeleşmiş hâldedir.
 YAYGIN_BASLIKLAR = {
-    "aday": _KISI,
+    "aday": {**_KISI, **_BOLGE},
     "kisi": {**_KISI, "unvan": ("unvan", "gorev", "gorevi", "pozisyon", "title")},
     "kurum": {
         "ad": ("ad", "adi", *_KURUM),
         "sektor": ("sektor", "sektoru", "faaliyet alani", "is kolu", "industry"),
-        "sehir": ("sehir", "sehri", "il", "city"),
+        **_BOLGE,
     },
 }
 _HARFLER = str.maketrans("çğıöşüâîû", "cgiosuaiu")

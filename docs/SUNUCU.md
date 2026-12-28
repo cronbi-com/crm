@@ -616,7 +616,7 @@ Frappe CRM tablolarına eklenen alanların adı `sp_` ile başlar.
 |---|---|
 | `CRM Lead` | `sp_kod`, `sp_ihtiyac`, `sp_son_temas`, `sp_ozel` |
 | `CRM Deal` | `sp_kod`, `sp_ad`, `sp_ihtiyac`, `sp_ozel` |
-| `CRM Organization` | `sp_kod`, `sp_sahip`, `sp_sehir`, `sp_ust_kurum`, `sp_ozel` |
+| `CRM Organization` | `sp_kod`, `sp_sahip`, `sp_sehir`, `sp_ilce`, `sp_is_merkezi`, `sp_ust_kurum`, `sp_ozel` |
 | `Contact` | `sp_kod`, `sp_sahip`, `sp_ozel` |
 | `CRM Task` | `sp_kod`, `sp_hatirlatma`, `sp_tamamlanma`, `sp_durum_gorevi`, `sp_durum_grubu`, `sp_randevu`, `sp_ms_etkinlik`, `sp_ms_hesabi` |
 | `FCRM Note` | `sp_kod` |
@@ -2523,6 +2523,48 @@ Backend önce kullanıcının görebildiği kayıtları seçer. Filtre yalnız b
 | `crm/liste_ozeti.py` | Filtre penceresinin sayılarını hesaplar. Frappe gerektirmez. |
 
 Testler `crm/test_liste_suzgeci.py`, `crm/test_liste_ozeti.py` ve `crm/test_liste_alanlari.py` dosyalarındadır.
+
+### Bölge: il, ilçe ve iş merkezi
+
+- Aday ve kurum kaydında üç alan vardır: `sp_sehir`, `sp_ilce` ve `sp_is_merkezi`.
+- Fırsat ve kişi bölgesini bağlı olduğu kurumdan alır.
+- Kurallar `crm/bolge.py` dosyasındadır. Başvuru listeleri `crm/veri/iller.json` ve `crm/veri/is_merkezleri.json` dosyalarındadır.
+- `is_merkezleri.json` dosyasında ilçesi doğrulanmayan merkezin ilçesi boştur. Tahmini ilçe yazmayın.
+- Tanınan ad listedeki yazımla saklanır. Örneğin “istoc” yazısı “İSTOÇ” olur.
+- Bilinen iş merkezi boş ilçeyi doldurur. “İSTOÇ” gibi kendine özgü ad boş şehri de doldurur.
+- “Siteler” gibi yaygın ad şehri doldurmaz. Çelişen şehir ve ilçe kaydedilmez, sunucu nedenini söyler.
+- Filtre `sehir`, `ilce` ve `is_merkezi` alanlarını kullanır. İlçe ve iş merkezi seçeneğinin `sehirler` alanı vardır.
+- `GET /crm/bolgeler` formdaki önerilerin listesini verir. Bu listede müşteri bilgisi yoktur.
+
+#### Eski kayıtların bölgesini doldurma
+
+Araç yalnız boş alanı doldurur. Dolu alanı değiştirmez. Komutları sunucuyu yöneten kişi çalıştırır.
+
+1. Kayıtları dosyaya yazın. Klasör depoda olmasın.
+
+   ```bash
+   bench --site <site> execute sales_partner_core.crm.bolge_doldurma.cikar --kwargs '{"klasor": "<klasör>", "proje": "<proje>"}'
+   ```
+
+2. Yalnız `girdi.json` dosyasını modelin çalıştığı bilgisayara alın. `anahtar.json` sunucuda kalsın.
+3. Kayıtları modele sorun. Betik yanıtı denetler ve `sonuc.json` dosyasını yazar.
+
+   ```bash
+   python3 deploy/bolge_ayikla.py <klasör> -- <model komutu> {istem}
+   ```
+
+4. `sonuc.json` dosyasını sunucudaki klasöre koyun. Sonra değişecek kayıtları sayın. Bu komut hiçbir şey yazmaz.
+
+   ```bash
+   bench --site <site> execute sales_partner_core.crm.bolge_doldurma.uygula --kwargs '{"klasor": "<klasör>", "proje": "<proje>"}'
+   ```
+
+5. Sayılar doğruysa aynı komuta `"yaz": 1` ekleyin. Araç eski değerleri önce `geri-al-….json` dosyasına yazar.
+6. İş bitince klasörü silin.
+
+- Modele yalnız sıra numarası, kurum adı, adres ve şehir gider. Adresin içindeki telefon ve e-posta silinir.
+- Metinde yazmayan değer kayda yazılmaz. Böyle değerler `sonuc.json` içindeki `belirsiz` listesindedir.
+- Yazılanı geri almak için `bolge_doldurma.geri_al` komutunu `dosya` ve `proje` değeriyle çalıştırın. Bu komut da önce sayar.
 
 ### Görevi yerinde değiştirme
 
