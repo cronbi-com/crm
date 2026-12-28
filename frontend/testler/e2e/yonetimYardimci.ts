@@ -110,6 +110,16 @@ export async function axeDenetle(page: Page, haric?: string): Promise<void> {
 export const sonaIn = (page: Page) =>
   page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
+/**
+ * Masaüstündeki sol menüyü sonuna kadar kaydırır. Hesap bölümü menünün altına yapışır ve
+ * kaydırma ortada kalınca bir bağlantının yarısını örter. Kullanıcı menüyü kaydırıp bağlantıyı açar.
+ * axe kaydırmaz ve yarısı örtülü bağlantıyı küçük hedef sayar.
+ */
+export const menuSonunaIn = (page: Page) =>
+  page.getByRole('navigation', { name: 'Ana menü' }).evaluate((menu) => {
+    menu.scrollTop = menu.scrollHeight;
+  });
+
 /** Ekrandaki ana düğme sayısı. Bir ekranda en çok bir ana düğme olur. */
 export async function anaDugmeSayisi(page: Page): Promise<number> {
   return page.locator('main [data-katalog="ana-dugme"]:visible').count();

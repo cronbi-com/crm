@@ -3,7 +3,14 @@
  * Teklif aşamasında teklif üst karttadır. Yeni teklifte müşteri ve toplam kaydetmeden önce görünür.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { ac, anaDugmeSayisi, axeDenetle, sonaIn, yerlesimiDenetle } from './yonetimYardimci';
+import {
+  ac,
+  anaDugmeSayisi,
+  axeDenetle,
+  menuSonunaIn,
+  sonaIn,
+  yerlesimiDenetle,
+} from './yonetimYardimci';
 
 test.describe('CRM 320 piksel: gönderimin sonucu', () => {
   test('ulaşmayan e-postanın nedeni ve sonraki adımı yazar, yeniden gönderilir', async ({
@@ -135,6 +142,7 @@ test.describe('CRM 320 piksel: teklif kararı ve teklif aşaması', () => {
     const y = async (secici: ReturnType<Page['locator']>) => (await secici.boundingBox())?.y ?? 0;
     const dugme = page.getByRole('button', { name: 'Teklifi kaydedin' });
     expect(await y(page.locator('[data-parca="teklif-toplami"]'))).toBeLessThan(await y(dugme));
+    await menuSonunaIn(page);
     await axeDenetle(page);
   });
 });
