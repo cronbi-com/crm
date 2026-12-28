@@ -3181,7 +3181,8 @@ Tarayıcı bu kodla sohbet sitesinde oturum açar. İşler `sohbet/kod_ucu.py` d
 - Backend isteği imzalar ve sohbet sitesine gönderir. İmza `sohbet/imza.py` dosyasındadır.
 - Kod yalnız yanıtın gövdesindedir. Backend kodu günlüğe ve veritabanına yazmaz.
 - Yanıt kodu ve sohbet sitesinin adresini taşır. Panel sohbeti bu adresten açar.
-- Kod alınamazsa yanıt gövdesiz 404 olur. Panel o zaman sohbeti gizler.
+- Sohbet sitesi kişiyi reddederse yanıt gövdesiz 404 olur. Panel o zaman sohbeti kapatır.
+- Sohbet sitesine ulaşılamazsa yanıt gövdesiz 503 olur. Panel sohbeti açık tutar ve yeniden dener.
 - Ayar eksikse sistem yöneticisi 403 `ayar-eksik` alır. Panel ona sohbetin henüz kurulmadığını yazar.
 - `Administrator` hesabı 403 `site-yoneticisi` alır. Panel o kişiye kendi hesabıyla girmesini yazar.
 - Misafir 401 alır. 10 dakikada 60 isteği geçen kişi 429 alır.

@@ -213,6 +213,81 @@ describe('SohbetSayfasi', () => {
     expect(bagla).toHaveBeenCalledTimes(1);
   });
 
+  describe('sohbet açıkken yeni kod istemek', () => {
+    async function acikSohbet() {
+      kodUcu({ kod: 'kod-1', adres: 'https://chat.ornek.test' });
+      const bagla = vi.fn<(...girdiler: unknown[]) => unknown>(() => ({
+        kaldir: vi.fn(),
+        temaAyarla: vi.fn(),
+      }));
+      (window as unknown as Pencere).CronbiSohbet = { sohbetModulunuBagla: bagla };
+      await sayfayiCiz();
+      await waitFor(() => expect(bagla).toHaveBeenCalledTimes(1));
+      const { kodAl } = secenekleri(bagla);
+      await kodAl();
+      return kodAl;
+    }
+
+    it('ağ kesilirse izin kalkmış gibi `null` dönmez, hatayı modüle bırakır', async () => {
+      const kodAl = await acikSohbet();
+      vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(kodAl()).rejects.toBeInstanceOf(TypeError);
+    });
+
+    it.each([429, 500, 503])('sunucu %i dönerse durumu taşıyan hata fırlatır', async (durum) => {
+      const kodAl = await acikSohbet();
+      vi.stubGlobal('fetch', async () => new Response(null, { status: durum }));
+      await expect(kodAl()).rejects.toMatchObject({ durum });
+    });
+
+    it.each([
+      ['bakım sayfası', '<html></html>'],
+      ['boş gövde', '{}'],
+    ])('200 yanıtında kod yerine %s gelirse sohbeti kapatmaz', async (_ad, govde) => {
+      const kodAl = await acikSohbet();
+      vi.stubGlobal('fetch', async () => new Response(govde, { status: 200 }));
+      await expect(kodAl()).rejects.toMatchObject({ durum: 502 });
+    });
+
+    it('sunucu hiç yanıt vermezse beklemeyi bırakır', async () => {
+      const kodAl = await acikSohbet();
+      vi.stubGlobal('fetch', () => new Promise(() => {}));
+      vi.useFakeTimers();
+      try {
+        const sonuc = expect(kodAl()).rejects.toMatchObject({ name: 'TimeoutError' });
+        await vi.advanceTimersByTimeAsync(15_000);
+        await sonuc;
+      } finally {
+        vi.useRealTimers();
+      }
+    }, 3_000);
+
+    it('403 yanıtı okunamıyorsa izin kalkmış saymaz', async () => {
+      const kodAl = await acikSohbet();
+      vi.stubGlobal('fetch', async () => new Response('<html></html>', { status: 403 }));
+      await expect(kodAl()).rejects.toMatchObject({ durum: 502 });
+    });
+
+    it('yanıtın gövdesi yarıda kalırsa beklemeyi bırakır', async () => {
+      const kodAl = await acikSohbet();
+      vi.stubGlobal('fetch', async () => new Response(new ReadableStream(), { status: 200 }));
+      vi.useFakeTimers();
+      try {
+        const sonuc = expect(kodAl()).rejects.toMatchObject({ name: 'TimeoutError' });
+        await vi.advanceTimersByTimeAsync(15_000);
+        await sonuc;
+      } finally {
+        vi.useRealTimers();
+      }
+    }, 3_000);
+
+    it.each([401, 403, 404])('sunucu %i dönerse `null` verir ve sohbet kapanır', async (durum) => {
+      const kodAl = await acikSohbet();
+      vi.stubGlobal('fetch', async () => Response.json({ kod: 'yetki-yok' }, { status: durum }));
+      await expect(kodAl()).resolves.toBeNull();
+    });
+  });
+
   describe('kapanan sohbet', () => {
     const DAKIKA = 60_000;
     beforeEach(() => {
