@@ -9,7 +9,7 @@ import { useFirsat } from './useFirsat';
 
 function Icerik({ kod, ad, cekmece }: { kod: string; ad: string; cekmece: KartCekmecesiModeli }) {
   const { t } = useTranslation();
-  const model = useFirsat(kod);
+  const model = useFirsat(kod, { teklifCizilir: false });
   const [kayip, setKayip] = useState(false);
   return (
     <>

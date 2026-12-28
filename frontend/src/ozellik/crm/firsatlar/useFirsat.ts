@@ -9,6 +9,7 @@
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { adresEtkinMi } from '@/baglanti/kip';
 import type { Adim } from '@/katalog/NumaraliAdimlar';
 import {
   asamaEtiketi,
@@ -23,6 +24,7 @@ import {
   useFirsatGuncelle,
   useFirsatSorgusu,
   useSorumlularSorgusu,
+  useTekliflerSorgusu,
   type Asama,
   type AsamaKodu,
   type Firsat,
@@ -58,10 +60,36 @@ export function eksikCumlesi(t: TFunction, eksik: Firsat['eksikler'][number]): s
   }
 }
 
-export function useFirsat(kod: string) {
+/**
+ * "Teklif" aşamasında üst kart son teklifi de çizer. Teklif sonradan gelirse kartın boyu değişir
+ * ve altındaki eylem düğmeleri yerinden oynar. Bu yüzden teklif fırsatla aynı anda istenir ve
+ * sayfa ilk açılışta ikisini birlikte bekler. Hata da bir cevaptır: kart çizilir, hata yerinde görünür.
+ */
+function useIlkCizim(
+  kod: string,
+  sorgu: ReturnType<typeof useFirsatSorgusu>,
+  teklifCizilir: boolean,
+) {
+  const gecerli = gecerliKodMu(kod);
+  const teklifler = useTekliflerSorgusu(
+    gecerli && teklifCizilir && adresEtkinMi('crm-teklif') ? kod : '',
+  );
+  // Çizilen sayfa iskelete dönmez. Aşama değişse de teklif yeniden istense de açık form korunur.
+  const [cizilenKod, setCizilenKod] = useState<string | null>(null);
+  const durum = sayfaDurumu(gecerli, sorgu);
+  if (durum !== 'hazir' || cizilenKod === kod) return durum;
+  // `isLoading` yalnız ilk istek yoldayken doğrudur. Kapalı sorguda ve hatada yanlıştır.
+  if (sorgu.data?.firsat.asama === 'teklif' && teklifler.isLoading) return 'yukleniyor';
+  setCizilenKod(kod);
+  return durum;
+}
+
+/** `teklifCizilir`: Ekran teklifi göstermiyorsa `false` verilir. O zaman teklif istenmez. */
+export function useFirsat(kod: string, { teklifCizilir = true }: { teklifCizilir?: boolean } = {}) {
   const { t } = useTranslation();
   const gecerli = gecerliKodMu(kod);
   const sorgu = useFirsatSorgusu(gecerli ? kod : '');
+  const durum = useIlkCizim(kod, sorgu, teklifCizilir);
   const guncelle = useFirsatGuncelle(kod);
   const gorevIslemi = useGorevIslemi();
   const notIslemi = useNotIslemi('firsat', kod);
@@ -135,7 +163,7 @@ export function useFirsat(kod: string) {
   if (firsat?.asama === 'kazanildi' || firsat?.asama === 'kaybedildi') kapali = firsat.asama;
 
   return {
-    durum: sayfaDurumu(gecerli, sorgu),
+    durum,
     hataMesaji: hataMesaji(sorgu.error),
     tekrarDene: () => void sorgu.refetch(),
     firsat,

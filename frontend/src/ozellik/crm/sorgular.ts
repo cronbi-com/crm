@@ -749,7 +749,14 @@ export function useTemsilciKayitlariSorgusu(
   });
 }
 
-export function useTekliflerSorgusu(firsatKodu: string) {
+/**
+ * Fırsatın teklifleri. `hatadaYenidenIste` yanlışsa sonradan çizilen parça okunamayan teklifi
+ * kendiliğinden yeniden istemez. Hata yerinde kalır ve kullanıcı "Tekrar deneyin" düğmesine basar.
+ */
+export function useTekliflerSorgusu(
+  firsatKodu: string,
+  { hatadaYenidenIste = true }: { hatadaYenidenIste?: boolean } = {},
+) {
   return useQuery({
     queryKey: sorguAnahtari.crmTeklifler(firsatKodu),
     queryFn: async ({ signal }): Promise<Teklif[]> => {
@@ -760,6 +767,7 @@ export function useTekliflerSorgusu(firsatKodu: string) {
       return dolu(data).teklifler;
     },
     enabled: firsatKodu.length > 0,
+    retryOnMount: hatadaYenidenIste,
   });
 }
 

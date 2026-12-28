@@ -195,3 +195,108 @@ describe('fırsatın devri', () => {
     expect(m.izin.sorumluAtayabilir).toBe(false);
   });
 });
+
+/**
+ * Kabul cümlesi: "Teklif" aşamasında kart tek seferde ve son boyunda çizilir.
+ * Teklif sonradan gelirse kartın altındaki eylem düğmeleri yerinden oynar.
+ */
+describe('useFirsat: teklif aşamasında kart teklifi bekler', () => {
+  const TEKLIFTE = 'FRS-0001';
+  const GORUSMEDE = 'FRS-0002';
+
+  /** Teklif cevabını testin bıraktığı ana kadar tutar ve istekleri sayar. */
+  function teklifiTut(cevap: () => Response) {
+    let birak = () => {};
+    const kapi = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    const kayit = { istek: 0, birak: () => birak() };
+    sunucu.use(
+      http.get('*/api/v1/crm/teklifler', async () => {
+        kayit.istek += 1;
+        await kapi;
+        return cevap();
+      }),
+    );
+    return kayit;
+  }
+  const bos = () => HttpResponse.json({ teklifler: [] });
+  const bozuk = () =>
+    HttpResponse.json({ kod: 'x', mesaj: 'Teklifler okunamadı.' }, { status: 500 });
+
+  it('teklif gelene kadar yükleniyor kalır, gelince hazır olur', async () => {
+    const teklif = teklifiTut(bos);
+    const kayit = firsat(TEKLIFTE);
+    const m = await bekle(kayit, (x) => x.firsat !== null);
+    expect(m.firsat?.asama).toBe('teklif');
+    expect(m.durum).toBe('yukleniyor');
+    teklif.birak();
+    await bekle(kayit, (x) => x.durum === 'hazir');
+    expect(teklif.istek).toBe(1);
+  });
+
+  it('teklifi fırsatın cevabını beklemeden ister', async () => {
+    const teklif = teklifiTut(bos);
+    sunucu.use(http.get('*/api/v1/crm/firsatlar/:kod', () => new Promise<never>(() => {})));
+    const kayit = firsat(TEKLIFTE);
+    await bekle(kayit, () => teklif.istek === 1);
+    expect(kayit.son?.firsat).toBeNull();
+    teklif.birak();
+  });
+
+  it('teklif hata verirse sayfa kilitlenmez', async () => {
+    const teklif = teklifiTut(bozuk);
+    const kayit = firsat(TEKLIFTE);
+    const m = await bekle(kayit, (x) => x.firsat !== null);
+    expect(m.durum).toBe('yukleniyor');
+    teklif.birak();
+    const sonra = await bekle(kayit, (x) => x.durum !== 'yukleniyor');
+    expect(sonra.durum).toBe('hazir');
+    expect(sonra.hataMesaji).toBeUndefined();
+  });
+
+  it('başka aşamada teklifi beklemez', async () => {
+    const teklif = teklifiTut(bos);
+    const m = await bekle(firsat(GORUSMEDE), (x) => x.firsat !== null);
+    expect(m.durum).toBe('hazir');
+    teklif.birak();
+  });
+
+  it('açık sayfa aşama "Teklif" olunca yeniden yükleniyor olmaz', async () => {
+    // Teklif cevabı hâlâ yoldadır. Kullanıcı aşamayı ondan önce değiştirir.
+    const teklif = teklifiTut(bos);
+    const durumlar: string[] = [];
+    const kayit = hookCiz(
+      () => {
+        const model = useFirsat(GORUSMEDE);
+        durumlar.push(model.durum);
+        return model;
+      },
+      'ortak',
+      '/crm/firsatlar/$firsatKodu',
+      `/crm/firsatlar/${GORUSMEDE}`,
+    );
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    const ilkHazir = durumlar.indexOf('hazir');
+    act(() => m.asamaDegistir('teklif'));
+    await bekle(kayit, (x) => x.firsat?.asama === 'teklif');
+    teklif.birak();
+    // Kayıt işi, bütün CRM sorguları yenilenince biter.
+    await bekle(kayit, (x) => x.durum === 'hazir' && !x.asamaBekliyor);
+    expect(durumlar.slice(ilkHazir)).not.toContain('yukleniyor');
+  });
+
+  it('teklifi çizmeyen pencere teklifi istemez ve beklemez', async () => {
+    const teklif = teklifiTut(bos);
+    const kayit = hookCiz(
+      () => useFirsat(TEKLIFTE, { teklifCizilir: false }),
+      'ortak',
+      '/crm/firsatlar/$firsatKodu',
+      `/crm/firsatlar/${TEKLIFTE}`,
+    );
+    const m = await bekle(kayit, (x) => x.firsat !== null);
+    expect(m.durum).toBe('hazir');
+    expect(teklif.istek).toBe(0);
+    teklif.birak();
+  });
+});
