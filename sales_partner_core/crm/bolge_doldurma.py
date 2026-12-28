@@ -85,27 +85,35 @@ def _ozel_adres(ham) -> list[str]:
     ]
 
 
-def cikar(klasor: str, proje: str) -> dict:
-    """Bölgesi eksik kayıtları modele gidecek biçimde yazar. Veritabanını değiştirmez."""
+def cikar(klasor: str, proje: str, metin_alani: str | None = None) -> dict:
+    """Bölgesi eksik kayıtları modele gidecek biçimde yazar. Veritabanını değiştirmez.
+
+    `metin_alani` adayın başvuru formu metnini tutan alandır. Metinden yalnız firma ve adres satırları okunur.
+    """
     _proje_denetle(proje)
+    if metin_alani and not frappe.get_meta("CRM Lead").has_field(metin_alani):
+        frappe.throw("Aday kaydında bu metin alanı yok.", frappe.ValidationError)
     girdiler, kayitlar = [], []
     toplam = metinsiz = 0
     for tablo, ad_alani in TABLOLAR.items():
         projede = _projenin_kayitlari(tablo, proje)
         adresler = _adresler(tablo)
-        alanlar = ["name", ad_alani, "sp_ozel", *BOLGE_ALANLARI]
+        form_alani = metin_alani if tablo == "CRM Lead" else None
+        ek_alanlar = [a for a in ("territory", form_alani) if a and frappe.get_meta(tablo).has_field(a)]
+        alanlar = list(dict.fromkeys(["name", ad_alani, "sp_ozel", *BOLGE_ALANLARI, *ek_alanlar]))
         for s in frappe.get_all(tablo, fields=alanlar, order_by="name", limit_page_length=0):
             if s.name not in projede:
                 continue
             toplam += 1
             if all(s[alan] for alan in BOLGE_ALANLARI):
                 continue
-            adres = ", ".join([*filter(None, [adresler.get(s.name)]), *_ozel_adres(s.sp_ozel)])
+            form = bolge_ayiklama.form_metni(s.get(form_alani)) if form_alani else {"kurum_adi": "", "adres": ""}
+            adres = ", ".join([*filter(None, [adresler.get(s.name), form["adres"]]), *_ozel_adres(s.sp_ozel)])
             girdi = {
                 "no": len(girdiler) + 1,
-                "kurum_adi": bolge_ayiklama.kisisel_sil(s[ad_alani]),
+                "kurum_adi": bolge_ayiklama.kisisel_sil(s[ad_alani] or form["kurum_adi"]),
                 "adres": bolge_ayiklama.kisisel_sil(adres),
-                "sehir": bolge_ayiklama.kisisel_sil(s.sp_sehir),
+                "sehir": bolge_ayiklama.kisisel_sil(s.sp_sehir or bolge.il_adi(s.get("territory"))),
             }
             if not (girdi["kurum_adi"] or girdi["adres"] or girdi["sehir"]):
                 metinsiz += 1

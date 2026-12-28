@@ -2546,6 +2546,10 @@ Araç yalnız boş alanı doldurur. Dolu alanı değiştirmez. Komutları sunucu
    bench --site <site> execute sales_partner_core.crm.bolge_doldurma.cikar --kwargs '{"klasor": "<klasör>", "proje": "<proje>"}'
    ```
 
+   Araç adres kartını, şirketin kendi adres alanını ve `territory` alanındaki ili kendisi okur.
+   Adres başvuru formunun metnindeyse komuta `"metin_alani": "<alan adı>"` ekleyin.
+   Araç o metinden yalnız “Firma”, “Adres” ve “İl / İlçe” satırlarını okur.
+
 2. Yalnız `girdi.json` dosyasını modelin çalıştığı bilgisayara alın. `anahtar.json` sunucuda kalsın.
 3. Kayıtları modele sorun. Betik yanıtı denetler ve `sonuc.json` dosyasını yazar.
 

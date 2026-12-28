@@ -55,6 +55,20 @@ def kisisel_sil(metin) -> str:
     return " ".join(kalan.split())
 
 
+def form_metni(metin) -> dict:
+    """Başvuru formunun metninden yalnız firma ve adres satırlarını alır. Kişi, not ve öteki satırlar okunmaz."""
+    satirlar: dict[str, str] = {}
+    duz = re.sub(r"<[^>]+>", "", re.sub(r"(?i)<(?:br|/p|/div|/li)[^>]*>", "\n", str(metin or "")))
+    for satir in duz.splitlines():
+        etiket, ayrac, deger = satir.partition(":")
+        if ayrac and deger.strip():
+            satirlar.setdefault(etiket.strip(), deger.strip())
+    return {
+        "kurum_adi": satirlar.get("Firma", ""),
+        "adres": ", ".join(satirlar[e] for e in ("Adres", "İl / İlçe") if e in satirlar),
+    }
+
+
 def girdi_ozeti(girdiler: list[dict]) -> str:
     """Girdinin parmak izi. Sonuç dosyası yalnız kendi girdisiyle kullanılır."""
     return hashlib.sha256(json.dumps(girdiler, ensure_ascii=False, sort_keys=True).encode()).hexdigest()

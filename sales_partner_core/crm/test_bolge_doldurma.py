@@ -64,6 +64,33 @@ class TestBolgeDoldurma(SuzgecTesti):
         self.assertNotIn(kisi, json.dumps(girdi, ensure_ascii=False))
         self.assertEqual(os.stat(os.path.join(self.klasor, "girdi.json")).st_mode & 0o777, 0o600)
 
+    def test_form_metninden_yalniz_adres_ve_firma_satiri_okunur(self):
+        metin = "Kaynak: Form\nFirma: Deniz Zücaciye\nFirma / Ad: Gizli Kişi\nAdres: Mahmutbey Mah. No: 5 Tel 0555 123 45 67\nİl / İlçe: İstanbul Bağcılar\nGerekçe: gizli not"
+        frappe.db.set_value("CRM Lead", self.aday, {"organization": None, "sp_ozel": None, "sp_ihtiyac": metin})
+        sayilar = bolge_doldurma.cikar(self.klasor, PROJE, metin_alani="sp_ihtiyac")
+        sira = {k["ad"]: k["no"] for k in self.oku("anahtar.json")["kayitlar"]}
+        girdi = self.oku("girdi.json")
+        satir = next(g for g in girdi if g["no"] == sira[self.aday])
+        self.assertEqual((satir["kurum_adi"], satir["adres"]), ("Deniz Zücaciye", "Mahmutbey Mah. No: 5 Tel , İstanbul Bağcılar"))
+        self.assertGreaterEqual(sayilar["adresi_olan"], 1)
+        for gizli in ("Gizli Kişi", "gizli not"):
+            self.assertNotIn(gizli, json.dumps(girdi, ensure_ascii=False))
+
+    def test_olmayan_metin_alani_reddedilir(self):
+        with self.assertRaises(frappe.ValidationError):
+            bolge_doldurma.cikar(self.klasor, PROJE, metin_alani="olmayan_alan")
+
+    def test_bolge_kaydindaki_il_yalniz_sehir_bossa_okunur(self):
+        frappe.db.set_value("CRM Organization", self.kurum, {**BOS, "territory": "ANKARA"})
+        frappe.db.set_value("CRM Lead", self.aday, {**BOS, "territory": "Marmara Ekibi"})
+        bolge_doldurma.cikar(self.klasor, PROJE)
+        sira = {k["ad"]: k["no"] for k in self.oku("anahtar.json")["kayitlar"]}
+        sehir = {g["no"]: g["sehir"] for g in self.oku("girdi.json")}
+        self.assertEqual((sehir[sira[self.kurum]], sehir[sira[self.aday]]), ("Ankara", ""))
+        frappe.db.set_value("CRM Organization", self.kurum, "sp_sehir", "İstanbul")
+        bolge_doldurma.cikar(self.klasor, PROJE)
+        self.assertIn("İstanbul", {g["sehir"] for g in self.oku("girdi.json") if g["no"] == sira[self.kurum]})
+
     def test_deneme_yazmaz_yazma_yalniz_bos_alani_doldurur_ve_yinelenmez(self):
         self.hazirla()
         deneme = bolge_doldurma.uygula(self.klasor, PROJE)
