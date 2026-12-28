@@ -2536,6 +2536,7 @@
     "ildeMerkezYok": "{{il}} şehrinde iş merkezi yazılı kayıt yok.",
     "kapat": "Kapatın",
     "ayrintili": "Bu listede daha ayrıntılı bir bölge koşulu var. Koşulu ayrıntılı filtrede değiştirin.",
+    "veyaVar": "Bu listenin filtresinde “veya” ile bağlı koşullar var. Bölgeyi ayrıntılı filtrede ekleyin.",
     "ayrintiliAc": "Ayrıntılı filtreyi açın",
     "bos": {
       "baslik": "Bu listede bölge bilgisi yok",

@@ -31,6 +31,18 @@
   font-size: var(--sp-yazi-govde);
 }
 
+/* Değişen alana uymayınca kalkan değerler. Boşken yer tutmaz ama ağaçta kalır. */
+.kalkan {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.kalkan:not(:empty) {
+  padding-block-start: var(--sp-bosluk-b1);
+}
+
 /* Genişliği `ALAN_KURALLARI` seçer. Kutunun boyu beklenen yazının boyunu söyler. */
 .dar :global(.ant-form-item-control-input) {
   max-inline-size: 16rem;

@@ -16,7 +16,14 @@ import {
 import { useTranslation } from 'react-i18next';
 import { alanHatasi, antdKurallari, bosMu, type Ceviri } from './dogrulama';
 import { alanTuruBelirle, type AlanTuru } from './eslestirme';
-import { OneriBaglami, OneriliMetin, type SemaFormOnerileri } from './OneriliMetin';
+import {
+  KalkanBaglami,
+  OneriBaglami,
+  OneriliMetin,
+  uymayanDegerler,
+  type KalkanDegerler,
+  type SemaFormOnerileri,
+} from './OneriliMetin';
 import {
   nesneMi,
   secenekEtiketi,
@@ -225,7 +232,7 @@ function secenekler(sema: JsonSema) {
  * Alan türüne göre onaylı antd kontrolünü kurar.
  * Bileşen değil, işlevdir. Form.Item değer ve kimlik bilgisini doğrudan bu kontrole verir.
  */
-function kontrolKur(sema: JsonSema, t: Ceviri): ReactElement {
+function kontrolKur(ad: string, sema: JsonSema, t: Ceviri): ReactElement {
   switch (alanTuruBelirle(sema)) {
     case 'eposta':
       return (
@@ -278,7 +285,8 @@ function kontrolKur(sema: JsonSema, t: Ceviri): ReactElement {
     case 'cokSatir':
       return <Input.TextArea autoSize={{ minRows: 3, maxRows: 10 }} className={stiller.kontrol} />;
     default:
-      if (sema['x-oneri']) return <OneriliMetin kaynak={sema['x-oneri']} baslik={sema.title} />;
+      if (sema['x-oneri'])
+        return <OneriliMetin ad={ad} kaynak={sema['x-oneri']} baslik={sema.title} />;
       return <Input className={stiller.kontrol} />;
   }
 }
@@ -450,7 +458,7 @@ function Alan(ozellikler: AlanOzellikleri) {
       getValueProps={tarihMi ? tarihDegeri : undefined}
       normalize={tarihMi ? tarihiYaz : undefined}
     >
-      {kontrolKur(sema, t)}
+      {kontrolKur(ad, sema, t)}
     </Form.Item>
   );
 }
@@ -568,19 +576,33 @@ export function SemaForm({
    * Form ilk hatalı alanı görünen yere getirir ve odağı o alana taşır (`scrollToFirstError`).
    */
   const [hataOzeti, setHataOzeti] = useState('');
+  const [form] = Form.useForm<FormVerisi>();
+  const [kalkan, setKalkan] = useState<KalkanDegerler | null>(null);
 
   const degisti = useCallback(
-    (_degisen: unknown, degerler: FormVerisi) => {
+    (degisen: FormVerisi, degerler: FormVerisi) => {
       setHataOzeti('');
+      const [ad = ''] = Object.keys(degisen);
+      let yeni = degerler;
+      if (sema.properties?.[ad]?.['x-oneri']) {
+        const uymayan = uymayanDegerler(sema, oneriler, degerler, ad);
+        setKalkan(uymayan);
+        if (uymayan) {
+          const bos = Object.fromEntries(uymayan.alanlar.map((alan) => [alan, '']));
+          form.setFieldsValue(bos);
+          yeni = { ...degerler, ...bos };
+        }
+      }
       if (!onDegis) return;
-      const temiz = bosDegerleriAt(degerler);
+      const temiz = bosDegerleriAt(yeni);
       onDegis(nesneMi(temiz) ? temiz : {});
     },
-    [onDegis],
+    [form, oneriler, onDegis, sema],
   );
 
   return (
     <Form
+      form={form}
       name={kimlik}
       {...aiOznitelikleri('sema-form', ai, tanim.ai.eylemler)}
       layout="vertical"
@@ -619,13 +641,15 @@ export function SemaForm({
         </p>
       ) : null}
       <OneriBaglami.Provider value={oneriler}>
-        {gruplar ? (
-          <GrupluAlanlar sema={sema} gruplar={gruplar} digerBasligi={digerBasligi ?? ''} t={t} />
-        ) : (
-          <div className={stiller.grupIzgarasi}>
-            <NesneAlanlari sema={sema} yol={[]} t={t} />
-          </div>
-        )}
+        <KalkanBaglami.Provider value={kalkan}>
+          {gruplar ? (
+            <GrupluAlanlar sema={sema} gruplar={gruplar} digerBasligi={digerBasligi ?? ''} t={t} />
+          ) : (
+            <div className={stiller.grupIzgarasi}>
+              <NesneAlanlari sema={sema} yol={[]} t={t} />
+            </div>
+          )}
+        </KalkanBaglami.Provider>
       </OneriBaglami.Provider>
       {gonderYeri === 'form' ? (
         <Form.Item className={stiller.gonderAlani}>

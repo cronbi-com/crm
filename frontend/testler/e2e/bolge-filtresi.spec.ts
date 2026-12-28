@@ -104,18 +104,77 @@ test('il değişince uymayan seçim kalkar ve ekran bunu yazar', async ({ page }
   await sayiyiBekle(page, 1);
 });
 
-// Sınırlar: içerik alanı 976 ve 1108 piksel. Yan menüyle birlikte ekran 328 piksel daha geniştir.
-for (const width of [1280, 1303, 1304, 1305, 1366, 1435, 1436, 1437]) {
-  test(`${width}: aday araçları tek satırdadır, “Bölge” adını korur`, async ({ page }) => {
-    await ac(page, '/crm/adaylar', { genislik: { width, height: 800 } });
-    await expect(dugme(page)).toHaveAccessibleName('Bölge');
-    await expect(dugme(page)).toHaveAttribute('title', 'Bölge');
-    await expect(page.getByRole('button', { name: 'Dosya aktarın' })).toBeVisible();
+const ISTOC = JSON.stringify({
+  bag: 've',
+  kurallar: [{ alan: 'is_merkezi', islem: 'biri', deger: ['İSTOÇ'] }],
+});
+// Yan menü ve kenarlar 328 pikseldir. Sınırlar içerik alanının genişliğine göre çizilir.
+for (const { hal, yol, ekranlar, bolge, dosya } of [
+  {
+    hal: 'seçimsiz',
+    yol: '/crm/adaylar',
+    ekranlar: [1215, 1216, 1217, 1280, 1351, 1352, 1353, 1366, 1435, 1436, 1437],
+    bolge: 1216,
+    dosya: 1352,
+  },
+  {
+    hal: 'bölge seçili',
+    yol: `/crm/adaylar?filtre=${encodeURIComponent(ISTOC)}`,
+    ekranlar: [1280, 1366],
+    bolge: 1216,
+    dosya: 1352,
+  },
+  {
+    hal: 'bölge ve durum seçili',
+    yol: `/crm/adaylar?adim=arama&filtre=${encodeURIComponent(ISTOC)}`,
+    ekranlar: [1271, 1272, 1273, 1280, 1366, 1600],
+    bolge: 1272,
+    // Temizleme düğmesi de satırdadır. "Dosya aktarın" her genişlikte simgedir.
+    dosya: Infinity,
+  },
+]) {
+  for (const width of ekranlar) {
+    test(`${width}, ${hal}: aday araçları tek satırdadır`, async ({ page }) => {
+      await ac(page, yol, { genislik: { width, height: 800 } });
+      const satir = page.locator('[data-parca="liste-araclari"] > div').first();
+      const arac = (ad: string | RegExp) => satir.getByRole('button', { name: ad });
+      const en = async (ad: string | RegExp) => (await arac(ad).boundingBox())?.width ?? 0;
+      await expect(arac(/^Bölge/)).toHaveAccessibleName(
+        hal === 'seçimsiz' ? 'Bölge' : 'Bölge, 1 seçim etkin',
+      );
+      expect((await satir.boundingBox())?.height).toBeLessThanOrEqual(48);
+      // 1280 pikselde "Filtre" ve "Bölge" adını yazar. Yer dardaysa "Dosya aktarın" simgeye iner.
+      expect(await en(/^Filtre/)).toBeGreaterThan(80);
+      expect((await en(/^Bölge/)) > 80).toBe(width > bolge);
+      expect((await en('Dosya aktarın')) > 100).toBe(width > dosya);
+      await expect(arac(/^Bölge/)).toHaveAttribute('title', 'Bölge');
+      await expect(arac('Dosya aktarın')).toHaveAttribute('title', 'Dosya aktarın');
+    });
+  }
+}
+
+// Yazı tipi her işletim sisteminde aynı eni vermez. Satırda pay yoksa bir araç alt satıra iner.
+for (const yol of [
+  '/crm/adaylar',
+  '/crm/kurumlar',
+  '/crm/firsatlar?gorunum=tablo',
+  '/crm/kisiler',
+]) {
+  test(`${yol}: yazı yüzde 5 genişleyince de araçlar tek satırdadır`, async ({ page }) => {
+    await ac(page, yol, { genislik: { width: 1024, height: 800 } });
+    await expect(dugme(page)).toBeVisible();
+    await page.addStyleTag({ content: '* { letter-spacing: 0.03em !important }' });
     const satir = page.locator('[data-parca="liste-araclari"] > div').first();
-    expect((await satir.boundingBox())?.height).toBeLessThanOrEqual(48);
-    const yazili = (await dugme(page).boundingBox())?.width ?? 0;
-    if (width <= 1304) expect(yazili).toBeLessThanOrEqual(48);
-    else expect(yazili).toBeGreaterThan(80);
+    const tasan: number[] = [];
+    for (const width of [
+      1024, 1031, 1032, 1033, 1127, 1128, 1129, 1215, 1216, 1217, 1223, 1224, 1225, 1280, 1351,
+      1352, 1353, 1366, 1435, 1436, 1437,
+    ]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.waitForTimeout(150);
+      if (((await satir.boundingBox())?.height ?? 99) > 48) tasan.push(width);
+    }
+    expect(tasan).toEqual([]);
   });
 }
 
@@ -280,6 +339,16 @@ test('hızlı kayıt bölgeyi önerir, okla seçilen öneri Enter ile yazılır'
     await expect(kutu).toHaveValue(secilen);
     await expect(kutu).toBeFocused();
   }
+  // Sözler arasındaki boşluk yazılır.
+  await page.getByRole('combobox', { name: 'İş merkezi' }).fill('');
+  await page.getByRole('combobox', { name: 'İş merkezi' }).pressSequentially('Yeni Han 2');
+  await expect(page.getByRole('combobox', { name: 'İş merkezi' })).toHaveValue('Yeni Han 2');
+  await page.getByRole('combobox', { name: 'Şehir' }).fill('Ankara');
+  await expect(page.getByText(/^Ankara şehrinde olmayan seçimi kaldırdık/)).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'İlçe' })).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${KLASOR}/320x568-hizli-kayit-bolge.png` });
   const en = async (ad: string, rol: 'textbox' | 'combobox') =>
     (await page.getByRole(rol, { name: ad }).boundingBox())?.width;
   expect(await en('Şehir', 'combobox')).toBe(await en('Ad ve soyad', 'textbox'));
@@ -295,6 +364,60 @@ test('aday ve kurum sayfasında ilçe ve iş merkezi yazar', async ({ page }) =>
     await yerlesimiDenetle(page);
   }
 });
+
+test('320 × 480: pencere ve açık şehir listesi kullanılır', async ({ page }) => {
+  await ac(page, '/crm/adaylar', { genislik: { width: 320, height: 480 } });
+  await dugme(page).click();
+  await sayiyiBekle(page, 12);
+  await expect(uygula(page)).toBeInViewport({ ratio: 1 });
+  await pencere(page).getByRole('combobox', { name: 'Şehir' }).click();
+  const liste = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
+  await expect(liste.getByTitle('Ankara')).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${KLASOR}/320x480-sehir-listesi.png` });
+  const [l, k] = await Promise.all([
+    liste.boundingBox(),
+    pencere(page).getByRole('combobox', { name: 'Şehir' }).boundingBox(),
+  ]);
+  if (!l || !k) throw new Error('Liste ya da kutu yok.');
+  expect(l.y).toBeGreaterThanOrEqual(0);
+  expect(l.y + l.height).toBeLessThanOrEqual(480);
+  // Liste kendi kutusunu örtmez.
+  expect(l.y >= k.y + k.height - 1 || l.y + l.height <= k.y + 1).toBe(true);
+  await liste.getByTitle('İstanbul').click();
+  await pencere(page)
+    .getByRole('button', { name: /^İSTOÇ/ })
+    .click();
+  await sayiyiBekle(page, 3);
+  await uygula(page).click();
+  await expect(etkin(page).getByRole('status')).toContainText('3 kayıt');
+});
+
+for (const yol of ['/crm/adaylar/yeni', '/crm/kurumlar/yeni']) {
+  test(`${yol}: formda şehir değişince uymayan yerler kalkar`, async ({ page }) => {
+    await ac(page, yol, { genislik: MASAUSTU });
+    const kutu = (ad: string) => page.getByRole('combobox', { name: new RegExp(`^${ad}`) });
+    await kutu('Şehir').fill('İstanbul');
+    await kutu('İlçe').fill('Bağcılar');
+    await kutu('İş merkezi').fill('İSTOÇ');
+    await kutu('Şehir').fill('ankar');
+    await page.locator('.ant-select-item-option').getByText('Ankara', { exact: true }).click();
+    await expect(kutu('İlçe')).toHaveValue('');
+    await expect(kutu('İş merkezi')).toHaveValue('');
+    const cumle = page.getByText('Ankara şehrinde olmayan seçimi kaldırdık: Bağcılar, İSTOÇ.');
+    await expect(cumle).toHaveAttribute('role', 'status');
+    // Boşalan kutuların listesi kendiliğinden açılmaz.
+    await page.waitForTimeout(500);
+    await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(
+      0,
+    );
+    await cumle.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    if (yol === '/crm/kurumlar/yeni') {
+      await page.screenshot({ path: `${KLASOR}/1280x800-kurum-formu.png` });
+    }
+  });
+}
 
 for (const width of [320, 360, 390, 1280]) {
   test(`${width}: şehir ve ilçe kutusunun yazısı kesilmez`, async ({ page }) => {

@@ -9,6 +9,7 @@ import { DisaAktar } from '../ortak/DisaAktar';
 import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { FileArrowUpIcon } from '@/tasarim/simge';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from '../ortak/crm.module.css';
 import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
@@ -227,6 +228,7 @@ export default function FirsatlarSayfasi({ adresKimligi }: { adresKimligi: strin
               {
                 kod: 'dosya',
                 etiket: t('crm:duzen.dosyaAktar'),
+                simge: <FileArrowUpIcon aria-hidden size="1.25em" />,
                 icerik: (
                   <DisaAktar
                     tur="firsat"

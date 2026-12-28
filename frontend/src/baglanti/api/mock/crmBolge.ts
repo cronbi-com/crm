@@ -40,7 +40,7 @@ export function bolgeyiDuzelt(alanlar: object): { yer: Bolge } | { mesaj: string
   if (bilinen && sehir && bilinen.il !== sehir) {
     if (!bilinen.il_sart) {
       return {
-        mesaj: `${bilinen.ad}, ${bilinen.il} ilindedir. Şehri ya da iş merkezini düzeltin.`,
+        mesaj: `${bilinen.ad}, ${bilinen.il} şehrindedir. Şehri ya da iş merkezini düzeltin.`,
       };
     }
     bilinen = null;
@@ -55,7 +55,7 @@ export function bolgeyiDuzelt(alanlar: object): { yer: Bolge } | { mesaj: string
   if (yazilan && il) {
     const bulunan = ILLER[il]?.find((ad) => ayni(ad, yazilan));
     if (!bulunan) {
-      return { mesaj: `${il} ilinde “${yazilan}” adlı ilçe yok. Şehri ya da ilçeyi düzeltin.` };
+      return { mesaj: `${il} şehrinde “${yazilan}” adlı ilçe yok. Şehri ya da ilçeyi düzeltin.` };
     }
     ilce = bulunan;
   } else if (yazilan && !sehir) {

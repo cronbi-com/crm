@@ -67,11 +67,11 @@ describe('bölgenin düzeltilmesi', () => {
   it.each([
     [
       { sehir: 'Ankara', is_merkezi: 'İSTOÇ' },
-      'İSTOÇ, İstanbul ilindedir. Şehri ya da iş merkezini düzeltin.',
+      'İSTOÇ, İstanbul şehrindedir. Şehri ya da iş merkezini düzeltin.',
     ],
     [
       { sehir: 'Ankara', ilce: 'Bağcılar' },
-      'Ankara ilinde “Bağcılar” adlı ilçe yok. Şehri ya da ilçeyi düzeltin.',
+      'Ankara şehrinde “Bağcılar” adlı ilçe yok. Şehri ya da ilçeyi düzeltin.',
     ],
     [{ ilce: 'Yokilçe' }, '“Yokilçe” adlı ilçeyi bulamadık. Şehri de yazın.'],
   ])('çelişkiyi söyler: %o', (deger, mesaj) => {

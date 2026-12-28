@@ -281,11 +281,26 @@
 }
 
 /*
- * Satırda süzgeç kutusu ve önemli araç birlikteyse yer erken biter. Önce öteki araçlar,
- * sonra önemli araç simgeye iner. Böylece araçlar tek satırda kalır. İpucu ve ad yerindedir.
+ * Önemli aracı olan satırda düğme çoktur. Yer daralınca önce öteki araçlar, sonra seyrek araçlar,
+ * en son önemli araç simgeye iner. İpucu ve ad yerindedir. Satırın üç hâli vardır:
+ * - `bos`: süzgeç kutusu yoktur.
+ * - `dolu`: süzgeç kutusu da satırdadır.
+ * - `secili`: süzgeç seçilidir, temizleme düğmesi de satırdadır.
+ * Yazı her işletim sisteminde aynı eni vermez. Sınırlar yazı yüzde 5 genişleyince de tek satır bırakır.
  */
-@container (max-width: 69.25rem) {
-  .satir[data-dolu] .daralan.daralan {
+.darSimge {
+  display: none;
+  vertical-align: middle;
+}
+
+@container (min-width: 44rem) {
+  .satir:is([data-yer='dolu'], [data-yer='secili']) .arama {
+    flex-basis: 8rem;
+  }
+}
+
+@container (max-width: 64rem) {
+  .satir[data-yer] .daralan.daralan {
     position: relative;
     flex: none;
     inline-size: var(--sp-dokunma-alani);
@@ -293,7 +308,7 @@
     font-size: var(--sp-yazi-buyuk);
   }
 
-  .satir[data-dolu] .daralan .yazi {
+  .satir[data-yer] .daralan .yazi {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -303,8 +318,8 @@
   }
 }
 
-@container (max-width: 61rem) {
-  .satir[data-dolu] .gecDaralan.gecDaralan {
+@container (max-width: 56rem) {
+  .satir[data-yer] .ilkDaralan.ilkDaralan {
     position: relative;
     flex: none;
     inline-size: var(--sp-dokunma-alani);
@@ -312,7 +327,123 @@
     font-size: var(--sp-yazi-buyuk);
   }
 
-  .satir[data-dolu] .gecDaralan .yazi {
+  .satir[data-yer] .darSimge {
+    display: inline-flex;
+  }
+
+  .satir[data-yer] .ilkDaralan .yazi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (max-width: 69.25rem) {
+  .satir[data-yer='dolu'] .daralan.daralan {
+    position: relative;
+    flex: none;
+    inline-size: var(--sp-dokunma-alani);
+    padding: 0;
+    font-size: var(--sp-yazi-buyuk);
+  }
+
+  .satir[data-yer='dolu'] .daralan .yazi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (max-width: 64rem) {
+  .satir[data-yer='dolu'] .ilkDaralan.ilkDaralan {
+    position: relative;
+    flex: none;
+    inline-size: var(--sp-dokunma-alani);
+    padding: 0;
+    font-size: var(--sp-yazi-buyuk);
+  }
+
+  .satir[data-yer='dolu'] .darSimge {
+    display: inline-flex;
+  }
+
+  .satir[data-yer='dolu'] .ilkDaralan .yazi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Seçili görünümün adı kendini anlatır. Dar satırda "Görünüm:" sözü gizlenir, ekran okuyucu okur. */
+@container (max-width: 55.5rem) {
+  .satir[data-yer='dolu'] .gorunumKutusu :global(.ant-select-prefix) {
+    display: none;
+  }
+
+  .satir[data-yer='dolu'] .gecDaralan.gecDaralan {
+    position: relative;
+    flex: none;
+    inline-size: var(--sp-dokunma-alani);
+    padding: 0;
+    font-size: var(--sp-yazi-buyuk);
+  }
+
+  .satir[data-yer='dolu'] .gecDaralan .yazi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.satir[data-yer='secili'] .daralan.daralan,
+.satir[data-yer='secili'] .ilkDaralan.ilkDaralan {
+  position: relative;
+  flex: none;
+  inline-size: var(--sp-dokunma-alani);
+  padding: 0;
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.satir[data-yer='secili'] .darSimge {
+  display: inline-flex;
+}
+
+.satir[data-yer='secili'] .daralan .yazi,
+.satir[data-yer='secili'] .ilkDaralan .yazi {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container (max-width: 59rem) {
+  .satir[data-yer='secili'] .gorunumKutusu :global(.ant-select-prefix) {
+    display: none;
+  }
+
+  .satir[data-yer='secili'] .gecDaralan.gecDaralan {
+    position: relative;
+    flex: none;
+    inline-size: var(--sp-dokunma-alani);
+    padding: 0;
+    font-size: var(--sp-yazi-buyuk);
+  }
+
+  .satir[data-yer='secili'] .gecDaralan .yazi {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;

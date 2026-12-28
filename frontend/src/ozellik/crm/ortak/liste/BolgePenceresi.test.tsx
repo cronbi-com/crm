@@ -150,6 +150,14 @@ describe('BolgePenceresi', () => {
     await waitFor(() => expect(screen.getByTitle('İstanbul')).toHaveTextContent(/3 kayıt$/));
   });
 
+  it('pencere koşulu düzenleyemiyorsa gerçek nedeni yazar', () => {
+    const AD = { alan: 'ad', islem: 'icerir' as const, deger: 'a' };
+    const grup = { bag: 've' as const, kurallar: [AD] };
+    ciz({ kosul: { bag: 'veya', kurallar: [AD, grup] } });
+    expect(screen.getByText(/“veya” ile bağlı koşullar var/)).toBeInTheDocument();
+    expect(screen.queryByText(/daha ayrıntılı bir bölge koşulu var/)).not.toBeInTheDocument();
+  });
+
   it('temizleme yalnız bölgeyi kaldırır, öteki koşul kalır', async () => {
     const k = userEvent.setup();
     const ad = { alan: 'ad', islem: 'icerir' as const, deger: 'a' };
@@ -253,5 +261,38 @@ describe('“Bölge” düğmesi', () => {
     goster([ISTOC, biri('sehir', 'Ankara', 'İstanbul')]);
     await k.click(screen.getByTitle('İş merkezi: İSTOÇ'));
     expect(pencereAc).toHaveBeenLastCalledWith('filtre');
+  });
+
+  it('çubukta şehir kalkınca ilçe de kalkar, iş merkezi kalır', async () => {
+    const k = userEvent.setup();
+    const kosulYaz = vi.fn();
+    const goster = (kurallar: ListeKosulu['kurallar']) =>
+      render(
+        <EtkinFiltreler
+          denetim={
+            {
+              liste: 'aday',
+              alanlar: ALANLAR,
+              kosul: { bag: 've', kurallar },
+              siralar: [],
+              kosulYaz,
+              pencereAc: vi.fn(),
+            } as unknown as ListeDenetimi
+          }
+          toplam={3}
+          uygulanmaz={false}
+        />,
+      );
+    const [sehir, ilce] = [biri('sehir', 'İstanbul'), biri('ilce', 'Bağcılar')];
+    const ilk = goster([sehir, ilce, ISTOC]);
+    await k.click(screen.getByRole('button', { name: 'Koşulu kaldırın: Şehir: İstanbul' }));
+    expect(kosulYaz).toHaveBeenLastCalledWith({ bag: 've', kurallar: [ISTOC] });
+    await k.click(screen.getByRole('button', { name: 'Koşulu kaldırın: İlçe: Bağcılar' }));
+    expect(kosulYaz).toHaveBeenLastCalledWith({ bag: 've', kurallar: [sehir, ISTOC] });
+    ilk.unmount();
+    // "Veya" ile bağlı koşulu pencere düzenleyemez. Yalnız basılan koşul kalkar.
+    goster([biri('sehir', 'Ankara', 'İstanbul'), ilce]);
+    await k.click(screen.getByRole('button', { name: /^Koşulu kaldırın: Şehir/ }));
+    expect(kosulYaz).toHaveBeenLastCalledWith({ bag: 've', kurallar: [ilce] });
   });
 });

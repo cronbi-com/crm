@@ -18,4 +18,11 @@ export {
   type SemaBicimi,
   type SemaTuru,
 } from './sema';
-export { OneriKutusu, onerilenAdlar, type SemaFormOnerileri } from './OneriliMetin';
+export {
+  KalkanBildirimi,
+  OneriKutusu,
+  onerilenAdlar,
+  uymayanDegerler,
+  type KalkanDegerler,
+  type SemaFormOnerileri,
+} from './OneriliMetin';

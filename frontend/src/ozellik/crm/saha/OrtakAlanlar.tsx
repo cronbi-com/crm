@@ -6,6 +6,9 @@ import {
   jsonSemaMi,
   OneriKutusu,
   onerilenAdlar,
+  uymayanDegerler,
+  KalkanBildirimi,
+  type KalkanDegerler,
   secenekEtiketi,
   SemaForm,
   type JsonSema,
@@ -81,6 +84,24 @@ function OzelForm({
 }
 
 /**
+ * Sunucu yazılan bölgeyi geri çevirdiyse alanları açar. Kişi düzelteceği alanı görür.
+ * Yanıt hatalı alanın adını söylemez. Bu yüzden bölgesi dolu her alan hatasında açılır.
+ */
+export function useBolgeHatasi(model: HizliKayitModeli, ac: () => void) {
+  const { kartHatasi } = model;
+  const { sehir, ilce, is_merkezi: merkez } = model.taslak.kart;
+  const hata =
+    kartHatasi?.kod === 'alan-gecersiz' && [sehir, ilce, merkez].some((deger) => yazi(deger))
+      ? kartHatasi
+      : null;
+  const [gorulen, setGorulen] = useState<typeof hata>(null);
+  if (hata !== gorulen) {
+    setGorulen(hata);
+    if (hata) ac();
+  }
+}
+
+/**
  * Bütün kişilerin ortak alanları bir kez sorulur: bölge, kaynak, satış temsilcisi ve şirketin
  * kendi alanları. `acik` yanlışsa yalnız boş kalamayan alanlar görünür.
  */
@@ -115,8 +136,22 @@ export function useOrtakAlanlar({
 
   // Öneriler aday formundakiyle aynıdır. İnternet yoksa öneri çıkmaz, kişi yine yazar.
   const oneriler = useFormOnerileri(sema);
+  const [kalkan, setKalkan] = useState<KalkanDegerler | null>(null);
+  const bolgeYaz = (ad: string, deger: string) => {
+    const yeni = { ...model.guncel().kart, [ad]: deger };
+    const uymayan = sema && uymayanDegerler(sema, oneriler, yeni, ad);
+    for (const alan of uymayan?.alanlar ?? []) yeni[alan] = '';
+    setKalkan(uymayan);
+    model.degistir({ kart: yeni });
+  };
   const bolgeAlani = (ad: 'sehir' | 'ilce' | 'is_merkezi', etiket: string, enUzun: number) => (
-    <Alan kimlik={kimlik} ad={ad} etiket={etiket} deger={yazi(kart[ad])}>
+    // Yazılan metin kırpılmaz. Kırpılırsa sözler arasındaki boşluk yazılamaz. Göndermeden önce kırpılır.
+    <Alan
+      kimlik={kimlik}
+      ad={ad}
+      etiket={etiket}
+      deger={typeof kart[ad] === 'string' ? kart[ad] : ''}
+    >
       {({ id, className, value, status, ...alan }) => (
         <OneriKutusu
           id={id}
@@ -125,7 +160,7 @@ export function useOrtakAlanlar({
           status={status}
           baslik={etiket}
           adlar={onerilenAdlar(oneriler[ad], value, kart.sehir)}
-          onChange={(deger) => yaz(ad, deger)}
+          onChange={(deger) => bolgeYaz(ad, deger)}
         >
           <Input
             {...alan}
@@ -182,6 +217,7 @@ export function useOrtakAlanlar({
     diger: acik ? (
       <>
         {bolgeAlani('sehir', t('saha:kart.sehir'), 60)}
+        <KalkanBildirimi metin={kalkan?.metin} />
         {bolgeAlani('ilce', t('saha:kart.ilce'), 60)}
         {bolgeAlani('is_merkezi', t('saha:kart.isMerkezi'), 80)}
         <MarkaliSecim

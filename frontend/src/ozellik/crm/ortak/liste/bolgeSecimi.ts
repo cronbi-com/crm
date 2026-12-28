@@ -9,7 +9,7 @@ import {
   type ListeKosulu,
 } from '@/baglanti/api/crmListeIslemleri';
 import { CRM_KIPI } from '@/baglanti/kip';
-import { sutunDurumu, sutunKuraliniYaz } from './kosul';
+import { alanFiltrede, ogeyiCikar, sutunDurumu, sutunKuraliniYaz } from './kosul';
 
 export interface BolgeSecimi {
   il: string | null;
@@ -96,6 +96,27 @@ export function bolgeyiYaz(kosul: ListeKosulu | null, secim: BolgeSecimi): Liste
     return sutunKuraliniYaz(ara, alan, deger.length > 0 ? { alan, islem: 'biri', deger } : null);
   }, kosul);
 }
+
+/**
+ * Çubukta bir koşulu kaldırır. Kalkan koşul şehirse ona bağlı ilçe de kalkar, iş merkezi kalır.
+ * Penceredeki "Bütün şehirler" de aynı sonucu verir. Pencerenin düzenleyemediği filtrede yalnız o koşul kalkar.
+ */
+export function etkinKosuluCikar(
+  kosul: ListeKosulu,
+  sira: number,
+  alanlar: readonly ListeAlani[],
+): ListeKosulu | null {
+  const oge = kosul.kurallar[sira];
+  const secim = bolgeOku(kosul);
+  const bolge = bolgeAlanlari(alanlar);
+  return oge && !grupMu(oge) && oge.alan === 'sehir' && secim && bolge
+    ? bolgeyiYaz(kosul, iliDegistir(secim, null, bolge).secim)
+    : ogeyiCikar(kosul, sira);
+}
+
+/** Filtrede bölgeyi soran bir koşul var mı? Grupların içine de bakar. */
+export const bolgeFiltrede = (kosul: ListeKosulu | null): boolean =>
+  ADLAR.some((ad) => alanFiltrede(kosul, ad));
 
 /**
  * Pencerede düzenlenen bölge seçimlerinin sayısı. "Bölge" düğmesinin üstünde yazar.

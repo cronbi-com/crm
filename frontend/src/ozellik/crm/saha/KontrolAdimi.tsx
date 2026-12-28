@@ -24,7 +24,7 @@ import { OkumaCumlesi } from './CekilenKartlar';
 import { eksikIletisim, kartliMi, kisiAdi, okunuyorMu, yazi, type KartSorusu } from './kartlar';
 import { CekimIletileri, KisininKarti, KucukKart } from './KartYuzleri';
 import { useDenetim, useKisiAlanlari } from './KisiAlanlari';
-import { FirmaAlani, useOrtakAlanlar } from './OrtakAlanlar';
+import { FirmaAlani, useBolgeHatasi, useOrtakAlanlar } from './OrtakAlanlar';
 import { TekSecim } from './SecimSatiri';
 import { useKayitliMusteriler } from './sorgular';
 import { KayitliMusteri } from './TelefonAdimi';
@@ -220,6 +220,7 @@ function TekKisi({ model, okuyucu, kisi }: Ozellikler & { kisi: SahaKisisi }) {
   const { kimlik } = denetim;
   const alanlar = useKisiAlanlari(model, kisi, kimlik, denetim.hatalar);
   const [secim, setSecim] = useState<boolean | null>(null);
+  useBolgeHatasi(model, () => setSecim(true));
   const { iletisim } = model.taslak;
   const kartli = kartliMi(kisi);
   // Kartsız yolda numara ilk adımda yazıldı. Aynı bilgi burada yeniden sorulmaz.
@@ -397,6 +398,7 @@ function KisiListesi({ model, okuyucu }: Ozellikler) {
   const kimlik = useId();
   const [acik, setAcik] = useState(false);
   const [denetlendi, setDenetlendi] = useState(false);
+  useBolgeHatasi(model, () => setAcik(true));
   const { kisiler } = model.taslak;
   const ortak = useOrtakAlanlar({
     model,

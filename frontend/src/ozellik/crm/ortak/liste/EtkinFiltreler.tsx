@@ -10,10 +10,10 @@ import {
   TreeStructureIcon,
   XIcon,
 } from '@/tasarim/simge';
-import { bolgeKuraliMi } from './bolgeSecimi';
+import { bolgeKuraliMi, etkinKosuluCikar } from './bolgeSecimi';
 import { AlanSimgesi } from './AlanSimgesi';
 import { kisaCumle, ogeCumlesi, yonAdi } from './cumleler';
-import { ogeyiCikar, type KosulOgesi, type Sira } from './kosul';
+import { type KosulOgesi, type Sira } from './kosul';
 import stiller from './liste.module.css';
 import type { ListeDenetimi } from './useListeDenetimi';
 
@@ -128,7 +128,7 @@ export function EtkinFiltreler({
                     }
                     cikar={() => {
                       odakla();
-                      denetim.kosulYaz(ogeyiCikar(kosul, i));
+                      denetim.kosulYaz(etkinKosuluCikar(kosul, i, alanlar));
                     }}
                   >
                     {kisaCumle(t, alanlar, oge)}

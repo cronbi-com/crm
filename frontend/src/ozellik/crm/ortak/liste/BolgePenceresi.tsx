@@ -16,6 +16,7 @@ import { AlanSecenekleri, KayitSayisi, type AlanOzeti } from './AlanSecenekleri'
 import {
   BOS_BOLGE,
   bolgeAlanlari,
+  bolgeFiltrede,
   bolgeOku,
   bolgeyiYaz,
   iliDegistir,
@@ -133,7 +134,11 @@ export function BolgePenceresi({
   let alt = kapat;
   let govde = <AlanlarYok denetim={denetim} />;
   if (ayrintili) {
-    govde = <p className={stiller.not}>{t('crm:bolge.ayrintili')}</p>;
+    govde = (
+      <p className={stiller.not}>
+        {t(bolgeFiltrede(kosul) ? 'crm:bolge.ayrintili' : 'crm:bolge.veyaVar')}
+      </p>
+    );
     alt = (
       <>
         {kapat}
