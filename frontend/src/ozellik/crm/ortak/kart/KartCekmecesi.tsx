@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { IslemDurumu } from '../GorevListesi';
 import stiller from '../crm.module.css';
@@ -45,18 +46,18 @@ export function KartCekmecesi({
 }) {
   const { t } = useTranslation();
   const genis = useYerlesim() === 'masaustu';
+  const yasam = useKapanincaKaldir(acik, (acildi) => {
+    if (!acildi) odagiKartaVer(kod);
+  });
   return (
     <Drawer
       open={acik}
       onClose={kapat}
-      afterOpenChange={(acildi) => {
-        if (!acildi) odagiKartaVer(kod);
-      }}
       placement={genis ? 'right' : 'bottom'}
       size={genis ? 'min(100vw, 30rem)' : 'auto'}
       title={baslik}
       closable={{ 'aria-label': t('crm:islem.kapat') }}
-      destroyOnHidden
+      {...yasam}
       classNames={{ close: stiller.cekmeceKapat }}
       styles={genis ? undefined : altSayfaStilleri('icerik')}
       footer={<AnaDugme onClick={kapat}>{t('crm:kart.tamam')}</AnaDugme>}

@@ -101,3 +101,47 @@ describe('Fırsat sayfasının üst kartı', () => {
     expect(screen.getByRole('link', { name: 'Telefonla arayın' })).toBeInTheDocument();
   });
 });
+
+describe('Fırsat sayfası: teklif okunamazsa', () => {
+  it('bölüm hatada kalır, teklif kendiliğinden yeniden istenmez, düğme yeniden ister', async () => {
+    let istek = 0;
+    let bozuk = true;
+    sunucu.use(
+      http.get('*/api/v1/crm/teklifler', () => {
+        istek += 1;
+        return bozuk
+          ? HttpResponse.json({ kod: 'x', mesaj: 'Teklifler okunamadı.' }, { status: 500 })
+          : HttpResponse.json({ teklifler: [] });
+      }),
+    );
+    // Bölümün her hâli sırayla yazılır. Kısa süren "yükleniyor" da görünür.
+    const haller: string[] = [];
+    const gozcu = new MutationObserver(() => {
+      const bolum = document.querySelector('[data-bolum="firsatin-teklifi"]');
+      if (!bolum) return;
+      const hal = bolum.textContent?.includes('Teklifler okunamadı.') ? 'hata' : 'baska';
+      if (haller.at(-1) !== hal) haller.push(hal);
+    });
+    gozcu.observe(document.body, { childList: true, subtree: true, characterData: true });
+
+    ac('FRS-0001');
+    const kart = await screen.findByRole('region', { name: 'Akın Mobilya yıllık paket' });
+    const bolum = await waitFor(() => {
+      const oge = kart.querySelector<HTMLElement>('[data-bolum="firsatin-teklifi"]');
+      if (!oge) throw new Error('Teklif bölümü yok');
+      return oge;
+    });
+    const dugme = await within(bolum).findByRole('button', { name: 'Tekrar deneyin' });
+    // Kendiliğinden giden bir istek olsaydı bu sürede giderdi.
+    await new Promise((coz) => setTimeout(coz, 300));
+    gozcu.disconnect();
+    expect(haller).toEqual(['hata']);
+    expect(istek).toBe(1);
+
+    bozuk = false;
+    await userEvent.click(dugme);
+    await waitFor(() => expect(bolum).not.toHaveTextContent('Teklifler okunamadı.'));
+    expect(within(bolum).queryByRole('button', { name: 'Tekrar deneyin' })).toBeNull();
+    expect(istek).toBe(2);
+  });
+});

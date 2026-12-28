@@ -2,6 +2,7 @@ import { Drawer, Modal } from 'antd';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import crmStilleri from '../crm.module.css';
 import stiller from './liste.module.css';
@@ -35,6 +36,9 @@ export function ListePenceresi({
 }) {
   const { t } = useTranslation();
   const genis = useYerlesim() === 'masaustu';
+  const yasam = useKapanincaKaldir(acik, (gorunur) => {
+    if (!gorunur) kapaninca?.();
+  });
   const icerik = <div className={stiller.pencere}>{children}</div>;
   const altAlan = <div className={stiller.pencereAlti}>{alt}</div>;
   if (genis) {
@@ -65,12 +69,9 @@ export function ListePenceresi({
       mask={{ closable: !mesgul }}
       placement="bottom"
       size="auto"
-      afterOpenChange={(gorunur) => {
-        if (!gorunur) kapaninca?.();
-      }}
       title={baslik}
       closable={{ 'aria-label': t('crm:islem.kapat'), disabled: mesgul }}
-      destroyOnHidden
+      {...yasam}
       classNames={{ close: crmStilleri.cekmeceKapat }}
       styles={altSayfaStilleri('icerik')}
       footer={altAlan}
