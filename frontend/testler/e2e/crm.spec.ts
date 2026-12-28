@@ -14,6 +14,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import readXlsxFile from 'read-excel-file/node';
 import { EXCEL_TURU, ornekExcelBaytlari } from '../../src/ozellik/crm/test/ornekExcel';
+import { acilirdanSec, hareketBitsin } from '../hareketYardimci';
 import { kucukHedefleriBul } from '../yardimci';
 import {
   ac,
@@ -24,6 +25,7 @@ import {
   rolSec,
   sonaIn,
   yerlesimiDenetle,
+  yenidenCizilmeyiBekle,
   type Genislik,
 } from './yonetimYardimci';
 import { durulmayiBekle } from './hareketOlcer';
@@ -102,7 +104,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await ac(page, '/crm/adaylar', { rol: 'ortak' });
     await ayarlariAc(page);
     await page.getByRole('combobox', { name: 'Adayın durumu' }).click();
-    await secenek(page, 'Arama').click();
+    await acilirdanSec(secenek(page, 'Arama'));
     await expect(page).toHaveURL(/\/crm\/adaylar\?adim=arama$/);
     await expect(kartlar(page, 'Adaylar')).toHaveCount(2);
     await page.goBack();
@@ -186,19 +188,45 @@ test.describe('CRM 320 piksel: adaylar', () => {
     expect(await anaDugmeSayisi(page)).toBe(1);
   });
 
+  test('not alanı müşterinin yoluyla aynı karede gelir', async ({ page }) => {
+    // Yol sonradan gelirse not alanı yaklaşık 394 piksel iner. Kullanıcı o anda yanlış yere basar.
+    await page.addInitScript(() => {
+      const bak = () => {
+        const not = Array.from(document.querySelectorAll('textarea')).find(
+          (alan) => alan.labels[0]?.textContent?.trim() === 'Not',
+        );
+        if (!not) {
+          requestAnimationFrame(bak);
+          return;
+        }
+        const yol = document.querySelector('ol[aria-label="Müşterinin yolu"]');
+        document.documentElement.dataset.ilkKaredeYol = yol ? 'var' : 'yok';
+      };
+      requestAnimationFrame(bak);
+    });
+    await ac(page, '/crm/adaylar/ADY-0002', { rol: 'ortak' });
+    await expect(page.getByRole('textbox', { name: 'Not', exact: true })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-ilk-karede-yol', 'var');
+  });
+
   test('mağazada görüşürken art arda kısa notlar yazılır', async ({ page }) => {
+    // Test uzundur: beş not, yerleşim ve axe. Yavaş makinede 30 saniyeye sığmaz.
+    test.setTimeout(60_000);
     await ac(page, '/crm/adaylar/ADY-0002', { rol: 'ortak' });
     // Sıra işin sırasıdır: sonuç, not, takip günü ve kaydetme. İşlemler sonra gelir.
     const not = page.getByRole('textbox', { name: 'Not', exact: true });
-    const yer = async (oge: typeof not) => (await oge.boundingBox())?.y ?? Number.NaN;
-    const sira = await Promise.all(
-      [
-        page.getByRole('list', { name: 'Müşterinin yolu' }),
-        not,
-        page.getByRole('textbox', { name: 'Sonraki takip günü' }),
-        page.getByRole('button', { name: 'Sonucu kaydedin' }),
-        page.getByRole('heading', { name: 'İşlemler' }),
-      ].map(yer),
+    const parcalar = [
+      page.getByRole('list', { name: 'Müşterinin yolu' }),
+      not,
+      page.getByRole('textbox', { name: 'Sonraki takip günü' }),
+      page.getByRole('button', { name: 'Sonucu kaydedin' }),
+      page.getByRole('heading', { name: 'İşlemler' }),
+    ];
+    // Bütün yerler aynı anda ölçülür. Ayrı anlarda ölçülen yerler karşılaştırılamaz.
+    const ogeler = await Promise.all(parcalar.map((parca) => parca.elementHandle()));
+    const sira = await page.evaluate(
+      (hepsi) => hepsi.map((oge) => oge?.getBoundingClientRect().top ?? Number.NaN),
+      ogeler,
     );
     expect(sira).toEqual([...sira].sort((a, b) => a - b));
 
@@ -311,7 +339,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
     // Gün, alandan çıkınca seçilir. Boş saatler o zaman okunur.
     await page.keyboard.press('Tab');
     await page.getByRole('combobox', { name: 'Saat' }).click();
-    await secenek(page, '10:30').click();
+    await acilirdanSec(secenek(page, '10:30'));
     await dugme('Sonucu kaydedin').click();
     await expect(page.getByText('Adayın durumunu “Kurulum: Planlandı” yaptınız.')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Görevler' })).toContainText('10:30');
@@ -547,7 +575,7 @@ test.describe('CRM 320 piksel: fırsat görünümleri', () => {
     const secim = page.getByRole('combobox', { name: 'Fırsatları nasıl görmek istiyorsunuz?' });
     await expect(page.getByRole('tab')).toHaveCount(0);
     await secim.click();
-    await secenek(page, 'Tablo').click();
+    await acilirdanSec(secenek(page, 'Tablo'));
     await expect(page).toHaveURL(/\/crm\/firsatlar\?gorunum=tablo$/);
     await expect(page.getByRole('link', { name: 'Akın Mobilya yıllık paket' })).toBeVisible();
     await yerlesimiDenetle(page);
@@ -604,7 +632,7 @@ test.describe('CRM 320 piksel: fırsat görünümleri', () => {
     await expect(akin.getByRole('cell').last()).toHaveText('2');
 
     await page.getByRole('combobox', { name: 'Satırlar neye göre olsun?' }).click();
-    await secenek(page, 'Beklenen kapanış ayına göre').click();
+    await acilirdanSec(secenek(page, 'Beklenen kapanış ayına göre'));
     await expect(page).toHaveURL(/gorunum=pivot&satir=ay&olcu=sayi$/);
     await expect(kutu.getByRole('rowheader', { name: 'Kasım 2026' })).toBeVisible();
     await expect(
@@ -739,7 +767,7 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     await page.getByRole('combobox', { name: /^Kurum/ }).fill('Aktaş Züccaciye');
     await page.getByRole('textbox', { name: /E-posta/ }).fill('aday02@ornek.test');
     await page.getByRole('combobox', { name: /Aday nereden geldi/ }).click();
-    await secenek(page, 'Fuar').click();
+    await acilirdanSec(secenek(page, 'Fuar'));
     // Açılır liste kapanırken yarı saydamdır. Denetim liste kapandıktan sonra yapılır.
     await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, {
       timeout: 15_000,
@@ -780,7 +808,7 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     const sonuc = page.getByRole('region', { name: 'Görüşme sonucu ve not' });
     await sonuc.getByRole('textbox', { name: 'Not', exact: true }).fill('Katalog istedi.');
     await sonuc.getByRole('combobox', { name: 'Nasıl görüştünüz?' }).click();
-    await secenek(page, 'Telefonla').click();
+    await acilirdanSec(secenek(page, 'Telefonla'));
     // Seçimden sonra düğmenin 1-2 pikseli sabit alt çubuğun üstünden görünür. axe yarısı örtülü
     // düğmeyi küçük hedef sayar. Kullanıcı gibi düğmeye kaydırılır ve sayfa orada taranır.
     const kaydet = sonuc.getByRole('button', { name: 'Sonucu kaydedin' });
@@ -799,10 +827,11 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     const gun = gorev.getByRole('textbox', { name: /Görevin günü/ });
     // Kullanıcı günü takvimden seçer. Test, açılan ayın ilk gününe dokunur.
     await gun.click();
-    await page
-      .locator('.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-cell-in-view')
-      .first()
-      .click();
+    await acilirdanSec(
+      page
+        .locator('.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-cell-in-view')
+        .first(),
+    );
     await expect(gun).not.toHaveValue('');
     await gorev.getByRole('button', { name: 'Görevi ekleyin' }).click();
     await expect(page.getByText('Görevi eklediniz.')).toBeVisible();
@@ -856,11 +885,11 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
   test('fırsat kaybedilirken kayıp nedeni sorulur ve özette görünür', async ({ page }) => {
     await ac(page, '/crm/firsatlar/FRS-0002', { rol: 'ortak' });
     await page.getByRole('combobox', { name: 'Fırsatın aşamasını seçin' }).click();
-    await secenek(page, 'Kaybedildi').click();
+    await acilirdanSec(secenek(page, 'Kaybedildi'));
     const cekmece = page.getByRole('dialog', { name: 'Kayıp nedeni' });
     await expect(cekmece.getByText('Fırsatı kaybedildi yapmak için nedenini seçin.')).toBeVisible();
     await cekmece.getByRole('combobox', { name: /Fırsat neden kaybedildi/ }).click();
-    await secenek(page, 'Rakibi seçti').click();
+    await acilirdanSec(secenek(page, 'Rakibi seçti'));
     await cekmece.getByRole('button', { name: 'Fırsatı kaybedildi yapın' }).click();
     await expect(page.getByText('Bu fırsatı kaybettiniz.')).toBeVisible();
     const ozet = page.getByRole('region', { name: 'Fırsatın özeti' });
@@ -962,7 +991,7 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
 
     // İlk kalem satırı hazır gelir.
     await page.getByRole('combobox', { name: 'Ürün' }).click();
-    await secenek(page, 'Mağaza paketi \\(yıllık\\)').click();
+    await acilirdanSec(secenek(page, 'Mağaza paketi \\(yıllık\\)'));
     await page.getByRole('spinbutton', { name: 'Miktar' }).fill('2');
     await page.getByRole('spinbutton', { name: 'İskonto yüzdesi' }).fill('10');
 
@@ -1023,7 +1052,7 @@ test.describe('CRM 320 piksel: rapor ve teklif', () => {
   test('kalem silinince eski hesap ekranda kalmaz', async ({ page }) => {
     await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
     await page.getByRole('combobox', { name: 'Ürün' }).click();
-    await secenek(page, 'Başlangıç paketi \\(yıllık\\)').click();
+    await acilirdanSec(secenek(page, 'Başlangıç paketi \\(yıllık\\)'));
     await expect(page.getByRole('status').filter({ hasText: 'Teklifin genel toplamı' })).toHaveText(
       'Teklifin genel toplamı 28.800 ₺.',
     );
@@ -1114,10 +1143,13 @@ test.describe('CRM 320 piksel: e-posta', () => {
     // İçerik seçimi e-postayı değiştirir.
     await page.getByRole('button', { name: 'İçeriği seçin' }).click();
     await page.getByRole('combobox', { name: 'Kime yazıyorsunuz?' }).click();
-    await secenek(page, 'İK çalışanı').click();
+    await acilirdanSec(secenek(page, 'İK çalışanı'));
     await page.getByRole('button', { name: 'Uygulayın' }).click();
     await expect(konu).toHaveValue('Sağlık raporu ve İŞKUR işleri için kısa bir not');
+    // Pencere kapanınca odak açan düğmeye döner. Daha erken yazılan metin o düğmeye gider ve kaybolur.
+    await expect(page.getByRole('button', { name: 'İçeriği seçin' })).toBeFocused();
     await konu.fill('Kısa bir tanışma notu');
+    await expect(konu).toHaveValue('Kısa bir tanışma notu');
 
     // Kullanıcı metne ve imzasına şablonun üstünde yazar. Yazdığı kendiliğinden kaydedilir.
     await sonYaz(page, 'selam', 'Merhaba Ayşe Hanım,');
@@ -1295,7 +1327,7 @@ test.describe('CRM 320 piksel: e-posta', () => {
     test.setTimeout(90_000);
     await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
     await page.getByRole('combobox', { name: 'Ürün' }).click();
-    await secenek(page, 'Başlangıç paketi \\(yıllık\\)').click();
+    await acilirdanSec(secenek(page, 'Başlangıç paketi \\(yıllık\\)'));
     await page.getByRole('button', { name: 'Teklifi kaydedin' }).click();
     await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-0003$/);
     await page.getByRole('button', { name: 'Teklifi e-postayla gönderin' }).click();
@@ -1525,7 +1557,7 @@ test.describe('CRM 320 piksel: ana ve alt kurum', () => {
     await expect(page.getByText('Bu kurum başka bir kuruma bağlı değil.')).toBeVisible();
     await page.getByRole('button', { name: 'Üst kurumu seçin' }).click();
     await page.getByRole('combobox', { name: 'Bu kurum hangi kuruma bağlı?' }).click();
-    await secenek(page, 'Akın Mobilya').click();
+    await acilirdanSec(secenek(page, 'Akın Mobilya'));
     await page.getByRole('button', { name: 'Üst kurumu kaydedin' }).click();
     await expect(page.getByText('Bu kurum Akın Mobilya adlı kuruma bağlıdır.')).toBeVisible();
     await expect(page.getByText('Üst kurumu kaydettiniz.')).toBeVisible();
@@ -1597,7 +1629,7 @@ test.describe('CRM 320 piksel: içe aktarma', () => {
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await page.getByRole('combobox', { name: 'Bu adaylar nereden geldi?' }).click();
-    await secenek(page, 'Fuar').click();
+    await acilirdanSec(secenek(page, 'Fuar'));
     await page.getByRole('button', { name: 'Adayları ekleyin' }).click();
     await expect(page.getByText('1 adayı eklediniz. 1 satır eklenmedi.')).toBeVisible();
     await page.getByRole('link', { name: 'Aday listesini açın' }).click();
@@ -1639,7 +1671,7 @@ test.describe('CRM 320 piksel: içe aktarma', () => {
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await page.getByRole('combobox', { name: 'Bu adaylar nereden geldi?' }).click();
-    await secenek(page, 'Fuar').click();
+    await acilirdanSec(secenek(page, 'Fuar'));
     await page.getByRole('button', { name: 'Adayları ekleyin' }).click();
     await expect(page.getByText('1 adayı eklediniz. 1 satır eklenmedi.')).toBeVisible();
     await page.getByRole('link', { name: 'Aday listesini açın' }).click();
@@ -1683,12 +1715,12 @@ test.describe('CRM 320 piksel: sütun eşleme ve büyük dosya', () => {
     // Aynı bilgi iki sütuna seçilince sunucu uyarır. Kullanıcı düzeltince denetim yenilenir.
     const kutu = page.getByRole('combobox', { name: '“Mağaza Sorumlusu” sütunu' });
     await kutu.click();
-    await secenek(page, 'Ad').click();
+    await acilirdanSec(secenek(page, 'Ad'));
     await expect(
       page.getByText('“Ad” alanını iki sütun için seçtiniz. Birini değiştirin.'),
     ).toBeVisible();
     await kutu.click();
-    await secenek(page, 'Bu sütunu almayın').click();
+    await acilirdanSec(secenek(page, 'Bu sütunu almayın'));
     await expect(page.getByText('1 aday eklenecek.')).toBeVisible();
     await expect(page.locator('main .ant-btn-primary:visible')).toHaveCount(1);
   });
@@ -1735,7 +1767,7 @@ test.describe('CRM 320 piksel: sütun eşleme ve büyük dosya', () => {
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await page.getByRole('combobox', { name: 'Bu adaylar nereden geldi?' }).click();
-    await secenek(page, 'Fuar').click();
+    await acilirdanSec(secenek(page, 'Fuar'));
     await page.getByRole('button', { name: 'Adayları ekleyin' }).click();
     await page.getByRole('button', { name: 'Aktarımı bırakın', exact: true }).click();
     await expect(page.getByText('Aktarımı bırakmak istiyor musunuz?')).toBeVisible();
@@ -1907,7 +1939,7 @@ test.describe('CRM 320 piksel: özel alanlar', () => {
     await page.getByRole('button', { name: 'Yeni alan ekleyin' }).click();
     await page.getByRole('textbox', { name: 'Alanın adı' }).fill('Bölge');
     await page.getByRole('combobox', { name: 'Alanın türü' }).click();
-    await secenek(page, 'Seçim').click();
+    await acilirdanSec(secenek(page, 'Seçim'));
     await page.getByRole('button', { name: 'Alanı ekleyin' }).click();
     await expect(
       page.getByText('Seçim alanı için en az 2 seçenek yazın. Her seçeneği ayrı satıra yazın.'),
@@ -2087,7 +2119,7 @@ test.describe('CRM 320 piksel: kullanıcılar', () => {
 
     // Son sahibin rolü değişmez. Sunucunun cümlesi görünür.
     await page.getByRole('combobox', { name: 'Murat Bey adlı kullanıcının rolü' }).click();
-    await secenek(page, 'Muhasebe').click();
+    await acilirdanSec(secenek(page, 'Muhasebe'));
     await expect(
       page.getByText(
         'Projede en az bir etkin sahip kalmalı. Önce başka bir kullanıcıyı sahip yapın.',
@@ -2099,10 +2131,11 @@ test.describe('CRM 320 piksel: kullanıcılar', () => {
       timeout: 15_000,
     });
     await page.getByRole('combobox', { name: 'Elif Aksoy adlı kullanıcının rolü' }).click();
-    await page
-      .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .filter({ hasText: /^Operasyon$/ })
-      .click();
+    await acilirdanSec(
+      page
+        .locator('.ant-select-dropdown:visible .ant-select-item-option')
+        .filter({ hasText: /^Operasyon$/ }),
+    );
     await expect(
       page.getByText('Elif Aksoy adlı kullanıcının rolünü değiştirdiniz.'),
     ).toBeVisible();
@@ -2170,14 +2203,14 @@ test.describe('CRM 320 piksel: denetim kaydı', () => {
     await expect(page.getByText('30 kayıt bulundu. 3 sayfanın 1. sayfasındasınız.')).toBeVisible();
 
     await page.getByRole('combobox', { name: 'Hangi işlemleri görmek istiyorsunuz?' }).click();
-    await secenek(page, 'Ayar değişikliği').click();
+    await acilirdanSec(secenek(page, 'Ayar değişikliği'));
     await expect(page).toHaveURL(/\/crm\/ayarlar\/denetim-kaydi\?eylem=ayar$/);
     await expect(page.getByText('1 kayıt bulundu. 1 sayfanın 1. sayfasındasınız.')).toBeVisible();
     await expect(kayitlar).toHaveCount(1);
     await expect(page.getByText('Murat Bey e-posta ayarlarını değiştirdi.')).toBeVisible();
 
     await page.getByRole('combobox', { name: 'Kimin işlemlerini görmek istiyorsunuz?' }).click();
-    await secenek(page, 'Sibel Şahin').click();
+    await acilirdanSec(secenek(page, 'Sibel Şahin'));
     await expect(page.getByText('Bu süzgece uyan kayıt yok.')).toBeVisible();
     await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, {
       timeout: 15_000,
@@ -2241,10 +2274,11 @@ test.describe('CRM 320 piksel: abonelik', () => {
     await expect(form).toBeVisible();
     const gun = form.getByRole('textbox', { name: /Ödeme günü/ });
     await gun.click();
-    await page
-      .locator('.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-cell-in-view')
-      .first()
-      .click();
+    await acilirdanSec(
+      page
+        .locator('.ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-cell-in-view')
+        .first(),
+    );
     await expect(gun).not.toHaveValue('');
     await form.getByRole('spinbutton', { name: /Ödediğiniz tutar/ }).fill('4500');
     await form.getByRole('textbox', { name: /Dekont numarası/ }).fill('2026-11-0107');
@@ -2330,7 +2364,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
 
     await ayarlariAc(page);
     await page.getByRole('combobox', { name: 'Talebin sorumlusu' }).click();
-    await secenek(page, 'Sorumlusu olmayan talepler').click();
+    await acilirdanSec(secenek(page, 'Sorumlusu olmayan talepler'));
     await expect(page).toHaveURL(/\/crm\/destek\?kapsam=atanmamis$/);
     await expect(page.getByText('1 talep bulundu.')).toBeVisible();
     await page.getByRole('button', { name: 'Süzgeci temizleyin' }).click();
@@ -2341,10 +2375,11 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     });
     await ayarlariAc(page);
     await page.getByRole('combobox', { name: 'Talepleri nasıl görmek istiyorsunuz?' }).click();
-    await page
-      .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .filter({ hasText: /^Pano$/ })
-      .click();
+    await acilirdanSec(
+      page
+        .locator('.ant-select-dropdown:visible .ant-select-item-option')
+        .filter({ hasText: /^Pano$/ }),
+    );
     await expect(page).toHaveURL(/\/crm\/destek\?gorunum=pano$/);
     const pano = page.getByRole('region', { name: 'Talep durumları' });
     await expect(pano.locator('section[data-asama="acik"] li[data-kod]')).toHaveCount(3);
@@ -2374,7 +2409,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     await axeDenetle(page);
 
     await page.getByRole('combobox', { name: 'Hazır yanıt kullanmak ister misiniz?' }).click();
-    await secenek(page, 'Talebinizi aldık').click();
+    await acilirdanSec(secenek(page, 'Talebinizi aldık'));
     const metin = page.getByRole('textbox', { name: 'Metin' });
     await expect(metin).toHaveValue(/^Merhaba Selin Akın,/);
     await expect(
@@ -2437,7 +2472,7 @@ test.describe('CRM 320 piksel: destek talepleri', () => {
     await page.getByRole('textbox', { name: /Talebin konusu/ }).fill('Kurulum günü');
     await page.getByRole('textbox', { name: /Müşteri ne istiyor/ }).fill('Kurulum hangi gün?');
     await page.getByRole('combobox', { name: /Talep hangi konuda/ }).click();
-    await secenek(page, 'Satış öncesi soru').click();
+    await acilirdanSec(secenek(page, 'Satış öncesi soru'));
     await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, {
       timeout: 15_000,
     });
@@ -2550,10 +2585,11 @@ test.describe('CRM 320 piksel: liste görünümleri', () => {
     });
     await ayarlariAc(page);
     await page.getByRole('combobox', { name: etiket }).click();
-    await page
-      .locator('.ant-select-dropdown:visible .ant-select-item-option')
-      .filter({ hasText: new RegExp(`^${ad}$`) })
-      .click();
+    await acilirdanSec(
+      page
+        .locator('.ant-select-dropdown:visible .ant-select-item-option')
+        .filter({ hasText: new RegExp(`^${ad}$`) }),
+    );
     await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, {
       timeout: 15_000,
     });
@@ -2726,6 +2762,7 @@ test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
       await axeDenetle(page);
 
       await page.goto('/yonetim/vergi');
+      await yenidenCizilmeyiBekle(page);
       await expect(serit.getByRole('region', { name: 'Süren işler' })).toBeVisible();
       const olcu = await page.evaluate(() => {
         const bolge = document.querySelector('[data-yuva="calisma-seridi"]') as HTMLElement;
@@ -2843,7 +2880,7 @@ test.describe('CRM 320 piksel: satış temsilcisi', () => {
     await page.getByRole('combobox', { name: /^Kurum/ }).fill('Kartvizit Ltd');
     await page.getByRole('textbox', { name: /E-posta/ }).fill('kartvizit@ornek.test');
     await page.getByRole('combobox', { name: /Aday nereden geldi/ }).click();
-    await secenek(page, 'Fuar').click();
+    await acilirdanSec(secenek(page, 'Fuar'));
     await expect(
       page.getByText('Müşteri satın alırsa hakediş bu kişiye yazılır.', { exact: false }),
     ).toBeVisible();
@@ -2854,7 +2891,7 @@ test.describe('CRM 320 piksel: satış temsilcisi', () => {
     await temsilci.click();
     await temsilci.fill('seda ö');
     await expect(page.locator('.ant-select-item-option:visible')).toHaveCount(1);
-    await secenek(page, 'Seda Özdemir').click();
+    await acilirdanSec(secenek(page, 'Seda Özdemir'));
     await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, {
       timeout: 15_000,
     });
@@ -3085,7 +3122,7 @@ test.describe('CRM 320 piksel: destek takvimi', () => {
     await ac(page, '/crm/destek', { rol: 'ortak' });
     await ayarlariAc(page);
     await page.getByRole('combobox', { name: 'Talepleri nasıl görmek istiyorsunuz?' }).click();
-    await secenek(page, 'Takvim').click();
+    await acilirdanSec(secenek(page, 'Takvim'));
     await expect(page).toHaveURL(/\/crm\/destek\?gorunum=takvim$/);
     await expect(page.getByRole('heading', { name: 'Kasım 2026 takvimi' })).toBeVisible();
     await expect(page.getByText('Bu ayda 5 iş var.')).toBeVisible();
@@ -3129,7 +3166,7 @@ test.describe('CRM 320 piksel: kullanıcı daveti', () => {
     await cekmece.getByRole('textbox', { name: /Adı ve soyadı/ }).fill(ad);
     await cekmece.getByRole('textbox', { name: /E-posta adresi/ }).fill(eposta);
     await cekmece.getByRole('combobox', { name: /Rolü/ }).click();
-    await secenek(page, 'Operasyon').click();
+    await acilirdanSec(secenek(page, 'Operasyon'));
     await cekmece.getByRole('button', { name: 'Daveti gönderin' }).click();
     return cekmece;
   }
@@ -3151,7 +3188,7 @@ test.describe('CRM 320 piksel: kullanıcı daveti', () => {
     await cekmece.getByRole('textbox', { name: /Adı ve soyadı/ }).fill('Başka Elif');
     await cekmece.getByRole('textbox', { name: /E-posta adresi/ }).fill('muhasebe@ornek.test');
     await cekmece.getByRole('combobox', { name: /Rolü/ }).click();
-    await secenek(page, 'Muhasebe').click();
+    await acilirdanSec(secenek(page, 'Muhasebe'));
     await cekmece.getByRole('button', { name: 'Daveti gönderin' }).click();
     await expect(cekmece.getByText('Bu e-posta adresiyle bir kullanıcı zaten var.')).toBeVisible();
     await cekmece.getByRole('textbox', { name: /Adı ve soyadı/ }).fill('Deniz Yurt');
@@ -3467,10 +3504,11 @@ test.describe('CRM 320 piksel: ürünler', () => {
       // Segika'nın kataloğunda üç ürün vardır. Üçü de açılan listede çizilir. Paket doğrudan seçilir.
       // Ok tuşuyla inmek yük altında yanlış ürünü seçebiliyordu. Tıklama bu yarışı kaldırır.
       await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(1);
-      await page
-        .locator('.ant-select-dropdown:visible .ant-select-item-option')
-        .filter({ hasText: /^Teşvik \+ Otomasyon$/ })
-        .click();
+      await acilirdanSec(
+        page
+          .locator('.ant-select-dropdown:visible .ant-select-item-option')
+          .filter({ hasText: /^Teşvik \+ Otomasyon$/ }),
+      );
       await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
     }
     await page.getByRole('button', { name: 'Teklifi kaydedin' }).click();
@@ -3740,6 +3778,7 @@ async function gorunumuSec(page: Page, etiket: string, ad: string) {
   // Seçenek çizilmediyse liste sona kayar. Kullanıcı da listeyi kaydırarak seçer.
   await expect(async () => {
     if ((await hedef.count()) === 0) await listeyiKaydir(page, 'son');
+    await hareketBitsin(page);
     await hedef.click({ timeout: 3_000 });
   }).toPass({ timeout: 20_000 });
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0, { timeout: 15_000 });
@@ -4556,10 +4595,10 @@ test.describe('CRM 320 piksel: özel alanların formu', () => {
   async function alanEkle(page: Page, form: string, ad: string) {
     await page.getByRole('button', { name: 'Yeni alan ekleyin' }).click();
     await page.getByRole('combobox', { name: 'Alan hangi formda görünsün?' }).click();
-    await secenek(page, form).click();
+    await acilirdanSec(secenek(page, form));
     await page.getByRole('textbox', { name: 'Alanın adı' }).fill(ad);
     await page.getByRole('combobox', { name: 'Alanın türü' }).click();
-    await secenek(page, 'Metin').click();
+    await acilirdanSec(secenek(page, 'Metin'));
     await page.getByRole('button', { name: 'Alanı ekleyin' }).click();
     await expect(page.locator('.ant-drawer-content-wrapper:visible')).toHaveCount(0);
   }

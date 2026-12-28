@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hareketBitsin } from '../hareketYardimci';
 import { odakDegerlendir } from '../../src/tasarim/odak/degerlendir';
 import { GENISLIKLER } from '../genislikler';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
@@ -78,6 +79,7 @@ for (const genislik of GENISLIKLER) {
 for (const genislik of UC_GENISLIK) {
   test(`ortak ${genislik.ad}: axe ciddi ihlal bulmaz`, async ({ page }) => {
     await yardimiAc(page, 'ortak', genislik);
+    await hareketBitsin(page);
     const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
       .withTags(ETIKETLER)
       .analyze();
@@ -123,6 +125,7 @@ test('Segika ortağı 320: adresi girilmemiş kişide bağlantı yerine cümle g
   expect(await yatayTasma(page), 'yatay taşma olmamalı').toBeNull();
   expect(await kucukMetinleriBul(page), '14 pikselden küçük metin olmamalı').toEqual([]);
   expect(await kucukHedefleriBul(page), '44 pikselden küçük hedef olmamalı').toEqual([]);
+  await hareketBitsin(page);
   const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
     .withTags(ETIKETLER)
     .analyze();

@@ -3,6 +3,7 @@
  * Ortak sorumlusu olmayan talebi üzerine alır. Masaüstünde "Çözüm süresi" sütunu kesilmez.
  */
 import { expect, test } from '@playwright/test';
+import { acilirdanSec } from '../hareketYardimci';
 import { BASLIK_BEKLEME } from '../yardimci';
 import { ac, axeDenetle, GENISLIKLER, ILK_GENISLIK, yerlesimiDenetle } from './yonetimYardimci';
 
@@ -73,7 +74,9 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
     await page.getByRole('textbox', { name: /Talebin konusu/ }).fill('Fatura sorusu');
     await page.getByRole('textbox', { name: /Müşteri ne istiyor/ }).fill('Fatura gelmedi.');
     await page.getByRole('combobox', { name: /Talep hangi konuda/ }).click();
-    await page.locator('.ant-select-item-option:visible', { hasText: 'Satış öncesi soru' }).click();
+    await acilirdanSec(
+      page.locator('.ant-select-item-option:visible', { hasText: 'Satış öncesi soru' }),
+    );
     await page
       .getByRole('textbox', { name: /Müşterinin e-posta adresi/ })
       .fill('ulasmayan@ornek.test');
@@ -128,7 +131,7 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
     const kisi = page.locator('.ant-select-item-option:visible').first();
     const ad = (await kisi.textContent()) ?? '';
     expect(ad).not.toContain('Seda Özdemir');
-    await kisi.click();
+    await acilirdanSec(kisi);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
     await page.screenshot({ path: bilgi.outputPath(`pencere-${genislik.ad}.png`) });
@@ -159,13 +162,15 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
   test(`hazır yanıt yazıyı sormadan silmez, ekran kapatma adımını söyler (${genislik.ad})`, async ({
     page,
   }, bilgi) => {
+    // Test üç kez seçim yapar ve talebi kapatır. CI'da 31 saniyeyi aşar. Tek tek beklemeler aynıdır.
+    test.setTimeout(60_000);
     await ac(page, '/crm/destek/TLP-0001', { rol: 'ortak', genislik });
     const metin = page.getByRole('textbox', { name: /Metin/ });
     const hazirSec = async () => {
       await page.getByRole('combobox', { name: 'Hazır yanıt kullanmak ister misiniz?' }).click();
-      await page
-        .locator('.ant-select-item-option:visible', { hasText: 'Talebinizi aldık' })
-        .click();
+      await acilirdanSec(
+        page.locator('.ant-select-item-option:visible', { hasText: 'Talebinizi aldık' }),
+      );
       // Seçimden sonra liste kapanır.
       await expect(page.locator('.ant-select-item-option:visible')).toHaveCount(0);
     };

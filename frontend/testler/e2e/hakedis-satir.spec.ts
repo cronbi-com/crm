@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hareketBitsin } from '../hareketYardimci';
 import { GENISLIKLER, type Genislik } from '../genislikler';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
 
@@ -243,6 +244,7 @@ for (const genislik of GENISLIKLER.filter((g) => g.ad === '320' || g.ad === 'mas
             timeout: 30_000,
           });
         }
+        await hareketBitsin(page);
         const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
           .withTags(ETIKETLER)
           .analyze();

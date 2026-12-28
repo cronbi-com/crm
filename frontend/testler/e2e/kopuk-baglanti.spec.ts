@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { acilirdanSec } from '../hareketYardimci';
 import { BASLIK_BEKLEME, yatayTasma } from '../yardimci';
 import { cek, dugme, kartFotografi, saklananFotograflar, soru } from './kartYardimci';
 
@@ -80,7 +81,7 @@ test('internet yokken toplu devir hata verir, kapanır ve sonradan kendiliğinde
   await dugme(page, 'Devredin').click();
   const pencere = page.getByRole('dialog', { name: 'Adayları devredin' });
   await pencere.getByRole('combobox', { name: 'Yeni temsilci' }).click();
-  await page.locator('.ant-select-item-option').nth(1).click();
+  await acilirdanSec(page.locator('.ant-select-item-option').nth(1));
   const giden = yazmalar(page, '/crm/toplu-islemler');
   await context.setOffline(true);
   await pencere.getByRole('button', { name: '1 adayı devredin' }).click();

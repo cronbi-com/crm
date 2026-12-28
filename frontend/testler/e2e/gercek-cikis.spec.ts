@@ -7,6 +7,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hareketBitsin } from '../hareketYardimci';
 import { kesilenYazilar, kucukMetinleriBul, yatayTasma, yaziyiIkiKatYap } from '../yardimci';
 
 const EKRAN = process.env.SP_GERCEK_EKRAN ?? '';
@@ -56,6 +57,7 @@ async function ekraniDenetle(page: Page) {
   await page.setViewportSize({ width: 320, height: 640 });
   for (const tema of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: tema });
+    await hareketBitsin(page);
     const { violations } = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
