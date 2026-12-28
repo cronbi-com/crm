@@ -120,7 +120,12 @@ def main() -> int:
         print("uvx bulunamadı. Önce uv aracını kurun.")
         return 1
 
-    if eksik := eksik_kancalar(KOK / "sales_partner_core" / "hooks.py", core):
+    eksik = eksik_kancalar(KOK / "sales_partner_core" / "hooks.py", core)
+    # Zamanlanmış işi yalnız ürün sahibi açar. Aktarma sürer ama eksik iş her seferinde yazılır.
+    for satir in [e for e in eksik if e.startswith("scheduler_events ")]:
+        eksik.remove(satir)
+        print(f"DİKKAT: {satir} işi o sitelerde kurulu değil. Bu iş çalışmaz. Kurmak için ürün sahibinin onayı gerekir.")
+    if eksik:
         print("Şu kancalar tradehub_core içindeki hooks.py ve kanca.py dosyalarında yok:", *eksik, sep="\n- ")
         return 1
     ruff = ruff_komutu(core)
