@@ -113,22 +113,26 @@ async function engeliOku(yanit: Response): Promise<Engel | null> {
   return govde?.kod === 'ayar-eksik' ? 'ayarEksik' : null;
 }
 
+/** Sunucu geçici olarak yanıt veremedi. Modül `durum` alanını okur ve sohbeti kapatmadan bekler. */
+class GeciciHata extends Error {
+  constructor(readonly durum: number) {
+    super(`sohbet kodu alınamadı: ${durum}`);
+  }
+}
+
 /**
- * Giriş yapmış kişi için tek kullanımlık kod ister. Kod alınamazsa `null` döner.
- * Neden biliniyorsa engelin adı döner.
+ * Giriş yapmış kişi için tek kullanımlık kod ister. Kişiye izin yoksa `null` döner.
+ * Neden biliniyorsa engelin adı döner. Sunucuya ulaşılamazsa hata fırlatır.
  */
 async function girisIste(): Promise<SohbetGirisi | Engel | null> {
-  try {
-    const yanit = YEREL_KOD_UCU
-      ? await fetch(YEREL_KOD_UCU, { method: 'POST', credentials: 'include' })
-      : await govdesizGonder('/sohbet/kod');
-    if (!yanit.ok) return await engeliOku(yanit);
-    const govde = (await yanit.json()) as { kod?: unknown; adres?: unknown };
-    const adres = siteAdresi(YEREL_ADRES || govde.adres);
-    return typeof govde.kod === 'string' && adres ? { kod: govde.kod, adres } : null;
-  } catch {
-    return null;
-  }
+  const yanit = YEREL_KOD_UCU
+    ? await fetch(YEREL_KOD_UCU, { method: 'POST', credentials: 'include' })
+    : await govdesizGonder('/sohbet/kod');
+  if (yanit.status === 429 || yanit.status >= 500) throw new GeciciHata(yanit.status);
+  if (!yanit.ok) return engeliOku(yanit);
+  const govde = (await yanit.json()) as { kod?: unknown; adres?: unknown };
+  const adres = siteAdresi(YEREL_ADRES || govde.adres);
+  return typeof govde.kod === 'string' && adres ? { kod: govde.kod, adres } : null;
 }
 
 /** Öğeyi kaydıran kutu. TradeHub panelinde pencere değil, içerik kolonu kayar. */
@@ -181,6 +185,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
         sohbetAdresi: giris.adres,
         modulAdresi: MODUL_ADRESI,
         tema: sonTema.current,
+        // Ağ hatası modüle gider. `null` yalnız izin yokken döner, çünkü modül o zaman sohbeti kapatır.
         kodAl: async () => {
           if (ilkKod) {
             const kod = ilkKod;
