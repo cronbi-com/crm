@@ -582,6 +582,15 @@ export const ADRESLER: readonly AdresTanimi[] = [
     acik: true,
   },
   {
+    // Paketli teklifin e-postasındaki düğme bu adresi açar.
+    kimlik: 'crm-teklif-secimi',
+    yol: '/teklif/$belirtec/onay',
+    ozellik: 'crm',
+    bolum: 'genel',
+    ornekYol: '/teklif/ornek-belirtec-0123456789abcdefghijkl/onay',
+    acik: true,
+  },
+  {
     kimlik: 'giris',
     yol: '/giris',
     ozellik: 'giris',

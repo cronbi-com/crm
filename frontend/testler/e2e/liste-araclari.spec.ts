@@ -3,6 +3,7 @@
  * çıkarır, "Filtre" penceresinde birkaç koşulu birlikte kurar. Ekran etkin filtreyi açıkça söyler.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { acilirdanSec } from '../hareketYardimci';
 import { ac, axeDenetle, yerlesimiDenetle } from './yonetimYardimci';
 
 const MASAUSTU = { width: 1440, height: 900 };
@@ -33,10 +34,11 @@ async function sec(
   deger: string,
 ) {
   await kap.getByRole('combobox', { name: etiket, exact: true }).click();
-  await page
-    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')
-    .filter({ hasText: new RegExp(`^${deger}$`) })
-    .click();
+  await acilirdanSec(
+    page
+      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')
+      .filter({ hasText: new RegExp(`^${deger}$`) }),
+  );
 }
 
 /** Filtre penceresinde bir alanı açar. Alan ilk listede yoksa önce öteki alanları gösterir. */
@@ -62,7 +64,8 @@ async function uygula(page: Page, p: ReturnType<Page['locator']>) {
   await expect(dugme).toHaveAttribute('aria-busy', 'false');
   const sayi = /^[\d.]+/.exec((await dugme.innerText()).trim())?.[0] ?? '';
   await dugme.click();
-  await expect(p).toBeHidden();
+  // Pencere kapanırken liste de yeniden çizilir. Yavaş makinede bu iş 5 saniyeyi aşar.
+  await expect(p).toBeHidden({ timeout: 15_000 });
   return sayi;
 }
 

@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { GENISLIKLER, type Genislik } from '../genislikler';
+import { hareketBitsin } from '../hareketYardimci';
 import { BASLIK_BEKLEME, kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
 
 /**
@@ -84,16 +85,7 @@ export async function axeDenetle(page: Page, haric?: string): Promise<void> {
    * O anda ölçülen kontrast yanlış olur. Bu yüzden sonu olan hareketlerin bitmesi beklenir.
    * Sonsuz döngüler (iskelet parıltısı, AI karakteri) beklenmez.
    */
-  await page.waitForFunction(
-    () =>
-      // Açılan menü önce hazırlık sınıfını alır, hareketi sonra başlar. O arada da beklenir.
-      !document.querySelector('[class*="-enter"], [class*="-appear"]') &&
-      document
-        .getAnimations()
-        .every(
-          (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
-        ),
-  );
+  await hareketBitsin(page);
   let tarama = new AxeBuilder({ page: page as unknown as AxeSayfasi }).withTags(ETIKETLER);
   if (haric) tarama = tarama.exclude(haric);
   const sonuc = await tarama.analyze();

@@ -7,9 +7,9 @@
  * Kimin yazabildiğini ve satış temsilcisini kimin değiştirebildiğini sunucu söyler.
  * Ekran yalnız izin verilen kontrolü gösterir. Yetkiyi sunucu yine denetler.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { adresEtkinMi } from '@/baglanti/kip';
+import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import {
   adayDurumMetni,
@@ -26,6 +26,8 @@ import {
   useAdayDonustur,
   useAdayGuncelle,
   useAdaySorgusu,
+  useDurumKatalogu,
+  useIzinlerSorgusu,
   useSorumlularSorgusu,
   type AdayDurumu,
   type FormVerisi,
@@ -44,6 +46,42 @@ export function izlenenEpostaAdresi(
   return kapali || !epostaBaglantisi(aday.eposta) ? null : `/crm/adaylar/${aday.kod}/eposta`;
 }
 
+/** Aday geldikten sonra liste en çok bu kadar beklenir, milisaniye. Sonra sayfa listesiz açılır. */
+export const ILK_CIZIM_SINIRI = 3_000;
+
+/**
+ * Sorgunun ilk cevabı hâlâ yoldaysa doğrudur. Hata da bir cevaptır.
+ * İstemci hatalı isteği yeniden dener. Sayfa o denemeyi beklemez.
+ */
+const ilkCevapYolda = (sorgu: { isLoading: boolean; failureCount: number }): boolean =>
+  sorgu.isLoading && sorgu.failureCount === 0;
+
+/**
+ * Yazabilen kullanıcı not alanının üstünde "Müşterinin yolu" listesini görür.
+ * Liste sonradan gelirse not alanı aşağı kayar. Kullanıcı o anda yanlış yere basar.
+ * Bu yüzden liste adayın cevabı beklenmeden istenir. Sayfa ilk açılışta ikisini birlikte bekler.
+ * Listeyi kimin göreceğini izin söyler. Bu yüzden sayfa iznin ilk cevabını da bekler.
+ */
+function useIlkCizim(kod: string, sorgu: ReturnType<typeof useAdaySorgusu>, yazabilir: boolean) {
+  const gecerli = gecerliKodMu(kod);
+  const izinler = useIzinlerSorgusu();
+  const katalog = useDurumKatalogu(!CRM_KIPI && yazabilir && gecerli);
+  // Çizilen sayfa iskelete dönmez. Liste yeniden istense de açık form korunur.
+  const [cizilenKod, setCizilenKod] = useState<string | null>(null);
+  const durum = sayfaDurumu(gecerli, sorgu);
+  const acilir = durum === 'hazir' && cizilenKod !== kod;
+  const bekler = acilir && !CRM_KIPI && (ilkCevapYolda(izinler) || ilkCevapYolda(katalog));
+  // Hiç cevap vermeyen istek sayfayı kapalı tutmaz. Süre dolunca aday listesiz açılır.
+  useEffect(() => {
+    if (!bekler) return;
+    const sinir = setTimeout(() => setCizilenKod(kod), ILK_CIZIM_SINIRI);
+    return () => clearTimeout(sinir);
+  }, [bekler, kod]);
+  if (bekler) return 'yukleniyor';
+  if (acilir) setCizilenKod(kod);
+  return durum;
+}
+
 export function useAday(kod: string) {
   const { t } = useTranslation();
   const gecerli = gecerliKodMu(kod);
@@ -53,6 +91,7 @@ export function useAday(kod: string) {
   const guncelle = useAdayGuncelle(kod);
   const donusum = useAdayDonustur(kod);
   const izin = useIzinler();
+  const durum = useIlkCizim(kod, sorgu, izin.yazabilir);
   // Satış temsilcisini kimin değiştirebildiğini sunucu söyler. Rol adına bakılmaz.
   const sorumlular = useSorumlularSorgusu(izin.sorumluAtayabilir && gecerli);
   const gorevIslemi = useGorevIslemi();
@@ -91,10 +130,13 @@ export function useAday(kod: string) {
     );
   }
 
-  /** Adayın bilgilerini değiştirir. Hata olursa form açık kalır ve cümle orada görünür. */
-  async function duzenle(alanlar: FormVerisi, onay: boolean): Promise<void> {
+  /**
+   * Adayın bilgilerini değiştirir. Hata olursa form açık kalır ve cümle orada görünür.
+   * `surum` verilirse kayıt o sürümden sonra değişmişse sunucu hiçbir şey yazmaz.
+   */
+  async function duzenle(alanlar: FormVerisi, onay: boolean, surum?: string): Promise<void> {
     if (!aday) throw new Error('Aday yok.');
-    await guncelle.mutateAsync({ alanlar, mukerrer_onayi: onay, surum: aday.surum });
+    await guncelle.mutateAsync({ alanlar, mukerrer_onayi: onay, surum: surum ?? aday.surum });
   }
 
   /** Adayı fırsata dönüştürür. Açılan fırsatın kodunu döner. */
@@ -105,7 +147,7 @@ export function useAday(kod: string) {
   }
 
   return {
-    durum: sayfaDurumu(gecerli, sorgu),
+    durum,
     hataMesaji: hataMesaji(sorgu.error),
     tekrarDene: () => void sorgu.refetch(),
     aday,

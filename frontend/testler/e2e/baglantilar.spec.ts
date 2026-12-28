@@ -4,6 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hareketBitsin } from '../hareketYardimci';
 import { GENISLIKLER } from '../genislikler';
 import { BASLIK_BEKLEME, kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
 
@@ -38,6 +39,7 @@ async function olcumler(page: Page) {
 }
 
 async function axe(page: Page) {
+  await hareketBitsin(page);
   const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
     .withTags(ETIKETLER)
     .analyze();

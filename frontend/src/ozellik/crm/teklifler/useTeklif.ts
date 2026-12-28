@@ -7,7 +7,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { dosyaIndir, gecerliKodMu, hataMesaji, paraMetni, sayfaDurumu } from '../ortak/model';
+import { bolunmezTutar, dosyaIndir, gecerliKodMu, hataMesaji, sayfaDurumu } from '../ortak/model';
 import {
   teklifPdfGetir,
   useTeklifBaglantisiIptal,
@@ -41,8 +41,12 @@ export function useTeklif(
   const [hata, setHata] = useState<string | null>(null);
   /** Onay penceresinde bekleyen karar. */
   const [karar, setKarar] = useState<'kabul' | 'red' | null>(null);
+  /** Kabul penceresinde seçilen paket. Seçenekli teklifte zorunludur. */
+  const [paket, setPaket] = useState<number | null>(null);
+  const [paketHatasi, setPaketHatasi] = useState<string | null>(null);
   const duzeltme = useTeklifKarariDuzelt(kod);
   const [pdfBekliyor, setPdfBekliyor] = useState(false);
+  const [pdfHatasi, setPdfHatasi] = useState<string | null>(null);
   /** Bağlantı işleminin sonucu. Çıktı bölümünde, bağlantının yanında yazar. */
   const [baglantiSonucu, setBaglantiSonucu] = useState<string | null>(null);
   const [baglantiHatasi, setBaglantiHatasi] = useState<string | null>(null);
@@ -55,11 +59,18 @@ export function useTeklif(
     setHata(null);
     // Kabul ve ret kolay geri alınmaz. Kullanıcı önce pencerede onaylar.
     if ((durum === 'kabul' || durum === 'red') && karar !== durum) {
+      setPaket(null);
+      setPaketHatasi(null);
       setKarar(durum);
       return;
     }
+    const paketli = teklif.sunum === 'secenek' && durum === 'kabul';
+    if (paketli && paket === null) {
+      setPaketHatasi(t('crm:teklif.paket.secin'));
+      return;
+    }
     guncelle.mutate(
-      { durum, surum: teklif.surum },
+      { durum, surum: teklif.surum, ...(paketli && paket !== null ? { paket } : {}) },
       {
         onSuccess: (yeni) => {
           setSonuc(t('crm:teklif.durumDegisti', { durum: yeni.durum_adi }));
@@ -72,10 +83,20 @@ export function useTeklif(
   }
 
   /** Yanlış kararı düzeltir. Gerekçeyi ve yetkiyi sunucu denetler. */
-  function karariDuzelt(durum: TeklifDurumu, gerekce: string, bitti: () => void) {
+  function karariDuzelt(
+    durum: TeklifDurumu,
+    gerekce: string,
+    secilenPaket: number | null,
+    bitti: () => void,
+  ) {
     if (!teklif || duzeltme.isPending) return;
     duzeltme.mutate(
-      { durum, gerekce, surum: teklif.surum },
+      {
+        durum,
+        gerekce,
+        surum: teklif.surum,
+        ...(secilenPaket === null ? {} : { paket: secilenPaket }),
+      },
       {
         onSuccess: (yeni) => {
           setHata(null);
@@ -90,16 +111,20 @@ export function useTeklif(
   // Muhasebe teklifin durumunu değiştirir ama fırsatı değiştiremez. Öneriyi yalnız yazabilen kullanıcı görür.
   const firsatOnerisi = izin.yazabilir ? (teklif?.firsat_onerisi ?? null) : null;
 
-  /** Kullanıcının tek onayıyla fırsatın tutarını ve aşamasını değiştirir. */
-  function firsataIsle() {
+  /** Kullanıcının seçtiği tutarı yazar ve fırsatı kazanıldı yapar. Tutarı sunucu da doğrular. */
+  function firsataIsle(tutar: number) {
     if (!teklif || !firsatOnerisi || firsataIsleme.isPending) return;
     setFirsatHatasi(null);
-    const { firsat_surumu, yeni_tutar } = firsatOnerisi;
+    const { firsat_surumu, firsat_tutari } = firsatOnerisi;
     firsataIsleme.mutate(
-      { surum: teklif.surum, firsat_surumu },
+      { surum: teklif.surum, firsat_surumu, tutar },
       {
         onSuccess: () =>
-          setFirsatSonucu(t('crm:teklif.oneri.oldu', { tutar: paraMetni(yeni_tutar, 'TRY') })),
+          setFirsatSonucu(
+            tutar === firsat_tutari
+              ? t('crm:teklif.oneri.ayniKaldi', { tutar: bolunmezTutar(tutar) })
+              : t('crm:teklif.oneri.oldu', { tutar: bolunmezTutar(tutar) }),
+          ),
         onError: (h) => setFirsatHatasi(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
       },
     );
@@ -108,13 +133,12 @@ export function useTeklif(
   /** PDF belgesini sunucudan alır ve tarayıcıya indirtir. Belgeyi sunucu hazırlar. */
   async function pdfIndir() {
     if (!teklif || pdfBekliyor) return;
-    setSonuc(null);
-    setHata(null);
+    setPdfHatasi(null);
     setPdfBekliyor(true);
     try {
       dosyaIndir(await teklifPdfGetir(teklif.kod), `Teklif-${teklif.kod}.pdf`);
     } catch (h) {
-      setHata(hataMesaji(h) ?? t('crm:eposta.pdfHatasi'));
+      setPdfHatasi(hataMesaji(h) ?? t('crm:eposta.pdfHatasi'));
     } finally {
       setPdfBekliyor(false);
     }
@@ -193,6 +217,12 @@ export function useTeklif(
     simdiKabulEdildi,
     durumDegistir,
     karar,
+    paket,
+    paketSec: (sira: number) => {
+      setPaket(sira);
+      setPaketHatasi(null);
+    },
+    paketHatasi,
     kararVazgec: () => {
       setKarar(null);
       setHata(null);
@@ -214,6 +244,7 @@ export function useTeklif(
     bekliyor: guncelle.isPending,
     pdfIndir,
     pdfBekliyor,
+    pdfHatasi,
     epostaAdresi: teklif ? `/crm/teklifler/${teklif.kod}/eposta` : '',
     sonuc,
     hata,

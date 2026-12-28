@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect as temelExpect, test } from '@playwright/test';
 
+import { hareketBitsin } from './hareketYardimci';
 import { GENISLIKLER } from './genislikler';
 import { kucukHedefleriBul, yatayTasma } from './yardimci';
 
@@ -87,6 +88,7 @@ test.describe('sorun ekranı (320 piksel)', () => {
     await page.getByRole('button', { name: 'Yeniden deneyin' }).click();
     await expect(page.locator('[data-tur="uyari"]')).toContainText('hâlâ yok');
 
+    await hareketBitsin(page);
     const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

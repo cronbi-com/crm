@@ -29,7 +29,7 @@ FRAPPE_ALANLARI = {
     "job_title": "Unvan",
     "department": "Bölüm",
     "industry": "Sektör",
-    "territory": "Bölge",
+    "territory": "Satış bölgesi",
     "address": "Adres",
     "gender": "Cinsiyet",
     "no_of_employees": "Çalışan sayısı",
@@ -110,7 +110,7 @@ def _bolge(sehir, iki: tuple[Kayit, Kayit]) -> Alan:
     onerilen = iki[0] if bir.items() > oteki.items() else iki[1] if oteki.items() > bir.items() else None
     return Alan(
         "sehir",
-        "Şehir, ilçe ve iş merkezi",
+        "Bölge",
         lambda k: ", ".join(dolu(k).values()) or None,
         _kopya(*bolge.ALANLAR.values()),
         onerilen_kod=onerilen.kod if onerilen else None,
@@ -242,7 +242,7 @@ def kisi_satirlarini_tasi(hedef, silinen: Kayit) -> None:
 
 def _kurum(d: Depo, iki: tuple[Kayit, Kayit]) -> list[Alan]:
     return [
-        # Kurumun adı Frappe'de kaydın adıdır. Ad birleştirmeden sonra değişir: `mukerrer._kurumu_adlandir`.
+        # Kurumun adı Frappe'de kaydın adıdır. Ad birleştirmeden sonra değişir: `mukerrer.kurumu_adlandir`.
         Alan("ad", "Ad", lambda k: _metin(k.satir["ad"]), lambda hedef, secilen: None),
         Alan("sektor", "Sektör", lambda k: k.satir["_sektor"], _kopya("industry")),
         _bolge(lambda k: k.satir["_sehir"], iki),

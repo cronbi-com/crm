@@ -87,16 +87,23 @@ function Ozet({
           },
           {
             etiket: t('crm:firsat.soru.siradaki'),
-            deger: firsat.siradaki_is ?? t('crm:firsat.cevap.isYok'),
+            deger: model.kabulTeklifi
+              ? t('crm:firsat.kabul.is')
+              : (firsat.siradaki_is ?? t('crm:firsat.cevap.isYok')),
           },
-          {
-            etiket: t('crm:firsat.soru.zaman'),
-            deger: firsat.siradaki_is_tarihi ? (
-              <TarihMetni deger={firsat.siradaki_is_tarihi} />
-            ) : (
-              t('crm:firsat.cevap.gunYok')
-            ),
-          },
+          // Tutar sorusunun günü yoktur. Görevin günü o işin günü gibi görünmez.
+          ...(model.kabulTeklifi
+            ? []
+            : [
+                {
+                  etiket: t('crm:firsat.soru.zaman'),
+                  deger: firsat.siradaki_is_tarihi ? (
+                    <TarihMetni deger={firsat.siradaki_is_tarihi} />
+                  ) : (
+                    t('crm:firsat.cevap.gunYok')
+                  ),
+                },
+              ]),
           { etiket: t('crm:firsat.soru.sonuc'), deger: sonuc },
           ...(firsat.kayip_nedeni_adi
             ? [{ etiket: t('crm:firsat.soru.kayipNedeni'), deger: firsat.kayip_nedeni_adi }]
@@ -208,7 +215,11 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           </div>
           <FirsatKarari model={model} firsat={firsat} kayipSor={() => setAcik('kayip')} />
           {teklifAsamasi ? <FirsatinTeklifi firsatKodu={firsat.kod} /> : null}
-          {firsat.acik ? (
+          {model.kabulTeklifi ? (
+            <p className={stiller.cumle}>
+              {t('crm:firsat.kabul.cumle', { kod: model.kabulTeklifi })}
+            </p>
+          ) : firsat.acik ? (
             <IsBilgisi
               is={firsat.siradaki_is}
               zaman={firsat.siradaki_is_zamani}

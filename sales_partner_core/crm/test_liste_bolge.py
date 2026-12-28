@@ -100,7 +100,7 @@ class TestBolgeKaydi(BirlestirmeTesti):
         frappe.db.set_value("CRM Lead", self.ad(self.eski["kod"]), {"sp_sehir": "Ankara", "sp_ilce": "Yenimahalle", "sp_is_merkezi": "OSTİM"}, update_modified=False)
         frappe.db.set_value("CRM Lead", self.ad(self.yeni["kod"]), ISTOC, update_modified=False)
         alan = self.alan(self.karsilastir(), "sehir")
-        self.assertEqual(alan["ad"], "Şehir, ilçe ve iş merkezi")
+        self.assertEqual(alan["ad"], "Bölge")
         kalan = self.birlestir(alanlar={"sehir": self.yeni["kod"]})["aday"]
         self.assertEqual([kalan["sehir"], kalan["ilce"], kalan["is_merkezi"]], ["İstanbul", "Bağcılar", "İSTOÇ"])
 

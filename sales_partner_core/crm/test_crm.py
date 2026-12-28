@@ -31,12 +31,14 @@ from sales_partner_core.crm import (
     denetim,
     eposta,
     eposta_sablonu,
+    eposta_sonucu,
     gorunum,
     kayitlar,
     kayit_ekleme,
     mukerrer,
     proje_izni,
     teklif,
+    teklif_baglantisi,
     teklif_belgesi,
     tohum,
     urun,
@@ -1368,7 +1370,7 @@ class TestEpostaOnizleme(EpostaTesti):
         def ozet(metin: str) -> str:
             return hashlib.sha256(metin.encode("utf-8")).hexdigest()
 
-        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2", "duzenlenen", "duzenleme", "kisa", "randevulu", "kisa_randevulu"])
+        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2", "duzenlenen", "duzenleme", "kisa", "randevulu", "kisa_randevulu", "teklif_secenekli", "teklif_onizleme", "teklif_giden"])
         for ad in eslik["epostalar"]:
             self.assertEqual(eposta_sablonu.eposta_html(girdi[ad]), beklenen[f"{ad}.html"], ad)
             self.assertEqual(eposta_sablonu.eposta_metni(girdi[ad]), beklenen[f"{ad}.metin"], ad)
@@ -1377,7 +1379,11 @@ class TestEpostaOnizleme(EpostaTesti):
         self.assertEqual(ozet(teklif_belgesi.logo_verisi()), ozetler["logo_verisi"])
         self.assertEqual(
             eslik["belgeler"],
-            ["belge", "belge_gunsuz", "belge_ozellikli", "belge_kacis", "belge_sablonlu", "belge_iskontosuz", "belge_thoptan"],
+            [
+                "belge", "belge_gunsuz", "belge_ozellikli", "belge_kacis", "belge_sablonlu", "belge_iskontosuz", "belge_thoptan",
+                "belge_secenekli", "belge_kapsamli", "belge_cok_paketli", "belge_genel_hitapli", "belge_bitisik_hitapli",
+                "belge_ozel_hitapli", "belge_baska_hitapli", "belge_yalniz_hitapli",
+            ],
         )
         isaretler = eslik["isaretler"]
         for ad in eslik["belgeler"]:
@@ -1389,6 +1395,25 @@ class TestEpostaOnizleme(EpostaTesti):
             self.assertEqual(kisa, beklenen[ad], ad)
             # Tam çıktının özeti de aynıdır. Böylece belge örnek API'nin belgesiyle bayt bayt aynıdır.
             self.assertEqual(ozet(belge), ozetler[ad], ad)
+        # Özet sayfasında tek hitap vardır. Kişi biliniyorsa hitap onun adıdır.
+        for ad, hitaplar in (
+            ("genel", ["Sayın Selin Akın,"]),
+            ("bitisik", ["Sayın Yetkili,", "Sayın Yetkili</div>"]),
+            ("ozel", ["Sayın Örnek Kişi,"]),
+            # İkinci satır hitap değildir. Satışçının yazısıdır ve kalır.
+            ("baska", ["Sayın müşterimiz,", "Sayın Selin Akın,"]),
+            ("yalniz", ["Sayın Yetkili,", "Sayın Yetkili</div>"]),
+        ):
+            sayfa = teklif_belgesi.teklif_belgesi(girdi[f"belge_{ad}_hitapli"]).split('data-sayfa="ozet"')[1].split("data-sayfa=")[0]
+            self.assertEqual(re.findall(r"Sayın [^<,]+(?:,|</div>)", sayfa), hitaplar, ad)
+        # Kabul edilen teklifin çıktısı saklanan belgeyi bozmaz, sonuna bir sayfa ekler.
+        self.assertEqual(eslik["onaylar"], ["onay_paketli", "onay_gunlu"])
+        for ad in eslik["onaylar"]:
+            belge = teklif_belgesi.teklif_belgesi(girdi[girdi[ad]["belge"]])
+            ekli = teklif_belgesi.onay_ekli(belge, girdi[ad]["onay"])
+            self.assertTrue(ekli.startswith(belge.rpartition("</body>")[0]))
+            self.assertEqual(ozet(ekli), ozetler[ad], ad)
+        self.assertEqual(teklif_belgesi.onay_ekli(belge, None), belge)
         # Eşlik girdisi Thoptan'ın güncel metnidir. Metin değişince eşlik dosyası yeniden üretilir.
         thoptan = {ad: teklif_belgesi.sablon("thoptan")[ad] for ad in girdi["belge_thoptan"]["sablon"]}
         self.assertEqual(girdi["belge_thoptan"]["sablon"], thoptan)
@@ -1406,6 +1431,43 @@ class TestEpostaOnizleme(EpostaTesti):
         self.assertEqual(iskontosuz.count('<th scope="col"'), 5)
         self.assertNotIn("iskonto_var", girdi["belge"])
         self.assertEqual(teklif_belgesi.teklif_belgesi(girdi["belge"]).count('<th scope="col"'), 6)
+
+    def test_secenekli_teklifin_belgesi_ve_epostasi_toplam_yazmaz(self):
+        alanlar = {
+            "sunum": "secenek",
+            "para_birimi": "TRY",
+            "kapak_yazisi": "Size özel kapak yazısı.\nİkinci paragraf.",
+            "kosullar": "Bu teklife özel koşul.",
+            "kalemler": [
+                {"urun_kodu": "URN-0001", "miktar": 1, "kapsam": "Aylık, 100 kullanıcı"},
+                {"urun_kodu": "URN-0002", "miktar": 2},
+            ],
+        }
+        frappe.db.set_value("CRM Product", "URN-0001", "sp_ozellikler", "Örnek özellik")
+        yeni = teklif.teklif_ekle(self.b, {"firsat_kodu": "FRS-0001", "alanlar": alanlar})
+        veri = eposta.onizle(self.b, teklif_postasi(yeni["kod"]))
+        for ad in ("html", "duz_metin", "belge_html"):
+            self.assertIn("24.000 TL + KDV", veri[ad], ad)
+            self.assertIn("96.000 TL + KDV", veri[ad], ad)
+            self.assertIn("Aylık, 100 kullanıcı", veri[ad], ad)
+            self.assertIn("Örnek özellik", veri[ad], ad)
+            self.assertIn("2 adet", veri[ad], ad)
+            for yasak in ("Genel toplam", "Ara toplam", "144.000", "120.000", "KDV dahil"):
+                self.assertNotIn(yasak, veri[ad], f"{ad}: {yasak}")
+        self.assertIn("Size özel kapak yazısı.<br><br>İkinci paragraf.", veri["belge_html"])
+        self.assertIn("<li>Bu teklife özel koşul.</li>", veri["belge_html"])
+        # Teklifin izi de bu metinleri taşır. Metin değişirse eski belge yeniden gönderilmez.
+        t = teklif.teklif_getir(self.b, yeni["kod"])
+        iz = eposta_sonucu.teklif_izi(t)
+        for ek in ({"kosullar": "x"}, {"kapak_yazisi": "x"}, {"sunum": "toplam"}):
+            self.assertNotEqual(eposta_sonucu.teklif_izi({**t, **ek}), iz)
+        # Tek toplamlı teklifin izi eski hesapla aynıdır. Kayıtlı gönderimler geçerli kalır.
+        t = teklif.teklif_getir(self.b, "TKL-0001")
+        eski = [t[ad] for ad in ("para_birimi", "gecerlilik_tarihi", "genel_toplam", "kalemler")]
+        beklenen = hashlib.sha256(json.dumps(eski, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()
+        self.assertEqual(eposta_sonucu.teklif_izi(t), beklenen)
+        dosya = eposta.teklif_pdf(self.b, yeni["kod"])[1]
+        self.assertEqual(dosya[:5], b"%PDF-")
 
     def test_iskonto_yoksa_belgede_iskonto_sutunu_ve_satiri_olmaz(self):
         # Kaynak: `crmEposta.test.ts` içindeki aynı adlı test.
@@ -1504,6 +1566,48 @@ class TestEpostaGonderimi(EpostaTesti):
         self.assertEqual(kayit.teklif, yeni["kod"])
         self.assertEqual(frappe.db.get_value("Communication", kayit.iletisim_kaydi, "has_attachment"), 1)
 
+    def test_teklif_giderken_onay_baglantisi_olusur_onizleme_olusturmaz(self):
+        paketli = {"sunum": "secenek", "para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0001", "miktar": 1}, {"urun_kodu": "URN-0002", "miktar": 1}]}
+        for alanlar, yazi, adim in ((paketli, "Paketinizi seçin", "/onay"), ({**paketli, "sunum": "toplam"}, "Teklifi tarayıcınızda açın", "")):
+            self.ol(ORTAK)
+            yeni = teklif.teklif_ekle(self.b, {"firsat_kodu": "FRS-0001", "alanlar": alanlar})
+            onizleme = eposta.onizle(self.b, teklif_postasi(yeni["kod"]))
+            self.assertEqual(frappe.db.count("SP CRM Teklif Baglantisi", {"teklif": yeni["kod"]}), 0)
+            self.assertIn(yazi, onizleme["html"])
+            self.assertEqual(onizleme["baglanti_notu"], "Müşterinin açacağı bağlantı e-posta giderken oluşur.")
+            istek = {**teklif_postasi(yeni["kod"]), "kaynak_izi": onizleme["kaynak_izi"]}
+            sonuc = eposta.gonder(self.b, istek, "anahtar-" + yeni["kod"])
+            adres = teklif.teklif_getir(self.b, yeni["kod"])["baglanti"]["adres"] + adim
+            kayit = frappe.get_doc("SP Eposta Gonderimi", sonuc["kod"])
+            self.assertIn(f'href="{adres.replace("&", "&amp;")}"', kayit.html)
+            self.assertRegex(kayit.html, rf"{yazi}</a>")
+            self.assertIn(f"{yazi}: {adres}", kayit.duz_metin)
+            # Aynı istek yeniden gelirse ikinci bağlantı ve ikinci e-posta oluşmaz.
+            self.assertEqual(eposta.gonder(self.b, istek, "anahtar-" + yeni["kod"])["kod"], sonuc["kod"])
+            self.assertEqual(frappe.db.count("SP CRM Teklif Baglantisi", {"teklif": yeni["kod"]}), 1)
+            self.assertIsNone(eposta.onizle(self.b, teklif_postasi(yeni["kod"]))["baglanti_notu"])
+            # Fiyatı silinen paketli teklifin e-postası yeniden gönderilmez.
+            if adim:
+                satir = {"parent": yeni["kod"], "idx": 1}
+                fiyat = frappe.db.get_value("SP CRM Teklif Kalemi", satir, "birim_fiyat")
+                frappe.db.set_value("SP CRM Teklif Kalemi", satir, "birim_fiyat", 0)
+                # İzi olmayan eski gönderim de yeni e-posta ister.
+                for ek in ({}, {"teklif_izi": None}):
+                    frappe.db.set_value("SP Eposta Gonderimi", kayit.name, {"durum": "hata", "neden": "baglanti", **ek})
+                    self.assertEqual(self.hata(409, eposta_sonucu.yeniden_gonder, kayit.name).kod, "teklif-degisti")
+                frappe.db.set_value("SP Eposta Gonderimi", kayit.name, "teklif_izi", kayit.teklif_izi)
+                frappe.db.set_value("SP CRM Teklif Kalemi", satir, "birim_fiyat", fiyat)
+            # Bağlantı iptal edildiyse eski e-posta yeniden gönderilmez.
+            teklif_baglantisi.baglanti_iptal(self.b, yeni["kod"])
+            frappe.db.set_value("SP Eposta Gonderimi", kayit.name, {"durum": "hata", "neden": "baglanti"})
+            self.assertEqual(self.hata(409, eposta_sonucu.yeniden_gonder, kayit.name).kod, "teklif-degisti")
+
+    def test_suresi_gecen_paketli_teklif_baglantisiz_gitmez(self):
+        alanlar = {"sunum": "secenek", "para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0001", "miktar": 1}]}
+        yeni = teklif.teklif_ekle(self.b, {"firsat_kodu": "FRS-0001", "alanlar": {**alanlar, "gecerlilik_tarihi": "2026-11-01"}})
+        self.assertEqual(self.hata(409, eposta.gonder, teklif_postasi(yeni["kod"])).kod, "teklif-suresi-doldu")
+        self.assertEqual(frappe.db.count("SP Eposta Gonderimi", {"teklif": yeni["kod"]}), 0)
+
     def test_ayarlar_eksikse_gonderilmez_ve_bu_seceneklerde_soylenir(self):
         self.ayar_yaz(gonderim_yolu="mailgun-api")
         self.assertFalse(eposta.secenekler(self.b)["gonderim_hazir"])
@@ -1529,6 +1633,22 @@ class TestEpostaGonderimi(EpostaTesti):
         iskontolu = teklif.teklif_ekle(self.b, {"firsat_kodu": "FRS-0001", "alanlar": alanlar})
         bilgi = pdf_bilgisi(eposta.teklif_pdf(self.b, iskontolu["kod"])[1])
         self.assertEqual([bilgi["sayfa"], bilgi["boyut"]], [4, [595, 842]])
+
+    def test_paketli_pdfin_her_sayfasi_logolu_ve_tam_zeminlidir(self):
+        """Paketler ve koşullar yeni sayfaya geçince o sayfa da logoyla ve üst boşlukla başlar."""
+        frappe.db.set_value("CRM Product", "URN-0002", "sp_ozellikler", "\n".join(f"Örnek uzun özellik adı ve açıklaması {i}" for i in range(10)))
+        for sayi in (1, 3, 5, 9):
+            kalem = [{"urun_kodu": "URN-0002", "miktar": 1, "kapsam": "Aylık, 100 kullanıcı"}]
+            kosullar = "\n".join(["Örnek koşul cümlesi bir satırdan uzun olabilir ve ikinci satıra geçebilir, bu yüzden uzun yazıldı."] * 5)
+            alanlar = {"sunum": "secenek", "para_birimi": "TRY", "kosullar": kosullar, "kalemler": kalem * sayi}
+            yeni = teklif.teklif_ekle(self.b, {"firsat_kodu": "FRS-0001", "alanlar": alanlar})
+            belge = eposta.onizle(self.b, teklif_postasi(yeni["kod"]))["belge_html"]
+            sayfalar = belge.count("data-sayfa=")
+            self.assertEqual(belge.count('class="logo"'), sayfalar)
+            self.assertEqual(belge.count("data-paket="), sayi)
+            self.assertEqual(belge.count("Koşullar</p>"), 1)
+            # Tarayıcı motoru kendiliğinden ek sayfa açmadıysa her sayfanın logosu ve zemini vardır.
+            self.assertEqual(pdf_bilgisi(eposta.teklif_pdf(self.b, yeni["kod"])[1])["sayfa"], sayfalar, sayi)
 
     def test_pdf_secenekleri_kenar_boslugu_birakmaz_ve_kucultmez(self):
         s = eposta.PDF_SECENEKLERI

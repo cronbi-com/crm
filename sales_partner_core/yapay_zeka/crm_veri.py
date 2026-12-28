@@ -37,7 +37,7 @@ ALANLAR = {
     "gorev": ("baslik", "bitis_tarihi", "durum", "zaman", "kayit_turu", "kayit_adi", "sorumlu_adi", "hatirlatma"),
     "teklif": (
         "firsat_adi", "kurum_adi", "durum_adi", "olusturma_tarihi", "gecerlilik_tarihi", "para_birimi",
-        "ara_toplam", "iskonto_tutari", "kdv_tutari", "genel_toplam",
+        "ara_toplam", "iskonto_tutari", "kdv_tutari", "genel_toplam", "sunum", "secilen_paket",
     ),
     "destek": (
         "konu", "durum_adi", "oncelik_adi", "kategori_adi", "tur_adi", "musteri_adi", "kurum_adi", "sorumlu_adi",
@@ -45,7 +45,7 @@ ALANLAR = {
     ),
 }
 BAGLI_FIRSAT_ALANLARI = ("kod", "ad", "asama_adi", "tutar", "beklenen_kapanis")
-KALEM_ALANLARI = ("urun_adi", "miktar", "birim_fiyat", "iskonto_orani", "toplam")
+KALEM_ALANLARI = ("urun_adi", "miktar", "birim_fiyat", "iskonto_orani", "toplam", "sira", "fiyat_metni", "kapsam")
 NOT_EN_COK = 3
 NOT_HARF = 500
 ACIKLAMA_HARF = 1500
@@ -161,8 +161,10 @@ def _gorev(b: Baglam, kod: str) -> Kayit:
 def _teklif(b: Baglam, kod: str) -> Kayit:
     ana = teklif.teklif_getir(b, kod)
     gorunum = _sec(ana, ALANLAR["teklif"])
-    _ekle(gorunum, "kalemler", [_sec(k, KALEM_ALANLARI) for k in (ana.get("kalemler") or [])[:KALEM_EN_COK]])
-    degerler = {ad: ana[ad] for ad in ("para_birimi", "gecerlilik_tarihi") if ana.get(ad)}
+    # Seçenekli teklifte paketin tek fiyatı KDV hariç fiyattır. KDV dahil toplam modele verilmez.
+    kalem_alanlari = [ad for ad in KALEM_ALANLARI if ad != "toplam" or ana["sunum"] == "toplam"]
+    _ekle(gorunum, "kalemler", [_sec(k, kalem_alanlari) for k in (ana.get("kalemler") or [])[:KALEM_EN_COK]])
+    degerler = {ad: ana[ad] for ad in ("sunum", "para_birimi", "gecerlilik_tarihi", "kapak_yazisi", "kosullar") if ana.get(ad)}
     return Kayit(tur="teklif", kod=kod, baslik=f"{ana.get('firsat_adi') or kod} teklifi", ana=ana, gorunum=gorunum, ham_degerler=degerler)
 
 

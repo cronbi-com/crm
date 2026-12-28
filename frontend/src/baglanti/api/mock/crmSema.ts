@@ -802,27 +802,67 @@ function temelSema(
             title: 'Teklif hangi güne kadar geçerli?',
             'x-sira': 2,
           },
+          sunum: {
+            ...secim(
+              'Fiyat nasıl gösterilsin?',
+              [
+                { kod: 'toplam', ad: 'Tek toplam' },
+                { kod: 'secenek', ad: 'Paket seçenekleri' },
+              ],
+              3,
+            ),
+            default: 'toplam',
+            'x-yardim':
+              '“Tek toplam” kalemleri toplar. “Paket seçenekleri” her kalemi ayrı paket yapar. Müşteri paketlerden birini seçer.',
+          },
           kalemler: {
             type: 'array',
             title: 'Kalemler',
+            'x-paket-adi': { alan: 'sunum', deger: 'secenek', baslik: 'Paketler' },
             minItems: 1,
-            'x-sira': 3,
+            'x-sira': 4,
             items: {
               type: 'object',
               required: ['urun_kodu', 'miktar'],
               properties: {
                 urun_kodu: secim('Ürün', secenekler.urunler ?? [], 1),
                 miktar: { type: 'integer', title: 'Miktar', minimum: 1, default: 1, 'x-sira': 2 },
+                kapsam: {
+                  type: 'string',
+                  title: 'Kapsam',
+                  maxLength: 80,
+                  'x-yardim':
+                    'Fiyatın neyi kapsadığını kısaca yazın. Örneğin: Aylık, 100 kullanıcı. Bu yazı fiyatı değiştirmez. Başka çalışan sayısı için yöneticiniz fiyatı ürün listesinde değiştirir.',
+                  'x-sira': 3,
+                },
                 iskonto_yuzdesi: {
                   type: 'number',
                   title: 'İskonto yüzdesi',
                   minimum: 0,
                   maximum: 100,
                   default: 0,
-                  'x-sira': 3,
+                  'x-sira': 4,
                 },
               },
             },
+          },
+          kapak_yazisi: {
+            type: 'string',
+            format: 'cok-satir',
+            title: 'Kapak yazısı',
+            maxLength: 600,
+            'x-yardim':
+              'En çok 5 paragraf ve 600 karakter yazın. Boş bırakırsanız belgede ortak giriş yazısı görünür. Yazı “Sayın Yetkili,” diye başlayabilir. Belge müşterinin adını biliyorsa onun yerine adı yazar.',
+            'x-sira': 5,
+          },
+          kosullar: {
+            type: 'string',
+            format: 'cok-satir',
+            title: 'Bu teklifin koşulları',
+            maxLength: 1000,
+            'x-yardim':
+              'Her koşulu ayrı satıra yazın. Boş bırakırsanız ayarlardaki ortak koşullar kullanılır.',
+            'x-sira': 6,
           },
         },
       };

@@ -22,6 +22,7 @@ from sales_partner_core.crm import (
     anlik_bildirim,
     arama,
     baglanti,
+    benzer_birlestirme,
     bildirim,
     bildirim_tercihi,
     bolge,
@@ -294,7 +295,11 @@ def acik_teklif(belirtec: str) -> Response:
 
 def acik_teklif_onayi(belirtec: str) -> Response:
     """Müşterinin onayını yazar. Bu uç oturum istemez."""
-    return _acik_json(lambda: teklif_onayi.onayla(belirtec, kayitlar.nesne(_govde()).get("belge_surumu")))
+    def is_():
+        govde = kayitlar.nesne(_govde())
+        return teklif_onayi.onayla(belirtec, govde.get("belge_surumu"), govde.get("paket"))
+
+    return _acik_json(is_)
 
 
 def acik_takvim(belirtec: str) -> Response:
@@ -353,11 +358,24 @@ def acik_teklif_sayfasi(belirtec: str) -> Response:
         return _html(randevu.hata_sayfasi(hata), hata.durum)
 
 
+def _paket_sirasi(deger: str | None) -> int | None:
+    """Form ve adres değeri metindir. Sıra yalnız rakamsa sayıya çevrilir."""
+    deger = deger or ""
+    return int(deger) if deger.isascii() and deger.isdigit() and len(deger) < 5 else None
+
+
 def teklif_onay_sayfasi(belirtec: str) -> Response:
     """Müşterinin onay adımı. Oturum istemez. Sayfayı açmak teklifi onaylamaz."""
     csrf = _csrf()
     try:
-        return _html(_calistir(lambda: teklif_onayi.onay_sayfasi(belirtec, csrf=csrf)))
+        ikinci_adim, surum = _sorgu("adim") == "onay", _sorgu("surum")
+        return _html(
+            _calistir(
+                lambda: teklif_onayi.onay_sayfasi(
+                    belirtec, csrf=csrf, paket=_paket_sirasi(_sorgu("paket")), ikinci_adim=ikinci_adim, surum=surum
+                )
+            )
+        )
     except ApiHatasi as hata:
         frappe.db.rollback()
         return _html(randevu.hata_sayfasi(hata), hata.durum)
@@ -365,16 +383,17 @@ def teklif_onay_sayfasi(belirtec: str) -> Response:
 
 def teklif_onayla(belirtec: str) -> Response:
     """Müşterinin onayını yazar ve sayfaya geri döndürür. Sayfayı yenilemek formu yeniden göndermez."""
-    csrf, surum = _csrf(), frappe.request.form.get("belge_surumu")
+    csrf, surum, paket = _csrf(), frappe.request.form.get("belge_surumu"), _paket_sirasi(frappe.request.form.get("paket"))
     try:
         try:
-            _calistir(lambda: teklif_onayi.onayla(belirtec, surum))
+            _calistir(lambda: teklif_onayi.onayla(belirtec, surum, paket))
         except ApiHatasi as hata:
-            if hata.durum != 409:
+            # Paket seçilmediyse de sayfa uyarıyla yeniden açılır.
+            if hata.durum != 409 and hata.kod != "paket-secin":
                 raise
             frappe.db.rollback()
-            uyari = hata.mesaj
-            return _html(_calistir(lambda: teklif_onayi.onay_sayfasi(belirtec, uyari=uyari, csrf=csrf)), 409)
+            uyari, kod = hata.mesaj, hata.durum
+            return _html(_calistir(lambda: teklif_onayi.onay_sayfasi(belirtec, uyari=uyari, csrf=csrf)), kod)
     except ApiHatasi as hata:
         frappe.db.rollback()
         return _html(randevu.hata_sayfasi(hata), hata.durum)
@@ -541,11 +560,15 @@ YOLLAR = [
     ("GET", r"crm/mukerrerler", uc(mukerrer.mukerrer_listesi, sorgu=("tur", "sayfa", "sayfa_boyutu"))),
     ("GET", r"crm/mukerrerler/karsilastir", uc(mukerrer.karsilastir, sorgu=("kayit_turu", "bir", "iki"))),
     ("POST", r"crm/birlestir", uc(mukerrer.birlestir, govdeli=True)),
+    # Benzer kayıt uyarısından birleştirme. Formdaki bilgi var olan kayda geçer.
+    ("POST", r"crm/benzer/karsilastir", uc(benzer_birlestirme.karsilastir, govdeli=True)),
+    ("POST", r"crm/benzer/birlestir", uc(benzer_birlestirme.birlestir, govdeli=True)),
     # Ürün kataloğu. Herkes okur. Yalnız işletme sahibi ve operasyon değiştirir.
     ("GET", r"crm/urunler", uc(urun.urun_listesi)),
     ("POST", r"crm/urunler", uc(urun.urun_ekle, 201, govdeli=True)),
     ("PATCH", rf"crm/urunler/{KOD}", uc(urun.urun_guncelle, govdeli=True)),
     ("GET", r"crm/teklifler", uc(teklif.teklif_listesi, sorgu=("firsat",))),
+    ("GET", r"crm/teklif-baslangiclari", uc(teklif.teklif_baslangiclari, sorgu=("ara",))),
     ("POST", r"crm/teklifler/onizle", uc(teklif.teklif_onizle, govdeli=True)),
     ("POST", r"crm/teklifler", uc(teklif.teklif_ekle, 201, govdeli=True)),
     ("GET", rf"crm/teklifler/{KOD}", uc(teklif.teklif_getir)),

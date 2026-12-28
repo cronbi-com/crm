@@ -9,7 +9,9 @@ import stiller from '../ortak/crm.module.css';
 import { ListePenceresi } from '../ortak/liste/ListePenceresi';
 import { paraMetni } from '../ortak/model';
 import type { Teklif } from '../sorgular';
+import { PaketSecimi, teklifPaketleri, tutarCumlesi } from './Paketler';
 import karar from './TeklifKarari.module.css';
+import { soruyaOdaklan } from './firsatSorusu';
 import type { TeklifModeli } from './useTeklif';
 
 const EN_UZUN_GEREKCE = 500;
@@ -23,9 +25,11 @@ function TeklifOzeti({ teklif }: { teklif: Teklif }) {
         {t('crm:teklif.karar.teklif', { kod: teklif.kod, kurum: teklif.kurum_adi })}
       </p>
       <p className={stiller.cumle}>
-        {t('crm:teklif.karar.toplam', {
-          tutar: paraMetni(teklif.genel_toplam, teklif.para_birimi),
-        })}
+        {teklif.genel_toplam === null
+          ? tutarCumlesi(t, teklif)
+          : t('crm:teklif.karar.toplam', {
+              tutar: paraMetni(teklif.genel_toplam, teklif.para_birimi),
+            })}
       </p>
     </>
   );
@@ -36,10 +40,13 @@ export function KararOnayi({ teklif, model }: { teklif: Teklif; model: TeklifMod
   const { t } = useTranslation();
   const { karar: bekleyen, kararVazgec, kararOnayla, bekliyor, hata } = model;
   const kabul = bekleyen !== 'red';
+  const paketler = kabul ? teklifPaketleri(teklif) : [];
   return (
     <ListePenceresi
       acik={bekleyen !== null}
       kapat={bekliyor ? () => undefined : kararVazgec}
+      // Pencere kapanınca odağı açan düğmeye verir. Kabulden sonra odak tutar sorusunda kalır.
+      kapaninca={model.simdiKabulEdildi ? soruyaOdaklan : undefined}
       baslik={kabul ? t('crm:teklif.karar.kabulSorusu') : t('crm:teklif.karar.redSorusu')}
       genislik="32rem"
       alt={
@@ -55,6 +62,16 @@ export function KararOnayi({ teklif, model }: { teklif: Teklif; model: TeklifMod
     >
       <div className={stiller.cumleler}>
         <TeklifOzeti teklif={teklif} />
+        {paketler.length > 0 ? (
+          <PaketSecimi
+            soru={t('crm:teklif.paket.soru')}
+            paketler={paketler}
+            secilen={model.paket}
+            sec={model.paketSec}
+            hata={model.paketHatasi}
+            mesgul={bekliyor}
+          />
+        ) : null}
         <p className={stiller.cumle}>
           {kabul ? t('crm:teklif.karar.kabulSonucu') : t('crm:teklif.karar.redSonucu')}
         </p>
@@ -84,6 +101,10 @@ function DuzeltmePenceresi({
   const secenekler = teklif.karar_duzeltme?.secenekler ?? [];
   const [durum, setDurum] = useState(secenekler[0]?.durum);
   const [gerekce, setGerekce] = useState('');
+  const [paket, setPaket] = useState<number | null>(null);
+  const [paketHatasi, setPaketHatasi] = useState<string | null>(null);
+  // Karar kabule dönerse müşterinin seçtiği paket yeniden yazılır.
+  const paketler = durum === 'kabul' ? teklifPaketleri(teklif) : [];
   const { duzeltmeBekliyor: bekliyor, duzeltmeHatasi: hata } = model;
   return (
     <ListePenceresi
@@ -99,7 +120,11 @@ function DuzeltmePenceresi({
           <AnaDugme
             loading={bekliyor}
             onClick={() => {
-              if (durum) model.karariDuzelt(durum, gerekce, kapat);
+              if (paketler.length > 0 && paket === null) {
+                setPaketHatasi(t('crm:teklif.paket.secin'));
+              } else if (durum) {
+                model.karariDuzelt(durum, gerekce, paketler.length > 0 ? paket : null, kapat);
+              }
             }}
           >
             {t('crm:teklif.karar.duzelt')}
@@ -132,6 +157,19 @@ function DuzeltmePenceresi({
             ))}
           </Radio.Group>
         </fieldset>
+        {paketler.length > 0 ? (
+          <PaketSecimi
+            soru={t('crm:teklif.paket.soru')}
+            paketler={paketler}
+            secilen={paket}
+            sec={(sira) => {
+              setPaket(sira);
+              setPaketHatasi(null);
+            }}
+            hata={paketHatasi}
+            mesgul={bekliyor}
+          />
+        ) : null}
         <div className={karar.alan}>
           <label htmlFor={kimlik} className={karar.etiket}>
             {t('crm:teklif.karar.gerekce')}

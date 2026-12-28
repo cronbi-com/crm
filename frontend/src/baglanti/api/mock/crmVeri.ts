@@ -733,6 +733,8 @@ export type TeklifKalemiKaydi = {
   birim_fiyat?: number;
   kdv_orani?: number;
   ozellikler?: string[];
+  /** Fiyatın neyi kapsadığını söyleyen kısa metin. */
+  kapsam?: string | null;
 };
 
 /** Kaleme ürünün o günkü bilgilerini kopyalar. */
@@ -761,6 +763,14 @@ export type TeklifKaydi = Pick<
   kalemler: TeklifKalemiKaydi[];
   /** Teklif kopyaysa kaynağının kodu. */
   kaynak_teklif?: string | null;
+  /** Boşsa kalemler toplanır. `secenek` her kalemi ayrı paket yapar. */
+  sunum?: Sema<'CrmTeklifSunumu'>;
+  secilen_paket?: number | null;
+  kapak_yazisi?: string | null;
+  kosullar?: string | null;
+  /** Teklif kabul edilince o günkü belge ve gün yazılır. Karar değişirse ikisi de silinir. */
+  kabul_belgesi?: string | null;
+  kabul_tarihi?: string | null;
 };
 
 export const TEKLIFLER: readonly TeklifKaydi[] = [
@@ -798,6 +808,8 @@ export type TeklifBaglantisiKaydi = {
   bitis_tarihi: string;
   iptal: boolean;
   belge_html: string;
+  /** Belgenin üretildiği teklifin içerik izi. İz tutmazsa müşteri belgeyi görmez. */
+  teklif_izi?: string;
   /** Müşterinin sayfayı ilk açtığı gün. */
   ilk_acilma?: string;
   /** Müşterinin onay günü. */

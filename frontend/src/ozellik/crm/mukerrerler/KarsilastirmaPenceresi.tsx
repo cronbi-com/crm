@@ -5,16 +5,27 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
+import { KodluMetin } from '../ortak/KodluMetin';
 import { ListePenceresi } from '../ortak/liste/ListePenceresi';
 import stiller from './mukerrer.module.css';
 import type { KayitCifti } from './sorgular';
+import type { KarsilastirmaVerisi } from './karsilastirmaModeli';
 import { useKarsilastirma, type KarsilastirmaModeli } from './useKarsilastirma';
 
-type Model = NonNullable<KarsilastirmaModeli['model']>;
+type Model = KarsilastirmaVerisi;
 type Kayit = Model['kalan'];
 
 /** Kalacak kaydın seçimi. Aynı adlı iki kaydı kodu ayırır. */
-function KalacakKayit({ model, sec }: { model: Model; sec: (kod: string) => void }) {
+export function KalacakKayit({
+  model,
+  sec,
+  sonucYaz = false,
+}: {
+  model: Model;
+  sec: (kod: string) => void;
+  /** Doğruysa her kaydın altında kalacağı ya da silineceği yazar. */
+  sonucYaz?: boolean;
+}) {
   const { t } = useTranslation();
   const baslik = useId();
   return (
@@ -32,7 +43,16 @@ function KalacakKayit({ model, sec }: { model: Model; sec: (kod: string) => void
       >
         {model.kayitlar.map((kayit) => (
           <Radio key={kayit.kod} value={kayit.kod} className={stiller.secenek}>
-            <span className={stiller.deger}>{`${kayit.ad}, ${kayit.kod}`}</span>
+            <span className={stiller.deger}>
+              <KodluMetin metin={`${kayit.ad}, ${kayit.kod}`} />
+            </span>
+            {sonucYaz ? (
+              <span className={stiller.ikincil}>
+                {kayit.kod === model.kalan.kod
+                  ? t('crm:benzer.buKalir')
+                  : t('crm:benzer.buSilinir')}
+              </span>
+            ) : null}
             {kayit.gun ? (
               <span className={stiller.ikincil}>
                 {t('crm:mukerrer.eklendi', { gun: kayit.gun })}
@@ -48,7 +68,8 @@ function KalacakKayit({ model, sec }: { model: Model; sec: (kod: string) => void
   );
 }
 
-function FarkliAlan({
+/** İki farklı değer yan yana. Kullanıcı kalacak değeri seçer. */
+export function FarkliAlan({
   alan,
   sec,
 }: {
@@ -72,10 +93,10 @@ function FarkliAlan({
         disabled={alan.kilitli}
         onChange={(olay) => sec(alan.kod, String(olay.target.value))}
       >
-        {alan.degerler.map(({ kod, deger }) => (
+        {alan.degerler.map(({ kod, deger, kaynak }) => (
           <Radio key={kod} value={kod} className={stiller.secenek}>
             <span className={stiller.deger}>{deger ?? t('crm:mukerrer.bosDeger')}</span>
-            <span className={stiller.ikincil}>{kod}</span>
+            <span className={stiller.ikincil}>{kaynak}</span>
           </Radio>
         ))}
       </Radio.Group>

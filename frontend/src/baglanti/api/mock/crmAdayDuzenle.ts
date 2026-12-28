@@ -69,6 +69,26 @@ export function degisenBenzerler(b: Baglam, a: AdayKaydi, alanlar: Alanlar) {
   return benzerKayitlar(b, degisen, a.kod);
 }
 
+/** Formdaki değerleri adaya yazar. Değişen temel alanların ve özel alanların adları döner. */
+export function formuAdayaYaz(a: AdayKaydi, alanlar: Alanlar) {
+  const degisenler = ALANLAR.filter((ad) => (metin(alanlar[ad]) ?? '') !== (a[ad] ?? ''));
+  const eski = a.ozel ?? {};
+  const ozel = ozelDegerleriOku('aday', alanlar, eski);
+  const degisenOzel = [...new Set([...Object.keys(ozel), ...Object.keys(eski)])].filter(
+    (ad) => ozel[ad] !== eski[ad],
+  );
+  a.ad = String(alanlar.ad);
+  a.kurum_adi = metin(alanlar.kurum_adi) ?? '';
+  a.telefon = metin(alanlar.telefon);
+  a.eposta = metin(alanlar.eposta);
+  a.kaynak = alanlar.kaynak as AdayKaydi['kaynak'];
+  a.ihtiyac = metin(alanlar.ihtiyac);
+  a.unvan = metin(alanlar.unvan);
+  Object.assign(a, bolgeOku(alanlar));
+  a.ozel = ozel;
+  return { degisenler, degisenOzel };
+}
+
 /** Adayı değiştirir. Hata varsa hata yanıtını, yoksa `null` döner. */
 export function adayDuzenle(b: Baglam, a: AdayKaydi, govde: Alanlar): OrnekYanit | null {
   if (govde.durum !== undefined || govde.sahip_kodu !== undefined) {
@@ -90,23 +110,12 @@ export function adayDuzenle(b: Baglam, a: AdayKaydi, govde: Alanlar): OrnekYanit
   if (govde.mukerrer_onayi !== true && degisenBenzerler(b, a, alanlar).length > 0) {
     return hata(409, 'mukerrer', 'Benzer bir kayıt var. Önce o kaydı inceleyin.');
   }
-  const degisenler = ALANLAR.filter((ad) => (metin(alanlar[ad]) ?? '') !== (a[ad] ?? ''));
-  const ozel = ozelDegerleriOku('aday', alanlar, a.ozel);
-  const ozelDegisti = JSON.stringify(sirali(ozel)) !== JSON.stringify(sirali(a.ozel ?? {}));
-  if (degisenler.length === 0 && !ozelDegisti) return null;
-  a.ad = String(alanlar.ad);
-  a.kurum_adi = metin(alanlar.kurum_adi) ?? '';
-  a.telefon = metin(alanlar.telefon);
-  a.eposta = metin(alanlar.eposta);
-  a.kaynak = alanlar.kaynak as AdayKaydi['kaynak'];
-  a.ihtiyac = metin(alanlar.ihtiyac);
-  a.unvan = metin(alanlar.unvan);
-  Object.assign(a, bolgeOku(alanlar));
-  a.ozel = ozel;
+  const { degisenler, degisenOzel } = formuAdayaYaz(a, alanlar);
+  if (degisenler.length === 0 && degisenOzel.length === 0) return null;
   a.surum = sonrakiSurum(a.surum);
   const adlar = [
     ...degisenler.map((ad) => ALAN_ADLARI[ad]),
-    ...(ozelDegisti ? ['ek alanlar'] : []),
+    ...(degisenOzel.length > 0 ? ['ek alanlar'] : []),
   ];
   denetimYaz(
     b,
@@ -116,6 +125,3 @@ export function adayDuzenle(b: Baglam, a: AdayKaydi, govde: Alanlar): OrnekYanit
   );
   return null;
 }
-
-const sirali = (deger: Alanlar) =>
-  Object.entries(deger).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));

@@ -302,6 +302,10 @@ paths:
     $ref: ./paths/crm.yaml#/mukerrer_karsilastirma
   /crm/birlestir:
     $ref: ./paths/crm.yaml#/birlestir
+  /crm/benzer/karsilastir:
+    $ref: ./paths/crm.yaml#/benzer_karsilastirma
+  /crm/benzer/birlestir:
+    $ref: ./paths/crm.yaml#/benzer_birlestirme
   /crm/rapor:
     $ref: ./paths/crm.yaml#/rapor
   /crm/rapor/temsilciler:
@@ -314,6 +318,8 @@ paths:
     $ref: ./paths/crm.yaml#/urun
   /crm/teklifler:
     $ref: ./paths/crm.yaml#/teklifler
+  /crm/teklif-baslangiclari:
+    $ref: ./paths/crm.yaml#/teklif_baslangiclari
   /crm/teklifler/onizle:
     $ref: ./paths/crm.yaml#/teklif_onizle
   /crm/teklifler/{kod}:
@@ -1181,6 +1187,12 @@ components:
       $ref: ./schemas/crm.yaml#/CrmKarsilastirmaAlani
     CrmBirlestirmeIstegi:
       $ref: ./schemas/crm.yaml#/CrmBirlestirmeIstegi
+    CrmBenzerKarsilastirmaIstegi:
+      $ref: ./schemas/crm.yaml#/CrmBenzerKarsilastirmaIstegi
+    CrmBenzerKarsilastirma:
+      $ref: ./schemas/crm.yaml#/CrmBenzerKarsilastirma
+    CrmBenzerBirlestirmeIstegi:
+      $ref: ./schemas/crm.yaml#/CrmBenzerBirlestirmeIstegi
     CrmBirlestirmeSonucu:
       $ref: ./schemas/crm.yaml#/CrmBirlestirmeSonucu
     CrmSurum:
@@ -1251,12 +1263,18 @@ components:
       $ref: ./schemas/crm.yaml#/CrmTeklifDurumu
     CrmTeklifKalemi:
       $ref: ./schemas/crm.yaml#/CrmTeklifKalemi
+    CrmTeklifSunumu:
+      $ref: ./schemas/crm.yaml#/CrmTeklifSunumu
     CrmTeklifOnizleme:
       $ref: ./schemas/crm.yaml#/CrmTeklifOnizleme
     CrmTeklif:
       $ref: ./schemas/crm.yaml#/CrmTeklif
     CrmTeklifListesi:
       $ref: ./schemas/crm.yaml#/CrmTeklifListesi
+    CrmTeklifBaslangiclari:
+      $ref: ./schemas/crm.yaml#/CrmTeklifBaslangiclari
+    CrmTeklifBaslangici:
+      $ref: ./schemas/crm.yaml#/CrmTeklifBaslangici
     CrmTeklifIstegi:
       $ref: ./schemas/crm.yaml#/CrmTeklifIstegi
     CrmTeklifGuncelleme:
@@ -1451,6 +1469,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmTeklifBaglantisi
     CrmAcikTeklif:
       $ref: ./schemas/crm.yaml#/CrmAcikTeklif
+    CrmAcikTeklifPaketi:
+      $ref: ./schemas/crm.yaml#/CrmAcikTeklifPaketi
     CrmAcikTeklifOnayi:
       $ref: ./schemas/crm.yaml#/CrmAcikTeklifOnayi
     CrmTeklifOnayIstegi:

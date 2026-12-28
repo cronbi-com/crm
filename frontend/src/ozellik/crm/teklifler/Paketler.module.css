@@ -1,0 +1,102 @@
+/* Seçenekli teklifin paketleri. Dar ekranda alt alta, geniş ekranda yan yana durur. Ayrımı yüzey tonu yapar. */
+.liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--sp-bosluk-b3);
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paket {
+  min-inline-size: 0;
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+.ic {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.ad {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.fiyat {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Radyonun kendisi değil, bütün paket yüzeyi dokunma alanıdır. */
+.secenek {
+  align-items: flex-start;
+  min-block-size: var(--sp-dokunma-alani);
+  margin: 0;
+}
+
+/* Radyo paketin adıyla aynı hizada durur. Uzun pakette ortaya kaymaz. */
+.secenek > span:first-child {
+  align-self: flex-start;
+  margin-block-start: var(--sp-bosluk-b1);
+}
+
+/* Onay bölümünün öne çıkan cümlesi: tutar ya da onay sorusu. */
+.vurgu {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik2);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: break-word;
+}
+
+/* Teklifin koşulları onay düğmesinden önce, gövde boyutunda okunur. */
+.kosullar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0 0 0 var(--sp-bosluk-b5);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+.fiyatlar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Eski teklifin listedeki adı. Dar ekranda kesilmez, kelime arasından bölünür. */
+.eskiTeklif {
+  display: block;
+  white-space: normal;
+}
+
+/* Yalnız kâğıtta görünen cümle. */
+.yalnizYazdir {
+  display: none;
+}
+
+@media print {
+  .yalnizYazdir {
+    display: block;
+  }
+}

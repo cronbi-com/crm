@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import frappe
 
-from sales_partner_core.crm import ekler, mukerrer
+from sales_partner_core.crm import ekler, kurulum, mukerrer
 from sales_partner_core.crm.test_ayar_yalitimi import AyarYalitimTesti
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP
 from sales_partner_core.crm.yetki import crm_baglami
@@ -123,6 +123,23 @@ class TestKarsilastirma(BirlestirmeTesti):
         self.ekle(ORTAK, "crm/notlar", {"kayit_turu": "aday", "kayit_kodu": self.yeni["kod"], "metin": "Not."})
         baglilar = {x["ad"]: x["sayi"] for x in self.karsilastir()["kayitlar"][1]["baglilar"]}
         self.assertEqual(baglilar["not"], 1)
+
+    def test_helpdesk_kurulu_degilse_karsilastirma_ve_birlestirme_calisir(self):
+        """Helpdesk olmayan sitede `HD Ticket` tablosu yoktur. Frappe olmayan tablonun sütununu sorunca hata verir."""
+        asil_sutun, asil_tablo = frappe.db.has_column, kurulum.tablo_var
+
+        def sutun_var(tablo, sutun):
+            if tablo == "HD Ticket":
+                raise frappe.db.TableMissingError("DocType", tablo)
+            return asil_sutun(tablo, sutun)
+
+        with (
+            patch.object(frappe.db, "has_column", side_effect=sutun_var),
+            patch.object(kurulum, "tablo_var", side_effect=lambda tablo: tablo != "HD Ticket" and asil_tablo(tablo)),
+        ):
+            yanit = self.karsilastir()
+            self.assertNotIn("talep", [x["ad"] for k in yanit["kayitlar"] for x in k["baglilar"]])
+            self.assertEqual(self.birlestir()["aday"]["kod"], self.eski["kod"])
 
     def test_yetkisiz_kullanici_yabanci_kayit_ve_gecersiz_istek(self):
         baskasi = self.aday(SAHIP, sahip_kodu=LIDER_KODU, ad="Onur Ege", kurum_adi="Ege Kuruyemiş")
@@ -274,6 +291,15 @@ class TestAdayBirlestirme(BirlestirmeTesti):
         durum, sonuc = self.istek(SAHIP, "POST", BIRLESTIR, self.govde(kaynak=baskasi, alanlar={"sorumlu": baskasi["kod"]}))
         self.assertEqual(durum, 200, sonuc)
         self.assertEqual(frappe.db.get_value("CRM Lead", {"sp_kod": self.eski["kod"]}, "lead_owner"), sahip)
+
+    def test_yonetim_ayni_temsilcinin_iki_adayini_birlestirir(self):
+        """Temsilci iki adayı da kendisi eklemiştir. Atama satırları onundur ve yönetim bu satırları silemez."""
+        atama = {"reference_type": "CRM Lead", "allocated_to": ORTAK, "status": "Open"}
+        adlar = [self.ad(a["kod"]) for a in (self.eski, self.yeni)]
+        self.assertEqual([frappe.db.count("ToDo", {**atama, "reference_name": ad}) for ad in adlar], [1, 1])
+        self.birlestir(SAHIP)
+        self.assertEqual([frappe.db.count("ToDo", {**atama, "reference_name": ad}) for ad in adlar], [1, 0])
+        self.assertEqual(frappe.parse_json(frappe.db.get_value("CRM Lead", adlar[0], "_assign")), [ORTAK])
 
     def test_ortak_sorumluyu_secemez(self):
         self.assertTrue(self.alan(self.karsilastir(), "sorumlu")["yalniz_kalan"])

@@ -1371,6 +1371,83 @@ birlestir:
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
       '409':
         $ref: ../openapi.yaml#/components/responses/Cakisma
+benzer_karsilastirma:
+  post:
+    operationId: crmBenzerKarsilastir
+    tags:
+      - crm
+    summary: Formu benzer kayıtla yan yana verir.
+    description: >-
+      Formda yazılan bilgileri, uyarıda çıkan benzer kayıtla karşılaştırır. Hiçbir şey yazmaz. İlk
+      kayıt benzer kayıttır. Yeni kayıt formunda ikinci kaydın kodu `form` olur.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmBenzerKarsilastirmaIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBenzerKarsilastirma
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+benzer_birlestirme:
+  post:
+    operationId: crmBenzerBirlestir
+    tags:
+      - crm
+    summary: Formu benzer kayıtla birleştirir.
+    description: >-
+      Yeni kayıt formunda yazılan bilgiler benzer kayda geçer ve ikinci kayıt açılmaz. Düzenleme
+      formunda önce form adaya yazılır, sonra iki aday tek kayda iner. Biri hata verirse ikisi de
+      yazılmaz. Birleşemeyen kayıtta yanıt 409 `birlesmez` olur. İşlem geri alınmaz.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmBenzerBirlestirmeIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBirlestirmeSonucu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 rapor:
   get:
     operationId: crmRaporGetir
@@ -1606,6 +1683,41 @@ teklifler:
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
       '409':
         $ref: ../openapi.yaml#/components/responses/Cakisma
+teklif_baslangiclari:
+  get:
+    operationId: crmTeklifBaslangiclariGetir
+    tags:
+      - crm
+    summary: Yeni teklife başlangıç olabilecek teklifleri getirir.
+    description: >-
+      Kullanıcının görebildiği son 20 teklifi döner. Arama teklifin numarasında, müşterinin adında ve
+      fırsatın adında yapılır. Uç hafiftir. Web bağlantısını, geçmişi ve e-posta sonucunu taşımaz.
+    parameters:
+      - name: ara
+        in: query
+        required: false
+        description: Aranan metin. Boşsa en yeni teklifler gelir.
+        schema:
+          type: string
+          maxLength: 100
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmTeklifBaslangiclari
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 teklif_onizle:
   post:
     operationId: crmTeklifOnizle
@@ -1814,8 +1926,9 @@ teklif_firsata_isle:
       - crm
     summary: Kabul edilen teklifi fırsata işler.
     description: >-
-      Fırsatın tutarını teklifin KDV hariç lira tutarı yapar ve fırsatı “Kazanıldı” aşamasına taşır. İki
-      değer tek işlemde yazılır. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu
+      Fırsatın tutarını yazar ve fırsatı “Kazanıldı” aşamasına taşır. Tutar gönderilmezse teklifin KDV
+      hariç lira tutarı yazılır. Hakediş fırsatın tutarından hesaplanır. İki değer tek işlemde yazılır.
+      Tutar geçersizse sunucu 400 döner. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu
       409 döner.
     security:
       - frappeOturumu: []
@@ -2138,8 +2251,9 @@ teklif_pdf:
       - crm
     summary: Teklifin PDF belgesini getirir.
     description: >-
-      Sunucu teklifi resmî teklif biçiminde PDF olarak hazırlar. Örnek sunucu PDF üretmez ve 501
-      döner.
+      Sunucu teklifi resmî teklif biçiminde PDF olarak hazırlar. Fiyatı yazılmamış paket varsa sunucu
+      409 döner. Müşterinin web sayfasında onayladığı teklifte PDF, onaylanan belgedir. Örnek sunucu
+      PDF üretmez ve 501 döner.
     parameters:
       - name: kod
         in: path
@@ -2164,6 +2278,8 @@ teklif_pdf:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
       '501':
         description: Sunucu PDF üretemiyor.
         content:
@@ -4984,6 +5100,7 @@ teklif_baglantisi_acik:
     description: >-
       Oturum istemez. Belirteç bilinmiyorsa, bağlantının süresi dolduysa ya da bağlantı iptal
       edildiyse 404 döner. Üç durumda da aynı yanıt döner. Böylece belirtecin varlığı sızmaz.
+      Teklifte tutarı 0 olan paket varsa ya da saklanan belge teklifle uyuşmuyorsa 409 döner.
       Sunucu yanıta `Cache-Control: no-store`, `Referrer-Policy: no-referrer` ve `X-Robots-Tag:
       noindex` başlıklarını ekler. Sunucu bu ucu istek sınırıyla korur. Bu uç 401 ve 403
       dönmez. İki yanıt yalnız ortak sözleşme kuralı için tanımlıdır.
@@ -5014,6 +5131,8 @@ teklif_baglantisi_acik:
         $ref: ../openapi.yaml#/components/responses/Yasak
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 teklif_baglantisi_onay:
   post:
     operationId: crmAcikTeklifOnayla
@@ -5022,7 +5141,7 @@ teklif_baglantisi_onay:
     summary: Müşterinin teklif onayını yazar.
     description: >-
       Oturum istemez. Teklifi bir kez kabul edildi yapar ve sorumluya bildirir. Aynı istek yeniden
-      gelirse aynı yanıt döner. Belge o arada değiştiyse ya da teklif kapandıysa sunucu 409 döner.
+      gelirse aynı yanıt döner. Seçenekli teklifte paket seçimi zorunludur. Belge o arada değiştiyse ya da teklif kapandıysa sunucu 409 döner.
       Geçersiz bağlantı 404 alır. CRM ekibinden biri müşterinin yerine onaylayamaz ve 403 alır. Uç,
       okuma ucuyla aynı istek sınırına girer.
     security: []

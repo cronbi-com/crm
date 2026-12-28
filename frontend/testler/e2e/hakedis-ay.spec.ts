@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hareketBitsin } from '../hareketYardimci';
 import { GENISLIKLER } from '../genislikler';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
 
@@ -30,6 +31,7 @@ const AGIR_ETKILER = new Set(['serious', 'critical']);
 type AxeSayfasi = ConstructorParameters<typeof AxeBuilder>[0]['page'];
 
 async function axeDenetle(page: Page) {
+  await hareketBitsin(page);
   const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
     .withTags(ETIKETLER)
     .analyze();
