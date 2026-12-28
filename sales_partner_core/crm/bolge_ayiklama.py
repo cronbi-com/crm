@@ -82,6 +82,7 @@ def istem_yaz(parca: list[dict]) -> str:
         "Her kayıt için il, ilçe ve iş merkezini yalnız kaydın kendi metninden ayıkla.\n"
         "Metinde yazmayan bilgiyi tahmin etme, null yaz. Cadde, sokak ve mahalle adını il ya da ilçe sayma.\n"
         f"Bilinen iş merkezleri: {adlar}. Listede olmayan bir iş merkezi metinde açıkça yazıyorsa onu da yaz.\n"
+        "Araç kullanma, komut çalıştırma, dosya okuma. Yanıtı doğrudan yaz.\n"
         "Yalnız JSON listesi döndür. Her girdi için bir öğe olsun: "
         '{"no": sayı, "il": metin ya da null, "ilce": metin ya da null, "is_merkezi": metin ya da null}\n\n'
         + json.dumps(satirlar, ensure_ascii=False)
