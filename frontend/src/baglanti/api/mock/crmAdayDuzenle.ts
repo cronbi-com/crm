@@ -19,6 +19,7 @@ import {
   sonrakiSurum,
   SURUM_ESKI,
 } from './crm';
+import { bolgeOku } from './crmBolge';
 import { ILETISIM_EKSIK } from './crmSema';
 import type { AdayKaydi } from './crmVeri';
 import type { Sema } from './tipler';
@@ -38,6 +39,8 @@ const ALAN_ADLARI = {
   ihtiyac: 'ihtiyaç',
   unvan: 'görev',
   sehir: 'şehir',
+  ilce: 'ilçe',
+  is_merkezi: 'iş merkezi',
 } as const;
 const ALANLAR = Object.keys(ALAN_ADLARI) as (keyof typeof ALAN_ADLARI)[];
 
@@ -98,7 +101,7 @@ export function adayDuzenle(b: Baglam, a: AdayKaydi, govde: Alanlar): OrnekYanit
   a.kaynak = alanlar.kaynak as AdayKaydi['kaynak'];
   a.ihtiyac = metin(alanlar.ihtiyac);
   a.unvan = metin(alanlar.unvan);
-  a.sehir = metin(alanlar.sehir);
+  Object.assign(a, bolgeOku(alanlar));
   a.ozel = ozel;
   a.surum = sonrakiSurum(a.surum);
   const adlar = [

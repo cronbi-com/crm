@@ -166,6 +166,15 @@ describe('ListeDuzeni', () => {
     expect(screen.getByRole('button', { name: 'Sırala' })).toBeInTheDocument();
   });
 
+  it('önemli araç ayar bölümüne inerse sayısı “Ayarlayın” düğmesinde yazar', () => {
+    const is = { etiket: 'x', simge: null, sayi: 0, sayiEtiketi: '', tikla: vi.fn() };
+    const bolge = { ...is, kod: 'b', satirda: true, sayi: 2, sayiEtiketi: 'Bölge, 2 seçim etkin' };
+    ciz(320, { suzgec: suzgec({ aramaYap: undefined }), isler: [{ ...is, kod: 'f' }, bolge] });
+    expect(
+      screen.getByRole('button', { name: 'Listeyi ayarlayın. Bölge, 2 seçim etkin' }),
+    ).toHaveTextContent('2');
+  });
+
   it('araması olmayan listede ilk seçim telefonda da araç satırındadır', () => {
     ciz(320, { suzgec: suzgec({ aramaYap: undefined }), gorunum: null });
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();

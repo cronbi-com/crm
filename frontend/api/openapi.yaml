@@ -226,6 +226,8 @@ paths:
     $ref: ./paths/taslaklar.yaml#/taslak
   /taslaklar/{kimlik}/reddet:
     $ref: ./paths/taslaklar.yaml#/taslak_reddet
+  /crm/bolgeler:
+    $ref: ./paths/crm.yaml#/bolgeler
   /crm/liste-alanlari:
     $ref: ./paths/crm.yaml#/liste_alanlari
   /crm/liste-ozeti:
@@ -1029,6 +1031,10 @@ components:
       $ref: ./schemas/crm.yaml#/CrmIsZamani
     CrmListeAdi:
       $ref: ./schemas/crm.yaml#/CrmListeAdi
+    CrmListeSecenegi:
+      $ref: ./schemas/crm.yaml#/CrmListeSecenegi
+    CrmBolgeler:
+      $ref: ./schemas/crm.yaml#/CrmBolgeler
     CrmListeAlani:
       $ref: ./schemas/crm.yaml#/CrmListeAlani
     CrmListeAlanlari:

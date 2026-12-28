@@ -1,5 +1,5 @@
 /**
- * Formla yeni kişi ve yeni kurum ekleme, bir de yeni kaydın benzerlerini arama.
+ * Formla yeni kişi ve yeni kurum ekleme, form önerileri ve yeni kaydın benzerlerini arama.
  * Kurallar backend'deki `crm/kayit_ekleme.py` ile aynıdır.
  * Kaydı açan işlevleri dosyadan içe aktarma da kullanır.
  */
@@ -22,6 +22,7 @@ import {
   yazanBaglami,
 } from './crm';
 import { degisenBenzerler } from './crmAdayDuzenle';
+import { BOLGELER, bolgeOku } from './crmBolge';
 import type { KisiKaydi, KurumKaydi } from './crmVeri';
 import type { Sema } from './tipler';
 import { API, baglamAl, gorebilir, HATALAR, hata, yanit, type Baglam } from './yardimci';
@@ -55,6 +56,7 @@ export function kurumOlustur(b: Baglam, alanlar: Alanlar, sahip: string): KurumK
     kod: sonrakiKod('KRM', kodlar),
     ad: String(alanlar.ad),
     sektor: metin(alanlar.sektor) ?? 'Belirtilmedi',
+    ...bolgeOku(alanlar),
     sehir: metin(alanlar.sehir) ?? 'Belirtilmedi',
     sahip_kodu: sahip,
     ozel: ozelDegerleriOku('kurum', alanlar),
@@ -118,6 +120,11 @@ async function hazirla(tur: 'kisi' | 'kurum', istek: Request) {
 }
 
 export const crmKayitEklemeIsleyicileri: HttpHandler[] = [
+  http.get(`${API}/crm/bolgeler`, () => {
+    const b = baglamAl();
+    return b instanceof HttpResponse ? b : yanit(BOLGELER);
+  }),
+
   http.post(`${API}/crm/kisiler`, async ({ request }) => {
     const istek = await hazirla('kisi', request);
     if (istek instanceof HttpResponse) return istek;

@@ -2,7 +2,15 @@ import { Input } from 'antd';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
-import { jsonSemaMi, secenekEtiketi, SemaForm, type JsonSema } from '@/katalog/semaForm';
+import {
+  jsonSemaMi,
+  OneriKutusu,
+  onerilenAdlar,
+  secenekEtiketi,
+  SemaForm,
+  type JsonSema,
+} from '@/katalog/semaForm';
+import { useFormOnerileri } from '../ortak/useFormOnerileri';
 import { useFormSemasiSorgusu } from '../sorgular';
 import { yazi } from './kartlar';
 import { Alan } from './KisiAlanlari';
@@ -17,6 +25,8 @@ const TEMEL = new Set([
   'eposta',
   'unvan',
   'sehir',
+  'ilce',
+  'is_merkezi',
   'kaynak',
   'sahip_kodu',
   'ihtiyac',
@@ -71,7 +81,7 @@ function OzelForm({
 }
 
 /**
- * Bütün kişilerin ortak alanları bir kez sorulur: şehir, kaynak, satış temsilcisi ve şirketin
+ * Bütün kişilerin ortak alanları bir kez sorulur: bölge, kaynak, satış temsilcisi ve şirketin
  * kendi alanları. `acik` yanlışsa yalnız boş kalamayan alanlar görünür.
  */
 export function useOrtakAlanlar({
@@ -102,6 +112,34 @@ export function useOrtakAlanlar({
   if (eksik && !temsilciSorulur) setTemsilciSorulur(true);
   const yaz = (ad: string, deger: unknown) =>
     model.degistir({ kart: { ...model.guncel().kart, [ad]: deger } });
+
+  // Öneriler aday formundakiyle aynıdır. İnternet yoksa öneri çıkmaz, kişi yine yazar.
+  const oneriler = useFormOnerileri(sema);
+  const bolgeAlani = (ad: 'sehir' | 'ilce' | 'is_merkezi', etiket: string, enUzun: number) => (
+    <Alan kimlik={kimlik} ad={ad} etiket={etiket} deger={yazi(kart[ad])}>
+      {({ id, className, value, status, ...alan }) => (
+        <OneriKutusu
+          id={id}
+          className={className}
+          value={value}
+          status={status}
+          baslik={etiket}
+          adlar={onerilenAdlar(oneriler[ad], value, kart.sehir)}
+          onChange={(deger) => yaz(ad, deger)}
+        >
+          <Input
+            {...alan}
+            autoComplete="off"
+            autoCapitalize="words"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint={ad === 'is_merkezi' ? 'done' : 'next'}
+            maxLength={enUzun}
+          />
+        </OneriKutusu>
+      )}
+    </Alan>
+  );
 
   // Zorunlu ve isteğe bağlı özel alanlar tek formda durur. Sayfada tek özel form olur.
   const gorunenOzel: JsonSema | null =
@@ -143,25 +181,9 @@ export function useOrtakAlanlar({
     temsilci: temsilciSorulur ? temsilciAlani : null,
     diger: acik ? (
       <>
-        <Alan
-          kimlik={kimlik}
-          ad="sehir"
-          etiket={t('saha:kart.sehir')}
-          deger={typeof kart.sehir === 'string' ? kart.sehir : ''}
-        >
-          {(alan) => (
-            <Input
-              {...alan}
-              autoComplete="off"
-              autoCapitalize="words"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="done"
-              maxLength={60}
-              onChange={(olay) => yaz('sehir', olay.target.value)}
-            />
-          )}
-        </Alan>
+        {bolgeAlani('sehir', t('saha:kart.sehir'), 60)}
+        {bolgeAlani('ilce', t('saha:kart.ilce'), 60)}
+        {bolgeAlani('is_merkezi', t('saha:kart.isMerkezi'), 80)}
         <MarkaliSecim
           etiket={t('saha:kart.kaynak')}
           className={stiller.alan}

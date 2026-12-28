@@ -1,3 +1,28 @@
+bolgeler:
+  get:
+    operationId: crmBolgeleriGetir
+    tags:
+      - crm
+    summary: İl, ilçe ve iş merkezi listesini getirir.
+    description: >-
+      Aday ve kurum formlarının önerileri buradan gelir. Liste sabittir, uzun süre önbellekte kalabilir.
+      Kullanıcı listede olmayan yeri de yazabilir.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBolgeler
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
 liste_alanlari:
   get:
     operationId: crmListeAlanlariniGetir

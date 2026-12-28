@@ -54,6 +54,9 @@ export type FirsatKaydi = Pick<
 export type KisiKaydi = Omit<
   Sema<'CrmKisi'>,
   | 'kurum_adi'
+  | 'sehir'
+  | 'ilce'
+  | 'is_merkezi'
   | 'sahip_adi'
   | 'acik_firsat_sayisi'
   | 'surum'
@@ -66,7 +69,10 @@ export type KisiKaydi = Omit<
   surum?: string;
   ozel?: OzelDegerler;
 };
-export type KurumKaydi = Pick<Sema<'CrmKurum'>, 'kod' | 'ad' | 'sektor' | 'sehir'> & {
+export type KurumKaydi = Pick<
+  Sema<'CrmKurum'>,
+  'kod' | 'ad' | 'sektor' | 'sehir' | 'ilce' | 'is_merkezi'
+> & {
   sahip_kodu: string;
   /** Bu kurumun bağlı olduğu üst kurum. */
   ust_kurum_kodu?: string | null;
@@ -186,6 +192,16 @@ const ADAY_OZEL_DEGERLERI: Record<number, Record<string, string | number>> = {
   3: { calisan_sayisi: 30 },
 };
 
+const ISTOC = { sehir: 'İstanbul', ilce: 'Bağcılar', is_merkezi: 'İSTOÇ' };
+const OSTIM = { sehir: 'Ankara', ilce: 'Yenimahalle', is_merkezi: 'OSTİM' };
+const ADAY_BOLGELERI: Record<number, Pick<AdayKaydi, 'sehir' | 'ilce' | 'is_merkezi'>> = {
+  1: ISTOC,
+  2: ISTOC,
+  4: OSTIM,
+  5: ISTOC,
+  8: { sehir: 'İstanbul', ilce: 'Şişli', is_merkezi: 'PERPA' },
+};
+
 function aday(
   no: number,
   ad: string,
@@ -211,6 +227,7 @@ function aday(
     son_temas_tarihi,
     ihtiyac: ADAY_IHTIYACLARI[no] ?? null,
     ozel: ADAY_OZEL_DEGERLERI[no] ?? {},
+    ...ADAY_BOLGELERI[no],
     surum: '1',
   };
 }
@@ -254,7 +271,7 @@ export const KURUMLAR: readonly KurumKaydi[] = [
     kod: 'KRM-0002',
     ad: 'Demirtaş Lojistik',
     sektor: 'Lojistik',
-    sehir: 'İstanbul',
+    ...ISTOC,
     sahip_kodu: A,
   },
   { kod: 'KRM-0003', ad: 'Yıldız Tekstil', sektor: 'Tekstil', sehir: 'Denizli', sahip_kodu: A },
@@ -264,13 +281,13 @@ export const KURUMLAR: readonly KurumKaydi[] = [
     kod: 'KRM-0006',
     ad: 'Kardelen Kırtasiye',
     sektor: 'Kırtasiye',
-    sehir: 'Ankara',
+    ...OSTIM,
     sahip_kodu: B,
   },
   { kod: 'KRM-0007', ad: 'Bozkurt Yapı', sektor: 'İnşaat', sehir: 'Konya', sahip_kodu: C },
   // Mükerrer örneği: aynı kurum iki adla kaydedilmiş.
   { kod: 'KRM-0009', ad: 'Ege Ambalaj A.Ş.', sektor: 'Ambalaj', sehir: 'Manisa', sahip_kodu: B },
-  { kod: 'KRM-0008', ad: 'Deniz Kozmetik', sektor: 'Kozmetik', sehir: 'İstanbul', sahip_kodu: C },
+  { kod: 'KRM-0008', ad: 'Deniz Kozmetik', sektor: 'Kozmetik', ...ISTOC, sahip_kodu: C },
 ];
 
 function kisi(

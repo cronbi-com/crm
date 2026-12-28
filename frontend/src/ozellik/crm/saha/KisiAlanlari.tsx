@@ -102,6 +102,12 @@ export function Alan({
 export function sonrakiAlan(olay: KeyboardEvent<HTMLFormElement>) {
   if (olay.key !== 'Enter' || olay.nativeEvent.isComposing) return;
   if (!(olay.target instanceof HTMLInputElement)) return;
+  // Okla seçilen öneri Enter ile yazılır. Kişi aynı alanda kalır, form gönderilmez.
+  const etkinOneri = olay.target.getAttribute('aria-activedescendant');
+  if (olay.target.getAttribute('aria-expanded') === 'true' && /_\d+$/.test(etkinOneri ?? '')) {
+    olay.preventDefault();
+    return;
+  }
   const alanlar = [...olay.currentTarget.querySelectorAll<HTMLInputElement>('input[data-sirali]')];
   const sira = alanlar.indexOf(olay.target);
   const sonraki = alanlar[sira + 1];

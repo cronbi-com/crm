@@ -226,7 +226,14 @@ describe('CRM örnek API: kurumun düzenleme formu ve özel alanları', () => {
     ornekRolSec('ortak');
     const s = await sema('kurum-duzenle');
     expect(s.required).toEqual(['ad', 'sektor', 'sehir']);
-    expect(Object.keys(s.properties)).toEqual(['ad', 'sektor', 'sehir', 'vergi_dairesi']);
+    expect(Object.keys(s.properties)).toEqual([
+      'ad',
+      'sektor',
+      'sehir',
+      'ilce',
+      'is_merkezi',
+      'vergi_dairesi',
+    ]);
     expect(s.properties.ad).toMatchObject({ title: 'Kurumun adı', maxLength: 120 });
     expect((await kurum('KRM-0001'))?.form_degerleri).toEqual(KURUM);
   });
@@ -248,9 +255,9 @@ describe('CRM örnek API: kurumun düzenleme formu ve özel alanları', () => {
     });
     expect(yanit.data?.kurum.surum).not.toBe(ilk?.surum);
     const satirlar = await csv('kurum');
-    expect(satirlar[0]).toBe('Kod;Ad;Sektör;Şehir;Vergi dairesi');
+    expect(satirlar[0]).toBe('Kod;Ad;Sektör;Şehir;İlçe;İş merkezi;Vergi dairesi');
     expect(satirlar.find((s) => s.startsWith('KRM-0001;'))).toBe(
-      'KRM-0001;Akın Mobilya;Mobilya;İzmir;Nilüfer',
+      'KRM-0001;Akın Mobilya;Mobilya;İzmir;;;Nilüfer',
     );
   });
 

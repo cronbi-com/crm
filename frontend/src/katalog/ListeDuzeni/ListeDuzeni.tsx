@@ -86,6 +86,11 @@ export interface ListeIsi {
   sayiEtiketi: string;
   /** Verilirse düğme pencere açmaz, bir kipi açar ve kapatır. */
   basili?: boolean;
+  /**
+   * Doğruysa araç telefonda da araç satırında durur. Görünüm seçimi de satırdaysa yer kalmaz,
+   * araç ayar bölümüne iner. Geniş ekranda adı öteki araçlardan sonra kısalır.
+   */
+  satirda?: boolean;
   tikla: () => void;
 }
 
@@ -124,7 +129,7 @@ export interface ListeDuzeniOzellikleri {
   gorunum?: ListeGorunumSecimi | null;
   /**
    * Pencere açan araçlar, önem sırasıyla. Geniş ekranda hepsi araç satırındadır.
-   * Telefonda ilk araç satırda, ötekiler ayar bölümünde durur.
+   * Telefonda ilk araç ve `satirda` olanlar satırda, ötekiler ayar bölümünde durur.
    */
   isler?: readonly ListeIsi[];
   /** Araç satırının altındaki çubuk. Hangi filtrenin etkin olduğunu söyler. */
@@ -293,9 +298,9 @@ export function ListeDuzeni({
       id={is.kimlik}
       className={[
         simge && stiller.simge,
-        daralan && stiller.daralan,
+        daralan && (is.satirda ? stiller.gecDaralan : stiller.daralan),
         // Çok süzgeçli satırda yer kalmaz. Düğme geniş ekranda da simgeye iner.
-        daralan && secimler.length > 2 && stiller.hepDar,
+        daralan && !is.satirda && secimler.length > 2 && stiller.hepDar,
         is.sayi > 0 && stiller.sayili,
       ]
         .filter(Boolean)
@@ -325,8 +330,14 @@ export function ListeDuzeni({
       ) : null}
     </IkincilDugme>
   );
-  const satirIsleri = masaustu ? isler : isler.slice(0, 1);
-  const bolumIsleri = masaustu ? [] : isler.slice(1);
+  const satirda = (is: ListeIsi, sira: number) =>
+    masaustu || sira === 0 || (is.satirda === true && !gorunumSatirda);
+  const satirIsleri = isler.filter(satirda);
+  const bolumIsleri = isler.filter((is, sira) => !satirda(is, sira));
+  const onemliArac = isler.some((is) => is.satirda);
+  // Önemli araç bölüme indiyse sayısı "Ayarlayın" düğmesinde yazar. Etkin seçim gizli kalmaz.
+  const gizliSayilar = bolumIsleri.filter((is) => is.satirda && is.sayi > 0);
+  const gizliSayi = gizliSayilar.reduce((toplam, is) => toplam + is.sayi, 0);
 
   const Dugme = anaEylem?.ikincil ? IkincilDugme : AnaDugme;
   const aracVar = Boolean(
@@ -397,7 +408,11 @@ export function ListeDuzeni({
       {bilgi}
       {aracVar ? (
         <div className={stiller.araclar} data-parca="liste-araclari" data-suzgec-secimleri>
-          <div className={stiller.satir} data-bicim={aracBicimi}>
+          <div
+            className={stiller.satir}
+            data-bicim={aracBicimi}
+            data-dolu={onemliArac && satirSecimleri.length > 0 ? '' : undefined}
+          >
             {onSecim ? <div className={stiller.onSecim}>{onSecim}</div> : null}
             {aramaBolumde ? null : aramaAlani}
             {satirSecimleri.map((secim) => secimKutusu(secim, true))}
@@ -420,15 +435,23 @@ export function ListeDuzeni({
             ) : null}
             {ayarVar ? (
               <IkincilDugme
-                className={stiller.simge}
+                className={gizliSayi > 0 ? `${stiller.simge} ${stiller.sayili}` : stiller.simge}
                 icon={<SlidersHorizontalIcon aria-hidden size="1.25em" />}
-                aria-label={t('katalog:listeDuzeni.ayarla')}
+                aria-label={[
+                  t('katalog:listeDuzeni.ayarla'),
+                  ...gizliSayilar.map((is) => is.sayiEtiketi),
+                ].join('. ')}
                 title={t('katalog:listeDuzeni.ayarla')}
                 aria-expanded={bolumAcik}
                 aria-controls={bolumKimligi}
                 onClick={() => bolumuDegistir('ayar')}
               >
                 {kisaAd(t('katalog:listeDuzeni.ayarla'))}
+                {gizliSayi > 0 ? (
+                  <span className={stiller.sayac} aria-hidden="true">
+                    {gizliSayi}
+                  </span>
+                ) : null}
               </IkincilDugme>
             ) : null}
             {kisaEylem ? (

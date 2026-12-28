@@ -43,14 +43,19 @@ const KISI = {
     'telefon|telefon no|telefon numarasi|tel|tel no|cep|cep tel|cep telefonu|cep no|gsm|gsm no|mobil|phone|mobile',
   eposta: 'e posta|eposta|e posta adresi|eposta adresi|mail|e mail|email|mail adresi',
 };
+const BOLGE = {
+  sehir: 'sehir|sehri|il|city',
+  ilce: 'ilce|ilcesi|district',
+  is_merkezi: 'is merkezi|is merkezi adi|ticaret merkezi|sanayi sitesi|carsi',
+};
 /** Başlığın yaygın yazımları. Yazımlar `sadeBaslik` ile sadeleşmiş hâldedir. */
 const YAYGIN_BASLIKLAR: Record<Liste, Record<string, string>> = {
-  aday: KISI,
+  aday: { ...KISI, ...BOLGE },
   kisi: { ...KISI, unvan: 'unvan|gorev|gorevi|pozisyon|title' },
   kurum: {
     ad: `ad|adi|${KURUM}`,
     sektor: 'sektor|sektoru|faaliyet alani|is kolu|industry',
-    sehir: 'sehir|sehri|il|city',
+    ...BOLGE,
   },
 };
 const HARFLER: Record<string, string> = {

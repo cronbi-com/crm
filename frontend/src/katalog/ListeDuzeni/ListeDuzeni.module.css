@@ -260,6 +260,68 @@
   }
 }
 
+/* Önemli araç adını daha uzun süre yazar. Yalnız 50 rem altında simgeye iner. */
+@container (max-width: 50rem) {
+  .gecDaralan.gecDaralan {
+    position: relative;
+    flex: none;
+    inline-size: var(--sp-dokunma-alani);
+    padding: 0;
+    font-size: var(--sp-yazi-buyuk);
+  }
+
+  .gecDaralan .yazi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/*
+ * Satırda süzgeç kutusu ve önemli araç birlikteyse yer erken biter. Önce öteki araçlar,
+ * sonra önemli araç simgeye iner. Böylece araçlar tek satırda kalır. İpucu ve ad yerindedir.
+ */
+@container (max-width: 69.25rem) {
+  .satir[data-dolu] .daralan.daralan {
+    position: relative;
+    flex: none;
+    inline-size: var(--sp-dokunma-alani);
+    padding: 0;
+    font-size: var(--sp-yazi-buyuk);
+  }
+
+  .satir[data-dolu] .daralan .yazi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (max-width: 61rem) {
+  .satir[data-dolu] .gecDaralan.gecDaralan {
+    position: relative;
+    flex: none;
+    inline-size: var(--sp-dokunma-alani);
+    padding: 0;
+    font-size: var(--sp-yazi-buyuk);
+  }
+
+  .satir[data-dolu] .gecDaralan .yazi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* 320 piksel telefon: görünüm kutusunun kısa adı gizlenir. Seçili görünüm ve düğmeler tek satıra sığar. */
 @container (max-width: 20rem) {
   .satir :global(.ant-select-prefix) {

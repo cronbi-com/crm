@@ -29,18 +29,21 @@
 
 /* İki düğme eşit genişliktedir. Temizleme solda, uygulama sağdadır. */
 .pencereAlti {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 12rem));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-bosluk-b2);
   justify-content: space-between;
 }
 
+/* İki düğme yan yanadır. Büyütülen yazı sığmazsa alt alta iner. Geniş pencerede 12 rem'de durur. */
 .pencereAlti > button {
+  flex: 1 1 calc(50% - var(--sp-bosluk-b2));
+  max-inline-size: max(12rem, (26rem - 100%) * 999);
   padding-inline: var(--sp-bosluk-b1);
 }
 
 .pencereAlti > .hata {
-  grid-column: 1 / -1;
+  flex: 1 0 100%;
   margin: 0;
 }
 
@@ -788,4 +791,44 @@
     gap: var(--sp-bosluk-b3);
     padding-inline: var(--sp-bosluk-b3);
   }
+}
+
+/* Bölge penceresi. Şehir ve ilçe, yazıları sığıyorsa yan yanadır. Dar telefonda alt alta iner. */
+.bolgeKutulari {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--sp-bosluk-b3);
+}
+
+.bolgeMerkezleri {
+  display: grid;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.bolgeMerkezleri > h3 {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Açılan listede ad solda, kayıt sayısı sağdadır. */
+.bolgeSecenegi {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  justify-content: space-between;
+}
+
+/* Canlı bölge boşken yer tutmaz ama ağaçta kalır. Eksi boşluk, kabın bir aralığını geri alır. */
+.kalkanlar {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.kalkanlar:empty {
+  margin-block-start: calc(-1 * var(--sp-bosluk-b3));
 }

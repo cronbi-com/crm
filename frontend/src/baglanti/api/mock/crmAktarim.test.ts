@@ -42,7 +42,7 @@ describe('CRM örnek API: dışa aktarma', () => {
     ]);
     // Şirketin açık özel alanları da sütundur.
     expect(satirlar[0]).toBe(
-      'Kod;Ad;Kurum;Telefon;E-posta;Durum;Sorumlu;Kayıt günü;Çalışan sayısı;İlgilendiği paket',
+      'Kod;Ad;Kurum;Telefon;E-posta;Durum;Sorumlu;Kayıt günü;Şehir;İlçe;İş merkezi;Çalışan sayısı;İlgilendiği paket',
     );
     expect(satirlar).toHaveLength(8);
     expect(satirlar.some((s) => s.startsWith('ADY-0008;'))).toBe(false);

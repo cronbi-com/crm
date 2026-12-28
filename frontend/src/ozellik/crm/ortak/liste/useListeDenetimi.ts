@@ -24,7 +24,7 @@ import {
 import { sutunSeciminiOku, sutunSeciminiYaz } from './sutunSecimi';
 
 export type ListePencereAdi =
-  'filtre' | 'sirala' | 'sutunlar' | 'gorunum-kaydet' | 'gorunum-duzenle';
+  'filtre' | 'bolge' | 'sirala' | 'sutunlar' | 'gorunum-kaydet' | 'gorunum-duzenle';
 
 const BOS_ALANLAR: readonly ListeAlani[] = [];
 const BOS_GORUNUMLER: readonly KayitliGorunum[] = [];

@@ -6,6 +6,7 @@
  * Şirketin kendi alanları da şemadadır. Yeni alan için ön yüz kodu değişmez.
  */
 import { EN_COK_KART, KARTLAR, KITLELER, URUN_TANITIMLARI } from './crmEpostaVeri';
+import { bolgeOku, bolgeyiDuzelt } from './crmBolge';
 import { KAYIP_NEDENLERI } from './crmVeri';
 import {
   OZEL_ALAN_HEDEF_ADLARI,
@@ -299,6 +300,21 @@ const KURUM_ADI: Alan = {
   'x-oneri': 'kurum',
 };
 
+/** Şehir alanını tamamlayan iki isteğe bağlı alan. Öneriler `GET /crm/bolgeler` ucundan gelir. */
+function ilceVeMerkez(sira: number): Record<string, Alan> {
+  return {
+    ilce: { type: 'string', title: 'İlçe', maxLength: 60, 'x-oneri': 'ilce', 'x-sira': sira },
+    is_merkezi: {
+      type: 'string',
+      title: 'İş merkezi',
+      maxLength: 80,
+      'x-oneri': 'is_merkezi',
+      'x-yardim': 'Müşteri bir iş merkezindeyse yazın. Örneğin İSTOÇ ya da PERPA.',
+      'x-sira': sira + 0.1,
+    },
+  };
+}
+
 /** Aday ekleme ve düzenleme formunun ortak alanları. */
 const ADAY_ALANLARI: Record<string, Alan> = {
   ad: { type: 'string', title: 'Ad ve soyad', minLength: 1, maxLength: 100, 'x-sira': 1 },
@@ -318,7 +334,8 @@ const ADAY_ALANLARI: Record<string, Alan> = {
     'x-sira': 3,
   },
   eposta: { type: 'string', format: 'email', title: 'E-posta', maxLength: 120, 'x-sira': 4 },
-  sehir: { type: 'string', title: 'Şehir', maxLength: 60, 'x-sira': 4.5 },
+  sehir: { type: 'string', title: 'Şehir', maxLength: 60, 'x-oneri': 'sehir', 'x-sira': 4.5 },
+  ...ilceVeMerkez(4.6),
   kaynak: secim(
     'Aday nereden geldi?',
     [
@@ -354,7 +371,14 @@ function temelSema(
 ): FormSemasi | null {
   const temsilciler = secenekler.temsilciler ?? [];
   const hedefinAlanlari = (hedef: OzelAlanHedefi) =>
-    ozelAlanSemalari((secenekler.ozelAlanlar ?? []).filter((a) => a.hedef === hedef));
+    ozelAlanSemalari(
+      (secenekler.ozelAlanlar ?? []).filter(
+        // Şirket bu alanları daha önce kendi açmış olabilir. Formda CRM'in kendi alanı kalır.
+        (a) =>
+          a.hedef === hedef &&
+          !((hedef === 'aday' || hedef === 'kurum') && a.anahtar in bolgeOku({})),
+      ),
+    );
   const ozel = hedefinAlanlari('aday');
   const firsatOzel = hedefinAlanlari('firsat');
   const kurumOzel = hedefinAlanlari('kurum');
@@ -623,7 +647,15 @@ function temelSema(
         properties: {
           ad: { type: 'string', title: 'Kurumun adı', minLength: 1, maxLength: 120, 'x-sira': 1 },
           sektor: { type: 'string', title: 'Sektör', minLength: 1, maxLength: 60, 'x-sira': 2 },
-          sehir: { type: 'string', title: 'Şehir', minLength: 1, maxLength: 60, 'x-sira': 3 },
+          sehir: {
+            type: 'string',
+            title: 'Şehir',
+            minLength: 1,
+            maxLength: 60,
+            'x-oneri': 'sehir',
+            'x-sira': 3,
+          },
+          ...ilceVeMerkez(3.1),
           ...temsilci,
           ...kurumOzel.properties,
         },
@@ -1133,6 +1165,11 @@ export function semaylaDogrula(
   const biri = sema['x-en-az-biri'];
   if (biri && !biri.alanlar.some((ad) => ad in alanlar)) {
     return { gecerli: false, mesaj: biri.mesaj };
+  }
+  if ('ilce' in sema.properties && 'sehir' in sema.properties) {
+    const sonuc = bolgeyiDuzelt(alanlar);
+    if ('mesaj' in sonuc) return { gecerli: false, mesaj: sonuc.mesaj };
+    for (const [ad, deger] of Object.entries(sonuc.yer)) if (deger) alanlar[ad] = deger;
   }
   return { gecerli: true, alanlar };
 }

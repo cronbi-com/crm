@@ -105,6 +105,9 @@ export const LISTELER: Record<
           'Durum',
           'Sorumlu',
           'Kayıt günü',
+          'Şehir',
+          'İlçe',
+          'İş merkezi',
           ...ozel.map((tanim) => tanim.etiket),
         ],
         satirlar: crmDeposu()
@@ -118,6 +121,9 @@ export const LISTELER: Record<
             durumEtiketi(adayGruplari(a)),
             sorumlu(a.sahip_kodu),
             a.kayit_tarihi,
+            a.sehir,
+            a.ilce,
+            a.is_merkezi,
             ...ozel.map((tanim) => ozelHucre(tanim, a.ozel)),
           ]),
       };
@@ -192,7 +198,15 @@ export const LISTELER: Record<
     uret: (b) => {
       const ozel = etkinOzelAlanlar('kurum');
       return {
-        basliklar: ['Kod', 'Ad', 'Sektör', 'Şehir', ...ozel.map((tanim) => tanim.etiket)],
+        basliklar: [
+          'Kod',
+          'Ad',
+          'Sektör',
+          'Şehir',
+          'İlçe',
+          'İş merkezi',
+          ...ozel.map((tanim) => tanim.etiket),
+        ],
         satirlar: crmDeposu()
           .kurumlar.filter((k) => gorebilir(b, k.sahip_kodu))
           .map((k) => [
@@ -200,6 +214,8 @@ export const LISTELER: Record<
             k.ad,
             k.sektor,
             k.sehir,
+            k.ilce,
+            k.is_merkezi,
             ...ozel.map((tanim) => ozelHucre(tanim, k.ozel)),
           ]),
       };
@@ -300,16 +316,32 @@ const KISI_BASLIKLARI = {
   eposta: 'eposta',
 };
 
+const BOLGE_BASLIKLARI = {
+  şehir: 'sehir',
+  sehir: 'sehir',
+  ilçe: 'ilce',
+  ilce: 'ilce',
+  'iş merkezi': 'is_merkezi',
+  'is merkezi': 'is_merkezi',
+};
+const BOLGE_ALANLARI = [
+  ['sehir', 'Şehir'],
+  ['ilce', 'İlçe'],
+  ['is_merkezi', 'İş merkezi'],
+] as const;
+const ORNEK_BOLGE = { sehir: 'İstanbul', ilce: 'Bağcılar', is_merkezi: 'İSTOÇ' };
+
 export const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
   aday: {
     ad: 'aday',
     adi: 'adayı',
-    basliklar: KISI_BASLIKLARI,
+    basliklar: { ...KISI_BASLIKLARI, ...BOLGE_BASLIKLARI },
     alanlar: [
       ['ad', 'Ad'],
       ['kurum_adi', 'Kurum'],
       ['telefon', 'Telefon'],
       ['eposta', 'E-posta'],
+      ...BOLGE_ALANLARI,
     ],
     zorunluBasliklar: ['ad'],
     baslikCumlesi: 'Dosyanın ilk satırında "Ad" başlığı olmalı.',
@@ -319,6 +351,7 @@ export const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
       kurum_adi: 'Örnek Kurum',
       telefon: '+90 555 000 00 00',
       eposta: 'ornek@ornek.test',
+      ...ORNEK_BOLGE,
     },
     denetle: (b, ham, { kaynak, temsilci }, ozel) => {
       const dogrulama = adayAlanlariniDogrula(b, {
@@ -412,18 +445,13 @@ export const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
       'kurum adı': 'ad',
       sektör: 'sektor',
       sektor: 'sektor',
-      şehir: 'sehir',
-      sehir: 'sehir',
+      ...BOLGE_BASLIKLARI,
     },
-    alanlar: [
-      ['ad', 'Ad'],
-      ['sektor', 'Sektör'],
-      ['sehir', 'Şehir'],
-    ],
+    alanlar: [['ad', 'Ad'], ['sektor', 'Sektör'], ...BOLGE_ALANLARI],
     zorunluBasliklar: ['ad', 'sektor', 'sehir'],
     baslikCumlesi: 'Dosyanın ilk satırında "Ad", "Sektör" ve "Şehir" başlıkları olmalı.',
     ozet: ['ad', 'sektor', 'sehir'],
-    ornek: { ad: 'Örnek Kurum', sektor: 'Züccaciye', sehir: 'İstanbul' },
+    ornek: { ad: 'Örnek Kurum', sektor: 'Züccaciye', ...ORNEK_BOLGE },
     denetle: (b, ham, _baglam, ozel) => {
       const dogrulama = kayitAlanlariniDogrula(b, 'kurum-duzenle', { ...ham, ...ozel });
       if (!dogrulama.gecerli) return { durum: 'hatali', cumle: dogrulama.mesaj };

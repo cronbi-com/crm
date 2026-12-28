@@ -1434,6 +1434,9 @@ test.describe('CRM 320 piksel: dışa aktarma', () => {
       'Durum',
       'Sorumlu',
       'Kayıt günü',
+      'Şehir',
+      'İlçe',
+      'İş merkezi',
       'Çalışan sayısı',
       'İlgilendiği paket',
     ]);
@@ -1441,6 +1444,9 @@ test.describe('CRM 320 piksel: dışa aktarma', () => {
     // Sayı alanı sayı hücresidir. Öteki değerler metin hücresidir.
     expect(sayfalar[0]?.data.find((satir) => satir[0] === 'ADY-0002')?.slice(7)).toEqual([
       '2026-11-05',
+      'İstanbul',
+      'Bağcılar',
+      'İSTOÇ',
       12,
       'Mağaza',
     ]);
@@ -4585,7 +4591,7 @@ test.describe('CRM 320 piksel: özel alanların formu', () => {
     // İlk değerleri sunucu hazırlar.
     await expect(page.getByRole('textbox', { name: 'Kurumun adı' })).toHaveValue('Akın Mobilya');
     await expect(page.getByRole('textbox', { name: 'Sektör' })).toHaveValue('Mobilya');
-    await page.getByRole('textbox', { name: 'Şehir' }).fill('İzmir');
+    await page.getByRole('combobox', { name: 'Şehir' }).fill('İzmir');
     await page.getByRole('textbox', { name: 'Vergi dairesi' }).fill('Konak');
     await yerlesimiDenetle(page);
     await axeDenetle(page);
@@ -4651,11 +4657,11 @@ test.describe('CRM 320 piksel: özel alanların formu', () => {
     test.setTimeout(90_000);
     await ac(page, '/crm/kurumlar/KRM-0001', { rol: 'ortak' });
     await page.getByRole('button', { name: 'Kurumu düzenleyin' }).click();
-    await page.getByRole('textbox', { name: 'Şehir' }).fill('');
+    await page.getByRole('combobox', { name: 'Şehir' }).fill('');
     await page.getByRole('button', { name: 'Kurumu kaydedin' }).click();
     // Zorunlu alan boşsa form kapanmaz.
     await expect(page.locator('.ant-drawer-content-wrapper:visible')).toHaveCount(1);
-    await page.getByRole('textbox', { name: 'Şehir' }).fill('Ankara');
+    await page.getByRole('combobox', { name: 'Şehir' }).fill('Ankara');
     await page.getByRole('button', { name: 'Kurumu kaydedin' }).click();
     await expect(page.getByText('Kurumun bilgilerini kaydettiniz.')).toBeVisible();
     await ac(page, '/crm/kurumlar/KRM-0001', { rol: 'muhasebe' });

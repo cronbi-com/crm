@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Sema } from '@/baglanti/api';
 import { METIN_EN_UZUN, type Donem, type ListeAlani } from '@/baglanti/api/crmListeIslemleri';
+import { sadeMetin } from '@/baglanti/api/sadeMetin';
 import { sayi, tutar } from '@/uygulama/bicim';
 import {
   CheckCircleIcon,
@@ -48,7 +49,7 @@ function dilimAdi(t: TFunction, alan: ListeAlani, kural: AlanKurali): string {
 }
 
 /** Kayıt sayısı. Göz yalnız sayıyı görür, ekran okuyucu "3 kayıt" der. */
-function KayitSayisi({ adet }: { adet: number }) {
+export function KayitSayisi({ adet }: { adet: number }) {
   const { t } = useTranslation();
   return (
     <span className={stiller.adet}>
@@ -150,7 +151,7 @@ function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
   const hepsi = [...alan.secenekler, ...kalkanlar];
   if (hepsi.length === 0) return <p className={stiller.not}>{t('crm:filtre.secenekYok')}</p>;
   const sayilar = new Map(ozet?.degerler.map((d) => [d.kod, d.sayi]));
-  const gorunen = hepsi.filter((s) => kucuk(s.ad).includes(kucuk(ara.trim())));
+  const gorunen = hepsi.filter((s) => sadeMetin(s.ad).includes(sadeMetin(ara)));
   const yaz = (yeni: string[]) => onDegis(yeni.length > 0 ? { islem: 'biri', deger: yeni } : null);
   return (
     <>

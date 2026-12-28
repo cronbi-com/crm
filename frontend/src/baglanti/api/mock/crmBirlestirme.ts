@@ -5,6 +5,7 @@
  * - Kullanıcı seçmezse kalan kaydın değeri kalır. O değer boşsa silinen kaydın değeri yazılır.
  * - Fırsata dönüşen aday silinmez. İki aday da dönüştüyse adaylar birleşmez.
  */
+import { bolgeOku } from './crmBolge';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import {
   adayGruplari,
@@ -251,6 +252,37 @@ function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
       },
     );
   }
+  /** Üç alan birlikte seçilir. Yoksa bir kaydın ilçesi öteki kaydın şehrine yazılabilirdi. */
+  function bolge<
+    K extends {
+      kod: string;
+      sehir?: string | null;
+      ilce?: string | null;
+      is_merkezi?: string | null;
+    },
+  >(iki: readonly [K, K]) {
+    // Yazılmamış şehir "Belirtilmedi" görünür. O söz bilgi sayılmaz.
+    const dolu = (k: K) =>
+      Object.entries(bolgeOku(k)).filter(([, deger]) => deger && deger !== 'Belirtilmedi');
+    const kapsar = (x: K, y: K) =>
+      dolu(x).length > dolu(y).length &&
+      dolu(y).every(([ad, deger]) => dolu(x).some((d) => d[0] === ad && d[1] === deger));
+    // Bir kayıt ötekinin bütün bilgisini ve fazlasını taşıyorsa o önerilir.
+    const onerilen = kapsar(iki[0], iki[1]) ? iki[0] : kapsar(iki[1], iki[0]) ? iki[1] : null;
+    ekle(
+      'sehir',
+      'Şehir, ilçe ve iş merkezi',
+      iki,
+      (k) =>
+        dolu(k)
+          .map(([, deger]) => deger)
+          .join(', ') || null,
+      (h, s) => {
+        Object.assign(h, { sehir: s.sehir, ilce: s.ilce, is_merkezi: s.is_merkezi });
+      },
+      { onerilen_kod: onerilen?.kod ?? null },
+    );
+  }
   const sorumlu = () => {
     ekle(
       'sorumlu',
@@ -315,6 +347,7 @@ function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
       },
     );
     duz('ihtiyac', 'İhtiyaç', iki);
+    bolge(iki);
   } else if (silinen.tur === 'kisi' && kalan.tur === 'kisi') {
     const iki = [silinen.satir, kalan.satir] as const;
     duz('ad', 'Ad', iki);
@@ -351,15 +384,7 @@ function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
         h.sektor = s.sektor;
       },
     );
-    ekle(
-      'sehir',
-      'Şehir',
-      iki,
-      (k) => k.sehir,
-      (h, s) => {
-        h.sehir = s.sehir;
-      },
-    );
+    bolge(iki);
     sorumlu();
     ekle(
       'ust_kurum',

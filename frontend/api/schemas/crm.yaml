@@ -162,6 +162,16 @@ CrmAday:
         - string
         - 'null'
       description: Adayın şehri. Bilinmiyorsa boştur.
+    ilce:
+      type:
+        - string
+        - 'null'
+      description: Adayın ilçesi. Bilinmiyorsa boştur.
+    is_merkezi:
+      type:
+        - string
+        - 'null'
+      description: Adayın iş merkezi. Örneğin İSTOÇ. Bilinmiyorsa boştur.
     ozel_alanlar:
       type: array
       description: Şirketin kendi alanları.
@@ -858,6 +868,21 @@ CrmFirsat:
     kurum_adi:
       type: string
       description: Fırsatın kurumunun adı.
+    sehir:
+      type:
+        - string
+        - 'null'
+      description: Fırsatın kurumunun şehri. Bilinmiyorsa boştur.
+    ilce:
+      type:
+        - string
+        - 'null'
+      description: Fırsatın kurumunun ilçesi. Bilinmiyorsa boştur.
+    is_merkezi:
+      type:
+        - string
+        - 'null'
+      description: Fırsatın kurumunun iş merkezi. Örneğin İSTOÇ. Bilinmiyorsa boştur.
     kisi_kodu:
       type:
         - string
@@ -1183,6 +1208,21 @@ CrmKisi:
         - string
         - 'null'
       description: Kişinin kurumunun adı. Kurum yoksa boştur.
+    sehir:
+      type:
+        - string
+        - 'null'
+      description: Kişinin kurumunun şehri. Bilinmiyorsa boştur.
+    ilce:
+      type:
+        - string
+        - 'null'
+      description: Kişinin kurumunun ilçesi. Bilinmiyorsa boştur.
+    is_merkezi:
+      type:
+        - string
+        - 'null'
+      description: Kişinin kurumunun iş merkezi. Örneğin İSTOÇ. Bilinmiyorsa boştur.
     telefon:
       type:
         - string
@@ -1294,6 +1334,16 @@ CrmKurum:
     sehir:
       type: string
       description: Kurumun şehri.
+    ilce:
+      type:
+        - string
+        - 'null'
+      description: Kurumun ilçesi. Bilinmiyorsa boştur.
+    is_merkezi:
+      type:
+        - string
+        - 'null'
+      description: Kurumun iş merkezi. Örneğin İSTOÇ. Bilinmiyorsa boştur.
     kisi_sayisi:
       type: integer
       description: Kurumda kayıtlı kişi sayısı.
@@ -6794,6 +6844,79 @@ CrmListeAdi:
     - kurum
     - gorev
     - talep
+CrmListeSecenegi:
+  type: object
+  description: Liste alanının bir seçeneği.
+  required:
+    - kod
+    - ad
+  properties:
+    kod:
+      type: string
+      description: Seçeneğin kodu. Filtre bu değeri gönderir.
+    ad:
+      type: string
+      description: Seçeneğin ekranda yazan adı.
+    sehirler:
+      type: array
+      description: >-
+        İlçenin ya da iş merkezinin görüldüğü şehirler. Yalnız `ilce` ve `is_merkezi` alanlarında gelir.
+        Filtre penceresi seçilen ilin yerlerini bununla ayırır.
+      items:
+        type: string
+CrmBolgeler:
+  type: object
+  description: Form önerileri için il, ilçe ve iş merkezi listesi. Kayıt bilgisi taşımaz.
+  required:
+    - iller
+    - is_merkezleri
+  properties:
+    iller:
+      type: array
+      description: İller ve ilçeleri.
+      items:
+        type: object
+        required:
+          - ad
+          - ilceler
+        properties:
+          ad:
+            type: string
+            description: İlin adı.
+          ilceler:
+            type: array
+            description: İlin ilçeleri.
+            items:
+              type: string
+    is_merkezleri:
+      type: array
+      description: Bilinen iş merkezleri.
+      items:
+        type: object
+        required:
+          - ad
+          - il
+          - ilce
+          - tur
+          - sektor
+        properties:
+          ad:
+            type: string
+            description: İş merkezinin adı.
+          il:
+            type: string
+            description: İş merkezinin ili.
+          ilce:
+            type:
+              - string
+              - 'null'
+            description: İş merkezinin ilçesi. Doğrulanmadıysa boştur.
+          tur:
+            type: string
+            description: Yerin türü. Örneğin toptancı sitesi.
+          sektor:
+            type: string
+            description: Yerde çalışan firmaların iş alanı.
 CrmListeAlani:
   type: object
   description: Listenin süzülen, sıralanan ve sütun olarak gösterilen bir alanı.
@@ -6827,7 +6950,7 @@ CrmListeAlani:
       type: array
       description: Seçim alanının seçenekleri, ekrandaki sırayla. Öteki türlerde boştur.
       items:
-        $ref: ../openapi.yaml#/components/schemas/CrmSecenek
+        $ref: ../openapi.yaml#/components/schemas/CrmListeSecenegi
     varsayilan:
       type: boolean
       description: Sütun tabloda ilk açılışta görünür mü?

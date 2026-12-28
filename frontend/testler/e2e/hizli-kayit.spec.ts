@@ -130,9 +130,9 @@ test('klavye açıkken etkin alan ve ana düğme görünür kalır', async ({ pa
   await page.setViewportSize(IPHONE4);
   await dugme(page, 'Devam edin').click();
   await dugme(page, 'Diğer bilgileri yazın').click();
-  await page.getByRole('textbox', { name: 'Şehir' }).focus();
+  await page.getByRole('combobox', { name: 'Şehir' }).focus();
   await page.setViewportSize(KLAVYE_ACIK);
-  await expect(page.getByRole('textbox', { name: 'Şehir' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('combobox', { name: 'Şehir' })).toBeInViewport({ ratio: 1 });
   await goruntude(page, 'Devam edin');
   await page.setViewportSize(IPHONE4);
   await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Deniz Örnek');

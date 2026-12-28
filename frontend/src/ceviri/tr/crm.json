@@ -441,7 +441,9 @@
     "sorumlu": "Satış temsilcisi",
     "ihtiyac": "İhtiyaç",
     "sektor": "Sektör",
-    "sehir": "Şehir"
+    "sehir": "Şehir",
+    "ilce": "İlçe",
+    "isMerkezi": "İş merkezi"
   },
   "oneriler": {
     "baslik": "Sıradaki adımlar",
@@ -2519,6 +2521,27 @@
       "ilk": "İlk {{sayi}} kayıt görünür.",
       "kapat": "Sonucu kapatın",
       "okunamadi": "Son durum okunamadı. En son {{toplam}} kayıttan {{islenen}} tanesi tamamdı."
+    }
+  },
+  "bolge": {
+    "baslik": "Bölge",
+    "dugmeEtkin": "Bölge, {{sayi}} seçim etkin",
+    "butunIller": "Bütün şehirler",
+    "butunIlceler": "Bütün ilçeler",
+    "onceIl": "Şehir seçin",
+    "ilceYok": "İlçe yok",
+    "kalkti": "{{il}} şehrinde olmayan seçimi kaldırdık: {{adlar}}.",
+    "ilceKalkti": "Şehir seçimi kalkınca ilçe seçimi de kalktı: {{adlar}}.",
+    "merkezYok": "Bu listede iş merkezi yazılı kayıt yok.",
+    "ildeMerkezYok": "{{il}} şehrinde iş merkezi yazılı kayıt yok.",
+    "kapat": "Kapatın",
+    "ayrintili": "Bu listede daha ayrıntılı bir bölge koşulu var. Koşulu ayrıntılı filtrede değiştirin.",
+    "ayrintiliAc": "Ayrıntılı filtreyi açın",
+    "bos": {
+      "baslik": "Bu listede bölge bilgisi yok",
+      "aday": "Aday kaydına şehir, ilçe ya da iş merkezi yazın. Sonra burada seçebilirsiniz.",
+      "kurum": "Kurum kaydına şehir, ilçe ya da iş merkezi yazın. Sonra burada seçebilirsiniz.",
+      "kurumdan": "Bölge, kaydın bağlı olduğu kurumdan gelir. Kurum kaydına şehir, ilçe ya da iş merkezi yazın."
     }
   },
   "filtre": {

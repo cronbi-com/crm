@@ -1453,6 +1453,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/bolgeler': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * İl, ilçe ve iş merkezi listesini getirir.
+     * @description Aday ve kurum formlarının önerileri buradan gelir. Liste sabittir, uzun süre önbellekte kalabilir. Kullanıcı listede olmayan yeri de yazabilir.
+     */
+    get: operations['crmBolgeleriGetir'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/liste-alanlari': {
     parameters: {
       query?: never;
@@ -7089,6 +7109,38 @@ export interface components {
      * @enum {string}
      */
     CrmListeAdi: 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev' | 'talep';
+    /** @description Liste alanının bir seçeneği. */
+    CrmListeSecenegi: {
+      /** @description Seçeneğin kodu. Filtre bu değeri gönderir. */
+      kod: string;
+      /** @description Seçeneğin ekranda yazan adı. */
+      ad: string;
+      /** @description İlçenin ya da iş merkezinin görüldüğü şehirler. Yalnız `ilce` ve `is_merkezi` alanlarında gelir. Filtre penceresi seçilen ilin yerlerini bununla ayırır. */
+      sehirler?: string[];
+    };
+    /** @description Form önerileri için il, ilçe ve iş merkezi listesi. Kayıt bilgisi taşımaz. */
+    CrmBolgeler: {
+      /** @description İller ve ilçeleri. */
+      iller: {
+        /** @description İlin adı. */
+        ad: string;
+        /** @description İlin ilçeleri. */
+        ilceler: string[];
+      }[];
+      /** @description Bilinen iş merkezleri. */
+      is_merkezleri: {
+        /** @description İş merkezinin adı. */
+        ad: string;
+        /** @description İş merkezinin ili. */
+        il: string;
+        /** @description İş merkezinin ilçesi. Doğrulanmadıysa boştur. */
+        ilce: string | null;
+        /** @description Yerin türü. Örneğin toptancı sitesi. */
+        tur: string;
+        /** @description Yerde çalışan firmaların iş alanı. */
+        sektor: string;
+      }[];
+    };
     /** @description Listenin süzülen, sıralanan ve sütun olarak gösterilen bir alanı. */
     CrmListeAlani: {
       /**
@@ -7104,7 +7156,7 @@ export interface components {
        */
       tur: 'metin' | 'sayi' | 'tutar' | 'tarih' | 'secim' | 'evet-hayir';
       /** @description Seçim alanının seçenekleri, ekrandaki sırayla. Öteki türlerde boştur. */
-      secenekler: components['schemas']['CrmSecenek'][];
+      secenekler: components['schemas']['CrmListeSecenegi'][];
       /** @description Sütun tabloda ilk açılışta görünür mü? */
       varsayilan: boolean;
       /** @description Alan şirketin kendi alanı mı? */
@@ -7277,6 +7329,10 @@ export interface components {
       unvan?: string | null;
       /** @description Adayın şehri. Bilinmiyorsa boştur. */
       sehir?: string | null;
+      /** @description Adayın ilçesi. Bilinmiyorsa boştur. */
+      ilce?: string | null;
+      /** @description Adayın iş merkezi. Örneğin İSTOÇ. Bilinmiyorsa boştur. */
+      is_merkezi?: string | null;
       /** @description Şirketin kendi alanları. */
       ozel_alanlar: components['schemas']['CrmOzelAlan'][];
       /** @description Arama grubundaki durumun kodu. */
@@ -7610,6 +7666,12 @@ export interface components {
       kurum_kodu: string;
       /** @description Fırsatın kurumunun adı. */
       kurum_adi: string;
+      /** @description Fırsatın kurumunun şehri. Bilinmiyorsa boştur. */
+      sehir?: string | null;
+      /** @description Fırsatın kurumunun ilçesi. Bilinmiyorsa boştur. */
+      ilce?: string | null;
+      /** @description Fırsatın kurumunun iş merkezi. Örneğin İSTOÇ. Bilinmiyorsa boştur. */
+      is_merkezi?: string | null;
       /** @description Görüşülen kişinin kodu. Kişi yoksa boştur. */
       kisi_kodu: string | null;
       /** @description Görüşülen kişinin adı. Kişi yoksa boştur. */
@@ -7741,6 +7803,12 @@ export interface components {
       kurum_kodu: string | null;
       /** @description Kişinin kurumunun adı. Kurum yoksa boştur. */
       kurum_adi: string | null;
+      /** @description Kişinin kurumunun şehri. Bilinmiyorsa boştur. */
+      sehir?: string | null;
+      /** @description Kişinin kurumunun ilçesi. Bilinmiyorsa boştur. */
+      ilce?: string | null;
+      /** @description Kişinin kurumunun iş merkezi. Örneğin İSTOÇ. Bilinmiyorsa boştur. */
+      is_merkezi?: string | null;
       /** @description Kişinin telefonu. Bilinmiyorsa boştur. */
       telefon: string | null;
       /** @description Kişinin e-posta adresi. Bilinmiyorsa boştur. */
@@ -7785,6 +7853,10 @@ export interface components {
       sektor: string;
       /** @description Kurumun şehri. */
       sehir: string;
+      /** @description Kurumun ilçesi. Bilinmiyorsa boştur. */
+      ilce?: string | null;
+      /** @description Kurumun iş merkezi. Örneğin İSTOÇ. Bilinmiyorsa boştur. */
+      is_merkezi?: string | null;
       /** @description Kurumda kayıtlı kişi sayısı. */
       kisi_sayisi: number;
       /** @description Kurumla süren fırsat sayısı. */
@@ -13806,6 +13878,30 @@ export interface operations {
       403: components['responses']['Yasak'];
       404: components['responses']['Bulunamadi'];
       409: components['responses']['Cakisma'];
+    };
+  };
+  crmBolgeleriGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBolgeler'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
     };
   };
   crmListeAlanlariniGetir: {
