@@ -102,22 +102,39 @@ function siteAdresi(deger: unknown): string | null {
   }
 }
 
+/** Sunucu geçici olarak yanıt veremedi. Modül `durum` alanını okur ve sohbeti kapatmadan bekler. */
+class GeciciHata extends Error {
+  constructor(readonly durum: number) {
+    super(`sohbet kodu alınamadı: ${durum}`);
+  }
+}
+
 /**
  * Beklemekle geçmeyen iki engel vardır. Sunucu ikisini ayrı hata koduyla bildirir:
  * sohbet sitesi `Administrator` hesabını içeri almaz ya da bu sitenin sohbet ayarı eksiktir.
  */
 async function engeliOku(yanit: Response): Promise<Engel | null> {
   if (yanit.status !== 403) return null;
-  const govde = (await yanit.json()) as { kod?: unknown } | null;
+  const govde = (await yanit.json().catch(() => {
+    throw new GeciciHata(502);
+  })) as { kod?: unknown } | null;
   if (govde?.kod === 'site-yoneticisi') return 'siteYoneticisi';
   return govde?.kod === 'ayar-eksik' ? 'ayarEksik' : null;
 }
 
-/** Sunucu geçici olarak yanıt veremedi. Modül `durum` alanını okur ve sohbeti kapatmadan bekler. */
-class GeciciHata extends Error {
-  constructor(readonly durum: number) {
-    super(`sohbet kodu alınamadı: ${durum}`);
-  }
+/** CRM sunucusu sohbet sitesini en çok 10 saniye bekler. Panel ondan biraz uzun bekler. */
+const KOD_SURESI_MS = 15_000;
+
+/** Yanıt gelmezse bekleme `TimeoutError` ile biter. Modül bu adı ağ hatası sayar. */
+function sureyle<T>(is: Promise<T>): Promise<T> {
+  let zaman: ReturnType<typeof setTimeout> | undefined;
+  const sure = new Promise<never>((_, reddet) => {
+    zaman = setTimeout(
+      () => reddet(new DOMException('Sunucudan yanıt gelmedi.', 'TimeoutError')),
+      KOD_SURESI_MS,
+    );
+  });
+  return Promise.race([is, sure]).finally(() => clearTimeout(zaman));
 }
 
 /**
@@ -130,9 +147,14 @@ async function girisIste(): Promise<SohbetGirisi | Engel | null> {
     : await govdesizGonder('/sohbet/kod');
   if (yanit.status === 429 || yanit.status >= 500) throw new GeciciHata(yanit.status);
   if (!yanit.ok) return engeliOku(yanit);
-  const govde = (await yanit.json()) as { kod?: unknown; adres?: unknown };
-  const adres = siteAdresi(YEREL_ADRES || govde.adres);
-  return typeof govde.kod === 'string' && adres ? { kod: govde.kod, adres } : null;
+  // Ara sunucu 200 koduyla bakım sayfası dönebilir. Bu, kişinin izninin kalktığını göstermez.
+  const govde = (await yanit.json().catch(() => null)) as {
+    kod?: unknown;
+    adres?: unknown;
+  } | null;
+  const adres = siteAdresi(YEREL_ADRES || govde?.adres);
+  if (typeof govde?.kod !== 'string' || !adres) throw new GeciciHata(502);
+  return { kod: govde.kod, adres };
 }
 
 /** Öğeyi kaydıran kutu. TradeHub panelinde pencere değil, içerik kolonu kayar. */
@@ -167,7 +189,7 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
       if (!iptal) durumAyarla('kapali');
     };
     void (async () => {
-      const giris = await girisIste();
+      const giris = await sureyle(girisIste());
       if (iptal) return;
       if (!giris) {
         kapat();
@@ -185,14 +207,14 @@ export default function SohbetSayfasi({ adresKimligi }: { adresKimligi: string }
         sohbetAdresi: giris.adres,
         modulAdresi: MODUL_ADRESI,
         tema: sonTema.current,
-        // Ağ hatası modüle gider. `null` yalnız izin yokken döner, çünkü modül o zaman sohbeti kapatır.
+        // Ağ hatası modüle gider. Modül `null` alınca sohbeti kapatır.
         kodAl: async () => {
           if (ilkKod) {
             const kod = ilkKod;
             ilkKod = null;
             return kod;
           }
-          const yeni = await girisIste();
+          const yeni = await sureyle(girisIste());
           return yeni && typeof yeni !== 'string' ? yeni.kod : null;
         },
         gizle: kapat,
