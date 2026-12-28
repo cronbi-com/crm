@@ -3,6 +3,7 @@
  * İSTOÇ'taki bütün kayıtlar tek listede görünür. Seçim adreste kalır.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { hareketBitsin } from '../hareketYardimci';
 import { ac, axeDenetle, yerlesimiDenetle } from './yonetimYardimci';
 
 const MASAUSTU = { width: 1280, height: 800 };
@@ -28,6 +29,12 @@ async function sayiyiBekle(page: Page, sayi: number) {
   await expect(uygula(page)).toHaveText(`${sayi} kaydı gösterin`, { timeout: 20_000 });
 }
 
+/** Pencere kapandı mı? Yavaş makinede kapanış hareketi uzun sürebilir. Bu yüzden önce hareket biter. */
+async function kapansin(page: Page) {
+  await hareketBitsin(page);
+  await expect(pencere(page)).toBeHidden();
+}
+
 test.describe.configure({ timeout: 90_000 });
 
 for (const { yol, sayi } of [
@@ -50,7 +57,8 @@ for (const { yol, sayi } of [
     if (sayi !== null) await sayiyiBekle(page, sayi);
     await expect(uygula(page)).toHaveText(/^[1-9]\d* kaydı gösterin$/, { timeout: 20_000 });
     await uygula(page).click();
-    await expect(pencere(page)).toBeHidden();
+    await expect(etkin(page)).toBeVisible();
+    await kapansin(page);
 
     for (const cumle of ['Şehir: İstanbul', 'İlçe: Bağcılar', 'İş merkezi: İSTOÇ']) {
       await expect(
@@ -70,6 +78,7 @@ for (const { yol, sayi } of [
     await pencere(page).getByRole('button', { name: 'Temizleyin' }).click();
     await uygula(page).click();
     await expect(etkin(page)).toBeHidden();
+    await kapansin(page);
     await page.goBack();
     await expect(etkin(page).getByRole('button', { name: /İş merkezi: İSTOÇ$/ })).toBeVisible();
   });
@@ -186,6 +195,8 @@ test('etkin bölge koşuluna basınca “Bölge” penceresi açılır', async (
     .click();
   await uygula(page).click();
   await expect(page.getByRole('button', { name: 'Filtre', exact: true })).toBeVisible();
+  await expect(etkin(page)).toBeVisible();
+  await kapansin(page);
   await etkin(page).getByRole('button', { name: 'İSTOÇ', exact: true }).click();
   await expect(pencere(page).getByRole('button', { name: /^İSTOÇ/ })).toHaveAttribute(
     'aria-pressed',
@@ -243,7 +254,7 @@ test('iki ilin koşulunda ayrıntılı filtre açılır', async ({ page }) => {
   await dugme(page).click();
   await pencere(page).getByRole('button', { name: 'Ayrıntılı filtreyi açın' }).click();
   await expect(page.getByRole('dialog', { name: 'Filtre' })).toBeVisible();
-  await expect(pencere(page)).toBeHidden();
+  await kapansin(page);
 });
 
 test('klavye: pencere açılır, iş merkezi seçilir ve odak düğmeye döner', async ({
@@ -265,7 +276,7 @@ test('klavye: pencere açılır, iş merkezi seçilir ve odak düğmeye döner',
   await page.keyboard.press('Space');
   await expect(istoc).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await expect(pencere(page)).toBeHidden();
+  await kapansin(page);
   await expect(dugme(page)).toBeFocused();
 });
 
@@ -285,7 +296,8 @@ for (const genislik of [TELEFON, MASAUSTU]) {
     await istoc.click();
     await sayiyiBekle(page, 3);
     await uygula(page).click();
-    await expect(pencere(page)).toBeHidden();
+    await expect(etkin(page)).toBeVisible();
+    await kapansin(page);
     await expect(etkin(page).getByRole('status')).toContainText('3 kayıt');
     await yerlesimiDenetle(page);
     await axeDenetle(page, YARIM_BAGLANTI);
