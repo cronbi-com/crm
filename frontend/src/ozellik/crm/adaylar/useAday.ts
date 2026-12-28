@@ -9,7 +9,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { adresEtkinMi } from '@/baglanti/kip';
+import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import {
   adayDurumMetni,
@@ -26,6 +26,8 @@ import {
   useAdayDonustur,
   useAdayGuncelle,
   useAdaySorgusu,
+  useDurumKatalogu,
+  useIzinlerSorgusu,
   useSorumlularSorgusu,
   type AdayDurumu,
   type FormVerisi,
@@ -44,6 +46,32 @@ export function izlenenEpostaAdresi(
   return kapali || !epostaBaglantisi(aday.eposta) ? null : `/crm/adaylar/${aday.kod}/eposta`;
 }
 
+/**
+ * Sorgunun ilk cevabı hâlâ yoldaysa doğrudur. Hata da bir cevaptır.
+ * İstemci hatalı isteği yeniden dener. Sayfa o denemeyi beklemez.
+ */
+const ilkCevapYolda = (sorgu: { isLoading: boolean; failureCount: number }): boolean =>
+  sorgu.isLoading && sorgu.failureCount === 0;
+
+/**
+ * Yazabilen kullanıcı not alanının üstünde "Müşterinin yolu" listesini görür.
+ * Liste sonradan gelirse not alanı aşağı kayar. Kullanıcı o anda yanlış yere basar.
+ * Bu yüzden liste adayın cevabı beklenmeden istenir. Sayfa ilk açılışta ikisini birlikte bekler.
+ * Listeyi kimin göreceğini izin söyler. Bu yüzden sayfa iznin ilk cevabını da bekler.
+ */
+function useIlkCizim(kod: string, sorgu: ReturnType<typeof useAdaySorgusu>, yazabilir: boolean) {
+  const gecerli = gecerliKodMu(kod);
+  const izinler = useIzinlerSorgusu();
+  const katalog = useDurumKatalogu(!CRM_KIPI && yazabilir && gecerli);
+  // Çizilen sayfa iskelete dönmez. Liste yeniden istense de açık form korunur.
+  const [cizilenKod, setCizilenKod] = useState<string | null>(null);
+  const durum = sayfaDurumu(gecerli, sorgu);
+  if (durum !== 'hazir' || cizilenKod === kod) return durum;
+  if (!CRM_KIPI && (ilkCevapYolda(izinler) || ilkCevapYolda(katalog))) return 'yukleniyor';
+  setCizilenKod(kod);
+  return durum;
+}
+
 export function useAday(kod: string) {
   const { t } = useTranslation();
   const gecerli = gecerliKodMu(kod);
@@ -53,6 +81,7 @@ export function useAday(kod: string) {
   const guncelle = useAdayGuncelle(kod);
   const donusum = useAdayDonustur(kod);
   const izin = useIzinler();
+  const durum = useIlkCizim(kod, sorgu, izin.yazabilir);
   // Satış temsilcisini kimin değiştirebildiğini sunucu söyler. Rol adına bakılmaz.
   const sorumlular = useSorumlularSorgusu(izin.sorumluAtayabilir && gecerli);
   const gorevIslemi = useGorevIslemi();
@@ -105,7 +134,7 @@ export function useAday(kod: string) {
   }
 
   return {
-    durum: sayfaDurumu(gecerli, sorgu),
+    durum,
     hataMesaji: hataMesaji(sorgu.error),
     tekrarDene: () => void sorgu.refetch(),
     aday,

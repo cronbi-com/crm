@@ -352,3 +352,135 @@ describe('useAday: sorumlu ve dönüştürme', () => {
     expect(ortak.izin).toMatchObject({ yazabilir: true, sorumluAtayabilir: false });
   });
 });
+
+/**
+ * Kabul cümlesi: Aday sayfası "Müşterinin yolu" listesiyle birlikte, tek seferde çizilir.
+ * Liste sonradan gelirse not alanı aşağı kayar ve kullanıcı yanlış yere basar.
+ */
+describe('useAday: sayfa durum listesini bekler', () => {
+  const ADAY = 'ADY-0002';
+
+  /** Bir ucun cevabını testin bıraktığı ana kadar tutar ve istekleri sayar. */
+  function ucuTut(yol: string, cevap?: () => Response) {
+    let birak = () => {};
+    const kapi = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    const kayit = { istek: 0, birak: () => birak() };
+    sunucu.use(
+      http.get(`*/api/v1/crm/${yol}`, async () => {
+        kayit.istek += 1;
+        await kapi;
+        // Cevap verilmezse örnek API'nin kendi cevabı gelir.
+        return cevap?.();
+      }),
+    );
+    return kayit;
+  }
+  const katalogTut = (cevap?: () => Response) => ucuTut('durum-gruplari', cevap);
+  const bozuk = () => HttpResponse.json({ kod: 'x', mesaj: 'Liste okunamadı.' }, { status: 500 });
+
+  /** Her çizimdeki durumu sırayla yazar. */
+  function durumlariYaz(istemci?: QueryClient) {
+    const durumlar: string[] = [];
+    const kayit = hookCiz(
+      () => {
+        const model = useAday(ADAY);
+        durumlar.push(model.durum);
+        return model;
+      },
+      'ortak',
+      '/crm/adaylar/$adayKodu',
+      `/crm/adaylar/${ADAY}`,
+      istemci,
+    );
+    return { durumlar, kayit };
+  }
+
+  it('liste gelene kadar yükleniyor kalır, gelince hazır olur', async () => {
+    const katalog = katalogTut();
+    const kayit = ciz(ADAY);
+    const m = await bekle(kayit, (x) => x.aday !== null && x.izin.hazir);
+    expect(m.durum).toBe('yukleniyor');
+    katalog.birak();
+    await bekle(kayit, (x) => x.durum === 'hazir');
+    expect(katalog.istek).toBe(1);
+  });
+
+  it('listeyi adayın cevabını beklemeden ister', async () => {
+    const katalog = katalogTut();
+    sunucu.use(http.get('*/api/v1/crm/adaylar/:kod', () => new Promise<never>(() => {})));
+    const kayit = ciz(ADAY);
+    await bekle(kayit, () => katalog.istek === 1);
+    expect(kayit.son?.aday).toBeNull();
+    katalog.birak();
+  });
+
+  it('izin adaydan sonra gelirse de liste olmadan açılmaz', async () => {
+    const izinler = ucuTut('izinler');
+    const katalog = katalogTut();
+    const { durumlar, kayit } = durumlariYaz();
+    await bekle(kayit, (x) => x.aday !== null);
+    izinler.birak();
+    await bekle(kayit, (x) => x.izin.hazir && katalog.istek === 1);
+    expect(durumlar).not.toContain('hazir');
+    katalog.birak();
+    await bekle(kayit, (x) => x.durum === 'hazir');
+  });
+
+  it('liste hata verirse sayfa açılır', async () => {
+    const katalog = katalogTut(bozuk);
+    const kayit = ciz(ADAY);
+    const m = await bekle(kayit, (x) => x.aday !== null && x.izin.hazir);
+    expect(m.durum).toBe('yukleniyor');
+    katalog.birak();
+    const sonra = await bekle(kayit, (x) => x.durum !== 'yukleniyor');
+    expect(sonra.durum).toBe('hazir');
+    expect(sonra.hataMesaji).toBeUndefined();
+  });
+
+  it('liste hata verince sayfa ikinci denemeyi beklemez', async () => {
+    // Uygulamada istemci hatalı isteği bir kez daha dener.
+    const istemci = new QueryClient({
+      defaultOptions: { queries: { retry: 1, retryDelay: 60_000 } },
+    });
+    const katalog = katalogTut(bozuk);
+    const kayit = ciz(ADAY, 'ortak', istemci);
+    const m = await bekle(kayit, (x) => x.aday !== null && x.izin.hazir);
+    expect(m.durum).toBe('yukleniyor');
+    katalog.birak();
+    await bekle(kayit, (x) => x.durum === 'hazir');
+    expect(katalog.istek).toBe(1);
+    istemci.clear();
+  });
+
+  it('yazma izni olmayan kullanıcıda listeyi istemez ve beklemez', async () => {
+    const katalog = katalogTut();
+    const m = await bekle(ciz(ADAY, 'muhasebe'), (x) => x.durum === 'hazir' && x.izin.hazir);
+    expect(m.izin.yazabilir).toBe(false);
+    expect(katalog.istek).toBe(0);
+    katalog.birak();
+  });
+
+  it('biçimi yanlış kodda listeyi istemez', async () => {
+    const katalog = katalogTut();
+    const m = await bekle(ciz('gecersiz'), (x) => x.izin.hazir);
+    expect(m.durum).toBe('bulunamadi');
+    expect(katalog.istek).toBe(0);
+    katalog.birak();
+  });
+
+  it('açılmış sayfa, liste yeniden istenince yükleniyor olmaz', async () => {
+    const istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { durumlar, kayit } = durumlariYaz(istemci);
+    await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    const ilkHazir = durumlar.indexOf('hazir');
+    const katalog = katalogTut();
+    // Liste önbellekten silinir ve baştan istenir. Cevap yoldayken açık form korunur.
+    act(() => void istemci.resetQueries({ queryKey: ['crm', 'durum-gruplari'] }));
+    await bekle(kayit, () => katalog.istek === 1);
+    katalog.birak();
+    await bekle(kayit, () => istemci.isFetching() === 0);
+    expect(durumlar.slice(ilkHazir)).not.toContain('yukleniyor');
+  });
+});
