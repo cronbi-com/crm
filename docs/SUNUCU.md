@@ -870,7 +870,9 @@ Sayfa adresleri de izin listesidir. Proje kullanıcısı yalnız şu sayfaları 
 | `/` | Sitenin kök adresi. |
 | `/login` | Giriş sayfası. Frappe oturumu açık kullanıcıyı buradan `/apps` adresine yollar. O adres kapalıdır. |
 | `/update-password` | Parola belirleme sayfası. Davet ve parola sıfırlama e-postası bu sayfaya gelir. |
-| `/me` | Kullanıcının kendi hesap sayfası. Yalnız kendi adını ve hesap bağlantılarını gösterir. |
+| `/me` | Ekipteki kişiyi CRM'deki “Hesabım” sayfasına gönderir. Ekip dışındaki kişi kısa hesap sayfasını görür. |
+| `/third_party_apps` | Kullanıcının izin verdiği uygulamalar. Yalnız kendi izinlerini gösterir. |
+| `/baglanti/<ad>` | E-postadaki kısa bağlantı. Yalnız `crm/kisa_yol.py` listesindeki adlar açıktır. |
 | `/website_script.js` | Giriş ve parola sayfalarının yüklediği site betiği. Veri taşımaz. |
 | `/panel` ve alt adresleri | Ürünün kendi ön yüzü. Sayfa veri taşımaz. Veriyi ön yüz bu uygulamanın uçlarından alır. |
 | `/assets/...`, `/files/...`, `/private/files/...` | Dosyalar. Gizli dosyayı Frappe bağlı kaydın iznine göre verir. |
@@ -879,11 +881,11 @@ Sayfa adresleri de izin listesidir. Proje kullanıcısı yalnız şu sayfaları 
 - `.html` ve `.md` eki düşer. `index` adresi kök adrestir. Sayfa adı küçük harfle karşılaştırılır.
 - Dosya önekleri harfi harfine karşılaştırılır. Üst klasöre çıkan adres kapalıdır. Örnek: `/files/../app`.
 - Listede olmayan her sayfa 403 alır. Var olan kayıt ile olmayan kayıt aynı yanıtı alır.
-- `/logout` Frappe'de bir sayfa değildir. Çıkış `logout` ve `web_logout` işlevleriyle yapılır.
+- `/logout` çıkış sayfasıdır. Bu listede yoktur, bu yüzden proje kullanıcısına kapalıdır. Proje kullanıcısı CRM'deki düğmeyle çıkar.
 - Bu uygulamanın ekranı Frappe'nin hiçbir sayfasını açmaz. Ekran yalnız `/api/v1` uçlarını çağırır.
 - Hesap bağlama dönüşü bir sayfa değil, bir işlev adresidir. Frappe sonra kullanıcıyı ekranın verdiği yola yollar.
 - Ekran o yolu vermezse Frappe kullanıcıyı `/app/connected-app/...` adresine yollar. O adres proje kullanıcısına kapalıdır.
-- Parolasını belirleyen kullanıcıyı Frappe `/app` adresine yollar. Proje kullanıcısı orada 403 görür ve ekranın adresine kendisi gider.
+- Parolasını belirleyen kullanıcı “Girişe geçin” düğmesini görür. Düğme CRM'in giriş sayfasını açar.
 
 Misafir isteği iki durumda reddedilir:
 
@@ -1639,7 +1641,13 @@ Projenin hazır metni yoksa logo yerine projenin adı yazar. Projenin adı da yo
 3. `test_sistem_epostalari` testini çalıştırın. Test, kurulu uygulamaların bütün e-posta şablonlarını dener.
 
 Bu testler her PR'da ve `main` dalına her gönderimde kendiliğinden çalışır. İş `.github/workflows/sistem-epostalari.yml` dosyasındadır.
-İş, Frappe 16 sitesini `.github/ci/frappe-kur.sh` ile kurar. Frappe'yi yükseltince o dosyadaki sürümleri de yükseltin.
+İş, Frappe 16 sitesini `.github/ci/frappe-kur.sh` ile kurar. Frappe'yi şu sırayla yükseltin:
+
+1. Önce `.github/ci/frappe-kur.sh` dosyasındaki sürümü yükseltin.
+2. Testlerin geçmesini bekleyin. Test düşerse eksik metni ya da sayfayı ekleyin.
+3. Testler geçince canlı siteyi yükseltin.
+
+Bu denetim için zamanlanmış iş yoktur. Sürümü yükselten kişi bu sırayı uygular.
 
 #### Giriş ve ileti sayfaları
 
@@ -1650,7 +1658,10 @@ Ortak görünüm `templates/sayfa.html` dosyasındadır. Logo, renk ve Türkçe 
 - Betiğe yeni bir cümle eklenirse `test_giris_sayfalari` testi düşer. Cümleyi `GIRIS_METINLERI` listesine ekleyin.
 - Sunucunun yeni bir iletisi İngilizce görünürse `SAYFA_CUMLELERI` listesine ekleyin.
 - Hatanın teknik ayrıntısını yalnız “System Manager” rolü olan kişi görür.
-- `/me`, `/portal` ve `/third_party_apps` adresleri ekipteki kişiyi CRM'deki “Hesabım” sayfasına götürür. Ekip dışındaki kişi kısa bir hesap sayfası görür.
+- `/me` ve `/portal` adresleri ekipteki kişiyi CRM'deki “Hesabım” sayfasına götürür. Ekip dışındaki kişi kısa bir hesap sayfası görür.
+- `/third_party_apps` sayfası, kişinin izin verdiği uygulamaları gösterir. Kişi “İzni kaldırın” düğmesiyle izni geri alır.
+- ERPNext portal menüsü `/me` sayfasında görünmez. O menünün açtığı sayfalar henüz projenin görünümünü taşımaz.
+- Frappe'nin `www` klasöründeki her sayfa ya burada ezilir ya da nedeni `EZILMEYEN_SAYFALAR` listesinde yazar. Yeni sayfa çıkarsa test düşer.
 - Yönetici masaüstü (`/desk`) değişmez.
 
 #### Parola sayfası
@@ -1660,12 +1671,26 @@ Parolayı Frappe'nin kendi `update_password` ucu kaydeder. Parolanın gücüne v
 
 - Bağlantının süresini Frappe'deki “System Settings” kaydı belirler. Alanın adı `reset_password_link_expiry_duration` olur. E-posta bu süreyi yazar.
 - Parola anahtarı adreste `#` işaretinden sonra durur. Tarayıcı bu bölümü sunucuya göndermez. Anahtar bu yüzden sunucu günlüğüne yazılmaz.
+- Sayfa açılırken bağlantının geçerli olup olmadığına bakılmaz. Giriş yapmamış birine anahtar deneten bir uç açmak istemiyoruz. Kişi bağlantının geçersiz olduğunu parolayı kaydederken öğrenir.
 - Parola değişince kişinin öteki cihazlardaki oturumları kapanır.
 - Kişi parolasını kaydedince “Girişe geçin” düğmesini görür. Düğme `sp_on_yuz_adresi` ayarındaki sitenin giriş sayfasını açar.
 - Ekip dışındaki kişi “Devam edin” düğmesini görür. Düğme kişinin istediği sayfayı açar. Başka siteye giden adres kullanılmaz.
 
+#### E-postadaki kısa bağlantılar
+
+Frappe bazı bağlantılara kendi işlevinin uzun adını yazar. E-postada bu adın yerine `/baglanti/<ad>` yazar. Örneğin giriş bağlantısı `/baglanti/giris?key=...` olur.
+Kısa yolu sunucu açar ve asıl işleve yönlendirir. Kod `crm/kisa_yol.py` dosyasındadır.
+
+- Yalnız `KISA_YOLLAR` listesindeki adlar açılır. Öteki adlar 404 alır.
+- Kısa yol başka siteye yönlendirmez ve yetki vermez. İmzayı ve anahtarı asıl işlev denetler.
+- Uygulama anahtarı günlüğe yazmaz. Web sunucusunun erişim günlüğü sorguyu yazabilir. Bu, uzun adreste de böyledir.
+- Abonelikten çıkma adresi tek alıcılı e-postada kısalır. Frappe 16'da alıcı birden çoksa uzun adres kalır. Frappe o adreste kişinin e-posta adresini şifreler.
+- `tradehub_core` bu kısa yolu kullanmaz.
+
+#### Düz metindeki adresler
+
 E-postanın düz metninde sunucunun adresi yerine `<ekran adresi>/gecis#...` yazar. Ekran bu adresten sunucunun sayfasına geçer.
-Önce ekranı, sonra sunucuyu yayınlayın. Ekran eski kalırsa düz metindeki bağlantı çalışmaz. HTML'deki düğme yine çalışır.
+Önce sunucuyu, hemen ardından ekranı yayınlayın. Ekran yayınlanana kadar düz metindeki bağlantı çalışmaz. HTML'deki düğme bu arada da çalışır.
 
 `tradehub_core` bu kancayı ve şablonları kullanmaz. O sitelerin sistem e-postaları kendi markasını taşır.
 

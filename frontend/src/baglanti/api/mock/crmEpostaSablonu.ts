@@ -177,6 +177,9 @@ const satir = (ic: string, stil: string, ek = '') =>
 const govde = `font-size:16px;line-height:26px;color:${RENK.murekkep}`;
 const bag = (href: string, yazi: string) =>
   `<a href="${kacis(href)}" style="color:${RENK.bag};text-decoration:underline">${yazi}</a>`;
+/** Yan yana duran bağlantı. Dokunma alanı 44 pikseldir. Satır kırılınca alanlar üst üste binmez. */
+const dokunmaBagi = (href: string, yazi: string) =>
+  `<a href="${kacis(href)}" style="display:inline-block;margin-right:16px;line-height:44px;color:${RENK.bag};text-decoration:underline">${yazi}</a>`;
 const yanBosluk = `border-left:24px solid ${RENK.yuzey};border-right:24px solid ${RENK.yuzey}`;
 type Satir = [ic: string, stil: string, anahtar?: string];
 /** Renkli kutu: art arda gelen satırlar. Son satır alttaki beyaz boşluğu taşır. */
@@ -331,12 +334,15 @@ const altHtml = (g: EpostaGirdisi) => {
   const sayiVar = secilenKartlar(g).some((k) => k.sayiCumlesi);
   return (
     satir(
-      bag(`${SITE_ADRESI}/`, siteYazi) + SOSYAL.map((s) => ` &nbsp; ${bag(s.href, s.ad)}`).join(''),
-      `${kucuk};padding:20px 24px 8px;border-top:1px solid ${RENK.cizgi}`,
+      [
+        dokunmaBagi(`${SITE_ADRESI}/`, siteYazi),
+        ...SOSYAL.map((s) => dokunmaBagi(s.href, s.ad)),
+      ].join(' '),
+      `${kucuk};padding:12px 24px 0;border-top:1px solid ${RENK.cizgi}`,
     ) +
     satir(
-      `Segika, ${kacis(adres)}<br>${bag(ILETISIM.telefonHref, ILETISIM.telefon)} &nbsp; ${bag(`mailto:${ILETISIM.eposta}`, ILETISIM.eposta)}`,
-      `${kucuk};padding:0 24px 8px`,
+      `Segika, ${kacis(adres)}<br>${dokunmaBagi(ILETISIM.telefonHref, ILETISIM.telefon)} ${dokunmaBagi(`mailto:${ILETISIM.eposta}`, ILETISIM.eposta)}`,
+      `${kucuk};padding:4px 24px 0`,
     ) +
     (sayiVar ? satir(kacis(OLCEK_KAYNAGI), `${kucuk};padding:0 24px 8px`) : '') +
     satir(

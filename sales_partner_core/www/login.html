@@ -198,7 +198,11 @@
       alan.value = adres;
       d.disabled = false;
       d.textContent = 'Yeniden gönderin';
+      // Ekran okuyucu yalnız değişen yazıyı okur. İkinci istekte aynı yazı silinip yeniden yazılır.
+      const icerik = [...kutu.childNodes];
+      kutu.replaceChildren();
       kutu.classList.remove('hidden');
+      setTimeout(() => kutu.append(...icerik), 150);
     });
     alan.addEventListener('input', () => { kutu.classList.add('hidden'); d.textContent = d.dataset.yazi; }, { once: true });
   });

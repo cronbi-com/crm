@@ -6,4 +6,11 @@
 <p><a class="btn" href="{{ link }}">Parolanızı belirleyin</a></p>
 {% if sp_eposta_suresi() %}<p>Bu bağlantı {{ sp_eposta_suresi() }} geçerlidir. Süre dolarsa açılan sayfadan yeni bağlantı isteyebilirsiniz.</p>{% endif %}
 <p>Giriş yaparken şu e-posta adresini kullanın: <strong>{{ kime | e }}</strong></p>
+{% set giris = sp_eposta_girisi(kime) %}{% if giris.endswith("/login") -%}
+{#- Ekip dışındaki kişi sunucunun giriş sayfasını açar. Sunucunun adresi e-postada görünmez. -#}
+<p>Parolanızı belirledikten sonra hep bu bağlantıyla giriş yapın.</p>
+<p><a href="{{ giris | e }}">Giriş sayfasını açın</a></p>
+{%- else -%}
+<p>Parolanızı belirledikten sonra hep şu adresten giriş yapın: <a href="{{ giris | e }}">{{ giris | e }}</a></p>
+{%- endif %}
 <p class="text-muted">Bu hesabı beklemiyorsanız bir şey yapmanız gerekmez. Bu e-postayı silebilirsiniz.</p>

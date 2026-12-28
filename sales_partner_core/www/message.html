@@ -1,5 +1,7 @@
 {% extends "sales_partner_core/templates/sayfa.html" %}
 {% set ileti_basligi = sp_sayfa_metni((title or "") | striptags | e, "Bilgi") %}
+{#- Adreste tek kullanımlık anahtar olabilir. Tarayıcı adresi hiçbir isteğe yazmaz. -#}
+{% block ust %}<meta name="referrer" content="no-referrer">{% endblock %}
 {% block baslik %}{{ ileti_basligi }}{% endblock %}
 {% block stil %}{% include "sales_partner_core/templates/ileti_stili.css" %}{% endblock %}
 {% block icerik %}

@@ -87,6 +87,7 @@ import json
 
 import frappe
 
+from sales_partner_core.crm.kisa_yol import KISA_KOK, KISA_YOLLAR
 from sales_partner_core.crm.tradehub_modulleri import KAPALI_TRADEHUB_MODULLERI
 from sales_partner_core.crm.yetki import ROL_ESLEMESI, varsayilan_proje
 
@@ -156,6 +157,7 @@ IZINLI_UCLAR = {
     "frappe.core.doctype.user.user.update_password": "Kullanıcı kendi parolasını belirler. Davet bağlantısı bu işlevi çağırır.",
     "frappe.core.doctype.user.user.test_password_strength": "Parola sayfası yazılan parolanın gücünü sorar.",
     "frappe.core.doctype.user.user.reset_password": "Kullanıcı parola sıfırlama e-postası ister.",
+    "frappe.www.third_party_apps.delete_client": "Kullanıcı bir uygulamaya verdiği izni kaldırır. Yalnız kendi iznini siler.",
     "upload_file": "Ekip paneli dosya yükler. Dosyanın bağlandığı kayıt izin kancasından geçer.",
     "web_logout": "Giriş ve parola sayfalarındaki çıkış bağlantısı.",
     "frappe.integrations.doctype.connected_app.connected_app.callback": (
@@ -181,7 +183,10 @@ IZINLI_SAYFALAR = {
     "login": "Giriş sayfası.",
     "update-password": "Parola belirleme sayfası. Davet ve parola sıfırlama e-postası bu sayfaya gelir.",
     "me": "Kullanıcının kendi hesap sayfası. Yalnız kendi adını ve hesap bağlantılarını gösterir.",
+    "third_party_apps": "Kullanıcının izin verdiği uygulamalar. Yalnız kendi izinlerini gösterir.",
     "website_script.js": "Giriş ve parola sayfalarının yüklediği site betiği. Veri taşımaz.",
+    # E-postadaki kısa yollar. Yol yetki vermez: gittiği işlev bu dosyadaki kurallardan ayrıca geçer.
+    **{f"{KISA_KOK.strip('/')}/{ad}": "E-postadaki kısa bağlantı. Veri taşımaz, aynı sitedeki tek bir işleve gider." for ad in KISA_YOLLAR},
 }
 # Dosya adresleri. Önek harfi harfine karşılaştırılır. Gizli dosyayı Frappe bağlı kaydın iznine göre verir.
 IZINLI_SAYFA_ONEKLERI = ("assets/", "files/", "private/files/")

@@ -1,4 +1,4 @@
 <!--sp-sablon-->
 <p>{{ message }}</p>
-<p>{% for action in actions %}<a class="btn" href="{{ action.action_link }}">{{ _(action.action_name) }}</a> {% endfor %}</p>
+<p>{% for action in actions %}<a class="btn" href="{{ action.action_link }}">{{ sp_eylem_adi(action.action_name) | e }}</a> {% endfor %}</p>
 <p class="text-muted">Bu e-posta yalnız size özeldir. Başkasına göndermeyin.</p>

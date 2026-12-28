@@ -242,6 +242,13 @@ def bag(adres: str, yazi: str, renk: str) -> str:
     return f'<a href="{kacis(adres)}" style="color:{renk};text-decoration:underline">{yazi}</a>'
 
 
+def dokunma_bagi(adres: str, yazi: str, renk: str) -> str:
+    """Yan yana duran bağlantı. Dokunma alanı 44 pikseldir. Satır kırılınca alanlar üst üste binmez."""
+    return (
+        f'<a href="{kacis(adres)}" style="display:inline-block;margin-right:16px;line-height:44px;color:{renk};text-decoration:underline">{yazi}</a>'
+    )
+
+
 def kutu(r: dict, satirlar: list[tuple], renk: str, bolum: str, alt: int) -> str:
     """Renkli kutu: art arda gelen satırlar. Son satır alttaki beyaz boşluğu taşır.
 
@@ -504,13 +511,16 @@ def iletisim_html(g: dict) -> str:
     iletisim = v["iletisim"]
     kucuk = f"font-size:16px;line-height:25px;color:{r['soluk']}"
     site_yazi = v["site_adresi"].replace("https://", "")
-    telefon = f"{bag(iletisim['telefon_baglantisi'], iletisim['telefon'], r['bag'])} &nbsp; " if iletisim.get("telefon") else ""
-    eposta_bagi = f"mailto:{iletisim['eposta']}"
-    return satir(
-        r,
-        bag(f"{v['site_adresi']}/", site_yazi, r["bag"]) + "".join(f" &nbsp; {bag(s['adres'], s['ad'], r['bag'])}" for s in v["sosyal"]),
-        f"{kucuk};padding:20px 24px 8px;border-top:1px solid {r['cizgi']}",
-    ) + satir(r, f"{kacis(kunye(v))}<br>{telefon}{bag(eposta_bagi, iletisim['eposta'], r['bag'])}", f"{kucuk};padding:0 24px 8px")
+    baglantilar = [(f"{v['site_adresi']}/", site_yazi), *((s["adres"], s["ad"]) for s in v["sosyal"])]
+    ulasim = [(iletisim["telefon_baglantisi"], iletisim["telefon"])] if iletisim.get("telefon") else []
+    ulasim.append((f"mailto:{iletisim['eposta']}", iletisim["eposta"]))
+
+    def yan_yana(liste: list[tuple]) -> str:
+        return " ".join(dokunma_bagi(adres, kacis(yazi), r["bag"]) for adres, yazi in liste)
+
+    return satir(r, yan_yana(baglantilar), f"{kucuk};padding:12px 24px 0;border-top:1px solid {r['cizgi']}") + satir(
+        r, f"{kacis(kunye(v))}<br>{yan_yana(ulasim)}", f"{kucuk};padding:4px 24px 0"
+    )
 
 
 def alt_html(g: dict) -> str:

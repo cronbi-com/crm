@@ -10,6 +10,8 @@ app_license = "Henüz seçilmedi"
 
 # Ön yüz `/panel` adresinde açılır. Alt adresleri tarayıcıdaki uygulama kendisi çözer.
 # Sayfayı `npm run build:frappe` üretir. Bu yolda nginx kuralı gerekmez.
+# E-postadaki kısa bağlantılar: `/baglanti/giris` gibi. Yalnız sabit listedeki işlevlere gider (`crm/kisa_yol.py`).
+page_renderer = ["sales_partner_core.crm.kisa_yol.KisaYol"]
 website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "panel"}]
 
 # Frappe CRM tablolarına eklenen alanlar, kod eşlemeleri ve eski kayıtların kodları her göçten sonra denetlenir.
@@ -26,6 +28,8 @@ jinja = {
     "methods": [
         "sales_partner_core.crm.eposta_kabugu.sp_eposta_adi",
         "sales_partner_core.crm.eposta_kabugu.sp_eposta_suresi",
+        "sales_partner_core.crm.eposta_kabugu.sp_eposta_girisi",
+        "sales_partner_core.crm.eposta_kabugu.sp_eylem_adi",
         "sales_partner_core.crm.sayfa_kabugu.sp_sayfa_bilgisi",
         "sales_partner_core.crm.sayfa_kabugu.sp_sayfa_metni",
     ]

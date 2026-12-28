@@ -790,6 +790,7 @@ class TestKancaninSinirlari(FrappeYoluTesti):
         "frappe.core.doctype.user.user.update_password",
         "frappe.core.doctype.user.user.test_password_strength",
         "frappe.core.doctype.user.user.reset_password",
+        "frappe.www.third_party_apps.delete_client",
         "tradehub_core.api.v1.auth.get_session_user",
         "tradehub_core.api.order.get_orders",
         # Adı kapalı bir modülün adıyla başlayan ama başka modül olan ad açıktır.
@@ -828,7 +829,7 @@ class TestKancaninSinirlari(FrappeYoluTesti):
     # Proje kullanıcısının açabildiği sayfa adresleri. Liste izin listesidir. Yazım farkları da aynı sayfadır.
     ACIK_ADRESLER = (
         "/", "/index", "/index.html", "/login", "/login/", "/ login", "/login.html", "/LOGIN", "/update-password",
-        "/update-password.html", "/me", "/me/", "/website_script.js",
+        "/update-password.html", "/me", "/me/", "/website_script.js", "/third_party_apps", "/baglanti/giris", "/baglanti/davet",
         "/assets/frappe/a.js", "/files/a.png", "/private/files/a.pdf",
         # Ürünün kendi ön yüzü Frappe'nin içinden `/panel` adresinde sunulabilir. Alt adresleri ön yüz çözer.
         "/panel", "/panel/", "/panel.html", "/panel/crm/adaylar", "/panel/crm/adaylar/ADY-0001", "/panel/ayarlar/x/y",
@@ -836,9 +837,9 @@ class TestKancaninSinirlari(FrappeYoluTesti):
     # İzin listesinde olmayan her sayfa kapalıdır. İlk altısı 23 Aralık 2026 Çarşamba günü ölçülen adreslerdir.
     KAPALI_SAYFALAR = (
         "/ app", "/CRM Lead", "/CRM Lead/CRM-LEAD-2026-00001", "/CRM Lead/yok-boyle-kayit", "/crm lead/CRM-LEAD-2026-00001", "/APP",
-        "/app.html", "/app/index", "/apps", "/third_party_apps", "/search", "/profile", "/message", "/application",
+        "/app.html", "/app/index", "/apps", "/search", "/profile", "/message", "/application",
         "/crm-tanitim", "/teklif/abc", "/update-profile/a@b.test", "/request-for-account-deletion", "/backups/a.sql.gz",
-        "/.well-known/security.txt", "/Contact/Ad Soyad", "/printviewer", "/listeler", "/mee", "/login/ek",
+        "/.well-known/security.txt", "/Contact/Ad Soyad", "/printviewer", "/listeler", "/mee", "/login/ek", "/baglanti", "/baglanti/yok", "/baglanti/giris/ek", "/baglanti/../app",
         # `/panel` yalnız kendi adıyla ve kendi alt adresleriyle açıktır. Benzer ad ve üst klasöre çıkan adres kapalıdır.
         "/panelx", "/panel-yonetim", "/panell/crm", "/panel/../app", "/panel/..", "/Panel/../CRM Lead/x",
         # Dosya önekleri yazımı tam tutmalıdır. Üst klasöre çıkan adres kapalıdır.

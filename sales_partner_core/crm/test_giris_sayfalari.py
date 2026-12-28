@@ -8,6 +8,7 @@ Frappe, ERPNext ya da İngilizce metin bulursa düşer.
 
 import json
 import re
+from pathlib import Path
 from unittest import skipIf
 from unittest.mock import patch
 
@@ -263,9 +264,8 @@ class TestOrtakSayfalar(GirisSayfasi):
         frappe.set_user(self.uye_ac())
         html = self.sayfa("/me")
         self.assertIn("uye@ornek.test", self.denetle(html))
-        for yol in ("/portal", "/third_party_apps"):
-            set_request(method="GET", path=yol)
-            self.assertEqual(get_response().headers["Location"], "/me")
+        set_request(method="GET", path="/portal")
+        self.assertEqual(get_response().headers["Location"], "/me")
         for html in (self.sayfa("/yok-boyle-sayfa", kod=404), self.ileti_sayfasi("Bilgi", "Merhaba", primary_action="/")):
             self.assertNotIn("/giris", html)
             self.assertRegex(html, r'href="/me"[^>]*>Hesabınıza dönün')
@@ -278,7 +278,7 @@ class TestOrtakSayfalar(GirisSayfasi):
         for kisi in ("Guest", "Administrator"):
             frappe.set_user(kisi)
             ekran = sp_sayfa_bilgisi()["giris"].removesuffix("/giris")
-            for yol in ("/me", "/profile", "/third_party_apps", "/portal"):
+            for yol in ("/me", "/profile", "/portal", *(["/third_party_apps"] if kisi == "Guest" else [])):
                 with self.subTest(kisi=kisi, yol=yol):
                     set_request(method="GET", path=yol)
                     frappe.local.form_dict = frappe._dict()
@@ -357,3 +357,193 @@ class TestOrtakSayfalar(GirisSayfasi):
         kok = frappe.get_app_path("sales_partner_core")
         for yol in ("www/desk.html", "www/app.html", "templates/includes/splash_screen.html", "templates/base.html", "templates/web.html"):
             self.assertFalse(os.path.exists(os.path.join(kok, yol)), yol)
+
+    def test_frappenin_her_sayfasi_ezilir_ya_da_gerekcesi_yazar(self):
+        """Frappe'nin `www` klasörü taranır. Yeni sürüm yeni bir sayfa eklerse bu test düşer.
+
+        Sayfayı okuyun. Müşteri görebiliyorsa `www/` klasörüne kendi sayfamızı ekleyin. Göremiyorsa nedenini listeye yazın.
+        """
+        from sales_partner_core.crm.sayfa_kabugu import EZILMEYEN_SAYFALAR
+
+        def sayfalar(uygulama: str) -> set[str]:
+            kok = Path(frappe.get_app_path(uygulama, "www"))
+            return {str(d.relative_to(kok).with_suffix("")).removesuffix("/index") for d in kok.rglob("*") if d.suffix in (".html", ".md") and "_test" not in d.parts}
+
+        frappenin, bizim = sayfalar("frappe"), sayfalar("sales_partner_core")
+        self.assertGreater(len(frappenin), 15)
+        self.assertEqual(sorted(frappenin - bizim - set(EZILMEYEN_SAYFALAR)), [])
+        self.assertEqual(sorted(bizim & set(EZILMEYEN_SAYFALAR)), [])
+        for ad, neden in EZILMEYEN_SAYFALAR.items():
+            self.assertTrue(neden.endswith("."), ad)
+
+    def test_ezilmeyen_sayfa_musteriye_urun_adi_gostermez(self):
+        from sales_partner_core.crm.sayfa_kabugu import EZILMEYEN_SAYFALAR
+
+        # Bazı Frappe sayfaları açılırken işlemi kaydeder. Deneme kayıtları veritabanında kalmasın diye kayıt kapatılır.
+        yama = patch.object(frappe.db, "commit")
+        yama.start()
+        self.addCleanup(yama.stop)
+        self.addCleanup(setattr, frappe.session, "data", frappe.session.data)
+        for kisi in ("Guest", self.uye_ac()):
+            # Yalnız Frappe 15'te olan sayfalar burada denenmez. Canlı sürüm Frappe 16'dır.
+            for ad in (*(a for a, neden in EZILMEYEN_SAYFALAR.items() if not neden.startswith("Frappe 15")), "studio", "studio/deneme", "about", "complete_signup", "modified_doc_alert"):
+                with self.subTest(kisi=kisi, ad=ad):
+                    frappe.set_user(kisi)
+                    # Gerçek istekte kullanıcının türü oturum kaydında yazar.
+                    frappe.session.data = frappe._dict(user_type="Website User")
+                    self.temizle()
+                    frappe.local.flags.redirect_location = None
+                    set_request(method="GET", path=f"/{ad}")
+                    frappe.local.form_dict = frappe._dict()
+                    yanit = get_response()
+                    if yanit.status_code == 200:
+                        self.assertNotRegex(gorunen(yanit.get_data(as_text=True)), YASAK)
+
+    def test_yonetici_studyoyu_acar(self):
+        if not Path(frappe.get_app_path("frappe", "www", "studio.html")).exists():
+            self.skipTest("Bu sürümde o sayfa yok.")
+        frappe.set_user("Administrator")
+        with patch.object(frappe.db, "commit"):
+            self.assertIn('id="studio"', self.sayfa("/studio"))
+
+    def onay_sayfasi(self, **ek) -> str:
+        baglam = {"title": "TKL-7", "doctype": "Quotation", "docname": "TKL-7 <i>x</i>", "action": "Approve", "alert_doc_change": False, "is_guest": True, "action_link": "https://site.ornek.test/api/method/onay?a=1&_signature=b", "pdf_link": "/api/method/pdf?name=TKL-7&a=1", **ek}
+        frappe.respond_as_web_page(title=None, html=None, template="confirm_workflow_action", context=baglam)
+        set_request(method="GET", path="/confirm_workflow_action")
+        html = get_response("confirm_workflow_action").get_data(as_text=True)
+        self.temizle()
+        return html
+
+    def test_is_akisi_onayi(self):
+        html = self.onay_sayfasi()
+        yazi = self.denetle(html)
+        self.assertIn("TKL-7 <i>x</i>", yazi)
+        self.assertNotIn("<i>x", html)
+        self.assertIn("Yapılacak işlem: Onaylayın", " ".join(yazi.split()))
+        self.assertNotIn("Approve", yazi)
+        self.assertIn("Müdüre gönderin", self.denetle(self.onay_sayfasi(action="Müdüre gönderin")))
+        self.assertIn('href="/login?redirect-to=https%3A//site.ornek.test/api/method/onay%3Fa%3D1%26_signature%3Db"', html)
+        self.assertIn('href="/api/method/pdf?name=TKL-7&amp;a=1"', html)
+        self.assertNotIn("sonra değişti", yazi)
+        html = self.onay_sayfasi(is_guest=False, alert_doc_change=True)
+        self.assertIn('href="https://site.ornek.test/api/method/onay?a=1&amp;_signature=b"', html)
+        self.assertNotIn("/login?", html)
+        self.assertIn("sonra değişti", self.denetle(html))
+
+    def test_is_akisi_ve_veri_silme_sonuclari(self):
+        for baslik, ileti in (
+            ("Link Expired", frappe._("Document {0} has been set to state {1} by {2}", lang="en").format("<strong>TKL-7</strong>", "<strong>Onaylandı</strong>", "<strong>Ayşe</strong>")),
+            ("Success", "Teklif: <strong>TKL-7</strong> is set to state <strong>Onaylandı</strong>"),
+            ("Invalid Link", "This link is invalid or expired. Please make sure you have pasted correctly."),
+            ("Confirmed", "The process for deletion of https://site.ornek.test data associated with ayse@ornek.test has been initiated."),
+            ("Link Expired", "This link has already been activated for verification."),
+        ):
+            with self.subTest(ileti=ileti):
+                self.denetle(self.ileti_sayfasi(baslik, ileti))
+
+    def test_davetin_hata_sayfasi_ne_yapilacagini_soyler(self):
+        for cumle, beklenen in (("Invalid or expired key", "yeni davet isteyin"), ("Invitation is expired", "Davetin süresi doldu"), ("Invitation is cancelled", "iptal edildi"), ("Invitation already accepted", "daha önce kabul ettiniz")):
+            for dil in ("tr", "en"):
+                with self.subTest(cumle=cumle, dil=dil):
+                    frappe.clear_messages()
+                    hata = None
+                    try:
+                        frappe.throw(title=frappe._("Error", lang=dil), msg=frappe._(cumle, lang=dil))
+                    except frappe.ValidationError as e:
+                        hata = e
+                    if hasattr(frappe.local, "response_headers"):
+                        from frappe.website.page_renderers.error_page import ErrorPage
+
+                        set_request(method="GET", path="/hata")
+                        frappe.local.form_dict = frappe._dict()
+                        html = ErrorPage(http_status_code=hata.http_status_code, title="Server Error", message="Uncaught Exception").render().get_data(as_text=True)
+                    else:
+                        html = self.ileti_sayfasi("Server Error", "", http_status_code=417)
+                    frappe.clear_messages()
+                    yazi = self.denetle(html)
+                    self.assertIn(beklenen, yazi)
+                    self.assertNotIn("Sunucuda bir hata oldu", yazi)
+
+    def test_ileti_sayfasi_adresini_disari_soylemez(self):
+        self.assertIn('<meta name="referrer" content="no-referrer">', self.ileti_sayfasi("Bilgi", "Merhaba"))
+
+    def test_taninmayan_hata_iletisi_ekrana_gelmez(self):
+        frappe.clear_messages()
+        frappe.msgprint("gizli-ayrinti: tablo adı")
+        frappe.local.form_dict = frappe._dict()
+        self.assertNotIn("gizli-ayrinti", self.ileti_sayfasi("Server Error", "", http_status_code=417))
+        frappe.clear_messages()
+
+    def test_bagli_uygulamanin_izni_kaldirilir(self):
+        from frappe.www.third_party_apps import delete_client
+
+        kisi = self.uye_ac()
+        frappe.set_user("Administrator")
+        istemci = frappe.get_doc(
+            {"doctype": "OAuth Client", "app_name": "Örnek <b>Uygulama</b>", "scopes": "all", "redirect_uris": "https://a.ornek.test", "default_redirect_uri": "https://a.ornek.test", "grant_type": "Authorization Code", "response_type": "Code"}
+        ).insert(ignore_permissions=True)
+        for kullanici in (kisi, "Administrator"):
+            frappe.get_doc(
+                {"doctype": "OAuth Bearer Token", "client": istemci.name, "user": kullanici, "scopes": "all", "access_token": frappe.generate_hash(length=20), "refresh_token": frappe.generate_hash(length=20), "expires_in": 60, "status": "Active"}
+            ).insert(ignore_permissions=True)
+        ad = frappe.db.get_value("OAuth Client", istemci.name, "app_name")
+        for kullanici in (kisi, "Administrator"):
+            frappe.set_user(kullanici)
+            html = self.sayfa("/third_party_apps")
+            yazi = self.denetle(html)
+            self.assertIn("Uygulama", yazi)
+            self.assertIn(f'href="/third_party_apps?app={istemci.name}"', html)
+            self.assertNotIn("<b>Uygulama", html)
+            onay = self.sayfa("/third_party_apps", app=istemci.name)
+            self.denetle(onay)
+            self.assertIn(f'data-istemci="{istemci.client_id}"', onay)
+            self.assertIn("X-Frappe-CSRF-Token", onay)
+            self.assertNotIn(istemci.client_secret or "yok-sır", onay)
+        self.assertTrue(ad)
+        frappe.set_user(kisi)
+        delete_client(istemci.client_id)
+        self.assertIn("Bağlı uygulama yok", self.denetle(self.sayfa("/third_party_apps")))
+        # Başkasının izni kalır. Başkasının uygulaması adresten açılamaz.
+        self.assertTrue(frappe.db.exists("OAuth Bearer Token", {"user": "Administrator", "client": istemci.name}))
+        self.assertNotIn("data-istemci=", self.sayfa("/third_party_apps", app=istemci.name))
+
+
+class TestKisaYol(GirisSayfasi):
+    def git(self, yol: str, sorgu: str = "", yontem: str = "GET"):
+        set_request(method=yontem, path=yol, query_string=sorgu)
+        frappe.local.form_dict = frappe._dict()
+        return get_response()
+
+    def test_yalniz_listedeki_islev_acilir(self):
+        from sales_partner_core.crm.kisa_yol import KISA_YOLLAR
+
+        self.assertLessEqual(len(KISA_YOLLAR), 6)
+        for ad, islev in KISA_YOLLAR.items():
+            for sorgu in ("", "key=a%20b%2Bc&x=%C5%9F&_signature=d", "redirect-to=https://kotu.ornek.test"):
+                yanit = self.git(f"/baglanti/{ad}", sorgu)
+                self.assertEqual(yanit.status_code, 302)
+                self.assertEqual(yanit.headers["Location"], f"/api/method/{islev}" + (f"?{sorgu}" if sorgu else ""))
+                self.assertEqual(yanit.headers["Cache-Control"], "no-store")
+                self.assertEqual(yanit.headers["Referrer-Policy"], "no-referrer")
+                self.assertEqual(yanit.get_data(), b"")
+        for yol in ("/baglanti", "/baglanti/", "/baglanti/yok", "/baglanti/frappe.client.get", "/baglanti/giris/ek", "/baglanti//kotu.ornek.test", "/baglanti/https://kotu.ornek.test", "/baglanti/GIRIS"):
+            self.assertEqual(self.git(yol).status_code, 404, yol)
+        self.assertEqual(self.git("/baglanti/giris", yontem="POST").status_code, 404)
+
+    def test_islevler_frappede_vardir(self):
+        from sales_partner_core.crm.kisa_yol import KISA_YOLLAR
+
+        for ad, islev in KISA_YOLLAR.items():
+            if ad == "davet" and not hasattr(frappe.local, "response_headers"):
+                continue  # Frappe 15'in bazı sürümlerinde davet yoktur.
+            # Frappe eski adı `override_whitelisted_methods` kancasıyla yeni işleve bağlar.
+            islev = (frappe.get_hooks("override_whitelisted_methods").get(islev) or [islev])[-1]
+            islev = f"frappe.handler.{islev}" if "." not in islev else islev
+            self.assertIn(frappe.get_attr(islev), frappe.whitelisted, ad)
+
+    def test_anahtar_onbellege_ve_hata_kaydina_yazilmaz(self):
+        once = frappe.db.count("Error Log")
+        self.git("/baglanti/giris", "key=cokgizlianahtar")
+        self.assertEqual(frappe.db.count("Error Log"), once)
+        for tablo in ("website_404", "website_redirects"):
+            self.assertNotIn("cokgizlianahtar", str(frappe.cache().hgetall(tablo)))

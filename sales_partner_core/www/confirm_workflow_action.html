@@ -1,0 +1,19 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{#- E-postadaki iş akışı düğmesinin açtığı onay sayfası. Bilgileri Frappe verir (`workflow_action.py`). -#}
+{% set is_adi = sp_eylem_adi(action) %}
+{% block baslik %}Kararınızı onaylayın{% endblock %}
+{% block stil %}{% include "sales_partner_core/templates/ileti_stili.css" %}{% endblock %}
+{% block icerik %}
+<h1>Kararınızı onaylayın</h1>
+<p>Kayıt: <strong>{{ docname | e }}</strong></p>
+<p>Yapılacak işlem: <strong>{{ is_adi | e }}</strong></p>
+{% if alert_doc_change %}<p class="bilgi">Bu kayıt, e-posta gönderildikten sonra değişti. Karar vermeden önce kaydı okuyun.</p>{% endif %}
+{% if pdf_link %}<a class="yazi-bag" href="{{ pdf_link | e }}" target="_blank" rel="noopener">Kaydı yeni sekmede açın</a>{% endif %}
+{% if is_guest %}
+<p>Düğmeye basınca giriş sayfası açılır. Giriş yapınca kararınız kaydedilir.</p>
+<a class="dugme" href="/login?redirect-to={{ (action_link or "") | urlencode }}">{{ is_adi | e }}</a>
+{% else %}
+<a class="dugme" href="{{ action_link | e }}">{{ is_adi | e }}</a>
+{% endif %}
+<a class="dugme ikincil" href="{{ sp_sayfa_bilgisi().giris | e }}">Vazgeçin</a>
+{% endblock %}

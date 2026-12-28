@@ -197,6 +197,19 @@ class TestGirisEpostalari(SistemEpostasi):
             self.assertIn(parca, yazi)
             self.assertIn(parca, e["metin"])
 
+    def test_davette_giris_adresi_yazar(self):
+        # Ekip dışındaki kişi CRM ekranına değil, sitenin giriş sayfasına gider.
+        uye = self.davet()
+        self.assertRegex(uye["html"], r'href="https?://[^"/]+/login"')
+        self.assertIn(f"Giriş sayfasını açın: {EKRAN}/gecis#/login", " ".join(uye["metin"].split()))
+        for yazi in (gorunen(uye["html"]), uye["metin"]):
+            self.assertNotIn("Bağlantıyı açın", yazi)
+        frappe.get_doc("User", ALICI).add_roles("Sales User")
+        e = self.davet()
+        self.assertIn(f'href="{EKRAN}/giris"', e["html"])
+        self.assertIn(f"{EKRAN}/giris", gorunen(e["html"]))
+        self.assertIn(f"{EKRAN}/giris", e["metin"])
+
     def test_ingilizce_sitede_de_turkcedir(self):
         frappe.local.lang = "en"
         self.denetle(self.davet())
@@ -243,6 +256,8 @@ class TestGirisEpostalari(SistemEpostasi):
                 inspect.unwrap(login.send_login_link)(ALICI)
         e = self.son()
         self.denetle(e)
+        self.assertRegex(e["html"], r'href="https?://[^"/]+/baglanti/giris\?key=\w+"')
+        self.assertRegex(e["metin"], rf"{re.escape(EKRAN)}/gecis#/baglanti/giris\?key=\w+")
         self.assertEqual(e["konu"], "Segika giriş bağlantınız")
         self.assertRegex(e["metin"], r"Bu bağlantı \d+ dakika geçerlidir")
 
@@ -621,9 +636,44 @@ class TestTasima(SistemEpostasi):
         ileti = self.gonderilen(reference_doctype="User", reference_name=ALICI, add_unsubscribe_link=1, unsubscribe_message="Unsubscribe", unsubscribe_method="/api/method/frappe.email.queue.unsubscribe")
         html = next(p for p in ileti.walk() if p.get_content_type() == "text/html").get_content()
         metin = next(p for p in ileti.walk() if p.get_content_type() == "text/plain").get_content()
+        adresler = set()
         for govde in (html, metin):
-            self.assertRegex(govde, r"https?://[^\s\"]+/api/method/frappe\.email\.queue\.unsubscribe\?[^\s\"]+_signature=")
+            adresler.add(re.search(r"https?://[^\s\"/]+/baglanti/ayril\?[^\s\"]+_signature=\w+", govde.replace("&amp;", "&"))[0])
+            self.assertNotIn("api/method", govde)
             self.assertNotIn("<!--", govde)
+        self.assertEqual(len(adresler), 1)
+        self.abonelik_kapanir(adresler.pop())
+
+    def abonelik_kapanir(self, adres: str):
+        """Kısa yolun gittiği asıl adresi çağırır. İmza ve kişinin adresi yolda bozulmamalıdır."""
+        from urllib.parse import parse_qsl
+
+        from frappe.email.queue import unsubscribe
+        from frappe.utils import set_request
+        from frappe.website.serve import get_response
+
+        yol, sorgu = adres.split("//", 1)[1].split("/", 1)[1].split("?", 1)
+        set_request(method="GET", path=f"/{yol}", query_string=sorgu)
+        hedef = get_response().headers["Location"]
+        self.assertEqual(hedef, f"/api/method/frappe.email.queue.unsubscribe?{sorgu}")
+        set_request(method="GET", path=hedef.split("?")[0], query_string=hedef.split("?")[1])
+        frappe.db.delete("Email Unsubscribe", {"email": ALICI})
+        # Test kipinde Frappe imzaya bakmaz. İmzayı burada ayrıca denetliyoruz.
+        from frappe.utils.verified_command import verify_request
+
+        self.assertTrue(verify_request())
+        with patch.object(frappe.db, "commit"):
+            unsubscribe(**{k: d for k, d in parse_qsl(hedef.split("?")[1], keep_blank_values=True) if k != "_signature"})
+        self.assertTrue(frappe.db.exists("Email Unsubscribe", {"email": ALICI, "reference_doctype": "User", "reference_name": ALICI}))
+
+    def test_cok_alicili_abonelik_adresi_gizli_kalir(self):
+        """Frappe 16 kişinin adresini şifreler. Birden çok alıcıda bu şifre korunur, bu yüzden adres uzun kalır."""
+        self.gonderilen(recipients=[ALICI, "ikinci@ornek.test"], reference_doctype="User", reference_name=ALICI, add_unsubscribe_link=1, unsubscribe_message="Unsubscribe")
+        kayit = frappe.get_last_doc("Email Queue")
+        if kayit.meta.has_field("unsubscribe_params"):
+            self.assertTrue(kayit.unsubscribe_method.endswith("frappe.email.queue.unsubscribe"))
+        else:
+            self.assertEqual(kayit.unsubscribe_method, "/baglanti/ayril")
 
     def test_alici_listesi_alt_bilgide_turkcedir(self):
         ileti = self.gonderilen(
@@ -635,6 +685,40 @@ class TestTasima(SistemEpostasi):
             # Frappe 15 alıcıları sırasız tutar.
             self.assertEqual(set(liste.split(", ")), {ALICI, "ikinci@ornek.test", "bilgi@ornek.test"})
             self.assertNotIn("sent to", yazi)
+
+    def test_gizli_alici_alt_bilgide_gorunmez(self):
+        from sales_partner_core.crm.eposta_kabugu import alici_cumlesi
+
+        def kayit(gizli: str | None, **ek):
+            alicilar = [ALICI, "gizli@ornek.test", "hesap@ornek.test"]
+            return frappe.get_doc({"doctype": "Email Queue", "expose_recipients": "footer", "show_as_bcc": gizli, "recipients": [{"recipient": a} for a in alicilar], **ek})
+
+        self.assertEqual(alici_cumlesi(kayit(None)), "")
+        hesap = frappe.db.get_value("Email Account", {"default_outgoing": 1}, "name")
+        frappe.db.set_value("Email Account", hesap, "always_bcc", "HESAP@ornek.test")
+        for gizli in ('"Öztürk, Ayşe" <Gizli@ornek.test>', "GIZLI@ORNEK.TEST", "Gizli Kişi <gizli@ornek.test>"):
+            self.assertEqual(alici_cumlesi(kayit(gizli, email_account=hesap)), f"Bu e-postayı alanlar: {ALICI}", gizli)
+        # Gizli alıcı okunamıyorsa satır yazılmaz.
+        self.assertEqual(alici_cumlesi(kayit("Bozuk <gizli")), "")
+        yazi = alici_cumlesi(kayit('"Öztürk, Ayşe" <gizli@ornek.test>', email_account=hesap, show_as_cc='"Kaya, Ali" <bilgi@ornek.test>'))
+        self.assertEqual(yazi, f"Bu e-postayı alanlar: {ALICI}, bilgi@ornek.test")
+
+    def test_is_akisi_dugmeleri_turkcedir(self):
+        eylemler = [frappe._dict(action_name=ad, action_link=f"https://site.ornek.test/{n}") for n, ad in enumerate(("Approve", "Reject", "Review", "Müdüre gönderin"))]
+        html = frappe.render_template("templates/emails/workflow_action.html", {"message": "Teklif", "actions": eylemler}, is_path=True)
+        self.assertEqual(re.findall(r">([^<>]+)</a>", html), ["Onaylayın", "Reddedin", "İnceleyin", "Müdüre gönderin"])
+
+    def test_gercek_gonderimde_gizli_alici_gorunmez(self):
+        # Frappe 15 adında virgül olan alıcıya hiç e-posta hazırlamaz. Virgüllü ad orada yalnız üstteki testte denenir.
+        ad = "Ayşe Öztürk" if frappe.__version__.startswith("15.") else "Öztürk, Ayşe"
+        ileti = self.gonderilen(
+            recipients=[ALICI], cc=["bilgi@ornek.test"], bcc=[f'"{ad}" <Gizli@ornek.test>'], expose_recipients="footer", reference_doctype="User", reference_name=ALICI, add_unsubscribe_link=1, unsubscribe_message="Unsubscribe"
+        )
+        self.assertIn("gizli@ornek.test", " ".join(r.recipient for r in frappe.get_last_doc("Email Queue").recipients).lower())
+        for tur in ("html", "plain"):
+            yazi = next(p for p in ileti.walk() if p.get_content_type() == f"text/{tur}").get_content()
+            self.assertIn(f"Bu e-postayı alanlar: {ALICI}, bilgi@ornek.test", " ".join(yazi.split()))
+            self.assertNotRegex(yazi, r"(?i)gizli@|Öztürk")
 
     def test_cok_alici_ve_bilgi_alicisi(self):
         ileti = self.gonderilen(recipients=[ALICI, "ikinci@ornek.test"], cc=["bilgi@ornek.test"], expose_recipients="header")
@@ -654,6 +738,44 @@ class TestTasima(SistemEpostasi):
 
 
 class TestAdresVeProje(SistemEpostasi):
+    def test_baglanti_adresinde_urun_adi_yoktur(self):
+        from sales_partner_core.crm.eposta_kabugu import Adresler
+        from sales_partner_core.crm.kisa_yol import KISA_YOLLAR
+
+        kok = frappe.utils.get_url()
+        for ayri in (True, False):
+            frappe.conf["sp_on_yuz_adresi"] = EKRAN if ayri else None
+            adresler = Adresler("segika")
+            for ad, islev in KISA_YOLLAR.items():
+                html = adresler.bag(f"{kok}/api/method/{islev}?key=a%20b&_signature=c%2Bd")
+                self.assertEqual(html, f"{kok}/baglanti/{ad}?key=a%20b&_signature=c%2Bd")
+                self.assertEqual(adresler.metin(html), html.replace(kok, f"{EKRAN}/gecis#") if ayri else html)
+            # Listede olmayan işlev ve başka sitenin adresi değişmez.
+            for adres_ in (f"{kok}/api/method/frappe.client.get?a=1", f"https://baska.ornek.test/api/method/{KISA_YOLLAR['giris']}?key=1", f"{kok}/api/method/{KISA_YOLLAR['giris']}x?key=1"):
+                self.assertEqual(adresler.bag(adres_), adres_)
+
+    def test_bilinmeyen_sistem_cumlesinde_urun_adi_kalmaz(self):
+        govde = (
+            "<!--sp-sablon--><p>Your ERPNext site storage is almost full.</p><p>Open <b>Frappe Cloud</b></p>"
+            "<p>Kayıt: <b>ERPNext geçişi</b></p><p>ERPNext kurulumu için toplantı var.</p><blockquote>Please open ERPNext for this.</blockquote>"
+            '<p>Write to help@erpnext.ornek.test about this.</p><table class="table"><tr><td>Your ERPNext plan is ready</td></tr></table>'
+        )
+        frappe.sendmail(recipients=[ALICI], subject="Your Frappe site is not ready", message=govde)
+        e = self.son()
+        for yazi in (gorunen(e["html"]), e["metin"]):
+            for beklenen in ("Your Segika site storage is almost full.", "Open Segika", "ERPNext geçişi", "ERPNext kurulumu için", "Please open ERPNext for this.", "help@erpnext.ornek.test", "Your ERPNext plan is ready"):
+                self.assertIn(beklenen, " ".join(yazi.split()))
+        self.assertEqual(e["konu"], "Your Segika site is not ready")
+
+    def test_alt_bilgi_baglantilari_dokunmaya_uygundur(self):
+        html = eposta_sablonu.iletisim_html({"proje": "segika", "kisa": True})
+        baglantilar = re.findall(r'<a [^>]*style="([^"]*)"', html)
+        self.assertGreater(len(baglantilar), 3)
+        for stil in baglantilar:
+            self.assertIn("display:inline-block", stil)
+            self.assertIn("line-height:44px", stil)
+            self.assertIn("margin-right:", stil)
+
     def test_kanca_dis_ag_istegi_yapmaz(self):
         frappe.cache().delete_value(f"sp_backend_adresi:{EKRAN}")
         frappe.cache().delete_value(f"sp_backend_adresi:{EKRAN}:son")

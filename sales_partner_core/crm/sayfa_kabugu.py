@@ -117,7 +117,38 @@ SAYFA_CUMLELERI = {
     "Please check your email for verification": "E-postanıza bakın. Hesabınızı açmak için oradaki düğmeye basın.",
     "Please ask your administrator to verify your sign-up": "Kaydınızı aldık. Yöneticiniz hesabınızı onaylayınca giriş yapabilirsiniz.",
 }
-TABLOLAR["sayfa"] = SAYFA_CUMLELERI
+# E-postadaki bağlantının açtığı sayfaların cümleleri: davet, iş akışı onayı, hesap silme.
+BAGLANTI_CUMLELERI = {
+    "Invalid or expired key": "Bu davet daha önce kullanılmış ya da yenisi gönderilmiş. Hesabınız varsa giriş yapın. Hesabınız yoksa sizi davet eden kişiden yeni davet isteyin.",
+    "Invitation is expired": "Davetin süresi doldu. Sizi davet eden kişiden yeni davet isteyin.",
+    "Invitation is cancelled": "Bu davet iptal edildi. Bilgi almak için sizi davet eden kişiyi arayın.",
+    "Invitation already accepted": "Bu daveti daha önce kabul ettiniz. Giriş yapın.",
+    "Link Expired": "Bağlantı artık geçerli değil",
+    "Document {} has been set to state {} by {}": "Bu kayıt için daha önce karar verilmiş. Kayıt: {0}. Son durumu: {1}.",
+    "Success": "Tamam",
+    "{}: {} is set to state {}": "Kararınızı kaydettik. Kayıt: {1}. Yeni durumu: {2}.",
+    "Invalid Link": "Bağlantı geçerli değil",
+    "This link is invalid or expired. Please make sure you have pasted correctly.": "Bağlantı eksik kopyalanmış olabilir. E-postadaki düğmeye bir daha basın.",
+    "Confirmed": "Onayınızı aldık",
+    "The process for deletion of {} data associated with {} has been initiated.": "Bilgilerinizi silme isteğinizi aldık. E-posta adresiniz: {1}",
+    "This link has already been activated for verification.": "Bu isteği daha önce onayladınız. Bir şey yapmanız gerekmez.",
+}
+# Bu hatalarda Frappe asıl nedeni sayfaya yazmaz, yalnız "Server Error" yazar. Neden bizim cümlemizse sayfada görünür.
+BAGLANTI_HATALARI = ("Invalid or expired key", "Invitation is expired", "Invitation is cancelled", "Invitation already accepted")
+# Frappe'nin `www` klasöründe olup burada ezilmeyen sayfalar ve nedenleri. Yeni bir sayfa çıkarsa test düşer.
+EZILMEYEN_SAYFALAR = {
+    "desk": "Yönetici masaüstüdür. Misafiri giriş sayfasına gönderir.",
+    "app": "Frappe 15 yönetici masaüstüdür. Misafiri giriş sayfasına gönderir.",
+    "apps": "Frappe 15 masaüstünün uygulama seçme sayfasıdır. Yalnız ekip açar.",
+    "flow": "Yönetici masaüstünün sohbet ekranıdır. Misafiri giriş sayfasına gönderir.",
+    "attribution": "Açık kaynak paketlerin listesidir. Yalnız ekip açar ve ürün adları lisans bilgisidir.",
+    "printview": "Kaydın yazdırma görünümüdür. İzinle açılır ve projenin baskı şablonunu gösterir.",
+    "printpreview": "Baskı şablonunun boş iskeletidir. Kendi yazısı yoktur.",
+    "list": "Frappe 15 kayıt listesinin iskeletidir. Tablo adı ve izin olmadan açılmaz.",
+    "search": "Frappe 15 site aramasıdır. Yalnız yayımlanan web sayfalarında arar.",
+    "unsubscribe": "Frappe 15 bülteninin abonelik sayfasıdır. Canlı sürüm olan Frappe 16'da yoktur.",
+}
+TABLOLAR["sayfa"] = {**SAYFA_CUMLELERI, **BAGLANTI_CUMLELERI}
 # CRM ekibinden olmayan kişinin hesap sayfası: `www/me.html`
 HESAP_YOLU = "/me"
 
@@ -217,6 +248,17 @@ def sp_sayfa_metni(yazi: str | None, yedek: str = YEDEK_ILETI) -> str:
     return yedek if silindi or yazi else ""
 
 
+def baglanti_hatasi() -> str | None:
+    """İstekte fırlayan hata tanıdığımız bir bağlantı hatasıysa Türkçe cümlesi. Tanınmayan hata ekrana gelmez."""
+    bilinen = {BAGLANTI_CUMLELERI[c] for c in BAGLANTI_HATALARI}
+    for kayit in reversed(getattr(frappe.local, "message_log", None) or []):
+        ileti = frappe.parse_json(kayit) if isinstance(kayit, str) else kayit
+        cumle = cevir(str((ileti or {}).get("message") or ""), None, "sayfa")
+        if cumle in bilinen:
+            return cumle
+    return None
+
+
 def giris_metni(cumle: str, *_args, **_kwargs) -> str:
     """Giriş sayfasındaki `_` işlevi. Sitenin dili ne olursa olsun Türkçe döner."""
     return GIRIS_METINLERI.get(cumle) or cevir(cumle, None, "sayfa")
@@ -224,7 +266,9 @@ def giris_metni(cumle: str, *_args, **_kwargs) -> str:
 
 def sunucu_kaliplari() -> list[list[str]]:
     """Sunucunun yanıtını tarayıcıda Türkçeye çeviren kalıplar: `[JavaScript kalıbı, Türkçe cümle]`."""
-    return [[k.pattern.replace("(?P<", "(?<"), _numarali(bizim)] for k, bizim in kaliplar("sayfa")]
+    # E-posta bağlantısının cümleleri giriş ucundan gelmez.
+    yalniz_sayfa = set(BAGLANTI_CUMLELERI.values())
+    return [[k.pattern.replace("(?P<", "(?<"), _numarali(bizim)] for k, bizim in kaliplar("sayfa") if bizim not in yalniz_sayfa]
 
 
 def _numarali(cumle: str) -> str:

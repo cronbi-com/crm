@@ -17,17 +17,19 @@ from contextlib import suppress
 from email.headerregistry import Address
 from email.parser import Parser
 from email.policy import SMTP
-from email.utils import parseaddr
+from email.utils import getaddresses, parseaddr
 from functools import lru_cache
 from html import unescape
 from urllib.parse import unquote, urlsplit
 
 import frappe
 from bs4 import BeautifulSoup, Comment, NavigableString
+from frappe.utils.password import encrypt
 
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm.adres import ON_YUZ_AYARI, on_yuz_adresi, sakli_backend_adresi
 from sales_partner_core.crm.eposta import hazir_metin_var, metin_projesi
+from sales_partner_core.crm.kisa_yol import AYRILMA_YOLU, kisalt
 from sales_partner_core.crm.proje_izni import cok_projeli_mi, profil_projesi
 from sales_partner_core.crm.yetki import kullanicinin_projesi
 from sales_partner_core.rest import proje_adi
@@ -37,7 +39,7 @@ KENDI_BASLIGI = "X-Mailgun-Variables"
 # Yalnız düz metinde kullanılan geçiş sayfası. Ekran bu sayfadan backend'in adresine geçer.
 GECIS_YOLU = "/gecis"
 PAROLA_YOLU = "/update-password"
-# Düz metindeki adreste yöntemin uzun adı yazmaz. Geçiş sayfası kısa yolu uzun yola çevirir.
+# `crm/kisa_yol.py` listesinde olmayan bir işlev düz metinde bu biçimde yazar. Geçiş sayfası onu uzun yola çevirir.
 YONTEM_YOLU, KISA_YONTEM_YOLU = "/api/method/frappe.", "/islem/"
 ACILMA = "<!--email_open_check-->"
 ACILMA_METNI = "<!--email_open_check_text-->"
@@ -63,6 +65,11 @@ SABLON_ISARETI = "<!--sp-sablon-->"
 YABANCI_ADRES = re.compile(r"//(?:[\w-]+\.)*(?:frappe\.io|frappeframework\.com|erpnext\.com|frappecloud\.com)\b|/assets/(?:frappe|erpnext)/", re.I)
 _MARKA = r"(?:Frappe(?: Framework| CRM| Helpdesk| Desk| HR| Cloud)?|ERPNext|Helpdesk)"
 IMZA_KALIBI = re.compile(rf"(?:Sent via|Powered by|Built on)\s+{_MARKA}\.?|Thanks,?\s+Team Frappe|Team Frappe", re.I)
+# E-posta adresinin ya da web adresinin içindeki ad sayılmaz. Örnek: help@erpnext.ornek.test
+URUN_ADI = re.compile(r"(?<![\w@./-])(?:Frappe(?: (?:Framework|CRM|Helpdesk|Desk|HR|Cloud))?|ERPNext)(?![\w@-]|\.\w)", re.I)
+# Sistemin İngilizce cümlesini tanıtan sözcükler. Türkçede de kullanılan sözcükler listede yoktur.
+INGILIZCE_SOZCUK = re.compile(r"\b(?:the|this|your?|to|is|are|was|has|have|been|not|please|by|on|with|from|for|of|and|welcome|open|login)\b", re.I)
+TURKCE_HARF = re.compile(r"[çğıöşüÇĞİÖŞÜ]")
 # Gönderenin adında geçen ürün adı.
 GONDEREN_URUNU = re.compile(r"\b(?:frappe|erpnext|great doers)\b", re.I)
 SABIT_YAZI = re.compile(r"white-space:\s*pre", re.I)
@@ -232,15 +239,19 @@ def kaydin_projesi(tablo: str | None, ad: str | None) -> str | None:
 def gizli_alicilar(doc) -> set[str]:
     """Gizli kopyayı alan adresler. Hesabın `always_bcc` ayarı her e-postaya bir adres ekler."""
     hesap = doc.get("email_account")
-    # Frappe 15 kuyruğa gizli alıcıyı yazmaz. Bu yüzden hesabın ayarına da bakılır.
-    adresler = [*(doc.get("show_as_bcc") or "").split(","), frappe.db.get_value("Email Account", hesap, "always_bcc") if hesap else None]
-    return {a.strip() for a in adresler if a and a.strip()}
+    # Alan veritabanında yoktur, yalnız yeni kayıtta bulunur. Bu yüzden hesabın ayarına da bakılır.
+    return set(adresleri_ayir(doc.get("show_as_bcc")) + adresleri_ayir(frappe.db.get_value("Email Account", hesap, "always_bcc") if hesap else None))
+
+
+def adresleri_ayir(yazi: str | None) -> list[str]:
+    """Adresler küçük harfle. Kişinin adında virgül olabilir: `"Kaya, Ali" <ali@firma.com>`. Okunamayan adres boş metindir."""
+    return [adres.lower() if "@" in adres else "" for _, adres in getaddresses([yazi])] if yazi and yazi.strip() else []
 
 
 def epostanin_projesi(doc) -> str | None:
     """Sıra şöyledir: bağlı kayıt, gönderen, "Kime" alıcısı, varsayılan proje."""
-    bilgi = {a.strip() for a in (doc.get("show_as_cc") or "").split(",")} | gizli_alicilar(doc)
-    alicilar = [r.recipient for r in doc.recipients if r.recipient not in bilgi]
+    bilgi = {*adresleri_ayir(doc.get("show_as_cc")), *gizli_alicilar(doc)}
+    alicilar = [r.recipient for r in doc.recipients if not bilgi.intersection(adresleri_ayir(r.recipient))]
     projeler = {p for p in map(kisinin_projesi, alicilar) if p}
     return (
         kaydin_projesi(doc.get("reference_doctype"), doc.get("reference_name"))
@@ -259,6 +270,24 @@ def marka_bul(doc) -> dict:
 def sp_eposta_adi(kelime: str, alici: str | None = None) -> str:
     """Şablon işlevi. Örnek: `Segika hesabınız`. Projenin adı bilinmiyorsa `Hesabınız` döner."""
     return adli(f"[marka] {kelime}", projenin_markasi(profil_projesi(frappe.session.user) or kisinin_projesi(alici) or kullanicinin_projesi(None))["ad"])
+
+
+# Frappe'nin hazır iş akışı eylemleri. Frappe'nin Türkçe dosyasında bu adlar yoktur.
+EYLEM_ADLARI = {"Approve": "Onaylayın", "Reject": "Reddedin", "Review": "İnceleyin"}
+
+
+def sp_eylem_adi(ad: str | None) -> str:
+    """Şablon işlevi. İş akışı düğmesinin Türkçe adı. Ekibin kendi yazdığı ad değişmez."""
+    return EYLEM_ADLARI.get(ad or "") or (frappe._(ad, lang="tr") if ad else "Devam edin")
+
+
+def sp_eposta_girisi(alici: str | None = None) -> str:
+    """Şablon işlevi. Kişinin sonraki girişlerde açacağı adres. Ekip projenin ekranına, ekip dışındaki kişi siteye girer."""
+    kisi = frappe.db.get_value("User", {"email": alici}, ["name", "user_type"], as_dict=True) if alici else None
+    proje = profil_projesi(kisi.name) if kisi else None
+    if kisi and not proje and kisi.user_type == "Website User":
+        return frappe.utils.get_url("/login")
+    return f"{on_yuz_adresi(proje or profil_projesi(frappe.session.user) or kullanicinin_projesi(None))}/giris"
 
 
 def adli(cumle: str, ad: str | None) -> str:
@@ -292,6 +321,7 @@ def kuyruga_girerken(doc, method=None) -> None:
     try:
         kisi = kisinin_yazisi(doc)
         doc.message = iletiyi_duzenle(ozgun, kisi, lambda: marka_bul(doc), alici_cumlesi(doc))
+        ayrilma_yolunu_kisalt(doc)
         return
     except Exception:  # noqa: BLE001 - kabuk çizilemezse davet ve giriş kodu yine gitmelidir
         doc.message = ozgun
@@ -300,6 +330,22 @@ def kuyruga_girerken(doc, method=None) -> None:
             frappe.log_error(title="E-posta kabuğu çizilemedi", message=frappe.get_traceback())
     with suppress(Exception):
         doc.message = konuyu_duzelt(ozgun, kisi, doc)
+
+
+def ayrilma_yolunu_kisalt(doc) -> None:
+    """Frappe abonelik adresini gönderirken bu alandan kurar. Uzun işlev adı yerine kısa yol yazılır.
+
+    Frappe 16 kişinin e-posta adresini yalnız kendi uzun yolunda şifreler. Bu yüzden şifreli değer burada hazırlanır.
+    Değer tek kişiye aittir. Alıcı birden çoksa uzun yol kalır, çünkü kısa yolda kişinin adresi açık yazardı.
+    """
+    if kisalt(doc.get("unsubscribe_method") or "") != AYRILMA_YOLU or AYRILMA not in doc.message:
+        return
+    if doc.meta.has_field("unsubscribe_params"):
+        if len(doc.recipients) != 1:
+            return
+        ekler = frappe.parse_json(doc.unsubscribe_params or "{}")
+        doc.unsubscribe_params = frappe.as_json({**ekler, "email": "", "token": encrypt(doc.recipients[0].recipient)})
+    doc.unsubscribe_method = AYRILMA_YOLU
 
 
 def kisinin_yazisi(doc) -> str | None:
@@ -313,9 +359,12 @@ def alici_cumlesi(doc) -> str:
     """Alıcıların alt bilgideki listesi. Frappe bu cümleyi yalnız İngilizce yazar, bu yüzden cümle burada kurulur."""
     if doc.get("expose_recipients") != "footer":
         return ""
-    bilgi = [a.strip() for a in (doc.get("show_as_cc") or "").split(",") if a.strip()]
     gizli = gizli_alicilar(doc)
-    kime = [r.recipient for r in doc.recipients if r.recipient not in bilgi and r.recipient not in gizli]
+    # Gizli alıcı bilinmiyorsa ya da adresi okunamıyorsa liste onu açığa çıkarabilir, bu yüzden hiç yazılmaz.
+    if doc.get("show_as_bcc") is None or "" in gizli:
+        return ""
+    bilgi = [a for a in adresleri_ayir(doc.get("show_as_cc")) if a and a not in gizli]
+    kime = [a for r in doc.recipients for a in adresleri_ayir(r.recipient) if a and a not in bilgi and a not in gizli]
     return f"Bu e-postayı alanlar: {', '.join([*kime, *bilgi])}"
 
 
@@ -350,7 +399,7 @@ def iletiyi_duzenle(ham: str, kisi: str | None, markayi_bul, alicilar: str = "")
         konu = adli(parca["konu"], marka["ad"])
     else:
         # Yazışmanın konusunu kişi yazar. Yalnız şablonun verdiği konu onun yerine geçer.
-        konu = cevir(eski_konu, marka["ad"]) if parca["sistem"] and kisi is None else eski_konu
+        konu = urun_adini_degistir(cevir(eski_konu, marka["ad"]), marka["ad"]) if parca["sistem"] and kisi is None else eski_konu
     if not kisi_yazdi:
         gondereni_duzelt(ileti, marka["ad"], parca["sistem"])
     yeni_html, yeni_metin = kabuga_koy(marka, konu, parca, kisi_yazdi, ayrilma=AYRILMA in html, acilma=ACILMA in html, alicilar=alicilar if ALICILAR in html else "")
@@ -609,14 +658,15 @@ class Adresler:
         if yol.startswith(f"{PAROLA_YOLU}?"):
             sorgu = f"?proje={self.proje}" if self.proje else ""
             return f"{kok}{PAROLA_YOLU}{sorgu}#{yol[len(PAROLA_YOLU) + 1 :]}"
-        return adres
+        # İşlevin uzun adında ürünün adı yazar. Kısa yolu sunucunun kendisi açar (`crm/kisa_yol.py`).
+        return f"{kok}{kisalt(yol)}"
 
     def metin(self, adres: str) -> str:
         """Düz metinde görünen adres. Backend'in alan adı yerine ekranın geçiş sayfası yazar."""
         parca = self._yol(adres, self.gizliler)
         if not parca:
             return adres
-        yol = parca[1] or "/"
+        yol = kisalt(parca[1] or "/")
         if yol.startswith(PAROLA_YOLU):
             # Bazı e-posta uygulamaları ikinci `#` işaretinde bağlantıyı keser. Geçiş sayfası anahtarı geri taşır.
             yol = yol.replace("#", "&" if "?" in yol else "?", 1)
@@ -676,6 +726,7 @@ def govdeyi_duzenle(html: str, r: dict, marka: str | None, adresler: Adresler, k
             if YABANCI_ADRES.search(adres) and adres not in unescape(kisi):
                 oge.decompose()
         cumleleri_cevir(belge, marka, haric=cumleler(kisi))
+        kalan_urun_adlari(belge, marka, cumleler(kisi))
     for yazi in belge.find_all(string=True):
         if any(site in yazi for site in adresler.siteler):
             icinde = yazi.find_parent("a")
@@ -709,6 +760,26 @@ def cumleleri_cevir(belge: BeautifulSoup, marka: str | None, tablo: str = "epost
             # Yandaki sözcüğe yapışmasın diye metnin kenar boşlukları korunur.
             bas, son = str(yazi)[:1].isspace(), str(yazi)[-1:].isspace()
             yazi.replace_with(NavigableString(f"{' ' if bas else ''}{yeni}{' ' if son else ''}"))
+
+
+def urun_adini_degistir(yazi: str, marka: str | None, cumle: str | None = None) -> str:
+    """İngilizce sistem cümlesindeki ürün adının yerine projenin adını yazar. Türkçe yazı ve kaydın adı değişmez."""
+    cumle = _sade(cumle or yazi)
+    ingilizce = {s.lower() for s in INGILIZCE_SOZCUK.findall(cumle)}
+    if not URUN_ADI.search(yazi) or not ingilizce or (len(ingilizce) < 2 and TURKCE_HARF.search(cumle)):
+        return yazi
+    yeni = URUN_ADI.sub(marka or "", yazi)
+    return yeni if marka else re.sub(r" {2,}| (?=[.,!?])", lambda b: " " if len(b[0]) > 1 else "", yeni)
+
+
+def kalan_urun_adlari(belge: BeautifulSoup, marka: str | None, haric: set[str]) -> None:
+    """Çeviri listesinde olmayan sistem cümlesi için son temizlik. Alıntıya, rapor hücresine ve kişinin yazısına dokunmaz."""
+    for yazi in belge.find_all(string=URUN_ADI):
+        blok = yazi.find_parent(BLOKLAR)
+        cumle = blok.get_text(" ") if blok else str(yazi)
+        if _veri_mi(yazi) or _sade(yazi) in haric or _sade(cumle) in haric:
+            continue
+        yazi.replace_with(NavigableString(urun_adini_degistir(str(yazi), marka, cumle)))
 
 
 def _alintida(oge) -> bool:

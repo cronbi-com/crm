@@ -78,6 +78,13 @@ class TestParolaSayfasi(FrappeTestCase):
         for parca in ("Spam", "Yeniden gönderin", "Adresi düzeltin", "Giriş sayfasına dönün"):
             self.assertIn(parca, gonderildi)
 
+    def test_her_bolumde_giris_yolu_vardir(self):
+        html = self.sayfa()[0]
+        for ad in ("belirle", "yenile", "gonderildi"):
+            bolum = re.search(rf'<section id="{ad}".*?</section>', html, re.S)[0]
+            self.assertRegex(bolum, r'<a class="yazi-bag" href="https?://[^"]+/giris">Giriş sayfasına dönün</a>', ad)
+        self.assertIn("Parolanızı daha önce belirlediyseniz giriş yapın.", html)
+
     def test_yalniz_zayif_parola_kolay_tahmin_edilir_der(self):
         self.assertIn("Password requirements not met", self.sayfa()[0])
         from frappe.core.doctype.user import user
