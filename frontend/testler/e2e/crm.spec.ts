@@ -25,6 +25,7 @@ import {
   rolSec,
   sonaIn,
   yerlesimiDenetle,
+  yenidenCizilmeyiBekle,
   type Genislik,
 } from './yonetimYardimci';
 import { durulmayiBekle } from './hareketOlcer';
@@ -2761,6 +2762,7 @@ test.describe('CRM yerleşimi: bölümler birbirinden ayrı durur', () => {
       await axeDenetle(page);
 
       await page.goto('/yonetim/vergi');
+      await yenidenCizilmeyiBekle(page);
       await expect(serit.getByRole('region', { name: 'Süren işler' })).toBeVisible();
       const olcu = await page.evaluate(() => {
         const bolge = document.querySelector('[data-yuva="calisma-seridi"]') as HTMLElement;

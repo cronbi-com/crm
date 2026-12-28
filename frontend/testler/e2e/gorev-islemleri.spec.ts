@@ -3,7 +3,7 @@
  * Müşteriyi satırdan arar. Yeni görevi ve takip görevini sayfadan çıkmadan ekler.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { acilirdanSec } from '../hareketYardimci';
+import { acilirdanSec, hareketBitsin } from '../hareketYardimci';
 import {
   ac,
   anaDugmeSayisi,
@@ -98,6 +98,8 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
     await gecikenler.getByRole('button', { name: `Düzenleyin: ${GOREV}` }).click();
     const duzenle = page.getByRole('dialog', { name: 'Görevi düzenleyin' });
     await duzenle.getByRole('textbox', { name: /^Görev(?!in)/ }).fill('Yeni fiyatı gönderin.');
+    // Çekmece kayarken basılan düğme elin altından gider ve tıklama kaybolur.
+    await hareketBitsin(page);
     await duzenle.getByRole('button', { name: 'Görevi kaydedin' }).click();
     await expect(gecikenler.getByText('Yeni fiyatı gönderin.')).toBeVisible();
   });

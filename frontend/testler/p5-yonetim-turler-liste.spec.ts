@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { hareketBitsin } from './hareketYardimci';
+import { acilirdanSec, hareketBitsin } from './hareketYardimci';
 import { GENISLIKLER } from './genislikler';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from './yardimci';
 
@@ -43,7 +43,7 @@ async function secenekSec(page: Page, kutu: Locator, secenek: string) {
     }
     await expect(aranan).toBeVisible({ timeout: 300 });
   }).toPass({ timeout: 10_000 });
-  await aranan.click();
+  await acilirdanSec(aranan);
 }
 
 /**
