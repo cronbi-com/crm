@@ -86,17 +86,17 @@ class DuzeltTesti(unittest.TestCase):
     def test_iki_ilde_olan_ilce_il_ister(self):
         degerler, mesaj = self.duzelt(ilce="Edremit")
         self.assertIsNone(degerler)
-        self.assertEqual(mesaj, "“Edremit” adlı ilçe birden çok ilde var. Şehri de yazın.")
+        self.assertEqual(mesaj, "“Edremit” adlı ilçe birden çok şehirde var. Şehri de yazın.")
 
     def test_ilce_baska_ildeyse_hata_verir(self):
         degerler, mesaj = self.duzelt("Ankara", "Bağcılar")
         self.assertIsNone(degerler)
-        self.assertEqual(mesaj, "Ankara ilinde “Bağcılar” adlı ilçe yok. Şehri ya da ilçeyi düzeltin.")
+        self.assertEqual(mesaj, "Ankara şehrinde “Bağcılar” adlı ilçe yok. Şehri ya da ilçeyi düzeltin.")
 
     def test_merkez_baska_ildeyse_hata_verir(self):
         degerler, mesaj = self.duzelt("Ankara", None, "İSTOÇ")
         self.assertIsNone(degerler)
-        self.assertEqual(mesaj, "İSTOÇ, İstanbul ilindedir. Şehri ya da iş merkezini düzeltin.")
+        self.assertEqual(mesaj, "İSTOÇ, İstanbul şehrindedir. Şehri ya da iş merkezini düzeltin.")
 
     def test_listede_olmayan_merkez_ve_yabanci_sehir_yazilabilir(self):
         self.assertEqual(self.duzelt("Rize", None, "Yeni Çarşı")[0], {"sehir": "Rize", "ilce": None, "is_merkezi": "Yeni Çarşı"})
@@ -131,4 +131,4 @@ class SemaTesti(unittest.TestCase):
         self.assertEqual((alanlar["sehir"], alanlar["ilce"], alanlar["is_merkezi"]), ("İstanbul", "Bağcılar", "İSTOÇ"))
         # Boş alanın anahtarı yoktur. Formun öteki alanları da böyledir.
         self.assertNotIn("ilce", semayla_dogrula(sema, temel)[0])
-        self.assertIn("Ankara ilinde", semayla_dogrula(sema, {**temel, "sehir": "Ankara", "ilce": "Bağcılar"})[1])
+        self.assertIn("Ankara şehrinde", semayla_dogrula(sema, {**temel, "sehir": "Ankara", "ilce": "Bağcılar"})[1])

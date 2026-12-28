@@ -94,7 +94,7 @@ class TestBolgeKaydi(BirlestirmeTesti):
     def test_celisen_il_ve_ilce_kaydedilmez(self):
         durum, yanit = self.istek(ORTAK, "POST", "crm/adaylar", {"alanlar": {"kaynak": "fuar", "ad": "X Y", "telefon": "+90 555 123 45 68", "sehir": "Ankara", "ilce": "Bağcılar"}})
         self.assertEqual((durum, yanit["kod"]), (400, "alan-gecersiz"))
-        self.assertIn("Ankara ilinde", yanit["mesaj"])
+        self.assertIn("Ankara şehrinde", yanit["mesaj"])
 
     def test_birlestirme_uc_alani_birlikte_tasir(self):
         frappe.db.set_value("CRM Lead", self.ad(self.eski["kod"]), {"sp_sehir": "Ankara", "sp_ilce": "Yenimahalle", "sp_is_merkezi": "OSTİM"}, update_modified=False)

@@ -115,7 +115,7 @@ def duzelt(sehir, ilce, merkez) -> tuple[dict | None, str | None]:
     if bilinen and sehir and bilinen["il"] != sehir:
         # Aynı ad listedeki ilin dışında da olabilir. Yalnız kendine özgü ad çelişki sayılır.
         if not bilinen["il_sart"]:
-            return None, f"{bilinen['ad']}, {bilinen['il']} ilindedir. Şehri ya da iş merkezini düzeltin."
+            return None, f"{bilinen['ad']}, {bilinen['il']} şehrindedir. Şehri ya da iş merkezini düzeltin."
         bilinen = None
     if bilinen:
         merkez = bilinen["ad"]
@@ -125,14 +125,14 @@ def duzelt(sehir, ilce, merkez) -> tuple[dict | None, str | None]:
     if ilce and il:
         bulunan = ilce_adi(il, ilce)
         if not bulunan:
-            return None, f"{il} ilinde “{ilce}” adlı ilçe yok. Şehri ya da ilçeyi düzeltin."
+            return None, f"{il} şehrinde “{ilce}” adlı ilçe yok. Şehri ya da ilçeyi düzeltin."
         ilce = bulunan
     elif ilce and not sehir:
         adaylar = _ilce_dizini().get(sade(ilce), [])
         if not adaylar:
             return None, f"“{ilce}” adlı ilçeyi bulamadık. Şehri de yazın."
         if len(adaylar) > 1:
-            return None, f"“{adaylar[0][1]}” adlı ilçe birden çok ilde var. Şehri de yazın."
+            return None, f"“{adaylar[0][1]}” adlı ilçe birden çok şehirde var. Şehri de yazın."
         sehir, ilce = adaylar[0]
     return {"sehir": sehir, "ilce": ilce or None, "is_merkezi": merkez or None}, None
 
