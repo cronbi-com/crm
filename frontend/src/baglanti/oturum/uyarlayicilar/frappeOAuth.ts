@@ -270,15 +270,24 @@ export function frappeOAuthUyarlayicisi(
     return true;
   }
 
+  /** Sunucuda çıkış ucu yok, oturum açık kaldı. Uyarı kişi yeniden girene kadar her sekmede durur. */
+  function sunucudaAcikKaldi(): void {
+    cikisIzi.koy({ durum: 'sunucuda-acik' });
+    cikisDurumu = 'sunucuda-acik';
+  }
+
   async function sunucudaBaslat(): Promise<void> {
     if (await biletAl()) ayriliyor = true;
-    else cikisDurumu = 'sunucuda-acik';
+    else sunucudaAcikKaldi();
   }
 
   /** İzni olmayan hesabın belirtecini kapatır. Kişi düğmeye basınca hesaptan hemen çıksın diye bileti de alır. */
   async function izinsizHesabiBirak(): Promise<void> {
     try {
-      await biletAl();
+      if (!(await biletAl())) {
+        sunucudaAcikKaldi();
+        return;
+      }
     } catch {
       await belirteciIptalEt();
     }

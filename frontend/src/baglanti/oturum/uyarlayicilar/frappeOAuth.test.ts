@@ -236,7 +236,28 @@ describe('Frappe OAuth çıkışı', () => {
     expect(gidenler.at(-1)).toContain('revoke_token');
     expect([belirtec(), gidilen]).toEqual([null, null]);
     expect(port.cikisDurumu?.()).toBe('sunucuda-acik');
-    expect(localStorage.getItem('sp-cikis-suruyor')).toBeNull();
+    // Sunucudaki oturum açık kaldı. Sayfa yenilense de başka sekmede açılsa da uyarı durur.
+    vi.resetModules();
+    sessionStorage.clear();
+    expect((await dondur('')).cikisDurumu?.()).toBe('sunucuda-acik');
+  });
+
+  it('eski sunucuda izni olmayan kişi olmayan adrese gönderilmez ve yeniden girebilir', async () => {
+    const port = (await import('./frappeOAuth')).frappeOAuthUyarlayicisi(
+      konum,
+      () => Promise.resolve(null),
+      true,
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((adres: RequestInfo | URL) =>
+        Promise.resolve(json({}, String(adres).includes('oauth2') ? 200 : 404)),
+      ),
+    );
+    await expect(port.mevcutOturum()).rejects.toThrow('CRM izni yok');
+    expect([port.cikisDurumu?.(), belirtec(), gidilen]).toEqual(['sunucuda-acik', null, null]);
+    vi.resetModules();
+    expect((await dondur('')).cikisDurumu?.()).toBe('sunucuda-acik');
   });
 
   async function dondur(ek: string) {

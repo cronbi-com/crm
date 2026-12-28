@@ -11,9 +11,9 @@ export interface CikisIzi {
   /** Sunucunun son bildirdiği açık hesap. */
   acik?: string;
   /** Sayfa yenilense de ekranda kalan durum. Yoksa çıkış yarımdır. */
-  durum?: 'baska-hesap' | 'acik-hesap' | 'izinsiz-hesap';
+  durum?: 'baska-hesap' | 'acik-hesap' | 'izinsiz-hesap' | 'sunucuda-acik';
 }
-const DURUMLAR = new Set<unknown>(['baska-hesap', 'acik-hesap', 'izinsiz-hesap']);
+const DURUMLAR = new Set<unknown>(['baska-hesap', 'acik-hesap', 'izinsiz-hesap', 'sunucuda-acik']);
 const IZ = 'sp-cikis-suruyor';
 /** Kişi bu sekmede hangi hesaptan çıkmayı onayladı? Değer hesabın işaretidir. */
 const ONAY = 'sp-cikis-onayi';

@@ -43,6 +43,17 @@ const olcuDegiskenleri = {
   '--kabuk-alt-sekme-kisa': `${yerlesim.altSekmeKisaYuksekligi}px`,
 } as CSSProperties;
 
+/** Alt çubuğun gerçek boyunu kabuğa yazar. Yüzen düğmeler ve sayfanın sonu çubuğun arkasında kalmaz. */
+function sekmeleriOlc(liste: HTMLUListElement | null) {
+  const kok = liste?.closest<HTMLElement>('[data-telefon-kabugu]');
+  if (!liste || !kok || typeof ResizeObserver === 'undefined') return;
+  const gozcu = new ResizeObserver(() =>
+    kok.style.setProperty('--sekme-olcusu', `${liste.offsetHeight}px`),
+  );
+  gozcu.observe(liste);
+  return () => gozcu.disconnect();
+}
+
 function BaglantiListesi({
   ogeler,
   kapat,
@@ -119,7 +130,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className={stiller.kok} style={olcuDegiskenleri}>
+    <div className={stiller.kok} style={olcuDegiskenleri} data-telefon-kabugu>
       <header className={stiller.ustCubuk} data-kabuk-cubugu="ust">
         <p className={stiller.ekranAdi}>{ekranAdi}</p>
         {rolAdi ? <p className={stiller.rol}>{rolAdi}</p> : null}
@@ -151,7 +162,11 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         className={stiller.altSekmeler}
         data-kabuk-cubugu="alt"
       >
-        <ul className={stiller.sekmeListesi} data-eklemeli={hizliKayit || undefined}>
+        <ul
+          ref={sekmeleriOlc}
+          className={stiller.sekmeListesi}
+          data-eklemeli={hizliKayit || undefined}
+        >
           {gezinme.telefonSekmeleri.map((sekme, sira) => (
             <Fragment key={sekme.kimlik}>
               {hizliKayit && sira === 2 ? (

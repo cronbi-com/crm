@@ -69,7 +69,7 @@ export function UyariKutusu({
       }}
       title={
         <AiBaslikSatiri ai={ai} varsayilanEylemler={tanim.ai.eylemler} acik={aiDugmesi}>
-          <span className={stiller.etiket}>{t('katalog:kutu.uyari')}</span>
+          <span className={stiller.etiket}>{t('katalog:kutu.uyari')}</span>{' '}
           {baslik ? <strong className={stiller.baslik}>{baslik}</strong> : null}
         </AiBaslikSatiri>
       }

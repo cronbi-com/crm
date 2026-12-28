@@ -228,6 +228,8 @@ test('sunucuda çıkış ucu yoksa ekran parola sorulacağını söylemez', asyn
   await expect(page.getByText('Bu ekrandan çıktınız')).toBeVisible(bekle);
   await expect(page.getByText(/parolanız sorulur/)).toHaveCount(0);
   expect(await sunucudakiKisi(page)).toBe(KISI);
+  await page.reload();
+  await expect(page.getByText('Bu ekrandan çıktınız')).toBeVisible(bekle);
   await ekraniDenetle(page);
 });
 

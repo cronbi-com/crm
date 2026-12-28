@@ -344,6 +344,42 @@ for (const rol of ['sahip', 'ortak']) {
   });
 }
 
+for (const rol of ['sahip', 'ortak']) {
+  test(`${rol}: yazı iki kat büyüyünce alt sekmeler ekranda kalır ve çıkış bulunur`, async ({
+    page,
+  }) => {
+    await ac(page, rol);
+    await page.setViewportSize({ width: 320, height: 640 });
+    const cubuk = page.locator('nav[data-kabuk-cubugu="alt"]');
+    const normal = (await cubuk.boundingBox())?.height;
+    const geriAl = await yaziyiIkiKatYap(page);
+    expect(await kesilenYazilar(page, 'nav[data-kabuk-cubugu="alt"]')).toEqual([]);
+    for (const oge of await cubuk.locator('a, button').all()) {
+      await expect(oge).toBeInViewport({ ratio: 1 });
+    }
+    // Çubuk büyüyünce sayfanın sonu onun arkasında kalmaz.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          const ic = document.querySelector('main')?.lastElementChild?.getBoundingClientRect();
+          const alt = document
+            .querySelector('nav[data-kabuk-cubugu="alt"]')
+            ?.getBoundingClientRect();
+          return ic && alt ? ic.bottom <= alt.top : false;
+        }),
+      )
+      .toBe(true);
+    await cubuk.getByRole('button', { name: /^Daha fazla/ }).click();
+    await expect(
+      page.getByRole('dialog').getByRole('button', { name: 'Çıkış yapın' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await geriAl();
+    await expect.poll(async () => (await cubuk.boundingBox())?.height).toBe(normal);
+  });
+}
+
 test('yazı iki kat büyüyünce "Daha fazla" sayfasında hiçbir yazı kesilmez', async ({ page }) => {
   await ac(page, 'sahip');
   await page.getByRole('button', { name: /^Daha fazla/ }).click();
