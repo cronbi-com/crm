@@ -16,6 +16,7 @@ import {
   axeDenetle,
   GENISLIKLER,
   ILK_GENISLIK,
+  yenidenCizilmeyiBekle,
   yerlesimiDenetle,
   type Genislik,
   type OrnekRol,
@@ -539,6 +540,7 @@ test.describe('Gezinme sırası', () => {
   test('eski özet adresi Dashboard sayfasına yönlenir', async ({ page }) => {
     await ac(page, '/hakedis', { rol: 'sahip' });
     await page.goto('/yonetim');
+    await yenidenCizilmeyiBekle(page);
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.locator('h1')).toHaveText('Genel özet');
     await page.goBack();
