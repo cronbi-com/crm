@@ -82,7 +82,10 @@ class TestHesabim(YalitimTesti):
             if not frappe.db.exists("Role", rol):
                 frappe.get_doc({"doctype": "Role", "role_name": rol}).insert(ignore_permissions=True)
             frappe.get_doc({"doctype": "Has Role", "parent": ORTAK, "parenttype": "User", "parentfield": "roles", "role": rol}).db_insert()
-        oku = lambda: sorted(frappe.get_all("Has Role", {"parent": ORTAK, "parenttype": "User"}, pluck="role"))  # noqa: E731
+
+        def oku():
+            return sorted(frappe.get_all("Has Role", {"parent": ORTAK, "parenttype": "User"}, pluck="role"))
+
         once = oku()
         self.assertEqual(self.istek(ORTAK, "PUT", "hesabim", {"ad": "Yeni", "soyad": "Ad", "telefon": ""})[0], 200)
         frappe.set_user("Administrator")
