@@ -531,6 +531,52 @@ class TestSabahIsi(KuralTesti):
         self.aday("ADY-0006", gun=DUN)
         self.assertEqual(self.calistir()["bildirim"], 1)
 
+    def test_ilk_sabah_eski_gorevler_toplu_hatirlatilmaz_yeni_gorev_hatirlatilir(self):
+        frappe.db.set_value("SP CRM Kural Ayari", {"kural": ("is", "set")}, "baslangic", BUGUN)
+
+        def eski(gun, **ek):
+            """Kural başlamadan önce açılmış görev."""
+            frappe.db.set_value("CRM Task", self.gorev(gun=gun, **ek).name, "creation", "2026-10-01 10:00:00", update_modified=False)
+
+        for sira in range(5):
+            eski("2026-11-10", baslik=f"Eski iş {sira}")
+        eski(DUN, baslik="Dünkü eski iş")
+        gunsuz = self.gorev(baslik="Günü olmayan eski iş").name
+        frappe.db.set_value("CRM Task", gunsuz, {"due_date": None, "creation": "2026-10-01 10:00:00"}, update_modified=False)
+        self.assertEqual(self.calistir(), {"bildirim": 0, "gorev": 0, "hata": 0})
+        # Günü kuralın başladığı gün ya da sonra gelen görev hatırlatılır. Görevin ne zaman açıldığına bakılmaz.
+        eski(BUGUN, baslik="Bugünkü iş")
+        eski("2026-11-19", baslik="Yarınki iş")
+        # Kural başladıktan sonra, günü geçmiş olarak açılan görev de hatırlatılır.
+        self.gorev(gun="2026-11-10", baslik="Geç yazılan iş")
+        self.calistir()
+        self.assertEqual({s[3] for s in self.bildirimler(ORTAK)}, {"“Bugünkü iş” görevinin günü bugün.", "“Geç yazılan iş” görevinin günü geçti."})
+        self.calistir("2026-11-19")
+        self.assertIn("“Yarınki iş” görevinin günü bugün.", {s[3] for s in self.bildirimler(ORTAK)})
+        # Eski görev kaybolmaz: kullanıcı bildirimlerini açınca hatırlatılır.
+        with self.gun("2026-11-19"):
+            self.assertEqual(bildirim.hatirlatmalari_uret(ORTAK), (7, 0))
+
+    def test_yeni_bildirim_kuraldan_eski_gorevleri_toplu_hatirlatmaz(self):
+        frappe.db.set_value("SP CRM Kural Ayari", {"kural": ("is", "set")}, "baslangic", BUGUN)
+        for sira in range(3):
+            gorev = self.gorev(gun="2026-11-10", baslik=f"Eski iş {sira}")
+            frappe.db.set_value("CRM Task", gorev.name, "creation", "2026-10-01 10:00:00", update_modified=False)
+        self.gorev(baslik="Bugünkü iş")
+        with self.gun(BUGUN):
+            bildirim.bildirim_yaz(ORTAK, "atama", "Yeni bir aday size atandı.", "aday", "ADY-0001")
+            self.assertEqual(sorted(s[3] for s in self.bildirimler(ORTAK)), ["Yeni bir aday size atandı.", "“Bugünkü iş” görevinin günü bugün."])
+            # Bildirim ekranı eskisi gibi hepsini üretir.
+            self.assertEqual(bildirim.hatirlatmalari_uret(ORTAK), (3, 0))
+
+    def test_ayari_yazilmamis_projede_yeni_bildirim_eski_gorevleri_hatirlatmaz(self):
+        frappe.db.delete("SP CRM Kural Ayari")
+        gorev = self.gorev(gun="2026-11-10", baslik="Eski iş")
+        frappe.db.set_value("CRM Task", gorev.name, "creation", "2026-10-01 10:00:00", update_modified=False)
+        with self.gun(BUGUN):
+            bildirim.bildirim_yaz(ORTAK, "atama", "Yeni bir aday size atandı.", "aday", "ADY-0001")
+        self.assertEqual([s[3] for s in self.bildirimler(ORTAK)], ["Yeni bir aday size atandı."])
+
     def test_bir_kisiye_bir_sabahta_en_cok_siniri_kadar_satir_yazilir(self):
         for kod in ("ADY-0001", "ADY-0002", "ADY-0005"):
             self.aday(kod)

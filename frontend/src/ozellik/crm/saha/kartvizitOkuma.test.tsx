@@ -2,7 +2,7 @@
  * Kabul cümlesi: Kişi kartın fotoğrafını çeker, boş alanlar dolar ve kaydetmeden önce görür.
  * Kişinin yazdığı alan değişmez. Okuma olmazsa elle giriş aynen sürer.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, delay } from 'msw';
 import { Blob as NodeBlobu, File as NodeDosyasi } from 'node:buffer';
@@ -14,7 +14,7 @@ import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { yapayZekaDeposu, yapayZekaSifirla } from '@/baglanti/api/mock/yapayZeka';
-import { sahaDurumu, sahaSil, useSahaEsitleme } from '@/baglanti/saha';
+import { sahaDurumu, sahaSil, taslakYaz, useSahaEsitleme } from '@/baglanti/saha';
 import { ornekOturum } from '@/test/sahteOturum';
 import { yonlendiriciIleCiz } from '@/test/cizim';
 import HizliKayitSayfasi from './HizliKayitSayfasi';
@@ -379,6 +379,43 @@ describe('birden çok kart', () => {
     expect(await screen.findByText('Deniz Örnek için')).toBeInTheDocument();
     await waitFor(() => expect(adaylar.at(-1)?.ad).toBe('Deniz Örnek'));
     expect(adaylar).toHaveLength(once + 1);
+  });
+
+  it('gönderilmiş kişinin bilgisi değişirse düzeltme aynı kişiye yazılır', async () => {
+    const k = await ucKart(UC_KART);
+    await soru('3 kişinin bilgisi doğru mu?');
+    await delay(750);
+    await k.click(await dugme('Devam edin'));
+    await k.click(await secenek('Ece Örnek'));
+    await k.click(await dugme('3 kişiyi kaydedin'));
+    await soru('Ne konuştunuz?');
+    await waitFor(() => expect(sahaDurumu().isler.every((i) => i.durum === 'bitti')).toBe(true));
+    const { kisiler } = crmDeposu();
+    const once = kisiler.length;
+    expect(kisiler.find((x) => x.ad === 'Deniz Örnek')).toBeDefined();
+
+    // Kullanıcı kontrol ekranına döner ve öteki kişinin görevini yazar.
+    const deniz = sahaDurumu().taslak?.kisiler.find((x) => x.alanlar.ad === 'Deniz Örnek');
+    const son = sahaDurumu().taslak;
+    if (!son || !deniz) throw new Error('Kişi taslakta yok.');
+    await k.click(await dugme('Geri dönün'));
+    const taslak = sahaDurumu().taslak ?? son;
+    act(() =>
+      taslakYaz({
+        ...taslak,
+        kisiler: taslak.kisiler.map((x) =>
+          x.kimlik === deniz.kimlik ? { ...x, alanlar: { ...x.alanlar, unvan: 'Usta' } } : x,
+        ),
+      }),
+    );
+    await k.click(await dugme('Devam edin'));
+    await k.click(await secenek('Ece Örnek'));
+    await k.click(await dugme('Bu kişiyle devam edin'));
+    await soru('Ne konuştunuz?');
+    await waitFor(() =>
+      expect(kisiler.find((x) => x.ad === 'Deniz Örnek')).toMatchObject({ unvan: 'Usta' }),
+    );
+    expect(kisiler).toHaveLength(once);
   });
 
   it('ayrı firmalar ayrı müşteri olur, sıradaki firma özette yazar', async () => {

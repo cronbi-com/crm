@@ -1,11 +1,46 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createContext, useContext, type ReactNode } from 'react';
 import { sahaSil } from '@/baglanti/saha/depo';
 import { cihaziBirak } from '../anlikBildirim/esitleme';
-import type { GirisBilgisi, Oturum, OturumPortu } from './port';
+import {
+  OTURUM_HATA_KODLARI,
+  OturumHatasi,
+  type GirisBilgisi,
+  type Oturum,
+  type OturumPortu,
+} from './port';
 import { oturumPortu } from './secim';
 
 export const OTURUM_SORGU_ANAHTARI = ['oturum'] as const;
+/** Oturum bu sürede okunamazsa ekran beklemez, "Yeniden deneyin" sayfası açılır. */
+export const OTURUM_SURESI_MS = 20_000;
+
+/** Yanıt gelmezse hata verir. Okuma biçimi uyarlayıcıya göre değişir, bu yüzden süre burada sayılır. */
+function sureyleOku<T>(okuma: Promise<T>): Promise<T> {
+  let zaman: ReturnType<typeof setTimeout> | undefined;
+  const sure = new Promise<never>((_, reddet) => {
+    zaman = setTimeout(
+      () =>
+        reddet(
+          new OturumHatasi(
+            OTURUM_HATA_KODLARI.baglantiYok,
+            'Sunucudan yanıt gelmedi. İnternet bağlantınızı kontrol edin.',
+          ),
+        ),
+      OTURUM_SURESI_MS,
+    );
+  });
+  return Promise.race([okuma, sure]).finally(() => clearTimeout(zaman));
+}
+
+const baskaSorguMu = (sorgu: { queryKey: readonly unknown[] }) =>
+  sorgu.queryKey[0] !== OTURUM_SORGU_ANAHTARI[0];
+
+/** Öteki sekmede hesap değişti. Önceki kişinin verisi bırakılır, oturum hemen yeniden okunur. */
+export function oturumuBastanOku(istemci: QueryClient): void {
+  void istemci.resetQueries({ queryKey: OTURUM_SORGU_ANAHTARI });
+  istemci.removeQueries({ predicate: baskaSorguMu });
+}
 
 const OturumPortuBaglami = createContext<OturumPortu>(oturumPortu);
 
@@ -36,7 +71,7 @@ export function useOturum(): OturumDurumu {
     queryKey: OTURUM_SORGU_ANAHTARI,
     // Sinyal okunur. Böylece iptal edilen eski okuma sonucu önbelleğe yazılmaz.
     queryFn: async ({ signal }) => {
-      const oturum = await port.mevcutOturum();
+      const oturum = await sureyleOku(port.mevcutOturum());
       signal.throwIfAborted();
       return oturum;
     },
@@ -73,10 +108,8 @@ export function useCikisYap() {
     },
     onSuccess: () => {
       // Hızlı kayıtta yazılan müşteri bilgisi ortak cihazda kalmaz.
-      sahaSil();
-      istemci.removeQueries({
-        predicate: (sorgu) => sorgu.queryKey[0] !== OTURUM_SORGU_ANAHTARI[0],
-      });
+      void sahaSil();
+      istemci.removeQueries({ predicate: baskaSorguMu });
       istemci.setQueryData<Oturum | null>(OTURUM_SORGU_ANAHTARI, null);
     },
   });

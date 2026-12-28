@@ -17,6 +17,8 @@ export function ListePenceresi({
   baslik,
   genislik,
   alt,
+  mesgul = false,
+  kapaninca,
   children,
 }: {
   acik: boolean;
@@ -25,6 +27,10 @@ export function ListePenceresi({
   /** Geniş ekranda pencerenin eni. Pencere içeriği kadar yer tutar. */
   genislik: string;
   alt: ReactNode;
+  /** İşlem sürüyor. Pencere bitene kadar kapanmaz: düğme, Escape ve dışarı dokunma çalışmaz. */
+  mesgul?: boolean;
+  /** Pencere ekrandan bütünüyle kalkınca çağrılır. Odağı o zaman başka yere taşımak güvenlidir. */
+  kapaninca?: (() => void) | undefined;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -35,10 +41,14 @@ export function ListePenceresi({
     return (
       <Modal
         open={acik}
-        onCancel={kapat}
+        onCancel={mesgul ? undefined : kapat}
+        keyboard={!mesgul}
+        mask={{ closable: !mesgul }}
+        afterClose={kapaninca}
         title={baslik}
         width={`min(100vw - 2rem, ${genislik})`}
-        closable={{ 'aria-label': t('crm:islem.kapat') }}
+        closable={{ 'aria-label': t('crm:islem.kapat'), disabled: mesgul }}
+        classNames={{ close: crmStilleri.pencereKapat }}
         destroyOnHidden
         styles={{ body: { maxBlockSize: 'calc(100dvh - 18rem)', overflowY: 'auto' } }}
         footer={altAlan}
@@ -50,11 +60,16 @@ export function ListePenceresi({
   return (
     <Drawer
       open={acik}
-      onClose={kapat}
+      onClose={mesgul ? undefined : kapat}
+      keyboard={!mesgul}
+      mask={{ closable: !mesgul }}
       placement="bottom"
       size="auto"
+      afterOpenChange={(gorunur) => {
+        if (!gorunur) kapaninca?.();
+      }}
       title={baslik}
-      closable={{ 'aria-label': t('crm:islem.kapat') }}
+      closable={{ 'aria-label': t('crm:islem.kapat'), disabled: mesgul }}
       destroyOnHidden
       classNames={{ close: crmStilleri.cekmeceKapat }}
       styles={altSayfaStilleri('icerik')}

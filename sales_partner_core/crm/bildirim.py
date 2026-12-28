@@ -57,6 +57,7 @@ def hatirlatmalari_uret(kullanici: str) -> tuple[int, int]:
 
     Her görev bir kez hatırlatılır. Tekrarı `kaynak` alanı önler. Örnek: `gorev:GRV-0001`.
     Kaybedilen kaydın ve “Aramayın” diyen müşterinin görevi hatırlatılmaz. Proje kuralı kapattıysa hiçbiri yazılmaz.
+    `yalniz_yeniler` açıkken kuraldan eski görev atlanır: ne günü ne açılışı kuralın başladığı günden sonradır.
     `(yazılan hatırlatma sayısı, başka bir isteğin az önce yazdığı hatırlatma sayısı)` döner.
     """
     from sales_partner_core.crm import kural_ayari, kural_kaynaklari
@@ -96,9 +97,30 @@ def hatirlatmalari_uret(kullanici: str) -> tuple[int, int]:
     return yazilan, yutulan
 
 
+BASLANGIC = "sp_hatirlatma_baslangici"
+
+
+@contextmanager
+def yalniz_yeniler(baslangic: str | None):
+    """Sabah işi ve yeni bildirim bu blokta çalışır. Kural başlamadan önce günü geçmiş eski görev için hatırlatma yazılmaz.
+
+    Eski görev ekranda durur. Hatırlatması, kullanıcı bildirimlerini açınca üretilir.
+    Günü geçmiş olarak yeni açılan görev eski sayılmaz, hatırlatılır.
+    """
+    onceki = getattr(frappe.local, BASLANGIC, None)
+    setattr(frappe.local, BASLANGIC, baslangic)
+    try:
+        yield
+    finally:
+        setattr(frappe.local, BASLANGIC, onceki)
+
+
 def _gunu_gelen_gorevler(kullanici: str) -> list:
     """Kullanıcının sorumlu olduğu kayıtların günü gelen ve geçen açık görevleri. Eski görev önce gelir."""
     g = frappe.qb.DocType("CRM Task")
+    # Süzgeç sorgudadır. Böylece eski görevler okuma sınırını doldurup yeni görevi dışarıda bırakmaz.
+    baslangic = getattr(frappe.local, BASLANGIC, None)
+    yeni = (g.due_date >= baslangic) | (g.creation >= baslangic) if baslangic else g.name.isnotnull()
     ertesi = add_days(bugun(), 1)
     satirlar = []
     for tablo, alanlar in SAHIP_ALANLARI.items():
@@ -114,6 +136,7 @@ def _gunu_gelen_gorevler(kullanici: str) -> list:
             .where((g.sp_kod != "") & (k.sp_kod != ""))
             .where((sahipler[0] if len(sahipler) == 1 else Coalesce(*sahipler)) == kullanici)
             .where((g.due_date < ertesi) | (g.due_date.isnull() & (g.creation < ertesi)))
+            .where(yeni)
             .orderby(g.creation)
             .limit(OKUMA_SINIRI)
             .run(as_dict=True, update={"tablo": tablo})
@@ -267,7 +290,12 @@ def bildirim_yaz(
         return
     if kaynak and frappe.db.exists(TABLO, {"kaynak": kaynak}):
         return
-    hatirlatmalari_uret(alici)
+    from sales_partner_core.crm import kural_ayari
+
+    # Yeni bir olay, kuraldan eski görevleri toplu hatırlatmaz. Onları bildirim ekranı üretir.
+    # Ayarı henüz yazılmamış projede kural bugün başlamış sayılır. Sabah işi de eksik ayara bugünü yazar.
+    with yalniz_yeniler(kural_ayari.baslangic(kullanicinin_projesi(alici), "gorev-gunu") or bugun()):
+        hatirlatmalari_uret(alici)
     # Aynı kaynak başka bir istekte az önce yazıldıysa yazı reddedilir. İkinci bildirim yazılmaz.
     _ekle(alici, tur, cumle, kayit_turu, kayit_kodu, kaynak=kaynak)
 

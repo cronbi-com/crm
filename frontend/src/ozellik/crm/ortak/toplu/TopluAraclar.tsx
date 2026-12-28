@@ -62,6 +62,9 @@ export function TopluAraclar({
   const izin = useIzinler();
   const [islem, setIslem] = useState<TopluIslemAdi | null>(null);
   const [acildi, setAcildi] = useState(false);
+  /** Bu ekranda başlayan iş. Pencere kalkınca odak onun sonucuna geçer. */
+  const [baslayan, setBaslayan] = useState<string | null>(null);
+  const [pencereKalkti, setPencereKalkti] = useState(false);
   const isler = useTopluIslemlerSorgusu(izin.yazabilir);
   const son = isler.data?.find((i) => i.kayit_turu === secim.tur);
   const adet = sayi(secim.sayi);
@@ -69,12 +72,16 @@ export function TopluAraclar({
 
   function ac(yeni: TopluIslemAdi) {
     setAcildi(true);
+    setBaslayan(null);
+    setPencereKalkti(false);
     setIslem(yeni);
   }
 
   return (
     <>
-      {son ? <TopluSonuc key={son.kod} is={son} /> : null}
+      {son ? (
+        <TopluSonuc key={son.kod} is={son} odaklan={pencereKalkti && son.kod === baslayan} />
+      ) : null}
       {cubukVar && secim.hepsiSecilir ? (
         <EylemSatiri>
           <IkincilDugme onClick={secim.hepsiniSec}>
@@ -119,6 +126,8 @@ export function TopluAraclar({
             secim={secim}
             denetim={denetim}
             talepSorumlulari={sorumlular}
+            basladi={(is) => setBaslayan(is.kod)}
+            kapaninca={() => setPencereKalkti(true)}
           />
         </Suspense>
       ) : null}

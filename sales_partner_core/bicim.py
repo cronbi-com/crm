@@ -4,6 +4,7 @@
 """
 
 import datetime
+import json
 import unicodedata
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -12,6 +13,15 @@ AY_ADLARI = [
     "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
 ]
 GUN_ADLARI = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+
+
+def json_kaydi(deger) -> str:
+    """Kayda yazılacak JSON metni. Okunan değer aynıdır, yalnız `<` işareti `\\u003c` diye yazılır.
+
+    Frappe 16 kaydederken içinde HTML etiketi gördüğü metni temizler ve JSON metnini bozar.
+    Bu yazımda etiket görünmez. Alanın temizliği açık kalır.
+    """
+    return json.dumps(deger, ensure_ascii=False).replace("<", "\\u003c")
 
 
 def kucuk(metin: str) -> str:

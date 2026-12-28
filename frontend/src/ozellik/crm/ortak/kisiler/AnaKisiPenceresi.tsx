@@ -82,7 +82,7 @@ export function AnaKisiPenceresi({
       size={telefonda ? 'auto' : 'min(100vw, 30rem)'}
       styles={telefonda ? altSayfaStilleri('icerik') : undefined}
       title={t('saha:kontrol.kiminle')}
-      closable={{ 'aria-label': t('crm:islem.kapat') }}
+      closable={{ 'aria-label': t('crm:islem.kapat'), disabled: islem.isPending }}
       classNames={{ close: cekmece.cekmeceKapat }}
       footer={
         <div className={stiller.alt}>

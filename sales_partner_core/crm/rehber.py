@@ -22,13 +22,13 @@ eski bilgi değişiklik sayılmaz: `YAZMA_PAYI`.
 """
 
 import datetime
-import json
 import re
 
 import frappe
 import requests
 from rq.timeouts import JobTimeoutException
 
+from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.crm import baglanti
 from sales_partner_core.crm.denetim import denetim_yaz
@@ -167,7 +167,7 @@ def _es_yaz(tur: str, kullanici: str, hesap: str, kod: str, kimlik: str, crm: di
 
 
 def _taban(crm: dict, dis: dict) -> str:
-    return json.dumps({"crm": _alanlar(crm), "dis": _alanlar(dis)}, ensure_ascii=False)
+    return json_kaydi({"crm": _alanlar(crm), "dis": _alanlar(dis)})
 
 
 def _es_guncelle(ad: str, alanlar: dict) -> None:

@@ -476,6 +476,78 @@ class TestKaldirmaVeEsitleme(KutuTesti):
         self.assertEqual(self.bagla()[0], 200)
         self.assertEqual(frappe.db.count("Email Account", {"email_id": ADRES}), 1)
 
+    def test_hesap_kapaninca_kisisel_kutunun_parolasi_silinir_ortak_kutu_kalir(self):
+        def parola_var(adres: str) -> bool:
+            return bool(frappe.db.exists("__Auth", {"doctype": "Email Account", "name": self.hesap(adres).name, "fieldname": "password"}))
+
+        self.assertEqual(self.bagla()[0], 200)
+        self.assertEqual(self.bagla(SAHIP, DESTEK, tur="ortak")[0], 200)
+        frappe.set_user("Administrator")
+        # Hesap açıkken yapılan kayıt kutuya dokunmaz.
+        frappe.get_doc("User", ORTAK).save(ignore_permissions=True)
+        self.assertEqual([parola_var(ADRES), parola_var(DESTEK)], [True, True])
+        for kullanici in (ORTAK, SAHIP):
+            belge = frappe.get_doc("User", kullanici)
+            belge.enabled = 0
+            belge.save(ignore_permissions=True)
+        self.assertEqual([parola_var(ADRES), parola_var(DESTEK)], [False, True])
+        h = self.hesap()
+        self.assertEqual([h.enable_incoming, h.password, h.sp_hata], [0, None, None])
+        self.assertFalse(frappe.db.exists("User Email", {"email_account": h.name}))
+        self.assertEqual(self.hesap(DESTEK).enable_incoming, 1)
+        # Hesap yeniden açılırsa kullanıcı kutusunu yeniden bağlar.
+        belge = frappe.get_doc("User", ORTAK)
+        belge.enabled = 1
+        belge.save(ignore_permissions=True)
+        self.assertEqual(self.kutu_satiri()["durum"], "bagli-degil")
+        self.assertEqual(self.bagla()[0], 200)
+
+    def parola_var(self, adres: str = ADRES) -> bool:
+        return bool(frappe.db.exists("__Auth", {"doctype": "Email Account", "name": self.hesap(adres).name, "fieldname": "password"}))
+
+    def test_kanca_calismadan_kapanan_hesabin_parolasini_goc_ve_okuma_siler(self):
+        from sales_partner_core.crm import kurulum
+
+        for yol in (kurulum.calistir, self.cek):
+            self.sayaclari_sil()
+            self.assertEqual(self.bagla()[0], 200)
+            # Göç açık hesabın kutusuna dokunmaz.
+            posta_kutusu.kapali_hesaplari_temizle()
+            self.assertTrue(self.parola_var())
+            frappe.db.set_value("User", ORTAK, "enabled", 0)
+            yol()
+            self.assertFalse(self.parola_var(), str(yol))
+            self.assertEqual(self.hesap().enable_incoming, 0)
+            frappe.db.set_value("User", ORTAK, "enabled", 1)
+
+    def test_kullanici_silinirken_kisisel_kutunun_parolasi_silinir(self):
+        self.assertEqual(self.bagla()[0], 200)
+        self.assertEqual(self.bagla(SAHIP, DESTEK, tur="ortak")[0], 200)
+        frappe.set_user("Administrator")
+        frappe.get_doc("User", ORTAK).run_method("on_trash")
+        self.assertEqual([self.parola_var(), self.parola_var(DESTEK)], [False, True])
+
+    def test_temizlik_hata_verirse_kullanici_yine_kaydedilir(self):
+        self.assertEqual(self.bagla()[0], 200)
+        frappe.set_user("Administrator")
+        belge = frappe.get_doc("User", ORTAK)
+        belge.enabled = 0
+        gercek = posta_kutusu._parolayi_sil
+
+        def yarida_kalan(kayit):
+            gercek(kayit)
+            raise RuntimeError("deneme hatası")
+
+        once = frappe.db.count("Error Log")
+        with patch.object(posta_kutusu, "_parolayi_sil", yarida_kalan):
+            belge.save(ignore_permissions=True)
+        self.assertEqual(frappe.db.get_value("User", ORTAK, "enabled"), 0)
+        self.assertEqual(frappe.db.count("Error Log"), once + 1)
+        # Yarım temizlik geri alındı. Sonraki göç işi bitirir.
+        self.assertTrue(self.parola_var())
+        posta_kutusu.kapali_hesaplari_temizle()
+        self.assertFalse(self.parola_var())
+
     def test_simdi_denetle_frappenin_isini_siraya_koyar(self):
         durum, yanit = self.istek(ORTAK, "POST", f"{KUTU}/kisisel/esitle")
         self.assertEqual([durum, yanit["kod"]], [409, "baglanti-yok"])
@@ -702,9 +774,10 @@ class TestCekme(KutuTesti):
         numara = self.imap.ekle(ileti("aday01@ornek.test", "Bozuk"))
         self.imap.ekle(ileti("aday01@ornek.test", "Sağlam"))
         self.imap.reddedilen[numara] = "gizli-yanıt"
+        onceki = sinama.hata_adlari()
         self.cek()
         self.assertEqual(self.saklanan(), ["Sağlam"])
-        kayit = frappe.get_all("Error Log", fields=["method", "error"], order_by="creation desc", limit=1)[0]
+        kayit = sinama.yeni_hata_kaydi(onceki)
         self.assertEqual(kayit.method, "Posta kutusundaki bir e-posta okunamadı")
         self.assertIn(f"E-posta numarası: {numara}", kayit.error)
         self.assertNotIn("gizli", kayit.error)

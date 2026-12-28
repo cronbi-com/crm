@@ -1,7 +1,7 @@
 /**
  * Kabul cümlesi: Kişi yalnız numarayı ve adı yazar. Not ve randevu dokunarak seçilir.
  */
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,8 +10,16 @@ import { istekleriSifirla } from '@/baglanti/api/mock/crmTekrar';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
-import { sahaDurumu, sahaSil, useSahaEsitleme } from '@/baglanti/saha';
-import { ornekOturum } from '@/test/sahteOturum';
+import { OturumPortuSaglayici } from '@/baglanti/oturum';
+import {
+  isDegistir,
+  isEkle,
+  musteriYaz,
+  sahaDurumu,
+  sahaSil,
+  useSahaEsitleme,
+} from '@/baglanti/saha';
+import { ornekOturum, sahteOturumPortu } from '@/test/sahteOturum';
 import { yonlendiriciIleCiz } from '@/test/cizim';
 import HizliKayitSayfasi from './HizliKayitSayfasi';
 
@@ -274,5 +282,54 @@ describe('hızlı kayıt', () => {
       eposta: 'deniz@ornek.com',
       sehir: 'Bursa',
     });
+  });
+
+  it('gönderme 401 alınca oturum yeniden okunur ve giriş gerektiği yazar', async () => {
+    const k = userEvent.setup();
+    const oturum = ornekOturum('ortak');
+    const mevcutOturum = vi.fn(() => Promise.resolve(oturum));
+    yonlendiriciIleCiz(
+      <OturumPortuSaglayici port={{ ...sahteOturumPortu(oturum), mevcutOturum }}>
+        <Sayfa />
+      </OturumPortuSaglayici>,
+      { oturum, yol: '/crm/hizli-kayit' },
+    );
+    await musteriyiKaydet(k);
+    sunucu.use(
+      http.post('*/crm/notlar', () =>
+        HttpResponse.json({ kod: 'oturum-yok', mesaj: 'Oturumunuz kapalı.' }, { status: 401 }),
+      ),
+    );
+    const once = mevcutOturum.mock.calls.length;
+    await k.click(await onay('Fiyat sordu.'));
+    expect(await screen.findByText('Oturumunuz kapandı. Kaydınız bekliyor.')).toBeInTheDocument();
+    expect(screen.queryByText(/İnternet yok/)).toBeNull();
+    expect(mevcutOturum.mock.calls.length).toBeGreaterThan(once);
+  });
+
+  it('zaten kayıtlı kişiye yazılmayan bilgi görülür ve kapatılınca silinir', async () => {
+    const k = userEvent.setup();
+    ciz();
+    await numara();
+    act(() => {
+      musteriYaz('m9', { tur: 'aday', kod: 'ADY-0001', ad: 'Örnek' });
+      const kimlik = isEkle('m9', {
+        tur: 'kisi',
+        kisi: 'k9',
+        alanlar: { ad: 'Ege Kartlı', unvan: 'Satın alma' },
+      });
+      isDegistir(kimlik, {
+        durum: 'bitti',
+        yazilmayan: { kayit: { tur: 'kisi', kod: 'KIS-9' }, alanlar: { unvan: 'Satın alma' } },
+      });
+    });
+    expect(await screen.findByText('Görevi: Satın alma')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bilgiyi düzeltmek için kaydı açın' })).toHaveAttribute(
+      'href',
+      '/crm/kisiler/KIS-9',
+    );
+    await k.click(await dugme('Bu iletiyi kapatın'));
+    expect(screen.queryByText('Görevi: Satın alma')).toBeNull();
+    expect(sahaDurumu().isler).toEqual([]);
   });
 });

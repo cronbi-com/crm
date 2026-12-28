@@ -44,6 +44,16 @@
   color: var(--sp-renk-metin-ikincil);
 }
 
+.soru {
+  margin: 0;
+  color: var(--sp-renk-metin);
+}
+
+/* Kaydedilen bilgi okunur ama değişmez. Kutunun zemini bunu gösterir. */
+.alanlar[data-kilitli] :global(.ant-input-outlined) {
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
 .sonuc:empty {
   display: none;
 }
@@ -76,4 +86,23 @@
   .eylemler {
     flex: 1 1 100%;
   }
+}
+
+/* Kayıtlı kişiye yazılmayan bilgi. Ad ve değer aynı satırda durur, uzun değer sarılır. */
+.yazilmayan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  align-items: flex-start;
+  color: var(--sp-renk-metin);
+  overflow-wrap: anywhere;
+}
+
+.yazilmayan p,
+.yazilmayan ul {
+  margin: 0;
+}
+
+.yazilmayan ul {
+  padding-inline-start: var(--sp-bosluk-b4);
 }

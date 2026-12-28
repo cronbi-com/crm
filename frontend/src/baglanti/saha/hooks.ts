@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { api } from '@/baglanti/api';
 import { sorguAnahtari } from '@/baglanti/api/sorgular/anahtarlar';
 import { CRM_KIPI } from '@/baglanti/kip';
-import { useOturum } from '@/baglanti/oturum';
+import { OTURUM_SORGU_ANAHTARI, oturumuBastanOku, useOturum, type Oturum } from '@/baglanti/oturum';
 import {
   abone,
+  anahtarYap,
   gitmeyenler,
   sahaAc,
+  sahaAnahtari,
   sahaBaglantisi,
   sahaDurumu,
   sahaKapat,
@@ -15,7 +17,7 @@ import {
   sekmeleriEsitle,
 } from './depo';
 import { fotoOku } from './fotoDepo';
-import { isleriGonder } from './gonderici';
+import { isleriGonder, oturumTazelemeyiAyarla } from './gonderici';
 import type { SahaBaglantisi, SahaDurumu } from './tipler';
 
 /** Bağlantı koptuktan sonra yeniden deneme araları. Son ara tekrar eder. */
@@ -75,8 +77,11 @@ export function useHizliKayitIzni(etkin: boolean): boolean {
  * Cihazdaki bekleyen kayıtları oturumdaki kullanıcıya bağlar ve gönderir. Uygulamada bir kez kurulur.
  * Bağlantı gelince, sayfa yeniden görününce ve belli aralarla yeniden dener. Zamanlanmış iş kurmaz:
  * sayfa kapalıyken hiçbir şey çalışmaz.
+ *
+ * Depo oturumdaki kullanıcının deposu olunca `true` döner. Ekran o zamana kadar çizilmez.
+ * Böylece aynı sekmede başka biri girerse öncekinin yazdığı bir an bile görünmez.
  */
-export function useSahaEsitleme(): void {
+export function useSahaEsitleme(): boolean {
   const { oturum, yukleniyor, hata } = useOturum();
   const istemci = useQueryClient();
   const proje = oturum?.proje;
@@ -87,13 +92,26 @@ export function useSahaEsitleme(): void {
     if (kapandi) sahaKapat();
   }, [kapandi]);
 
+  // Depo ekran boyanmadan açılır. Kullanıcı ara bir ekran görmez.
+  useLayoutEffect(() => {
+    if (!CRM_KIPI && proje && eposta) sahaAc({ proje, eposta });
+  }, [proje, eposta]);
+  const acik = useSyncExternalStore(abone, sahaAnahtari, sahaAnahtari);
+
   useEffect(() => {
     if (CRM_KIPI || !proje || !eposta) return undefined;
-    sahaAc({ proje, eposta });
     let sira = 0;
     let zaman: ReturnType<typeof setTimeout> | undefined;
     let bekleyen = -1;
 
+    oturumTazelemeyiAyarla(async () => {
+      await istemci.refetchQueries({ queryKey: OTURUM_SORGU_ANAHTARI });
+      const sorgu = istemci.getQueryState<Oturum | null>(OTURUM_SORGU_ANAHTARI);
+      const yeni = sorgu?.status === 'success' ? sorgu.data : null;
+      // Bu arada başka biri girdiyse önceki kişinin işi onun oturumuyla gitmez.
+      if (!yeni) return false;
+      return anahtarYap({ proje: yeni.proje, eposta: yeni.kullanici.eposta }) === sahaAnahtari();
+    });
     const dene = () => {
       clearTimeout(zaman);
       void isleriGonder().then(() => {
@@ -122,7 +140,7 @@ export function useSahaEsitleme(): void {
     };
     izle();
     const birak = abone(izle);
-    const sekmeleriBirak = sekmeleriEsitle();
+    const sekmeleriBirak = sekmeleriEsitle(() => oturumuBastanOku(istemci));
     window.addEventListener('online', hemen);
     document.addEventListener('visibilitychange', gorununce);
     dene();
@@ -134,4 +152,6 @@ export function useSahaEsitleme(): void {
       document.removeEventListener('visibilitychange', gorununce);
     };
   }, [proje, eposta, istemci]);
+
+  return CRM_KIPI || !proje || !eposta || acik === anahtarYap({ proje, eposta });
 }

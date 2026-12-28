@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { sayi } from '@/uygulama/bicim';
+import { odaktaGetir } from '@/tasarim/odak/kaydirmaPayi';
 import { kayitAdresi } from '../GorevListesi';
 import { hataMesaji } from '../model';
 import { sonucCumlesi } from './islemler';
@@ -14,20 +15,38 @@ import stiller from './toplu.module.css';
  * Toplu işlemin ilerlemesi ve sonucu. Kaç kayıt değişti, kaçı değişmedi ve neden değişmedi yazar.
  * Kullanıcı kapatana kadar durur. Sayfadan ayrılıp dönen kullanıcı da sonucu görür.
  */
-export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
+export function TopluSonuc({
+  is: ilk,
+  odaklan = false,
+}: {
+  is: TopluIslem;
+  /** Kullanıcı bu işi az önce başlattı. Pencere kapanınca odak ve ekran sonuca gelir. */
+  odaklan?: boolean;
+}) {
   const { t } = useTranslation();
-  const is = useTopluIslemIzle(ilk);
+  const { son: is, okunamadi, okunuyor, yenidenOku } = useTopluIslemIzle(ilk);
   const kapat = useTopluKapat();
   const [acik, setAcik] = useState(false);
   const listeKimligi = useId();
+  const kutu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!odaklan || !kutu.current) return;
+    kutu.current.focus({ preventScroll: true });
+    odaktaGetir(kutu.current, window.innerHeight);
+  }, [odaklan]);
   const suruyor = suruyorMu(is);
   const ilerleme = { toplam: sayi(is.toplam), islenen: sayi(is.islenen) };
   const { kayit_turu: tur } = is;
 
   return (
-    <section className={stiller.sonuc} aria-label={t('crm:topluIslem.sonuc.bolge')}>
+    <section
+      ref={kutu}
+      tabIndex={-1}
+      className={stiller.sonuc}
+      aria-label={t('crm:topluIslem.sonuc.bolge')}
+    >
       <div className={stiller.cumleler} role="status">
-        {suruyor ? (
+        {suruyor && !okunamadi ? (
           <>
             <p>{t('crm:topluIslem.sonuc.suruyor', ilerleme)}</p>
             <p>{t('crm:topluIslem.arkaPlan')}</p>
@@ -46,6 +65,16 @@ export function TopluSonuc({ is: ilk }: { is: TopluIslem }) {
           <p>{t('crm:topluIslem.sonuc.degismedi', { sayi: sayi(is.degismeyen) })}</p>
         ) : null}
       </div>
+      {okunamadi ? (
+        <>
+          <p role="alert">{t('crm:topluIslem.sonuc.okunamadi', ilerleme)}</p>
+          <EylemSatiri>
+            <IkincilDugme loading={okunuyor} onClick={yenidenOku}>
+              {t('crm:topluIslem.yenidenDene')}
+            </IkincilDugme>
+          </EylemSatiri>
+        </>
+      ) : null}
       {!suruyor && is.nedenler.length > 0 ? (
         <ul className={stiller.nedenler}>
           {is.nedenler.map(({ neden, sayi: adet }) => (

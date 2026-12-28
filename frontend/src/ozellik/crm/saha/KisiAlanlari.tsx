@@ -119,6 +119,8 @@ export function useKisiAlanlari(
   kisi: SahaKisisi,
   kimlik: string,
   hatalar: KisiHatalari,
+  /** Alanlar okunur ve kopyalanır ama değişmez. */
+  saltOku = false,
 ) {
   const { t } = useTranslation();
   const okunuyor = okunuyorMu(kisi);
@@ -142,6 +144,7 @@ export function useKisiAlanlari(
         <Input
           autoComplete="off"
           enterKeyHint="next"
+          readOnly={saltOku}
           {...ozellikler}
           {...alan}
           onChange={(olay) => yaz(ad, olay.target.value)}
@@ -168,12 +171,13 @@ export function useKisiAlanlari(
             <TelefonGirisi
               {...alan}
               enterKeyHint="next"
+              readOnly={saltOku}
               placeholder={CEP_BICIMI}
               onChange={(deger) => yaz('telefon', deger)}
             />
           )}
         </Alan>
-        {telefonlar.length > 1 ? (
+        {telefonlar.length > 1 && !saltOku ? (
           <TekSecim
             etiket={t('saha:kartlar.numaralar')}
             secenekler={telefonlar.map((numara) => ({ kod: numara, ad: numara, simge: PhoneIcon }))}
@@ -191,7 +195,9 @@ export function useKisiAlanlari(
       onBlur(olay: FocusEvent<HTMLFormElement>) {
         const alan = (oge: EventTarget | null) =>
           oge instanceof Element ? oge.closest('[data-kart-alani]') : null;
-        if (alan(olay.target) !== alan(olay.relatedTarget)) model.kisiyiYaz(kisi.kimlik, kalaniYaz);
+        if (alan(olay.target) !== alan(olay.relatedTarget)) {
+          if (!saltOku) model.kisiyiYaz(kisi.kimlik, kalaniYaz);
+        }
       },
     },
   };

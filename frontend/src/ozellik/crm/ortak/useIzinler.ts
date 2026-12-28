@@ -42,8 +42,9 @@ export function useIzinler(): IzinModeli {
     okunamadi: izin === undefined && sorgu.isError,
     saltOkur: izin !== undefined && !izin.kayit_yazabilir,
     yazabilir: izin?.kayit_yazabilir ?? false,
-    firsatYazabilir: izin?.firsat_yazabilir ?? false,
-    satisRaporuGorebilir: izin?.satis_raporu_gorebilir ?? false,
+    // Eski sunucu bu iki alanı göndermez. O sunucuda kayda yazan fırsata da yazardı ve raporu her rol görürdü.
+    firsatYazabilir: izin?.firsat_yazabilir ?? izin?.kayit_yazabilir ?? false,
+    satisRaporuGorebilir: izin?.satis_raporu_gorebilir ?? izin !== undefined,
     iceAktarabilir: izin?.ice_aktarabilir ?? false,
     silebilir: izin?.kayit_silebilir ?? false,
     birlestirebilir: izin?.kayit_birlestirebilir ?? false,

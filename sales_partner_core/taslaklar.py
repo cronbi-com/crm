@@ -19,7 +19,7 @@ from frappe.utils import get_system_timezone, now_datetime
 
 from sales_partner_core import ornek_veri as v
 from sales_partner_core.baglam import ApiHatasi, Baglam, denetim_yaz, kayit_yok, sahip_baglami
-from sales_partner_core.bicim import gun_metni, kucuk, kurussuz_tutar_metni, para_metni, sayi_metni, yuzde_metni
+from sales_partner_core.bicim import gun_metni, kucuk, kurussuz_tutar_metni, para_metni, sayi_metni, yuzde_metni, json_kaydi
 from sales_partner_core.kararlar import karar_bul, karar_izi
 
 ANLASILMADI = (
@@ -562,11 +562,11 @@ def taslak_hazirla(govde) -> dict:
             "taslak": t.name,
             "surum": surum,
             "tur": icerik["tur"],
-            "hedef": json.dumps(icerik["hedef"], ensure_ascii=False),
-            "once": json.dumps(icerik["once"], ensure_ascii=False),
-            "sonra": json.dumps(icerik["sonra"], ensure_ascii=False),
-            "farklar": json.dumps(icerik["farklar"], ensure_ascii=False),
-            "icerik": json.dumps(icerik, ensure_ascii=False),
+            "hedef": json_kaydi(icerik["hedef"]),
+            "once": json_kaydi(icerik["once"]),
+            "sonra": json_kaydi(icerik["sonra"]),
+            "farklar": json_kaydi(icerik["farklar"]),
+            "icerik": json_kaydi(icerik),
             "iz": iz,
             "kullanici": b.kullanici,
             "zaman": now_datetime(),

@@ -910,6 +910,14 @@ button.takvimGunu {
   min-block-size: var(--sp-dokunma-alani);
 }
 
+/* İşlem sürerken pencere kapanmaz. Kapatma düğmesi öteki kapalı düğmelerin zeminini alır. */
+.cekmeceKapat:disabled,
+.pencereKapat:disabled {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-devre-disi-metin);
+  cursor: not-allowed;
+}
+
 /* Form çekmecesinin sabit alt alanı: varsa hata cümlesi, altında ana düğme. Telefonda düğme tam genişliktir. */
 .cekmeceAlti {
   display: flex;

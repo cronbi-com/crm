@@ -1,8 +1,17 @@
 import { Link } from '@tanstack/react-router';
+import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Sema } from '@/baglanti/api';
-import { kimlikUret } from '@/baglanti/saha';
+import {
+  kimlikUret,
+  kisiTaslagiDolu,
+  sahaDurumu,
+  useSaha,
+  type KisiSonucu,
+  type KisiTaslagi,
+  type YazilmayanBilgi,
+} from '@/baglanti/saha';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SecimDugmesi } from '@/katalog/SecimDugmesi';
@@ -18,6 +27,8 @@ import { AnaKisiPenceresi } from './AnaKisiPenceresi';
 import { kartlariDagit } from './kisiKartlari';
 import { KisiPenceresi } from './KisiPenceresi';
 import stiller from './kisiler.module.css';
+import { kisiAnahtari } from './useKisiYazma';
+import { YazilmayanBilgiCumlesi } from './YazilmayanBilgi';
 
 type Tur = Sema<'CrmYeniKayitKisisi'>['kayit_turu'];
 /** `ek` kişinin altında yazan bilgidir. Örneğin fırsat sayısı. */
@@ -90,6 +101,20 @@ function KisiSatiri({
   );
 }
 
+const SONUC_CUMLESI = {
+  eklendi: 'kayitkisileri:eklendi',
+  kayitliydi: 'kayitkisileri:kayitliydi',
+  kaydedildi: 'kayitkisileri:kaydedildi',
+  duzeltilmedi: 'kayitkisileri:duzeltilmedi',
+} as const satisfies Record<KisiSonucu, string>;
+
+/** Yarım kalan kişinin durumu. Kişi kaydedildiyse yalnız kalan iş söylenir. */
+function yarimCumlesi(t: TFunction, { kayitli, duzeltilecek, istek }: KisiTaslagi): string {
+  if (kayitli && duzeltilecek) return t('kayitkisileri:yarimDuzeltme', { ad: kayitli.ad });
+  if (kayitli) return t('kayitkisileri:yarimFotograf', { ad: kayitli.ad });
+  return istek.giden ? t('kayitkisileri:yarimBelirsiz') : t('kayitkisileri:yarimVar');
+}
+
 /**
  * Kaydın "Kişiler" bölümü: ad, görev, arama ve kart. Aday, fırsat ve kurum sayfası bunu kullanır.
  * Kart fotoğrafı duran ama kişisi yazılmamış kart en üstte söylenir.
@@ -100,18 +125,31 @@ export function KayitKisileri({ tur, kod, ad, kisiler, kartlar = [], kapali = fa
   // Müşteri desteği fırsatı yalnız okur, öteki kayıtlara kişi ekler.
   const yazabilir = tur === 'firsat' ? izin.firsatYazabilir : izin.yazabilir;
   const [acik, setAcik] = useState<'kisi' | 'ana' | null>(null);
-  // Pencere kapanınca yazılanlar durur. Kişi kaydedilince ya da kart değişince form yenilenir.
+  // Pencere, sayfa ya da oturum kapanınca yazılanlar durur. Sayfa yarım kalan kişiyi söyler.
+  const yarim =
+    useSaha().kisiTaslaklari?.[kisiAnahtari({ kayit_turu: tur, kayit_kodu: kod }, null)];
+  // Kişi kaydedilince ya da kart değişince form yenilenir.
   const [form, setForm] = useState<{ anahtar: string; kart: Sema<'CrmKartvizit'> | null }>();
   const [sonuc, setSonuc] = useState<string | null>(null);
+  const [yazilmayan, setYazilmayan] = useState<YazilmayanBilgi>();
   const cumle = useRef<HTMLParagraphElement>(null);
   const { kisilerin, kisisiz, oteki } = kartlariDagit(kisiler, kartlar);
   const [ilkKisisiz] = kisisiz;
   const yazar = yazabilir && !kapali;
   const degisir = tur === 'aday' && kisiler.some((k) => k.kod && !k.ana);
 
-  function kisiAc(kart: Sema<'CrmKartvizit'> | null) {
+  function sonucuSil() {
     setSonuc(null);
-    if (!form || form.kart?.kimlik !== kart?.kimlik) setForm({ anahtar: kimlikUret(), kart });
+    setYazilmayan(undefined);
+  }
+  function kisiAc(kart: Sema<'CrmKartvizit'> | null) {
+    sonucuSil();
+    // Kayıtlı kartın taslağı boşsa pencere kapanınca silinir. Form yenilenir ve kart yeniden okunur.
+    const kartSilindi =
+      kart !== null &&
+      !sahaDurumu().kisiTaslaklari?.[kisiAnahtari({ kayit_turu: tur, kayit_kodu: kod }, kart)];
+    if (!form || form.kart?.kimlik !== kart?.kimlik || kartSilindi)
+      setForm({ anahtar: kimlikUret(), kart });
     setAcik('kisi');
   }
   function bitti(metin: string) {
@@ -173,6 +211,10 @@ export function KayitKisileri({ tur, kod, ad, kisiler, kartlar = [], kapali = fa
       <p role="status" ref={cumle} tabIndex={-1} className={stiller.sonuc}>
         {sonuc}
       </p>
+      {yazilmayan ? <YazilmayanBilgiCumlesi {...yazilmayan} /> : null}
+      {yazar && yarim && acik !== 'kisi' && kisiTaslagiDolu(yarim) ? (
+        <p className={stiller.yardim}>{yarimCumlesi(t, yarim)}</p>
+      ) : null}
       {yazar ? (
         <EylemSatiri>
           <IkincilDugme
@@ -185,7 +227,7 @@ export function KayitKisileri({ tur, kod, ad, kisiler, kartlar = [], kapali = fa
           {degisir ? (
             <SecimDugmesi
               onClick={() => {
-                setSonuc(null);
+                sonucuSil();
                 setAcik('ana');
               }}
             >
@@ -201,9 +243,17 @@ export function KayitKisileri({ tur, kod, ad, kisiler, kartlar = [], kapali = fa
           kart={form.kart}
           acik={acik === 'kisi'}
           kapat={() => setAcik(null)}
-          bitti={({ ad: yeniAd, yeni }) =>
-            bitti(t(yeni ? 'kayitkisileri:eklendi' : 'kayitkisileri:kayitliydi', { ad: yeniAd }))
+          silindi={(silinen) =>
+            bitti(t(silinen === 'yazi' ? 'kayitkisileri:silindi' : 'kayitkisileri:kartSilindi'))
           }
+          otekindeBitti={() => {
+            if (acik === 'kisi') bitti(t('kayitkisileri:otekindeBitti'));
+          }}
+          bitti={({ ad: yeniAd, kod: kisiKodu, sonuc: nasil, yazilmayan: alanlar }) => {
+            bitti(t(SONUC_CUMLESI[nasil], { ad: yeniAd }));
+            if (alanlar)
+              setYazilmayan({ kayit: kisiKodu ? { tur: 'kisi', kod: kisiKodu } : null, alanlar });
+          }}
         />
       ) : null}
       {degisir && yazar ? (

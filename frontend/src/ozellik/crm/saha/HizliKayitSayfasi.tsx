@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
@@ -25,7 +25,7 @@ import {
 } from '@/tasarim/simge';
 import { KartAcDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { useIzinler } from '../ortak/useIzinler';
-import { Bekleyenler } from './Bekleyenler';
+import { Bekleyenler, YazilmayanKisiler } from './Bekleyenler';
 import { AltAlan, BaglantiDurumu, Cerceve, Govde } from './Cerceve';
 import { randevuCumlesi } from './gunler';
 import { CekilenKartlar } from './CekilenKartlar';
@@ -229,6 +229,7 @@ function OzetAdimi({ model }: { model: HizliKayitModeli }) {
           </p>
         ) : null}
         <BaglantiDurumu bekleyen={kalan.some((i) => i.durum === 'bekliyor')} />
+        <YazilmayanKisiler isler={model.yazilmayan} />
         <Bekleyenler
           isler={kalan.filter(
             (i) => i.durum === 'hata' && i.govde.tur !== 'aday' && i.govde.tur !== 'aday-duzelt',
@@ -265,25 +266,43 @@ function OzetAdimi({ model }: { model: HizliKayitModeli }) {
   );
 }
 
-/** Yarım kalan kayıt. Çekilmiş kart varsa yeni müşteriye başlamadan önce sorulur. */
+/** Yarım kalan kayıt. Yazı ya da kart varsa yeni müşteriye başlamadan önce sorulur. */
 function YarimKayit({ model, kartli }: { model: HizliKayitModeli; kartli: boolean }) {
   const { t } = useTranslation();
   const [soruyor, setSoruyor] = useState(false);
-  const { kaydedilmeyenKart: sayi } = model;
+  const soruldu = useRef(false);
+  const yeni = useRef<HTMLButtonElement>(null);
+  // Kişi vazgeçince klavye odağı bastığı düğmeye döner.
+  useEffect(() => {
+    if (!soruyor && soruldu.current) yeni.current?.focus();
+    soruldu.current = soruyor;
+  }, [soruyor]);
+  const { kaydedilmeyenKart: sayi, yaziVar } = model;
   if (model.taslak.adim === 'telefon' && !kartli) return null;
-  if (soruyor && sayi > 0) {
+  if (soruyor && (sayi > 0 || yaziVar)) {
+    const soru = !yaziVar
+      ? t('saha:yarim.kartlar', { sayi })
+      : sayi > 0
+        ? t('saha:yarim.kartVeYazi', { sayi })
+        : t('saha:yarim.yazi');
     return (
-      <div className={stiller.yarim} role="group" aria-label={t('saha:yarim.kartlar', { sayi })}>
-        <strong>{t('saha:yarim.kartlar', { sayi })}</strong>
+      <div className={stiller.yarim} role="group" aria-label={soru}>
+        <strong>{soru}</strong>
         <IkincilDugme
           autoFocus
           icon={<ArrowRightIcon aria-hidden size={20} />}
           onClick={() => setSoruyor(false)}
         >
-          {t('saha:yarim.devam')}
+          {t(yaziVar ? 'saha:yarim.kaydaDevam' : 'saha:yarim.devam')}
         </IkincilDugme>
         <IkincilDugme icon={<TrashIcon aria-hidden size={20} />} onClick={model.yeniMusteri}>
-          {t('saha:yarim.silin')}
+          {t(
+            !yaziVar
+              ? 'saha:yarim.silin'
+              : sayi > 0
+                ? 'saha:yarim.hepsiniSilin'
+                : 'saha:yarim.yaziyiSilin',
+          )}
         </IkincilDugme>
       </div>
     );
@@ -292,8 +311,9 @@ function YarimKayit({ model, kartli }: { model: HizliKayitModeli; kartli: boolea
     <div className={stiller.yarim} role="status">
       <span>{t('saha:yarim.cumle')}</span>
       <IkincilDugme
+        ref={yeni}
         icon={<UserPlusIcon aria-hidden size={20} />}
-        onClick={() => (sayi > 0 ? setSoruyor(true) : model.yeniMusteri())}
+        onClick={() => (sayi > 0 || yaziVar ? setSoruyor(true) : model.yeniMusteri())}
       >
         {t('saha:yarim.yeni')}
       </IkincilDugme>
@@ -355,6 +375,7 @@ function Akis({ baslik }: { baslik: string }) {
       {model.taslak.yarim ? <YarimKayit model={model} kartli={kartli} /> : null}
       {adim === 'telefon' ? (
         <>
+          <YazilmayanKisiler isler={model.yazilmayan} />
           {model.digerleri.length > 0 ? (
             <Bekleyenler
               isler={model.digerleri}

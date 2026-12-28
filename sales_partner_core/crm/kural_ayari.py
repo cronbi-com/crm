@@ -36,6 +36,12 @@ def acik(proje: str | None, kod: str) -> bool:
     return kural(kod).acik if deger is None else bool(deger)
 
 
+def baslangic(proje: str | None, kod: str) -> str | None:
+    """Kuralın bu projede başladığı gün. Ayar henüz yazılmadıysa `None` döner."""
+    deger = frappe.db.get_value(TABLO, kayit_adi(proje, kod), "baslangic") if proje else None
+    return str(deger) if deger else None
+
+
 def eksikleri_ac(proje: str) -> dict[str, dict]:
     """Projenin kural ayarları: `kural kodu -> ayar`. Ayarı olmayan kurala bugün başlayan bir kayıt açar."""
     ayarlar = _satirlar(proje)

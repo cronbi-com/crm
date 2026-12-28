@@ -48,7 +48,7 @@ test('320 piksel: çalışan kutusunu bağlar, denetler ve kaldırır', async ({
   await parola.fill(YANLIS_PAROLA);
   await bolum.getByRole('button', { name: 'E-postanızı bağlayın' }).click();
   await expect(bolum.getByRole('alert')).toHaveText(
-    'Adres ya da parola yanlış. İkisini denetleyin ve yeniden deneyin.',
+    'Adres ya da parola yanlış. İkisini denetleyin ve yeniden deneyin. Parolayı yeniden yazın.',
   );
   await expect(parola).toHaveValue('');
   await denetle(page);
@@ -86,7 +86,7 @@ test('320 piksel: yönetici ortak kutuyu bağlar', async ({ page }) => {
   await bolum.getByLabel('E-posta parolası').fill(PAROLA);
   await bolum.getByRole('button', { name: 'Ortak e-postayı bağlayın' }).click();
   await expect(bolum.getByRole('alert')).toHaveText(
-    '“baska.test” adresleri bağlanamaz. Yöneticiniz bu alan adına izin vermedi.',
+    '“baska.test” adresleri bağlanamaz. Yöneticiniz bu alan adına izin vermedi. Parolayı yeniden yazın.',
   );
   await bolum.getByLabel('E-posta adresi').fill('destek@ornek.test');
   await bolum.getByLabel('E-posta parolası').fill(PAROLA);

@@ -81,7 +81,7 @@ describe('useSirketEpostasi', () => {
     const son = await bekle(s, (x) => (x.kutular[0]?.hata ?? null) !== null);
     expect(son.kutular[0]).toMatchObject({
       durum: 'bagli-degil',
-      hata: 'Adres ya da parola yanlış. İkisini denetleyin ve yeniden deneyin.',
+      hata: 'Adres ya da parola yanlış. İkisini denetleyin ve yeniden deneyin. Parolayı yeniden yazın.',
     });
   });
 

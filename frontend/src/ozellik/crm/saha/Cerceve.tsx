@@ -53,11 +53,13 @@ export function BaglantiDurumu({ bekleyen, not = false }: { bekleyen: boolean; n
       {goster ? (
         <p className={stiller.bekleyen} data-parca="baglanti-durumu">
           <strong>
-            {baglanti === 'sunucu-yok'
-              ? t('saha:baglanti.sunucuYok')
-              : t(not ? 'saha:baglanti.notYok' : 'saha:baglanti.yok')}
+            {baglanti === 'oturum-yok'
+              ? t('saha:baglanti.oturumYok')
+              : baglanti === 'sunucu-yok'
+                ? t('saha:baglanti.sunucuYok')
+                : t(not ? 'saha:baglanti.notYok' : 'saha:baglanti.yok')}
           </strong>{' '}
-          {t('saha:baglanti.aciklama')}
+          {t(baglanti === 'oturum-yok' ? 'saha:baglanti.girisYapin' : 'saha:baglanti.aciklama')}
         </p>
       ) : null}
     </div>

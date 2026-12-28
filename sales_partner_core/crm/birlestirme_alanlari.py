@@ -10,13 +10,12 @@ Kurallar:
 - Ekranda yeri olmayan Frappe alanı da kaybolmaz. İki kayıtta farklıysa kullanıcıya sorulur.
 """
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
-import frappe
 from frappe import _
 
+from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.crm import durum_gruplari, ozel_alan
 from sales_partner_core.crm.depo import Depo
@@ -256,7 +255,7 @@ def _ozel(d: Depo, tur: str, iki: tuple[Kayit, Kayit]) -> list[Alan]:
             degerler.pop(anahtar, None)
             if anahtar in _ozel_oku(secilen):
                 degerler[anahtar] = _ozel_oku(secilen)[anahtar]
-            hedef.sp_ozel = json.dumps(degerler, ensure_ascii=False) if degerler else None
+            hedef.sp_ozel = json_kaydi(degerler) if degerler else None
 
         return Alan(f"{OZEL_ONEKI}{anahtar}", tanim["etiket"], oku, yaz)
 
@@ -269,7 +268,7 @@ def kapali_ozel_degerleri_tasi(hedef, silinen: Kayit, kalan: Kayit, sorulan: lis
     for anahtar, deger in _ozel_oku(silinen).items():
         if f"{OZEL_ONEKI}{anahtar}" not in sorulan and anahtar not in _ozel_oku(kalan):
             degerler[anahtar] = deger
-    hedef.sp_ozel = json.dumps(degerler, ensure_ascii=False) if degerler else None
+    hedef.sp_ozel = json_kaydi(degerler) if degerler else None
 
 
 def _frappe(iki: tuple[Kayit, Kayit]) -> list[Alan]:

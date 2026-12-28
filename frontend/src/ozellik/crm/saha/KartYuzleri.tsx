@@ -79,7 +79,7 @@ export function useKisiKarti(model: KartAkisi, kisi: SahaKisisi, no: number) {
         kartlar={[kart]}
         donus={t('kartvizit:kaydaDonun')}
         model={
-          model.kilitli
+          model.kilitli || model.mesgul
             ? undefined
             : {
                 ...islemler,
@@ -145,6 +145,7 @@ export function OkumaSorunu({
       {yenidenCekilir ? (
         <FotografSecici
           kamera
+          disabled={model.mesgul}
           icon={<CameraIcon aria-hidden size={20} />}
           secildi={([dosya]) => dosya && void model.cekim.yuzCek(kisi.kimlik, yuz, dosya)}
         >
@@ -198,6 +199,7 @@ export function KartYuzleri({
                 <KartSablonu yuz={yuz} />
                 <FotografSecici
                   kamera
+                  disabled={model.mesgul}
                   icon={<CameraIcon aria-hidden size={20} />}
                   aria-label={t(yuz === 'on' ? 'saha:kartlar.cek.on' : 'saha:kartlar.cek.arka', {
                     no,
@@ -238,6 +240,7 @@ export function KameraDugmesi({
       kamera
       ana={ana}
       block
+      disabled={model.mesgul}
       bekliyor={model.cekim.bekliyor}
       secildi={(dosyalar) => {
         const [ilk] = dosyalar;
@@ -272,6 +275,7 @@ export function CekimIletileri({ model }: { model: KartAkisi }) {
         <div className={stiller.icin}>
           <span>{t('saha:kartlar.silindi')}</span>
           <IkincilDugme
+            disabled={model.mesgul}
             icon={<ArrowCounterClockwiseIcon aria-hidden size={20} />}
             onClick={cekim.geriAl}
           >

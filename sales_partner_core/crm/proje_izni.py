@@ -5,7 +5,11 @@ Satış rolleri CRM tablolarını Frappe'nin kendi adreslerinden de okur ve yaza
 Örnek adresler: `/api/resource/CRM Lead`, `frappe.client.get_list`, `frappe.desk.reportview.get`, `/app` ve `/crm`.
 Bu dosya aynı proje kuralını o yollara da uygular. Kural iki katmandır.
 
-Birinci katman istek kuralıdır: `istek_denetle`. Yalnız çok projeli sitede çalışır.
+Birinci katman istek kuralıdır: `istek_denetle`. Çok projeli sitede her proje kullanıcısına uygulanır.
+Tek projeli sitede yalnız müşteri desteği ve muhasebe rolüne uygulanır. O sitede yalnız yazan istek kapanır.
+- Bu iki rol bazı kayıtları yalnız okur. Hesaplarında ise yazabilen bir Frappe rolü vardır: `Sales Manager`.
+  Rolün yasağını bu uygulamanın uçları bilir, Frappe'nin genel adresleri bilmez.
+- Tek projeli sitede okumanın açık kaldığı istekler `okuma_istegi` işlevindedir.
 - Proje kullanıcısı yalnız izinli listedeki Frappe işlevlerini çağırır. Liste `IZINLI_UCLAR` ve `IZINLI_ONEKLER` değerleridir.
 - Frappe'nin genel veri adresleri proje kullanıcısına kapalıdır: `/api/resource`, `/api/v2/document`, `/api/v2/doctype`.
 - Sayfa adresleri de izin listesidir. Liste `IZINLI_SAYFALAR` ve `IZINLI_SAYFA_ONEKLERI` değerleridir.
@@ -84,7 +88,7 @@ import json
 import frappe
 
 from sales_partner_core.crm.tradehub_modulleri import KAPALI_TRADEHUB_MODULLERI
-from sales_partner_core.crm.yetki import varsayilan_proje
+from sales_partner_core.crm.yetki import ROL_ESLEMESI, varsayilan_proje
 
 PROFIL = "SP Kullanici Profili"
 PROJE = "SP Proje"
@@ -139,7 +143,8 @@ GENEL_TABLOLAR = {
 KAPSAM = frozenset((*KAYIT_TABLOLARI, *GENEL_TABLOLAR))
 
 # --- İstek kuralı: proje kullanıcısının çağırabildiği Frappe işlevleri -----------------------
-# Kural yalnız çok projeli sitede çalışır. Proje kullanıcısı yalnız bu listedeki işlevleri çağırır.
+# Çok projeli sitede proje kullanıcısı yalnız bu listedeki işlevleri çağırır.
+# Tek projeli sitede müşteri desteği ve muhasebe bu listeyi ve `OKUMA_UCLARI` listesini çağırır.
 # Her işlevin yanında listede olmasının nedeni yazar. Liste iki ön yüzün çağırdığı işlevlerden çıkarıldı:
 # `sales-partner-web/src` ve ekip panelinin `admin-panel/frontend/src` klasörü.
 IZINLI_UCLAR = {
@@ -160,7 +165,8 @@ IZINLI_UCLAR = {
 # Adresinde işlev adından sonra bir parça daha taşıyabilen işlevler. Parça `Connected App` kaydının adıdır.
 # Ek parça yalnız eski adres biçiminde geçer: `/api/method/<işlev>/<kayıt adı>`.
 EK_PARCALI_UCLAR = frozenset(("frappe.integrations.doctype.connected_app.connected_app.callback",))
-# Bu uygulamanın bütün işlevleri izinlidir. Her biri oturumu ve projeyi kendisi denetler.
+# Bu uygulamada tanımlanan ve dışarıya açılan işlevler izinlidir. Her biri oturumu ve projeyi kendisi denetler.
+# Önek tek başına yetmez: bir modülün içe aktardığı Frappe işlevi de o modülün adıyla çağrılabilir. Kural `uc_izinli` işlevidir.
 IZINLI_ONEKLER = (BU_UYGULAMA,)
 # Ekip paneli `tradehub_core` işlevlerini çağırır. Bu işlevler izinlidir. Aşağıdaki modüller kapalıdır.
 TRADEHUB_ONEKI = "tradehub_core."
@@ -212,6 +218,41 @@ INCELENEN_KIMLIK_KANCALARI = {
 }
 # Yukarıdaki kancaların kimlik okuduğu istek başlıkları.
 KIMLIK_BASLIKLARI = ("Authorization", "X-MCP-Key")
+# Bazı kayıtları yalnız okuyan roller. İstek kuralı bu rollere tek projeli sitede de uygulanır.
+KISITLI_ROLLER = frozenset(("destek", "muhasebe"))
+# Tek projeli sitede kısıtlı rolün çağırabildiği okuma işlevleri. Hepsi okundu: hiçbiri CRM kaydını değiştirmez.
+# Frappe ekranı bu işlevleri `POST` ile de çağırır. Bu yüzden isteğin yöntemine değil, işlevin adına bakılır.
+# Listede olmayan işlev kapalıdır. Örnek: `frappe.client.set_value`, `run_doc_method` ve toplu işlemler.
+OKUMA_UCLARI = frozenset(
+    (
+        "frappe.client.get", "frappe.client.get_list", "frappe.client.get_count", "frappe.client.get_value",
+        "frappe.client.get_single_value", "frappe.client.has_permission", "frappe.client.get_doc_permissions",
+        "frappe.client.is_document_amended", "frappe.client.validate_link", "frappe.client.validate_link_and_fetch",
+        "frappe.desk.reportview.get", "frappe.desk.reportview.get_list", "frappe.desk.reportview.get_count",
+        "frappe.desk.reportview.get_stats", "frappe.desk.reportview.get_sidebar_stats",
+        "frappe.desk.form.load.getdoc", "frappe.desk.form.load.getdoctype", "frappe.desk.form.load.get_docinfo",
+        "frappe.desk.form.load.get_communications", "frappe.desk.search.search_link", "frappe.desk.search.search_widget",
+        "frappe.desk.search.get_link_title", "frappe.desk.listview.get_list_settings", "frappe.desk.listview.get_group_by_count",
+        "frappe.desk.desktop.get_desktop_page", "frappe.desk.desktop.get_workspace_sidebar_items", "frappe.desk.desktop.get_workspaces",
+        "crm.api.doc.get_data", "crm.api.doc.get_fields", "crm.api.doc.get_filterable_fields", "crm.api.doc.get_group_by_fields",
+        "crm.api.doc.get_quick_filters", "crm.api.doc.get_assigned_users", "crm.api.doc.sort_options",
+        "crm.api.activities.get_activities", "crm.api.views.get_views", "crm.api.session.get_users",
+        "crm.api.session.get_organizations", "crm.fcrm.doctype.crm_deal.api.get_deal_contacts",
+        "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_fields_layout",
+        "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections",
+    )
+)  # fmt: skip
+# Ekip panelinin kapalı modüllerdeki okuma işlevleri adından tanınır. Aynı modüllerin yazan işlevleri kapalı kalır.
+TRADEHUB_OKUMA_ADLARI = ("get_", "list_", "search_", "crm_get_", "crm_list_", "crm_search_", "dashboard_kpis", "helpdesk_dashboard_kpis")
+# Adı okuma gibi görünen ama kayıt yazan işlev. Mesajı okundu yapar.
+# `get_storefront_layout` listede yoktur: mağaza sayfası onu oturumsuz ziyaretçiye de açar.
+TRADEHUB_YAZAN_OKUMALAR = frozenset(("tradehub_core.api.seller.get_inquiry",))
+# Talep ekranı bu iki tablonun dosyalarını da gösterir. Muhasebe onlara da dosya bağlayamaz.
+EK_YASAK_TABLOLAR = frozenset((*KAYIT_TABLOLARI, "Communication", "Comment"))
+# Arama uçları `query` girdisindeki işlevi de çalıştırır. O girdiyle gelen arama okuma sayılmaz.
+SORGULU_UCLAR = frozenset(("frappe.desk.search.search_link", "frappe.desk.search.search_widget"))
+# Frappe'nin genel veri adresleri. `GET` isteği bu adreslerde yalnız okur.
+VERI_YOLLARI = ("/api/resource/", "/api/v1/resource/", "/api/v2/document/", "/api/v2/doctype/")
 KAPALI_UC = "Bu adres hesabınıza kapalı. Aynı işi uygulamanın kendi ekranından yapın."
 OKUMA_IZINLERI = frozenset(("read", "select", "print", "email", "export", "report", "share"))
 YASAK = "Bu kayıt başka bir projeye ait. Bu işlem için izniniz yok."
@@ -238,7 +279,7 @@ def _istek_onbellegi(ad: str) -> dict:
 def cok_projeli_mi() -> bool:
     """Sitede birden çok proje var mı? Sonuç istek boyunca saklanır.
 
-    Tek projeli sitede sızacak başka proje yoktur. O sitede istek kuralı çalışmaz.
+    Tek projeli sitede sızacak başka proje yoktur. O sitede istek kuralı yalnız `KISITLI_ROLLER` için çalışır.
     """
     sonuc = getattr(frappe.local, COK_PROJE_ONBELLEGI, None)
     if sonuc is None:
@@ -898,13 +939,42 @@ def proje_yaz(doc, method=None) -> None:
 # --- İstek kuralı: izinli işlevler ve kapalı adresler ------------------------------------
 
 
+def _test_modulunde(ad: str) -> bool:
+    """Ad bir test modülünden mi geçiyor? Test modülleri Frappe'nin işlevlerini kendi adlarıyla içe aktarır."""
+    return any(parca == "tests" or parca.startswith("test_") for parca in ad.split(".")[:-1])
+
+
+def _tanim_modulu(ad: str) -> str | None:
+    """Adın gösterdiği açık işlevin tanımlandığı modül. İşlev yoksa ya da dışarıya açık değilse `None` döner.
+
+    Bir modülün içe aktardığı işlev o modülün adıyla da çağrılır. Bu yüzden ada değil, işlevin tanımına bakılır.
+    Modülü yüklemek yeni bir iş değildir: Frappe aynı modülü işlevi çağırmak için zaten yükler.
+    """
+    modul, _, islev_adi = ad.rpartition(".")
+    try:
+        islev = getattr(frappe.get_module(modul), islev_adi)
+        return islev.__module__ if islev in frappe.whitelisted else None
+    except Exception:  # noqa: BLE001 - çözülemeyen adı Frappe de çağıramaz
+        return None
+
+
+def _kapali_tradehub(ad: str) -> bool:
+    return any(ad == m or ad.startswith(f"{m}.") for m in KAPALI_TRADEHUB_MODULLERI)
+
+
 def uc_izinli(ad: str) -> bool:
     """İşlev adı proje kullanıcısına açık mı?"""
-    if ad in IZINLI_UCLAR or ad.startswith(IZINLI_ONEKLER):
+    if ad in IZINLI_UCLAR:
         return True
-    if ad.startswith(TRADEHUB_ONEKI):
-        return not any(ad == m or ad.startswith(f"{m}.") for m in KAPALI_TRADEHUB_MODULLERI)
-    return False
+    if not ad.startswith((*IZINLI_ONEKLER, TRADEHUB_ONEKI)) or _test_modulunde(ad):
+        return False
+    if ad.startswith(IZINLI_ONEKLER):
+        return f"{_tanim_modulu(ad)}.".startswith(IZINLI_ONEKLER)
+    if _kapali_tradehub(ad):
+        return False
+    # Çözülemeyen ad burada kapatılmaz. O isteği Frappe'nin kendisi reddeder.
+    tanim = _tanim_modulu(ad)
+    return tanim is None or (f"{tanim}.".startswith(TRADEHUB_ONEKI) and not _kapali_tradehub(tanim))
 
 
 def sayfa_izinli(yol: str) -> bool:
@@ -938,7 +1008,9 @@ def istegi_coz() -> dict:
     - `adlar`: isteğin bütün işlev adları,
     - `kapali`: adres ya da girdi kendi başına kapalı mı,
     - `yem`: adresteki işlev adı ile `cmd` alanı birbirinden farklı mı,
-    - `kimlik_basligi`: istek öteki uygulamaların kimlik başlıklarından birini taşıyor mu.
+    - `kimlik_basligi`: istek öteki uygulamaların kimlik başlıklarından birini taşıyor mu,
+    - `ek_tablolari`: `upload_file` isteğinin dosyayı bağladığı tablolar,
+    - `gizli_islev`: istek okunamayan bir `cmd`, `run_method` ya da arama ucunun `query` girdisiyle başka bir işlev çalıştırıyor mu.
     """
     istek = getattr(frappe.local, "request", None)
     yol = getattr(istek, "path", "") or ""
@@ -992,11 +1064,77 @@ def istegi_coz() -> dict:
             kapali = True
     basliklar = getattr(istek, "headers", None)
     return {
+        "ek_tablolari": degerler("doctype") if "upload_file" in adlar else [],
         "adlar": adlar,
         "kapali": kapali,
         "yem": bool(yol_adi and any(deger != yol_adi for deger in cmdler)),
         "kimlik_basligi": bool(basliklar is not None and any(basliklar.get(b) for b in KIMLIK_BASLIKLARI)),
+        "gizli_islev": any(not isinstance(deger, str) for deger in cmdler)
+        or bool(degerler("run_method") or (SORGULU_UCLAR.intersection(adlar) and degerler("query"))),
     }
+
+
+def okuma_ucu(ad: str) -> bool:
+    """İşlev yalnız okuyor mu? Yalnız tek projeli sitedeki kısıtlı roller için sorulur."""
+    if not ad.startswith(TRADEHUB_ONEKI):
+        return ad in OKUMA_UCLARI
+    if _test_modulunde(ad) or ad in TRADEHUB_YAZAN_OKUMALAR or not ad.rpartition(".")[2].startswith(TRADEHUB_OKUMA_ADLARI):
+        return False
+    # Modülün içe aktardığı Frappe işlevi okuma sayılmaz. Örnek: `query` girdisini çalıştıran arama işlevi.
+    return f"{_tanim_modulu(ad) or ad}.".startswith(TRADEHUB_ONEKI)
+
+
+def okuma_istegi(cozum: dict) -> bool:
+    """İstek yalnız okuyor mu? Tek projeli sitede kısıtlı rolün okuması eskisi gibi açık kalır.
+
+    Emin olunamayan istek okuma sayılmaz. `GET` isteği de belgenin bir işlevini çalıştırabilir: `run_method` girdisi.
+    """
+    if cozum["yem"] or cozum["gizli_islev"]:
+        return False
+    if not cozum["kapali"]:
+        return all(uc_izinli(ad) or okuma_ucu(ad) for ad in cozum["adlar"])
+    istek = getattr(frappe.local, "request", None)
+    yol = getattr(istek, "path", "") or ""
+    if cozum["adlar"] or getattr(istek, "method", None) not in ("GET", "HEAD"):
+        return False
+    if yol == "/api" or yol.startswith("/api/"):
+        # `/api/v2/document/<tablo>/<ad>/method/<işlev>` belgenin işlevini çalıştırır.
+        return yol.startswith(VERI_YOLLARI) and "/method/" not in yol
+    return True
+
+
+def _rolu(kullanici: str) -> str | None:
+    """Kullanıcının bu uygulamadaki rolü. Kural `yetki.crm_baglami` ile aynıdır."""
+    # Sistem işi: profil tablosu iç eşlemedir. Yanıta yalnız kuralın kararı çıkar.
+    rol = frappe.db.get_value(PROFIL, {"kullanici": kullanici}, "rol")
+    if not rol and varsayilan():
+        roller = set(frappe.get_roles(kullanici))
+        rol = next((r for frappe_rolleri, r in ROL_ESLEMESI if roller.intersection(frappe_rolleri)), None)
+    return rol
+
+
+def kisitli_rol_mu(kullanici: str) -> bool:
+    """Kullanıcının rolü müşteri desteği ya da muhasebe mi?"""
+    return _rolu(kullanici) in KISITLI_ROLLER
+
+
+def _ek_yasak(kullanici: str, tablolar: list) -> bool:
+    """Muhasebe CRM kaydına ve destek talebine dosya bağlayamaz. Sistem yöneticisi kuralın dışındadır.
+
+    Tablo adını veritabanı çözer. Büyük ve küçük harf farkı veritabanında aynı tabloyu gösterir: `crm deal`.
+    """
+    if "System Manager" in frappe.get_roles(kullanici) or _rolu(kullanici) != "muhasebe":
+        return False
+    return any(not isinstance(t, str) or frappe.db.get_value("DocType", t, "name") in EK_YASAK_TABLOLAR for t in tablolar)
+
+
+def _kural_disi(kullanici: str, cozum: dict) -> bool:
+    """İzinli listede olmayan istek bu kullanıcıda yine de geçer mi?"""
+    if "System Manager" in frappe.get_roles(kullanici):
+        return True
+    if cok_projeli_mi():
+        return not kapsam(kullanici)[0]
+    return okuma_istegi(cozum) or not kisitli_rol_mu(kullanici)
 
 
 def _rol_kararini_unut() -> None:
@@ -1013,9 +1151,12 @@ def _rol_kararini_unut() -> None:
 def istek_denetle() -> None:
     """`auth_hooks` kancası. Çok projeli sitede proje kullanıcısı yalnız izinli işlevleri ve adresleri açar.
 
+    Tek projeli sitede kural yalnız müşteri desteği ve muhasebe rolündedir. O rollerin okuma isteği orada geçer.
+
     Frappe bu kancayı her istekte, çerez, API anahtarı ve belirteç doğrulamasından sonra çağırır.
-    Kanca önce isteğe bakar. İzinli istekte hiçbir sorgu çalışmaz. Kural şu durumlarda uygulanmaz:
-    tek projeli site, proje kullanıcısı olmayan kullanıcı, sistem yöneticisi ve `Administrator`.
+    Kanca önce isteğe bakar. İzinli istekte hiçbir sorgu çalışmaz. Tek istisna bir tabloya dosya bağlayan
+    `upload_file` isteğidir: muhasebe CRM kaydına dosya bağlayamaz. Bu yasak her sitede geçerlidir. Kural şu durumlarda uygulanmaz:
+    tek projeli sitenin öteki rolleri, proje kullanıcısı olmayan kullanıcı, sistem yöneticisi ve `Administrator`.
 
     Karar verilirken hata olursa istek reddedilir. Proje sayısı, kapsam ya da rol okunamayan istek geçmez.
 
@@ -1038,10 +1179,10 @@ def istek_denetle() -> None:
         except Exception:  # noqa: BLE001 - karar verilemeyen istek kapalı tarafa düşer
             _hatayi_yaz("misafir isteği denetlenemedi")
         frappe.throw(KAPALI_UC, frappe.PermissionError)
-    if izinli:
+    if izinli and not cozum["ek_tablolari"]:
         return
     try:
-        kural_disi = not cok_projeli_mi() or not kapsam(kullanici)[0] or "System Manager" in frappe.get_roles(kullanici)
+        kural_disi = not _ek_yasak(kullanici, cozum["ek_tablolari"]) if izinli else _kural_disi(kullanici, cozum)
     except Exception:  # noqa: BLE001 - karar verilemeyen istek kapalı tarafa düşer
         _hatayi_yaz("istek denetlenemedi")
         kural_disi = False

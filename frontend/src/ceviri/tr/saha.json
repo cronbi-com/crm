@@ -16,7 +16,12 @@
     "yeni": "Yeni müşteriye başlayın",
     "kartlar": "{{sayi}} kart kaydedilmedi.",
     "devam": "Bu karta devam edin",
-    "silin": "Kartları silin"
+    "silin": "Kartları silin",
+    "yazi": "Yazdıklarınız kaydedilmedi. Yeni müşteriye başlarsanız silinir.",
+    "kartVeYazi": "{{sayi}} kart ve yazdıklarınız kaydedilmedi. Yeni müşteriye başlarsanız silinir.",
+    "kaydaDevam": "Bu kayda devam edin",
+    "yaziyiSilin": "Yazdıklarınızı silin",
+    "hepsiniSilin": "Hepsini silin"
   },
   "telefon": {
     "etiket": "Telefon numarası",
@@ -132,7 +137,9 @@
     "yok": "İnternet yok. Kaydınız bekliyor.",
     "notYok": "İnternet yok. Notunuz bekliyor.",
     "sunucuYok": "Sunucuya ulaşılamadı. Kaydınız bekliyor.",
-    "aciklama": "Bağlantı gelince kendiliğinden gider."
+    "aciklama": "Bağlantı gelince kendiliğinden gider.",
+    "oturumYok": "Oturumunuz kapandı. Kaydınız bekliyor.",
+    "girisYapin": "Yeniden giriş yapın. Kaydınız sonra kendiliğinden gider."
   },
   "bekleyen": {
     "baslik": "Gönderilmeyen kayıtlar",
@@ -153,6 +160,7 @@
       "randevu": "{{sayi}} randevu",
       "foto": "{{sayi}} kart fotoğrafı",
       "kisi": "{{sayi}} kişi",
+      "kisiDuzeltme": "{{sayi}} kişi düzeltmesi",
       "anaKisi": "{{sayi}} kişi değişikliği"
     },
     "is": {
@@ -162,6 +170,7 @@
       "randevu": "Randevu kaydedilemedi: {{cumle}}",
       "foto": "Fotoğraf eklenemedi.",
       "kisi": "{{ad}} kaydedilemedi.",
+      "kisiDuzelt": "{{ad}} için yazdığınız düzeltme gitmedi.",
       "anaKisi": "Kişi değişmedi."
     },
     "serit": "Bir kaydınız gönderilemedi.",
@@ -178,6 +187,7 @@
   "cikis": {
     "uyari": "Gönderilmeyen {{sayi}} kaydınız var. Çıkış yaparsanız silinir.",
     "kartUyarisi": "{{sayi}} kart kaydedilmedi. Çıkış yaparsanız silinir.",
+    "yarimUyarisi": "Yarım kalan {{sayi}} kaydınız var. Çıkış yaparsanız silinir.",
     "kal": "Çıkış yapmayın",
     "yineDeCik": "Silin ve çıkış yapın"
   },

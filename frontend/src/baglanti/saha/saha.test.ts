@@ -8,21 +8,38 @@ import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
-import { sahaAc, sahaBaglantisi, sahaKapat, sahaYerYok } from './depo';
+import {
+  KISI_TASLAGI_OMRU_MS,
+  sahaAc,
+  sahaAnahtari,
+  sahaBaglantisi,
+  sahaKapat,
+  sahaYerYok,
+  sekmeleriEsitle,
+  silinecekler,
+} from './depo';
+import { oturumTazelemeyiAyarla } from './gonderici';
+import { ISTEK_SURESI_MS } from './istekler';
 import {
   fotoEkle,
   fotoOku,
   isEkle,
   isleriGonder,
   isSonucu,
+  kisiTaslagiYaz,
   musteriAc,
   musteriYaz,
   notuGeriAl,
   sahaDurumu,
   sahaSil,
+  taslakAc,
+  taslakDegistir,
   taslakYaz,
   yenidenGonder,
   yeniTaslak,
+  type Alanlar,
+  type KisiTaslagi,
+  type SahaKisisi,
 } from '.';
 
 const KISI = { proje: 'istoc', eposta: 'ortak@ornek.com' };
@@ -52,6 +69,11 @@ afterEach(() => {
 });
 afterAll(() => sunucu.close());
 
+const kisiTaslagi = (alanlar: Alanlar, yuzler: SahaKisisi['yuzler'] = {}): KisiTaslagi => ({
+  zaman: Date.now(),
+  istek: { kimlik: 'istek-kimligi-1' },
+  taslak: { ...yeniTaslak(), kisiler: [{ kimlik: 'k1', yuzler, alanlar }] },
+});
 const notlar = () => crmDeposu().notlar.filter((n) => n.metin === 'Fiyat sordu.');
 let kapat: () => void = () => undefined;
 const mevcut = () => {
@@ -87,7 +109,7 @@ describe('sahadaki kayıtların gönderilmesi', () => {
     expect(notlar().map((n) => n.kayit_kodu)).toEqual([aday?.kod]);
     expect(crmDeposu().randevular.at(-1)?.aday_kodu).toBe(aday?.kod);
     // Tamamlanan kaydın hiçbir bilgisi cihazda kalmaz.
-    expect(sahaDurumu()).toEqual({ taslak: null, musteriler: {}, isler: [] });
+    expect(sahaDurumu()).toMatchObject({ taslak: null, musteriler: {}, isler: [] });
     expect(JSON.stringify({ ...window.localStorage })).not.toContain('Deniz');
   });
 
@@ -172,6 +194,129 @@ describe('sahadaki kayıtların gönderilmesi', () => {
   });
 });
 
+/** Öteki sekmenin yazdığını taklit eder. Tarayıcı olayı yalnız öteki sekmeye gönderir. */
+function otekiSekmeYazar(ad: string, deger: string | null) {
+  if (deger === null) window.localStorage.removeItem(ad);
+  else window.localStorage.setItem(ad, deger);
+  window.dispatchEvent(new StorageEvent('storage', { key: ad, newValue: deger }));
+}
+
+describe('iki sekme', () => {
+  const YER = 'aday:ADY-0001:yeni';
+  const DEPO = `sp:saha:${KISI.proje}:${KISI.eposta}`;
+  const SAHIP = 'sp:saha-sahibi';
+
+  it('öteki sekmede başka kişi girince depo kapanır, eski bilgi diske dönmez', async () => {
+    const degisti = vi.fn();
+    const birak = sekmeleriEsitle(degisti);
+    kisiTaslagiYaz(YER, kisiTaslagi({ ad: 'Deniz Örnek' }));
+    window.localStorage.removeItem(DEPO);
+    otekiSekmeYazar(SAHIP, 'sp:saha:istoc:baska@ornek.com');
+    expect(degisti).toHaveBeenCalledOnce();
+    expect(sahaAnahtari()).toBeNull();
+    expect(sahaDurumu().kisiTaslaklari ?? {}).toEqual({});
+    kisiTaslagiYaz(YER, kisiTaslagi({ ad: 'Deniz Örnek' }));
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain('Deniz');
+    birak();
+    sahaSil();
+  });
+
+  it('olay daha gelmeden yazılırsa da eski bilgi diske dönmez ve istek gitmez', async () => {
+    const istek = vi.spyOn(globalThis, 'fetch');
+    mevcut();
+    isEkle('m1', { tur: 'not', metin: 'Fiyat sordu.' });
+    window.localStorage.removeItem(DEPO);
+    window.localStorage.setItem(SAHIP, 'sp:saha:istoc:baska@ornek.com');
+    await isleriGonder();
+    expect(istek).not.toHaveBeenCalled();
+    expect(sahaAnahtari()).toBeNull();
+    expect(window.localStorage.getItem(DEPO)).toBeNull();
+    await expect(fotoEkle(new Blob([JPEG]))).resolves.toBeTruthy();
+  });
+
+  it('öteki sekmede biten kişi bu sekmeden geri yazılmaz, onun yazdığı ezilmez', () => {
+    const birak = sekmeleriEsitle();
+    kisiTaslagiYaz(YER, kisiTaslagi({ ad: 'Deniz Örnek' }));
+    const hali = JSON.parse(window.localStorage.getItem(DEPO) ?? '{}') as {
+      kisiTaslaklari: Record<string, KisiTaslagi>;
+    };
+    otekiSekmeYazar(
+      DEPO,
+      JSON.stringify({
+        ...hali,
+        kisiTaslaklari: { 'aday:ADY-0002:yeni': kisiTaslagi({ ad: 'Ece Örnek' }) },
+      }),
+    );
+    expect(Object.keys(sahaDurumu().kisiTaslaklari ?? {})).toEqual(['aday:ADY-0002:yeni']);
+    // Olay gecikse de önce diskteki son hâl okunur.
+    window.localStorage.setItem(
+      DEPO,
+      JSON.stringify({
+        ...hali,
+        kisiTaslaklari: { 'aday:ADY-0003:yeni': kisiTaslagi({ ad: 'Can Örnek' }) },
+      }),
+    );
+    kisiTaslagiYaz(YER, kisiTaslagi({ ad: 'Deniz Örnek' }));
+    expect(Object.keys(sahaDurumu().kisiTaslaklari ?? {}).sort()).toEqual([
+      YER,
+      'aday:ADY-0003:yeni',
+    ]);
+    birak();
+  });
+
+  it('depo kapalıyken silineceklerin sayısı cihazdan okunur', () => {
+    kisiTaslagiYaz(YER, kisiTaslagi({ ad: 'Deniz Örnek' }));
+    mevcut();
+    notYaz();
+    sahaKapat();
+    expect(silinecekler()).toEqual({ isler: 1, kartlar: 0, yarim: 1 });
+    sahaSil();
+    expect(silinecekler()).toEqual({ isler: 0, kartlar: 0, yarim: 0 });
+  });
+});
+
+describe('gönderilen kişinin düzeltmesi', () => {
+  const ILK = { ad: 'Ece Kartlı', telefon: '+90 555 999 88 77' };
+  const kisiIsi = () => isEkle('m1', { tur: 'kisi', kisi: 'kart-iki-01', alanlar: ILK });
+  const duzelt = () =>
+    isEkle('m1', {
+      tur: 'kisi-duzelt',
+      kisi: 'kart-iki-01',
+      onceki: ILK,
+      alanlar: { ...ILK, telefon: '+90 555 999 88 66' },
+    });
+  const eceler = () => crmDeposu().kisiler.filter((k) => k.ad === 'Ece Kartlı');
+
+  it('yanıtı kaybolan kişi önce tamamlanır, düzeltme aynı kişiye yazılır', async () => {
+    mevcut();
+    yanitiKopar('/crm/kayit-kisileri', 1);
+    kisiIsi();
+    await isleriGonder();
+    duzelt();
+    await isleriGonder();
+    expect(eceler()).toHaveLength(1);
+    expect(eceler()[0]?.telefon).toBe('+90 555 999 88 66');
+    expect(sahaDurumu().isler.every((i) => i.durum === 'bitti')).toBe(true);
+  });
+
+  it('ilk istek reddedildiyse kişi düzeltilmiş bilgiyle açılır', async () => {
+    mevcut();
+    let ilk = true;
+    sunucu.use(
+      http.post('*/api/v1/crm/kayit-kisileri', () => {
+        if (!ilk) return undefined;
+        ilk = false;
+        return HttpResponse.json({ kod: 'alan-gecersiz', mesaj: 'Olmaz.' }, { status: 400 });
+      }),
+    );
+    kisiIsi();
+    duzelt();
+    await isleriGonder();
+    expect(eceler()).toHaveLength(1);
+    expect(eceler()[0]?.telefon).toBe('+90 555 999 88 66');
+  });
+});
+
 describe('cihazda saklama', () => {
   it('yenilenen sayfa taslağı bulur, başka kişi bulamaz', () => {
     taslakYaz({ ...yeniTaslak(), telefon: '+90 555 010 20 30' });
@@ -187,14 +332,69 @@ describe('cihazda saklama', () => {
     expect(JSON.stringify({ ...window.localStorage })).not.toContain('555');
   });
 
-  it('oturum kapanınca taslak silinir, gitmeyen kayıt aynı kişiyi bekler', () => {
+  it('oturum kapanınca yazılı taslak ve gitmeyen kayıt aynı kişiyi bekler', () => {
     mevcut();
-    taslakYaz({ ...yeniTaslak(), telefon: '+90 555 010 20 30' });
+    taslakYaz({
+      ...yeniTaslak(),
+      telefon: '+90 555 010 20 30',
+      kart: { kurum_adi: 'Örnek Mobilya' },
+      kisiler: [{ kimlik: 'k1', yuzler: {}, alanlar: { ad: 'Deniz Örnek' } }],
+      notMetni: 'Yarın aranacak.',
+    });
     notYaz();
     sahaKapat();
+    // Oturum kapalıyken ekrana hiçbir bilgi verilmez.
+    expect(sahaDurumu().taslak).toBeNull();
+    sahaAc(KISI);
+    expect(sahaDurumu().taslak).toMatchObject({
+      yarim: true,
+      telefon: '+90 555 010 20 30',
+      kart: { kurum_adi: 'Örnek Mobilya' },
+      kisiler: [{ alanlar: { ad: 'Deniz Örnek' } }],
+      notMetni: 'Yarın aranacak.',
+    });
+    expect(sahaDurumu().isler).toHaveLength(1);
+  });
+
+  it('oturumu kapanan kişinin yazdığı, başka kişi girince silinir', () => {
+    taslakYaz({ ...yeniTaslak(), telefon: '+90 555 010 20 30' });
+    kisiTaslagiYaz('aday:ADY-0001:yeni', kisiTaslagi({ ad: 'Deniz Örnek' }));
+    sahaKapat();
+    sahaAc({ ...KISI, eposta: 'baska@ornek.com' });
+    expect(sahaDurumu().taslak).toBeNull();
+    expect(sahaDurumu().kisiTaslaklari ?? {}).toEqual({});
+    expect(JSON.stringify({ ...window.localStorage })).not.toMatch(/555|Deniz/);
     sahaAc(KISI);
     expect(sahaDurumu().taslak).toBeNull();
-    expect(sahaDurumu().isler).toHaveLength(1);
+  });
+
+  it('kayda yazılan kişi ve kartı oturumdan sonra durur, bırakılınca fotoğraf da silinir', async () => {
+    const foto = await fotoEkle(new Blob([JPEG]));
+    const on = { foto, okuma: 'okundu' as const, deneme: 1 };
+    kisiTaslagiYaz('aday:ADY-0001:yeni', kisiTaslagi({ ad: 'Deniz Örnek' }, { on }));
+    sahaKapat();
+    sahaAc(KISI);
+    const kalan = sahaDurumu().kisiTaslaklari?.['aday:ADY-0001:yeni'];
+    expect(kalan?.taslak.kisiler[0]).toMatchObject({ alanlar: { ad: 'Deniz Örnek' } });
+    expect(await fotoOku(foto)).not.toBeNull();
+    kisiTaslagiYaz('aday:ADY-0001:yeni', null);
+    await vi.waitFor(async () => expect(await fotoOku(foto)).toBeNull());
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain('Deniz');
+  });
+
+  it('yarım kalan kişi yedi gün sonra cihazdan silinir', () => {
+    kisiTaslagiYaz('aday:ADY-0001:yeni', kisiTaslagi({ ad: 'Eski Örnek' }));
+    kisiTaslagiYaz('aday:ADY-0002:yeni', kisiTaslagi({ ad: 'Yeni Örnek' }));
+    const anahtar = Object.keys(window.localStorage).find((k) => k.startsWith('sp:saha:')) ?? '';
+    const saklanan = JSON.parse(window.localStorage.getItem(anahtar) ?? '{}') as {
+      kisiTaslaklari: Record<string, { zaman: number }>;
+    };
+    const eski = saklanan.kisiTaslaklari['aday:ADY-0001:yeni'];
+    if (eski) eski.zaman = Date.now() - KISI_TASLAGI_OMRU_MS - 1;
+    sahaSil();
+    window.localStorage.setItem(anahtar, JSON.stringify(saklanan));
+    sahaAc(KISI);
+    expect(Object.keys(sahaDurumu().kisiTaslaklari ?? {})).toEqual(['aday:ADY-0002:yeni']);
   });
 
   it('fotoğraf yer olmasa da gider, iş bitip ekran kapanınca cihazdan silinir', async () => {
@@ -344,5 +544,166 @@ describe('cihazda saklama', () => {
     // Kişisi yazılmamış kart da saklanır. Aday sayfası o kişiyi sorar.
     expect(kisi('kart-uc-01')).toMatchObject({ ana: false });
     expect(kisi('kart-uc-01')?.kisi).toBeUndefined();
+  });
+});
+
+describe('iki sekmede hızlı kayıt', () => {
+  const DEPO = `sp:saha:${KISI.proje}:${KISI.eposta}`;
+  const kart = (no: number): SahaKisisi => ({
+    kimlik: `k${String(no)}`,
+    yuzler: { on: { foto: `foto-${String(no)}`, okuma: 'okundu', islendi: true, deneme: 1 } },
+    alanlar: {},
+  });
+  const BES_KART = [1, 2, 3, 4, 5].map(kart);
+  /** Öteki sekme aynı depoya başka bir hâl yazar. `ek` diskteki taslağın yeni alanlarıdır. */
+  const otekiYazar = (degis: (d: Record<string, unknown>) => Record<string, unknown>) => {
+    const hali = JSON.parse(window.localStorage.getItem(DEPO) ?? '{}') as Record<string, unknown>;
+    window.localStorage.setItem(DEPO, JSON.stringify(degis(hali)));
+  };
+  let ekraniKapat: () => void = () => undefined;
+  afterEach(() => {
+    ekraniKapat();
+    ekraniKapat = () => undefined;
+  });
+
+  it('değişmeyen taslak diske yazılmaz', () => {
+    taslakYaz({ ...yeniTaslak(), telefon: '+90 555 010 20 30' });
+    ekraniKapat = taslakAc();
+    const yaz = vi.spyOn(Storage.prototype, 'setItem');
+    taslakDegistir((t) => t && { ...t });
+    ekraniKapat();
+    ekraniKapat = () => undefined;
+    expect(yaz).not.toHaveBeenCalled();
+  });
+
+  it('öteki sekmede çekilen beş kart, eski hâli gösteren ekran kapanınca durur', async () => {
+    taslakYaz({ ...yeniTaslak(), musteri: 'm1', telefon: '+90 555 010 20 30' });
+    ekraniKapat = taslakAc();
+    const eski = sahaDurumu().taslak;
+    otekiYazar((d) => ({
+      ...d,
+      taslak: { ...(d.taslak as object), kisiler: BES_KART, zaman: Date.now() + 5 },
+    }));
+    // Bu ekran elindeki eski taslağı yazmaya çalışır.
+    taslakYaz(eski && { ...eski, yarim: true });
+    ekraniKapat();
+    ekraniKapat = () => undefined;
+    expect(window.localStorage.getItem(DEPO)).toContain('foto-5');
+    expect(sahaDurumu().taslak?.kisiler).toHaveLength(5);
+  });
+
+  it('farklı müşterilerin taslakları birbirini silmez', () => {
+    ekraniKapat = taslakAc();
+    otekiYazar((d) => ({
+      ...d,
+      taslak: { ...yeniTaslak(), musteri: 'm2', kisiler: BES_KART, zaman: Date.now() },
+    }));
+    taslakYaz({ ...yeniTaslak(), musteri: 'm1', telefon: '+90 555 010 20 30' });
+    taslakYaz(null);
+    expect(window.localStorage.getItem(DEPO)).toContain('foto-5');
+    // Çıkış yapılırsa öteki sekmenin kartları da sayılır.
+    expect(silinecekler().kartlar).toBe(5);
+  });
+
+  it('öteki sekmede biten taslak bu ekrandan geri yazılmaz', () => {
+    taslakYaz({ ...yeniTaslak(), musteri: 'm1', telefon: '+90 555 010 20 30' });
+    ekraniKapat = taslakAc();
+    window.localStorage.removeItem(DEPO);
+    taslakDegistir((t) => t && { ...t, notMetni: 'Geç kaldı.' });
+    expect(sahaDurumu().taslak).toBeNull();
+    expect(window.localStorage.getItem(DEPO)).toBeNull();
+  });
+});
+
+describe('gönderme sorunları', () => {
+  afterEach(() => oturumTazelemeyiAyarla(() => Promise.resolve(false)));
+  const FRAPPE_CSRF = { exc_type: 'CSRFTokenError', _server_messages: '[]' };
+
+  it('eski belirteç yenilenir ve iş aynı kimlikle bir kez daha gider', async () => {
+    mevcut();
+    const kimlikler: (string | null)[] = [];
+    let belirtec = 'eski';
+    sunucu.use(
+      http.post('*/crm/notlar', ({ request }) => {
+        kimlikler.push(request.headers.get('Idempotency-Key'));
+        return belirtec === 'eski' ? HttpResponse.json(FRAPPE_CSRF, { status: 400 }) : undefined;
+      }),
+    );
+    const tazele = vi.fn(() => {
+      belirtec = 'yeni';
+      return Promise.resolve(true);
+    });
+    oturumTazelemeyiAyarla(tazele);
+    const kimlik = notYaz();
+    await isleriGonder();
+    expect(tazele).toHaveBeenCalledOnce();
+    expect(kimlikler).toEqual([kimlik, kimlik]);
+    expect(notlar()).toHaveLength(1);
+    expect(sahaDurumu().isler).toMatchObject([{ durum: 'bitti' }]);
+  });
+
+  it('belirteç yenilenemezse iş hata olmaz, sırada bekler', async () => {
+    mevcut();
+    sunucu.use(http.post('*/crm/notlar', () => HttpResponse.json(FRAPPE_CSRF, { status: 400 })));
+    oturumTazelemeyiAyarla(() => Promise.resolve(true));
+    notYaz();
+    await isleriGonder();
+    expect(sahaDurumu().isler).toMatchObject([{ durum: 'bekliyor' }]);
+  });
+
+  it('401 oturumu yeniden okutur ve neden olarak girişi gösterir', async () => {
+    mevcut();
+    sunucu.use(
+      http.post('*/crm/notlar', () =>
+        HttpResponse.json({ kod: 'oturum-yok', mesaj: 'Oturumunuz kapalı.' }, { status: 401 }),
+      ),
+    );
+    const tazele = vi.fn(() => Promise.resolve(false));
+    oturumTazelemeyiAyarla(tazele);
+    notYaz();
+    await isleriGonder();
+    expect(tazele).toHaveBeenCalledOnce();
+    expect(sahaBaglantisi()).toBe('oturum-yok');
+    expect(sahaDurumu().isler).toMatchObject([{ durum: 'bekliyor' }]);
+  });
+
+  it('fotoğraf yazılardan uzun bekler, süresi dolunca internet yok denmez', async () => {
+    mevcut();
+    const sureler: number[] = [];
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      sureler.push(ms);
+      return new AbortController().signal;
+    });
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(
+      new DOMException('Süre doldu.', 'TimeoutError'),
+    );
+    const foto = await fotoEkle(new Blob([JPEG], { type: 'image/jpeg' }));
+    isEkle('m1', { tur: 'foto', kart: { kimlik: 'kart-bir-01', yuz: 'on' }, foto });
+    await isleriGonder();
+    expect(sureler).toEqual([120_000]);
+    expect(sureler[0]).toBeGreaterThan(ISTEK_SURESI_MS);
+    expect(sahaBaglantisi()).toBe('sunucu-yok');
+  });
+
+  it('kişi zaten kayıtlıysa yazılmayan bilgi iş bitince de söylenir', async () => {
+    mevcut();
+    const ekle = (ad: string, kisi: string, unvan: string) =>
+      isEkle('m1', {
+        tur: 'kisi',
+        kisi,
+        alanlar: { ad, unvan, telefon: '+90 555 999 88 77' },
+      });
+    ekle('Ege Kartlı', 'kart-bir-01', 'Müdür');
+    await isleriGonder();
+    const ikinci = ekle('Ege Kartlı', 'kart-iki-01', 'Satın alma');
+    await isleriGonder();
+    kapat();
+    expect(sahaDurumu().isler).toMatchObject([
+      {
+        kimlik: ikinci,
+        durum: 'bitti',
+        yazilmayan: { kayit: { tur: 'kisi' }, alanlar: { unvan: 'Satın alma' } },
+      },
+    ]);
   });
 });

@@ -21,6 +21,7 @@ from frappe.utils import add_days, get_system_timezone, now_datetime, time_diff_
 from redis.exceptions import LockError
 from zoneinfo import ZoneInfo
 
+from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.crm import destek, proje_izni
 from sales_partner_core.crm.sabitler import HELPDESK_DURUMLARI, TALEP_DURUM_ADLARI
 from sales_partner_core.crm.adres import on_yuz_adresi
@@ -253,7 +254,7 @@ def _yaz(tur: str, talep, yapan=None, sorumlu=None, metin=None, atanan=None) -> 
             "talep": str(talep.name),
             "talep_kodu": kod,
             "olay_kimligi": kimlik,
-            "govde": json.dumps(govde, ensure_ascii=False),
+            "govde": json_kaydi(govde),
         }
     ).insert(ignore_permissions=True)
     kuyruga_al()

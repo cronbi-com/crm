@@ -1,16 +1,22 @@
 import { useNavigate, useRouter, useCanGoBack } from '@tanstack/react-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  abone,
   gitmeyenler,
-  siradakiTaslak,
+  siradakiniAc,
   isDegistir,
   isEkle,
   isleriGonder,
   isSil,
   isSonucu,
   kimlikUret,
+  kisiFarki,
   musteriYaz,
+  sahaAnahtari,
   sahaDurumu,
+  taslakAc,
+  taslakDegistir,
+  taslaktaYaziVar,
   taslakYaz,
   useSaha,
   yeniTaslak,
@@ -40,6 +46,8 @@ import {
 import { alanIsareti } from './okunanKart';
 import { useHizliKayitSecenekleri, useKayitliMusteriler } from './sorgular';
 import { useCekim } from './useCekim';
+
+type KisiAlani = Extract<SahaIsi['govde'], { tur: 'kisi' }>['alanlar'];
 
 const YENI_ADIMLARI: readonly Adim[] = ['telefon', 'kartvizit', 'not', 'randevu'];
 /** Yavaş bağlantıda kişi bu kadar bekler. Sonra kayıt arkada sürer, kişi nota geçer. */
@@ -123,6 +131,10 @@ export function useHizliKayit() {
   const secenek = useHizliKayitSecenekleri();
   const denetim = useMukerrerDenetimi();
   const [ilk, setIlk] = useState(yeniTaslak);
+  const [sahip] = useState(sahaAnahtari);
+  const bos = useRef(ilk);
+  /** Depoda bu ekranın kaydı görüldü. Sonra yoksa kayıt bitmiş ya da silinmiştir. */
+  const gorulen = useRef(false);
   const [kaydediliyor, setKaydediliyor] = useState(false);
   const [benzerler, setBenzerler] = useState<MukerrerKaydi[]>([]);
 
@@ -141,23 +153,39 @@ export function useHizliKayit() {
   const adimlar = adimlari(taslak, kayit?.tur === 'aday');
   const sira = Math.max(0, adimlar.indexOf(taslak.adim));
 
-  // Özet ekranı kapanınca biten kaydın bilgisi silinir. Yarım kayıt durur.
-  useEffect(
-    () => () => {
+  useEffect(() => taslakAc(), []);
+  const bosla = useCallback(() => {
+    // Eski kimlik biten müşterinindir. Yeni yazılan bilgi yeni kimlik alır.
+    bos.current = yeniTaslak();
+    setIlk(bos.current);
+    setBenzerler([]);
+  }, []);
+  useEffect(() => {
+    const bak = () => {
+      if (sahip !== sahaAnahtari()) return;
       const son = sahaDurumu().taslak;
-      if (son) taslakYaz(son.adim === 'ozet' ? siradakiTaslak(son) : { ...son, yarim: true });
-    },
-    [],
-  );
+      const bitti = gorulen.current && !son;
+      gorulen.current = son !== null;
+      if (bitti) bosla();
+    };
+    bak();
+    return abone(bak);
+  }, [sahip, bosla]);
 
   /** Taslağın son hâlini okuyup değiştirir. Arkada biten iş kişinin o an yazdığını ezmez. */
   const guncelle = useCallback(
     (degisim: (t: Taslak) => Partial<Taslak>) => {
-      const son = sahaDurumu().taslak ?? ilk;
-      const yeni = degisim(son);
-      if (Object.keys(yeni).length > 0) taslakYaz({ ...son, ...yeni });
+      // Ekran kapandıktan sonra gelen sonuç, sonra giren kişinin deposuna yazılmaz.
+      if (sahip !== null && sahip !== sahaAnahtari()) return;
+      taslakDegistir((son) => {
+        // Kayıt öteki sekmede bitti. Buradan geri yazılmaz.
+        if (!son && gorulen.current) return son;
+        const taban = son ?? bos.current;
+        const yeni = degisim(taban);
+        return Object.keys(yeni).length > 0 ? { ...taban, ...yeni } : son;
+      });
     },
-    [ilk],
+    [sahip],
   );
   const cekim = useCekim(guncelle);
 
@@ -177,9 +205,24 @@ export function useHizliKayit() {
   }
 
   function yeniMusteri() {
-    setBenzerler([]);
-    setIlk(yeniTaslak());
     taslakYaz(null);
+    bosla();
+  }
+
+  /** Sunucu eski bilgiyi almış olabilir. Eski istek aynen gider, düzeltme arkasından gider. */
+  function kisiyiDuzelt(musteri: string, kisi: string, ilkGiden: KisiAlani, alanlar: KisiAlani) {
+    const duzeltmeler = sahaDurumu().isler.flatMap((i) =>
+      i.musteri === musteri && i.govde.tur === 'kisi-duzelt' && i.govde.kisi === kisi
+        ? [{ kimlik: i.kimlik, durum: i.durum, govde: i.govde }]
+        : [],
+    );
+    const bekleyen = duzeltmeler.find((i) => i.durum !== 'bitti');
+    const onceki = duzeltmeler.findLast((i) => i.durum === 'bitti')?.govde.alanlar ?? ilkGiden;
+    const govde = { tur: 'kisi-duzelt', kisi, onceki, alanlar } as const;
+    if (Object.keys(kisiFarki(onceki, alanlar)).length === 0) {
+      if (bekleyen) isSil(bekleyen.kimlik);
+    } else if (bekleyen) isDegistir(bekleyen.kimlik, { govde, durum: 'bekliyor', hata: undefined });
+    else isEkle(musteri, govde);
   }
 
   /** Kişileri ve kartlarını sıraya koyar. Sırada olan ya da giden iş ikinci kez eklenmez. */
@@ -208,6 +251,8 @@ export function useHizliKayit() {
       if (!eski) isEkle(musteri, govde);
       else if (eski.durum === 'hata' || (eski.durum === 'bekliyor' && !eski.denendi))
         isDegistir(eski.kimlik, { govde, durum: 'bekliyor', hata: undefined });
+      else if (eski.govde.tur === 'kisi')
+        kisiyiDuzelt(musteri, kimlik, eski.govde.alanlar, alanlar);
     }
   }
 
@@ -323,9 +368,13 @@ export function useHizliKayit() {
         return kimlik ? await isSonucu(kimlik, KAYIT_BEKLEME_MS) : 'bekliyor';
       };
       degistir({ ana: anaKimlik, mukerrerOnayi: onay });
+      // Beklerken öteki sekme bu kaydı bitirmiş olabilir. Bu ekrandaki yeni kayıt değişmez.
+      const surer = () => sahaDurumu().taslak?.musteri === t.musteri;
       let sonuc = await kaydetVeBekle();
+      if (!surer()) return;
       if (sonuc !== 'bekliyor' && sonuc.hata?.kod === 'mukerrer') {
         const bulunan = await denetim.mutateAsync({ alanlar }).catch(() => []);
+        if (!surer()) return;
         // Birden çok kişi yalnız bir adayda toplanır. Kişiler listesindeki kayıt buna engel değildir.
         const uygun =
           t.kisiler.length > 1 ? bulunan.filter((k) => k.kayit_turu === 'aday') : bulunan;
@@ -337,7 +386,7 @@ export function useHizliKayit() {
         degistir({ mukerrerOnayi: true });
         sonuc = await kaydetVeBekle();
       }
-      if (sonuc === 'bekliyor' || sonuc.durum !== 'hata') gec('not');
+      if (surer() && (sonuc === 'bekliyor' || sonuc.durum !== 'hata')) gec('not');
     } finally {
       setKaydediliyor(false);
     }
@@ -416,6 +465,8 @@ export function useHizliKayit() {
   const firmaKisisi = taslak.kisiler.find((k) => yazi(k.alanlar.kurum_adi)) ?? taslak.kisiler[0];
   const kaydedilmeyen =
     taslak.adim === 'telefon' || taslak.adim === 'kartvizit' ? taslak.kisiler : [];
+  // Kişi zaten kayıtlıydı ve yazılan bilgi değişmedi. Kullanıcı görene kadar söylenir.
+  const yazilmayan = saha.isler.filter((i) => i.yazilmayan);
   const digerleri: SahaIsi[] = gitmeyenler(saha).filter((i) => i.musteri !== taslak.musteri);
 
   return {
@@ -425,6 +476,7 @@ export function useHizliKayit() {
     adayIsi,
     kartHatasi,
     digerleri,
+    yazilmayan,
     musteriler: saha.musteriler,
     secenek: secenek.data,
     secenekHatasi: secenek.isError ? () => void secenek.refetch() : null,
@@ -467,6 +519,8 @@ export function useHizliKayit() {
     kaydedilmeyenKart:
       (kayit?.kod ? 0 : kaydedilmeyen.filter(kartliMi).length) +
       (taslak.sirada ?? []).flatMap((f) => f.kisiler).length,
+    /** Kaydedilmemiş yazı ya da not var. Yeni müşteriye başlamadan önce sorulur. */
+    yaziVar: taslaktaYaziVar(taslak),
     anaAdi: kisiAdi(taslak.kisiler.find((k) => k.kimlik === taslak.ana)) || (kayit?.ad ?? ''),
     /** Taslağın son hâli. Bekleyen bir işin sonunda okunur. */
     guncel: () => sahaDurumu().taslak ?? ilk,
@@ -485,7 +539,7 @@ export function useHizliKayit() {
     yeniMusteri,
     siradaki: () => {
       setBenzerler([]);
-      taslakYaz(siradakiTaslak(taslak));
+      siradakiniAc();
     },
     kayitlaSurdur,
     kartviziteGec,

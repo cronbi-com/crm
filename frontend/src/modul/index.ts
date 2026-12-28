@@ -6,8 +6,10 @@
  * Önizleme derlemesi örnek veriyi de içerir: `npm run build:modul:onizleme`.
  */
 export { crmModulunuBagla } from './bagla';
+export { crmCihazKayitlari } from './oturum';
 export type {
   ApiSecenegi,
+  CrmCihazKayitlari,
   CrmModuluBaglantisi,
   CrmModuluSecenekleri,
   EvSahibiGezinmesi,

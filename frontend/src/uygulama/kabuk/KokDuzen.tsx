@@ -40,7 +40,7 @@ function OturumKorumasi({ children }: { children: ReactNode }) {
   const yol = useRouterState({ select: (s) => s.location.pathname });
   const adres = useRouterState({ select: (s) => s.location.href });
   // Hızlı kayıtta yazılanlar bu cihazda bekleyebilir. Bağlantı gelince buradan gider.
-  useSahaEsitleme();
+  const sahaHazir = useSahaEsitleme();
   // Yönlendirme sürerken konum yeni sayfayı gösterir. Bu sırada yeniden yönlendirme yapılmaz.
   // Yoksa dönüş adresi kendi içine eklenir ve döngü olur.
   if (yukleniyor || (hata && yol === SORUN_YOLU)) {
@@ -52,6 +52,8 @@ function OturumKorumasi({ children }: { children: ReactNode }) {
   if (!oturum) {
     return <Navigate to={GIRIS_YOLU} replace />;
   }
+  // Cihazdaki yarım kayıtlar bu kullanıcının deposundan okunur. Öncekinin yazdığı hiç çizilmez.
+  if (!sahaHazir) return <KabukIskeleti />;
   if (
     kimlik !== null &&
     ortakKaydiGerekirMi(kimlik) &&

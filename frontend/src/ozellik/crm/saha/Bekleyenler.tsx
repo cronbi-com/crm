@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   gitmeyenler,
+  isDegistir,
   isSil,
   musteriSil,
   useSaha,
@@ -12,8 +13,9 @@ import {
 import type { Sema } from '@/baglanti/api';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { ArrowLeftIcon, ArrowsClockwiseIcon, TrashIcon } from '@/tasarim/simge';
+import { ArrowLeftIcon, ArrowsClockwiseIcon, CheckIcon, TrashIcon } from '@/tasarim/simge';
 import { KartAcDugmesi } from '../ortak/kartvizit/KartDugmesi';
+import { YazilmayanBilgiCumlesi } from '../ortak/kisiler/YazilmayanBilgi';
 import { randevuCumlesi } from './gunler';
 import stiller from './saha.module.css';
 
@@ -43,6 +45,11 @@ function useSayimlar(isler: readonly SahaIsi[]): { tur: string; cumle: string }[
       cumle: t('saha:bekleyen.sayi.duzeltme', { sayi: say('aday-duzelt') }),
     },
     { tur: 'kisi', sayi: say('kisi'), cumle: t('saha:bekleyen.sayi.kisi', { sayi: say('kisi') }) },
+    {
+      tur: 'kisi-duzelt',
+      sayi: say('kisi-duzelt'),
+      cumle: t('saha:bekleyen.sayi.kisiDuzeltme', { sayi: say('kisi-duzelt') }),
+    },
     {
       tur: 'ana',
       sayi: say('ana-kisi'),
@@ -131,6 +138,30 @@ function KayitDugmeleri({ is, ad }: { is: SahaIsi; ad: string }) {
   );
 }
 
+/** Zaten kayıtlı olan ve yazılan bilgisi değişmeyen kişiler. Kullanıcı kapatana kadar durur. */
+export function YazilmayanKisiler({ isler }: { isler: readonly SahaIsi[] }) {
+  const { t } = useTranslation();
+  if (isler.length === 0) return null;
+  return (
+    <ul className={stiller.bekleyenler} data-parca="yazilmayan-bilgi">
+      {isler.map(({ kimlik, govde, yazilmayan }) =>
+        yazilmayan && govde.tur === 'kisi' ? (
+          <li key={kimlik} className={stiller.dikey} role="status">
+            <p>{t('kayitkisileri:kayitliydi', { ad: govde.alanlar.ad })}</p>
+            <YazilmayanBilgiCumlesi {...yazilmayan} />
+            <IkincilDugme
+              icon={<CheckIcon aria-hidden size={20} />}
+              onClick={() => isDegistir(kimlik, { yazilmayan: undefined })}
+            >
+              {t('kayitkisileri:yazilmayan.kapat')}
+            </IkincilDugme>
+          </li>
+        ) : null,
+      )}
+    </ul>
+  );
+}
+
 /** Sunucuya gitmeyen işler: hangisi, neden ve ne yapılacağı. */
 export function Bekleyenler({
   isler,
@@ -161,6 +192,8 @@ export function Bekleyenler({
         return t('saha:bekleyen.is.foto');
       case 'kisi':
         return t('saha:bekleyen.is.kisi', { ad: govde.alanlar.ad });
+      case 'kisi-duzelt':
+        return t('saha:bekleyen.is.kisiDuzelt', { ad: govde.alanlar.ad });
       case 'ana-kisi':
         return t('saha:bekleyen.is.anaKisi');
       case 'randevu': {

@@ -17,27 +17,41 @@ import {
 } from './depo';
 import { dosyaYap } from './dosyaYap';
 import { fotoOku } from './fotoDepo';
-import type { SahaFotosu, SahaIsi } from './tipler';
+import { BELIRTEC_ESKI, INTERNET_YOK } from '@/baglanti/api/istemci';
+import {
+  FOTO_SURESI_MS,
+  formuBirlestir,
+  kesinRetMi,
+  kisiFarki,
+  kisiyiDuzelt,
+  sureDolduMu,
+  sureSinyali,
+  yazilmayanlar,
+} from './istekler';
+import type { Alanlar, SahaFotosu, SahaIsi } from './tipler';
 
-const ZAMAN_ASIMI_MS = 30_000;
 const FOTO_ADI = 'kartvizit.jpg';
-/** Bu yanıtlar geçicidir. İş aynı anahtarla yeniden gönderilir. */
-const GECICI = new Set([401, 408, 425, 429]);
 /** Fotoğraf büyüktür. Yazılar ondan önce gider. Kartın sahibi olan kişi de karttan önce açılır. */
 const SIRA = {
   aday: 0,
   'aday-duzelt': 1,
   kisi: 2,
-  'ana-kisi': 3,
-  not: 4,
-  randevu: 4,
-  foto: 5,
+  'kisi-duzelt': 3,
+  'ana-kisi': 4,
+  not: 5,
+  randevu: 5,
+  foto: 6,
 } as const;
 
-type Sonuc = 'bitti' | 'gecici' | 'baglanti-yok';
+type Sonuc = 'bitti' | 'gecici' | 'baglanti-yok' | 'oturum-yok';
+
+/** Oturumu sunucudan yeniden okur. Depo hâlâ oturumdaki kişininse `true` döner. */
+let oturumuTazele: () => Promise<boolean> = () => Promise.resolve(false);
+export function oturumTazelemeyiAyarla(oku: () => Promise<boolean>): void {
+  oturumuTazele = oku;
+}
 
 const baslik = (is: SahaIsi) => ({ header: { 'Idempotency-Key': is.kimlik } });
-const sinyal = () => ({ signal: AbortSignal.timeout(ZAMAN_ASIMI_MS) });
 
 function kodu(is: SahaIsi): string {
   return sahaDurumu().musteriler[is.musteri]?.kod ?? '';
@@ -68,7 +82,7 @@ async function anaKisiYap(is: SahaIsi, govde: Extract<SahaIsi['govde'], { tur: '
       ...(telefon ? { telefon } : {}),
       ...(eposta ? { eposta } : {}),
     },
-    ...sinyal(),
+    ...sureSinyali(),
   });
   const { kisiler } = dolu(data);
   const eskiKod = kisiler.find((k) => !k.ana && k.ad === eski?.ad)?.kod;
@@ -78,6 +92,41 @@ async function anaKisiYap(is: SahaIsi, govde: Extract<SahaIsi['govde'], { tur: '
   if (eski.ana && eskiKod) kodlar[eski.ana] = eskiKod;
   musteriYaz(is.musteri, { ...eski, ad, ana: kisi, kisiler: kodlar });
   return kod;
+}
+
+/** Adayın verilen alanlarını değiştirir. Boş metin alanı siler. */
+async function adayiDuzelt(musteri: string, kod: string, degisen: Alanlar): Promise<void> {
+  const yol = { params: { path: { kod } } };
+  const { aday, form_degerleri } = dolu(
+    (await api.GET('/crm/adaylar/{kod}', { ...yol, ...sureSinyali() })).data,
+  );
+  const alanlar = formuBirlestir(form_degerleri, degisen);
+  // Düzenleme formunda satış temsilcisi yoktur. O bilgi kendi yoluyla değişir.
+  delete alanlar.sahip_kodu;
+  const { data } = await api.PATCH('/crm/adaylar/{kod}', {
+    ...yol,
+    body: { alanlar, surum: aday.surum, mukerrer_onayi: true },
+    ...sureSinyali(),
+  });
+  const yeni = dolu(data).aday;
+  const eski = sahaDurumu().musteriler[musteri];
+  musteriYaz(musteri, { ...eski, tur: 'aday', kod: yeni.kod, ad: yeni.ad });
+}
+
+/**
+ * Sunucu kişiyi açmadı ama düzeltmesi sırada bekliyor. Kişi düzeltilmiş bilgiyle yeniden gider.
+ * Düzeltme yoksa `false` döner.
+ */
+function duzeltmeyleGonder({ kimlik, musteri, govde }: SahaIsi): boolean {
+  if (govde.tur !== 'kisi') return false;
+  for (const i of sahaDurumu().isler)
+    if (i.musteri === musteri && i.govde.tur === 'kisi-duzelt' && i.govde.kisi === govde.kisi) {
+      const { alanlar } = i.govde;
+      isSil(i.kimlik);
+      isDegistir(kimlik, { govde: { ...govde, alanlar } });
+      return true;
+    }
+  return false;
 }
 
 async function fotoDosyasi({ foto, veri }: SahaFotosu): Promise<File> {
@@ -103,30 +152,28 @@ async function calistir(is: SahaIsi): Promise<string> {
       const { data } = await api.POST('/crm/adaylar', {
         params: baslik(is),
         body: { alanlar, mukerrer_onayi },
-        ...sinyal(),
+        ...sureSinyali(),
       });
       const { aday } = dolu(data);
       musteriYaz(is.musteri, { ...musteri, tur: 'aday', kod: aday.kod, ad: aday.ad });
       return aday.kod;
     }
-    case 'aday-duzelt': {
-      const yol = { params: { path: { kod } } };
-      const { aday, form_degerleri } = dolu(
-        (await api.GET('/crm/adaylar/{kod}', { ...yol, ...sinyal() })).data,
-      );
-      const alanlar = Object.fromEntries(
-        Object.entries({ ...form_degerleri, ...govde.alanlar }).filter(([, d]) => d !== ''),
-      );
-      // Düzenleme formunda satış temsilcisi yoktur. O bilgi kendi yoluyla değişir.
-      delete alanlar.sahip_kodu;
-      const { data } = await api.PATCH('/crm/adaylar/{kod}', {
-        ...yol,
-        body: { alanlar, surum: aday.surum, mukerrer_onayi: true },
-        ...sinyal(),
-      });
-      const yeni = dolu(data).aday;
-      musteriYaz(is.musteri, { ...musteri, tur: 'aday', kod: yeni.kod, ad: yeni.ad });
+    case 'aday-duzelt':
+      await adayiDuzelt(is.musteri, kod, govde.alanlar);
       return kod;
+    case 'kisi-duzelt': {
+      const kisi = musteri?.kisiler?.[govde.kisi];
+      if (kisi === 'ana' && kayit_turu === 'aday') {
+        // Kişi adayın kendisidir. Bilgisi adayın kaydındadır.
+        await adayiDuzelt(is.musteri, kod, kisiFarki(govde.onceki, govde.alanlar));
+      } else if (kisi && kisi !== 'ana') await kisiyiDuzelt(kisi, govde.onceki, govde.alanlar);
+      else
+        throw new ApiHatasi(
+          'kisi-duzeltilemez',
+          'Kişi ilk yazdığınız bilgiyle kaydedildi. Bilgiyi kaydın sayfasında düzeltin.',
+          409,
+        );
+      return kisi;
     }
     case 'kisi': {
       if (kayit_turu === 'kisi' || kayit_turu === 'talep') return kod;
@@ -138,10 +185,16 @@ async function calistir(is: SahaIsi): Promise<string> {
           alanlar: govde.alanlar,
           kart_kimligi: govde.kisi,
         },
-        ...sinyal(),
+        ...sureSinyali(),
       });
-      const { kisi } = dolu(data);
+      const { kisi, yeni } = dolu(data);
       kisiKodunuYaz(is.musteri, govde.kisi, kisi.ana ? 'ana' : kisi.kod);
+      const alanlar = yeni ? undefined : yazilmayanlar(govde.alanlar, kisi);
+      if (alanlar) {
+        const kisiSayfasi = kisi.kod ? ({ tur: 'kisi', kod: kisi.kod } as const) : null;
+        const kayit = kisi.ana && kayit_turu === 'aday' ? { tur: kayit_turu, kod } : kisiSayfasi;
+        isDegistir(is.kimlik, { yazilmayan: { kayit, alanlar } });
+      }
       return kisi.kod ?? kod;
     }
     case 'ana-kisi':
@@ -150,7 +203,7 @@ async function calistir(is: SahaIsi): Promise<string> {
       const { data } = await api.POST('/crm/notlar', {
         params: baslik(is),
         body: { kayit_turu, kayit_kodu: kod, metin: govde.metin },
-        ...sinyal(),
+        ...sureSinyali(),
       });
       return dolu(data).kod;
     }
@@ -158,7 +211,7 @@ async function calistir(is: SahaIsi): Promise<string> {
       await api.POST('/crm/adaylar/{kod}/randevu', {
         params: { path: { kod }, ...baslik(is) },
         body: govde.randevu,
-        ...sinyal(),
+        ...sureSinyali(),
       });
       return kod;
     case 'foto': {
@@ -182,7 +235,7 @@ async function calistir(is: SahaIsi): Promise<string> {
             form.append(ad, deger instanceof Blob ? deger : String(deger));
           return form;
         },
-        ...sinyal(),
+        ...sureSinyali(FOTO_SURESI_MS),
       });
       return dolu(data).kod;
     }
@@ -192,9 +245,22 @@ async function calistir(is: SahaIsi): Promise<string> {
 /** Sunucudaki notu siler. Not zaten yoksa iş bitmiştir. */
 async function sil(kod: string): Promise<void> {
   try {
-    await api.DELETE('/crm/notlar/{kod}', { params: { path: { kod } }, ...sinyal() });
+    await api.DELETE('/crm/notlar/{kod}', { params: { path: { kod } }, ...sureSinyali() });
   } catch (h) {
     if (!(h instanceof ApiHatasi) || h.durum !== 404) throw h;
+  }
+}
+
+/**
+ * Güvenlik belirteci eskiyse sunucu işi okumadan geri çevirir. Belirteç yenilenir ve iş aynı
+ * kimlikle bir kez daha gider. Yine olmazsa iş sırada bekler.
+ */
+async function belirtecleCalistir(is: SahaIsi): Promise<string> {
+  try {
+    return await calistir(is);
+  } catch (h) {
+    if (!(h instanceof ApiHatasi) || h.kod !== BELIRTEC_ESKI || !(await oturumuTazele())) throw h;
+    return calistir(is);
   }
 }
 
@@ -202,7 +268,9 @@ async function gonder(is: SahaIsi): Promise<Sonuc> {
   try {
     if (!is.sonucKodu) {
       isDegistir(is.kimlik, { denendi: true });
-      const sonucKodu = await calistir(is);
+      // Yazarken depo kapandıysa hesap değişmiştir. Önceki kişinin işi yeni oturumla gitmez.
+      if (!sahaDurumu().isler.some((i) => i.kimlik === is.kimlik)) return 'bitti';
+      const sonucKodu = await belirtecleCalistir(is);
       const son = sahaDurumu().isler.find((i) => i.kimlik === is.kimlik);
       if (!son?.silinecek) {
         isDegistir(is.kimlik, { durum: 'bitti', sonucKodu });
@@ -214,8 +282,12 @@ async function gonder(is: SahaIsi): Promise<Sonuc> {
     isSil(is.kimlik);
     return 'bitti';
   } catch (h) {
-    if (!(h instanceof ApiHatasi)) return 'baglanti-yok';
-    if (h.durum >= 500 || GECICI.has(h.durum) || h.kod === 'istek-suruyor') return 'gecici';
+    if (sureDolduMu(h)) return 'gecici';
+    if (!(h instanceof ApiHatasi) || h.kod === INTERNET_YOK) return 'baglanti-yok';
+    if (h.durum === 401) return 'oturum-yok';
+    if (!kesinRetMi(h)) return 'gecici';
+    // 403 eski isteğin yapılıp yapılmadığını söylemez. Düzeltme o zaman ayrı durur.
+    if (h.durum !== 403 && duzeltmeyleGonder(is)) return 'bitti';
     isDegistir(is.kimlik, {
       durum: 'hata',
       silinecek: false,
@@ -243,6 +315,12 @@ async function dongu(): Promise<void> {
     if (!navigator.onLine) return baglantiyiYaz('yok');
     const sonuc = await gonder(is);
     if (sonuc === 'baglanti-yok') return baglantiyiYaz('yok');
+    if (sonuc === 'oturum-yok') {
+      baglantiyiYaz('oturum-yok');
+      // Oturum gerçekten kapandıysa giriş sayfası açılır. İş aynı kişiyi bekler.
+      await oturumuTazele();
+      return;
+    }
     if (sonuc === 'gecici') atlanan.add(is.musteri);
     else baglantiyiYaz('var');
   }

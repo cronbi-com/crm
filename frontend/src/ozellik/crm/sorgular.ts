@@ -17,6 +17,7 @@ import {
 } from '@tanstack/react-query';
 import { api, sorguAnahtari, type Sema } from '@/baglanti/api';
 import type { paths } from '@/baglanti/api/tipler';
+import { FOTO_SURESI_MS, kisiyiDuzelt, sureSinyali } from '@/baglanti/saha';
 
 export type Aday = Sema<'CrmAday'>;
 export type AdayDurumu = Sema<'CrmAdayDurumu'>;
@@ -1260,10 +1261,14 @@ export interface YeniKart {
   yuz: Sema<'CrmKartYuzu'>;
   /** Karttaki kişinin kodu ya da "ana". */
   kisi?: string | undefined;
+  /** Aynı fotoğraf aynı istekle gider. Yeniden göndermede ikinci dosya açılmaz. */
+  istek?: string | undefined;
 }
 
 async function ekGonder(tur: KayitTuru, kod: string, dosya: File, kart?: YeniKart): Promise<Ek> {
   const { data } = await api.POST('/crm/ekler', {
+    ...(kart?.istek ? { params: { header: istekAnahtari(kart.istek) } } : {}),
+    ...(kart ? sureSinyali(FOTO_SURESI_MS) : {}),
     body: { kayit_turu: tur, kayit_kodu: kod, dosya: '' },
     bodySerializer: () => {
       const form = new FormData();
@@ -1292,16 +1297,20 @@ export function useEkEkle(tur: KayitTuru, kod: string) {
 }
 
 /** Kaydın kartvizit fotoğrafını ekler. Fotoğraf cihazda küçültülmüş data URL olarak gelir. */
-export function useKartEkle(tur: KayitTuru, kod: string) {
+export function useKartEkle(tur: KayitTuru, kod: string, { yenilemeyiBekle = true } = {}) {
   const istemci = useQueryClient();
   return useMutation({
     mutationFn: (kart: YeniKart) =>
       ekGonder(tur, kod, new File([kart.veri], 'kartvizit.jpg', { type: kart.veri.type }), kart),
-    onSettled: () => crmYenile(istemci),
+    onSettled: () => {
+      const yenileme = crmYenile(istemci);
+      return yenilemeyiBekle ? yenileme : undefined;
+    },
   });
 }
 
 export type KayitKisisi = Sema<'CrmKayitKisisi'>;
+export type KisiBilgisi = Sema<'CrmYeniKayitKisisi'>['alanlar'];
 const istekAnahtari = (kimlik: string) => ({ 'Idempotency-Key': kimlik });
 
 /** Kayda kişi ekler. `istek` aynı kalırsa ikinci gönderme ikinci kişiyi açmaz. */
@@ -1315,10 +1324,22 @@ export function useKayitKisisiEkle() {
       const { data } = await api.POST('/crm/kayit-kisileri', {
         params: { header: istekAnahtari(istek) },
         body,
+        ...sureSinyali(),
       });
       return dolu(data);
     },
-    onSettled: () => crmYenile(istemci),
+    // Ekranın yenilenmesi beklenmez. Yavaş bir okuma pencereyi açık tutmaz.
+    onSettled: () => void crmYenile(istemci),
+  });
+}
+
+/** Az önce eklenen kişinin yalnız değişen alanlarını yazar. */
+export function useKisiDuzelt() {
+  const istemci = useQueryClient();
+  return useMutation({
+    mutationFn: ({ kod, onceki, yeni }: { kod: string } & Record<'onceki' | 'yeni', KisiBilgisi>) =>
+      kisiyiDuzelt(kod, onceki, yeni),
+    onSettled: () => void crmYenile(istemci),
   });
 }
 
@@ -1330,10 +1351,11 @@ export function useAnaKisiYap(kod: string) {
       const { data } = await api.POST('/crm/adaylar/{kod}/ana-kisi', {
         params: { path: { kod }, header: istekAnahtari(istek) },
         body,
+        ...sureSinyali(),
       });
       return dolu(data);
     },
-    onSettled: () => crmYenile(istemci),
+    onSettled: () => void crmYenile(istemci),
   });
 }
 
@@ -2215,6 +2237,9 @@ export type PostaKutusuIsi =
   | { is: 'bagla'; tur: PostaKutusuTuru; adres: string; parola: string }
   | { is: 'esitle' | 'kaldir'; tur: PostaKutusuTuru };
 
+/** Sunucu kutuyu bağlarken posta sunucusuna da bağlanır. Bu yüzden daha uzun beklenir. */
+const POSTA_SURESI_MS = 60_000;
+
 /** Kutuyu bağlar, şimdi denetler ya da kaldırır. Yanıt kutunun yeni durumudur. */
 export function usePostaKutusuIsi() {
   const istemci = useQueryClient();
@@ -2228,10 +2253,14 @@ export function usePostaKutusuIsi() {
           ? await api.POST('/crm/posta-kutusu/{tur}', {
               params,
               body: { adres: istek.adres, parola: istek.parola },
+              ...sureSinyali(POSTA_SURESI_MS),
             })
           : istek.is === 'esitle'
-            ? await api.POST('/crm/posta-kutusu/{tur}/esitle', { params })
-            : await api.DELETE('/crm/posta-kutusu/{tur}', { params });
+            ? await api.POST('/crm/posta-kutusu/{tur}/esitle', {
+                params,
+                ...sureSinyali(POSTA_SURESI_MS),
+              })
+            : await api.DELETE('/crm/posta-kutusu/{tur}', { params, ...sureSinyali() });
       return dolu(yanit.data);
     },
     onSuccess: (kutu) =>
@@ -2240,7 +2269,7 @@ export function usePostaKutusuIsi() {
         (eski) =>
           eski && { ...eski, kutular: eski.kutular.map((k) => (k.tur === kutu.tur ? kutu : k)) },
       ),
-    onError: () => istemci.invalidateQueries({ queryKey: sorguAnahtari.crmPostaKutulari() }),
+    onError: () => void istemci.invalidateQueries({ queryKey: sorguAnahtari.crmPostaKutulari() }),
   });
 }
 

@@ -2169,6 +2169,7 @@
     "kaldirSoru": "Bağlantıyı kaldırmak istiyor musunuz?",
     "kaldirAciklama": "Yeni e-postalar okunmaz. Parolanızı da sileriz. Eski e-postalar kayıtlarda kalır.",
     "kaldirOnayla": "Evet, bağlantıyı kaldırın",
+    "parolaYeniden": "Parolayı yeniden yazın.",
     "vazgec": "Vazgeçin",
     "kaldirildi": "Bağlantıyı kaldırdınız. Parola silindi."
   },
@@ -2456,13 +2457,23 @@
     "tamamlaBaslik": "Görevleri tamamlayın",
     "vazgec": "Vazgeçin",
     "onay": {
-      "aday": "Bu işlem {{sayi}} adayı değiştirir. İşlem tek düğmeyle geri alınmaz.",
-      "firsat": "Bu işlem {{sayi}} fırsatı değiştirir. İşlem tek düğmeyle geri alınmaz.",
-      "kisi": "Bu işlem {{sayi}} kişiyi değiştirir. İşlem tek düğmeyle geri alınmaz.",
-      "kurum": "Bu işlem {{sayi}} kurumu değiştirir. İşlem tek düğmeyle geri alınmaz.",
-      "gorev": "Bu işlem {{sayi}} görevi değiştirir. İşlem tek düğmeyle geri alınmaz.",
-      "talep": "Bu işlem {{sayi}} talebi değiştirir. İşlem tek düğmeyle geri alınmaz."
+      "aday": "Bu işlem {{sayi}} adayı değiştirir. Bu işlemi geri alamazsınız.",
+      "firsat": "Bu işlem {{sayi}} fırsatı değiştirir. Bu işlemi geri alamazsınız.",
+      "kisi": "Bu işlem {{sayi}} kişiyi değiştirir. Bu işlemi geri alamazsınız.",
+      "kurum": "Bu işlem {{sayi}} kurumu değiştirir. Bu işlemi geri alamazsınız.",
+      "gorev": "Bu işlem {{sayi}} görevi değiştirir. Bu işlemi geri alamazsınız.",
+      "talep": "Bu işlem {{sayi}} talebi değiştirir. Bu işlemi geri alamazsınız."
     },
+    "yenidenDevir": "Yanlış kişiyi seçerseniz kayıtları yeniden devretmeniz gerekir.",
+    "yenidenSorumlu": "Yanlış kişiyi seçerseniz sorumluyu yeniden değiştirmeniz gerekir.",
+    "temsilciYukleniyor": "Temsilci listesi yükleniyor.",
+    "temsilciHatasi": "Temsilci listesi açılmadı.",
+    "durumYukleniyor": "Durum listesi yükleniyor.",
+    "durumHatasi": "Durum listesi açılmadı.",
+    "sonucBilinmiyor": "Yanıt gelmedi. İşlem yapılmış olabilir. Listeyi yenileyip kayıtlara bakın.",
+    "listeyiYenile": "Listeyi yenileyin",
+    "temsilciYok": "Devredebileceğiniz temsilci yok.",
+    "yenidenDene": "Yeniden deneyin",
     "devirNotu": {
       "firsat": "Fırsatın kişisi ve kurumu da yeni temsilciye geçer. Eski temsilcinin başka açık fırsatında kullandığı kayıt yerinde kalır.",
       "kurum": "Kurumdaki kişiler eski temsilcide kalır. Kişileri “Kişilerim” sayfasından devredin.",
@@ -2506,7 +2517,8 @@
       "goster": "Değişmeyen kayıtları gösterin",
       "gizle": "Değişmeyen kayıtları gizleyin",
       "ilk": "İlk {{sayi}} kayıt görünür.",
-      "kapat": "Sonucu kapatın"
+      "kapat": "Sonucu kapatın",
+      "okunamadi": "Son durum okunamadı. En son {{toplam}} kayıttan {{islenen}} tanesi tamamdı."
     }
   },
   "filtre": {

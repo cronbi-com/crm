@@ -44,7 +44,9 @@ for (const [genislik, yukseklik] of [
     await pencere.getByRole('button', { name: '2 adayı devredin' }).click();
     const sonuc = page.getByRole('region', { name: 'Toplu işlemin sonucu' });
     await expect(sonuc).toContainText('Yeni temsilci:');
-    await sonuc.scrollIntoViewIfNeeded();
+    // Liste aşağıda kaymıştı. Sonuç kendiliğinden ekrana gelir ve odağı alır.
+    await expect(sonuc).toBeFocused();
+    await expect(sonuc.getByText('Yeni temsilci:')).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: ad('sonuc') });
     expect(await yatayTasma(page), 'sonuçta yatay taşma olmamalı').toBeNull();
   });

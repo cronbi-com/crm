@@ -107,22 +107,30 @@ export async function fotoSil(kimlikler: readonly string[]): Promise<void> {
   }
 }
 
+/** Hesap değişince önceki kişinin fotoğrafı bu sekmenin belleğinde kalmaz. */
+export const bellegiBosalt = (): void => bellek.clear();
+
 /** Cihazdaki bütün fotoğrafları siler. */
 export async function fotolariSil(): Promise<void> {
   bellek.clear();
   await tabloda('readwrite', (tablo) => tablo.clear()).catch(() => undefined);
 }
 
-/** Başkasının fotoğraflarını ve hiçbir kayıtta kalmayan eski fotoğrafları siler. */
+/**
+ * Başkasının fotoğraflarını ve hiçbir kayıtta kalmayan eski fotoğrafları siler.
+ * `gerekli` bütün sekmelerin taslaklarını sayar. Depo kapandıysa `null` döner ve bir şey silinmez.
+ */
 export async function fotolariAyikla(
   sahip: string,
-  gerekli: () => ReadonlySet<string>,
+  gerekli: () => ReadonlySet<string> | null,
 ): Promise<void> {
   const hepsi = await tabloda<Kayit[]>('readonly', (tablo) => tablo.getAll()).catch(() => []);
   const eski = Date.now() - YENI_MS;
+  const kalacak = gerekli();
+  if (!kalacak) return;
   await fotoSil(
     hepsi
-      .filter((k) => k.sahip !== sahip || (k.zaman < eski && !gerekli().has(k.kimlik)))
+      .filter((k) => k.sahip !== sahip || (k.zaman < eski && !kalacak.has(k.kimlik)))
       .map((k) => k.kimlik),
   );
 }

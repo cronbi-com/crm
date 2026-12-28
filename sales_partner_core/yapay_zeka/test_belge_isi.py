@@ -333,7 +333,7 @@ class TestIncelemeBulgulariBelge(BelgeIsiTesti):
 
         kod = self.planla(self.dosya("hata.pdf", pdf_uret(12)))["kod"]
         self.baslat(kod)
-        onceki = frappe.db.count("Error Log")
+        onceki = sinama.hata_adlari()
 
         def patla(*girdiler, **adli):
             sayfalar = "Sayfa 1 odeme kosulu"
@@ -344,8 +344,7 @@ class TestIncelemeBulgulariBelge(BelgeIsiTesti):
         _, durum = self.uc("GET", kod)
         self.assertEqual((durum["durum"], durum["cumle"]), ("hata", "İş beklenmeyen bir hata verdi. Biten parçalar saklandı. İşi sürdürebilirsiniz."))
         frappe.set_user("Administrator")
-        self.assertEqual(frappe.db.count("Error Log"), onceki + 1)
-        kayit = frappe.get_last_doc("Error Log").error or ""
+        kayit = sinama.yeni_hata_kaydi(onceki).error or ""
         self.assertIn("patla", kayit)
         self.assertNotIn("odeme kosulu", kayit)
         self.gizli_yok(kayit)

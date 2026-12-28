@@ -399,7 +399,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0 var(--sp-bosluk-b2);
+  gap: var(--sp-bosluk-b2);
   padding-inline: var(--sp-sayfa-kenari);
 }
 

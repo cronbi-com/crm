@@ -36,6 +36,18 @@ YAZAN_YONTEMLER = ("POST", "PUT", "DELETE", "PATCH")
 son_istek = frappe._dict(bayrak=False, kesinlestirme=0)
 
 
+def hata_adlari() -> set:
+    """Hata kayıtlarının adları. Test, işlemden önce ve sonra okur."""
+    return set(frappe.get_all("Error Log", pluck="name", limit_page_length=0))
+
+
+def yeni_hata_kaydi(onceki: set):
+    """İşlemin yazdığı tek hata kaydı. En son kayda bakılmaz: testin saati geride olabilir ve başka uygulama da hata yazar."""
+    yeni = hata_adlari() - onceki
+    assert len(yeni) == 1, f"Bir yeni hata kaydı bekleniyordu, {len(yeni)} kayıt var."
+    return frappe.get_doc("Error Log", yeni.pop())
+
+
 def cagir(
     yontem: str,
     yol: str,

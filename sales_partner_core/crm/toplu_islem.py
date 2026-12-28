@@ -28,7 +28,7 @@ import frappe
 from frappe.utils import cint, get_datetime, now_datetime
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
-from sales_partner_core.bicim import gun_metni
+from sales_partner_core.bicim import gun_metni, json_kaydi
 from sales_partner_core.crm import aday_durumu, destek, devir, durum_gruplari, gorev_islemleri, kayitlar, liste_sayfalari
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo
@@ -220,7 +220,7 @@ def baslat(b: Baglam, govde) -> dict:
             "kayit_turu": tur,
             "islem": islem,
             "durum": SIRADA,
-            "istek": json.dumps({"degerler": degerler, "hedef": hedef, "secim": secim}, ensure_ascii=False),
+            "istek": json_kaydi({"degerler": degerler, "hedef": hedef, "secim": secim}),
             "toplam": len(secim),
             "degismeyenler": "[]",
         }
@@ -334,7 +334,7 @@ def _ilerlet(kod: str, durum: str, islenen: int, yapilan: int, degismeyenler: li
     frappe.db.set_value(
         TABLO,
         kod,
-        {"durum": durum, "islenen": islenen, "yapilan": yapilan, "degismeyenler": json.dumps(degismeyenler, ensure_ascii=False)},
+        {"durum": durum, "islenen": islenen, "yapilan": yapilan, "degismeyenler": json_kaydi(degismeyenler)},
     )
 
 

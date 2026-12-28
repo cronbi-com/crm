@@ -88,7 +88,11 @@ export function useSirketEpostasi() {
       if (basari) setBildirim({ tur, sonuc: basari, hata: null });
       return true;
     } catch (h) {
-      setBildirim({ tur, sonuc: null, hata: hataMesaji(h) ?? t('crm:durum.islemHatasi') });
+      const mesaj = hataMesaji(h) ?? t('crm:durum.islemHatasi');
+      // Bağlama denemesinden sonra parola alanı boşalır. Kişi bunu hata cümlesinden öğrenir.
+      const hata =
+        istek.is === 'bagla' ? `${mesaj} ${t('crm:sirketEpostasi.parolaYeniden')}` : mesaj;
+      setBildirim({ tur, sonuc: null, hata });
       return false;
     } finally {
       // Yazılan parola bellekte kalmaz.

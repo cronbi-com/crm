@@ -513,6 +513,7 @@ CRM her sabah saat 09.00'da kuralları uygular ve ekibe haber verir. Bunun için
 
 - Sitenin saat dilimi İstanbul değilse göç işin saatini kendisi çevirir.
 - Kurallar göç günü başlar. Eski kayıtlar için toplu bildirim gitmez.
+- Göçten önce günü geçmiş görevi sabah işi hatırlatmaz. Kullanıcı bildirimlerini açınca o görevi görür.
 - İşletme sahibi ve operasyon ekibi kuralları “Otomatik kurallar” sayfasından değiştirir.
 - Aynı sayfa son çalışmanın gününü ve saatini yazar. Ertesi sabah buradan denetleyin.
 
@@ -603,6 +604,28 @@ Hazır yanıt tablosuna da 4 alan eklenir.
 - Bu kapatılmasa kullanıcı ilk girişinde her eski görev için bir hatırlatma alırdı.
 - Günü bugün ya da ileride olan eski görev hatırlatılır.
 
+### Gelen e-posta
+
+- Kaydı olmayan kişiden gelen e-posta artık saklanmaz.
+- Bu kural bağlı Gmail, Outlook ve şirket posta kutularında geçerlidir.
+- E-posta kişinin kendi posta kutusunda kalır. CRM o e-postayı silmez.
+- Helpdesk'in destek hesabına gelen e-posta eskisi gibi saklanır.
+
+### Kapanan hesabın posta kutusu
+
+- Kullanıcının hesabı kapanınca kendi şirket posta kutusu da kapanır. CRM kutunun parolasını siler.
+- Hesap yeniden açılırsa kullanıcı kutusunu yeniden bağlar.
+- Projenin ortak posta kutusu açık kalır.
+- Göç, daha önce kapanmış hesapların kalan parolalarını da siler.
+
+### Müşteri desteği ve muhasebe
+
+- Bu iki rol, Frappe'nin genel adreslerinden artık kayıt değiştiremez. Kural tek projeli sitede de geçerlidir.
+- Bu iki rol `/crm` ve `/helpdesk` ekranlarını kullanamaz. İşini panelden yapar.
+- `/crm` ve `/helpdesk` ekranları açılsa bile isteklerin bir bölümü 403 alır. `/app` ekranında da kaydetme isteği 403 alır.
+- Kurulumdan önce bu iki roldeki kişilere paneli kullanacaklarını haber verin.
+- Muhasebe fırsata, adaya, kişiye ve destek talebine dosya ekleyemez. Kural bütün sitelerde geçerlidir.
+
 ### Kaydın projesi
 
 - Kayıtta proje alanı yoktur. Proje kaydın sorumlusundan bulunur.
@@ -672,6 +695,7 @@ Profiller ve teklifler geri gelmez. Kaldırmadan önce site yedeği alın.
 - Destek ekranları Helpdesk ister.
 - USD ve EUR teklif için kur kaydı gerekir.
 - Kısa adres `/api/v1` Press'in nginx ayarında yoktur.
+- Kartvizit dışındaki eklerde CRM, dosyanın içeriğini uzantısıyla karşılaştırmaz.
 
 ## 11. Denenmeyenler
 

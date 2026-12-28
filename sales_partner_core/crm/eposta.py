@@ -49,7 +49,7 @@ from frappe.utils import get_datetime, now_datetime
 from frappe.utils.password import get_decrypted_password
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, ayni_anda_yazmaya_izin_ver, kayit_yok, yetki_yok
-from sales_partner_core.bicim import _tr_bicim, _yuvarla, gun_metni, kurussuz_tutar_metni
+from sales_partner_core.bicim import _tr_bicim, _yuvarla, gun_metni, kurussuz_tutar_metni, json_kaydi
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm import teklif_belgesi as belge_sablonu
 from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari, eposta_ekleri, eposta_sonucu, posta_sunucusu, randevu
@@ -904,7 +904,7 @@ def taslak_yaz(b: Baglam, govde) -> dict:
     if not any(icerik.values()):
         _taslagi_sil(hedef)
         return _taslak_yaniti(None)
-    ham = json.dumps(icerik, ensure_ascii=False)
+    ham = json_kaydi(icerik)
     if len(ham) > EN_UZUN_TASLAK:
         raise alan_hatasi("E-postanın metni çok uzun. Metni kısaltın.")
     if not _taslagi_guncelle(hedef, ham):

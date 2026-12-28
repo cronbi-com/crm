@@ -11,10 +11,10 @@ Profili olmayan kullanıcı için kural bütün uçlarda aynıdır:
 Varsayılan proje belirlenemiyorsa sistem yöneticisi de 403 alır. Yanıt eksik ayarın adını söyler.
 """
 
-import json
 from dataclasses import dataclass
 
 import frappe
+from sales_partner_core.bicim import json_kaydi
 from frappe.utils import now_datetime
 
 # Yönetim ekibinin rolleri. Bu roller kendi projesinin bütün CRM kayıtlarını görür.
@@ -213,6 +213,6 @@ def denetim_yaz(
             "belge_turu": belge_turu,
             "belge_adi": belge_adi,
             "ozet": ozet,
-            "veri": json.dumps(veri, ensure_ascii=False) if veri is not None else None,
+            "veri": json_kaydi(veri) if veri is not None else None,
         }
     ).insert(ignore_permissions=True)

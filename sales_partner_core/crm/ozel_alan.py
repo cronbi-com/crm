@@ -22,7 +22,7 @@ import unicodedata
 import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
-from sales_partner_core.bicim import gun_metni, kucuk
+from sales_partner_core.bicim import gun_metni, kucuk, json_kaydi
 from sales_partner_core.crm import denetim
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
 from sales_partner_core.crm.sema import OZEL_ALAN_HEDEF_ADLARI, OZEL_ALAN_TUR_ADLARI, form_semasi, semayla_dogrula
@@ -136,7 +136,7 @@ def degerleri_sec(etkin: list[dict], alanlar: dict) -> str | None:
         for t in etkin
         if isinstance(alanlar.get(t["anahtar"]), str | int | float | bool)
     }
-    return json.dumps(ozel, ensure_ascii=False) if ozel else None
+    return json_kaydi(ozel) if ozel else None
 
 
 def degerleri_birlestir(etkin: list[dict], alanlar: dict, eski: dict) -> str | None:
@@ -151,7 +151,7 @@ def degerleri_birlestir(etkin: list[dict], alanlar: dict, eski: dict) -> str | N
         deger = alanlar.get(t["anahtar"])
         if isinstance(deger, str | int | float | bool):
             yeni[t["anahtar"]] = deger
-    return json.dumps(yeni, ensure_ascii=False) if yeni else None
+    return json_kaydi(yeni) if yeni else None
 
 
 def ham_degerler(etkin: list[dict], ozel: dict) -> dict:
@@ -280,7 +280,7 @@ def ozel_alan_ekle(b: Baglam, govde) -> dict:
             "hedef": hedef,
             "etiket": etiket,
             "tur": tur,
-            "secenekler": json.dumps(secenekler, ensure_ascii=False),
+            "secenekler": json_kaydi(secenekler),
             "zorunlu": 1 if alanlar.get("zorunlu") is True else 0,
             "etkin": 1,
             "sira": len(hepsi) + 1,
@@ -324,7 +324,7 @@ def ozel_alan_guncelle(b: Baglam, anahtar: str, govde) -> dict:
     if yeni_etiket is not None:
         belge.etiket = yeni_etiket
     if yeni_secenekler is not None:
-        belge.secenekler = json.dumps(yeni_secenekler, ensure_ascii=False)
+        belge.secenekler = json_kaydi(yeni_secenekler)
     if yeni_zorunlu is not None:
         belge.zorunlu = 1 if yeni_zorunlu else 0
     if isinstance(etkin, bool):

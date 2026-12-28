@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 
 import frappe
+from sales_partner_core.bicim import json_kaydi
 from frappe.utils import today
 
 from . import ornek
@@ -48,7 +49,7 @@ BOS_ALICI = {"unvan": "", "vergi_dairesi": "", "vergi_no": "", "adres": ""}
 
 
 def _json(deger) -> str:
-    return json.dumps(deger, ensure_ascii=False)
+    return json_kaydi(deger)
 
 
 def _oku(tablo: str, suzgec=None, sirala: str = SIRALAMA) -> list:

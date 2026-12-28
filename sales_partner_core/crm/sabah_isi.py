@@ -125,9 +125,11 @@ def proje_isi(proje: str) -> dict:
     kisiler = proje_kisileri(proje)
     destek = [ad for ad, rol in kisiler.items() if rol == DESTEK_ROLU]
     isler = _isleri_topla(proje, ayarlar, yoneticiler(proje, kisiler), destek, sayac)
-    for kisi in sorted({*kisiler, *isler}):
-        _kisiye_yaz(kisi, isler.get(kisi, []), sayac)
-        _kesinlestir()
+    # İlk sabah eski görevler toplu hatırlatılmaz. Kural öteki kurallarla aynıdır: başladığı günden önceki işe bakmaz.
+    with bildirim.yalniz_yeniler(str(ayarlar["gorev-gunu"].baslangic)):
+        for kisi in sorted({*kisiler, *isler}):
+            _kisiye_yaz(kisi, isler.get(kisi, []), sayac)
+            _kesinlestir()
     kayit.update({"bitti": simdi(), **sayac})
     kayit.save(ignore_permissions=True)
     _kesinlestir()

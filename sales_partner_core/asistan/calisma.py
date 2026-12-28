@@ -22,6 +22,7 @@ from importlib.util import find_spec
 import frappe
 from frappe.utils import cint, now_datetime
 
+from sales_partner_core.bicim import json_kaydi
 from sales_partner_core import kararlar
 from sales_partner_core.asistan import canli, gercek, kurallar
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, denetim_yaz
@@ -75,7 +76,7 @@ def olay_ekle(kod: str, tur: str, veri: dict | None = None, son_olay: bool = Fal
             "calisma": kod,
             "sira": sira,
             "tur": tur,
-            "veri": json.dumps(veri or {}, ensure_ascii=False),
+            "veri": json_kaydi(veri or {}),
             "zaman": now_datetime(),
         }
     ).insert(ignore_permissions=True)
@@ -273,8 +274,8 @@ def _adim_yaz(kod: str, b: Baglam, no: int, a: dict, saat: dict, sure_ms: int | 
             "adim": no,
             "arac": a["arac"],
             "aciklama": a["aciklama"],
-            "girdi": json.dumps(a["girdi"], ensure_ascii=False),
-            "sonuc": json.dumps({"ozet": a["sonuc"]}, ensure_ascii=False),
+            "girdi": json_kaydi(a["girdi"]),
+            "sonuc": json_kaydi({"ozet": a["sonuc"]}),
             "durum": a["durum"],
             "sure_ms": sure_ms,
             "kullanici": b.kullanici,

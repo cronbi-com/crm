@@ -82,6 +82,16 @@ export function onayCumlesi(t: TFunction, tur: TopluTur, sayi: string): string {
   }
 }
 
+/** Devirde yanlış seçimin sonucunu söyler. Öteki işlemlerde cümle yoktur. */
+export function yenidenCumlesi(
+  t: TFunction,
+  tur: TopluTur,
+  islem: TopluIslemAdi | null,
+): string | null {
+  if (islem !== 'devret') return null;
+  return tur === 'talep' ? t('crm:topluIslem.yenidenSorumlu') : t('crm:topluIslem.yenidenDevir');
+}
+
 /** Çubuktaki düğmenin adı. */
 export function islemAdi(t: TFunction, tur: TopluTur, islem: TopluIslemAdi): string {
   switch (islem) {

@@ -2,8 +2,9 @@
  * Kabul cümlesi: Kullanıcı listede birden çok kayıt seçer ve onları birlikte değiştirir.
  * Ekran kaç kaydın değiştiğini, kaçının neden değişmediğini söyler. Telefonda da seçim yapılır.
  */
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
@@ -76,6 +77,210 @@ describe('toplu işlem', () => {
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Toplu işlemin sonucu' })).toBeNull(),
     );
+  });
+
+  const devirPenceresi = async () => {
+    adaylariAc(1440);
+    await kayitSec(2);
+    await userEvent.click(screen.getByRole('button', { name: 'Devredin' }));
+    return screen.findByRole('dialog', { name: 'Adayları devredin' });
+  };
+
+  it('işlem sürerken pencere kapanmaz ve devrin geri alınmadığını açık yazar', async () => {
+    let birak: () => void = () => undefined;
+    const bekle = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    sunucu.use(
+      http.post('*/api/v1/crm/toplu-islemler', async () => {
+        await bekle;
+        return undefined;
+      }),
+    );
+    const pencere = await devirPenceresi();
+    expect(
+      within(pencere).getByText(
+        'Bu işlem 2 adayı değiştirir. Bu işlemi geri alamazsınız. Yanlış kişiyi seçerseniz kayıtları yeniden devretmeniz gerekir.',
+      ),
+    ).toBeInTheDocument();
+    const vazgec = within(pencere).getByRole('button', { name: 'Vazgeçin' });
+    const kapat = within(pencere).getByRole('button', { name: 'Pencereyi kapatın' });
+    expect(vazgec).toBeEnabled();
+    await userEvent.click(within(pencere).getByRole('combobox', { name: 'Yeni temsilci' }));
+    await waitFor(() =>
+      expect(document.querySelectorAll('.ant-select-item-option').length).toBeGreaterThan(1),
+    );
+    await userEvent.click(
+      document.querySelectorAll<HTMLElement>('.ant-select-item-option')[1] as HTMLElement,
+    );
+    await userEvent.click(within(pencere).getByRole('button', { name: /2 adayı devredin/ }));
+    await waitFor(() => expect(vazgec).toBeDisabled());
+    expect(kapat).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(document.querySelector<HTMLElement>('.ant-modal-wrap') as HTMLElement);
+    expect(screen.getByRole('dialog', { name: 'Adayları devredin' }).className).not.toMatch(
+      /leave/,
+    );
+    birak();
+    expect(await screen.findByRole('region', { name: 'Toplu işlemin sonucu' })).toHaveTextContent(
+      /devrettiniz/,
+    );
+  });
+
+  it('temsilci listesi yüklenirken bekletir, açılmazsa nedenini ve yeniden denemeyi verir', async () => {
+    let birak: () => void = () => undefined;
+    const bekle = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    let bozuk = true;
+    sunucu.use(
+      http.get('*/api/v1/crm/sorumlular', async () => {
+        if (!bozuk) return undefined;
+        await bekle;
+        return HttpResponse.json({ kod: 'hata', mesaj: 'Sunucu şu an meşgul.' }, { status: 503 });
+      }),
+    );
+    const pencere = await devirPenceresi();
+    expect(await within(pencere).findByText('Temsilci listesi yükleniyor.')).toBeInTheDocument();
+    const kutu = within(pencere).getByRole('combobox', { name: 'Yeni temsilci' });
+    expect(kutu).toBeDisabled();
+    birak();
+    expect(await within(pencere).findByRole('alert')).toHaveTextContent(
+      'Temsilci listesi açılmadı. Sunucu şu an meşgul.',
+    );
+    bozuk = false;
+    await userEvent.click(within(pencere).getByRole('button', { name: 'Yeniden deneyin' }));
+    await waitFor(() => expect(kutu).toBeEnabled());
+    expect(within(pencere).queryByRole('alert')).toBeNull();
+  });
+
+  it('durum listesi yüklenirken bekletir, açılmazsa yeniden denemeyi verir', async () => {
+    let birak: () => void = () => undefined;
+    const bekle = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    let bozuk = true;
+    sunucu.use(
+      http.get('*/api/v1/crm/durum-gruplari', async () => {
+        if (!bozuk) return undefined;
+        await bekle;
+        return HttpResponse.json({ kod: 'hata', mesaj: 'Sunucu şu an meşgul.' }, { status: 503 });
+      }),
+    );
+    adaylariAc(1440);
+    await kayitSec(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Durum seçin' }));
+    const pencere = await screen.findByRole('dialog', { name: 'Adayların durumunu değiştirin' });
+    expect(await within(pencere).findByText('Durum listesi yükleniyor.')).toBeInTheDocument();
+    const kutu = within(pencere).getByRole('combobox', { name: 'Durum grubu' });
+    expect(kutu).toBeDisabled();
+    birak();
+    expect(await within(pencere).findByRole('alert')).toHaveTextContent(
+      'Durum listesi açılmadı. Sunucu şu an meşgul.',
+    );
+    bozuk = false;
+    await userEvent.click(within(pencere).getByRole('button', { name: 'Yeniden deneyin' }));
+    await waitFor(() => expect(kutu).toBeEnabled());
+    expect(within(pencere).queryByRole('alert')).toBeNull();
+  });
+
+  const temsilciSec = async (pencere: HTMLElement) => {
+    await userEvent.click(within(pencere).getByRole('combobox', { name: 'Yeni temsilci' }));
+    await waitFor(() =>
+      expect(document.querySelectorAll('.ant-select-item-option').length).toBeGreaterThan(1),
+    );
+    await userEvent.click(
+      document.querySelectorAll<HTMLElement>('.ant-select-item-option')[1] as HTMLElement,
+    );
+  };
+
+  it('yanıt gelmezse sonucu bilmediğini söyler, aynı işi yeniden yaptırmaz', async () => {
+    sunucu.use(http.post('*/api/v1/crm/toplu-islemler', () => HttpResponse.error()));
+    const pencere = await devirPenceresi();
+    await temsilciSec(pencere);
+    await userEvent.click(within(pencere).getByRole('button', { name: /2 adayı devredin/ }));
+    expect(await within(pencere).findByRole('alert')).toHaveTextContent(
+      'Yanıt gelmedi. İşlem yapılmış olabilir. Listeyi yenileyip kayıtlara bakın.',
+    );
+    expect(within(pencere).queryByRole('button', { name: /2 adayı devredin/ })).toBeNull();
+    await userEvent.click(within(pencere).getByRole('button', { name: 'Listeyi yenileyin' }));
+    await waitFor(() => expect(screen.queryByText('2 aday seçtiniz.')).toBeNull());
+  });
+
+  it('gönderilirken pencerenin bütün alanları kapalıdır', async () => {
+    let birak: () => void = () => undefined;
+    const bekle = new Promise<void>((coz) => {
+      birak = coz;
+    });
+    sunucu.use(
+      http.post('*/api/v1/crm/toplu-islemler', async () => {
+        await bekle;
+        return undefined;
+      }),
+    );
+    matchMediaKur(1440);
+    yonlendiriciIleCiz(<FirsatlarSayfasi adresKimligi="crm-firsatlar" />, {
+      oturum: ornekOturum('sahip'),
+      yol: '/crm/firsatlar?gorunum=tablo',
+    });
+    await kayitSec(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Aşama seçin' }));
+    await secenekSec('Yeni aşama', 'Kaybedildi');
+    await secenekSec('Kayıp nedeni', 'Fiyat yüksek geldi');
+    await userEvent.click(screen.getByRole('button', { name: '1 fırsatın aşamasını değiştirin' }));
+    for (const ad of ['Yeni aşama', 'Kayıp nedeni'])
+      await waitFor(() => expect(screen.getByRole('combobox', { name: ad })).toBeDisabled());
+    birak();
+    expect(await screen.findByRole('region', { name: 'Toplu işlemin sonucu' })).toBeInTheDocument();
+  });
+
+  it('süren işin durumu okunamazsa söyler ve yeniden dener', async () => {
+    const SUREN = {
+      kod: 'TOPLU-1',
+      kayit_turu: 'aday',
+      islem: 'devret',
+      durum: 'suruyor',
+      toplam: 300,
+      islenen: 100,
+      yapilan: 100,
+      degismeyen: 0,
+      nedenler: [],
+      degismeyenler: [],
+      hedef: 'Örnek Temsilci',
+    };
+    let bozuk = true;
+    sunucu.use(
+      http.get('*/api/v1/crm/toplu-islemler', () => HttpResponse.json({ islemler: [SUREN] })),
+      http.get('*/api/v1/crm/toplu-islemler/:kod', () =>
+        bozuk
+          ? HttpResponse.json({ kod: 'hata', mesaj: 'Olmadı.' }, { status: 503 })
+          : HttpResponse.json({ ...SUREN, islenen: 200 }),
+      ),
+    );
+    adaylariAc(1440);
+    const sonuc = await screen.findByRole('region', { name: 'Toplu işlemin sonucu' });
+    expect(await within(sonuc).findByRole('alert')).toHaveTextContent(
+      'Son durum okunamadı. En son 300 kayıttan 100 tanesi tamamdı.',
+    );
+    bozuk = false;
+    await userEvent.click(within(sonuc).getByRole('button', { name: 'Yeniden deneyin' }));
+    expect(
+      await within(sonuc).findByText('Toplu işlem sürüyor. 300 kayıttan 200 tanesi tamam.'),
+    ).toBeInTheDocument();
+    expect(within(sonuc).queryByRole('alert')).toBeNull();
+  });
+
+  it('iş başlayınca odak sonuç kutusuna geçer', async () => {
+    const pencere = await devirPenceresi();
+    await temsilciSec(pencere);
+    await userEvent.click(within(pencere).getByRole('button', { name: /2 adayı devredin/ }));
+    const sonuc = await screen.findByRole('region', { name: 'Toplu işlemin sonucu' });
+    // jsdom kapanma hareketini bitirmez. Hareketin bittiği elle bildirilir.
+    await waitFor(() => {
+      const kapanan = document.querySelector('.ant-modal');
+      if (kapanan) fireEvent(kapanan, new Event('webkitAnimationEnd', { bubbles: true }));
+      expect(sonuc).toHaveFocus();
+    });
   });
 
   it('listeye uyan bütün adayların durumunu değiştirir', async () => {

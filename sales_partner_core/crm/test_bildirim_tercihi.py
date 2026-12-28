@@ -249,6 +249,9 @@ class TestEpostaKanali(TercihTesti):
         return frappe.get_doc(eposta.GONDERIM_TABLOSU, ad)
 
     def test_eposta_kuyruga_projenin_gonderen_adresiyle_ve_bir_kez_girer(self):
+        # Bağlantının kökü site ayarından gelir. Test, çalıştığı sitenin ayarına güvenmez.
+        self.addCleanup(frappe.conf.__setitem__, "sp_on_yuz_adresi", frappe.conf.get("sp_on_yuz_adresi"))
+        frappe.conf.sp_on_yuz_adresi = "https://ornek.test/panel"
         ad = self.yaz()
         kayit = self.gonderim(bildirim_eposta.gonder([ad]))
         self.assertEqual(
@@ -256,7 +259,7 @@ class TestEpostaKanali(TercihTesti):
             [ORTAK, ORTAK, "istoc", "bildirim", ad, "Satış <satis@ornek.test>", "satis@ornek.test", "Yeni bildiriminiz var"],
         )
         self.assertIn("Size “Ayşe &lt;b&gt;Korkmaz&lt;/b&gt;” adlı aday atandı.", kayit.html)
-        self.assertIn("/panel/crm/adaylar/ADY-0001", kayit.html)
+        self.assertIn("https://ornek.test/panel/crm/adaylar/ADY-0001", kayit.html)
         self.assertIn("/panel/crm/bildirimler", kayit.duz_metin)
         kuyruk = frappe.get_doc("Email Queue", kayit.kuyruk_kaydi)
         self.assertEqual([r.recipient for r in kuyruk.recipients], [ORTAK])

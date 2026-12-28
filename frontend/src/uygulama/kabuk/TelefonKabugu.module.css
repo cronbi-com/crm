@@ -97,11 +97,13 @@
   list-style: none;
 }
 
-/* Yazabilen kullanıcıda ortada "+" düğmesi vardır. Dört sekme kalan yeri eşit paylaşır. */
+/* Yazabilen kullanıcıda ortada "+" düğmesi vardır. Dört sekme kalan yeri yazısına göre paylaşır. */
 .sekmeListesi[data-eklemeli] {
   grid-template-columns:
-    repeat(2, minmax(min-content, 1fr)) calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1))
-    repeat(2, minmax(min-content, 1fr));
+    repeat(2, minmax(min-content, auto)) calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1))
+    repeat(2, minmax(min-content, auto));
+  /* Uzun yazılı sekme dar ekranda daha çok yer alır. Yazı tek satırda kalır ve kenara değmez. */
+  padding-inline: var(--sp-bosluk-b1);
 }
 
 .sekmeListesi[data-eklemeli] .sekme {

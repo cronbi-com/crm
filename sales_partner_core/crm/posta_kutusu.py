@@ -40,6 +40,7 @@ from sales_partner_core.crm.sabitler import SIRKET_KUTULARI
 from sales_partner_core.crm.yetki import izin_gerekli, izinler
 
 TABLO = "Email Account"
+TEMIZLIK_NOKTASI = "sp_kutu_temizligi"
 KLASOR_TABLOSU = "IMAP Folder"
 CEKME_ISI = "frappe.email.doctype.email_account.email_account.pull_from_email_account"
 CEKME_KANCASI = "sales_partner_core.crm.posta_kutusu.cekmeyi_bagla"
@@ -288,16 +289,64 @@ def _kaydet(b: Baglam, tur: str, kayit: str | None, adres: str, sunucu: str, pas
 # --- Kaldırma ve şimdi denetleme -------------------------------------------------------
 
 
-def _kapat(kayit: str) -> None:
-    """Kutuyu kapatır ve parolayı siler. Kayda yazılmış eski e-postalar yerinde kalır."""
-    from frappe.email.doctype.email_account.email_account import remove_user_email_inbox
+def _parolayi_sil(kayit: str) -> None:
     from frappe.utils.password import remove_encrypted_password
 
     remove_encrypted_password(TABLO, kayit, "password")
     frappe.db.set_value(TABLO, kayit, {"enable_incoming": 0, "password": None, "sp_hata": None, "sp_son_esitleme": None})
+
+
+def _kapat(kayit: str) -> None:
+    """Kutuyu kapatır ve parolayı siler. Kayda yazılmış eski e-postalar yerinde kalır."""
+    from frappe.email.doctype.email_account.email_account import remove_user_email_inbox
+
+    _parolayi_sil(kayit)
     # Kapalı kutunun e-postaları Frappe ekranındaki posta kutusunda da listelenmez.
     with sistem_kimligi():
         remove_user_email_inbox(kayit)
+
+
+def _kapali_hesaplari_temizle(kullanici: str | None) -> None:
+    # Sistem işi: süzgeç kişisel kutulardır. Projenin ortak kutusu hiçbir zaman seçilmez.
+    suzgec = {"sp_kutu": "kisisel", "connected_user": kullanici or ("is", "set")}
+    for k in frappe.get_all(TABLO, filters=suzgec, fields=["name", "connected_user", "enable_incoming", "password"]):
+        if not (k.enable_incoming or k.password):
+            continue
+        if not kullanici and frappe.db.get_value("User", k.connected_user, "enabled"):
+            continue
+        _parolayi_sil(k.name)
+        # `_kapat` burada kullanılmaz: o yol `User` kaydını yeniden kaydeder. Şu anda kaydedilen kayıt eskimiş olurdu.
+        frappe.db.delete("User Email", {"email_account": k.name})
+
+
+def kapali_hesaplari_temizle(kullanici: str | None = None) -> None:
+    """Hesabı kapanan ya da silinen kullanıcının kendi kutusunu kapatır ve parolasını siler.
+
+    `kullanici` verilirse yalnız onun kutusuna bakılır. Hesabın kapandığını çağıran bilir.
+    Verilmezse bütün kişisel kutulara bakılır. Göç bu yolu kullanır ve önceden kalan parolaları siler.
+    Hata çağıran işi durdurmaz: temizlik geri alınır ve hata kaydı yazılır. Kalan parolayı sonraki göç siler.
+    """
+    if not frappe.db.has_column(TABLO, "sp_kutu"):
+        return
+    frappe.db.savepoint(TEMIZLIK_NOKTASI)
+    try:
+        _kapali_hesaplari_temizle(kullanici)
+    except JobTimeoutException:
+        raise
+    except Exception:  # noqa: BLE001 - kullanıcı kaydı ve göç durmamalıdır
+        # Veritabanı kilitlenip bütün işlemi geri aldıysa bu satır hata verir. O durumda çağıran da durmalıdır.
+        frappe.db.rollback(save_point=TEMIZLIK_NOKTASI)
+        frappe.log_error(title="Kapalı hesabın posta kutusu temizlenemedi")
+
+
+def kullanici_degisti(doc, method=None) -> None:
+    """`User` kaydının `on_update` ve `on_trash` kancası. Hesap kapanınca ve silinince kişisel kutuyu kapatır.
+
+    Hesap ekrandan da Frappe masaüstünden de kapansa kanca çalışır. Projenin ortak kutusu açık kalır.
+    Hesap yeniden açılırsa kullanıcı kutusunu parolasıyla yeniden bağlar.
+    """
+    if method == "on_trash" or not doc.enabled:
+        kapali_hesaplari_temizle(doc.name)
 
 
 def kaldir(b: Baglam, tur: str) -> dict:
@@ -436,11 +485,17 @@ def cek(hesap) -> None:
 def _cek(hesap) -> None:
     # Kilidi bırakan işin yazdıkları görünsün diye veritabanı yeniden okunur.
     frappe.db.commit()
-    alanlar = ["enable_incoming", "sp_hata", "email_id", "email_server", "sp_proje", "connected_user"]
+    alanlar = ["enable_incoming", "sp_hata", "email_id", "email_server", "sp_proje", "sp_kutu", "connected_user"]
     s = frappe.db.get_value(TABLO, hesap.name, alanlar, as_dict=True)
-    if not s or not s.enable_incoming or s.sp_hata:
+    if not s:
         return
     if s.connected_user and not frappe.db.get_value("User", s.connected_user, "enabled"):
+        # Hesap kanca çalışmadan kapandıysa parola burada silinir.
+        if s.sp_kutu == "kisisel":
+            kapali_hesaplari_temizle(s.connected_user)
+            frappe.db.commit()
+        return
+    if not s.enable_incoming or s.sp_hata:
         return
     klasor = frappe.db.get_value(KLASOR_TABLOSU, {"parent": hesap.name, "parenttype": TABLO}, ["name", "uidvalidity", "uidnext"], as_dict=True)
     if not klasor:

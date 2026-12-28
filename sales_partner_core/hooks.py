@@ -69,7 +69,8 @@ has_permission = {"*": "sales_partner_core.crm.proje_izni.kayit_izni_kancasi"}
 # Öteki uygulamaların liste koşulu ilk sorgudan önce parantezle sarılır.
 # Şirket posta kutusunu Frappe'nin okuma işlevi yerine `crm/posta_kutusu.py` okur. İkinci satır o işlevi bağlar.
 before_request = ["sales_partner_core.crm.proje_izni.kosullari_sar", "sales_partner_core.crm.posta_kutusu.cekmeyi_bagla"]
-# Çok projeli sitede proje kullanıcısı yalnız izinli Frappe işlevlerini çağırır. Tek projeli sitede kural çalışmaz.
+# Çok projeli sitede proje kullanıcısı yalnız izinli Frappe işlevlerini çağırır.
+# Tek projeli sitede kural yalnız müşteri desteği ve muhasebe rolünün yazan isteklerini kapatır.
 # Frappe bu kancayı çerez, API anahtarı ve belirteç doğrulamasından sonra çağırır. Liste `crm/proje_izni.py` dosyasındadır.
 auth_hooks = ["sales_partner_core.crm.proje_izni.istek_denetle"]
 # Arka plan işi de liste sorgusu çalıştırır. Koşullar işten önce sarılır.
@@ -92,6 +93,11 @@ _KOD_VE_SAHIP = {
     "before_insert": ["sales_partner_core.crm.kodlar.kod_ver", "sales_partner_core.crm.proje_izni.sahip_yaz"],
 }
 doc_events = {
+    # Hesabı kapanan ya da silinen kullanıcının şirket posta kutusu kapanır ve şifreli parolası silinir.
+    "User": {
+        "on_update": "sales_partner_core.crm.posta_kutusu.kullanici_degisti",
+        "on_trash": "sales_partner_core.crm.posta_kutusu.kullanici_degisti",
+    },
     "CRM Lead": {
         **_KOD_VE_SAHIP,
         "validate": "sales_partner_core.crm.aday_durumu.durum_alanlarini_koru",

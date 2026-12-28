@@ -13,6 +13,7 @@ export function FotografSecici({
   coklu = false,
   ana = false,
   block = false,
+  disabled = false,
   className,
   icon,
   ref,
@@ -27,6 +28,7 @@ export function FotografSecici({
   ana?: boolean;
   /** Düğme satırın tamamını kaplar. */
   block?: boolean;
+  disabled?: boolean | undefined;
   className?: string | undefined;
   icon?: ReactNode;
   ref?: Ref<HTMLButtonElement | HTMLAnchorElement>;
@@ -37,6 +39,7 @@ export function FotografSecici({
   const dugme = {
     ...kalan,
     block,
+    disabled,
     className,
     icon,
     loading: bekliyor,

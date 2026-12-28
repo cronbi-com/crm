@@ -15,6 +15,7 @@ export { oturumPortu } from './secim';
 export {
   OTURUM_SORGU_ANAHTARI,
   OturumPortuSaglayici,
+  oturumuBastanOku,
   useCikisYap,
   useGirisYap,
   useOturum,

@@ -754,6 +754,7 @@ Satış rolleri CRM tablolarını Frappe'nin kendi adreslerinden de okur ve yaza
 Proje kuralı bu adreslerde iki katmanla uygulanır. İki katman da `crm/proje_izni.py` dosyasındadır.
 
 1. İstek kuralı çok projeli sitede proje kullanıcısının çağırabildiği adresleri bir izin listesine indirir.
+   Tek projeli sitede yalnız müşteri desteği ve muhasebe rolünün yazan isteklerini kapatır.
 2. İzin kancaları her sitede liste sorgusunu ve tek kaydı projeye göre daraltır.
 
 Proje kullanıcısı şu iki kişiden biridir:
@@ -769,7 +770,24 @@ Proje kullanıcısı şu iki kişiden biridir:
 
 ##### İstek kuralı: çok projeli sitede izin listesi
 
-Kural yalnız sitede birden çok `SP Proje` kaydı varken çalışır. Tek projeli sitede hiçbir adres kapatılmaz.
+Bu bölümdeki listeler sitede birden çok `SP Proje` kaydı varken geçerlidir.
+
+Tek projeli sitede kural yalnız müşteri desteği ve muhasebe rolüne uygulanır:
+
+- Bu iki rol fırsatı yalnız okur. Hesaplarındaki `Sales Manager` rolü ise Frappe'nin genel adreslerinden yazabilir.
+- Bu yüzden iki rolün yazan istekleri kapanır. İstek 403 alır. Örnek: `PUT /api/resource/CRM Deal/<ad>`, `frappe.client.set_value`, `run_doc_method` ve toplu silme.
+- Okuma açık kalır: genel veri adreslerinin `GET` isteği, sayfalar ve `crm/proje_izni.py` dosyasındaki `OKUMA_UCLARI` listesi.
+- `run_method` girdisi taşıyan `GET` isteği ve `query` girdisi taşıyan arama kapalıdır. Bu girdiler başka bir işlev çalıştırır.
+- Profili olmayan `CRM Accountant` kullanıcısı da muhasebe sayılır.
+- Öteki rollerde tek projeli sitede hiçbir adres kapatılmaz.
+
+Muhasebe `upload_file` ucuyla CRM kaydına ve destek talebine dosya bağlayamaz. Bu yasak tek ve çok projeli sitede aynıdır.
+Kayda bağlı olmayan yükleme muhasebeye açıktır.
+
+Uygulama öneki tek başına izin vermez:
+
+- `sales_partner_core.` ve `tradehub_core.` adıyla çağrılan işlev o uygulamada tanımlanmış olmalıdır.
+- Test modüllerindeki adlar kapalıdır. Bu modüller Frappe'nin işlevlerini kendi adlarıyla içe aktarır.
 
 Kural proje kullanıcısına uygulanır. Sistem yöneticisine, `Administrator` hesabına ve misafire uygulanmaz.
 
@@ -895,13 +913,14 @@ Ekip panelinin etkilenen çağrıları şunlardır:
 - Ekip paneli dört genel Frappe işlevini çağırır: `frappe.client.get`, `frappe.client.get_count`, `frappe.desk.search.search_link` ve `frappe.desk.form.load.getdoctype`.
 - Bu dört işlev çok projeli sitede proje kullanıcısına kapalıdır. Ekip panelinin bu çağrıları o kullanıcıda 403 alır.
 - Ekip panelinin eski CRM ve satış ekibi ekranları da kapalı modülleri çağırır.
-- Tek projeli sitede ve sistem yöneticisinde bu çağrılar eskisi gibi çalışır.
+- Tek projeli sitede ve sistem yöneticisinde bu dört işlev eskisi gibi çalışır.
+- Tek projeli sitede müşteri desteği ve muhasebe, kapalı modüllerin yalnız okuyan işlevlerini çağırır. Yazan işlevler 403 alır.
 
 ##### İzin kancaları
 
 | Kanca | İş |
 |---|---|
-| `auth_hooks` | İstek kuralını uygular. Yalnız çok projeli sitede çalışır. |
+| `auth_hooks` | İstek kuralını uygular. Tek projeli sitede yalnız müşteri desteği ve muhasebe rolünde çalışır. |
 | `permission_query_conditions` | Liste sorgusuna projenin koşulunu ekler. |
 | `has_permission`, `*` anahtarı | Tek kaydın okunmasını, yazılmasını, silinmesini ve paylaşılmasını denetler. |
 | `DocShare` kaydının `validate` olayı | Kaydın proje dışına paylaşılmasını durdurur. Paylaşılan kayıt izin kancalarını aşar. |
@@ -1060,7 +1079,7 @@ Destek talebi geçici destek rolleriyle ölçüldü. Roller ölçümden sonra ge
 
 Bilinen sınırlar şunlardır:
 
-- Tek projeli sitede hiçbir adres kapatılmaz. O sitede yalnız izin kancaları çalışır.
+- Tek projeli sitede müşteri desteği ve muhasebe dışındaki rollere hiçbir adres kapatılmaz. O rollerde yalnız izin kancaları çalışır.
 - Proje kullanıcısı olmayan kullanıcı kuralın dışındadır. Örnek: yalnız pazaryeri rolü olan kullanıcı. O kullanıcı Frappe izninin verdiği her satırı görür.
 - `/files` altındaki açık dosyalar adresini bilen herkese açıktır. Bu Frappe'nin kendi davranışıdır.
 - Sarmanın komut satırı sürecindeki sınırı yukarıda yazar.
@@ -1914,6 +1933,9 @@ Dört uç vardır.
 | `POST /crm/posta-kutusu/{tur}/esitle` | Kutuyu okuma işini sıraya koyar ve 202 döner. |
 | `DELETE /crm/posta-kutusu/{tur}` | Okumayı durdurur ve parolayı siler. Uç yinelenebilir. |
 
+Kullanıcının hesabı kapanınca ya da silinince backend kişisel kutuyu kapatır ve parolasını siler. Ortak kutu açık kalır.
+Temizlik hata verirse kullanıcı kaydı durmaz ve hata kaydı yazılır. Kalan parolayı sonraki göç siler.
+
 - Backend önce kutuya giriş yapar. Giriş başarısızsa hiçbir kayıt yazmaz ve 400 döner.
 - Parola yalnız `Email Account` kaydının şifreli `Password` alanındadır. Yanıta, günlüğe ve denetim kaydına yazılmaz.
 - Bir kullanıcı 10 dakikada en çok 5 kez deneyebilir. Altıncı deneme 429 `cok-deneme` döner.
@@ -2578,6 +2600,9 @@ Koşullar:
 Sınırlar:
 
 - Kural yalnız başladığı günden sonra dolan sürelere bakar. İlk kurulumda eski kayıtlar için bildirim yazılmaz.
+- Sabah işi `gorev-gunu` kuralında da bu güne bakar. Daha önce günü geçmiş görevi atlar. Sonradan açılan görevi atlamaz.
+- Yeni bir olay bildirim yazarken de aynı güne bakılır.
+- Atlanan eski görev kaybolmaz. Kullanıcı bildirimlerini açınca hatırlatması yazılır.
 - Kural açılınca ya da gün sayısı değişince o gün yeniden başlar.
 - Kural en çok 30 gün geriye bakar.
 - Bir kural bir kişiye bir günde en çok 50 bildirim yazar. Kalanlar sonraki iş gününde yazılır.

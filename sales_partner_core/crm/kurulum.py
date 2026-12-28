@@ -413,8 +413,9 @@ def calistir() -> None:
     erpnext_randevu.eksikleri_ac()
     anlik_bildirim.anahtari_kur()
     # İş modülü bu dosyayı kullanan modülleri yükler. Bu yüzden burada yüklenir.
-    from sales_partner_core.crm import sabah_isi
+    from sales_partner_core.crm import posta_kutusu, sabah_isi
 
+    posta_kutusu.kapali_hesaplari_temizle()
     sabah_isi.kur()
 
 

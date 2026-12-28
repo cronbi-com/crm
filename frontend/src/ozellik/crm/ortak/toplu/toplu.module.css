@@ -73,6 +73,8 @@
   padding: var(--sp-bosluk-b4);
   border-radius: var(--sp-yaricap-orta);
   background: var(--sp-renk-yuzey-ikincil);
+  /* Odaklanınca yapışık üst satırın altında kalmaz. */
+  scroll-margin-block: calc(var(--sp-dokunma-alani) + 4 * var(--sp-bosluk-b2));
 }
 
 .cumleler {
@@ -142,6 +144,21 @@
   min-inline-size: 0;
 }
 
+/* Seçim kutusu, bekleme cümlesi ve hata tek gruptur. Boş canlı bölge yer tutmaz. */
+.secenekler {
+  display: grid;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.secenekler > :empty {
+  position: absolute;
+}
+
+.secenekler > button {
+  justify-self: start;
+}
+
 /* Ana düğmenin yazısı uzundur. Telefonda düğmeler alt alta durur, ana düğme üsttedir. */
 .pencereAlti {
   display: flex;
@@ -153,4 +170,8 @@
 
 .pencereAlti > button {
   flex: 1 1 10rem;
+}
+
+.sonuc > .cumleler:empty {
+  display: none;
 }

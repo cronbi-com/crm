@@ -64,6 +64,13 @@ export type IsGovdesi =
   | ({ tur: 'foto'; kart?: { kimlik: string; yuz: Yuz } } & SahaFotosu)
   /** Adayın öteki kişisi. */
   | { tur: 'kisi'; kisi: string; alanlar: Sema<'CrmYeniKayitKisisi'>['alanlar'] }
+  /** Gönderilmiş kişinin düzeltmesi. Yalnız `onceki` bilgiden farklı olan alan değişir. */
+  | {
+      tur: 'kisi-duzelt';
+      kisi: string;
+      onceki: Sema<'CrmYeniKayitKisisi'>['alanlar'];
+      alanlar: Sema<'CrmYeniKayitKisisi'>['alanlar'];
+    }
   /** Not ve randevu bundan sonra bu kişi için yazılır. */
   | { tur: 'ana-kisi'; kisi: string; ad: string; telefon?: string; eposta?: string };
 
@@ -94,6 +101,15 @@ export interface SahaIsi {
   /** Sunucunun verdiği kod. Notu geri almak için gerekir. */
   sonucKodu?: string;
   hata?: IsHatasi;
+  /** Kişi zaten kayıtlıydı ve yazılan bilginin bir bölümü değişmedi. Kullanıcı görene kadar durur. */
+  yazilmayan?: YazilmayanBilgi | undefined;
+}
+
+/** Sunucunun yazmadığı bilgi. */
+export interface YazilmayanBilgi {
+  /** Bilginin duran hâlini gösteren sayfanın kaydı. Kullanıcı o sayfayı göremiyorsa boştur. */
+  kayit: { tur: Sema<'CrmKayitTuru'>; kod: string } | null;
+  alanlar: Partial<Sema<'CrmYeniKayitKisisi'>['alanlar']>;
 }
 
 export type Adim = 'telefon' | 'kartvizit' | 'not' | 'randevu' | 'ozet';
@@ -110,6 +126,8 @@ export interface SiradakiFirma {
 /** Ekranda yarım duran kayıt. Yalnız bu cihazda saklanır. */
 export interface Taslak {
   musteri: string;
+  /** Son değişikliğin zamanı, milisaniye. Eski hâl yeni hâlin üstüne yazılmaz. Depo yazar. */
+  zaman?: number;
   adim: Adim;
   /** Kişi sunucuda kayıtlı bir müşteriyi seçti. Kartvizit adımı o zaman yoktur. */
   mevcut: boolean;
@@ -133,6 +151,8 @@ export interface Taslak {
   tekFirma?: boolean;
   /** Ayrı kaydedilecek firmalar. Bu müşteri bitince sırayla açılır. */
   sirada?: SiradakiFirma[];
+  /** Özet ekranında: sıradaki firmanın hazır bekleyen taslağı. Depo açar. */
+  sonraki?: string | undefined;
   /** Son silinen kart. "Geri alın" bunu geri getirir. */
   silinen?: { kisiler: SahaKisisi[] } | undefined;
   /** Kişi benzer kaydı gördü ve yeni kayıt istedi. */
@@ -142,11 +162,55 @@ export interface Taslak {
   randevu: { tur?: RandevuTuru; tarih?: string; saat?: string };
 }
 
+/** `kaydedildi`: ilk yanıt kayboldu, kişinin yeni mi eski mi olduğu bilinmiyor. */
+export type KisiSonucu = 'eklendi' | 'kayitliydi' | 'kaydedildi' | 'duzeltilmedi';
+
+export interface KaydedilenKisi {
+  ad: string;
+  /** Kullanıcı kişinin sayfasını göremiyorsa boştur. */
+  kod: string | null;
+  ana: boolean;
+  sonuc: KisiSonucu;
+  /** Kişi zaten kayıtlıydı. Bu bilgi ona yazılmadı. */
+  yazilmayan?: Partial<Sema<'CrmYeniKayitKisisi'>['alanlar']> | undefined;
+}
+
+/**
+ * Var olan bir kayda yazılırken yarım kalan kişi ve kartı. "Kişi ekleyin" penceresi bunu saklar.
+ * Anahtarı kaydın türü, kodu ve kartıdır.
+ */
+export interface KisiTaslagi {
+  /** Son değişikliğin zamanı, milisaniye. Eski taslak cihazdan silinir. */
+  zaman: number;
+  taslak: Taslak;
+  /** Kartın fotoğrafı sunucudadır. Yalnız kişinin yazdığı bilgi korunur. */
+  sunucuda?: boolean | undefined;
+  /**
+   * İsteğin kimliği taslakla birlikte üretilir. İki sekme aynı taslağı gönderse de tek kişi açılır.
+   * `giden` yola çıkan bilgidir. Sunucu kesin yanıt verene kadar durur, çünkü kişi kaydedilmiş olabilir.
+   */
+  istek: { kimlik: string; giden?: Sema<'CrmYeniKayitKisisi'>['alanlar'] | undefined };
+  /** Sunucunun kaydettiği kişi. Bundan sonra yalnız düzeltme ve fotoğraf gönderilir. */
+  kayitli?: KaydedilenKisi | undefined;
+  /** Kişi ilk bilgiyle kaydedildi. Sonradan yazılan düzeltme daha gitmedi. */
+  duzeltilecek?: boolean | undefined;
+  /** Sunucuya giden fotoğraflar. */
+  gidenler?: string[] | undefined;
+}
+
 export interface SahaDurumu {
+  /** Bu sekmede açık olan hızlı kayıt. */
   taslak: Taslak | null;
+  /** Öteki müşterilerin yarım kalan hızlı kayıtları. Başka sekmede açık olabilirler. */
+  oteki?: Record<string, Taslak> | undefined;
+  /** Kayıtlara yazılırken yarım kalan kişiler. */
+  kisiTaslaklari?: Record<string, KisiTaslagi> | undefined;
   musteriler: Record<string, MusteriKaydi>;
   isler: SahaIsi[];
 }
 
-/** `yok` cihazın internete, `sunucu-yok` cihazın sunucuya ulaşamadığını söyler. */
-export type SahaBaglantisi = 'var' | 'yok' | 'sunucu-yok';
+/**
+ * `yok` cihazın internete, `sunucu-yok` cihazın sunucuya ulaşamadığını söyler.
+ * `oturum-yok` sunucunun giriş istediğini söyler.
+ */
+export type SahaBaglantisi = 'var' | 'yok' | 'sunucu-yok' | 'oturum-yok';

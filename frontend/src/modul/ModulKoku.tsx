@@ -76,13 +76,13 @@ function OturumKapisi({ children }: { children: ReactNode }) {
   const { oturumKapaninca } = useModulBaglami();
   const kapali = !yukleniyor && !hata && !oturum;
   // Hızlı kayıtta yazılanlar bu cihazda bekleyebilir. Bağlantı gelince buradan gider.
-  useSahaEsitleme();
+  const sahaHazir = useSahaEsitleme();
 
   useEffect(() => {
     if (kapali) oturumKapaninca?.();
   }, [kapali, oturumKapaninca]);
 
-  if (yukleniyor) return <YukleniyorDurumu />;
+  if (yukleniyor || (oturum && !sahaHazir)) return <YukleniyorDurumu />;
   if (hata) {
     return (
       <HataDurumu

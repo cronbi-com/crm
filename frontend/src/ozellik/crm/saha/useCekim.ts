@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   fotoEkle,
@@ -15,15 +15,22 @@ import { fotografiKucult } from './fotograf';
 import { degistir, EN_COK_KISI, kartliMi, yuzuKoy } from './kartlar';
 
 /** Kart fotoğraflarını çeken, yenileyen ve silen işler. Fotoğraf önce cihaza yazılır, sonra taslağa girer. */
-export function useCekim(guncelle: (degisim: (t: Taslak) => Partial<Taslak>) => void) {
+export function useCekim(
+  guncelle: (degisim: (t: Taslak) => Partial<Taslak>) => void,
+  /** Kayıt sürerken doğrudur. O sırada fotoğraf çekilmez, silinmez ve geri alınmaz. */
+  kapaliMi: () => boolean = () => false,
+) {
   const { t } = useTranslation();
   const [bekliyor, setBekliyor] = useState(false);
+  const suren = useRef(0);
   const [hata, setHata] = useState<string | null>(null);
   const yerYok = useSahaYerYok();
 
   async function hazirla(dosya: File): Promise<string | null> {
+    if (kapaliMi()) return null;
     // Kişi yazmayı bıraktı. İmleç eski alanda kalırsa o alan karttan dolmaz.
     if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    suren.current += 1;
     setBekliyor(true);
     setHata(null);
     try {
@@ -32,7 +39,8 @@ export function useCekim(guncelle: (degisim: (t: Taslak) => Partial<Taslak>) => 
       setHata(t('saha:kart.fotografHatasi'));
       return null;
     } finally {
-      setBekliyor(false);
+      suren.current -= 1;
+      setBekliyor(suren.current > 0);
     }
   }
 
@@ -65,6 +73,7 @@ export function useCekim(guncelle: (degisim: (t: Taslak) => Partial<Taslak>) => 
 
   /** Fotoğrafı siler. Fotoğrafı kalmayan kart listeden çıkar. "Geri alın" ikisini de getirir. */
   function fotoSil(foto: string): Promise<string | null> {
+    if (kapaliMi()) return Promise.resolve(null);
     // Müşteri daha kaydedilmediyse fotoğraf gönderme sırasından da çıkar.
     for (const { kimlik, govde, durum } of sahaDurumu().isler)
       if (govde.tur === 'foto' && govde.foto === foto && durum !== 'bitti') isSil(kimlik);
@@ -93,6 +102,7 @@ export function useCekim(guncelle: (degisim: (t: Taslak) => Partial<Taslak>) => 
 
   /** Silinen fotoğrafı eski yerine koyar. Kişinin bu arada yazdığı bilgi kalır. */
   function geriAl() {
+    if (kapaliMi()) return;
     guncelle(({ silinen, kisiler }) => ({
       kisiler: (silinen?.kisiler ?? kisiler).map((eski) => {
         const simdiki = kisiler.find((k) => k.kimlik === eski.kimlik);
@@ -104,6 +114,8 @@ export function useCekim(guncelle: (degisim: (t: Taslak) => Partial<Taslak>) => 
 
   return {
     bekliyor,
+    /** Fotoğraf küçülüyor ya da yazılıyor mu? Ekran çizilmeden de doğru yanıt verir. */
+    suruyorMu: () => suren.current > 0,
     hata,
     /** Telefonda yer kalmadı. Son fotoğraf yalnız sayfa açıkken durur. */
     yerYok,

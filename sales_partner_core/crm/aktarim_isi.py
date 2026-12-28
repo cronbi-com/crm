@@ -20,6 +20,7 @@ import zlib
 import frappe
 from frappe.utils import add_to_date, cint, now_datetime
 
+from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.crm import aktarim, bildirim
 from sales_partner_core.crm.denetim import denetim_yaz
@@ -166,7 +167,7 @@ def baslat(b: Baglam, govde) -> dict:
                 "tekil_anahtar": anahtar,
                 "toplam": len(satirlar),
                 "deneme": 1,
-                "istek": json.dumps(istek, ensure_ascii=False),
+                "istek": json_kaydi(istek),
                 "veri": paket,
             }
             # İç tablo: kullanıcıların tabloda izni yoktur. Yazma izni yukarıda denetlendi.
@@ -319,7 +320,7 @@ def _yurut(kod: str, proje: str, deneme: int) -> None:
             return
         degisen = {**sayilar, "islenen": bas + len(parca), "son_adim": now_datetime()}
         if len(sorunlar) > eski_sorun:
-            degisen["sorunlar"] = json.dumps(sorunlar, ensure_ascii=False)
+            degisen["sorunlar"] = json_kaydi(sorunlar)
         # Kayıtlar ve ilerleme sayısı aynı işlemde kesinleşir.
         frappe.db.set_value(TABLO, kod, degisen)
         frappe.db.commit()

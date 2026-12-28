@@ -58,7 +58,7 @@ export function TelefonGirisi({
   // antd kutunun içine tıklanınca odağı numaraya taşır. Ülke seçimi bu tıklamayı yukarı vermez.
   const ulkeSecimi = (
     <div className={stiller.ulke} onClick={(olay) => olay.stopPropagation()}>
-      <UlkeSecici ulke={parca.ulke} sec={ulkeSec} disabled={disabled} />
+      <UlkeSecici ulke={parca.ulke} sec={ulkeSec} disabled={disabled || digerleri.readOnly} />
     </div>
   );
 

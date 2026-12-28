@@ -11,7 +11,7 @@ import re
 import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
-from sales_partner_core.bicim import kucuk
+from sales_partner_core.bicim import kucuk, json_kaydi
 from sales_partner_core.crm import liste_alanlari
 from sales_partner_core.crm.depo import Depo, tr_anahtar
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
@@ -94,7 +94,7 @@ def _ayar_oku(b: Baglam, liste: str, ham) -> str:
     ):
         raise ApiHatasi(400, "ayar-gecersiz", "Görünümün sütunlarını düzeltin.")
     ayar |= {ad: d for ad, d in (("kosul", kosul), ("sirala", sirala), ("gorunum", gorunum), ("sutunlar", sutunlar)) if d}
-    return json.dumps(ayar, ensure_ascii=False)
+    return json_kaydi(ayar)
 
 
 def _ad_oku(b: Baglam, liste: str, ham, kod: str | None = None) -> str:
