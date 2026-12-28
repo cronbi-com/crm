@@ -41,6 +41,10 @@ def kos(ad: str, komutlar: list[list[str]], klasor: Path, ortam: dict | None = N
 YALNIZ_BURADA = {("Email Queue", "before_insert", "kuyruga_girerken")}
 
 
+# İstoç ve Thoptan'da sabah işi 06.00'da çalışır. Segika'da saat 09.00'dır. Ürün sahibinin kararı, 28 Aralık 2026.
+PAZAR_SAATI = {"0 9 * * *": "0 6 * * *"}
+
+
 def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
     """CRM'in kayıt kancalarından tradehub_core'a eklenmemiş olanlar.
 
@@ -74,6 +78,7 @@ def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
             eksik.add(f"on_logout {yol.rsplit('.', 1)[-1]}")
     # Zamanlanmış iş eklenmezse otomatik kurallar o sitede hiç çalışmaz ve kimse hata görmez.
     for cron, yollar in kancalar_.get("scheduler_events", {}).get("cron", {}).items():
+        cron = PAZAR_SAATI.get(cron, cron)
         for yol in yollar:
             ad = yol.rsplit(".", 1)[-1]
             satir = rf'scheduler_events\["cron"\]\.setdefault\("{re.escape(cron)}", \[\]\)\.append\(f?"[^"]*\.{re.escape(ad)}"\)'
@@ -123,10 +128,6 @@ def main() -> int:
         return 1
 
     eksik = eksik_kancalar(KOK / "sales_partner_core" / "hooks.py", core)
-    # Zamanlanmış işi yalnız ürün sahibi açar. Aktarma sürer ama eksik iş her seferinde yazılır.
-    for satir in [e for e in eksik if e.startswith("scheduler_events ")]:
-        eksik.remove(satir)
-        print(f"DİKKAT: {satir} işi o sitelerde kurulu değil. Bu iş çalışmaz. Kurmak için ürün sahibinin onayı gerekir.")
     if eksik:
         print("Şu kancalar tradehub_core içindeki hooks.py ve kanca.py dosyalarında yok:", *eksik, sep="\n- ")
         return 1

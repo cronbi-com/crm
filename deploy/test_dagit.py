@@ -81,10 +81,10 @@ class DagitTesti(unittest.TestCase):
             kanca = core / "kanca.py"
             kanca.write_text('doc_events = {}\nscheduler_events = {"cron": {"0 9 * * *": ["a.crm.sabah_isi.sabah_isi"]}}')
             liste = core / "tradehub_core" / "hooks.py"
-            satir = 'scheduler_events["cron"].setdefault("0 9 * * *", []).append(f"{_SP}.sabah_isi")'
-            eksik = ["scheduler_events 0 9 * * * sabah_isi"]
+            satir = 'scheduler_events["cron"].setdefault("0 6 * * *", []).append(f"{_SP}.sabah_isi")'
+            eksik = ["scheduler_events 0 6 * * * sabah_isi"]
             # Satır yoksa, saat başkaysa ya da satır kapalıysa yayın durur.
-            for metin in ("", satir.replace("0 9", "0 6"), f"# {satir}", satir.replace("sabah_isi", "baska_is")):
+            for metin in ("", satir.replace("0 6", "0 9"), f"# {satir}", satir.replace("sabah_isi", "baska_is")):
                 liste.write_text(metin)
                 self.assertEqual(dagit.eksik_kancalar(kanca, core), eksik, metin)
             liste.write_text(f"x = 1\n{satir}\n")
