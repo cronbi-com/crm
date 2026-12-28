@@ -77,6 +77,12 @@ oturum_cikis:
       Ekranın erişim ve yenileme belirtecini iptal eder. Sonra bir çıkış bileti döner.
       Ekran tarayıcıyı bu biletle `/api/method/sales_partner_core.cikis.tamamla` adresine götürür.
       O adres sunucudaki tarayıcı oturumunu kapatır ve kişiyi ekranın giriş sayfasına döndürür.
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/CikisIstegi'
     responses:
       '200':
         description: Başarılı yanıt.

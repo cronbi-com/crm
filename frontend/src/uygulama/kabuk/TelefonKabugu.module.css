@@ -209,10 +209,13 @@
   background: var(--sp-renk-zemin);
 }
 
-.cikis {
+.hesap {
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b2);
+}
+
+.menuAyari {
   padding-block-start: var(--sp-bosluk-b2);
 }
 

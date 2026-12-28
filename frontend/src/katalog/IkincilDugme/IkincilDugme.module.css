@@ -8,7 +8,8 @@
 }
 
 .dugme:global(.ant-btn):not(:disabled, :global(.ant-btn-disabled)) {
-  border-color: transparent;
+  /* antd fare üstündeyken ve basılınca kenarlığı renklendirir. Bu, düğmenin çevresinde bir halka olurdu. */
+  border-color: transparent !important;
   background: var(--sp-dugme-zemin);
   color: var(--sp-renk-metin);
   box-shadow: none;

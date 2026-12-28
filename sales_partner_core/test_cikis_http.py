@@ -2,15 +2,19 @@
 
 Kabul cümlesi: Kullanıcı “Çıkış yapın” düğmesine basınca sunucudaki tarayıcı oturumu da kapanır.
 Sonraki “Giriş yapın” parola ister. Biletsiz istek kimseyi çıkarmaz.
+Dönüş yalnız sitenin kendi ekranınadır.
 Kişi yalnız kendi adını, telefonunu ve parolasını değiştirir.
 
 Testler çalışan sunucuya gider. Kullanıcıları ve OAuth istemcisini kendileri açar ve siler.
 """
 
 import secrets
+import time
+from unittest.mock import patch
 
 import frappe
 import requests
+from frappe.installer import update_site_config
 from frappe.tests.utils import FrappeTestCase
 
 from sales_partner_core import cikis
@@ -23,12 +27,37 @@ from sales_partner_core.crm.test_frappe_yollari_http import (
     gecici_kullanici,
 )
 
-EKRAN = "https://ekran.ornek.test/giris"
+KOK = "https://ekran.ornek.test"
+EKRAN = f"{KOK}/giris"
 ISTEMCI_ADI = "Çıkış testi ekranı"
+AYAR = "sp_on_yuz_adresi"
 YETKI = "/api/method/frappe.integrations.oauth2.authorize"
 BELIRTEC = "/api/method/frappe.integrations.oauth2.get_token"
 TAMAMLA = "/api/method/sales_partner_core.cikis.tamamla"
 YENI_PAROLA = "uzun-Bir-deneme-73-cumlesi"
+
+
+def ayarla(deger) -> None:
+    """Site ayarını dosyaya yazar. `None` satırı siler."""
+    update_site_config(AYAR, "None" if deger is None else deger, validate=False)
+    if deger is None:
+        frappe.local.conf.pop(AYAR, None)
+
+
+_onceki_ayar = None
+
+
+def setUpModule():
+    global _onceki_ayar
+    _onceki_ayar = frappe.get_site_config().get(AYAR)
+    ayarla(KOK)
+    # Frappe 16 çalışan sunucuda site ayarını bir dakika bellekte tutar.
+    if int(frappe.__version__.split(".")[0]) >= 16:
+        time.sleep(61)
+
+
+def tearDownModule():
+    ayarla(_onceki_ayar)
 
 
 def istemcileri_sil() -> None:
@@ -44,19 +73,24 @@ class OAuthTesti(FrappeTestCase):
         super().setUpClass()
         gecici_kayitlari_supur()
         istemcileri_sil()
-        cls.istemci = frappe.get_doc(
+        cls.istemci = cls.istemci_ac(f"{EKRAN} https://ikinci.ornek.test/giris", EKRAN)
+
+    @classmethod
+    def istemci_ac(cls, adresler: str, ana: str) -> str:
+        kayit = frappe.get_doc(
             {
                 "doctype": "OAuth Client",
                 "app_name": ISTEMCI_ADI,
                 "scopes": "all openid",
-                "redirect_uris": f"{EKRAN} https://ikinci.ornek.test/giris",
-                "default_redirect_uri": EKRAN,
+                "redirect_uris": adresler,
+                "default_redirect_uri": ana,
                 "grant_type": "Authorization Code",
                 "response_type": "Code",
                 "skip_authorization": 1,
             }
-        ).insert(ignore_permissions=True).name
+        ).insert(ignore_permissions=True)
         frappe.db.commit()
+        return kayit.name
 
     @classmethod
     def tearDownClass(cls):
@@ -100,6 +134,15 @@ class OAuthTesti(FrappeTestCase):
         frappe.db.commit()
         return {"access_token": satir.access_token, "refresh_token": satir.refresh_token}
 
+    def yenile(self, yenileme: str) -> requests.Response:
+        """Ekranın süresi dolan belirteci yenilemesi."""
+        return requests.post(
+            f"{ADRES}{BELIRTEC}",
+            data={"grant_type": "refresh_token", "refresh_token": yenileme, "client_id": self.istemci},
+            headers={"Host": frappe.local.site},
+            timeout=SURE,
+        )
+
     def uc(self, erisim: str | None, yontem: str, yol: str, govde=None) -> requests.Response:
         """Ekranın yaptığı gibi çerezsiz ve belirteçle istek gönderir."""
         basliklar = {"Host": frappe.local.site, **({"Authorization": f"Bearer {erisim}"} if erisim else {})}
@@ -130,12 +173,7 @@ class TestCikis(OAuthTesti):
 
         # Erişim ve yenileme belirteci hemen ölür.
         self.assertEqual(self.uc(b["access_token"], "GET", "oturum").status_code, 401)
-        yenile = requests.post(
-            f"{ADRES}{BELIRTEC}",
-            data={"grant_type": "refresh_token", "refresh_token": b["refresh_token"], "client_id": self.istemci},
-            headers={"Host": frappe.local.site},
-            timeout=SURE,
-        )
+        yenile = self.yenile(b["refresh_token"])
         self.assertNotIn("access_token", yenile.text)
 
         # Bilet daha kullanılmadı. Sunucu oturumu bu yüzden açıktır.
@@ -198,23 +236,84 @@ class TestCikis(OAuthTesti):
         self.assertEqual(self.tamamla(oteki.s, bilet=yeni_bilet).headers["Location"], f"{EKRAN}?cikis=tamam")
         self.assertEqual(self.girisli(oteki.s), "Guest")
 
-    def test_yalniz_kayitli_ekran_adresine_doner(self):
+    def biletler(self) -> int:
+        return len(frappe.cache.keys(frappe.cache.make_key("sp-cikis-bileti:*")))
+
+    def test_yalniz_sitenin_ekranina_doner(self):
         eposta, o, b = self.kisi()
+        yabanci = self.istemci_ac("https://kotu.ornek.test/giris", "https://kotu.ornek.test/giris")
         bilet = self.uc(b["access_token"], "POST", "oturum/cikis").json()["bilet"]
+        once = self.biletler()
         for sorgu in (
             {"donus": "https://kotu.ornek.test/giris"},
             {"donus": f"{EKRAN}/../baska"},
             {"donus": f"{EKRAN}?a=1"},
+            {"donus": f"{EKRAN}/"},
+            {"donus": KOK},
             {"donus": "//kotu.ornek.test/giris"},
             {"istemci": "olmayan"},
             {"istemci": ""},
+            # İstemcide kayıtlı olması yetmez. Adres site ayarındaki ekranın adresi olmalıdır.
+            {"donus": "https://ikinci.ornek.test/giris"},
+            {"istemci": yabanci, "donus": "https://kotu.ornek.test/giris"},
+            # Adres doğru ama istemci bu adresi tutmuyor.
+            {"istemci": yabanci},
         ):
-            yanit = self.tamamla(o.s, bilet=bilet, **sorgu)
-            self.assertEqual([yanit.status_code, yanit.headers.get("Location")], [400, None], sorgu)
-        # Reddedilen istek bileti harcamaz ve kimseyi çıkarmaz.
+            for ek in ({}, {"bilet": bilet}):
+                yanit = self.tamamla(o.s, **ek, **sorgu)
+                self.assertEqual([yanit.status_code, yanit.headers.get("Location")], [400, None], sorgu)
+        # Reddedilen istek bilet üretmez, bileti harcamaz ve kimseyi çıkarmaz.
+        self.assertEqual(self.biletler(), once)
         self.assertEqual(self.girisli(o.s), eposta)
-        ikinci = self.tamamla(o.s, bilet=bilet, donus="https://ikinci.ornek.test/giris")
-        self.assertEqual(ikinci.headers["Location"], "https://ikinci.ornek.test/giris?cikis=tamam")
+        self.assertEqual(self.tamamla(o.s, bilet=bilet).headers["Location"], f"{EKRAN}?cikis=tamam")
+
+    def test_ekran_adresi_site_ayarindan_okunur(self):
+        for ayar, beklenen in (
+            (None, None),
+            ("", None),
+            ({}, None),
+            (True, None),
+            ("javascript:x", None),
+            ({"segika": "https://oteki.ornek.test"}, None),
+            (KOK, EKRAN),
+            # Projelerin ekranı ayrıysa her birinin kendi adresi geçer.
+            ({"segika": "https://oteki.ornek.test", "istoc": f"{KOK}/"}, EKRAN),
+        ):
+            with patch.dict(frappe.local.conf, {AYAR: ayar}):
+                self.assertEqual(cikis.kayitli_ekran(self.istemci, EKRAN), beklenen, ayar)
+
+    def test_bilet_baska_istemcide_gecmez(self):
+        eposta, o, b = self.kisi()
+        # Başka biri kendi istemcisine bizim ekranın adresini yazmış olabilir.
+        yabanci = self.istemci_ac(EKRAN, EKRAN)
+        yanit = self.tamamla(o.s, istemci=yabanci)
+        adres = yanit.headers["Location"]
+        # Bilet yalnız bizim ekrana döner ve adresin sunucuya gitmeyen bölümündedir.
+        self.assertTrue(adres.startswith(f"{EKRAN}?cikis=yarim#bilet="), adres)
+        self.assertIn("cikis=yarim", self.tamamla(o.s, bilet=adres.split("#bilet=")[1]).headers["Location"])
+        bizim = self.uc(b["access_token"], "POST", "oturum/cikis").json()["bilet"]
+        self.assertIn("cikis=yarim", self.tamamla(o.s, istemci=yabanci, bilet=bizim).headers["Location"])
+        self.assertEqual(self.girisli(o.s), eposta)
+
+    def test_yenilenen_belirtecin_eskisi_de_cikista_olur(self):
+        eposta, _, ilk = self.kisi()
+        baskasi = self.kisi()[2]
+        oteki_cihaz = self.belirtec_al(eposta)
+        ikinci = self.yenile(ilk["refresh_token"]).json()
+        self.assertIn("access_token", ikinci)
+        govde = {"eski_yenilemeler": [ilk["refresh_token"], baskasi["refresh_token"], None, "olmayan"]}
+        self.assertEqual(self.uc(ikinci["access_token"], "POST", "oturum/cikis", govde).status_code, 200)
+        for olu in (ilk, ikinci):
+            self.assertNotIn("access_token", self.yenile(olu["refresh_token"]).text)
+            self.assertEqual(self.uc(olu["access_token"], "GET", "oturum").status_code, 401)
+        # Kişinin öteki cihazı ve başka kişi açık kalır.
+        for acik in (oteki_cihaz, baskasi):
+            self.assertIn("access_token", self.yenile(acik["refresh_token"]).json())
+
+    def test_bozuk_govdeyle_de_cikilir(self):
+        for govde in ([], {"eski_yenilemeler": "x"}, {"eski_yenilemeler": [{"a": 1}, ["b"]]}, None):
+            b = self.kisi()[2]
+            self.assertEqual(self.uc(b["access_token"], "POST", "oturum/cikis", govde).status_code, 200, govde)
 
     def test_oturumu_olmayan_tarayici_cikmis_sayilir(self):
         bos = requests.Session()
@@ -248,6 +347,35 @@ class TestCikis(OAuthTesti):
         frappe.db.commit()
         self.tamamla(o.s, bilet=self.uc(b["access_token"], "POST", "oturum/cikis").json()["bilet"])
         self.assertFalse(self.oku(anlik_bildirim.TABLO, cihaz.name, "name"))
+
+
+    def test_acik_oturumun_bildirim_cihazi_silinmez(self):
+        """Frappe 16 oturum tablosunda `sid` yerine özetini tutar. İki sürümde de açık oturum tanınır."""
+        from sales_partner_core.crm import anlik_bildirim
+
+        eposta, o, _ = self.kisi()
+        frappe.db.rollback()
+        sid = o.s.cookies["sid"]
+        ozet = frappe.generate_hash(length=64)
+        frappe.get_doc(
+            {
+                "doctype": anlik_bildirim.TABLO,
+                "ozet": ozet,
+                "kullanici": eposta,
+                "cihaz_adi": "Test",
+                "adres": "https://fcm.googleapis.com/test",
+                "acik_anahtar": "a",
+                "gizli": "g",
+                "oturum_ozeti": anlik_bildirim._ozet(sid),
+            }
+        ).insert(ignore_permissions=True)
+        frappe.db.commit()
+        anlik_bildirim._kapanan_oturumu_sil(sid)
+        self.assertTrue(frappe.db.exists(anlik_bildirim.TABLO, {"ozet": ozet}))
+        frappe.db.delete("Sessions", {"user": eposta})
+        frappe.db.commit()
+        anlik_bildirim._kapanan_oturumu_sil(sid)
+        self.assertFalse(frappe.db.exists(anlik_bildirim.TABLO, {"ozet": ozet}))
 
 
 class TestHesabimHttp(OAuthTesti):

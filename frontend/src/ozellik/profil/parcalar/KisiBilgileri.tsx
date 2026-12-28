@@ -59,6 +59,10 @@ export function KisiBilgileri({
           requiredMark={false}
           name="hesabim-kisi"
           initialValues={{ ad: hesap.ad, soyad: hesap.soyad, telefon: hesap.telefon }}
+          // Yeni yazılan daha kaydedilmedi. "Kaydedildi" yazısı kalmaz.
+          onValuesChange={() => {
+            if (kayit.oldu) kayit.sifirla();
+          }}
           onFinish={(alanlar) =>
             kayit.yap({
               ad: alanlar.ad,

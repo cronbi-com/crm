@@ -14,6 +14,7 @@ import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { turler } from '@/baglanti/api/mock/veri';
+import { yuvaKaydet } from '@/uygulama/yuvalar';
 import ProfilSayfasi from './index';
 import { yonlendiriciIleCiz } from './test/cizim';
 
@@ -231,6 +232,9 @@ describe('ProfilSayfasi', () => {
     await kullanici.click(screen.getByRole('button', { name: KISI_KAYDET }));
     expect(await screen.findByText('Adınız ve telefonunuz kaydedildi.')).toBeInTheDocument();
     expect(govdeler).toEqual([{ ad: 'Murat', soyad: 'Deneme', telefon: '+90 555 111 22 33' }]);
+    // Yeni yazılan daha kaydedilmedi. Eski sonuç ekranda kalmaz.
+    await kullanici.type(soyad, 'x');
+    expect(screen.queryByText('Adınız ve telefonunuz kaydedildi.')).toBeNull();
   });
 
   it('kayıt olmazsa sunucunun cümlesini yazar ve yazılanı korur', async () => {
@@ -254,6 +258,9 @@ describe('ProfilSayfasi', () => {
     const kullanici = userEvent.setup();
     ciz();
     await kullanici.click(await screen.findByRole('button', { name: 'Parolanızı değiştirin' }));
+    const bolge = document.querySelector(
+      'section[aria-labelledby]:has(form [type=password]) [aria-live]',
+    );
     await kullanici.type(screen.getByLabelText('Şu anki parolanız'), 'yanlis');
     await kullanici.type(screen.getByLabelText('Yeni parolanız'), 'kisa');
     await kullanici.click(screen.getByRole('button', { name: 'Yeni parolayı kaydedin' }));
@@ -266,11 +273,47 @@ describe('ProfilSayfasi', () => {
     await kullanici.clear(screen.getByLabelText('Şu anki parolanız'));
     await kullanici.type(screen.getByLabelText('Şu anki parolanız'), ORNEK_HESAP_PAROLASI);
     await kullanici.click(screen.getByRole('button', { name: 'Yeni parolayı kaydedin' }));
-    expect(await screen.findByText(/^Parolanız değişti/)).toBeInTheDocument();
+    const sonuc = await screen.findByText(/^Parolanız değişti/);
+    // Ekran okuyucu yalnız önceden var olan bölgedeki değişikliği okur. Bölge aynı öğe olmalıdır.
+    expect(sonuc.closest('[aria-live]')).toBe(bolge);
+    expect(screen.getByRole('button', { name: 'Parolanızı değiştirin' })).toHaveFocus();
     // Yazılan parola ekranda kalmaz.
     expect(screen.queryByLabelText('Yeni parolanız')).toBeNull();
     await kullanici.click(screen.getByRole('button', { name: 'Parolanızı değiştirin' }));
     expect(screen.getByLabelText('Yeni parolanız')).toHaveValue('');
+  });
+
+  it('paroladan vazgeçince odak formu açan düğmeye döner', async () => {
+    const kullanici = userEvent.setup();
+    ciz();
+    await kullanici.click(await screen.findByRole('button', { name: 'Parolanızı değiştirin' }));
+    await kullanici.click(screen.getByRole('button', { name: 'Vazgeçin' }));
+    expect(screen.getByRole('button', { name: 'Parolanızı değiştirin' })).toHaveFocus();
+  });
+
+  it('parola değişip öteki oturumlar kapanmazsa bunu söyler', async () => {
+    sunucu.use(
+      http.post('*/api/v1/hesabim/parola', () =>
+        HttpResponse.json({ ...HESAP, diger_oturumlar_kapandi: false }),
+      ),
+    );
+    const kullanici = userEvent.setup();
+    ciz();
+    await kullanici.click(await screen.findByRole('button', { name: 'Parolanızı değiştirin' }));
+    await kullanici.type(screen.getByLabelText('Şu anki parolanız'), 'eski-parola');
+    await kullanici.type(screen.getByLabelText('Yeni parolanız'), 'yeni-uzun-parola');
+    await kullanici.click(screen.getByRole('button', { name: 'Yeni parolayı kaydedin' }));
+    expect(await screen.findByText(/oturumlarınız kapanmadı/)).toBeInTheDocument();
+    expect(screen.queryByText(/oturumlarınız kapandı/)).toBeNull();
+    expect(screen.queryByLabelText('Yeni parolanız')).toBeNull();
+  });
+
+  it('hesap okunamasa da çıkış düğmesi görünür', async () => {
+    yuvaKaydet('cikis', () => <button type="button">Çıkış yapın</button>);
+    sunucu.use(http.get('*/api/v1/hesabim', () => HttpResponse.json({}, { status: 500 })));
+    ciz();
+    expect(await screen.findByRole('button', { name: 'Tekrar deneyin' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Çıkış yapın' })).toBeInTheDocument();
   });
 
   it('parolası olmayan hesapta parola formu yoktur', async () => {

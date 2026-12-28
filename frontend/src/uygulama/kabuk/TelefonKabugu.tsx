@@ -237,7 +237,11 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
           />
         ) : (
           <nav aria-label={t('ortak:kabuk.dahaFazlaBaslik')} className={stiller.cekmece}>
-            <HesapBaglantisi tikla={kapat} />
+            {/* Hesap ve çıkış yan yanadır. İkisi de kaydırmadan görünür. */}
+            <div className={stiller.hesap}>
+              <HesapBaglantisi tikla={kapat} />
+              <CikisDugmesi block />
+            </div>
             {rolAdi ? (
               <p className={stiller.cekmeceRolu}>
                 <span className={stiller.cekmeceRolEtiketi}>{t('ortak:kabuk.rol')}:</span> {rolAdi}
@@ -299,22 +303,20 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                 />
               </section>
             ) : null}
-            <div className={stiller.cikis}>
-              {altMenu ? (
-                <div
-                  ref={(kap) => {
-                    if (!kap || !ayardanDonuldu.current) return;
-                    ayardanDonuldu.current = false;
-                    kap.querySelector('button')?.focus();
-                  }}
-                >
-                  <IkincilDugme block onClick={() => ayariAc(true)}>
-                    {t('ortak:altMenu.acin')}
-                  </IkincilDugme>
-                </div>
-              ) : null}
-              <CikisDugmesi block />
-            </div>
+            {altMenu ? (
+              <div
+                className={stiller.menuAyari}
+                ref={(kap) => {
+                  if (!kap || !ayardanDonuldu.current) return;
+                  ayardanDonuldu.current = false;
+                  kap.querySelector('button')?.focus();
+                }}
+              >
+                <IkincilDugme block onClick={() => ayariAc(true)}>
+                  {t('ortak:altMenu.acin')}
+                </IkincilDugme>
+              </div>
+            ) : null}
           </nav>
         )}
       </Drawer>

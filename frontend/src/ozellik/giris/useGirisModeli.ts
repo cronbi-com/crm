@@ -8,6 +8,7 @@ import {
   OTURUM_SORGU_ANAHTARI,
   useCikisDurumu,
   useCikisYap,
+  useCikisYapildi,
   useGirisYap,
   useOturum,
   useOturumPortu,
@@ -23,7 +24,7 @@ import {
   guvenliDonusAdresi,
   oturumGorulduMu,
 } from '@/baglanti/oturum/donusAdresi';
-import { hataMetni, hedefAdresiSec } from './girisModeli';
+import { cikisHataMetni, hataMetni, hedefAdresiSec } from './girisModeli';
 
 /** Giriş başka bir sitenin sayfasında mı yapılıyor (Keycloak ya da Frappe)? Parola burada sorulmaz. */
 const KEYCLOAK_MODU: boolean = UZAK_KIP || import.meta.env.VITE_OTURUM_UYARLAYICI === 'keycloak';
@@ -56,7 +57,7 @@ export interface GirisModeli {
   cikisYapildi: boolean;
   cikiliyor: boolean;
   cikisHatasi: string | null;
-  /** Sunucudaki çıkışın sonucu. `yarim` ve `baska-hesap` durumunda sunucuda bir hesap açıktır. */
+  /** Sunucudaki çıkışın sonucu. `tamam` dışındaki durumlarda sunucuda bir hesap açıktır. */
   cikisDurumu: CikisDurumu | null;
   cikisTamamlaniyor: boolean;
   cikisiTamamla(): void;
@@ -94,7 +95,7 @@ export function useGirisModeli(): GirisModeli {
       (donusAdresiniOku() !== null && oturumGorulduMu()),
     keycloakDonusu: typeof arama.code === 'string' || typeof arama.error === 'string',
   }));
-  const [cikisYapildi, cikisYapildiAyarla] = useState(false);
+  const cikisYapildi = useCikisYapildi();
   const [ornek, ornekAyarla] = useState<OrnekVeri | null>(null);
 
   const hedefeGit = useCallback(() => {
@@ -145,7 +146,6 @@ export function useGirisModeli(): GirisModeli {
   }, [t]);
 
   async function gonder(bilgi: GirisBilgisi): Promise<void> {
-    cikisYapildiAyarla(false);
     try {
       await girisYap.mutateAsync(bilgi);
     } catch {
@@ -169,7 +169,6 @@ export function useGirisModeli(): GirisModeli {
       return;
     }
     girisYap.reset();
-    cikisYapildiAyarla(true);
   }
 
   function cikisiTamamla(): void {
@@ -189,10 +188,10 @@ export function useGirisModeli(): GirisModeli {
     rolAdi: oturum ? rolAdi(oturum.aktifRol, t) : '',
     gonderiliyor: girisYap.isPending,
     hataMetni: hataMetni(girisYap.error ?? oturumHatasi, t),
-    oturumKapandi: baslangic.oturumKapandi && !oturum && !cikisDurumu,
-    cikisYapildi,
+    oturumKapandi: baslangic.oturumKapandi && !oturum && !cikisDurumu && !cikisYapildi,
+    cikisYapildi: cikisYapildi && !cikisDurumu,
     cikiliyor: cikis.isPending,
-    cikisHatasi: cikis.error ? t('giris:acikOturum.cikisHatasi') : null,
+    cikisHatasi: cikisHataMetni(cikis.error, t),
     cikisDurumu,
     cikisTamamlaniyor,
     cikisiTamamla,

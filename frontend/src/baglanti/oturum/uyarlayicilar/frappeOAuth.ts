@@ -4,6 +4,7 @@ import {
   BelirtecAgHatasi,
   belirteciIptalEt,
   belirteciSil,
+  yenilemeZinciri,
   koduTakasEt,
 } from '../../frappe/belirtec';
 import { profil } from '../../frappe/istemci';
@@ -50,6 +51,9 @@ const baglantiYok = () =>
     OTURUM_HATA_KODLARI.baglantiYok,
     'Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edin.',
   );
+
+const sonucBelirsiz = () =>
+  hata(OTURUM_HATA_KODLARI.sonucBelirsiz, 'Sunucudan yanıt gelmedi. Çıkış bitmemiş olabilir.');
 
 function bekleyeniAl(): Bekleyen | null {
   const ham = window.sessionStorage.getItem(ISTEK_ANAHTARI);
@@ -107,6 +111,8 @@ export function frappeOAuthUyarlayicisi(
   let bilet: string | null = null;
   /** Sayfa çıkış adresine gidiyor. O sırada giriş ekranı çizilmez. */
   let ayriliyor = false;
+  /** Çıkış isteği sürüyor. O sırada gelen oturum yanıtı çıkışın izini silmez. */
+  let cikiliyor = false;
   let cikisDurumu: CikisDurumu | null = null;
   const kanal =
     sunucudanCik && typeof BroadcastChannel !== 'undefined'
@@ -146,7 +152,8 @@ export function frappeOAuthUyarlayicisi(
     }
     if (sonuc === 'baska-hesap') cikisDurumu = sonuc;
     bilet = new URLSearchParams(simdi.hash.slice(1)).get('bilet');
-    if (cikisIzi.onayiAl() && bilet) sunucuyaGit();
+    // Onay yalnız yarım çıkış içindir. Araya başka bir hesap girdiyse kişiye yeniden sorulur.
+    if (cikisIzi.onayiAl() && bilet && sonuc === 'yarim') sunucuyaGit();
   }
 
   if (sunucudanCik) cikisDonusunuOku();
@@ -159,25 +166,46 @@ export function frappeOAuthUyarlayicisi(
 
   /** Belirteçleri iptal ettirir ve bileti alır. Sunucuya ulaşılamazsa hiçbir şey silinmez. */
   async function sunucudaBaslat(): Promise<void> {
+    // Tarayıcı internetin olmadığını biliyorsa istek hiç gitmez. Hesabın açık kaldığı kesindir.
+    if (!navigator.onLine) throw baglantiYok();
+    // İz istekten önce yazılır. Yanıt yolda kaybolursa çıkışın yarım kaldığı yine bilinir.
+    cikisIzi.sil();
+    cikisIzi.koy();
     let yanit: Response;
     try {
       yanit = await salesPartnerGetirici(
         new Request(`${window.location.origin}${API_KOKU}/oturum/cikis`, {
           method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eski_yenilemeler: yenilemeZinciri() }),
           signal: AbortSignal.timeout(CIKIS_SURESI_MS),
         }),
       );
     } catch (h) {
       // Belirteç önceden ölmüşse sunucu oturumu yine açık olabilir. Çıkış o oturum için sürer.
-      if (!(h instanceof ApiHatasi && h.durum === 401)) throw baglantiYok();
+      if (h instanceof ApiHatasi && h.kod === 'baglanti-yok') {
+        cikisIzi.sil();
+        throw baglantiYok();
+      }
+      if (!(h instanceof ApiHatasi && h.durum === 401)) throw sonucBelirsiz();
       yanit = new Response(null, { status: 401 });
     }
     // Sunucu daha eski olabilir. O zaman yalnız belirteç iptal edilir ve ekran bunu olduğu gibi yazar.
-    if (yanit.status === 404) return belirteciIptalEt();
+    if (yanit.status === 404) {
+      cikisIzi.sil();
+      await belirteciIptalEt();
+      cikisDurumu = 'sunucuda-acik';
+      return;
+    }
+    if (yanit.status === 504) throw sonucBelirsiz();
     if (yanit.status !== 401) {
       const govde: unknown = await yanit.json().catch(() => null);
       const gelen = (govde as { bilet?: unknown } | null)?.bilet;
-      if (!yanit.ok || typeof gelen !== 'string') throw sunucuHatasi(yanit.status);
+      if (!yanit.ok || typeof gelen !== 'string') {
+        // Sunucu bozulmadan önce belirteci kapatmış olabilir. İz kalır, sıradaki başarılı okuma onu siler.
+        if (yanit.status < 500) cikisIzi.sil();
+        throw sunucuHatasi(yanit.status);
+      }
       bilet = gelen;
     }
     belirteciSil();
@@ -230,7 +258,7 @@ export function frappeOAuthUyarlayicisi(
       if (!oturum) {
         await belirteciIptalEt();
         // Sunucuda izni olmayan bir hesap açık. Kişi ondan çıkamazsa kendi hesabıyla da giremez.
-        if (sunucudanCik) cikisDurumu = 'baska-hesap';
+        if (sunucudanCik) cikisDurumu = 'izinsiz-hesap';
         donusHatasi = hata(
           GIRIS_HATA_KODLARI.hesapYok,
           'Bu hesabın CRM izni yok. Yöneticinize yazın.',
@@ -240,7 +268,7 @@ export function frappeOAuthUyarlayicisi(
       }
       oturumGorulduIsaretle();
       kisi = oturum.kullanici.eposta;
-      cikisIzi.sil();
+      if (!cikiliyor) cikisIzi.sil();
       cikisDurumu = null;
       return oturum;
     },
@@ -277,8 +305,14 @@ export function frappeOAuthUyarlayicisi(
 
     async cikisYap() {
       donusHatasi = null;
-      if (sunucudanCik) await sunucudaBaslat();
-      else await belirteciIptalEt();
+      cikisDurumu = null;
+      cikiliyor = true;
+      try {
+        if (sunucudanCik) await sunucudaBaslat();
+        else await belirteciIptalEt();
+      } finally {
+        cikiliyor = false;
+      }
       oturumuYayinla(null);
       kanal?.postMessage(kisi);
       kisi = null;
@@ -294,8 +328,8 @@ export function frappeOAuthUyarlayicisi(
     cikisDurumu: () => cikisDurumu ?? (sunucudanCik && cikisIzi.varMi() ? 'yarim' : null),
 
     cikisiTamamla() {
-      // Bilet yoksa sunucu önce yeni bilet verir. Onay saklanır, kişi ikinci kez basmaz.
-      if (!bilet) cikisIzi.onayla();
+      // Bilet yoksa ya da süresi dolduysa sunucu yeni bilet verir. Onay saklanır, kişi ikinci kez basmaz.
+      cikisIzi.onayla();
       sunucuyaGit();
     },
 

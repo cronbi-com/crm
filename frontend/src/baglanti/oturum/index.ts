@@ -26,6 +26,7 @@ export {
   oturumuBastanOku,
   useCikisDurumu,
   useCikisYap,
+  useCikisYapildi,
   useGirisYap,
   useOturum,
   useOturumPortu,

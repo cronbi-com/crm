@@ -145,7 +145,7 @@ def oturum_getir() -> Response:
 
 
 def cikis_baslat() -> Response:
-    return json_yaniti(cikis.baslat())
+    return json_yaniti(cikis.baslat(govde_oku()))
 
 
 def hesabim_getir() -> Response:
@@ -159,8 +159,9 @@ def hesabim_guncelle() -> Response:
 
 
 def parola_degistir() -> Response:
-    hesabim.parola_degistir(crm_baglami(), govde_oku())
-    return hesabim_getir()
+    b = crm_baglami()
+    kapandi = hesabim.parola_degistir(b, govde_oku())
+    return json_yaniti({**hesabim.hesap(b, proje_adi(b.proje)), "diger_oturumlar_kapandi": kapandi})
 
 
 def diger_oturumlari_kapat() -> Response:

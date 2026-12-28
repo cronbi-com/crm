@@ -2,7 +2,8 @@ import { Navigate, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCihazEsitleme } from '@/baglanti/anlikBildirim';
-import { useOturum } from '@/baglanti/oturum';
+import { OturumHatasi, useOturum } from '@/baglanti/oturum';
+import { GIRIS_HATA_KODLARI } from '@/baglanti/oturum/girisHatalari';
 import { useSahaEsitleme } from '@/baglanti/saha';
 import {
   hakedisEkraniKapaliMi,
@@ -30,6 +31,7 @@ const SORUN_YOLU = adresBul('hata-500')?.yol ?? '/sorun';
  * Oturum koruması. Oturum yoksa giriş sayfasına yönlendirir.
  * Oturum okunamazsa (ağ ya da sunucu hatası) sorun sayfasına gider.
  * Sorun sayfası "Yeniden deneyin" ile aynı adrese döner.
+ * Hesabın izni yoksa giriş sayfasına gider. Orada başka hesapla girebilir.
  * Hakediş ortağı kaydı olmayan satışçıda kazanç ekranı yoktur. O adresler aday listesini açar.
  * Hakediş ekranı müşteri desteğine kapalıdır. O adresler izin ekranını açar.
  * Başka rol denetimi yapılmaz. Sunucu her role yalnız kendi verisini verir.
@@ -45,6 +47,10 @@ function OturumKorumasi({ children }: { children: ReactNode }) {
   // Yoksa dönüş adresi kendi içine eklenir ve döngü olur.
   if (yukleniyor || (hata && yol === SORUN_YOLU)) {
     return <KabukIskeleti />;
+  }
+  // Sunucu çalışıyor ama açık hesabın izni yok. Nedenini ve çıkış yolunu giriş sayfası anlatır.
+  if (hata instanceof OturumHatasi && hata.kod === GIRIS_HATA_KODLARI.hesapYok) {
+    return <Navigate to={GIRIS_YOLU} replace />;
   }
   if (hata) {
     return <Navigate to={SORUN_YOLU} search={{ donus: adres }} replace />;

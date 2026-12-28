@@ -1,7 +1,15 @@
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OturumHatasi, type Oturum, type OturumPortu } from '@/baglanti/oturum';
+import {
+  OTURUM_SORGU_ANAHTARI,
+  OturumHatasi,
+  useOturum,
+  type CikisDurumu,
+  type Oturum,
+  type OturumPortu,
+} from '@/baglanti/oturum';
 import { GIRIS_HATA_KODLARI } from '@/baglanti/oturum/girisHatalari';
 import { kisiTaslagiYaz, sahaSil, yeniTaslak } from '@/baglanti/saha';
 import { sahaAc, sahaKapat } from '@/baglanti/saha/depo';
@@ -129,7 +137,10 @@ describe('açık oturumda çıkış', () => {
       screen.getByText('Yarım kalan 1 kaydınız var. Çıkış yaparsanız silinir.'),
     ).toBeInTheDocument();
     expect(p.cikisYap).not.toHaveBeenCalled();
+    // Basılan düğme ekrandan kalktı. Odak kaybolmaz, soruya geçer ve vazgeçince geri döner.
+    expect(screen.getByRole('button', { name: 'Çıkış yapmayın' })).toHaveFocus();
     await k.click(screen.getByRole('button', { name: 'Çıkış yapmayın' }));
+    expect(screen.getByRole('button', { name: 'Çıkış yapın' })).toHaveFocus();
     expect(JSON.stringify({ ...window.localStorage })).toContain('Deniz');
     await k.click(screen.getByRole('button', { name: 'Çıkış yapın' }));
     await k.click(screen.getByRole('button', { name: 'Silin ve çıkış yapın' }));
@@ -149,7 +160,7 @@ describe('CikisDugmesi', () => {
 });
 
 describe('sunucudaki çıkışın sonucu', () => {
-  const portlu = (durum: 'tamam' | 'yarim' | 'baska-hesap') => ({
+  const portlu = (durum: CikisDurumu) => ({
     ...port(null),
     cikisDurumu: () => durum,
     cikisiTamamla: vi.fn(),
@@ -170,11 +181,71 @@ describe('sunucudaki çıkışın sonucu', () => {
     giristeCiz(<GirisSayfasi adresKimligi="giris" />, { port: p });
     expect(await screen.findByText(baslik)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Giriş yapın' })).toBeNull();
-    expect(screen.queryByText('Çıkış yaptınız')).toBeNull();
+    // Başka hesap açık olsa da kişinin kendi hesabı kapanmıştır. Bu ayrıca söylenir.
+    expect(screen.queryAllByText('Çıkış yaptınız')).toHaveLength(durum === 'baska-hesap' ? 1 : 0);
     expect(screen.getByRole('button', { name: girin })).toBeInTheDocument();
     expect(p.girisYap).not.toHaveBeenCalled();
     await kullanici.click(screen.getByRole('button', { name: cikin }));
     expect(p.cikisiTamamla).toHaveBeenCalledOnce();
+  });
+
+  it('izni olmayan hesapta tek uyarı çıkar ve çıkış yolunu anlatır', async () => {
+    const kullanici = userEvent.setup();
+    const p = {
+      ...portlu('izinsiz-hesap'),
+      mevcutOturum: () =>
+        Promise.reject(new OturumHatasi(GIRIS_HATA_KODLARI.hesapYok, 'izin yok', 403)),
+    };
+    const { container } = giristeCiz(<GirisSayfasi adresKimligi="giris" />, { port: p });
+    expect(await screen.findByText('Bu hesabın izni yok')).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-tur="uyari"]')).toHaveLength(1);
+    expect(screen.queryByText(/başka bir hesap açık/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Giriş yapın' })).toBeNull();
+    await kullanici.click(screen.getByRole('button', { name: 'Bu hesaptan çıkın' }));
+    expect(p.cikisiTamamla).toHaveBeenCalledOnce();
+  });
+
+  it('sunucu oturumu kapanmadıysa parola sorulacağını söylemez', async () => {
+    giristeCiz(<GirisSayfasi adresKimligi="giris" />, { port: portlu('sunucuda-acik') });
+    expect(await screen.findByText('Bu ekrandan çıktınız')).toBeInTheDocument();
+    expect(screen.getByText(/Sunucudaki oturumunuz hâlâ açık/)).toBeInTheDocument();
+    expect(screen.queryByText(/parolanız sorulur/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Giriş yapın' })).toBeInTheDocument();
+  });
+
+  it('menüden çıkan kişi de giriş sayfasında sonucu görür', async () => {
+    const kullanici = userEvent.setup();
+    let acik: Oturum | null = ayse;
+    const p: OturumPortu = {
+      ...port(ayse),
+      mevcutOturum: () => Promise.resolve(acik),
+      cikisYap: () => {
+        acik = null;
+        return Promise.resolve();
+      },
+    };
+    function Ekran() {
+      const { oturum } = useOturum();
+      return oturum ? <CikisDugmesi /> : <GirisSayfasi adresKimligi="giris" />;
+    }
+    // Oturum baştan bilinir. Yoksa basılan düğme, oturum gelirken değişen ekranda kalabilir.
+    const istemci = new QueryClient();
+    istemci.setQueryData(OTURUM_SORGU_ANAHTARI, ayse);
+    giristeCiz(<Ekran />, { port: p, istemci });
+    await kullanici.click(await screen.findByRole('button', { name: 'Çıkış yapın' }));
+    expect(await screen.findByText('Çıkış yaptınız')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['oturum-sunucu-hatasi', /Sistemde bir sorun var/, /İnternet/],
+    ['oturum-sonuc-belirsiz', /Hesabınız açık kalmış olabilir/, /hâlâ açık/],
+  ])('%s: çıkışın neden olmadığını doğru anlatır', async (kod, var_, yok) => {
+    const kullanici = userEvent.setup();
+    const p = { ...port(ayse), cikisYap: vi.fn(() => Promise.reject(new OturumHatasi(kod, 'x'))) };
+    giristeCiz(<CikisDugmesi />, { port: p });
+    await kullanici.click(await screen.findByRole('button', { name: 'Çıkış yapın' }));
+    expect(await screen.findByText(var_)).toBeInTheDocument();
+    expect(screen.queryByText(yok)).toBeNull();
   });
 
   it('çıkış olmazsa hesabın açık kaldığını söyler', async () => {

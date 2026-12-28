@@ -851,6 +851,10 @@ components:
       $ref: ./schemas/hesabim.yaml#/HesabimGuncelleme
     ParolaDegistirme:
       $ref: ./schemas/hesabim.yaml#/ParolaDegistirme
+    ParolaSonucu:
+      $ref: ./schemas/hesabim.yaml#/ParolaSonucu
+    CikisIstegi:
+      $ref: ./schemas/hesabim.yaml#/CikisIstegi
     CikisBileti:
       $ref: ./schemas/hesabim.yaml#/CikisBileti
     YardimKisiRolu:

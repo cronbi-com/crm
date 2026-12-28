@@ -79,7 +79,7 @@ def guncelle(b: Baglam, govde) -> None:
     if not ad:
         raise ApiHatasi(400, "ad-gerekli", "Adınızı yazın.")
     telefon = _telefon(govde.get("telefon"))
-    kayit = frappe.get_doc("User", b.kullanici)
+    kayit = frappe.db.get_value("User", b.kullanici, ["first_name", "middle_name", "last_name", "mobile_no"], as_dict=True)
     # Orta ad ekranda adla birlikte durur. Kaydedince ad alanına geçer.
     yeni = {"first_name": ad, "middle_name": "", "last_name": soyad, "mobile_no": telefon or None}
     degisen = [alan for alan, deger in yeni.items() if cstr(kayit.get(alan)) != cstr(deger)]
@@ -87,14 +87,43 @@ def guncelle(b: Baglam, govde) -> None:
         return
     if telefon and frappe.db.exists("User", {"mobile_no": telefon, "name": ("!=", b.kullanici)}):
         raise _telefon_dolu()
-    kayit.update(yeni)
     try:
-        # Kişinin kendi kaydıdır. Alan listesi yukarıdadır.
-        kayit.save(ignore_permissions=True)
+        _yaz(b.kullanici, {**yeni, "full_name": " ".join(p for p in (ad, soyad) if p)})
     except (frappe.UniqueValidationError, frappe.DuplicateEntryError):
         frappe.clear_messages()
         raise _telefon_dolu() from None
+    except frappe.TimestampMismatchError:
+        frappe.clear_messages()
+        raise ApiHatasi(409, "kayit-degisti", "Bilgileriniz başka bir yerde değişti. Sayfayı yenileyin. Sonra yeniden deneyin.") from None
+    except frappe.ValidationError:
+        # Frappe'nin iletisi iç bilgi taşıyabilir. Kişiye yalnız ne yapacağı yazılır.
+        frappe.clear_messages()
+        raise ApiHatasi(400, "bilgi-gecersiz", "Bilgileriniz kaydedilemedi. Adınızı ve telefonunuzu kontrol edin.") from None
     denetim_yaz(b, "hesap-guncelle", "User", b.kullanici, "Kendi ad ve telefon bilgisini değiştirdi.", degisen)
+
+
+def _yaz(kullanici: str, alanlar: dict) -> None:
+    """Yalnız bu alanları yazar.
+
+    Kaydın tamamı kaydedilmez. ERPNext o sırada çalışan kaydı olmayan kişinin “Employee” rolünü siler.
+    Rol profili olan kişinin rolleri de baştan yazılır. Kişi adını düzeltince rolleri değişmemelidir.
+    """
+    try:
+        frappe.db.set_value("User", kullanici, alanlar)
+    except Exception as hata:
+        # Telefon alanı veritabanında tekildir. İki kişi aynı anda aynı numarayı yazabilir.
+        if frappe.db.is_unique_key_violation(hata) or frappe.db.is_duplicate_entry(hata):
+            raise frappe.DuplicateEntryError from None
+        raise
+    frappe.clear_cache(user=kullanici)
+    frappe.cache.delete_key("users_for_mentions")
+    # Kişinin rehberdeki kaydı da yeni adı ve telefonu taşır. Frappe bu işi kendi kaydında da böyle yapar.
+    frappe.enqueue(
+        "frappe.core.doctype.user.user.create_contact",
+        user=frappe.get_doc("User", kullanici),
+        ignore_mandatory=True,
+        enqueue_after_commit=True,
+    )
 
 
 def _telefon_dolu() -> ApiHatasi:
@@ -112,8 +141,15 @@ def _cok_deneme() -> ApiHatasi:
 def _mevcut_parolayi_denetle(kullanici: str, password_old: str) -> None:
     """Deneme sayısı iki yerde sınırlıdır: bu ekranın sayacı ve Frappe'nin giriş kilidi."""
     sayac = sayac_adi(kullanici)
-    frappe.cache.set(sayac, 0, ex=DENEME_SURESI, nx=True)
-    if frappe.cache.incrby(sayac, 1) > DENEME_SINIRI:
+    # Üç adım birlikte çalışır. Süre arada dolarsa sayaç süresiz kalmaz.
+    adim = frappe.cache.pipeline(transaction=True)
+    adim.set(sayac, 0, ex=DENEME_SURESI, nx=True)
+    adim.incrby(sayac, 1)
+    adim.ttl(sayac)
+    _, deneme, kalan = adim.execute()
+    if kalan < 0:
+        frappe.cache.expire(sayac, DENEME_SURESI)
+    if deneme > DENEME_SINIRI:
         raise _cok_deneme()
     try:
         kilit = get_login_attempt_tracker(kullanici)
@@ -128,16 +164,23 @@ def _mevcut_parolayi_denetle(kullanici: str, password_old: str) -> None:
         add_authentication_log("Incorrect password", kullanici, status="Failed")
         frappe.db.commit()
         raise ApiHatasi(400, "parola-yanlis", "Şu anki parolanız yanlış. Kontrol edip yeniden yazın.") from None
+    # Parola doğru. Yeni parola uygun olmasa da bu bir tahmin değildir, sayaç hemen silinir.
+    frappe.cache.delete(sayac)
     kilit.add_success_attempt()
 
 
-def parola_degistir(b: Baglam, govde) -> None:
-    """Şu anki parolayı sorar, yenisini yazar ve öteki cihazlardaki oturumları kapatır."""
+def parola_degistir(b: Baglam, govde) -> bool:
+    """Şu anki parolayı sorar, yenisini yazar ve öteki cihazlardaki oturumları kapatır.
+
+    Parola değişip oturumlar kapanmazsa `False` döner. Kişi oturumları “Diğer cihazlardan çıkın” düğmesiyle kapatır.
+    """
     # Frappe hata kaydına istek girdisini ve değişkenleri yazabilir. Girdi silinir, değişken adları da gizlenen adlardır.
     for alan in ("mevcut", "yeni"):
         frappe.local.form_dict.pop(alan, None)
     try:
         _parola_degistir(b, govde)
+        # Parola burada kesinleşir. Sonraki adımın hatası yeni parolayı geri almaz.
+        frappe.db.commit()
     except ApiHatasi:
         raise
     except Exception as hata:
@@ -145,6 +188,15 @@ def parola_degistir(b: Baglam, govde) -> None:
         # Hatanın metni parolayı taşıyabilir. Yalnız türü yazılır.
         frappe.logger("sales_partner_core").error(f"Parola değiştirilemedi: {type(hata).__name__}")
         raise ApiHatasi(500, "sunucu-hatasi", "Parola değiştirilemedi. Biraz sonra yeniden deneyin.") from None
+    try:
+        digerlerini_kapat(b.kullanici)
+        frappe.db.commit()
+    except Exception as hata:
+        frappe.db.rollback()
+        frappe.clear_messages()
+        frappe.logger("sales_partner_core").error(f"Parola değişti ama öteki oturumlar kapanmadı: {type(hata).__name__}")
+        return False
+    return True
 
 
 def _parola_degistir(b: Baglam, govde) -> None:
@@ -168,8 +220,6 @@ def _parola_degistir(b: Baglam, govde) -> None:
     update_password(b.kullanici, password_new)
     frappe.db.set_value("User", b.kullanici, {"last_password_reset_date": today(), "reset_password_key": ""})
     denetim_yaz(b, "parola-degistir", "User", b.kullanici, "Kendi parolasını değiştirdi.")
-    digerlerini_kapat(b.kullanici)
-    frappe.cache.delete(sayac_adi(b.kullanici))
 
 
 def digerlerini_kapat(kullanici: str) -> None:

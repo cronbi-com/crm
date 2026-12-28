@@ -670,7 +670,7 @@ export interface paths {
     put?: never;
     /**
      * Kişinin parolasını değiştirir.
-     * @description Şu anki parola sorulur. Parola değişince kişinin öteki cihazlardaki oturumları kapanır.
+     * @description Şu anki parola sorulur. Parola değişince kişinin öteki cihazlardaki oturumları kapanır. Kapanmazsa yanıt bunu bildirir.
      */
     post: operations['hesabimParolaDegistir'];
     delete?: never;
@@ -5960,6 +5960,16 @@ export interface components {
       mevcut: string;
       /** @description Yeni parola. */
       yeni: string;
+    };
+    /** @description Kişinin hesabı ve öteki oturumların sonucu. */
+    ParolaSonucu: components['schemas']['Hesabim'] & {
+      /** @description Yanlışsa parola değişti ama öteki oturumlar açık kaldı. */
+      diger_oturumlar_kapandi?: boolean;
+    };
+    /** @description Ekranın çıkışta bildirdiği belirteçler. */
+    CikisIstegi: {
+      /** @description Ekranın yenileyip geride bıraktığı yenileme belirteçleri. Sunucu yalnız aynı kişinin aynı istemcideki belirteçlerini kapatır. */
+      eski_yenilemeler?: string[];
     };
     /** @description Sunucudaki tarayıcı oturumunu kapatmak için verilen tek kullanımlık bilet. */
     CikisBileti: {
@@ -12479,7 +12489,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Hesabim'];
+          'application/json': components['schemas']['ParolaSonucu'];
         };
       };
       400: components['responses']['GecersizIstek'];
@@ -12519,7 +12529,11 @@ export interface operations {
       path?: never;
       cookie?: never;
     };
-    requestBody?: never;
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['CikisIstegi'];
+      };
+    };
     responses: {
       /** @description Başarılı yanıt. */
       200: {

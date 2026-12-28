@@ -6,6 +6,7 @@ import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { odaktaGetir } from '@/tasarim/odak/kaydirmaPayi';
 import { adresBul } from '@/uygulama/adresler';
 import stiller from './GirisSayfasi.module.css';
+import { cikisHataMetni } from './girisModeli';
 import { CikisEylemi } from './parcalar/CikisEylemi';
 
 /**
@@ -37,7 +38,7 @@ export function CikisDugmesi({ block = false }: { block?: boolean }) {
       {/* Uyarı düğmenin üstündedir. Menünün ve sayfanın altındaki düğmede uyarı ekrandan taşmaz. */}
       {cikis.isError ? (
         <div ref={uyari} className={stiller.cikisUyarisi}>
-          <UyariKutusu>{t('giris:acikOturum.cikisHatasi')}</UyariKutusu>
+          <UyariKutusu>{cikisHataMetni(cikis.error, t)}</UyariKutusu>
         </div>
       ) : null}
       <CikisEylemi block={block} cikiliyor={cikis.isPending} cikisYap={() => void cikisYap()} />

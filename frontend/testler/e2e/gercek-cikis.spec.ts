@@ -5,6 +5,7 @@
  * derlenmiş ekran ister. Ekran ile sunucu ayrı sitede olmalıdır (örneğin 127.0.0.1 ve localhost).
  * Yoksa çerez kuralı denenmiş olmaz. Kurulum `docs/SUNUCU.md` dosyasındaki "Çıkış" bölümündedir.
  */
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 const EKRAN = process.env.SP_GERCEK_EKRAN ?? '';
@@ -12,6 +13,7 @@ const SUNUCU = process.env.SP_GERCEK_SUNUCU ?? '';
 const PAROLA = process.env.SP_GERCEK_PAROLA ?? '';
 const KISI = process.env.SP_GERCEK_KISI ?? '';
 const BASKA_KISI = process.env.SP_GERCEK_BASKA_KISI ?? '';
+const IZINSIZ_KISI = process.env.SP_GERCEK_IZINSIZ_KISI ?? '';
 
 test.skip(!EKRAN || !SUNUCU || !PAROLA || !KISI, 'Gerçek sunucu bilgisi verilmedi.');
 // Aynı kişinin oturumlarını kapatan testler birbirini bozmasın.
@@ -39,6 +41,31 @@ async function gir(page: Page, kisi = KISI) {
   await expect(cikis(page)).toBeVisible(bekle);
 }
 
+type AxeSayfasi = ConstructorParameters<typeof AxeBuilder>[0]['page'];
+
+/** Giriş ekranının bu durumu erişilebilir mi? Yazı iki kat büyüyünce ve 320 pikselde de taşmamalı. */
+async function ekraniDenetle(page: Page) {
+  const { violations } = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  const once = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const oran of ['100%', '200%']) {
+    await page.evaluate((o) => {
+      document.documentElement.style.fontSize = o;
+    }, oran);
+    const tasma = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(tasma, oran).toBeLessThanOrEqual(0);
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty('font-size');
+  });
+  if (once) await page.setViewportSize(once);
+}
+
 /** Tarayıcının sunucudaki oturumu kimin? Kapalıysa `null`. */
 async function sunucudakiKisi(page: Page): Promise<string | null> {
   const yanit = await page
@@ -55,6 +82,7 @@ test('çıkıştan sonra "Giriş yapın" parola sorar', async ({ page }) => {
   await expect(page.getByText('Çıkış yaptınız')).toBeVisible(bekle);
   expect(page.url()).toBe(`${EKRAN}/giris`);
   expect(await sunucudakiKisi(page)).toBeNull();
+  await ekraniDenetle(page);
 
   await page.getByRole('button', { name: 'Giriş yapın' }).click();
   await page.waitForURL(`${SUNUCU}/login**`);
@@ -96,6 +124,7 @@ test('çıkış yarıda kalırsa ekran bunu söyler ve tamamlatır', async ({ pa
   await expect(page.getByText('Çıkış tamamlanmadı')).toBeVisible(bekle);
   await expect(page.getByRole('button', { name: 'Giriş yapın' })).toHaveCount(0);
   expect(await sunucudakiKisi(page)).toBe(KISI);
+  await ekraniDenetle(page);
   await page.getByRole('button', { name: 'Çıkışı tamamlayın' }).click();
   await expect(page.getByText('Çıkış yaptınız')).toBeVisible(bekle);
   expect(await sunucudakiKisi(page)).toBeNull();
@@ -114,11 +143,59 @@ test('tarayıcıda başka hesap açıksa kişi onunla sessizce içeri girmez', a
   await cikis(page).click();
   await expect(page.getByText('Tarayıcıda başka bir hesap açık')).toBeVisible(bekle);
   await expect(page.getByRole('button', { name: 'Giriş yapın' })).toHaveCount(0);
+  // Kişi kendi hesabının kapandığını da bilir.
+  await expect(page.getByText('Çıkış yaptınız')).toBeVisible();
   expect(page.url()).toBe(`${EKRAN}/giris`);
   expect(await sunucudakiKisi(page)).toBe(BASKA_KISI);
+  await ekraniDenetle(page);
   await page.getByRole('button', { name: 'O hesaptan çıkın' }).click();
+  await expect(page.getByText('Tarayıcıda başka bir hesap açık')).toHaveCount(0, bekle);
   await expect(page.getByText('Çıkış yaptınız')).toBeVisible(bekle);
   expect(await sunucudakiKisi(page)).toBeNull();
+});
+
+test('izni olmayan hesap nedenini görür ve o hesaptan çıkar', async ({ page }) => {
+  test.skip(!IZINSIZ_KISI, 'İzni olmayan kişi verilmedi.');
+  await page.goto(`${EKRAN}/giris`);
+  await page.getByRole('button', { name: 'Giriş yapın' }).click();
+  await parolaYaz(page, IZINSIZ_KISI);
+  await expect(page.getByText('Bu hesabın izni yok')).toBeVisible(bekle);
+  expect(await sunucudakiKisi(page)).toBe(IZINSIZ_KISI);
+  await ekraniDenetle(page);
+  await page.getByRole('button', { name: 'Bu hesaptan çıkın' }).click();
+  await expect(page.getByText('Çıkış yaptınız')).toBeVisible(bekle);
+  expect(await sunucudakiKisi(page)).toBeNull();
+});
+
+test('sunucuda çıkış ucu yoksa ekran parola sorulacağını söylemez', async ({ page }) => {
+  await gir(page);
+  await page.route(/oturum(%2F|\/)cikis/, (yol) =>
+    yol.request().method() === 'OPTIONS'
+      ? yol.continue()
+      : yol.fulfill({
+          status: 404,
+          headers: { 'Access-Control-Allow-Origin': EKRAN },
+          json: {},
+        }),
+  );
+  await cikis(page).click();
+  await expect(page.getByText('Bu ekrandan çıktınız')).toBeVisible(bekle);
+  await expect(page.getByText(/parolanız sorulur/)).toHaveCount(0);
+  expect(await sunucudakiKisi(page)).toBe(KISI);
+  await ekraniDenetle(page);
+});
+
+test('sitenin ekranı olmayan adrese dönülmez ve kimse çıkmaz', async ({ page }) => {
+  await gir(page);
+  const sorgu = new URLSearchParams({
+    istemci: process.env.SP_GERCEK_ISTEMCI ?? '',
+    donus: 'https://baska.ornek.test/giris',
+  });
+  const yanit = await page.goto(
+    `${SUNUCU}/api/method/sales_partner_core.cikis.tamamla?${sorgu.toString()}`,
+  );
+  expect(yanit?.status()).toBe(400);
+  expect(await sunucudakiKisi(page)).toBe(KISI);
 });
 
 test('başka sitedeki bağlantı kimseyi çıkarmaz', async ({ page }) => {

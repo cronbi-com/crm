@@ -34,7 +34,8 @@
   "cikisYapildi": {
     "baslik": "Çıkış yaptınız",
     "metin": "Hesabınız bu cihazda kapandı. Yeniden girmek için bilgilerinizi yazın.",
-    "parolaSorulur": "Hesabınız bu tarayıcıda kapandı. Yeniden girerken parolanız sorulur."
+    "parolaSorulur": "Hesabınız bu tarayıcıda kapandı. Yeniden girerken parolanız sorulur.",
+    "kendiHesabi": "Sizin hesabınız bu tarayıcıda kapandı."
   },
   "yarimCikis": {
     "baslik": "Çıkış tamamlanmadı",
@@ -44,9 +45,18 @@
   },
   "baskaHesap": {
     "baslik": "Tarayıcıda başka bir hesap açık",
-    "metin": "Başka bir hesap bu tarayıcıda açık kaldı. Kendi hesabınızla girmek için önce o hesaptan çıkın.",
+    "metin": "Kendi hesabınızla girmek için önce o hesaptan çıkın.",
     "cikin": "O hesaptan çıkın",
     "girin": "O hesapla girin"
+  },
+  "izinsizHesap": {
+    "baslik": "Bu hesabın izni yok",
+    "metin": "Girdiğiniz hesap bu sisteme kapalı. İzin için yöneticinize yazın. Başka hesapla girmek için önce bu hesaptan çıkın.",
+    "cikin": "Bu hesaptan çıkın"
+  },
+  "sunucudaAcik": {
+    "baslik": "Bu ekrandan çıktınız",
+    "metin": "Sunucudaki oturumunuz hâlâ açık olabilir. Başkası parola yazmadan girebilir. Bu cihazı başkası da kullanıyorsa tarayıcının çerezlerini silin."
   },
   "acikOturum": {
     "baslik": "Oturumunuz açık",
@@ -54,7 +64,9 @@
     "rol": "Rolünüz {{rol}}.",
     "devamEdin": "Devam edin",
     "cikisYapin": "Çıkış yapın",
-    "cikisHatasi": "Çıkış yapılamadı. Hesabınız hâlâ açık. İnternet bağlantınızı kontrol edin. Sonra yeniden deneyin."
+    "cikisHatasi": "Çıkış yapılamadı. Hesabınız hâlâ açık. İnternet bağlantınızı kontrol edin. Sonra yeniden deneyin.",
+    "cikisSunucuHatasi": "Çıkış yapılamadı. Hesabınız hâlâ açık. Sistemde bir sorun var. Birkaç dakika bekleyin. Sonra yeniden deneyin.",
+    "cikisBelirsiz": "Sunucudan yanıt gelmedi. Hesabınız açık kalmış olabilir. Biraz bekleyin. Sonra yeniden çıkış yapın."
   },
   "keycloak": {
     "aciklama": "Giriş için kurumunuzun giriş sayfası açılır. Orada e-posta ve parolanızı yazın."

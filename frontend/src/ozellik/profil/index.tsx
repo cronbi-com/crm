@@ -25,6 +25,15 @@ export default function ProfilSayfasi({ adresKimligi }: { adresKimligi: string }
   // "Çıkış yapın" düğmesi giriş özelliğinindir. Menüdekiyle aynı düğme yuvadan gelir.
   const Cikis = useYuva('cikis');
 
+  // Bilgiler okunamasa da kişi hesabından çıkabilmelidir.
+  const cikisBolumu =
+    Cikis && !anaUygulamada ? (
+      <Bolum baslik={t('profil:cikis.baslik')}>
+        <p className={stiller.metin}>{t('profil:cikis.aciklama')}</p>
+        <div className={stiller.cikis}>{createElement(Cikis)}</div>
+      </Bolum>
+    ) : null;
+
   let icerik: ReactNode;
   if (hesap) {
     icerik = (
@@ -39,23 +48,21 @@ export default function ProfilSayfasi({ adresKimligi }: { adresKimligi: string }
           <>
             <ParolaBolumu hesap={hesap} kayit={parola} />
             <CihazlarBolumu kapatma={digerCihazlar} />
-            {Cikis ? (
-              <Bolum baslik={t('profil:cikis.baslik')}>
-                <p className={stiller.metin}>{t('profil:cikis.aciklama')}</p>
-                <div className={stiller.cikis}>{createElement(Cikis)}</div>
-              </Bolum>
-            ) : null}
+            {cikisBolumu}
           </>
         )}
       </>
     );
   } else if (hata) {
     icerik = (
-      <HataDurumu
-        baslik={t('profil:hata.baslik')}
-        aciklama={t('profil:hata.aciklama')}
-        tekrarDene={yenidenDene}
-      />
+      <>
+        <HataDurumu
+          baslik={t('profil:hata.baslik')}
+          aciklama={t('profil:hata.aciklama')}
+          tekrarDene={yenidenDene}
+        />
+        {cikisBolumu}
+      </>
     );
   } else {
     icerik = <YukleniyorDurumu metin={t('profil:yukleniyor')} />;

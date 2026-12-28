@@ -26,7 +26,10 @@ export interface HesabimModeli {
   /** Hesabı ana uygulama yönetir. O zaman bu sayfa bilgileri yalnız gösterir. */
   anaUygulamada: boolean;
   kisi: IsDurumu<KisiAlanlari>;
-  parola: IsDurumu<ParolaAlanlari>;
+  parola: IsDurumu<ParolaAlanlari> & {
+    /** Parola değişti ama öteki cihazlardaki oturumlar kapanmadı. */
+    oturumlarAcik: boolean;
+  };
   digerCihazlar: IsDurumu<void>;
 }
 
@@ -96,6 +99,7 @@ export function useHesabim(): HesabimModeli {
       sifirla: parola.reset,
       suruyor: parola.isPending,
       oldu: parola.isSuccess,
+      oturumlarAcik: parola.data?.diger_oturumlar_kapandi === false,
       hata: hataMetni(parola.error, t('profil:parola.belirsiz'), t),
     },
     digerCihazlar: {

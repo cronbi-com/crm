@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { silinecekler, useSaha } from '@/baglanti/saha';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
+import { useOdakTasi } from '@/tasarim/odak/useOdakTasi';
 
 /**
  * "Çıkış yapın" düğmesi. Çıkışta silinecek kayıt varsa önce sorar.
@@ -21,6 +22,12 @@ export function CikisEylemi({
   // Kayıt giderse ya da silinirse soru yeniden sayılır.
   useSaha();
   const [soruyor, setSoruyor] = useState(false);
+  const { tasi, hedef } = useOdakTasi();
+
+  function sor(acik: boolean) {
+    tasi();
+    setSoruyor(acik);
+  }
 
   function uyarilar(): string[] {
     const { isler, kartlar, yarim } = silinecekler();
@@ -37,7 +44,7 @@ export function CikisEylemi({
       <UyariKutusu
         eylem={
           <>
-            <IkincilDugme block={block} disabled={cikiliyor} onClick={() => setSoruyor(false)}>
+            <IkincilDugme ref={hedef} block={block} disabled={cikiliyor} onClick={() => sor(false)}>
               {t('saha:cikis.kal')}
             </IkincilDugme>
             <IkincilDugme block={block} loading={cikiliyor} onClick={cikisYap}>
@@ -52,9 +59,11 @@ export function CikisEylemi({
   }
   return (
     <IkincilDugme
+      key="cikis"
+      ref={hedef}
       block={block}
       loading={cikiliyor}
-      onClick={() => (uyarilar().length > 0 ? setSoruyor(true) : cikisYap())}
+      onClick={() => (uyarilar().length > 0 ? sor(true) : cikisYap())}
     >
       {t('giris:acikOturum.cikisYapin')}
     </IkincilDugme>

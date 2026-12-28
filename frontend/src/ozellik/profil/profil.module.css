@@ -83,6 +83,11 @@
   margin-block: 0;
 }
 
+/* Formdan sonra bölümün kendi boşluğu gelir. İki boşluk üst üste binmez. */
+.form .sonAlan {
+  margin-block-end: 0;
+}
+
 .dugme {
   align-self: flex-start;
 }

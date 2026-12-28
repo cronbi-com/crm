@@ -57,7 +57,7 @@ hesabim_parola:
     operationId: hesabimParolaDegistir
     tags: [profil]
     summary: Kişinin parolasını değiştirir.
-    description: Şu anki parola sorulur. Parola değişince kişinin öteki cihazlardaki oturumları kapanır.
+    description: Şu anki parola sorulur. Parola değişince kişinin öteki cihazlardaki oturumları kapanır. Kapanmazsa yanıt bunu bildirir.
     security: [{ frappeOturumu: [], csrfBelirteci: [] }]
     requestBody:
       required: true
@@ -74,7 +74,7 @@ hesabim_parola:
         content:
           application/json:
             schema:
-              $ref: '../openapi.yaml#/components/schemas/Hesabim'
+              $ref: '../openapi.yaml#/components/schemas/ParolaSonucu'
       '400':
         $ref: '../openapi.yaml#/components/responses/GecersizIstek'
       '401':

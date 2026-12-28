@@ -15,27 +15,34 @@ export function AcikKalanHesap({
   acikHesaplaGir,
   giriliyor,
 }: {
-  durum: 'yarim' | 'baska-hesap';
+  durum: 'yarim' | 'baska-hesap' | 'izinsiz-hesap';
   cikisiTamamla: () => void;
   tamamlaniyor: boolean;
-  acikHesaplaGir: (() => void) | null;
+  acikHesaplaGir: () => void;
   giriliyor: boolean;
 }) {
   const { t } = useTranslation();
-  const metin =
-    durum === 'yarim'
-      ? {
-          baslik: t('giris:yarimCikis.baslik'),
-          metin: t('giris:yarimCikis.metin'),
-          cikin: t('giris:yarimCikis.cikin'),
-          girin: t('giris:yarimCikis.girin'),
-        }
-      : {
-          baslik: t('giris:baskaHesap.baslik'),
-          metin: t('giris:baskaHesap.metin'),
-          cikin: t('giris:baskaHesap.cikin'),
-          girin: t('giris:baskaHesap.girin'),
-        };
+  const metin = {
+    yarim: {
+      baslik: t('giris:yarimCikis.baslik'),
+      metin: t('giris:yarimCikis.metin'),
+      cikin: t('giris:yarimCikis.cikin'),
+      girin: t('giris:yarimCikis.girin'),
+    },
+    'baska-hesap': {
+      baslik: t('giris:baskaHesap.baslik'),
+      metin: t('giris:baskaHesap.metin'),
+      cikin: t('giris:baskaHesap.cikin'),
+      girin: t('giris:baskaHesap.girin'),
+    },
+    'izinsiz-hesap': {
+      baslik: t('giris:izinsizHesap.baslik'),
+      metin: t('giris:izinsizHesap.metin'),
+      cikin: t('giris:izinsizHesap.cikin'),
+      // Bu hesapla yeniden girmek aynı yere getirir.
+      girin: null,
+    },
+  }[durum];
   return (
     <>
       <UyariKutusu baslik={metin.baslik}>{metin.metin}</UyariKutusu>
@@ -43,7 +50,7 @@ export function AcikKalanHesap({
         <AnaDugme block loading={tamamlaniyor} disabled={giriliyor} onClick={cikisiTamamla}>
           {metin.cikin}
         </AnaDugme>
-        {acikHesaplaGir ? (
+        {metin.girin ? (
           <IkincilDugme block loading={giriliyor} disabled={tamamlaniyor} onClick={acikHesaplaGir}>
             {metin.girin}
           </IkincilDugme>

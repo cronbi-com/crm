@@ -184,7 +184,8 @@ def oturum_kapandi(login_manager=None) -> None:
 
 def _kapanan_oturumu_sil(sid: str) -> None:
     try:
-        if frappe.db.sql("select 1 from `tabSessions` where sid=%s limit 1", (sid,)):
+        # Frappe 15 tabloda `sid` değerini, Frappe 16 değerin SHA-256 özetini tutar. İkisi de aranır.
+        if frappe.db.sql("select 1 from `tabSessions` where sid in (%s, %s) limit 1", (sid, _ozet(sid))):
             return
         for kod in frappe.get_all(TABLO, filters={"oturum_ozeti": _ozet(sid)}, pluck="name", limit=0):
             _sil(kod)

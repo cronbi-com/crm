@@ -47,8 +47,10 @@ export type GirisBilgisi = { eposta: string; parola: string };
  * - `tamam`: sunucudaki tarayıcı oturumu kapandı. Yeniden girerken parola sorulur.
  * - `yarim`: sunucuda bir oturum hâlâ açık. Kişi çıkışı tamamlamalıdır.
  * - `baska-hesap`: kişinin oturumu kapandı ama tarayıcıda başka bir hesap açık.
+ * - `izinsiz-hesap`: kişi girdi ama hesabının izni yok. Hesap sunucuda açık kaldı.
+ * - `sunucuda-acik`: ekran çıktı ama sunucu eski olduğu için oradaki oturum kapanmadı.
  */
-export type CikisDurumu = 'tamam' | 'yarim' | 'baska-hesap';
+export type CikisDurumu = 'tamam' | 'yarim' | 'baska-hesap' | 'izinsiz-hesap' | 'sunucuda-acik';
 
 export interface OturumPortu {
   /** Açık oturumu döndürür. Oturum yoksa `null` döndürür. */
@@ -73,6 +75,8 @@ export interface OturumPortu {
 /** Uyarlayıcının kendi ürettiği hata kodları. Sunucu başka kodlar da gönderebilir. */
 export const OTURUM_HATA_KODLARI = {
   baglantiYok: 'oturum-baglanti-yok',
+  /** İstek gitti ama yanıt gelmedi. İşin yapılıp yapılmadığı bilinmez. */
+  sonucBelirsiz: 'oturum-sonuc-belirsiz',
   sunucuHatasi: 'oturum-sunucu-hatasi',
   gecersizYanit: 'oturum-gecersiz-yanit',
   hazirDegil: 'oturum-hazir-degil',

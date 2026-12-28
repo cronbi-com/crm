@@ -80,6 +80,7 @@
     "kaydedin": "Yeni parolayı kaydedin",
     "vazgecin": "Vazgeçin",
     "degisti": "Parolanız değişti. Diğer cihazlardaki oturumlarınız kapandı.",
+    "oturumlarAcik": "Parolanız değişti. Diğer cihazlardaki oturumlarınız kapanmadı. “Diğer cihazlardan çıkın” düğmesine basın.",
     "belirsiz": "Bağlantı koptu. Parolanız değişmiş olabilir. Yeniden girerken önce yeni parolanızı deneyin."
   },
   "cihazlar": {
@@ -91,6 +92,6 @@
   },
   "cikis": {
     "baslik": "Çıkış",
-    "aciklama": "İşiniz bitince bu cihazdaki hesabınızı kapatın. Yeniden girerken parolanız sorulur."
+    "aciklama": "İşiniz bitince bu cihazdaki hesabınızı kapatın."
   }
 }

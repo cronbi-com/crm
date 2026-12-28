@@ -22,6 +22,7 @@ import { ORNEK_KISI_LISTESI, useGirisModeli } from './useGirisModeli';
 export default function GirisSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const m = useGirisModeli();
+  const { cikisDurumu } = m;
 
   function govde() {
     if (m.yukleniyor) return <YukleniyorDurumu />;
@@ -44,7 +45,17 @@ export default function GirisSayfasi({ adresKimligi }: { adresKimligi: string })
             {t('giris:oturumKapandi.metin')}
           </BilgiKutusu>
         ) : null}
-        {m.cikisDurumu === 'tamam' && !m.hataMetni ? (
+        {cikisDurumu === 'baska-hesap' ? (
+          <BilgiKutusu baslik={t('giris:cikisYapildi.baslik')}>
+            {t('giris:cikisYapildi.kendiHesabi')}
+          </BilgiKutusu>
+        ) : null}
+        {cikisDurumu === 'sunucuda-acik' ? (
+          <UyariKutusu baslik={t('giris:sunucudaAcik.baslik')}>
+            {t('giris:sunucudaAcik.metin')}
+          </UyariKutusu>
+        ) : null}
+        {cikisDurumu === 'tamam' && !m.hataMetni ? (
           <BilgiKutusu baslik={t('giris:cikisYapildi.baslik')}>
             {t('giris:cikisYapildi.parolaSorulur')}
           </BilgiKutusu>
@@ -54,23 +65,27 @@ export default function GirisSayfasi({ adresKimligi }: { adresKimligi: string })
             {UZAK_KIP ? t('giris:frappe.cikisYapildi') : t('giris:cikisYapildi.metin')}
           </BilgiKutusu>
         ) : null}
-        {m.hataMetni ? (
+        {/* İzni olmayan hesapta nedeni ve çıkış yolunu aşağıdaki tek uyarı anlatır. */}
+        {m.hataMetni && cikisDurumu !== 'izinsiz-hesap' ? (
           <UyariKutusu baslik={t('giris:hata.baslik')}>{m.hataMetni}</UyariKutusu>
         ) : null}
-        {m.cikisDurumu === 'yarim' || m.cikisDurumu === 'baska-hesap' ? (
+        {cikisDurumu === 'yarim' ||
+        cikisDurumu === 'baska-hesap' ||
+        cikisDurumu === 'izinsiz-hesap' ? (
           <AcikKalanHesap
-            durum={m.cikisDurumu}
+            durum={cikisDurumu}
             cikisiTamamla={m.cikisiTamamla}
             tamamlaniyor={m.cikisTamamlaniyor}
-            // Hesabın CRM izni yoksa o hesapla girmek aynı hatayı verir.
-            acikHesaplaGir={m.hataMetni ? null : m.keycloakIleGir}
+            acikHesaplaGir={m.keycloakIleGir}
             giriliyor={m.gonderiliyor}
           />
         ) : m.keycloakModu ? (
           <>
-            <p className={stiller.metin}>
-              {UZAK_KIP ? t('giris:frappe.aciklama') : t('giris:keycloak.aciklama')}
-            </p>
+            {cikisDurumu === 'sunucuda-acik' ? null : (
+              <p className={stiller.metin}>
+                {UZAK_KIP ? t('giris:frappe.aciklama') : t('giris:keycloak.aciklama')}
+              </p>
+            )}
             <AnaDugme block loading={m.gonderiliyor} onClick={m.keycloakIleGir}>
               {t('giris:form.girisYapin')}
             </AnaDugme>

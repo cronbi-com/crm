@@ -20,7 +20,11 @@ function dene<T>(is: () => T, yedek: T): T {
 export const cikisIzi = {
   koy: () => dene(() => window.localStorage.setItem(IZ, '1'), undefined),
   varMi: () => dene(() => window.localStorage.getItem(IZ) !== null, false),
-  sil: () => dene(() => window.localStorage.removeItem(IZ), undefined),
+  /** İz ve onay birlikte silinir. Eski onay sonraki çıkışta başka bir hesabı kapatmasın. */
+  sil: () => {
+    dene(() => window.localStorage.removeItem(IZ), undefined);
+    dene(() => window.sessionStorage.removeItem(ONAY), undefined);
+  },
   onayla: () => dene(() => window.sessionStorage.setItem(ONAY, '1'), undefined),
   /** Onayı bir kez okur ve siler. */
   onayiAl: () =>

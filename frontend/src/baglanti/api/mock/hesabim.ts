@@ -59,7 +59,7 @@ export const hesabimIsleyicileri: HttpHandler[] = [
     if (govde?.mevcut !== ORNEK_HESAP_PAROLASI) {
       return hata(400, 'parola-yanlis', 'Şu anki parolanız yanlış. Kontrol edip yeniden yazın.');
     }
-    return yanit(hesap(b));
+    return yanit({ ...hesap(b), diger_oturumlar_kapandi: true });
   }),
 
   http.post(`${API}/hesabim/diger-oturumlar/kapat`, () => {

@@ -142,7 +142,13 @@ describe('Frappe OAuth çıkışı', () => {
   });
 
   it.each([
-    ['internet yoksa', () => Promise.reject(new TypeError('ağ yok')), 'oturum-baglanti-yok'],
+    ['istek yarıda kesilirse', () => Promise.reject(new TypeError('ağ')), 'oturum-sonuc-belirsiz'],
+    [
+      'sunucu zamanında yanıt vermezse',
+      () => Promise.reject(new DOMException('süre', 'TimeoutError')),
+      'oturum-sonuc-belirsiz',
+    ],
+    ['ara sunucu zaman aşımı verirse', () => json({}, 504), 'oturum-sonuc-belirsiz'],
     ['sunucu hata verirse', () => json({}, 502), 'oturum-sunucu-hatasi'],
   ])('%s çıkmış saymaz, belirteç kalır ve kişi yeniden dener', async (_, yanit, kod) => {
     yanitla(yanit);
@@ -156,6 +162,56 @@ describe('Frappe OAuth çıkışı', () => {
     expect(gidilen).toContain('bilet=b2');
   });
 
+  it('sunucu hata verince çıkışın izi kalır, oturum hâlâ açıksa sıradaki okuma onu siler', async () => {
+    yanitla(() => json({}, 500));
+    const port = await cikisli();
+    await expect(port.cikisYap()).rejects.toThrow();
+    expect(localStorage.getItem('sp-cikis-suruyor')).toBe('1');
+    await port.mevcutOturum();
+    expect(localStorage.getItem('sp-cikis-suruyor')).toBeNull();
+  });
+
+  it('internet yoksa istek göndermez ve bunu söyler', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const port = await cikisli();
+    await expect(port.cikisYap()).rejects.toMatchObject({ kod: 'oturum-baglanti-yok' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect([belirtec() === null, localStorage.getItem('sp-cikis-suruyor')]).toEqual([false, null]);
+    vi.restoreAllMocks();
+  });
+
+  it('iz istekten önce yazılır, yanıt kaybolsa da çıkışın yarım kaldığı bilinir', async () => {
+    let istekte: string | null = null;
+    yanitla(() => {
+      istekte = localStorage.getItem('sp-cikis-suruyor');
+      throw new TypeError('yanıt kayboldu');
+    });
+    const port = await cikisli();
+    await expect(port.cikisYap()).rejects.toThrow();
+    expect(istekte).toBe('1');
+    expect(port.cikisDurumu?.()).toBe('yarim');
+  });
+
+  it('yenilenen belirtecin eskisini çıkışta sunucuya bildirir', async () => {
+    const govdeler: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((adres: RequestInfo | URL, secenek?: RequestInit) => {
+        if (String(adres).includes('get_token')) {
+          return Promise.resolve(json({ access_token: 'e2', refresh_token: 'y2', expires_in: 60 }));
+        }
+        govdeler.push(new TextDecoder().decode(secenek?.body as ArrayBuffer));
+        return Promise.resolve(json({ bilet: 'b1' }));
+      }),
+    );
+    sessionStorage.setItem(
+      'sp-frappe-belirtec',
+      JSON.stringify({ erisim: 'e', yenileme: 'y', bitis: 0 }),
+    );
+    await (await cikisli()).cikisYap();
+    expect(govdeler.map((g) => JSON.parse(g) as unknown)).toEqual([{ eski_yenilemeler: ['y'] }]);
+  });
+
   it('belirteç önceden ölmüşse yine sunucuya gider', async () => {
     yanitla(() => json({}, 401));
     const port = await cikisli();
@@ -165,7 +221,7 @@ describe('Frappe OAuth çıkışı', () => {
     expect(gidilen).not.toContain('bilet=');
   });
 
-  it('eski sunucuda çıkış ucu yoksa belirteci iptal eder ve sayfada kalır', async () => {
+  it('eski sunucuda çıkış ucu yoksa belirteci iptal eder ve sunucunun açık kaldığını bildirir', async () => {
     const gidenler: string[] = [];
     vi.stubGlobal(
       'fetch',
@@ -179,6 +235,8 @@ describe('Frappe OAuth çıkışı', () => {
     await port.cikistanSonra?.();
     expect(gidenler.at(-1)).toContain('revoke_token');
     expect([belirtec(), gidilen]).toEqual([null, null]);
+    expect(port.cikisDurumu?.()).toBe('sunucuda-acik');
+    expect(localStorage.getItem('sp-cikis-suruyor')).toBeNull();
   });
 
   async function dondur(ek: string) {
@@ -217,7 +275,7 @@ describe('Frappe OAuth çıkışı', () => {
       true,
     );
     await expect(port.mevcutOturum()).rejects.toThrow('CRM izni yok');
-    expect(port.cikisDurumu?.()).toBe('baska-hesap');
+    expect(port.cikisDurumu?.()).toBe('izinsiz-hesap');
   });
 
   it('başka hesap açıksa onu ancak kişi isterse kapatır', async () => {
@@ -239,6 +297,40 @@ describe('Frappe OAuth çıkışı', () => {
     gidilen = null;
     await dondur('?cikis=yarim#bilet=yeni');
     expect(gidilen).toContain('bilet=yeni');
+  });
+
+  it('eski onay sonraki çıkışta başka hesabı sormadan kapatmaz', async () => {
+    // Çıkış yarım kaldı, kişi onayladı ve çıkış bitti.
+    localStorage.setItem('sp-cikis-suruyor', '1');
+    simdi = EKRAN;
+    (await cikisli()).cikisiTamamla?.();
+    expect((await dondur('?cikis=tamam')).cikisDurumu?.()).toBe('tamam');
+    // Kişi yeniden girdi ve çıktı. Bu kez tarayıcıda başka hesap açık.
+    belirtecKoy();
+    vi.resetModules();
+    yanitla(() => json({ bilet: 'b1' }));
+    const port = await cikisli();
+    await port.mevcutOturum();
+    await port.cikisYap();
+    void port.cikistanSonra?.();
+    gidilen = null;
+    const son = await dondur('?cikis=baska-hesap#bilet=yeni');
+    expect([son.cikisDurumu?.(), gidilen]).toEqual(['baska-hesap', null]);
+    // Çıkış iletisi öteki sekmelere gider. Sonraki test onu görmesin.
+    await new Promise((coz) => setTimeout(coz, 30));
+  });
+
+  it('onay yalnız yarım çıkışı bitirir, araya giren başka hesabı kapatmaz', async () => {
+    localStorage.setItem('sp-cikis-suruyor', '1');
+    (await dondur('?cikis=baska-hesap#bilet=x')).cikisiTamamla?.();
+    gidilen = null;
+    // Biletin süresi dolduysa sunucu "yarım" der. Kişi onayladığı için yeni bilet hemen kullanılır.
+    await dondur('?cikis=yarim#bilet=y');
+    expect(gidilen).toContain('bilet=y');
+    (await dondur('?cikis=baska-hesap#bilet=x')).cikisiTamamla?.();
+    gidilen = null;
+    await dondur('?cikis=baska-hesap#bilet=z');
+    expect(gidilen).toBeNull();
   });
 
   it('öteki sekmedeki aynı kişiyi de çıkarır, başka kişiye dokunmaz', async () => {

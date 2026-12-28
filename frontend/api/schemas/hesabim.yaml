@@ -60,6 +60,24 @@ ParolaDegistirme:
       type: string
       minLength: 8
       description: Yeni parola.
+ParolaSonucu:
+  description: Kişinin hesabı ve öteki oturumların sonucu.
+  allOf:
+    - $ref: '../openapi.yaml#/components/schemas/Hesabim'
+    - type: object
+      properties:
+        diger_oturumlar_kapandi:
+          type: boolean
+          description: Yanlışsa parola değişti ama öteki oturumlar açık kaldı.
+CikisIstegi:
+  type: object
+  description: Ekranın çıkışta bildirdiği belirteçler.
+  properties:
+    eski_yenilemeler:
+      type: array
+      items:
+        type: string
+      description: Ekranın yenileyip geride bıraktığı yenileme belirteçleri. Sunucu yalnız aynı kişinin aynı istemcideki belirteçlerini kapatır.
 CikisBileti:
   type: object
   description: Sunucudaki tarayıcı oturumunu kapatmak için verilen tek kullanımlık bilet.

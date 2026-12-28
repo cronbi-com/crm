@@ -13,6 +13,9 @@ import {
 import { oturumPortu } from './secim';
 
 export const OTURUM_SORGU_ANAHTARI = ['oturum'] as const;
+const CIKIS_ANAHTARI = [...OTURUM_SORGU_ANAHTARI, 'cikis-yapildi'] as const;
+/** Cihazdaki kayıtlar bu sürede silinmezse çıkış beklemez. Silme arkada sürer. */
+const SILME_BEKLEMESI_MS = 3_000;
 /** Oturum bu sürede okunamazsa ekran beklemez, "Yeniden deneyin" sayfası açılır. */
 export const OTURUM_SURESI_MS = 20_000;
 
@@ -94,6 +97,7 @@ export function useGirisYap() {
       // Girişten önce başlamış bir oturum okuması sonradan `null` yazmasın.
       await istemci.cancelQueries({ queryKey: OTURUM_SORGU_ANAHTARI });
       istemci.setQueryData<Oturum | null>(OTURUM_SORGU_ANAHTARI, oturum);
+      istemci.removeQueries({ queryKey: CIKIS_ANAHTARI });
     },
   });
 }
@@ -109,6 +113,11 @@ export function useCikisDurumu(): CikisDurumu | null {
   return useSyncExternalStore(depoyuDinle, () => port.cikisDurumu?.() ?? null);
 }
 
+/** Kişi bu ekranda çıkış yaptı mı? Menüden çıkan kişi giriş sayfasında sonucu görür. */
+export function useCikisYapildi(): boolean {
+  return useQueryClient().getQueryData(CIKIS_ANAHTARI) === true;
+}
+
 export function useCikisYap() {
   const port = useOturumPortu();
   const istemci = useQueryClient();
@@ -118,11 +127,15 @@ export function useCikisYap() {
       await cihaziBirak();
       await port.cikisYap();
       // Hızlı kayıtta yazılan müşteri bilgisi ortak cihazda kalmaz. Sayfadan ayrılmadan önce silinir.
-      await Promise.resolve(sahaSil()).catch(() => undefined);
+      await Promise.race([
+        Promise.resolve(sahaSil()).catch(() => undefined),
+        new Promise((coz) => setTimeout(coz, SILME_BEKLEMESI_MS)),
+      ]);
       await port.cikistanSonra?.();
     },
     onSuccess: () => {
       istemci.removeQueries({ predicate: baskaSorguMu });
+      istemci.setQueryData(CIKIS_ANAHTARI, true);
       istemci.setQueryData<Oturum | null>(OTURUM_SORGU_ANAHTARI, null);
     },
   });

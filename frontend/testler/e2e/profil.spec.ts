@@ -212,6 +212,20 @@ test('telefonda "Hesabım" girişi "Daha fazla" sayfasının başındadır', asy
   await page.getByRole('button', { name: /^Daha fazla/ }).click();
   const hesabim = page.getByRole('link', { name: 'Hesabım Murat Bey' });
   await expect(hesabim).toBeInViewport({ ratio: 1 });
+  // Çıkış da listenin sonunda değil, hemen altındadır.
+  const cikis = page.getByRole('dialog').getByRole('button', { name: 'Çıkış yapın' });
+  await expect(cikis).toBeInViewport({ ratio: 1 });
+  // Klavyeyle odaklanınca ikisinin de altında çizgi görünür. Çevresinde çerçeve olmaz.
+  await page.keyboard.press('Tab');
+  for (const oge of [hesabim, cikis]) {
+    await oge.focus();
+    const stil = await oge.evaluate((o) => {
+      const s = getComputedStyle(o);
+      return { golge: s.boxShadow, cerceve: s.outlineStyle, kenar: s.borderTopColor };
+    });
+    expect(stil.golge).toMatch(/ 0px [1-9]\d*px 0px 0px$/);
+    expect(stil.cerceve).toBe('none');
+  }
   await hesabim.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Hesabım' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -285,4 +299,29 @@ test('yazı yüzde 200 büyüyünce sayfa yana taşmaz', async ({ page }) => {
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
   await page.getByRole('button', { name: 'Parolanızı değiştirin' }).click();
   expect(await yatayTasma(page)).toBeNull();
+  await page.getByRole('button', { name: /^Daha fazla/ }).click();
+  const cekmece = page.getByRole('dialog');
+  await expect(cekmece.getByRole('button', { name: 'Çıkış yapın' })).toBeVisible();
+  expect(await yatayTasma(page)).toBeNull();
+  const tasan = await cekmece.evaluate(
+    (o) =>
+      Array.from(o.querySelectorAll('a, button, p')).filter(
+        (e) => e.scrollWidth > e.clientWidth + 1,
+      ).length,
+  );
+  expect(tasan).toBe(0);
+});
+
+test('fare üstündeyken ve basılıyken ikincil düğmenin çevresinde çizgi görünmez', async ({
+  page,
+}) => {
+  await ac(page, 'sahip');
+  const dugme = page.getByRole('button', { name: 'Diğer cihazlardan çıkın' });
+  await dugme.hover();
+  const kenar = () => dugme.evaluate((o) => getComputedStyle(o).borderTopColor);
+  await expect.poll(kenar).toBe('rgba(0, 0, 0, 0)');
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  expect(await kenar()).toBe('rgba(0, 0, 0, 0)');
+  await page.mouse.up();
 });

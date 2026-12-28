@@ -3,7 +3,13 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ApiHatasi } from '@/baglanti/api/istemci';
-import { OturumPortuSaglayici, type Oturum, type OturumPortu } from '@/baglanti/oturum';
+import {
+  OturumHatasi,
+  OturumPortuSaglayici,
+  type Oturum,
+  type OturumPortu,
+} from '@/baglanti/oturum';
+import { GIRIS_HATA_KODLARI } from '@/baglanti/oturum/girisHatalari';
 import { ADRESLER } from './adresler';
 import { testSorguIstemcisi } from '@/test/cizim';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
@@ -109,6 +115,19 @@ describe('yönlendirici', () => {
     const yonlendirici = ac('/hakedis?tur=x', null, port);
     await waitFor(() => expect(yonlendirici.state.location.pathname).toBe('/sorun'));
     expect(yonlendirici.state.location.search).toEqual({ donus: '/hakedis?tur=x' });
+  });
+
+  it('izni olmayan hesap sorun sayfasına değil, çıkış yolunu gösteren giriş sayfasına gider', async () => {
+    const port: OturumPortu = {
+      ...sahteOturumPortu(null),
+      mevcutOturum: () =>
+        Promise.reject(new OturumHatasi(GIRIS_HATA_KODLARI.hesapYok, 'izin yok', 403)),
+      cikisDurumu: () => 'izinsiz-hesap',
+      cikisiTamamla: () => undefined,
+    };
+    const yonlendirici = ac('/', null, port);
+    await waitFor(() => expect(yonlendirici.state.location.pathname).toBe('/giris'));
+    expect(await screen.findByRole('button', { name: 'Bu hesaptan çıkın' })).toBeInTheDocument();
   });
 
   it('içeriğe geçiş bağlantısı vardır', async () => {
