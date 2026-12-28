@@ -275,6 +275,15 @@ class TestAdayBirlestirme(BirlestirmeTesti):
         self.assertEqual(durum, 200, sonuc)
         self.assertEqual(frappe.db.get_value("CRM Lead", {"sp_kod": self.eski["kod"]}, "lead_owner"), sahip)
 
+    def test_yonetim_ayni_temsilcinin_iki_adayini_birlestirir(self):
+        """Temsilci iki adayı da kendisi eklemiştir. Atama satırları onundur ve yönetim bu satırları silemez."""
+        atama = {"reference_type": "CRM Lead", "allocated_to": ORTAK, "status": "Open"}
+        adlar = [self.ad(a["kod"]) for a in (self.eski, self.yeni)]
+        self.assertEqual([frappe.db.count("ToDo", {**atama, "reference_name": ad}) for ad in adlar], [1, 1])
+        self.birlestir(SAHIP)
+        self.assertEqual([frappe.db.count("ToDo", {**atama, "reference_name": ad}) for ad in adlar], [1, 0])
+        self.assertEqual(frappe.parse_json(frappe.db.get_value("CRM Lead", adlar[0], "_assign")), [ORTAK])
+
     def test_ortak_sorumluyu_secemez(self):
         self.assertTrue(self.alan(self.karsilastir(), "sorumlu")["yalniz_kalan"])
         self.assertEqual(self.hata(409, ORTAK, "POST", BIRLESTIR, self.govde(alanlar={"sorumlu": self.yeni["kod"]})), "secim-olmaz")

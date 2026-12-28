@@ -328,6 +328,21 @@ def _isleri_iptal_et(isler: list) -> None:
         bildirim.gorev_hatirlatmasini_kapat(g.sp_kod)
 
 
+def _cift_atamalari_sil(tablo: str, kaynak: str, hedef: str) -> None:
+    """İki kayda da atanmış kişinin, silinen kayıttaki atama satırını siler.
+
+    Frappe aynı satırları `rename_doc` içinde siler, ama kullanıcının silme iznini ister. Satır onu ekleyen kişinindir.
+    Bu yüzden yönetim, temsilcinin eklediği iki kaydı birleştiremezdi. Süzgeç Frappe'nin süzgecidir.
+    """
+    atananlar = [set(frappe.parse_json(frappe.db.get_value(tablo, ad, "_assign")) or []) for ad in (kaynak, hedef)]
+    ortak = sorted(atananlar[0] & atananlar[1])
+    if not ortak:
+        return
+    # Sistem işi: iki kayıtta yazma izni birleştirmeden önce denetlendi. Kalan kayıttaki atama yerinde durur.
+    for ad in frappe.get_all("ToDo", filters={"owner": ("in", ortak), "reference_type": tablo, "reference_name": kaynak}, pluck="name", limit=0):
+        frappe.delete_doc("ToDo", ad, ignore_permissions=True)
+
+
 def _kodla_baglilari_tasi(tur: str, kaynak: ba.Kayit, hedef: ba.Kayit) -> None:
     """Frappe yalnız bağlantı alanlarını taşır. Kodla ya da düz metinle bağlı satırları bu işlev taşır."""
     from sales_partner_core.crm import eposta
@@ -410,6 +425,7 @@ def birlestir(b: Baglam, govde) -> dict:
     # Frappe CRM lidere üyenin kaydında yazma ve silme izni vermeyebilir. Sözleşme verir.
     # Kapsamı depo kurar. Gerekçe `kilitli_belge` açıklamasındadır.
     izinsiz = tablo != "CRM Organization" or _ekipten(d, (kaynak, hedef))
+    _cift_atamalari_sil(tablo, kaynak.belge.name, hedef.belge.name)
     rename_doc(doctype=tablo, old=kaynak.belge.name, new=hedef.belge.name, merge=True, show_alert=False, ignore_permissions=izinsiz, rebuild_search=False)
     if tur == "kurum":
         # Sistem işi: başka sorumlunun kişisi de bu kuruma bağlı olabilir. Silinen kurumun adı hiçbir kişide kalmaz.
